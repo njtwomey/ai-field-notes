@@ -3,32 +3,18 @@
  * few thousand). Distances are z-normalised Euclidean: d² = 2m(1 − ρ), with ρ the Pearson correlation of the two
  * subsequences. Indices are 0-based.
  */
-import { convolve } from 'aifn-compute/foundation/convolution'
-import { toFlat } from 'aifn-compute/foundation/tensor'
+import { rollingMeanStd, slidingDotProduct as slidingDot } from 'omai-engine/signal'
+import { allc, atsc, correctedArcCurve as cac, stump } from 'omai-engine/timeseries'
 
 export type Stats = { mean: Float64Array; sd: Float64Array }
 
-/** Means and standard deviations of every length-m subsequence, from cumulative sums in O(n). */
+/**
+ * Means and (population) standard deviations of every length-m subsequence, by omai's rolling statistics in O(n). The
+ * deviation is floored at 1e-6 so a flat window does not divide by zero.
+ */
 export function movingStats(x: ArrayLike<number>, m: number): Stats {
-  const n = x.length - m + 1
-  const mean = new Float64Array(n)
-  const sd = new Float64Array(n)
-  let s = 0
-  let s2 = 0
-  for (let k = 0; k < m; k++) {
-    s += x[k]
-    s2 += x[k] * x[k]
-  }
-  for (let i = 0; i < n; i++) {
-    if (i > 0) {
-      s += x[i + m - 1] - x[i - 1]
-      s2 += x[i + m - 1] ** 2 - x[i - 1] ** 2
-    }
-    const mu = s / m
-    mean[i] = mu
-    sd[i] = Math.sqrt(Math.max(s2 / m - mu * mu, 1e-12))
-  }
-  return { mean, sd }
+  const { mean, std } = rollingMeanStd(Float64Array.from(x), m)
+  return { mean: Float64Array.from(mean), sd: Float64Array.from(std, (s) => Math.max(s, 1e-6)) }
 }
 
 /** z-normalised distance from a dot product and the two subsequences' statistics. */
@@ -38,15 +24,11 @@ export const zDistance = (qt: number, m: number, mi: number, si: number, mj: num
 }
 
 /**
- * Sliding dot products of query q with every length-|q| subsequence of x, by FFT in O(n log n): the convolution of x
- * with the reversed query, read off from index m − 1.
+ * Sliding dot products of query q with every length-|q| subsequence of x, by FFT in O(n log n) (omai's sliding dot
+ * product: the convolution of x with the reversed query, read off from index m − 1; direct for short inputs).
  */
 export function slidingDotProduct(q: ArrayLike<number>, x: ArrayLike<number>): Float64Array {
-  const m = q.length
-  const n = x.length
-  const reversed = Float64Array.from({ length: m }, (_, k) => q[m - 1 - k])
-  const product = toFlat(convolve(Float64Array.from(x), reversed, { method: 'fft' }))
-  return Float64Array.from(product.slice(m - 1, n))
+  return slidingDot(Float64Array.from(q), Float64Array.from(x))
 }
 
 /** MASS: the distance profile of query q against every subsequence of x. */
@@ -73,49 +55,21 @@ export type Profile = {
 export const exclusionZone = (m: number) => Math.ceil(m / 4)
 
 /**
- * STOMP-style self-join in O(n²): walk each diagonal j − i = k > e, updating the dot product in O(1) per step with
- * QT(i+1, j+1) = QT(i, j) − x[i] x[j] + x[i+m] x[j+m]. Every pair is visited once, and updates both ends.
+ * The exact self-join by omai's STUMP in O(n²) (diagonals of the distance matrix with the O(1) dot-product update
+ * QT(i+1, j+1) = QT(i, j) − x[i] x[j] + x[i+m] x[j+m]), with the left and right profiles. The exclusion zone is
+ * STUMPY's ⌈m/4⌉ (`exclusionZone`).
  */
-export function selfJoin(x: ArrayLike<number>, m: number, e = exclusionZone(m)): Profile {
-  const n = x.length - m + 1
-  const { mean, sd } = movingStats(x, m)
-  const inf = () => new Float64Array(n).fill(Infinity)
-  const neg = () => new Int32Array(n).fill(-1)
-  const out: Profile = {
-    profile: inf(),
-    index: neg(),
-    left: inf(),
-    leftIndex: neg(),
-    right: inf(),
-    rightIndex: neg(),
+export function selfJoin(x: ArrayLike<number>, m: number): Profile {
+  // One batch of every diagonal: the profile in a single step, without the intermediate merges.
+  const mp = stump(Float64Array.from(x), m, { batch: x.length })
+  return {
+    profile: Float64Array.from(mp.P),
+    index: Int32Array.from(mp.I),
+    left: Float64Array.from(mp.PL),
+    leftIndex: Int32Array.from(mp.IL),
+    right: Float64Array.from(mp.PR),
+    rightIndex: Int32Array.from(mp.IR),
   }
-  for (let k = e + 1; k < n; k++) {
-    let qt = 0
-    for (let t = 0; t < m; t++) qt += x[t] * x[k + t]
-    for (let i = 0; i + k < n; i++) {
-      const j = i + k
-      if (i > 0) qt += -x[i - 1] * x[j - 1] + x[i + m - 1] * x[j + m - 1]
-      const d = zDistance(qt, m, mean[i], sd[i], mean[j], sd[j])
-      if (d < out.profile[i]) {
-        out.profile[i] = d
-        out.index[i] = j
-      }
-      if (d < out.profile[j]) {
-        out.profile[j] = d
-        out.index[j] = i
-      }
-      // j is later than i: j is a right neighbour of i, and i a left neighbour of j.
-      if (d < out.right[i]) {
-        out.right[i] = d
-        out.rightIndex[i] = j
-      }
-      if (d < out.left[j]) {
-        out.left[j] = d
-        out.leftIndex[j] = i
-      }
-    }
-  }
-  return out
 }
 
 /**
@@ -159,82 +113,31 @@ export function anytimeProfile(D: Float64Array[], order: number[], rows: number)
   return p
 }
 
-/** AB-join: for each subsequence of a, the distance to its nearest subsequence of b (no exclusion zone). */
+/** AB-join by omai's STUMP: for each subsequence of a, the distance to its nearest subsequence of b (no exclusion zone). */
 export function abJoin(a: ArrayLike<number>, b: ArrayLike<number>, m: number) {
-  const na = a.length - m + 1
-  const nb = b.length - m + 1
-  const sa = movingStats(a, m)
-  const sb = movingStats(b, m)
-  const profile = new Float64Array(na).fill(Infinity)
-  const index = new Int32Array(na).fill(-1)
-  // Diagonals of the na × nb rectangle, j − i = k for k from −(na − 1) to nb − 1.
-  for (let k = -(na - 1); k < nb; k++) {
-    const i0 = Math.max(0, -k)
-    const j0 = i0 + k
-    let qt = 0
-    for (let t = 0; t < m; t++) qt += a[i0 + t] * b[j0 + t]
-    for (let i = i0, j = j0; i < na && j < nb; i++, j++) {
-      if (i > i0) qt += -a[i - 1] * b[j - 1] + a[i + m - 1] * b[j + m - 1]
-      const d = zDistance(qt, m, sa.mean[i], sa.sd[i], sb.mean[j], sb.sd[j])
-      if (d < profile[i]) {
-        profile[i] = d
-        index[i] = j
-      }
-    }
-  }
-  return { profile, index }
+  const mp = stump(Float64Array.from(a), m, { tB: Float64Array.from(b), batch: a.length + b.length })
+  return { profile: Float64Array.from(mp.P), index: Int32Array.from(mp.I) }
 }
 
 /**
- * FLUSS corrected arc curve. Each subsequence i draws an arc to its nearest neighbour index[i]; AC(i) counts arcs
- * passing over position i. Under no structure the expected count is the parabola IAC(i) = 2i(n − i)/n, so
- * CAC(i) = min(AC(i)/IAC(i), 1); values near 0 mark boundaries between regimes. The first and last `edge` positions
- * are set to 1 because arcs cannot cross there.
+ * FLUSS corrected arc curve, by omai's (STUMPY's _cac). Each subsequence i draws an arc to its nearest neighbour
+ * index[i]; AC(i) counts arcs passing over position i. Under no structure the expected count is the parabola
+ * IAC(i) = 2(i + 1)(n − 1 − i)/n, so CAC(i) = min(AC(i)/IAC(i), 1); values near 0 mark boundaries between regimes. The
+ * first and last `edge` positions are set to 1 because arcs cannot cross there.
  */
 export function correctedArcCurve(index: ArrayLike<number>, edge: number): Float64Array {
-  const n = index.length
-  const marks = new Float64Array(n + 1)
-  for (let i = 0; i < n; i++) {
-    const j = index[i]
-    if (j < 0) continue
-    const lo = Math.min(i, j)
-    const hi = Math.max(i, j)
-    marks[lo + 1] += 1
-    marks[hi] -= 1
-  }
-  const cac = new Float64Array(n)
-  let running = 0
-  for (let i = 0; i < n; i++) {
-    running += marks[i]
-    const ideal = (2 * i * (n - i)) / n
-    cac[i] = i < edge || i >= n - edge || ideal <= 0 ? 1 : Math.min(running / ideal, 1)
-  }
-  return cac
+  return cac(index, edge, { exclusionFactor: 1 })
 }
 
 /**
  * The time-series chain anchored at `start`: follow right neighbours while each step is confirmed by the next
- * subsequence's left neighbour pointing back (the bidirectional condition of Zhu et al.).
+ * subsequence's left neighbour pointing back (the bidirectional condition of Zhu et al.), by omai's atsc.
  */
 export function chainFrom(start: number, rightIndex: ArrayLike<number>, leftIndex: ArrayLike<number>): number[] {
-  const chain = [start]
-  let i = start
-  while (rightIndex[i] >= 0 && leftIndex[rightIndex[i]] === i) {
-    i = rightIndex[i]
-    chain.push(i)
-  }
-  return chain
+  return atsc(leftIndex, rightIndex, start)
 }
 
-/** The longest chain over all anchors (the unanchored chain), by following every start. */
+/** The longest chain over all anchors (the unanchored chain), by omai's allc. */
 export function longestChain(rightIndex: ArrayLike<number>, leftIndex: ArrayLike<number>): number[] {
-  let best: number[] = []
-  for (let s = 0; s < rightIndex.length; s++) {
-    // Only start where no left link points in: otherwise s lies inside a longer chain.
-    const l = leftIndex[s]
-    if (l >= 0 && rightIndex[l] === s) continue
-    const c = chainFrom(s, rightIndex, leftIndex)
-    if (c.length > best.length) best = c
-  }
-  return best
+  return allc(leftIndex, rightIndex).longest
 }

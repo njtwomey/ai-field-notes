@@ -1,10 +1,31 @@
 import { useMemo } from 'react'
-import { formatNumber, Readout, slider, useFigureState } from 'aifn-render'
+import { eigh } from 'omai-engine/numerics/linalg'
+import { toArray, toFlat } from 'omai-engine/tensor'
+import { NumberField, useParams } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
 import { ConstrainedExplorer, type ConstrainedProblem } from './ConstrainedExplorer'
-import { tField } from './t-field'
-import { eigh2 } from 'aifn-compute/numerics/linalg'
 
 const DEG = Math.PI / 180
+
+/**
+ * The eigenpairs of the symmetric 2 × 2 matrix [[p, q], [q, r]], the larger eigenvalue first. omai's `eigh` returns
+ * them ascending with the eigenvectors as columns.
+ */
+function eigenpairs(p: number, q: number, r: number) {
+  const { eigenvalues, eigenvectors } = eigh([
+    [p, q],
+    [q, r],
+  ])
+  const [small, large] = toFlat(eigenvalues)
+  const v = toArray(eigenvectors) as number[][]
+  return {
+    values: [large, small],
+    vectors: [
+      [v[0][1], v[1][1]],
+      [v[0][0], v[1][0]],
+    ] as [number, number][],
+  }
+}
 
 /** Maximise xᵀAx for A = [[p, q], [q, r]] on the unit circle xᵀx = 1. */
 function problem(p: number, q: number, r: number): ConstrainedProblem {
@@ -23,21 +44,24 @@ function problem(p: number, q: number, r: number): ConstrainedProblem {
 
 const angleOf = ([x, y]: [number, number]) => ((Math.atan2(y, x) / DEG + 360) % 180).toFixed(1)
 
+const ENTRY = { min: -2, max: 2, step: 0.05 }
+
 export function RayleighQuotient() {
-  const state = useFigureState({
-    t: tField([0, 360], 100, 0.5, 'angle θ (degrees)', (v) => `${formatNumber(v)}°`),
-    p: slider(-2, 2, 2, { step: 0.05, label: 'A₁₁' }),
-    q: slider(-2, 2, 0.7, { step: 0.05, label: 'A₁₂ = A₂₁' }),
-    r: slider(-2, 2, 1, { step: 0.05, label: 'A₂₂' }),
-  })
+  const { values: state, set } = useParams({ t: 100, p: 2, q: 0.7, r: 1 })
   const prob = useMemo(() => problem(state.p, state.q, state.r), [state.p, state.q, state.r])
-  const eig = eigh2([
-    [state.p, state.q],
-    [state.q, state.r],
-  ])
+  const eig = eigenpairs(state.p, state.q, state.r)
   return (
     <ConstrainedExplorer
-      state={state}
+      t={state.t}
+      onT={(t) => set({ t })}
+      tStep={0.5}
+      controls={
+        <>
+          <NumberField label="A₁₁" value={state.p} onChange={(p) => set({ p })} {...ENTRY} />
+          <NumberField label="A₁₂ = A₂₁" value={state.q} onChange={(q) => set({ q })} {...ENTRY} />
+          <NumberField label="A₂₂" value={state.r} onChange={(r) => set({ r })} {...ENTRY} />
+        </>
+      }
       problem={prob}
       title="The Rayleigh quotient: stationary points are eigenvectors"
       caption="Left: contours of xᵀAx (grey; ellipses when A is definite, hyperbolas when it is indefinite), the unit circle, and the arrow of ∇f = 2Ax against the circle's normal x. Drag the point around the circle, and set the entries of the symmetric matrix A with the sliders. Right: xᵀAx along the circle. The stationary points are ± the two eigenvectors; the values there are the eigenvalues."
@@ -47,15 +71,10 @@ export function RayleighQuotient() {
       tSymbol="θ"
       fLabel="xᵀAx"
       formatT={(v) => `${formatNumber(v)}°`}
-      readout={() => (
-        <>
-          <Readout label="eigenvalues of A" value={`${formatNumber(eig.values[0])}, ${formatNumber(eig.values[1])}`} />
-          <Readout
-            label="eigenvector angles"
-            value={`${angleOf(eig.vectors[0])}°, ${angleOf(eig.vectors[1])}° (mod 180°)`}
-          />
-        </>
-      )}
+      readout={() => [
+        { label: 'eigenvalues of A', value: `${formatNumber(eig.values[0])}, ${formatNumber(eig.values[1])}` },
+        { label: 'eigenvector angles', value: `${angleOf(eig.vectors[0])}°, ${angleOf(eig.vectors[1])}° (mod 180°)` },
+      ]}
     />
   )
 }

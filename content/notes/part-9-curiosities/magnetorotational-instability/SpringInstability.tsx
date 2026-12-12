@@ -1,27 +1,18 @@
-import { useMemo } from 'react'
-import { rungeKutta } from 'aifn-compute/dynamics/ode'
-import { toFlat, toRows } from 'aifn-compute/foundation/tensor'
-import { trace } from 'aifn-compute/foundation/trace'
+import { useCallback, useMemo } from 'react'
+import { solveIvp } from 'omai-engine/dynamics/ode'
+import { toFlat } from 'omai-engine/tensor'
+import { cartesian, lines, points, type Curve } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  Curve,
-  Dashboard,
-  DashboardCell,
-  DashboardRow,
-  Figure,
-  float,
-  Handle,
-  int,
+  DraggableLine,
+  FigureFrame,
+  NumberField,
   Player,
-  Plot,
-  Plots,
-  Points,
-  Readout,
-  Segments,
-  slider,
-  useAxis,
-  useFigureState,
-  usePlayhead,
-} from 'aifn-render'
+  ResponsiveChart,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { ReadoutGroups, useKeptPlayback } from '../_shared/figure'
 import { MAX_GROWTH, growthRate, initialPair, measuredRate, pairRhs, separation } from './springs'
 
 // Units: Ω = 1, so one orbit takes 2π; lengths in units of the initial separation δ.
@@ -32,23 +23,19 @@ const K_GRID = Array.from({ length: 401 }, (_, i) => (K_MAX * i) / 400)
 const RATE_CURVE = K_GRID.map((k) => growthRate(k))
 
 export function SpringInstability() {
-  const state = useFigureState({
-    k: slider(0, K_MAX, 0.5, { label: 'spring constant k / Ω²', step: 0.01, onChart: true }),
-    orbits: int(4, { label: 'orbits to integrate', ge: 1, le: 12, suggestions: [2, 4, 6, 8] }),
-    stepSize: float(0.01, { label: 'RK4 step Ωh', ge: 0.002, le: 0.2, suggestions: [0.005, 0.01, 0.02, 0.05] }),
-  })
-  const { k, orbits, stepSize } = state
-  const [frame, setFrame] = usePlayhead(FRAMES + 1)
+  const tk = useTokens()
+  const { values, set } = useParams({ k: 0.5, orbits: 4, stepSize: 0.01 })
+  const { k, orbits, stepSize } = values
+  const playback = useKeptPlayback(FRAMES + 1)
+  const frame = playback.frame
 
   // One RK4 run of the two masses in Hill's frame, recorded at every step.
   const run = useMemo(() => {
     const tEnd = 2 * Math.PI * orbits
     const steps = Math.ceil(tEnd / stepSize) + 2
-    const tr = trace(rungeKutta(pairRhs(k), 'rk4', { stepSize, tEnd }), { x0: initialPair(DELTA), t0: 0 }, steps, {
-      record: { state: (s) => toFlat(s.x), time: (s) => s.time },
-    })
-    const rows = toRows(tr.series.state)
-    const time = toFlat(tr.series.time)
+    const sol = solveIvp(pairRhs(k), [0, tEnd], initialPair(DELTA), { method: 'RK4', dt: stepSize, maxSteps: steps })
+    const rows = sol.ys.map((y) => toFlat(y))
+    const time = [...sol.t]
     const sep = rows.map(separation)
     return { rows, time, sep, tEnd, rate: measuredRate(time, sep) }
   }, [k, orbits, stepSize])
@@ -87,76 +74,156 @@ export function SpringInstability() {
   const inner = momentum(now[0], now[5]) - momentum(run.rows[0][0], run.rows[0][5])
   const outer = momentum(now[2], now[7]) - momentum(run.rows[0][2], run.rows[0][7])
 
-  const xAxis = useAxis({ label: 'radial x / δ', range: [-extent, extent], nice: false })
-  const yAxis = useAxis({ label: 'azimuthal y / δ', range: [-extent, extent], nice: false, equal: xAxis })
-  const tAxis = useAxis({ label: 'time Ωt', range: [0, run.tEnd] })
-  const sAxis = useAxis({ label: 'separation / δ', log: true })
-  const kAxis = useAxis({ label: 'spring constant k / Ω²', range: [0, K_MAX] })
-  const rAxis = useAxis({ label: 'growth rate s / Ω', range: [0, 0.8] })
+  const buildOrbit = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'inner mass path', x: trails.x1, y: trails.y1, colour: tk.tab0, width: 1 },
+            { name: 'outer mass path', x: trails.x2, y: trails.y2, colour: tk.tab1, width: 1 },
+            { name: 'spring', x: [now[0], now[2]], y: [now[1], now[3]], colour: tk.muted, width: 1 },
+          ]),
+          points([
+            { name: 'inner mass', x: [now[0]], y: [now[1]], colour: tk.tab0 },
+            { name: 'outer mass', x: [now[2]], y: [now[3]], colour: tk.tab1 },
+          ]),
+        ],
+        {
+          figure: fig,
+          aspect: 'equal',
+          x: { label: 'radial x / δ', limits: [-extent, extent] },
+          y: { label: 'azimuthal y / δ', limits: [-extent, extent] },
+        },
+      ),
+    [trails, now, extent, tk],
+  )
+  const buildSeparation = useCallback(
+    (fig: Figure) => {
+      const curves: Curve[] = [{ name: 'separation', x: run.time, y: run.sep, colour: tk.tab2 }]
+      if (reference) {
+        curves.push({
+          name: 'e^{st}, dispersion relation',
+          x: reference.x,
+          y: reference.y,
+          colour: tk.muted,
+          dash: 'dashed',
+        })
+      }
+      return cartesian([lines(curves), points([{ name: 'now', x: [run.time[at]], y: [run.sep[at]], colour: tk.fg }])], {
+        figure: fig,
+        x: { label: 'time Ωt', limits: [0, run.tEnd] },
+        y: { label: 'separation / δ', scale: 'log' },
+      })
+    },
+    [run, reference, at, tk],
+  )
+  const buildRate = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'dispersion relation', x: K_GRID, y: RATE_CURVE, colour: tk.tab2 },
+            { name: 'k = 3Ω², edge of instability', x: [3, 3], y: [0, 0.8], colour: tk.muted, dash: 'dashed' },
+          ]),
+          points([
+            { name: 'maximum', x: [MAX_GROWTH.k], y: [MAX_GROWTH.rate], colour: tk.muted },
+            { name: 'measured', x: [k], y: [Math.max(0, run.rate)], colour: tk.fg },
+          ]),
+        ],
+        {
+          figure: fig,
+          x: { label: 'spring constant k / Ω²', limits: [0, K_MAX] },
+          y: { label: 'growth rate s / Ω', limits: [0, 0.8] },
+        },
+      ),
+    [k, run.rate, tk],
+  )
 
   return (
-    <Figure
+    <FigureFrame
       title="Two masses on a spring in orbit"
       purpose="In a Keplerian disc a weak spring between two masses on neighbouring orbits drives them apart exponentially: the spring moves angular momentum from the inner mass to the outer one."
-      state={state}
-      defaultSize="XL"
+      width="fill"
+      height="auto"
+      playback={playback}
       controls={
-        <Player
-          value={frame}
-          onChange={setFrame}
-          count={FRAMES + 1}
-          label="time"
-          format={(i) => `Ωt = ${run.time[Math.round((i / FRAMES) * last)].toFixed(2)}`}
-        />
+        <div className="flex w-full flex-col gap-3">
+          <div className="flex flex-wrap items-end gap-3">
+            <NumberField
+              label="orbits to integrate"
+              value={orbits}
+              onChange={(v) => set({ orbits: v })}
+              min={1}
+              max={12}
+              integer
+              ladder={[2, 4, 6, 8]}
+              slider={false}
+            />
+            <NumberField
+              label="RK4 step Ωh"
+              value={stepSize}
+              onChange={(v) => set({ stepSize: v })}
+              min={0.002}
+              max={0.2}
+              ladder={[0.005, 0.01, 0.02, 0.05]}
+              slider={false}
+            />
+          </div>
+          <div className="flex flex-col gap-1">
+            <span className="text-xs text-muted-foreground">time</span>
+            <Player
+              controller={playback}
+              stamp={(i) => `Ωt = ${run.time[Math.round((i / FRAMES) * last)].toFixed(2)}`}
+            />
+          </div>
+        </div>
       }
-      readouts={{
-        'growth rate': (
-          <>
-            <Readout label="dispersion relation s / Ω" value={theory.toFixed(4)} />
-            <Readout label="measured from the run" value={run.rate.toFixed(4)} />
-            <Readout label="growth factor per orbit, e^{2πs/Ω}" value={Math.exp(2 * Math.PI * theory).toPrecision(3)} />
-          </>
-        ),
-        now: (
-          <>
-            <Readout label="Ωt" value={run.time[at].toFixed(2)} />
-            <Readout label="separation / δ" value={run.sep[at].toPrecision(3)} />
-            <Readout label="δℓ inner mass / (R₀Ωδ)" value={inner.toPrecision(3)} />
-            <Readout label="δℓ outer mass / (R₀Ωδ)" value={outer.toPrecision(3)} />
-          </>
-        ),
-      }}
       caption="Left: the two masses in the frame rotating at Ω, x outward and y along the orbit, with their paths so far and the spring between them; the axes rescale to follow the masses. Top right: the separation on a log axis, with the dispersion relation's e^{st} dashed through the final point; a straight line means exponential growth. Bottom right: the growth rate from the dispersion relation against k, with the rate measured from the run as a point and the maximum (3/4)Ω at k = (15/16)Ω² marked. Drag the vertical k line to change the spring. The inner mass loses angular momentum and the outer mass gains the same amount."
     >
-      <Dashboard>
-        <DashboardRow minHeight={360}>
-          <DashboardCell aspect="square">
-            <Plot x={xAxis} y={yAxis}>
-              <Curve name="inner mass path" x={trails.x1} y={trails.y1} slot={0} thin />
-              <Curve name="outer mass path" x={trails.x2} y={trails.y2} slot={1} thin />
-              <Segments name="spring" segments={[{ from: [now[0], now[1]], to: [now[2], now[3]] }]} muted />
-              <Points name="inner mass" x={[now[0]]} y={[now[1]]} slot={0} live />
-              <Points name="outer mass" x={[now[2]]} y={[now[3]]} slot={1} live />
-            </Plot>
-          </DashboardCell>
-          <DashboardCell>
-            <Plots rows={2}>
-              <Plot x={tAxis} y={sAxis}>
-                <Curve name="separation" x={run.time} y={run.sep} slot={2} />
-                {reference && <Curve name="e^{st}, dispersion relation" x={reference.x} y={reference.y} muted dashed />}
-                <Points name="now" x={[run.time[at]]} y={[run.sep[at]]} emphasis live />
-              </Plot>
-              <Plot x={kAxis} y={rAxis}>
-                <Curve name="dispersion relation" x={K_GRID} y={RATE_CURVE} slot={2} />
-                <Curve name="k = 3Ω², edge of instability" x={[3, 3]} y={[0, 0.8]} muted dashed />
-                <Points name="maximum" x={[MAX_GROWTH.k]} y={[MAX_GROWTH.rate]} muted />
-                <Points name="measured" x={[k]} y={[Math.max(0, run.rate)]} emphasis live />
-                <Handle {...state.handle('k', { label: 'k' })} />
-              </Plot>
-            </Plots>
-          </DashboardCell>
-        </DashboardRow>
-      </Dashboard>
-    </Figure>
+      <div className="flex flex-col gap-3">
+        <div className="grid items-start gap-3 md:grid-cols-2">
+          <ResponsiveChart className="min-w-0" square build={buildOrbit} />
+          <div className="flex min-w-0 flex-col gap-2">
+            <ResponsiveChart aspect={2} build={buildSeparation} />
+            <ResponsiveChart
+              aspect={2}
+              build={buildRate}
+              overlay={
+                <DraggableLine
+                  axis="x"
+                  value={k}
+                  onChange={(v) => set({ k: v })}
+                  min={0}
+                  max={K_MAX}
+                  step={0.01}
+                  label="k"
+                />
+              }
+            />
+          </div>
+        </div>
+        <ReadoutGroups
+          groups={[
+            {
+              title: 'growth rate',
+              items: [
+                { label: 'dispersion relation s / Ω', value: theory.toFixed(4) },
+                { label: 'measured from the run', value: run.rate.toFixed(4) },
+                { label: 'growth factor per orbit, e^{2πs/Ω}', value: Math.exp(2 * Math.PI * theory).toPrecision(3) },
+              ],
+            },
+            {
+              title: 'now',
+              items: [
+                { label: 'Ωt', value: run.time[at].toFixed(2) },
+                { label: 'separation / δ', value: run.sep[at].toPrecision(3) },
+                { label: 'δℓ inner mass / (R₀Ωδ)', value: inner.toPrecision(3) },
+                { label: 'δℓ outer mass / (R₀Ωδ)', value: outer.toPrecision(3) },
+              ],
+            },
+          ]}
+        />
+      </div>
+    </FigureFrame>
   )
 }

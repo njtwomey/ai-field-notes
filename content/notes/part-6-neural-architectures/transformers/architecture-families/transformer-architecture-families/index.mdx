@@ -1,14 +1,14 @@
 ---
 title: 'Transformer architecture families'
 kind: overview
-summary: 'The four ways transformer blocks are arranged and masked: encoder-only models such as BERT, decoder-only models such as GPT and LLaMA, encoder-decoder models such as T5 and BART, and prefix language models such as UniLM and UL2, with the training objective each implies.'
+summary: 'How transformer blocks are arranged and masked (encoder-only, decoder-only, encoder-decoder and prefix models) and the objective each implies; the latent bottleneck of the Perceiver, depth by a looped block, and the limits of what a fixed-depth transformer computes.'
 tags: [transformer, language-models, architecture, overview]
 aliases: [encoder-only versus decoder-only, transformer families]
 requires: [transformer, causal-masking]
-related: [modern-decoder-block, positional-encoding, large-language-models]
-references: [raffel2020, wang2022architecture]
+related: [modern-decoder-block, positional-encoding, large-language-models, chain-of-thought]
+references: [raffel2020, wang2022architecture, jaegle2021perceiver, dehghani2019universal, merrill2023parallelism]
 status: draft
-updated: 2026-10-12
+updated: 2026-12-05
 ---
 
 <Definition>
@@ -53,12 +53,30 @@ are examples.
 bidirectional over the first $P$ tokens and causal after them. Varying $P$ turns one set of weights into an encoder, a
 decoder or an encoder-decoder; UniLM and UL2 train on a mixture of such masks.
 
+**A latent array decouples cost from input length.** <NoteLink to="perceiver-and-latent-bottlenecks" /> cross-attend
+from a fixed array of $M$ learned latents to an input of $n$ elements, at a cost of $Mn$ scores instead of $n^2$, and
+run their deep self-attention stack over the latents only. Images of 50,176 pixels, audio and point clouds then fit one
+architecture <Cite id="jaegle2021perceiver" />.
+
+**Depth can come from repetition.** <NoteLink to="looped-and-universal-transformers" /> apply one shared block many
+times, so depth costs compute but no parameters, and adaptive computation time lets each position stop after its own
+number of steps <Cite id="dehghani2019universal" />.
+
+**Fixed depth bounds what a transformer computes.** <NoteLink to="expressivity-of-transformers" /> places a
+transformer with log-precision numbers in the constant-depth circuit class $\mathrm{TC}^0$
+<Cite id="merrill2023parallelism" />. Problems that need a chain of dependent steps growing with the input lie outside
+it unless the model adds serial steps, by writing intermediate tokens or by looping its block.
+
 ## How the notes fit together
 
 Start with <NoteLink to="encoder-decoder-transformers" />, the arrangement of the
 <NoteLink to="transformer">original transformer</NoteLink>. The <NoteLink to="encoder-only-transformers" /> and
 <NoteLink to="decoder-only-transformers" /> notes each keep one stack and can be read in either order.
-<NoteLink to="prefix-language-models-and-unified-models" /> comes last, since it interpolates between the others.
+<NoteLink to="prefix-language-models-and-unified-models" /> comes next, since it interpolates between the others.
+<NoteLink to="perceiver-and-latent-bottlenecks" /> and <NoteLink to="looped-and-universal-transformers" /> change the
+stack itself: the first shrinks the sequence the deep layers attend over, the second ties the weights of the layers.
+<NoteLink to="expressivity-of-transformers" /> comes last. It explains what a fixed stack of any of these families can
+compute, and why looping and chain-of-thought tokens extend it.
 
 ## Prerequisites and next steps
 

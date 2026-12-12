@@ -6,16 +6,19 @@ tags: [anomaly-detection, linear-algebra, process-monitoring, worked-example]
 aliases: [Q statistic, squared prediction error, SPE, Hotelling T-squared, PCA anomaly detection, PCA residual, Jackson–Mudholkar limit]
 requires: [principal-component-analysis]
 partOf: [anomaly-detection]
-related: [mahalanobis-distance-outliers, autoencoder-anomaly-detection, chi-squared-distribution]
-references: [jackson1979, box1954, macgregor1995, tracy1992, hubert2005]
+related: [mahalanobis-distance-outliers, autoencoder-anomaly-detection, chi-squared-distribution, robust-principal-component-analysis, robust-covariance-estimation, kernel-principal-component-analysis, comparing-anomaly-detectors]
+references: [jackson1979, box1954, macgregor1995, tracy1992, hubert2005, qin2003, yue2001, alcala2009, ku1995]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-12
 ---
+
+import { MonitoringCharts } from './MonitoringCharts'
+import { SubspaceSplit } from './SubspaceSplit'
 
 <Definition>
 Fit <Gloss name="pca" /> to normal data with mean $\muvec$, covariance eigenvalues $\lambda_1 \ge \dots \ge \lambda_p$
 and unit eigenvectors $\vvec_1, \dots, \vvec_p$, and keep the first $k$ components. For an observation $\xvec$ with
-scores $t_j = \vvec_j^\top(\xvec - \muvec)$, two statistics are computed:
+scores $t_j = \vvec_j\transpose(\xvec - \muvec)$, two statistics are computed:
 
 $$
 T^2 = \sum_{j=1}^{k} \frac{t_j^2}{\lambda_j}, \qquad Q = \norm{\xvec - \hat{\xvec}}^2 = \sum_{j=k+1}^{p} t_j^2,
@@ -37,36 +40,61 @@ unusual in two different ways.
 - **Off the subspace.** The measurements break their normal relationships, such as one sensor disagreeing with the
   rest. The reconstruction from $k$ components cannot reproduce such a point, and $Q$ measures the error.
 
-The two statistics answer different questions and are monitored together <Cite id="macgregor1995" />.
+The two statistics answer different questions and are monitored together <Cite id="macgregor1995" />. $Q$ is also
+called the squared prediction error (SPE). Reconstruction error is the oldest member of a family whose later members
+replace the linear map by a nonlinear one: <NoteLink to="kernel-principal-component-analysis">kernel PCA</NoteLink> and
+the <NoteLink to="autoencoder-anomaly-detection">autoencoder</NoteLink> keep the score $\norm{\xvec - \hat{\xvec}}^2$
+and change how $\hat{\xvec}$ is computed.
 
 ## How the two statistics split the distance
 
-Because the eigenvectors form an orthonormal basis, the squared Mahalanobis distance separates by component:
+Because the eigenvectors form an orthonormal basis, the squared <NoteLink to="mahalanobis-distance">Mahalanobis
+distance</NoteLink> separates by component:
 
 $$
-d^2(\xvec) = (\xvec - \muvec)^\top \Sigmamat^{-1} (\xvec - \muvec) = \sum_{j=1}^{p} \frac{t_j^2}{\lambda_j}
-= T^2 + \sum_{j=k+1}^{p} \frac{t_j^2}{\lambda_j}.
+\begin{aligned}
+d^2(\xvec) &= (\xvec - \muvec)\transpose \Sigmamat^{-1} (\xvec - \muvec) = \sum_{j=1}^{p} \frac{t_j^2}{\lambda_j} \\
+&= T^2 + \sum_{j=k+1}^{p} \frac{t_j^2}{\lambda_j}.
+\end{aligned}
 $$
 
 $T^2$ is the first $k$ terms. The residual terms divide by the small eigenvalues $\lambda_j$, $j > k$, which are poorly
 estimated and dominated by noise. $Q$ sums the residual scores without that division. It stays stable when the small
 eigenvalues are close to zero, and it can be computed without inverting anything.
 
+The residual has a matrix form that the later sections use. Stack the kept eigenvectors as the columns of
+$\Vmat \in \reals^{p \times k}$ and write $\Pmat = \Vmat\Vmat\transpose$ for the projection onto the subspace. Then
+$\hat{\xvec} = \muvec + \Pmat(\xvec - \muvec)$ and the residual is $\rvec = (\eye - \Pmat)(\xvec - \muvec)$, so
+$Q = \norm{\rvec}^2$.
+
 ## Worked example
 
 Two measurements have covariance with eigenvalue $\lambda_1 = 4$ along $\vvec_1 = (1, 1)/\sqrt{2}$ and
-$\lambda_2 = 0.25$ along $\vvec_2 = (1, -1)/\sqrt{2}$, mean zero, and $k = 1$ component kept.
+$\lambda_2 = 0.25$ along $\vvec_2 = (1, -1)/\sqrt{2}$, mean zero, and $k = 1$ component kept. The covariance is
+$\Sigmamat = 4\vvec_1\vvec_1\transpose + 0.25\,\vvec_2\vvec_2\transpose$, with entries $2.125$ on the diagonal and
+$1.875$ off it.
 
-| point          | $t_1$ | $t_2$ | $T^2 = t_1^2/4$ | $Q = t_2^2$ | Euclidean distance |
-| -------------- | ----- | ----- | --------------- | ----------- | ------------------ |
-| $(3, 3)$       | 4.24  | 0     | 4.5             | 0           | 4.24               |
-| $(0.5, -0.5)$  | 0     | 0.71  | 0               | 0.5         | 0.71               |
-| $(1, -1)$      | 0     | 1.41  | 0               | 2.0         | 1.41               |
+| point          | $t_1$ | $t_2$ | $T^2 = t_1^2/4$ | $Q = t_2^2$ | $d^2 = T^2 + Q/0.25$ | Euclidean distance |
+| -------------- | ----- | ----- | --------------- | ----------- | -------------------- | ------------------ |
+| $(3, 3)$       | 4.24  | 0     | 4.5             | 0           | 4.5                  | 4.24               |
+| $(0.5, -0.5)$  | 0     | 0.71  | 0               | 0.5         | 2.0                  | 0.71               |
+| $(1, -1)$      | 0     | 1.41  | 0               | 2.0         | 8.0                  | 1.41               |
 
 If the normal data are Gaussian, $T^2 \sim \ChiSq(1)$ and $Q/\lambda_2 \sim \ChiSq(1)$. At a false-alarm rate of 1% the
 limits are $T^2 = 6.63$ and $Q = 0.25 \times 6.63 = 1.66$. The point $(3, 3)$ is far out along the normal direction of
 variation and passes both tests. The point $(1, -1)$ is closer to the mean in Euclidean distance, but it breaks the
 correlation between the two measurements and exceeds the $Q$ limit.
+
+The Mahalanobis distance of $(1, -1)$ is $d^2 = 8.0$. The 1% limit of $d^2$ is the $\ChiSq(2)$ quantile $9.21$, so
+$d^2$ alone passes the point. $d^2$ pools the residual direction with the subspace direction, and a large deviation in
+one of them is diluted by the extra degree of freedom. $Q$ tests the residual direction on its own.
+
+<SubspaceSplit />
+
+In the figure the limits come from the fitted eigenvalues of 200 simulated rows rather than the true ones. The region
+where both statistics pass is a rectangle aligned with the principal axes: its long side is set by the $T^2$ limit and
+its short side by the $Q$ limit. The Mahalanobis ellipse is the region where $d^2$ passes, and it bulges past the
+rectangle across the short axis and along the long one, while the rectangle's corners lie outside the ellipse.
 
 ## Control limits for Q
 
@@ -101,9 +129,10 @@ $$
 Q_\alpha = \theta_1 \LB \frac{c_\alpha\sqrt{2\theta_2 h_0^2}}{\theta_1} + 1 + \frac{\theta_2 h_0 (h_0 - 1)}{\theta_1^2} \RB^{1/h_0}.
 $$
 
-**Example.** For discarded eigenvalues $(0.5, 0.3, 0.2)$, $\theta_1 = 1$, $\theta_2 = 0.38$, $g = 0.38$ and
-$h = 2.63$. At $\alpha = 0.01$ Box's limit is $4.02$ and Jackson and Mudholkar's is $4.22$. The true 99th percentile,
-from $2 \times 10^6$ simulated draws, is $4.11$.
+**Example.** For discarded eigenvalues $(0.5, 0.3, 0.2)$, $\theta_1 = 1$, $\theta_2 = 0.38$, $\theta_3 = 0.16$,
+$g = 0.38$ and $h = 2.63$. At $\alpha = 0.01$ Box's limit is $4.02$ and Jackson and Mudholkar's is $4.22$. The true 99th
+percentile, from $2 \times 10^6$ simulated draws, is $4.10$. With one discarded eigenvalue, Box's approximation is
+exact: $g = \lambda_p$, $h = 1$, and $Q_\alpha = \lambda_p\,\chi^2_{1,\,1-\alpha}$ as in the worked example.
 
 ## Control limits for T²
 
@@ -114,14 +143,78 @@ $$
 T^2 \sim \frac{k(n - 1)(n + 1)}{n(n - k)}\,F_{k,\,n-k},
 $$
 
-which is wider than $\ChiSq(k)$ for small $n$ and approaches it as $n$ grows <Cite id="tracy1992" />.
+which is wider than $\ChiSq(k)$ for small $n$ and approaches it as $n$ grows <Cite id="tracy1992" />. For $k = 2$ at
+$\alpha = 0.01$ the $F$ limit is $11.7$ with $n = 30$ and $9.52$ with $n = 200$, against $\ChiSq(2)$'s $9.21$.
+
+## Monitoring a process
+
+Process monitoring runs in two phases <Cite id="macgregor1995" />. In phase I, a reference period of normal operation
+is standardised (each variable to zero mean and unit variance), PCA is fitted, $k$ is chosen, and the limits are set.
+Rows of the reference period that exceed the limits are inspected, removed if they are faults, and the model is
+refitted. In phase II, each new row is standardised with the reference means and scales and scored, and a $T^2$ or $Q$
+above its limit raises an alarm.
+
+The figure below runs both phases on a simulated process. Eight sensors are driven by two latent factors: a throughput
+factor that moves every sensor together, and a temperature contrast between sensors 1 to 4 and sensors 5 to 8. Each
+sensor adds its own noise. PCA with $k = 2$ keeps 93% of the variance of the standardised reference rows. The test
+stream is normal for 100 steps, and a fault starts at step 101.
+
+<MonitoringCharts />
+
+The two faults show the division of labour. At the defaults (seed 1, 200 reference rows, $\alpha = 0.01$), a bias of 1.5
+standard deviations on sensor 3 takes $Q$ above its limit of $1.72$ on 77 of the 100 faulty rows. $T^2$ flags 3 of them,
+close to the 1 in 100 expected on normal rows. A shift of 3 standard deviations along the throughput factor keeps the
+sensors correlated as usual: $T^2$ flags 48 of the faulty rows and $Q$ flags 1. Before the fault, $T^2$ raises 1 false
+alarm in 100 rows and $Q$ none.
+
+**Why a sensor bias lands in $Q$.** Let a bias of size $b$ hit variable $i$, so the observation becomes
+$\xvec + b\,\evec_i$, with $\evec_i$ the $i$-th unit vector. The residual becomes $\rvec + b(\eye - \Pmat)\evec_i$.
+Because $\eye - \Pmat$ is a projection, $\norm{(\eye - \Pmat)\evec_i}^2 = 1 - h_i$, where
+$h_i = \sum_{j \le k} v_{ji}^2$ is the leverage of variable $i$ on the kept subspace. The expected $Q$ therefore grows
+by $b^2(1 - h_i)$, and the rest of the bias, $b^2 h_i$ in squared length, moves the scores. In the figure sensor 3 has
+leverage $h_3 = 0.21$, so the bias of 1.5 adds about $1.5^2 \times 0.79 = 1.78$ to $Q$, whose normal mean is about
+$\theta_1 = 0.6$. For a fault along a direction inside the subspace, $\eye - \Pmat$ maps the fault to zero, and only
+$T^2$ changes.
+
+**Finding the cause.** A large $Q$ says that the correlation structure broke, not where. The contribution of variable
+$i$ is its share $r_i^2$ of $Q = \sum_i r_i^2$, and a contribution plot shows them side by side. In the figure, sensor 3
+has the largest contribution on 75 of the 77 flagged rows. Contributions smear: the projection $\eye - \Pmat$ spreads a
+single-variable fault over the other residuals, so the largest contribution can point to the wrong variable when the
+faulty variable has high leverage <Cite id="alcala2009" />. Reconstruction-based contributions correct for this by
+asking how much $Q$ drops when each variable in turn is reconstructed from the others <Cite id="alcala2009" />.
+
+**One alarm instead of two.** Running two charts at $\alpha$ each gives a joint false-alarm rate up to $2\alpha$. The
+combined index $\varphi = T^2/T^2_\alpha + Q/Q_\alpha$ sums the two statistics scaled by their limits. Its limit
+comes from Box's approximation applied to $\varphi$ as a quadratic form in $\xvec - \muvec$ <Cite id="yue2001" />
+<Cite id="qin2003" />.
 
 ## Choosing the number of components
 
-$k$ decides what counts as normal variation. Too few components push normal variation into the residual and inflate
-$Q$ for normal points. Too many absorb anomalous directions into the subspace, where the $T^2$ term divides them by
-small eigenvalues. Common rules keep enough components to explain a fixed share of the variance, or choose $k$ by
-cross-validated reconstruction error on normal data.
+$k$ decides what counts as normal variation. Too few components leave normal variation in the residual. The limit
+$Q_\alpha$ grows with the discarded eigenvalues, so false alarms stay at $\alpha$, but real faults are hidden under the
+inflated limit. In the figure, $k = 1$ leaves the temperature factor in the residual: $Q_\alpha$ rises from $1.72$ to
+$15.1$, and $Q$ flags 1 of the 100 rows with the sensor bias. Too many components absorb anomalous directions into the
+subspace, where $T^2$ divides them by small eigenvalues. With $k = 5$, $T^2$ flags 21 of the biased rows and $Q$ 66.
+Common rules keep enough components to explain a fixed share of the
+variance, or choose $k$ by cross-validated reconstruction error on normal data.
+
+## Practice
+
+- **Standardise** variables before fitting unless their units are comparable. PCA on raw measurements is dominated by
+  the variables with the largest variance.
+- **Empirical limits.** When scores are not Gaussian, set each limit at the $1 - \alpha$ empirical quantile of $T^2$ and
+  $Q$ on held-out normal rows. Scored on the fitting rows themselves, $Q$ is biased low.
+- **Autocorrelated data.** Sensors sampled faster than the process changes give autocorrelated rows, which break the
+  independence behind the limits. Dynamic PCA augments each row with its $l$ previous rows and fits PCA to the stacked
+  vectors, so the subspace captures the normal dynamics as well <Cite id="ku1995" />.
+- **Drift.** A process whose normal state moves slowly needs a model that moves with it: PCA refitted over a moving
+  window, or updated recursively, as in
+  <NoteLink to="randomised-and-incremental-principal-component-analysis">incremental PCA</NoteLink>. Distinguishing
+  drift from a slow fault is the problem of <NoteLink to="concept-drift-adaptation">concept drift adaptation</NoteLink>.
+- **Beyond process control**, the same score ranks rows in tabular <NoteLink to="anomaly-detection">anomaly
+  detection</NoteLink>. Benchmarks treat it as a cheap baseline beside the <NoteLink to="isolation-forest">isolation
+  forest</NoteLink> and the <Gloss name="lof">local outlier factor</Gloss>
+  (<NoteLink to="comparing-anomaly-detectors">comparing anomaly detectors</NoteLink>).
 
 ## Assumptions
 
@@ -130,14 +223,19 @@ cross-validated reconstruction error on normal data.
   squared error recovers the PCA subspace.
 - **Gaussian scores, for the limits.** The $\ChiSq$ and $F$ limits assume Gaussian data. Otherwise use empirical
   quantiles of $T^2$ and $Q$ on held-out normal data.
+- **Independent rows.** The limits treat rows as independent draws. Autocorrelated rows raise the false-alarm rate.
 - **Stationary operation.** Process monitoring assumes that the normal correlation structure does not drift.
 
 ## Pitfalls
 
 - **Outliers in the training data.** Classical PCA is as sensitive to outliers as the sample covariance. A few
-  anomalies can rotate a component toward themselves, after which they have small $Q$. Robust PCA methods such as
-  ROBPCA fit the subspace to the clean core of the data <Cite id="hubert2005" />.
-- **Scaling.** PCA on raw measurements is dominated by the variables with the largest variance. Standardise variables
-  unless their units are comparable.
-- **Finding the cause.** A large $Q$ says that the correlation structure broke, not where. Contribution plots, which
-  show each variable's share of $\norm{\xvec - \hat{\xvec}}^2$, point to the variables involved.
+  anomalies can rotate a component toward themselves, after which they have small $Q$. Robust PCA methods fit the
+  subspace to the clean core of the data. ROBPCA combines projection pursuit with a
+  <NoteLink to="robust-covariance-estimation">robust covariance estimate</NoteLink> <Cite id="hubert2005" />. When the
+  corruption is a sparse set of gross errors in individual entries,
+  <NoteLink to="robust-principal-component-analysis">principal component pursuit</NoteLink> splits the data matrix into
+  a low-rank part and a sparse part, and the sparse part marks the corrupted entries.
+- **Scaling.** Standardising with the reference period's scales fixes the units. Rescaling with the test rows' own
+  scales hides shifts in level and spread.
+- **Masked faults.** A fault that lies along the subspace and is small relative to $\lambda_1$ passes both charts. In
+  the figure, a process shift of 1.5 standard deviations takes $T^2$ above its limit on 8 of the 100 faulty rows.

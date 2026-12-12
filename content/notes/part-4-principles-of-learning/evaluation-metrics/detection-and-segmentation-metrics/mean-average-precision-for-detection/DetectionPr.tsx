@@ -1,8 +1,12 @@
-import { useMemo } from 'react'
-import { Curve, Figure, formatNumber, int, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { expit } from 'omai-engine/numerics/special'
+import { Generator, keyFromPath } from 'omai-engine/random'
+import { item, linspace, toFlat } from 'omai-engine/tensor'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
 import { apAllPoint, apSampled, interpolated, prCurve } from '../_shared/ap'
-import { linspace, toFlat } from 'aifn-compute/foundation/tensor'
-import { normal, stream, uniform } from 'aifn-compute/foundation/random'
 
 const OBJECTS = 12
 const BACKGROUND = 6
@@ -10,22 +14,23 @@ const COCO_THRESHOLDS = toFlat(linspace(0.5, 0.95, 10))
 
 type Detection = { score: number; object: number; iou: number }
 
+const sigmoid = (z: number) => item(expit(z))
+
 /** Simulated detections: most objects are found with some IoU, some twice, and a few false alarms fire on background. */
 function simulate(seed: number): Detection[] {
-  const g = stream(seed)
+  const g = new Generator(keyFromPath(0, seed))
   const out: Detection[] = []
-  const sigmoid = (z: number) => 1 / (1 + Math.exp(-z))
   for (let o = 0; o < OBJECTS; o++) {
-    if (uniform(g) < 0.9) {
-      const iou = 0.35 + 0.6 * uniform(g) ** 0.6
-      out.push({ object: o, iou, score: sigmoid(6 * (iou - 0.55) + 0.8 * normal(g)) })
+    if (item(g.uniform([])) < 0.9) {
+      const iou = 0.35 + 0.6 * item(g.uniform([])) ** 0.6
+      out.push({ object: o, iou, score: sigmoid(6 * (iou - 0.55) + 0.8 * item(g.normal([]))) })
     }
-    if (uniform(g) < 0.25) {
-      const iou = 0.3 + 0.4 * uniform(g)
-      out.push({ object: o, iou, score: sigmoid(4 * (iou - 0.7) + 0.8 * normal(g)) })
+    if (item(g.uniform([])) < 0.25) {
+      const iou = 0.3 + 0.4 * item(g.uniform([]))
+      out.push({ object: o, iou, score: sigmoid(4 * (iou - 0.7) + 0.8 * item(g.normal([]))) })
     }
   }
-  for (let b = 0; b < BACKGROUND; b++) out.push({ object: -1, iou: 0, score: sigmoid(-1 + 1.2 * normal(g)) })
+  for (let b = 0; b < BACKGROUND; b++) out.push({ object: -1, iou: 0, score: sigmoid(-1 + 1.2 * item(g.normal([]))) })
   return out.sort((a, b) => b.score - a.score)
 }
 
@@ -44,14 +49,13 @@ function match(dets: Detection[], t: number): boolean[] {
  * AP integrates its monotone envelope. COCO's mAP averages the 101-point AP over IoU thresholds 0.50 to 0.95.
  */
 export function DetectionPr() {
-  const state = useFigureState({
-    threshold: slider(0.5, 0.95, 0.5, { step: 0.05, label: 'IoU threshold' }),
-    seed: int(3, { min: 1, max: 40, step: 1, label: 'seed', format: (v) => String(v) }),
-  })
+  const tk = useTokens()
+  const { values, set } = useParams({ threshold: 0.5, seed: 3 })
+  const { threshold, seed } = values
 
   const r = useMemo(() => {
-    const dets = simulate(state.seed)
-    const tp = match(dets, state.threshold)
+    const dets = simulate(seed)
+    const tp = match(dets, threshold)
     const curve = prCurve(tp, OBJECTS)
     const envelope = curve.recall.map((rv) => interpolated(curve, rv))
     const coco =
@@ -66,39 +70,70 @@ export function DetectionPr() {
       hundred: apSampled(curve, 101),
       coco,
     }
-  }, [state.threshold, state.seed])
+  }, [threshold, seed])
 
-  const series = [
-    { name: 'precision at each detection', x: r.curve.recall, y: r.curve.precision, slot: 0 },
-    { name: 'interpolated envelope', x: r.curve.recall, y: r.envelope, slot: 1, dashed: true },
-    { name: 'detections', x: r.curve.recall, y: r.curve.precision, slot: 0 },
-  ] as const
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'precision at each detection', x: r.curve.recall, y: r.curve.precision, colour: tk.tab0, width: 2 },
+            {
+              name: 'interpolated envelope',
+              x: r.curve.recall,
+              y: r.envelope,
+              colour: tk.tab1,
+              width: 2,
+              dash: 'dashed',
+            },
+          ]),
+          points([{ name: 'detections', x: r.curve.recall, y: r.curve.precision, colour: tk.tab0 }]),
+        ],
+        { figure: fig, x: { label: 'recall', limits: [0, 1] }, y: { label: 'precision', limits: [0, 1.05] } },
+      ),
+    [r, tk],
+  )
 
-  const xAxis = useAxis({ label: 'recall', range: [0, 1] })
-  const yAxis = useAxis({ label: 'precision', range: [0, 1.05] })
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Average precision for one class"
-      state={state}
       caption={`A detector's outputs for ${OBJECTS} objects, sorted by confidence and matched to ground truth at the IoU threshold: each object can be claimed once, so duplicates and background detections are false positives. Precision zigzags as recall grows; AP is the area under the dashed envelope, the best precision at each recall or higher. Raise the threshold to see strict localisation turn true positives into false ones. COCO's mAP averages the 101-point AP over thresholds 0.50 to 0.95.`}
-
-      readouts={
+      controls={
         <>
-          <Readout label="true / false positives" value={`${r.tp} / ${r.fp}`} />
-          <Readout label="AP (all-point)" value={formatNumber(r.all)} />
-          <Readout label="AP (11-point)" value={formatNumber(r.eleven)} />
-          <Readout label="AP (101-point)" value={formatNumber(r.hundred)} />
-          <Readout label="COCO AP@[.50:.95]" value={formatNumber(r.coco)} />
+          <NumberField
+            label="IoU threshold"
+            value={threshold}
+            onChange={(v) => set({ threshold: v })}
+            min={0.5}
+            max={0.95}
+            step={0.05}
+          />
+          <NumberField
+            label="seed"
+            value={seed}
+            onChange={(v) => set({ seed: v })}
+            min={1}
+            max={40}
+            step={1}
+            integer
+            slider={false}
+            format={(v) => String(v)}
+          />
         </>
       }
+      readouts={[
+        { label: 'true / false positives', value: `${r.tp} / ${r.fp}` },
+        { label: 'AP (all-point)', value: formatNumber(r.all) },
+        { label: 'AP (11-point)', value: formatNumber(r.eleven) },
+        { label: 'AP (101-point)', value: formatNumber(r.hundred) },
+        { label: 'COCO AP@[.50:.95]', value: formatNumber(r.coco) },
+      ]}
     >
       <div className="mx-auto w-full max-w-2xl">
-        <Plot x={xAxis} y={yAxis} height={340}>
-          <Curve {...series[0]} />
-          <Curve {...series[1]} />
-          <Points {...series[2]} />
-        </Plot>
+        <ResponsiveChart aspect={672 / 340} narrowAspect={1.2} build={build} />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

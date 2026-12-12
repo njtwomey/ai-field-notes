@@ -1,13 +1,23 @@
-import { useMemo } from 'react'
-import { Area, Figure, float, formatNumber, Handle, Plot, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo, useState } from 'react'
+import { normalPdf } from 'omai-engine/numerics/special'
+import { item, linspace, toFlat } from 'omai-engine/tensor'
+import { cartesian, lines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { DraggableLine, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
 import { METRIC_LABELS, expectedCounts, metricsFrom, type MetricKey } from './binormal'
-import { linspace, toFlat } from 'aifn-compute/foundation/tensor'
-import { normalPdf } from 'aifn-compute/numerics/special'
 
 const N = 1000
 const X = toFlat(linspace(-4, 7, 221))
 
 const show = (v: number) => (Number.isFinite(v) ? formatNumber(v) : '—')
+
+/** The top of a y axis that only grows (aifn `hold: 'union'` on an axis starting at 0). */
+function useHeldTop(peak: number): number {
+  const [held, setHeld] = useState(peak)
+  if (peak > held) setHeld(peak)
+  return Math.max(held, peak)
+}
 
 /**
  * Two class-conditional score densities, each scaled by its share of the population, a draggable decision threshold,
@@ -29,26 +39,37 @@ export function ConfusionExplorer({
   separation?: number
   threshold?: number
 }) {
-  const state = useFigureState({
-    pi: slider(0.01, 0.5, prevalence, { step: 0.01, label: 'prevalence π' }),
-    d: float(separation, { min: 0, max: 4, step: 0.1, label: 'separation d' }),
-    t: slider(-3, 6, threshold, { step: 0.05, label: 'threshold t' }),
-  })
+  const tk = useTokens()
+  const { values, set } = useParams({ pi: prevalence, d: separation, t: threshold })
+  const { pi, d, t } = values
 
-  const counts = expectedCounts(state.t, state.d, state.pi, N)
+  const counts = expectedCounts(t, d, pi, N)
   const m = metricsFrom(counts)
-  const series = useMemo(
-    () =>
-      [
-        { name: 'negatives', x: X, y: X.map((x) => (1 - state.pi) * normalPdf(x)), slot: 0 },
+  const dens = useMemo(
+    () => ({
+      neg: X.map((x) => (1 - pi) * item(normalPdf(x))),
+      pos: X.map((x) => pi * item(normalPdf(x - d))),
+    }),
+    [pi, d],
+  )
+  const top = useHeldTop(Math.max(...dens.neg, ...dens.pos) * 1.05)
+
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'negatives', x: X, y: dens.neg, colour: tk.tab0, width: 2, area: true },
+            { name: 'positives', x: X, y: dens.pos, colour: tk.tab1, width: 2, area: true },
+          ]),
+        ],
         {
-          name: 'positives',
-          x: X,
-          y: X.map((x) => state.pi * normalPdf(x - state.d)),
-          slot: 1,
+          figure: fig,
+          x: { label: 'score', limits: [-4, 7] },
+          y: { label: 'density × share', limits: [0, top] },
         },
-      ] as const,
-    [state.pi, state.d],
+      ),
+    [dens, top, tk],
   )
 
   const cell = (label: string, value: number, tone: 'right' | 'wrong') => (
@@ -63,31 +84,58 @@ export function ConfusionExplorer({
     </div>
   )
 
-  const xAxis = useAxis({ label: 'score', range: [-4, 7] })
-  const yAxis = useAxis({ label: 'density × share', hold: 'union' })
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title={title}
-      state={state}
       caption={
         caption ??
         'Negative scores follow N(0, 1) and positive scores N(d, 1); each density is scaled by its share of the population. Cases scoring above the threshold are predicted positive. Drag the threshold, or change the prevalence and the separation d, and watch the confusion matrix for 1,000 cases and the metrics below it.'
       }
-
-      readouts={
+      controls={
         <>
-          {metrics.map((k) => (
-            <Readout key={k} label={METRIC_LABELS[k]} value={show(m[k])} />
-          ))}
+          <NumberField
+            label="prevalence π"
+            value={pi}
+            onChange={(v) => set({ pi: v })}
+            min={0.01}
+            max={0.5}
+            step={0.01}
+          />
+          <NumberField
+            label="separation d"
+            value={d}
+            onChange={(v) => set({ d: v })}
+            min={0}
+            max={4}
+            step={0.1}
+            slider={false}
+          />
+          <NumberField label="threshold t" value={t} onChange={(v) => set({ t: v })} min={-3} max={6} step={0.05} />
         </>
       }
+      readouts={metrics.map((k) => ({ label: METRIC_LABELS[k], value: show(m[k]) }))}
     >
       <div className="grid items-center gap-4 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-        <Plot x={xAxis} y={yAxis} height={260}>
-          <Area {...series[0]} />
-          <Area {...series[1]} />
-          <Handle {...state.handle('t', { label: 'threshold' })} />
-        </Plot>
+        <ResponsiveChart
+          className="min-w-0"
+          aspect={480 / 260}
+          narrowAspect={350 / 260}
+          narrowBelow={400}
+          build={build}
+          overlay={
+            <DraggableLine
+              axis="x"
+              value={t}
+              onChange={(v) => set({ t: v })}
+              min={-3}
+              max={6}
+              step={0.05}
+              label="threshold"
+            />
+          }
+        />
         <div className="grid grid-cols-[auto_1fr_1fr] gap-1.5 text-center text-xs">
           <span />
           <span className="text-muted-foreground">predicted +</span>
@@ -100,6 +148,6 @@ export function ConfusionExplorer({
           {cell('TN', counts.tn, 'right')}
         </div>
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

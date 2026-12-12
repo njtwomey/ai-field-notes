@@ -1,37 +1,45 @@
 /**
  * Small helpers shared by the filters-and-transforms pages: stems for discrete sequences, one-sided DFT amplitude
- * spectra, SNR, seeded noise and raster rows. Signal processing itself comes from aifn; these only shape its results
- * for the charts.
+ * spectra, SNR, seeded noise and raster rows. Signal processing itself comes from omai-engine; these only shape its
+ * results for the charts.
  */
-import { rfft } from 'aifn-compute/foundation/fourier'
-import { normals, stream } from 'aifn-compute/foundation/random'
-import { toComplexFlat, toFlat, type Tensor } from 'aifn-compute/foundation/tensor'
-import { getWindow, type WindowSpec } from 'aifn-compute/signal/windows'
+import { rfft } from 'omai-engine/numerics/fourier'
+import { keyFromPath, normal } from 'omai-engine/random'
+import { getWindow, type WindowSpec } from 'omai-engine/signal'
+import { imag, real, toFlat, type Value } from 'omai-engine/tensor'
 
-/** Vertical segments from (xᵢ, 0) to (xᵢ, yᵢ): a stem plot's stalks (draw `Points` for the heads). */
-export function stems(x: ArrayLike<number>, y: ArrayLike<number>, base = 0) {
-  return Array.from({ length: x.length }, (_, i) => ({
-    from: [x[i], base] as const,
-    to: [x[i], y[i]] as const,
-  }))
+/**
+ * A stem plot's stalks from (xᵢ, base) to (xᵢ, yᵢ) as one NaN-broken curve for `lines` (draw `points` for the heads):
+ * `lines([{ ...stems(x, y), colour: t.muted, width: 1 }])`.
+ */
+export function stems(x: ArrayLike<number>, y: ArrayLike<number>, base = 0): { x: number[]; y: number[] } {
+  const xs: number[] = []
+  const ys: number[] = []
+  for (let i = 0; i < x.length; i++) {
+    const xi = x[i] ?? 0
+    xs.push(xi, xi, Number.NaN)
+    ys.push(base, y[i] ?? 0, Number.NaN)
+  }
+  return { x: xs, y: ys }
 }
 
 /**
  * The one-sided amplitude spectrum of x under a window, scaled so that a sinusoid A cos(2πfn + φ) centred on a bin reads
- * A at that bin (2|X_k| / Σw; DC and Nyquist once), at nfft = pad·N points; with its phase in radians and frequencies in
- * cycles per sample.
+ * A at that bin (2|X_k| / Σw; DC and Nyquist once), at nfft = pad·N points; with its phase in radians, frequencies in
+ * cycles per sample, and the raw bins X.
  */
 export function amplitudeSpectrum(x: ArrayLike<number>, window: WindowSpec = 'rectangular', pad = 1) {
   const n = x.length
-  const w = toFlat(getWindow(window, n, { periodic: true }))
+  const w = toFlat(getWindow(window, n))
   const gain = w.reduce((a, b) => a + b, 0)
   const nfft = n * pad
-  const X = toComplexFlat(
-    rfft(
-      Float64Array.from({ length: n }, (_, i) => x[i] * w[i]),
-      { n: nfft },
-    ) as Tensor,
+  const spectrum = rfft(
+    Float64Array.from({ length: n }, (_, i) => (x[i] ?? 0) * (w[i] ?? 0)),
+    nfft,
   )
+  const re = toFlat(real(spectrum))
+  const im = toFlat(imag(spectrum))
+  const X = re.map((r, k) => ({ re: r, im: im[k] ?? 0 }))
   const f = X.map((_, k) => k / nfft)
   const amp = X.map((z, k) => ((k === 0 || 2 * k === nfft ? 1 : 2) * Math.hypot(z.re, z.im)) / gain)
   const phase = X.map((z) => Math.atan2(z.im, z.re))
@@ -43,20 +51,22 @@ export function snrDb(clean: ArrayLike<number>, estimate: ArrayLike<number>): nu
   let s = 0
   let e = 0
   for (let i = 0; i < clean.length; i++) {
-    s += clean[i] ** 2
-    e += (clean[i] - estimate[i]) ** 2
+    const c = clean[i] ?? 0
+    s += c ** 2
+    e += (c - (estimate[i] ?? 0)) ** 2
   }
   return 10 * Math.log10(s / Math.max(e, 1e-300))
 }
 
 /** n seeded standard-normal draws times sd (the same draws for the same name). */
 export function noise(name: string, n: number, sd = 1): number[] {
-  return toFlat(normals(stream(name), n, 0, sd))
+  if (n <= 0) return []
+  return toFlat(normal(keyFromPath(0, name), [n])).map((v) => sd * v)
 }
 
-/** The rows of a [r, c] tensor, for a `Raster`. */
-export function rows(t: Tensor): number[][] {
-  const [r, c] = t.shape
+/** The rows of a [r, c] tensor, for a heatmap. */
+export function rows(t: Value): number[][] {
+  const [r = 0, c = 0] = t.shape
   const v = toFlat(t)
   return Array.from({ length: r }, (_, i) => v.slice(i * c, (i + 1) * c))
 }

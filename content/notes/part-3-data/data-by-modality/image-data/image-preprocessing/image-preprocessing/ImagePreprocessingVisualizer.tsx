@@ -1,31 +1,34 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo, type ReactNode } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+
+type Mode = 'aspect_ratio' | 'resampling_aliasing' | 'tiling_coverage'
+
+const MODES: { value: Mode; label: string }[] = [
+  { value: 'aspect_ratio', label: 'Aspect Ratio: Anisotropic Squish vs Center Crop vs Letterbox Padding' },
+  {
+    value: 'resampling_aliasing',
+    label: 'Downsampling Resampling: Aliased Nearest vs Anti-Aliased Area (Parmar 2022)',
+  },
+  { value: 'tiling_coverage', label: 'Gigapixel Tiling: Patch Overlap vs Boundary Seam Redundancy' },
+]
+
+/** A readout label led by a coloured dot (the mark aifn's Readout drew for its colour). */
+function dotted(label: ReactNode, colour: string): ReactNode {
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ background: colour }} />
+      {label}
+    </span>
+  )
+}
 
 export function ImagePreprocessingVisualizer() {
-  const state = useFigureState({
-    visualizerMode: choice<'aspect_ratio' | 'resampling_aliasing' | 'tiling_coverage'>(
-      [
-        { value: 'aspect_ratio', label: 'Aspect Ratio: Anisotropic Squish vs Center Crop vs Letterbox Padding' },
-        {
-          value: 'resampling_aliasing',
-          label: 'Downsampling Resampling: Aliased Nearest vs Anti-Aliased Area (Parmar 2022)',
-        },
-        { value: 'tiling_coverage', label: 'Gigapixel Tiling: Patch Overlap vs Boundary Seam Redundancy' },
-      ],
-      'aspect_ratio',
-      { label: 'preprocessing operation' },
-    ),
-    downsampleScale: slider(2, 16, 4, {
-      step: 2,
-      label: 'downsampling scale factor K (e.g. 4x = 1024 to 256)',
-    }),
-    overlapPercent: slider(0, 50, 25, {
-      step: 5,
-      label: 'tiling patch overlap fraction (%)',
-    }),
-  })
+  const tk = useTokens()
+  const { values, set } = useParams({ visualizerMode: 'aspect_ratio' as Mode, downsampleScale: 4, overlapPercent: 25 })
 
-  const { visualizerMode, downsampleScale, overlapPercent } = state
+  const { visualizerMode, downsampleScale, overlapPercent } = values
 
   const results = useMemo(() => {
     if (visualizerMode === 'aspect_ratio') {
@@ -116,71 +119,101 @@ export function ImagePreprocessingVisualizer() {
     }
   }, [visualizerMode, downsampleScale, overlapPercent])
 
-  const axisX = useAxis({
-    label: results.axisXLabel,
-    range: results.xRange,
-  })
-
-  const axisY = useAxis({
-    label: results.axisYLabel,
-    range: results.yRange,
-  })
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name:
+                visualizerMode === 'aspect_ratio'
+                  ? 'Center-Crop Discarded Information Ratio (%)'
+                  : visualizerMode === 'resampling_aliasing'
+                    ? 'Anti-Aliased Filter Benchmark (<5% Noise)'
+                    : 'Non-Overlapping Tile Baseline (256 Patches)',
+              x: results.x,
+              y: results.baseline,
+              colour: tk.tab2,
+              dash: 'dashed',
+              width: 1.8,
+            },
+          ]),
+          lines([
+            {
+              name:
+                visualizerMode === 'aspect_ratio'
+                  ? 'Anisotropic Squish Geometric Distortion (%)'
+                  : visualizerMode === 'resampling_aliasing'
+                    ? 'Aliased Nearest Resampling Noise Energy (%)'
+                    : 'Extracted Patches Under Stride Overlap',
+              x: results.x,
+              y: results.y,
+              colour: tk.tab0,
+              width: 2.5,
+            },
+          ]),
+          points([{ name: 'Operating Config', x: results.x, y: results.y, colour: tk.tab0, size: 7 }]),
+        ],
+        {
+          figure: fig,
+          title: 'Image Transformation Profile',
+          x: { label: results.axisXLabel, limits: results.xRange },
+          y: { label: results.axisYLabel, limits: results.yRange },
+        },
+      ),
+    [results, tk, visualizerMode],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Image Preprocessing: Aspect Ratio Handling, Resampling Aliasing, and Gigapixel Tiling"
-      state={state}
-      hoverReadout={false}
       caption="Essential image preparation transforms: The trade-off between geometric stretching distortion and cropping loss, high-frequency aliasing during unfiltered downsampling, and tile inflation in gigapixel patching."
-      readouts={
+      controls={
         <>
-          <Readout label="Preprocessing Step" value={results.stat1} />
-          <Readout label="Distortion Metric" value={results.stat2} />
-          <Readout
-            label={
-              visualizerMode === 'aspect_ratio'
-                ? 'Crop Loss'
-                : visualizerMode === 'resampling_aliasing'
-                  ? 'Anti-Aliased'
-                  : 'Total Patches'
-            }
-            value={results.stat3}
-            color={visualizerMode === 'resampling_aliasing' ? 'var(--blue-600)' : 'var(--amber-600)'}
+          <Select
+            label="preprocessing operation"
+            value={visualizerMode}
+            options={MODES}
+            onChange={(v) => set({ visualizerMode: v })}
           />
-          <Readout label="Pipeline Directive" value={results.warning} color="var(--red-600)" />
+          <NumberField
+            label="downsampling scale factor K (e.g. 4x = 1024 to 256)"
+            value={downsampleScale}
+            onChange={(v) => set({ downsampleScale: v })}
+            min={2}
+            max={16}
+            step={2}
+          />
+          <NumberField
+            label="tiling patch overlap fraction (%)"
+            value={overlapPercent}
+            onChange={(v) => set({ overlapPercent: v })}
+            min={0}
+            max={50}
+            step={5}
+          />
         </>
       }
+      readouts={[
+        { label: 'Preprocessing Step', value: results.stat1 },
+        { label: 'Distortion Metric', value: results.stat2 },
+        {
+          label: dotted(
+            visualizerMode === 'aspect_ratio'
+              ? 'Crop Loss'
+              : visualizerMode === 'resampling_aliasing'
+                ? 'Anti-Aliased'
+                : 'Total Patches',
+            visualizerMode === 'resampling_aliasing' ? tk.tab0 : tk.tab3,
+          ),
+          value: results.stat3,
+        },
+        { label: dotted('Pipeline Directive', tk.tab7), value: results.warning },
+      ]}
     >
-      <Plot x={axisX} y={axisY} title="Image Transformation Profile">
-        <Curve
-          name={
-            visualizerMode === 'aspect_ratio'
-              ? 'Center-Crop Discarded Information Ratio (%)'
-              : visualizerMode === 'resampling_aliasing'
-                ? 'Anti-Aliased Filter Benchmark (<5% Noise)'
-                : 'Non-Overlapping Tile Baseline (256 Patches)'
-          }
-          x={results.x}
-          y={results.baseline}
-          slot={2}
-          dashed
-          width={1.8}
-        />
-        <Curve
-          name={
-            visualizerMode === 'aspect_ratio'
-              ? 'Anisotropic Squish Geometric Distortion (%)'
-              : visualizerMode === 'resampling_aliasing'
-                ? 'Aliased Nearest Resampling Noise Energy (%)'
-                : 'Extracted Patches Under Stride Overlap'
-          }
-          x={results.x}
-          y={results.y}
-          slot={0}
-          width={2.5}
-        />
-        <Points name="Operating Config" x={results.x} y={results.y} slot={0} size={7} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={720 / 280} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

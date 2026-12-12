@@ -1,19 +1,20 @@
-import { useMemo } from 'react'
+import { useCallback, useMemo, useState } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import { extentOf, type Figure, type Range, unionRange } from 'omai-render/figure'
 import {
-  Curve,
-  Figure,
-  formatNumber,
-  Handle,
-  Plot,
-  Readout,
-  seriesLayers,
-  type SeriesSpec,
-  setting,
-  slider,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
-import { stream, uniform } from 'aifn-compute/foundation/random'
+  DraggableLine,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  Toggle,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { passiveAggressiveAlgorithm } from 'omai-engine/linear'
+import { Generator, key } from 'omai-engine/random'
+import { item } from 'omai-engine/tensor'
+import { iterate } from 'omai-engine/trace'
 
 // Homogeneous online transfer learning (Zhao & Hoi, 2010) on a stream of 2-D points. The source classifier h is a
 // fixed line; the target learner f is a linear passive-aggressive classifier; the ensemble mixes the two with
@@ -26,38 +27,56 @@ const ETA = 0.5
 const SOURCE_SCALE = 3
 
 const STREAM = (() => {
-  const r = stream(2)
-  return Array.from({ length: T }, () => ({ x: [2 * uniform(r) - 1, 2 * uniform(r) - 1], flip: uniform(r) < NOISE }))
+  const r = new Generator(2)
+  return Array.from({ length: T }, () => ({
+    x: [2 * item(r.uniform([])) - 1, 2 * item(r.uniform([])) - 1],
+    flip: item(r.uniform([])) < NOISE,
+  }))
 })()
 
+const STREAM_ROWS = STREAM.map((s) => [s.x[0], s.x[1], 1])
+
 const clip01 = (z: number) => Math.min(1, Math.max(0, (z + 1) / 2))
+
+/**
+ * The target learner f: PA-I (Crammer et al.) on the hinge loss over the stream in order, with the bias as a constant
+ * feature so it enters the step size |x|² + 1. Returns f before each example and after the last (T + 1 weight vectors).
+ */
+function targetLearner(labels: number[]): number[][] {
+  const hyper = { variant: 'pa1', c: C, epsilon: 0, maxEpochs: 1, shuffle: false, fitIntercept: false } as const
+  const alg = passiveAggressiveAlgorithm({ x: STREAM_ROWS, y: labels }, hyper, key(0))
+  return Array.from(iterate(alg, { maxSteps: T }), (s) => s.state.w)
+}
 const sign = (z: number) => (z >= 0 ? 1 : -1)
 
 function simulate(shiftDeg: number, revert: boolean) {
   const us = [Math.cos(SOURCE_ANGLE), Math.sin(SOURCE_ANGLE)]
   const a = SOURCE_ANGLE + (shiftDeg * Math.PI) / 180
   const ut = [Math.cos(a), Math.sin(a)]
+  const labels = STREAM.map(({ x, flip }, i) => {
+    const u = revert && i >= T / 2 ? us : ut
+    const clean = sign(u[0] * x[0] + u[1] * x[1])
+    return flip ? -clean : clean
+  })
+  const fPath = targetLearner(labels)
   let w1 = 0.5
   let w2 = 0.5
-  let f = [0, 0, 0]
   let M = 0
   let Mh = 0
   let Mf = 0
   let Sh = 0
   let Sf = 0
-  const rec = { t: [0], M: [0], Mh: [0], Mf: [0], wh: [0.5], bound: [8 * Math.log(2)], f: [f] }
-  const labels: number[] = []
-  STREAM.forEach(({ x, flip }, i) => {
-    const u = revert && i >= T / 2 ? us : ut
-    const clean = sign(u[0] * x[0] + u[1] * x[1])
-    const y = flip ? -clean : clean
-    labels.push(y)
+  const rec = { t: [0], M: [0], Mh: [0], Mf: [0], wh: [0.5], bound: [8 * Math.log(2)], f: [fPath[0]] }
+  STREAM.forEach(({ x }, i) => {
+    const y = labels[i]
+    const f = fPath[i]
     const hs = SOURCE_SCALE * (us[0] * x[0] + us[1] * x[1])
     const fs = f[0] * x[0] + f[1] * x[1] + f[2]
     const p = w1 * clip01(hs) + w2 * clip01(fs)
     if ((p >= 0.5 ? 1 : -1) !== y) M++
     if (sign(hs) !== y) Mh++
     if (sign(fs) !== y) Mf++
+    // Exponential weights on the squared loss of the two predictions mapped to [0, 1].
     const target = clip01(y)
     const lh = (clip01(hs) - target) ** 2
     const lf = (clip01(fs) - target) ** 2
@@ -67,117 +86,162 @@ function simulate(shiftDeg: number, revert: boolean) {
     const a2 = w2 * Math.exp(-ETA * lf)
     w1 = a1 / (a1 + a2)
     w2 = a2 / (a1 + a2)
-    // Passive-aggressive update (PA-I) of the target learner on the hinge loss.
-    const loss = Math.max(0, 1 - y * fs)
-    if (loss > 0) {
-      const tau = Math.min(C, loss / (x[0] * x[0] + x[1] * x[1] + 1))
-      f = [f[0] + tau * y * x[0], f[1] + tau * y * x[1], f[2] + tau * y]
-    }
     rec.t.push(i + 1)
     rec.M.push(M)
     rec.Mh.push(Mh)
     rec.Mf.push(Mf)
     rec.wh.push(w1)
     rec.bound.push(4 * Math.min(Sh, Sf) + 8 * Math.log(2))
-    rec.f.push(f)
+    rec.f.push(fPath[i + 1])
   })
   return { rec, labels, us, ut }
 }
 
 /** The line θ₀x₁ + θ₁x₂ + θ₂ = 0 between x₁ = −1 and x₁ = 1; empty while the line is undefined. */
-const line = (th: number[]) =>
+const line = (th: number[]): { x: number[]; y: number[] } =>
   Math.abs(th[1]) < 1e-9 ? { x: [], y: [] } : { x: [-1, 1], y: [-1, 1].map((x) => -(th[0] * x + th[2]) / th[1]) }
 
+const snapT = (v: number) => Math.min(T, Math.max(0, Math.round(v / 10) * 10))
+
+/** An axis range that only grows (aifn `hold: 'union'`). */
+function useHeldRange(fit: Range): Range {
+  const [held, setHeld] = useState<Range>(fit)
+  const next = unionRange([held, fit]) ?? fit
+  if (next[0] !== held[0] || next[1] !== held[1]) setHeld(next)
+  return next
+}
+
 export function OtlStream() {
-  const state = useFigureState({
-    shift: slider(0, 90, 30, { step: 5, label: 'shift angle (degrees)' }),
-    t: slider(0, T, 100, { step: 10, label: 'time t', format: (v) => String(v) }),
-    revert: setting(false, 'target reverts to the source concept at t = 200'),
-  })
+  const tk = useTokens()
+  const { values, set } = useParams({ shift: 30, t: 100, revert: false as boolean })
+  const { shift, revert } = values
+  const i = values.t
 
-  const sim = useMemo(() => simulate(state.shift, state.revert), [state.shift, state.revert])
+  const sim = useMemo(() => simulate(shift, revert), [shift, revert])
 
-  const scatter = useMemo<SeriesSpec[]>(() => {
-    const lo = Math.max(0, state.t - 80)
-    const pts = STREAM.slice(lo, state.t)
-    const f = sim.rec.f[state.t]
-    const current = state.revert && state.t > T / 2 ? sim.us : sim.ut
-    return [
-      {
-        name: 'recent points',
-        type: 'scatter',
-        x: pts.map((p) => p.x[0]),
-        y: pts.map((p) => p.x[1]),
-        group: sim.labels.slice(lo, state.t).map((y) => (y > 0 ? 1 : 0)),
-        groupNames: ['y = −1', 'y = +1'],
-      },
-      { name: 'target concept', type: 'line', ...line([current[0], current[1], 0]), emphasis: true },
-      { name: 'source classifier h', type: 'line', ...line([sim.us[0], sim.us[1], 0]), slot: 2 },
-      { name: 'target learner f', type: 'line', ...line(f), slot: 3, dashed: true },
-    ]
-  }, [sim, state.t, state.revert])
-
-  const mistakes = useMemo(
-    () =>
-      [
-        { name: 'source classifier h', x: sim.rec.t, y: sim.rec.Mh, slot: 2 },
-        { name: 'target learner f', x: sim.rec.t, y: sim.rec.Mf, slot: 3 },
-        { name: 'OTL ensemble', x: sim.rec.t, y: sim.rec.M, slot: 4 },
-        { name: 'mistake bound', x: sim.rec.t, y: sim.rec.bound, dashed: true, muted: true },
-      ] as const,
-    [sim],
+  const buildScatter = useCallback(
+    (fig: Figure) => {
+      const lo = Math.max(0, i - 80)
+      const pts = STREAM.slice(lo, i)
+      const ys = sim.labels.slice(lo, i)
+      const f = sim.rec.f[i]
+      const current = revert && i > T / 2 ? sim.us : sim.ut
+      const byLabel = (label: number) => {
+        const idx = ys.flatMap((y, j) => (y === label ? [j] : []))
+        return { x: idx.map((j) => pts[j].x[0]), y: idx.map((j) => pts[j].x[1]) }
+      }
+      const concept = line([current[0], current[1], 0])
+      const source = line([sim.us[0], sim.us[1], 0])
+      const learner = line(f)
+      return cartesian(
+        [
+          points(
+            [
+              { name: 'y = −1', ...byLabel(-1), colour: tk.tab0 },
+              { name: 'y = +1', ...byLabel(1), colour: tk.tab1 },
+            ].filter((s) => s.x.length > 0),
+          ),
+          lines([
+            ...(concept.x.length ? [{ name: 'target concept', ...concept, colour: tk.fg, width: 2 }] : []),
+            ...(source.x.length ? [{ name: 'source classifier h', ...source, colour: tk.tab2, width: 2 }] : []),
+            ...(learner.x.length
+              ? [{ name: 'target learner f', ...learner, colour: tk.tab3, width: 2, dash: 'dashed' as const }]
+              : []),
+          ]),
+        ],
+        { figure: fig, aspect: 'equal', x: { label: 'x₁', limits: [-1, 1] }, y: { label: 'x₂', limits: [-1, 1] } },
+      )
+    },
+    [sim, i, revert, tk],
   )
-  const weights = useMemo(
-    () =>
-      [
-        { name: 'weight on h', x: sim.rec.t, y: sim.rec.wh, slot: 2 },
-        { name: 'weight on f', x: sim.rec.t, y: sim.rec.wh.map((w) => 1 - w), slot: 3 },
-      ] as const,
-    [sim],
-  )
-  const i = state.t
 
-  const xAxis = useAxis({ label: 'x₁', range: [-1, 1] })
-  const yAxis = useAxis({ label: 'x₂', range: [-1, 1], equal: xAxis })
-  const xAxis2 = useAxis({ label: 't', range: [0, T] })
-  const yAxis2 = useAxis({ label: 'cumulative mistakes', hold: 'union' })
-  const xAxis3 = useAxis({ label: 't', range: [0, T] })
-  const yAxis3 = useAxis({ label: 'ensemble weight', range: [0, 1] })
+  const mistakesTop = useHeldRange(
+    extentOf([0, ...sim.rec.M, ...sim.rec.Mh, ...sim.rec.Mf, ...sim.rec.bound]) ?? [0, 1],
+  )
+  const buildMistakes = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'source classifier h', x: sim.rec.t, y: sim.rec.Mh, colour: tk.tab2, width: 2 },
+            { name: 'target learner f', x: sim.rec.t, y: sim.rec.Mf, colour: tk.tab3, width: 2 },
+            { name: 'OTL ensemble', x: sim.rec.t, y: sim.rec.M, colour: tk.tab4, width: 2 },
+            {
+              name: 'mistake bound',
+              x: sim.rec.t,
+              y: sim.rec.bound,
+              colour: tk.muted,
+              width: 1,
+              opacity: 0.7,
+              dash: 'dashed',
+            },
+          ]),
+        ],
+        {
+          figure: fig,
+          x: { label: 't', limits: [0, T] },
+          y: { label: 'cumulative mistakes', limits: mistakesTop },
+        },
+      ),
+    [sim, mistakesTop, tk],
+  )
+  const buildWeights = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'weight on h', x: sim.rec.t, y: sim.rec.wh, colour: tk.tab2, width: 2 },
+            { name: 'weight on f', x: sim.rec.t, y: sim.rec.wh.map((w) => 1 - w), colour: tk.tab3, width: 2 },
+          ]),
+        ],
+        { figure: fig, x: { label: 't', limits: [0, T] }, y: { label: 'ensemble weight', limits: [0, 1] } },
+      ),
+    [sim, tk],
+  )
+
+  const timeLine = (
+    <DraggableLine axis="x" value={i} onChange={(v) => set({ t: snapT(v) })} min={0} max={T} step={10} label="time" />
+  )
+
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Online transfer learning on a shifted stream"
-      state={state}
       caption="The target concept is the source concept rotated by the shift angle, with 5% label noise. The ensemble puts its weight on whichever of h and f has had the smaller squared loss so far, so it follows h while f is still learning and switches to f once f is better. Its mistakes stay under 4 min(Σh, Σf) + 8 ln 2 (dashed). Step through time with the arrows or drag the time line."
-
-      readouts={
+      controls={
         <>
-          <Readout label="mistakes of h" value={sim.rec.Mh[i]} />
-          <Readout label="mistakes of f" value={sim.rec.Mf[i]} />
-          <Readout label="mistakes of OTL" value={sim.rec.M[i]} />
-          <Readout label="bound" value={formatNumber(sim.rec.bound[i])} />
-          <Readout label="weight on h" value={formatNumber(sim.rec.wh[i])} />
+          <NumberField
+            label="shift angle (degrees)"
+            value={shift}
+            onChange={(v) => set({ shift: v })}
+            min={0}
+            max={90}
+            step={5}
+          />
+          <NumberField label="time t" value={i} onChange={(v) => set({ t: v })} min={0} max={T} step={10} integer />
+          <Toggle
+            label="target reverts to the source concept at t = 200"
+            value={revert}
+            onChange={(v) => set({ revert: v })}
+          />
         </>
       }
+      readouts={[
+        { label: 'mistakes of h', value: sim.rec.Mh[i] },
+        { label: 'mistakes of f', value: sim.rec.Mf[i] },
+        { label: 'mistakes of OTL', value: sim.rec.M[i] },
+        { label: 'bound', value: formatNumber(sim.rec.bound[i]) },
+        { label: 'weight on h', value: formatNumber(sim.rec.wh[i]) },
+      ]}
     >
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <Plot x={xAxis} y={yAxis}>
-          {seriesLayers(scatter)}
-        </Plot>
-        <div className="flex flex-col gap-2">
-          <Plot x={xAxis2} y={yAxis2} height={200}>
-            <Curve {...mistakes[0]} />
-            <Curve {...mistakes[1]} />
-            <Curve {...mistakes[2]} />
-            <Curve {...mistakes[3]} />
-            <Handle kind={'x' as const} at={state.t} label="time" onDrag={(v: number) => state.set('t', v)} />
-          </Plot>
-          <Plot x={xAxis3} y={yAxis3} height={170}>
-            <Curve {...weights[0]} />
-            <Curve {...weights[1]} />
-            <Handle kind={'x' as const} at={state.t} label="time" onDrag={(v: number) => state.set('t', v)} />
-          </Plot>
+        <ResponsiveChart className="min-w-0" aspect={1} build={buildScatter} />
+        <div className="flex min-w-0 flex-col gap-2">
+          <ResponsiveChart aspect={360 / 200} narrowAspect={1.6} build={buildMistakes} overlay={timeLine} />
+          <ResponsiveChart aspect={360 / 170} narrowAspect={1.8} build={buildWeights} overlay={timeLine} />
         </div>
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

@@ -1,118 +1,112 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  ControlRow,
-  Curve,
-  Figure,
+  FigureFrame,
+  NumberField,
   Player,
-  Plot,
-  Plots,
-  Points,
-  Readout,
+  ResponsiveChart,
   Select,
-  formatNumber,
-  useAxis,
-} from 'aifn-render'
-import { stream } from 'aifn-compute/foundation/random'
-import {
-  discInRing,
-  odeRun,
-  reflectionData,
-  type OdeCheckpoint,
-  type OdeModelKind,
-  type OdeRun,
-} from 'aifn-methods/neural/ode'
+  useJob,
+  useParams,
+  usePlayback,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { contentStage } from '@/workers/stage'
+import type { NeuralOdeData, NeuralOdeInput, NeuralOdeKind, NeuralOdeRun, NeuralOdeSolver } from './neural-ode.stage'
 
-const DATASETS = [
-  { value: 'disc', label: 'Disc in ring (non-homeomorphic topology in 2D)' },
-  { value: 'reflection', label: '1D Reflection g(x) = -x (crosses paths)' },
+const DATASETS: { value: NeuralOdeData; label: string }[] = [
+  { value: 'disc', label: 'disc inside a ring (2-D)' },
+  { value: 'reflection', label: 'reflection x ↦ −x (1-D)' },
 ]
 
-const MODELS: { value: OdeModelKind; label: string }[] = [
-  { value: 'node', label: 'Neural ODE (standard homeomorphic flow)' },
-  { value: 'anode', label: 'Augmented Neural ODE (ANODE: +1 dimension)' },
-  { value: 'resnet', label: 'Discrete ResNet (Euler discretisation)' },
+const MODELS: { value: NeuralOdeKind; label: string }[] = [
+  { value: 'node', label: 'neural ODE' },
+  { value: 'anode', label: 'augmented neural ODE (+1 dimension)' },
+  { value: 'resnet', label: 'ResNet, 10 blocks of step 1/10' },
 ]
 
-const SOLVERS = [
-  { value: 'rk4', label: 'Runge-Kutta 4th-order (RK4)' },
-  { value: 'euler', label: 'Euler method (1st-order)' },
+const SOLVERS: { value: NeuralOdeSolver; label: string }[] = [
+  { value: 'rk4', label: 'RK4' },
+  { value: 'euler', label: 'Euler' },
 ]
+
+/** The last finished run, kept while a new one trains. */
+function useLastResult<R>(result: R | undefined): R | undefined {
+  const [held, setHeld] = useState<R | undefined>(undefined)
+  if (result !== undefined && result !== held) setHeld(result)
+  return result ?? held
+}
+
+const sameInput = (a: NeuralOdeInput, b: NeuralOdeInput) =>
+  a.data === b.data &&
+  a.kind === b.kind &&
+  a.solver === b.solver &&
+  a.steps === b.steps &&
+  a.learningRate === b.learningRate
 
 export function NeuralOdeExplorer() {
-  const [dataChoice, setDataChoice] = useState<'disc' | 'reflection'>('disc')
-  const [modelKind, setModelKind] = useState<OdeModelKind>('node')
-  const [solver, setSolver] = useState<'rk4' | 'euler'>('rk4')
-  const [steps, setSteps] = useState(80)
-  const [timeIndex, setTimeIndex] = useState(0)
+  const tk = useTokens()
+  const { values, set } = useParams({
+    dataChoice: 'disc' as NeuralOdeData,
+    modelKind: 'node' as NeuralOdeKind,
+    solver: 'rk4' as NeuralOdeSolver,
+    steps: 80,
+    learningRate: 0.01,
+  })
+  const { dataChoice, modelKind, solver, steps, learningRate } = values
+  const input: NeuralOdeInput = useMemo(
+    () => ({ data: dataChoice, kind: modelKind, solver, steps, learningRate }),
+    [dataChoice, modelKind, solver, steps, learningRate],
+  )
 
-  // Run the training simulation
-  const run: OdeRun | null = useMemo(() => {
-    const s = stream('neural-ode-explorer')
-    const dataset = dataChoice === 'disc' ? discInRing(s, 240) : reflectionData(40)
-
-    const gen = odeRun(dataset, {
-      kind: modelKind,
-      steps,
-      hidden: 32,
-      augment: modelKind === 'anode' ? 1 : 0,
-      solver: { method: solver },
-      frames: 21,
-      seed: 42,
-    })
-
-    let last: OdeRun | null = null
-    for (const snapshot of gen) {
-      last = snapshot
-    }
-    return last
-  }, [dataChoice, modelKind, solver, steps])
-
-  const lastCheckpoint: OdeCheckpoint | null = useMemo(() => {
-    if (!run || run.checkpoints.length === 0) return null
-    return run.checkpoints[run.checkpoints.length - 1]
-  }, [run])
+  // Training takes seconds on omai, so it runs in the stage worker; the last run stays drawn (faded) meanwhile.
+  const stages = useMemo(
+    () => [
+      contentStage<undefined, NeuralOdeRun>({
+        name: 'training',
+        module: 'neural-ordinary-differential-equations/neural-ode',
+        fn: 'trainNeuralOde',
+        input: (): NeuralOdeInput => input,
+      }),
+    ],
+    [input],
+  )
+  const job = useJob<NeuralOdeRun>({ stages, inputs: [dataChoice, modelKind, solver, steps, learningRate] })
+  const held = useLastResult(job.phase === 'done' ? job.result : undefined)
+  // A run of the other problem is not drawn on this problem's axes.
+  const run = held !== undefined && held.input.data === dataChoice ? held : undefined
+  const stale = run === undefined || !sameInput(run.input, input)
 
   const numTimes = run?.times.length ?? 1
-  const currentFrame = Math.min(timeIndex, Math.max(0, numTimes - 1))
+  const player = usePlayback(Math.max(1, numTimes), { fps: 60 })
+  const { pause, seek } = player
+  // A new run opens at t = 0.
+  useEffect(() => {
+    pause()
+    seek(0)
+  }, [run, pause, seek])
+  const currentFrame = Math.min(player.frame, Math.max(0, numTimes - 1))
   const currentTime = run?.times[currentFrame] ?? 0
 
   const isOneD = dataChoice === 'reflection'
 
-  // Points at current time frame
+  // Points at the current time frame
   const pointCoordinates = useMemo(() => {
-    if (!run || !lastCheckpoint) {
-      return { class0: { x: [], y: [] }, class1: { x: [], y: [] } }
-    }
-
-    const P = run.shown.length
-    const S = run.stateDim
-    const isOneD = run.dim === 1
-    const paths = lastCheckpoint.paths
-
     const c0X: number[] = []
     const c0Y: number[] = []
     const c1X: number[] = []
     const c1Y: number[] = []
-
-    for (let p = 0; p < P; p++) {
-      const idx = run.shown[p]
-      const label = run.labels[idx] ?? 0
-      const offset = (currentFrame * P + p) * S
-
-      if (isOneD) {
-        const xVal = currentTime
-        const yVal = paths[offset]
-        if (label === 0) {
-          c0X.push(xVal)
-          c0Y.push(yVal)
-        } else {
-          c1X.push(xVal)
-          c1Y.push(yVal)
-        }
-      } else {
-        const xVal = paths[offset]
-        const yVal = paths[offset + 1]
-        if (label === 0) {
+    if (run) {
+      const P = run.labels.length
+      const S = run.stateDim
+      for (let p = 0; p < P; p++) {
+        const offset = (currentFrame * P + p) * S
+        // 1-D: the state against time; 2-D: the first two state coordinates.
+        const xVal = run.dim === 1 ? currentTime : (run.paths[offset] ?? NaN)
+        const yVal = run.dim === 1 ? (run.paths[offset] ?? NaN) : (run.paths[offset + 1] ?? NaN)
+        if (run.labels[p] === 0) {
           c0X.push(xVal)
           c0Y.push(yVal)
         } else {
@@ -121,95 +115,125 @@ export function NeuralOdeExplorer() {
         }
       }
     }
+    return { class0: { x: c0X, y: c0Y }, class1: { x: c1X, y: c1Y } }
+  }, [run, currentFrame, currentTime])
 
-    return {
-      class0: { x: c0X, y: c0Y },
-      class1: { x: c1X, y: c1Y },
-    }
-  }, [run, lastCheckpoint, currentFrame, currentTime])
+  const lossCurve = useMemo(() => {
+    const y = run ? run.loss : []
+    return { x: y.map((_, i) => i), y }
+  }, [run])
 
-  const plotX = useAxis({
-    label: isOneD ? 'Time t' : 'State dimension x₁',
-    range: isOneD ? [0, 1] : [-2.5, 2.5],
-  })
+  const buildFlow = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          points([
+            {
+              name: 'class 0',
+              x: pointCoordinates.class0.x,
+              y: pointCoordinates.class0.y,
+              colour: tk.tab0,
+              size: 5,
+              opacity: stale ? 0.35 : 0.9,
+            },
+            {
+              name: 'class 1',
+              x: pointCoordinates.class1.x,
+              y: pointCoordinates.class1.y,
+              colour: tk.tab1,
+              size: 5,
+              opacity: stale ? 0.35 : 0.9,
+            },
+          ]),
+        ],
+        {
+          figure: fig,
+          title: isOneD ? 'state against time' : 'states in the plane',
+          x: { label: isOneD ? 'time t' : 'state z₁', limits: isOneD ? [0, 1] : [-2.5, 2.5] },
+          y: { label: isOneD ? 'state z(t)' : 'state z₂', limits: isOneD ? [-2, 2] : [-2.5, 2.5] },
+        },
+      ),
+    [pointCoordinates, isOneD, stale, tk],
+  )
+  const buildLoss = useCallback(
+    (fig: Figure) =>
+      cartesian([lines([{ name: 'loss', x: lossCurve.x, y: lossCurve.y, colour: tk.tab0 }])], {
+        figure: fig,
+        title: 'training loss',
+        legend: false,
+        x: { label: 'Adam step', limits: [0, steps] },
+        y: { label: isOneD ? 'squared error' : 'cross-entropy', limits: [0, isOneD ? 1.6 : 1.3] },
+      }),
+    [lossCurve, steps, isOneD, tk],
+  )
 
-  const plotY = useAxis({
-    label: isOneD ? 'Feature value x(t)' : 'State dimension x₂',
-    range: isOneD ? [-2, 2] : [-2.5, 2.5],
-  })
-
-  const lossX = useAxis({
-    label: 'Iteration',
-    range: [0, steps],
-  })
-
-  const lossY = useAxis({
-    label: 'Loss',
-    range: [0, 1.2],
-  })
-
-  const lossSteps = useMemo(() => {
-    return Array.from({ length: steps }, (_, i) => i)
-  }, [steps])
-
-  const lossValues = useMemo(() => {
-    if (!run) return []
-    return Array.from(run.loss.subarray(0, steps))
-  }, [run, steps])
-
+  const finalLoss = run?.loss[run.loss.length - 1]
   return (
-    <Figure
-      title="Neural ODE and Augmented NODE Dynamics"
-      purpose="Explore homeomorphic flow trajectories, topology preserving limitations, and dimensional lifting across Euler and Runge-Kutta ODE solvers."
-      caption={
-        'Interactive Neural ODE dynamics (Dupont et al., 2019; Chen et al., 2018). In 2D, the continuous flow of a standard Neural ODE cannot separate a disc from a surrounding ring without tearing the plane (a homeomorphism cannot change topology). Augmented Neural ODEs (ANODE) lift the dynamics into an extra dimension, allowing the inner disc to rotate out and achieve zero error.'
+    <FigureFrame
+      title="What a flow cannot do"
+      width="fill"
+      height="auto"
+      controls={
+        <div className="flex w-full flex-col gap-3">
+          <div className="flex flex-wrap items-end gap-3">
+            <Select label="problem" value={dataChoice} options={DATASETS} onChange={(v) => set({ dataChoice: v })} />
+            <Select label="model" value={modelKind} options={MODELS} onChange={(v) => set({ modelKind: v })} />
+            <Select label="solver" value={solver} options={SOLVERS} onChange={(v) => set({ solver: v })} />
+            <NumberField
+              label="Adam steps"
+              value={steps}
+              onChange={(v) => set({ steps: v })}
+              min={10}
+              max={300}
+              integer
+              ladder={[40, 80, 140, 200]}
+            />
+            <NumberField
+              label="learning rate"
+              value={learningRate}
+              onChange={(v) => set({ learningRate: v })}
+              min={0.001}
+              max={0.1}
+              ladder={[0.003, 0.01, 0.03]}
+            />
+          </div>
+          <div className="flex flex-col gap-1">
+            <span className="text-xs text-muted-foreground">flow of the trained field from t = 0 to 1</span>
+            <Player
+              controller={player}
+              stamp={(f) =>
+                job.phase === 'running'
+                  ? `training… ${Math.round(100 * job.progress)}%`
+                  : `t = ${formatNumber(run?.times[f] ?? 0)}`
+              }
+            />
+          </div>
+        </div>
       }
+      readouts={[
+        {
+          label: 'final loss',
+          value:
+            job.phase === 'error'
+              ? `failed: ${String(job.error)}`
+              : finalLoss !== undefined && !stale
+                ? formatNumber(Number(finalLoss.toFixed(4)))
+                : 'training…',
+        },
+        { label: 'time t', value: formatNumber(Number(currentTime.toFixed(2))) },
+        {
+          label: 'field evaluations per forward pass',
+          value: run && !stale ? (run.evaluations > 0 ? run.evaluations : '10 blocks') : '—',
+        },
+        { label: 'state dimension', value: run ? run.stateDim : 2 },
+      ]}
+      caption="Each model is trained with Adam on 240 points of a disc (r ≤ 0.5, class 0) inside a ring (1 ≤ r ≤ 1.5, class 1) followed by a linear read-out, or on 40 points of the reflection x ↦ −x on [−1, 1]. The player moves the points along the trained flow. At the defaults (80 steps, rate 0.01, RK4 with step 0.1) the final losses on the disc are 0.29 for the neural ODE, 0.06 for the augmented one and 0.008 for the ResNet. On the reflection the neural ODE stays at 0.35, the loss of predicting 0 everywhere, because one-dimensional trajectories cannot cross; the augmented model reaches 0.0004 by passing points around each other in the extra dimension. The ResNet's steps of 1/10 keep it close to a flow, so it also stays at 0.35."
+      playback={player}
     >
-      <ControlRow label="Setup">
-        <Select
-          label="Problem"
-          value={dataChoice}
-          options={DATASETS}
-          onChange={(v) => setDataChoice(v as 'disc' | 'reflection')}
-        />
-        <Select label="Model" value={modelKind} options={MODELS} onChange={(v) => setModelKind(v as OdeModelKind)} />
-        <Select label="Solver" value={solver} options={SOLVERS} onChange={(v) => setSolver(v as 'rk4' | 'euler')} />
-        <Select
-          label="Iterations"
-          value={String(steps)}
-          options={[
-            { value: '40', label: '40 iterations' },
-            { value: '80', label: '80 iterations' },
-            { value: '140', label: '140 iterations' },
-          ]}
-          onChange={(v) => setSteps(Number(v))}
-        />
-      </ControlRow>
-
-      <ControlRow label="Continuous time evolution">
-        <Player count={Math.max(1, numTimes)} value={currentFrame} onChange={setTimeIndex} />
-      </ControlRow>
-
-      <Plots>
-        <Plot x={plotX} y={plotY} title={isOneD ? '1D flow over time t' : 'State trajectories in feature space'}>
-          <Points x={pointCoordinates.class0.x} y={pointCoordinates.class0.y} slot={0} size={5} />
-          <Points x={pointCoordinates.class1.x} y={pointCoordinates.class1.y} slot={1} size={5} />
-        </Plot>
-
-        <Plot x={lossX} y={lossY} title="Training loss convergence">
-          <Curve x={lossSteps} y={lossValues} slot={0} />
-        </Plot>
-      </Plots>
-
-      <ControlRow label="Metrics">
-        <Readout
-          label="Final loss"
-          value={run && run.loss.length > 0 ? formatNumber(Number(run.loss[run.loss.length - 1].toFixed(4))) : '—'}
-        />
-        <Readout label="Time t" value={formatNumber(Number(currentTime.toFixed(2)))} />
-        <Readout label="Evaluations (NFE)" value={lastCheckpoint ? lastCheckpoint.evaluations : '—'} />
-        <Readout label="State dimensions" value={run ? run.stateDim : 2} />
-      </ControlRow>
-    </Figure>
+      <div className="grid gap-4 md:grid-cols-2">
+        <ResponsiveChart aspect={1.2} build={buildFlow} />
+        <ResponsiveChart aspect={1.2} build={buildLoss} />
+      </div>
+    </FigureFrame>
   )
 }

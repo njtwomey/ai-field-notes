@@ -1,5 +1,6 @@
-import { Diagram, Figure } from 'aifn-render'
-import type { DiagramSpec } from 'aifn-render'
+import { FigureFrame } from 'omai-render/react'
+import { Diagram } from '@/components/diagram/Diagram'
+import type { DiagramSpec } from '@/components/diagram/types'
 
 const STEP = 1.9
 const BOX = { x: 0, w: 7.4, h: 1.45 }
@@ -61,7 +62,10 @@ const spec: DiagramSpec = {
 /** The five moves that every generalisation bound in the chapter makes, with the sub-chapters that make each one. */
 export function RecipeDiagram() {
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
+      exportFormats={[]}
       title="The recipe for a generalisation bound"
       caption="Every bound in the chapter makes these moves in order. Move 1 reduces the excess risk to a uniform deviation over the class. Move 2 controls the deviation of one fixed hypothesis. Move 3 pays for the size of the class, by a union bound for finite classes and by symmetrisation and a capacity measure for infinite ones. Move 4 replaces the crude capacity by something finer: a margin, a norm, the algorithm's stability or a prior. Move 5 turns the probability statement into an accuracy, or into the sample size an accuracy needs. The right column names where each move is developed."
     >
@@ -69,6 +73,6 @@ export function RecipeDiagram() {
         spec={spec}
         ariaLabel="Five steps in a column: decompose the excess risk into approximation error and twice the uniform deviation; concentrate the empirical risk of one hypothesis; make the bound uniform over the class; exploit structure such as margins, stability or priors; invert the bound for the accuracy or the sample size"
       />
-    </Figure>
+    </FigureFrame>
   )
 }

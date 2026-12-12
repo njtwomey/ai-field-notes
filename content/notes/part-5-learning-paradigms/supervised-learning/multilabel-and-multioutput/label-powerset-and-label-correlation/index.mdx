@@ -2,27 +2,160 @@
 title: 'Label powerset and label correlation'
 kind: technique
 summary: 'Label powerset treats each observed combination of labels as one class, which models label dependence exactly but leaves many combinations with few examples. Pruned sets and random $k$-labelsets (RAkEL) train on small label subsets and vote.'
-tags: [classification, multi-label, reductions]
+tags: [classification, multi-label, reductions, worked-example]
 aliases: ['label powerset', 'RAkEL', 'random k-labelsets', 'pruned sets']
 requires: [binary-relevance-and-classifier-chains, multiclass-classification]
-related: [multilabel-evaluation, error-correcting-output-codes]
-references: []
-status: stub
-updated: 2026-10-17
+partOf: [multilabel-and-multioutput-prediction]
+related: [multilabel-evaluation, error-correcting-output-codes, naive-bayes]
+references: [tsoumakas2007, tsoumakas2011rakel, read2008pruned, dembczynski2012label, zhang2014review]
+status: draft
+updated: 2026-12-05
 ---
 
+import { PowersetCombinations } from './PowersetCombinations'
+
 <Definition>
-To be written.
+The **label powerset** reduces <NoteLink to="multilabel-and-multioutput-prediction">multilabel classification</NoteLink>
+with $L$ labels to one multiclass problem: each distinct label vector $\yvec \in \{0, 1\}^L$ that occurs in the training
+data becomes one class, and a multiclass classifier learns to predict the class <Cite id="tsoumakas2007" />. It models
+any dependence between the labels, because it predicts label vectors whole, but it can only output combinations seen in
+training. **Pruned sets** drop rare combinations before training <Cite id="read2008pruned" />; **random $k$-labelsets**
+(RAkEL) train a label powerset on each of several random subsets of $k$ labels and decide each label by the vote of the
+subsets that contain it <Cite id="tsoumakas2011rakel" />.
 </Definition>
 
 ## Problem
 
+The <NoteLink to="binary-relevance-and-classifier-chains">binary relevance</NoteLink> method fits one classifier per
+label and so assumes the labels are conditionally independent given the input. When they are not, its predicted sets can
+contain combinations that never occur, such as "sea" without "water". A classifier chain repairs this with an order of
+labels. The label powerset takes the opposite extreme: it treats the label vector as a single categorical variable and
+hands it to a <NoteLink to="multiclass-classification">multiclass classifier</NoteLink> <Cite id="zhang2014review" />.
+
+The cost is combinatorial. With $L$ labels there are $2^L$ possible label vectors. A sample of $n$ rows contains at most
+$\min(n, 2^L)$ of them, and in practice far fewer, most of them rare. A class with one example cannot be learnt, and a
+combination absent from training can never be predicted. Pruning and RAkEL trade some of the exact joint modelling for
+classes that have enough data.
+
 ## Mechanism
+
+**Label powerset.** Map each training label vector to a class index: the distinct vectors $\cvec_1, \dots, \cvec_C$
+found in the data, with $C \le \min(n, 2^L)$. Train a multiclass probabilistic classifier $\hat P(c \mid \xvec)$ over
+the $C$ classes. Predict the vector of the most probable class, $\hat\yvec = \cvec_{\hat c}$ with
+$\hat c = \argmax_c \hat P(c \mid \xvec)$.
+
+The classifier's output is a distribution over label vectors, so it also yields marginal probabilities,
+
+$$
+\hat P(y_j = 1 \mid \xvec) = \sum_{c\,:\, (\cvec_c)_j = 1} \hat P(c \mid \xvec),
+$$
+
+the sum over the classes whose vector contains label $j$. The two outputs answer different questions. The argmax class
+is the estimate of the joint mode, the Bayes decision for subset accuracy. The thresholded marginals are the Bayes
+decision for the Hamming loss <Cite id="dembczynski2012label" />. They can disagree, as the worked example shows.
+
+**Pruned sets.** Choose a count $p$, typically 2 or 3. Combinations that occur fewer than $p$ times are removed as
+classes. Each removed row is not discarded: it is copied once for each frequent combination that is a subset of its
+label set, with that combination as its label, so its labels still teach the classifier something
+<Cite id="read2008pruned" />. The pruned problem has fewer classes, each with at least $p$ rows.
+
+**RAkEL.** Draw $m$ subsets $S_1, \dots, S_m$ of $k$ labels each. For each subset, project the training labels onto the
+subset's $k$ columns and train a label powerset on the projected vectors; it has at most $2^k$ classes. To predict, run
+all $m$ models. Label $j$ is in some number $m_j$ of the subsets; it receives a vote from each of those whose predicted
+vector contains it, and the prediction is
+
+$$
+\hat y_j = \indicator\brack{\frac{1}{m_j} \sum_{s\,:\, j \in S_s} \hat y^{(s)}_j \ge \tfrac12}.
+$$
+
+With $k = 1$ each subset is one label and RAkEL is binary relevance. With $k = L$ and one subset it is the label
+powerset. Tsoumakas et al. recommend small subsets, $k = 3$, and about $m = 2L$ of them
+<Cite id="tsoumakas2011rakel" />. The figure uses $m = L$ subsets, drawn so that every label is in about $k$ of them.
+
+**What RAkEL keeps.** Within each subset the joint distribution of its $k$ labels is modelled exactly, so dependence
+among labels that share a subset is captured. Dependence among labels that never share a subset is not. Votes over
+overlapping subsets make the final decision a per-label one, like binary relevance; the gain is that each vote comes
+from a model that saw the label's neighbours.
 
 ## Worked example
 
+Three labels and eight training rows with label vectors
+
+$$
+110,\ 110,\ 100,\ 011,\ 011,\ 001,\ 111,\ 100.
+$$
+
+**Classes.** The distinct vectors are $110$ (twice), $100$ (twice), $011$ (twice), $001$ (once) and $111$ (once). The
+label powerset has $C = 5$ classes. Three of the $2^3 = 8$ vectors, $000$, $010$ and $101$, never occur and cannot be
+predicted.
+
+**Pruning.** With $p = 2$, the classes $001$ and $111$ are pruned. The row labelled $111$ is re-entered under the
+frequent subsets of $\{1, 2, 3\}$: once as $110$, once as $100$ and once as $011$. The row labelled $001$ has no
+frequent subset other than the empty set and is dropped. Three classes remain, with 3, 3 and 3 rows.
+
+**Joint mode and marginals.** Suppose that for a test input the five-class model outputs
+
+| class | $110$ | $100$ | $011$ | $001$ | $111$ |
+| --- | --- | --- | --- | --- | --- |
+| $\hat P(c \mid \xvec)$ | 0.35 | 0.10 | 0.30 | 0.05 | 0.20 |
+
+The label powerset predicts the most probable class, $110$. The marginals sum the classes that contain each label:
+$\hat P(y_1 = 1) = 0.35 + 0.10 + 0.20 = 0.65$, $\hat P(y_2 = 1) = 0.35 + 0.30 + 0.20 = 0.85$ and
+$\hat P(y_3 = 1) = 0.30 + 0.05 + 0.20 = 0.55$. All three exceed one half, so thresholding the marginals predicts $111$.
+Under this model $111$ has probability 0.20 of being exactly right against 0.35 for $110$. Its expected number of wrong
+labels is $0.35 + 0.15 + 0.45 = 0.95$, against $0.35 + 0.15 + 0.55 = 1.05$ for $110$. Each output is optimal for its own
+metric.
+
+**RAkEL with $k = 2$.** Take the three subsets $\{1, 2\}$, $\{2, 3\}$ and $\{1, 3\}$; each label appears in two of them.
+Suppose their label powersets predict $(y_1, y_2) = (1, 1)$, $(y_2, y_3) = (1, 0)$ and $(y_1, y_3) = (1, 0)$. Label 1
+gets 2 votes out of 2, label 2 gets 2 out of 2 and label 3 gets 0 out of 2. RAkEL predicts $110$. Each pair model has at
+most 4 classes, so each is trained on all eight rows with at most four classes to tell apart.
+
+## Interactive: combinations and subset size
+
+<PowersetCombinations />
+
+On the left, with 400 rows and an average of two labels per row, 8 labels already produce 94 distinct combinations, 43
+of them seen only once. Beyond about 12 labels the number of distinct combinations grows only slowly, staying near half
+the number of rows, while $2^L$ keeps doubling. On the right, with 8 labels and 400 training rows, binary relevance has
+subset accuracy 0.18 and the label powerset 0.37, while their Hamming losses are both about 0.20. RAkEL with $k = 6$
+matches the powerset's subset accuracy (0.38) and has the lowest Hamming loss of the three, 0.18. Of the 1000 held-out
+rows, 126 carry a combination that never occurs in training; the label powerset gets every one of them wrong in the
+subset sense.
+
 ## Cost
+
+Let $C$ be the number of classes. A label powerset is one multiclass problem with $C$ classes; for a linear softmax
+model the parameter count is $C(d + 1)$ for $d$ features, and $C$ can reach $n$.
+<Gloss name="ovr">One-versus-rest</Gloss> training of the multiclass learner costs $C$ binary problems. RAkEL trains $m$
+powersets of at most $2^k$ classes each, so the total number of classes is at most $m\,2^k$; with $k = 3$ and $m = 2L$
+that is $16L$, linear in $L$. Prediction runs the $m$ models and a vote per label.
 
 ## Trade-offs
 
+**Against binary relevance.** The label powerset wins on subset accuracy when labels are conditionally dependent and the
+number of distinct combinations is small compared with $n$. It loses when combinations are many and rare, and it cannot
+generalise to unseen ones; binary relevance can output any of the $2^L$ vectors.
+
+**Against classifier chains.** Both model the joint distribution. A chain keeps $L$ binary problems with all $n$ rows
+each and can output unseen vectors, but depends on the order. The powerset has no order and no error propagation, but
+its classes thin out exponentially in $L$.
+
+**Choosing $k$.** Small $k$ gives well-populated classes and little dependence modelling; large $k$ the reverse. In the
+figure subset accuracy rises with $k$, and the Hamming loss is lowest at intermediate $k$, where each label's vote
+combines several dependence-aware models.
+
+**Output codes.** RAkEL resembles <NoteLink to="error-correcting-output-codes">error-correcting output codes</NoteLink>
+for multiclass problems: each label is decided by several overlapping sub-problems, so one weak model is outvoted.
+
 ## Pitfalls
+
+- **Unseen combinations.** A label powerset never predicts a combination absent from training. Check what share of
+  held-out rows have a new combination before choosing it; in the figure it is about one in eight.
+- **Rare classes.** Classes with one or two rows make the multiclass problem badly imbalanced. Prune, or use RAkEL,
+  rather than training on hundreds of singleton classes.
+- **Choosing the output.** The argmax class and the thresholded marginals optimise different metrics. Report which one
+  is used, and match it to the metric (see <NoteLink to="multilabel-evaluation">evaluating multilabel
+  classifiers</NoteLink>).
+- **Label coverage in RAkEL.** Purely random subsets can leave a label out of every subset, and such a label is never
+  predicted. Draw the subsets so that every label is covered.

@@ -1,6 +1,13 @@
 // The note's event stream: ten timed interactions between five users and three items, each with a rating. The first
 // four events are the worked example.
-import type { TimedEvent } from 'aifn-methods/neural/graph'
+
+/** One interaction: two node indices, a time and an edge feature vector (the shape aifn's `memoryTrace` reads). */
+export type TimedEvent = {
+  readonly source: number
+  readonly destination: number
+  readonly time: number
+  readonly feature: readonly number[]
+}
 
 export const USERS = 5
 export const ITEMS = 3

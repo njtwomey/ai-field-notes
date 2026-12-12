@@ -1,26 +1,203 @@
 ---
 title: 'Superposition and polysemantic neurons'
 kind: concept
-summary: 'When features are sparse, a layer of width $m$ can store $n > m$ features as nearly orthogonal directions and tolerate their interference. Neurons then respond to several unrelated features. The toy model $\hat\xvec = \mathrm{ReLU}(\Wmat^\top\Wmat\xvec + \bvec)$ shows when this happens.'
-tags: [transformer, interpretability, representation-learning]
+summary: 'Sparse features let a layer of width $m$ store $n > m$ features as nearly orthogonal directions with tolerable interference, so its neurons respond to several unrelated features. The toy model $\hat\xvec = \mathrm{ReLU}(\Wmat\transpose\Wmat\xvec + \bvec)$ shows when this happens.'
+tags: [transformer, interpretability, representation-learning, worked-example]
 aliases: ['superposition hypothesis', 'polysemanticity', 'polysemantic neuron', 'toy models of superposition']
 requires: [residual-stream-view, activation-functions]
-related: [sparse-autoencoders-for-interpretability, sparse-autoencoder, dictionary-learning, linear-representation-hypothesis]
-references: []
-status: stub
-updated: 2026-10-17
+related: [sparse-autoencoders-for-interpretability, sparse-autoencoder, dictionary-learning, linear-representation-hypothesis, compressed-sensing]
+references: [elhage2022, olah2020, bricken2023, templeton2024, elhage2021]
+status: draft
+updated: 2026-12-05
 ---
 
+import { SuperpositionToy } from './SuperpositionToy'
+
 <Definition>
-To be written.
+A **feature** is a property of the input that a network represents as a direction in one of its activation spaces.
+**Superposition** is a layer of width $m$ representing $n > m$ features as directions
+$\wvec_1, \dots, \wvec_n \in \reals^m$ that cannot all be orthogonal, so that reading one feature picks up a small
+amount of the others <Cite id="elhage2022" />. A **polysemantic neuron** is a single unit of a layer that responds to
+several unrelated features. Superposition is one cause of polysemanticity: when the feature directions are not aligned
+with the neurons, each neuron's activation mixes several features.
 </Definition>
 
 ## Intuition
 
+A model can need more features than it has dimensions. The <NoteLink to="residual-connections">residual
+stream</NoteLink> of a <Gloss name="language-model">language model</Gloss> has a few thousand dimensions, and the number
+of things worth recognising in text (names, languages, syntax, topics, code constructs) is far larger. A layer that
+gives each feature its own dimension has to drop the rest.
+
+Sparsity changes the trade. Most features are absent from most inputs. If two features share part of a direction, the
+shared part only causes an error when both are present at once. When each feature is present with probability $p$, a
+pair is present together with probability $p^2$, which is much smaller than $p$ for rare features. Storing a rare
+feature in superposition gains about $p$ per input and loses about $p^2$, so for small $p$ the model is better off
+storing it.
+
+The price is that a direction no longer means one thing exactly. Reading feature $i$ by projecting onto $\wvec_i$
+returns the feature plus a sum of small contributions from every other active feature, called **interference**. A
+nonlinearity with a threshold can discard small interference, which is what makes superposition usable.
+
 ## Details
+
+### The toy model
+
+Elhage et al. studied superposition in a model small enough to inspect <Cite id="elhage2022" />. An input
+$\xvec \in \reals^n$ holds $n$ features. Each $x_i$ is zero with probability $S$, the **sparsity**, and otherwise
+uniform on $[0, 1]$, independently of the others; $p = 1 - S$ is the probability that a feature is present. The model
+compresses $\xvec$ to $\hvec = \Wmat\xvec \in \reals^m$ with $\Wmat \in \reals^{m \times n}$ and reconstructs it with
+the transposed matrix, a bias $\bvec \in \reals^n$ and a <Gloss name="relu" />:
+
+$$
+\hat\xvec = \mathrm{ReLU}\paren{\Wmat\transpose\Wmat\xvec + \bvec}.
+$$
+
+The column $\wvec_i \in \reals^m$ of $\Wmat$ is the direction that stores feature $i$. Training minimises the
+importance-weighted squared error
+
+$$
+L = \expect_{\xvec}\left[\sum_{i=1}^n I_i\,(x_i - \hat x_i)^2\right],
+$$
+
+where $I_i > 0$ is the importance of feature $i$, taken as $I_i = r^{i-1}$ for a decay $r \le 1$ so that earlier
+features matter more.
+
+### Signal and interference
+
+Write out one output coordinate:
+
+$$
+\hat x_i = \mathrm{ReLU}\paren{\norm{\wvec_i}^2 x_i + \sum_{j \ne i} (\wvec_i\transpose\wvec_j)\,x_j + b_i}.
+$$
+
+The first term is the feature's own signal. The sum is interference from the other features, weighted by the overlaps
+$\wvec_i\transpose\wvec_j$, the off-diagonal entries of $\Wmat\transpose\Wmat$. With $m \ge n$ the model can make every
+overlap zero and reconstruct exactly. With $m < n$ it has three choices for each feature: drop it ($\wvec_i = \zeros$),
+give it a dimension of its own, or share directions and accept interference.
+
+Two properties make sharing cheap. Interference with a negative overlap is removed by the ReLU whenever the true $x_i$
+is zero, since the pre-activation is negative. A negative bias $b_i$ removes small positive interference as well, at the
+cost of shrinking the signal by $|b_i|$.
+
+### When superposition wins
+
+Elhage et al. trained the toy model over a grid of sparsities and importances. Dense features ($S = 0$) give the
+principal-component solution: the $m$ most important features get orthogonal directions and the rest are dropped. As $S$
+grows the model stores more features than dimensions, and the change is abrupt. In the smallest case, $n = 2$ and
+$m = 1$, the optimum has three phases as the second feature's relative importance and sparsity vary: the second feature
+dropped, the second feature given the dimension in place of the first, and the two sharing the dimension antipodally
+($\wvec_2 = -\wvec_1$). The boundaries between the phases are sharp <Cite id="elhage2022" />.
+
+The stored features arrange themselves into regular shapes. Two features sharing one direction with opposite signs form
+an antipodal pair. Three features in two dimensions form a triangle, five a pentagon, four in three dimensions a
+tetrahedron. A useful summary is the **dimensions per feature**,
+
+$$
+D = \frac{m}{\norm{\Wmat}_F^2},
+$$
+
+which is 1 when each stored unit-length feature has a dimension to itself, $\tfrac12$ for antipodal pairs and $\tfrac25$
+for a pentagon. Elhage et al. found that $D$ moves in steps between such values as sparsity varies
+<Cite id="elhage2022" />.
+
+The number of directions that can coexist grows quickly with $m$. The number of unit vectors in $\reals^m$ whose
+pairwise cosines are all below $\varepsilon$ in absolute value grows exponentially in $m$ for fixed $\varepsilon$, so a
+wide layer has room for many more nearly orthogonal features than it has dimensions.
+
+### Polysemantic neurons
+
+A layer has a **privileged basis** when an operation treats its coordinates individually. An elementwise nonlinearity
+does: rotating the input of a ReLU changes what it computes. The residual stream has no privileged basis (see the
+<NoteLink to="residual-stream-view">residual stream view</NoteLink>), so a feature direction there need not match any
+coordinate. A hidden layer of an <Gloss name="mlp" /> does have one, and each of its neurons is a candidate feature
+detector <Cite id="elhage2021" />.
+
+When such a layer stores more features than it has neurons, the feature directions cannot all be neurons. Each neuron's
+activation is then a weighted sum of several features, and it fires for inputs that have nothing in common. InceptionV1
+has a neuron that responds to cat faces, fronts of cars and cat legs <Cite id="olah2020" />. Superposition predicts this
+pattern. Polysemanticity can also arise without superposition, when a layer stores no more features than it has neurons
+but in directions that are not aligned with them.
+
+### In language models
+
+Superposition is a hypothesis about large models that the toy model makes concrete. The strongest evidence is that
+decompositions designed to undo it find interpretable directions. Bricken et al. trained
+<NoteLink to="sparse-autoencoders-for-interpretability">sparse autoencoders</NoteLink> on the 512-neuron MLP layer of a
+one-layer transformer and found thousands of features that were more interpretable than the neurons, with dictionaries
+of up to 131,072 features <Cite id="bricken2023" />. Templeton et al. trained dictionaries of up to about 34 million
+features on the middle layer of the residual stream of Claude 3 Sonnet <Cite id="templeton2024" />.
 
 ## Worked example
 
+Five features of equal importance ($I_i = 1$) are stored in $m = 2$ dimensions. Compare two solutions with zero bias.
+
+**Two orthogonal features.** Set $\wvec_1 = (1, 0)$, $\wvec_2 = (0, 1)$ and $\wvec_3 = \wvec_4 = \wvec_5 = \zeros$.
+Features 1 and 2 are reconstructed exactly. The other three always output $\mathrm{ReLU}(b_i)$; the best constant is the
+mean $\expect[x_i] = p/2$, and the error of each dropped feature is its variance,
+
+$$
+\expect[x_i^2] - \paren{\tfrac{p}{2}}^2 = \frac{p}{3} - \frac{p^2}{4},
+$$
+
+using $\expect[x_i^2] = p \cdot \tfrac13$ for a feature that is present with probability $p$ and uniform on $[0, 1]$
+when present. The loss is three times this, $p - \tfrac34 p^2$.
+
+**A pentagon.** Put the five columns at unit length and angles $0°, 72°, 144°, 216°, 288°$. Each feature has overlap
+$\cos 72° = 0.309$ with its two neighbours and $\cos 144° = -0.809$ with the other two. Suppose only feature 1 is
+present, with value $u$.
+
+1. Feature 1 reads $\mathrm{ReLU}(u) = u$, which is exact.
+2. Its two neighbours read $\mathrm{ReLU}(0.309\,u) = 0.309\,u$ instead of 0, an error of $(0.309\,u)^2 = 0.0955\,u^2$
+   each.
+3. The other two read $\mathrm{ReLU}(-0.809\,u) = 0$, which is exact: the ReLU has removed the negative interference.
+
+The total error is $0.191\,u^2$, and with $\expect[u^2] = \tfrac13$ it averages $0.064$ each time a single feature is
+present. When two or more features are present together the interference adds up and can also cancel a true value, which
+costs more.
+
+Averaging over the feature distribution gives the expected losses:
+
+| probability present $p$ | two orthogonal | pentagon, $\bvec = \zeros$ |
+| --- | --- | --- |
+| 0.1 | 0.093 | 0.040 |
+| 0.3 | 0.233 | 0.159 |
+| 0.5 | 0.313 | 0.308 |
+| 1 | 0.250 | 0.845 |
+
+For rare features the pentagon loses less than half as much as the orthogonal pair, because it stores all five features
+and pays for interference only on the rare inputs where two are present. A bias of $-0.1$ on every output filters small
+positive interference and lowers the pentagon's loss at $p = 0.1$ to 0.028. For dense features the order reverses: every
+input has many features present, interference is constant, and dedicating the two dimensions to two features is better.
+The two solutions cost the same near $p = 0.5$.
+
+<SuperpositionToy />
+
+The figure trains the toy model with five features in two dimensions and importance decay $r$. Dense features give two
+orthogonal columns and three short ones. Around $S = 0.7$ the features form antipodal pairs, and near $S = 0.95$ all
+five form a pentagon with negative biases, as in the worked example.
+
 ## Assumptions
 
+- **Features are directions.** The analysis assumes that features are represented linearly, as in the
+  <NoteLink to="linear-representation-hypothesis">linear representation hypothesis</NoteLink>. A feature encoded as a
+  nonlinear manifold is outside the toy model.
+- **Features are sparse and roughly independent.** The gain from superposition comes from features rarely being present
+  together. Features that co-occur often interfere often, and the model is then better off giving them orthogonal
+  directions.
+- **A nonlinearity reads the output.** The ReLU is what removes interference. The toy model with a linear readout does
+  not use superposition and behaves like <Gloss name="pca">principal component analysis</Gloss>
+  <Cite id="elhage2022" />.
+
 ## Pitfalls
+
+- **Reading neurons as features.** In a layer with superposition, a neuron is a mixture of features. Describing it by
+  its top-activating inputs returns whichever features dominate them and misses the rest.
+- **Reading superposition into every polysemantic neuron.** A neuron can respond to unrelated inputs for other reasons.
+  Superposition predicts that a better basis exists; finding that basis is the evidence.
+- **Expecting a unique decomposition.** The toy model's columns are determined only up to the solution it settles in,
+  and training can stop in a worse arrangement than the best one. In the figure, a run from another seed sometimes lands
+  on a different polygon.
+- **Treating the toy numbers as general.** The thresholds of sparsity at which superposition appears depend on the
+  number of features, the importances and the distribution of values. The toy model shows the mechanism, not the
+  thresholds of a real model.

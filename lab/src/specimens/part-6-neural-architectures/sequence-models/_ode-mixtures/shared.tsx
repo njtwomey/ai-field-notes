@@ -1,13 +1,15 @@
 /**
- * Shared pieces of the stochastic vector field mixture pages: model settings and their run options, plain-array
- * geometry and the checkpoint picker (the training figure is in training-figure.tsx).
+ * Shared pieces of the stochastic vector field mixture pages: model settings with their defaults and control panels,
+ * their run options, plain-array geometry and the checkpoint picker (the training figure is in training-figure.tsx).
+ * The run's types are in svfm-types.ts.
  */
-import { useState } from 'react'
-import type { SvfmLossSettings, SvfmRun, SvfmRunOptions } from 'aifn-methods/neural/ode-mixtures'
-import { Slider } from 'aifn-render/controls'
-import { choice, float, int, row, setting } from 'aifn-render/state'
-import { formatValue } from '@lab/views'
-import { Handle, type Vector } from 'aifn-render/viz'
+import { useState, type ReactNode } from 'react'
+import { item, mean } from 'omai-engine/tensor'
+import { quantile } from 'omai-engine/stats'
+import type { FieldArrow } from 'omai-render/charts'
+import { ControlPanel, DraggableLine, NumberField, Select, Toggle } from 'omai-render/react'
+import { formatValue } from '@lab/views/format'
+import type { SvfmLossSettings, SvfmRun, SvfmRunOptions } from './svfm-types'
 
 export const f3 = (v: number | undefined) =>
   v !== undefined && Number.isFinite(v) ? formatValue(Number(v.toPrecision(3))) : '—'
@@ -26,6 +28,7 @@ export const SELECTIONS = [
   { value: 'pick-and-stick', label: 'pick and stick' },
   { value: 'forward-filtering', label: 'forward filtering' },
 ] as const
+export type Selection = (typeof SELECTIONS)[number]['value']
 
 /** TLoss, VLoss and both (TVLoss): the path regularisers of §2.3.1. */
 export const PATH_LOSSES = [
@@ -51,7 +54,7 @@ export function modelOptions(
   }
 }
 
-/** The loss settings of a path regulariser (TLoss and VLoss are refused with FLoss by the library as well). */
+/** The loss settings of a path regulariser (TLoss and VLoss are refused with FLoss by the run as well). */
 export function pathLosses(path: PathLoss, lambdaT: number, lambdaV = lambdaT, forecast = false): SvfmLossSettings {
   if (forecast) return { forecast: true }
   return {
@@ -62,125 +65,311 @@ export function pathLosses(path: PathLoss, lambdaT: number, lambdaV = lambdaT, f
   }
 }
 
+// ── Settings: defaults (spread into one useParams per figure) and the control panel of each row ────────────────────
+
+/** A row's values and how to change some of them (`set` of useParams, or any patch setter). */
+type RowProps<V> = { readonly values: V; readonly onChange: (patch: Partial<V>) => void; readonly title?: ReactNode }
+
 /** The TLoss / VLoss row: which, and the weight λ of each (§2.3.1). */
-export const lossRow = (label = 'path losses') =>
-  row(label, {
-    path: choice(PATH_LOSSES, 'none', { label: 'TLoss / VLoss' }),
-    lambdaT: float(0.1, {
-      gt: 0,
-      scale: 'log10',
-      suggestions: [0.01, 0.1, 1],
-      label: 'λ of TLoss',
-      when: (v) => v.path === 'T' || v.path === 'TV',
-    }),
-    lambdaV: float(0.1, {
-      gt: 0,
-      scale: 'log10',
-      suggestions: [0.01, 0.1, 1],
-      label: 'λ of VLoss',
-      when: (v) => v.path === 'V' || v.path === 'TV',
-    }),
-  })
+export const LOSS_DEFAULTS = { path: 'none' as PathLoss, lambdaT: 0.1, lambdaV: 0.1 }
+export type LossValues = typeof LOSS_DEFAULTS
+const LAMBDA_LADDER = [0.01, 0.1, 1]
+export function LossControls({ values, onChange, title = 'path losses' }: RowProps<LossValues>) {
+  return (
+    <ControlPanel title={title} columns={3}>
+      <Select label="TLoss / VLoss" value={values.path} options={PATH_LOSSES} onChange={(path) => onChange({ path })} />
+      {(values.path === 'T' || values.path === 'TV') && (
+        <NumberField
+          label="λ of TLoss"
+          value={values.lambdaT}
+          onChange={(lambdaT) => onChange({ lambdaT })}
+          min={1e-6}
+          log
+          ladder={LAMBDA_LADDER}
+        />
+      )}
+      {(values.path === 'V' || values.path === 'TV') && (
+        <NumberField
+          label="λ of VLoss"
+          value={values.lambdaV}
+          onChange={(lambdaV) => onChange({ lambdaV })}
+          min={1e-6}
+          log
+          ladder={LAMBDA_LADDER}
+        />
+      )}
+    </ControlPanel>
+  )
+}
 
 const ACTIVATIONS = [
   { value: 'relu', label: 'rectified (the paper)' },
   { value: 'tanh', label: 'tanh' },
   { value: 'softplus', label: 'softplus' },
 ] as const
+type Activation = (typeof ACTIVATIONS)[number]['value']
 
 /**
  * The π networks (eqs. 2–4): f_{π_t0} for π(t₀), and f_ψ, f_Ψ for forward filtering. π chooses which field and the
  * fields carry the dynamics, so π is kept simple: a constant, linear, or one small hidden layer (≤ 16 units).
  */
-export const piRow = () =>
-  row('π network', {
-    prior: choice(
-      [
-        { value: 'state', label: 'a function of (h(t₀), t₀) (eq. 2)' },
-        { value: 'constant', label: 'a learned constant' },
-      ],
-      'state',
-      { label: 'π(t₀)' },
-    ),
-    piLayers: int(0, { ge: 0, le: 1, suggestions: [0, 1], label: 'hidden layers (0: linear)' }),
-    piHidden: int(8, {
-      ge: 1,
-      le: 16,
-      suggestions: [4, 8, 16],
-      label: 'hidden units',
-      when: (v) => Number(v.piLayers) > 0,
-    }),
-    piActivation: choice(ACTIVATIONS, 'relu', { label: 'activation', when: (v) => Number(v.piLayers) > 0 }),
-    temperature: float(1, { gt: 0, le: 10, scale: 'log10', suggestions: [0.5, 1, 2], label: 'π(t₀) temperature' }),
-    emissions: choice(['learned', 'uniform'], 'learned', { label: 'emissions ψ (filtering, eq. 4)' }),
-    transitions: choice(['learned', 'fixed'], 'learned', { label: 'transitions Ψ (filtering, eq. 3)' }),
-    stickiness: float(0.9, { gt: 0, lt: 1, suggestions: [0.5, 0.9, 0.99], label: 'P(stay): fixed, or initial' }),
-  })
+export const PI_DEFAULTS = {
+  prior: 'state' as 'state' | 'constant',
+  piLayers: 0,
+  piHidden: 8,
+  piActivation: 'relu' as Activation,
+  temperature: 1,
+  emissions: 'learned' as 'learned' | 'uniform',
+  transitions: 'learned' as 'learned' | 'fixed',
+  stickiness: 0.9,
+}
+export type PiValues = typeof PI_DEFAULTS
+export function PiControls({ values, onChange, title = 'π network' }: RowProps<PiValues>) {
+  return (
+    <ControlPanel title={title} columns={4}>
+      <Select
+        label="π(t₀)"
+        value={values.prior}
+        options={[
+          { value: 'state', label: 'a function of (h(t₀), t₀) (eq. 2)' },
+          { value: 'constant', label: 'a learned constant' },
+        ]}
+        onChange={(prior) => onChange({ prior })}
+      />
+      <NumberField
+        label="hidden layers (0: linear)"
+        value={values.piLayers}
+        onChange={(piLayers) => onChange({ piLayers })}
+        min={0}
+        max={1}
+        integer
+        ladder={[0, 1]}
+      />
+      {values.piLayers > 0 && (
+        <NumberField
+          label="hidden units"
+          value={values.piHidden}
+          onChange={(piHidden) => onChange({ piHidden })}
+          min={1}
+          max={16}
+          integer
+          ladder={[4, 8, 16]}
+        />
+      )}
+      {values.piLayers > 0 && (
+        <Select
+          label="activation"
+          value={values.piActivation}
+          options={ACTIVATIONS}
+          onChange={(piActivation) => onChange({ piActivation })}
+        />
+      )}
+      <NumberField
+        label="π(t₀) temperature"
+        value={values.temperature}
+        onChange={(temperature) => onChange({ temperature })}
+        min={0.01}
+        max={10}
+        log
+        ladder={[0.5, 1, 2]}
+      />
+      <Select
+        label="emissions ψ (filtering, eq. 4)"
+        value={values.emissions}
+        options={[
+          { value: 'learned', label: 'learned' },
+          { value: 'uniform', label: 'uniform' },
+        ]}
+        onChange={(emissions) => onChange({ emissions })}
+      />
+      <Select
+        label="transitions Ψ (filtering, eq. 3)"
+        value={values.transitions}
+        options={[
+          { value: 'learned', label: 'learned' },
+          { value: 'fixed', label: 'fixed' },
+        ]}
+        onChange={(transitions) => onChange({ transitions })}
+      />
+      <NumberField
+        label="P(stay): fixed, or initial"
+        value={values.stickiness}
+        onChange={(stickiness) => onChange({ stickiness })}
+        min={0.001}
+        max={0.999}
+        ladder={[0.5, 0.9, 0.99]}
+      />
+    </ControlPanel>
+  )
+}
 
 /** The component VFs (figs. 2–3): their networks and the SVF variance heads. */
-export const fieldRow = () =>
-  row('vector fields', {
-    hidden: int(32, { ge: 1, le: 256, suggestions: [16, 32, 64], label: 'hidden units' }),
-    layers: int(1, { ge: 1, le: 4, suggestions: [1, 2], label: 'hidden layers' }),
-    activation: choice(ACTIVATIONS, 'relu', { label: 'activation' }),
-    sharedTrunk: setting(false, { label: 'shared trunk (one output layer per component)' }),
-    timeDependent: setting(true, { label: 'time-dependent f(h, t)' }),
-    maxVariance: float(0.5, { gt: 0, le: 2, suggestions: [0.1, 0.25, 0.5, 1], label: 'largest SVF variance τ' }),
-    varianceBias: float(-5, { ge: -10, le: 5, suggestions: [-5, -2, 0], label: 'variance head initial bias' }),
-    learnVariance: setting(true, { label: 'learn the variances (else held)' }),
-  })
+export const FIELD_DEFAULTS = {
+  hidden: 32,
+  layers: 1,
+  activation: 'relu' as Activation,
+  sharedTrunk: false as boolean,
+  timeDependent: true as boolean,
+  maxVariance: 0.5,
+  varianceBias: -5,
+  learnVariance: true as boolean,
+}
+export type FieldValues = typeof FIELD_DEFAULTS
+export function FieldControls({ values, onChange, title = 'vector fields' }: RowProps<FieldValues>) {
+  return (
+    <ControlPanel title={title} columns={4}>
+      <NumberField
+        label="hidden units"
+        value={values.hidden}
+        onChange={(hidden) => onChange({ hidden })}
+        min={1}
+        max={256}
+        integer
+        ladder={[16, 32, 64]}
+      />
+      <NumberField
+        label="hidden layers"
+        value={values.layers}
+        onChange={(layers) => onChange({ layers })}
+        min={1}
+        max={4}
+        integer
+        ladder={[1, 2]}
+      />
+      <Select
+        label="activation"
+        value={values.activation}
+        options={ACTIVATIONS}
+        onChange={(activation) => onChange({ activation })}
+      />
+      <NumberField
+        label="largest SVF variance τ"
+        value={values.maxVariance}
+        onChange={(maxVariance) => onChange({ maxVariance })}
+        min={0.001}
+        max={2}
+        ladder={[0.1, 0.25, 0.5, 1]}
+      />
+      <NumberField
+        label="variance head initial bias"
+        value={values.varianceBias}
+        onChange={(varianceBias) => onChange({ varianceBias })}
+        min={-10}
+        max={5}
+        ladder={[-5, -2, 0]}
+      />
+      <Toggle
+        label="shared trunk (one output layer per component)"
+        value={values.sharedTrunk}
+        onChange={(sharedTrunk) => onChange({ sharedTrunk })}
+      />
+      <Toggle
+        label="time-dependent f(h, t)"
+        value={values.timeDependent}
+        onChange={(timeDependent) => onChange({ timeDependent })}
+      />
+      <Toggle
+        label="learn the variances (else held)"
+        value={values.learnVariance}
+        onChange={(learnVariance) => onChange({ learnVariance })}
+      />
+    </ControlPanel>
+  )
+}
 
 /** The solver (training: fixed steps through the grid; evaluation: Dormand–Prince) and the grid. */
-export const solverRow = (grid: number, shown: number | null) =>
-  row('solver', {
-    method: choice(
-      [
-        { value: 'rk4', label: 'RK4' },
-        { value: 'euler', label: 'Euler' },
-        { value: 'dormand-prince', label: 'Dormand–Prince' },
-      ],
-      'rk4',
-      { label: 'training solver' },
-    ),
-    stepSize: float(1 / grid, { gt: 0, le: 1, suggestions: [0.05, 0.1, 0.2], label: 'step (fixed-step solvers)' }),
-    grid: int(grid, { ge: 1, le: 50, suggestions: [5, 10, 20], label: 'grid intervals T' }),
-    rtol: float(1e-4, { gt: 0, le: 0.1, scale: 'log10', suggestions: [1e-3, 1e-4, 1e-6], label: 'NFE rtol' }),
-    ...(shown === null
-      ? {}
-      : { shown: int(shown, { ge: 1, le: 1000, suggestions: [50, 100, 200, 400], label: 'sampled paths shown' }) }),
-  })
-
-type Values = Record<string, unknown>
+export const solverDefaults = (grid: number, shown: number | null) => ({
+  method: 'rk4' as 'rk4' | 'euler' | 'dormand-prince',
+  stepSize: 1 / grid,
+  grid,
+  rtol: 1e-4,
+  /** Sampled paths shown (null: the figure draws none). */
+  shown: shown as number | null,
+})
+export type SolverValues = ReturnType<typeof solverDefaults>
+export function SolverControls({ values, onChange, title = 'solver' }: RowProps<SolverValues>) {
+  return (
+    <ControlPanel title={title} columns={values.shown === null ? 4 : 5}>
+      <Select
+        label="training solver"
+        value={values.method}
+        options={[
+          { value: 'rk4', label: 'RK4' },
+          { value: 'euler', label: 'Euler' },
+          { value: 'dormand-prince', label: 'Dormand–Prince' },
+        ]}
+        onChange={(method) => onChange({ method })}
+      />
+      <NumberField
+        label="step (fixed-step solvers)"
+        value={values.stepSize}
+        onChange={(stepSize) => onChange({ stepSize })}
+        min={0.001}
+        max={1}
+        ladder={[0.05, 0.1, 0.2]}
+      />
+      <NumberField
+        label="grid intervals T"
+        value={values.grid}
+        onChange={(grid) => onChange({ grid })}
+        min={1}
+        max={50}
+        integer
+        ladder={[5, 10, 20]}
+      />
+      <NumberField
+        label="NFE rtol"
+        value={values.rtol}
+        onChange={(rtol) => onChange({ rtol })}
+        min={1e-8}
+        max={0.1}
+        log
+        ladder={[1e-3, 1e-4, 1e-6]}
+      />
+      {values.shown !== null && (
+        <NumberField
+          label="sampled paths shown"
+          value={values.shown}
+          onChange={(shown) => onChange({ shown })}
+          min={1}
+          max={1000}
+          integer
+          ladder={[50, 100, 200, 400]}
+        />
+      )}
+    </ControlPanel>
+  )
+}
 
 /** Run options from the π, field and solver rows. */
-export function architecture(pi: Values, fields: Values, solver: Values | null): Partial<SvfmRunOptions> {
+export function architecture(pi: PiValues, fields: FieldValues, solver: SolverValues | null): Partial<SvfmRunOptions> {
   return {
-    hidden: Number(fields.hidden),
-    layers: Number(fields.layers),
-    activation: fields.activation as SvfmRunOptions['activation'],
-    maxVariance: Number(fields.maxVariance),
+    hidden: fields.hidden,
+    layers: fields.layers,
+    activation: fields.activation,
+    maxVariance: fields.maxVariance,
     ...(solver
       ? {
-          grid: Number(solver.grid),
-          stepSize: Number(solver.stepSize),
-          rtol: Number(solver.rtol),
-          ...(solver.shown === undefined ? {} : { shown: Number(solver.shown) }),
+          grid: solver.grid,
+          stepSize: solver.stepSize,
+          rtol: solver.rtol,
+          ...(solver.shown === null ? {} : { shown: solver.shown }),
         }
       : {}),
     architecture: {
-      sharedTrunk: Boolean(fields.sharedTrunk),
-      timeDependent: Boolean(fields.timeDependent),
-      varianceBias: Number(fields.varianceBias),
-      learnVariance: Boolean(fields.learnVariance),
-      prior: pi.prior as 'state' | 'constant',
-      piHidden: Number(pi.piHidden),
-      piLayers: Number(pi.piLayers),
-      piActivation: pi.piActivation as SvfmRunOptions['activation'],
-      temperature: Number(pi.temperature),
-      emissions: pi.emissions as 'learned' | 'uniform',
-      transitions: pi.transitions as 'learned' | 'fixed',
-      stickiness: Number(pi.stickiness),
-      ...(solver ? { method: solver.method as 'rk4' | 'euler' | 'dormand-prince' } : {}),
+      sharedTrunk: fields.sharedTrunk,
+      timeDependent: fields.timeDependent,
+      varianceBias: fields.varianceBias,
+      learnVariance: fields.learnVariance,
+      prior: pi.prior,
+      piHidden: pi.piHidden,
+      piLayers: pi.piLayers,
+      piActivation: pi.piActivation,
+      temperature: pi.temperature,
+      emissions: pi.emissions,
+      transitions: pi.transitions,
+      stickiness: pi.stickiness,
+      ...(solver ? { method: solver.method } : {}),
     },
   }
 }
@@ -194,9 +383,12 @@ export function modelName(run: SvfmRun | null, path?: string): string {
   return `${aug}${kind}${k}${path && path !== 'none' ? ` + ${path === 'TV' ? 'TVLoss' : `${path}Loss`}` : ''}`
 }
 
-/** Arrows of a field on a plane grid (x inner, y outer), scaled to `scale` data units per unit of field, capped. */
-export function arrows(field: ArrayLike<number>, axis: ArrayLike<number>, scale: number): Vector[] {
-  const out: Vector[] = []
+/**
+ * Arrows of a field on a plane grid (x inner, y outer), scaled to `scale` data units per unit of field, capped at 0.9
+ * of a cell: arrows for omai-render's `vectorField` (draw them in one muted colour).
+ */
+export function arrows(field: ArrayLike<number>, axis: ArrayLike<number>, scale: number): FieldArrow[] {
+  const out: FieldArrow[] = []
   const cell = Math.abs(axis[1] - axis[0])
   const g = axis.length
   for (let i = 0; i < g; i++)
@@ -210,7 +402,7 @@ export function arrows(field: ArrayLike<number>, axis: ArrayLike<number>, scale:
         u *= (0.9 * cell) / len
         v *= (0.9 * cell) / len
       }
-      out.push({ from: [axis[j], axis[i]], to: [axis[j] + u, axis[i] + v], head: 5, width: 1, muted: true })
+      out.push({ from: [axis[j], axis[i]], to: [axis[j] + u, axis[i] + v], magnitude: Math.hypot(u, v) })
     }
   return out
 }
@@ -219,11 +411,10 @@ export function arrows(field: ArrayLike<number>, axis: ArrayLike<number>, scale:
 export function typicalLength(fields: readonly ArrayLike<number>[]): number {
   const lengths: number[] = []
   for (const f of fields) for (let i = 0; i < f.length / 2; i++) lengths.push(Math.hypot(f[2 * i], f[2 * i + 1]))
-  lengths.sort((p, q) => p - q)
-  return lengths[Math.floor(0.95 * (lengths.length - 1))] || 1
+  return (lengths.length ? quantile(lengths, 0.95) : 0) || 1
 }
 
-/** A row-major g × g array as raster rows. */
+/** A row-major g × g array as rows (for a heatmap). */
 export const rows = (v: ArrayLike<number>, g: number, map: (x: number) => number = (x) => x) =>
   Array.from({ length: g }, (_, i) => Array.from({ length: g }, (__, j) => map(v[i * g + j])))
 
@@ -246,7 +437,10 @@ export function usePick(run: unknown, fallback = 0) {
   return [index, (i: number) => setPicked({ run, index: i })] as const
 }
 
-/** The checkpoint shown (the latest by default), the training figure's marker and a steppable slider over them. */
+/**
+ * The checkpoint shown (the latest by default), a marker for the training figure (a `DraggableLine` to pass as a
+ * ResponsiveChart `overlay` on a chart whose x axis is the iteration) and a stepping field over the checkpoints.
+ */
 export function useCheckpoint(run: SvfmRun | null, runKey: unknown) {
   const shots = run?.checkpoints ?? []
   const [picked, pick] = usePick(runKey, Infinity)
@@ -259,16 +453,25 @@ export function useCheckpoint(run: SvfmRun | null, runKey: unknown) {
     })
     pick(best)
   }
-  const marker = shot ? <Handle kind="x" at={shot.step} onDrag={pickStep} label={`iteration ${shot.step}`} /> : null
+  const marker = shot ? (
+    <DraggableLine
+      axis="x"
+      value={shot.step}
+      onChange={pickStep}
+      min={0}
+      max={shots[shots.length - 1]?.step ?? 0}
+      label={`iteration ${shot.step}`}
+    />
+  ) : null
   const slider = (
-    <Slider
+    <NumberField
       label="model shown (training iteration)"
       value={index}
       onChange={(v) => pick(Math.round(v))}
       min={0}
       max={Math.max(1, shots.length - 1)}
       step={1}
-      steppable
+      integer
       disabled={shots.length < 2}
       format={(i) => `iteration ${shots[Math.round(i)]?.step ?? 0}`}
     />
@@ -276,9 +479,5 @@ export function useCheckpoint(run: SvfmRun | null, runKey: unknown) {
   return { shot, index, marker, slider }
 }
 
-const meanOf = (a: ArrayLike<number>) => {
-  let s = 0
-  for (let i = 0; i < a.length; i++) s += a[i]
-  return a.length ? s / a.length : NaN
-}
-export { meanOf }
+/** The mean of an array (NaN when empty). */
+export const meanOf = (a: ArrayLike<number>) => (a.length ? item(mean(Array.from(a))) : Number.NaN)

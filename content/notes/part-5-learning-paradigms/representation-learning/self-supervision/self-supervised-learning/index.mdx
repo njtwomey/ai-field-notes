@@ -1,40 +1,117 @@
 ---
 title: Self-supervised learning
-kind: overview
-summary: Self-supervised learning trains a representation on unlabelled data by solving a pretext task whose targets come from the data itself. Its families are masked prediction, contrastive learning and non-contrastive learning. Each must stop the encoder from collapsing to a constant.
-tags: [deep-learning, representation-learning, self-supervised-learning]
-aliases: [SSL, self-supervision, pretext task, pretraining, unsupervised pretraining]
-related: [autoencoder, data-augmentation, clip]
-references: [gidaris2018, mikolov2013, devlin2019, he2022, oord2018, chen2020, grill2020, zbontar2021, wang2020]
+kind: concept
+summary: Self-supervised learning trains an encoder on unlabelled data with a pretext task whose targets come from the data itself, such as a hidden part of an input or a second view of it. Its families are masked prediction, contrastive learning and non-contrastive learning.
+tags: [deep-learning, representation-learning, self-supervised-learning, worked-example]
+aliases: [self-supervision, unsupervised pretraining]
+requires: [representation-learning]
+related:
+  [
+    pretext-tasks,
+    data-augmentation-for-self-supervision,
+    contrastive-learning,
+    non-contrastive-learning,
+    masked-image-modelling,
+    masked-language-modelling,
+    comparing-self-supervised-methods,
+    autoencoder,
+    clip,
+    semi-supervised-learning,
+  ]
+references:
+  [
+    doersch2015,
+    gidaris2018,
+    mikolov2013,
+    devlin2019,
+    he2022,
+    baevski2022,
+    oord2018,
+    chen2020,
+    he2020,
+    grill2020,
+    chen2021,
+    zbontar2021,
+    bardes2022,
+    caron2021,
+    caron2020,
+    wang2020,
+    tian2020,
+    xiao2021,
+    kolesnikov2019,
+    oquab2024,
+  ]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-05
 ---
+
+import { PretextGallery } from './PretextGallery'
 
 <Definition>
 Self-supervised learning trains an encoder $f$ on unlabelled data by constructing a supervised **pretext task** from
 the data itself: predicting a hidden part of an input from the rest, or recognising which inputs are views of the same
-source. The pretext task is discarded after training. The encoder's representation $f(x)$ is kept and reused for
+source. The pretext task is discarded after training. The encoder's representation $f(\xvec)$ is kept and reused for
 downstream tasks, by probing or by fine-tuning on a small labelled set.
 </Definition>
 
-## Why it works
+## Intuition
 
 Labels are expensive and unlabelled data is plentiful. A pretext task needs no annotation, so it can use all of the
-data. The pretext task is chosen so that solving it requires the same knowledge that
-downstream tasks need. Predicting a masked word requires syntax and meaning. Matching two crops of a photograph requires
-recognising the object in both.
+data. The pretext task is chosen so that solving it requires the knowledge that downstream tasks need. Predicting a
+masked word requires syntax and meaning. Matching two crops of one photograph requires recognising the object that
+appears in both.
 
-The representation transfers only to the extent that solving the pretext task requires the knowledge that downstream
-tasks need. A pretext task with a shortcut, such as filling in a pixel from its neighbours, is solved without learning
-anything transferable.
+The representation transfers only to the extent that the pretext task requires that knowledge. A pretext task with a
+shortcut is solved without learning anything transferable. Filling in a pixel from its neighbours is solved by
+interpolation. Predicting where one image patch sits relative to another was solved in part by chromatic aberration, a
+lens artefact that shifts the colour channels by an amount that depends on the position in the frame
+<Cite id="doersch2015" />.
 
-## The collapse problem
+Every pretext task defines a target that a network predicts from its input. The best possible predictor is a function of
+the data distribution: a conditional density, a <NoteLink to="density-ratio-estimation">density ratio</NoteLink> or a
+posterior. The encoder learns the features that this function depends on. The figure poses three pretext tasks on one
+two-dimensional density, where each best answer is exact.
 
-Many pretext tasks compare two views $x_A$ and $x_B$ of one input and ask their embeddings to agree. Agreement alone
-cannot be the objective. The loss $\expect\brack{\norm{f(x_A) - f(x_B)}^2}$ is non-negative, and a constant encoder
-$f(x) = \cvec$ makes every term zero. The minimum is attained by an encoder that carries no information.
+<PretextGallery />
 
-Every self-supervised method avoids this in one of four ways, and the families below are defined by which one they use.
+Masked prediction asks for $p(x_2 \mid x_1)$, the density of a hidden coordinate given the visible one. At the default
+anchor, $x_1 = 1.2$, the right-hand blob dominates, and the conditional mean of $x_2$ is $-0.73$ with standard deviation
+$0.59$. Contrastive prediction asks for the ratio $p(\vvec_2 \mid \vvec_1) / p(\vvec_2)$ between a candidate second view
+$\vvec_2$ and the anchor's view $\vvec_1$. The logarithm of that ratio is the <Gloss name="pmi">pointwise mutual
+information</Gloss>. With view jitter $\sigma = 0.3$, a candidate at the anchor itself scores 1.42 nats. With
+$\sigma = 0.1$ it scores 3.54 nats, because a smaller jitter pins the partner down more tightly. Rotation prediction
+asks which of four quarter turns was applied <Cite id="gidaris2018" />. Three blobs in a triangle have one upright
+orientation, and the anchor is unturned with posterior probability 0.61. Eight blobs on a ring look the same after every
+quarter turn, every posterior is $1/4$, and the rotation task carries no information. A pretext task teaches only what
+the data make predictable. The <NoteLink to="pretext-tasks">pretext tasks</NoteLink> note catalogues the hand-designed
+tasks.
+
+## Details
+
+### The pipeline
+
+1. **Make the pretext task.** Mask part of each input, make two views of each input with random augmentations, or pair
+   data from two modalities such as images and captions (<NoteLink to="clip">CLIP</NoteLink>).
+2. **Encode.** A backbone network, usually a transformer or a convolutional network, maps each input or view to a
+   representation $\hvec$. Many methods add a small head, such as a projector or a decoder, that maps $\hvec$ to the
+   space where the loss is computed.
+3. **Compute the pretext loss** and train the backbone and head together.
+4. **Discard the head.** The head specialises to the pretext task. In <Gloss name="simclr" />, a linear classifier on
+   the backbone output $\hvec$ is more than 10 points more accurate than one on the projector output
+   <Cite id="chen2020" />.
+5. **Evaluate and transfer.** Measure the frozen representation with linear or nearest-neighbour probes
+   (<NoteLink to="embedding-evaluation">embedding evaluation</NoteLink>), or fine-tune it on a labelled task
+   (<NoteLink to="transfer-learning-and-fine-tuning">transfer learning and fine-tuning</NoteLink>).
+
+### The collapse problem
+
+Many pretext tasks compare two views $\xvec_A$ and $\xvec_B$ of one input and ask their embeddings to agree. Agreement
+alone cannot be the objective. The loss $\expect\brack{\norm{f(\xvec_A) - f(\xvec_B)}^2}$ is non-negative, and a
+constant encoder $f(\xvec) = \cvec$ makes every term zero. The minimum is attained by an encoder that carries no
+information. A partial form, <NoteLink to="dimensional-collapse">dimensional collapse</NoteLink>, leaves the embeddings
+varying along only a few directions.
+
+Every self-supervised method avoids collapse in one of four ways.
 
 1. **Reconstruct the input.** The target is part of the input itself, such as a masked word or a masked image patch. A
    constant encoder cannot predict varying targets, so it has high loss.
@@ -45,55 +122,138 @@ Every self-supervised method avoids this in one of four ways, and the families b
 4. **Break the symmetry.** One branch predicts a slowly moving or gradient-stopped copy of the other. The constant
    solution still exists but is not reached by the training dynamics.
 
-## Components
+### Three families
 
+**Masked prediction** hides part of the input and predicts it. The target is a word
+(<NoteLink to="masked-language-modelling">masked language modelling</NoteLink>), an image patch
+(<NoteLink to="masked-image-modelling">masked image modelling</NoteLink>) or the next token
+(<NoteLink to="autoregressive-pretraining-as-representation-learning">autoregressive pretraining</NoteLink>). word2vec
+predicts the words around each word, an early large-scale pretext task on text <Cite id="mikolov2013" />.
+<Gloss name="bert" /> predicts randomly hidden tokens from both sides of their context <Cite id="devlin2019" />. The
+loss is a cross-entropy over the vocabulary for discrete tokens and a squared error for pixels. Varying targets rule out
+collapse. data2vec keeps the masking and replaces the raw target with the features of a moving-average teacher
+<Cite id="baevski2022" />.
 
+**Contrastive learning** treats two augmented views of one input as a positive pair and the other inputs in the batch
+as negatives. <Gloss name="infonce" /> asks the encoder to pick the positive among $N$ candidates
+<Cite id="oord2018" />. Negatives rule out collapse, and their number matters: SimCLR trains with batches of 4,096
+images <Cite id="chen2020" />, and <Gloss name="moco" /> keeps a queue of past embeddings from a slowly updated encoder
+<Cite id="he2020" />. <NoteLink to="contrastive-learning">Contrastive learning</NoteLink> covers the loss, and
+<NoteLink to="mutual-information-maximisation">mutual information maximisation</NoteLink> derives its bound on
+<NoteLink to="mutual-information">mutual information</NoteLink>.
 
-- <NoteLink to="word-embeddings">Word embeddings</NoteLink>: word2vec predicts the words around each word, an early
-  large-scale pretext task on text <Cite id="mikolov2013" />.
-- <NoteLink to="masked-language-modelling">Masked language modelling</NoteLink>: BERT predicts randomly hidden tokens
-  from both sides of their context <Cite id="devlin2019" />.
-- <NoteLink to="masked-image-modelling">Masked image modelling</NoteLink>: the masked autoencoder reconstructs the
-  pixels of 75% of an image's patches from the rest <Cite id="he2022" />.
-- <NoteLink to="contrastive-learning">Contrastive learning</NoteLink>: InfoNCE picks the positive view from a set of
-  candidates, and bounds the <NoteLink to="mutual-information">mutual information</NoteLink> between views
-  <Cite id="oord2018" /> <Cite id="chen2020" />.
-- <NoteLink to="non-contrastive-learning">Non-contrastive learning</NoteLink>: BYOL, SimSiam, Barlow Twins and VICReg
-  use positive pairs only <Cite id="grill2020" /> <Cite id="zbontar2021" />.
+**Non-contrastive learning** uses positive pairs only. A batch regulariser prevents collapse in Barlow Twins, which
+decorrelates the embedding dimensions, and in VICReg, which keeps the standard deviation of each dimension above a floor
+<Cite id="zbontar2021" /> <Cite id="bardes2022" />. Asymmetry prevents it in <Gloss name="byol" /> and SimSiam, where
+one branch predicts a moving-average or gradient-stopped copy of the other <Cite id="grill2020" />
+<Cite id="chen2021" />, and in <NoteLink to="self-distillation-and-dino">DINO</NoteLink>, where a student matches a
+centred and sharpened teacher <Cite id="caron2021" />. <NoteLink to="clustering-based-self-supervision">Clustering
+methods</NoteLink> such as SwAV predict the cluster of the other view, with assignments balanced across the batch so
+that one cluster cannot take every input <Cite id="caron2020" />.
 
-## Data flow
+|                    | Masked prediction                       | Contrastive                             | Non-contrastive                                 |
+| ------------------ | --------------------------------------- | --------------------------------------- | ----------------------------------------------- |
+| Target             | hidden part of the input                | which candidate is the other view       | the other view's embedding or cluster           |
+| Against collapse   | targets vary with the input             | negatives                               | batch regulariser or asymmetry                  |
+| Negatives          | none                                    | many, from the batch or a queue         | none                                            |
+| Augmentation       | little: the mask defines the task       | central: it defines the invariances     | central, less sensitive to the recipe           |
+| Frozen features    | weaker; best after fine-tuning          | strong under linear probes              | strong under linear and nearest-neighbour probes |
+| Examples           | word2vec, BERT, masked autoencoder      | <NoteLink to="contrastive-predictive-coding">CPC</NoteLink>, SimCLR, MoCo, CLIP                 | BYOL, SimSiam, Barlow Twins, VICReg, DINO, SwAV  |
 
-1. **Make the pretext task.** Mask part of each input, or make two views with random augmentations
-   (<NoteLink to="data-augmentation">data augmentation</NoteLink>), or pair data from two modalities such as images and
-   captions (<NoteLink to="clip">CLIP</NoteLink>).
-2. **Encode.** A backbone network, usually a transformer or a convolutional network, maps each input or view to a
-   representation $\hvec$. Many methods add a small head, such as a projector or a decoder, that maps $\hvec$ to the
-   space where the loss is computed.
-3. **Compute the pretext loss** and train the backbone and head together.
-4. **Discard the head.** The head specialises to the pretext task. The backbone's output is the representation.
-5. **Evaluate and transfer.** Measure the frozen representation with linear or nearest-neighbour probes
-   (<NoteLink to="embedding-evaluation">embedding evaluation</NoteLink>), or fine-tune it on a labelled task
-   (<NoteLink to="transfer-learning-and-fine-tuning">transfer learning and fine-tuning</NoteLink>).
-
-## Variants
-
-| Family           | Pretext task                           | Against collapse                 | Examples                       |
-| ---------------- | -------------------------------------- | -------------------------------- | ------------------------------ |
-| Hand-crafted     | predict a transformation of the input  | varying targets                  | rotation prediction            |
-| Masked           | predict hidden parts of the input      | varying targets                  | word2vec, BERT, masked autoencoder |
-| Autoregressive   | predict the next token                 | varying targets                  | GPT-style <Gloss name="language-model">language models</Gloss>      |
-| Contrastive      | identify the positive among negatives  | negatives                        | CPC, SimCLR, MoCo, CLIP        |
-| Non-contrastive  | make two views agree                   | batch regularisers or asymmetry  | BYOL, SimSiam, Barlow Twins    |
-
-Hand-crafted pretext tasks came first. Rotating an image by 0, 90, 180 or 270 degrees and training a network to predict
-the rotation forces it to recognise the orientation of objects, and so the objects <Cite id="gidaris2018" />. Such tasks
-were overtaken by contrastive and masked methods, which do not depend on one designed shortcut-free task.
+The families produce features of different kinds. The masked autoencoder's ViT-L features reach 84.9%
+<Gloss name="imagenet" /> accuracy after fine-tuning and 73.5% under a linear probe <Cite id="he2022" />. DINO's
+ViT-S/16 features reach 77.0% under a linear probe and 74.5% with a
+<NoteLink to="k-nearest-neighbours">nearest-neighbour classifier</NoteLink>, with no fine-tuning
+<Cite id="caron2021" />. <NoteLink to="joint-embedding-predictive-architectures">Joint-embedding predictive
+architectures</NoteLink> combine the two ideas: they mask the input and predict the representation of the hidden region,
+not its pixels. <NoteLink to="comparing-self-supervised-methods">Comparing self-supervised methods</NoteLink> sets the
+methods side by side.
 
 Masked and autoregressive prediction dominate in language, where tokens are discrete and a softmax over the vocabulary
 gives an exact likelihood. Joint-embedding methods, contrastive and non-contrastive, were developed mainly for images,
-where predicting pixels exactly wastes capacity on detail. Masked autoencoders showed that pixel prediction also works
+where predicting pixels exactly spends capacity on detail. Masked autoencoders showed that pixel prediction also works
 for images when most of the image is hidden <Cite id="he2022" />.
 
 A common geometric view explains joint-embedding methods. Their losses favour **alignment**, related inputs mapping
 close together, and **uniformity**, all embeddings spreading over the space <Cite id="wang2020" />. Negatives, batch
-regularisers and asymmetric updates are different ways of obtaining the second property.
+regularisers and asymmetric updates are different ways of obtaining uniformity.
+
+### The role of augmentation
+
+For joint-embedding methods the augmentations are the specification of the task. Two views of one image count as the
+same input, and whatever differs between them is treated as noise. The representation becomes invariant to crop
+position, colour and blur because the augmentations vary them.
+
+The augmentations must remove shortcuts. Two random crops of one photograph share its colour histogram, and colour
+histograms alone suffice to tell images apart, so an encoder trained on crops alone learns colour statistics
+<Cite id="chen2020" />. As SimCLR's colour distortion grew from strength 1/8 to strength 1, its linear accuracy rose
+from 59.6% to 63.2%, and to 64.5% with blur added. The same distortions lowered a supervised model's accuracy from
+77.0% to 75.4% <Cite id="chen2020" />.
+
+Too much invariance removes information that downstream tasks need. A good pair of views shares only the information
+that the downstream task needs <Cite id="tian2020" />. Colour invariance hurts flower and bird classification, where
+colour separates species. Adding rotation to MoCo's augmentations lowered the accuracy of a rotation probe from 61.1%
+to 43.3% <Cite id="xiao2021" />.
+
+Non-contrastive methods depend less on the recipe. Removing colour distortion cost BYOL 9.1 points of linear accuracy
+and SimCLR 22.2 points <Cite id="grill2020" />. Masked prediction depends least: the masked autoencoder trains with
+random crops only, and adding colour jitter lowers its fine-tuned accuracy from 84.9% to 84.3% <Cite id="he2022" />.
+<NoteLink to="data-augmentation-for-self-supervision">Data augmentation for self-supervision</NoteLink> covers the
+transforms and multi-crop.
+
+## Worked example
+
+Three inputs and two encoders show which loss terms rule out collapse. The informative encoder embeds the first views
+as $\zvec^A_1 = (1, 0)$, $\zvec^A_2 = (0, 1)$, $\zvec^A_3 = (-1, 0)$ and the second views as
+$\zvec^B_1 = (0.8, 0.6)$, $\zvec^B_2 = (0, 1)$, $\zvec^B_3 = (-0.6, -0.8)$. The collapsed encoder maps every view to
+$\cvec = (1, 0)$.
+
+1. **Alignment.** The mean squared distance between partners is
+   $\frac{1}{3}\paren{(0.04 + 0.36) + 0 + (0.16 + 0.64)} = 0.40$ for the informative encoder and 0 for the collapsed
+   one. Alignment alone prefers the collapsed encoder.
+2. **Contrastive term.** InfoNCE with temperature $\tau = 0.5$ scores each first view against the three second views.
+   The logits of input 1 are $\zvec^A_1 \cdot \zvec^B_j / \tau = (1.6, 0, -1.2)$. The softmax gives the positive a
+   probability of $e^{1.6} / (e^{1.6} + e^{0} + e^{-1.2}) = 0.792$, a loss of $-\log 0.792 = 0.233$. Inputs 2 and 3
+   lose 0.390 and 0.309, a mean of 0.311. The collapsed encoder gives every logit the value 2.0, every candidate the
+   probability $1/3$ and a loss of $\log 3 = 1.099$. The contrastive term prefers the informative encoder.
+3. **Variance term.** A VICReg-style hinge charges $\max(0, 1 - s_j)$ for each embedding dimension $j$, where $s_j$ is
+   the standard deviation of that dimension over the batch. On the first views, dimension 1 takes the values
+   $(1, 0, -1)$, with $s_1 = 1$ and no charge. Dimension 2 takes $(0, 1, 0)$, with sample variance $1/3$, $s_2 = 0.577$
+   and a charge of 0.423. The mean charge is 0.211. The collapsed encoder has $s_1 = s_2 = 0$ and a mean charge of 1.
+   The variance term prefers the informative encoder.
+4. **Masked term.** On the three-blob density of the figure, hiding $x_2$ and predicting it from $x_1$ costs the best
+   predictor an expected squared error of $\expect\brack{\var(x_2 \mid x_1)} = 0.49$. An encoder that discards the
+   input predicts the marginal mean $-0.07$ and pays the marginal variance, 1.28. The reconstruction loss is 2.6 times
+   higher for the encoder that carries no information.
+
+Alignment is shared by every joint-embedding method, and each family adds a term that a constant encoder scores badly
+on. Asymmetric methods such as BYOL add none: their loss is still minimised by a constant, and only the training
+dynamics avoid it (<NoteLink to="non-contrastive-learning">non-contrastive learning</NoteLink>).
+
+## Assumptions
+
+- **The pretext target depends on the features downstream tasks use.** A rotation task on data with no upright
+  orientation, such as the ring in the figure or overhead imagery, teaches nothing about orientation.
+- **Views share the downstream label.** A crop that misses the object, or a colour change that alters the class, makes
+  the positive pair a false positive.
+- **The unlabelled data resemble the downstream data.** DINOv2 curates its 142-million-image training set by retrieving,
+  from a pool of about 1.2 billion images, those close to curated datasets <Cite id="oquab2024" />.
+- **Linear probes assume linear access.** A frozen representation can hold information in a form that a linear
+  classifier cannot read and fine-tuning can.
+
+## Pitfalls
+
+- **Shortcuts.** Low-level cues such as chromatic aberration and colour histograms solve many pretext tasks. A strong
+  pretext accuracy with weak probe accuracy is the usual symptom.
+- **Collapse.** A constant or low-rank embedding gives a low loss under several objectives. The standard deviation of
+  each embedding dimension and the eigenvalue spectrum of the embedding covariance detect it early.
+- **Wrong invariances.** Augmentations remove information. Invariance to colour or rotation hurts downstream tasks that
+  depend on colour or orientation <Cite id="xiao2021" />.
+- **Pretext loss as a model-selection criterion.** A lower pretext loss does not imply better features. The ranking of
+  architectures under one pretext task does not carry over to another, and the best layer to probe depends on the
+  architecture <Cite id="kolesnikov2019" />.
+- **Protocol mismatch.** Linear probing, nearest-neighbour probing and fine-tuning rank methods differently. The masked
+  autoencoder's 11-point gap between fine-tuning and linear probing is one example.
+- **The acronym SSL.** It names both self-supervised and
+  <NoteLink to="semi-supervised-learning">semi-supervised learning</NoteLink>. The two combine: a self-supervised
+  encoder is often the starting point of a semi-supervised learner.

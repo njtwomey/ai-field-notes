@@ -2,25 +2,155 @@
 title: 'Multi-agent language model systems'
 kind: concept
 summary: 'Several language-model agents divide a task: an orchestrator delegates to workers, specialised roles review each other, or agents debate to a verdict. Separate contexts and specialisation can raise accuracy; extra tokens and coordination failures add cost.'
-tags: [large-language-models, agents]
-aliases: ['multi-agent LLM systems', 'orchestrator-worker agents', 'LLM debate']
+tags: [large-language-models, agents, worked-example]
+aliases: ['multi-agent LLM systems', 'orchestrator-worker agents', 'LLM debate', 'multiagent debate', 'subagents']
 requires: [agent-memory-and-planning]
-related: [multi-agent-environments, best-of-n-and-majority-voting]
-references: []
-status: stub
-updated: 2026-10-17
+related: [tool-use-and-agents, language-model-agents, best-of-n-and-majority-voting, self-refinement-and-self-correction, multi-agent-environments, multi-agent-reinforcement-learning]
+references: [anthropic2025multiagent, du2023debate, smit2023mad, li2024moreagents, hong2023metagpt, wu2023autogen, cemri2025mast]
+status: draft
+updated: 2026-12-05
 ---
 
+import { TeamScaling } from './TeamScaling'
+
 <Definition>
-To be written.
+A **multi-agent language model system** runs several <Gloss name="language-model">language model</Gloss> agents, each
+with its own prompt, context and often its own tools, and connects them by messages. In the **orchestrator-worker**
+pattern a lead agent splits a task, sends subtasks to worker agents and combines their results. In **role
+specialisation** agents with different instructions (planner, coder, reviewer) pass work along a fixed procedure. In
+**debate** agents answer the same question, read each other's answers and revise until they agree or a judge decides.
 </Definition>
 
 ## Intuition
 
+A single agent has one context window and one train of thought. Both are limits on long tasks. The window fills with
+the material of every subtask (see <NoteLink to="agent-memory-and-planning" />), and the model's attention to any one
+part weakens as the rest grows. A research question with twelve independent subtopics forces one agent to read all
+twelve sets of sources in one context, in sequence.
+
+Splitting the work gives each part a fresh context. A worker that researches one subtopic reads only its own sources
+and returns a short summary, so the lead agent's context holds twelve summaries instead of twelve transcripts.
+Workers also run in parallel, so the wall-clock time falls with their number. Different prompts give different
+behaviour: a reviewer prompted to find faults finds faults that the author, prompted to finish, overlooks.
+
+The same split has costs. Every message between agents is text that someone writes and someone reads. A summary loses
+detail that the lead agent may need. Agents instantiated from the same model share its knowledge and its blind
+spots, so asking five copies of one model is not the same as asking five experts.
+
 ## Details
+
+### Patterns
+
+**Orchestrator and workers.** The lead agent plans, writes a task message for each worker (objective, output format,
+tools to use, where to stop) and later reads their returns. Anthropic's research system uses a lead model that spawns
+parallel subagents, each searching with its own context and returning condensed findings; on an internal research
+evaluation it outperformed a single agent of the lead's model by 90.2% <Cite id="anthropic2025multiagent" />. The
+same report found that token usage alone explained 80% of the variance in performance on a browsing benchmark, and
+that its multi-agent system used about 15 times as many tokens as a chat, against about 4 times for a single agent
+<Cite id="anthropic2025multiagent" />. Much of the gain is the extra work that parallel contexts make possible.
+
+**Roles and procedures.** MetaGPT assigns software-company roles (product manager, architect, engineer) and has them
+exchange structured documents in a fixed order, after human standard operating procedures
+<Cite id="hong2023metagpt" />. AutoGen provides agents that converse with each other, with tools and with people, and
+lets the developer program the conversation pattern <Cite id="wu2023autogen" />. The structure works as a plan that
+no single agent has to hold in its context.
+
+**Debate.** In multiagent debate, each of several agents answers, then reads the others' answers and writes a revised
+one, for a few rounds. With three agents and two rounds, accuracy on arithmetic problems rose from 67.0% for a single
+agent to 81.8%, against 69.0% for a majority vote over the same agents' first answers; on GSM8K it rose from 77.0% to
+85.0%, against 81.0% for the vote <Cite id="du2023debate" />. A later comparison found that debate systems in their
+published form did not reliably beat self-consistency or other ensembles of reasoning paths, and that their results
+depend on settings such as how readily agents agree <Cite id="smit2023mad" />.
+
+**Voting.** The simplest team samples $n$ answers and takes the most common. Accuracy of sampling and voting rises
+with $n$ on many tasks <Cite id="li2024moreagents" />. This is <NoteLink to="best-of-n-and-majority-voting" />, and it
+needs no messages between agents at all.
+
+### A simple model of when teams pay
+
+Two kinds of task behave differently. A **depth task** has one right answer, and the team's value is in correcting
+errors. A **breadth task** has many independent parts, and the team's value is in covering them.
+
+**Depth: voting with shared errors.** Each of $n$ agents is right with probability $p \in [0, 1]$. With probability
+$\rho \in [0, 1]$ all agents give the same answer, because they share an error mode; otherwise their answers are
+independent and the majority wins, with ties split evenly. Let $K \sim \mathrm{Binomial}(n, p)$ count the right
+answers. The team's accuracy is
+
+$$
+a_{\text{vote}}(n) = \rho\, p + (1 - \rho)\Big( P(K > n/2) + \tfrac{1}{2} P(K = n/2) \Big).
+$$
+
+For $p > 1/2$ the majority term tends to 1 as $n$ grows, so accuracy levels off at $\rho p + (1 - \rho)$, while the
+cost grows as $n$ single-agent runs. Correlation, not the number of agents, sets the ceiling.
+
+**Breadth: coverage with lossy handoffs.** The task has $M$ subtopics, and one context holds $\kappa$ of them. A
+single agent covers $\min(M, \kappa)$. An orchestrator with $n$ workers covers $\min(M, n\kappa)$, and each worker's
+result reaches the final answer with probability $1 - \ell$, where $\ell \in [0, 1]$ is the handoff loss. With
+accuracy $q$ on each covered subtopic, the expected share of subtopics answered correctly is
+
+$$
+a_{\text{orch}}(n) = q \, \frac{\min(M, n\kappa)}{M} \, (1 - \ell) \quad (n \ge 2),
+$$
+
+and $q \min(M, \kappa) / M$ for a single agent. Accuracy rises linearly until the team covers the task, then stays
+flat. Each extra worker past that point adds only overhead.
+
+With $p = 0.7$ and $\rho = 0.3$, voting gives 0.70 with one agent, 0.759 with three, 0.796 with five and 0.875 with
+fifteen, approaching 0.91. With $M = 12$, $\kappa = 3$, $q = 0.9$ and $\ell = 0.05$, a single agent scores 0.225 on the
+breadth task and four workers score $0.9 \times 1 \times 0.95 = 0.855$.
+
+<TeamScaling />
 
 ## Worked example
 
+An orchestrator answers a research question with three workers. Its prompt is 2,000 tokens. It writes a plan and three
+task messages, 600 tokens in all. Each worker starts from a 1,500-token prompt (its instructions and task message),
+takes five tool steps that each add 2,000 tokens of results, and then writes a 500-token summary. The orchestrator
+reads the three summaries and writes the answer.
+
+1. **Messages.** Seven messages cross between agents: three task messages down, three summaries up, and the final
+   answer to the user. Each worker's 10,000 tokens of tool results stay in its own context.
+2. **A worker's reading.** Its six calls read 1,500, 3,500, 5,500, 7,500, 9,500 and 11,500 tokens, 39,000 in all. The
+   three workers read 117,000.
+3. **The orchestrator's reading.** Its planning call reads 2,000 tokens, and its answering call reads
+   $2000 + 600 + 3 \times 500 = 4{,}100$, so 6,100 in all.
+4. **The team.** It reads 123,100 tokens, and no context exceeds 11,500.
+5. **One agent doing the same work.** It takes the 15 tool steps in one context starting from 2,000 tokens. Its 16 calls
+   read $2000 + 2000k$ tokens for $k = 0, \dots, 15$, which is $16 \times 2000 + 2000 \times 120 = 272{,}000$, and its
+   last context holds 32,000 tokens.
+
+For a fixed amount of work, the team reads less than half as much as one agent, because reading cost grows with the
+square of a context's length and the team keeps every context short. The three workers also run at once, so the
+elapsed time is that of one worker. The team spends more than one agent in practice because it is given more work:
+more sources per subtopic and more subtopics, which the shorter contexts make possible.
+
 ## Assumptions
 
+- **Subtasks are separable.** Orchestration helps when the parts can be done without seeing each other. Tasks whose
+  parts depend on each other, such as edits to one program that must fit together, need the shared context that
+  splitting removes.
+- **Errors are partly independent.** Voting and debate help only to the extent that agents err differently. Copies of
+  one model with one prompt share most of their errors; different prompts, models or tools make errors less
+  correlated.
+- **Summaries carry what is needed.** The handoff loss in the model is a constant. In practice it depends on whether
+  the task message said what the summary must contain.
+- **The verifier is honest.** Debate and review assume that agents are persuaded by correct arguments. Models also
+  yield to confident wrong ones.
+
 ## Pitfalls
+
+- **Failures in coordination.** An analysis of more than 1,600 traces from seven multi-agent frameworks found failure
+  rates of 41% to 86.7% and sorted the failures into 14 modes in three groups: system design (disobeying the task or
+  role specification, repeating steps, losing history, not knowing when to stop), misalignment between agents (such as
+  derailing, withholding information, ignoring other agents, not asking for clarification) and verification (stopping
+  early, checking nothing, checking wrongly) <Cite id="cemri2025mast" />.
+- **Vague delegation.** A worker given a one-line task duplicates another worker's search or answers a different
+  question. Task messages need an objective, an output format, the tools to use and the boundary of the subtask
+  <Cite id="anthropic2025multiagent" />.
+- **Paying for agreement.** Debate rounds multiply the tokens of a question and can converge on a confident wrong
+  answer. Compare against self-consistency at equal token cost before adopting debate <Cite id="smit2023mad" />.
+- **Shared blind spots.** Five instances of one model voting are worth far less than five independent judges. Measure
+  the correlation of their errors before counting on the vote.
+- **Untrusted messages.** A worker that reads a web page can pass an injected instruction to the orchestrator inside
+  its summary, and the orchestrator has more privileges than the worker. Treat messages from workers as data, as for
+  any tool result; see <NoteLink to="prompt-injection-and-jailbreaks" />.

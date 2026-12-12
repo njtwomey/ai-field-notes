@@ -2,16 +2,17 @@
 title: Generalised linear model
 kind: concept
 summary: 'A generalised linear model draws each response from an exponential-dispersion family with mean $\mu$ and links the mean to a linear predictor by $g(\mu) = \xvec^\top\betavec$. The family fixes the variance as a function of the mean, $\var(y) = \phi V(\mu)$.'
-tags: [generalised-linear-models, regression, linear-models, probabilistic, maximum-likelihood]
+tags: [generalised-linear-models, regression, linear-models, probabilistic, maximum-likelihood, worked-example]
 aliases: [GLM, generalized linear model, link function, canonical link, variance function, exponential dispersion family]
 requires: [exponential-family, linear-regression]
-related: [logistic-regression]
-references: [nelder1972, mccullagh1989, wedderburn1974]
+related: [logistic-regression, poisson-regression, gamma-and-tweedie-regression, binomial-and-probit-regression, regularised-generalised-linear-models, generalised-additive-model]
+references: [nelder1972, mccullagh1989, wedderburn1974, dunn2018, hauck1977]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-05
 ---
 
 import { GlmExplorer } from '../_shared/GlmExplorer'
+import { LinkExplorer } from './LinkExplorer'
 
 <Definition>
 A **generalised linear model** (GLM) for responses $y_1, \dots, y_n$ with feature vectors $\xvec_i \in \reals^p$ has
@@ -67,8 +68,8 @@ This mean–variance relation is the main modelling assumption that a GLM adds t
 | $\GammaD$, mean $\mu$, shape $\nu$ | $-1/\mu$ | $-\log(-\theta)$ | $1/\nu$ | $\mu^2$ | $-1/\mu$ (inverse) |
 | Inverse Gaussian, mean $\mu$, shape $\lambda$ | $-1/(2\mu^2)$ | $-\sqrt{-2\theta}$ | $1/\lambda$ | $\mu^3$ | $-1/(2\mu^2)$ |
 
-**Example: Poisson.** The Poisson pmf is $e^{-\mu}\mu^y/y! = \exp\paren{y\log\mu - \mu - \log y!}$. So $\theta =
-\log\mu$, $b(\theta) = e^\theta$, $a(\phi) = 1$ and $c(y) = -\log y!$. Then $b'(\theta) = e^\theta = \mu$ and
+**Example: Poisson.** The Poisson pmf is $e^{-\mu}\mu^y/y! = \exp\paren{y\log\mu - \mu - \log y!}$. So
+$\theta = \log\mu$, $b(\theta) = e^\theta$, $a(\phi) = 1$ and $c(y) = -\log y!$. Then $b'(\theta) = e^\theta = \mu$ and
 $V(\mu) = b''(\theta) = \mu$: the variance equals the mean.
 
 ## Canonical links
@@ -99,6 +100,26 @@ total.
 A non-canonical link is allowed and often preferable, for example the log link for gamma responses, whose
 canonical link $-1/\mu$ cannot keep $\mu$ positive.
 
+## Choosing a link
+
+The link has two jobs. It maps the mean space of the family onto the whole real line, so that every value of
+$\eta = \xvec^\top\betavec$ gives a valid mean, and it fixes how a feature's effect combines with the others.
+
+- **Probabilities** $\mu \in (0, 1)$: the logit $\log\frac{\mu}{1 - \mu}$, the probit $\Phi^{-1}(\mu)$ with $\Phi$ the
+  standard normal distribution function, the complementary log-log $\log(-\log(1 - \mu))$ and the cauchit
+  $\tan(\pi(\mu - \frac12))$. Each is the quantile function of a continuous distribution, and the four differ mostly for
+  probabilities near 0 or 1; see <NoteLink to="binomial-and-probit-regression">binomial and probit
+  regression</NoteLink>.
+- **Positive means** $\mu > 0$: the log link, which makes effects multiplicative. The identity, square-root and
+  inverse links are also used, but they produce invalid means for part of the range of $\eta$, and the fit must then
+  keep every $\hat\mu_i$ inside the mean space.
+- **Real means**: the identity link of linear regression.
+
+Changing the link changes the model, not just its parameterisation: the logit and probit fits of the same data give
+different fitted probabilities in the tails. The variance function stays the family's whatever the link.
+
+<LinkExplorer />
+
 ## Maximum likelihood
 
 For any link, the <NoteLink to="derivative">chain rule</NoteLink> through $\theta_i$, $\mu_i$ and $\eta_i$ gives the
@@ -112,7 +133,20 @@ $$
 The factor $1/V(\mu_i)$ comes from $d\theta/d\mu = 1/b''(\theta) = 1/V(\mu)$. The dispersion $\phi$ multiplies every
 term, so $\hat\betavec$ does not depend on it. The equations are nonlinear in $\betavec$. They are solved by
 <NoteLink to="iteratively-reweighted-least-squares">iteratively reweighted least squares</NoteLink>, which repeats a
-weighted least-squares fit on a linearised response <Cite id="nelder1972" />.
+<NoteLink to="heteroscedastic-regression">weighted least-squares</NoteLink> fit on a linearised response
+<Cite id="nelder1972" />.
+
+**<Gloss name="fisher-information">Fisher information</Gloss>.** The score is a sum of independent terms with mean zero.
+Its covariance is the Fisher information. Since $\var(y_i) = a(\phi)V(\mu_i)$,
+
+$$
+\Imat(\betavec) = \sum_{i=1}^n \frac{\var(y_i)}{a(\phi)^2 V(\mu_i)^2}
+\paren{\frac{d\mu_i}{d\eta_i}}^2\xvec_i\xvec_i^\top = \frac{1}{a(\phi)}\Xmat^\top\Wmat\Xmat, \qquad w_i = \frac{(d\mu_i/d\eta_i)^2}{V(\mu_i)}.
+$$
+
+$\Wmat = \diag(w_1, \dots, w_n)$ holds the **working weights**. With the canonical link the Hessian of $\ell$ is
+$-\Imat(\betavec)$ exactly, because it contains no $y_i$; with another link the observed and expected information
+differ by a term proportional to $y_i - \mu_i$, which has mean zero.
 
 The score depends on the family only through $V(\mu)$. Wedderburn used this to define **quasi-likelihood**: choose a
 link and a variance function without a full distribution, and solve the same equations
@@ -120,7 +154,7 @@ link and a variance function without a full distribution, and solve the same equ
 
 <GlmExplorer initialFamily="poisson" />
 
-## Dispersion and inference
+## Dispersion
 
 For the Poisson and Bernoulli families $\phi = 1$. For the Gaussian, gamma and inverse Gaussian families $\phi$ is
 unknown and is estimated after the fit, usually by the Pearson statistic
@@ -129,16 +163,54 @@ $$
 \hat\phi = \frac{1}{n - p}\sum_{i=1}^n \frac{(y_i - \hat\mu_i)^2}{V(\hat\mu_i)}.
 $$
 
-The large-sample covariance of $\hat\betavec$ is $\phi\,(\Xmat^\top\Wmat\Xmat)^{-1}$, where $\Wmat$ is the diagonal
-iteratively reweighted least squares (IRLS) weight matrix at convergence. Nested models are compared by the difference
-in their <NoteLink to="deviance-and-generalised-linear-model-diagnostics">deviance</NoteLink>.
+## Inference: Wald, likelihood-ratio and score tests
+
+For large $n$, $\hat\betavec$ is approximately normal with mean $\betavec$ and covariance
+$\Imat(\hat\betavec)^{-1} = \phi\,(\Xmat^\top\Wmat\Xmat)^{-1}$, with $\Wmat$ evaluated at the fit; the
+<NoteLink to="iteratively-reweighted-least-squares">iteratively reweighted least squares</NoteLink> (IRLS) fit returns
+this matrix as a by-product. Three tests of a hypothesis about $q$ of the coefficients follow from the log-likelihood
+$\ell$, and all three have an approximate $\ChiSq_q$ distribution when the hypothesis holds <Cite id="dunn2018" />.
+
+- **Wald test.** Uses the full fit only. For one coefficient, $z = \hat\beta_j/\operatorname{se}(\hat\beta_j)$ is
+  compared with the standard normal distribution, where $\operatorname{se}(\hat\beta_j)$ is the square root of the
+  $j$-th diagonal entry of $\Imat(\hat\betavec)^{-1}$. The interval $\hat\beta_j \pm 1.96\operatorname{se}$ is the
+  95% Wald interval.
+- **Likelihood-ratio test.** Fits both models. The statistic is $2(\ell_1 - \ell_0) = (D_0 - D_1)/\phi$, the drop in
+  <NoteLink to="deviance-and-generalised-linear-model-diagnostics">deviance</NoteLink> divided by the dispersion. The
+  **profile-likelihood interval** collects the values $b$ for which the test of $\beta_j = b$ does not reject.
+- **Score test.** Uses the restricted fit only: the score of the larger model at the restricted estimate,
+  $\uvec^\top\Imat^{-1}\uvec$. It is the cheap test for adding a term to a fitted model.
+
+The three agree for large samples. They differ when the log-likelihood is far from quadratic, which happens with few
+observations, probabilities near 0 or 1, or large effects. The Wald statistic is the least reliable of the three: for
+binary data its value can even fall as the true effect grows, because the standard error grows faster than the
+estimate near separation <Cite id="hauck1977" />. The likelihood-ratio test and profile intervals are the safer default
+in small samples; the Wald interval is symmetric on the link scale by construction, while the profile interval follows
+the shape of the likelihood.
+
+## Worked example: Wald against likelihood ratio
+
+Five binary outcomes $y = (0, 1, 0, 1, 1)$ at doses $x = (-2, -1, 0, 1, 2)$ are fitted by logistic regression,
+$\operatorname{logit}\mu_i = \beta_0 + \beta_1 x_i$.
+
+1. **Fit.** IRLS converges to $\hat\beta_0 = 0.623$ and $\hat\beta_1 = 1.090$, with residual deviance $D_1 = 4.844$.
+2. **Wald.** The inverse information gives $\operatorname{se}(\hat\beta_1) = 0.975$, so $z = 1.090/0.975 = 1.12$ and the
+   two-sided p-value is 0.263. The 95% Wald interval is $1.090 \pm 1.96 \times 0.975 = [-0.82, 3.00]$.
+3. **Likelihood ratio.** The intercept-only model has $\hat\mu_i = \bar y = 0.6$ and deviance $D_0 = 6.730$. The
+   statistic is $D_0 - D_1 = 1.886$ on 1 degree of freedom, p-value 0.170.
+4. **Profile interval.** The values of $\beta_1$ whose profile deviance lies within 3.84 of $D_1$ form the interval
+   $[-0.40, 4.09]$.
+
+Both tests leave the slope undetermined at five observations, but they disagree by a factor of 1.5 in the p-value.
+The profile interval is shifted to the right of the Wald interval: the log-likelihood falls off slowly for large slopes,
+where the fitted probabilities approach 0 and 1, and the symmetric Wald interval cannot follow that asymmetry.
 
 ## Transforming the response is not the same model
 
-A log link models $\log \expect[y] = \xvec^\top\betavec$. Least squares on $\log y$ models $\expect[\log y] =
-\xvec^\top\betavec$. By Jensen's inequality $\expect[\log y] < \log\expect[y]$ whenever $y$ varies, so the two
-coefficient vectors differ. The transformed fit also cannot use observations with $y = 0$ and assumes constant variance
-on the log scale. The GLM keeps $y$ on its own scale and puts the nonlinearity in the mean.
+A log link models $\log \expect[y] = \xvec^\top\betavec$. Least squares on $\log y$ models
+$\expect[\log y] = \xvec^\top\betavec$. By Jensen's inequality $\expect[\log y] < \log\expect[y]$ whenever $y$ varies,
+so the two coefficient vectors differ. The transformed fit also cannot use observations with $y = 0$ and assumes
+constant variance on the log scale. The GLM keeps $y$ on its own scale and puts the nonlinearity in the mean.
 
 ## Assumptions
 

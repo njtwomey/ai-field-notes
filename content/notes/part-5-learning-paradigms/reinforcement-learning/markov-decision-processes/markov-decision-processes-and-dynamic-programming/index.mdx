@@ -8,7 +8,7 @@ requires: [markov-decision-process]
 related: [value-based-methods, policy-methods, optimal-control]
 references: [sutton2018, puterman1994]
 status: draft
-updated: 2026-10-12
+updated: 2026-12-05
 ---
 
 <Definition>
@@ -46,6 +46,16 @@ finite MDP is solved in finitely many iterations.
 repeatedly. The error shrinks by a factor $\gamma$ per sweep, and the greedy policy of the current values becomes
 optimal before the values converge.
 
+**Interleave the two.** <NoteLink to="generalised-policy-iteration" /> treats policy iteration and value iteration as
+two settings of one scheme: evaluate the current policy in part, make the policy greedy, and repeat. The
+reinforcement-learning control methods of the following topics are instances in which evaluation is estimated from
+samples.
+
+**Hidden state.** <NoteLink to="partially-observable-markov-decision-process" /> drops the assumption that the agent
+sees the state. The agent acts on its belief, the posterior over states given its history, which Bayes' rule updates
+after each observation. Planning then happens in the space of beliefs, where the optimal value is piecewise linear and
+convex.
+
 **From planning to learning.** <NoteLink to="solving-a-maze" /> solves one small MDP three ways: by value iteration with
 the model, and by <NoteLink to="q-learning">Q-learning</NoteLink> and <Gloss name="sarsa" /> from experience. The routes
 they learn differ near traps, which shows the difference between learning optimal values and learning the values of an
@@ -56,6 +66,9 @@ exploring policy.
 - Start with <NoteLink to="markov-decision-process" />, then <NoteLink to="bellman-equations" />.
 - <NoteLink to="policy-iteration" /> and <NoteLink to="value-iteration">value iteration</NoteLink> each need only the
   Bellman equations.
+- <NoteLink to="generalised-policy-iteration" /> needs both policy iteration and value iteration.
+- <NoteLink to="partially-observable-markov-decision-process" /> needs only the MDP note and
+  <NoteLink to="bayes-theorem" />.
 - <NoteLink to="solving-a-maze" /> comes last and previews the value-based methods of the next topic.
 
 ## Prerequisites and next steps

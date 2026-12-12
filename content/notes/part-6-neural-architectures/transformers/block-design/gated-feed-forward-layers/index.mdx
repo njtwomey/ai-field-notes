@@ -9,8 +9,11 @@ partOf: [modern-decoder-block]
 related: [parallel-attention-and-feed-forward, mixture-of-experts, bias-terms-and-dropout-in-modern-transformers]
 references: [shazeer2020, dauphin2017, vaswani2017, touvron2023b, chowdhery2022, hendrycks2016, ramachandran2017]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-05
 ---
+
+import { GatedUnits } from './GatedUnits'
+import { MatchedWidth } from './MatchedWidth'
 
 <Definition>
 A gated feed-forward layer maps a token vector $\xvec \in \reals^{d}$ to
@@ -61,6 +64,8 @@ $\wvec_i\vvec_i^\tr$. The bilinear variant is exactly this at every input. A ReL
 linear in $\xvec$, so a product of two input features must be approximated by many units. A gated unit represents such a
 product with one unit, and the gate decides where it applies.
 
+<GatedUnits />
+
 ### Keeping parameters and compute equal
 
 The standard layer has two matrices of $d \times d_{ff}$ entries; the gated layer has three of $d \times d'_{ff}$.
@@ -79,27 +84,19 @@ Shazeer used $d = 768$ and reduced $d_{ff}$ from 3072 to 2048 for the three-matr
 <Gloss name="llama" /> uses a hidden width of $\frac23 \cdot 4d$ <Cite id="touvron2023b" />. For $d = 4096$ that is
 $10922.7$, which the released code rounds up to a multiple of 256, giving $d'_{ff} = 11008$.
 
+<MatchedWidth />
+
 ### Evidence
 
-Shazeer trained T5-base encoder–decoders (12 + 12 layers, $d = 768$) on span corruption, matched for parameters and
-compute, and reported held-out log-perplexity <Cite id="shazeer2020" />:
-
-| Feed-forward layer | 65,536 steps | 524,288 steps |
-| ------------------ | ------------ | ------------- |
-| ReLU (baseline)    | 1.997        | 1.677         |
-| GELU               | 1.983        | 1.679         |
-| Swish              | 1.994        | 1.683         |
-| GLU                | 1.982        | 1.663         |
-| Bilinear           | 1.960        | 1.648         |
-| GEGLU              | 1.942        | 1.633         |
-| SwiGLU             | 1.944        | 1.636         |
-| ReGLU              | 1.953        | 1.645         |
-
-The <NoteLink to="variance-and-covariance">standard deviation</NoteLink> across four short runs was about 0.005. Every
-gated variant beat every ungated one at the end of training, and GEGLU and SwiGLU were best. The paper gives no reason:
-"we attribute their success, as all else, to divine benevolence" <Cite id="shazeer2020" />. <Gloss name="palm" />
-adopted SwiGLU, noting that it needs three matrix products but improved quality in compute-matched comparisons
-<Cite id="chowdhery2022" />.
+Shazeer trained T5-base <Gloss name="seq2seq">encoder–decoders</Gloss> (12 + 12 layers, $d = 768$) on span corruption
+with each feed-forward variant, matched for parameters and compute, and compared held-out log-perplexity
+<Cite id="shazeer2020" />. Replacing ReLU by GELU or Swish in an ungated layer changed the final value by less than
+0.01. Every gated variant ended below every ungated one. GEGLU and SwiGLU were best, at 1.633 and 1.636 against 1.677
+for the ReLU baseline, with a run-to-run <NoteLink to="variance-and-covariance">standard deviation</NoteLink> of about
+0.005. The bilinear layer, which has no nonlinearity in its gate, also beat ReLU, at 1.648, so the product of two
+projections carries much of the gain. The paper gives no reason: "we attribute their success, as all else, to divine
+benevolence" <Cite id="shazeer2020" />. <Gloss name="palm" /> adopted SwiGLU, noting that it needs three matrix products
+but improved quality in compute-matched comparisons <Cite id="chowdhery2022" />.
 
 ## Worked example
 

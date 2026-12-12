@@ -1,14 +1,14 @@
 ---
 title: 'Trees and ensembles'
 kind: overview
-summary: 'Decision trees grown by CART and pruned, then ensembles of them: bagging, random forests and extra-trees average trees; AdaBoost and gradient boosting (XGBoost, LightGBM, CatBoost) add them in sequence; stacking and SHAP values complete the chapter.'
+summary: 'Decision trees grown by CART and pruned, and ensembles of them: bagging, random forests and extra-trees average trees to cut variance; AdaBoost and gradient boosting add trees in sequence to cut bias, with second-order, histogram, ordered and probabilistic variants.'
 tags: [decision-trees, ensembles, boosting, classification, regression]
 aliases: []
 requires: [decision-tree]
 related: [classification, regression, generalised-additive-model]
-references: [hastie2009, breiman2001, friedman2001]
+references: [hastie2009, breiman2001, friedman2001, grinsztajn2022, chen2016b, ke2017, prokhorenkova2018, duan2020ngboost]
 status: draft
-updated: 2026-10-12
+updated: 2026-12-05
 ---
 
 <Definition>
@@ -42,25 +42,67 @@ the thresholds.
 mistakes, which is stagewise fitting of an additive model under the exponential loss.
 <NoteLink to="gradient-boosting" /> generalises this to any differentiable loss: each new small tree fits the negative
 gradient of the loss at the current predictions, so boosting is gradient descent in function space
-<Cite id="friedman2001" />. <NoteLink to="xgboost-lightgbm-catboost">XGBoost, LightGBM and CatBoost</NoteLink> are
-the libraries that made it fast and robust.
+<Cite id="friedman2001" />.
+
+**The boosting family.** Later methods each change one part of gradient boosting.
+
+| Variant                                                                              | What it changes                                                             | Main source                     |
+| ------------------------------------------------------------------------------------ | --------------------------------------------------------------------------- | ------------------------------- |
+| <NoteLink to="gradient-boosting">Gradient boosting</NoteLink>                        | Base: each tree fits the negative gradient, leaves set by <NoteLink to="line-search">line search</NoteLink>       | <Cite id="friedman2001" />      |
+| <NoteLink to="second-order-boosting">Second-order boosting</NoteLink>                | Splits and leaves scored with gradients and Hessians, L2 and leaf penalties | <Cite id="chen2016b" />         |
+| <NoteLink to="histogram-gradient-boosting">Histogram boosting</NoteLink>             | Split search on binned features, leaf-wise growth, row sampling             | <Cite id="ke2017" />            |
+| <NoteLink to="ordered-boosting-and-categorical-features">Ordered boosting</NoteLink> | Target statistics and residuals from earlier rows only, no leakage          | <Cite id="prokhorenkova2018" /> |
+| <NoteLink to="probabilistic-boosting">Probabilistic boosting</NoteLink>              | Trees for every parameter of a predictive distribution, natural gradient    | <Cite id="duan2020ngboost" />   |
+
+<NoteLink to="xgboost-lightgbm-catboost">XGBoost, LightGBM and CatBoost</NoteLink> combine these ideas in software.
+<NoteLink to="monotone-constraints-in-boosting">Monotone constraints</NoteLink> restrict the sign of a feature's
+effect, and <NoteLink to="gradient-boosting-tuning">tuning gradient boosting</NoteLink> covers the learning rate, the
+number of trees and tree size. <NoteLink to="bayesian-additive-regression-trees">Bayesian additive regression
+trees</NoteLink> replace greedy fitting by sampling a sum of trees from a posterior.
 
 **Combining different models.** <NoteLink to="stacking" /> trains a meta-model on the out-of-fold predictions of
 several base models. The out-of-fold step stops the meta-model from trusting whichever base model overfits most.
 
 **Explaining ensembles.** An ensemble of hundreds of trees cannot be read directly.
-<NoteLink to="shapley-additive-explanations-for-trees">SHAP values for trees</NoteLink> attribute each prediction to the
-features, and TreeSHAP computes them exactly in polynomial time.
+<NoteLink to="random-forest-importance-and-out-of-bag-estimates">Out-of-bag estimates and forest importance</NoteLink>
+measure error and feature use without a validation set. <NoteLink to="shapley-additive-explanations-for-trees">SHAP
+values for trees</NoteLink> attribute each prediction to the features, and TreeSHAP computes them exactly in polynomial
+time.
+
+**Beyond trees.** <NoteLink to="tabular-foundation-models">Tabular foundation models</NoteLink> are transformers
+pretrained on synthetic tables that predict a new table's test rows in one forward pass. On small tables they compete
+with tuned boosted trees.
+
+## Choosing a method
+
+| Method                      | Mainly reduces                   | Training cost                              | Interpretability              |
+| --------------------------- | -------------------------------- | ------------------------------------------ | ----------------------------- |
+| Single pruned tree          | variance (by pruning)            | one greedy fit, fastest                    | readable as rules             |
+| Bagging, random forest      | variance                         | parallel over trees                        | importances, out-of-bag error |
+| Extremely randomised trees  | variance                         | parallel, no threshold search              | importances                   |
+| AdaBoost, gradient boosting | bias                             | sequential over trees                      | importances, SHAP values      |
+| Histogram boosting          | bias                             | sequential, fast per tree on large data    | importances, SHAP values      |
+| Probabilistic boosting      | bias, per distribution parameter | one tree per parameter per round           | as boosting, plus intervals   |
+| Stacking                    | both                             | cross-validated base models                | weak                          |
+| Tabular foundation model    | none fitted per table            | pretraining once, a forward pass per table | model-agnostic tools only     |
+
+A random forest is the default needing least tuning. Gradient boosting reaches lower error on most tabular data after
+tuning <Cite id="grinsztajn2022" />. A single tree is chosen when the model itself must be read.
 
 ## How the notes fit together
 
 - Start with <NoteLink to="decision-tree">decision tree</NoteLink> and <NoteLink to="tree-pruning">tree
-  pruning</NoteLink>.
+  pruning</NoteLink>. <NoteLink to="missing-values-and-categorical-splits-in-trees">Missing values and categorical
+  splits</NoteLink> and <NoteLink to="oblique-and-soft-decision-trees">oblique and soft trees</NoteLink> extend the
+  single tree.
 - The averaging branch runs <NoteLink to="bagging">bagging</NoteLink>, <NoteLink to="random-forest">random
-  forest</NoteLink>, <NoteLink to="extremely-randomised-trees">extremely randomised trees</NoteLink>. The boosting
-  branch runs <NoteLink to="adaboost" />, <NoteLink to="gradient-boosting">gradient boosting</NoteLink>, then the
-  library case study. The two branches are independent.
-- <NoteLink to="stacking" /> and the SHAP note apply to any ensemble and come last.
+  forest</NoteLink>, <NoteLink to="extremely-randomised-trees">extremely randomised trees</NoteLink> and the out-of-bag
+  note.
+- The boosting branch runs <NoteLink to="adaboost" />, <NoteLink to="gradient-boosting">gradient boosting</NoteLink>,
+  then the variants in the table above in its order, the library case study, constraints and tuning. The two branches
+  are independent.
+- <NoteLink to="stacking" /> and the SHAP note apply to any ensemble and come last, with tabular foundation models, an
+  alternative to tree ensembles.
 
 ## Prerequisites and next steps
 

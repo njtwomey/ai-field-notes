@@ -2,27 +2,223 @@
 title: 'NADE and MADE'
 kind: technique
 summary: 'NADE computes each conditional $p(x_i \mid x_{<i})$ from a shared hidden layer updated at $O(H)$ cost per dimension. MADE masks the weights of an ordinary autoencoder so that output $i$ depends only on inputs before $i$, giving every conditional in one pass.'
-tags: [generative-models, density-estimation, autoregressive-models]
-aliases: ['NADE', 'MADE', 'neural autoregressive density estimation', 'masked autoencoder for distribution estimation']
+tags: [generative-models, density-estimation, autoregressive-models, worked-example]
+aliases:
+  [
+    'NADE',
+    'MADE',
+    'neural autoregressive density estimation',
+    'neural autoregressive distribution estimator',
+    'masked autoencoder for distribution estimation',
+    'order-agnostic training',
+    'connectivity-agnostic training',
+  ]
 requires: [autoregressive-generative-models, autoencoder]
-related: [autoregressive-flows, pixelcnn-and-masked-convolution]
-references: []
-status: stub
-updated: 2026-10-17
+related:
+  [
+    autoregressive-flows,
+    pixelcnn-and-masked-convolution,
+    causal-masking,
+    restricted-boltzmann-machine,
+    logistic-regression,
+    neural-spline-flows,
+  ]
+references: [larochelle2011nade, germain2015, uria2014deep, uria2016nade, papamakarios2017maf, kingma2016iaf]
+status: draft
+updated: 2026-12-05
 ---
 
+import { MadeConnectivity } from './MadeConnectivity'
+
 <Definition>
-To be written.
+The **neural autoregressive distribution estimator** (NADE) and the **masked autoencoder for distribution estimation**
+(MADE) are neural models of a joint distribution over $d$ variables $\xvec = (x_1, \dots, x_d)$ that output every
+conditional of the chain rule, $p(\xvec) = \prod_{i=1}^d p(x_i \mid x_{<i})$, where $x_{<i} = (x_1, \dots, x_{i-1})$.
+NADE computes conditional $i$ from a hidden layer $\hvec_i \in \reals^H$
+that is shared by all conditionals and updated by one column of weights per observed variable
+<Cite id="larochelle2011nade" />. MADE takes an ordinary <NoteLink to="autoencoder">autoencoder</NoteLink> and
+multiplies each weight matrix by a fixed binary mask, chosen so that output $i$ is a function of $x_{<i}$ only; one
+forward pass then gives all $d$ conditionals <Cite id="germain2015" />.
 </Definition>
 
 ## Problem
 
+An <NoteLink to="autoregressive-generative-models">autoregressive model</NoteLink> needs $d$ conditional distributions,
+one per variable, each a function of a prefix of a different length. Fitting $d$ separate classifiers, one
+<NoteLink to="logistic-regression">logistic regression</NoteLink> for each binary $x_i$ given $x_{<i}$, works but shares
+nothing: the classifier for $x_{10}$ learns again the features of $x_1, \dots, x_9$ that the classifier for $x_9$ has
+already learnt. A separate neural network per conditional costs $O(dH)$ for each conditional with $H$ hidden units, so
+$O(d^2 H)$ to evaluate $p(\xvec)$ once.
+
+An autoencoder has the opposite problem. It already outputs $d$ numbers from one shared hidden layer, but output $i$
+sees $x_i$ itself, so it can copy its input. Read as probabilities, its outputs do not multiply to a normalised
+distribution, and maximising them rewards the copy.
+
+NADE and MADE keep the sharing and remove the copy. Both are density estimators with an exact, normalised likelihood,
+trained by maximum likelihood. NADE came first and is the neural successor of the
+<NoteLink to="restricted-boltzmann-machine">restricted Boltzmann machine</NoteLink> as a model of binary vectors; MADE
+recast the same idea as masking, which made it deep, fast on parallel hardware, and reusable as a component.
+
 ## Mechanism
+
+### NADE: one hidden layer, updated as the prefix grows
+
+For binary $x_i \in \set{0, 1}$, NADE has an input weight matrix $\Wmat \in \reals^{H \times d}$ with columns
+$\Wmat_{:,j}$, a hidden bias $\cvec \in \reals^H$, output weights $\Vmat \in \reals^{d \times H}$ with rows $\vvec_i$,
+and output biases $b_1, \dots, b_d$ <Cite id="larochelle2011nade" />. Conditional $i$ reads only the prefix:
+
+$$
+\begin{aligned}
+\hvec_i &= \sigma\paren{\cvec + \textstyle\sum_{j<i} \Wmat_{:,j}\, x_j}, \\
+p(x_i = 1 \mid x_{<i}) &= \sigma\paren{b_i + \vvec_i\transpose \hvec_i},
+\end{aligned}
+$$
+
+where $\sigma(z) = 1/(1 + e^{-z})$ acts elementwise. The argument of $\sigma$ in $\hvec_i$ is a running sum. Writing
+$\avec_i$ for it, $\avec_1 = \cvec$ and
+
+$$
+\avec_{i+1} = \avec_i + \Wmat_{:,i}\, x_i,
+$$
+
+so moving from conditional $i$ to $i + 1$ adds one column of $\Wmat$, at a cost of $O(H)$. All $d$ conditionals cost
+$O(dH)$, the cost of one pass of a one-layer autoencoder, instead of the $O(d^2 H)$ of separate networks. Every
+conditional uses the same $\Wmat$, which is the sharing that separate classifiers lack.
+
+The log-likelihood $\log p(\xvec) = \sum_i \log p(x_i \mid x_{<i})$ is a sum of
+<NoteLink to="cross-entropy-and-perplexity">binary cross-entropies</NoteLink> and is maximised by gradient ascent, with
+the recurrence run forwards and its gradient backwards. For real-valued data, RNADE replaces the Bernoulli output by a
+mixture of Gaussians per conditional; for categorical data the output is a softmax <Cite id="uria2016nade" />.
+
+<Derivation title="Where NADE's form comes from">
+Larochelle and Murray reached NADE from an RBM. The exact conditionals $p(x_i \mid x_{<i})$ of an RBM are intractable,
+since they marginalise over the hidden units and over $x_{>i}$. One mean-field step that sets the unobserved $x_{>i}$ to
+zero and the hidden units to their expected values given $x_{<i}$ gives
+$\hvec_i = \sigma(\cvec + \sum_{j<i} \Wmat_{:,j} x_j)$ and a logistic output. NADE keeps that functional form, unties
+the output weights $\Vmat$ from $\Wmat\transpose$, and trains the result directly as a model in its own right, so the
+approximation never has to be accurate <Cite id="larochelle2011nade" />.
+</Derivation>
+
+### MADE: an autoencoder with masked weights
+
+MADE starts from a one-hidden-layer autoencoder, $\hat \xvec = \sigma\paren{\bvec + \Vmat\, \phi(\cvec + \Wmat \xvec)}$,
+with $\phi$ any activation, and replaces $\Wmat$ and $\Vmat$ by $\Wmat \odot \Mmat^{W}$ and $\Vmat \odot \Mmat^{V}$,
+where $\odot$ is the elementwise product and the masks hold zeros and ones <Cite id="germain2015" />. The masks come
+from a number, the **degree**, given to every unit:
+
+- input $j$ has degree $j$, its position in the ordering;
+- hidden unit $k$ gets a degree $m(k) \in \set{1, \dots, d - 1}$, the largest input index it may see;
+- output $i$ has degree $i$.
+
+A connection is kept when it respects the degrees:
+
+$$
+M^{W}_{k,j} = \indicator[m(k) \ge j], \qquad M^{V}_{i,k} = \indicator[i > m(k)].
+$$
+
+The inequality into a hidden unit is weak and the one into an output is strict. That difference is what makes the
+network autoregressive. Input $j$ reaches output $i$ only along a path $j \to k \to i$ with both connections kept, which
+needs $j \le m(k)$ and $m(k) < i$ at once, so $j < i$. Every output is therefore a function of the inputs strictly
+before it, $\hat x_i = p(x_i = 1 \mid x_{<i})$, and the product of the outputs is a normalised distribution.
+
+Deeper networks repeat the weak rule between hidden layers, $M^{W^l}_{k',k} = \indicator[m^l(k') \ge m^{l-1}(k)]$, and
+keep the strict rule only at the output <Cite id="germain2015" />. Degrees never take the values $0$ or $d$: a unit of
+degree $0$ would see nothing, and a unit of degree $d$ could feed no output. For the same reason input $x_d$ has no
+outgoing weights, because no conditional depends on the last variable.
+
+The figure draws the masks for small networks. Changing the ordering permutes the degrees of the inputs and outputs;
+changing the hidden degrees changes which dependencies the network can represent.
+
+<MadeConnectivity />
+
+### Orderings and masks as training noise
+
+Both models fix an ordering of the variables, and the likelihood they reach depends on it. Uria, Murray and Larochelle
+trained one NADE for all orderings at once: each training example gets a random ordering and a random split point, and
+the network, which receives the mask of observed variables as an extra input, predicts the unobserved ones
+<Cite id="uria2014deep" />. This **order-agnostic** training made deep NADEs practical and allowed ensembles that
+average $p(\xvec)$ over several orderings.
+
+MADE does the same with its masks. **Connectivity-agnostic** training draws new hidden degrees, and optionally a new
+ordering, for every minibatch, so one set of weights learns many autoregressive models; at test time the probabilities
+of several masks are averaged <Cite id="germain2015" />. MADE draws each hidden degree uniformly from the smallest
+degree of the layer below up to $d - 1$, so that no unit is cut off from every input.
 
 ## Worked example
 
+**NADE.** Take $d = 3$ binary variables, $H = 2$ hidden units, $\cvec = (0, 0)$, $\Wmat_{:,1} = (2, -1)$,
+$\Wmat_{:,2} = (1, 1)$, output rows $\vvec_1 = (0, 0)$, $\vvec_2 = (1, -1)$, $\vvec_3 = (-1, 2)$ and biases
+$\bvec = (0.4, 0, 0.5)$. Evaluate $\xvec = (1, 0, 1)$.
+
+1. $\avec_1 = \cvec = (0, 0)$, so $\hvec_1 = (0.5, 0.5)$ and $p(x_1 = 1) = \sigma(0.4 + 0) = 0.599$. The observed
+   $x_1 = 1$ has probability 0.599.
+2. $\avec_2 = \avec_1 + \Wmat_{:,1} \cdot 1 = (2, -1)$, so $\hvec_2 = (0.881, 0.269)$. The logit is
+   $0 + 0.881 - 0.269 = 0.612$, so $p(x_2 = 1 \mid x_1) = 0.648$ and the observed $x_2 = 0$ has probability 0.352.
+3. $\avec_3 = \avec_2 + \Wmat_{:,2} \cdot 0 = (2, -1)$: a zero input adds nothing. With the same $\hvec_3 = \hvec_2$,
+   the logit is $0.5 - 0.881 + 0.538 = 0.157$ and $p(x_3 = 1 \mid x_1, x_2) = 0.539$.
+4. $\log p(\xvec) = \log 0.599 + \log 0.352 + \log 0.539 = -0.513 - 1.045 - 0.618 = -2.176$ nats, so $p(\xvec) = 0.113$.
+   Summing the same computation over all 8 binary vectors gives exactly 1.
+
+**MADE.** Take $d = 3$ inputs and one hidden layer of $H = 4$ units with degrees assigned cyclically,
+$m = (1, 2, 1, 2)$, which is the default of the engine's `madeMasks`. Rows index the units a matrix feeds:
+
+$$
+\Mmat^{W} = \begin{pmatrix} 1 & 0 & 0 \\ 1 & 1 & 0 \\ 1 & 0 & 0 \\ 1 & 1 & 0 \end{pmatrix}, \qquad
+\Mmat^{V} = \begin{pmatrix} 0 & 0 & 0 & 0 \\ 1 & 0 & 1 & 0 \\ 1 & 1 & 1 & 1 \end{pmatrix}.
+$$
+
+The product of the masks shows which inputs reach which outputs:
+
+$$
+\Mmat^{V}\Mmat^{W} = \begin{pmatrix} 0 & 0 & 0 \\ 2 & 0 & 0 \\ 4 & 2 & 0 \end{pmatrix}.
+$$
+
+Entry $(i, j)$ of the product counts the paths from input $j$ to output $i$. It is strictly lower triangular: output 1
+sees no input and is a learnt constant $p(x_1 = 1) = \sigma(b_1)$; output 2 sees $x_1$ through the two degree-1 units;
+output 3 sees $x_1$ through all four units and $x_2$ through the two degree-2 units. The third column of $\Mmat^{W}$ is
+zero, so $x_3$ is never read. The masks keep 12 of the 24 weights.
+
 ## Cost
+
+- **Density evaluation.** NADE needs $O(dH)$ operations for a one-layer model, done as a loop over $i$; a deep NADE
+  needs a separate pass per conditional. MADE evaluates all conditionals with one masked forward pass of ordinary matrix
+  products, $O(dH + H^2 L)$ for $L$ hidden layers of width $H$, which runs at full speed on a <Gloss name="gpu" />.
+  Germain et al. report MADE as much faster than deep NADE at test time for this reason <Cite id="germain2015" />.
+- **Sampling.** Both need $d$ sequential steps: sample $x_1$, feed it back, sample $x_2$. MADE spends a full forward
+  pass per step, so sampling costs $d$ times a density evaluation.
+- **Parameters.** A MADE has as many weights as the unmasked autoencoder, but about half are fixed at zero. Order- and
+  connectivity-agnostic training shares those parameters across many models.
 
 ## Trade-offs
 
+On binarised <Gloss name="mnist" />, the standard test of the time, the masked and the recurrent forms reached similar
+likelihoods. A one-hidden-layer NADE with a fixed ordering had a test negative log-likelihood of 88.33 nats, a
+one-hidden-layer MADE with one mask 88.40, and a two-hidden-layer MADE trained over 32 masks 86.64
+<Cite id="germain2015" />. Ensembles of order-agnostic two-layer NADEs did better still, at 85.10 nats, at a higher
+test-time cost.
+
+The choice today is mostly about use as a component. MADE's single pass made it the conditioner of autoregressive
+<NoteLink to="normalising-flow">normalising flows</NoteLink>: the masked autoregressive flow (MAF) stacks MADEs that
+output a shift and log-scale per variable, so a density is one pass per layer <Cite id="papamakarios2017maf" />, and the
+inverse autoregressive flow (IAF) uses the same conditioner the other way round to make sampling one pass
+<Cite id="kingma2016iaf" />. <NoteLink to="autoregressive-flows">Autoregressive flows</NoteLink> and their spline
+variants remain a default density estimator for tabular and low-dimensional data, such as the posteriors and likelihoods
+of simulation-based inference. For long sequences, images and text, causally masked transformers do the same job: a
+<NoteLink to="causal-masking">causal attention mask</NoteLink> is MADE's output rule applied to attention weights, and
+its cost does not grow with a fixed hidden width per variable.
+
 ## Pitfalls
+
+- **One ordering, one model.** A fixed-order NADE or MADE can fit some orderings much worse than others, and nothing in
+  the data says which ordering is natural for unordered variables. Order-agnostic training or an ensemble over orderings
+  reduces the dependence.
+- **Missing dependencies from random degrees.** When no hidden unit has a degree between two inputs' positions, some
+  allowed dependencies disappear: the network is still a valid density, but a less expressive one. Small hidden layers
+  make this likely; the figure's readouts count the lost dependencies.
+- **Evaluating with one mask.** A model trained over many masks is an ensemble. Reporting the likelihood of one mask
+  understates it; averaging the probabilities of several masks is the intended estimate <Cite id="germain2015" />.
+- **Sequential sampling.** Generation takes $d$ dependent passes. A model that evaluates densities in one pass is not
+  fast to sample from, which is the asymmetry that separates MAF from IAF.
+- **Discrete outputs only by default.** The Bernoulli or softmax output fits binary or categorical variables.
+  Real-valued data need a mixture or another continuous output per conditional, and a dequantised likelihood is not
+  comparable with a discrete one.

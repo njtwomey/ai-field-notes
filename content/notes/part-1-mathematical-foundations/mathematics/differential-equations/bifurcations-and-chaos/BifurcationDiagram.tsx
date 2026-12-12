@@ -1,6 +1,27 @@
-import { useMemo } from 'react'
+import { useCallback, useEffect, useMemo, useRef } from 'react'
+import { histogram2d } from 'omai-engine/stats'
+import { toArray } from 'omai-engine/tensor'
+import { cartesian, heatmap, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import palette from '@design/palette.json'
 import {
-  bifurcationDiagram,
+  alongAxis,
+  chain,
+  DraggableLine,
+  DraggablePoints,
+  FigureFrame,
+  inBox,
+  NumberField,
+  Player,
+  ResponsiveChart,
+  Select,
+  usePlayback,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import {
+  bifurcationSweep,
   cobweb,
   logisticMap,
   lyapunovCurve,
@@ -8,36 +29,12 @@ import {
   orbit,
   sineMap,
   tentMap,
-  type Map1,
-} from 'aifn-methods/dynamics/maps'
-import { histogram } from 'aifn-compute/probability/stats'
-import { toFlat } from 'aifn-compute/foundation/tensor'
-import {
-  ControlGroup,
-  ControlRow,
-  Curve,
-  Dashboard,
-  DashboardCell,
-  DashboardRow,
-  Figure,
-  formatNumber,
-  Handle,
-  Player,
-  Plot,
-  Plots,
-  Points,
-  Raster,
-  Readout,
-  slider,
-  useAxis,
-  useFigureState,
-  usePlayhead,
-  variants,
-} from 'aifn-render'
+  type ScalarMap,
+} from './scalar-maps'
 
 const fmt = (v: number) => formatNumber(v)
 
-type Family = { label: string; make: (r: number) => Map1; range: [number, number]; initial: number }
+type Family = { label: string; make: (r: number) => ScalarMap; range: [number, number]; initial: number }
 
 const FAMILIES = {
   logistic: { label: 'logistic r · x(1 − x)', make: logisticMap, range: [2.5, 4], initial: 3.56 },
@@ -46,39 +43,21 @@ const FAMILIES = {
 } satisfies Record<string, Family>
 type FamilyName = keyof typeof FAMILIES
 
-const FAMILY = variants(
-  Object.fromEntries(
-    (Object.keys(FAMILIES) as FamilyName[]).map((k) => {
-      const f: Family = FAMILIES[k]
-      return [
-        k,
-        {
-          label: f.label,
-          params: { r: slider(f.range[0], f.range[1], f.initial, { label: 'parameter r', step: 0.001 }) },
-        },
-      ]
-    }),
-  ) as Record<FamilyName, { label: string; params: { r: ReturnType<typeof slider> } }>,
-  { label: 'Map family', choiceLabel: 'map' },
-)
-
 const NR = 300
 const NX = 200
 const COBWEB_N = 200
 const SWEEP = 301
+const FPS = 30
 
 export function BifurcationDiagram() {
-  const state = useFigureState({
-    family: FAMILY,
-    x0: slider(0, 1, 0.2, { label: 'initial state x₀', step: 0.001, onChart: true }),
-  })
-
-  const which = state.family.key as FamilyName
+  const tk = useTokens()
+  const { values, set } = useParams({ family: 'logistic' as FamilyName, r: FAMILIES.logistic.initial, x0: 0.2 })
+  const which = values.family
   const family: Family = FAMILIES[which]
-  const r = state.family.values.r as number
-  const setR = (v: number) => state.set('family.r', v)
-  const x0 = state.x0
-  const [n, setN] = usePlayhead(COBWEB_N + 1)
+  const { r, x0 } = values
+  const setR = useCallback((v: number) => set({ r: v }), [set])
+  const web = usePlayback(COBWEB_N + 1, { fps: FPS })
+  const n = web.frame
 
   const rs = useMemo(
     () =>
@@ -87,121 +66,186 @@ export function BifurcationDiagram() {
   )
 
   const diagram = useMemo(() => {
-    const d = bifurcationDiagram(family.make, rs, { x0: 0.2345, transient: 400, keep: 300 })
-    const rr = toFlat(d.r)
-    const xx = toFlat(d.x)
-    const columns = rs
-      .map(
-        (rv) =>
-          histogram(
-            xx.filter((_, k) => rr[k] === rv),
-            { bins: NX, range: [0, 1] },
-          ).counts,
-      )
-      .map((c) => toFlat(c))
-    const z = Array.from({ length: NX }, (_, i) => columns.map((c) => Math.log1p(c[i])))
+    const d = bifurcationSweep(family.make, rs, { x0: 0.2345, transient: 400, keep: 300 })
+    // Visits per (state bin, parameter bin): each r in rs is the centre of one of NR bins over the family's range.
+    const counts = toArray(
+      histogram2d(d.x, d.r, { bins: [NX, NR], range: [[0, 1], family.range] }).counts,
+    ) as number[][]
+    const z = counts.map((row) => row.map((c) => Math.log1p(c)))
     const y = Array.from({ length: NX }, (_, i) => (i + 0.5) / NX)
     return { x: rs, y, z }
   }, [family, rs])
 
-  const lyap = useMemo(() => toFlat(lyapunovCurve(family.make, rs, { x0: 0.2345, keep: 600 })), [family, rs])
+  const lyap = useMemo(() => lyapunovCurve(family.make, rs, { x0: 0.2345, keep: 600 }), [family, rs])
   const map = useMemo(() => family.make(r), [family, r])
 
-  const web = useMemo(() => {
-    const w = cobweb(map, x0, COBWEB_N)
-    return { x: toFlat(w.x), y: toFlat(w.y) }
-  }, [map, x0])
+  const cob = useMemo(() => cobweb(map, x0, COBWEB_N), [map, x0])
 
-  const lambda = useMemo(() => lyapunovExponent(map, 0.2345, { keep: 5000 }).exponent, [map])
-  const late = useMemo(() => toFlat(orbit(map, x0, 8, { discard: 2000 })), [map, x0])
+  const lambda = useMemo(() => lyapunovExponent(map, 0.2345, { keep: 5000 }), [map])
+  const late = useMemo(() => orbit(map, x0, 8, 2000), [map, x0])
 
   const graph = useMemo(() => {
     const xs = Array.from({ length: 201 }, (_, i) => i / 200)
     return { x: xs, y: xs.map(map.f) }
   }, [map])
 
-  const zero = useMemo(() => ({ x: [rs[0], rs[rs.length - 1]], y: [0, 0] }), [rs])
-  const shown = Math.min(web.x.length, 2 * n + 1)
-  const xn = web.x[shown - 1]
-  const webNow = { x: web.x.slice(0, shown), y: web.y.slice(0, shown) }
+  const shown = Math.min(cob.x.length, 2 * n + 1)
+  const xn = cob.x[shown - 1]
 
-  const rAxis = useAxis({ label: 'parameter r', range: family.range, nice: false })
-  const xAxis = useAxis({ label: 'long-term state x', range: [0, 1], nice: false })
-  const lAxis = useAxis({ label: 'Lyapunov exponent λ', range: [-2, 1] })
-  const cx = useAxis({ label: 'x_n', range: [0, 1] })
-  const cy = useAxis({ label: 'x_{n+1} = f(x_n)', range: [0, 1], equal: cx })
-
+  // The sweep player and r move together: playing or scrubbing it sets r, and a new r (from its field or a handle)
+  // moves the player to the nearest of its SWEEP frames. `synced` is the frame last matched to r.
+  const sweep = usePlayback(SWEEP, { fps: FPS })
+  const sweepR = useCallback(
+    (k: number) => family.range[0] + ((family.range[1] - family.range[0]) * k) / (SWEEP - 1),
+    [family],
+  )
   const sweepAt = Math.round(((r - family.range[0]) / (family.range[1] - family.range[0])) * (SWEEP - 1))
-  const sweepR = (k: number) => family.range[0] + ((family.range[1] - family.range[0]) * k) / (SWEEP - 1)
+  const synced = useRef(0)
+  const { seek } = sweep
+  useEffect(() => {
+    if (sweep.frame === synced.current) return
+    synced.current = sweep.frame
+    setR(sweepR(sweep.frame))
+  }, [sweep.frame, setR, sweepR])
+  useEffect(() => {
+    if (sweepAt === synced.current) return
+    synced.current = sweepAt
+    seek(sweepAt)
+  }, [sweepAt, seek])
+
+  const buildDiagram = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          heatmap(diagram.z, {
+            x: diagram.x,
+            y: diagram.y,
+            ramp: palette.sequential,
+            colourBar: false,
+            label: 'log(1 + visits)',
+          }),
+        ],
+        {
+          figure: fig,
+          x: { label: 'parameter r', limits: family.range },
+          y: { label: 'long-term state x', limits: [0, 1] },
+        },
+      ),
+    [diagram, family],
+  )
+  const buildLyapunov = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'λ(r)', x: rs, y: lyap, colour: tk.tab1 },
+            { name: 'zero', x: [rs[0], rs[rs.length - 1]], y: [0, 0], colour: tk.muted },
+          ]),
+        ],
+        {
+          figure: fig,
+          legend: false,
+          x: { label: 'parameter r', limits: family.range },
+          y: { label: 'Lyapunov exponent λ', limits: [-2, 1] },
+        },
+      ),
+    [rs, lyap, family, tk],
+  )
+  const buildCobweb = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'f', x: graph.x, y: graph.y, colour: tk.tab0 },
+            { name: 'y = x', x: [0, 1], y: [0, 1], colour: tk.muted },
+            { name: 'cobweb', x: cob.x.slice(0, shown), y: cob.y.slice(0, shown), colour: tk.tab2 },
+          ]),
+          points([{ name: 'x_n', x: [xn], y: [xn], colour: tk.fg }]),
+        ],
+        {
+          figure: fig,
+          aspect: 'equal',
+          x: { label: 'x_n', limits: [0, 1] },
+          y: { label: 'x_{n+1} = f(x_n)', limits: [0, 1] },
+        },
+      ),
+    [graph, cob, shown, xn, tk],
+  )
+  const rLine = (
+    <DraggableLine
+      axis="x"
+      value={r}
+      onChange={setR}
+      min={family.range[0]}
+      max={family.range[1]}
+      step={0.001}
+      label="r"
+    />
+  )
 
   return (
-    <Figure
+    <FigureFrame
       title="Bifurcation diagram and cobweb analysis"
       purpose="Long-run orbit of a 1D map as its parameter r varies: period-doubling route to chaos, periodic windows, and the Lyapunov exponent λ(r). Positive λ indicates deterministic chaos."
-      state={state}
-      defaultSize="XL"
+      width="fill"
+      height="auto"
       controls={
-        <ControlGroup title="Playback" collapsible={false}>
-          <ControlRow label="Parameter sweep">
-            <Player
-              className="col-span-full"
-              value={sweepAt}
-              onChange={(k) => setR(sweepR(k))}
-              count={SWEEP}
-              format={(k) => `r = ${sweepR(k).toFixed(3)}`}
-              label="r"
-              startReason="Sweep r across the bifurcation parameter range."
+        <div className="flex w-full flex-col gap-3">
+          <div className="flex flex-wrap items-end gap-3">
+            <Select
+              label="map"
+              value={which}
+              options={(Object.keys(FAMILIES) as FamilyName[]).map((k) => ({ value: k, label: FAMILIES[k].label }))}
+              onChange={(k) => set({ family: k, r: FAMILIES[k].initial })}
             />
-          </ControlRow>
-          <ControlRow label="Cobweb steps">
-            <Player
-              className="col-span-full"
-              value={n}
-              onChange={setN}
-              count={COBWEB_N + 1}
-              format={(k) => `n = ${k}`}
-              label="iteration"
+            <NumberField
+              label="parameter r"
+              value={r}
+              onChange={setR}
+              min={family.range[0]}
+              max={family.range[1]}
+              step={0.001}
             />
-          </ControlRow>
-        </ControlGroup>
+          </div>
+          <div className="flex flex-col gap-1">
+            <span className="text-xs text-muted-foreground">Parameter sweep</span>
+            <Player controller={sweep} stamp={(k) => `r = ${sweepR(k).toFixed(3)}`} />
+          </div>
+          <div className="flex flex-col gap-1">
+            <span className="text-xs text-muted-foreground">Cobweb steps</span>
+            <Player controller={web} stamp={(k) => `n = ${k}`} />
+          </div>
+        </div>
       }
-      readouts={{
-        metrics: (
-          <>
-            <Readout label="Lyapunov exponent λ(r)" value={fmt(lambda)} />
-            <Readout label="current state x_n" value={`n = ${Math.floor((shown - 1) / 2)}: ${fmt(xn)}`} />
-            <Readout label="late orbit cycle" value={late.map((v) => v.toFixed(3)).join(', ')} />
-          </>
-        ),
-      }}
+      readouts={[
+        { label: 'Lyapunov exponent λ(r)', value: fmt(lambda) },
+        { label: 'current state x_n', value: `n = ${Math.floor((shown - 1) / 2)}: ${fmt(xn)}` },
+        { label: 'late orbit cycle', value: Array.from(late, (v) => v.toFixed(3)).join(', ') },
+      ]}
       caption="Left: Attractor for each parameter value r (log visit counts of 300 iterates after 400 discarded transients), with the Lyapunov exponent λ(r) below. Drag the vertical handle to select r. Right: The 1D map y = f(x), line y = x, and cobweb trajectory from initial point x₀ (drag to change). The vertical jump is x_{n+1} = f(x_n), and the horizontal line to y = x transfers the output as the next input."
     >
-      <Dashboard>
-        <DashboardRow minHeight={420}>
-          <DashboardCell ratio={1.6}>
-            <Plots rows={2} heights={[3, 1.2]}>
-              <Plot x={rAxis} y={xAxis}>
-                <Raster x={diagram.x} y={diagram.y} z={diagram.z} valueLabel="log(1 + visits)" colorBar={false} />
-                <Handle kind="x" at={r} onDrag={setR} label="r" />
-              </Plot>
-              <Plot x={rAxis} y={lAxis} legend={false}>
-                <Curve name="λ(r)" x={rs} y={lyap} slot={1} />
-                <Curve name="zero" x={zero.x} y={zero.y} muted />
-                <Handle kind="x" at={r} onDrag={setR} label="r" />
-              </Plot>
-            </Plots>
-          </DashboardCell>
-          <DashboardCell aspect="square">
-            <Plot x={cx} y={cy}>
-              <Curve name="f" x={graph.x} y={graph.y} slot={0} />
-              <Curve name="y = x" x={[0, 1]} y={[0, 1]} muted />
-              <Curve name="cobweb" x={webNow.x} y={webNow.y} slot={2} live />
-              <Points name="x_n" x={[xn]} y={[xn]} emphasis live />
-              <Handle {...state.handle('x0', { label: 'x₀', axis: 'x' })} />
-            </Plot>
-          </DashboardCell>
-        </DashboardRow>
-      </Dashboard>
-    </Figure>
+      <div className="grid items-start gap-4 md:grid-cols-[1.6fr_1fr]">
+        <div className="flex flex-col gap-1">
+          <ResponsiveChart aspect={1.45} build={buildDiagram} overlay={rLine} />
+          <ResponsiveChart aspect={3.4} build={buildLyapunov} overlay={rLine} />
+        </div>
+        <ResponsiveChart
+          square
+          build={buildCobweb}
+          overlay={
+            <DraggablePoints
+              points={[[x0, 0]]}
+              onChange={(next) => {
+                const p = next[0]
+                if (p !== undefined) set({ x0: p[0] })
+              }}
+              constrain={chain(alongAxis('x', 0), inBox([0, 1], [0, 1]))}
+              colour="var(--wb-fg, #0a0a0a)"
+              labels={['x₀']}
+            />
+          }
+        />
+      </div>
+    </FigureFrame>
   )
 }

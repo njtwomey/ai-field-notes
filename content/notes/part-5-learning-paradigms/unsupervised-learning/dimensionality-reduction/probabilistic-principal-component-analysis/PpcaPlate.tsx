@@ -1,5 +1,6 @@
-import { Diagram, Figure } from 'aifn-render'
-import type { DiagramSpec } from 'aifn-render'
+import { FigureFrame } from 'omai-render/react'
+import { Diagram } from '@/components/diagram/Diagram'
+import type { DiagramSpec } from '@/components/diagram/types'
 
 const param = (id: string, x: number, y: number, label: string) => ({
   id,
@@ -45,7 +46,10 @@ const spec: DiagramSpec = {
 /** Probabilistic PCA as a plate diagram. */
 export function PpcaPlate() {
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
+      exportFormats={[]}
       title="PPCA as a graphical model"
       caption="Each observation x_i (shaded) is generated from its own q-dimensional latent z_i through the shared loading matrix W, mean μ and isotropic noise variance σ². The plate repeats the pair for every point; the parameters outside it are shared."
     >
@@ -53,6 +57,6 @@ export function PpcaPlate() {
         spec={spec}
         ariaLabel="Plate diagram: the latent z_i points to the observed x_i inside a plate over n points; the shared parameters W, mu and sigma squared also point to x_i"
       />
-    </Figure>
+    </FigureFrame>
   )
 }

@@ -1,106 +1,193 @@
 ---
 title: Latent semantic analysis
 kind: concept
-summary: 'Latent semantic analysis takes the truncated SVD $\Amat_k = \Umat_k\Sigmamat_k\Vmat_k^\top$ of a weighted term–document matrix and compares documents and terms in the $k$-dimensional space it spans. Terms used in similar documents get similar coordinates, so a query can match a document without sharing its words.'
+summary: 'Latent semantic analysis takes the truncated SVD $\Amat_k = \Umat_k\Sigmamat_k\Vmat_k\transpose$ of a weighted term–document matrix and compares documents and terms in the $k$-dimensional space it spans. Terms used in similar documents get similar coordinates, so a query can match a document without sharing its words.'
 tags: [topic-models, unsupervised, nlp, information-retrieval, linear-algebra, worked-example]
 aliases: [LSA, latent semantic indexing, LSI, term–document matrix, folding in]
 requires: [singular-value-decomposition, pairwise-distances-and-cosine-similarity]
-related: [word-embeddings, non-negative-matrix-factorisation]
-references: [deerwester1990, eckart1936, hofmann1999]
+related: [word-embeddings, non-negative-matrix-factorisation, term-frequency-inverse-document-frequency, principal-component-analysis, probabilistic-latent-semantic-analysis]
+references: [deerwester1990, eckart1936, landauer1997, halko2011, hofmann1999]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-11
 ---
 
+import { LsaExplorer } from './LsaExplorer'
+
 <Definition>
-Let $\Amat$ be a $V \times D$ **term–document matrix**, with $A_{wd}$ a weighted count of term $w$ in document $d$.
-**Latent semantic analysis** (LSA) computes the rank-$k$ truncated <Gloss name="svd">singular value
-decomposition</Gloss> $\Amat_k = \Umat_k\Sigmamat_k\Vmat_k^\top$, with $k$ much smaller than $V$ and $D$
-<Cite id="deerwester1990" />. Document $d$ is represented by column $d$ of
-$\Sigmamat_k\Vmat_k^\top = \Umat_k^\top\Amat$, term $w$ by row $w$ of $\Umat_k\Sigmamat_k$, and documents and queries
-are compared by the cosine of their representations.
+Let $\Amat$ be a $V \times D$ **term–document matrix** over a vocabulary of $V$ terms and a corpus of $D$ documents,
+with $A_{wd} \ge 0$ a weighted count of term $w$ in document $d$. **Latent semantic analysis** (LSA) computes the
+rank-$k$ truncated <Gloss name="svd">singular value decomposition</Gloss>
+$\Amat_k = \Umat_k\Sigmamat_k\Vmat_k\transpose$, with $k$ much smaller than $V$ and $D$ <Cite id="deerwester1990" />.
+Document $d$ is represented by column $d$ of $\Sigmamat_k\Vmat_k\transpose = \Umat_k\transpose\Amat$, a vector in
+$\reals^k$, and term $w$ by row $w$ of $\Umat_k\Sigmamat_k$. Documents, terms and queries are compared by the cosine of
+their representations.
 </Definition>
 
 ## The vocabulary problem
 
-Keyword retrieval matches a query to documents that contain its words. It fails in two ways. **Synonymy:** a query for
-"car" misses a document that says "automobile". **Polysemy:** a query for "bank" retrieves documents about rivers and
-about money. Both arise because individual words are noisy indicators of what a document is about. LSA replaces the
-$V$ raw term dimensions by $k$ latent dimensions estimated from how terms co-occur across the whole corpus. Terms that
-appear in similar contexts load on the same dimensions, even if they never appear together in one document.
+Keyword retrieval matches a query to the documents that contain its words. It fails in two ways. **Synonymy:** a query
+for "car" misses a document that says "automobile". **Polysemy:** a query for "bank" retrieves documents about rivers
+and about money. Both failures arise because a single word is a noisy indicator of what a document is about.
+
+LSA replaces the $V$ raw term dimensions by $k$ latent dimensions estimated from how terms co-occur across the whole
+corpus. Two terms that occur with the same other terms load on the same latent dimensions, even if they never occur
+together in one document. "Car" and "automobile" rarely share a document, but both share documents with "engine",
+"wheel" and "road". LSA was introduced for information retrieval under the name latent semantic indexing (LSI); the
+same computation is called LSA when it is used to compare word and document meanings.
 
 ## Truncated SVD
 
-The SVD writes $\Amat = \sum_j \sigma_j\uvec_j\vvec_j^\top$ with orthonormal $\uvec_j \in \reals^V$ and
-$\vvec_j \in \reals^D$ and $\sigma_1 \ge \sigma_2 \ge \dots \ge 0$. Keeping the first $k$ terms gives $\Amat_k$, the
-rank-$k$ matrix closest to $\Amat$ in <NoteLink to="matrix-norms">Frobenius norm</NoteLink>, by the Eckart–Young theorem
-<Cite id="eckart1936" />. The squared error is $\sum_{j > k}\sigma_j^2$. The $k$ **latent dimensions** are the
-directions $\uvec_1, \dots, \uvec_k$ in term space.
+The SVD writes $\Amat = \sum_{j=1}^{r} \sigma_j\uvec_j\vvec_j\transpose$, where $r$ is the rank of $\Amat$,
+$\uvec_j \in \reals^V$ and $\vvec_j \in \reals^D$ are orthonormal, and
+$\sigma_1 \ge \sigma_2 \ge \dots \ge \sigma_r > 0$ are the singular values. Keeping the first $k$ terms gives $\Amat_k$.
+By the Eckart–Young theorem, $\Amat_k$ is the rank-$k$ matrix closest to $\Amat$ in
+<NoteLink to="matrix-norms">Frobenius norm</NoteLink> <Cite id="eckart1936" />, and the squared error is
+$\norm{\Amat - \Amat_k}_F^2 = \sum_{j > k}\sigma_j^2$. The share of $\norm{\Amat}_F^2$ that the approximation keeps is
+$\sum_{j \le k}\sigma_j^2 / \sum_j \sigma_j^2$.
 
-Document $d$'s latent coordinates are the projections of its column $\avec_d$ onto these directions, $\Umat_k^\top
-\avec_d$. Because $\Umat_k^\top\Amat = \Sigmamat_k\Vmat_k^\top$, these are the columns of $\Sigmamat_k\Vmat_k^\top$.
-<NoteLink to="dot-product">Cosine similarity</NoteLink> between two documents in the latent space equals the cosine
-between their columns in $\Amat_k$, since $\Umat_k$ has orthonormal columns. The truncation discards the small singular
-values, which mostly describe idiosyncratic word choices. The kept dimensions describe systematic co-occurrence.
+The $k$ **latent dimensions** are the directions $\uvec_1, \dots, \uvec_k$ in term space. Each is a weighted list of
+terms. The latent coordinates of document $d$ are the projections of its column $\avec_d$ onto these directions,
+$\Umat_k\transpose\avec_d \in \reals^k$. These are the columns of $\Sigmamat_k\Vmat_k\transpose$, so they come out of
+the decomposition without a separate projection. The truncation discards the dimensions with small singular values,
+which describe word choices particular to one or two documents. The kept dimensions describe co-occurrence patterns
+shared by many documents.
+
+<Derivation title="Latent coordinates and cosines">
+Write $\Amat = \Umat\Sigmamat\Vmat\transpose$ with all $r$ terms. Since the columns of $\Umat$ are orthonormal,
+$\Umat_k\transpose\Umat$ is the $k \times r$ matrix that keeps the first $k$ coordinates. Then
+$\Umat_k\transpose\Amat = \Umat_k\transpose\Umat\Sigmamat\Vmat\transpose = \Sigmamat_k\Vmat_k\transpose$, so projecting
+a training document onto the latent directions gives column $d$ of $\Sigmamat_k\Vmat_k\transpose$.
+
+Column $d$ of $\Amat_k$ is $\Umat_k\zvec_d$ with $\zvec_d$ that column of $\Sigmamat_k\Vmat_k\transpose$. For two
+documents $d$ and $d'$,
+
+$$
+(\Umat_k\zvec_d)\transpose(\Umat_k\zvec_{d'}) = \zvec_d\transpose\Umat_k\transpose\Umat_k\zvec_{d'} = \zvec_d\transpose\zvec_{d'},
+$$
+
+because $\Umat_k\transpose\Umat_k$ is the $k \times k$ identity. Inner products and norms in the latent space therefore
+equal those between the columns of $\Amat_k$, and so do cosines.
+</Derivation>
 
 ## Queries and new documents
 
-A query $\qvec$ is a vector of term counts, weighted like the documents. **Folding in** maps it into the latent space
-the same way as a document: $\hat\qvec = \Umat_k^\top\qvec$. Retrieval ranks documents by the cosine between $\hat\qvec$
-and each document's coordinates. New documents are folded in the same way without recomputing the SVD. After many
-additions the latent space no longer reflects the corpus and must be recomputed.
-
-## Weighting
-
-Raw counts let frequent words dominate. Two weightings are common:
-
-- **tf–idf.** $A_{wd} = \text{tf}_{wd}\log(D/\text{df}_w)$, where $\text{df}_w$ is the number of documents that
-  contain term $w$. Terms in every document get weight 0.
-- **Log–<NoteLink to="entropy">entropy</NoteLink>.** $A_{wd} = \log(1 + \text{tf}_{wd}) \cdot g_w$, where the global
-  weight $g_w = 1 +
-  \sum_d p_{wd}\log p_{wd}/\log D$, with $p_{wd} = \text{tf}_{wd}/\sum_{d'}\text{tf}_{wd'}$, is 1 minus the normalised
-  entropy of the term's distribution over documents. Terms spread evenly over documents get weight near 0.
-
-LSA is usually applied without centring, unlike <NoteLink to="principal-component-analysis">principal component
-analysis</NoteLink> (PCA). Centring would make the matrix dense, which is expensive for a large sparse corpus. The first
-singular vector then roughly tracks overall term frequency.
+A query $\qvec \in \reals^V$ is a vector of term counts, weighted like the documents. **Folding in** maps it into the
+latent space the same way as a training document: $\hat\qvec = \Umat_k\transpose\qvec$. Retrieval ranks documents by the
+cosine between $\hat\qvec$ and each document's coordinates. A new document is folded in the same way, without
+recomputing the SVD. Folded-in documents do not change the latent directions, so after many additions the directions
+no longer describe the corpus and the SVD is recomputed.
 
 ## Worked example
 
-Five terms and four documents: $d_1$ = "car engine", $d_2$ = "automobile engine", $d_3$ = "flower petal",
-$d_4$ = "flower". With raw counts,
+Five documents over six terms: $d_1$ = "car engine", $d_2$ = "automobile engine", $d_3$ = "flower petal",
+$d_4$ = "flower garden" and $d_5$ = "engine garden". With raw counts, and the terms in alphabetical order,
 
 $$
-\Amat = \begin{pmatrix} 1 & 0 & 0 & 0 \\ 0 & 1 & 0 & 0 \\ 1 & 1 & 0 & 0 \\ 0 & 0 & 1 & 1 \\ 0 & 0 & 1 & 0
-\end{pmatrix} \begin{matrix} \text{car} \\ \text{automobile} \\ \text{engine} \\ \text{flower} \\ \text{petal}
+\Amat = \begin{pmatrix}
+0 & 1 & 0 & 0 & 0 \\
+1 & 0 & 0 & 0 & 0 \\
+1 & 1 & 0 & 0 & 1 \\
+0 & 0 & 1 & 1 & 0 \\
+0 & 0 & 0 & 1 & 1 \\
+0 & 0 & 1 & 0 & 0
+\end{pmatrix}
+\begin{matrix}
+\text{automobile} \\ \text{car} \\ \text{engine} \\ \text{flower} \\ \text{garden} \\ \text{petal}
 \end{matrix}
 $$
 
-- **Singular values.** $1.732, 1.618, 1, 0.618$. The first two carry $(3 + 2.618)/7 = 80\%$ of
-  $\norm{\Amat}_F^2 = 7$.
-- **Latent dimensions.** $\uvec_1 = (0.408, 0.408, 0.816, 0, 0)$ is the vehicle dimension and $\uvec_2 = (0, 0, 0,
-  0.851, 0.526)$ the flower dimension, up to sign.
-- **Documents.** With $k = 2$, $d_1$ and $d_2$ both map to $(1.225, 0)$, and $d_3$ and $d_4$ map to $(0, 1.376)$ and
-  $(0, 0.851)$. The raw cosine between $d_1$ and $d_2$ is $0.5$, from the shared "engine". In the latent space it is 1.
-- **Reconstruction.** The row for "car" in $\Amat_2$ is $(0.5, 0.5, 0, 0)$. The rank-2 approximation credits $d_2$
-  with half an occurrence of "car", although $d_2$ never uses the word.
-- **A query.** The query "car" has raw cosine 0 with $d_2$. Folded in, $\Umat_2^\top\qvec = (0.408, 0)$, and its
-  cosine with both $d_1$ and $d_2$ is 1. LSA retrieves the "automobile" document for a "car" query.
+with one column per document, $d_1$ to $d_5$. "Car" and "automobile" never occur together. Each occurs once, with
+"engine".
+
+1. **Spectrum.** The singular values are $2.053$, $1.732$, $1.209$, $1.000$ and $0.570$. Their squares sum to
+   $\norm{\Amat}_F^2 = 10$, the number of word occurrences. Rank 2 keeps $(4.215 + 3.000)/10 = 72\%$ of it, and the
+   squared error of $\Amat_2$ is $2.79$.
+2. **Latent directions.** With the order of the terms above, $\uvec_1 = (0.242, 0.242, 0.778, 0.242, 0.461, 0.075)$.
+   Every entry is positive and "engine", the most frequent term, has the largest. The first direction of an uncentred
+   matrix measures how much of the corpus's common vocabulary a document uses. The second direction,
+   $\uvec_2 = (-0.183, -0.183, -0.365, 0.730, 0.365, 0.365)$, contrasts the vehicle terms (negative) with the plant
+   terms (positive). The signs of singular vectors are arbitrary; they are chosen here so that $\uvec_1$ is positive.
+3. **Document coordinates.** Document $d_1$ contains "car" and "engine" once each, so its coordinates are the sums of
+   those two terms' entries: $1.021$ on $\uvec_1$ and $-0.548$ on $\uvec_2$. The same sums give
+   $d_2 = (1.021, -0.548)$, $d_3 = (0.318, 1.095)$, $d_4 = (0.703, 1.095)$ and $d_5 = (1.239, 0)$. Documents $d_1$ and
+   $d_2$ land on the same point because "car" and "automobile" have identical entries in both directions. Document
+   $d_5$, which mixes "engine" and "garden", sits between the two groups, with its vehicle and plant terms cancelling on
+   $\uvec_2$.
+4. **Document similarity.** The raw cosine between $d_1$ and $d_2$ is $0.5$, from the shared "engine". In the latent
+   space it is $1$. The cosine between $d_1$ and $d_5$ goes from $0.5$ to $0.88$, and between $d_1$ and $d_3$ from $0$
+   to $-0.21$.
+5. **Reconstruction.** The row for "car" in $\Amat_2$ is $(0.347, 0.347, -0.123, -0.030, 0.300)$. The rank-2
+   approximation credits $d_2$ with a third of an occurrence of "car", although $d_2$ never uses the word, and gives
+   $d_3$ a small negative count.
+6. **A query.** The query "car" is $\qvec = (0, 1, 0, 0, 0, 0)$. Its raw cosines with $d_1, \dots, d_5$ are
+   $(0.707, 0, 0, 0, 0)$. Folded in, $\hat\qvec = \Umat_2\transpose\qvec = (0.242, -0.183)$, and its cosines are
+   $(0.988, 0.988, -0.356, -0.075, 0.799)$. LSA retrieves the "automobile" document as strongly as the "car" document,
+   and ranks "engine garden" third.
+
+The dimension that separates "car" from "automobile" is $\uvec_4 = (0.707, -0.707, 0, 0, 0, 0)$, up to sign, with
+$\sigma_4 = 1$. At rank 4 the query's cosine with $d_1$ is $0.83$ and with $d_2$ is $-0.05$: keeping that dimension
+brings back the distinction between the two words that the truncation removed.
+
+<LsaExplorer />
+
+## Weighting
+
+Raw counts let frequent words dominate the first singular vectors. Two weightings are common:
+
+- **<Gloss name="tf-idf" />.** $A_{wd} = \text{tf}_{wd}\log(D/\text{df}_w)$, where $\text{tf}_{wd}$ is the count of
+  term $w$ in document $d$ and $\text{df}_w$ is the number of documents that contain $w$. A term in every document gets
+  weight 0. In the example, "engine" ($\text{df} = 3$) gets weight $\log(5/3) = 0.51$ and "car" ($\text{df} = 1$)
+  gets $\log 5 = 1.61$. The note <NoteLink to="term-frequency-inverse-document-frequency" /> covers the variants.
+- **Log–<NoteLink to="entropy">entropy</NoteLink>.** $A_{wd} = \log(1 + \text{tf}_{wd}) \cdot g_w$, where
+  $p_{wd} = \text{tf}_{wd}/\sum_{d'}\text{tf}_{wd'}$ is the share of term $w$'s occurrences that fall in document $d$
+  and the global weight $g_w = 1 + \sum_d p_{wd}\log p_{wd}/\log D$ is 1 minus the normalised entropy of that
+  distribution. A term spread evenly over all documents gets weight 0; a term confined to one document gets weight 1.
+
+With tf–idf weights the example changes order: the first direction becomes the plant terms, because "flower" and
+"petal" have high idf, and the second the vehicle terms. "Car" and "automobile" still share a point at rank 2.
+
+## Relation to principal component analysis
+
+LSA is the SVD of the uncentred matrix. <NoteLink to="principal-component-analysis">Principal component
+analysis</NoteLink> (<Gloss name="pca" />) subtracts each term's mean over documents first. Centring a sparse
+term–document matrix makes it dense, which is expensive for a large corpus, so LSA skips it. The price is the first
+direction: without centring it points towards the mean document and mostly measures document length and common
+vocabulary, as $\uvec_1$ does in the example.
+## Practice
+
+A current LSA pipeline weights counts by tf–idf, normalises each document to unit length, and computes a truncated
+SVD with a randomised solver <Cite id="halko2011" />, whose cost is roughly linear in the number of non-zero counts.
+Dimensions between 100 and 300 are common for corpora of thousands to millions of documents. Landauer and Dumais fitted
+LSA to an encyclopedia and found that about 300 dimensions answered a multiple-choice synonym test best, with 64% of
+the items right <Cite id="landauer1997" />. The value of $k$ is chosen by retrieval or downstream performance, not by
+the share of $\norm{\Amat}_F^2$ kept, which is small at useful ranks for real corpora.
+
+LSA is a baseline for document similarity, clustering and features. It is deterministic, needs no labels and trains in
+seconds. <NoteLink to="sentence-embeddings">Sentence embeddings</NoteLink> from pretrained neural encoders usually
+retrieve better, because they model word order and were trained on far more text. Dense
+<NoteLink to="word-embeddings">word embeddings</NoteLink> such as GloVe are themselves low-rank factorisations, of the
+logarithms of word–context co-occurrence counts, so LSA is their direct ancestor.
 
 ## Relatives
 
 - <NoteLink to="probabilistic-latent-semantic-analysis">Probabilistic latent semantic analysis</NoteLink> replaces the
-  SVD by a mixture model with non-negative, normalised factors fitted by maximum likelihood <Cite id="hofmann1999" />.
-- Dense <NoteLink to="word-embeddings">word embeddings</NoteLink> from co-occurrence statistics, such as GloVe, are
-  also low-rank factorisations of a word–context matrix.
+  SVD by a mixture model whose factors are non-negative and normalised, fitted by maximum likelihood
+  <Cite id="hofmann1999" />.
+- <NoteLink to="non-negative-matrix-factorisation">Non-negative matrix factorisation</NoteLink> (<Gloss name="nmf" />)
+  keeps the low-rank product but constrains both factors to be non-negative, which gives additive, readable topics.
+- <NoteLink to="latent-dirichlet-allocation">Latent Dirichlet allocation</NoteLink> puts Dirichlet priors on the
+  factors of the probabilistic model.
 
 ## Pitfalls
 
-- **Negative values.** Latent coordinates can be negative, which makes the dimensions hard to interpret as topics.
-  <NoteLink to="non-negative-matrix-factorisation">Non-negative matrix factorisation</NoteLink> (NMF) gives
-  non-negative, more readable factors.
+- **Negative values.** Latent coordinates and reconstructed counts can be negative, as for "car" in $d_3$ above. A
+  latent dimension is a contrast between groups of terms, not a topic that a document contains in some amount.
 - **Polysemy.** Each term has one vector, which averages over its senses. LSA helps with synonymy more than with
   polysemy.
-- **Choosing k.** Too small a $k$ merges distinct subjects; too large a $k$ keeps noise. Values of 100 to 300 are common
-  for large corpora, chosen by retrieval performance.
-- **Squared error on counts.** The SVD's Frobenius criterion suits Gaussian noise, not counts. Weighting helps, and
-  probabilistic models address it directly.
+- **Choosing $k$.** Too small a $k$ merges distinct subjects: at $k = 1$ in the example every document has cosine 1
+  with every other. Too large a $k$ keeps the dimensions that separate synonyms, such as $\uvec_4$.
+- **Squared error on counts.** The Frobenius criterion treats every entry as Gaussian with the same variance, which does
+  not hold for counts: a count of 1 where 0 is expected costs as much as 11 where 10 is expected. Weighting reduces the
+  problem; probabilistic models replace the criterion by a likelihood for counts.
+- **Stale directions.** Folding in adds documents without changing $\Umat_k$. Terms that are new after the SVD get no
+  coordinates at all.

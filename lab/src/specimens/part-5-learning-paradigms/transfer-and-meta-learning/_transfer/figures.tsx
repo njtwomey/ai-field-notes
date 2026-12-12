@@ -1,406 +1,615 @@
 /**
- * Transfer, continual and meta-learning runs trained in the worker (`aifn-methods/learning/transfer`): domain
- * adaptation of a small network from labelled source to unlabelled target moons; continual learning of a task
- * sequence with naive fine-tuning, EWC or replay; and MAML on sinusoids against a pretrained baseline.
+ * Transfer, continual and meta-learning runs trained in the page's worker (`runs.ts`, composed from omai-engine's
+ * autodiff, nn, losses and optim): domain adaptation of a small network from labelled source to unlabelled target
+ * moons; continual learning of a task sequence with naive fine-tuning, EWC or replay; and MAML on sinusoids against a
+ * pretrained baseline.
  */
-import { useMemo } from 'react'
-import type { AdaptationRun, ContinualRun, MamlRun } from 'aifn-methods/learning/transfer'
-import { Player } from 'aifn-render/controls'
-import { ControlRow, Figure } from 'aifn-render/layout'
-import { call, choice, float, int, row, slider, useFigureState, type AnyValues, type Task } from 'aifn-render/state'
-import { TrainControls, useTrainedRun } from '@lab/views'
-import { fmt, usePicked } from './shared'
-import { Curve, Handle, Plot, Plots, Points, Raster, Readout, useAxis } from 'aifn-render/viz'
+import { useCallback, useEffect } from 'react'
+import { cartesian, contours, heatmap, lines, points, type PointSet } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import {
+  ControlPanel,
+  DraggableLine,
+  FigureFrame,
+  NumberField,
+  Player,
+  ResponsiveChart,
+  Select,
+  useParams,
+  usePlayback,
+  useTokens,
+} from 'omai-render/react'
+import type { AdaptationMethod, AdaptationRun, ContinualMethod, ContinualRun, MamlRun, Shift } from './runs'
+import { fmt } from './shared'
+import { TrainBar, useTrainedRun } from './train'
 
-const rowsOf = (v: ArrayLike<number>, g: number) =>
+type Tok = ReturnType<typeof useTokens>
+type Rows = number[][]
+const tab = (t: Tok, k: number) => [t.tab0, t.tab1, t.tab2, t.tab3, t.tab4, t.tab5, t.tab6, t.tab7][k % 8]
+/** Rows of a [n × 2] row-major array. */
+const pairsOf = (v: ArrayLike<number>): Rows => Array.from({ length: v.length / 2 }, (_, i) => [v[2 * i], v[2 * i + 1]])
+/** One point set per class, source filled and target small rings. */
+function domainPoints(t: Tok, x: Rows, y: readonly number[], domain: 'source' | 'target'): PointSet[] {
+  return [0, 1].map((c) => {
+    const idx = y.flatMap((v, i) => (v === c ? [i] : []))
+    return {
+      name: `${domain} ${c}`,
+      x: idx.map((i) => x[i][0]),
+      y: idx.map((i) => x[i][1]),
+      colour: tab(t, c),
+      ...(domain === 'source' ? { size: 5 } : { size: 4, symbol: 'emptyCircle', opacity: 0.6 }),
+    }
+  })
+}
+/** A field row-major in (y, x) as heatmap rows (row 0 at the bottom). */
+const fieldRows = (v: ArrayLike<number>, g: number): Rows =>
   Array.from({ length: g }, (_, i) => Array.from({ length: g }, (_, j) => v[i * g + j]))
-/** The points of class c of a row-major [n × 2] array. */
-const classPoints = (x: ArrayLike<number>, y: ArrayLike<number>, c: number) => {
-  const idx = Array.from({ length: y.length }, (_, i) => i).filter((i) => y[i] === c)
-  return { x: idx.map((i) => x[2 * i]), y: idx.map((i) => x[2 * i + 1]) }
+
+/** A player over a run's checkpoints that opens at checkpoint 0 for every new run. */
+function useCheckpoints(run: unknown, count: number) {
+  const playback = usePlayback(Math.max(1, count), { fps: 4 })
+  const { pause, seek } = playback
+  useEffect(() => {
+    pause()
+    seek(0)
+  }, [run, pause, seek])
+  return { playback, index: Math.min(playback.frame, Math.max(0, count - 1)) }
 }
 
 // ── 1 · Domain adaptation ───────────────────────────────────────────────────────────────────────────────────────────
 
-const METHODS = [
+const METHODS: readonly { value: AdaptationMethod; label: string }[] = [
   { value: 'source-only', label: 'source only' },
   { value: 'mmd', label: 'MMD' },
   { value: 'coral', label: 'CORAL' },
   { value: 'dann', label: 'DANN (gradient reversal)' },
-] as const
-type DaSettings = { shift: string; amount: number; seed: number; options: Record<string, unknown> }
-const daTask = (s: DaSettings): Task<AdaptationRun> =>
-  call<AdaptationRun>(
-    'applied/learning/transfer/domainAdaptationRun',
-    call('applied/data/synthetic/shiftedMoons', call('foundation/random/stream', s.seed), {
-      shift: s.shift,
-      amount: s.amount,
-    }),
-    s.options,
-  )
+]
+const SHIFTS: readonly { value: Shift; label: string }[] = [
+  { value: 'rotation', label: 'rotation' },
+  { value: 'translation', label: 'translation' },
+  { value: 'scale', label: 'scale' },
+]
+type DaSettings = {
+  shift: Shift
+  amount: number
+  seed: number
+  method: AdaptationMethod
+  lambda: number
+  steps: number
+}
 
 export function DomainAdaptationSpecimen() {
-  const state = useFigureState({
-    data: row('1 · domains', {
-      shift: choice(['rotation', 'translation', 'scale'], 'rotation', { label: 'target shift' }),
-      amount: slider(0, 1.5, 0.8, { step: 0.05, label: 'amount (radians, units or scale − 1)' }),
-      seed: int(1, { ge: 0, le: 9999, label: 'seed' }),
-    }),
-    model: row('2 · method', {
-      method: choice(METHODS, 'dann', { label: 'alignment' }),
-      lambda: float(1, { ge: 0, suggestions: [0.1, 1, 10, 100], label: 'λ (DANN 1, MMD 10, CORAL 100 work)' }),
-      steps: int(1500, { ge: 1, suggestions: [500, 1500, 3000], label: 'Adam steps' }),
-    }),
+  const t = useTokens()
+  const { values, set } = useParams({
+    shift: 'rotation' as Shift,
+    amount: 0.8,
+    seed: 1,
+    method: 'dann' as AdaptationMethod,
+    lambda: 1,
+    steps: 1500,
   })
-  const { shift, amount, seed } = state.data
-  const { method, lambda, steps } = state.model
-  const settings: DaSettings = { shift, amount, seed, options: { method, lambda, steps, seed } }
-  const trained = useTrainedRun(settings, daTask)
-  const run = trained.run.value
+  const trained = useTrainedRun<DaSettings, AdaptationRun>(values, (s) => ({ task: 'adaptation', ...s }), 'training')
+  const run = trained.shown?.result
   const shots = run?.checkpoints ?? []
-  const [index, pick] = usePicked(trained.trained, shots.length)
+  const { playback, index } = useCheckpoints(run, shots.length)
   const shot = shots[index]
   const box = 2.5
-  const x1 = useAxis({ label: 'x₁', range: [-box, box] })
-  const x2 = useAxis({ label: 'x₂', range: [-box, box], equal: x1 })
-  const f1 = useAxis({ label: 'feature 1', hold: 'union', key: JSON.stringify(trained.trained) })
-  const f2 = useAxis({ label: 'feature 2', hold: 'union', key: JSON.stringify(trained.trained), equal: f1 })
-  const stepAxis = useAxis({ label: 'Adam step', range: [0, run?.steps ?? 1], key: run?.steps })
-  const accAxis = useAxis({ label: 'target accuracy', range: [0.3, 1] })
-  const g = run?.gridX.length ?? 0
-  const field = useMemo(() => (shot && g ? rowsOf(shot.field, g) : null), [shot, g])
   const pickStep = (v: number) => {
     let best = 0
     shots.forEach((c, i) => {
       if (Math.abs(c.step - v) < Math.abs(shots[best].step - v)) best = i
     })
-    pick(best)
+    playback.pause()
+    playback.seek(best)
   }
+  const buildInputs = useCallback(
+    (fig: Figure) => {
+      const g = run?.gridX.length ?? 0
+      const axis = run ? Array.from(run.gridX) : []
+      const field = shot && g ? fieldRows(shot.field, g) : null
+      return cartesian(
+        [
+          ...(field
+            ? [
+                heatmap(field, { x: axis, y: axis, ramp: 'rdbu', range: [0, 1], label: 'P(class 1)', opacity: 0.45 }),
+                contours(field, { x: axis, y: axis, levels: [0.5], colour: t.fg, width: 1.5, labels: false }),
+              ]
+            : []),
+          ...(run
+            ? [
+                points([
+                  ...domainPoints(t, run.source.x, run.source.y, 'source'),
+                  ...domainPoints(t, run.target.x, run.target.y, 'target'),
+                ]),
+              ]
+            : [lines([{ x: [-box, box], y: [0, 0], colour: t.grid }])]),
+        ],
+        {
+          figure: fig,
+          aspect: 'equal',
+          legend: false,
+          x: { label: 'x₁', limits: [-box, box] },
+          y: { label: 'x₂', limits: [-box, box] },
+        },
+      )
+    },
+    [run, shot, t],
+  )
+  const buildFeatures = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        shot && run
+          ? [
+              points([
+                ...domainPoints(t, pairsOf(shot.sourceFeatures), run.source.y, 'source'),
+                ...domainPoints(t, pairsOf(shot.targetFeatures), run.target.y, 'target'),
+              ]),
+            ]
+          : [lines([{ x: [-1, 1], y: [0, 0], colour: t.grid }])],
+        { figure: fig, aspect: 'equal', legend: false, x: { label: 'feature 1' }, y: { label: 'feature 2' } },
+      ),
+    [run, shot, t],
+  )
+  const buildAccuracy = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines(
+            run
+              ? [{ name: 'target accuracy', x: run.history.step, y: run.history.targetAccuracy, colour: t.tab2 }]
+              : [{ x: [0, values.steps], y: [0.3, 0.3], colour: t.grid }],
+          ),
+        ],
+        {
+          figure: fig,
+          legend: false,
+          x: { label: 'Adam step', limits: [0, run?.steps ?? values.steps] },
+          y: { label: 'target accuracy', limits: [0.3, 1] },
+        },
+      ),
+    [run, values.steps, t],
+  )
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Domain adaptation: aligning features across a shift"
       purpose="A classifier trained only on the source fails on a shifted target; adding a penalty that makes the target's features look like the source's (a small MMD or CORAL distance, or a discriminator that cannot tell them apart) moves the decision boundary with the data, without any target labels."
-      state={state}
-      defaultSize="XL"
+      playback={playback}
       controls={
-        <>
-          <TrainControls
-            run={trained as never}
-            progress={run ? run.done / run.steps : 0}
-            progressText={run ? `${run.done} / ${run.steps} steps` : ''}
+        <div className="flex w-full flex-col gap-3">
+          <ControlPanel title="1 · domains" columns={3}>
+            <Select label="target shift" value={values.shift} options={SHIFTS} onChange={(v) => set({ shift: v })} />
+            <NumberField
+              label="amount (radians, units or scale − 1)"
+              value={values.amount}
+              onChange={(v) => set({ amount: v })}
+              min={0}
+              max={1.5}
+              step={0.05}
+            />
+            <NumberField
+              label="seed"
+              value={values.seed}
+              onChange={(v) => set({ seed: v })}
+              min={0}
+              max={9999}
+              step={1}
+              integer
+            />
+          </ControlPanel>
+          <ControlPanel title="2 · method" columns={3}>
+            <Select label="alignment" value={values.method} options={METHODS} onChange={(v) => set({ method: v })} />
+            <NumberField
+              label="λ (DANN 1, MMD 10, CORAL 100 work)"
+              value={values.lambda}
+              onChange={(v) => set({ lambda: v })}
+              min={0}
+              max={10000}
+              step={0.1}
+              ladder={[0.1, 1, 10, 100]}
+            />
+            <NumberField
+              label="Adam steps"
+              value={values.steps}
+              onChange={(v) => set({ steps: v })}
+              min={1}
+              max={20000}
+              step={1}
+              integer
+              ladder={[500, 1500, 3000]}
+            />
+          </ControlPanel>
+          <TrainBar
+            run={trained}
+            status={
+              trained.running
+                ? `${Math.round(trained.progress * values.steps)} / ${values.steps} steps`
+                : run
+                  ? `${run.steps} steps trained`
+                  : 'press Train to start'
+            }
           />
-          <ControlRow label="3 · checkpoints">
-            <Player
-              className="col-span-full"
-              value={index}
-              onChange={pick}
-              count={Math.max(1, shots.length)}
-              label="checkpoint"
-              format={(i) => `step ${shots[i]?.step ?? 0}`}
-            />
-          </ControlRow>
-        </>
+          <Player controller={playback} stamp={(i) => `step ${shots[Math.min(i, shots.length - 1)]?.step ?? 0}`} />
+        </div>
       }
-      readouts={
-        <>
-          <Readout label="step" value={shot ? shot.step : '—'} />
-          <Readout label="source accuracy" value={shot ? fmt(shot.sourceAccuracy) : '—'} />
-          <Readout label="target accuracy" value={shot ? fmt(shot.targetAccuracy) : '—'} />
-        </>
-      }
-      caption="aifn shiftedMoons (target = source moons rotated, translated or scaled) and domainAdaptationRun: a 2 → 32 → 32 → 2 tanh feature extractor, a linear head and, for DANN, a 2 → 32 → 1 discriminator behind the gradient-reversal layer; Adam on 64 rows of each domain per step. Target labels only score the run. Left: P(class 1) of the classifier with its ½ boundary, source points filled (slots 0, 1) and target points small (the same slots). Middle: the 2-d features of both domains (target faded). Right: target accuracy over training. Play the checkpoints or drag the step marker."
+      readouts={[
+        { label: 'step', value: shot ? String(shot.step) : '—' },
+        { label: 'source accuracy', value: shot ? fmt(shot.sourceAccuracy) : '—' },
+        { label: 'target accuracy', value: shot ? fmt(shot.targetAccuracy) : '—' },
+      ]}
+      caption="Two moons in the source domain and an independent draw rotated, translated or scaled in the target. A 2 → 32 → 32 → 2 tanh feature extractor, a linear head and, for DANN, a 2 → 32 → 1 discriminator behind the gradient-reversal layer; Adam on 64 rows of each domain per step. Target labels only score the run. Left: P(class 1) of the classifier (red to blue) with its ½ boundary, source points filled (blue class 0, orange class 1) and target points as small rings in the same colours. Middle: the 2-d features of both domains. Right: target accuracy over training. Play the checkpoints or drag the step marker."
     >
-      <Plots cols={3}>
-        <Plot x={x1} y={x2} title={!trained.trained ? 'press Train to start' : 'inputs and the decision boundary'}>
-          {field && run && (
-            <Raster
-              x={run.gridX}
-              y={run.gridX}
-              z={field}
-              scale="diverging"
-              range={[0, 1]}
-              valueLabel="P(class 1)"
-              fillOpacity={0.45}
-              boundary={0.5}
-            />
-          )}
-          {run &&
-            [0, 1].map((c) => (
-              <Points
-                key={`s${c}`}
-                name={`source ${c}`}
-                {...classPoints(run.source.x, run.source.y, c)}
-                slot={c}
-                size={5}
-              />
-            ))}
-          {run &&
-            [0, 1].map((c) => (
-              <Points
-                key={`t${c}`}
-                name={`target ${c}`}
-                {...classPoints(run.target.x, run.target.y, c)}
-                slot={c}
-                thin
-                size={3}
-                shape={2}
-              />
-            ))}
-        </Plot>
-        <Plot x={f1} y={f2} title="features">
-          {shot &&
-            run &&
-            [0, 1].map((c) => (
-              <Points
-                key={`fs${c}`}
-                name={`source ${c}`}
-                {...classPoints(shot.sourceFeatures, run.source.y, c)}
-                slot={c}
-                size={5}
-              />
-            ))}
-          {shot &&
-            run &&
-            [0, 1].map((c) => (
-              <Points
-                key={`ft${c}`}
-                name={`target ${c}`}
-                {...classPoints(shot.targetFeatures, run.target.y, c)}
-                slot={c}
-                thin
-                size={3}
-                shape={2}
-              />
-            ))}
-        </Plot>
-        <Plot x={stepAxis} y={accAxis} title="target accuracy">
-          {run && <Curve name="target accuracy" slot={2} x={run.history.step} y={run.history.targetAccuracy} />}
-          {shot && <Handle kind="x" at={shot.step} onDrag={pickStep} label={`step ${shot.step}`} />}
-        </Plot>
-      </Plots>
-    </Figure>
+      <div className="grid grid-cols-1 gap-2 md:grid-cols-3">
+        <div>
+          <p className="text-center text-xs text-muted-foreground">
+            {run ? 'inputs and the decision boundary' : 'press Train to start'}
+          </p>
+          <ResponsiveChart aspect={1} build={buildInputs} />
+        </div>
+        <div>
+          <p className="text-center text-xs text-muted-foreground">features</p>
+          <ResponsiveChart aspect={1} build={buildFeatures} />
+        </div>
+        <div>
+          <p className="text-center text-xs text-muted-foreground">target accuracy</p>
+          <ResponsiveChart
+            aspect={1}
+            build={buildAccuracy}
+            overlay={
+              shot && run ? (
+                <DraggableLine
+                  axis="x"
+                  value={shot.step}
+                  min={0}
+                  max={run.steps}
+                  label={`step ${shot.step}`}
+                  onChange={pickStep}
+                />
+              ) : undefined
+            }
+          />
+        </div>
+      </div>
+    </FigureFrame>
   )
 }
 
 // ── 2 · Continual learning ──────────────────────────────────────────────────────────────────────────────────────────
 
-type ClSettings = { tasks: number; seed: number; options: Record<string, unknown> }
-const clTask = (s: ClSettings): Task<ContinualRun> =>
-  call<ContinualRun>(
-    'applied/learning/transfer/continualRun',
-    call('applied/data/synthetic/rotatingTasks', call('foundation/random/stream', s.seed), { tasks: s.tasks }),
-    s.options,
-  )
-const methodOf = (v: AnyValues) => String(v.method)
+type ClSettings = { tasks: number; method: ContinualMethod; lambda: number; memory: number; seed: number }
+const CL_METHODS: readonly { value: ContinualMethod; label: string }[] = [
+  { value: 'naive', label: 'naive fine-tuning' },
+  { value: 'ewc', label: 'EWC' },
+  { value: 'replay', label: 'experience replay' },
+]
 
 export function ContinualSpecimen() {
-  const state = useFigureState({
-    setup: row('1 · tasks and strategy', {
-      tasks: int(3, { ge: 2, le: 6, suggestions: [2, 3, 4], label: 'tasks' }),
-      method: choice(
-        [
-          { value: 'naive', label: 'naive fine-tuning' },
-          { value: 'ewc', label: 'EWC' },
-          { value: 'replay', label: 'experience replay' },
-        ],
-        'ewc',
-        { label: 'strategy' },
-      ),
-      lambda: float(1000, {
-        ge: 0,
-        scale: 'log10',
-        suggestions: [100, 1000, 10_000],
-        label: 'EWC λ',
-        when: (v) => methodOf(v) === 'ewc',
-      }),
-      memory: int(20, {
-        ge: 1,
-        le: 300,
-        suggestions: [5, 20, 50],
-        label: 'memory per task',
-        when: (v) => methodOf(v) === 'replay',
-      }),
-      seed: int(2, { ge: 0, le: 9999, label: 'seed' }),
-    }),
-  })
-  const { tasks, method, lambda, memory, seed } = state.setup
-  const settings: ClSettings = { tasks, seed, options: { method, lambda, memory, seed } }
-  const trained = useTrainedRun(settings, clTask)
-  const run = trained.run.value
+  const t = useTokens()
+  const { values, set } = useParams({ tasks: 3, method: 'ewc' as ContinualMethod, lambda: 1000, memory: 20, seed: 2 })
+  const trained = useTrainedRun<ClSettings, ContinualRun>(values, (s) => ({ task: 'continual', ...s }), 'training')
+  const run = trained.shown?.result
   const fields = run?.fields ?? []
-  const [index, pick] = usePicked(trained.trained, fields.length)
-  const stepAxis = useAxis({
-    label: 'training step (tasks in turn)',
-    range: [0, (trained.trained?.tasks ?? tasks) * 400],
-    key: trained.trained?.tasks,
-  })
-  const accAxis = useAxis({ label: 'accuracy', range: [0.3, 1] })
+  const { playback, index } = useCheckpoints(run, fields.length)
   const box = 4
-  const x1 = useAxis({ label: 'x₁', range: [-box, box] })
-  const x2 = useAxis({ label: 'x₂', range: [-box, box], equal: x1 })
-  const g = run?.gridX.length ?? 0
+  const buildAccuracy = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines(
+            run
+              ? run.accuracy.map((a, k) => ({ name: `task ${k + 1}`, x: run.steps, y: a, colour: tab(t, k) }))
+              : [{ x: [0, values.tasks * 400], y: [0.3, 0.3], colour: t.grid }],
+          ),
+        ],
+        {
+          figure: fig,
+          legend: Boolean(run),
+          x: { label: 'training step (tasks in turn)', limits: [0, (run?.tasks ?? values.tasks) * 400] },
+          y: { label: 'accuracy', limits: [0.3, 1] },
+        },
+      ),
+    [run, values.tasks, t],
+  )
+  const buildField = useCallback(
+    (fig: Figure) => {
+      const f = fields[index]
+      const axis = run ? Array.from(run.gridX) : []
+      return cartesian(
+        f && run
+          ? [
+              heatmap(fieldRows(f, axis.length), {
+                x: axis,
+                y: axis,
+                ramp: 'rdbu',
+                range: [0, 1],
+                label: 'P(class 1)',
+                opacity: 0.5,
+              }),
+              contours(fieldRows(f, axis.length), {
+                x: axis,
+                y: axis,
+                levels: [0.5],
+                colour: t.fg,
+                width: 1.5,
+                labels: false,
+              }),
+            ]
+          : [lines([{ x: [-box, box], y: [0, 0], colour: t.grid }])],
+        {
+          figure: fig,
+          aspect: 'equal',
+          legend: false,
+          x: { label: 'x₁', limits: [-box, box] },
+          y: { label: 'x₂', limits: [-box, box] },
+        },
+      )
+    },
+    [fields, index, run, t],
+  )
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Continual learning: forgetting and its remedies"
       purpose="Trained on one task after another, a network overwrites what made the earlier tasks work (catastrophic forgetting); EWC anchors the weights the old tasks relied on, as measured by their Fisher information, and replay keeps a few old examples in every batch."
-      state={state}
-      defaultSize="L"
+      playback={playback}
       controls={
-        <>
-          <TrainControls
-            run={trained as never}
-            progress={run ? fields.length / run.tasks : 0}
-            progressText={run ? `${fields.length} / ${run.tasks} tasks` : ''}
-          />
-          <ControlRow label="2 · after task">
-            <Player
-              className="col-span-full"
-              value={index}
-              onChange={pick}
-              count={Math.max(1, fields.length)}
-              label="task"
-              format={(i) => `after task ${i + 1}`}
+        <div className="flex w-full flex-col gap-3">
+          <ControlPanel title="1 · tasks and strategy" columns={4}>
+            <NumberField
+              label="tasks"
+              value={values.tasks}
+              onChange={(v) => set({ tasks: v })}
+              min={2}
+              max={6}
+              step={1}
+              integer
+              ladder={[2, 3, 4]}
             />
-          </ControlRow>
-        </>
+            <Select label="strategy" value={values.method} options={CL_METHODS} onChange={(v) => set({ method: v })} />
+            {values.method === 'ewc' && (
+              <NumberField
+                label="EWC λ"
+                value={values.lambda}
+                onChange={(v) => set({ lambda: v })}
+                min={0}
+                max={1e6}
+                step={1}
+                ladder={[100, 1000, 10000]}
+              />
+            )}
+            {values.method === 'replay' && (
+              <NumberField
+                label="memory per task"
+                value={values.memory}
+                onChange={(v) => set({ memory: v })}
+                min={1}
+                max={300}
+                step={1}
+                integer
+                ladder={[5, 20, 50]}
+              />
+            )}
+            <NumberField
+              label="seed"
+              value={values.seed}
+              onChange={(v) => set({ seed: v })}
+              min={0}
+              max={9999}
+              step={1}
+              integer
+            />
+          </ControlPanel>
+          <TrainBar
+            run={trained}
+            status={
+              trained.running
+                ? `${Math.min(values.tasks, Math.floor(trained.progress * values.tasks))} / ${values.tasks} tasks`
+                : run
+                  ? `${run.tasks} tasks trained`
+                  : 'press Train to start'
+            }
+          />
+          <Player
+            controller={playback}
+            stamp={(i) => `after task ${Math.min(i, Math.max(0, fields.length - 1)) + 1}`}
+          />
+        </div>
       }
       readouts={
-        <>
-          {run?.accuracy.map((a, k) => (
-            <Readout key={k} label={`task ${k + 1} at the end`} value={fmt(a.at(-1)!)} />
-          ))}
-        </>
+        run ? run.accuracy.map((a, k) => ({ label: `task ${k + 1} at the end`, value: fmt(a[a.length - 1]) })) : []
       }
-      caption="aifn rotatingTasks (two Gaussian classes per task, each task in its own region with its class axis turned by 90°) and continualRun (a 2 → 32 → 32 → 2 tanh network, 400 Adam steps per task, batches of 32; EWC's Fisher from 100 examples per task; replay mixes the memory into every batch). Left: the accuracy on every task (one colour per task) as training moves through them. Right: P(class 1) after the chosen task over all the task regions; earlier regions keep their boundary only under EWC or replay."
+      caption="Rotating tasks: two Gaussian classes per task, each task in its own region with its class axis turned by 90°. One 2 → 32 → 32 → 2 tanh network, 400 Adam steps per task, batches of 32; EWC's Fisher from 100 examples per task; replay mixes the memory into every batch. Left: the accuracy on every task (one colour per task) as training moves through them. Right: P(class 1) after the chosen task over all the task regions (red to blue, ½ boundary in ink); earlier regions keep their boundary only under EWC or replay."
     >
-      <Plots cols={2}>
-        <Plot x={stepAxis} y={accAxis} title={!trained.trained ? 'press Train to start' : 'accuracy on each task'}>
-          {run?.accuracy.map((a, k) => (
-            <Curve key={k} name={`task ${k + 1}`} slot={k} x={run.steps} y={a} />
-          ))}
-        </Plot>
-        <Plot x={x1} y={x2} title={fields.length ? `after task ${index + 1}` : 'decision field'}>
-          {fields[index] && run && (
-            <Raster
-              x={run.gridX}
-              y={run.gridX}
-              z={rowsOf(fields[index], g)}
-              scale="diverging"
-              range={[0, 1]}
-              valueLabel="P(class 1)"
-              fillOpacity={0.5}
-              boundary={0.5}
-            />
-          )}
-        </Plot>
-      </Plots>
-    </Figure>
+      <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
+        <div>
+          <p className="text-center text-xs text-muted-foreground">
+            {run ? 'accuracy on each task' : 'press Train to start'}
+          </p>
+          <ResponsiveChart aspect={1.2} build={buildAccuracy} />
+        </div>
+        <div>
+          <p className="text-center text-xs text-muted-foreground">
+            {fields.length ? `after task ${index + 1}` : 'decision field'}
+          </p>
+          <ResponsiveChart aspect={1.2} build={buildField} />
+        </div>
+      </div>
+    </FigureFrame>
   )
 }
 
 // ── 3 · MAML ────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-const mamlTask = (options: Record<string, unknown>): Task<MamlRun> =>
-  call<MamlRun>('applied/learning/transfer/mamlRun', options)
+type MamlSettings = { order: 'first' | 'second'; innerRate: number; steps: number; seed: number }
+const ORDERS: readonly { value: 'first' | 'second'; label: string }[] = [
+  { value: 'second', label: 'MAML (second order)' },
+  { value: 'first', label: 'first-order MAML' },
+]
 
 export function MamlSpecimen() {
-  const state = useFigureState({
-    setup: row('1 · meta-learning', {
-      order: choice(
-        [
-          { value: 'second', label: 'MAML (second order)' },
-          { value: 'first', label: 'first-order MAML' },
-        ],
-        'second',
-        { label: 'variant' },
-      ),
-      innerRate: float(0.01, { gt: 0, scale: 'log10', suggestions: [0.001, 0.01, 0.05], label: 'inner step size α' }),
-      steps: int(2000, { ge: 1, suggestions: [500, 2000, 5000], label: 'meta-updates' }),
-      seed: int(1, { ge: 0, le: 9999, label: 'seed' }),
-    }),
-  })
-  const options = { ...state.setup }
-  const trained = useTrainedRun(options, mamlTask)
-  const run = trained.run.value
+  const t = useTokens()
+  const { values, set } = useParams({ order: 'second' as 'first' | 'second', innerRate: 0.01, steps: 2000, seed: 1 })
+  const trained = useTrainedRun<MamlSettings, MamlRun>(values, (s) => ({ task: 'maml', ...s }), 'meta-training')
+  const run = trained.shown?.result
   const shots = run?.checkpoints ?? []
-  const [index, pick] = usePicked(trained.trained, shots.length)
+  const { playback, index } = useCheckpoints(run, shots.length)
   const shot = shots[index]
-  const xAxis = useAxis({ label: 'x', range: [-5, 5] })
-  const yAxis = useAxis({ label: 'y', range: [-5.5, 5.5] })
-  const kAxis = useAxis({ label: 'adaptation steps on 10 points', range: [0, 10] })
-  const mseAxis = useAxis({ label: 'query MSE (20 new tasks)', range: [0, 6] })
-  const ks = Array.from({ length: 11 }, (_, k) => k)
   const clip = (a: ArrayLike<number>) => Array.from(a, (v) => Math.max(-5.5, Math.min(5.5, v)))
+  const buildTask = useCallback(
+    (fig: Figure) => {
+      if (!run)
+        return cartesian([lines([{ x: [-5, 5], y: [0, 0], colour: t.grid }])], {
+          figure: fig,
+          x: { label: 'x', limits: [-5, 5] },
+          y: { label: 'y', limits: [-5.5, 5.5] },
+        })
+      const g = Array.from(run.grid)
+      return cartesian(
+        [
+          lines([
+            { name: 'truth', x: g, y: Array.from(run.truth), colour: t.fg, dash: 'dashed' },
+            ...(shot
+              ? [
+                  {
+                    name: 'MAML, 0 steps',
+                    x: g,
+                    y: clip(shot.maml[0]),
+                    colour: t.tab0,
+                    width: 1,
+                    dash: 'dashed' as const,
+                    opacity: 0.6,
+                  },
+                  { name: 'MAML, 1 step', x: g, y: clip(shot.maml[1]), colour: t.tab0, width: 1.2, opacity: 0.8 },
+                  { name: 'MAML, 10 steps', x: g, y: clip(shot.maml[2]), colour: t.tab0 },
+                  { name: 'pretrained, 10 steps', x: g, y: clip(shot.pretrained[2]), colour: t.tab1 },
+                ]
+              : []),
+          ]),
+          points([{ name: 'support', x: run.support.x, y: run.support.y, colour: t.fg, size: 7 }]),
+        ],
+        { figure: fig, legend: true, x: { label: 'x', limits: [-5, 5] }, y: { label: 'y', limits: [-5.5, 5.5] } },
+      )
+    },
+    [run, shot, t],
+  )
+  const ks = Array.from({ length: 11 }, (_, k) => k)
+  const buildCurve = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines(
+            shot
+              ? [
+                  {
+                    name: 'MAML',
+                    x: ks,
+                    y: Array.from(shot.mamlCurve, (v) => Math.min(6, v)),
+                    colour: t.tab0,
+                    markers: true,
+                  },
+                  {
+                    name: 'pretrained',
+                    x: ks,
+                    y: Array.from(shot.pretrainedCurve, (v) => Math.min(6, v)),
+                    colour: t.tab1,
+                    markers: true,
+                  },
+                ]
+              : [{ x: [0, 10], y: [0, 0], colour: t.grid }],
+          ),
+        ],
+        {
+          figure: fig,
+          legend: Boolean(shot),
+          x: { label: 'adaptation steps on 10 points', limits: [0, 10] },
+          y: { label: 'query MSE (20 new tasks)', limits: [0, 6] },
+        },
+      ),
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- ks is a constant
+    [shot, t],
+  )
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="MAML: an initialisation built for fine-tuning"
       purpose="MAML trains the starting weights so that one gradient step on a handful of points of a new task already fits it; a network pretrained on all tasks at once learns their average instead, and a few steps from there barely help."
-      state={state}
-      defaultSize="L"
+      playback={playback}
       controls={
-        <>
-          <TrainControls
-            run={trained as never}
-            progress={run ? run.done / run.steps : 0}
-            progressText={run ? `${run.done} / ${run.steps} meta-updates` : ''}
-          />
-          <ControlRow label="2 · checkpoints">
-            <Player
-              className="col-span-full"
-              value={index}
-              onChange={pick}
-              count={Math.max(1, shots.length)}
-              label="checkpoint"
-              format={(i) => `update ${shots[i]?.step ?? 0}`}
+        <div className="flex w-full flex-col gap-3">
+          <ControlPanel title="1 · meta-learning" columns={4}>
+            <Select label="variant" value={values.order} options={ORDERS} onChange={(v) => set({ order: v })} />
+            <NumberField
+              label="inner step size α"
+              value={values.innerRate}
+              onChange={(v) => set({ innerRate: v })}
+              min={0.0001}
+              max={1}
+              step={0.0001}
+              ladder={[0.001, 0.01, 0.05]}
             />
-          </ControlRow>
-        </>
+            <NumberField
+              label="meta-updates"
+              value={values.steps}
+              onChange={(v) => set({ steps: v })}
+              min={1}
+              max={20000}
+              step={1}
+              integer
+              ladder={[500, 2000, 5000]}
+            />
+            <NumberField
+              label="seed"
+              value={values.seed}
+              onChange={(v) => set({ seed: v })}
+              min={0}
+              max={9999}
+              step={1}
+              integer
+            />
+          </ControlPanel>
+          <TrainBar
+            run={trained}
+            status={
+              trained.running
+                ? `${Math.round(trained.progress * values.steps)} / ${values.steps} meta-updates`
+                : run
+                  ? `${run.steps} meta-updates trained`
+                  : 'press Train to start'
+            }
+          />
+          <Player controller={playback} stamp={(i) => `update ${shots[Math.min(i, shots.length - 1)]?.step ?? 0}`} />
+        </div>
       }
-      readouts={
-        <>
-          <Readout label="meta-update" value={shot ? shot.step : '—'} />
-          <Readout
-            label="MAML MSE after 1 / 10 steps"
-            value={shot ? `${fmt(shot.mamlCurve[1])} / ${fmt(shot.mamlCurve[10])}` : '—'}
-          />
-          <Readout
-            label="pretrained after 1 / 10"
-            value={shot ? `${fmt(shot.pretrainedCurve[1])} / ${fmt(shot.pretrainedCurve[10])}` : '—'}
-          />
-          <Readout
-            label="test task"
-            value={run ? `A = ${fmt(run.testTask.amplitude, 2)}, φ = ${fmt(run.testTask.phase, 2)}` : '—'}
-          />
-        </>
-      }
-      caption="aifn mamlRun: a 1 → 40 → 40 → 1 ReLU network (inputs scaled to [−1, 1]); each meta-update draws 8 tasks y = A sin(x − φ), A ∈ [0.1, 5], φ ∈ [0, π], with 10 support and 10 query points, adapts by one inner step and updates the initialisation by Adam on the query loss (through the inner gradient for second order). The baseline is pretrained by Adam on the same points as one regression. Left: an unseen task (dashed), its 10 support points, and the fits from MAML's initialisation after 0, 1 and 10 steps of size α (slot 0, darkening), and the pretrained network's after 10 (slot 1). Right: query MSE on 20 unseen tasks against adaptation steps."
+      readouts={[
+        { label: 'meta-update', value: shot ? String(shot.step) : '—' },
+        {
+          label: 'MAML MSE after 1 / 10 steps',
+          value: shot ? `${fmt(shot.mamlCurve[1])} / ${fmt(shot.mamlCurve[10])}` : '—',
+        },
+        {
+          label: 'pretrained after 1 / 10',
+          value: shot ? `${fmt(shot.pretrainedCurve[1])} / ${fmt(shot.pretrainedCurve[10])}` : '—',
+        },
+        {
+          label: 'test task',
+          value: run ? `A = ${fmt(run.testTask.amplitude, 2)}, φ = ${fmt(run.testTask.phase, 2)}` : '—',
+        },
+      ]}
+      caption="A 1 → 40 → 40 → 1 ReLU network (inputs scaled to [−1, 1]); each meta-update draws 8 tasks y = A sin(x − φ), A ∈ [0.1, 5], φ ∈ [0, π], with 10 support and 10 query points, adapts by one inner step and updates the initialisation by Adam on the query loss (through the inner gradient for second order). The baseline is pretrained by Adam on the same points as one regression. Left: an unseen task (dashed), its 10 support points, and the fits from MAML's initialisation after 0, 1 and 10 steps of size α (blue, darkening), and the pretrained network's after 10 (orange). Right: query MSE on 20 unseen tasks against adaptation steps."
     >
-      <Plots cols={2}>
-        <Plot x={xAxis} y={yAxis} title={!trained.trained ? 'press Train to start' : 'an unseen task'}>
-          {run && <Curve name="truth" x={run.grid} y={run.truth} emphasis dashed />}
-          {run && (
-            <Points name="support" x={Array.from(run.support.x)} y={Array.from(run.support.y)} emphasis size={7} />
-          )}
-          {shot && <Curve name="MAML, 0 steps" slot={0} x={run!.grid} y={clip(shot.maml[0])} thin dashed />}
-          {shot && <Curve name="MAML, 1 step" slot={0} x={run!.grid} y={clip(shot.maml[1])} thin />}
-          {shot && <Curve name="MAML, 10 steps" slot={0} x={run!.grid} y={clip(shot.maml[2])} />}
-          {shot && <Curve name="pretrained, 10 steps" slot={1} x={run!.grid} y={clip(shot.pretrained[2])} />}
-        </Plot>
-        <Plot x={kAxis} y={mseAxis} title="few-shot adaptation">
-          {shot && (
-            <Curve name="MAML" slot={0} x={ks} y={Array.from(shot.mamlCurve, (v) => Math.min(6, v))} showPoints />
-          )}
-          {shot && (
-            <Curve
-              name="pretrained"
-              slot={1}
-              x={ks}
-              y={Array.from(shot.pretrainedCurve, (v) => Math.min(6, v))}
-              showPoints
-            />
-          )}
-        </Plot>
-      </Plots>
-    </Figure>
+      <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
+        <div>
+          <p className="text-center text-xs text-muted-foreground">{run ? 'an unseen task' : 'press Train to start'}</p>
+          <ResponsiveChart aspect={1.2} build={buildTask} />
+        </div>
+        <div>
+          <p className="text-center text-xs text-muted-foreground">few-shot adaptation</p>
+          <ResponsiveChart aspect={1.2} build={buildCurve} />
+        </div>
+      </div>
+    </FigureFrame>
   )
 }

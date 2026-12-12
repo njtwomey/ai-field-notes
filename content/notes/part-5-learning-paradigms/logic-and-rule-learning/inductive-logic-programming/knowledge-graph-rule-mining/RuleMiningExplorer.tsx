@@ -1,23 +1,10 @@
 import { useMemo, useState } from 'react'
-import {
-  cn,
-  Diagram,
-  Figure,
-  int,
-  Readout,
-  slider,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-  useFigureState,
-  type DiagramEdge,
-  type DiagramNode,
-  type DiagramSpec,
-} from 'aifn-render'
-import { mineClosedRules, predictLinks } from 'aifn-compute/logic/induction'
+import { FigureFrame, NumberField, useParams } from 'omai-render/react'
+import { Diagram } from '@/components/diagram/Diagram'
+import type { DiagramEdge, DiagramNode, DiagramSpec } from '@/components/diagram/types'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { cn } from '@/lib/utils'
+import { mineClosedRules, predictLinks } from '../_shared/rule-mining'
 import { PEOPLE_AND_PLACES } from './people-and-places'
 
 const POSITION: Record<string, { x: number; y: number }> = {
@@ -38,16 +25,11 @@ const POSITION: Record<string, { x: number; y: number }> = {
 }
 const PLACES = new Set(['paris', 'lyon', 'rome', 'milan', 'france', 'italy'])
 
-const schema = {
-  minSupport: int(2, { label: 'least support', min: 1, max: 6, suggestions: [1, 2, 3, 4] }),
-  minPca: slider(0, 1, 0.1, { label: 'least PCA confidence', step: 0.05 }),
-}
-
 const pct = (x: number) => x.toFixed(2)
 
 /** Closed rules mined from a small knowledge graph, their scores, and the facts they predict. */
 export function RuleMiningExplorer() {
-  const state = useFigureState(schema)
+  const { values: state, set } = useParams({ minSupport: 2, minPca: 0.1 })
   const rules = useMemo(
     () => mineClosedRules(PEOPLE_AND_PLACES, { minSupport: state.minSupport, minPcaConfidence: state.minPca }),
     [state.minSupport, state.minPca],
@@ -99,34 +81,47 @@ export function RuleMiningExplorer() {
   }, [rule])
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
+      exportFormats={[]}
       title="Mining rules from an incomplete knowledge graph"
-      state={state}
-      defaultSize="XL"
-      hoverReadout={false}
+      controls={
+        <>
+          <NumberField
+            label="least support"
+            value={state.minSupport}
+            onChange={(v) => set({ minSupport: v })}
+            min={1}
+            max={6}
+            step={1}
+            integer
+            ladder={[1, 2, 3, 4]}
+            slider={false}
+          />
+          <NumberField
+            label="least PCA confidence"
+            value={state.minPca}
+            onChange={(v) => set({ minPca: v })}
+            min={0}
+            max={1}
+            step={0.05}
+          />
+        </>
+      }
       readouts={
         rule
-          ? {
-              'selected rule': (
-                <>
-                  <Readout label="rule" value={rule.text} />
-                  <Readout label="support" value={`${rule.support} of ${rule.headSize} ${rule.head} facts`} />
-                  <Readout
-                    label="standard confidence"
-                    value={`${rule.support} / ${rule.bodySize} = ${pct(rule.confidence)}`}
-                  />
-                  <Readout
-                    label="PCA confidence"
-                    value={`${rule.support} / ${rule.pcaBodySize} = ${pct(rule.pcaConfidence)}`}
-                  />
-                </>
-              ),
-            }
-          : undefined
+          ? [
+              { label: 'rule', value: rule.text },
+              { label: 'support', value: `${rule.support} of ${rule.headSize} ${rule.head} facts` },
+              { label: 'standard confidence', value: `${rule.support} / ${rule.bodySize} = ${pct(rule.confidence)}` },
+              { label: 'PCA confidence', value: `${rule.support} / ${rule.pcaBodySize} = ${pct(rule.pcaConfidence)}` },
+            ]
+          : []
       }
       caption="The graph has 14 entities and 26 facts; people are rounded, places are shaded boxes. Fay has no home or citizenship, Gus no citizenship, and only Eli's side of their marriage is recorded. Set the least support and the least PCA confidence; every closed rule of up to two body atoms that passes is listed, best first. Click a rule: its supporting facts (body true and head a fact) are drawn in the third colour with their relation, and the facts it predicts (body true, head missing) as dashed curves in the second colour. Standard confidence counts every prediction as wrong; PCA confidence ignores predictions about a subject with no fact of the head relation at all, which are unknown. The predictions table scores each missing fact by its best rule."
     >
-      <div className="grid h-full gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+      <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
         <div className="min-h-80">
           <Diagram
             spec={spec}
@@ -186,6 +181,6 @@ export function RuleMiningExplorer() {
           )}
         </div>
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

@@ -1,5 +1,6 @@
-import { normal, stream, uniform } from 'aifn-compute/foundation/random'
-import { normalCdf } from 'aifn-compute/numerics/special'
+import { Generator, keyFromPath } from 'omai-engine/random'
+import { ndtr } from 'omai-engine/numerics/special'
+import { item } from 'omai-engine/tensor'
 /**
  * Gaussian-process ordinal regression with the Laplace approximation (Chu & Ghahramani 2005), for one input. The
  * likelihood of class y given the latent f is Φ((b_y − f)/σ) − Φ((b_{y−1} − f)/σ), with b_{−1} = −∞ and b_{K−1} = +∞.
@@ -29,7 +30,7 @@ function logLowerTail(z: number): number {
 function logInterval(lo: number, hi: number): number {
   if (hi <= 0) return logLowerTail(hi) + Math.log1p(-Math.exp(logLowerTail(lo) - logLowerTail(hi)))
   if (lo >= 0) return logLowerTail(-lo) + Math.log1p(-Math.exp(logLowerTail(-hi) - logLowerTail(-lo)))
-  return Math.log(normalCdf(hi) - normalCdf(lo))
+  return Math.log(item(ndtr(hi)) - item(ndtr(lo)))
 }
 
 /** Log-likelihood of one observation and its first two derivatives in f, all computed in log space. */
@@ -175,7 +176,7 @@ export function fitGpOrdinalWith<T>(
   const probs = (xs: T) => {
     const { mean, variance } = latent(xs)
     const scale = Math.sqrt(sigma * sigma + variance)
-    const cdf = [...b.map((t) => normalCdf((t - mean) / scale)), 1]
+    const cdf = [...b.map((t) => item(ndtr((t - mean) / scale))), 1]
     return cdf.map((c, k) => c - (k > 0 ? cdf[k - 1] : 0))
   }
   return { a, mode: f, logEvidence, latent, probs }
@@ -183,9 +184,9 @@ export function fitGpOrdinalWith<T>(
 
 /** 30 inputs on [−3, 3] with a smooth latent function, Gaussian noise of 0.3, and true thresholds (−1, 0, 1). */
 export function gpOrdinalData(seed = 3) {
-  const r = stream(seed)
-  const x = Array.from({ length: 30 }, () => -3 + 6 * uniform(r)).sort((p, q) => p - q)
+  const r = new Generator(keyFromPath(0, seed))
+  const x = Array.from({ length: 30 }, () => -3 + 6 * item(r.uniform([]))).sort((p, q) => p - q)
   const truth = (v: number) => 1.4 * Math.sin(1.2 * v) + 0.3 * v
-  const y = x.map((v) => [-1, 0, 1].filter((t) => t < truth(v) + 0.3 * normal(r)).length)
+  const y = x.map((v) => [-1, 0, 1].filter((t) => t < truth(v) + 0.3 * item(r.normal([]))).length)
   return { x, y, truth }
 }

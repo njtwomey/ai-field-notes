@@ -1,5 +1,6 @@
-import { Diagram, Figure } from 'aifn-render'
-import type { DiagramSpec } from 'aifn-render'
+import { FigureFrame } from 'omai-render/react'
+import { Diagram } from '@/components/diagram/Diagram'
+import type { DiagramSpec } from '@/components/diagram/types'
 
 const field = (i: number) => ({
   id: `f${i}`,
@@ -61,7 +62,10 @@ const spec: DiagramSpec = {
 /** DeepFM: one embedding table feeding both an FM component and a deep network. */
 export function DeepFmDiagram() {
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
+      exportFormats={[]}
       title="DeepFM"
       caption="Each field's one-hot value is looked up in one embedding table. The FM component uses the embeddings for its first- and second-order terms; the deep component concatenates the same embeddings and passes them through hidden layers for higher-order interactions. The two outputs are summed before the sigmoid."
     >
@@ -69,6 +73,6 @@ export function DeepFmDiagram() {
         spec={spec}
         ariaLabel="DeepFM: fields to shared embeddings, feeding an FM layer and an MLP whose outputs are summed into a sigmoid"
       />
-    </Figure>
+    </FigureFrame>
   )
 }

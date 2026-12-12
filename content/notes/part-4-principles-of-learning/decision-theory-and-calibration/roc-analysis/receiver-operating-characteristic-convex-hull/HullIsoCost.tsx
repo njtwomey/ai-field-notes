@@ -1,19 +1,22 @@
-import { useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  Curve,
-  Figure,
-  float,
-  formatNumber,
-  Handle,
-  Plot,
-  Points,
-  Readout,
-  slider,
-  useAxis,
-  useFigureState,
-  type Vec2,
-} from 'aifn-render'
+  chain,
+  DraggablePoints,
+  FigureFrame,
+  inBox,
+  NumberField,
+  onGrid,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
 import { expectedCost, lineInSquare, rocExample } from '../../_shared/rocExample'
+import type { Point } from '../../_shared/calibration'
+
+const HANDLE = chain(onGrid(0.005, 0.005), inBox([0, 1], [0, 1]))
 
 /**
  * ROC space with an empirical ROC curve, its convex hull, and an iso-cost line whose slope is
@@ -21,12 +24,7 @@ import { expectedCost, lineInSquare, rocExample } from '../../_shared/rocExample
  * touches the hull at the vertex with the least expected cost.
  */
 export function HullIsoCost() {
-  const state = useFigureState({
-    pi: slider(0.05, 0.95, 0.3, { step: 0.01, label: 'prevalence π' }),
-    logRatio: float(1, { min: -4, max: 4, step: 0.1, label: 'log₂(c_FN / c_FP)' }),
-    at: slider(0, 1, 0.5, { step: 0.005, onChart: true }),
-    atY: slider(0, 1, 0.5, { step: 0.005, onChart: true }),
-  })
+  const { values: state, set } = useParams({ pi: 0.3, logRatio: 1, at: 0.5, atY: 0.5 })
 
   const data = useMemo(() => rocExample(), [])
   const cfp = 1
@@ -41,44 +39,109 @@ export function HullIsoCost() {
     return data.hull[k]
   }, [data, state.pi, cfn])
 
-  const point: Vec2 = [state.at, state.atY]
+  const point: Point = [state.at, state.atY]
   const dragged = lineInSquare(point, m)
   const optimal = lineInSquare(best, m)
 
-  const xAxis = useAxis({ label: 'false-positive rate', range: [0, 1] })
-  const yAxis = useAxis({ label: 'true-positive rate', range: [0, 1], equal: xAxis })
-  return (
-    <Figure
-      title="Iso-cost lines touch the ROC convex hull"
-      state={state}
-      caption="The stepped line is the empirical ROC curve of 25 positives and 25 negatives; the dashed polygon is its convex hull. Every point on a straight line of slope m = (1 − π)·c_FP / (π·c_FN) has the same expected cost. Drag the handle to slide your iso-cost line; costs fall towards the top left. The lowest-cost line that still touches an achievable point meets the hull at a vertex (ringed). Change the prevalence π or the cost ratio and the slope, and the optimal vertex, change."
+  const t = useTokens()
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'chance', x: [0, 1], y: [0, 1], colour: t.muted, width: 1, opacity: 0.7, dash: 'dashed' },
+            {
+              name: 'ROC curve',
+              x: data.curve.map((p) => p[0]),
+              y: data.curve.map((p) => p[1]),
+              colour: t.tab0,
+              width: 2,
+            },
+            {
+              name: 'convex hull',
+              x: data.hull.map((p) => p[0]),
+              y: data.hull.map((p) => p[1]),
+              colour: t.tab1,
+              width: 2,
+              dash: 'dashed',
+            },
+            { name: 'your iso-cost line', x: dragged.x, y: dragged.y, colour: t.tab2, width: 2 },
+            { name: 'optimal iso-cost line', x: optimal.x, y: optimal.y, colour: t.fg, width: 2 },
+          ]),
+          points([
+            { name: 'optimal vertex', x: [best[0]], y: [best[1]], colour: t.fg },
+            {
+              x: [state.at],
+              y: [state.atY],
+              symbol: 'none',
+              labels: ['iso-cost line'],
+              labelOffset: [6, -12],
+              labelColour: t.fg,
+            },
+          ]),
+        ],
+        {
+          figure: fig,
+          aspect: 'equal',
+          x: { label: 'false-positive rate', limits: [0, 1] },
+          y: { label: 'true-positive rate', limits: [0, 1] },
+        },
+      ),
+    [data, dragged, optimal, best, state.at, state.atY, t],
+  )
 
-      readouts={
+  return (
+    <FigureFrame
+      width="fill"
+      height="auto"
+      title="Iso-cost lines touch the ROC convex hull"
+      caption="The stepped line is the empirical ROC curve of 25 positives and 25 negatives; the dashed polygon is its convex hull. Every point on a straight line of slope m = (1 − π)·c_FP / (π·c_FN) has the same expected cost. Drag the handle to slide your iso-cost line; costs fall towards the top left. The lowest-cost line that still touches an achievable point meets the hull at a vertex (ringed). Change the prevalence π or the cost ratio and the slope, and the optimal vertex, change."
+      controls={
         <>
-          <Readout label="slope m" value={formatNumber(m)} />
-          <Readout label="cost on your line" value={formatNumber(expectedCost(point, state.pi, cfp, cfn))} />
-          <Readout label="optimal vertex (FPR, TPR)" value={`(${formatNumber(best[0])}, ${formatNumber(best[1])})`} />
-          <Readout label="least cost" value={formatNumber(expectedCost(best, state.pi, cfp, cfn))} />
+          <NumberField
+            label="prevalence π"
+            value={state.pi}
+            onChange={(v) => set({ pi: v })}
+            min={0.05}
+            max={0.95}
+            step={0.01}
+          />
+          <NumberField
+            label="log₂(c_FN / c_FP)"
+            value={state.logRatio}
+            onChange={(v) => set({ logRatio: v })}
+            min={-4}
+            max={4}
+            step={0.1}
+            slider={false}
+          />
         </>
       }
+      readouts={[
+        { label: 'slope m', value: formatNumber(m) },
+        { label: 'cost on your line', value: formatNumber(expectedCost(point, state.pi, cfp, cfn)) },
+        { label: 'optimal vertex (FPR, TPR)', value: `(${formatNumber(best[0])}, ${formatNumber(best[1])})` },
+        { label: 'least cost', value: formatNumber(expectedCost(best, state.pi, cfp, cfn)) },
+      ]}
     >
-      <Plot x={xAxis} y={yAxis}>
-        <Curve name="chance" x={[0, 1]} y={[0, 1]} dashed muted />
-        <Curve name="ROC curve" x={data.curve.map((p) => p[0])} y={data.curve.map((p) => p[1])} slot={0} />
-        <Curve name="convex hull" x={data.hull.map((p) => p[0])} y={data.hull.map((p) => p[1])} slot={1} dashed />
-        <Curve name="your iso-cost line" x={dragged.x} y={dragged.y} slot={2} />
-        <Curve name="optimal iso-cost line" x={optimal.x} y={optimal.y} emphasis />
-        <Points name="optimal vertex" x={[best[0]]} y={[best[1]]} emphasis />
-        <Handle
-          kind="point"
-          at={point}
-          label="iso-cost line"
-          onDrag={([x, y]) => {
-            state.set('at', x)
-            state.set('atY', y)
-          }}
+      <div className="mx-auto w-full max-w-md">
+        <ResponsiveChart
+          square
+          build={build}
+          overlay={
+            <DraggablePoints
+              points={[point]}
+              constrain={HANDLE}
+              colour={t.fg}
+              labels={['iso-cost line']}
+              onChange={(pts) => {
+                const p = pts[0]
+                if (p) set({ at: p[0], atY: p[1] })
+              }}
+            />
+          }
         />
-      </Plot>
-    </Figure>
+      </div>
+    </FigureFrame>
   )
 }

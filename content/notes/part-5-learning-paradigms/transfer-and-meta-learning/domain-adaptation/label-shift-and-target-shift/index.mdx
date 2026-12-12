@@ -1,15 +1,17 @@
 ---
 title: Label shift and target shift in domain adaptation
 kind: concept
-summary: 'Label shift changes the class proportions $p(y)$ between source and target while $p(\xvec \mid y)$ is fixed. The target proportions are identified from unlabelled target inputs by matching mean embeddings; weights $p_T(y)/p_S(y)$ then correct training. Conditional shift also moves $p(\xvec \mid y)$.'
-tags: [transfer-learning, domain-adaptation, dataset-shift, kernel-methods]
-aliases: [generalised target shift, conditional shift, anticausal domain adaptation, label-shift importance weighting]
+summary: 'Label shift changes the class proportions $p(y)$ between source and target and keeps $p(\xvec \mid y)$. Unlabelled target inputs identify the new proportions, by inverting a classifier''s confusion matrix or by EM on its calibrated probabilities; the weights $p_T(y)/p_S(y)$ correct the model.'
+tags: [transfer-learning, domain-adaptation, dataset-shift, kernel-methods, calibration, worked-example]
+aliases: [label shift, target shift, generalised target shift, generalized label shift, conditional shift, anticausal domain adaptation, label-shift importance weighting, maximum likelihood label shift, MLLS, RLLS]
 requires: [dataset-shift, importance-weighting-for-covariate-shift]
-related: [prior-shift-correction, feature-alignment-methods, domain-adversarial-training, negative-transfer, bayes-theorem]
-references: [zhang2013target, lipton2018, saerens2002, garg2020, alexandari2020, zhao2019invariant, gretton2012]
+related: [prior-shift-correction, feature-alignment-methods, domain-adversarial-training, negative-transfer, bayes-theorem, classifier-calibration, temperature-scaling, open-set-and-partial-domain-adaptation, comparing-domain-adaptation-methods]
+references: [zhang2013target, lipton2018, saerens2002, garg2020, alexandari2020, azizzadenesheli2019, tachetdescombes2020, zhao2019invariant, gretton2012, guo2017]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-12
 ---
+
+import { LabelShiftEstimates } from './LabelShiftEstimates'
 
 <Definition>
 **Label shift**, also called **target shift**, is the case in which the source and target share the class-conditional
@@ -27,98 +29,238 @@ changes between hospitals, seasons and populations. <NoteLink to="dataset-shift"
 natural shift in the other direction, when the input causes the label. The two assumptions are incompatible in general:
 if $p(y)$ changes and $p(\xvec \mid y)$ does not, then $p(\xvec)$ and $p(y \mid \xvec)$ both change.
 
+A source classifier carries the source proportions into every prediction. Its posterior $p_S(y \mid \xvec)$ is
+proportional to $p(\xvec \mid y)\, p_S(y)$, so on an ambiguous input it leans towards the classes that were common in
+the source. Counting its predicted labels on the target, the estimate called **classify and count**, is biased for the
+same reason: errors flow from the large target classes into the small ones, and the counts are pulled towards the
+classifier's own error pattern. Every method below removes that bias by modelling how the classifier errs.
+
 The single-classifier view of the problem, correcting the posterior of an already trained model at deployment, is in
 <NoteLink to="prior-shift-correction" />. This note takes the domain-adaptation view: identify the shift from
-unlabelled target data, and train for the target.
+unlabelled target data, compare the estimators, and train for the target.
 
 ## The reweighted risk
 
-With $w(y) = p_T(y) / p_S(y)$ and $p(\xvec \mid y)$ shared, the target risk is a reweighted source risk:
+Let $\ell(h(\xvec), y)$ be the loss of a hypothesis $h$ on the example $(\xvec, y)$, and let
+$w(y) = p_T(y) / p_S(y)$ be the **class weight** of label $y$. With $p(\xvec \mid y)$ shared, the target risk is a
+reweighted source risk:
+
 $$
-R_T(h) = \sum_y p_T(y) \int p(\xvec \mid y)\, \ell(h(\xvec), y)\, d\xvec = \sum_y p_S(y)\, w(y) \int p(\xvec \mid y)\,
-\ell(h(\xvec), y)\, d\xvec = \expect_S\brack{w(y)\, \ell(h(\xvec), y)} .
+\begin{aligned}
+R_T(h) &= \sum_y p_T(y) \int p(\xvec \mid y)\, \ell(h(\xvec), y)\, d\xvec \\
+&= \sum_y p_S(y)\, w(y) \int p(\xvec \mid y)\, \ell(h(\xvec), y)\, d\xvec = \expect_S\brack{w(y)\, \ell(h(\xvec), y)} .
+\end{aligned}
 $$
+
 This is importance weighting with weights on labels instead of inputs. There are only $K$ weights for $K$ classes, so
 their variance is small unless a class is rare in the source and common in the target.
+
+The same weights correct a trained model without retraining. By <NoteLink to="bayes-theorem" /> in each domain, the
+target posterior is the source posterior times the class weight, renormalised over classes:
+
+$$
+p_T(y \mid \xvec) = \frac{w(y)\, p_S(y \mid \xvec)}{\sum_{k} w(k)\, p_S(k \mid \xvec)} .
+$$
+
+The correction is exact when $p_S(y \mid \xvec)$ is calibrated for the source.
 
 ## Identifying the target proportions
 
 The target labels are unobserved, so $w$ must be estimated from target inputs. The key identity is that the target
 input distribution is a mixture of the shared class conditionals with the target proportions:
+
 $$
 p_T(\xvec) = \sum_{k=1}^{K} p(\xvec \mid y = k)\, p_T(y = k) .
 $$
+
 Apply any feature map $\phivec$ and take <NoteLink to="expectation">expectations</NoteLink>. With
 $\muvec_k = \expect\brack{\phivec(\xvec) \mid y = k}$ the class-conditional mean feature, which the labelled source
 estimates,
+
 $$
 \expect_T\brack{\phivec(\xvec)} = \sum_{k} \muvec_k\, p_T(y = k) = \sum_k \muvec_k\, p_S(y = k)\, w_k .
 $$
+
 This is a linear system in the $K$ unknowns $w_k$. The target mean on the left is estimated from unlabelled target
 inputs. The proportions are **identified** when the $K$ vectors $\muvec_k$ are linearly independent, so that different
 mixtures give different means.
 
-Two choices of $\phivec$ give the two standard estimators.
+### Black-box shift estimation
 
-- **Black-box shift estimation** takes $\phivec(\xvec)$ to be the one-hot vector of a fixed classifier's predicted
-  label. Then $\expect_T[\phivec]$ is the vector $\qvec$ of predicted-label frequencies on the target, and
-  $\muvec_k\, p_S(y = k)$ is column $k$ of the joint <NoteLink to="confusion-matrix">confusion matrix</NoteLink>
-  $\Cmat_{jk} = p_S(\hat y = j, y = k)$, estimated on held-out source data. The system becomes $\qvec = \Cmat \wvec$,
-  solved as $\hat\wvec = \hat\Cmat^{-1} \hat\qvec$ <Cite id="lipton2018" />. The classifier need not be accurate or
-  calibrated; its confusion matrix must be invertible. The derivation of the estimator and a worked example are in
-  <NoteLink to="prior-shift-correction" />.
-- **Kernel mean matching of labels** takes $\phivec$ to be the feature map of a characteristic kernel. For discrete
-  labels, the method of Zhang et al. chooses $\betavec \ge \zeros$ to minimise $\norm{\sum_k \beta_k\, \hat p_S(y = k)\, \hat\muvec_k -
-  \hat\muvec_T}^2$ in the <Gloss name="rkhs">reproducing-kernel Hilbert space</Gloss>, subject to
-  $\sum_k \beta_k \hat p_S(y = k) = 1$ <Cite
-  id="zhang2013target" />; they state it for general labels with a conditional embedding operator. This is the label
-  analogue of kernel mean matching for covariate shift (see <NoteLink
-  to="importance-weighting-for-covariate-shift" />), a quadratic programme in $K$ variables, and it uses the
-  <Gloss name="mmd">maximum mean discrepancy</Gloss> of <Cite id="gretton2012" />.
+<Gloss name="bbse">Black-box shift estimation</Gloss> takes $\phivec(\xvec)$ to be the one-hot vector of a fixed
+classifier's predicted label $\hat y$ <Cite id="lipton2018" />. Then $\expect_T[\phivec]$ is the vector $\qvec$ of
+predicted-label frequencies on the target, $q_j = p_T(\hat y = j)$, and $\muvec_k\, p_S(y = k)$ is column $k$ of the
+joint <NoteLink to="confusion-matrix">confusion matrix</NoteLink> $\Cmat$, with entries
+$C_{jk} = p_S(\hat y = j, y = k)$. The system becomes
 
-A third estimator maximises the likelihood of the target inputs under the mixture, by the
-<NoteLink to="expectation-maximisation">EM algorithm</NoteLink> of Saerens et al. <Cite id="saerens2002" />. Garg et al.
-show that black-box shift estimation is roughly maximum likelihood with a particular coarse calibration of the
-classifier, that maximum likelihood is consistent when the classifier is calibrated and the confusion matrix is
-invertible, and that black-box shift estimation loses efficiency because of its coarse calibration
-<Cite id="garg2020" />. Alexandari et al. found that maximum likelihood after bias-corrected calibration matched or beat
-black-box shift estimation <Cite id="alexandari2020" />.
+$$
+\qvec = \Cmat \wvec, \qquad \hat\wvec = \hat\Cmat^{-1} \hat\qvec,
+$$
 
-Once $\hat w$ is available there are two uses. Retrain with the weighted risk above, or keep the source classifier
-and multiply its predicted class probabilities by $\hat w_k$ and renormalise, which is <NoteLink to="bayes-theorem" />
-applied with the new prior.
+with $\hat\Cmat$ counted on held-out labelled source data and $\hat\qvec$ on unlabelled target data. The estimated
+target proportions are $\hat p_T(y = k) = \hat w_k\, \hat p_S(y = k)$. They sum to one automatically, because the
+columns of $\Cmat$ sum to the source proportions. The classifier need not be accurate or calibrated; its confusion
+matrix must be invertible. Lipton et al. bound the squared error ${\norm{\hat\wvec - \wvec}}^2$ by a constant times
+$1/\sigma_{\min}^2$, with $\sigma_{\min}$ the smallest eigenvalue of $\Cmat$, times
+${\norm{\wvec}}^2 \log n / n + K \log m / m$ for $n$ source and $m$ target examples <Cite id="lipton2018" />. A perfect
+classifier has $\sigma_{\min} = \min_k p_S(y = k)$; a classifier that cannot tell two classes apart has
+$\sigma_{\min} = 0$, and the estimate fails. **Soft BBSE** replaces the one-hot vector with the predicted probability
+vector, which uses more of the classifier's output and keeps the same identity.
+
+### Maximum likelihood by EM
+
+A second estimator maximises the likelihood of the target inputs under the mixture. Only the mixture weights are
+unknown, and a calibrated source classifier supplies everything else. The <Gloss name="em-algorithm" /> algorithm of
+Saerens et al. alternates two steps <Cite id="saerens2002" />. The E-step adjusts every target posterior to the current
+estimate $\hat\pi$ of the target proportions with the corrected posterior above, using $w(k) = \hat\pi_k / p_S(y = k)$.
+The M-step sets $\hat\pi_k$ to the mean adjusted posterior of class $k$ over the target sample. The iteration starts
+from the source proportions and never decreases the likelihood. Its derivation and a two-class worked example are in
+<NoteLink to="prior-shift-correction" />. The method is also called **maximum likelihood label shift** (MLLS).
+
+Garg et al. show that BBSE is maximum likelihood with a particular coarse calibration of the classifier, that maximum
+likelihood is consistent when the classifier is calibrated and the confusion matrix is invertible, and that BBSE loses
+efficiency because of its coarse calibration <Cite id="garg2020" />. Alexandari et al. found that maximum likelihood
+after bias-corrected calibration, <NoteLink to="temperature-scaling">temperature scaling</NoteLink> with one added bias
+per class fitted on held-out source data, matched or beat BBSE <Cite id="alexandari2020" />. EM depends on that
+calibration. An underconfident classifier, whose posteriors are too flat, makes the data look less informative about the
+class than they are, and EM explains the target sample by pushing the proportions towards the corners of the simplex.
+
+### Kernel mean matching and regularised estimates
+
+**Kernel mean matching of labels** takes $\phivec$ to be the feature map of a characteristic kernel. For discrete
+labels, the method of Zhang et al. chooses $\betavec \ge \zeros$ to minimise
+${\norm{\sum_k \beta_k\, \hat p_S(y = k)\, \hat\muvec_k - \hat\muvec_T}}^2$ in the
+<Gloss name="rkhs">reproducing-kernel Hilbert space</Gloss>, subject to $\sum_k \beta_k \hat p_S(y = k) = 1$
+<Cite id="zhang2013target" />. They state it for general labels with a conditional embedding operator. This is the
+label analogue of kernel mean matching for covariate shift (see
+<NoteLink to="importance-weighting-for-covariate-shift" />), a quadratic programme in $K$ variables, and it uses the
+<Gloss name="mmd">maximum mean discrepancy</Gloss> of <Cite id="gretton2012" />.
+
+With a small target sample, $\hat\qvec$ is noisy and $\hat\Cmat^{-1}\hat\qvec$ can be far from the truth. Regularised
+learning under label shift (RLLS) estimates the change $\wvec - \ones$ with a penalty on its size and shrinks the
+weights towards one, the no-shift value, in proportion to the uncertainty in the estimate
+<Cite id="azizzadenesheli2019" />.
+
+## Worked example
+
+Three classes have source proportions $p_S = (0.5, 0.3, 0.2)$. A classifier's conditional confusion rates
+$p(\hat y = j \mid y = k)$, estimated on held-out source data, are:
+
+| | $y = 1$ | $y = 2$ | $y = 3$ |
+| --- | --- | --- | --- |
+| $\hat y = 1$ | 0.80 | 0.10 | 0.05 |
+| $\hat y = 2$ | 0.15 | 0.70 | 0.15 |
+| $\hat y = 3$ | 0.05 | 0.20 | 0.80 |
+
+**Step 1: the joint confusion matrix.** Multiplying column $k$ by $p_S(y = k)$ gives
+$C_{jk} = p(\hat y = j \mid y = k)\, p_S(y = k)$:
+
+$$
+\Cmat = \begin{pmatrix} 0.400 & 0.030 & 0.010 \\ 0.075 & 0.210 & 0.030 \\ 0.025 & 0.060 & 0.160 \end{pmatrix} .
+$$
+
+Each column sums to its source proportion: $0.5$, $0.3$ and $0.2$. The condition number of $\Cmat$ is $3.1$.
+
+**Step 2: the target predictions.** The true target proportions are $p_T = (0.2, 0.3, 0.5)$, unknown to the method. On a
+large target sample the classifier predicts the three labels with frequencies $\qvec = (0.215, 0.315, 0.470)$. Classify
+and count reports these frequencies as the proportions. It overstates classes 1 and 2 by $0.015$ each and understates
+class 3 by $0.030$, because class 3 is now the largest class and its errors outnumber the errors flowing into it.
+
+**Step 3: solve.** The solution of $\Cmat \wvec = \qvec$ is $\wvec = (0.4, 1.0, 2.5)$. The first row checks it:
+$0.400 \cdot 0.4 + 0.030 \cdot 1.0 + 0.010 \cdot 2.5 = 0.160 + 0.030 + 0.025 = 0.215$. The estimated target
+proportions are $w_k\, p_S(y = k) = (0.2, 0.3, 0.5)$, the truth.
+
+**Step 4: sampling noise.** A target sample of 200 inputs gives frequencies $\hat\qvec = (0.23, 0.31, 0.46)$ instead,
+each off by at most $0.015$. Solving again gives $\hat\wvec = (0.441, 0.970, 2.442)$ and proportions
+$(0.221, 0.291, 0.488)$, each off by at most $0.021$. The condition number bounds how much the inversion amplifies the
+relative error of $\hat\qvec$; a classifier that confuses two classes more raises it.
+
+**Step 5: correct a prediction.** A target input has source posterior $(0.6, 0.3, 0.1)$, so the source classifier
+predicts class 1. Multiplying by $\wvec$ gives $(0.24, 0.30, 0.25)$, which sums to $0.79$. Renormalising gives the
+target posterior $(0.304, 0.380, 0.316)$, and the prediction changes to class 2.
+
+## Comparing the estimators
+
+<LabelShiftEstimates />
+
+The figure trains a <NoteLink to="multinomial-logistic-regression">multinomial logistic regression</NoteLink> on three
+Gaussian classes with equal source shares and estimates the target shares three ways. At the defaults (means 2 standard
+deviations apart, target shares $0.7$, $0.2$ and $0.1$, 1000 source rows in each split), classify and count keeps an
+error of about $0.14$ at every target size, measured as the total-variation distance (half the sum of the absolute
+differences between estimated and true shares): its bias does not shrink with more data. BBSE and EM fall as the target
+sample grows and level off near $0.02$ to $0.03$. The floor comes from the source: the confusion matrix and the
+classifier are estimated once, and their errors do not average out over target samples.
+
+Raising the temperature to $2.5$ flattens the probabilities without changing a single predicted label. BBSE is
+unchanged, while EM's error rises to about $0.24$, with the estimate driven towards class 1 alone. Recalibrating on the
+source validation split recovers a temperature near 1 and EM's accuracy. Moving class 1 towards class 2 by one standard
+deviation breaks the assumption: all three estimates then miss by between about $0.36$ and $0.41$, and the estimates
+themselves give no warning that the assumption failed.
+
+## Detecting label shift
+
+The same statistics give a test. Under label shift with an invertible confusion matrix, the target proportions equal the
+source proportions exactly when the distribution of predicted labels is the same in both domains
+<Cite id="lipton2018" />. A <NoteLink to="two-sample-testing">two-sample test</NoteLink> between the predicted labels on
+held-out source data and on target data therefore detects label shift; Lipton et al. call it
+<NoteLink to="drift-detection">black-box shift detection</NoteLink>. A rejection says that something changed. It does
+not say that the change is a label shift.
 
 ## Conditional and generalised target shift
 
 If the class conditionals also change, the mixture identity fails and the problem is not identifiable without further
-assumptions. Zhang et al. assume the change in each class conditional is a **location–scale** transformation, $\xvec
-\mapsto \Wmat_k \xvec + \bvec_k$ for class $k$, and estimate the transformation together with the proportions by kernel
-mean matching; they call this **generalised target shift** <Cite id="zhang2013target" />. More flexible assumptions,
-such as matching features learnt by a network, lose identifiability: many combinations of new proportions and new
-conditionals explain the same target inputs.
+assumptions. Zhang et al. assume the change in each class conditional is a **location–scale** transformation,
+$\xvec \mapsto \Wmat_k \xvec + \bvec_k$ for class $k$, and estimate the transformation together with the proportions
+by kernel mean matching; they call this **generalised target shift** <Cite id="zhang2013target" />. More flexible
+assumptions, such as matching features learnt by a network, lose identifiability: many combinations of new proportions
+and new conditionals explain the same target inputs.
+
+**Generalised label shift** moves the assumption from inputs to a learnt representation $\zvec = g(\xvec)$: the class
+conditionals of $\zvec$ agree, $p_S(\zvec \mid y) = p_T(\zvec \mid y)$, while the class proportions may differ
+<Cite id="tachetdescombes2020" />. Under this assumption the <NoteLink to="class-weights">class weights</NoteLink> are
+estimated on the representation as above, and the source features are reweighted by them before alignment.
 
 ## Interaction with feature alignment
 
-Methods that align the marginal feature distributions, such as <NoteLink to="domain-adversarial-training" />, assume the
-aligned domains should look alike. Under label shift they should not: the target inputs are a differently weighted
+Methods that align the marginal feature distributions, such as <NoteLink to="domain-adversarial-training" />, assume
+the aligned domains should look alike. Under label shift they should not: the target inputs are a differently weighted
 mixture of the same classes, so their marginal distribution legitimately differs. Forcing it to match the source moves
 target inputs of the more common target class onto source regions of other classes. Zhao et al. prove that when the
 label distributions differ, invariant representations increase the combined source and target error by an amount that
-grows with the difference between label distributions <Cite id="zhao2019invariant" />. Weighting the source by $\hat
-w(y)$ before aligning removes this conflict.
+grows with the difference between label distributions <Cite id="zhao2019invariant" />. Weighting the source by
+$\hat w(y)$ before aligning removes this conflict. Tachet des Combes et al. build the weight estimate into adversarial
+and conditional alignment methods, and report the largest gains when the label distributions differ most
+<Cite id="tachetdescombes2020" />. The partial setting, in which some source classes are absent from the target, is
+the extreme case with $w_k = 0$; see <NoteLink to="open-set-and-partial-domain-adaptation" />.
+
+## In practice
+
+The usual recipe has four steps. Train the classifier on one source split. Calibrate it on a second, held-out split
+with temperature scaling or its bias-corrected variant <Cite id="guo2017" /> <Cite id="alexandari2020" />. Estimate
+the target proportions by EM on the calibrated target probabilities, and compute BBSE on the same split as a check
+that needs no calibration. Then either renormalise the posteriors with $\hat w$ or retrain with the weighted risk,
+clipping $\hat w$ to non-negative values first. A large gap between the EM and BBSE estimates points to miscalibration
+or to a shift that is not a label shift.
 
 ## Assumptions
 
 - The class conditionals are shared, or change only in the assumed parametric way.
 - Every class present in the target is present in the source.
-- The features used for matching separate the classes, so that the linear system is <NoteLink to="condition-number">well
-  conditioned</NoteLink>.
+- The features used for matching separate the classes, so that the linear system is
+  <NoteLink to="condition-number">well conditioned</NoteLink>.
+- For EM, the classifier's probabilities are calibrated on source data.
 
 ## Pitfalls
 
 - **Treating label shift as covariate shift.** Input-space importance weights assume $p(y \mid \xvec)$ is fixed, which
   label shift violates.
+- **Classify and count.** The predicted-label frequencies are biased towards the classifier's error pattern, and the
+  bias does not shrink with more target data.
 - **Ill-conditioned systems.** With a weak classifier or many similar classes, $\hat\Cmat$ is close to singular and the
-  estimated weights are noisy or negative. Clip to non-negative values and renormalise.
+  estimated weights are noisy or negative. Clip to non-negative values and renormalise, or regularise towards no shift.
+- **Miscalibrated probabilities in EM.** Overconfident probabilities bias the EM estimate; underconfident ones can drive
+  it to a corner of the simplex. Recalibrate on held-out source data first.
 - **Rare source classes.** A class with few source examples has a poorly estimated conditional mean and, if common in
   the target, a large weight.
+- **Undetected conditional shift.** When $p(\xvec \mid y)$ also changes, every estimator returns wrong proportions,
+  and the estimates themselves give no warning.

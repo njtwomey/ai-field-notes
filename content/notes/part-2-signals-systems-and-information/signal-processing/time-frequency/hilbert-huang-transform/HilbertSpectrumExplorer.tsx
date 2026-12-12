@@ -1,5 +1,9 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, formatNumber, Plot, Raster, Readout, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo, useState } from 'react'
+import palette from '@design/palette.json'
+import { cartesian, heatmap, lines } from 'omai-render/charts'
+import { extentOf, type Figure, padRange, type Range, unionRange } from 'omai-render/figure'
+import { FigureFrame, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
 import { emd } from '../_shared/emd'
 import { hilbertSpectrum } from '../_shared/hht'
 import { chirp, magnitudeSpectrum } from '../_shared/tf'
@@ -11,6 +15,21 @@ const FREQ_BINS = 70
 const TIME = Array.from({ length: N }, (_, n) => n)
 
 type SignalName = 'chirp' | 'amfm' | 'wave' | 'close'
+
+const SIGNALS: { value: SignalName; label: string }[] = [
+  { value: 'chirp', label: 'chirp + tone' },
+  { value: 'amfm', label: 'AM-FM tone' },
+  { value: 'wave', label: 'nonlinear wave' },
+  { value: 'close', label: 'close tones' },
+]
+
+/** A range that only grows while `key` stays the same, and restarts when it changes. */
+function useHeldRange(fit: Range, key: string): Range {
+  const [held, setHeld] = useState({ key, range: fit })
+  const next = held.key === key ? (unionRange([held.range, fit]) ?? fit) : fit
+  if (held.key !== key || next[0] !== held.range[0] || next[1] !== held.range[1]) setHeld({ key, range: next })
+  return next
+}
 
 /** Test signals, frequencies in cycles per sample. */
 function makeSignal(name: SignalName): Float64Array {
@@ -41,21 +60,11 @@ function makeSignal(name: SignalName): Float64Array {
  * spectrum. Components with drifting frequency stay single lines; a nonlinear wave shows intra-wave modulation.
  */
 export function HilbertSpectrumExplorer() {
-  const state = useFigureState({
-    signal: choice<SignalName>(
-      [
-        { value: 'chirp', label: 'chirp + tone' },
-        { value: 'amfm', label: 'AM-FM tone' },
-        { value: 'wave', label: 'nonlinear wave' },
-        { value: 'close', label: 'close tones' },
-      ],
-      'chirp',
-      { label: 'signal' },
-    ),
-  })
+  const tokens = useTokens()
+  const { values, set } = useParams({ signal: 'chirp' as SignalName })
 
   const r = useMemo(() => {
-    const x = makeSignal(state.signal)
+    const x = makeSignal(values.signal)
     const d = emd(x)
     const hs = hilbertSpectrum(d.imfs, TIME_BINS, FREQ_BINS, F_MAX)
     const peak = Math.max(...hs.z.map((row) => Math.max(...row)))
@@ -72,47 +81,86 @@ export function HilbertSpectrumExplorer() {
       marginal: hs.marginal.map((v) => v / mPeak),
       fourier: fourier.map((v) => v / fPeak),
     }
-  }, [state.signal])
+  }, [values.signal])
 
-  const xAxis = useAxis({ range: [0, N - 1] })
-  const yAxis = useAxis({ hold: 'union', key: state.signal })
-  const xAxis2 = useAxis({ label: 'time (samples)' })
-  const yAxis2 = useAxis({ label: 'frequency (cycles/sample)' })
-  const xAxis3 = useAxis({ label: 'frequency (cycles/sample)', range: [0, F_MAX] })
-  const yAxis3 = useAxis({ range: [0, 1.05] })
+  const signalRange = useHeldRange(padRange(extentOf(r.x) ?? [-1, 1], 0.05), values.signal)
+  const buildSignal = useCallback(
+    (fig: Figure) =>
+      cartesian([lines([{ name: 'x', x: TIME, y: Array.from(r.x), colour: tokens.tab0 }])], {
+        figure: fig,
+        legend: false,
+        x: { limits: [0, N - 1] },
+        y: { limits: signalRange },
+      }),
+    [r, signalRange, tokens],
+  )
+  const spectrum = useMemo(
+    () =>
+      heatmap(r.hs.z, {
+        x: r.hs.times,
+        y: r.hs.freqs,
+        range: [0, r.peak],
+        smooth: 'cells',
+        ramp: palette.sequential,
+        label: 'amplitude',
+      }),
+    [r],
+  )
+  const buildSpectrum = useCallback(
+    (fig: Figure) =>
+      cartesian([spectrum], {
+        figure: fig,
+        x: { label: 'time (samples)' },
+        y: { label: 'frequency (cycles/sample)' },
+      }),
+    [spectrum],
+  )
+  const buildMarginal = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'marginal h(f)', x: r.hs.freqs, y: r.marginal, colour: tokens.tab0 },
+            { name: 'Fourier |X(f)|', x: r.hs.freqs, y: r.fourier, colour: tokens.tab1, dash: 'dashed' },
+          ]),
+        ],
+        {
+          figure: fig,
+          x: { label: 'frequency (cycles/sample)', limits: [0, F_MAX] },
+          y: { limits: [0, 1.05] },
+        },
+      ),
+    [r, tokens],
+  )
+
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Hilbert spectrum and marginal spectrum"
       caption="Left: the Hilbert spectrum, each IMF's instantaneous amplitude placed at its instantaneous frequency at every sample, summed into cells of 4 samples by 0.005 cycles per sample. Right: the marginal spectrum (the Hilbert spectrum summed over time) against the Fourier amplitude spectrum, both scaled to peak 1. A chirp is a line that climbs; the Fourier spectrum spreads it into a plateau. The nonlinear wave is one IMF whose frequency oscillates within every period, where the Fourier spectrum shows harmonics at 2 and 3 times the fundamental. Two tones only 20% apart are not separated, and the instantaneous frequency of their sum swings at the beat rate."
-      state={state}
-      readouts={
-        <>
-          <Readout label="IMFs" value={r.d.imfs.length} />
-          <Readout label="peak cell amplitude" value={formatNumber(r.peak)} />
-        </>
-      }
+      controls={<Select label="signal" value={values.signal} onChange={(v) => set({ signal: v })} options={SIGNALS} />}
+      readouts={[
+        { label: 'IMFs', value: r.d.imfs.length },
+        { label: 'peak cell amplitude', value: formatNumber(r.peak) },
+      ]}
     >
-      <div className="min-w-0 space-y-1">
-        <div className="text-center text-xs text-muted-foreground">signal</div>
-        <Plot x={xAxis} y={yAxis} height={150}>
-          <Curve name="x" x={TIME} y={Array.from(r.x)} />
-        </Plot>
-      </div>
-      <div className="grid gap-4 md:grid-cols-[2fr_1fr]">
+      <div className="flex flex-col gap-4">
         <div className="min-w-0 space-y-1">
-          <div className="text-center text-xs text-muted-foreground">Hilbert spectrum H(t, f)</div>
-          <Plot x={xAxis2} y={yAxis2} height={320}>
-            <Raster x={r.hs.times} y={r.hs.freqs} z={r.hs.z} range={[0, r.peak]} valueLabel={'amplitude'} />
-          </Plot>
+          <div className="text-center text-xs text-muted-foreground">signal</div>
+          <ResponsiveChart aspect={720 / 150} narrowAspect={2.4} build={buildSignal} />
         </div>
-        <div className="min-w-0 space-y-1">
-          <div className="text-center text-xs text-muted-foreground">marginal vs Fourier spectrum</div>
-          <Plot x={xAxis3} y={yAxis3} height={320}>
-            <Curve name="marginal h(f)" x={r.hs.freqs} y={r.marginal} slot={0} />
-            <Curve name="Fourier |X(f)|" x={r.hs.freqs} y={r.fourier} slot={1} dashed />
-          </Plot>
+        <div className="grid gap-4 md:grid-cols-[2fr_1fr]">
+          <div className="min-w-0 space-y-1">
+            <div className="text-center text-xs text-muted-foreground">Hilbert spectrum H(t, f)</div>
+            <ResponsiveChart aspect={1.5} narrowAspect={1.2} build={buildSpectrum} />
+          </div>
+          <div className="min-w-0 space-y-1">
+            <div className="text-center text-xs text-muted-foreground">marginal vs Fourier spectrum</div>
+            <ResponsiveChart aspect={0.75} narrowAspect={1.2} build={buildMarginal} />
+          </div>
         </div>
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

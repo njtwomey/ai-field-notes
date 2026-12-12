@@ -1,93 +1,140 @@
-import { useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
+import type { Point2 } from 'omai-engine/numerics/geometry'
+import { norm, svd } from 'omai-engine/numerics/linalg'
+import { item, linspace, toArray, toFlat } from 'omai-engine/tensor'
+import { cartesian, lines, points, vectorField } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  Curve,
-  Figure,
-  formatNumber,
-  Handle,
-  Plot,
-  Points,
-  Readout,
-  slider,
-  useAxis,
-  useFigureState,
-  Vectors,
-} from 'aifn-render'
-import { svd2 } from 'aifn-compute/numerics/linalg'
-import { linspace, toFlat } from 'aifn-compute/foundation/tensor'
+  chain,
+  DraggablePoints,
+  FigureFrame,
+  inBox,
+  NumberField,
+  onGrid,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+
+type Vec2 = [number, number]
+
+/**
+ * The SVD of a 2 × 2 matrix as pairs: `s` descending, `u[j]` and `v[j]` the j-th left and right singular vectors.
+ * omai's `svd` signs the columns of U; each pair is re-signed so that the larger-magnitude component of v[j] is
+ * positive, the convention the figure was drawn with.
+ */
+function svd2x2(m: number[][]): { s: Vec2; u: [Vec2, Vec2]; v: [Vec2, Vec2] } {
+  const r = svd(m)
+  const [s1, s2] = toFlat(r.s)
+  const u = toArray(r.u) as number[][]
+  const vh = toArray(r.vh) as number[][]
+  const pair = (j: number) => {
+    const v = vh[j]
+    const sign = (Math.abs(v[0]) >= Math.abs(v[1]) ? v[0] : v[1]) < 0 ? -1 : 1
+    return { u: [sign * u[0][j], sign * u[1][j]] as Vec2, v: [sign * v[0], sign * v[1]] as Vec2 }
+  }
+  const [p, q] = [pair(0), pair(1)]
+  return { s: [s1, s2], u: [p.u, q.u], v: [p.v, q.v] }
+}
 
 const R = 3.5
-const entry = (initial: number, label: string) => slider(-2, 2, initial, { step: 0.05, label })
+const ENTRY = { min: -2, max: 2, step: 0.05 }
+const keep = chain(onGrid(0.05), inBox([-2, 2], [-2, 2]))
 
 /** The spectral norm as the longest stretch of the unit circle, beside the Frobenius and nuclear norms. */
 export function MatrixGain() {
-  const state = useFigureState({
-    a: entry(1.5, 'a'),
-    b: entry(-0.5, 'b'),
-    c: entry(0.8, 'c'),
-    d: entry(1, 'd'),
-  })
+  const { values: state, set } = useParams({ a: 1.5, b: -0.5, c: 0.8, d: 1 })
+  const tk = useTokens()
   const [a, b, c, d] = [state.a, state.b, state.c, state.d]
 
   const r = useMemo(() => {
     const t = toFlat(linspace(0, 2 * Math.PI, 121))
-    const svd = svd2([
+    const A = [
       [a, b],
       [c, d],
-    ])
-    const [s1, s2] = svd.s
-    const v1 = svd.v[0]
-    const top: [number, number] = [s1 * svd.u[0][0], s1 * svd.u[0][1]]
-    const series = [
-      { name: 'unit circle', x: t.map(Math.cos), y: t.map(Math.sin), slot: 0, dashed: true },
-      {
-        name: 'image A x of the circle',
+    ]
+    const sv = svd2x2(A)
+    const [s1, s2] = sv.s
+    const v1 = sv.v[0]
+    const top: [number, number] = [s1 * sv.u[0][0], s1 * sv.u[0][1]]
+    return {
+      circle: { x: t.map(Math.cos), y: t.map(Math.sin) },
+      image: {
         x: t.map((s) => a * Math.cos(s) + b * Math.sin(s)),
         y: t.map((s) => c * Math.cos(s) + d * Math.sin(s)),
-        slot: 1,
       },
-      { name: 'most-stretched input v₁', x: [v1[0]], y: [v1[1]], slot: 0 },
-    ] as const
-    return {
-      series,
+      v1,
       top,
       spectral: s1,
-      frobenius: Math.hypot(a, b, c, d),
+      frobenius: item(norm(A, 'fro')),
       nuclear: s1 + s2,
-      one: Math.max(Math.abs(a) + Math.abs(c), Math.abs(b) + Math.abs(d)),
-      inf: Math.max(Math.abs(a) + Math.abs(b), Math.abs(c) + Math.abs(d)),
+      one: item(norm(A, 1)),
+      inf: item(norm(A, Infinity)),
     }
   }, [a, b, c, d])
 
   // The columns of A are the images of e₁ and e₂; dragging one sets that column.
+  const columns: Point2[] = [
+    [a, c],
+    [b, d],
+  ]
 
-  const xAxis = useAxis({ label: 'x₁', range: [-R, R] })
-  const yAxis = useAxis({ label: 'x₂', range: [-R, R], equal: xAxis })
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'unit circle', ...r.circle, colour: tk.tab0, dash: 'dashed' },
+            { name: 'image A x of the circle', ...r.image, colour: tk.tab1 },
+          ]),
+          points([{ name: 'most-stretched input v₁', x: [r.v1[0]], y: [r.v1[1]], colour: tk.tab0 }]),
+          vectorField([{ from: [0, 0], to: r.top, magnitude: 1 }], { colour: tk.fg, head: 10, width: 2 }),
+          points([{ x: [a, b], y: [c, d], labels: ['A e₁', 'A e₂'], symbol: 'none', labelOffset: [6, -10] }]),
+        ],
+        { figure: fig, aspect: 'equal', x: { label: 'x₁', limits: [-R, R] }, y: { label: 'x₂', limits: [-R, R] } },
+      ),
+    [r, a, b, c, d, tk],
+  )
+
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="How far a matrix can stretch a vector"
       caption="A = [[a, b], [c, d]] maps the dashed unit circle to the solid ellipse. The arrow is the longest semi-axis: its length is the spectral norm ‖A‖₂, reached at the input v₁ marked on the circle. The Frobenius norm is never smaller than the spectral norm, and equals it only when the ellipse is flat, a matrix of rank 1. The round handles are the columns of A; drag them or use the sliders."
-      state={state}
-      readouts={
+      controls={
         <>
-          <Readout label="spectral ‖A‖₂ = σ₁" value={formatNumber(r.spectral)} />
-          <Readout label="Frobenius ‖A‖_F" value={formatNumber(r.frobenius)} />
-          <Readout label="nuclear ‖A‖_* = σ₁ + σ₂" value={formatNumber(r.nuclear)} />
-          <Readout label="‖A‖₁ (column sums)" value={formatNumber(r.one)} />
-          <Readout label="‖A‖∞ (row sums)" value={formatNumber(r.inf)} />
+          <NumberField label="a" value={a} onChange={(v) => set({ a: v })} {...ENTRY} />
+          <NumberField label="b" value={b} onChange={(v) => set({ b: v })} {...ENTRY} />
+          <NumberField label="c" value={c} onChange={(v) => set({ c: v })} {...ENTRY} />
+          <NumberField label="d" value={d} onChange={(v) => set({ d: v })} {...ENTRY} />
         </>
       }
+      readouts={[
+        { label: 'spectral ‖A‖₂ = σ₁', value: formatNumber(r.spectral) },
+        { label: 'Frobenius ‖A‖_F', value: formatNumber(r.frobenius) },
+        { label: 'nuclear ‖A‖_* = σ₁ + σ₂', value: formatNumber(r.nuclear) },
+        { label: '‖A‖₁ (column sums)', value: formatNumber(r.one) },
+        { label: '‖A‖∞ (row sums)', value: formatNumber(r.inf) },
+      ]}
     >
       {/* Equal-aspect charts take their height from their width; keep square plots a readable size. */}
       <div className="mx-auto w-full max-w-lg">
-        <Plot x={xAxis} y={yAxis}>
-          <Curve {...r.series[0]} />
-          <Curve {...r.series[1]} />
-          <Points {...r.series[2]} />
-          <Vectors vectors={[{ from: [0, 0], to: r.top }]} />
-          <Handle {...state.handle(['a', 'c'], { label: 'A e₁' })} />
-          <Handle {...state.handle(['b', 'd'], { label: 'A e₂' })} />
-        </Plot>
+        <ResponsiveChart
+          square
+          build={build}
+          overlay={
+            <DraggablePoints
+              points={columns}
+              onChange={([e1, e2]) => set({ a: e1[0], c: e1[1], b: e2[0], d: e2[1] })}
+              constrain={keep}
+              colour={tk.fg}
+              labels={['A e₁', 'A e₂']}
+            />
+          }
+        />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

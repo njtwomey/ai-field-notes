@@ -5,10 +5,10 @@ summary: Logistic regression models the probability of a binary label as the log
 tags: [classification, linear-models, probabilistic, optimisation, maximum-likelihood, worked-example]
 aliases: [logit model]
 requires: [linear-regression, gradient-descent]
-related: [newtons-method, quasi-newton-methods, stochastic-gradient-descent-theory]
+related: [newtons-method, quasi-newton-methods, stochastic-gradient-descent-theory, bayesian-logistic-regression, binomial-and-probit-regression, multinomial-logistic-regression, regularised-generalised-linear-models, linear-classifiers-compared]
 code: logistic-regression
 status: draft
-updated: 2026-09-29
+updated: 2026-12-11
 ---
 
 import { LossSurfaceExplorer } from './LossSurfaceExplorer'
@@ -29,10 +29,17 @@ $z = \log \frac{p}{1 - p}$. Each weight is the change in log-odds per unit chang
 
 <SigmoidExplorer />
 
+Two relatives change the link or the number of classes. Replacing $\sigma$ by the standard normal distribution function
+$\Phi$ gives the probit model, and modelling counts of successes out of $m_i$ trials at each input gives the binomial
+form; <NoteLink to="binomial-and-probit-regression" /> treats both. With more than two classes, the softmax function
+replaces $\sigma$, and the model becomes <NoteLink to="multinomial-logistic-regression" />.
+
 ## Decision boundary
 
 The model predicts class 1 when $p \geq 0.5$, which is when $z \geq 0$. The boundary $\wvec^\top\xvec + b = 0$
-is a hyperplane. Logistic regression is therefore a linear classifier.
+is a hyperplane. Logistic regression is therefore a linear classifier. The support vector machine, linear discriminant
+analysis and the perceptron draw the same kind of boundary but choose it by other criteria;
+<NoteLink to="linear-classifiers-compared" /> fits all four to one dataset.
 
 ## Training objective
 
@@ -41,9 +48,10 @@ $\xvec_i$ gains a leading constant feature 1, and $\wvec \in \reals^d$ gains $b$
 $z_i = \wvec^\top\xvec_i$. The $n \times d$ design matrix $\Xmat$ has the rows $\xvec_i^\top$. The vectors
 $\pvec, \yvec \in \reals^n$ hold $p_i = \sigma(z_i)$ and $y_i$.
 
-The model treats each label as a <NoteLink to="bernoulli-distribution">Bernoulli</NoteLink> draw with success
-probability $p_i$: $P(y_i \mid \xvec_i) = p_i^{y_i}(1 - p_i)^{1 - y_i}$. The labels are independent given the features,
-so the likelihood is the product of these terms. The <Gloss name="mle" /> maximises it. Dividing the
+The model treats each label as a <NoteLink to="bernoulli-distribution">Bernoulli</NoteLink> draw with
+success probability $p_i$:
+$P(y_i \mid \xvec_i) = p_i^{y_i}(1 - p_i)^{1 - y_i}$. The labels are independent given the features, so the likelihood
+is the product of these terms. The <Gloss name="mle" /> maximises it. Dividing the
 <NoteLink to="cross-entropy-and-perplexity">negative log-likelihood</NoteLink> by $n$ gives the mean cross-entropy
 
 $$
@@ -66,7 +74,10 @@ An L2 penalty adds $\tfrac{\lambda}{2}\norm{\tilde\wvec}^2$, where $\tilde\wvec$
 0; the bias is not penalised. The penalised loss is the negative log-posterior divided by $n$ under the prior
 $\tilde\wvec \sim \Gauss(\zeros, (n\lambda)^{-1}\eye)$, so its minimiser is a
 <Gloss name="map-estimate" /> <Cite id="murphy2012" />. The matrix $\Dmat = \diag(0, 1, \dots, 1)$ writes the
-penalty as $\tfrac{\lambda}{2}\wvec^\top\Dmat\wvec$.
+penalty as $\tfrac{\lambda}{2}\wvec^\top\Dmat\wvec$. <NoteLink to="bayesian-logistic-regression" /> keeps the whole
+posterior instead of its mode, and its predictions are less confident far from the data. An L1 or elastic-net penalty
+in place of the L2 one sets some weights exactly to zero; <NoteLink to="regularised-generalised-linear-models" /> covers
+these penalties for every generalised linear model.
 
 <LossSurfaceExplorer />
 
@@ -197,8 +208,8 @@ $$
 \wvec_{\text{new}} = \wvec - \Hmat^{-1}\gvec = \wvec + \paren{\Xmat^\top\Smat\Xmat}^{-1}\Xmat^\top(\yvec - \pvec).
 $$
 
-**The weighted least-squares form.** Write $\wvec = (\Xmat^\top\Smat\Xmat)^{-1}\Xmat^\top\Smat\Xmat\wvec$ and
-collect terms:
+**The <NoteLink to="heteroscedastic-regression">weighted least-squares</NoteLink> form.** Write
+$\wvec = (\Xmat^\top\Smat\Xmat)^{-1}\Xmat^\top\Smat\Xmat\wvec$ and collect terms:
 
 $$
 \wvec_{\text{new}} = \paren{\Xmat^\top\Smat\Xmat}^{-1}\Xmat^\top\Smat\big[\Xmat\wvec + \Smat^{-1}(\yvec - \pvec)\big]

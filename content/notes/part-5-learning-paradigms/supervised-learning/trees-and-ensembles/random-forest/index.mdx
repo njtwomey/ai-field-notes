@@ -3,15 +3,16 @@ title: Random forest
 kind: concept
 summary: 'A random forest averages $B$ unpruned decision trees, each grown on a bootstrap sample and choosing each split among only $m$ randomly drawn features. Feature subsampling lowers the correlation $\rho$ between trees, which lowers the variance floor $\rho\sigma^2$ of the average.'
 tags: [ensembles, trees, classification, regression, interpretability, worked-example]
-aliases: [random forests, feature bagging, mtry, max_features, out-of-bag estimate, permutation importance, mean decrease in impurity, MDI, Gini importance, variable importance]
+aliases: [random forests, feature bagging, mtry, max_features, random forest proximity, forest kernel]
 requires: [bagging, decision-tree]
-related: [extremely-randomised-trees, gradient-boosting, shapley-additive-explanations-for-trees, ensemble-methods-for-imbalance]
-references: [breiman2001, hastie2009, strobl2007, ho1998, amit1997]
+related: [random-forest-importance-and-out-of-bag-estimates, extremely-randomised-trees, gradient-boosting, k-nearest-neighbours, kernel-regression, quantile-regression-forests-and-gradient-boosting, random-survival-forests, shapley-additive-explanations-for-trees, ensemble-methods-for-imbalance]
+references: [breiman2001, hastie2009, lin2006, breimancutler, ho1998, amit1997, niculescumizil2005]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-11
 ---
 
 import { ForestDiagram } from './ForestDiagram'
+import { ForestSurface } from './ForestSurface'
 
 <Definition>
 A **random forest** is an average of $B$ <NoteLink to="decision-tree">decision trees</NoteLink>. Tree $b$ is grown on a
@@ -72,60 +73,70 @@ Breiman bounds the limiting error of a classification forest by $\bar\rho(1 - s^
 and $\bar\rho$ is the mean correlation between trees' margin functions <Cite id="breiman2001" />. Strong, weakly
 correlated trees make a good forest.
 
-## Out-of-bag error
+## Out-of-bag error and variable importance
 
-Each training point is absent from a given bootstrap sample with probability $(1 - 1/n)^n \approx e^{-1} \approx 0.37$.
-The **out-of-bag** prediction for point $i$ averages only the roughly $0.37B$ trees that did not see it. The average
-loss of out-of-bag predictions estimates the test error. It is nearly identical to $n$-fold cross-validation, at no
-extra cost, and is usually used to choose $m$ and to decide when $B$ is large enough <Cite id="breiman2001" />.
+Each tree's bootstrap sample leaves out about 37% of the training points. Predicting every point with only the trees
+that did not see it gives the **out-of-bag error**, an estimate of test error that needs no held-out set and is the
+usual way to choose $m$ and to check that $B$ is large enough. Forests also come with two importance measures: the
+total impurity decrease of each feature's splits, which is free but favours features with many distinct values, and the
+rise in out-of-bag error when a feature's values are permuted <Cite id="breiman2001" />. Both, their biases and a
+worked example are in <NoteLink to="random-forest-importance-and-out-of-bag-estimates">out-of-bag estimates and forest
+feature importance</NoteLink>.
 
-## Variable importance
+## Forests as adaptive nearest neighbours
 
-Forests are hard to read directly, so two summary measures of each feature's importance are standard.
+A leaf predicts the mean of the targets of the bootstrap rows in it. Write $c_{bi}$ for the number of copies of row $i$
+in tree $b$'s bootstrap sample and $L_b(\xvec)$ for the leaf of tree $b$ that $\xvec$ falls in. Tree $b$'s prediction
+at $\xvec$ is a weighted average of training targets,
 
-**Mean decrease in impurity** (MDI, or Gini importance). Every split on feature $j$ reduces the weighted impurity by
-$\Delta = n_R Q(R) - n_{R_L} Q(R_L) - n_{R_R} Q(R_R)$. The MDI of feature $j$ sums these decreases over all nodes that
-split on $j$, divided by $n$, and averages over trees. It is computed from the impurity decreases already evaluated
-during training.
+$$
+\hat f^{*b}(\xvec) = \sum_{i=1}^n w_{bi}(\xvec)\, y_i, \qquad
+w_{bi}(\xvec) = \frac{c_{bi}\,\indicator[\xvec_i \in L_b(\xvec)]}{\sum_{j} c_{bj}\,\indicator[\xvec_j \in L_b(\xvec)]},
+$$
 
-**Permutation importance.** For each tree, compute the loss on its out-of-bag points. Randomly permute the values of
-feature $j$ among those points, which breaks any association between feature $j$ and the target while keeping its
-marginal distribution, and recompute the loss. The importance of $j$ is the average increase in loss
-<Cite id="breiman2001" />. The same procedure works on any held-out set and with any model.
+and averaging over trees gives the forest's prediction as $\hat f(\xvec) = \sum_i w_i(\xvec)\, y_i$ with
+$w_i(\xvec) = \frac1B\sum_b w_{bi}(\xvec)$. The weights are non-negative and sum to one. For classification, $y_i$
+is the indicator of a class and the same formula gives the forest's averaged class probability.
 
-### The bias of impurity importance
+This is the form of a <NoteLink to="k-nearest-neighbours">nearest-neighbour</NoteLink> or
+<NoteLink to="kernel-regression">kernel</NoteLink> estimator: a weighted average of the targets of nearby points. The
+neighbourhood is not a ball of fixed radius. A point counts as near $\xvec$ when it shares leaves with $\xvec$, and
+leaves are cut by the labels: they stretch along directions in which the target does not change and stay narrow
+across directions in which it does, and features that never win a split do not shape them at all. Lin and Jeon call
+the forest an **adaptive nearest-neighbour** method and use this view to study its convergence; its effective
+neighbourhood shrinks as the minimum leaf size falls <Cite id="lin2006" />. The same weights, applied to the empirical
+distribution of the targets rather than their mean, give
+<NoteLink to="quantile-regression-forests-and-gradient-boosting">quantile regression forests</NoteLink>, and with
+survival curves they give <NoteLink to="random-survival-forests">random survival forests</NoteLink>.
 
-MDI is measured on the training points that built the trees, and each split is the best of many candidates. A
-feature with more distinct values offers more candidate thresholds. On pure noise, the best of many thresholds still
-decreases the impurity, and the expected best decrease grows with the number of thresholds. MDI therefore rewards
-features for having many values, even when they carry no information. Strobl and colleagues show this for features of
-differing cardinality, and trace a second source of bias to bootstrap sampling with replacement
-<Cite id="strobl2007" />. Permutation importance on held-out data does not have this bias, because a noise feature
-cannot help predict points the tree did not fit.
+### Proximities
 
-### Worked example
+The **proximity** of two rows $i$ and $j$ is the fraction of trees in which they fall in the same leaf,
+$\text{prox}(i, j) = \frac1B\sum_b \indicator[L_b(\xvec_i) = L_b(\xvec_j)]$. It is a similarity learned from the
+labels: two rows are close when the trees, which only split where the label changes, cannot tell them apart. The
+$n \times n$ matrix of proximities, or $1 - \text{prox}$ as a dissimilarity, serves three purposes
+<Cite id="breimancutler" />:
 
-Draw $n = 1000$ points with a binary label $y$ that is a fair coin, independent of five features: uniform integers
-with 2, 4, 10 and 20 levels, and a standard normal. No feature carries any information. A forest of 300 trees
-(scikit-learn defaults) gets an out-of-bag accuracy of $0.50$, as it should. Its MDI values are
+- **Visualisation.** <NoteLink to="multidimensional-scaling">Multidimensional scaling</NoteLink> of $1 - \text{prox}$
+  draws the rows in two dimensions as the forest sees them, with the classes separated where the forest separates them.
+- **Outliers.** A row whose proximity to the other rows of its class is small sits where the forest puts few of its
+  class; its average proximity to its class, inverted and standardised, is an outlier score.
+- **Missing values.** A missing entry can be filled with the proximity-weighted average of the feature over the rows
+  where it is present, refitting the forest and repeating a few times.
 
-| feature      | 2 levels | 4 levels | 10 levels | 20 levels | continuous |
-| ------------ | -------- | -------- | --------- | --------- | ---------- |
-| MDI          | 0.04     | 0.09     | 0.17      | 0.24      | 0.46       |
-| permutation  | −0.02    | 0.01     | 0.00      | −0.01     | −0.02      |
+Proximities computed on training rows inherit the trees' overfitting: deep trees put every training row in a leaf with
+few others, so most proximities are near zero. Computing them only from trees for which both rows are out of bag, or
+with a larger minimum leaf size, gives a smoother similarity.
 
-MDI ranks the features exactly by their number of distinct values and assigns the continuous noise feature almost
-half the total. Permutation importance on 1000 fresh points is within $\pm 0.02$ of zero for every feature, the
-noise level of the estimate.
+## Decision surface against the number of trees
 
-### Correlated features
+<ForestSurface />
 
-Both measures mislead when features are correlated. MDI splits credit between correlated features arbitrarily,
-depending on which one wins each split. Permutation breaks the correlation as well as the association with the
-target, so the model is evaluated on combinations of feature values that never occur in the data. A feature that the
-forest uses only through a correlated partner can then look important. Grouping correlated features, or permuting a
-feature conditionally on the others, reduces this problem. For per-prediction attributions, see
-<NoteLink to="shapley-additive-explanations-for-trees">Shapley additive explanation (SHAP) values for trees</NoteLink>.
+The figure shows the forest's class-1 probability on two moons as trees are added. One deep tree is a set of
+rectangles that follows its bootstrap sample. Ten trees blur the rectangles' edges, and by about a hundred the surface
+no longer changes visibly: the average has nearly reached its limit, the expectation over the randomness of one tree.
+The weights of the previous section can be read off at any query point. Near the class boundary they spread along
+the boundary and stay close across it; deep inside a class they spread over a wide region of rows with the same label.
 
 ## Properties
 
@@ -143,5 +154,7 @@ feature conditionally on the others, reduces this problem. For per-prediction at
   disagree <Cite id="niculescumizil2005" />. <NoteLink to="classifier-calibration">Recalibrate</NoteLink> if
   probabilities matter.
 - **Memory.** Deep unpruned trees have about $n$ leaves each. A forest of $B$ trees stores $O(Bn)$ nodes.
-- **MDI on training data.** Use permutation importance on held-out data, or SHAP values, before drawing conclusions
-  about which features matter.
+- **Impurity importance on training data.** It favours features with many distinct values. Use permutation importance on
+  held-out data, or <Gloss name="shap">SHAP values</Gloss>, before drawing conclusions about which features matter (see
+  <NoteLink to="random-forest-importance-and-out-of-bag-estimates">out-of-bag estimates and forest feature
+  importance</NoteLink>).

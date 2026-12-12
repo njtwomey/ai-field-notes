@@ -1,6 +1,11 @@
-import { Plot, Raster, formatNumber, seriesLayers, useAxis } from 'aifn-render'
+import { useCallback } from 'react'
+import { cartesian, heatmap, lines, points, type Layer } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { ResponsiveChart, useTokens } from 'omai-render/react'
+import { formatNumber, type Tokens } from 'omai-render/theme'
+import palette from '@design/palette.json'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import type { ChartOutput, HeatmapOutput, Output } from '@/generated/contracts'
+import type { ChartOutput, HeatmapOutput, Output, Series } from '@/generated/contracts'
 import { generatedUrl } from '@/lib/generated'
 
 /**
@@ -77,23 +82,57 @@ function OutputBody({ output, runDir }: { output: Output; runDir: string }) {
   }
 }
 
+const SLOTS = ['tab0', 'tab1', 'tab2', 'tab3', 'tab4', 'tab5', 'tab6', 'tab7'] as const
+
+/** Palette slot k (design/palette.json, through the theme's `tab0` to `tab7`), cycling past the last. */
+const slot = (t: Tokens, k: number) => t[SLOTS[((k % SLOTS.length) + SLOTS.length) % SLOTS.length]]
+
+/**
+ * Layers for a run's series, in order: a line or a scatter per series in the next palette slot, the series named
+ * `centroids` in ink. A scatter with a `group` per point draws one set per group, group k in slot k.
+ */
+function seriesLayers(series: readonly Series[], t: Tokens): Layer[] {
+  return series.map((s, i) => {
+    const colour = s.name === 'centroids' ? t.fg : slot(t, i)
+    if (s.type === 'line') return lines([{ name: s.name, x: s.x, y: s.y, colour }])
+    const group = s.group
+    if (!group) return points([{ name: s.name, x: s.x, y: s.y, colour }])
+    const ids = [...new Set(group)].sort((a, b) => a - b)
+    return points(
+      ids.map((g) => {
+        const at = group.flatMap((v, j) => (v === g ? [j] : []))
+        return { name: `${s.name} ${g}`, x: at.map((j) => s.x[j]), y: at.map((j) => s.y[j]), colour: slot(t, g) }
+      }),
+    )
+  })
+}
+
 function ChartView({ output }: { output: ChartOutput }) {
-  const x = useAxis({ label: output.x_label })
-  const y = useAxis({ label: output.y_label })
-  return (
-    <Plot x={x} y={y} ariaLabel={output.title ?? undefined}>
-      {seriesLayers(output.series.map((s) => ({ ...s, emphasis: s.name === 'centroids' })))}
-    </Plot>
+  const t = useTokens()
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(seriesLayers(output.series, t), {
+        figure: fig,
+        x: { label: output.x_label },
+        y: { label: output.y_label },
+      }),
+    [output, t],
   )
+  return <ResponsiveChart build={build} {...(output.title ? { label: output.title } : {})} />
 }
 
 function HeatmapView({ output }: { output: HeatmapOutput }) {
-  const x = useAxis({ label: output.x_label })
-  const y = useAxis({ label: output.y_label })
-  return (
-    <Plot x={x} y={y} ariaLabel={output.title ?? undefined}>
-      <Raster x={output.x} y={output.y} z={output.z} />
-      {seriesLayers(output.overlay, { live: true })}
-    </Plot>
+  const t = useTokens()
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          heatmap(output.z, { x: output.x, y: output.y, smooth: 'cells', ramp: palette.sequential }),
+          ...seriesLayers(output.overlay, t),
+        ],
+        { figure: fig, x: { label: output.x_label }, y: { label: output.y_label } },
+      ),
+    [output, t],
   )
+  return <ResponsiveChart build={build} {...(output.title ? { label: output.title } : {})} />
 }

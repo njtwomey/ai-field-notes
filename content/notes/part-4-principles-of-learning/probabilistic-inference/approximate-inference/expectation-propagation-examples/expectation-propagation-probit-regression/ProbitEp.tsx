@@ -1,21 +1,22 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
+import palette from '@design/palette.json'
+import { cartesian, heatmap, lines, points as pointLayer } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  Button,
-  choice,
-  Curve,
-  Figure,
-  formatNumber,
-  Handle,
+  chain,
+  DraggablePoints,
+  FigureFrame,
+  inBox,
+  onGrid,
   Player,
-  Plot,
-  Points,
-  Raster,
-  Readout,
-  seriesLayers,
-  type SeriesSpec,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
+  ResponsiveChart,
+  Select,
+  useParams,
+  usePlayback,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { Button } from '@/components/ui/button'
 import { grid } from '../_shared/ep'
 import { ellipse, epProbit, exactProbitGrid, laplaceProbit, predictive, type V2 } from '../_shared/probit'
 
@@ -35,6 +36,8 @@ const W1 = grid(-3, 5, 49)
 const W2 = grid(-3, 6, 55)
 const XG = grid(-3, 3, 41)
 const CHOICES = INITIAL.map((_, i) => ({ value: String(i), label: `${i + 1}` }))
+const UPDATES = INITIAL.length * SWEEPS
+const DRAG = chain(onGrid(0.05), inBox([-2.9, 2.9], [-2.9, 2.9]))
 
 /**
  * EP for 2-D probit regression, site by site. Left: the weight posterior (exact density, with the 2-sd ellipses of EP
@@ -43,11 +46,11 @@ const CHOICES = INITIAL.map((_, i) => ({ value: String(i), label: `${i + 1}` }))
 export function ProbitEp() {
   const [points, setPoints] = useState<V2[]>(INITIAL)
   const [labels, setLabels] = useState(LABELS)
-  const state = useFigureState({
-    active: choice(CHOICES, '6', { label: 'point to move' }),
-  })
+  const { values: state, set } = useParams({ active: '6' as string })
+  const t = useTokens()
   // Site updates made: the walk-through position. It counts updates, so it keeps its meaning when the data change.
-  const [step, setStep] = useState(0)
+  const walk = usePlayback(UPDATES + 1, { fps: 60 })
+  const step = walk.frame
 
   const r = useMemo(() => {
     const logp = exactProbitGrid(points, labels, PRIOR_VAR, W1, W2)
@@ -63,14 +66,26 @@ export function ProbitEp() {
     step === 0 ? { mean: [0, 0] as V2, cov: [PRIOR_VAR, 0, PRIOR_VAR] as [number, number, number] } : r.steps[step - 1]
   const epEllipse = ellipse(current.mean, current.cov)
   const laEllipse = ellipse(r.laplace.mean, r.laplace.cov)
-  const weightOverlay = [
-    { name: 'EP (2 sd)', x: epEllipse.x, y: epEllipse.y, slot: 2 },
-    { name: 'Laplace (2 sd)', x: laEllipse.x, y: laEllipse.y, slot: 3 },
-    { name: 'EP mean', x: [current.mean[0]], y: [current.mean[1]], slot: 2 },
-    { name: 'Laplace mean', x: [r.laplace.mean[0]], y: [r.laplace.mean[1]], slot: 3 },
-  ] as const
-
-  const prob = XG.map((b) => XG.map((a) => predictive(current.mean, current.cov, [a, b])))
+  // The shaded fields are memoised apart from the builds, so a drag repaints only what moved.
+  const exactLayer = useMemo(
+    () => heatmap(r.exact, { x: W1, y: W2, ramp: palette.sequential, label: 'exact density (relative)' }),
+    [r.exact],
+  )
+  const probLayer = useMemo(
+    () =>
+      heatmap(
+        XG.map((b) => XG.map((a) => predictive(current.mean, current.cov, [a, b]))),
+        {
+          x: XG,
+          y: XG,
+          ramp: [...palette.diverging.negative, palette.diverging.midpoint[t.mode], ...palette.diverging.positive],
+          centre: 0.5,
+          range: [0, 1],
+          label: 'p(y = +1)',
+        },
+      ),
+    [current.mean, current.cov, t.mode],
+  )
   // Decision boundaries wᵀx = 0 through the origin, drawn across the plot.
   const boundary = (m: V2) => {
     const n = Math.hypot(m[0], m[1]) || 1
@@ -79,39 +94,65 @@ export function ProbitEp() {
   }
   const idx = Number(state.active)
   const others = points.map((p, i) => ({ p, i })).filter(({ i }) => i !== idx)
-  const dataOverlay: SeriesSpec[] = [
-    { name: 'EP boundary', type: 'line', ...boundary(current.mean), slot: 2 },
-    { name: 'Laplace boundary', type: 'line', ...boundary(r.laplace.mean), slot: 3 },
-    {
-      name: 'data',
-      type: 'scatter',
-      x: others.map(({ p }) => p[0]),
-      y: others.map(({ p }) => p[1]),
-      group: others.map(({ i }) => (labels[i] > 0 ? 1 : 0)),
-      groupNames: ['y = −1', 'y = +1'],
-    },
-  ]
+  const negatives = others.filter(({ i }) => labels[i] < 0)
+  const positives = others.filter(({ i }) => labels[i] > 0)
   const s = step === 0 ? null : r.steps[step - 1]
   const where = s ? `sweep ${s.sweep + 1}, site ${s.site + 1}${s.ok ? '' : ' (skipped)'}` : 'prior'
 
-  const xAxis = useAxis({ label: 'w₁' })
-  const yAxis = useAxis({ label: 'w₂' })
-  const xAxis2 = useAxis({ label: 'x₁' })
-  const yAxis2 = useAxis({ label: 'x₂' })
+  const buildWeights = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          exactLayer,
+          lines([
+            { name: 'EP (2 sd)', x: epEllipse.x, y: epEllipse.y, colour: t.tab2 },
+            { name: 'Laplace (2 sd)', x: laEllipse.x, y: laEllipse.y, colour: t.tab3 },
+          ]),
+          pointLayer([
+            { name: 'EP mean', x: [current.mean[0]], y: [current.mean[1]], colour: t.tab2 },
+            { name: 'Laplace mean', x: [r.laplace.mean[0]], y: [r.laplace.mean[1]], colour: t.tab3 },
+          ]),
+        ],
+        { figure: fig, x: { label: 'w₁', limits: [-3, 5] }, y: { label: 'w₂', limits: [-3, 6] } },
+      ),
+    [exactLayer, epEllipse, laEllipse, current.mean, r.laplace.mean, t],
+  )
+  const buildData = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          probLayer,
+          lines([
+            { name: 'EP boundary', ...boundary(current.mean), colour: t.tab2 },
+            { name: 'Laplace boundary', ...boundary(r.laplace.mean), colour: t.tab3 },
+          ]),
+          pointLayer([
+            { name: 'y = −1', x: negatives.map(({ p }) => p[0]), y: negatives.map(({ p }) => p[1]), colour: t.tab0 },
+            {
+              name: 'y = +1',
+              x: positives.map(({ p }) => p[0]),
+              y: positives.map(({ p }) => p[1]),
+              colour: t.tab1,
+              symbol: 'rect',
+            },
+          ]),
+        ],
+        { figure: fig, x: { label: 'x₁', limits: [-3, 3] }, y: { label: 'x₂', limits: [-3, 3] } },
+      ),
+    [probLayer, current.mean, r.laplace.mean, negatives, positives, t],
+  )
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="EP for probit regression, site by site"
-      state={state}
       caption="Left: the exact posterior density of the weights (shaded), with the 2-sd ellipses and means of EP after the chosen number of site updates and of the Laplace approximation. Right: the data, EP's predictive probability of y = +1 (shaded, 0.5 in the middle of the scale) and both decision boundaries wᵀx = 0. Choose a point, then drag it on the right-hand chart (the ink marker) or flip its label."
       controls={
         <>
-          <Player
-            value={step}
-            onChange={setStep}
-            count={INITIAL.length * SWEEPS + 1}
-            label="site updates"
-            format={(k) => `${k} of ${INITIAL.length * SWEEPS}`}
-          />
+          <Select label="point to move" value={state.active} options={CHOICES} onChange={(v) => set({ active: v })} />
+          <div className="w-full">
+            <Player controller={walk} stamp={(k) => `${k} of ${UPDATES} site updates`} />
+          </div>
           <Button variant="outline" size="sm" onClick={() => setLabels((ls) => ls.map((l, j) => (j === idx ? -l : l)))}>
             Flip label of point {idx + 1} (now {labels[idx] > 0 ? '+1' : '−1'})
           </Button>
@@ -127,51 +168,35 @@ export function ProbitEp() {
           </Button>
         </>
       }
-      readouts={
-        <>
-          <Readout label="position" value={where} />
-          <Readout label="EP mean" value={`(${formatNumber(current.mean[0])}, ${formatNumber(current.mean[1])})`} />
-          <Readout
-            label="Laplace mean"
-            value={`(${formatNumber(r.laplace.mean[0])}, ${formatNumber(r.laplace.mean[1])})`}
-          />
-          <Readout
-            label={`p(y = +1) at point ${idx + 1}: EP, Laplace`}
-            value={`${formatNumber(predictive(current.mean, current.cov, points[idx]))}, ${formatNumber(predictive(r.laplace.mean, r.laplace.cov, points[idx]))}`}
-          />
-        </>
-      }
+      readouts={[
+        { label: 'position', value: where },
+        { label: 'EP mean', value: `(${formatNumber(current.mean[0])}, ${formatNumber(current.mean[1])})` },
+        { label: 'Laplace mean', value: `(${formatNumber(r.laplace.mean[0])}, ${formatNumber(r.laplace.mean[1])})` },
+        {
+          label: `p(y = +1) at point ${idx + 1}: EP, Laplace`,
+          value: `${formatNumber(predictive(current.mean, current.cov, points[idx]))}, ${formatNumber(predictive(r.laplace.mean, r.laplace.cov, points[idx]))}`,
+        },
+      ]}
     >
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <Plot x={xAxis} y={yAxis} height={340}>
-          <Raster x={W1} y={W2} z={r.exact} valueLabel={'exact density (relative)'} />
-          <Curve {...weightOverlay[0]} live />
-          <Curve {...weightOverlay[1]} live />
-          <Points {...weightOverlay[2]} live />
-          <Points {...weightOverlay[3]} live />
-        </Plot>
-        <Plot x={xAxis2} y={yAxis2} height={340}>
-          <Raster x={XG} y={XG} z={prob} scale={'diverging'} range={[0, 1]} valueLabel={'p(y = +1)'} />
-          {seriesLayers(dataOverlay, { live: true })}
-          <Handle
-            kind="point"
-            at={points[idx]}
-            label={`point ${idx + 1}`}
-            onDrag={([a, b]) =>
-              setPoints((ps) =>
-                ps.map((p, j) =>
-                  j === idx
-                    ? [
-                        Math.round(Math.min(2.9, Math.max(-2.9, a)) * 20) / 20,
-                        Math.round(Math.min(2.9, Math.max(-2.9, b)) * 20) / 20,
-                      ]
-                    : p,
-                ),
-              )
-            }
-          />
-        </Plot>
+        <ResponsiveChart aspect={360 / 340} build={buildWeights} />
+        <ResponsiveChart
+          aspect={360 / 340}
+          build={buildData}
+          overlay={
+            <DraggablePoints
+              points={[points[idx]]}
+              constrain={DRAG}
+              labels={[`point ${idx + 1}`]}
+              colour={t.fg}
+              onChange={(pts) => {
+                const q = pts[0]
+                if (q) setPoints((ps) => ps.map((p, j): V2 => (j === idx ? [q[0], q[1]] : p)))
+              }}
+            />
+          }
+        />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

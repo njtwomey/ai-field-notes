@@ -1,26 +1,232 @@
 ---
 title: 'Lagrangian neural network'
 kind: concept
-summary: 'A Lagrangian neural network learns $L_\theta(q,\dot q)$ and gets accelerations from the Euler-Lagrange equation, $\ddot q=(\nabla_{\dot q}\nabla_{\dot q}^\tr L)^{-1}[\nabla_qL-(\nabla_q\nabla_{\dot q}^\tr L)\dot q]$. It conserves energy without canonical momenta.'
-tags: [scientific-machine-learning, differential-equations]
-aliases: ['LNN', 'Lagrangian network', 'deep Lagrangian network']
+summary: 'A Lagrangian neural network learns a scalar $L_{\thetavec}(\qvec, \dot{\qvec})$ of positions and velocities and gets accelerations from the Euler–Lagrange equation by automatic differentiation. Its rollouts conserve the learned energy without needing canonical momenta.'
+tags: [scientific-machine-learning, differential-equations, worked-example]
+aliases: ['LNN', 'Lagrangian network', 'deep Lagrangian network', 'DeLaN']
 requires: [hamiltonian-neural-network, euler-lagrange-equation]
-related: [jacobian-vector-products-and-higher-order-derivatives]
-references: []
-status: stub
-updated: 2026-10-17
+related:
+  [
+    jacobian-vector-products-and-higher-order-derivatives,
+    neural-ordinary-differential-equations,
+    symplectic-integrators-and-energy-drift,
+    universal-differential-equations,
+  ]
+references: [cranmer2020lnn, lutter2019delan, finzi2020constraints, gruver2022hnn]
+status: draft
+updated: 2026-12-05
 ---
 
+import { BeadRollouts } from './BeadRollouts'
+
 <Definition>
-To be written.
+A **Lagrangian neural network** models a conservative mechanical system with positions $\qvec \in \reals^d$ and
+velocities $\dot{\qvec} \in \reals^d$ by a network $L_{\thetavec} : \reals^{2d} \to \reals$ with parameters $\thetavec$,
+read as the system's Lagrangian. Its prediction is the acceleration that the Euler–Lagrange equation assigns to
+$L_{\thetavec}$,
+
+$$
+\ddot{\qvec} = \paren{\nabla_{\dot{\qvec}}\nabla_{\dot{\qvec}}\transpose L_{\thetavec}}^{-1}
+\brack{\nabla_{\qvec} L_{\thetavec} - \paren{\nabla_{\dot{\qvec}}\nabla_{\qvec}\transpose L_{\thetavec}}\dot{\qvec}},
+$$
+
+with every derivative computed by <NoteLink to="automatic-differentiation">automatic differentiation</NoteLink>.
+Training fits these accelerations to observed ones, and prediction integrates the second-order equation from a starting
+position and velocity <Cite id="cranmer2020lnn" />.
 </Definition>
 
 ## Intuition
 
-## Details
+A <NoteLink to="hamiltonian-neural-network">Hamiltonian neural network</NoteLink> conserves energy by learning it as a
+function of positions and momenta. The momenta must be the canonical ones, $\pvec = \partial L/\partial \dot{\qvec}$,
+which for a pendulum is the angular velocity times a constant but in general is an unknown function of position and
+velocity. A camera or a motion sensor measures positions, and differences of positions give velocities. Momenta are not
+measured.
 
-## Worked example
+A Lagrangian network learns from what is measured. In classical mechanics the Lagrangian, kinetic minus potential
+energy, determines the motion through the <NoteLink to="euler-lagrange-equation">Euler–Lagrange equation</NoteLink>, and
+it is written in positions and velocities. Learning $L_{\thetavec}$ instead of the accelerations themselves gives the
+same guarantee as a Hamiltonian network: whatever parameters training finds, the learned motion conserves an energy
+built from $L_{\thetavec}$. The price is a second derivative and a <NoteLink to="matrix-inverse">matrix
+inverse</NoteLink> in every prediction.
+
+## From a Lagrangian to an acceleration
+
+For a Lagrangian $L(\qvec, \dot{\qvec})$ with no explicit dependence on time, the motion satisfies the Euler–Lagrange
+equation
+
+$$
+\frac{d}{dt}\nabla_{\dot{\qvec}} L = \nabla_{\qvec} L.
+$$
+
+The left side is the rate of change of the momentum $\nabla_{\dot{\qvec}} L$ along the motion, and the right side is the
+generalised force. A network cannot be integrated in this form, because the time derivative acts on a function of the
+unknown path. The chain rule removes it. The momentum depends on time through $\qvec$ and through $\dot{\qvec}$, so
+
+$$
+\frac{d}{dt}\nabla_{\dot{\qvec}} L = \paren{\nabla_{\dot{\qvec}}\nabla_{\dot{\qvec}}\transpose L}\ddot{\qvec} +
+\paren{\nabla_{\dot{\qvec}}\nabla_{\qvec}\transpose L}\dot{\qvec}.
+$$
+
+The $d \times d$ matrix $\nabla_{\dot{\qvec}}\nabla_{\dot{\qvec}}\transpose L$, with entries
+$\partial^2 L/\partial \dot q_i \partial \dot q_j$, is the velocity block of the Hessian of $L$. For mechanical systems
+it is the mass matrix. The second matrix, with entries $\partial^2 L/\partial \dot q_i \partial q_j$, is the mixed
+block. Setting the expansion equal to $\nabla_{\qvec} L$ and solving for $\ddot{\qvec}$ gives the formula in the
+definition. The model's first-order field on the state $(\qvec, \dot{\qvec})$ is
+$(\dot{\qvec}, \ddot{\qvec}_{\thetavec}(\qvec, \dot{\qvec}))$, and any <NoteLink to="numerical-ode-solvers">ODE
+solver</NoteLink> integrates it.
+
+For one degree of freedom both blocks are numbers, and the acceleration is
+
+$$
+\ddot q = \frac{\partial L/\partial q - (\partial^2 L/\partial \dot q\,\partial q)\,\dot q}{\partial^2 L/\partial \dot q^2}.
+$$
+
+## The conserved energy
+
+The quantity
+
+$$
+E(\qvec, \dot{\qvec}) = \dot{\qvec}\transpose\nabla_{\dot{\qvec}} L - L
+$$
+
+is constant along every solution of the Euler–Lagrange equation, for any $L$ without explicit time dependence. For
+$L = T - V$ with kinetic energy $T$ quadratic in the velocities, $\dot{\qvec}\transpose\nabla_{\dot{\qvec}} T = 2T$, and
+$E = T + V$ is the total energy. A Lagrangian network therefore conserves its own energy
+$E_{\thetavec} = \dot{\qvec}\transpose\nabla_{\dot{\qvec}} L_{\thetavec} - L_{\thetavec}$ exactly in continuous time, as
+a Hamiltonian network conserves $H_{\thetavec}$.
+
+<Derivation title="The energy is constant along solutions">
+Differentiate $E$ along a solution with the product rule and the chain rule:
+
+$$
+\begin{aligned}
+\frac{dE}{dt}
+&= \ddot{\qvec}\transpose\nabla_{\dot{\qvec}} L + \dot{\qvec}\transpose\frac{d}{dt}\nabla_{\dot{\qvec}} L
+- \paren{\nabla_{\qvec} L}\transpose\dot{\qvec} - \paren{\nabla_{\dot{\qvec}} L}\transpose\ddot{\qvec} \\
+&= \dot{\qvec}\transpose\paren{\frac{d}{dt}\nabla_{\dot{\qvec}} L - \nabla_{\qvec} L} = 0.
+\end{aligned}
+$$
+
+The first and last terms of the first line cancel, and the bracket in the second line is zero by the Euler–Lagrange
+equation.
+</Derivation>
+
+The Lagrangian network and the Hamiltonian network describe the same dynamics when the coordinates line up. The Legendre
+transform $\pvec = \nabla_{\dot{\qvec}} L$, $H = \pvec\transpose\dot{\qvec} - L$ turns one into the other, and the
+energy $E$ above is $H$ written in velocities. The difference is which coordinates the network sees.
+
+## Training
+
+The data are states $(\qvec_i, \dot{\qvec}_i)$ with accelerations $\ddot{\qvec}_i$, for $i = 1, \dots, N$, measured or
+estimated by <Gloss name="finite-difference">finite differences</Gloss> of positions. Training minimises the squared
+error of the predicted acceleration,
+
+$$
+\Lcal(\thetavec) = \frac1N \sum_{i=1}^N \norm{\ddot{\qvec}_{\thetavec}(\qvec_i, \dot{\qvec}_i) - \ddot{\qvec}_i}^2.
+$$
+
+Each prediction needs the gradient of $L_{\thetavec}$ and two blocks of its Hessian, and the loss gradient
+differentiates through both, so a training step costs third derivatives of the network. With $d$ degrees of freedom, the
+velocity block takes $d$ Hessian-vector products (see
+<NoteLink to="jacobian-vector-products-and-higher-order-derivatives">Jacobian-vector products and higher-order
+derivatives</NoteLink>) and a $d \times d$ solve per state, $O(d^3)$ arithmetic. The activations must be smooth: a
+<Gloss name="relu" /> network is piecewise linear in $\dot{\qvec}$, so its velocity block is zero almost everywhere and
+cannot be inverted. Softplus is the usual choice. The Lagrangian of a system is not unique, because adding a constant,
+scaling by a constant or adding the time derivative of a function of $\qvec$ leaves the motion unchanged, so the loss
+has directions in parameter space with no effect on the predictions.
+
+<BeadRollouts />
+
+At the defaults (noise $\sigma = 0.02$, 100 <NoteLink to="adam">Adam</NoteLink> steps then 150 <Gloss name="l-bfgs" />
+steps, start $(x_0, v_0) = (0, 1.2)$, RK4 with $h = 0.1$), the Lagrangian network reaches a training error of 0.00087 on
+the accelerations, about twice the noise variance $\sigma^2 = 0.0004$. Its rollout stays near the true orbit: after
+$T = 30$ time units it is 0.34 from the true state, a phase error, and the true energy along it stays between 0.72 and
+0.91. Its own energy $E_{\thetavec}$ varies by less than $10^{-4}$. The Hamiltonian network, trained on the same states
+with $v$ in the place of the momentum, has energy 82 by $T = 30$. With noise-free data the Lagrangian network's training
+error falls to $4 \times 10^{-5}$, while the Hamiltonian network's stays at 0.0019. The next section shows why no amount
+of data would close that gap.
+
+## Worked example: a bead on a curved wire
+
+A bead of unit mass slides without friction on a wire bent into the parabola $y = x^2/2$, under unit gravity acting in
+$-y$. Its position along the wire is $x$ and its horizontal velocity is $v = \dot x$. The vertical velocity is
+$\dot y = xv$, so the kinetic energy is $\tfrac12(v^2 + x^2v^2)$ and the potential energy is $y = x^2/2$. The Lagrangian
+is
+
+$$
+L(x, v) = \tfrac12(1 + x^2)v^2 - \tfrac12x^2.
+$$
+
+**The derivatives.** The four quantities the formula needs are
+
+- $\partial L/\partial x = xv^2 - x$, the force term, including the part of the kinetic energy that depends on position;
+- $\partial L/\partial v = (1 + x^2)v$, the canonical momentum, which is not $v$;
+- $\partial^2 L/\partial v^2 = 1 + x^2$, the effective mass, which grows as the wire steepens;
+- $\partial^2 L/\partial v\,\partial x = 2xv$.
+
+**The acceleration.** Substituting into the one-dimensional formula,
+
+$$
+\ddot x = \frac{(xv^2 - x) - 2xv \cdot v}{1 + x^2} = -\frac{x(1 + v^2)}{1 + x^2}.
+$$
+
+At the state $(x, v) = (1, 1)$ the force term is $1 - 1 = 0$, the mixed term is $2 \cdot 1 \cdot 1 = 2$, and the mass is
+2, so $\ddot x = (0 - 2 \cdot 1)/2 = -1$. A Lagrangian network evaluates the same four quantities by automatic
+differentiation of $L_{\thetavec}$ at each state, and training adjusts $\thetavec$ until they reproduce the observed
+accelerations.
+
+**The energy.**
+$E = v\,\partial L/\partial v - L = (1 + x^2)v^2 - \tfrac12(1 + x^2)v^2 + \tfrac12x^2 = \tfrac12(1 + x^2)v^2 + \tfrac12x^2$,
+kinetic plus potential. At $(1, 1)$ it is $1 + 0.5 = 1.5$.
+
+**Why a Hamiltonian network on $(x, v)$ fails.** A Hamiltonian field has zero divergence in the coordinates it is
+written in. The bead's field on $(x, v)$ is $(v, \ddot x)$, with divergence
+
+$$
+\frac{\partial v}{\partial x} + \frac{\partial \ddot x}{\partial v} = 0 - \frac{2xv}{1 + x^2},
+$$
+
+which is $-1$ at $(1, 1)$. Areas in the $(x, v)$ plane shrink where $xv > 0$ and grow where $xv < 0$. No function
+$H(x, v)$ has this field, so a Hamiltonian network that takes $v$ for the momentum fits it only on average and errs in a
+systematic direction at every state. In the canonical coordinates $(x, p)$ with $p = (1 + x^2)v$, the same motion
+preserves area, and a Hamiltonian network would fit it. The Lagrangian network never needs to know $p$.
+
+## In practice
+
+- **The original Lagrangian network** learns a black-box $L_{\thetavec}$ with softplus layers and a tailored
+  initialisation. Cranmer and colleagues apply it to a double pendulum and to a relativistic particle, whose canonical
+  momentum $m\dot{\qvec}/\sqrt{1 - \norm{\dot{\qvec}}^2/c^2}$ is far from the velocity; there a Hamiltonian network
+  without canonical coordinates fails <Cite id="cranmer2020lnn" />.
+- **Deep Lagrangian networks** (DeLaN) restrict the form to
+  $L = \tfrac12\dot{\qvec}\transpose\Mmat_{\thetavec}(\qvec)\dot{\qvec} - V_{\thetavec}(\qvec)$, with the mass matrix
+  $\Mmat_{\thetavec}$ built from a Cholesky factor so that it is positive definite and always invertible. Adding joint
+  torques $\tauvec$ to the right of the Euler–Lagrange equation gives a model of robot dynamics, used for
+  tracking control with <NoteLink to="online-learning">online learning</NoteLink> <Cite id="lutter2019delan" />.
+- **Cartesian coordinates with constraints.** Writing a system of rigid bodies in Cartesian coordinates, where the mass
+  matrix is constant, and enforcing joints with <NoteLink to="lagrange-multipliers">Lagrange multipliers</NoteLink>
+  makes the learning problem much easier than in angles <Cite id="finzi2020constraints" />.
+- **Second-order structure.** Much of the benefit of Hamiltonian and Lagrangian networks comes from predicting
+  accelerations, with $\dot{\qvec}$ fixed as the derivative of $\qvec$, rather than from energy conservation
+  <Cite id="gruver2022hnn" />. A plain network for $\ddot{\qvec}$ shares that benefit at lower cost, and conservation
+  matters most for long rollouts of conservative systems.
 
 ## Assumptions
 
+- The system is conservative, or its non-conservative forces are known and added to the right side of the Euler–Lagrange
+  equation.
+- The Lagrangian does not depend on time explicitly. Otherwise $E$ is not conserved.
+- Positions, velocities and accelerations are observed, or estimated from densely sampled positions.
+- The velocity block of the Hessian of $L_{\thetavec}$ is invertible at every state the model visits.
+
 ## Pitfalls
+
+- **A singular mass matrix.** Nothing in a black-box $L_{\thetavec}$ keeps
+  $\partial^2 L_{\thetavec}/\partial \dot{\qvec}^2$ away from zero. Near a state where it vanishes the predicted
+  acceleration diverges and a rollout blows up. A structured form such as DeLaN's removes the problem.
+- **Cost.** Every prediction needs second derivatives and a linear solve, and every training step a third derivative. In
+  the figure one Adam step of the Lagrangian network takes several times as long as one of the Hamiltonian network.
+- **Conserving the wrong energy.** As with a Hamiltonian network, the model conserves $E_{\thetavec}$, and errors in the
+  learned landscape show up as orbits of the wrong shape and period.
+- **Noisy accelerations.** Second differences of noisy positions amplify the noise by $1/h^2$ for sampling interval $h$,
+  which is more than for the first differences a Hamiltonian network needs.

@@ -1,110 +1,76 @@
-import { useMemo } from 'react'
-import {
-  choice,
-  Curve,
-  Figure,
-  float,
-  formatNumber,
-  Plot,
-  Points,
-  Readout,
-  slider,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
-import { cholesky2, eig2, type Mat2 } from 'aifn-compute/numerics/linalg'
+import { useCallback, useMemo, useState } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import { extentOf, type Figure, niceRange, padRange, type Range, unionRange } from 'omai-render/figure'
+import { Choice, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { eigvals } from 'omai-engine/numerics/linalg'
+import { imag, real, toFlat } from 'omai-engine/tensor'
+import { varImpulseResponse } from 'omai-engine/timeseries'
 
 const H = 20
 const CIRCLE = Array.from({ length: 121 }, (_, i) => (2 * Math.PI * i) / 120)
-
-const mul = (a: Mat2, b: Mat2): Mat2 => [
-  [a[0][0] * b[0][0] + a[0][1] * b[1][0], a[0][0] * b[0][1] + a[0][1] * b[1][1]],
-  [a[1][0] * b[0][0] + a[1][1] * b[1][0], a[1][0] * b[0][1] + a[1][1] * b[1][1]],
+const HORIZONS = Array.from({ length: H + 1 }, (_, i) => i)
+type Shock = '0' | '1'
+type Kind = 'raw' | 'orth'
+const SHOCKS: { value: Shock; label: string }[] = [
+  { value: '0', label: 'y₁' },
+  { value: '1', label: 'y₂' },
+]
+const KINDS: { value: Kind; label: string }[] = [
+  { value: 'orth', label: 'orthogonalised' },
+  { value: 'raw', label: 'unit error' },
 ]
 
+/** An axis range that only grows (aifn `hold: 'union'`). */
+function useHeldRange(fit: Range): Range {
+  const [held, setHeld] = useState<Range>(fit)
+  const next = unionRange([held, fit]) ?? fit
+  if (next[0] !== held[0] || next[1] !== held[1]) setHeld(next)
+  return next
+}
+
 export function VarImpulse() {
-  const state = useFigureState({
-    a11: float(0.5, { min: -1, max: 1.2, step: 0.05, label: 'a₁₁', format: (v) => v.toFixed(2) }),
-    a12: float(0.2, { min: -1, max: 1, step: 0.05, label: 'a₁₂ (effect of y₂ on y₁)', format: (v) => v.toFixed(2) }),
-    a21: float(0.3, { min: -1, max: 1, step: 0.05, label: 'a₂₁ (effect of y₁ on y₂)', format: (v) => v.toFixed(2) }),
-    a22: float(0.4, { min: -1, max: 1.2, step: 0.05, label: 'a₂₂', format: (v) => v.toFixed(2) }),
-    rho: slider(-0.9, 0.9, 0.5, { step: 0.05, label: 'error correlation ρ', format: (v) => v.toFixed(2) }),
-    shock: choice<'0' | '1'>(
-      [
-        { value: '0', label: 'y₁' },
-        { value: '1', label: 'y₂' },
-      ],
-      '0',
-      { label: 'shock to' },
-    ),
-    kind: choice<'raw' | 'orth'>(
-      [
-        { value: 'orth', label: 'orthogonalised' },
-        { value: 'raw', label: 'unit error' },
-      ],
-      'orth',
-      { label: 'response' },
-    ),
+  const tk = useTokens()
+  const { values: state, set } = useParams({
+    a11: 0.5,
+    a12: 0.2,
+    a21: 0.3,
+    a22: 0.4,
+    rho: 0.5,
+    shock: '0' as Shock,
+    kind: 'orth' as Kind,
   })
 
   const result = useMemo(() => {
-    const A: Mat2 = [
+    const A = [
       [state.a11, state.a12],
       [state.a21, state.a22],
     ]
-    const P = cholesky2([
-      [1, state.rho],
-      [state.rho, 1],
-    ]) ?? [
-      [1, 0],
-      [0, 1],
-    ]
     const j = Number(state.shock)
-    // Phi_h = A^h for a VAR(1). The response to shock j is column j of Phi_h, or of Phi_h P when orthogonalised.
-    let Phi: Mat2 = [
-      [1, 0],
-      [0, 1],
-    ]
-    const r1: number[] = []
-    const r2: number[] = []
-    for (let h = 0; h <= H; h++) {
-      const M = state.kind === 'orth' ? mul(Phi, P) : Phi
-      r1.push(M[0][j])
-      r2.push(M[1][j])
-      Phi = mul(A, Phi)
+    // Phi_h = A^h for a VAR(1). The response to shock j is column j of Phi_h, or of Phi_h P when orthogonalised, with P
+    // the Cholesky factor of the error covariance [[1, ρ], [ρ, 1]].
+    const fit = {
+      coefficients: [A],
+      nVars: 2,
+      sigma: [
+        [1, state.rho],
+        [state.rho, 1],
+      ],
     }
-    const e = eig2(A)
-    const eigs: [number, number][] =
-      e.kind === 'real'
-        ? [
-            [e.values[0], 0],
-            [e.values[1], 0],
-          ]
-        : [
-            [e.re, e.im],
-            [e.re, -e.im],
-          ]
+    const irf = varImpulseResponse(fit, H, { orthogonal: state.kind === 'orth' })
+    const r1 = irf.map((M) => M[0][j])
+    const r2 = irf.map((M) => M[1][j])
+    const z = eigvals(A)
+    const re = toFlat(real(z))
+    const im = toFlat(imag(z))
+    const eigs: [number, number][] = [
+      [re[0], im[0]],
+      [re[1], im[1]],
+    ]
     const radius = Math.max(...eigs.map(([x, y]) => Math.hypot(x, y)))
     return { r1, r2, eigs, radius }
   }, [state.a11, state.a12, state.a21, state.a22, state.rho, state.shock, state.kind])
 
-  const charts = useMemo(() => {
-    const h = Array.from({ length: H + 1 }, (_, i) => i)
-    const irf = [
-      { name: 'response of y₁', x: h, y: result.r1, slot: 0 },
-      { name: 'response of y₂', x: h, y: result.r2, slot: 1 },
-    ] as const
-    const plane = [
-      { name: 'unit circle', x: CIRCLE.map(Math.cos), y: CIRCLE.map(Math.sin), muted: true },
-      {
-        name: 'eigenvalues of A',
-        x: result.eigs.map((p) => p[0]),
-        y: result.eigs.map((p) => p[1]),
-        emphasis: true,
-      },
-    ] as const
-    return { irf, plane }
-  }, [result])
 
   const stable = result.radius < 1
   const eigText =
@@ -112,34 +78,92 @@ export function VarImpulse() {
       ? `${formatNumber(result.eigs[0][0])}, ${formatNumber(result.eigs[1][0])}`
       : `${formatNumber(result.eigs[0][0])} ± ${formatNumber(Math.abs(result.eigs[0][1]))}i`
 
-  const xAxis = useAxis({ label: 'horizon h', range: [0, H] })
-  const yAxis = useAxis({ label: 'response', hold: 'union' })
-  const xAxis2 = useAxis({ label: 'real part', range: [-2.5, 2.5] })
-  const yAxis2 = useAxis({ label: 'imaginary part', range: [-2.5, 2.5], equal: xAxis2 })
-  return (
-    <Figure
-      title="Impulse responses of a two-variable VAR(1)"
-      state={state}
-      caption="The sliders set the coefficient matrix A of y_t = A y_{t−1} + u_t and the correlation ρ between the two errors (each with variance 1). The left panel shows how y₁ and y₂ respond over h steps to a one-standard-deviation shock in the chosen equation. The orthogonalised response uses the Cholesky factor of the error covariance, with y₁ ordered first, so a shock to y₁ also moves y₂ at h = 0 by ρ. The right panel shows the eigenvalues of A. Inside the unit circle the responses die out; complex eigenvalues make them oscillate; an eigenvalue outside the circle makes them explode."
+  const yRange = useHeldRange(niceRange(padRange(extentOf([...result.r1, ...result.r2]) ?? [-1, 1], 0.04)))
+  const buildIrf = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'response of y₁', x: HORIZONS, y: result.r1, colour: tk.tab0, width: 2 },
+            { name: 'response of y₂', x: HORIZONS, y: result.r2, colour: tk.tab1, width: 2 },
+          ]),
+        ],
+        { figure: fig, x: { label: 'horizon h', limits: [0, H] }, y: { label: 'response', limits: yRange } },
+      ),
+    [result, tk, yRange],
+  )
+  const buildPlane = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([{ name: 'unit circle', x: CIRCLE.map(Math.cos), y: CIRCLE.map(Math.sin), colour: tk.muted, width: 1, opacity: 0.7 }]),
+          points([
+            {
+              name: 'eigenvalues of A',
+              x: result.eigs.map((p) => p[0]),
+              y: result.eigs.map((p) => p[1]),
+              colour: tk.fg,
+              size: 9,
+            },
+          ]),
+        ],
+        {
+          figure: fig,
+          aspect: 'equal',
+          x: { label: 'real part', limits: [-2.5, 2.5] },
+          y: { label: 'imaginary part', limits: [-2.5, 2.5] },
+        },
+      ),
+    [result, tk],
+  )
 
-      readouts={
+  const coef = (label: string, value: number, onChange: (v: number) => void, min: number, max: number) => (
+    <NumberField
+      label={label}
+      value={value}
+      onChange={onChange}
+      min={min}
+      max={max}
+      step={0.05}
+      format={(v) => v.toFixed(2)}
+    />
+  )
+
+  return (
+    <FigureFrame
+      width="fill"
+      height="auto"
+      title="Impulse responses of a two-variable VAR(1)"
+      caption="The sliders set the coefficient matrix A of y_t = A y_{t−1} + u_t and the correlation ρ between the two errors (each with variance 1). The left panel shows how y₁ and y₂ respond over h steps to a one-standard-deviation shock in the chosen equation. The orthogonalised response uses the Cholesky factor of the error covariance, with y₁ ordered first, so a shock to y₁ also moves y₂ at h = 0 by ρ. The right panel shows the eigenvalues of A. Inside the unit circle the responses die out; complex eigenvalues make them oscillate; an eigenvalue outside the circle makes them explode."
+      controls={
         <>
-          <Readout label="eigenvalues of A" value={eigText} />
-          <Readout label="largest modulus" value={formatNumber(result.radius)} />
-          <Readout label="VAR" value={stable ? 'stable' : 'not stable'} />
+          {coef('a₁₁', state.a11, (v) => set({ a11: v }), -1, 1.2)}
+          {coef('a₁₂ (effect of y₂ on y₁)', state.a12, (v) => set({ a12: v }), -1, 1)}
+          {coef('a₂₁ (effect of y₁ on y₂)', state.a21, (v) => set({ a21: v }), -1, 1)}
+          {coef('a₂₂', state.a22, (v) => set({ a22: v }), -1, 1.2)}
+          <NumberField
+            label="error correlation ρ"
+            value={state.rho}
+            onChange={(v) => set({ rho: v })}
+            min={-0.9}
+            max={0.9}
+            step={0.05}
+            format={(v) => v.toFixed(2)}
+          />
+          <Choice label="shock to" value={state.shock} options={SHOCKS} onChange={(v) => set({ shock: v })} />
+          <Choice label="response" value={state.kind} options={KINDS} onChange={(v) => set({ kind: v })} />
         </>
       }
+      readouts={[
+        { label: 'eigenvalues of A', value: eigText },
+        { label: 'largest modulus', value: formatNumber(result.radius) },
+        { label: 'VAR', value: stable ? 'stable' : 'not stable' },
+      ]}
     >
       <div className="grid gap-4 md:grid-cols-[2fr_1fr] md:items-center">
-        <Plot x={xAxis} y={yAxis} height={280}>
-          <Curve {...charts.irf[0]} />
-          <Curve {...charts.irf[1]} />
-        </Plot>
-        <Plot x={xAxis2} y={yAxis2}>
-          <Curve {...charts.plane[0]} />
-          <Points {...charts.plane[1]} />
-        </Plot>
+        <ResponsiveChart className="min-w-0" aspect={480 / 280} narrowAspect={1.4} build={buildIrf} />
+        <ResponsiveChart className="min-w-0" square build={buildPlane} />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { choice, Figure, Readout, useFigureState } from 'aifn-render'
+import { FigureFrame, Select, useParams } from 'omai-render/react'
 
 interface RawItem {
   rawCategory: string
@@ -17,20 +17,18 @@ const RAW_INVENTORY: RawItem[] = [
   { rawCategory: 'Cell Phone', rawPrice: '$820', rawWeight: '0.40 lbs', rawDate: '11-Oct-2026' },
 ]
 
+type PipelineStep = 'raw' | 'canonical'
+
+const PIPELINE_STEP_OPTIONS: { value: PipelineStep; label: string }[] = [
+  { value: 'raw', label: 'raw multi-source inputs (heterogeneous variants)' },
+  { value: 'canonical', label: 'standardised canonical representation' },
+]
+
 export function ValueStandardisationVisualizer() {
-  const state = useFigureState({
-    pipelineStep: choice<'raw' | 'canonical'>(
-      [
-        { value: 'raw', label: 'raw multi-source inputs (heterogeneous variants)' },
-        { value: 'canonical', label: 'standardised canonical representation' },
-      ],
-      'raw',
-      { label: 'standardisation state' },
-    ),
-  })
+  const { values, set } = useParams({ pipelineStep: 'raw' as PipelineStep })
 
   const results = useMemo(() => {
-    if (state.pipelineStep === 'raw') {
+    if (values.pipelineStep === 'raw') {
       return {
         rows: RAW_INVENTORY.map((item) => ({
           category: item.rawCategory,
@@ -67,22 +65,31 @@ export function ValueStandardisationVisualizer() {
       weightUnits: 'Unified SI (kg)',
       dateFormats: 'Unified ISO 8601',
     }
-  }, [state.pipelineStep])
+  }, [values.pipelineStep])
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Entity canonicalisation and value standardisation"
-      state={state}
-      hoverReadout={false}
       caption="Value standardisation collapses equivalence classes of heterogeneous representations into canonical formats. In raw multi-source ingestion, six records for two products exhibit five distinct category strings, three currency units, three weight units, and four date dialects. Standardisation case-folds and aliases categories, applies point-in-time exchange rates, normalizes physical units to SI kilograms, and standardizes dates to ISO 8601."
-      readouts={
+      exportFormats={[]}
+      controls={
         <>
-          <Readout label="category cardinality" value={`${results.uniqueCategories} levels`} />
-          <Readout label="price scale" value={results.priceCurrencies} />
-          <Readout label="weight scale" value={results.weightUnits} />
-          <Readout label="date standard" value={results.dateFormats} />
+          <Select
+            label="standardisation state"
+            value={values.pipelineStep}
+            options={PIPELINE_STEP_OPTIONS}
+            onChange={(v) => set({ pipelineStep: v })}
+          />
         </>
       }
+      readouts={[
+        { label: 'category cardinality', value: `${results.uniqueCategories} levels` },
+        { label: 'price scale', value: results.priceCurrencies },
+        { label: 'weight scale', value: results.weightUnits },
+        { label: 'date standard', value: results.dateFormats },
+      ]}
     >
       <div style={{ padding: '12px 16px', overflowX: 'auto', fontSize: '13px', lineHeight: 1.5 }}>
         <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
@@ -100,8 +107,8 @@ export function ValueStandardisationVisualizer() {
                 <td
                   style={{
                     padding: '6px 8px',
-                    color: state.pipelineStep === 'canonical' ? '#16a34a' : 'inherit',
-                    fontWeight: state.pipelineStep === 'canonical' ? 600 : 'normal',
+                    color: values.pipelineStep === 'canonical' ? '#16a34a' : 'inherit',
+                    fontWeight: values.pipelineStep === 'canonical' ? 600 : 'normal',
                   }}
                 >
                   {row.category}
@@ -114,6 +121,6 @@ export function ValueStandardisationVisualizer() {
           </tbody>
         </table>
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

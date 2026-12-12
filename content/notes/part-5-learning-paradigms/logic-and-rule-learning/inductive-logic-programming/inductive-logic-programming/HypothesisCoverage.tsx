@@ -1,20 +1,10 @@
 import { useMemo, useState } from 'react'
-import { prologProgram, solveQuery } from 'aifn-compute/logic/resolution'
-import {
-  choice,
-  cn,
-  Diagram,
-  Figure,
-  Readout,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-  useFigureState,
-  type DiagramEdge,
-} from 'aifn-render'
+import { consult, solve } from 'omai-engine/logic'
+import { FigureFrame, Select, useParams } from 'omai-render/react'
+import { Diagram } from '@/components/diagram/Diagram'
+import type { DiagramEdge } from '@/components/diagram/types'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { cn } from '@/lib/utils'
 import { FAMILY_TEXT, familyDiagram } from '../_shared/family'
 
 interface Task {
@@ -104,17 +94,12 @@ const TASKS: Record<'grandparent' | 'daughter' | 'ancestor', Task> = {
   },
 }
 
-const schema = {
-  task: choice(
-    (Object.keys(TASKS) as (keyof typeof TASKS)[]).map((k) => ({ value: k, label: TASKS[k].label })),
-    'grandparent',
-    { label: 'target relation' },
-  ),
-}
+type TaskName = keyof typeof TASKS
+const TASK_OPTIONS = (Object.keys(TASKS) as TaskName[]).map((k) => ({ value: k, label: TASKS[k].label }))
 
 /** Which candidate programs cover which examples, by running each example as a query against B ∪ H. */
 export function HypothesisCoverage() {
-  const state = useFigureState(schema)
+  const { values: state, set } = useParams({ task: 'grandparent' as TaskName })
   const task = TASKS[state.task]
   const [picked, setPicked] = useState<{ task: string; row: number } | null>(null)
   const row = picked && picked.task === state.task ? picked.row : task.initial
@@ -122,9 +107,9 @@ export function HypothesisCoverage() {
   const table = useMemo(
     () =>
       task.hypotheses.map((h) => {
-        const program = prologProgram(`${FAMILY_TEXT}\n${h}`, { library: false })
+        const program = consult(`${FAMILY_TEXT}\n${h}`, { library: false })
         const covers = ([a, b]: readonly [string, string]) =>
-          solveQuery(program, `${task.target}(${a}, ${b})`, { maxSolutions: 1, maxSteps: 5000 }).solutions.length > 0
+          solve(program, `${task.target}(${a}, ${b})`, { maxSolutions: 1, maxSteps: 5000 }).answers.length > 0
         return { text: h, pos: task.positives.map(covers), neg: task.negatives.map(covers) }
       }),
     [task],
@@ -143,13 +128,9 @@ export function HypothesisCoverage() {
         arrow: 'end' as const,
         tone: 2,
         dashed: !current.pos[i],
-        highlight: current.pos[i],
-        state: current.pos[i] ? undefined : ('idle' as const),
       })),
       ...task.negatives.flatMap(([a, b], i) =>
-        current.neg[i]
-          ? [{ from: a, to: b, route: 'curve' as const, bend: -0.9, arrow: 'end' as const, tone: 1, highlight: true }]
-          : [],
+        current.neg[i] ? [{ from: a, to: b, route: 'curve' as const, bend: -0.9, arrow: 'end' as const, tone: 1 }] : [],
       ),
     ]
     return familyDiagram({ extra })
@@ -166,21 +147,22 @@ export function HypothesisCoverage() {
   const example = ([a, b]: readonly [string, string]) => `${a}, ${b}`
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
+      exportFormats={[]}
       title="Candidate hypotheses and the examples they cover"
-      state={state}
-      defaultSize="L"
-      hoverReadout={false}
-      readouts={
-        <>
-          <Readout label="positives covered" value={`${p} of ${task.positives.length}`} />
-          <Readout label="negatives covered" value={`${n} of ${task.negatives.length}`} />
-          <Readout label="selected H is" value={verdict} />
-        </>
+      controls={
+        <Select label="target relation" value={state.task} options={TASK_OPTIONS} onChange={(v) => set({ task: v })} />
       }
+      readouts={[
+        { label: 'positives covered', value: `${p} of ${task.positives.length}` },
+        { label: 'negatives covered', value: `${n} of ${task.negatives.length}` },
+        { label: 'selected H is', value: verdict },
+      ]}
       caption="Background knowledge B: the parent facts drawn as arrows from parent to child, and female facts (shaded people). Pick a target relation, then click a row of the table to choose a hypothesis H. A cell is ✓ when B ∪ H entails the example, decided by running it as a Prolog query. In the tree, a solid curve in the third colour is a positive example H covers and a dashed one a positive it misses; a curve in the second colour is a negative example H wrongly covers. A complete and consistent row covers every positive and no negative."
     >
-      <div className="grid h-full gap-3 md:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
+      <div className="grid gap-3 md:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
         <div className="min-h-56">
           <Diagram spec={spec} ariaLabel="Family tree with the examples covered by the selected hypothesis" />
         </div>
@@ -229,6 +211,6 @@ export function HypothesisCoverage() {
           </Table>
         </div>
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

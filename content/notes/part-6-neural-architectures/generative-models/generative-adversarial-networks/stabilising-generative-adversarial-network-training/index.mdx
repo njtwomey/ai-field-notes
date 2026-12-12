@@ -1,28 +1,226 @@
 ---
 title: 'Stabilising GAN training'
 kind: technique
-summary: 'GAN training is a two-player game whose dynamics can cycle or collapse onto a few modes. Spectral normalisation and $R_1$ gradient penalties bound the discriminator, the non-saturating loss keeps generator gradients alive, and two time-scale updates help convergence.'
-tags: [generative-models, adversarial-training, deep-learning]
-aliases: ['GAN training stability', 'R1 penalty', 'two time-scale update rule', 'TTUR']
+summary: 'GAN training is a two-player game whose gradient dynamics can cycle or collapse onto a few modes. The R1 gradient penalty and spectral normalisation bound the discriminator, the non-saturating loss keeps generator gradients alive, and two time-scale updates help convergence.'
+tags: [generative-models, adversarial-training, deep-learning, game-theory, worked-example]
+aliases: ['GAN training stability', 'R1 penalty', 'R1 regularisation', 'zero-centred gradient penalty', 'R2 penalty', 'two time-scale update rule', 'TTUR', 'Dirac GAN']
 requires: [wasserstein-gan, weight-and-spectral-normalisation]
-related: [generative-adversarial-network, precision-and-recall-for-generative-models]
-references: []
-status: stub
-updated: 2026-10-17
+related: [generative-adversarial-network, precision-and-recall-for-generative-models, frechet-inception-distance, stability-and-equilibria, adam]
+references: [mescheder2018, goodfellow2014, salimans2016, miyato2018, gulrajani2017, heusel2017, zhang2019sagan, brock2019, karras2018progressive, karras2019stylegan, karras2020stylegan2, karras2020ada, huang2024r3gan, lucic2018, lim2017geometric, mao2017lsgan]
+status: draft
+updated: 2026-12-05
 ---
 
+import { DiracDynamics } from './DiracDynamics'
+import { StabiliserRing } from './StabiliserRing'
+
 <Definition>
-To be written.
+**Stabilising GAN training** means changing the losses, the discriminator or the optimiser of a
+<NoteLink to="generative-adversarial-network">generative adversarial network</NoteLink> so that gradient steps on the
+two-player game approach its equilibrium instead of circling it, diverging, or collapsing the generator onto a few
+modes. The standard tools are the non-saturating generator loss, a zero-centred gradient penalty on the discriminator
+(R1), spectral normalisation of the discriminator's layers, and separate <Gloss name="learning-rate">learning
+rates</Gloss> for the two players (the two time-scale update rule).
 </Definition>
 
 ## Problem
 
+A GAN trains a generator $G_{\thetavec}$ and a discriminator $D_{\phivec}$ by alternating gradient steps on two losses.
+Write $f_{\phivec}(\xvec) \in \reals$ for the discriminator's logit, so
+$D_{\phivec}(\xvec) = \sigma(f_{\phivec}(\xvec))$ with $\sigma$ the logistic function. The discriminator minimises the
+cross-entropy of telling data from samples; the generator minimises its own loss on the discriminator's verdict. Each
+player descends its own loss, so the pair of updates is not the gradient of any single function.
+<NoteLink to="gradient-descent">Gradient descent</NoteLink> with a small enough step always decreases the function it
+descends. Gradient steps on a game have no such guarantee: they can rotate around the equilibrium for ever.
+
+Three failures follow in practice.
+
+- **Oscillation and divergence.** The parameters circle the equilibrium or spiral away from it. Sample quality rises
+  and falls during training.
+- **Mode collapse.** The generator puts its mass on a few modes of the data. The discriminator learns to reject those
+  modes, and the generator moves to others, so the set of modes it covers changes from checkpoint to checkpoint
+  <Cite id="salimans2016" />.
+- **Vanishing generator gradients.** A discriminator that separates data from samples perfectly saturates, and the
+  minimax generator loss $\log(1 - D(G(\zvec)))$ then has gradient near zero.
+
+The <NoteLink to="wasserstein-gan">Wasserstein GAN</NoteLink> addresses the third failure by replacing the classifier
+with a Lipschitz critic. It does not by itself make the game converge: WGAN and WGAN-GP with a finite number of critic
+steps per generator step can also fail to converge <Cite id="mescheder2018" />. The methods here act on the dynamics
+of the game.
+
 ## Mechanism
+
+### The Dirac GAN
+
+Mescheder, Geiger and Nowozin reduce the game to two scalars <Cite id="mescheder2018" />. The data are the single point
+$x = 0$. The generator outputs the single point $\theta \in \reals$. The discriminator is linear, $f_{\psi}(x) = \psi x$
+with $\psi \in \reals$. The unique equilibrium is $(\theta, \psi) = (0, 0)$: the generator sits on the data and the
+discriminator outputs logit 0, probability $\tfrac12$, everywhere.
+
+The discriminator's loss is the logistic loss on the real point (logit $\psi \cdot 0 = 0$) and the fake point (logit
+$\psi\theta$):
+
+$$
+L_D(\theta, \psi) = \log\paren{1 + e^{0}} + \log\paren{1 + e^{\psi\theta}}.
+$$
+
+The non-saturating generator loss is $L_G(\theta, \psi) = \log\paren{1 + e^{-\psi\theta}}$. Each player takes a step
+of size $\eta > 0$ against its own gradient:
+
+$$
+\frac{\partial L_G}{\partial \theta} = -\psi\, \sigma(-\psi\theta), \qquad
+\frac{\partial L_D}{\partial \psi} = \theta\, \sigma(\psi\theta).
+$$
+
+Near the equilibrium $\sigma(\pm\psi\theta) \approx \tfrac12$. The direction of motion
+$\vvec = -(\partial L_G / \partial\theta,\ \partial L_D / \partial\psi)$ is then linear in the parameters:
+
+$$
+\vvec(\theta, \psi) \approx \Jmat \begin{pmatrix} \theta \\ \psi \end{pmatrix}, \qquad
+\Jmat = \begin{pmatrix} 0 & \tfrac12 \\ -\tfrac12 & 0 \end{pmatrix}.
+$$
+
+$\Jmat$ is a rotation generator: its eigenvalues are $\pm \tfrac{i}{2}$, with zero real part. The continuous flow
+$\dot{\pvec} = \Jmat\pvec$, with $\pvec = (\theta, \psi)$, circles the equilibrium at constant radius. A simultaneous
+gradient step multiplies $\pvec$ by $\eye + \eta\Jmat$, whose eigenvalues $1 \pm \tfrac{i\eta}{2}$ have modulus
+$\sqrt{1 + \eta^2/4} > 1$. Every step pushes the parameters outwards near the equilibrium, whatever the learning rate.
+Alternating steps (the discriminator first, then the generator against the new discriminator) give an update matrix with
+determinant 1 and, for $\eta < 4$, complex eigenvalues on the unit circle, so the linearised iterates circle the
+equilibrium without approaching it. The minimax generator loss has the same linearisation. The game is locally unstable
+because the generator's and the discriminator's gradients are each other's rotation, not because of the loss's
+curvature.
+
+### The R1 penalty
+
+R1 regularisation adds to the discriminator's loss the squared norm of its input gradient on real data
+<Cite id="mescheder2018" />:
+
+$$
+R_1(\phivec) = \frac{\gamma}{2}\, \expect_{\xvec \sim p_{\text{data}}}\brack{\norm{\nabla_{\xvec} f_{\phivec}(\xvec)}^2},
+$$
+
+with weight $\gamma > 0$. The penalty is zero-centred: it pushes the discriminator's slope on the data towards 0, not
+towards 1 as the WGAN-GP penalty does. An equilibrium discriminator that is constant has zero input gradient, so the
+penalty vanishes there and does not move the equilibrium. Applying the same penalty on generated samples is called
+R2.
+
+In the Dirac GAN, $\nabla_x f_{\psi}(x) = \psi$, so $R_1 = \tfrac{\gamma}{2}\psi^2$ and the discriminator's gradient
+gains a term $\gamma\psi$. The linearised field becomes
+
+$$
+\Jmat_\gamma = \begin{pmatrix} 0 & \tfrac12 \\ -\tfrac12 & -\gamma \end{pmatrix}, \qquad
+\lambda_{\pm} = \frac{-\gamma \pm \sqrt{\gamma^2 - 1}}{2}.
+$$
+
+Both eigenvalues have real part $-\gamma/2 < 0$ when $\gamma < 1$, and both are negative reals when $\gamma \ge 1$.
+The flow is a damped rotation that spirals into $(0, 0)$, and gradient steps with a small enough $\eta$ follow it.
+Mescheder et al. prove local convergence of R1-regularised GAN training also when the data and generator
+distributions lie on low-dimensional manifolds, the case images are in <Cite id="mescheder2018" />.
+
+<DiracDynamics />
+
+### Spectral normalisation
+
+Spectral normalisation divides each weight matrix of the discriminator by an estimate of its largest singular value,
+updated by one step of power iteration per training step <Cite id="miyato2018" />. With 1-Lipschitz activations the
+logit $f_{\phivec}$ is then at most 1-Lipschitz in $\xvec$, so its input gradients are bounded everywhere, not only on
+the data (see <NoteLink to="weight-and-spectral-normalisation">weight and spectral normalisation</NoteLink>). A bounded
+slope prevents the discriminator from saturating sharply between nearby real and generated points. Spectral
+normalisation is a constraint on the architecture: it applies to every input, costs one
+<NoteLink to="matrix-vector-product">matrix-vector product</NoteLink> per layer per step and needs no extra backward
+pass.
+
+### The non-saturating loss and other generator losses
+
+The non-saturating loss $-\log D(G(\zvec))$ gives the generator a gradient of order 1 where the discriminator rejects
+its samples, while the minimax loss gives a gradient near 0 there <Cite id="goodfellow2014" />. The
+<Gloss name="hinge-loss">hinge loss</Gloss> <Cite id="lim2017geometric" /> and the least-squares loss
+<Cite id="mao2017lsgan" /> are common alternatives with the same purpose. None of them changes the rotational structure
+of the game.
+
+### Two time-scale updates
+
+The two time-scale update rule (TTUR) gives the two players separate learning rates <Cite id="heusel2017" />. Under
+stochastic-approximation conditions, a discriminator that moves on a faster time scale tracks its best response to the
+current generator, and Heusel et al. prove convergence of the pair to a stationary local Nash equilibrium. In practice
+the discriminator's rate is set to a few times the generator's: SAGAN uses $4 \times 10^{-4}$ and $10^{-4}$ with
+<NoteLink to="adam">Adam</NoteLink> <Cite id="zhang2019sagan" />, and BigGAN $2 \times 10^{-4}$ and $5 \times 10^{-5}$
+<Cite id="brock2019" />.
+
+<StabiliserRing />
 
 ## Worked example
 
+Run the Dirac GAN with simultaneous steps of size $\eta = 0.5$ from $(\theta_0, \psi_0) = (1, 0)$, first without R1.
+
+1. At $(1, 0)$ the product $\psi\theta$ is 0, so $\partial L_G / \partial\theta = -0 \cdot \sigma(0) = 0$ and
+   $\partial L_D / \partial\psi = 1 \cdot \sigma(0) = 0.5$. The step gives $\theta_1 = 1$ and
+   $\psi_1 = 0 - 0.5 \times 0.5 = -0.25$. The discriminator now assigns the fake point a negative logit, so it calls it
+   fake.
+2. At $(1, -0.25)$, $\psi\theta = -0.25$, $\sigma(0.25) = 0.562$ and $\sigma(-0.25) = 0.438$. The generator's gradient
+   is $-(-0.25)(0.562) = 0.141$, so $\theta_2 = 1 - 0.5 \times 0.141 = 0.930$. The discriminator's gradient is
+   $1 \times 0.438 = 0.438$, so $\psi_2 = -0.25 - 0.219 = -0.469$.
+3. Two more steps give $(0.787, -0.652)$ and $(0.584, -0.799)$. The generator moves towards the data, but the
+   discriminator keeps growing more negative: the pair rotates clockwise around $(0, 0)$.
+
+Now add R1 with $\gamma = 1$. The discriminator's gradient gains $\gamma\psi$.
+
+1. At $(1, 0)$ the extra term is $0$, so the first step is unchanged: $(1, -0.25)$.
+2. At $(1, -0.25)$ the discriminator's gradient is $0.438 + 1 \times (-0.25) = 0.188$, so
+   $\psi_2 = -0.25 - 0.094 = -0.344$. The generator's step is unchanged, $\theta_2 = 0.930$.
+3. Two more steps give $(0.830, -0.368)$ and $(0.724, -0.360)$. The penalty stops $\psi$ from growing, and the
+   trajectory spirals inwards.
+
+The linearised growth factor per step confirms the picture. Without R1 it is $\sqrt{1 + 0.5^2/4} = 1.031$, so near
+the equilibrium the radius grows by about 3% per step. With $\gamma = 1$ the step matrix is $\eye + 0.5\Jmat_1$, with
+the repeated eigenvalue $1 - 0.5 \times 0.5 = 0.75$, so the radius shrinks by a quarter per step.
+
 ## Cost
+
+- **R1** needs the gradient of $\norm{\nabla_{\xvec} f}^2$ with respect to $\phivec$, a second-order derivative computed
+  by backpropagating through a backward pass. A regularised discriminator step costs about twice an unregularised one.
+  <NoteLink to="stylegan">StyleGAN2</NoteLink> evaluates R1 only once every 16 minibatches, scaled up to compensate,
+  which recovers most of the cost with no loss in quality <Cite id="karras2020stylegan2" />.
+- **Spectral normalisation** costs one power-iteration step per weight matrix per training step.
+- **TTUR** and the choice of loss cost nothing.
+- An <Gloss name="ema">exponential moving average</Gloss> of the generator's weights, used for evaluation and sampling,
+  smooths out the oscillations that remain at the cost of one extra copy of the generator
+  <Cite id="karras2018progressive" />.
 
 ## Trade-offs
 
+- **The R1 weight $\gamma$.** Too small and the discriminator keeps its rotational dynamics; too large and the
+  discriminator becomes nearly flat, so the generator learns slowly. StyleGAN sets $\gamma$ per dataset and
+  resolution, with $\gamma = 10$ for faces at $1024 \times 1024$ <Cite id="karras2019stylegan" />.
+- **Spectral normalisation against capacity.** Bounding every layer's spectral norm bounds the product, which is often
+  far above the network's true Lipschitz constant. The bound restricts the discriminator more than necessary, and a
+  spectrally normalised critic can underestimate distances between distributions.
+- **Penalties on data, samples or interpolates.** R1 penalises on real data, R2 on generated samples and WGAN-GP on
+  interpolates between them. Huang et al. combine R1 and R2 with a relativistic pairing loss and train a modern
+  convolutional GAN without the other tricks of earlier GANs <Cite id="huang2024r3gan" />.
+- **Faster discriminator, worse generator gradient.** A discriminator that learns much faster than the generator can
+  reach saturation; the two time-scale rule assumes the discriminator's loss stays smooth enough to give a useful
+  gradient.
+
+Practice since about 2020 settles on a short recipe: the non-saturating or hinge loss, R1 on the discriminator, Adam
+with $\beta_1$ of 0 or 0.5, an exponential moving average of the generator, and spectral normalisation in architectures
+built around it such as SAGAN and BigGAN. With little data, differentiable augmentation of the discriminator's inputs
+(adaptive discriminator augmentation) keeps the discriminator from memorising the training set
+<Cite id="karras2020ada" />.
+
 ## Pitfalls
+
+- **Loss curves do not show convergence.** The two losses of a GAN measure each player against the other's current
+  state. They can stay flat while samples improve or degrade. Track a sample metric such as the
+  <NoteLink to="frechet-inception-distance">Fréchet Inception distance</NoteLink> or
+  <NoteLink to="precision-and-recall-for-generative-models">precision and recall</NoteLink>, and mode coverage on a
+  mixture with known modes.
+- **Batch normalisation in the discriminator** couples the samples of a batch and changes the meaning of a per-sample
+  gradient penalty. Use <NoteLink to="layer-normalisation">layer normalisation</NoteLink> or none with gradient
+  penalties.
+- **Comparisons across seeds.** GAN results vary strongly with the seed, the architecture and the hyperparameters. A
+  large-scale study found that most GAN losses reach similar scores given enough hyperparameter search and random
+  restarts <Cite id="lucic2018" />. Compare settings over several seeds and
+  <NoteLink to="tuning-budgets-in-comparisons">equal tuning budgets</NoteLink>.
+- **A converged game is not a good model.** Convergence to a local equilibrium says nothing about whether the
+  generator covers all modes of the data. A generator can sit at a local equilibrium on a subset of the modes.

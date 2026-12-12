@@ -1,5 +1,7 @@
-import { Diagram, Figure, MathText } from 'aifn-render'
-import type { DiagramEdge, DiagramNode, DiagramSpec } from 'aifn-render'
+import { FigureFrame } from 'omai-render/react'
+import { Diagram } from '@/components/diagram/Diagram'
+import { MathText } from '@/components/content/MathText'
+import type { DiagramEdge, DiagramNode, DiagramSpec } from '@/components/diagram/types'
 
 const node = (id: string, x: number, y: number, label: string, tone: number | 'neutral'): DiagramNode => ({
   id,
@@ -45,13 +47,16 @@ const spec: DiagramSpec = {
 
 export function TopicTree() {
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
+      exportFormats={[]}
       title="A topic tree grown by the nested Chinese restaurant process"
       caption={
         <MathText text="Each box is a topic, shown by its most probable words. Edge labels count the documents whose root-to-leaf path uses that edge. The root topic holds words common to every document; deeper topics are more specific. A new document picks a child in proportion to these counts, or a new child in proportion to $\gamma$, at every level." />
       }
     >
       <Diagram spec={spec} ariaLabel="A three-level topic hierarchy with document counts on its edges" />
-    </Figure>
+    </FigureFrame>
   )
 }

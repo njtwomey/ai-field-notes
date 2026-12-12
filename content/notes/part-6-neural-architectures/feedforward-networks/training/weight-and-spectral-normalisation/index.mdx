@@ -1,28 +1,222 @@
 ---
 title: 'Weight and spectral normalisation'
 kind: technique
-summary: 'Weight normalisation reparameterises each weight vector as $\wvec=g\,\vvec/\norm{\vvec}$, separating length from direction. Spectral normalisation divides a weight matrix by its largest singular value, estimated by one power iteration per step, bounding the layer''s Lipschitz constant by 1.'
-tags: [training, normalisation, deep-learning]
+summary: 'Weight normalisation writes each weight vector as $\wvec=g\,\vvec/\norm{\vvec}$, separating its length $g$ from its direction. Spectral normalisation divides a weight matrix by its largest singular value, estimated by one power iteration per step, which makes the layer 1-Lipschitz.'
+tags: [training, normalisation, deep-learning, worked-example]
 aliases: ['weight normalisation', 'weight norm', 'spectral normalisation', 'Lipschitz constraint']
 requires: [layer-normalisation, matrix-norms]
-related: [wasserstein-gan, singular-value-decomposition, batch-normalisation]
-references: []
-status: stub
-updated: 2026-10-17
+related:
+  [
+    batch-normalisation,
+    wasserstein-gan,
+    stabilising-generative-adversarial-network-training,
+    singular-value-decomposition,
+    eigendecomposition,
+    weight-initialisation,
+  ]
+references: [salimans2016weightnorm, miyato2018, zhang2019sagan, arjovsky2017, gulrajani2017]
+status: draft
+updated: 2026-12-05
 ---
 
+import { SpectralNormaliser } from './SpectralNormaliser'
+
 <Definition>
-To be written.
+**Weight normalisation** writes the weight vector $\wvec \in \reals^d$ of each unit as a learned length $g \in \reals$
+times a learned direction, $\wvec = g\,\vvec/\norm{\vvec}$, and trains $g$ and $\vvec$ in place of $\wvec$
+<Cite id="salimans2016weightnorm" />. **Spectral normalisation** replaces a weight matrix
+$\Wmat \in \reals^{m \times n}$ by $\Wmat/\sigma_1(\Wmat)$, where $\sigma_1$ is its largest singular value, estimated
+during training by one step of power iteration per update <Cite id="miyato2018" />. Both act on the weights rather than
+on the activations, so neither depends on the batch.
 </Definition>
 
 ## Problem
 
+<NoteLink to="batch-normalisation">Batch normalisation</NoteLink> and <NoteLink to="layer-normalisation" /> control the
+scale of the activations. They compute statistics of the data at every step, which makes batch normalisation depend on
+the batch and both cost a pass over the activations. Two needs are met more directly by constraining the weights.
+
+- **Conditioning.** The gradient of a unit's weight vector mixes two kinds of change: how far it points, set by its
+  length, and where it points, set by its direction. Gradient descent takes one step size for both. Separating them
+  gives the optimiser a parameter for scale and one for direction, which is most of what batch normalisation achieves,
+  without batch statistics. Salimans and Kingma proposed weight normalisation for settings where batch statistics are
+  noisy or unavailable: recurrent networks, reinforcement learning and generative models
+  <Cite id="salimans2016weightnorm" />.
+- **A bounded slope.** A function $f$ is $L$-Lipschitz when $\norm{f(\xvec) - f(\xvec')} \le L\norm{\xvec - \xvec'}$ for
+  all inputs. The <NoteLink to="wasserstein-gan">Wasserstein GAN</NoteLink> critic must be 1-Lipschitz, and a
+  discriminator with an unbounded slope can separate real from generated data so sharply that its gradient carries no
+  information to the generator (see <NoteLink to="stabilising-generative-adversarial-network-training" />). Clipping
+  weights or penalising the gradient enforce the bound approximately <Cite id="arjovsky2017" />
+  <Cite id="gulrajani2017" />. Spectral normalisation enforces it layer by layer <Cite id="miyato2018" />.
+
 ## Mechanism
+
+### Weight normalisation
+
+A unit computes $\phi(\wvec\transpose\xvec + b)$ with $\wvec = g\,\vvec/\norm{\vvec}$. The norm
+$\norm{\wvec} = \abs{g}$ whatever $\vvec$ is, so $g$ alone sets the length. Let $\nabla_{\wvec}L$ be the gradient of the
+loss with respect to $\wvec$, as backpropagation would give it. The chain rule gives the gradients with respect to the
+new parameters.
+
+1. **Length.** $\partial\wvec/\partial g = \vvec/\norm{\vvec}$, so
+   $\nabla_g L = \nabla_{\wvec}L\transpose\vvec/\norm{\vvec}$: the component of the gradient along the current
+   direction.
+2. **Direction.** The Jacobian of $\vvec \mapsto \vvec/\norm{\vvec}$ is
+   $(\I - \vvec\vvec\transpose/\norm{\vvec}^2)/\norm{\vvec}$. Writing
+   $\Mmat_{\wvec} = \I - \wvec\wvec\transpose/\norm{\wvec}^2$ for the projection that removes the component along
+   $\wvec$ (the same direction as $\vvec$),
+
+$$
+\nabla_{\vvec}L = \frac{g}{\norm{\vvec}}\,\Mmat_{\wvec}\,\nabla_{\wvec}L .
+$$
+
+Two properties follow from this formula <Cite id="salimans2016weightnorm" />.
+
+- **The direction gradient is orthogonal to $\vvec$.** $\vvec\transpose\Mmat_{\wvec} = \zeros\transpose$, so a
+  gradient step $\vvec' = \vvec - \eta\nabla_{\vvec}L$ satisfies
+  $\norm{\vvec'}^2 = \norm{\vvec}^2 + \eta^2\norm{\nabla_{\vvec}L}^2$ by Pythagoras. The norm of $\vvec$ can only grow.
+- **The step on the direction shrinks itself.** The change in direction per step is proportional to
+  $\eta\,g/\norm{\vvec}^2$. Large, noisy gradients grow $\norm{\vvec}$ and so lower the effective step size on the
+  direction. The scale of the weights cannot run away, and the optimiser is less sensitive to $\eta$.
+
+Salimans and Kingma also gave a data-dependent initialisation: pass one minibatch through the network, then set each
+unit's $g$ and $b$ so that its pre-activations have mean 0 and variance 1 on that batch. After that the statistics are
+never computed again. When a layer's inputs have zero mean and identity covariance, the pre-activation
+$\vvec\transpose\xvec/\norm{\vvec}$ already has variance 1, so weight normalisation and batch normalisation coincide.
+
+### Spectral normalisation
+
+The <NoteLink to="matrix-norms">spectral norm</NoteLink> of $\Wmat$ is its largest singular value,
+$\sigma_1(\Wmat) = \max_{\hvec \ne \zeros}\norm{\Wmat\hvec}/\norm{\hvec}$: the largest factor by which the linear map
+$\hvec \mapsto \Wmat\hvec$ stretches any vector. That factor is the map's Lipschitz constant. A network
+$f = \Wmat_L \circ \phi \circ \Wmat_{L-1} \circ \cdots \circ \phi \circ \Wmat_1$ with activations $\phi$ that are
+1-Lipschitz, such as <Gloss name="relu" /> or tanh, is a composition, and Lipschitz constants multiply under
+composition:
+
+$$
+\norm{f}_{\mathrm{Lip}} \le \prod_{\ell=1}^{L}\sigma_1(\Wmat_\ell) .
+$$
+
+Dividing every weight matrix by its own $\sigma_1$ makes every factor 1, and the network 1-Lipschitz
+<Cite id="miyato2018" />.
+
+Computing $\sigma_1$ exactly needs a <NoteLink to="singular-value-decomposition">singular value decomposition</NoteLink>
+per layer per step. Spectral normalisation instead runs power iteration (see <NoteLink to="eigendecomposition" />) and
+keeps its vectors between steps. With $\uvec \in \reals^m$ carried over from the previous step, one iteration is
+
+$$
+\vvec \leftarrow \frac{\Wmat\transpose\uvec}{\norm{\Wmat\transpose\uvec}}, \qquad
+\uvec \leftarrow \frac{\Wmat\vvec}{\norm{\Wmat\vvec}}, \qquad
+\hat\sigma = \uvec\transpose\Wmat\vvec ,
+$$
+
+and the layer uses $\Wmat/\hat\sigma$. Each iteration multiplies the component of $\uvec$ along the top left singular
+vector relative to the others by at least $(\sigma_1/\sigma_2)^2$, so the estimate converges geometrically when the gap
+between the two largest singular values is not small. Gradient steps change $\Wmat$ only a little, so the vectors from
+the previous step are already close to the new singular vectors, and one iteration per step keeps the estimate accurate
+<Cite id="miyato2018" />. The iteration is not differentiated: $\uvec$ and $\vvec$ are treated as constants, and the
+gradient flows through $\hat\sigma = \uvec\transpose\Wmat\vvec$.
+
+<Derivation title="The gradient through spectral normalisation">
+
+Let $\bar\Wmat = \Wmat/\sigma$ with $\sigma = \uvec_1\transpose\Wmat\vvec_1$ and $\uvec_1, \vvec_1$ the top singular
+vectors. The derivative of the largest singular value is $\partial\sigma/\partial\Wmat = \uvec_1\vvec_1\transpose$. For
+a small change $d\Wmat$,
+
+$$
+d\bar\Wmat = \frac{d\Wmat}{\sigma} - \frac{\Wmat}{\sigma^2}\,d\sigma
+= \frac{1}{\sigma}\paren{d\Wmat - \bar\Wmat\,\trace\paren{\vvec_1\uvec_1\transpose d\Wmat}} .
+$$
+
+Let $\Gmat = \partial L/\partial\bar\Wmat$. The change in the loss is $\trace(\Gmat\transpose d\bar\Wmat)$, so
+
+$$
+\frac{\partial L}{\partial\Wmat} =
+\frac{1}{\sigma}\paren{\Gmat - \trace\paren{\Gmat\transpose\bar\Wmat}\,\uvec_1\vvec_1\transpose} .
+$$
+
+The second term removes the part of the gradient that would only increase the top singular value, which the
+normalisation would undo. The gradient is also divided by $\sigma$, so a layer with a large raw norm learns slowly in
+raw units but at the usual rate in normalised units <Cite id="miyato2018" />.
+
+</Derivation>
 
 ## Worked example
 
+**Weight normalisation.** Take one unit with $\vvec = (3, 4)$ and $g = 2$, and suppose backpropagation gives
+$\nabla_{\wvec}L = (1, 0)$.
+
+1. **The weight.** $\norm{\vvec} = 5$, so $\wvec = 2 \times (3, 4)/5 = (1.2, 1.6)$ with $\norm{\wvec} = 2 = g$.
+2. **Gradient on the length.** $\nabla_g L = (1, 0)\transpose(0.6, 0.8) = 0.6$.
+3. **Gradient on the direction.** The unit direction is $(0.6, 0.8)$. Removing the gradient's component along it gives
+   $(1, 0) - 0.6\,(0.6, 0.8) = (0.64, -0.48)$, and multiplying by $g/\norm{\vvec} = 0.4$ gives
+   $\nabla_{\vvec}L = (0.256, -0.192)$.
+4. **Orthogonality.** $\vvec\transpose\nabla_{\vvec}L = 3 \times 0.256 - 4 \times 0.192 = 0$.
+5. **Growth.** A step with $\eta = 1$ gives $\vvec' = (2.744, 4.192)$ and
+   $\norm{\vvec'}^2 = 25.10 = 25 + 0.256^2 + 0.192^2$. The direction turned by $3.7°$; the next gradient of the same
+   size would turn it slightly less.
+
+**Spectral normalisation.** Take
+
+$$
+\Wmat = \begin{pmatrix} 3 & 1 \\ 1 & 2 \end{pmatrix},
+$$
+
+whose singular values are $\sigma_1 = (5 + \sqrt 5)/2 = 3.618$ and $\sigma_2 = 1.382$ (it is symmetric and positive
+definite, so they are its eigenvalues). Start power iteration from $\uvec_0 = (1, 0)$.
+
+1. **First iteration.** $\Wmat\transpose\uvec_0 = (3, 1)$, so $\vvec_1 = (0.949, 0.316)$. Then
+   $\Wmat\vvec_1 = (3.162, 1.581)$, with norm 3.536, so $\uvec_1 = (0.894, 0.447)$ and $\hat\sigma_1 = 3.536$, 2.3%
+   below $\sigma_1$.
+2. **Second iteration.** $\vvec_2 = (0.868, 0.496)$ and $\hat\sigma_2 = 3.616$, 0.05% below.
+3. **Third iteration.** $\hat\sigma_3 = 3.6180$; the vectors have converged to $\uvec = \vvec = (0.851, 0.526)$.
+4. **The normalised matrix.** $\Wmat/3.618$ has entries $0.829, 0.276, 0.276, 0.553$ and singular values 1 and 0.382. It
+   maps the unit circle to an ellipse that touches the unit circle along $\pm(0.851, 0.526)$ and lies inside it
+   elsewhere.
+
+<SpectralNormaliser />
+
+The figure runs the same iteration with the engine's spectral normalisation for any $2 \times 2$ matrix. With a single
+iteration from a fixed start the estimate is low, and the normalised map can still stretch some input by a few percent.
+Started from $\uvec_0$ nearly orthogonal to the top singular vector, the first estimates are close to $\sigma_2$: the
+iteration needs a component along $\uvec_1$ to grow. During training that never happens after the first steps, because
+$\uvec$ is carried over and already points close to $\uvec_1$.
+
 ## Cost
+
+Weight normalisation adds one norm per unit per step, $O(d)$ for a weight vector of length $d$, and one scalar parameter
+per unit. Spectral normalisation adds two matrix-vector products per weight matrix per step, $O(mn)$, and stores the
+vector $\uvec$ (and usually $\vvec$). A training step already multiplies the same matrix by a whole batch of vectors, so
+the overhead is about two extra columns in the batch. Neither method costs anything at inference, where the normalised
+weights can be computed once.
 
 ## Trade-offs
 
+- **Weight normalisation against normalisation layers.** Weight normalisation is deterministic, works with any batch
+  size and costs less. It does not keep activations normalised during training once the inputs drift away from the
+  statistics seen at initialisation, so deep networks trained with it usually still need careful initialisation. Layer
+  and batch normalisation replaced it in most architectures.
+- **Spectral normalisation against gradient penalties.** Spectral normalisation bounds the slope everywhere at the cost
+  of two matrix-vector products. A gradient penalty bounds it only at sampled points and needs a second backward pass
+  <Cite id="gulrajani2017" />. Spectral normalisation is the usual choice for <Gloss name="gan" /> discriminators, and
+  Zhang et al. found that applying it to the generator as well stabilised training <Cite id="zhang2019sagan" />.
+- **Capacity.** A 1-Lipschitz network cannot represent functions that need steep slopes. The product bound is loose, so
+  normalising every layer to $\sigma_1 = 1$ often constrains the network far more than a Lipschitz constant of 1
+  requires, and the realised slope can be much smaller.
+
 ## Pitfalls
+
+- **Convolutions.** Spectral normalisation as usually implemented reshapes a convolution kernel of shape
+  $c_{\mathrm{out}} \times c_{\mathrm{in}} \times k \times k$ into a $c_{\mathrm{out}} \times c_{\mathrm{in}}k^2$ matrix
+  and normalises that. The spectral norm of the reshaped kernel is not the Lipschitz constant of the convolution, which
+  can be larger by a factor of up to about $k$, so the bound of 1 is not guaranteed for
+  <NoteLink to="convolutional-layer">convolutional layers</NoteLink>.
+- **Evaluation mode.** The power-iteration vectors are buffers updated in training mode. Evaluating in training mode
+  changes them; loading weights without the buffers restarts the estimate from a random vector and gives a different
+  network for the first steps.
+- **Weight normalisation without its initialisation.** With $g$ initialised to 1 and no data-dependent initialisation,
+  every unit starts with unit-norm weights whatever the fan-in, and activations shrink or grow with depth as in an
+  uninitialised network (see <NoteLink to="weight-initialisation" />).
+- **Expecting robustness for free.** A bound on each layer's slope bounds how far an input perturbation moves the
+  output, but only through the product of all layers' constants. A network with many layers at $\sigma_1 = 1$ can still
+  have a slope of 1 along some directions, which is large compared with the gaps between class scores.

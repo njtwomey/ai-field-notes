@@ -1,25 +1,22 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+
+type ProcessingMode = 'watermark' | 'late_data' | 'lambda_reconcile'
+
+const PROCESSING_MODE_OPTIONS: { value: ProcessingMode; label: string }[] = [
+  {
+    value: 'watermark',
+    label: 'Event-Time Watermark Slack (Akidau et al. 2015: Completeness vs trigger latency)',
+  },
+  { value: 'late_data', label: 'Late Event Dropping (Strict allowed lateness window)' },
+  { value: 'lambda_reconcile', label: 'Batch vs Streaming Reconciliation (Lambda architecture dual-path)' },
+]
 
 export function BatchStreamProcessingVisualizer() {
-  const state = useFigureState({
-    processingMode: choice<'watermark' | 'late_data' | 'lambda_reconcile'>(
-      [
-        {
-          value: 'watermark',
-          label: 'Event-Time Watermark Slack (Akidau et al. 2015: Completeness vs trigger latency)',
-        },
-        { value: 'late_data', label: 'Late Event Dropping (Strict allowed lateness window)' },
-        { value: 'lambda_reconcile', label: 'Batch vs Streaming Reconciliation (Lambda architecture dual-path)' },
-      ],
-      'watermark',
-      { label: 'stream processing regime' },
-    ),
-    slackMinutes: slider(1, 60, 15, {
-      step: 1,
-      label: 'watermark allowed lateness slack tau (minutes)',
-    }),
-  })
+  const { values, set } = useParams({ processingMode: 'watermark' as ProcessingMode, slackMinutes: 15 })
+  const { processingMode, slackMinutes } = values
 
   const results = useMemo(() => {
     // Generate completeness curves across slack tau in [1, 60] minutes
@@ -33,18 +30,18 @@ export function BatchStreamProcessingVisualizer() {
       completenessGrid.push(comp)
     }
 
-    const t = state.slackMinutes
+    const t = slackMinutes
     const currentCompleteness = Math.min(99.9, 100.0 * (1.0 - 0.45 * Math.exp(-0.08 * t)))
     const droppedLatePct = 100.0 - currentCompleteness
     const triggerDelay = t + 1.2
 
     let reconciliationStatus = ''
-    if (state.processingMode === 'watermark') {
+    if (processingMode === 'watermark') {
       reconciliationStatus =
         currentCompleteness >= 95.0
           ? 'High Completeness (Watermark bounds late events)'
           : 'Premature Watermark (High late event drop rate)'
-    } else if (state.processingMode === 'late_data') {
+    } else if (processingMode === 'late_data') {
       reconciliationStatus = `Dropped events: ${droppedLatePct.toFixed(1)}% permanently discarded`
     } else {
       reconciliationStatus = `Batch/Stream disagreement: ${(droppedLatePct * 0.8).toFixed(1)}% discrepancy until nightly batch reconciliation`
@@ -59,47 +56,74 @@ export function BatchStreamProcessingVisualizer() {
       triggerDelay,
       reconciliationStatus,
     }
-  }, [state.processingMode, state.slackMinutes])
+  }, [processingMode, slackMinutes])
 
-  const axisX = useAxis({
-    label: 'watermark allowed lateness slack tau (minutes)',
-    range: [1, 60],
-  })
-  const axisY = useAxis({
-    label: 'stream window event completeness (%)',
-    range: [50, 102],
-  })
+  const t = useTokens()
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name: 'window completeness (%)',
+              x: results.tauGrid,
+              y: results.completenessGrid,
+              colour: t.tab0,
+              width: 2.5,
+            },
+          ]),
+          points([
+            {
+              name: 'current watermark operating point',
+              x: [results.currentTau],
+              y: [results.currentCompleteness],
+              colour: t.tab0,
+              size: 6,
+            },
+          ]),
+        ],
+        {
+          figure: fig,
+          title: 'Stream window completeness vs watermark delay slack',
+          x: { label: 'watermark allowed lateness slack tau (minutes)', limits: [1, 60] },
+          y: { label: 'stream window event completeness (%)', limits: [50, 102] },
+        },
+      ),
+    [results, t],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Batch and stream processing: event time, watermarks, and window completeness"
-      state={state}
-      hoverReadout={false}
       caption="Evaluating stream processing trade-offs under the Dataflow model (Akidau et al. 2015). In stream processing, events arrive out of order due to mobile offline queues and network retries. Watermarks advance event time, balancing trigger latency against completeness. Short watermark slack triggers window aggregations rapidly but discards late-arriving events, producing streaming feature values that systematically disagree with finalized offline batch computations."
-      readouts={
+      controls={
         <>
-          <Readout
-            label="window completeness"
-            value={`${results.currentCompleteness.toFixed(1)}% of events captured`}
+          <Select
+            label="stream processing regime"
+            value={processingMode}
+            options={PROCESSING_MODE_OPTIONS}
+            onChange={(v) => set({ processingMode: v })}
           />
-          <Readout
-            label="window trigger latency"
-            value={`${results.triggerDelay.toFixed(1)} minutes after event time`}
+          <NumberField
+            label="watermark allowed lateness slack tau (minutes)"
+            value={slackMinutes}
+            onChange={(v) => set({ slackMinutes: v })}
+            min={1}
+            max={60}
+            step={1}
+            integer
           />
-          <Readout label="batch vs stream alignment" value={results.reconciliationStatus} />
         </>
       }
+      readouts={[
+        { label: 'window completeness', value: `${results.currentCompleteness.toFixed(1)}% of events captured` },
+        { label: 'window trigger latency', value: `${results.triggerDelay.toFixed(1)} minutes after event time` },
+        { label: 'batch vs stream alignment', value: results.reconciliationStatus },
+      ]}
     >
-      <Plot x={axisX} y={axisY} title="Stream window completeness vs watermark delay slack">
-        <Curve name="window completeness (%)" x={results.tauGrid} y={results.completenessGrid} slot={0} width={2.5} />
-        <Points
-          name="current watermark operating point"
-          x={[results.currentTau]}
-          y={[results.currentCompleteness]}
-          slot={0}
-          size={6}
-        />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

@@ -1,17 +1,32 @@
 ---
 title: Neural ordinary differential equations
 kind: concept
-summary: 'A neural ODE defines a hidden state by $\dot{\hvec} = \fvec_{\thetavec}(\hvec, t)$ with a network $\fvec_{\thetavec}$ and outputs $\hvec(T)$ from an ODE solver. Gradients come from the adjoint ODE $\dot{\avec} = -\avec^\top\partial\fvec/\partial\hvec$, solved backwards in time. As a density model, $\frac{d}{dt}\log p = -\nabla\cdot\fvec$.'
+summary: 'A neural ODE defines a hidden state by $\dot{\hvec} = \fvec_{\thetavec}(\hvec, t)$ with a network $\fvec_{\thetavec}$ and outputs $\hvec(T)$ from an ODE solver. Gradients come from the adjoint ODE $\dot{\avec} = -\avec\transpose\partial\fvec/\partial\hvec$, solved backwards in time. As a density model, $\frac{d}{dt}\log p = -\nabla\cdot\fvec$.'
 tags: [differential-equations, ordinary-differential-equations, deep-learning, normalising-flows, generative-models, worked-example]
-aliases: [neural ODE, NODE, ODE-Net, continuous-depth network, adjoint method, adjoint sensitivity method, continuous normalising flow, CNF, FFJORD, instantaneous change of variables, Hutchinson trace estimator, augmented neural ODE]
+aliases: [neural ODE, NODE, ODE-Net, continuous-depth network, adjoint method, adjoint sensitivity method, Hutchinson trace estimator, augmented neural ODE]
 requires: [vector-fields-and-flows, numerical-ode-solvers, backpropagation]
 partOf: [ordinary-differential-equations]
-related: [residual-network, normalising-flow, change-of-variables, transport-and-continuity-equations, score-based-generative-models, pontryagin-maximum-principle, stochastic-vector-field-mixtures]
-references: [chen2018, grathwohl2019, dupont2019, kidger2022, hutchinson1989, lipman2023]
+related:
+  [
+    residual-network,
+    normalising-flow,
+    continuous-normalising-flows,
+    change-of-variables,
+    transport-and-continuity-equations,
+    score-based-generative-models,
+    pontryagin-maximum-principle,
+    stochastic-vector-field-mixtures,
+    hamiltonian-neural-network,
+    neural-stochastic-and-controlled-differential-equations,
+    universal-differential-equations,
+    learning-dynamical-systems-from-data,
+  ]
+references: [chen2018, grathwohl2019, dupont2019, kidger2022, gholami2019anode, zhuang2020aca, hutchinson1989, lipman2023]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-12
 ---
 
+import { AdjointGradients } from './AdjointGradients'
 import { ContinuousFlow1d } from './ContinuousFlow1d'
 import { NeuralOdeExplorer } from './NeuralOdeExplorer'
 
@@ -84,10 +99,10 @@ Both right sides are <Gloss name="vjp">vector–Jacobian products</Gloss>, the o
 differentiation computes in one backward pass through $\fvec_{\thetavec}$, without forming a
 <NoteLink to="jacobian">Jacobian</NoteLink>.
 
-The backward pass solves three ODEs together from $T$ to $0$: the state $\hvec(t)$ backwards (recomputing it rather
-than storing it), the adjoint $\avec(t)$, and the running parameter-gradient integral. It needs memory for one state,
-not for the whole trajectory. The same equations appear in optimal control, where the adjoint is the costate of the
-<NoteLink to="pontryagin-maximum-principle">Pontryagin maximum principle</NoteLink>.
+The backward pass solves three ODEs together from $T$ to $0$: the state $\hvec(t)$ backwards (recomputing it rather than
+storing it), the adjoint $\avec(t)$, and the running parameter-gradient integral. It needs memory for one state, not for
+the whole trajectory. The same equations appear in <NoteLink to="optimal-control">optimal control</NoteLink>, where the
+adjoint is the costate of the <NoteLink to="pontryagin-maximum-principle">Pontryagin maximum principle</NoteLink>.
 
 **Worked example (a one-parameter ODE).** Let $\dot h = \theta h$ with $h(0) = h_0$ and loss $L = h(T)$. The exact
 answer is $h(T) = h_0e^{\theta T}$, so $dL/d\theta = T h_0e^{\theta T}$. The adjoint method gives the same:
@@ -98,6 +113,33 @@ answer is $h(T) = h_0e^{\theta T}$, so $dL/d\theta = T h_0e^{\theta T}$. The adj
   $dL/d\theta = \int_0^T e^{\theta(T - t)}h_0e^{\theta t}\,dt = \int_0^T h_0e^{\theta T}\,dt = T h_0e^{\theta T}$.
 
 With $\theta = 0.5$, $T = 2$ and $h_0 = 1$: $L = e = 2.718$ and $dL/d\theta = 2e = 5.437$.
+
+**Where the backward pass gets $\hvec(t)$.** The adjoint equation needs the state $\hvec(t)$ at every time the
+backward solver visits. Three variants supply it <Cite id="kidger2022" />.
+
+- The **backsolve adjoint** of the original method solves the state ODE backwards from the computed $\hvec(T)$. Its
+  memory is one state.
+- The **interpolated adjoint** keeps the forward solver's dense output and reads $\hvec(t)$ from it. Its memory grows
+  with the number of forward steps.
+- The **checkpointed adjoint** stores $\hvec$ at a few times and re-solves forwards from each checkpoint during the
+  backward pass <Cite id="zhuang2020aca" />. Its memory grows with the number of checkpoints, and it repeats the
+  forward work once.
+
+The backsolve is exact only if the backward solve retraces the forward one. A dissipative field draws nearby
+trajectories together in forward time, so in backward time it pushes them apart, and the solver's error in $\hvec(T)$
+grows on the way back <Cite id="gholami2019anode" />. The reconstructed $\hvec(t)$ then leaves the forward trajectory,
+and the adjoint integrates the Jacobians of the wrong states. Two methods avoid the adjoint altogether.
+Backpropagating through the solver's internal steps gives the exact gradient of the discrete computation and stores
+every step. Forward sensitivity analysis integrates $\partial\hvec/\partial\thetavec$ alongside $\hvec$, which adds one
+copy of the state equation per parameter and so suits models with a few parameters, not networks.
+
+The figure compares the five methods on the Van der Pol oscillator $\dot x = v$, $\dot v = \mu(1 - x^2)v - x$ with
+loss $L = x(T)$ and parameter $\mu \geq 0$. For $\mu > 0$ its limit cycle attracts in forward time and repels in
+backward time. With $\mu = 2$, $T = 8$ and $(x, v) = (2, 0)$ at $t = 0$, the backsolve gives
+$dL/d\mu = 0.154$ against a reference of $0.376$. The interpolated adjoint, which stores 596 floats rather than 4,
+gives $0.376$. With $\mu = 0$ the oscillator conserves energy, and all five methods agree.
+
+<AdjointGradients />
 
 ## Continuous normalising flows
 
@@ -116,9 +158,10 @@ $$
 \log p_T\paren{\zvec(T)} = \log p_0\paren{\zvec(0)} - \int_0^T \trace\paren{\frac{\partial\fvec}{\partial\zvec}}\,dt.
 $$
 
-A **continuous normalising flow** trains $\fvec_{\thetavec}$ by maximum likelihood with this formula. To score a data
-point $\xvec$, the ODE is solved backwards from $\zvec(T) = \xvec$ to $\zvec(0)$, accumulating the trace integral on
-the way. Compared with a discrete <NoteLink to="normalising-flow">normalising flow</NoteLink>, which needs a
+A <NoteLink to="continuous-normalising-flows">continuous normalising flow</NoteLink> trains $\fvec_{\thetavec}$ by
+<Gloss name="mle">maximum likelihood</Gloss> with this formula. To score a data point $\xvec$, the ODE is solved
+backwards from $\zvec(T) = \xvec$ to $\zvec(0)$, accumulating the trace integral on the way. Compared with a discrete
+<NoteLink to="normalising-flow">normalising flow</NoteLink>, which needs a
 <NoteLink to="determinant">determinant</NoteLink>, only a trace is needed, and $\fvec_{\thetavec}$ can be any network.
 
 **Worked example (a linear field).** For $\fvec(\zvec) = \Amat\zvec$ with $\Amat = \diag(0.5, -0.2)$, the trace is
@@ -130,10 +173,10 @@ $e^{0.5}e^{-0.2} = e^{0.3}$.
 
 The exact trace of a $d \times d$ Jacobian needs $d$ vector–Jacobian products. The
 **Hutchinson estimator** replaces it by an unbiased estimate from one product <Cite id="hutchinson1989" />. For a random
-vector $\epsilonvec$ with $\expect[\epsilonvec\epsilonvec^\top] = \Imat$, such as independent $\pm1$ entries,
+vector $\epsilonvec$ with $\expect[\epsilonvec\epsilonvec\transpose] = \Imat$, such as independent $\pm1$ entries,
 
 $$
-\expect\brack{\epsilonvec^\top\Jmat\epsilonvec} = \trace\paren{\Jmat\,\expect\brack{\epsilonvec\epsilonvec^\top}} =
+\expect\brack{\epsilonvec\transpose\Jmat\epsilonvec} = \trace\paren{\Jmat\,\expect\brack{\epsilonvec\epsilonvec\transpose}} =
 \trace\Jmat.
 $$
 
@@ -141,8 +184,8 @@ FFJORD uses this estimate inside the ODE, which makes continuous flows practical
 <Cite id="grathwohl2019" />.
 
 **Worked example (Hutchinson by hand).** For $\Jmat = \begin{bmatrix} 1 & 2 \\ 3 & 4 \end{bmatrix}$, the four sign
-vectors give $\epsilonvec^\top\Jmat\epsilonvec = 10$ for $(1, 1)$ and $(-1, -1)$, and $0$ for $(1, -1)$ and $(-1, 1)$.
-Their average is $5 = \trace\Jmat$. A single draw is either 10 or 0, so the estimate is unbiased but noisy.
+vectors give $\epsilonvec\transpose\Jmat\epsilonvec = 10$ for $(1, 1)$ and $(-1, -1)$, and $0$ for $(1, -1)$ and
+$(-1, 1)$. Their average is $5 = \trace\Jmat$. A single draw is either 10 or 0, so the estimate is unbiased but noisy.
 
 ## What a neural ODE cannot represent
 
@@ -150,7 +193,9 @@ The flow of a Lipschitz field is a homeomorphism: continuous, invertible, and in
 Trajectories cannot cross. So no neural ODE on $\reals$ maps $1 \mapsto -1$ and $-1 \mapsto 1$. In two dimensions, no
 flow followed by a linear read-out can separate the points of a disc from the points of a ring that surrounds it, since
 the flow cannot move the disc out through the ring <Cite id="dupont2019" />. A residual network can, because a finite
-Euler step with a large $\fvec$ can jump trajectories past each other.
+Euler step with a large $\fvec$ can jump trajectories past each other. A block $\hvec \mapsto \hvec + h\,\fvec(\hvec)$
+on $\reals$ preserves order whenever $h$ times the Lipschitz constant of $\fvec$ is below 1. So a ResNet with step
+$h = 1/10$ must learn a block with Lipschitz constant at least 10 before it can swap two points.
 
 **Augmented neural ODEs** add extra zero-initialised dimensions to the state, so trajectories can move around each other
 in the larger space. Alternatively, <NoteLink to="stochastic-vector-field-mixtures">stochastic vector field
@@ -172,20 +217,28 @@ the same kind, whose field is built from a learned score.
 
 ## In machine learning
 
-- **Irregular time series.** A latent ODE evolves a hidden state between observations at arbitrary times, rather than
-  in fixed steps.
+- **Irregular <NoteLink to="time-series">time series</NoteLink>.** A latent ODE evolves a hidden state between
+  observations at arbitrary times, rather than in fixed steps. A
+  <NoteLink to="neural-stochastic-and-controlled-differential-equations">neural controlled differential
+  equation</NoteLink> lets the observed path drive the hidden state, and a neural SDE adds a learned noise term.
 - **Generative models.** Continuous normalising flows, flow matching and probability-flow samplers all use a neural
   ODE to map a Gaussian to data.
 - **Memory-limited training.** The adjoint method trades memory for an extra backward solve.
 - **Physical models.** Part of $\fvec$ can be a known physical law and part a network, with the solver respecting the
-  structure of both <Cite id="kidger2022" />.
+  structure of both <Cite id="kidger2022" />. A <NoteLink to="universal-differential-equations">universal differential
+  equation</NoteLink> keeps the known terms of a mechanistic model and learns the rest. A
+  <NoteLink to="hamiltonian-neural-network">Hamiltonian neural network</NoteLink> learns an energy and takes $\fvec$
+  from Hamilton's equations, so the learned flow conserves that energy. The overview
+  <NoteLink to="learning-dynamical-systems-from-data">learning dynamical systems from data</NoteLink> covers these
+  structured families.
 
 ## Pitfalls
 
-- **Adjoint gradients are approximate.** Solving $\hvec(t)$ backwards reconstructs the forward trajectory only up to
-  solver error, and for dissipative dynamics the backward solve is unstable. The adjoint gradient can then disagree
-  with the gradient of what the forward solver computed. Backpropagating through the solver, with checkpointing,
-  gives the exact gradient of the discrete computation.
+- **Backsolve adjoint gradients are approximate.** Solving $\hvec(t)$ backwards reconstructs the forward trajectory
+  only up to solver error, and for dissipative dynamics the backward solve is unstable. The adjoint gradient can then
+  disagree with the gradient of what the forward solver computed. The interpolated and checkpointed
+  adjoints avoid the backward state solve. Backpropagating through the solver gives the exact gradient of the discrete
+  computation.
 - **Cost grows during training.** As $\fvec_{\thetavec}$ becomes more complex, adaptive solvers take more steps.
   Regularising the field's smoothness keeps the number of evaluations down.
 - **Stiff learned dynamics.** A trained field can become stiff, and explicit solvers then need tiny steps.

@@ -1,6 +1,8 @@
 import { useMemo } from 'react'
-import { Diagram, Figure, float, MathText, useFigureState } from 'aifn-render'
-import type { DiagramNode, DiagramSpec } from 'aifn-render'
+import { FigureFrame, NumberField, useParams } from 'omai-render/react'
+import { MathText } from '@/components/content/MathText'
+import { Diagram } from '@/components/diagram/Diagram'
+import type { DiagramNode, DiagramSpec } from '@/components/diagram/types'
 
 /** One assumption: the node and group ids it adds (or removes), and a sentence saying what it assumes. */
 export type GraphStep = { add: string[]; remove?: string[]; text: string }
@@ -27,15 +29,9 @@ export function StepGraph({
   ariaLabel: string
   labelsFrom?: number
 }) {
-  const state = useFigureState({
-    step: float(steps.length - 1, {
-      min: 0,
-      max: steps.length - 1,
-      step: 1,
-      label: 'assumption',
-      format: (v) => `${v + 1} of ${steps.length}`,
-    }),
-  })
+  const last = steps.length - 1
+  const { values, set } = useParams({ step: last })
+  const step = Math.min(Math.max(values.step, 0), last)
 
   const anchors = useMemo((): DiagramNode[] => {
     const xs = spec.nodes.map((n) => n.x ?? 0)
@@ -57,12 +53,12 @@ export function StepGraph({
 
   const shown = useMemo((): DiagramSpec => {
     const ids = new Set<string>()
-    for (const s of steps.slice(0, state.step + 1)) {
+    for (const s of steps.slice(0, step + 1)) {
       s.add.forEach((id) => ids.add(id))
       s.remove?.forEach((id) => ids.delete(id))
     }
-    const fresh = new Set(state.step > 0 ? steps[state.step].add : [])
-    const labels = labelsFrom === undefined || state.step >= labelsFrom
+    const fresh = new Set(step > 0 ? steps[step].add : [])
+    const labels = labelsFrom === undefined || step >= labelsFrom
     return {
       ...spec,
       nodes: [
@@ -77,14 +73,37 @@ export function StepGraph({
         .map((g) => (g.around ? { ...g, around: g.around.filter((n) => ids.has(n)) } : g))
         .filter((g) => !g.around || g.around.length > 0),
     }
-  }, [spec, steps, state.step, labelsFrom, anchors])
+  }, [spec, steps, step, labelsFrom, anchors])
 
   return (
-    <Figure title={title} state={state} caption={caption}>
+    <FigureFrame
+      width="fill"
+      height="auto"
+      exportFormats={[]}
+      title={title}
+      caption={caption}
+      controls={
+        <NumberField
+          label="assumption"
+          value={step}
+          onChange={(v) => set({ step: v })}
+          min={0}
+          max={last}
+          step={1}
+          integer
+          format={(v) => `${v + 1} of ${steps.length}`}
+          draftText={(v) => String(v + 1)}
+          parse={(text) => {
+            const n = Number(text.trim())
+            return text.trim() !== '' && Number.isFinite(n) ? n - 1 : null
+          }}
+        />
+      }
+    >
       <Diagram spec={shown} ariaLabel={ariaLabel} />
       <p className="min-h-10 text-sm text-muted-foreground">
-        <MathText text={steps[state.step].text} />
+        <MathText text={steps[step].text} />
       </p>
-    </Figure>
+    </FigureFrame>
   )
 }

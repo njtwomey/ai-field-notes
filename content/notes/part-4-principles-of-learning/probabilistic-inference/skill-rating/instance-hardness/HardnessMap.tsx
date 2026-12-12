@@ -1,20 +1,26 @@
-import { useMemo } from 'react'
-import { choice, Figure, float, formatNumber, int, Plot, Points, Readout, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { kNearest } from 'omai-engine/numerics/spatial'
+import { toArray } from 'omai-engine/tensor'
 import { instanceHardness, respond, simulate, type Point } from '../_shared/instanceIrt'
 
 type Colour = 'ih' | 'kdn' | 'label'
+
+const COLOURS: { value: Colour; label: string }[] = [
+  { value: 'ih', label: 'instance hardness' },
+  { value: 'kdn', label: 'kDN' },
+  { value: 'label', label: 'given label' },
+]
 
 const K = 5
 
 /** k-disagreeing neighbours: the share of an instance's k nearest neighbours in the dataset with another label. */
 function kdn(x: Point[], y: number[], k: number): number[] {
-  return x.map((p, i) => {
-    const d = x
-      .map((q, j) => [(q[0] - p[0]) ** 2 + (q[1] - p[1]) ** 2, j])
-      .filter(([, j]) => j !== i)
-      .sort((a, b) => a[0] - b[0])
-    return d.slice(0, k).filter(([, j]) => y[j] !== y[i]).length / k
-  })
+  const near = toArray(kNearest(x, undefined, k, { excludeSelf: true }).indices) as number[][]
+  return near.map((row, i) => row.filter((j) => y[j] !== y[i]).length / k)
 }
 
 const NAMES: Record<Colour, string[]> = {
@@ -24,19 +30,8 @@ const NAMES: Record<Colour, string[]> = {
 }
 
 export function HardnessMap() {
-  const state = useFigureState({
-    colour: choice<Colour>(
-      [
-        { value: 'ih', label: 'instance hardness' },
-        { value: 'kdn', label: 'kDN' },
-        { value: 'label', label: 'given label' },
-      ],
-      'ih',
-      { label: 'colour by' },
-    ),
-    noise: float(0.1, { min: 0, max: 0.3, step: 0.05, label: 'label noise rate' }),
-    seed: int(1, { min: 1, max: 20, step: 1, label: 'seed' }),
-  })
+  const t = useTokens()
+  const { values: state, set } = useParams({ colour: 'ih' as Colour, noise: 0.1, seed: 1 })
 
   const run = useMemo(() => {
     const data = simulate(state.seed, state.noise)
@@ -45,36 +40,58 @@ export function HardnessMap() {
   }, [state.seed, state.noise])
   const { data, ih } = run
 
-  const series = useMemo(() => {
-    const group =
-      state.colour === 'label'
-        ? data.test.y.map((y, j) => (data.test.flipped[j] ? 2 : y))
-        : state.colour === 'ih'
-          ? ih.map((v) => (v < 1 / 3 ? 0 : v < 2 / 3 ? 1 : 2))
-          : run.kdn.map((v) => (v === 0 ? 0 : v < 0.5 ? 1 : 2))
-    return [
-      {
-        name: 'instances',
-        x: data.test.x.map((p) => p[0]),
-        y: data.test.x.map((p) => p[1]),
-        group,
-        groupNames: NAMES[state.colour],
-      },
-    ] as const
-  }, [data, ih, run.kdn, state.colour])
+  const build = useCallback(
+    (fig: Figure) => {
+      const group =
+        state.colour === 'label'
+          ? data.test.y.map((y, j) => (data.test.flipped[j] ? 2 : y))
+          : state.colour === 'ih'
+            ? ih.map((v) => (v < 1 / 3 ? 0 : v < 2 / 3 ? 1 : 2))
+            : run.kdn.map((v) => (v === 0 ? 0 : v < 0.5 ? 1 : 2))
+      const slots = [t.tab0, t.tab1, t.tab2]
+      const sets = [0, 1, 2].flatMap((g) => {
+        const js = group.flatMap((v, j) => (v === g ? [j] : []))
+        return js.length
+          ? [
+              {
+                name: NAMES[state.colour][g],
+                x: js.map((j) => data.test.x[j][0]),
+                y: js.map((j) => data.test.x[j][1]),
+                colour: slots[g],
+              },
+            ]
+          : []
+      })
+      return cartesian([points(sets)], {
+        figure: fig,
+        aspect: 'equal',
+        x: { label: 'x₁', limits: [-4.5, 4.5] },
+        y: { label: 'x₂', limits: [-2.5, 2.5] },
+      })
+    },
+    [data, ih, run.kdn, state.colour, t],
+  )
 
-  const scatter = useMemo(() => {
-    // Spread the five possible kDN values sideways so that tied points stay visible.
-    const jitter = data.test.x.map((_, j) => ((j * 0.618) % 1) * 0.1 - 0.05)
-    const x = run.kdn.map((v, j) => v + jitter[j])
-    const pick = (flip: boolean) => data.test.flipped.flatMap((f, j) => (f === flip ? [j] : []))
-    const clean = pick(false)
-    const flip = pick(true)
-    return [
-      { name: 'clean label', x: clean.map((j) => x[j]), y: clean.map((j) => ih[j]), slot: 0 },
-      { name: 'flipped label', x: flip.map((j) => x[j]), y: flip.map((j) => ih[j]), slot: 2 },
-    ] as const
-  }, [data, ih, run.kdn])
+  const build2 = useCallback(
+    (fig: Figure) => {
+      // Spread the five possible kDN values sideways so that tied points stay visible.
+      const jitter = data.test.x.map((_, j) => ((j * 0.618) % 1) * 0.1 - 0.05)
+      const x = run.kdn.map((v, j) => v + jitter[j])
+      const pick = (flip: boolean) => data.test.flipped.flatMap((f, j) => (f === flip ? [j] : []))
+      const sets = [
+        { name: 'clean label', js: pick(false), colour: t.tab0 },
+        { name: 'flipped label', js: pick(true), colour: t.tab2 },
+      ]
+        .filter((s) => s.js.length > 0)
+        .map((s) => ({ name: s.name, x: s.js.map((j) => x[j]), y: s.js.map((j) => ih[j]), colour: s.colour }))
+      return cartesian([points(sets)], {
+        figure: fig,
+        x: { label: 'kDN (k = 5)', limits: [-0.1, 1.1] },
+        y: { label: 'instance hardness', limits: [0, 1] },
+      })
+    },
+    [data, ih, run.kdn, t],
+  )
 
   const flipped = data.test.flipped
   const meanOf = (v: number[], pick: (j: number) => boolean) => {
@@ -82,33 +99,48 @@ export function HardnessMap() {
     return sel.length ? sel.reduce((a, b) => a + b, 0) / sel.length : NaN
   }
 
-  const xAxis = useAxis({ label: 'x₁', range: [-4.5, 4.5] })
-  const yAxis = useAxis({ label: 'x₂', range: [-2.5, 2.5], equal: xAxis })
-  const xAxis2 = useAxis({ label: 'kDN (k = 5)', range: [-0.1, 1.1] })
-  const yAxis2 = useAxis({ label: 'instance hardness', range: [0, 1] })
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Instance hardness from a population of classifiers, and one of its explanations"
-      state={state}
       caption="Seventy test instances from two overlapping Gaussian classes, with a fraction of the labels flipped. Instance hardness (IH) is one minus the mean probability that seventeen classifiers of different skill give the instance's label. kDN is the share of its five nearest neighbours with another label; it needs no classifiers. Colour the points by either, or by the label. The lower chart plots one against the other: flipped labels sit at the top right, boundary points in the middle."
-
-      readouts={
+      controls={
         <>
-          <Readout label="mean IH, clean labels" value={formatNumber(meanOf(ih, (j) => !flipped[j]))} />
-          <Readout label="mean IH, flipped labels" value={formatNumber(meanOf(ih, (j) => flipped[j]))} />
-          <Readout label="mean kDN, flipped labels" value={formatNumber(meanOf(run.kdn, (j) => flipped[j]))} />
+          <Select label="colour by" value={state.colour} options={COLOURS} onChange={(v) => set({ colour: v })} />
+          <NumberField
+            label="label noise rate"
+            value={state.noise}
+            onChange={(v) => set({ noise: v })}
+            min={0}
+            max={0.3}
+            step={0.05}
+          />
+          <NumberField
+            label="seed"
+            value={state.seed}
+            onChange={(v) => set({ seed: v })}
+            min={1}
+            max={20}
+            step={1}
+            integer
+          />
         </>
       }
+      readouts={[
+        { label: 'mean IH, clean labels', value: formatNumber(meanOf(ih, (j) => !flipped[j])) },
+        { label: 'mean IH, flipped labels', value: formatNumber(meanOf(ih, (j) => flipped[j])) },
+        { label: 'mean kDN, flipped labels', value: formatNumber(meanOf(run.kdn, (j) => flipped[j])) },
+      ]}
     >
       <div className="space-y-2">
-        <Plot x={xAxis} y={yAxis} ariaLabel={'Test instances in feature space coloured by hardness'}>
-          <Points {...series[0]} />
-        </Plot>
-        <Plot x={xAxis2} y={yAxis2} height={300} ariaLabel={'Instance hardness against k-disagreeing neighbours'}>
-          <Points {...scatter[0]} />
-          <Points {...scatter[1]} />
-        </Plot>
+        <div role="img" aria-label="Test instances in feature space coloured by hardness">
+          <ResponsiveChart aspect={720 / 280} build={build} />
+        </div>
+        <div role="img" aria-label="Instance hardness against k-disagreeing neighbours">
+          <ResponsiveChart aspect={720 / 300} build={build2} />
+        </div>
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

@@ -1,16 +1,9 @@
-import { useMemo } from 'react'
-import {
-  Figure,
-  formatNumber,
-  int,
-  Plot,
-  Points,
-  Readout,
-  type Segment,
-  Segments,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { groupedPoints, type Segment, segmentCurve } from '../../../_shared/charts'
 import { ACTIVITIES, DAYS, SENSORS, fit, segment, simulate, topicToActivity } from './smarthome'
 
 const TOPIC_ROW = -1.5
@@ -18,12 +11,8 @@ const TRUTH_ROW = -3
 
 /** A fortnight of simulated sensor events, segmented into documents and clustered into activity-topics. */
 export function SmartHomeTopics() {
-  const state = useFigureState({
-    day: int(3, { min: 1, max: DAYS, step: 1, label: 'day' }),
-    threshold: int(5, { min: 0, max: 60, step: 1, label: 'minimum document duration t_th (min)' }),
-    K: int(7, { min: 3, max: 10, step: 1, label: 'topics K' }),
-    seed: int(1, { min: 1, max: 10, step: 1, label: 'seed' }),
-  })
+  const { values: state, set } = useParams({ day: 3, threshold: 5, K: 7, seed: 1 })
+  const tk = useTokens()
 
   const events = useMemo(() => simulate(state.seed), [state.seed])
   const docs = useMemo(() => segment(events, state.threshold), [events, state.threshold])
@@ -68,41 +57,99 @@ export function SmartHomeTopics() {
     return { k, activity: ACTIVITIES[toActivity[k]], docs: model.docCount[k], top }
   })
 
-  const xAxis = useAxis({ label: 'hour of day', range: [0, 24] })
-  const yAxis = useAxis({ label: 'sensor · topic · truth', range: [-4, 15] })
+  const build = useCallback(
+    (fig: Figure) => {
+      const xs = idx.map((i) => (events[i].t - lo) / 60)
+      return cartesian(
+        [
+          points([
+            {
+              name: 'sensor ON events',
+              x: xs,
+              y: idx.map((i) => events[i].sensor + 1),
+              colour: tk.muted,
+              opacity: 0.7,
+            },
+            ...groupedPoints(
+              tk,
+              xs,
+              idx.map(() => TOPIC_ROW),
+              idx.map((i) => toActivity[model.z[docOf[i]]]),
+              ACTIVITIES,
+            ),
+            ...groupedPoints(
+              tk,
+              xs,
+              idx.map(() => TRUTH_ROW),
+              idx.map((i) => events[i].activity),
+              ACTIVITIES,
+            ),
+          ]),
+          lines([{ ...segmentCurve(bounds), colour: tk.muted, width: 1 }]),
+        ],
+        {
+          figure: fig,
+          x: { label: 'hour of day', limits: [0, 24] },
+          y: { label: 'sensor · topic · truth', limits: [-4, 15] },
+        },
+      )
+    },
+    [idx, bounds, lo, events, model, toActivity, docOf, tk],
+  )
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Activity discovery from a fortnight of smart-home sensor events"
-      state={state}
-      caption="A simulated resident's 14 days in a five-room home with 14 binary sensors. Top rows: the ON events of one day, one row per sensor (numbered from the bed at 1 to the front door at 14). Vertical lines are document boundaries from the segmentation algorithm: a new document starts when the location changes and the current document has lasted longer than the threshold. The model gives each document one topic, fitted to all 14 days by collapsed Gibbs sampling on sensor-event unigrams. Row −1.5 colours each event by its document's topic, named after the activity that produced most of that topic's events; row −3 shows the true activity. A threshold of zero gives one document per room visit and the best agreement; longer thresholds merge short visits, which lowers the number of fragments per activity but mixes activities within documents. Step through the days with the arrows."
-
-      readouts={
+      controls={
         <>
-          <Readout label="documents (14 days)" value={docs.length} />
-          <Readout label="documents today" value={docsToday} />
-          <Readout label="documents per activity occurrence" value={formatNumber(docs.length / occurrences)} />
-          <Readout label="events whose topic matches their activity" value={`${formatNumber(100 * agreement)}%`} />
+          <NumberField
+            label="day"
+            value={state.day}
+            onChange={(day) => set({ day })}
+            min={1}
+            max={DAYS}
+            step={1}
+            integer
+          />
+          <NumberField
+            label="minimum document duration t_th (min)"
+            value={state.threshold}
+            onChange={(threshold) => set({ threshold })}
+            min={0}
+            max={60}
+            step={1}
+            integer
+          />
+          <NumberField
+            label="topics K"
+            value={state.K}
+            onChange={(K) => set({ K })}
+            min={3}
+            max={10}
+            step={1}
+            integer
+          />
+          <NumberField
+            label="seed"
+            value={state.seed}
+            onChange={(seed) => set({ seed })}
+            min={1}
+            max={10}
+            step={1}
+            integer
+          />
         </>
       }
+      caption="A simulated resident's 14 days in a five-room home with 14 binary sensors. Top rows: the ON events of one day, one row per sensor (numbered from the bed at 1 to the front door at 14). Vertical lines are document boundaries from the segmentation algorithm: a new document starts when the location changes and the current document has lasted longer than the threshold. The model gives each document one topic, fitted to all 14 days by collapsed Gibbs sampling on sensor-event unigrams. Row −1.5 colours each event by its document's topic, named after the activity that produced most of that topic's events; row −3 shows the true activity. A threshold of zero gives one document per room visit and the best agreement; longer thresholds merge short visits, which lowers the number of fragments per activity but mixes activities within documents. Step through the days with the arrows."
+      readouts={[
+        { label: 'documents (14 days)', value: String(docs.length) },
+        { label: 'documents today', value: String(docsToday) },
+        { label: 'documents per activity occurrence', value: formatNumber(docs.length / occurrences) },
+        { label: 'events whose topic matches their activity', value: `${formatNumber(100 * agreement)}%` },
+      ]}
     >
-      <Plot x={xAxis} y={yAxis} height={380}>
-        <Points name="sensor ON events" x={idx.map(hour)} y={idx.map((i) => events[i].sensor + 1)} muted />
-        <Points
-          name="topic"
-          x={idx.map(hour)}
-          y={idx.map(() => TOPIC_ROW)}
-          group={idx.map((i) => toActivity[model.z[docOf[i]]])}
-          groupNames={[...ACTIVITIES]}
-        />
-        <Points
-          name="truth"
-          x={idx.map(hour)}
-          y={idx.map(() => TRUTH_ROW)}
-          group={idx.map((i) => events[i].activity)}
-          groupNames={[...ACTIVITIES]}
-        />
-        <Segments segments={bounds} />
-      </Plot>
+      <ResponsiveChart aspect={720 / 380} narrowAspect={1} build={build} />
       <table className="mt-3 w-full text-xs">
         <thead className="text-muted-foreground">
           <tr className="text-left">
@@ -123,6 +170,6 @@ export function SmartHomeTopics() {
           ))}
         </tbody>
       </table>
-    </Figure>
+    </FigureFrame>
   )
 }

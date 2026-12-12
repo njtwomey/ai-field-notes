@@ -1,6 +1,6 @@
 import { lazy, Suspense } from 'react'
 import { createBrowserRouter, RouterProvider } from 'react-router'
-import { registerMathMacros, RenderMathProvider } from 'aifn-render'
+import { MathProvider } from 'omai-render/react'
 import { macros } from '@content/macros'
 import { ThemeProvider } from '@/components/theme-provider'
 import { AppShell } from '@/components/layout/AppShell'
@@ -15,9 +15,6 @@ import { ReferencesPage } from '@/pages/ReferencesPage'
 import { TagPage, TagsPage } from '@/pages/TagsPage'
 
 import { RouteErrorBoundary } from '@/components/layout/RouteErrorBoundary'
-
-// Register site macros globally for aifn-render components
-registerMathMacros(macros)
 
 // Loads KaTeX's renderer, so it gets its own chunk.
 const NotationPage = lazy(() => import('@/pages/NotationPage'))
@@ -57,11 +54,12 @@ const router = createBrowserRouter(
 export default function App() {
   return (
     <ThemeProvider>
-      <RenderMathProvider macros={macros}>
+      {/* omai-render's Tex, Equation and Derivation take the site's macros over omai's shared registry. */}
+      <MathProvider macros={macros}>
         <TooltipProvider>
           <RouterProvider router={router} />
         </TooltipProvider>
-      </RenderMathProvider>
+      </MathProvider>
     </ThemeProvider>
   )
 }

@@ -1,72 +1,90 @@
-import { useMemo } from 'react'
-import { Curve, Figure, float, formatNumber, Plot, Points, Readout, useAxis, useFigureState } from 'aifn-render'
-import { linspace, toFlat } from 'aifn-compute/foundation/tensor'
-import { normal, stream } from 'aifn-compute/foundation/random'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { Generator } from 'omai-engine/random'
+import { item, linspace, toFlat } from 'omai-engine/tensor'
 
 const GRID = toFlat(linspace(-4, 4, 161))
 const MC_AT = toFlat(linspace(-3.5, 3.5, 15))
 const DRAWS = 400
 /** Fixed standard normals, so the Monte Carlo dots move smoothly as S changes. */
 const NORMALS = (() => {
-  const g = stream(5)
-  return MC_AT.map(() => Array.from({ length: DRAWS }, () => normal(g)))
+  const g = new Generator(5)
+  return MC_AT.map(() => Array.from({ length: DRAWS }, () => item(g.normal([]))))
 })()
 const X_RANGE: [number, number] = [-4, 4]
-const Y_RANGE: [number | undefined, number | undefined] = [0, 1.05]
+const Y_RANGE: [number, number] = [0, 1.05]
+const ALPHA_RANGE: [number, number] = [-2, 1]
 
 /** ψ₁ for one latent dimension: the squared exponential kernel averaged over x ~ N(μ, S), against μ − z. */
 export function Psi1Curve() {
-  const state = useFigureState({
-    logAlpha: float(0, {
-      min: -2,
-      max: 1,
-      step: 0.01,
-      label: 'inverse squared length-scale α',
-      points_per_decade: 2,
-      logTransform: 'value-is-log',
-      format: (v) => formatNumber(10 ** v),
-    }),
-    variance: float(0.5, { min: 0, max: 3, step: 0.01, label: 'variational variance S' }),
-  })
+  const t = useTokens()
+  const { values: state, set } = useParams({ logAlpha: 0, variance: 0.5 })
   const alpha = 10 ** state.logAlpha
   const S = state.variance
 
-  const series = useMemo(() => {
+  const curves = useMemo(() => {
     const kernel = GRID.map((d) => Math.exp(-0.5 * alpha * d * d))
     const psi = GRID.map((d) => Math.exp((-0.5 * alpha * d * d) / (alpha * S + 1)) / Math.sqrt(alpha * S + 1))
     const mc = MC_AT.map(
       (mu, i) => NORMALS[i].reduce((s, e) => s + Math.exp(-0.5 * alpha * (mu + Math.sqrt(S) * e) ** 2), 0) / DRAWS,
     )
-    return [
-      { name: 'kernel k(μ, z), S = 0', x: GRID, y: kernel, slot: 0, dashed: true },
-      { name: 'ψ₁ = E[k(x, z)], x ~ N(μ, S)', x: GRID, y: psi, slot: 1 },
-      { name: `Monte Carlo, ${DRAWS} draws`, x: MC_AT, y: mc, slot: 2 },
-    ] as const
+    return { kernel, psi, mc }
   }, [alpha, S])
 
-  const xAxis = useAxis({ label: 'μ − z', range: X_RANGE })
-  const yAxis = useAxis({ label: 'covariance', range: Y_RANGE })
-  return (
-    <Figure
-      title="The kernel averaged over an uncertain input"
-      state={state}
-      caption="One latent dimension, σ_f = 1, inducing input z at 0. The dashed curve is the kernel between a fixed input μ and z. The solid curve is ψ₁, the kernel averaged over x ~ N(μ, S), in closed form; the dots are Monte Carlo averages that check it. Uncertainty in x lowers the peak by √(αS + 1) and widens the curve by the same factor. As α → 0 both curves flatten to 1 whatever S is: the dimension no longer affects the kernel, and the bound is best served by setting q(x) to the prior."
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'kernel k(μ, z), S = 0', x: GRID, y: curves.kernel, colour: t.tab0, dash: 'dashed' },
+            { name: 'ψ₁ = E[k(x, z)], x ~ N(μ, S)', x: GRID, y: curves.psi, colour: t.tab1 },
+          ]),
+          points([{ name: `Monte Carlo, ${DRAWS} draws`, x: MC_AT, y: curves.mc, colour: t.tab2 }]),
+        ],
+        { figure: fig, x: { label: 'μ − z', limits: X_RANGE }, y: { label: 'covariance', limits: Y_RANGE } },
+      ),
+    [curves, t],
+  )
 
-      readouts={
+  return (
+    <FigureFrame
+      width="fill"
+      height="auto"
+      title="The kernel averaged over an uncertain input"
+      caption="One latent dimension, σ_f = 1, inducing input z at 0. The dashed curve is the kernel between a fixed input μ and z. The solid curve is ψ₁, the kernel averaged over x ~ N(μ, S), in closed form; the dots are Monte Carlo averages that check it. Uncertainty in x lowers the peak by √(αS + 1) and widens the curve by the same factor. As α → 0 both curves flatten to 1 whatever S is: the dimension no longer affects the kernel, and the bound is best served by setting q(x) to the prior."
+      controls={
         <>
-          <Readout label="peak ψ₁ = 1/√(αS + 1)" value={formatNumber(1 / Math.sqrt(alpha * S + 1))} />
-          <Readout
-            label="effective length-scale √((αS + 1)/α)"
-            value={formatNumber(Math.sqrt((alpha * S + 1) / alpha))}
+          <NumberField
+            label="inverse squared length-scale α"
+            value={alpha}
+            onChange={(v) =>
+              set({
+                logAlpha: Math.min(ALPHA_RANGE[1], Math.max(ALPHA_RANGE[0], Math.round(Math.log10(v) * 100) / 100)),
+              })
+            }
+            min={10 ** ALPHA_RANGE[0]}
+            max={10 ** ALPHA_RANGE[1]}
+            log
+          />
+          <NumberField
+            label="variational variance S"
+            value={S}
+            onChange={(variance) => set({ variance })}
+            min={0}
+            max={3}
+            step={0.01}
           />
         </>
       }
+      readouts={[
+        { label: 'peak ψ₁ = 1/√(αS + 1)', value: formatNumber(1 / Math.sqrt(alpha * S + 1)) },
+        { label: 'effective length-scale √((αS + 1)/α)', value: formatNumber(Math.sqrt((alpha * S + 1) / alpha)) },
+      ]}
     >
-      <Plot x={xAxis} y={yAxis} height={340}>
-        <Curve {...series[0]} />
-        <Curve {...series[1]} />
-        <Points {...series[2]} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={720 / 340} narrowAspect={1.3} build={build} />
+    </FigureFrame>
   )
 }

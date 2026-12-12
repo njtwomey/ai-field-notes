@@ -179,15 +179,10 @@ for (const n of notes) {
   }
 }
 
-// The legacy rendering path (aifn-render's compat layer) and the site's own maths are gone: notes, the site and the
-// lab use Figure, useFigureState, Plot + layers and aifn-compute. Cheap, so it scans the whole tree.
+// aifn and the site's own maths are gone: notes, the site and the lab draw with omai-render and compute with
+// omai-engine. Cheap, so it scans the whole tree.
 const removedModule =
-  /^(aifn-render\/compat|@render\/compat|@\/lib\/(math|dsp|distributions))(\/|$)|\/lib\/(math|dsp|distributions)(\/|$)/
-const legacyNames = new Set(
-  'XYChart XYSeries XYRect XYChartProps Series Heatmap HeatmapOverlay HeatmapProps ImagePlot ImagePlotLine GlyphPlot GlyphShape Interactive InteractiveProps ParamSlider ParamChoice ParamSwitch ParamButton MarginalPanels useDebouncedCallback GradientEstimators'.split(
-    ' ',
-  ),
-)
+  /^(aifn-(compute|methods|render)|@render\/compat|@\/lib\/(math|dsp|distributions))(\/|$)|\/lib\/(math|dsp|distributions)(\/|$)/
 const legacyFiles = [
   ...fs.globSync('notes/**/*.{ts,tsx,mdx}', { cwd: contentDir }).map((f) => path.join(contentDir, f)),
   ...['site/src', 'lab/src']
@@ -198,27 +193,9 @@ const legacyFiles = [
 for (const file of legacyFiles) {
   const source = fs.readFileSync(file, 'utf8')
   const where = path.relative(root, file)
-  for (const [, names, spec] of source.matchAll(
-    /import\s+(?:type\s+)?(?:\{([^}]*)\}|[\w*\s]+)\s*from\s*['"]([^'"]+)['"]/g,
-  )) {
+  for (const [, spec] of source.matchAll(/(?:\bfrom\s*|\bimport\s*\(\s*)['"]([^'"]+)['"]/g))
     if (removedModule.test(spec))
-      errors.push(
-        `${where}: imports removed module "${spec}"; see the migration notes in the engine docs, https://njtwomey.github.io/aifn-engine/`,
-      )
-    if (!/^(aifn-render|@render|@lab)(\/|$)/.test(spec)) continue
-    for (const raw of names?.split(',') ?? []) {
-      const name = raw
-        .trim()
-        .replace(/^type\s+/, '')
-        .split(/\s+as\s+/)[0]
-      if (legacyNames.has(name)) errors.push(`${where}: imports legacy "${name}" from "${spec}"; use the v2 API`)
-    }
-  }
-  if (file.endsWith('.mdx'))
-    for (const [, name] of source.matchAll(
-      /<(XYChart|Heatmap|Interactive|ImagePlot|GlyphPlot|MarginalPanels|Param(?:Slider|Choice|Switch|Button))\b/g,
-    ))
-      errors.push(`${where}: uses legacy <${name}>; use the v2 API`)
+      errors.push(`${where}: imports removed module "${spec}"; use omai-engine (maths) or omai-render (drawing)`)
 }
 
 // Every hard-coded note URL must name a real note. The build checks relations and <NoteLink to>, but not a markdown

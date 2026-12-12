@@ -1,33 +1,22 @@
-import { useMemo, useState } from 'react'
-import {
-  choice,
-  Diagram,
-  Figure,
-  Player,
-  Readout,
-  row,
-  useFigureState,
-  type DiagramEdge,
-  type DiagramNode,
-  type DiagramSpec,
-  type ElementState,
-  type Tone,
-} from 'aifn-render'
+import { useEffect, useMemo, useState } from 'react'
+import { Choice, ControlPanel, FigureFrame, Player, usePlayback, useParams } from 'omai-render/react'
+import { Diagram } from '@/components/diagram/Diagram'
+import type { Hypothesis, LabelledExample } from 'omai-engine/logic/ilp'
+import type { DiagramEdge, DiagramNode, DiagramSpec, ElementState, Tone } from '@/components/diagram/types'
 import {
   allConjunctions,
   allInstances,
+  bottomUpSearch,
   conjunctionCoverage,
   conjunctionLevel,
   consistent,
+  coversNothing,
   hasseEdges,
   sameConjunction,
-  type AttributeSpace,
-  type Conjunction,
-  type LabelledInstance,
-  bottomUpSearch,
   topDownSearch,
+  type AttributeSpace,
   type SearchStep,
-} from 'aifn-compute/logic/induction'
+} from '../_shared/conjunction-lattice'
 
 const SPACE: AttributeSpace = {
   names: ['a', 'b', 'c'],
@@ -40,47 +29,45 @@ const SPACE: AttributeSpace = {
 const HYPOTHESES = allConjunctions(SPACE)
 const EDGES = hasseEdges(HYPOTHESES, SPACE)
 const INSTANCES = allInstances(SPACE)
-const keyOf = (x: readonly number[]) => `e${x.join('')}`
+const keyOf = (x: readonly string[]) => `e${x.join('')}`
 
 /** A conjunction as compact KaTeX: a for a = 1, ā for a = 0, juxtaposed; ⊤ and ⊥ at the ends. */
-function tex(h: Conjunction): string {
-  if (h === null) return '$\\bot$'
-  const lits = h.flatMap((v, i) => (v < 0 ? [] : [v === 1 ? SPACE.names[i] : `\\bar{${SPACE.names[i]}}`]))
+function tex(h: Hypothesis): string {
+  if (coversNothing(h)) return '$\\bot$'
+  const lits = h.flatMap((v, i) => (v === '?' ? [] : [v === '1' ? SPACE.names[i] : `\\bar{${SPACE.names[i]}}`]))
   return lits.length ? `$${lits.join('')}$` : '$\\top$'
 }
-const plain = (h: Conjunction) =>
+const plain = (h: Hypothesis) =>
   tex(h)
     .replace(/\$/g, '')
     .replace(/\\bar\{(\w)\}/g, '¬$1')
     .replace('\\top', '⊤')
     .replace('\\bot', '⊥')
 
-const LABEL = [
+const LABEL: { value: Label; label: string }[] = [
   { value: 'pos', label: '+' },
   { value: 'neg', label: '−' },
   { value: 'none', label: 'unused' },
-] as const
-type Label = (typeof LABEL)[number]['value']
-const label = (initial: Label, x: readonly number[]) => choice(LABEL, initial, { label: `abc = ${x.join('')}` })
-
-const schema = {
-  examples: row('examples', {
-    e000: label('none', [0, 0, 0]),
-    e001: label('none', [0, 0, 1]),
-    e010: label('neg', [0, 1, 0]),
-    e011: label('none', [0, 1, 1]),
-    e100: label('pos', [1, 0, 0]),
-    e101: label('none', [1, 0, 1]),
-    e110: label('pos', [1, 1, 0]),
-    e111: label('none', [1, 1, 1]),
-  }),
+]
+type Label = 'pos' | 'neg' | 'none'
+type ExampleKey = 'e000' | 'e001' | 'e010' | 'e011' | 'e100' | 'e101' | 'e110' | 'e111'
+const EXAMPLE_KEYS: ExampleKey[] = ['e000', 'e001', 'e010', 'e011', 'e100', 'e101', 'e110', 'e111']
+const INITIAL: Record<ExampleKey, Label> = {
+  e000: 'none',
+  e001: 'none',
+  e010: 'neg',
+  e011: 'none',
+  e100: 'pos',
+  e101: 'none',
+  e110: 'pos',
+  e111: 'none',
 }
 
 /** Place each hypothesis by its level in the order (number of tests) and its position within the level. */
 function layout(): Record<number, { x: number; y: number }> {
   const levels = new Map<number, number[]>()
   HYPOTHESES.forEach((h, i) => {
-    const l = conjunctionLevel(h, SPACE)
+    const l = conjunctionLevel(h)
     levels.set(l, [...(levels.get(l) ?? []), i])
   })
   const out: Record<number, { x: number; y: number }> = {}
@@ -88,19 +75,19 @@ function layout(): Record<number, { x: number; y: number }> {
   return out
 }
 const POS = layout()
-const indexOf = (h: Conjunction) => HYPOTHESES.findIndex((g) => sameConjunction(g, h))
+const indexOf = (h: Hypothesis) => HYPOTHESES.findIndex((g) => sameConjunction(g, h))
 
 type Runs = { top: SearchStep[]; bottom: SearchStep[]; consistentIds: Set<number> }
 // Both searches and the consistent set, per labelling of the eight instances (3⁸ labellings at most), computed on
 // first use and kept. Each search takes at most 3 refinement steps or 8 generalisations.
 const RUNS = new Map<string, Runs>()
-function runsOf(key: string, examples: LabelledInstance[]): Runs {
+function runsOf(key: string, examples: LabelledExample[]): Runs {
   const cached = RUNS.get(key)
   if (cached) return cached
   const hasPositive = examples.some((e) => e.positive)
   const r: Runs = {
     top: hasPositive ? topDownSearch(SPACE, examples) : [],
-    bottom: bottomUpSearch(examples),
+    bottom: bottomUpSearch(SPACE, examples),
     consistentIds: new Set(HYPOTHESES.flatMap((h, i) => (consistent(h, examples) ? [i] : []))),
   }
   if (RUNS.size >= 200) RUNS.clear()
@@ -110,22 +97,28 @@ function runsOf(key: string, examples: LabelledInstance[]): Runs {
 
 /** The generality order of conjunctions over three binary attributes, searched top-down and bottom-up. */
 export function HasseSearch() {
-  const state = useFigureState(schema)
-  const [pos, setPos] = useState({ key: '', step: 0 })
+  const { values: labels, set } = useParams<Record<ExampleKey, Label>>(INITIAL)
   const [hover, setHover] = useState<number | null>(null)
 
-  const examples: LabelledInstance[] = useMemo(
+  const examples: LabelledExample[] = useMemo(
     () =>
       INSTANCES.flatMap((x) => {
-        const v = (state.examples as Record<string, Label>)[keyOf(x)]
-        return v === 'none' ? [] : [{ x, positive: v === 'pos' }]
+        const v = labels[keyOf(x) as ExampleKey]
+        return v === 'none' ? [] : [{ values: x, positive: v === 'pos' }]
       }),
-    [state.examples],
+    [labels],
   )
-  const key = examples.map((e) => `${e.x.join('')}${e.positive ? '+' : '-'}`).join(',')
+  const key = examples.map((e) => `${e.values.join('')}${e.positive ? '+' : '-'}`).join(',')
   const runs = runsOf(key, examples)
   const count = Math.max(runs.top.length, runs.bottom.length, 1)
-  const t = pos.key === key ? Math.min(pos.step, count - 1) : 0
+  // The walk-through goes back to step 0 whenever the labelling changes.
+  const playback = usePlayback(count, { fps: 60 })
+  const { pause, seek } = playback
+  useEffect(() => {
+    pause()
+    seek(0)
+  }, [key, pause, seek])
+  const t = Math.min(playback.frame, count - 1)
   const topNow = runs.top.slice(0, t + 1)
   const bottomNow = runs.bottom.slice(0, t + 1)
   const topIds = useMemo(() => runs.top.slice(0, t + 1).map((s) => indexOf(s.hypothesis)), [runs, t])
@@ -186,21 +179,42 @@ export function HasseSearch() {
   const hoveredCov = hover === null ? null : conjunctionCoverage(HYPOTHESES[hover], examples)
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
+      exportFormats={[]}
       title="Searching the generality order from both ends"
-      state={state}
-      defaultSize="L"
-      hoverReadout={false}
+      playback={playback}
       controls={
-        <Player
-          label="step"
-          value={t}
-          onChange={(k) => setPos({ key, step: k })}
-          count={count}
-          format={(k) => `${k} of ${count - 1}`}
-        />
+        <div className="flex w-full flex-col gap-3">
+          <ControlPanel title="examples" columns={4} collapsible={false}>
+            {EXAMPLE_KEYS.map((k) => (
+              <Choice
+                key={k}
+                label={`abc = ${k.slice(1)}`}
+                value={labels[k]}
+                options={LABEL}
+                onChange={(v) => set({ [k]: v })}
+              />
+            ))}
+          </ControlPanel>
+          <Player controller={playback} stamp={(k) => `step ${Math.min(k, count - 1)} of ${count - 1}`} />
+        </div>
       }
-      equation={
+      readouts={[
+        {
+          label: 'examples',
+          value: `${examples.filter((e) => e.positive).length}+ ${examples.filter((e) => !e.positive).length}−`,
+        },
+        { label: 'consistent hypotheses (shaded)', value: runs.consistentIds.size },
+        {
+          label: hover === null ? 'hover a hypothesis' : `hypothesis ${plain(HYPOTHESES[hover])}`,
+          value: hoveredCov ? `covers ${hoveredCov.positives.length}+ ${hoveredCov.negatives.length}−` : '—',
+        },
+      ]}
+      caption="Each node is a conjunction of literals over three binary attributes (a means a = 1, ā means a = 0); ⊤ at the top covers every instance and ⊥ at the bottom covers none. An edge joins a hypothesis to a one-step specialisation below it. Label each of the eight instances positive, negative or unused, then step. The top-down search (first colour) starts at ⊤ and adds the literal with the best score, positives minus negatives covered, until no negative is covered. The bottom-up search (second colour) starts at ⊥ and generalises just enough to cover each positive in turn. Shaded nodes are consistent with the examples; nodes both searches visit take the third colour."
+    >
+      <div className="mb-3">
         <div className="grid gap-2 text-left text-sm md:grid-cols-2">
           <div>
             <div className="text-xs text-muted-foreground">top-down (general to specific)</div>
@@ -218,27 +232,12 @@ export function HasseSearch() {
             <div className="text-muted-foreground">{bottomStep?.note ?? ''}</div>
           </div>
         </div>
-      }
-      readouts={
-        <>
-          <Readout
-            label="examples"
-            value={`${examples.filter((e) => e.positive).length}+ ${examples.filter((e) => !e.positive).length}−`}
-          />
-          <Readout label="consistent hypotheses (shaded)" value={runs.consistentIds.size} />
-          <Readout
-            label={hover === null ? 'hover a hypothesis' : `hypothesis ${plain(HYPOTHESES[hover])}`}
-            value={hoveredCov ? `covers ${hoveredCov.positives.length}+ ${hoveredCov.negatives.length}−` : '—'}
-          />
-        </>
-      }
-      caption="Each node is a conjunction of literals over three binary attributes (a means a = 1, ā means a = 0); ⊤ at the top covers every instance and ⊥ at the bottom covers none. An edge joins a hypothesis to a one-step specialisation below it. Label each of the eight instances positive, negative or unused, then step. The top-down search (first colour) starts at ⊤ and adds the literal with the best score, positives minus negatives covered, until no negative is covered. The bottom-up search (second colour) starts at ⊥ and generalises just enough to cover each positive in turn. Shaded nodes are consistent with the examples; nodes both searches visit take the third colour."
-    >
+      </div>
       <Diagram
         spec={spec}
         ariaLabel="Hasse diagram of the 28 conjunctions over three binary attributes, with the paths of a top-down and a bottom-up search"
         onNodeHover={(id) => setHover(id === null ? null : Number(id.slice(1)))}
       />
-    </Figure>
+    </FigureFrame>
   )
 }

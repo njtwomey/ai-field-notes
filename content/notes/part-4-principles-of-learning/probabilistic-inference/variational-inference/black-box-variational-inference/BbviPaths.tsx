@@ -1,22 +1,22 @@
-import { useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
+import palette from '@design/palette.json'
+import { cartesian, heatmap, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  Curve,
-  Figure,
-  float,
-  formatNumber,
-  Handle,
-  int,
-  Plot,
-  Points,
-  Raster,
-  Readout,
-  setting,
-  slider,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
-import { linspace, toFlat } from 'aifn-compute/foundation/tensor'
-import { normal, stream } from 'aifn-compute/foundation/random'
+  chain,
+  DraggablePoints,
+  FigureFrame,
+  inBox,
+  NumberField,
+  onGrid,
+  ResponsiveChart,
+  Toggle,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { Generator, keyFromPath } from 'omai-engine/random'
+import { item, linspace, toFlat } from 'omai-engine/tensor'
 
 const X = 1.5
 const MS = toFlat(linspace(-2, 3, 71))
@@ -40,13 +40,13 @@ type Path = { m: number[]; w: number[] }
  * noise, so differences come from the estimators alone.
  */
 function ascend(start: [number, number], samples: number, lr: number, steps: number, seed: number, baseline: boolean) {
-  const g = stream(seed)
+  const g = new Generator(keyFromPath(0, seed))
   const score: Path = { m: [start[0]], w: [start[1]] }
   const reparam: Path = { m: [start[0]], w: [start[1]] }
   let [sm, sw] = start
   let [rm, rw] = start
   for (let t = 0; t < steps; t++) {
-    const eps = Array.from({ length: samples }, () => normal(g))
+    const eps = Array.from({ length: samples }, () => item(g.normal([])))
     // Score function: ∇ log q(z) × (log p(x, z) − log q(z)).
     const s = Math.exp(sw)
     const f = eps.map((e) => {
@@ -82,68 +82,135 @@ function ascend(start: [number, number], samples: number, lr: number, steps: num
   return { score, reparam }
 }
 
+const START = chain(onGrid(0.05, 0.05), inBox([-2, 3], [-2.5, 1]))
+
 export function BbviPaths() {
-  const state = useFigureState({
-    samples: int(1, { min: 1, max: 50, step: 1, label: 'samples per step S', format: (v) => String(v) }),
-    lr: float(0.05, { min: 0.005, max: 0.2, step: 0.005, label: 'step size' }),
-    steps: int(200, { min: 10, max: 1000, step: 10, label: 'steps', format: (v) => String(v) }),
-    seed: int(1, { min: 1, max: 30, step: 1, label: 'random seed' }),
-    baseline: setting(false, 'baseline for the score function'),
-    m0: slider(-2, 3, -1, { step: 0.05, onChart: true }),
-    w0: slider(-2.5, 1, 0.2, { step: 0.05, onChart: true }),
+  const tk = useTokens()
+  const { values: state, set } = useParams({
+    samples: 1,
+    lr: 0.05,
+    steps: 200,
+    seed: 1,
+    baseline: false as boolean,
+    m0: -1,
+    w0: 0.2,
   })
 
-  const z = useMemo(() => WS.map((w) => MS.map((m) => elbo(m, w))), [])
+  const surface = useMemo(() => {
+    const z = WS.map((w) => MS.map((m) => elbo(m, w)))
+    return heatmap(z, { x: MS, y: WS, ramp: palette.sequential, range: [-8, -1.5], label: 'ELBO' })
+  }, [])
   const run = useMemo(
     () => ascend([state.m0, state.w0], state.samples, state.lr, state.steps, state.seed, state.baseline),
     [state.m0, state.w0, state.samples, state.lr, state.steps, state.seed, state.baseline],
   )
 
-  const overlay = useMemo(
-    () =>
-      [
-        { name: 'score-function gradient', x: run.score.m, y: run.score.w, slot: 1 },
-        { name: 'reparameterisation gradient', x: run.reparam.m, y: run.reparam.w, slot: 2 },
-        { name: 'optimum', x: [X / 2], y: [Math.log(Math.SQRT1_2)], emphasis: true },
-      ] as const,
-    [run],
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          surface,
+          lines([
+            { name: 'score-function gradient', x: run.score.m, y: run.score.w, colour: tk.tab1, width: 2 },
+            { name: 'reparameterisation gradient', x: run.reparam.m, y: run.reparam.w, colour: tk.tab2, width: 2 },
+          ]),
+          points([
+            { name: 'optimum', x: [X / 2], y: [Math.log(Math.SQRT1_2)], colour: tk.fg, symbol: 'diamond', size: 14 },
+            {
+              x: [state.m0],
+              y: [state.w0],
+              labels: ['start'],
+              symbol: 'none',
+              labelOffset: [6, -12],
+              labelColour: tk.fg,
+            },
+          ]),
+        ],
+        {
+          figure: fig,
+          x: { label: 'mean m', limits: [MS[0], MS[MS.length - 1]] },
+          y: { label: 'ω = log s', limits: [WS[0], WS[WS.length - 1]] },
+        },
+      ),
+    [surface, run, state.m0, state.w0, tk],
   )
 
   const last = (p: Path) => [p.m[p.m.length - 1], Math.exp(p.w[p.w.length - 1])]
   const [smEnd, ssEnd] = last(run.score)
   const [rmEnd, rsEnd] = last(run.reparam)
 
-  const xAxis = useAxis({ label: 'mean m' })
-  const yAxis = useAxis({ label: 'ω = log s' })
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Stochastic gradient ascent on the ELBO with two gradient estimators"
-      state={state}
       caption="The shading is the ELBO of q = N(m, s²) for the model z ~ N(0, 1), x | z ~ N(z, 1) with x = 1.5, over the mean m and ω = log s. The optimum (diamond) is the exact posterior N(0.75, 0.5). Both paths use the same random draws and the same step size. The reparameterisation gradient follows the slope closely even with one sample; the score-function gradient wanders, and needs more samples, a baseline or a smaller step to settle. Drag the start point."
-
-      readouts={
+      controls={
         <>
-          <Readout label="score function: m, s" value={`${formatNumber(smEnd)}, ${formatNumber(ssEnd)}`} />
-          <Readout label="reparameterisation: m, s" value={`${formatNumber(rmEnd)}, ${formatNumber(rsEnd)}`} />
-          <Readout label="exact" value="0.75, 0.707" />
+          <NumberField
+            label="samples per step S"
+            value={state.samples}
+            onChange={(v) => set({ samples: v })}
+            min={1}
+            max={50}
+            step={1}
+            integer
+          />
+          <NumberField
+            label="step size"
+            value={state.lr}
+            onChange={(v) => set({ lr: v })}
+            min={0.005}
+            max={0.2}
+            step={0.005}
+          />
+          <NumberField
+            label="steps"
+            value={state.steps}
+            onChange={(v) => set({ steps: v })}
+            min={10}
+            max={1000}
+            step={10}
+            integer
+          />
+          <NumberField
+            label="random seed"
+            value={state.seed}
+            onChange={(v) => set({ seed: v })}
+            min={1}
+            max={30}
+            step={1}
+            integer
+          />
+          <Toggle
+            label="baseline for the score function"
+            value={state.baseline}
+            onChange={(v) => set({ baseline: v })}
+          />
         </>
       }
+      readouts={[
+        { label: 'score function: m, s', value: `${formatNumber(smEnd)}, ${formatNumber(ssEnd)}` },
+        { label: 'reparameterisation: m, s', value: `${formatNumber(rmEnd)}, ${formatNumber(rsEnd)}` },
+        { label: 'exact', value: '0.75, 0.707' },
+      ]}
     >
-      <Plot x={xAxis} y={yAxis} height={380}>
-        <Raster x={MS} y={WS} z={z} range={[-8, -1.5]} valueLabel={'ELBO'} />
-        <Curve {...overlay[0]} live />
-        <Curve {...overlay[1]} live />
-        <Points {...overlay[2]} live />
-        <Handle
-          kind="point"
-          at={[state.m0, state.w0]}
-          label="start"
-          onDrag={([m, w]) => {
-            state.set('m0', m)
-            state.set('w0', w)
-          }}
-        />
-      </Plot>
-    </Figure>
+      <ResponsiveChart
+        aspect={720 / 380}
+        build={build}
+        overlay={
+          <DraggablePoints
+            points={[[state.m0, state.w0]]}
+            labels={['start']}
+            colour={tk.fg}
+            constrain={START}
+            onChange={(p) => {
+              const q = p[0]
+              if (q) set({ m0: Number(q[0].toFixed(2)), w0: Number(q[1].toFixed(2)) })
+            }}
+          />
+        }
+      />
+    </FigureFrame>
   )
 }

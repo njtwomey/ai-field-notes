@@ -1,5 +1,6 @@
-import { choice, Diagram, Figure, useFigureState } from 'aifn-render'
-import type { DiagramSpec } from 'aifn-render'
+import { FigureFrame, Select, useParams } from 'omai-render/react'
+import { Diagram } from '@/components/diagram/Diagram'
+import type { DiagramSpec } from '@/components/diagram/types'
 
 const LAYOUTS = [
   { value: 'early', label: 'early fusion' },
@@ -111,16 +112,21 @@ const CAPTIONS: Record<Layout, string> = {
 
 /** The four ways to arrange multimodal inputs for a model, one at a time. */
 export function FusionLayouts() {
-  const state = useFigureState({
-    layout: choice(LAYOUTS, 'early', { label: 'layout' }),
-  })
-  const layout = state.layout as Layout
+  const { values, set } = useParams({ layout: 'early' as Layout })
+  const { layout } = values
   return (
-    <Figure title="Four data layouts for fusion" state={state} hoverReadout={false} caption={CAPTIONS[layout]}>
+    <FigureFrame
+      width="fill"
+      height="auto"
+      title="Four data layouts for fusion"
+      caption={CAPTIONS[layout]}
+      exportFormats={[]}
+      controls={<Select label="layout" value={layout} options={LAYOUTS} onChange={(v) => set({ layout: v })} />}
+    >
       <Diagram
         spec={SPECS[layout]}
         ariaLabel={`Diagram of ${LAYOUTS.find((l) => l.value === layout)?.label}: ${CAPTIONS[layout]}`}
       />
-    </Figure>
+    </FigureFrame>
   )
 }

@@ -1,36 +1,38 @@
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  ControlRow,
-  Curve,
-  Figure,
-  formatNumber,
-  Handle,
+  DraggableLine,
+  FigureFrame,
+  NumberField,
   Player,
-  Plot,
-  Points,
-  Readout,
-  Segments,
-  slider,
-  useAxis,
-  useFigureState,
-  usePlayhead,
-} from 'aifn-render'
+  ResponsiveChart,
+  useParams,
+  usePlayback,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
 
 const GAMMA_MIN = 0.05
 const GAMMA_MAX = 0.5
+
+/** Vertical or horizontal segments as one curve, broken by NaN between them. */
+const segments = (segs: readonly { from: readonly [number, number]; to: readonly [number, number] }[]) => ({
+  x: segs.flatMap((sg) => [sg.from[0], sg.to[0], NaN]),
+  y: segs.flatMap((sg) => [sg.from[1], sg.to[1], NaN]),
+})
 
 /**
  * The witness construction that shows non-decreasing functions from [0, 1] to [0, 1] γ-shatter ⌊1/(2γ)⌋ points:
  * witnesses r_i = (2i − 1)γ, and for each pattern the function sits at r_i + γ or r_i − γ, which never decreases.
  */
 export function FatShatteringMonotone() {
-  const state = useFigureState({
-    gamma: slider(GAMMA_MIN, GAMMA_MAX, 0.1, { step: 0.01, label: 'margin γ' }),
-  })
-  const gamma = state.gamma
+  const t = useTokens()
+  const { values: knobs, set } = useParams({ gamma: 0.1 })
+  const gamma = knobs.gamma
   const d = Math.floor(1 / (2 * gamma) + 1e-9)
   const patterns = 2 ** d
-  const [k, setK] = usePlayhead(patterns)
-  const pattern = Math.min(k, patterns - 1)
+  const walk = usePlayback(patterns, { fps: 60 })
+  const pattern = Math.min(walk.frame, patterns - 1)
   const bits = Array.from({ length: d }, (_, i) => (pattern >> i) & 1)
 
   // The construction from the note: point i (1-based) at x = i/(d + 1), witness (2i − 1)γ, value r ± γ by the pattern.
@@ -44,50 +46,90 @@ export function FatShatteringMonotone() {
   const above = bits.flatMap((b, i) => (b ? [i] : []))
   const below = bits.flatMap((b, i) => (b ? [] : [i]))
 
-  const xAxis = useAxis({ label: 'x', range: [0, 1] })
-  const yAxis = useAxis({ label: 'f(x)', range: [0, 1] })
+  // Rebuilt every render: the step function follows the playing pattern frame by frame.
+  const build = (fig: Figure) =>
+    cartesian(
+      [
+        lines([
+          { name: 'witness bands', ...segments(bands), colour: t.muted, width: 6, opacity: 0.7 },
+          { name: 'witnesses', ...segments(ticks), colour: t.muted, width: 2, opacity: 0.7 },
+          { name: 'f', x: stepX, y: stepY, colour: t.fg, width: 2 },
+        ]),
+        ...(above.length > 0
+          ? [
+              points([
+                {
+                  name: 'above rᵢ + γ',
+                  x: above.map((i) => xs[i]),
+                  y: above.map((i) => values[i]),
+                  colour: t.tab1,
+                  size: 12,
+                },
+              ]),
+            ]
+          : []),
+        ...(below.length > 0
+          ? [
+              points([
+                {
+                  name: 'below rᵢ − γ',
+                  x: below.map((i) => xs[i]),
+                  y: below.map((i) => values[i]),
+                  colour: t.tab0,
+                  size: 12,
+                },
+              ]),
+            ]
+          : []),
+      ],
+      { figure: fig, x: { label: 'x', limits: [0, 1] }, y: { label: 'f(x)', limits: [0, 1] } },
+    )
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Non-decreasing functions fat-shatter ⌊1/(2γ)⌋ points"
-      state={state}
+      playback={walk}
       controls={
-        <ControlRow label="pattern">
-          <Player
-            className="col-span-full"
-            value={pattern}
-            onChange={setK}
-            count={patterns}
-            label="pattern b"
-            format={(p) => Array.from({ length: d }, (_, i) => (p >> i) & 1).join('')}
-          />
-        </ControlRow>
-      }
-      readouts={
         <>
-          <Readout label="points shattered ⌊1/(2γ)⌋" value={formatNumber(d)} />
-          <Readout label="patterns 2ᵈ" value={formatNumber(patterns)} />
-          <Readout label="pattern b" value={bits.join('')} />
+          <NumberField
+            label="margin γ"
+            value={gamma}
+            onChange={(v) => set({ gamma: v })}
+            min={GAMMA_MIN}
+            max={GAMMA_MAX}
+            step={0.01}
+          />
+          <div className="w-full">
+            <Player
+              controller={walk}
+              stamp={(p) => `pattern b = ${Array.from({ length: d }, (_, i) => (p >> i) & 1).join('')}`}
+            />
+          </div>
         </>
       }
+      readouts={[
+        { label: 'points shattered ⌊1/(2γ)⌋', value: formatNumber(d) },
+        { label: 'patterns 2ᵈ', value: formatNumber(patterns) },
+        { label: 'pattern b', value: bits.join('') },
+      ]}
       caption="Each grey bar is a witness band from rᵢ − γ to rᵢ + γ around the witness rᵢ = (2i − 1)γ (short tick). For pattern b the non-decreasing step function sits on the top of band i where bᵢ = 1 and on the bottom where bᵢ = 0. Consecutive bands touch, so every pattern is non-decreasing, and the bands fill [0, 1] exactly when d = ⌊1/(2γ)⌋: one more point would need a band beyond 1. Play through the patterns, and drag the top of the first band (the γ handle) to change the margin."
     >
-      <Plot x={xAxis} y={yAxis} height={320}>
-        <Segments name="witness bands" segments={bands} width={6} />
-        <Segments name="witnesses" segments={ticks} width={2} />
-        <Curve name="f" x={stepX} y={stepY} emphasis />
-        {above.length > 0 && (
-          <Points name="above rᵢ + γ" x={above.map((i) => xs[i])} y={above.map((i) => values[i])} slot={1} size={12} />
-        )}
-        {below.length > 0 && (
-          <Points name="below rᵢ − γ" x={below.map((i) => xs[i])} y={below.map((i) => values[i])} slot={0} size={12} />
-        )}
-        <Handle
-          kind="y"
-          at={2 * gamma}
-          label="γ"
-          onDrag={(y) => state.set('gamma', Math.round(Math.max(GAMMA_MIN, Math.min(GAMMA_MAX, y / 2)) * 100) / 100)}
-        />
-      </Plot>
-    </Figure>
+      <ResponsiveChart
+        aspect={720 / 320}
+        narrowAspect={1.2}
+        build={build}
+        overlay={
+          <DraggableLine
+            axis="y"
+            value={2 * gamma}
+            onChange={(y) => set({ gamma: Math.round(Math.max(GAMMA_MIN, Math.min(GAMMA_MAX, y / 2)) * 100) / 100 })}
+            min={2 * GAMMA_MIN}
+            max={2 * GAMMA_MAX}
+            label="γ"
+          />
+        }
+      />
+    </FigureFrame>
   )
 }

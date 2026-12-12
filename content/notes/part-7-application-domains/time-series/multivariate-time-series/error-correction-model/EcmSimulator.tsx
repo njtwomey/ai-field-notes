@@ -1,41 +1,44 @@
-import { useMemo } from 'react'
-import {
-  Curve,
-  Figure,
-  float,
-  formatNumber,
-  int,
-  Plot,
-  Readout,
-  seriesLayers,
-  type SeriesSpec,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
-import { normal, stream } from 'aifn-compute/foundation/random'
+import { useCallback, useMemo, useState } from 'react'
+import { cartesian, lines } from 'omai-render/charts'
+import { extentOf, type Figure, niceRange, padRange, type Range, unionRange } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { Generator, keyFromPath } from 'omai-engine/random'
+import { item } from 'omai-engine/tensor'
 
 const T = 300
+const TIMES = Array.from({ length: T }, (_, i) => i)
+
+/** An axis range that only grows (aifn `hold: 'union'`). */
+function useHeldRange(fit: Range): Range {
+  const [held, setHeld] = useState<Range>(fit)
+  const next = unionRange([held, fit]) ?? fit
+  if (next[0] !== held[0] || next[1] !== held[1]) setHeld(next)
+  return next
+}
+
+/** Several series over TIMES as one curve broken by NaN, so they share one legend entry. */
+const joined = (ys: number[][]) => ({
+  x: ys.flatMap((_, k) => (k === 0 ? TIMES : [Number.NaN, ...TIMES])),
+  y: ys.flatMap((y, k) => (k === 0 ? y : [Number.NaN, ...y])),
+})
 
 export function EcmSimulator() {
-  const state = useFigureState({
-    alphaY: float(-0.2, { min: -1, max: 0, step: 0.05, label: 'adjustment of y, α_y', format: (v) => v.toFixed(2) }),
-    alphaX: float(0, { min: 0, max: 1, step: 0.05, label: 'adjustment of x, α_x', format: (v) => v.toFixed(2) }),
-    count: int(10, { min: 1, max: 50, step: 1, label: 'draws', format: (v) => String(v) }),
-    seed: int(4, { min: 1, max: 30, step: 1, label: 'seed', format: (v) => String(v) }),
-  })
+  const tk = useTokens()
+  const { values: state, set } = useParams({ alphaY: -0.2, alphaX: 0, count: 10, seed: 4 })
 
   // Draw k has its own stream, so adding draws leaves the existing ones unchanged. Draw 0 is the pair plotted above.
   const sims = useMemo(
     () =>
       Array.from({ length: state.count }, (_, k) => {
-        const g = stream(state.seed * 1000 + k)
+        const g = new Generator(keyFromPath(0, state.seed * 1000 + k))
         const x = [0]
         const y = [0]
         for (let t = 1; t < T; t++) {
           // Equilibrium y = x. A positive gap pulls y down (alpha_y < 0) and pushes x up (alpha_x > 0).
           const gap = y[t - 1] - x[t - 1]
-          x.push(x[t - 1] + state.alphaX * gap + normal(g))
-          y.push(y[t - 1] + state.alphaY * gap + normal(g))
+          x.push(x[t - 1] + state.alphaX * gap + item(g.normal([])))
+          y.push(y[t - 1] + state.alphaY * gap + item(g.normal([])))
         }
         return { x, y, gap: y.map((v, i) => v - x[i]) }
       }),
@@ -43,31 +46,17 @@ export function EcmSimulator() {
   )
 
   const charts = useMemo(() => {
-    const t = Array.from({ length: T }, (_, i) => i)
     const [sim, ...others] = sims
-    const levels = [
-      { name: 'x_t', x: t, y: sim.x, slot: 0 },
-      { name: 'y_t', x: t, y: sim.y, slot: 1 },
-    ] as const
     // The gap is an AR(1) with coefficient ρ and shock variance 2, from 0: var_t = ρ² var_{t−1} + 2.
     const rho = 1 + state.alphaY - state.alphaX
     const band: number[] = [0]
     for (let i = 1; i < T; i++) band.push(Math.sqrt(rho * rho * band[i - 1] ** 2 + 2))
-    const gap: SeriesSpec[] = [
-      ...others.map((o): SeriesSpec => ({
-        name: 'gaps of further draws',
-        type: 'line',
-        x: t,
-        y: o.gap,
-        slot: 2,
-        thin: true,
-      })),
-      { name: 'gap y_t − x_t', type: 'line', x: t, y: sim.gap, slot: 2 },
-      { name: '±2 sd of the gap', type: 'line', x: t, y: band.map((v) => 2 * v), slot: 3, dashed: true },
-      { name: '±2 sd of the gap', type: 'line', x: t, y: band.map((v) => -2 * v), slot: 3, dashed: true },
-      { name: 'equilibrium', type: 'line', x: [0, T - 1], y: [0, 0], muted: true, dashed: true },
-    ]
-    return { levels, gap }
+    return {
+      sim,
+      others: others.length > 0 ? joined(others.map((o) => o.gap)) : null,
+      bands: joined([band.map((v) => 2 * v), band.map((v) => -2 * v)]),
+      bandYs: band.flatMap((v) => [2 * v, -2 * v]),
+    }
   }, [sims, state.alphaY, state.alphaX])
 
   // The gap follows an AR(1): z_t = (1 + alpha_y - alpha_x) z_{t-1} + noise.
@@ -79,33 +68,80 @@ export function EcmSimulator() {
       ? 'under 1 step'
       : `${formatNumber(Math.log(0.5) / Math.log(root))} steps`
 
-  const xAxis = useAxis({ label: 't', range: [0, T - 1] })
-  const yAxis = useAxis({ label: 'level', hold: 'union' })
-  const xAxis2 = useAxis({ label: 't', range: [0, T - 1] })
-  const yAxis2 = useAxis({ label: 'gap', hold: 'union' })
+  const levelRange = useHeldRange(niceRange(padRange(extentOf([...charts.sim.x, ...charts.sim.y]) ?? [-1, 1], 0.04)))
+  const gapRange = useHeldRange(
+    niceRange(padRange(extentOf([...sims.flatMap((s) => s.gap), ...charts.bandYs]) ?? [-1, 1], 0.04)),
+  )
+  const buildLevels = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'x_t', x: TIMES, y: charts.sim.x, colour: tk.tab0, width: 2 },
+            { name: 'y_t', x: TIMES, y: charts.sim.y, colour: tk.tab1, width: 2 },
+          ]),
+        ],
+        { figure: fig, x: { label: 't', limits: [0, T - 1] }, y: { label: 'level', limits: levelRange } },
+      ),
+    [charts, tk, levelRange],
+  )
+  const buildGap = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            ...(charts.others
+              ? [{ name: 'gaps of further draws', ...charts.others, colour: tk.tab2, width: 1, opacity: 0.45 }]
+              : []),
+            { name: 'gap y_t − x_t', x: TIMES, y: charts.sim.gap, colour: tk.tab2, width: 2 },
+            { name: '±2 sd of the gap', ...charts.bands, colour: tk.tab3, width: 2, dash: 'dashed' as const },
+            { name: 'equilibrium', x: [0, T - 1], y: [0, 0], colour: tk.muted, width: 1, opacity: 0.7, dash: 'dashed' as const },
+          ]),
+        ],
+        { figure: fig, x: { label: 't', limits: [0, T - 1] }, y: { label: 'gap', limits: gapRange } },
+      ),
+    [charts, tk, gapRange],
+  )
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Error correction between two random walks"
-      state={state}
       caption="Both series take a Gaussian step each period. In addition, y corrects by α_y times the previous gap y − x, and x by α_x times the same gap. With α_y = α_x = 0 the two are independent random walks and drift apart. With any correction the gap is stationary, so the series are cointegrated with β = 1: they wander together. The gap follows an AR(1) with coefficient 1 + α_y − α_x, so either series, or both, can do the correcting. The lower panel repeats the simulation: the bold line is the gap of the pair above, the light lines are the gaps of further independent draws (the draws slider sets how many), and the dashed curves are ±2 standard deviations of the gap. When |1 + α_y − α_x| < 1 the band levels off; otherwise it widens as √t."
-
-      readouts={
+      controls={
         <>
-          <Readout label="AR coefficient of the gap" value={formatNumber(root)} />
-          <Readout label="half-life of a deviation" value={halfLife} />
-          <Readout label="cointegrated" value={stable ? 'yes' : 'no'} />
+          <NumberField
+            label="adjustment of y, α_y"
+            value={state.alphaY}
+            onChange={(v) => set({ alphaY: v })}
+            min={-1}
+            max={0}
+            step={0.05}
+            format={(v) => v.toFixed(2)}
+          />
+          <NumberField
+            label="adjustment of x, α_x"
+            value={state.alphaX}
+            onChange={(v) => set({ alphaX: v })}
+            min={0}
+            max={1}
+            step={0.05}
+            format={(v) => v.toFixed(2)}
+          />
+          <NumberField label="draws" value={state.count} onChange={(v) => set({ count: v })} min={1} max={50} step={1} integer />
+          <NumberField label="seed" value={state.seed} onChange={(v) => set({ seed: v })} min={1} max={30} step={1} integer />
         </>
       }
+      readouts={[
+        { label: 'AR coefficient of the gap', value: formatNumber(root) },
+        { label: 'half-life of a deviation', value: halfLife },
+        { label: 'cointegrated', value: stable ? 'yes' : 'no' },
+      ]}
     >
       <div className="space-y-4">
-        <Plot x={xAxis} y={yAxis} height={240}>
-          <Curve {...charts.levels[0]} />
-          <Curve {...charts.levels[1]} />
-        </Plot>
-        <Plot x={xAxis2} y={yAxis2} height={160}>
-          {seriesLayers(charts.gap)}
-        </Plot>
+        <ResponsiveChart aspect={720 / 240} narrowAspect={1.6} build={buildLevels} />
+        <ResponsiveChart aspect={720 / 160} narrowAspect={2.4} build={buildGap} />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

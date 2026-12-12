@@ -1,24 +1,98 @@
 ---
 title: 'Geometric deep learning'
 kind: overview
-summary: 'Network design from the symmetries of the input domain: translations on grids give convolution, permutations of sets and graphs give Deep Sets and message passing, and rotations and reflections give group-equivariant, steerable and E(n)- or SE(3)-equivariant networks.'
+summary: 'Network layers derived from the symmetries of their inputs: Deep Sets and PointNet for permutations, group-equivariant and steerable CNNs for image rotations, E(n)- and SE(3)-equivariant networks for 3-D structures, and frame averaging for any backbone.'
 tags: [geometric-deep-learning, deep-learning, overview]
 aliases: ['5G blueprint', 'symmetry-based network design']
 requires: [multilayer-perceptron]
 related: [convolutional-networks, graph-neural-networks, scientific-machine-learning]
-references: []
-status: stub
-updated: 2026-10-17
+references: [bronstein2021, cohen2016gcnn, batzner2022nequip]
+status: draft
+updated: 2026-12-05
 ---
 
 <Definition>
-To be written.
+**Geometric deep learning** designs neural networks from the symmetries of their input domain. A symmetry is a
+transformation of the input, such as a shift of an image, a reordering of a set or a rotation of a molecule, under which
+the prediction should stay the same or change in a matching way. Layers that commute with these transformations,
+followed by a pooling that removes them, build the symmetry into the architecture instead of leaving it to be learned
+from data <Cite id="bronstein2021" />.
 </Definition>
 
 ## What it is for
 
+Many inputs come with transformations that carry no information. A point cloud from a laser scanner can be stored in any
+order and orientation. A molecule's energy does not change when the molecule is turned or moved. A cell in a microscope
+image has no preferred up direction. A <Gloss name="mlp" /> on the flattened input treats each pose and each ordering as
+a new input and must learn the symmetry from examples.
+
+Building the symmetry in shares weights across transformed copies and holds for every input, not only near the training
+data. It also saves examples. On rotated handwritten digits, a rotation-equivariant <Gloss name="cnn" /> had 2.28% test
+error against 5.03% for a plain CNN of the same depth <Cite id="cohen2016gcnn" />. The equivariant interatomic potential
+NequIP outperformed existing models while training on up to three orders of magnitude less data
+<Cite id="batzner2022nequip" />. Outputs are invariant, such as a class or an energy, or equivariant, such as a force on
+each atom or a label per pixel, which transform with the input.
+
 ## Main ideas
+
+**A symmetry fixes the form of a layer.** A group $G$ acts on inputs and outputs, written $g \cdot x$. A map $f$ is
+equivariant if $f(g \cdot x) = g \cdot f(x)$ for every $g \in G$, and invariant if $f(g \cdot x) = f(x)$. The linear
+layers equivariant to cyclic shifts of a signal are exactly the circular convolutions. Equivariant layers compose, and
+a global sum or maximum makes them invariant. The resulting blueprint is a stack of equivariant layers, optional local
+pooling, and one invariant pooling at the end <Cite id="bronstein2021" />. <NoteLink to="symmetry-and-equivariance" />
+derives these facts.
+
+**Permutations: sets, point clouds and graphs.** <NoteLink to="deep-sets" /> writes every continuous
+permutation-invariant function of a set $X$ as $\rho\paren{\sum_{x \in X} \phi(x)}$, with networks $\phi$ and $\rho$.
+<NoteLink to="point-cloud-networks" /> covers PointNet, a shared MLP per point followed by
+<NoteLink to="pooling-and-strides">max pooling</NoteLink>, and PointNet++ and DGCNN, which add neighbourhoods.
+<NoteLink to="graph-neural-networks" /> develops the <NoteLink to="message-passing-layers">message-passing
+layers</NoteLink> that commute with any relabelling of the nodes of a graph.
+
+**Rotations of images: features on the group.** The <NoteLink to="group-equivariant-convolutional-network" /> lifts an
+image to a function on a group of shifts and $90°$ rotations and convolves over that group, so rotating the input
+rotates the feature maps and permutes their rotation channels. <NoteLink to="steerable-and-spherical-networks" />
+extends this to continuous rotations with filters built from circular harmonics, and to signals on the sphere, such as
+climate fields.
+
+**Geometric graphs: rigid motions in space.** Atoms and particles are nodes with positions. The
+<NoteLink to="euclidean-equivariant-graph-network" /> computes messages from node features and squared distances and
+moves each position along its offsets to its neighbours, which makes it equivariant to rotations, reflections and
+translations. <NoteLink to="se3-equivariant-networks" /> carry features that transform like scalars, vectors and higher
+tensors, combined by spherical-harmonic filters and Clebsch-Gordan tensor products, as in NequIP and MACE. The
+higher-order features carry angles that distances alone miss, at a cost that grows quickly with the order.
+
+**Symmetrising an unconstrained network.** <NoteLink to="canonicalisation-and-frame-averaging" /> keeps any backbone.
+A canonicaliser turns each input to a standard pose before the backbone sees it. Frame averaging averages the backbone
+over a few poses computed from the input, 2 to 8 for point clouds aligned by their principal axes. Both are exactly
+invariant or equivariant. <NoteLink to="data-augmentation" /> is the approximate alternative and remains the default
+for large collections of upright photographs, where the data supply the orientations.
 
 ## How the notes fit together
 
+Start with <NoteLink to="symmetry-and-equivariance" />, which every other note assumes. Three branches follow, each read
+in order:
+
+- **Permutations:** <NoteLink to="deep-sets" />, then <NoteLink to="point-cloud-networks" />.
+- **Rotations of images:** the <NoteLink to="group-equivariant-convolutional-network" /> for a finite group, then
+  <NoteLink to="steerable-and-spherical-networks" /> for continuous rotations.
+- **Structures in space:** the <NoteLink to="euclidean-equivariant-graph-network" />, built on distances, then
+  <NoteLink to="se3-equivariant-networks" />, built on higher-order features.
+
+<NoteLink to="canonicalisation-and-frame-averaging" /> comes last and needs only the first note.
+
+Bronstein et al. apply the blueprint of equivariant layers and invariant pooling to five kinds of domain, the 5Gs:
+grids, groups, graphs, geodesics and gauges <Cite id="bronstein2021" />. Grids are covered by
+<NoteLink to="convolutional-networks" /> and graphs by <NoteLink to="graph-neural-networks" />. This topic covers groups
+and graphs whose nodes have positions. Geodesics and gauges, which concern meshes and curved manifolds, have no notes
+here.
+
 ## Prerequisites and next steps
+
+The topic assumes the <NoteLink to="multilayer-perceptron" /> and the <NoteLink to="convolutional-layer" />. The notes
+on structures in space build on the <NoteLink to="message-passing-neural-network" />.
+
+<NoteLink to="machine-learned-interatomic-potentials" /> apply invariant and equivariant message passing to energies and
+forces, and <NoteLink to="protein-structure-prediction" /> uses attention invariant to global rotations and
+translations. <NoteLink to="three-dimensional-data" /> describes point sets, meshes and voxels and the symmetries of
+each. <NoteLink to="invariance-and-equivariance" /> treats the same properties for learnt representations.

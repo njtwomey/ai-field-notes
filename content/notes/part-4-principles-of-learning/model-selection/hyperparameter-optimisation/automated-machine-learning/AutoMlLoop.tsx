@@ -1,5 +1,6 @@
-import { Diagram, Figure } from 'aifn-render'
-import type { DiagramSpec } from 'aifn-render'
+import { FigureFrame } from 'omai-render/react'
+import { Diagram } from '@/components/diagram/Diagram'
+import type { DiagramSpec } from '@/components/diagram/types'
 
 const BOX = { w: 3.4, h: 1.5 }
 
@@ -35,7 +36,10 @@ const spec: DiagramSpec = {
 /** The loop of an AutoML system in the style of Auto-sklearn: warm start, Bayesian optimisation, ensemble selection. */
 export function AutoMlLoop() {
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
+      exportFormats={[]}
       title="The loop of an AutoML system"
       caption="A system in the style of Auto-sklearn. The search space is the set of pipelines: a data preprocessor, a feature preprocessor and a learning algorithm, each with its own hyperparameters, chosen together as one configuration λ. The first trials come from earlier data sets. A Bayesian optimiser then proposes each next configuration from the validation losses so far. Every model it trains keeps its predictions on the validation data, and ensemble selection combines the stored models at the end instead of returning only the single best one."
     >
@@ -43,6 +47,6 @@ export function AutoMlLoop() {
         spec={spec}
         ariaLabel="A new data set feeds a warm start of configurations from past tasks, which seeds a Bayesian optimiser. The optimiser proposes a configuration for a pipeline of data preprocessor, feature preprocessor and learning algorithm; the pipeline's validation loss returns to the optimiser. Every trained model's validation predictions are stored, and ensemble selection combines them into the final ensemble."
       />
-    </Figure>
+    </FigureFrame>
   )
 }

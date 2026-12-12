@@ -1,19 +1,10 @@
-import { useMemo } from 'react'
-import {
-  Curve,
-  Figure,
-  float,
-  formatNumber,
-  Handle,
-  int,
-  Plot,
-  Readout,
-  slider,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
-import { Binomial } from 'aifn-compute/probability/distributions'
-import { linspace, toFlat } from 'aifn-compute/foundation/tensor'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { DraggableLine, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { binomial } from 'omai-engine/dists'
+import { linspace, tensor, toFlat } from 'omai-engine/tensor'
 
 /** Series length and number of labelled anomalous segments. */
 const N = 10000
@@ -23,19 +14,25 @@ const RATES = toFlat(linspace(0.0005, 0.2, 400))
 const f1 = (precision: number, recall: number) =>
   precision + recall > 0 ? (2 * precision * recall) / (precision + recall) : 0
 
+/** P(D = d) for d = 0..L at each flag rate, with D ~ Binom(L, p) flagged points: one row per rate, one vector call. */
+function flaggedPmf(L: number, rates: readonly number[]): number[][] {
+  const counts = tensor(Array.from({ length: L + 1 }, (_, d) => [d]))
+  const flat = toFlat(binomial(L, [...rates]).prob(counts))
+  return rates.map((_, j) => Array.from({ length: L + 1 }, (_, d) => flat[d * rates.length + j]))
+}
+
 /**
  * Expected precision, recall and F1 of a detector that flags each point independently with probability p, scored
  * point-wise, with point adjustment (PA), and with PA%K. Under PA%K a segment counts as fully detected when at least
  * K% of its L points are flagged; otherwise only its flagged points count.
  */
-function expectedScores(L: number, p: number, K: number) {
+function expectedScores(L: number, p: number, K: number, pmf: readonly number[]) {
   const positives = SEGMENTS * L
   const fp = p * (N - positives)
   const need = Math.max(1, Math.ceil((K / 100) * L))
   // E[TP per segment] = Σ_d P(D = d)·(L if d ≥ need else d), with D ~ Binom(L, p) flagged points.
   let tpK = 0
-  const flagged = Binomial(L, p)
-  for (let d = 0; d <= L; d++) tpK += flagged.prob(d) * (d >= need ? L : d)
+  for (let d = 0; d <= L; d++) tpK += pmf[d] * (d >= need ? L : d)
   const detected = 1 - Math.pow(1 - p, L)
   const tpPa = L * detected
   const point = f1(positives / N, p)
@@ -44,62 +41,102 @@ function expectedScores(L: number, p: number, K: number) {
   return { point, pa, paK }
 }
 
+const P_MIN = 0.0001
+const P_MAX = 0.2
+
 export function PointAdjustFigure() {
-  const state = useFigureState({
-    L: int(100, {
-      min: 1,
-      max: 400,
-      step: 1,
-      suggestions: [10, 50, 100, 400],
-      label: 'segment length L',
-      format: (v) => String(v),
-    }),
-    p: float(0.05, {
-      gt: 0,
-      max: 0.2,
-      scale: 'log10',
-      suggestions: [0.001, 0.01, 0.05, 0.1],
-      label: 'flag rate p',
-      format: (v) => v.toFixed(4),
-    }),
-    K: slider(0, 100, 20, { step: 5, label: 'PA%K threshold K (%)', format: (v) => String(v) }),
-  })
+  const tk = useTokens()
+  const { values: state, set } = useParams({ L: 100, p: 0.05, K: 20 })
 
-  const curves = useMemo(() => RATES.map((r) => expectedScores(state.L, r, state.K)), [state.L, state.K])
-  const series = useMemo(
-    () =>
-      [
-        { name: 'point-wise F1', x: RATES, y: curves.map((c) => c.point), slot: 0 },
-        { name: 'point-adjusted F1', x: RATES, y: curves.map((c) => c.pa), slot: 1 },
-        { name: `PA%K F1 (K = ${state.K}%)`, x: RATES, y: curves.map((c) => c.paK), slot: 2 },
-      ] as const,
-    [curves, state.K],
+  const pmfs = useMemo(() => flaggedPmf(state.L, RATES), [state.L])
+  const curves = useMemo(
+    () => RATES.map((r, j) => expectedScores(state.L, r, state.K, pmfs[j])),
+    [state.L, state.K, pmfs],
   )
-  const at = expectedScores(state.L, state.p, state.K)
+  const at = expectedScores(state.L, state.p, state.K, flaggedPmf(state.L, [state.p])[0])
 
-  const xAxis = useAxis({ label: 'flag rate p', range: [0, 0.2] })
-  const yAxis = useAxis({ label: 'expected F1', range: [0, 1] })
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'point-wise F1', x: RATES, y: curves.map((c) => c.point), colour: tk.tab0, width: 2 },
+            { name: 'point-adjusted F1', x: RATES, y: curves.map((c) => c.pa), colour: tk.tab1, width: 2 },
+            {
+              name: `PA%K F1 (K = ${state.K}%)`,
+              x: RATES,
+              y: curves.map((c) => c.paK),
+              colour: tk.tab2,
+              width: 2,
+            },
+          ]),
+        ],
+        { figure: fig, x: { label: 'flag rate p', limits: [0, 0.2] }, y: { label: 'expected F1', limits: [0, 1] } },
+      ),
+    [curves, state.K, tk],
+  )
+
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="A random detector under point adjustment"
-      state={state}
       caption={`A series of ${N.toLocaleString()} points holds ${SEGMENTS} anomalous segments of L points each. The "detector" ignores the data and flags each point independently with probability p. The curves are its F1, computed from expected counts, as p varies. Point-wise, a random detector scores little. Point adjustment credits a whole segment once any point in it is flagged, so long segments hand the random detector a high F1. PA%K credits the segment only when at least K% of it is flagged. Drag the vertical line to set p.`}
-
-      readouts={
+      controls={
         <>
-          <Readout label="anomalous share" value={formatNumber((SEGMENTS * state.L) / N)} />
-          <Readout label="point-wise F1" value={formatNumber(at.point)} />
-          <Readout label="point-adjusted F1" value={formatNumber(at.pa)} />
-          <Readout label="PA%K F1" value={formatNumber(at.paK)} />
+          <NumberField
+            label="segment length L"
+            value={state.L}
+            onChange={(v) => set({ L: v })}
+            min={1}
+            max={400}
+            step={1}
+            integer
+            ladder={[10, 50, 100, 400]}
+            slider={false}
+          />
+          <NumberField
+            label="flag rate p"
+            value={state.p}
+            onChange={(v) => set({ p: v })}
+            min={P_MIN}
+            max={P_MAX}
+            log
+            ladder={[0.001, 0.01, 0.05, 0.1]}
+            format={(v) => v.toFixed(4)}
+          />
+          <NumberField
+            label="PA%K threshold K (%)"
+            value={state.K}
+            onChange={(v) => set({ K: v })}
+            min={0}
+            max={100}
+            step={5}
+            integer
+          />
         </>
       }
+      readouts={[
+        { label: 'anomalous share', value: formatNumber((SEGMENTS * state.L) / N) },
+        { label: 'point-wise F1', value: formatNumber(at.point) },
+        { label: 'point-adjusted F1', value: formatNumber(at.pa) },
+        { label: 'PA%K F1', value: formatNumber(at.paK) },
+      ]}
     >
-      <Plot x={xAxis} y={yAxis} height={320}>
-        <Curve {...series[0]} />
-        <Curve {...series[1]} />
-        <Curve {...series[2]} />
-        <Handle {...state.handle('p', { label: 'p' })} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart
+        aspect={720 / 320}
+        build={build}
+        overlay={
+          <DraggableLine
+            axis="x"
+            value={state.p}
+            min={P_MIN}
+            max={P_MAX}
+            label="p"
+            onChange={(v) => set({ p: Math.min(P_MAX, Math.max(P_MIN, v)) })}
+          />
+        }
+      />
+    </FigureFrame>
   )
 }

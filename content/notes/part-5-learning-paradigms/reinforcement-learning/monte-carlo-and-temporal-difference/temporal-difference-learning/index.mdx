@@ -3,13 +3,13 @@ title: Temporal-difference learning
 kind: concept
 summary: 'Temporal-difference learning estimates $v_\pi$ from experience by moving $V(S_t)$ towards the bootstrapped target $R_{t+1} + \gamma V(S_{t+1})$. It is stochastic approximation of the Bellman equation: biased by its own estimates, but with far lower variance than Monte Carlo returns.'
 tags: [reinforcement-learning, value-based-methods, stochastic-approximation, bootstrapping, worked-example]
-aliases: [TD learning, TD(0), TD error, temporal-difference error, bootstrapping, TD(lambda), eligibility traces, lambda-return, n-step return, Monte Carlo policy evaluation]
+aliases: [TD learning, TD(0), TD error, temporal-difference error, bootstrapping]
 requires: [bellman-equations]
 partOf: [reinforcement-learning]
-related: [stochastic-gradient-descent-for-linear-models, value-iteration]
+related: [monte-carlo-prediction-and-control, n-step-bootstrapping, eligibility-traces, function-approximation-and-the-deadly-triad, stochastic-gradient-descent-for-linear-models, value-iteration]
 references: [sutton1988, sutton2018, robbins1951, jaakkola1994, tsitsiklis1997]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-05
 ---
 
 import { RandomWalkTdMc } from './RandomWalkTdMc'
@@ -34,8 +34,8 @@ The <NoteLink to="bellman-equations">Bellman expectation equation</NoteLink> say
 uses one sample of that expression, with the current estimate $V$ in place of the unknown $v_\pi$, as a regression
 target. It learns a guess from a guess. This is called **bootstrapping**.
 
-The alternative, **Monte Carlo** evaluation, waits until the episode ends and moves $V(S_t)$ towards the observed
-return $G_t$:
+The alternative, <NoteLink to="monte-carlo-prediction-and-control">Monte Carlo</NoteLink> evaluation, waits until the
+episode ends and moves $V(S_t)$ towards the observed return $G_t$:
 
 $$
 V(S_t) \leftarrow V(S_t) + \alpha\paren{G_t - V(S_t)}.
@@ -111,36 +111,21 @@ transition probabilities and rewards are the empirical frequencies in the batch:
 When the process is Markov, the second answer generalises better, because it pools what is known about a state's
 successors across every episode that passes through them.
 
-## $n$-step returns and TD($\lambda$)
+Sutton and Barto's example has eight undiscounted episodes: one is $A \to B$ with rewards 0 and 0, six are $B$ with
+reward 1, and one is $B$ with reward 0 <Cite id="sutton2018" />. Both methods give $V(B) = 6/8 = 0.75$. Batch Monte
+Carlo gives $V(A) = 0$, the single return observed from $A$. Batch TD(0) gives $V(A) = 0.75$: in the data $A$ always
+moves to $B$ with reward 0, so the certainty-equivalence model values $A$ exactly as it values $B$. The TD answer is
+the better prediction for the next visit to $A$ if the process is Markov.
 
-Between the one-step TD target and the full return lie the **$n$-step returns**,
+## Between one step and the whole episode
 
-$$
-G_t^{(n)} = R_{t+1} + \gamma R_{t+2} + \dots + \gamma^{n-1}R_{t+n} + \gamma^n V(S_{t+n}).
-$$
-
-$n = 1$ is TD(0) and $n = \infty$ is Monte Carlo. The **$\lambda$-return** averages all of them with geometric weights,
-$G_t^\lambda = (1 - \lambda)\sum_{n=1}^{\infty}\lambda^{n-1}G_t^{(n)}$, for $\lambda \in [0, 1]$. TD($\lambda$) moves
-$V(S_t)$ towards $G_t^\lambda$, trading bias ($\lambda$ near 0) for variance ($\lambda$ near 1)
-<Cite id="sutton1988" />.
-
-The $\lambda$-return needs future rewards. **Eligibility traces** implement the same update online. Each state carries
-a trace, decayed every step and incremented on a visit:
-
-$$
-e_t(s) = \gamma\lambda\,e_{t-1}(s) + \indicator[S_t = s], \qquad V(s) \leftarrow V(s) + \alpha\,\delta_t\,e_t(s) \quad\text{for all } s.
-$$
-
-Each TD error is broadcast backwards to recently visited states in proportion to how recently and how often they were
-visited. With $V$ held fixed during an episode, the summed trace updates equal the summed $\lambda$-return updates.
-
-<Derivation title="Why traces reproduce the λ-return">
-With $V$ fixed, the same telescoping as above, weighted by $(\gamma\lambda)^{k-t}$, gives
-$G_t^\lambda - V(S_t) = \sum_{k \ge t}(\gamma\lambda)^{k-t}\delta_k$. The forward view updates state $s$ by
-$\alpha\sum_{t: S_t = s}\sum_{k \ge t}(\gamma\lambda)^{k-t}\delta_k$ over an episode. Exchanging the order of the sums,
-the TD error $\delta_k$ contributes $\alpha\,\delta_k\sum_{t \le k: S_t = s}(\gamma\lambda)^{k-t}$ to state $s$. That
-inner sum is exactly the trace $e_k(s)$ defined by the recursion above, so the two views make the same total update.
-</Derivation>
+TD(0) and Monte Carlo are the two ends of a family of targets. The **$n$-step return** adds $n$ discounted rewards and
+then bootstraps from $V(S_{t+n})$. $n = 1$ gives the TD(0) target and $n = \infty$ the Monte Carlo return.
+<NoteLink to="n-step-bootstrapping">$n$-step bootstrapping</NoteLink> derives these methods and the error bound that
+makes them converge. Averaging every $n$-step return with weights $(1 - \lambda)\lambda^{n-1}$ gives the
+**$\lambda$-return**, and <NoteLink to="eligibility-traces">eligibility traces</NoteLink> make its update online, one
+step at a time, as TD($\lambda$). On the 19-state <NoteLink to="random-walk">random walk</NoteLink> an intermediate $n$
+or $\lambda$ beats both ends (<NoteLink to="random-walk-prediction">prediction on a random walk</NoteLink>).
 
 ## Worked example
 
@@ -152,12 +137,12 @@ A Monte Carlo learner would change nothing until the episode ended.
 ## Function approximation
 
 With a parametric estimate $V_{\wvec}(s)$, **semi-gradient TD(0)** updates
-$\wvec \leftarrow \wvec + \alpha\,\delta_t\nabla_{\wvec}V_{\wvec}(S_t)$. It is called semi-gradient because it
-differentiates the prediction but not the target, which also depends on $\wvec$. For linear
-$V_{\wvec}(s) = \wvec\transpose\phivec(s)$ and on-policy sampling, it converges to a fixed point whose error is within
-a factor $1/(1 - \gamma)$ of the best linear fit's <Cite id="tsitsiklis1997" />. Combining bootstrapping, function
-approximation and off-policy data can diverge, as the <NoteLink to="deep-q-network">deep Q-network</NoteLink> note
-discusses.
+$\wvec \leftarrow \wvec + \alpha\,\delta_t\nabla_{\wvec}V_{\wvec}(S_t)$. The update differentiates the prediction
+but not the target, which also depends on $\wvec$. With linear features and on-policy sampling it converges to the TD
+fixed point, whose error is within a constant factor of the best linear fit's <Cite id="tsitsiklis1997" />. With
+off-policy data it can diverge.
+<NoteLink to="function-approximation-and-the-deadly-triad">Function approximation and the deadly triad</NoteLink>
+derives the fixed point and its bound, and shows the divergence on Baird's counterexample.
 
 ## Assumptions
 

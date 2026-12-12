@@ -2,27 +2,146 @@
 title: 'World models and Dreamer'
 kind: concept
 summary: 'World-model agents learn a latent dynamics model from observations and train a policy on rollouts imagined inside it. Dreamer learns a recurrent state-space model and runs actor-critic on imagined trajectories, backpropagating value estimates through the learned dynamics.'
-tags: [reinforcement-learning, model-based, deep-learning]
+tags: [reinforcement-learning, model-based, deep-learning, worked-example]
 aliases: ['world model', 'Dreamer', 'DreamerV3', 'recurrent state-space model', 'RSSM', 'PlaNet', 'learning in imagination']
 requires: [model-based-reinforcement-learning, variational-autoencoder, actor-critic]
-related: [recurrent-neural-network, model-predictive-control-with-learned-models]
-references: []
-status: stub
-updated: 2026-10-17
+related: [recurrent-neural-network, model-predictive-control-with-learned-models, alphazero-and-muzero, evidence-lower-bound, reparameterisation-trick]
+references: [ha2018, hafner2019, hafner2020, hafner2021, hafner2023, micheli2023, hansen2022, hansen2024, kaiser2020, lambert2020]
+status: draft
+updated: 2026-12-05
 ---
 
+import { ImaginedRollouts } from './ImaginedRollouts'
+
 <Definition>
-To be written.
+A **world model** is a learned, action-conditioned model of how an agent's observations evolve. It compresses each
+observation into a latent state, predicts the next latent state and the reward from the current one and an action, and
+can therefore generate whole trajectories without the environment. A world-model agent trains its policy, wholly or
+partly, on such **imagined** trajectories <Cite id="ha2018" />. **Dreamer** learns a world model with a
+<Gloss name="rssm" /> from replayed experience and trains an actor and a critic entirely on trajectories of 15 steps
+imagined in its latent space <Cite id="hafner2020" />.
 </Definition>
 
 ## Intuition
 
+An agent that learns from pixels faces two problems at once: what the scene contains, and what to do about it. A world
+model separates them. <NoteLink to="representation-learning">Representation learning</NoteLink> on every observation,
+rewarded or not, gives the agent a compact state; a dynamics model on that state lets it rehearse the consequences of
+actions as often as it likes. Real experience is spent on improving the model, and policy learning runs on imagined
+experience, which is cheap.
+
+Ha and Schmidhuber made the idea concrete. A <NoteLink to="variational-autoencoder">variational autoencoder</NoteLink>
+compressed each frame of a car-racing game to a 32-dimensional code, a <NoteLink to="recurrent-neural-network">recurrent
+network</NoteLink> predicted the distribution of the next code, and a linear controller acting on the code and the
+recurrent state was trained by evolution strategies. In a first-person shooting game, the controller was trained inside
+the model's own dreams and then transferred to the real game <Cite id="ha2018" />.
+
 ## Latent dynamics models
+
+**The recurrent state-space model.** PlaNet introduced the model that the Dreamer agents use <Cite id="hafner2019" />.
+Its state at step $t$ has two parts. The deterministic part $h_t$ is the state of a <Gloss name="gru">gated recurrent
+unit</Gloss>, updated by $h_t = f_{\phivec}(h_{t-1}, z_{t-1}, a_{t-1})$. The stochastic part $z_t$ has a **prior**
+$p_{\phivec}(z_t \mid h_t)$, used for imagination, and a **posterior** $q_{\phivec}(z_t \mid h_t, o_t)$, which also sees
+the observation $o_t$. Decoders predict $o_t$ and the reward $r_t$ from $(h_t, z_t)$. The deterministic path carries
+information over many steps; the stochastic path represents what cannot be predicted.
+
+**Training.** The model is a sequential variational autoencoder. It maximises a lower bound on the log-likelihood of the
+observed sequences, the <NoteLink to="evidence-lower-bound">evidence lower bound</NoteLink>,
+
+$$
+\begin{aligned}
+&\sum_t \expect_{q}\brack{\ln p_{\phivec}(o_t \mid h_t, z_t) + \ln p_{\phivec}(r_t \mid h_t, z_t)} \\
+&\quad - \sum_t \expect_{q}\brack{\KL\paren{q_{\phivec}(z_t \mid h_t, o_t) \,\Vert\, p_{\phivec}(z_t \mid h_t)}},
+\end{aligned}
+$$
+
+on sequences sampled from a <NoteLink to="deep-q-network">replay buffer</NoteLink>, with gradients through the samples
+of $z_t$ by the <NoteLink to="reparameterisation-trick">reparameterisation trick</NoteLink>. The reconstruction terms
+make the latent state informative about observations and rewards. The <Gloss name="kl" /> term makes the prior, the part
+used to imagine, predict what the posterior infers from the observation. PlaNet used the model for planning: at each
+step it searched over action sequences in latent space with the cross-entropy method, as in
+<NoteLink to="model-predictive-control-with-learned-models">model predictive control</NoteLink>.
+
+**Later models.** DreamerV2 replaced the Gaussian latent with 32 categorical variables of 32 classes each and weighted
+the two directions of the KL term differently, so that the prior is pulled towards the posterior more than the reverse
+<Cite id="hafner2021" />. DreamerV3 added transformations that make the losses insensitive to the scale of rewards and
+observations, and learned tasks from Atari to collecting diamonds in Minecraft with one fixed set of hyperparameters
+<Cite id="hafner2023" />. IRIS replaced the recurrent model with a <NoteLink to="transformer">transformer</NoteLink>
+over discrete image tokens <Cite id="micheli2023" />. TD-MPC drops the decoder altogether and trains its latent dynamics
+only to predict rewards and values, as <NoteLink to="alphazero-and-muzero">MuZero</NoteLink> does
+<Cite id="hansen2022" /> <Cite id="hansen2024" />.
 
 ## Learning in imagination
 
+Dreamer alternates three steps <Cite id="hafner2020" />:
+
+1. **Act** in the environment with the current actor, adding the transitions to the replay buffer.
+2. **Fit the world model** on sequences from the buffer.
+3. **Imagine and learn behaviour.** Take the posterior states of a batch of replayed sequences as starting points. From
+   each, roll the prior forward for $H = 15$ steps with actions from the actor $\pi_{\thetavec}(a \mid s)$, predicting
+   rewards $\hat r$. Train the critic $v_{\psivec}(s)$ and the actor on these imagined trajectories only.
+
+The critic regresses the **λ-return** of the imagined trajectory, which mixes $n$-step returns of every length and
+bootstraps from the critic at the end <Cite id="hafner2020" />:
+
+$$
+\begin{aligned}
+V^\lambda_t &= \hat r_t + \gamma\brack{(1 - \lambda)\,v_{\psivec}(s_{t+1}) + \lambda V^\lambda_{t+1}}, \\
+V^\lambda_H &= v_{\psivec}(s_H).
+\end{aligned}
+$$
+
+The actor maximises $\sum_t V^\lambda_t$. Every imagined state is a differentiable function of the actor's earlier
+actions through the learned dynamics, so for continuous actions the gradient of the λ-returns with respect to
+$\thetavec$ is computed by backpropagation through the whole imagined trajectory, with reparameterised action samples.
+DreamerV2 and V3 also use the <NoteLink to="policy-gradient-theorem">policy-gradient</NoteLink> estimator, which suits
+discrete actions, together with an entropy bonus.
+
+The imagination horizon is short because the model's errors compound, as for any
+<NoteLink to="model-based-reinforcement-learning">learned model</NoteLink>, and the critic accounts for everything
+beyond it. The figure shows the compounding for a small model of a pendulum.
+
+<ImaginedRollouts />
+
 ## Worked example
+
+**A λ-return over an imagined trajectory.** An imagined trajectory of $H = 3$ steps visits $s_0, s_1, s_2, s_3$ with
+predicted rewards $\hat r_0 = 1$, $\hat r_1 = 0$, $\hat r_2 = 2$. The critic gives $v(s_1) = 5$, $v(s_2) = 4$,
+$v(s_3) = 6$. Take $\gamma = 0.9$ and $\lambda = 0.95$, and work backwards.
+
+1. At the horizon, $V^\lambda_3 = v(s_3) = 6$.
+2. $V^\lambda_2 = 2 + 0.9\brack{0.05 \cdot 6 + 0.95 \cdot 6} = 2 + 5.4 = 7.4$.
+3. $V^\lambda_1 = 0 + 0.9\brack{0.05 \cdot 4 + 0.95 \cdot 7.4} = 0.9 \cdot 7.23 = 6.51$.
+4. $V^\lambda_0 = 1 + 0.9\brack{0.05 \cdot 5 + 0.95 \cdot 6.51} = 1 + 0.9 \cdot 6.43 = 6.79$.
+
+The critic's target at $s_0$ is 6.79. It leans almost entirely on the imagined rewards and the critic's value at the
+horizon ($1 + 0.9 \cdot 0 + 0.81 \cdot 2 + 0.729 \cdot 6 = 6.99$ at $\lambda = 1$), with a small weight on the critic's
+intermediate values, which pull it down because $v(s_1)$ and $v(s_2)$ are lower.
+
+**Compounding in the pendulum model.** In the figure's default setting, three models fitted to 1000 transitions reach a
+one-step training loss of about $5 \times 10^{-5}$. Their mean angle error is about 0.003 rad after 1 step, about 0.02
+rad after 15 steps and between 0.3 and 0.5 rad after 60 steps. Fifteen steps of imagination stay close to the truth;
+sixty do not, and the three members disagree by as much as they err.
 
 ## Assumptions
 
+- **A predictable latent state.** The model assumes that the future depends on the past only through $(h_t, z_t)$.
+  Information that the encoder drops, such as a small object that matters for reward, cannot be recovered in
+  imagination.
+- **Data near the policy.** The model is accurate where the replay buffer has data. As the actor improves, it visits new
+  states, and the model has to be refitted on them; Dreamer interleaves acting and training for this reason.
+- **Learnable rewards.** The reward predictor has to capture the reward from the latent state.
+  Sparse rewards that the model rarely sees are hard to imagine
+  correctly.
+
 ## Pitfalls
+
+- **Exploiting the model.** An actor trained on imagined trajectories maximises predicted reward, including where the
+  prediction is wrong. Short horizons and refitting on fresh data limit this.
+- **Reconstruction is not the task.** A decoder that must reconstruct pixels spends capacity on backgrounds and
+  textures. Task-relevant details that are small in pixels, such as a ball, can be lost <Cite id="lambert2020" />.
+- **Balancing the KL term.** If the posterior is pulled too hard towards the prior, the latent state stops carrying
+  information from observations; if too little, the prior never learns to predict. DreamerV2 and V3 weight the two
+  directions separately and leave a small amount of KL unpenalised.
+- **Wall-clock cost.** The world model is a large network trained on every step of every sequence; sample efficiency
+  comes at the price of computation per environment step, as with SimPLe on Atari <Cite id="kaiser2020" />.

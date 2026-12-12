@@ -1,6 +1,8 @@
-import { useMemo } from 'react'
-import { PanelSlot } from 'aifn-render/layout'
-import { Curve, Plot, Points, Readout, useAxis } from 'aifn-render/viz'
+import { useCallback, useMemo } from 'react'
+import { cartesian, type Curve, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { Readouts, ResponsiveChart, useTokens, type ReadoutItem } from 'omai-render/react'
+import { slot } from '@lab/kit/plot/data'
 import { formatValue } from './format'
 
 export type ElboPanelProps = {
@@ -20,42 +22,62 @@ const f4 = (v: number) => formatValue(Number(v.toPrecision(4)))
 
 /**
  * An ELBO trace: the lower bound against the step, with log p(x) as its ceiling when known, so the gap is the reverse
- * divergence KL(q ‖ p). Coordinate ascent rises monotonically; stochastic VI is noisy, so pass a low-noise estimate in `extra`.
+ * divergence KL(q ‖ p). Coordinate ascent rises monotonically; stochastic VI is noisy, so pass a low-noise estimate in
+ * `extra`. The readouts sit under the chart.
  */
 export function ElboPanel({ elbo, steps, logEvidence, extra, at }: ElboPanelProps) {
+  const t = useTokens()
   const { x, y } = useMemo(() => {
     const y = Array.from(elbo)
     return { y, x: steps ? Array.from(steps) : y.map((_, i) => i) }
   }, [elbo, steps])
   const current =
-    at === undefined
+    at === undefined || x.length === 0
       ? -1
       : Math.max(
           0,
           x.findIndex((v) => v >= at),
         )
-  const xAxis = useAxis({ label: 'step' })
-  const yAxis = useAxis({ label: 'ELBO' })
-  const last = elbo[elbo.length - 1]
+  const last = y[y.length - 1] ?? Number.NaN
+  const build = useCallback(
+    (fig: Figure) => {
+      const curves: Curve[] = [
+        { name: 'ELBO', x, y, colour: slot(t, 0), width: extra?.length ? 1 : 2 },
+        ...(extra ?? []).map((e, i) => ({ name: e.name, x, y: Array.from(e.y), colour: slot(t, i + 1), width: 2 })),
+      ]
+      if (logEvidence !== undefined && x.length > 0)
+        curves.push({
+          name: 'log p(x)',
+          x: [x[0] ?? 0, x[x.length - 1] ?? 0],
+          y: [logEvidence, logEvidence],
+          colour: t.fg,
+          dash: 'dashed',
+        })
+      return cartesian(
+        [
+          lines(curves),
+          ...(current >= 0
+            ? [points([{ name: 'current', x: [x[current] ?? 0], y: [y[current] ?? 0], colour: t.fg, size: 9 }])]
+            : []),
+        ],
+        { figure: fig, x: { label: 'step' }, y: { label: 'ELBO' } },
+      )
+    },
+    [x, y, extra, logEvidence, current, t],
+  )
+  const items: ReadoutItem[] = [
+    { label: 'final ELBO', value: f4(last) },
+    ...(logEvidence !== undefined
+      ? [
+          { label: 'log p(x)', value: f4(logEvidence) },
+          { label: 'KL(q ‖ p) = log p(x) − ELBO', value: f4(logEvidence - last) },
+        ]
+      : []),
+  ]
   return (
-    <>
-      <PanelSlot slot="readouts">
-        <>
-          <Readout label="final ELBO" value={f4(last)} />
-          {logEvidence !== undefined && <Readout label="log p(x)" value={f4(logEvidence)} />}
-          {logEvidence !== undefined && <Readout label="KL(q ‖ p) = log p(x) − ELBO" value={f4(logEvidence - last)} />}
-        </>
-      </PanelSlot>
-      <Plot x={xAxis} y={yAxis}>
-        <Curve name="ELBO" x={x} y={y} slot={0} thin={!!extra?.length} />
-        {extra?.map((e, i) => (
-          <Curve key={e.name} name={e.name} x={x} y={e.y} slot={i + 1} />
-        ))}
-        {logEvidence !== undefined && (
-          <Curve name="log p(x)" x={[x[0], x[x.length - 1]]} y={[logEvidence, logEvidence]} emphasis dashed />
-        )}
-        {current >= 0 && <Points name="current" x={[x[current]]} y={[y[current]]} emphasis live />}
-      </Plot>
-    </>
+    <div className="flex w-full flex-col gap-2">
+      <ResponsiveChart aspect={720 / 280} narrowAspect={1.3} build={build} />
+      <Readouts items={items} />
+    </div>
   )
 }

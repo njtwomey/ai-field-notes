@@ -6,19 +6,104 @@ tags: [regression, robust-statistics, quantile-regression]
 aliases: ['robust regression']
 requires: [linear-regression, regression-losses]
 related: [expectile-generalised-additive-models, conformal-prediction, robust-and-distributional-regression-losses, generalised-additive-models-for-location-scale-and-shape]
-references: []
-status: stub
-updated: 2026-10-17
+references: [maronna2019, rousseeuw1987robust, koenker2005]
+status: draft
+updated: 2026-12-11
 ---
 
 <Definition>
-To be written.
+Robust and quantile regression fit a regression function with a loss other than the squared error. Robust regression
+uses losses that grow slowly or stop growing, so that a minority of wrong points cannot carry the fit away. Quantile
+regression uses the asymmetric pinball loss, so that the fit estimates a chosen quantile of $y$ given $\xvec$ instead of
+its mean. Both keep the model, usually linear, and change what is minimised.
 </Definition>
 
 ## What it is for
 
+<NoteLink to="linear-regression">Least squares</NoteLink> estimates the conditional mean $\expect[y \mid \xvec]$ and is
+optimal when the noise is Gaussian with constant variance. Real data break those assumptions in three ways. A few
+targets are wrong by a large amount: a misplaced decimal point, a sensor fault, a mismatched record. Some rows have
+extreme features, and a wrong target on such a row tilts the whole line. And the question asked is often not the mean: a
+delivery time that is met 90% of the time, a median price, or the spread of outcomes for an input.
+
+The squared error fails all three. Its gradient grows with the residual, so the largest errors dominate the fit. It
+treats every row alike, whatever its leverage. And its minimiser is the mean, which says nothing about tails or spread.
+The notes in this topic replace the squared error by a loss chosen for the problem: one that bounds the influence of
+large residuals, one that ignores the worst half of the data, or one that targets a quantile. RANSAC, a robust
+estimator, is the standard way to fit <NoteLink to="camera-geometry">camera geometry</NoteLink> to image matches, most
+of which can be wrong. Quantile fits give <NoteLink to="prediction-intervals">prediction intervals</NoteLink> in
+forecasting, risk and pricing.
+
 ## Main ideas
+
+**The loss chooses the target.** The squared error is minimised by the mean, the absolute error by the median and the
+pinball loss $\rho_\tau(r) = r(\tau - \indicator[r < 0])$ by the $\tau$-quantile. The Huber loss, quadratic for small
+residuals and linear for large ones, sits between the first two. <NoteLink to="regression-losses">Regression
+losses</NoteLink> and <NoteLink to="robust-and-distributional-regression-losses">robust and distributional regression
+losses</NoteLink> set out the losses; the notes here build estimators on them.
+<NoteLink to="least-absolute-deviation-regression">Least-absolute-deviation regression</NoteLink> fits the conditional
+median exactly as a linear programme.
+
+**Bounded influence.** An <NoteLink to="m-estimators-and-huber-regression">M-estimator</NoteLink> minimises
+$\sum_i \rho(r_i / s)$ for a loss $\rho$ that grows more slowly than the square, with a residual scale $s$. Its
+estimating equations are those of weighted least squares with weights that fall as residuals grow, so it is fitted by
+<Gloss name="irls" />. The Huber loss caps each point's pull at a constant; Tukey's biweight removes far points
+entirely, at the price of local minima <Cite id="maronna2019" />.
+
+**Breakdown and leverage.** A bounded loss protects against wrong targets but not against wrong rows with extreme
+features: such a point tilts the fit until its own residual is small. The breakdown point, the fraction of corrupted
+points that can carry the fit anywhere, is $1/n$ for least squares, Huber and least absolute deviations alike.
+<NoteLink to="high-breakdown-regression">High-breakdown regression</NoteLink> reaches 50% by fitting the best half of
+the data, as least trimmed squares does, and the MM-estimator recovers efficiency on top
+<Cite id="rousseeuw1987robust" />. <NoteLink to="random-sample-consensus-and-theil-sen-regression">RANSAC and
+Theil–Sen</NoteLink> fit many small subsets exactly and combine them by consensus or by the median.
+
+**Quantiles instead of a mean.** <NoteLink to="quantile-regression">Quantile regression</NoteLink> fits one model per
+level $\tau$, and several levels together describe the whole conditional distribution without a noise model
+<Cite id="koenker2005" />. Lines fitted separately can cross. Trees give nonlinear quantiles:
+<NoteLink to="quantile-regression-forests-and-gradient-boosting">quantile regression forests and quantile
+boosting</NoteLink> read quantiles off the leaves or boost the pinball loss.
+
+**Spread that changes with the input.** When the noise variance depends on $\xvec$, a model of the mean alone misstates
+uncertainty. <NoteLink to="heteroscedastic-regression">Heteroscedastic regression</NoteLink> models the variance as
+well, by weighted least squares or a log-variance model. A pair of quantile fits does the same job without a
+distributional assumption.
+
+**Coverage that holds.** Fitted quantile bands have no guarantee on new data.
+<NoteLink to="conformalised-quantile-regression">Conformalised quantile regression</NoteLink> widens or narrows a band
+by a quantile of its errors on held-out points, so its coverage is at least the target in finite samples, while it keeps
+the band's adaptive width.
 
 ## How the notes fit together
 
+Start with <NoteLink to="m-estimators-and-huber-regression">M-estimators and Huber regression</NoteLink>: the weights,
+the estimating equations and the scale reappear in every later note.
+<NoteLink to="least-absolute-deviation-regression">Least-absolute-deviation regression</NoteLink> is the limit of Huber
+regression as its threshold shrinks, and it leads on to quantile regression, which generalises it from the median to any
+level.
+
+The robust branch then turns to leverage. <NoteLink to="high-breakdown-regression">High-breakdown regression</NoteLink>
+defines the breakdown point and the estimators that reach 50%.
+<NoteLink to="random-sample-consensus-and-theil-sen-regression">RANSAC and Theil–Sen regression</NoteLink> are the
+subset-based alternatives, RANSAC being the standard in <NoteLink to="computer-vision">computer vision</NoteLink>.
+
+The quantile branch runs from <NoteLink to="quantile-regression">quantile regression</NoteLink> to its nonlinear tree
+versions, then to <NoteLink to="heteroscedastic-regression">heteroscedastic regression</NoteLink>, which compares
+quantile bands with variance models, and ends with <NoteLink to="conformalised-quantile-regression">conformalised
+quantile regression</NoteLink>, which calibrates the bands.
+
 ## Prerequisites and next steps
+
+The notes assume <NoteLink to="linear-regression">linear regression</NoteLink>,
+<NoteLink to="regression-losses">regression losses</NoteLink> and, for the robust branch,
+<NoteLink to="iteratively-reweighted-least-squares">iteratively reweighted least squares</NoteLink>.
+<NoteLink to="linear-programming">Linear programming</NoteLink> explains how quantile fits are solved exactly.
+
+Robust ideas recur elsewhere. <NoteLink to="z-score-and-robust-outlier-detection">Robust outlier detection</NoteLink>
+uses the same median absolute deviation as a scale, and <NoteLink to="residual-diagnostics">residual
+diagnostics</NoteLink> find the points these estimators down-weight. Quantile ideas lead to
+<NoteLink to="conformal-prediction">conformal prediction</NoteLink>,
+<NoteLink to="probabilistic-forecasting">probabilistic forecasting</NoteLink>,
+<NoteLink to="expectile-generalised-additive-models">expectile additive models</NoteLink> and
+<NoteLink to="generalised-additive-models-for-location-scale-and-shape">additive models for location, scale and
+shape</NoteLink>, which model every parameter of a response distribution.

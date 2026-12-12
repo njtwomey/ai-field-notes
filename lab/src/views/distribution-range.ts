@@ -1,35 +1,21 @@
-import type { Univariate } from 'aifn-compute/probability/distributions'
-import { toFlat, unwrap, type Value } from 'aifn-compute/foundation/tensor'
+import type { Distribution } from 'omai-engine/dists'
+import { distributionRange as centralRange } from 'omai-render/charts'
 
-const numbers = (v: Value): number[] => {
-  const r = unwrap(v)
-  return typeof r === 'number' ? [r] : toFlat(r)
-}
+const DISCRETE = new Set(['integerInterval', 'boolean', 'counts'])
 
-/** The x range a univariate view shows by default: its 0.002–0.998 quantiles, or its moments, padded. */
-export function distributionRange(d: Univariate): [number, number] {
-  const ends = (() => {
-    try {
-      const lo = Math.min(...numbers(d.quantile(0.002)))
-      const hi = Math.max(...numbers(d.quantile(0.998)))
-      if (Number.isFinite(lo) && Number.isFinite(hi) && hi > lo) return [lo, hi] as [number, number]
-    } catch {
-      // No quantile (or it failed): fall back to the moments.
-    }
-    try {
-      const m = numbers(d.mean())
-      const s = numbers(d.stddev())
-      const lo = Math.min(...m.map((v, i) => v - 5 * s[i]))
-      const hi = Math.max(...m.map((v, i) => v + 5 * s[i]))
-      if (Number.isFinite(lo) && Number.isFinite(hi) && hi > lo) return [lo, hi] as [number, number]
-    } catch {
-      // No moments either.
-    }
-    return [-5, 5] as [number, number]
-  })()
-  if (!d.discrete) {
-    const pad = 0.05 * (ends[1] - ends[0])
-    return [ends[0] - pad, ends[1] + pad]
+/** Whether a distribution's support is discrete (integers, booleans or counts). */
+export const isDiscrete = (d: Distribution): boolean => DISCRETE.has(d.support.kind)
+
+/**
+ * The x range a univariate view shows by default: omai-render's `distributionRange` over the central 99.6% (the
+ * 0.002–0.998 quantiles, or the mean ± 4 standard deviations without a quantile function), padded by 5% on each side
+ * for a continuous law and widened to the integers one beyond each end for a discrete one.
+ */
+export function distributionRange(d: Distribution): [number, number] {
+  const [lo, hi] = centralRange(d, 0.996)
+  if (!isDiscrete(d)) {
+    const pad = 0.05 * (hi - lo)
+    return [lo - pad, hi + pad]
   }
-  return [Math.floor(ends[0]) - 1, Math.ceil(ends[1]) + 1]
+  return [Math.floor(lo) - 1, Math.ceil(hi) + 1]
 }

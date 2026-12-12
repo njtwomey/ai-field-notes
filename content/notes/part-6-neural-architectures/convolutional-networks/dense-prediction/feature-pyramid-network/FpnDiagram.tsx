@@ -1,5 +1,6 @@
-import { Diagram, Figure } from 'aifn-render'
-import type { DiagramEdge, DiagramNode } from 'aifn-render'
+import { Diagram } from '@/components/diagram/Diagram'
+import type { DiagramEdge, DiagramNode } from '@/components/diagram/types'
+import { FigureFrame } from 'omai-render/react'
 
 /** The traced shapes of an 800 × 1024 input on a ResNet with FPN (strides 4 to 32, then P6 at 64). */
 const LEVELS = [
@@ -24,7 +25,16 @@ const nodes: DiagramNode[] = [
     h: 0.8,
     label: `$C_${l.k}$`,
     tone: 0,
-    notes: { w: `$${l.h} \\times ${l.w}$, ${l.c} ch, stride ${l.stride}` },
+  })),
+  // The side notes of the boxes: small text nodes west of the backbone and east of the pyramid.
+  ...LEVELS.map((l, i): DiagramNode => ({
+    id: `c${l.k}-note`,
+    x: C_X - l.width / 2 - 2.1,
+    y: y(i),
+    shape: 'text',
+    w: 3.8,
+    small: true,
+    label: `$${l.h} \\times ${l.w}$, ${l.c} ch, stride ${l.stride}`,
   })),
   ...LEVELS.map((l, i): DiagramNode => ({
     id: `p${l.k}`,
@@ -34,7 +44,15 @@ const nodes: DiagramNode[] = [
     h: 0.8,
     label: `$P_${l.k}$`,
     tone: 1,
-    notes: { e: `$${l.h} \\times ${l.w}$, 256 ch` },
+  })),
+  ...LEVELS.map((l, i): DiagramNode => ({
+    id: `p${l.k}-note`,
+    x: P_X + l.width / 2 + 1.5,
+    y: y(i),
+    shape: 'text',
+    w: 2.6,
+    small: true,
+    label: `$${l.h} \\times ${l.w}$, 256 ch`,
   })),
   // The adders; at the top a junction, since the 1 × 1 projection of C5 has nothing to add to.
   ...LEVELS.map((l, i): DiagramNode =>
@@ -42,7 +60,8 @@ const nodes: DiagramNode[] = [
       ? { id: `op${l.k}`, x: OP_X, y: y(i), shape: 'dot' }
       : { id: `op${l.k}`, x: OP_X, y: y(i), shape: 'op', label: '$+$' },
   ),
-  { id: 'p6', x: P_X, y: y(-1), w: 1.0, h: 0.8, label: '$P_6$', tone: 1, notes: { e: '$13 \\times 16$, 256 ch' } },
+  { id: 'p6', x: P_X, y: y(-1), w: 1.0, h: 0.8, label: '$P_6$', tone: 1 },
+  { id: 'p6-note', x: P_X + 2, y: y(-1), shape: 'text', w: 2.6, small: true, label: '$13 \\times 16$, 256 ch' },
 ]
 
 const edges: DiagramEdge[] = [
@@ -81,7 +100,10 @@ const edges: DiagramEdge[] = [
 /** FPN on a ResNet: bottom-up stages, lateral 1 × 1 convolutions, a top-down path of upsampling and addition. */
 export function FpnDiagram() {
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
+      exportFormats={[]}
       title="Feature pyramid network on an 800 × 1024 image"
       caption="Left: the bottom-up stages of a ResNet, C2 to C5, at strides 4 to 32, with their map sizes and channels for an 800 × 1024 input. Right: the pyramid P2 to P6, all with 256 channels. Each adder takes the lateral 1 × 1 projection of the backbone map and the merged map of the level above upsampled by 2, so semantics from C5 reach every level; a 3 × 3 convolution then smooths the sum. At the top, the 1 × 1 projection of C5 has no level above it and passes straight on. P6 is a stride-2 subsampling of P5, used only for the largest anchors."
     >
@@ -89,6 +111,6 @@ export function FpnDiagram() {
         spec={{ nodes, edges }}
         ariaLabel="Feature pyramid network: backbone stages C2 to C5 on the left, pyramid levels P2 to P6 on the right, lateral connections and a top-down path of upsampling and addition between them"
       />
-    </Figure>
+    </FigureFrame>
   )
 }

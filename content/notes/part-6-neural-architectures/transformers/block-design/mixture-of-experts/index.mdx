@@ -17,19 +17,27 @@ aliases:
     capacity factor,
     Switch Transformer,
   ]
-requires: [transformer]
-related: [model-parallelism, gpt-2-vs-deepseek-v3]
-references: [shazeer2017, fedus2022, lepikhin2021, dai2024, deepseek2024, jacobs1991]
+requires: [transformer, gated-feed-forward-layers]
+partOf: [modern-decoder-block]
+related:
+  [
+    mixture-of-experts-routing-variants,
+    transformer-parameter-and-flop-accounting,
+    model-parallelism,
+    training-at-scale,
+    gpt-2-vs-deepseek-v3,
+  ]
+references: [shazeer2017, fedus2022, lepikhin2021, dai2024, deepseek2024, wang2024auxfree, zoph2022stmoe, jacobs1991]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-05
 ---
 
 import { ExpertLoad } from './ExpertLoad'
 
 <Definition>
-A sparse mixture-of-experts (MoE) layer replaces one feed-forward network with $N$ expert networks $E_1, \dots, E_N$
-and a router. For an input token $\xvec$, the router computes a weight $g_i(\xvec)$ for each expert, keeps the $k$
-largest, and the layer returns
+A sparse mixture-of-experts (MoE) layer replaces one feed-forward network with $N$ expert networks $E_1, \dots, E_N$,
+usually <NoteLink to="gated-feed-forward-layers">gated feed-forward layers</NoteLink>, and a router. For an input token
+$\xvec$, the router computes a weight $g_i(\xvec)$ for each expert, keeps the $k$ largest, and the layer returns
 
 $$
 \yvec = \sum_{i \in \operatorname{TopK}(\xvec)} g_i(\xvec) \, E_i(\xvec).
@@ -57,8 +65,8 @@ rest are wasted, and the devices holding the popular experts become a bottleneck
 ### Routing
 
 In a transformer, the MoE layer replaces the feed-forward block of some or all layers; attention is unchanged. The
-router is a <NoteLink to="matrix-vector-product">linear map</NoteLink> $\Wmat_r \in \reals^{N \times h}$ from the
-token's hidden state to one logit per expert.
+router is a <NoteLink to="matrix-vector-product">linear map</NoteLink> $\Wmat_r \in \reals^{N \times d}$ from the
+token's hidden state $\xvec \in \reals^d$ to one logit per expert.
 
 **Top-$k$ gating.** Shazeer et al. keep the $k$ largest logits, set the others to $-\infty$ and apply a softmax, so the
 $k$ selected weights sum to 1 <Cite id="shazeer2017" />:
@@ -74,11 +82,13 @@ selected experts.
 The Switch Transformer uses $k = 1$, which halves the router's computation and communication relative to $k = 2$ and
 simplifies the implementation <Cite id="fedus2022" />.
 
-**Fine-grained and shared experts.** DeepSeekMoE splits each expert into several smaller ones and routes to
-proportionally more of them, which allows more combinations of experts per token, and adds **shared experts** that every
-token uses to hold common knowledge <Cite id="dai2024" />. DeepSeek-V3 has one shared expert and 256 routed experts per
-MoE layer and routes each token to 8 of them. It has 671 billion parameters, of which 37 billion, 5.5%, are active for
-each token <Cite id="deepseek2024" />.
+**Other routing rules.** Top-$k$ token choice lets each token pick its experts. Expert choice lets each expert pick its
+tokens, soft mixtures send weighted averages of tokens to the experts, and hash layers route by a fixed table of token
+ids. Fine-grained experts split each expert into several narrower ones, and shared experts process every token outside
+the router. These variants are compared in <NoteLink to="mixture-of-experts-routing-variants">routing variants for
+mixture of experts</NoteLink>. DeepSeek-V3 combines fine-grained and shared experts: one shared expert and 256 routed
+experts per MoE layer, with 8 routed experts per token. It has 671 billion parameters, of which 37 billion, 5.5%, are
+active for each token <Cite id="deepseek2024" />.
 
 ### The load-balancing loss
 
@@ -118,8 +128,8 @@ the number of experts.
 DeepSeek-V3 instead adds a bias $b_i$ to expert $i$'s affinity score when choosing the top $k$, but not when computing
 the gate weights. After each training step it decreases $b_i$ by a fixed amount $\gamma$ if expert $i$ was overloaded
 and increases it by $\gamma$ if underloaded. The router's choices move towards balance without any gradient through the
-language-modelling objective. A sequence-level balance loss with a very small weight remains as a safeguard
-<Cite id="deepseek2024" />.
+language-modelling objective <Cite id="wang2024auxfree" />. A sequence-level balance loss with a very small weight
+remains as a safeguard <Cite id="deepseek2024" />.
 
 <ExpertLoad />
 
@@ -138,12 +148,13 @@ balances its load well enough that it drops no tokens during training <Cite id="
 
 ### Expert parallelism
 
-The experts of a layer are placed on different devices, $N/D$ experts on each of $D$ devices, while attention and the
-router are replicated or split in the usual ways. After routing, an **all-to-all** exchange sends each token's hidden
-state to the devices holding its selected experts; after the experts run, a second all-to-all returns the outputs to the
-token's original device. The all-to-all traffic is proportional to $k$ times the number of tokens, which is why
-DeepSeek-V3 limits each token to experts on at most 4 nodes <Cite id="deepseek2024" />. GShard scaled expert parallelism
-to a 600-billion-parameter translation model on 2048 <Gloss name="tpu" /> v3 accelerators <Cite id="lepikhin2021" />.
+Large MoE models place the experts of a layer on different devices and exchange tokens between them twice per layer:
+an all-to-all sends each token to the devices of its selected experts, and a second returns the outputs. The traffic
+grows with $k$, which is why DeepSeek-V3 limits each token to experts on at most 4 nodes <Cite id="deepseek2024" />.
+GShard trained a 600-billion-parameter translation model this way on 2048 <Gloss name="tpu" /> v3 accelerators
+<Cite id="lepikhin2021" />. How this combines with tensor and pipeline splits is covered in
+<NoteLink to="model-parallelism">model parallelism</NoteLink> and <NoteLink to="training-at-scale">training at
+scale</NoteLink>.
 
 ## Cost
 
@@ -162,10 +173,13 @@ gradient with respect to $P_1$ is $\alpha N f_1 = 0.028$, seven times that for e
 **Capacity.** A batch of $T = 4096$ tokens routed top-1 to $N = 64$ experts with capacity factor 1.25 gives each
 expert room for $1.25 \times 4096 / 64 = 80$ tokens. An expert chosen by 100 tokens drops 20 of them.
 
-**Parameters and compute.** A dense model with DeepSeek-V3's 671 billion parameters would use about $2 \times 671$
-GFLOP per token in the forward pass. DeepSeek-V3 uses about $2 \times 37 = 74$ GFLOP, 5.5% of that
-<Cite id="deepseek2024" />. All 671 billion parameters must still be stored, so memory, not arithmetic, sets the number
-of devices needed to serve it.
+**Parameters and compute.** A dense model with DeepSeek-V3's 671 billion parameters would use about $2 \times 671$ GFLOP
+per token in the forward pass. DeepSeek-V3 uses about $2 \times 37 = 74$ GFLOP, 5.5% of that <Cite id="deepseek2024" />.
+All 671 billion parameters must still be stored, so memory, not arithmetic, sets the number of devices needed to serve
+it. Per-layer counts of parameters and <Gloss name="flop" plural /> for dense
+blocks are in <NoteLink to="transformer-parameter-and-flop-accounting">parameters and FLOPs of a
+transformer</NoteLink>; an MoE layer of $N$ experts, each the size of the dense feed-forward layer, multiplies its
+parameters by $N$ and its FLOPs by $k$.
 
 ### Results
 
@@ -187,8 +201,9 @@ as T5-Base up to 7 times faster in pre-training with the same computation per to
 ## Pitfalls
 
 - **Router collapse.** Without balancing, most tokens go to a few experts early in training and the rest never learn.
-- **Training instability.** Large router logits make the softmax saturate. The Switch Transformer computes the router in
-  fp32 for stability <Cite id="fedus2022" />.
+- **<NoteLink to="training-stability-at-scale">Training instability</NoteLink>.** Large router logits make the softmax
+  saturate. The Switch Transformer computes the router in fp32 for stability <Cite id="fedus2022" />. ST-MoE adds a
+  router z-loss, the mean squared log-sum-exp of the router logits, which keeps them small <Cite id="zoph2022stmoe" />.
 - **Token dropping at inference.** Capacity limits suited to training batches can drop tokens when serving batches are
   small or unusual, changing the model's outputs.
 - **Counting parameters.** Quoting total parameters overstates compute; quoting active parameters understates memory.

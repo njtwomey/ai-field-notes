@@ -1,85 +1,101 @@
-import { useMemo } from 'react'
-import {
-  choice,
-  Figure,
-  formatNumber,
-  int,
-  Plot,
-  Readout,
-  seriesLayers,
-  type SeriesSpec,
-  slider,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, type Curve, lines, referenceLines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { fitRange, useHeldRange } from '../../_shared/figure'
 import { grid } from '../_shared/gaussian'
 import { CLICK_MODEL, labelProbabilities, scoreDensities } from '../_shared/clicks'
 
 const S = grid(-1, 2, 301)
 
+type Label = 'none' | '0' | '1' | '2'
+const LABELS: { value: Label; label: string }[] = [
+  { value: 'none', label: 'none' },
+  { value: '0', label: '0 not relevant' },
+  { value: '1', label: '1 possibly' },
+  { value: '2', label: '2 relevant' },
+]
+
 /** Combine a document's click record with a judge's label and read off the relevance score and label probabilities. */
 export function ClickScore() {
-  const state = useFigureState({
-    exams: int(100, {
-      ge: 1,
-      le: 10000,
-      scale: 'log10',
-      suggestions: [1, 10, 100, 1000, 10000],
-      label: 'examinations',
-    }),
-    rate: slider(0, 1, 0.1, { step: 0.01, label: 'click rate', format: (v) => v.toFixed(2) }),
-    label: choice(
-      [
-        { value: 'none', label: 'none' },
-        { value: '0', label: '0 not relevant' },
-        { value: '1', label: '1 possibly' },
-        { value: '2', label: '2 relevant' },
-      ],
-      'none',
-      { label: "judge's label" },
-    ),
-  })
-  const exams = state.exams
-  const clicks = Math.round(state.rate * exams)
-  const label = state.label
+  const t = useTokens()
+  const { values, set } = useParams({ exams: 100, rate: 0.1, label: 'none' as Label })
+  const exams = values.exams
+  const clicks = Math.round(values.rate * exams)
+  const label = values.label
   const lab = label === 'none' ? null : Number(label)
 
   const d = useMemo(() => scoreDensities(S, clicks, exams, lab), [clicks, exams, lab])
   const probs = labelProbabilities(d.clicks.mean, d.clicks.variance)
-  const series = useMemo((): SeriesSpec[] => {
-    const out: SeriesSpec[] = [
-      { name: 'prior', type: 'line', x: S, y: d.prior, muted: true },
-      { name: 'clicks only', type: 'line', x: S, y: d.fromClicks, slot: 0 },
-    ]
-    if (lab !== null) out.push({ name: 'clicks and label', type: 'line', x: S, y: d.both, slot: 1, area: true })
-    CLICK_MODEL.thresholds.forEach((t, i) =>
-      out.push({ name: `threshold ${i + 1}`, type: 'line', x: [t, t], y: [0, 12], dashed: true, muted: true }),
-    )
-    return out
-  }, [d, lab])
+  const yRange = useHeldRange(fitRange([...d.prior, ...d.fromClicks, ...(lab !== null ? d.both : [])], 0))
 
-  const xAxis = useAxis({ label: 'latent relevance score', range: [-1, 2] })
-  const yAxis = useAxis({ label: 'density', range: [0, undefined], hold: 'union' })
+  const build = useCallback(
+    (fig: Figure) => {
+      const curves: Curve[] = [
+        { name: 'prior', x: S, y: d.prior, colour: t.muted, width: 1, opacity: 0.7 },
+        { name: 'clicks only', x: S, y: d.fromClicks, colour: t.tab0, width: 2 },
+      ]
+      if (lab !== null) curves.push({ name: 'clicks and label', x: S, y: d.both, colour: t.tab1, width: 2, area: 0.2 })
+      return cartesian(
+        [
+          lines(curves),
+          referenceLines(
+            { x: CLICK_MODEL.thresholds.map((v, i) => ({ value: v, label: `threshold ${i + 1}` })) },
+            { colour: t.muted, dash: 'dashed' },
+          ),
+        ],
+        {
+          figure: fig,
+          x: { label: 'latent relevance score', limits: [-1, 2] },
+          y: { label: 'density', limits: yRange },
+        },
+      )
+    },
+    [d, lab, yRange, t],
+  )
+
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="A relevance score from clicks and a judgement"
-      state={state}
       caption="Set how often the document was examined and what fraction of examinations ended in a click. The click record becomes a Gaussian observation of the latent score, as sharp as the number of examinations allows. Add a judge's label to see the two sources combined: a label that disagrees with many clicks barely moves the score, which flags the label for review. The dashed lines are the learned thresholds between labels 0, 1 and 2. Parameters are those Infer.NET learns on its example data."
-      readouts={
+      controls={
         <>
-          <Readout label="clicks / exams" value={`${clicks} / ${exams}`} />
-          <Readout
-            label="score from clicks"
-            value={`${formatNumber(d.clicks.mean)} ± ${formatNumber(Math.sqrt(d.clicks.variance))}`}
+          <NumberField
+            label="examinations"
+            value={values.exams}
+            onChange={(v) => set({ exams: v })}
+            min={1}
+            max={10000}
+            integer
+            log
+            ladder={[1, 10, 100, 1000, 10000]}
           />
-          {lab !== null && <Readout label="with label" value={`${formatNumber(d.mean)} ± ${formatNumber(d.sd)}`} />}
-          <Readout label="P(label 0, 1, 2 | clicks)" value={probs.map((p) => formatNumber(p)).join(', ')} />
+          <NumberField
+            label="click rate"
+            value={values.rate}
+            onChange={(v) => set({ rate: v })}
+            min={0}
+            max={1}
+            step={0.01}
+            format={(v) => v.toFixed(2)}
+          />
+          <Select label="judge's label" value={values.label} options={LABELS} onChange={(v) => set({ label: v })} />
         </>
       }
+      readouts={[
+        { label: 'clicks / exams', value: `${clicks} / ${exams}` },
+        {
+          label: 'score from clicks',
+          value: `${formatNumber(d.clicks.mean)} ± ${formatNumber(Math.sqrt(d.clicks.variance))}`,
+        },
+        ...(lab !== null ? [{ label: 'with label', value: `${formatNumber(d.mean)} ± ${formatNumber(d.sd)}` }] : []),
+        { label: 'P(label 0, 1, 2 | clicks)', value: probs.map((p) => formatNumber(p)).join(', ') },
+      ]}
     >
-      <Plot x={xAxis} y={yAxis}>
-        {seriesLayers(series)}
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={720 / 280} build={build} />
+    </FigureFrame>
   )
 }

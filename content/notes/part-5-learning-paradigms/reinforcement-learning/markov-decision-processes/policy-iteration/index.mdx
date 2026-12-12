@@ -3,13 +3,13 @@ title: Policy iteration
 kind: concept
 summary: 'Policy iteration solves a known MDP by alternating exact evaluation of the current policy, $v_\pi = (I - \gamma P_\pi)^{-1} r_\pi$, with greedy improvement. The policy improvement theorem makes each new policy at least as good, so it reaches an optimal policy in finitely many steps.'
 tags: [reinforcement-learning, markov-decision-processes, dynamic-programming, planning, worked-example]
-aliases: [Howard's policy iteration, policy improvement theorem, policy evaluation, policy improvement, generalised policy iteration, modified policy iteration]
+aliases: [Howard's policy iteration, policy improvement theorem, policy evaluation, policy improvement, modified policy iteration]
 requires: [bellman-equations]
 partOf: [reinforcement-learning]
-related: [value-iteration, actor-critic]
-references: [howard1960, puterman1994, sutton2018]
+related: [value-iteration, generalised-policy-iteration, actor-critic]
+references: [howard1960, puterman1978, puterman1994, sutton2018]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-05
 ---
 
 import { GridworldPlanner } from '../_shared/GridworldPlanner'
@@ -112,10 +112,13 @@ evaluations; <NoteLink to="value-iteration">value iteration</NoteLink> took 70 s
 ## Variants
 
 - **Modified policy iteration.** Evaluate approximately with $m$ sweeps of $v \leftarrow T_\pi v$ instead of solving
-  exactly. $m = 1$ is value iteration; $m = \infty$ is policy iteration <Cite id="puterman1994" />.
+  exactly. $m = 1$ is value iteration; $m = \infty$ is policy iteration <Cite id="puterman1978" />
+  <Cite id="puterman1994" />.
 - **Generalised policy iteration.** Any scheme that interleaves partial evaluation and partial improvement, including
   learning methods that estimate values from samples. <NoteLink to="sarsa">SARSA</NoteLink> and
-  <NoteLink to="actor-critic">actor-critic</NoteLink> methods are of this form <Cite id="sutton2018" />.
+  <NoteLink to="actor-critic">actor-critic</NoteLink> methods are of this form <Cite id="sutton2018" />. The
+  <NoteLink to="generalised-policy-iteration">generalised policy iteration</NoteLink> note works through the family,
+  modified policy iteration included.
 - **Policy iteration on action values.** Evaluate $q_\pi$ instead of $v_\pi$, so that improvement needs no model:
   $\pi'(s) = \argmax_a q_\pi(s, a)$.
 

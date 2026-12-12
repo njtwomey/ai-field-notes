@@ -1,30 +1,29 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+
+type PipelineStage = 'raw_rgb' | 'downsampled_gray' | 'frame_stacked'
+
+const PIPELINE_STAGE_OPTIONS: { value: PipelineStage; label: string }[] = [
+  { value: 'frame_stacked', label: 'Stacked frames [4, 84, 84] (Resolves velocity & momentum)' },
+  { value: 'downsampled_gray', label: 'Single 84x84 grayscale (Velocity ambiguous)' },
+  { value: 'raw_rgb', label: 'Raw Atari 210x160x3 RGB (High bandwidth)' },
+]
+
+type GameOption = 'breakout' | 'pong' | 'space_invaders'
+
+const GAME_OPTIONS: { value: GameOption; label: string }[] = [
+  { value: 'breakout', label: 'Breakout (ball velocity and brick collisions)' },
+  { value: 'pong', label: 'Pong (ball trajectory and paddle intercept)' },
+  { value: 'space_invaders', label: 'Space Invaders (fleet descent and laser timing)' },
+]
 
 export function ArcadeVideoGameVisualizer() {
-  const state = useFigureState({
-    pipelineStage: choice<'raw_rgb' | 'downsampled_gray' | 'frame_stacked'>(
-      [
-        { value: 'frame_stacked', label: 'Stacked frames [4, 84, 84] (Resolves velocity & momentum)' },
-        { value: 'downsampled_gray', label: 'Single 84x84 grayscale (Velocity ambiguous)' },
-        { value: 'raw_rgb', label: 'Raw Atari 210x160x3 RGB (High bandwidth)' },
-      ],
-      'frame_stacked',
-      { label: 'observation pipeline' },
-    ),
-    game: choice<'breakout' | 'pong' | 'space_invaders'>(
-      [
-        { value: 'breakout', label: 'Breakout (ball velocity and brick collisions)' },
-        { value: 'pong', label: 'Pong (ball trajectory and paddle intercept)' },
-        { value: 'space_invaders', label: 'Space Invaders (fleet descent and laser timing)' },
-      ],
-      'breakout',
-      { label: 'Atari benchmark' },
-    ),
-    stickyActionProb: slider(0.0, 0.5, 0.25, {
-      step: 0.05,
-      label: 'sticky action execution stochasticity',
-    }),
+  const { values: state, set } = useParams({
+    pipelineStage: 'frame_stacked' as PipelineStage,
+    game: 'breakout' as GameOption,
+    stickyActionProb: 0.25,
   })
 
   const results = useMemo(() => {
@@ -116,69 +115,121 @@ export function ArcadeVideoGameVisualizer() {
     }
   }, [state.pipelineStage, state.game, state.stickyActionProb])
 
-  const axis = useAxis({
-    label: 'pixel spatial coordinate (84x84 normalized viewport)',
-    range: [0, 84],
-  })
+  const t = useTokens()
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          ...(results.brickX.length > 0
+            ? [
+                points([
+                  {
+                    name: 'target game elements / bricks',
+                    x: results.brickX,
+                    y: results.brickY,
+                    colour: t.tab1,
+                    size: 5,
+                  },
+                ]),
+              ]
+            : []),
+          points([
+            {
+              name: 'agent controllable avatar / paddle',
+              x: results.paddleX,
+              y: results.paddleY,
+              colour: t.tab2,
+              size: 5,
+            },
+          ]),
+          ...(state.pipelineStage === 'frame_stacked'
+            ? [
+                lines([
+                  {
+                    name: 'temporal optical flow vector',
+                    x: results.trailX,
+                    y: results.trailY,
+                    colour: t.tab0,
+                    width: 2,
+                    dash: 'dashed',
+                  },
+                ]),
+                points([
+                  {
+                    name: 'stacked frame ball positions (t-3 to t)',
+                    x: results.trailX,
+                    y: results.trailY,
+                    colour: t.tab0,
+                    size: 6,
+                  },
+                ]),
+              ]
+            : [
+                points([
+                  {
+                    name: 'instantaneous ball position (t)',
+                    x: [results.trailX[results.trailX.length - 1]],
+                    y: [results.trailY[results.trailY.length - 1]],
+                    colour: t.tab0,
+                    size: 6,
+                  },
+                ]),
+              ]),
+        ],
+        {
+          figure: fig,
+          title: 'Observation viewport and multi-frame motion history',
+          x: { label: 'pixel spatial coordinate (84x84 normalized viewport)', limits: [0, 84] },
+          y: { label: 'pixel spatial coordinate (84x84 normalized viewport)', limits: [0, 84] },
+        },
+      ),
+    [state, results, t],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Arcade Learning Environment: pixel preprocessing, frame stacking, and POMDP dynamics"
-      state={state}
-      hoverReadout={false}
       caption="Evaluating visual reinforcement learning in the Arcade Learning Environment (ALE). A single raw frame creates a Partially Observable MDP (POMDP) because instantaneous velocity and projectile direction cannot be inferred from a single static image. Stacking k=4 consecutive downsampled 84x84 frames resolves direction and acceleration while reducing network bandwidth by 72% relative to raw RGB video."
-      readouts={
+      controls={
         <>
-          <Readout label="observation tensor" value={results.tensorShape} />
-          <Readout label="frame size (uncompressed)" value={`${(results.inputBytes / 1024).toFixed(1)} KB`} />
-          <Readout label="velocity observability" value={results.velocityObservable} />
-          <Readout
-            label="sticky action setting"
-            value={
-              state.stickyActionProb > 0
-                ? `${(state.stickyActionProb * 100).toFixed(0)}% repeat prob (Machado 2018)`
-                : 'Deterministic (Memorization risk)'
-            }
+          <Select
+            label="observation pipeline"
+            value={state.pipelineStage}
+            options={PIPELINE_STAGE_OPTIONS}
+            onChange={(v) => set({ pipelineStage: v })}
+          />
+          <Select
+            label="Atari benchmark"
+            value={state.game}
+            options={GAME_OPTIONS}
+            onChange={(v) => set({ game: v })}
+          />
+          <NumberField
+            label="sticky action execution stochasticity"
+            value={state.stickyActionProb}
+            onChange={(v) => set({ stickyActionProb: v })}
+            min={0.0}
+            max={0.5}
+            step={0.05}
           />
         </>
       }
+      readouts={[
+        { label: 'observation tensor', value: results.tensorShape },
+        { label: 'frame size (uncompressed)', value: `${(results.inputBytes / 1024).toFixed(1)} KB` },
+        { label: 'velocity observability', value: results.velocityObservable },
+        {
+          label: 'sticky action setting',
+          value:
+            state.stickyActionProb > 0
+              ? `${(state.stickyActionProb * 100).toFixed(0)}% repeat prob (Machado 2018)`
+              : 'Deterministic (Memorization risk)',
+        },
+      ]}
     >
-      <Plot x={axis} y={axis} title="Observation viewport and multi-frame motion history">
-        {/* Game objects */}
-        {results.brickX.length > 0 && (
-          <Points name="target game elements / bricks" x={results.brickX} y={results.brickY} slot={1} size={5} />
-        )}
-        <Points name="agent controllable avatar / paddle" x={results.paddleX} y={results.paddleY} slot={2} size={5} />
-
-        {/* Temporal stacked trail */}
-        {state.pipelineStage === 'frame_stacked' ? (
-          <>
-            <Curve
-              name="temporal optical flow vector"
-              x={results.trailX}
-              y={results.trailY}
-              slot={0}
-              dashed
-              width={2}
-            />
-            <Points
-              name="stacked frame ball positions (t-3 to t)"
-              x={results.trailX}
-              y={results.trailY}
-              slot={0}
-              size={6}
-            />
-          </>
-        ) : (
-          <Points
-            name="instantaneous ball position (t)"
-            x={[results.trailX[results.trailX.length - 1]]}
-            y={[results.trailY[results.trailY.length - 1]]}
-            slot={0}
-            size={6}
-          />
-        )}
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

@@ -6,11 +6,13 @@ tags: [online-learning, regret, optimisation, adaptive-learning-rate, worked-exa
 aliases: [AdaGrad regret bound, data-dependent regret bound, adaptive subgradient methods, FTRL-Proximal, scale-free online learning]
 requires: [online-gradient-descent, online-convex-optimisation]
 partOf: [online-learning]
-related: [adagrad-and-rmsprop, adam, follow-the-regularised-leader, online-newton-step-and-exp-concavity]
+related: [adagrad-and-rmsprop, adam, follow-the-regularised-leader, online-newton-step-and-exp-concavity, online-mirror-descent, parameter-free-online-learning, comparing-online-learners]
 references: [duchi2011, mcmahan2017b, orabona2019, hazan2016]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-11
 ---
+
+import { AdagradRegret } from './AdagradRegret'
 
 <Definition>
 An **adaptive online method** replaces the fixed step size of <NoteLink to="online-gradient-descent" /> with a
@@ -119,6 +121,30 @@ Over $T = 10\,000$ rounds, replace each sum of squares by its expectation.
 AdaGrad's bound is about a quarter of the best fixed-step bound. The gain grows with the dimension: frequent features
 set the Euclidean gradient norm, while AdaGrad's bound adds each feature's own gradient norm $\norm{\gvec_{1:T,i}}_2$.
 
+## Simulation
+
+The figure checks the comparison on linear losses $f_t(\wvec) = \inner{\gvec_t}{\wvec}$ over the box $[-1, 1]^d$ with
+$d = 100$ and $T = 2000$. Coordinate $i$ of $\gvec_t$ is nonzero with probability $i^{-a}$ for an exponent $a$, and then
+equals $-1$ with probability $0.7$ and $+1$ otherwise. The best fixed point is the corner $u_i = -\sgn(\sum_t g_{t,i})$.
+OGD uses the best fixed step in hindsight, $D_2/\sqrt{\sum_t\norm{\gvec_t}_2^2}$, a step that a real learner cannot know
+in advance; AdaGrad uses $\eta = D_\infty/\sqrt2 = \sqrt2$.
+
+| Exponent $a$ | OGD regret | OGD bound | AdaGrad regret | AdaGrad bound |
+| --- | --- | --- | --- | --- |
+| $1.5$ | $547$ | $1385$ | $331$ | $1142$ |
+| $2$ | $371$ | $1136$ | $168$ | $582$ |
+| $0$ (dense) | $4702$ | | $5016$ | |
+
+The right panel shows why. A frequent feature is learned by both methods. A feature seen a handful of times gets a first
+step of size $\eta/\abs{g_{t,i}} = \sqrt2$ from AdaGrad, which reaches the edge of the box at once, while OGD moves it
+by its global step, $0.29$ at $a = 1.5$. With $a = 0$ every feature is dense, AdaGrad's per-coordinate steps are all
+alike, and the advantage disappears.
+
+<AdagradRegret />
+
+<NoteLink to="comparing-online-learners" /> repeats the comparison on logistic losses, where the gain comes from rare
+features with large comparator weights.
+
 ## Variants
 
 - **Full-matrix AdaGrad** uses $\Hmat_t = (\sum_{s \le t}\gvec_s\gvec_s^\top)^{1/2}$ and adapts to correlated
@@ -133,7 +159,10 @@ set the Euclidean gradient norm, while AdaGrad's bound adds each feature's own g
   shrinking. That suits non-stationary deep-learning objectives. The regret analysis above no longer applies, because
   $\Hmat_t - \Hmat_{t-1}$ can be negative. See <NoteLink to="adagrad-and-rmsprop" /> and <NoteLink to="adam" />.
 - **Parameter-free methods** remove the need for $D_\infty$ as well, with regret close to $\norm{\uvec}G\sqrt{T}$ up to
-  logarithmic factors for any comparator, from coin-betting arguments <Cite id="orabona2019" />.
+  logarithmic factors for any comparator, from coin-betting arguments <Cite id="orabona2019" />. See
+  <NoteLink to="parameter-free-online-learning" />.
+- **Mirror descent view.** AdaGrad is <NoteLink to="online-mirror-descent" /> with the mirror map
+  $\psi_t(\wvec) = \tfrac12\wvec\transpose\Hmat_t\wvec$, which changes every round.
 
 ## Assumptions
 

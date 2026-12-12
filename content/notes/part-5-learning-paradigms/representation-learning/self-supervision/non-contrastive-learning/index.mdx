@@ -11,16 +11,24 @@ aliases:
     Barlow Twins,
     VICReg,
     representational collapse,
-    dimensional collapse,
     stop-gradient,
     joint-embedding architecture,
     redundancy reduction,
   ]
 requires: [contrastive-learning]
 partOf: [self-supervised-learning]
-references: [grill2020, chen2021, tian2021, zbontar2021, bardes2022, caron2021, he2020]
+related:
+  [
+    dimensional-collapse,
+    self-distillation-and-dino,
+    clustering-based-self-supervision,
+    joint-embedding-predictive-architectures,
+    comparing-self-supervised-methods,
+    effective-rank-and-representation-geometry,
+  ]
+references: [grill2020, chen2021, tian2021, zbontar2021, bardes2022, caron2021, caron2020, he2020]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-05
 ---
 
 import { ByolDiagram } from './ByolDiagram'
@@ -51,24 +59,26 @@ Every term is non-negative, so $\mathcal{L}_{\text{align}} \ge 0$. The constant 
 $f(x_A) - f(x_B) = \zeros$ for every pair, so it attains the minimum. It is useless: it carries no information about
 the input. <NoteLink to="gradient-descent">Gradient descent</NoteLink> on $\mathcal{L}_{\text{align}}$ alone finds it.
 
-A subtler failure is **dimensional collapse**. The embeddings vary, but only within a low-dimensional subspace of
-$\reals^D$. Every coordinate is then a linear function of a few underlying ones, and most of the capacity is wasted.
+A subtler failure is **<NoteLink to="dimensional-collapse">dimensional collapse</NoteLink>**. The embeddings vary, but
+only within a low-dimensional subspace of $\reals^D$. Every coordinate is then a linear function of a few underlying
+ones, and most of the capacity is wasted.
 
 ## Asymmetric methods: BYOL and SimSiam
 
 **BYOL** has an online network with parameters $\thetavec$ (encoder, projector and predictor $q_{\thetavec}$) and a
-target network with parameters $\xivec$ (encoder and projector only) <Cite id="grill2020" />. The online network sees
-view $A$ and predicts the target network's projection of view $B$. With both vectors normalised to unit length, the
-loss is
+target network with parameters $\xivec$ (encoder and projector only)
+<Cite id="grill2020" />. The online network sees view $A$ and predicts the target network's projection of view $B$. With
+both vectors normalised to unit length, the loss is
 
 $$
 \mathcal{L}_{\thetavec} = \norm{\bar q_{\thetavec}(\zvec_A) - \bar \zvec'_B}^2 = 2 - 2 \cos\paren{q_{\thetavec}(\zvec_A), \zvec'_B},
 $$
 
 symmetrised by swapping the views. The <NoteLink to="gradient">gradient</NoteLink> updates only $\thetavec$. The target
-follows as an exponential moving average, $\xivec \leftarrow \beta \xivec + (1 - \beta) \thetavec$, with $\beta$ raised
-from 0.996 towards 1 during training. A ResNet-50 trained this way reached 74.3% top-1 <Gloss name="imagenet" />
-accuracy under linear evaluation, with no negative pairs <Cite id="grill2020" />.
+follows as an <Gloss name="ema">exponential moving average</Gloss>,
+$\xivec \leftarrow \beta \xivec + (1 - \beta) \thetavec$, with $\beta$ raised from 0.996 towards 1 during training. A
+ResNet-50 trained this way reached 74.3% top-1 <Gloss name="imagenet" /> accuracy under linear evaluation, with no
+negative pairs <Cite id="grill2020" />.
 
 <ByolDiagram />
 
@@ -172,10 +182,14 @@ without a predictor, prevented their collapse <Cite id="bardes2022" />.
 | Barlow Twins | cross-correlation driven to the identity   | wide projector, batch statistics        |
 | VICReg       | variance hinge and covariance penalty      | three loss weights, batch statistics    |
 
-Self-distillation methods such as DINO sit between these families. A student network matches the output distribution
-of a moving-average teacher, and the teacher's outputs are centred and sharpened to prevent collapse
-<Cite id="caron2021" />. The moving-average target is the same device MoCo uses to keep its keys consistent
-<Cite id="he2020" />.
+Two further families keep the positive-pairs-only setting and change what the views must agree on. In
+<NoteLink to="self-distillation-and-dino">self-distillation</NoteLink> (DINO) a student matches the output distribution
+of a moving-average teacher, which is centred and sharpened against collapse <Cite id="caron2021" />. In
+<NoteLink to="clustering-based-self-supervision">clustering-based self-supervision</NoteLink> (SwAV) each view predicts
+the other's assignment to a set of prototypes, and the assignments are balanced across the batch
+<Cite id="caron2020" />. The moving-average target of BYOL and DINO is the device MoCo uses to keep its keys consistent
+<Cite id="he2020" />. <NoteLink to="joint-embedding-predictive-architectures">Joint-embedding predictive
+architectures</NoteLink> apply the same asymmetric design to masked regions of one image instead of augmented views.
 
 ## Assumptions
 
@@ -188,7 +202,9 @@ of a moving-average teacher, and the teacher's outputs are centred and sharpened
 
 - **Silent collapse.** Training loss can look healthy while the embedding has collapsed. Monitor the per-dimension
   standard deviation of normalised outputs across the batch, which is about $1/\sqrt{D}$ for well-spread embeddings and
-  0 for collapsed ones <Cite id="chen2021" />, and the rank of the embedding covariance.
+  0 for collapsed ones <Cite id="chen2021" />, and the rank of the embedding covariance
+  (<NoteLink to="dimensional-collapse">dimensional collapse</NoteLink>,
+  <NoteLink to="effective-rank-and-representation-geometry">effective rank</NoteLink>).
 - **Fragile hyperparameters.** BYOL and SimSiam depend on the predictor's <Gloss name="learning-rate">learning
   rate</Gloss> and weight decay, and BYOL also on the target's moving-average rate. Settings that work for one
   architecture can collapse on another.

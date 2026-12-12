@@ -1,24 +1,21 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+
+type ModelComparison = 'observed_vs_true' | 'forecast_distortion'
+
+const MODEL_COMPARISON_OPTIONS: { value: ModelComparison; label: string }[] = [
+  { value: 'observed_vs_true', label: 'True Demand vs Censored Observed Sales' },
+  { value: 'forecast_distortion', label: 'Naive Sales Forecast vs Tobit Imputation' },
+]
 
 export function RetailDemandVisualizer() {
-  const state = useFigureState({
-    stockoutDay: slider(3, 10, 6, {
-      step: 1,
-      label: 'day stock-out begins (inventory depletion)',
-    }),
-    replenishmentDelay: slider(1, 6, 3, {
-      step: 1,
-      label: 'replenishment lead time duration (days out of stock)',
-    }),
-    modelComparison: choice<'observed_vs_true' | 'forecast_distortion'>(
-      [
-        { value: 'observed_vs_true', label: 'True Demand vs Censored Observed Sales' },
-        { value: 'forecast_distortion', label: 'Naive Sales Forecast vs Tobit Imputation' },
-      ],
-      'observed_vs_true',
-      { label: 'forecasting perspective' },
-    ),
+  const tokens = useTokens()
+  const { values, set } = useParams({
+    stockoutDay: 6,
+    replenishmentDelay: 3,
+    modelComparison: 'observed_vs_true' as ModelComparison,
   })
 
   const results = useMemo(() => {
@@ -26,8 +23,8 @@ export function RetailDemandVisualizer() {
     // Baseline underlying latent demand pattern (e.g. weekly seasonality + noise)
     const baseDemand = [42, 48, 55, 60, 75, 80, 50, 44, 47, 52, 68, 78, 85, 52]
 
-    const stockStart = state.stockoutDay
-    const stockEnd = stockStart + state.replenishmentDelay
+    const stockStart = values.stockoutDay
+    const stockEnd = stockStart + values.replenishmentDelay
 
     const sales: number[] = []
     const naiveForecast: number[] = []
@@ -72,53 +69,112 @@ export function RetailDemandVisualizer() {
       lostSales,
       lostPct,
     }
-  }, [state.stockoutDay, state.replenishmentDelay])
+  }, [values.stockoutDay, values.replenishmentDelay])
 
-  const axisX = useAxis({
-    label: 'Timeline (Days)',
-    range: [0.5, 14.5],
-  })
-
-  const axisY = useAxis({
-    label: 'Units / Day',
-    range: [0, 100],
-  })
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          ...(values.modelComparison === 'observed_vs_true'
+            ? [
+                lines([
+                  {
+                    name: 'Latent True Demand D(t)',
+                    x: results.days,
+                    y: results.baseDemand,
+                    colour: tokens.tab0,
+                    width: 2.5,
+                  },
+                ]),
+                points([
+                  {
+                    name: 'Observed Sales S(t) = min(D, I)',
+                    x: results.days,
+                    y: results.sales,
+                    colour: tokens.tab1,
+                    size: 7,
+                  },
+                ]),
+              ]
+            : [
+                lines([
+                  {
+                    name: 'Tobit / Imputed Demand',
+                    x: results.days,
+                    y: results.tobitImputed,
+                    colour: tokens.tab0,
+                    width: 2,
+                  },
+                  {
+                    name: 'Naive Sales Forecast',
+                    x: results.days,
+                    y: results.naiveForecast,
+                    colour: tokens.tab2,
+                    dash: 'dashed',
+                    width: 2,
+                  },
+                ]),
+                points([
+                  { name: 'Observed Sales S(t)', x: results.days, y: results.sales, colour: tokens.tab1, size: 6 },
+                ]),
+              ]),
+        ],
+        {
+          figure: fig,
+          title: 'Retail Sales vs Latent Demand',
+          x: {
+            label: 'Timeline (Days)',
+            limits: [0.5, 14.5],
+          },
+          y: {
+            label: 'Units / Day',
+            limits: [0, 100],
+          },
+        },
+      ),
+    [results, values, tokens],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Censored Demand and Stock-Out Distortion in Retail Telemetry"
-      state={state}
-      hoverReadout={false}
       caption="When inventory is exhausted, observed sales fall to zero while true consumer demand remains latent. Training forecasting models directly on raw sales leads to cyclical stock-outs: the model underforecasts demand, prompting insufficient reorders."
-      readouts={
+      controls={
         <>
-          <Readout label="Latent True Demand" value={`${results.totalTrueDemand} units`} />
-          <Readout label="Observed Point-of-Sale" value={`${results.totalSales} units`} />
-          <Readout
-            label="Censored / Lost Volume"
-            value={`${results.lostSales} units (${results.lostPct.toFixed(1)}%)`}
+          <NumberField
+            label="day stock-out begins (inventory depletion)"
+            value={values.stockoutDay}
+            onChange={(v) => set({ stockoutDay: v })}
+            min={3}
+            max={10}
+            step={1}
           />
-          <Readout
-            label="Naive Model Bias"
-            value={results.lostPct > 15 ? 'Critical downward bias' : 'Mild attenuation'}
+          <NumberField
+            label="replenishment lead time duration (days out of stock)"
+            value={values.replenishmentDelay}
+            onChange={(v) => set({ replenishmentDelay: v })}
+            min={1}
+            max={6}
+            step={1}
+          />
+          <Select
+            label="forecasting perspective"
+            value={values.modelComparison}
+            onChange={(v) => set({ modelComparison: v })}
+            options={MODEL_COMPARISON_OPTIONS}
           />
         </>
       }
+      readouts={[
+        { label: 'Latent True Demand', value: `${results.totalTrueDemand} units` },
+        { label: 'Observed Point-of-Sale', value: `${results.totalSales} units` },
+        { label: 'Censored / Lost Volume', value: `${results.lostSales} units (${results.lostPct.toFixed(1)}%)` },
+        { label: 'Naive Model Bias', value: results.lostPct > 15 ? 'Critical downward bias' : 'Mild attenuation' },
+      ]}
     >
-      <Plot x={axisX} y={axisY} title="Retail Sales vs Latent Demand">
-        {state.modelComparison === 'observed_vs_true' ? (
-          <>
-            <Curve name="Latent True Demand D(t)" x={results.days} y={results.baseDemand} slot={0} width={2.5} />
-            <Points name="Observed Sales S(t) = min(D, I)" x={results.days} y={results.sales} slot={1} size={7} />
-          </>
-        ) : (
-          <>
-            <Curve name="Tobit / Imputed Demand" x={results.days} y={results.tobitImputed} slot={0} width={2} />
-            <Curve name="Naive Sales Forecast" x={results.days} y={results.naiveForecast} slot={2} dashed width={2} />
-            <Points name="Observed Sales S(t)" x={results.days} y={results.sales} slot={1} size={6} />
-          </>
-        )}
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

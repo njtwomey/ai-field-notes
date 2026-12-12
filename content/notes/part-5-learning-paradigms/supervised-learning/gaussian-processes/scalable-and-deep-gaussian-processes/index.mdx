@@ -1,91 +1,164 @@
 ---
-title: Scalable and deep Gaussian processes
+title: Scalable Gaussian processes
 kind: concept
-summary: Exact Gaussian processes cost $O(N^3)$ and use a fixed kernel. Iterative solvers, structured kernel interpolation, random features and state-space forms make them scale; deep kernel learning and deep GPs make the kernel or the function itself hierarchical.
-tags: [gaussian-process, scalability, kernels, deep-learning]
-aliases: [KISS-GP, structured kernel interpolation, SKI, deep kernel learning, DKL, deep Gaussian process, deep GP, sparse spectrum GP, state-space Gaussian process]
+summary: Exact Gaussian process regression costs $O(N^3)$ time and $O(N^2)$ memory. Conjugate gradients with stochastic log-determinants, structured kernel interpolation, state-space forms, random features and inducing points cut the cost while keeping the GP model or a close approximation.
+tags: [gaussian-process, scalability, kernels, numerical-linear-algebra, worked-example]
+aliases: [Scalable and deep Gaussian processes, KISS-GP, structured kernel interpolation, SKI, sparse spectrum GP, state-space Gaussian process, BBMM, blackbox matrix-matrix inference, conjugate-gradient Gaussian process]
 requires: [gaussian-process, sparse-gaussian-processes]
-related: [random-fourier-features, kalman-filter, multilayer-perceptron]
-references: [gardner2018, wang2019b, wilson2015, lazarogredilla2010, hartikainen2010, wilson2016, ober2021, damianou2013, salimbeni2017]
+related: [deep-gaussian-processes, random-fourier-features, kalman-filter, cholesky-decomposition, multi-output-gaussian-processes]
+references: [gardner2018, wang2019b, ubaru2017, wilson2015, lazarogredilla2010, hartikainen2010, hensman2013, rasmussen2006]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-11
 ---
+
+import { ScalingStudy } from './ScalingStudy'
 
 <Definition>
 Scalable Gaussian processes replace the $O(N^3)$ <NoteLink to="cholesky-decomposition">Cholesky factorisation</NoteLink>
 of exact <NoteLink to="gaussian-process">Gaussian process</NoteLink> inference by computations that exploit structure:
-fast <NoteLink to="matrix-vector-product">matrix-vector products</NoteLink>, low-rank or grid structure in the kernel,
-or a Markov representation in time. Deep Gaussian processes and deep kernel learning keep the Gaussian process framework
-but let a hierarchy of functions or a neural network shape the covariance.
+iterative solvers that only multiply by the kernel matrix, low-rank or grid structure in the kernel, or a Markov
+representation in time. Iterative methods compute the exact GP to a tolerance. Grid interpolation, random features and
+inducing points replace the kernel by a cheaper approximation.
 </Definition>
 
 ## Intuition
 
-Exact GP regression needs two things from the $N \times N$ matrix $\Kmat_y = \Kmat + \sigma^2\eye$: solves
-$\Kmat_y^{-1}\vvec$ and the log-determinant $\ln\abs{\Kmat_y}$. The Cholesky route computes both in $O(N^3)$ time and
-$O(N^2)$ memory. There are two ways around it. One is to approximate the kernel by one with exploitable structure. The
-other is to compute the same quantities with algorithms that only multiply by $\Kmat_y$, which is cheap when $\Kmat_y$
-has structure or when a <Gloss name="gpu" /> does the multiplying.
+Exact GP regression needs two things from the $N \times N$ matrix $\Amat = \Kmat + \sigma^2\eye$, where $\Kmat$ is the
+kernel matrix of the training inputs and $\sigma^2$ the noise variance: solves $\Amat^{-1}\vvec$, for the predictive
+mean and variance, and the log-determinant $\ln\abs{\Amat}$, for the <NoteLink to="law-of-total-probability">marginal
+likelihood</NoteLink> that fits the hyperparameters. The Cholesky route computes both in $O(N^3)$ time and $O(N^2)$
+memory. At $N = 10^5$ that is about $3 \times 10^{14}$ <Gloss name="flop">floating-point operations</Gloss> and 80 GB of
+memory.
 
-A second limit of the standard GP is the kernel itself. A <NoteLink to="covariance-functions">stationary
-kernel</NoteLink> with a few hyperparameters encodes a single notion of similarity over the whole input space. Images,
-text and other high-dimensional inputs need similarities that a squared exponential on raw inputs cannot express.
+There are two ways around it. One is to compute the same quantities with algorithms that only multiply vectors by
+$\Amat$. Each product costs $O(N^2)$ for a dense matrix, needs no factorisation, parallelises well on a
+<Gloss name="gpu" />, and costs much less when $\Kmat$ has structure. The other is to approximate the kernel by one
+whose matrices are cheap: low rank, sparse, on a grid, or Markov in time.
 
-## Scaling exact inference
+## Iterative solvers
 
-**Iterative solvers on GPUs.** <Gloss name="cg">Conjugate gradients</Gloss> solve $\Kmat_y\alphavec = \yvec$ using only
-matrix-vector products, each $O(N^2)$ and highly parallel. Stochastic trace estimation with the Lanczos process gives
-$\ln\abs{\Kmat_y}$ and its <NoteLink to="gradient">gradient</NoteLink> from the same products. Batching these solves, as
-in GPyTorch's blackbox matrix-matrix inference, makes exact GPs practical on GPUs <Cite id="gardner2018" />. With kernel
-products computed in partitions, exact GP regression has been run on over a million points <Cite id="wang2019b" />.
+### Conjugate gradients
 
-**Structured kernel interpolation.** KISS-GP places $m$ inducing points on a regular grid and interpolates the kernel
-from them: $\Kmat \approx \Wmat\Kmat_{UU}\Wmat^\top$, where each row of the sparse $N \times m$ matrix $\Wmat$ holds the
-local cubic interpolation weights of one input <Cite id="wilson2015" />. On a grid, a stationary kernel matrix
-$\Kmat_{UU}$ is Toeplitz in one dimension and a Kronecker product of Toeplitz matrices in several, so multiplying by it
-costs $O(m\log m)$ by <Gloss name="fft">fast Fourier transform</Gloss>. Each matrix-vector product with $\Kmat$ then
-costs $O(N + m\log m)$, and $m$ can exceed $N$. The grid restricts the method to a few input dimensions.
+The <Gloss name="cg">conjugate gradient</Gloss> method solves $\Amat\alphavec = \yvec$ for a symmetric positive-definite
+$\Amat$ by minimising $\tfrac12\alphavec\transpose\Amat\alphavec - \alphavec\transpose\yvec$ along a sequence of
+mutually $\Amat$-conjugate directions. Each iteration costs one <NoteLink to="matrix-vector-product">matrix–vector
+product</NoteLink> $\Amat\pvec$ and a few vector operations. In exact arithmetic it reaches the solution in at most $N$
+iterations. In practice it stops when the residual $\norm{\yvec - \Amat\alphavec}$ falls below a tolerance times
+$\norm{\yvec}$, and the number of iterations needed grows like $\sqrt{\kappa}\,\ln(1/\epsilon)$, where $\kappa$ is the
+<NoteLink to="condition-number">condition number</NoteLink> of $\Amat$ and $\epsilon$ the tolerance. For a GP,
+$\kappa \le 1 + \lambda_{\max}(\Kmat)/\sigma^2$, and $\lambda_{\max}(\Kmat)$ grows roughly in proportion to $N$ for
+densely sampled inputs. Small noise and many points both make conjugate gradients slower.
 
-**Random features.** Bochner's theorem writes a stationary kernel as an
-<NoteLink to="expectation">expectation</NoteLink> over frequencies. Sampling $D$ frequencies turns the GP into
-<NoteLink to="gaussian-processes-and-bayesian-linear-regression">Bayesian linear regression</NoteLink> on $2D$
-trigonometric features, solved in $O(ND^2)$. The sparse spectrum GP optimises the frequencies as hyperparameters
-<Cite id="lazarogredilla2010" />. See <NoteLink to="random-fourier-features">random Fourier features</NoteLink>.
+A preconditioner $\Pmat \approx \Amat$ that is cheap to invert replaces the system by one with a smaller condition
+number. The standard choice for kernel matrices is a rank-$k$ pivoted Cholesky factor $\Lmat_k$, with
+$\Pmat = \Lmat_k\Lmat_k\transpose + \sigma^2\eye$, inverted through the Woodbury identity in $O(Nk^2)$
+<Cite id="gardner2018" />.
 
-**State-space form.** In one dimension, a GP with a Matérn kernel of half-integer order, or an approximation to the
-squared exponential, is the output of a linear <Gloss name="sde">stochastic differential equation</Gloss> driven by
-white noise. Sorting the inputs in time turns GP regression into a
-<NoteLink to="linear-gaussian-state-space-models">linear-Gaussian state-space model</NoteLink>, and the
-<NoteLink to="kalman-filter">Kalman filter</NoteLink> and smoother compute the exact posterior in $O(N)$ time
-<Cite id="hartikainen2010" />. The state dimension is $\nu + 1/2$ for a Matérn kernel of order $\nu$.
+### Log-determinants by stochastic Lanczos quadrature
 
-**Inducing points.** <NoteLink to="sparse-gaussian-processes">Sparse Gaussian processes</NoteLink> summarise the
-function by $M$ inducing variables. They cost $O(NM^2)$, or $O(M^3)$ per minibatch step in the stochastic variational
-form.
+The log-determinant is a trace, $\ln\abs{\Amat} = \tr(\ln\Amat)$. Hutchinson's estimator approximates a trace by
+$\tr(\Mmat) \approx \frac1T\sum_{t=1}^{T}\zvec_t\transpose\Mmat\zvec_t$ for random probe vectors $\zvec_t$ with entries
+$\pm 1$. Each quadratic form $\zvec\transpose\ln(\Amat)\,\zvec$ is computed by $m$ steps of the Lanczos process started
+from $\zvec$, which builds an $m \times m$ tridiagonal matrix $\Tmat$ whose eigen-decomposition gives a Gauss quadrature
+rule for it, $\norm{\zvec}^2\,\evec_1\transpose\ln(\Tmat)\,\evec_1$ <Cite id="ubaru2017" />. The cost is $Tm$
+matrix–vector products. The gradient of $\ln\abs{\Amat}$ in a hyperparameter $\theta$,
+$\tr(\Amat^{-1}\,\partial\Amat/\partial\theta)$, is estimated the same way, from solves against the probes.
 
-## Hierarchical models
+### Blackbox matrix–matrix inference
 
-**Deep kernel learning.** Deep kernel learning passes the inputs through a neural network $\gvec_{\wvec}$ and applies a
-base kernel to its outputs, $k(\xvec, \xvec') = k_{\text{base}}(\gvec_{\wvec}(\xvec), \gvec_{\wvec}(\xvec'))$
-<Cite id="wilson2016" />. The network weights are hyperparameters, trained jointly with the base kernel's by maximising
-the <NoteLink to="law-of-total-probability">marginal likelihood</NoteLink>, and a KISS-GP approximation keeps the cost
-linear in $N$. The model is still a Gaussian process given the weights. With millions of weights the marginal likelihood
-no longer protects against overfitting, and deep kernel learning can overfit more severely than the network alone, with
-worse-calibrated predictions. Treating the weights in a Bayesian way, or training with a stochastic minibatch objective,
-reduces the problem <Cite id="ober2021" />.
+GPyTorch's blackbox matrix–matrix inference runs the solve for $\yvec$ and the solves for all $T$ probe vectors as one
+batched conjugate gradient iteration, and reads the Lanczos coefficients for the log-determinant off the same
+iterations <Cite id="gardner2018" />. Everything is matrix–matrix products, which a GPU computes at close to peak speed.
+With kernel products computed in partitions so that $\Kmat$ is never stored, exact GP regression has been run on over
+a million points <Cite id="wang2019b" />.
 
-**Deep Gaussian processes.** A deep GP composes Gaussian processes, $f = f_L \circ \dots \circ f_1$ with each
-$f_\ell \sim \GP(0, k_\ell)$ mapping one layer's outputs to the next <Cite id="damianou2013" />. The prior over $f$ is
-not Gaussian, so it can represent non-stationary and heavy-tailed functions, such as a step whose sharpness varies
-across the input space. Exact inference is intractable. Each layer is given its own inducing variables and a variational
-posterior. <NoteLink to="black-box-variational-inference">Doubly stochastic variational inference</NoteLink> samples
-through the layers and over minibatches, and scales to large datasets <Cite id="salimbeni2017" />.
+<ScalingStudy />
+
+### Worked example
+
+Take the two-point problem of the GP note: a <Gloss name="rbf-kernel">squared exponential kernel</Gloss> with
+$\ell = 1$, noise variance $0.1$, targets $\yvec = (1, 0.5)$ at $x = 0$ and $x = 1$, so
+
+$$
+\Amat = \begin{bmatrix} 1.1 & 0.6065 \\ 0.6065 & 1.1 \end{bmatrix}.
+$$
+
+1. **Start.** $\alphavec_0 = \zeros$, residual $\rvec_0 = \yvec = (1, 0.5)$, direction $\pvec_0 = \rvec_0$.
+2. **First step.** $\Amat\pvec_0 = (1.403, 1.157)$. The step length is
+   $a_0 = \rvec_0\transpose\rvec_0 / \pvec_0\transpose\Amat\pvec_0 = 1.25/1.982 = 0.631$, so
+   $\alphavec_1 = (0.631, 0.315)$ and $\rvec_1 = \rvec_0 - a_0\Amat\pvec_0 = (0.115, -0.230)$, of norm $0.257$.
+3. **New direction.** $b_0 = \rvec_1\transpose\rvec_1 / \rvec_0\transpose\rvec_0 = 0.053$ and
+   $\pvec_1 = \rvec_1 + b_0\pvec_0 = (0.168, -0.203)$, which is $\Amat$-conjugate to $\pvec_0$.
+4. **Second step.** $a_1 = 1.882$ gives $\alphavec_2 = (0.9461, -0.0671)$ and a zero residual: the exact solution of the
+   GP note, after $N = 2$ iterations.
+
+The condition number of $\Amat$ is $1.707/0.494 = 3.46$, so even an iteration without the finite-termination property
+would converge quickly. In the figure, with $\sigma^2 = 0.01$ and a tolerance of $10^{-6}$, conjugate gradients need
+53 iterations at $n = 125$ and 79 at $n = 1000$. At $n = 1000$ that is $1.6 \times 10^8$ operations against
+$3.4 \times 10^8$ for the Cholesky factorisation, and the gap widens in proportion to $n$.
+
+## Approximating the kernel
+
+### Structured kernel interpolation
+
+KISS-GP places $m$ inducing points on a regular grid and interpolates the kernel from them:
+$\Kmat \approx \Wmat\Kmat_{UU}\Wmat\transpose$, where each row of the sparse $N \times m$ matrix $\Wmat$ holds the local
+cubic interpolation weights of one input <Cite id="wilson2015" />. On a grid, a
+<NoteLink to="covariance-functions">stationary kernel</NoteLink> matrix $\Kmat_{UU}$ is Toeplitz in one dimension and a
+Kronecker product of Toeplitz matrices in several, so multiplying by it costs $O(m\log m)$ by <Gloss name="fft">fast
+Fourier transform</Gloss>. Each matrix–vector product with $\Kmat$ then costs $O(N + m\log m)$, and $m$ can exceed $N$.
+Conjugate gradients and stochastic Lanczos quadrature do the rest. The grid restricts the method to a few input
+dimensions, since its size grows exponentially with the dimension.
+
+### State-space form
+
+In one dimension, a GP with a Matérn kernel of half-integer order, or an approximation to the squared exponential, is
+the output of a linear <Gloss name="sde">stochastic differential equation</Gloss> driven by white noise. Sorting the
+inputs in time turns GP regression into a <NoteLink to="linear-gaussian-state-space-models">linear-Gaussian state-space
+model</NoteLink>, and the <NoteLink to="kalman-filter">Kalman filter</NoteLink> and smoother compute the exact posterior
+in $O(N)$ time <Cite id="hartikainen2010" />. The state dimension is $\nu + 1/2$ for a Matérn kernel of order $\nu$: the
+Matérn 1/2 kernel is the <NoteLink to="ornstein-uhlenbeck-process">Ornstein–Uhlenbeck process</NoteLink> with a
+one-dimensional state, and Matérn 3/2 tracks the function and its derivative. Long <NoteLink to="time-series">time
+series</NoteLink> with millions of points are routine in this form.
+
+### Random features
+
+Bochner's theorem writes a stationary kernel as an <NoteLink to="expectation">expectation</NoteLink> over frequencies,
+$k(\xvec - \xvec') = \expect_{\omegavec}[\cos(\omegavec\transpose(\xvec - \xvec'))]$ for a normalised kernel. Sampling
+$D$ frequencies turns the GP into <NoteLink to="gaussian-processes-and-bayesian-linear-regression">Bayesian linear
+regression</NoteLink> on $D$ (or $2D$) trigonometric features, solved in $O(ND^2)$. See
+<NoteLink to="random-fourier-features">random Fourier features</NoteLink>. The sparse spectrum GP optimises the
+frequencies as hyperparameters <Cite id="lazarogredilla2010" />. Random features change the model: their error against
+the exact GP depends on $D$ and does not shrink as $N$ grows, as the figure shows, and the predictive variance far from
+the data collapses because the model has only $D$ degrees of freedom.
+
+### Inducing points
+
+<NoteLink to="sparse-gaussian-processes">Sparse Gaussian processes</NoteLink> summarise the function by $M$ inducing
+variables and cost $O(NM^2)$. The stochastic variational form costs $O(M^3)$ per minibatch step and handles any
+likelihood, which makes it the default for very large or non-Gaussian problems <Cite id="hensman2013" />.
+
+## Choosing a method
+
+| Method | Cost per likelihood evaluation | Exact? | Works best for |
+| --- | --- | --- | --- |
+| Cholesky | $O(N^3)$ | yes | $N$ up to about $10^4$ |
+| Conjugate gradients with Lanczos | $O(TpN^2)$ for $p$ iterations, $T$ probes | to a tolerance | $N$ up to about $10^6$ on GPUs |
+| Structured kernel interpolation | $O(p(N + m\log m))$ | approximate kernel | 1 to 4 input dimensions |
+| State-space form | $O(Ns^3)$ for state size $s$ | yes, for Markov kernels | time series |
+| Random features | $O(ND^2)$ | approximate kernel | quick baselines |
+| Inducing points (SVGP) | $O(M^3)$ per minibatch | approximate posterior | any $N$, any likelihood |
+
+A common division of labour is exact GPs by blackbox matrix–matrix inference up to a few hundred thousand points on
+a GPU, the stochastic variational GP beyond that or for non-Gaussian likelihoods, and state-space solvers for long
+one-dimensional series. <NoteLink to="deep-gaussian-processes">Deep Gaussian processes and deep kernel
+learning</NoteLink> combine these approximations with a hierarchy of functions or a neural feature map.
 
 ## Assumptions
 
 - **Structure must exist.** Grid interpolation needs low-dimensional inputs. The state-space form needs a scalar input
   such as time and a kernel with a rational spectral density. Iterative solvers need the conjugate gradient iteration
-  to converge, which is slow when $\Kmat_y$ is badly conditioned.
+  to converge, which is slow when $\Amat$ is badly conditioned.
 - **Approximation versus model change.** Iterative methods compute the exact GP to a tolerance. Random features,
   inducing points and grid interpolation change the kernel, and the fitted hyperparameters then belong to the
   approximate model.
@@ -94,8 +167,9 @@ through the layers and over minibatches, and scales to large datasets <Cite id="
 
 - **Stopping conjugate gradients early.** A loose tolerance biases the log-determinant estimate and the
   hyperparameters fitted from it. Check predictions against a tighter tolerance.
-- **Treating a deep kernel as Bayesian.** Deep kernel learning's network is a point estimate. Its uncertainty
-  estimates come only from the base GP layer and can be overconfident far from the training data.
-- **Deep GP initialisation.** Each extra layer adds inducing variables and variational parameters, and the fit becomes
-  sensitive to initialisation. Give the inner layers a linear mean function so that the model starts near a single
-  GP <Cite id="salimbeni2017" />.
+- **Too few probes.** The stochastic log-determinant has variance that falls like $1/T$. Its noise makes the marginal
+  likelihood surface rough, which can stall a quasi-Newton optimiser. Use a fixed set of probes across iterations.
+- **Small noise variances.** Iterative solvers slow down as $\sigma^2 \to 0$, in proportion to $1/\sigma$. A lower
+  bound on the noise variance, or a preconditioner, keeps the iteration count bounded.
+- **Random features far from the data.** With $D$ features the model is a finite linear model. Its predictive variance
+  shrinks to zero away from the data, unlike the exact GP's, which returns to the prior variance.

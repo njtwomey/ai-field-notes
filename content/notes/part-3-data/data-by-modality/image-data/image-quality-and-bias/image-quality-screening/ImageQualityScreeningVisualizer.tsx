@@ -1,41 +1,34 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+
+type Mode = 'laplacian_blur' | 'exposure_clipping' | 'brisque_compression' | 'perceptual_hash'
+
+const MODES: { value: Mode; label: string }[] = [
+  {
+    value: 'laplacian_blur',
+    label: 'Defocus Blur: Discrete Laplacian Variance Thresholding (Pech-Pacheco 2000)',
+  },
+  {
+    value: 'exposure_clipping',
+    label: 'Sensor Exposure: Dynamic Range Saturation and Truncation Rates',
+  },
+  {
+    value: 'brisque_compression',
+    label: 'Compression Artifacts: No-Reference BRISQUE NSS Distortion (Mittal 2012)',
+  },
+  {
+    value: 'perceptual_hash',
+    label: 'Near-Duplicate Detection: 64-bit DCT pHash Hamming Distance Clusters',
+  },
+]
 
 export function ImageQualityScreeningVisualizer() {
-  const state = useFigureState({
-    screeningMetric: choice<'laplacian_blur' | 'exposure_clipping' | 'brisque_compression' | 'perceptual_hash'>(
-      [
-        {
-          value: 'laplacian_blur',
-          label: 'Defocus Blur: Discrete Laplacian Variance Thresholding (Pech-Pacheco 2000)',
-        },
-        {
-          value: 'exposure_clipping',
-          label: 'Sensor Exposure: Dynamic Range Saturation and Truncation Rates',
-        },
-        {
-          value: 'brisque_compression',
-          label: 'Compression Artifacts: No-Reference BRISQUE NSS Distortion (Mittal 2012)',
-        },
-        {
-          value: 'perceptual_hash',
-          label: 'Near-Duplicate Detection: 64-bit DCT pHash Hamming Distance Clusters',
-        },
-      ],
-      'laplacian_blur',
-      { label: 'screening dimension' },
-    ),
-    threshold: slider(20, 500, 120, {
-      step: 10,
-      label: 'screening rejection threshold tau',
-    }),
-    degradationLevel: slider(0, 8, 3, {
-      step: 0.5,
-      label: 'degradation / test sample parameter',
-    }),
-  })
+  const tk = useTokens()
+  const { values, set } = useParams({ screeningMetric: 'laplacian_blur' as Mode, threshold: 120, degradationLevel: 3 })
 
-  const { screeningMetric, threshold, degradationLevel } = state
+  const { screeningMetric, threshold, degradationLevel } = values
 
   const results = useMemo(() => {
     if (screeningMetric === 'laplacian_blur') {
@@ -151,42 +144,87 @@ export function ImageQualityScreeningVisualizer() {
     }
   }, [screeningMetric, threshold, degradationLevel])
 
-  const axisX = useAxis({ label: results.axisXLabel, range: results.xRange })
-  const axisY = useAxis({ label: results.axisYLabel, range: results.yRange })
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name: 'Rejection Threshold Boundary',
+              x: results.x,
+              y: results.baseline,
+              colour: tk.tab2,
+              dash: 'dashed',
+              width: 1.8,
+            },
+          ]),
+          lines([
+            {
+              name:
+                screeningMetric === 'laplacian_blur'
+                  ? 'Laplacian Spatial Variance Var(∇²I)'
+                  : screeningMetric === 'exposure_clipping'
+                    ? 'Pixel Saturation Clipping Ratio (%)'
+                    : screeningMetric === 'brisque_compression'
+                      ? 'BRISQUE Distortion Index'
+                      : 'Hamming Bit Distance d_H',
+              x: results.x,
+              y: results.y,
+              colour: tk.tab0,
+              width: 2.5,
+            },
+          ]),
+          points([{ name: 'Observed Samples', x: results.x, y: results.y, colour: tk.tab0, size: 7 }]),
+        ],
+        {
+          figure: fig,
+          title: 'Degradation Metric vs Rejection Boundary',
+          x: { label: results.axisXLabel, limits: results.xRange },
+          y: { label: results.axisYLabel, limits: results.yRange },
+        },
+      ),
+    [results, tk, screeningMetric],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Image Quality Screening: Blur, Exposure, Compression, and Deduplication"
-      state={state}
-      hoverReadout={false}
-      readouts={
+      controls={
         <>
-          <Readout label="Observed Signal" value={results.stat1} />
-          <Readout label="Filter Boundary" value={results.stat2} />
-          <Readout label="Pipeline Decision" value={results.stat3} />
-          <Readout label="Auditing Insight" value={results.warning} />
+          <Select
+            label="screening dimension"
+            value={screeningMetric}
+            options={MODES}
+            onChange={(v) => set({ screeningMetric: v })}
+          />
+          <NumberField
+            label="screening rejection threshold tau"
+            value={threshold}
+            onChange={(v) => set({ threshold: v })}
+            min={20}
+            max={500}
+            step={10}
+          />
+          <NumberField
+            label="degradation / test sample parameter"
+            value={degradationLevel}
+            onChange={(v) => set({ degradationLevel: v })}
+            min={0}
+            max={8}
+            step={0.5}
+          />
         </>
       }
+      readouts={[
+        { label: 'Observed Signal', value: results.stat1 },
+        { label: 'Filter Boundary', value: results.stat2 },
+        { label: 'Pipeline Decision', value: results.stat3 },
+        { label: 'Auditing Insight', value: results.warning },
+      ]}
     >
-      <Plot x={axisX} y={axisY} title="Degradation Metric vs Rejection Boundary">
-        <Curve name="Rejection Threshold Boundary" x={results.x} y={results.baseline} slot={2} dashed width={1.8} />
-        <Curve
-          name={
-            screeningMetric === 'laplacian_blur'
-              ? 'Laplacian Spatial Variance Var(∇²I)'
-              : screeningMetric === 'exposure_clipping'
-                ? 'Pixel Saturation Clipping Ratio (%)'
-                : screeningMetric === 'brisque_compression'
-                  ? 'BRISQUE Distortion Index'
-                  : 'Hamming Bit Distance d_H'
-          }
-          x={results.x}
-          y={results.y}
-          slot={0}
-          width={2.5}
-        />
-        <Points name="Observed Samples" x={results.x} y={results.y} slot={0} size={7} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={720 / 280} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

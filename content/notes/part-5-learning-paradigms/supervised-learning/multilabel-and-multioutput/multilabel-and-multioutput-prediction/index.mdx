@@ -6,19 +6,80 @@ tags: [classification, multi-label, regression]
 aliases: ['multilabel classification', 'multi-label classification', 'multioutput prediction', 'multi-target prediction']
 requires: [logistic-regression, hamming-jaccard-and-exact-match]
 related: [multiclass-classification, structured-prediction, multi-task-learning]
-references: []
-status: stub
-updated: 2026-10-17
+references: [zhang2014review, tsoumakas2007, borchani2015survey]
+status: draft
+updated: 2026-12-05
 ---
 
 <Definition>
-To be written.
+**Multilabel and multioutput prediction** learns a map from one input $\xvec$ to several targets at once. In
+**multilabel classification** the target is a set of relevant labels out of $L$, written as a binary vector
+$\yvec \in \{0, 1\}^L$. In **multioutput classification** each of several class variables takes one of several values.
+In **multioutput regression** the target is a real vector $\yvec \in \reals^q$. Methods differ in how far they model the
+dependence between the targets, and they are evaluated by metrics defined on sets or vectors rather than single labels
+<Cite id="zhang2014review" />.
 </Definition>
 
 ## What it is for
 
+A news article has several topics, an image contains several objects, a patient has several diagnoses, a gene has
+several functions. Each is one input with several labels, and the labels are related: "beach" makes "sea" likely, and
+two diagnoses can share a cause. Multioutput regression arises when one measurement predicts several quantities, such as
+chemical concentrations from a spectrum or the demand for several products from the same calendar. In
+<NoteLink to="recommendation-and-retrieval">recommendation and search</NoteLink> the label set grows to millions of
+items, and the task becomes returning the few most relevant ones.
+
 ## Main ideas
+
+**Reduce to known problems.** The simplest methods transform the task for an unchanged learner
+<Cite id="tsoumakas2007" />. <NoteLink to="binary-relevance-and-classifier-chains">Binary relevance</NoteLink> fits one
+binary classifier per label. A classifier chain fits them in an order, each using the earlier labels as extra inputs,
+which models the joint distribution by the product rule. The <NoteLink to="label-powerset-and-label-correlation">label
+powerset</NoteLink> treats each combination of labels as one class of a multiclass problem; random $k$-labelsets do the
+same on small subsets of labels and vote.
+
+**Marginal or joint.** A model of each label's marginal probability is enough to minimise the Hamming loss, the fraction
+of wrong label decisions. Getting the whole set right, which subset accuracy rewards, needs the mode of the joint
+distribution, and that requires modelling how labels depend on each other given the input. The choice of method follows
+the choice of metric.
+
+**Evaluate on sets.** <NoteLink to="multilabel-evaluation">Multilabel evaluation</NoteLink> has example-based metrics
+(Hamming loss, subset accuracy, Jaccard index and F1 per example), label-based metrics (F1 averaged over labels as micro
+or macro averages) and ranking metrics (ranking loss, coverage, <Gloss name="ap">average precision</Gloss>). They
+disagree, and each has its own best decision threshold.
+
+**Adapt the learner.** <NoteLink to="algorithm-adaptation-for-multilabel-learning">Algorithm adaptation</NoteLink>
+builds the multilabel task into one model: ML-kNN turns the count of neighbours carrying a label into a posterior,
+multilabel trees split on a summed entropy, and neural networks put one sigmoid per label on a shared representation.
+
+**Scale to many labels.** In <NoteLink to="extreme-multilabel-classification">extreme multilabel
+classification</NoteLink> the label set is so large that scoring every label is the main cost.
+Label trees with <NoteLink to="beam-search">beam
+search</NoteLink>, sparse <Gloss name="ovr">one-versus-rest</Gloss> models and inner-product search over label
+embeddings return the top few labels, and precision at $k$ is the usual metric.
+
+**Share strength between real outputs.** For real targets, separate least-squares fits ignore what the outputs have in
+common. <NoteLink to="multioutput-regression">Multioutput regression</NoteLink> constrains the coefficient matrix to low
+rank, shrinks towards shared directions, or puts a joint prior on the outputs <Cite id="borchani2015survey" />.
 
 ## How the notes fit together
 
+Start with binary relevance and classifier chains, which introduce the reduction view and the distinction between
+marginal and conditional dependence of labels. The label powerset note continues it with
+joint models of whole label sets. Multilabel evaluation defines
+the metrics that the other notes compare methods with, and explains why the best method and threshold depend on the
+metric. Algorithm adaptation and extreme multilabel classification build on both: the first replaces reductions by
+single models, the second deals with label sets of $10^5$ labels or more. Multioutput regression stands apart, for
+real-valued targets, and can be read after linear regression alone.
+
 ## Prerequisites and next steps
+
+The notes assume binary <NoteLink to="logistic-regression">logistic regression</NoteLink> and the set metrics of
+<NoteLink to="hamming-jaccard-and-exact-match">Hamming, Jaccard and exact match</NoteLink>; label powerset also uses
+<NoteLink to="multiclass-classification">multiclass classification</NoteLink>. Several directions lead on.
+<NoteLink to="structured-prediction">Structured prediction</NoteLink> handles outputs with known structure, such as
+sequences or trees, where the dependence between outputs is given by a graph.
+<NoteLink to="multi-task-learning">Multi-task learning</NoteLink> shares representations between tasks that may have
+different inputs. <NoteLink to="multi-output-gaussian-processes">Multi-output Gaussian processes</NoteLink> give real
+outputs a joint covariance. Retrieval methods such as <NoteLink to="maximum-inner-product-search">maximum inner-product
+search</NoteLink> serve extreme label sets at prediction time.

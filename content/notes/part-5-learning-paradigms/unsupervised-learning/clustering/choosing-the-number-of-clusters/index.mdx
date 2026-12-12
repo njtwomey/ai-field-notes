@@ -3,13 +3,15 @@ title: Choosing the number of clusters
 kind: concept
 summary: 'A clustering objective such as the within-cluster sum of squares always improves as the number of clusters $k$ grows, so it cannot choose $k$. The elbow method, silhouette, gap statistic, BIC and eigengap add a reference or a penalty so that a best $k$ exists.'
 tags: [clustering, unsupervised, model-selection, worked-example]
-aliases: [number of clusters, elbow method, gap statistic, selecting k, eigengap heuristic, cluster stability]
+aliases: [number of clusters, elbow method, gap statistic, selecting k, eigengap heuristic]
 requires: [k-means]
-related: [gaussian-mixture-model, internal-clustering-indices, hierarchical-clustering, spectral-clustering, density-based-spatial-clustering]
+related: [gaussian-mixture-model, internal-clustering-indices, clustering-tendency-and-cluster-stability, bayesian-and-dirichlet-process-mixtures, hierarchical-clustering, spectral-clustering, density-based-spatial-clustering]
 references: [tibshirani2001, thorndike1953, rousseeuw1987, fraley2002, hastie2009]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-05
 ---
+
+import { CriteriaAgainstK } from './CriteriaAgainstK'
 
 <Definition>
 Choosing the number of clusters means selecting $k$ for a clustering method from the data alone, without true labels.
@@ -36,12 +38,11 @@ smoothly and no $k$ stands out. The <NoteLink to="k-means">k-means</NoteLink> no
 
 ## Silhouette
 
-The silhouette of point $i$ is $s_i = (b_i - a_i)/\max(a_i, b_i)$, where $a_i$ is its mean distance to the other
-points in its cluster and $b_i$ its mean distance to the nearest other cluster <Cite id="rousseeuw1987" />. The mean
-silhouette over all points is highest when clusters are tight and well separated. Choose the $k$ that maximises it.
-The silhouette is undefined for $k = 1$, so it cannot conclude that the data has no cluster structure. The
-<NoteLink to="internal-clustering-indices">internal clustering indices</NoteLink> note covers the silhouette with the
-Calinski–Harabasz, Davies–Bouldin and Dunn indices.
+The mean silhouette, defined in the <NoteLink to="internal-clustering-indices">internal clustering indices</NoteLink>
+note, scores a clustering by how much closer each point is to its own cluster than to the nearest other one
+<Cite id="rousseeuw1987" />. Choose the $k$ that maximises it. The silhouette is undefined for $k = 1$, so it cannot
+conclude that the data has no cluster structure. The same holds for the Calinski–Harabasz, Davies–Bouldin and Dunn
+indices covered in that note.
 
 ## Gap statistic
 
@@ -69,6 +70,14 @@ $$
 This picks the $k$ after which the gap stops increasing by more than its noise. Unlike the silhouette, the gap
 statistic can choose $k = 1$.
 
+The figure computes both criteria for k-means on three data sets of 200 points. On four blobs with two close together,
+the silhouette picks 3 and the gap statistic 4 or 3, depending on the sample. On uniform noise the gap statistic picks
+$k = 1$, while the silhouette still reports a best $k$ with a mean silhouette near 0.4. On two moons both criteria
+fail, because no $k$-means clustering separates the moons: the gap keeps rising with $k$ and the rule picks 1, and the
+silhouette is nearly flat. A criterion built on $W_k$ can only choose among the clusterings $k$-means can produce.
+
+<CriteriaAgainstK />
+
 ## Information criteria for mixture models
 
 A probabilistic clustering such as a <NoteLink to="gaussian-mixture-model">Gaussian mixture model</NoteLink> has a
@@ -83,7 +92,9 @@ Lower is better. The penalty grows with the number of parameters, so the criteri
 approximates $-2\log p(\Xmat \mid k)$, the log <NoteLink to="law-of-total-probability">marginal likelihood</NoteLink> of
 the model with $k$ components, and choosing its minimum approximates choosing the most probable $k$
 <Cite id="fraley2002" />. BIC answers a question about the density, not about the clusters: a single non-Gaussian
-cluster may need several Gaussian components to fit well, and BIC will count them all.
+cluster may need several Gaussian components to fit well, and BIC will count them all. A
+<NoteLink to="bayesian-and-dirichlet-process-mixtures">Bayesian or Dirichlet process mixture</NoteLink> avoids the
+search over $k$: one fit with too many components switches off the unneeded ones.
 
 ## Other criteria
 
@@ -92,7 +103,7 @@ cluster may need several Gaussian components to fit well, and BIC will count the
 - **Dendrogram gaps.** In <NoteLink to="hierarchical-clustering">hierarchical clustering</NoteLink>, cut where the
   heights of consecutive merges jump.
 - **Stability.** Cluster many subsamples or perturbed copies of the data and measure how often pairs of points stay
-  together. The true $k$ tends to give the most reproducible clusterings.
+  together; the <NoteLink to="clustering-tendency-and-cluster-stability" /> note covers the method and its limits.
 - **Density-based methods.** <NoteLink to="density-based-spatial-clustering">DBSCAN</NoteLink> does not take $k$; the
   number of clusters follows from its density threshold.
 
@@ -115,8 +126,9 @@ gives BIC.
 - **Elbow.** $W_k$ drops by 77% from $k = 2$ to 3 and by 48% from 3 to 4, then by 11% from 4 to 5. The elbow lies at
   3 or 4, depending on the reader.
 - **Silhouette.** It peaks at $k = 3$. Merging the two close blobs gives cleaner separation than keeping them apart.
-- **Gap.** The rule first holds at $k = 4$: $\operatorname{Gap}(4) = 1.779 \ge \operatorname{Gap}(5) - s_5 = 1.673 -
-  0.039 = 1.634$. At $k = 3$ it fails, since $1.527 < 1.779 - 0.042$.
+- **Gap.** The rule first holds at $k = 4$:
+  $\operatorname{Gap}(4) = 1.779 \ge \operatorname{Gap}(5) - s_5 = 1.673 - 0.039 = 1.634$. At $k = 3$ it fails, since
+  $1.527 < 1.779 - 0.042$.
 - **BIC.** It is smallest at $k = 4$.
 
 The criteria disagree because they define a cluster differently. The silhouette rewards separation; the gap

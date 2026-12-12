@@ -1,7 +1,9 @@
-import { normal, stream, uniform } from 'aifn-compute/foundation/random'
+import { Generator, keyFromPath } from 'omai-engine/random'
+import { histogram as engineHistogram } from 'omai-engine/stats'
+import { item, toFlat } from 'omai-engine/tensor'
 /**
- * Small numerical helpers shared by the stochastic-calculus widgets: Gaussian densities, histograms, Euler–Maruyama
- * paths, and the variance-preserving (Ornstein–Uhlenbeck) noising of a two-mode Gaussian mixture, whose density and
+ * Small numerical helpers shared by the stochastic-calculus widgets: Gaussian densities, histograms (binned by the
+ * engine), and the variance-preserving (Ornstein–Uhlenbeck) noising of a two-mode Gaussian mixture, whose density and
  * score are analytic at every time.
  */
 
@@ -10,12 +12,11 @@ export const gaussPdf = (x: number, m: number, v: number) =>
 
 /** Histogram of `values` on [lo, hi] with `bins` equal bins, scaled to a density; values outside are dropped. */
 export function histogram(values: ArrayLike<number>, lo: number, hi: number, bins: number) {
-  const counts = new Array<number>(bins).fill(0)
   const width = (hi - lo) / bins
-  for (let i = 0; i < values.length; i++) {
-    const b = Math.floor((values[i] - lo) / width)
-    if (b >= 0 && b < bins) counts[b]++
-  }
+  const inside = Array.from(values).filter((v) => v >= lo && v < hi)
+  const counts = inside.length
+    ? toFlat(engineHistogram(inside, { bins, range: [lo, hi] }).counts)
+    : new Array<number>(bins).fill(0)
   const x = counts.map((_, b) => lo + (b + 0.5) * width)
   const y = counts.map((c) => c / (values.length * width))
   return { x, y }
@@ -23,39 +24,10 @@ export function histogram(values: ArrayLike<number>, lo: number, hi: number, bin
 
 export type Drift = (x: number, t: number) => number
 
-/**
- * Euler–Maruyama paths of dX = f(X, t) dt + g(X, t) dW on [t0, t1] with `steps` equal steps. With t1 < t0 the scheme
- * runs backwards in time: each step moves by f · (t1 − t0)/steps and adds noise of variance g² |Δt|.
- * Returns the state of every path at every step: out[k][i] is path i after k steps.
- */
-export function eulerMaruyama(
-  f: Drift,
-  g: Drift,
-  start: number[],
-  t0: number,
-  t1: number,
-  steps: number,
-  seed: number,
-): Float64Array[] {
-  const rs = stream(seed)
-  const h = (t1 - t0) / steps
-  const sq = Math.sqrt(Math.abs(h))
-  let x = Float64Array.from(start)
-  const out = [x]
-  for (let k = 0; k < steps; k++) {
-    const t = t0 + k * h
-    const next = new Float64Array(x.length)
-    for (let i = 0; i < x.length; i++) next[i] = x[i] + f(x[i], t) * h + g(x[i], t) * sq * normal(rs)
-    out.push(next)
-    x = next
-  }
-  return out
-}
-
 /** Standard normal draws, seeded. */
 export function normals(n: number, seed: number, mean = 0, sd = 1): number[] {
-  const rs = stream(seed)
-  return Array.from({ length: n }, () => mean + sd * normal(rs))
+  const rs = new Generator(keyFromPath(0, seed))
+  return Array.from({ length: n }, () => mean + sd * item(rs.normal([])))
 }
 
 /**
@@ -82,10 +54,10 @@ export function vpMixture(x: number, t: number, beta = BETA) {
 
 /** Draws from the data mixture. */
 export function sampleMixture(n: number, seed: number): number[] {
-  const rs = stream(seed)
+  const rs = new Generator(keyFromPath(0, seed))
   return Array.from({ length: n }, () => {
-    const k = uniform(rs) < MIX.pi[0] ? 0 : 1
-    return MIX.mu[k] + MIX.sd[k] * normal(rs)
+    const k = item(rs.uniform([])) < MIX.pi[0] ? 0 : 1
+    return MIX.mu[k] + MIX.sd[k] * item(rs.normal([]))
   })
 }
 
@@ -121,7 +93,7 @@ export type ReverseKind = 'sde' | 'ode' | 'noscore'
  * - 'noscore': the forward drift run backwards with noise, i.e. the reverse SDE without its score term.
  */
 export function reverseParticles(kind: ReverseKind, start: number[], steps: number, seed: number): Float64Array[] {
-  const rs = stream(seed)
+  const rs = new Generator(keyFromPath(0, seed))
   const h = T_END / steps
   const sq = Math.sqrt(BETA * h)
   let x = Float64Array.from(start)
@@ -133,10 +105,10 @@ export function reverseParticles(kind: ReverseKind, start: number[], steps: numb
       const xi = x[i]
       // Moving from t to t − h: x ← x − h·drift(x, t) (+ noise), with f = −½βx.
       const f = -0.5 * BETA * xi
-      if (kind === 'noscore') next[i] = xi - h * f + sq * normal(rs)
+      if (kind === 'noscore') next[i] = xi - h * f + sq * item(rs.normal([]))
       else {
         const s = vpMixture(xi, t).score
-        next[i] = kind === 'sde' ? xi - h * (f - BETA * s) + sq * normal(rs) : xi - h * (f - 0.5 * BETA * s)
+        next[i] = kind === 'sde' ? xi - h * (f - BETA * s) + sq * item(rs.normal([])) : xi - h * (f - 0.5 * BETA * s)
       }
     }
     out.push(next)
@@ -147,14 +119,14 @@ export function reverseParticles(kind: ReverseKind, start: number[], steps: numb
 
 /** Forward VP noising of data samples on the same time grid, with the exact Gaussian transition. out[k] is at k·h. */
 export function forwardParticles(data: number[], steps: number, seed: number): Float64Array[] {
-  const rs = stream(seed)
+  const rs = new Generator(keyFromPath(0, seed))
   const h = T_END / steps
   const decay = Math.exp((-BETA * h) / 2)
   const sd = Math.sqrt(1 - decay * decay)
   let x = Float64Array.from(data)
   const out = [x]
   for (let k = 0; k < steps; k++) {
-    const next = x.map((xi) => decay * xi + sd * normal(rs))
+    const next = x.map((xi) => decay * xi + sd * item(rs.normal([])))
     out.push(next)
     x = next
   }

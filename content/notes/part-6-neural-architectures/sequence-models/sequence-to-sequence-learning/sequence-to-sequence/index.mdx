@@ -3,22 +3,22 @@ title: Sequence-to-sequence model
 kind: concept
 summary: A sequence-to-sequence model maps an input sequence to an output sequence of a different length. An encoder RNN compresses the input into a vector $\cvec$, and a decoder RNN generates the output one token at a time, modelling $p(\yvec \mid \xvec) = \prod_t p(y_t \mid y_{<t}, \cvec)$.
 tags: [deep-learning, sequence-models, nlp, worked-example]
-aliases: [seq2seq, encoder-decoder, RNN encoder-decoder, teacher forcing, beam search]
+aliases: [seq2seq, encoder-decoder, RNN encoder-decoder]
 requires: [recurrent-neural-network, long-short-term-memory]
-related: [bahdanau-attention, transformer, cross-entropy-and-perplexity]
+related: [bahdanau-attention, teacher-forcing-and-exposure-bias, beam-search, luong-attention, pointer-networks-and-copying, connectionist-temporal-classification, transformer, cross-entropy-and-perplexity]
 references: [sutskever2014, cho2014, bahdanau2015]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-05
 ---
 
 import { Seq2SeqDiagram } from './Seq2SeqDiagram'
 
 <Definition>
-A sequence-to-sequence (encoder–decoder) model has two recurrent networks. The encoder reads the input $x_1, \dots, x_S$
-and summarises it as a context vector $\cvec$, usually its final hidden state. The decoder is a conditional
-<Gloss name="language-model">language model</Gloss>: starting from $\cvec$, it outputs a distribution over the next
-token given the tokens generated so far, until it emits an end-of-sequence token <Cite id="sutskever2014" />
-<Cite id="cho2014" />.
+A sequence-to-sequence (encoder–decoder) model has two <NoteLink to="recurrent-networks">recurrent networks</NoteLink>.
+The encoder reads the input $x_1, \dots, x_S$ and summarises it as a context vector $\cvec$, usually its final hidden
+state. The decoder is a conditional <Gloss name="language-model">language model</Gloss>: starting from $\cvec$, it
+outputs a distribution over the next token given the tokens generated so far, until it emits an end-of-sequence token
+<Cite id="sutskever2014" /> <Cite id="cho2014" />.
 </Definition>
 
 ## Intuition
@@ -64,17 +64,21 @@ $$
 $$
 
 During training, the decoder input at step $t$ is the true previous token $y_{t-1}$, not the model's own prediction.
-This is **teacher forcing**. It makes every step's loss available in one forward pass. The gradient flows back through
-the decoder, through $\cvec$, and into the encoder, so both networks are trained jointly.
+This is **<Gloss name="teacher-forcing">teacher forcing</Gloss>**. It makes every step's loss available in one forward
+pass. The gradient flows back through the decoder, through $\cvec$, and into the encoder, so both networks are trained
+jointly. The price is a mismatch at generation, described in <NoteLink to="teacher-forcing-and-exposure-bias">teacher
+forcing and exposure bias</NoteLink>.
 
 ## Decoding
 
 The most probable output $\argmax_{\yvec} p(\yvec \mid \xvec)$ is intractable: with vocabulary size $V$, there are
 $V^T$ candidates of length $T$.
 
-- **Greedy decoding** picks $\argmax_{y} p(y \mid y_{<t}, \xvec)$ at each step.
-- **Beam search** keeps the $B$ highest-scoring prefixes. At each step it extends each by every token, scores the
-  extensions by their total log-probability, and keeps the best $B$. Greedy decoding is beam search with $B = 1$.
+- **<NoteLink to="decoding-strategies">Greedy decoding</NoteLink>** picks $\argmax_{y} p(y \mid y_{<t}, \xvec)$ at each
+  step.
+- **<NoteLink to="beam-search">Beam search</NoteLink>** keeps the $B$ highest-scoring prefixes. At each step it extends
+  each by every token, scores the extensions by their total log-probability, and keeps the best $B$. Greedy decoding is
+  beam search with $B = 1$.
 
 ## Worked example
 
@@ -108,7 +112,7 @@ short-range dependencies at the start of the output. An ensemble of five reverse
   an encoder–decoder without attention falls steadily as the source sentence gets longer
   <Cite id="bahdanau2015" />. <NoteLink to="bahdanau-attention">Attention</NoteLink> removes the bottleneck by letting
   the decoder look at every encoder state.
-- **Exposure bias.** With teacher forcing the decoder never sees its own mistakes during training. At test time an
-  early error feeds into every later step.
+- **<NoteLink to="teacher-forcing-and-exposure-bias">Exposure bias</NoteLink>.** With teacher forcing the decoder never
+  sees its own mistakes during training. At test time an early error feeds into every later step.
 - **Length bias in beam search.** Every extra token multiplies the probability by a factor below 1, so beam search
   favours short outputs. Scores are often divided by a power of the length.

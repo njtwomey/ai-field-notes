@@ -1,217 +1,286 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import palette from '@design/palette.json'
+import { cartesian, heatmap, type Layer, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  Figure,
-  ControlGroup,
-  Select,
-  NumberSelector,
+  ControlPanel,
+  FigureFrame,
+  NumberField,
   Player,
-  Plots,
-  Plot,
-  Raster,
-  Curve,
-  Points,
-  Readout,
-  useAxis,
-} from 'aifn-render'
-import { strokeGlyphs } from 'aifn-methods/data/synthetic'
-import { pca } from 'aifn-methods/unsupervised/embedding/linear'
-import { dataset } from 'aifn-compute/learning/estimators'
-import { nmfSteps, type NmfLoss, type NmfSolver } from 'aifn-compute/numerics/factorisation'
-import { stream } from 'aifn-compute/foundation/random'
-import { toFlat } from 'aifn-compute/foundation/tensor'
-import { trace } from 'aifn-compute/foundation/trace'
+  ResponsiveChart,
+  Select,
+  usePlayback,
+  useTokens,
+} from 'omai-render/react'
+import { initialNmfFactors, nmfAlgorithm, pca, type NmfLoss, type NmfSolver } from 'omai-engine/decomposition'
+import { keyFromPath } from 'omai-engine/random'
+import { iterate } from 'omai-engine/trace'
+import { useHeldRange } from '../../_shared/charts'
+import { strokeGlyphs } from '../_shared/synthetic'
 
-const SOLVERS: { value: string; label: string; solver: NmfSolver; loss: NmfLoss }[] = [
-  { value: 'mu-f', label: 'multiplicative, squared error', solver: 'multiplicative', loss: 'frobenius' },
-  { value: 'mu-kl', label: 'multiplicative, KL divergence', solver: 'multiplicative', loss: 'kullback-leibler' },
+const SOLVERS: { value: 'mu-f' | 'mu-kl' | 'hals'; label: string; solver: NmfSolver; loss: NmfLoss }[] = [
+  { value: 'mu-f', label: 'multiplicative, squared error', solver: 'mu', loss: 'frobenius' },
+  { value: 'mu-kl', label: 'multiplicative, KL divergence', solver: 'mu', loss: 'kullback-leibler' },
   { value: 'hals', label: 'HALS (hierarchical ALS), squared error', solver: 'hals', loss: 'frobenius' },
 ]
+type SolverKey = (typeof SOLVERS)[number]['value']
+const SOLVER_OPTIONS = SOLVERS.map((s) => ({ value: s.value, label: s.label }))
 
-/** A size x size image from a flat row, top row first, as Raster rows (row 0 at the bottom of the plot). */
+const SIZE = 7
+const N = 200
+/** Panels per row of images, and the distance between their left edges (one blank column between them). */
+const PANELS = 8
+const PITCH = SIZE + 1
+
+/** A size x size image from a flat row, top row first, as heatmap rows (row 0 at the bottom of the plot). */
 const image = (v: ArrayLike<number>, offset: number, size: number) =>
   Array.from({ length: size }, (_, r) => Array.from({ length: size }, (_, c) => v[offset + (size - 1 - r) * size + c]))
 
+/**
+ * One row of up to eight small images side by side, as one grid with blank (NaN) columns between them, plus the title
+ * of each image above it.
+ */
+function imageRow(
+  images: number[][][],
+  titles: (string | undefined)[],
+  colours: { ramp: readonly string[]; range: [number, number]; centre?: number },
+  ink: string,
+): Layer[] {
+  const width = PANELS * PITCH - 1
+  const z = Array.from({ length: SIZE }, (_, r) =>
+    Array.from({ length: width }, (_, c) => {
+      const k = Math.floor(c / PITCH)
+      const col = c % PITCH
+      return col < SIZE && k < images.length ? images[k][r][col] : Number.NaN
+    }),
+  )
+  const named = titles.flatMap((t, k) => (t === undefined ? [] : [{ t, x: k * PITCH }]))
+  return [
+    heatmap(z, { x: [0, width - 1], y: [0, SIZE - 1], smooth: 'cells', colourBar: false, ...colours }),
+    points([
+      {
+        x: named.map((p) => p.x - 0.5),
+        y: named.map(() => SIZE - 0.2),
+        labels: named.map((p) => p.t),
+        symbol: 'none',
+        labelColour: ink,
+        labelOffset: [0, -6],
+      },
+    ]),
+  ]
+}
+
+/** Whole decades around the positive values, for a log axis. */
+function decades(values: readonly number[]): [number, number] {
+  const positive = values.filter((v) => Number.isFinite(v) && v > 0)
+  if (positive.length === 0) return [0.1, 1]
+  const lo = Math.floor(Math.log10(Math.min(...positive)))
+  const hi = Math.ceil(Math.log10(Math.max(...positive)))
+  return [10 ** lo, 10 ** (hi === lo ? hi + 1 : hi)]
+}
+
 export function NmfGlyphsExplorer() {
-  const n = 200
   const [p, setP] = useState(0.3)
   const [noise, setNoise] = useState(0.05)
   const [seed, setSeed] = useState(0)
-  const [solverKey, setSolverKey] = useState('mu-f')
+  const [solverKey, setSolverKey] = useState<SolverKey>('mu-f')
   const [rank, setRank] = useState(8)
   const [sweeps, setSweeps] = useState(150)
-  const [step, setStep] = useState(150)
-
-  const size = 7
+  const tk = useTokens()
 
   const run = useMemo(() => {
-    const g = strokeGlyphs(stream(`glyphs-${seed}`), { n, p, noise, size })
-    const s = SOLVERS.find((x) => x.value === solverKey) ?? SOLVERS[0]
-    const tr = trace(nmfSteps(g.x, { rank, solver: s.solver, loss: s.loss, tolerance: 0 }), undefined, sweeps, {
-      stream: stream(`nmf-${seed}`),
-    })
-    const steps = tr.steps.map((st) => ({
-      t: st.t,
-      objective: st.objective,
-      H: Float64Array.from(toFlat(st.H)),
-    }))
-    const P = pca({ components: rank }).fit(dataset(g.x)).components
-    return {
-      steps,
-      examples: Array.from(toFlat(g.x)).slice(0, 6 * size * size),
-      pca: Float64Array.from(toFlat(P)),
-    }
-  }, [n, p, noise, seed, solverKey, rank, sweeps])
+    const x = strokeGlyphs(seed, { n: N, p, noise, size: SIZE })
+    const s = SOLVERS.find((v) => v.value === solverKey) ?? SOLVERS[0]
+    const start = initialNmfFactors(
+      x,
+      { nComponents: rank, init: 'random', wInit: null, hInit: null },
+      keyFromPath(0, 'nmf', seed),
+    )
+    // Every sweep's state (tol 0: never stop early). omai's error is the Frobenius norm ‖X − WH‖ (or √(2 KL)), so
+    // ½ error² is the objective: ½‖X − WH‖² or the KL divergence.
+    const steps = Array.from(
+      iterate(nmfAlgorithm(x, start.w, start.h, { solver: s.solver, loss: s.loss, tol: 0 }), { maxSteps: sweeps }),
+      ({ t, state }) => ({ t, objective: 0.5 * state.error ** 2, H: Float64Array.from(state.h.flat()) }),
+    )
+    const P = pca.with({ nComponents: rank }).fit({ x }).params.components
+    return { steps, examples: x.slice(0, 6).flat(), pca: Float64Array.from(P.flat()) }
+  }, [p, noise, seed, solverKey, rank, sweeps])
 
-  const currentStep = Math.min(step, run.steps.length - 1)
+  // The walk-through opens on the last sweep, and goes there again when the number of sweeps changes.
+  const walk = usePlayback(run.steps.length, { fps: 60 })
+  const { seek } = walk
+  const sweepsSeen = useRef(-1)
+  useEffect(() => {
+    if (sweepsSeen.current === sweeps) return
+    sweepsSeen.current = sweeps
+    seek(sweeps)
+  }, [sweeps, seek])
+  const currentStep = Math.min(walk.frame, run.steps.length - 1)
   const now = run.steps[currentStep]
 
-  const cells = Array.from({ length: size }, (_, i) => i)
-  const px = useAxis({ label: '', range: [-0.5, size - 0.5], nice: false })
-  const py = useAxis({ label: '', range: [-0.5, size - 0.5], nice: false, equal: px })
-  const sweepAxis = useAxis({ label: 'sweep', range: [0, Math.max(1, sweeps)] })
-  const objAxis = useAxis({
-    label: 'objective',
-    log: true,
-    hold: 'union',
-    key: `${n}-${p}-${noise}-${seed}-${solverKey}-${rank}`,
-  })
+  const shown = Math.min(rank, PANELS)
+  const glyphRow = useMemo(
+    () =>
+      imageRow(
+        Array.from({ length: 6 }, (_, k) => image(run.examples, k * SIZE * SIZE, SIZE)),
+        Array.from({ length: PANELS }, (_, k) => (k < 6 ? `glyph ${k + 1}` : undefined)),
+        { ramp: palette.sequential, range: [0, 1] },
+        tk.fgSecondary,
+      ),
+    [run, tk],
+  )
+  const partRow = useMemo(() => {
+    const partMax = Math.max(1e-9, ...now.H)
+    const scaled = now.H.map((v) => v / partMax)
+    return imageRow(
+      Array.from({ length: shown }, (_, k) => image(scaled, k * SIZE * SIZE, SIZE)),
+      Array.from({ length: PANELS }, (_, k) => (k < shown ? `NMF part ${k + 1}` : undefined)),
+      { ramp: palette.sequential, range: [0, 1] },
+      tk.fgSecondary,
+    )
+  }, [now, shown, tk])
+  const pcaRow = useMemo(() => {
+    const pcaMax = Math.max(1e-9, ...Array.from(run.pca, Math.abs))
+    return imageRow(
+      Array.from({ length: shown }, (_, k) => image(run.pca, k * SIZE * SIZE, SIZE)),
+      Array.from({ length: PANELS }, (_, k) => (k < shown ? `PC ${k + 1}` : undefined)),
+      {
+        ramp: [...palette.diverging.negative, palette.diverging.midpoint[tk.mode], ...palette.diverging.positive],
+        range: [-pcaMax, pcaMax],
+        centre: 0,
+      },
+      tk.fgSecondary,
+    )
+  }, [run, shown, tk])
 
-  const partMax = Math.max(1e-9, ...now.H)
-  const pcaMax = Math.max(1e-9, ...Array.from(run.pca, Math.abs))
-  const shown = Math.min(rank, 8)
+  const buildRow = useCallback(
+    (layers: Layer[]) => (fig: Figure) =>
+      cartesian(layers, {
+        figure: fig,
+        aspect: 'equal',
+        legend: false,
+        tooltip: false,
+        x: { show: false, splitLine: false, limits: [-0.5, PANELS * PITCH - 1.5] },
+        y: { show: false, splitLine: false, limits: [-0.5, SIZE + 0.9] },
+      }),
+    [],
+  )
+  const buildGlyphs = useMemo(() => buildRow(glyphRow), [buildRow, glyphRow])
+  const buildParts = useMemo(() => buildRow(partRow), [buildRow, partRow])
+  const buildPcs = useMemo(() => buildRow(pcaRow), [buildRow, pcaRow])
+
+  const objectiveRange = useHeldRange(
+    decades(run.steps.map((s) => s.objective)),
+    `${p}-${noise}-${seed}-${solverKey}-${rank}`,
+  )
+  const buildObjective = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name: 'objective',
+              x: run.steps.map((s) => s.t),
+              y: run.steps.map((s) => s.objective),
+              colour: tk.tab0,
+              width: 2,
+            },
+          ]),
+          points([
+            { name: 'current sweep', x: [now.t], y: [now.objective], colour: tk.fg, symbol: 'diamond', size: 16 },
+          ]),
+        ],
+        {
+          figure: fig,
+          title: 'Optimisation objective across sweeps',
+          x: { label: 'sweep', limits: [0, Math.max(1, sweeps)] },
+          y: { label: 'objective', scale: 'log', limits: objectiveRange },
+        },
+      ),
+    [run, now, sweeps, objectiveRange, tk],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="NMF recovers additive parts (strokes); PCA learns signed global blends"
       purpose="Non-negativity prevents cancellation: because each glyph must be reconstructed purely by addition, NMF decomposes images into constituent strokes; PCA's orthogonal eigenvectors allow arbitrary positive and negative weights, producing global signed patterns."
-      defaultSize="XL"
+      playback={walk}
       controls={
-        <>
-          <ControlGroup title="1 · Data generation">
-            <NumberSelector
+        <div className="flex w-full flex-col gap-3">
+          <ControlPanel title="1 · Data generation" columns={3}>
+            <NumberField
               label="stroke probability p"
               value={p}
               onChange={setP}
               min={0.1}
               max={0.7}
               step={0.05}
-              suggestions={[0.2, 0.3, 0.4, 0.5]}
+              ladder={[0.2, 0.3, 0.4, 0.5]}
             />
-            <NumberSelector
+            <NumberField
               label="noise sd"
               value={noise}
               onChange={setNoise}
               min={0}
               max={0.2}
               step={0.02}
-              suggestions={[0, 0.05, 0.1]}
+              ladder={[0, 0.05, 0.1]}
             />
-            <NumberSelector
+            <NumberField
               label="seed"
               value={seed}
               onChange={setSeed}
               min={0}
               max={20}
               step={1}
-              suggestions={[0, 1, 2, 5]}
+              integer
+              ladder={[0, 1, 2, 5]}
             />
-          </ControlGroup>
-          <ControlGroup title="2 · Factorisation model">
-            <Select
-              label="solver algorithm"
-              value={solverKey}
-              onChange={setSolverKey}
-              options={SOLVERS.map((s) => ({ value: s.value, label: s.label }))}
-            />
-            <NumberSelector
+          </ControlPanel>
+          <ControlPanel title="2 · Factorisation model" columns={3}>
+            <Select label="solver algorithm" value={solverKey} onChange={setSolverKey} options={SOLVER_OPTIONS} />
+            <NumberField
               label="rank k (number of parts)"
               value={rank}
               onChange={setRank}
               min={2}
               max={16}
               step={1}
-              suggestions={[4, 6, 8, 12]}
+              integer
+              ladder={[4, 6, 8, 12]}
             />
-            <NumberSelector
+            <NumberField
               label="sweeps"
               value={sweeps}
-              onChange={(s) => {
-                setSweeps(s)
-                setStep(s)
-              }}
+              onChange={setSweeps}
               min={20}
               max={500}
               step={20}
-              suggestions={[50, 100, 150, 300]}
+              integer
+              ladder={[50, 100, 150, 300]}
             />
-          </ControlGroup>
-          <ControlGroup title="3 · Sweep progression">
-            <Player value={currentStep} onChange={setStep} count={run.steps.length} label="sweep" />
-          </ControlGroup>
-        </>
+          </ControlPanel>
+          <ControlPanel title="3 · Sweep progression">
+            <Player controller={walk} stamp={(k) => `sweep ${k}`} />
+          </ControlPanel>
+        </div>
       }
-      readouts={
-        <>
-          <Readout label="sweep" value={`${now.t} of ${run.steps.length - 1}`} />
-          <Readout label="objective value" value={now.objective.toFixed(4)} />
-          <Readout label="basis rank k" value={rank} />
-          <Readout label="solver" value={solverKey} />
-        </>
-      }
+      readouts={[
+        { label: 'sweep', value: `${now.t} of ${run.steps.length - 1}` },
+        { label: 'objective value', value: now.objective.toFixed(4) },
+        { label: 'basis rank k', value: String(rank) },
+        { label: 'solver', value: solverKey },
+      ]}
       caption="Row 1: Six sample synthetic glyphs composed of horizontal, vertical, and diagonal strokes on a 7 × 7 pixel grid. Row 2: Basis parts (rows of matrix H) recovered by NMF at the active sweep; play from sweep 0 to observe random diffuse noise sharpen cleanly into isolated stroke primitives. Row 3: Principal components from PCA (red: positive, blue: negative), which overlay opposing strokes to minimise global squared error. Bottom: Monotonically decreasing factorisation loss over sweeps."
     >
-      <Plots rows={3} cols={8} heights={[1, 1, 1]}>
-        {Array.from({ length: 8 }, (_, k) => (
-          <Plot key={`g${k}`} x={px} y={py} bare title={k === 0 ? 'glyph 1' : k < 6 ? `glyph ${k + 1}` : undefined}>
-            {k < 6 && (
-              <Raster
-                x={cells}
-                y={cells}
-                z={image(run.examples, k * size * size, size)}
-                range={[0, 1]}
-                colorBar={false}
-              />
-            )}
-          </Plot>
-        ))}
-        {Array.from({ length: 8 }, (_, k) => (
-          <Plot key={`h${k}`} x={px} y={py} bare title={k < shown ? `NMF part ${k + 1}` : undefined}>
-            {k < shown && (
-              <Raster
-                x={cells}
-                y={cells}
-                z={image(
-                  now.H.map((v) => v / partMax),
-                  k * size * size,
-                  size,
-                )}
-                range={[0, 1]}
-                colorBar={false}
-              />
-            )}
-          </Plot>
-        ))}
-        {Array.from({ length: 8 }, (_, k) => (
-          <Plot key={`p${k}`} x={px} y={py} bare title={k < shown ? `PC ${k + 1}` : undefined}>
-            {k < shown && (
-              <Raster
-                x={cells}
-                y={cells}
-                z={image(run.pca, k * size * size, size)}
-                scale="diverging"
-                range={[-pcaMax, pcaMax]}
-                colorBar={false}
-              />
-            )}
-          </Plot>
-        ))}
-      </Plots>
-      <Plots rows={1}>
-        <Plot x={sweepAxis} y={objAxis} title="Optimisation objective across sweeps">
-          <Curve name="objective" x={run.steps.map((s) => s.t)} y={run.steps.map((s) => s.objective)} slot={0} />
-          <Points name="current sweep" x={[now.t]} y={[now.objective]} emphasis />
-        </Plot>
-      </Plots>
-    </Figure>
+      <div className="flex flex-col gap-1">
+        <ResponsiveChart aspect={(PANELS * PITCH) / (SIZE + 1.6)} build={buildGlyphs} />
+        <ResponsiveChart aspect={(PANELS * PITCH) / (SIZE + 1.6)} build={buildParts} />
+        <ResponsiveChart aspect={(PANELS * PITCH) / (SIZE + 1.6)} build={buildPcs} />
+        <ResponsiveChart aspect={720 / 260} narrowAspect={1.5} build={buildObjective} />
+      </div>
+    </FigureFrame>
   )
 }

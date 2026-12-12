@@ -1,183 +1,287 @@
 ---
 title: 'Outlier detection methods'
 kind: concept
-summary: 'Outliers in a dataset are flagged by robust z-scores, distances, density and isolation scores. Several outliers can hide one another or make clean points look anomalous.'
-tags: [data-preparation, robust-statistics, anomaly-detection, machine-learning]
-aliases: [outlier detection algorithms, robust z-score, masking and swamping, Minimum Covariance Determinant, FastMCD, Local Outlier Factor, Isolation Forest]
+summary: 'An outlier detection method scores each observation (robust z-score, Mahalanobis or neighbour distance, density ratio, isolation depth) and flags scores above a threshold. A cluster of outliers can hide itself (masking) and push clean points over the threshold (swamping).'
+tags: [data-preparation, robust-statistics, anomaly-detection, machine-learning, worked-example]
+aliases: [outlier detection algorithms, masking and swamping, masking effect, swamping effect]
 requires: [outliers-and-gross-errors, variance-and-covariance]
-related: [local-outlier-factor, isolation-forest, constraint-based-repair]
-references: [rousseeuw1999, breunig2000, liu2008, rousseeuw1984]
+related:
+  [
+    z-score-and-robust-outlier-detection,
+    mahalanobis-distance-outliers,
+    robust-covariance-estimation,
+    k-nearest-neighbour-anomaly-score,
+    local-outlier-factor,
+    isolation-forest,
+    constraint-based-repair,
+  ]
+references: [hampel1974, rousseeuw1984, rousseeuw1999, ramaswamy2000, breunig2000, liu2008, beyer1999]
 status: draft
-updated: 2026-10-11
+updated: 2026-12-12
 ---
 
 import { OutlierDetectionExplorer } from './OutlierDetectionExplorer'
 
 <Definition>
-An **outlier detection method** maps an observation $\xvec \in \mathbb{R}^D$ to a continuous anomaly score
-$s(\xvec) \in \mathbb{R}$, paired with a decision threshold $\tau \in \mathbb{R}$ such that:
+An **outlier detection method** maps an observation $\xvec \in \reals^D$ to an anomaly score $s(\xvec) \in \reals$,
+higher for more anomalous points, and compares the score with a threshold $\tau \in \reals$:
 
 $$
 \operatorname{status}(\xvec) = \begin{cases} \text{outlier} & \text{if } s(\xvec) \ge \tau, \\ \text{inlier} & \text{if } s(\xvec) < \tau. \end{cases}
 $$
 
-Detection algorithms evaluate observations across four distinct geometrical criteria: robust parametric scale, metric
-distance, local neighbourhood density, and random tree isolation.
+The common scores measure one of four things: distance from a robust centre in units of a robust scale, distance to the
+<NoteLink to="nearest-neighbours">nearest neighbours</NoteLink>, density relative to the neighbours' density, and how
+few random cuts separate the point from the rest.
 </Definition>
+
+Data cleaning uses these scores to find candidate gross errors before a model is fitted
+(<NoteLink to="outliers-and-gross-errors">errors and outliers</NoteLink> covers what to do with them). Each family has
+its own note in the anomaly detection chapter. This note places the families side by side on one data set and explains
+the two failures that decide which one to use when several outliers are present: masking and swamping.
 
 ## Robust univariate z-scores and the Hampel filter
 
-The classical sample $z$-score evaluates the standardized deviation from the arithmetic mean:
+The classical $z$-score of value $x_i$ in a sample $x_1, \dots, x_N$ is its distance from the sample mean in units of
+the sample <NoteLink to="variance-and-covariance">standard deviation</NoteLink>:
 
 $$
-z_i = \frac{x_i - \bar{x}}{s}, \quad \text{where } \bar{x} = \frac{1}{N}\sum x_i, \quad s = \sqrt{\frac{1}{N-1}\sum (x_i - \bar{x})^2}.
+\begin{aligned}
+z_i &= \frac{x_i - \bar{x}}{s}, \\
+\bar{x} &= \frac{1}{N}\sum_{j=1}^N x_j, \qquad s = \sqrt{\frac{1}{N-1}\sum_{j=1}^N (x_j - \bar{x})^2}.
+\end{aligned}
 $$
 
-The classical $z$-score possesses a breakdown point of zero ($\epsilon^* = 0$). As an extreme outlier $x_k \to \infty$,
-both the mean $\bar{x}$ and sample standard deviation $s$ inflate proportionally, imposing the strict mathematical bound
-$|z_i| \le \frac{N - 1}{\sqrt{N}}$ for all $i$. Consequently, a cluster of massive outliers inflates $s$ so drastically
-that their own $z$-scores collapse below standard $3\sigma$ thresholds.
+The mean and the standard deviation have a breakdown point of zero: one value moved to infinity moves both without
+bound. The outlier pulls $\bar{x}$ towards itself and inflates $s$, and every $z$-score obeys
+$|z_i| \le (N - 1)/\sqrt{N}$. A sample of $N = 10$ can therefore never produce $|z_i| > 2.85$, so a $3\sigma$ rule flags
+nothing in it.
 
-### Robust z-scores via MAD
-Replacing non-robust location and scale estimators with the median and Median Absolute Deviation (MAD) yields a scale
-estimator with a $50\%$ breakdown point:
-
-$$
-z_{\text{MAD}, i} = \frac{x_i - \operatorname{median}(\xvec)}{1.4826 \cdot \operatorname{MAD}(\xvec)}.
-$$
-
-For Gaussian data, the scaling factor $1.4826 = 1 / \Phi^{-1}(0.75)$ ensures that $\hat{\sigma}_{\text{MAD}}$
-asymptotically estimates standard deviation. Observations satisfying $|z_{\text{MAD}, i}| \ge 3.0$ or $3.5$ are flagged.
-
-### The Hampel filter
-In sequential or time-series data, the **Hampel filter** computes moving-window medians and MAD estimates over a
-symmetric window $W_t = [t - k, t + k]$:
+Replacing the mean by the median and the standard deviation by the median absolute deviation (MAD) gives the robust
+$z$-score, whose location and scale both have a breakdown point of 50%:
 
 $$
-\tilde{x}_t = \operatorname{median}(x_{t-k}, \dots, x_{t+k}), \qquad S_t = 1.4826 \cdot \operatorname{median}\left(|x_{t+j} - \tilde{x}_t|\right)_{j=-k}^k.
+\begin{aligned}
+z_{\text{MAD}, i} &= \frac{x_i - \operatorname{median}(x)}{1.4826 \cdot \operatorname{MAD}(x)}, \\
+\operatorname{MAD}(x) &= \operatorname{median}_i \left|x_i - \operatorname{median}(x)\right|.
+\end{aligned}
 $$
 
-If $|x_t - \tilde{x}_t| > 3 S_t$, the central point $x_t$ is flagged and replaced by the local median $\tilde{x}_t$.
+The factor $1.4826 = 1 / \Phi^{-1}(0.75)$, with $\Phi$ the standard normal distribution function, makes the scaled MAD
+estimate the standard deviation of Gaussian data. Values with $|z_{\text{MAD}, i}| \ge 3$ or $3.5$ are flagged.
 
-## Distance-based detection and robust covariance
-
-### $k$-nearest neighbour distance
-In metric spaces, distance-based detectors measure isolation without positing a global parametric family. For each
-observation $\xvec_i$, the anomaly score is defined as the distance to its $k$-th nearest neighbour $d_k(\xvec_i)$ or
-the average distance across its $k$ nearest neighbours:
+The **Hampel filter** applies the same rule to a <NoteLink to="time-series">time series</NoteLink> over a sliding window
+of half-width $k$ <Cite id="hampel1974" />. At time $t$ it computes the window median $\tilde{x}_t$ and the scaled
+window MAD $S_t$:
 
 $$
-s_{k\text{-NN}}(\xvec_i) = \frac{1}{k} \sum_{j=1}^k d(\xvec_i, \xvec_{(j)}).
+\begin{aligned}
+\tilde{x}_t &= \operatorname{median}(x_{t-k}, \dots, x_{t+k}), \\
+S_t &= 1.4826 \cdot \operatorname{median}_{j=-k}^{k} \left|x_{t+j} - \tilde{x}_t\right|.
+\end{aligned}
 $$
 
-$k$-NN distance naturally detects isolated points regardless of manifold shape. However, in datasets featuring clusters
-with differing internal densities, a point in a sparse cluster receives a high $k$-NN distance even when it is a
-perfectly legitimate inlier for its local region.
+When $|x_t - \tilde{x}_t| > 3 S_t$, the filter flags $x_t$ and replaces it with $\tilde{x}_t$.
+<NoteLink to="z-score-and-robust-outlier-detection">Z-score and robust outlier detection</NoteLink> derives both rules
+and their thresholds.
 
-### Minimum Covariance Determinant (FastMCD)
-The Mahalanobis distance $D_M(\xvec) = \sqrt{(\xvec - \muvec)^\top \Sigmamat^{-1} (\xvec - \muvec)}$ accounts for linear
-correlations among features. However, when $\muvec$ and $\Sigmamat$ are estimated using sample means and sample
-covariances, outliers distort the covariance ellipse.
+## Distance-based scores
 
-Rousseeuw & Van Driessen (1999) resolved this vulnerability via the **FastMCD** algorithm <Cite id="rousseeuw1999" />
-<Cite id="rousseeuw1984" />:
-1. Search for the subset of $h$ observations (where $\lfloor (N + D + 1) / 2 \rfloor \le h < N$) whose sample covariance
-   matrix $\Sigmamat_h$ has the minimal determinant:
-   
-   $$
-   H_{\text{MCD}} = \arg\min_{|H| = h} \det\left(\Sigmamat_H\right).
-   $$
-2. Compute robust center $\hat{\muvec}_{\text{MCD}}$ and scatter matrix $\hat{\Sigmamat}_{\text{MCD}}$ strictly from
-   this optimal $h$-subset.
-3. Evaluate robust Mahalanobis distances:
-   
-   $$
-   D_{\text{MCD}}(\xvec_i) = \sqrt{\left(\xvec_i - \hat{\muvec}_{\text{MCD}}\right)^\top \hat{\Sigmamat}_{\text{MCD}}^{-1} \left(\xvec_i - \hat{\muvec}_{\text{MCD}}\right)}.
-   $$
+### Distance to the nearest neighbours
 
-FastMCD achieves a breakdown point of up to $50\%$, preventing up to half the dataset from corrupting the estimated
-center and covariance orientation.
+A neighbour distance score needs no distributional model. The score of $\xvec_i$ is the distance to its $k$-th nearest
+neighbour or the mean distance to its $k$ nearest neighbours $\xvec_{(1)}, \dots, \xvec_{(k)}$
+<Cite id="ramaswamy2000" />:
+
+$$
+s_{k\text{-NN}}(\xvec_i) = \frac{1}{k} \sum_{j=1}^k \norm{\xvec_i - \xvec_{(j)}}.
+$$
+
+The score flags isolated points whatever the shape of the data. It also flags the edge of a sparse cluster before the
+edge of a dense one, because a global threshold on distance treats low density as anomalous.
+<NoteLink to="k-nearest-neighbour-anomaly-score">k-nearest-neighbour anomaly score</NoteLink> treats the choice of $k$
+and of the aggregation.
+
+### Mahalanobis distance and the minimum covariance determinant
+
+The squared <NoteLink to="mahalanobis-distance">Mahalanobis distance</NoteLink> measures distance from a centre
+$\muvec \in \reals^D$ in units of a covariance matrix $\Sigmamat \in \reals^{D \times D}$, so it accounts for the scale
+and correlation of the features:
+
+$$
+D^2(\xvec) = (\xvec - \muvec)\transpose \Sigmamat^{-1} (\xvec - \muvec).
+$$
+
+For Gaussian data with known $\muvec$ and $\Sigmamat$, $D^2$ follows a $\chi^2_D$ distribution, so the usual threshold
+is a high quantile of $\chi^2_D$ (7.38 for $D = 2$ at level 0.975).
+<NoteLink to="mahalanobis-distance-outliers">Mahalanobis distance outliers</NoteLink> develops the test. With the sample
+mean and sample covariance plugged in, the outliers take part in estimating the ellipse that is meant to expose them.
+
+The **minimum covariance determinant** (MCD) estimator removes them from the estimate <Cite id="rousseeuw1984" />. It
+searches for the subset $H$ of $h$ rows, with $\lfloor (N + D + 1)/2 \rfloor \le h < N$, whose sample covariance
+$\Sigmamat_H$ has the smallest determinant, and takes the centre and covariance of that subset (rescaled for
+consistency and usually reweighted). The FastMCD algorithm finds the subset by concentration steps from many random
+starts <Cite id="rousseeuw1999" />. MCD tolerates a contaminated fraction up to $1 - h/N$, which reaches 50% at the
+smallest $h$. <NoteLink to="robust-covariance-estimation">Robust covariance estimation</NoteLink> derives the
+concentration step and the other robust scatter estimators.
 
 ## Density and isolation scores
 
-### Local Outlier Factor (LOF)
-Breunig et al. (2000) introduced LOF to overcome the limitation of distance-based methods in multi-density datasets
-<Cite id="breunig2000" />:
-1. **$k$-distance and reachability distance:** For points $p$ and $o$, the reachability distance is:
-   
-   $$
-   \operatorname{reach-dist}_k(p, o) = \max\left(d_k(o), d(p, o)\right).
-   $$
-2. **Local reachability density (lrd):** The inverse of the average reachability distance from its $k$-nearest
-   neighbours:
-   
-   $$
-   \operatorname{lrd}_k(p) = \left(\frac{1}{k} \sum_{o \in N_k(p)} \operatorname{reach-dist}_k(p, o)\right)^{-1}.
-   $$
-3. **LOF score:** The average ratio of the local reachability densities of $p$'s neighbours to that of $p$:
-   
-   $$
-   \operatorname{LOF}_k(p) = \frac{1}{k} \sum_{o \in N_k(p)} \frac{\operatorname{lrd}_k(o)}{\operatorname{lrd}_k(p)}.
-   $$
+### Local outlier factor
 
-If $p$ lies inside a cluster (dense or sparse), $\operatorname{lrd}(p) \approx \operatorname{lrd}(o)$ and
-$\operatorname{LOF}(p) \approx 1$. If $p$ is an outlier located outside a dense cluster,
-$\operatorname{lrd}(p) \ll \operatorname{lrd}(o)$ and $\operatorname{LOF}(p) \gg 1$.
+The local outlier factor (LOF) compares a point's density with the densities of its neighbours, so a point in a sparse
+cluster scores like a point in a dense one <Cite id="breunig2000" />. With $d_k(\xvec)$ the distance from $\xvec$ to its
+$k$-th nearest neighbour and $N_k(\xvec)$ its $k$ nearest neighbours, the reachability distance, the local reachability
+density and the factor are:
 
-### Isolation Forest (iForest)
-Liu, Ting & Zhou (2008) observed that anomalies are "few and different", making them fundamentally easier to isolate
-than normal observations <Cite id="liu2008" />:
-1. Build an ensemble of $T$ completely randomized binary trees (Isolation Trees). At each step, randomly select an axis
-   $j$ and split value $s \sim \mathcal{U}(\min X_j, \max X_j)$.
-2. Compute the average tree path length $h(\xvec)$ required to isolate observation $\xvec$ into an external leaf.
-3. The anomaly score is normalized by the average path length of an unsuccessful search in a binary search tree of size
-   $n$, $c(n) = 2 \ln(n - 1) + 0.5772 - 2(n - 1)/n$:
-   
-   $$
-   s(\xvec, n) = 2^{-\frac{\mathbb{E}[h(\xvec)]}{c(n)}}.
-   $$
+$$
+\begin{aligned}
+\operatorname{reach}_k(\xvec, \ovec) &= \max\left(d_k(\ovec), \norm{\xvec - \ovec}\right), \\
+\operatorname{lrd}_k(\xvec) &= \left(\frac{1}{k} \sum_{\ovec \in N_k(\xvec)} \operatorname{reach}_k(\xvec, \ovec)\right)^{-1}, \\
+\operatorname{LOF}_k(\xvec) &= \frac{1}{k} \sum_{\ovec \in N_k(\xvec)} \frac{\operatorname{lrd}_k(\ovec)}{\operatorname{lrd}_k(\xvec)}.
+\end{aligned}
+$$
 
-Outliers separate near the root ($h \ll c(n)$, $s \to 1$); inliers require deep partitioning ($h \gg c(n)$, $s \to 0$).
+A point inside a cluster of any density has $\operatorname{LOF}_k \approx 1$. A point outside a cluster has a lower
+density than its neighbours and $\operatorname{LOF}_k \gg 1$. <NoteLink to="local-outlier-factor">Local outlier
+factor</NoteLink> works through the definitions on a small example.
 
-<OutlierDetectionExplorer />
+### Isolation forest
+
+An isolation forest scores a point by how quickly random cuts separate it from the rest, since anomalies are few and
+far from the bulk <Cite id="liu2008" />. Each of $T$ trees is grown on a random subsample of $\psi$ rows by choosing a
+feature at random and a cut uniformly between that feature's minimum and maximum in the node, until each row sits alone.
+With $\mathbb{E}[h(\xvec)]$ the mean depth at which $\xvec$ is isolated over the trees and
+$c(\psi) = 2H(\psi - 1) - 2(\psi - 1)/\psi$ the mean depth of an unsuccessful search in a binary search tree of $\psi$
+keys ($H(i) \approx \ln i + 0.5772$ the harmonic number), the score is:
+
+$$
+s(\xvec) = 2^{-\mathbb{E}[h(\xvec)] / c(\psi)}.
+$$
+
+A point isolated near the root has $\mathbb{E}[h] \ll c(\psi)$ and a score near 1. A typical point has
+$\mathbb{E}[h] \approx c(\psi)$ and a score near 0.5. <NoteLink to="isolation-forest">Isolation forest</NoteLink> covers
+the trees, the extended variant with oblique cuts and the choice of $\psi$.
 
 ## Masking and swamping
 
-When multiple anomalies contaminate a dataset, classical estimators suffer from two severe interaction pathologies:
+A single gross error is easy for every method above. Several outliers interact with the estimates that score them, and
+produce two failures:
 
-### Masking (False Negatives)
-**Masking** occurs when the presence of multiple outliers hides their own anomalous nature. For example, if a cluster of
-8 extreme observations shares a similar off-manifold location, they pull the sample mean $\bar{\xvec}$ toward themselves
-and inflate the covariance matrix $\hat{\Sigmamat}$. Under standard Mahalanobis distance or classical $z$-scores, their
-standardized distances shrink below the detection threshold, rendering them invisible.
+- **Masking:** outliers make themselves look normal. They pull the estimated centre towards them, inflate the estimated
+  spread, or serve as each other's neighbours, so their scores fall below the threshold.
+- **Swamping:** outliers make inliers look anomalous. A shifted centre and a rotated ellipse push clean points on the
+  far side over the threshold.
 
-### Swamping (False Positives)
-**Swamping** occurs when outliers distort the estimated location and scale so severely that uncorrupted, clean inliers
-appear anomalous. When the sample mean shifts away from the true population center and the covariance axes rotate,
-inlying points in low-density peripheral clusters receive spuriously large distance scores, triggering false alarms.
+### How large a cluster masks itself
 
-High-breakdown estimators (such as FastMCD, LOF, and Isolation Forest) resist both masking and swamping by preventing
-corrupted points from dominating the reference baseline.
+The Mahalanobis distance with sample estimates has a limit that follows from the variance of a mixture. Take $N$ values
+in one dimension: a fraction $1 - \epsilon$ of inliers with mean 0 and variance $\sigma^2$, and a fraction $\epsilon$ of
+outliers all at the value $a$. The sample mean is $\epsilon a$. The variance is the inliers' variance plus the variance
+between the two groups:
+
+$$
+\hat{\sigma}^2 = (1 - \epsilon)\sigma^2 + \epsilon(1 - \epsilon)a^2.
+$$
+
+The squared $z$-score of the outliers is their squared distance from the mean, $(1 - \epsilon)^2 a^2$, divided by this
+variance:
+
+$$
+\begin{aligned}
+z_a^2 &= \frac{(1 - \epsilon)^2 a^2}{(1 - \epsilon)\sigma^2 + \epsilon(1 - \epsilon)a^2} \\
+&= \frac{(1 - \epsilon) a^2}{\sigma^2 + \epsilon a^2} < \frac{1 - \epsilon}{\epsilon}.
+\end{aligned}
+$$
+
+The bound holds for every $a$, and $z_a^2$ approaches it as $a \to \infty$. Moving the outliers further away never
+raises their score above $(1 - \epsilon)/\epsilon$. The same bound holds for $D^2$ in any dimension (derivation below).
+A cut-off $\tau$ on $D^2$ therefore misses the whole cluster once $(1 - \epsilon)/\epsilon \le \tau$, that is once
+$\epsilon \ge 1/(1 + \tau)$. For $\tau = 7.38$ the limit is $\epsilon \ge 0.119$: a cluster holding 12% of the data is
+invisible to the classical 97.5% test however far away it sits.
+
+<Derivation title="The bound in D dimensions">
+Let the inliers have mean $\mathbf{0}$ and covariance $\Sigmamat_0$, and put the fraction $\epsilon$ of outliers at
+$a\uvec$ with $\norm{\uvec} = 1$. The pooled mean is $\epsilon a \uvec$ and the pooled covariance is
+$\Sigmamat = (1 - \epsilon)\Sigmamat_0 + \epsilon(1 - \epsilon)a^2 \uvec\uvec\transpose$, the within-group part plus the
+between-group part. The outliers sit at $(1 - \epsilon)a\uvec$ from the mean. Write $\Amat = (1 - \epsilon)\Sigmamat_0$,
+$b = \uvec\transpose \Amat^{-1} \uvec$ and $c = \epsilon(1 - \epsilon)a^2$. The Sherman-Morrison formula gives
+$\uvec\transpose(\Amat + c\,\uvec\uvec\transpose)^{-1}\uvec = b/(1 + cb)$, so
+
+$$
+\begin{aligned}
+D^2 &= (1 - \epsilon)^2 a^2 \frac{b}{1 + \epsilon(1 - \epsilon)a^2 b} \\
+&< \frac{(1 - \epsilon)^2 a^2 b}{\epsilon(1 - \epsilon)a^2 b} = \frac{1 - \epsilon}{\epsilon}.
+\end{aligned}
+$$
+
+The bound does not depend on $D$, $\Sigmamat_0$ or the direction $\uvec$.
+</Derivation>
+
+### Worked example
+
+The figure below holds $N = 96$ points in the plane: a dense cluster of 50 inliers at $(-1.2, -0.8)$ with standard
+deviation 0.4, a sparse cluster of 30 inliers at $(1.2, 1.0)$ with standard deviation 0.6, one isolated outlier at
+$(-2.5, 2.5)$ and a tight cluster of 15 outliers at $(3.2, -2.5)$ with standard deviation 0.15.
+
+1. **Contamination.** The 15 clustered outliers are a fraction $\epsilon = 15/96 = 0.156$ of the data. The bound gives
+   $(1 - \epsilon)/\epsilon = 81/15 = 5.4$, below the cut-off 7.38, so the classical test cannot flag the cluster.
+2. **Classical estimates.** The 80 inliers alone have mean $(-0.34, -0.11)$, variances 1.69 and 0.83 and covariance
+   $+0.87$. All 96 points have mean $(0.20, -0.46)$, variances 3.18 and 1.53 and covariance $-0.48$. The outliers have
+   doubled the first variance and flipped the sign of the correlation.
+3. **Classical scores.** The 15 cluster points get $D^2$ between 4.08 and 5.45, close to the limit 5.4. The isolated
+   outlier gets 6.76. No point exceeds 7.38, so the test flags nothing: all 16 outliers are masked.
+4. **Robust scores.** MCD with $h = 0.75N = 72$ keeps every outlier out of its subset. Its reweighted centre is
+   $(-0.35, -0.15)$ with variances 1.88 and 0.84 and covariance $+0.95$, close to the inliers' own estimates. The
+   cluster points get $D^2$ between 49 and 63 and the isolated outlier 40.8. The test flags all 16 outliers and one
+   inlier at the edge of the sparse cluster.
+5. **Neighbour scores.** With $k = 5$, each clustered outlier's neighbours are other clustered outliers. Their mean
+   5-NN distance is 0.145, half the inliers' median of 0.287, so the score ranks them as the most normal points in the
+   data. Flagging the top 17% of scores catches the isolated outlier and 16 inliers, 12 of them in the sparse cluster.
+   With $k = 25$, more than the cluster's size, each neighbourhood reaches the inliers and the same rule flags all 16
+   outliers and one inlier.
+
+<OutlierDetectionExplorer />
+
+### What each family does about it
+
+Each family has one setting that decides whether a cluster of outliers can mask itself:
+
+- **Location and scale estimators:** a high-breakdown estimator (median and MAD, MCD) ignores a contaminated fraction
+  up to its breakdown point. For MCD that fraction is $1 - h/N$. A support fraction $h/N$ that is too large lets the
+  cluster into the subset: with 20 clustered outliers (21% of the data) and $h/N = 0.9$, MCD flags none of them. A
+  support fraction near 0.5 on data with two inlier clusters fits the dense cluster alone and swamps the sparse one
+  (28 false alarms in the figure at $h/N = 0.55$).
+- **Neighbour scores:** $k$ must exceed the size of the largest outlier cluster. A larger $k$ also blurs small
+  clusters of genuine inliers, so $k$ trades masking against swamping.
+- **Isolation forest:** small subsamples thin out an outlier cluster so that it no longer forms a dense region of
+  its own <Cite id="liu2008" />. In the figure, trees grown on all 96 rows flag 8 of the 16 outliers and trees grown on
+  subsamples of $\psi = 16$ flag 16.
+
+LOF changes the notion of anomaly from "far" to "less dense than its neighbours" and reduces swamping of sparse inlier
+clusters. It has the same masking condition as the neighbour distance: a cluster larger than $k$ is a dense region with
+$\operatorname{LOF} \approx 1$.
 
 ## Outliers as errors versus signal
 
-The strategic purpose of outlier detection dictates how flagged points must be handled:
+The purpose of the detection decides what happens to flagged points:
 
-- **Data cleaning objective:** When the goal is fitting a supervised regression model, flagged outliers are inspected to
-  remove gross measurement errors and prevent leverage distortions.
-- **Discovery objective:** In cybersecurity, financial fraud detection, and rare disease diagnostics, the outliers **are
-  the target phenomenon**. Filtering them out destroys the primary value of the dataset.
+- **Data cleaning:** before fitting a supervised model, flagged points are inspected, gross errors are corrected or
+  removed, and genuine extremes are kept or handled with robust losses.
+- **Discovery:** in fraud detection, intrusion detection and rare-disease screening, the outliers are the target.
+  Removing them removes the signal the data was collected for.
 
-In practice, high-performing production pipelines treat unsupervised anomaly scores as continuous risk features rather
-than performing irreversible thresholding and dropping rows.
+A continuous anomaly score kept as a feature preserves more information than a hard threshold followed by deleting
+rows. Deletion also changes the training distribution in a way the deployed model never sees.
 
 ## Pitfalls
 
-- **The curse of dimensionality in distance methods:** In high-dimensional spaces ($D > 50$), distance concentration
-  causes the ratio $(d_{\max} - d_{\min})/d_{\min} \to 0$. All pairwise Euclidean distances become equidistant,
-  rendering raw $k$-NN and LOF scores uninformative unless preceded by dimensionality reduction.
-- **Assuming uniform cluster density:** Applying a global distance threshold across a dataset with multi-density
-  clusters swamps all points in sparse clusters while missing subtle anomalies buried inside dense clusters. Local
-  density estimators (LOF) must be preferred.
-- **Using non-robust detectors to clean training data:** Using empirical 3-sigma rules or standard Mahalanobis distance
-  to filter outliers creates severe masking, leaving clustered anomalies untouched while discarding clean tail points.
+- **Distance concentration.** As the number of independent features grows, the ratio of the largest to the smallest
+  pairwise distance tends to 1 <Cite id="beyer1999" />. Raw neighbour distances and LOF then stop separating points.
+  Reducing the dimension first or scoring in subspaces restores contrast.
+- **A global threshold over clusters of different density.** A single cut-off on distance flags the edge of sparse
+  clusters and misses anomalies near dense ones. LOF, or a separate model per cluster, compares like with like.
+- **Cleaning training data with non-robust detectors.** A $3\sigma$ rule or a classical Mahalanobis test applied to
+  contaminated data masks clustered errors and flags clean tail points, so the cleaning removes the wrong rows.
+- **One fixed contamination rate.** Flagging a fixed top fraction always flags that many points, whether or not the data
+  contain outliers. The fraction should come from the data source or from inspection, not from a default.

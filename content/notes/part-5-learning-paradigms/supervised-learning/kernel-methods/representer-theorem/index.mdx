@@ -2,14 +2,24 @@
 title: Representer theorem
 kind: concept
 summary: The representer theorem states that any minimiser of a loss on the training values plus a strictly increasing function of the RKHS norm $\norm{f}_{\Hcal}$ has the form $f = \sum_{i=1}^{N}\alpha_i k(\xvec_i, \cdot)$. Learning over an infinite-dimensional function space reduces to $N$ coefficients.
-tags: [kernels, regularisation, functional-analysis, learning-theory]
+tags: [kernels, regularisation, functional-analysis, learning-theory, worked-example]
 aliases: [generalised representer theorem, semiparametric representer theorem, Kimeldorf–Wahba theorem]
 requires: [reproducing-kernel-hilbert-space]
-related: [kernel-ridge-regression, kernel-support-vector-machine, gaussian-process]
+related:
+  [
+    kernel-ridge-regression,
+    kernel-support-vector-machine,
+    gaussian-process,
+    smoothing-splines,
+    kernel-approximation,
+    kernels-for-structured-data,
+  ]
 references: [kimeldorf1971, scholkopf2001, scholkopf2002, hofmann2008]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-11
 ---
+
+import { OrthogonalComponent } from './OrthogonalComponent'
 
 <Definition>
 Let $\Hcal$ be a <Gloss name="rkhs">reproducing kernel Hilbert space</Gloss> with kernel $k$ on an input set $\Xcal$,
@@ -110,6 +120,75 @@ f = \sum_{i=1}^{N}\alpha_i k(\xvec_i, \cdot) + \sum_{m=1}^{M}\beta_m\psi_m,
 $$
 
 by the same argument applied to $g$ with $h$ held fixed <Cite id="scholkopf2001" />.
+
+<Derivation title="Proof of the semiparametric version">
+Let $g^\star \in \Hcal$ and $h^\star \in \Span\set{\psi_1, \dots, \psi_M}$ minimise
+
+$$
+J(g + h) = L\paren{g(\xvec_1) + h(\xvec_1), \dots, g(\xvec_N) + h(\xvec_N)} + \Omega\paren{\norm{g}_{\Hcal}}.
+$$
+
+1. **Fix the unpenalised part.** Hold $h = h^\star$ fixed and define a loss on the training values of $g$ alone,
+   $L^\star(v_1, \dots, v_N) = L\paren{v_1 + h^\star(\xvec_1), \dots, v_N + h^\star(\xvec_N)}$.
+2. **The reduced problem has the theorem's form.** The function $g^\star$ minimises
+   $L^\star(g(\xvec_1), \dots, g(\xvec_N)) + \Omega(\norm{g}_{\Hcal})$ over $g \in \Hcal$. Any $g$ with a smaller
+   value would give the pair $(g, h^\star)$ a smaller $J$.
+3. **Apply the theorem.** The loss $L^\star$ depends on $g$ only through its training values and $\Omega$ is strictly
+   increasing, so $g^\star = \sum_i \alpha_i k(\xvec_i, \cdot)$. Adding $h^\star = \sum_m \beta_m \psi_m$ gives the
+   stated form.
+</Derivation>
+
+### Cost
+
+The reduced problem has one coefficient per training point. Kernel ridge regression solves an $N \times N$ linear
+system in $O(N^3)$ time and $O(N^2)$ memory, and each prediction sums $N$ kernel values. The
+<NoteLink to="kernel-approximation">kernel approximation</NoteLink> methods restrict the search to a smaller span, such
+as the representers of $m \ll N$ landmark points, and solve an $m$-dimensional problem instead. The argument never uses
+the structure of $\Xcal$, so the same expansion holds for kernels on strings, trees and graphs
+(<NoteLink to="kernels-for-structured-data">kernels for structured data</NoteLink>).
+
+## Worked example
+
+Take the <NoteLink to="brownian-motion">Brownian motion</NoteLink> kernel $k(x, x') = \min(x, x')$ on $[0, 1]$, whose
+RKHS norm is $\norm{f}_{\Hcal}^2 = \int_0^1 f'(t)^2\, dt$ for functions with $f(0) = 0$
+(<NoteLink to="reproducing-kernel-hilbert-space">reproducing kernel Hilbert space</NoteLink>). Fit two points,
+$(x_1, y_1) = (0.25, 1)$ and $(x_2, y_2) = (0.75, 0.5)$, by regularised least squares with $\lambda = 0.25$:
+
+$$
+J(f) = \sum_{i=1}^{2}\paren{y_i - f(x_i)}^2 + \lambda\norm{f}_{\Hcal}^2.
+$$
+
+1. **Gram matrix.** $\Kmat_{ij} = \min(x_i, x_j)$ gives
+   $\Kmat = \begin{bmatrix} 0.25 & 0.25 \\ 0.25 & 0.75 \end{bmatrix}$.
+2. **Coefficients.** The theorem gives $f = \alpha_1 k(0.25, \cdot) + \alpha_2 k(0.75, \cdot)$, and the reduced
+   objective is minimised by $\alphavec = (\Kmat + \lambda\eye)^{-1}\yvec$. Here
+   $\Kmat + \lambda\eye = \begin{bmatrix} 0.5 & 0.25 \\ 0.25 & 1 \end{bmatrix}$ with determinant $0.4375$, and
+   $\alphavec = \frac{1}{0.4375}(1 \times 1 - 0.25 \times 0.5,\ -0.25 \times 1 + 0.5 \times 0.5) = (2, 0)$.
+3. **The fit.** $f(x) = 2\min(0.25, x)$ rises with slope $2$ to $0.5$ at $x = 0.25$ and is flat after it. Its training
+   values are $(0.5, 0.5)$, so the loss is $0.5^2 + 0^2 = 0.25$. The flat part already passes through the second
+   point, so the second coefficient is zero.
+4. **Norm and objective.** $\norm{f}_{\Hcal}^2 = \alphavec\transpose\Kmat\alphavec = 4 \times 0.25 = 1$, which
+   matches $\int_0^1 f'^2 = 2^2 \times 0.25$. The objective is $J(f) = 0.25 + 0.25 \times 1 = 0.5$.
+
+The proof says that adding a function orthogonal to the span of $k(0.25, \cdot)$ and $k(0.75, \cdot)$ can only make
+things worse. Build one from the representer of a third point, $z = 0.5$, by removing its projection onto that span.
+
+5. **Projection.** The kernel values between $z$ and the training inputs are $k(0.25, 0.5) = 0.25$ and
+   $k(0.75, 0.5) = 0.5$. The coefficients of the projection solve $\Kmat\betavec = (0.25, 0.5)$. With
+   $\Kmat^{-1} = \begin{bmatrix} 6 & -2 \\ -2 & 2 \end{bmatrix}$, $\betavec = (0.5, 0.5)$.
+6. **The orthogonal component.** $h = k(0.5, \cdot) - 0.5\,k(0.25, \cdot) - 0.5\,k(0.75, \cdot)$ is a tent: zero on
+   $[0, 0.25]$, rising with slope $0.5$ to $0.125$ at $x = 0.5$, falling back to zero at $x = 0.75$ and zero after.
+   By the reproducing property, $\inner{h}{k(x_i, \cdot)}_{\Hcal} = h(x_i) = 0$ for both training inputs. Its squared
+   norm is $\int_0^1 h'^2 = 0.25 \times 0.5^2 + 0.25 \times 0.5^2 = 0.125$.
+7. **Adding it.** For any $\epsilon$, $f + \epsilon h$ has the same training values, so the loss stays $0.25$. By
+   Pythagoras, $\norm{f + \epsilon h}_{\Hcal}^2 = 1 + 0.125\,\epsilon^2$, and
+   $J(f + \epsilon h) = 0.5 + 0.03125\,\epsilon^2$, which exceeds $J(f)$ for every $\epsilon \ne 0$. At
+   $\epsilon = 2$ it is $0.625$.
+
+As $\lambda \to 0$ the coefficients tend to $\Kmat^{-1}\yvec = (5, -1)$, the minimum-norm interpolant of the same two
+points. The figure repeats the construction for any points, ridge, kernel and position of $z$.
+
+<OrthogonalComponent />
 
 ## Assumptions
 

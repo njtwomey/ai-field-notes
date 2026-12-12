@@ -6,7 +6,7 @@ tags: [continual-learning, online-learning, deep-learning, non-stationarity, wor
 aliases: [lifelong learning, incremental learning, sequential task learning, catastrophic interference, stability–plasticity dilemma, task-incremental learning, domain-incremental learning, class-incremental learning, catastrophic forgetting]
 requires: [gradient-descent, linear-regression]
 partOf: [online-learning]
-related: [transfer-learning-and-fine-tuning, concept-drift-adaptation, knowledge-distillation, early-stopping, regularisation, lifelong-and-continual-transfer]
+related: [transfer-learning-and-fine-tuning, concept-drift-adaptation, knowledge-distillation, early-stopping, regularisation, lifelong-and-continual-transfer, continual-learning-with-pretrained-models]
 references: [mccloskey1989, french1999, vandeven2019, parisi2019, kirkpatrick2017, lopezpaz2017, rebuffi2017]
 status: draft
 updated: 2026-09-27
@@ -71,6 +71,10 @@ how much they retain for a given ability to learn <Cite id="parisi2019" />. Thre
   <NoteLink to="replay-and-architectural-methods" />, including gradient episodic memory <Cite id="lopezpaz2017" />.
 - **Architecture** gives each task its own parameters, or grows the network, so that new tasks cannot overwrite old
   ones: also in <NoteLink to="replay-and-architectural-methods" />.
+
+A pretrained backbone changes the balance between the three. With its features frozen, forgetting can occur only in
+the few parameters trained per task, and a classifier of class means on the frozen features forgets nothing:
+<NoteLink to="continual-learning-with-pretrained-models" />.
 
 ## Three scenarios
 

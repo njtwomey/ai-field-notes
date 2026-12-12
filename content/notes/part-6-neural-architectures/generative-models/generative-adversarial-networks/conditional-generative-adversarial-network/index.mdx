@@ -1,28 +1,172 @@
 ---
 title: 'Conditional GANs'
 kind: technique
-summary: 'A conditional GAN feeds a label or other input $\yvec$ to both generator and discriminator, so the game matches $p(\xvec \mid \yvec)$. The condition enters by concatenation, through a projection discriminator, or through an auxiliary classifier (AC-GAN).'
-tags: [generative-models, adversarial-training, conditional-generation]
-aliases: ['conditional GAN', 'cGAN', 'projection discriminator', 'AC-GAN', 'auxiliary classifier GAN']
+summary: 'A conditional GAN feeds a label or other input $\yvec$ to both generator and discriminator, so the game matches $p(\xvec \mid \yvec)$. The condition enters the discriminator by concatenation, through a projection onto a class embedding, or through an auxiliary classifier (AC-GAN).'
+tags: [generative-models, adversarial-training, conditional-generation, worked-example]
+aliases: ['conditional GAN', 'cGAN', 'class-conditional GAN', 'projection discriminator', 'AC-GAN', 'auxiliary classifier GAN']
 requires: [generative-adversarial-network]
-related: [conditional-variational-autoencoder, diffusion-conditioning-and-control]
-references: []
-status: stub
-updated: 2026-10-17
+related: [conditional-variational-autoencoder, diffusion-conditioning-and-control, adversarial-image-to-image-translation, stabilising-generative-adversarial-network-training, diffusion-distillation]
+references: [mirza2014, odena2017acgan, miyato2018projection, gong2019tacgan, brock2019, kang2023gigagan, sauer2023add, goodfellow2014]
+status: draft
+updated: 2026-12-05
 ---
 
+import { ConditionalRing } from './ConditionalRing'
+
 <Definition>
-To be written.
+A **conditional generative adversarial network** (conditional GAN, cGAN) learns a conditional distribution
+$p_{\text{data}}(\xvec \mid \yvec)$ <Cite id="mirza2014" />. The generator $G_{\thetavec}(\zvec, \yvec)$ maps noise
+$\zvec$ and a condition $\yvec$ (a class label, a text embedding, an image) to a sample. The discriminator
+$D_{\phivec}(\xvec, \yvec)$ judges whether $\xvec$ is a real sample for the condition $\yvec$. The two play the GAN game
+with every expectation taken jointly over conditions and samples:
+
+$$
+\min_{G} \max_{D}\ \expect_{(\xvec, \yvec) \sim p_{\text{data}}}\brack{\log D(\xvec, \yvec)} +
+\expect_{\yvec \sim p(\yvec),\, \zvec \sim p(\zvec)}\brack{\log\paren{1 - D(G(\zvec, \yvec), \yvec)}}.
+$$
 </Definition>
 
 ## Problem
 
+An unconditional <NoteLink to="generative-adversarial-network">GAN</NoteLink> samples from the whole data
+distribution. A user who wants a digit 7, a dog, or a photo matching a sketch cannot ask for it. Conditioning only the
+generator does not help: a discriminator that never sees $\yvec$ judges a real 3 generated for the label 7 as realistic,
+so the generator has no reason to obey the label. Both networks need the condition.
+
+Conditioning keeps the adversarial game of the GAN and changes what is matched. The pair of networks now matches one
+distribution per condition. The same idea runs through the rest of the chapter:
+<NoteLink to="adversarial-image-to-image-translation">image-to-image translation</NoteLink> conditions on a whole image,
+and text-to-image GANs condition on a sentence embedding.
+
 ## Mechanism
+
+### What the game matches
+
+Fix the generator. The value is an expectation over $\yvec$ of the unconditional value for each $\yvec$, and the
+discriminator can choose its output separately for every pair $(\xvec, \yvec)$. The argument of the unconditional
+GAN applies at each $\yvec$. The optimal discriminator is
+
+$$
+D^\star(\xvec, \yvec) = \frac{p_{\text{data}}(\xvec \mid \yvec)}{p_{\text{data}}(\xvec \mid \yvec) + p_g(\xvec \mid \yvec)},
+$$
+
+where $p_g(\cdot \mid \yvec)$ is the distribution of $G(\zvec, \yvec)$. Substituting it gives
+
+$$
+V(D^\star, G) = 2\, \expect_{\yvec \sim p(\yvec)}\brack{\mathrm{JS}\paren{p_{\text{data}}(\cdot \mid \yvec),\, p_g(\cdot \mid \yvec)}}
+- \log 4.
+$$
+
+The minimum $-\log 4$ requires the <Gloss name="js">Jensen–Shannon divergence</Gloss> to vanish for almost every
+$\yvec$, so the generator matches every conditional distribution. The labels fed to the generator during training are
+drawn from the data's label distribution $p(\yvec)$.
+
+### Where the condition enters the generator
+
+The generator concatenates an embedding of $\yvec$ to the noise $\zvec$, or uses it to set the gains and biases of its
+normalisation layers (conditional <NoteLink to="batch-normalisation">batch normalisation</NoteLink>, as in BigGAN
+<Cite id="brock2019" />). The second form lets the condition act at every layer instead of only at the input.
+
+### Where the condition enters the discriminator
+
+Write the discriminator as a feature extractor $\varphivec(\xvec) \in \reals^h$ followed by a head that
+returns a logit $f(\xvec, \yvec)$, with $D = \sigma(f)$.
+
+**Concatenation.** The one-hot label, or an embedding of it, is appended to the input or to a
+<NoteLink to="multilayer-perceptron">hidden layer</NoteLink> <Cite id="mirza2014" />. With a one-hot label $\evec_y$
+concatenated to the input of a linear first layer, the pre-activation is
+$\Wmat_x\xvec + \Wmat_y\evec_y = \Wmat_x\xvec + \wvec_{y}$, where $\wvec_y$ is column $y$ of $\Wmat_y$. Concatenation
+adds a learned bias per class to the first layer.
+
+**Projection.** Miyato and Koyama derive the form of the logit from the optimal discriminator
+<Cite id="miyato2018projection" />. The optimal logit is the log density ratio. Split it with Bayes' rule, using that
+both sides share the label distribution $p(\yvec)$:
+
+$$
+f^\star(\xvec, y) = \log\frac{p_{\text{data}}(\xvec \mid y)}{p_g(\xvec \mid y)}
+= \log\frac{p_{\text{data}}(y \mid \xvec)}{p_g(y \mid \xvec)} + \log\frac{p_{\text{data}}(\xvec)}{p_g(\xvec)}.
+$$
+
+Model each class posterior as a softmax of a linear function of the features,
+$p(y \mid \xvec) \propto \exp\paren{\vvec_y\transpose \varphivec(\xvec)}$. The first term becomes
+$(\vvec^{\text{data}}_y - \vvec^{g}_y)\transpose\varphivec(\xvec)$ plus a term that does not depend on $y$, and the
+second term is a function of $\xvec$ alone. The logit therefore has the form
+
+$$
+f(\xvec, y) = \evec_y\transpose\varphivec(\xvec) + \psi\paren{\varphivec(\xvec)},
+$$
+
+with a learned class embedding $\evec_y \in \reals^h$ and an unconditional head $\psi$. The label enters through
+an inner product with the features instead of as an extra input. BigGAN uses a projection discriminator
+<Cite id="brock2019" />.
+
+**Auxiliary classifier (AC-GAN).** The discriminator sees only $\xvec$ and has two heads: the real-or-fake logit and a
+$K$-way classifier over the labels <Cite id="odena2017acgan" />. The discriminator minimises its GAN loss plus the
+cross-entropy of the classifier on real and on generated samples. The generator minimises its GAN loss plus the
+cross-entropy of the classifier on its samples with the labels it was asked for. The generator is rewarded for samples
+the classifier finds easy to label.
+
+<ConditionalRing />
 
 ## Worked example
 
+Take three classes and points $\xvec \in \reals^2$.
+
+**Concatenation.** The real pair $(\xvec, y) = ((1.0, 1.7), 2)$ enters the discriminator as the vector
+$(1.0, 1.7, 0, 0, 1)$ of length $2 + 3 = 5$. Let the first layer have two units, with
+
+$$
+\Wmat_x = \begin{pmatrix} 0.5 & -0.2 \\ 0.1 & 0.4 \end{pmatrix}, \qquad
+\Wmat_y = \begin{pmatrix} 1.0 & -1.0 & 0.3 \\ 0.2 & 0.0 & -0.5 \end{pmatrix}.
+$$
+
+1. The point contributes $\Wmat_x\xvec = (0.5 - 0.34,\ 0.1 + 0.68) = (0.16, 0.78)$.
+2. The one-hot label selects the third column of $\Wmat_y$, $(0.3, -0.5)$.
+3. The pre-activation is $(0.46, 0.28)$. The same point with label 0 would get $(1.16, 0.98)$: the label shifts the
+   first layer's input by a class-specific bias.
+
+**Projection.** Let the features of a point be $\varphivec(\xvec) = (0.8, -0.3)$, the unconditional head
+$\psi(\varphivec) = (1, 2) \cdot \varphivec = 0.2$, and the class embeddings
+$\evec_0 = (1, 0)$, $\evec_1 = (0, 1)$, $\evec_2 = (-1, -1)$.
+
+1. For $y = 0$: $f = 0.2 + 0.8 = 1.0$ and $D = \sigma(1.0) = 0.73$.
+2. For $y = 1$: $f = 0.2 - 0.3 = -0.1$ and $D = 0.48$.
+3. For $y = 2$: $f = 0.2 + (-0.8 + 0.3) = -0.3$ and $D = 0.43$.
+
+The unconditional head says the point looks mildly real. The projection term says it looks like class 0 and not like
+class 2. A generator asked for class 2 that produces this point is penalised, and the same point generated for class 0
+is rewarded.
+
 ## Cost
+
+- Conditioning adds an embedding table of size $K \times h$ to each network, negligible beside the
+  <NoteLink to="convolutional-layer">convolutional layers</NoteLink>.
+- AC-GAN adds a $K$-way classifier head and two cross-entropy terms per step.
+- Every training batch needs labels for its real samples. Generated samples take labels drawn from $p(\yvec)$.
 
 ## Trade-offs
 
+- **Concatenation** is simple and works for any condition that can be embedded. A label given only at the input can be
+  ignored by later layers, so the discriminator may learn a weak conditional signal.
+- **Projection** follows from the form of the optimal logit, keeps the conditional term at the last layer and was the
+  standard choice for class-conditional <Gloss name="imagenet" /> models such as BigGAN.
+- **AC-GAN** produces samples that a classifier labels easily, at the cost of diversity within each class. The
+  classifier term pushes generated samples away from regions where classes overlap, and the diversity falls as the
+  number of classes grows <Cite id="gong2019tacgan" />.
+- **Text and other rich conditions.** Text-to-image GANs embed the text with a pretrained encoder, feed it to the
+  generator through cross-attention, and condition the discriminator on the same embedding. GigaGAN scales this design
+  to a billion parameters <Cite id="kang2023gigagan" />.
+
+<NoteLink to="diffusion-models">Diffusion models</NoteLink> replaced conditional GANs as the default for class- and
+text-conditional image generation from about 2022. Conditional discriminators remain in use as a training signal:
+<NoteLink to="diffusion-distillation">adversarial diffusion distillation</NoteLink> trains a one- to four-step student
+of a diffusion model with a discriminator conditioned on the prompt <Cite id="sauer2023add" />.
+
 ## Pitfalls
+
+- **Mode collapse within a class.** Conditioning splits the data by label but does not prevent collapse inside a
+  class. In the figure a label with two modes often reaches only one of them.
+- **An ignored label.** A generator that ignores $\yvec$ can still fool a discriminator that ignores it too. Check that
+  samples change with the label, for example with the accuracy of a separate classifier on generated samples.
+- **<NoteLink to="class-imbalance">Class imbalance</NoteLink>.** Rare classes receive few real examples, and their
+  conditional distributions are learned poorly or collapse.

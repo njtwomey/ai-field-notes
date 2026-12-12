@@ -2,25 +2,151 @@
 title: 'Generalised policy iteration'
 kind: concept
 summary: 'Generalised policy iteration interleaves policy evaluation and greedy improvement at any granularity, from full sweeps to one sample. Policy and value iteration, Monte Carlo control, SARSA and actor-critic are instances; the only joint fixed point is an optimal policy.'
-tags: [reinforcement-learning, markov-decision-processes, dynamic-programming]
-aliases: ['GPI']
+tags: [reinforcement-learning, markov-decision-processes, dynamic-programming, planning, worked-example]
+aliases: ['GPI', 'optimistic policy iteration']
 requires: [policy-iteration, value-iteration]
-related: [actor-critic, sarsa, monte-carlo-prediction-and-control]
-references: []
-status: stub
-updated: 2026-10-17
+related: [actor-critic, sarsa, monte-carlo-prediction-and-control, q-learning]
+references: [sutton2018, puterman1978, bertsekas2017]
+status: draft
+updated: 2026-12-05
 ---
 
+import { GpiStepper } from './GpiStepper'
+
 <Definition>
-To be written.
+**Generalised policy iteration** (GPI) is the scheme in which two processes act on a value estimate $V$ and a policy
+$\pi$ of a <NoteLink to="markov-decision-process">Markov decision process</NoteLink>. **Policy evaluation** moves $V$
+towards $v_\pi$, the value of the current policy. **Policy improvement** makes $\pi$ greedy, or closer to greedy, with
+respect to $V$. Either process may run to completion or only in part: an exact solve, a few sweeps over the states, one
+state, or one sampled transition. When neither process changes anything, $V = v_\pi$ and $\pi$ is greedy with respect to
+$v_\pi$, which makes $\pi$ optimal <Cite id="sutton2018" />.
 </Definition>
 
 ## Intuition
 
+Evaluation and improvement pull against each other. Evaluation makes $V$ the value of $\pi$. Improvement then changes
+$\pi$, and $V$ is no longer its value. Each pull still helps the other: a more accurate $V$ makes the next greedy policy
+better, and a better policy gives evaluation a better target. The two pulls agree at one point only, a
+<Gloss name="value-function">value function</Gloss> that is the value of a policy greedy with respect to it.
+
+<NoteLink to="policy-iteration">Policy iteration</NoteLink> and <NoteLink to="value-iteration">value
+iteration</NoteLink> are the two extremes. Policy iteration evaluates each policy exactly before it improves it. Value
+iteration improves after a single sweep of evaluation. Every setting between them also converges. So do the sampled
+versions that <Gloss name="rl">reinforcement learning</Gloss> uses, in which evaluation sees one transition at a time.
+
+<GpiStepper />
+
+The error curve of the figure shows the trade-off. Evaluation alone moves $V$ towards $v_\pi$, so with a large $m$ the
+error $\norm{V - v_*}_\infty$ levels off near $\norm{v_\pi - v_*}_\infty$ until the next improvement. Value iteration
+does not level off, because every sweep also improves. With $m$ between 2 and 10 the policy on the default grid is
+optimal after 4 to 11 improvements, and the remaining sweeps only refine $V$.
+
 ## Details
+
+**Modified policy iteration.** The planning form of GPI fixes the evaluation per improvement at $m$ sweeps
+<Cite id="puterman1978" />. From a value estimate $V_k$, one round does two things.
+
+1. **Improve.** Make $\pi_{k+1}$ greedy with respect to $V_k$, keeping the current action wherever it is among the best.
+2. **Evaluate.** Apply the Bellman expectation operator $T_{\pi_{k+1}}$ of the new policy $m$ times:
+   $V_{k+1} = T_{\pi_{k+1}}^m V_k$.
+
+The first sweep after a greedy improvement equals the optimality backup, $T_{\pi_{k+1}}V_k = TV_k$, so $m = 1$ is value
+iteration. As $m \to \infty$ the sweeps converge to $v_{\pi_{k+1}}$, and the method becomes policy iteration. Partial
+evaluation followed by improvement is also called optimistic policy iteration, because each improvement trusts a value
+estimate that has not converged. Puterman and Shin proved that the values converge to $v_*$ for every $m$ when the start
+satisfies $TV_0 \ge V_0$ in every state <Cite id="puterman1978" />. $V_0 = 0$ satisfies it when every state has an
+action with non-negative reward.
+
+**Why evaluation sweeps pay.** An improvement computes $q(s, a) = r(s, a) + \gamma\sum_{s'}p(s' \mid s, a)\,V(s')$ for
+every action, which is $\abs{\Acal}$ backups per state. An evaluation sweep of a fixed deterministic policy needs one
+backup per state. Extra evaluation sweeps therefore move value through the state space at $1/\abs{\Acal}$ of the cost of
+extra value-iteration sweeps. Too many of them waste work on a policy that the next improvement will change. The grid of
+the figure has four actions. With the default settings, value iteration ($m = 1$) reaches a stable policy and a change
+below $10^{-6}$ per sweep after 30 sweeps, or 120 backups per state. With $m = 5$ it takes 7 improvements and 35 sweeps,
+and the first sweep after each improvement comes with it: $7 \cdot 4 + 28 = 56$ backups per state. With $m = 20$ it
+takes 5 improvements and 100 sweeps, or 115 backups per state.
+
+**Asynchronous and sampled forms.** GPI does not need sweeps. Asynchronous value iteration updates one state at a time,
+in any order, and still converges if every state keeps being updated <Cite id="bertsekas2017" />. Reinforcement-learning
+methods estimate the evaluation step from experience and keep the improvement step:
+
+| method | evaluation | improvement |
+| --- | --- | --- |
+| Monte Carlo control | average the returns of each episode into $Q$ | $\epsilon$-greedy in $Q$ after each episode |
+| SARSA | one temporal-difference step on $Q$ per transition | $\epsilon$-greedy in the updated $Q$ at the next step |
+| Q-learning | one step of $Q(s, a)$ towards $r + \gamma\max_{a'}Q(s', a')$ | greedy in $Q$, inside the target |
+| actor-critic | a critic learns $v_\pi$ or $q_\pi$ by temporal differences | a policy-gradient step on the actor |
+
+The notes on <NoteLink to="monte-carlo-prediction-and-control">Monte Carlo control</NoteLink>,
+<NoteLink to="sarsa">SARSA</NoteLink>, <NoteLink to="q-learning">Q-learning</NoteLink> and
+<NoteLink to="actor-critic">actor-critic</NoteLink> methods give each one in full. Sampled evaluation is noisy, and the
+improvement acts on the noisy estimate. Their convergence therefore needs conditions on step sizes and exploration that
+the exact case does not.
+
+**Why the joint fixed point is optimal.** Suppose evaluation leaves $V$ unchanged, so $V = v_\pi$. Suppose improvement
+leaves $\pi$ unchanged, so $\pi(s)$ maximises $r(s, a) + \gamma\sum_{s'}p(s' \mid s, a)\,v_\pi(s')$ in every state $s$.
+Then
+
+$$
+\begin{aligned}
+v_\pi(s) &= r(s, \pi(s)) + \gamma\sum_{s'}p(s' \mid s, \pi(s))\,v_\pi(s') \\
+&= \max_a\brack{r(s, a) + \gamma\sum_{s'}p(s' \mid s, a)\,v_\pi(s')}.
+\end{aligned}
+$$
+
+The first line is the <NoteLink to="bellman-equations">Bellman expectation equation</NoteLink> of the deterministic
+policy $\pi$, and the second holds because $\pi$ is greedy. So $v_\pi$ solves the Bellman optimality equation. Its only
+solution is $v_*$, and $\pi$ is optimal. The argument does not use the order or the size of the steps, so any
+interleaving that reaches a joint fixed point has found an optimal policy.
 
 ## Worked example
 
+Take the machine MDP of the <NoteLink to="markov-decision-process">MDP</NoteLink> note with $\gamma = 0.9$. Running a
+good machine pays 2 and keeps it good with probability 0.8, else it wears. Running a worn machine pays 1 and keeps it
+worn. A repair costs 1 and makes the machine good. Run modified policy iteration with $m = 2$ from $V_0 = 0$, and write
+values as (good, worn).
+
+**When repair wins.** In the worn state a repair is worth $-1 + 0.9\,V(\text{good})$ and running is worth
+$1 + 0.9\,V(\text{worn})$. Repair is greedy when $V(\text{good}) - V(\text{worn}) > 2/0.9 = 2.22$. In the good state
+running stays greedy while the same gap is below 16.7, which holds throughout this example.
+
+**Round 1.** With $V_0 = (0, 0)$ the action values are the rewards, so $\pi_1$ is "always run". Two sweeps of its
+expectation backup give
+
+- $V(\text{good}) = 2 + 0.9\,(0.8 \cdot 0 + 0.2 \cdot 0) = 2$ and $V(\text{worn}) = 1 + 0.9 \cdot 0 = 1$,
+- $V(\text{good}) = 2 + 0.9\,(0.8 \cdot 2 + 0.2 \cdot 1) = 3.62$ and $V(\text{worn}) = 1 + 0.9 \cdot 1 = 1.9$.
+
+**Round 2.** The gap is $3.62 - 1.9 = 1.72$, below 2.22, so $\pi_2 = \pi_1$. Two more sweeps give $(4.95, 2.71)$ and
+then $(6.05, 3.44)$.
+
+**Round 3.** The gap is $6.05 - 3.44 = 2.61$, above 2.22, so the improvement switches the worn state to repair. The
+policy $\pi_3$, "run when good, repair when worn", is the optimal policy found by the policy iteration note, here after
+4 sweeps. The values are still far from $v_* = (15.42, 12.88)$. The remaining sweeps shrink the error by a factor of
+about 0.9 each, and it falls below 0.01 after 69 sweeps in all.
+
+**Other values of $m$.** Value iteration ($m = 1$) switches to the optimal policy after 3 sweeps, and $m = 5$ after 5
+sweeps. With $m = 50$ the first 50 sweeps evaluate "always run" almost exactly, to $(13.57, 10.00)$, before the first
+switch. The error then falls below 0.01 only after 101 sweeps, against 69 to 71 sweeps for every $m$ from 1 to 10.
+
 ## Assumptions
 
+- **A model for exact improvement.** Greedy improvement with respect to $V$ needs $p$ and $r$. Improvement with respect
+  to action values $Q$ needs neither, which is why learning methods evaluate $Q$.
+- **A finite discounted MDP.** The convergence results for modified policy iteration assume finite $\Scal$ and $\Acal$
+  and $\gamma < 1$.
+- **No state left behind.** Asynchronous forms converge only if every state keeps being updated. Sampled forms need
+  exploration for the same reason.
+
 ## Pitfalls
+
+- **Ties.** An improvement that switches between equally good actions can keep changing the policy without changing its
+  value, so a test for a stable policy never passes. Keep the current action when it is among the best.
+- **Stopping on a stable policy.** With a small $m$ the policy can stop changing long before $V$ is accurate. In the
+  worked example the policy is final after 4 sweeps, when $V(\text{good})$ is 6.05 against 15.42. Evaluate the final
+  policy exactly, or keep sweeping, before reporting its values.
+- **Too much evaluation early.** With a large $m$ the first sweeps evaluate a poor initial policy accurately, and the
+  next improvement discards that work.
+- **Approximate values.** With function approximation, evaluation is no longer exact and the
+  <NoteLink to="policy-iteration">policy improvement theorem</NoteLink> no longer applies. A greedy step can then make
+  the policy worse, and the policy can cycle instead of settling. The
+  <NoteLink to="function-approximation-and-the-deadly-triad" /> note covers the failure modes.

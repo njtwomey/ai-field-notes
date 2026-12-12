@@ -1,26 +1,107 @@
 ---
 title: 'Foundation models'
-kind: concept
-summary: 'A foundation model is pretrained on broad data at scale, usually by self-supervision, and adapted to many tasks by probing, fine-tuning or prompting. Since one representation serves every task, its gains and defects pass to every adaptation (homogenisation).'
-tags: [representation-learning, transfer-learning]
+kind: overview
+summary: 'A foundation model is pretrained on broad data, usually by self-supervision, and adapted to many tasks by linear probing, fine-tuning, adapters or prompting. The adaptation route decides which pretrained features survive, and with them robustness and calibration under shift.'
+tags: [representation-learning, transfer-learning, deep-learning]
 aliases: ['pretrained foundation model', 'homogenisation']
 requires: [self-supervised-learning, transfer-learning]
-related: [transfer-learning-and-fine-tuning, large-language-models, forecasting-foundation-models, pretrained-embeddings-as-features]
-references: []
-status: stub
-updated: 2026-10-17
+related:
+  [
+    representation-learning,
+    large-language-models,
+    adapting-pretrained-language-models,
+    forecasting-foundation-models,
+    tabular-foundation-models,
+    pretrained-embeddings-as-features,
+  ]
+references: [bommasani2021, kumar2022, radford2021]
+status: draft
+updated: 2026-12-05
 ---
 
+import { AdaptationRoutes } from './AdaptationRoutes'
+
 <Definition>
-To be written.
+A **foundation model** is a model trained on broad data, generally by self-supervision at scale, that can be adapted to
+a wide range of downstream tasks <Cite id="bommasani2021" />. The term names a role, not an architecture.
+<Gloss name="bert" />, <Gloss name="gpt-3" />, <Gloss name="clip" /> and time-series models such as Chronos are
+foundation models of text, images paired with text, and sequences of numbers. Each is trained once and then reused, by
+training a little on top of it or by asking it in its own input format.
 </Definition>
 
-## Intuition
+## What it is for
 
-## Details
+A model trained from scratch for each task needs a large labelled dataset per task. A foundation model moves most of the
+learning into one pretraining run on unlabelled or weakly labelled data, such as web text, captioned images or many
+unrelated time series. Each task then needs only a small adaptation. A classifier for a new image domain can be a
+<NoteLink to="logistic-regression">logistic regression</NoteLink> on frozen features. A text task can be a fine-tuned
+copy of a <Gloss name="language-model">language model</Gloss>, or a prompt with a few worked examples. A zero-shot image
+classifier can be built from class names alone with CLIP <Cite id="radford2021" />.
 
-## Worked example
+The same reuse appears outside text and images. <NoteLink to="forecasting-foundation-models">Forecasting foundation
+models</NoteLink> are pretrained on large collections of time series and forecast new series without retraining.
+<NoteLink to="tabular-foundation-models">Tabular foundation models</NoteLink> do the same for small tables.
+<NoteLink to="pretrained-embeddings-as-features">Pretrained embeddings</NoteLink> turn text and images into features for
+ordinary models.
 
-## Assumptions
+## Main ideas
 
-## Pitfalls
+**Pretraining at scale.** The pretraining objective comes from the data itself: predicting masked or next tokens
+(<NoteLink to="masked-language-modelling">masked language modelling</NoteLink>,
+<NoteLink to="language-model-pretraining">language-model pretraining</NoteLink>), matching two views of one example
+(<NoteLink to="contrastive-learning">contrastive learning</NoteLink>), or matching images to their captions. Loss falls
+predictably with model size, data and compute (<NoteLink to="neural-scaling-laws">neural scaling laws</NoteLink>), which
+is why the models are large.
+
+**Adaptation routes.** One pretrained model reaches a task by one of four routes, which differ in what they train. A
+<NoteLink to="embedding-evaluation">linear probe</NoteLink> trains a head on frozen features. Fine-tuning updates every
+weight. Adapters and low-rank updates train a small set of added parameters. Prompting trains nothing and states the
+task in the input (<NoteLink to="prompting">prompting</NoteLink>, <NoteLink to="in-context-learning">in-context
+learning</NoteLink>).
+
+<AdaptationRoutes />
+
+**What adaptation keeps and changes.** Fine-tuning changes the features only along the directions that the target
+training inputs span. The head adapts to the changed features, and inputs from outside the training distribution meet a
+mismatch between the two. Training a linear probe first and then fine-tuning reduces this distortion
+<Cite id="kumar2022" />. Layer-wise <Gloss name="learning-rate">learning rates</Gloss> and penalties towards the
+pretrained weights serve the same purpose (<NoteLink to="transfer-learning-and-fine-tuning">transfer learning and
+fine-tuning</NoteLink>).
+
+**Robustness and calibration.** Pretrained models tend to be more robust to <NoteLink to="dataset-shift">distribution
+shift</NoteLink>, better calibrated and better at detecting unfamiliar inputs than models trained from scratch.
+Adaptation can keep or lose these properties. Zero-shot CLIP was far more robust to natural shifts of
+<Gloss name="imagenet" /> than models trained on ImageNet, and adapting it to ImageNet raised ImageNet accuracy while
+lowering accuracy on the shifted sets <Cite id="radford2021" />
+(<NoteLink to="robustness-and-calibration-of-pretrained-representations">robustness and calibration of pretrained
+representations</NoteLink>).
+
+**Homogenisation and emergence.** Bommasani et al. name two consequences of building on one model. Homogenisation is the
+consolidation of the methods for building machine-learning systems across many applications, so that the defects of a
+foundation model are inherited by every model adapted from it. Emergence is behaviour that the training objective
+induces without anyone constructing it, such as answering questions from a few examples in the prompt
+<Cite id="bommasani2021" /> (<NoteLink to="emergent-abilities-of-language-models">emergent abilities of language
+models</NoteLink>).
+
+## How the notes fit together
+
+Start with <NoteLink to="transfer-learning-and-fine-tuning">transfer learning and fine-tuning</NoteLink>, which compares
+the probe with fine-tuning on a toy, derives feature distortion and covers layer-wise learning rates. Then read
+<NoteLink to="robustness-and-calibration-of-pretrained-representations">robustness and calibration of pretrained
+representations</NoteLink>, which measures what pretraining and each route do under distribution shift.
+
+Other chapters cover particular foundation models and the language-model side of adaptation.
+<NoteLink to="large-language-models">Large language models</NoteLink> covers the text models.
+<NoteLink to="adapting-pretrained-language-models">Adapting pretrained language models</NoteLink> covers
+<Gloss name="sft">supervised fine-tuning</Gloss>, parameter-efficient methods and alignment.
+<NoteLink to="clip">CLIP</NoteLink> covers image-text pretraining. <NoteLink to="evaluating-representations">Evaluating
+representations</NoteLink> covers how frozen features are scored.
+
+## Prerequisites and next steps
+
+The notes assume <NoteLink to="self-supervised-learning">self-supervised learning</NoteLink>, the paradigm of
+<NoteLink to="transfer-learning">transfer learning</NoteLink> and training by
+<NoteLink to="backpropagation">backpropagation</NoteLink>. From here the topic leads to the language models of Part VI,
+to <NoteLink to="knowledge-distillation">knowledge distillation</NoteLink>, which compresses a large model into a small
+one, and to <NoteLink to="retrieval-augmented-generation">retrieval-augmented generation</NoteLink>, which adds external
+knowledge to a frozen model at inference time.

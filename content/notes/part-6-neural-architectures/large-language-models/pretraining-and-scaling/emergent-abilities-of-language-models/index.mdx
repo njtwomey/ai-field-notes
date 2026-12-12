@@ -2,25 +2,138 @@
 title: 'Emergent abilities of language models'
 kind: concept
 summary: 'Some benchmark scores stay near chance across model sizes and then rise sharply. Part of the jump comes from the metric: exact-match accuracy on a multi-token answer is a steep function of per-token accuracy, which itself improves smoothly with scale.'
-tags: [large-language-models, scaling, evaluation]
-aliases: ['emergent capabilities']
+tags: [large-language-models, scaling, evaluation, worked-example]
+aliases: ['emergent capabilities', 'emergence in language models']
 requires: [neural-scaling-laws, language-model-evaluation]
-related: [grokking, in-context-learning]
-references: []
-status: stub
-updated: 2026-10-17
+related: [grokking, in-context-learning, chain-of-thought, model-selection-at-scale, multiple-testing, foundation-models]
+references: [wei2022emergent, schaeffer2023mirage, ganguli2022predictability, srivastava2022, grattafiori2024]
+status: draft
+updated: 2026-12-05
 ---
 
+import { ExactMatch } from './ExactMatch'
+
 <Definition>
-To be written.
+An emergent ability of a <Gloss name="language-model">language model</Gloss> is an ability that is not present in
+smaller models of a family but is present in larger ones. Its benchmark score is near chance for every model below some
+scale and well above chance beyond it, so it cannot be predicted by extrapolating the scores of the smaller models
+<Cite id="wei2022emergent" />. Scale is measured by training compute or parameters. Part of the effect is produced by
+the metric: a score that requires every token of an answer to be right changes abruptly even when the per-token quality
+of the model changes smoothly <Cite id="schaeffer2023mirage" />.
 </Definition>
 
 ## Intuition
 
+The pretraining loss of a model family falls smoothly and predictably with scale (see
+<NoteLink to="neural-scaling-laws" />). Benchmark scores often do not. A model asked to add two four-digit numbers is
+scored right only if every digit of its answer is right. If each digit is right with probability 0.5, a four-digit
+answer is right with probability $0.5^4 = 0.06$; at 0.9 per digit it is right with probability 0.66. A steady
+improvement of the per-digit accuracy produces a score that stays near zero over several model sizes and then climbs
+over a few.
+
+Ganguli et al. describe the resulting tension: the loss of large generative models is predictable from scaling laws,
+while their specific capabilities, and the inputs that elicit them, are hard to anticipate
+<Cite id="ganguli2022predictability" />. The debate over emergence is about how much of that unpredictability is a
+property of the models and how much a property of the measurement.
+
 ## Details
+
+### Observations
+
+Wei et al. collected tasks with this shape across several model families, plotting accuracy against training compute
+<Cite id="wei2022emergent" />. Modular arithmetic from the <Gloss name="big-bench">BIG-bench</Gloss> collection rose
+above chance for <Gloss name="gpt-3" /> at about $2 \times 10^{22}$ FLOPs (13 billion parameters) and for LaMDA at about
+$10^{23}$. On <Gloss name="mmlu" />, models of about $10^{22}$ FLOPs scored no better than guessing, and models of $3$
+to $5 \times 10^{23}$ FLOPs scored well above it. Prompting techniques showed the same shape:
+<NoteLink to="chain-of-thought">chain-of-thought prompting</NoteLink> helped on maths
+word problems only for models of about $10^{23}$
+<Gloss name="flop" plural /> and above.
+
+The same paper notes that the cross-entropy of the correct answers falls steadily over the sizes where accuracy sits at
+chance. The model is improving at the task throughout; the accuracy metric does not register it until the improvement is
+large.
+
+### The metric explanation
+
+Schaeffer et al. model the per-token loss of a family as a power law in the number of parameters $N$,
+$\ell(N) = (N / N_0)^{-\alpha}$ nats, so that the probability of predicting one answer token correctly is
+$p(N) = e^{-\ell(N)}$ <Cite id="schaeffer2023mirage" />. Two metrics then behave differently.
+
+- **<Gloss name="exact-match">Exact match</Gloss>** on an answer of $L$ tokens is right only if all $L$ tokens are, with
+  probability $p(N)^L$, if the token errors are independent. This is a steep function of $p$, and the steepness grows
+  with $L$.
+- **Token edit distance**, the number of answer tokens that must be changed to make it right, has expected value about
+  $L (1 - p(N))$. This is linear in $p$, and it improves smoothly with $N$.
+
+With <Gloss name="gpt-3" /> and <NoteLink to="instruction-tuning-and-alignment">InstructGPT</NoteLink> models on
+multi-digit multiplication and addition, accuracy looked emergent and token edit distance improved smoothly. Scored on
+more test items, even accuracy rose above chance smoothly at the small sizes. Over a meta-analysis of BIG-bench
+<Cite id="srivastava2022" />, more than 92% of the claimed emergent abilities appeared under one of two metrics: exact
+string match or multiple-choice grade, which scores the option of highest probability as right or wrong
+<Cite id="schaeffer2023mirage" />. Schaeffer et al. also induced emergence in vision models by choosing similar
+thresholded metrics.
+
+A thresholded score has a second, statistical effect. A benchmark of $n$ items cannot resolve accuracies much below
+$1/n$, so the smaller models score exactly zero and look as though they have no ability at all.
+
+### What remains
+
+The metric explains part of the effect, not all of it. Wei et al. report emergence also under metrics with partial
+credit, such as <Gloss name="bleu" /> and <Gloss name="rouge" />, and on classification tasks; they call the choice of
+metric an incomplete explanation <Cite id="wei2022emergent" />. Schaeffer et al. state that their analysis does not show
+that language models cannot have emergent abilities <Cite id="schaeffer2023mirage" />. Both agree that the scale at
+which a score rises depends on more than model size, including the training data and its quality.
+
+### Forecasting a capability
+
+The practical lesson is to forecast a smooth quantity and map it to the score. The Llama 3 team fitted the negative
+log-likelihood of the correct answers on a benchmark against training compute, then fitted a sigmoid from that
+log-likelihood to accuracy, using smaller models and older, larger ones <Cite id="grattafiori2024" />. The likelihood
+extrapolates like the pretraining loss; the sigmoid carries the threshold.
 
 ## Worked example
 
+Take an answer of $L = 10$ tokens, with independent token errors, scored by exact match.
+
+1. **Per-token accuracy 0.8.** The per-token loss is $-\ln 0.8 = 0.223$ nats, and exact match is $0.8^{10} = 0.107$.
+2. **Per-token accuracy 0.9.** The per-token error has halved, and the per-token loss has fallen to 0.105 nats. Exact
+   match is $0.9^{10} = 0.349$, more than three times higher.
+3. **Per-token accuracy 0.95.** The error halves again, to a loss of 0.051 nats. Exact match is $0.95^{10} = 0.599$.
+4. **Below the threshold.** At 0.7 per token, exact match is $0.7^{10} = 0.028$; at 0.6 it is 0.006, and at 0.5 it is
+   0.001. Over the range 0.5 to 0.7, where the per-token loss falls by half, the score moves by less than three
+   percentage points.
+5. **On a finite benchmark.** With 100 items, a model at 0.6 per token gets 0.6 items right on average and scores
+   exactly zero with probability $(1 - 0.006)^{100} = 0.55$. A model at 0.7 gets 2.8 on average and scores zero with
+   probability 0.06.
+
+If the per-token error halves with every tenfold increase in parameters, the sequence 0.8, 0.9, 0.95 spans two decades
+of model size, and the exact-match score climbs from 11% to 60% across them. The smaller models before them score zero
+or one item out of 100.
+
+The figure draws both accuracies against model size for a per-token loss that falls as a power law, and scores each
+model size on a benchmark of finite size.
+
+<ExactMatch />
+
 ## Assumptions
 
+- **Independent token errors.** The $p^L$ form treats the tokens of an answer as right or wrong independently. Real
+  errors are correlated: a model that misreads the problem gets most tokens wrong at once.
+- **A smooth underlying loss.** The metric explanation needs a per-token loss that improves smoothly with scale. Abrupt
+  changes inside training, such as the phase changes studied in <NoteLink to="grokking" /> and
+  <NoteLink to="in-context-learning" />, are a separate phenomenon.
+- **Chance level.** Multiple-choice benchmarks have a chance level above zero (25% with four options), and the threshold
+  effect is measured against it.
+
 ## Pitfalls
+
+- **Few model sizes.** A family with three sizes a decade apart cannot distinguish a step from a steep smooth curve.
+  Intermediate sizes or intermediate checkpoints settle it.
+- **Small <NoteLink to="test-sets">test sets</NoteLink>.** A score of zero on 100 items bounds the accuracy below about
+  3% at 95% confidence, not at zero. Report intervals, and use enough items to resolve the small models.
+- **Many comparisons.** BIG-bench has hundreds of tasks scored with several metrics across several model families. Some
+  task-metric pairs look abrupt by chance (see <NoteLink to="multiple-testing" />).
+- **Concluding that nothing is unpredictable.** A smooth continuous metric does not say at which scale a thresholded
+  behaviour becomes useful. That still needs the mapping from the smooth quantity to the score.
+- **Reading emergence as understanding.** A rise in exact match shows that the per-token accuracy crossed the level that
+  the answer length demands. It does not by itself show a new mechanism in the model.

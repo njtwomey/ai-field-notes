@@ -1,157 +1,260 @@
 ---
 title: Transfer learning and fine-tuning
 kind: concept
-summary: Transfer learning reuses a network pretrained on a large source task for a target task. Feature extraction freezes it and trains a new head; fine-tuning updates all weights. LoRA trains a low-rank update $\Wmat_0 + \Bmat \Amat$ with $r(d + k)$ parameters instead of $dk$.
-tags: [deep-learning, representation-learning, fine-tuning, worked-example]
-aliases: [fine-tuning, feature extraction, linear probing then fine-tuning, LP-FT, adapters]
-requires: [backpropagation, gradient-descent]
-related: [self-supervised-learning, embedding-evaluation, masked-language-modelling, data-augmentation]
-references: [yosinski2014, kumar2022, houlsby2019, hu2022, aghajanyan2021, devlin2019, touvron2023]
+summary: 'Fine-tuning adapts a pretrained network to a target task. A linear probe trains a head on frozen features; full fine-tuning updates every weight but changes features only along the training inputs. Probing first, layer-wise learning rates and L2-SP keep features close.'
+tags: [deep-learning, representation-learning, transfer-learning, fine-tuning, worked-example]
+aliases:
+  [
+    fine-tuning,
+    feature extraction,
+    linear probing then fine-tuning,
+    LP-FT,
+    layer-wise learning-rate decay,
+    discriminative fine-tuning,
+    L2-SP,
+  ]
+requires: [transfer-learning, backpropagation, gradient-descent]
+related:
+  [
+    foundation-models,
+    robustness-and-calibration-of-pretrained-representations,
+    embedding-evaluation,
+    probing-classifiers,
+    parameter-efficient-fine-tuning,
+    low-rank-adaptation,
+    self-supervised-learning,
+    continual-learning,
+  ]
+references:
+  [
+    yosinski2014,
+    kornblith2019transfer,
+    he2019rethinking,
+    kumar2022,
+    devlin2019,
+    howard2018ulmfit,
+    clark2020electra,
+    bao2022,
+    li2018l2sp,
+    hu2022,
+    houlsby2019,
+  ]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-05
 ---
 
+import { FrozenOrFineTuned } from './FrozenOrFineTuned'
+
 <Definition>
-<NoteLink to="transfer-learning">Transfer learning</NoteLink> trains a model for a target task starting from parameters
-learned on a different source task, usually one with far more data. **Feature extraction** freezes the pretrained
-network and trains only a new output layer (the head) on its features. **Fine-tuning** initialises from the pretrained
-weights and updates all of them, or a chosen subset, on the target data. **Parameter-efficient fine-tuning** freezes the
-pretrained weights and trains a small number of added parameters, such as the low-rank update of LoRA (low-rank
-adaptation) <Cite id="hu2022" />.
+**Fine-tuning** adapts a network pretrained on a source task to a target task by training it further on target data. It
+is the form of <NoteLink to="transfer-learning">transfer learning</NoteLink> that transfers parameters. The pretrained
+network is split into an encoder, which maps an input $\xvec \in \reals^d$ to features, and a head, which maps features
+to outputs. Adaptation takes one of four routes:
+
+- A **<NoteLink to="embedding-evaluation">linear probe</NoteLink>**, also called feature extraction, freezes the encoder
+  and trains a new linear head on its features.
+- **Full fine-tuning** starts from the pretrained encoder and a new head, and updates every parameter.
+- <Gloss name="lp-ft" /> trains a linear probe first, then fine-tunes every parameter starting from the probe's head
+  <Cite id="kumar2022" />.
+- **Partial** and **parameter-efficient fine-tuning** update a chosen subset of the pretrained parameters, or a small
+  number of added ones.
 </Definition>
 
 ## Intuition
 
-Training a deep network from scratch needs a lot of labelled data. Many target tasks have little. A network trained on
-a large dataset has already learned features that are useful beyond its own task: edges and textures in images, syntax
-and word meaning in text. Starting from those features, a small target dataset only has to teach the task-specific
-part.
+A network trained on a large source dataset has learned features that serve other tasks: edges and textures in images,
+syntax and word meaning in text. A small target dataset then only has to teach the task-specific part. Yosinski et al.
+measured how far features transfer, layer by layer. Features in the first layers of an image network were general and
+transferred between unrelated halves of <Gloss name="imagenet" /> with no loss. Features in the last layers were
+specific to the source classes <Cite id="yosinski2014" />. Across 16 ImageNet networks and 12 target datasets, ImageNet
+accuracy predicted transfer accuracy closely, both for fixed features and for fine-tuning
+<Cite id="kornblith2019transfer" />.
 
-The more the target resembles the source, the more of the network transfers. Yosinski et al. measured this layer by
-layer. Features in the first layers of an image network were general and transferred between unrelated halves of
-<Gloss name="imagenet" /> with no loss. Features in the last layers were specific to the source classes. Initialising
-from transferred weights and fine-tuning all of them gave better accuracy than training from scratch, even on the same
-amount of target data <Cite id="yosinski2014" />.
+On large target datasets, pretraining can speed up training without raising final accuracy. With enough target data and
+training time, object detectors trained on COCO from random initialisation matched detectors initialised from ImageNet.
+The pretrained detectors converged faster <Cite id="he2019rethinking" />.
 
-## Choosing a strategy
+The routes differ in what the target data may change. A probe changes nothing in the encoder. Its accuracy is bounded by
+what the features already encode, and it cannot damage them. Fine-tuning can learn features that the source task did not
+need. It needs more labels to do so, and it can change features in ways that only show on inputs unlike the training
+set.
 
-| Strategy            | Trained parameters             | Suits                                           |
-| ------------------- | ------------------------------ | ----------------------------------------------- |
-| Feature extraction  | head only                      | little target data, target close to source      |
-| Partial fine-tuning | last few blocks and head       | moderate data                                   |
-| Full fine-tuning    | all                            | enough data, or target far from source          |
-| LoRA or adapters    | small added modules and head   | large models, many tasks sharing one base model |
+## Probe or fine-tune
 
-Feature extraction is cheap: the features can be computed once and stored, and the head is often a
-<NoteLink to="logistic-regression">logistic regression</NoteLink>, a convex problem. It cannot adapt features that the
-source task did not need. Full fine-tuning can, but it needs a full copy of the model per task and can overfit or
-forget what pretraining learned.
+A probe is cheap. The features are computed once and stored, and the head is usually a
+<NoteLink to="logistic-regression">logistic regression</NoteLink>, a convex problem with a unique optimum. One frozen
+encoder serves every task. Full fine-tuning needs a copy of the whole network per task and a
+<Gloss name="learning-rate">learning rate</Gloss> well below the one used in pretraining, so that the weights move only
+a little from their start. <Gloss name="bert" /> was fine-tuned for 2 to 4 epochs at learning rates between
+$2 \times 10^{-5}$ and $5 \times 10^{-5}$ <Cite id="devlin2019" />.
 
-Fine-tuning uses a <Gloss name="learning-rate">learning rate</Gloss> well below the one used in pretraining, so that the
-weights move only a little from their starting point. <Gloss name="bert" /> fine-tuned all weights for 2 to 4 epochs
-at learning rates between $2 \times 10^{-5}$ and $5 \times 10^{-5}$ <Cite id="devlin2019" />.
+| Route                           | Trained parameters                 | Suits                                                 |
+| ------------------------------- | ---------------------------------- | ----------------------------------------------------- |
+| Linear probe                    | head only                          | few labels; features that already encode the target  |
+| Probe, then fine-tune           | head, then all                     | targets that need new features; shifted test data     |
+| Partial fine-tuning             | last few blocks and head           | moderate data                                         |
+| Full fine-tuning                | all                                | many labels, or a target far from the source          |
+| Parameter-efficient fine-tuning | a few added or selected parameters | large models; many tasks sharing one pretrained model |
 
-## Fine-tuning can distort features
-
-Fine-tuning a pretrained network with a freshly initialised head can do worse than feature extraction on data unlike
-the training set. Kumar et al. explain this with a two-layer linear model <Cite id="kumar2022" />.
-
-Let the network be $\hat y = \vvec^{\tr} \Bmat \xvec$, with feature extractor $\Bmat \in \reals^{k \times d}$ and head
-$\vvec \in \reals^k$, trained on inputs $\xvec_1, \dots, \xvec_n$ with squared error
-$\mathcal{L} = \frac{1}{2} \sum_i (\vvec^{\tr} \Bmat \xvec_i - y_i)^2$. The <NoteLink to="gradient">gradient</NoteLink>
-with respect to the features is
+The figure compares the routes on a toy. Inputs are standard Gaussian vectors in $\reals^{40}$. An encoder of $k = 4$
+linear features is pretrained on four source tasks. Source task $j$ is the sign of the input along a direction
+$\uvec_j$, for $j = 0, \dots, 3$. The target task is the sign along
 
 $$
-\frac{\partial \mathcal{L}}{\partial \Bmat} = \sum_{i=1}^{n} (\vvec^{\tr} \Bmat \xvec_i - y_i)\, \vvec \xvec_i^{\tr}.
+\wvec = \cos\gamma \, \frac{\uvec_0 + \uvec_1}{\sqrt{2}} + \sin\gamma \, \uvec_4 ,
 $$
 
-Every term is a multiple of $\vvec \xvec_i^{\tr}$, whose rows lie in the span of the training inputs. For any direction
-$\uvec$ orthogonal to all $\xvec_i$, each term gives $\vvec \xvec_i^{\tr} \uvec = \zeros$, so
-<NoteLink to="gradient-descent">gradient descent</NoteLink> never changes $\Bmat \uvec$. Fine-tuning changes the
-features only on the subspace spanned by the training data. Meanwhile the head $\vvec$ changes to fit the training data.
-Inputs with components outside that subspace, such as out-of-distribution test data, are then mapped by old, unchanged
-features into a head that no longer matches them.
+where $\uvec_4$ is a direction that no source task used. The angle $\gamma$ sets how much of the target lies outside the
+pretrained features. For Gaussian inputs, the best linear probe has accuracy $1 - \theta / \pi$, where $\theta$ is the
+angle between $\wvec$ and the span of the features. At $\gamma = 0$ the probe is the best route with few labels: it fits
+5 parameters, against 165 for fine-tuning. At $\gamma = 30^\circ$ the probe stops at its ceiling, and fine-tuning pulls
+ahead once it has a few dozen labels, by learning $\uvec_4$.
 
-The distortion is worst when the head starts far from a good solution, because then the residuals
-$\vvec^{\tr} \Bmat \xvec_i - y_i$, and so the feature gradients, are large. The remedy is
-**<NoteLink to="embedding-evaluation">linear probing</NoteLink>, then fine-tuning** (LP-FT). First train the head with
-the features frozen. Then fine-tune everything, starting from a head that already fits. The residuals are small, the
-features move less, and Kumar et al. report better out-of-distribution accuracy than either method alone
+<FrozenOrFineTuned />
+
+On real benchmarks the comparison has the same shape. Over a range of
+<NoteLink to="distribution-shift-datasets">distribution-shift datasets</NoteLink>, Kumar et al. found that fine-tuning
+gave on average 2% higher accuracy than a linear probe in distribution and 7% lower accuracy <Gloss name="ood">out of
+distribution</Gloss> <Cite id="kumar2022" />.
+
+## Fine-tuning changes features only where the data is
+
+Take a linear encoder $\Bmat \in \reals^{k \times d}$ and a head $\vvec \in \reals^k$, so the prediction is
+$\hat y = \vvec\transpose \Bmat \xvec$. Train on inputs $\xvec_1, \dots, \xvec_n$ with labels $y_1, \dots, y_n$ and any
+per-example loss $\ell(\hat y, y)$, such as squared error or the logistic loss. The training loss is
+$L = \sum_{i} \ell(\vvec\transpose \Bmat \xvec_i, y_i)$. Write $\ell'_i$ for the derivative of $\ell$ with respect to
+the prediction at example $i$. By the chain rule the <NoteLink to="gradient">gradient</NoteLink> with respect to the
+encoder is
+
+$$
+\frac{\partial L}{\partial \Bmat} = \sum_{i=1}^{n} \ell'_i \, \vvec \, \xvec_i\transpose .
+$$
+
+Each term is the outer product of the head with a training input. Let $\Scal = \Span\set{\xvec_1, \dots, \xvec_n}$ be
+the subspace of $\reals^d$ that the training inputs span. For any direction $\uvec$ orthogonal to $\Scal$,
+$\xvec_i\transpose \uvec = 0$ for every $i$, so
+
+$$
+\frac{\partial L}{\partial \Bmat} \, \uvec = \sum_{i=1}^{n} \ell'_i \, \vvec \, (\xvec_i\transpose \uvec) = \zeros .
+$$
+
+<NoteLink to="gradient-descent">Gradient descent</NoteLink>, its stochastic form and
+<NoteLink to="momentum-and-nesterov">momentum</NoteLink> all update $\Bmat$ by sums of such gradients. After any number
+of steps $t$, therefore, $\Bmat_t \uvec = \Bmat_0 \uvec$: fine-tuning changes the features only on $\Scal$. The head
+changes freely. Split a test input as $\xvec = \xvec_{\Scal} + \xvec_{\perp}$, its part in $\Scal$ plus its part
+orthogonal to $\Scal$. The fine-tuned network predicts
+
+$$
+\hat y = \vvec_t\transpose \Bmat_t \xvec_{\Scal} + \vvec_t\transpose \Bmat_0 \xvec_{\perp} .
+$$
+
+The first term uses a head and features trained together. The second pairs the new head with the old features. When the
+head has moved far, the second term is wrong even if the pretrained features $\Bmat_0$ were right for the target. Kumar
+et al. call this **feature distortion**. For this two-layer linear model they prove that fine-tuning from a random head
+can have higher out-of-distribution error than a linear probe when the pretrained features are good
 <Cite id="kumar2022" />.
 
-## Low-rank adaptation
+The gradient also shows the remedy. The features move in proportion to the residual terms $\ell'_i$, which are large
+while a random head is still fitting the data. A probe trained first gives a head that already fits, so fine-tuning
+starts with small residuals and moves the features less. This is <Gloss name="lp-ft" />. Kumar et al. report it 1% more
+accurate than full fine-tuning in distribution and 10% more accurate out of distribution <Cite id="kumar2022" />. On the
+toy of the figure, test inputs moved off $\Scal$ show the effect: fine-tuning falls below the probe as the shift grows
+(<NoteLink to="robustness-and-calibration-of-pretrained-representations">robustness of pretrained
+representations</NoteLink>).
 
-<Gloss name="llm">Large language models</Gloss> have billions of weights. Fine-tuning all of them needs optimiser state
-for each weight and a full copy of the model per task. <NoteLink to="low-rank-adaptation">LoRA</NoteLink> freezes each
-pretrained weight matrix $\Wmat_0 \in \reals^{d \times k}$ and learns a low-rank update <Cite id="hu2022" />:
+## Worked example
 
-$$
-\hvec = \Wmat_0 \xvec + \frac{\alpha}{r} \Bmat \Amat \xvec, \qquad \Bmat \in \reals^{d \times r},\;
-\Amat \in \reals^{r \times k},\; r \ll \min(d, k).
-$$
+Take inputs in $\reals^2$, one feature with weights $\bvec = (b_1, b_2)$ and a scalar head $v$, so
+$\hat y = v \, \bvec\transpose \xvec$. The true function is $y = x_1 + x_2$, and the pretrained feature is already
+right: $\bvec_0 = (1, 1)$. A new head starts at $v_0 = 0.5$. The training set is one input, $\xvec = (1, 0)$ with
+$y = 1$. The loss is $L = \tfrac{1}{2} (\hat y - y)^2$ with residual $r = \hat y - y$, so
+$\partial L / \partial v = r \, \bvec\transpose \xvec$ and $\partial L / \partial \bvec = r \, v \, \xvec$. Gradient
+descent uses step size $\eta = 0.5$.
 
-The product $\Bmat \Amat$ has rank at most $r$ and $r(d + k)$ parameters, against $dk$ for a full update.
+**Step 1.** The prediction is $0.5 \times 1 = 0.5$ and $r = -0.5$. The gradients are $\partial L / \partial v = -0.5$
+and $\partial L / \partial \bvec = -0.5 \times 0.5 \times (1, 0) = (-0.25, 0)$. The update gives $v = 0.75$ and
+$\bvec = (1.125, 1)$. The weight $b_2$ does not move, because the training input has $x_2 = 0$.
 
-**Why a low-rank update can be enough.** For one input, a linear layer $\hvec = \Wmat \xvec$ with upstream gradient
-$\gvec = \partial \mathcal{L} / \partial \hvec$ has weight gradient
-$\partial \mathcal{L} / \partial \Wmat = \gvec \xvec^{\tr}$, an <NoteLink to="matrix-multiplication">outer
-product</NoteLink> of rank 1. Each step of fine-tuning on a batch of $B$ examples adds a matrix of rank at most $B$. A
-sum of many steps can have <NoteLink to="rank-and-null-space">full rank</NoteLink>, so this does not prove that the
-total update is low-rank. It shows that the update is built from a limited set of directions in the input and gradient
-spaces. Empirically, fine-tuning updates have low intrinsic dimension: Aghajanyan et al. reached 90% of full fine-tuning
-performance on a sentence task by optimising only a few hundred parameters projected into the full space
-<Cite id="aghajanyan2021" />. Hu et al. found that rank $r$ as low as 1 to 8 matched full fine-tuning on
-<Gloss name="gpt-3" /> for the tasks they tested <Cite id="hu2022" />.
+**Step 2.** Now $\bvec\transpose \xvec = 1.125$, the prediction is $0.75 \times 1.125 = 0.84375$ and $r = -0.15625$. The
+update gives $v = 0.75 + 0.5 \times 0.15625 \times 1.125 = 0.8379$ and
+$b_1 = 1.125 + 0.5 \times 0.15625 \times 0.75 = 1.1836$.
 
-**Initialisation.** $\Amat$ is initialised randomly and $\Bmat$ to zero, so $\Bmat \Amat = \zeros$ and the model starts
-exactly at its pretrained function. Writing $s = \alpha / r$, the gradients are
+**Convergence.** Iterating further gives $v = 0.843$ and $b_1 = 1.187$. Their product is 1, so the training example is
+fitted exactly. The weight $b_2$ is still 1.
 
-$$
-\frac{\partial \mathcal{L}}{\partial \Bmat} = s\, \gvec (\Amat \xvec)^{\tr}, \qquad
-\frac{\partial \mathcal{L}}{\partial \Amat} = s\, \Bmat^{\tr} \gvec \xvec^{\tr}.
-$$
+**A new input.** On $\xvec = (0, 1)$ the true output is 1. The fine-tuned network predicts $v \, b_2 = 0.843$, an error
+of 0.157. The pretrained feature was right on this input; the head that grew to fit $x_1$ is wrong for it.
 
-At initialisation $\Bmat = \zeros$, so $\Amat$ receives no gradient and $\Bmat$ does. Training first moves $\Bmat$ in
-the random subspace set by $\Amat$, and $\Amat$ starts to move once $\Bmat$ is nonzero.
+**The other routes.** A linear probe keeps $\bvec = (1, 1)$ and fits $v = 1$, which is exact on both inputs. Probing
+then fine-tuning starts from $v = 1$ and $\bvec = (1, 1)$, where the residual is 0. Its gradients are 0, nothing moves,
+and it stays exact.
 
-**Scaling.** The factor $\alpha / r$ keeps the size of the update roughly the same when $r$ changes, so the learning
-rate need not be retuned for each rank. Hu et al. set $\alpha$ to the first $r$ they tried and did not tune it
-<Cite id="hu2022" />.
-
-**No inference cost.** After training, $\Wmat = \Wmat_0 + (\alpha / r) \Bmat \Amat$ is computed once. The merged model
-has the same shape and speed as the original. Adapter layers, which insert small bottleneck networks between existing
-layers, add depth and so add latency at inference <Cite id="houlsby2019" />. A LoRA model can also be unmerged, and one
-base model can serve many tasks by swapping their small $\Bmat \Amat$ pairs.
-
-### Worked example
-
-Llama 2 7B has 32 layers with attention projections of size $4096 \times 4096$ <Cite id="touvron2023" />. LoRA with
-$r = 8$ on one such matrix trains
+<Derivation title="Why the fine-tuned head stays below 1">
+With small steps, gradient descent follows the gradient flow $\dot v = -r \, b_1$ and $\dot b_1 = -r \, v$ on this
+example. Then
 
 $$
-r(d + k) = 8 \times (4096 + 4096) = 65{,}536 \text{ parameters},
+\frac{d}{dt} v^2 = -2 r \, v \, b_1 = \frac{d}{dt} b_1^2 ,
 $$
 
-against $4096^2 = 16{,}777{,}216$ for a full update, 256 times fewer. Applied to the query and value projections of all
-32 layers, as in Hu et al.'s default, LoRA trains $2 \times 32 \times 65{,}536 = 4{,}194{,}304$ parameters, 0.06% of the
-model's 6.7 billion. Adam keeps two extra numbers per trained parameter, so its state shrinks by the same factor. The
-frozen weights still have to be stored and run forward and backward.
+so $v^2 - b_1^2$ keeps its starting value $0.25 - 1 = -0.75$. The fit requires $v \, b_1 = 1$. Substituting
+$v = 1 / b_1$ gives $b_1^2 - 1 / b_1^2 = 0.75$, a quadratic in $b_1^2$ with positive root $b_1^2 = 1.443$. So
+$b_1 = 1.201$ and $v = 0.832$. Since $v^2 - b_1^2 = -0.75$, the weight $b_1$ stays above $v$ throughout, and at the fit
+$v \, b_1 = 1$ puts $v$ below 1.
+</Derivation>
+
+## Keeping fine-tuning close to the pretrained network
+
+**Layer-wise learning rates.** Early layers hold general features and later layers task-specific ones, so the early
+layers should move less. ULMFiT's discriminative fine-tuning divides the learning rate by 2.6 for each layer down from
+the top, $\eta^{l-1} = \eta^{l} / 2.6$. It also unfreezes the layers gradually, one per epoch, starting from the last
+<Cite id="howard2018ulmfit" />. With 100 labelled examples, ULMFiT matched a model trained from scratch on 100 times
+more data <Cite id="howard2018ulmfit" />. Layer-wise learning-rate decay gives block $l$ of $L$ the rate
+$\eta_l = \eta \, \xi^{L - l}$ with a decay factor $\xi \in (0, 1)$. ELECTRA used $\xi = 0.8$ for its base and small
+models and 0.9 for its large model <Cite id="clark2020electra" />. <NoteLink to="masked-image-modelling">BEiT</NoteLink>
+used 0.65 for its base model and 0.75 for its large model <Cite id="bao2022" />. With $L = 12$ and $\xi = 0.65$, the
+first block trains at $0.65^{11} \approx 0.0088$ times the rate of the last.
+
+**Penalties towards the start.** Ordinary <Gloss name="weight-decay">weight decay</Gloss> pulls the weights towards
+zero, away from the pretrained solution. L2-SP penalises the distance from the pretrained weights instead, adding
+$\tfrac{\alpha}{2} \norm{\thetavec - \thetavec^{0}}^2$ for the pretrained parameters $\thetavec$ with starting values
+$\thetavec^{0}$, and plain weight decay for the new head. Li et al. recommend it as the baseline penalty for transfer
+<Cite id="li2018l2sp" />.
+
+**Fewer trained parameters.** Partial fine-tuning trains only some blocks. Which blocks to train depends on the kind of
+shift between source and target (<NoteLink to="robustness-and-calibration-of-pretrained-representations">robustness of
+pretrained representations</NoteLink>). <NoteLink to="parameter-efficient-fine-tuning">Parameter-efficient
+fine-tuning</NoteLink> freezes all pretrained weights and trains a small number of added or selected parameters, so one
+base model serves many tasks with a small file per task. <NoteLink to="low-rank-adaptation">Low-rank
+adaptation</NoteLink> adds a trainable low-rank matrix to each adapted weight matrix <Cite id="hu2022" />, and adapter
+layers insert small bottleneck networks between frozen layers <Cite id="houlsby2019" />.
 
 ## Assumptions
 
-- The source and target tasks share useful structure. When they do not, pretrained initialisation can be no better than
-  random.
-- For LoRA, the change needed to adapt the model has low rank in each adapted matrix.
+- The source and target tasks share structure. When they do not, a pretrained start can be no better than a random one
+  (<NoteLink to="negative-transfer">negative transfer</NoteLink>).
+- The distortion argument is exact for a linear encoder trained by an optimiser whose updates are sums of gradients:
+  gradient descent, <Gloss name="sgd">stochastic gradient descent</Gloss> and momentum. It also holds for the first
+  layer of any network, whose weight gradient is a sum of outer products with the raw inputs. For deeper layers the
+  relevant subspace is the span of that layer's inputs, which itself moves during fine-tuning.
+- <Gloss name="adam" /> divides each coordinate of the gradient by its own scale. Its updates leave $\Scal$ unless
+  $\Scal$ is aligned with the coordinate axes, so the argument holds for it only approximately.
+- The advantage of the probe out of distribution assumes the pretrained features are good for the target. When they miss
+  much of it (large $\gamma$ in the figure), fine-tuning is better both in and out of distribution.
 
 ## Pitfalls
 
 - **Learning rate too high.** A pretraining-sized learning rate destroys pretrained features in the first steps. The
-  loss can recover while transfer benefits are lost.
+  training loss can recover while the benefit of pretraining is lost.
+- **Weight decay towards zero.** Decay with a large coefficient shrinks the pretrained weights; a penalty towards the
+  starting weights keeps them.
 - **Catastrophic forgetting.** Fine-tuning on a narrow task degrades performance on the source task and on other tasks
-  the model handled before.
+  the model handled before (<NoteLink to="continual-learning">continual learning</NoteLink>).
 - **Mismatched preprocessing.** Pretrained weights assume the source's input normalisation, image resolution or
   tokeniser. A mismatch silently reduces accuracy.
 - **<NoteLink to="batch-normalisation">Batch normalisation</NoteLink> statistics.** With small target batches, the
   running means and variances of pretrained batch-normalisation layers are best kept frozen.
+- **Unequal tuning.** The probe's regularisation strength and fine-tuning's learning rate and number of epochs each need
+  a validation set. A comparison that tunes one route and not the other measures the tuning effort.
 - **Evaluation leakage.** Pretraining corpora can contain the target benchmark's test set, which inflates transfer
-  results.
+  results (<NoteLink to="benchmark-contamination">benchmark contamination</NoteLink>).

@@ -1,5 +1,7 @@
-import { useState } from 'react'
-import { EquationSteps, Figure, type EquationStep } from 'aifn-render'
+import { FigureFrame, Player, Tex, usePlayback } from 'omai-render/react'
+
+/** One step of the walk-through: the TeX of the operation and a sentence about it. */
+type EquationStep = { tex: string; note: string }
 
 const A0 = String.raw`\begin{bmatrix} 4 & 3 & 0 \\ 3 & 4 & -1 \\ 0 & -1 & 4 \end{bmatrix}`
 const A1 = String.raw`\begin{bmatrix} 4 & 3 & 0 \\ 0 & \tfrac{7}{4} & -1 \\ 0 & -1 & 4 \end{bmatrix}`
@@ -65,14 +67,28 @@ const STEPS: EquationStep[] = [
 
 /** Gaussian elimination recorded as L and U, then the two triangular solves, one operation per step. */
 export function LuSteps() {
-  const [step, setStep] = useState(0)
+  const playback = usePlayback(STEPS.length, { fps: 1 })
+  const step = playback.frame
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="LU decomposition, one step at a time"
-      hoverReadout={false}
+      playback={playback}
+      exportFormats={[]}
+      controls={<Player controller={playback} stamp={(f) => `step ${f + 1} of ${STEPS.length}`} />}
       caption="Play or step through the factorisation of a 3 × 3 matrix and the solve that uses it. Each elimination step clears one entry below the diagonal and writes its multiplier into L; the ∗ entries of L are not yet known. When the matrix is upper triangular it is U. Forward substitution then solves Ly = b from the top, and back substitution solves Ux = y from the bottom. Earlier steps stay on screen, faded."
     >
-      <EquationSteps steps={STEPS} step={step} onStep={setStep} />
-    </Figure>
+      <ol className="space-y-3">
+        {STEPS.slice(0, step + 1).map((s, i) => (
+          <li key={i} className={i < step ? 'opacity-50 transition-opacity' : 'transition-opacity'}>
+            <div className="overflow-x-auto">
+              <Tex display>{s.tex}</Tex>
+            </div>
+            <p className="text-sm text-muted-foreground">{s.note}</p>
+          </li>
+        ))}
+      </ol>
+    </FigureFrame>
   )
 }

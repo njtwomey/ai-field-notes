@@ -1,38 +1,58 @@
 ---
 title: β-VAE and disentanglement
 kind: concept
-summary: A β-VAE multiplies the KL term of the VAE objective by $\beta$. With $\beta > 1$ the codes carry less information about the input and, with a factorised prior, tend to align single latent coordinates with single factors of variation, at the cost of worse reconstructions.
+summary: A β-VAE weights the KL term of the VAE objective by $\beta$, which sets the trade-off between the information the code carries and reconstruction error. With a diagonal Gaussian encoder, a larger $\beta$ aligns the latent axes with the decoder's principal directions.
 tags: [deep-learning, generative-models, variational-inference, representation-learning, disentanglement, worked-example]
-aliases: [beta-VAE, disentangled representation, rate–distortion trade-off in VAEs, KL annealing]
+aliases: [beta-VAE, rate–distortion trade-off in VAEs]
 requires: [variational-autoencoder]
-related: [kullback-leibler-divergence, mutual-information, conditional-variational-autoencoder]
-references: [higgins2017, burgess2018, alemi2018, locatello2019]
+related: [disentangled-representations, disentanglement-metrics, posterior-collapse, information-bottleneck, rate-distortion-theory, identifiability-of-representations, probabilistic-principal-component-analysis, kullback-leibler-divergence, mutual-information, conditional-variational-autoencoder]
+references: [higgins2017, burgess2018, alemi2018, rolinek2019, lucas2019linearvae, kim2018factor, chen2018isolating, locatello2019, alemi2017, rombach2022, compvis2022autoencoderkl]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-05
 ---
 
 import { LatentPosteriors } from '../_shared/LatentPosteriors'
+import { BetaVaeExplorer } from './BetaVaeExplorer'
 
 <Definition>
 A **β-VAE** is a <NoteLink to="variational-autoencoder">variational autoencoder</NoteLink> trained to maximise
 
 $$
-\Lcal_\beta(\thetavec, \phivec; \xvec) = \expect_{q_{\phivec}(\zvec \mid \xvec)}\brack{\log p_{\thetavec}(\xvec
-\mid \zvec)} - \beta\, \KL\paren{q_{\phivec}(\zvec \mid \xvec) \,\|\, p(\zvec)},
+\begin{aligned}
+\Lcal_\beta(\thetavec, \phivec; \xvec) ={}& \expect_{q_{\phivec}(\zvec \mid \xvec)}\brack{\log p_{\thetavec}(\xvec \mid \zvec)} \\
+&- \beta\, \KL\paren{q_{\phivec}(\zvec \mid \xvec) \,\|\, p(\zvec)},
+\end{aligned}
 $$
 
 with a weight $\beta > 0$ on the <Gloss name="kl" /> term <Cite id="higgins2017" />. $\beta = 1$ is the ordinary VAE.
-Higgins et al. used $\beta > 1$ to learn **disentangled** representations, in which each latent coordinate $z_j$
-responds to one generative factor of the data, such as position, scale or rotation, and is insensitive to the others.
+Higgins et al. used $\beta > 1$ to learn <NoteLink to="disentangled-representations">disentangled
+representations</NoteLink>, in which each latent coordinate $z_j$ responds to one generative factor of the data, such
+as position, scale or rotation, and is insensitive to the others.
 </Definition>
+
+## Intuition
+
+The KL term is the price the encoder pays for every nat of information its code carries about the input. Raising
+$\beta$ raises that price. The encoder then keeps only the information that buys the most reconstruction, and its
+distributions widen towards the prior. Lowering $\beta$ below 1 makes information cheap, and the model behaves more like
+a plain <NoteLink to="autoencoder">autoencoder</NoteLink>.
+
+The weight also changes which code the model prefers among codes of equal quality. The prior $\Gauss(\zeros, \Imat)$
+looks the same in every rotated coordinate system, so the prior alone cannot pick out the axes of a factor. The VAE's
+encoder, however, has a diagonal covariance. A diagonal Gaussian fits the true posterior well only in a coordinate
+system where the posterior is uncorrelated, and a larger $\beta$ makes a poor fit cost more. A large $\beta$ therefore
+pushes the latent axes towards one particular orientation. Whether that orientation separates the factors depends on the
+data.
 
 ## Rate and distortion
 
 Average the two terms over the data distribution and name them:
 
 $$
-D = -\expect_{\xvec}\,\expect_{q_{\phivec}(\zvec \mid \xvec)}\brack{\log p_{\thetavec}(\xvec \mid \zvec)}, \qquad
-R = \expect_{\xvec}\, \KL\paren{q_{\phivec}(\zvec \mid \xvec) \,\|\, p(\zvec)}.
+\begin{aligned}
+D &= -\expect_{\xvec}\,\expect_{q_{\phivec}(\zvec \mid \xvec)}\brack{\log p_{\thetavec}(\xvec \mid \zvec)}, \\
+R &= \expect_{\xvec}\, \KL\paren{q_{\phivec}(\zvec \mid \xvec) \,\|\, p(\zvec)}.
+\end{aligned}
 $$
 
 $D$ is the **distortion**, the expected reconstruction loss. $R$ is the **rate**, measured in nats. $R$ is an upper
@@ -40,8 +60,11 @@ bound on the <NoteLink to="mutual-information">mutual information</NoteLink> bet
 encoder, so it limits how much the code can say about the input <Cite id="alemi2018" />. The β-VAE minimises
 $D + \beta R$. The ordinary <Gloss name="elbo" /> is $-(D + R)$, and many $(R, D)$ pairs can give the same ELBO: a model
 with an ignored latent ($R = 0$) and a model with a highly informative latent can score alike <Cite id="alemi2018" />.
-The weight $\beta$ selects a point on the trade-off. Higgins et al. motivated the objective as the Lagrangian of
-maximising the reconstruction term subject to the constraint $\KL \le \epsilon$ <Cite id="higgins2017" />.
+The weight $\beta$ selects a point on the trade-off, as in <NoteLink to="rate-distortion-theory">rate-distortion
+theory</NoteLink>. Higgins et al. motivated the objective as the Lagrangian of maximising the reconstruction term
+subject to the constraint $\KL \le \epsilon$ <Cite id="higgins2017" />. The same objective with a label $\yvec$ in place
+of the reconstruction target is the variational <NoteLink to="information-bottleneck">information
+bottleneck</NoteLink> <Cite id="alemi2017" />.
 
 ## The optimal encoder for a given β
 
@@ -50,9 +73,11 @@ $\tilde{p}_\beta(\zvec \mid \xvec) = p(\zvec)\, p_{\thetavec}(\xvec \mid \zvec)^
 $Z_\beta(\xvec)$ normalises it. Then for any $q$,
 
 $$
-\expect_q\brack{\log p_{\thetavec}(\xvec \mid \zvec)} - \beta\,\KL(q \,\|\, p) = \beta\,\expect_q\brack{\log
-\frac{p(\zvec)\, p_{\thetavec}(\xvec \mid \zvec)^{1/\beta}}{q(\zvec)}} = \beta \log Z_\beta(\xvec) - \beta\,\KL\paren{q
-\,\|\, \tilde{p}_\beta(\cdot \mid \xvec)}.
+\begin{aligned}
+&\expect_q\brack{\log p_{\thetavec}(\xvec \mid \zvec)} - \beta\,\KL(q \,\|\, p) \\
+&\quad= \beta\,\expect_q\brack{\log \frac{p(\zvec)\, p_{\thetavec}(\xvec \mid \zvec)^{1/\beta}}{q(\zvec)}} \\
+&\quad= \beta \log Z_\beta(\xvec) - \beta\,\KL\paren{q \,\|\, \tilde{p}_\beta(\cdot \mid \xvec)}.
+\end{aligned}
 $$
 
 The first equality moves $\log p_{\thetavec}(\xvec \mid \zvec)$ into the logarithm as the power $1/\beta$ after
@@ -68,30 +93,96 @@ is Gaussian with precision $1 + w^2/(\beta s^2)$ and mean $\paren{wx/(\beta s^2)
 Raising $\beta$ widens every encoder distribution and pulls its mean towards 0. The rate falls and the distortion
 rises.
 
-## Why a larger β can disentangle
+## Why a diagonal encoder chooses the axes
 
-The prior $\Gauss(\zeros, \Imat)$ has independent coordinates. The KL term penalises each coordinate's deviation from
-its prior separately. When the rate budget is tight, the cheapest way to reconstruct well is to spend information on
-the few factors that explain most of the reconstruction error, each in its own coordinate, and leave the other
-coordinates at the prior. Burgess et al. describe the effect as an information bottleneck: under limited capacity the
-model encodes first the factor that gives the largest improvement in reconstruction, then the next
-<Cite id="burgess2018" />.
+Rotate the latent space by an orthogonal matrix $\Rmat$ and give the decoder the input $\Rmat\transpose \zvec$ instead
+of $\zvec$. The prior $\Gauss(\zeros, \Imat)$ is unchanged by the rotation, and so is the distribution of the data the
+model generates. With an encoder of full covariance, the rotated model reaches the same value of $\Lcal_\beta$, because
+$\tilde{p}_\beta$ rotates with it. The objective then has no preferred axes, which is the non-identifiability that
+<NoteLink to="identifiability-of-representations">identifiability of representations</NoteLink> treats.
 
-Burgess et al. proposed raising a target capacity $C$ gradually during training, with objective
-$\expect_q\brack{\log p_{\thetavec}(\xvec \mid \zvec)} - \gamma\abs{\KL - C}$, so that factors are added one at a
-time <Cite id="burgess2018" />.
+The VAE encoder is not of full covariance. It outputs a mean and one variance per coordinate, so $q$ is a diagonal
+Gaussian. By the identity of the previous section, restricting $q$ costs $\beta\,\KL(q \,\|\, \tilde{p}_\beta)$ for the
+best diagonal $q$. Take a linear decoder $p(\xvec \mid \zvec) = \Gauss(\Wmat \zvec, \sigma^2 \Imat)$, with
+$\Wmat \in \reals^{p \times L}$ mapping an $L$-dimensional code to $p$ observed values. Then $\tilde{p}_\beta$ is
+Gaussian with <Gloss name="precision-matrix">precision matrix</Gloss>
 
-Disentanglement is inspected with **latent traversals**: encode an image, vary one coordinate $z_j$ across a range
-with the others fixed, and decode. In a disentangled model each traversal changes one attribute.
+$$
+\Lambdamat_\beta = \Imat + \frac{\Wmat\transpose \Wmat}{\beta \sigma^2}.
+$$
 
-import { BetaVaeExplorer } from './BetaVaeExplorer'
+The diagonal Gaussian closest to a Gaussian of precision $\Lambdamat$, in $\KL(q \,\|\, \cdot)$, has the same mean and
+precisions $\Lambda_{jj}$. Its KL divergence to the Gaussian is
+
+$$
+\Delta(\Lambdamat) = \tfrac{1}{2}\paren{\textstyle\sum_{j} \log \Lambda_{jj} - \log\det\Lambdamat}.
+$$
+
+$\Delta$ is zero exactly when $\Lambdamat$ is diagonal, that is, when the columns of $\Wmat$ are orthogonal. The β-VAE
+pays $\beta\,\Delta(\Lambdamat_\beta)$ per data point for any other orientation, so it prefers the rotation in which the
+decoder's columns are orthogonal: the principal axes of the decoder, the directions found by
+<NoteLink to="probabilistic-principal-component-analysis">probabilistic PCA</NoteLink>
+<Cite id="rolinek2019" /> <Cite id="lucas2019linearvae" />. Rolinek et al. show that the same holds locally for
+nonlinear decoders: the diagonal encoder makes the columns of the decoder's Jacobian close to orthogonal
+<Cite id="rolinek2019" />.
+
+<Derivation title="The best diagonal Gaussian for a Gaussian target">
+Let the target be $\Gauss(\mub, \Lambdamat^{-1})$ and $q = \Gauss(\mvec, \diag(\svec^2))$. Then
+
+$$
+\begin{aligned}
+\KL\paren{q \,\|\, \Gauss(\mub, \Lambdamat^{-1})} = \tfrac{1}{2}\Big(&\textstyle\sum_j \Lambda_{jj} s_j^2 + (\mvec - \mub)\transpose \Lambdamat (\mvec - \mub) \\
+&- L - \textstyle\sum_j \log s_j^2 - \log\det\Lambdamat\Big).
+\end{aligned}
+$$
+
+The quadratic term is zero at $\mvec = \mub$. Setting the derivative in $s_j^2$ to zero gives
+$\Lambda_{jj} = 1/s_j^2$. Substituting, the trace term equals $L$ and cancels, and the remainder is
+$\tfrac{1}{2}\paren{\sum_j \log \Lambda_{jj} - \log\det\Lambdamat}$. By Hadamard's inequality,
+$\det\Lambdamat \le \prod_j \Lambda_{jj}$ for a positive-definite matrix, with equality only for a diagonal one, so
+$\Delta \ge 0$ with equality only when $\Lambdamat$ is diagonal.
+</Derivation>
+
+Two consequences follow. When the decoder's columns have equal lengths, $\Wmat\transpose \Wmat$ is a multiple of
+$\Imat$ in every rotation, $\Delta$ is zero for all of them and the diagonal encoder chooses nothing. When the true
+factors push the data along directions that are not orthogonal, the principal axes mix the factors, and the β-VAE
+aligns its code with the principal axes rather than with the factors.
+
+Burgess et al. describe a second effect of a tight rate budget: under limited capacity the model encodes first the
+factor that gives the largest improvement in reconstruction, then the next, and leaves the remaining coordinates at the
+prior <Cite id="burgess2018" />. They proposed raising a target capacity $C$ during training, with objective
+$\expect_q\brack{\log p_{\thetavec}(\xvec \mid \zvec)} - \gamma\abs{\KL - C}$, so that factors are added one at a time
+<Cite id="burgess2018" />. FactorVAE and β-TCVAE penalise only the total correlation of the aggregate code rather than
+the whole KL term, which costs less reconstruction for the same independence <Cite id="kim2018factor" />
+<Cite id="chen2018isolating" />. The note on <NoteLink to="disentangled-representations">disentangled
+representations</NoteLink> compares these objectives.
+
+## A β sweep on two known factors
+
+The figure trains four VAEs, with $\beta = 0.25, 1, 4, 16$, on 400 points
+$\xvec = v_1 \uvec_1 + 0.6\, v_2 \uvec_2 + \epsilonvec$ in the plane. The factors $v_1, v_2$ are independent and uniform
+on $[-1, 1]$, $\uvec_1$ and $\uvec_2$ are unit vectors at a chosen angle, and $\epsilonvec$ is Gaussian noise of
+standard deviation 0.05. Each encoder and decoder is a <Gloss name="mlp" /> with two hidden layers of 24 units. The
+latent has $L = 2$ coordinates, the decoder variance is $\sigma = 0.1$, and each run takes 600 <Gloss name="adam" />
+steps from the same initialisation.
 
 <BetaVaeExplorer />
 
+With the factor directions at right angles and seed 2, the run at $\beta = 0.25$ is entangled: its first code
+coordinate has absolute correlation 0.48 with $v_1$ and 0.85 with $v_2$. At $\beta = 1$ and $\beta = 4$ each coordinate
+follows one factor, with absolute correlations of at least 0.94 with its factor and at most 0.09 with the other. At
+$\beta = 16$ the second coordinate has a KL divergence of 0 nats: it carries no information, and $v_2$ is lost. The
+rate falls from 4.34 to 0.37 nats across the sweep. The distortion, the squared error over $2\sigma^2$ and so the
+negative log-likelihood up to a constant, rises from 0.32 to 12.95 nats. The
+<NoteLink to="disentanglement-metrics">mutual information gap</NoteLink> of $v_2$ is 0.01 at $\beta = 16$ even though
+the first coordinate still tracks $v_1$ closely. At an angle of 45°, the principal axes of the data are not the factor
+directions, and no $\beta$ separates the factors: over seeds 1 to 3 the mutual information gap stays at or below 0.3.
+
 ## Worked example
 
-Take the model in the figure with $w = 2$, $s = 0.5$ and a single data point $x = 1$. The optimal encoder, rate and
-expected <NoteLink to="cross-entropy-and-perplexity">negative log-likelihood</NoteLink> (distortion) are:
+**The trade-off on one point.** Take the one-dimensional model of the first figure with $w = 2$, $s = 0.5$ and a
+single data point $x = 1$. The optimal encoder, rate and expected
+<NoteLink to="cross-entropy-and-perplexity">negative log-likelihood</NoteLink> (distortion) are:
 
 | $\beta$ | mean of $q$ | <NoteLink to="variance-and-covariance">standard deviation</NoteLink> of $q$ | rate (nats) | distortion (nats) |
 | ------- | ----------- | ------------------------- | ----------- | ----------------- |
@@ -104,14 +195,56 @@ The ELBO $-(D + R)$ is $-1.760$ at $\beta = 1$, equal to $\log p(x)$. At $\beta 
 $\beta = 0.25$ it is $-2.065$: moving $\beta$ either way from 1 lowers the ELBO, since the ELBO is maximised by the
 exact posterior.
 
+**The cost of a rotated code.** Take a two-dimensional latent and the linear decoder $\Wmat = \diag(2, 1)$ with
+$\sigma = 0.5$, so $\Wmat\transpose \Wmat / \sigma^2 = \diag(16, 4)$.
+
+1. In the aligned code, $\Lambdamat_\beta = \diag(1 + 16/\beta,\ 1 + 4/\beta)$ is diagonal and $\Delta = 0$.
+2. Rotate the code by 45°. The precision matrix becomes $\Rmat \Lambdamat_\beta \Rmat\transpose$. With diagonal
+   entries $a = 1 + 16/\beta$ and $b = 1 + 4/\beta$, both of its diagonal entries equal $(a + b)/2$ and its determinant
+   is still $ab$.
+3. The gap is therefore $\Delta = \tfrac{1}{2} \log\paren{(a + b)^2 / (4ab)}$, and the β-VAE pays $\beta\Delta$.
+
+| $\beta$ | $a$ | $b$  | $\Delta$ (nats) | penalty $\beta\Delta$ (nats) |
+| ------- | --- | ---- | --------------- | ---------------------------- |
+| 0.25    | 65  | 17   | 0.210           | 0.052                        |
+| 1       | 17  | 5    | 0.177           | 0.177                        |
+| 4       | 5   | 2    | 0.102           | 0.406                        |
+| 16      | 2   | 1.25 | 0.027           | 0.438                        |
+
+The penalty for the rotated code grows eightfold from $\beta = 0.25$ to $\beta = 16$. At small $\beta$ the posterior is
+narrow, a diagonal Gaussian fits even a rotated one closely, and little pushes training towards the aligned code. With
+$\Wmat = \diag(1, 1)$, $a = b$ and the penalty is zero at every $\beta$.
+
+## Practice
+
+Most VAEs trained today use $\beta \le 1$. The autoencoders of <Gloss name="ldm">latent diffusion models</Gloss> are
+VAEs with a "slight" KL penalty <Cite id="rombach2022" />; the released configuration sets $\beta = 10^{-6}$ against a
+perceptual and adversarial reconstruction loss <Cite id="compvis2022autoencoderkl" />. That weight keeps the latent's
+scale near the prior while the code keeps almost all the information in the image. Values $\beta > 1$ are used where a
+small rate is the goal, as in <NoteLink to="representation-learning">representation learning</NoteLink> on synthetic
+benchmarks with known factors and in the information bottleneck. A KL weight that rises from 0 to 1 during training is a
+remedy for <NoteLink to="posterior-collapse">posterior collapse</NoteLink> and ends at an ordinary VAE.
+
+## Assumptions
+
+- The prior is $\Gauss(\zeros, \Imat)$ and the encoder covariance is diagonal. The alignment argument rests on the
+  diagonal encoder; an encoder with full covariance or a <NoteLink to="normalising-flow">normalising flow</NoteLink>
+  removes it.
+- The factors of the data are independent and move the data along directions that the decoder can make orthogonal.
+- The likelihood's scale is fixed, since $\beta$ is measured against it.
+
 ## Pitfalls
 
-- **Disentanglement is not identifiable without inductive biases.** Locatello et al. proved that, without assumptions
-  on the model and the data, unsupervised disentanglement is impossible: infinitely many entangled representations
-  give the same marginal distribution of the data. In a large study they found that random seeds and hyperparameters
-  mattered more than the choice of method <Cite id="locatello2019" />.
+- **Disentanglement is not identifiable without <NoteLink to="inductive-bias">inductive biases</NoteLink>.** Locatello
+  et al. proved that unsupervised disentanglement is impossible without assumptions on the model and the data, and found
+  in a large study that random seeds and hyperparameters mattered more than the choice of method
+  <Cite id="locatello2019" />. The <NoteLink to="disentangled-representations">disentangled representations</NoteLink>
+  note gives the argument.
 - **Worse reconstructions and samples.** $\beta > 1$ raises distortion. Images become blurrier.
 - **β depends on the scale of the likelihood.** The reconstruction term is a sum over pixels, so the same $\beta$
   means different trade-offs for images of different sizes or for different decoder variances.
+- **Scores mix information and alignment.** The mutual information gap falls when a coordinate carries less information,
+  even if it follows one factor exactly, so it falls at large $\beta$ for a reason unrelated to entanglement. The
+  <NoteLink to="disentanglement-metrics">disentanglement metrics</NoteLink> note compares scores that separate the two.
 - **Warm-up is a different use.** Increasing the KL weight from 0 to 1 during training (KL annealing) fights posterior
   collapse. The final model is an ordinary VAE, not a β-VAE.

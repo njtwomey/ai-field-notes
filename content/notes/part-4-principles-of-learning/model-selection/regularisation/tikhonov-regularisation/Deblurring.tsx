@@ -1,31 +1,30 @@
-import { useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points, referenceLines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  Annotation,
-  choice,
-  Curve,
-  Figure,
-  float,
-  formatNumber,
-  Handle,
-  int,
-  Plot,
-  Points,
-  Readout,
-  useAxis,
-  useComputed,
-  useFigureState,
-} from 'aifn-render'
-import { normals, stream } from 'aifn-compute/foundation/random'
-import { add, matmul, mul, norm, sub, tensor, toFlat, toRows, type Tensor } from 'aifn-compute/foundation/tensor'
-import { svd } from 'aifn-compute/numerics/linalg'
+  DraggableLine,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  Select,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
 import {
-  convolutionMatrix,
-  differenceOperator,
   discrepancyPrinciple,
+  secondDifference,
+  spectralData,
   tikhonov,
+  tikhonovGeneral,
   tikhonovPath,
-} from 'aifn-compute/numerics/regularisation'
-import { gaussianKernel } from 'aifn-compute/signal/image'
+  type SpectralData,
+} from 'omai-engine/numerics/inverse'
+import { norm, toeplitz } from 'omai-engine/numerics/linalg'
+import { Generator, keyFromPath } from 'omai-engine/random'
+import { gaussianKernel1d } from 'omai-engine/signal/image'
+import { abs, add, eye, item, matmul, mul, sub, tensor, toFlat, type Value } from 'omai-engine/tensor'
+import { decadeRange, useHeldRange, useSettled } from '../../_shared/figureHooks'
 
 const N = 64
 const T = Array.from({ length: N }, (_, i) => (i + 0.5) / N)
@@ -36,6 +35,7 @@ const PENALTIES = [
   { value: '1', label: 'slope, first differences' },
   { value: '2', label: 'curvature, second differences' },
 ] as const
+type Order = (typeof PENALTIES)[number]['value']
 const fmt = (v: number) => (Number.isFinite(v) ? formatNumber(Number(v.toPrecision(3))) : '—')
 
 /** The signal to recover: a smooth bump plus a plateau, on [0, 1]. */
@@ -43,114 +43,224 @@ const truth = (t: number) => Math.exp(-((t - 0.3) ** 2) / 0.008) + (t > 0.6 && t
 const X_TRUE = T.map(truth)
 const X_TRUE_T = tensor(X_TRUE)
 
-/** ‖x − x_true‖ for each row of a matrix of solutions. */
-const errorNorms = (x: Tensor) => Array.from(toFlat(norm(sub(x, X_TRUE_T), 1) as Tensor))
+/** ‖x − x_true‖ of one solution. */
+const errorNorm = (x: Value) => item(norm(sub(x, X_TRUE_T)))
+/** The first-difference (rows −1, 1) or second-difference (rows 1, −2, 1) matrix on n unknowns. */
+const differenceMatrix = (n: number, order: 1 | 2) =>
+  order === 1 ? sub(eye(n - 1, n, 1), eye(n - 1, n)) : secondDifference(n)
+/**
+ * The blur as a matrix: a kernel of k taps centred at c = ⌊k/2⌋, (Ax)ᵢ = Σₜ wₜ x_{i + c − t}, cut off at the ends; a
+ * Toeplitz matrix with first column (w_c, w_{c+1}, …) and first row (w_c, w_{c−1}, …).
+ */
+function convolutionMatrix(kernel: Float64Array, n: number) {
+  const c = Math.floor(kernel.length / 2)
+  const column = Array.from({ length: n }, (_, i) => kernel[c + i] ?? 0)
+  const row = Array.from({ length: n }, (_, j) => kernel[c - j] ?? 0)
+  return toeplitz(column, row)
+}
+/**
+ * Morozov's discrepancy principle for the size penalty at noise level σ: the λ whose residual is σ√n. Not attained
+ * when even least squares leaves a larger residual, or when the zero solution already meets it. omai's parameter
+ * multiplies ‖x‖ (Hansen's λ²‖x‖²), so the figure's λ is its square.
+ */
+function morozov(data: SpectralData, b: readonly number[], sigma: number) {
+  const target = sigma * Math.sqrt(b.length)
+  if (target >= item(norm(tensor(b)))) return { lambda: Infinity, attained: false }
+  try {
+    return { lambda: discrepancyPrinciple(data, target) ** 2, attained: true }
+  } catch {
+    return { lambda: 0, attained: false }
+  }
+}
 
 /**
  * Deblurring a one-dimensional signal by Tikhonov regularisation on the engine: the solution at a chosen λ, its error
  * and residual along the path, and the Picard plot of the blur matrix.
  */
 export function Deblurring() {
-  const state = useFigureState({
-    width: float(2, { min: 0.5, max: 4, step: 0.25, label: 'blur width (samples)' }),
-    noise: float(0.01, { min: 0.001, max: 0.1, step: 0.001, label: 'noise σ' }),
-    order: choice(PENALTIES, '0', { label: 'penalty ‖Lx‖²' }),
-    seed: int(1, { ge: 1, le: 999, label: 'noise draw' }),
-    logLambda: float(-3, { min: -8, max: 2, step: 0.25, label: 'log₁₀ λ' }),
-  })
+  const { values: state, set } = useParams({ width: 2, noise: 0.01, order: '0' as Order, seed: 1, logLambda: -3 })
   const { width, noise, order, seed } = state
   const problem = useMemo(() => {
     // The blur: a Gaussian kernel's taps as a convolution matrix, cut off at the ends.
-    const A = convolutionMatrix(gaussianKernel(width), N)
-    const e = normals(stream(`deblur/${seed}`), [N])
+    const A = convolutionMatrix(gaussianKernel1d(width), N)
+    const e = new Generator(keyFromPath(0, 'deblur', seed)).normal([N])
     const b = Array.from(toFlat(add(matmul(A, X_TRUE_T), mul(e, noise))))
     return { A, b }
   }, [width, noise, seed])
-  const run = useComputed(
-    () => {
-      const { A, b } = problem
-      const standard = tikhonovPath(A, b, LAMBDAS)
-      const s = toFlat(standard.singularValues)
-      // The Picard plot's data coefficients |u_iᵀb|: b in the left singular vectors of A.
-      const beta = toFlat(matmul(tensor([b]), svd(A).U)).map(Math.abs)
-      // A difference penalty: one transformation to standard form (Eldén), then a filter per λ.
-      const path = order === '0' ? standard : tikhonovPath(A, b, LAMBDAS, { L: differenceOperator(N, Number(order)) })
-      const solutions = toRows(path.x) as number[][]
-      const residual = Array.from(toFlat(path.residualNorm))
-      const error = errorNorms(path.x)
-      const naiveError = norm(sub(tikhonov(A, b, { lambda: 0 }).x, X_TRUE_T)) as number
-      const morozov = discrepancyPrinciple(A, b, { sigma: noise })
-      return { s, beta, solutions, residual, error, naiveError, morozov }
-    },
-    [problem, order, noise],
-    { mode: 'release' },
-  )
-  const v = run.value
+  // The path reruns once the controls come to rest.
+  const inputs = useMemo(() => ({ problem, order, noise }), [problem, order, noise])
+  const settled = useSettled(inputs)
+  const v = useMemo(() => {
+    const { A, b } = settled.problem
+    // The SVD of A with the data coefficients uᵢᵀb; omai's parameter multiplies ‖x‖, so it is √λ.
+    const spectral = spectralData(A, b)
+    const s = Array.from(toFlat(spectral.s))
+    // The Picard plot's data coefficients |uᵢᵀb|: b in the left singular vectors of A.
+    const beta = Array.from(toFlat(abs(spectral.beta)))
+    const roots = LAMBDAS.map(Math.sqrt)
+    // A difference penalty: the stacked least-squares problem [A; √λ L]x ≈ [b; 0] at each λ.
+    const path: { x: Value; residualNorm: number }[] =
+      settled.order === '0'
+        ? tikhonovPath(spectral, b, roots).map((p) => ({ x: p.x, residualNorm: p.residualNorm }))
+        : roots.map((r) => {
+            const x = tikhonovGeneral(A, b, r, { l: differenceMatrix(N, settled.order === '1' ? 1 : 2) })
+            return { x, residualNorm: item(norm(sub(matmul(A, x), tensor(b)))) }
+          })
+    const solutions = path.map((p) => Array.from(toFlat(p.x)))
+    const residual = path.map((p) => p.residualNorm)
+    const error = path.map((p) => errorNorm(p.x))
+    const naiveError = errorNorm(tikhonov(spectral, 0))
+    return { s, beta, solutions, residual, error, naiveError, morozov: morozov(spectral, b, settled.noise) }
+  }, [settled])
+  const stale = settled !== inputs
   const j = Math.max(0, Math.min(LAMBDAS.length - 1, Math.round((state.logLambda + 8) / 0.25)))
   const best = v.error.reduce((k, e, i) => (e < v.error[k] ? i : k), 0)
   const index = Array.from({ length: v.s.length }, (_, i) => i + 1)
+  const sFloor = v.s.map((x) => Math.max(x, 1e-16))
+  const betaFloor = v.beta.map((x) => Math.max(x, 1e-16))
 
-  const sx = useAxis({ label: 't', range: [0, 1], nice: false })
-  const sy = useAxis({ label: 'signal', range: [-0.5, 1.5], nice: false })
-  const lx = useAxis({ label: 'log₁₀ λ', range: [-8, 2], nice: false })
-  const ly = useAxis({ label: 'norm (log scale)', log: true, hold: 'union', key: `${width}/${noise}/${order}/${seed}` })
-  const ix = useAxis({ label: 'index i', range: [0, N + 1], nice: false })
-  const iy = useAxis({ label: 'value (log scale)', log: true, hold: 'union', key: `${width}/${noise}` })
-  const setLambda = (x: number) => state.set('logLambda', Math.max(-8, Math.min(2, Math.round(x * 4) / 4)))
+  const normRange = useHeldRange(
+    decadeRange([...v.error, ...v.residual, noise * Math.sqrt(N)]),
+    `${width}/${noise}/${order}/${seed}`,
+  )
+  const picardRange = useHeldRange(decadeRange([...sFloor, ...betaFloor]), `${width}/${noise}`)
+  const t = useTokens()
+  const opacity = stale ? 0.4 : 1
+  const buildSignal = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          points([{ name: 'blurred, noisy data b', x: T, y: problem.b, colour: t.muted, size: 4 }]),
+          lines([
+            { name: 'true signal', x: T, y: X_TRUE, colour: t.fg, width: 2, dash: 'dashed' },
+            { name: 'Tikhonov solution', x: T, y: v.solutions[j], colour: t.tab0, width: 2, opacity },
+          ]),
+        ],
+        {
+          figure: fig,
+          title: 'signal',
+          x: { label: 't', limits: [0, 1] },
+          y: { label: 'signal', limits: [-0.5, 1.5] },
+        },
+      ),
+    [problem, v, j, opacity, t],
+  )
+  const buildPath = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'error ‖x_λ − x_true‖', x: LOG_LAMBDAS, y: v.error, colour: t.tab0, width: 2, opacity },
+            { name: 'residual ‖Ax_λ − b‖', x: LOG_LAMBDAS, y: v.residual, colour: t.tab1, width: 2, opacity },
+          ]),
+          referenceLines({ y: [{ value: noise * Math.sqrt(N), label: 'σ√n' }] }, { colour: t.fg, dash: 'dashed' }),
+        ],
+        {
+          figure: fig,
+          title: 'error and residual',
+          x: { label: 'log₁₀ λ', limits: [-8, 2] },
+          y: { label: 'norm (log scale)', scale: 'log', limits: normRange },
+        },
+      ),
+    [v, noise, opacity, normRange, t],
+  )
+  const buildPicard = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          points([
+            { name: 'singular value sᵢ', x: index, y: sFloor, colour: t.tab2, opacity },
+            { name: 'data coefficient |uᵢᵀb|', x: index, y: betaFloor, colour: t.tab1, opacity },
+          ]),
+          referenceLines({ y: [{ value: Math.sqrt(LAMBDAS[j]), label: '√λ' }] }, { colour: t.fg, dash: 'dashed' }),
+          referenceLines({ y: [{ value: noise, label: 'σ' }] }, { colour: t.fg, dash: 'solid' }),
+        ],
+        {
+          figure: fig,
+          title: 'Picard plot',
+          x: { label: 'index i', limits: [0, N + 1] },
+          y: { label: 'value (log scale)', scale: 'log', limits: picardRange },
+        },
+      ),
+    [index, sFloor, betaFloor, j, noise, opacity, picardRange, t],
+  )
+  const setLambda = (x: number) => set({ logLambda: Math.max(-8, Math.min(2, Math.round(x * 4) / 4)) })
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Deblurring a signal by Tikhonov regularisation"
-      state={state}
-      hoverReadout={false}
       caption={`A signal on ${N} samples (a bump and a plateau) blurred by a Gaussian kernel and observed with white noise of standard deviation σ. Left: the true signal (dashed), the data, and the Tikhonov solution at the chosen λ. Middle: along the path, the error ‖x_λ − x_true‖ and the residual ‖Ax_λ − b‖, with the noise level σ√n that the discrepancy principle matches (horizontal line). Right: the Picard plot. The singular values sᵢ of the blur matrix fall steadily; the data coefficients |uᵢᵀb| follow them down until they reach the noise floor σ and then level off, so components beyond that index carry only noise. The line √λ is Tikhonov's soft cutoff: components with sᵢ above it pass, those below are damped. Wider blur makes the singular values fall faster, so fewer components can be recovered at a given noise level. A size penalty pulls the plateau and the bump towards zero; difference penalties leave constants or lines free and smooth the plateau's edges into ramps. Least squares (λ = 0) is off the scale. Drag the vertical line in the middle panel to move λ.`}
-      readouts={
+      controls={
         <>
-          <Readout label="λ / cutoff √λ" value={`${fmt(LAMBDAS[j])} / ${fmt(Math.sqrt(LAMBDAS[j]))}`} />
-          <Readout
-            label="error at this λ / smallest on the path"
-            value={`${fmt(v.error[j])} / ${fmt(v.error[best])}`}
+          <NumberField
+            label="blur width (samples)"
+            value={state.width}
+            onChange={(x) => set({ width: x })}
+            min={0.5}
+            max={4}
+            step={0.25}
           />
-          <Readout label="λ with the smallest error" value={fmt(LAMBDAS[best])} />
-          <Readout label="least-squares error (λ = 0)" value={fmt(v.naiveError)} />
-          <Readout
-            label="discrepancy principle λ (size penalty)"
-            value={v.morozov.attained ? fmt(v.morozov.lambda) : 'not attained'}
+          <NumberField
+            label="noise σ"
+            value={state.noise}
+            onChange={(x) => set({ noise: x })}
+            min={0.001}
+            max={0.1}
+            step={0.001}
+          />
+          <Select label="penalty ‖Lx‖²" value={state.order} options={PENALTIES} onChange={(x) => set({ order: x })} />
+          <NumberField
+            label="noise draw"
+            value={state.seed}
+            onChange={(x) => set({ seed: x })}
+            min={1}
+            max={999}
+            integer
+            slider={false}
+          />
+          <NumberField
+            label="log₁₀ λ"
+            value={state.logLambda}
+            onChange={(x) => set({ logLambda: x })}
+            min={-8}
+            max={2}
+            step={0.25}
           />
         </>
       }
+      readouts={[
+        { label: 'λ / cutoff √λ', value: `${fmt(LAMBDAS[j])} / ${fmt(Math.sqrt(LAMBDAS[j]))}` },
+        { label: 'error at this λ / smallest on the path', value: `${fmt(v.error[j])} / ${fmt(v.error[best])}` },
+        { label: 'λ with the smallest error', value: fmt(LAMBDAS[best]) },
+        { label: 'least-squares error (λ = 0)', value: fmt(v.naiveError) },
+        {
+          label: 'discrepancy principle λ (size penalty)',
+          value: v.morozov.attained ? fmt(v.morozov.lambda) : 'not attained',
+        },
+      ]}
     >
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-        <Plot x={sx} y={sy} title="signal">
-          <Points name="blurred, noisy data b" x={T} y={problem.b} muted size={4} />
-          <Curve name="true signal" x={T} y={X_TRUE} emphasis dashed />
-          <Curve name="Tikhonov solution" x={T} y={v.solutions[j]} slot={0} stale={run.stale} />
-        </Plot>
-        <Plot x={lx} y={ly} title="error and residual">
-          <Curve name="error ‖x_λ − x_true‖" x={LOG_LAMBDAS} y={v.error} slot={0} stale={run.stale} />
-          <Curve name="residual ‖Ax_λ − b‖" x={LOG_LAMBDAS} y={v.residual} slot={1} stale={run.stale} />
-          <Annotation y={noise * Math.sqrt(N)} text="σ√n" dashed />
-          <Handle kind="x" at={LOG_LAMBDAS[j]} label="λ" onDrag={setLambda} />
-        </Plot>
-        <Plot x={ix} y={iy} title="Picard plot">
-          <Points
-            name="singular value sᵢ"
-            x={index}
-            y={v.s.map((x) => Math.max(x, 1e-16))}
-            slot={2}
-            stale={run.stale}
-          />
-          <Points
-            name="data coefficient |uᵢᵀb|"
-            x={index}
-            y={v.beta.map((x) => Math.max(x, 1e-16))}
-            slot={1}
-            stale={run.stale}
-          />
-          <Annotation y={Math.sqrt(LAMBDAS[j])} text="√λ" dashed />
-          <Annotation y={noise} text="σ" />
-        </Plot>
+        <ResponsiveChart className="min-w-0" aspect={240 / 280} build={buildSignal} />
+        <ResponsiveChart
+          className="min-w-0"
+          aspect={240 / 280}
+          build={buildPath}
+          overlay={
+            <DraggableLine
+              axis="x"
+              value={LOG_LAMBDAS[j]}
+              onChange={setLambda}
+              min={-8}
+              max={2}
+              step={0.25}
+              label="λ"
+            />
+          }
+        />
+        <ResponsiveChart className="min-w-0" aspect={240 / 280} build={buildPicard} />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

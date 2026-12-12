@@ -1,4 +1,5 @@
-import { normal, stream } from 'aifn-compute/foundation/random'
+import { Generator, keyFromPath } from 'omai-engine/random'
+import { item } from 'omai-engine/tensor'
 /**
  * Linear-Gaussian state-space model z_t = A z_{t−1} + w_t, x_t = C z_t + v_t, with w_t ~ N(0, Q) and v_t ~ N(0, R),
  * plus the Kalman filter and the Rauch–Tung–Striebel smoother. Plain arrays keep the code close to the equations;
@@ -174,13 +175,13 @@ export function constantVelocity(q: number, r: number, shape: NoiseShape): Model
 
 /** Simulate a trajectory and its measurements from the model, starting at the origin with velocity (0.5, 0.2). */
 export function simulate(model: Model, steps: number, seed: number): { z: Vec[]; x: Vec[] } {
-  const g = stream(seed)
+  const g = new Generator(keyFromPath(0, seed))
   const Lq = cholesky(model.Q)
   const Lr = cholesky(model.R)
   const noise = (L: Mat) =>
     matvec(
       L,
-      L.map(() => normal(g)),
+      L.map(() => item(g.normal([]))),
     )
   let state = [0, 0, 0.5, 0.2]
   const z: Vec[] = []

@@ -1,28 +1,20 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+
+type CurveView = 'learning_curves' | 'test_uncertainty'
+
+const CURVE_VIEW_OPTIONS: { value: CurveView; label: string }[] = [
+  {
+    value: 'learning_curves',
+    label: 'Empirical Learning Curves (Train Error vs Validation Error vs Bayes Floor)',
+  },
+  { value: 'test_uncertainty', label: 'Test Set Sizing & 95% Binomial Margin of Error' },
+]
 
 export function LearningCurvesVisualizer() {
-  const state = useFigureState({
-    curveView: choice<'learning_curves' | 'test_uncertainty'>(
-      [
-        {
-          value: 'learning_curves',
-          label: 'Empirical Learning Curves (Train Error vs Validation Error vs Bayes Floor)',
-        },
-        { value: 'test_uncertainty', label: 'Test Set Sizing & 95% Binomial Margin of Error' },
-      ],
-      'learning_curves',
-      { label: 'sample size perspective' },
-    ),
-    sampleSizeN: slider(200, 20000, 3000, {
-      step: 200,
-      label: 'training sample size N',
-    }),
-    testSetSize: slider(100, 5000, 1000, {
-      step: 100,
-      label: 'evaluation test set size N_test (confidence interval width)',
-    }),
-  })
+  const { values, set } = useParams({ curveView: 'learning_curves' as CurveView, sampleSizeN: 3000, testSetSize: 1000 })
 
   const results = useMemo(() => {
     const bayesFloor = 4.0 // 4% irreducible Bayes error
@@ -45,14 +37,14 @@ export function LearningCurvesVisualizer() {
       bayesCurve.push(bayesFloor)
     }
 
-    const curN = state.sampleSizeN
+    const curN = values.sampleSizeN
     const curValError = bayesFloor + 45.0 * Math.pow(curN / 200.0, -0.42)
     const curTrainError = Math.max(0.2, bayesFloor - 3.8 * Math.pow(curN / 200.0, -0.3))
     const genGap = curValError - curTrainError
 
     // Test set binomial margin: 1.96 * sqrt(p * (1-p) / N_test)
     const pErr = curValError / 100.0
-    const se = Math.sqrt((pErr * (1.0 - pErr)) / state.testSetSize)
+    const se = Math.sqrt((pErr * (1.0 - pErr)) / values.testSetSize)
     const marginPct = 1.96 * se * 100.0
 
     // Marginal gain from doubling data: 2 * N
@@ -77,55 +69,112 @@ export function LearningCurvesVisualizer() {
       marginPct,
       marginalReduction,
     }
-  }, [state.sampleSizeN, state.testSetSize])
+  }, [values.sampleSizeN, values.testSetSize])
 
-  const axisX = useAxis({
-    label: 'Training Sample Size N (Thousands of Examples)',
-    range: [0.2, 20.2],
-  })
-
-  const axisY = useAxis({
-    label: 'Error Rate (%)',
-    range: [0, 42],
-  })
+  const t = useTokens()
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'Validation Error E_val(N)', x: results.nGrid, y: results.valCurve, colour: t.tab0, width: 2.5 },
+          ]),
+          lines([
+            { name: 'Training Error E_train(N)', x: results.nGrid, y: results.trainCurve, colour: t.tab1, width: 2 },
+          ]),
+          lines([
+            {
+              name: 'Irreducible Bayes Error Floor',
+              x: results.nGrid,
+              y: results.bayesCurve,
+              colour: t.tab2,
+              width: 1.8,
+              dash: 'dashed',
+            },
+          ]),
+          ...(values.curveView === 'test_uncertainty'
+            ? [
+                lines([
+                  {
+                    name: '95% CI Upper Bound',
+                    x: results.nGrid,
+                    y: results.valUpper,
+                    colour: t.tab0,
+                    width: 1.2,
+                    dash: 'dashed',
+                  },
+                ]),
+                lines([
+                  {
+                    name: '95% CI Lower Bound',
+                    x: results.nGrid,
+                    y: results.valLower,
+                    colour: t.tab0,
+                    width: 1.2,
+                    dash: 'dashed',
+                  },
+                ]),
+              ]
+            : []),
+          points([
+            { name: 'Operating Sample Size', x: [results.curN], y: [results.curValError], colour: t.tab0, size: 8 },
+          ]),
+        ],
+        {
+          figure: fig,
+          title: 'Empirical Error Trajectory vs Bayes Error Limit',
+          x: { label: 'Training Sample Size N (Thousands of Examples)', limits: [0.2, 20.2] },
+          y: { label: 'Error Rate (%)', limits: [0, 42] },
+        },
+      ),
+    [results, values, t],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Learning Curves, Power-Law Scaling and Test Set Uncertainty Bounds"
-      state={state}
-      hoverReadout={false}
       caption="Validation error decays toward the irreducible Bayes floor following power-law scaling (N^-alpha). The generalization gap shrinks with more training data, while the evaluation test set size dictates whether measured metric improvements are statistically significant or noise."
-      readouts={
+      controls={
         <>
-          <Readout label="Validation Error" value={`${results.curValError.toFixed(1)}%`} />
-          <Readout label="Training Error" value={`${results.curTrainError.toFixed(1)}%`} />
-          <Readout label="Generalization Gap" value={`${results.genGap.toFixed(1)}%`} />
-          <Readout
-            label="Test Set 95% Confidence"
-            value={`+/- ${results.marginPct.toFixed(2)}% (N_test = ${state.testSetSize})`}
+          <Select
+            label="sample size perspective"
+            value={values.curveView}
+            options={CURVE_VIEW_OPTIONS}
+            onChange={(v) => set({ curveView: v })}
+          />
+          <NumberField
+            label="training sample size N"
+            value={values.sampleSizeN}
+            onChange={(v) => set({ sampleSizeN: v })}
+            min={200}
+            max={20000}
+            step={200}
+            integer
+          />
+          <NumberField
+            label="evaluation test set size N_test (confidence interval width)"
+            value={values.testSetSize}
+            onChange={(v) => set({ testSetSize: v })}
+            min={100}
+            max={5000}
+            step={100}
+            integer
           />
         </>
       }
+      readouts={[
+        { label: 'Validation Error', value: `${results.curValError.toFixed(1)}%` },
+        { label: 'Training Error', value: `${results.curTrainError.toFixed(1)}%` },
+        { label: 'Generalization Gap', value: `${results.genGap.toFixed(1)}%` },
+        {
+          label: 'Test Set 95% Confidence',
+          value: `+/- ${results.marginPct.toFixed(2)}% (N_test = ${values.testSetSize})`,
+        },
+      ]}
     >
-      <Plot x={axisX} y={axisY} title="Empirical Error Trajectory vs Bayes Error Limit">
-        <Curve name="Validation Error E_val(N)" x={results.nGrid} y={results.valCurve} slot={0} width={2.5} />
-        <Curve name="Training Error E_train(N)" x={results.nGrid} y={results.trainCurve} slot={1} width={2} />
-        <Curve
-          name="Irreducible Bayes Error Floor"
-          x={results.nGrid}
-          y={results.bayesCurve}
-          slot={2}
-          dashed
-          width={1.8}
-        />
-        {state.curveView === 'test_uncertainty' && (
-          <>
-            <Curve name="95% CI Upper Bound" x={results.nGrid} y={results.valUpper} slot={0} dashed width={1.2} />
-            <Curve name="95% CI Lower Bound" x={results.nGrid} y={results.valLower} slot={0} dashed width={1.2} />
-          </>
-        )}
-        <Points name="Operating Sample Size" x={[results.curN]} y={[results.curValError]} slot={0} size={8} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

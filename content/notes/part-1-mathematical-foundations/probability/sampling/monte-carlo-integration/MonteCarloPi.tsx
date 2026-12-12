@@ -1,7 +1,18 @@
-import { useMemo } from 'react'
-import { Curve, Figure, formatNumber, int, Plot, Points, Readout, useAxis, useFigureState } from 'aifn-render'
-import { linspace, toFlat } from 'aifn-compute/foundation/tensor'
-import { stream, uniform } from 'aifn-compute/foundation/random'
+import { useCallback, useMemo, useState } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import { type Figure, niceRange, type Range, unionRange } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { Generator, keyFromPath } from 'omai-engine/random'
+import { item, linspace, toFlat } from 'omai-engine/tensor'
+
+/** An axis range that grows to cover each new fit of the data and never shrinks, so the axis holds still. */
+function useHeldRange(fit: Range): Range {
+  const [held, setHeld] = useState<Range>(fit)
+  const next = unionRange([held, fit]) ?? fit
+  if (next[0] !== held[0] || next[1] !== held[1]) setHeld(next)
+  return next
+}
 
 const MAX_SHOWN = 1500
 const SIGMA = 4 * Math.sqrt((Math.PI / 4) * (1 - Math.PI / 4))
@@ -14,14 +25,12 @@ const CHECKPOINTS = 160
  * predicts.
  */
 export function MonteCarloPi() {
-  const state = useFigureState({
-    logN: int(3, { min: 1, max: 5, step: 0.25, label: 'log₁₀ of sample size n' }),
-    seed: int(1, { min: 1, max: 30, step: 1, label: 'random seed' }),
-  })
+  const tk = useTokens()
+  const { values: state, set } = useParams({ logN: 3, seed: 1 })
 
   const r = useMemo(() => {
     const n = Math.round(10 ** state.logN)
-    const g = stream(state.seed)
+    const g = new Generator(keyFromPath(0, state.seed))
     const px: number[] = []
     const py: number[] = []
     const inside: number[] = []
@@ -30,8 +39,8 @@ export function MonteCarloPi() {
     const marks = new Set(toFlat(linspace(0, state.logN, CHECKPOINTS)).map((l) => Math.round(10 ** l)))
     let hits = 0
     for (let i = 1; i <= n; i++) {
-      const x = uniform(g)
-      const y = uniform(g)
+      const x = item(g.uniform([]))
+      const y = item(g.uniform([]))
       const hit = x * x + y * y <= 1
       if (hit) hits++
       if (i <= MAX_SHOWN) {
@@ -50,63 +59,89 @@ export function MonteCarloPi() {
     return { n, px, py, inside, tx, ty, estimate, se }
   }, [state.logN, state.seed])
 
-  const square = useMemo(
-    () =>
-      [
-        {
-          name: 'point',
-          x: r.px,
-          y: r.py,
-          group: r.inside,
-          groupNames: ['inside the quarter disc', 'outside'],
-        },
-        { name: 'x² + y² = 1', x: ARC.map(Math.cos), y: ARC.map(Math.sin), emphasis: true },
-      ] as const,
-    [r],
-  )
-
   const running = useMemo(() => {
     const band = toFlat(linspace(0, state.logN, 120))
     const half = band.map((l) => (1.96 * SIGMA) / Math.sqrt(10 ** l))
-    return [
-      { name: 'running estimate', x: r.tx, y: r.ty, slot: 0 },
-      { name: 'π', x: [0, state.logN], y: [Math.PI, Math.PI], emphasis: true, dashed: true },
-      { name: 'π ± 1.96 σ/√n', x: band, y: band.map((_, i) => Math.PI + half[i]), muted: true },
-      { name: 'π − 1.96 σ/√n', x: band, y: band.map((_, i) => Math.PI - half[i]), muted: true },
-    ] as const
-  }, [r, state.logN])
+    return { band, upper: band.map((_, i) => Math.PI + half[i]), lower: band.map((_, i) => Math.PI - half[i]) }
+  }, [state.logN])
+  const logRange = useHeldRange(niceRange([0, state.logN]))
 
-  const xAxis = useAxis({ label: 'x', range: [0, 1] })
-  const yAxis = useAxis({ label: 'y', range: [0, 1], equal: xAxis })
-  const xAxis2 = useAxis({ label: 'log₁₀ n', hold: 'union' })
-  const yAxis2 = useAxis({ label: 'estimate of π', range: [2.4, 3.9] })
+  const buildSquare = useCallback(
+    (fig: Figure) => {
+      // One point set per class, each in its own colour and marker.
+      const pick = (k: number) => ({
+        x: r.px.filter((_, i) => r.inside[i] === k),
+        y: r.py.filter((_, i) => r.inside[i] === k),
+      })
+      return cartesian(
+        [
+          points(
+            [
+              { name: 'inside the quarter disc', ...pick(0), colour: tk.tab0, symbol: 'circle', size: 4 },
+              { name: 'outside', ...pick(1), colour: tk.tab1, symbol: 'rect', size: 4 },
+            ].filter((p) => p.x.length > 0),
+          ),
+          lines([{ name: 'x² + y² = 1', x: ARC.map(Math.cos), y: ARC.map(Math.sin), colour: tk.fg }]),
+        ],
+        { figure: fig, aspect: 'equal', x: { label: 'x', limits: [0, 1] }, y: { label: 'y', limits: [0, 1] } },
+      )
+    },
+    [r, tk],
+  )
+
+  const buildRunning = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'running estimate', x: r.tx, y: r.ty, colour: tk.tab0 },
+            { name: 'π', x: [0, state.logN], y: [Math.PI, Math.PI], colour: tk.fg, dash: 'dashed' },
+            { name: 'π ± 1.96 σ/√n', x: running.band, y: running.upper, colour: tk.muted, width: 1 },
+            { name: 'π − 1.96 σ/√n', x: running.band, y: running.lower, colour: tk.muted, width: 1 },
+          ]),
+        ],
+        { figure: fig, x: { label: 'log₁₀ n', limits: logRange }, y: { label: 'estimate of π', limits: [2.4, 3.9] } },
+      ),
+    [r, running, state.logN, logRange, tk],
+  )
+
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Estimating π by Monte Carlo"
-      state={state}
       caption={`Points are uniform on the unit square; 4 × the fraction inside the quarter disc estimates π. The left panel shows at most ${MAX_SHOWN} of the points. The right panel follows the estimate as samples accumulate, against log₁₀ n. The grey band is π ± 1.96 σ/√n with σ = 1.642: each tenfold increase in n narrows it by √10 ≈ 3.2, whatever the seed.`}
-
-      readouts={
+      controls={
         <>
-          <Readout label="n" value={r.n.toLocaleString('en-GB')} />
-          <Readout label="estimate" value={formatNumber(r.estimate)} />
-          <Readout label="error" value={formatNumber(r.estimate - Math.PI)} />
-          <Readout label="standard error" value={formatNumber(r.se)} />
+          <NumberField
+            label="log₁₀ of sample size n"
+            value={state.logN}
+            onChange={(logN) => set({ logN })}
+            min={1}
+            max={5}
+            step={0.25}
+          />
+          <NumberField
+            label="random seed"
+            value={state.seed}
+            onChange={(seed) => set({ seed })}
+            min={1}
+            max={30}
+            integer
+          />
         </>
       }
+      readouts={[
+        { label: 'n', value: r.n.toLocaleString('en-GB') },
+        { label: 'estimate', value: formatNumber(r.estimate) },
+        { label: 'error', value: formatNumber(r.estimate - Math.PI) },
+        { label: 'standard error', value: formatNumber(r.se) },
+      ]}
     >
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <Plot x={xAxis} y={yAxis}>
-          <Points {...square[0]} />
-          <Curve {...square[1]} />
-        </Plot>
-        <Plot x={xAxis2} y={yAxis2} height={300}>
-          <Curve {...running[0]} />
-          <Curve {...running[1]} />
-          <Curve {...running[2]} />
-          <Curve {...running[3]} />
-        </Plot>
+        <ResponsiveChart square build={buildSquare} />
+        <ResponsiveChart aspect={1.15} build={buildRunning} />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

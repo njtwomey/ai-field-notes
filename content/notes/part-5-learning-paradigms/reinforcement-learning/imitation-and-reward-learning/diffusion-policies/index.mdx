@@ -2,27 +2,165 @@
 title: 'Diffusion policies'
 kind: technique
 summary: 'A diffusion policy models the distribution of actions given an observation with a denoising diffusion model and samples a short sequence of future actions. It keeps multimodal demonstrations that a Gaussian or mean-squared-error policy averages into an invalid action.'
-tags: [reinforcement-learning, imitation-learning, generative-models, robotics]
+tags: [reinforcement-learning, imitation-learning, generative-models, robotics, worked-example]
 aliases: ['diffusion policy', 'action chunking']
 requires: [behavioural-cloning, denoising-diffusion-probabilistic-models]
-related: [mixture-density-networks, robot-learning-datasets]
-references: []
-status: stub
-updated: 2026-10-17
+partOf: [reinforcement-learning]
+related: [mixture-density-networks, robot-learning-datasets, flow-matching, vision-language-action-models, energy-based-models]
+references: [chi2023, zhao2023act, janner2022, florence2021, shafiullah2022, black2024pi0, ho2020, song2021b]
+status: draft
+updated: 2026-12-05
 ---
 
+import { TwoWaysRound } from './TwoWaysRound'
+
 <Definition>
-To be written.
+A **diffusion policy** is a <NoteLink to="behavioural-cloning">behavioural-cloning</NoteLink> policy whose action
+distribution is a conditional denoising diffusion model. Given an observation $\ovec$, it starts from Gaussian noise and
+removes the noise step by step with a learnt network, ending at a sample of the actions the demonstrations would take in
+that situation. It usually samples a short sequence of future actions at once, called an action chunk
+<Cite id="chi2023" />.
 </Definition>
 
 ## Problem
 
+Demonstrations of the same situation often disagree. A teleoperator pushes a block round an obstacle on the left in one
+episode and on the right in the next. Both are correct. The conditional distribution of the action given the state then
+has two separate modes.
+
+A policy trained with squared error <Gloss name="mse" /> predicts the conditional mean, because the mean minimises
+expected squared error. The mean of "left" and "right" is "straight ahead", which hits the obstacle. A Gaussian policy
+with a learnt variance has the same mean and only widens its spread. Neither can represent "one of two actions, not
+anything between them".
+
+Earlier fixes changed the output layer. <NoteLink to="mixture-density-networks">Mixture density networks</NoteLink>
+predict a <NoteLink to="gaussian-mixture-model">mixture of Gaussians</NoteLink> with a fixed number of components.
+Behavior Transformers discretise actions into clusters and predict a cluster and an offset <Cite id="shafiullah2022" />.
+Implicit behavioural cloning learns an energy over actions and minimises it at test time <Cite id="florence2021" />.
+<NoteLink to="diffusion-models">Diffusion models</NoteLink>, which had become the standard generative model for images
+<Cite id="ho2020" />, represent arbitrary distributions over continuous vectors, train stably, and scale to
+high-dimensional outputs such as action sequences. Chi and colleagues applied them to robot policies and reported an
+average improvement of 46.9% over the previous best methods across 12 manipulation tasks from 4 benchmarks
+<Cite id="chi2023" />.
+
 ## Mechanism
+
+**Training.** Let $\Amat^0$ be an action chunk from the demonstrations, the next $H$ actions stacked into one vector,
+and $\ovec$ the observation that preceded it. A <Gloss name="ddpm" /> forward process corrupts the chunk at a random
+noise level $k \in \set{1, \dots, K}$:
+
+$$
+\Amat^k = \sqrt{\bar\alpha_k}\,\Amat^0 + \sqrt{1 - \bar\alpha_k}\,\epsilonvec,
+$$
+
+where the noise $\epsilonvec$ has independent standard Gaussian entries and $\bar\alpha_k$ falls from about 1 at $k = 1$
+to about 0 at $k = K$ by a fixed schedule. A network $\epsilonvec_{\thetavec}(\Amat^k, \ovec, k)$ is trained to predict
+the noise, by minimising
+
+$$
+\Lcal(\thetavec) = \expect\LB {\norm{\epsilonvec - \epsilonvec_{\thetavec}(\Amat^k, \ovec, k)}}^2 \RB,
+$$
+
+with the expectation over demonstrated pairs $(\ovec, \Amat^0)$, noise levels $k$ and noise $\epsilonvec$. This is
+squared error, but on the noise, not on the action. The minimiser at noise level $k$ is the posterior mean of the noise
+given the noisy chunk and the observation. That posterior mean differs depending on which mode the noisy chunk is closer
+to, so no averaging across modes happens at the level of the final sample.
+
+**Sampling.** Starting from $\Amat^K \sim \Gauss(\zeros, \Imat)$, each denoising step computes the network's estimate of
+the clean chunk and moves part of the way towards it, adding fresh noise of a scheduled size. After $K$ steps, $\Amat^0$
+is a sample from the learnt conditional distribution $p_{\thetavec}(\Amat \mid \ovec)$. Early steps, at high noise,
+decide which mode the sample goes to; later steps refine it within the mode. <Gloss name="ddim" /> sampling skips steps
+deterministically and reduces $K$ from about 100 at training to about 10 at execution <Cite id="song2021b" />.
+
+**Action chunks and receding horizon.** Predicting one action per step lets the sampled mode switch at every step, so
+the robot can dither between "left" and "right". Diffusion Policy predicts $H = 16$ future actions, executes the first 8
+and then replans from the new observation <Cite id="chi2023" />. A chunk commits to one mode for several steps and keeps
+the motion smooth. The Action Chunking Transformer, a <NoteLink to="conditional-variational-autoencoder">conditional
+variational autoencoder</NoteLink>, predicts chunks of 100 actions and averages the overlapping chunks it has predicted
+at successive steps <Cite id="zhao2023act" />.
+
+**The network.** The noise predictor conditions on the observation, usually camera images through a visual encoder and
+the robot's joint state, and on the noise level $k$. Chi and colleagues used either a one-dimensional convolutional
+<Gloss name="u-net" /> over the time axis of the chunk, with the observation entering through feature-wise modulation,
+or a transformer. π0 replaces diffusion by <NoteLink to="flow-matching">flow matching</NoteLink>, the same idea with a
+straight-line noise path, and attaches the action generator to a pretrained vision-language model to produce chunks of
+50 actions <Cite id="black2024pi0" />.
+
+<Derivation title="Why squared error on actions gives the mean">
+For a fixed observation, a deterministic policy output $\avec$ has expected squared error
+
+$$
+\expect\LB {\norm{\avec - \avec^0}}^2 \RB = {\norm{\avec - \expect[\avec^0]}}^2 + \expect\LB {\norm{\avec^0 - \expect[\avec^0]}}^2 \RB,
+$$
+
+where $\avec^0$ is a demonstrated action for that observation and the expectations are over the demonstrations. The
+second term does not depend on $\avec$, so the minimiser is $\avec = \expect[\avec^0]$, the conditional mean. With two
+equally likely modes at $-\mathbf{m}$ and $\mathbf{m}$, the mean is $\zeros$, which neither demonstration contains.
+</Derivation>
 
 ## Worked example
 
+Take a one-dimensional sideways action $a$ at the state just before an obstacle. Half the demonstrations steer $a = -1$
+(left) and half $a = +1$ (right), with negligible spread.
+
+**Step 1: the regression policy.** The mean action is $0.5 \times (-1) + 0.5 \times 1 = 0$. The robot goes straight.
+
+**Step 2: a noisy sample.** In the diffusion model at the noise level with $\bar\alpha = 0.5$, a noisy action $a^k$ is
+$\sqrt{0.5}\,a^0 = \pm 0.707$ plus Gaussian noise of variance $0.5$. Suppose the sampler holds $a^k = 0.3$.
+
+**Step 3: the denoiser's estimate.** The likelihood of $a^k$ under each mode is proportional to
+$\exp\paren{-(a^k \mp 0.707)^2 / (2 \times 0.5)}$. For the right mode this is $\exp(-0.166) = 0.847$; for the left mode
+$\exp(-1.014) = 0.363$. The posterior weight of "right" is $0.847 / (0.847 + 0.363) = 0.70$, and the estimate of the
+clean action is $0.70 \times 1 + 0.30 \times (-1) = 0.40$.
+
+**Step 4: the next step.** The sampler moves $a$ towards 0.40 and adds a smaller amount of noise. At the next, lower
+noise level, the sample sits further on the right, the right mode's weight rises above 0.70, and the estimate moves
+closer to 1. A sample that started on the left side would be pulled to $-1$ in the same way. Half the samples end at
+each mode and almost none near 0.
+
+The figure shows the same process in two dimensions. A point robot moves from the start to the goal past a round
+obstacle. Ten demonstrations go round it, five on each side. The action is the heading, and the demonstrated action
+distribution at a state is a mixture of the actions demonstrated nearby, with a kernel of width 0.25. The regression
+policy acts with the mixture's mean. The diffusion policy samples from the mixture by DDPM denoising with the exact
+noise prediction of that mixture, standing in for a trained network.
+
+<TwoWaysRound />
+
+The regression policy drives straight up and hits the obstacle after 13 steps. All 8 diffusion rollouts reach the goal,
+5 on the right and 3 on the left. At a state just below the obstacle, the 200 action samples start as a round Gaussian
+cloud and split into two groups during the 20 denoising steps, about half heading left; the regression action sits
+between the groups, pointing at the obstacle.
+
 ## Cost
+
+Training costs the same as a regression policy of the same size, plus the noise sampling: one network evaluation per
+training example. Execution costs $K$ network evaluations per chunk instead of one. With $K = 10$ DDIM steps and a chunk
+executed over 8 control steps, Diffusion Policy ran at about 10 Hz of replanning on a desktop <Gloss name="gpu" />
+<Cite id="chi2023" />. Flow-matching and <NoteLink to="consistency-models">consistency models</NoteLink> reduce sampling
+to a few evaluations.
 
 ## Trade-offs
 
+- Diffusion policies represent multimodal and discontinuous action distributions without choosing a number of modes in
+  advance, unlike mixture density networks.
+- They train with a plain regression loss, without the negative sampling of
+  <Gloss name="energy-based-model">energy-based models</Gloss> or the adversarial game of
+  <NoteLink to="generative-adversarial-imitation-learning">GAIL</NoteLink>.
+- They remain behavioural cloning. They copy the demonstrations' distribution and still suffer compounding error on
+  states the demonstrations do not cover; action chunks reduce the number of decision points but do not remove the
+  problem.
+- Sampling is slower than a single forward pass. High-rate control needs few-step samplers or chunking.
+- The same model can plan: Diffuser samples whole state-action trajectories and steers them towards high return with a
+  learnt value <Cite id="janner2022" />.
+
 ## Pitfalls
+
+- **Mode switching between chunks.** Independent samples at successive replanning steps can pick different modes and
+  make the robot hesitate. Longer chunks, executing more of each chunk, or warm-starting from the previous chunk keep
+  the choice consistent.
+- **Too few denoising steps.** Very few steps without a distilled or flow-matching model blur the modes back towards the
+  mean.
+- **Action normalisation.** The noise schedule assumes data on a unit scale. Unnormalised actions, such as joint angles
+  in radians mixed with gripper widths in millimetres, train poorly.
+- **Judging by training loss.** The noise-prediction loss says little about rollout success. Evaluate by running the
+  policy, as for any cloned policy.

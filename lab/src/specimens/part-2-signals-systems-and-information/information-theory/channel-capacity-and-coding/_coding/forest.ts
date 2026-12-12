@@ -1,6 +1,7 @@
 /**
- * Drawing Huffman's forest: where each node of a `HuffmanState` sits, and a tween that moves nodes smoothly from one
- * step's places to the next. Presentation only: the forest itself (roots, children, queue order) is read from the state.
+ * Drawing Huffman's forest: where each node of a forest sits, and a tween that moves nodes smoothly from one step's
+ * places to the next. Presentation only: the forest itself (roots, children, queue order) is read from the state of
+ * omai-engine's `huffmanAlgorithm` (through {@link popOrder}, which puts its heap-ordered queue in pop order).
  *
  * Layout: the roots, in queue order (pop order, left to right), sit on one row, the queue row; each root's subtree
  * hangs below it with its leaves one slot apart in digit order and every parent centred over its children. At step 0
@@ -8,7 +9,7 @@
  * which takes the place in the row where the queue inserted it; at the end the row holds the root of the whole tree.
  * Every leaf takes the same width at every step, so subtrees slide rather than resize.
  */
-import type { HuffmanState } from 'aifn-methods/information/coding'
+import type { HuffmanState } from 'omai-engine/information'
 import { useEffect, useRef, useState } from 'react'
 
 export type Point = { x: number; y: number }
@@ -18,8 +19,23 @@ export const SLOT = 1.2
 export const GAP = 0.8
 export const LEVEL = 1.45
 
+/** A forest of merge trees: each node's children in digit order, and the roots still to merge in pop order. */
+export type Forest = {
+  readonly nodes: readonly { readonly children: readonly number[] }[]
+  readonly queue: readonly number[]
+}
+
+/**
+ * A `huffmanAlgorithm` state as a {@link Forest}: its queue (kept in heap order) sorted into the order the algorithm
+ * pops it, least weight first and ties by creation order (original leaves before merged nodes of the same weight).
+ */
+export function popOrder(state: HuffmanState): Forest {
+  const weight = (v: number) => state.nodes[v]?.weight ?? 0
+  return { nodes: state.nodes, queue: [...state.queue].sort((a, b) => weight(a) - weight(b) || a - b) }
+}
+
 /** Each node's centre at this state (nodes not yet created are absent), centred on x = 0. */
-export function forestLayout(state: HuffmanState): Map<number, Point> {
+export function forestLayout(state: Forest): Map<number, Point> {
   const pos = new Map<number, Point>()
   let cursor = 0
   const place = (v: number, depth: number) => {

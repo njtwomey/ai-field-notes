@@ -7,19 +7,26 @@ aliases:
   [µP, muP, maximal update parametrization, µTransfer, muTransfer, zero-shot hyperparameter transfer, tensor programs]
 requires: [weight-initialisation, adam]
 related:
-  [training-stability-at-scale, embeddings-and-output-heads, learning-rate-schedules, scaled-dot-product-attention]
+  [
+    training-stability-at-scale,
+    embeddings-and-output-heads,
+    learning-rate-schedules,
+    scaled-dot-product-attention,
+    transformer-optimisers-and-learning-rate-schedules,
+  ]
 references: [yang2021tp4, yang2021mup, wortsman2023]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-05
 ---
+
+import { CoordinateCheck } from './CoordinateCheck'
 
 <Definition>
   A **parameterisation** specifies, for each weight matrix, how its initialisation variance, its
   <Gloss name="learning-rate">learning rate</Gloss> and any multiplier scale with the network width $n$. The **maximal
-  update parameterisation** (µP) is the one in which, as $n
-  \to \infty$, activations stay of order 1 at initialisation and every layer's features change by order 1 per training
-  step <Cite id="yang2021tp4" />. **µTransfer** tunes hyperparameters on a narrow model in µP and reuses them unchanged
-  on a wide one <Cite id="yang2021mup" />.
+  update parameterisation** (µP) is the one in which, as $n \to \infty$, activations stay of order 1 at initialisation
+  and every layer's features change by order 1 per training step <Cite id="yang2021tp4" />. **µTransfer** tunes
+  hyperparameters on a narrow model in µP and reuses them unchanged on a wide one <Cite id="yang2021mup" />.
 </Definition>
 
 ## Problem
@@ -32,10 +39,10 @@ is a parameterisation in which the best hyperparameters do not depend on width.
 
 ## Mechanism
 
-Consider a network with a fixed input dimension, hidden layers of width $n$ and a fixed output dimension. Three kinds of
-weight matrix scale differently: **input weights** map a fixed dimension to $n$, **hidden weights** map $n$ to $n$, and
-**output weights** map $n$ to a fixed dimension. Write $\hvec \in \reals^n$ for a hidden activation vector whose
-coordinates are of order 1.
+Consider a network with a fixed input dimension, <NoteLink to="multilayer-perceptron">hidden layers</NoteLink> of width
+$n$ and a fixed output dimension. Three kinds of weight matrix scale differently: **input weights** map a fixed
+dimension to $n$, **hidden weights** map $n$ to $n$, and **output weights** map $n$ to a fixed dimension. Write
+$\hvec \in \reals^n$ for a hidden activation vector whose coordinates are of order 1.
 
 ### How much one Adam step changes a layer's output
 
@@ -57,9 +64,8 @@ $$
 $$
 
 The sum $\norm{\hvec}_1 = \sum_i \operatorname{sign}(h_i)\,h_i = \sum_i \abs{h_i}$ runs over the fan-in. Every term is
-positive, because the update is correlated with the input it was computed from, so the terms add coherently rather
-than cancelling, and $\norm{\hvec}_1$ is of order $n$. Each output coordinate changes by order
-$\eta \cdot \text{fan-in}$.
+positive, because the update is correlated with the input it was computed from, so the terms add coherently rather than
+cancelling, and $\norm{\hvec}_1$ is of order $n$. Each output coordinate changes by order $\eta \cdot \text{fan-in}$.
 
 ### Learning rates
 
@@ -96,8 +102,8 @@ For Adam, Yang et al. give <Cite id="yang2021mup" />:
 | hidden weights        | $1/\text{fan-in}$       | $\propto 1/\text{fan-in}$ |
 | output weights        | $1/\text{fan-in}^2$     | $\propto 1/\text{fan-in}$ |
 
-A transformer needs one more change: attention logits use $\qvec \cdot \kvec/d_h$ instead of $\qvec \cdot
-\kvec/\sqrt{d_h}$. The $1/\sqrt{d_h}$ of <NoteLink to="scaled-dot-product-attention">scaled dot-product
+A transformer needs one more change: attention logits use $\qvec \cdot \kvec/d_h$ instead of
+$\qvec \cdot \kvec/\sqrt{d_h}$. The $1/\sqrt{d_h}$ of <NoteLink to="scaled-dot-product-attention">scaled dot-product
 attention</NoteLink> assumes that $\qvec$ and $\kvec$ are independent, so their dot product is a random walk of size
 $\sqrt{d_h}$. After training they are correlated, and the dot product grows as $d_h$ by the same coherent-sum argument
 <Cite id="yang2021mup" />.
@@ -114,18 +120,38 @@ entry of the table by the matching power of $n_0/n$. The hidden initialisation v
 learning rates get $n_0/n$, the output initialisation variance gets $(n_0/n)^2$, and the input-layer settings are
 unchanged. At $n = n_0$ every factor is 1, so the model coincides with the model the hyperparameters were tuned on.
 
+## A coordinate check
+
+Yang et al. verify an implementation of µP with a **coordinate check**: train networks of several widths for a few steps
+and plot, against width, the typical size of each layer's change in output <Cite id="yang2021mup" />. Under a correct µP
+every curve is flat. A curve that rises with width marks a layer whose updates blow up; one that falls marks a layer
+that stops learning.
+
+The figure runs the check on networks with 8 inputs, two <Gloss name="relu" /> layers of width $n$ from 32 to 1024 and 4
+outputs, after one Adam step at base learning rate $10^{-2}$ with base width $n_0 = 64$:
+
+1. **Hidden layer, SP.** The root-mean-square change of the second layer's features grows from 0.079 at $n = 32$ to 2.06
+   at $n = 1024$: a factor 26 for a width 32 times larger, close to the $\eta n$ of the coherent sum.
+2. **Output, SP.** The change in the output grows from 0.19 to 32, a factor 170. The output layer's own update grows as
+   $n$, and so does the change in the hidden features it reads.
+3. **Hidden layer and output, µP.** With the hidden and output learning rates divided by $n/n_0$ and the output
+   initialisation shrunk, the changes go from 0.15 to 0.12 and from 0.44 to 0.40: flat within the noise of one step.
+4. **Input layer.** Its fan-in is 8 at every width, so its learning rate is the same in both parameterisations and its
+   change stays near 0.022.
+
+<CoordinateCheck />
+
 ## Evidence
 
 Yang et al. tuned a 40-million-parameter proxy in µP and transferred its hyperparameters to a 6.7-billion-parameter
 <Gloss name="gpt-3" />. The result outperformed the published GPT-3 6.7B, and the tuning cost 7% of the pre-training
 cost <Cite id="yang2021mup" />.
 
-Transfer across width has theoretical support. Transfer across depth,
-<NoteLink to="minibatching-and-batch-size">batch size</NoteLink>, sequence length and training time was validated
-empirically on transformers. Regularisation hyperparameters, such as dropout and
-<Gloss name="weight-decay">weight decay</Gloss>, do not transfer. Wortsman et al. found that µP kept the optimal
-learning rate fixed across widths but did not reduce the sensitivity of the loss to the learning rate
-<Cite id="wortsman2023" />.
+Transfer across width has theoretical support. Transfer across depth, <NoteLink to="minibatching-and-batch-size">batch
+size</NoteLink>, sequence length and training time was validated empirically on transformers. Regularisation
+hyperparameters, such as dropout and <Gloss name="weight-decay">weight decay</Gloss>, do not transfer. Wortsman et al.
+found that µP kept the optimal learning rate fixed across widths but did not reduce the sensitivity of the loss to the
+learning rate <Cite id="wortsman2023" />.
 
 ## Worked example
 
@@ -151,7 +177,8 @@ per-group learning rates and initialisations.
 - **<NoteLink to="embeddings-and-output-heads">Tied embeddings</NoteLink>.** The input and output matrices require
   different scalings. Yang et al. give an equivalent form that moves the scaling into multipliers so that the matrix can
   be shared <Cite id="yang2021mup" />.
-- **Scope.** The theory covers width. Depth needs its own rules, and µP does not remove instabilities with other
-  causes; see <NoteLink to="training-stability-at-scale">training stability at scale</NoteLink>.
-- **Adoption.** µP changes many defaults at once, and a mistake in one layer's rule silently breaks transfer. A standard
-  check is to train a few widths and confirm that the loss-against-learning-rate curves share a minimum.
+- **Scope.** The theory covers width. Depth needs its own rules, and µP does not remove instabilities with other causes;
+  see <NoteLink to="training-stability-at-scale">training stability at scale</NoteLink>.
+- **Adoption.** µP changes many defaults at once, and a mistake in one layer's rule silently breaks transfer. A
+  coordinate check, as in the figure above, catches most such mistakes in seconds. A second check is to train a few
+  widths and confirm that the loss-against-learning-rate curves share a minimum.

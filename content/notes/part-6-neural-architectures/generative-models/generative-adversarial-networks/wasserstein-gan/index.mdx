@@ -3,14 +3,16 @@ title: Wasserstein GAN
 kind: concept
 summary: 'A Wasserstein GAN trains the generator to minimise the Wasserstein-1 distance to the data, estimated through Kantorovich–Rubinstein duality by a 1-Lipschitz critic: $\min_G \max_{\norm{f}_{\mathrm{Lip}} \le 1} \expect_{\text{data}} f(\xvec) - \expect_{\zvec} f(G(\zvec))$. The Lipschitz bound is enforced by weight clipping or a gradient penalty.'
 tags: [optimal-transport, deep-learning, generative-models, adversarial-training, divergences, worked-example]
-aliases: [WGAN, WGAN-GP, Wasserstein GAN with gradient penalty, gradient penalty, critic network, weight clipping]
+aliases: [WGAN, WGAN-GP, Wasserstein GAN with gradient penalty, critic network, weight clipping]
 requires: [generative-adversarial-network, wasserstein-distances]
 partOf: [optimal-transport]
-related: [f-divergences-and-jensen-shannon, sinkhorn-divergences, sliced-wasserstein-distance, frechet-inception-distance]
-references: [arjovsky2017, gulrajani2017, miyato2018, goodfellow2014, villani2009]
+related: [f-divergences-and-jensen-shannon, sinkhorn-divergences, sliced-wasserstein-distance, frechet-inception-distance, stabilising-generative-adversarial-network-training]
+references: [arjovsky2017, gulrajani2017, miyato2018, goodfellow2014, villani2009, mescheder2018]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-05
 ---
+
+import { CriticFit } from './CriticFit'
 
 <Definition>
 Let $p_{\text{data}}$ be the data distribution and $p_{\thetavec}$ the distribution of $G_{\thetavec}(\zvec)$ for noise
@@ -111,10 +113,26 @@ matched pairs, since the optimal coupling is unknown. The penalty is per sample,
 <NoteLink to="layer-normalisation">layer normalisation</NoteLink> or none, not <NoteLink to="batch-normalisation">batch
 normalisation</NoteLink>, which would couple the gradients of different samples <Cite id="gulrajani2017" />.
 
-**Spectral normalisation** divides each weight matrix by its largest singular value, estimated by
-<NoteLink to="eigendecomposition">power iteration</NoteLink>. Each linear layer is then 1-Lipschitz, and with
-1-Lipschitz activations so is the network <Cite id="miyato2018" />. It is cheaper than the gradient penalty and is also
-used with the standard GAN loss.
+**<NoteLink to="weight-and-spectral-normalisation">Spectral normalisation</NoteLink>** divides each weight matrix by its
+largest singular value, estimated by <NoteLink to="eigendecomposition">power iteration</NoteLink>. Each linear layer is
+then 1-Lipschitz, and with 1-Lipschitz activations so is the network <Cite id="miyato2018" />. It is cheaper than the
+gradient penalty and is also used with the standard GAN loss.
+
+**The three choices side by side.** The figure holds the generator fixed and trains only the critic, so the critic's
+estimate can be compared with the exact $W_1$ between the same two sample sets, computed by
+<NoteLink to="optimal-transport">optimal transport</NoteLink>. With the gradient penalty the estimate settles close to
+$W_1$, and the critic's gradient norm at the generated points is close to 1, as the property of the optimal critic
+predicts. The penalty is soft, so the estimate can rise a little above $W_1$. Spectral normalisation bounds each layer
+separately; the product of the bounds is loose, so the critic cannot reach the best 1-Lipschitz function and its
+estimate stays below $W_1$. Without any constraint the objective has no maximum: the critic scales its outputs up
+without limit, and the estimate grows with every step.
+
+<CriticFit />
+
+Neither constraint makes the full game converge. With a finite number of critic steps per generator step, WGAN and
+WGAN-GP can circle the equilibrium instead of reaching it <Cite id="mescheder2018" />. Zero-centred penalties, spectral
+normalisation of standard GANs and separate <Gloss name="learning-rate">learning rates</Gloss> for the two players are
+compared in <NoteLink to="stabilising-generative-adversarial-network-training">stabilising GAN training</NoteLink>.
 
 ## Worked example
 

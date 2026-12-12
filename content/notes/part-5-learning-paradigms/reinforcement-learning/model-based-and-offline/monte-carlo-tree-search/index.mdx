@@ -5,24 +5,128 @@ summary: 'Monte Carlo tree search grows a search tree from the current state by 
 tags: [reinforcement-learning, model-based, planning, tree-search, worked-example]
 aliases: ['MCTS', 'UCT', 'upper confidence bounds applied to trees', 'rollout policy']
 requires: [markov-decision-process, upper-confidence-bound-algorithm]
-related: [alphazero-and-muzero, model-based-reinforcement-learning]
-references: []
-status: stub
-updated: 2026-10-17
+related: [alphazero-and-muzero, model-based-reinforcement-learning, markov-games, search-over-reasoning-steps]
+references: [kocsis2006, coulom2006, browne2012, auer2002, silver2016]
+status: draft
+updated: 2026-12-05
 ---
 
+import { MctsWalk } from './MctsWalk'
+
 <Definition>
-To be written.
+**Monte Carlo tree search** (<Gloss name="mcts" />) chooses an action in a state $s_0$ by growing a search tree rooted
+at $s_0$ with a model of the environment, such as the rules of a game. Each node stores a visit count $N$ and a total
+return $W$; its mean value is $Q = W/N$. One **simulation** has four phases <Cite id="browne2012" />:
+
+1. **Selection.** From the root, descend through nodes whose children are all in the tree, at each node choosing a child
+   by a bandit rule.
+2. **Expansion.** Add one child of the node reached to the tree.
+3. **Evaluation.** Estimate the new node's value, originally by a **rollout**: play random moves from it to the end of
+   the game and take the result.
+4. **Backup.** Add 1 to $N$ and the result to $W$ of every node on the path from the root.
+
+After a budget of simulations, the move to the most visited child of the root is played. **Upper confidence bounds
+applied to trees** (<Gloss name="uct" />) is MCTS whose selection rule at a node with visit count $N$ picks the child
+$a$ maximising $Q(a) + c\sqrt{\ln N / N(a)}$, the upper confidence bound UCB1 <Cite id="kocsis2006" />.
 </Definition>
 
 ## Problem
 
+A game or planning problem is a tree of positions. Minimax search finds the best move by evaluating every line to the
+end, which is impossible in games with many moves per position and long games: Go has about 250 legal moves per position
+and games of about 150 moves. Depth-limited search needs an evaluation function for positions at the depth limit, and
+for Go no good hand-written evaluation function was known.
+
+Monte Carlo evaluation needs none. The value of a position can be estimated by playing many random games from it and
+averaging the results. Plain Monte Carlo spends its games evenly on
+every move, including moves that are clearly bad. MCTS spends them where they matter: it builds a tree as it goes, and
+the bandit rule sends more simulations down the lines that look best while still checking the others
+<Cite id="coulom2006" />.
+
 ## Mechanism
+
+**Selection as a bandit at every node.** Each node's children form a <Gloss name="multi-armed-bandit">multi-armed
+bandit</Gloss>, whose arms are moves and whose rewards are simulation results. The
+<NoteLink to="upper-confidence-bound-algorithm">UCB1</NoteLink> rule adds to each mean an exploration term that shrinks
+as the arm is tried and grows slowly as the parent is visited <Cite id="auer2002" />. A move that looks poor after a few
+visits keeps a large bonus and is retried; a move that keeps looking poor gets a vanishing share of visits. Unvisited
+children are tried first, since their bonus is infinite. The constant $c$ sets the balance; $c = \sqrt 2$ is UCB1's
+value for rewards in $[0, 1]$, and it is tuned in practice.
+
+**Two players.** In a game for two players, each node's statistics are kept from the point of view of the player who
+moved into it, so selection at every node maximises for the player to move there. A win for one player is backed up as
+$+1$ at that player's nodes and $-1$ at the opponent's.
+
+**Growth.** Each simulation adds one node, so the tree grows towards the moves that the bandits favour. Lines that are
+rarely chosen stay shallow; the principal line becomes deep. The rollout from the new node supplies a noisy evaluation
+where the tree ends.
+
+**Convergence.** Kocsis and Szepesvári showed that UCT's estimate of the root value converges to the minimax value as
+the number of simulations grows, and that the probability of choosing a wrong move at the root falls to zero
+<Cite id="kocsis2006" />. The search is **anytime**: it can be stopped after any number of simulations and returns the
+most visited move so far.
+
+**The final choice.** The most visited child is chosen rather than the one with the highest mean, because a high mean
+from few visits is unreliable, while a high visit count means the bandit kept preferring that move after many results.
+
+<MctsWalk />
+
+The figure runs UCT on two tic-tac-toe positions. In "block the column", X must play the bottom centre or lose. After
+1000 simulations with $c = \sqrt 2$ the search has given that move 908 visits and each of the four losing moves 20 to 25.
+The losing moves' mean results stay near $-0.65$, not their exact value of $-1$, because random rollouts often miss the
+opponent's winning reply. The visit counts, not the means, identify the move.
 
 ## Worked example
 
+**One selection step.** A node has been visited $N = 100$ times. Move $a$ has mean value $Q(a) = 0.6$ from $N(a) = 40$
+visits; move $b$ has $Q(b) = 0.5$ from $N(b) = 10$ visits. With $c = \sqrt 2$ and $\ln 100 = 4.605$:
+
+1. Move $a$ scores $0.6 + \sqrt 2\sqrt{4.605/40} = 0.6 + 0.48 = 1.08$.
+2. Move $b$ scores $0.5 + \sqrt 2\sqrt{4.605/10} = 0.5 + 0.96 = 1.46$.
+3. The search descends through $b$, although its mean is lower, because 10 visits leave its value uncertain.
+
+**One backup.** Suppose the simulation descends root $\to b \to$ a node $x$ for the opponent, expands a new child $y$ of
+$x$, and the rollout from $y$ ends in a win for the root player. Then:
+
+1. The root's count becomes 101.
+2. Node $b$, whose statistics belong to the root player, becomes $N(b) = 11$ with total $W(b) = 5 + 1 = 6$, mean
+   $6/11 = 0.545$.
+3. Node $x$, whose statistics belong to the opponent who moved into it, counts the win as $-1$.
+4. The new node $y$ starts with $N = 1$ and the result from its mover's side.
+
+At the next visit to the root, $b$ scores $0.545 + \sqrt 2\sqrt{\ln 101/11} = 0.545 + 0.92 = 1.46$, still above $a$'s
+$0.6 + \sqrt 2\sqrt{\ln 101/40} = 1.08$. The bonus of $b$ shrinks with each visit, and after enough visits $a$'s higher
+mean wins the selection again unless $b$'s results improve.
+
 ## Cost
+
+A simulation costs one descent through the tree, $O(d\,b)$ for depth $d$ and $b$ children scored per node, plus a
+rollout of up to the remaining game length. Memory is one node per simulation. The search parallelises over simulations
+with care for nodes being visited by several threads at once. Quality improves with the simulation budget; strong
+programs use tens of thousands to millions of simulations per move <Cite id="browne2012" />.
 
 ## Trade-offs
 
+- **Exploration constant.** A small $c$ commits early to the move whose first rollouts were best and can stay there; a
+  large $c$ spreads visits and converges slowly. The right value depends on the scale of the returns.
+- **Rollouts against learned evaluation.** Random rollouts are cheap and unbiased only for random play, which is not the
+  game's real value. Domain knowledge in the rollout policy, or a learned <Gloss name="value-function">value
+  function</Gloss> that replaces rollouts, gives better evaluations; AlphaGo used both <Cite id="silver2016" />, and its
+  successors in <NoteLink to="alphazero-and-muzero">AlphaZero and MuZero</NoteLink> use only a learned value and a
+  learned prior over moves.
+- **Generality.** MCTS needs only a simulator: legal moves, transitions and terminal results. It applies to games, to
+  planning in <NoteLink to="markov-decision-process">Markov decision processes</NoteLink> with a generative model, and
+  to search over sequences such as <NoteLink to="search-over-reasoning-steps">reasoning steps</NoteLink>. Large or
+  continuous action sets need extensions such as progressive widening, which adds children as a node's visit count
+  grows.
+
 ## Pitfalls
+
+- **Shallow traps.** A move that loses to one precise reply can look good to random rollouts, which rarely find the
+  reply. Until the tree reaches the reply, the search overrates the move.
+- **Biased means.** The mean values estimate the value of the position under the search's own mix of tree policy and
+  random play, not under best play, as the figure's $-0.65$ for lost positions shows.
+- **Unscaled rewards.** UCB1's constant assumes rewards in a fixed range; returns on another scale need $c$ rescaled or
+  the returns normalised.
+- **Choosing by mean.** Picking the root child with the highest mean rather than the most visits can select a move with
+  few, lucky visits.

@@ -2,25 +2,175 @@
 title: 'Perceiver and latent-array attention'
 kind: concept
 summary: 'A Perceiver cross-attends from a small learned array of $M$ latent vectors to an input of $N$ elements, then runs self-attention on the latents only. Cost grows as $O(MN)$ instead of $O(N^2)$, and one architecture reads images, audio and point clouds.'
-tags: [transformer, attention, multimodal]
+tags: [transformer, attention, multimodal, worked-example]
 aliases: ['Perceiver', 'Perceiver IO', 'latent array', 'latent bottleneck attention']
 requires: [encoder-decoder-cross-attention, multi-head-attention]
-related: [vision-language-connectors, efficient-attention]
-references: []
-status: stub
-updated: 2026-10-17
+related: [vision-language-connectors, efficient-attention, low-rank-and-hashing-attention, vision-transformer, encoder-decoder-transformers, looped-and-universal-transformers]
+references: [jaegle2021perceiver, jaegle2022perceiverio, lee2019settransformer, alayrac2022, vaswani2017]
+status: draft
+updated: 2026-12-05
 ---
 
+import { LatentCost } from './LatentCost'
+import { PerceiverDiagram } from './PerceiverDiagram'
+
 <Definition>
-To be written.
+A **Perceiver** encodes an input array $\Xmat \in \reals^{N \times C}$ of $N$ elements with $C$ channels into a
+learned **latent array** $\Zmat \in \reals^{M \times D}$ of $M \ll N$ vectors of width $D$. A cross-attention layer
+takes its queries from the latents and its keys and values from the input, so it computes $M \times N$ scores. A stack
+of self-attention layers then works on the $M$ latents alone, at $M \times M$ scores per layer. The pair can be
+repeated, and the final latents are pooled for a prediction or, in **Perceiver IO**, read by output queries
+<Cite id="jaegle2021perceiver" /> <Cite id="jaegle2022perceiverio" />.
 </Definition>
 
 ## Intuition
 
+Self-attention over $N$ positions computes $N^2$ scores per head and layer. A $224 \times 224$ image has 50,176 pixels,
+so one self-attention layer over its pixels would compute $2.5 \times 10^9$ scores per head. The
+<NoteLink to="vision-transformer">vision transformer</NoteLink> avoids this by cutting the image into $16 \times 16$
+patches, which leaves 196 tokens. Patching shrinks the input with a rule that only suits images. Audio, point clouds and
+video each need their own rule.
+
+The Perceiver shrinks the other side of the attention matrix. In
+<NoteLink to="encoder-decoder-cross-attention">cross-attention</NoteLink> the number of queries and the number of keys
+are independent: an $m \times n$ score matrix needs $m$ queries and $n$ keys. The Perceiver fixes the queries to a small
+learned array of $M$ latents, say 512, and lets the keys and values be the whole input. Each latent asks one question of
+every input element and receives a weighted average of their values. The latents then talk among themselves with
+ordinary self-attention, which costs $M^2$ per layer whatever the size of the input.
+
+The latent array acts as a bottleneck with a fixed number of slots. The design keeps the
+<NoteLink to="transformer">transformer block</NoteLink> and changes only where the queries come from: the latents play
+the role of the decoder in an <NoteLink to="encoder-decoder-transformers">encoder–decoder</NoteLink>, with the raw input
+as the encoder output.
+
+<PerceiverDiagram />
+
 ## Details
+
+### One cross-attend
+
+Let $\Wmat_Q \in \reals^{D \times d_k}$, $\Wmat_K \in \reals^{C \times d_k}$ and $\Wmat_V \in \reals^{C \times D}$
+be learned projections. The cross-attend computes
+
+$$
+\Amat = \operatorname{softmax}\paren{\frac{\Zmat \Wmat_Q (\Xmat \Wmat_K)\transpose}{\sqrt{d_k}}} \in \reals^{M \times N},
+\qquad \Zmat' = \Zmat + \Amat \Xmat \Wmat_V ,
+$$
+
+with the softmax taken along each row, followed by a feed-forward layer with a residual connection, as in any
+transformer block. Row $i$ of $\Amat$ holds latent $i$'s weights over the $N$ inputs. The output $\Zmat'$ has $M$ rows
+whatever $N$ is.
+
+### Cost
+
+Write $C$ for the number of cross-attends and $S$ for the self-attention layers on the latents after each. One
+cross-attend computes $MN$ scores and one latent layer $M^2$. Per example and head the encoder computes
+
+$$
+\underbrace{C M N}_{\text{cross-attends}} + \underbrace{C S M^2}_{\text{latent layers}}
+$$
+
+scores. A transformer with the same number of attention layers, $L = C(1 + S)$, all over the $N$ inputs, computes
+$L N^2$. At $N = M$ the two counts are equal: $C(1 + S)M^2 = C M^2 + C S M^2$. For $N > M$ the Perceiver is cheaper, and
+the ratio grows linearly in $N/M$, because the Perceiver's cost is linear in $N$ and the transformer's quadratic.
+Jaegle et al. state the same scaling as $O(MN + LN^2)$ in their notation, which swaps the two letters: $M$ is the input
+and $N$ the latent count <Cite id="jaegle2021perceiver" />.
+
+The key and value projections of each cross-attend still touch every input element once. Their cost is linear in $N$,
+and with raw pixels it is a large share of the total.
+
+### Positions
+
+Cross-attention treats its keys as a set. Permuting the rows of $\Xmat$ permutes the columns of $\Amat$ and the rows of
+$\Xmat\Wmat_V$ in the same way, and the product $\Amat \Xmat \Wmat_V$ does not change. Without help a Perceiver
+cannot tell where a pixel is. It is given positions as features: each input element carries Fourier features
+$\sin(f_k \pi x_d)$ and $\cos(f_k \pi x_d)$ of its coordinates $x_d \in [-1, 1]$, with frequencies $f_k$ spaced from 1
+to half the sampling rate, concatenated to its channels <Cite id="jaegle2021perceiver" />. The same mechanism places
+audio samples in time and points in space. Nothing in the architecture assumes a grid.
+
+### Iterating and sharing weights
+
+One cross-attend gives each latent one look at the input. The Perceiver for <Gloss name="imagenet" /> alternates 8
+cross-attends with 6 latent self-attention blocks each, so the latents can decide what to read next after processing
+what they have. The repeated blocks share their weights, with the first cross-attend kept separate. Sharing cuts the
+parameter count about tenfold, to about 45 million <Cite id="jaegle2021perceiver" />. The repeated block is a recurrence
+over depth, as in <NoteLink to="looped-and-universal-transformers">looped transformers</NoteLink>.
+
+With 512 latents of width 1024 reading the 50,176 pixels of each image, this model reached 78.0% top-1 accuracy on
+ImageNet, against 77.6% for a ResNet-50 and 77.9%
+for ViT-B/16, without convolutions or patches. The same architecture, with only the position features changed,
+classified raw audio and point clouds <Cite id="jaegle2021perceiver" />.
+
+### Perceiver IO: outputs of any shape
+
+The Perceiver pools its latents into one vector, which suits classification. Perceiver IO adds a decoder that is the
+mirror image of the encoder: $O$ output queries, one per wanted output, cross-attend to the final latents and give an
+$O \times E$ output array <Cite id="jaegle2022perceiverio" />. A query for optical flow is a pixel's position features;
+a query for a <Gloss name="mlm">masked-language-modelling</Gloss> output is the embedding of its position. The decoder
+computes $OM$ scores, so the whole model is linear in both the input size and the output size.
+
+Perceiver IO read UTF-8 bytes directly, with no tokeniser, and matched a <Gloss name="bert" /> base model run on
+SentencePiece tokens on <Gloss name="glue" />: 81.0 against 81.1 <Cite id="jaegle2022perceiverio" />. A BERT run on
+bytes at the same <Gloss name="flop" plural /> scored 71.5.
+
+### Other latent bottlenecks
+
+- The **Set Transformer**'s induced set attention block attends from $m$ learned
+  inducing points to a set of $n$ elements and back, at $O(mn)$ cost <Cite id="lee2019settransformer" />.
+- **Flamingo's Perceiver resampler** turns a variable number of image or video features into 64 visual tokens for a
+  <Gloss name="language-model">language model</Gloss> <Cite id="alayrac2022" />. The
+  <NoteLink to="vision-language-connectors" /> note compares it with linear projectors and Q-Former.
+- <NoteLink to="low-rank-and-hashing-attention">Low-rank attention</NoteLink> such as Linformer shortens the keys and
+  values of self-attention instead, keeping one output per input position.
+
+<LatentCost />
 
 ## Worked example
 
+**A cross-attend by hand.** Take $M = 2$ latent queries and $N = 4$ input elements in $d_k = 2$ dimensions, with
+projections already applied:
+
+$$
+\Qmat = \begin{bmatrix} 2 & 0 \\ 0 & 2 \end{bmatrix}, \qquad
+\Kmat = \begin{bmatrix} 1 & 0 \\ 0 & 1 \\ 1 & 1 \\ -1 & 0 \end{bmatrix}, \qquad
+\Vmat = \begin{bmatrix} 1 & 0 \\ 0 & 1 \\ 1 & 1 \\ 0 & 0 \end{bmatrix}.
+$$
+
+1. Scores. Latent 1 has $\qvec_1 \Kmat\transpose / \sqrt 2 = (1.414, 0, 1.414, -1.414)$. Latent 2 has
+   $(0, 1.414, 1.414, 0)$. The score matrix is $2 \times 4$: 8 scores, against the 16 of self-attention over the input.
+2. Weights. The softmax of each row gives $(0.434, 0.106, 0.434, 0.026)$ for latent 1 and
+   $(0.098, 0.402, 0.402, 0.098)$ for latent 2.
+3. Outputs. Latent 1 reads $0.434 (1, 0) + 0.106 (0, 1) + 0.434 (1, 1) = (0.869, 0.540)$. Latent 2 reads
+   $(0.500, 0.804)$.
+4. Order. Swapping inputs 1 and 2, keys and values together, swaps two entries in each row of weights and the matching
+   rows of $\Vmat$. Both outputs stay the same, which is why positions must be supplied as features.
+
+**A $224 \times 224$ image with 512 latents.** The image gives $N = 50{,}176$ input elements.
+
+1. Full self-attention: $N^2 = 2.52 \times 10^9$ scores per head and layer. One score matrix in bf16 takes 5.0 GB.
+2. One cross-attend: $MN = 512 \times 50{,}176 = 2.57 \times 10^7$ scores, 98 times fewer, since $N/M = 98$. Its score
+   matrix takes 51 MB.
+3. One latent layer: $M^2 = 262{,}144$ scores.
+4. The ImageNet Perceiver, $C = 8$ and $S = 6$:
+   $8 \times 2.57 \times 10^7 + 48 \times 262{,}144 = 2.18 \times 10^8$ scores. A transformer with the same 56 attention
+   layers over the pixels would compute $56 \times 2.52 \times 10^9 = 1.41 \times 10^{11}$, 646 times as many.
+
 ## Assumptions
 
+- The task needs a summary of the input or a set of outputs that can each be stated as a query. Dense outputs are
+  possible through Perceiver IO, at one query per output.
+- The information the task needs fits in $M$ vectors of width $D$.
+- Positions, times or coordinates are available as features of each element.
+
 ## Pitfalls
+
+- **Too few latents.** The bottleneck discards whatever the $M$ latents do not read. Fine detail in a large input, such
+  as a small object or a rare token, can be lost; more latents or more cross-attends recover it at linear cost.
+- **Forgetting the position features.** Without them a Perceiver is a set function and cannot tell a shuffled image
+  from the original.
+- **Generating sequences.** Every latent reads every input element, so the encoder has no causal order. An
+  autoregressive model built on it needs a <NoteLink to="causal-masking">causal mask</NoteLink> between latents and
+  inputs, which the Perceiver does not have.
+- **Reading cost as speed.** The score count is linear in $N$, but the key and value projections over raw pixels or
+  samples still dominate the runtime on large inputs.
+- **Notation.** The papers write $M$ for the input length and $N$ for the latent count, the reverse of this note.

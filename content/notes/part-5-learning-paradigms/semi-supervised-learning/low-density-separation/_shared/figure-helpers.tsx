@@ -1,20 +1,12 @@
 /**
  * Shared figure helpers for the low-density separation notes: the data sets (two moons, two Gaussian clusters),
- * labelled points chosen by handle, a random Fourier feature map from the engine, a prediction grid and a fixed-height
- * panel wrapper.
+ * labelled points chosen by handle, a random Fourier feature map from the engine and a prediction grid.
  */
-import { useContext, type ReactNode } from 'react'
-import { FrameContext } from 'aifn-render'
-import { blobs, moons } from 'aifn-methods/data/synthetic'
-import { randomFourierFeatures } from 'aifn-methods/learning/preprocessing'
-import { stream } from 'aifn-compute/foundation/random'
-import { fromRows, linspace, tensor, toArray, toFlat } from 'aifn-compute/foundation/tensor'
-
-/** Plots inside a Figure take the frame's height; this gives the plots inside it a fixed height instead. */
-export function FixedHeight({ height, children }: { height: number; children: ReactNode }) {
-  const frame = useContext(FrameContext)
-  return <FrameContext.Provider value={{ ...frame, height }}>{children}</FrameContext.Provider>
-}
+import { generate } from 'omai-engine/data'
+import { makeBlobs, moons } from 'omai-engine/datasets'
+import { randomFourierFeatures, rbfKernel } from 'omai-engine/kernels'
+import { keyFromPath } from 'omai-engine/random'
+import { linspace, toArray, toFlat } from 'omai-engine/tensor'
 
 /** A two-class data set as plain rows and classes. */
 export interface PointData {
@@ -24,20 +16,20 @@ export interface PointData {
 
 /** Two moons, shifted so that the pair is centred on the origin (inputs in about [−1.5, 1.5] × [−0.75, 0.75]). */
 export function centredMoons(seed: number, noise: number, n = 200): PointData {
-  const d = moons(stream(seed), { n, noise, spacing: 'random' })
+  const d = generate(moons, { knobs: { n, noise, spacing: 'random' }, key: keyFromPath(0, seed) }).data
   return { rows: (toArray(d.x) as number[][]).map(([a, b]) => [a - 0.5, b - 0.25]), y: toFlat(d.y) }
 }
 
 /** Two isotropic Gaussian clusters of equal size at (∓1.1, 0) with standard deviation `sd`. */
 export function twoClusters(seed: number, sd: number, n = 200): PointData {
-  const d = blobs(stream(seed), {
-    n: [n / 2, n / 2],
+  const d = makeBlobs(keyFromPath(0, seed), {
     centers: [
       [-1.1, 0],
       [1.1, 0],
     ],
+    counts: [n / 2, n / 2],
     sd,
-  })
+  }).data
   return { rows: toArray(d.x) as number[][], y: toFlat(d.y) }
 }
 
@@ -83,12 +75,14 @@ export function labelledByAnchors(data: PointData, anchors: readonly (readonly (
  * features approximating a squared-exponential kernel of the given lengthscale, drawn once from `seed`.
  */
 export function randomFeatureMap(components: number, lengthscale: number, seed: number) {
-  const features = randomFourierFeatures({ components, lengthscale }).fit(
-    { x: tensor([[0, 0]]) },
-    { stream: stream(seed) },
-  )
+  const features = randomFourierFeatures({
+    inputDim: 2,
+    nComponents: components,
+    kernel: rbfKernel({ lengthScale: lengthscale }),
+    key: keyFromPath(0, seed),
+  })
   return (rows: readonly (readonly number[])[]): number[][] =>
-    rows.length === 0 ? [] : (toArray(features.transform(fromRows(rows))) as number[][])
+    rows.length === 0 ? [] : (toArray(features.transform(rows.map((r) => [...r]))) as number[][])
 }
 
 /** A rectangular grid of prediction points: the axis values and the points row by row (y outer, x inner). */

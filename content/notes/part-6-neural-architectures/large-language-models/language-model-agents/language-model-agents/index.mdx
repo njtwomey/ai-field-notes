@@ -5,20 +5,75 @@ summary: 'Language models that act in a loop: they call tools through typed func
 tags: [large-language-models, agents, overview]
 aliases: []
 requires: [prompting, autoregressive-transformer-language-model]
-related: [reinforcement-learning, agent-environments, dialogue-and-agent-traces]
-references: []
-status: stub
-updated: 2026-10-17
+related: [working-with-large-language-models, reasoning-and-test-time-compute, reinforcement-learning, agent-environments, dialogue-and-agent-traces]
+references: [wang2023agentsurvey, sumers2024coala, yao2023]
+status: draft
+updated: 2026-12-05
 ---
 
 <Definition>
-To be written.
+A **language model agent** is a <Gloss name="language-model">language model</Gloss> run in a loop by a host program.
+On each turn the model reads its context and either answers or writes a call to a tool; the host runs the call and
+appends the result, and the model runs again. The study of agents covers the interface for calls, the loop itself, the
+memory and plans that carry an agent through long tasks, and systems in which several agents work together
+<Cite id="wang2023agentsurvey" />.
 </Definition>
 
 ## What it is for
 
+A model on its own answers from its weights and the prompt. It cannot look up today's price, run a test suite, edit a
+file or query a database. An agent can, because the host acts on its behalf. Agents answer research questions by
+searching and reading, fix bugs by editing code and running tests, and operate web pages and applications. Each of
+these tasks takes many steps whose order depends on what earlier steps returned, which is what a fixed pipeline cannot
+handle and a loop can.
+
 ## Main ideas
+
+**A typed interface between model and program.** Tools are declared to the model by a name, a description and a
+schema for their arguments. The model writes a call as a structured message, and a decoder constrained by the schema
+guarantees a call that parses, though not one that is right. Protocols such as the <Gloss name="mcp" /> let separate
+servers offer tools to any host. See <NoteLink to="function-calling-and-structured-outputs" />.
+
+**The loop of thought, action and observation.** An agent repeats the call until it can answer. ReAct interleaves
+written reasoning with actions and their observations, so each step is planned on what the last one returned
+<Cite id="yao2023" />. Toolformer trains a model to place calls where their results make the following text more
+predictable. Because the task succeeds only if every step does, per-step errors compound, and checks that catch and
+retry wrong steps decide how long a task an agent can finish. See <NoteLink to="tool-use-and-agents" />.
+
+**Memory and planning.** Each step adds to the context, so a long task outgrows the window and the model's attention.
+Agents truncate, summarise and move facts to external stores they retrieve from; they keep a plan written down,
+either drafted before acting or revised after each observation; and they learn across attempts by reflecting on
+failures <Cite id="sumers2024coala" />. See <NoteLink to="agent-memory-and-planning" />.
+
+**Teams of agents.** An orchestrator can hand subtasks to workers with separate contexts, roles can review each other,
+and agents can debate. Separate contexts let a team cover more ground in parallel, at the price of more tokens and of
+failures in coordination. See <NoteLink to="multi-agent-language-model-systems" />.
+
+**Security.** Everything a tool returns enters the context as text with the same standing as the user's request.
+Instructions hidden in a web page or an email can redirect an agent that has the permissions to act on them. Limits
+on what the host lets an agent do, not instructions to the model, are the reliable defence. See
+<NoteLink to="prompt-injection-and-jailbreaks" />.
 
 ## How the notes fit together
 
+- Start with <NoteLink to="function-calling-and-structured-outputs" />: one call, its schema and how the host handles
+  it.
+- <NoteLink to="tool-use-and-agents" /> repeats that call in a loop and introduces ReAct, Toolformer and the arithmetic
+  of compounding errors.
+- <NoteLink to="agent-memory-and-planning" /> builds on the loop: what to keep in the context, what to store outside it,
+  and how plans are written and revised.
+- <NoteLink to="multi-agent-language-model-systems" /> comes last: it combines agents that each have their own loop and
+  memory, and asks when the combination pays for its cost.
+
 ## Prerequisites and next steps
+
+The notes assume <NoteLink to="prompting" /> (system prompts, chat templates, structured prompts) and the
+<NoteLink to="autoregressive-transformer-language-model" /> that generates the text.
+<NoteLink to="constrained-decoding" /> explains how a schema becomes a mask on the next token. The chapter
+<NoteLink to="working-with-large-language-models" /> covers retrieval, long contexts and prompt injection, which agents
+use and suffer from at every step. <NoteLink to="reasoning-and-test-time-compute" /> covers the reasoning that agents
+interleave with their actions, and the reinforcement-learning methods that train reasoning models apply to agents as
+well; the general framework of acting to maximise reward is <NoteLink to="reinforcement-learning" />. Benchmarks in
+which agents browse, use operating systems and act in simulated homes are collected in
+<NoteLink to="agent-environments" />, and the recorded trajectories used to train agents in
+<NoteLink to="dialogue-and-agent-traces" />.

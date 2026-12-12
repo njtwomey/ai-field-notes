@@ -1,7 +1,16 @@
-import { choice, Diagram, Figure, link, MathText, Readout, useFigureState, variable } from 'aifn-render'
-import type { DiagramEdge, DiagramSpec } from 'aifn-render'
+import { Choice, FigureFrame, useParams } from 'omai-render/react'
+import { MathText } from '@/components/content/MathText'
+import { link, variable } from '@/components/diagram/components'
+import { Diagram } from '@/components/diagram/Diagram'
+import type { DiagramEdge, DiagramSpec } from '@/components/diagram/types'
 
 type Stage = 'cycle' | 'chordal' | 'tree'
+
+const STAGE_OPTIONS: { value: Stage; label: string }[] = [
+  { value: 'cycle', label: '1. four-cycle' },
+  { value: 'chordal', label: '2. triangulated' },
+  { value: 'tree', label: '3. junction tree' },
+]
 
 const CYCLE_NODES = [
   variable('a', 0, 0, '$a$'),
@@ -34,29 +43,23 @@ const STAGES: Record<Stage, { spec: DiagramSpec; cliques: string }> = {
 
 /** The worked example's three stages: the four-cycle, its triangulation by the chord a–c, and the junction tree. */
 export function FourCycleJunctionTree() {
-  const state = useFigureState({
-    stage: choice<Stage>(
-      [
-        { value: 'cycle', label: '1. four-cycle' },
-        { value: 'chordal', label: '2. triangulated' },
-        { value: 'tree', label: '3. junction tree' },
-      ],
-      'cycle',
-      { label: 'stage' },
-    ),
-  })
+  const { values: state, set } = useParams({ stage: 'cycle' as Stage })
   const s = STAGES[state.stage]
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
+      exportFormats={[]}
       title="From a four-cycle to a junction tree"
-      state={state}
+      controls={
+        <Choice label="stage" value={state.stage} options={STAGE_OPTIONS} onChange={(v) => set({ stage: v })} />
+      }
       caption={
         <MathText text="The four-cycle has no junction tree over its cliques. The chord $a - c$ (dashed) makes it chordal, with two maximal cliques. The junction tree joins them through their separator $\{a, c\}$, which labels the edge." />
       }
-
-      readouts={<Readout label="maximal cliques" value={<MathText text={s.cliques} />} />}
+      readouts={[{ label: 'maximal cliques', value: <MathText text={s.cliques} /> }]}
     >
       <Diagram spec={s.spec} ariaLabel={`Stage: ${state.stage}`} />
-    </Figure>
+    </FigureFrame>
   )
 }

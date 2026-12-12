@@ -5,10 +5,10 @@ summary: 'Decoding turns a language model''s next-token distribution into text. 
 tags: [nlp, language-models, sampling, decoding, worked-example]
 aliases: [decoding, greedy decoding, temperature sampling, sampling temperature, top-k sampling, nucleus sampling, top-p sampling, ancestral sampling, neural text degeneration]
 requires: [autoregressive-transformer-language-model, softmax-and-log-sum-exp, entropy]
-related: [sequence-to-sequence, speculative-decoding, temperature-scaling, key-value-cache, gumbel-max-trick]
+related: [beam-search, constrained-decoding, multi-token-prediction, sequence-to-sequence, speculative-decoding, temperature-scaling, key-value-cache, gumbel-max-trick]
 references: [holtzman2020, fan2018, jurafsky2025]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-05
 ---
 
 import { NextTokenSampler } from './NextTokenSampler'
@@ -28,14 +28,18 @@ high-probability sequence; stochastic strategies sample from a modified distribu
 probable sequence, because a locally best token can lead to poor continuations.
 
 **<Gloss name="beam-search">Beam search</Gloss>** keeps the $B$ highest-scoring prefixes, extends each by every token,
-and keeps the $B$ best extensions by total log-probability. Greedy decoding is beam search with $B = 1$. The note on
-<NoteLink to="sequence-to-sequence">sequence-to-sequence models</NoteLink> gives a worked example and the length
-normalisation that beam search needs.
+and keeps the $B$ best extensions by total log-probability. Greedy decoding is beam
+search with $B = 1$. The note on <NoteLink to="beam-search" /> works through the search step by step and
+derives the length normalisation that beam search needs.
 
 Search suits tasks with one correct output, such as translation. For open-ended generation it produces dull and
 repetitive text. The probability of a repeated phrase tends to grow with each repetition, so maximising probability
 drives the text into loops <Cite id="holtzman2020" />. Human text is not the most probable text: its tokens often have
 modest probability under the model.
+
+**Constrained decoding** restricts any of these decoders to outputs of a required form, such as valid JSON or a date.
+At each step it sets the probability of every token that cannot lead to a valid output to zero and renormalises the
+rest (see <NoteLink to="constrained-decoding" />).
 
 ## Sampling
 
@@ -58,8 +62,8 @@ greedy decoding. With $T > 1$ the gaps shrink; as $T \to \infty$ the distributio
 model's own distribution. Equivalently, $p_T \propto p^{1/T}$: temperature raises every probability to the same power
 and renormalises. The order of the tokens never changes.
 
-**Entropy rises with temperature.** Write $\beta = 1/T$ and $Z(\beta) = \sum_j e^{\beta z_j}$. Then $\log p_\beta(i) =
-\beta z_i - \log Z(\beta)$, and the <NoteLink to="entropy">entropy</NoteLink> is
+**Entropy rises with temperature.** Write $\beta = 1/T$ and $Z(\beta) = \sum_j e^{\beta z_j}$. Then
+$\log p_\beta(i) = \beta z_i - \log Z(\beta)$, and the <NoteLink to="entropy">entropy</NoteLink> is
 
 $$
 \entropy(\beta) = -\sum_i p_\beta(i) \log p_\beta(i) = \log Z(\beta) - \beta\, \expect_\beta[z].
@@ -125,5 +129,7 @@ one, fewer.
   temperature top-$k$ may be the only setting that removes the tail tokens.
 - **Truncation changes the distribution.** Samples no longer come from the model, so sample-based estimates, such as the
   average log-probability of generated text, are biased.
-- **Search and sampling suit different tasks.** Constrained outputs (translation, code, extraction) favour greedy or
-  beam search; open-ended outputs favour truncated sampling.
+- **Search and sampling suit different tasks.** Tasks with one correct output (translation, code, extraction) favour
+  greedy or beam search; open-ended outputs favour truncated sampling.
+- **A format is not guaranteed by the prompt.** Asking for <Gloss name="json" /> makes JSON likely, not certain. Masking
+  invalid tokens guarantees the format but shifts probability within it (see <NoteLink to="constrained-decoding" />).

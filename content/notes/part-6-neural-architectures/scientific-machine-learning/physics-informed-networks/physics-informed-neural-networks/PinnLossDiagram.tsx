@@ -1,5 +1,6 @@
-import { Diagram, Figure } from 'aifn-render'
-import type { DiagramSpec } from 'aifn-render'
+import { FigureFrame } from 'omai-render/react'
+import { Diagram } from '@/components/diagram/Diagram'
+import type { DiagramSpec } from '@/components/diagram/types'
 
 const spec: DiagramSpec = {
   unit: 40,
@@ -61,15 +62,17 @@ const spec: DiagramSpec = {
 /** How a physics-informed network's loss is assembled from one network evaluated at two kinds of points. */
 export function PinnLossDiagram() {
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
+      exportFormats={[]}
       title="Where a physics-informed loss comes from"
-      hoverReadout={false}
       caption="One network is evaluated at two kinds of points. At the collocation points inside the domain, automatic differentiation of the network in its inputs gives the derivatives the equation needs, and the equation's residual is squared and averaged. At the initial, boundary and data points the network's values are compared with the given ones. The sum is differentiated in the weights by reverse mode, which differentiates through the input derivatives too, and an optimiser updates the weights."
     >
       <Diagram
         spec={spec}
         ariaLabel="The weights define a network evaluated at collocation points and at initial, boundary and data points; derivatives of the network in its inputs give the equation's residual; the residual and the misfit are squared and averaged into a loss whose gradient in the weights updates them"
       />
-    </Figure>
+    </FigureFrame>
   )
 }

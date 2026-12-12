@@ -1,24 +1,21 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import palette from '@design/palette.json'
+import { cartesian, heatmap, lines, points as pointLayer, type Layer } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  Button,
-  choice,
-  Curve,
-  Figure,
-  float,
-  formatNumber,
-  int,
-  Plot,
-  type PlotPointer,
-  Points,
-  Raster,
-  Readout,
-  seriesLayers,
-  type SeriesSpec,
-  setting,
-  slider,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
+  Backdrop,
+  Choice,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  Select,
+  Toggle,
+  useOverlay,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { Button } from '@/components/ui/button'
 import {
   AXIS,
   accumulate,
@@ -34,6 +31,37 @@ import {
   type EdgePoint,
   type Scene,
 } from './hough'
+
+/** Pointer moves, leaves and presses over a chart, reported in data coordinates. */
+function PointerTool({
+  onMove,
+  onLeave,
+  onPress,
+}: {
+  onMove: (p: [number, number]) => void
+  onLeave: () => void
+  onPress?: (p: [number, number]) => void
+}) {
+  const { dataOf } = useOverlay()
+  const at = (e: { clientX: number; clientY: number }): [number, number] => {
+    const p = dataOf(e)
+    return [p[0], p[1]]
+  }
+  return (
+    <Backdrop
+      cursor="crosshair"
+      onPointerMove={(e) => onMove(at(e))}
+      onPointerLeave={() => onLeave()}
+      {...(onPress ? { onPointerDown: (e: { clientX: number; clientY: number }) => onPress(at(e)) } : {})}
+    />
+  )
+}
+
+type Show = 'edges' | 'image'
+const SHOWS: { value: Show; label: string }[] = [
+  { value: 'edges', label: 'edge points' },
+  { value: 'image', label: 'image' },
+]
 
 const SCENES: { value: Scene; label: string }[] = [
   { value: 'grid', label: 'chessboard' },
@@ -68,46 +96,20 @@ function segmentsPath(lines: { theta: number; rho: number }[]): { x: number[]; y
 
 /** Linked views of the Hough transform: an image with its edge points, and the (θ, ρ) accumulator they vote into. */
 export function HoughExplorer() {
-  const state = useFigureState({
-    scene: choice<Scene>(SCENES, 'corridor', { label: 'image' }),
-    show: choice<'edges' | 'image'>(
-      [
-        { value: 'edges', label: 'edge points' },
-        { value: 'image', label: 'image' },
-      ],
-      'edges',
-      { label: 'left panel', when: (v) => v.scene !== 'points' },
-    ),
-    pixelNoise: slider(0, 0.3, 0.04, {
-      step: 0.01,
-      label: 'pixel noise σ',
-      format: (v) => v.toFixed(2),
-      when: (v) => v.scene !== 'points',
-    }),
-    threshold: slider(0.05, 0.8, 0.2, {
-      step: 0.05,
-      label: 'edge threshold (share of the largest gradient)',
-      format: (v) => v.toFixed(2),
-      when: (v) => v.scene !== 'points',
-    }),
-    positionNoise: slider(0, 4, 1, {
-      step: 0.25,
-      label: 'position noise σ (pixels)',
-      when: (v) => v.scene === 'points',
-    }),
-    clutter: int(80, {
-      min: 0,
-      max: 300,
-      suggestions: [0, 40, 80, 150, 300],
-      label: 'clutter points',
-      when: (v) => v.scene === 'points',
-    }),
-    dTheta: slider(1, 6, 1, { step: 1, label: 'θ bin width (degrees)' }),
-    dRho: float(1.5, { min: 1, max: 6, step: 0.5, label: 'ρ bin width (pixels)' }),
-    lines: int(DEFAULT_LINES.corridor, { min: 1, max: 20, label: 'lines to keep' }),
-    directional: setting(false, 'vote along the gradient direction only'),
-    logScale: setting(true, 'log colour scale'),
-    seed: int(1, { ge: 0, label: 'seed' }),
+  const tk = useTokens()
+  const { values: state, set } = useParams({
+    scene: 'corridor' as Scene,
+    show: 'edges' as Show,
+    pixelNoise: 0.04,
+    threshold: 0.2,
+    positionNoise: 1,
+    clutter: 80,
+    dTheta: 1,
+    dRho: 1.5,
+    lines: DEFAULT_LINES.corridor,
+    directional: false as boolean,
+    logScale: true as boolean,
+    seed: 1,
   })
   const { scene, show, pixelNoise, threshold, positionNoise, clutter } = state
   const [added, setAdded] = useState<EdgePoint[]>([])
@@ -118,10 +120,10 @@ export function HoughExplorer() {
   useEffect(() => {
     if (lastScene.current === scene) return
     lastScene.current = scene
-    state.set('lines', DEFAULT_LINES[scene])
+    set({ lines: DEFAULT_LINES[scene] })
     setAdded([])
     setHover(null)
-  }, [scene, state])
+  }, [scene, set])
 
   const image = useMemo(
     () => (scene === 'points' ? null : sceneImage(scene, pixelNoise, state.seed)),
@@ -156,38 +158,108 @@ export function HoughExplorer() {
     )
   }, [hoveredCell, points, g, voteWindow])
 
-  const imageOverlay = useMemo(() => {
-    const found = segmentsPath(peaks)
-    const probe = hoveredCell ? segmentsPath([{ theta: g.thetas[hoveredCell.j], rho: g.rhos[hoveredCell.k] }]) : null
-    const lit = hoveredCell ? voters : hoveredPoint ? [hoveredPoint] : []
-    return [
-      { name: 'detected lines', x: found.x, y: found.y, emphasis: true },
-      { name: 'line of hovered cell', x: probe?.x ?? [], y: probe?.y ?? [], slot: 1 },
-      { name: 'hovered point or voters', x: lit.map((p) => p.x), y: lit.map((p) => p.y), slot: 1 },
-      { name: 'added points', x: added.map((p) => p.x), y: added.map((p) => p.y), slot: 2 },
-    ] as const
-  }, [peaks, hoveredCell, hoveredPoint, voters, added, g])
+  // The heat maps are memoised apart from the overlays, so a hover redraws only the marks.
+  const imageLayer = useMemo(
+    () =>
+      heatmap(shown, {
+        x: AXIS,
+        y: AXIS,
+        smooth: 'cells',
+        ramp: palette.sequential,
+        range: SHOWN_RANGE,
+        opacity: 0.85,
+        colourBar: false,
+        label: image && show === 'image' ? 'intensity' : 'edge',
+      }),
+    [shown, image, show],
+  )
+  const accumulatorLayer = useMemo(
+    () =>
+      heatmap(z, {
+        x: g.thetas,
+        y: g.rhos,
+        smooth: 'cells',
+        ramp: palette.sequential,
+        label: state.logScale ? 'log(1 + votes)' : 'votes',
+      }),
+    [z, g, state.logScale],
+  )
 
-  const houghOverlay = useMemo((): SeriesSpec[] => {
-    const curve = hoveredPoint
-      ? {
-          x: g.thetas,
-          y: g.thetas.map((_, j) => hoveredPoint.x * g.cos[j] + hoveredPoint.y * g.sin[j]),
-        }
-      : { x: [], y: [] }
-    return [
-      { name: 'peaks', type: 'scatter', x: peaks.map((p) => p.theta), y: peaks.map((p) => p.rho), emphasis: true },
-      { name: 'sinusoid of hovered point', type: 'line', ...curve, slot: 1 },
-    ]
-  }, [peaks, hoveredPoint, g])
+  const imageChart = useCallback(
+    (fig: Figure) => {
+      const found = segmentsPath(peaks)
+      const probe = hoveredCell ? segmentsPath([{ theta: g.thetas[hoveredCell.j], rho: g.rhos[hoveredCell.k] }]) : null
+      const lit = hoveredCell ? voters : hoveredPoint ? [hoveredPoint] : []
+      const marks: Layer[] = [
+        lines([
+          { name: 'detected lines', ...found, colour: tk.fg, width: 2 },
+          ...(probe ? [{ name: 'line of hovered cell', ...probe, colour: tk.tab1 }] : []),
+        ]),
+      ]
+      if (lit.length)
+        marks.push(
+          pointLayer([
+            { name: 'hovered point or voters', x: lit.map((p) => p.x), y: lit.map((p) => p.y), colour: tk.tab1 },
+          ]),
+        )
+      if (added.length)
+        marks.push(
+          pointLayer([{ name: 'added points', x: added.map((p) => p.x), y: added.map((p) => p.y), colour: tk.tab2 }]),
+        )
+      return cartesian([imageLayer, ...marks], {
+        figure: fig,
+        aspect: 'equal',
+        legend: false,
+        x: { label: 'x (pixels)', limits: [AXIS[0], AXIS[AXIS.length - 1]] },
+        y: { label: 'y (pixels)', limits: [AXIS[0], AXIS[AXIS.length - 1]] },
+      })
+    },
+    [imageLayer, peaks, hoveredCell, hoveredPoint, voters, added, g, tk],
+  )
 
-  const onImagePointer = (e: PlotPointer) => {
-    if (e.type === 'leave') return setHover(null)
-    const [x, y] = e.point
-    if (e.type === 'click') {
-      setAdded((a) => [...a, { x, y }])
-      return
-    }
+  const marker: [number, number] | undefined = hoveredCell
+    ? [g.thetas[hoveredCell.j], g.rhos[hoveredCell.k]]
+    : undefined
+  const houghChart = useCallback(
+    (fig: Figure) => {
+      const marks: Layer[] = []
+      if (peaks.length)
+        marks.push(
+          pointLayer([
+            {
+              name: 'peaks',
+              x: peaks.map((p) => p.theta),
+              y: peaks.map((p) => p.rho),
+              colour: tk.fg,
+              symbol: 'diamond',
+              size: 10,
+            },
+          ]),
+        )
+      if (hoveredPoint)
+        marks.push(
+          lines([
+            {
+              name: 'sinusoid of hovered point',
+              x: g.thetas,
+              y: g.thetas.map((_, j) => hoveredPoint.x * g.cos[j] + hoveredPoint.y * g.sin[j]),
+              colour: tk.tab1,
+            },
+          ]),
+        )
+      if (marker)
+        marks.push(pointLayer([{ name: 'hovered cell', x: [marker[0]], y: [marker[1]], colour: tk.fg, size: 9 }]))
+      return cartesian([accumulatorLayer, ...marks], {
+        figure: fig,
+        legend: false,
+        x: { label: 'θ (degrees)', limits: [g.thetas[0], g.thetas[g.thetas.length - 1]] },
+        y: { label: 'ρ (pixels)', limits: [g.rhos[0], g.rhos[g.rhos.length - 1]] },
+      })
+    },
+    [accumulatorLayer, peaks, hoveredPoint, marker, g, tk],
+  )
+
+  const onImageMove = ([x, y]: [number, number]) => {
     let best: EdgePoint | null = null
     let d = SNAP
     for (const p of points) {
@@ -199,33 +271,25 @@ export function HoughExplorer() {
     }
     setHover(best ? { kind: 'point', x: best.x, y: best.y, snapped: true } : { kind: 'point', x, y, snapped: false })
   }
-
-  const onHoughPointer = (e: PlotPointer) => {
-    if (e.type === 'leave') return setHover(null)
-    const [theta, rho] = e.point
+  const onHoughMove = ([theta, rho]: [number, number]) => {
     const nT = g.thetas.length
     const j = ((Math.round(theta / g.dTheta) % nT) + nT) % nT
     const k = rhoBin(g, rho)
     setHover((h) => (h?.kind === 'cell' && h.j === j && h.k === k ? h : { kind: 'cell', j, k }))
   }
 
-  const marker: [number, number] | undefined = hoveredCell
-    ? [g.thetas[hoveredCell.j], g.rhos[hoveredCell.k]]
-    : undefined
   const hoverText = hoveredCell
     ? `θ = ${formatNumber(g.thetas[hoveredCell.j])}°, ρ = ${formatNumber(g.rhos[hoveredCell.k])}: ${acc[hoveredCell.k][hoveredCell.j]} votes`
     : hoveredPoint
       ? `(${formatNumber(hoveredPoint.x)}, ${formatNumber(hoveredPoint.y)})${hoveredPoint.snapped ? ', an edge point' : ''}`
       : 'none'
 
-  const xAxis = useAxis({ label: 'x (pixels)' })
-  const yAxis = useAxis({ label: 'y (pixels)', equal: xAxis })
-  const xAxis2 = useAxis({ label: 'θ (degrees)' })
-  const yAxis2 = useAxis({ label: 'ρ (pixels)' })
+  const isPoints = scene === 'points'
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Hough voting on edge points"
-      state={state}
       caption={
         <>
           Left: an image or its edge points, with the origin at the centre and y up, and the detected lines drawn over
@@ -237,56 +301,123 @@ export function HoughExplorer() {
         </>
       }
       controls={
-        <div className="flex gap-2 self-end">
-          <Button variant="outline" size="sm" onClick={() => setAdded([])} disabled={added.length === 0}>
-            clear added points
-          </Button>
-        </div>
-      }
-      readouts={
         <>
-          <Readout label="edge points" value={String(points.length)} />
-          <Readout label="accumulator" value={`${g.thetas.length} × ${g.rhos.length}`} />
-          <Readout label="votes cast" value={String(votes)} />
-          <Readout label="top peak" value={peaks.length ? `${peaks[0].votes} votes` : 'none'} />
-          <Readout label="hovered" value={hoverText} />
+          <Select label="image" value={scene} options={SCENES} onChange={(v) => set({ scene: v })} />
+          {!isPoints ? (
+            <>
+              <Choice label="left panel" value={show} options={SHOWS} onChange={(v) => set({ show: v })} />
+              <NumberField
+                label="pixel noise σ"
+                value={pixelNoise}
+                onChange={(v) => set({ pixelNoise: v })}
+                min={0}
+                max={0.3}
+                step={0.01}
+                format={(v) => v.toFixed(2)}
+              />
+              <NumberField
+                label="edge threshold (share of the largest gradient)"
+                value={threshold}
+                onChange={(v) => set({ threshold: v })}
+                min={0.05}
+                max={0.8}
+                step={0.05}
+                format={(v) => v.toFixed(2)}
+              />
+            </>
+          ) : (
+            <>
+              <NumberField
+                label="position noise σ (pixels)"
+                value={positionNoise}
+                onChange={(v) => set({ positionNoise: v })}
+                min={0}
+                max={4}
+                step={0.25}
+              />
+              <NumberField
+                label="clutter points"
+                value={clutter}
+                onChange={(v) => set({ clutter: v })}
+                min={0}
+                max={300}
+                step={1}
+                integer
+                ladder={[0, 40, 80, 150, 300]}
+              />
+            </>
+          )}
+          <NumberField
+            label="θ bin width (degrees)"
+            value={state.dTheta}
+            onChange={(v) => set({ dTheta: v })}
+            min={1}
+            max={6}
+            step={1}
+            integer
+          />
+          <NumberField
+            label="ρ bin width (pixels)"
+            value={state.dRho}
+            onChange={(v) => set({ dRho: v })}
+            min={1}
+            max={6}
+            step={0.5}
+          />
+          <NumberField
+            label="lines to keep"
+            value={state.lines}
+            onChange={(v) => set({ lines: v })}
+            min={1}
+            max={20}
+            step={1}
+            integer
+          />
+          <Toggle
+            label="vote along the gradient direction only"
+            value={state.directional}
+            onChange={(v) => set({ directional: v })}
+          />
+          <Toggle label="log colour scale" value={state.logScale} onChange={(v) => set({ logScale: v })} />
+          <NumberField label="seed" value={state.seed} onChange={(v) => set({ seed: v })} min={0} step={1} integer />
+          <div className="flex gap-2 self-end">
+            <Button variant="outline" size="sm" onClick={() => setAdded([])} disabled={added.length === 0}>
+              clear added points
+            </Button>
+          </div>
         </>
       }
+      readouts={[
+        { label: 'edge points', value: String(points.length) },
+        { label: 'accumulator', value: `${g.thetas.length} × ${g.rhos.length}` },
+        { label: 'votes cast', value: String(votes) },
+        { label: 'top peak', value: peaks.length ? `${peaks[0].votes} votes` : 'none' },
+        { label: 'hovered', value: hoverText },
+      ]}
     >
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <Plot
-          x={xAxis}
-          y={yAxis}
-          ariaLabel={'Image plane with edge points and detected lines'}
-          onPointer={onImagePointer}
-        >
-          <Raster
-            x={AXIS}
-            y={AXIS}
-            z={shown}
-            range={SHOWN_RANGE}
-            fillOpacity={0.85}
-            valueLabel={image && show === 'image' ? 'intensity' : 'edge'}
-            colorBar={false}
-          />
-          <Curve {...imageOverlay[0]} live />
-          <Curve {...imageOverlay[1]} live />
-          <Points {...imageOverlay[2]} live />
-          <Points {...imageOverlay[3]} live />
-        </Plot>
-        <Plot
-          x={xAxis2}
-          y={yAxis2}
-          height={340}
-          ariaLabel={'Hough accumulator over theta and rho'}
-          onPointer={onHoughPointer}
-        >
-          <Raster x={g.thetas} y={g.rhos} z={z} valueLabel={state.logScale ? 'log(1 + votes)' : 'votes'} />
-          {seriesLayers(houghOverlay, { live: true })}
-          {marker && <Points x={[marker[0]]} y={[marker[1]]} emphasis live />}
-        </Plot>
+        <ResponsiveChart
+          className="min-w-0"
+          square
+          label="Image plane with edge points and detected lines"
+          build={imageChart}
+          overlay={
+            <PointerTool
+              onMove={onImageMove}
+              onLeave={() => setHover(null)}
+              onPress={([x, y]) => setAdded((a) => [...a, { x, y }])}
+            />
+          }
+        />
+        <ResponsiveChart
+          className="min-w-0"
+          aspect={1}
+          label="Hough accumulator over theta and rho"
+          build={houghChart}
+          overlay={<PointerTool onMove={onHoughMove} onLeave={() => setHover(null)} />}
+        />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }
 

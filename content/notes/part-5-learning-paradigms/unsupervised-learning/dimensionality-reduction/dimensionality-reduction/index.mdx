@@ -7,7 +7,7 @@ aliases: [nonlinear dimensionality reduction, NLDR, embedding methods, out-of-sa
 related: [curse-of-dimensionality-for-neighbours, autoencoder, embedding-evaluation, gaussian-process-latent-variable-model]
 references: [larsen2017, vandermaaten2008, tenenbaum2000, roweis2000, belkin2003, coifman2006, bengio2003b, ham2004, wang2021b, chari2023]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-11
 ---
 
 import { MethodExplorer } from './MethodExplorer'
@@ -99,6 +99,9 @@ are for the standard algorithm; approximate solvers reduce most of them.
 | Method | Kind | Keeps | Cost | Maps new points |
 | --- | --- | --- | --- | --- |
 | <NoteLink to="principal-component-analysis">PCA</NoteLink> | Linear, spectral | Variance; global Euclidean geometry | $O(nD\min(n, D))$ | Yes, by $\Wmat^\top\xvec$ |
+| <NoteLink to="randomised-and-incremental-principal-component-analysis">Randomised and incremental PCA</NoteLink> | Linear, spectral, approximate | The top $m$ principal components, to a controlled error | $O(nDm)$ per pass over the data | Yes, by $\Wmat^\top\xvec$ |
+| <NoteLink to="sparse-principal-component-analysis">Sparse PCA</NoteLink> | Linear, sparse loadings | Variance along directions that use few features | $O(nD)$ per iteration and component | Yes, by $\Wmat^\top\xvec$ |
+| <NoteLink to="robust-principal-component-analysis">Robust PCA</NoteLink> | Linear, low rank plus sparse | A low-rank part, with gross errors split off | One <Gloss name="svd" /> of the $n \times D$ matrix per iteration | Not directly; project onto the low-rank part's subspace |
 | <NoteLink to="probabilistic-principal-component-analysis">Probabilistic PCA</NoteLink> | Linear, generative | The PCA subspace plus a noise level | $O(nDm)$ per EM step | Yes, posterior mean |
 | <NoteLink to="factor-analysis">Factor analysis</NoteLink> | Linear, generative | Shared covariance, with per-feature noise | $O(nDm)$ per EM step | Yes, posterior mean |
 | <NoteLink to="independent-component-analysis">ICA</NoteLink> | Linear | Statistical <NoteLink to="independence">independence</NoteLink> of the outputs | $O(nDm)$ per FastICA step | Yes, unmixing matrix |
@@ -117,7 +120,7 @@ are for the standard algorithm; approximate solvers reduce most of them.
 | <NoteLink to="pacmap-trimap-and-largevis">PaCMAP, TriMap, LargeVis</NoteLink> | Neighbour embedding | Neighbours plus sampled mid-range or far pairs | $O(nk)$ per iteration | No |
 | <NoteLink to="autoencoder">Autoencoders</NoteLink> | Nonlinear, parametric | Reconstruction of the input | <Gloss name="sgd">Stochastic gradient descent</Gloss> | Yes, the encoder |
 | <NoteLink to="parametric-and-neural-embeddings">Parametric t-SNE and UMAP</NoteLink> | Nonlinear, parametric | Neighbour structure | Stochastic gradient descent | Yes, the network |
-| <NoteLink to="gaussian-process-latent-variable-model">GP-LVM</NoteLink> | Nonlinear, generative | Likelihood of a smooth map from latent to data space | $O(n^3)$ per step, less with inducing points | With <NoteLink to="back-constrained-gaussian-process-latent-variable-model">back-constraints</NoteLink> |
+| <NoteLink to="gaussian-process-latent-variable-model">GP-LVM</NoteLink> | Nonlinear, generative | Likelihood of a smooth map from latent to data space | $O(n^3)$ per step, less with <NoteLink to="sparse-gaussian-processes">inducing points</NoteLink> | With <NoteLink to="back-constrained-gaussian-process-latent-variable-model">back-constraints</NoteLink> |
 | <NoteLink to="self-organising-maps">Self-organising map</NoteLink> | Discrete grid | Neighbourhood order on a lattice of units | $O(nu)$ per epoch for $u$ units | Yes, the winning unit |
 
 ## Choosing a method
@@ -126,6 +129,14 @@ are for the standard algorithm; approximate solvers reduce most of them.
   solution and maps new points. Use <NoteLink to="random-projections">random projections</NoteLink> when $D$ is so large
   that even PCA is too slow, and an <NoteLink to="autoencoder">autoencoder</NoteLink> when the structure is nonlinear
   and data are plentiful.
+- **PCA on large or streaming data.** <NoteLink to="randomised-and-incremental-principal-component-analysis">Randomised
+  PCA</NoteLink> when only the top components of a large matrix are needed, incremental PCA when the rows arrive in
+  batches or do not fit in memory.
+- **Components a reader can name.** <NoteLink to="sparse-principal-component-analysis">Sparse PCA</NoteLink>, which
+  gives each component a few non-zero loadings, or NMF on non-negative data.
+- **Gross errors in some entries.** <NoteLink to="robust-principal-component-analysis">Robust PCA</NoteLink>, which
+  separates a sparse error matrix from the low-rank part; ordinary PCA lets a few corrupted entries rotate its
+  components.
 - **A plot of clusters.** t-SNE or UMAP, initialised with PCA, read with the cautions of
   <NoteLink to="evaluating-embeddings">evaluating embeddings</NoteLink>.
 - **A continuous manifold.** Isomap when the manifold is flat after unrolling and has no holes, Laplacian eigenmaps or
@@ -143,5 +154,5 @@ are for the standard algorithm; approximate solvers reduce most of them.
   method removes noise and speeds up the neighbour search.
 - **Hyperparameters change the picture.** The neighbourhood size $k$, the kernel width or the perplexity decides which
   structure a nonlinear method sees. In the figure, Isomap on the Swiss roll changes from a clean unrolling to a fold
-  between $k = 7$ and $k = 8$.
+  between $k = 5$ and $k = 6$.
 - **Axes have no meaning** in nonlinear embeddings, and the orientation of spectral embeddings is fixed only up to sign.

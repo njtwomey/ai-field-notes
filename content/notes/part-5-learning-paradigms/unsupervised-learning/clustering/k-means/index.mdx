@@ -1,65 +1,245 @@
 ---
 title: k-means clustering
 kind: concept
-summary: k-means partitions data into k clusters by minimising the summed squared distance from each point to its cluster mean. Lloyd's algorithm finds a local minimum.
-tags: [clustering, unsupervised]
-aliases: [Lloyd's algorithm, kmeans]
+summary: 'k-means partitions $n$ points into $k$ clusters by minimising the within-cluster sum of squares, the summed squared distance from each point to its cluster mean. Lloyd''s algorithm alternates nearest-centre assignment and mean updates and never increases that sum.'
+tags: [clustering, unsupervised, worked-example]
+aliases: [Lloyd's algorithm, kmeans, within-cluster sum of squares, inertia]
+requires: [pairwise-distances-and-cosine-similarity]
+related: [gaussian-mixture-model, k-means-initialisation-and-variants, kernel-k-means, k-medoids, fuzzy-c-means, choosing-the-number-of-clusters, product-quantisation, principal-component-analysis]
 code: k-means
-references: [hastie2009]
+references: [hastie2009, lloyd1982, aloise2009, vattani2011, bishop2006, kulis2012, gray1984]
 status: draft
-updated: 2026-09-26
+updated: 2026-12-05
 ---
 
 import { ElbowCurve } from './ElbowCurve'
 import { LloydStepper } from './LloydStepper'
 
 <Definition>
-k-means assigns each of $n$ points to one of $k$ clusters. It chooses the assignment and the cluster centres
-$\muvec_1, \dots, \muvec_k$ to minimise the inertia
-$J = \sum_{i=1}^{n} \norm{\xvec_i - \muvec_{c(i)}}^2$, where $c(i)$ is the cluster of point $i$.
+k-means takes $n$ points $\xvec_1, \dots, \xvec_n \in \reals^d$ and a number of clusters $k$. It assigns each point $i$
+to a cluster $c(i) \in \set{1, \dots, k}$ and places a centre $\muvec_j \in \reals^d$ for each cluster, to minimise the
+**within-cluster sum of squares**, also called the **inertia**:
+
+$$
+J(c, \muvec_1, \dots, \muvec_k) = \sum_{i=1}^{n} \norm{\xvec_i - \muvec_{c(i)}}^2.
+$$
+
+At a minimum each centre is the mean of its cluster, which gives the method its name <Cite id="hastie2009" />.
 </Definition>
+
+## What k-means is for
+
+k-means summarises $n$ points by $k$ representatives. Each point is replaced by the nearest of the $k$ centres, and $J$
+is the total squared error of that replacement. The partition is used as a clustering (customer segments, colour
+palettes, codebooks of image patches), and the centres are used as a compressed copy of the data.
+
+k-means is the base of a family. A <NoteLink to="gaussian-mixture-model" /> replaces the hard assignment by
+probabilities and the shared round clusters by Gaussians of any shape; k-means is its small-variance limit, derived
+below. <NoteLink to="k-medoids" /> restricts the centres to data points, so any dissimilarity works.
+<NoteLink to="fuzzy-c-means" /> gives each point graded memberships. <NoteLink to="kernel-k-means" /> runs the same
+algorithm in the feature space of a kernel, where clusters need not be convex.
+
+## The objective
+
+Group the terms of $J$ by cluster. With $C_j = \set{i : c(i) = j}$ and $n_j = \abs{C_j}$,
+
+$$
+J = \sum_{j=1}^k \sum_{i \in C_j} \norm{\xvec_i - \muvec_j}^2.
+$$
+
+For a fixed cluster the inner sum is smallest at the mean $\bar\xvec_j = \frac{1}{n_j}\sum_{i \in C_j}\xvec_i$. Expand
+around the mean: for any $\muvec$,
+
+$$
+\sum_{i \in C_j} \norm{\xvec_i - \muvec}^2 = \sum_{i \in C_j} \norm{\xvec_i - \bar\xvec_j}^2 + n_j \norm{\bar\xvec_j - \muvec}^2,
+$$
+
+because the cross term $2(\bar\xvec_j - \muvec)\transpose\sum_{i \in C_j}(\xvec_i - \bar\xvec_j)$ vanishes. The second
+term is zero only at $\muvec = \bar\xvec_j$.
+
+The within-cluster sum of squares of a cluster also equals a sum over pairs of its points,
+$\sum_{i \in C_j}\norm{\xvec_i - \bar\xvec_j}^2 = \frac{1}{2n_j}\sum_{i, l \in C_j}\norm{\xvec_i - \xvec_l}^2$. So
+k-means needs only the squared <NoteLink to="pairwise-distances-and-cosine-similarity">Euclidean distances</NoteLink>
+between points, which is what lets kernel k-means replace them with distances in a feature space.
+
+<Derivation title="The pairwise form of the within-cluster sum of squares">
+Write $\xvec_i - \xvec_l = (\xvec_i - \bar\xvec_j) - (\xvec_l - \bar\xvec_j)$ and expand:
+
+$$
+\sum_{i, l \in C_j}\norm{\xvec_i - \xvec_l}^2 = 2n_j\sum_{i \in C_j}\norm{\xvec_i - \bar\xvec_j}^2 -
+2\norm{\textstyle\sum_{i \in C_j}(\xvec_i - \bar\xvec_j)}^2.
+$$
+
+The last sum is the zero vector, so the left side is $2n_j$ times the within-cluster sum of squares.
+</Derivation>
+
+**As a matrix factorisation.** Stack the points as the rows of $\Xmat \in \reals^{n \times d}$, the centres as the
+rows of $\Mmat \in \reals^{k \times d}$, and encode the assignment as $\Zmat \in \set{0, 1}^{n \times k}$ with
+$Z_{ij} = 1$ when $c(i) = j$, one 1 per row. Row $i$ of $\Zmat\Mmat$ is the centre of point $i$, so
+
+$$
+J = {\norm{\Xmat - \Zmat\Mmat}}_F^2,
+$$
+
+the squared Frobenius norm of the reconstruction error. For fixed $\Zmat$ this is a least-squares problem in $\Mmat$
+with solution $\Mmat = (\Zmat\transpose\Zmat)^{-1}\Zmat\transpose\Xmat$. Here $\Zmat\transpose\Zmat$ is diagonal with
+the cluster sizes $n_j$, and row $j$ of $\Zmat\transpose\Xmat$ is the sum of the points in cluster $j$, so the solution
+is again the cluster means. <NoteLink to="principal-component-analysis" /> minimises the same reconstruction error
+with $\Zmat$ any real $n \times k$ matrix, and <NoteLink to="non-negative-matrix-factorisation" /> with non-negative
+factors. k-means is the factorisation whose codes are one-hot.
+
+Minimising $J$ exactly is NP-hard, even for $k = 2$ when the dimension $d$ is part of the input
+<Cite id="aloise2009" />. Practical methods find local minima.
 
 ## Lloyd's algorithm
 
-Minimising $J$ exactly is NP-hard. Lloyd's algorithm alternates two steps that each reduce $J$ <Cite id="lloyd1982" />:
+Lloyd's algorithm alternates the two minimisations that are easy <Cite id="lloyd1982" />:
 
-1. **Assign.** Put each point in the cluster whose centre is nearest.
-2. **Update.** Move each centre to the mean of its assigned points.
+1. **Assign.** With the centres fixed, put each point in the cluster of its nearest centre,
+   $c(i) = \argmin_j \norm{\xvec_i - \muvec_j}^2$.
+2. **Update.** With the assignment fixed, move each centre to the mean of its points, $\muvec_j = \bar\xvec_j$.
 
-The algorithm stops when no assignment changes. It always terminates, because $J$ decreases at every step and there
-are finitely many assignments.
+The algorithm stops when no assignment changes.
+
+**Monotone descent.** Let $(c^t, \muvec^t)$ be the state after $t$ rounds. The assignment step chooses, for every
+point separately, the term $\norm{\xvec_i - \muvec_j}^2$ of smallest value, so
+$J(c^{t+1}, \muvec^t) \le J(c^t, \muvec^t)$. The update step replaces each centre by the mean of its cluster, which by
+the expansion above minimises each cluster's sum, so $J(c^{t+1}, \muvec^{t+1}) \le J(c^{t+1}, \muvec^t)$. Hence $J$
+never increases.
+
+**Termination.** With ties broken in favour of the current cluster, an assignment changes only when the new centre is
+strictly closer, and then $J$ falls strictly. The centres are determined by the assignment, so a strictly falling $J$
+never revisits an assignment. There are at most $k^n$ assignments, so the algorithm stops after finitely many rounds.
+
+The fixed point is a local minimum in a weak sense: neither step alone can improve it. Moving one point to another
+cluster and updating both means can still lower $J$, and a different start can reach a much lower $J$. The worst case
+needs a number of rounds exponential in $n$, even in the plane <Cite id="vattani2011" />, but on typical data Lloyd's
+algorithm converges in tens of rounds.
 
 <LloydStepper />
 
-## Initialisation
+## The Voronoi view
 
-Lloyd's algorithm finds a local minimum. The result depends on the starting centres. Random initialisation can
-place two centres in one true cluster and none in another.
+The assignment step partitions all of $\reals^d$, not only the data. The set of locations nearer to $\muvec_a$ than to
+$\muvec_b$ is
 
-k-means++ picks the first centre uniformly at random. It picks each further centre with probability proportional to
-its squared distance from the nearest centre already chosen. The expected inertia is then within $O(\log k)$ of the
-optimum <Cite id="arthur2007" />. Running several initialisations and keeping the best is standard practice.
+$$
+\norm{\xvec - \muvec_a}^2 \le \norm{\xvec - \muvec_b}^2 \iff 2(\muvec_b - \muvec_a)\transpose\xvec \le
+\norm{\muvec_b}^2 - \norm{\muvec_a}^2,
+$$
+
+a half-space bounded by the hyperplane that bisects the segment from $\muvec_a$ to $\muvec_b$ at right angles. The
+cell of $\muvec_a$ is the intersection of $k - 1$ such half-spaces, a convex polyhedron. The cells form the **Voronoi
+diagram** of the centres, and every k-means cluster is the set of data points in one cell. k-means therefore separates
+clusters by straight boundaries. Two interleaved half-moons or two concentric rings cannot be separated this way;
+<NoteLink to="comparing-clustering-algorithms" /> shows the failure beside methods that succeed.
+
+## Worked example
+
+Five points on a line, $0, 2, 4, 9, 11$, with $k = 2$ and starting centres $\mu_1 = 0$ and $\mu_2 = 3$. The table lists
+the assignment, the inertia after the assignment, the new centres and the inertia after the update.
+
+| Round | Cluster 1 | Cluster 2 | $J$ after assign | New centres | $J$ after update |
+| --- | --- | --- | --- | --- | --- |
+| 1 | $\set{0}$ | $\set{2, 4, 9, 11}$ | 102 | $0, 6.5$ | 53 |
+| 2 | $\set{0, 2}$ | $\set{4, 9, 11}$ | 36.75 | $1, 8$ | 28 |
+| 3 | $\set{0, 2, 4}$ | $\set{9, 11}$ | 21 | $2, 10$ | 10 |
+| 4 | $\set{0, 2, 4}$ | $\set{9, 11}$ | 10 | $2, 10$ | 10 |
+
+Round 1: from $\mu_2 = 3$, the point 2 is at distance 1 and joins cluster 2, so cluster 1 holds only 0. The inertia is
+$0 + (1 + 1 + 36 + 64) = 102$. The mean of $\set{2, 4, 9, 11}$ is 6.5, and the inertia falls to
+$4.5^2 + 2.5^2 + 2.5^2 + 4.5^2 = 53$. Round 2: the point 2 is now 2 from $\mu_1 = 0$ and 4.5 from $\mu_2 = 6.5$, so it
+moves to cluster 1. Round 3: the point 4 is 3 from $\mu_1 = 1$ and 4 from $\mu_2 = 8$, so it moves too. Round 4
+changes nothing and the algorithm stops at $J = 10$. The inertia fell at every half-step, from 102 to 10. Here the fixed
+point is the global minimum: the three other ways to cut the five sorted points into a left and a right group give
+$J = 53$, 28 and 44.75.
+
+## Cost
+
+One round computes $nk$ distances in $d$ dimensions, $O(nkd)$ time, and the means in $O(nd)$. Memory is $O((n + k)d)$
+for the points and centres. The number of rounds is usually small, so k-means scales to millions of points.
+<NoteLink to="k-means-initialisation-and-variants" /> covers the methods that cut the cost of a round: Elkan's and
+Hamerly's algorithms skip distances with the triangle inequality, mini-batch k-means updates from small random batches,
+and bisecting k-means splits one cluster at a time.
+
+## Empty clusters
+
+A centre can lose all its points in the assignment step, most often when it starts far from the data. Its mean is then
+undefined. Three repairs are common. The centre can stay where it is, and it may win points back later. It can move to
+the point farthest from its own centre, which removes that point's large squared error from $J$; scikit-learn relocates
+empty centres to far points this way. Or the cluster can be dropped, leaving fewer than $k$. Seeding the centres at
+data points, as k-means++ does, makes empty clusters rare.
+
+## Relation to Gaussian mixtures
+
+Take a Gaussian mixture with weights $\pi_j > 0$, means $\muvec_j$ and one shared covariance $\sigma^2\eye$. Its
+expectation-maximisation step computes the responsibility of component $j$ for point $i$,
+
+$$
+r_{ij} = \frac{\pi_j \exp\paren{-\norm{\xvec_i - \muvec_j}^2/2\sigma^2}}{\sum_{l} \pi_l
+\exp\paren{-\norm{\xvec_i - \muvec_l}^2/2\sigma^2}}.
+$$
+
+Let $D_l = \norm{\xvec_i - \muvec_l}^2$ and let $j^*$ be the nearest centre, with $D_{j^*} < D_l$ for every other $l$.
+Divide the numerator and denominator by $\exp(-D_{j^*}/2\sigma^2)$. Each term becomes
+$\pi_l\exp(-(D_l - D_{j^*})/2\sigma^2)$, which tends to 0 as $\sigma \to 0$ for $l \ne j^*$ and equals $\pi_{j^*}$ for
+$l = j^*$. Hence $r_{ij} \to 1$ for $j = j^*$ and $r_{ij} \to 0$ otherwise, whatever the weights: the soft assignment
+becomes the nearest-centre assignment. The maximisation step sets
+$\muvec_j = \sum_i r_{ij}\xvec_i / \sum_i r_{ij}$, which becomes the mean of the points assigned to $j$. The expected
+complete-data log-likelihood is
+
+$$
+\sum_{i,j} r_{ij}\LB\log\pi_j - \tfrac d2\log(2\pi\sigma^2) - \frac{\norm{\xvec_i - \muvec_j}^2}{2\sigma^2}\RB,
+$$
+
+and multiplied by $-2\sigma^2$ it tends to $\sum_{i,j} r_{ij}\norm{\xvec_i - \muvec_j}^2 = J$, because the other terms
+carry a factor $\sigma^2$ or $\sigma^2\log\sigma$. So expectation-maximisation becomes Lloyd's algorithm, and maximising
+the likelihood becomes minimising $J$ <Cite id="bishop2006" />. The limit explains the assumptions of k-means: every
+cluster is a round Gaussian of the same width, and membership is certain. Applying the same limit to a Dirichlet
+process mixture gives DP-means, which is k-means with a penalty $\lambda$ for each cluster opened, so the data choose
+$k$ <Cite id="kulis2012" />.
+
+## Vector quantisation
+
+A **vector quantiser** encodes each vector by the index of the nearest of $k$ codewords and decodes the index back to
+the codeword. With the centres as codewords, the index costs $\log_2 k$ bits and the mean squared error of the decoded
+data is $J/n$. A quantiser with the lowest mean squared error satisfies two conditions: each vector goes to its nearest
+codeword, and each codeword is the mean of the vectors sent to it. Lloyd's algorithm alternates exactly these two
+conditions; Lloyd derived it in 1957 for the levels of a scalar quantiser in pulse-code modulation
+<Cite id="lloyd1982" />, and the generalised Lloyd algorithm runs it on vectors <Cite id="gray1984" />. k-means
+codebooks underlie <NoteLink to="product-quantisation" /> for compressed vectors, the cells of an
+<NoteLink to="inverted-file-index" /> for <NoteLink to="approximate-nearest-neighbour-search" />, and the visual words
+of <NoteLink to="bag-of-visual-words-topic-models">bag-of-visual-words models</NoteLink>.
 
 ## Choosing k
 
-Inertia always falls as $k$ grows. It reaches zero when $k = n$. It cannot select $k$ on its own. The elbow method
+Inertia always falls as $k$ grows and reaches zero at $k = n$, so it cannot select $k$ on its own. The elbow method
 plots inertia against $k$ and picks the point where the decrease slows.
 
 <ElbowCurve />
 
-The elbow is a heuristic: on data without clear clusters the curve bends gradually and no $k$ stands out. A
-<NoteLink to="gaussian-mixture-model">Gaussian mixture model</NoteLink> turns the same choice into a minimisation, using
-<Gloss name="aic" /> or <Gloss name="bic" />.
-The silhouette and the gap statistic are compared with the elbow in
-<NoteLink to="choosing-the-number-of-clusters">choosing the number of clusters</NoteLink>.
+The elbow is a heuristic: on data without clear clusters the curve bends gradually and no $k$ stands out.
+<NoteLink to="choosing-the-number-of-clusters" /> compares the elbow with the silhouette, the gap statistic and
+<Gloss name="bic" /> on a Gaussian mixture.
 
-## Assumptions
+## Initialisation and variants
 
-- Clusters are roughly spherical and of similar size. The Euclidean distance encodes this.
-- Features are on comparable scales. Standardise features first, or large-scale features dominate the distance.
-- Every point belongs to exactly one cluster. Outliers pull centres toward them.
+Lloyd's algorithm reaches a local minimum that depends on the starting centres. Random starts can place two centres in
+one true cluster and none in another. k-means++ seeding, which picks each new centre with probability proportional to
+its squared distance from the centres already chosen, and several restarts with the lowest $J$ kept, are the standard
+remedies. <NoteLink to="k-means-initialisation-and-variants" /> derives k-means++ and covers the faster variants.
 
-<Callout variant="tip">
-k-means is a special case of a <NoteLink to="gaussian-mixture-model">Gaussian mixture model</NoteLink>. It is the limit
-where every component has the same isotropic covariance and the variance tends to zero <Cite id="bishop2006" />.
-</Callout>
+## Assumptions and failures
+
+- **Round clusters of similar size.** The Euclidean distance and the shared limit of the Gaussian mixture encode
+  spherical clusters of equal spread. Elongated clusters are cut across, and a large diffuse cluster loses points to a
+  small tight neighbour.
+- **Comparable feature scales.** A feature measured in larger units dominates the distance. Standardise features first
+  with <NoteLink to="feature-scaling" />, or choose the scaling deliberately.
+- **Convex clusters.** Voronoi cells are convex, so non-convex clusters need
+  <NoteLink to="spectral-clustering" />, <NoteLink to="kernel-k-means" /> or density-based methods such as
+  <NoteLink to="density-based-spatial-clustering">DBSCAN</NoteLink>.
+- **Every point belongs somewhere.** Outliers are assigned like any other point and pull their centre towards them;
+  <NoteLink to="k-medoids" /> is more robust.
+- **A known $k$.** The method returns $k$ clusters even when the data have none;
+  <NoteLink to="clustering-tendency-and-cluster-stability" /> covers how to check.

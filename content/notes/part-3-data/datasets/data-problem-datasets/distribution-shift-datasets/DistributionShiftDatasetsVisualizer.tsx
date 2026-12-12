@@ -1,35 +1,27 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+
+type Mode = 'id_vs_ood_gap' | 'imagenet_c_severity' | 'waterbirds_spurious'
+
+const MODE_OPTIONS: { value: Mode; label: string }[] = [
+  {
+    value: 'id_vs_ood_gap',
+    label: 'In-Domain vs OOD Performance Drop Across Benchmarks (WILDS Koh 2021)',
+  },
+  {
+    value: 'imagenet_c_severity',
+    label: 'ImageNet-C: Corruption Severity Level 1-5 vs Mean Error mCE (Hendrycks 2019)',
+  },
+  {
+    value: 'waterbirds_spurious',
+    label: 'Waterbirds: Spurious Correlation Ratio vs Worst-Group Accuracy (Sagawa 2020)',
+  },
+]
 
 export function DistributionShiftDatasetsVisualizer() {
-  const state = useFigureState({
-    mode: choice<'id_vs_ood_gap' | 'imagenet_c_severity' | 'waterbirds_spurious'>(
-      [
-        {
-          value: 'id_vs_ood_gap',
-          label: 'In-Domain vs OOD Performance Drop Across Benchmarks (WILDS Koh 2021)',
-        },
-        {
-          value: 'imagenet_c_severity',
-          label: 'ImageNet-C: Corruption Severity Level 1-5 vs Mean Error mCE (Hendrycks 2019)',
-        },
-        {
-          value: 'waterbirds_spurious',
-          label: 'Waterbirds: Spurious Correlation Ratio vs Worst-Group Accuracy (Sagawa 2020)',
-        },
-      ],
-      'id_vs_ood_gap',
-      { label: 'distribution shift benchmark' },
-    ),
-    param1: slider(1, 5, 3, {
-      step: 1,
-      label: 'corruption severity / benchmark index / spurious correlation strength (%)',
-    }),
-    param2: slider(10, 90, 50, {
-      step: 10,
-      label: 'regularization strength / subpopulation minority ratio / model capacity',
-    }),
-  })
+  const { values: state, set } = useParams({ mode: 'id_vs_ood_gap' as Mode, param1: 3, param2: 50 })
 
   const { mode, param1, param2 } = state
 
@@ -118,53 +110,93 @@ export function DistributionShiftDatasetsVisualizer() {
     }
   }, [mode, param1, param2])
 
-  const axisX = useAxis({ label: results.axisXLabel, range: results.xRange })
-  const axisY = useAxis({ label: results.axisYLabel, range: results.yRange })
+  const t = useTokens()
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name:
+                mode === 'id_vs_ood_gap'
+                  ? 'In-Domain Test Accuracy (%)'
+                  : mode === 'imagenet_c_severity'
+                    ? 'Standard Model Corruption Error mCE (%)'
+                    : 'Overall Average Test Accuracy (%)',
+              x: results.x,
+              y: results.y1,
+              colour: t.tab0,
+              width: 2.5,
+            },
+          ]),
+          lines([
+            {
+              name:
+                mode === 'id_vs_ood_gap'
+                  ? 'Out-of-Distribution Shift Accuracy (%)'
+                  : mode === 'imagenet_c_severity'
+                    ? 'Robust Data-Augmented Model Error mCE (%)'
+                    : 'Worst-Group Minority Accuracy (%)',
+              x: results.x,
+              y: results.y2,
+              colour: t.tab1,
+              width: 2.0,
+              dash: 'dashed',
+            },
+          ]),
+          points([{ name: 'Evaluated Regimes', x: results.x, y: results.y1, colour: t.tab0, size: 7 }]),
+        ],
+        {
+          figure: fig,
+          title: 'Generalization Under Distribution Shift and Adversarial Corruptions',
+          x: { label: results.axisXLabel, limits: results.xRange },
+          y: { label: results.axisYLabel, limits: results.yRange },
+        },
+      ),
+    [mode, results, t],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Distribution Shift Datasets: Robustness, Corruption Error, and Subpopulation Gaps"
-      state={state}
-      hoverReadout={false}
-      readouts={
+      controls={
         <>
-          <Readout label="Shift Regime" value={results.stat1} />
-          <Readout label="Baseline / Average" value={results.stat2} />
-          <Readout label="Shift / Worst-Group" value={results.stat3} />
-          <Readout label="Robustness Insight" value={results.insight} />
+          <Select
+            label="distribution shift benchmark"
+            value={state.mode}
+            options={MODE_OPTIONS}
+            onChange={(v) => set({ mode: v })}
+          />
+          <NumberField
+            label="corruption severity / benchmark index / spurious correlation strength (%)"
+            value={state.param1}
+            onChange={(v) => set({ param1: v })}
+            min={1}
+            max={5}
+            step={1}
+            integer
+          />
+          <NumberField
+            label="regularization strength / subpopulation minority ratio / model capacity"
+            value={state.param2}
+            onChange={(v) => set({ param2: v })}
+            min={10}
+            max={90}
+            step={10}
+            integer
+          />
         </>
       }
+      readouts={[
+        { label: 'Shift Regime', value: results.stat1 },
+        { label: 'Baseline / Average', value: results.stat2 },
+        { label: 'Shift / Worst-Group', value: results.stat3 },
+        { label: 'Robustness Insight', value: results.insight },
+      ]}
     >
-      <Plot x={axisX} y={axisY} title="Generalization Under Distribution Shift and Adversarial Corruptions">
-        <Curve
-          name={
-            mode === 'id_vs_ood_gap'
-              ? 'In-Domain Test Accuracy (%)'
-              : mode === 'imagenet_c_severity'
-                ? 'Standard Model Corruption Error mCE (%)'
-                : 'Overall Average Test Accuracy (%)'
-          }
-          x={results.x}
-          y={results.y1}
-          slot={0}
-          width={2.5}
-        />
-        <Curve
-          name={
-            mode === 'id_vs_ood_gap'
-              ? 'Out-of-Distribution Shift Accuracy (%)'
-              : mode === 'imagenet_c_severity'
-                ? 'Robust Data-Augmented Model Error mCE (%)'
-                : 'Worst-Group Minority Accuracy (%)'
-          }
-          x={results.x}
-          y={results.y2}
-          slot={1}
-          dashed
-          width={2.0}
-        />
-        <Points name="Evaluated Regimes" x={results.x} y={results.y1} slot={0} size={7} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

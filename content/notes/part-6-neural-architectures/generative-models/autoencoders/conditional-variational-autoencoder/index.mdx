@@ -5,10 +5,10 @@ summary: A conditional VAE models $p_{\thetavec}(\xvec \mid \yvec)$ by condition
 tags: [deep-learning, generative-models, variational-inference, conditional-generation, structured-prediction, worked-example]
 aliases: [CVAE, conditional VAE, conditional variational auto-encoder]
 requires: [variational-autoencoder]
-related: [beta-variational-autoencoder, diffusion-guidance, evidence-lower-bound]
+related: [beta-variational-autoencoder, diffusion-guidance, evidence-lower-bound, posterior-collapse]
 references: [sohn2015, kingma2019]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-05
 ---
 
 <Definition>
@@ -67,6 +67,28 @@ changing the label keeps the handwriting style and changes the digit, because th
 carries the rest.
 
 ## Worked example
+
+### Two answers for one condition
+
+Take points spread uniformly on the unit circle, $\xvec = (x_1, x_2)$ with $x_1^2 + x_2^2 = 1$. The condition is the
+first coordinate, $y = x_1$, and the target is the second. For $y = 0.6$ the target is $x_2 = +0.8$ or $x_2 = -0.8$,
+each with probability $1/2$, since $\sqrt{1 - 0.6^2} = 0.8$.
+
+1. **Regression.** The squared-error minimiser is the conditional mean $\expect[x_2 \mid y = 0.6] = 0$. Its expected
+   squared error is $\tfrac12(0.8^2) + \tfrac12(0.8^2) = 0.64$. The predicted point $(0.6, 0)$ lies inside the circle,
+   so it is never a valid output.
+2. **A CVAE decoder.** Give the CVAE a one-dimensional latent $z \sim \Gauss(0, 1)$ and a decoder with mean
+   $\sqrt{1 - y^2}\,\operatorname{sign}(z)$ and small noise. Half of the prior mass has $z > 0$, so sampling $z$ returns
+   $+0.8$ and $-0.8$ with probability $1/2$ each, which is the true conditional distribution.
+3. **The encoder.** Given the pair $(y, x_2) = (0.6, 0.8)$, the exact posterior over $z$ is the prior restricted to
+   $z > 0$: the half-normal density $2\,\Gauss(z; 0, 1)$ for $z > 0$.
+4. **The KL term.** On $z > 0$ the log ratio $\log\paren{q(z \mid \xvec, y) / p(z)} = \log 2$ is constant, so
+   $\KL(q \,\|\, p) = \log 2 = 0.693$ nats, exactly one bit. The latent carries the one bit that the condition leaves
+   open: the sign of $x_2$.
+5. **An informative condition.** If the condition were $(x_1, \operatorname{sign} x_2)$, the target would be determined,
+   the decoder could ignore $z$, and the optimal encoder would return the prior with a KL term of 0 nats.
+
+### The KL term of one pair
 
 Suppose a CVAE on digit images uses a standard Gaussian prior that ignores $\yvec$, a $k = 2$ latent, and the label as
 a one-hot vector. For one training pair the encoder outputs $\muvec = (0.8, -0.4)$ and $\sigmavec^2 = (0.25, 1)$. The

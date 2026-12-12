@@ -1,14 +1,14 @@
 ---
 title: 'Training at scale'
 kind: overview
-summary: 'Training models too large for one accelerator: where the memory goes, mixed-precision arithmetic with loss scaling, data parallelism with all-reduce, ZeRO sharding of optimiser state, tensor and pipeline model parallelism, and mixture-of-experts layers.'
+summary: 'Training one model on many accelerators: the memory budget of training, mixed-precision arithmetic, data parallelism with all-reduce, ZeRO sharding of model state, and tensor and pipeline parallelism, combined as 3D parallelism.'
 tags: [engineering, distributed-training, deep-learning, scaling]
 aliases: [distributed training, large-scale training, parallel training]
 requires: [stochastic-gradient-descent-theory, backpropagation]
-related: [efficient-inference, deployment-and-monitoring]
-references: [rajbhandari2020, shoeybi2019, narayanan2021]
+related: [efficient-inference, deployment-and-monitoring, mixture-of-experts, ring-attention, compute-optimal-training]
+references: [rajbhandari2020, shoeybi2019, narayanan2021, micikevicius2022]
 status: draft
-updated: 2026-10-12
+updated: 2026-12-12
 ---
 
 <Definition>
@@ -23,18 +23,22 @@ value occupies.
 A <Gloss name="language-model">language model</Gloss> with tens of billions of parameters needs hundreds of gigabytes
 for its weights, gradients and optimiser state alone, several times the memory of the largest single accelerator. Large
 language and vision models are trained with a combination of the methods here, chosen by where the memory goes and how
-fast the devices can communicate <Cite id="narayanan2021" />.
+fast the devices can communicate <Cite id="narayanan2021" />. How large a model to train and on how many tokens is a
+separate question, answered by <NoteLink to="compute-optimal-training" />; this chapter covers how to run the training
+once those are fixed.
 
 ## Main ideas
 
 **Account for the memory first.** <NoteLink to="memory-footprint-of-training" /> splits training memory into model
 state and activations. Mixed-precision Adam needs 16 bytes per parameter for weights, gradients and the two moment
-estimates. Activations grow with batch size, sequence length and width, and for long sequences they dominate. Each
-technique below removes one of these terms.
+estimates. Activations grow with batch size, sequence length and width, and for long sequences they dominate.
+<NoteLink to="gradient-checkpointing" /> trades activation memory for recomputation. Each technique below removes one of
+the other terms.
 
 **Use fewer bits per number.** <NoteLink to="mixed-precision-training" /> runs matrix products in 16-bit floating point
 while keeping a 32-bit master copy of the weights, so small updates are not rounded away. Loss scaling keeps small fp16
-gradients from rounding to zero. The bf16 format has the exponent range of fp32 and needs no loss scaling.
+gradients from rounding to zero. The bf16 format has the exponent range of fp32 and needs no loss scaling. FP8 matrix
+products halve the bytes again, with a scale factor per tensor <Cite id="micikevicius2022" />.
 
 **Split the data.** <NoteLink to="data-parallelism" /> gives each of $N$ devices a full replica of the model and $1/N$
 of each mini-batch. An all-reduce averages the gradients after each backward pass. A ring all-reduce sends about twice
@@ -43,27 +47,34 @@ the gradient size per device, almost independent of $N$, so data parallelism sca
 **Shard the redundant state.** Plain data parallelism stores the full model state on every device.
 <NoteLink to="zero-and-sharded-optimisers" /> partitions the optimiser state, then the gradients, then the weights
 across devices, cutting the per-device memory from $16\Psi$ bytes for $\Psi$ parameters towards $16\Psi/N$
-<Cite id="rajbhandari2020" />.
+<Cite id="rajbhandari2020" />. PyTorch's fully sharded data parallel (FSDP) implements the third stage, which shards the
+weights too.
 
 **Split the model.** <NoteLink to="model-parallelism" /> divides the network itself. Tensor parallelism splits each
 layer's weight matrices and needs an all-reduce inside every block, so it suits devices with fast links
 <Cite id="shoeybi2019" />. Pipeline parallelism gives each device a run of layers and streams micro-batches through
 them, at the cost of idle time at the start and end of each step.
 
-**Grow parameters without growing compute.** A <NoteLink to="mixture-of-experts" /> layer holds many expert networks
-and routes each token to a few of them. Parameters grow with the number of experts while computation per token stays
-fixed. A load-balancing loss or bias keeps tokens spread across the experts.
+**Combine the splits.** Large runs use several axes at once. 3D parallelism places tensor parallelism of degree $t$
+inside a server, pipeline parallelism of degree $p$ across servers and data parallelism of degree $d$ over replicas of
+the pipeline, on $t \cdot p \cdot d$ devices <Cite id="narayanan2021" />. Long sequences add a fourth axis:
+<NoteLink to="ring-attention" /> shards the tokens of one sequence across devices and passes key and value blocks
+around a ring. A <NoteLink to="mixture-of-experts" /> model adds expert parallelism, which places a layer's experts on
+different devices and moves each token to its experts and back with two all-to-all exchanges per layer.
 
 ## How the notes fit together
 
 Start with <NoteLink to="memory-footprint-of-training" />, which gives the budget the other notes reduce. Mixed
 precision comes next and sets the bytes per parameter. Data parallelism, ZeRO and model parallelism are three ways to
-use more devices, in increasing order of how much each device's model differs. Mixture of experts is an architectural
-change rather than a parallelism scheme, and comes last.
+use more devices, in increasing order of how much each device's share of the model differs from the others.
+<NoteLink to="model-parallelism" /> ends with the combination of all three. The mixture-of-experts layer is an
+architectural choice and has its own note in the transformer block-design chapter of Part VI.
 
 ## Prerequisites and next steps
 
 The notes assume <NoteLink to="backpropagation" />, <NoteLink to="stochastic-gradient-descent-theory" /> and the
-<NoteLink to="adam" /> optimiser; the activation counts refer to the <NoteLink to="transformer" />. Making the trained
-model cheap to run is the subject of <NoteLink to="efficient-inference" />. Floating-point formats and rounding are
-covered in the numerical-methods chapter of Part I.
+<NoteLink to="adam" /> optimiser; the activation counts refer to the <NoteLink to="transformer" />. Floating-point
+formats and rounding are covered in <NoteLink to="floating-point-arithmetic" />. The parameter and operation counts that
+set the size of a training run are in <NoteLink to="transformer-parameter-and-flop-accounting" />. Making the trained
+model cheap to run is the subject of <NoteLink to="efficient-inference" />, which includes
+<NoteLink to="flash-attention" />.

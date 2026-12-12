@@ -1,19 +1,12 @@
-import { useMemo } from 'react'
-import {
-  choice,
-  Figure,
-  formatNumber,
-  Plot,
-  Readout,
-  seriesLayers,
-  slider,
-  type SeriesSpec,
-  useAxis,
-  useFigureState,
-  when,
-} from 'aifn-render'
-import { linspace, toFlat } from 'aifn-compute/foundation/tensor'
-import { normalPdf } from 'aifn-compute/numerics/special'
+import { useCallback, useMemo, useState } from 'react'
+import { cartesian, lines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { Choice, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { normal } from 'omai-engine/dists'
+import { relativeEntropy } from 'omai-engine/information'
+import { normalPdf } from 'omai-engine/numerics/special'
+import { item, linspace, toFlat } from 'omai-engine/tensor'
 
 type View = 'fit' | 'pair'
 
@@ -22,16 +15,17 @@ const DX = XS[1] - XS[0]
 /** Densities below this count as zero inside logarithms, so the numerical integrals stay finite. */
 const FLOOR = 1e-300
 
-const gauss = (m: number, s: number) => XS.map((x) => normalPdf((x - m) / s) / s)
+const gauss = (m: number, s: number) => toFlat(normal(m, s).prob(XS))
 
-/** ∫ a log(a / b) dx on the grid. */
-function kl(a: number[], b: number[]): number {
-  let total = 0
-  for (let i = 0; i < a.length; i++) {
-    if (a[i] > 0) total += a[i] * (Math.log(a[i]) - Math.log(Math.max(b[i], FLOOR)))
-  }
-  return total * DX
-}
+/** ∫ a log(a / b) dx on the grid: the relative entropy of the grid densities, weighted by the spacing. */
+const kl = (a: number[], b: number[]): number =>
+  item(
+    relativeEntropy(
+      a,
+      b.map((v) => Math.max(v, FLOOR)),
+      { normalise: false },
+    ),
+  ) * DX
 
 /** KL(N(m1, s1²) ‖ N(m2, s2²)) in closed form. */
 const klGauss = (m1: number, s1: number, m2: number, s2: number) =>
@@ -46,7 +40,7 @@ function reverseFit(p: number[], separation: number): { m: number; s: number } {
   const logP = p.map((v) => Math.log(Math.max(v, FLOOR)))
   const reverseKl = (m: number, s: number) => {
     let cross = 0
-    for (let i = 0; i < XS.length; i++) cross += (normalPdf((XS[i] - m) / s) / s) * logP[i]
+    gauss(m, s).forEach((q, i) => (cross += q * logP[i]))
     return -0.5 * Math.log(2 * Math.PI * Math.E * s * s) - cross * DX
   }
   let best = { m: 0, s: 1, value: Infinity }
@@ -63,40 +57,32 @@ function reverseFit(p: number[], separation: number): { m: number; s: number } {
   return best
 }
 
+const VIEWS: { value: View; label: string }[] = [
+  { value: 'fit', label: 'fit a Gaussian' },
+  { value: 'pair', label: 'two Gaussians' },
+]
+
 /**
  * Two views of KL's asymmetry. "fit": the best Gaussian for a two-component mixture under forward and reverse KL.
  * "pair": two Gaussians with the divergence computed in both directions.
  */
 export function KlAsymmetry() {
-  const state = useFigureState({
-    view: choice<View>(
-      [
-        { value: 'fit', label: 'fit a Gaussian' },
-        { value: 'pair', label: 'two Gaussians' },
-      ],
-      'fit',
-      { label: 'view' },
-    ),
-    separation: slider(0, 4, 2.5, { step: 0.1, label: 'mode separation d (modes at ±d)', when: when('view', 'fit') }),
-    mu2: slider(-3, 3, 1, { step: 0.1, label: 'mean of q', when: when('view', 'pair') }),
-    sigma2: slider(0.2, 3, 0.6, { step: 0.05, label: 'standard deviation of q', when: when('view', 'pair') }),
-  })
-  const { separation, mu2, sigma2 } = state
+  const { values, set } = useParams({ view: 'fit' as View, separation: 2.5, mu2: 1, sigma2: 0.6 })
+  const tokens = useTokens()
+  const { view, separation, mu2, sigma2 } = values
 
   const fit = useMemo(() => {
-    const p = XS.map((x) => 0.5 * normalPdf(x - separation) + 0.5 * normalPdf(x + separation))
+    const left = toFlat(normalPdf(XS.map((x) => x + separation)))
+    const p = toFlat(normalPdf(XS.map((x) => x - separation))).map((v, i) => 0.5 * v + 0.5 * left[i])
     // Forward KL over Gaussians is minimised by matching the mean and variance of p.
     const forward = { m: 0, s: Math.sqrt(1 + separation * separation) }
     const reverse = reverseFit(p, separation)
     const qf = gauss(forward.m, forward.s)
     const qr = gauss(reverse.m, reverse.s)
-    const series: SeriesSpec[] = [
-      { name: 'target p (mixture)', type: 'line', x: XS, y: p, area: true, slot: 0 },
-      { name: 'q minimising KL(p ‖ q)', type: 'line', x: XS, y: qf, slot: 1 },
-      { name: 'q minimising KL(q ‖ p)', type: 'line', x: XS, y: qr, dashed: true, slot: 2 },
-    ]
     return {
-      series,
+      p,
+      qf,
+      qr,
       forward,
       reverse,
       table: { ff: kl(p, qf), fr: kl(qf, p), rf: kl(p, qr), rr: kl(qr, p) },
@@ -104,47 +90,105 @@ export function KlAsymmetry() {
   }, [separation])
 
   const pair = useMemo(() => {
-    const series: SeriesSpec[] = [
-      { name: 'p = N(0, 1)', type: 'line', x: XS, y: gauss(0, 1), area: true, slot: 0 },
-      { name: 'q', type: 'line', x: XS, y: gauss(mu2, sigma2), slot: 1 },
-    ]
-    return { series, pq: klGauss(0, 1, mu2, sigma2), qp: klGauss(mu2, sigma2, 0, 1) }
+    return { p: gauss(0, 1), q: gauss(mu2, sigma2), pq: klGauss(0, 1, mu2, sigma2), qp: klGauss(mu2, sigma2, 0, 1) }
   }, [mu2, sigma2])
 
-  const xAxis = useAxis({ label: 'x', range: [-7, 7] })
-  const yAxis = useAxis({ label: 'density', range: [0, undefined], hold: 'union' })
+  const shown = view === 'fit' ? [fit.p, fit.qf, fit.qr] : [pair.p, pair.q]
+  // The density axis only grows.
+  const top = useHeldTop(Math.max(...shown.map((d) => Math.max(...d))))
+
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines(
+            view === 'fit'
+              ? [
+                  { name: 'target p (mixture)', x: XS, y: fit.p, area: true, colour: tokens.tab0 },
+                  { name: 'q minimising KL(p ‖ q)', x: XS, y: fit.qf, colour: tokens.tab1 },
+                  { name: 'q minimising KL(q ‖ p)', x: XS, y: fit.qr, colour: tokens.tab2, dash: 'dashed' },
+                ]
+              : [
+                  { name: 'p = N(0, 1)', x: XS, y: pair.p, area: true, colour: tokens.tab0 },
+                  { name: 'q', x: XS, y: pair.q, colour: tokens.tab1 },
+                ],
+          ),
+        ],
+        { figure: fig, x: { label: 'x', limits: [-7, 7] }, y: { label: 'density', limits: [0, top * 1.05] } },
+      ),
+    [view, fit, pair, top, tokens],
+  )
+
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Forward and reverse KL"
-      state={state}
       caption={
-        state.view === 'fit'
+        view === 'fit'
           ? 'The target p is an equal mixture of two unit Gaussians. The best single Gaussian under forward KL(p ‖ q) matches the mean and variance of p and covers both modes. Under reverse KL(q ‖ p) the best Gaussian sits on one mode, because q is penalised for mass where p is small but not for missing a mode. Separate the modes to see the two fits diverge.'
           : 'p is a standard Gaussian and q is another Gaussian. The two directions of KL differ. A q narrower than p makes KL(p ‖ q) grow quickly, because p puts mass where q is tiny.'
       }
+      controls={
+        <>
+          <Choice label="view" value={view} options={VIEWS} onChange={(v) => set({ view: v })} />
+          {view === 'fit' ? (
+            <NumberField
+              label="mode separation d (modes at ±d)"
+              value={separation}
+              onChange={(v) => set({ separation: v })}
+              min={0}
+              max={4}
+              step={0.1}
+            />
+          ) : (
+            <>
+              <NumberField
+                label="mean of q"
+                value={mu2}
+                onChange={(v) => set({ mu2: v })}
+                min={-3}
+                max={3}
+                step={0.1}
+              />
+              <NumberField
+                label="standard deviation of q"
+                value={sigma2}
+                onChange={(v) => set({ sigma2: v })}
+                min={0.2}
+                max={3}
+                step={0.05}
+              />
+            </>
+          )}
+        </>
+      }
       readouts={
-        state.view === 'fit' ? (
-          <>
-            <Readout
-              label="forward fit"
-              value={`N(0, ${formatNumber(fit.forward.s)}²): KL(p‖q) ${formatNumber(fit.table.ff)}, KL(q‖p) ${formatNumber(fit.table.fr)}`}
-            />
-            <Readout
-              label="reverse fit"
-              value={`N(${formatNumber(fit.reverse.m)}, ${formatNumber(fit.reverse.s)}²): KL(p‖q) ${formatNumber(fit.table.rf)}, KL(q‖p) ${formatNumber(fit.table.rr)}`}
-            />
-          </>
-        ) : (
-          <>
-            <Readout label="KL(p ‖ q)" value={formatNumber(pair.pq)} />
-            <Readout label="KL(q ‖ p)" value={formatNumber(pair.qp)} />
-          </>
-        )
+        view === 'fit'
+          ? [
+              {
+                label: 'forward fit',
+                value: `N(0, ${formatNumber(fit.forward.s)}²): KL(p‖q) ${formatNumber(fit.table.ff)}, KL(q‖p) ${formatNumber(fit.table.fr)}`,
+              },
+              {
+                label: 'reverse fit',
+                value: `N(${formatNumber(fit.reverse.m)}, ${formatNumber(fit.reverse.s)}²): KL(p‖q) ${formatNumber(fit.table.rf)}, KL(q‖p) ${formatNumber(fit.table.rr)}`,
+              },
+            ]
+          : [
+              { label: 'KL(p ‖ q)', value: formatNumber(pair.pq) },
+              { label: 'KL(q ‖ p)', value: formatNumber(pair.qp) },
+            ]
       }
     >
-      <Plot x={xAxis} y={yAxis} height={300}>
-        {seriesLayers(state.view === 'fit' ? fit.series : pair.series)}
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2.4} narrowAspect={1.5} build={build} />
+    </FigureFrame>
   )
+}
+
+/** The largest value seen so far: an axis limit that only grows. */
+function useHeldTop(peak: number): number {
+  const [held, setHeld] = useState(peak)
+  if (peak > held) setHeld(peak)
+  return Math.max(held, peak)
 }

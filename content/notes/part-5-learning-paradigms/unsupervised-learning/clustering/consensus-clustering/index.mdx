@@ -2,27 +2,135 @@
 title: 'Consensus clustering'
 kind: technique
 summary: 'Consensus clustering runs one or many algorithms on resampled data and records how often each pair of points lands in the same cluster. Clustering this co-association matrix gives a consensus partition, and its block structure shows which clusters are reliable.'
-tags: [clustering, unsupervised, ensembles]
+tags: [clustering, unsupervised, ensembles, worked-example]
 aliases: ['ensemble clustering', 'cluster ensembles', 'co-association matrix', 'evidence accumulation clustering']
 requires: [k-means, hierarchical-clustering]
 related: [clustering-tendency-and-cluster-stability, bagging]
-references: []
-status: stub
-updated: 2026-10-17
+references: [monti2003, strehl2002, fred2005, senbabaoglu2014]
+status: draft
+updated: 2026-12-11
 ---
 
+import { ConsensusMatrix } from './ConsensusMatrix'
+
 <Definition>
-To be written.
+**Consensus clustering** combines many clusterings of the same points into one. It runs a base clustering $H$
+times, each time on a resampled data set or with a different start, algorithm or number of clusters, and records for
+every pair of points $i, j$ the **consensus** (or **co-association**) $M_{ij}$: the share of runs that put $i$ and $j$
+in the same cluster. A **consensus partition** is a clustering of $\Mmat$, and the closeness of $\Mmat$'s entries to 0
+and 1 measures how reproducible the clusters are <Cite id="monti2003" />.
 </Definition>
 
 ## Problem
 
+A single clustering is one draw from a noisy procedure. <NoteLink to="k-means" /> depends on its start; every method
+depends on the sample; different methods and different numbers of clusters disagree. A single run reports neither which
+of its clusters would recur on new data nor which points sit on a boundary. Consensus clustering answers both by
+repeating the clustering and counting agreements, in the spirit of <NoteLink to="bagging" /> for predictors. It
+serves three purposes: a more stable partition than any single run, a per-pair and per-cluster measure of reliability,
+and a criterion for the number of clusters. Monti and colleagues developed it for discovering classes in gene
+expression data <Cite id="monti2003" />; Strehl and Ghosh, and Fred and Jain, developed the related **cluster
+ensembles** for combining partitions <Cite id="strehl2002" /> <Cite id="fred2005" />.
+
 ## Mechanism
+
+### Generate the ensemble
+
+Each run $h = 1, \dots, H$ produces a partition of the points it sees. The runs differ in one or more ways.
+
+- **Resampling**: cluster a random subsample, typically 80% of the points drawn without replacement, or a bootstrap
+  sample <Cite id="monti2003" />.
+- **Random starts or random parameters**: k-means with different seeds, or with a number of clusters drawn at random
+  from a range <Cite id="fred2005" />.
+- **Different algorithms or feature subsets**: one run per method, or per <NoteLink to="random-projections">random
+  projection</NoteLink> of the features.
+
+### Build the consensus matrix
+
+Let $I^{(h)}_{ij} = 1$ when run $h$ sampled both $i$ and $j$, and $C^{(h)}_{ij} = 1$ when it also put them in one
+cluster. The consensus is
+
+$$
+M_{ij} = \frac{\sum_{h=1}^{H} C^{(h)}_{ij}}{\sum_{h=1}^{H} I^{(h)}_{ij}},
+$$
+
+the share of runs that put the pair together among the runs that saw both <Cite id="monti2003" />. Without resampling
+the denominator is $H$. $\Mmat$ is symmetric with ones on the diagonal. When the data contain $k$ clusters that every
+run recovers, $\Mmat$ is, after sorting the points by cluster, a block-diagonal matrix of ones on a background of zeros.
+Entries between 0 and 1 mark pairs on whose relation the runs disagree.
+
+### Extract a consensus partition
+
+$\Mmat$ is a similarity, so $1 - \Mmat$ is a dissimilarity, and any method that takes dissimilarities can cluster it.
+
+- **Hierarchical clustering** of $1 - \Mmat$ (<NoteLink to="hierarchical-clustering" />) with average linkage cut at
+  $k$ clusters <Cite id="monti2003" />. Fred and Jain run k-means many times with a large random number of clusters,
+  so that each run cuts the data into small round pieces, and extract the consensus by single linkage; the pieces
+  chain together along elongated clusters that k-means alone cannot find. They choose the number of clusters by the
+  largest gap between successive merge heights of the dendrogram <Cite id="fred2005" />.
+- **Graph partitioning** of $\Mmat$ treated as a weighted graph, or of the hypergraph whose hyperedges are the clusters
+  of all runs. Strehl and Ghosh frame the target as the partition that shares the most information with the ensemble,
+  the one maximising the average <NoteLink to="information-theoretic-clustering-metrics">normalised mutual
+  information</NoteLink> with the $H$ partitions, and give three graph heuristics for it <Cite id="strehl2002" />.
+
+### Choose the number of clusters
+
+Run the whole procedure at each candidate $k$ and compare the consensus matrices. A $k$ that matches stable structure
+gives entries near 0 and 1; a $k$ that splits a cluster arbitrarily, or merges two inconsistently, gives many
+intermediate entries. Monti and colleagues read this from the empirical distribution function of the entries of
+$\Mmat$ <Cite id="monti2003" />. Şenbabaoğlu, Michailidis and Li found that criterion unreliable and proposed the
+**proportion of ambiguous clustering**: the share of pairs $i < j$ with $u_1 < M_{ij} < u_2$, for instance with
+$u_1 = 0.1$ and $u_2 = 0.9$. The chosen $k$ is the one with the smallest share <Cite id="senbabaoglu2014" />.
+
+<ConsensusMatrix />
 
 ## Worked example
 
+Four points A, B, C, D are clustered three times with $k = 2$, every run seeing all four points. Runs 1 and 2 return
+$\set{\text{A}, \text{B}}, \set{\text{C}, \text{D}}$; run 3 returns
+$\set{\text{A}, \text{B}, \text{C}}, \set{\text{D}}$.
+
+1. **Count.** A and B are together in all three runs, so $M_{\text{AB}} = 3/3 = 1$. C and D are together in runs 1 and
+   2, so $M_{\text{CD}} = 2/3$. A and C, and B and C, are together only in run 3: $M_{\text{AC}} = M_{\text{BC}} = 1/3$.
+   A and D, and B and D, are never together: $M_{\text{AD}} = M_{\text{BD}} = 0$.
+2. **Dissimilarities.** $1 - M$ gives AB 0, CD $1/3$, AC and BC $2/3$, AD and BD 1.
+3. **Average linkage.** The closest pair, A and B at 0, merges first. The cluster $\set{\text{A}, \text{B}}$ is at
+   average dissimilarity $(2/3 + 2/3)/2 = 2/3$ from C and $(1 + 1)/2 = 1$ from D, while C and D are $1/3$ apart, so C
+   and D merge next. Cutting at two clusters gives $\set{\text{A}, \text{B}}, \set{\text{C}, \text{D}}$: the
+   partition of the majority of runs.
+4. **Ambiguity.** Of the six pairs, three have consensus strictly between 0.1 and 0.9 (CD, AC and BC), so the
+   proportion of ambiguous pairs is $3/6 = 0.5$. Point C is the unreliable one: it changes sides across runs.
+
 ## Cost
+
+The ensemble costs $H$ times the base clustering, and the runs are independent, so they run in parallel. The
+consensus matrix needs $O(n^2)$ memory and $O(H n^2)$ time to fill, and average linkage on it a further $O(n^2)$
+memory and $O(n^2 \log n)$ time. With several candidate values of $k$ the whole cost multiplies by their number. The
+quadratic matrix limits the method to some tens of thousands of points; beyond that the hypergraph methods, which keep
+only the cluster memberships, scale linearly in $n$ <Cite id="strehl2002" />.
 
 ## Trade-offs
 
+- **Against a single run.** The consensus partition is more stable than any run, and the matrix shows which points and
+  clusters are reliable. The price is $H$ times the computation and a matrix that grows as $n^2$.
+- **Against stability indices.** <NoteLink to="clustering-tendency-and-cluster-stability" /> compares pairs of
+  clusterings of resamples and reports one number per $k$. Consensus clustering keeps the pairwise detail and returns
+  a partition as well as a score.
+- **Base algorithm.** The consensus inherits the base algorithm's notion of a cluster. With k-means at the target $k$
+  it finds round clusters; with many small k-means pieces and single linkage it can follow elongated ones
+  <Cite id="fred2005" />.
+
 ## Pitfalls
+
+- **Stable is not the same as correct.** In the figure four blobs exist, but two of them are close: at $k = 3$ every
+  run merges them, so $k = 3$ has the cleanest matrix, while $k = 4$ splits them inconsistently. The criterion reports
+  the most reproducible $k$, which here is not the number of generating blobs.
+- **Structure in data with none.** Şenbabaoğlu and colleagues show that consensus matrices of unimodal data, which have
+  no clusters, can look block-diagonal at several $k$, and that the distribution-function criterion then still picks a
+  $k$ <Cite id="senbabaoglu2014" />. Compare the ambiguity with that of null data sets with the same marginal
+  distributions and no clusters before claiming that clusters exist.
+- **Resampling settings.** Subsampling fewer points makes runs more variable and the matrix noisier; subsampling all
+  points with deterministic algorithms gives identical runs and a misleadingly clean matrix. Randomness must enter
+  somewhere, through the sample or the start.
+- **Unequal coverage.** Pairs sampled together in few runs have unreliable consensus. Keep $H$ large enough that every
+  pair is seen together many times: with 80% subsamples a pair is sampled together in about 64% of runs.

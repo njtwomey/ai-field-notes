@@ -2,27 +2,132 @@
 title: 'Decision transformer'
 kind: technique
 summary: 'A decision transformer treats control as sequence modelling: a causal transformer reads interleaved returns-to-go, states and actions and predicts the next action. A high target return asks for good behaviour, but it cannot stitch trajectories as dynamic programming can.'
-tags: [reinforcement-learning, offline-rl, transformers]
+tags: [reinforcement-learning, offline-rl, transformers, worked-example]
 aliases: ['return-conditioned supervised learning', 'RvS', 'trajectory transformer', 'upside-down reinforcement learning']
 requires: [offline-reinforcement-learning, transformer]
-related: [behavioural-cloning, implicit-q-learning]
-references: []
-status: stub
-updated: 2026-10-17
+related: [behavioural-cloning, implicit-q-learning, goal-conditioned-reinforcement-learning, in-context-learning]
+references: [chen2021decision, schmidhuber2019, janner2021, emmons2022, paster2022, brandfonbrener2022, lee2022, zheng2022, vaswani2017, fu2020d4rl, kostrikov2022]
+status: draft
+updated: 2026-12-05
 ---
 
+import { TargetReturn } from './TargetReturn'
+
 <Definition>
-To be written.
+A **decision transformer** learns a policy from a fixed dataset of trajectories by supervised sequence modelling
+<Cite id="chen2021decision" />. Each trajectory is written as a sequence of triples
+$(\hat R_1, s_1, a_1, \hat R_2, s_2, a_2, \dots)$, where $s_t$ is the state, $a_t$ the action and
+$\hat R_t = \sum_{t' \ge t} r_{t'}$ the **return-to-go**, the sum of the rewards from step $t$ to the end of the
+trajectory. A causal <NoteLink to="transformer">transformer</NoteLink> reads the last $K$ triples and is trained to
+predict each action $a_t$ from the tokens up to and including $s_t$. To act, the model is given a **target return** as
+$\hat R_1$; after each step the observed reward is subtracted, $\hat R_{t+1} = \hat R_t - r_t$, and the model predicts
+the next action.
 </Definition>
 
 ## Problem
 
+<NoteLink to="offline-reinforcement-learning">Offline reinforcement learning</NoteLink> by dynamic programming
+bootstraps value estimates from value estimates, off the data's distribution, with function approximation. This
+combination is unstable, and offline methods add constraints or penalties to control it.
+<NoteLink to="behavioural-cloning">Behavioural cloning</NoteLink> is stable, since it is plain
+<NoteLink to="supervised-learning">supervised learning</NoteLink>, but it imitates the average behaviour in the data,
+good and bad alike.
+
+Return conditioning keeps the stability of supervised learning and separates the good behaviour from the bad. If the
+model knows which return each action led to, it can be asked for the actions that lead to a high return. The idea of
+mapping desired outcomes to actions, rather than predicting values, appeared as upside-down
+reinforcement learning <Cite id="schmidhuber2019" />; the decision transformer gave it the
+architecture and scale of <Gloss name="language-model">language models</Gloss>.
+
 ## Mechanism
+
+**Tokens.** Each return-to-go, state and action is embedded by its own linear layer (a convolutional encoder for
+images), and an embedding of the time step is added to all three tokens of that step. The $3K$ tokens of the last $K$
+steps pass through a GPT-style transformer with <NoteLink to="scaled-dot-product-attention">causal attention</NoteLink>,
+so each token sees only earlier tokens <Cite id="vaswani2017" />. A linear head on the output at each state token
+predicts the action: cross-entropy for discrete actions, squared error for continuous ones. The paper used $K = 20$ on
+continuous-control tasks and $K = 30$ on Atari <Cite id="chen2021decision" />.
+
+**Training.** Minibatches are windows of $K$ steps sampled from the dataset's trajectories. The loss is on actions only;
+returns-to-go and states are inputs. There is no <NoteLink to="bellman-equations">Bellman backup</NoteLink>, no
+<NoteLink to="deep-q-network">target network</NoteLink> and no <NoteLink to="markov-decision-process">discount
+factor</NoteLink>.
+
+**Acting.** The target return is chosen by the user, typically the best return in the dataset or a multiple of it. As
+the episode proceeds, the return-to-go falls by each reward received, so the model is always told how much reward it
+still has to collect.
+
+**What the transformer adds.** The context of $K$ past steps lets the model infer things a single state does not show,
+such as velocities from frames or the identity of a task. On standard D4RL locomotion and navigation data, however, RvS,
+a <NoteLink to="multilayer-perceptron">multilayer perceptron</NoteLink> that reads only the current state and the
+return-to-go (or a goal), matched the decision transformer <Cite id="emmons2022" /> <Cite id="fu2020d4rl" />. The figure
+uses this smaller form, return-conditioned supervised learning without the transformer.
+
+<TargetReturn />
+
+**Relatives.** The trajectory transformer models states, actions and rewards jointly and plans with beam search over its
+predictions, which makes it a model-based method <Cite id="janner2021" />. Multi-game decision transformers trained one
+model on 41 Atari games <Cite id="lee2022" />. The online decision transformer continues training on its own new
+trajectories with an entropy bonus <Cite id="zheng2022" />.
 
 ## Worked example
 
+**Returns-to-go.** A trajectory receives rewards $r_1 = 0$, $r_2 = 1$, $r_3 = 0$, $r_4 = 2$ and ends. Its returns-to-go
+are $\hat R_4 = 2$, $\hat R_3 = 0 + 2 = 2$, $\hat R_2 = 1 + 2 = 3$ and $\hat R_1 = 0 + 3 = 3$. The model is trained to
+predict $a_1$ from $(3, s_1)$, $a_2$ from $(3, s_1, a_1, 3, s_2)$, and so on. At test time with target 3, the agent that
+receives $r_1 = 0$ keeps $\hat R_2 = 3$; one that receives $r_1 = 1$ instead continues with $\hat R_2 = 2$.
+
+**Stitching.** A dataset has three trajectories in a deterministic world:
+
+- $\tau_1$: from $s_0$, action $a$ to $s_1$, then action $b$ to a dead end; return 0.
+- $\tau_2$: from $s_2$, action $c$ to $s_1$, then action $d$ to the goal; return 1.
+- $\tau_3$: from $s_0$, action $e$ to a terminal state with reward 0.5; return 0.5.
+
+The best policy from $s_0$ is $a$ then $d$, with return 1, a route that no single trajectory contains.
+
+1. **Dynamic programming.** <NoteLink to="q-learning">Q-learning</NoteLink> on the three trajectories gives
+   $Q(s_1, d) = 1$ and $Q(s_1, b) = 0$, so $V(s_1) = 1$; then $Q(s_0, a) = \gamma \cdot 1$, which beats
+   $Q(s_0, e) = 0.5$ for $\gamma > 0.5$. The backup joins the first half of $\tau_1$ to the second half of $\tau_2$.
+2. **Return conditioning.** At $s_0$ the data pairs $a$ with return-to-go 0 and $e$ with 0.5. A target of 1 at $s_0$
+   appears nowhere in the data, so the model's choice there is an extrapolation. The best target the data supports at
+   $s_0$ is 0.5, which asks for $e$.
+3. **Result.** Return conditioning reproduces the best trajectory in the data from each state, but it does not compose
+   parts of trajectories. This is why decision transformers trail <NoteLink to="value-based-methods">value-based
+   methods</NoteLink> such as <NoteLink to="implicit-q-learning">implicit Q-learning</NoteLink> on navigation tasks
+   whose data consists of fragments <Cite id="kostrikov2022" /> <Cite id="brandfonbrener2022" />.
+
+**Luck.** A one-step game has two actions: *safe* pays 2; *gamble* pays 10 with probability 0.1 and 0 otherwise. A
+dataset of uniformly random play contains returns of 10 only after *gamble*. Conditioned on the target 10, the model
+chooses *gamble*, whose expected return is $0.1 \cdot 10 = 1$, less than the 2 of *safe*. The return-to-go records the
+outcome, which in a stochastic environment mixes the action's quality with luck <Cite id="paster2022" />.
+
+**The figure.** With 200 training episodes, 1000 training steps and seed 1, the policy asked for $-20, -19, \dots, -11$
+achieves $-19, -18, \dots, -10$: one step better than each target, but tracking it. Asked for $-10$ or more, it achieves
+$-8$, the best return in the room.
+
 ## Cost
+
+Training costs those of a transformer on sequences of $3K$ tokens: $O(K^2 d)$ per layer for attention with width $d$, on
+every minibatch. Acting needs one forward pass over the context per step. RvS replaces the transformer by a small
+network and costs about as much as behavioural cloning.
 
 ## Trade-offs
 
+- **Stability against stitching.** Supervised training has no bootstrapping and is stable with large models and large
+  datasets; dynamic programming can combine trajectory fragments and exceed the data's best trajectory, which return
+  conditioning cannot <Cite id="brandfonbrener2022" />.
+- **Context against simplicity.** A long context helps under partial observation and across tasks; on fully observed
+  tasks a model of the current state and return-to-go does as well <Cite id="emmons2022" />.
+- **Scale.** Sequence models share architecture and tooling with language models, and a single model can be trained on
+  many tasks and fine-tuned, the motivation for multi-game decision transformers <Cite id="lee2022" />.
+
 ## Pitfalls
+
+- **Target returns out of range.** A target above every return in the data asks the model to extrapolate; achieved
+  returns stop rising and can fall.
+- **Stochastic environments.** Conditioning on returns that were reached by luck selects actions that were lucky, not
+  good <Cite id="paster2022" />.
+- **Reward scale.** Returns-to-go enter the network as numbers and need scaling to a range the embedding handles,
+  typically by dividing by a constant.
+- **Comparing with behavioural cloning on good data.** On data that is mostly expert, return conditioning adds little
+  over behavioural cloning; its benefit comes from data of mixed quality.

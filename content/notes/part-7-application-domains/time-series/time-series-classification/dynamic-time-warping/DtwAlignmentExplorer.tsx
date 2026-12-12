@@ -1,38 +1,55 @@
-import { useMemo, useState } from 'react'
-import { linspace, toFlat, toRows, type Tensor } from 'aifn-compute/foundation/tensor'
-import { trace } from 'aifn-compute/foundation/trace'
-import { dynamicProgram } from 'aifn-compute/optim/programming'
-import { dtw, dtwProgram, keoghEnvelope, lbKeogh, lbKim } from 'aifn-compute/signal/similarity'
-import {
-  Figure,
-  ControlGroup,
-  Select,
-  NumberSelector,
-  Player,
-  Plots,
-  Plot,
-  Raster,
-  Curve,
-  Segments,
-  Readout,
-  formatNumber,
-  useAxis,
-} from 'aifn-render'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import palette from '@design/palette.json'
+import { cartesian, heatmap, lines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, Player, ResponsiveChart, Select, usePlayback, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { dtw, dtwAlgorithm, dtwAlignment, lbKeogh, lbKim } from 'omai-engine/signal'
+import { maximumFilter, minimumFilter } from 'omai-engine/signal/image'
+import { linspace, toFlat } from 'omai-engine/tensor'
+import { iterate } from 'omai-engine/trace'
+import { segmentCurve } from '../../_shared/figure-helpers'
 
 const fmt = (v: number) => (Number.isFinite(v) ? formatNumber(Number(v.toPrecision(3))) : '—')
 const range = (a: number, b: number) => Array.from({ length: b - a }, (_, i) => a + i)
 
-const COST_OPTIONS = [
+type Cost = 'squared' | 'absolute'
+
+/** A DTW alignment: the distance, the warping path and the accumulated cost table (row-major n × n) after each row. */
+type Alignment = { distance: number; path: (readonly [number, number])[]; tables: Float64Array[] }
+
+/**
+ * The banded DTW alignment of x and y, row by row (symmetric1 steps). The absolute cost |a − b| is the engine's
+ * Euclidean local cost in one dimension; the squared cost (a − b)² reports the distance √D.
+ */
+function alignment(x: number[], y: number[], w: number, cost: Cost): Alignment {
+  const states = Array.from(
+    iterate(
+      dtwAlgorithm(x, y, { stepPattern: 'symmetric1', window: w, cost: cost === 'squared' ? 'squared' : 'euclidean' }),
+      { maxSteps: x.length + 1 },
+    ),
+  )
+  // The state fills its table in place: copy it at every row.
+  const tables = states.map((s) => Float64Array.from(s.state.g))
+  const r = dtwAlignment(states[states.length - 1].state)
+  return { distance: r.distance, path: r.index1.map((i, k) => [i, r.index2[k]] as const), tables }
+}
+
+/** The distance with no warping (band 0): Euclidean for the squared cost, the L₁ distance for the absolute cost. */
+const unwarped = (x: number[], y: number[], cost: Cost) =>
+  dtw(x, y, { stepPattern: 'symmetric1', window: 0, cost: cost === 'squared' ? 'squared' : 'euclidean' }).distance
+
+const COST_OPTIONS: { value: Cost; label: string }[] = [
   { value: 'squared', label: 'squared Euclidean (L₂²)' },
   { value: 'absolute', label: 'absolute difference (L₁)' },
 ]
 
 export function DtwAlignmentExplorer() {
+  const t = useTokens()
   const [n, setN] = useState(50)
   const [warp, setWarp] = useState(1.6)
   const [windowWidth, setWindowWidth] = useState(8)
-  const [cost, setCost] = useState<'squared' | 'absolute'>('squared')
-  const [step, setStep] = useState(0)
+  const [cost, setCost] = useState<Cost>('squared')
 
   const w = Math.min(windowWidth, n)
 
@@ -47,119 +64,180 @@ export function DtwAlignmentExplorer() {
     [grid, warp],
   )
 
-  const result = useMemo(() => dtw(x, yv, { window: w, cost }), [x, yv, w, cost])
-  const run = useMemo(
-    () => trace(dynamicProgram(dtwProgram(x, yv, { window: w, cost })), {}, n + 1, { keep: 'all' }),
-    [x, yv, w, cost, n],
-  )
+  const result = useMemo(() => alignment(x, yv, w, cost), [x, yv, w, cost])
 
-  const at = Math.min(step, run.steps.length - 1)
-  const table = toRows(run.steps[at].table as Tensor) as number[][]
-  const z = table.map((r) => r.map((v) => (Number.isFinite(v) ? Math.log10(1 + v) : NaN)))
-  const complete = at === run.steps.length - 1
+  // The table fills one row per frame; a new length starts again from the empty table.
+  const playback = usePlayback(result.tables.length, { fps: 60 })
+  const { pause, seek } = playback
+  useEffect(() => {
+    pause()
+    seek(0)
+  }, [n, pause, seek])
+  const at = Math.min(playback.frame, result.tables.length - 1)
+  const table = result.tables[at]
+  const complete = at === result.tables.length - 1
 
   const top = useMemo(
-    () => Math.log10(1 + Math.max(...Array.from(toFlat(result.accumulated)).filter(Number.isFinite))),
+    () => Math.log10(1 + Math.max(...Array.from(result.tables[result.tables.length - 1]).filter(Number.isFinite))),
     [result],
   )
+  const surface = useMemo(() => {
+    const z = Array.from({ length: n }, (_, i) =>
+      Array.from(table.subarray(i * n, (i + 1) * n), (v) => (Number.isFinite(v) ? Math.log10(1 + v) : NaN)),
+    )
+    const idx = range(0, n)
+    return heatmap(z, {
+      x: idx,
+      y: idx,
+      smooth: 'cells',
+      ramp: palette.sequential,
+      range: [0, top],
+      label: 'log₁₀(1 + D)',
+    })
+  }, [table, n, top])
 
-  const euclid = useMemo(() => dtw(x, yv, { window: 0, cost }).distance, [x, yv, cost])
-  const env = useMemo(() => keoghEnvelope(yv, w), [yv, w])
+  const euclid = useMemo(() => unwarped(x, yv, cost), [x, yv, cost])
+  // The band envelope of y: the running maximum and minimum over |k − i| ≤ w (clipped at the ends).
+  const env = useMemo(
+    () => ({
+      upper: Array.from(toFlat(maximumFilter(yv, 2 * w + 1, { mode: 'nearest' }))),
+      lower: Array.from(toFlat(minimumFilter(yv, 2 * w + 1, { mode: 'nearest' }))),
+    }),
+    [yv, w],
+  )
+  // LB_Keogh: the engine's for the squared cost; for the absolute cost, the summed absolute excursions outside the envelope.
+  const keogh =
+    cost === 'squared'
+      ? lbKeogh(x, yv, w)
+      : x.reduce((s, v, i) => s + (v > env.upper[i] ? v - env.upper[i] : v < env.lower[i] ? env.lower[i] - v : 0), 0)
 
-  const idx = range(0, n)
-  const bandLo = idx.map((i) => Math.max(0, i - w))
-  const bandHi = idx.map((i) => Math.min(n - 1, i + w))
+  const buildTable = useCallback(
+    (fig: Figure) => {
+      const idx = range(0, n)
+      return cartesian(
+        [
+          surface,
+          lines([
+            {
+              name: 'band edges',
+              x: [...idx.map((i) => Math.max(0, i - w)), NaN, ...idx.map((i) => Math.min(n - 1, i + w))],
+              y: [...idx, NaN, ...idx],
+              colour: t.fg,
+              dash: 'dashed',
+              width: 1,
+            },
+            ...(complete
+              ? [
+                  {
+                    name: 'warping path',
+                    x: result.path.map((q) => q[1]),
+                    y: result.path.map((q) => q[0]),
+                    colour: t.tab0,
+                    width: 2.5,
+                  },
+                ]
+              : []),
+          ]),
+        ],
+        {
+          figure: fig,
+          aspect: 'equal',
+          x: { label: 'j (index into y)', limits: [-0.5, n - 0.5] },
+          y: { label: 'i (index into x)', limits: [-0.5, n - 0.5] },
+        },
+      )
+    },
+    [surface, n, w, complete, result.path, t],
+  )
 
-  const ix = useAxis({ label: 'j (index into y)', range: [-0.5, n - 0.5], key: n })
-  const iy = useAxis({ label: 'i (index into x)', range: [-0.5, n - 0.5], key: n, equal: ix })
-  const tx = useAxis({ label: 'sample index', range: [-0.5, n - 0.5], key: n })
-  const vy = useAxis({ label: 'value (y shifted down by 3)', range: [-5, 2] })
-
-  const links = complete ? result.path.filter((_, k) => k % Math.max(1, Math.round(result.path.length / 40)) === 0) : []
+  const buildSeries = useCallback(
+    (fig: Figure) => {
+      const idx = range(0, n)
+      const links = complete
+        ? result.path.filter((_, k) => k % Math.max(1, Math.round(result.path.length / 40)) === 0)
+        : []
+      return cartesian(
+        [
+          lines([
+            { name: 'x', x: idx, y: x, colour: t.tab1 },
+            { name: 'y', x: idx, y: yv.map((v) => v - 3), colour: t.tab2 },
+            { name: 'envelope of y (upper)', x: idx, y: env.upper, colour: t.muted, dash: 'dashed', width: 1 },
+            { name: 'envelope of y (lower)', x: idx, y: env.lower, colour: t.muted, dash: 'dashed', width: 1 },
+            {
+              name: 'matches',
+              ...segmentCurve(links.map(([i, j]) => ({ from: [i, x[i]] as const, to: [j, yv[j] - 3] as const }))),
+              colour: t.fg,
+              width: 1,
+            },
+          ]),
+        ],
+        {
+          figure: fig,
+          x: { label: 'sample index', limits: [-0.5, n - 0.5] },
+          y: { label: 'value (y shifted down by 3)', limits: [-5, 2] },
+        },
+      )
+    },
+    [n, complete, result.path, x, yv, env, t],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Dynamic time warping with a Sakoe–Chiba band"
       purpose="DTW non-linearly aligns two versions of a time series by finding the minimal-cost monotonic path across the accumulated distance grid. The Sakoe–Chiba band limits how far the warping path can stray from the diagonal, accelerating DP and tightening lower bounds."
-      defaultSize="XL"
+      playback={playback}
       controls={
-        <ControlGroup>
-          <NumberSelector
+        <>
+          <NumberField
             label="Series length n"
             value={n}
-            onChange={(val) => {
-              setN(val)
-              setStep(0)
-            }}
+            onChange={setN}
             min={20}
             max={100}
             step={10}
-            suggestions={[30, 50, 80]}
+            integer
+            ladder={[30, 50, 80]}
           />
-          <NumberSelector
+          <NumberField
             label="Time warp exponent"
             value={warp}
             onChange={setWarp}
             min={0.5}
             max={3.0}
             step={0.1}
-            suggestions={[1.0, 1.6, 2.2]}
+            ladder={[1.0, 1.6, 2.2]}
           />
-          <NumberSelector
+          <NumberField
             label="Band half-width w"
             value={windowWidth}
             onChange={setWindowWidth}
             min={0}
             max={50}
             step={1}
-            suggestions={[0, 4, 8, 16]}
+            integer
+            ladder={[0, 4, 8, 16]}
           />
-          <Select
-            label="Local cost"
-            options={COST_OPTIONS}
-            value={cost}
-            onChange={(v) => setCost(v as 'squared' | 'absolute')}
-          />
-          <Player label="Fill DP table" value={at} onChange={setStep} count={run.steps.length} />
-        </ControlGroup>
-      }
-      readouts={
-        <>
-          <Readout label="DTW distance" value={fmt(result.distance)} />
-          <Readout label="Euclidean distance (w=0)" value={fmt(euclid)} />
-          <Readout label="LB_Keogh" value={fmt(lbKeogh(x, yv, w, { cost }))} />
-          <Readout label="LB_Kim" value={fmt(lbKim(x, yv))} />
-          <Readout label="Optimal path length" value={result.path.length} />
+          <Select label="Local cost" options={COST_OPTIONS} value={cost} onChange={setCost} />
+          <div className="w-full">
+            <Player controller={playback} stamp={(k) => `fill DP table: row ${k} of ${result.tables.length - 1}`} />
+          </div>
         </>
       }
+      readouts={[
+        { label: 'DTW distance', value: fmt(result.distance) },
+        { label: 'Euclidean distance (w=0)', value: fmt(euclid) },
+        { label: 'LB_Keogh', value: fmt(keogh) },
+        { label: 'LB_Kim', value: fmt(lbKim(x, yv)) },
+        { label: 'Optimal path length', value: String(result.path.length) },
+      ]}
       caption="Left: log₁₀(1 + D) accumulated cost table, constrained within the Sakoe–Chiba band |i − j| ≤ w, and the optimal warping path. Right: original series x (top) and nonlinearly warped series y (offset downwards) joined by alignment segments, alongside y's envelope used by LB_Keogh."
     >
-      <Plots cols={2} widths={[1, 1]}>
-        <Plot x={ix} y={iy}>
-          <Raster x={idx} y={idx} z={z} scale="sequential" range={[0, top]} valueLabel="log₁₀(1 + D)" />
-          <Curve name="band edges" x={bandLo} y={idx} emphasis dashed width={1} silent />
-          <Curve name="band edges" x={bandHi} y={idx} emphasis dashed width={1} silent />
-          {complete && (
-            <Curve
-              name="warping path"
-              x={result.path.map((q) => q[1])}
-              y={result.path.map((q) => q[0])}
-              slot={0}
-              width={2.5}
-            />
-          )}
-        </Plot>
-        <Plot x={tx} y={vy}>
-          <Curve name="x" x={idx} y={x} slot={1} />
-          <Curve name="y" x={idx} y={yv.map((v) => v - 3)} slot={2} />
-          <Curve name="envelope of y (upper)" x={idx} y={Array.from(toFlat(env.upper))} muted dashed width={1} />
-          <Curve name="envelope of y (lower)" x={idx} y={Array.from(toFlat(env.lower))} muted dashed width={1} />
-          <Segments
-            name="matches"
-            segments={links.map(([i, j]) => ({ from: [i, x[i]] as const, to: [j, yv[j] - 3] as const }))}
-          />
-        </Plot>
-      </Plots>
-    </Figure>
+      <div className="grid gap-4 md:grid-cols-2">
+        <ResponsiveChart className="min-w-0" square build={buildTable} />
+        <ResponsiveChart className="min-w-0" aspect={1} build={buildSeries} />
+      </div>
+    </FigureFrame>
   )
 }

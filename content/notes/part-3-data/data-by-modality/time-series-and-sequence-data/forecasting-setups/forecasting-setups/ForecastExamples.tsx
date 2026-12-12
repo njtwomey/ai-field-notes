@@ -1,31 +1,35 @@
-import { useContext, useMemo, type ReactNode } from 'react'
-import { Curve, Figure, FrameContext, Handle, int, Plot, Readout, Segments, useAxis, useFigureState } from 'aifn-render'
-import { stream } from 'aifn-compute/foundation/random'
-import { toFlat } from 'aifn-compute/foundation/tensor'
-import { seasonalSeries } from 'aifn-methods/data/synthetic'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { DraggableLine, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { generate } from 'omai-engine/data'
+import { seasonalSeries } from 'omai-engine/datasets'
+import { keyFromPath } from 'omai-engine/random'
+import { toFlat } from 'omai-engine/tensor'
 
 const T = 120
-
-/** Plots inside a Figure take the frame's height; this gives the plots inside it a fixed height instead. */
-function FixedHeight({ height, children }: { height: number; children: ReactNode }) {
-  const frame = useContext(FrameContext)
-  return <FrameContext.Provider value={{ ...frame, height }}>{children}</FrameContext.Provider>
-}
+/** Each panel is about 200 px high at the page width (720 px), and about 350 px wide on a narrow screen. */
+const WIDE = 720 / 200
+const NARROW = 350 / 200
 
 type Seg = { from: [number, number]; to: [number, number] }
 
+/** Segments as one curve, broken (NaN) between segments. */
+const segmentCurve = (segs: Seg[]) => ({
+  x: segs.flatMap((s) => [s.from[0], s.to[0], NaN]),
+  y: segs.flatMap((s) => [s.from[1], s.to[1], NaN]),
+})
+
 /** How one series becomes many training examples: a look-back window as input and the next H values as target. */
 export function ForecastExamples() {
-  const state = useFigureState({
-    lookback: int(24, { ge: 1, le: 60, suggestions: [12, 24, 48], label: 'look-back L' }),
-    horizon: int(6, { ge: 1, le: 24, suggestions: [1, 6, 12], label: 'horizon H' }),
-    stride: int(3, { ge: 1, le: 24, suggestions: [1, 3, 12], label: 'stride between origins' }),
-    origin: int(70, { ge: 1, le: T - 1, label: 'forecast origin' }),
-  })
-  const { lookback, horizon, stride, origin } = state
+  const { values, set } = useParams({ lookback: 24, horizon: 6, stride: 3, origin: 70 })
+  const { lookback, horizon, stride, origin } = values
   const series = useMemo(() => {
     const y = toFlat(
-      seasonalSeries(stream('forecast-examples'), { n: T, period: 12, amplitudes: [1.5], trend: 0.03, noise: 0.4 }).y,
+      generate(seasonalSeries, {
+        knobs: { n: T, period: 12, harmonics: 1, amplitude: 1.5, trend: 0.03, noise: 0.4, phi: 0 },
+        key: keyFromPath(0, 'forecast-examples'),
+      }).data.values,
     )
     return { t: y.map((_, i) => i), y }
   }, [])
@@ -44,42 +48,111 @@ export function ForecastExamples() {
     }
     return { o, input: mask(o - lookback, o), target: mask(o, o + horizon), inputs, targets, count }
   }, [series, lookback, horizon, stride, origin])
-  const t1 = useAxis({ label: 'time t', range: [0, T] })
-  const y1 = useAxis({ label: 'y' })
-  const t2 = useAxis({ label: 'time t', range: [0, T] })
-  const y2 = useAxis({ label: 'example', key: view.count })
+  const t = useTokens()
+  const buildOne = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'series', x: series.t, y: series.y, colour: t.muted, width: 1, opacity: 0.7 },
+            { name: 'look-back input', x: series.t, y: view.input, colour: t.tab0, width: 3 },
+            { name: 'horizon target', x: series.t, y: view.target, colour: t.tab1, width: 3 },
+          ]),
+        ],
+        { figure: fig, title: 'one example', x: { label: 'time t', limits: [0, T] }, y: { label: 'y' } },
+      ),
+    [series, view, t],
+  )
+  const buildAll = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            ...(view.inputs.length > 0
+              ? [{ name: 'inputs', ...segmentCurve(view.inputs), colour: t.tab0, width: 2 }]
+              : []),
+            ...(view.targets.length > 0
+              ? [{ name: 'targets', ...segmentCurve(view.targets), colour: t.tab1, width: 2 }]
+              : []),
+          ]),
+        ],
+        { figure: fig, title: 'all examples', x: { label: 'time t', limits: [0, T] }, y: { label: 'example' } },
+      ),
+    [view, t],
+  )
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="From one series to training examples"
-      state={state}
-      hoverReadout={false}
       caption={`Top: a monthly series of ${T} values. At the forecast origin, the input is the look-back window of the last L values and the target is the next H values. Drag the origin to move the example. Bottom: every example the series yields when the origin moves in steps of the stride, one row per example, the first at the bottom; inputs in one colour, targets in the other. Neighbouring examples overlap whenever the stride is shorter than L + H, and a target value of one example is an input value of a later one, so examples must be split by time, not at random.`}
-      readouts={
+      controls={
         <>
-          <Readout label="examples" value={String(view.count)} />
-          <Readout label="values per example" value={`${lookback} in, ${horizon} out`} />
+          <NumberField
+            label="look-back L"
+            value={lookback}
+            onChange={(v) => set({ lookback: v })}
+            min={1}
+            max={60}
+            integer
+            ladder={[12, 24, 48]}
+            slider={false}
+          />
+          <NumberField
+            label="horizon H"
+            value={horizon}
+            onChange={(v) => set({ horizon: v })}
+            min={1}
+            max={24}
+            integer
+            ladder={[1, 6, 12]}
+            slider={false}
+          />
+          <NumberField
+            label="stride between origins"
+            value={stride}
+            onChange={(v) => set({ stride: v })}
+            min={1}
+            max={24}
+            integer
+            ladder={[1, 3, 12]}
+            slider={false}
+          />
+          <NumberField
+            label="forecast origin"
+            value={origin}
+            onChange={(v) => set({ origin: v })}
+            min={1}
+            max={T - 1}
+            integer
+            slider={false}
+          />
         </>
       }
+      readouts={[
+        { label: 'examples', value: String(view.count) },
+        { label: 'values per example', value: `${lookback} in, ${horizon} out` },
+      ]}
     >
-      <FixedHeight height={200}>
-        <Plot x={t1} y={y1} title="one example">
-          <Curve name="series" x={series.t} y={series.y} muted />
-          <Curve name="look-back input" x={series.t} y={view.input} slot={0} width={3} />
-          <Curve name="horizon target" x={series.t} y={view.target} slot={1} width={3} />
-          <Handle
-            kind="x"
-            at={view.o}
-            label="origin"
-            onDrag={(x) => state.set('origin', Math.max(1, Math.min(T - 1, Math.round(x))))}
-          />
-        </Plot>
-      </FixedHeight>
-      <FixedHeight height={200}>
-        <Plot x={t2} y={y2} title="all examples">
-          {view.inputs.length > 0 && <Segments name="inputs" segments={view.inputs} slot={0} width={2} />}
-          {view.targets.length > 0 && <Segments name="targets" segments={view.targets} slot={1} width={2} />}
-        </Plot>
-      </FixedHeight>
-    </Figure>
+      <div className="flex flex-col gap-2">
+        <ResponsiveChart
+          aspect={WIDE}
+          narrowAspect={NARROW}
+          build={buildOne}
+          overlay={
+            <DraggableLine
+              axis="x"
+              value={view.o}
+              onChange={(x) => set({ origin: Math.max(1, Math.min(T - 1, Math.round(x))) })}
+              min={1}
+              max={T - 1}
+              step={1}
+              label="origin"
+            />
+          }
+        />
+        <ResponsiveChart aspect={WIDE} narrowAspect={NARROW} build={buildAll} />
+      </div>
+    </FigureFrame>
   )
 }

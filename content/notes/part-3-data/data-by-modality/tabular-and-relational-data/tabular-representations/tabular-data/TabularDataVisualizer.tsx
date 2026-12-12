@@ -1,28 +1,31 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo, type ReactNode } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+
+type Mode = 'tree_vs_neural' | 'numerical_embeddings' | 'column_interactions'
+
+const MODES: { value: Mode; label: string }[] = [
+  { value: 'tree_vs_neural', label: 'Decision Boundaries: GBDT Step vs Neural Smooth (Grinsztajn 2022)' },
+  { value: 'numerical_embeddings', label: 'Numerical Feature Tokenization: Linear vs PLE (Gorishniy 2022)' },
+  { value: 'column_interactions', label: 'FT-Transformer Column Attention Strengths (Gorishniy 2021)' },
+]
+
+/** A readout label led by a coloured dot (the mark aifn's Readout drew for its colour). */
+function dotted(label: ReactNode, colour: string): ReactNode {
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ background: colour }} />
+      {label}
+    </span>
+  )
+}
 
 export function TabularDataVisualizer() {
-  const state = useFigureState({
-    visualizerMode: choice<'tree_vs_neural' | 'numerical_embeddings' | 'column_interactions'>(
-      [
-        { value: 'tree_vs_neural', label: 'Decision Boundaries: GBDT Step vs Neural Smooth (Grinsztajn 2022)' },
-        { value: 'numerical_embeddings', label: 'Numerical Feature Tokenization: Linear vs PLE (Gorishniy 2022)' },
-        { value: 'column_interactions', label: 'FT-Transformer Column Attention Strengths (Gorishniy 2021)' },
-      ],
-      'tree_vs_neural',
-      { label: 'tabular architecture' },
-    ),
-    rotationAngle: slider(0, 45, 0, {
-      step: 5,
-      label: 'coordinate axis rotation theta (degrees)',
-    }),
-    embeddingBins: slider(2, 10, 5, {
-      step: 1,
-      label: 'PLE numerical embedding frequency bins',
-    }),
-  })
+  const tk = useTokens()
+  const { values, set } = useParams({ visualizerMode: 'tree_vs_neural' as Mode, rotationAngle: 0, embeddingBins: 5 })
 
-  const { visualizerMode, rotationAngle, embeddingBins } = state
+  const { visualizerMode, rotationAngle, embeddingBins } = values
 
   const results = useMemo(() => {
     if (visualizerMode === 'tree_vs_neural') {
@@ -100,65 +103,97 @@ export function TabularDataVisualizer() {
     }
   }, [visualizerMode, rotationAngle, embeddingBins])
 
-  const axisX = useAxis({
-    label: results.axisXLabel,
-    range: results.xRange,
-  })
-
-  const axisY = useAxis({
-    label: results.axisYLabel,
-    range: results.yRange,
-  })
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name:
+                visualizerMode === 'tree_vs_neural'
+                  ? 'Smooth Neural Network Boundary'
+                  : visualizerMode === 'numerical_embeddings'
+                    ? 'Naive Scalar Linear Projection'
+                    : 'Uniform Random Attention Baseline',
+              x: results.x,
+              y: results.baseline,
+              colour: tk.tab2,
+              dash: 'dashed',
+              width: 1.8,
+            },
+          ]),
+          lines([
+            {
+              name:
+                visualizerMode === 'tree_vs_neural'
+                  ? 'GBDT Axis-Aligned Step Boundary'
+                  : visualizerMode === 'numerical_embeddings'
+                    ? 'Piecewise Linear / Periodic Embedding (PLE)'
+                    : 'Learned Column Attention Weight',
+              x: results.x,
+              y: results.y,
+              colour: tk.tab0,
+              width: 2.5,
+            },
+          ]),
+          points([{ name: 'Evaluation Coordinates', x: results.x, y: results.y, colour: tk.tab0, size: 7 }]),
+        ],
+        {
+          figure: fig,
+          title: 'Tabular Representation Dynamics',
+          x: { label: results.axisXLabel, limits: results.xRange },
+          y: { label: results.axisYLabel, limits: results.yRange },
+        },
+      ),
+    [results, tk, visualizerMode],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Tabular Representations, Embeddings & Decision Space Explorer"
-      state={state}
-      hoverReadout={false}
       caption="Evaluating tabular data representations: GBDT axis-aligned steps versus smooth neural boundaries under coordinate rotation, numerical feature tokenization (PLE), and FT-Transformer column self-attention."
-      readouts={
+      controls={
         <>
-          <Readout label="Representation Mode" value={results.stat1} />
-          <Readout label="Model Efficiency" value={results.stat2} />
-          <Readout label="Comparative Metric" value={results.stat3} />
-          <Readout
-            label="Inductive Bias Directive"
-            value={results.warning}
-            color={visualizerMode === 'tree_vs_neural' && rotationAngle > 20 ? 'var(--red-600)' : 'var(--blue-600)'}
+          <Select
+            label="tabular architecture"
+            value={visualizerMode}
+            options={MODES}
+            onChange={(v) => set({ visualizerMode: v })}
+          />
+          <NumberField
+            label="coordinate axis rotation theta (degrees)"
+            value={rotationAngle}
+            onChange={(v) => set({ rotationAngle: v })}
+            min={0}
+            max={45}
+            step={5}
+          />
+          <NumberField
+            label="PLE numerical embedding frequency bins"
+            value={embeddingBins}
+            onChange={(v) => set({ embeddingBins: v })}
+            min={2}
+            max={10}
+            step={1}
           />
         </>
       }
+      readouts={[
+        { label: 'Representation Mode', value: results.stat1 },
+        { label: 'Model Efficiency', value: results.stat2 },
+        { label: 'Comparative Metric', value: results.stat3 },
+        {
+          label: dotted(
+            'Inductive Bias Directive',
+            visualizerMode === 'tree_vs_neural' && rotationAngle > 20 ? tk.tab7 : tk.tab0,
+          ),
+          value: results.warning,
+        },
+      ]}
     >
-      <Plot x={axisX} y={axisY} title="Tabular Representation Dynamics">
-        <Curve
-          name={
-            visualizerMode === 'tree_vs_neural'
-              ? 'Smooth Neural Network Boundary'
-              : visualizerMode === 'numerical_embeddings'
-                ? 'Naive Scalar Linear Projection'
-                : 'Uniform Random Attention Baseline'
-          }
-          x={results.x}
-          y={results.baseline}
-          slot={2}
-          dashed
-          width={1.8}
-        />
-        <Curve
-          name={
-            visualizerMode === 'tree_vs_neural'
-              ? 'GBDT Axis-Aligned Step Boundary'
-              : visualizerMode === 'numerical_embeddings'
-                ? 'Piecewise Linear / Periodic Embedding (PLE)'
-                : 'Learned Column Attention Weight'
-          }
-          x={results.x}
-          y={results.y}
-          slot={0}
-          width={2.5}
-        />
-        <Points name="Evaluation Coordinates" x={results.x} y={results.y} slot={0} size={7} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={720 / 280} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

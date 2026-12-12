@@ -3,12 +3,12 @@ title: Shrinkage covariance estimation
 kind: concept
 summary: 'A shrinkage estimator replaces the sample covariance $\Smat$ by $(1 - \delta)\Smat + \delta m\Imat$, pulling its eigenvalues toward their mean $m$. The Ledoit–Wolf estimate of $\delta$ minimises expected squared error from the data alone and gives a well-conditioned estimate even when $p > n$.'
 tags: [covariance-estimation, statistics, high-dimensional, regularisation, worked-example]
-aliases: [Ledoit–Wolf estimator, Ledoit–Wolf shrinkage, covariance shrinkage, shrinkage intensity, oracle approximating shrinkage, OAS, well-conditioned covariance estimator]
+aliases: [Ledoit–Wolf estimator, Ledoit–Wolf shrinkage, covariance shrinkage, shrinkage intensity, oracle approximating shrinkage, OAS, well-conditioned covariance estimator, nonlinear shrinkage, quadratic-inverse shrinkage, QIS, analytical nonlinear shrinkage]
 requires: [variance-and-covariance, eigendecomposition]
-related: [condition-number, positive-definite-matrices, ridge-regression, linear-discriminant-analysis, wishart-distribution]
-references: [ledoit2004, chen2010, schafer2005, marchenko1967]
+related: [sample-covariance-in-high-dimensions, factor-model-covariance-estimation, covariance-thresholding-and-banding, condition-number, positive-definite-matrices, ridge-regression, linear-discriminant-analysis, wishart-distribution]
+references: [ledoit2004, chen2010, schafer2005, marchenko1967, ledoit2020, ledoit2022]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-05
 ---
 
 import { ShrinkageExplorer } from './ShrinkageExplorer'
@@ -22,7 +22,7 @@ $$
 $$
 
 The **Ledoit–Wolf estimator** chooses $\delta$ from the data to minimise the expected squared Frobenius error
-$\expect\norm{\hat\Sigmamat_\delta - \Sigmamat}^2$, where $\norm{\Amat}^2 = \trace(\Amat\Amat^\top)/p$
+$\expect{\norm{\hat\Sigmamat_\delta - \Sigmamat}}^2$, where ${\norm{\Amat}}^2 = \trace(\Amat\Amat^\top)/p$
 <Cite id="ledoit2004" />.
 </Definition>
 
@@ -34,10 +34,13 @@ compared with $n$, its errors are large and systematic:
 - **Eigenvalues spread out.** The largest sample eigenvalues are too large and the smallest too small. For
   $\Sigmamat = \Imat$, whose eigenvalues are all 1, the sample eigenvalues spread over
   $\LB(1 - \sqrt{p/n})^2,\, (1 + \sqrt{p/n})^2\RB$ as $n$ and $p$ grow in proportion. This is the Marchenko–Pastur law
-  <Cite id="marchenko1967" />. With $p/n = 0.5$ the range is $[0.09, 2.91]$.
+  <Cite id="marchenko1967" />. With $p/n = 0.5$ the range is $[0.09, 2.91]$. The
+  <NoteLink to="sample-covariance-in-high-dimensions">sample covariance in high dimensions</NoteLink> derives the spread
+  and shows how isolated large eigenvalues overshoot.
 - **Singularity.** When $p \ge n$, $\Smat$ has rank at most $n - 1$ and cannot be inverted. Methods that need
   $\Smat^{-1}$, such as <NoteLink to="linear-discriminant-analysis">linear discriminant analysis</NoteLink>,
-  Mahalanobis distances and portfolio optimisation, fail or become unstable.
+  <NoteLink to="mahalanobis-distance">Mahalanobis distances</NoteLink> and portfolio optimisation, fail or become
+  unstable.
 
 Shrinkage trades a little bias for a large reduction in variance, as in
 <NoteLink to="ridge-regression">ridge regression</NoteLink>.
@@ -55,15 +58,15 @@ $\paren{(1 - \delta)\lambda_{\max} + \delta m}/(\delta m)$.
 Let $\mu = \trace(\Sigmamat)/p$. Consider shrinking toward the unknown $\mu\Imat$ first, and define
 
 $$
-\alpha^2 = \norm{\Sigmamat - \mu\Imat}^2, \qquad \beta^2 = \expect\norm{\Smat - \Sigmamat}^2.
+\alpha^2 = {\norm{\Sigmamat - \mu\Imat}}^2, \qquad \beta^2 = \expect{\norm{\Smat - \Sigmamat}}^2.
 $$
 
 $\alpha^2$ measures how far the true covariance is from a multiple of the identity. $\beta^2$ is the sampling error of
 $\Smat$. The error of the shrunk estimate is
 
 $$
-\expect\norm{\delta\mu\Imat + (1 - \delta)\Smat - \Sigmamat}^2 =
-\expect\norm{\delta(\mu\Imat - \Sigmamat) + (1 - \delta)(\Smat - \Sigmamat)}^2 = \delta^2\alpha^2 + (1 - \delta)^2
+\expect{\norm{\delta\mu\Imat + (1 - \delta)\Smat - \Sigmamat}}^2 =
+\expect{\norm{\delta(\mu\Imat - \Sigmamat) + (1 - \delta)(\Smat - \Sigmamat)}}^2 = \delta^2\alpha^2 + (1 - \delta)^2
 \beta^2.
 $$
 
@@ -77,7 +80,7 @@ $$
 The optimal error is smaller than both $\beta^2$, the error of $\Smat$, and $\alpha^2$, the error of the target. The
 optimal intensity $\delta^*$ is close to 1 when the sampling error $\beta^2$ is large compared with $\alpha^2$, and
 close to 0 when it is small. Because $\expect[\Smat] = \Sigmamat$, the quantity $\alpha^2 + \beta^2$ equals
-$\expect\norm{\Smat - \mu\Imat}^2$, which can be estimated from the data.
+$\expect{\norm{\Smat - \mu\Imat}}^2$, which can be estimated from the data.
 
 ## The Ledoit–Wolf estimates
 
@@ -85,24 +88,59 @@ Ledoit and Wolf replace each unknown by a consistent estimate, with observations
 their mean <Cite id="ledoit2004" />:
 
 - $m = \trace(\Smat)/p$ estimates $\mu$;
-- $d^2 = \norm{\Smat - m\Imat}^2$ estimates $\alpha^2 + \beta^2$;
-- $\bar b^2 = \frac{1}{n^2}\sum_{k=1}^n\norm{\xvec_k\xvec_k^\top - \Smat}^2$ estimates $\beta^2$, because $\Smat$ is the
-  mean of the $n$ matrices $\xvec_k\xvec_k^\top$ and the variance of a mean of $n$ terms is their variance over $n$;
+- $d^2 = {\norm{\Smat - m\Imat}}^2$ estimates $\alpha^2 + \beta^2$;
+- $\bar b^2 = \frac{1}{n^2}\sum_{k=1}^n{\norm{\xvec_k\xvec_k^\top - \Smat}}^2$ estimates $\beta^2$, because $\Smat$ is
+  the mean of the $n$ matrices $\xvec_k\xvec_k^\top$ and the variance of a mean of $n$ terms is their variance over
+  $n$;
 - $b^2 = \min(\bar b^2, d^2)$ keeps the estimate of $\beta^2$ no larger than the total.
 
 The estimated intensity is $\hat\delta = b^2/d^2 \in [0, 1]$. As $n$ and $p$ grow together, $\hat\delta$ converges to
 the optimal intensity and the estimator's error to the optimal error. Nothing about the distribution beyond finite
 fourth moments is assumed.
 
-<ShrinkageExplorer />
-
-## Variants
+## Variants of linear shrinkage
 
 - **Other targets.** Shrinking toward the diagonal of $\Smat$ keeps each variance and shrinks only the correlations.
-  Schäfer and Strimmer give intensities for six targets <Cite id="schafer2005" />.
-- **Oracle approximating shrinkage** (OAS) derives a different intensity under a Gaussian assumption. It converges
-  faster when $n$ is small <Cite id="chen2010" />.
-- **Nonlinear shrinkage** moves each eigenvalue by its own amount instead of the same fraction.
+  Schäfer and Strimmer give intensities for six targets <Cite id="schafer2005" />. Shrinking toward a one-factor model
+  suits asset returns, whose covariance is dominated by a market factor (see
+  <NoteLink to="factor-model-covariance-estimation">factor-model covariance estimation</NoteLink>).
+- **Oracle approximating shrinkage** (OAS) keeps the target $m\Imat$ and derives the intensity under a Gaussian
+  assumption, by iterating the oracle formula from $\Smat$. Its closed form depends only on $\trace(\Smat)$ and
+  $\trace(\Smat^2)$, and it converges faster than Ledoit–Wolf when $n$ is small <Cite id="chen2010" />.
+
+## Nonlinear shrinkage
+
+Linear shrinkage moves every eigenvalue toward the mean by the same fraction $\delta$. The spreading it corrects is not
+uniform: how far each sample eigenvalue should move depends on where it lies in the spectrum. When the true eigenvalues
+form two clusters, one fraction cannot pull each cluster to its own centre.
+
+**The best eigenvalues for fixed eigenvectors.** Consider every estimator that keeps the sample eigenvectors
+$\uvec_1, \dots, \uvec_p$ and replaces the eigenvalues: $\hat\Sigmamat = \Umat\Dmat\Umat^\top$ with $\Umat$ the
+orthogonal matrix of sample eigenvectors and $\Dmat = \diag(d_1, \dots, d_p)$. Because $\Umat$ is orthogonal, the
+Frobenius norm is unchanged by rotating with it:
+
+$$
+\begin{aligned}
+{\norm{\Umat\Dmat\Umat^\top - \Sigmamat}}_F^2 &= {\norm{\Dmat - \Umat^\top\Sigmamat\Umat}}_F^2 \\
+&= \sum_{j}{\paren{d_j - \uvec_j^\top\Sigmamat\uvec_j}}^2 + \sum_{j \ne l}{\paren{\uvec_j^\top\Sigmamat\uvec_l}}^2.
+\end{aligned}
+$$
+
+Only the first sum depends on $\Dmat$, so the best choice is $d_j^* = \uvec_j^\top\Sigmamat\uvec_j$: the true variance
+along each sample eigenvector. This **oracle** is not the sample eigenvalue $\lambda_j = \uvec_j^\top\Smat\uvec_j$,
+which measures the variance along $\uvec_j$ on the same data that chose $\uvec_j$, and so overstates the large ones and
+understates the small ones.
+
+**Estimating the oracle.** Random matrix theory gives the limit of $d_j^*$ as a function of $\lambda_j$ and of the
+whole sample spectrum, through the Stieltjes transform of the limiting eigenvalue distribution. Ledoit and Wolf
+estimate that transform by smoothing the sample eigenvalues with a kernel, which gives every $d_j$ in closed form
+<Cite id="ledoit2020" />. Their quadratic-inverse shrinkage (QIS) is a simpler closed form of the same idea that also
+handles $p > n$ <Cite id="ledoit2022" />. Each sample eigenvalue gets its own shrunk value; the eigenvectors are
+unchanged, and the trace is preserved. When the eigenvalues of $\Smat$ come from a single smooth bulk, the nonlinear
+map is close to a straight line and the two methods agree. When the true spectrum has gaps, the map bends and nonlinear
+shrinkage wins.
+
+<ShrinkageExplorer />
 
 ## Worked example
 
@@ -113,19 +151,26 @@ $0.7 \times 2.207 + 0.45 = 1.995$ and $0.7 \times 0.793 + 0.45 = 1.005$. The con
 $1.99$.
 
 **Fifty dimensions.** Take $\Sigmamat_{ij} = 0.5^{\abs{i - j}}$ with $p = 50$; its eigenvalues range from $0.33$ to
-$2.98$. Averaged over 200 simulated samples, with scikit-learn's `ledoit_wolf`:
+$2.98$. Averaged over 200 simulated Gaussian samples with known zero mean, with omai's `ledoitWolf`, `oas` and
+`quadraticInverseShrinkage`:
 
-| $n$ | $\hat\delta$ | Error of $\Smat$ | Error of Ledoit–Wolf |
-| --- | --- | --- | --- |
-| 25 | 0.716 | 1.953 | 0.518 |
-| 50 | 0.592 | 1.017 | 0.406 |
-| 100 | 0.437 | 0.510 | 0.292 |
-| 200 | 0.283 | 0.257 | 0.186 |
-| 1000 | 0.074 | 0.051 | 0.048 |
+| $n$ | $\hat\delta$ (Ledoit–Wolf) | Error of $\Smat$ | Ledoit–Wolf | OAS | Nonlinear (QIS) |
+| --- | --- | --- | --- | --- | --- |
+| 25 | 0.730 | 2.093 | 0.506 | 0.502 | 0.558 |
+| 50 | 0.607 | 1.029 | 0.403 | 0.403 | 0.448 |
+| 100 | 0.441 | 0.513 | 0.289 | 0.289 | 0.289 |
+| 200 | 0.284 | 0.258 | 0.185 | 0.185 | 0.181 |
+| 1000 | 0.074 | 0.052 | 0.048 | 0.048 | 0.047 |
 
-Errors are $\norm{\hat\Sigmamat - \Sigmamat}^2 = \trace\paren{(\hat\Sigmamat - \Sigmamat)^2}/p$. At $n = 25$ the
-shrinkage estimate is almost four times as accurate as $\Smat$. As $n$ grows the intensity falls toward 0 and the two
-estimates converge.
+Errors are ${\norm{\hat\Sigmamat - \Sigmamat}}^2 = \trace\paren{(\hat\Sigmamat - \Sigmamat)^2}/p$. At $n = 25$ linear
+shrinkage is four times as accurate as $\Smat$. As $n$ grows the intensity falls toward 0 and every estimate converges
+to $\Smat$. The AR(1) spectrum is one smooth bulk, so nonlinear shrinkage gains nothing; for $n \le 50$ its kernel
+estimate is slightly worse.
+
+**Two clusters.** Now let ten of the fifty true eigenvalues be 10 and forty be 1 (100 samples each). The errors of
+Ledoit–Wolf and QIS are $5.20$ and $4.38$ at $n = 50$, $3.14$ and $2.05$ at $n = 100$, and $1.81$ and $1.03$ at
+$n = 200$. Linear shrinkage pulls the large and the small eigenvalues toward their common mean $2.8$; nonlinear
+shrinkage pulls each toward its own cluster.
 
 ## Pitfalls
 
@@ -133,5 +178,7 @@ estimates converge.
   toward the diagonal.
 - **The loss is Frobenius.** $\hat\delta$ minimises squared error of the covariance itself. It is not tuned for the
   inverse, for eigenvectors or for a downstream task; cross-validating $\delta$ on the task can do better.
-- **No sparsity.** Linear shrinkage keeps every correlation nonzero. For a sparse inverse covariance, use the
+- **Nonlinear shrinkage on small samples.** The kernel estimate behind nonlinear shrinkage needs enough eigenvalues
+  and observations to smooth. With $n$ below $p$ and a smooth true spectrum, linear shrinkage is as good or better.
+- **No sparsity.** Shrinkage keeps every correlation nonzero. For a sparse inverse covariance, use the
   <NoteLink to="graphical-lasso">graphical lasso</NoteLink>.

@@ -1,5 +1,6 @@
-import { Diagram, Figure } from 'aifn-render'
-import type { DiagramNode, DiagramSpec } from 'aifn-render'
+import { FigureFrame } from 'omai-render/react'
+import { Diagram } from '@/components/diagram/Diagram'
+import type { DiagramNode, DiagramSpec } from '@/components/diagram/types'
 
 const filt = (id: string, x: number, y: number, label: string, tone: number): DiagramNode => ({
   id,
@@ -59,7 +60,10 @@ const spec: DiagramSpec = {
 /** The two-channel analysis–synthesis filter bank. */
 export function TwoChannelBank() {
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
+      exportFormats={[]}
       title="A two-channel filter bank"
       caption="The analysis filters H₀ (lowpass) and H₁ (highpass) split the input, and each branch keeps every second sample. The synthesis side inserts zeros between samples, filters with G₀ and G₁ and adds the branches. The downsamplers create aliasing in each branch; perfect reconstruction chooses the four filters so that the aliasing cancels in the sum."
     >
@@ -67,6 +71,6 @@ export function TwoChannelBank() {
         spec={spec}
         ariaLabel="The input splits into a lowpass branch H0 and a highpass branch H1, each downsampled by 2, then upsampled by 2, filtered by G0 and G1, and summed to give the reconstruction"
       />
-    </Figure>
+    </FigureFrame>
   )
 }

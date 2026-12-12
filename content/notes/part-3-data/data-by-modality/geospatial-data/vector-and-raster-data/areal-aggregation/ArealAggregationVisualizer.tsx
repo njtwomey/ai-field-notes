@@ -1,37 +1,33 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+
+type Mode = 'maup_scale' | 'ecological_fallacy' | 'dasymetric_error'
+
+const MODES: { value: Mode; label: string }[] = [
+  {
+    value: 'maup_scale',
+    label: 'MAUP Scale Effect: Spatial Aggregation Unit Size vs Correlation r (Openshaw 1984)',
+  },
+  {
+    value: 'ecological_fallacy',
+    label: 'Ecological Fallacy: Aggregate Slope vs Individual Covariance (Robinson 1950)',
+  },
+  {
+    value: 'dasymetric_error',
+    label: 'Dasymetric Mapping: Uniform Areal Weighting vs Ancillary Land-Cover Weighting',
+  },
+]
 
 export function ArealAggregationVisualizer() {
-  const state = useFigureState({
-    mode: choice<'maup_scale' | 'ecological_fallacy' | 'dasymetric_error'>(
-      [
-        {
-          value: 'maup_scale',
-          label: 'MAUP Scale Effect: Spatial Aggregation Unit Size vs Correlation r (Openshaw 1984)',
-        },
-        {
-          value: 'ecological_fallacy',
-          label: 'Ecological Fallacy: Aggregate Slope vs Individual Covariance (Robinson 1950)',
-        },
-        {
-          value: 'dasymetric_error',
-          label: 'Dasymetric Mapping: Uniform Areal Weighting vs Ancillary Land-Cover Weighting',
-        },
-      ],
-      'maup_scale',
-      { label: 'areal aggregation analysis' },
-    ),
-    param1: slider(2, 64, 16, {
-      step: 2,
-      label: 'aggregation zones K / ecological grouping parameter / ancillary fidelity (%)',
-    }),
-    param2: slider(1, 5, 3, {
-      step: 1,
-      label: 'underlying individual correlation r_0 / unpopulated land proportion',
-    }),
+  const { values, set } = useParams({
+    mode: 'maup_scale' as Mode,
+    param1: 16,
+    param2: 3,
   })
 
-  const { mode, param1, param2 } = state
+  const { mode, param1, param2 } = values
 
   const results = useMemo(() => {
     if (mode === 'maup_scale') {
@@ -126,53 +122,86 @@ export function ArealAggregationVisualizer() {
     }
   }, [mode, param1, param2])
 
-  const axisX = useAxis({ label: results.axisXLabel, range: results.xRange })
-  const axisY = useAxis({ label: results.axisYLabel, range: results.yRange })
+  const t = useTokens()
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name:
+                mode === 'maup_scale'
+                  ? 'Observed Areal Correlation r (%)'
+                  : mode === 'ecological_fallacy'
+                    ? 'Ecological Macro Trend (Between-Zone Centroids)'
+                    : 'Uniform Areal Weighting Disaggregation Error (%)',
+              x: results.x,
+              y: results.y1,
+              colour: t.tab0,
+              width: 2.5,
+            },
+            {
+              name:
+                mode === 'maup_scale'
+                  ? 'Retained Within-Zone Variance (%)'
+                  : mode === 'ecological_fallacy'
+                    ? 'Individual Micro Trend (Within-Zone Dispersal)'
+                    : 'Dasymetric Land-Cover Guided Disaggregation Error (%)',
+              x: results.x,
+              y: results.y2,
+              colour: t.tab1,
+              width: 2.0,
+              dash: 'dashed',
+            },
+          ]),
+          points([{ name: 'Evaluated Units', x: results.x, y: results.y1, colour: t.tab0, size: 7 }]),
+        ],
+        {
+          figure: fig,
+          title: 'Statistical Distortion and Boundary Sensitivity Under Spatial Aggregation',
+          x: { label: results.axisXLabel, limits: results.xRange },
+          y: { label: results.axisYLabel, limits: results.yRange },
+        },
+      ),
+    [results, mode, t],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Areal Aggregation: The Modifiable Areal Unit Problem and Ecological Fallacy"
-      state={state}
-      hoverReadout={false}
-      readouts={
+      controls={
         <>
-          <Readout label="Aggregation Regime" value={results.stat1} />
-          <Readout label="Aggregate Parameter" value={results.stat2} />
-          <Readout label="Fidelity Metric" value={results.stat3} />
-          <Readout label="Spatial Statistical Insight" value={results.insight} />
+          <Select label="areal aggregation analysis" value={mode} options={MODES} onChange={(v) => set({ mode: v })} />
+          <NumberField
+            label="aggregation zones K / ecological grouping parameter / ancillary fidelity (%)"
+            value={param1}
+            onChange={(v) => set({ param1: v })}
+            min={2}
+            max={64}
+            step={2}
+            integer
+          />
+          <NumberField
+            label="underlying individual correlation r_0 / unpopulated land proportion"
+            value={param2}
+            onChange={(v) => set({ param2: v })}
+            min={1}
+            max={5}
+            step={1}
+            integer
+          />
         </>
       }
+      readouts={[
+        { label: 'Aggregation Regime', value: results.stat1 },
+        { label: 'Aggregate Parameter', value: results.stat2 },
+        { label: 'Fidelity Metric', value: results.stat3 },
+        { label: 'Spatial Statistical Insight', value: results.insight },
+      ]}
     >
-      <Plot x={axisX} y={axisY} title="Statistical Distortion and Boundary Sensitivity Under Spatial Aggregation">
-        <Curve
-          name={
-            mode === 'maup_scale'
-              ? 'Observed Areal Correlation r (%)'
-              : mode === 'ecological_fallacy'
-                ? 'Ecological Macro Trend (Between-Zone Centroids)'
-                : 'Uniform Areal Weighting Disaggregation Error (%)'
-          }
-          x={results.x}
-          y={results.y1}
-          slot={0}
-          width={2.5}
-        />
-        <Curve
-          name={
-            mode === 'maup_scale'
-              ? 'Retained Within-Zone Variance (%)'
-              : mode === 'ecological_fallacy'
-                ? 'Individual Micro Trend (Within-Zone Dispersal)'
-                : 'Dasymetric Land-Cover Guided Disaggregation Error (%)'
-          }
-          x={results.x}
-          y={results.y2}
-          slot={1}
-          dashed
-          width={2.0}
-        />
-        <Points name="Evaluated Units" x={results.x} y={results.y1} slot={0} size={7} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

@@ -1,26 +1,194 @@
 ---
 title: 'Attention as kernel smoothing and associative memory'
 kind: concept
-summary: 'Softmax attention is Nadaraya-Watson kernel regression with the kernel $\exp(\qvec^\top\kvec/\sqrt{d})$: each output is a weighted average of the values. Read as memory, one attention step is one retrieval step of a modern Hopfield network.'
-tags: [transformer, attention, kernel-methods]
-aliases: ['attention as kernel regression', 'attention as associative memory']
+summary: 'Softmax attention is Nadaraya–Watson kernel regression with the kernel $\exp(\qvec^\tr\kvec/\sqrt{d_k})$: each output is a weighted average of the values. Read as memory, one attention step is one retrieval step of a modern Hopfield network.'
+tags: [transformer, attention, kernel-methods, associative-memory, worked-example]
+aliases: ['attention as kernel regression', 'attention as associative memory', 'attention as kernel smoothing']
 requires: [scaled-dot-product-attention, kernel-regression]
-related: [modern-hopfield-network, linear-attention, multi-head-attention]
-references: []
-status: stub
-updated: 2026-10-17
+related: [modern-hopfield-network, linear-attention, multi-head-attention, query-key-normalisation-and-logit-soft-capping, attention-sinks, k-nearest-neighbours]
+references: [nadaraya1964, watson1964, tsai2019, vaswani2017, ramsauer2021, katharopoulos2020, choromanski2021, zhang2023d2l]
+status: draft
+updated: 2026-12-06
 ---
 
+import { AttentionSmoother } from './AttentionSmoother'
+
 <Definition>
-To be written.
+For a query $\qvec \in \reals^{d_k}$, keys $\kvec_1, \dots, \kvec_m \in \reals^{d_k}$ and values
+$\vvec_1, \dots, \vvec_m \in \reals^{d_v}$, <NoteLink to="scaled-dot-product-attention">scaled dot-product
+attention</NoteLink> returns
+$$
+\ovec(\qvec) = \sum_{j=1}^{m} \frac{\kappa(\qvec, \kvec_j)}{\sum_{l=1}^{m} \kappa(\qvec, \kvec_l)}\, \vvec_j,
+\qquad \kappa(\qvec, \kvec) = \exp\paren{\frac{\qvec^\tr \kvec}{\tau}}, \quad \tau = \sqrt{d_k}.
+$$
+This is the Nadaraya–Watson estimator of <NoteLink to="kernel-regression">kernel regression</NoteLink>, with the keys
+as inputs, the values as targets and $\kappa$ as the kernel <Cite id="tsai2019" />. With the keys equal to the values,
+the same formula is one update of a <NoteLink to="modern-hopfield-network">modern Hopfield network</NoteLink>, an
+<Gloss name="associative-memory" /> that retrieves a stored pattern from a cue <Cite id="ramsauer2021" />.
 </Definition>
 
 ## Intuition
 
+Kernel regression predicts the target at a new input by averaging the targets of the training inputs, with more weight
+on inputs that are close to the new one. A training set of pairs $(x_i, y_i)$ and a kernel $K$ that measures closeness
+are all it needs. The Nadaraya–Watson estimator is
+$$
+\hat f(x) = \frac{\sum_{i} K(x, x_i)\, y_i}{\sum_{l} K(x, x_l)},
+$$
+a weighted average whose weights are positive and sum to 1 <Cite id="nadaraya1964" /> <Cite id="watson1964" />.
+
+Attention does the same with different names. The keys play the training inputs, the values play the targets, and the
+query is the new input. The softmax is the normalisation, and $\exp(\qvec^\tr\kvec/\tau)$ is the kernel. Each
+output row of attention is a kernel-smoothed prediction of a value at the query <Cite id="zhang2023d2l" />.
+
+The same computation reads as a lookup in a memory. A dictionary returns the value stored under the key that equals the
+query. Attention returns a blend of all values, weighted by how well each key matches the query. As the temperature
+$\tau$ falls, the blend concentrates on the best-matching key and the lookup becomes exact. With the stored items as
+both keys and values, repeating the lookup moves a noisy cue onto the nearest stored item, which is what an associative
+memory does.
+
+The two readings explain different things. The regression reading explains what one attention layer computes: a local
+average whose width is set by the temperature. The memory reading explains why attention can store and recall: the
+exponential kernel separates stored patterns sharply enough to retrieve one of many.
+
 ## Details
+
+### Dot products against distances
+
+The Gaussian kernel of statistics depends on the distance $\norm{\qvec - \kvec}$, while attention uses the dot
+product. Expanding the squared distance relates the two:
+$$
+\frac{\qvec^\tr\kvec}{\tau}
+= -\frac{\norm{\qvec - \kvec}^2}{2\tau} + \frac{\norm{\qvec}^2}{2\tau} + \frac{\norm{\kvec}^2}{2\tau}.
+$$
+The term in $\norm{\qvec}^2$ is the same for every key, so it cancels in the softmax. The attention weights are
+therefore
+$$
+\alpha_j = \frac{w_j \exp\paren{-\norm{\qvec - \kvec_j}^2 / 2\tau}}
+{\sum_{l} w_l \exp\paren{-\norm{\qvec - \kvec_l}^2 / 2\tau}},
+\qquad w_j = \exp\paren{\frac{\norm{\kvec_j}^2}{2\tau}}.
+$$
+Dot-product attention is Gaussian-kernel regression with bandwidth $h = \sqrt{\tau}$, in which every key also carries
+a prior weight $w_j$ that grows with its norm. When all keys have the same norm, the $w_j$ cancel and attention is
+exactly the Gaussian Nadaraya–Watson smoother. Normalising queries and keys, as in
+<NoteLink to="query-key-normalisation-and-logit-soft-capping">QK normalisation</NoteLink>, puts the keys on a sphere and
+gives this case. When the norms differ, a long key draws weight from queries that are far from it. Subtracting
+$\norm{\kvec_j}^2 / 2\tau$ from each score, an additive bias, removes the prior and recovers the Gaussian smoother.
+
+### The learned kernel
+
+In a transformer the query and key are projections of token vectors $\xvec_i, \xvec_j \in \reals^{d}$:
+$\qvec_i = \Wmat_Q^\tr \xvec_i$ and $\kvec_j = \Wmat_K^\tr \xvec_j$ with $\Wmat_Q, \Wmat_K \in \reals^{d \times d_k}$.
+The kernel on token vectors is
+$$
+\kappa(\xvec_i, \xvec_j) = \exp\paren{\frac{\xvec_i^\tr \Wmat_Q \Wmat_K^\tr \xvec_j}{\sqrt{d_k}}}.
+$$
+Training learns the bilinear form $\Wmat_Q \Wmat_K^\tr$, a $d \times d$ matrix of rank at most $d_k$. This sets
+which directions of the token space count as similar and how sharply. Kernel regression in statistics fixes the kernel
+and tunes one bandwidth; attention learns a kernel per head. The kernel is asymmetric, since
+$\kappa(\xvec_i, \xvec_j) \ne \kappa(\xvec_j, \xvec_i)$ unless $\Wmat_Q \Wmat_K^\tr$ is symmetric, and it need not
+be positive semidefinite <Cite id="tsai2019" />. The scale $1/\sqrt{d_k}$ is a fixed temperature; the effective width
+also depends on the norms of the queries and keys, which training changes. Each head of
+<NoteLink to="multi-head-attention">multi-head attention</NoteLink> is a separate smoother with its own kernel and its
+own values.
+
+### Attention as associative memory
+
+Store $m$ patterns as the rows of $\Xmat \in \reals^{m \times d}$. The continuous modern Hopfield network updates a
+state $\xivec \in \reals^{d}$ by
+$$
+\xivec \leftarrow \Xmat^\tr \operatorname{softmax}\paren{\beta\, \Xmat \xivec},
+$$
+with inverse temperature $\beta > 0$ <Cite id="ramsauer2021" />. This is attention with the single query $\xivec$, keys
+and values both equal to the patterns, and $\beta = 1/\tau$. The update decreases the energy
+$$
+E(\xivec) = -\frac{1}{\beta} \log \sum_{\mu=1}^{m} \exp\paren{\beta\, \xvec_\mu^\tr \xivec}
++ \frac{1}{2} \xivec^\tr \xivec + \text{const},
+$$
+where $\xvec_\mu$ is row $\mu$ of $\Xmat$, and it converges to a fixed point. When the patterns are well separated and
+$\beta$ is large, a state near one pattern lands within an exponentially small distance of it after one update. When
+$\beta$ is small, the fixed points are averages of several patterns, called metastable states, and at $\beta \to 0$ the
+only fixed point is the mean of all patterns. The <NoteLink to="modern-hopfield-network">modern Hopfield
+network</NoteLink> note derives the energy and the storage capacity, which
+grows exponentially in $d$.
+
+A transformer layer is one such update with separate projections: the token vectors give the cue through $\Wmat_Q$,
+the stored patterns through $\Wmat_K$, and the retrieved content through $\Wmat_V$. Self-attention stores the sequence
+itself; <NoteLink to="encoder-decoder-cross-attention">cross-attention</NoteLink> stores the encoder output.
+
+### Other kernels
+
+Any positive kernel $\kappa$ gives a smoother of the same form. <NoteLink to="linear-attention">Linear
+attention</NoteLink> takes $\kappa(\qvec, \kvec) = \phi(\qvec)^\tr\phi(\kvec)$ for a feature map $\phi$ with
+non-negative entries. The sums over keys then factor through $\sum_j \phi(\kvec_j)\vvec_j^\tr$, and the cost falls from
+$O(m)$ per query to a constant once that sum is formed <Cite id="katharopoulos2020" />. Positive random features give a
+$\phi$ whose inner products estimate the exponential kernel without bias, as
+<NoteLink to="random-fourier-features">random Fourier features</NoteLink> do for the Gaussian kernel
+<Cite id="choromanski2021" />.
+
+<AttentionSmoother />
 
 ## Worked example
 
+Five key–value pairs lie on a line: keys $k = (0, 1, 2, 3, 4)$ and values $v = (1, 3, 2, 5, 4)$. The query is
+$q = 1.5$, halfway between the second and third keys. Keys and query are scalars, so $d_k = 1$, and the temperature
+$\tau$ is set by hand.
+
+**Distance scores at $\tau = 1$.** The squared distances $(q - k_j)^2$ are $(2.25, 0.25, 0.25, 2.25, 6.25)$. The scores
+$-(q - k_j)^2 / 2\tau$ are $(-1.125, -0.125, -0.125, -1.125, -3.125)$. Their exponentials are
+$(0.325, 0.882, 0.882, 0.325, 0.044)$, with sum $2.458$. Dividing gives the weights
+$$
+\alphavec = (0.132,\ 0.359,\ 0.359,\ 0.132,\ 0.018).
+$$
+The output is $0.132 \cdot 1 + 0.359 \cdot 3 + 0.359 \cdot 2 + 0.132 \cdot 5 + 0.018 \cdot 4 = 2.659$. This is the
+Gaussian Nadaraya–Watson estimate with bandwidth $h = 1$.
+
+**Distance scores at $\tau = 0.25$.** The scores become $(-4.5, -0.5, -0.5, -4.5, -12.5)$ and the weights
+$(0.009, 0.491, 0.491, 0.009, 0.000)$. Almost all the weight sits on the two nearest keys, and the output is $2.509$,
+close to the average $2.5$ of their values. Lowering the temperature narrows the kernel.
+
+**Dot-product scores at $\tau = 1$.** The scores $q k_j / \tau$ are $(0, 1.5, 3, 4.5, 6)$, and the weights are
+$$
+\alphavec = (0.002,\ 0.009,\ 0.039,\ 0.173,\ 0.777).
+$$
+The largest key, $k_5 = 4$, takes 78% of the weight although it is the farthest from the query, and the output is
+$4.082$. In one dimension a positive query prefers the largest key, whatever its distance.
+
+**Removing the key prior.** Subtract $k_j^2 / 2\tau$ from each dot-product score:
+$(0 - 0, 1.5 - 0.5, 3 - 2, 4.5 - 4.5, 6 - 8) = (0, 1, 1, 0, -2)$. These are the distance scores plus
+$q^2 / 2\tau = 1.125$, a constant, so the softmax returns the distance weights $(0.132, 0.359, 0.359, 0.132, 0.018)$
+again.
+
+**One retrieval step.** Store the patterns $(1, 0)$, $(0, 1)$ and $(-1, 0)$ as keys and values, and start from the cue
+$\xivec = (0.8, 0.3)$. At $\beta = 4$ the scores $\beta\,\xvec_\mu^\tr\xivec$ are $(3.2, 1.2, -3.2)$, the weights
+$(0.880, 0.119, 0.002)$, and the new state is $(0.878, 0.119)$. A second step gives $(0.953, 0.046)$: the state
+approaches the first pattern. At $\beta = 1$ the first step gives weights $(0.553, 0.335, 0.112)$ and the state
+$(0.441, 0.335)$, a blend of all three patterns. Two more steps give $(0.145, 0.417)$, moving towards the mean
+$(0, 0.333)$ rather than any one pattern.
+
 ## Assumptions
 
+- The output is a convex combination of the values: the weights are positive and sum to 1. Every output lies in the
+  convex hull of the value vectors, as every Nadaraya–Watson estimate lies between the smallest and largest target.
+- The regression reading treats keys and values as fixed data for one layer. In a network both are computed from the
+  same tokens and trained, so the "training set" of the smoother changes with the input and with training.
+- Keys are a set. Permuting key–value pairs together leaves the output unchanged, as reordering a training set leaves
+  a kernel smoother unchanged. Order enters only through <NoteLink to="positional-encoding">positional
+  encodings</NoteLink>.
+
 ## Pitfalls
+
+- **The dot-product kernel is not a distance kernel.** Unless keys share a norm, the prior $w_j$ favours long keys over
+  near ones, as the worked example shows. Heads that send most of their weight to one token whatever the query are
+  common in trained models; see <NoteLink to="attention-sinks">attention sinks</NoteLink>.
+- **No extrapolation.** A smoother cannot output a value beyond the range of the stored values, and its estimates are
+  pulled towards the interior at the edges of the keys. Attention inherits both: anything outside the convex hull of the
+  values must come from the <NoteLink to="residual-connections">residual stream</NoteLink> or the feed-forward layers.
+- **Kernel-method results do not transfer directly.** Results that need a symmetric positive semidefinite kernel, such
+  as the <NoteLink to="representer-theorem">representer theorem</NoteLink> and <Gloss name="gp">Gaussian-process</Gloss>
+  interpretations, do not apply to the asymmetric learned kernel.
+- **High temperature averages everything.** At large $\tau$ (small $\beta$) every query returns nearly the mean value
+  and the memory returns metastable blends. A layer that should copy one token needs a large score gap, which the
+  query and key norms provide.
+- **The analogy is per layer.** A deep transformer composes many smoothers with nonlinear layers between them. The
+  composition is not a kernel smoother of the input.

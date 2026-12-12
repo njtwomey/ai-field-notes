@@ -1,5 +1,7 @@
-import { Diagram, factor, Figure, link, variable } from 'aifn-render'
-import type { DiagramSpec } from 'aifn-render'
+import { Diagram } from '@/components/diagram/Diagram'
+import { factor, link, variable } from '@/components/diagram/components'
+import { FigureFrame } from 'omai-render/react'
+import type { DiagramSpec } from '@/components/diagram/types'
 
 const line = (a: string, b: string, label?: string) =>
   link(a, b, false, label ? { label, labelSide: 'right', labelRotate: false } : {})
@@ -60,7 +62,10 @@ const SPEC: DiagramSpec = {
 /** Matchbox's bilinear model as a factor graph, for one rating of one item by one user. */
 export function MatchboxGraph() {
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
+      exportFormats={[]}
       title="Factor graph of Matchbox for one rating"
       caption="User features xᵢ and item features yⱼ map through weight matrices U and V to trait vectors s and t. Each trait pair is multiplied, the products are summed into an affinity r̃, Gaussian noise gives the latent rating r, and the user's own thresholds bᵤ turn r into the observed star rating ℓ. Every factor passes Gaussian messages exactly except the product factor and the threshold factors."
     >
@@ -68,6 +73,6 @@ export function MatchboxGraph() {
         spec={SPEC}
         ariaLabel="Factor graph of Matchbox: feature weights sum to user and item traits, which multiply and sum to a noisy rating compared with user thresholds"
       />
-    </Figure>
+    </FigureFrame>
   )
 }

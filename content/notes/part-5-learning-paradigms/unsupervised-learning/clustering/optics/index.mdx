@@ -1,86 +1,207 @@
 ---
 title: OPTICS
 kind: concept
-summary: 'OPTICS extends DBSCAN to datasets with varying densities by producing an augmented cluster ordering and reachability plot. Instead of fixing a single global radius, valleys in the reachability diagram reveal clusters and hierarchical sub-clusters across all scales.'
+summary: 'OPTICS orders points so that each comes next to its densest reachable neighbour and records a reachability distance for each. Valleys in the resulting reachability plot are clusters at every density at once; DBSCAN cuts and the ξ method read them off.'
 tags: [clustering, unsupervised, density-based, worked-example]
-aliases: [ordering points to identify the clustering structure, reachability distance, core distance, reachability plot]
+aliases: [ordering points to identify the clustering structure, reachability distance, core distance, reachability plot, xi method]
 requires: [density-based-spatial-clustering]
 related: [hierarchical-clustering, spectral-clustering, k-means]
 references: [ankerst1999, ester1996, campello2013]
 status: draft
-updated: 2026-10-03
+updated: 2026-12-05
 ---
 
 import { OpticsExplorer } from './OpticsExplorer'
+import { OpticsXi } from './OpticsXi'
 
 <Definition>
-**OPTICS** (Ordering Points To Identify the Clustering Structure) computes an augmented linear ordering of points
-alongside two distances per point: the **core distance** and the **reachability distance** <Cite id="ankerst1999" />.
+**OPTICS** (ordering points to identify the clustering structure) visits the points of a data set in an order in which
+each point is followed by the unvisited point most easily reached from the points already visited. It records two
+distances for each point, the core distance and the reachability distance <Cite id="ankerst1999" />. Let $d$ be the
+distance between points, $m$ the minimum number of samples, and $\varepsilon$ an upper bound on the radius (possibly
+infinite).
 
-Given generating distance $\varepsilon$ and minimum points $\text{minPts}$:
+1. The **core distance** of a point $\pvec$ is the distance to its $m$-th nearest point, counting $\pvec$ itself:
 
-1. The **core distance** of $\pvec$ is the smallest distance such that $\pvec$ qualifies as a core point:
-   $$
-   \operatorname{core-dist}_\varepsilon(\pvec) = \begin{cases}
-   \text{undefined} & \text{if } |N_\varepsilon(\pvec)| < \text{minPts} \\
-   d(\pvec, N_\varepsilon^{\text{minPts}}(\pvec)) & \text{otherwise}
-   \end{cases}
-   $$
-   where $N_\varepsilon^{\text{minPts}}(\pvec)$ is the $\text{minPts}$-th nearest neighbour of $\pvec$.
+$$
+\operatorname{core}(\pvec) = \begin{cases}
+d\big(\pvec, \text{its } m\text{-th nearest point}\big) & \text{if that distance is at most } \varepsilon, \\
+\infty & \text{otherwise.}
+\end{cases}
+$$
 
-2. The **reachability distance** of point $\pvec$ with respect to core object $\qvec$ is:
-   $$
-   \operatorname{reachability-dist}_\varepsilon(\pvec, \qvec) = \begin{cases}
-   \text{undefined} & \text{if } |N_\varepsilon(\qvec)| < \text{minPts} \\
-   \max\paren{\operatorname{core-dist}_\varepsilon(\qvec), d(\qvec, \pvec)} & \text{otherwise}
-   \end{cases}
-   $$
+2. The **reachability distance** of $\pvec$ from a point $\ovec$ is
+
+$$
+\operatorname{reach}(\pvec \mid \ovec) = \max\paren{\operatorname{core}(\ovec), d(\ovec, \pvec)}.
+$$
+
+The reachability of $\pvec$ in the ordering is its smallest reachability distance from any point visited before it, and
+$\infty$ for the first point and for the first point of each part of the data unreachable within $\varepsilon$.
 </Definition>
 
-## Why DBSCAN needs varying density
+## Why one radius is not enough
 
-In <NoteLink to="density-based-spatial-clustering">DBSCAN</NoteLink>, a single global radius $\varepsilon$ determines
-whether points are density-connected. When a dataset contains multiple clusters of differing densities—such as a compact
-dense core surrounded by a diffuse outer ring—any choice of a single $\varepsilon$ fails:
+<NoteLink to="density-based-spatial-clustering">DBSCAN</NoteLink> calls a point a core point when at least $m$ points
+lie within radius $\varepsilon$ of it, and grows clusters from core points. A single $\varepsilon$ fixes a single
+density level. When a data set holds a dense cluster and a sparse one, every radius fails on one of them.
 
-- Setting $\varepsilon$ small enough to separate dense clusters isolates sparse clusters as pure noise.
-- Setting $\varepsilon$ large enough to capture sparse clusters merges the dense clusters into a single blob.
+- A radius small enough to separate two dense clusters leaves the sparse cluster as noise.
+- A radius large enough to hold the sparse cluster together merges the two dense clusters.
 
-OPTICS avoids committing to a single partition at fit time. Instead, it visits points in order of density connectedness,
-recording each point's reachability distance from its densest predecessor.
+OPTICS does not choose a radius. It computes the order in which DBSCAN would discover points at every radius at once,
+and for each point the smallest radius at which it joins the points before it. Any DBSCAN clustering, and a hierarchy
+of clusters at different densities, can then be read from that record.
+
+## The ordering
+
+OPTICS keeps a priority queue of candidate points keyed by their current reachability.
+
+1. Take an unvisited point, append it to the ordering with reachability $\infty$, and make it the current point.
+2. If the current point $\ovec$ has a finite core distance, update every unvisited neighbour $\pvec$ within
+   $\varepsilon$: its key becomes the smaller of its old key and $\operatorname{reach}(\pvec \mid \ovec)$.
+3. Remove the point with the smallest key from the queue, append it to the ordering with that key as its reachability,
+   make it the current point, and return to step 2.
+4. When the queue is empty, return to step 1 until every point is visited.
+
+The queue makes OPTICS walk through a dense region before it leaves it: the points of a cluster are reached by small
+steps, and the step out of the cluster is large. With a <NoteLink to="space-partitioning-trees">spatial index</NoteLink>
+the neighbour queries cost about $O(\log n)$ each, so the whole ordering costs about $O(n \log n)$; without one it costs
+$O(n^2)$.
+
+The core distance in the reachability caps how small a step can be. Inside a dense cluster all reachabilities are close
+to the core distances, rather than to the noisy distances between nearest pairs, which smooths the plot.
 
 ## The reachability plot
 
-When the points are arranged along the horizontal axis in their OPTICS visit order, and their reachability distances are
-plotted as vertical bars, the resulting graph is the **reachability plot**:
+Plot the reachability of each point as a bar, in the order of the walk. The result is the **reachability plot**.
 
-- **Valleys** correspond to clusters: points within a dense region have low reachability distances from one another.
-- **Deep valleys** correspond to dense clusters; **shallow valleys** correspond to sparser clusters.
-- **Valleys within valleys** reveal hierarchical cluster structure: dense cores nested inside broader clusters.
-- **Peaks** (bars with high reachability or undefined values) mark transitions between clusters or isolated noise
-  points.
+- **Valleys are clusters.** The points of a cluster are reached by short steps, so they form a run of low bars.
+- **Depth is density.** A dense cluster makes a deep valley, a sparse cluster a shallow one.
+- **Valleys inside valleys are nested clusters.** Two dense clusters close together form two deep valleys separated
+  by a moderate bar, inside a wider shallow valley.
+- **High bars separate clusters.** The bar at the start of a valley is the step from the previous cluster into this one.
+  Isolated points form high bars that belong to no valley.
 
 <OpticsExplorer />
 
-## Extracting DBSCAN clusters from the reachability plot
+## DBSCAN clusterings from the plot
 
-A primary theorem proved by Ankerst et al. <Cite id="ankerst1999" /> is that the OPTICS ordering contains the DBSCAN
-clustering for every radius $\varepsilon' \le \varepsilon$:
+The ordering contains the DBSCAN clustering for every radius $\varepsilon' \le \varepsilon$ with the same $m$
+<Cite id="ankerst1999" />. Cut the plot with a horizontal line at height $\varepsilon'$ and scan from left to right.
 
-1. Draw a horizontal threshold line at height $\varepsilon'$.
-2. Scan the reachability plot from left to right.
-3. Every continuous sequence of points whose reachability falls below $\varepsilon'$ constitutes a DBSCAN cluster
-   (starting after a point with $\operatorname{core-dist} \le \varepsilon'$).
-4. Points whose reachability remains above $\varepsilon'$ are classified as noise.
+1. A bar at or below $\varepsilon'$ joins the current cluster.
+2. A bar above $\varepsilon'$ ends the current cluster. If the point's core distance is at most $\varepsilon'$, the
+   point starts a new cluster; otherwise it is noise.
 
-Adjusting $\varepsilon'$ in the interactive figure above corresponds directly to shifting this horizontal slice.
+The result matches DBSCAN at radius $\varepsilon'$ except for some border points, which DBSCAN assigns by the order in
+which it happens to visit them. The figure above draws this cut; drag the line to change $\varepsilon'$.
 
-## Comparison: DBSCAN, OPTICS, and HDBSCAN
+A horizontal cut still applies one density to the whole plot. Clusters of different densities need different cuts.
+
+## The ξ method
+
+The ξ (xi) method finds valleys by their walls rather than by their depth <Cite id="ankerst1999" />. A wall is a place
+where the reachability changes by a large factor from one bar to the next. Let $r(i)$ be the reachability at position
+$i$ of the ordering, with $r = \infty$ after the last point, and let $0 < \xi < 1$.
+
+1. **Steep points.** Position $i$ is **steep downward** when $r(i + 1) \le (1 - \xi)\,r(i)$: the next bar is at least a
+   fraction $\xi$ lower. It is **steep upward** when $r(i) \le (1 - \xi)\,r(i + 1)$.
+2. **Steep areas.** A steep downward area starts at a steep downward point and runs through further steep downward
+   points. It may include up to $m$ consecutive points that are neither steep nor rising, and it ends at its last
+   steep point. Steep upward areas are defined the same way with the directions swapped.
+3. **Pairing walls.** Scan the plot. Keep a list of the steep downward areas seen so far, and for each the highest bar
+   between it and the current position. Drop an area whose start, reduced by the factor $1 - \xi$, lies below that
+   highest bar: something higher than the wall lies between it and the current position, so it can no longer open a
+   valley. At each steep upward area $U$, try every steep downward area $D$ still in the list as a cluster from the
+   start of $D$ to the end of $U$.
+4. **Accepting a cluster.** The pair forms a cluster when the bar after $U$, reduced by the factor $1 - \xi$, is at
+   least the highest bar inside, so the valley is closed on both sides. The two walls need not end at the same height.
+   If the left wall is much higher ($(1 - \xi)$ times its start is at least the bar after $U$), the cluster starts
+   at the point of $D$ just before the first bar no higher than the bar after $U$. If the right wall is much higher,
+   the cluster ends at the point of $U$ just after the last bar no higher than the start of $D$. A cluster with
+   fewer than a minimum number of points (by default $m$) is discarded.
+
+Each steep upward area can close several downward areas, so the clusters nest. The innermost cluster of each point is
+its label, and points in no cluster are noise. scikit-learn's implementation adds a correction that trims points at
+the ends of a cluster whose predecessor in the walk lies outside it; the figure below uses that version.
+
+<OpticsXi />
+
+## Worked example
+
+Take ten points on a line,
+
+$$
+x = 0,\ 0.6,\ 1.2,\ 1.8,\quad 6.0,\ 6.1,\ 6.2,\quad 7.0,\ 7.1,\ 7.2,
+$$
+
+with $m = 2$ and $\varepsilon = \infty$. The first four points form a sparse group A with spacing 0.6; the last six
+form two dense groups B₁ and B₂ with spacing 0.1, 0.8 apart.
+
+**Core distances.** With $m = 2$, the second nearest point counting the point itself is the nearest other point. The
+core distance is 0.6 for every point of A and 0.1 for every point of B₁ and B₂.
+
+**The walk.** Start at $x = 0$ with reachability $\infty$. The next point is 0.6, at reachability
+$\max(0.6, 0.6) = 0.6$; then 1.2 and 1.8, also at 0.6. The nearest unvisited point to the visited set is now 6.0, at
+reachability $\max(\operatorname{core}(1.8), 6.0 - 1.8) = \max(0.6, 4.2) = 4.2$. Then 6.1 and 6.2 follow at 0.1, the
+step to 7.0 costs $\max(0.1, 0.8) = 0.8$, and 7.1 and 7.2 follow at 0.1. The plot, with $\infty$ appended, is
+
+| Position $i$ | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | (10) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Point | 0 | 0.6 | 1.2 | 1.8 | 6.0 | 6.1 | 6.2 | 7.0 | 7.1 | 7.2 | |
+| $r(i)$ | $\infty$ | 0.6 | 0.6 | 0.6 | 4.2 | 0.1 | 0.1 | 0.8 | 0.1 | 0.1 | $\infty$ |
+
+**Steep points at $\xi = 0.15$.** A ratio $r(i)/r(i+1)$ of at least $1/0.85 = 1.18$ is steep downward; a ratio of at
+most 0.85 is steep upward. The ratios are $\infty$ at $i = 0$ (down), 1 at $i = 1, 2$, $0.6/4.2 = 0.14$ at $i = 3$ (up),
+$4.2/0.1 = 42$ at $i = 4$ (down), 1 at $i = 5$, $0.1/0.8 = 0.125$ at $i = 6$ (up), $0.8/0.1 = 8$ at $i = 7$ (down), 1 at
+$i = 8$, and $0.1/\infty = 0$ at $i = 9$ (up). Each steep area is a single point: downward at 0, 4 and 7, upward at 3,
+6 and 9.
+
+**Clusters.**
+
+1. The upward area at 3 pairs with the downward area at 0. The bar after it, $r(4) = 4.2$, reduced to
+   $0.85 \times 4.2 = 3.57$, exceeds the highest bar inside, 0.6, so positions 0 to 3 form a cluster: A.
+2. The upward area at 6 pairs with the downward area at 4. The bar after it, $r(7) = 0.8$, reduced to
+   $0.85 \times 0.8 = 0.68$, exceeds the highest bar inside, 0.1, so positions 4 to 6 form a cluster: B₁. The pair with
+   the downward area at 0 fails: the bar of 4.2 lies inside, and 0.68 is below it.
+3. The upward area at 9, followed by $\infty$, pairs with all three downward areas: positions 7 to 9 (B₂), 4 to 9
+   (B₁ and B₂ together) and 0 to 9 (everything).
+
+The leaves are A, B₁ and B₂, the three groups. The cluster from 4 to 9 records that B₁ and B₂ sit closer to each other
+than to A.
+
+**A larger ξ.** At $\xi = 0.85$ a step must change the reachability by a factor of $1/0.15 = 6.7$. The drop of 8 at
+position 7 still counts, but when it is found, the downward area at 4 is dropped: its start reduced by the factor 0.15
+is $0.15 \times 4.2 = 0.63$, below the bar of 0.8 that lies between. The cluster B₁ ∪ B₂ disappears, while A, B₁, B₂ and
+the whole set remain. At $\xi = 0.9$ only the whole set is left.
+
+## Parameters
+
+- **Minimum samples $m$.** It sets the smoothing of the plot through the core distance and the smallest valley that can
+  count as a cluster. Larger $m$ removes small valleys made by chance clumps.
+- **ξ.** It sets how steep a wall must be. Small values find shallow valleys, including the random ripples inside a
+  broad cluster, which then fragments into small clusters and noise. Large values find only the sharpest walls.
+- **Upper radius $\varepsilon$.** It only bounds the neighbour queries for speed. Any $\varepsilon$ larger than the
+  largest reachability inside a cluster gives the same clusters.
+
+## Comparison with DBSCAN and HDBSCAN
 
 | Property | DBSCAN <Cite id="ester1996" /> | OPTICS <Cite id="ankerst1999" /> | HDBSCAN <Cite id="campello2013" /> |
 | :--- | :--- | :--- | :--- |
-| **Output** | Hard flat partition | Ordering + reachability distances | Condensed cluster hierarchy + labels |
-| **Varying density** | No (single global $\varepsilon$) | Yes (full multiscale spectrum) | Yes (stability-optimised selection) |
-| **Parameters** | $\varepsilon, \text{minPts}$ | $\text{minPts}$ (and upper bound $\varepsilon$) | $\text{minPts}, \text{minClusterSize}$ |
-| **Hierarchical view** | None | Visual reachability valleys / $\xi$-steep | Condensed tree & persistence |
-| **Computational cost** | $O(n \log n)$ spatial, $O(n^2)$ | $O(n \log n)$ spatial, $O(n^2)$ | $O(n^2)$ or $O(n \log n)$ via dual-tree MST |
+| **Output** | One flat partition | An ordering and reachability distances | A cluster hierarchy and flat labels |
+| **Clusters of different density** | No (one radius) | Yes (ξ method or several cuts) | Yes (most stable clusters) |
+| **Parameters** | $\varepsilon$, $m$ | $m$, ξ (and a bound on $\varepsilon$) | $m$, minimum cluster size |
+| **Hierarchy** | None | Nested ξ clusters, valleys in the plot | Condensed tree |
+| **Cost** | $O(n \log n)$ with an index, $O(n^2)$ without | $O(n \log n)$ with an index, $O(n^2)$ without | $O(n^2)$, or about $O(n \log n)$ with tree-based minimum spanning trees |
+
+## Pitfalls
+
+- **ξ is sensitive.** The number of clusters can change sharply between nearby values of ξ, as the figure shows between
+  0.1 and 0.3. Read the plot itself before trusting one ξ.
+- **The ordering is not unique.** Ties in reachability and the choice of start point change the order of the walk.
+  The valleys are the same; their positions along the axis differ.
+- **The first bar is infinite.** The first point of the walk and the first point of each unreachable part have
+  reachability $\infty$. They are drawn as the tallest bars and are not outliers.
+- **Border points.** Points on the edge of a cluster are reached from inside it with a reachability near their own
+  distance to the cluster, so a cut or ξ cluster may include or exclude them differently from DBSCAN.

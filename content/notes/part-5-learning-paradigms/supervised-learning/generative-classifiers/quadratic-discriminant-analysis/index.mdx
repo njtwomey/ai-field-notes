@@ -3,14 +3,15 @@ title: Quadratic discriminant analysis
 kind: concept
 summary: 'Quadratic discriminant analysis models each class as a Gaussian $\Gauss(\muvec_k, \Sigmamat_k)$ with its own covariance. The class log-posteriors are quadratic in $\xvec$, so boundaries are quadrics. It needs $K d(d+1)/2$ covariance parameters, against $d(d+1)/2$ for LDA.'
 tags: [classification, generative-models, gaussian, worked-example]
-aliases: [QDA, regularised discriminant analysis, regularized discriminant analysis, RDA, Gaussian classifier]
+aliases: [QDA, Gaussian classifier]
 requires: [linear-discriminant-analysis]
-related: [naive-bayes, generative-vs-discriminative, bayes-decision-rule, gaussian-mixture-model]
-references: [hastie2009, friedman1989, bishop2006]
+related: [regularised-discriminant-analysis, mixture-discriminant-analysis, naive-bayes, generative-vs-discriminative, bayes-decision-rule, gaussian-mixture-model]
+references: [hastie2009, friedman1989, bishop2006, ledoit2004]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-11
 ---
 
+import { DimensionStudy } from '../_shared/DimensionStudy'
 import { DiscriminantExplorer } from '../_shared/DiscriminantExplorer'
 
 <Definition>
@@ -42,9 +43,10 @@ $$
 $$
 
 with a constant $c_{kl}$ collecting the means, log-determinants and priors. The quadratic term vanishes only when
-$\Sigmamat_k = \Sigmamat_l$. The first two terms are the difference of two squared **Mahalanobis distances**, each
-measured in its own class's covariance: a point is assigned to the class in whose own metric it is nearest, after
-adjusting for the class's volume $\log\det\Sigmamat_k$ and prior.
+$\Sigmamat_k = \Sigmamat_l$. The first two terms are the difference of two squared
+**<NoteLink to="mahalanobis-distance">Mahalanobis distances</NoteLink>**, each measured in its own class's covariance: a
+point is assigned to the class in whose own metric it is nearest, after adjusting for the class's volume
+$\log\det\Sigmamat_k$ and prior.
 
 ## Estimation
 
@@ -55,8 +57,9 @@ one sample covariance per class, $\hat\Sigmamat_k = \frac{1}{n_k - 1}\sum_{y_i =
 ## Worked example: equal means
 
 Two classes with equal priors have one feature, with $x \mid y = 0 \sim \Gauss(0, 1)$ and
-$x \mid y = 1 \sim \Gauss(0, 4)$. The means are equal, so LDA's boundary normal $\Sigmamat^{-1}(\mu_1 - \mu_0)$ is zero:
-LDA cannot separate the classes at all and assigns everything to one class, for an error of $0.5$.
+$x \mid y = 1 \sim \Gauss(0, 4)$. The means are equal, so LDA's boundary normal
+$\Sigmamat^{-1}(\mu_1 - \mu_0)$ is zero: LDA cannot separate the classes at all and assigns everything to one class, for
+an error of $0.5$.
 
 QDA's discriminants are $\delta_0(x) = -\frac{1}{2}x^2$ and $\delta_1(x) = -\log 2 - \frac{1}{8}x^2$, using
 $\frac{1}{2}\log 4 = \log 2$. Class 0 wins where $\delta_0 > \delta_1$:
@@ -73,24 +76,60 @@ in spread, which a quadratic boundary can use and a linear one cannot.
 
 ## LDA or QDA
 
+The figure fits LDA and QDA to the same two-class sample. When the true covariances differ, QDA's conic boundary
+approaches the Bayes boundary and LDA's straight line cannot. With few points per class, QDA's boundary also bends
+around the sample.
+
 <DiscriminantExplorer />
 
-QDA's model contains LDA's, so with unlimited data it is never worse. With finite data, it estimates
-$K d(d + 1)/2$ covariance parameters where LDA estimates $d(d + 1)/2$. In $d = 50$ dimensions with $K = 3$ classes,
-that is $3825$ against $1275$. Each extra parameter adds estimation variance. The bias of LDA's shared-covariance
-assumption is often smaller than the extra estimation variance of QDA's class-specific covariances, and LDA frequently
-wins on real data even when the class covariances plainly differ <Cite id="hastie2009" />.
+QDA's model contains LDA's, so with unlimited data it is never worse. With finite data the comparison turns on how
+many parameters each model estimates, and from how many points.
 
-**Regularised discriminant analysis** interpolates between the two <Cite id="friedman1989" />. It shrinks each class
-covariance towards the pooled one,
+## Parameters and cost against dimension
 
-$$
-\hat\Sigmamat_k(\alpha) = \alpha\,\hat\Sigmamat_k + (1 - \alpha)\,\hat\Sigmamat, \qquad 0 \le \alpha \le 1,
-$$
+Both models estimate $K$ priors and $K d$ mean entries. They differ in the covariances:
 
-so $\alpha = 0$ is LDA and $\alpha = 1$ is QDA. A second parameter $\gamma$ shrinks the pooled covariance towards a
-multiple of the identity, $\gamma\hat\Sigmamat + (1 - \gamma)\hat\sigma^2\eye$, which keeps it invertible when $d$ is
-large. Both are chosen by cross-validation.
+| Model | Covariance entries | $d = 2$ | $d = 10$ | $d = 50$ | $d = 100$ |
+| --- | --- | --- | --- | --- | --- |
+| Gaussian naive Bayes (diagonal per class) | $K d$ | 6 | 30 | 150 | 300 |
+| LDA (one shared covariance) | $d(d + 1)/2$ | 3 | 55 | 1,275 | 5,050 |
+| QDA (one covariance per class) | $K d(d + 1)/2$ | 9 | 165 | 3,825 | 15,150 |
+
+The table uses $K = 3$ classes. QDA's count grows with the square of the dimension and linearly with the number of
+classes, and each class's covariance is estimated from that class's $n_k$ points alone. LDA spreads its
+$d(d + 1)/2$ entries over all $n$ points.
+
+The number of points sets a hard limit. A sample covariance from $n_k$ points has rank at most $n_k - 1$, so
+$\hat\Sigmamat_k$ is singular unless $n_k \ge d + 1$, and the discriminant needs its inverse. Well before that limit,
+the smallest sample eigenvalues are biased towards zero and the largest away from it. The inverse weights each
+direction by one over its eigenvalue, so the directions where the class happened to vary least in the sample dominate
+its Mahalanobis distance.
+
+Computation follows the same pattern. Fitting forms $K$ scatter matrices in $O(n d^2)$ time and factorises them in
+$O(K d^3)$, for example by <NoteLink to="cholesky-decomposition">Cholesky decomposition</NoteLink>. Classifying a point
+costs $O(K d^2)$: one triangular solve per class to get its Mahalanobis distance. LDA collapses to $K$ linear functions
+after fitting, so it classifies in $O(K d)$. Storage is $O(K d^2)$ for QDA against $O(d^2)$ for LDA during fitting and
+$O(K d)$ after.
+
+The figure below holds the number of training points per class fixed and adds features. The two classes differ in
+covariance only in their first two features, so the Bayes error stays between $0.16$ and $0.17$ at every $d$, and QDA's
+model is the right one. QDA beats LDA when $d$ is small. As $d$ grows, QDA's extra covariance entries cost more in
+estimation error than LDA's bias costs, and LDA overtakes it. Shrinking each covariance towards a scaled identity by the
+Ledoit-Wolf intensity <Cite id="ledoit2004" /> rescues QDA over most of the range. Turning on "same true covariance"
+makes LDA's model correct, and QDA then loses at almost every $d$.
+
+<DimensionStudy sharedDefault={false} />
+
+The bias of LDA's shared-covariance assumption is often smaller than the extra estimation variance of QDA's
+class-specific covariances, and LDA frequently wins on real data even when the class covariances plainly differ
+<Cite id="hastie2009" />.
+
+## Between LDA and QDA
+
+<NoteLink to="regularised-discriminant-analysis">Regularised discriminant analysis</NoteLink> makes the choice
+continuous <Cite id="friedman1989" />. It mixes each class covariance with the pooled one by a weight $\alpha$, so
+that $\alpha = 1$ is QDA and $\alpha = 0$ is LDA, and shrinks the result towards a scaled identity by a second weight
+$\gamma$, which keeps it invertible when $n_k \le d$. Both are chosen by cross-validation.
 
 Restricting every $\Sigmamat_k$ to be diagonal gives Gaussian <NoteLink to="naive-bayes">naive Bayes</NoteLink>, with
 $Kd$ variance parameters and axis-aligned quadratic boundaries.
@@ -106,7 +145,8 @@ $Kd$ variance parameters and axis-aligned quadratic boundaries.
   can bend wildly around the training points.
 - **Sensitivity to the Gaussian assumption.** Heavy tails or multimodal classes distort the covariance, and the
   quadratic boundary then reflects the distortion. A <NoteLink to="gaussian-mixture-model">Gaussian mixture</NoteLink>
-  per class relaxes the single-Gaussian assumption.
+  per class relaxes the single-Gaussian assumption, as in
+  <NoteLink to="mixture-discriminant-analysis">mixture discriminant analysis</NoteLink>.
 - **Calibration away from the data.** Far from all training points, the posterior is set by the ratio of Gaussian
   tails, which goes to 0 or 1 according to which class has the larger variance in that direction. The resulting
   confidence is an artefact of the model.

@@ -1,143 +1,257 @@
-import { useMemo } from 'react'
-import { samplePrior } from 'aifn-methods/learning/gaussian-processes'
+import { useCallback, useMemo } from 'react'
 import {
+  crossGram,
   gram,
   linearKernel,
-  matern,
-  periodic,
-  polynomial,
-  rationalQuadratic,
-  rbf,
+  maternKernel,
+  periodicKernel,
+  polynomialKernel,
+  rationalQuadraticKernel,
+  rbfKernel,
+  scaleKernel,
   type Kernel,
-} from 'aifn-compute/learning/kernels'
-import { stream } from 'aifn-compute/foundation/random'
-import { linspace, tensor, toFlat, toRows } from 'aifn-compute/foundation/tensor'
-import { Figure } from 'aifn-render/layout'
-import { choice, row, slider, useFigureState, variants } from 'aifn-render/state'
-import { Curve, Handle, Plot, Plots, Raster, Readout, useAxis } from 'aifn-render/viz'
-import { formatValue } from '@lab/views'
+} from 'omai-engine/kernels'
+import { choleskyJitter } from 'omai-engine/numerics/linalg'
+import { keyFromPath, normal } from 'omai-engine/random'
+import { matmul, tensor, toArray, toFlat, transpose } from 'omai-engine/tensor'
+import { cartesian, heatmap, lines } from 'omai-render/charts'
+import { extentOf, niceRange, padRange, type Figure } from 'omai-render/figure'
+import {
+  Choice,
+  DraggableLine,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  Select,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { slot, useHeldRange } from '@lab/kit/plot/data'
+import { formatValue } from '@lab/views/format'
 
-const ell = (initial: number) => slider(0.05, 3, initial, { label: 'lengthscale ℓ', step: 0.05 })
-const KERNELS = variants(
-  {
-    rbf: { label: 'RBF', params: { ell: ell(0.7) } },
-    matern12: { label: 'Matérn ½', params: { ell: ell(0.7) } },
-    matern32: { label: 'Matérn 3⁄2', params: { ell: ell(0.7) } },
-    matern52: { label: 'Matérn 5⁄2', params: { ell: ell(0.7) } },
-    rq: {
-      label: 'rational quadratic',
-      params: { ell: ell(0.7), alpha: slider(0.2, 4, 1.5, { label: 'shape α' }) },
-    },
-    periodic: {
-      label: 'periodic',
-      params: { ell: ell(0.7), period: slider(0.2, 4, 1.5, { label: 'period p' }) },
-    },
-    linear: { label: 'linear', params: {} },
-    cubic: { label: 'cubic', params: {} },
-  },
-  {
-    label: '1 · kernel',
-    choiceLabel: 'kernel',
-    initial: 'matern32',
-    shared: { variance: slider(0.1, 3, 1, { label: 'variance σ²' }) },
-  },
-)
+const KERNELS = {
+  rbf: { label: 'RBF', ell: true },
+  matern12: { label: 'Matérn ½', ell: true },
+  matern32: { label: 'Matérn 3⁄2', ell: true },
+  matern52: { label: 'Matérn 5⁄2', ell: true },
+  rq: { label: 'rational quadratic', ell: true },
+  periodic: { label: 'periodic', ell: true },
+  linear: { label: 'linear', ell: false },
+  cubic: { label: 'cubic', ell: false },
+} as const
+type KernelKey = keyof typeof KERNELS
+const KERNEL_OPTIONS = (Object.keys(KERNELS) as KernelKey[]).map((value) => ({ value, label: KERNELS[value].label }))
 
-type Chosen = { key: string; values: { variance: number; ell?: number; alpha?: number; period?: number } }
+type Chosen = { key: KernelKey; variance: number; ell: number; alpha: number; period: number }
 
+/** The chosen kernel with signal variance σ² (the linear kernel's bias is 0.1, the cubic's (σ² xx′ + 1)³). */
 function make(k: Chosen): Kernel {
-  const { variance } = k.values
-  const lengthscale = k.values.ell ?? 1
+  const { variance, ell: lengthScale } = k
   switch (k.key) {
     case 'rbf':
-      return rbf({ lengthscale, variance })
+      return scaleKernel(rbfKernel({ lengthScale }), variance)
     case 'matern12':
-      return matern(0.5, { lengthscale, variance })
+      return scaleKernel(maternKernel({ nu: 0.5, lengthScale }), variance)
     case 'matern32':
-      return matern(1.5, { lengthscale, variance })
+      return scaleKernel(maternKernel({ nu: 1.5, lengthScale }), variance)
     case 'matern52':
-      return matern(2.5, { lengthscale, variance })
+      return scaleKernel(maternKernel({ nu: 2.5, lengthScale }), variance)
     case 'rq':
-      return rationalQuadratic({ lengthscale, variance, alpha: k.values.alpha! })
+      return scaleKernel(rationalQuadraticKernel({ lengthScale, alpha: k.alpha }), variance)
     case 'periodic':
-      return periodic({ lengthscale, variance, period: k.values.period! })
+      return scaleKernel(periodicKernel({ lengthScale, period: k.period }), variance)
     case 'linear':
-      return linearKernel({ variance, bias: 0.1 })
+      return linearKernel({ variance, sigma0: Math.sqrt(0.1) })
     default:
-      return polynomial(3, { variance, bias: 1 })
+      return polynomialKernel({ degree: 3, gamma: variance, coef0: 1 })
   }
 }
 
-const GRID = linspace(-3, 3, 241)
-const GRID_X = toFlat(GRID)
-const GRAM_GRID = linspace(-3, 3, 41)
-const GRAM_AXIS = toFlat(GRAM_GRID)
+const GRID_X = Array.from({ length: 241 }, (_, i) => -3 + (6 * i) / 240)
+const GRID = tensor(GRID_X.map((v) => [v]))
+const GRAM_AXIS = Array.from({ length: 41 }, (_, i) => -3 + (6 * i) / 40)
+const GRAM_GRID = tensor(GRAM_AXIS.map((v) => [v]))
+/** Fixed standard normals for the draws, so they deform continuously as the kernel changes. */
+const MAX_DRAWS = 40
+const NORMALS = normal(keyFromPath(0, 'kernel-gallery'), [GRID_X.length, MAX_DRAWS])
+const DRAW_COUNTS = [4, 12, 40] as const
+
+const fit = (values: readonly number[]) => niceRange(padRange(extentOf(values.filter(Number.isFinite)) ?? [0, 1], 0.04))
 
 /** One kernel at a time: its covariance with a reference point, the functions it draws, and its Gram matrix. */
 export function KernelGallery() {
-  const state = useFigureState({
-    kernel: KERNELS,
-    prior: row('2 · prior draws', { draws: choice([4, 12, 40], 4, { label: 'draws' }) }),
-    anchor: slider(-3, 3, 0, { onChart: true, label: 'x₀' }),
+  const t = useTokens()
+  const { values, set } = useParams({
+    kernel: 'matern32' as KernelKey,
+    ell: 0.7,
+    alpha: 1.5,
+    period: 1.5,
+    variance: 1,
+    draws: 4 as number,
+    anchor: 0,
   })
-  const chosen = state.kernel as unknown as Chosen
-  const kernel = useMemo(() => make(chosen), [state.kernel]) // eslint-disable-line react-hooks/exhaustive-deps -- chosen is state.kernel
-  const anchor = state.anchor
-  const count = state.prior.draws
-  const stationary = kernel.stationary
-  const covRow = useMemo(() => toFlat(gram(kernel, GRID, tensor([anchor]))), [kernel, anchor])
-  const draws = useMemo(() => samplePrior(stream('kernel-gallery'), kernel, GRID, count), [kernel, count])
-  const drawRows = useMemo(() => toRows(draws.draws), [draws])
-  const K = useMemo(() => toRows(gram(kernel, GRAM_GRID)), [kernel])
-  const x = useAxis({ label: 'x', range: [-3, 3] })
-  const kAxis = useAxis({ label: 'k(x, x₀)', hold: 'union', key: state.kernel.key })
-  const fAxis = useAxis({ label: 'f(x)', hold: 'union', key: state.kernel.key })
-  const gx = useAxis({ label: 'xⱼ' })
-  const gy = useAxis({ label: 'xᵢ', equal: gx })
+  const { anchor, draws: count } = values
+  const kernel = useMemo(
+    () =>
+      make({
+        key: values.kernel,
+        variance: values.variance,
+        ell: values.ell,
+        alpha: values.alpha,
+        period: values.period,
+      }),
+    [values.kernel, values.variance, values.ell, values.alpha, values.period],
+  )
+  const covRow = useMemo(() => toFlat(crossGram(kernel, GRID, tensor([[anchor]]))), [kernel, anchor])
+  const kAtAnchor = useMemo(() => toFlat(gram(kernel, tensor([[anchor]])))[0] ?? Number.NaN, [kernel, anchor])
+  // Prior draws L z, with K + jitter I = L Lᵀ and z the fixed normals.
+  const prior = useMemo(() => {
+    const { l, jitter } = choleskyJitter(gram(kernel, GRID))
+    return { draws: toArray(transpose(matmul(l, NORMALS))) as number[][], jitter }
+  }, [kernel])
+  const drawRows = useMemo(() => prior.draws.slice(0, count), [prior, count])
+  const K = useMemo(() => toArray(gram(kernel, GRAM_GRID)) as number[][], [kernel])
+  const kRange = useHeldRange(fit(covRow), values.kernel)
+  const fRange = useHeldRange(fit(drawRows.flat()), values.kernel)
   const many = count > 4
+  const buildCov = useCallback(
+    (fig: Figure) =>
+      cartesian([lines([{ name: `k(x, ${formatValue(anchor)})`, x: GRID_X, y: covRow, colour: t.tab0 }])], {
+        figure: fig,
+        x: { label: 'x', limits: [-3, 3] },
+        y: { label: 'k(x, x₀)', limits: kRange },
+      }),
+    [anchor, covRow, kRange, t],
+  )
+  const buildDraws = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines(
+            drawRows.map((y, i) =>
+              many
+                ? { x: GRID_X, y, colour: t.tab0, width: 1, opacity: 0.6 }
+                : { name: `draw ${i + 1}`, x: GRID_X, y, colour: slot(t, i) },
+            ),
+          ),
+        ],
+        { figure: fig, legend: !many, x: { label: 'x', limits: [-3, 3] }, y: { label: 'f(x)', limits: fRange } },
+      ),
+    [drawRows, many, fRange, t],
+  )
+  const gramLayer = useMemo(() => heatmap(K, { x: GRAM_AXIS, y: GRAM_AXIS, ramp: 'blues', label: 'k(xᵢ, xⱼ)' }), [K])
+  const buildGram = useCallback(
+    (fig: Figure) =>
+      cartesian([gramLayer], {
+        figure: fig,
+        aspect: 'equal',
+        x: { label: 'xⱼ', limits: [-3, 3] },
+        y: { label: 'xᵢ', limits: [-3, 3] },
+      }),
+    [gramLayer],
+  )
+  const spec = KERNELS[values.kernel]
   return (
     <>
-      <Figure
+      <FigureFrame
+        width="fill"
+        height="auto"
         title="Covariance with a point and the functions it implies"
-        defaultSize="L"
         purpose="A kernel k(x, x′) is the covariance of a Gaussian process: its shape against one input sets how rough and how far-reaching the prior's draws are."
-        state={state}
-        readouts={{
-          kernel: (
-            <>
-              <Readout label="stationary" value={String(stationary)} />
-              <Readout label="k(x₀, x₀)" value={formatValue(toFlat(gram(kernel, tensor([anchor])))[0])} />
-              <Readout label="jitter for the draws" value={formatValue(draws.jitter)} />
-            </>
-          ),
-        }}
+        controls={
+          <div className="flex w-full flex-col gap-3">
+            <div className="flex flex-wrap items-end gap-3">
+              <Select
+                label="1 · kernel"
+                value={values.kernel}
+                options={KERNEL_OPTIONS}
+                onChange={(kernel) => set({ kernel })}
+              />
+              <NumberField
+                label="variance σ²"
+                value={values.variance}
+                onChange={(v) => set({ variance: v })}
+                min={0.1}
+                max={3}
+                step={0.01}
+              />
+              {spec.ell && (
+                <NumberField
+                  label="lengthscale ℓ"
+                  value={values.ell}
+                  onChange={(v) => set({ ell: v })}
+                  min={0.05}
+                  max={3}
+                  step={0.05}
+                />
+              )}
+              {values.kernel === 'rq' && (
+                <NumberField
+                  label="shape α"
+                  value={values.alpha}
+                  onChange={(v) => set({ alpha: v })}
+                  min={0.2}
+                  max={4}
+                  step={0.01}
+                />
+              )}
+              {values.kernel === 'periodic' && (
+                <NumberField
+                  label="period p"
+                  value={values.period}
+                  onChange={(v) => set({ period: v })}
+                  min={0.2}
+                  max={4}
+                  step={0.01}
+                />
+              )}
+            </div>
+            <Choice
+              label="2 · prior draws"
+              value={count}
+              options={DRAW_COUNTS.map((n) => ({ value: n, label: String(n) }))}
+              onChange={(n) => set({ draws: n })}
+            />
+          </div>
+        }
+        readouts={[
+          { label: 'stationary', value: String(kernel.stationary) },
+          { label: 'k(x₀, x₀)', value: formatValue(kAtAnchor) },
+          { label: 'jitter for the draws', value: formatValue(prior.jitter) },
+        ]}
         caption="Drag the vertical line to move the reference point x₀. A stationary kernel's curve only slides with x₀; the linear and cubic kernels change shape. Matérn ½ draws are rough, the RBF's are infinitely smooth, and the periodic kernel repeats. The draws use fixed normals, so they deform continuously as ℓ changes."
       >
-        <Plots rows={2} heights={[1, 1.4]} hoverGroup>
-          <Plot x={x} y={kAxis}>
-            <Curve name={`k(x, ${formatValue(anchor)})`} x={GRID_X} y={covRow} slot={0} />
-            <Handle {...state.handle('anchor', { label: 'x₀' })} />
-          </Plot>
-          <Plot x={x} y={fAxis} legend={false}>
-            {drawRows.map((y, i) =>
-              many ? (
-                <Curve key={i} name="draws" x={GRID_X} y={y} slot={0} thin silent />
-              ) : (
-                <Curve key={i} name={`draw ${i + 1}`} x={GRID_X} y={y} slot={i} />
-              ),
-            )}
-          </Plot>
-        </Plots>
-      </Figure>
-      <Figure
+        <div className="flex flex-col gap-1">
+          <ResponsiveChart
+            aspect={720 / 200}
+            narrowAspect={1.8}
+            build={buildCov}
+            overlay={
+              <DraggableLine
+                axis="x"
+                value={anchor}
+                onChange={(v) => set({ anchor: v })}
+                min={-3}
+                max={3}
+                step={0.01}
+                label="x₀"
+              />
+            }
+          />
+          <ResponsiveChart aspect={720 / 280} narrowAspect={1.4} build={buildDraws} />
+        </div>
+      </FigureFrame>
+      <FigureFrame
+        width="fill"
+        height="auto"
         title="The Gram matrix"
         purpose="k(xᵢ, xⱼ) on 41 evenly spaced inputs: a band for a short lengthscale, near rank one for a long one."
         caption="The same kernel as above. Stationary kernels give Toeplitz matrices (constant along diagonals)."
       >
-        <Plot x={gx} y={gy}>
-          <Raster x={GRAM_AXIS} y={GRAM_AXIS} z={K} valueLabel="k(xᵢ, xⱼ)" />
-        </Plot>
-      </Figure>
+        <div className="mx-auto w-full max-w-lg">
+          <ResponsiveChart square build={buildGram} />
+        </div>
+      </FigureFrame>
     </>
   )
 }

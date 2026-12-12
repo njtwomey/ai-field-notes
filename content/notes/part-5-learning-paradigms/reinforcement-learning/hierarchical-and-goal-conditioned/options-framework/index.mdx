@@ -1,28 +1,199 @@
 ---
 title: 'Options framework'
 kind: concept
-summary: 'An option is a temporally extended action: an initiation set, an internal policy and a termination condition. An MDP with options is a semi-MDP, so Bellman equations and Q-learning carry over, discounted by option duration; intra-option learning updates all consistent options.'
+summary: 'An option is a temporally extended action: an initiation set, an internal policy and a termination condition. An MDP with options is a semi-MDP, so Bellman equations and Q-learning carry over with discounting by duration; intra-option learning updates every consistent option.'
 tags: [reinforcement-learning, hierarchical-rl, worked-example]
-aliases: ['options', 'semi-Markov decision process', 'SMDP', 'intra-option learning', 'option-critic']
+aliases: ['options', 'semi-Markov decision process', 'SMDP', 'intra-option learning', 'option-critic', 'temporally extended action', 'macro-action']
 requires: [markov-decision-process, q-learning]
-related: [hierarchical-reinforcement-learning]
-references: []
-status: stub
-updated: 2026-10-17
+partOf: [reinforcement-learning]
+related: [hierarchical-reinforcement-learning, goal-conditioned-reinforcement-learning, successor-representation, bellman-equations, exploration-in-reinforcement-learning]
+references: [sutton1999options, bradtke1994, bacon2017optioncritic, harb2018deliberation, machado2017laplacian, sutton2018]
+status: draft
+updated: 2026-12-05
 ---
 
+import { OptionsFourRooms } from './OptionsFourRooms'
+
 <Definition>
-To be written.
+An **option** $o = (\Ical_o, \pi_o, \beta_o)$ is a temporally extended action in a
+<Gloss name="mdp">Markov decision process</Gloss>. The **initiation set** $\Ical_o \subseteq \Scal$ lists the states
+where the option may start. The **intra-option policy** $\pi_o(a \mid s)$ chooses primitive actions while the option
+runs. The **termination condition** $\beta_o(s) \in [0, 1]$ is the probability that the option stops on entering $s$.
+An agent that chooses among options, each running until it terminates, faces a
+<Gloss name="smdp">semi-Markov decision process</Gloss>: a decision process whose transitions take a random number of
+steps <Cite id="sutton1999options" />.
 </Definition>
 
 ## Intuition
 
+A flat agent chooses one primitive action per time step. To walk from one room to another it must string together
+dozens of correct choices, and while it explores it strings together dozens of random ones. An option packages a useful
+sequence as a single choice: "go to the doorway", "pick up the cup", "repeat the last action four times". The agent then
+plans and learns over a few large steps instead of many small ones.
+
+Options keep the MDP and add structure to the agent. The environment still moves one step at a time and pays a reward
+per step. The options framework changes what the agent chooses between and how far back a single update reaches. A
+primitive action $a$ is itself an option that may start anywhere, takes $a$, and terminates after one step
+($\beta \equiv 1$). A set of options that includes the primitive actions can therefore always act as finely as a flat
+agent, and its best policy is at least as good as the best flat policy.
+
+Options help in three ways. Exploration with options moves the agent further per choice, so a random policy over options
+covers distant states that a <NoteLink to="random-walk">random walk</NoteLink> over primitive actions rarely reaches.
+Credit travels faster, because one update links a state to the value reached many steps later. Options learnt in one
+task, such as "go to the north doorway", carry over to any task in the same environment whose reward differs. The cost
+is commitment: while an option runs, the agent cannot react to what it sees, unless it is allowed to interrupt.
+
 ## Options and semi-MDPs
+
+Suppose option $o$ starts in state $S_t = s$ and terminates after $k$ steps in $S_{t+k} = s'$. Its **discounted reward**
+is the return it collected on the way,
+
+$$
+R^o = R_{t+1} + \gamma R_{t+2} + \dots + \gamma^{k-1}R_{t+k},
+$$
+
+where $\gamma \in [0, 1)$ is the discount per primitive step. The duration $k \ge 1$ is random. Two quantities describe
+the option completely for planning purposes: its expected reward and its **discounted transition model**,
+
+$$
+r(s, o) = \expect\brack{R^o \mid S_t = s,\ o}, \qquad
+p(s' \mid s, o) = \sum_{k=1}^{\infty}\gamma^k \Pr(S_{t+k} = s',\ \text{duration } k \mid S_t = s,\ o).
+$$
+
+The model $p(\cdot \mid s, o)$ folds the discount into the transition probabilities: its entries sum to
+$\expect[\gamma^k] < 1$, not to 1. A long option is discounted more than a short one that reaches the same state.
+
+The value of acting by options follows from splitting the return at the option's termination. Write $G_t$ for the
+return from time $t$. Then $G_t = R^o + \gamma^k G_{t+k}$. Each option's policy and termination depend only on the
+current state, so the process after termination depends on the past only through $S_{t+k}$. Taking expectations, the
+**option values** of the optimal policy over options $\Ocal$ satisfy the **SMDP Bellman optimality equation**
+
+$$
+q_{\Ocal}^*(s, o) = r(s, o) + \sum_{s'}p(s' \mid s, o)\max_{o' \in \Ocal_{s'}}q_{\Ocal}^*(s', o'),
+$$
+
+where $\Ocal_{s'}$ is the set of options whose initiation set contains $s'$. The equation has the form of the ordinary
+<NoteLink to="bellman-equations">Bellman optimality equation</NoteLink>, with $\gamma\,p(s' \mid s, a)$ replaced by the
+discounted model $p(s' \mid s, o)$. Its operator is a contraction with modulus
+$\max_{s, o}\expect[\gamma^k] \le \gamma$, so <NoteLink to="value-iteration">value iteration</NoteLink> over options
+converges, and planning with options is planning in a smaller decision process whose steps are long
+<Cite id="sutton1999options" />.
+
+The process over option choices is a semi-MDP rather than an MDP because time between decisions varies. The underlying
+process, one primitive step at a time, is still an MDP. This double view is what makes **intra-option** methods
+possible: every primitive step is a transition of the MDP that several options may have produced.
 
 ## Learning with options
 
+**SMDP Q-learning** treats each completed option as one transition <Cite id="bradtke1994" />. When option $o$,
+started in $s$, terminates in $s'$ after $k$ steps with discounted reward $R^o$,
+
+$$
+Q(s, o) \leftarrow Q(s, o) + \alpha\brack{R^o + \gamma^k\max_{o' \in \Ocal_{s'}}Q(s', o') - Q(s, o)},
+$$
+
+with step size $\alpha \in (0, 1]$. This is <NoteLink to="q-learning">Q-learning</NoteLink> with the discount
+$\gamma^k$ of the option's actual duration. It converges to $q_{\Ocal}^*$ under the usual step-size and exploration
+conditions. It learns only about the option that ran, and only when it ends.
+
+**Intra-option Q-learning** learns from every primitive step <Cite id="sutton1999options" />. After the agent takes
+$A_t$ in $S_t$ and lands in $S_{t+1}$ with reward $R_{t+1}$, every Markov option $o$ whose policy could have taken
+$A_t$ in $S_t$ is updated, whichever option is running:
+
+$$
+Q(S_t, o) \leftarrow Q(S_t, o) + \alpha\brack{R_{t+1} + \gamma\,U(S_{t+1}, o) - Q(S_t, o)},
+$$
+
+$$
+U(s', o) = (1 - \beta_o(s'))\,Q(s', o) + \beta_o(s')\max_{o'}Q(s', o').
+$$
+
+The value $U(s', o)$ of arriving in $s'$ while executing $o$ continues with $o$ if it does not terminate and switches to
+the best option if it does. For a deterministic option the update applies when $\pi_o(S_t) = A_t$; for a stochastic one
+it is weighted by $\pi_o(A_t \mid S_t)$ or corrected by <NoteLink to="importance-sampling">importance
+sampling</NoteLink>. Intra-option learning is off-policy with respect to options: it learns about every consistent
+option from experience gathered under any of them.
+
+**Interrupting options.** Let $\mu$ be a policy over options with option values $Q^\mu(s, o)$ and state values
+$V^\mu(s)$. An agent following $\mu$ can re-evaluate at every step and switch whenever continuing the running option is
+worth less than choosing afresh, $Q^\mu(s, o) < V^\mu(s)$. Sutton, Precup and Singh prove that the interrupted policy
+is at least as good as $\mu$ in every state <Cite id="sutton1999options" />.
+
+**Learning the options themselves.** The hallway options below are designed by hand. The **option-critic** architecture
+learns $\pi_o$ and $\beta_o$ by gradient ascent from reward alone <Cite id="bacon2017optioncritic" />. Its two gradient
+theorems mirror the <NoteLink to="policy-gradient-theorem">policy gradient theorem</NoteLink>. The intra-option policy
+moves along $\nabla\log\pi_o(a \mid s)\,Q_U(s, o, a)$, where $Q_U$ is the value of taking $a$ inside $o$. The
+termination moves along $-\nabla\beta_o(s')\,A(s', o)$, where $A(s', o) = Q(s', o) - \max_{o'}Q(s', o')$ is the
+advantage of continuing: an option learns to stop where another option is better. Learnt options tend to shrink to one
+step, because nothing in the objective rewards length. A **deliberation cost** $\xi > 0$ charged at every termination
+fixes this by adding $\xi$ to the advantage of continuing <Cite id="harb2018deliberation" />. Other methods discover
+options from the structure of the state space. **Eigenoptions** are built from the eigenvectors of the graph Laplacian
+of the state-transition graph: each option takes the increase of one eigenvector as its
+<NoteLink to="count-based-exploration-and-intrinsic-motivation">intrinsic reward</NoteLink> and terminates where no move
+increases it further <Cite id="machado2017laplacian" />.
+
 ## Worked example
+
+A corridor has states $0, 1, 2, 3, 4$. Entering state 4 pays 1 and ends the episode; every other step pays 0. The
+discount is $\gamma = 0.9$ and the step size $\alpha = 0.5$. The option "run right" may start in states 0 to 3, always
+moves right, and terminates only in state 4. All values start at 0.
+
+**SMDP Q-learning.** The agent starts the option in state 1. It runs for $k = 3$ steps with rewards $0, 0, 1$.
+
+1. The discounted reward is $R^o = 0 + 0.9 \cdot 0 + 0.9^2 \cdot 1 = 0.81$.
+2. State 4 is terminal, so the bootstrap term $\gamma^3\max_{o'}Q(4, o')$ is 0.
+3. The update gives $Q(1, \text{run right}) = 0 + 0.5\,(0.81 - 0) = 0.405$.
+
+One update has carried the reward three steps back to state 1. Q-learning over primitive actions, after the same three
+steps, changes only $Q(3, \text{right}) = 0.5 \cdot 1 = 0.5$; states 1 and 2 learn nothing until later episodes pass
+through them again.
+
+**Intra-option Q-learning on the same steps.** Each step is consistent with "run right", so each updates it. The option
+never terminates in states 2 and 3, so $U(s', \text{run right}) = Q(s', \text{run right})$ there.
+
+1. Step $1 \to 2$: target $0 + 0.9 \cdot Q(2, \text{run right}) = 0$, so $Q(1, \text{run right})$ stays 0.
+2. Step $2 \to 3$: target $0 + 0.9 \cdot 0 = 0$, so $Q(2, \text{run right})$ stays 0.
+3. Step $3 \to 4$: target $1$ (terminal), so $Q(3, \text{run right}) = 0.5$.
+
+Intra-option learning backs up one step at a time, like Q-learning, but it updates every option consistent with each
+step. In the four-rooms domain below, one step inside a room is consistent with the primitive action and with up to two
+hallway options, so each experience teaches three values.
+
+**Four rooms.** The domain of Sutton, Precup and Singh has 104 cells in four rooms joined by four hallway cells. A move
+succeeds with probability 2/3 and otherwise goes in one of the other three directions. There are eight hallway options,
+two per room. Each may start anywhere in its room and drives to one of the room's two hallways by the policy that
+reaches it soonest <Cite id="sutton1999options" />.
+
+<OptionsFourRooms />
+
+With the goal on the east hallway, the agents with options reach it in about 30 steps per episode from their first
+episodes. Q-learning over primitive actions averages over 300 steps in its first 10 episodes and about 50 by episode
+40. At the default settings SMDP Q-learning makes about six primitive steps per option choice and intra-option learning
+about two. Intra-option learning updates the primitive options from every step, so it learns their values sooner and
+picks them more often. Dragging the goal into the middle of a room changes the
+picture. The hallway options now carry the agent past the goal, and the agent must learn to use primitive actions near
+it. SMDP Q-learning, which commits to every option it starts, then learns more slowly than flat Q-learning.
+Intra-option learning recovers, because every primitive step also updates the primitive options.
 
 ## Assumptions
 
+- **Markov options.** The intra-option update and the SMDP Bellman equation assume that $\pi_o$ and $\beta_o$ depend
+  on the current state only. Options whose termination depends on time or history ("stop after 10 steps") are
+  semi-Markov. SMDP Q-learning still applies to them; intra-option updates do not, unless the time count is added to
+  the state.
+- **Primitive actions included, or the options suffice.** Without the primitive actions, the best policy over options
+  can be worse than the best flat policy. The four-rooms hallway options alone cannot stop at a goal inside a room.
+- **Known duration and discount.** The SMDP update needs the duration $k$ to discount the bootstrap term by
+  $\gamma^k$. Using $\gamma$ instead overvalues long options.
+
 ## Pitfalls
+
+- **Options that do not fit the task.** Options encode prior knowledge. When it is wrong, as with hallway options and a
+  goal inside a room, an agent that commits to them explores worse than a flat agent.
+- **Degenerate learnt options.** Option-critic without a deliberation cost tends to learn options that last one step, or
+  one option that does everything. Report option lengths alongside returns.
+- **Comparing curves in the wrong unit.** An option choice is not a step. Compare learning curves against environment
+  steps or episodes, not against decisions.
+- **Frame skipping is an option.** Repeating each action for four frames, as in the Atari
+  <NoteLink to="deep-q-network">deep Q-network</NoteLink>, is a fixed-duration option. The same commitment cost applies:
+  the agent cannot react within the four frames.

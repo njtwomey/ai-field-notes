@@ -1,26 +1,203 @@
 ---
 title: 'Posterior collapse'
 kind: concept
-summary: 'In posterior collapse a VAE''s approximate posterior equals the prior in some or all latent dimensions, so their KL term is zero and the decoder ignores them. Powerful autoregressive decoders cause it; KL annealing, free bits and weaker decoders counter it.'
-tags: [autoencoders, variational-inference, generative-models]
+summary: 'In posterior collapse a VAE''s approximate posterior equals the prior in some or all latent dimensions, so their KL term is zero and the decoder ignores them. Noisy or autoregressive decoders cause it; KL annealing, free bits and weaker decoders counter it.'
+tags: [autoencoders, variational-inference, generative-models, worked-example]
 aliases: ['KL vanishing', 'KL annealing', 'free bits', 'inactive latent units']
 requires: [variational-autoencoder]
-related: [beta-variational-autoencoder, hierarchical-variational-autoencoders]
-references: []
-status: stub
-updated: 2026-10-17
+related: [beta-variational-autoencoder, hierarchical-variational-autoencoders, probabilistic-principal-component-analysis, rate-distortion-theory, importance-weighted-autoencoder]
+references: [bowman2016, kingma2016iaf, chen2017vlae, lucas2019linearvae, he2019lagging, razavi2019delta, fu2019cyclical, alemi2018, burda2016iwae, vahdat2020nvae, rombach2022]
+status: draft
+updated: 2026-12-05
 ---
 
+import { CollapseThreshold } from './CollapseThreshold'
+import { CollapseTraining } from './CollapseTraining'
+
 <Definition>
-To be written.
+**Posterior collapse** is the state of a <NoteLink to="variational-autoencoder">variational autoencoder</NoteLink> in
+which the approximate posterior of one or more latent dimensions equals the prior for every input:
+$q_{\phivec}(z_j \mid \xvec) = p(z_j)$ for all $\xvec$. A collapsed dimension has zero <Gloss name="kl" /> term, carries
+no information about $\xvec$, and the decoder ignores it. In full collapse every dimension is collapsed, and the VAE
+models $p(\xvec)$ with its decoder alone. Collapsed dimensions are also called inactive units, and full collapse in text
+models is called KL vanishing.
 </Definition>
 
 ## Intuition
 
+The <Gloss name="elbo" /> of a VAE charges for information. Its regulariser, the KL divergence from
+$q_{\phivec}(\zvec \mid \xvec)$ to the prior $p(\zvec)$, averaged over the data, is at least the
+<NoteLink to="mutual-information">mutual information</NoteLink> between $\xvec$ and $\zvec$ under the encoder
+<Cite id="alemi2018" />. Every nat that a latent dimension carries about the input therefore costs at least a nat of KL.
+The reconstruction term pays back only what that information improves in the decoder's log-likelihood. A dimension whose
+information is worth less than its price is switched off: its encoder outputs the prior, its KL drops to zero, and the
+decoder learns to ignore its value.
+
+Three situations make information worthless or unaffordable.
+
+- **The data have fewer directions than the latent.** A 2-dimensional data set needs at most two latent dimensions. The
+  others cost KL and buy nothing, so the optimum collapses them. This partial collapse is harmless and expected.
+- **A noisy decoder.** A decoder with a large output variance $\sigma^2$ charges little for reconstruction errors, so it
+  explains small variations of the data as noise and needs no latent for them. The threshold is derived below.
+- **An expressive decoder.** An autoregressive decoder such as an <NoteLink to="neural-language-model">LSTM language
+  model</NoteLink> or a <NoteLink to="autoregressive-generative-models">PixelCNN</NoteLink> can model $p(\xvec)$ alone,
+  one element at a time. It gains little from a latent and the ELBO prefers to ignore it. Bowman et al. met this in
+  sentence VAEs, where the KL term fell to zero early in training <Cite id="bowman2016" />. Chen et al. explained it as
+  the decoder taking every piece of information it can model locally, leaving the latent nothing to carry
+  <Cite id="chen2017vlae" />.
+
+Optimisation adds a fourth cause. Early in training the encoder's posterior is poor, so the latent it sends is close to
+noise and the decoder learns to ignore it. The KL term then pulls the encoder to the prior, and once there, the encoder
+gets almost no gradient that would make it informative again. He et al. called this the lagging inference network
+<Cite id="he2019lagging" />.
+
 ## Details
+
+### Which dimensions collapse at the optimum
+
+A linear model shows exactly where the threshold lies. Let the data $\xvec \in \reals^d$ have covariance eigenvalues
+$\lambda_1 \ge \cdots \ge \lambda_d$, the variances along the principal axes. Take a linear Gaussian decoder with a
+fixed noise variance $\sigma^2$, $p(\xvec \mid \zvec) = \Gauss(\Wmat\zvec + \bvec, \sigma^2\Imat)$, a standard Gaussian
+prior, and weight the KL term by $\beta$, which is 1 for the ELBO and other values for the
+<NoteLink to="beta-variational-autoencoder">β-VAE</NoteLink>. At the optimum each latent dimension $j$ codes one
+principal axis, and the objective splits into one term per axis.
+
+Suppose dimension $j$ carries $I_j$ nats about the projection of $\xvec$ on axis $j$, a variable with variance
+$\lambda_j$. The smallest expected squared error a decoder can leave along that axis is $\lambda_j e^{-2 I_j}$
+(derivation below), the <NoteLink to="rate-distortion-theory">rate-distortion function</NoteLink> of a Gaussian source.
+The reconstruction term of a Gaussian decoder is the squared error divided by $2\sigma^2$, so dimension $j$ contributes
+
+$$
+\Lcal_j(I_j) = -\frac{\lambda_j e^{-2 I_j}}{2\sigma^2} - \beta I_j
+$$
+
+to the objective, up to a constant. Its derivative is $\lambda_j e^{-2 I_j} / \sigma^2 - \beta$, which decreases in
+$I_j$. At $I_j = 0$ it equals $\lambda_j / \sigma^2 - \beta$. If $\lambda_j \le \beta\sigma^2$ the derivative is never
+positive, and the best rate is $I_j = 0$. Otherwise setting it to zero gives
+
+$$
+I_j^\star = \max\paren{0,\; \tfrac12 \log \frac{\lambda_j}{\beta\sigma^2}}.
+$$
+
+A dimension collapses exactly when the data variance along its axis does not exceed $\beta\sigma^2$. Every active
+dimension leaves the same error $\lambda_j e^{-2 I_j^\star} = \beta\sigma^2$, and every collapsed one leaves its whole
+variance $\lambda_j$. This is reverse water-filling with the water level $\beta\sigma^2$. Lucas et al. showed that the
+linear VAE with $\beta = 1$ reaches the solution of
+<NoteLink to="probabilistic-principal-component-analysis">probabilistic PCA</NoteLink>, whose maximum-likelihood fit has
+zero weight on every axis with $\lambda_j \le \sigma^2$ <Cite id="lucas2019linearvae" />. Posterior collapse is then a
+property of the likelihood itself and not a failure of the bound. A learned $\sigma^2$ that grows during training raises
+the level and collapses more dimensions.
+
+<Derivation title="The error left by a Gaussian channel of I nats">
+Let $s$ be the projection of the centred input on one principal axis, with variance $\lambda$. Take an encoder
+$q(z \mid s) = \Gauss(a s, v)$ and the prior $\Gauss(0, 1)$. The encoder's codes have total variance $a^2\lambda + v$
+over the data; for a fixed amount of information the KL term is smallest when this total matches the prior's variance,
+$a^2\lambda + v = 1$. The expected KL is
+then
+
+$$
+\expect_s\brack{\KL\paren{\Gauss(as, v) \,\|\, \Gauss(0, 1)}} = \tfrac12\paren{a^2\lambda + v - 1 - \log v}
+= -\tfrac12 \log v,
+$$
+
+so $v = e^{-2I}$ for a rate of $I$ nats. The best linear reconstruction $\hat{s} = w z$ has
+$w = \operatorname{Cov}(s, z) / \operatorname{Var}(z) = a\lambda$, and its expected squared error is
+
+$$
+\expect\brack{(s - a\lambda z)^2} = \lambda - a^2\lambda^2 = \lambda\paren{1 - a^2\lambda}
+= \lambda v = \lambda e^{-2I}.
+$$
+</Derivation>
+
+<CollapseThreshold />
+
+### Remedies
+
+Each remedy changes either the objective or the training path.
+
+- **KL annealing.** The KL weight rises from 0 to 1 over the first training steps <Cite id="bowman2016" />. While the
+  weight is small, information is cheap, the decoder learns to use the latent, and the encoder becomes informative
+  before the full price applies. The optimum at weight 1 is unchanged, so annealing helps only when collapse is an
+  optimisation failure. Cyclical annealing repeats the ramp several times during training <Cite id="fu2019cyclical" />.
+- **Free bits.** The KL of each latent dimension $j$, averaged over a minibatch, is replaced by $\max(\tau, \KL_j)$
+  <Cite id="kingma2016iaf" />. Below $\tau$ nats the KL is free, so the reconstruction term alone pushes the rate up to
+  $\tau$. In the linear model the optimum becomes $I_j = \max(\tau, I_j^\star)$. The objective is still a lower bound on
+  $\log p(\xvec)$, a looser one, because $\max(\tau, \KL_j) \ge \KL_j$.
+- **A KL floor by construction.** A δ-VAE chooses the families of the posterior and the prior so that their KL
+  divergence can never fall below a fixed $\delta > 0$ <Cite id="razavi2019delta" />.
+- **A weaker decoder.** Limiting what the decoder can model alone forces the latent to carry the rest. The variational
+  lossy autoencoder restricts an autoregressive decoder to a small local context,
+  so global structure has to pass through the latent <Cite id="chen2017vlae" />.
+- **A better-trained encoder.** He et al. update the encoder several times per decoder update early in training, until
+  the mutual information between $\xvec$ and $\zvec$ stops rising, then train both normally <Cite id="he2019lagging" />.
+- **A smaller β.** Any $\beta < 1$ lowers the water level $\beta\sigma^2$ and keeps more dimensions active, at the cost
+  of a looser match to the prior.
+
+<CollapseTraining />
+
+### Diagnosing collapse
+
+The KL term of each latent dimension, averaged over the data, shows collapse directly: a collapsed dimension has a KL
+near zero. Burda et al. counted a dimension as active when its encoder mean varies across inputs,
+$\operatorname{Var}_{\xvec}\brack{\expect_{q}[z_j \mid \xvec]} > 0.01$ <Cite id="burda2016iwae" />. A third test decodes
+the same input from several latent draws, or from a latent swapped between inputs: a decoder that ignores the latent
+produces the same distribution every time.
+
+### Practice
+
+Collapse matters most in VAEs whose decoders are autoregressive: text, speech and other sequence VAEs. There, KL
+annealing (often cyclical), free bits and an encoder warm-up are standard. Image autoencoders that supply the latents of
+<Gloss name="ldm">latent diffusion models</Gloss> are trained with a KL weight far below 1 <Cite id="rombach2022" />, so
+their latents are used fully and collapse is not a concern. In
+<NoteLink to="hierarchical-variational-autoencoders">hierarchical VAEs</NoteLink> collapse of the upper layers is the
+main obstacle to depth, and their training recipes include per-layer KL balancing for this reason
+<Cite id="vahdat2020nvae" />.
 
 ## Worked example
 
+Take data with four principal variances $\lambda = (4, 1, 0.25, 0.04)$, a 4-dimensional latent, a linear decoder with
+noise variance $\sigma^2 = 0.5$, and the ELBO, $\beta = 1$. The figure above opens on this model.
+
+1. **The water level** is $\beta\sigma^2 = 0.5$. Only $\lambda_1 = 4$ and $\lambda_2 = 1$ exceed it, so dimensions 3 and
+   4 collapse.
+2. **Rates.** $I_1 = \tfrac12\log(4 / 0.5) = \tfrac12 \log 8 = 1.040$ nats and $I_2 = \tfrac12 \log 2 = 0.347$ nats. The
+   total KL is $1.386$ nats per input.
+3. **Errors.** The active axes keep $4 e^{-2 \times 1.040} = 0.5$ and $1 \times e^{-2 \times 0.347} = 0.5$, the water
+   level. The collapsed axes keep $0.25$ and $0.04$. The total error is $1.29$, and the reconstruction term is
+   $1.29 / (2 \times 0.5) = 1.29$ nats.
+4. **Negative ELBO**, without the constant of the Gaussian density: $1.29 + 1.386 = 2.676$ nats.
+5. **Free bits with $\tau = 0.25$ nats.** Dimensions 3 and 4 now carry $0.25$ nats each. Their errors fall to
+   $0.25 e^{-0.5} = 0.152$ and $0.04 e^{-0.5} = 0.024$. The reconstruction term falls to $1.176$ nats and the KL rises
+   to $1.886$ nats, so the negative ELBO rises to $3.062$ nats. The model uses all four dimensions and fits the data
+   worse by the ELBO's measure: dimensions 3 and 4 spend $0.5$ nats of KL between them to save $0.114$ nats of
+   reconstruction.
+6. **KL annealing** leaves the optimum at weight 1 unchanged, so dimensions 3 and 4 collapse again by the end of
+   training. The training figure shows the same on a nonlinear VAE.
+7. **A smaller weight, $\beta = 0.25$.** The level drops to $0.125$, below $\lambda_3 = 0.25$, so dimension 3 becomes
+   active with $I_3 = \tfrac12 \log 2 = 0.347$ nats. Dimension 4 stays collapsed.
+
 ## Assumptions
 
+- **A collapsed dimension is not always a fault.** The analysis shows that dropping dimensions whose variance is below
+  the water level is what the likelihood asks for. Collapse is a fault only when the latent is meant to carry
+  information that the decoder could have used, such as the topic of a sentence.
+- **The linear analysis is exact only for linear Gaussian decoders.** Nonlinear decoders keep the qualitative rule, that
+  a dimension is used only when its information is worth more than its KL, but the threshold has no closed form.
+- **Diagonal posteriors and a standard prior.** The per-dimension view assumes the latent dimensions are separate. With
+  a standard Gaussian prior the labelling of the latent axes is arbitrary: training decides which axes carry
+  information, and only the number of active axes and their rates are meaningful.
+
 ## Pitfalls
+
+- **Reading a small total KL as collapse.** A KL of a few nats per input can carry all the information a data set needs.
+  The per-dimension KL and the active-unit count are the informative measures.
+- **Annealing a model that collapses at its optimum.** When the decoder noise or the data make collapse optimal,
+  annealing only delays it. Changing $\sigma^2$, $\beta$ or the decoder changes the optimum.
+- **Free bits that are too large.** A large $\tau$ forces every dimension to carry information whether or not the data
+  need it, and the forced information may be noise. Free bits also make the reported objective differ from the ELBO;
+  report the ELBO separately.
+- **Learned decoder variance.** Learning $\sigma^2$ jointly lets it grow to absorb what the latent does not explain,
+  which raises the water level and can collapse the latent further.
+- **Comparing models by the ELBO alone.** Two models with the same ELBO can have very different KL terms. The
+  <NoteLink to="importance-weighted-autoencoder">importance-weighted bound</NoteLink> estimates $\log p(\xvec)$ more
+  tightly and separates the quality of the model from that of the encoder.

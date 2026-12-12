@@ -1,97 +1,123 @@
-import { useMemo } from 'react'
-import {
-  Figure,
-  formatNumber,
-  Plot,
-  Readout,
-  seriesLayers,
-  type SeriesSpec,
-  slider,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
-import { linspace, toFlat } from 'aifn-compute/foundation/tensor'
+import { useCallback, useMemo } from 'react'
+import { grad } from 'omai-engine/autodiff'
+import { huber, logCosh, mae, mse, pinball } from 'omai-engine/losses'
+import { brentq } from 'omai-engine/numerics/roots'
+import { linspace, mul, sum, tensor, toFlat, type Value } from 'omai-engine/tensor'
+import { cartesian, type Curve, lines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
 
 const R = toFlat(linspace(-4, 4, 321))
 const DATA = [1, 2, 3, 6, 18]
+const NONE = { reduction: 'none' } as const
 
-const clip = (r: number, d: number) => Math.max(-d, Math.min(d, r))
-const huber = (r: number, d: number) => (Math.abs(r) <= d ? 0.5 * r * r : d * (Math.abs(r) - 0.5 * d))
-const pinball = (r: number, tau: number) => r * (tau - (r < 0 ? 1 : 0))
-const logCosh = (r: number) => Math.abs(r) + Math.log1p(Math.exp(-2 * Math.abs(r))) - Math.LN2
+/** A loss of the residual r = y − ŷ, elementwise: the engine's loss with prediction 0 and target r. */
+type Loss = (r: Value) => Value
+const zeroLike = (r: Value) => mul(r, 0)
 
-/** Root of a decreasing function of θ on [lo, hi] by bisection: the M-estimate solving Σψ(yᵢ − θ) = 0. */
-function solve(psiSum: (theta: number) => number, lo = -100, hi = 100) {
-  for (let i = 0; i < 100; i++) {
-    const mid = (lo + hi) / 2
-    if (psiSum(mid) > 0) lo = mid
-    else hi = mid
-  }
-  return (lo + hi) / 2
+/** The losses for a Huber threshold δ and a quantile level τ, in the order of their palette slots. */
+function family(delta: number, tau: number): { name: string; loss: Loss }[] {
+  return [
+    { name: 'squared ½r²', loss: (r) => mul(mse(zeroLike(r), r, NONE), 0.5) },
+    { name: 'absolute |r|', loss: (r) => mae(zeroLike(r), r, NONE) },
+    { name: 'Huber', loss: (r) => huber(zeroLike(r), r, { ...NONE, delta }) },
+    { name: 'log-cosh', loss: (r) => logCosh(zeroLike(r), r, NONE) },
+    { name: 'quantile (pinball)', loss: (r) => pinball(zeroLike(r), r, { ...NONE, tau }) },
+  ]
 }
+
+/** The influence function ψ(r) = dloss/dr at each residual, by differentiating the summed elementwise loss. */
+const influenceOf = (loss: Loss, residuals: readonly number[]) =>
+  toFlat(grad((r: Value) => sum(loss(r)))(tensor(residuals)))
+
+/** The M-estimate of a constant: the root θ of Σψ(yᵢ − θ) = 0, which decreases in θ. */
+const mEstimate = (loss: Loss) =>
+  brentq(
+    (theta) =>
+      influenceOf(
+        loss,
+        DATA.map((y) => y - theta),
+      ).reduce((a, b) => a + b, 0),
+    -100,
+    100,
+  ).root
 
 /** Regression losses as functions of the residual, and their derivatives (influence functions). */
 export function LossesAndInfluence() {
-  const state = useFigureState({
-    delta: slider(0.2, 3, 1, { step: 0.1, label: 'Huber threshold δ' }),
-    tau: slider(0.05, 0.95, 0.7, { step: 0.05, label: 'quantile level τ' }),
-  })
-
-  const [losses, influence] = useMemo((): [SeriesSpec[], SeriesSpec[]] => {
-    const d = state.delta
-    const t = state.tau
+  const t = useTokens()
+  const { values, set } = useParams({ delta: 1, tau: 0.7 })
+  const losses = useMemo(() => family(values.delta, values.tau), [values.delta, values.tau])
+  const [lossCurves, influenceCurves] = useMemo((): [Curve[], Curve[]] => {
+    const slots = [t.tab0, t.tab1, t.tab2, t.tab3, t.tab4]
     return [
-      [
-        { name: 'squared ½r²', type: 'line', x: R, y: R.map((r) => 0.5 * r * r), slot: 0 },
-        { name: 'absolute |r|', type: 'line', x: R, y: R.map(Math.abs), slot: 1 },
-        { name: 'Huber', type: 'line', x: R, y: R.map((r) => huber(r, d)), slot: 2 },
-        { name: 'log-cosh', type: 'line', x: R, y: R.map(logCosh), slot: 3 },
-        { name: 'quantile (pinball)', type: 'line', x: R, y: R.map((r) => pinball(r, t)), slot: 4 },
-      ],
-      [
-        { name: 'squared ½r²', type: 'line', x: R, y: R, slot: 0 },
-        { name: 'absolute |r|', type: 'line', x: R, y: R.map(Math.sign), slot: 1 },
-        { name: 'Huber', type: 'line', x: R, y: R.map((r) => clip(r, d)), slot: 2 },
-        { name: 'log-cosh', type: 'line', x: R, y: R.map(Math.tanh), slot: 3 },
-        { name: 'quantile (pinball)', type: 'line', x: R, y: R.map((r) => (r < 0 ? t - 1 : t)), slot: 4 },
-      ],
+      losses.map((l, i) => ({ name: l.name, x: R, y: toFlat(l.loss(tensor(R))), colour: slots[i], width: 2 })),
+      losses.map((l, i) => ({ name: l.name, x: R, y: influenceOf(l.loss, R), colour: slots[i], width: 2 })),
     ]
-  }, [state.delta, state.tau])
+  }, [losses, t])
 
   const sorted = [...DATA].sort((a, b) => a - b)
   const mean = DATA.reduce((a, b) => a + b, 0) / DATA.length
-  const huberFit = solve((th) => DATA.reduce((a, y) => a + clip(y - th, state.delta), 0))
-  const logCoshFit = solve((th) => DATA.reduce((a, y) => a + Math.tanh(y - th), 0))
-  const quantile = sorted[Math.max(0, Math.ceil(DATA.length * state.tau - 1e-9) - 1)]
+  const huberFit = useMemo(() => mEstimate(losses[2].loss), [losses])
+  const logCoshFit = useMemo(() => mEstimate(losses[3].loss), [losses])
+  const quantile = sorted[Math.max(0, Math.ceil(DATA.length * values.tau - 1e-9) - 1)]
 
-  const xAxis = useAxis({ label: 'residual r', range: [-4, 4] })
-  const yAxis = useAxis({ label: 'loss', range: [0, 4] })
-  const xAxis2 = useAxis({ label: 'residual r', range: [-4, 4] })
-  const yAxis2 = useAxis({ label: 'ψ(r) = dloss/dr', range: [-3, 3] })
+  const buildLosses = useCallback(
+    (fig: Figure) =>
+      cartesian([lines(lossCurves)], {
+        figure: fig,
+        x: { label: 'residual r', limits: [-4, 4] },
+        y: { label: 'loss', limits: [0, 4] },
+      }),
+    [lossCurves],
+  )
+  const buildInfluence = useCallback(
+    (fig: Figure) =>
+      cartesian([lines(influenceCurves)], {
+        figure: fig,
+        x: { label: 'residual r', limits: [-4, 4] },
+        y: { label: 'ψ(r) = dloss/dr', limits: [-3, 3] },
+      }),
+    [influenceCurves],
+  )
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Regression losses and their influence functions"
-      state={state}
       caption="Left: each loss as a function of the residual r = y − ŷ. Right: its derivative ψ(r), the pull that one residual exerts on the fit. The squared loss pulls in proportion to the residual, so one outlier can drag the fit anywhere. The absolute, Huber, log-cosh and quantile losses have bounded pull. The readout gives the constant that minimises each loss on the five values 1, 2, 3, 6, 18."
-
-      readouts={
+      controls={
         <>
-          <Readout label="squared → mean" value={formatNumber(mean)} />
-          <Readout label="absolute → median" value={formatNumber(sorted[2])} />
-          <Readout label="Huber" value={formatNumber(huberFit)} />
-          <Readout label="log-cosh" value={formatNumber(logCoshFit)} />
-          <Readout label="quantile τ" value={formatNumber(quantile)} />
+          <NumberField
+            label="Huber threshold δ"
+            value={values.delta}
+            onChange={(v) => set({ delta: v })}
+            min={0.2}
+            max={3}
+            step={0.1}
+          />
+          <NumberField
+            label="quantile level τ"
+            value={values.tau}
+            onChange={(v) => set({ tau: v })}
+            min={0.05}
+            max={0.95}
+            step={0.05}
+          />
         </>
       }
+      readouts={[
+        { label: 'squared → mean', value: formatNumber(mean) },
+        { label: 'absolute → median', value: formatNumber(sorted[2]) },
+        { label: 'Huber', value: formatNumber(huberFit) },
+        { label: 'log-cosh', value: formatNumber(logCoshFit) },
+        { label: 'quantile τ', value: formatNumber(quantile) },
+      ]}
     >
       <div className="grid gap-4 md:grid-cols-2">
-        <Plot x={xAxis} y={yAxis} height={320}>
-          {seriesLayers(losses)}
-        </Plot>
-        <Plot x={xAxis2} y={yAxis2} height={320}>
-          {seriesLayers(influence)}
-        </Plot>
+        <ResponsiveChart className="min-w-0" aspect={720 / 320} narrowAspect={350 / 320} build={buildLosses} />
+        <ResponsiveChart className="min-w-0" aspect={720 / 320} narrowAspect={350 / 320} build={buildInfluence} />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

@@ -1,24 +1,93 @@
 ---
 title: 'Reasoning and test-time compute'
 kind: overview
-summary: 'Reasoning before answering, paid for with inference compute: chain-of-thought, accuracy against samples and tokens, best-of-N and voting, process rewards and search over steps, self-refinement, and reasoning models trained by reinforcement learning.'
+summary: 'Language models that reason before answering, and the inference compute that pays for it: chain-of-thought, accuracy against samples, best-of-N and voting, process rewards and search over steps, self-revision, reasoning models trained by RL, and control of thinking length.'
 tags: [large-language-models, reasoning, overview]
-aliases: ['test-time compute', 'reasoning models']
+aliases: ['reasoning models', 'inference-time reasoning']
 requires: [autoregressive-transformer-language-model, prompting]
-related: [reinforcement-learning-with-verifiable-rewards, group-relative-policy-optimisation]
-references: []
-status: stub
-updated: 2026-10-17
+related: [reinforcement-learning-with-verifiable-rewards, group-relative-policy-optimisation, adapting-pretrained-language-models, language-model-agents, neural-scaling-laws]
+references: [wei2022b, snell2024testtime, openai2024learningtoreason, deepseek2025r1]
+status: draft
+updated: 2026-12-05
 ---
 
 <Definition>
-To be written.
+**Reasoning** in a <Gloss name="language-model">language model</Gloss> is the generation of intermediate steps, a chain
+of thought, before the final answer <Cite id="wei2022b" />. **Test-time compute** is the computation the model spends on
+one input at inference, counted in generated tokens or <Gloss name="flop">floating-point operations</Gloss>, with the
+weights held fixed. The topic covers the ways of spending more of it to answer better: writing longer chains, sampling
+many answers and choosing one, searching over partial solutions, and revising an answer, together with the training that
+makes a model reason at length.
 </Definition>
 
 ## What it is for
 
+A single pass of next-token prediction answers a multi-step problem in one go, and on arithmetic, competition maths,
+code and logic puzzles that often fails. Writing the steps out lets the model spend more computation on a hard problem
+than on an easy one. Spending compute at inference is a second axis of scaling beside model size and training data.
+Snell et al. found that, at matched inference compute, a well-allocated test-time budget let a small model beat one 14
+times larger on problems the small model could already sometimes solve <Cite id="snell2024testtime" />. Since OpenAI's
+o1 and DeepSeek-R1, reasoning models trained to think for thousands of tokens are the standard tool for maths,
+programming and scientific questions <Cite id="openai2024learningtoreason" /> <Cite id="deepseek2025r1" />.
+
 ## Main ideas
+
+**Intermediate steps are computation.** <NoteLink to="chain-of-thought">Chain-of-thought prompting</NoteLink> elicits a
+rationale before the answer, from worked examples or an instruction to think step by step. Each rationale is one path to
+an answer; sampling several and voting estimates the answer that most paths reach.
+
+**More samples raise coverage, and a selector turns coverage into accuracy.** With $N$ independent samples each correct
+with probability $p$, the chance that at least one is correct is $1 - (1 - p)^N$.
+<NoteLink to="test-time-compute-scaling">Test-time compute scaling</NoteLink> develops this and shows how the selector
+caps the gain: a vote converges to the most common answer, and an imperfect verifier converges to its own precision.
+<NoteLink to="best-of-n-and-majority-voting">Best-of-N and majority voting</NoteLink> compares the two selectors and the
+over-optimisation of a reward model as $N$ grows.
+
+**Scoring steps lets search prune early.** A <NoteLink to="process-reward-models">process reward model</NoteLink> scores
+each prefix of a reasoning trace, with labels from people or from rollouts that estimate how often a prefix still
+reaches a correct answer. <NoteLink to="search-over-reasoning-steps">Search over reasoning steps</NoteLink> uses such
+scores in step-level beam search, tree of thoughts and Monte Carlo tree search, so compute goes to promising partial
+solutions.
+
+**Revision helps only with new information.**
+<NoteLink to="self-refinement-and-self-correction">Self-refinement</NoteLink> asks the model to critique and rewrite its
+answer. Test results, a checker or a tool's output make revision fix errors; the model's own judgement alone spoils
+right answers about as often as it fixes wrong ones.
+
+**<Gloss name="rl">Reinforcement learning</Gloss> teaches long reasoning.**
+<NoteLink to="training-reasoning-models">Training reasoning models</NoteLink> covers reinforcement learning against
+answer checkers, the length growth it produces without any reward for length, the DeepSeek-R1 pipeline and distillation
+of the traces into smaller models. A trained reasoning model spends its test-time compute inside one long sample instead
+of across many short ones.
+
+**Length is a dial.** <NoteLink to="controlling-reasoning-length">Controlling reasoning length</NoteLink> covers budget
+forcing at inference, length penalties and length targets in training, and the overthinking on easy problems that a cap
+alone cannot remove.
 
 ## How the notes fit together
 
+Start with <NoteLink to="chain-of-thought">chain-of-thought prompting</NoteLink>, then read
+<NoteLink to="test-time-compute-scaling">test-time compute scaling</NoteLink>, which sets out the coverage and selection
+framework the other notes use. <NoteLink to="best-of-n-and-majority-voting">Best-of-N and majority voting</NoteLink>
+follows it directly. <NoteLink to="process-reward-models">Process reward models</NoteLink> come before
+<NoteLink to="search-over-reasoning-steps">search over reasoning steps</NoteLink>, which depends on them.
+<NoteLink to="self-refinement-and-self-correction">Self-refinement</NoteLink> stands on its own after the scaling note.
+<NoteLink to="training-reasoning-models">Training reasoning models</NoteLink> draws on the fine-tuning chapter, and
+<NoteLink to="controlling-reasoning-length">controlling reasoning length</NoteLink> comes last, because it builds on the
+trained model.
+
 ## Prerequisites and next steps
+
+The notes assume an <NoteLink to="autoregressive-transformer-language-model">autoregressive transformer language
+model</NoteLink>, <NoteLink to="decoding-strategies">decoding by sampling</NoteLink> and
+<NoteLink to="prompting">prompting</NoteLink>. The coverage arithmetic uses the
+<NoteLink to="binomial-distribution">binomial distribution</NoteLink>. Training reasoning models needs
+<NoteLink to="reward-models">reward models</NoteLink>,
+<NoteLink to="reinforcement-learning-with-verifiable-rewards">reinforcement learning with verifiable rewards</NoteLink>
+and <NoteLink to="group-relative-policy-optimisation">group relative policy optimisation</NoteLink> from
+<NoteLink to="adapting-pretrained-language-models">adapting pretrained language models</NoteLink>. Tree search over
+steps comes from <NoteLink to="monte-carlo-tree-search">Monte Carlo tree search</NoteLink> in reinforcement learning.
+The methods continue in <NoteLink to="language-model-agents">language model agents</NoteLink>, where reasoning
+interleaves with tool calls, in <NoteLink to="language-model-distillation">language-model distillation</NoteLink>, and
+in <NoteLink to="language-model-evaluation">language-model evaluation</NoteLink>, where pass@$k$ and its pitfalls are
+measured.

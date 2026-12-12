@@ -1,17 +1,10 @@
-import { useMemo, useState } from 'react'
-import { thetaSubsumes, targetLiterals, thetaSubsumptionTrace } from 'aifn-compute/logic/induction'
-import { parseProgram, termToString, type Term } from 'aifn-compute/logic/terms'
-import {
-  choice,
-  Diagram,
-  Figure,
-  Player,
-  Readout,
-  useFigureState,
-  type DiagramEdge,
-  type DiagramNode,
-  type DiagramSpec,
-} from 'aifn-render'
+import { useEffect, useMemo } from 'react'
+import { ilp, parseClause, type Term } from 'omai-engine/logic'
+import { FigureFrame, Player, Select, usePlayback, useParams } from 'omai-render/react'
+import { Diagram } from '@/components/diagram/Diagram'
+import type { DiagramEdge, DiagramNode, DiagramSpec } from '@/components/diagram/types'
+import { showTerm } from '../../_shared/prolog-text'
+import { thetaSubsumptionTrace } from '../_shared/generalisation'
 
 const PAIRS = [
   {
@@ -46,34 +39,29 @@ const PAIRS = [
   },
 ] as const
 
-const schema = {
-  pair: choice(
-    PAIRS.map(({ value, label }) => ({ value, label })),
-    'grandparent',
-    { label: 'clauses C and D' },
-  ),
-}
+type PairName = (typeof PAIRS)[number]['value']
 
-const clauseOf = (s: string) => {
-  const c = parseProgram(s).clauses[0]
-  return { head: c.head, body: c.body }
-}
-const show = (t: Term) => termToString(t)
+const show = (t: Term) => showTerm(t)
 
 /** The backtracking search for a substitution θ that maps every literal of C onto a literal of D. */
 export function SubsumptionSearch() {
-  const state = useFigureState(schema)
-  const pair = PAIRS.find((p) => p.value === state.pair) ?? PAIRS[0]
-  const [pos, setPos] = useState({ pair: pair.value as string, step: 0 })
+  const { values, set } = useParams({ pair: 'grandparent' as PairName })
+  const pair = PAIRS.find((p) => p.value === values.pair) ?? PAIRS[0]
 
   const run = useMemo(() => {
-    const c = clauseOf(pair.c)
-    const d = clauseOf(pair.d)
-    const steps = thetaSubsumptionTrace(c, d, { text: show })
-    return { c: [c.head, ...c.body], d: targetLiterals(c, d), steps, engine: thetaSubsumes(c, d) }
+    const c = parseClause(pair.c)
+    const d = parseClause(pair.d)
+    const steps = thetaSubsumptionTrace(c, d, show)
+    return { c: [c.head, ...c.body], d: [d.head, ...d.body], steps, engine: ilp.thetaSubsumes(c, d) !== null }
   }, [pair])
   const last = run.steps.length - 1
-  const t = pos.pair === pair.value ? Math.min(pos.step, last) : 0
+  const playback = usePlayback(run.steps.length, { fps: 60 })
+  const { pause, seek } = playback
+  useEffect(() => {
+    pause()
+    seek(0)
+  }, [pair, pause, seek])
+  const t = Math.min(playback.frame, last)
   const s = run.steps[t]
 
   const spec: DiagramSpec = useMemo(() => {
@@ -128,38 +116,41 @@ export function SubsumptionSearch() {
     return { unit: 40, nodes, edges }
   }, [run, s])
 
-  const theta = s.theta.length ? s.theta.map((b) => `${b.variable.name} ↦ ${show(b.value)}`).join(', ') : '∅'
+  const theta = s.theta.length ? s.theta.map(([name, value]) => `${name} ↦ ${show(value)}`).join(', ') : '∅'
   const verdict = run.steps[last].event === 'subsumes' ? 'C θ-subsumes D' : 'C does not θ-subsume D'
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
+      exportFormats={[]}
       title="Searching for a substitution"
-      state={state}
-      defaultSize="L"
-      hoverReadout={false}
+      playback={playback}
       controls={
-        <Player
-          label="step"
-          value={t}
-          onChange={(k) => setPos({ pair: pair.value, step: k })}
-          count={run.steps.length}
-          format={(k) => `${k} of ${last}`}
-        />
-      }
-      equation={<div className="text-left font-prose text-[15px] leading-snug">{s.note}</div>}
-      readouts={
         <>
-          <Readout label="θ so far" value={theta} />
-          <Readout label="literals mapped" value={`${s.assignment.length} of ${run.c.length}`} />
-          <Readout
-            label="result"
-            value={`${verdict} (${last} steps; engine agrees: ${run.engine === (run.steps[last].event === 'subsumes') ? 'yes' : 'no'})`}
+          <Select
+            label="clauses C and D"
+            value={values.pair}
+            options={PAIRS.map(({ value, label }) => ({ value, label }))}
+            onChange={(v) => set({ pair: v })}
           />
+          <div className="w-full">
+            <Player controller={playback} stamp={(k) => `step ${Math.min(k, last)} of ${last}`} />
+          </div>
         </>
       }
+      readouts={[
+        { label: 'θ so far', value: theta },
+        { label: 'literals mapped', value: `${s.assignment.length} of ${run.c.length}` },
+        {
+          label: 'result',
+          value: `${verdict} (${last} steps; engine agrees: ${run.engine === (run.steps[last].event === 'subsumes') ? 'yes' : 'no'})`,
+        },
+      ]}
       caption="C is on the left and D on the right, heads first. Pick a pair and step through the search. Each step tries to map the current literal of C (outlined) onto the next literal of D with the same predicate, binding C's variables by one-way matching; D's variables are renamed apart and act as constants. A solid arrow is a literal already mapped; a dashed arrow is the attempt of this step. When a literal of C has no target left, the search undoes the previous choice and tries that literal's next target."
     >
+      <div className="mb-3 text-left font-prose text-[15px] leading-snug">{s.note}</div>
       <Diagram spec={spec} ariaLabel="Literals of C mapped onto literals of D by the substitution found so far" />
-    </Figure>
+    </FigureFrame>
   )
 }

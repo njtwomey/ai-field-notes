@@ -1,28 +1,29 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { cartesian, lines, points, type PointSet } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  Button,
-  choice,
-  Figure,
-  float,
-  formatNumber,
-  Handle,
-  int,
+  Backdrop,
+  DraggablePoints,
+  FigureFrame,
+  NumberField,
   Player,
-  Plot,
-  Points,
-  Readout,
-  Segments,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
-import { child, normals, stream, uniform } from 'aifn-compute/foundation/random'
-import { toFlat } from 'aifn-compute/foundation/tensor'
+  ResponsiveChart,
+  Select,
+  useOverlay,
+  useParams,
+  usePlayback,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { Button } from '@/components/ui/button'
+import { Generator, keyFromPath } from 'omai-engine/random'
+import { toFlat } from 'omai-engine/tensor'
 import {
-  constrainedKMeansSteps,
+  type ConstraintPair,
+  constrainedKMeansTrace,
   constraintClosure,
   relevantComponentMetric,
-  type ConstraintPair,
-} from 'aifn-methods/unsupervised/clustering'
+} from '../_shared/constrained-clustering'
 
 const PER_BAR = 60
 const LENGTH_SD = 2.5
@@ -32,11 +33,23 @@ const MAX_STEPS = 60
 const X_RANGE: [number, number] = [-8, 8]
 const Y_RANGE: [number, number] = [-2.5, 4]
 
+type Method = 'kmeans' | 'cop' | 'pck' | 'rca'
+const METHODS: { value: Method; label: string }[] = [
+  { value: 'kmeans', label: 'k-means (constraints ignored)' },
+  { value: 'cop', label: 'COP-k-means (hard constraints)' },
+  { value: 'pck', label: 'PCK-means (penalised constraints)' },
+  { value: 'rca', label: 'learned metric (RCA), then k-means' },
+]
+type Click = 'must' | 'cannot'
+const CLICKS: { value: Click; label: string }[] = [
+  { value: 'must', label: 'must-link' },
+  { value: 'cannot', label: 'cannot-link' },
+]
+
 /** Two long parallel bars: the classes. k-means with k = 2 prefers to cut them across. */
 function bars(seed: number) {
-  const s = stream(seed)
-  const zx = toFlat(normals(child(s, 'along'), 2 * PER_BAR))
-  const zy = toFlat(normals(child(s, 'across'), 2 * PER_BAR))
+  const zx = toFlat(new Generator(keyFromPath(0, seed, 'along')).normal([2 * PER_BAR]))
+  const zy = toFlat(new Generator(keyFromPath(0, seed, 'across')).normal([2 * PER_BAR]))
   const x = zx.map((v, i) => [LENGTH_SD * v, (i < PER_BAR ? 0 : GAP) + WIDTH_SD * zy[i]])
   const y = x.map((_, i) => (i < PER_BAR ? 0 : 1))
   return { x, y }
@@ -44,7 +57,7 @@ function bars(seed: number) {
 
 /** `count` random pairs, each a must-link when its two points share a bar and a cannot-link otherwise. */
 function randomConstraints(seed: number, y: number[], count: number) {
-  const u = toFlat(uniform(child(stream(seed), 'pairs'), 0, 1, { shape: [Math.max(1, 2 * count)] }))
+  const u = toFlat(new Generator(keyFromPath(0, seed, 'pairs')).uniform([Math.max(1, 2 * count)]))
   const mustLink: ConstraintPair[] = []
   const cannotLink: ConstraintPair[] = []
   for (let c = 0; c < count; c++) {
@@ -56,35 +69,34 @@ function randomConstraints(seed: number, y: number[], count: number) {
   return { mustLink, cannotLink }
 }
 
+/** A click on the chart, in data coordinates (presses on a handle go to the handle). */
+function ClickPoint({ onClick }: { onClick: (p: [number, number]) => void }) {
+  const { dataOf } = useOverlay()
+  return (
+    <Backdrop
+      cursor="pointer"
+      onPointerDown={(e) => {
+        const [x, y] = dataOf(e)
+        onClick([x, y])
+      }}
+    />
+  )
+}
+
 /**
  * Must-link and cannot-link constraints on two long bars: plain k-means, COP-k-means, PCK-means, and k-means in the
  * metric that relevant component analysis learns from the must-links.
  */
 export function ConstrainedClustering() {
-  const fig = useFigureState({
-    method: choice(
-      [
-        { value: 'kmeans', label: 'k-means (constraints ignored)' },
-        { value: 'cop', label: 'COP-k-means (hard constraints)' },
-        { value: 'pck', label: 'PCK-means (penalised constraints)' },
-        { value: 'rca', label: 'learned metric (RCA), then k-means' },
-      ],
-      'cop',
-      { label: 'method' },
-    ),
-    constraints: int(30, { min: 0, max: 400, label: 'random constraints', suggestions: [0, 10, 30, 100, 200] }),
-    weight: float(2, { gt: 0, le: 100, label: 'PCK-means cost per broken constraint w', suggestions: [0.5, 2, 10] }),
-    click: choice(
-      [
-        { value: 'must', label: 'must-link' },
-        { value: 'cannot', label: 'cannot-link' },
-      ],
-      'must',
-      { label: 'two clicks add a' },
-    ),
-    seed: int(1, { min: 1, max: 999, label: 'data seed' }),
+  const t = useTokens()
+  const { values, set } = useParams({
+    method: 'cop' as Method,
+    constraints: 30,
+    weight: 2,
+    click: 'must' as Click,
+    seed: 1,
   })
-  const { method, constraints, weight, click, seed } = fig
+  const { method, constraints, weight, click, seed } = values
   const data = useMemo(() => bars(seed), [seed])
   const random = useMemo(() => randomConstraints(seed, data.y, constraints), [seed, data, constraints])
   const [added, setAdded] = useState<{ seed: number; mustLink: ConstraintPair[]; cannotLink: ConstraintPair[] }>({
@@ -103,24 +115,26 @@ export function ConstrainedClustering() {
 
   const states = useMemo(() => {
     const groups = constraintClosure(data.x.length, mustLink, cannotLink).members
-    const hasChunklet = groups.some((g) => g.length > 1)
-    const metric = method === 'rca' && hasChunklet ? relevantComponentMetric(data.x, groups) : null
+    const metric = method === 'rca' ? relevantComponentMetric(data.x, groups) : null
     const space = metric ? metric.transformed : data.x
     const map = (p: readonly number[]) => (metric ? metric.whitening.map((w) => w[0] * p[0] + w[1] * p[1]) : [...p])
-    const alg = constrainedKMeansSteps(space, {
-      k: 2,
-      rule: method === 'cop' ? 'cop' : 'pck',
-      weight: method === 'pck' ? weight : 0,
-      mustLink: method === 'cop' || method === 'pck' ? mustLink : [],
-      cannotLink: method === 'cop' || method === 'pck' ? cannotLink : [],
-    })
-    // Run every method on the original constraints for the readout of broken constraints.
+    const constrained = method === 'cop' || method === 'pck'
+    const trace = constrainedKMeansTrace(
+      space,
+      starts.map(map),
+      {
+        rule: method === 'cop' ? 'cop' : 'pck',
+        weight: method === 'pck' ? weight : 0,
+        mustLink: constrained ? mustLink : [],
+        cannotLink: constrained ? cannotLink : [],
+      },
+      MAX_STEPS,
+    )
+    // Every method is scored on the original constraints, in the original space.
     const broken = (labels: Int32Array) =>
       mustLink.filter(([a, b]) => labels[a] >= 0 && labels[b] >= 0 && labels[a] !== labels[b]).length +
       cannotLink.filter(([a, b]) => labels[a] >= 0 && labels[a] === labels[b]).length
-    const root = stream(0)
-    let st = alg.init({ centroids: starts.map(map) }, root)
-    const keep = (s: typeof st) => {
+    return trace.map((s) => {
       const centres = [0, 1].map((h) => {
         const rows = data.x.filter((_, i) => s.labels[i] === h)
         return rows.length > 0
@@ -142,19 +156,18 @@ export function ConstrainedClustering() {
         accuracy: Math.max(agree, disagree) / s.labels.length,
         unplaced: s.labels.filter((l) => l < 0).length,
       }
-    }
-    const out = [keep(st)]
-    for (let t = 0; t < MAX_STEPS && !st.converged; t++) {
-      st = alg.step(st, { t, stream: root })
-      out.push(keep(st))
-    }
-    return out
+    })
   }, [data, method, mustLink, cannotLink, weight, starts])
 
+  // The walk-through opens at iteration 0 and goes back there when the run changes.
   const settings = `${method}/${constraints}/${weight}/${seed}/${mustLink.length}/${cannotLink.length}/${starts.flat().join(',')}`
-  const [pos, setPos] = useState({ settings, at: 0 })
-  const at = pos.settings === settings ? Math.min(pos.at, states.length - 1) : 0
-  const s = states[at]
+  const pb = usePlayback(states.length, { fps: 60 })
+  const { pause, seek } = pb
+  useEffect(() => {
+    pause()
+    seek(0)
+  }, [settings, pause, seek])
+  const s = states[Math.min(pb.frame, states.length - 1)]
 
   const onPlotClick = ([px, py]: [number, number]) => {
     let best = -1
@@ -180,75 +193,139 @@ export function ConstrainedClustering() {
     setPending(null)
   }
 
-  const xa = useAxis({ label: 'x₁', range: X_RANGE })
-  const ya = useAxis({ label: 'x₂', range: Y_RANGE, equal: xa })
-  const px = (i: number) => data.x[i][0]
-  const py = (i: number) => data.x[i][1]
-  const byCluster = [0, 1].map((h) => data.x.map((_, i) => i).filter((i) => s.labels[i] === h))
-  const unplaced = data.x.map((_, i) => i).filter((i) => s.labels[i] < 0)
-  const seg = (pairs: readonly ConstraintPair[]) =>
-    pairs.map(([a, b]) => ({ from: [px(a), py(a)] as [number, number], to: [px(b), py(b)] as [number, number] }))
-  const centres = s.centres.filter((c): c is number[] => c !== null)
+  const build = useCallback(
+    (fig: Figure) => {
+      const px = (i: number) => data.x[i][0]
+      const py = (i: number) => data.x[i][1]
+      const at = (rows: readonly number[]) => ({ x: rows.map(px), y: rows.map(py) })
+      const seg = (pairs: readonly ConstraintPair[]) => ({
+        x: pairs.flatMap(([a, b]) => [px(a), px(b), Number.NaN]),
+        y: pairs.flatMap(([a, b]) => [py(a), py(b), Number.NaN]),
+      })
+      const ids = data.x.map((_, i) => i)
+      const unplaced = ids.filter((i) => s.labels[i] < 0)
+      const centres = s.centres.filter((c): c is number[] => c !== null)
+      const sets: PointSet[] = [
+        ...[0, 1].flatMap((h) => {
+          const rows = ids.filter((i) => s.labels[i] === h)
+          return rows.length > 0
+            ? [{ name: `cluster ${h + 1}`, ...at(rows), colour: h === 1 ? t.tab1 : t.tab0, size: 5 }]
+            : []
+        }),
+        ...(unplaced.length > 0 ? [{ name: 'unplaced', ...at(unplaced), colour: t.tab7, size: 8 }] : []),
+      ]
+      const marks: PointSet[] = [
+        ...(pending !== null
+          ? [{ name: 'first point of a new constraint', ...at([pending]), colour: t.fg, symbol: 'diamond', size: 12 }]
+          : []),
+        ...(centres.length > 0
+          ? [
+              {
+                name: 'cluster means',
+                x: centres.map((c) => c[0]),
+                y: centres.map((c) => c[1]),
+                colour: t.fg,
+                symbol: 'diamond',
+                size: 11,
+              },
+            ]
+          : []),
+      ]
+      return cartesian(
+        [
+          points(sets),
+          lines([
+            ...(mustLink.length > 0 ? [{ name: 'must-link', ...seg(mustLink), colour: t.tab2, width: 1.5 }] : []),
+            ...(cannotLink.length > 0
+              ? [{ name: 'cannot-link', ...seg(cannotLink), colour: t.tab7, width: 1.5, dash: 'dashed' as const }]
+              : []),
+          ]),
+          ...(marks.length > 0 ? [points(marks)] : []),
+        ],
+        { figure: fig, aspect: 'equal', x: { label: 'x₁', limits: X_RANGE }, y: { label: 'x₂', limits: Y_RANGE } },
+      )
+    },
+    [data, s, pending, mustLink, cannotLink, t],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Constraints move the constrained points; a learned metric moves them all"
-      state={fig}
       caption="Two long parallel bars of 60 points each are the two classes. Plain k-means with k = 2 cuts them across the middle, because that split has the lower inertia. Random pairs become must-links (green, same bar) or cannot-links (red dashed, different bars); click two points to add a constraint of the chosen kind. COP-k-means places each point, in index order, in the nearest cluster that breaks no constraint with the points already placed, and fails when a point has no legal cluster (red points are unplaced). PCK-means pays w per broken constraint instead. RCA learns a Mahalanobis metric from the must-link groups and runs plain k-means in it, so the constraints reshape the distance for every point. Drag the two starting centroids (ink) and step through the iterations with the player. With 30 constraints COP-k-means and PCK-means change little or fail; with 200, PCK-means finds the bars; the learned metric finds them with a handful of must-links."
+      playback={pb}
       controls={
-        <>
-          <Player value={at} onChange={(v) => setPos({ settings, at: v })} count={states.length} label="iteration" />
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={extra.mustLink.length + extra.cannotLink.length === 0}
-            onClick={() => {
-              setAdded({ seed, mustLink: [], cannotLink: [] })
-              setPending(null)
-            }}
-          >
-            Clear clicked constraints
-          </Button>
-        </>
+        <div className="flex w-full flex-col gap-3">
+          <div className="flex flex-wrap items-end gap-3">
+            <Select label="method" value={method} options={METHODS} onChange={(v) => set({ method: v })} />
+            <NumberField
+              label="random constraints"
+              value={constraints}
+              onChange={(v) => set({ constraints: v })}
+              min={0}
+              max={400}
+              integer
+              ladder={[0, 10, 30, 100, 200]}
+              slider={false}
+            />
+            <NumberField
+              label="PCK-means cost per broken constraint w"
+              value={weight}
+              onChange={(v) => set({ weight: v })}
+              min={0.01}
+              max={100}
+              ladder={[0.5, 2, 10]}
+              slider={false}
+            />
+            <Select label="two clicks add a" value={click} options={CLICKS} onChange={(v) => set({ click: v })} />
+            <NumberField
+              label="data seed"
+              value={seed}
+              onChange={(v) => set({ seed: v })}
+              min={1}
+              max={999}
+              integer
+              slider={false}
+            />
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={extra.mustLink.length + extra.cannotLink.length === 0}
+              onClick={() => {
+                setAdded({ seed, mustLink: [], cannotLink: [] })
+                setPending(null)
+              }}
+            >
+              Clear clicked constraints
+            </Button>
+          </div>
+          <Player controller={pb} stamp={(f) => `iteration ${states[Math.min(f, states.length - 1)].t}`} />
+        </div>
       }
-      readouts={
-        <>
-          <Readout label="iteration" value={s.t} />
-          <Readout label="accuracy against the bars" value={formatNumber(s.accuracy)} />
-          <Readout label="constraints broken" value={`${s.broken} of ${mustLink.length + cannotLink.length}`} />
-          <Readout label="unplaced points" value={s.failed ? `${s.unplaced} (COP-k-means failed)` : s.unplaced} />
-        </>
-      }
+      readouts={[
+        { label: 'iteration', value: String(s.t) },
+        { label: 'accuracy against the bars', value: formatNumber(s.accuracy) },
+        { label: 'constraints broken', value: `${s.broken} of ${mustLink.length + cannotLink.length}` },
+        { label: 'unplaced points', value: s.failed ? `${s.unplaced} (COP-k-means failed)` : String(s.unplaced) },
+      ]}
     >
-      <Plot x={xa} y={ya} onPlotClick={onPlotClick}>
-        {byCluster.map((rows, h) =>
-          rows.length > 0 ? (
-            <Points key={h} name={`cluster ${h + 1}`} x={rows.map(px)} y={rows.map(py)} slot={h} thin />
-          ) : null,
-        )}
-        {unplaced.length > 0 && (
-          <Points name="unplaced" x={unplaced.map(px)} y={unplaced.map(py)} tone="destructive" size={8} />
-        )}
-        {mustLink.length > 0 && <Segments name="must-link" segments={seg(mustLink)} tone="success" width={1.5} />}
-        {cannotLink.length > 0 && (
-          <Segments name="cannot-link" segments={seg(cannotLink)} tone="destructive" width={1.5} dashed />
-        )}
-        {pending !== null && (
-          <Points name="first point of a new constraint" x={[px(pending)]} y={[py(pending)]} emphasis size={12} />
-        )}
-        {centres.length > 0 && (
-          <Points name="cluster means" x={centres.map((c) => c[0])} y={centres.map((c) => c[1])} emphasis size={11} />
-        )}
-        {starts.map((p, h) => (
-          <Handle
-            key={h}
-            kind="point"
-            at={p}
-            label={`start ${h + 1}`}
-            onDrag={(q) => setStarts((old) => old.map((o, j) => (j === h ? q : o)) as [number, number][])}
-          />
-        ))}
-      </Plot>
-    </Figure>
+      <ResponsiveChart
+        aspect={720 / 320}
+        narrowAspect={1.4}
+        build={build}
+        overlay={
+          <>
+            <ClickPoint onClick={onPlotClick} />
+            <DraggablePoints
+              points={starts}
+              colour={t.fg}
+              labels={['start 1', 'start 2']}
+              onChange={(pts) => setStarts(pts.map((p): [number, number] => [p[0], p[1]]))}
+            />
+          </>
+        }
+      />
+    </FigureFrame>
   )
 }

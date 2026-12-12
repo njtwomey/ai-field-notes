@@ -1,19 +1,19 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
+import { cartesian, histogram, points, vectorField } from 'omai-render/charts'
+import { extentOf, type Figure, niceRange, padRange, type Range, unionRange } from 'omai-render/figure'
 import {
-  Bars,
-  Button,
-  choice,
-  Figure,
-  formatNumber,
-  Handle,
-  Plot,
-  Points,
-  Readout,
-  useAxis,
-  useFigureState,
-  type Vector,
-  Vectors,
-} from 'aifn-render'
+  alongAxis,
+  chain,
+  DraggablePoints,
+  FigureFrame,
+  inBox,
+  ResponsiveChart,
+  Select,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { Button } from '@/components/ui/button'
 import { LOSSES, ndcg, rankingLoss, ranks, type LossId } from './ranking-losses'
 
 type Preset = 'graded' | 'one' | 'two'
@@ -31,6 +31,22 @@ const X_RANGE: [number, number] = [-0.5, 5.5]
 const Y_RANGE: [number, number] = [-LIMIT, LIMIT]
 const RANK_RANGE: [number, number] = [0.5, 6.5]
 const clamp = (v: number) => Math.max(-LIMIT, Math.min(LIMIT, v))
+const RANK_BINS = RANKS.flatMap((k) => [k - 0.4, k + 0.4])
+const GROUP_NAMES = ['relevance 0', 'relevance 1', 'relevance 2', 'relevance 3']
+const PRESET_OPTIONS: { value: Preset; label: string }[] = (Object.keys(PRESETS) as Preset[]).map((p) => ({
+  value: p,
+  label: PRESETS[p].label,
+}))
+/** Each item's handle moves only up and down its own column, inside the score range. */
+const ON_COLUMN = ITEMS.map((i) => chain(alongAxis('y', i), inBox([i, i], Y_RANGE)))
+
+/** An axis range that only grows. */
+function useHeldRange(fit: Range): Range {
+  const [held, setHeld] = useState<Range>(fit)
+  const next = unionRange([held, fit]) ?? fit
+  if (next[0] !== held[0] || next[1] !== held[1]) setHeld(next)
+  return next
+}
 
 /**
  * One list of six items with draggable scores. For the chosen loss, arrows show −∂L/∂s on every item (the direction a
@@ -46,40 +62,17 @@ export function RankingLossLab({
   losses?: LossId[]
   preset?: Preset
 }) {
-  const state = useFigureState({
-    loss: choice<LossId>(
-      losses.map((id) => ({ value: id, label: LOSSES[id].label })),
-      initial,
-      { label: 'loss' },
-    ),
-    preset: choice<Preset>(
-      (Object.keys(PRESETS) as Preset[]).map((p) => ({ value: p, label: PRESETS[p].label })),
-      initialPreset,
-      { label: 'labels' },
-    ),
-  })
-  const preset = state.preset
+  const t = useTokens()
+  const { values, set } = useParams({ loss: initial, preset: initialPreset })
+  const { loss, preset } = values
+  const lossOptions = useMemo(() => losses.map((id) => ({ value: id, label: LOSSES[id].label })), [losses])
   // Scores dragged by hand, stored with the labels they belong to: new labels start from that preset's scores.
   const [edited, setEdited] = useState<{ preset: Preset; scores: number[] } | null>(null)
   const scores = edited?.preset === preset ? edited.scores : PRESETS[preset].scores
   const rel = PRESETS[preset].rel
 
-  const value = useMemo(() => rankingLoss(state.loss, scores, rel), [state.loss, scores, rel])
+  const value = useMemo(() => rankingLoss(loss, scores, rel), [loss, scores, rel])
   const pos = useMemo(() => ranks(scores), [scores])
-
-  const groupNames = useMemo(
-    () => ['relevance 0', 'relevance 1', 'relevance 2', 'relevance 3'].slice(0, Math.max(...rel) + 1),
-    [rel],
-  )
-
-  const arrows = useMemo((): Vector[] => {
-    const biggest = Math.max(...value.grad.map(Math.abs))
-    if (biggest < 1e-9) return []
-    return ITEMS.filter((i) => Math.abs(value.grad[i]) > 1e-3 * biggest).map((i) => ({
-      from: [i, scores[i]],
-      to: [i, scores[i] - value.grad[i] / biggest],
-    }))
-  }, [value, scores])
 
   const push = useMemo(() => {
     const out = Array<number>(ITEMS.length)
@@ -87,53 +80,102 @@ export function RankingLossLab({
     return out
   }, [value, pos])
 
-  const handles: Handle[] = ITEMS.map((i) => ({
-    kind: 'point',
-    at: [i, scores[i]],
-    label: `item ${i + 1}`,
-    onDrag: ([, y]) => setEdited({ preset, scores: scores.map((v, j) => (j === i ? clamp(y) : v)) }),
-  }))
+  const handlePoints = useMemo(() => ITEMS.map((i): [number, number] => [i, scores[i]]), [scores])
 
   const order = [...ITEMS].sort((a, b) => pos[a] - pos[b]).map((i) => `${i + 1}`)
   const total = value.grad.reduce((a, g) => a + Math.abs(g), 0)
   const topShare =
     total > 0 ? ITEMS.filter((i) => pos[i] < 2).reduce((a, i) => a + Math.abs(value.grad[i]), 0) / total : 0
 
-  const xAxis = useAxis({ label: 'item', range: X_RANGE, integer: true })
-  const yAxis = useAxis({ label: 'score s', range: Y_RANGE })
-  const rankAxis = useAxis({ label: 'rank position (1 = top)', range: RANK_RANGE, integer: true })
-  const pushAxis = useAxis({ label: 'push −∂L/∂s', hold: 'union' })
+  const pushRange = useHeldRange(niceRange(padRange(extentOf([...push, 0]) ?? [-1, 1], 0.05)))
+
+  const buildScores = useCallback(
+    (fig: Figure) => {
+      const slots = [t.tab0, t.tab1, t.tab2, t.tab3]
+      const biggest = Math.max(...value.grad.map(Math.abs))
+      const arrows =
+        biggest < 1e-9
+          ? []
+          : ITEMS.filter((i) => Math.abs(value.grad[i]) > 1e-3 * biggest).map((i) => ({
+              from: [i, scores[i]] as const,
+              to: [i, scores[i] - value.grad[i] / biggest] as const,
+              magnitude: 1,
+            }))
+      const levels = Math.max(...rel) + 1
+      return cartesian(
+        [
+          points(
+            GROUP_NAMES.slice(0, levels).flatMap((name, g) => {
+              const members = ITEMS.filter((i) => rel[i] === g)
+              return members.length
+                ? [{ name, x: members, y: members.map((i) => scores[i]), colour: slots[g], size: 10 }]
+                : []
+            }),
+          ),
+          ...(arrows.length ? [vectorField(arrows, { colour: t.fg, head: 10, width: 2 })] : []),
+        ],
+        { figure: fig, x: { label: 'item', limits: X_RANGE }, y: { label: 'score s', limits: Y_RANGE } },
+      )
+    },
+    [scores, rel, value, t],
+  )
+
+  const buildPush = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [histogram(RANKS, { bins: RANK_BINS, weights: push, name: '−∂L/∂s at each rank', colour: t.tab2, opacity: 1 })],
+        {
+          figure: fig,
+          x: { label: 'rank position (1 = top)', limits: RANK_RANGE },
+          y: { label: 'push −∂L/∂s', limits: pushRange },
+        },
+      ),
+    [push, pushRange, t],
+  )
+
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Where each ranking loss pushes the scores"
-      state={state}
       caption="Six items for one user or query, with relevance labels shown by marker. Drag any item's score up or down. The arrows show −∂L/∂s for the chosen loss, the direction one gradient step moves each score, scaled so the longest arrow is one unit. The lower panel shows the same push by rank position, top first. Pointwise losses push every item towards its own label, wherever it is ranked. Pairwise losses push each misordered pair apart. Listwise losses and LambdaRank concentrate the push near the top of the list, where the ranking metrics are decided."
       controls={
-        <Button variant="outline" size="sm" onClick={() => setEdited(null)}>
-          Reset scores
-        </Button>
-      }
-      readouts={
         <>
-          <Readout label="loss" value={formatNumber(value.loss)} />
-          <Readout label="NDCG of this order" value={formatNumber(ndcg(scores, rel))} />
-          <Readout label="ranking, top first" value={order.join(' › ')} />
-          <Readout label="share of push on the top two" value={`${Math.round(topShare * 100)}%`} />
+          <Select label="loss" value={loss} options={lossOptions} onChange={(v) => set({ loss: v })} />
+          <Select label="labels" value={preset} options={PRESET_OPTIONS} onChange={(v) => set({ preset: v })} />
+          <Button variant="outline" size="sm" onClick={() => setEdited(null)}>
+            Reset scores
+          </Button>
         </>
       }
+      readouts={[
+        { label: 'loss', value: formatNumber(value.loss) },
+        { label: 'NDCG of this order', value: formatNumber(ndcg(scores, rel)) },
+        { label: 'ranking, top first', value: order.join(' › ') },
+        { label: 'share of push on the top two', value: `${Math.round(topShare * 100)}%` },
+      ]}
     >
       <div className="space-y-4">
-        <Plot x={xAxis} y={yAxis} height={300}>
-          <Points name="items" x={ITEMS} y={scores} group={rel} groupNames={groupNames} />
-          <Vectors vectors={arrows} />
-          {handles.map((h, i) => (
-            <Handle key={i} {...h} />
-          ))}
-        </Plot>
-        <Plot x={rankAxis} y={pushAxis} height={200}>
-          <Bars name="−∂L/∂s at each rank" x={RANKS} y={push} slot={2} />
-        </Plot>
+        <ResponsiveChart
+          aspect={720 / 300}
+          narrowAspect={1.3}
+          build={buildScores}
+          overlay={
+            <DraggablePoints
+              points={handlePoints}
+              labels={ITEMS.map((i) => `item ${i + 1}`)}
+              colour={t.fg}
+              constrainEach={(i) => ON_COLUMN[i]}
+              onChange={(pts) => {
+                const i = pts.findIndex((p, j) => p !== handlePoints[j])
+                if (i < 0) return
+                setEdited({ preset, scores: scores.map((v, j) => (j === i ? clamp(pts[i][1]) : v)) })
+              }}
+            />
+          }
+        />
+        <ResponsiveChart aspect={720 / 200} narrowAspect={2} build={buildPush} />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

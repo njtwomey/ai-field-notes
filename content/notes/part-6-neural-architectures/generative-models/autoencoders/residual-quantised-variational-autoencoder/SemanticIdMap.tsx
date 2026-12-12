@@ -1,27 +1,23 @@
-import { useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
+import palette from '@design/palette.json'
+import { cartesian, heatmap, lines, points, vectorField } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  choice,
-  Figure,
-  formatNumber,
-  Handle,
-  int,
-  Plot,
-  Points,
-  Raster,
-  Readout,
-  Segments,
-  setting,
-  slider,
-  useAxis,
-  useComputed,
-  useFigureState,
-  Vectors,
-  type Vector,
-} from 'aifn-render'
-import { moons, pinwheel } from 'aifn-methods/data/synthetic'
-import { child, standardNormals, stream } from 'aifn-compute/foundation/random'
-import { toFlat } from 'aifn-compute/foundation/tensor'
-import { residualQuantiser, rqDecode, rqEncode } from 'aifn-compute/numerics/neighbours'
+  ControlPanel,
+  DraggablePoints,
+  FigureFrame,
+  inBox,
+  NumberField,
+  ResponsiveChart,
+  Select,
+  Toggle,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { keyFromPath } from 'omai-engine/random'
+import { namedCloud } from '../_shared/data'
+import { residualQuantiser, rqDecode, rqEncode } from '../_shared/residual-quantiser'
 
 const N = 400
 const SPAN = 3
@@ -30,27 +26,29 @@ const GRID = Array.from({ length: CELLS }, (_, i) => -SPAN + (2 * SPAN * i) / (C
 const GRID_ROWS = GRID.flatMap((y) => GRID.map((x) => [x, y]))
 const MAX_STAGES = 5
 
-function points(kind: string): number[][] {
-  const s = stream(`rq-vae/ids/${kind}`)
-  let flat: ArrayLike<number>
-  if (kind === 'moons') flat = toFlat(moons(s, { n: N, noise: 0.08 }).x)
-  else if (kind === 'pinwheel') flat = toFlat(pinwheel(s, { n: N, arms: 4, noise: 0.05 }).x)
-  else flat = standardNormals(child(s, 'gaussian'), 2 * N)
-  return Array.from({ length: N }, (_, i) => [flat[2 * i], flat[2 * i + 1]])
-}
+type DataKind = 'pinwheel' | 'moons' | 'gaussian'
+const DATA_OPTIONS: { value: DataKind; label: string }[] = [
+  { value: 'pinwheel', label: 'pinwheel (4 arms)' },
+  { value: 'moons', label: 'two moons' },
+  { value: 'gaussian', label: 'standard normal' },
+]
+const SIZES: { value: number; label: string }[] = [2, 3, 4].map((k) => ({ value: k, label: String(k) }))
 
 /** Focus options for up to four codewords; a codeword the current K lacks counts as no focus. */
-const FOCUS = [
+const FOCUS: { value: number; label: string }[] = [
   { value: -1, label: 'all' },
   ...Array.from({ length: 4 }, (_, j) => ({ value: j, label: j < 2 ? `codeword ${j}` : `codeword ${j} (K > ${j})` })),
 ]
 
 /** Row i's code, D digits from a flat [n × D] array. */
-const codeAt = (flat: ArrayLike<number>, i: number, D: number) => Array.from({ length: D }, (_, d) => flat[i * D + d])
+const codeAt = (flat: ArrayLike<number>, i: number, D: number) =>
+  Array.from({ length: D }, (_, d) => flat[i * D + d] ?? 0)
 
 /** Whether a code lies in the focus: its first digit is f1 (or f1 < 0) and its second is f2 (or f2 < 0). */
 const inFocus = (c: number[], f1: number, f2: number) =>
   (f1 < 0 || c[0] === f1) && (f2 < 0 || c.length < 2 || c[1] === f2)
+
+const clampSpan = (v: number) => Math.round(Math.min(SPAN, Math.max(-SPAN, v)) * 100) / 100
 
 /**
  * The partition of the plane by a residual quantiser's codes. Every point of the plane is encoded as the data would be,
@@ -58,52 +56,44 @@ const inFocus = (c: number[], f1: number, f2: number) =>
  * prefix get nearby shades.
  */
 export function SemanticIdMap() {
-  const state = useFigureState({
-    data: choice(
-      [
-        { value: 'pinwheel', label: 'pinwheel (4 arms)' },
-        { value: 'moons', label: 'two moons' },
-        { value: 'gaussian', label: 'standard normal' },
-      ],
-      'pinwheel',
-      { label: 'data' },
-    ),
-    codewords: choice([2, 3, 4], 2, { label: 'codewords per stage K' }),
-    levels: int(4, { ge: 1, le: MAX_STAGES, label: 'stages D' }),
-    use1: setting(true, 'colour by stage 1'),
-    use2: setting(true, 'colour by stage 2'),
-    use3: setting(false, 'colour by stage 3'),
-    use4: setting(false, 'colour by stage 4'),
-    use5: setting(false, 'colour by stage 5'),
-    edges: int(4, { ge: 0, le: MAX_STAGES, label: 'cell edges down to stage' }),
-    focus1: choice(FOCUS, -1, { label: 'focus: stage-1 codeword' }),
-    focus2: choice(FOCUS, -1, { label: 'focus: stage-2 codeword' }),
-    px: slider(-SPAN, SPAN, 1.2, { step: 0.01, onChart: true }),
-    py: slider(-SPAN, SPAN, 0.9, { step: 0.01, onChart: true }),
-    seed: int(1, { ge: 1, le: 999, label: 'seed' }),
+  const tokens = useTokens()
+  const { values, set } = useParams({
+    data: 'pinwheel' as DataKind,
+    codewords: 2,
+    levels: 4,
+    use1: true as boolean,
+    use2: true as boolean,
+    use3: false as boolean,
+    use4: false as boolean,
+    use5: false as boolean,
+    edges: 4,
+    focus1: -1,
+    focus2: -1,
+    px: 1.2,
+    py: 0.9,
+    seed: 1,
   })
-  const { data, codewords, levels, edges, px, py, seed } = state
+  const { data, codewords, levels, edges, px, py, seed } = values
 
-  const x = useMemo(() => points(data), [data])
+  const x = useMemo(() => namedCloud(data, N, `rq-vae/ids/${data}`), [data])
   // The quantiser and the code of every grid cell, refitted only when the data, K, D or the seed change. Everything
-  // below reads K and D from the fit, so a frame drawn while a refit is pending stays consistent with its codes.
-  const fit = useComputed(() => {
-    const rq = residualQuantiser(x, { levels, codewords, stream: stream(`rq-vae/ids/fit/${seed}`) })
-    const grid = Int32Array.from(toFlat(rqEncode(rq, GRID_ROWS)))
-    return { rq, grid, data: toFlat(rqEncode(rq, x)), K: codewords, D: levels }
+  // below reads K and D from the fit.
+  const fit = useMemo(() => {
+    const rq = residualQuantiser(x, { levels, codewords, key: keyFromPath(0, 'rq-vae/ids/fit', seed) })
+    return { rq, grid: rqEncode(rq, GRID_ROWS), data: rqEncode(rq, x), K: codewords, D: levels }
   }, [x, codewords, levels, seed])
-  const { rq, grid, K, D } = fit.value
-  const f1 = state.focus1 < K ? state.focus1 : -1
-  const f2 = state.focus2 < K ? state.focus2 : -1
-  const use = [state.use1, state.use2, state.use3, state.use4, state.use5].slice(0, D)
+  const { rq, grid, K, D } = fit
+  const f1 = values.focus1 < K ? values.focus1 : -1
+  const f2 = values.focus2 < K ? values.focus2 : -1
+  const use = [values.use1, values.use2, values.use3, values.use4, values.use5].slice(0, D)
 
   const chosenKey = use.flatMap((on, d) => (on ? [d] : [])).join(',')
   const chosen = useMemo(() => (chosenKey ? chosenKey.split(',').map(Number) : []), [chosenKey])
   const classes = K ** chosen.length
   // The colour of each cell: the chosen digits of its code as one base-K number, most significant first. Cells outside
-  // the focus are left empty.
+  // the focus are left empty (NaN is transparent).
   const colour = useMemo(() => {
-    const value = (c: number[]) => chosen.reduce((v, d) => v * K + c[d], 0)
+    const value = (c: number[]) => chosen.reduce((v, d) => v * K + (c[d] ?? 0), 0)
     return GRID.map((_, r) =>
       GRID.map((_, col) => {
         const c = codeAt(grid, r * CELLS + col, D)
@@ -111,109 +101,214 @@ export function SemanticIdMap() {
       }),
     )
   }, [grid, chosen, K, D, f1, f2])
-  // The cell edges of the code prefixes down to `edges` stages, as short segments between neighbouring grid cells whose
-  // prefixes differ. A second raster cannot draw them: a raster paints opaquely and would hide the shading.
+  // The cell edges of the code prefixes down to `edges` stages, as one line broken by NaN between neighbouring grid
+  // cells whose prefixes differ.
   const cellEdges = useMemo(() => {
     const depth = Math.min(edges, D)
-    if (depth === 0) return []
+    const ex: number[] = []
+    const ey: number[] = []
+    if (depth === 0) return { x: ex, y: ey }
     const label = (r: number, col: number) => {
       const c = codeAt(grid, r * CELLS + col, D)
       return inFocus(c, f1, f2) ? c.slice(0, depth).reduce((v, k) => v * K + k, 0) : -1
     }
-    const h = GRID[1] - GRID[0]
-    const out: { from: [number, number]; to: [number, number] }[] = []
+    const h = (GRID[1] ?? 0) - (GRID[0] ?? 0)
     for (let r = 0; r < CELLS; r++)
       for (let col = 0; col < CELLS; col++) {
         const here = label(r, col)
+        const gx = GRID[col] ?? 0
+        const gy = GRID[r] ?? 0
         if (col + 1 < CELLS && here !== label(r, col + 1)) {
-          const xm = GRID[col] + h / 2
-          out.push({ from: [xm, GRID[r] - h / 2], to: [xm, GRID[r] + h / 2] })
+          ex.push(gx + h / 2, gx + h / 2, NaN)
+          ey.push(gy - h / 2, gy + h / 2, NaN)
         }
         if (r + 1 < CELLS && here !== label(r + 1, col)) {
-          const ym = GRID[r] + h / 2
-          out.push({ from: [GRID[col] - h / 2, ym], to: [GRID[col] + h / 2, ym] })
+          ex.push(gx - h / 2, gx + h / 2, NaN)
+          ey.push(gy + h / 2, gy + h / 2, NaN)
         }
       }
-    return out
+    return { x: ex, y: ey }
   }, [grid, edges, K, D, f1, f2])
 
   const shown = useMemo(() => {
     const on = { x: [] as number[], y: [] as number[] }
     const off = { x: [] as number[], y: [] as number[] }
     x.forEach((p, i) => {
-      const into = inFocus(codeAt(fit.value.data, i, D), f1, f2) ? on : off
-      into.x.push(p[0])
-      into.y.push(p[1])
+      const into = inFocus(codeAt(fit.data, i, D), f1, f2) ? on : off
+      into.x.push(p[0] ?? 0)
+      into.y.push(p[1] ?? 0)
     })
     return { on, off }
-  }, [x, fit.value, f1, f2, D])
+  }, [x, fit, f1, f2, D])
 
   // The probe's code and its partial sums: the reconstruction after each stage, drawn as one arrow per codeword.
   const probe = useMemo(() => {
-    const c = toFlat(rqEncode(rq, [[px, py]]))
-    const sums = Array.from({ length: D }, (_, d) => toFlat(rqDecode(rq, [Array.from(c)], d + 1)))
-    const arrows: Vector[] = sums.map((s, d) => ({
-      from: d === 0 ? [0, 0] : [sums[d - 1][0], sums[d - 1][1]],
-      to: [s[0], s[1]],
-      label: `stage ${d + 1}`,
-      labelAt: 'middle',
+    const c = rqEncode(rq, [[px, py]])
+    const sums = Array.from({ length: D }, (_, d) => rqDecode(rq, c, d + 1)[0] ?? [0, 0])
+    const arrows = sums.map((s, d) => ({
+      from: (d === 0 ? [0, 0] : [sums[d - 1]?.[0] ?? 0, sums[d - 1]?.[1] ?? 0]) as [number, number],
+      to: [s[0] ?? 0, s[1] ?? 0] as [number, number],
     }))
-    const errors = sums.map((s) => (s[0] - px) ** 2 + (s[1] - py) ** 2)
+    const errors = sums.map((s) => ((s[0] ?? 0) - px) ** 2 + ((s[1] ?? 0) - py) ** 2)
     const shares = Array.from({ length: D }, (_, d) => {
       let n = 0
       for (let i = 0; i < N; i++) {
         let same = true
-        for (let j = 0; j <= d && same; j++) same = fit.value.data[i * D + j] === c[j]
+        for (let j = 0; j <= d && same; j++) same = fit.data[i * D + j] === c[j]
         if (same) n++
       }
       return n
     })
     return { code: Array.from(c), arrows, errors, shares }
-  }, [rq, px, py, D, fit.value])
-
-  const ax = useAxis({ label: 'x₁', range: [-SPAN, SPAN] })
-  const ay = useAxis({ label: 'x₂', range: [-SPAN, SPAN], equal: ax })
+  }, [rq, px, py, D, fit])
   const id = `(${probe.code.join(', ')})`
 
+  // One stage on: each codeword its own palette colour. Several: one sequential hue, starting one step below the first
+  // ID so that ID 0 is not drawn white.
+  const ramp = useMemo(
+    () =>
+      chosen.length === 1
+        ? Array.from(
+            { length: Math.max(2, K) },
+            (_, j) => [tokens.tab0, tokens.tab1, tokens.tab2, tokens.tab3][j % 4] ?? tokens.fg,
+          )
+        : [...palette.sequential],
+    [chosen, K, tokens],
+  )
+
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          ...(chosen.length > 0
+            ? [
+                heatmap(colour, {
+                  x: GRID,
+                  y: GRID,
+                  smooth: 'cells',
+                  ramp,
+                  range: chosen.length === 1 ? [0, Math.max(1, K - 1)] : [-1, classes - 1],
+                  colourBar: false,
+                  opacity: 0.55,
+                  label: 'chosen digits as a number',
+                }),
+              ]
+            : []),
+          lines([{ name: 'cell edges', ...cellEdges, colour: tokens.fg, width: 1.2 }]),
+          points([{ name: 'data outside the focus', ...shown.off, colour: tokens.muted, size: 2, opacity: 0.4 }]),
+          points([{ name: 'data', ...shown.on, colour: tokens.muted, size: 4 }]),
+          vectorField(
+            probe.arrows.map((a) => ({ ...a, magnitude: 1 })),
+            { colour: tokens.fg, head: 8, width: 2 },
+          ),
+          points([
+            {
+              x: probe.arrows.map((a) => (a.from[0] + a.to[0]) / 2),
+              y: probe.arrows.map((a) => (a.from[1] + a.to[1]) / 2),
+              labels: probe.arrows.map((_, d) => `stage ${d + 1}`),
+              symbol: 'none',
+              labelColour: tokens.fg,
+            },
+          ]),
+        ],
+        {
+          figure: fig,
+          aspect: 'equal',
+          x: { label: 'x₁', limits: [-SPAN, SPAN] },
+          y: { label: 'x₂', limits: [-SPAN, SPAN] },
+        },
+      ),
+    [chosen, colour, ramp, K, classes, cellEdges, shown, probe, tokens],
+  )
+
+  const toggles = (['use1', 'use2', 'use3', 'use4', 'use5'] as const).slice(0, D)
+
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Semantic IDs as a map"
-      state={state}
-      defaultSize="L"
       caption={`Residual quantisation of ${N} points (grey), with D stages of K codewords each, fitted by k-means stage by stage. Every point of the plane is encoded as a data point would be, so its code (its semantic ID) is a tuple of D digits from 0 to K − 1; with K = 2 the IDs are bit strings. The shading reads the digits at the stages switched on as one base-K number, most significant first: with one stage on, each codeword gets its own colour; with several, IDs that share their leading digits get nearby shades. The ink lines are the cell edges of the code prefixes down to the stage chosen. Colour by stage 1 alone to see the coarse cells. Colour by stage 2 alone to see the same correction repeat inside every stage-1 cell, because stage 2 quantises the residual whatever stage 1 chose. Focus on one stage-1 codeword, and then one stage-2 codeword, to see how the next stage splits that branch; points outside the focus are drawn faint and the cells outside it are left blank. Drag the probe: the arrows from the origin are its chosen codewords, one per stage, and they end at its reconstruction.`}
-      readouts={
-        <>
-          <Readout label="probe's semantic ID" value={id} />
-          <Readout label="probe's error after each stage" value={probe.errors.map((e) => formatNumber(e)).join(', ')} />
-          <Readout label="data points sharing its prefix of length 1, 2, …" value={probe.shares.join(', ')} />
-          <Readout label="colours in use" value={chosen.length === 0 ? 'none' : `${classes}`} />
-        </>
+      controls={
+        <div className="flex w-full flex-col gap-3">
+          <ControlPanel columns={4} collapsible={false}>
+            <Select label="data" value={data} options={DATA_OPTIONS} onChange={(v) => set({ data: v })} />
+            <Select
+              label="codewords per stage K"
+              value={codewords}
+              options={SIZES}
+              onChange={(v) => set({ codewords: v })}
+            />
+            <NumberField
+              label="stages D"
+              value={levels}
+              onChange={(v) => set({ levels: v })}
+              min={1}
+              max={MAX_STAGES}
+              integer
+            />
+            <NumberField
+              label="cell edges down to stage"
+              value={edges}
+              onChange={(v) => set({ edges: v })}
+              min={0}
+              max={MAX_STAGES}
+              integer
+            />
+            <Select
+              label="focus: stage-1 codeword"
+              value={values.focus1}
+              options={FOCUS}
+              onChange={(v) => set({ focus1: v })}
+            />
+            <Select
+              label="focus: stage-2 codeword"
+              value={values.focus2}
+              options={FOCUS}
+              onChange={(v) => set({ focus2: v })}
+            />
+            <NumberField
+              label="seed"
+              value={seed}
+              onChange={(v) => set({ seed: v })}
+              min={1}
+              max={999}
+              integer
+              slider={false}
+            />
+          </ControlPanel>
+          <div className="flex flex-wrap gap-3">
+            {toggles.map((k, d) => (
+              <Toggle key={k} label={`colour by stage ${d + 1}`} value={values[k]} onChange={(v) => set({ [k]: v })} />
+            ))}
+          </div>
+        </div>
       }
+      readouts={[
+        { label: "probe's semantic ID", value: id },
+        { label: "probe's error after each stage", value: probe.errors.map((e) => formatNumber(e)).join(', ') },
+        { label: 'data points sharing its prefix of length 1, 2, …', value: probe.shares.join(', ') },
+        { label: 'colours in use', value: chosen.length === 0 ? 'none' : `${classes}` },
+      ]}
     >
-      <Plot x={ax} y={ay}>
-        {chosen.length > 0 && (
-          <Raster
-            name="semantic ID"
-            x={GRID}
-            y={GRID}
-            z={colour}
-            scale={chosen.length === 1 ? 'categorical' : 'sequential'}
-            // The scale starts one step below the first ID, so that ID 0 is not drawn white.
-            range={chosen.length === 1 ? undefined : [-1, classes - 1]}
-            colorBar={false}
-            fillOpacity={0.55}
-            valueLabel="chosen digits as a number"
-          />
-        )}
-        {cellEdges.length > 0 && <Segments name="cell edges" segments={cellEdges} emphasis width={1.2} />}
-        {/* An empty dense Points layer makes ECharts throw, and nothing is outside the focus until one is chosen. */}
-        {shown.off.x.length > 0 && (
-          <Points name="data outside the focus" x={shown.off.x} y={shown.off.y} muted dense thin />
-        )}
-        <Points name="data" x={shown.on.x} y={shown.on.y} muted size={4} />
-        <Vectors vectors={probe.arrows} />
-        <Handle {...state.handle(['px', 'py'], { label: `probe ${id}` })} />
-      </Plot>
-    </Figure>
+      <div className="mx-auto w-full max-w-2xl">
+        <ResponsiveChart
+          square
+          build={build}
+          overlay={
+            <DraggablePoints
+              points={[[px, py]]}
+              labels={[`probe ${id}`]}
+              colour={tokens.fg}
+              constrain={inBox([-SPAN, SPAN], [-SPAN, SPAN])}
+              onChange={(pts) => {
+                const p = pts[0]
+                if (p) set({ px: clampSpan(p[0]), py: clampSpan(p[1]) })
+              }}
+            />
+          }
+        />
+      </div>
+    </FigureFrame>
   )
 }

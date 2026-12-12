@@ -2,27 +2,157 @@
 title: 'Rectified flow'
 kind: technique
 summary: 'Rectified flow trains a velocity field on straight lines between independent noise and data, then pairs each noise sample with the model''s own output and retrains (reflow). Each round straightens the trajectories, so a few Euler steps, or one, suffice.'
-tags: [generative-models, diffusion-models]
-aliases: ['reflow', 'straight flows']
+tags: [generative-models, diffusion-models, worked-example]
+aliases: ['reflow', 'straight flows', '1-rectified flow', '2-rectified flow']
 requires: [flow-matching]
-related: [consistency-models, diffusion-distillation, optimal-transport]
-references: []
-status: stub
-updated: 2026-10-17
+related: [consistency-models, diffusion-distillation, optimal-transport, mean-flows-and-shortcut-models, stochastic-interpolants]
+references: [liu2023rectified, lee2024rectified, liu2024instaflow, esser2024sd3, tong2024cfm, pooladian2023multisample, lipman2023]
+status: draft
+updated: 2026-12-05
 ---
 
+import { ReflowStraightening } from './ReflowStraightening'
+
 <Definition>
-To be written.
+**Rectified flow** is a procedure that turns any pairing of two distributions into a deterministic
+transport map with straight paths <Cite id="liu2023rectified" />. Given
+pairs $(\xvec_0, \xvec_1)$ drawn from a coupling of a noise distribution $p_0$ and a data distribution $p_1$, it fits a
+velocity field $\vvec_{\thetavec}$ to the straight-line velocity $\xvec_1 - \xvec_0$ by
+<NoteLink to="flow-matching">flow matching</NoteLink>. The flow of the <Gloss name="ode" />
+$d\zvec_t/dt = \vvec_{\thetavec}(\zvec_t, t)$ then defines a new coupling, the pairs $(\zvec_0, \zvec_1)$ of a starting
+point and its endpoint. **Reflow** repeats the fit on the new pairs. The model after $k$ fits is the $k$-rectified flow;
+the first is flow matching with independent pairs.
 </Definition>
 
 ## Problem
 
+A flow-matching model samples by integrating its ODE, and its cost is the number of network evaluations. The
+trajectories of a flow-matching model trained on independent pairs of noise and data are curved: the straight training
+paths cross, the learned velocity averages the crossing paths, and the average turns as the mixture of paths through a
+point changes with time. An Euler step follows the tangent of a trajectory, so a curved trajectory needs many short
+steps. With one step from $t = 0$, every sample lands at the data mean, because the velocity at time 0 is
+$\expect[\xvec_1] - \xvec_0$.
+
+A straight trajectory, by contrast, is integrated exactly by a single Euler step. Rectified flow keeps the
+simulation-free training of flow matching and changes the pairs it trains on, until the trajectories of the model are
+straight.
+
 ## Mechanism
+
+### One rectification
+
+Start from any coupling $(\xvec_0, \xvec_1)$ with the right marginals; the first round uses independent pairs. Fit
+$\vvec_{\thetavec}$ by flow matching on $\xvec_t = (1 - t)\xvec_0 + t\xvec_1$. At the optimum, $\vvec_{\thetavec}$ is
+the marginal velocity $\vvec(\xvec, t) = \expect[\xvec_1 - \xvec_0 \mid \xvec_t = \xvec]$, whose flow maps $p_0$ to
+$p_1$ (the central result of flow matching). Solve the ODE from $\zvec_0 = \xvec_0$ to get $\zvec_1$. The new coupling
+$(\zvec_0, \zvec_1)$ has three properties <Cite id="liu2023rectified" />.
+
+- **Same marginals.** $\zvec_0 \sim p_0$ and $\zvec_1 \sim p_1$, because the flow transports $p_0$ to $p_1$.
+- **Deterministic.** $\zvec_1$ is a function of $\zvec_0$: the ODE is a map.
+- **No crossings.** The trajectories $\zvec_t$ of a regular ODE never cross, so the new straight lines from $\zvec_0$ to
+  $\zvec_1$ cross far less than the old ones.
+
+If no two straight lines of a coupling cross, then only one line passes through each point $\xvec$ at each time, the
+conditional expectation has a single term, and the marginal velocity equals the straight-line velocity of that line. The
+flow fitted on such a coupling is exactly straight. Reflow moves towards this fixed point.
+
+### Rectification lowers every convex transport cost
+
+The central result is that rectification never increases the expected transport cost $\expect[c(\zvec_1 - \zvec_0)]$ for
+any convex cost function $c$, such as $c(\uvec) = \norm{\uvec}^2$. The proof uses Jensen's inequality twice. Writing
+$\zvec_1 - \zvec_0$ as the integral of the velocity along the trajectory,
+
+$$
+\begin{aligned}
+\expect\brack{c(\zvec_1 - \zvec_0)} &= \expect\brack{c\paren{\int_0^1 \vvec(\zvec_t, t)\,dt}} \\
+&\le \int_0^1 \expect\brack{c\paren{\vvec(\zvec_t, t)}}dt \\
+&= \int_0^1 \expect\brack{c\paren{\vvec(\xvec_t, t)}}dt \\
+&\le \int_0^1 \expect\brack{c(\xvec_1 - \xvec_0)}dt = \expect\brack{c(\xvec_1 - \xvec_0)}.
+\end{aligned}
+$$
+
+The first inequality is Jensen's for the average over time. The middle equality holds because $\zvec_t$ and $\xvec_t$
+have the same distribution $p_t$ at every time. The second inequality is Jensen's for the conditional expectation
+$\vvec(\xvec_t, t) = \expect[\xvec_1 - \xvec_0 \mid \xvec_t]$. Equality holds throughout only when the velocity is
+constant along each trajectory and equal to $\xvec_1 - \xvec_0$, that is, when the paths are already straight and do not
+cross. Each reflow therefore lowers the squared transport distance, the absolute distance and every other convex cost at
+once. It is not optimal transport for a particular cost: the fixed point is a straight, non-crossing coupling, and in
+more than one dimension there are many of those.
+
+### Reflow in practice
+
+1. Train the 1-rectified flow by flow matching on independent pairs.
+2. Draw a large set of noise samples $\zvec_0$ and solve the model's ODE accurately for each, giving pairs
+   $(\zvec_0, \zvec_1)$.
+3. Train the 2-rectified flow on these fixed pairs, usually starting from the weights of the first model.
+4. Optionally repeat, or distil the straight flow into a one-step generator by regression of $\zvec_1$ on $\zvec_0$
+   (<NoteLink to="diffusion-distillation">distillation</NoteLink>).
+
+Liu et al. report that 2-rectified flow on <Gloss name="cifar-10" /> gives good samples with a single Euler step, and
+that distilling it further helps <Cite id="liu2023rectified" />. Lee et al. found that one reflow round is usually
+enough to make trajectories nearly straight, and that changes to the training of that round alone, a U-shaped density of
+training times and a perceptual loss, improved the one-step <Gloss name="fid" /> of 2-rectified flow on CIFAR-10 by up
+to 75 percent <Cite id="lee2024rectified" />.
+
+<ReflowStraightening />
 
 ## Worked example
 
+**Four pairs on a line.** Take noise points $-1.5, -0.5, 0.5, 1.5$ and data points $-2, -1, 1, 2$, each with probability
+$1/4$, and an independent draw that pairs them as $(-1.5, 1)$, $(-0.5, -2)$, $(0.5, 2)$, $(1.5, -1)$.
+
+1. **Crossings.** The lines of $(-1.5, 1)$ and $(-0.5, -2)$ cross: the first starts lower and ends higher. Of the six
+   pairs of lines, three cross.
+2. **Transport cost.** The mean squared length is
+   $(2.5^2 + 1.5^2 + 1.5^2 + 2.5^2)/4 = (6.25 + 2.25 + 2.25 + 6.25)/4 = 4.25$.
+3. **Rectified pairs.** In one dimension the trajectories of an ODE keep their order, so the flow sends the lowest noise
+   point to the lowest data point: $(-1.5, -2)$, $(-0.5, -1)$, $(0.5, 1)$, $(1.5, 2)$. No lines cross.
+4. **New cost.** Every line has length $0.5$, so the mean squared length is $0.25$, down from $4.25$. In one dimension
+   the order-preserving coupling is the optimal one for every convex cost, so one rectification reaches optimal
+   transport here.
+
+**One Euler step before and after reflow.** Take noise $\Gauss(0, 1)$ and data $\Gauss(2, 0.5^2)$ on the line.
+
+1. **1-rectified flow.** At $t = 0$ the point $\xvec_0$ is independent of $\xvec_1$, so
+   $\vvec(x, 0) = \expect[\xvec_1] - x = 2 - x$. One Euler step from $x_0 = 1$ lands at $1 + (2 - 1) = 2$; every
+   starting point lands at 2, a sample set of variance 0 instead of 0.25. The exact trajectory from $x_0 = 1$ is
+   $x_t = 2t + \sqrt{(1 - t)^2 + 0.25t^2}$, which passes $1.559$ at $t = 0.5$, below the chord's $1.75$, and ends at
+   $2.5$.
+2. **2-rectified flow.** The flow above maps $x_0$ to $2 + 0.5x_0$. The pairs $(x_0, 2 + 0.5x_0)$ have straight lines
+   that never cross, so the 2-rectified flow has the constant velocity $2 - 0.5x_0$ along each line. One Euler step from
+   $x_0 = 1$ lands at $1 + 1.5 = 2.5$, the exact endpoint, and the one-step samples have the right distribution
+   $\Gauss(2, 0.5^2)$.
+
 ## Cost
+
+- **Pair generation.** Each reflow round solves the previous model's ODE for every training pair. The ODE must be solved
+  accurately, with tens of steps or an adaptive solver, because solver error becomes error in the training data.
+- **Training.** A reflow round is a second training run of similar length, often fine-tuning the previous weights.
+  InstaFlow, which applied reflow to <Gloss name="ldm">Stable Diffusion</Gloss> before distilling it to one step,
+  reports a training cost of 199 A100 GPU-days <Cite id="liu2024instaflow" />.
+- **Sampling.** After reflow, one to a few Euler steps. The figure's 2-rectified flow with one step matches the
+  1-rectified flow with 32 steps.
 
 ## Trade-offs
 
+- **Reflow or a better coupling from the start.** Pairing noise and data within each minibatch by optimal transport also
+  reduces crossings, without generating pairs <Cite id="tong2024cfm" /> <Cite id="pooladian2023multisample" />. Its
+  effect shrinks in high dimension, where a minibatch is a sparse sample; reflow uses the model's own global pairing.
+- **Straightness against fidelity.** A $k$-rectified flow learns from samples of the $(k-1)$-th, so it inherits that
+  model's errors and adds its own. Straighter flows trade a little sample quality at many steps for much better quality
+  at few steps; the figure shows the second round losing ground at 32 steps.
+- **Reflow or distillation.** Reflow keeps an ODE model that can still be integrated with more steps.
+  <NoteLink to="consistency-models">Consistency models</NoteLink> and <NoteLink to="mean-flows-and-shortcut-models">mean
+  flows</NoteLink> instead train a network to take large steps directly, without a second data-generation pass.
+
 ## Pitfalls
+
+- **Two meanings of "rectified flow".** Esser et al. and many libraries call the straight-path flow-matching objective
+  itself "rectified flow" <Cite id="esser2024sd3" />. That is the 1-rectified flow, with curved trajectories; it has had
+  no reflow.
+- **Not optimal transport.** Rectification lowers every convex transport cost, but in more than one dimension its fixed
+  point is not the optimal transport map of any particular cost.
+- **A finite pair set.** Training on a fixed set of generated pairs can overfit them. Generating more pairs, or fresh
+  pairs during training, costs more ODE solves.
+- **Inaccurate pairs.** Pairs generated with too few solver steps carry the discretisation error of the first model into
+  the second, which then learns a straight path to the wrong endpoint.

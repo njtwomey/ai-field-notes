@@ -1,116 +1,218 @@
-import { useMemo } from 'react'
+import { useCallback, useMemo, useState } from 'react'
+import { band, cartesian, lines, referenceLines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { DraggableLine, FigureFrame, NumberField, ResponsiveChart, useJob, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { studentT } from 'omai-engine/dists'
 import {
-  Annotation,
-  Area,
-  Density,
-  Figure,
-  float,
-  formatNumber,
-  Handle,
-  int,
-  Plot,
-  Readout,
-  useAxis,
-  useComputed,
-  useFigureState,
-} from 'aifn-render'
-import { child, stream } from 'aifn-compute/foundation/random'
-import { accuracy } from 'aifn-compute/learning/metrics'
-import { kFold, repeated } from 'aifn-compute/learning/validate'
-import { bayesianCorrelatedTTest, correctedResampledTTest } from 'aifn-compute/probability/tests'
-import { differences, drawPair, learner } from '../_shared/equalLearners'
+  bayesianCorrelatedTTest,
+  correctedResampledTTest,
+  type BayesianCorrelatedResult,
+} from 'omai-engine/learn/model-selection'
+import { toFlat } from 'omai-engine/tensor'
+import { contentStage } from '@/workers/stage'
+import type { Comparison, ComparisonInput } from '../_shared/bayesian-comparison.stage'
 
 const fmt = (v: number) => (Number.isFinite(v) ? formatNumber(Number(v.toPrecision(3))) : '—')
 const FOLDS = 10
-const REPEATS = 10
 /** The correlation between fold differences that the correlated t-test assumes: the test fraction 1/K. */
 const RHO = 1 / FOLDS
 const GRID = 80
-/** Training sets averaged for the true mean difference, and the fresh rows each is scored on. */
-const TRUTH_SETS = 200
-const FRESH = 2000
+const CURVE = 241
+const MAX_ROPE = 0.1
+/** A posterior can be drawn when its scale is positive (it is 0 when every difference is equal). */
+const drawable = (r: BayesianCorrelatedResult) => r.scale > 0 && Number.isFinite(r.scale)
+
+/** The last result a job finished with, kept while a new one runs. */
+function useLastResult<R>(result: R | undefined): R | undefined {
+  const [held, setHeld] = useState<R | undefined>(result)
+  if (result !== undefined && result !== held) setHeld(result)
+  return result ?? held
+}
+
+/** A range that only grows while `key` stays the same, and starts again from `fit` when it changes. */
+function useHeldRange(fit: readonly [number, number], key: string): [number, number] {
+  const [held, setHeld] = useState({ key, range: [fit[0], fit[1]] as [number, number] })
+  const next: [number, number] =
+    held.key === key ? [Math.min(held.range[0], fit[0]), Math.max(held.range[1], fit[1])] : [fit[0], fit[1]]
+  if (held.key !== key || next[0] !== held.range[0] || next[1] !== held.range[1]) setHeld({ key, range: next })
+  return next
+}
 
 /**
  * The posterior of the mean difference in accuracy from the Bayesian correlated t-test on 10 repeats of 10-fold
  * cross-validation, with a draggable region of practical equivalence and the posterior that ignores the correlation.
  */
 export function PosteriorWithRope() {
-  const state = useFigureState({
-    n: int(200, { ge: 60, le: 600, suggestions: [100, 200, 400], label: 'rows n' }),
-    handicap: float(0.15, { ge: 0, le: 1, suggestions: [0, 0.15, 0.4], label: "noise on B's inputs" }),
-    rope: float(0.01, { ge: 0, le: 0.1, suggestions: [0, 0.01, 0.02], label: 'rope half-width' }),
-    seed: int(2, { ge: 1, le: 999, label: 'data set' }),
-  })
-  const { n, handicap, rope, seed } = state
-  const computed = useComputed(
-    () => {
-      const s = stream(`comparing/bayesian/${seed}`)
-      const pair = drawPair(child(s, 'data'), n, handicap)
-      return differences(pair, repeated(kFold({ k: FOLDS, shuffle: true }), REPEATS), child(s, 'cv'))
-    },
+  const tk = useTokens()
+  const [n, setN] = useState(200)
+  const [handicap, setHandicap] = useState(0.15)
+  const [rope, setRope] = useState(0.01)
+  const [seed, setSeed] = useState(2)
+  const stages = useMemo(
+    () => [
+      contentStage<undefined, Comparison>({
+        name: 'cross-validating',
+        module: 'comparing-learning-algorithms/_shared/bayesian-comparison',
+        fn: 'bayesianComparison',
+        input: (): ComparisonInput => ({ n, handicap, seed }),
+      }),
+    ],
     [n, handicap, seed],
-    { mode: 'release' },
   )
-  const diffs = computed.value
-  // The estimand: A's minus B's expected accuracy when trained on 9n/10 rows, averaged over fresh training sets.
-  const truth = useComputed(
-    () => {
-      const s = stream('comparing/bayesian/truth')
-      const fresh = drawPair(child(s, 'fresh'), FRESH, handicap)
-      let total = 0
-      for (let r = 0; r < TRUTH_SETS; r++) {
-        const train = drawPair(child(s, 'train', r), Math.round((n * (FOLDS - 1)) / FOLDS), handicap)
-        total +=
-          accuracy(fresh.a.y, learner.fit(train.a).decide(fresh.a.x)) -
-          accuracy(fresh.b.y, learner.fit(train.b).decide(fresh.b.x))
-      }
-      return total / TRUTH_SETS
-    },
-    [n, handicap],
-    { mode: 'release' },
-  )
+  const job = useJob<Comparison>({ stages, inputs: [stages] })
+  // The shown differences, with the design they were made with (for the corrected test and the held axis).
+  const made = useLastResult(job.phase === 'done' ? job.result : undefined)
+  const stale = job.phase === 'running'
   const view = useMemo(() => {
+    if (made === undefined) return null
+    const { diffs, truth } = made
     const correlated = bayesianCorrelatedTTest(diffs, { rho: RHO, rope })
     const naive = bayesianCorrelatedTTest(diffs, { rho: 0, rope })
     const frequentist = correctedResampledTTest(diffs, {
-      trainSize: (n * (FOLDS - 1)) / FOLDS,
-      testSize: n / FOLDS,
+      nTrain: (made.n * (FOLDS - 1)) / FOLDS,
+      nTest: made.n / FOLDS,
     })
-    const post = correlated.posterior
+    const density = (r: BayesianCorrelatedResult, xs: readonly number[]) =>
+      drawable(r) ? Array.from(toFlat(studentT(r.df, r.mean, r.scale).prob([...xs]))) : xs.map(() => 0)
     const xs = Array.from({ length: GRID + 1 }, (_, i) => -rope + (2 * rope * i) / GRID)
-    const ys = post ? xs.map((x) => post.prob(x) as number) : xs.map(() => 0)
-    return { correlated, naive, frequentist, xs, ys }
-  }, [diffs, rope, n])
-  const { correlated, naive, frequentist } = view
-  const x = useAxis({ label: 'mean difference in accuracy, A minus B' })
-  const y = useAxis({ label: 'posterior density', range: [0, undefined] })
+    // The curves span the correlated posterior's bulk, the rope and the truth.
+    const spread = drawable(correlated) ? 5 * correlated.scale : 0.05
+    const lo = Math.min(correlated.mean - spread, -rope, truth) - 0.005
+    const hi = Math.max(correlated.mean + spread, rope, truth) + 0.005
+    const grid = Array.from({ length: CURVE }, (_, i) => lo + ((hi - lo) * i) / (CURVE - 1))
+    const curves = { correlated: density(correlated, grid), naive: density(naive, grid) }
+    const peak = Math.max(...curves.correlated, ...curves.naive, 1)
+    return {
+      correlated,
+      naive,
+      frequentist,
+      xs,
+      ys: density(correlated, xs),
+      grid,
+      curves,
+      range: [lo, hi] as const,
+      peak,
+    }
+  }, [made, rope])
+  // Held while the rope is dragged, so the axis does not move under the pointer.
+  const xRange = useHeldRange(
+    view?.range ?? [-0.05, 0.05],
+    made === undefined ? '' : `${made.n}/${made.handicap}/${made.seed}`,
+  )
+  const truth = made?.truth ?? NaN
+  const build = useCallback(
+    (fig: Figure) => {
+      const opacity = stale ? 0.4 : 1
+      const layers =
+        view === null
+          ? []
+          : [
+              lines([
+                ...(drawable(view.correlated)
+                  ? [{ name: 'posterior, ρ = 0.1', x: view.grid, y: view.curves.correlated, colour: tk.tab0, opacity }]
+                  : []),
+                ...(drawable(view.naive)
+                  ? [
+                      {
+                        name: 'posterior, ρ = 0',
+                        x: view.grid,
+                        y: view.curves.naive,
+                        colour: tk.tab1,
+                        dash: 'dashed' as const,
+                        opacity,
+                      },
+                    ]
+                  : []),
+              ]),
+              ...(rope > 0
+                ? [
+                    band([
+                      {
+                        name: 'mass in the rope',
+                        x: view.xs,
+                        lower: view.xs.map(() => 0),
+                        upper: view.ys,
+                        colour: tk.tab0,
+                        opacity: 0.3,
+                      },
+                    ]),
+                  ]
+                : []),
+              referenceLines({ x: [-rope] }, { colour: tk.muted, dash: 'dashed' }),
+              referenceLines({ x: [{ value: truth, label: 'truth' }] }, { colour: tk.fg, dash: 'solid' }),
+            ]
+      return cartesian(layers, {
+        figure: fig,
+        x: { label: 'mean difference in accuracy, A minus B', limits: xRange },
+        y: { label: 'posterior density', limits: [0, (view?.peak ?? 1) * 1.05] },
+      })
+    },
+    [view, rope, truth, stale, xRange, tk],
+  )
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Posterior probabilities around a region of practical equivalence"
-      state={state}
       caption="One simulated data set of n rows from the circle problem: learner A is a depth-4 tree on the inputs, B the same tree on rotated inputs with added noise, so B is worse when the noise is positive and equal to A when it is 0. The solid curve is the posterior of the mean difference in accuracy from the Bayesian correlated t-test on the 100 fold differences of 10 repeats of 10-fold cross-validation, with correlation ρ = 1/10. The shaded area is its mass inside the region of practical equivalence (rope); drag the line at its right edge to resize it. The solid vertical line is the true mean difference, A's minus B's expected accuracy when trained on 9n/10 rows, estimated from 200 fresh training sets scored on 2000 fresh rows (Monte Carlo error about 0.004). The dashed curve sets ρ = 0, treating the 100 differences as independent: it is far narrower than the evidence supports."
-      readouts={{
-        'correlated t-test (ρ = 0.1)': (
-          <>
-            <Readout label="P(B practically better)" value={fmt(correlated.pLeft)} />
-            <Readout label="P(practically equivalent)" value={fmt(correlated.pRope)} />
-            <Readout label="P(A practically better)" value={fmt(correlated.pRight)} />
-          </>
-        ),
-        'ignoring the correlation (ρ = 0)': <Readout label="P(A practically better)" value={fmt(naive.pRight)} />,
-        'corrected resampled t-test': <Readout label="p" value={fmt(frequentist.pValue)} />,
-        truth: <Readout label="true mean difference" value={fmt(truth.value)} />,
-      }}
+      controls={
+        <>
+          <NumberField
+            label="rows n"
+            value={n}
+            onChange={setN}
+            min={60}
+            max={600}
+            integer
+            ladder={[100, 200, 400]}
+            slider={false}
+          />
+          <NumberField
+            label="noise on B's inputs"
+            value={handicap}
+            onChange={setHandicap}
+            min={0}
+            max={1}
+            ladder={[0, 0.15, 0.4]}
+            slider={false}
+          />
+          <NumberField
+            label="rope half-width"
+            value={rope}
+            onChange={setRope}
+            min={0}
+            max={MAX_ROPE}
+            ladder={[0, 0.01, 0.02]}
+            slider={false}
+          />
+          <NumberField label="data set" value={seed} onChange={setSeed} min={1} max={999} integer slider={false} />
+        </>
+      }
+      readouts={[
+        { label: 'correlated t-test (ρ = 0.1): P(B practically better)', value: fmt(view?.correlated.left ?? NaN) },
+        { label: 'correlated t-test: P(practically equivalent)', value: fmt(view?.correlated.rope ?? NaN) },
+        { label: 'correlated t-test: P(A practically better)', value: fmt(view?.correlated.right ?? NaN) },
+        { label: 'ignoring the correlation (ρ = 0): P(A practically better)', value: fmt(view?.naive.right ?? NaN) },
+        { label: 'corrected resampled t-test: p', value: fmt(view?.frequentist.pValue ?? NaN) },
+        { label: 'true mean difference', value: fmt(truth) },
+      ]}
     >
-      <Plot x={x} y={y}>
-        {correlated.posterior && <Density name="posterior, ρ = 0.1" dist={correlated.posterior} slot={0} />}
-        {naive.posterior && <Density name="posterior, ρ = 0" dist={naive.posterior} slot={1} dashed />}
-        {rope > 0 && <Area name="mass in the rope" x={view.xs} y={view.ys} slot={0} opacity={0.3} line={false} />}
-        <Annotation x={-rope} dashed />
-
-        <Annotation x={truth.value} text="truth" emphasis />
-        <Handle kind="x" at={rope} label="rope" onDrag={(v) => state.set('rope', Math.min(0.1, Math.max(0, v)))} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart
+        aspect={720 / 280}
+        narrowAspect={1.3}
+        build={build}
+        overlay={
+          <DraggableLine
+            axis="x"
+            value={rope}
+            onChange={(v) => setRope(Math.min(MAX_ROPE, Math.max(0, v)))}
+            min={0}
+            max={MAX_ROPE}
+            label="rope"
+          />
+        }
+      />
+    </FigureFrame>
   )
 }

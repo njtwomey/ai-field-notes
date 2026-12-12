@@ -5,26 +5,222 @@ summary: 'With linear features, on-policy semi-gradient TD converges to a fixed 
 tags: [reinforcement-learning, temporal-difference, function-approximation, worked-example]
 aliases: ['semi-gradient TD', 'linear TD', 'TD fixed point', 'Baird''s counterexample', 'tile coding', 'gradient TD methods', 'deadly triad']
 requires: [temporal-difference-learning, stochastic-gradient-descent-for-linear-models]
-related: [deep-q-network, fitted-q-iteration, off-policy-evaluation-in-reinforcement-learning]
-references: []
-status: stub
-updated: 2026-10-17
+partOf: [reinforcement-learning]
+related: [deep-q-network, fitted-q-iteration, off-policy-evaluation-in-reinforcement-learning, eligibility-traces]
+references: [sutton2018, tsitsiklis1997, baird1995, bradtke1996, sutton2009, sutton2016emphatic, mnih2015, vanhasselt2018, gallici2024]
+status: draft
+updated: 2026-12-05
 ---
 
+import { BairdDivergence } from './BairdDivergence'
+
 <Definition>
-To be written.
+**Semi-gradient TD** learns a parametric value estimate $\hat v(s, \wvec)$, with weights $\wvec \in \reals^d$, by the
+update $\wvec \leftarrow \wvec + \alpha\,\delta_t\,\nabla_{\wvec}\hat v(S_t, \wvec)$, where
+$\delta_t = R_{t+1} + \gamma\hat v(S_{t+1}, \wvec) - \hat v(S_t, \wvec)$ is the
+<NoteLink to="temporal-difference-learning">TD error</NoteLink>. With linear features and data from the policy being
+evaluated, it converges to the **TD fixed point**, whose value error is at most $1/(1 - \gamma)$ times the smallest
+error the features allow <Cite id="tsitsiklis1997" />. The **deadly triad** is the combination of function
+approximation, bootstrapping and off-policy training. Under it the weights can diverge to infinity
+<Cite id="sutton2018" />.
 </Definition>
 
 ## Intuition
 
+A table stores one number per state. Most problems have too many states for a table, and a state seen once should inform
+the values of similar states. A parametric estimate shares weights between states, so an update at one state changes the
+values of others. That sharing is the point of function approximation and the source of its instability.
+
+In TD learning the target itself is a value estimate. Raising $\hat v(S_t, \wvec)$ can also raise
+$\hat v(S_{t+1}, \wvec)$, the value in the target. On-policy, the next state is itself visited and updated in proportion
+to how often the policy goes there, and its own update pulls its value back towards its own target. Off-policy, the data
+may update a state again and again without ever updating the state its target comes from. Each update then raises both
+the estimate and the target, and the weights can grow without bound.
+
 ## Semi-gradient TD
+
+A natural objective for an approximate value is the **mean squared value error**
+
+$$
+\overline{\mathrm{VE}}(\wvec) = \sum_s \mu(s)\paren{v_\pi(s) - \hat v(s, \wvec)}^2,
+$$
+
+where $\mu(s)$ is the fraction of time spent in state $s$. <Gloss name="sgd">Stochastic gradient descent</Gloss> on
+$\overline{\mathrm{VE}}$ would use the update
+$\wvec \leftarrow \wvec + \alpha\paren{v_\pi(S_t) - \hat v(S_t, \wvec)}\nabla_{\wvec}\hat v(S_t, \wvec)$. The true value
+$v_\pi(S_t)$ is unknown, and a target $U_t$ stands in for it. With the Monte Carlo return $U_t = G_t$, an unbiased
+sample of $v_\pi(S_t)$, the update is a true stochastic gradient step and converges to a local minimum of
+$\overline{\mathrm{VE}}$. With the TD target $U_t = R_{t+1} + \gamma\hat v(S_{t+1}, \wvec)$, the target depends on
+$\wvec$, but the update treats it as a constant. It follows only part of a gradient, hence **semi-gradient**. It is not
+the gradient of any objective, and its convergence needs a separate argument.
+
+The **linear** case $\hat v(s, \wvec) = \wvec\transpose\xvec(s)$, with a feature vector $\xvec(s) \in \reals^d$, has
+$\nabla_{\wvec}\hat v = \xvec(s)$ and is the one with a full theory. Common features are polynomials or Fourier bases of
+a continuous state and **tile coding**: several overlapping grids, offset from each other, each contributing one active
+binary feature, the tile that contains the state. A state then activates one tile per grid, and nearby states share most
+of their tiles. A neural network is the nonlinear case, with $\nabla_{\wvec}\hat v$ computed by backpropagation.
 
 ## The TD fixed point
 
+Write $\xvec_t = \xvec(S_t)$. The linear semi-gradient TD(0) update is
+
+$$
+\wvec_{t+1} = \wvec_t + \alpha\paren{R_{t+1}\xvec_t - \xvec_t\paren{\xvec_t - \gamma\xvec_{t+1}}\transpose\wvec_t}.
+$$
+
+In steady state, its expected value is $\alpha(\bvec - \Amat\wvec_t)$ with
+
+$$
+\begin{aligned}
+\Amat &= \expect\brack{\xvec_t\paren{\xvec_t - \gamma\xvec_{t+1}}\transpose} = \Xmat\transpose\Dmat(\eye - \gamma\Pmat)\Xmat, \\
+\bvec &= \expect\brack{R_{t+1}\xvec_t} = \Xmat\transpose\Dmat\rvec,
+\end{aligned}
+$$
+
+where $\Xmat$ stacks the feature vectors as rows, one per state; $\Dmat$ is diagonal with the state distribution $\mu$;
+$\Pmat$ is the state transition matrix of the policy; and $\rvec$ holds the expected reward on leaving each state. If
+the expected update converges, it converges to the solution of $\Amat\wvec = \bvec$, the **TD fixed point**
+$\wvec_{\mathrm{TD}} = \Amat^{-1}\bvec$.
+
+The expected update converges when $\Amat$ is positive definite. On-policy, $\mu$ is the stationary distribution of
+$\Pmat$, and for any vector $\yvec$ of values,
+
+$$
+\begin{aligned}
+\yvec\transpose\Dmat(\eye - \gamma\Pmat)\yvec &= {\norm{\yvec}}_\mu^2 - \gamma\,\yvec\transpose\Dmat\Pmat\yvec \\
+&\ge {\norm{\yvec}}_\mu^2 - \gamma{\norm{\yvec}}_\mu{\norm{\Pmat\yvec}}_\mu \\
+&\ge (1 - \gamma){\norm{\yvec}}_\mu^2,
+\end{aligned}
+$$
+
+where ${\norm{\yvec}}_\mu^2 = \sum_s \mu(s)y(s)^2$. The first inequality is Cauchy–Schwarz. The second uses
+${\norm{\Pmat\yvec}}_\mu \le {\norm{\yvec}}_\mu$, which holds because averaging over next states cannot increase a
+squared norm under the stationary distribution (Jensen's inequality). With $\yvec = \Xmat\zvec$ for any nonzero $\zvec$
+and features of full rank, $\zvec\transpose\Amat\zvec > 0$. Every mode of the mean update shrinks, and with
+Robbins–Monro step sizes the stochastic iterates converge to
+$\wvec_{\mathrm{TD}}$ with probability 1 <Cite id="tsitsiklis1997" />.
+
+**How good is the fixed point.** Let $\Pi$ be the projection onto the span of the features in ${\norm{\cdot}}_\mu$, the
+best fit, and let $T_\pi v = \rvec + \gamma\Pmat v$ be the <NoteLink to="bellman-equations">Bellman operator</NoteLink>.
+The TD fixed point solves the **projected Bellman equation**
+$\Xmat\wvec_{\mathrm{TD}} = \Pi T_\pi\Xmat\wvec_{\mathrm{TD}}$. The projected operator $\Pi T_\pi$ is a
+$\gamma$-contraction in ${\norm{\cdot}}_\mu$. Writing $\hat\vvec = \Xmat\wvec_{\mathrm{TD}}$ and $\vvec = v_\pi$, the
+error splits into two orthogonal parts:
+
+$$
+\begin{aligned}
+\lVert\hat\vvec - \vvec\rVert_\mu^2 &= {\norm{\hat\vvec - \Pi\vvec}}_\mu^2 + {\norm{\Pi\vvec - \vvec}}_\mu^2 \\
+&\le \gamma^2{\norm{\hat\vvec - \vvec}}_\mu^2 + {\norm{\Pi\vvec - \vvec}}_\mu^2.
+\end{aligned}
+$$
+
+The inequality uses $\hat\vvec - \Pi\vvec = \Pi T_\pi\hat\vvec - \Pi T_\pi\vvec$ and the contraction. Rearranging,
+
+$$
+\overline{\mathrm{VE}}(\wvec_{\mathrm{TD}}) \le \frac{1}{1 - \gamma^2}\min_{\wvec}\overline{\mathrm{VE}}(\wvec) \le \frac{1}{1 - \gamma}\min_{\wvec}\overline{\mathrm{VE}}(\wvec).
+$$
+
+When the features can represent $v_\pi$ exactly, TD finds it. Otherwise the TD solution can be much worse than the best
+fit when $\gamma$ is close to 1. **Least-squares TD (LSTD)** estimates $\Amat$ and $\bvec$ from data and solves for
+$\wvec_{\mathrm{TD}}$ directly, with no step size, at a cost of $O(d^2)$ per step <Cite id="bradtke1996" />.
+
+<Derivation title="Why the projected Bellman operator contracts">
+For any $\uvec, \vvec$,
+${\norm{T_\pi\uvec - T_\pi\vvec}}_\mu = \gamma{\norm{\Pmat(\uvec - \vvec)}}_\mu \le \gamma{\norm{\uvec - \vvec}}_\mu$ by
+the stationarity argument above. An <NoteLink to="orthogonal-projection">orthogonal projection</NoteLink> does not
+increase the norm, so ${\norm{\Pi T_\pi\uvec - \Pi T_\pi\vvec}}_\mu \le \gamma{\norm{\uvec - \vvec}}_\mu$. Pythagoras
+applies because $\hat\vvec - \Pi\vvec$ lies in the feature span and $\Pi\vvec - \vvec$ is orthogonal to it.
+</Derivation>
+
 ## Divergence off-policy
+
+Off-policy, the transitions are weighted by a behaviour distribution $\mu_b$ rather than by the stationary distribution
+of the target policy. The matrix becomes $\Amat = \Xmat\transpose\Dmat_b(\eye - \gamma\Pmat_\pi)\Xmat$, the stationarity
+step of the argument fails, and $\Amat$ need not be positive definite. The expected update can then grow along some
+direction of $\wvec$.
+
+The smallest example has two states with one weight $w$ and features 1 and 2, so their values are $w$ and $2w$. The only
+transition in the data goes from the first state to the second with reward 0. Semi-gradient TD(0) gives
+$w \leftarrow w + \alpha(0 + \gamma \cdot 2w - w) \cdot 1 = \paren{1 + \alpha(2\gamma - 1)}w$. For $\gamma > 1/2$ every
+update multiplies $w$ by more than 1. On-policy, the second state would also be updated towards its own target, which
+would pull $w$ back.
+
+**Baird's counterexample** shows divergence with a full set of features, uniform visits and the expected update, so the
+failure is not a matter of noise or of unlucky sampling <Cite id="baird1995" />.
+
+<BairdDivergence />
+
+The seven states have eight weights, more than enough to represent the true values, which are all 0. The target policy
+always moves to the lower state. Off-policy semi-gradient TD drives the weights to infinity for any positive step size:
+after 1000 steps with $\alpha = 0.01$ the value error has grown from 5.3 to over 400. Evaluating the behaviour policy
+itself with the same learner and features converges.
+
+**The triad.** Divergence needs all three ingredients <Cite id="sutton2018" />. Tabular methods, with no function
+approximation, converge off-policy. Monte Carlo targets, with no bootstrapping, give a true gradient method. On-policy
+linear TD converges, as derived above. Removing one ingredient costs something: tables do not generalise, Monte Carlo
+has high variance, and on-policy learning cannot reuse old data or learn about a greedy policy while exploring.
+
+**Remedies.**
+
+- **Gradient TD methods** such as GTD2 and TDC perform true stochastic gradient descent on the mean squared projected
+  Bellman error ${\norm{\Pi T_\pi\hat\vvec - \hat\vvec}}_\mu^2$, with a second weight vector that tracks a least-squares
+  estimate of the expected TD error. They converge off-policy with linear features at linear cost per step
+  <Cite id="sutton2009" />. In the figure, TDC stays bounded.
+- **Emphatic TD** reweights each update by an emphasis that restores the stability of the on-policy weighting
+  <Cite id="sutton2016emphatic" />.
+- **Target networks and experience replay** in the <NoteLink to="deep-q-network">deep Q-network</NoteLink> hold the
+  bootstrapping target fixed for thousands of updates, which turns each period into a regression problem
+  <Cite id="mnih2015" />.
 
 ## Worked example
 
+A two-state cycle shows how far the TD fixed point can sit from the best fit. The policy alternates deterministically
+between states 1 and 2. Leaving state 1 pays 0; leaving state 2 pays 1. The discount is $\gamma = 0.9$, and each state
+is visited half the time, $\mu = (0.5, 0.5)$. A single weight $w$ with features $x(1) = 1$ and $x(2) = 2$ gives values
+$w$ and $2w$.
+
+1. **True values.** The Bellman equations $v_1 = 0.9\,v_2$ and $v_2 = 1 + 0.9\,v_1$ give $v_1 = 0.9/0.19 = 4.737$ and
+   $v_2 = 5.263$.
+2. **Best fit.** Minimising $0.5(w - 4.737)^2 + 0.5(2w - 5.263)^2$ gives $w^\ast = (4.737 + 2 \cdot 5.263)/5 = 3.053$,
+   with $\overline{\mathrm{VE}} = 1.77$.
+3. **TD fixed point.**
+   $A = 0.5 \cdot 1 \cdot (1 - 0.9 \cdot 2) + 0.5 \cdot 2 \cdot (2 - 0.9 \cdot 1) = -0.4 + 1.1 = 0.7$ and
+   $b = 0.5 \cdot 1 \cdot 0 + 0.5 \cdot 2 \cdot 1 = 1$. So $w_{\mathrm{TD}} = 1/0.7 = 1.429$, with values $(1.43, 2.86)$
+   and $\overline{\mathrm{VE}} = 8.37$.
+4. **The bound.** The ratio $8.37/1.77 = 4.72$ is below $1/(1 - \gamma^2) = 5.26$, as the derivation requires. $A$ is
+   positive, so TD converges to this point on-policy.
+5. **Off-policy.** If only the transition from state 1 is ever updated, the factor per update is
+   $1 + \alpha(2\gamma - 1) = 1.08$ for $\alpha = 0.1$. After 100 updates $w$ has grown by a factor of
+   $1.08^{100} \approx 2200$.
+
+## Practice
+
+Deep value-based agents combine all three ingredients. They are kept stable by target networks, replay, multi-step
+returns and <NoteLink to="expected-sarsa-and-double-q-learning">double estimators</NoteLink> rather than by a
+convergence guarantee. An empirical study of deep Q-networks analyses how these components affect whether the triad
+shows <Cite id="vanhasselt2018" />. Gallici and colleagues prove that regularisation such as
+<NoteLink to="layer-normalisation">layer normalisation</NoteLink> in the value network yields convergent TD without a
+target network or a replay buffer, even off-policy. Their PQN agent, <NoteLink to="q-learning">Q-learning</NoteLink>
+with layer normalisation and parallel environments, runs up to 50 times faster than DQN <Cite id="gallici2024" />.
+Linear methods remain in use where features are fixed: LSTD and gradient TD for <NoteLink to="policy-iteration">policy
+evaluation</NoteLink>, and tile coding for small control problems. <NoteLink to="fitted-q-iteration">Fitted
+Q-iteration</NoteLink> replaces the incremental update by repeated regression onto fixed targets.
+
 ## Assumptions
 
+- **On-policy sampling for the guarantee.** The convergence proof needs $\mu$ to be the stationary distribution of the
+  policy being evaluated.
+- **Linear features of full rank.** With nonlinear approximators, even on-policy semi-gradient TD has known divergent
+  examples <Cite id="tsitsiklis1997" />.
+- **Step sizes.** Convergence with probability 1 assumes decreasing step sizes; a constant step size gives fluctuation
+  around the fixed point.
+
 ## Pitfalls
+
+- **The fixed point is not the best fit.** On-policy convergence guarantees the TD solution, not the minimum of
+  $\overline{\mathrm{VE}}$. With poor features and $\gamma$ near 1 the gap is large.
+- **Importance ratios do not fix divergence.** Baird's counterexample diverges with exact
+  importance weighting; the problem is the state distribution, not the action
+  probabilities.
+- **Shared weights spread errors.** One state with a large TD error moves the values of every state that shares its
+  features.

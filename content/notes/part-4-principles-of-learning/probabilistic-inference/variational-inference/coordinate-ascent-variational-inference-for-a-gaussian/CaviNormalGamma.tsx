@@ -1,19 +1,8 @@
-import { useMemo, useState } from 'react'
-import {
-  Curve,
-  Figure,
-  float,
-  formatNumber,
-  int,
-  Plot,
-  Player,
-  Points,
-  Readout,
-  seriesLayers,
-  type SeriesSpec,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
+import { useCallback, useEffect, useMemo } from 'react'
+import { cartesian, lines, points, type Curve } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, Player, ResponsiveChart, useParams, usePlayback, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
 import {
   contour,
   elbo,
@@ -27,7 +16,9 @@ import {
   type Factors,
   type Prior,
 } from './cavi'
-import { normal, stream } from 'aifn-compute/foundation/random'
+import { Generator, keyFromPath } from 'omai-engine/random'
+import { item } from 'omai-engine/tensor'
+import { fitRange, useHeldRange } from '../../_shared/figure'
 
 /** Half-steps of coordinate ascent computed ahead of time; the player walks through them a sweep at a time. */
 const MAX_SWEEPS = 25
@@ -37,18 +28,12 @@ const MAX_SWEEPS = 25
  * monotonically towards log p(x), and the factorised q ends up narrower in μ than the exact Normal-Gamma posterior.
  */
 export function CaviNormalGamma() {
-  const state = useFigureState({
-    n: int(10, { min: 2, max: 50, step: 1, label: 'observations N' }),
-    trueMu: float(1, { min: -2, max: 2, step: 0.1, label: 'true mean μ' }),
-    trueTau: float(2, { min: 0.25, max: 4, step: 0.25, label: 'true precision τ' }),
-    lambda0: float(1, { min: 0.1, max: 10, step: 0.1, label: 'prior strength λ₀' }),
-    init: float(0.1, { min: 0.05, max: 5, step: 0.05, label: 'initial guess E[τ]' }),
-    seed: int(1, { min: 0, max: 20, step: 1, label: 'seed' }),
-  })
+  const tk = useTokens()
+  const { values: state, set } = useParams({ n: 10, trueMu: 1, trueTau: 2, lambda0: 1, init: 0.1, seed: 1 })
 
   const run = useMemo(() => {
-    const g = stream(state.seed)
-    const x = Array.from({ length: state.n }, () => state.trueMu + normal(g) / Math.sqrt(state.trueTau))
+    const g = new Generator(keyFromPath(0, state.seed))
+    const x = Array.from({ length: state.n }, () => state.trueMu + item(g.normal([])) / Math.sqrt(state.trueTau))
     const s = statistics(x)
     const prior: Prior = { mu0: 0, lambda0: state.lambda0, a0: 1, b0: 1 }
     // Start q(τ) with mean equal to the initial guess, then set q(μ) from it.
@@ -73,91 +58,176 @@ export function CaviNormalGamma() {
     }
   }, [state.n, state.trueMu, state.trueTau, state.lambda0, state.init, state.seed])
 
-  // The visible half-step, reset whenever the problem changes.
+  // The visible half-step, reset to the first sweep whenever the problem changes.
   const key = `${state.n}|${state.trueMu}|${state.trueTau}|${state.lambda0}|${state.init}|${state.seed}`
-  const [cursor, setCursor] = useState({ key, sweep: 0 })
-  const sweep = cursor.key === key ? cursor.sweep : 0
   const sweeps = Math.ceil(run.converged / 2) + 1
+  const pb = usePlayback(sweeps, { fps: 60 })
+  const { pause, seek } = pb
+  useEffect(() => {
+    pause()
+    seek(0)
+  }, [key, pause, seek])
+  const sweep = Math.min(pb.frame, sweeps - 1)
   const at = Math.min(2 * sweep, run.converged)
   const q = run.states[at]
 
-  const contours: SeriesSpec[] = useMemo(() => {
+  const contours = useMemo(() => {
     const e = run.exact
     const exactMode: [number, number] = [e.mu, (e.a - 0.5) / e.b]
     const exactScale: [number, number] = [1 / Math.sqrt(e.lambda * exactMode[1]), Math.sqrt(e.a) / e.b]
     const qMode: [number, number] = [q.mu, (q.a - 1) / q.b]
     const qScale: [number, number] = [1 / Math.sqrt(q.lambda), Math.sqrt(q.a) / q.b]
     return [
-      ...[1, 2].map((k): SeriesSpec => ({
+      ...[1, 2].map((k): Curve => ({
         name: 'exact posterior',
-        type: 'line',
         ...contour(logExact(e), exactMode, exactScale, k),
-        slot: 0,
-        dashed: k === 2,
+        colour: tk.tab0,
+        dash: k === 2 ? 'dashed' : 'solid',
       })),
-      ...[1, 2].map((k): SeriesSpec => ({
+      ...[1, 2].map((k): Curve => ({
         name: 'mean-field q',
-        type: 'line',
         ...contour(logQ(q), qMode, qScale, k),
-        slot: 1,
-        dashed: k === 2,
+        colour: tk.tab1,
+        dash: k === 2 ? 'dashed' : 'solid',
       })),
-      { name: 'true (μ, τ)', type: 'scatter', x: [state.trueMu], y: [state.trueTau], emphasis: true },
     ]
-  }, [run.exact, q, state.trueMu, state.trueTau])
+  }, [run.exact, q, tk])
 
   const trace = useMemo(() => {
     const steps = run.elbos.slice(0, at + 1)
-    const xs = steps.map((_, i) => i / 2)
-    return [
-      { name: 'ELBO', x: xs, y: steps, slot: 1 },
-      { name: 'ELBO at each update', x: xs, y: steps, slot: 1 },
-      {
-        name: 'log p(x)',
-        x: [0, Math.max(at / 2, 1)],
-        y: [run.evidence, run.evidence],
-        slot: 0,
-        dashed: true,
-      },
-    ] as const
-  }, [run.elbos, run.evidence, at])
+    return { xs: steps.map((_, i) => i / 2), ys: steps }
+  }, [run.elbos, at])
+
+  const xs = contours.flatMap((c) => c.x as number[])
+  const ys = contours.flatMap((c) => c.y as number[])
+  const muRange = useHeldRange(fitRange([...xs, state.trueMu]))
+  const tauRange = useHeldRange(fitRange([...ys, state.trueTau]))
+  const sweepRange = useHeldRange(fitRange([0, Math.max(at / 2, 1)], 0))
+  const elboRange = useHeldRange(fitRange([...trace.ys, run.evidence]))
+
+  const buildContours = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines(contours),
+          points([
+            {
+              name: 'true (μ, τ)',
+              x: [state.trueMu],
+              y: [state.trueTau],
+              colour: tk.fg,
+              symbol: 'diamond',
+              size: 14,
+            },
+          ]),
+        ],
+        { figure: fig, x: { label: 'mean μ', limits: muRange }, y: { label: 'precision τ', limits: tauRange } },
+      ),
+    [contours, state.trueMu, state.trueTau, muRange, tauRange, tk],
+  )
+
+  const buildTrace = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'ELBO', x: trace.xs, y: trace.ys, colour: tk.tab1, markers: true },
+            {
+              name: 'log p(x)',
+              x: [0, Math.max(at / 2, 1)],
+              y: [run.evidence, run.evidence],
+              colour: tk.tab0,
+              dash: 'dashed',
+            },
+          ]),
+        ],
+        { figure: fig, x: { label: 'sweeps', limits: sweepRange }, y: { label: 'ELBO', limits: elboRange } },
+      ),
+    [trace, at, run.evidence, sweepRange, elboRange, tk],
+  )
 
   const e = run.exact
   const exactSdMu = Math.sqrt(e.b / ((e.a - 1) * e.lambda))
-  const xAxis = useAxis({ label: 'mean μ', hold: 'union' })
-  const yAxis = useAxis({ label: 'precision τ', hold: 'union' })
-  const xAxis2 = useAxis({ label: 'sweeps', hold: 'union' })
-  const yAxis2 = useAxis({ label: 'ELBO', hold: 'union' })
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Coordinate ascent for a Gaussian's mean and precision"
-      state={state}
       caption="Left: contours of the exact Normal-Gamma posterior (blue) and of the factorised approximation q(μ)q(τ) (orange) over the mean μ and precision τ; solid and dashed are one and two 'standard deviations' from each mode. Right: the ELBO after each half-update, rising to just below log p(x). Each step of the player is one sweep, updating q(τ) and then q(μ). The initial guess for E[τ] starts far off so the first sweeps are visible. At convergence q cannot tilt with the posterior, so it is narrower in μ."
-      controls={<Player value={sweep} onChange={(v) => setCursor({ key, sweep: v })} count={sweeps} label="sweep" />}
-      readouts={
+      playback={pb}
+      controls={
         <>
-          <Readout label="sweeps" value={formatNumber(at / 2)} />
-          <Readout label="ELBO" value={formatNumber(run.elbos[at])} />
-          <Readout label="log p(x)" value={formatNumber(run.evidence)} />
-          <Readout label="gap KL(q ‖ posterior)" value={formatNumber(run.evidence - run.elbos[at])} />
-          <Readout label="E[τ]: q vs exact" value={`${formatNumber(q.a / q.b)} vs ${formatNumber(e.a / e.b)}`} />
-          <Readout
-            label="sd of μ: q vs exact"
-            value={`${formatNumber(1 / Math.sqrt(q.lambda))} vs ${formatNumber(exactSdMu)}`}
+          <NumberField
+            label="observations N"
+            value={state.n}
+            onChange={(v) => set({ n: v })}
+            min={2}
+            max={50}
+            step={1}
+            integer
           />
+          <NumberField
+            label="true mean μ"
+            value={state.trueMu}
+            onChange={(v) => set({ trueMu: v })}
+            min={-2}
+            max={2}
+            step={0.1}
+          />
+          <NumberField
+            label="true precision τ"
+            value={state.trueTau}
+            onChange={(v) => set({ trueTau: v })}
+            min={0.25}
+            max={4}
+            step={0.25}
+          />
+          <NumberField
+            label="prior strength λ₀"
+            value={state.lambda0}
+            onChange={(v) => set({ lambda0: v })}
+            min={0.1}
+            max={10}
+            step={0.1}
+          />
+          <NumberField
+            label="initial guess E[τ]"
+            value={state.init}
+            onChange={(v) => set({ init: v })}
+            min={0.05}
+            max={5}
+            step={0.05}
+          />
+          <NumberField
+            label="seed"
+            value={state.seed}
+            onChange={(v) => set({ seed: v })}
+            min={0}
+            max={20}
+            step={1}
+            integer
+          />
+          <div className="w-full">
+            <Player controller={pb} stamp={(f) => `sweep ${f} of ${sweeps - 1}`} />
+          </div>
         </>
       }
+      readouts={[
+        { label: 'sweeps', value: formatNumber(at / 2) },
+        { label: 'ELBO', value: formatNumber(run.elbos[at]) },
+        { label: 'log p(x)', value: formatNumber(run.evidence) },
+        { label: 'gap KL(q ‖ posterior)', value: formatNumber(run.evidence - run.elbos[at]) },
+        { label: 'E[τ]: q vs exact', value: `${formatNumber(q.a / q.b)} vs ${formatNumber(e.a / e.b)}` },
+        {
+          label: 'sd of μ: q vs exact',
+          value: `${formatNumber(1 / Math.sqrt(q.lambda))} vs ${formatNumber(exactSdMu)}`,
+        },
+      ]}
     >
       <div className="grid gap-4 md:grid-cols-2">
-        <Plot x={xAxis} y={yAxis} height={340}>
-          {seriesLayers(contours)}
-        </Plot>
-        <Plot x={xAxis2} y={yAxis2} height={340}>
-          <Curve {...trace[0]} />
-          <Points {...trace[1]} />
-          <Curve {...trace[2]} />
-        </Plot>
+        <ResponsiveChart className="min-w-0" aspect={360 / 340} build={buildContours} />
+        <ResponsiveChart className="min-w-0" aspect={360 / 340} build={buildTrace} />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

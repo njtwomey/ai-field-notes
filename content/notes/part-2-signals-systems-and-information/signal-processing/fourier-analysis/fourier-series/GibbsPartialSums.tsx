@@ -1,6 +1,9 @@
-import { useMemo } from 'react'
-import { Curve, Figure, formatNumber, int, Plot, Readout, useAxis, useFigureState } from 'aifn-render'
-import { linspace, toFlat } from 'aifn-compute/foundation/tensor'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { linspace, toFlat } from 'omai-engine/tensor'
 
 const T = toFlat(linspace(-0.5, 1.5, 2001))
 /** Square wave of period 1: +1 on (0, ½), −1 on (½, 1). */
@@ -8,6 +11,7 @@ const square = (t: number) => {
   const u = t - Math.floor(t)
   return u < 0.5 ? 1 : -1
 }
+const SQUARE = T.map(square)
 /** Partial Fourier sum with odd harmonics up to K: (4/π) Σ sin(2π k t)/k. */
 const partial = (t: number, K: number) => {
   let s = 0
@@ -20,43 +24,56 @@ const partial = (t: number, K: number) => {
  * next to each jump stays near 9% of the jump: the Gibbs phenomenon.
  */
 export function GibbsPartialSums() {
-  const state = useFigureState({
-    harmonics: int(7, { min: 1, max: 101, step: 2, label: 'highest harmonic K', format: (v) => String(v) }),
-  })
+  const tk = useTokens()
+  const { values, set } = useParams({ harmonics: 7 })
 
   const r = useMemo(() => {
-    const y = T.map((t) => partial(t, state.harmonics))
+    const y = T.map((t) => partial(t, values.harmonics))
     // The peak just after the jump at t = 0 sits near t = 1/(2K); search the first quarter period.
-    const peak = Math.max(...T.filter((t) => t > 0 && t < 0.25).map((t) => partial(t, state.harmonics)))
+    const peak = Math.max(...T.filter((t) => t > 0 && t < 0.25).map((t) => partial(t, values.harmonics)))
     return { y, peak }
-  }, [state.harmonics])
+  }, [values.harmonics])
 
-  const series = [
-    { name: 'square wave', x: T, y: T.map(square), slot: 0 },
-    { name: `sum to harmonic ${state.harmonics}`, x: T, y: r.y, slot: 1 },
-  ] as const
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'square wave', x: T, y: SQUARE, colour: tk.tab0 },
+            { name: `sum to harmonic ${values.harmonics}`, x: T, y: r.y, colour: tk.tab1 },
+          ]),
+        ],
+        { figure: fig, x: { label: 't (periods)', limits: [-0.5, 1.5] }, y: { label: 'x(t)', limits: [-1.4, 1.4] } },
+      ),
+    [r, values.harmonics, tk],
+  )
 
-  const xAxis = useAxis({ label: 't (periods)', range: [-0.5, 1.5] })
-  const yAxis = useAxis({ label: 'x(t)', range: [-1.4, 1.4] })
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="The Gibbs phenomenon"
-      state={state}
       caption="Partial Fourier sums of a square wave with odd harmonics up to K. Adding harmonics squeezes the ripple toward the jumps, but the first peak beside each jump never shrinks: it tends to 1.179, an overshoot of about 9% of the jump from −1 to +1. The sums converge at every point away from the jumps, but not uniformly."
-
-      readouts={
-        <>
-          <Readout label="terms" value={(state.harmonics + 1) / 2} />
-          <Readout label="peak value" value={formatNumber(r.peak)} />
-          <Readout label="overshoot, % of jump" value={`${formatNumber((100 * (r.peak - 1)) / 2)}%`} />
-          <Readout label="limit (2/π) Si(π)" value="1.1790" />
-        </>
+      controls={
+        <NumberField
+          label="highest harmonic K"
+          value={values.harmonics}
+          onChange={(v) => set({ harmonics: v })}
+          min={1}
+          max={101}
+          step={2}
+          integer
+          format={(v) => String(v)}
+        />
       }
+      readouts={[
+        { label: 'terms', value: (values.harmonics + 1) / 2 },
+        { label: 'peak value', value: formatNumber(r.peak) },
+        { label: 'overshoot, % of jump', value: `${formatNumber((100 * (r.peak - 1)) / 2)}%` },
+        { label: 'limit (2/π) Si(π)', value: '1.1790' },
+      ]}
     >
-      <Plot x={xAxis} y={yAxis} height={300}>
-        <Curve {...series[0]} />
-        <Curve {...series[1]} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={720 / 300} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

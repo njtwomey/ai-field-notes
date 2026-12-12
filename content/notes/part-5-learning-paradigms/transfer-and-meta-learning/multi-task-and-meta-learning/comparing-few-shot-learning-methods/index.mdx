@@ -1,26 +1,113 @@
 ---
 title: 'Comparing few-shot learning methods'
 kind: example
-summary: 'MAML, first-order MAML, Reptile, prototypical networks and fine-tuning a pretrained model are compared on sine regression and on 5-way few-shot classification of synthetic clusters, by episodic accuracy with confidence intervals. The pretrained baseline is hard to beat.'
+summary: 'Meta-learners and pretrained baselines are scored on shared test tasks with 95% intervals: MAML, first-order MAML and Reptile on sine regression, and prototypical networks on 5-way classification of synthetic classes. Pretraining matches episodic training on classification only.'
 tags: [meta-learning, few-shot-learning, worked-example]
 aliases: ['few-shot method comparison']
 requires: [model-agnostic-meta-learning, metric-based-few-shot-learning, few-shot-learning-evaluation]
-related: [reptile]
-references: []
-status: stub
-updated: 2026-10-17
+related: [reptile, meta-learning, transfer-learning, confidence-intervals]
+references: [finn2017maml, nichol2018reptile, snell2017, chen2019closer, tian2020rethinking, dhillon2020, triantafillou2020]
+status: draft
+updated: 2026-12-11
 ---
 
+import { FewShotComparison } from './FewShotComparison'
+
 <Definition>
-To be written.
+Two few-shot problems are solved by several learners that share a network and are scored on the same test tasks.
+
+**Sine regression.** A task is $y = A \sin(x - \phi)$ with amplitude $A \sim \Ucal[0.1, 5]$, phase
+$\phi \sim \Ucal[0, \pi]$ and inputs $x \sim \Ucal[-5, 5]$. The network has two hidden layers of 40
+<Gloss name="relu" /> units. MAML, first-order MAML, Reptile and a network pretrained on pooled data from all training
+tasks each produce an initialisation in 1000 iterations; a random initialisation is the floor. At test time each starts
+from its initialisation, takes 10 gradient steps of size $0.01$ on $K \in \set{2, 5, 10, 20}$ support points of a new
+task, and is scored by <Gloss name="mse">mean squared error</Gloss> on 101 points of that task. There are 100 test
+tasks.
+
+**Classification.** 84 classes have centres in $[-3, 3]^2$ and examples spread around them with standard deviation
+$0.5$. An input $\xvec \in \reals^{12}$ is a fixed nonlinear map of the example into six coordinates beside six
+coordinates of noise with standard deviation $1.5$. 64 classes are for training and 20 for testing. A 5-way $K$-shot
+episode draws five test classes, $K$ support and 10 query examples of each, and assigns each query to the nearest class
+mean of the support set. The means are taken on the raw inputs, in an 8-dimensional embedding pretrained by ordinary
+64-way classification, or in an embedding trained on 5-way 5-shot episodes as a prototypical network. Both embeddings
+use the same network, $[12, 32, 8]$ with ReLU, and 400 Adam steps. There are 200 test episodes per $K$.
+
+The question is which learner is best at each $K$, and whether the evidence supports that ranking.
 </Definition>
 
 ## Setup
 
+Let $m$ index a learner and $e = 1, \dots, E$ a test task or episode. The score $s_{m,e}$ is the mean squared error on
+task $e$ for regression and the fraction of correct queries in episode $e$ for classification. The quantity reported
+is the mean
+$$
+\bar s_m = \frac{1}{E} \sum_{e=1}^{E} s_{m,e} ,
+$$
+an estimate of the learner's expected score over the task distribution. Every learner sees the same $E$ tasks with
+the same support and query sets, so differences between learners are not caused by different draws of tasks.
+
 ## Solution
+
+The answer has two parts: the estimate and its uncertainty.
+
+1. **Interval for one learner.** The per-episode scores are independent draws, so by the <Gloss name="clt">central limit
+   theorem</Gloss> the 95% interval is $\bar s_m \pm 1.96 \, \hat\sigma_m / \sqrt{E}$, where $\hat\sigma_m$ is the
+   sample standard deviation of the $s_{m,e}$ (see <NoteLink to="confidence-intervals" />). For the pretrained embedding
+   at one shot, the mean is $74.9\%$ and the half-width $1.7$ points with $E = 200$, so
+   $\hat\sigma \approx 0.017 \times \sqrt{200} / 1.96 = 0.12$: episodes differ by about 12 points of accuracy.
+2. **Comparing two learners.** The prototypical network scores $73.2 \pm 1.7\%$. The two intervals overlap, which on its
+   own does not decide the question. Episodes are shared, so compare the paired differences $d_e = s_{1,e} - s_{2,e}$,
+   whose standard deviation is $\sqrt{\hat\sigma_1^2 + \hat\sigma_2^2 - 2 \rho \hat\sigma_1 \hat\sigma_2}$ with $\rho$
+   the correlation of the two learners' scores across episodes.
+3. **The paired interval.** The difference is $1.7 \pm 1.0$ points, so the pretrained embedding is better at one shot.
+   The half-width implies a standard deviation of differences of $0.072$; with $\hat\sigma_1 = \hat\sigma_2 = 0.12$,
+   this gives $\rho \approx 0.83$. Hard episodes, with two close classes, are hard for both learners, and pairing
+   cancels that shared part.
+4. **The ranking at each $K$.** On classification the paired differences are $1.7 \pm 1.0$, $0.9 \pm 0.8$,
+   $1.0 \pm 0.6$, $0.3 \pm 0.6$ and $0.3 \pm 0.6$ points at $K = 1, 2, 5, 10, 20$. The pretrained embedding is better
+   by about one point up to five shots, and the two cannot be told apart beyond. Both are far above nearest mean on raw
+   inputs ($34.4\%$ at one shot, $58.0\%$ at 20). On sine regression at $K = 10$ the errors are $0.95 \pm 0.29$ for
+   Reptile, $1.13 \pm 0.29$ for MAML, $1.40 \pm 0.38$ for first-order MAML, $1.79 \pm 0.46$ for pretraining and
+   $3.29 \pm 0.69$ from a random initialisation. The meta-learners beat pretraining at every $K$.
+
+The ranking between MAML and Reptile depends on the inner loop each was trained with: MAML differentiates through one
+step and Reptile takes five, and the test uses ten. The figure lets the training length change, and the order of the
+two can change with it.
 
 ## Simulation
 
+The figure runs both studies in the background, a few seconds each. Changing the number of ways, the training steps of
+the embeddings or the meta-training iterations of the sine learners reruns the affected study.
+
+<FewShotComparison />
+
 ## What it illustrates
 
+- **Pretraining is a strong baseline when the training task forces the right features.** Classifying 64 classes requires
+  an embedding that separates classes, which is what nearest-mean classification of new classes needs. Chen et al. and
+  Tian et al. found the same on image benchmarks <Cite id="chen2019closer" /> <Cite id="tian2020rethinking" />, and
+  Dhillon et al. found that fine-tuning a pretrained network is competitive <Cite id="dhillon2020" />. Prototypical
+  training is described in <NoteLink to="metric-based-few-shot-learning" /> <Cite id="snell2017" />.
+- **Pretraining fails when pooled tasks conflict.** In sine regression one input has a different target in every task.
+  A network fitted to pooled data learns the average over tasks, near zero, and nothing in that objective makes its
+  weights quick to adapt. MAML and Reptile optimise adaptation itself <Cite id="finn2017maml" />
+  <Cite id="nichol2018reptile" />, see <NoteLink to="model-agnostic-meta-learning" /> and <NoteLink to="reptile" />.
+- **Shared episodes and paired differences.** Overlapping intervals do not mean equal learners. With shared episodes
+  the paired interval is narrower, here by a factor of about $1.7$, as <NoteLink to="few-shot-learning-evaluation" />
+  recommends.
+- **More shots shrink the gap between learners.** With 20 shots the data in the support set carry most of the
+  information, and a good prior matters less.
+
 ## Variations
+
+- **Fewer training classes.** With 8 training classes instead of 64, pretraining fits an 8-way head and
+  <NoteLink to="meta-learning">episodic training</NoteLink> samples 5-way subsets of the same 8 classes. The comparison
+  then measures which objective extracts more from little class diversity.
+- **Mismatched shots.** A prototypical network trained at 5 shots and tested at 1 is evaluated off its training
+  distribution; Snell et al. trained with more ways than at test <Cite id="snell2017" />.
+- **Fine-tuning instead of a frozen embedding.** Updating the pretrained network on the support set helps when the test
+  classes need features the training classes did not, at the cost of overfitting at one shot <Cite id="dhillon2020" />.
+- **<NoteLink to="dataset-shift">Domain shift</NoteLink>.** Test classes from another distribution, such as another view
+  map or more noise coordinates, change rankings in benchmarks of many datasets <Cite id="triantafillou2020" />.
+- **Wider sine tasks.** Amplitudes or phases outside the training ranges leave every learned initialisation outside the
+  distribution it was fitted to; the random initialisation is then the only learner with no prior to be wrong.

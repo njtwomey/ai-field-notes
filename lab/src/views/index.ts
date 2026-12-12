@@ -1,7 +1,7 @@
-/** Generic views of aifn objects. Each module appends its own exports here. */
+/** Generic views of omai objects. Each module appends its own exports here. */
 export { formatValue } from './format'
 export { StateTree } from './StateTree'
-export { TracePanel, type TracePanelProps } from './TraceView'
+export { type StepState, TracePanel, type TracePanelProps } from './TraceView'
 export { type ReferenceMoments, SamplesPanel, type SamplesPanelProps } from './SamplesView'
 export {
   TensorMeta,
@@ -11,13 +11,20 @@ export {
   type TensorModePanelProps,
 } from './TensorView'
 export {
+  choiceOption,
+  defaultOptions,
   kindOf,
+  numberOption,
   registeredViews,
   registerKind,
   registerView,
+  toggleOption,
   viewFor,
+  type OptionValues,
   type ViewContext,
   type ViewDef,
+  type ViewOption,
+  type ViewOptions,
 } from './registry'
 export { QuickFigure, Show, type QuickFigureProps } from './Show'
 export { quickFigure } from './quick-figure'
@@ -27,17 +34,25 @@ export { ProgramView, type ProgramViewProps } from './ProgramView'
 export { TableauView, type TableauViewProps } from './TableauView'
 export { DistributionPanel, type DistributionPanelProps } from './DistributionView'
 export { distributionRange } from './distribution-range'
-export { CurveChart, type CurveChartProps, CurvePanel, type CurvePanelProps } from './CurveView'
-export { FitPanel, type FitPanelProps } from './FitView'
+export {
+  curve,
+  type Curve,
+  CurveChart,
+  type CurveChartProps,
+  type CurveName,
+  CurvePanel,
+  type CurvePanelProps,
+  evaluationCurve,
+} from './CurveView'
+export { type FitModel, FitPanel, type FitPanelProps } from './FitView'
 export { CrossValidationPanel, type CrossValidationPanelProps } from './CrossValidationView'
 export { GraphView, type GraphViewProps, type PerItem } from './GraphView'
-export { TreeView, type NodeSummary, type TreeViewProps } from 'aifn-render/diagram'
 export { PlateView, type PlateViewProps } from './PlateView'
 export { FactorGraphView, type FactorGraphViewProps } from './FactorGraphView'
 export { ChainPanel, type ChainPanelProps } from './ChainView'
 export { ElboPanel, type ElboPanelProps } from './ElboView'
 export { ParamsPanel, type ParamsPanelProps } from './ParamsView'
-export { DecisionRegionPanel, type DecisionRegionPanelProps } from './DecisionRegionView'
+export { type DecisionModel, DecisionRegionPanel, type DecisionRegionPanelProps } from './DecisionRegionView'
 export { DendrogramPanel, type DendrogramPanelProps } from './DendrogramView'
 export { DatasetPanel, type DatasetPanelProps } from './DatasetView'
 export { useDatasetSeries } from './dataset-series'
@@ -54,20 +69,36 @@ export { attentionPattern, type AttentionPattern } from './attention-pattern'
 export { TrainControls, type TrainControlsProps } from './TrainControls'
 export { useTrainedRun, type TrainedRun } from './useTrainedRun'
 export {
+  type CrfHistory,
+  CrfOptimiserControls,
   CrfTrainingPlots,
   CrfWeightPlots,
   FiringFeatureList,
+  parseTemplates,
   TemplateCells,
   TemplateEditor,
   type ParsedTemplates,
 } from './crf/CrfViews'
-export { crfOptimiserField, crfTrainingOptions, describeOptimiser } from './crf/optimiser'
+export {
+  CRF_BATCHES,
+  CRF_OPTIMISERS,
+  crfHyper,
+  crfOptimiserDefaults,
+  crfOptimiserFields,
+  crfTrainingOptions,
+  describeOptimiser,
+  type CrfOptimiser,
+  type CrfOptimiserValue,
+  type CrfTraining,
+} from './crf/optimiser'
 export {
   CLASSIFICATION_CASES,
   datasetChoice,
   REGRESSION_CASES,
   type DatasetCase,
   type DatasetChoice,
+  type DatasetKnobs,
+  type DatasetSpec,
   type DatasetValue,
 } from './dataset-choice'
 export { optimiserField, optimiserLabel, trainingMethodOf, type OptimiserFieldOptions } from './optimiser-field'

@@ -1,32 +1,31 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+
+type VisualizerMode = 'maturity' | 'censoring_trap' | 'thresholds'
+
+const VISUALIZER_MODE_OPTIONS: { value: VisualizerMode; label: string }[] = [
+  { value: 'maturity', label: 'Cumulative Label Maturity (Window Length vs Completeness)' },
+  { value: 'censoring_trap', label: 'Immature Cohort Truncation (Exclusions vs Artificial Depression)' },
+  { value: 'thresholds', label: 'Definition Sensitivity (Delinquency Stringency vs Base Rate)' },
+]
+
+type FilterImmature = 'yes' | 'no'
+
+const FILTER_IMMATURE_OPTIONS: { value: FilterImmature; label: string }[] = [
+  { value: 'yes', label: 'Filter Immature Cohorts (Clean Training Set)' },
+  { value: 'no', label: 'Keep Immature Cohorts (Severe Zero-Label Bias)' },
+]
 
 export function LabelDefinitionVisualizer() {
-  const state = useFigureState({
-    visualizerMode: choice<'maturity' | 'censoring_trap' | 'thresholds'>(
-      [
-        { value: 'maturity', label: 'Cumulative Label Maturity (Window Length vs Completeness)' },
-        { value: 'censoring_trap', label: 'Immature Cohort Truncation (Exclusions vs Artificial Depression)' },
-        { value: 'thresholds', label: 'Definition Sensitivity (Delinquency Stringency vs Base Rate)' },
-      ],
-      'maturity',
-      { label: 'label definition diagnostic' },
-    ),
-    windowDays: slider(7, 90, 30, {
-      step: 7,
-      label: 'outcome window observation horizon (days)',
-    }),
-    filterImmature: choice<'yes' | 'no'>(
-      [
-        { value: 'yes', label: 'Filter Immature Cohorts (Clean Training Set)' },
-        { value: 'no', label: 'Keep Immature Cohorts (Severe Zero-Label Bias)' },
-      ],
-      'yes',
-      { label: 'immature cohort filtering' },
-    ),
+  const { values, set } = useParams({
+    visualizerMode: 'maturity' as VisualizerMode,
+    windowDays: 30,
+    filterImmature: 'yes' as FilterImmature,
   })
 
-  const { visualizerMode, windowDays, filterImmature } = state
+  const { visualizerMode, windowDays, filterImmature } = values
 
   const results = useMemo(() => {
     if (visualizerMode === 'maturity') {
@@ -110,52 +109,101 @@ export function LabelDefinitionVisualizer() {
     }
   }, [visualizerMode, windowDays, filterImmature])
 
-  const axisX = useAxis({
-    label:
-      visualizerMode === 'maturity'
-        ? 'Observation Elapsed Days After Event (t_pred)'
-        : visualizerMode === 'censoring_trap'
-          ? 'Historical Monthly Ingestion Cohort (1: Oldest, 12: Current Month)'
-          : 'Outcome Definition Stringency (1: 7d Late, 2: 30d, 3: 60d, 4: 90d Default, 5: Charge-Off)',
-    range: visualizerMode === 'maturity' ? [0, 95] : visualizerMode === 'censoring_trap' ? [0.5, 12.5] : [0.5, 5.5],
-  })
-
-  const axisY = useAxis({
-    label: 'Observed Positive Target Rate (%)',
-    range: [0, 22],
-  })
+  const t = useTokens()
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name: 'Nominal / Uncorrupted Trajectory',
+              x: results.x,
+              y: results.baseline,
+              colour: t.tab2,
+              width: 1.8,
+              dash: 'dashed',
+            },
+          ]),
+          lines([{ name: 'Observed Positive Prevalence', x: results.x, y: results.y, colour: t.tab0, width: 2.5 }]),
+          points([
+            {
+              name: 'Observation Points',
+              x: results.x,
+              y: results.y,
+              colour: visualizerMode === 'censoring_trap' && filterImmature === 'no' ? t.tab1 : t.tab0,
+              size: 7,
+            },
+          ]),
+        ],
+        {
+          figure: fig,
+          title: 'Label Definition Trajectory',
+          x: {
+            label:
+              visualizerMode === 'maturity'
+                ? 'Observation Elapsed Days After Event (t_pred)'
+                : visualizerMode === 'censoring_trap'
+                  ? 'Historical Monthly Ingestion Cohort (1: Oldest, 12: Current Month)'
+                  : 'Outcome Definition Stringency (1: 7d Late, 2: 30d, 3: 60d, 4: 90d Default, 5: Charge-Off)',
+            limits:
+              visualizerMode === 'maturity' ? [0, 95] : visualizerMode === 'censoring_trap' ? [0.5, 12.5] : [0.5, 5.5],
+          },
+          y: { label: 'Observed Positive Target Rate (%)', limits: [0, 22] },
+        },
+      ),
+    [results, visualizerMode, filterImmature, t],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Label Definition & Outcome Horizon Explorer"
-      state={state}
-      hoverReadout={false}
       caption="Evaluating label definition mechanics: Cumulative conversion maturity trade-offs, the severe risk of immature cohort label depression, and definition sensitivity across delinquency stringency thresholds."
-      readouts={
+      controls={
         <>
-          <Readout label="Definition Metric" value={results.stat1} />
-          <Readout label="Target State" value={results.stat2} />
-          <Readout
-            label="Operational Warning"
-            value={results.warning}
-            color={
-              visualizerMode === 'censoring_trap' && filterImmature === 'no' ? 'var(--red-600)' : 'var(--blue-600)'
-            }
+          <Select
+            label="label definition diagnostic"
+            value={values.visualizerMode}
+            options={VISUALIZER_MODE_OPTIONS}
+            onChange={(v) => set({ visualizerMode: v })}
+          />
+          <NumberField
+            label="outcome window observation horizon (days)"
+            value={values.windowDays}
+            onChange={(v) => set({ windowDays: v })}
+            min={7}
+            max={90}
+            step={7}
+            integer
+          />
+          <Select
+            label="immature cohort filtering"
+            value={values.filterImmature}
+            options={FILTER_IMMATURE_OPTIONS}
+            onChange={(v) => set({ filterImmature: v })}
           />
         </>
       }
+      readouts={[
+        { label: 'Definition Metric', value: results.stat1 },
+        { label: 'Target State', value: results.stat2 },
+        {
+          label: (
+            <>
+              <span
+                aria-hidden
+                className="mr-1.5 inline-block size-2 rounded-full"
+                style={{ background: visualizerMode === 'censoring_trap' && filterImmature === 'no' ? t.tab7 : t.tab0 }}
+              />
+              Operational Warning
+            </>
+          ),
+          value: results.warning,
+        },
+      ]}
     >
-      <Plot x={axisX} y={axisY} title="Label Definition Trajectory">
-        <Curve name="Nominal / Uncorrupted Trajectory" x={results.x} y={results.baseline} slot={2} dashed width={1.8} />
-        <Curve name="Observed Positive Prevalence" x={results.x} y={results.y} slot={0} width={2.5} />
-        <Points
-          name="Observation Points"
-          x={results.x}
-          y={results.y}
-          slot={visualizerMode === 'censoring_trap' && filterImmature === 'no' ? 1 : 0}
-          size={7}
-        />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

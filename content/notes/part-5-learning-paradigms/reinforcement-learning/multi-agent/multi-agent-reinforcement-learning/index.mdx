@@ -1,24 +1,88 @@
 ---
 title: 'Multi-agent reinforcement learning'
 kind: overview
-summary: 'Several agents learning in one environment: Markov games and their equilibria, independent learners and non-stationarity, centralised training with decentralised execution, value decomposition for teams, self-play, and regret minimisation in imperfect-information games.'
+summary: 'Multi-agent reinforcement learning trains several agents acting in one environment: Markov games and Nash equilibria, independent learners and non-stationarity, centralised critics and value decomposition for teams, self-play, and counterfactual regret minimisation for poker.'
 tags: [reinforcement-learning, multi-agent, game-theory]
 aliases: ['MARL']
 requires: [markov-decision-process, q-learning]
-related: [multi-agent-environments, online-learning-in-games]
-references: []
-status: stub
-updated: 2026-10-17
+related: [multi-agent-environments, online-learning-in-games, reinforcement-learning]
+references: [albrecht2024marl, busoniu2008, zhang2021marl, vinyals2019, berner2019dota, perolat2022, brown2019pluribus]
+status: draft
+updated: 2026-12-05
 ---
 
 <Definition>
-To be written.
+**Multi-agent reinforcement learning** (<Gloss name="marl" />) studies several agents that learn by trial and error in a
+shared environment. Each agent chooses its own actions, and the next state and every agent's reward depend on the
+actions of all of them. The standard model is the <NoteLink to="markov-games">Markov game</NoteLink>, which extends the
+<Gloss name="mdp" /> to $N$ agents <Cite id="albrecht2024marl" />.
 </Definition>
 
 ## What it is for
 
+Many control and decision problems contain more than one decision-maker. Teams of robots, traffic signals and units in a
+strategy game cooperate towards a shared reward. Board games and poker set two players against each other. Markets,
+negotiations and road traffic mix shared and opposed interests. Multi-agent methods produced programs that beat
+professional players at StarCraft II <Cite id="vinyals2019" />, Dota 2 <Cite id="berner2019dota" />, Stratego
+<Cite id="perolat2022" /> and six-player no-limit hold'em <Cite id="brown2019pluribus" />.
+
+Two difficulties set the field apart from single-agent <Gloss name="rl" />. From any one agent's point of view the other
+agents are part of the environment, and when they learn, that environment changes. And the right goal is not a single
+optimal policy but a set of policies, one per agent, that are good against each other, usually a
+<Gloss name="nash-equilibrium">Nash equilibrium</Gloss>. A game can have many equilibria, and learning dynamics can
+cycle instead of converging to any of them <Cite id="busoniu2008" />.
+
 ## Main ideas
+
+- **Games as the model.** A Markov game gives each agent its own action set and reward. Team games share one reward,
+  zero-sum games oppose two players, and general-sum games mix the two. In two-player zero-sum games the equilibrium
+  value is unique and can be computed by Shapley's value iteration or learned
+  by minimax-Q.
+- **Independent learning.** Each agent runs single-agent RL and ignores the others. It is simple and scales to any
+  number of agents, but its environment is non-stationary, and in coordination games it settles on safe joint actions
+  instead of the best ones.
+- **Centralised training, decentralised execution.** Training uses the global state and every agent's action; execution
+  uses only each agent's own observations. A centralised critic removes the variance that teammates' random actions add
+  to each agent's gradient.
+- **Factored team values.** Value decomposition writes the team's action value as a sum or monotonic mix of per-agent
+  utilities, so each agent's greedy action is part of the team's greedy joint action. The price is a restricted class of
+  joint values.
+- **Learning against yourself.** Self-play supplies opponents of matching strength. Averaging over past selves, or
+  keeping a population and solving the game between its members, avoids the cycles of training only against the latest
+  copy.
+- **<NoteLink to="online-learning">Regret minimisation</NoteLink>.** In games of imperfect information, minimising
+  regret separately at every information set drives the average strategy to an equilibrium. Counterfactual regret
+  minimisation is the basis of the poker programs above.
+- **Equilibrium as the measure.** Progress in zero-sum games is measured by exploitability, what a best response gains
+  against a strategy, rather than by win rates against the current opponents.
 
 ## How the notes fit together
 
+The notes are best read in order.
+
+1. <NoteLink to="markov-games">Markov games</NoteLink> sets up the model, equilibria, minimax-Q, and independent
+   learners with their failure modes.
+2. <NoteLink to="centralised-training-with-decentralised-execution">Centralised training with decentralised
+   execution</NoteLink> covers centralised critics, MADDPG, COMA's counterfactual baseline and MAPPO, for cooperative
+   and mixed games.
+3. <NoteLink to="value-decomposition-for-cooperative-agents">Value decomposition for cooperative agents</NoteLink>
+   covers VDN, QMIX and what a factored team value can and cannot represent.
+4. <NoteLink to="self-play-and-population-based-training">Self-play and population-based training</NoteLink> covers
+   fictitious self-play, policy-space response oracles and leagues for competitive games.
+5. <NoteLink to="counterfactual-regret-minimisation">Counterfactual regret minimisation</NoteLink> solves
+   imperfect-information games such as poker.
+
+The first note is a prerequisite for the rest. The two cooperative notes, 2 and 3, and the two competitive notes, 4 and
+5, can be read independently of each other. The online-learning view of games, with no-regret dynamics, regret matching
+and fictitious play in matrix games, is in <NoteLink to="online-learning-in-games">online learning in games</NoteLink>.
+Benchmarks and environment libraries are in <NoteLink to="multi-agent-environments">multi-agent environments</NoteLink>.
+
 ## Prerequisites and next steps
+
+The notes assume the <NoteLink to="markov-decision-process">Markov decision process</NoteLink>,
+<NoteLink to="q-learning">Q-learning</NoteLink> and, for the cooperative notes,
+<NoteLink to="actor-critic">actor-critic</NoteLink> methods and the <NoteLink to="deep-q-network">deep
+Q-network</NoteLink>. The competitive notes use <NoteLink to="hedge-and-exponential-weights">Hedge</NoteLink> and the
+idea of regret from online learning. <NoteLink to="alphazero-and-muzero">AlphaZero</NoteLink> combines self-play with
+tree search for perfect-information games. A survey of the theory is given by Zhang, Yang and Başar
+<Cite id="zhang2021marl" />.

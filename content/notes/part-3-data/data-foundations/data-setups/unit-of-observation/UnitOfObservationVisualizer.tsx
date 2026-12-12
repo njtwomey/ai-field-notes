@@ -1,30 +1,22 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+
+type PlotView = 'effective_n' | 'design_effect'
+
+const PLOT_VIEW_OPTIONS: { value: PlotView; label: string }[] = [
+  { value: 'effective_n', label: 'Effective Sample Size (N_eff) vs Correlation' },
+  { value: 'design_effect', label: 'Kish Design Effect (Deff = 1 + (m - 1)*rho)' },
+]
 
 export function UnitOfObservationVisualizer() {
-  const state = useFigureState({
-    plotView: choice<'effective_n' | 'design_effect'>(
-      [
-        { value: 'effective_n', label: 'Effective Sample Size (N_eff) vs Correlation' },
-        { value: 'design_effect', label: 'Kish Design Effect (Deff = 1 + (m - 1)*rho)' },
-      ],
-      'effective_n',
-      { label: 'statistical view' },
-    ),
-    clusterSize: slider(1, 50, 10, {
-      step: 1,
-      label: 'cluster size m (average rows recorded per independent entity)',
-    }),
-    icc: slider(0.0, 0.5, 0.15, {
-      step: 0.01,
-      label: 'intra-class correlation rho (within-cluster dependence)',
-    }),
-  })
+  const { values, set } = useParams({ plotView: 'effective_n' as PlotView, clusterSize: 10, icc: 0.15 })
 
   const results = useMemo(() => {
     const nominalN = 10000
-    const m = state.clusterSize
-    const rho = state.icc
+    const m = values.clusterSize
+    const rho = values.icc
     const numEntities = Math.round(nominalN / m)
 
     // Current point
@@ -61,55 +53,116 @@ export function UnitOfObservationVisualizer() {
       mGrid,
       deffCurve,
     }
-  }, [state.clusterSize, state.icc])
+  }, [values.clusterSize, values.icc])
 
-  const axisX = useAxis({
-    label: state.plotView === 'effective_n' ? 'Intra-Class Correlation (rho)' : 'Cluster Size m (Rows per Entity)',
-    range: state.plotView === 'effective_n' ? [0, 0.52] : [1, 51],
-  })
-
-  const axisY = useAxis({
-    label: state.plotView === 'effective_n' ? 'Effective Sample Size (N_eff)' : 'Design Effect (Deff)',
-    range: state.plotView === 'effective_n' ? [0, 10500] : [1, 15],
-  })
+  const t = useTokens()
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          ...(values.plotView === 'effective_n'
+            ? [
+                lines([
+                  {
+                    name: 'Effective Sample Size N_eff',
+                    x: results.rhoGrid,
+                    y: results.neffCurve,
+                    colour: t.tab0,
+                    width: 2.5,
+                  },
+                ]),
+                points([
+                  {
+                    name: 'Current Operating Point',
+                    x: [values.icc],
+                    y: [results.currentNeff],
+                    colour: t.tab1,
+                    size: 8,
+                  },
+                ]),
+              ]
+            : [
+                lines([
+                  {
+                    name: 'Kish Design Effect Deff',
+                    x: results.mGrid,
+                    y: results.deffCurve,
+                    colour: t.tab2,
+                    width: 2.5,
+                  },
+                ]),
+                points([
+                  {
+                    name: 'Current Operating Point',
+                    x: [values.clusterSize],
+                    y: [results.currentDeff],
+                    colour: t.tab1,
+                    size: 8,
+                  },
+                ]),
+              ]),
+        ],
+        {
+          figure: fig,
+          title: 'Clustered Dependence vs Statistical Information Content',
+          x: {
+            label:
+              values.plotView === 'effective_n' ? 'Intra-Class Correlation (rho)' : 'Cluster Size m (Rows per Entity)',
+            limits: values.plotView === 'effective_n' ? [0, 0.52] : [1, 51],
+          },
+          y: {
+            label: values.plotView === 'effective_n' ? 'Effective Sample Size (N_eff)' : 'Design Effect (Deff)',
+            limits: values.plotView === 'effective_n' ? [0, 10500] : [1, 15],
+          },
+        },
+      ),
+    [results, values, t],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Row Grain and Effective Sample Size Under Clustered Dependence"
-      state={state}
-      hoverReadout={false}
       caption="When rows represent repeated measurements of the same underlying entity (user, patient, vehicle), within-cluster correlation deflates statistical degrees of freedom. A dataset with 10,000 nominal rows provides far less statistical precision than 10,000 independent samples."
-      readouts={
+      controls={
         <>
-          <Readout label="Nominal Row Count (N)" value="10,000 rows" />
-          <Readout label="Unique Entities (K)" value={`${results.numEntities} entities`} />
-          <Readout
-            label="Effective Sample Size"
-            value={`${results.currentNeff.toLocaleString()} rows (-${results.sampleLossPct.toFixed(1)}%)`}
+          <Select
+            label="statistical view"
+            value={values.plotView}
+            options={PLOT_VIEW_OPTIONS}
+            onChange={(v) => set({ plotView: v })}
           />
-          <Readout label="Design Effect (Deff)" value={`${results.currentDeff.toFixed(2)}x`} />
+          <NumberField
+            label="cluster size m (average rows recorded per independent entity)"
+            value={values.clusterSize}
+            onChange={(v) => set({ clusterSize: v })}
+            min={1}
+            max={50}
+            step={1}
+            integer
+          />
+          <NumberField
+            label="intra-class correlation rho (within-cluster dependence)"
+            value={values.icc}
+            onChange={(v) => set({ icc: v })}
+            min={0.0}
+            max={0.5}
+            step={0.01}
+          />
         </>
       }
+      readouts={[
+        { label: 'Nominal Row Count (N)', value: '10,000 rows' },
+        { label: 'Unique Entities (K)', value: `${results.numEntities} entities` },
+        {
+          label: 'Effective Sample Size',
+          value: `${results.currentNeff.toLocaleString()} rows (-${results.sampleLossPct.toFixed(1)}%)`,
+        },
+        { label: 'Design Effect (Deff)', value: `${results.currentDeff.toFixed(2)}x` },
+      ]}
     >
-      <Plot x={axisX} y={axisY} title="Clustered Dependence vs Statistical Information Content">
-        {state.plotView === 'effective_n' ? (
-          <>
-            <Curve name="Effective Sample Size N_eff" x={results.rhoGrid} y={results.neffCurve} slot={0} width={2.5} />
-            <Points name="Current Operating Point" x={[state.icc]} y={[results.currentNeff]} slot={1} size={8} />
-          </>
-        ) : (
-          <>
-            <Curve name="Kish Design Effect Deff" x={results.mGrid} y={results.deffCurve} slot={2} width={2.5} />
-            <Points
-              name="Current Operating Point"
-              x={[state.clusterSize]}
-              y={[results.currentDeff]}
-              slot={1}
-              size={8}
-            />
-          </>
-        )}
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

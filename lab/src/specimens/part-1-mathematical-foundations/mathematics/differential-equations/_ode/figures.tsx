@@ -1,51 +1,73 @@
 import {
-  amplification,
+  BACKWARD_EULER,
+  DORMAND_PRINCE,
+  EULER,
+  HEUN,
+  RK4,
+  STORMER_VERLET,
+  SYMPLECTIC_EULER,
+  TRAPEZOID,
+  VELOCITY_VERLET,
+  backwardEuler,
   bdf,
-  dormandPrince,
-  hamiltonianSystem,
-  implicitEuler,
-  rungeKutta,
+  boundaryLocus,
+  explicitRk,
+  rk45,
+  stabilityFunction,
   stabilityRegion,
-  symplectic,
-  type AdaptiveState,
-  type OdeState,
-  type Rhs,
-  type StabilityMethod,
-  type SymplecticMethod,
-} from 'aifn-compute/dynamics/ode'
-import { toFlat, toRows, type Tensor } from 'aifn-compute/foundation/tensor'
-import { trace, type Algorithm, type Trace } from 'aifn-compute/foundation/trace'
-import { useMemo } from 'react'
-import { Player, usePlayhead } from 'aifn-render/controls'
-import { Figure } from 'aifn-render/layout'
-import { choice, row, setting, slider, useComputed, useFigureState } from 'aifn-render/state'
-import { TracePanel } from '@lab/views'
-import { Contours, Curve, Handle, Plot, Plots, Points, Raster, Readout, formatNumber, useAxis } from 'aifn-render/viz'
+  symplecticIntegrate,
+  type OdeVectorField,
+  type RungeKuttaCoefficients,
+  type SeparableSystem,
+  type SplittingMethod,
+  type Stepper,
+  type StepperState,
+} from 'omai-engine/dynamics/ode'
+import { mul, neg, sin, sub, tensor, toFlat, type Tensor, type Value } from 'omai-engine/tensor'
+import { useCallback, useMemo } from 'react'
+import { cartesian, contours, heatmap, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import {
+  ControlPanel,
+  DraggableLine,
+  DraggablePoints,
+  FigureFrame,
+  NumberField,
+  Player,
+  Readouts,
+  ResponsiveChart,
+  Select,
+  Toggle,
+  useParams,
+  usePlayback,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
 
 const fmt = (v: number) => formatNumber(v)
 
 /** The index of the last entry of an ascending `ts` at or before `t` (0 if none). */
-function upTo(ts: ArrayLike<number>, t: number): number {
+function upTo(ts: readonly number[], t: number): number {
   let lo = 0
   let hi = ts.length - 1
-  if (hi < 0 || ts[0] > t) return 0
+  if (hi < 0 || (ts[0] ?? 0) > t) return 0
   while (lo < hi) {
     const mid = (lo + hi + 1) >> 1
-    if (ts[mid] <= t) lo = mid
+    if ((ts[mid] ?? Infinity) <= t) lo = mid
     else hi = mid - 1
   }
   return lo
 }
 
 /** The extent of several arrays, ignoring non-finite values, padded by `pad` of its span. */
-function extent(arrays: ArrayLike<number>[], pad = 0.05): [number, number] {
+function extent(arrays: readonly (readonly number[])[], pad = 0.05): [number, number] {
   let lo = Infinity
   let hi = -Infinity
   for (const a of arrays)
-    for (let i = 0; i < a.length; i++)
-      if (Number.isFinite(a[i])) {
-        lo = Math.min(lo, a[i])
-        hi = Math.max(hi, a[i])
+    for (const v of a)
+      if (Number.isFinite(v)) {
+        lo = Math.min(lo, v)
+        hi = Math.max(hi, v)
       }
   if (!(hi >= lo)) return [0, 1]
   const d = (hi - lo || Math.abs(hi) || 1) * pad
@@ -53,293 +75,411 @@ function extent(arrays: ArrayLike<number>[], pad = 0.05): [number, number] {
 }
 
 /** A log axis range: whole decades around the positive values. */
-function decades(arrays: ArrayLike<number>[]): [number, number] {
-  const positive = arrays.map((a) => Array.from(a).filter((v) => v > 0))
-  const [lo, hi] = extent(positive, 0)
+function decades(arrays: readonly (readonly number[])[]): [number, number] {
+  const [lo, hi] = extent(
+    arrays.map((a) => a.filter((v) => v > 0)),
+    0,
+  )
   return [10 ** Math.floor(Math.log10(lo)), 10 ** Math.ceil(Math.log10(hi))]
 }
 
 /** Frames of a Player over [0, tEnd]: `n` + 1 equally spaced times. */
 const frameTime = (i: number, n: number, tEnd: number) => (tEnd * i) / n
 
+/** One run of a stepper: the accepted steps' times, states, step sizes, rejections so far and evaluations so far. */
+type Run = { t: number[]; y: number[][]; h: number[]; rejected: number[]; nfev: number[]; states: StepperState[] }
+
+/** Drive an omai-engine stepper from (0, y0) to tEnd, one accepted step at a time (at most `maxSteps`). */
+function march<S extends StepperState>(
+  stepper: Stepper<S>,
+  f: OdeVectorField,
+  y0: readonly number[],
+  tEnd: number,
+  maxSteps: number,
+  keep = 1,
+): Run {
+  let s = stepper.init(f, 0, tensor([...y0]), tEnd)
+  const run: Run = { t: [0], y: [[...y0]], h: [NaN], rejected: [0], nfev: [s.counts.nfev], states: [s] }
+  let rejected = 0
+  for (let k = 1; s.status === 'running' && k <= maxSteps; k++) {
+    s = stepper.step(s)
+    rejected += Math.max(0, s.attempts.length - 1)
+    if (k % keep === 0 || s.status !== 'running') {
+      run.t.push(s.t)
+      run.y.push(toFlat(s.y))
+      run.h.push(Math.abs(s.t - s.tOld))
+      run.rejected.push(rejected)
+      run.nfev.push(s.counts.nfev)
+      run.states.push(s)
+    }
+  }
+  return run
+}
+
 // ---------------------------------------------------------------------------------------------------------------------
 // 1. A stiff problem: x′ = −λ(x − cos t). After a fast transient the solution follows the slow cos t, but an explicit
-// method's step stays capped by stability (|1 + hλ·…| ≤ 1) however smooth the solution is.
-
-type StiffRun = { name: string; slot: number; tr: Trace<OdeState> }
-
-function stiffRuns(lambda: number, h: number): StiffRun[] {
-  // Plain-array right-hand side (fast); the implicit methods get its Jacobian −λ directly.
-  const f: Rhs = (t, x) => [-lambda * (toFlat(x)[0] - Math.cos(t))]
-  const jacobian = () => [[-lambda]]
-  const tEnd = 6
-  const opts = { x0: [0] }
-  const record = { x: (s: OdeState) => toFlat(s.x)[0], h: (s: OdeState) => s.stepSize }
-  const run = <S extends OdeState>(alg: Algorithm<{ x0: number[] }, S>) =>
-    trace(alg, opts, 200_000, { record, stopOnNonFinite: false }) as unknown as Trace<OdeState>
-  return [
-    { name: 'Dormand–Prince (adaptive)', slot: 0, tr: run(dormandPrince(f, { tEnd, rtol: 1e-4, atol: 1e-7 })) },
-    { name: 'implicit Euler', slot: 1, tr: run(implicitEuler(f, { stepSize: h, tEnd, jacobian })) },
-    { name: 'BDF2', slot: 2, tr: run(bdf(f, 2, { stepSize: h, tEnd, jacobian })) },
-  ]
-}
+// method's step stays capped by stability however smooth the solution is.
 
 const STIFF_END = 6
 const STIFF_FRAMES = 240
 
+function stiffRuns(lambda: number, h: number) {
+  // Written with tensor operations, so the implicit methods take the Jacobian (−λ) by autodiff.
+  const f: OdeVectorField = (t, x) => mul(-lambda, sub(x, Math.cos(t)))
+  return [
+    {
+      name: 'Dormand–Prince (adaptive)',
+      slot: 0,
+      run: march(rk45({ rtol: 1e-4, atol: 1e-7 }), f, [0], STIFF_END, 200_000),
+    },
+    { name: 'implicit Euler (fixed h)', slot: 1, run: march(backwardEuler({ dt: h }), f, [0], STIFF_END, 200_000) },
+    {
+      name: 'BDF (adaptive, orders 1–5)',
+      slot: 2,
+      run: march(bdf({ rtol: 1e-4, atol: 1e-7 }), f, [0], STIFF_END, 200_000),
+    },
+  ]
+}
+
 export function StiffStepsSpecimen() {
-  const state = useFigureState({
-    problem: row('1 · problem', { logLambda: slider(0, 3.5, 2.5, { label: 'log₁₀ stiffness λ', step: 0.1 }) }),
-    implicit: row('2 · implicit step', { h: slider(0.02, 1, 0.1, { label: 'h (implicit Euler, BDF2)', step: 0.02 }) }),
-  })
-  const { logLambda } = state.problem
-  const { h } = state.implicit
-  const [frame, setFrame] = usePlayhead(STIFF_FRAMES + 1)
+  const t = useTokens()
+  const { values, set } = useParams({ logLambda: 2.5, h: 0.1 })
+  const { logLambda, h } = values
+  const playback = usePlayback(STIFF_FRAMES + 1, { fps: 30 })
   const lambda = 10 ** logLambda
-  const runs = useMemo(() => {
-    return stiffRuns(lambda, h).map((r) => {
-      const t = r.tr.steps.map((s) => s.time)
-      const x = toFlat(r.tr.series.x)
-      // The size of the step that arrived at each time (none at t = 0).
-      const hs = r.tr.steps.map((s, k) => (k === 0 ? NaN : Math.abs(s.stepSize)))
-      return { ...r, t, x, hs }
-    })
-  }, [lambda, h])
+  const runs = useMemo(() => stiffRuns(lambda, h), [lambda, h])
   const exact = useMemo(() => {
     const ts = Array.from({ length: 400 }, (_, i) => (STIFF_END * i) / 399)
     const k = lambda * lambda + 1
     return {
       x: ts,
       y: ts.map(
-        (t) => (lambda * (lambda * Math.cos(t) + Math.sin(t))) / k - ((lambda * lambda) / k) * Math.exp(-lambda * t),
+        (s) => (lambda * (lambda * Math.cos(s) + Math.sin(s))) / k - ((lambda * lambda) / k) * Math.exp(-lambda * s),
       ),
     }
   }, [lambda])
   const ranges = useMemo(
-    () => ({ x: extent([exact.y, ...runs.map((r) => r.x)]), h: decades(runs.map((r) => r.hs)) }),
+    () => ({
+      x: extent([exact.y, ...runs.map((r) => r.run.y.map((v) => v[0] ?? NaN))]),
+      h: decades(runs.map((r) => r.run.h)),
+    }),
     [exact, runs],
   )
-  const tNow = frameTime(frame, STIFF_FRAMES, STIFF_END)
-  const at = runs.map((r) => upTo(r.t, tNow + 1e-12))
-  const dpAll = runs[0].tr.steps as AdaptiveState[]
-  const dp = dpAll[at[0]]
-  const rejected = dpAll.slice(1, at[0] + 1).reduce((n, s) => n + s.attempts.length - 1, 0)
-  const time = useAxis({ label: 't', range: [0, STIFF_END] })
-  const xa = useAxis({ label: 'x', range: ranges.x })
-  const ha = useAxis({ label: 'step size h', log: true, range: ranges.h })
+  const tNow = frameTime(playback.frame, STIFF_FRAMES, STIFF_END)
+  const at = runs.map((r) => upTo(r.run.t, tNow + 1e-12))
+  const colours = [t.tab0, t.tab1, t.tab2]
+  const dp = runs[0]?.run
+  const dpAt = at[0] ?? 0
+  const buildX = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'exact', x: exact.x, y: exact.y, colour: t.muted },
+            ...runs.map((r, i) => ({
+              name: r.name,
+              x: r.run.t.slice(0, (at[i] ?? 0) + 1),
+              y: r.run.y.slice(0, (at[i] ?? 0) + 1).map((v) => v[0] ?? NaN),
+              colour: colours[r.slot] ?? t.fg,
+            })),
+          ]),
+          points(
+            runs.map((r, i) => ({
+              name: `${r.name} now`,
+              x: [r.run.t[at[i] ?? 0] ?? 0],
+              y: [r.run.y[at[i] ?? 0]?.[0] ?? 0],
+              colour: colours[r.slot] ?? t.fg,
+              size: 8,
+            })),
+          ),
+        ],
+        { figure: fig, x: { label: 't', limits: [0, STIFF_END] }, y: { label: 'x', limits: ranges.x } },
+      ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [exact, runs, at.join(','), ranges, t],
+  )
+  const buildH = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines(
+            runs.map((r, i) => ({
+              name: r.name,
+              x: r.run.t.slice(1, (at[i] ?? 0) + 1),
+              y: r.run.h.slice(1, (at[i] ?? 0) + 1),
+              colour: colours[r.slot] ?? t.fg,
+            })),
+          ),
+        ],
+        {
+          figure: fig,
+          x: { label: 't', limits: [0, STIFF_END] },
+          y: { label: 'step size h', scale: 'log', limits: ranges.h },
+          legend: false,
+        },
+      ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [runs, at.join(','), ranges, t],
+  )
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Step sizes on a stiff problem"
-      purpose="Stiffness caps an explicit method's step by stability, not accuracy: once the transient has died, Dormand–Prince still takes steps of about 3/λ, while implicit Euler and BDF2 follow the slow solution with any step."
-      defaultSize="L"
-      state={state}
+      purpose="Stiffness caps an explicit method's step by stability, not accuracy: once the transient has died, Dormand–Prince still takes steps of about 3/λ, while implicit Euler and BDF follow the slow solution with large steps."
       controls={
-        <Player
-          value={frame}
-          onChange={setFrame}
-          count={STIFF_FRAMES + 1}
-          label="3 · time t"
-          format={(i) => `t = ${frameTime(i, STIFF_FRAMES, STIFF_END).toFixed(3)}`}
-        />
+        <div className="flex w-full flex-col gap-3">
+          <ControlPanel title="1 · problem and implicit step" columns={2}>
+            <NumberField
+              label="log₁₀ stiffness λ"
+              value={logLambda}
+              onChange={(v) => set({ logLambda: v })}
+              min={0}
+              max={3.5}
+              step={0.1}
+            />
+            <NumberField
+              label="h (implicit Euler)"
+              value={h}
+              onChange={(v) => set({ h: v })}
+              min={0.02}
+              max={1}
+              step={0.02}
+              ladder={[0.02, 0.05, 0.1, 0.2, 0.5, 1]}
+            />
+          </ControlPanel>
+          <ControlPanel title="2 · time t">
+            <Player controller={playback} stamp={(i) => `t = ${frameTime(i, STIFF_FRAMES, STIFF_END).toFixed(3)}`} />
+          </ControlPanel>
+        </div>
       }
-      readouts={{
-        'so far': (
-          <>
-            <Readout label="t" value={tNow.toFixed(3)} />
-            <Readout label="Dormand–Prince steps" value={`${dp.t} (${rejected} rejected)`} />
-            <Readout label="Dormand–Prince evaluations" value={dp.evaluations} />
-            <Readout label="BDF2 evaluations" value={runs[2].tr.steps[at[2]].evaluations} />
-          </>
-        ),
-        'step size': (
-          <>
-            <Readout label="Dormand–Prince step now" value={at[0] > 0 ? fmt(Math.abs(dp.stepSize)) : '–'} />
-            <Readout label="stability cap 3.3/λ" value={fmt(3.3 / lambda)} />
-          </>
-        ),
-      }}
-      caption="x′ = −λ(x − cos t), x(0) = 0 on [0, 6]. Play to watch the three solvers advance, each with its current point. Top: the solutions so far and the exact one (grey). Bottom: the size of every step taken so far (log scale). Dormand–Prince's steps grow through the transient and then plateau at its stability limit; raise λ and the plateau falls in proportion, and the work grows with it."
+      playback={playback}
+      readouts={[
+        { label: 't', value: tNow.toFixed(3) },
+        { label: 'Dormand–Prince steps', value: `${dpAt} (${dp?.rejected[dpAt] ?? 0} rejected)` },
+        { label: 'Dormand–Prince evaluations', value: String(dp?.nfev[dpAt] ?? 0) },
+        { label: 'BDF evaluations', value: String(runs[2]?.run.nfev[at[2] ?? 0] ?? 0) },
+        { label: 'Dormand–Prince step now', value: dpAt > 0 ? fmt(dp?.h[dpAt] ?? NaN) : '–' },
+        { label: 'stability cap 3.3/λ', value: fmt(3.3 / lambda) },
+      ]}
+      caption="x′ = −λ(x − cos t), x(0) = 0 on [0, 6], by omai-engine's rk45 (Dormand–Prince), backwardEuler (fixed h) and bdf (scipy's variable-order BDF). Play to watch the three solvers advance, each with its current point. Top: the solutions so far and the exact one (grey). Bottom: the size of every step taken so far (log scale). Dormand–Prince's steps grow through the transient and then plateau at its stability limit; raise λ and the plateau falls in proportion, and the work grows with it. BDF's steps grow with the smooth solution regardless of λ."
     >
-      <Plots rows={2} heights={[3, 2]} hoverGroup>
-        <Plot x={time} y={xa}>
-          <Curve name="exact" x={exact.x} y={exact.y} muted />
-          {runs.map(({ name, slot, t, x, hs }, i) => (
-            <Curve
-              key={name}
-              name={name}
-              x={t.slice(0, at[i] + 1)}
-              y={x.slice(0, at[i] + 1)}
-              slot={slot}
-              showPoints={hs.length < 80}
-            />
-          ))}
-          {runs.map(({ name, slot, t, x }, i) => (
-            <Points key={name} name={name} x={[t[at[i]]]} y={[x[at[i]]]} slot={slot} live />
-          ))}
-        </Plot>
-        <Plot x={time} y={ha}>
-          {runs.map(({ name, slot, t, hs }, i) => (
-            <Curve
-              key={name}
-              name={name}
-              x={t.slice(1, at[i] + 1)}
-              y={hs.slice(1, at[i] + 1)}
-              slot={slot}
-              showPoints={hs.length < 80}
-            />
-          ))}
-        </Plot>
-      </Plots>
-    </Figure>
+      <div className="flex w-full flex-col gap-2">
+        <ResponsiveChart aspect={720 / 260} narrowAspect={1.3} build={buildX} />
+        <ResponsiveChart aspect={720 / 180} narrowAspect={2} build={buildH} />
+      </div>
+    </FigureFrame>
   )
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
 // 2. Energy drift on the pendulum: H(q, p) = ½p² − cos q.
 
-const PENDULUM_H = {
-  potential: (q: Tensor) => -Math.cos(toFlat(q)[0]),
-  potentialGradient: (q: Tensor) => [Math.sin(toFlat(q)[0])],
+const PENDULUM: SeparableSystem = {
+  velocity: (p: Value) => p,
+  force: (q: Value) => neg(sin(q)),
+  energy: (q: Value, p: Value) => {
+    const qq = toFlat(q)[0] ?? 0
+    const pp = toFlat(p)[0] ?? 0
+    return 0.5 * pp * pp - Math.cos(qq)
+  },
 }
+const pendulumField: OdeVectorField = (_t, y) => {
+  const [q = 0, p = 0] = toFlat(y)
+  return tensor([p, -Math.sin(q)])
+}
+const pendulumEnergy = (q: number, p: number) => 0.5 * p * p - Math.cos(q)
 
-type EnergyMethod = SymplecticMethod | 'rk4' | 'euler'
-const ENERGY_METHODS: { value: EnergyMethod; label: string; slot: number }[] = [
+type EnergyMethod = 'rk4' | 'euler' | 'symplecticEuler' | 'leapfrog' | 'velocityVerlet'
+const ENERGY_METHODS: { value: EnergyMethod; label: string; slot: number; splitting?: SplittingMethod }[] = [
   { value: 'rk4', label: 'RK4', slot: 0 },
   { value: 'euler', label: 'explicit Euler', slot: 1 },
-  { value: 'symplectic-euler', label: 'symplectic Euler', slot: 2 },
-  { value: 'leapfrog', label: 'leapfrog', slot: 3 },
-  { value: 'velocity-verlet', label: 'velocity Verlet', slot: 4 },
+  { value: 'symplecticEuler', label: 'symplectic Euler', slot: 2, splitting: SYMPLECTIC_EULER },
+  { value: 'leapfrog', label: 'leapfrog (Störmer–Verlet)', slot: 3, splitting: STORMER_VERLET },
+  { value: 'velocityVerlet', label: 'velocity Verlet', slot: 4, splitting: VELOCITY_VERLET },
 ]
-
-function energyRun(method: EnergyMethod, h: number, q0: number, tEnd: number) {
-  const steps = Math.round(tEnd / h)
-  const every = Math.max(1, Math.floor(steps / 1500))
-  if (method === 'rk4' || method === 'euler') {
-    const { rhs, energy } = hamiltonianSystem(PENDULUM_H)
-    const tr = trace(rungeKutta(rhs, method, { stepSize: h }), { x0: [q0, 0] }, steps, {
-      every,
-      stopOnNonFinite: false,
-      record: { q: (s) => toFlat(s.x)[0], p: (s) => toFlat(s.x)[1], e: (s) => energy(s.x) },
-    })
-    const e = toFlat(tr.series.e)
-    return {
-      t: tr.steps.map((s) => s.time),
-      q: toFlat(tr.series.q),
-      p: toFlat(tr.series.p),
-      error: e.map((v) => v - e[0]),
-    }
-  }
-  const tr = trace(symplectic(PENDULUM_H, method, { stepSize: h }), { q0: [q0], p0: [0] }, steps, {
-    every,
-    stopOnNonFinite: false,
-    record: { q: (s) => toFlat(s.q)[0], p: (s) => toFlat(s.p)[0], e: (s) => s.energyError },
-  })
-  return { t: tr.steps.map((s) => s.time), q: toFlat(tr.series.q), p: toFlat(tr.series.p), error: toFlat(tr.series.e) }
-}
 
 const ENERGY_END = 2000
 const ENERGY_FRAMES = 400
 
+function energyRun(m: (typeof ENERGY_METHODS)[number], h: number, q0: number) {
+  const steps = Math.round(ENERGY_END / h)
+  const every = Math.max(1, Math.floor(steps / 1500))
+  if (m.splitting === undefined) {
+    const run = march(
+      explicitRk(m.value === 'rk4' ? RK4 : EULER, { dt: h }),
+      pendulumField,
+      [q0, 0],
+      ENERGY_END,
+      steps,
+      every,
+    )
+    const q = run.y.map((v) => v[0] ?? NaN)
+    const p = run.y.map((v) => v[1] ?? NaN)
+    const e0 = pendulumEnergy(q0, 0)
+    return { t: run.t, q, p, error: q.map((v, i) => pendulumEnergy(v, p[i] ?? NaN) - e0) }
+  }
+  const tr = symplecticIntegrate(PENDULUM, [q0], [0], [0, ENERGY_END], { dt: h, method: m.splitting, every })
+  const e0 = tr.energy[0] ?? 0
+  return {
+    t: [...tr.t],
+    q: toFlat(tr.q as Tensor),
+    p: toFlat(tr.p as Tensor),
+    error: tr.energy.map((e) => e - e0),
+  }
+}
+
 export function EnergyDriftSpecimen() {
-  const state = useFigureState({
-    start: row('1 · start', { q0: slider(-3, 3, 2, { label: 'q₀ (rad)', step: 0.05 }) }),
-    integrators: row('2 · integrators', {
-      h: slider(0.05, 0.8, 0.5, { label: 'step h', step: 0.05 }),
-      rk4: setting(true, 'RK4'),
-      euler: setting(false, 'explicit Euler'),
-      'symplectic-euler': setting(false, 'symplectic Euler'),
-      leapfrog: setting(true, 'leapfrog'),
-      'velocity-verlet': setting(false, 'velocity Verlet'),
-    }),
+  const t = useTokens()
+  const { values, set } = useParams({
+    q0: 2,
+    h: 0.5,
+    rk4: true as boolean,
+    euler: false as boolean,
+    symplecticEuler: false as boolean,
+    leapfrog: true as boolean,
+    velocityVerlet: false as boolean,
   })
-  const { q0 } = state.start
-  const shown = state.integrators
-  const { h } = shown
-  const [frame, setFrame] = usePlayhead(ENERGY_FRAMES + 1)
-  const key = ENERGY_METHODS.map((m) => (shown[m.value] ? 1 : 0)).join('')
-  // Up to 40 000 steps per integrator: dragging q₀ reruns as often as a frame allows, dimming the old runs meanwhile.
-  const computed = useComputed(
-    () =>
-      ENERGY_METHODS.filter((_, k) => key[k] === '1').map((m) => ({ ...m, r: energyRun(m.value, h, q0, ENERGY_END) })),
+  const { q0, h } = values
+  const playback = usePlayback(ENERGY_FRAMES + 1, { fps: 30 })
+  const key = ENERGY_METHODS.map((m) => (values[m.value] ? 1 : 0)).join('')
+  const runs = useMemo(
+    () => ENERGY_METHODS.filter((_, k) => key[k] === '1').map((m) => ({ ...m, r: energyRun(m, h, q0) })),
     [h, q0, key],
   )
-  const runs = computed.value
+  const colours = [t.tab0, t.tab1, t.tab2, t.tab3, t.tab4]
   const driftRange = useMemo(() => extent(runs.map(({ r }) => r.error)), [runs])
-  const tNow = frameTime(frame, ENERGY_FRAMES, ENERGY_END)
+  const tNow = frameTime(playback.frame, ENERGY_FRAMES, ENERGY_END)
   const at = runs.map(({ r }) => upTo(r.t, tNow + 1e-9))
-  const q = useAxis({ label: 'q', range: [-3.5, 3.5] })
-  const p = useAxis({ label: 'p', range: [-2.5, 2.5] })
-  const time = useAxis({ label: 't', range: [0, ENERGY_END] })
-  const e = useAxis({ label: 'H − H₀', range: driftRange })
+  const atKey = at.join(',')
+  const buildPhase = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            ...runs.map(({ label, slot, r }) => ({
+              name: `${label} (whole run)`,
+              x: r.q,
+              y: r.p,
+              colour: colours[slot] ?? t.fg,
+              width: 0.5,
+              opacity: 0.3,
+            })),
+            ...runs.map(({ label, slot, r }, i) => ({
+              name: label,
+              x: r.q.slice(0, (at[i] ?? 0) + 1),
+              y: r.p.slice(0, (at[i] ?? 0) + 1),
+              colour: colours[slot] ?? t.fg,
+              width: 1,
+            })),
+          ]),
+          points(
+            runs.map(({ label, slot, r }, i) => ({
+              name: `${label} now`,
+              x: [r.q[at[i] ?? 0] ?? 0],
+              y: [r.p[at[i] ?? 0] ?? 0],
+              colour: colours[slot] ?? t.fg,
+              size: 8,
+            })),
+          ),
+        ],
+        { figure: fig, x: { label: 'q', limits: [-3.5, 3.5] }, y: { label: 'p', limits: [-2.5, 2.5] }, legend: false },
+      ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [runs, atKey, t],
+  )
+  const buildDrift = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            ...runs.map(({ label, slot, r }) => ({
+              name: `${label} (whole run)`,
+              x: r.t,
+              y: r.error,
+              colour: colours[slot] ?? t.fg,
+              width: 0.5,
+              opacity: 0.3,
+            })),
+            ...runs.map(({ label, slot, r }, i) => ({
+              name: label,
+              x: r.t.slice(0, (at[i] ?? 0) + 1),
+              y: r.error.slice(0, (at[i] ?? 0) + 1),
+              colour: colours[slot] ?? t.fg,
+            })),
+          ]),
+        ],
+        { figure: fig, x: { label: 't', limits: [0, ENERGY_END] }, y: { label: 'H − H₀', limits: driftRange } },
+      ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [runs, atKey, driftRange, t],
+  )
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Energy drift on the pendulum"
       purpose="A symplectic integrator keeps the pendulum's energy error bounded for ever; RK4, though more accurate per step, lets it drift steadily, so its orbit spirals inwards."
-      defaultSize="L"
-      state={state}
       controls={
-        <Player
-          value={frame}
-          onChange={setFrame}
-          count={ENERGY_FRAMES + 1}
-          label="3 · time t"
-          format={(i) => `t = ${Math.round(frameTime(i, ENERGY_FRAMES, ENERGY_END))}`}
-        />
+        <div className="flex w-full flex-col gap-3">
+          <ControlPanel title="1 · start and step" columns={2}>
+            <NumberField label="q₀ (rad)" value={q0} onChange={(v) => set({ q0: v })} min={-3} max={3} step={0.05} />
+            <NumberField
+              label="step h"
+              value={h}
+              onChange={(v) => set({ h: v })}
+              min={0.05}
+              max={0.8}
+              step={0.05}
+              ladder={[0.05, 0.1, 0.2, 0.5, 0.8]}
+            />
+          </ControlPanel>
+          <ControlPanel title="2 · integrators" columns={3}>
+            {ENERGY_METHODS.map((m) => (
+              <Toggle key={m.value} label={m.label} value={values[m.value]} onChange={(v) => set({ [m.value]: v })} />
+            ))}
+          </ControlPanel>
+          <ControlPanel title="3 · time t">
+            <Player controller={playback} stamp={(i) => `t = ${Math.round(frameTime(i, ENERGY_FRAMES, ENERGY_END))}`} />
+          </ControlPanel>
+        </div>
       }
-      readouts={{
-        [`H − H₀ at t = ${Math.round(tNow)}`]: runs.map(({ label, r }, i) => (
-          <Readout key={label} label={label} value={fmt(r.error[at[i]])} />
-        )),
-      }}
-      caption="Pendulum H = ½p² − cos q from (q₀, 0) over t ∈ [0, 2000]. Play to trace the orbits and the energy error in time; the whole runs are drawn faintly behind. Left: the orbits so far in the phase plane, with each integrator's current point (drag q₀ along the axis). Right: H − H₀ so far. Leapfrog and velocity Verlet oscillate within O(h²); symplectic Euler within O(h); RK4 loses energy steadily; explicit Euler gains it and spirals out."
+      playback={playback}
+      readouts={runs.map(({ label, r }, i) => ({ label: `${label}: H − H₀`, value: fmt(r.error[at[i] ?? 0] ?? NaN) }))}
+      caption="Pendulum H = ½p² − cos q from (q₀, 0) over t ∈ [0, 2000], by omai-engine's explicitRk (RK4, Euler) and symplecticIntegrate (symplectic Euler, Störmer–Verlet leapfrog, velocity Verlet). Play to trace the orbits and the energy error in time; the whole runs are drawn faintly behind. Left: the orbits so far in the phase plane, with each integrator's current point (drag the q₀ line). Right: H − H₀ so far. Leapfrog and velocity Verlet oscillate within O(h²); symplectic Euler within O(h); RK4 loses energy steadily; explicit Euler gains it and spirals out."
     >
-      <Plots cols={2} widths={[1, 1.4]}>
-        <Plot x={q} y={p}>
-          {/* The whole run, faint, behind the part played so far: the point shows before playing. */}
-          {runs.map(({ label, slot, r }) => (
-            <Curve key={`${label} all`} name={label} x={r.q} y={r.p} slot={slot} width={0.5} muted />
-          ))}
-          {runs.map(({ label, slot, r }, i) => (
-            <Curve
-              key={label}
-              name={label}
-              x={r.q.slice(0, at[i] + 1)}
-              y={r.p.slice(0, at[i] + 1)}
-              slot={slot}
-              thin
-              stale={computed.stale}
-            />
-          ))}
-          {runs.map(({ label, slot, r }, i) => (
-            <Points key={label} name={label} x={[r.q[at[i]]]} y={[r.p[at[i]]]} slot={slot} live />
-          ))}
-          <Handle kind="point" at={[q0, 0]} label="q₀" onDrag={([v]) => state.set('start.q0', v)} />
-        </Plot>
-        <Plot x={time} y={e}>
-          {runs.map(({ label, slot, r }) => (
-            <Curve key={`${label} all`} name={label} x={r.t} y={r.error} slot={slot} thin />
-          ))}
-          {runs.map(({ label, slot, r }, i) => (
-            <Curve
-              key={label}
-              name={label}
-              x={r.t.slice(0, at[i] + 1)}
-              y={r.error.slice(0, at[i] + 1)}
-              slot={slot}
-              stale={computed.stale}
-            />
-          ))}
-        </Plot>
-      </Plots>
-    </Figure>
+      <div className="grid w-full grid-cols-1 gap-2 md:grid-cols-[1fr_1.4fr]">
+        <div className="min-w-0">
+          <ResponsiveChart
+            aspect={1.2}
+            build={buildPhase}
+            overlay={
+              <DraggableLine
+                axis="x"
+                value={q0}
+                onChange={(v) => set({ q0: v })}
+                min={-3}
+                max={3}
+                step={0.05}
+                label="q₀"
+              />
+            }
+          />
+        </div>
+        <div className="min-w-0">
+          <ResponsiveChart aspect={1.6} build={buildDrift} />
+        </div>
+      </div>
+    </FigureFrame>
   )
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
 // 3. Stability regions.
 
-const STABILITY_LEVELS = [0]
-const STABILITY_METHODS = [
+type StabilityName =
+  'euler' | 'heun' | 'rk4' | 'dormand-prince' | 'implicit-euler' | 'implicit-trapezoid' | 'bdf2' | 'bdf3'
+const STABILITY_METHODS: { value: StabilityName; label: string }[] = [
   { value: 'euler', label: 'explicit Euler' },
   { value: 'heun', label: 'Heun' },
   { value: 'rk4', label: 'RK4' },
@@ -348,134 +488,233 @@ const STABILITY_METHODS = [
   { value: 'implicit-trapezoid', label: 'implicit trapezoid' },
   { value: 'bdf2', label: 'BDF2' },
   { value: 'bdf3', label: 'BDF3' },
-] as const
+]
+const RK_TABLEAUX: Partial<Record<StabilityName, RungeKuttaCoefficients>> = {
+  euler: EULER,
+  heun: HEUN,
+  rk4: RK4,
+  'dormand-prince': DORMAND_PRINCE,
+  'implicit-euler': BACKWARD_EULER,
+  'implicit-trapezoid': TRAPEZOID,
+}
+/** BDF coefficients Σ αⱼ y_{n+j} = h βₖ f_{n+k}, lowest power first. */
+const BDF_COEFFICIENTS: Partial<Record<StabilityName, { alpha: number[]; beta: number[] }>> = {
+  bdf2: { alpha: [0.5, -2, 1.5], beta: [0, 0, 1] },
+  bdf3: { alpha: [-1 / 3, 1.5, -3, 11 / 6], beta: [0, 0, 0, 1] },
+}
+const RE: [number, number] = [-6, 3]
+const IM: [number, number] = [-4.5, 4.5]
 
 export function StabilityRegionSpecimen() {
-  const state = useFigureState({
-    method: row('1 · method', { method: choice(STABILITY_METHODS, 'rk4', { label: 'method' }) }),
-    zr: slider(-6, 3, -2, { onChart: true, label: 'Re z' }),
-    zi: slider(-4.5, 4.5, 1.5, { onChart: true, label: 'Im z' }),
-  })
-  const method = state.method.method
-  const z: [number, number] = [state.zr, state.zi]
-  const region = useMemo(
-    () => stabilityRegion(method as StabilityMethod, { real: [-6, 3], imag: [-4.5, 4.5], nx: 91, ny: 91 }),
-    [method],
-  )
-  const grid = useMemo(() => {
+  const t = useTokens()
+  const { values, set } = useParams({ method: 'rk4' as StabilityName, zr: -2, zi: 1.5 })
+  const { method, zr, zi } = values
+  const tableau = RK_TABLEAUX[method]
+  const multistep = BDF_COEFFICIENTS[method]
+  const region = useMemo(() => {
+    if (tableau === undefined) return null
+    const r = stabilityRegion(tableau, { re: RE, im: IM, n: 91 })
     // log₁₀ of the amplification, clipped, so 0 (the boundary) sits in the middle of a diverging scale.
-    const rows = toRows(region.amplification).map((r) => r.map((v) => Math.max(-1.5, Math.min(1.5, Math.log10(v)))))
-    return { x: toFlat(region.real), y: toFlat(region.imag), z: rows }
-  }, [region])
-  const a = amplification(method as StabilityMethod, z[0], z[1])
-  const re = useAxis({ label: 'Re z' })
-  const im = useAxis({ label: 'Im z', equal: re })
+    return {
+      x: [...r.re],
+      y: [...r.im],
+      z: r.modulus.map((row) => row.map((v) => Math.max(-1.5, Math.min(1.5, Math.log10(v))))),
+    }
+  }, [tableau])
+  const locus = useMemo(
+    () => (multistep === undefined ? null : boundaryLocus(multistep.alpha, multistep.beta, 400)),
+    [multistep],
+  )
+  const amplification = useMemo(() => {
+    if (tableau === undefined) return NaN
+    const r = stabilityFunction(tableau, { re: zr, im: zi })
+    return Math.hypot(r.re, r.im)
+  }, [tableau, zr, zi])
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          ...(region === null
+            ? []
+            : [
+                heatmap(region.z, {
+                  x: region.x,
+                  y: region.y,
+                  smooth: 'bilinear',
+                  ramp: 'rdbu',
+                  centre: 0,
+                  range: [-1.5, 1.5],
+                  label: 'log₁₀ amplification',
+                }),
+                contours(region.z, { x: region.x, y: region.y, levels: [0], colour: t.fg, labels: false }),
+              ]),
+          ...(locus === null ? [] : [lines([{ name: 'boundary locus', x: locus.re, y: locus.im, colour: t.fg }])]),
+        ],
+        {
+          figure: fig,
+          aspect: 'equal',
+          x: { label: 'Re z', limits: RE },
+          y: { label: 'Im z', limits: IM },
+          legend: false,
+        },
+      ),
+    [region, locus, t],
+  )
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Stability regions"
       purpose="A method is stable on x′ = λx when z = hλ lies where its amplification is at most 1 (blue); an explicit method's region is bounded, so a large negative λ forces a small h."
-      state={state}
-      readouts={{
-        'at z': (
-          <>
-            <Readout label="z = hλ" value={`${fmt(z[0])} ${z[1] < 0 ? '−' : '+'} ${fmt(Math.abs(z[1]))}i`} />
-            <Readout label="amplification" value={fmt(a)} />
-            <Readout label="stable" value={a <= 1 + 1e-12 ? 'yes' : 'no'} />
-          </>
-        ),
-      }}
-      caption="Colour: log₁₀ of the amplification |R(z)| (the largest characteristic root for BDF), clipped to ±1.5; the contour is the boundary |R| = 1. Drag z. The implicit methods contain the whole left half-plane (A-stability); BDF3 misses a sliver near the imaginary axis."
+      controls={
+        <Select label="method" value={method} options={STABILITY_METHODS} onChange={(v) => set({ method: v })} />
+      }
+      readouts={[
+        { label: 'z = hλ', value: `${fmt(zr)} ${zi < 0 ? '−' : '+'} ${fmt(Math.abs(zi))}i` },
+        { label: 'amplification |R(z)|', value: tableau === undefined ? '– (multistep)' : fmt(amplification) },
+        { label: 'stable', value: tableau === undefined ? '–' : amplification <= 1 + 1e-12 ? 'yes' : 'no' },
+      ]}
+      caption="Colour: log₁₀ of the amplification |R(z)| from omai-engine's stabilityRegion and stabilityFunction on each method's Butcher tableau, clipped to ±1.5; the contour is the boundary |R| = 1. Drag z. The implicit methods contain the whole left half-plane (A-stability). BDF2 and BDF3 are multistep methods with no single R(z): for them the curve is omai-engine's boundaryLocus, outside which the method is stable; BDF2's curve stays in the right half-plane (A-stable), BDF3's dips just left of the imaginary axis."
     >
-      <Plot x={re} y={im}>
-        <Raster
-          x={grid.x}
-          y={grid.y}
-          z={grid.z}
-          scale="diverging"
-          range={[-1.5, 1.5]}
-          valueLabel="log₁₀ amplification"
-        />
-        <Contours x={grid.x} y={grid.y} z={grid.z} levels={STABILITY_LEVELS} />
-        <Handle {...state.handle(['zr', 'zi'], { label: 'z' })} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart
+        aspect={(RE[1] - RE[0]) / (IM[1] - IM[0]) + 0.25}
+        build={build}
+        overlay={
+          <DraggablePoints
+            points={[[zr, zi]]}
+            onChange={(p) => {
+              const [x, y] = p[0] ?? [zr, zi]
+              set({ zr: Math.min(RE[1], Math.max(RE[0], x)), zi: Math.min(IM[1], Math.max(IM[0], y)) })
+            }}
+            labels={['z']}
+          />
+        }
+      />
+    </FigureFrame>
   )
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-// 4. Dormand–Prince as a trace.
+// 4. Dormand–Prince step by step.
 
-const lotkaVolterra: Rhs = (_t, x) => {
-  const [a, b] = toFlat(x)
-  return [1.5 * a - a * b, a * b - 3 * b]
+const lotkaVolterra: OdeVectorField = (_t, x) => {
+  const [a = 0, b = 0] = toFlat(x)
+  return tensor([1.5 * a - a * b, a * b - 3 * b])
 }
 
 export function AdaptiveTraceSpecimen() {
-  const state = useFigureState({
-    tolerance: row('1 · tolerance', { logTol: slider(-8, -1, -4, { label: 'log₁₀ rtol', step: 0.5 }) }),
-  })
-  const { logTol } = state.tolerance
-  const tr = useMemo(
-    () =>
-      trace(
-        dormandPrince(lotkaVolterra, { tEnd: 15, rtol: 10 ** logTol, atol: 10 ** (logTol - 3) }),
-        { x0: [10, 5] },
-        5000,
-        {
-          record: {
-            'step size': (s: AdaptiveState) => s.stepSize,
-            'error estimate': (s: AdaptiveState) => (Number.isFinite(s.error) ? s.error : 0),
-            'attempts this step': (s: AdaptiveState) => s.attempts.length,
-          },
-        },
-      ),
+  const t = useTokens()
+  const { values, set } = useParams({ logTol: -4 })
+  const { logTol } = values
+  const run = useMemo(
+    () => march(rk45({ rtol: 10 ** logTol, atol: 10 ** (logTol - 3) }), lotkaVolterra, [10, 5], 15, 5000),
     [logTol],
   )
-  const path = useMemo(() => {
-    const X = tr.steps.map((s) => toFlat(s.x))
-    return { x: X.map((v) => v[0]), y: X.map((v) => v[1]) }
-  }, [tr])
-  return (
-    <Figure
-      purpose="An adaptive Runge–Kutta method picks each step so its error estimate meets the tolerance: steps shrink where the orbit turns fast, grow on the slow stretches, and a step that misses is retried smaller."
-      title="Dormand–Prince step by step"
-      defaultSize="L"
-      state={state}
-      caption="Lotka–Volterra from (10, 5). Play or step: each position is one accepted step, drawn as a point on the orbit so far; its state lists the attempts (rejected ones had error norm above 1). The step size shrinks where the orbit turns fast and grows along the slow stretches."
-    >
-      <TracePanel
-        trace={tr}
-        show={['step size', 'error estimate']}
-        renderState={(s, { position }) => <AdaptiveOrbit path={path} position={position} state={s} />}
-      />
-    </Figure>
+  const count = run.t.length
+  const playback = usePlayback(count, { fps: 30 })
+  const position = Math.min(playback.frame, count - 1)
+  const state = run.states[position]
+  const path = useMemo(() => ({ x: run.y.map((v) => v[0] ?? NaN), y: run.y.map((v) => v[1] ?? NaN) }), [run])
+  const errors = useMemo(() => run.states.map((s) => s.attempts.find((a) => a.accepted)?.error ?? NaN), [run])
+  const index = useMemo(() => run.t.map((_, i) => i), [run])
+  const buildOrbit = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'orbit', x: path.x, y: path.y, colour: t.muted },
+            {
+              name: 'accepted steps',
+              x: path.x.slice(0, position + 1),
+              y: path.y.slice(0, position + 1),
+              colour: t.tab0,
+            },
+          ]),
+          points([
+            {
+              name: 'steps',
+              x: path.x.slice(0, position + 1),
+              y: path.y.slice(0, position + 1),
+              colour: t.tab0,
+              size: 4,
+            },
+            { name: 'current', x: [path.x[position] ?? 0], y: [path.y[position] ?? 0], colour: t.fg, size: 10 },
+          ]),
+        ],
+        { figure: fig, x: { label: 'prey' }, y: { label: 'predators' }, legend: false },
+      ),
+    [path, position, t],
   )
-}
-
-/** The Lotka–Volterra orbit up to one accepted step: the whole orbit muted, the steps so far and the current point. */
-function AdaptiveOrbit({
-  path,
-  position,
-  state,
-}: {
-  path: { x: number[]; y: number[] }
-  position: number
-  state: AdaptiveState
-}) {
-  const x = toFlat(state.x)
-  const prey = useAxis({ label: 'prey' })
-  const predators = useAxis({ label: 'predators' })
+  const buildSeries = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'step size', x: index.slice(1), y: run.h.slice(1), colour: t.tab0 },
+            { name: 'error estimate', x: index.slice(1), y: errors.slice(1), colour: t.tab1 },
+          ]),
+          points([
+            { name: 'step size now', x: [position], y: [run.h[position] ?? NaN], colour: t.tab0, size: 8 },
+            { name: 'error now', x: [position], y: [errors[position] ?? NaN], colour: t.tab1, size: 8 },
+          ]),
+        ],
+        { figure: fig, x: { label: 'accepted step', limits: [0, count - 1] }, y: { label: 'value', scale: 'log' } },
+      ),
+    [index, run, errors, position, count, t],
+  )
   return (
-    <Plot x={prey} y={predators}>
-      <Curve name="orbit" x={path.x} y={path.y} muted />
-      <Curve
-        name="accepted steps"
-        x={path.x.slice(0, position + 1)}
-        y={path.y.slice(0, position + 1)}
-        slot={0}
-        showPoints
-      />
-      <Points name="current" x={[x[0]]} y={[x[1]]} emphasis live />
-    </Plot>
+    <FigureFrame
+      width="fill"
+      height="auto"
+      title="Dormand–Prince step by step"
+      purpose="An adaptive Runge–Kutta method picks each step so its error estimate meets the tolerance: steps shrink where the orbit turns fast, grow on the slow stretches, and a step that misses is retried smaller."
+      controls={
+        <div className="flex w-full flex-col gap-3">
+          <ControlPanel title="1 · tolerance">
+            <NumberField
+              label="log₁₀ rtol"
+              value={logTol}
+              onChange={(v) => set({ logTol: v })}
+              min={-8}
+              max={-1}
+              step={0.5}
+            />
+          </ControlPanel>
+          <ControlPanel title="2 · accepted steps">
+            <Player controller={playback} stamp={(i) => `step ${i} of ${count - 1}`} />
+          </ControlPanel>
+        </div>
+      }
+      playback={playback}
+      caption="Lotka–Volterra from (10, 5) on t ∈ [0, 15] by omai-engine's rk45. Play or step: each position is one accepted step, drawn as a point on the orbit so far; the readouts list that step's attempts (a rejected attempt had scaled error norm above 1). Right: the step size and the accepted error norm per step (log scale). The step size shrinks where the orbit turns fast and grows along the slow stretches."
+    >
+      <div className="flex w-full flex-col gap-2">
+        <div className="grid w-full grid-cols-1 gap-2 md:grid-cols-2">
+          <div className="min-w-0">
+            <ResponsiveChart aspect={1.2} build={buildOrbit} />
+          </div>
+          <div className="min-w-0">
+            <ResponsiveChart aspect={1.2} build={buildSeries} />
+          </div>
+        </div>
+        <Readouts
+          items={[
+            { label: 't', value: fmt(state?.t ?? 0) },
+            { label: 'step size', value: position > 0 ? fmt(run.h[position] ?? NaN) : '–' },
+            {
+              label: 'attempts (h → error norm)',
+              value:
+                position > 0
+                  ? (state?.attempts ?? [])
+                      .map((a) => `${fmt(a.h)} → ${fmt(a.error)}${a.accepted ? ' ✓' : ' ✗'}`)
+                      .join(', ')
+                  : '–',
+            },
+            { label: 'rejected so far', value: String(run.rejected[position] ?? 0) },
+            { label: 'evaluations so far', value: String(run.nfev[position] ?? 0) },
+          ]}
+        />
+      </div>
+    </FigureFrame>
   )
 }

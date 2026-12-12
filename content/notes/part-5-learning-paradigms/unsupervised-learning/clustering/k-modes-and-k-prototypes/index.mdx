@@ -2,27 +2,204 @@
 title: 'k-modes and k-prototypes'
 kind: technique
 summary: 'k-modes clusters categorical records by replacing means with modes and squared distance with the number of mismatched attributes. k-prototypes adds a weighted squared-distance term for numeric attributes, so a mixed table is clustered by one Lloyd-style loop.'
-tags: [clustering, unsupervised, categorical-data]
+tags: [clustering, unsupervised, categorical-data, worked-example]
 aliases: ['k-modes', 'k-prototypes', 'simple matching dissimilarity', 'Huang''s algorithm']
 requires: [k-means]
-related: [k-medoids, pairwise-distances-and-cosine-similarity]
-references: []
-status: stub
-updated: 2026-10-17
+related: [k-medoids, pairwise-distances-and-cosine-similarity, one-hot-and-contrast-coding, categorical-encoding]
+references: [huang1998kmodes, gower1971, kaufman1990]
+status: draft
+updated: 2026-12-11
 ---
 
+import { MixedWeight } from './MixedWeight'
+import { PrototypeSteps } from './PrototypeSteps'
+
 <Definition>
-To be written.
+**k-modes** partitions $n$ records with $q$ categorical attributes into $k$ clusters. Each cluster has a prototype
+$\mvec_j$, a record whose $a$-th attribute is the most frequent level of attribute $a$ in the cluster, and the method
+minimises the total number of attributes in which records differ from their prototypes <Cite id="huang1998kmodes" />.
+**k-prototypes** handles records with $p$ numeric and $q$ categorical attributes: the dissimilarity of a record to a
+prototype is the squared <NoteLink to="pairwise-distances-and-cosine-similarity">Euclidean distance</NoteLink> over the
+numeric attributes plus a weight $\gamma > 0$ times the number of categorical mismatches, and each prototype holds the
+numeric means and categorical modes of its cluster.
 </Definition>
 
 ## Problem
 
+<NoteLink to="k-means" /> needs two operations: a squared distance between a record and a centre, and a mean that
+minimises the summed squared distance. Neither exists for an attribute whose values are labels such as red, blue and
+green. The levels have no order and no arithmetic, so "the mean colour" is undefined.
+
+The common workaround encodes each attribute with
+<NoteLink to="one-hot-and-contrast-coding">one-hot vectors</NoteLink> and runs k-means on the result. That runs, but its
+centres are vectors of level frequencies, not records, and its distances depend on how concentrated those frequencies
+are (derived under Trade-offs). k-modes keeps the loop of k-means and changes the two operations so that both act on
+the categories themselves. Huang introduced k-modes and k-prototypes together in 1998 for data-mining tables too large
+for methods that need every pairwise dissimilarity, where the loop's linear cost in $n$ matters
+<Cite id="huang1998kmodes" />.
+
 ## Mechanism
+
+### The simple matching dissimilarity
+
+Write record $i$ as $\xvec_i = (x_{i1}, \dots, x_{iq})$, where $x_{ia}$ is one of the levels of attribute $a$. The
+**simple matching dissimilarity** between two records counts the attributes in which they differ:
+
+$$
+\delta(\xvec, \yvec) = \sum_{a=1}^{q} \indicator[x_a \ne y_a],
+$$
+
+an integer from 0 to $q$. Every mismatch costs 1, whatever the two levels are. $\delta$ is the Hamming distance between
+the two records read as strings of $q$ symbols, so it satisfies the triangle inequality.
+
+### The mode minimises the mismatches
+
+The k-modes objective over an assignment $c(i) \in \set{1, \dots, k}$ and prototypes $\mvec_1, \dots, \mvec_k$ is
+
+$$
+J(c, \mvec_1, \dots, \mvec_k) = \sum_{i=1}^{n} \delta(\xvec_i, \mvec_{c(i)}).
+$$
+
+For a fixed cluster $C_j$ with $n_j$ records, let $f_{ja}(v)$ be the number of records in $C_j$ whose attribute $a$
+equals level $v$. Exchanging the two sums,
+
+$$
+\sum_{i \in C_j} \delta(\xvec_i, \mvec) = \sum_{a=1}^{q} \sum_{i \in C_j} \indicator[x_{ia} \ne m_a]
+= \sum_{a=1}^{q} \paren{n_j - f_{ja}(m_a)}.
+$$
+
+Each attribute contributes its own term, and term $a$ depends only on $m_a$. It is smallest when $m_a$ is the level
+with the largest count $f_{ja}$, the mode of attribute $a$ in the cluster. So the prototype that minimises a cluster's
+mismatches is the vector of per-attribute modes <Cite id="huang1998kmodes" />. Unlike a mean, it need not be one of the
+records, and when two levels tie for the largest count, every choice between them gives the same cost.
+
+### The loop
+
+k-modes alternates the two minimisations, as Lloyd's algorithm does:
+
+1. **Assign.** With the prototypes fixed, give each record the cluster whose prototype has the fewest mismatches with
+   it.
+2. **Update.** With the assignment fixed, set each prototype to the per-attribute modes of its cluster.
+
+The assignment step minimises each record's term separately, and the update step minimises each cluster's sum, so $J$
+never increases. There are finitely many assignments, so with a fixed rule for ties the loop stops. Huang's original
+version updates a prototype each time a record changes cluster, in the manner of MacQueen's k-means; the batch version
+above reaches the same kind of fixed point.
+
+### k-prototypes
+
+Let record $i$ also carry numeric attributes $\uvec_i \in \reals^p$, and let prototype $j$ carry numeric values
+$\nuvec_j \in \reals^p$ beside its levels $\mvec_j$. k-prototypes uses the dissimilarity
+
+$$
+d(i, j) = \norm{\uvec_i - \nuvec_j}^2 + \gamma\,\delta(\xvec_i, \mvec_j)
+$$
+
+and minimises $\sum_i d(i, c(i))$ <Cite id="huang1998kmodes" />. The objective splits into a k-means term and a
+k-modes term, each depending on its own part of the prototype, so the update step sets $\nuvec_j$ to the cluster mean
+of the numeric attributes and $\mvec_j$ to the modes. The weight $\gamma$ converts one mismatch into squared numeric
+units. A small $\gamma$ lets the numeric attributes decide the clusters; a large one lets the categorical attributes
+decide. Huang suggests the average standard deviation of the numeric attributes as a guide for $\gamma$
+<Cite id="huang1998kmodes" />. That guide presumes numeric attributes on comparable scales, so standardise them first.
 
 ## Worked example
 
+Six records with three categorical attributes and a price:
+
+| Record | Colour | Shape | Size | Price |
+| --- | --- | --- | --- | --- |
+| A | red | circle | small | 2 |
+| B | red | circle | medium | 3 |
+| C | red | square | small | 2.5 |
+| D | blue | square | large | 9 |
+| E | blue | triangle | large | 8 |
+| F | blue | square | medium | 4 |
+
+**k-modes, $k = 2$, prices ignored.** Start with the prototypes $\mvec_1 = $ A (red, circle, small) and $\mvec_2 = $
+F (blue, square, medium).
+
+1. **Assign.** B differs from A only in size (1 mismatch) and from F in colour and shape (2), so B joins cluster 1. C
+   differs from A in shape (1) and from F in colour and size (2), so C joins cluster 1. D differs from A in all three
+   attributes (3) and from F in size only (1); E differs from A in three and from F in shape and size (2). Both join
+   cluster 2. The clusters are $\set{\text{A}, \text{B}, \text{C}}$ and $\set{\text{D}, \text{E}, \text{F}}$, and the
+   cost is $0 + 1 + 1 + 1 + 2 + 0 = 5$.
+2. **Update.** In cluster 1, red appears 3 times, circle 2 times against 1 for square, and small 2 times against 1 for
+   medium: $\mvec_1 = $ (red, circle, small), unchanged. In cluster 2, blue appears 3 times, square 2 times against 1
+   for triangle, and large 2 times against 1 for medium: $\mvec_2 = $ (blue, square, large), which is record D. The
+   cost falls to $0 + 1 + 1$ for cluster 1 plus $0 + 1 + 1$ for cluster 2, a total of 4.
+3. **Assign.** No record has fewer mismatches with the other prototype, so the loop stops at cost 4.
+
+**k-prototypes, $\gamma = 1$.** Start from A and F again, now with their prices 2 and 4.
+
+1. **Assign.** B: $(3 - 2)^2 + 1 = 2$ to A and $(3 - 4)^2 + 2 = 3$ to F. C: $0.25 + 1 = 1.25$ to A. D:
+   $(9 - 4)^2 + 1 = 26$ to F against $49 + 3 = 52$ to A. E: $16 + 2 = 18$ to F. The clusters are the same as before,
+   with cost $0 + 2 + 1.25 + 26 + 18 + 0 = 47.25$.
+2. **Update.** Cluster 1 gets mean price 2.5 and modes (red, circle, small); cluster 2 gets mean price 7 and modes
+   (blue, square, large). The cost falls to 18.5.
+3. **Assign.** F is now at $(4 - 2.5)^2 + 3\gamma = 5.25$ from prototype 1 and $(4 - 7)^2 + 1\gamma = 10$ from
+   prototype 2, so F moves to cluster 1, and the cost falls to 13.75.
+4. **Update and assign.** Cluster 1 becomes $\set{\text{A}, \text{B}, \text{C}, \text{F}}$ with mean price 2.875,
+   cluster 2 becomes $\set{\text{D}, \text{E}}$ with mean price 8.5, and the loop stops at cost 8.69.
+
+F's choice in step 3 depends on $\gamma$: it prefers prototype 1 when $2.25 + 3\gamma < 9 + \gamma$, that is, when
+$\gamma < 3.375$. Below that weight F's cheap price outweighs its three categorical mismatches with the red records;
+above it the mismatches win and F stays with the blue records.
+
+<PrototypeSteps />
+
+The second figure scales the same trade-off up to 160 records whose numeric and categorical attributes carry two
+different groupings. The clustering switches from one grouping to the other within a narrow range of $\gamma$.
+
+<MixedWeight />
+
 ## Cost
+
+One assignment step computes $nk$ dissimilarities of cost $O(p + q)$ each, so a round costs $O(nk(p + q))$. The
+update counts the levels of every attribute in every cluster in $O(n(p + q))$. Memory is $O(n(p + q))$ for the table
+and $O(k(p + q))$ for the prototypes. Like k-means, the method scales linearly in $n$; the alternatives that accept a
+general dissimilarity, such as <NoteLink to="k-medoids" /> or <NoteLink to="hierarchical-clustering" />, store or
+recompute $O(n^2)$ pairwise dissimilarities.
 
 ## Trade-offs
 
+**Against one-hot k-means.** Encode attribute $a$ with $L_a$ levels as a one-hot vector
+$\evec_{x_a} \in \set{0, 1}^{L_a}$. The squared Euclidean distance between two encoded records is
+$2\delta(\xvec, \yvec)$, so the two methods agree on distances between records. They differ at the centres. The k-means
+centre of attribute $a$ is the vector $\fvec_a$ of level proportions in the cluster, and a record's squared distance to
+it is
+
+$$
+\norm{\evec_{x_a} - \fvec_a}^2 = 1 - 2f_a(x_a) + \norm{\fvec_a}^2,
+$$
+
+where $f_a(x_a)$ is the proportion of the record's own level. The last term rewards clusters whose proportions are
+spread out, so a record can be pulled into a mixed cluster where its level is common rather than a pure one where it
+is the mode. The k-modes prototype is a record, readable as "red, circle, small"; the k-means centre is a table of
+proportions.
+
+**Against Gower distance with medoids.** Gower's coefficient averages per-attribute dissimilarities, the mismatch
+indicator for categorical attributes and the absolute difference divided by the range for numeric ones
+<Cite id="gower1971" />. Paired with <NoteLink to="k-medoids" /> or average-linkage clustering it handles mixed tables
+without a weight to tune, at the price of the $O(n^2)$ dissimilarity matrix <Cite id="kaufman1990" />. k-prototypes is
+the choice when $n$ is too large for that matrix.
+
+**Against model-based clustering.** A mixture of independent categorical distributions, one per cluster, fitted by
+<Gloss name="em-algorithm">expectation-maximisation</Gloss>, gives each record a probability of membership and a
+likelihood for choosing $k$, as a <NoteLink to="gaussian-mixture-model" /> does for numeric data. k-modes is its
+hard-assignment, equal-weight counterpart, without the probabilities.
+
 ## Pitfalls
+
+- **Ties.** The dissimilarity takes only $q + 1$ values, so ties between prototypes and between levels are common, and
+  the rule that breaks them changes the result. Implementations break them by order, which makes the output depend on
+  the order of the records and the levels.
+- **Every mismatch costs the same.** A mismatch on a rare level counts as much as one on a common level, and an
+  attribute with 50 levels counts as much as a binary one. Weighting mismatches by level frequency is one remedy.
+- **The weight $\gamma$.** With unscaled numeric attributes, one attribute in large units dominates, and $\gamma$
+  then decides almost nothing. Standardise the numeric attributes, then choose $\gamma$ by inspecting the clusters at
+  several values, as the figure above does.
+- **Initialisation.** The loop reaches a local minimum that depends on the starting prototypes. Several random starts
+  with the lowest cost kept, or a start that spreads the first prototypes over frequent but dissimilar records, are
+  the usual remedies.
+- **Choosing $k$.** As with k-means, the cost falls as $k$ grows; <NoteLink to="choosing-the-number-of-clusters" />
+  covers criteria that work from the clustering alone, such as the silhouette, which needs only a dissimilarity.

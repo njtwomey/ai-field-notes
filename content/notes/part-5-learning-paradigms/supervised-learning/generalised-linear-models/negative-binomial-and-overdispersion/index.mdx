@@ -5,11 +5,13 @@ summary: 'Count data are overdispersed when their variance exceeds the Poisson m
 tags: [generalised-linear-models, regression, count-data, worked-example]
 aliases: [overdispersion, NB2 regression, quasi-Poisson regression, negative binomial GLM, extra-Poisson variation]
 requires: [poisson-regression, negative-binomial-distribution]
-related: [law-of-total-expectation, deviance-and-generalised-linear-model-diagnostics]
-references: [lawless1987, cameron2013, hilbe2011, wedderburn1974]
+related: [law-of-total-expectation, deviance-and-generalised-linear-model-diagnostics, zero-inflated-and-hurdle-models, gamma-and-tweedie-regression]
+references: [lawless1987, cameron2013, hilbe2011, wedderburn1974, cameron1990, fanaee2013]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-05
 ---
+
+import { VarianceFunction } from './VarianceFunction'
 
 <Definition>
 Counts are **overdispersed** relative to a Poisson model when $\var(y_i \mid \xvec_i) > \expect[y_i \mid \xvec_i]$.
@@ -64,7 +66,9 @@ w_i = \frac{\mu_i^2}{\mu_i + \alpha\mu_i^2} = \frac{\mu_i}{1 + \alpha\mu_i}.
 $$
 
 $\alpha$ is then re-estimated by maximum likelihood, or by moments, and the two steps alternate
-<Cite id="lawless1987" />.
+<Cite id="lawless1987" />. Equivalently, $\alpha$ maximises the **profile log-likelihood**
+$\ell_p(\alpha) = \ell(\hat\betavec(\alpha), \alpha)$, a function of one variable that a scalar search maximises over
+$\log\alpha$; the figure below fits it that way.
 
 Under the Poisson, an observation with a large mean gets weight $\mu_i$, proportional to its size. Under the negative
 binomial, the weight levels off at $1/\alpha$, so a few large counts no longer dominate the fit.
@@ -73,9 +77,9 @@ binomial, the weight levels off at $1/\alpha$, so a few large counts no longer d
 
 The alternative keeps the Poisson score equations and assumes only $\var(y_i) = \phi\mu_i$
 <Cite id="wedderburn1974" />. The coefficients are identical to the Poisson estimates, because $\phi$ cancels from the
-score. The dispersion is estimated by the Pearson statistic $\hat\phi = \frac{1}{n - p}\sum_i (y_i - \hat\mu_i)^2 /
-\hat\mu_i$, and every standard error is multiplied by $\sqrt{\hat\phi}$. Quasi-Poisson regression has no likelihood,
-so it has no <Gloss name="aic" />.
+score. The dispersion is estimated by the Pearson statistic
+$\hat\phi = \frac{1}{n - p}\sum_i (y_i - \hat\mu_i)^2 / \hat\mu_i$, and every standard error is multiplied by
+$\sqrt{\hat\phi}$. Quasi-Poisson regression has no likelihood, so it has no <Gloss name="aic" />.
 
 The two models weight observations differently. Quasi-Poisson weights are proportional to $\mu_i$, as in the Poisson.
 Negative binomial weights flatten for large $\mu_i$. When the fitted means span a wide range, the two sets of
@@ -91,21 +95,64 @@ Counts in one cell of a design have mean 4 and variance 12.
 - **NB2:** $12 = 4 + \alpha \times 4^2$ gives $\alpha = 0.5$, that is $k = 2$. The gamma random effect has standard
   deviation $\sqrt{0.5} = 0.71$: rates vary by about 70% between units with the same features.
 
-If another cell had mean 20, the quasi-Poisson model would predict variance 60 and NB2 would predict $20 + 0.5 \times
-400 = 220$. Comparing cells with different means distinguishes the two.
+If another cell had mean 20, the quasi-Poisson model would predict variance 60 and NB2 would predict
+$20 + 0.5 \times 400 = 220$. Comparing cells with different means distinguishes the two.
 
 ## Testing for overdispersion
 
-The Poisson model is the NB2 model with $\alpha = 0$. The likelihood-ratio statistic for $\alpha = 0$ against
-$\alpha > 0$ does not follow $\ChiSq_1$, because $\alpha = 0$ lies on the boundary of the parameter space. Its null
-distribution is an equal mixture of a point mass at 0 and $\ChiSq_1$, so the <NoteLink to="p-value">p-value</NoteLink>
-is half the $\ChiSq_1$ tail probability <Cite id="cameron2013" />.
+Three checks are in common use. Each starts from the Poisson fit $\hat\muvec$.
+
+**Pearson dispersion.** $\hat\phi = X^2/(n - p)$ with $X^2 = \sum_i (y_i - \hat\mu_i)^2/\hat\mu_i$ should be near 1.
+When the fitted means are not small, $X^2$ is approximately $\ChiSq_{n - p}$ under the Poisson model, which gives a
+p-value.
+
+**Regression test.** Under NB2, $\expect[(y_i - \mu_i)^2] = \mu_i + \alpha\mu_i^2$, so the variable
+
+$$
+z_i = \frac{(y_i - \hat\mu_i)^2 - y_i}{\hat\mu_i}
+$$
+
+has mean approximately $\alpha\hat\mu_i$: subtracting $y_i$ removes the Poisson part of the variance, and dividing by
+$\hat\mu_i$ leaves the excess. The least-squares regression of $z_i$ on $\hat\mu_i$ without an intercept estimates
+$\alpha$, and its t statistic tests $\alpha = 0$ against $\alpha > 0$ <Cite id="cameron1990" />. Regressing on a
+constant instead tests the NB1 alternative $\var(y) = (1 + \alpha)\mu$. The test needs only the Poisson fit.
+
+**Likelihood ratio.** The Poisson model is the NB2 model with $\alpha = 0$. The likelihood-ratio statistic for
+$\alpha = 0$ against $\alpha > 0$ does not follow $\ChiSq_1$, because $\alpha = 0$ lies on the boundary of the parameter
+space. Its null distribution is an equal mixture of a point mass at 0 and $\ChiSq_1$, so the
+<NoteLink to="p-value">p-value</NoteLink> is half the $\ChiSq_1$ tail probability <Cite id="cameron2013" />.
+
+## Worked example: daily bike rentals
+
+The UCI bike-sharing data record the number of rentals on each of 731 days in 2011 and 2012 in Washington, D.C.
+<Cite id="fanaee2013" />. Fit
+$\log\mu_i = \beta_0 + \beta_1 T_i + \beta_2 T_i^2 + \beta_3\,\text{year}_i + \beta_4\,\text{workday}_i$, with $T_i$ the
+normalised temperature and the last two features indicators.
+
+1. **Poisson fit.** IRLS converges in a few steps. The Pearson dispersion is $\hat\phi = 226$: the squared residuals are
+   about 226 times larger than a Poisson variance allows.
+2. **Regression test.** The auxiliary regression gives $\hat\alpha = 0.040$ with $t = 12.3$, so the p-value is below
+   $10^{-30}$.
+3. **NB2 fit.** The profile likelihood is maximal at $\hat\alpha = 0.088$. A day with mean 4500 rentals then has
+   standard deviation $\sqrt{4500 + 0.088 \times 4500^2} = 1340$, against $\sqrt{4500} = 67$ under the Poisson. The
+   likelihood-ratio statistic against the Poisson model is about $1.8 \times 10^5$.
+4. **The year effect.** All three models agree on the coefficient of the year indicator, 0.46 to 0.47, a rise of about
+   60% in rentals from 2011 to 2012. They disagree on its standard error: 0.0011 under the Poisson, 0.017 under
+   quasi-Poisson and 0.022 under NB2. The Poisson interval is twenty times too narrow.
+
+The figure plots the binned squared residuals of the Poisson fit against the fitted means. For these data they lie
+two to three orders of magnitude above the Poisson line, and the binned points scatter around both the quasi-Poisson
+and NB2 curves: one season's days differ in ways the five features do not capture. Switching to simulated NB2 counts
+with a chosen $\alpha$ shows the curve the test is looking for, a variance that bends from slope 1 to slope 2 on log-log
+axes.
+
+<VarianceFunction />
 
 ## Pitfalls
 
 - **Overdispersion from a wrong mean.** A missing feature or a wrong link also inflates the Pearson statistic. Fix the
   mean model before choosing a variance model.
 - **Excess zeros.** A negative binomial with small $k$ produces many zeros, but a separate zero-generating process
-  calls for a zero-inflated or hurdle model instead.
+  calls for a <NoteLink to="zero-inflated-and-hurdle-models">zero-inflated or hurdle model</NoteLink> instead.
 - **Underdispersion.** Variance below the mean, as in counts with a hard ceiling, cannot be fitted by a negative
   binomial. Quasi-Poisson with $\phi < 1$ or a binomial model can.

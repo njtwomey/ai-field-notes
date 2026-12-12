@@ -2,27 +2,163 @@
 title: 'BIRCH and large-scale clustering'
 kind: technique
 summary: 'BIRCH summarises each subcluster by its count, linear sum and sum of squares, which merge by addition. A height-balanced CF-tree absorbs points in one pass under a radius threshold, and any clustering then runs on the leaf summaries. Coresets give the same idea guarantees.'
-tags: [clustering, unsupervised, streaming, scalability]
+tags: [clustering, unsupervised, streaming, scalability, worked-example]
 aliases: ['BIRCH', 'clustering feature', 'CF-tree', 'coreset clustering']
 requires: [k-means, hierarchical-clustering]
-related: [k-means-initialisation-and-variants, streaming-algorithms-for-learning]
-references: []
-status: stub
-updated: 2026-10-17
+related: [k-means-initialisation-and-variants, streaming-algorithms-for-learning, mean-shift, density-based-spatial-clustering]
+references: [zhang1996, harpeled2004, sculley2010]
+status: draft
+updated: 2026-12-11
 ---
 
+import { CfTreeStream } from './CfTreeStream'
+
 <Definition>
-To be written.
+**BIRCH** (balanced iterative reducing and clustering using hierarchies) clusters a large data set in one pass. It
+summarises each group of nearby points by a **clustering feature**, the triple of their count, their sum and their sum
+of squared norms, from which the group's centroid and radius follow. The features live in the leaves of a
+height-balanced **CF-tree** whose leaf entries may not exceed a radius threshold; each new point descends the tree and
+joins the nearest leaf entry or starts a new one. A conventional clustering method then runs on the leaf summaries
+instead of the points <Cite id="zhang1996" />.
 </Definition>
 
 ## Problem
 
+<NoteLink to="hierarchical-clustering" /> needs the $O(n^2)$ matrix of pairwise distances, and
+<NoteLink to="k-means" /> reads every point in every round. When the data do not fit in memory, or arrive as a stream
+that can be read once, neither works as it stands. The way out is to compress: replace many nearby points by a small
+summary that keeps what the clustering needs, and cluster the summaries.
+
+Zhang, Ramakrishnan and Livny designed BIRCH in 1996 for databases larger than memory: a single scan, memory bounded in
+advance, and a summary that can be updated one point at a time <Cite id="zhang1996" />. The same compression idea runs
+through later large-scale methods: mini-batch k-means, which updates centres from small random samples, and coresets,
+which come with guarantees on the clustering cost.
+
 ## Mechanism
+
+### Clustering features
+
+For a set of $N$ points $\xvec_1, \dots, \xvec_N \in \reals^d$, the **clustering feature** is
+
+$$
+\operatorname{CF} = \paren{N,\; \mathbf{LS},\; SS}, \qquad \mathbf{LS} = \sum_{i=1}^{N}\xvec_i, \qquad
+SS = \sum_{i=1}^{N}\norm{\xvec_i}^2,
+$$
+
+a count, a vector of linear sums and a scalar sum of squares: $d + 2$ numbers whatever $N$ is. Three facts make it
+useful.
+
+- **The centroid** is $\bar\xvec = \mathbf{LS}/N$.
+- **The radius**, the root mean squared distance of the points from their centroid, is
+  $R = \sqrt{SS/N - \norm{\bar\xvec}^2}$, because
+  $\frac1N\sum_i\norm{\xvec_i - \bar\xvec}^2 = \frac1N\sum_i\norm{\xvec_i}^2 - \norm{\bar\xvec}^2$. The within-cluster
+  sum of squares that k-means minimises is $N R^2$.
+- **Additivity.** For two disjoint sets, the feature of their union is the sum of their features:
+  $\operatorname{CF}_1 + \operatorname{CF}_2 = (N_1 + N_2, \mathbf{LS}_1 + \mathbf{LS}_2, SS_1 + SS_2)$
+  <Cite id="zhang1996" />.
+
+Additivity means a point can be absorbed, and two subclusters merged, in $O(d)$ time, and the radius of the result is
+known before the merge is made.
+
+### The CF-tree
+
+The tree has two parameters: the **branching factor** $B$, the most entries a node may hold, and the **threshold** $T$,
+the largest radius a leaf entry may have. Every entry of an internal node holds the clustering feature of everything
+below it, which by additivity is the sum of its children's features. A new point $\xvec$ is inserted as follows.
+
+1. **Descend.** From the root, follow at each node the entry whose centroid is nearest to $\xvec$, down to a leaf.
+2. **Absorb or add.** In the leaf, find the nearest entry. If adding $\xvec$ to it keeps its radius at most $T$, add
+   $(1, \xvec, \norm{\xvec}^2)$ to its feature. Otherwise add a new entry for $\xvec$ alone.
+3. **Split.** If the leaf now holds more than $B$ entries, split it in two, seeding the halves with its two farthest
+   entries and giving every other entry to the nearer seed. The parent gains an entry, and may split in turn.
+4. **Update the path.** Add $\xvec$'s feature to every entry on the path from the root.
+
+A split that reaches the root makes a new root, so all leaves stay at the same depth, as in a B-tree. With $n$ points
+and $m$ leaf entries the tree has height $O(\log_B m)$, and an insertion costs $O(B d \log_B m)$.
+
+### The four phases
+
+BIRCH as published has four phases <Cite id="zhang1996" />.
+
+1. **Build** the CF-tree in one scan. If memory runs out, raise $T$ and rebuild a smaller tree from the leaf entries
+   of the old one, without rereading the data.
+2. **Condense** (optional): rebuild with a larger $T$ until the number of leaf entries suits the next phase.
+3. **Cluster globally**: run any clustering on the leaf entries, each treated as a weighted point at its centroid, or
+   with distances computed from the features. Agglomerative clustering with Ward linkage and k-means are the usual
+   choices, since both need only centroids, counts and sums of squares.
+4. **Refine** (optional): one more scan that assigns every point to the nearest global centroid, as one round of
+   Lloyd's algorithm.
+
+The figure runs phases 1 and 3 on a stream of 120 points.
+
+<CfTreeStream />
 
 ## Worked example
 
+A leaf entry holds the points $(1, 1)$, $(2, 1)$ and $(1, 2)$. Its feature is $N = 3$, $\mathbf{LS} = (4, 4)$ and
+$SS = 2 + 5 + 5 = 12$. The centroid is $(4/3, 4/3)$, and the radius is
+$R = \sqrt{12/3 - 2 \cdot (4/3)^2} = \sqrt{4 - 32/9} = \sqrt{4/9} = 0.667$.
+
+The point $(2, 2)$ arrives. Adding $(1, (2, 2), 8)$ gives the candidate feature $N = 4$, $\mathbf{LS} = (6, 6)$,
+$SS = 20$, with centroid $(1.5, 1.5)$ and radius $R = \sqrt{20/4 - 2 \cdot 1.5^2} = \sqrt{5 - 4.5} = 0.707$. With
+threshold $T = 0.75$ the entry absorbs the point. With $T = 0.7$ it does not, and $(2, 2)$ starts a new entry with
+feature $(1, (2, 2), 8)$ and radius 0.
+
+Two entries merge by addition. A second entry holding $(5, 5)$ and $(6, 5)$ has feature $(2, (11, 10), 111)$. The
+union with the first entry has feature $(5, (15, 14), 123)$, centroid $(3, 2.8)$ and radius
+$\sqrt{123/5 - (9 + 7.84)} = \sqrt{7.76} = 2.79$. None of the five points was revisited to compute it.
+
+## Coresets
+
+BIRCH's summaries carry no guarantee: the final clustering can be far from the best clustering of the points, and it
+depends on the order in which they arrive. A **coreset** makes the compression precise. A weighted set $\Ccal$ of
+points is an $\varepsilon$-coreset for k-means on a data set $\Xcal$ when, for every set $Q$ of $k$ centres,
+
+$$
+(1 - \varepsilon)\operatorname{cost}(\Xcal, Q) \le \operatorname{cost}(\Ccal, Q) \le (1 + \varepsilon)
+\operatorname{cost}(\Xcal, Q),
+$$
+
+where $\operatorname{cost}(\Xcal, Q) = \sum_{\xvec \in \Xcal}\min_{\qvec \in Q}\norm{\xvec - \qvec}^2$ and the cost of a
+weighted set multiplies each squared distance by the weight. Any clustering that is good for the coreset is then good
+for the data, within a factor $(1 + \varepsilon)/(1 - \varepsilon)$. Har-Peled and Mazumdar showed that coresets of
+size $O(k\varepsilon^{-d}\log n)$ exist for k-means and k-median in $d$ dimensions <Cite id="harpeled2004" />. Coresets
+compose: the union of coresets of two sets is a coreset of the union, and a coreset of a coreset is a coreset with the
+errors compounded. A stream is therefore summarised by **merge and reduce**: build a coreset of each block of points,
+merge pairs of coresets of equal level and reduce the merged set to a coreset again, which keeps $O(\log n)$ coresets
+in memory <Cite id="harpeled2004" />. Later constructions sample points with probability proportional to their
+influence on the cost and avoid the exponential dependence on $d$.
+
 ## Cost
+
+Building the tree costs $O(n B d \log_B m)$ time for $n$ points and $m$ leaf entries, one pass over the data, and memory
+for the tree alone, $O(m d)$. The global phase then works on $m \ll n$ entries: Ward agglomeration of the entries costs
+$O(m^2)$ memory instead of $O(n^2)$. Mini-batch k-means is the other common linear-time method: each step draws $b$
+points, assigns them to the nearest centres and moves each centre towards its assigned points with a step that shrinks
+as the centre accumulates points, at $O(bkd)$ per step <Cite id="sculley2010" />. It reaches slightly higher inertia
+than full k-means at a small fraction of the cost (<NoteLink to="k-means-initialisation-and-variants" />).
 
 ## Trade-offs
 
+- **BIRCH against mini-batch k-means.** BIRCH needs one pass, no $k$ until the global phase, and its tree can be
+  queried as the stream arrives. Mini-batch k-means needs $k$ and several passes or a sample it can revisit, but has
+  only one parameter besides $k$, the batch size, against BIRCH's threshold and branching factor.
+- **BIRCH against coresets.** Coreset constructions come with guarantees on the cost; BIRCH's leaf entries do not.
+  BIRCH is simpler, deterministic for a given order, and its summaries also serve density-based or hierarchical
+  methods, for which no general coreset guarantee holds.
+- **Summaries assume round clusters.** A clustering feature keeps a centroid and a radius, so its natural partner is
+  a method built on squared distances. Long thin clusters or rings are broken into many round leaf entries, which a
+  single-linkage or density-based global phase can rejoin.
+
 ## Pitfalls
+
+- **Order dependence.** The same points in another order give another tree. A point that arrives early can found an
+  entry that later points would have placed differently.
+- **The threshold sets the resolution.** A large $T$ merges distinct clusters into one leaf entry, and no later phase
+  can separate them. A small $T$ yields one entry per point and no compression. Choose $T$ from the memory budget, or
+  let the rebuild rule raise it, and check that the number of leaf entries is well above the number of clusters.
+- **A node is a page, not a cluster.** Splits follow the branching factor, so the tree's internal nodes do not
+  correspond to natural clusters. Read clusters from the global phase, not from the tree.
+- **Scaling and dimension.** The radius is Euclidean, so features in different units must be standardised. In high
+  dimension the centroid distances that guide the descent lose contrast
+  (<NoteLink to="clustering-in-high-dimensions" />), and the tree's routing becomes unreliable.

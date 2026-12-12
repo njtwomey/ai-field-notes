@@ -2,25 +2,152 @@
 title: 'Preference-based reinforcement learning'
 kind: concept
 summary: 'Preference-based RL learns a reward model from human comparisons of pairs of trajectory segments with a Bradley–Terry likelihood and trains the policy on it, choosing which pairs to query next. A simulated robot learnt a back-flip from about 900 comparisons this way.'
-tags: [reinforcement-learning, reward-learning, preference-learning]
+tags: [reinforcement-learning, reward-learning, preference-learning, worked-example]
 aliases: ['reward learning from preferences', 'learning from human preferences', 'PbRL']
 requires: [inverse-reinforcement-learning, logistic-regression]
-related: [reinforcement-learning-from-human-feedback, reward-models]
-references: []
-status: stub
-updated: 2026-10-17
+partOf: [reinforcement-learning]
+related: [reinforcement-learning-from-human-feedback, reward-models, reward-design-and-shaping, direct-preference-optimisation]
+references: [christiano2017, wirth2017, bradley1952, sadigh2017, biyik2018, lee2021pebble, ibarz2018, knox2022, ziegler2019, ouyang2022]
+status: draft
+updated: 2026-12-05
 ---
 
+import { PreferenceQueries } from './PreferenceQueries'
+
 <Definition>
-To be written.
+**Preference-based reinforcement learning** learns a policy from a person's comparisons of pairs of behaviours instead
+of from a numeric reward. A **reward model** $\hat r_{\thetavec}(s, a)$ is fitted so that the segment with the larger
+summed reward is the one people prefer, under the <Gloss name="bradley-terry" /> model, and the policy is trained by
+reinforcement learning on $\hat r_{\thetavec}$ <Cite id="christiano2017" /> <Cite id="wirth2017" />.
 </Definition>
 
 ## Intuition
 
+Some goals are easy to recognise and hard to write as a reward. A person cannot easily write a function that scores a
+back-flip, but can watch two short clips of a simulated robot and say which is closer to one.
+<NoteLink to="reward-design-and-shaping">Hand-written rewards</NoteLink> invite reward hacking, and
+<NoteLink to="inverse-reinforcement-learning">inverse reinforcement learning</NoteLink> needs demonstrations, which need
+an expert who can perform the task. Comparisons need only a judge.
+
+A comparison carries less than one bit of information. Preference-based methods make up for this in two ways. They
+generalise from comparisons to a reward model over all states, so each answer informs the reward everywhere the features
+are similar. And they choose which comparisons to ask, so that each answer resolves as much uncertainty as possible.
+With both, Christiano and colleagues taught a simulated Hopper robot to do a back-flip from about 900 comparisons,
+collected in under an hour of a person's time, and trained Atari agents from a few thousand
+<Cite id="christiano2017" />.
+
 ## Details
+
+**The preference model.** A segment $\sigma = (s_1, a_1, \dots, s_k, a_k)$ is a short piece of a trajectory, $k$ steps
+long, typically one or two seconds of behaviour. Given two segments $\sigma^1$ and $\sigma^2$, the Bradley–Terry model
+<Cite id="bradley1952" /> says the person prefers $\sigma^1$ with probability
+
+$$
+\begin{aligned}
+\pr(\sigma^1 \succ \sigma^2) &= \frac{\exp \hat R(\sigma^1)}{\exp \hat R(\sigma^1) + \exp \hat R(\sigma^2)} \\
+&= \operatorname{sigmoid}\paren{\hat R(\sigma^1) - \hat R(\sigma^2)},
+\end{aligned}
+$$
+
+where $\hat R(\sigma) = \sum_{t=1}^{k}\hat r_{\thetavec}(s_t, a_t)$ is the segment's summed predicted reward and
+$\operatorname{sigmoid}(z) = 1 / (1 + e^{-z})$. A larger reward difference makes the preference more certain. Equal
+summed rewards give probability $0.5$.
+
+**Fitting.** The reward model is fitted by maximum likelihood on the labelled pairs $(\sigma^1_i, \sigma^2_i, y_i)$,
+with $y_i = 1$ when the person preferred $\sigma^1_i$. The loss is the <Gloss name="bce">binary cross-entropy</Gloss>
+
+$$
+\begin{aligned}
+\Lcal(\thetavec) &= -\sum_i \LB y_i \log p_i + (1 - y_i)\log(1 - p_i) \RB, \\
+p_i &= \operatorname{sigmoid}\paren{\hat R(\sigma^1_i) - \hat R(\sigma^2_i)}.
+\end{aligned}
+$$
+
+When the reward is linear in features, $\hat r_{\thetavec}(s, a) = \thetavec\transpose\phivec(s, a)$, the difference of
+summed rewards is $\thetavec\transpose\paren{\Phi(\sigma^1) - \Phi(\sigma^2)}$ with $\Phi(\sigma)$ the summed features.
+Fitting is then <NoteLink to="logistic-regression">logistic regression</NoteLink> without an intercept on the feature
+differences. A neural reward model is trained on the same loss by <NoteLink to="gradient-descent">gradient
+descent</NoteLink>.
+
+**What a comparison identifies.** Adding a constant to the reward of every step adds the same amount to both segments of
+a pair, so comparisons of equal-length segments cannot identify it. The scale of the reward is fixed only through the
+assumed noise: the model takes the person's answers to be exactly as noisy as the logistic function with unit
+temperature says. Christiano and colleagues normalised the reward model's output for this reason, and also assumed a 10%
+chance that the person answers at random <Cite id="christiano2017" />.
+
+**The loop.** Training alternates three processes. The policy acts in the environment and is trained by reinforcement
+learning on $\hat r_{\thetavec}$. Pairs of segments from its recent behaviour are shown to the person. The reward model
+is refitted on all comparisons so far. Because the policy keeps changing, comparisons are always drawn from the
+behaviour the current reward model must judge.
+
+**Choosing queries.** A comparison whose answer the model can already predict teaches it little. Christiano and
+colleagues trained an ensemble of reward models and asked about the pairs on which the ensemble disagreed most. Sadigh
+and colleagues chose queries that maximise the expected reduction in the volume of plausible weight vectors, for a
+linear reward over driving features <Cite id="sadigh2017" />; batch versions choose several diverse queries at once
+<Cite id="biyik2018" />. A simple rule for a linear model scores a candidate pair with feature difference $\dvec$ by
+$p(1 - p)\,\dvec\transpose\Amat^{-1}\dvec$, where $p$ is the model's predicted preference and $\Amat$ is the
+<Gloss name="fisher-information">Fisher information</Gloss> of the comparisons answered so far. The score is the
+increase in the log-determinant of the information that the answer would bring.
+
+**Since 2017.** Ibarz and colleagues combined preferences with demonstrations to start the reward model and the policy
+in a useful region <Cite id="ibarz2018" />. PEBBLE pretrains the policy to explore without reward and relabels its
+<NoteLink to="deep-q-network">replay buffer</NoteLink> whenever the reward model changes, which cuts the number of
+comparisons needed for robot locomotion and manipulation tasks <Cite id="lee2021pebble" />. The same recipe, with
+responses of a <Gloss name="language-model">language model</Gloss> in place of segments, is
+<NoteLink to="reinforcement-learning-from-human-feedback">reinforcement learning from human feedback</NoteLink>
+<Cite id="ziegler2019" /> <Cite id="ouyang2022" />.
 
 ## Worked example
 
+A grid has three features per cell: is the goal, is mud, is a coin cell. A segment is a walk of a few cells, and
+$\Phi(\sigma)$ counts how often it visits each kind of cell. The hidden reward weights are $\thetavec^* = (2, -2, 1)$.
+
+**Step 1: one comparison.** Segment 1 ends on the goal and segment 2 crosses one mud cell, so
+$\dvec = \Phi(\sigma^1) - \Phi(\sigma^2) = (1, 0, 0) - (0, 1, 0) = (1, -1, 0)$. The person prefers segment 1 with
+probability $\operatorname{sigmoid}\paren{(\thetavec^*)\transpose\dvec} = \operatorname{sigmoid}(4) = 0.98$, and says
+segment 1.
+
+**Step 2: the gradient.** The model starts at $\thetavec = \zeros$, where $p = \operatorname{sigmoid}(0) = 0.5$. The
+gradient of the log-likelihood of one answer is $(y - p)\,\dvec = 0.5 \times (1, -1, 0)$. One gradient step of size 1
+gives $\thetavec = (0.5, -0.5, 0)$: the goal is good, mud is bad, coins are unknown.
+
+**Step 3: the next query.** At $\thetavec = (0.5, -0.5, 0)$, a second goal-against-mud pair with $\dvec = (1, -1, 0)$
+has $p = \operatorname{sigmoid}(1) = 0.73$ and $p(1 - p) = 0.20$. The information of the first answer, evaluated at the
+current weights, is $\Amat = \Imat + 0.20\,\dvec\dvec\transpose$, which already covers that direction:
+$\dvec\transpose\Amat^{-1}\dvec = 2 / (1 + 0.20 \times 2) = 1.43$, and the pair scores $0.20 \times 1.43 = 0.28$. A pair
+whose segments differ by two coin visits, $\dvec = (0, 0, 2)$, has $p = 0.5$ and $\dvec\transpose\Amat^{-1}\dvec = 4$,
+so it scores $0.25 \times 4 = 1.0$. The coin pair is asked next.
+
+The figure runs this loop on a $5 \times 5$ grid with segments of 8 cells drawn as <NoteLink to="random-walk">random
+walks</NoteLink>, 40 comparisons per run and 6 runs. After each answer, the reward is refitted by logistic regression,
+and the learnt reward is judged by the regret of the policy that is optimal for it: how much true return that policy
+loses against the optimal policy, from a start at which the optimal return is 7.85.
+
+<PreferenceQueries />
+
+Random pairs bring the mean regret from 4.0 to about 0.9 after 10 comparisons, and it stays between 0.4 and 0.9 after
+that, because most random pairs differ only in cells that do not matter. Informative pairs bring it to about 0.5 after
+10 comparisons and keep it below 0.2 from the 25th on. From the 21st comparison, the policy optimal for the learnt
+reward is optimal for the true one in five of the six runs; in the sixth it alternates between that policy and one with
+regret about 1.
+
 ## Assumptions
 
+- The person's answers follow the Bradley–Terry model on summed reward. People often judge segments by how much better
+  they are than what was achievable from the same start, closer to the regret of the segment than to its return. Knox
+  and colleagues found that a regret-based model fits human answers better <Cite id="knox2022" />.
+- The person is consistent across time and across segments. Several labellers with different standards add noise that a
+  single reward model averages over.
+- The reward model generalises to the states the policy reaches. A policy optimised hard against a learnt reward finds
+  states where it is wrong, the overoptimisation described in the <NoteLink to="reward-models">reward models</NoteLink>
+  note.
+
 ## Pitfalls
+
+- **Segments too long or too short.** A long segment mixes good and bad behaviour and is hard to judge; a very short one
+  shows too little. One to two seconds of behaviour worked for locomotion <Cite id="christiano2017" />.
+- **Stale comparisons.** Pairs from an old policy say little about the current one. Query from recent behaviour.
+- **Uncalibrated uncertainty.** Query selection by ensemble disagreement depends on the ensemble being diverse. Small
+  ensembles trained on the same data agree too often.
+- **Optimising the reward model too far.** Monitor true performance with held-out comparisons or direct inspection, and
+  refit the reward model as the policy moves.

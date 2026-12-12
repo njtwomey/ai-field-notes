@@ -1,28 +1,195 @@
 ---
 title: 'Counterfactual regret minimisation'
 kind: technique
-summary: 'Counterfactual regret minimisation solves imperfect-information games by running regret matching at every information set, weighted by the chance of reaching it. In two-player zero-sum games the average strategy converges to a Nash equilibrium; poker programs build on it.'
-tags: [reinforcement-learning, multi-agent, game-theory, regret]
-aliases: ['CFR', 'CFR+', 'Monte Carlo CFR', 'information set']
+summary: 'Counterfactual regret minimisation solves imperfect-information games such as poker by running regret matching at every information set on counterfactual values. In two-player zero-sum games the average strategy converges to a Nash equilibrium.'
+tags: [reinforcement-learning, multi-agent, game-theory, worked-example]
+aliases: ['CFR', 'CFR+', 'Monte Carlo CFR', 'MCCFR', 'linear CFR', 'discounted CFR', 'information set', 'counterfactual value', 'Kuhn poker', 'extensive-form game']
 requires: [markov-games, online-learning-in-games]
-related: [self-play-and-population-based-training]
-references: []
-status: stub
-updated: 2026-10-17
+partOf: [multi-agent-reinforcement-learning]
+related: [self-play-and-population-based-training, hedge-and-exponential-weights, monte-carlo-tree-search]
+references: [zinkevich2007cfr, hart2000, tammelin2014cfrplus, brown2019dcfr, lanctot2009mccfr, kuhn1950poker, bowling2015, moravcik2017, brown2018libratus, brown2019pluribus, lanctot2019openspiel]
+status: draft
+updated: 2026-12-05
 ---
 
+import { KuhnExploitability } from './KuhnExploitability'
+
 <Definition>
-To be written.
+**Counterfactual regret minimisation** (<Gloss name="cfr" />) computes an approximate
+<Gloss name="nash-equilibrium">Nash equilibrium</Gloss> of a game in which players move in turn and do not see
+everything, such as poker. It repeatedly traverses the game tree. At each **information set**, a set of game positions
+its player cannot tell apart, it accumulates **counterfactual regrets**: how much more the player would have won by
+always taking each action there. It then sets the next strategy at that information set by **regret matching**, in
+proportion to the positive regrets. In two-player zero-sum games the average of the strategies converges to a Nash
+equilibrium <Cite id="zinkevich2007cfr" />.
 </Definition>
 
 ## Problem
 
+In a game of imperfect information, a player's best action depends on what the opponent holds, and the opponent's
+actions carry information about it. A bet in poker can mean a strong hand or a bluff, and the right frequency of each
+depends on how the opponent responds, which depends on those frequencies in turn. Equilibrium strategies are mixed, and
+positions cannot be solved one at a time from the bottom of the tree, because the value of a position depends on the
+strategy that reaches it.
+
+Two-player zero-sum games of this kind can be written as a linear program in the sequence form, but its size grows with
+the whole game tree and limits it to small games. Self-play with best responses tends to cycle, as in
+<NoteLink to="self-play-and-population-based-training">self-play</NoteLink>. CFR needs memory only for two tables per
+information set and action, and turns the global problem into many small <NoteLink to="online-learning-in-games">online
+learning</NoteLink> problems, one per information set.
+
 ## Mechanism
+
+**Extensive-form games.** A game tree has histories $h$, sequences of actions from the root. At each non-terminal
+history one player, or chance, acts. A terminal history $z$ pays $u_i(z)$ to player $i$; in a zero-sum game
+$u_2 = -u_1$. Player $i$'s histories are partitioned into information sets $I$: histories in the same set look the same
+to player $i$, such as all deals in which player $i$ holds the same card and has seen the same betting. A strategy
+$\sigma_i(I, a)$ gives a probability for each action $a$ at each of player $i$'s information sets.
+
+**Reach probabilities.** $\pi^\sigma(h)$ is the probability of reaching $h$ under profile $\sigma$, a product of every
+player's and chance's action probabilities on the path. It factors into player $i$'s own contribution $\pi_i^\sigma(h)$
+and everyone else's, chance included, $\pi_{-i}^\sigma(h)$.
+
+**Counterfactual value.** The counterfactual value of information set $I$ for its player $i$ is
+
+$$
+v_i(\sigma, I) = \sum_{h \in I} \pi_{-i}^\sigma(h) \sum_{z \sqsupset h} \pi^\sigma(h, z)\, u_i(z),
+$$
+
+where $z \sqsupset h$ ranges over the terminal histories that extend $h$ and $\pi^\sigma(h, z)$ is the probability of
+going from $h$ to $z$. The weights $\pi_{-i}^\sigma(h)$ leave out player $i$'s own probability of reaching $I$: the
+value is what player $i$ would expect if it played to reach $I$, the counterfactual of the name.
+$v_i(\sigma_{I \to a}, I)$ is the same value when player $i$ takes action $a$ at $I$ and follows $\sigma$ afterwards.
+
+**Regret and regret matching.** On iteration $t$, with profile $\sigma^t$, the instantaneous regret of action $a$ at $I$
+is $r^t(I, a) = v_i(\sigma^t_{I \to a}, I) - v_i(\sigma^t, I)$, and the cumulative regret is
+$R^T(I, a) = \sum_{t=1}^{T} r^t(I, a)$. The next strategy is set by regret matching <Cite id="hart2000" />:
+
+$$
+\sigma^{T+1}(I, a) = \frac{R^{T,+}(I, a)}{\sum_{b} R^{T,+}(I, b)},
+$$
+
+where $x^+ = \max(x, 0)$, and the strategy is uniform when no regret is positive. Actions that would have done better
+receive more probability, in proportion to how much better.
+
+**The average strategy.** The output is the average of the iterates, each weighted by player $i$'s own probability of
+reaching $I$:
+
+$$
+\bar\sigma^T(I, a) = \frac{\sum_{t=1}^{T} \pi_i^{\sigma^t}(I)\, \sigma^t(I, a)}{\sum_{t=1}^{T} \pi_i^{\sigma^t}(I)}.
+$$
+
+The weighting makes $\bar\sigma^T$ play like a uniformly random choice among the iterates $\sigma^1, \dots, \sigma^T$.
+Its convergence is the content of the main theorem.
+
+**The guarantee.** A player's overall regret, against the best fixed strategy in hindsight, is at most the sum over its
+information sets of the positive parts of the counterfactual regrets <Cite id="zinkevich2007cfr" />. Regret matching
+keeps each of those at $O(\sqrt{T})$. So player $i$'s average regret satisfies
+
+$$
+\frac{R_i^T}{T} \le \frac{\Delta_i\,\abs{\Ical_i}\sqrt{\abs{\Acal_i}}}{\sqrt{T}},
+$$
+
+where $\Delta_i$ is the range of player $i$'s payoffs, $\abs{\Ical_i}$ its number of information sets and
+$\abs{\Acal_i}$ the largest number of actions at one. In a two-player zero-sum game, if both players' average regrets
+are at most $\epsilon$, the average profile is a $2\epsilon$-Nash equilibrium. Exploitability therefore falls at rate
+$O(1/\sqrt{T})$ or better.
+
+<Derivation title="Why per-information-set regrets bound the overall regret">
+Fix the opponents' strategies. Player $i$'s overall regret compares its total payoff with that of the best fixed
+strategy. Start at the root and replace $i$'s strategy at its information sets one level at a time by the best fixed
+choice. At each information set the gain from the replacement is the counterfactual regret of the best action there,
+plus the gains from the information sets below it, because the weights $\pi_{-i}$ in the counterfactual value are the
+ones the opponents and chance fix. Summing along every path, the overall regret is at most the sum over information sets
+of the positive part of the best action's counterfactual regret. Each of those is the regret of a separate online
+learner whose losses are the counterfactual values, and regret matching keeps it at most
+$\Delta_i\sqrt{\abs{\Acal_i}}\sqrt{T}$.
+</Derivation>
+
+**Variants.**
+
+- **CFR+** floors the cumulative regrets at zero after every update, alternates the two players' updates, and weights
+  later iterates more in the average <Cite id="tammelin2014cfrplus" />. It converges much faster in practice, and its
+  last iterate is often close to an equilibrium. CFR+ solved heads-up limit Texas hold'em <Cite id="bowling2015" />.
+- **Linear CFR** weights iteration $t$'s regrets and strategy by $t$. **Discounted CFR** multiplies positive and
+  negative cumulative regrets by separate discount factors each
+  iteration <Cite id="brown2019dcfr" />. Both reduce the influence of poor early iterates.
+- **Monte Carlo CFR** samples parts of the tree on each iteration and uses importance-weighted estimates of the
+  counterfactual values, which are unbiased <Cite id="lanctot2009mccfr" />. External sampling samples chance and the
+  opponent's actions and explores all of the updating player's. Iterations are much cheaper and noisier, and the method
+  scales to trees too large to traverse.
+
+**Large games.** Real poker variants are too large for tables, so practical systems combine CFR with an **abstraction**,
+a smaller game that merges similar hands and bet sizes. They solve the abstract game and refine the strategy in the
+subgame actually reached during play. DeepStack <Cite id="moravcik2017" /> and Libratus <Cite id="brown2018libratus" />
+beat professionals at heads-up no-limit hold'em this way, and Pluribus extended the approach, built on Monte Carlo CFR,
+to six-player games <Cite id="brown2019pluribus" />.
+
+<KuhnExploitability />
 
 ## Worked example
 
+**Kuhn poker.** A deck has three cards, jack (J), queen (Q) and king (K), ranked in that order
+<Cite id="kuhn1950poker" />. Each player antes 1 chip and receives one card; the third is unseen. The first player
+checks or bets 1. After a check, the second player checks, which goes to showdown, or bets 1, and the first player then
+folds or calls. After a bet, the second player folds or calls. At showdown the higher card takes the pot. Each player
+has six information sets, one per card and betting history, twelve in all. The game value is $-1/18$ chip per hand for
+the first player.
+
+**One CFR update.** Take the second player's information set "holds Q, first player bet", with actions fold and call, on
+the first iteration, when both players play uniformly. The first player holds J or K. Each deal has probability $1/6$,
+and the first player bets with probability $1/2$, so the counterfactual reach weight $\pi_{-i}$ of each history in the
+set is $1/6 \times 1/2 = 1/12$.
+
+1. **Fold** loses the ante, $-1$, against either card:
+   $v(\text{fold}) = \tfrac{1}{12}(-1) + \tfrac{1}{12}(-1) = -\tfrac{1}{6}$.
+2. **Call** wins 2 chips against J and loses 2 against K: $v(\text{call}) = \tfrac{1}{12}(2) + \tfrac{1}{12}(-2) = 0$.
+3. **Current strategy**, uniform: $v = \tfrac{1}{2}(-\tfrac{1}{6}) + \tfrac{1}{2}(0) = -\tfrac{1}{12}$.
+4. **Regrets.** $r(\text{fold}) = -\tfrac{1}{6} + \tfrac{1}{12} = -\tfrac{1}{12}$ and
+   $r(\text{call}) = 0 + \tfrac{1}{12} = \tfrac{1}{12}$.
+5. **Regret matching.** Only call has positive cumulative regret, so the next strategy calls with probability 1.
+
+On later iterations the first player bluffs less with J, because the queen now always calls. Calling then becomes worse
+than folding, and the regrets swing back. The current strategies oscillate, and the averages settle.
+
+**Where the average settles.** Kuhn poker's equilibria form a family indexed by $\alpha \in [0, 1/3]$. The first player
+bets J with probability $\alpha$, K with probability $3\alpha$, never bets Q, and calls a bet with Q with probability
+$\alpha + 1/3$. The second player calls a bet with Q with probability $1/3$ and bets J after a check with probability
+$1/3$. With these frequencies a bet comes from J with probability $\alpha/(\alpha + 3\alpha) = 1/4$, so calling with Q
+is worth $\tfrac{1}{4}(2) + \tfrac{3}{4}(-2) = -1$ chip, the same as folding. The queen is indifferent, as a mixed
+equilibrium requires. In the figure CFR reaches exploitability $0.069$ after 10 iterations and $9.4 \times 10^{-4}$
+after 1000. Its average then bets J with probability $0.194$, bets K with $0.584 \approx 3 \times 0.194$ and calls with
+Q with $0.531 \approx 0.194 + 1/3$, one member of the family. CFR+ reaches $8.7 \times 10^{-5}$ in the same number of
+iterations.
+
 ## Cost
+
+- **Memory.** Two numbers per information set and action: the cumulative regret and the cumulative strategy. Kuhn poker
+  needs 24 pairs; heads-up limit hold'em needed a compressed table of about $10^{14}$ information sets
+  <Cite id="bowling2015" />.
+- **Time.** One iteration of vanilla CFR visits every history once per player, so its cost is linear in the size of the
+  tree. Monte Carlo CFR visits a sampled path set per iteration.
+- **Iterations.** The bound gives $O(1/\epsilon^2)$ iterations for exploitability $\epsilon$. CFR+ and discounted
+  variants are much faster in practice.
 
 ## Trade-offs
 
+- **CFR versus CFR+ and discounting.** The faster variants converge in fewer iterations on full traversals. Flooring
+  regrets at zero works poorly with the noisy estimates of sampling, so Monte Carlo CFR usually keeps the original
+  update.
+- **Tabular versus learned.** Tabular CFR is exact on its abstraction. Neural variants generalise across information
+  sets but add approximation error, and neural fictitious self-play reaches the same goal from the
+  <Gloss name="rl">reinforcement-learning</Gloss> side.
+- **CFR versus <Gloss name="lp">linear programming</Gloss>.** The sequence-form LP gives an exact equilibrium but needs
+  memory for the whole game; CFR is iterative, anytime and parallel.
+
 ## Pitfalls
+
+- **Using the current strategy.** CFR's guarantee is for the average strategy, weighted by the player's own reach
+  probability. Unweighted averages, or the last iterate of vanilla CFR, are not equilibria.
+- **Applying the guarantee outside two-player zero-sum games.** With more players or general-sum payoffs, the empirical
+  distribution of joint play approaches a coarse correlated equilibrium, and the average strategies carry no Nash
+  guarantee. Pluribus's success in six-player poker is empirical.
+- **Measuring the abstraction instead of the game.** An equilibrium of an abstract game can be exploitable in the real
+  game. Exploitability must be computed by a best response in the real game, which is feasible only for games of
+  moderate size; libraries such as OpenSpiel provide it <Cite id="lanctot2019openspiel" />.

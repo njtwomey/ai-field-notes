@@ -16,12 +16,15 @@ interactive figures and citations.
 - **Git:** never stage, commit or push unless the current message asks. One request covers one action; "commit" does
   not imply "push". Run `make pre-push` before every push unless the owner waives it for that push. Never add
   `docs/field-notes-survey.md`.
-- **Figures and maths are JavaScript on the aifn-engine** (`aifn-compute`, `aifn-methods`, `aifn-render`, installed
-  from release tarballs pinned in `package.json`; docs at https://njtwomey.github.io/aifn-engine/). Use Python only
-  when the owner asks for it.
-- **The engine owns the maths.** Use its functions; do not write numerics, models or training loops in a widget. When
-  the engine lacks something, say what it needs (an API sketch) and wait: the owner adds it to the engine. Never edit
-  or read the engine repository unless asked; read `node_modules/aifn-*` types instead.
+- **Figures and maths are JavaScript on omai** (`omai-engine` for the maths, `omai-render` for drawing, installed from
+  release tarballs pinned in `package.json`; start from `node_modules/omai-*/llms.txt`). Use Python only when the owner
+  asks for it.
+- **The engine owns general methods; the site composes figure-specific code.** Use omai-engine for every general
+  method (distributions, solvers, models, training, datasets) and never hand-write one it has. Figure-specific code (a
+  simulator with the truths a caption quotes, a study built from engine calls, a training run of one model with `fit`,
+  an illustration helper) is composed from engine calls in a `_shared/` compute module, run in the worker when heavy,
+  not inline in a widget. When a general method is missing, add an API sketch to `OMAI_ENGINE_GAPS.md` for the owner.
+  Never edit or read the engine repository unless asked; read `node_modules/omai-*` instead.
 - **Python, when used:** `uv` only (`uv add`, `uv run`), never pip.
 - Never hand-edit `site/src/components/ui/` (shadcn CLI) or `site/src/generated/` (`make contracts`).
 
@@ -92,27 +95,39 @@ Notes are encyclopedia entries. Every sentence carries information and stands on
 
 ## Figures
 
-- Build with the `aifn-render` v2 API: `Figure`, one `useFigureState` per figure (`slider`, `int`, `float`, `choice`,
-  `setting`, `toggle`), `Plot` + `useAxis` + layers (`Curve`, `Points`, `Raster`, `Segments`, `Vectors`, …), `Player`,
-  `Readout`, `EquationSteps` for stepped derivations, `Diagram` for architecture and graphical-model diagrams.
-- Bind any parameter with a natural place on the chart (a point, threshold, centroid, vector tip) to a `Handle`, by
-  default. Distribution parameters stay on sliders. Say in the caption what can be dragged.
-- Walk-throughs compute their trace up front and scrub it with one `Player` per figure, opening at step 0.
-- Training lengths and rates are typed `int`/`float` fields with suggestions, not fixed dropdowns.
-- Keep in-browser work light enough for slider drags; heavy work runs in the worker (`useComputed` with
-  `mode: 'worker'` and `call('module/export', …)`). Seeded randomness only: `stream(seed)` from
-  `aifn-compute/foundation/random`, never `Math.random`.
-- Use `useAxis({ equal: x })` whenever shape or angle matters. Plots inside a `Figure` take the frame's height; for a
-  grid of panels at a fixed height, wrap them in a `FrameContext` provider (see `ResidualStages.tsx` in the RQ-VAE
-  note).
-- Colours: data colours from `design/palette.json` via `slot` (fixed per entity, set explicitly when series toggle),
-  at most three colour slots in a scatter, one hue for sequential scales, `scale="diverging"` for signed values,
-  `emphasis` for highlighted marks. UI: shadcn components (Base UI, compose with `render`), Tailwind, lucide icons
-  only.
-- Known engine quirks: a `useFigureState` key named after a state member breaks the figure, because it shadows it
-  (`values`, `schema`, `set`, `handle`, `bind`, `reset`, `isDefault`, `json`, `setJson`, `dropped`, `attach`); an
-  empty `dense` `Points` layer throws (skip empty layers); a `Raster` paints opaquely, so draw cell edges with
-  `Segments`; a log axis cannot show zeros or bars starting at 0.
+- Build with omai-render: `FigureFrame width="fill" height="auto"` (`controls`, `readouts`, `caption` slots) around a
+  `ResponsiveChart aspect={720 / 280}` whose `build={(fig) => cartesian([...layers], { figure: fig, x, y })}` (in a
+  `useCallback`) draws layers from `omai-render/charts` (`lines`, `points`, `band`, `histogram`, `heatmap`,
+  `contours`, `vectorField`, …). `Tex` and `Derivation` set maths; the site `Diagram`
+  (`@/components/diagram/Diagram`) draws architecture and graphical-model diagrams.
+- One `useParams` per figure, with `NumberField`, `Select`, `Choice` and `Toggle` in `controls`. `useParams` infers
+  literal types, so cast unions and flags (`link: 'logit' as Link`, `show: false as boolean`).
+- Bind any parameter with a natural place on the chart (a point, threshold, centroid, vector tip) to a handle in the
+  chart's `overlay`, by default: `DraggableLine` for a threshold, `DraggablePoints` with `constrain` (`chain`, `onGrid`,
+  `inBox`, `onGraph`, `onCircle`) for points. Distribution parameters stay on fields. Say in the caption what can be
+  dragged. Handle `labels` are aria only; draw visible labels with a `symbol: 'none'` `points` layer.
+- Walk-throughs compute their trace up front and scrub it with one `usePlayback(n, { fps: 60 })` and its
+  `Player controller` per figure, opening at step 0; a new trace calls `pause(); seek(0)` in an effect.
+- Training lengths and rates are typed `NumberField`s (`integer` where it applies) with `ladder` suggestions, not fixed
+  dropdowns.
+- Keep in-browser work light enough for drags; heavy work goes in a `*.stage.ts` (plain arrays in and out) run with
+  `useJob` and `contentStage` from `@/workers/stage`, showing the last result while the next one runs. Seeded randomness
+  only: omai keys from `omai-engine/random` (`keyFromPath(seed, ...path)` with integer parts, `new Generator(key)`,
+  `split`), never `Math.random`.
+- Use `ResponsiveChart square` with `aspect: 'equal'` in the `cartesian` options whenever shape or angle matters. A grid
+  of panels is one `ResponsiveChart` per panel, each with its own aspect.
+- Colours: `const t = useTokens()` and `colour: t.tab0` … `t.tab7`, the `design/palette.json` slots (fixed per entity,
+  always set: unset colours cycle omai's tab10); a string such as `'tab3'` draws omai's tab10, not the site palette.
+  `t.fg` is ink, `t.muted` faint. At most three colour slots in a scatter. Ramps come from `palette.json`:
+  `ramp: palette.sequential`, and for signed values the diverging stops with `centre: 0` and a symmetric `range`.
+  Emphasised marks are ink diamonds (`colour: t.fg, symbol: 'diamond'`). UI: shadcn components (Base UI, compose with
+  `render`), Tailwind, lucide icons only.
+- Known omai-render quirks: `lines` and `points` throw when x and y differ in length (also before a job's first result:
+  pass `[]` for both); skip empty point sets and empty `histogram` layers; `heatmap` rows run bottom-up (row 0 at the
+  bottom), so flip an image; NaN cells of a `heatmap` are transparent; bars are
+  `histogram(xs, { bins: xs.flatMap((k) => [k - 0.4, k + 0.4]), weights })`; there are no held (union) axes, so use the
+  category's `_shared` `useHeldRange` (on `unionRange` from `omai-render/figure`) where it exists; a log axis cannot
+  show zeros.
 
 ## Python (only when asked)
 
@@ -125,10 +140,10 @@ assets are committed.
 
 ## Gotchas
 
-- One copy each of `react`, `aifn-compute` and `aifn-methods` (`npm ls`): compute throws on a second registration.
-  Upgrade the three aifn tarball URLs together.
+- One copy each of `react` and `omai-engine` (`npm ls omai-engine`): omai-render and omai-meta pin omai-engine to
+  their own version. Upgrade the three omai tarball URLs (engine, render, meta) together.
 - `katex` is pinned to rehype-katex's version; two copies break sub- and superscripts.
 - `*.mdx` is not run through Prettier; `make wrap` reflows prose and `make check` fails on unwrapped paragraphs.
-- Tailwind scans `content/` and `node_modules/aifn-render` via `@source` in `site/src/index.css`; a new TSX directory
-  outside `site/` needs its own `@source`.
+- Tailwind scans `content/` and `node_modules/omai-render/dist/react` via `@source` in `site/src/index.css`; a new TSX
+  directory outside `site/` needs its own `@source`.
 - `base: '/ai-field-notes/'` in `vite.config.ts` is the only place the deploy path is set.

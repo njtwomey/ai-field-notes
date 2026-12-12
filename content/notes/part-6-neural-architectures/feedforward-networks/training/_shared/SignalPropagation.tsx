@@ -1,20 +1,10 @@
-import { useMemo } from 'react'
-import {
-  choice,
-  Figure,
-  float,
-  formatNumber,
-  int,
-  Plot,
-  Readout,
-  seriesLayers,
-  type SeriesSpec,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { formatNumber, type Tokens } from 'omai-render/theme'
 import {
   BATCH,
-  GAIN,
   INIT_LABEL,
   MAX_DEPTH,
   WIDTH,
@@ -24,6 +14,7 @@ import {
   type InitScheme,
   type Profile,
 } from './deepnet'
+import { decades, useHeldRange } from './heldAxes'
 
 const ACTIVATIONS: { value: Activation; label: string }[] = [
   { value: 'linear', label: 'linear' },
@@ -33,6 +24,7 @@ const ACTIVATIONS: { value: Activation; label: string }[] = [
 ]
 
 const SCHEMES: InitScheme[] = ['small', 'xavier', 'he']
+const SCHEME_OPTIONS: { value: InitScheme; label: string }[] = SCHEMES.map((s) => ({ value: s, label: INIT_LABEL[s] }))
 
 type Line = { name: string; slot: number; profile: Profile }
 
@@ -43,96 +35,145 @@ type Props = {
   defaultInit?: InitScheme
 }
 
+const slotColour = (t: Tokens, k: number): string => [t.tab0, t.tab1, t.tab2, t.tab3][k] ?? t.fg
+
 export function SignalPropagation({ variant = 'init', defaultActivation = 'tanh', defaultInit = 'he' }: Props) {
-  const state = useFigureState({
-    activation: choice<Activation>(ACTIVATIONS, defaultActivation, { label: 'activation φ' }),
-    init: choice<InitScheme>(
-      SCHEMES.map((s) => ({ value: s, label: INIT_LABEL[s] })),
-      defaultInit,
-      { label: 'initialisation', when: () => variant === 'residual' },
-    ),
-    depth: int(30, { min: 2, max: MAX_DEPTH, step: 1, label: 'depth L' }),
-    alpha: float(1, { min: 0.05, max: 1, step: 0.01, label: 'branch scale α', when: () => variant === 'residual' }),
-    seed: int(1, { ge: 0, label: 'seed' }),
+  const tokens = useTokens()
+  const { values, set } = useParams({
+    activation: defaultActivation as Activation,
+    init: defaultInit as InitScheme,
+    depth: 30,
+    alpha: 1,
+    seed: 1,
   })
 
-  const d = useMemo(() => draws(state.seed), [state.seed])
+  const d = useMemo(() => draws(values.seed), [values.seed])
 
-  const lines = useMemo((): Line[] => {
+  const profiles = useMemo((): Line[] => {
     if (variant === 'init') {
       return SCHEMES.map((s, slot) => ({
         name: INIT_LABEL[s],
         slot,
-        profile: propagate(d, { activation: state.activation, gain: GAIN[s], depth: state.depth }),
+        profile: propagate(d, { activation: values.activation, init: s, depth: values.depth }),
       }))
     }
     return [
       {
         name: 'plain',
         slot: 0,
-        profile: propagate(d, { activation: state.activation, gain: GAIN[state.init], depth: state.depth }),
+        profile: propagate(d, { activation: values.activation, init: values.init, depth: values.depth }),
       },
       {
-        name: `residual, α = ${formatNumber(state.alpha)}`,
+        name: `residual, α = ${formatNumber(values.alpha)}`,
         slot: 1,
         profile: propagate(d, {
-          activation: state.activation,
-          gain: GAIN[state.init],
-          depth: state.depth,
-          alpha: state.alpha,
+          activation: values.activation,
+          init: values.init,
+          depth: values.depth,
+          alpha: values.alpha,
         }),
       },
     ]
-  }, [variant, d, state.activation, state.init, state.depth, state.alpha])
+  }, [variant, d, values.activation, values.init, values.depth, values.alpha])
 
-  const charts = useMemo(() => {
-    const layers = Array.from({ length: state.depth + 1 }, (_, l) => l)
-    const series = (key: keyof Profile): SeriesSpec[] =>
-      lines.map((line) => ({ name: line.name, type: 'line', x: layers, y: line.profile[key], slot: line.slot }))
-    return { activation: series('activation'), gradient: series('gradient') }
-  }, [lines, state.depth])
+  const layerRange = useHeldRange([0, values.depth])
+  const activationRange = useHeldRange(decades(profiles.flatMap((l) => l.profile.activation)))
+  const gradientRange = useHeldRange(decades(profiles.flatMap((l) => l.profile.gradient)))
+
+  const panel = useCallback(
+    (key: keyof Profile, label: string, range: readonly [number, number]) => (fig: Figure) => {
+      const layers = Array.from({ length: values.depth + 1 }, (_, l) => l)
+      return cartesian(
+        [
+          lines(
+            profiles.map((line) => ({
+              name: line.name,
+              x: layers,
+              y: line.profile[key],
+              colour: slotColour(tokens, line.slot),
+            })),
+          ),
+        ],
+        {
+          figure: fig,
+          x: { label: 'layer l', limits: layerRange },
+          y: { label, scale: 'log', limits: range },
+        },
+      )
+    },
+    [profiles, values.depth, layerRange, tokens],
+  )
+  const buildActivation = useMemo(() => panel('activation', 'RMS of hₗ', activationRange), [panel, activationRange])
+  const buildGradient = useMemo(() => panel('gradient', 'RMS of ∂ℓ/∂hₗ', gradientRange), [panel, gradientRange])
 
   const caption =
     variant === 'init'
-      ? `A ${state.depth}-layer network of width ${WIDTH}, evaluated on a batch of ${BATCH} standard-normal inputs, with weights drawn from each initialisation. Left: the root mean square of the activations hₗ at each layer. Right: the root mean square of the gradient ∂ℓ/∂hₗ, started from a standard-normal gradient at the top. The vertical axes are logarithmic. Xavier keeps a linear network at scale 1; He keeps a ReLU network near 1; the small fixed variance shrinks both signals by orders of magnitude.`
-      : `The same ${state.depth}-layer network of width ${WIDTH}, with plain layers hₗ = φ(Wₗhₗ₋₁) and with residual layers hₗ = hₗ₋₁ + α Wₗφ(hₗ₋₁). Left: activation RMS per layer. Right: gradient RMS per layer, started from a standard-normal gradient at the top; the vertical axes are logarithmic. With He initialisation and α = 1 the residual stack's mean square doubles at every layer. With α = 1/√L = ${formatNumber(1 / Math.sqrt(state.depth))} it grows by a factor of about e ≈ 2.7 over the whole stack. With a tiny branch initialisation the residual stack is close to the identity, while the plain stack's signals vanish.`
+      ? `A ${values.depth}-layer network of width ${WIDTH}, evaluated on a batch of ${BATCH} standard-normal inputs, with weights drawn from each initialisation. Left: the root mean square of the activations hₗ at each layer. Right: the root mean square of the gradient ∂ℓ/∂hₗ, started from a standard-normal gradient at the top. The vertical axes are logarithmic. Xavier keeps a linear network at scale 1; He keeps a ReLU network near 1; the small fixed variance shrinks both signals by orders of magnitude.`
+      : `The same ${values.depth}-layer network of width ${WIDTH}, with plain layers hₗ = φ(Wₗhₗ₋₁) and with residual layers hₗ = hₗ₋₁ + α Wₗφ(hₗ₋₁). Left: activation RMS per layer. Right: gradient RMS per layer, started from a standard-normal gradient at the top; the vertical axes are logarithmic. With He initialisation and α = 1 the residual stack's mean square doubles at every layer. With α = 1/√L = ${formatNumber(1 / Math.sqrt(values.depth))} it grows by a factor of about e ≈ 2.7 over the whole stack. With a tiny branch initialisation the residual stack is close to the identity, while the plain stack's signals vanish.`
 
   const ratio = (p: Profile) => ({
-    act: p.activation[state.depth] / p.activation[0],
-    grad: p.gradient[0] / p.gradient[state.depth],
+    act: p.activation[values.depth] / p.activation[0],
+    grad: p.gradient[0] / p.gradient[values.depth],
   })
 
-  const xAxis = useAxis({ label: 'layer l', hold: 'union' })
-  const yAxis = useAxis({ label: 'RMS of hₗ', hold: 'union', log: true })
-  const xAxis2 = useAxis({ label: 'layer l', hold: 'union' })
-  const yAxis2 = useAxis({ label: 'RMS of ∂ℓ/∂hₗ', hold: 'union', log: true })
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title={
         variant === 'init' ? 'Signal propagation at initialisation' : 'Signal propagation with residual connections'
       }
-      state={state}
       caption={caption}
-
-      readouts={lines.map((line) => {
-        const r = ratio(line.profile)
-        return (
-          <Readout
-            key={line.name}
-            label={`${line.name}: RMS(h_L)/RMS(h_0), RMS(∂ℓ/∂h_0)/RMS(∂ℓ/∂h_L) =`}
-            value={`${formatNumber(r.act)}, ${formatNumber(r.grad)}`}
+      controls={
+        <>
+          <Select
+            label="activation φ"
+            value={values.activation}
+            options={ACTIVATIONS}
+            onChange={(v) => set({ activation: v })}
           />
-        )
+          {variant === 'residual' && (
+            <Select
+              label="initialisation"
+              value={values.init}
+              options={SCHEME_OPTIONS}
+              onChange={(v) => set({ init: v })}
+            />
+          )}
+          <NumberField
+            label="depth L"
+            value={values.depth}
+            onChange={(v) => set({ depth: v })}
+            min={2}
+            max={MAX_DEPTH}
+            step={1}
+            integer
+          />
+          {variant === 'residual' && (
+            <NumberField
+              label="branch scale α"
+              value={values.alpha}
+              onChange={(v) => set({ alpha: v })}
+              min={0.05}
+              max={1}
+              step={0.01}
+            />
+          )}
+          <NumberField label="seed" value={values.seed} onChange={(v) => set({ seed: v })} min={0} integer />
+        </>
+      }
+      readouts={profiles.map((line) => {
+        const r = ratio(line.profile)
+        return {
+          label: `${line.name}: RMS(h_L)/RMS(h_0), RMS(∂ℓ/∂h_0)/RMS(∂ℓ/∂h_L) =`,
+          value: `${formatNumber(r.act)}, ${formatNumber(r.grad)}`,
+        }
       })}
     >
       <div className="grid gap-4 md:grid-cols-2">
-        <Plot x={xAxis} y={yAxis} height={300}>
-          {seriesLayers(charts.activation)}
-        </Plot>
-        <Plot x={xAxis2} y={yAxis2} height={300}>
-          {seriesLayers(charts.gradient)}
-        </Plot>
+        <ResponsiveChart className="min-w-0" aspect={720 / 300} narrowAspect={350 / 300} build={buildActivation} />
+        <ResponsiveChart className="min-w-0" aspect={720 / 300} narrowAspect={350 / 300} build={buildGradient} />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

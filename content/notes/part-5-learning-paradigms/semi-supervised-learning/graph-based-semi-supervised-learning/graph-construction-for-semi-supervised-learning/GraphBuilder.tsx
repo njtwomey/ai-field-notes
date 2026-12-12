@@ -1,88 +1,74 @@
-import { useMemo } from 'react'
-import {
-  choice,
-  Figure,
-  float,
-  formatNumber,
-  int,
-  Plot,
-  Points,
-  Readout,
-  Segments,
-  useAxis,
-  useComputed,
-  useFigureState,
-} from 'aifn-render'
-import { circles, moons, semiSupervisedSplit } from 'aifn-methods/data/synthetic'
-import { harmonicLabels, neighbourhoodGraph, type NeighbourhoodRule } from 'aifn-compute/graph/propagation'
-import { child, stream } from 'aifn-compute/foundation/random'
-import { toFlat } from 'aifn-compute/foundation/tensor'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { generate, semiSupervisedSplit, xyClasses } from 'omai-engine/data'
+import { circles, moons } from 'omai-engine/datasets'
+import { harmonicLabels } from 'omai-engine/learn'
+import { keyFromPath } from 'omai-engine/random'
+import { toArray, toFlat } from 'omai-engine/tensor'
+import { neighbourhoodGraph, type NeighbourhoodRule } from '../_shared/graphs'
 
 const N = 150
 /** Edges drawn at most; the full graph keeps its strongest ones in the picture (all of them in the computation). */
 const MAX_DRAWN = 2500
 type Rule = NeighbourhoodRule['kind']
+type Shape = 'moons' | 'circles'
+type Weight = 'heat' | 'binary'
+const SHAPES = [
+  { value: 'moons', label: 'two moons' },
+  { value: 'circles', label: 'two circles' },
+] as const
+const RULES = [
+  { value: 'knn', label: 'k-nearest neighbours (either)' },
+  { value: 'mutual-knn', label: 'mutual k-nearest neighbours' },
+  { value: 'epsilon', label: 'ε-ball' },
+  { value: 'b-matching', label: 'b-matching (greedy)' },
+  { value: 'full', label: 'full graph' },
+] as const
+const WEIGHTS = [
+  { value: 'heat', label: 'Gaussian of the distance' },
+  { value: 'binary', label: '1 per edge' },
+] as const
 
 /**
  * A similarity graph built on two moons or two circles by a chosen neighbourhood rule and edge weight, with the edges
  * that join the two classes in red and the harmonic label-propagation result on the nodes.
  */
 export function GraphBuilder() {
-  const fig = useFigureState({
-    shape: choice(
-      [
-        { value: 'moons', label: 'two moons' },
-        { value: 'circles', label: 'two circles' },
-      ],
-      'moons',
-      { label: 'data' },
-    ),
-    rule: choice<Rule>(
-      [
-        { value: 'knn', label: 'k-nearest neighbours (either)' },
-        { value: 'mutual-knn', label: 'mutual k-nearest neighbours' },
-        { value: 'epsilon', label: 'ε-ball' },
-        { value: 'b-matching', label: 'b-matching (greedy)' },
-        { value: 'full', label: 'full graph' },
-      ],
-      'knn',
-      { label: 'neighbourhood rule' },
-    ),
-    k: int(6, {
-      min: 1,
-      max: 60,
-      label: 'neighbours k',
-      suggestions: [2, 6, 15, 40],
-      when: (v) => v.rule === 'knn' || v.rule === 'mutual-knn',
-    }),
-    epsilon: float(0.3, { gt: 0, le: 3, step: 0.05, label: 'radius ε', when: (v) => v.rule === 'epsilon' }),
-    b: int(4, { min: 1, max: 30, label: 'edges per node b', when: (v) => v.rule === 'b-matching' }),
-    weight: choice(
-      [
-        { value: 'heat', label: 'Gaussian of the distance' },
-        { value: 'binary', label: '1 per edge' },
-      ],
-      'heat',
-      { label: 'edge weight' },
-    ),
-    sigma: float(0.15, { gt: 0, le: 3, step: 0.05, label: 'kernel width σ', when: (v) => v.weight === 'heat' }),
-    perClass: int(3, { min: 1, max: 20, label: 'labels per class', suggestions: [1, 3, 10] }),
-    seed: int(1, { min: 1, max: 999, label: 'data seed' }),
+  const { values: fig, set } = useParams({
+    shape: 'moons' as Shape,
+    rule: 'knn' as Rule,
+    k: 6,
+    epsilon: 0.3,
+    b: 4,
+    weight: 'heat' as Weight,
+    sigma: 0.15,
+    perClass: 3,
+    seed: 1,
   })
   const { shape, rule, k, epsilon, b, weight, sigma, perClass, seed } = fig
+  const t = useTokens()
 
   const data = useMemo(() => {
+    const key = keyFromPath(0, seed)
     const d =
       shape === 'moons'
-        ? moons(stream(seed), { n: N, noise: 0.1, spacing: 'random' })
-        : circles(stream(seed), { n: N, noise: 0.06, factor: 0.5 })
+        ? generate(moons, { knobs: { n: N, noise: 0.1 }, key }).data
+        : generate(circles, { knobs: { n: N, noise: 0.06, factor: 0.5 }, key }).data
+    const rows = toArray(d.x) as number[][]
     const y = toFlat(d.y)
-    const xy = toFlat(d.x)
-    const split = semiSupervisedSplit(child(stream(seed), 'split'), y, perClass)
-    return { x: d.x, y, split, px: y.map((_, i) => xy[2 * i]), py: y.map((_, i) => xy[2 * i + 1]) }
+    // perClass labels of each class: both data sets are balanced, so a stratified split of 2 perClass rows gives that.
+    const s = semiSupervisedSplit(xyClasses(rows, y), { labelled: 2 * perClass, key: keyFromPath(0, seed, 'split') })
+    const labelled = [...s.labelledIndices].sort((a, b) => a - b)
+    const labels = y.map(() => -1)
+    for (const i of labelled) labels[i] = y[i]
+    const split = { labels, labelled, unlabelled: [...s.unlabelledIndices].sort((a, b) => a - b) }
+    return { rows, y, split, px: rows.map((r) => r[0]), py: rows.map((r) => r[1]) }
   }, [shape, seed, perClass])
 
-  const result = useComputed(() => {
+  const r = useMemo(() => {
     const r: NeighbourhoodRule =
       rule === 'knn' || rule === 'mutual-knn'
         ? { kind: rule, k }
@@ -91,8 +77,8 @@ export function GraphBuilder() {
           : rule === 'b-matching'
             ? { kind: 'b-matching', b }
             : { kind: 'full' }
-    const g = neighbourhoodGraph(data.x, r, weight === 'heat' ? { kind: 'heat', sigma } : { kind: 'binary' })
-    const pred = toFlat(harmonicLabels(g.affinity, data.split.labels, { classes: 2 }).labels)
+    const g = neighbourhoodGraph(data.rows, r, weight === 'heat' ? { kind: 'heat', sigma } : { kind: 'binary' })
+    const pred = harmonicLabels(g.affinity, data.split.labels).labels
     const U = data.split.unlabelled
     const crossing = g.edges.filter((e) => data.y[e.from] !== data.y[e.to])
     const totalWeight = g.edges.reduce((s, e) => s + e.weight, 0)
@@ -112,73 +98,136 @@ export function GraphBuilder() {
       truncated: g.edges.length > MAX_DRAWN,
     }
   }, [data, rule, k, epsilon, b, weight, sigma])
-  const r = result.value
 
-  const segment = (e: { from: number; to: number }) => ({
-    from: [data.px[e.from], data.py[e.from]] as const,
-    to: [data.px[e.to], data.py[e.to]] as const,
-  })
   const U = data.split.unlabelled
   const L = data.split.labelled
-  const xa = useAxis({ label: 'x₁', range: shape === 'moons' ? [-1.5, 2.5] : [-1.4, 1.4] })
-  const ya = useAxis({ label: 'x₂', range: shape === 'moons' ? [-1, 1.5] : [-1.4, 1.4], equal: xa })
+  const build = useCallback(
+    (f: Figure) => {
+      // Many segments as one curve, broken by NaN between edges.
+      const joined = (es: { from: number; to: number }[]) => ({
+        x: es.flatMap((e) => [data.px[e.from], data.px[e.to], NaN]),
+        y: es.flatMap((e) => [data.py[e.from], data.py[e.to], NaN]),
+      })
+      const at = (rows: number[]) => ({ x: rows.map((i) => data.px[i]), y: rows.map((i) => data.py[i]) })
+      const unreached = U.filter((i) => r.pred[i] < 0)
+      return cartesian(
+        [
+          lines(
+            [
+              { name: 'edge within a class', ...joined(r.within), colour: t.muted, width: 0.6, opacity: 0.7 },
+              { name: 'edge across classes', ...joined(r.across), colour: t.tab7, width: 1.2 },
+            ].filter((c) => c.x.length > 0),
+          ),
+          points(
+            [
+              ...[0, 1].map((c) => ({
+                name: `assigned class ${c}`,
+                ...at(U.filter((i) => r.pred[i] === c)),
+                colour: c === 0 ? t.tab0 : t.tab1,
+                size: 6,
+              })),
+              { name: 'not reached', ...at(unreached), colour: t.muted, size: 6 },
+              { name: 'labelled', ...at(L), colour: t.fg, size: 10 },
+            ].filter((s) => s.x.length > 0),
+          ),
+        ],
+        {
+          figure: f,
+          aspect: 'equal',
+          x: { label: 'x₁', limits: shape === 'moons' ? [-1.5, 2.5] : [-1.4, 1.4] },
+          y: { label: 'x₂', limits: shape === 'moons' ? [-1, 1.5] : [-1.4, 1.4] },
+        },
+      )
+    },
+    [r, data, U, L, shape, t],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="The graph decides where labels flow"
-      state={fig}
       caption={`${N} points, ${perClass} labelled per class (black). Grey segments join points of the same class; red segments join the two classes, and every red edge is a path for labels to leak. Points are coloured by the harmonic label-propagation result on the graph; points in a component with no label stay unassigned (light grey). Small k, ε or b split the data into pieces, some without a label. Large values add red edges, and binary weights let a long red edge count as much as a short one. A Gaussian weight with small σ makes long edges nearly free to cut, which repairs much of the damage.${r.truncated ? ` The picture shows the ${MAX_DRAWN} strongest edges.` : ''}`}
-      readouts={
+      controls={
         <>
-          <Readout label="edges" value={r.edges} />
-          <Readout label="edges across classes" value={r.crossing} />
-          <Readout label="weight across classes" value={formatNumber(r.crossingShare)} />
-          <Readout label="unlabelled points not reached" value={r.unreached} />
-          <Readout label="accuracy on unlabelled" value={formatNumber(r.accuracy)} />
+          <Select label="data" value={shape} options={SHAPES} onChange={(v) => set({ shape: v })} />
+          <Select label="neighbourhood rule" value={rule} options={RULES} onChange={(v) => set({ rule: v })} />
+          {(rule === 'knn' || rule === 'mutual-knn') && (
+            <NumberField
+              label="neighbours k"
+              value={k}
+              onChange={(v) => set({ k: v })}
+              min={1}
+              max={60}
+              step={1}
+              integer
+              ladder={[2, 6, 15, 40]}
+            />
+          )}
+          {rule === 'epsilon' && (
+            <NumberField
+              label="radius ε"
+              value={epsilon}
+              onChange={(v) => set({ epsilon: v })}
+              min={0.05}
+              max={3}
+              step={0.05}
+            />
+          )}
+          {rule === 'b-matching' && (
+            <NumberField
+              label="edges per node b"
+              value={b}
+              onChange={(v) => set({ b: v })}
+              min={1}
+              max={30}
+              step={1}
+              integer
+            />
+          )}
+          <Select label="edge weight" value={weight} options={WEIGHTS} onChange={(v) => set({ weight: v })} />
+          {weight === 'heat' && (
+            <NumberField
+              label="kernel width σ"
+              value={sigma}
+              onChange={(v) => set({ sigma: v })}
+              min={0.05}
+              max={3}
+              step={0.05}
+            />
+          )}
+          <NumberField
+            label="labels per class"
+            value={perClass}
+            onChange={(v) => set({ perClass: v })}
+            min={1}
+            max={20}
+            step={1}
+            integer
+            ladder={[1, 3, 10]}
+          />
+          <NumberField
+            label="data seed"
+            value={seed}
+            onChange={(v) => set({ seed: v })}
+            min={1}
+            max={999}
+            step={1}
+            integer
+          />
         </>
       }
+      readouts={[
+        { label: 'edges', value: r.edges },
+        { label: 'edges across classes', value: r.crossing },
+        { label: 'weight across classes', value: formatNumber(r.crossingShare) },
+        { label: 'unlabelled points not reached', value: r.unreached },
+        { label: 'accuracy on unlabelled', value: formatNumber(r.accuracy) },
+      ]}
     >
-      <Plot x={xa} y={ya}>
-        {r.within.length > 0 && (
-          <Segments
-            name="edge within a class"
-            segments={r.within.map(segment)}
-            muted
-            width={0.6}
-            stale={result.stale}
-          />
-        )}
-        {r.across.length > 0 && (
-          <Segments
-            name="edge across classes"
-            segments={r.across.map(segment)}
-            tone="destructive"
-            width={1.2}
-            stale={result.stale}
-          />
-        )}
-        {[0, 1].map((c) => {
-          const rows = U.filter((i) => r.pred[i] === c)
-          return rows.length > 0 ? (
-            <Points
-              key={c}
-              name={`assigned class ${c}`}
-              x={rows.map((i) => data.px[i])}
-              y={rows.map((i) => data.py[i])}
-              slot={c}
-            />
-          ) : null
-        })}
-        {U.some((i) => r.pred[i] < 0) && (
-          <Points
-            name="not reached"
-            x={U.filter((i) => r.pred[i] < 0).map((i) => data.px[i])}
-            y={U.filter((i) => r.pred[i] < 0).map((i) => data.py[i])}
-            muted
-          />
-        )}
-        <Points name="labelled" x={L.map((i) => data.px[i])} y={L.map((i) => data.py[i])} emphasis size={10} />
-      </Plot>
-    </Figure>
+      <div className="mx-auto max-w-2xl">
+        <ResponsiveChart square build={build} />
+      </div>
+    </FigureFrame>
   )
 }

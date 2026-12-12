@@ -2,25 +2,161 @@
 title: 'Competing risks'
 kind: concept
 summary: 'When several event types can end follow-up, censoring the other events overstates each one''s probability. The cumulative incidence function gives each cause''s probability by time $t$; cause-specific hazards model rates, and the Fine–Gray model regresses the subdistribution hazard.'
-tags: [survival-analysis]
-aliases: ['cumulative incidence function', 'Aalen–Johansen estimator', 'Fine–Gray model', 'subdistribution hazard', 'cause-specific hazard']
+tags: [survival-analysis, worked-example]
+aliases: ['cumulative incidence function', 'Aalen–Johansen estimator', 'Fine–Gray model', 'subdistribution hazard', 'cause-specific hazard', 'CIF']
 requires: [kaplan-meier-estimator, cox-proportional-hazards]
-related: [censoring, neural-survival-models]
-references: []
-status: stub
-updated: 2026-10-17
+related: [censoring, neural-survival-models, survival-and-hazard-functions, survival-model-evaluation, random-survival-forests]
+references: [aalen1978johansen, fine1999, putter2007, austin2016, kalbfleisch2002, lee2018deephit]
+status: draft
+updated: 2026-12-05
 ---
 
+import { CumulativeIncidence } from './CumulativeIncidence'
+
 <Definition>
-To be written.
+In a **competing risks** setting each subject experiences at most one of $C$ event types, or causes, and the first one
+to occur ends follow-up. The data are $(t_i, \epsilon_i, \xvec_i)$ with observed time $t_i$ and cause
+$\epsilon_i \in \set{0, 1, \dots, C}$, where $\epsilon_i = 0$ marks right-censoring. The **cause-specific hazard** of
+cause $c$ is the rate of cause-$c$ events among subjects still event-free,
+
+$$
+h_c(t) = \lim_{\Delta t \to 0}\frac{\prob(t \le T < t + \Delta t,\ \epsilon = c \mid T \ge t)}{\Delta t},
+$$
+
+and the **cumulative incidence function** $F_c(t) = \prob(T \le t,\ \epsilon = c)$ is the probability that cause $c$ has
+occurred by time $t$ <Cite id="kalbfleisch2002" /> <Cite id="putter2007" />.
 </Definition>
 
 ## Intuition
 
+A patient followed after cancer surgery can die of the cancer or of something else, such as a heart attack. A customer
+can cancel a subscription or downgrade to a free tier. A machine part can fail by fatigue or be replaced in a scheduled
+overhaul. Once one of these events has happened, the others cannot happen in the same way, and the subject leaves the
+study.
+
+The tempting analysis studies one cause and treats the other events as censoring. That is right for one question and
+wrong for another. Censoring means "still at risk of the event, but no longer watched". A patient who died of a heart
+attack is not still at risk of cancer death. The <NoteLink to="kaplan-meier-estimator">Kaplan–Meier estimator</NoteLink>
+with heart-attack deaths censored assumes they would have gone on to face cancer death at the same rate as everyone
+else, and so estimates the probability of cancer death in a hypothetical world without heart attacks. In the real world
+some of those patients never reach the age at which cancer would have killed them, and the real probability of cancer
+death is lower.
+
+The cumulative incidence function answers the real-world question. It is built from two pieces: the chance of still
+being event-free just before $t$, which every cause reduces, and the rate of the cause of interest at $t$ among those
+still event-free.
+
 ## Details
+
+**From hazards to incidence.** All causes together have hazard $h(t) = \sum_c h_c(t)$ and all-cause survival
+$S(t) = \exp\paren{-\sum_c H_c(t)}$, with $H_c$ the cumulative cause-specific hazard. To have a cause-$c$ event in
+$[u, u + du)$, a subject must be event-free just before $u$ and then have a cause-$c$ event, so
+
+$$
+F_c(t) = \int_0^t S(u-)\,h_c(u)\,du.
+$$
+
+Every cause's hazard enters $F_c$ through $S$. A treatment that lowers $h_2$ raises $F_1$, without changing $h_1$,
+because more subjects survive long enough to have cause 1. The incidences and the survival add up:
+$\sum_c F_c(t) + S(t) = 1$ at every $t$.
+
+**The Aalen–Johansen estimator.** Replace each piece by its nonparametric estimate. At the distinct event times
+$t_{(j)}$, with $Y_j$ subjects at risk and $d_{cj}$ events of cause $c$, the all-cause Kaplan–Meier curve is
+$\hat S(t) = \prod_{t_{(j)} \le t}(1 - d_j/Y_j)$ with $d_j = \sum_c d_{cj}$, and
+
+$$
+\hat F_c(t) = \sum_{t_{(j)} \le t}\hat S(t_{(j)}-)\,\frac{d_{cj}}{Y_j}.
+$$
+
+This is the Aalen–Johansen estimator for a Markov model with one event-free state and $C$ absorbing states
+<Cite id="aalen1978johansen" />. Without competing events it reduces to $1 - \hat S$.
+
+**Why one minus Kaplan–Meier overstates.** Censoring the other causes and computing $1 - \hat S_1(t)$ with
+$\hat S_1(t) = \prod_{t_{(j)} \le t}(1 - d_{1j}/Y_j)$ estimates $1 - \exp(-H_1(t))$. That equals $F_1(t)$ only when no
+other cause occurs. With competing events, $1 - \exp(-H_1(t)) > F_1(t)$, because the expression credits cause 1 with the
+subjects that another cause removed. Summed over causes, these naive estimates can exceed 1. The quantity
+$1 - \exp(-H_1)$ is the **net risk**, the incidence if other causes were eliminated, and it equals a real-world
+probability only if eliminating them would leave $h_1$ unchanged, which the data cannot confirm
+<Cite id="putter2007" />.
+
+**Regression on cause-specific hazards.** A <NoteLink to="cox-proportional-hazards">Cox model</NoteLink> for one cause,
+fitted with the other causes treated as censored, estimates $h_c(t \mid \xvec) = h_{c0}(t)\exp(\betavec_c^\top\xvec)$
+correctly. Censoring the other causes is valid for the hazard, because $h_c$ is defined among those still event-free.
+Its hazard ratios describe the rate of cause $c$ in subjects still event-free, the question about causes and mechanisms.
+Predicting $F_c(t \mid \xvec)$ needs models for every cause, combined through $S$.
+
+**The Fine–Gray model.** To regress the incidence directly, Fine and Gray define the **subdistribution hazard**
+$\tilde h_c(t) = -\frac{d}{dt}\log\paren{1 - F_c(t)}$ and model it with proportional hazards <Cite id="fine1999" />:
+
+$$
+\begin{gathered}
+\tilde h_c(t \mid \xvec) = \tilde h_{c0}(t)\exp(\gammavec_c^\top\xvec), \\
+F_c(t \mid \xvec) = 1 - \exp\paren{-\tilde H_{c0}(t)\,e^{\gammavec_c^\top\xvec}}.
+\end{gathered}
+$$
+
+The subdistribution hazard's risk set at $t$ keeps subjects who had another cause before $t$, because they have not had
+cause $c$ and never will. Their censoring times are unknown, so they enter the partial likelihood with weights from the
+censoring distribution's Kaplan–Meier estimate. A positive $\gamma_{cm}$ means feature $m$ raises the incidence of cause
+$c$ at every $t$, a statement about prognosis rather than mechanism.
+
+**Machine-learning models.** Survival forests, networks and discrete-time classifiers extend to competing risks through
+one of these two views. <NoteLink to="random-survival-forests">Random survival forests</NoteLink> split on a
+competing-risks log-rank statistic and store an Aalen–Johansen estimate in each leaf.
+<NoteLink to="neural-survival-models">DeepHit</NoteLink> outputs a softmax over pairs of cause and time interval, whose
+sums over intervals are cumulative incidences <Cite id="lee2018deephit" />. A
+<NoteLink to="discrete-time-hazard-models">discrete-time hazard model</NoteLink> becomes a multinomial classifier over
+"no event" and the $C$ causes in each interval.
+
+<CumulativeIncidence />
 
 ## Worked example
 
+Six subjects have times $1, 2, 3, 4, 5, 6$ and causes $1, 2, 0, 1, 2, 0$: cause 1 at times 1 and 4, cause 2 at times 2
+and 5, and censoring at 3 and 6.
+
+1. **Time 1.** All 6 are at risk and one has cause 1. $\hat S(1-) = 1$, so $\hat F_1(1) = 1 \times 1/6 = 0.167$.
+   All-cause survival drops to $\hat S(1) = 5/6 = 0.833$.
+2. **Time 2.** 5 are at risk and one has cause 2: $\hat F_2(2) = 0.833 \times 1/5 = 0.167$, and
+   $\hat S(2) = 0.833 \times 4/5 = 0.667$.
+3. **Time 3.** A censoring removes one subject from the risk set without changing any estimate.
+4. **Time 4.** 3 are at risk and one has cause 1: $\hat F_1(4) = 0.167 + 0.667 \times 1/3 = 0.389$, and
+   $\hat S(4) = 0.667 \times 2/3 = 0.444$.
+5. **Time 5.** 2 are at risk and one has cause 2: $\hat F_2(5) = 0.167 + 0.444 \times 1/2 = 0.389$, and
+   $\hat S(5) = 0.444 \times 1/2 = 0.222$.
+6. **Check.** At time 5, $\hat F_1 + \hat F_2 + \hat S = 0.389 + 0.389 + 0.222 = 1$.
+
+The naive analysis of cause 1 censors the cause-2 events. Its Kaplan–Meier curve is $5/6$ after time 1 and
+$5/6 \times 2/3 = 0.556$ after time 4, so it reports $1 - 0.556 = 0.444$ for cause 1 by time 4, against the
+Aalen–Johansen 0.389. The same analysis of cause 2 gives $1 - (4/5)(1/2) = 0.6$ by time 5. The two naive incidences sum
+to 1.044, more than the total probability, while a fifth of the subjects are still event-free.
+
+The figure simulates 500 subjects with exponential cause-specific hazards 0.1 and 0.2 per year. On the default seed, the
+Aalen–Johansen estimate of cause 1 by 5 years is 0.28, close to the true $\frac{0.1}{0.3}\paren{1 - e^{-1.5}} = 0.26$,
+while one minus Kaplan–Meier gives 0.43, close to the net risk $1 - e^{-0.5} = 0.39$ of a world without cause 2.
+
 ## Assumptions
 
+- **Independent censoring.** Censoring, the end of observation for reasons that are not one of the causes, must be
+  independent of the event time and cause, as in single-event <NoteLink to="survival-analysis">survival
+  analysis</NoteLink>. The competing events themselves need no independence assumption for $F_c$ or $h_c$.
+- **Known causes.** Every observed event has a recorded cause. Misclassified causes, common in death certificates, bias
+  each $F_c$.
+- **Net risk is not identifiable.** Without assumptions about how the causes depend on each other, which the data cannot
+  test, no estimator recovers the probability of a cause in a world without the others.
+- **Proportional hazards on the chosen scale.** Cause-specific Cox models and the Fine–Gray model each assume
+  proportional hazards on their own hazard; both cannot hold exactly at once in general.
+
 ## Pitfalls
+
+- **One minus Kaplan–Meier as a probability.** With competing events it overstates the probability of each cause. Use
+  the Aalen–Johansen estimate, or a Fine–Gray or cause-specific model combined through $S$.
+- **Reading cause-specific hazard ratios as effects on incidence.** A feature can lower the cause-1 hazard and still
+  raise cause-1 incidence by lowering a competing hazard more. Report both views when the question is prognosis.
+- **The Fine–Gray risk set.** Subjects who died of another cause stay in it, so $\exp(\gamma)$ is not a
+  rate ratio among living subjects. Fitting Fine–Gray models for every
+  cause separately can give incidences that sum above 1.
+- **Evaluation.** Concordance and Brier scores of <NoteLink to="survival-model-evaluation">survival model
+  evaluation</NoteLink> need cause-specific versions: a pair is comparable for cause $c$ when the earlier subject had
+  cause $c$, and the Brier score compares $\hat F_c(t \mid \xvec)$ with the indicator of a cause-$c$ event by $t$
+  <Cite id="austin2016" />.

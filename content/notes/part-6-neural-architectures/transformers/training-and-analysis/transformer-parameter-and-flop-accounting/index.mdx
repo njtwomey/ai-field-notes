@@ -1,26 +1,230 @@
 ---
 title: 'Parameters and FLOPs of a transformer'
 kind: concept
-summary: 'A dense decoder layer of width $d$ holds about $12d^2$ parameters. Training costs about $6ND$ FLOPs for $N$ parameters and $D$ tokens. Decoding one token reads every weight and the whole KV cache, so it is bound by memory bandwidth, not arithmetic.'
-tags: [transformer, training, inference]
-aliases: ['6ND rule', 'transformer FLOPs', 'parameter count of a transformer', 'arithmetic intensity of decoding']
+summary: 'A dense decoder block of width $d$ holds about $12d^2$ parameters. Training costs about $6ND$ FLOPs for $N$ parameters and $D$ tokens. Decoding one token reads every weight and the whole KV cache, so it is bound by memory bandwidth, not arithmetic.'
+tags: [transformer, training, inference, worked-example]
+aliases: ['6ND rule', 'transformer FLOPs', 'parameter count of a transformer', 'arithmetic intensity of decoding', 'model FLOP utilisation']
 requires: [modern-decoder-block, key-value-cache]
-related: [compute-optimal-training, memory-footprint-of-training, mixture-of-experts, multi-query-and-grouped-query-attention, decoder-only-transformers]
-references: []
-status: stub
-updated: 2026-10-17
+related: [compute-optimal-training, memory-footprint-of-training, mixture-of-experts, multi-query-and-grouped-query-attention, decoder-only-transformers, neural-scaling-laws, flash-attention, transformer-optimisers-and-learning-rate-schedules]
+references: [kaplan2020, chowdhery2022, pope2022, touvron2023, jiang2024mixtral, nvidia2022h100, nvidia2020]
+status: draft
+updated: 2026-12-05
 ---
 
+import { CostCalculator } from './CostCalculator'
+import { DecodingRoofline } from './DecodingRoofline'
+
 <Definition>
-To be written.
+The **parameter count** $N$ of a transformer is the number of trained weights. Its **FLOP count** is the number of
+floating-point additions and multiplications needed to process one token. In a dense decoder of width $d$ with $L$
+blocks, each block holds about $12d^2$ parameters, so $N \approx 12Ld^2$. Every weight takes part in one multiply-add
+per token in the forward pass and two in the backward pass, so training on $D$ tokens costs $C \approx 6ND$
+<Gloss name="flop" plural /> <Cite id="kaplan2020" />. Attention to $n$ earlier tokens adds about $4Lnd$ FLOPs per token
+in the forward pass. Generating one token reads every weight and every cached key and value once, which takes far longer
+than its arithmetic.
 </Definition>
 
 ## Intuition
 
+A transformer spends almost all of its arithmetic in <NoteLink to="matrix-multiplication">matrix products</NoteLink>. A
+weight matrix $\Wmat \in \reals^{k \times m}$ applied to one token's vector $\xvec \in \reals^k$ costs $km$
+multiplications and about as many additions: two FLOPs per weight. Each weight of every block is used exactly once per
+token, so the forward pass costs about $2N$ FLOPs per token, whatever the arrangement of the weights.
+
+The backward pass needs two products of the same size for every product of the forward pass: one for the gradient with
+respect to the layer's input, one for the gradient with respect to its weights. Training therefore costs three times the
+forward pass, $6N$ FLOPs per token. These two counts fix the compute of a training run before it starts, and
+<NoteLink to="compute-optimal-training">compute-optimal training</NoteLink> trades $N$ against $D$ at a fixed $6ND$.
+
+Arithmetic is only half of the cost. A processor also has to bring the weights from memory. In training, a batch of
+thousands of tokens shares each weight once it has been loaded, so the arithmetic dominates. In decoding, a step
+processes one new token per sequence: every weight is loaded to do two FLOPs with it, and every cached key and value is
+loaded for one score and one weighted sum. A modern accelerator can do about 300 FLOPs in the time it reads one byte, so
+a decoding step at small batch sizes waits on memory, not on arithmetic <Cite id="pope2022" />.
+
 ## Details
+
+### Parameters of one block
+
+Take a decoder block of width $d$ with $h$ query heads of width $d_h = d/h$, $g$ key-value heads
+(<NoteLink to="multi-query-and-grouped-query-attention">grouped-query attention</NoteLink> when $g < h$), a feed-forward
+hidden width $f$ and a vocabulary of $V$ tokens. The <NoteLink to="modern-decoder-block">block</NoteLink> has no biases
+and its normalisations have one gain per channel.
+
+| Part                     | Matrices                                                   | Parameters                         |
+| ------------------------ | ---------------------------------------------------------- | ---------------------------------- |
+| query and output         | $\Wmat_Q \in \reals^{d \times d}$, $\Wmat_O \in \reals^{d \times d}$ | $2d^2$                    |
+| keys and values          | $\Wmat_K, \Wmat_V \in \reals^{d \times g d_h}$             | $2 d g d_h$                        |
+| plain feed-forward       | $\Wmat_1 \in \reals^{d \times f}$, $\Wmat_2 \in \reals^{f \times d}$ | $2df$                     |
+| gated feed-forward       | two $d \times f$ input matrices and $\Wmat_2$              | $3df$                              |
+| two <Gloss name="rmsnorm" /> gains        |                                                            | $2d$                               |
+| embedding, output head   | $\Emat \in \reals^{V \times d}$, $\Umat \in \reals^{d \times V}$ | $Vd$ each, $Vd$ in all if tied |
+
+With $g = h$ the attention projections hold $4d^2$. A plain feed-forward layer of width $f = 4d$ holds $8d^2$, and a
+<NoteLink to="gated-feed-forward-layers">gated</NoteLink> one of width $f = 8d/3$ holds the same. The block then holds
+$12d^2 + 2d \approx 12d^2$, and the model
+
+$$
+N_{\text{blocks}} \approx 12 L d^2 .
+$$
+
+Kaplan et al. call this the non-embedding parameter count and fit their <NoteLink to="neural-scaling-laws">scaling
+laws</NoteLink> to it, because the embedding matrix does not take part in the arithmetic <Cite id="kaplan2020" />.
+Grouped-query attention lowers the key and value term from $2d^2$ to $2d^2 g/h$; models that use it widen the
+feed-forward layer to spend the saving.
+
+### Forward FLOPs per token
+
+For one token, every matrix of every block multiplies the token's vector once: two FLOPs per weight. The output head
+does the same with its $Vd$ weights. The embedding is a table lookup and multiplies nothing. Attention adds work that
+has no weights. A query of width $d_h$ against $n$ cached keys costs $n d_h$ multiply-adds for the scores, and the
+weighted sum of $n$ values of width $d_h$ costs as much again. Over $h$ heads that is $2 n d$ multiply-adds, or $4nd$
+FLOPs per block. The forward cost of a token that attends to $n$ tokens is therefore
+
+$$
+C_{\text{fwd}}(n) \approx 2\paren{N_{\text{blocks}} + V d} + 4 L n d .
+$$
+
+Grouped-query attention does not shrink the last term: every query head still scores $n$ keys. Kaplan et al. compare the
+two terms. With $N_{\text{blocks}} = 12 L d^2$, the attention term is smaller than the weight term while
+$4Lnd < 24 L d^2$, that is while $n < 6d$ <Cite id="kaplan2020" />. For a model of width 4096 the crossover is at about
+25,000 tokens.
+
+### Training: the 6ND rule
+
+The backward pass through $\yvec = \Wmat^\tr \xvec$ needs
+$\partial \ell/\partial \xvec = \Wmat\, \partial \ell/\partial \yvec$, to pass the gradient on, and
+$\partial \ell/\partial \Wmat = \xvec\, (\partial \ell/\partial \yvec)^\tr$, to update the weights. Each is a product
+with as many multiply-adds as the forward product, so the backward pass costs twice the forward pass. The same holds for
+the attention scores, whose two backward products have the shape of their forward product. A training step therefore
+costs three forward passes:
+
+$$
+C_{\text{train}} \approx 3 C_{\text{fwd}} \approx 6 N D + 12 L d \bar n D,
+$$
+
+where $D$ is the number of training tokens and $\bar n$ the mean number of tokens each one attends to. Under a
+<NoteLink to="causal-masking">causal mask</NoteLink> a sequence of $n$ tokens gives $\bar n = (n + 1)/2$. The second
+term is about $\bar n/(6 d)$ of the first: 4% for $n = 2048$ and $d = 4096$. The $6ND$ rule drops it.
+
+<Derivation title="Why the backward pass of a product costs twice its forward pass">
+Write the product for a batch of $B$ tokens as $\Ymat = \Xmat \Wmat$ with $\Xmat \in \reals^{B \times k}$ and
+$\Wmat \in \reals^{k \times m}$. The forward product costs $Bkm$ multiply-adds. Given
+$\Gmat = \partial \ell/\partial\Ymat \in \reals^{B \times m}$, the chain rule gives
+$\partial \ell/\partial \Xmat = \Gmat \Wmat^\tr$, a $(B \times m)(m \times k)$ product of $Bmk$ multiply-adds, and
+$\partial \ell/\partial \Wmat = \Xmat^\tr \Gmat$, a $(k \times B)(B \times m)$ product of $kBm$ multiply-adds. The
+backward pass of the first layer can skip $\partial \ell/\partial\Xmat$, since the embeddings below it need only the
+rows of the tokens used, so the rule slightly overstates the cost. Element-wise operations (normalisation, activations,
+the softmax) cost $O(d)$ or $O(n)$ per token and block, against $O(d^2)$ for the products, and are left out.
+</Derivation>
+
+**Model FLOP utilisation.** Chowdhery et al. turn the count into a measure of efficiency. The <Gloss name="mfu" /> of a
+run is its throughput in tokens per second times the FLOPs per token, $6N$ plus the attention term, divided by the peak
+FLOP/s of its hardware <Cite id="chowdhery2022" />. Work that a run repeats to save memory, such as recomputing
+activations in the backward pass, counts as hardware FLOPs but not as model FLOPs. <Gloss name="palm" /> 540B reached an
+MFU of 46.2% on 6,144 <Gloss name="tpu" /> v4 chips <Cite id="chowdhery2022" />.
+
+### Prefill and decoding
+
+Serving a <Gloss name="language-model">language model</Gloss> has two phases (see <NoteLink to="key-value-cache">KV
+caching</NoteLink>). **Prefill** runs the forward pass over a prompt of $n$ tokens at once and fills the cache: its
+FLOPs per token are those of training's forward pass, and every weight loaded is used by $n$ tokens. **Decoding**
+produces one token per sequence per step. A step for a batch of $B$ sequences, each with $n$ cached tokens, costs
+
+$$
+\text{FLOPs} \approx B \paren{2\paren{N_{\text{blocks}} + V d} + 4 L n d}, \qquad
+\text{bytes} \approx b\paren{N_{\text{blocks}} + V d} + B \cdot 2 L g d_h n b ,
+$$
+
+with $b$ bytes per number (2 in bf16). The first term of the bytes is the weights, read once for the whole batch. The
+second is the caches, one per sequence: $2 L g d_h b$ bytes per cached token.
+
+The **arithmetic intensity** of the step is its FLOPs per byte read. An accelerator with peak rate $P$ and memory
+bandwidth $W$ needs at least $P/W$ FLOPs per byte to keep its arithmetic units busy, its ridge point. An
+<Gloss name="gpu" /> such as the H100 SXM does $9.89 \times 10^{14}$ dense bf16 FLOP/s and reads 3.35 TB/s
+<Cite id="nvidia2022h100" />, a ridge point of 295. By the roofline model, a step takes the longer of $\text{FLOPs}/P$
+and $\text{bytes}/W$.
+
+At $B = 1$ the intensity is about 1: two FLOPs for each two-byte weight, and for each cached number one multiply-add of
+a score or a weighted sum. Decoding a single sequence therefore uses well under 1% of the arithmetic. Batching sequences
+shares the weight reads, and the intensity of the weight term rises in proportion to $B$. The cache term does not
+shrink, because each sequence has its own cache, so at long contexts the cache dominates the traffic and the intensity
+levels off far below the ridge point <Cite id="pope2022" />. Fewer key-value heads, a
+<NoteLink to="multi-head-latent-attention">latent cache</NoteLink> or a quantised cache raise that ceiling.
+
+<CostCalculator />
+
+### Mixture of experts
+
+A <NoteLink to="mixture-of-experts">mixture-of-experts</NoteLink> layer holds many feed-forward experts and sends each
+token to a few. The FLOPs per token follow the **active** parameters, the ones a token passes through; memory and weight
+traffic follow the **total**. Mixtral 8x7B routes each token to 2 of 8 experts per layer and has 47 billion parameters,
+of which 13 billion are active per token <Cite id="jiang2024mixtral" />. Its training FLOPs per token are close to those
+of a dense 13B model, while serving it needs memory for all 47 billion.
 
 ## Worked example
 
+Take the shape of Llama 2 7B: $L = 32$ blocks of width $d = 4096$, $h = g = 32$ heads of width 128, a gated feed-forward
+layer of width $f = 11{,}008$, a vocabulary of $V = 32{,}000$ and separate embedding and output matrices
+<Cite id="touvron2023" />.
+
+**Parameters.**
+
+1. Attention: $4d^2 = 4 \times 4096^2 = 67{,}108{,}864$ per block.
+2. Feed-forward: $3df = 3 \times 4096 \times 11{,}008 = 135{,}266{,}304$ per block, which is $8.06 d^2$.
+3. Norms: $2d = 8192$ per block. One block holds $202{,}383{,}360$, and 32 blocks hold
+   $N_{\text{blocks}} = 6{,}476{,}267{,}520$.
+4. Embedding and head: $2Vd = 262{,}144{,}000$, plus a final gain of $4096$. The total is $6{,}738{,}415{,}616$, the
+   published size. The approximation $12Ld^2$ gives $6.44 \times 10^9$, 0.5% below $N_{\text{blocks}}$.
+
+**Training compute on $D = 10^{12}$ tokens.** The rule gives
+$6ND = 6 \times 6.74 \times 10^9 \times 10^{12} = 4.04 \times 10^{22}$ FLOPs. Counting term by term on sequences of
+$n = 4096$: the weights that multiply are $N_{\text{blocks}} + Vd = 6.607 \times 10^9$, so they cost
+$6 \times 6.607 \times 10^9 = 3.96 \times 10^{10}$ per token. Attention at $\bar n = 2048.5$ adds
+$12 L d \bar n = 12 \times 32 \times 4096 \times 2048.5 = 3.22 \times 10^9$ FLOPs per token. The total is
+$4.29 \times 10^{10}$ FLOPs per token and $4.29 \times 10^{22}$ for the run, 6% above $6ND$: the attention that $6ND$
+leaves out outweighs the embedding that it counts as compute. On H100s at 40% MFU the run takes
+$4.29 \times 10^{22}/(0.4 \times 9.89 \times 10^{14}) = 1.08 \times 10^8$ GPU-seconds, about 30,000 GPU-hours.
+
+As a check, Llama 2 7B was trained on 2 trillion tokens in 184,320 A100 GPU-hours <Cite id="touvron2023" />. Twice the
+count above, $8.57 \times 10^{22}$ FLOPs, over that time is $1.29 \times 10^{14}$ FLOP/s per GPU: 41% of the A100's
+$3.12 \times 10^{14}$ bf16 peak <Cite id="nvidia2020" />.
+
+**The KV cache at 8192 tokens.** Each token caches $2 L g d_h b = 2 \times 32 \times 32 \times 128 \times 2 = 524{,}288$
+bytes, 512 KiB. A sequence of 8192 tokens holds 4 GiB. Llama 3 8B has the same width and depth but $g = 8$, so it caches
+128 KiB per token and 1 GiB per sequence.
+
+**Decoding one sequence on an H100.** At $n = 8192$ one step reads $2 \times 6.607 \times 10^9 = 13.2$ GB of weights and
+4.3 GB of cache, 17.5 GB in all, which takes $17.5/3350 = 5.2$ ms. Its $1.75 \times 10^{10}$ FLOPs would take $18$ µs at
+peak. The step is memory-bound by a factor of about 300, and the model produces about 190 tokens per second. With 64
+sequences of 1024 cached tokens, a step reads 13.2 GB of weights and 34.4 GB of caches; it yields about 4,500 tokens per
+second at an intensity of 18.5 FLOPs per byte, still far below the ridge point of 295.
+
+<DecodingRoofline />
+
 ## Assumptions
 
+- **Products dominate.** The counts keep matrix products and drop element-wise work, biases and positional tables. For
+  widths of a few hundred and more the dropped terms are a few percent.
+- **Dense blocks.** In a mixture of experts the FLOPs follow the
+  active parameters and the memory the total.
+- **Two FLOPs per multiply-add.** Tools that report multiply-accumulates (MACs) give half the FLOPs.
+- **The roofline model.** It assumes a step can run at peak rate or peak bandwidth. Real kernels reach a fraction of
+  both, and multi-device serving adds communication; the model bounds the speed from above.
+- **No recomputation.** Activation checkpointing repeats the forward pass in the backward pass and costs about $8ND$
+  hardware FLOPs; the model FLOPs remain $6ND$.
+
 ## Pitfalls
+
+- **Counting the embedding as compute.** A lookup costs no FLOPs, so $6ND$ over the total $N$ of an untied model counts
+  $6Vd$ FLOPs per token that no product performs: 2% of the total for Llama 2 7B, and more for small models with large
+  vocabularies. Kaplan et al. fit their laws to the non-embedding count for this reason <Cite id="kaplan2020" />.
+- **Forgetting the attention term at long context.** The weight term is flat in $n$ and the score term is linear, so
+  beyond $n \approx 6d$ a decoded token costs more in attention than in weights, and beyond $n \approx 12d$ a training
+  token does.
+- **Reading FLOPs as speed.** The FLOPs of decoding one token of a 7B model take 18 µs on an H100, but the step takes 5
+  ms. Throughput estimates for serving must start from bytes moved.
+- **Expecting grouped-query attention to cut FLOPs.** It shrinks the cache and the bytes per step, not the score
+  arithmetic.
+- **Mixing up FLOPs and FLOP/s.** A training budget is a count of operations; a chip's peak is a rate, and the run's
+  length is their ratio divided by the utilisation.

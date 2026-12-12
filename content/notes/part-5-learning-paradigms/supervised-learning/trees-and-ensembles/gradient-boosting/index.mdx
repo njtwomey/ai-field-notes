@@ -5,12 +5,13 @@ summary: 'Gradient boosting builds an additive model $F_M = F_0 + \nu\sum_{m} h_
 tags: [ensembles, boosting, trees, regression, classification, optimisation, worked-example]
 aliases: [gradient boosting machine, GBM, gradient boosted trees, GBDT, MART, pseudo-residuals, shrinkage, stochastic gradient boosting, functional gradient descent]
 requires: [decision-tree, gradient-descent]
-related: [adaboost, xgboost-lightgbm-catboost, random-forest, early-stopping, logistic-regression, squared-and-absolute-error-metrics]
-references: [friedman2001, friedman2002, friedman2000, hastie2009]
+related: [adaboost, second-order-boosting, histogram-gradient-boosting, gradient-boosting-tuning, xgboost-lightgbm-catboost, random-forest, early-stopping, logistic-regression, m-estimators-and-huber-regression, quantile-regression, probabilistic-boosting, squared-and-absolute-error-metrics]
+references: [friedman2001, friedman2002, friedman2000, hastie2009, efron2004, huber1964, koenker1978, zhang2005boosting]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-11
 ---
 
+import { BoostingLosses } from './BoostingLosses'
 import { BoostingStages } from './BoostingStages'
 
 <Definition>
@@ -21,9 +22,10 @@ $$
 r_{im} = -\frac{\partial L(y_i, F)}{\partial F}\bigg|_{F = F_{m-1}(\xvec_i)},
 $$
 
-fits a <NoteLink to="decision-tree">regression tree</NoteLink> $h_m$ to the pairs $(\xvec_i, r_{im})$ by least squares,
-and updates $F_m = F_{m-1} + \nu\, h_m$ with a <Gloss name="learning-rate">learning rate</Gloss> $0 < \nu \le 1$. The
-prediction is $F_M(\xvec)$ <Cite id="friedman2001" />.
+fits a <NoteLink to="decision-tree">regression tree</NoteLink> $h_m$ to the pairs $(\xvec_i, r_{im})$ by
+least squares, and updates $F_m = F_{m-1} + \nu\, h_m$ with a
+<Gloss name="learning-rate">learning rate</Gloss> $0 < \nu \le 1$. The prediction is $F_M(\xvec)$
+<Cite id="friedman2001" />.
 </Definition>
 
 ## Gradient descent in function space
@@ -97,6 +99,39 @@ With $\nu = 1$ the leaf's log-odds become $-0.405 + 1.111 = 0.706$ and its proba
 label fraction $2/3$ that an exact line search would reach. With $\nu = 0.1$ the log-odds become $-0.294$ and the
 probability $0.427$: the stage moves only a tenth of the way, and later stages continue.
 
+### Robust and quantile losses
+
+**Huber loss.** Squared error near zero and absolute error in the tails: with a cutoff $\delta > 0$,
+$L = \frac12(y - F)^2$ for $\abs{y - F} \le \delta$ and $L = \delta\abs{y - F} - \frac12\delta^2$ beyond
+<Cite id="huber1964" />. Its pseudo-residual is the residual clipped to $[-\delta, \delta]$:
+
+$$
+r_i = \max\Big(-\delta,\ \min\big(\delta,\ y_i - F_{m-1}(\xvec_i)\big)\Big).
+$$
+
+A row's pull on the tree is bounded by $\delta$, while rows inside the cutoff count with their full size, so the loss
+keeps most of the efficiency of squared error on clean data and the robustness of absolute error against outliers (see
+<NoteLink to="m-estimators-and-huber-regression">M-estimators and Huber regression</NoteLink>). The cutoff is in the
+units of $y$. Friedman sets it at each stage to the $\alpha$-quantile of the current absolute residuals, with
+$\alpha = 0.9$, and takes each leaf's value as the median of its residuals plus a clipped mean correction
+<Cite id="friedman2001" />.
+
+**Quantile (pinball) loss.** For a level $0 < \tau < 1$, $L = \tau(y - F)$ when $y \ge F$ and $(1 - \tau)(F - y)$
+otherwise. Its minimiser over constants is the $\tau$-quantile <Cite id="koenker1978" />. The pseudo-residual is $\tau$
+for a row above the current fit and $-(1 - \tau)$ for a row below it; each leaf's value is the $\tau$-quantile of its
+residuals, and $F_0$ is the $\tau$-quantile of $y$. Fitting at two levels, such as $0.05$ and $0.95$, gives a
+nonlinear prediction interval (see <NoteLink to="quantile-regression">quantile regression</NoteLink> and
+<NoteLink to="quantile-regression-forests-and-gradient-boosting">quantile regression forests and gradient
+boosting</NoteLink>). The absolute error is the case $\tau = 0.5$, up to a factor of 2.
+
+**Choosing among them.** Squared error estimates the conditional mean and is the most efficient choice with Gaussian
+noise. Absolute error estimates the conditional median and ignores the size of outliers. Huber sits between, and its
+cutoff fixes where. The quantile loss targets any other point of the conditional distribution. Poisson, gamma and
+Tweedie deviances serve counts and positive skewed targets, and the Cox partial likelihood serves censored times (see
+<NoteLink to="gradient-boosted-survival-models">gradient-boosted survival models</NoteLink>).
+
+<BoostingLosses />
+
 ## Shrinkage, subsampling and tree size
 
 <BoostingStages />
@@ -107,14 +142,25 @@ probability $0.427$: the stage moves only a tenth of the way, and later stages c
   learners, forward stagewise fitting with infinitesimal steps traces a path close to the
   <NoteLink to="lasso">lasso</NoteLink> path <Cite id="efron2004" />.
 - **Number of stages.** Unlike <NoteLink to="random-forest">random forests</NoteLink>, boosting overfits as $M$ grows,
-  because each stage reduces training loss further. $M$ is chosen by
-  <NoteLink to="early-stopping">early stopping</NoteLink> on a validation set.
+  because each stage reduces training loss further. $M$ is chosen by <NoteLink to="early-stopping">early
+  stopping</NoteLink>, below.
 - **Subsampling.** **Stochastic gradient boosting** fits each tree to a random fraction of the training set, drawn
   without replacement, typically one half. This reduces variance and training time, and in Friedman's experiments
   improved accuracy <Cite id="friedman2002" />.
 - **Tree size.** A tree with $J$ leaves can represent interactions among at most $J - 1$ features. Stumps ($J = 2$) give
   an <NoteLink to="generalised-additive-model">additive model</NoteLink> with no interactions. Hastie, Tibshirani and
   Friedman find $4 \le J \le 8$ works well in most applications <Cite id="hastie2009" />.
+
+## Early stopping
+
+The model after $m$ stages is a prefix of the model after $M > m$ stages, so one fit traces the whole path of models.
+**Early stopping** evaluates a validation loss after every stage and stops once it has not improved for a set number of
+stages, the patience, keeping the model at the best stage. The validation rows are held out from training, either as one
+split or as cross-validation folds whose curves are averaged. Stopped at a suitable data-dependent stage, boosting is
+consistent: the number of stages acts as the regulariser <Cite id="zhang2005boosting" />. A smaller learning rate moves
+the best stage later and flattens the curve around it, so the stopping point matters less. How the learning rate, tree
+size, subsampling and early stopping are tuned together is in
+<NoteLink to="gradient-boosting-tuning">tuning gradient boosting</NoteLink>.
 
 ## Relation to AdaBoost
 
@@ -143,3 +189,19 @@ boosting generalises the AdaBoost recipe from one loss to any differentiable los
 - **Extrapolation.** A sum of trees is constant beyond the range of the training inputs.
 - **Sequential training.** Stages cannot be fitted in parallel. Libraries parallelise within a tree instead; see
   <NoteLink to="xgboost-lightgbm-catboost">XGBoost, LightGBM and CatBoost</NoteLink>.
+- **Huber cutoff set by a quantile.** When more than a fraction $1 - \alpha$ of the rows are outliers, the
+  $\alpha$-quantile of the absolute residuals lies among the outliers, and the Huber loss behaves like squared error.
+  Lower $\alpha$, or use absolute error.
+
+## Variants
+
+- <NoteLink to="second-order-boosting">Second-order boosting</NoteLink> chooses splits as well as leaf values from the
+  gradient and Hessian, with explicit penalties on leaves; XGBoost, LightGBM and CatBoost are built on it.
+- <NoteLink to="histogram-gradient-boosting">Histogram-based gradient boosting</NoteLink> bins the features so that
+  split search scans a few hundred candidates per feature.
+- <NoteLink to="ordered-boosting-and-categorical-features">Ordered boosting</NoteLink> removes the bias that comes from
+  computing a row's residual with a model fitted on that row.
+- <NoteLink to="probabilistic-boosting">Probabilistic boosting</NoteLink> boosts every parameter of a predictive
+  distribution instead of a point prediction.
+- <NoteLink to="monotone-constraints-in-boosting">Monotone constraints</NoteLink> force the prediction to move in one
+  direction with chosen features.

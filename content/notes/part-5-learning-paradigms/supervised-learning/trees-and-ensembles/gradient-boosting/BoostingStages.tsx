@@ -1,128 +1,165 @@
-import { useMemo } from 'react'
+import { useCallback, useMemo, useState } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  choice,
-  Curve,
-  Figure,
-  float,
-  formatNumber,
-  Handle,
-  int,
-  Plot,
-  Points,
-  Readout,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
-import { fitTree, predictTree, type TreeNode } from '../_shared/trees'
-import { linspace, toFlat } from 'aifn-compute/foundation/tensor'
-import { normal, stream, uniform } from 'aifn-compute/foundation/random'
+  Choice,
+  DraggableLine,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  useJob,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { contentStage } from '@/workers/stage'
+import { GRID, M_MAX, N_TRAIN, NOISE, sample, type StagesInput, type StagesResult, truth } from './stages.stage'
 
-const N_TRAIN = 80
-const N_TEST = 400
-const NOISE = 0.3
-const M_MAX = 300
-const GRID = toFlat(linspace(0, 10, 201))
 const X_RANGE: [number, number] = [0, 10]
-const Y_RANGE: [number | undefined, number | undefined] = [-2.2, 2.2]
-const truth = (x: number) => Math.sin(x) + 0.4 * Math.sin(3 * x)
-
-function sample(n: number, seed: number) {
-  const g = stream(seed)
-  const x = Array.from({ length: n }, () => 10 * uniform(g))
-  return { x, y: x.map((v) => truth(v) + NOISE * normal(g)) }
-}
+const Y_RANGE: [number, number] = [-2.2, 2.2]
 
 const DEPTHS = [
   { value: '1', label: 'stumps' },
   { value: '2', label: 'depth 2' },
   { value: '3', label: 'depth 3' },
 ] as const
+type Depth = (typeof DEPTHS)[number]['value']
 
 /** Gradient boosting with squared loss: each stage fits a small tree to the residuals and adds a shrunken copy. */
 export function BoostingStages() {
-  const state = useFigureState({
-    stage: int(20, { min: 0, max: M_MAX, step: 1, label: 'stages M', format: (v) => String(v) }),
-    rate: float(0.1, { min: 0.01, max: 1, step: 0.01, label: 'learning rate ν' }),
-    depth: choice<'1' | '2' | '3'>(DEPTHS, '1', { label: 'trees' }),
-  })
+  const t = useTokens()
+  const { values, set } = useParams({ stage: 20, rate: 0.1, depth: '1' as Depth })
+  const { stage, rate, depth } = values
 
   const train = useMemo(() => sample(N_TRAIN, 11), [])
-  const test = useMemo(() => sample(N_TEST, 12), [])
+  const input = useMemo((): StagesInput => ({ rate, depth: Number(depth) }), [rate, depth])
+  const stages = useMemo(
+    () => [
+      contentStage<undefined, StagesResult>({
+        name: 'boosting',
+        module: 'gradient-boosting/stages',
+        fn: 'boost',
+        input: () => input,
+      }),
+    ],
+    [input],
+  )
+  const job = useJob<StagesResult>({ stages, inputs: [input] })
+  const [last, setLast] = useState<StagesResult | undefined>(undefined)
+  const finished = job.phase === 'done' ? job.result : undefined
+  if (finished !== undefined && finished !== last) setLast(finished)
+  const fit: StagesResult = finished ?? last ?? { grid: [], trainLoss: [], testLoss: [], stages: [] }
+  const curve = fit.grid[stage] ?? []
 
-  const fit = useMemo(() => {
-    const X = train.x.map((v) => [v])
-    const f0 = train.y.reduce((a, v) => a + v, 0) / N_TRAIN
-    const F = train.x.map(() => f0)
-    const Ftest = test.x.map(() => f0)
-    const trees: TreeNode[] = []
-    const mse = (pred: number[], y: number[]) => pred.reduce((a, p, i) => a + (y[i] - p) ** 2, 0) / y.length
-    const trainLoss = [mse(F, train.y)]
-    const testLoss = [mse(Ftest, test.y)]
-    for (let m = 0; m < M_MAX; m++) {
-      // Pseudo-residuals of the squared loss ½(y − F)² are the ordinary residuals.
-      const r = train.y.map((y, i) => y - F[i])
-      const tree = fitTree(X, r, { maxDepth: Number(state.depth), criterion: 'squared' })
-      trees.push(tree)
-      train.x.forEach((v, i) => (F[i] += state.rate * predictTree(tree, [v])))
-      test.x.forEach((v, i) => (Ftest[i] += state.rate * predictTree(tree, [v])))
-      trainLoss.push(mse(F, train.y))
-      testLoss.push(mse(Ftest, test.y))
-    }
-    return { f0, trees, trainLoss, testLoss }
-  }, [train, test, state.rate, state.depth])
+  const best = fit.testLoss.length ? fit.testLoss.indexOf(Math.min(...fit.testLoss)) : 0
 
-  const curve = useMemo(
-    () =>
-      GRID.map(
-        (v) => fit.f0 + fit.trees.slice(0, state.stage).reduce((a, t) => a + state.rate * predictTree(t, [v]), 0),
+  const buildFit = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          points([{ name: 'training data', x: train.x, y: train.y, colour: t.muted, opacity: 0.7 }]),
+          lines([
+            {
+              name: 'true function',
+              x: GRID,
+              y: GRID.map(truth),
+              colour: t.muted,
+              width: 1,
+              opacity: 0.7,
+              dash: 'dashed',
+            },
+            { name: `model after ${stage} stages`, x: curve.length ? GRID : [], y: curve, colour: t.tab0, width: 2 },
+          ]),
+        ],
+        { figure: fig, x: { label: 'x', limits: X_RANGE }, y: { label: 'y', limits: Y_RANGE } },
       ),
-    [fit, state.stage, state.rate],
+    [train, curve, stage, t],
+  )
+  const buildLoss = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'training MSE', x: fit.stages, y: fit.trainLoss, colour: t.tab0, width: 2 },
+            { name: 'test MSE', x: fit.stages, y: fit.testLoss, colour: t.tab1, width: 2 },
+            {
+              name: 'noise variance',
+              x: [0, M_MAX],
+              y: [NOISE ** 2, NOISE ** 2],
+              colour: t.muted,
+              width: 1,
+              opacity: 0.7,
+              dash: 'dashed',
+            },
+          ]),
+        ],
+        {
+          figure: fig,
+          x: { label: 'stage m', limits: [0, M_MAX] },
+          y: { label: 'mean squared error', limits: [0, 0.6] },
+        },
+      ),
+    [fit, t],
   )
 
-  const best = fit.testLoss.indexOf(Math.min(...fit.testLoss))
-  const stages = fit.trainLoss.map((_, m) => m)
-  const fitSeries = [
-    { name: 'training data', x: train.x, y: train.y, muted: true },
-    { name: 'true function', x: GRID, y: GRID.map(truth), muted: true, dashed: true },
-    { name: `model after ${state.stage} stages`, x: GRID, y: curve, slot: 0 },
-  ] as const
-  const lossSeries = [
-    { name: 'training MSE', x: stages, y: fit.trainLoss, slot: 0 },
-    { name: 'test MSE', x: stages, y: fit.testLoss, slot: 1 },
-    { name: 'noise variance', x: [0, M_MAX], y: [NOISE ** 2, NOISE ** 2], muted: true, dashed: true },
-  ] as const
-
-  const xAxis = useAxis({ label: 'x', range: X_RANGE })
-  const yAxis = useAxis({ label: 'y', range: Y_RANGE })
-  const xAxis2 = useAxis({ label: 'stage m', hold: 'union' })
-  const yAxis2 = useAxis({ label: 'mean squared error', range: [0, 0.6] })
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Gradient boosting, stage by stage"
-      state={state}
       caption="Eighty noisy points from the dashed curve. The model starts at the mean of y. Each stage fits a small regression tree to the current residuals and adds it, multiplied by the learning rate. Right: training and test mean squared error against the number of stages, with the noise variance 0.09 as the floor for test error. Training error keeps falling. Test error falls to a minimum well above the noise floor, because 80 points cannot pin the curve down, then rises as later trees fit noise. A smaller learning rate needs proportionally more stages and flattens the test curve around its minimum, so the exact number of stages matters less. Deeper trees reach the minimum in fewer stages. Drag the stage line or use the slider."
-
-      readouts={
+      controls={
         <>
-          <Readout label="training MSE" value={formatNumber(fit.trainLoss[state.stage])} />
-          <Readout label="test MSE" value={formatNumber(fit.testLoss[state.stage])} />
-          <Readout label="best stage (test)" value={`${best} (${formatNumber(fit.testLoss[best])})`} />
+          <NumberField
+            label="stages M"
+            value={stage}
+            onChange={(v) => set({ stage: v })}
+            min={0}
+            max={M_MAX}
+            step={1}
+            integer
+          />
+          <NumberField
+            label="learning rate ν"
+            value={rate}
+            onChange={(v) => set({ rate: v })}
+            min={0.01}
+            max={1}
+            step={0.01}
+            ladder={[0.01, 0.05, 0.1, 0.3, 1]}
+          />
+          <Choice label="trees" value={depth} options={DEPTHS} onChange={(v) => set({ depth: v })} />
         </>
       }
+      readouts={[
+        { label: 'training MSE', value: fit.trainLoss.length ? formatNumber(fit.trainLoss[stage]) : '…' },
+        { label: 'test MSE', value: fit.testLoss.length ? formatNumber(fit.testLoss[stage]) : '…' },
+        {
+          label: 'best stage (test)',
+          value: fit.testLoss.length ? `${best} (${formatNumber(fit.testLoss[best])})` : '…',
+        },
+      ]}
     >
       <div className="grid gap-4 md:grid-cols-2">
-        <Plot x={xAxis} y={yAxis} height={320}>
-          <Points {...fitSeries[0]} />
-          <Curve {...fitSeries[1]} />
-          <Curve {...fitSeries[2]} />
-        </Plot>
-        <Plot x={xAxis2} y={yAxis2} height={320}>
-          <Curve {...lossSeries[0]} />
-          <Curve {...lossSeries[1]} />
-          <Curve {...lossSeries[2]} />
-          <Handle kind="x" at={state.stage} label="stage" onDrag={(x) => state.set('stage', Math.round(x))} />
-        </Plot>
+        <ResponsiveChart className="min-w-0" aspect={360 / 320} narrowAspect={1.2} build={buildFit} />
+        <ResponsiveChart
+          className="min-w-0"
+          aspect={360 / 320}
+          narrowAspect={1.2}
+          build={buildLoss}
+          overlay={
+            <DraggableLine
+              axis="x"
+              value={stage}
+              onChange={(v) => set({ stage: Math.round(v) })}
+              min={0}
+              max={M_MAX}
+              step={1}
+              label="stage"
+            />
+          }
+        />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

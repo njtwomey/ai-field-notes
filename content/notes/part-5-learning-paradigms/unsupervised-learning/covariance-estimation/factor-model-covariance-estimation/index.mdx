@@ -1,28 +1,188 @@
 ---
 title: 'Factor-model covariance estimation'
 kind: technique
-summary: 'A factor model writes the covariance as $\Bmat\Bmat^\top + \Psimat$: $k$ common factors plus a diagonal or sparse residual. POET keeps the top principal components and thresholds the residual covariance, giving well-conditioned estimates for many correlated variables such as asset returns.'
-tags: [covariance-estimation, high-dimensional, finance]
-aliases: ['factor covariance model', 'POET', 'principal orthogonal complement thresholding', 'low-rank plus diagonal covariance']
+summary: 'A factor model writes the covariance as $\Bmat\Bmat^\top + \Psimat$: $k$ common factors plus a diagonal or sparse residual. POET keeps the top principal components and thresholds the residual, giving well-conditioned estimates for many correlated variables such as asset returns.'
+tags: [covariance-estimation, high-dimensional, finance, worked-example]
+aliases: ['factor covariance model', 'POET', 'principal orthogonal complement thresholding', 'low-rank plus diagonal covariance', 'approximate factor model', 'strict factor model']
 requires: [factor-analysis, principal-component-analysis]
-related: [covariance-thresholding-and-banding, shrinkage-covariance-estimation]
-references: []
-status: stub
-updated: 2026-10-17
+related: [covariance-thresholding-and-banding, shrinkage-covariance-estimation, sample-covariance-in-high-dimensions, schur-complement, lagrange-multipliers]
+references: [fan2008, fan2013, ledoit2003, fan2016, laloux1999]
+status: draft
+updated: 2026-12-05
 ---
 
+import { FactorRisk } from './FactorRisk'
+
 <Definition>
-To be written.
+A **factor model** of a covariance matrix writes
+
+$$
+\Sigmamat = \Bmat\Bmat^\top + \Psimat,
+$$
+
+where $\Bmat \in \reals^{p \times k}$ holds the loadings of $p$ variables on $k \ll p$ common factors and $\Psimat$ is
+the covariance of what the factors leave. A **strict** factor model has $\Psimat$ diagonal; an **approximate** one lets
+$\Psimat$ be sparse. **POET** (principal orthogonal complement thresholding) estimates $\Bmat\Bmat^\top$ by the top $k$
+<Gloss name="pca">principal components</Gloss> of the sample covariance and $\Psimat$ by thresholding the rest
+<Cite id="fan2013" />.
 </Definition>
 
 ## Problem
 
+Asset returns, gene expression across tissues and sensor networks share a feature: a few common drivers move almost
+every variable. A market index moves most stocks the same way. Such covariance matrices are dense, since every pair of
+stocks is correlated through the market, and they have a few eigenvalues that grow with $p$, followed by a bulk of
+small ones.
+
+Each general-purpose estimator misses part of this structure.
+
+- The **sample covariance** needs $p(p+1)/2$ numbers. For $p = 500$ stocks that is 125,250 numbers, and two years of
+  daily returns give $n \approx 500$ observations. The matrix is singular for $n \le p$, and its small eigenvalues are
+  <NoteLink to="sample-covariance-in-high-dimensions">far too small</NoteLink> well beyond that.
+- **<NoteLink to="covariance-thresholding-and-banding">Thresholding</NoteLink>** assumes most covariances are
+  near zero. With a market factor none of them are.
+- **<NoteLink to="shrinkage-covariance-estimation">Shrinkage</NoteLink> toward a multiple of the identity**
+  pulls every eigenvalue toward the mean, which is dominated by the market eigenvalue. It fixes the conditioning but
+  treats the spike and the bulk alike.
+
+A factor model with $k$ factors has $pk + p$ parameters: $pk$ loadings and $p$ residual variances. For $p = 100$ and
+$k = 3$ that is 400 numbers instead of 5,050. It keeps the dense, spiked shape and makes estimation feasible.
+
 ## Mechanism
+
+### What the model implies
+
+If $\xvec = \Bmat\fvec + \epsilonvec$ with factors $\fvec \in \reals^k$ of covariance $\Imat_k$ and idiosyncratic noise
+$\epsilonvec$ of covariance $\Psimat$, uncorrelated with $\fvec$, then $\cov(\xvec) = \Bmat\Bmat^\top + \Psimat$. This
+is the model of <NoteLink to="factor-analysis">factor analysis</NoteLink>, whose loadings are written $\Wmat$ there. Two
+consequences make it useful for estimation.
+
+**Positive definiteness.** $\Bmat\Bmat^\top$ is positive semidefinite and a diagonal $\Psimat$ with positive entries is
+positive definite, so every eigenvalue of $\Sigmamat$ is at least $\min_j \psi_j$. The estimate is invertible for any
+$n$, even $n < p$.
+
+**A cheap inverse.** The Woodbury identity, which follows from the
+<NoteLink to="schur-complement">Schur complement</NoteLink> of a block matrix, gives
+
+$$
+\Sigmamat^{-1} = \Psimat^{-1}
+- \Psimat^{-1}\Bmat{\paren{\Imat_k + \Bmat^\top\Psimat^{-1}\Bmat}}^{-1}\Bmat^\top\Psimat^{-1}.
+$$
+
+Only a $k \times k$ matrix is inverted. The cost is $O(pk^2)$ instead of $O(p^3)$, and errors in the small eigenvalues
+of a sample covariance never enter.
+
+### Pervasive factors and principal components
+
+When the factors affect most variables, the columns of $\Bmat$ have squared norms of order $p$, so the top $k$
+eigenvalues of $\Bmat\Bmat^\top$ grow like $p$. The eigenvalues of $\Psimat$ stay bounded. The top $k$ eigenvectors of
+$\Sigmamat$ then span almost the same space as the columns of $\Bmat$, and the leading principal components of the
+data estimate the factors. These are **pervasive** factors. The spikes they create lie far above the
+Marchenko–Pastur bulk of the residual.
+
+### Observed factors
+
+When the factors are observed, such as market and industry index returns, each variable is regressed on them:
+$x_{ij} = \bvec_j^\top\fvec_i + \epsilon_{ij}$. The fitted loadings, the factors' sample covariance $\hat\Sigmamat_f$
+and the residual variances give
+$\hat\Sigmamat = \hat\Bmat\hat\Sigmamat_f\hat\Bmat^\top + \diag(\hat\psi_1, \dots, \hat\psi_p)$. Fan, Fan and Lv showed
+that this estimator gains little over the sample covariance for $\Sigmamat$ itself in Frobenius norm, but gains a great
+deal for $\Sigmamat^{-1}$ <Cite id="fan2008" />. The inverse is what portfolios and
+<NoteLink to="mahalanobis-distance">Mahalanobis distances</NoteLink> use.
+
+### POET
+
+When the factors are latent, POET estimates them by principal components <Cite id="fan2013" />. With the eigenpairs
+$(\hat\lambda_m, \hat\vvec_m)$ of the sample covariance $\Smat$, sorted in decreasing order,
+
+$$
+\begin{aligned}
+\Smat &= \underbrace{\sum_{m=1}^{k} \hat\lambda_m\hat\vvec_m\hat\vvec_m^\top}_{\text{factor part}} + \hat\Rmat_k, \\
+\hat\Sigmamat_{\text{POET}} &= \sum_{m=1}^{k} \hat\lambda_m\hat\vvec_m\hat\vvec_m^\top + T_\tau(\hat\Rmat_k).
+\end{aligned}
+$$
+
+The residual $\hat\Rmat_k$, the principal orthogonal complement, is thresholded entry by entry, as in
+<NoteLink to="covariance-thresholding-and-banding">covariance thresholding</NoteLink>. POET uses thresholds that adapt
+to each entry's scale; the figure soft-thresholds the residual correlations at level $\tau$. Two limits connect it to
+other estimators. With $\tau = 1$ every off-diagonal residual is removed and POET is the strict factor model with
+principal-component loadings. With $k = 0$ it is plain thresholding of $\Smat$.
+
+### Choosing $k$
+
+The number of factors is the main tuning choice. Common rules count the sample eigenvalues that clearly separate from
+the rest: a gap in the sorted eigenvalues, or the eigenvalues of the correlation matrix above the Marchenko–Pastur edge
+$(1 + \sqrt{p/n})^2$ <Cite id="laloux1999" />. Too few factors leave common variation in the residual, which then has
+large off-diagonal entries; too many factors fit noise directions, which costs less.
+
+<FactorRisk />
 
 ## Worked example
 
+**Three assets, one factor.** Let the loadings be $\bvec = (1, 0.8, 0.5)$ and the idiosyncratic variances
+$\Psimat = \diag(0.5, 0.4, 0.3)$.
+
+1. **The covariance.** $\Sigmamat = \bvec\bvec^\top + \Psimat$ has diagonal $1 + 0.5 = 1.5$, $0.64 + 0.4 = 1.04$ and
+   $0.25 + 0.3 = 0.55$. The off-diagonal entries are products of loadings: $0.8$, $0.5$ and $0.4$. All three assets
+   are positively correlated through the factor.
+2. **The inverse by Woodbury.** $\Psimat^{-1} = \diag(2, 2.5, 3.33)$, $\uvec = \Psimat^{-1}\bvec = (2, 2, 1.67)$ and
+   $\bvec^\top\Psimat^{-1}\bvec = 2 + 1.6 + 0.83 = 4.43$. So $\Sigmamat^{-1} = \Psimat^{-1} - \uvec\uvec^\top / 5.43$.
+   Its first entry is $2 - 4/5.43 = 1.264$; inverting $\Sigmamat$ directly gives the same.
+3. **The minimum-variance portfolio.** The weights that minimise $\wvec^\top\Sigmamat\wvec$ subject to
+   $\ones^\top\wvec = 1$ are $\Sigmamat^{-1}\ones / \ones^\top\Sigmamat^{-1}\ones$, a
+   <NoteLink to="lagrange-multipliers">Lagrange multiplier</NoteLink> result. Here they are $(-0.045, 0.215, 0.829)$:
+   most weight on the third asset, which has the smallest loading, and a small short position in the first. The
+   portfolio's standard deviation is $1/\sqrt{\ones^\top\Sigmamat^{-1}\ones} = 0.721$.
+
+**A hundred assets, three factors.** The figure simulates $p = 100$ assets with a market factor (loadings around 1) and
+two weaker factors, plus idiosyncratic variances between $0.5$ and $1.5$. The true eigenvalues are $109$, $23$ and
+$17$, then a bulk between $0.52$ and $1.49$. The best possible minimum-variance portfolio has standard deviation
+$0.316$.
+
+- With $n = 60$ observations (seed 1) the sample covariance is singular. Its largest eigenvalue is $128$, above the
+  true $109$.
+- Ledoit–Wolf shrinkage gives a portfolio with $1.26$ times the best possible risk.
+- POET with $k = 3$ factors and $\tau = 0.5$ gives $1.11$ times the best risk; its smallest eigenvalue is $0.38$, close
+  to the truth's $0.52$.
+- POET with $k = 0$ is plain thresholding, at $2.38$ times; with $k = 1$ it is $1.34$; extra factors beyond 3 change
+  little, between $1.11$ and $1.13$.
+- With $n = 120$ the sample covariance is invertible but its portfolio has $2.64$ times the best risk; POET with $k = 3$
+  has $1.08$.
+
 ## Cost
+
+POET needs the top $k$ eigenpairs of $\Smat$, $O(p^2k)$ by an iterative eigensolver or $O(p^3)$ by a full
+decomposition, and $O(p^2)$ for the thresholding. The observed-factor estimator needs $p$ regressions on $k$
+regressors, $O(npk^2)$. Maximum-likelihood factor analysis by EM costs $O(p^2k)$ per iteration. Storing $\Bmat$ and the
+diagonal of $\Psimat$ takes $O(pk)$ memory, which matters for risk models of thousands of assets.
 
 ## Trade-offs
 
+- **Observed against latent factors.** Observed factors give interpretable loadings and need no eigendecomposition,
+  but miss any common driver not in the list. Principal-component factors capture whatever drives the data, with
+  loadings defined only up to rotation.
+- **Strict against approximate.** A diagonal residual is always positive definite and has $p$ parameters. Thresholding
+  the residual keeps correlations the factors miss, such as two companies in the same niche, at the risk of an
+  indefinite estimate when $\tau$ is small.
+- **Factor model against shrinkage.** Ledoit and Wolf's single-index estimator shrinks the sample covariance toward a
+  one-factor model, a compromise between the two <Cite id="ledoit2003" />. Shrinkage toward the identity is safer when
+  the data have no clear spikes.
+- **Covariance against its inverse.** The leading sample eigenvalues are biased upward, and POET keeps them as they are.
+  Its gain is in the inverse and in the conditioning, as the figure's spectrum shows, not in the size of the top
+  eigenvalues.
+
+Commercial risk models in finance are factor models with observed industry and style factors; statistical factor models
+of the POET kind complement them <Cite id="fan2016" />.
+
 ## Pitfalls
+
+- **Weak factors.** A factor that affects few variables produces an eigenvalue that may not separate from the bulk.
+  Below the <NoteLink to="sample-covariance-in-high-dimensions">spike detection threshold</NoteLink> its principal
+  component is noise, and POET then puts noise in the factor part.
+- **Changing loadings.** Loadings estimated over two years assume the factor structure was stable. In a crisis
+  correlations rise and the market factor strengthens; rolling windows trade bias for variance.
+- **Scale.** Principal components depend on the variables' units. Use the correlation matrix, or standardise first, when
+  the variables are not in common units.
+- **Too few factors.** With $k$ below the true number, the missing factor stays in the residual as a block of dense
+  correlations, which thresholding then cuts. The figure's risk ratio with $k = 1$ is $1.34$, against $1.11$ with
+  $k = 3$.

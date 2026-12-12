@@ -2,27 +2,206 @@
 title: 'Retrieval pipelines for language models'
 kind: technique
 summary: 'A retrieval-augmented system splits documents into chunks, retrieves candidates by lexical (BM25) and dense search, fuses and reranks them with a cross-encoder, and passes the top few to the model. Retrieval recall and answer faithfulness are measured separately.'
-tags: [large-language-models, retrieval]
-aliases: ['RAG pipeline', 'document chunking', 'hybrid retrieval', 'reciprocal rank fusion', 'query rewriting']
+tags: [large-language-models, retrieval, worked-example]
+aliases: ['RAG pipeline', 'document chunking', 'hybrid retrieval', 'reciprocal rank fusion', 'query rewriting', 'hybrid search', 'reranking']
 requires: [retrieval-augmented-generation, approximate-nearest-neighbour-search]
-related: [term-frequency-inverse-document-frequency, sentence-embeddings, two-tower-model, evaluating-retrieval-systems, retrieval-corpora, effective-context-length, sequence-length-and-chunking]
-references: []
-status: stub
-updated: 2026-10-17
+related: [term-frequency-inverse-document-frequency, sentence-embeddings, text-embedding-models, two-tower-model, evaluating-retrieval-systems, precision-and-recall-at-k, retrieval-corpora, effective-context-length, sequence-length-and-chunking, prompt-injection-and-jailbreaks]
+references: [robertson2009, karpukhin2020, cormack2009, nogueira2019, gao2023hyde, es2024ragas, thakur2021, gao2023rag]
+status: draft
+updated: 2026-12-05
 ---
 
+import { RetrievalRecall } from './RetrievalRecall'
+
 <Definition>
-To be written.
+A retrieval pipeline is the part of a <NoteLink to="retrieval-augmented-generation">retrieval-augmented</NoteLink>
+system that turns a question into the few passages a <Gloss name="language-model">language model</Gloss> reads. Offline,
+it splits every document into **chunks** and indexes each chunk twice, by its words and by an embedding. Per question,
+it retrieves candidates by lexical search (<Gloss name="bm25" />) and dense search, merges the two rankings by
+**reciprocal rank fusion**, reorders the best candidates with a **cross-encoder** reranker, and places the top $k$
+chunks in the prompt <Cite id="gao2023rag" />. Retrieval is evaluated by recall at $k$ against known relevant chunks;
+the answer is evaluated separately for faithfulness to the retrieved text.
 </Definition>
 
 ## Problem
 
+The generator of a retrieve-then-read system can only use what reaches its prompt. If no chunk holding the answer is
+among the $k$ chunks passed to it, the model answers from its weights or declines. Recall at $k$, the share of questions
+for which a chunk holding the whole answer is among the top $k$, is therefore an upper bound on how often the system can
+give a grounded answer.
+
+Passing more text does not remove the problem. A prompt of many long chunks costs attention compute and money in
+proportion to its length. Models also read long contexts unevenly: facts in the middle of a long prompt are recalled
+less often than facts at either end (see <NoteLink to="effective-context-length" />). The retriever's job is to put a
+short list with the answer near the top.
+
+No single retriever does that for every question. Lexical search matches the words of the question, so it finds error
+codes, product names and rare terms exactly, and fails when the question uses other words than the document. Dense
+search compares learned embeddings, so it matches paraphrases, and blurs identifiers it has not learned to tell apart.
+The pipeline below combines them and then spends a more expensive model on the short list.
+
 ## Mechanism
+
+### Chunking
+
+A chunk is the unit that is indexed, retrieved and pasted into the prompt. A document of $N$ tokens is cut into windows
+of $s$ tokens, each starting $d = s - o$ tokens after the previous one, where $o$ is the **overlap** between neighbours.
+There are about $N / d$ chunks.
+
+Overlap protects answers that straddle a boundary. An answer that occupies a span of $\ell$ consecutive tokens lies
+wholly inside some chunk whenever $\ell \le o + 1$, wherever the span starts. The reason is that a chunk starting at
+token $c$ covers the span $[a, a + \ell)$ when $a + \ell - s \le c \le a$. That interval holds $s - \ell + 1$
+consecutive starting positions, and the chunk starts are $d$ apart, so one of them falls inside it when
+$s - \ell + 1 \ge d$, that is, when $\ell \le o + 1$. Without overlap, a span of $\ell$ tokens is cut by a boundary with
+probability $(\ell - 1)/s$ for a uniformly placed span.
+
+Chunk size sets a trade-off. A small chunk is specific: its embedding and its word counts describe one fact. A large
+chunk keeps context together, such as a table with its caption, at the price of diluting the match and of more tokens in
+the prompt. Practice in 2024 to 2026 splits on document structure first (sections, paragraphs, list items) and falls
+back to fixed windows of a few hundred tokens with an overlap of about a tenth. Prepending the document title or a
+one-line description of the document to every chunk restores context that the cut removed.
+
+### Lexical retrieval
+
+BM25 scores a chunk $c$ for a query $q$ by summing over the query's terms $t$ <Cite id="robertson2009" />:
+
+$$
+\operatorname{BM25}(q, c) = \sum_{t \in q} \operatorname{idf}(t)\, \frac{f(t, c)\,(k_1 + 1)}{f(t, c) + k_1\big(1 - b + b\,|c| / \bar\ell\big)}.
+$$
+
+Here $f(t, c)$ is the count of term $t$ in the chunk, $|c|$ the chunk's length in terms, $\bar\ell$ the mean chunk
+length, and $\operatorname{idf}(t)$ grows as fewer chunks contain $t$. The constant $k_1$ (typically 1.2 to 2) makes
+repeated occurrences count less and less, and $b \in [0, 1]$ (typically 0.75) sets how much long chunks are penalised.
+An inverted index from each term to the chunks that contain it answers the query without touching chunks that share no
+term with it. <NoteLink to="term-frequency-inverse-document-frequency" /> derives the weighting.
+
+### Dense retrieval
+
+A dense retriever is a <NoteLink to="two-tower-model">two-tower</NoteLink> model: one encoder maps the query to a vector
+$\qvec \in \reals^D$, the same or another maps each chunk to $\dvec_c \in \reals^D$, and relevance is the inner product
+$\dvec_c\transpose \qvec$ (the cosine when both are normalised). $D$ is typically 384 to 4096. Chunk vectors are
+computed once and stored in an <NoteLink to="approximate-nearest-neighbour-search">approximate nearest-neighbour
+index</NoteLink>, which returns the top candidates in time far below a scan of every chunk. The encoders are trained
+contrastively on question and passage pairs, as in dense passage retrieval <Cite id="karpukhin2020" />;
+<NoteLink to="text-embedding-models" /> describes current models. On out-of-domain benchmarks BM25 remains a strong
+baseline, and dense retrievers trained on one domain often lose to it on another <Cite id="thakur2021" />.
+
+### Fusion
+
+The two retrievers return scores on different scales, so adding them needs calibration. **Reciprocal rank fusion**
+(<Gloss name="rrf" />) uses ranks only. If retriever $r$ puts chunk $c$ at rank $\operatorname{rank}_r(c)$, counting
+from 1, the fused score is
+
+$$
+\operatorname{RRF}(c) = \sum_{r} \frac{1}{k + \operatorname{rank}_r(c)},
+$$
+
+with $k = 60$ in the original study <Cite id="cormack2009" />. The constant $k$ flattens the head of each ranking: rank
+1 scores $1/61$ and rank 10 scores $1/70$, so a chunk that both retrievers place in their top ten beats a chunk that one
+places first and the other ignores. A chunk missing from a retriever's candidate list contributes nothing from it.
+
+### Reranking
+
+A **cross-encoder** reads the query and one chunk together in a single transformer and outputs a relevance score. Every
+query token can attend to every chunk token, which a two-tower model cannot do, so the scores are more accurate. The
+price is one forward pass per pair, so the reranker is applied only to
+the top 20 to 100 fused candidates. Fine-tuning <Gloss name="bert" /> as a reranker improved the previous state of the
+art on the MS MARCO passage task by 27% relative in <Gloss name="mrr" /> at 10 <Cite id="nogueira2019" />.
+
+### Query rewriting
+
+The user's message is not always a good query. A follow-up question in a conversation ("and for the annual plan?") is
+rewritten by a language model into a standalone question before retrieval. A question can be expanded into several
+queries whose results are fused. HyDE asks a language model to write a hypothetical answer and embeds that instead of
+the question, because an answer resembles the target passage more than a question does <Cite id="gao2023hyde" />.
+
+### Assembling the prompt
+
+The top $k$ chunks go into the prompt with an identifier each, so that the model can cite them, followed by the question
+and the instruction to answer from the chunks only. Duplicates and near-duplicates are removed first, since they take
+space and add no evidence. The most relevant chunks are placed at the start or the end of the context, where
+long-context models read best.
+
+### Evaluation
+
+The two stages fail in different ways and are measured apart. Retrieval is scored on questions with labelled relevant
+chunks by recall at $k$, <Gloss name="mrr" /> and <Gloss name="ndcg" /> (see <NoteLink to="precision-and-recall-at-k" />
+and <NoteLink to="evaluating-retrieval-systems" />). Generation is scored by **faithfulness**, the share of the answer's
+claims that the retrieved chunks support, and by answer relevance; Ragas computes both with a language model as judge
+<Cite id="es2024ragas" />. Low recall points at chunking, indexing or the retrievers. High recall with unfaithful
+answers points at the prompt or the generator (see <NoteLink to="hallucination-and-faithfulness" />).
+
+<RetrievalRecall />
 
 ## Worked example
 
+The figure's corpus has 20 help-centre articles of a fictional bike-share scheme, 930 words in all, and 12 questions
+with the words of their answers marked. Four questions share words with their answer, four paraphrase it and four name
+an identifier. The dense retriever in the figure is a stand-in for a trained encoder: words map to meaning classes from
+a small table, so that "bicycle" matches "bike", and every code or number maps to one class, so that E-17 and E-21 look
+alike. With chunks of 48 words, an overlap of 16 and $k = 3$, the index holds 28 chunks.
+
+| question | kind | BM25 rank | dense rank | RRF score | fused rank |
+| --- | --- | --- | --- | --- | --- |
+| What happens if my ride runs too long? | paraphrase | 5 | 2 | 0.03151 | 1 |
+| Who pays if I hurt myself while riding? | paraphrase | 10 | 1 | 0.03068 | 3 |
+| what is plan B3 | identifier | 1 | 5 | 0.03178 | 3 |
+
+1. **Ranks.** Each retriever ranks all 28 chunks. The table gives the rank of the chunk that holds the answer.
+2. **First question.** The question shares only the stem "ride" with the answer chunk, and "ride" appears in 15 of the
+   20 articles, so BM25 puts the chunk fifth. The dense retriever matches "runs too long" to "longer than the included
+   time" and puts it second. The fused score is $1/(60 + 5) + 1/(60 + 2) = 0.01538 + 0.01613 = 0.03151$, the highest of
+   any chunk.
+3. **Second question.** BM25 again matches only the stem "ride" ("riding" in the question, "ride" in the chunk), and
+   puts the answer chunk tenth. The dense retriever matches "hurt" to "injuries" and "pays" to "covered", and puts it
+   first. The fused score is $1/70 + 1/61 = 0.03068$. A chunk of the damage article that both retrievers put third
+   scores $1/63 + 1/63 = 0.03175$ and comes first. The answer chunk is third, still within $k = 3$.
+4. **Third question.** BM25 matches the token B3 exactly and puts the answer first. The dense retriever sees an
+   identifier and the word "plan", which the prices article and the group-rides article (with its plan code B2) also
+   have, and puts the answer fifth. The fused score is $1/61 + 1/65 = 0.03178$, third.
+
+A lexical retriever returns only chunks that share a term with the query. For "Penalty for never bringing a bicycle
+back" no chunk shares a term, BM25 returns nothing, and the fused ranking is the dense ranking alone. Across the 12
+questions, recall at 3 is 0.75 for BM25 (it misses three paraphrases), 0.92 for the dense retriever (it misses one
+identifier) and 1.00 for the fusion. Fusion does not always put the answer first when one retriever ranks it low. It
+keeps the answer in the short list, and a reranker or the generator does the rest.
+
 ## Cost
+
+Indexing embeds every chunk once: about $N/(s - o)$ encoder passes for a corpus of $N$ tokens, and $D$ numbers of
+storage per chunk (6 KB at $D = 1536$ in 32-bit floats). Changing the embedding model means re-embedding the whole
+corpus, because vectors from two models are not comparable. Per question, the pipeline runs one query encoding, one
+approximate nearest-neighbour search, one inverted-index lookup and $m$ cross-encoder passes for $m$ reranked
+candidates. The generator then reads about $k s$ extra tokens, and its attention cost grows with them. In the figure,
+three chunks of 48 words add 144 words to the prompt.
 
 ## Trade-offs
 
+- **Chunk size.** In the figure, recall is near zero until chunks are longer than the answers (7 to 23 words), and rises
+  as they grow. Longer chunks also mean more tokens per retrieved chunk, so recall per token of prompt can fall even as
+  recall at $k$ rises.
+- **Overlap.** Overlap lets shorter chunks keep whole answers, at the price of a larger index and of near-duplicate
+  chunks among the candidates.
+- **The number of chunks $k$.** A larger $k$ raises recall and adds tokens, cost and distraction for the generator.
+- **Hybrid against single retrievers.** Fusion protects against the failures of each retriever. It costs a second index
+  and can rank below the better retriever on questions that suit that retriever.
+- **Reranking.** A cross-encoder gives the best ordering of the short list and adds a forward pass per candidate, which
+  dominates latency at large $m$.
+- **Retrieval against a long context.** A model with a context of a million tokens can read a small corpus whole.
+  Retrieval is cheaper per question, updates without reprocessing, and keeps relevant text at the edges of a short
+  prompt.
+
 ## Pitfalls
+
+- **Evaluating only the final answer.** A wrong answer may come from retrieval or from generation. Without retrieval
+  labels, the two cannot be told apart.
+- **Boundaries that cut structure.** Fixed windows split tables, lists and code blocks; a chunk with half a table
+  answers nothing. Split on structure first.
+- **Mixing embedding models.** A query embedded by one model and chunks embedded by another give meaningless
+  similarities.
+- **Stale or duplicated indexes.** Documents that changed after indexing return old text, and near-duplicate chunks fill
+  the top $k$ with one piece of evidence.
+- **Tuning on the test questions.** Chunk size, $k$ and the fusion constant are hyperparameters. Choosing them on the
+  questions used to report recall overstates it.
+- **Retrieved text is untrusted.** A retrieved page can carry instructions addressed to the model. See
+  <NoteLink to="prompt-injection-and-jailbreaks" />.

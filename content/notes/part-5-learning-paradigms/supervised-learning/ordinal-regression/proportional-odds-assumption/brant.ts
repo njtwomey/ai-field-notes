@@ -1,10 +1,10 @@
 import { logistic1d } from '../_shared/ordinal'
-import { regularisedGammaP, sigmoid } from 'aifn-compute/numerics/special'
+import { chdtrc, expit } from 'omai-engine/numerics/special'
+import { item, matmul, toArray, toFlat } from 'omai-engine/tensor'
 
 const K = 4
 
 type Mat2 = number[][]
-const mul = (a: Mat2, b: Mat2): Mat2 => a.map((row) => b[0].map((_, j) => row.reduce((s, v, k) => s + v * b[k][j], 0)))
 
 /**
  * Brant's test of proportional odds. Fit a separate binary logit to each cumulative split y > j, then ask whether the
@@ -18,7 +18,7 @@ export function brant(x: number[], y: number[]) {
       y.map((v) => (v > j ? 1 : 0)),
     ),
   )
-  const pi = fits.map((f) => x.map((xi) => sigmoid(f.a + f.b * xi)))
+  const pi = fits.map((f) => toFlat(expit(x.map((xi) => f.a + f.b * xi))))
   const slopeCov = fits.map((fj, j) =>
     fits.map((fl, l) => {
       if (j === l) return fj.cov[1][1]
@@ -34,7 +34,7 @@ export function brant(x: number[], y: number[]) {
         m[1][0] += w * xi
         m[1][1] += w * xi * xi
       })
-      return mul(mul(fj.cov, m), fl.cov)[1][1]
+      return (toArray(matmul(matmul(fj.cov, m), fl.cov)) as number[][])[1][1]
     }),
   )
   const b = fits.map((f) => f.b)
@@ -49,6 +49,6 @@ export function brant(x: number[], y: number[]) {
   )
   const det = S[0][0] * S[1][1] - S[0][1] * S[1][0]
   const chi2 = (S[1][1] * d[0] * d[0] - 2 * S[0][1] * d[0] * d[1] + S[0][0] * d[1] * d[1]) / det
-  const p = 1 - regularisedGammaP((K - 2) / 2, chi2 / 2)
+  const p = item(chdtrc(K - 2, chi2))
   return { fits, slopes: b, se: b.map((_, j) => Math.sqrt(slopeCov[j][j])), chi2, p }
 }

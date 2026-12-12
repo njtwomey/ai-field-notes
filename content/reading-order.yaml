@@ -1656,7 +1656,6 @@ part-5-learning-paradigms/supervised-learning/kernel-methods:
   - support-vector-machine
   - solving-support-vector-machines
   - kernel-support-vector-machine
-  - sequential-minimal-optimisation
   - reproducing-kernel-hilbert-space
   - representer-theorem
   - kernel-ridge-regression
@@ -2329,7 +2328,6 @@ part-6-neural-architectures/large-language-models/decision-models/decision-model
 part-6-neural-architectures/generative-models:
   - deep-generative-models
   - deep-generative-models-compared
-  - adversarial-flow-energy-based-and-autoregressive-models
 
 part-6-neural-architectures/generative-models/autoencoders:
   - autoencoders-and-variational-autoencoders

@@ -1,25 +1,27 @@
-import { useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  choice,
-  Figure,
-  float,
-  formatNumber,
-  Handle,
-  int,
-  Plot,
-  Readout,
-  seriesLayers,
-  type SeriesSpec,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
-import { normal, stream } from 'aifn-compute/foundation/random'
-import { normalCdf, normalPdf, normalQuantile } from 'aifn-compute/numerics/special'
+  Choice,
+  DraggableLine,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { Generator, keyFromPath } from 'omai-engine/random'
+import { ndtr, ndtri, normalPdf } from 'omai-engine/numerics/special'
+import { item } from 'omai-engine/tensor'
+import { bars, fitRange, useHeldRange } from '../../_shared/figure-helpers'
+
+type Alpha = '0.01' | '0.05' | '0.1'
 
 const EXPERIMENTS = 4000
 /** Bins per critical distance z·s, so the significance threshold falls on a bin edge and no bin is split. */
 const BINS_PER_CRIT = 5
-const ALPHAS = [
+const ALPHAS: { value: Alpha; label: string }[] = [
   { value: '0.01', label: '0.01' },
   { value: '0.05', label: '0.05' },
   { value: '0.1', label: '0.10' },
@@ -27,13 +29,13 @@ const ALPHAS = [
 
 /** Exact power, type S rate and exaggeration ratio for an estimate θ̂ ~ N(θ, s²) tested two-sided at level α. */
 function retrodesign(theta: number, s: number, alpha: number) {
-  const z = normalQuantile(1 - alpha / 2)
+  const z = item(ndtri(1 - alpha / 2))
   const d = theta / s
-  const high = 1 - normalCdf(z - d)
-  const low = normalCdf(-z - d)
+  const high = 1 - item(ndtr(z - d))
+  const low = item(ndtr(-z - d))
   const power = high + low
   // E[|θ̂|; significant] = E[θ̂; θ̂ > zs] − E[θ̂; θ̂ < −zs], each a truncated-normal partial mean.
-  const partial = s * (d * high + normalPdf(z - d)) + s * (-d * low + normalPdf(z + d))
+  const partial = s * (d * high + item(normalPdf(z - d))) + s * (-d * low + item(normalPdf(z + d)))
   return { z, power, typeS: low / power, exaggeration: partial / power / theta }
 }
 
@@ -42,102 +44,135 @@ function retrodesign(theta: number, s: number, alpha: number) {
  * average they overstate the true effect, and some have the wrong sign.
  */
 export function WinnersCurse() {
-  const state = useFigureState({
-    effect: float(0.1, { min: 0.02, max: 0.4, step: 0.01, label: 'true effect θ' }),
-    n: int(200, { min: 20, max: 2000, step: 10, label: 'users per arm n' }),
-    alpha: choice(ALPHAS, '0.05', { label: 'α' }),
-    seed: int(1, { min: 1, max: 20, step: 1, label: 'seed' }),
-  })
+  const t = useTokens()
+  const { values, set } = useParams({ effect: 0.1, n: 200, alpha: '0.05' as Alpha, seed: 1 })
+  const { effect, n, alpha, seed } = values
 
-  const s = Math.sqrt(2 / state.n)
-  const exact = retrodesign(state.effect, s, Number(state.alpha))
+  const s = Math.sqrt(2 / n)
+  const exact = retrodesign(effect, s, Number(alpha))
 
   // One standard-normal draw per replication, rescaled on every change, so moving a slider moves the same experiments.
   const draws = useMemo(() => {
-    const g = stream(state.seed)
-    return Array.from({ length: EXPERIMENTS }, () => normal(g))
-  }, [state.seed])
+    const g = new Generator(keyFromPath(0, seed))
+    return Array.from({ length: EXPERIMENTS }, () => item(g.normal([])))
+  }, [seed])
 
   const r = useMemo(() => {
-    const estimates = draws.map((e) => state.effect + s * e)
+    const estimates = draws.map((e) => effect + s * e)
     const crit = exact.z * s
-    const significant = estimates.filter((t) => Math.abs(t) >= crit)
+    const significant = estimates.filter((v) => Math.abs(v) >= crit)
     const width = crit / BINS_PER_CRIT
     const counts = new Map<number, number>()
-    for (const t of estimates) {
-      const bin = Math.floor(t / width)
+    for (const v of estimates) {
+      const bin = Math.floor(v / width)
       counts.set(bin, (counts.get(bin) ?? 0) + 1)
     }
     const bins = [...counts.keys()].sort((a, b) => a - b)
     const centre = (b: number) => (b + 0.5) * width
     const isSig = (b: number) => Math.abs(centre(b)) >= crit
     const density = (b: number) => (counts.get(b) ?? 0) / (EXPERIMENTS * width)
-    const sigMean = significant.length ? significant.reduce((a, t) => a + Math.abs(t), 0) / significant.length : NaN
+    const sigMean = significant.length ? significant.reduce((a, v) => a + Math.abs(v), 0) / significant.length : NaN
+    const quiet = bins.filter((b) => !isSig(b))
+    const loud = bins.filter(isSig)
     return {
-      bins,
-      series: [
-        {
-          name: 'not significant',
-          type: 'bar',
-          x: bins.filter((b) => !isSig(b)).map(centre),
-          y: bins.filter((b) => !isSig(b)).map(density),
-          muted: true,
-        },
-        {
-          name: 'significant',
-          type: 'bar',
-          x: bins.filter(isSig).map(centre),
-          y: bins.filter(isSig).map(density),
-          slot: 1,
-        },
-      ] satisfies SeriesSpec[],
+      width,
+      quiet: { x: quiet.map(centre), y: quiet.map(density) },
+      loud: { x: loud.map(centre), y: loud.map(density) },
+      top: Math.max(...bins.map(density)),
       power: significant.length / EXPERIMENTS,
-      typeS: significant.length ? significant.filter((t) => t < 0).length / significant.length : NaN,
-      exaggeration: sigMean / state.effect,
+      typeS: significant.length ? significant.filter((v) => v < 0).length / significant.length : NaN,
+      exaggeration: sigMean / effect,
       sigMean,
     }
-  }, [draws, state.effect, s, exact.z])
+  }, [draws, effect, s, exact.z])
 
-  const series: SeriesSpec[] = [
-    ...r.series,
-    ...(Number.isFinite(r.sigMean)
-      ? [
-          {
-            name: 'mean |estimate| when significant',
-            type: 'line' as const,
-            x: [r.sigMean, r.sigMean],
-            y: [0, Math.max(...r.series.flatMap((b) => b.y)) * 1.05],
-            slot: 2,
-            dashed: true,
-          },
-        ]
-      : []),
-  ]
+  const xRange = useHeldRange(fitRange([...r.quiet.x, ...r.loud.x].flatMap((c) => [c - r.width / 2, c + r.width / 2])))
+  const yRange = useHeldRange(fitRange([r.top * 1.05], { zero: true }))
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          ...bars({ x: r.quiet.x, y: r.quiet.y, width: r.width, name: 'not significant', colour: t.muted }),
+          ...bars({ x: r.loud.x, y: r.loud.y, width: r.width, name: 'significant', colour: t.tab1 }),
+          ...(Number.isFinite(r.sigMean)
+            ? [
+                lines([
+                  {
+                    name: 'mean |estimate| when significant',
+                    x: [r.sigMean, r.sigMean],
+                    y: [0, r.top * 1.05],
+                    colour: t.tab2,
+                    dash: 'dashed',
+                    width: 2,
+                  },
+                ]),
+              ]
+            : []),
+        ],
+        {
+          figure: fig,
+          x: { label: 'estimated effect θ̂', limits: xRange },
+          y: { label: 'density', limits: yRange },
+        },
+      ),
+    [r, xRange, yRange, t],
+  )
 
-  const xAxis = useAxis({ label: 'estimated effect θ̂', hold: 'union' })
-  const yAxis = useAxis({ label: 'density', hold: 'union' })
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Significant estimates overstate the effect"
-      state={state}
       caption="4,000 replications of the same A/B test with n users per arm. Each bar counts estimates of the difference in means (in units of the outcome's standard deviation). Only the orange tails reach significance. When power is low, those tails sit far from the true effect: the average significant estimate is several times too large, and some point the wrong way. Drag the true effect or raise n to watch the exaggeration shrink towards 1."
-
-      readouts={
+      controls={
         <>
-          <Readout label="standard error s" value={formatNumber(s)} />
-          <Readout label="power" value={`${formatNumber(exact.power)} (sim ${formatNumber(r.power)})`} />
-          <Readout label="type S rate" value={`${formatNumber(exact.typeS)} (sim ${formatNumber(r.typeS)})`} />
-          <Readout
-            label="exaggeration ratio"
-            value={`${formatNumber(exact.exaggeration)} (sim ${formatNumber(r.exaggeration)})`}
+          <NumberField
+            label="true effect θ"
+            value={effect}
+            onChange={(v) => set({ effect: v })}
+            min={0.02}
+            max={0.4}
+            step={0.01}
           />
+          <NumberField
+            label="users per arm n"
+            value={n}
+            onChange={(v) => set({ n: v })}
+            min={20}
+            max={2000}
+            step={10}
+            integer
+          />
+          <Choice label="α" value={alpha} options={ALPHAS} onChange={(v) => set({ alpha: v })} />
+          <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={1} max={20} step={1} integer />
         </>
       }
+      readouts={[
+        { label: 'standard error s', value: formatNumber(s) },
+        { label: 'power', value: `${formatNumber(exact.power)} (sim ${formatNumber(r.power)})` },
+        { label: 'type S rate', value: `${formatNumber(exact.typeS)} (sim ${formatNumber(r.typeS)})` },
+        {
+          label: 'exaggeration ratio',
+          value: `${formatNumber(exact.exaggeration)} (sim ${formatNumber(r.exaggeration)})`,
+        },
+      ]}
     >
-      <Plot x={xAxis} y={yAxis} height={340}>
-        {seriesLayers(series)}
-        <Handle {...state.handle('effect', { label: 'true effect' })} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart
+        aspect={720 / 340}
+        narrowAspect={1.4}
+        build={build}
+        overlay={
+          <DraggableLine
+            axis="x"
+            value={effect}
+            onChange={(v) => set({ effect: Math.min(0.4, Math.max(0.02, Math.round(v * 100) / 100)) })}
+            min={0.02}
+            max={0.4}
+            step={0.01}
+            label="true effect"
+          />
+        }
+      />
+    </FigureFrame>
   )
 }

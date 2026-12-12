@@ -2,25 +2,172 @@
 title: 'Agent memory and planning'
 kind: concept
 summary: 'An agent''s context fills with observations, so it keeps a scratchpad, summarises old turns and stores facts in an external memory it retrieves from. Planning splits a task into steps before acting (plan-then-execute) or revises the plan after each observation.'
-tags: [large-language-models, agents, memory]
-aliases: ['agent memory', 'plan-and-execute', 'task decomposition for agents']
+tags: [large-language-models, agents, memory, worked-example]
+aliases: ['agent memory', 'plan-and-execute', 'plan-then-execute', 'task decomposition for agents', 'context management', 'memory stream']
 requires: [tool-use-and-agents]
-related: [retrieval-pipelines-for-language-models, effective-context-length, model-predictive-control]
-references: []
-status: stub
-updated: 2026-10-17
+related: [function-calling-and-structured-outputs, multi-agent-language-model-systems, retrieval-pipelines-for-language-models, effective-context-length, key-value-cache, model-predictive-control, self-refinement-and-self-correction, search-over-reasoning-steps]
+references: [sumers2024coala, packer2023memgpt, park2023generative, wang2023planandsolve, xu2023rewoo, yao2023, shinn2023reflexion, wang2023voyager, yao2023tot, liu2024b, anthropic2025multiagent]
+status: draft
+updated: 2026-12-05
 ---
 
+import { ContextBudget } from './ContextBudget'
+
 <Definition>
-To be written.
+An agent's **memory** is everything it can condition on beyond its weights: the turns in its context window, and
+stores outside the window that it writes to and reads from with tools. **Memory management** decides which turns stay
+in the window, which are compressed into summaries and which are moved to an external store. An agent's **plan** is a
+decomposition of its task into steps. The plan is written before acting (**plan-then-execute**), revised after every
+observation (**interleaved planning**), or improved across attempts by reflecting on failures.
 </Definition>
 
 ## Intuition
 
+The agent loop of <NoteLink to="tool-use-and-agents" /> appends every action and every tool result to the context. A
+search result can run to thousands of tokens, and a coding agent reads whole files. After a few dozen steps the context
+holds more than the model's window, and long before that it holds more than the model uses well, because facts in the
+middle of a long context are recalled less reliably than facts at its ends <Cite id="liu2024b" />. Every call also
+rereads the whole context, so cost grows with the square of the number of steps.
+
+People in the same position keep notes. A working note says what has been done and what remains; a notebook holds facts
+to look up later; experience turns into habits. Agents copy these devices. A summary replaces turns that are no longer
+needed verbatim. An external store holds facts the agent can search. A plan says what the remaining steps are, so the
+agent does not have to reconstruct its intent from a long transcript.
+
+Planning addresses the other failure of long tasks: losing the thread. A model that decides one step at a time can
+repeat a step, forget a requirement stated at the start, or stop early. Writing the plan down makes it part of the
+context, where each later step can check against it.
+
 ## Details
+
+### Kinds of memory
+
+The Cognitive Architectures for Language Agents framework sorts agent memory into four kinds, after the memory systems
+of cognitive science <Cite id="sumers2024coala" />.
+
+- **Working memory** is the current context: the task, the plan, recent turns and retrieved material. It is all the
+  model sees on a call.
+- **Episodic memory** stores what happened: past turns, past attempts at the task and their outcomes.
+- **Semantic memory** stores facts about the world or the user, such as a preference stated three sessions ago.
+- **Procedural memory** stores how to act. The weights and the system prompt are procedural memory, and so is a
+  library of reusable skills written as code.
+
+Only working memory is read directly. The other three are read by retrieval into the context, and written by tools
+that the model calls or by the host after each turn.
+
+### Managing the context window
+
+Let the prompt (task, tool declarations, plan) take $c_0$ tokens and turn $t$ add $u_t$ tokens, its action and its
+observation. Without management the call after step $t$ reads $c_0 + \sum_{s \le t} u_s$ tokens, which must stay below
+the window $B$. Three strategies keep it bounded.
+
+- **Truncation.** Keep the prompt and the most recent turns whose total fits in $B - c_0$; drop the rest. It costs
+  nothing and loses old facts completely.
+- **Summarisation.** When the context reaches the window, a model call compresses the oldest turns into a summary of
+  $\sigma$ tokens that replaces them. The summary is rewritten from the old summary and the newly evicted turns, so it
+  stays at a fixed size. MemGPT inserts a warning when the context reaches about 70% of the window, so the agent can
+  first save what it needs, and at the limit evicts about half of the window into a recursive summary; the evicted
+  turns stay searchable in a database <Cite id="packer2023memgpt" />. A summary keeps the gist and drops details, and
+  a detail that survives one summarisation can be dropped by the next.
+- **External memory.** The agent writes notes to a store, typically one entry per observation or per fact with a text
+  embedding, and each call retrieves the $k$ entries most similar to the current need. The context then holds the
+  prompt, the recent turns and $k$ notes, whatever the length of the task. A fact is available only if retrieval
+  finds it.
+
+The store's ranking need not be similarity alone. Generative Agents score each memory by the sum of three terms, each
+rescaled to $[0, 1]$ over the candidates: **recency**, $0.995^{h}$ for a memory last used $h$ game hours ago;
+**importance**, a rating from 1 to 10 that the model assigns when the memory is written; and **relevance**, the cosine
+similarity between the embeddings of the memory and the query <Cite id="park2023generative" />. Take three memories:
+A, used 10 hours ago, importance 2, similarity 0.82; B, 100 hours ago, importance 8, similarity 0.75; C, 1 hour ago,
+importance 3, similarity 0.30. Their recencies are 0.951, 0.606 and 0.995, which rescale to 0.887, 0 and 1. The
+importances rescale to 0, 1 and 0.167, and the similarities to 1, 0.865 and 0. The scores are 1.887 for A, 1.865 for B
+and 1.167 for C, so A is retrieved first: B's importance almost makes up for its age and its lower similarity.
+
+### Planning
+
+**Interleaved planning** decides each step after the previous observation, as ReAct does <Cite id="yao2023" />. It
+adapts to what the tools return, and it rereads the growing transcript on every call.
+
+**Plan-then-execute** writes the whole plan first. Plan-and-Solve prompting asks the model to devise a plan and then
+carry it out, and it beat zero-shot chain-of-thought prompting on ten reasoning datasets
+<Cite id="wang2023planandsolve" />. ReWOO goes further: a planner writes every tool call in advance, with placeholders
+for results it has not seen; workers run the calls without the model; and a solver reads the plan and all the results
+once. On HotpotQA this used five times fewer tokens than interleaved reasoning and was 4% more accurate
+<Cite id="xu2023rewoo" />. The cost is rigidity: a plan written before the first observation cannot react to it.
+
+**Replanning** combines the two. The agent writes a plan, executes its first step or steps, and rewrites the remaining
+plan after each observation. This is the receding-horizon idea of
+<NoteLink to="model-predictive-control">model predictive control</NoteLink>: plan far, commit to little, observe and
+plan again. Long-running agents keep the current plan in a file or a memory entry so that it survives summarisation.
+
+**Reflection** plans across attempts rather than within one. Reflexion has the agent write a short verbal lesson after
+a failed attempt, stores it in an episodic memory and adds it to the prompt of the next attempt
+<Cite id="shinn2023reflexion" />. **Search** explores several plans: Tree of Thoughts expands and scores alternative
+partial solutions and backtracks from poor ones <Cite id="yao2023tot" />; see
+<NoteLink to="search-over-reasoning-steps" />. **Skill libraries** turn successful plans into procedural memory.
+Voyager, a Minecraft agent, stores each working program as a skill indexed by an embedding of its description and
+retrieves skills for new tasks; it collected 3.3 times as many unique items as earlier agents and reached technology
+milestones up to 15.3 times faster <Cite id="wang2023voyager" />.
 
 ## Worked example
 
+A task takes six steps. The prompt has $c_0 = 600$ tokens, each action 100 tokens, and the six observations 800, 300,
+1,200, 500, 900 and 400 tokens, so the turns are $u = (900, 400, 1300, 600, 1000, 500)$. Each observation carries one
+fact the final answer may need. The window is $B = 4{,}000$ tokens.
+
+1. **No management.** The calls after steps 1 to 4 read 1,500, 1,900, 3,200 and 3,800 tokens. After step 5 the
+   context would be 4,800 tokens, over the window, and the agent fails.
+2. **Truncation.** After step 5 the turns 2 to 5 take $400 + 1300 + 600 + 1000 = 3{,}300$ tokens, which fit in
+   $B - c_0 = 3{,}400$; turn 1 is dropped, and the call reads 3,900 tokens. After step 6 turns 3 to 6 take exactly
+   3,400, so turn 2 is dropped too and the call reads 4,000. The final call has the facts of steps 3 to 6 and none of
+   steps 1 and 2.
+3. **Summarisation** with a 200-token summary that fires at the window and compresses down to half of it. After step 5
+   the context would be 4,800. The oldest turns are evicted until the prompt, the summary and the remaining turns fit
+   in 2,000 tokens: only turn 5 (1,000 tokens) stays, and turns 1 to 4 (3,200 tokens) become the summary. The
+   summarising call reads $600 + 3200 = 3{,}800$ tokens. The next calls read $600 + 200 + 1000 = 1{,}800$ and then
+   2,300 tokens. If a summary keeps each fact with probability 0.7, the final call has the facts of steps 5 and 6 for
+   certain and each of steps 1 to 4 with probability 0.7.
+4. **External memory** with three retrieved notes of 100 tokens and only the latest turn verbatim. The calls read
+   1,500, 1,100, 2,100, 1,500, 1,900 and 1,400 tokens. The fact of step 6 is in the context, and each earlier fact is
+   found with the retrieval recall, say 0.8.
+5. **Totals.** Over the six calls, truncation reads 18,300 tokens, summarisation 18,300 including its summarising
+   call, and external memory 9,500.
+
+Planning changes the bill in a different way. Interleaved, the seven calls (six steps and the answer) read 600, 1,500,
+1,900, 3,200, 3,800, 4,800 and 5,300 tokens, 21,100 in all, and the last two exceed the window. Plan-then-execute calls
+the model twice: the planner reads 600 tokens and writes a 300-token plan, and the solver reads
+$600 + 300 + 4100 = 5{,}000$. That is 5,600 tokens, about a quarter as many, bought by giving up any reaction to the
+observations.
+
+<ContextBudget />
+
+The figure runs the four strategies on the worked example and on a seeded 30-step task. Shrinking the window makes
+truncation forget sooner and summarisation fire earlier, while external memory is unaffected until its own context of
+prompt, notes and latest turn no longer fits.
+
 ## Assumptions
 
+- **Facts are separable.** The example treats each observation as one fact that is either available or not. Real
+  observations hold many facts of different value, and a good summary keeps the valuable ones.
+- **Retrieval is independent of the task's length.** The figure gives every stored fact the same recall. In practice
+  recall falls as the store grows and fills with similar entries, and the query must name what is needed, which the
+  agent may not know.
+- **Summaries lose facts at random.** The retention probability stands in for a summariser that decides what matters.
+  Summaries written with the plan in view lose less of what the plan needs.
+- **Steps are known in advance.** Plan-then-execute pays off when the steps do not depend on intermediate results.
+  When they do, the plan must be rewritten, and the savings shrink toward those of interleaved planning.
+
 ## Pitfalls
+
+- **The window is not the usable context.** Models use the middle of a long context less reliably than its ends
+  <Cite id="liu2024b" />, so a context that fits can still lose facts; see
+  <NoteLink to="effective-context-length" />.
+- **Summaries drift.** Each rewrite of a recursive summary can drop or distort details, and errors compound over
+  rewrites. Keep the evicted turns in a searchable store so that a detail can be recovered.
+- **Memory can be poisoned.** An instruction planted in a tool result and saved to memory is retrieved into later
+  calls, long after the turn that carried it; see <NoteLink to="prompt-injection-and-jailbreaks" />.
+- **Stale plans.** A plan written before the first observation keeps steps that the observations have made pointless.
+  Revisit the plan after observations that contradict it.
+- **Lost plans.** A plan kept only in the transcript is truncated or summarised away like any other turn. Long-running
+  systems save the plan to memory so that it survives when the context is cut; Anthropic's research system saves its
+  lead agent's plan because the context is truncated beyond 200,000 tokens <Cite id="anthropic2025multiagent" />.

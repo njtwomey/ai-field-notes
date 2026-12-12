@@ -1,5 +1,8 @@
-import { useMemo } from 'react'
-import { Curve, Figure, float, formatNumber, int, Plot, Points, Readout, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
 import {
   addScaled,
   cholesky,
@@ -13,8 +16,8 @@ import {
   psplineRow,
   type Matrix,
 } from '../_shared/terms-psplines'
-import { linspace, toFlat } from 'aifn-compute/foundation/tensor'
-import { normal, stream, uniform } from 'aifn-compute/foundation/random'
+import { Generator, keyFromPath } from 'omai-engine/random'
+import { item, linspace, toFlat } from 'omai-engine/tensor'
 
 const N = 60
 const K = 20
@@ -58,42 +61,48 @@ function fitShape(BtB: Matrix, Bty: number[], lambda: number, kind: Kind) {
 const violations = (beta: number[], D: Matrix) => D.filter((row) => dot(row, beta) < -TOL).length
 
 export function ShapeConstrained() {
-  const state = useFigureState({
-    logLambda: float(0, { min: -3, max: 3, step: 0.1, label: 'log₁₀ λ', format: (v) => v.toFixed(1) }),
-    seed: int(5, { ge: 0, label: 'seed' }),
-  })
+  const { values, set } = useParams({ logLambda: 0, seed: 5 })
+  const tk = useTokens()
 
   const data = useMemo(() => {
-    const r = stream(state.seed)
-    const x = Array.from({ length: N }, () => uniform(r))
-    const y = x.map((xi) => truth(xi) + NOISE * normal(r))
+    const r = new Generator(keyFromPath(0, values.seed))
+    const x = Array.from({ length: N }, () => item(r.uniform([])))
+    const y = x.map((xi) => truth(xi) + NOISE * item(r.normal([])))
     const B = x.map((xi) => psplineRow(xi, 0, 1, K))
     return { x, y, BtB: crossprod(B), Bty: crossprodY(B, y) }
-  }, [state.seed])
+  }, [values.seed])
 
-  const lambda = 10 ** state.logLambda
+  const lambda = 10 ** values.logLambda
   const fits = useMemo(
     () => (['none', 'monotone', 'convex'] as const).map((kind) => fitShape(data.BtB, data.Bty, lambda, kind)),
     [data, lambda],
   )
   const Bgrid = useMemo(() => GRID.map((g) => psplineRow(g, 0, 1, K)), [])
   const curve = (beta: number[]) => Bgrid.map((row) => dot(row, beta))
-
-  const series = [
-    { name: 'data', x: data.x, y: data.y, muted: true },
-    { name: 'true f', x: GRID, y: GRID.map(truth), muted: true, dashed: true },
-    { name: 'unconstrained', x: GRID, y: curve(fits[0].beta), slot: 0 },
-    { name: 'monotone increasing', x: GRID, y: curve(fits[1].beta), slot: 1 },
-    { name: 'convex', x: GRID, y: curve(fits[2].beta), slot: 2 },
-  ] as const
   const count = (D: Matrix) => fits.map((f) => violations(f.beta, D)).join(' / ')
 
-  const xAxis = useAxis({ label: 'x', range: [0, 1] })
-  const yAxis = useAxis({ label: 'y', range: [-0.8, 3.2] })
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          points([{ name: 'data', x: data.x, y: data.y, colour: tk.muted }]),
+          lines([
+            { name: 'true f', x: GRID, y: GRID.map(truth), colour: tk.muted, dash: 'dashed', opacity: 0.7 },
+            { name: 'unconstrained', x: GRID, y: curve(fits[0].beta), colour: tk.tab0 },
+            { name: 'monotone increasing', x: GRID, y: curve(fits[1].beta), colour: tk.tab1 },
+            { name: 'convex', x: GRID, y: curve(fits[2].beta), colour: tk.tab2 },
+          ]),
+        ],
+        { figure: fig, x: { label: 'x', limits: [0, 1] }, y: { label: 'y', limits: [-0.8, 3.2] } },
+      ),
+    [data, fits, curve, tk],
+  )
+
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Monotone and convex P-splines"
-      state={state}
       caption={
         <>
           Sixty noisy points from the increasing, convex curve f(x) = 2.5x³ (dashed), fitted with 20 cubic B-splines and
@@ -105,26 +114,28 @@ export function ShapeConstrained() {
           the left edge, because convexity says nothing about the sign of the slope.
         </>
       }
-
-      readouts={
+      controls={
         <>
-          <Readout label="Δβ < 0 (none / mono / convex)" value={count(D1)} />
-          <Readout label="Δ²β < 0 (none / mono / convex)" value={count(D2)} />
-          <Readout label="constrained refits (mono, convex)" value={`${fits[1].iterations}, ${fits[2].iterations}`} />
-          <Readout
-            label="min Δβ, monotone fit"
-            value={formatNumber(Math.min(...D1.map((row) => dot(row, fits[1].beta))))}
+          <NumberField
+            label="log₁₀ λ"
+            value={values.logLambda}
+            onChange={(v) => set({ logLambda: v })}
+            min={-3}
+            max={3}
+            step={0.1}
+            format={(v) => v.toFixed(1)}
           />
+          <NumberField label="seed" value={values.seed} onChange={(v) => set({ seed: v })} min={0} integer />
         </>
       }
+      readouts={[
+        { label: 'Δβ < 0 (none / mono / convex)', value: count(D1) },
+        { label: 'Δ²β < 0 (none / mono / convex)', value: count(D2) },
+        { label: 'constrained refits (mono, convex)', value: `${fits[1].iterations}, ${fits[2].iterations}` },
+        { label: 'min Δβ, monotone fit', value: formatNumber(Math.min(...D1.map((row) => dot(row, fits[1].beta)))) },
+      ]}
     >
-      <Plot x={xAxis} y={yAxis} height={340}>
-        <Points {...series[0]} />
-        <Curve {...series[1]} />
-        <Curve {...series[2]} />
-        <Curve {...series[3]} />
-        <Curve {...series[4]} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={720 / 340} narrowAspect={1.3} build={build} />
+    </FigureFrame>
   )
 }

@@ -1,28 +1,217 @@
 ---
 title: 'Gradient clipping'
 kind: technique
-summary: 'Gradient clipping rescales the gradient $\gvec$ to norm $c$ when $\norm{\gvec}>c$ (norm clipping) or caps each entry (value clipping). It bounds the step on cliffs of the loss surface and stabilises recurrent networks and transformer training.'
+summary: 'Gradient clipping rescales the gradient $\gvec$ to norm $c$ when $\norm{\gvec}>c$ (norm clipping) or caps each entry at $\pm c$ (value clipping). It bounds every step at $\eta c$, so a cliff in the loss surface cannot throw the parameters far; recurrent networks and transformers are trained with it.'
 tags: [training, optimisation, gradients, worked-example]
-aliases: ['gradient norm clipping', 'clip by global norm', 'value clipping', 'adaptive gradient clipping']
+aliases: ['gradient norm clipping', 'clip by global norm', 'value clipping', 'adaptive gradient clipping', 'AGC']
 requires: [vanishing-and-exploding-gradients]
-related: [backpropagation-through-time, differentially-private-stochastic-gradient-descent, adam]
-references: []
-status: stub
-updated: 2026-10-17
+related:
+  [
+    backpropagation-through-time,
+    training-stability-at-scale,
+    transformer-optimisers-and-learning-rate-schedules,
+    differentially-private-stochastic-gradient-descent,
+    adam,
+    learning-rate-schedules,
+    trust-region-methods,
+  ]
+references: [pascanu2013, zhang2020clipping, brock2021nfnet, brown2020, touvron2023, chowdhery2022, abadi2016dp, goodfellow2016]
+status: draft
+updated: 2026-12-05
 ---
 
+import { CliffClipping } from './CliffClipping'
+
 <Definition>
-To be written.
+**Gradient clipping** changes the gradient $\gvec \in \reals^p$ of the loss with respect to all $p$ parameters before
+the optimiser uses it. **Norm clipping** rescales the whole gradient when its Euclidean norm exceeds a threshold
+$c > 0$:
+
+$$
+\tilde\gvec = \gvec \cdot \min\paren{1, \frac{c}{\norm{\gvec}}}.
+$$
+
+**Value clipping** caps every entry separately, $\tilde g_i = \max(-c, \min(c, g_i))$. Norm clipping keeps the direction
+of $\gvec$ and bounds its length by $c$; value clipping bounds each entry by $c$ and can change the direction
+<Cite id="pascanu2013" />.
 </Definition>
 
 ## Problem
 
+A gradient step $\thetavec \leftarrow \thetavec - \eta\gvec$ with step size $\eta$ moves the parameters a distance
+$\eta\norm{\gvec}$. The step trusts the linear approximation of the loss over that distance. Where the loss is smooth
+and the gradient modest, the trust is justified. Where the loss rises or falls steeply over a short distance, the
+gradient is huge, the linear approximation holds only over a tiny distance, and the step is enormous.
+
+Such regions are common in deep and <NoteLink to="recurrent-networks">recurrent networks</NoteLink>. The gradient of an
+unrolled <NoteLink to="backpropagation-through-time">recurrent network</NoteLink> contains products of many Jacobians,
+and <NoteLink to="vanishing-and-exploding-gradients" /> shows that such products grow geometrically when their factors
+exceed 1. Pascanu et al. described the resulting loss surface as having **cliffs**: walls along which the loss changes
+by a large amount over a short distance, with a gradient that points across the wall <Cite id="pascanu2013" />. A
+gradient step that lands on the face of a cliff is thrown far across the parameter space and can undo many steps of
+progress. Large transformers show the same failure as sudden loss spikes (see
+<NoteLink to="training-stability-at-scale" />).
+
+The direction of the gradient on a cliff is still useful: it points down the wall. Only its length misleads. Clipping
+keeps the direction and discards the length.
+
 ## Mechanism
+
+### Norm clipping
+
+With threshold $c$, the clipped step is
+
+$$
+\thetavec \leftarrow \thetavec - \eta\,\min\paren{1, \frac{c}{\norm{\gvec}}}\,\gvec .
+$$
+
+Two regimes follow. When $\norm{\gvec} \le c$ the step is ordinary gradient descent. When $\norm{\gvec} > c$ the step is
+$\eta c\,\gvec/\norm{\gvec}$, of length exactly $\eta c$: normalised gradient descent with step $\eta c$. Every step is
+therefore at most $\eta c$ long. The direction is unchanged, so the clipped step is still a descent direction for the
+minibatch whose gradient it is: $-\gvec\transpose\tilde\gvec = -\min(1, c/\norm{\gvec})\norm{\gvec}^2 < 0$.
+
+Clipping is equivalent to a step size that adapts to the gradient. The effective step size is
+$\eta_{\mathrm{eff}} = \eta\min(1, c/\norm{\gvec})$, which falls as $1/\norm{\gvec}$ once the gradient exceeds $c$. This
+is the right shape when the curvature of the loss grows with the size of its gradient. Zhang et al. measured this in
+<Gloss name="lstm" /> language models and formalised it as $(L_0, L_1)$-smoothness: the norm of the
+<NoteLink to="hessian">Hessian</NoteLink> is at most $L_0 + L_1\norm{\nabla L}$ for constants $L_0, L_1 \ge 0$
+<Cite id="zhang2020clipping" />. <NoteLink to="gradient-descent">Gradient descent</NoteLink> with a fixed step is stable
+only for $\eta$ below about the inverse of the largest curvature it meets, $1/(L_0 + L_1 G)$ with $G$ the largest
+gradient norm on its path. Under the same condition clipped gradient descent can take steps of size about $1/L_0$ where
+the gradient is small and about $1/(L_1\norm{\gvec})$ where it is large. Zhang et al. proved that it converges faster
+than any fixed-step gradient descent on this class of functions <Cite id="zhang2020clipping" />.
+
+### Value clipping
+
+Value clipping, $\tilde g_i = \max(-c, \min(c, g_i))$, bounds every entry and so bounds the step at $\eta c\sqrt p$. It
+keeps the sign of every entry, so $\gvec\transpose\tilde\gvec = \sum_i g_i \tilde g_i > 0$ and the step still descends.
+It changes the direction whenever some entries are clipped and others are not, tilting the step towards the small
+entries. Mikolov used it for <NoteLink to="neural-language-model">recurrent language models</NoteLink> before norm
+clipping became standard <Cite id="pascanu2013" />.
+
+### Scope of the norm
+
+The norm can be taken over different groups of parameters.
+
+- **Global norm.** One norm over every parameter of the model, $\norm{\gvec}^2 = \sum_\ell \norm{\gvec_\ell}^2$ over the
+  layers $\ell$. One large layer gradient shrinks every layer's update by the same factor. This is the default in deep
+  learning libraries and in <Gloss name="language-model">language-model</Gloss> training.
+- **Per tensor.** Each weight matrix or vector is clipped by its own norm. One layer's spike leaves the other layers'
+  updates alone.
+- **Adaptive gradient clipping** (AGC). Each unit of each layer is clipped relative to the size of the weights it
+  updates.
+
+Brock et al. define adaptive clipping on the $i$-th row $\Gmat^\ell_i$ of the gradient of the weight matrix $\Wmat^\ell$
+of layer $\ell$, the gradient of unit $i$ <Cite id="brock2021nfnet" />:
+
+$$
+\Gmat^\ell_i \leftarrow \lambda\,\frac{\norm{\Wmat^\ell_i}^\star}{\norm{\Gmat^\ell_i}}\,\Gmat^\ell_i
+\quad \text{if} \quad \frac{\norm{\Gmat^\ell_i}}{\norm{\Wmat^\ell_i}^\star} > \lambda,
+$$
+
+with $\norm{\Wmat^\ell_i}^\star = \max(\norm{\Wmat^\ell_i}, 10^{-3})$ so that zero-initialised weights can still move.
+The ratio $\norm{\Gmat}/\norm{\Wmat}$ measures how much one step would change the weights in relative terms, so one
+threshold $\lambda$ serves layers of any scale. Brock et al. used $\lambda = 0.01$ at batch size 4096 to train
+<Gloss name="resnet" plural /> without <NoteLink to="batch-normalisation">batch normalisation</NoteLink>, and left the
+final linear layer unclipped <Cite id="brock2021nfnet" />.
+
+### With adaptive optimisers
+
+<NoteLink to="adam">Adam</NoteLink> divides each coordinate by a running root mean square of its gradient, so a gradient
+spike cannot make Adam's step arbitrarily long. A spike still harms Adam through its second-moment estimate. Take one
+coordinate whose gradient has been 1 for a long time, so the moving averages are $m = v = 1$ and the step is $\eta$.
+Suppose one gradient of 1000 arrives, with $\beta_1 = 0.9$ and $\beta_2 = 0.999$.
+
+1. **The spike step.** $m = 0.9 + 100 = 100.9$ and $v = 0.999 + 1000 = 1001$, so the step is $100.9/\sqrt{1001} = 3.19$
+   times its usual size.
+2. **The aftermath.** Gradients return to 1. The first moment forgets the spike within tens of steps, but $v$ decays by
+   a factor 0.999 per step. After 100 steps $v = 906$ and the step is 0.033 of its usual size; after 2000 steps it is
+   0.086. The coordinate moves at half its usual speed only after about 6000 steps.
+3. **With clipping.** If the spike is clipped to 10 first, $v = 1.099$, the spike step is 1.81 and after 100 steps the
+   step is back to 0.96 of its usual size.
+
+Clipping before Adam therefore protects the moment estimates from one bad batch. Language-model recipes clip the global
+norm at $c = 1$ before <Gloss name="adamw" />; <Gloss name="gpt-3" /> and Llama 2 both did <Cite id="brown2020" />
+<Cite id="touvron2023" />.
 
 ## Worked example
 
+**Norm and value clipping of one gradient.** Take $\gvec = (3, 4)$ and $c = 1$.
+
+1. The norm is $\norm{\gvec} = \sqrt{9 + 16} = 5 > 1$, so norm clipping scales by $c/\norm{\gvec} = 0.2$ and gives
+   $\tilde\gvec = (0.6, 0.8)$. Its norm is 1 and its direction, $53.1°$ from the first axis, is unchanged.
+2. Value clipping caps both entries at 1 and gives $\tilde\gvec = (1, 1)$. Its norm is $\sqrt 2 = 1.41$ and its
+   direction is $45°$: the step has turned by $8.1°$ towards the smaller entry.
+
+**Global against per-tensor clipping.** Let a network have two weight tensors with gradients $\gvec_1 = (3, 4)$ and
+$\gvec_2 = (0, 0.12)$, and $c = 1$.
+
+1. The global norm is $\sqrt{25 + 0.0144} = 5.0014$, so both gradients are multiplied by $1/5.0014 = 0.19994$. The
+   second becomes $(0, 0.024)$: a layer with a small, healthy gradient takes a step five times shorter because the other
+   layer spiked.
+2. Clipping per tensor scales $\gvec_1$ by 0.2 and leaves $\gvec_2$ unchanged, because $\norm{\gvec_2} = 0.12 < 1$.
+
+**Adaptive clipping.** Let one row of a weight matrix have norm $\norm{\Wmat_i} = 2$ and its gradient norm
+$\norm{\Gmat_i} = 0.1$, with $\lambda = 0.01$. The ratio is $0.1/2 = 0.05 > 0.01$, so the gradient row is scaled by
+$\lambda\norm{\Wmat_i}/\norm{\Gmat_i} = 0.01 \times 2/0.1 = 0.2$, to norm 0.02. A step of size $\eta = 1$ would then
+change the row by at most 1% of its norm.
+
+**Descent over a cliff.** The figure runs gradient descent on a two-parameter loss: a wide well with its minimum at
+$(3, 0)$, and a smooth cliff of height 2 along the line $\theta_1 + 0.6\theta_2 = 0$, whose face has a gradient about
+ten times the well's largest slope. Both runs start at $(-2, 0)$ on the plateau with $\eta = 1$.
+
+<CliffClipping />
+
+1. **Approach.** For eleven steps the gradient norm grows slowly from 0.14 to 0.29 and both runs are identical: no
+   gradient exceeds $c = 1$.
+2. **The cliff.** At step 12 the iterate is on the cliff face and the gradient norm is 11.6. Without clipping the step
+   is 11.6 long and throws the parameters to $(10.0, 5.9)$, on the flat part of the surface far from the well. The
+   gradient there is below $10^{-4}$, and the loss stays at 1.00 for the remaining steps.
+3. **Clipped.** With norm clipping at $c = 1$ the same step is cut to length 1. The run descends the cliff, enters the
+   well and reaches the minimum, with final loss below $10^{-4}$. Only that one step was clipped.
+4. **Value clipping.** With $c = 0.7$ on each entry, the cliff step becomes $(0.7, 0.7)$ instead of a vector along the
+   cliff's normal, $30°$ from the first axis. It is 0.99 long and turned by $15°$, and the run still reaches the
+   minimum.
+
+Moving the start shows that the failure depends on where an iterate happens to land: a path that steps over the face
+without touching it is unharmed. That is why loss spikes in practice look random.
+
 ## Cost
+
+Norm clipping costs one pass over the gradient to compute $\norm{\gvec}$, $p$ multiply-adds, and one scaling: negligible
+next to the backward pass. In data-parallel training the gradient is already averaged across devices before the
+optimiser step. When the parameters are sharded across devices, the global norm needs one more reduction of a single
+number per device. Adaptive clipping needs a norm per row of every weight matrix, and of the weights as well as the
+gradients.
 
 ## Trade-offs
 
+- **The threshold.** Pascanu et al. suggest setting $c$ from the average gradient norm observed over many updates and
+  found training insensitive to it over a wide range <Cite id="pascanu2013" />. Language models use $c = 1$ for the
+  global norm. A threshold well above the typical norm clips only spikes; one below it clips nearly every step.
+- **Norm or value.** Norm clipping keeps the direction and is the default. Value clipping is cheaper to reason about per
+  parameter but distorts directions in high dimension, where some entries are clipped and most are not.
+- **Global or local.** A global norm keeps the relative sizes of all layers' updates. Per-tensor and adaptive clipping
+  stop one layer's spike from slowing the others, at the price of changing the direction of the full update.
+- **A symptom, not a cause.** Clipping limits the damage of a step but does not remove what produced the large gradient.
+  <Gloss name="palm" />'s 540-billion-parameter model spiked about 20 times during training despite clipping
+  <Cite id="chowdhery2022" />; the remedies there act on the architecture and the data.
+- **Bias.** A clipped gradient is no longer an unbiased estimate of the full gradient when clipping is frequent.
+  <NoteLink to="differentially-private-stochastic-gradient-descent">Differentially private SGD</NoteLink> clips every
+  example's gradient separately to bound its influence, and accepts this bias for privacy <Cite id="abadi2016dp" />.
+
 ## Pitfalls
+
+- **Clipping every step.** If $\norm{\gvec} > c$ at nearly every step, the optimiser is normalised gradient descent and
+  $\eta c$ has replaced $\eta$ as the step size. Log the fraction of clipped steps and the gradient norm; a fraction
+  near 1 means $c$ is too small or the step size too large.
+- **Clipping scaled gradients.** <NoteLink to="mixed-precision-training">Mixed-precision training</NoteLink> multiplies
+  the loss by a large factor so that small gradients do not underflow. The gradients must be divided by that factor
+  before clipping, or the threshold applies to the scaled norm.
+- **Clipping before accumulation.** When gradients are accumulated over several micro-batches before one update, the
+  norm must be taken of the accumulated gradient. Clipping each micro-batch separately is a different rule.
+- **Expecting a cure for vanishing gradients.** Clipping only shortens long steps. A gradient that has vanished stays
+  vanished; see <NoteLink to="vanishing-and-exploding-gradients" />.
+- **Hiding instability.** A run whose clipped fraction rises over training is drifting towards a sharp region. Clipping
+  keeps it alive but the loss stops improving; lowering the learning rate or fixing the cause works better than lowering
+  $c$.

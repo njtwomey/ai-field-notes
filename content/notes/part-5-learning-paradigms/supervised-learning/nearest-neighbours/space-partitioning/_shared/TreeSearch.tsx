@@ -4,36 +4,33 @@
  * pairs the space with the tree itself, drawn as dots coloured by what the step does to each node, and explains the
  * step's decision below the space: the spreads that chose a k-d split, the leaf-size rule, the path from the root and,
  * when searching, the bound against the k-th best distance. Hovering a node outlines its region. The trees, the query
- * and its visit trace are aifn's (`aifn/numerics/neighbours`); this file only draws them. Shared by the notes of the
- * space-partitioning category.
+ * and its visit trace come from ./space-trees.ts (omai-engine's k-d and ball trees; the vantage-point tree and the
+ * visit-by-visit search composed there, engine gap LT-6); this file only draws them, with omai-render. Shared by the
+ * notes of the space-partitioning category.
  */
-import { useMemo, useState, type ReactNode } from 'react'
-import { stream, type Stream } from 'aifn-compute/foundation/random'
-import { fromData, toRows, type Tensor } from 'aifn-compute/foundation/tensor'
-import { treeFromParents } from 'aifn-compute/graph'
-import { ballTree, kdTree, treeQuery, vpTree, type SpaceTree } from 'aifn-compute/numerics/neighbours'
-import { anisotropicBlobs, blobs, circles, moons, spirals, swissRoll2d, xor } from 'aifn-methods/data/synthetic'
+import { useCallback, useMemo, useState, type ReactNode } from 'react'
+import { cartesian, lines, points, polygons, type Layer, type Polygon } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { tidyTree } from 'omai-render/layout'
 import {
-  choice,
-  ControlRow,
-  Curve,
-  Figure,
-  Handle,
-  int,
+  ControlPanel,
+  DraggablePoints,
+  FigureFrame,
+  NearestHover,
+  NumberField,
   Player,
-  Plot,
-  Points,
-  Readout,
-  row,
-  Segments,
-  Shapes,
-  TreeView,
-  useAxis,
-  useFigureState,
-  type ElementState,
-  type Tone,
-  type Vec2,
-} from 'aifn-render'
+  ResponsiveChart,
+  Select,
+  useParams,
+  usePlayback,
+  useTokens,
+} from 'omai-render/react'
+import type { Tokens } from 'omai-render/theme'
+import { generate } from 'omai-engine/data'
+import { blobs, circles, moons, spirals, swissRoll } from 'omai-engine/datasets'
+import { Generator, keyFromPath, type Key } from 'omai-engine/random'
+import { toArray } from 'omai-engine/tensor'
+import { buildSpaceTree, treeQuery, type SpaceTree, type SpaceTreeKind } from './space-trees'
 
 export type TreeKind = 'kd' | 'ball' | 'vp'
 
@@ -48,30 +45,65 @@ const KINDS = [
   { value: 'ball' as const, label: 'ball tree' },
   { value: 'vp' as const, label: 'vantage-point tree' },
 ]
-const BUILD = { kd: kdTree, ball: ballTree, vp: vpTree }
+const TREE_KIND: Record<TreeKind, SpaceTreeKind> = { kd: 'kd-tree', ball: 'ball-tree', vp: 'vp-tree' }
 const SUB = ['₁', '₂']
 
-type Generator = (s: Stream, n: number) => { x: unknown }
-const DATASETS: { value: string; label: string; make: Generator }[] = [
-  { value: 'blobs', label: 'clusters', make: (s, n) => blobs(s, { n, centers: 5, dim: 2, box: [-8, 8] }) },
-  { value: 'stretched', label: 'stretched clusters', make: (s, n) => anisotropicBlobs(s, { n }) },
-  { value: 'uniform', label: 'uniform square', make: (s, n) => xor(s, { n, kind: 'uniform' } as never) },
-  { value: 'moons', label: 'two moons', make: (s, n) => moons(s, { n } as never) },
-  { value: 'circles', label: 'nested circles', make: (s, n) => circles(s, { n } as never) },
-  { value: 'spirals', label: 'spirals', make: (s, n) => spirals(s, { n } as never) },
-  { value: 'roll', label: 'swiss roll', make: (s, n) => swissRoll2d(s, { n } as never) },
+/** Rows of a 2-D data set from a key. */
+type MakeRows = (key: Key, n: number) => number[][]
+const rowsOf = (x: Parameters<typeof toArray>[0]) => toArray(x) as number[][]
+// The stretch of the "stretched clusters": three blobs mapped by (u, v) ↦ (0.6u − 0.4v, −0.6u + 0.8v).
+const STRETCH = [
+  [0.6, -0.6],
+  [-0.4, 0.8],
+]
+const DATASETS: { value: string; label: string; make: MakeRows }[] = [
+  {
+    value: 'blobs',
+    label: 'clusters',
+    make: (key, n) => rowsOf(generate(blobs, { knobs: { n, centers: 5, boxSize: 8 }, key }).data.x),
+  },
+  {
+    value: 'stretched',
+    label: 'stretched clusters',
+    make: (key, n) =>
+      rowsOf(generate(blobs, { knobs: { n, centers: 3 }, key }).data.x).map(([u, v]) => [
+        u * STRETCH[0][0] + v * STRETCH[1][0],
+        u * STRETCH[0][1] + v * STRETCH[1][1],
+      ]),
+  },
+  {
+    value: 'uniform',
+    label: 'uniform square',
+    make: (key, n) => {
+      const u = new Generator(key).uniform([n, 2], -1, 1).data
+      return Array.from({ length: n }, (_, i) => [u[2 * i], u[2 * i + 1]])
+    },
+  },
+  { value: 'moons', label: 'two moons', make: (key, n) => rowsOf(generate(moons, { knobs: { n }, key }).data.x) },
+  {
+    value: 'circles',
+    label: 'nested circles',
+    make: (key, n) => rowsOf(generate(circles, { knobs: { n, factor: 0.5 }, key }).data.x),
+  },
+  { value: 'spirals', label: 'spirals', make: (key, n) => rowsOf(generate(spirals, { knobs: { n }, key }).data.x) },
+  {
+    value: 'roll',
+    label: 'swiss roll',
+    // The roll seen end on, (t cos t, t sin t); noise 0.4 there is the old cross-section's 0.08 at its scale of 1/5.
+    make: (key, n) => rowsOf(generate(swissRoll, { knobs: { n, noise: 0.4, dimension: 2 }, key }).data.x),
+  },
 ]
 
 /** The chosen data set, centred and scaled into the square [−10, 10]² (aspect kept), so every set fills the plot. */
 function usePoints(dataset: string, n: number) {
   return useMemo(() => {
     const gen = DATASETS.find((d) => d.value === dataset) ?? DATASETS[0]
-    const raw = toRows(gen.make(stream(`notes/space-partitioning/${dataset}`), n).x as Tensor) as number[][]
+    const raw = gen.make(keyFromPath(0, `notes/space-partitioning/${dataset}`), n)
     const mid = [0, 1].map((c) => (Math.min(...raw.map((r) => r[c])) + Math.max(...raw.map((r) => r[c]))) / 2)
     const half = Math.max(...raw.flatMap((r) => [Math.abs(r[0] - mid[0]), Math.abs(r[1] - mid[1])])) || 1
     const rows = raw.map((r) => [((r[0] - mid[0]) / half) * 10, ((r[1] - mid[1]) / half) * 10])
     return {
-      x: fromData(Float64Array.from(rows.flat()), [rows.length, 2]),
+      rows,
       xs: rows.map((r) => r[0]),
       ys: rows.map((r) => r[1]),
     }
@@ -102,12 +134,19 @@ const joined = (parts: Poly[]): Poly => ({
   y: parts.flatMap((p) => [...p.y, NaN]),
 })
 
-/** A filled region (the first closed outline of a polyline). */
-const fill = (p: Poly, tone: number | 'ink', opacity: number) => {
+/** A filled region (the first closed outline of a polyline), as a polygon without edges. */
+const fill = (p: Poly, colour: string, opacity: number): Polygon => {
   const end = p.x.findIndex((v) => Number.isNaN(v))
   const k = end < 0 ? p.x.length : end
-  return { contours: [p.x.slice(0, k).map((x, i) => [x, p.y[i]] as const)], tone, opacity }
+  return { points: p.x.slice(0, k).map((x, i): [number, number] => [x, p.y[i]]), colour, opacity, edges: false }
 }
+
+type Segment = { from: readonly [number, number]; to: readonly [number, number] }
+/** Line segments as one NaN-broken polyline. */
+const segmentLine = (segments: readonly Segment[]): Poly => ({
+  x: segments.flatMap((s) => [s.from[0], s.to[0], NaN]),
+  y: segments.flatMap((s) => [s.from[1], s.to[1], NaN]),
+})
 
 /**
  * The region each k-d node owns: the plot's square cut by the splits on the path from the root (the cells tile the
@@ -150,8 +189,7 @@ function splitOrder(tree: SpaceTree): number[] {
 }
 
 /** The point indices of a node. */
-const pointsOf = (tree: SpaceTree, id: number) =>
-  Array.from(tree.order.subarray(tree.nodes[id].start, tree.nodes[id].end))
+const pointsOf = (tree: SpaceTree, id: number) => tree.nodes[id].points
 
 /** The range of each coordinate over a node's points. */
 const spreadOf = (tree: SpaceTree, id: number) =>
@@ -177,7 +215,7 @@ const regionOf = (tree: SpaceTree, cells: Cell[], id: number) =>
 /** One line about a node, for the hover readout. */
 function describe(tree: SpaceTree, id: number): string {
   const nd = tree.nodes[id]
-  const n = nd.end - nd.start
+  const n = nd.points.length
   if (nd.left < 0) return `leaf, ${n} points`
   if (tree.kind === 'kd-tree') return `split x${SUB[nd.dim]} at ${f3(nd.split)}, ${n} points`
   if (tree.kind === 'ball-tree') return `ball of radius ${f3(nd.radius!)}, ${n} points`
@@ -193,8 +231,117 @@ function edgeTest(tree: SpaceTree, parent: number, child: number): string {
   return `${left ? 'inside' : 'outside'} μ = ${f3(nd.split)} of point ${nd.vantage}`
 }
 
-/** The tree as an `aifn/graph` tree (children in creation order: left, then right) and each node's parent. */
-function useGraph(tree: SpaceTree) {
+/** How a step treats a node of the tree: its colour (palette slot 0 or 1, ink or neutral) and whether it is current. */
+type Tone = 0 | 1 | 'ink' | 'neutral'
+type NodeState = 'active' | 'done' | 'idle'
+
+/** The tree drawn as dots on a tidy layout: parents over children, coloured by tone, with the highlighted path in ink. */
+function TreeChart({
+  parents,
+  tone,
+  state,
+  ringed,
+  highlight,
+  onHover,
+  label,
+}: {
+  parents: (number | null)[]
+  tone: Tone[]
+  state: NodeState[]
+  /** Nodes drawn as rings (pruned nodes), by id. */
+  ringed?: Set<number>
+  highlight: number[]
+  onHover: (id: number | null) => void
+  label: string
+}) {
+  const t = useTokens()
+  const xy = useMemo(() => {
+    const nodes = parents.map((_, id) => ({ id: String(id), width: 8, height: 8 }))
+    const edges = parents.flatMap((p, id) => (p === null ? [] : [{ from: String(p), to: String(id) }]))
+    const l = tidyTree({ nodes, edges }, { levelSep: 30, siblingSep: 4, margin: 4 })
+    return parents.map((_, id): [number, number] => {
+      const b = l.nodes[String(id)]
+      return b ? [b.x, -b.y] : [Number.NaN, Number.NaN]
+    })
+  }, [parents])
+
+  const build = useCallback(
+    (fig: Figure) => {
+      const colour = (k: Tone) => (k === 0 ? t.tab0 : k === 1 ? t.tab1 : k === 'ink' ? t.fg : t.muted)
+      const onPath = new Set(highlight)
+      const edge = (hot: boolean) =>
+        parents.flatMap((p, id) =>
+          (p !== null && onPath.has(p) && onPath.has(id)) === hot && p !== null ? [{ from: xy[p], to: xy[id] }] : [],
+        )
+      const faint = segmentLine(edge(false))
+      const hot = segmentLine(edge(true))
+      const layers: Layer[] = [
+        lines([
+          { x: faint.x, y: faint.y, colour: t.muted, width: 1, opacity: 0.6 },
+          ...(hot.x.length ? [{ x: hot.x, y: hot.y, colour: t.fg, width: 2 }] : []),
+        ]),
+      ]
+      // The node of this step gets an ink disc beneath its dot, which reads as a ring.
+      const active = state.flatMap((s, id) => (s === 'active' ? [id] : []))
+      if (active.length)
+        layers.push(
+          points([{ x: active.map((i) => xy[i][0]), y: active.map((i) => xy[i][1]), colour: t.fg, size: 15 }]),
+        )
+      const sets = (['neutral', 'ink', 0, 1] as Tone[]).flatMap((k) =>
+        (['idle', 'done', 'active'] as NodeState[]).flatMap((s) => {
+          const ids = tone.flatMap((v, id) => (v === k && state[id] === s && Number.isFinite(xy[id][0]) ? [id] : []))
+          return ids.length
+            ? [
+                {
+                  x: ids.map((i) => xy[i][0]),
+                  y: ids.map((i) => xy[i][1]),
+                  colour: colour(k),
+                  size: 8,
+                  opacity: s === 'idle' ? 0.25 : 1,
+                },
+              ]
+            : []
+        }),
+      )
+      if (sets.length) layers.push(points(sets))
+      // Pruned nodes as rings: a page-coloured centre over the dot.
+      const rings = ringed ? [...ringed] : []
+      if (rings.length)
+        layers.push(
+          points([
+            { x: rings.map((i) => xy[i][0]), y: rings.map((i) => xy[i][1]), colour: t.bg, size: 4, outline: false },
+          ]),
+        )
+      const xs = xy.map((p) => p[0]).filter(Number.isFinite)
+      const ys = xy.map((p) => p[1]).filter(Number.isFinite)
+      const pad = (lo: number, hi: number): [number, number] => {
+        const m = Math.max(hi - lo, 1) * 0.04 + 6
+        return [lo - m, hi + m]
+      }
+      return cartesian(layers, {
+        figure: fig,
+        legend: false,
+        tooltip: false,
+        x: { show: false, splitLine: false, limits: pad(Math.min(...xs), Math.max(...xs)) },
+        y: { show: false, splitLine: false, limits: pad(Math.min(...ys), Math.max(...ys)) },
+      })
+    },
+    [parents, xy, tone, state, ringed, highlight, t],
+  )
+
+  return (
+    <div role="img" aria-label={label}>
+      <ResponsiveChart
+        aspect={1.1}
+        build={build}
+        overlay={<NearestHover points={xy} onHover={(i) => onHover(i < 0 ? null : i)} />}
+      />
+    </div>
+  )
+}
+
+/** Each node's parent (children in creation order: left, then right). */
+function useParents(tree: SpaceTree) {
   return useMemo(() => {
     const parents: (number | null)[] = tree.nodes.map(() => null)
     tree.nodes.forEach((nd, id) => {
@@ -203,7 +350,7 @@ function useGraph(tree: SpaceTree) {
         parents[nd.right] = id
       }
     })
-    return { graph: treeFromParents(parents), parents }
+    return parents
   }, [tree])
 }
 
@@ -227,36 +374,61 @@ function PathLine({ tree, parents, id }: { tree: SpaceTree; parents: (number | n
   )
 }
 
-const schema = (index: TreeKind) => ({
-  tree: row('1 · data and tree', {
-    dataset: choice(
-      DATASETS.map(({ value, label }) => ({ value, label })),
-      'blobs',
-      { label: 'data' },
-    ),
-    n: int(240, { ge: 20, le: 3000, suggestions: [120, 240, 1000], label: 'points' }),
-    kind: choice(KINDS, index, { label: 'index' }),
-    leafSize: int(6, { ge: 1, le: 100, suggestions: [2, 6, 16, 40], label: 'leaf size' }),
-  }),
-})
+const DATA_OPTIONS = DATASETS.map(({ value, label }) => ({ value, label }))
+
+/** The data and tree knobs both figures share, with the tree the note opens with. */
+const treeDefaults = (index: TreeKind) => ({ dataset: 'blobs' as string, n: 240, kind: index as TreeKind, leafSize: 6 })
+type TreeParams = ReturnType<typeof treeDefaults>
+
+/** The "1 · data and tree" group of controls. */
+function TreeControls({ values, set }: { values: TreeParams; set: (patch: Partial<TreeParams>) => void }) {
+  return (
+    <ControlPanel title="1 · data and tree" columns={4}>
+      <Select label="data" value={values.dataset} options={DATA_OPTIONS} onChange={(v) => set({ dataset: v })} />
+      <NumberField
+        label="points"
+        value={values.n}
+        onChange={(v) => set({ n: v })}
+        min={20}
+        max={3000}
+        step={1}
+        integer
+        ladder={[120, 240, 1000]}
+      />
+      <Select label="index" value={values.kind} options={KINDS} onChange={(v) => set({ kind: v })} />
+      <NumberField
+        label="leaf size"
+        value={values.leafSize}
+        onChange={(v) => set({ leafSize: v })}
+        min={1}
+        max={100}
+        step={1}
+        integer
+        ladder={[2, 6, 16, 40]}
+      />
+    </ControlPanel>
+  )
+}
 
 function useTree(dataset: string, kind: TreeKind, leafSize: number, n: number) {
   const pts = usePoints(dataset, n)
-  const tree = useMemo(() => BUILD[kind](pts.x, { leafSize }), [pts, kind, leafSize])
+  const tree = useMemo(() => buildSpaceTree(TREE_KIND[kind], pts.rows, leafSize), [pts, kind, leafSize])
   const cells = useMemo(() => (tree.kind === 'kd-tree' ? kdCells(tree) : []), [tree])
   return { pts, tree, cells }
 }
 
 /** The hovered node's region over the plot: a light fill and a bold outline. */
-function HoverRegion({ region }: { region: Poly | null }) {
-  if (!region) return null
-  return (
-    <>
-      <Shapes name="hovered node" shapes={[fill(region, 'ink', 0.06)]} />
-      <Curve name="hovered node" x={region.x} y={region.y} emphasis width={2.5} silent />
-    </>
-  )
-}
+const hoverLayers = (region: Poly | null, t: Tokens): Layer[] =>
+  region ? [polygons([fill(region, t.fg, 0.06)]), lines([{ x: region.x, y: region.y, colour: t.fg, width: 2.5 }])] : []
+
+/** The plotting options of the space: the square [−12, 12]², equal units, no legend. */
+const spaceOptions = (fig: Figure) => ({
+  figure: fig,
+  aspect: 'equal' as const,
+  legend: false,
+  x: { label: 'x₁', limits: RANGE },
+  y: { label: 'x₂', limits: RANGE },
+})
 
 /**
  * The space and the tree: side by side when the figure is wide enough (a container query, so it follows the figure's
@@ -268,12 +440,12 @@ function SpaceAndTree({ space, footer, tree }: { space: ReactNode; footer: React
       <div className="grid grid-cols-1 gap-4 @3xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
         <div className="flex min-w-0 flex-col gap-2">
           <div className="text-xs font-medium text-muted-foreground">space</div>
-          <div className="aspect-square w-full">{space}</div>
+          <div className="w-full">{space}</div>
           <div className="text-xs">{footer}</div>
         </div>
         <div className="flex min-w-0 flex-col gap-2">
           <div className="text-xs font-medium text-muted-foreground">tree</div>
-          <div className="h-72 @3xl:h-auto @3xl:min-h-0 @3xl:flex-1">{tree}</div>
+          <div>{tree}</div>
         </div>
       </div>
     </div>
@@ -306,8 +478,8 @@ function BuildDecision({
       </Footer>
     )
   const nd = tree.nodes[id]
-  const n = nd.end - nd.start
-  const nl = tree.nodes[nd.left].end - tree.nodes[nd.left].start
+  const n = nd.points.length
+  const nl = tree.nodes[nd.left].points.length
   const nr = n - nl
   const leafNote = (m: number) => (m <= leafSize ? 'a leaf' : 'split again later')
   let why: ReactNode
@@ -350,26 +522,27 @@ function BuildDecision({
 
 /** The construction, one split per step: the region being split, the split, and which child each point goes to. */
 export function TreeBuild({ index = 'kd' }: { index?: TreeKind }) {
-  const state = useFigureState(schema(index))
-  const { dataset, kind, leafSize, n } = state.tree
+  const t = useTokens()
+  const { values, set } = useParams(treeDefaults(index))
+  const { dataset, kind, leafSize, n } = values
   const { pts, tree, cells } = useTree(dataset, kind, leafSize, n)
-  const { graph, parents } = useGraph(tree)
+  const parents = useParents(tree)
   const order = useMemo(() => splitOrder(tree), [tree])
-  const [step, setStep] = useState(0)
+  const pb = usePlayback(order.length + 1, { fps: 60 })
   const [hover, setHover] = useState<number | null>(null)
-  const at = Math.min(step, order.length)
+  const at = Math.min(pb.frame, order.length)
   const done = useMemo(() => order.slice(0, at), [order, at])
   const currentId = at > 0 ? order[at - 1] : -1
   const current = currentId >= 0 ? tree.nodes[currentId] : null
 
   const view = useMemo(() => {
     const applied = new Set(done)
-    let lines: { from: readonly [number, number]; to: readonly [number, number] }[] = []
+    let splits: Segment[] = []
     let outlines: Poly[] = []
     let currentSplit: Poly | null = null
     let region: Poly | null = null
     if (tree.kind === 'kd-tree') {
-      lines = done.map((id) => {
+      splits = done.map((id) => {
         const nd = tree.nodes[id]
         const { lo, hi } = cells[id]
         return nd.dim === 0
@@ -409,11 +582,11 @@ export function TreeBuild({ index = 'kd' }: { index?: TreeKind }) {
     const tone: Tone[] = tree.nodes.map((_, id) =>
       current && id === current.left ? 0 : current && id === current.right ? 1 : applied.has(id) ? 'ink' : 'neutral',
     )
-    const nodeState: ElementState[] = tree.nodes.map((_, id) =>
+    const nodeState: NodeState[] = tree.nodes.map((_, id) =>
       id === currentId ? 'active' : visible[id] ? 'done' : 'idle',
     )
     return {
-      lines,
+      splits: segmentLine(splits),
       outlines: joined(outlines),
       currentSplit,
       region,
@@ -425,33 +598,70 @@ export function TreeBuild({ index = 'kd' }: { index?: TreeKind }) {
     }
   }, [tree, done, cells, current, currentId, parents])
 
-  const ax = useAxis({ label: 'x₁', range: RANGE })
-  const ay = useAxis({ label: 'x₂', range: RANGE, equal: ax })
   const hovered = hover !== null && view.visible[hover] ? hover : null
+  const vantage = kind === 'vp' && current ? current.vantage! : -1
+
+  const buildSpace = useCallback(
+    (fig: Figure) => {
+      const layers: Layer[] = []
+      if (view.region) layers.push(polygons([fill(view.region, t.tab0, 0.1)]))
+      layers.push(
+        lines([
+          { x: FRAME.x, y: FRAME.y, colour: t.muted, width: 1 },
+          { x: view.splits.x, y: view.splits.y, colour: t.fg, width: 1 },
+          { x: view.outlines.x, y: view.outlines.y, colour: t.muted, width: 1 },
+        ]),
+      )
+      const children = [
+        { ids: view.leftPts, colour: t.tab0 },
+        { ids: view.rightPts, colour: t.tab1 },
+      ].filter((c) => c.ids.length)
+      layers.push(
+        points([
+          { x: pts.xs, y: pts.ys, colour: t.muted, size: 4 },
+          ...children.map((c) => ({
+            x: c.ids.map((i) => pts.xs[i]),
+            y: c.ids.map((i) => pts.ys[i]),
+            colour: c.colour,
+            size: 6,
+          })),
+        ]),
+      )
+      if (view.currentSplit)
+        layers.push(lines([{ x: view.currentSplit.x, y: view.currentSplit.y, colour: t.fg, width: 2 }]))
+      if (vantage >= 0)
+        layers.push(
+          points([
+            { x: [tree.data[vantage * 2]], y: [tree.data[vantage * 2 + 1]], colour: t.fg, symbol: 'diamond', size: 13 },
+          ]),
+        )
+      layers.push(...hoverLayers(hovered !== null ? regionOf(tree, cells, hovered) : null, t))
+      return cartesian(layers, spaceOptions(fig))
+    },
+    [view, pts, vantage, tree, cells, hovered, t],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Building the tree: how the space is partitioned"
-      state={state}
-      defaultSize="L"
+      playback={pb}
       controls={
-        <ControlRow label="2 · splits">
-          <Player
-            value={at}
-            onChange={setStep}
-            count={order.length + 1}
-            label="split"
-            format={(p) => (p === 0 ? 'the root' : `${p} of ${order.length}`)}
-          />
-        </ControlRow>
+        <div className="flex w-full flex-col gap-3">
+          <TreeControls values={values} set={set} />
+          <ControlPanel title="2 · splits">
+            <div className="w-full" aria-label="split">
+              <Player controller={pb} stamp={(p) => (p === 0 ? 'the root' : `${p} of ${order.length}`)} />
+            </div>
+          </ControlPanel>
+        </div>
       }
-      readouts={
-        <>
-          <Readout label="regions" value={`${1 + at} of ${order.length + 1}`} />
-          <Readout label="depth" value={current ? current.depth : 0} />
-          <Readout label="hovered node" value={hovered !== null ? `${hovered}: ${describe(tree, hovered)}` : '—'} />
-        </>
-      }
+      readouts={[
+        { label: 'regions', value: `${1 + at} of ${order.length + 1}` },
+        { label: 'depth', value: current ? current.depth : 0 },
+        { label: 'hovered node', value: hovered !== null ? `${hovered}: ${describe(tree, hovered)}` : '—' },
+      ]}
       caption={
         <>
           The space and its tree, one dot per node. Each step splits one node, breadth first: the node is ringed in the
@@ -468,66 +678,20 @@ export function TreeBuild({ index = 'kd' }: { index?: TreeKind }) {
       }
     >
       <SpaceAndTree
-        space={
-          <Plot x={ax} y={ay} legend={false}>
-            {view.region && <Shapes name="region being split" shapes={[fill(view.region, 0, 0.1)]} />}
-            <Curve x={FRAME.x} y={FRAME.y} muted width={1} silent />
-            {view.lines.length > 0 && <Segments name="splits so far" segments={view.lines} />}
-            <Curve
-              name={kind === 'ball' ? 'leaf balls' : 'splits so far'}
-              x={view.outlines.x}
-              y={view.outlines.y}
-              muted
-              width={1}
-              silent
-            />
-            <Points name="points" x={pts.xs} y={pts.ys} muted thin />
-            <Points
-              name="to the first child"
-              x={view.leftPts.map((i) => pts.xs[i])}
-              y={view.leftPts.map((i) => pts.ys[i])}
-              slot={0}
-              size={5}
-            />
-            <Points
-              name="to the second child"
-              x={view.rightPts.map((i) => pts.xs[i])}
-              y={view.rightPts.map((i) => pts.ys[i])}
-              slot={1}
-              size={5}
-            />
-            {view.currentSplit && (
-              <Curve name="this split" x={view.currentSplit.x} y={view.currentSplit.y} emphasis width={2} silent />
-            )}
-            {kind === 'vp' && current && (
-              <Points
-                name="vantage point"
-                x={[tree.data[current.vantage! * 2]]}
-                y={[tree.data[current.vantage! * 2 + 1]]}
-                emphasis
-                size={9}
-              />
-            )}
-            <HoverRegion region={hovered !== null ? regionOf(tree, cells, hovered) : null} />
-          </Plot>
-        }
+        space={<ResponsiveChart square build={buildSpace} />}
         footer={<BuildDecision tree={tree} parents={parents} id={currentId} leafSize={leafSize} />}
         tree={
-          <TreeView
-            tree={graph}
-            ariaLabel={`${KINDS.find((k) => k.value === kind)!.label} under construction`}
-            height="fill"
-            shape="dot"
-            nodeLabels={() => ''}
-            nodeSummary={false}
-            nodeTone={view.tone}
-            nodeState={view.nodeState}
+          <TreeChart
+            parents={parents}
+            label={`${KINDS.find((k) => k.value === kind)!.label} under construction`}
+            tone={view.tone}
+            state={view.nodeState}
             highlight={currentId >= 0 ? pathTo(parents, currentId) : []}
-            onNodeHover={setHover}
+            onHover={setHover}
           />
         }
       />
-    </Figure>
+    </FigureFrame>
   )
 }
 
@@ -535,21 +699,18 @@ export function TreeBuild({ index = 'kd' }: { index?: TreeKind }) {
 
 /** An exact k-NN query by branch and bound, one node visit per step; `index` picks the tree it opens with. */
 export function TreeSearch({ index = 'kd' }: { index?: TreeKind }) {
-  const state = useFigureState({
-    ...schema(index),
-    search: row('2 · search', { k: int(5, { ge: 1, le: 50, suggestions: [1, 5, 10], label: 'k' }) }),
-  })
-  const { dataset, kind, leafSize, n } = state.tree
-  const { k } = state.search
+  const t = useTokens()
+  const { values, set } = useParams({ ...treeDefaults(index), k: 5 })
+  const { dataset, kind, leafSize, n, k } = values
   const { pts, tree, cells } = useTree(dataset, kind, leafSize, n)
-  const { graph, parents } = useGraph(tree)
-  const [query, setQuery] = useState<Vec2>([1.5, -0.5])
+  const parents = useParents(tree)
+  const [query, setQuery] = useState<[number, number]>([1.5, -0.5])
   const [hover, setHover] = useState<number | null>(null)
   const kk = Math.min(k, n)
   const result = useMemo(() => treeQuery(tree, query, kk), [tree, query, kk])
   const events = result.visits
-  const [step, setStep] = useState(0)
-  const at = Math.min(step, events.length)
+  const pb = usePlayback(events.length + 1, { fps: 60 })
+  const at = Math.min(pb.frame, events.length)
   const seen = useMemo(() => events.slice(0, at), [events, at])
   const current = at > 0 ? events[at - 1] : null
 
@@ -557,29 +718,31 @@ export function TreeSearch({ index = 'kd' }: { index?: TreeKind }) {
   const partition = useMemo(() => {
     if (tree.kind === 'kd-tree')
       return {
-        lines: tree.nodes.flatMap((nd, id) => {
-          if (nd.left < 0) return []
-          const { lo, hi } = cells[id]
-          return [
-            nd.dim === 0
-              ? { from: [nd.split, lo[1]] as const, to: [nd.split, hi[1]] as const }
-              : { from: [lo[0], nd.split] as const, to: [hi[0], nd.split] as const },
-          ]
-        }),
+        lines: segmentLine(
+          tree.nodes.flatMap((nd, id) => {
+            if (nd.left < 0) return []
+            const { lo, hi } = cells[id]
+            return [
+              nd.dim === 0
+                ? { from: [nd.split, lo[1]] as const, to: [nd.split, hi[1]] as const }
+                : { from: [lo[0], nd.split] as const, to: [hi[0], nd.split] as const },
+            ]
+          }),
+        ),
         curves: joined([]),
       }
     const parts = tree.nodes.flatMap((nd, id) => {
       if (tree.kind === 'ball-tree') return nd.left < 0 ? [boundOutline(tree, id)] : []
       return nd.left < 0 ? [] : [circle(tree.data[nd.vantage! * 2], tree.data[nd.vantage! * 2 + 1], nd.split)]
     })
-    return { lines: [], curves: joined(parts) }
+    return { lines: segmentLine([]), curves: joined(parts) }
   }, [tree, cells])
 
   const drawn = useMemo(() => {
     const scanIds = seen.filter((v) => v.action === 'scan').map((v) => v.node)
     const pruneIds = seen.filter((v) => v.action === 'prune').map((v) => v.node)
     const region = (id: number) => regionOf(tree, cells, id)
-    // The tree: unvisited nodes dimmed; descended ink, scanned leaves colour 1, pruned nodes colour 2 (dashed); the
+    // The tree: unvisited nodes dimmed; descended ink, scanned leaves colour 1, pruned nodes colour 2 (as rings); the
     // node of this step active, and the path from the root to it highlighted.
     const action = new Map<number, string>()
     for (const v of seen) action.set(v.node, v.action)
@@ -587,11 +750,11 @@ export function TreeSearch({ index = 'kd' }: { index?: TreeKind }) {
       const a = action.get(id)
       return a === 'scan' ? 0 : a === 'prune' ? 1 : a === 'descend' ? 'ink' : 'neutral'
     })
-    const nodeState: ElementState[] = tree.nodes.map((_, id) =>
+    const nodeState: NodeState[] = tree.nodes.map((_, id) =>
       current && id === current.node ? 'active' : action.has(id) ? 'done' : 'idle',
     )
     return {
-      scannedFill: tree.kind === 'kd-tree' ? scanIds.map((id) => fill(region(id), 0, 0.12)) : [],
+      scanIds,
       scanned: joined(scanIds.map(region)),
       pruned: joined(pruneIds.map(region)),
       points: scanIds.flatMap((id) => pointsOf(tree, id)),
@@ -605,12 +768,53 @@ export function TreeSearch({ index = 'kd' }: { index?: TreeKind }) {
   const before = at > 1 ? events[at - 2].worst : Infinity
   const done = at === events.length
   const answer = done ? result.indices : []
-  const ax = useAxis({ label: 'x₁', range: RANGE })
-  const ay = useAxis({ label: 'x₂', range: RANGE, equal: ax })
   const radius = Number.isFinite(worst) ? circle(query[0], query[1], worst) : null
   const cur = current ? boundOutline(tree, current.node) : null
   const boundName = kind === 'kd' ? 'box of its points' : kind === 'ball' ? 'ball' : 'shell'
   const hoveredVisit = hover !== null ? seen.filter((v) => v.node === hover).at(-1) : undefined
+
+  const buildSpace = useCallback(
+    (fig: Figure) => {
+      const layers: Layer[] = []
+      if (tree.kind === 'kd-tree' && drawn.scanIds.length)
+        layers.push(polygons(drawn.scanIds.map((id) => fill(regionOf(tree, cells, id), t.tab0, 0.12))))
+      layers.push(
+        lines([
+          { x: FRAME.x, y: FRAME.y, colour: t.muted, width: 1 },
+          { x: partition.lines.x, y: partition.lines.y, colour: t.muted, width: 1 },
+          { x: partition.curves.x, y: partition.curves.y, colour: t.muted, width: 1 },
+        ]),
+        points([{ x: pts.xs, y: pts.ys, colour: t.muted, size: 4 }]),
+        lines([
+          { x: drawn.scanned.x, y: drawn.scanned.y, colour: t.tab0, width: 1.5 },
+          { x: drawn.pruned.x, y: drawn.pruned.y, colour: t.tab1, width: 1, dash: 'dashed' },
+        ]),
+      )
+      if (drawn.points.length)
+        layers.push(
+          points([
+            { x: drawn.points.map((i) => pts.xs[i]), y: drawn.points.map((i) => pts.ys[i]), colour: t.tab0, size: 6 },
+          ]),
+        )
+      const ink = [
+        ...(cur ? [{ x: cur.x, y: cur.y, colour: t.fg, width: 2 }] : []),
+        ...(radius ? [{ x: radius.x, y: radius.y, colour: t.fg, width: 1, dash: 'dashed' as const }] : []),
+        ...(answer.length
+          ? [
+              {
+                ...segmentLine(answer.map((i) => ({ from: query, to: [pts.xs[i], pts.ys[i]] as const }))),
+                colour: t.fg,
+                width: 1.5,
+              },
+            ]
+          : []),
+      ]
+      if (ink.length) layers.push(lines(ink))
+      layers.push(...hoverLayers(hover !== null ? regionOf(tree, cells, hover) : null, t))
+      return cartesian(layers, spaceOptions(fig))
+    },
+    [tree, cells, drawn, partition, pts, cur, radius, answer, query, hover, t],
+  )
 
   const decision = !current ? (
     <Footer>
@@ -627,7 +831,7 @@ export function TreeSearch({ index = 'kd' }: { index?: TreeKind }) {
         {current.action === 'prune'
           ? `The bound exceeds r, so no point of the node can enter the ${kk} best: the node and its whole subtree are skipped.`
           : current.action === 'scan'
-            ? `The bound is below r and the node is a leaf (at most ${leafSize} points): its ${tree.nodes[current.node].end - tree.nodes[current.node].start} distances are computed, and r becomes ${f3(current.worst)}.`
+            ? `The bound is below r and the node is a leaf (at most ${leafSize} points): its ${tree.nodes[current.node].points.length} distances are computed, and r becomes ${f3(current.worst)}.`
             : 'The bound is below r, so the search descends: both children are bounded and the nearer one is visited first.'}
       </div>
       {done && <div>Search complete: the {kk} answers are joined to the query.</div>}
@@ -635,39 +839,48 @@ export function TreeSearch({ index = 'kd' }: { index?: TreeKind }) {
   )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Searching the tree: exact k-NN by branch and bound"
-      state={state}
-      defaultSize="L"
+      playback={pb}
       controls={
-        <ControlRow label="3 · visits">
-          <Player
-            value={at}
-            onChange={setStep}
-            count={events.length + 1}
-            label="visit"
-            format={(p) => (p === 0 ? 'start' : `${p}: ${events[p - 1]?.action ?? ''}`)}
-          />
-        </ControlRow>
+        <div className="flex w-full flex-col gap-3">
+          <TreeControls values={values} set={set} />
+          <ControlPanel title="2 · search">
+            <NumberField
+              label="k"
+              value={k}
+              onChange={(v) => set({ k: v })}
+              min={1}
+              max={50}
+              step={1}
+              integer
+              ladder={[1, 5, 10]}
+            />
+          </ControlPanel>
+          <ControlPanel title="3 · visits">
+            <div className="w-full" aria-label="visit">
+              <Player controller={pb} stamp={(p) => (p === 0 ? 'start' : `${p}: ${events[p - 1]?.action ?? ''}`)} />
+            </div>
+          </ControlPanel>
+        </div>
       }
-      readouts={
-        <>
-          <Readout label="k-th best distance" value={f3(worst)} />
-          <Readout
-            label="distances in total"
-            value={`${result.distanceEvaluations} of ${n} (${f3((100 * result.distanceEvaluations) / n)}%)`}
-          />
-          <Readout label="nodes pruned" value={drawn.pruneCount} />
-          <Readout
-            label="hovered node"
-            value={
-              hover !== null
-                ? `${hover}: ${describe(tree, hover)}${hoveredVisit ? `; ${hoveredVisit.action}, bound ${f3(hoveredVisit.bound)}` : '; not visited yet'}`
-                : '—'
-            }
-          />
-        </>
-      }
+      readouts={[
+        { label: 'k-th best distance', value: f3(worst) },
+        {
+          label: 'distances in total',
+          value: `${result.distanceEvaluations} of ${n} (${f3((100 * result.distanceEvaluations) / n)}%)`,
+        },
+        { label: 'nodes pruned', value: drawn.pruneCount },
+        {
+          label: 'hovered node',
+          value:
+            hover !== null
+              ? `${hover}: ${describe(tree, hover)}${hoveredVisit ? `; ${hoveredVisit.action}, bound ${f3(hoveredVisit.bound)}` : '; not visited yet'}`
+              : '—',
+        },
+      ]}
       caption={
         <>
           The space and its tree. Each step visits one node, nearer child first, along the ringed node&apos;s path from
@@ -681,56 +894,35 @@ export function TreeSearch({ index = 'kd' }: { index?: TreeKind }) {
     >
       <SpaceAndTree
         space={
-          <Plot x={ax} y={ay} legend={false}>
-            {drawn.scannedFill.length > 0 && <Shapes name="scanned regions" shapes={drawn.scannedFill} />}
-            <Curve x={FRAME.x} y={FRAME.y} muted width={1} silent />
-            {partition.lines.length > 0 && <Segments name="splits" segments={partition.lines} />}
-            <Curve
-              name={kind === 'ball' ? 'leaf balls' : 'splits'}
-              x={partition.curves.x}
-              y={partition.curves.y}
-              muted
-              width={1}
-              silent
-            />
-            <Points name="points" x={pts.xs} y={pts.ys} muted thin />
-            <Curve name="scanned leaves" x={drawn.scanned.x} y={drawn.scanned.y} slot={0} width={1.5} silent />
-            <Curve name="pruned nodes" x={drawn.pruned.x} y={drawn.pruned.y} slot={1} dashed width={1} silent />
-            <Points
-              name="distance computed"
-              x={drawn.points.map((i) => pts.xs[i])}
-              y={drawn.points.map((i) => pts.ys[i])}
-              slot={0}
-              size={5}
-            />
-            {cur && <Curve name="current node's bound" x={cur.x} y={cur.y} emphasis width={2} silent />}
-            {radius && <Curve name="k-th best distance" x={radius.x} y={radius.y} emphasis dashed width={1} silent />}
-            <Segments
-              name="answer"
-              segments={answer.map((i) => ({ from: query, to: [pts.xs[i], pts.ys[i]] as const }))}
-              emphasis
-            />
-            <HoverRegion region={hover !== null ? regionOf(tree, cells, hover) : null} />
-            <Handle kind="point" at={query} onDrag={setQuery} label="query" />
-          </Plot>
+          <ResponsiveChart
+            square
+            build={buildSpace}
+            overlay={
+              <DraggablePoints
+                points={[query]}
+                colour={t.fg}
+                labels={['query']}
+                onChange={(moved) => {
+                  const q = moved[0]
+                  if (q) setQuery([q[0], q[1]])
+                }}
+              />
+            }
+          />
         }
         footer={decision}
         tree={
-          <TreeView
-            tree={graph}
-            ariaLabel={`${KINDS.find((x) => x.value === kind)!.label} being searched`}
-            height="fill"
-            shape="dot"
-            nodeLabels={() => ''}
-            nodeSummary={false}
-            nodeTone={drawn.tone}
-            nodeState={drawn.nodeState}
-            node={(id) => (drawn.prunedSet.has(id) ? { dashed: true } : {})}
+          <TreeChart
+            parents={parents}
+            label={`${KINDS.find((x) => x.value === kind)!.label} being searched`}
+            tone={drawn.tone}
+            state={drawn.nodeState}
+            ringed={drawn.prunedSet}
             highlight={current ? pathTo(parents, current.node) : []}
-            onNodeHover={setHover}
+            onHover={setHover}
           />
         }
       />
-    </Figure>
+    </FigureFrame>
   )
 }

@@ -1,5 +1,15 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, Handle, int, Plot, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import {
+  DraggableLine,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  Select,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
 
 const BENCHMARK_ITEM =
   'A train leaves Chicago travelling east at 60 miles per hour. Two hours later, a second train leaves Chicago on a parallel track travelling at 80 miles per hour. How many hours after the second train departs does it overtake the first train?'
@@ -21,6 +31,12 @@ const DOCUMENTS = {
 
 type DocKey = keyof typeof DOCUMENTS
 
+const DOC_OPTIONS: { value: DocKey; label: string }[] = [
+  { value: 'contaminated', label: 'verbatim test leak' },
+  { value: 'paraphrased', label: 'paraphrased variant' },
+  { value: 'clean', label: 'clean topical text' },
+]
+
 function getNGrams(tokens: string[], n: number): Set<string> {
   const set = new Set<string>()
   for (let i = 0; i + n <= tokens.length; i++) {
@@ -38,21 +54,9 @@ function tokenize(text: string): string[] {
 }
 
 export function ContaminationInspector() {
-  const state = useFigureState({
-    docKey: choice<DocKey>(
-      [
-        { value: 'contaminated', label: 'verbatim test leak' },
-        { value: 'paraphrased', label: 'paraphrased variant' },
-        { value: 'clean', label: 'clean topical text' },
-      ],
-      'contaminated',
-      { label: 'training document' },
-    ),
-    n: int(8, { min: 2, max: 15, step: 1, label: 'n-gram length n' }),
-    threshold: slider(0.05, 0.5, 0.15, { step: 0.05, label: 'contamination threshold' }),
-  })
-
-  const { docKey, n, threshold } = state
+  const tk = useTokens()
+  const { values, set } = useParams({ docKey: 'contaminated' as DocKey, n: 8, threshold: 0.15 })
+  const { docKey, n, threshold } = values
 
   const benchTokens = useMemo(() => tokenize(BENCHMARK_ITEM), [])
 
@@ -88,35 +92,85 @@ export function ContaminationInspector() {
   const activeRate = activeCurve[n - 2]
   const isContaminated = activeRate >= threshold
 
-  const xAxis = useAxis({ label: 'n-gram length n', range: [2, 15] })
-  const yAxis = useAxis({ label: 'benchmark n-gram overlap rate', range: [0, 1] })
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'verbatim leak', x: curves.ns, y: curves.contaminated, colour: tk.tab0 },
+            { name: 'paraphrased', x: curves.ns, y: curves.paraphrased, colour: tk.tab1 },
+            {
+              name: 'clean topical',
+              x: curves.ns,
+              y: curves.clean,
+              colour: tk.muted,
+              width: 1,
+              opacity: 0.7,
+              dash: 'dashed',
+            },
+            { name: 'threshold', x: [2, 15], y: [threshold, threshold], colour: tk.tab2, dash: 'dashed' },
+          ]),
+        ],
+        {
+          figure: fig,
+          title: 'overlap decay as n-gram length increases',
+          x: { label: 'n-gram length n', limits: [2, 15] },
+          y: { label: 'benchmark n-gram overlap rate', limits: [0, 1] },
+        },
+      ),
+    [curves, threshold, tk],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Benchmark contamination detection by n-gram overlap"
-      state={state}
-      hoverReadout={false}
       caption="Overlap fraction between a test benchmark prompt and three candidate training documents as n-gram length n varies from 2 to 15. Common vocabulary causes clean text to share 2-grams and 3-grams by coincidence, but overlap collapses to zero for n ≥ 5. Verbatim contamination retains high overlap even at n = 8 or n = 13. Drag the n-gram handle to observe the sensitivity of contamination auditing."
-      readouts={
+      controls={
         <>
-          <Readout label="active n-gram size" value={String(n)} />
-          <Readout label="overlap rate" value={`${(activeRate * 100).toFixed(1)}%`} />
-          <Readout label="audit status" value={isContaminated ? 'flagged contaminated' : 'clean'} />
+          <Select label="training document" value={docKey} options={DOC_OPTIONS} onChange={(v) => set({ docKey: v })} />
+          <NumberField
+            label="n-gram length n"
+            value={n}
+            onChange={(v) => set({ n: v })}
+            min={2}
+            max={15}
+            step={1}
+            integer
+          />
+          <NumberField
+            label="contamination threshold"
+            value={threshold}
+            onChange={(v) => set({ threshold: v })}
+            min={0.05}
+            max={0.5}
+            step={0.05}
+          />
         </>
       }
+      readouts={[
+        { label: 'active n-gram size', value: String(n) },
+        { label: 'overlap rate', value: `${(activeRate * 100).toFixed(1)}%` },
+        { label: 'audit status', value: isContaminated ? 'flagged contaminated' : 'clean' },
+      ]}
     >
-      <Plot x={xAxis} y={yAxis} title="overlap decay as n-gram length increases">
-        <Curve name="verbatim leak" x={curves.ns} y={curves.contaminated} slot={0} />
-        <Curve name="paraphrased" x={curves.ns} y={curves.paraphrased} slot={1} />
-        <Curve name="clean topical" x={curves.ns} y={curves.clean} muted dashed />
-        <Curve name="threshold" x={[2, 15]} y={[threshold, threshold]} slot={2} dashed />
-        <Handle
-          kind="x"
-          at={n}
-          label={`n=${n}`}
-          onDrag={(val) => state.set('n', Math.max(2, Math.min(15, Math.round(val))))}
-        />
-      </Plot>
-    </Figure>
+      <ResponsiveChart
+        aspect={720 / 280}
+        narrowAspect={1.4}
+        build={build}
+        overlay={
+          <DraggableLine
+            axis="x"
+            value={n}
+            onChange={(val) => set({ n: Math.max(2, Math.min(15, Math.round(val))) })}
+            min={2}
+            max={15}
+            step={1}
+            label={`n=${n}`}
+          />
+        }
+      />
+    </FigureFrame>
   )
 }

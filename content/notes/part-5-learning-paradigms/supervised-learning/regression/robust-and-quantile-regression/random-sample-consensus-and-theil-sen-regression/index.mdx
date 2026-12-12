@@ -2,27 +2,248 @@
 title: 'RANSAC and Theil–Sen regression'
 kind: technique
 summary: 'RANSAC fits a model to many random minimal subsets and keeps the fit with the most points within a residual threshold. The Theil–Sen estimator takes the median of all pairwise slopes and breaks down at about 29% outliers.'
-tags: [regression, robust-statistics, algorithms]
-aliases: ['RANSAC', 'random sample consensus', 'Theil–Sen estimator', 'Sen''s slope']
+tags: [regression, robust-statistics, algorithms, worked-example]
+aliases: ['RANSAC', 'random sample consensus', 'Theil–Sen estimator', 'Sen''s slope', 'repeated median regression', 'MSAC']
 requires: [m-estimators-and-huber-regression]
-related: [high-breakdown-regression]
-references: []
-status: stub
-updated: 2026-10-17
+related: [high-breakdown-regression, least-absolute-deviation-regression, rank-correlation, homography, structure-from-motion, hough-transform]
+references: [fischler1981, theil1950, sen1968, siegel1982, torr2000mlesac, chum2003lo, barath2019magsac, hartley2004, nister2004]
+status: draft
+updated: 2026-12-11
 ---
 
+import { RansacTrials } from './RansacTrials'
+import { TheilSenSlopes } from './TheilSenSlopes'
+
 <Definition>
-To be written.
+<Gloss name="ransac" /> fits a model with $m$ free parameters by repeating one trial: draw $m$ points at random, fit the
+model exactly to them, and count the points whose absolute residual is at most a threshold $T$. The trial with the
+largest count wins, and the model is refitted by least squares to the points it counted <Cite id="fischler1981" />. The
+**Theil–Sen estimator** of a line through $n$ points $(x_i, y_i)$ takes as its slope the median of the pairwise slopes,
+$\hat b = \operatorname{median}_{i < j}\,(y_j - y_i)/(x_j - x_i)$ over the pairs with $x_i \ne x_j$, and as its
+intercept $\hat a = \operatorname{median}_i\,(y_i - \hat b x_i)$ <Cite id="theil1950" /> <Cite id="sen1968" />.
 </Definition>
 
 ## Problem
 
+<NoteLink to="linear-regression">Least squares</NoteLink>, <NoteLink to="m-estimators-and-huber-regression">Huber
+regression</NoteLink> and <NoteLink to="least-absolute-deviation-regression">least absolute deviations</NoteLink> fit
+one line to all the points at once. A bounded loss limits the pull of a point with a large residual, but a point with an
+extreme $x$ can tilt the line until its residual is small. One such point moved far enough carries any of these fits
+with it, so their breakdown point is $1/n$.
+
+RANSAC and Theil–Sen take a different route. They fit the model exactly to many small subsets of the data, and then
+combine the subset fits by a rule that outliers cannot dominate. A subset made only of clean points gives a good fit
+wherever the outliers are. RANSAC keeps the single subset fit that the most points agree with. Theil–Sen takes the
+median over all the subset fits. Both are older and simpler than the
+<NoteLink to="high-breakdown-regression">high-breakdown estimators</NoteLink>, whose elemental starts reuse the same
+idea.
+
+RANSAC was introduced for camera location from image features, where most candidate matches can be wrong
+<Cite id="fischler1981" />. It remains the standard robust estimator of
+<NoteLink to="homography">homographies</NoteLink>, fundamental matrices and camera poses in
+<NoteLink to="structure-from-motion">structure from motion</NoteLink> <Cite id="hartley2004" />. Theil–Sen comes from
+nonparametric statistics: it needs no noise model and no tuning constant.
+
 ## Mechanism
+
+### RANSAC trials
+
+For a line the minimal sample has $m = 2$ points. One RANSAC run on $n$ points with threshold $T$ and at most $N$ trials
+is:
+
+1. Draw two distinct points at random and take the line through them.
+2. Compute every residual $r_i$ under that line and the **consensus set** $\mathcal{C} = \set{i : \abs{r_i} \le T}$.
+3. If $\mathcal{C}$ is larger than the best consensus set so far, keep the line and $\mathcal{C}$. In omai, ties go to
+   the smaller sum of inlier residuals.
+4. Repeat until $N$ trials are done or the stopping rule below fires.
+5. Refit least squares to the best consensus set.
+
+The trial step optimises a loss. Maximising $\abs{\mathcal{C}}$ is the same as minimising $\sum_i \rho_T(r_i)$ with
+$\rho_T(r) = \indicator[\abs{r} > T]$, a bounded loss that is 0 inside the threshold and 1 outside it. In the language
+of <NoteLink to="m-estimators-and-huber-regression">M-estimators</NoteLink> it is an extreme redescending loss: a point
+beyond $T$ has no influence at all, and every point inside counts the same. The objective is piecewise constant in the
+parameters, so it has no useful gradient and <Gloss name="irls">iteratively reweighted least squares</Gloss> cannot
+minimise it. Random minimal samples are the search. **MSAC** replaces $\rho_T$ by $\min(r^2, T^2)$, so inliers also
+score by how well they fit, and **MLESAC** maximises the likelihood of a mixture of Gaussian inliers and uniform
+outliers <Cite id="torr2000mlesac" />.
+
+### How many trials
+
+Let $w$ be the fraction of inliers. A random sample of $m$ points consists only of inliers with probability about $w^m$
+(exactly, slightly less, since the points are drawn without replacement). Trials are independent, so all of $N$ trials
+contain an outlier with probability $(1 - w^m)^N$. Requiring this to be at most $1 - p$, for a target probability $p$
+such as 0.99, gives
+
+$$
+N \ge \frac{\log(1 - p)}{\log(1 - w^m)}.
+$$
+
+For a line ($m = 2$) and $p = 0.99$: $w = 0.9$ needs 3 trials, $w = 0.6$ needs 11, $w = 0.5$ needs 17 and $w = 0.3$
+needs 49. A <NoteLink to="homography">homography</NoteLink> has $m = 4$ and needs 72 trials at $w = 0.5$. The
+eight-point fundamental matrix has $m = 8$ and needs 1177. The count grows exponentially in $m$ and does not depend on
+$n$. That is why the samples are minimal.
+
+The inlier fraction $w$ is unknown in advance. Implementations start with $N$ at its maximum and, each time a trial
+finds a larger consensus set, set $w$ to its size divided by $n$ and recompute $N$. Scikit-learn's `RANSACRegressor` and
+omai's `ransac` both use this adaptive rule with $p = 0.99$.
+
+An all-inlier sample is necessary for a good trial but not sufficient. Noise in the two sampled points tilts the line
+through them, most of all when the two points are close together. Such a trial misses part of the inliers, so the
+formula underestimates the trials needed. **LO-RANSAC** refits the model to the consensus set of each new best trial and
+re-counts, which recovers most of the loss <Cite id="chum2003lo" />.
+
+### The threshold
+
+The threshold $T$ is in units of $y$ and decides who counts as an inlier. Under Gaussian noise of standard deviation
+$\sigma$, the residual of a clean point under the true line is $\mathcal{N}(0, \sigma^2)$, so $T = 1.96\sigma$ keeps 95%
+of the clean points and $T = 2.58\sigma$ keeps 99% <Cite id="hartley2004" />. A threshold that is too small rejects
+clean points and makes the consensus sets small and noisy. A threshold that is too large admits outliers, which then
+enter the refit. Scikit-learn's default is the <NoteLink to="z-score-and-robust-outlier-detection">median absolute
+deviation</NoteLink> of the targets, which includes the spread of the trend itself and is usually too large. **MAGSAC**
+removes the single threshold by averaging the quality of a model over a range of noise scales
+<Cite id="barath2019magsac" />.
+
+### Theil–Sen as a median of slopes
+
+Every pair of points $i < j$ with $x_i \ne x_j$ defines a slope $s_{ij} = (y_j - y_i)/(x_j - x_i)$. Theil–Sen takes
+their median. Least squares also combines these slopes, by a weighted mean:
+
+$$
+\hat b_{\text{LS}} = \frac{\sum_{i < j} (x_j - x_i)^2 \, s_{ij}}{\sum_{i < j} (x_j - x_i)^2}.
+$$
+
+The numerator is $\sum_{i < j}(x_j - x_i)(y_j - y_i)$, which equals $n\sum_i (x_i - \bar x)(y_i - \bar y)$, and the
+denominator equals $n\sum_i (x_i - \bar x)^2$, so the ratio is the least-squares slope. Pairs far apart in $x$ get the
+largest weights, which is why a leverage point, far from the others in $x$, dominates least squares. Theil–Sen replaces
+the weighted mean by an unweighted median.
+
+<Derivation title="Pairwise sums and the sample covariance">
+Expand $\sum_{i,j}(x_j - x_i)(y_j - y_i)$ over all ordered pairs. It equals
+$\sum_{i,j}(x_j y_j + x_i y_i - x_i y_j - x_j y_i) = 2n\sum_i x_i y_i - 2\paren{\sum_i x_i}\paren{\sum_j y_j}$, which is
+$2n\sum_i (x_i - \bar x)(y_i - \bar y)$. Each unordered pair appears twice and the diagonal terms are zero, so
+$\sum_{i < j}(x_j - x_i)(y_j - y_i) = n\sum_i (x_i - \bar x)(y_i - \bar y)$. Setting $y = x$ gives the denominator.
+</Derivation>
+
+The median has a second reading through <NoteLink to="rank-correlation">Kendall's $\tau$</NoteLink>. For a candidate
+slope $b$, take the residuals $e_i = y_i - b x_i$. A pair $i < j$ with $x_i < x_j$ is concordant for $(x, e)$ when
+$e_j > e_i$. Since $e_j - e_i = (x_j - x_i)(s_{ij} - b)$, that happens exactly when $s_{ij} > b$. Kendall's $\tau$
+between $x$ and the residuals is therefore proportional to $\sum_{i < j}\sgn(s_{ij} - b)$, a decreasing step function of
+$b$ that crosses zero at the median of the $s_{ij}$. Theil–Sen chooses the slope that leaves the residuals with no rank
+correlation with $x$, where least squares leaves them with no linear correlation. Sen used this to turn the null
+distribution of Kendall's $\tau$ into a confidence interval for the slope <Cite id="sen1968" />.
+
+### Breakdown of Theil–Sen
+
+Suppose a fraction $\varepsilon$ of the points is corrupted. A pair is clean only when both of its points are, so about
+$(1 - \varepsilon)^2$ of the pairs are clean. When more than half of the slopes come from clean pairs, the median lies
+between the smallest and largest clean slope, which do not depend on the corrupted values. When fewer than half do, the
+corrupted slopes can occupy the middle of the order and carry the median anywhere. The breakdown point solves
+$(1 - \varepsilon)^2 = 1/2$:
+
+$$
+\varepsilon^* = 1 - \frac{1}{\sqrt 2} \approx 0.293.
+$$
+
+Siegel's **repeated median** raises this to 50% by nesting the medians,
+$\hat b = \operatorname{median}_i \operatorname{median}_{j \ne i} s_{ij}$: each point's median slope to the others is
+clean as long as most points are, and the outer median then ignores the corrupted points' own values
+<Cite id="siegel1982" />.
+
+With $p$ coefficients, the **multivariate Theil–Sen** estimator fits a hyperplane exactly through each subset of $p$
+points and takes the spatial median of the coefficient vectors, the point that minimises the sum of Euclidean distances
+to them. Scikit-learn's `TheilSenRegressor` and omai's `theilSen` implement this form. Its breakdown point falls as $p$
+grows, and for a single feature its answer is close to, but not equal to, the classical median slope.
 
 ## Worked example
 
+Five points lie near $y = 1 + 2x$; the sixth was recorded as $-3$:
+
+| $i$ | 1 | 2 | 3 | 4 | 5 | 6 |
+| --- | --- | --- | --- | --- | --- | --- |
+| $x_i$ | 0 | 1 | 2 | 3 | 4 | 5 |
+| $y_i$ | 1 | 3.2 | 4.8 | 7.1 | 9 | $-3$ |
+
+Least squares on all six gives $3.71 - 0.01x$: point 6 has flattened the line. Least squares on points 1 to 5 alone
+gives $1.04 + 1.99x$.
+
+**Theil–Sen.** The 15 pairwise slopes, sorted, are
+
+$$
+-12,\ -5.05,\ -2.6,\ -1.55,\ -0.8,\ 1.6,\ 1.9,\ 1.9,\ 1.93,\ 1.95,\ 2,\ 2.03,\ 2.1,\ 2.2,\ 2.3.
+$$
+
+The five negative slopes are exactly the five pairs that contain point 6. The median is the eighth value,
+$\hat b = 1.9$. The values $y_i - 1.9x_i$ are $1, 1.3, 1.0, 1.4, 1.4, -12.5$, whose median is $(1.0 + 1.3)/2 = 1.15$.
+The Theil–Sen line is $1.15 + 1.9x$. Only 5 of the 15 pairs are contaminated, fewer than half, so the median falls among
+the clean slopes. With a second corrupted point, 9 of the 15 pairs would be contaminated, and the median would no longer
+be protected: two of six is 33%, above the 29% breakdown point. For comparison, Huber regression (omai's `huber`) gives
+$1.15 + 1.91x$ here and least absolute deviations gives $1.00 + 2.00x$: point 6 has a large residual but moderate
+leverage, so the bounded losses also resist it.
+
+**RANSAC with $T = 0.5$.** Take three trials.
+
+1. The pair (2, 6) gives the line $4.75 - 1.55x$. Only points 2 and 6 lie within 0.5 of it. Best so far: 2 inliers.
+2. The pair (3, 4) gives $0.2 + 2.3x$. Points 3, 4 and 5 lie within 0.5; point 2 misses by 0.7 and point 1 by 0.8. Best
+   so far: 3 inliers.
+3. The pair (1, 4) gives $1.00 + 2.03x$. The residuals of points 1 to 5 are $0, 0.17, -0.27, 0, -0.13$, all within 0.5,
+   and point 6 misses by 14.17. Best so far: 5 inliers.
+
+After trial 3 the inlier fraction is $w = 5/6$, so the stopping rule asks for
+$\lceil \log 0.01 / \log(1 - 25/36) \rceil = \lceil 3.88 \rceil = 4$ trials. One more trial runs. No trial can find 6
+inliers, so the best set stays $\set{1, 2, 3, 4, 5}$, and the refit is $1.04 + 1.99x$, the least-squares line of the
+clean points.
+
+Over all 15 possible pairs, the ten clean pairs give consensus sets of sizes 5 (six pairs), 4, 3, 2 and 2, and the five
+pairs with point 6 give 2 each. The clean pairs (1, 2) and (2, 3) are adjacent in $x$; their noise tilts the line enough
+to lose the other points, which is the gap between an all-inlier sample and a good trial.
+
+<RansacTrials />
+
+<TheilSenSlopes />
+
 ## Cost
+
+A RANSAC trial fits $m$ points and computes $n$ residuals, so a run costs $O(N(f_m + n))$, with $f_m$ the cost of the
+minimal fit and $N$ the trial count from the formula above. $N$ depends on the inlier fraction and on $m$, not on $n$,
+so RANSAC scales to millions of points with few parameters and to few points with many outliers. It does not scale in
+$m$: at $w = 0.5$, ten parameters need about 4700 trials, which is why geometric solvers use the smallest sample that
+determines the model, such as five points for an essential matrix <Cite id="nister2004" />.
+
+Theil–Sen computes $n(n-1)/2$ slopes and their median, $O(n^2)$ time with a linear-time selection, and $O(n^2)$ memory
+if the slopes are stored. At $n = 10^4$ that is 50 million slopes. The multivariate form has $\binom{n}{p}$ subsets;
+implementations draw a random subset of them, at most $10^4$ by default in scikit-learn and omai, and solve the spatial
+median by Weiszfeld's iteration.
 
 ## Trade-offs
 
+| | RANSAC | Theil–Sen | Huber | Least trimmed squares |
+| --- | --- | --- | --- | --- |
+| tuning | threshold $T$, probability $p$ | none | constant $c$ and scale | subset size $h$ |
+| breakdown | can exceed 50% if outliers are unstructured | about 29% (repeated median 50%) | $1/n$ | 50% |
+| randomness | random trials | deterministic (one feature) | deterministic | random starts |
+| efficiency at Gaussian noise | that of least squares on the inliers | high | 95% | low before reweighting |
+| models | any model with an exact minimal fit | lines; hyperplanes via the spatial median | linear | linear |
+
+RANSAC has no breakdown point in the classical sense. It returns the largest consensus set, so it survives any fraction
+of outliers that do not themselves agree on a model, which is the common case for mismatched image features. When the
+outliers do agree, as a second line with more points than the first, RANSAC fits them. Theil–Sen needs no tuning and is
+deterministic, but tolerates fewer outliers and suffers bias from leverage points before it breaks down.
+
 ## Pitfalls
+
+- **Structured outliers.** RANSAC finds the largest consensus set, not the right one. Data with several structures, such
+  as two lines or several planes, need sequential RANSAC (fit, remove the inliers, repeat) or a voting method such as
+  the <NoteLink to="hough-transform">Hough transform</NoteLink>.
+- **A threshold in the wrong units.** $T$ is an absolute residual. Rescaling $y$ without rescaling $T$ changes the fit.
+  Estimate the noise level first, for example by the median absolute deviation of the residuals of a robust fit.
+- **Degenerate samples.** Two points with nearly equal $x$ define an unstable line, and in geometry a sample of
+  collinear points defines no homography. Implementations reject such samples before scoring them.
+- **Random answers.** Two runs with different seeds can return different consensus sets when two structures are nearly
+  tied. Fix the seed and raise the number of trials when the answer changes with it.
+- **Bias before breakdown.** In the Theil–Sen figure, 20% leverage outliers move the slope from 1.5 to 1.16. Every pair
+  of one clean point and one outlier has a slope on the same side, so the median shifts long before it breaks down.
+- **The Theil–Sen intercept.** Outliers shifted straight up leave the median slope intact, because pairs within the
+  outliers have the clean slope and mixed pairs fall equally on both sides. The intercept, a median of
+  $y_i - \hat b x_i$, still moves toward the outliers.
+- **Ties in $x$.** Pairs with $x_i = x_j$ have no slope and are dropped. With a few distinct $x$ values most pairs drop
+  out.

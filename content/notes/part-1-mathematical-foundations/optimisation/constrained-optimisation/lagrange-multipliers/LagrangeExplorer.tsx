@@ -1,4 +1,4 @@
-import { formatNumber } from 'aifn-render'
+import { formatNumber } from 'omai-render/theme'
 import { ConstrainedExplorer, type ConstrainedProblem } from './ConstrainedExplorer'
 
 const DEG = Math.PI / 180

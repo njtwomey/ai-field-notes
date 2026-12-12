@@ -6,11 +6,13 @@ tags: [reinforcement-learning, off-policy, importance-sampling, causal-inference
 aliases: [off-policy policy evaluation, OPE for MDPs, per-decision importance sampling, PDIS, trajectory importance sampling, weighted importance sampling, sequential doubly robust estimator, fitted Q evaluation, FQE, curse of horizon]
 requires: [off-policy-evaluation, markov-decision-process, importance-sampling]
 partOf: [reinforcement-learning]
-related: [offline-reinforcement-learning, temporal-difference-learning]
-references: [precup2000, jiang2016, thomas2016, sutton2018]
+related: [offline-reinforcement-learning, temporal-difference-learning, fitted-q-iteration, implicit-q-learning]
+references: [precup2000, jiang2016, thomas2016, sutton2018, le2019batch, liu2018horizon, voloshin2019]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-05
 ---
+
+import { OpeHorizon } from './OpeHorizon'
 
 <Definition>
 Trajectories $\tau = (S_0, A_0, R_1, \dots, S_{T-1}, A_{T-1}, R_T)$ are collected by a **behaviour policy** $\pi_b$,
@@ -69,9 +71,18 @@ expectations $\expect[\rho_{t+1:T-1} \mid \text{history to } S_{t+1}] = 1$. Henc
 $\expect[\rho_{0:T-1}R_{t+1}] = \expect[\rho_{0:t}R_{t+1}]$, and dropping the later factors changes no expectation. It
 removes their variance. Early rewards now carry short products, and only late rewards carry the full one.
 
-**Weighted variants.** Dividing by the average weight instead of $n$, as self-normalised importance sampling does for
-bandits, gives weighted importance sampling. It is biased but consistent, and has lower variance than the unweighted
-estimator.
+**Weighted variants.** Self-normalised importance sampling for bandits divides by the sum of the weights instead of by
+the number of samples. The same change at every step gives **per-decision weighted importance sampling** over $n$
+trajectories, indexed by a superscript $(i)$:
+
+$$
+\hat v_{\text{WIS}} = \sum_{t=0}^{T-1}\gamma^t\,\frac{\sum_{i=1}^{n}\rho^{(i)}_{0:t}R^{(i)}_{t+1}}{\sum_{i=1}^{n}\rho^{(i)}_{0:t}}.
+$$
+
+Each step's term is a weighted average of the observed rewards at that step, so it stays within their range however
+large the weights become. The estimator is biased for finite $n$ and consistent as $n \to \infty$
+<Cite id="precup2000" />. When one trajectory's weight dominates a step, that step's term collapses to that
+trajectory's reward. The variance stays bounded, and the error shows up as bias instead.
 
 ## Doubly robust estimation
 
@@ -109,8 +120,14 @@ $$
 $$
 
 with $\rho_{0:-1} = 1$. Each subtracted term has mean zero, by the same one-step calculation, so the subtraction removes
-variance without adding bias. Jiang and Li also derive a Cramér–Rao lower bound on the variance of any unbiased OPE
-estimator and show that the doubly robust estimator can match it <Cite id="jiang2016" />.
+variance without adding bias.
+
+**What a perfect model cannot remove.** The control variate cancels the randomness of the actions only. The random next
+state and the random reward still enter each correction, multiplied by the cumulative ratio up to that step. Jiang and
+Li show that the variance of the doubly robust estimator with $\hat Q = q_{\pi_e}$ equals a Cramér–Rao lower bound for
+any unbiased estimator that does not assume the states are Markov <Cite id="jiang2016" />. That bound is a sum over
+steps of the variance that the random next state adds to the value, each term multiplied by the squared product of the
+importance ratios up to that step. In a stochastic environment, no such estimator escapes growth with the horizon.
 
 Thomas and Brunskill combine weighted importance sampling with the doubly robust estimator's control variate and
 blend it with the model-based estimate to reduce error further <Cite id="thomas2016" />.
@@ -120,8 +137,46 @@ blend it with the model-based estimate to reduce error further <Cite id="thomas2
 The direct method for sequences estimates $q_{\pi_e}$ without importance weights. **Fitted Q evaluation** regresses
 $\hat Q(s, a)$ on targets $r + \gamma\sum_{a'}\pi_e(a' \mid s')\hat Q(s', a')$ over logged transitions, repeatedly, as
 in <NoteLink to="temporal-difference-learning">temporal-difference learning</NoteLink> with the evaluation policy's
-expectation in the target. It has low variance, but its bias under function approximation does not shrink with more
-data, and it is least accurate for the actions $\pi_e$ takes and $\pi_b$ rarely does.
+expectation in the target <Cite id="le2019batch" />. It is the evaluation counterpart of
+<NoteLink to="fitted-q-iteration">fitted Q-iteration</NoteLink>, with an expectation over $\pi_e$ in place of the
+maximum. With a table of states and actions, $k$ iterations from $\hat Q = 0$ give the $k$-step action values of
+$\pi_e$ in the empirical model of the data. Fitted Q evaluation has low variance, but its bias under function
+approximation does not shrink with more data, and it is least accurate for the actions $\pi_e$ takes and $\pi_b$
+rarely does.
+
+**Marginalised importance sampling.** Fitted Q evaluation uses the Markov property, and importance sampling can use it
+too. Liu et al. reweight each logged transition by the ratio $d_{\pi_e}(s)/d_{\pi_b}(s)$ of the two policies' stationary
+state distributions, times the single action ratio $\pi_e(a \mid s)/\pi_b(a \mid s)$ <Cite id="liu2018horizon" />. The
+weight no longer multiplies one ratio per past step, so its variance does not grow with the horizon. The state ratio is
+unknown, and they estimate it from the behaviour data by a minimax problem.
+
+## Error against the horizon
+
+The figure compares the estimators on a small chain whose exact value is known. Five states lie in a row, and the
+agent starts in state 3. Action 1 moves right and action 0 moves left, each slipping the opposite way with probability
+0.2, and each arrival at state 4 pays 1. The behaviour policy picks each action with probability 0.5. The evaluation
+policy picks action 1 with probability $p$. Each importance ratio is then $2p$ for action 1 and $2(1 - p)$ for action 0,
+with second moment $\tfrac12(2p)^2 + \tfrac12(2 - 2p)^2 = 2\paren{p^2 + (1 - p)^2}$ under $\pi_b$. At $p = 0.8$ it is
+1.36, so the second moment of the trajectory weight is $1.36^{10} \approx 22$ after 10 steps and
+$1.36^{30} \approx 10{,}000$ after 30.
+
+<OpeHorizon />
+
+At the defaults ($p = 0.8$, $n = 50$ trajectories per dataset, 200 datasets), the true values are 5.57, 11.0 and 16.4 at
+horizons 10, 20 and 30. The root mean squared errors at those horizons are:
+
+- **trajectory importance sampling:** 5.2, 31 and 52, several times the value itself;
+- **per-decision importance sampling:** 2.0, 9.7 and 24;
+- **per-decision weighted importance sampling:** 0.72, 1.9 and 3.1, of which the bias is $-0.23$, $-1.1$ and $-2.2$;
+- **doubly robust** with fitted Q evaluation: 0.73, 3.1 and 6.7, with a bias below 0.06;
+- **fitted Q evaluation:** 0.23, 0.48 and 0.74.
+
+Every importance-sampling error grows roughly geometrically with the horizon. Dropping the ratios of later actions
+helps by a constant factor, and self-normalising turns most of the remaining error into a downward bias. The doubly
+robust estimator with the exact action values has almost the same error (7.0 at $T = 30$). The randomness left in it
+comes from the slips, the random transitions, and it is weighted by the cumulative ratios exactly as the lower bound
+above says. Fitted Q evaluation is far more accurate here because the chain is small, tabular and Markov, so the
+empirical model of 1,500 transitions is close to the true one.
 
 ## Worked example
 
@@ -139,6 +194,15 @@ $\rho_1 = 0.4$. The rewards were $R_1 = 1$ and $R_2 = 2$.
 With one trajectory the three numbers differ widely; averaged over many trajectories, all are unbiased, and their
 variances differ.
 
+## Practice
+
+A benchmark of OPE estimators across many environments found that no single estimator is best everywhere
+<Cite id="voloshin2019" />. Per-decision weighted importance sampling was usually the best of the importance-sampling
+family. Fitted Q evaluation was among the most reliable direct methods, and hybrids that blend importance sampling with
+a fitted Q evaluation model, such as the MAGIC estimator of Thomas and Brunskill, were most often near the top. In
+practice an evaluation reports several estimators, the effective sample size of the weights and a confidence interval,
+and treats disagreement between them as a warning.
+
 ## Assumptions
 
 - **Coverage.** $\pi_b(a \mid s) > 0$ whenever $\pi_e(a \mid s) > 0$ in states $\pi_e$ can reach.
@@ -152,3 +216,10 @@ variances differ.
   <Gloss name="ess">effective sample size</Gloss> of the weights alongside any estimate.
 - **Deterministic behaviour policies.** A greedy logging policy gives zero probability to the evaluation policy's
   alternatives; no estimator can recover their value from its logs.
+- **Small error that is really bias.** With long horizons the trajectory weights are dominated by a few trajectories
+  that are rarely logged. A typical dataset contains none of them, and the estimate is far too low with little apparent
+  spread. A small <NoteLink to="standard-error">standard error</NoteLink> from one dataset does not show that the
+  estimate is accurate.
+- **Fitting the model on the evaluation data.** Fitting $\hat Q$ on the same trajectories that the doubly robust
+  estimator averages over couples the model with the corrections and adds a small bias. Fitting on one half and
+  evaluating on the other removes it at the cost of data.

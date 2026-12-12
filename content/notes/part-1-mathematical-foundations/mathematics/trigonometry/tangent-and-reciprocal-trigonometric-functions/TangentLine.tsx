@@ -1,27 +1,23 @@
-import { useMemo } from 'react'
+import { useCallback } from 'react'
+import { cartesian, type Curve, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  Curve,
-  Figure,
-  formatNumber,
-  Handle,
-  Plot,
-  Points,
-  Readout,
-  Segments,
-  setting,
-  slider,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
-import { circle, TAU, toDegrees, wrapPositive } from '../_shared/geometry'
+  DraggablePoints,
+  FigureFrame,
+  NumberField,
+  onCircle,
+  ResponsiveChart,
+  Toggle,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { circle, slotColour, tags, TAU, toDegrees, wrapPositive } from '../_shared/geometry'
 
 const R = 2.6
 const FAR = 50
 const UNIT = circle(1)
 const SLOT = { tan: 0, sec: 1, cot: 2, csc: 3 } as const
-type Seg = { from: readonly [number, number]; to: readonly [number, number] }
-const X1: Seg[] = [{ from: [1, -FAR], to: [1, FAR] }]
-const Y1: Seg[] = [{ from: [-FAR, 1], to: [FAR, 1] }]
 const fmt = (v: number) => (Number.isFinite(v) && Math.abs(v) < 1e6 ? formatNumber(v) : 'undefined')
 
 /**
@@ -30,64 +26,103 @@ const fmt = (v: number) => (Number.isFinite(v) && Math.abs(v) < 1e6 ? formatNumb
  * distance csc θ.
  */
 export function TangentLine() {
-  const state = useFigureState({
-    theta: slider(0, TAU, 0.9, { step: 0.01, label: 'angle θ (rad)' }),
-    cot: setting(false, { label: 'show cot θ and csc θ on the line y = 1' }),
-  })
-  const { theta } = state
+  const { values, set } = useParams({ theta: 0.9, cot: false as boolean })
+  const { theta } = values
+  const tokens = useTokens()
   const c = Math.cos(theta)
   const s = Math.sin(theta)
   const tan = s / c
   const cot = c / s
 
-  const g = useMemo(() => {
-    const line: Seg[] = [{ from: [-FAR * c, -FAR * s], to: [FAR * c, FAR * s] }]
-    const radius: Seg[] = [{ from: [0, 0], to: [c, s] }]
-    const tanSeg: Seg[] = Math.abs(c) > 1e-6 ? [{ from: [1, 0], to: [1, tan] }] : []
-    const secSeg: Seg[] = Math.abs(c) > 1e-6 ? [{ from: [0, 0], to: [1, tan] }] : []
-    const cotSeg: Seg[] = Math.abs(s) > 1e-6 ? [{ from: [0, 1], to: [cot, 1] }] : []
-    const cscSeg: Seg[] = Math.abs(s) > 1e-6 ? [{ from: [0, 0], to: [cot, 1] }] : []
-    return { line, radius, tanSeg, secSeg, cotSeg, cscSeg }
-  }, [c, s, tan, cot])
+  const build = useCallback(
+    (fig: Figure) => {
+      const curves: Curve[] = [
+        { name: 'unit circle', x: UNIT.x, y: UNIT.y, colour: tokens.muted },
+        { name: 'tangent line x = 1', x: [1, 1], y: [-FAR, FAR], colour: tokens.muted },
+      ]
+      if (values.cot)
+        curves.push({ name: 'line y = 1', x: [-FAR, FAR], y: [1, 1], colour: tokens.muted, dash: 'dashed' })
+      curves.push(
+        {
+          name: 'line through O and P',
+          x: [-FAR * c, FAR * c],
+          y: [-FAR * s, FAR * s],
+          colour: tokens.fg,
+          dash: 'dashed',
+          width: 1,
+        },
+        { name: 'radius', x: [0, c], y: [0, s], colour: tokens.fg, width: 1.5 },
+      )
+      if (Math.abs(c) > 1e-6) {
+        curves.push(
+          { name: 'sec θ', x: [0, 1], y: [0, tan], colour: slotColour(tokens, SLOT.sec), width: 4 },
+          { name: 'tan θ', x: [1, 1], y: [0, tan], colour: slotColour(tokens, SLOT.tan), width: 4 },
+        )
+      }
+      if (values.cot && Math.abs(s) > 1e-6) {
+        curves.push(
+          { name: 'csc θ', x: [0, cot], y: [0, 1], colour: slotColour(tokens, SLOT.csc), width: 4 },
+          { name: 'cot θ', x: [0, cot], y: [1, 1], colour: slotColour(tokens, SLOT.cot), width: 4 },
+        )
+      }
+      return cartesian(
+        [
+          lines(curves),
+          points([{ name: 'where the line cuts the circle', x: [c, -c], y: [s, -s], colour: tokens.muted, size: 6 }]),
+          tags([[c, s]], ['P'], tokens.fg),
+        ],
+        { figure: fig, aspect: 'equal', x: { label: 'x', limits: [-R, R] }, y: { label: 'y', limits: [-R, R] } },
+      )
+    },
+    [c, s, tan, cot, values.cot, tokens],
+  )
 
-  const x = useAxis({ label: 'x', range: [-R, R] })
-  const y = useAxis({ label: 'y', range: [-R, R], equal: x })
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Tangent and secant as lengths"
-      state={state}
       caption="Drag the point P around the unit circle. The dashed line through the origin and P cuts the circle twice; it meets the tangent line x = 1 (grey, touching the circle at (1, 0)) at the point (1, tan θ). The blue segment along the tangent line has signed length tan θ, and the orange segment from the origin has length |sec θ|: the triangle with vertices (0, 0), (cos θ, 0) and P, scaled by 1/cos θ, is the triangle with vertices (0, 0), (1, 0) and (1, tan θ). Near θ = π/2 the line becomes vertical and never meets x = 1, so tan θ and sec θ are undefined there. Switch on the second pair to see cot θ and csc θ on the line y = 1."
-      readouts={
+      controls={
         <>
-          <Readout label="θ" value={`${formatNumber(theta)} rad = ${formatNumber(toDegrees(theta))}°`} />
-          <Readout label="tan θ = sin θ / cos θ" value={fmt(tan)} />
-          <Readout label="sec θ = 1 / cos θ" value={fmt(1 / c)} />
-          <Readout label="cot θ = cos θ / sin θ" value={fmt(cot)} />
-          <Readout label="csc θ = 1 / sin θ" value={fmt(1 / s)} />
-          <Readout label="1 + tan²θ − sec²θ" value={fmt(1 + tan * tan - 1 / (c * c))} />
+          <NumberField
+            label="angle θ (rad)"
+            value={theta}
+            onChange={(v) => set({ theta: v })}
+            min={0}
+            max={TAU}
+            step={0.01}
+          />
+          <Toggle label="show cot θ and csc θ on the line y = 1" value={values.cot} onChange={(v) => set({ cot: v })} />
         </>
       }
+      readouts={[
+        { label: 'θ', value: `${formatNumber(theta)} rad = ${formatNumber(toDegrees(theta))}°` },
+        { label: 'tan θ = sin θ / cos θ', value: fmt(tan) },
+        { label: 'sec θ = 1 / cos θ', value: fmt(1 / c) },
+        { label: 'cot θ = cos θ / sin θ', value: fmt(cot) },
+        { label: 'csc θ = 1 / sin θ', value: fmt(1 / s) },
+        { label: '1 + tan²θ − sec²θ', value: fmt(1 + tan * tan - 1 / (c * c)) },
+      ]}
     >
       <div className="mx-auto w-full max-w-lg">
-        <Plot x={x} y={y} fitHeight>
-          <Curve name="unit circle" x={UNIT.x} y={UNIT.y} muted silent />
-          <Segments name="tangent line x = 1" segments={X1} muted />
-          {state.cot && <Segments name="line y = 1" segments={Y1} muted dashed />}
-          <Segments name="line through O and P" segments={g.line} emphasis dashed width={1} />
-          <Segments name="radius" segments={g.radius} emphasis width={1.5} />
-          <Segments name="sec θ" segments={g.secSeg} slot={SLOT.sec} width={4} />
-          <Segments name="tan θ" segments={g.tanSeg} slot={SLOT.tan} width={4} />
-          {state.cot && <Segments name="csc θ" segments={g.cscSeg} slot={SLOT.csc} width={4} />}
-          {state.cot && <Segments name="cot θ" segments={g.cotSeg} slot={SLOT.cot} width={4} />}
-          <Points name="where the line cuts the circle" x={[c, -c]} y={[s, -s]} muted size={6} />
-          <Handle
-            kind="point"
-            at={[c, s]}
-            label="P"
-            onDrag={([a, b]) => state.set('theta', wrapPositive(Math.atan2(b, a)))}
-          />
-        </Plot>
+        <ResponsiveChart
+          square
+          build={build}
+          overlay={
+            <DraggablePoints
+              points={[[c, s]]}
+              labels={['P']}
+              colour={tokens.fg}
+              constrain={onCircle([0, 0], 1)}
+              onChange={(pts) => {
+                const p = pts[0]
+                if (p !== undefined) set({ theta: Math.round(wrapPositive(Math.atan2(p[1], p[0])) * 100) / 100 })
+              }}
+            />
+          }
+        />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

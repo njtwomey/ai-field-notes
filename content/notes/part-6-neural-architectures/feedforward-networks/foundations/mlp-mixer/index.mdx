@@ -2,25 +2,149 @@
 title: 'MLP-Mixer and gMLP'
 kind: concept
 summary: 'MLP-Mixer splits an image into patches and alternates a token-mixing MLP, applied across patches for each channel, with a channel-mixing MLP, applied across channels for each patch. gMLP adds a spatial gating unit; neither uses convolution or attention.'
-tags: [neural-networks, computer-vision, deep-learning]
-aliases: ['MLP-Mixer', 'gMLP', 'token mixing', 'spatial gating unit']
+tags: [neural-networks, computer-vision, deep-learning, worked-example]
+aliases: ['MLP-Mixer', 'gMLP', 'token mixing', 'channel mixing', 'spatial gating unit', 'ResMLP']
 requires: [multilayer-perceptron, layer-normalisation]
-related: [vision-transformer, convolution-versus-attention-in-vision]
-references: []
-status: stub
-updated: 2026-10-17
+related: [vision-transformer, convolution-versus-attention-in-vision, convolutional-layer, depthwise-and-grouped-convolution, gated-feed-forward-layers, residual-connections]
+references: [tolstikhin2021mixer, liu2021gmlp, touvron2021resmlp, yu2022metaformer]
+status: draft
+updated: 2026-12-11
 ---
 
+import { MixingMatrices } from './MixingMatrices'
+
 <Definition>
-To be written.
+**MLP-Mixer** cuts an image into $S$ non-overlapping patches, maps each patch linearly to a vector of $C$ channels, and
+stacks the results as the rows of a table $\Xmat \in \reals^{S \times C}$. Each **Mixer layer** applies two
+<NoteLink to="multilayer-perceptron">multilayer perceptrons</NoteLink> with <NoteLink to="residual-connections">residual
+connections</NoteLink>:
+
+$$
+\Umat = \Xmat + \paren{\mathrm{MLP}_{\text{tok}}\paren{\mathrm{LN}(\Xmat)^\top}}^\top, \qquad
+\Ymat = \Umat + \mathrm{MLP}_{\text{ch}}\paren{\mathrm{LN}(\Umat)}.
+$$
+
+The **token-mixing** perceptron $\mathrm{MLP}_{\text{tok}} : \reals^S \to \reals^S$
+acts on each column, one channel across all patches, with the same weights for every channel. The **channel-mixing**
+perceptron $\mathrm{MLP}_{\text{ch}} : \reals^C \to \reals^C$ acts on each row, one patch across all channels, with the
+same weights for every patch. $\mathrm{LN}$ is <NoteLink to="layer-normalisation">layer normalisation</NoteLink> over
+the channels of each patch <Cite id="tolstikhin2021mixer" />.
 </Definition>
 
 ## Intuition
 
+Every image model alternates two operations: mixing information within one location (across channels) and mixing it
+between locations. A <NoteLink to="convolutional-layer">convolution</NoteLink> does both at once over a small
+neighbourhood. A <NoteLink to="vision-transformer">vision transformer</NoteLink> mixes locations with self-attention,
+whose weights are computed from the data, and mixes channels with a perceptron. MLP-Mixer keeps the transformer's layout
+of patches, residual connections and layer norms, and replaces self-attention by a second perceptron whose weights are
+fixed after training. Locations are then mixed by a learned perceptron across the $S$ patches, the same for every image.
+
+The result is an architecture made only of <NoteLink to="matrix-multiplication">matrix multiplications</NoteLink>, layer
+norms and an elementwise nonlinearity. It tests how much of the success of
+<NoteLink to="convolutional-networks">convolutional networks</NoteLink> and transformers comes from their particular
+mixing operations, and how much from the patch layout and scale of training <Cite id="tolstikhin2021mixer" />.
+
 ## Details
+
+**Layer by layer.** A Mixer has a patch embedding, $L$ identical Mixer layers, <NoteLink to="pooling-and-strides">global
+average pooling</NoteLink> over the $S$ patches and a linear classifier. The token-mixing perceptron has hidden width
+$D_S$ and the channel-mixing perceptron hidden width $D_C$, both with <Gloss name="gelu" /> activations. The
+token-mixing weights are shared across channels, so a Mixer layer mixes locations as a depthwise operation over the
+whole grid, and the channel-mixing perceptron is a $1 \times 1$ convolution <Cite id="tolstikhin2021mixer" />.
+
+**Position.** The token-mixing perceptron gives each patch position its own weights, so the layer already knows where
+each patch is and Mixer uses no <NoteLink to="positional-encoding">position embeddings</NoteLink>. The same fact removes
+translation equivariance. A convolution applies one stencil at every position, so shifting the image shifts the output.
+A token-mixing layer applies a different weighting at every position, so a shifted image produces an unrelated output.
+The model has to learn, from data, that a shifted object is the same object.
+
+**Cost.** For fixed $D_S$ and $C$, a Mixer layer costs time linear in the number of patches $S$, against quadratic for
+self-attention. Its token-mixing weights have $2 S D_S + S + D_S$ entries, so the number of patches, and with it the
+input resolution, is fixed at training time.
+
+**Results.** Trained on large datasets or with strong regularisation, Mixer reaches image-classification accuracy
+competitive with convolutional networks and vision transformers at comparable pre-training and inference cost; on small
+datasets without such help it falls behind, as models with fewer built-in assumptions do
+<Cite id="tolstikhin2021mixer" />.
+
+**gMLP.** The gMLP block replaces the token-mixing perceptron by a **spatial gating unit**
+<Cite id="liu2021gmlp" />. A block projects each patch's $C$ channels up to $2e$ with GELU, splits the result
+$\Zmat \in \reals^{S \times 2e}$ into halves $\Zmat_1, \Zmat_2 \in \reals^{S \times e}$, and gates one with a
+location-mixed copy of the other:
+
+$$
+s(\Zmat) = \Zmat_1 \odot \paren{\Wmat\,\mathrm{LN}(\Zmat_2) + \bvec\ones^\top}, \qquad \Wmat \in \reals^{S \times S},\
+\bvec \in \reals^S,
+$$
+
+then projects back to $C$ channels and adds the residual. $\Wmat$ starts near zero and $\bvec$ at one, so every block
+starts as a plain channel perceptron and learns how much to mix. The gate multiplies, which gives gMLP the
+input-dependent interaction that self-attention gets from its attention weights. With it, gMLP matches vision
+transformers on image classification and BERT-style transformers on masked-language-model perplexity
+<Cite id="liu2021gmlp" />. **ResMLP** is a close relative that replaces the layer norms by per-channel affine maps and
+uses a single linear layer for token mixing <Cite id="touvron2021resmlp" />.
+
+**Practice.** None of the three displaced convolution or attention as defaults. Their lasting contribution is the
+template of a patch table processed by alternating token mixers and channel perceptrons, which later work reuses with
+other token mixers. PoolFormer uses spatial average pooling as its token mixer and reaches 82.1% top-1 accuracy on
+ImageNet-1K, above DeiT-B and ResMLP-B24, which its authors read as evidence that the template, which they call
+MetaFormer, matters more than the particular mixing operation <Cite id="yu2022metaformer" />. See
+<NoteLink to="convolution-versus-attention-in-vision">convolution versus attention in vision</NoteLink>.
 
 ## Worked example
 
+**Shapes through one Mixer layer.** Take a $32 \times 32$ colour image and patches of $8 \times 8$ pixels. There are
+$S = 4 \times 4 = 16$ patches, each of $8 \cdot 8 \cdot 3 = 192$ numbers. A linear patch embedding with $C = 8$ channels
+has $192 \cdot 8 + 8 = 1544$ parameters and produces $\Xmat \in \reals^{16 \times 8}$. Let $D_S = D_C = 32$.
+
+1. Layer-normalise each row of $\Xmat$: shape $16 \times 8$.
+2. Transpose: $8 \times 16$, one row per channel.
+3. Token-mixing perceptron on each of the 8 rows: $16 \to 32 \to 16$, so $8 \times 32$ after the hidden layer and
+   $8 \times 16$ after the output.
+4. Transpose back and add $\Xmat$: $\Umat \in \reals^{16 \times 8}$.
+5. Layer-normalise each row of $\Umat$, then the channel-mixing perceptron on each of the 16 rows: $8 \to 32 \to 8$,
+   so $16 \times 32$ then $16 \times 8$.
+6. Add $\Umat$: $\Ymat \in \reals^{16 \times 8}$, the shape the layer started with.
+
+**Counting parameters.** The token-mixing perceptron has $16 \cdot 32 + 32 + 32 \cdot 16 + 16 = 1072$ parameters, the
+channel-mixing perceptron $8 \cdot 32 + 32 + 32 \cdot 8 + 8 = 552$, and the two layer norms a scale and a shift per
+channel, $2 \cdot 2 \cdot 8 = 32$: 1656 in all. For comparison, a $3 \times 3$
+<NoteLink to="depthwise-and-grouped-convolution">depthwise convolution</NoteLink> over the same 8 channels has
+$9 \cdot 8 = 72$ weights, the same at every patch.
+
+**A spatial gating unit with three patches.** Take $S = 3$ patches of one channel, $\Zmat_1 = (1, 2, 3)^\top$, and
+suppose the normalised second half is $(2, 0, -2)^\top$. Let $\Wmat$ mix each patch with the ones before it,
+
+$$
+\Wmat = \begin{pmatrix} 0 & 0 & 0 \\ 0.5 & 0 & 0 \\ 0.5 & 0.5 & 0 \end{pmatrix}, \qquad \bvec = (1, 1, 1)^\top.
+$$
+
+The gate is $\Wmat(2, 0, -2)^\top + \bvec = (0, 1, 1)^\top + (1, 1, 1)^\top = (1, 2, 2)^\top$, and the output is
+$(1, 2, 3) \odot (1, 2, 2) = (1, 4, 6)$. At initialisation, with $\Wmat = \zeros$, the gate is $(1, 1, 1)^\top$ and
+the unit passes $\Zmat_1$ through unchanged. The lower-triangular $\Wmat$ here makes the unit causal, the form gMLP
+uses for language modelling.
+
+**Banded against dense.** The figure builds both mixing matrices for one channel on a grid of patches. The
+convolution's matrix is built with the engine's convolution applied to one image per patch with a single 1 in it; with
+circular padding every row holds the same $3 \times 3$ stencil, shifted. The token-mixing matrix is a dense layer as
+initialised. Shifting a random patch image by one patch and comparing $\Mmat\,\mathrm{shift}(\xvec)$ with
+$\mathrm{shift}(\Mmat\xvec)$ gives a difference of exactly 0 for the convolution and a difference of order 1 for the
+dense matrix.
+
+<MixingMatrices />
+
 ## Assumptions
 
+- The input has a fixed size, so the number of patches $S$ is fixed. The token-mixing weights are tied to it.
+- Enough data to learn spatial structure that a convolution would supply: locality, translation equivariance and
+  smoothness across neighbouring patches.
+
 ## Pitfalls
+
+- **Changing the resolution.** A Mixer trained on 196 patches cannot read 256 without new token-mixing weights, so a
+  change of input resolution means retraining or fine-tuning the token-mixing layers.
+- **Small datasets.** Without pretraining or heavy augmentation, Mixer overfits where a convolutional network of the
+  same size does not, because nothing in it prefers nearby patches.
+- **Reading the weights as attention.** Token-mixing weights are the same for every image. They show which positions a
+  layer combines on average, not which parts of a particular image it attends to.

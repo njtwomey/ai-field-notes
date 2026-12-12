@@ -9,8 +9,10 @@ partOf: [class-imbalance]
 related: [smote-and-variants, class-weights, calibration-under-imbalance]
 references: [chen2004, liu2009, seiffert2010, dalpozzolo2015, elor2022]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-11
 ---
+
+import { BalancedEnsembles } from './BalancedEnsembles'
 
 <Definition>
 An **ensemble method for imbalance** trains $T$ base models, each on a training set in which the classes are
@@ -103,6 +105,37 @@ A data set has $n_1 = 100$ positives and $n_0 = 10\,000$ negatives, a ratio of 1
 - BalanceCascade with $T = 10$ sets $f = 0.01^{1/9} = 0.599$: each stage misclassifies about 60% of the remaining
   negatives, which stay in the pool, and the correctly classified 40% are removed.
 
+## Experiment: a balanced forest against a plain forest
+
+The figure trains a plain <NoteLink to="random-forest">random forest</NoteLink> and a balanced ensemble on one sample:
+two Gaussian classes in two dimensions with identity covariance, means 2.5 apart, 20 positives and 1000 negatives (a
+ratio of 1 to 50). Both ensembles have 50 members and fully grown trees (minimum leaf size 1). A test sample of 200
+positives and 10 000 negatives, at the same prevalence, scores them. The true posterior of this generator ranks the test
+cases with an <Gloss name="auroc" /> of 0.961, the best any model can reach. Fifty balanced trees, each drawing 20
+negatives, see on average $1 - 0.98^{50} = 0.64$ of the negatives.
+
+<BalancedEnsembles />
+
+At the defaults (balanced random forest, seed 0) four effects show.
+
+- **The 0.5 boundary moves into the majority class.** The plain forest predicts positive for few cases: recall 0.34 at
+  precision 0.68. The balanced forest's boundary encloses much more of the majority class: recall 0.87 at precision
+  0.12. The plain forest reaches similar operating points by <NoteLink to="threshold-moving">lowering its
+  threshold</NoteLink>.
+- **The ranking improves, for a reason specific to trees.** AUROC rises from 0.83 to 0.94. A fully grown tree on data at
+  1 to 50 isolates each training positive in a small leaf, so a test positive that falls outside those leaves gets no
+  votes. On this generator about a third of the test positives receive a score of exactly 0 from the plain forest, tied
+  with about 90% of the negatives. Every tree of the balanced forest sees as many positives as negatives, so its leaves
+  in the minority region are larger and its scores separate those cases. A minimum leaf size of 5 raises the plain
+  forest's AUROC to 0.90 and closes most of the gap.
+- **Precision at the top of the ranking does not improve.** <Gloss name="ap">Average precision</Gloss>, which weighs the
+  cases ranked first, is 0.38 for the plain forest and 0.34 for the balanced forest. The plain forest is ahead on each
+  of three seeds tried. EasyEnsemble at the same settings reaches 0.44.
+- **The probabilities are inflated.** The balanced forest's mean predicted probability is 0.19 against a prevalence of
+  0.020; the plain forest's is 0.017. The balanced scores need the prior correction of
+  <NoteLink to="calibration-under-imbalance">calibration under imbalance</NoteLink> before they are read as
+  probabilities.
+
 ## Cost
 
 EasyEnsemble and balanced forests train $T$ models on $2n_1$ examples each, so their total training cost is that of
@@ -119,7 +152,8 @@ sequential.
 - **Every model sees every positive.** The ensemble reduces variance from the majority sample but not from the
   scarcity of positives.
 - **BalanceCascade discards negatives that earlier models classify correctly.** If the early models are poor, it
-  discards negatives that were informative, and it is more sensitive to label noise than EasyEnsemble.
+  discards negatives that were informative, and it is more sensitive to <NoteLink to="label-noise">label
+  noise</NoteLink> than EasyEnsemble.
 - **Alternatives.** A single model trained with <NoteLink to="class-weights">class weights</NoteLink> uses all the data
   without resampling. For strong learners such as <NoteLink to="gradient-boosting">gradient-boosted trees</NoteLink>,
   weights or <NoteLink to="threshold-moving">threshold tuning</NoteLink> are the simpler first choice

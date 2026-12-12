@@ -1,18 +1,10 @@
-import { useMemo } from 'react'
-import {
-  Curve,
-  Figure,
-  float,
-  formatNumber,
-  int,
-  Plot,
-  Readout,
-  useAxis,
-  useFigureState,
-  type AxisModel,
-} from 'aifn-render'
-import { linspace, toFlat } from 'aifn-compute/foundation/tensor'
-import { normal, stream, type Stream, uniform } from 'aifn-compute/foundation/random'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { Generator, keyFromPath } from 'omai-engine/random'
+import { item, linspace, toFlat } from 'omai-engine/tensor'
 
 const mean = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0) / xs.length
 
@@ -30,11 +22,11 @@ const bin = (x: number) => Math.min(BINS - 1, Math.floor(x * BINS))
 
 type Sample = { bins: [number[], number[]]; y: number[] }
 
-function sample(r: Stream, n: number): Sample {
-  const x = Array.from({ length: n }, () => [uniform(r), uniform(r)])
+function sample(r: Generator, n: number): Sample {
+  const x = Array.from({ length: n }, () => [item(r.uniform([])), item(r.uniform([]))])
   return {
     bins: [x.map(([a]) => bin(a)), x.map(([, b]) => bin(b))],
-    y: x.map(([a, b]) => TRUE[0](a) + TRUE[1](b) + NOISE * normal(r)),
+    y: x.map(([a, b]) => TRUE[0](a) + TRUE[1](b) + NOISE * item(r.normal([]))),
   }
 }
 
@@ -79,44 +71,57 @@ function boost(train: Sample, test: Sample, nu: number) {
 }
 
 export function EbmShapes() {
-  const state = useFigureState({
-    rounds: int(100, { ge: 1, le: ROUNDS, scale: 'log10', suggestions: [1, 10, 100, 1000, ROUNDS], label: 'rounds' }),
-    nu: float(0.01, { gt: 0, le: 1, scale: 'log10', suggestions: [0.01, 0.1, 1], label: 'learning rate ν' }),
-    seed: int(2, { ge: 0, label: 'seed' }),
-  })
-  const { nu, seed } = state
+  const { values, set } = useParams({ rounds: 100, nu: 0.01, seed: 2 })
+  const { nu, seed } = values
+  const tk = useTokens()
 
   const samples = useMemo(() => {
-    const r = stream(seed)
+    const r = new Generator(keyFromPath(0, seed))
     return { train: sample(r, N), test: sample(r, N_TEST) }
   }, [seed])
   const run = useMemo(() => boost(samples.train, samples.test, nu), [samples, nu])
-  const rounds = Math.min(ROUNDS, Math.max(1, Math.round(state.rounds)))
+  const rounds = Math.min(ROUNDS, Math.max(1, Math.round(values.rounds)))
   const current = run.history[rounds - 1]
   const bestTest = run.history.reduce((b, h, i) => (h.testRmse < run.history[b].testRmse ? i : b), 0)
 
-  const axes: [AxisModel, AxisModel][] = [
-    [useAxis({ label: 'x₁', range: [0, 1] }), useAxis({ label: 'f₁(x₁)', range: [-1.4, 1.4] })],
-    [useAxis({ label: 'x₂', range: [0, 1] }), useAxis({ label: 'f₂(x₂)', range: [-1.4, 1.4] })],
-  ]
-  const panel = (j: 0 | 1) => {
-    // Centre each shape over the training points, as EBM reports it; the intercept carries the mean.
-    const c = mean(run.trainBins[j].map((b) => current.shapes[j][b]))
-    const trueMean = mean(GRID.map(TRUE[j]))
-    const xs = Array.from({ length: BINS }, (_, b) => [b / BINS, (b + 1) / BINS]).flat()
-    const ys = current.shapes[j].flatMap((v) => [v - c, v - c])
-    return (
-      <Plot x={axes[j][0]} y={axes[j][1]} height={240}>
-        <Curve name="true effect" x={GRID} y={GRID.map((g) => TRUE[j](g) - trueMean)} slot={2} dashed />
-        <Curve name={`f${j === 0 ? '₁' : '₂'} (step function)`} x={xs} y={ys} slot={1} />
-      </Plot>
-    )
-  }
+  const panel = useCallback(
+    (j: 0 | 1) => (fig: Figure) => {
+      // Centre each shape over the training points, as EBM reports it; the intercept carries the mean.
+      const c = mean(run.trainBins[j].map((b) => current.shapes[j][b]))
+      const trueMean = mean(GRID.map(TRUE[j]))
+      const xs = Array.from({ length: BINS }, (_, b) => [b / BINS, (b + 1) / BINS]).flat()
+      const ys = current.shapes[j].flatMap((v) => [v - c, v - c])
+      const sub = j === 0 ? '₁' : '₂'
+      return cartesian(
+        [
+          lines([
+            {
+              name: 'true effect',
+              x: GRID,
+              y: GRID.map((g) => TRUE[j](g) - trueMean),
+              colour: tk.tab2,
+              dash: 'dashed',
+            },
+            { name: `f${sub} (step function)`, x: xs, y: ys, colour: tk.tab1 },
+          ]),
+        ],
+        {
+          figure: fig,
+          x: { label: `x${sub}`, limits: [0, 1] },
+          y: { label: `f${sub}(x${sub})`, limits: [-1.4, 1.4] },
+        },
+      )
+    },
+    [run, current, tk],
+  )
+  const build0 = useMemo(() => panel(0), [panel])
+  const build1 = useMemo(() => panel(1), [panel])
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Cyclic boosting builds an additive model of step functions"
-      state={state}
       caption={
         <>
           Five hundred points from y = sin(2πx₁) + 4(x₂ − ½)² + noise with standard deviation 0.4. Each feature is cut
@@ -126,22 +131,44 @@ export function EbmShapes() {
           ragged sooner. The test error is measured on a thousand fresh points; its floor is the noise, 0.4.
         </>
       }
-      readouts={
+      controls={
         <>
-          <Readout label="rounds" value={String(rounds)} />
-          <Readout label="train RMSE" value={formatNumber(current.trainRmse)} />
-          <Readout label="test RMSE" value={formatNumber(current.testRmse)} />
-          <Readout
-            label="best test RMSE (round)"
-            value={`${formatNumber(run.history[bestTest].testRmse)} (${bestTest + 1})`}
+          <NumberField
+            label="rounds"
+            value={values.rounds}
+            onChange={(v) => set({ rounds: v })}
+            min={1}
+            max={ROUNDS}
+            integer
+            log
+            ladder={[1, 10, 100, 1000, ROUNDS]}
           />
+          <NumberField
+            label="learning rate ν"
+            value={nu}
+            onChange={(v) => set({ nu: v })}
+            min={0.0001}
+            max={1}
+            log
+            ladder={[0.01, 0.1, 1]}
+          />
+          <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={0} integer />
         </>
       }
+      readouts={[
+        { label: 'rounds', value: String(rounds) },
+        { label: 'train RMSE', value: formatNumber(current.trainRmse) },
+        { label: 'test RMSE', value: formatNumber(current.testRmse) },
+        {
+          label: 'best test RMSE (round)',
+          value: `${formatNumber(run.history[bestTest].testRmse)} (${bestTest + 1})`,
+        },
+      ]}
     >
       <div className="grid gap-2 md:grid-cols-2">
-        {panel(0)}
-        {panel(1)}
+        <ResponsiveChart className="min-w-0" aspect={360 / 240} build={build0} />
+        <ResponsiveChart className="min-w-0" aspect={360 / 240} build={build1} />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

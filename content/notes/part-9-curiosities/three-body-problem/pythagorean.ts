@@ -4,11 +4,10 @@
  * one system, the second with mass 3 moved by δ along x, so that both share every accepted step of the adaptive
  * solver and their separation is read at the same times.
  *
- * Plain physics and bookkeeping, no React. The integration is the engine's Dormand–Prince 5(4) pair.
+ * Plain physics and bookkeeping, no React. The integration is the engine's Dormand–Prince 5(4) pair (`rk45`).
  */
-import { dormandPrince, type Rhs } from 'aifn-compute/dynamics/ode'
-import { live } from 'aifn-compute/foundation/trace'
-import { toFlat } from 'aifn-compute/foundation/tensor'
+import { rk45, type OdeVectorField } from 'omai-engine/dynamics/ode'
+import { fromStorage, tensor, toFlat } from 'omai-engine/tensor'
 import { closestPair, energy, potentialGradient, velocities } from '../_shared/gravity'
 
 export const MASSES = [3, 4, 5] as const
@@ -19,7 +18,7 @@ const N = MASSES.length
 const D = 2 * N // positions (or momenta) of one copy
 
 /** The derivative of two independent copies, each state (q, p): q′ = p/m, p′ = −∇V(q). Length 4D. */
-export function twinRhs(softening: number): Rhs {
+export function twinRhs(softening: number): OdeVectorField {
   const m = [...MASSES]
   return (_t, x) => {
     const a = toFlat(x)
@@ -31,7 +30,7 @@ export function twinRhs(softening: number): Rhs {
       const g = potentialGradient(m, q, softening)
       for (let k = 0; k < D; k++) out[o + D + k] = -g[k]
     }
-    return out
+    return fromStorage(out, [4 * D], 'float64')
   }
 }
 
@@ -89,28 +88,37 @@ export function runPythagorean({
     failure: null,
     e0,
   }
-  const solver = dormandPrince(twinRhs(softening), { tEnd, rtol, atol: rtol / 100 })
+  const solver = rk45({ rtol, atol: rtol / 100 })
+  let state = solver.init(twinRhs(softening), 0, tensor([...qa0, ...zeros, ...qb0, ...zeros]), tEnd)
   let steps = 0
-  for (const { state } of live(solver, { x0: [...qa0, ...zeros, ...qb0, ...zeros] })) {
-    const a = toFlat(state.x)
+  for (;;) {
+    const a = toFlat(state.y)
     const qa = a.slice(0, D)
     const qb = a.slice(2 * D, 3 * D)
     let s = 0
     for (let k = 0; k < D; k++) s += (qa[k] - qb[k]) ** 2
-    run.time.push(state.time)
+    run.time.push(state.t)
     run.qa.push(qa)
     run.qb.push(qb)
     run.separation.push(Math.sqrt(s))
     run.energyError.push(Math.abs(energy(m, qa, a.slice(D, 2 * D), softening) / e0 - 1))
     run.closest.push(closestPair(m, qa))
-    if (state.diverged) {
-      run.failure = state.failure
+    if (state.status === 'failed') {
+      run.failure = state.message
       break
     }
+    if (state.status === 'finished') break
     if (++steps >= maxSteps) {
       run.failure = `stopped after ${maxSteps} steps`
       break
     }
+    state = solver.step(state)
+    // A step below 10⁻¹² max(1, |t|) ends the run, as a step size underflow.
+    if (
+      state.status === 'running' &&
+      state.attempts.some((a) => Math.abs(a.h) < 1e-12 * Math.max(1, Math.abs(state.t)))
+    )
+      state = { ...state, status: 'failed', message: 'step size underflow' }
   }
   return run
 }

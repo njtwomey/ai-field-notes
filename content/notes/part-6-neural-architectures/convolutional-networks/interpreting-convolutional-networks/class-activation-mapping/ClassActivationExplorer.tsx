@@ -1,40 +1,31 @@
-import { useMemo } from 'react'
-import {
-  Bars,
-  choice,
-  Figure,
-  float,
-  formatNumber,
-  int,
-  Plot,
-  Readout,
-  row,
-  slider,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
-import { stream } from 'aifn-compute/foundation/random'
-import { fromData, get, reshape, toFlat, toRows, type Tensor } from 'aifn-compute/foundation/tensor'
+import { useCallback, useMemo } from 'react'
+import { spearman } from 'omai-engine/stats'
+import { softmax, toFlat, type Value } from 'omai-engine/tensor'
+import { Generator } from 'omai-engine/random'
+import { bars, cartesian } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
 import {
   classActivationMap,
-  explanationSimilarity,
-  featureMaps,
+  gradCamMap,
   inputGradient,
+  layersBetween,
   normaliseMap,
-} from 'aifn-compute/learning/explain'
-import { activations, gradCam } from 'aifn-compute/nn/training'
-import { upsampleBilinear } from 'aifn-compute/signal/image'
-import { renderShapes, type ShapeItem, type ShapeName } from 'aifn-methods/data/synthetic'
-import { FixedHeight, ImageTile, useTrainedCnn } from '../_shared/figure-helpers'
+  upsample,
+} from '../_shared/explain'
+import { ImageTile, type TileHandle, useTrainedCnn } from '../_shared/figure-helpers'
+import { renderShapes, type ShapeItem, type ShapeName } from '../_shared/shape-texture'
 import {
   asInput,
   LAYER,
+  loadParams,
+  paramData,
+  type ParamData,
   SHAPE_CLASSES,
   shapesSetup,
   SIZE,
   smallCnn,
-  softmax,
-  type CnnParams,
 } from '../_shared/small-cnn'
 
 type Method = 'cam' | 'grad-cam' | 'grad-cam++' | 'grad-cam-conv1' | 'gradient'
@@ -53,32 +44,47 @@ const RANDOMISE: { value: Randomise; label: string; layers: number[] }[] = [
   { value: 'conv2', label: 'linear + conv2', layers: [LAYER.linear, LAYER.conv2] },
   { value: 'all', label: 'linear + conv2 + conv1', layers: [LAYER.linear, LAYER.conv2, LAYER.conv1] },
 ]
+const SECOND: { value: ShapeName | 'none'; label: string }[] = [
+  { value: 'none', label: 'none' },
+  ...SHAPE_CLASSES.map((s) => ({ value: s, label: s })),
+]
+const TARGETS = SHAPE_CLASSES.map((s, c) => ({ value: c, label: s }))
 
 const RADIUS = { a: 3.5, b: 4 }
-const net = smallCnn(SHAPE_CLASSES.length)
-const fresh = net.init(stream(99)) as CnnParams
+const K = SHAPE_CLASSES.length
+const HALF = SIZE / 2
+const clamp = (v: number, r: number) => Math.min(SIZE - r, Math.max(r, v))
 
-/** The chosen explanation of class c as a non-negative 16 x 16 map scaled to a largest value of 1. */
-function explain(params: CnnParams, x: Tensor, c: number, method: Method): Float64Array {
-  if (method === 'gradient') {
-    const f = (v: Tensor) => get(net.apply(params, reshape(v, [1, 1, SIZE, SIZE])), 0, c)
-    return normaliseMap(inputGradient(f, toFlat(x)).gradient.map(Math.abs))
-  }
-  if (method === 'grad-cam-conv1') return normaliseMap(gradCam(net, params, x, c, String(LAYER.relu1)).map)
-  let coarse: Float64Array
-  if (method === 'cam') {
-    const A = featureMaps(activations(net, params, x).activations[String(LAYER.relu2)] as Tensor)
-    const w = toRows((params[LAYER.linear] as { weight: Tensor }).weight) as number[][]
-    coarse = classActivationMap(
-      A,
-      w.map((r) => r[c]),
-    ).map((v) => Math.max(0, v))
-  } else {
-    coarse = gradCam(net, params, x, c, String(LAYER.relu2), {
-      weighting: method === 'grad-cam++' ? 'grad-cam++' : 'grad-cam',
-    }).map
-  }
-  return normaliseMap(toFlat(upsampleBilinear(fromData(coarse, [SIZE / 2, SIZE / 2]), [SIZE, SIZE])))
+/** The chosen explanation of class c as a non-negative SIZE × SIZE map scaled to a largest value of 1. */
+function explain(params: ParamData, image: Float64Array, c: number, method: Method): Float64Array {
+  const net = loadParams(smallCnn(K), params)
+  if (method === 'gradient') return normaliseMap(inputGradient(net, image, c))
+  const x = asInput(image)
+  const top = layersBetween(net, LAYER.gap, LAYER.linear + 1)
+  if (method === 'grad-cam-conv1')
+    return normaliseMap(
+      gradCamMap(layersBetween(net, 0, LAYER.pool1), layersBetween(net, LAYER.pool1, LAYER.linear + 1), x, c),
+    )
+  const coarse =
+    method === 'cam'
+      ? classActivationMap(toFlat(layersBetween(net, 0, LAYER.gap)(x)), classWeights(params, c)).map((v) =>
+          Math.max(0, v),
+        )
+      : gradCamMap(layersBetween(net, 0, LAYER.gap), top, x, c, method === 'grad-cam++' ? 'grad-cam++' : 'grad-cam')
+  return normaliseMap(upsample(coarse, HALF, HALF))
+}
+
+/** Row c of the linear layer's weight [K, 8]: the classifier weights of class c. */
+const classWeights = (params: ParamData, c: number) => {
+  const w = params[`${LAYER.linear}.weight`]
+  const d = w.shape[1]
+  return w.data.slice(c * d, (c + 1) * d)
+}
+
+/** Spearman's rank correlation of two maps, 0 when it is undefined (a constant map). */
+function rankCorrelation(a: Float64Array, b: Float64Array): number {
+  const rho = spearman(Array.from(a), Array.from(b)).statistic
+  return Number.isFinite(rho) ? rho : 0
 }
 
 /**
@@ -86,120 +92,153 @@ function explain(params: CnnParams, x: Tensor, c: number, method: Method): Float
  * by CAM, Grad-CAM, Grad-CAM++ or the plain input gradient, and the model-randomisation sanity check.
  */
 export function ClassActivationExplorer() {
-  const state = useFigureState({
-    training: row('1 · train the network', {
-      steps: int(120, { ge: 10, le: 600, suggestions: [60, 120, 240], label: 'Adam steps' }),
-      rate: float(0.02, { gt: 0, le: 0.5, suggestions: [0.005, 0.01, 0.02, 0.05], label: 'learning rate' }),
-    }),
-    scene: row('2 · input', {
-      first: choice<ShapeName>(SHAPE_CLASSES, 'disc', { label: 'first object' }),
-      second: choice<ShapeName | 'none'>(['none', ...SHAPE_CLASSES], 'cross', { label: 'second object' }),
-    }),
-    map: row('3 · map', {
-      target: choice<number>(
-        SHAPE_CLASSES.map((s, c) => ({ value: c, label: s })),
-        2,
-        { label: 'class c' },
-      ),
-      method: choice<Method>(METHODS, 'cam', { label: 'method' }),
-      randomise: choice<Randomise>(RANDOMISE, 'none', { label: 'layers re-initialised (sanity check)' }),
-    }),
-    ax: slider(RADIUS.a, SIZE - RADIUS.a, 4.5, { onChart: true }),
-    ay: slider(RADIUS.a, SIZE - RADIUS.a, 5, { onChart: true }),
-    bx: slider(RADIUS.b, SIZE - RADIUS.b, 11.5, { onChart: true }),
-    by: slider(RADIUS.b, SIZE - RADIUS.b, 11, { onChart: true }),
+  const t = useTokens()
+  const { values: state, set } = useParams({
+    steps: 120,
+    rate: 0.02,
+    first: 'disc' as ShapeName,
+    second: 'cross' as ShapeName | 'none',
+    target: 2,
+    method: 'cam' as Method,
+    randomise: 'none' as Randomise,
+    ax: 4.5,
+    ay: 5,
+    bx: 11.5,
+    by: 11,
   })
-  const { steps, rate } = state.training
-  const { first, second } = state.scene
-  const { target, method, randomise } = state.map
+  const { steps, rate, first, second, target, method, randomise, ax, ay, bx, by } = state
   const setup = useMemo(() => shapesSetup(steps, rate), [steps, rate])
-  const progress = useTrainedCnn(setup)
-  const trained = progress.params
+  const training = useTrainedCnn(setup)
+  const trained = training.trained?.params
 
+  /** The trained parameters with the chosen layers replaced by a fresh initialisation (seed 99). */
   const params = useMemo(() => {
     if (!trained) return null
-    const layers = RANDOMISE.find((r) => r.value === randomise)!.layers
-    return trained.map((p, i) => (layers.includes(i) ? fresh[i] : p))
+    const layers = RANDOMISE.find((r) => r.value === randomise)?.layers ?? []
+    if (!layers.length) return trained
+    const fresh = paramData(smallCnn(K, 99))
+    return Object.fromEntries(
+      Object.entries(trained).map(([k, v]) => [k, layers.includes(Number(k.split('.')[0])) ? fresh[k] : v]),
+    )
   }, [trained, randomise])
 
-  const { ax, ay, bx, by } = state
   const image = useMemo(() => {
     const items: ShapeItem[] = [{ shape: first, texture: 'solid', x: ax, y: ay, radius: RADIUS.a }]
     if (second !== 'none') items.push({ shape: second, texture: 'solid', x: bx, y: by, radius: RADIUS.b })
-    return renderShapes(SIZE, items, { noise: 0.05, stream: stream(5) })
+    return renderShapes(SIZE, items, { noise: 0.05, generator: new Generator(5) })
   }, [first, second, ax, ay, bx, by])
-  const x = useMemo(() => asInput(image), [image])
 
   const result = useMemo(() => {
     if (!params || !trained) return null
-    const z = toFlat(net.apply(params, x) as Tensor)
-    const map = explain(params, x, target, method)
+    const net = loadParams(smallCnn(K), params)
+    const z = Array.from(toFlat(net.forward(asInput(image)) as Value))
+    const map = explain(params, image, target, method)
     let check: { mean: number; bias: number } | null = null
     if (method === 'cam') {
-      const A = featureMaps(activations(net, params, x).activations[String(LAYER.relu2)] as Tensor)
-      const w = toRows((params[LAYER.linear] as { weight: Tensor }).weight) as number[][]
       const cam = classActivationMap(
-        A,
-        w.map((r) => r[target]),
+        toFlat(layersBetween(net, 0, LAYER.gap)(asInput(image))),
+        classWeights(params, target),
       )
       check = {
         mean: cam.reduce((a, b) => a + b, 0) / cam.length,
-        bias: toFlat((params[LAYER.linear] as { bias: Tensor }).bias)[target],
+        bias: params[`${LAYER.linear}.bias`].data[target],
       }
     }
-    const similarity =
-      randomise === 'none' ? null : explanationSimilarity(explain(trained, x, target, method), map).spearman
-    return { z: Array.from(z), p: softmax(Array.from(z)), map, check, similarity }
-  }, [params, trained, x, target, method, randomise])
+    const similarity = randomise === 'none' ? null : rankCorrelation(explain(trained, image, target, method), map)
+    return { z, p: Array.from(toFlat(softmax(z))), map, check, similarity }
+  }, [params, trained, image, target, method, randomise])
 
-  const classAxis = useAxis({ categories: [...SHAPE_CLASSES] })
-  const probAxis = useAxis({ label: 'p(class | x)', range: [0, 1] })
-  const handles = [
+  const handles: TileHandle[] = [
     {
-      at: [state.ax - 0.5, state.ay - 0.5] as [number, number],
-      onDrag: ([px, py]: [number, number]) => {
-        state.set('ax', Math.min(SIZE - RADIUS.a, Math.max(RADIUS.a, px + 0.5)))
-        state.set('ay', Math.min(SIZE - RADIUS.a, Math.max(RADIUS.a, py + 0.5)))
-      },
+      at: [ax - 0.5, ay - 0.5],
+      onDrag: ([px, py]) => set({ ax: clamp(px + 0.5, RADIUS.a), ay: clamp(py + 0.5, RADIUS.a) }),
       label: 'first object',
     },
   ]
   if (second !== 'none')
     handles.push({
-      at: [state.bx - 0.5, state.by - 0.5],
-      onDrag: ([px, py]: [number, number]) => {
-        state.set('bx', Math.min(SIZE - RADIUS.b, Math.max(RADIUS.b, px + 0.5)))
-        state.set('by', Math.min(SIZE - RADIUS.b, Math.max(RADIUS.b, py + 0.5)))
-      },
+      at: [bx - 0.5, by - 0.5],
+      onDrag: ([px, py]) => set({ bx: clamp(px + 0.5, RADIUS.b), by: clamp(py + 0.5, RADIUS.b) }),
       label: 'second object',
     })
-  const methodLabel = METHODS.find((m) => m.value === method)!.label
+  const contour = useMemo(() => (result ? { field: result.map, levels: [0.5] } : undefined), [result])
+  const blank = useMemo(() => new Float64Array(SIZE * SIZE), [])
+
+  const buildBars = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [bars([...SHAPE_CLASSES], [{ name: 'p(class | x)', values: result ? result.p : [0, 0, 0], colour: t.tab0 }])],
+        {
+          figure: fig,
+          legend: false,
+          y: { label: 'p(class | x)', limits: [0, 1] },
+        },
+      ),
+    [result, t],
+  )
+  const methodLabel = METHODS.find((m) => m.value === method)?.label ?? method
+  const trainingLabel = training.done
+    ? `${steps} steps done`
+    : `step ${Math.round(training.progress * steps)} of ${steps}`
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Where the network finds each class"
-      state={state}
-      caption={
-        'A network of two 3 × 3 convolutions, global average pooling and a linear layer is trained in the page on 16 × 16 images of single discs, squares and crosses. Left: an input with two objects; drag either object by its centre. The ink line is the half-maximum contour of the map. Middle: the map for class c, scaled to a largest value of 1; CAM and Grad-CAM at conv2 are computed on the 8 × 8 map and resampled bilinearly to 16 × 16. Right: the class probabilities. CAM and Grad-CAM at conv2 give the same map here, since the head is pooling plus a linear layer. Re-initialise layers from the top to run the model-randomisation test: a faithful map changes when the weights it describes change.'
-      }
-      readouts={
+      controls={
         <>
-          <Readout
-            label="training"
-            value={progress.done ? `${steps} steps done` : `step ${progress.losses.length} of ${steps}`}
+          <NumberField
+            label="Adam steps"
+            value={steps}
+            onChange={(v) => set({ steps: v })}
+            min={10}
+            max={600}
+            integer
+            ladder={[60, 120, 240]}
+            slider={false}
           />
-          {result &&
-            SHAPE_CLASSES.map((s, c) => <Readout key={s} label={`p(${s})`} value={formatNumber(result.p[c])} />)}
-          {result?.check && (
-            <Readout
-              label={`mean of CAM + bias = logit of ${SHAPE_CLASSES[target]}`}
-              value={`${formatNumber(result.check.mean)} + ${formatNumber(result.check.bias)} = ${formatNumber(result.z[target])}`}
-            />
-          )}
-          {result && result.similarity !== null && (
-            <Readout label="rank correlation with the trained network's map" value={formatNumber(result.similarity)} />
-          )}
+          <NumberField
+            label="learning rate"
+            value={rate}
+            onChange={(v) => set({ rate: v })}
+            min={0.001}
+            max={0.5}
+            ladder={[0.005, 0.01, 0.02, 0.05]}
+            slider={false}
+          />
+          <Select
+            label="first object"
+            value={first}
+            options={SHAPE_CLASSES.map((s) => ({ value: s, label: s }))}
+            onChange={(v) => set({ first: v })}
+          />
+          <Select label="second object" value={second} options={SECOND} onChange={(v) => set({ second: v })} />
+          <Select label="class c" value={target} options={TARGETS} onChange={(v) => set({ target: v })} />
+          <Select label="method" value={method} options={METHODS} onChange={(v) => set({ method: v })} />
+          <Select
+            label="layers re-initialised (sanity check)"
+            value={randomise}
+            options={RANDOMISE}
+            onChange={(v) => set({ randomise: v })}
+          />
         </>
       }
+      caption="A network of two 3 × 3 convolutions, global average pooling and a linear layer is trained in the page on 16 × 16 images of single discs, squares and crosses. Left: an input with two objects; drag either object by its centre. The ink line is the half-maximum contour of the map. Middle: the map for class c, scaled to a largest value of 1; CAM and Grad-CAM at conv2 are computed on the 8 × 8 map and resampled bilinearly to 16 × 16. Right: the class probabilities. CAM and Grad-CAM at conv2 give the same map here, since the head is pooling plus a linear layer. Re-initialise layers from the top to run the model-randomisation test: a faithful map changes when the weights it describes change."
+      readouts={[
+        { label: 'training', value: trainingLabel },
+        ...(result ? SHAPE_CLASSES.map((s, c) => ({ label: `p(${s})`, value: formatNumber(result.p[c]) })) : []),
+        ...(result?.check
+          ? [
+              {
+                label: `mean of CAM + bias = logit of ${SHAPE_CLASSES[target]}`,
+                value: `${formatNumber(result.check.mean)} + ${formatNumber(result.check.bias)} = ${formatNumber(result.z[target])}`,
+              },
+            ]
+          : []),
+        ...(result && result.similarity !== null
+          ? [{ label: "rank correlation with the trained network's map", value: formatNumber(result.similarity) }]
+          : []),
+      ]}
     >
       <div className="grid grid-cols-1 gap-4 md:grid-cols-[1fr_1fr_1fr]">
         <ImageTile
@@ -208,24 +247,20 @@ export function ClassActivationExplorer() {
           height={SIZE}
           range={[0, 1]}
           title="input"
-          contour={result ? { field: result.map, levels: [0.5] } : undefined}
+          contour={contour}
           handles={handles}
           ariaLabel="Input image with draggable objects"
         />
         <ImageTile
-          values={result ? result.map : new Float64Array(SIZE * SIZE)}
+          values={result ? result.map : blank}
           width={SIZE}
           height={SIZE}
           range={[0, 1]}
           title={`${methodLabel}, class ${SHAPE_CLASSES[target]}`}
           ariaLabel="Class activation map"
         />
-        <FixedHeight height={220}>
-          <Plot x={classAxis} y={probAxis} ariaLabel="Class probabilities">
-            <Bars name="p(class | x)" x={[0, 1, 2]} y={result ? result.p : [0, 0, 0]} />
-          </Plot>
-        </FixedHeight>
+        <ResponsiveChart className="min-w-0" aspect={1} label="Class probabilities" build={buildBars} />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

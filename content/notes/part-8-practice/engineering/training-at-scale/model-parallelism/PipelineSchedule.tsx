@@ -1,11 +1,15 @@
-import { useMemo } from 'react'
-import { choice, Figure, formatNumber, int, Plot, Raster, Readout, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import palette from '@design/palette.json'
+import { cartesian, heatmap } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { Choice, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
 
 type Kind = 'gpipe' | '1f1b'
 const KINDS = [
   { value: 'gpipe', label: 'GPipe' },
   { value: '1f1b', label: '1F1B' },
-] as const
+] as { value: Kind; label: string }[]
 
 type Op = { backward: boolean; mb: number }
 
@@ -74,37 +78,75 @@ function schedule(p: number, m: number, kind: Kind) {
 }
 
 export function PipelineSchedule() {
-  const state = useFigureState({
-    kind: choice<Kind>(KINDS, '1f1b', { label: 'schedule' }),
-    p: int(4, { min: 2, max: 8, step: 1, label: 'stages p' }),
-    m: int(8, { min: 1, max: 16, step: 1, label: 'micro-batches m' }),
-  })
-  const { z, total, peak } = useMemo(() => schedule(state.p, state.m, state.kind), [state.p, state.m, state.kind])
+  const tk = useTokens()
+  const { values, set } = useParams({ kind: '1f1b' as Kind, p: 4, m: 8 })
+  const { z, total, peak } = useMemo(() => schedule(values.p, values.m, values.kind), [values.p, values.m, values.kind])
   const x = useMemo(() => Array.from({ length: total }, (_, t) => t), [total])
-  const y = useMemo(() => Array.from({ length: state.p }, (_, s) => s + 1), [state.p])
-  const idle = z.flat().filter((v) => v === 0).length / (state.p * total)
+  const y = useMemo(() => Array.from({ length: values.p }, (_, s) => s + 1), [values.p])
+  const idle = z.flat().filter((v) => v === 0).length / (values.p * total)
 
-  const xAxis = useAxis({ label: 'time' })
-  const yAxis = useAxis({ label: 'stage' })
+  // palette.json's diverging ramp: forward (+1) red, backward (−1) blue, idle (0) the pale midpoint.
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          heatmap(z, {
+            x,
+            y,
+            smooth: 'cells',
+            ramp: [...palette.diverging.negative, palette.diverging.midpoint[tk.mode], ...palette.diverging.positive],
+            centre: 0,
+            range: [-1, 1],
+            label: 'forward (+1) / backward (−1)',
+          }),
+        ],
+        {
+          figure: fig,
+          x: { label: 'time', limits: [-0.5, total - 0.5] },
+          y: { label: 'stage', limits: [0.5, values.p + 0.5], ticks: { interval: 1 } },
+        },
+      ),
+    [z, x, y, total, values.p, tk.mode],
+  )
+
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Pipeline schedules and the bubble"
       purpose="Compare GPipe and 1F1B schedules and see how the bubble shrinks as the number of micro-batches grows."
-      state={state}
-      caption="Each row is one pipeline stage and each column one forward-pass time. Red cells are forward passes and blue cells backward passes, which take twice as long. Grey cells are the bubble, where a stage waits for its neighbour. GPipe and 1F1B have the same bubble, (p − 1)/(m + p − 1) of the time, but 1F1B starts backward passes early, so each stage holds the activations of at most p micro-batches instead of m."
-
-      readouts={
+      controls={
         <>
-          <Readout label="total time" value={`${total} forward units`} />
-          <Readout label="idle fraction" value={formatNumber(idle)} />
-          <Readout label="(p − 1)/(m + p − 1)" value={formatNumber((state.p - 1) / (state.m + state.p - 1))} />
-          <Readout label="activations held by stage 1" value={`${peak} micro-batches`} />
+          <Choice label="schedule" value={values.kind} options={KINDS} onChange={(v) => set({ kind: v })} />
+          <NumberField
+            label="stages p"
+            value={values.p}
+            onChange={(v) => set({ p: v })}
+            min={2}
+            max={8}
+            step={1}
+            integer
+          />
+          <NumberField
+            label="micro-batches m"
+            value={values.m}
+            onChange={(v) => set({ m: v })}
+            min={1}
+            max={16}
+            step={1}
+            integer
+          />
         </>
       }
+      readouts={[
+        { label: 'total time', value: `${total} forward units` },
+        { label: 'idle fraction', value: formatNumber(idle) },
+        { label: '(p − 1)/(m + p − 1)', value: formatNumber((values.p - 1) / (values.m + values.p - 1)) },
+        { label: 'activations held by stage 1', value: `${peak} micro-batches` },
+      ]}
+      caption="Each row is one pipeline stage and each column one forward-pass time. Red cells are forward passes and blue cells backward passes, which take twice as long. Grey cells are the bubble, where a stage waits for its neighbour. GPipe and 1F1B have the same bubble, (p − 1)/(m + p − 1) of the time, but 1F1B starts backward passes early, so each stage holds the activations of at most p micro-batches instead of m."
     >
-      <Plot x={xAxis} y={yAxis} height={60 + 32 * state.p}>
-        <Raster x={x} y={y} z={z} scale={'diverging'} range={[-1, 1]} valueLabel={'forward (+1) / backward (−1)'} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={720 / (60 + 32 * values.p)} narrowAspect={720 / (90 + 40 * values.p)} build={build} />
+    </FigureFrame>
   )
 }

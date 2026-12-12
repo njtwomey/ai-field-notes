@@ -5,24 +5,221 @@ summary: 'Distributional RL learns the whole distribution of the return $Z(s, a)
 tags: [reinforcement-learning, value-based-methods, worked-example]
 aliases: ['distributional Bellman equation', 'C51', 'categorical DQN', 'quantile regression DQN', 'QR-DQN', 'implicit quantile networks', 'return distribution']
 requires: [bellman-equations, deep-q-network]
-related: [wasserstein-distances, deep-q-network-improvements]
-references: []
-status: stub
-updated: 2026-10-17
+related: [wasserstein-distances, deep-q-network-improvements, quantile-regression, kullback-leibler-divergence, temporal-difference-learning]
+references: [bellemare2017, dabney2018, dabney2018iqn, rowland2018, bellemare2023, lyle2019, hessel2018]
+status: draft
+updated: 2026-12-05
 ---
 
+import { ReturnDistribution } from './ReturnDistribution'
+
 <Definition>
-To be written.
+**Distributional reinforcement learning** learns, for each state $s$ and action $a$, the probability distribution of the
+**return** $Z^\pi(s, a) = \sum_{t \ge 0}\gamma^t R_{t+1}$, the discounted sum of rewards from taking $a$ in $s$ and
+following the policy $\pi$ afterwards. The usual action value is its mean, $Q^\pi(s, a) = \expect\brack{Z^\pi(s, a)}$.
+The distribution satisfies a **distributional Bellman equation**, and learning methods apply it to a parametric family
+of distributions: probabilities on fixed atoms in C51, or values at fixed quantile levels in QR-DQN
+<Cite id="bellemare2017" /> <Cite id="dabney2018" />.
 </Definition>
 
 ## Intuition
 
+The return of an action is a random variable. Its randomness comes from rewards, transitions and the policy's own
+choices. A <NoteLink to="deep-q-network">deep Q-network</NoteLink> or any other value-based learner keeps one number per
+action, the mean, and every update moves that number towards a sampled target. Two actions with the same mean look
+identical to it, even if one always returns 3 and the other usually returns 7 but sometimes $-12$.
+
+The distribution keeps that difference. Knowing it supports risk-sensitive decisions, for example maximising the mean of
+the worst 20% of outcomes instead of the overall mean. It also changes what a neural network learns. A distributional
+target gives the network many outputs to fit per transition instead of one, and the resulting representations learned
+better Atari policies, even when actions were still chosen by their means <Cite id="bellemare2017" />. In tabular and
+linear settings the benefit disappears: there, distributional and expected updates give the same means, and the gains
+come from how deep networks learn from the richer target <Cite id="lyle2019" />.
+
+The figure runs the idea on a small walk. From the start, a ledge reaches the goal in 3 steps and a detour in 7. Every
+step pays $-1$, the goal pays 10, and each ledge step slips with probability $p$, which ends the walk with reward $-10$.
+The detour always returns 3. The ledge returns 7 when it holds and $-10$ to $-12$ when it slips.
+
+<ReturnDistribution />
+
 ## The distributional Bellman operator
+
+The Bellman equation for action values, $Q^\pi(s, a) = \expect\brack{R + \gamma Q^\pi(S', A')}$, holds because the
+return from $(s, a)$ is the first reward plus the <NoteLink to="markov-decision-process">discounted return</NoteLink>
+from the next pair. That statement is true of the random variables themselves, not only of their means:
+
+$$
+\begin{aligned}
+Z^\pi(s, a) &\overset{D}{=} R(s, a) + \gamma Z^\pi(S', A'), \\
+S' &\sim p(\cdot \mid s, a), \quad A' \sim \pi(\cdot \mid S').
+\end{aligned}
+$$
+
+Here $\overset{D}{=}$ means equal in distribution, $R(s, a)$ is the random reward and $p$ the transition probabilities.
+The right-hand side is a mixture: for each outcome $(r, s', a')$ of the first step, take the distribution of
+$Z^\pi(s', a')$, scale it by $\gamma$ and shift it by $r$, and weight it by the outcome's probability. The
+**distributional Bellman operator** $\mathcal{T}^\pi$ maps any assignment of distributions $Z$ to pairs to the
+assignment given by this right-hand side; $Z^\pi$ is its fixed point.
+
+To compare two assignments, take the worst case over pairs of the $p$-Wasserstein distance between their distributions:
+
+$$
+\bar d_p(Z_1, Z_2) = \sup_{s, a} W_p\paren{Z_1(s, a), Z_2(s, a)}.
+$$
+
+The <NoteLink to="wasserstein-distances">Wasserstein distance</NoteLink> $W_p$ is the smallest $L^p$ cost of moving one
+distribution's mass onto the other's; for $p = 1$ on the real line it is the area between the two
+<Gloss name="cdf">cumulative distribution functions</Gloss>. The central result is that $\mathcal{T}^\pi$ is a
+$\gamma$-contraction in $\bar d_p$ for every $p \in [1, \infty]$ <Cite id="bellemare2017" />:
+
+$$
+\bar d_p\paren{\mathcal{T}^\pi Z_1, \mathcal{T}^\pi Z_2} \le \gamma\,\bar d_p(Z_1, Z_2).
+$$
+
+The proof has two steps. Scaling two random variables by $\gamma$ scales their Wasserstein distance by $\gamma$, and
+adding the same reward to both leaves it unchanged, so each mixture component moves at most $\gamma\bar d_p(Z_1, Z_2)$.
+A mixture of pairs, each within that distance, is within that distance too, because the same mixture of the couplings
+couples the mixtures. By the Banach fixed-point theorem, repeated application of $\mathcal{T}^\pi$ converges to $Z^\pi$
+from any start, exactly as the <NoteLink to="bellman-equations">expected Bellman operator</NoteLink> converges to
+$Q^\pi$.
+
+<Derivation title="The two steps of the contraction">
+**Scaling and shifting.** Let $X$ and $Y$ be random variables with a coupling $(X, Y)$, and $r$ a number. Then
+$(r + \gamma X, r + \gamma Y)$ couples $r + \gamma X$ and $r + \gamma Y$ with cost
+$\expect\abs{\gamma X - \gamma Y}^p = \gamma^p\expect\abs{X - Y}^p$. Every coupling of the shifted variables arises this
+way, so $W_p(r + \gamma X, r + \gamma Y) = \gamma W_p(X, Y)$.
+
+**Mixtures.** Let the first step have outcomes $i$ with probabilities $w_i$, and let $X_i$ and $Y_i$ be the shifted and
+scaled next-pair returns under $Z_1$ and $Z_2$, with optimal couplings of cost $W_p(X_i, Y_i)^p \le c^p$, where
+$c = \gamma\bar d_p(Z_1, Z_2)$. Drawing $i$ first and then the pair from coupling $i$ couples the two mixtures with cost
+$\sum_i w_i W_p(X_i, Y_i)^p \le c^p$. Hence $W_p$ of the mixtures is at most $c$ for every $(s, a)$, and so is the
+supremum. For $p = \infty$ the same argument holds with maxima in place of averages.
+</Derivation>
+
+Two cautions qualify the result. The operator is a contraction in Wasserstein metrics, not in total variation or
+<NoteLink to="kullback-leibler-divergence">Kullback–Leibler divergence</NoteLink>, so the choice of distance matters
+<Cite id="bellemare2017" />. And for control, the operator that picks the next action greedily by mean is not a
+contraction in any metric between distributions. The means still converge to $Q^*$ as in
+<NoteLink to="q-learning">Q-learning</NoteLink>, but when several optimal policies have different return distributions,
+the distributions can keep moving between them <Cite id="bellemare2017" />.
 
 ## Categorical and quantile representations
 
+A distribution over the real line cannot be stored exactly, so each method fixes a parametric family and projects the
+Bellman target back into it.
+
+**Categorical (C51).** The return is supported on $N$ fixed atoms $z_k = V_{\min} + k\,\Delta z$,
+$k = 0, \ldots, N - 1$, with $\Delta z = (V_{\max} - V_{\min}) / (N - 1)$; the learner holds one probability $p_k(s, a)$
+per atom. A sampled transition $(s, a, r, s')$ moves each atom $z_j$ of the next pair's distribution to
+$r + \gamma z_j$, clipped to $[V_{\min}, V_{\max}]$. That point usually lies between two atoms, and its probability is
+split between them in proportion to closeness. The projected target $m$ lives on the same atoms, and C51 minimises the
+cross-entropy $-\sum_k m_k\log p_k(s, a)$. Its Atari agents used 51 atoms on $[-10, 10]$ <Cite id="bellemare2017" />.
+The projection preserves the mean when nothing is clipped. Sample gradients of a Wasserstein loss are biased, which is
+why the cross-entropy is used <Cite id="bellemare2017" />. The projected operator is a contraction in the Cramér
+distance, the $L^2$ distance between cumulative distribution functions, and sample-based categorical
+<Gloss name="td-learning" /> converges to its fixed point <Cite id="rowland2018" />. The fixed point differs from the
+true distribution by an error that shrinks as the atoms get finer, and the figure shows the error building up: each
+step's projection smears a point mass that falls between atoms, and the detour's seven steps smear its single return of
+3 over several atoms.
+
+**Quantile (QR-DQN).** Quantile regression turns the parameterisation around. It fixes $N$ equal probabilities $1/N$ and
+learns their locations $\theta_1, \ldots, \theta_N$. The best approximation, in $W_1$, of a distribution by $N$ equally
+weighted points puts point $i$ at the quantile of level $\hat\tau_i = (2i - 1)/(2N)$, the midpoint of the $i$-th bin of
+probability <Cite id="dabney2018" />. A quantile is the minimiser of the <NoteLink to="quantile-regression">quantile
+(pinball) loss</NoteLink> $\rho_\tau(u) = u\,(\tau - \indicator[u < 0])$, which has unbiased sample gradients. With
+targets $y_j = r + \gamma\theta_j(s', a')$ and $\hat F_i$ the share of targets below $\theta_i(s, a)$, the update of
+each $\theta_i$ is
+
+$$
+\begin{aligned}
+\hat F_i &= \frac{1}{N}\sum_{j=1}^{N}\indicator\brack{y_j < \theta_i(s, a)}, \\
+\theta_i(s, a) &\leftarrow \theta_i(s, a) + \alpha\paren{\hat\tau_i - \hat F_i}.
+\end{aligned}
+$$
+
+The step is a subgradient step on the pinball loss. It pushes $\theta_i$ up when fewer than a share $\hat\tau_i$ of the
+targets lie below it and down when more do, and it stops on average at the $\hat\tau_i$-quantile. The projected operator
+is a $\gamma$-contraction in $\bar d_\infty$, so quantile TD converges in every $\bar d_p$ <Cite id="dabney2018" />.
+QR-DQN needs no support range, and it replaces the pinball loss near zero by a quadratic, the quantile Huber loss, to
+smooth its gradients for networks.
+
+**Implicit quantiles (IQN).** An implicit quantile network takes the level $\tau \in [0, 1]$ as an input, through a
+cosine embedding, and outputs the return quantile at that level. Training samples fresh levels for each update, so the
+network learns the whole quantile function instead of $N$ fixed points. Sampling levels from a distorted distribution
+gives risk-sensitive policies <Cite id="dabney2018iqn" />. For example, levels drawn uniformly from $[0, \eta]$ rank
+actions by the mean of their worst share $\eta$ of outcomes, the conditional value at risk.
+
 ## Worked example
+
+**A categorical projection.** The atoms are $z = (-2, -1, 0, 1, 2)$, so $\Delta z = 1$. The next pair's distribution
+puts probability 0.5 on $-1$ and 0.5 on 1, with mean 0. A transition has reward $r = 0.5$ and $\gamma = 0.9$.
+
+1. The atom $-1$ moves to $0.5 + 0.9 \cdot (-1) = -0.4$, which lies between $-1$ and 0, at distance 0.6 from $-1$ and
+   0.4 from 0. Its mass 0.5 is split in proportion to closeness: $0.5 \cdot 0.4 = 0.2$ to $-1$ and $0.5 \cdot 0.6 = 0.3$
+   to 0.
+2. The atom 1 moves to $0.5 + 0.9 \cdot 1 = 1.4$, between 1 and 2. It gives $0.5 \cdot 0.6 = 0.3$ to 1 and
+   $0.5 \cdot 0.4 = 0.2$ to 2.
+3. The projected target is $m = (0, 0.2, 0.3, 0.3, 0.2)$. Its mean is $-0.2 + 0 + 0.3 + 0.4 = 0.5$, equal to
+   $r + \gamma \cdot 0$, the mean of the unprojected target.
+
+The unprojected target has two point masses, at $-0.4$ and 1.4. The projection keeps the mean and spreads each mass over
+two atoms, which widens the distribution: its variance is 1.05 instead of 0.81.
+
+**Quantile TD on a coin flip.** An action ends the episode with reward 0 or 10, each with probability 1/2. Two quantiles
+are learned, at levels $\hat\tau_1 = 1/4$ and $\hat\tau_2 = 3/4$, starting at $\theta = (5, 5)$, with $\alpha = 1$.
+
+1. A sample of 10 lies above both, so both rise: $\theta_1 \leftarrow 5 + 0.25 = 5.25$ and
+   $\theta_2 \leftarrow 5 + 0.75 = 5.75$.
+2. A sample of 0 lies below both, so both fall: $\theta_1 \leftarrow 5.25 - 0.75 = 4.5$ and
+   $\theta_2 \leftarrow 5.75 - 0.25 = 5.5$.
+3. On average, while $0 < \theta_1 < 10$, a sample lies below $\theta_1$ half the time, and its expected step is
+   $0.25 - 0.5 = -0.25$, so it drifts down to 0. The expected step of $\theta_2$ is $0.75 - 0.5 = 0.25$, so it drifts up
+   to 10.
+
+The fixed point $\theta = (0, 10)$ is the exact distribution, two equally likely outcomes, and its mean is 5. A
+value-based learner would hold only the 5, the one return this action never produces.
+
+**Mean against risk on the ledge.** With slip probability $p = 0.07$, the ledge returns 7 with probability
+$0.93^3 = 0.804$, and $-10$, $-11$ or $-12$ with probabilities 0.070, 0.065 and 0.061 for a slip on the first, second or
+third step. Its mean is 3.49, above the detour's 3, so an agent that maximises the mean takes the ledge. The mean of its
+worst 20% of outcomes is $-10.56$, against 3 for the detour, so an agent that maximises that tail mean takes the detour.
+Only a learner that keeps the distribution can apply the second rule.
 
 ## Assumptions
 
+- **<NoteLink to="policy-iteration">Policy evaluation</NoteLink> for the theory.** The contraction holds for a fixed
+  policy. Control with greedy action selection converges in mean only.
+- **A support or a parameterisation that fits the returns.** C51 needs $[V_{\min}, V_{\max}]$ to cover the returns; a
+  return outside it is clipped to the end atom and its mean is lost. Quantile methods need no range.
+- **Rewards on a known scale.** C51's fixed atoms suit clipped Atari rewards; rescaled or unclipped rewards need a new
+  support.
+- **Function approximation for the benefit.** With tabular or linear representations, distributional updates give the
+  same means as expected ones, so any gain in control comes with nonlinear networks <Cite id="lyle2019" />.
+
 ## Pitfalls
+
+- **Reading the learned spread as uncertainty about the value.** The return distribution describes the randomness of
+  outcomes under the environment and policy. It does not shrink with more data, and it says nothing about how well the
+  mean is known; that is epistemic uncertainty, which needs ensembles or posteriors.
+- **Atoms that are too coarse.** Each projection smears mass that falls between atoms, and the smearing compounds along
+  long chains of bootstrapping, as on the detour in the figure with 11 atoms.
+- **Quantiles in a gap.** Where the cumulative distribution function is flat, as between $-10$ and 7 on the ledge, a
+  quantile whose level is close to the function's height there gets a weak and noisy push, and it drifts inside the gap
+  for a long time. In the figure the ledge quantiles at levels 0.175 and 0.225, either side of the fall chance 0.196,
+  stay between the falls and the goal for thousands of episodes.
+- **Projection error compounds.** The fixed point of a projected operator is not the projection of the true
+  distribution, because each state's projection error is bootstrapped into its predecessors. A quantile projection does
+  not preserve the mean, so a quantile learner's mean is biased even at its fixed point, by an amount that shrinks as
+  $N$ grows. A categorical projection keeps the mean and widens the distribution instead.
+- **Quantile crossing.** Separately learned quantiles need not stay in order during training. Sorting them, as the
+  figure does, or a monotone parameterisation fixes it.
+- **Expecting a contraction for control.** Greedy distributional updates can keep moving between the return
+  distributions of equally good policies even after the means have converged.
+
+## In practice
+
+Distributional heads are a standard part of value-based deep reinforcement learning. Rainbow uses C51's head
+<Cite id="hessel2018" />; see <NoteLink to="deep-q-network-improvements" />. Quantile heads (QR-DQN, IQN) need no
+support range and are a common choice in newer agents. Risk-sensitive control uses the learnt quantiles directly, for
+example to act on the mean of the worst outcomes. A book-length treatment of the theory and algorithms is
+<Cite id="bellemare2023" />.

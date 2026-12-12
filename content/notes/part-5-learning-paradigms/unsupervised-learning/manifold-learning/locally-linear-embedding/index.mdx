@@ -6,18 +6,19 @@ tags: [manifold-learning, dimensionality-reduction, unsupervised, linear-algebra
 aliases: [LLE, reconstruction weights, modified LLE]
 requires: [k-nearest-neighbours, eigendecomposition]
 partOf: [dimensionality-reduction]
-related: [spectral-clustering, principal-component-analysis, local-tangent-space-alignment-and-hessian-eigenmaps, laplacian-eigenmaps, kernel-principal-component-analysis]
-references: [roweis2000, saul2003]
+related: [spectral-clustering, principal-component-analysis, local-tangent-space-alignment-and-hessian-eigenmaps, laplacian-eigenmaps, kernel-principal-component-analysis, isomap, evaluating-embeddings]
+references: [roweis2000, saul2003, zhang2006mlle]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-05
 ---
 
 import { ManifoldExplorer } from './ManifoldExplorer'
+import { ReconstructionWeights } from './ReconstructionWeights'
 
 <Definition>
 **Locally linear embedding** (LLE) maps points $\xvec_1, \dots, \xvec_n \in \reals^D$ to $\yvec_1, \dots, \yvec_n \in
 \reals^m$ in two steps <Cite id="roweis2000" />. First, for each point it finds weights $w_{ij}$, nonzero only for the
-$k$ nearest neighbours $j \in N(i)$, that minimise the reconstruction error
+$k$ <NoteLink to="nearest-neighbours">nearest neighbours</NoteLink> $j \in N(i)$, that minimise the reconstruction error
 $\norm{\xvec_i - \sum_j w_{ij}\xvec_j}^2$ subject to $\sum_j w_{ij} = 1$. Second, it fixes the weights and finds
 the $\yvec_i$ that minimise $\sum_i\norm{\yvec_i - \sum_j w_{ij}\yvec_j}^2$, subject to centring and unit covariance.
 </Definition>
@@ -82,9 +83,9 @@ $\Mmat$ is sparse, with about $nk^2$ nonzero entries, so a sparse eigensolver fi
 Step 1 costs $O(nDk^3)$ at most. LLE avoids the all-pairs shortest paths of
 <NoteLink to="isomap">Isomap</NoteLink>.
 
-## Worked example
+## Worked examples
 
-A point $\xvec = (1, 1)$ has two neighbours, $(0, 0)$ and $(3, 0)$.
+**Two neighbours.** A point $\xvec = (1, 1)$ has two neighbours, $(0, 0)$ and $(3, 0)$.
 
 - The differences are $\xvec - (0, 0) = (1, 1)$ and $\xvec - (3, 0) = (-2, 1)$. The local Gram matrix is
   $\Cmat = \begin{pmatrix} 2 & -1 \\ -1 & 5 \end{pmatrix}$.
@@ -96,6 +97,62 @@ A point $\xvec = (1, 1)$ has two neighbours, $(0, 0)$ and $(3, 0)$.
 The weights say that $\xvec$ sits one third of the way from the first neighbour to the second. In a one-dimensional
 embedding, LLE places $\yvec$ one third of the way between the neighbours' embeddings.
 
+**Four neighbours in the plane.** The same point $\xvec = (1, 1)$ now has four neighbours, $(0, 0)$, $(3, 0)$, $(0, 2)$
+and $(2, 2)$. Four weights face three equations: $\sum_j w_j = 1$ and one for each coordinate of the reconstruction.
+
+The differences are $(1, 1)$, $(-2, 1)$, $(1, -1)$ and $(-1, -1)$, so the local Gram matrix is
+
+$$
+\Cmat = \begin{pmatrix} 2 & -1 & 0 & -2 \\ -1 & 5 & -3 & 1 \\ 0 & -3 & 2 & 0 \\ -2 & 1 & 0 & 2 \end{pmatrix},
+$$
+
+with trace 11. Four vectors in two dimensions are linearly dependent, so $\Cmat$ has rank 2 and no inverse.
+
+- Many weight vectors rebuild $\xvec$ exactly. Two of them are $(\frac12, 0, 0, \frac12)$, the midpoint of the
+  diagonal from $(0, 0)$ to $(2, 2)$, and $(\frac16, \frac13, \frac12, 0)$. Their squared norms are $0.5$ and $0.389$.
+- With $\epsilon = 10^{-3}$, solving $(\Cmat + 0.011\,\Imat)\wvec = \ones$ and normalising gives
+  $\wvec = (0.308, 0.192, 0.288, 0.212)$. It rebuilds $(1.0004, 1.0001)$, and its squared norm, $0.260$, is the smallest
+  among all exact solutions.
+- With $\epsilon = 1$ the weights become $(0.269, 0.226, 0.267, 0.239)$ and the reconstruction moves to
+  $(1.156, 1.010)$. As $\epsilon$ grows, the weights tend to $\frac14$ each, the centroid of the neighbours.
+
+The regulariser therefore matters only when the weights are not determined, which is the usual case: $k = 10$
+neighbours on a two-dimensional manifold leave eight degrees of freedom per point.
+
+## Failure on non-uniform sampling
+
+LLE assumes that every neighbourhood is a small, roughly flat patch that overlaps its neighbours' patches. Non-uniform
+sampling breaks this in two ways.
+
+- **Clumps cut the graph.** Points drawn at random fall into clumps with gaps between them. If $k + 1$ points lie
+  closer to each other than to anything else, their neighbourhoods contain only each other, and the graph splits. Each
+  piece then has its own constant vector with eigenvalue 0, the bottom eigenvectors of $\Mmat$ become indicators of the
+  pieces, and the embedding places each piece at its own value instead of unrolling the manifold.
+- **Uneven spacing distorts.** Where points are dense, a neighbourhood of $k$ points covers a short stretch of the
+  manifold; where they are sparse, a long one. The unit-covariance constraint spreads the embedding by the number of
+  points, not by length, so dense regions are stretched and sparse ones compressed.
+
+The figure shows both on 40 points of an arc of length $8.17$. Drawn at random, with $k = 5$, the neighbour graph has 3
+components and the LLE coordinate has correlation $0.77$ with the arc length. With $k = 8$ the graph is connected and
+the correlation is $0.9996$. Evenly spaced points need only $k = 3$. Points spaced by the cube of a grid, dense at one
+end, reach $0.98$ at $k = 5$. Their coordinate changes $3.3$ times faster per unit of arc length at the dense end than
+at the sparse end ($0.093$ against $0.028$), and the correlation drops to $0.87$ at $k = 10$, when the neighbourhoods at
+the sparse end grow long enough to bend.
+
+<ReconstructionWeights />
+
+## In practice
+
+- **Defaults.** Library implementations take $k$ around 10 and $\epsilon = 10^{-3}$ relative to the trace of
+  $\Cmat$, as in the figure.
+- **Variants.** Modified LLE uses several weight vectors per neighbourhood, from the near-null space of $\Cmat$, which
+  makes the embedding much less sensitive to $\epsilon$ and to the choice of $k$ <Cite id="zhang2006mlle" />.
+  <NoteLink to="local-tangent-space-alignment-and-hessian-eigenmaps">LTSA and Hessian eigenmaps</NoteLink> replace the
+  weights with local tangent coordinates.
+- **Where it is used.** LLE is mainly a teaching example and a baseline today. Its two steps (a local linear model per
+  point, then a global eigenproblem that aligns them) are the template that LTSA, Hessian eigenmaps and the alignment
+  methods follow.
+
 ## Pitfalls
 
 - **Dependence on $\epsilon$.** When $k > D$ the result depends on $\epsilon$. Modified LLE uses several weight vectors
@@ -104,6 +161,6 @@ embedding, LLE places $\yvec$ one third of the way between the neighbours' embed
   eigenmaps</NoteLink> replace the weights with local tangent coordinates.
 - **Neighbourhood size.** As with Isomap, too few neighbours disconnect the graph and too many short-circuit folds.
 - **Distorted global shape.** LLE preserves local weights, not distances. The unit-covariance constraint can squash
-  or stretch the embedding, and non-uniform sampling distorts it further.
+  or stretch the embedding, and non-uniform sampling distorts it further, as shown above.
 - **Near-zero eigenvalues.** When several eigenvalues of $\Mmat$ are almost equal, the chosen eigenvectors are unstable
   and the embedding can change a lot with small changes to the data.

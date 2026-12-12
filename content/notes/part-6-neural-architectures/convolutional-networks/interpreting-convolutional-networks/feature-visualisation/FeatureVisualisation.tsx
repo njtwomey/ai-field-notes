@@ -1,180 +1,198 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo } from 'react'
+import { cartesian, lines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  choice,
-  Curve,
-  Figure,
-  float,
-  formatNumber,
-  Handle,
-  int,
+  DraggableLine,
+  FigureFrame,
+  NumberField,
   Player,
-  Plot,
-  Readout,
-  row,
-  useAxis,
-  useComputed,
-  useFigureState,
-} from 'aifn-render'
-import { stream } from 'aifn-compute/foundation/random'
-import { get, reshape, toFlat, type Tensor } from 'aifn-compute/foundation/tensor'
-import { trace } from 'aifn-compute/foundation/trace'
-import { activationMaximisation } from 'aifn-compute/learning/explain'
-import { boxOutline, FixedHeight, ImageTile, useTrainedCnn, type TileOutline } from '../_shared/figure-helpers'
-import {
-  C1,
-  C2,
-  conv2Field,
-  logits,
-  SHAPE_CLASSES,
-  shapesSetup,
-  SIZE,
-  smallCnn,
-  smallCnnTrunk,
-  trainingSet,
-  imageAt,
-  type CnnParams,
-} from '../_shared/small-cnn'
+  ResponsiveChart,
+  Select,
+  useJob,
+  useParams,
+  usePlayback,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { contentStage } from '@/workers/stage'
+import type { Visualisation, VisualiseInput } from '../_shared/cnn-runs.stage'
+import { boxOutline, ImageTile, useTrainedCnn, type TileOutline } from '../_shared/figure-helpers'
+import { C1, C2, conv2Field, imageAt, SHAPE_CLASSES, shapesSetup, SIZE, trainingSet } from '../_shared/small-cnn'
 
 const UNITS = [
   ...SHAPE_CLASSES.map((s, c) => ({ value: `class-${c}`, label: `class score: ${s}` })),
   ...Array.from({ length: C2 }, (_, k) => ({ value: `channel-${k}`, label: `conv2 channel ${k}, centre unit` })),
 ]
 const TOP = 6
+/** The centre unit of a conv2 channel (row and column of its 8 × 8 map). */
 const CENTRE = 4
-
-const net = smallCnn(SHAPE_CLASSES.length)
-const trunk = smallCnnTrunk(4)
-
-/** The unit's value as a differentiable function of one 16 x 16 image. */
-function unitFunction(params: CnnParams, unit: string) {
-  const [kind, index] = unit.split('-')
-  const k = Number(index)
-  if (kind === 'class') return (x: Tensor) => get(net.apply(params, reshape(x, [1, 1, SIZE, SIZE])), 0, k)
-  const head = params.slice(0, 4)
-  return (x: Tensor) => get(trunk.apply(head, reshape(x, [1, 1, SIZE, SIZE])), 0, k, CENTRE, CENTRE)
-}
+const BLANK = new Float64Array(SIZE * SIZE)
 
 /**
  * Activation maximisation on a small trained network: gradient ascent on the input, with an L2 penalty, jitter and
  * blur, scrubbed by a Player; beside it the first-layer filters and the training images that excite the unit most.
  */
 export function FeatureVisualisation() {
-  const state = useFigureState({
-    training: row('1 · train the network', {
-      steps: int(120, { ge: 10, le: 600, suggestions: [60, 120, 240], label: 'Adam steps' }),
-      rate: float(0.02, { gt: 0, le: 0.5, suggestions: [0.005, 0.01, 0.02, 0.05], label: 'learning rate' }),
-    }),
-    unit: choice(UNITS, 'class-2', { label: '2 · unit to maximise' }),
-    ascent: row('3 · gradient ascent on the input', {
-      iterations: int(150, { ge: 10, le: 500, suggestions: [50, 150, 300], label: 'steps' }),
-      stepSize: float(0.05, { gt: 0, le: 1, suggestions: [0.01, 0.05, 0.1], label: 'step size η' }),
-      l2: float(0.05, { ge: 0, le: 5, suggestions: [0, 0.05, 0.2, 1], label: 'L2 weight λ' }),
-      jitter: int(1, { ge: 0, le: 4, suggestions: [0, 1, 2], label: 'jitter (pixels)' }),
-      blur: float(0.5, { ge: 0, le: 2, suggestions: [0, 0.5, 1], label: 'blur σ (pixels)' }),
-    }),
+  const t = useTokens()
+  const { values: state, set } = useParams({
+    steps: 120,
+    rate: 0.02,
+    unit: 'class-2',
+    iterations: 150,
+    stepSize: 0.05,
+    l2: 0.05,
+    jitter: 1,
+    blur: 0.5,
   })
-  const { steps, rate } = state.training
-  const { iterations, stepSize, l2, jitter, blur } = state.ascent
+  const { steps, rate, unit, iterations, stepSize, l2, jitter, blur } = state
   const setup = useMemo(() => shapesSetup(steps, rate), [steps, rate])
-  const progress = useTrainedCnn(setup)
-  const params = progress.params
+  const training = useTrainedCnn(setup)
+  const trained = training.trained
 
-  const am = useComputed(
-    () => {
-      if (!params) return null
-      const alg = activationMaximisation(unitFunction(params, state.unit), [SIZE, SIZE], {
-        stepSize,
-        l2,
-        jitter,
-        blur,
-        blurEvery: 4,
-        clip: [0, 1],
-        init: [0.1, 0.05],
-      })
-      const tr = trace(alg, undefined, iterations, {
-        record: { value: (s) => s.value },
-        keep: 'all',
-        stream: stream(3),
-      })
-      return {
-        images: tr.steps.map((s) => s.x),
-        values: Array.from(toFlat(tr.series.value)),
-        index: Array.from(tr.index),
-      }
-    },
-    [params, state.unit, iterations, stepSize, l2, jitter, blur],
-    { mode: 'release' },
+  const stages = useMemo(
+    () => [
+      contentStage<undefined, Visualisation>({
+        name: 'gradient ascent on the input',
+        module: 'interpreting-convolutional-networks/_shared/cnn-runs',
+        fn: 'visualise',
+        input: (): VisualiseInput | undefined =>
+          trained && { setup, params: trained.params, unit, iterations, stepSize, l2, jitter, blur },
+      }),
+    ],
+    [trained, setup, unit, iterations, stepSize, l2, jitter, blur],
   )
-  const run = am.value
-  const runKey = `${state.unit}|${iterations}|${stepSize}|${l2}|${jitter}|${blur}|${progress.done}`
-  const [picked, setPicked] = useState({ key: runKey, at: 0 })
+  const job = useJob<Visualisation>({ stages, inputs: [stages], active: trained !== undefined })
+  const run = trained && job.phase === 'done' ? job.result : undefined
+
   const count = run ? run.images.length : 1
-  const at = picked.key === runKey ? Math.min(picked.at, count - 1) : 0
-  const setAt = (v: number) => setPicked({ key: runKey, at: Math.max(0, Math.min(count - 1, Math.round(v))) })
+  const pb = usePlayback(count, { fps: 60 })
+  const { seek } = pb
+  useEffect(() => {
+    seek(0)
+  }, [run, seek])
+  const at = Math.min(pb.frame, count - 1)
 
-  // The training images, and each one's response for the chosen unit: the class score, or the channel's largest
-  // value over the 8 x 8 map with the place it occurs.
   const data = useMemo(() => trainingSet(setup), [setup])
-  const top = useMemo(() => {
-    if (!params) return []
-    const [kind, index] = state.unit.split('-')
-    const k = Number(index)
-    const n = data.shape.length
-    let scored: { i: number; v: number; r: number; c: number }[]
-    if (kind === 'class') {
-      scored = logits(net, params, data.x).map((z, i) => ({ i, v: z[k], r: -1, c: -1 }))
-    } else {
-      const maps = toFlat(trunk.apply(params.slice(0, 4), data.x) as Tensor)
-      const hw = (SIZE / 2) ** 2
-      scored = Array.from({ length: n }, (_, i) => {
-        let best = -Infinity
-        let at = 0
-        for (let p = 0; p < hw; p++) {
-          const v = maps[(i * C2 + k) * hw + p]
-          if (v > best) [best, at] = [v, p]
-        }
-        return { i, v: best, r: Math.floor(at / (SIZE / 2)), c: at % (SIZE / 2) }
-      })
-    }
-    return scored.sort((a, b) => b.v - a.v).slice(0, TOP)
-  }, [params, state.unit, data])
-
   const filters = useMemo(() => {
-    if (!params) return null
-    const w = toFlat((params[0] as { weight: Tensor }).weight)
-    const m = Math.max(...Array.from(w, Math.abs))
-    return { w, m }
-  }, [params])
+    const w = trained?.params['0.weight']?.data
+    if (!w) return null
+    return { w, m: Math.max(...w.map(Math.abs)) }
+  }, [trained])
 
-  const stepAxis = useAxis({ label: 'gradient-ascent step', integer: true })
-  const valueAxis = useAxis({ label: 'unit value f(x)' })
-  const image = run ? run.images[at] : new Float64Array(SIZE * SIZE)
-  const isChannel = state.unit.startsWith('channel')
-  const [f0, f1] = conv2Field(CENTRE)
-  const centreField: TileOutline[] = isChannel
-    ? [{ name: 'receptive field', ...boxOutline(f0, f1, f0, f1, SIZE), emphasis: true }]
-    : []
+  const isChannel = unit.startsWith('channel')
+  const centreField = useMemo((): TileOutline[] => {
+    const [f0, f1] = conv2Field(CENTRE)
+    return isChannel ? [{ name: 'receptive field', ...boxOutline(f0, f1, f0, f1, SIZE) }] : []
+  }, [isChannel])
+  const topOutlines = useMemo(
+    () =>
+      (run?.top ?? []).map((s): TileOutline[] =>
+        s.r >= 0 ? [{ name: 'receptive field', ...boxOutline(...conv2Field(s.r), ...conv2Field(s.c), SIZE) }] : [],
+      ),
+    [run],
+  )
+
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(run ? [lines([{ name: 'f(x)', x: run.index, y: run.values, colour: t.tab0, width: 2 }])] : [], {
+        figure: fig,
+        legend: false,
+        x: { label: 'gradient-ascent step', limits: [0, Math.max(1, count - 1)] },
+        y: { label: 'unit value f(x)' },
+      }),
+    [run, count, t],
+  )
+
+  const image = run ? (run.images[at] ?? BLANK) : BLANK
+  const trainingLabel = training.done
+    ? `${steps} steps done`
+    : `step ${Math.round(training.progress * steps)} of ${steps}`
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Activation maximisation on a small trained network"
-      state={state}
-      caption={
-        'A network of two 3 × 3 convolutions, global average pooling and a linear layer is trained in the page on 16 × 16 images of discs, squares and crosses. Top left: the image found by gradient ascent on the input for the chosen unit, at the step the player shows; for a conv2 unit the box marks the 8 × 8 pixels it can see. Top right: the unit value at every step; drag the vertical line to scrub. Bottom: the six first-layer filters (diverging colour, pale at zero) and the six training images that excite the unit most (for a channel, the box marks where in the image its largest response sits). Set λ, jitter and blur to 0 to see unregularised ascent; a class score is an average over all positions, so its image repeats a motif across the frame.'
-      }
-      readouts={
+      playback={pb}
+      controls={
         <>
-          <Readout
-            label="training"
-            value={progress.done ? `${steps} steps done` : `step ${progress.losses.length} of ${steps}`}
+          <NumberField
+            label="Adam steps"
+            value={steps}
+            onChange={(v) => set({ steps: v })}
+            min={10}
+            max={600}
+            integer
+            ladder={[60, 120, 240]}
+            slider={false}
           />
-          <Readout
-            label="final training loss"
-            value={progress.losses.length ? formatNumber(progress.losses[progress.losses.length - 1]) : '—'}
+          <NumberField
+            label="learning rate"
+            value={rate}
+            onChange={(v) => set({ rate: v })}
+            min={0.001}
+            max={0.5}
+            ladder={[0.005, 0.01, 0.02, 0.05]}
+            slider={false}
           />
-          <Readout label="unit value at this step" value={run ? formatNumber(run.values[at]) : '—'} />
-          <Readout label="best training image" value={top.length ? formatNumber(top[0].v) : '—'} />
+          <Select label="unit to maximise" value={unit} options={UNITS} onChange={(v) => set({ unit: v })} />
+          <NumberField
+            label="ascent steps"
+            value={iterations}
+            onChange={(v) => set({ iterations: v })}
+            min={10}
+            max={500}
+            integer
+            ladder={[50, 150, 300]}
+            slider={false}
+          />
+          <NumberField
+            label="step size η"
+            value={stepSize}
+            onChange={(v) => set({ stepSize: v })}
+            min={0.001}
+            max={1}
+            ladder={[0.01, 0.05, 0.1]}
+            slider={false}
+          />
+          <NumberField
+            label="L2 weight λ"
+            value={l2}
+            onChange={(v) => set({ l2: v })}
+            min={0}
+            max={5}
+            ladder={[0, 0.05, 0.2, 1]}
+            slider={false}
+          />
+          <NumberField
+            label="jitter (pixels)"
+            value={jitter}
+            onChange={(v) => set({ jitter: v })}
+            min={0}
+            max={4}
+            integer
+            ladder={[0, 1, 2]}
+          />
+          <NumberField
+            label="blur σ (pixels)"
+            value={blur}
+            onChange={(v) => set({ blur: v })}
+            min={0}
+            max={2}
+            step={0.1}
+            ladder={[0, 0.5, 1]}
+          />
         </>
       }
+      caption="A network of two 3 × 3 convolutions, global average pooling and a linear layer is trained in the page on 16 × 16 images of discs, squares and crosses. Top left: the image found by gradient ascent on the input for the chosen unit, at the step the player shows; for a conv2 unit the box marks the 8 × 8 pixels it can see. Top right: the unit value at every step; drag the vertical line to scrub. Bottom: the six first-layer filters (diverging colour, pale at zero) and the six training images that excite the unit most (for a channel, the box marks where in the image its largest response sits). Set λ, jitter and blur to 0 to see unregularised ascent; a class score is an average over all positions, so its image repeats a motif across the frame."
+      readouts={[
+        { label: 'training', value: trainingLabel },
+        {
+          label: 'final training loss',
+          value: trained?.losses.length ? formatNumber(trained.losses[trained.losses.length - 1]) : '—',
+        },
+        { label: 'unit value at this step', value: run ? formatNumber(run.values[at]) : '—' },
+        { label: 'best training image', value: run?.top.length ? formatNumber(run.top[0].v) : '—' },
+      ]}
     >
       <div className="grid grid-cols-1 gap-4 md:grid-cols-[1fr_2fr]">
         <ImageTile
@@ -186,20 +204,28 @@ export function FeatureVisualisation() {
           outlines={centreField}
           ariaLabel="Image found by activation maximisation"
         />
-        <FixedHeight height={220}>
-          <Plot x={stepAxis} y={valueAxis} ariaLabel="Unit value against gradient-ascent step">
-            {run && <Curve name="f(x)" x={run.index} y={run.values} stale={am.stale} />}
-            {run && <Handle kind="x" at={run.index[at]} onDrag={(v) => setAt(v)} label="step" />}
-          </Plot>
-        </FixedHeight>
+        <ResponsiveChart
+          className="min-w-0"
+          aspect={480 / 220}
+          narrowAspect={720 / 280}
+          label="Unit value against gradient-ascent step"
+          build={build}
+          overlay={
+            run ? (
+              <DraggableLine
+                axis="x"
+                value={at}
+                min={0}
+                max={count - 1}
+                step={1}
+                label="step"
+                onChange={(v) => seek(Math.round(Math.min(count - 1, Math.max(0, v))))}
+              />
+            ) : undefined
+          }
+        />
       </div>
-      <Player
-        value={at}
-        onChange={setAt}
-        count={count}
-        label="ascent step"
-        format={(p) => `${run ? run.index[p] : 0}`}
-      />
+      <Player controller={pb} stamp={(i) => `ascent step ${run ? run.index[i] : 0}`} />
       <div className="mt-3 grid grid-cols-1 gap-4 md:grid-cols-2">
         <div>
           <div className="mb-1 text-xs text-muted-foreground">first-layer filters (3 × 3)</div>
@@ -222,26 +248,16 @@ export function FeatureVisualisation() {
           <div className="mb-1 text-xs text-muted-foreground">training images that excite the unit most</div>
           <div className="grid grid-cols-6 gap-2">
             {Array.from({ length: TOP }, (_, j) => {
-              const t = top[j]
-              const outline: TileOutline[] =
-                t && t.r >= 0
-                  ? [
-                      {
-                        name: 'receptive field',
-                        ...boxOutline(...conv2Field(t.r), ...conv2Field(t.c), SIZE),
-                        emphasis: true,
-                      },
-                    ]
-                  : []
+              const s = run?.top[j]
               return (
                 <ImageTile
                   key={j}
-                  values={t ? imageAt(data.x, t.i) : new Float64Array(SIZE * SIZE)}
+                  values={s ? imageAt(data.x, s.i) : BLANK}
                   width={SIZE}
                   height={SIZE}
                   range={[0, 1]}
-                  title={t ? formatNumber(t.v) : ''}
-                  outlines={outline}
+                  title={s ? formatNumber(s.v) : ''}
+                  outlines={topOutlines[j]}
                   ariaLabel={`Top-activating training image ${j + 1}`}
                 />
               )
@@ -249,6 +265,6 @@ export function FeatureVisualisation() {
           </div>
         </div>
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

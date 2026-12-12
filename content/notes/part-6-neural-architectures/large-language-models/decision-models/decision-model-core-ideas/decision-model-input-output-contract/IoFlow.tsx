@@ -1,5 +1,6 @@
-import { Diagram, Figure } from 'aifn-render'
-import type { DiagramNode, DiagramSpec } from 'aifn-render'
+import { FigureFrame } from 'omai-render/react'
+import { Diagram } from '@/components/diagram/Diagram'
+import type { DiagramNode, DiagramSpec } from '@/components/diagram/types'
 
 const box = (id: string, x: number, y: number, label: string, tone: DiagramNode['tone']): DiagramNode => ({
   id,
@@ -56,7 +57,10 @@ const spec: DiagramSpec = {
 /** The path of one request through a decision-model server, from the client's JSON to the client's JSON. */
 export function IoFlow() {
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
+      exportFormats={[]}
       title="From request to response"
       caption="The server compiles each question into a field whose allowed answers carry letter codes, and renders one prompt per question in the chat template the model was trained with. Tokenised, the prompts share a long prefix and differ only in a short ending. One forward pass (dashed) reads the prefix once and runs every ending as a batch against its cached state. The code logits at the end of each ending become probabilities, which the server re-keys to the client's option names."
     >
@@ -64,6 +68,6 @@ export function IoFlow() {
         spec={spec}
         ariaLabel="Request JSON is compiled to fields with codes, rendered to one prompt per question, tokenised into a shared prefix and per-question endings, read in one forward pass, giving code logits, then probabilities, then the response JSON"
       />
-    </Figure>
+    </FigureFrame>
   )
 }

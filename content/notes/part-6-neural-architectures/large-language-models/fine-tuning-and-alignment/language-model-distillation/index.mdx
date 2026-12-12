@@ -1,28 +1,185 @@
 ---
-title: 'Distilling language models'
+title: 'Language model distillation'
 kind: technique
-summary: 'A small student learns from a large teacher by matching its next-token distributions, by training on its sampled outputs, or by matching it on the student''s own samples (on-policy). Forward KL spreads the student''s probability; reverse KL makes it seek one mode.'
-tags: [large-language-models, fine-tuning, distillation]
-aliases: ['LLM distillation', 'on-policy distillation', 'sequence-level knowledge distillation', 'generalised knowledge distillation']
-requires: [knowledge-distillation, supervised-fine-tuning, kullback-leibler-divergence]
-related: [training-reasoning-models, model-quantisation]
-references: []
-status: stub
-updated: 2026-10-17
+summary: 'Language model distillation trains a small student model to imitate a large teacher by matching its next-token distributions, by fine-tuning on text it generates, or by having it score the student''s own samples. The choice sets which divergence is minimised.'
+tags: [large-language-models, fine-tuning, model-compression, worked-example]
+aliases: ['LLM distillation', 'on-policy distillation', 'token-level distillation', 'generalised knowledge distillation', 'GKD', 'MiniLLM', 'sequence-level distillation']
+requires: [knowledge-distillation, kullback-leibler-divergence, supervised-fine-tuning]
+related: [training-reasoning-models, model-generated-labels, adapting-pretrained-language-models, constitutional-ai-and-ai-feedback, reinforcement-learning-from-human-feedback]
+references: [hinton2015, kim2016, sanh2019, gemmateam2024, deepseek2025r1, agarwal2024, gu2024minillm, lu2025onpolicy, wen2023fdistill, ko2024distillm, boizard2024uld]
+status: draft
+updated: 2026-12-05
 ---
 
+import { ForwardReverseStudent } from './ForwardReverseStudent'
+
 <Definition>
-To be written.
+**Language model distillation** trains a smaller **student** <Gloss name="language-model" /> $q_{\thetavec}$ to imitate
+a larger **teacher** $p$. The student can match the teacher's next-token distribution at every position of a fixed text
+(**token-level** distillation), be fine-tuned on text the teacher generates (**sequence-level** distillation), or
+generate its own text and be corrected by the teacher token by token (**on-policy** distillation). The three forms
+differ in what the teacher must expose, in where the training text comes from, and in which divergence between teacher
+and student the training minimises.
 </Definition>
 
 ## Problem
 
+The largest language models are the most capable and the most expensive to serve. A model with a tenth of the parameters
+costs roughly a tenth as much per generated token, and fits on smaller hardware. Training the small model on the same
+data from scratch leaves most of the gap. <Gloss name="knowledge-distillation">Knowledge distillation</Gloss> closes
+part of it, because a teacher supplies a richer signal than the data alone <Cite id="hinton2015" />.
+
+For a language model the signal can be richer in two ways. At each position, the teacher's distribution over the whole
+vocabulary says which other tokens were plausible and by how much, where a training text names only the one token that
+occurred. And the teacher can write new text, such as answers to new prompts or long chains of reasoning, that no human
+corpus contains. The <NoteLink to="knowledge-distillation">knowledge distillation</NoteLink> note covers the general
+method for classifiers. Language models add one complication: the student generates text one token at a time from its
+own earlier tokens, so the text it trains on and the text it will produce can differ.
+
 ## Mechanism
+
+Write $y = (y_1, \dots, y_T)$ for a sequence of tokens, $y_{<t}$ for its first $t - 1$ tokens and $x$ for a prompt.
+Write $p(\cdot \mid x, y_{<t})$ and $q_{\thetavec}(\cdot \mid x, y_{<t})$ for the teacher's and the student's next-token
+distributions over a vocabulary of $V$ tokens.
+
+### Token-level distillation
+
+The student matches the teacher's full next-token distribution at every position of a training sequence $y$:
+
+$$
+\begin{aligned}
+L_{\text{token}}(\thetavec) = \sum_{t=1}^{T} \KL\big(& p(\cdot \mid x, y_{<t}) \\
+& \|\ q_{\thetavec}(\cdot \mid x, y_{<t})\big).
+\end{aligned}
+$$
+
+The sequences $y$ come from a fixed corpus, so this is <NoteLink to="supervised-fine-tuning">teacher forcing</NoteLink>
+with soft targets in place of one-hot ones. It needs the teacher's probabilities, so the teacher must be an open model
+with the same tokeniser as the student, or the vocabularies must be aligned. DistilBERT used it in pretraining to keep
+97% of <Gloss name="bert" />'s language-understanding performance with 40% fewer parameters <Cite id="sanh2019" />.
+Gemma 2 trained its 2- and 9-billion-parameter models on 2 and 8 trillion tokens of distillation from a larger model,
+more than 50 times the compute-optimal amount of data for their size, while the 27-billion-parameter model was trained
+from scratch <Cite id="gemmateam2024" />. On a fixed budget of tokens, a soft target carries more information per token
+than the next token alone.
+
+Storing the full distribution over a vocabulary of 256,000 tokens at every position is impractical, so the teacher's
+probabilities are computed on the fly or kept only for the most likely tokens. When teacher and student have different
+tokenisers, the universal logit distillation loss compares sorted probability vectors with an optimal-transport
+distance, which needs no shared vocabulary <Cite id="boizard2024uld" />.
+
+### Sequence-level distillation
+
+The teacher generates complete outputs $\hat{y} \sim p(\cdot \mid x)$ for a set of prompts, and the student is
+fine-tuned on them with the ordinary next-token loss <Cite id="kim2016" />. This is
+<NoteLink to="supervised-fine-tuning">supervised fine-tuning</NoteLink> on teacher outputs, and it needs only the
+teacher's text, so a teacher behind an API serves. In expectation over the teacher's samples, the loss is the
+cross-entropy $\expect_{\hat{y} \sim p}\brack{-\log q_{\thetavec}(\hat{y} \mid x)}$, which differs from the
+sequence-level $\KL(p \,\|\, q_{\thetavec})$ by the teacher's entropy, a constant. Sequence-level distillation therefore
+minimises the forward <Gloss name="kl">KL divergence</Gloss> between the distributions over whole outputs. Kim and Rush
+used <NoteLink to="beam-search">beam search</NoteLink> for $\hat{y}$, which approximates the teacher's most likely
+output and gave students that needed no beam search themselves <Cite id="kim2016" />.
+
+<NoteLink to="reasoning-and-test-time-compute">Reasoning models</NoteLink> are distilled this way. DeepSeek fine-tuned
+Qwen and Llama models from 1.5 to 70 billion parameters on about 800,000 samples generated with DeepSeek-R1, and the
+distilled models outperformed models of the same size trained by <Gloss name="rl">reinforcement learning</Gloss>
+directly <Cite id="deepseek2025r1" />. The <NoteLink to="training-reasoning-models">training reasoning models</NoteLink>
+note gives the numbers.
+
+### On-policy distillation
+
+Both forms above train on text the student did not write. At inference, the student conditions on its own earlier
+tokens, and one early mistake leads it into prefixes the teacher never produced and the student never trained on.
+On-policy distillation samples the training text from the student and asks the teacher to score each token:
+
+$$
+\begin{aligned}
+L_{\text{on}}(\thetavec) = \expect_{y \sim q_{\thetavec}(\cdot \mid x)}\Big[\sum_{t=1}^{T} \KL\big(& q_{\thetavec}(\cdot \mid x, y_{<t}) \\
+& \|\ p(\cdot \mid x, y_{<t})\big)\Big].
+\end{aligned}
+$$
+
+The divergence is now the **reverse** KL, from student to teacher, and it is evaluated on the student's own prefixes.
+Generalised knowledge distillation (GKD) trains on a mix of student samples and fixed data with a choice of divergence,
+including a generalised <Gloss name="js">Jensen–Shannon divergence</Gloss> between the forward and reverse KL
+<Cite id="agarwal2024" />. MiniLLM minimises the sequence-level reverse KL with a policy-gradient method
+<Cite id="gu2024minillm" />. Thinking Machines described the simplest version: each sampled token's reward is
+$\log p(y_t \mid x, y_{<t}) - \log q_{\thetavec}(y_t \mid x, y_{<t})$, the negative of a one-sample estimate of the
+per-token reverse KL, optimised by a policy gradient with no credit passed to earlier tokens. In their report, on-policy
+distillation of a reasoning student reached 74.4% on AIME 2024 with 1,800 GPU-hours, where reinforcement learning of the
+same student reached 67.6% with 17,920 GPU-hours <Cite id="lu2025onpolicy" />. The teacher supplies a dense signal at
+every token, where a verifiable reward scores only the final answer.
+
+### Which divergence
+
+The forward and reverse KL divergences reward different students when the student cannot represent the teacher exactly.
+The forward KL $\KL(p \,\|\, q)$ weighs each token by the teacher's probability and is infinite if the student gives
+zero probability to a token the teacher uses, so the student **covers** every mode, even at the cost of placing mass
+between modes. The reverse KL $\KL(q \,\|\, p)$ weighs each token by the student's probability and is large wherever the
+student puts mass the teacher does not, so the student **seeks** one mode and keeps its outputs where the teacher would
+also go. Wen et al. treat the choice in general as one of an $f$-divergence, a family that contains both KL directions,
+the Jensen–Shannon divergence and the total variation distance <Cite id="wen2023fdistill" />. DistiLLM uses a skew KL,
+the divergence from the teacher to a mixture of teacher and student, which stays finite and stable, together with
+student samples chosen adaptively, and trained up to 4.3 times faster than earlier methods <Cite id="ko2024distillm" />.
+
+<ForwardReverseStudent />
 
 ## Worked example
 
+A teacher's next-token distribution over 5 tokens is
+
+$$
+p = (0.50,\ 0.04,\ 0.02,\ 0.40,\ 0.04),
+$$
+
+with two modes, tokens 1 and 4. Two candidate students are compared. Student $A$ spreads its mass,
+$q_A = (0.25, 0.20, 0.20, 0.25, 0.10)$. Student $B$ concentrates on the first mode,
+$q_B = (0.84, 0.08, 0.04, 0.02, 0.02)$.
+
+**Step 1: forward KL.** Each term is $p_k \log(p_k/q_k)$, in nats.
+
+- For $A$: the terms are $0.347, -0.064, -0.046, 0.188, -0.037$, summing to $0.387$.
+- For $B$: the term for token 4 is $0.40 \log(0.40/0.02) = 0.40 \log 20 = 1.198$, and the sum is $0.925$.
+
+The forward KL prefers $A$. Student $B$ almost ignores token 4, which the teacher emits 40% of the time, and that one
+term costs more than everything $A$ gets wrong.
+
+**Step 2: reverse KL.** Each term is $q_k \log(q_k/p_k)$.
+
+- For $A$: tokens 2 and 3 cost $0.20 \log(0.20/0.04) = 0.322$ and $0.20 \log(0.20/0.02) = 0.461$, and the sum is
+  $0.583$.
+- For $B$: the largest term is $0.84 \log(0.84/0.50) = 0.436$, and the sum is $0.445$.
+
+The reverse KL prefers $B$. Student $A$ puts 40% of its mass on tokens 2 and 3, which the teacher almost never emits,
+and the reverse KL charges for every such token the student would produce.
+
+**Step 3: what each student generates.** Sampled from $A$, 40% of tokens are ones the teacher would rarely write.
+Sampled from $B$, 92% of tokens are tokens 1 and 2, and the student loses the teacher's second option but rarely writes
+something the teacher would not. Fine-tuning on teacher samples moves the student towards $A$; on-policy distillation
+moves it towards $B$. The figure fits the best one-mode student under each divergence to a two-mode teacher over 16
+tokens.
+
 ## Cost
+
+- **Teacher calls.** Token-level distillation needs one teacher forward pass per training token, or stored top-$k$
+  probabilities. Sequence-level distillation needs one teacher generation per example, made once and reused for every
+  epoch. On-policy distillation needs a student generation and a teacher forward pass on it at every training step,
+  which is the cost of a reinforcement-learning loop with the <NoteLink to="reward-models">reward model</NoteLink>
+  replaced by the teacher.
+- **Access.** Token-level and on-policy distillation need the teacher's probabilities, so an open teacher, or one whose
+  interface returns them. Sequence-level distillation needs only text.
+- **Memory.** Running teacher and student together, as token-level and on-policy distillation do, holds both models in
+  memory, or a server for the teacher.
 
 ## Trade-offs
 
-## Pitfalls
+- **Coverage against precision.** Forward KL, from fine-tuning on teacher text or from token-level matching, gives a
+  student that keeps the teacher's variety and may hedge between options. Reverse KL, from on-policy training, gives a
+  student that commits to the teacher's most likely behaviour and loses the rest. Diverse generation favours the former;
+  tasks with one right answer, such as reasoning, favour the latter.
+- **Fixed text against the student's own.** Training on fixed text is cheap and parallel but leaves the mismatch between
+  training prefixes and generated ones. On-policy training removes the mismatch and costs a generation per step.
+- **Distillation against reinforcement learning.** Distillation is bounded by the teacher. It is cheaper than
+  reinforcement learning when a stronger teacher exists <Cite id="lu2025onpolicy" />, but it cannot exceed what the
+  teacher does, and it copies the teacher's errors.
+- **Tokeniser match.** Token-level losses are simplest with
+  one tokeniser. Cross-tokeniser methods <Cite id="boizard2024uld" /> or sequence-level training lift the restriction.

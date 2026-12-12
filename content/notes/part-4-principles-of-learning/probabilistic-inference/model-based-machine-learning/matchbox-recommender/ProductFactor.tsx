@@ -1,5 +1,9 @@
-import { useMemo } from 'react'
-import { Area, Curve, Figure, float, formatNumber, Plot, Readout, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { fitRange, useHeldRange } from '../../_shared/figure'
 import { gaussPdf, grid } from '../_shared/gaussian'
 import { exactS, vmp } from '../_shared/product'
 
@@ -7,64 +11,94 @@ const S = grid(-4, 4, 401)
 
 /** The product factor z = s·t: the exact posterior of s, its moment-matched Gaussian and the variational solution. */
 export function ProductFactor() {
-  const state = useFigureState({
-    mt: float(0.3, { min: -1.5, max: 1.5, step: 0.05, label: 'prior mean of t, mₜ', format: (v) => v.toFixed(2) }),
-    z: float(1.5, { min: -3, max: 3, step: 0.1, label: 'observed product z', format: (v) => v.toFixed(1) }),
-    noise: float(0.1, { min: 0.02, max: 2, step: 0.02, label: 'noise variance', format: (v) => v.toFixed(2) }),
-  })
+  const t = useTokens()
+  const { values, set } = useParams({ mt: 0.3, z: 1.5, noise: 0.1 })
 
-  const { series, exact, fit } = useMemo(() => {
-    const p = { ms: 0, vs: 1, mt: state.mt, vt: 1, zObs: state.z, noiseVar: state.noise }
+  const { curves, exact, fit } = useMemo(() => {
+    const p = { ms: 0, vs: 1, mt: values.mt, vt: 1, zObs: values.z, noiseVar: values.noise }
     const exact = exactS(p, S)
     const fit = vmp(p)
-    const series = [
-      { name: 'exact posterior of s', x: S, y: exact.density, slot: 0 },
-      {
-        name: 'moment-matched Gaussian (EP-style)',
-        x: S,
-        y: S.map((s) => gaussPdf(s, exact.mean, exact.variance)),
-        slot: 1,
-        dashed: true,
+    return {
+      exact,
+      fit,
+      curves: {
+        exact: exact.density,
+        matched: S.map((s) => gaussPdf(s, exact.mean, exact.variance)),
+        vmp: S.map((s) => gaussPdf(s, fit.s.mean, fit.s.variance)),
+        prior: S.map((s) => gaussPdf(s, 0, 1)),
       },
-      {
-        name: 'variational q(s) (VMP)',
-        x: S,
-        y: S.map((s) => gaussPdf(s, fit.s.mean, fit.s.variance)),
-        slot: 2,
-      },
-      { name: 'prior of s', x: S, y: S.map((s) => gaussPdf(s, 0, 1)), muted: true },
-    ] as const
-    return { series, exact, fit }
-  }, [state.mt, state.z, state.noise])
+    }
+  }, [values.mt, values.z, values.noise])
 
-  const xAxis = useAxis({ label: 'user trait s', range: [-4, 4] })
-  const yAxis = useAxis({ label: 'density', range: [0, undefined], hold: 'union' })
+  const yRange = useHeldRange(fitRange([...curves.exact, ...curves.matched, ...curves.vmp, ...curves.prior], 0))
+
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'exact posterior of s', x: S, y: curves.exact, colour: t.tab0, width: 2, area: 0.2 },
+            {
+              name: 'moment-matched Gaussian (EP-style)',
+              x: S,
+              y: curves.matched,
+              colour: t.tab1,
+              width: 2,
+              dash: 'dashed',
+            },
+            { name: 'variational q(s) (VMP)', x: S, y: curves.vmp, colour: t.tab2, width: 2 },
+            { name: 'prior of s', x: S, y: curves.prior, colour: t.muted, width: 1, opacity: 0.7 },
+          ]),
+        ],
+        { figure: fig, x: { label: 'user trait s', limits: [-4, 4] }, y: { label: 'density', limits: yRange } },
+      ),
+    [curves, yRange, t],
+  )
+
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="One user trait times one item trait"
-      state={state}
       caption="A user trait s and an item trait t both start as N(0, 1) and N(m_t, 1); their product z = s·t is observed with Gaussian noise. The exact posterior of s is bimodal when the sign of t is uncertain: a positive z fits s and t both positive or both negative. The moment-matched Gaussian covers both modes and becomes wider than the prior. The variational solution picks one mode and is narrow. With m_t = 0 nothing prefers either sign, the variational solution is stuck at s = 0, and only a small asymmetry in the prior of t lets it choose."
-
-      readouts={
+      controls={
         <>
-          <Readout
-            label="exact mean, sd"
-            value={`${formatNumber(exact.mean)}, ${formatNumber(Math.sqrt(exact.variance))}`}
+          <NumberField
+            label="prior mean of t, mₜ"
+            value={values.mt}
+            onChange={(v) => set({ mt: v })}
+            min={-1.5}
+            max={1.5}
+            step={0.05}
+            format={(v) => v.toFixed(2)}
           />
-          <Readout
-            label="VMP mean, sd"
-            value={`${formatNumber(fit.s.mean)}, ${formatNumber(Math.sqrt(fit.s.variance))}`}
+          <NumberField
+            label="observed product z"
+            value={values.z}
+            onChange={(v) => set({ z: v })}
+            min={-3}
+            max={3}
+            step={0.1}
+            format={(v) => v.toFixed(1)}
           />
-          <Readout label="VMP mean of t" value={formatNumber(fit.t.mean)} />
+          <NumberField
+            label="noise variance"
+            value={values.noise}
+            onChange={(v) => set({ noise: v })}
+            min={0.02}
+            max={2}
+            step={0.02}
+            format={(v) => v.toFixed(2)}
+          />
         </>
       }
+      readouts={[
+        { label: 'exact mean, sd', value: `${formatNumber(exact.mean)}, ${formatNumber(Math.sqrt(exact.variance))}` },
+        { label: 'VMP mean, sd', value: `${formatNumber(fit.s.mean)}, ${formatNumber(Math.sqrt(fit.s.variance))}` },
+        { label: 'VMP mean of t', value: formatNumber(fit.t.mean) },
+      ]}
     >
-      <Plot x={xAxis} y={yAxis}>
-        <Area {...series[0]} />
-        <Curve {...series[1]} />
-        <Curve {...series[2]} />
-        <Curve {...series[3]} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={720 / 280} build={build} />
+    </FigureFrame>
   )
 }

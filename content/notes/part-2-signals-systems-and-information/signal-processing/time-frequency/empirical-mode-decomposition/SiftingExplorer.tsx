@@ -1,21 +1,22 @@
-import { useMemo } from 'react'
+import { type ReactNode, useCallback, useMemo, useState } from 'react'
+import { cartesian, type Curve, lines, points } from 'omai-render/charts'
+import { extentOf, type Figure, padRange, type Range, unionRange } from 'omai-render/figure'
 import {
-  choice,
-  Figure,
-  formatNumber,
-  Handle,
-  int,
-  Plot,
-  Points,
-  Readout,
-  Segments,
-  seriesLayers,
-  type SeriesSpec,
-  setting,
-  slider,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
+  chain,
+  Choice,
+  DraggablePoints,
+  FigureFrame,
+  inBox,
+  NumberField,
+  onGrid,
+  type ReadoutItem,
+  ResponsiveChart,
+  Select,
+  Toggle,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
 import { emd, findExtrema, RILLING, rillingStats, sdCriterion, sift, type StopRule } from '../_shared/emd'
 
 const N = 400
@@ -42,24 +43,72 @@ function makeSignal(f1: number, a1: number, f2: number, a2: number, burst: boole
   return { x, parts: [fast, slow, trend] }
 }
 
-const line = (name: string, y: ArrayLike<number>, extra: Partial<SeriesSpec> = {}): SeriesSpec => ({
+type Which = '0' | '1' | '2'
+
+const WHICH: { value: Which; label: string }[] = [
+  { value: '0', label: 'IMF 1' },
+  { value: '1', label: 'IMF 2' },
+  { value: '2', label: 'IMF 3' },
+]
+const RULE_OPTIONS: { value: RuleName; label: string }[] = [
+  { value: 'sd', label: 'SD' },
+  { value: 'snumber', label: 'S-number' },
+  { value: 'rilling', label: 'Rilling' },
+  { value: 'fixed', label: 'fixed' },
+]
+
+/** A tone handle: snapped to the old slider steps (0.001 in frequency, 0.01 in amplitude) and kept in their ranges. */
+const TONE = chain(onGrid(0.001, 0.01), inBox([0.005, 0.15], [0.1, 1.5]))
+
+/** A range that only grows: the union of every range it has been given. */
+function useHeldRange(fit: Range): Range {
+  const [held, setHeld] = useState<Range>(fit)
+  const next = unionRange([held, fit]) ?? fit
+  if (next[0] !== held[0] || next[1] !== held[1]) setHeld(next)
+  return next
+}
+
+/** A curve whose samples are a plain array, so a chart can read its range. */
+type Line = Curve & { readonly y: readonly number[] }
+
+/** A line over the samples. */
+const line = (name: string, y: ArrayLike<number>, extra: Partial<Omit<Curve, 'y'>> = {}): Line => ({
   name,
-  type: 'line',
   x: TIME,
   y: Array.from(y),
   ...extra,
 })
 
+/** Lines and point sets on one chart over the samples, with a y range that only grows. */
+function SamplePlot(props: {
+  readonly curves: readonly Line[]
+  readonly marks?: readonly { name: string; x: number[]; y: number[]; colour: string }[]
+  readonly label?: string
+  readonly aspect: number
+}): ReactNode {
+  const { curves, marks, label, aspect } = props
+  const ys = useMemo(() => curves.flatMap((c) => c.y), [curves])
+  const range = useHeldRange(padRange(extentOf(ys) ?? [-1, 1], 0.05))
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian([lines(curves), ...(marks && marks.length > 0 ? [points(marks)] : [])], {
+        figure: fig,
+        x: { ...(label === undefined ? {} : { label }), limits: [0, N - 1] },
+        y: { limits: range },
+      }),
+    [curves, marks, label, range],
+  )
+  return <ResponsiveChart aspect={aspect} narrowAspect={2} build={build} />
+}
+
 /** One component of the decomposition on its own small chart. */
 function PartPlot({ name, y, emphasis }: { name: string; y: ArrayLike<number>; emphasis: boolean }) {
-  const xAxis = useAxis({ range: [0, N - 1] })
-  const yAxis = useAxis({ hold: 'union' })
-  const series = useMemo(() => [line(name, y, emphasis ? { emphasis: true } : { slot: 0 })], [name, y, emphasis])
-  return (
-    <Plot x={xAxis} y={yAxis} height={150}>
-      {seriesLayers(series)}
-    </Plot>
+  const tokens = useTokens()
+  const curves = useMemo(
+    () => [line(name, y, { colour: emphasis ? tokens.fg : tokens.tab0 })],
+    [name, y, emphasis, tokens],
   )
+  return <SamplePlot curves={curves} aspect={360 / 150} />
 }
 
 /**
@@ -67,52 +116,36 @@ function PartPlot({ name, y, emphasis }: { name: string; y: ArrayLike<number>; e
  * IMF left after subtracting it. The tones' frequencies and amplitudes are handles on a line spectrum.
  */
 export function SiftingExplorer() {
-  const state = useFigureState({
-    step: int(1, { min: 1, max: SIFTS, step: 1, label: 'sift', format: (v) => `${v}` }),
-    which: choice<'0' | '1' | '2'>(
-      [
-        { value: '0', label: 'IMF 1' },
-        { value: '1', label: 'IMF 2' },
-        { value: '2', label: 'IMF 3' },
-      ],
-      '0',
-      { label: 'sifting for' },
-    ),
-    ruleName: choice<RuleName>(
-      [
-        { value: 'sd', label: 'SD' },
-        { value: 'snumber', label: 'S-number' },
-        { value: 'rilling', label: 'Rilling' },
-        { value: 'fixed', label: 'fixed' },
-      ],
-      'sd',
-      { label: 'stopping rule' },
-    ),
-    mirror: setting(true, 'mirror extrema at the ends'),
-    burst: setting(false, 'faster tone as a burst'),
-    f1: slider(0.005, 0.15, 0.06, { step: 0.001, onChart: true }),
-    a1: slider(0.1, 1.5, 1, { step: 0.01, onChart: true }),
-    f2: slider(0.005, 0.15, 0.015, { step: 0.001, onChart: true }),
-    a2: slider(0.1, 1.5, 0.8, { step: 0.01, onChart: true }),
+  const tokens = useTokens()
+  const { values, set } = useParams({
+    step: 1,
+    which: '0' as Which,
+    ruleName: 'sd' as RuleName,
+    mirror: true as boolean,
+    burst: false as boolean,
+    f1: 0.06,
+    a1: 1,
+    f2: 0.015,
+    a2: 0.8,
   })
 
   const signal = useMemo(
-    () => makeSignal(state.f1, state.a1, state.f2, state.a2, state.burst),
-    [state.f1, state.a1, state.f2, state.a2, state.burst],
+    () => makeSignal(values.f1, values.a1, values.f2, values.a2, values.burst),
+    [values.f1, values.a1, values.f2, values.a2, values.burst],
   )
 
   const result = useMemo(() => {
-    const rule = RULES[state.ruleName]
-    const d = emd(signal.x, { rule, mirror: state.mirror, maxImfs: 5 })
+    const rule = RULES[values.ruleName]
+    const d = emd(signal.x, { rule, mirror: values.mirror, maxImfs: 5 })
     // The signal the chosen IMF is sifted from: x minus the IMFs before it.
-    const j = Math.min(Number(state.which), d.imfs.length)
+    const j = Math.min(Number(values.which), d.imfs.length)
     const start = Float64Array.from(signal.x, (v, i) => v - d.imfs.slice(0, j).reduce((s, c) => s + c[i], 0))
-    const shown = sift(start, { kind: 'fixed', sifts: SIFTS }, state.mirror)
-    const stopsAt = sift(start, rule, state.mirror).steps.length
+    const shown = sift(start, { kind: 'fixed', sifts: SIFTS }, values.mirror)
+    const stopsAt = sift(start, rule, values.mirror).steps.length
     return { d, j, steps: shown.steps, stopsAt }
-  }, [signal, state.ruleName, state.mirror, state.which])
+  }, [signal, values.ruleName, values.mirror, values.which])
 
-  const k = Math.min(state.step, result.steps.length)
+  const k = Math.min(values.step, result.steps.length)
   const s = k > 0 ? result.steps[k - 1] : null
 
   const readout = useMemo(() => {
@@ -129,112 +162,181 @@ export function SiftingExplorer() {
     }
   }, [s, result.steps, k])
 
-  const siftSeries: SeriesSpec[] = s
-    ? [
-        line('h (being sifted)', s.h, { slot: 0 }),
-        line('upper envelope', s.upper, { slot: 1 }),
-        line('lower envelope', s.lower, { slot: 1, dashed: true }),
-        line('mean of envelopes', s.mean, { emphasis: true }),
-        { name: 'maxima', type: 'scatter', x: s.maxima, y: s.maxima.map((i) => s.h[i]), slot: 1 },
-        { name: 'minima', type: 'scatter', x: s.minima, y: s.minima.map((i) => s.h[i]), slot: 2 },
-      ]
-    : []
+  const siftCurves = useMemo(
+    (): Line[] =>
+      s
+        ? [
+            line('h (being sifted)', s.h, { colour: tokens.tab0 }),
+            line('upper envelope', s.upper, { colour: tokens.tab1 }),
+            line('lower envelope', s.lower, { colour: tokens.tab1, dash: 'dashed' }),
+            line('mean of envelopes', s.mean, { colour: tokens.fg }),
+          ]
+        : [],
+    [s, tokens],
+  )
+  const siftMarks = useMemo(
+    () =>
+      s
+        ? [
+            { name: 'maxima', x: s.maxima, y: s.maxima.map((i) => s.h[i]), colour: tokens.tab1 },
+            { name: 'minima', x: s.minima, y: s.minima.map((i) => s.h[i]), colour: tokens.tab2 },
+          ]
+        : [],
+    [s, tokens],
+  )
 
   const truth = result.j < 2 ? signal.parts[result.j] : null
-  const candidateSeries: SeriesSpec[] = s
-    ? [
-        ...(truth ? [line(result.j === 0 ? 'faster tone' : 'slower tone', truth, { muted: true, dashed: true })] : []),
-        line(`candidate IMF after sift ${k}`, s.next, { slot: 0 }),
-      ]
-    : []
-
-  const spectrum = [
-    { name: 'faster tone', x: [state.f1], y: [state.a1], slot: 0 },
-    { name: 'slower tone', x: [state.f2], y: [state.a2], slot: 0 },
-  ] as const
+  const candidateCurves = useMemo(
+    (): Line[] =>
+      s
+        ? [
+            ...(truth
+              ? [
+                  line(result.j === 0 ? 'faster tone' : 'slower tone', truth, {
+                    colour: tokens.muted,
+                    width: 1,
+                    opacity: 0.7,
+                    dash: 'dashed',
+                  }),
+                ]
+              : []),
+            line(`candidate IMF after sift ${k}`, s.next, { colour: tokens.tab0 }),
+          ]
+        : [],
+    [s, truth, result.j, k, tokens],
+  )
 
   const parts = [
     ...result.d.imfs.map((c, i) => ({ name: `IMF ${i + 1}`, y: c })),
     { name: 'residue', y: result.d.residue },
   ]
 
-  const xAxis = useAxis({ label: 'frequency (cycles/sample)', range: [0, 0.15] })
-  const yAxis = useAxis({ label: 'amplitude', range: [0, 1.5] })
-  const xAxis2 = useAxis({ label: 'sample', range: [0, N - 1] })
-  const yAxis2 = useAxis({ hold: 'union' })
-  const xAxis3 = useAxis({ range: [0, N - 1] })
-  const yAxis3 = useAxis({ hold: 'union' })
-  return (
-    <Figure
-      title="Sifting, one step at a time"
-      state={state}
-      caption="Drag the two tones on the line spectrum to set their frequencies (cycles per sample) and amplitudes; a slow linear trend is always added. Step through the sifts: the top panel shows the signal being sifted, its maxima and minima, the not-a-knot cubic-spline envelopes through them, and their mean (black). The middle panel shows what is left after the mean is subtracted, against the true component. The bottom panels show the full decomposition under the chosen stopping rule. Stopping rules: SD below 0.2, S-number 4, Rilling's thresholds, or a fixed 10 sifts. Switch off mirroring to see the envelopes swing at the ends, turn on the burst to see mode mixing, and bring the tones within a frequency ratio of about 0.7 to see them extracted as one IMF."
+  const buildSpectrum = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              x: [values.f1, values.f1, values.f1, values.f2, values.f2, values.f2],
+              y: [0, values.a1, Number.NaN, 0, values.a2, Number.NaN],
+              colour: tokens.muted,
+              width: 1,
+            },
+          ]),
+          points([
+            { name: 'faster tone', x: [values.f1], y: [values.a1], colour: tokens.tab0 },
+            { name: 'slower tone', x: [values.f2], y: [values.a2], colour: tokens.tab0 },
+          ]),
+        ],
+        {
+          figure: fig,
+          x: { label: 'frequency (cycles/sample)', limits: [0, 0.15] },
+          y: { label: 'amplitude', limits: [0, 1.5] },
+        },
+      ),
+    [values.f1, values.a1, values.f2, values.a2, tokens],
+  )
 
-      readouts={
-        readout && (
-          <>
-            <Readout label="SD this sift" value={formatNumber(readout.sd)} />
-            <Readout label="extrema / zero crossings" value={`${readout.extrema} / ${readout.zeros}`} />
-            {readout.frac !== undefined && (
-              <Readout
-                label="Rilling: share with σ > 0.05, max σ"
-                value={`${formatNumber(readout.frac)}, ${formatNumber(readout.maxSigma ?? 0)}`}
-              />
-            )}
-            <Readout label="chosen rule stops after" value={`${result.stopsAt} sifts`} />
-          </>
-        )
+  const readouts: ReadoutItem[] = readout
+    ? [
+        { label: 'SD this sift', value: formatNumber(readout.sd) },
+        { label: 'extrema / zero crossings', value: `${readout.extrema} / ${readout.zeros}` },
+        ...(readout.frac !== undefined
+          ? [
+              {
+                label: 'Rilling: share with σ > 0.05, max σ',
+                value: `${formatNumber(readout.frac)}, ${formatNumber(readout.maxSigma ?? 0)}`,
+              },
+            ]
+          : []),
+        { label: 'chosen rule stops after', value: `${result.stopsAt} sifts` },
+      ]
+    : []
+
+  return (
+    <FigureFrame
+      width="fill"
+      height="auto"
+      title="Sifting, one step at a time"
+      caption="Drag the two tones on the line spectrum to set their frequencies (cycles per sample) and amplitudes; a slow linear trend is always added. Step through the sifts: the top panel shows the signal being sifted, its maxima and minima, the not-a-knot cubic-spline envelopes through them, and their mean (black). The middle panel shows what is left after the mean is subtracted, against the true component. The bottom panels show the full decomposition under the chosen stopping rule. Stopping rules: SD below 0.2, S-number 4, Rilling's thresholds, or a fixed 10 sifts. Switch off mirroring to see the envelopes swing at the ends, turn on the burst to see mode mixing, and bring the tones within a frequency ratio of about 0.7 to see them extracted as one IMF."
+      controls={
+        <>
+          <NumberField
+            label="sift"
+            value={values.step}
+            onChange={(v) => set({ step: v })}
+            min={1}
+            max={SIFTS}
+            step={1}
+            integer
+          />
+          <Choice label="sifting for" value={values.which} onChange={(v) => set({ which: v })} options={WHICH} />
+          <Select
+            label="stopping rule"
+            value={values.ruleName}
+            onChange={(v) => set({ ruleName: v })}
+            options={RULE_OPTIONS}
+          />
+          <Toggle label="mirror extrema at the ends" value={values.mirror} onChange={(v) => set({ mirror: v })} />
+          <Toggle label="faster tone as a burst" value={values.burst} onChange={(v) => set({ burst: v })} />
+        </>
       }
+      readouts={readouts}
     >
-      <div className="grid gap-4 md:grid-cols-[1fr_2fr]">
-        <div className="min-w-0 space-y-1">
-          <div className="text-center text-xs text-muted-foreground">line spectrum (drag the tones)</div>
-          <Plot x={xAxis} y={yAxis} height={260}>
-            <Points {...spectrum[0]} />
-            <Points {...spectrum[1]} />
-            <Segments
-              segments={[
-                { from: [state.f1, 0], to: [state.f1, state.a1] },
-                { from: [state.f2, 0], to: [state.f2, state.a2] },
-              ]}
+      <div className="flex flex-col gap-4">
+        <div className="grid gap-4 md:grid-cols-[1fr_2fr]">
+          <div className="min-w-0 space-y-1">
+            <div className="text-center text-xs text-muted-foreground">line spectrum (drag the tones)</div>
+            <ResponsiveChart
+              aspect={240 / 260}
+              narrowAspect={1.4}
+              build={buildSpectrum}
+              overlay={
+                <>
+                  <DraggablePoints
+                    points={[[values.f1, values.a1]]}
+                    constrain={TONE}
+                    colour={tokens.tab0}
+                    labels={['tone 1']}
+                    onChange={(pts) => {
+                      const q = pts[0]
+                      if (q) set({ f1: q[0], a1: q[1] })
+                    }}
+                  />
+                  <DraggablePoints
+                    points={[[values.f2, values.a2]]}
+                    constrain={TONE}
+                    colour={tokens.tab0}
+                    labels={['tone 2']}
+                    onChange={(pts) => {
+                      const q = pts[0]
+                      if (q) set({ f2: q[0], a2: q[1] })
+                    }}
+                  />
+                </>
+              }
             />
-            <Handle
-              kind="point"
-              at={[state.f1, state.a1]}
-              onDrag={([f, a]) => (state.set('f1', f), state.set('a1', a))}
-              label="tone 1"
-            />
-            <Handle
-              kind="point"
-              at={[state.f2, state.a2]}
-              onDrag={([f, a]) => (state.set('f2', f), state.set('a2', a))}
-              label="tone 2"
-            />
-          </Plot>
+          </div>
+          <div className="min-w-0 space-y-1">
+            <div className="text-center text-xs text-muted-foreground">
+              {s ? `sift ${k} of IMF ${result.j + 1}: extrema, envelopes and their mean` : 'no extrema left to sift'}
+            </div>
+            <SamplePlot curves={siftCurves} marks={siftMarks} label="sample" aspect={480 / 260} />
+          </div>
         </div>
         <div className="min-w-0 space-y-1">
-          <div className="text-center text-xs text-muted-foreground">
-            {s ? `sift ${k} of IMF ${result.j + 1}: extrema, envelopes and their mean` : 'no extrema left to sift'}
-          </div>
-          <Plot x={xAxis2} y={yAxis2} height={260}>
-            {seriesLayers(siftSeries)}
-          </Plot>
+          <div className="text-center text-xs text-muted-foreground">candidate IMF: h minus the mean</div>
+          <SamplePlot curves={candidateCurves} aspect={720 / 170} />
+        </div>
+        <div className="grid gap-2 sm:grid-cols-2">
+          {parts.map((p, i) => (
+            <div key={p.name} className="min-w-0">
+              <div className="text-center text-xs text-muted-foreground">{p.name}</div>
+              <PartPlot name={p.name} y={p.y} emphasis={i === parts.length - 1} />
+            </div>
+          ))}
         </div>
       </div>
-      <div className="min-w-0 space-y-1">
-        <div className="text-center text-xs text-muted-foreground">candidate IMF: h minus the mean</div>
-        <Plot x={xAxis3} y={yAxis3} height={170}>
-          {seriesLayers(candidateSeries)}
-        </Plot>
-      </div>
-      <div className="grid gap-2 sm:grid-cols-2">
-        {parts.map((p, i) => (
-          <div key={p.name} className="min-w-0">
-            <div className="text-center text-xs text-muted-foreground">{p.name}</div>
-            <PartPlot name={p.name} y={p.y} emphasis={i === parts.length - 1} />
-          </div>
-        ))}
-      </div>
-    </Figure>
+    </FigureFrame>
   )
 }

@@ -3,13 +3,13 @@ title: Non-negative matrix factorisation
 kind: concept
 summary: 'NMF approximates a non-negative $d \times n$ matrix as $\Vmat \approx \Wmat\Hmat$ with non-negative factors of inner dimension $r$. Without subtraction, each column is an additive combination of parts. Lee and Seung''s multiplicative updates decrease the squared error or KL divergence monotonically.'
 tags: [dimensionality-reduction, unsupervised, matrix-factorisation, optimisation, worked-example]
-aliases: [NMF, non-negative matrix factorization, nonnegative matrix factorization, multiplicative update rules, Lee–Seung updates, parts-based representation]
+aliases: [NMF, non-negative matrix factorization, nonnegative matrix factorization, multiplicative update rules, Lee–Seung updates, parts-based representation, sparse NMF, orthogonal NMF, HALS]
 requires: [matrix-multiplication, gradient-descent]
 partOf: [dimensionality-reduction]
-related: [principal-component-analysis, probabilistic-latent-semantic-analysis, latent-dirichlet-allocation, singular-value-decomposition, audio-source-separation]
-references: [lee1999, lee2001, gaussier2005, smaragdis2003]
+related: [principal-component-analysis, probabilistic-latent-semantic-analysis, latent-dirichlet-allocation, singular-value-decomposition, audio-source-separation, sparse-principal-component-analysis, dictionary-learning, k-means, topic-models]
+references: [lee1999, lee2001, gaussier2005, smaragdis2003, hoyer2004, ding2006orth, cichocki2009, lin2007mu, gillis2020]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-11
 ---
 
 import { NmfGlyphsExplorer } from './NmfGlyphsExplorer'
@@ -62,14 +62,27 @@ projection or step-size tuning. An entry grows when the data pull harder ($\Wmat
 reconstruction does ($\Wmat^\top\Wmat\Hmat$), and shrinks otherwise. At a fixed point with $H_{a\mu} > 0$ the ratio is
 1, so the gradient in that entry is zero.
 
-For the KL divergence the updates are
+For the KL divergence the same construction applies. The partial derivative of $D(\Vmat \,\|\, \Wmat\Hmat)$ in
+$H_{a\mu}$ is
+
+$$
+\frac{\partial D}{\partial H_{a\mu}} = \sum_i W_{ia} - \sum_i W_{ia}\frac{V_{i\mu}}{(\Wmat\Hmat)_{i\mu}}.
+$$
+
+The first sum is the positive part of the gradient and the second the negative part. A gradient step with
+$\eta_{a\mu} = H_{a\mu}/\sum_i W_{ia}$ cancels the $H_{a\mu}$ term again and leaves the ratio of the negative part to
+the positive part:
 
 $$
 H_{a\mu} \leftarrow H_{a\mu}\,\frac{\sum_i W_{ia}V_{i\mu}/(\Wmat\Hmat)_{i\mu}}{\sum_i W_{ia}}, \qquad
 W_{ia} \leftarrow W_{ia}\,\frac{\sum_\mu H_{a\mu}V_{i\mu}/(\Wmat\Hmat)_{i\mu}}{\sum_\mu H_{a\mu}}.
 $$
 
-Both sets of updates never increase their divergence (derivation below).
+The pattern is general. Write the gradient of any divergence as $\nabla = \nabla^+ - \nabla^-$ with both parts
+non-negative. Then $\Hmat \leftarrow \Hmat \odot \nabla^-/\nabla^+$ is a gradient step with entrywise step
+$\Hmat/\nabla^+$, it keeps $\Hmat$ non-negative, and its fixed points with $H_{a\mu} > 0$ have zero gradient. For
+the squared error, $\nabla^+ = \Wmat^\top\Wmat\Hmat$ and $\nabla^- = \Wmat^\top\Vmat$. Both sets of updates never
+increase their divergence (derivation below).
 
 <Derivation title="Why the squared-error update never increases the error">
 Fix $\Wmat$ and consider one column: $F(\hvec) = \frac12\norm{\vvec - \Wmat\hvec}^2$ for $\hvec \ge 0$, at current
@@ -101,10 +114,47 @@ argument, with a different auxiliary function built from the concavity of the lo
 <Cite id="lee2001" />.
 </Derivation>
 
-Monotone decrease does not by itself guarantee convergence to a stationary point, and the updates can be slow once an
-entry approaches zero. Alternating non-negative least squares and
-<NoteLink to="coordinate-descent">coordinate-descent</NoteLink> methods (HALS) often converge faster. The result depends
-on initialisation, since the problem has many local minima.
+Monotone decrease does not by itself guarantee convergence to a stationary point <Cite id="lin2007mu" />, and the
+updates can be slow once an entry approaches zero. Alternating non-negative least squares and
+<NoteLink to="coordinate-descent">coordinate-descent</NoteLink> methods converge faster. Hierarchical
+alternating least squares (HALS) updates one column of $\Wmat$ or one row of $\Hmat$ at a time
+in closed form, a non-negative least squares problem in one vector <Cite id="cichocki2009" />. The result depends on
+initialisation, since the problem has many local minima. Current practice starts from a non-negative SVD-based
+initialisation (NNDSVD), runs HALS or coordinate descent for the squared error, and keeps multiplicative updates for the
+KL and other divergences, whose coordinate updates have no closed form <Cite id="gillis2020" />.
+
+## Sparse and orthogonal variants
+
+Plain NMF gives parts when the data are built from parts, but nothing in the objective asks for them. Two families of
+constraints make the structure explicit.
+
+**Sparse NMF.** Add an $\ell_1$ penalty on the coefficients, $\frac12\norm{\Vmat - \Wmat\Hmat}_F^2 + \beta\sum_{a\mu}
+H_{a\mu}$ with $\beta > 0$. On non-negative entries the $\ell_1$ norm is the plain sum, so its gradient is the
+constant $\beta$, which adds to the positive part. The multiplicative update becomes
+
+$$
+\Hmat \leftarrow \Hmat \odot \frac{\Wmat^\top\Vmat}{\Wmat^\top\Wmat\Hmat + \beta}.
+$$
+
+Every entry is shrunk a little more at each step, and entries whose pull $(\Wmat^\top\Vmat)_{a\mu}$ stays small are
+driven to zero. The penalty alone can be cheated: scaling $\Wmat$ up and $\Hmat$ down by the same factor leaves the
+fit unchanged and shrinks the penalty. Normalising each column of $\Wmat$ to unit norm after every $\Wmat$-update
+removes that escape. Hoyer measures sparseness by the ratio of the $\ell_1$ and $\ell_2$ norms of a vector and
+projects each factor onto a set of fixed sparseness, which sets the sparsity level directly rather than through
+$\beta$ <Cite id="hoyer2004" />.
+
+**Orthogonal NMF.** Require $\Hmat\Hmat^\top = \Imat$ in addition to $\Hmat \ge 0$. Two non-negative rows of $\Hmat$
+are orthogonal only if they are never positive in the same column, so each item $\mu$ uses exactly one basis vector.
+The factorisation becomes a hard clustering: $\wvec_a$ is the centroid of cluster $a$, and minimising
+$\norm{\Vmat - \Wmat\Hmat}_F^2$ is the <NoteLink to="k-means">k-means</NoteLink> objective. Ding, Li, Peng and Park
+derive multiplicative updates for this constrained problem and for the tri-factorisation $\Vmat \approx
+\Wmat\Smat\Hmat$, which clusters rows and columns at once <Cite id="ding2006orth" />. Relaxing the exact
+orthogonality gives soft clusterings between NMF and k-means.
+
+Both variants keep NMF's additive model. Sparse NMF moves toward
+<NoteLink to="dictionary-learning">dictionary learning</NoteLink> with non-negative atoms and codes; orthogonal NMF
+moves toward clustering. <NoteLink to="sparse-principal-component-analysis">Sparse PCA</NoteLink> puts the sparsity
+on the basis vectors instead and allows signed values.
 
 ## Worked example
 
@@ -126,11 +176,20 @@ $r > 1$, NMF's error is generally larger than the truncated SVD's, because of th
 
 ## Relatives
 
-- NMF with the KL divergence, after normalising the factors, is the same model as
-  <NoteLink to="probabilistic-latent-semantic-analysis">probabilistic latent semantic analysis</NoteLink>, and the two
-  algorithms have the same fixed points <Cite id="gaussier2005" />.
-- <NoteLink to="latent-dirichlet-allocation">Latent Dirichlet allocation</NoteLink> adds Dirichlet priors to that
-  model.
+- NMF with the KL divergence is
+  <NoteLink to="probabilistic-latent-semantic-analysis">probabilistic latent semantic analysis</NoteLink> (pLSA) in
+  matrix form <Cite id="gaussier2005" />. Let $\Vmat$ hold word counts, $V_{i\mu}$ the count of word $i$ in document
+  $\mu$. Expanding the divergence, $D(\Vmat \,\|\, \Wmat\Hmat) = -\sum_{i\mu}V_{i\mu}\log(\Wmat\Hmat)_{i\mu} +
+  \sum_{i\mu}(\Wmat\Hmat)_{i\mu} + c$, where $c$ does not depend on the factors. After every $\Hmat$-update of the
+  KL rule, each column of $\Wmat\Hmat$ sums to the matching column of $\Vmat$ (substitute the update and sum over
+  $i$), so the middle term is the constant total count and minimising the divergence maximises
+  $\sum_{i\mu}V_{i\mu}\log(\Wmat\Hmat)_{i\mu}$. Rescale the columns of $\Wmat$ to sum to 1 and move the scale into
+  $\Hmat$: then $W_{ia} = P(\text{word } i \mid \text{topic } a)$, the normalised columns of $\Hmat$ are
+  $P(\text{topic } a \mid \text{document } \mu)$, and the objective is the pLSA log-likelihood. The multiplicative
+  updates and pLSA's EM iterations have the same fixed points.
+- <NoteLink to="latent-dirichlet-allocation">Latent Dirichlet allocation</NoteLink> puts Dirichlet priors on those
+  two normalised factors. The priors make the topic proportions of a new document a posterior to infer rather than
+  parameters to fit, and they smooth the estimates for short documents.
 - In audio, NMF of a magnitude spectrogram learns one spectral template per note or source in $\Wmat$ and its
   activation over time in $\Hmat$ <Cite id="smaragdis2003" />; see
   <NoteLink to="audio-source-separation">audio source separation</NoteLink>.
@@ -142,5 +201,5 @@ $r > 1$, NMF's error is generally larger than the truncated SVD's, because of th
 - **Zeros are absorbing.** An entry that becomes exactly 0 stays 0 under multiplicative updates. Initialise with
   strictly positive values.
 - **Choosing r.** The rank is a model-selection choice; the error always falls as $r$ grows.
-- **Parts are not guaranteed.** Localised parts appear when the data are built from parts. Sparsity penalties
-  encourage them when they do not appear on their own.
+- **Parts are not guaranteed.** Localised parts appear when the data are built from parts. The sparse variant above
+  encourages them when they do not appear on their own.

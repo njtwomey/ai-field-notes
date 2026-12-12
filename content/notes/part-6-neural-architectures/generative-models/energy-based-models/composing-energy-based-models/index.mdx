@@ -2,25 +2,232 @@
 title: 'Composing energy-based models'
 kind: concept
 summary: 'Adding the energies of two models multiplies their densities, $p(\xvec) \propto e^{-E_1(\xvec) - E_2(\xvec)}$, so concepts combine by conjunction, and subtracting an energy negates one. Classifier-free guidance and compositional diffusion apply the same rule to scores.'
-tags: [generative-models, energy-based-models]
-aliases: ['product of experts', 'compositional generation', 'energy composition']
+tags: [deep-learning, generative-models, energy-based-models, conditional-generation, sampling, worked-example]
+aliases: ['product of experts', 'products of experts', 'compositional generation', 'energy composition', 'concept conjunction', 'concept negation', 'concept disjunction', 'composable diffusion']
 requires: [energy-based-models]
-related: [diffusion-guidance, score-based-generative-models, restricted-boltzmann-machine]
-references: []
-status: stub
-updated: 2026-10-17
+related: [diffusion-guidance, score-based-generative-models, restricted-boltzmann-machine, joint-energy-models, langevin-dynamics, prodlda]
+references: [hinton2002poe, du2020compositional, liu2022composable, du2023reduce, liu2021dexperts]
+status: draft
+updated: 2026-12-05
 ---
 
+import { EnergyComposition } from './EnergyComposition'
+
 <Definition>
-To be written.
+Let $E_1, \dots, E_m$ be the energies of $m$ <Gloss name="energy-based-model" plural /> on the same input space
+$\reals^d$, so that model $i$ has density $p_i(\xvec) = e^{-E_i(\xvec)}/Z_i$ with normalising constant $Z_i$. A
+**composition** is a new energy built from them, most often a weighted sum $E(\xvec) = \sum_{i=1}^m w_i E_i(\xvec)$ with
+real weights $w_i$. Positive weights give the **conjunction** $p(\xvec) \propto \prod_i p_i(\xvec)^{w_i}$, a **product
+of experts**; a negative weight divides by a model, which **negates** it; and the soft minimum
+$E(\xvec) = -\log \sum_i e^{-E_i(\xvec)}$ gives the **disjunction**, a mixture. The composed model is sampled with
+Langevin dynamics on the gradient $\nabla_{\xvec} E = \sum_i w_i \nabla_{\xvec} E_i$, without retraining any model and
+without any normalising constant.
 </Definition>
 
 ## Intuition
 
+An energy scores how well an input fits what a model has learned: low energy means a good fit. Adding two energies
+scores how well the input fits both. A point has low total energy only if both terms are low, so the composed density
+concentrates where both models put mass. A model of faces with dark hair and a model of smiling faces, trained
+separately, compose into a model of smiling faces with dark hair, a combination that need not appear in either training
+set.
+
+Hinton introduced the product form to model high-dimensional data that satisfy many constraints at once
+<Cite id="hinton2002poe" />. Each expert enforces one constraint and is flat in every direction it does not care about.
+The product is sharp in every direction that some expert constrains. A mixture behaves the opposite way: its density at
+any point is a weighted average of the components' densities, so it never exceeds the largest of them anywhere. A
+mixture says "this or that"; a product says "this and that".
+
+Subtracting an energy reverses the effect of one model. Points that the subtracted model likes get a higher energy and a
+lower probability. The other models must still supply a normalisable density, because a model's negation alone assigns
+high probability to everything it has never seen.
+
 ## Details
 
-## Worked example
+### Conjunction: products of experts
+
+With $E(\xvec) = E_1(\xvec) + E_2(\xvec)$,
+
+$$
+e^{-E(\xvec)} = e^{-E_1(\xvec)} e^{-E_2(\xvec)} = Z_1 Z_2\, p_1(\xvec)\, p_2(\xvec),
+$$
+
+so $p(\xvec) \propto p_1(\xvec) p_2(\xvec)$. The constant $Z = \int e^{-E_1 - E_2} d\xvec$ is unknown even when $Z_1$
+and $Z_2$ are known, but the sampler never needs it. The score of the product is the sum of the scores,
+$\nabla_{\xvec} \log p(\xvec) = -\nabla_{\xvec} E_1(\xvec) - \nabla_{\xvec} E_2(\xvec)$, so one
+<NoteLink to="langevin-dynamics">Langevin</NoteLink> step on the composition costs one gradient evaluation per expert:
+
+$$
+\xvec_{k+1} = \xvec_k - h \sum_{i=1}^m w_i \nabla_{\xvec} E_i(\xvec_k) + \sqrt{2h}\, \xivec_k, \qquad \xivec_k \sim
+\Gauss(\zeros, \eye),
+$$
+
+with step size $h > 0$ and $\xivec_k$ a standard Gaussian vector in $\reals^d$.
+
+A product is normalisable whenever one expert is and the others are bounded below. If $E_2(\xvec) \ge c$ for all
+$\xvec$, then $e^{-E_1 - E_2} \le e^{-c} e^{-E_1}$, whose integral is $e^{-c} Z_1 < \infty$.
+
+For two Gaussian experts the product is again Gaussian. With $p_i = \Gauss(\muvec_i, \Lambdamat_i^{-1})$, each energy is
+$\tfrac12 (\xvec - \muvec_i)\transpose \Lambdamat_i (\xvec - \muvec_i)$ plus a constant, and the sum of the two
+quadratics is a quadratic with precision $\Lambdamat = \Lambdamat_1 + \Lambdamat_2$ and mean
+$\Lambdamat^{-1}(\Lambdamat_1 \muvec_1 + \Lambdamat_2 \muvec_2)$. Precisions add, so the product is narrower than either
+expert, and its mean is the precision-weighted average of the experts' means. An expert that is flat along a direction
+(zero precision there) leaves that direction to the other.
+
+The experts in Hinton's products of experts were trained together, by <NoteLink to="energy-based-models">contrastive
+divergence</NoteLink> on the summed energy, so that each one learns a constraint the others miss
+<Cite id="hinton2002poe" />. A <NoteLink to="restricted-boltzmann-machine">restricted Boltzmann machine</NoteLink> is
+one: its free energy is a sum of one term per hidden unit. Compositional generation instead combines experts trained
+separately, on different data or different conditions, at sampling time.
+
+### Weights act as temperatures
+
+A weight $w > 0$ on an energy raises that model's density to the power $w$: $e^{-wE_i} \propto p_i^{w}$. The weight is
+an inverse temperature $1/T$. A weight above 1 sharpens the model towards its modes; a weight below 1 flattens it. In a
+composition the weights set how strongly each concept is enforced relative to the others.
+
+### Negation
+
+With $E(\xvec) = E_1(\xvec) - \alpha E_2(\xvec)$ and $\alpha > 0$, the density is
+$p(\xvec) \propto p_1(\xvec) / p_2(\xvec)^{\alpha}$. Points that model 2 finds likely lose probability, and points it
+finds unlikely gain it. The result is normalisable only if $E_1$ grows faster than $\alpha E_2$ in every direction. For
+Gaussian experts the precision $\Lambdamat_1 - \alpha \Lambdamat_2$ must stay positive definite.
+
+Du, Li and Mordatch define negation relative to a second concept for this reason: the distribution of "not $c_1$" is
+$p(\xvec \mid c_2) / p(\xvec \mid c_1)^{\alpha}$ for some concept $c_2$ <Cite id="du2020compositional" />. Negation
+without a grounding model is not integrable, and in their experiments sampling it produced unstructured textures that
+satisfy the absence of the concept and nothing else.
+
+### Disjunction
+
+The mixture $p(\xvec) \propto p_1(\xvec) + p_2(\xvec)$ has energy
+$E(\xvec) = -\log\paren{e^{-E_1(\xvec)} + e^{-E_2(\xvec)}}$, a smooth minimum of the two energies. Written with the
+normalised densities, $e^{-E_1} + e^{-E_2} = Z_1 p_1 + Z_2 p_2$, so the mixture weight of model $i$ is
+$Z_i / (Z_1 + Z_2)$. Those weights depend on the unknown normalising constants. Du et al. assume the constants are equal
+<Cite id="du2020compositional" />. Adding a constant $b$ to $E_2$ multiplies its weight by $e^{-b}$, so two energies
+that differ by an irrelevant offset give different disjunctions.
+
+The gradient of the disjunction is $\nabla E = r_1 \nabla E_1 + r_2 \nabla E_2$, with responsibilities
+$r_i = e^{-E_i}/(e^{-E_1} + e^{-E_2})$. The responsibilities need the energies themselves. A model that provides only a
+score $\nabla \log p_i$, such as a <NoteLink to="score-based-generative-models">score-based diffusion model</NoteLink>,
+supports conjunction and negation but not disjunction <Cite id="du2023reduce" />.
+
+<EnergyComposition />
+
+In the figure, expert A has two modes and expert B one broader mode. The conjunction keeps the mode of A that B also
+supports, the negation keeps the other mode of A and pushes it away from B, and the disjunction keeps all three regions,
+with B's share set by its weight.
+
+### Composing conditional models
+
+Concepts usually come as conditional models $p(\xvec \mid c_i)$ that share one prior $p(\xvec)$. Their plain product
+counts the prior once per concept. The correct conjunction follows from <NoteLink to="bayes-theorem">Bayes'
+theorem</NoteLink>. If the concepts $c_1, \dots, c_m$ are conditionally independent given $\xvec$,
+
+$$
+p(\xvec \mid c_1, \dots, c_m) \propto p(\xvec) \prod_{i=1}^m p(c_i \mid \xvec) \propto p(\xvec) \prod_{i=1}^m
+\frac{p(\xvec \mid c_i)}{p(\xvec)},
+$$
+
+because $p(c_i \mid \xvec) = p(\xvec \mid c_i)\, p(c_i) / p(\xvec)$ and $p(c_i)$ does not depend on $\xvec$. In
+energies, with $E(\xvec)$ the unconditional energy and $E(\xvec \mid c_i)$ the conditional ones,
+
+$$
+E(\xvec \mid c_1, \dots, c_m) = E(\xvec) + \sum_{i=1}^m w_i \paren{E(\xvec \mid c_i) - E(\xvec)},
+$$
+
+with all $w_i = 1$ for the exact posterior. Each difference $E(\xvec \mid c_i) - E(\xvec)$ is the energy of an implicit
+classifier $-\log p(c_i \mid \xvec)$ up to a constant. Liu et al. use this form for
+<NoteLink to="diffusion-models">diffusion models</NoteLink>, with the weights $w_i$ as tunable temperatures, and negate
+a concept $\tilde c$ with $E(\xvec) + w\paren{E(\xvec \mid c) - E(\xvec \mid \tilde c)}$
+<Cite id="liu2022composable" />.
+
+With a single concept the formula is <NoteLink to="diffusion-guidance">classifier-free guidance</NoteLink>: the guided
+energy $(1 + w')E(\xvec \mid c) - w'E(\xvec)$ is the case $m = 1$, $w_1 = 1 + w'$. A negative prompt replaces the
+unconditional energy $E(\xvec)$ in the subtracted term by the energy of an unwanted concept, which is negation.
+
+### Composing diffusion models
+
+A diffusion model provides the score of the noised data distribution $q_t$ at each noise level $t$, in the form of a
+noise prediction. Composing diffusion models by summing their noise predictions at every step, and running the usual
+reverse process, does not sample the composed distribution. The noised product is
+$\tilde q_t(\xvec_t) \propto \int q_1(\xvec_0) q_2(\xvec_0) q(\xvec_t \mid \xvec_0)\, d\xvec_0$, while the sum of the
+scores is the score of the product of the separately noised distributions,
+$\int q_1(\xvec_0) q(\xvec_t \mid \xvec_0)\, d\xvec_0 \cdot \int q_2(\xvec_0) q(\xvec_t \mid \xvec_0)\, d\xvec_0$. The
+two are equal at $t = 0$ and differ in general for $t > 0$ <Cite id="du2023reduce" />.
+
+Du et al. keep the summed scores but treat them as a sequence of target distributions, one per noise level, and run
+several <Gloss name="mcmc" /> steps at each level <Cite id="du2023reduce" />. Langevin steps need only the scores.
+Metropolis-adjusted samplers (MALA and <NoteLink to="hamiltonian-monte-carlo">Hamiltonian Monte Carlo</NoteLink>) also
+need the energy, so they parameterise the diffusion model's log density as a scalar network output and obtain the score
+by differentiating it. On a CLEVR task that places five cubes at given positions by composing five copies of a one-cube
+model, the fraction of correct images rose from 51% with plain reverse diffusion to 73% with Hamiltonian Monte Carlo on
+the energy-parameterised model <Cite id="du2023reduce" />.
+
+### In practice
+
+- **Text-to-image prompts.** Composable diffusion splits a prompt into phrases, one conditional noise prediction each,
+  and combines them with the conjunction formula above; the NOT operator removes a phrase's content
+  <Cite id="liu2022composable" />. Negative prompts in image generators are the same negation.
+- **<Gloss name="language-model">Language models</Gloss>.** DExperts samples each token from
+  $\operatorname{softmax}\paren{\zvec_t + \alpha(\zvec_t^{+} - \zvec_t^{-})}$, where $\zvec_t$, $\zvec_t^{+}$ and
+  $\zvec_t^{-}$ are the next-token logits of a base model, an expert fine-tuned on wanted text and an anti-expert
+  fine-tuned on unwanted text <Cite id="liu2021dexperts" />. Logits are negative energies over the vocabulary, so this
+  is a product of experts with the anti-expert negated; $\alpha = 2$ was used for avoiding toxic text.
+- **Sampling budget.** Each composed step costs one evaluation per expert, so composing $m$ concepts with an
+  unconditional term costs $m + 1$ network evaluations per sampler step.
+
+## Worked example: two Gaussian experts
+
+Take two one-dimensional experts with energies $E_1(x) = x^2/2$ and $E_2(x) = (x - 3)^2$. Expert 1 is $\Gauss(0, 1)$,
+with precision $\lambda_1 = 1$. Expert 2 is $\Gauss(3, 0.5)$, with precision $\lambda_2 = 2$. Neither energy includes
+its normalising constant.
+
+1. **Conjunction.** The sum is $E_1 + E_2 = 1.5x^2 - 6x + 9 = 1.5(x - 2)^2 + 3$. The composed model is $\Gauss(2, 1/3)$:
+   precision $\lambda_1 + \lambda_2 = 3$ and mean $(\lambda_1 \cdot 0 + \lambda_2 \cdot 3)/3 = 2$. Its variance of $1/3$
+   is below both experts' variances of 1 and 0.5.
+2. **One Langevin step.** At $x = 1$ the gradient of the sum is $E'(1) = 3 \cdot 1 - 6 = -3$. With step size $h = 0.1$
+   and noise draw $\xi = 0.5$, the step gives $x' = 1 - 0.1 \cdot (-3) + \sqrt{0.2} \cdot 0.5 = 1.524$. The drift of
+   $+0.3$ moves the point towards the composed mean 2. The step used the two experts' gradients, $1$ and $-4$, and no
+   normalising constant.
+3. **Negation.** With $\alpha = 0.25$, $E_1 - \alpha E_2 = 0.5x^2 - 0.25(x - 3)^2 = 0.25x^2 + 1.5x - 2.25$, which is
+   $0.25(x + 3)^2 - 4.5$. The composed model is $\Gauss(-3, 2)$: precision $1 - 0.25 \cdot 2 = 0.5$, mean pushed from 0
+   to $-3$, away from expert 2's mean of 3. At $\alpha = 0.5$ the precision is 0 and the energy $1.5x - 2.25$ is linear,
+   so no density exists. Every $\alpha \ge 0.5$ fails.
+4. **Disjunction.** The unnormalised energies have $Z_1 = \sqrt{2\pi} = 2.507$ and
+   $Z_2 = \sqrt{2\pi \cdot 0.5} = 1.772$. The energy $-\log(e^{-E_1} + e^{-E_2})$ is therefore the mixture
+   $0.586\,\Gauss(0, 1) + 0.414\,\Gauss(3, 0.5)$, with mean $0.414 \cdot 3 = 1.243$ and variance
+   $0.586 \cdot 1 + 0.414 \cdot (0.5 + 9) - 1.243^2 = 2.98$. The mixture is wider than either expert. Writing the
+   energies with their constants, $E_i + \log Z_i$, would give weights $0.5$ and $0.5$ instead.
+5. **Shared prior.** Suppose both experts are conditional models $p(x \mid c_1)$ and $p(x \mid c_2)$ built on the prior
+   $\Gauss(0, 4)$, with precision $0.25$. The correct conjunction subtracts one copy of the prior's energy $x^2/8$,
+   giving precision $1 + 2 - 0.25 = 2.75$ and mean $6/2.75 = 2.18$. The plain product of step 1, with mean 2 and
+   variance $0.333$ instead of $0.364$, counted the prior twice and pulled the result towards the prior's mean of 0.
 
 ## Assumptions
 
+- **One input space.** All experts score the same representation: the same pixels, latents or tokens, at the same scale.
+  Energies of different encoders cannot be added.
+- **Experts are accurate where the composition puts mass.** A conjunction of rare concepts places mass in regions that
+  each expert saw little of in training. The composed model is only as good as each expert's energy there.
+- **Conditional independence.** The Bayes form of the conjunction assumes
+  $p(c_1, \dots, c_m \mid \xvec) = \prod_i p(c_i \mid \xvec)$. Concepts that interact, such as spatial relations between
+  objects, violate it.
+- **Normalisability.** Conjunctions of experts bounded below are normalisable; negations and weights above 1 on a
+  negated term must be checked.
+- **Known normalising constants for disjunction**, or the assumption that they are equal.
+- **A sampler that mixes.** Langevin chains move between separated modes slowly, so a composition with several modes can
+  be sampled with the wrong mode weights.
+
 ## Pitfalls
+
+- **Summing diffusion scores in the reverse process.** The result is not the score of the noised composition, and
+  samples miss some of the composed concepts. MCMC steps at each noise level correct it <Cite id="du2023reduce" />.
+- **Ungrounded negation.** Subtracting a model's energy from nothing, or with too large a weight, gives an energy that
+  decreases without bound; Langevin chains then run away from the data.
+- **Counting the prior twice.** Multiplying conditional models without dividing by the shared prior over-weights the
+  prior, more so as concepts are added.
+- **Offsets change disjunctions.** Shifting one energy by a constant changes the mixture weights, so disjunctions of
+  separately trained models are calibrated only by assumption.
+- **Large weights.** Weights above 1 sharpen each concept and reduce diversity, and with diffusion models they cause the
+  oversaturation seen at high <Gloss name="classifier-free-guidance" /> scales.

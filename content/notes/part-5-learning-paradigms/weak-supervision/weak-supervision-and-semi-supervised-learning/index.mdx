@@ -2,25 +2,206 @@
 title: 'Weak supervision and semi-supervised learning'
 kind: concept
 summary: 'Semi-supervised learning has exact labels on a few points; weak supervision has inexact, aggregate or noisy labels on many. The settings meet in pseudo-labels, which are weak labels a model gives itself, and in settings such as positive-unlabelled learning that belong to both.'
-tags: [weak-supervision, semi-supervised]
-aliases: []
+tags: [weak-supervision, semi-supervised, worked-example]
+aliases: ['semi-supervised versus weak supervision', 'pseudo-labels as weak labels']
 requires: [weak-supervision, self-training]
-related: [semi-supervised-learning, learning-with-noisy-labels, positive-unlabelled-learning]
-references: []
-status: stub
-updated: 2026-10-17
+related:
+  [
+    semi-supervised-learning,
+    learning-with-noisy-labels,
+    positive-unlabelled-learning,
+    pseudo-labelling,
+    data-programming,
+    weak-to-strong-generalisation,
+    semi-supervised-assumptions,
+  ]
+references: [zhou2018weak, chapelle2006, natarajan2013, arazo2020pseudo, bekker2020, yu2021cosine, wei2021selftraining]
+status: draft
+updated: 2026-12-11
 ---
 
+import { SupervisionMap } from './SupervisionMap'
+
 <Definition>
-To be written.
+**<NoteLink to="semi-supervised-learning">Semi-supervised learning</NoteLink>** and
+**<NoteLink to="weak-supervision">weak supervision</NoteLink>** both fit a predictor $f : \Xcal \to \Ycal$ of a true
+label $y$ from supervision that is weaker than one correct label per training input. Semi-supervised learning observes
+the exact label of a few inputs and nothing about the rest. Weak supervision observes a weak label $s$ for many inputs
+or groups of inputs, related to $y$ by a channel $p(s \mid y, \xvec)$ that is known or partly known. Semi-supervised
+learning is the special case whose channel either reveals $y$ exactly or reveals nothing, which Zhou calls **incomplete
+supervision** <Cite id="zhou2018weak" />.
 </Definition>
 
 ## Intuition
 
+Two questions place any supervision setting. The first is **coverage**: which training inputs carry a label. The second
+is **reliability**: how the label a point carries relates to its true class.
+<NoteLink to="supervised-learning">Supervised learning</NoteLink> has full coverage and exact labels. Semi-supervised
+learning has low coverage and exact labels. Learning with noisy labels has full coverage and labels that are sometimes
+wrong. Multiple-instance learning and learning from label proportions label every bag but no single instance.
+<NoteLink to="programmatic-weak-supervision">Programmatic weak supervision</NoteLink> has partial coverage, because
+labelling functions abstain, and inaccurate labels where they vote.
+
+The two families differ in what the extra data carries. Unlabelled inputs say only where inputs lie, that is, they
+inform $p(\xvec)$. They improve the predictor only through an assumption that ties $p(\xvec)$ to $p(y \mid \xvec)$, such
+as the cluster or smoothness assumption (see <NoteLink to="semi-supervised-assumptions" />). Weak labels carry
+information about $y$ itself, distorted by the channel. Their value depends on whether the channel can be identified and
+inverted.
+
+The families meet in **pseudo-labels**. <NoteLink to="self-training" /> starts in the semi-supervised corner (few
+points, exact labels) and labels the remaining points with its own predictions. After the first round the training set
+has high coverage and inaccurate labels, which is a weak-supervision problem whose weak source is the model itself. The
+figure below draws this path on the coverage and reliability axes, beside labels flipped at random.
+
+<SupervisionMap />
+
+| Setting                                                      | Which points carry a label          | How the label relates to $y$             | What the method assumes                            |
+| ------------------------------------------------------------ | ----------------------------------- | ---------------------------------------- | -------------------------------------------------- |
+| Semi-supervised                                              | a few, chosen at random             | exact                                    | missing at random; $p(\xvec)$ informs the boundary |
+| <NoteLink to="positive-unlabelled-learning">Positive-unlabelled</NoteLink> | some positives                      | exact, one class only                    | labelled positives are a random sample of positives |
+| <NoteLink to="learning-with-noisy-labels">Noisy labels</NoteLink>       | all                                 | flipped with a probability               | flip rate depends on the class, not the input      |
+| <NoteLink to="data-programming">Programmatic</NoteLink>      | those a labelling function covers   | votes of unknown accuracy                | sources independent given $y$; better than chance  |
+| Self-training pseudo-labels                                  | grows each round                    | the model's own prediction               | confident predictions are mostly right             |
+| <NoteLink to="multiple-instance-learning">Multiple-instance</NoteLink>  | every bag, no instance              | bag positive if any instance is positive | the bag rule holds                                 |
+| <NoteLink to="learning-from-label-proportions">Label proportions</NoteLink> | every bag, no instance              | share of positives in the bag            | bags differ in their proportions                   |
+
 ## Details
+
+### Semi-supervised learning as a channel
+
+Write the labelled set as $\Dcal_L = {\set{(\xvec_i, y_i)}}_{i=1}^{\ell}$ and the unlabelled set as
+$\Dcal_U = {\set{\xvec_j}}_{j=\ell+1}^{\ell+u}$, as in the semi-supervised notes. The same data are weak labels
+$s_i \in \Ycal \cup \set{\varnothing}$ with channel
+$$
+p(s = y \mid y, \xvec) = \lambda, \qquad p(s = \varnothing \mid y, \xvec) = 1 - \lambda,
+$$
+where $\lambda \in (0, 1]$ is the labelling rate, about $\ell / (\ell + u)$. The channel never lies, and whether a point
+is labelled does not depend on $y$ or $\xvec$: the labels are **<NoteLink to="missingness-mechanisms">missing completely
+at random</NoteLink>**. Under this assumption $\Dcal_L$ is a uniform sample of the labelled population, so a model
+fitted to $\Dcal_L$ alone is unbiased, only high-variance. Semi-supervised methods then reduce that variance by using
+$\Dcal_U$.
+
+Every other weak-supervision setting relaxes one of the two properties. In
+<NoteLink to="positive-unlabelled-learning">positive-unlabelled learning</NoteLink> only positives can be labelled, so
+whether $s$ is empty depends on $y$. In noisy-label, crowdsourced and programmatic supervision the channel can lie. In
+bag-level settings the label describes several inputs at once.
+
+### Settings that belong to both
+
+**Positive-unlabelled learning.** The data are a set of labelled positives and an unlabelled set that mixes both
+classes, so the setting is incomplete like semi-supervised learning. Under the **selected completely at random**
+assumption, every positive is labelled with the same probability $c$, whatever its input <Cite id="bekker2020" />. Then
+$p(s = 1 \mid \xvec) = c \, p(y = 1 \mid \xvec)$, so a classifier of labelled against unlabelled, divided by $c$, is a
+classifier of the true classes. The labels are exact, but the missingness depends on $y$, which is what makes the
+problem weak rather than semi-supervised.
+
+**Programmatic supervision with abstentions.** Labelling functions vote on the inputs they cover and abstain on the
+rest. A <NoteLink to="label-model-estimation">label model</NoteLink> turns the votes into probabilistic labels on the
+covered inputs, and the uncovered inputs are an unlabelled set. Several pipelines fit the end model to the covered
+inputs and then self-train on all of them. COSINE fine-tunes a pretrained <Gloss name="language-model">language
+model</Gloss> on the weakly labelled texts and then self-trains it on every text, reweighting pseudo-labels by
+confidence <Cite id="yu2021cosine" />.
+
+**Pseudo-labels.** A pseudo-label $\hat y_u = \argmax_y \hat p(y \mid \xvec_u)$ is a weak label whose channel is the
+model. Its error probability at $\xvec_u$ is the model's error probability there, which is large near the model's
+boundary and small far from it. The noise therefore depends on the input, and it is the noise a model of the same class
+fits most easily: a model refitted to its own pseudo-labels can reproduce every one of them. Arazo and co-authors call
+the resulting failure <NoteLink to="pseudo-labelling">confirmation bias</NoteLink> <Cite id="arazo2020pseudo" />.
+<NoteLink to="weak-to-strong-generalisation">Weak-to-strong generalisation</NoteLink> studies the same structure with
+two models, a weak one that labels and a strong one that learns.
+
+### Why noisy-label corrections do not fix pseudo-labels
+
+Corrections for <NoteLink to="label-noise">label noise</NoteLink> assume **class-conditional noise**: the probability
+that a label is flipped depends on the true class only. For two classes $y \in \set{0, 1}$, write
+$\rho_0 = p(s = 1 \mid y = 0)$ and $\rho_1 = p(s = 0 \mid y = 1)$, with $\rho_0 + \rho_1 < 1$. Natarajan and co-authors
+replace a loss $\ell(t, y)$ of a prediction $t$ by
+$$
+\tilde\ell(t, s) = \frac{(1 - \rho_{1-s}) \, \ell(t, s) - \rho_s \, \ell(t, 1 - s)}{1 - \rho_0 - \rho_1},
+$$
+whose expectation over the noisy label equals the clean loss, $\expect_{s \mid y}\brack{\tilde\ell(t, s)} = \ell(t, y)$
+<Cite id="natarajan2013" />. Minimising the average of $\tilde\ell$ over noisy labels then minimises an unbiased
+estimate of the clean risk.
+
+The expectation is taken with flip probabilities $\rho_y$ that are the same for every input. When the flip probability
+at $\xvec$ is $\rho_y(\xvec)$ instead, the expectation is $\ell(t, y)$ only where $\rho_y(\xvec)$ happens to equal the
+constant used in $\tilde\ell$. Pseudo-label noise is concentrated near the model's boundary, so the corrected risk is
+biased exactly where the decision is made. The worked example shows the corrected risk choosing the wrong threshold.
+
+<Derivation title="Why the corrected loss is unbiased under class-conditional noise">
+Take $y = 1$. The label is $s = 1$ with probability $1 - \rho_1$ and $s = 0$ with probability $\rho_1$. Write
+$D = 1 - \rho_0 - \rho_1$, $a = \ell(t, 1)$ and $b = \ell(t, 0)$. Then
+$\tilde\ell(t, 1) = \paren{(1 - \rho_0) a - \rho_1 b} / D$ and
+$\tilde\ell(t, 0) = \paren{(1 - \rho_1) b - \rho_0 a} / D$, so
+$$
+\begin{aligned}
+\expect_{s \mid y = 1}\brack{\tilde\ell(t, s)}
+&= \frac{(1 - \rho_1)\paren{(1 - \rho_0) a - \rho_1 b} + \rho_1 \paren{(1 - \rho_1) b - \rho_0 a}}{D} \\
+&= \frac{a \paren{(1 - \rho_1)(1 - \rho_0) - \rho_1 \rho_0}}{D} = \frac{a (1 - \rho_0 - \rho_1)}{D} = \ell(t, 1).
+\end{aligned}
+$$
+The terms in $b$ cancel. The case $y = 0$ is the same with the classes swapped. The cancellation uses the flip
+probability $\rho_1$ in two places, the weights of the expectation and the coefficients of $\tilde\ell$; if the flip
+probability at the input differs from $\rho_1$, the terms in $b$ no longer cancel.
+</Derivation>
 
 ## Worked example
 
+Ten inputs sit at $x = 1, 2, \dots, 10$ on a line. The true class is $y = 1$ for $x \ge 6$ and $y = 0$ otherwise. The
+model is a threshold, $h_\theta(x) = \indicator[x > \theta]$, fitted by minimising training errors and placing $\theta$
+midway between the two closest points of different labels.
+
+1. **Semi-supervised start.** Only $x = 1$ (class 0) and $x = 6$ (class 1) are labelled. The midpoint threshold is
+   $\theta = 3.5$.
+2. **Pseudo-labels.** The threshold labels $x = 2, 3$ as class 0 and $x = 4, 5, 7, 8, 9, 10$ as class 1. With the two
+   exact labels, all ten points now carry a label, and the labels at $x = 4$ and $x = 5$ are wrong. Coverage is 1 and
+   label accuracy is $8/10 = 0.8$.
+3. **Refit.** The pseudo-labels change from 0 to 1 between $x = 3$ and $x = 4$, so a threshold anywhere in $(3, 4)$ has
+   zero training errors. The refit returns $\theta = 3.5$, the model that made the labels, and its accuracy against the
+   truth stays $0.8$. Self-training is stuck.
+4. **Random flips at the same accuracy.** Give every point its true label instead, then flip $x = 2$ to class 1 and
+   $x = 9$ to class 0. Label accuracy is again $0.8$. The threshold $\theta = 5.5$ has two training errors, at $x = 2$
+   and $x = 9$, and every other threshold has at least three. The refit returns $\theta = 5.5$, which is right on all
+   ten points.
+5. **Correcting the pseudo-labels.** The pseudo-labels flip two of the five class-0 points and none of the class-1
+   points, so $\rho_0 = 2/5 = 0.4$ and $\rho_1 = 0$, measured against the truth. With the 0-1 loss and $D = 0.6$, a
+   class-0 label that the threshold predicts correctly costs $\tilde\ell = (0 - 0.4 \cdot 1)/0.6 = -0.667$, and a
+   class-1 label costs exactly its 0-1 loss. At $\theta = 3.5$ the corrected risk is
+   $\paren{3 \cdot (-0.667) + 7 \cdot 0}/10 = -0.2$. At the true threshold $\theta = 5.5$ the points $x = 4, 5$ carry
+   pseudo-label 1 and are predicted 0, which costs 1 each, so the risk is $\paren{-2 + 2}/10 = 0$. The corrected risk
+   prefers the wrong threshold, even though it was given the exact class-conditional noise rates.
+
+Both labellings sit at the same place on the coverage and reliability map. The random flips are scattered, so no
+threshold can fit them and the best fit ignores them. The pseudo-label errors form one contiguous block next to the
+boundary, so a threshold fits them exactly. The figure shows the same contrast in two dimensions: on two moons with six
+exact labels, self-training ends with 99% coverage and 84% label accuracy and a test accuracy of 0.84, while labels
+flipped at random with probability 0.2 train the same network to 0.97.
+
 ## Assumptions
 
+- **Semi-supervised learning** needs labels missing at random and a link between $p(\xvec)$ and $p(y \mid \xvec)$:
+  the cluster, smoothness, low-density or manifold assumption <Cite id="chapelle2006" />.
+- **Weak supervision** needs a channel that is known or **identifiable**: different labellings of the inputs must give
+  different distributions of weak labels. Each setting has its own version: class-conditional noise for noisy labels,
+  conditional independence of the sources given $y$ for crowds and labelling functions, selection completely at random
+  for positive-unlabelled data, and varied proportions for label-proportion bags.
+- **Pseudo-labels** satisfy neither family's channel assumptions. Self-training instead relies on its confident
+  predictions being mostly right. Wei and co-authors make this precise: if a small set of points of one class has a
+  neighbourhood containing many more points of that class (expansion), and neighbourhoods of different classes barely
+  overlap (separation), a student fitted to a teacher's pseudo-labels with a consistency penalty corrects most of the
+  teacher's errors <Cite id="wei2021selftraining" />.
+
 ## Pitfalls
+
+- **Treating pseudo-labels as random label noise.** Corrections, robust losses and transition-matrix estimates designed
+  for class-conditional noise assume errors spread over each class. Pseudo-label errors are concentrated where the model
+  is wrong, and a model of the same class reproduces them.
+- **Judging labels by their accuracy alone.** Two labellings with the same accuracy can train models of very different
+  accuracy, as the worked example and the figure show. Where the errors lie relative to what the model class can
+  represent matters as much as how many there are.
+- **Labels missing not at random.** Annotators often label the easy or the interesting cases. The labelled set is then
+  biased, and the semi-supervised guarantee that a model fitted to the labels alone is unbiased fails.
+  Positive-unlabelled learning without random selection has the same problem.
+- **Self-training on top of weak labels.** Self-training a model fitted to a label model's output extends coverage, but
+  it also extends the systematic errors of the labelling functions to the inputs they did not cover. Hold out exactly
+  labelled data to check that each step helps.

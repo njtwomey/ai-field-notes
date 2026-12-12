@@ -1,22 +1,10 @@
-import { useMemo } from 'react'
-import {
-  choice,
-  cn,
-  Figure,
-  formatNumber,
-  int,
-  Plot,
-  Points,
-  Readout,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { cn } from '@/lib/utils'
 import {
   atomText,
   countByLength,
@@ -24,7 +12,7 @@ import {
   topPrograms,
   versionSpace,
   type StringExample,
-} from 'aifn-methods/algorithms/program-synthesis'
+} from '../_shared/string-synthesis'
 
 const TASKS: Record<'names' | 'dates' | 'emails', { label: string; examples: StringExample[] }> = {
   names: {
@@ -57,26 +45,22 @@ const TASKS: Record<'names' | 'dates' | 'emails', { label: string; examples: Str
   },
 }
 
-const schema = {
-  task: choice(
-    (Object.keys(TASKS) as (keyof typeof TASKS)[]).map((k) => ({ value: k, label: TASKS[k].label })),
-    'names',
-    { label: 'task' },
-  ),
-  given: int(1, { label: 'examples given', min: 1, max: 3, suggestions: [1, 2, 3] }),
-  ranking: choice(
-    [
-      { value: 'fewest-atoms', label: 'fewest atoms' },
-      { value: 'fewest-constants', label: 'fewest constant characters' },
-    ] as const,
-    'fewest-constants',
-    { label: 'ranking' },
-  ),
-}
+type TaskName = keyof typeof TASKS
+type Ranking = 'fewest-atoms' | 'fewest-constants'
+const TASK_OPTIONS = (Object.keys(TASKS) as TaskName[]).map((k) => ({ value: k, label: TASKS[k].label }))
+const RANKINGS: { value: Ranking; label: string }[] = [
+  { value: 'fewest-atoms', label: 'fewest atoms' },
+  { value: 'fewest-constants', label: 'fewest constant characters' },
+]
 
 /** Programming by example: the version space of string programs as examples arrive, and the top-ranked programs. */
 export function StringSynthesis() {
-  const state = useFigureState(schema)
+  const tk = useTokens()
+  const { values: state, set } = useParams({
+    task: 'names' as TaskName,
+    given: 1,
+    ranking: 'fewest-constants' as Ranking,
+  })
   const { examples } = TASKS[state.task]
   const given = examples.slice(0, state.given)
   const space = useMemo(() => versionSpace(given), [state.task, state.given]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -86,31 +70,60 @@ export function StringSynthesis() {
   const best = top[0]
 
   const lengths = counts.map((c, k) => ({ k, c })).filter(({ c }) => c > 0)
-  const xa = useAxis({ label: 'atoms in the program', range: [0, 11], integer: true })
-  const ya = useAxis({ label: 'consistent programs', log: true, range: [0.5, 2e5] })
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          points([
+            {
+              name: 'programs of each length',
+              x: lengths.map((l) => l.k),
+              y: lengths.map((l) => l.c),
+              colour: tk.tab0,
+            },
+          ]),
+        ],
+        {
+          figure: fig,
+          x: { label: 'atoms in the program', limits: [0, 11], ticks: { interval: 1 } },
+          y: { label: 'consistent programs', scale: 'log', limits: [0.5, 2e5] },
+        },
+      ),
+    [lengths, tk],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Programs consistent with the examples so far"
-      state={state}
-      defaultSize="L"
-      hoverReadout={false}
-      readouts={
+      controls={
         <>
-          <Readout label="consistent programs" value={formatNumber(total)} />
-          <Readout label="version-space graph" value={`${space.nodes.length} nodes, ${space.edges.length} edges`} />
-          <Readout label="top program" value={best ? best.atoms.map(atomText).join(' + ') : 'none'} />
+          <Select label="task" value={state.task} options={TASK_OPTIONS} onChange={(v) => set({ task: v })} />
+          <NumberField
+            label="examples given"
+            value={state.given}
+            onChange={(v) => set({ given: v })}
+            min={1}
+            max={3}
+            step={1}
+            integer
+            ladder={[1, 2, 3]}
+            slider={false}
+          />
+          <Select label="ranking" value={state.ranking} options={RANKINGS} onChange={(v) => set({ ranking: v })} />
         </>
       }
+      readouts={[
+        { label: 'consistent programs', value: formatNumber(total) },
+        { label: 'version-space graph', value: `${space.nodes.length} nodes, ${space.edges.length} edges` },
+        { label: 'top program', value: best ? best.atoms.map(atomText).join(' + ') : 'none' },
+      ]}
       caption="The language: a program concatenates atoms, each a constant string, a token of the input (a run of letters or digits, counted from the start, or from the end when negative) with a case change, or a token's first character. The version space of the given examples is a graph over output positions whose paths are the consistent programs; the plot counts them by length on a log scale. Pick a task, add examples one at a time, and switch the ranking: with one example the cheapest program by number of atoms is the output itself as a constant. Rows below the line are held out: the top program's output is compared with the expected one."
     >
-      <div className="grid h-full gap-3 md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
-        <Plot x={xa} y={ya}>
-          {lengths.length > 0 && (
-            <Points name="programs of each length" x={lengths.map((l) => l.k)} y={lengths.map((l) => l.c)} slot={0} />
-          )}
-        </Plot>
-        <div className="h-full overflow-auto">
+      <div className="grid gap-3 md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
+        <ResponsiveChart aspect={1.1} build={build} />
+        <div className="overflow-auto">
           <Table className="text-xs">
             <TableHeader>
               <TableRow>
@@ -146,6 +159,6 @@ export function StringSynthesis() {
           </ol>
         </div>
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

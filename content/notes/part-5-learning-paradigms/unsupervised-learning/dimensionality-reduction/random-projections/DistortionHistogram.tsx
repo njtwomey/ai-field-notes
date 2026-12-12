@@ -1,6 +1,14 @@
-import { useMemo } from 'react'
-import { Bars, choice, Figure, formatNumber, int, Plot, Readout, useAxis, useFigureState } from 'aifn-render'
-import { normal, stream, uniform } from 'aifn-compute/foundation/random'
+import { useCallback, useMemo } from 'react'
+import { cartesian, histogram } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { pdist } from 'omai-engine/numerics/geometry'
+import { randomProjectionMatrix } from 'omai-engine/numerics/linalg'
+import { Generator, keyFromPath } from 'omai-engine/random'
+import { div, item, matmul, type Tensor, tensor, toArray, toFlat, transpose } from 'omai-engine/tensor'
+import { useHeldRange } from '../../_shared/charts'
+import { jlEpsilon } from './jl'
 
 const N = 60
 const D = 1000
@@ -24,119 +32,122 @@ type DataKind = (typeof DATA)[number]['value']
 /** Fourth moment of one matrix entry, scaled to unit variance: it sets the extra variance on sparse vectors. */
 const KURTOSIS: Record<MatrixKind, number> = { gauss: 3, sign: 1, achlioptas: 3, 'very-sparse': Math.sqrt(D) }
 
-function points(kind: DataKind): number[][] {
-  const r = stream(11)
-  return Array.from({ length: N }, () => {
-    if (kind === 'dense') return Array.from({ length: D }, () => normal(r))
-    const x = new Array<number>(D).fill(0)
-    for (let m = 0; m < 5; m++) x[Math.floor(uniform(r) * D)] = normal(r)
-    return x
-  })
+/** The engine's projection options per kind: Gaussian entries, or ±1/√(sk) with probability 1/s each and 0 otherwise. */
+const OPTIONS: Record<MatrixKind, { kind?: 'sparse'; density?: number }> = {
+  gauss: {},
+  sign: { kind: 'sparse', density: 1 },
+  achlioptas: { kind: 'sparse', density: 1 / 3 },
+  'very-sparse': { kind: 'sparse', density: 1 / Math.sqrt(D) },
 }
 
-/** Entries of a D × k matrix with mean 0 and variance 1 (divided by √k when applied), stored as sparse columns. */
-function matrix(kind: MatrixKind, k: number, seed: number): { rows: number[]; vals: number[] }[] {
-  const r = stream(seed)
-  const s = kind === 'achlioptas' ? 3 : kind === 'very-sparse' ? Math.sqrt(D) : 1
-  return Array.from({ length: k }, () => {
-    const rows: number[] = []
-    const vals: number[] = []
-    for (let j = 0; j < D; j++) {
-      if (kind === 'gauss') {
-        rows.push(j)
-        vals.push(normal(r))
-      } else {
-        const u = uniform(r)
-        // Non-zero with probability 1/s, then ±√s with equal probability: mean 0, variance 1, fourth moment s.
-        if (u < 1 / s) {
-          rows.push(j)
-          vals.push(u < 1 / (2 * s) ? Math.sqrt(s) : -Math.sqrt(s))
-        }
+/** N points in D dimensions: dense Gaussian, or five Gaussian coordinates at random places. */
+function points(kind: DataKind): Tensor {
+  const r = new Generator(11)
+  if (kind === 'dense') return r.normal([N, D])
+  return tensor(
+    Array.from({ length: N }, () => {
+      const x = new Array<number>(D).fill(0)
+      for (let m = 0; m < 5; m++) x[Math.floor(item(r.uniform([])) * D)] = item(r.normal([]))
+      return x
+    }),
+  )
+}
+
+/** Σu⁴ / ‖u‖⁴ for the difference u of every pair (condensed order): how concentrated each difference is. */
+function peakedness(x: Tensor): number[] {
+  const rows = toArray(x) as number[][]
+  const out: number[] = []
+  for (let i = 0; i < N; i++)
+    for (let j = i + 1; j < N; j++) {
+      let sq = 0
+      let fourth = 0
+      for (let m = 0; m < D; m++) {
+        const u = rows[i][m] - rows[j][m]
+        sq += u * u
+        fourth += u ** 4
       }
+      out.push(fourth / (sq * sq))
     }
-    return { rows, vals }
-  })
-}
-
-/** The distortion ε that the Johnson–Lindenstrauss bound k ≥ 4 ln n / (ε²/2 − ε³/3) guarantees at this k. */
-function jlEpsilon(k: number, n: number): number {
-  // At ε = 1 the bound needs k ≥ 24 ln n; below that it guarantees nothing.
-  if (k < 24 * Math.log(n)) return Infinity
-  let lo = 0
-  let hi = 1
-  for (let it = 0; it < 60; it++) {
-    const e = (lo + hi) / 2
-    if ((4 * Math.log(n)) / ((e * e) / 2 - (e * e * e) / 3) > k) lo = e
-    else hi = e
-  }
-  return hi
+  return out
 }
 
 export function DistortionHistogram() {
-  const state = useFigureState({
-    k: int(100, { min: 5, max: 400, step: 5, label: 'k (target dimension)' }),
-    kind: choice<MatrixKind>(MATRICES, 'gauss', { label: 'matrix' }),
-    dataKind: choice<DataKind>(DATA, 'dense', { label: 'data' }),
-  })
-  const x = useMemo(() => points(state.dataKind), [state.dataKind])
+  const { values: state, set } = useParams({ k: 100, kind: 'gauss' as MatrixKind, dataKind: 'dense' as DataKind })
+  const tk = useTokens()
+  const data = useMemo(() => {
+    const x = points(state.dataKind)
+    return { x, before: pdist(x, 'sqeuclidean'), peaked: peakedness(x) }
+  }, [state.dataKind])
   const result = useMemo(() => {
-    const cols = matrix(state.kind, state.k, 5)
-    const y = x.map((p) => cols.map((c) => c.rows.reduce((s, j, m) => s + c.vals[m] * p[j], 0) / Math.sqrt(state.k)))
-    const ratios: number[] = []
-    let predicted = 0
-    for (let i = 0; i < N; i++)
-      for (let j = i + 1; j < N; j++) {
-        let before = 0
-        let fourth = 0
-        for (let m = 0; m < D; m++) {
-          const u = x[i][m] - x[j][m]
-          before += u * u
-          fourth += u ** 4
-        }
-        let after = 0
-        for (let m = 0; m < state.k; m++) after += (y[i][m] - y[j][m]) ** 2
-        ratios.push(after / before)
-        // Var(‖Ru‖²/‖u‖²) = (2 + (κ − 3) Σu⁴/‖u‖⁴) / k for entries with fourth moment κ.
-        predicted += (2 + (KURTOSIS[state.kind] - 3) * (fourth / (before * before))) / state.k
-      }
-    const mean = ratios.reduce((a, b) => a + b, 0) / ratios.length
-    const sd = Math.sqrt(ratios.reduce((s, v) => s + (v - mean) ** 2, 0) / ratios.length)
+    const R = randomProjectionMatrix(keyFromPath(0, 'distortion-histogram', 5), state.k, D, OPTIONS[state.kind])
+    const ratios = toFlat(div(pdist(matmul(data.x, transpose(R)), 'sqeuclidean'), data.before))
+    const n = ratios.length
+    const mean = ratios.reduce((a, b) => a + b, 0) / n
+    const sd = Math.sqrt(ratios.reduce((s, v) => s + (v - mean) ** 2, 0) / n)
     const worst = Math.max(...ratios.map((v) => Math.abs(v - 1)))
+    // Var(‖Ru‖²/‖u‖²) = (2 + (κ − 3) Σu⁴/‖u‖⁴) / k for entries with fourth moment κ.
+    const predicted = data.peaked.reduce((s, f) => s + (2 + (KURTOSIS[state.kind] - 3) * f) / state.k, 0) / n
+    // Ratios beyond the range count in the end bins.
     const width = (RANGE[1] - RANGE[0]) / BINS
-    const counts = new Array<number>(BINS).fill(0)
-    for (const v of ratios) counts[Math.min(BINS - 1, Math.max(0, Math.floor((v - RANGE[0]) / width)))]++
-    return {
-      centres: counts.map((_, b) => RANGE[0] + (b + 0.5) * width),
-      density: counts.map((c) => c / (ratios.length * width)),
-      sd,
-      predicted: Math.sqrt(predicted / ratios.length),
-      worst,
-    }
-  }, [x, state.kind, state.k])
+    const clamped = ratios.map((v) => Math.min(RANGE[1] - width / 2, Math.max(RANGE[0], v)))
+    return { clamped, weight: 1 / (n * width), sd, predicted: Math.sqrt(predicted), worst }
+  }, [data, state.kind, state.k])
+  const epsilon = jlEpsilon(N, state.k)
 
-  const xAxis = useAxis({ label: '‖R(x − x′)‖² / ‖x − x′‖²', range: RANGE })
-  const yAxis = useAxis({ label: 'density', hold: 'union' })
+  const layer = useMemo(
+    () =>
+      histogram(result.clamped, {
+        bins: BINS,
+        range: RANGE,
+        weights: result.clamped.map(() => result.weight),
+        name: 'pairs',
+        colour: tk.tab0,
+        opacity: 1,
+      }),
+    [result, tk],
+  )
+  const top = useHeldRange([0, Math.max(1e-9, ...(layer.extent.y ?? [0, 1]))])
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian([layer], {
+        figure: fig,
+        x: { label: '‖R(x − x′)‖² / ‖x − x′‖²', limits: RANGE },
+        y: { label: 'density', limits: [0, top[1] * 1.05] },
+      }),
+    [layer, top],
+  )
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="How much a random projection distorts squared distances"
-      state={state}
-      caption="60 points in 1000 dimensions are projected to k dimensions. The histogram shows, for all 1770 pairs, the squared distance after projection divided by the squared distance before. The spread shrinks as 1/√k for every matrix on dense points. On sparse points, very sparse matrices often miss the few coordinates where two points differ, and the spread grows, while random signs give a smaller spread than Gaussian entries."
-
-      readouts={
+      controls={
         <>
-          <Readout label="spread of ratios (sd)" value={formatNumber(result.sd)} />
-          <Readout label="predicted sd" value={formatNumber(result.predicted)} />
-          <Readout label="worst pair |ratio − 1|" value={formatNumber(result.worst)} />
-          <Readout
-            label="JL guarantee ε at this k"
-            value={Number.isFinite(jlEpsilon(state.k, N)) ? formatNumber(jlEpsilon(state.k, N)) : 'none (k < 99)'}
+          <NumberField
+            label="k (target dimension)"
+            value={state.k}
+            onChange={(k) => set({ k })}
+            min={5}
+            max={400}
+            step={5}
+            integer
           />
+          <Select label="matrix" value={state.kind} options={MATRICES} onChange={(kind) => set({ kind })} />
+          <Select label="data" value={state.dataKind} options={DATA} onChange={(dataKind) => set({ dataKind })} />
         </>
       }
+      caption="60 points in 1000 dimensions are projected to k dimensions. The histogram shows, for all 1770 pairs, the squared distance after projection divided by the squared distance before. The spread shrinks as 1/√k for every matrix on dense points. On sparse points, very sparse matrices often miss the few coordinates where two points differ, and the spread grows, while random signs give a smaller spread than Gaussian entries."
+      readouts={[
+        { label: 'spread of ratios (sd)', value: formatNumber(result.sd) },
+        { label: 'predicted sd', value: formatNumber(result.predicted) },
+        { label: 'worst pair |ratio − 1|', value: formatNumber(result.worst) },
+        {
+          label: 'JL guarantee ε at this k',
+          value: Number.isFinite(epsilon) ? formatNumber(epsilon) : 'none (k < 99)',
+        },
+      ]}
     >
-      <Plot x={xAxis} y={yAxis} height={300}>
-        <Bars name="pairs" x={result.centres} y={result.density} slot={0} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={720 / 300} narrowAspect={1.3} build={build} />
+    </FigureFrame>
   )
 }

@@ -1,24 +1,20 @@
-import { useMemo } from 'react'
-import {
-  choice,
-  Curve,
-  Figure,
-  float,
-  formatNumber,
-  int,
-  Plot,
-  Points,
-  Readout,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
-import { stream } from 'aifn-compute/foundation/random'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { Generator, keyFromPath } from 'omai-engine/random'
+import { linspace, toFlat } from 'omai-engine/tensor'
 import { BEST_VALUE, logData, thresholdValue } from '../_shared/ope'
-import { linspace, toFlat } from 'aifn-compute/foundation/tensor'
+import { fitRange, useHeldRange } from '../../_shared/held'
 
 const THETAS = toFlat(linspace(0, 1, 201))
 const SIZES = ['200', '1000', '5000'] as const
 type Size = (typeof SIZES)[number]
+const SIZE_OPTIONS: { value: Size; label: string }[] = SIZES.map((v) => ({
+  value: v,
+  label: Number(v).toLocaleString(),
+}))
 
 const argmaxOf = (ys: number[]) => ys.reduce((best, y, i) => (y > ys[best] ? i : best), 0)
 
@@ -28,19 +24,14 @@ const argmaxOf = (ys: number[]) => ys.reduce((best, y, i) => (y > ys[best] ? i :
  * minimisation penalty). The true value curve is known in closed form.
  */
 export function PolicyLearning() {
-  const state = useFigureState({
-    size: choice<Size>(
-      SIZES.map((v) => ({ value: v, label: Number(v).toLocaleString() })),
-      '1000',
-      { label: 'logged rows n' },
-    ),
-    eps: float(0.2, { min: 0.02, max: 1, step: 0.01, label: 'logging exploration ε' }),
-    shift: float(0, { min: -1, max: 1, step: 0.05, label: 'reward shift c' }),
-    seed: int(1, { min: 1, max: 30, step: 1, label: 'seed', format: (v) => String(v) }),
-  })
+  const tk = useTokens()
+  const { values: state, set } = useParams({ size: '1000' as Size, eps: 0.2, shift: 0, seed: 1 })
   const n = Number(state.size)
 
-  const rows = useMemo(() => logData(n, state.eps, stream(state.seed * 7919 + 5)), [n, state.eps, state.seed])
+  const rows = useMemo(
+    () => logData(n, state.eps, new Generator(keyFromPath(0, state.seed * 7919 + 5))),
+    [n, state.eps, state.seed],
+  )
   const c = state.shift
   const curves = useMemo(() => {
     const ips: number[] = []
@@ -69,58 +60,96 @@ export function PolicyLearning() {
   }, [rows, c, n])
 
   const truth = useMemo(() => THETAS.map(thresholdValue), [])
-  const picks = {
-    ips: THETAS[argmaxOf(curves.ips)],
-    snips: THETAS[argmaxOf(curves.snips)],
-    pessimistic: THETAS[argmaxOf(curves.pessimistic)],
-  }
-  const series = [
-    { name: 'true value V(π_θ)', x: THETAS, y: truth, emphasis: true, dashed: true },
-    { name: 'IPS', x: THETAS, y: curves.ips, slot: 0 },
-    { name: 'SNIPS', x: THETAS, y: curves.snips, slot: 1 },
-    { name: 'IPS − 1 standard error', x: THETAS, y: curves.pessimistic, slot: 2 },
-    {
-      name: 'learned θ',
-      x: [picks.ips, picks.snips, picks.pessimistic],
-      y: [picks.ips, picks.snips, picks.pessimistic].map(thresholdValue),
-      emphasis: true,
+  const picks = useMemo(
+    () => ({
+      ips: THETAS[argmaxOf(curves.ips)],
+      snips: THETAS[argmaxOf(curves.snips)],
+      pessimistic: THETAS[argmaxOf(curves.pessimistic)],
+    }),
+    [curves],
+  )
+  const yRange = useHeldRange(fitRange([...truth, ...curves.ips, ...curves.snips, ...curves.pessimistic]))
+  const build = useCallback(
+    (fig: Figure) => {
+      const learned = [picks.ips, picks.snips, picks.pessimistic]
+      return cartesian(
+        [
+          lines([
+            { name: 'true value V(π_θ)', x: THETAS, y: truth, colour: tk.fg, width: 2, dash: 'dashed' },
+            { name: 'IPS', x: THETAS, y: curves.ips, colour: tk.tab0, width: 2 },
+            { name: 'SNIPS', x: THETAS, y: curves.snips, colour: tk.tab1, width: 2 },
+            { name: 'IPS − 1 standard error', x: THETAS, y: curves.pessimistic, colour: tk.tab2, width: 2 },
+          ]),
+          points([
+            {
+              name: 'learned θ',
+              x: learned,
+              y: learned.map(thresholdValue),
+              colour: tk.fg,
+              symbol: 'diamond',
+              size: 16,
+            },
+          ]),
+        ],
+        { figure: fig, x: { label: 'threshold θ', limits: [0, 1] }, y: { label: 'value', limits: yRange } },
+      )
     },
-  ] as const
-
-  const xAxis = useAxis({ label: 'threshold θ', range: [0, 1] })
-  const yAxis = useAxis({ label: 'value', hold: 'union' })
+    [truth, curves, picks, yRange, tk],
+  )
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Learning a policy from logs"
-      state={state}
       caption="Policies π_θ play arm 1 for contexts x below θ and arm 2 above; the best threshold is 0.4375. Logs come from a policy that mostly plays poor arms and explores with probability ε. Each curve estimates V(π_θ) from the same log, and learning picks its maximiser (diamonds on the true curve, dashed). With few rows or small ε the IPS curve is jagged and its peak is often a spike of luck. Shift the rewards by c, which changes nothing about which policy is best: the IPS curve tilts and its maximiser moves, because the average weight differs between policies. SNIPS is unchanged by the shift. The pessimistic curve subtracts one standard error, which steers away from policies whose estimate rests on few heavily weighted rows."
-
-      readouts={
+      controls={
         <>
-          <Readout label="best θ, value" value={`0.4375, ${formatNumber(BEST_VALUE)}`} />
-          <Readout
-            label="IPS: θ, true value"
-            value={`${formatNumber(picks.ips)}, ${formatNumber(thresholdValue(picks.ips))}`}
+          <Select label="logged rows n" value={state.size} options={SIZE_OPTIONS} onChange={(v) => set({ size: v })} />
+          <NumberField
+            label="logging exploration ε"
+            value={state.eps}
+            onChange={(v) => set({ eps: v })}
+            min={0.02}
+            max={1}
+            step={0.01}
           />
-          <Readout
-            label="SNIPS: θ, true value"
-            value={`${formatNumber(picks.snips)}, ${formatNumber(thresholdValue(picks.snips))}`}
+          <NumberField
+            label="reward shift c"
+            value={state.shift}
+            onChange={(v) => set({ shift: v })}
+            min={-1}
+            max={1}
+            step={0.05}
           />
-          <Readout
-            label="pessimistic: θ, true value"
-            value={`${formatNumber(picks.pessimistic)}, ${formatNumber(thresholdValue(picks.pessimistic))}`}
+          <NumberField
+            label="seed"
+            value={state.seed}
+            onChange={(v) => set({ seed: v })}
+            min={1}
+            max={30}
+            step={1}
+            integer
           />
-          <Readout label="IPS estimate at its maximiser" value={formatNumber(Math.max(...curves.ips))} />
         </>
       }
+      readouts={[
+        { label: 'best θ, value', value: `0.4375, ${formatNumber(BEST_VALUE)}` },
+        {
+          label: 'IPS: θ, true value',
+          value: `${formatNumber(picks.ips)}, ${formatNumber(thresholdValue(picks.ips))}`,
+        },
+        {
+          label: 'SNIPS: θ, true value',
+          value: `${formatNumber(picks.snips)}, ${formatNumber(thresholdValue(picks.snips))}`,
+        },
+        {
+          label: 'pessimistic: θ, true value',
+          value: `${formatNumber(picks.pessimistic)}, ${formatNumber(thresholdValue(picks.pessimistic))}`,
+        },
+        { label: 'IPS estimate at its maximiser', value: formatNumber(Math.max(...curves.ips)) },
+      ]}
     >
-      <Plot x={xAxis} y={yAxis}>
-        <Curve {...series[0]} />
-        <Curve {...series[1]} />
-        <Curve {...series[2]} />
-        <Curve {...series[3]} />
-        <Points {...series[4]} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={720 / 280} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

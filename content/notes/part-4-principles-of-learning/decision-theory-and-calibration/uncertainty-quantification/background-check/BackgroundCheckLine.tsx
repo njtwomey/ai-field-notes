@@ -1,19 +1,25 @@
-import { useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
+import { band, cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  Area,
-  Curve,
-  Figure,
-  float,
-  formatNumber,
-  Handle,
-  Plot,
-  Points,
-  Readout,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
-import { linspace, toFlat } from 'aifn-compute/foundation/tensor'
+  alongAxis,
+  chain,
+  DraggableLine,
+  DraggablePoints,
+  FigureFrame,
+  inBox,
+  NumberField,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { normal } from 'omai-engine/dists'
+import { item, linspace, toFlat } from 'omai-engine/tensor'
 import { backgroundCheck, bias, decide, logBackground, type Bias } from './background'
+
+const AT_ZERO = chain(alongAxis('x', 0), inBox([0, 0], [0, 1]))
+const AT_ONE = chain(alongAxis('x', 1), inBox([1, 1], [0, 1]))
 
 const LO = -6
 const HI = 12
@@ -22,9 +28,8 @@ const Z = toFlat(linspace(0, 1, 201))
 const LABELS = ['class 1', 'class 2', 'background']
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v))
 
-/** log N(x; m, s²). */
-const HALF_LOG_2PI = 0.5 * Math.log(2 * Math.PI)
-const logNormal = (x: number, m: number, s: number) => -0.5 * ((x - m) / s) ** 2 - Math.log(s) - HALF_LOG_2PI
+const snap = (v: number, step: number) => Number((Math.round(v / step) * step).toFixed(6))
+const clampMean = (v: number) => Math.min(HI - 1, Math.max(LO + 1, v))
 
 /**
  * Background Check on a line with the true foreground known: two Gaussian classes with equal priors and a shared
@@ -32,15 +37,7 @@ const logNormal = (x: number, m: number, s: number) => -0.5 * ((x - m) / s) ** 2
  * q_b; the familiarity r = q_f / q_b turns the two-class posterior into three probabilities.
  */
 export function BackgroundCheckLine() {
-  const state = useFigureState({
-    m1: float(-1.5, { min: LO + 1, max: HI - 1, step: 0.05, label: 'class 1 mean', onChart: true }),
-    m2: float(1.5, { min: LO + 1, max: HI - 1, step: 0.05, label: 'class 2 mean', onChart: true }),
-    sd: float(1, { min: 0.3, max: 2.5, step: 0.05, label: 'class standard deviation' }),
-    mu0: float(0.1, { min: 0, max: 1, step: 0.01, label: 'μ(0): background far from the foreground' }),
-    mu1: float(0.5, { min: 0, max: 1, step: 0.01, label: 'μ(1): background at the foreground peak' }),
-    gamma: float(1, { min: 0.2, max: 5, step: 0.05, label: 'bias shape γ (1 = affine)' }),
-    probe: float(6, { min: LO, max: HI, step: 0.05, label: 'test point x', onChart: true }),
-  })
+  const { values: state, set } = useParams({ m1: -1.5, m2: 1.5, sd: 1, mu0: 0.1, mu1: 0.5, gamma: 1, probe: 6 })
   const b: Bias = useMemo(
     () => ({ mu0: state.mu0, mu1: state.mu1, gamma: state.gamma }),
     [state.mu0, state.mu1, state.gamma],
@@ -48,14 +45,18 @@ export function BackgroundCheckLine() {
 
   // log p(x | f) and the within-foreground posterior on the grid; q_f is relative to the grid's peak.
   const fg = useMemo(() => {
-    const at = (x: number) => {
-      const l1 = Math.log(0.5) + logNormal(x, state.m1, state.sd)
-      const l2 = Math.log(0.5) + logNormal(x, state.m2, state.sd)
+    const class1 = normal(state.m1, state.sd)
+    const class2 = normal(state.m2, state.sd)
+    // The joint log densities ln(½ p(x | class)) of the two classes, combined by log-sum-exp.
+    const combine = (l1: number, l2: number) => {
       const top = Math.max(l1, l2)
       const lse = top + Math.log(Math.exp(l1 - top) + Math.exp(l2 - top))
       return { logP: lse, within: [Math.exp(l1 - lse), Math.exp(l2 - lse)] }
     }
-    const grid = Array.from(X, at)
+    const at = (x: number) => combine(Math.log(0.5) + item(class1.logProb(x)), Math.log(0.5) + item(class2.logProb(x)))
+    const lp1 = toFlat(class1.logProb(X))
+    const lp2 = toFlat(class2.logProb(X))
+    const grid = X.map((_, i) => combine(Math.log(0.5) + lp1[i], Math.log(0.5) + lp2[i]))
     const peak = Math.max(...grid.map((g) => g.logP))
     return { at, grid, peak }
   }, [state.m1, state.m2, state.sd])
@@ -109,62 +110,191 @@ export function BackgroundCheckLine() {
               ? 'outliers and ambiguity'
               : 'ambiguity and outliers, background rising with q_f'
 
-  const xAxis = useAxis({ label: 'x', range: [LO, HI] })
-  const yAxis = useAxis({ label: 'probability', range: [0, 1] })
-  const zAxis = useAxis({ label: 'q_f, relative foreground density', range: [0, 1] })
-  const bAxis = useAxis({ label: 'q_b = μ(q_f)', range: [0, 1], equal: zAxis })
+  const t = useTokens()
+  const zeros = useMemo(() => X.map(() => 0), [])
+  const buildLine = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          band([{ name: 'background wins', x: X, lower: zeros, upper: curves.bgWins, colour: t.tab2, opacity: 0.12 }]),
+          lines([
+            { name: 'q_f(x)', x: X, y: curves.qf, colour: t.muted, width: 1, opacity: 0.7, dash: 'dashed' },
+            { name: 'q_b(x)', x: X, y: curves.qb, colour: t.tab2, width: 1, dash: 'dashed' },
+            { name: 'p(class 1, f | x)', x: X, y: curves.p1, colour: t.tab0, width: 2 },
+            { name: 'p(class 2, f | x)', x: X, y: curves.p2, colour: t.tab1, width: 2 },
+            { name: 'p(b | x)', x: X, y: curves.pb, colour: t.tab2, width: 3 },
+          ]),
+          points([
+            {
+              x: [state.m1, state.m2],
+              y: [peak1, peak2],
+              symbol: 'none',
+              labels: ['class 1', 'class 2'],
+              labelOffset: [6, -12],
+              labelColour: t.fg,
+            },
+          ]),
+        ],
+        { figure: fig, x: { label: 'x', limits: [LO, HI] }, y: { label: 'probability', limits: [0, 1] } },
+      ),
+    [curves, zeros, state.m1, state.m2, peak1, peak2, t],
+  )
+  const buildBias = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'r = 1', x: [0, 1], y: [0, 1], colour: t.muted, width: 1, opacity: 0.7, dash: 'dashed' },
+            { name: 'μ(z)', x: Z, y: muCurve, colour: t.tab2, width: 2 },
+          ]),
+          points([{ name: 'test point', x: [qfProbe], y: [qbProbe], colour: t.fg }]),
+          points([
+            {
+              x: [0, 1],
+              y: [b.mu0, b.mu1],
+              symbol: 'none',
+              labels: ['μ(0)', 'μ(1)'],
+              labelOffset: [6, -12],
+              labelColour: t.fg,
+            },
+          ]),
+        ],
+        {
+          figure: fig,
+          aspect: 'equal',
+          x: { label: 'q_f, relative foreground density', limits: [0, 1] },
+          y: { label: 'q_b = μ(q_f)', limits: [0, 1] },
+        },
+      ),
+    [muCurve, qfProbe, qbProbe, b, t],
+  )
+
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Background Check on a line"
-      state={state}
       caption="Left: two Gaussian foreground classes and the three probabilities Background Check gives them: p(class, f | x) for each class and p(b | x) for the background. The shading marks where the background is the most probable label. Drag the class markers to move the classes and the vertical line to move the test point. Right: the background bias μ, which maps the relative foreground density q_f to a relative background density q_b. Drag its two ends, μ(0) and μ(1). Above the dashed diagonal the background is denser than the foreground. μ(0) = 0 gives cautious classification (Chow's rule), μ(1) = 0 outlier detection, and μ(0) = μ(1) a constant background."
-      readouts={
+      controls={
         <>
-          <Readout label="regime" value={regime} />
-          <Readout label="q_f(x)" value={formatNumber(qfProbe)} />
-          <Readout label="q_b(x)" value={formatNumber(qbProbe)} />
-          <Readout label="familiarity r" value={probe.logR === Infinity ? '∞' : formatNumber(Math.exp(probe.logR))} />
-          <Readout label="p(class 1 | x)" value={formatNumber(probe.probs[0])} />
-          <Readout label="p(class 2 | x)" value={formatNumber(probe.probs[1])} />
-          <Readout label="p(b | x)" value={formatNumber(probe.probs[2])} />
-          <Readout label="decision" value={LABELS[decide(probe.probs)]} />
+          <NumberField
+            label="class standard deviation"
+            value={state.sd}
+            onChange={(v) => set({ sd: v })}
+            min={0.3}
+            max={2.5}
+            step={0.05}
+            slider={false}
+          />
+          <NumberField
+            label="μ(0): background far from the foreground"
+            value={state.mu0}
+            onChange={(v) => set({ mu0: v })}
+            min={0}
+            max={1}
+            step={0.01}
+            slider={false}
+          />
+          <NumberField
+            label="μ(1): background at the foreground peak"
+            value={state.mu1}
+            onChange={(v) => set({ mu1: v })}
+            min={0}
+            max={1}
+            step={0.01}
+            slider={false}
+          />
+          <NumberField
+            label="bias shape γ (1 = affine)"
+            value={state.gamma}
+            onChange={(v) => set({ gamma: v })}
+            min={0.2}
+            max={5}
+            step={0.05}
+            slider={false}
+          />
         </>
       }
+      readouts={[
+        { label: 'regime', value: regime },
+        { label: 'q_f(x)', value: formatNumber(qfProbe) },
+        { label: 'q_b(x)', value: formatNumber(qbProbe) },
+        { label: 'familiarity r', value: probe.logR === Infinity ? '∞' : formatNumber(Math.exp(probe.logR)) },
+        { label: 'p(class 1 | x)', value: formatNumber(probe.probs[0]) },
+        { label: 'p(class 2 | x)', value: formatNumber(probe.probs[1]) },
+        { label: 'p(b | x)', value: formatNumber(probe.probs[2]) },
+        { label: 'decision', value: LABELS[decide(probe.probs)] },
+      ]}
     >
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-        <div className="md:col-span-2">
-          <Plot x={xAxis} y={yAxis} height={300}>
-            <Area name="background wins" x={X} y={curves.bgWins} slot={2} opacity={0.12} line={false} />
-            <Curve name="q_f(x)" x={X} y={curves.qf} dashed muted />
-            <Curve name="q_b(x)" x={X} y={curves.qb} dashed slot={2} width={1} />
-            <Curve name="p(class 1, f | x)" x={X} y={curves.p1} slot={0} />
-            <Curve name="p(class 2, f | x)" x={X} y={curves.p2} slot={1} />
-            <Curve name="p(b | x)" x={X} y={curves.pb} slot={2} width={3} />
-            <Handle
-              kind="point"
-              at={[state.m1, peak1]}
-              label="class 1"
-              slot={0}
-              onDrag={([x]) => state.set('m1', Math.min(HI - 1, Math.max(LO + 1, x)))}
-            />
-            <Handle
-              kind="point"
-              at={[state.m2, peak2]}
-              label="class 2"
-              slot={1}
-              onDrag={([x]) => state.set('m2', Math.min(HI - 1, Math.max(LO + 1, x)))}
-            />
-            <Handle kind="x" at={state.probe} label="test point" onDrag={(x) => state.set('probe', x)} />
-          </Plot>
-        </div>
-        <Plot x={zAxis} y={bAxis} height={300}>
-          <Curve name="r = 1" x={[0, 1]} y={[0, 1]} dashed muted />
-          <Curve name="μ(z)" x={Z} y={muCurve} slot={2} />
-          <Points name="test point" x={[qfProbe]} y={[qbProbe]} emphasis />
-          <Handle kind="point" at={[0, b.mu0]} label="μ(0)" onDrag={([, y]) => state.set('mu0', clamp01(y))} />
-          <Handle kind="point" at={[1, b.mu1]} label="μ(1)" onDrag={([, y]) => state.set('mu1', clamp01(y))} />
-        </Plot>
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-[2fr_1fr]">
+        <ResponsiveChart
+          className="min-w-0"
+          aspect={720 / 300}
+          narrowAspect={480 / 300}
+          narrowBelow={560}
+          build={buildLine}
+          overlay={
+            <>
+              <DraggablePoints
+                points={[[state.m1, peak1]]}
+                colour={t.tab0}
+                labels={['class 1']}
+                onChange={(pts) => {
+                  const p = pts[0]
+                  if (p) set({ m1: snap(clampMean(p[0]), 0.05) })
+                }}
+              />
+              <DraggablePoints
+                points={[[state.m2, peak2]]}
+                colour={t.tab1}
+                labels={['class 2']}
+                onChange={(pts) => {
+                  const p = pts[0]
+                  if (p) set({ m2: snap(clampMean(p[0]), 0.05) })
+                }}
+              />
+              <DraggableLine
+                axis="x"
+                value={state.probe}
+                onChange={(v) => set({ probe: v })}
+                min={LO}
+                max={HI}
+                step={0.05}
+                label="test point"
+              />
+            </>
+          }
+        />
+        <ResponsiveChart
+          className="min-w-0"
+          square
+          build={buildBias}
+          overlay={
+            <>
+              <DraggablePoints
+                points={[[0, b.mu0]]}
+                constrain={AT_ZERO}
+                colour={t.fg}
+                labels={['μ(0)']}
+                onChange={(pts) => {
+                  const p = pts[0]
+                  if (p) set({ mu0: snap(clamp01(p[1]), 0.01) })
+                }}
+              />
+              <DraggablePoints
+                points={[[1, b.mu1]]}
+                constrain={AT_ONE}
+                colour={t.fg}
+                labels={['μ(1)']}
+                onChange={(pts) => {
+                  const p = pts[0]
+                  if (p) set({ mu1: snap(clamp01(p[1]), 0.01) })
+                }}
+              />
+            </>
+          }
+        />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

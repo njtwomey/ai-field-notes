@@ -1,19 +1,10 @@
-import { useMemo } from 'react'
-import {
-  Curve,
-  Figure,
-  formatNumber,
-  int,
-  Plot,
-  Raster,
-  Readout,
-  setting,
-  slider,
-  toggle,
-  useAxis,
-  useComputed,
-  useFigureState,
-} from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, heatmap, lines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Toggle, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import palette from '@design/palette.json'
+import { ReadoutGroups } from '../_shared/figure'
 import { B_CRIT, DISC_INNER, DISC_OUTER, discImage, rayTable } from './blackHole'
 
 /** The image spans [−HALF, HALF] in impact-parameter units. */
@@ -31,59 +22,90 @@ const SHADOW = ring(B_CRIT)
  * table lookup, so the inclination slider redraws at once.
  */
 export function ThinDisc() {
-  const state = useFigureState({
-    inclination: slider(0, 89, 80, { label: 'inclination (degrees)', step: 1 }),
-    secondary: setting(true, 'show the secondary image'),
-    doppler: toggle(false, 'Doppler beaming and gravitational redshift'),
-    root: setting(false, 'square-root brightness scale'),
-    pixels: int(200, { min: 50, max: 400, label: 'pixels across', suggestions: [100, 200, 300] }),
+  const tk = useTokens()
+  const { values, set } = useParams({
+    inclination: 80,
+    secondary: true as boolean,
+    doppler: false as boolean,
+    root: false as boolean,
+    pixels: 200,
   })
-  const { inclination, secondary, doppler, root, pixels } = state
+  const { inclination, secondary, doppler, root, pixels } = values
 
   const table = useMemo(() => rayTable(), [])
-  const image = useComputed(
-    () => discImage(table, inclination, pixels, HALF, { secondary, doppler }),
-    [table, inclination, pixels, secondary, doppler],
-  )
+  const image = useMemo(() => {
+    const t0 = performance.now()
+    const value = discImage(table, inclination, pixels, HALF, { secondary, doppler })
+    return { value, ms: performance.now() - t0 }
+  }, [table, inclination, pixels, secondary, doppler])
   const shown = useMemo(
     () => (root ? image.value.z.map((row) => row.map((v) => Math.sqrt(v))) : image.value.z),
     [image.value, root],
   )
   const top = useMemo(() => Math.max(1e-9, ...shown.map((row) => Math.max(...row))), [shown])
 
-  const xa = useAxis({ label: 'image x = b cos ψ (units of M)', range: [-HALF, HALF] })
-  const ya = useAxis({ label: 'image y = b sin ψ', range: [-HALF, HALF], equal: xa })
   const v = image.value
+  const raster = useMemo(
+    () =>
+      heatmap(shown, {
+        x: v.x,
+        y: v.y,
+        smooth: 'cells',
+        ramp: palette.sequential,
+        range: [0, top],
+        colourBar: false,
+        label: root ? '√(I / I_peak)' : 'I / I_peak',
+      }),
+    [shown, v.x, v.y, top, root],
+  )
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [raster, lines([{ name: 'shadow edge, b = 3√3', x: SHADOW.x, y: SHADOW.y, colour: tk.muted, dash: 'dashed' }])],
+        {
+          figure: fig,
+          aspect: 'equal',
+          x: { label: 'image x = b cos ψ (units of M)', limits: [-HALF, HALF] },
+          y: { label: 'image y = b sin ψ', limits: [-HALF, HALF] },
+        },
+      ),
+    [raster, tk],
+  )
 
   return (
-    <Figure
+    <FigureFrame
       title="A black hole with a thin disc"
-      state={state}
-      defaultSize="L"
-      aspect={1}
-      readouts={{
-        'frequency shift g = 1/(1 + z) on the disc': (
-          <>
-            <Readout label="smallest g (receding side)" value={Number.isFinite(v.gMin) ? formatNumber(v.gMin) : '–'} />
-            <Readout
-              label="largest g (approaching side)"
-              value={Number.isFinite(v.gMax) ? formatNumber(v.gMax) : '–'}
-            />
-          </>
-        ),
-        pixels: (
-          <>
-            <Readout label="on the primary image" value={String(v.primary)} />
-            <Readout label="on the secondary image" value={String(v.secondary)} />
-          </>
-        ),
-        cost: (
-          <>
-            <Readout label="table of u(φ), built once" value={`${table.ms.toFixed(0)} ms`} />
-            <Readout label="this image" value={`${image.ms.toFixed(0)} ms`} />
-          </>
-        ),
-      }}
+      width="fill"
+      height="auto"
+      controls={
+        <div className="flex flex-wrap items-end gap-3">
+          <NumberField
+            label="inclination (degrees)"
+            value={inclination}
+            onChange={(x) => set({ inclination: x })}
+            min={0}
+            max={89}
+            step={1}
+          />
+          <NumberField
+            label="pixels across"
+            value={pixels}
+            onChange={(x) => set({ pixels: x })}
+            min={50}
+            max={400}
+            integer
+            ladder={[100, 200, 300]}
+            slider={false}
+          />
+          <Toggle label="show the secondary image" value={secondary} onChange={(x) => set({ secondary: x })} />
+          <Toggle
+            label="Doppler beaming and gravitational redshift"
+            value={doppler}
+            onChange={(x) => set({ doppler: x })}
+          />
+          <Toggle label="square-root brightness scale" value={root} onChange={(x) => set({ root: x })} />
+        </div>
+      }
       caption={
         <>
           Units G = c = M = 1. A geometrically thin, opaque disc in the equatorial plane from r = {DISC_INNER} (the
@@ -103,19 +125,36 @@ export function ThinDisc() {
         </>
       }
     >
-      <Plot x={xa} y={ya}>
-        <Raster
-          x={v.x}
-          y={v.y}
-          z={shown}
-          scale="sequential"
-          range={[0, top]}
-          colorBar={false}
-          valueLabel={root ? '√(I / I_peak)' : 'I / I_peak'}
-          stale={image.stale}
+      <div className="flex flex-col gap-3">
+        <div className="mx-auto w-full max-w-xl">
+          <ResponsiveChart square build={build} />
+        </div>
+        <ReadoutGroups
+          groups={[
+            {
+              title: 'frequency shift g = 1/(1 + z) on the disc',
+              items: [
+                { label: 'smallest g (receding side)', value: Number.isFinite(v.gMin) ? formatNumber(v.gMin) : '–' },
+                { label: 'largest g (approaching side)', value: Number.isFinite(v.gMax) ? formatNumber(v.gMax) : '–' },
+              ],
+            },
+            {
+              title: 'pixels',
+              items: [
+                { label: 'on the primary image', value: String(v.primary) },
+                { label: 'on the secondary image', value: String(v.secondary) },
+              ],
+            },
+            {
+              title: 'cost',
+              items: [
+                { label: 'table of u(φ), built once', value: `${table.ms.toFixed(0)} ms` },
+                { label: 'this image', value: `${image.ms.toFixed(0)} ms` },
+              ],
+            },
+          ]}
         />
-        <Curve name="shadow edge, b = 3√3" x={SHADOW.x} y={SHADOW.y} muted dashed silent />
-      </Plot>
-    </Figure>
+      </div>
+    </FigureFrame>
   )
 }

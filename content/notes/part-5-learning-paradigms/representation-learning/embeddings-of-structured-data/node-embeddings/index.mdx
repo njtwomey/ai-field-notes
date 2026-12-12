@@ -2,25 +2,228 @@
 title: 'Node embeddings'
 kind: concept
 summary: 'A node embedding gives each node a vector so that a decoder of pairs, usually a dot product, reconstructs a chosen node similarity: adjacency, $k$-hop neighbourhood or random-walk co-occurrence. Shallow embeddings are a lookup table and cannot embed unseen nodes.'
-tags: [representation-learning, graphs, embeddings]
+tags: [representation-learning, graphs, embeddings, worked-example]
 aliases: ['node embedding', 'shallow node embeddings', 'network embedding', 'graph representation learning']
 requires: [graph-and-network-data, singular-value-decomposition]
-related: [laplacian-eigenmaps, graph-convolutional-network, graphsage, graph-based-recommendation]
-references: []
-status: stub
-updated: 2026-10-17
+related:
+  [
+    random-walk-embeddings,
+    graph-embedding-as-matrix-factorisation,
+    laplacian-eigenmaps,
+    graph-convolutional-network,
+    graphsage,
+    self-supervised-learning-on-graphs,
+    link-prediction-with-graph-neural-networks,
+    knowledge-graph-embeddings,
+    graph-based-recommendation,
+  ]
+references:
+  [
+    hamilton2017survey,
+    hamilton2017graphsage,
+    hamilton2020grl,
+    belkin2003,
+    tang2015line,
+    perozzi2014deepwalk,
+    grover2016node2vec,
+    qiu2018netmf,
+    seshadhri2020,
+    lerer2019pbg,
+    zachary1977,
+  ]
+status: draft
+updated: 2026-12-05
 ---
 
+import { SimilarityEmbedding } from './SimilarityEmbedding'
+
 <Definition>
-To be written.
+A **node embedding** of a graph with node set $\Vcal$, $\abs{\Vcal} = n$, assigns each node $v$ a vector
+$\zvec_v \in \reals^d$ with $d \ll n$. The vectors are chosen so that a decoder of two vectors, usually the dot product
+$\zvec_u\transpose \zvec_v$, approximates a chosen similarity $s(u, v)$ between nodes, such as adjacency, shared
+neighbours or co-occurrence on <NoteLink to="random-walk">random walks</NoteLink> <Cite id="hamilton2017survey" />. A
+**shallow** embedding stores the vectors as the rows of a table $\Zmat \in \reals^{n \times d}$, one free row per node.
 </Definition>
 
 ## Intuition
 
+A graph gives a node no coordinates. The obvious features of node $v$ are its identity, a one-hot vector of length $n$,
+or its row of the adjacency matrix $\Amat \in \set{0, 1}^{n \times n}$, also of length $n$ and mostly zeros. Two
+friends of the same people have adjacency rows that overlap, but two nodes four hops apart in the same community have
+rows that share nothing. A model built on such features learns about each node separately.
+
+An embedding replaces the row by $d$ numbers, typically 16 to 256. Nodes that the chosen similarity calls alike get
+vectors with a large dot product. Anything a downstream model learns about one node then transfers in part to the
+nodes near it in the embedding space, as with <NoteLink to="word-embeddings">word embeddings</NoteLink>.
+
+The similarity is a modelling choice, and it decides what the embedding keeps. Adjacency rewards direct friends.
+Shared neighbours reward nodes in the same local neighbourhood. Co-occurrence on short random walks rewards nodes in the
+same community, a few hops apart. None of them makes two hubs at opposite ends of the graph alike, because they never
+appear in one neighbourhood.
+
 ## Details
+
+### Encoder, decoder and similarity
+
+Hamilton, Ying and Leskovec write every node-embedding method as three choices
+<Cite id="hamilton2017survey, hamilton2020grl" />:
+
+- an **encoder** that maps node $v$ to $\zvec_v$; a shallow encoder is a lookup, $\zvec_v = \Zmat_{v,:}$;
+- a **decoder** $\operatorname{dec}(\zvec_u, \zvec_v)$, usually the dot product $\zvec_u\transpose \zvec_v$ or the
+  squared distance $\norm{\zvec_u - \zvec_v}^2$;
+- a **similarity** $s(u, v)$ and a loss $\ell$ that compares the decoder with it, summed over pairs:
+
+$$
+\min_{\Zmat} \sum_{u, v \in \Vcal} \ell\paren{\operatorname{dec}(\zvec_u, \zvec_v),\; s(u, v)}.
+$$
+
+The main families differ in the similarity:
+
+| Method | Similarity $s(u, v)$ | Decoder and loss |
+| --- | --- | --- |
+| <NoteLink to="laplacian-eigenmaps">Laplacian eigenmaps</NoteLink> | $A_{uv}$ | squared distance, weighted by $A_{uv}$ |
+| Graph factorisation, LINE first order | $A_{uv}$ | dot product; squared error or logistic loss |
+| LINE second order | overlap of the neighbourhoods of $u$ and $v$ | dot product with a separate context vector |
+| DeepWalk, node2vec | co-occurrence within $T$ steps on random walks | dot product; logistic loss with negative samples |
+
+Laplacian eigenmaps minimise $\sum_{u, v} A_{uv} \norm{\zvec_u - \zvec_v}^2$, which pulls neighbours together, under a
+constraint that stops every vector collapsing to one point <Cite id="belkin2003" />. LINE fits first-order proximity
+(the edge itself) and second-order proximity (shared neighbours) with separate objectives <Cite id="tang2015line" />.
+DeepWalk and node2vec count how often two nodes fall within a window of $T$ steps on sampled walks
+<Cite id="perozzi2014deepwalk, grover2016node2vec" />; <NoteLink to="random-walk-embeddings">random-walk node
+embeddings</NoteLink> covers them.
+
+### The squared-error solution is an eigendecomposition
+
+Take a symmetric similarity matrix $\Smat \in \reals^{n \times n}$ with entries $S_{uv} = s(u, v)$, the dot-product
+decoder and the squared error. The objective is
+
+$$
+\min_{\Zmat \in \reals^{n \times d}} \norm{\Smat - \Zmat \Zmat\transpose}_F^2 .
+$$
+
+Write the <NoteLink to="eigendecomposition">eigendecomposition</NoteLink> $\Smat = \Umat \Lambdamat \Umat\transpose$,
+with orthonormal eigenvectors $\uvec_k$ and eigenvalues $\lambda_1 \ge \dots \ge \lambda_n$. Split $\Smat = \Smat_+ -
+\Smat_-$ into the part with the positive eigenvalues and the part with the negative ones. Both parts are
+<NoteLink to="positive-definite-matrices">positive semidefinite</NoteLink>, and $\trace(\Smat_+ \Smat_-) = 0$ because
+their eigenvectors are orthogonal. Let $\Xmat = \Zmat \Zmat\transpose$, which is positive semidefinite with rank at most
+$d$. Expanding the square,
+
+$$
+\norm{\Smat - \Xmat}_F^2 = \norm{\Smat_+ - \Xmat}_F^2 + \norm{\Smat_-}_F^2 + 2 \trace(\Xmat \Smat_-) .
+$$
+
+The last term is at least zero, because the trace of a product of two positive semidefinite matrices is non-negative.
+The first term is smallest, among matrices of rank at most $d$, at the truncation of $\Smat_+$ to its $d$ largest
+eigenvalues, by the Eckart–Young theorem (<NoteLink to="singular-value-decomposition">singular value
+decomposition</NoteLink>). That truncation has eigenvectors orthogonal to those of $\Smat_-$, so it also makes the last
+term zero. The optimum is therefore
+
+$$
+\zvec_v = \paren{\sqrt{\lambda_1^+}\, u_{1v},\; \dots,\; \sqrt{\lambda_d^+}\, u_{dv}}, \qquad
+\lambda_k^+ = \max(\lambda_k, 0),
+$$
+
+with the minimum $\sum_{k > d,\, \lambda_k > 0} \lambda_k^2 + \sum_{\lambda_k < 0} \lambda_k^2$. Two consequences
+follow. The embedding of a fixed similarity can be computed exactly, with no training, by a truncated eigendecomposition
+or <Gloss name="svd" />. And the negative eigenvalues of $\Smat$ are lost at every $d$, because a dot product of a
+vector with itself is never negative. A graph whose edges join unlike nodes, such as a bipartite graph, has a spectrum
+symmetric about zero, and half of its structure is invisible to a single table of vectors. Methods that keep a second
+table of context vectors $\Cmat$ and decode $\zvec_u\transpose \cvec_v$ escape this limit, because
+$\Zmat \Cmat\transpose$ need not be positive semidefinite.
+
+Methods trained with a logistic loss and negative samples have no closed form, but they too factorise a matrix:
+DeepWalk factorises the logarithm of a window-averaged power series of the random-walk transition matrix
+<Cite id="qiu2018netmf" />. The derivation is in <NoteLink to="graph-embedding-as-matrix-factorisation">graph
+embedding as matrix factorisation</NoteLink>.
+
+### Shallow and inductive encoders
+
+A shallow encoder has $n d$ parameters and nothing shared between nodes. It cannot embed a node that was absent when the
+table was fitted, and it ignores node attributes. Such embeddings are **transductive**. An inductive encoder computes
+$\zvec_v$ from the attributes of $v$ and its neighbourhood with shared weights, as a <Gloss name="gnn" /> does, so it
+embeds new nodes and new graphs. <NoteLink to="graphsage">GraphSAGE</NoteLink> was introduced as the inductive
+replacement for random-walk tables <Cite id="hamilton2017graphsage" />.
+<NoteLink to="self-supervised-learning-on-graphs">Self-supervised learning on graphs</NoteLink> trains such encoders
+without labels.
+
+### Uses
+
+- **Node classification.** The vectors become features for a classifier, often a
+  <NoteLink to="embedding-evaluation">linear probe</NoteLink> with few labels.
+- **Link prediction.** The decoder scores node pairs, and the highest-scoring non-edges are the predicted links
+  (<NoteLink to="link-prediction-with-graph-neural-networks">link prediction</NoteLink>).
+- **Retrieval and recommendation.** <NoteLink to="nearest-neighbours">Nearest neighbours</NoteLink> in the embedding
+  space are candidate items or accounts (<NoteLink to="graph-based-recommendation">graph-based
+  recommendation</NoteLink>).
+- **Visualisation.** A two-dimensional embedding is a layout of the graph.
+
+Current practice uses a <Gloss name="gnn" /> encoder when nodes have attributes, and shallow embeddings when they do
+not or when the graph is too large for message passing. PyTorch-BigGraph trains shallow embeddings of graphs with
+billions of nodes by partitioning the table across machines <Cite id="lerer2019pbg" />.
+<NoteLink to="knowledge-graph-embeddings">Knowledge-graph embeddings</NoteLink> are shallow embeddings with one
+decoder per relation type.
 
 ## Worked example
 
+Take the path of three nodes $1 - 2 - 3$ and the similarity $\Smat = \Amat + \I$, which gives each node similarity 1
+with itself and with its neighbours:
+
+$$
+\Smat = \begin{pmatrix} 1 & 1 & 0 \\ 1 & 1 & 1 \\ 0 & 1 & 1 \end{pmatrix}, \qquad \norm{\Smat}_F^2 = 7 .
+$$
+
+**Eigenvalues.** They are $\lambda_1 = 1 + \sqrt 2 = 2.414$, $\lambda_2 = 1$ and $\lambda_3 = 1 - \sqrt 2 = -0.414$,
+with eigenvectors $\uvec_1 = (0.5, 0.707, 0.5)$, $\uvec_2 = (0.707, 0, -0.707)$ and $\uvec_3 = (0.5, -0.707, 0.5)$.
+Check the first: $\Smat \uvec_1 = (1.207, 1.707, 1.207) = 2.414\, \uvec_1$.
+
+**One dimension.** Scale $\uvec_1$ by $\sqrt{2.414} = 1.554$: the embedding is $z = (0.777, 1.099, 0.777)$. Its dot
+products are
+
+$$
+\Zmat \Zmat\transpose = \begin{pmatrix} 0.604 & 0.854 & 0.604 \\ 0.854 & 1.207 & 0.854 \\ 0.604 & 0.854 & 0.604
+\end{pmatrix}.
+$$
+
+The two end nodes get the same number. Each is joined only to node 2, so no similarity built from the edges can tell
+them apart, and the one coordinate places them together. Their dot product, 0.604, is far from their similarity 0. The
+squared error is $\lambda_2^2 + \lambda_3^2 = 1.172$, a relative error of $\sqrt{1.172 / 7} = 0.409$.
+
+**Two dimensions.** Add the coordinate $\sqrt{1}\, \uvec_2 = (0.707, 0, -0.707)$. The end nodes now differ, and their
+dot product drops to $0.604 - 0.5 = 0.104$. The diagonal entries for nodes 1 and 3 rise to $0.604 + 0.5 = 1.104$. The
+residual is $\Smat - \Zmat \Zmat\transpose = \lambda_3 \uvec_3 \uvec_3\transpose$, with entries $-0.104$, $0.146$ and
+$-0.207$, and the relative error is $0.414 / \sqrt 7 = 0.157$.
+
+**Three dimensions.** The third eigenvalue is negative, so its coordinate would be $\sqrt{\max(-0.414, 0)} = 0$. The
+error stays at 0.157. No dot-product embedding of any dimension reproduces this $\Smat$: it says that nodes 1 and 3 are
+similar to node 2 but not to each other, which no arrangement of vectors with $z_1\transpose z_1 = 1$ achieves exactly.
+
+The figure repeats the computation on Zachary's karate club, 34
+members of a club that split into two factions <Cite id="zachary1977" />, with three similarities to choose from.
+
+<SimilarityEmbedding />
+
 ## Assumptions
 
+- **The similarity encodes what downstream tasks need.** A community task needs a similarity that is high within
+  communities. A task about roles, such as finding hubs, needs one that is high between nodes of the same role.
+- **The graph is fixed.** A shallow table describes the graph it was fitted on. Added nodes and edges need a refit or an
+  inductive encoder.
+- **Low rank suffices.** The embedding keeps only the $d$ largest positive directions of the similarity.
+
 ## Pitfalls
+
+- **Coordinates are arbitrary.** $\Zmat$ and $\Zmat \Qmat$ give the same dot products for every orthogonal $d \times d$
+  matrix $\Qmat$, and a trained embedding also depends on the seed. Two embeddings of the same graph must be aligned,
+  for example by <NoteLink to="procrustes-analysis">Procrustes analysis</NoteLink>, before their coordinates are
+  compared.
+- **Dot products cannot represent dissimilar neighbours.** As derived above, negative eigenvalues of the similarity are
+  lost. Seshadhri et al. proved that dot-product embeddings of dimension far below $n$ cannot reproduce graphs that have
+  both low degrees and many triangles, as social networks do <Cite id="seshadhri2020" />.
+- **Leakage in link prediction.** The similarity must be computed on the training graph alone. An embedding fitted on a
+  graph that still contains the test edges has seen the answers (<NoteLink to="graph-splits-and-sampling">graph splits
+  and sampling</NoteLink>).
+- **Degree shapes the geometry.** High-degree nodes appear in more pairs and get larger vectors. Dot products then
+  favour hubs; normalising each vector to unit length before comparing removes the effect.
+- **No roles from proximity.** Proximity-based similarities place nodes by where they are in the graph, not by what
+  position they hold. Two hubs in different communities get unrelated vectors.

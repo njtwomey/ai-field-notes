@@ -5,24 +5,169 @@ summary: 'PPO maximises $\expect[\min(r_t\hat A_t, \operatorname{clip}(r_t, 1-\v
 tags: [reinforcement-learning, policy-methods, policy-optimisation, worked-example]
 aliases: ['PPO', 'proximal policy optimization', 'clipped surrogate objective', 'PPO-clip', 'PPO-penalty']
 requires: [trust-region-and-proximal-policy-optimisation, generalised-advantage-estimation]
-related: [trust-region-policy-optimisation, reinforcement-learning-from-human-feedback, group-relative-policy-optimisation]
-references: []
-status: stub
-updated: 2026-10-17
+partOf: [reinforcement-learning]
+related: [trust-region-policy-optimisation, reinforcement-learning-from-human-feedback, group-relative-policy-optimisation, actor-critic]
+references: [schulman2017, schulman2015, schulman2016, engstrom2020, andrychowicz2021, huang2022ppo, schulman2020kl]
+status: draft
+updated: 2026-12-05
 ---
 
+import { ClippedObjective } from './ClippedObjective'
+import { PpoCartPole } from './PpoCartPole'
+
 <Definition>
-To be written.
+**Proximal policy optimisation** (<Gloss name="ppo" />) trains a stochastic policy $\pi_{\thetavec}$ on batches
+collected by the current policy $\pi_{\text{old}}$. It maximises the **clipped surrogate objective**
+
+$$
+L^{\text{CLIP}}(\thetavec) = \expect_t\brack{\min\paren{r_t(\thetavec)\hat A_t,\ \operatorname{clip}\paren{r_t(\thetavec), 1 - \varepsilon, 1 + \varepsilon}\hat A_t}}
+$$
+
+by several epochs of minibatch gradient ascent on each batch <Cite id="schulman2017" />. Here
+$r_t(\thetavec) = \pi_{\thetavec}(a_t \mid s_t)/\pi_{\text{old}}(a_t \mid s_t)$ is the probability ratio of the action
+taken at step $t$, $\hat A_t$ an estimate of its advantage, $\varepsilon$ the clip range (typically $0.2$) and
+$\expect_t$ the average over the batch.
 </Definition>
 
 ## Problem
 
+The surrogate of <NoteLink to="trust-region-and-proximal-policy-optimisation">trust-region policy
+optimisation</NoteLink>, $\expect_t[r_t(\thetavec)\hat A_t]$, predicts the change in return only near the old policy.
+<NoteLink to="trust-region-policy-optimisation">TRPO</NoteLink> keeps the new policy near by a <Gloss name="kl" />
+constraint, solved with <Gloss name="cg">conjugate gradients</Gloss> and a <NoteLink to="line-search">line
+search</NoteLink>. That machinery is complex, takes one step per batch and does not fit networks whose policy and value
+heads share layers.
+
+Optimising the plain surrogate with a first-order method for several epochs reuses each batch, but nothing stops the
+policy from moving far. The surrogate is linear in each ratio, so the optimiser keeps raising the probability of every
+action with a positive advantage. In the original experiments, the unclipped surrogate scored below a random policy on
+average <Cite id="schulman2017" />. PPO changes the objective so that a first-order optimiser has no incentive to move
+the policy far.
+
 ## Mechanism
+
+**The clipped term.** Consider one sample and its term
+$\min(r\hat A, \operatorname{clip}(r, 1 - \varepsilon, 1 + \varepsilon)\hat A)$ as a function of the ratio $r$.
+
+- **Positive advantage.** The action was better than expected. For $r \le 1 + \varepsilon$ the term is $r\hat A$ and its
+  gradient pushes $r$ up. For $r > 1 + \varepsilon$ it is the constant $(1 + \varepsilon)\hat A$, with zero gradient.
+  Once the action's probability has risen by the factor $1 + \varepsilon$, the sample stops pushing.
+- **Negative advantage.** The action was worse than expected. The term is flat for $r < 1 - \varepsilon$: once the
+  action's probability has fallen by the factor $1 - \varepsilon$, the sample stops pushing it down.
+- **Moves in the wrong direction are not clipped.** If an update made a good action less likely, $r < 1$ with
+  $\hat A > 0$, the minimum selects $r\hat A$, and its full gradient pulls the ratio back.
+
+Because of the minimum, $L^{\text{CLIP}} \le \expect_t[r_t\hat A_t]$ everywhere, with equality near $r_t = 1$. The
+clipped objective is a pessimistic version of the surrogate that agrees with it to first order at the old policy, so its
+gradient there is the <NoteLink to="policy-gradient-theorem">policy gradient</NoteLink>.
+
+<ClippedObjective />
+
+**The full loss.** Most implementations share one network between the policy and the value estimate $V_{\phivec}$, and
+maximise
+
+$$
+L(\thetavec, \phivec) = \expect_t\brack{L^{\text{CLIP}}_t - c_1{\paren{V_{\phivec}(s_t) - \hat G_t}}^2 + c_2\,\entropy\brack{\pi_{\thetavec}(\cdot \mid s_t)}},
+$$
+
+where $L^{\text{CLIP}}_t$ is the clipped term of step $t$, $\hat G_t = \hat A_t + V_{\text{old}}(s_t)$ the value target,
+$\entropy$ the policy's <NoteLink to="entropy">entropy</NoteLink>, $c_1$ the value weight (0.5 or 1) and $c_2$ the
+entropy weight (around 0.01). The entropy term slows the collapse of the policy onto one action.
+
+**One iteration.**
+
+1. Run $\pi_{\text{old}}$ for $T$ steps in each of $N$ environments, and store the observations, actions, rewards and
+   the log-probabilities $\log\pi_{\text{old}}(a_t \mid s_t)$.
+2. Compute $\hat A_t$ by <NoteLink to="generalised-advantage-estimation">generalised advantage estimation</NoteLink>
+   with the current critic, typically with $\lambda = 0.95$ <Cite id="schulman2016" />.
+3. For $K$ epochs, shuffle the $NT$ samples into minibatches of size $M$ and take one Adam step on each, computing
+   $r_t = \exp(\log\pi_{\thetavec}(a_t \mid s_t) - \log\pi_{\text{old}}(a_t \mid s_t))$ from the stored
+   log-probabilities.
+4. Set $\pi_{\text{old}} \leftarrow \pi_{\thetavec}$ and repeat.
+
+On continuous control the original settings were $T = 2048$, $N = 1$, $K = 10$, $M = 64$, a
+<Gloss name="learning-rate">learning rate</Gloss> of $3 \times 10^{-4}$, $\gamma = 0.99$ and $\lambda = 0.95$. On Atari
+they were $T = 128$, $N = 8$ and $K = 3$ <Cite id="schulman2017" />.
+
+**The KL-penalty variant.** PPO-penalty maximises
+$\expect_t[r_t\hat A_t] - \beta\,\KL(\pi_{\text{old}} \,\|\, \pi_{\thetavec})$ and adapts the weight $\beta$ after each
+iteration. If the measured divergence $d$ falls below $d_{\text{targ}}/1.5$, $\beta$ is halved; if it exceeds
+$1.5\,d_{\text{targ}}$, $\beta$ is doubled. In the original benchmarks the clipped objective with $\varepsilon = 0.2$
+scored $0.82$ on a normalised scale, the best adaptive penalty $0.74$, and no clipping or penalty $-0.39$
+<Cite id="schulman2017" />. The penalty form survives in
+<NoteLink to="reinforcement-learning-from-human-feedback">reinforcement learning from human feedback</NoteLink>, where a
+KL term keeps a <Gloss name="language-model">language model</Gloss> close to a reference model.
+
+**Monitoring.** Two statistics show how far each update moves the policy: the fraction of samples whose ratio was
+clipped, and an estimate of the KL divergence from the old policy. A low-variance estimate from the stored samples is
+the average of $(r_t - 1) - \log r_t$, which is non-negative for every sample <Cite id="schulman2020kl" />. Many
+implementations stop the epochs early when it exceeds a target such as $0.01$ to $0.02$.
+
+<PpoCartPole />
+
+On cart-pole with seed 1, omai's PPO with $\varepsilon = 0.2$, 10 epochs and a learning rate of $0.003$ keeps the KL
+divergence of each update below $0.015$. Its episodes reach the maximum return of 500 within 15 000 steps. The same
+agent without clipping makes updates with KL divergences up to $0.85$. Its mean return rises to about 170 and then
+collapses to below 20, and it averages 60 over the last 2500 steps. With one epoch per batch the two runs are identical:
+one pass over each batch moves the policy so little, a KL divergence below $0.001$, that no ratio reaches the clip
+range.
 
 ## Worked example
 
+**Epochs on one sample.** A state has two actions, and the policy chooses right with probability $\sigma(\theta)$, where
+$\sigma$ is the logistic function. The old policy has $\theta = 0$, so $\pi_{\text{old}}(\text{right}) = 0.5$. The batch
+holds one sample: right, with $\hat A = 1$. Take $\varepsilon = 0.2$ and plain gradient ascent with learning rate $0.5$.
+
+The ratio is $r(\theta) = \sigma(\theta)/0.5$ and its derivative is $\sigma(\theta)(1 - \sigma(\theta))/0.5$. While
+$r \le 1.2$ the gradient of the clipped term is this derivative times $\hat A$; above $1.2$ it is zero.
+
+- **Epoch 1.** $\theta = 0$, $\sigma = 0.5$, $r = 1$. The gradient is $0.25/0.5 = 0.5$, and $\theta$ becomes $0.25$.
+- **Epoch 2.** $\sigma(0.25) = 0.562$, $r = 1.124$, still inside the clip range. The gradient is
+  $0.562 \cdot 0.438/0.5 = 0.492$, and $\theta$ becomes $0.496$.
+- **Epoch 3.** $\sigma(0.496) = 0.622$, $r = 1.243 > 1.2$. The clipped term is active and the gradient is zero, so
+  $\theta$ stays at $0.496$ for every later epoch.
+
+The policy has moved to $\pi(\text{right}) = 0.622$, a KL divergence of $0.031$ from the old policy. Without clipping
+the gradient stays near $0.45$: after four epochs $\theta = 0.951$, $\pi(\text{right}) = 0.721$ and the KL divergence is
+$0.109$, and it keeps growing with every epoch on the same single sample.
+
+**Evaluating the clipped term.** With $\varepsilon = 0.2$:
+
+- $\hat A = 2$, $r = 1.3$: $\min(2.6, 1.2 \cdot 2) = 2.4$, clipped, zero gradient.
+- $\hat A = 2$, $r = 0.7$: $\min(1.4, 0.8 \cdot 2) = 1.4$, unclipped, the update raises $r$.
+- $\hat A = -1$, $r = 0.7$: $\min(-0.7, -0.8) = -0.8$, clipped, zero gradient.
+
 ## Cost
+
+- **Per iteration:** $NT$ environment steps and $K \cdot NT/M$ minibatch gradient steps, each a forward and backward
+  pass over $M$ samples. With the continuous-control settings, one batch of 2048 steps supports 320 gradient steps.
+- **Memory:** the batch of $NT$ transitions and the stored log-probabilities, discarded after the iteration.
+- **Samples:** PPO is on-policy. Its epochs reuse each batch a few times, but off-policy methods such as
+  <NoteLink to="soft-actor-critic">soft actor-critic</NoteLink> that replay all past data need fewer environment steps
+  on continuous control.
 
 ## Trade-offs
 
+- **Against TRPO.** PPO needs only first-order gradients, so it works with any network and optimiser and shares layers
+  between policy and value. It gives up TRPO's checked constraint: the clip removes the incentive to move a ratio
+  further but does not forbid it, since other samples move shared parameters.
+- **Hyperparameters.** The clip range, epochs, minibatch size and learning rate interact. More epochs and a larger
+  learning rate move the policy further per batch, and the clip limits the damage only partly.
+- **Against methods without a critic.** <NoteLink to="group-relative-policy-optimisation">Group relative policy
+  optimisation</NoteLink> keeps the clipped ratio but replaces the critic by the mean reward of a group of sampled
+  answers, which saves a value network the size of the policy when training language models.
+
 ## Pitfalls
+
+- **Implementation details.** Advantage normalisation per minibatch, value-loss clipping, observation and reward
+  normalisation, orthogonal initialisation, learning-rate annealing and gradient-norm clipping all change PPO's results.
+  Engstrom et al. found that such code-level choices explain much of PPO's advantage over TRPO
+  <Cite id="engstrom2020" />, and large studies of on-policy agents measure their effects one by one
+  <Cite id="andrychowicz2021" /> <Cite id="huang2022ppo" />.
+- **Recomputing the old log-probabilities.** The ratio's denominator must be the probability under the policy that
+  collected the data, stored at collection time. Recomputing it after an update makes every ratio 1 and removes the
+  clip.
+- **Too many epochs or too large a learning rate.** The clip weakens the drift but does not stop it. Watch the clip
+  fraction and the KL estimate, and stop the epochs early when the divergence passes a target.
+- **Entropy collapse.** Without the entropy bonus the policy can become nearly
+  deterministic early, and the clip then blocks the large ratio changes needed to recover.

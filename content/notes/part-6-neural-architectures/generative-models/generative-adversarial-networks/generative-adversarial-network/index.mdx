@@ -1,15 +1,15 @@
 ---
-title: Generative adversarial network
+title: Generative adversarial networks
 kind: concept
 summary: A GAN trains a generator $G$ that maps noise to samples against a discriminator $D$ that tells real from generated data, via the minimax game $\min_G \max_D V(D, G)$. For the optimal $D$ the objective equals $2\,\mathrm{JS}(p_{\text{data}}, p_g) - \log 4$, minimised when $p_g = p_{\text{data}}$.
 tags: [deep-learning, generative-models, adversarial-training, game-theory, divergences, worked-example]
-aliases: [GAN, generative adversarial net, adversarial training, minimax game, non-saturating GAN loss, mode collapse, optimal discriminator]
+aliases: [Generative adversarial network, GAN, generative adversarial net, adversarial training, minimax game, non-saturating GAN loss, mode collapse, optimal discriminator]
 requires: [f-divergences-and-jensen-shannon, backpropagation]
 partOf: [deep-generative-models]
-related: [kullback-leibler-divergence, frechet-inception-distance, inception-score, precision-and-recall-for-generative-models, logistic-regression]
-references: [goodfellow2014, radford2016, arjovsky2017, nowozin2016, salimans2016]
+related: [kullback-leibler-divergence, frechet-inception-distance, inception-score, precision-and-recall-for-generative-models, logistic-regression, wasserstein-gan, stabilising-generative-adversarial-network-training, conditional-generative-adversarial-network, adversarial-image-to-image-translation, stylegan]
+references: [goodfellow2014, radford2016, arjovsky2017, nowozin2016, salimans2016, mirza2014, karras2019stylegan, isola2017pix2pix, zhu2017cyclegan, mescheder2018]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-05
 ---
 
 import { OptimalDiscriminator } from './OptimalDiscriminator'
@@ -134,7 +134,27 @@ mass there costs it most.
   Jensen–Shannon case <Cite id="nowozin2016" />.
 - **WGAN** trains a critic with a Lipschitz constraint to estimate the Wasserstein-1 distance
   <Cite id="arjovsky2017" />; see <NoteLink to="wasserstein-gan">Wasserstein GAN</NoteLink>.
-- **Conditional GANs** feed a label or other condition to both networks.
+- **Conditional GANs** feed a label or other condition to both networks <Cite id="mirza2014" />.
+
+## The GAN family
+
+The notes of this chapter build on the game above, each changing one part of it.
+
+- <NoteLink to="wasserstein-gan">Wasserstein GAN</NoteLink> replaces the classifier by a Lipschitz critic, so the
+  generator minimises an estimate of the Wasserstein-1 distance, which shrinks smoothly even when the two distributions
+  do not overlap.
+- <NoteLink to="stabilising-generative-adversarial-network-training">Stabilising GAN training</NoteLink> treats the
+  game's gradient dynamics: why simultaneous and alternating steps circle the equilibrium, and how the R1 penalty,
+  spectral normalisation and separate learning rates make them converge <Cite id="mescheder2018" />.
+- <NoteLink to="conditional-generative-adversarial-network">Conditional GANs</NoteLink> give both networks a label or
+  other condition and match $p(\xvec \mid \yvec)$; the condition reaches the discriminator by concatenation, a
+  projection or an auxiliary classifier.
+- <NoteLink to="adversarial-image-to-image-translation">Image-to-image translation</NoteLink> conditions on a whole
+  image: pix2pix learns from paired images with a patch discriminator and an L1 loss <Cite id="isola2017pix2pix" />,
+  and CycleGAN learns from unpaired collections with a cycle-consistency loss <Cite id="zhu2017cyclegan" />.
+- <NoteLink to="stylegan">StyleGAN</NoteLink> redesigns the generator: a mapping network turns the noise into a style
+  vector that modulates every convolution layer, so coarse and fine attributes separate and can be mixed
+  <Cite id="karras2019stylegan" />.
 
 ## Pitfalls
 

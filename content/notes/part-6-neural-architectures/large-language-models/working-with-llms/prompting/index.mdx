@@ -3,13 +3,15 @@ title: Prompting
 kind: concept
 summary: 'Prompting specifies a task to a language model through its input text: an instruction, optional demonstrations and the query, laid out by a template. The generated text, or the most probable candidate answer, is the prediction. Wording, format and example order change results.'
 tags: [nlp, large-language-models, prompting, worked-example]
-aliases: [prompt, prompt engineering, prompt template, zero-shot prompting, few-shot prompting, system prompt, chat template, contextual calibration]
+aliases: [prompt, prompt engineering, prompt template, zero-shot prompting, few-shot prompting, system prompt, chat template, contextual calibration, structured prompt, prompt format]
 requires: [autoregressive-transformer-language-model]
-related: [instruction-tuning-and-alignment, decoding-strategies, language-model-evaluation, temperature-scaling]
-references: [brown2020, radford2019, liu2023, zhao2021, ouyang2022]
+related: [in-context-learning, prompt-injection-and-jailbreaks, instruction-tuning-and-alignment, constrained-decoding, function-calling-and-structured-outputs, chain-of-thought, decoding-strategies, language-model-evaluation, temperature-scaling, winners-curse]
+references: [brown2020, radford2019, liu2023, zhao2021, ouyang2022, wallace2024hierarchy, sclar2024]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-05
 ---
+
+import { TemplateSelection } from './TemplateSelection'
 
 <Definition>
 A prompt is the text that a <Gloss name="language-model">language model</Gloss> conditions on before it generates.
@@ -22,9 +24,9 @@ highest $p(y \mid c)$ <Cite id="liu2023" />.
 ## Intuition
 
 A pretrained language model assigns probabilities to continuations of any text. Many tasks can be phrased as
-continuations: a translation follows "French:", a summary follows "TL;<Gloss name="doubly-robust" />:", a label follows
-"Sentiment:". Prompting reuses one model for many tasks by changing the text in front of the query instead of the
-weights. <Gloss name="gpt-2" /> produced summaries of news articles when "TL;DR:" was appended, with no training for
+continuations: a translation follows "French:", a summary follows `TL;DR:`, a label follows "Sentiment:". Prompting
+reuses one model for many tasks by changing the text in front of the query instead of the weights.
+<Gloss name="gpt-2" /> produced summaries of news articles when `TL;DR:` was appended, with no training for
 summarisation <Cite id="radford2019" />.
 
 ## Kinds of prompt
@@ -52,9 +54,39 @@ Sentiment: {y}
 repeated for each demonstration, with the last $y$ left blank. A **verbaliser** maps each label to the word that stands
 for it, such as positive and negative.
 
+## System prompts and roles
+
 Chat models are trained on text in which each turn is wrapped in role markers (system, user, assistant) with special
 tokens. A prompt for such a model must use the same **chat template**, or the input is out of the training distribution.
-The system turn holds instructions that apply to the whole conversation.
+The **system prompt** is the first turn. It is written by the developer of an application, not by the user, and holds
+what applies to the whole conversation: the model's task and audience, rules it must follow, the tools it may call, and
+the format of its answers. User turns carry the requests; assistant turns carry the model's earlier replies, which it
+conditions on like any other text.
+
+Models are trained to give the roles different weight. Under an instruction hierarchy, system messages take precedence
+over user messages, and user messages over third-party text such as tool outputs; a lower-priority instruction that
+conflicts with a higher one is ignored <Cite id="wallace2024hierarchy" />. The precedence is learned, not enforced. A
+system prompt is not secret, because users can often get the model to repeat it, and it is not a security boundary,
+because instructions in other text can still override it (see
+<NoteLink to="prompt-injection-and-jailbreaks">prompt injection and jailbreaks</NoteLink>).
+
+## Structured prompts
+
+A prompt with several parts states where each part begins and ends. Delimiters such as Markdown headings or tag pairs
+(`<instructions>` … `</instructions>`, `<document>` … `</document>`) separate the instruction, reference material,
+examples and the question, so the model can refer to them by name and does not mistake a document's text for an
+instruction to follow. Common practice puts long reference material first and the question and instructions after it,
+close to where generation begins.
+
+The output format is specified as precisely as the downstream code needs it. A prompt can describe a
+<Gloss name="json" /> object, give an example of one, or supply a schema; <NoteLink to="constrained-decoding" />
+enforces a schema during decoding, and <NoteLink to="function-calling-and-structured-outputs" /> covers the case of tool
+arguments. Demonstrations follow the same format as the expected answer, because the model copies their format as well
+as their content.
+
+Formatting choices that carry no meaning still change results. Over plausible formats of the same few-shot prompt
+(separators, casing, spacing between fields), the accuracy of LLaMA-2-13B on one task varied by up to 76 points
+<Cite id="sclar2024" />. A result reported for one format is a sample from a spread of formats.
 
 ## Scoring rules
 
@@ -102,13 +134,32 @@ A two-label sentiment prompt gives $p_{\text{cf}} = (0.7, 0.3)$ for (positive, n
 $(0.6/0.7, 0.4/0.3) = (0.857, 1.333)$, which normalises to $(0.391, 0.609)$. The calibrated prediction is negative: the
 review received less positive probability than a text with no content does under the same prompt.
 
+## Choosing a template
+
+Templates, demonstrations and formats are chosen by scoring candidates on labelled development examples and keeping the
+best. The score of the chosen template is the largest of several noisy numbers, so it overstates that template's
+accuracy, as for any <NoteLink to="winners-curse">winner selected on noisy scores</NoteLink>. An accuracy measured on
+$n$ examples with true accuracy $p$ has standard deviation $\sqrt{p(1 - p)/n}$. With $p = 0.7$ and $n = 50$ that is
+$\sqrt{0.21/50} = 0.065$. The largest of 10 independent standard normal draws is about 1.54 above their mean on average,
+so if 10 templates were equally good, the best development score would exceed their accuracy by about
+$1.54 \times 0.065 = 0.10$.
+
+<TemplateSelection />
+
+The figure spreads the true accuracies of 10 templates evenly from 0.65 to 0.75 and scores each on 50 examples. Over 400
+draws, the chosen template's development score averages 0.809 while its true accuracy averages 0.718, an overstatement
+of 0.091. The truly best template, at 0.75, is chosen in only a fifth of the draws. With 200 examples the overstatement
+falls to 0.034. The cure is to report the chosen template's accuracy on test examples that played no part in the choice.
+
 ## Pitfalls
 
 - **Prompts are hyperparameters.** Selecting a template on the test set overstates accuracy. Choose it on held-out data,
   and report the template with the result; see <NoteLink to="language-model-evaluation">language model
   evaluation</NoteLink>.
 - **Untrusted text in the prompt.** A prompt that includes a user's document or a web page gives that text the same
-  standing as the instruction. Instructions embedded in the included text can override the intended task (prompt
-  injection).
+  standing as the instruction. Instructions embedded in the included text can override the intended task; see
+  <NoteLink to="prompt-injection-and-jailbreaks" />.
+- **One format, one number.** Accuracy can move by tens of points between formats that mean the same
+  <Cite id="sclar2024" />. Report results over several formats, or state the one used.
 - **Context length.** Demonstrations and retrieved text consume the model's fixed context window and increase cost
   linearly in their length.

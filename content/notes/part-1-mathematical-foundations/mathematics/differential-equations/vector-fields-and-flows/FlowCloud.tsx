@@ -1,20 +1,21 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
+import { cartesian, lines, points, vectorField } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  choice,
-  Curve,
-  Figure,
-  formatNumber,
-  Handle,
-  Plot,
-  Points,
-  Readout,
-  Segments,
-  slider,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
-import { normal as drawNormal, stream } from 'aifn-compute/foundation/random'
-import { directionField, rk4Step } from '../_shared/ode'
+  DraggablePoints,
+  FigureFrame,
+  inBox,
+  NumberField,
+  ResponsiveChart,
+  Select,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { Generator } from 'omai-engine/random'
+import { item } from 'omai-engine/tensor'
+import { polygonArea } from 'omai-engine/numerics/geometry'
+import { directionField, integrate } from '../_shared/ode'
 
 type Field = 'rotation' | 'saddle' | 'sink' | 'pendulum' | 'damped'
 const FIELDS: Record<Field, { label: string; f: (x: number, y: number) => [number, number]; div: number }> = {
@@ -52,132 +53,130 @@ function patch([cx, cy]: [number, number]) {
 }
 
 const CLOUD: [number, number][] = (() => {
-  const rs = stream(7)
-  const normal = () => drawNormal(rs)
+  const rs = new Generator(7)
+  const normal = () => item(rs.normal([]))
   return Array.from({ length: 250 }, () => [1.1 * normal(), 1.1 * normal()] as [number, number])
 })()
 
+/**
+ * Carry every point along the flow for time t with RK4 steps of H (omai-engine's solver on all points at once). Returns
+ * the positions after each step: trajectory[k][i] is point i after k steps.
+ */
 function flow(f: (x: number, y: number) => [number, number], pts: [number, number][], t: number) {
   const steps = Math.round(t / H)
-  const g = (_t: number, p: number[]) => f(p[0], p[1])
-  return pts.map((p) => {
-    let q: number[] = p
-    for (let k = 0; k < steps; k++) q = rk4Step(g, 0, q, H)
-    return q as [number, number]
-  })
-}
-
-/** Shoelace formula for the area of a closed polygon. */
-function area(poly: [number, number][]) {
-  let a = 0
-  for (let i = 0; i < poly.length; i++) {
-    const [x0, y0] = poly[i]
-    const [x1, y1] = poly[(i + 1) % poly.length]
-    a += x0 * y1 - x1 * y0
-  }
-  return Math.abs(a) / 2
+  const g = (_t: number, z: number[]) => z.flatMap((_, i) => (i % 2 === 0 ? f(z[i], z[i + 1]) : []))
+  const { xs } = integrate(g, pts.flat(), 0, steps * H, steps, Infinity)
+  return xs.map((z) => pts.map((_, i): [number, number] => [z[2 * i], z[2 * i + 1]]))
 }
 
 export function FlowCloud() {
-  const state = useFigureState({
-    field: choice<Field>(
-      (Object.keys(FIELDS) as Field[]).map((k) => ({ value: k, label: FIELDS[k].label })),
-      'pendulum',
-      { label: 'vector field' },
-    ),
-    time: slider(0, 6, 2, { step: 0.1, label: 'time t' }),
-  })
+  const tk = useTokens()
+  const { values, set } = useParams({ field: 'pendulum' as Field, time: 2 })
   const [centre, setCentre] = useState<[number, number]>([1, 0.5])
-  const { f, div } = FIELDS[state.field]
+  const { f, div } = FIELDS[values.field]
 
   const arrows = useMemo(() => directionField(f, RANGE, RANGE, 13, 13), [f])
   const moved = useMemo(() => {
     const p = patch(centre)
-    const boundary = flow(f, p.boundary, state.time)
-    const path: [number, number][] = [centre]
-    const g = (_t: number, q: number[]) => f(q[0], q[1])
-    let q: number[] = centre
-    for (let k = 0; k < Math.round(state.time / H); k++) {
-      q = rk4Step(g, 0, q, H)
-      if (k % 5 === 4) path.push(q as [number, number])
-    }
+    // One solve for the patch, the cloud and the dragged centre, split afterwards.
+    const all = flow(f, [...p.boundary, ...p.inside, ...CLOUD, centre], values.time)
+    const last = all[all.length - 1]
+    const nb = p.boundary.length
+    const ni = p.inside.length
+    const boundary = last.slice(0, nb)
+    const path: [number, number][] = all.filter((_, k) => k % 5 === 0).map((z) => z[z.length - 1])
     return {
       boundary,
-      inside: flow(f, p.inside, state.time),
-      cloud: flow(f, CLOUD, state.time),
+      inside: last.slice(nb, nb + ni),
+      cloud: last.slice(nb + ni, nb + ni + CLOUD.length),
       path,
-      area: area(boundary),
+      area: Math.abs(item(polygonArea(boundary))),
     }
-  }, [f, centre, state.time])
+  }, [f, centre, values.time])
 
-  const series = useMemo(
-    () =>
-      [
-        { name: 'cloud', x: moved.cloud.map((p) => p[0]), y: moved.cloud.map((p) => p[1]), muted: true },
-        {
-          name: 'patch boundary',
-          x: [...moved.boundary, moved.boundary[0]].map((p) => p[0]),
-          y: [...moved.boundary, moved.boundary[0]].map((p) => p[1]),
-          slot: 0,
-        },
-        {
-          name: 'patch points',
-          x: moved.inside.map((p) => p[0]),
-          y: moved.inside.map((p) => p[1]),
-          slot: 0,
-        },
-        {
-          name: 'path of the centre',
-          x: moved.path.map((p) => p[0]),
-          y: moved.path.map((p) => p[1]),
-          slot: 1,
-        },
-        { name: 'start', x: [centre[0]], y: [centre[1]], emphasis: true },
-      ] as const,
-    [moved, centre],
+  const build = useCallback(
+    (fig: Figure) => {
+      const ring = [...moved.boundary, moved.boundary[0]]
+      return cartesian(
+        [
+          points([
+            { name: 'cloud', x: moved.cloud.map((p) => p[0]), y: moved.cloud.map((p) => p[1]), colour: tk.muted },
+          ]),
+          lines([{ name: 'patch boundary', x: ring.map((p) => p[0]), y: ring.map((p) => p[1]), colour: tk.tab0 }]),
+          points([
+            {
+              name: 'patch points',
+              x: moved.inside.map((p) => p[0]),
+              y: moved.inside.map((p) => p[1]),
+              colour: tk.tab0,
+            },
+          ]),
+          lines([
+            {
+              name: 'path of the centre',
+              x: moved.path.map((p) => p[0]),
+              y: moved.path.map((p) => p[1]),
+              colour: tk.tab1,
+            },
+          ]),
+          points([{ name: 'start', x: [centre[0]], y: [centre[1]], colour: tk.fg }]),
+          vectorField(arrows, { colour: tk.muted, head: 5, width: 1 }),
+        ],
+        { figure: fig, x: { label: 'x₁', limits: RANGE }, y: { label: 'x₂', limits: RANGE }, aspect: 'equal' },
+      )
+    },
+    [moved, centre, arrows, tk],
   )
-  const handles = useMemo<Handle[]>(
-    () => [
-      {
-        kind: 'point',
-        at: centre,
-        label: 'patch',
-        onDrag: ([x, y]) => setCentre([Math.max(-3, Math.min(3, x)), Math.max(-3, Math.min(3, y))]),
-      },
-    ],
-    [centre],
-  )
-  const predicted = SIDE * SIDE * Math.exp(div * state.time)
+  const predicted = SIDE * SIDE * Math.exp(div * values.time)
 
-  const xAxis = useAxis({ label: 'x₁', range: RANGE })
-  const yAxis = useAxis({ label: 'x₂', range: RANGE, equal: xAxis })
   return (
-    <Figure
+    <FigureFrame
       title="A flow moves every point at once"
-      state={state}
-      caption="A square patch of points and a Gaussian cloud (grey) are carried by the flow φₜ of the chosen vector field. Step the time to watch the patch stretch, shear and turn. Drag the black point to move where the patch starts. The patch area always equals its starting area times exp(t · div f): it is preserved where the divergence is 0 and shrinks where it is negative."
-
-      readouts={
+      width="fill"
+      height="auto"
+      controls={
         <>
-          <Readout label="div f" value={formatNumber(div)} />
-          <Readout label="patch area" value={formatNumber(moved.area)} />
-          <Readout label="0.64 · exp(t · div f)" value={formatNumber(predicted)} />
+          <Select
+            label="vector field"
+            value={values.field}
+            options={(Object.keys(FIELDS) as Field[]).map((k) => ({ value: k, label: FIELDS[k].label }))}
+            onChange={(v) => set({ field: v })}
+          />
+          <NumberField
+            label="time t"
+            value={values.time}
+            onChange={(v) => set({ time: v })}
+            min={0}
+            max={6}
+            step={0.1}
+          />
         </>
       }
+      readouts={[
+        { label: 'div f', value: formatNumber(div) },
+        { label: 'patch area', value: formatNumber(moved.area) },
+        { label: '0.64 · exp(t · div f)', value: formatNumber(predicted) },
+      ]}
+      caption="A square patch of points and a Gaussian cloud (grey) are carried by the flow φₜ of the chosen vector field. Step the time to watch the patch stretch, shear and turn. Drag the black point to move where the patch starts. The patch area always equals its starting area times exp(t · div f): it is preserved where the divergence is 0 and shrinks where it is negative."
     >
       <div className="mx-auto w-full max-w-lg">
-        <Plot x={xAxis} y={yAxis}>
-          <Points {...series[0]} />
-          <Curve {...series[1]} />
-          <Points {...series[2]} />
-          <Curve {...series[3]} />
-          <Points {...series[4]} />
-          <Segments segments={arrows} />
-          {(handles ?? []).map((h, i) => (
-            <Handle key={i} {...h} />
-          ))}
-        </Plot>
+        <ResponsiveChart
+          square
+          build={build}
+          overlay={
+            <DraggablePoints
+              points={[centre]}
+              onChange={(next) => {
+                const p = next[0]
+                if (p !== undefined) setCentre([p[0], p[1]])
+              }}
+              constrain={inBox([-3, 3], [-3, 3])}
+              colour="var(--wb-fg, #0a0a0a)"
+              labels={['patch']}
+            />
+          }
+        />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

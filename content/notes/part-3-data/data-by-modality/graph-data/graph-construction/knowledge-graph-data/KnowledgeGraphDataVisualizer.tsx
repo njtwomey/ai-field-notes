@@ -1,37 +1,33 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+
+type Mode = 'inverse_leakage' | 'negative_sampling' | 'filtered_mrr'
+
+const MODES: { value: Mode; label: string }[] = [
+  {
+    value: 'inverse_leakage',
+    label: 'Inverse Leakage: FB15k vs FB15k-237 Benchmark Inflation (Dettmers 2018)',
+  },
+  {
+    value: 'negative_sampling',
+    label: 'Negative Sampling: Bernoulli Head/Tail Corruption vs 1-to-N Collisions',
+  },
+  {
+    value: 'filtered_mrr',
+    label: 'Open-World Evaluation: Raw vs Filtered MRR on Multi-Relational Triples',
+  },
+]
 
 export function KnowledgeGraphDataVisualizer() {
-  const state = useFigureState({
-    kgMode: choice<'inverse_leakage' | 'negative_sampling' | 'filtered_mrr'>(
-      [
-        {
-          value: 'inverse_leakage',
-          label: 'Inverse Leakage: FB15k vs FB15k-237 Benchmark Inflation (Dettmers 2018)',
-        },
-        {
-          value: 'negative_sampling',
-          label: 'Negative Sampling: Bernoulli Head/Tail Corruption vs 1-to-N Collisions',
-        },
-        {
-          value: 'filtered_mrr',
-          label: 'Open-World Evaluation: Raw vs Filtered MRR on Multi-Relational Triples',
-        },
-      ],
-      'inverse_leakage',
-      { label: 'knowledge graph challenge' },
-    ),
-    param1: slider(0, 80, 20, {
-      step: 5,
-      label: 'inverse leakage rate rho (%) / tails-per-head ratio / candidate rank',
-    }),
-    param2: slider(1, 10, 4, {
-      step: 1,
-      label: 'negative sample count / corruption weight / relation degree',
-    }),
+  const { values, set } = useParams({
+    kgMode: 'inverse_leakage' as Mode,
+    param1: 20,
+    param2: 4,
   })
 
-  const { kgMode, param1, param2 } = state
+  const { kgMode, param1, param2 } = values
 
   const results = useMemo(() => {
     if (kgMode === 'inverse_leakage') {
@@ -125,53 +121,91 @@ export function KnowledgeGraphDataVisualizer() {
     }
   }, [kgMode, param1, param2])
 
-  const axisX = useAxis({ label: results.axisXLabel, range: results.xRange })
-  const axisY = useAxis({ label: results.axisYLabel, range: results.yRange })
+  const t = useTokens()
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name:
+                kgMode === 'inverse_leakage'
+                  ? 'Hits@10 Accuracy Baseline (%)'
+                  : kgMode === 'negative_sampling'
+                    ? 'Uniform 50/50 Corruption Baseline (%)'
+                    : 'Unfiltered Raw MRR Evaluation Curve',
+              x: results.x,
+              y: results.baseline,
+              colour: t.tab2,
+              width: 1.8,
+              dash: 'dashed',
+            },
+            {
+              name:
+                kgMode === 'inverse_leakage'
+                  ? 'Mean Reciprocal Rank MRR (%)'
+                  : kgMode === 'negative_sampling'
+                    ? 'Bernoulli Head Corruption Probability (%)'
+                    : 'Standard Filtered MRR Evaluation Curve',
+              x: results.x,
+              y: results.y,
+              colour: t.tab0,
+              width: 2.5,
+            },
+          ]),
+          points([{ name: 'Benchmark Data Points', x: results.x, y: results.y, colour: t.tab0, size: 7 }]),
+        ],
+        {
+          figure: fig,
+          title: 'Knowledge Graph Benchmark Integrity and Ranking Curve',
+          x: { label: results.axisXLabel, limits: results.xRange },
+          y: { label: results.axisYLabel, limits: results.yRange },
+        },
+      ),
+    [results, kgMode, t],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Knowledge Graph Data: Inverse Relation Leakage, Negative Sampling, and Open-World MRR"
-      state={state}
-      hoverReadout={false}
-      readouts={
+      controls={
         <>
-          <Readout label="Evaluation Perspective" value={results.stat1} />
-          <Readout label="Primary Link Metric" value={results.stat2} />
-          <Readout label="Secondary Diagnostic" value={results.stat3} />
-          <Readout label="Benchmarking Insight" value={results.warning} />
+          <Select
+            label="knowledge graph challenge"
+            value={kgMode}
+            options={MODES}
+            onChange={(v) => set({ kgMode: v })}
+          />
+          <NumberField
+            label="inverse leakage rate rho (%) / tails-per-head ratio / candidate rank"
+            value={param1}
+            onChange={(v) => set({ param1: v })}
+            min={0}
+            max={80}
+            step={5}
+            integer
+          />
+          <NumberField
+            label="negative sample count / corruption weight / relation degree"
+            value={param2}
+            onChange={(v) => set({ param2: v })}
+            min={1}
+            max={10}
+            step={1}
+            integer
+          />
         </>
       }
+      readouts={[
+        { label: 'Evaluation Perspective', value: results.stat1 },
+        { label: 'Primary Link Metric', value: results.stat2 },
+        { label: 'Secondary Diagnostic', value: results.stat3 },
+        { label: 'Benchmarking Insight', value: results.warning },
+      ]}
     >
-      <Plot x={axisX} y={axisY} title="Knowledge Graph Benchmark Integrity and Ranking Curve">
-        <Curve
-          name={
-            kgMode === 'inverse_leakage'
-              ? 'Hits@10 Accuracy Baseline (%)'
-              : kgMode === 'negative_sampling'
-                ? 'Uniform 50/50 Corruption Baseline (%)'
-                : 'Unfiltered Raw MRR Evaluation Curve'
-          }
-          x={results.x}
-          y={results.baseline}
-          slot={2}
-          dashed
-          width={1.8}
-        />
-        <Curve
-          name={
-            kgMode === 'inverse_leakage'
-              ? 'Mean Reciprocal Rank MRR (%)'
-              : kgMode === 'negative_sampling'
-                ? 'Bernoulli Head Corruption Probability (%)'
-                : 'Standard Filtered MRR Evaluation Curve'
-          }
-          x={results.x}
-          y={results.y}
-          slot={0}
-          width={2.5}
-        />
-        <Points name="Benchmark Data Points" x={results.x} y={results.y} slot={0} size={7} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

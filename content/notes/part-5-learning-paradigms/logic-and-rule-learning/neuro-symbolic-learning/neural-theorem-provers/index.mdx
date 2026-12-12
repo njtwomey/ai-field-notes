@@ -1,28 +1,178 @@
 ---
 title: 'Neural theorem provers'
 kind: technique
-summary: 'A neural theorem prover runs backward chaining with symbols as embeddings, where two symbols unify with a score from a kernel on their distance instead of only when equal. Proof scores are differentiable, so embeddings and rules are learnt from facts.'
-tags: [logic, neuro-symbolic, deep-learning]
-aliases: ['NTP', 'soft unification', 'end-to-end differentiable proving']
+summary: 'A neural theorem prover runs backward chaining with symbols as embeddings, where two symbols unify with a score from a kernel on their distance instead of only when equal. Proof scores are differentiable, so embeddings and rules are learned from facts.'
+tags: [logic, neuro-symbolic, deep-learning, knowledge-graphs, worked-example]
+aliases: ['NTP', 'soft unification', 'end-to-end differentiable proving', 'Neural Theorem Prover']
 requires: [unification-and-resolution, neuro-symbolic-learning]
-related: [knowledge-graph-embeddings]
-references: []
-status: stub
-updated: 2026-10-17
+related:
+  [
+    knowledge-graph-embeddings,
+    bilinear-and-tensor-factorisation-knowledge-graph-models,
+    knowledge-graph-rule-mining,
+    horn-clauses-and-logic-programs,
+    differentiable-inductive-logic-programming,
+    deepproblog,
+    logic-tensor-networks,
+  ]
+references: [rocktaschel2017ntp, minervini2020gntp, minervini2020ctp, trouillon2016complex, evans2018dilp]
+status: draft
+updated: 2026-12-05
 ---
 
+import { SoftUnification } from './SoftUnification'
+
 <Definition>
-To be written.
+A <Gloss name="ntp" /> is a differentiable version of backward chaining <Cite id="rocktaschel2017ntp" />. Every
+predicate and constant is a vector. Two symbols unify with a score in $(0, 1]$ given by a kernel on the distance between
+their vectors, rather than succeeding only when they are equal. The score of a proof is the minimum of the unification
+scores along it, and the score of a goal is the maximum over its proofs up to a fixed depth.
+<NoteLink to="gradient-descent">Gradient descent</NoteLink> on these scores trains the symbol vectors and the predicate
+vectors of rule templates, and a trained template is read as a rule by replacing each of its vectors with the nearest
+predicate.
 </Definition>
 
 ## Problem
 
+A Prolog-style prover answers a goal by <NoteLink to="unification-and-resolution">unification and resolution</NoteLink>.
+From the facts $\text{fatherOf}(\text{abe}, \text{homer})$ and $\text{parentOf}(\text{homer}, \text{bart})$ and the
+rule $\text{grandfatherOf}(X, Y) \leftarrow \text{fatherOf}(X, Z), \text{parentOf}(Z, Y)$, it proves
+$\text{grandfatherOf}(\text{abe}, \text{bart})$. It fails on $\text{grandpaOf}(\text{abe}, \text{bart})$, because
+unification compares symbols for identity and $\text{grandpaOf} \neq \text{grandfatherOf}$. It also cannot invent
+the rule when the rule is missing.
+
+<NoteLink to="knowledge-graph-embeddings">Knowledge-graph embeddings</NoteLink> such as
+<NoteLink to="bilinear-and-tensor-factorisation-knowledge-graph-models">ComplEx</NoteLink>
+<Cite id="trouillon2016complex" /> have the opposite profile. They score a triple from learned vectors, so similar
+relations and entities share evidence. A triple's score comes from one function of three vectors, with no chain of facts
+behind it and no rule to read off. Neural theorem provers keep the proof structure of backward chaining and replace the
+identity test with a similarity, so they reason over several facts, use similar symbols and learn rules.
+
 ## Mechanism
+
+### Soft unification
+
+Let $\thetavec_s \in \reals^k$ be the embedding of symbol $s$. Two non-variable symbols $s$ and $t$ unify with score
+
+$$
+\kappa(s, t) = \exp\paren{-\frac{\norm{\thetavec_s - \thetavec_t}^2}{2 \mu^2}},
+$$
+
+a <Gloss name="rbf-kernel">radial basis function kernel</Gloss> with width $\mu > 0$. The score is 1 when the embeddings
+coincide and decays with their distance. Rocktäschel and Riedel set $\mu = 1/\sqrt{2}$. A variable unifies with any term
+and records a binding, as in symbolic unification. Unifying two atoms unifies their predicates and their arguments
+position by position, and the score of the pair is the minimum of the symbol scores.
+
+### Proof scores
+
+A **proof state** is a substitution and a success score $\rho \in [0, 1]$. Three recursive modules build the proof
+network <Cite id="rocktaschel2017ntp" />.
+
+- The OR module takes a goal and, for every fact and every rule, unifies the goal with the fact or the rule's head. Each
+  unification yields a new state whose score is the minimum of the old score and the unification score.
+- The AND module proves the atoms of a rule body in order, applying the substitutions bound so far and calling the OR
+  module on each atom.
+- A depth limit $d$ bounds how many rule applications may nest.
+
+The score of a ground goal $G$ is the best of its proofs:
+
+$$
+\text{score}(G) = \max_{\pi \in \Pi_d(G)} \; \min_{(s, t) \in U(\pi)} \kappa(s, t),
+$$
+
+where $\Pi_d(G)$ is the set of proofs of $G$ of depth at most $d$ and $U(\pi)$ is the set of symbol pairs unified along
+proof $\pi$. Symbolic unification fails or succeeds; soft unification never fails outright, so every fact and every rule
+contributes a candidate proof.
+
+### Rule templates and training
+
+A **rule template** such as $\#1(X, Y) \leftarrow \#2(X, Z), \#3(Z, Y)$ fixes the shape of a rule and leaves its
+predicates as free vectors $\thetavec_{\#1}$, $\thetavec_{\#2}$ and $\thetavec_{\#3}$. Training moves these vectors
+along with all symbol embeddings. Afterwards each template vector is decoded to the nearest predicate embedding. The
+minimum of the kernel scores between template vectors and their decoded predicates bounds the proof score any proof
+through the decoded rule can reach, so it serves as the rule's confidence.
+
+The training data are the known facts as positives and **corrupted** atoms, made by replacing one or both constants of a
+fact, as negatives. The loss is the cross-entropy of the proof scores with these labels. A known fact would prove itself
+with score 1 by unifying with its own entry, so its own unification is masked to 0 while it is a training goal. The
+prover must then explain the fact from other facts and rules, which is what trains the rule templates.
 
 ## Worked example
 
+The figure's knowledge base has the facts $\text{fatherOf}(\text{abe}, \text{homer})$,
+$\text{parentOf}(\text{homer}, \text{bart})$ and $\text{grandpaOf}(\text{clancy}, \text{lisa})$ and one template
+$\#1(X, Y) \leftarrow \#2(X, Z), \#3(Z, Y)$. Embeddings are 2-dimensional and $\mu = 1$. The predicates sit at
+$\thetavec_{\text{grandpaOf}} = (-1.5, 0)$, $\thetavec_{\text{fatherOf}} = (1.5, 0)$ and
+$\thetavec_{\text{parentOf}} = (0, 1.5)$. The templates sit at $\thetavec_{\#1} = (-1, 0.5)$,
+$\thetavec_{\#2} = (1.5, -1)$ and $\thetavec_{\#3} = (0.3, 1.4)$. The constants are far apart, so each constant
+unifies with itself with score 1 and with any other with a score near 0. The goal is
+$\text{grandpaOf}(\text{abe}, \text{bart})$.
+
+1. Head. Unifying the goal with $\#1(X, Y)$ binds $X$ to abe and $Y$ to bart. The squared distance from
+   $\thetavec_{\text{grandpaOf}}$ to $\thetavec_{\#1}$ is $0.5$, so the score is $e^{-0.25} = 0.779$.
+2. First body atom. The goal $\#2(\text{abe}, Z)$ unifies with $\text{fatherOf}(\text{abe}, \text{homer})$ and binds
+   $Z$ to homer. The squared distance is $1$, so the score is $e^{-0.5} = 0.607$. Unifying with the other two facts
+   would match abe with homer or clancy and scores near 0.
+3. Second body atom. The goal $\#3(\text{homer}, \text{bart})$ unifies with
+   $\text{parentOf}(\text{homer}, \text{bart})$ at squared distance $0.1$, score $e^{-0.05} = 0.951$.
+4. Proof score. The minimum of the three is $0.607$. Unifying the goal directly with a fact matches abe or bart with a
+   different constant and scores near 0, so the goal scores $0.607$.
+5. Gradient. The minimum passes its gradient only to its smallest argument. With
+   $\partial \kappa / \partial \thetavec_{\#2} = \kappa \, (\thetavec_{\text{fatherOf}} - \thetavec_{\#2}) / \mu^2$, the
+   gradient of the score is $(0, 0.607)$ for $\thetavec_{\#2}$ and zero for $\thetavec_{\#1}$ and $\thetavec_{\#3}$.
+6. One step. Gradient ascent on the log score with rate $0.5$ moves $\thetavec_{\#2}$ by $0.5 \times (0, 1)$ to
+   $(1.5, -0.5)$. Its unification rises to $e^{-0.125} = 0.882$, and the proof score becomes $0.779$, now limited by
+   the head.
+7. Next step. The gradient now reaches only $\thetavec_{\#1}$, which moves to $(-1.25, 0.25)$ with score $0.939$. The
+   proof score becomes $0.882$, limited by $\#2$ again.
+
+The templates decode to $\text{grandpaOf}(X, Y) \leftarrow \text{fatherOf}(X, Z), \text{parentOf}(Z, Y)$ with
+confidence $0.607$ at the start. In full training the fixed predicates would move too, and negatives would stop all
+symbols from collapsing to one point.
+
+<SoftUnification />
+
 ## Cost
+
+Soft unification never fails, so the prover cannot prune. The OR module unifies a goal with every fact and every rule
+head. For a template with two body atoms at depth 1 and $n$ facts, the first body atom yields $n$ states and the second
+unifies each of them with all $n$ facts, so one goal costs about $n^2$ unifications per template. Deeper proofs multiply
+the count again, and the whole proof network is built for every training goal <Cite id="rocktaschel2017ntp" />.
+
+Rocktäschel and Riedel unify a batch of goals with all rule heads of one structure at once on a <Gloss name="gpu" />,
+and keep only the $K$ best substitutions after the first body atom, which makes the gradient approximate. Greedy NTPs
+retrieve only the facts and rules most likely to prove a sub-goal by
+<NoteLink to="nearest-neighbour-search">nearest-neighbour search</NoteLink> on the embeddings
+<Cite id="minervini2020gntp" />. Conditional Theorem Provers generate the rules to try from the goal with a learned
+selection module, instead of trying every rule <Cite id="minervini2020ctp" />.
 
 ## Trade-offs
 
+Against <NoteLink to="knowledge-graph-embeddings">knowledge-graph embeddings</NoteLink>, a prover returns its best
+proof as an explanation, chains several facts, and induces readable rules. Rocktäschel and Riedel report that it beats
+ComplEx on three of four benchmark knowledge bases <Cite id="rocktaschel2017ntp" />. The price is the exhaustive proof
+search of the Cost section, which limits the original method to small knowledge bases.
+
+Against <NoteLink to="differentiable-inductive-logic-programming">differentiable ILP</NoteLink>, both learn rules from
+templates. Differentiable ILP keeps predicates symbolic and learns a weight per enumerated clause, so its rules are
+exact programs <Cite id="evans2018dilp" />. A neural theorem prover learns where the predicates sit, so it also
+generalises across similar symbols, and its decoded rules are approximations of the learned vectors. Against
+<NoteLink to="deepproblog">DeepProbLog</NoteLink>, a proof score is a similarity, not a probability, and the maximum
+over proofs ignores how many proofs support a goal.
+
 ## Pitfalls
+
+- Sparse gradients. The minimum and the maximum send the gradient down one unification of one proof. Random
+  initial embeddings make the best proof noisy, and learning is slow. Rocktäschel and Riedel speed up learning by
+  training a ComplEx link predictor jointly on the same embeddings, whose loss reaches every symbol of every training
+  triple.
+- Self-proof. Without masking, a training fact unifies with itself, the loss is zero and the rule templates learn
+  nothing.
+- Collapse. Positives alone are maximised by putting every symbol at the same point. Corrupted negatives are required,
+  and a corrupted atom can be a true fact that is missing from the knowledge base.
+- Kernel width. A small $\mu$ makes unification nearly symbolic and the gradient vanishes for symbols that start far
+  apart. A large $\mu$ lets unrelated symbols unify and creates spurious proofs. The figure's $\mu$ field shows both.
+- Similar constants. Two constants with nearby embeddings let a fact about one prove a goal about the other, which is
+  wrong when the constants denote different individuals.
+- Decoding loses information. A template vector between two predicates decodes to the nearer one, and the decoded
+  rule's confidence is only an upper bound on what proofs through it can score.

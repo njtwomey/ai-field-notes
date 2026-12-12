@@ -1,46 +1,57 @@
-import * as Channels from 'aifn-methods/information/channels'
-import { binaryEntropy } from 'aifn-compute/numerics/special'
-import { toFlat } from 'aifn-compute/foundation/tensor'
-import { trace } from 'aifn-compute/foundation/trace'
-import { useMemo } from 'react'
-import { Figure } from 'aifn-render/layout'
-import { choice, row, slider, useFigureState } from 'aifn-render/state'
-import { Bars, Curve, Plot, Plots, Points, Readout, useAxis } from 'aifn-render/viz'
-import { formatValue } from '@lab/views'
+/**
+ * Specimens of omai-engine's channel computations: the capacity of a discrete memoryless channel by the traced
+ * Blahut–Arimoto algorithm (its two bounds per iteration and the capacity-achieving input), and the rate–distortion
+ * curve of a binary source under Hamming distortion, one Blahut run per slope.
+ */
+import {
+  binaryEntropy,
+  binaryErasureChannel,
+  binarySymmetricChannel,
+  blahutArimotoAlgorithm,
+  channelMutualInformation,
+  rateDistortionCurve,
+  zChannel,
+} from 'omai-engine/information'
+import { item } from 'omai-engine/tensor'
+import { iterate } from 'omai-engine/trace'
+import { slot, useHeldRange } from '@lab/kit/plot/data'
+import { formatValue } from '@lab/views/format'
+import { bars, cartesian, lines, points } from 'omai-render/charts'
+import { type Figure, unionRange } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { useCallback, useMemo } from 'react'
 
-const h2 = (p: number) => binaryEntropy(p, 2)
+/** The binary entropy in bits. */
+const h2 = (p: number) => item(binaryEntropy(p, { base: 2 }))
 
 // ── Blahut–Arimoto capacity ──────────────────────────────────────────────────────────────────────────────────────────
 
 type ChannelName = 'binary symmetric' | 'binary erasure' | 'Z channel' | 'noisy typewriter (5)' | 'asymmetric 3 × 3'
+const CHANNELS: { value: ChannelName; label: string }[] = (
+  ['binary symmetric', 'binary erasure', 'Z channel', 'noisy typewriter (5)', 'asymmetric 3 × 3'] as const
+).map((value) => ({ value, label: value }))
 
+/** The transition matrix W[x][y] = P(y | x) of a channel, and its capacity in bits where a closed form exists. */
 function channelOf(name: ChannelName, e: number): { W: number[][]; exact?: number } {
+  const named = (c: { transition: unknown; capacity: number }, W: number[][]) => ({ W, exact: c.capacity })
   switch (name) {
     case 'binary symmetric':
-      return {
-        W: [
-          [1 - e, e],
-          [e, 1 - e],
-        ],
-        exact: 1 - h2(e),
-      }
+      return named(binarySymmetricChannel(e, { base: 2 }), [
+        [1 - e, e],
+        [e, 1 - e],
+      ])
     case 'binary erasure':
-      return {
-        W: [
-          [1 - e, e, 0],
-          [0, e, 1 - e],
-        ],
-        exact: 1 - e,
-      }
+      // Outputs 0, 1 and the erasure, in omai's order.
+      return named(binaryErasureChannel(e, { base: 2 }), [
+        [1 - e, 0, e],
+        [0, 1 - e, e],
+      ])
     case 'Z channel':
-      // Capacity log₂(1 + (1 − e) e^{e/(1−e)}) for a 1 → 0 flip with probability e.
-      return {
-        W: [
-          [1, 0],
-          [e, 1 - e],
-        ],
-        exact: e < 1 ? Math.log2(1 + (1 - e) * e ** (e / (1 - e))) : 0,
-      }
+      // A 1 turns into a 0 with probability e: capacity log₂(1 + (1 − e) e^{e/(1−e)}).
+      return named(zChannel(e, { base: 2 }), [
+        [1, 0],
+        [e, 1 - e],
+      ])
     case 'noisy typewriter (5)':
       return {
         W: Array.from({ length: 5 }, (_, i) =>
@@ -58,123 +69,147 @@ function channelOf(name: ChannelName, e: number): { W: number[][]; exact?: numbe
   }
 }
 
+const MAX_STEPS = 200
+const TOL = 1e-12
+
 export function CapacitySpecimen() {
-  const state = useFigureState({
-    channel: row('channel', {
-      name: choice(
-        [
-          'binary symmetric',
-          'binary erasure',
-          'Z channel',
-          'noisy typewriter (5)',
-          'asymmetric 3 × 3',
-        ] as ChannelName[],
-        'Z channel',
-        { label: 'channel' },
-      ),
-      e: slider(0, 0.99, 0.3, { label: 'noise e' }),
-    }),
-  })
-  const name = state.channel.name as ChannelName
-  const { e } = state.channel
+  const t = useTokens()
+  const { values: v, set } = useParams({ name: 'Z channel' as ChannelName, e: 0.3 })
+  const { name, e } = v
   const { W, exact } = useMemo(() => channelOf(name, e), [name, e])
-  const run = useMemo(
-    () =>
-      trace(Channels.blahutArimotoCapacity(W, { tolerance: 1e-12 }), {}, 200, {
-        record: {
-          lower: (s) => s.lower / Math.LN2,
-          upper: (s) => s.upper / Math.LN2,
-          information: (s) => s.information / Math.LN2,
+  const run = useMemo(() => {
+    const x: number[] = []
+    const upper: number[] = []
+    const lower: number[] = []
+    const information: number[] = []
+    let input: number[] = []
+    let status = ''
+    for (const s of iterate(blahutArimotoAlgorithm(W, { tol: TOL }), { maxSteps: MAX_STEPS, seed: 0 })) {
+      x.push(s.t)
+      upper.push(s.state.upper / Math.LN2)
+      lower.push(s.state.lower / Math.LN2)
+      input = Array.from(s.state.input)
+      information.push(item(channelMutualInformation(input, W, { base: 2 })))
+      if (s.status !== undefined) status = s.status
+    }
+    return { x, upper, lower, information, input, status }
+  }, [W])
+  const last = run.x.length - 1
+  const bitsRange = useHeldRange(
+    unionRange([
+      [0, 0],
+      [Math.min(...run.lower), Math.max(...run.upper)],
+    ]) ?? [0, 1],
+    name,
+  )
+  const stepRange = useHeldRange([0, Math.max(1, last)])
+  const top = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'upper bound maxₓ D(W‖q)', x: run.x, y: run.upper, colour: slot(t, 0), width: 2 },
+            { name: 'lower bound log Σ p e^D', x: run.x, y: run.lower, colour: slot(t, 1), width: 2 },
+            { name: 'I(p; W)', x: run.x, y: run.information, colour: slot(t, 2), width: 2, dash: 'dashed' },
+          ]),
+        ],
+        { figure: fig, x: { label: 'iteration', limits: stepRange }, y: { label: 'bits', limits: bitsRange } },
+      ),
+    [run, stepRange, bitsRange, t],
+  )
+  const bottom = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          bars(
+            W.map((_, i) => String(i)),
+            [{ name: 'capacity-achieving p(x)', values: run.input, colour: slot(t, 0) }],
+          ),
+        ],
+        {
+          figure: fig,
+          x: { label: 'input symbol x' },
+          y: { label: 'p(x)', limits: [0, 1] },
+          legend: false,
         },
-      }),
-    [W],
+      ),
+    [W, run, t],
   )
-  const last = run.steps[run.steps.length - 1]
-  const bounds = useMemo(
-    () => ({
-      x: Array.from(run.index),
-      upper: toFlat(run.series.upper),
-      lower: toFlat(run.series.lower),
-      information: toFlat(run.series.information),
-    }),
-    [run],
-  )
-  const input = useMemo(() => ({ x: W.map((_, i) => i), y: toFlat(last.input) }), [W, last])
-  const it = useAxis({ label: 'iteration', hold: 'union' })
-  const bits = useAxis({ label: 'bits', hold: 'union', key: name })
-  const sym = useAxis({ label: 'input symbol x', categories: W.map((_, i) => String(i)) })
-  const px = useAxis({ label: 'p(x)', range: [0, 1] })
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       purpose="Blahut–Arimoto finds a channel's capacity by alternating between the input distribution and the output it induces; an upper and a lower bound squeeze the capacity from both sides."
       title="Blahut–Arimoto: channel capacity"
-      state={state}
-      defaultSize="L"
-      readouts={
+      controls={
         <>
-          <Readout label="capacity (bits)" value={formatValue(last.lower / Math.LN2)} />
-          {exact !== undefined && <Readout label="closed form" value={formatValue(exact)} />}
-          <Readout label="iterations" value={last.t} />
-          <Readout label="stopped" value={run.meta.stopped} />
+          <Select label="channel" value={name} options={CHANNELS} onChange={(n) => set({ name: n })} />
+          <NumberField label="noise e" value={e} onChange={(x) => set({ e: x })} min={0} max={0.99} step={0.01} />
         </>
       }
-      caption="Top: the bounds per iteration; bottom: the capacity-achieving input distribution. Each step reweights the input by exp D(W(·|x) ‖ q); the bounds squeeze the capacity from both sides and the run stops when they meet within 10⁻¹² nats."
+      readouts={[
+        { label: 'capacity (bits)', value: formatValue(run.lower[last] ?? Number.NaN) },
+        ...(exact !== undefined ? [{ label: 'closed form', value: formatValue(exact) }] : []),
+        { label: 'iterations', value: String(last) },
+        { label: 'stopped', value: run.status },
+      ]}
+      caption="Top: the bounds per iteration; bottom: the capacity-achieving input distribution. Each step reweights the input by exp D(W(·|x) ‖ q); the bounds squeeze the capacity from both sides and the run stops when they meet within 10⁻¹² nats. Every tenth step omai's algorithm also tries a Newton refinement on the input's support."
     >
-      <Plots rows={2} heights={[3, 2]}>
-        <Plot x={it} y={bits}>
-          <Curve name="upper bound maxₓ D(W‖q)" x={bounds.x} y={bounds.upper} slot={0} />
-          <Curve name="lower bound log Σ p e^D" x={bounds.x} y={bounds.lower} slot={1} />
-          <Curve name="I(p; W)" x={bounds.x} y={bounds.information} slot={2} dashed />
-        </Plot>
-        <Plot x={sym} y={px} legend={false}>
-          <Bars name="capacity-achieving p(x)" x={input.x} y={input.y} slot={0} width={0.6} />
-        </Plot>
-      </Plots>
-    </Figure>
+      <div className="flex flex-col gap-1">
+        <ResponsiveChart aspect={720 / 260} narrowAspect={1.3} build={top} />
+        <ResponsiveChart aspect={720 / 170} narrowAspect={2} build={bottom} />
+      </div>
+    </FigureFrame>
   )
 }
 
 // ── Rate–distortion ──────────────────────────────────────────────────────────────────────────────────────────────────
 
+const BETAS = Array.from({ length: 60 }, (_, i) => 0.05 * 1.12 ** i)
+const HAMMING = [
+  [0, 1],
+  [1, 0],
+]
+
 export function RateDistortionSpecimen() {
-  const state = useFigureState({ p: slider(0.01, 0.5, 0.3, { label: 'source p(1)' }) })
-  const { p } = state
-  const curve = useMemo(() => {
-    const betas = Array.from({ length: 60 }, (_, i) => 0.05 * 1.12 ** i)
-    return Channels.rateDistortionCurve(
-      [1 - p, p],
-      [
-        [0, 1],
-        [1, 0],
-      ],
-      betas,
-      { base: 2 },
-    )
-  }, [p])
+  const t = useTokens()
+  const { values: v, set } = useParams({ p: 0.3 })
+  const { p } = v
+  const curve = useMemo(() => rateDistortionCurve([1 - p, p], HAMMING, BETAS, { base: 2 }), [p])
   const closed = useMemo(() => {
     const ds = Array.from({ length: 200 }, (_, i) => (Math.min(p, 1 - p) * i) / 199)
     return { x: ds, y: ds.map((d) => h2(p) - h2(d)) }
   }, [p])
-  const points = useMemo(() => ({ x: toFlat(curve.distortion), y: toFlat(curve.rate) }), [curve])
-  const da = useAxis({ label: 'distortion D', hold: 'union' })
-  const ra = useAxis({ label: 'rate R (bits)', range: [0, undefined], hold: 'union' })
+  const pts = useMemo(() => ({ x: curve.map((c) => c.distortion), y: curve.map((c) => c.rate) }), [curve])
+  const dRange = useHeldRange([0, Math.max(...pts.x, ...closed.x)])
+  const rRange = useHeldRange([0, Math.max(...pts.y, ...closed.y)])
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          points([{ name: 'Blahut–Arimoto points', x: pts.x, y: pts.y, colour: slot(t, 0) }]),
+          lines([{ name: 'H(p) − H(D)', x: closed.x, y: closed.y, colour: slot(t, 1), width: 2, dash: 'dashed' }]),
+        ],
+        { figure: fig, x: { label: 'distortion D', limits: dRange }, y: { label: 'rate R (bits)', limits: rRange } },
+      ),
+    [pts, closed, dRange, rRange, t],
+  )
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       purpose="Allowing a fraction D of bits to be wrong lowers the rate needed to describe a binary source from H(p) to H(p) − H(D); Blahut–Arimoto traces the curve point by point."
       title="Rate–distortion of a binary source under Hamming distortion"
-      state={state}
-      readouts={
-        <>
-          <Readout label="R(0) = H(p) (bits)" value={formatValue(h2(p))} />
-          <Readout label="all converged" value={String(curve.converged)} />
-        </>
+      controls={
+        <NumberField label="source p(1)" value={p} onChange={(x) => set({ p: x })} min={0.01} max={0.5} step={0.01} />
       }
+      readouts={[
+        { label: 'R(0) = H(p) (bits)', value: formatValue(h2(p)) },
+        { label: 'all converged', value: String(curve.every((c) => c.converged)) },
+      ]}
       caption="Each point is one Blahut–Arimoto run at slope −β; together they trace R(D) = H(p) − H(D) for D ≤ min(p, 1 − p)."
     >
-      <Plot x={da} y={ra}>
-        <Points name="Blahut–Arimoto points" x={points.x} y={points.y} slot={0} />
-        <Curve name="H(p) − H(D)" x={closed.x} y={closed.y} slot={1} dashed />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={720 / 280} narrowAspect={1.2} build={build} />
+    </FigureFrame>
   )
 }

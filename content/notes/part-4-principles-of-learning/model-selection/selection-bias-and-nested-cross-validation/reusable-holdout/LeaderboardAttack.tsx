@@ -1,21 +1,20 @@
-import { useMemo, useState } from 'react'
-import { type AttackMechanism, type BoostingAttackResult } from 'aifn-methods/theory/adaptive-holdout'
+import { useCallback, useMemo, useState } from 'react'
+import { cartesian, type Curve, lines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  call,
-  choice,
-  Curve,
-  Figure,
-  float,
-  formatNumber,
-  Handle,
-  int,
-  Plot,
-  Readout,
-  useAxis,
-  useComputed,
-  useFigureState,
-  type Task,
-} from 'aifn-render'
+  DraggableLine,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  Select,
+  useJob,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber, type Tokens } from 'omai-render/theme'
+import { contentStage } from '@/workers/stage'
+import { useLastResult } from '../../_shared/figureHooks'
+import type { AttackInput, AttackMechanism, AttackSeries } from '../_shared/boosting-attack.stage'
 
 const fmt = (v: number | undefined) =>
   v !== undefined && Number.isFinite(v) ? formatNumber(Number(v.toPrecision(3))) : '—'
@@ -28,100 +27,172 @@ const NAMES: Record<AttackMechanism, string> = {
   thresholdout: 'Thresholdout',
 }
 
+type Third = 'parameter-free' | 'thresholdout' | 'rounded'
+const THIRDS: { value: Third; label: string }[] = [
+  { value: 'parameter-free', label: 'parameter-free Ladder' },
+  { value: 'thresholdout', label: 'Thresholdout (T = 0.04, σ = 0.01)' },
+  { value: 'rounded', label: 'leaderboard rounded to 2 decimals' },
+]
+
+/** Data colour k of the site palette, one per leaderboard. */
+const slotColour = (t: Tokens, k: number): string => [t.tab0, t.tab1, t.tab2][k] ?? t.fg
+
+/** The study and the design it was run with, so a finished result is drawn with its own k and mechanisms. */
+type AttackRun = { input: AttackInput; series: AttackSeries[] }
+
 /**
  * Blum and Hardt's boosting attack against three leaderboards on the same holdout and the same random submissions.
  * After each submission t the attacker submits the majority vote of the submissions it has kept; solid lines are what
- * each leaderboard reports for that vote, thin lines the vote's loss on fresh labels, whose expectation is ½.
+ * each leaderboard reports for that vote, thin lines the vote's loss on fresh labels, whose expectation is ½. The study
+ * runs in the stage worker.
  */
 export function LeaderboardAttack() {
-  const state = useFigureState({
-    n: int(4000, { ge: 100, le: 20000, suggestions: [1000, 4000, 10000], label: 'holdout size n' }),
-    k: int(1000, { ge: 10, le: 5000, suggestions: [200, 1000, 3000], label: 'submissions k' }),
-    eta: float(0.01, { gt: 0, le: 0.2, suggestions: [0.005, 0.01, 0.02, 0.05], label: 'Ladder step η' }),
-    third: choice(
-      [
-        { value: 'parameter-free', label: 'parameter-free Ladder' },
-        { value: 'thresholdout', label: 'Thresholdout (T = 0.04, σ = 0.01)' },
-        { value: 'rounded', label: 'leaderboard rounded to 2 decimals' },
-      ],
-      'parameter-free',
-      { label: 'third leaderboard' },
-    ),
-    seed: int(1, { ge: 1, le: 999, label: 'seed' }),
-  })
+  const tk = useTokens()
+  const { values: state, set } = useParams({ n: 4000, k: 1000, eta: 0.01, third: 'parameter-free' as Third, seed: 1 })
   const { n, k, eta, third, seed } = state
-  const mechanisms: AttackMechanism[] = ['exact', 'ladder', third as AttackMechanism]
-  const run = useComputed(
-    () => {
-      const s = call('foundation/random/stream', `reusable-holdout/${seed}`)
-      return mechanisms.map((mechanism) =>
-        call<BoostingAttackResult>('theory/adaptive-holdout/boostingAttack', s, { n, k, mechanism, eta, digits: 2 }),
-      ) as unknown as Task<BoostingAttackResult[]>
-    },
-    [n, k, eta, third, seed],
-    { mode: 'worker', initial: [] as BoostingAttackResult[] },
-  )
-  const results = run.value
-  const ready = results.length === 3 && results.every((r) => r.fresh.length === k)
-  const ts = useMemo(() => Array.from({ length: k }, (_, i) => i + 1), [k])
+  const stages = useMemo(() => {
+    const input: AttackInput = {
+      n,
+      k,
+      eta,
+      digits: 2,
+      threshold: 0.04,
+      sigma: 0.01,
+      mechanisms: ['exact', 'ladder', third],
+      seed,
+    }
+    return [
+      contentStage<undefined, AttackSeries[]>({
+        name: 'attacking',
+        module: 'selection-bias-and-nested-cross-validation/_shared/boosting-attack',
+        fn: 'boostingAttack',
+        input: () => input,
+      }),
+      { name: 'done', weight: 0, run: (series: AttackSeries[]): AttackRun => ({ input, series }) },
+    ]
+  }, [n, k, eta, third, seed])
+  const job = useJob<AttackRun>({ stages, inputs: [stages] })
+  const view = useLastResult(job.phase === 'done' ? job.result : undefined)
+  const stale = job.phase === 'running'
+  const shownK = view?.input.k ?? k
+  const mechanisms = view?.input.mechanisms ?? []
+  const ts = useMemo(() => Array.from({ length: shownK }, (_, i) => i + 1), [shownK])
   const [picked, setPicked] = useState<number | null>(null)
-  const t = Math.min(k, Math.max(1, picked ?? k))
+  const t = Math.min(shownK, Math.max(1, picked ?? shownK))
 
-  const xAxis = useAxis({ label: 'submissions t' })
-  const yAxis = useAxis({ label: 'loss of the majority vote', range: [0.3, 0.6] })
+  const build = useCallback(
+    (fig: Figure) => {
+      const opacity = stale ? 0.4 : 1
+      const series = view?.series ?? []
+      const curves: Curve[] = [
+        { name: 'true loss ½', x: [1, shownK], y: [0.5, 0.5], colour: tk.muted, dash: 'dashed' },
+        ...series.map((r, i) => ({
+          name: `${NAMES[mechanisms[i]]}: fresh loss`,
+          x: ts,
+          y: r.fresh,
+          colour: slotColour(tk, i),
+          width: 1,
+          opacity: 0.6 * opacity,
+        })),
+        ...series.map((r, i) => ({
+          name: `${NAMES[mechanisms[i]]}: reported`,
+          x: ts,
+          y: r.reported,
+          colour: slotColour(tk, i),
+          opacity,
+        })),
+      ]
+      return cartesian([lines(curves)], {
+        figure: fig,
+        x: { label: 'submissions t', limits: [1, Math.max(2, shownK)] },
+        y: { label: 'loss of the majority vote', limits: [0.3, 0.6] },
+      })
+    },
+    [view, stale, shownK, mechanisms, ts, tk],
+  )
+
+  const readouts = view
+    ? [
+        ...view.series.map((r, i) => ({
+          label: `${NAMES[mechanisms[i]]} at t = ${t}: reported / fresh`,
+          value: `${fmt(r.reported[t - 1])} / ${fmt(r.fresh[t - 1])}`,
+        })),
+        {
+          label: 'submissions kept at t',
+          value: view.series.map((r, i) => `${NAMES[mechanisms[i]]} ${r.kept[t - 1]}`).join(', '),
+        },
+        ...(mechanisms[2] === 'thresholdout'
+          ? [{ label: 'Thresholdout budget spent', value: String(view.series[2]?.spent ?? 0) }]
+          : []),
+      ]
+    : [{ label: 'status', value: job.phase === 'error' ? String(job.error) : 'computing…' }]
+
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="The boosting attack against three leaderboards"
-      state={state}
-      readouts={
-        ready ? (
-          <>
-            {results.map((r, i) => (
-              <Readout
-                key={mechanisms[i]}
-                label={`${NAMES[mechanisms[i]]} at t = ${t}: reported / fresh`}
-                value={`${fmt(r.reported[t - 1])} / ${fmt(r.fresh[t - 1])}`}
-              />
-            ))}
-            <Readout
-              label="submissions kept at t"
-              value={results.map((r, i) => `${NAMES[mechanisms[i]]} ${r.kept[t - 1]}`).join(', ')}
-            />
-            {third === 'thresholdout' && <Readout label="Thresholdout budget spent" value={String(results[2].spent)} />}
-          </>
-        ) : (
-          <Readout label="status" value={run.error ?? 'computing…'} />
-        )
+      controls={
+        <>
+          <NumberField
+            label="holdout size n"
+            value={n}
+            onChange={(v) => set({ n: v })}
+            min={100}
+            max={20000}
+            integer
+            ladder={[1000, 4000, 10000]}
+            slider={false}
+          />
+          <NumberField
+            label="submissions k"
+            value={k}
+            onChange={(v) => set({ k: v })}
+            min={10}
+            max={5000}
+            integer
+            ladder={[200, 1000, 3000]}
+            slider={false}
+          />
+          <NumberField
+            label="Ladder step η"
+            value={eta}
+            onChange={(v) => set({ eta: v })}
+            min={0.0001}
+            max={0.2}
+            ladder={[0.005, 0.01, 0.02, 0.05]}
+            slider={false}
+          />
+          <Select label="third leaderboard" value={third} options={THIRDS} onChange={(v) => set({ third: v })} />
+          <NumberField
+            label="seed"
+            value={seed}
+            onChange={(v) => set({ seed: v })}
+            min={1}
+            max={999}
+            integer
+            slider={false}
+          />
+        </>
       }
+      readouts={readouts}
       caption={`A holdout of n random binary labels and k submissions of random label vectors, each with true loss exactly ½. After each submission t the attacker submits the majority vote of the submissions it has kept: against the full-precision leaderboard, those scored at loss ½ or less; against the Ladders, those that moved the leaderboard; against Thresholdout, those whose answer was ½ or less. Solid lines: what each leaderboard reports for the vote. Thin lines in the same colour: the vote's loss on n fresh labels, the truth, whose expectation is ½ (dashed). The full-precision report falls like ½ − c√(t/n) while the fresh loss stays at ½; the Ladder's report stays within about η of ½. Every leaderboard sees the same holdout and the same submissions. Drag the vertical line to read off one submission.`}
     >
-      <Plot x={xAxis} y={yAxis}>
-        <Curve name="true loss ½" x={[1, k]} y={[0.5, 0.5]} muted dashed />
-        {ready &&
-          results.map((r, i) => (
-            <Curve
-              key={`fresh-${mechanisms[i]}`}
-              name={`${NAMES[mechanisms[i]]}: fresh loss`}
-              x={ts}
-              y={r.fresh}
-              slot={i}
-              thin
-              stale={run.stale}
-            />
-          ))}
-        {ready &&
-          results.map((r, i) => (
-            <Curve
-              key={`reported-${mechanisms[i]}`}
-              name={`${NAMES[mechanisms[i]]}: reported`}
-              x={ts}
-              y={r.reported}
-              slot={i}
-              stale={run.stale}
-            />
-          ))}
-        <Handle kind="x" at={t} label={`t = ${t}`} onDrag={(x) => setPicked(Math.min(k, Math.max(1, Math.round(x))))} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart
+        aspect={720 / 280}
+        build={build}
+        overlay={
+          <DraggableLine
+            axis="x"
+            value={t}
+            onChange={(x) => setPicked(Math.min(shownK, Math.max(1, Math.round(x))))}
+            min={1}
+            max={shownK}
+            step={1}
+            label={`t = ${t}`}
+          />
+        }
+      />
+    </FigureFrame>
   )
 }

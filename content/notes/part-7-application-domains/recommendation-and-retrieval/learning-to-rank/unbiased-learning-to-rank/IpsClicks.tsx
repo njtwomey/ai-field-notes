@@ -1,6 +1,10 @@
-import { useMemo } from 'react'
-import { Curve, Figure, float, formatNumber, int, Plot, Points, Readout, useAxis, useFigureState } from 'aifn-render'
-import { normal, stream, uniform } from 'aifn-compute/foundation/random'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { Generator, keyFromPath } from 'omai-engine/random'
+import { toFlat } from 'omai-engine/tensor'
 
 const ITEMS = 10
 const IDX = Array.from({ length: ITEMS }, (_, i) => i + 1)
@@ -17,15 +21,17 @@ type Estimates = { naive: number[]; ips: number[]; clipped: number[] }
  * click/π(k) (IPS) and with weights capped at τ (clipped IPS).
  */
 function simulate(seed: number, sessions: number, eta: number, noise: number, tau: number): Estimates {
-  const r = stream(seed)
+  const r = new Generator(keyFromPath(0, seed))
   const prop = IDX.map((k) => k ** -eta)
-  const clicks = new Array(ITEMS).fill(0)
-  const ips = new Array(ITEMS).fill(0)
-  const clipped = new Array(ITEMS).fill(0)
+  const z = toFlat(r.normal([sessions, ITEMS]))
+  const u = toFlat(r.uniform([sessions, ITEMS]))
+  const clicks = new Array<number>(ITEMS).fill(0)
+  const ips = new Array<number>(ITEMS).fill(0)
+  const clipped = new Array<number>(ITEMS).fill(0)
   for (let s = 0; s < sessions; s++) {
-    const order = REL.map((rel, i) => ({ i, score: rel + noise * normal(r) })).sort((a, b) => b.score - a.score)
+    const order = REL.map((rel, i) => ({ i, score: rel + noise * z[s * ITEMS + i] })).sort((a, b) => b.score - a.score)
     order.forEach(({ i }, k) => {
-      if (uniform(r) < prop[k] * REL[i]) {
+      if (u[s * ITEMS + k] < prop[k] * REL[i]) {
         clicks[i]++
         ips[i] += 1 / prop[k]
         clipped[i] += Math.min(1 / prop[k], tau)
@@ -43,23 +49,14 @@ const rmse = (est: number[]) => Math.sqrt(est.reduce((s, e, i) => s + (e - REL[i
 
 /** Naive click rates against IPS-corrected estimates of relevance under position bias. */
 export function IpsClicks() {
-  const state = useFigureState({
-    eta: float(1, { min: 0, max: 2, step: 0.1, label: 'position bias η' }),
-    sessions: int(500, { min: 50, max: 3000, step: 50, label: 'sessions logged', format: (v) => String(v) }),
-    noise: float(0.1, { min: 0, max: 0.5, step: 0.02, label: 'logging-rank noise' }),
-    tau: float(5, { min: 1, max: 20, step: 0.5, label: 'clipping cap τ' }),
-    seed: int(1, { ge: 0, label: 'seed' }),
-  })
+  const t = useTokens()
+  const { values, set } = useParams({ eta: 1, sessions: 500, noise: 0.1, tau: 5, seed: 1 })
+  const { eta, sessions, noise, tau, seed } = values
 
-  const one = useMemo(
-    () => simulate(state.seed, state.sessions, state.eta, state.noise, state.tau),
-    [state.seed, state.sessions, state.eta, state.noise, state.tau],
-  )
+  const one = useMemo(() => simulate(seed, sessions, eta, noise, tau), [seed, sessions, eta, noise, tau])
   // Spread across independent replications: the price of unbiasedness.
   const spread = useMemo(() => {
-    const reps = Array.from({ length: REPS }, (_, k) =>
-      simulate(1000 + k, state.sessions, state.eta, state.noise, state.tau),
-    )
+    const reps = Array.from({ length: REPS }, (_, k) => simulate(1000 + k, sessions, eta, noise, tau))
     const sd = (key: keyof Estimates) => {
       let total = 0
       for (let i = 0; i < ITEMS; i++) {
@@ -70,40 +67,82 @@ export function IpsClicks() {
       return Math.sqrt(total / ITEMS)
     }
     return { naive: sd('naive'), ips: sd('ips'), clipped: sd('clipped') }
-  }, [state.sessions, state.eta, state.noise, state.tau])
+  }, [sessions, eta, noise, tau])
 
-  const series = [
-    { name: 'true relevance r', x: IDX, y: REL, emphasis: true },
-    { name: 'naive click rate', x: IDX, y: one.naive, slot: 0 },
-    { name: 'IPS estimate', x: IDX, y: one.ips, slot: 1 },
-    { name: `clipped IPS (τ = ${state.tau})`, x: IDX, y: one.clipped, slot: 2 },
-  ] as const
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([{ name: 'true relevance r', x: IDX, y: REL, colour: t.fg }]),
+          points([
+            { name: 'naive click rate', x: IDX, y: one.naive, colour: t.tab0 },
+            { name: 'IPS estimate', x: IDX, y: one.ips, colour: t.tab1 },
+            { name: `clipped IPS (τ = ${tau})`, x: IDX, y: one.clipped, colour: t.tab2 },
+          ]),
+        ],
+        {
+          figure: fig,
+          x: { label: 'item (1 = most relevant)', limits: [0.5, 10.5] },
+          y: { label: 'click probability if examined', limits: [0, 1] },
+        },
+      ),
+    [one, tau, t],
+  )
 
-  const xAxis = useAxis({ label: 'item (1 = most relevant)', range: [0.5, 10.5] })
-  const yAxis = useAxis({ label: 'click probability if examined', range: [0, 1] })
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Correcting click rates for position"
-      state={state}
-      caption="Ten items are shown in every session, ranked by a logging model that orders them by true relevance plus noise, so the most relevant items usually sit at the top. Clicks follow the position-based model with examination π(k) = k^(−η). The naive click rate estimates π(k)·r, not r, and collapses for items that are usually low in the list. Weighting each click by 1/π(k) removes the bias, at the cost of spread: the readout gives the standard deviation of each estimator over 20 independent logs. Capping weights at τ trades some of the bias back for lower spread."
-
-      readouts={
+      controls={
         <>
-          <Readout label="RMSE naive" value={formatNumber(rmse(one.naive))} />
-          <Readout label="RMSE IPS" value={formatNumber(rmse(one.ips))} />
-          <Readout label="RMSE clipped" value={formatNumber(rmse(one.clipped))} />
-          <Readout label="spread naive" value={formatNumber(spread.naive)} />
-          <Readout label="spread IPS" value={formatNumber(spread.ips)} />
-          <Readout label="spread clipped" value={formatNumber(spread.clipped)} />
+          <NumberField
+            label="position bias η"
+            value={eta}
+            onChange={(v) => set({ eta: v })}
+            min={0}
+            max={2}
+            step={0.1}
+          />
+          <NumberField
+            label="sessions logged"
+            value={sessions}
+            onChange={(v) => set({ sessions: v })}
+            min={50}
+            max={3000}
+            step={50}
+            integer
+          />
+          <NumberField
+            label="logging-rank noise"
+            value={noise}
+            onChange={(v) => set({ noise: v })}
+            min={0}
+            max={0.5}
+            step={0.02}
+          />
+          <NumberField
+            label="clipping cap τ"
+            value={tau}
+            onChange={(v) => set({ tau: v })}
+            min={1}
+            max={20}
+            step={0.5}
+          />
+          <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={0} step={1} integer />
         </>
       }
+      readouts={[
+        { label: 'RMSE naive', value: formatNumber(rmse(one.naive)) },
+        { label: 'RMSE IPS', value: formatNumber(rmse(one.ips)) },
+        { label: 'RMSE clipped', value: formatNumber(rmse(one.clipped)) },
+        { label: 'spread naive', value: formatNumber(spread.naive) },
+        { label: 'spread IPS', value: formatNumber(spread.ips) },
+        { label: 'spread clipped', value: formatNumber(spread.clipped) },
+      ]}
+      caption="Ten items are shown in every session, ranked by a logging model that orders them by true relevance plus noise, so the most relevant items usually sit at the top. Clicks follow the position-based model with examination π(k) = k^(−η). The naive click rate estimates π(k)·r, not r, and collapses for items that are usually low in the list. Weighting each click by 1/π(k) removes the bias, at the cost of spread: the readout gives the standard deviation of each estimator over 20 independent logs. Capping weights at τ trades some of the bias back for lower spread."
     >
-      <Plot x={xAxis} y={yAxis}>
-        <Curve {...series[0]} />
-        <Points {...series[1]} />
-        <Points {...series[2]} />
-        <Points {...series[3]} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={720 / 280} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

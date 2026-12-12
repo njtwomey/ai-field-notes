@@ -1,25 +1,21 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+
+type DiscoveryType = 'joinable' | 'unionable' | 'fanout'
+
+const DISCOVERY_TYPE_OPTIONS: { value: DiscoveryType; label: string }[] = [
+  { value: 'joinable', label: 'Joinable Table Search (MinHash Containment & Overlap)' },
+  { value: 'unionable', label: 'Unionable Table Search (Schema & Semantic Alignment)' },
+  { value: 'fanout', label: 'Data Augmentation Risk (1-to-N Join Fan-Out Inflation)' },
+]
 
 export function DatasetSearchVisualizer() {
-  const state = useFigureState({
-    discoveryType: choice<'joinable' | 'unionable' | 'fanout'>(
-      [
-        { value: 'joinable', label: 'Joinable Table Search (MinHash Containment & Overlap)' },
-        { value: 'unionable', label: 'Unionable Table Search (Schema & Semantic Alignment)' },
-        { value: 'fanout', label: 'Data Augmentation Risk (1-to-N Join Fan-Out Inflation)' },
-      ],
-      'joinable',
-      { label: 'discovery paradigm' },
-    ),
-    containmentCutoff: slider(0.2, 0.95, 0.7, {
-      step: 0.05,
-      label: 'containment threshold C(Q, T)',
-    }),
-    fanoutMultiplier: slider(1.0, 5.0, 2.5, {
-      step: 0.5,
-      label: 'join fan-out multiplier (rows per key)',
-    }),
+  const { values: state, set } = useParams({
+    discoveryType: 'joinable' as DiscoveryType,
+    containmentCutoff: 0.7,
+    fanoutMultiplier: 2.5,
   })
 
   const { discoveryType, containmentCutoff, fanoutMultiplier } = state
@@ -94,76 +90,126 @@ export function DatasetSearchVisualizer() {
     }
   }, [discoveryType, containmentCutoff, fanoutMultiplier])
 
-  const axisX = useAxis({
-    label:
-      discoveryType === 'fanout'
-        ? 'Join Augmentation Sequence (1: Base, 2: Meta, 3: Transactions, 4: Tickets, 5: Clicks)'
-        : 'Candidate Data Lake Tables (T1 to T5)',
-    range: [0.5, 5.5],
-  })
-
-  const axisY = useAxis({
-    label:
-      discoveryType === 'fanout'
-        ? 'Resulting Table Row Count (Thousands)'
-        : discoveryType === 'joinable'
-          ? 'Key Containment Score C(Q, T)'
-          : 'Schema Unionability Alignment Score',
-    range: discoveryType === 'fanout' ? [0, 110] : [0, 1.05],
-  })
+  const t = useTokens()
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name: 'Threshold / Original Scale Reference',
+              x: results.x,
+              y: results.baseline,
+              colour: t.tab2,
+              width: 1.8,
+              dash: 'dashed',
+            },
+          ]),
+          points([
+            {
+              name: 'Evaluated Table Metrics',
+              x: results.x,
+              y: results.y,
+              colour: discoveryType === 'fanout' && fanoutMultiplier > 1.5 ? t.tab1 : t.tab0,
+              size: 8,
+            },
+          ]),
+          ...(discoveryType === 'fanout'
+            ? [lines([{ name: 'Expanded Row Count Path', x: results.x, y: results.y, colour: t.tab0, width: 2.2 }])]
+            : []),
+        ],
+        {
+          figure: fig,
+          title: 'Discovery Metric Profile',
+          x: {
+            label:
+              discoveryType === 'fanout'
+                ? 'Join Augmentation Sequence (1: Base, 2: Meta, 3: Transactions, 4: Tickets, 5: Clicks)'
+                : 'Candidate Data Lake Tables (T1 to T5)',
+            limits: [0.5, 5.5],
+          },
+          y: {
+            label:
+              discoveryType === 'fanout'
+                ? 'Resulting Table Row Count (Thousands)'
+                : discoveryType === 'joinable'
+                  ? 'Key Containment Score C(Q, T)'
+                  : 'Schema Unionability Alignment Score',
+            limits: discoveryType === 'fanout' ? [0, 110] : [0, 1.05],
+          },
+        },
+      ),
+    [discoveryType, fanoutMultiplier, results, t],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Dataset Discovery & Table Augmentation Explorer"
-      state={state}
-      hoverReadout={false}
       caption="Evaluating automated data discovery across joinable table containment, unionable schema compatibility, and the critical hazard of 1-to-N join fan-out row multiplication."
-      readouts={
+      controls={
         <>
-          <Readout label="Discovery Status" value={results.diagnostic} />
-          {discoveryType === 'joinable' && (
-            <Readout
-              label="Qualified Join Tables"
-              value={`${results.qualified} tables (C ≥ ${containmentCutoff.toFixed(2)})`}
-            />
-          )}
-          {discoveryType === 'unionable' && (
-            <Readout label="Union Candidates" value="Tables 1 & 2 share aligned entity schemas" />
-          )}
-          {discoveryType === 'fanout' && (
-            <Readout
-              label="Split Contamination Hazard"
-              value={
-                fanoutMultiplier > 1.5
-                  ? 'CRITICAL: Must group-split by primary entity ID'
-                  : 'Low risk of entity leakage'
-              }
-              color={fanoutMultiplier > 1.5 ? 'var(--red-600)' : 'var(--blue-600)'}
-            />
-          )}
+          <Select
+            label="discovery paradigm"
+            value={state.discoveryType}
+            options={DISCOVERY_TYPE_OPTIONS}
+            onChange={(v) => set({ discoveryType: v })}
+          />
+          <NumberField
+            label="containment threshold C(Q, T)"
+            value={state.containmentCutoff}
+            onChange={(v) => set({ containmentCutoff: v })}
+            min={0.2}
+            max={0.95}
+            step={0.05}
+          />
+          <NumberField
+            label="join fan-out multiplier (rows per key)"
+            value={state.fanoutMultiplier}
+            onChange={(v) => set({ fanoutMultiplier: v })}
+            min={1.0}
+            max={5.0}
+            step={0.5}
+          />
         </>
       }
+      readouts={[
+        { label: 'Discovery Status', value: results.diagnostic },
+        ...(discoveryType === 'joinable'
+          ? [
+              {
+                label: 'Qualified Join Tables',
+                value: `${results.qualified} tables (C ≥ ${containmentCutoff.toFixed(2)})`,
+              },
+            ]
+          : []),
+        ...(discoveryType === 'unionable'
+          ? [{ label: 'Union Candidates', value: 'Tables 1 & 2 share aligned entity schemas' }]
+          : []),
+        ...(discoveryType === 'fanout'
+          ? [
+              {
+                label: (
+                  <span className="inline-flex items-center gap-1.5">
+                    <span
+                      aria-hidden
+                      className="size-2 shrink-0 rounded-full"
+                      style={{ background: fanoutMultiplier > 1.5 ? t.tab7 : t.tab0 }}
+                    />
+                    Split Contamination Hazard
+                  </span>
+                ),
+                value:
+                  fanoutMultiplier > 1.5
+                    ? 'CRITICAL: Must group-split by primary entity ID'
+                    : 'Low risk of entity leakage',
+              },
+            ]
+          : []),
+      ]}
     >
-      <Plot x={axisX} y={axisY} title="Discovery Metric Profile">
-        <Curve
-          name="Threshold / Original Scale Reference"
-          x={results.x}
-          y={results.baseline}
-          slot={2}
-          dashed
-          width={1.8}
-        />
-        <Points
-          name="Evaluated Table Metrics"
-          x={results.x}
-          y={results.y}
-          slot={discoveryType === 'fanout' && fanoutMultiplier > 1.5 ? 1 : 0}
-          size={8}
-        />
-        {discoveryType === 'fanout' && (
-          <Curve name="Expanded Row Count Path" x={results.x} y={results.y} slot={0} width={2.2} />
-        )}
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

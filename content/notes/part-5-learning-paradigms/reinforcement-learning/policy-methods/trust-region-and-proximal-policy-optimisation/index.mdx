@@ -1,156 +1,210 @@
 ---
-title: Trust-region methods and PPO
+title: Trust-region methods for policy optimisation
 kind: concept
-summary: 'TRPO and PPO improve a policy by maximising an importance-weighted surrogate $\expect[r_t(\thetavec) \hat A_t]$, $r_t = \pi_{\thetavec}(a_t \mid s_t)/\pi_{\text{old}}(a_t \mid s_t)$, while keeping the new policy close to the old. TRPO bounds the KL divergence; PPO clips $r_t$ to $[1-\varepsilon, 1+\varepsilon]$.'
+summary: 'Trust-region methods improve a policy by maximising a surrogate, the old policy''s advantages averaged over its own states and the new policy''s actions, while keeping the two policies close. A KL penalty makes the surrogate a lower bound on the true gain in return.'
 tags: [reinforcement-learning, policy-methods, policy-optimisation, trust-region, worked-example]
-aliases: [TRPO, trust region policy optimisation, trust region policy optimization, PPO, proximal policy optimisation, proximal policy optimization, clipped surrogate objective, surrogate objective, performance difference lemma, natural policy gradient]
+aliases: [surrogate objective, performance difference lemma, monotonic policy improvement, conservative policy iteration]
 requires: [actor-critic, kullback-leibler-divergence]
 partOf: [reinforcement-learning]
-related: [importance-sampling, reinforcement-learning-from-human-feedback]
-references: [schulman2015, schulman2017, kakade2002, schulman2016]
+related: [trust-region-policy-optimisation, proximal-policy-optimisation, natural-policy-gradient, importance-sampling, trust-region-methods, reinforcement-learning-from-human-feedback]
+references: [kakade2002, schulman2015, schulman2017, achiam2017, sutton2018]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-05
 ---
 
-import { ClippedObjective } from './ClippedObjective'
+import { CorridorSurrogate } from './CorridorSurrogate'
 
 <Definition>
-Given data collected by a policy $\pi_{\text{old}}$ and advantage estimates $\hat A_t$, both methods update the
-parameters $\thetavec$ of a new policy through the **probability ratio**
-$r_t(\thetavec) = \pi_{\thetavec}(a_t \mid s_t)/\pi_{\text{old}}(a_t \mid s_t)$. **Trust region policy optimisation**
-(TRPO) maximises $\expect_t[r_t(\thetavec)\hat A_t]$ subject to an average <NoteLink to="kullback-leibler-divergence">KL
-divergence</NoteLink>
-$\expect_t[\KL(\pi_{\text{old}}(\cdot \mid s_t) \,\|\, \pi_{\thetavec}(\cdot \mid s_t))] \le \delta$
-<Cite id="schulman2015" />. **Proximal policy optimisation** (PPO) instead maximises the clipped objective
-
-$$
-L^{\text{CLIP}}(\thetavec) = \expect_t\brack{\min\paren{r_t(\thetavec)\hat A_t,\ \operatorname{clip}\paren{r_t(\thetavec), 1 - \varepsilon, 1 + \varepsilon}\hat A_t}}
-$$
-
-by several epochs of minibatch <NoteLink to="gradient">gradient</NoteLink> ascent <Cite id="schulman2017" />.
+A **trust-region method for policy optimisation** improves a policy $\pi$ by choosing a new policy $\pi'$ that maximises
+the **surrogate objective** $L_\pi(\pi')$, the old policy's advantages $A_\pi$ averaged over the old policy's states and
+the new policy's actions, while $\pi'$ stays close to $\pi$. Closeness is measured by the
+<NoteLink to="kullback-leibler-divergence">KL divergence</NoteLink> between the action distributions of the two
+policies. The **performance-difference lemma** gives the exact change in return, $J(\pi') - J(\pi)$, and shows that the
+surrogate approximates it to first order. With a KL penalty of the right size, the surrogate becomes a lower bound on
+the change, so maximising it never lowers the return <Cite id="schulman2015" />. <Gloss name="trpo" /> enforces
+closeness by a KL constraint and <Gloss name="ppo" /> by clipping a probability ratio.
 </Definition>
 
-## Problem
+## Intuition
 
-A policy-gradient step uses data from the current policy, so each batch supports one small step and is then discarded. A
-larger step, or several steps on the same batch, can change the policy so much that the gradient no longer describes it.
-The policy may collapse onto a poor action, and the data it then collects cannot reveal the mistake. A step size in
-parameter space does not control this: the same change in $\thetavec$ can change the action probabilities a lot in one
-region of parameter space and very little in another. <NoteLink to="trust-region-methods">Trust-region
-methods</NoteLink> bound the change in the policy itself.
+A <NoteLink to="policy-gradient-theorem">policy-gradient</NoteLink> step uses a batch of data collected by the current
+policy. The gradient describes the return only near the current policy. A large step, or many steps on the same batch,
+can move the policy to a region the batch says nothing about. The policy may then put most of its probability on a poor
+action. The data it collects next cannot reveal the mistake, because the poor action is now the one it samples.
+
+A step size in parameter space does not prevent this. The same change in the parameters $\thetavec$ can change the
+action probabilities a great deal where the policy is nearly uniform and very little where it is nearly deterministic.
+Trust-region methods bound the change in the policy itself, measured on the actions it chooses. They also say how large
+that change may be before the data stop predicting the return.
+
+## The performance-difference lemma
+
+Write $J(\pi)$ for the expected <NoteLink to="markov-decision-process">discounted return</NoteLink> of policy $\pi$ from
+the start distribution, with discount $\gamma \in [0, 1)$. Write $v_\pi$ and $q_\pi$ for its state and action values,
+and $A_\pi(s, a) = q_\pi(s, a) - v_\pi(s)$ for its **advantage**, the value of taking action $a$ in state $s$ and then
+following $\pi$, relative to following $\pi$ throughout. The discounted state visits of $\pi$ are
+$\rho_\pi(s) = \sum_{t \ge 0}\gamma^t \pr(S_t = s)$ when $\pi$ acts.
+
+For any two policies $\pi$ and $\pi'$ <Cite id="kakade2002" />,
+
+$$
+\begin{aligned}
+J(\pi') - J(\pi) &= \expect_{\tau \sim \pi'}\brack{\sum_{t \ge 0}\gamma^t A_\pi(S_t, A_t)} \\
+&= \sum_s \rho_{\pi'}(s)\sum_a \pi'(a \mid s)A_\pi(s, a).
+\end{aligned}
+$$
+
+The trajectory $\tau$ is generated by the new policy, and each step is scored by the old policy's advantage. To derive
+it, use $A_\pi(s, a) = \expect[R_{t+1} + \gamma v_\pi(S_{t+1}) - v_\pi(S_t) \mid S_t = s, A_t = a]$, which holds under
+the shared dynamics whichever policy chose $a$. The first sum becomes
+$\expect_{\tau \sim \pi'}\brack{\sum_t\gamma^t(R_{t+1} + \gamma v_\pi(S_{t+1}) - v_\pi(S_t))}$. The value terms
+telescope to $-v_\pi(S_0)$. What remains is
+$\expect_{\pi'}[\sum_t \gamma^t R_{t+1}] - \expect[v_\pi(S_0)] = J(\pi') - J(\pi)$. Grouping the steps by the state
+visited gives the second form.
+
+The lemma says that a new policy improves on the old exactly when, on the states it visits, it prefers actions with
+positive old advantage. If $\pi'$ is greedy with respect to $A_\pi$, every term is non-negative, which is the
+<NoteLink to="policy-iteration">policy-improvement theorem</NoteLink> of policy iteration.
 
 ## The surrogate objective
 
-**Performance difference.** For any two policies $\pi$ and $\pi'$,
+The lemma needs the states visited by $\pi'$, which has not been run. The **surrogate** keeps the old policy's state
+visits and changes only the action distribution:
 
 $$
-J(\pi') - J(\pi) = \expect_{\tau \sim \pi'}\brack{\sum_{t \ge 0}\gamma^t A_\pi(S_t, A_t)},
+\begin{aligned}
+L_\pi(\pi') &= \sum_s \rho_\pi(s)\sum_a \pi'(a \mid s)A_\pi(s, a) \\
+&\propto \expect_{S, A \sim \pi}\brack{\frac{\pi'(A \mid S)}{\pi(A \mid S)}A_\pi(S, A)}.
+\end{aligned}
 $$
 
-where $A_\pi = q_\pi - v_\pi$ is the old policy's advantage and the trajectory is generated by the new policy
-<Cite id="kakade2002" />. To derive it, note that
-$A_\pi(s, a) = \expect[R_{t+1} + \gamma v_\pi(S_{t+1}) - v_\pi(S_t) \mid S_t = s, A_t = a]$ under the shared dynamics,
-so the right-hand side equals
-$\expect_{\tau \sim \pi'}\brack{\sum_t\gamma^t(R_{t+1} + \gamma v_\pi(S_{t+1}) - v_\pi(S_t))}$. The value terms
-telescope to $-v_\pi(S_0)$, leaving $\expect_{\pi'}[G_0] - \expect[v_\pi(S_0)] = J(\pi') - J(\pi)$.
+The second form is an <NoteLink to="importance-sampling">importance-sampling</NoteLink> estimate from data collected by
+$\pi$, with the **probability ratio** $r = \pi'(A \mid S)/\pi(A \mid S)$ as the weight. It needs no new data, so it can
+be estimated and optimised on one batch.
 
-**Surrogate.** The difference requires states visited by $\pi'$, which has not been run. The surrogate keeps the old
-policy's states and corrects only the action distribution by
-<NoteLink to="importance-sampling">importance sampling</NoteLink>:
+Two facts make the surrogate useful. First, $L_\pi(\pi) = 0$, because $\sum_a \pi(a \mid s)A_\pi(s, a) = 0$ in every
+state. Second, for a parameterised policy $\pi_{\thetavec}$ with $\pi = \pi_{\thetavec_{\text{old}}}$, the surrogate and
+the true change have the same gradient at $\thetavec_{\text{old}}$. The gradient of the ratio there is
+$\nabla_{\thetavec}\log\pi_{\thetavec}$, which gives the policy-gradient theorem. A small enough step that increases
+$L_\pi$ therefore increases $J$. The two drift apart as $\pi'$ moves away from $\pi$, because $\rho_{\pi'}$ moves away
+from $\rho_\pi$.
 
-$$
-L_{\pi}(\pi') = \expect_{s_t, a_t \sim \pi}\brack{\frac{\pi'(a_t \mid s_t)}{\pi(a_t \mid s_t)}A_\pi(s_t, a_t)}.
-$$
+## Monotonic improvement
 
-$L_\pi(\pi)= 0$, and $L_\pi$ and $J(\cdot) - J(\pi)$ have the same gradient at $\pi' = \pi$: differentiating the ratio
-at $\thetavec_{\text{old}}$ gives $\nabla\log\pi_{\thetavec}$, which recovers the
-<NoteLink to="policy-gradient-theorem">policy gradient</NoteLink>. Away from $\pi$ the two drift apart, by an amount
-that grows with how different the state distributions are. Schulman et al. bound the gap by a constant times the largest
-KL divergence between the policies over states, so maximising the surrogate minus a KL penalty improves $J$
-monotonically <Cite id="schulman2015" />.
-
-## TRPO
-
-TRPO turns the penalty into a constraint on the average KL divergence, which permits larger steps:
+The gap between the surrogate and the true change is bounded by how far the policies differ. Kakade and Langford bounded
+it for mixtures $\pi' = (1 - \alpha)\pi + \alpha\tilde\pi$ of the old policy with a greedy one, and chose the mixing
+weight $\alpha$ to guarantee improvement, a scheme called **conservative policy iteration** <Cite id="kakade2002" />.
+Schulman et al. extended the bound to any pair of policies <Cite id="schulman2015" />:
 
 $$
-\max_{\thetavec}\ \expect_t\brack{r_t(\thetavec)\hat A_t}
-\quad\text{subject to}\quad
-\expect_t\brack{\KL\paren{\pi_{\text{old}}(\cdot \mid s_t) \,\|\, \pi_{\thetavec}(\cdot \mid s_t)}} \le \delta.
+\begin{aligned}
+J(\pi') - J(\pi) &\ge L_\pi(\pi') - C\max_s \KL\paren{\pi(\cdot \mid s) \,\|\, \pi'(\cdot \mid s)}, \\
+C &= \frac{4\epsilon\gamma}{(1 - \gamma)^2},
+\end{aligned}
 $$
 
-Near $\thetavec_{\text{old}}$ the objective is linear, $\gvec\transpose\Delta$ with $\gvec$ the policy gradient and
-$\Delta = \thetavec - \thetavec_{\text{old}}$. The KL divergence is quadratic, $\frac12\Delta\transpose\Fmat\Delta$,
-where $\Fmat$ is the <Gloss name="fisher-information">Fisher information</Gloss> matrix of the policy, because the KL
-divergence and its gradient vanish at $\Delta = 0$. Setting the gradient of the Lagrangian
-$\gvec\transpose\Delta - \mu(\frac12\Delta\transpose\Fmat\Delta - \delta)$ to zero gives
-$\Delta \propto \Fmat^{-1}\gvec$. Scaling it so the constraint holds with equality gives
+where $\epsilon = \max_{s, a}\abs{A_\pi(s, a)}$ is the largest advantage. The bound follows from coupling the two
+policies so that they choose different actions with probability at most the total-variation distance between them, and
+from Pinsker's inequality, which bounds the squared total-variation distance by the KL divergence.
 
-$$
-\Delta = \sqrt{\frac{2\delta}{\gvec\transpose\Fmat^{-1}\gvec}}\,\Fmat^{-1}\gvec.
-$$
+The right-hand side $M(\pi')$ is zero at $\pi' = \pi$ and never exceeds the true change. Choosing $\pi'$ to maximise $M$
+therefore gives $J(\pi') - J(\pi) \ge M(\pi') \ge M(\pi) = 0$: the return never falls. Repeating the step is a
+minorise-maximise algorithm with **monotonic policy improvement**. Achiam et al. later proved a similar bound in terms
+of the KL divergence averaged over the old policy's states, the quantity that practical methods control
+<Cite id="achiam2017" />.
 
-$\Fmat^{-1}\gvec$ is the **natural policy gradient**, the steepest-ascent direction when distance is measured by KL
-divergence between policies rather than Euclidean distance between parameters. TRPO computes it by
-<Gloss name="cg">conjugate gradient</Gloss> using Fisher-vector products, never forming $\Fmat$, and then backtracks
-along $\Delta$ until the true KL constraint holds and the surrogate improves <Cite id="schulman2015" />.
+## Constraint or clip
 
-## PPO and why clipping works
+The constant $C$ grows as $(1 - \gamma)^{-2}$, which is 400 at $\gamma = 0.95$. The penalised step it certifies is too
+small to be useful. Practical methods keep the idea, maximise the surrogate while staying close to the old policy, and
+choose the size of the step by a hyperparameter.
 
-TRPO's second-order machinery is complex and does not fit architectures that share parameters between policy and
-<Gloss name="value-function">value function</Gloss>. PPO keeps the idea, stay close to the old policy, with a
-first-order objective <Cite id="schulman2017" />.
+| | TRPO | PPO |
+| --- | --- | --- |
+| Closeness | average KL divergence $\le \delta$, a hard constraint | ratio clipped to $[1 - \varepsilon, 1 + \varepsilon]$ inside the objective |
+| Typical size | $\delta = 0.01$ | $\varepsilon = 0.2$ |
+| Solver | natural-gradient direction by <Gloss name="cg">conjugate gradient</Gloss>, then a <NoteLink to="line-search">line search</NoteLink> | several epochs of first-order minibatch ascent |
+| Guarantee | each accepted step satisfies the constraint on the batch | none; the clip removes the incentive to move far |
 
-Consider one sample and the clipped term
-$\min(r\hat A, \operatorname{clip}(r, 1 - \varepsilon, 1 + \varepsilon)\hat A)$.
+<NoteLink to="trust-region-policy-optimisation">TRPO</NoteLink> maximises $L_\pi$ subject to an average KL divergence of
+at most $\delta$ <Cite id="schulman2015" />. The constraint is quadratic near $\pi$, with the
+<Gloss name="fisher-information">Fisher information</Gloss> matrix as its curvature, so the step follows the
+<NoteLink to="natural-policy-gradient">natural policy gradient</NoteLink>.
+<NoteLink to="proximal-policy-optimisation">PPO</NoteLink> replaces each ratio $r$ in the surrogate by
+$\min(r\hat A, \operatorname{clip}(r, 1 - \varepsilon, 1 + \varepsilon)\hat A)$, where $\hat A$ estimates the advantage.
+Moving a ratio beyond the clip range in the helpful direction then gains nothing, so a first-order optimiser has no
+reason to go there <Cite id="schulman2017" />.
 
-- **Positive advantage.** The action was better than average, and the objective rewards making it more likely. For
-  $r \le 1 + \varepsilon$ the two terms are equal or the unclipped one is smaller, and the objective is $r\hat A$. For
-  $r > 1 + \varepsilon$ the clipped term $(1 + \varepsilon)\hat A$ is smaller, so the objective is constant in $r$ and
-  its gradient is zero. Once the action's probability has risen by a factor $1 + \varepsilon$, this sample stops
-  pushing.
-- **Negative advantage.** Symmetrically, the objective is flat for $r < 1 - \varepsilon$: once the action's probability
-  has fallen by a factor $1 - \varepsilon$, the sample stops pushing it down.
-- **Moves in the wrong direction are not clipped.** If an update made a good action less likely ($r < 1$ with
-  $\hat A > 0$), the minimum picks the unclipped term $r\hat A$, and the full gradient pulls it back.
-
-Because it takes a minimum with the unclipped term, $L^{\text{CLIP}} \le \expect_t[r_t\hat A_t]$ always: it is a
-pessimistic lower bound on the surrogate that agrees with it to first order at $r = 1$. The incentive to move each
-ratio outside $[1 - \varepsilon, 1 + \varepsilon]$ is removed, so running several epochs of minibatch updates on the
-same batch does not drive the policy far from the one that collected it. Clipping does not enforce a hard bound; ratios
-can still leave the interval through the effect of other samples on shared parameters.
-
-Typical settings are $\varepsilon = 0.2$, advantages from <NoteLink to="actor-critic">GAE</NoteLink>
-with $\lambda = 0.95$, and 3 to 10 epochs per batch <Cite id="schulman2017" />.
-
-<ClippedObjective />
-
-The full PPO loss adds a value-function error term and an entropy bonus, as in A2C. A variant replaces clipping by a
-KL penalty $\beta\,\KL(\pi_{\text{old}} \,\|\, \pi_{\thetavec})$ whose weight $\beta$ is doubled when the measured KL
-divergence exceeds a target and halved when it falls below; clipping performed better in the original experiments
-<Cite id="schulman2017" />.
+<CorridorSurrogate />
 
 ## Worked example
 
-**Clipped objective**, with $\varepsilon = 0.2$:
+**The short corridor.** Sutton and Barto's short corridor has three cells and a goal to the right of cell 2
+<Cite id="sutton2018" />. Each step costs a reward of $-1$. Moving left in cell 0 leaves the agent in cell 0, and cell 1
+reverses the actions, so left moves right and right moves left. The agent cannot tell the cells apart, so its policy is
+one number $p$, the probability of choosing right in every cell. Take $\gamma = 0.95$ and the old policy $p = 0.3$, so
+$J(\pi) = -9.773$.
 
-- $\hat A = 2$, $r = 1.3$: $\min(2.6,\ 1.2 \cdot 2) = 2.4$. The clipped term is active, and the gradient in $r$ is 0.
-- $\hat A = 2$, $r = 0.7$: $\min(1.4,\ 0.8 \cdot 2) = 1.4$. The unclipped term is active: the update will raise $r$.
-- $\hat A = -1$, $r = 0.7$: $\min(-0.7,\ -0.8) = -0.8$. The clipped term is active, and the gradient is 0.
+Policy evaluation on the model gives the old advantages, as (left, right): $(-0.511, 1.193)$ in cell 0,
+$(0.988, -2.306)$ in cell 1 and $(-2.274, 5.306)$ in cell 2. Right is good in cells 0 and 2 and bad in cell 1. The
+discounted visits are $\rho_\pi = (5.280, 2.698, 1.794)$.
 
-**Natural gradient step.** Suppose $\gvec = (1, 0)$, $\Fmat = \diag(4, 1)$ and $\delta = 0.02$. Then
-$\Fmat^{-1}\gvec = (0.25, 0)$, $\gvec\transpose\Fmat^{-1}\gvec = 0.25$, the scale is $\sqrt{0.04/0.25} = 0.4$, and
-$\Delta = (0.1, 0)$. The quadratic KL is $\frac12 \cdot 4 \cdot 0.1^2 = 0.02 = \delta$. The first parameter has high
-Fisher information, so the policy is sensitive to it, and the step along it is short.
+**Step 1: the surrogate.** In each cell $0.7A_\pi(s, \text{left}) + 0.3A_\pi(s, \text{right}) = 0$. The surrogate of a
+new policy $p$ is therefore
+$L_\pi(p) = (p - 0.3)\sum_s \rho_\pi(s)\paren{A_\pi(s, \text{right}) - A_\pi(s, \text{left})}$. The sum is
+$5.280 \cdot 1.704 - 2.698 \cdot 3.294 + 1.794 \cdot 7.580 = 13.71$, so $L_\pi(p) = 13.71(p - 0.3)$. It grows without
+limit in $p$.
+
+**Step 2: the truth.** Evaluating each new policy exactly shows that the return rises only up to $p = 0.591$, an
+improvement of $1.786$, and then falls. At $p = 0.95$ the surrogate promises $8.91$ while the return drops by $4.53$.
+The surrogate is wrong far from $p = 0.3$ because the new policy visits cell 1, where right is bad, more often than the
+old one did.
+
+**Step 3: the bound.** The largest advantage is $\epsilon = 5.306$, so $C = 4 \cdot 5.306 \cdot 0.95/0.05^2 = 8065$. The
+penalised surrogate is maximised at $p = 0.30036$, a guaranteed gain of about $0.005$.
+
+**Step 4: a KL constraint.** The policies with $\KL(\pi \,\|\, \pi') \le 0.02$ form the interval $p \in [0.214, 0.396]$.
+The surrogate is linear, so its constrained maximum is at $p = 0.396$, where $L_\pi = 1.317$ and the true improvement is
+$1.025$.
+
+**Step 5: a clip.** With $\varepsilon = 0.2$ the clipped surrogate rises with $p$ until the ratio of the right action
+reaches $1.2$, at $p = 0.36$, and falls after it. Its maximum gives a true improvement of $0.703$.
+
+Both practical rules give a real improvement from one batch. The KL constraint and the clip stop where the surrogate is
+still a fair guide, and the bound stops far earlier.
+
+**Clipping one sample.** With $\varepsilon = 0.2$, a sample's clipped term is
+$\min(r\hat A, \operatorname{clip}(r, 0.8, 1.2)\hat A)$.
+
+- $\hat A = 2$, $r = 1.3$: $\min(2.6, 1.2 \cdot 2) = 2.4$. The clipped term is active, and the gradient in $r$ is 0.
+- $\hat A = 2$, $r = 0.7$: $\min(1.4, 0.8 \cdot 2) = 1.4$. The unclipped term is active, and the update raises $r$.
+- $\hat A = -1$, $r = 0.7$: $\min(-0.7, -0.8) = -0.8$. The clipped term is active, and the gradient is 0.
+
+**A KL-constrained step.** Suppose the policy gradient is $\gvec = (1, 0)$, the Fisher information is
+$\Fmat = \diag(4, 1)$ and $\delta = 0.02$. The quadratic model of the KL divergence is
+$\frac12\Delta\transpose\Fmat\Delta$ for a step $\Delta$. The constrained step is
+$\Delta = \sqrt{2\delta/(\gvec\transpose\Fmat^{-1}\gvec)}\,\Fmat^{-1}\gvec$. Here $\Fmat^{-1}\gvec = (0.25, 0)$,
+$\gvec\transpose\Fmat^{-1}\gvec = 0.25$, the scale is $\sqrt{0.04/0.25} = 0.4$ and $\Delta = (0.1, 0)$. The quadratic KL
+is $\frac12 \cdot 4 \cdot 0.1^2 = 0.02 = \delta$. The policy is sensitive to the first parameter, so the step along it
+is short.
 
 ## Assumptions
 
-- **Good advantage estimates.** Both methods improve the surrogate; the surrogate is only as good as $\hat A_t$.
-- **Small policy change per batch.** The surrogate approximates $J$ only near $\pi_{\text{old}}$.
+- **Advantage estimates.** The surrogate is only as good as the advantages. In practice $A_\pi$ is estimated from the
+  batch, often by <NoteLink to="generalised-advantage-estimation">generalised advantage estimation</NoteLink>, and the
+  bound no longer holds exactly.
+- **Small policy change per batch.** The surrogate predicts the return only near $\pi$. The guarantee uses the largest
+  KL divergence over states; the average divergence that TRPO constrains and the clip that PPO applies are heuristics in
+  its spirit.
+- **Discounting.** The bound needs $\gamma < 1$. Its constant grows as $(1 - \gamma)^{-2}$, so long horizons make it
+  loose.
 
 ## Pitfalls
 
-- **Implementation details matter.** Advantage normalisation, value clipping, learning-rate annealing, observation
-  normalisation and gradient clipping all change PPO's results substantially.
-- **Too many epochs.** Clipping weakens but does not remove the drift; monitor the average KL divergence and stop the
-  epochs early if it exceeds a threshold.
+- **Reading the bound as a recipe.** The certified step is tiny. The hyperparameters $\delta$ and $\varepsilon$ set the
+  step size in practice, and a value that is too large can still lower the return.
+- **Trusting the surrogate far from the data.** The surrogate is linear in the action probabilities and grows without
+  limit. Its value at a distant policy says nothing about that policy's return.
+- **Estimating the KL divergence on the wrong side.** The constraint uses
+  $\KL(\pi_{\text{old}} \,\|\, \pi_{\text{new}})$, an expectation over the old policy's actions, which the batch can
+  estimate. The reverse divergence needs samples from the new policy.

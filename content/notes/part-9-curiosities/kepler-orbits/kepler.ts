@@ -1,28 +1,36 @@
 /**
- * The Kepler problem for one body about a fixed mass, in units with G M = 1: the potential and its closed-form
- * gradient for `symplectic`, the conserved quantities and orbital elements of a start (position, velocity), the
+ * The Kepler problem for one body about a fixed mass, in units with G M = 1: the closed-form velocity and force as the
+ * engine's `SeparableSystem`, the conserved quantities and orbital elements of a start (position, velocity), the
  * closed-form conic, and the orbit integrated by velocity Verlet up to one period or until it leaves the view.
  */
-import { hamiltonianSystem, symplectic, withEvents, type SeparableHamiltonian } from 'aifn-compute/dynamics/ode'
-import { toFlat, type Tensor } from 'aifn-compute/foundation/tensor'
-import { trace } from 'aifn-compute/foundation/trace'
+import {
+  hermiteSegment,
+  separableField,
+  symplecticStep,
+  VELOCITY_VERLET,
+  type SeparableSystem,
+} from 'omai-engine/dynamics/ode'
+import { brentq } from 'omai-engine/numerics/roots'
+import { stack, tensor, toFlat, type Value } from 'omai-engine/tensor'
 
 export type V2 = [number, number]
 
 /** The gravitational parameter μ = G M of the central mass. */
 export const MU = 1
 
-/** H(q, p) = |p|²/2 − μ/|q| for a unit-mass body; the force gradient is μ q/|q|³. */
-export const KEPLER: SeparableHamiltonian = {
-  potential: (q) => {
-    const [x, y] = toFlat(q)
-    return -MU / Math.hypot(x, y)
-  },
-  potentialGradient: (q) => {
+/** H(q, p) = |p|²/2 − μ/|q| for a unit-mass body: the velocity is p and the force −μ q/|q|³. */
+export const KEPLER: SeparableSystem = {
+  velocity: (p) => p,
+  force: (q) => {
     const [x, y] = toFlat(q)
     const r = Math.hypot(x, y)
     const r3 = r * r * r
-    return [(MU * x) / r3, (MU * y) / r3]
+    return tensor([(-MU * x) / r3, (-MU * y) / r3])
+  },
+  energy: (q, p) => {
+    const [x, y] = toFlat(q)
+    const [px, py] = toFlat(p)
+    return (px * px + py * py) / 2 - MU / Math.hypot(x, y)
   },
 }
 
@@ -118,36 +126,52 @@ export function integrateOrbit(r0: V2, v0: V2, { rExit = 8, tMax = 60 } = {}): O
   const tEnd = Math.min(el.period, tMax)
   const rp = Math.max(el.pericentre, 1e-4)
   const stepSize = Math.max(Math.min(0.02 * Math.sqrt((rp * rp * rp) / MU), 0.01), tEnd / MAX_STEPS)
-  const { rhs } = hamiltonianSystem(KEPLER)
-  // Stop when the body passes rExit outwards: g = |q| − rExit rising through zero.
-  const exit = {
-    name: 'leaves the view',
-    g: (_t: number, s: Tensor) => {
-      const [x, y] = toFlat(s)
-      return Math.hypot(x, y) - rExit
-    },
-    direction: 1 as const,
-    terminal: true,
+  const energy = (q: Value, p: Value) => KEPLER.energy?.(q, p) ?? NaN
+  const field = separableField(KEPLER)
+  // Stop when the body passes rExit outwards: g = |q| − rExit rising through zero, located by Brent's method on the
+  // cubic Hermite interpolant of the step in (q, p).
+  const g = (y: Value) => {
+    const [x, yy] = toFlat(y)
+    return Math.hypot(x, yy) - rExit
   }
-  const alg = withEvents(symplectic(KEPLER, 'velocity-verlet', { stepSize, tEnd }), rhs, [exit])
-  const tr = trace(alg, { q0: r0, p0: v0 }, MAX_STEPS + 1, {
-    keep: 'none',
-    stopOnNonFinite: true,
-    record: {
-      t: (s) => s.time,
-      x: (s) => toFlat(s.x)[0],
-      y: (s) => toFlat(s.x)[1],
-      e: (s) => s.energyError,
-    },
-  })
-  return {
-    t: toFlat(tr.series.t),
-    x: toFlat(tr.series.x),
-    y: toFlat(tr.series.y),
-    energyError: toFlat(tr.series.e),
-    stepSize,
-    steps: tr.meta.steps,
+  let q: Value = tensor(r0)
+  let p: Value = tensor(v0)
+  let time = 0
+  const H0 = energy(q, p)
+  const out: Orbit = { t: [0], x: [r0[0]], y: [r0[1]], energyError: [0], stepSize, steps: 0 }
+  let gOld = g(q)
+  while (out.steps < MAX_STEPS && time < tEnd) {
+    // Velocity Verlet at the fixed step, the last step shortened to land on tEnd.
+    const h = Math.min(stepSize, tEnd - time)
+    const next = symplecticStep(KEPLER, q, p, h, VELOCITY_VERLET)
+    const tNew = h === tEnd - time ? tEnd : time + h
+    out.steps++
+    const gNew = g(next.q)
+    if (gOld < 0 && gNew >= 0) {
+      const y0 = stack([q, p])
+      const y1 = stack([next.q, next.p])
+      const step = hermiteSegment(time, y0, field(time, y0), tNew, y1, field(tNew, y1))
+      const te = brentq((t) => g(step.at(t)), time, tNew).root
+      const [ex, ey, epx, epy] = toFlat(step.at(te))
+      out.t.push(te)
+      out.x.push(ex)
+      out.y.push(ey)
+      out.energyError.push(energy(tensor([ex, ey]), tensor([epx, epy])) - H0)
+      break
+    }
+    q = next.q
+    p = next.p
+    time = tNew
+    gOld = gNew
+    const [x, y] = toFlat(q)
+    const e = energy(q, p) - H0
+    if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(e)) break
+    out.t.push(time)
+    out.x.push(x)
+    out.y.push(y)
+    out.energyError.push(e)
   }
+  return out
 }
 
 /** The index of the last entry of an ascending `ts` at or before `t` (0 if none). */

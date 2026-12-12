@@ -1,20 +1,11 @@
-import { useMemo } from 'react'
-import {
-  Area,
-  Curve,
-  Figure,
-  float,
-  formatNumber,
-  int,
-  Plot,
-  Points,
-  Readout,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
-import { linspace, toFlat } from 'aifn-compute/foundation/tensor'
-import { normal, stream, uniform } from 'aifn-compute/foundation/random'
-import { logGamma } from 'aifn-compute/numerics/special'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { beta } from 'omai-engine/dists'
+import { Generator, keyFromPath } from 'omai-engine/random'
+import { item, linspace, toFlat } from 'omai-engine/tensor'
 
 const XS = toFlat(linspace(0, 6, 121))
 const TEST = 3000
@@ -28,26 +19,22 @@ const COV = toFlat(linspace(0.5, 1, 301))
  * calibration residual. The right chart is the Beta(n + 1 − l, l) law of the coverage given the calibration set.
  */
 export function ConformalCoverage() {
-  const state = useFigureState({
-    alpha: float(0.1, { min: 0.02, max: 0.3, step: 0.01, label: 'miscoverage α' }),
-    n: int(100, { min: 10, max: 2000, step: 10, label: 'calibration points n', format: (v) => String(v) }),
-    seed: int(1, { min: 1, max: 50, step: 1, label: 'calibration seed', format: (v) => String(v) }),
-  })
+  const { values: state, set } = useParams({ alpha: 0.1, n: 100, seed: 1 })
 
   const test = useMemo(() => {
-    const g = stream(999)
+    const g = new Generator(999)
     return Array.from({ length: TEST }, () => {
-      const x = 6 * uniform(g)
-      return { x, y: mean(x) + noise(x) * normal(g) }
+      const x = 6 * item(g.uniform([]))
+      return { x, y: mean(x) + noise(x) * item(g.normal([])) }
     })
   }, [])
 
   const r = useMemo(() => {
-    const g = stream(state.seed)
+    const g = new Generator(keyFromPath(0, state.seed))
     const scores: number[] = []
     for (let i = 0; i < state.n; i++) {
-      const x = 6 * uniform(g)
-      scores.push(Math.abs(noise(x) * normal(g)))
+      const x = 6 * item(g.uniform([]))
+      scores.push(Math.abs(noise(x) * item(g.normal([]))))
     }
     scores.sort((a, b) => a - b)
     const k = Math.ceil((state.n + 1) * (1 - state.alpha))
@@ -57,11 +44,7 @@ export function ConformalCoverage() {
     const high = test.filter((p) => p.x >= 4)
     const l = Math.floor((state.n + 1) * state.alpha)
     // Beta(n + 1 − l, l) density of the conditional coverage; undefined when l = 0 (the interval is infinite).
-    const aB = state.n + 1 - l
-    const bB = l
-    const logB = logGamma(aB) + logGamma(bB) - logGamma(aB + bB)
-    const density =
-      l > 0 ? COV.map((c) => Math.exp((aB - 1) * Math.log(c) + (bB - 1) * Math.log(1 - c) - logB)) : COV.map(() => 0)
+    const density = l > 0 ? toFlat(beta(state.n + 1 - l, l).prob(COV)) : COV.map(() => 0)
     return {
       q,
       k,
@@ -73,47 +56,111 @@ export function ConformalCoverage() {
     }
   }, [state.alpha, state.n, state.seed, test])
 
-  const band = Number.isFinite(r.q) ? r.q : 10
+  const halfWidth = Number.isFinite(r.q) ? r.q : 10
   const top = Math.max(...r.density, 1) * 1.1
 
-  const xAxis = useAxis({ label: 'x', range: [0, 6] })
-  const yAxis = useAxis({ label: 'y', range: [-2.5, 4.5] })
-  const xAxis2 = useAxis({ label: 'coverage given the calibration set', range: [0.5, 1] })
-  const yAxis2 = useAxis({ label: 'density', range: [0, top] })
-  return (
-    <Figure
-      title="Split conformal intervals and their coverage"
-      state={state}
-      caption="Left: test points and the conformal interval f(x) ± q̂, where q̂ is the ⌈(n + 1)(1 − α)⌉-th smallest absolute residual on n calibration points. Right: the distribution of the coverage you get for a random calibration set, Beta(n + 1 − l, l) with l = ⌊(n + 1)α⌋; the dashed line is the target 1 − α and the dot the coverage of this calibration set on 3000 test points. Change the seed to redraw the calibration set. Coverage holds on average over x but not in each region: the noise grows with x."
+  const t = useTokens()
+  const buildIntervals = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          points([
+            {
+              name: 'test points',
+              x: test.slice(0, 600).map((p) => p.x),
+              y: test.slice(0, 600).map((p) => p.y),
+              colour: t.muted,
+              opacity: 0.7,
+            },
+          ]),
+          lines([
+            { name: 'model f(x)', x: XS, y: XS.map(mean), colour: t.fg, width: 2 },
+            { name: 'upper f(x) + q̂', x: XS, y: XS.map((x) => mean(x) + halfWidth), colour: t.tab0, width: 2 },
+            { name: 'lower f(x) − q̂', x: XS, y: XS.map((x) => mean(x) - halfWidth), colour: t.tab0, width: 2 },
+          ]),
+        ],
+        { figure: fig, x: { label: 'x', limits: [0, 6] }, y: { label: 'y', limits: [-2.5, 4.5] } },
+      ),
+    [test, halfWidth, t],
+  )
+  const buildLaw = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'Beta(n + 1 − l, l)', x: COV, y: r.density, colour: t.tab1, width: 2, area: true },
+            {
+              name: 'target 1 − α',
+              x: [1 - state.alpha, 1 - state.alpha],
+              y: [0, top],
+              colour: t.muted,
+              width: 1,
+              opacity: 0.7,
+              dash: 'dashed',
+            },
+          ]),
+          points([{ name: 'this calibration set', x: [r.coverage], y: [0], colour: t.fg }]),
+        ],
+        {
+          figure: fig,
+          x: { label: 'coverage given the calibration set', limits: [0.5, 1] },
+          y: { label: 'density', limits: [0, top] },
+        },
+      ),
+    [r, state.alpha, top, t],
+  )
 
-      readouts={
+  return (
+    <FigureFrame
+      width="fill"
+      height="auto"
+      title="Split conformal intervals and their coverage"
+      caption="Left: test points and the conformal interval f(x) ± q̂, where q̂ is the ⌈(n + 1)(1 − α)⌉-th smallest absolute residual on n calibration points. Right: the distribution of the coverage you get for a random calibration set, Beta(n + 1 − l, l) with l = ⌊(n + 1)α⌋; the dashed line is the target 1 − α and the dot the coverage of this calibration set on 3000 test points. Change the seed to redraw the calibration set. Coverage holds on average over x but not in each region: the noise grows with x."
+      controls={
         <>
-          <Readout label="q̂" value={Number.isFinite(r.q) ? formatNumber(r.q) : '∞'} />
-          <Readout label="rank used" value={`${r.k} of ${state.n}`} />
-          <Readout label="test coverage" value={formatNumber(r.coverage)} />
-          <Readout label="coverage, x < 2" value={formatNumber(r.coverLow)} />
-          <Readout label="coverage, x ≥ 4" value={formatNumber(r.coverHigh)} />
+          <NumberField
+            label="miscoverage α"
+            value={state.alpha}
+            onChange={(v) => set({ alpha: v })}
+            min={0.02}
+            max={0.3}
+            step={0.01}
+            slider={false}
+          />
+          <NumberField
+            label="calibration points n"
+            value={state.n}
+            onChange={(v) => set({ n: v })}
+            min={10}
+            max={2000}
+            step={10}
+            integer
+            slider={false}
+          />
+          <NumberField
+            label="calibration seed"
+            value={state.seed}
+            onChange={(v) => set({ seed: v })}
+            min={1}
+            max={50}
+            step={1}
+            integer
+            slider={false}
+          />
         </>
       }
+      readouts={[
+        { label: 'q̂', value: Number.isFinite(r.q) ? formatNumber(r.q) : '∞' },
+        { label: 'rank used', value: `${r.k} of ${state.n}` },
+        { label: 'test coverage', value: formatNumber(r.coverage) },
+        { label: 'coverage, x < 2', value: formatNumber(r.coverLow) },
+        { label: 'coverage, x ≥ 4', value: formatNumber(r.coverHigh) },
+      ]}
     >
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <Plot x={xAxis} y={yAxis} height={300}>
-          <Points
-            name="test points"
-            x={test.slice(0, 600).map((p) => p.x)}
-            y={test.slice(0, 600).map((p) => p.y)}
-            muted
-          />
-          <Curve name="model f(x)" x={XS} y={XS.map(mean)} emphasis />
-          <Curve name="upper f(x) + q̂" x={XS} y={XS.map((x) => mean(x) + band)} slot={0} />
-          <Curve name="lower f(x) − q̂" x={XS} y={XS.map((x) => mean(x) - band)} slot={0} />
-        </Plot>
-        <Plot x={xAxis2} y={yAxis2} height={300}>
-          <Area name="Beta(n + 1 − l, l)" x={COV} y={r.density} slot={1} />
-          <Curve name="target 1 − α" x={[1 - state.alpha, 1 - state.alpha]} y={[0, top]} dashed muted />
-          <Points name="this calibration set" x={[r.coverage]} y={[0]} emphasis />
-        </Plot>
+        <ResponsiveChart className="min-w-0" aspect={720 / 300} narrowAspect={350 / 300} build={buildIntervals} />
+        <ResponsiveChart className="min-w-0" aspect={720 / 300} narrowAspect={350 / 300} build={buildLaw} />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

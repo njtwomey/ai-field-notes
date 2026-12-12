@@ -1,10 +1,10 @@
 /**
  * Layer specs of well-known image classifiers, for the cost explorers of this sub-chapter. Each model is a list of
- * labelled stages that `networkCost` (from `aifn-compute/nn/functional`) walks from a 224 × 224 RGB input (32 × 32
+ * labelled stages that `networkCost` (from `./network-cost.ts`, on omai-engine's `layerCost`) walks from a 224 × 224 RGB input (32 × 32
  * grey for LeNet-5). The specs follow the papers; where torchvision differs, the torchvision variant is an option, so
  * the self-check can compare parameter counts with torchvision's published numbers.
  */
-import type { LayerSpec, SequenceLayer } from 'aifn-compute/nn/functional'
+import type { LayerSpec, SequenceLayer } from './network-cost.ts'
 
 export type Model = {
   id: string

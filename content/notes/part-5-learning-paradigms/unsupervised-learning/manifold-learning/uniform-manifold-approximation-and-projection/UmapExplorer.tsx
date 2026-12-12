@@ -1,72 +1,100 @@
-import { useMemo, useState } from 'react'
-import { digits } from 'aifn-methods/data/synthetic'
-import { fuzzyGraph, jointProbabilities, tsneSteps, umapSteps } from 'aifn-methods/unsupervised/embedding/neighbour'
-import { stream } from 'aifn-compute/foundation/random'
-import { fromData, toFlat, toRows } from 'aifn-compute/foundation/tensor'
-import { trace } from 'aifn-compute/foundation/trace'
-import { ControlGroup, Figure, NumberSelector, Player, Plot, Points, Readout, Select, useAxis } from 'aifn-render'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { cartesian, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import {
+  ControlPanel,
+  FigureFrame,
+  NumberField,
+  Player,
+  ResponsiveChart,
+  Select,
+  usePlayback,
+  useTokens,
+} from 'omai-render/react'
+import { tsne, tsneAlgorithm, tsneSetup, umap, umapAlgorithm, umapSetup } from 'omai-engine/manifold'
+import { keyFromPath } from 'omai-engine/random'
+import { iterate } from 'omai-engine/trace'
+import { fitRange, groupedPoints, useHeldRange } from '../../_shared/charts'
+import { glyphDigits } from './glyphDigits'
 
-const METHOD_OPTIONS = [
+type Method = 'umap' | 'tsne'
+type Frame = 'run' | 'grow' | 'step'
+
+const METHOD_OPTIONS: { value: Method; label: string }[] = [
   { value: 'umap', label: 'UMAP (Fuzzy Simplicial Set)' },
   { value: 'tsne', label: 't-SNE (Exact KL Minimisation)' },
 ]
 
-const FRAME_OPTIONS = [
+const FRAME_OPTIONS: { value: Frame; label: string }[] = [
   { value: 'run', label: 'Fixed across whole run (shows expansion)' },
   { value: 'grow', label: 'Grow only (widens as points separate)' },
   { value: 'step', label: 'Fit each step (normalised view)' },
 ]
 
+const DIGIT_NAMES = Array.from({ length: 8 }, (_, c) => `Digit ${c}`)
+
 const fmt = (v: number | null | undefined, digits = 3) =>
   v !== null && v !== undefined && Number.isFinite(v) ? String(Number(v.toPrecision(digits))) : '—'
 
 export function UmapExplorer() {
-  const [method, setMethod] = useState<'umap' | 'tsne'>('umap')
-  const [frame, setFrame] = useState<'run' | 'grow' | 'step'>('run')
+  const [method, setMethod] = useState<Method>('umap')
+  const [frame, setFrame] = useState<Frame>('run')
   const [perplexity, setPerplexity] = useState(15)
   const [neighbours, setNeighbours] = useState(12)
-  const [stepIndex, setStepIndex] = useState(0)
+  const tk = useTokens()
 
-  // 35-dimensional 5x7 binary digit glyphs
-  const data = useMemo(() => {
-    const d = digits(stream('lab/embed/digits'), { perClass: 16, flip: 0.08, noise: 0.15 })
-    const labels = toFlat(d.y!)
-    const keep = labels.map((_, i) => i).filter((i) => labels[i] < 8)
-    const rows = toRows(d.x)
-    return {
-      x: fromData(Float64Array.from(keep.flatMap((i) => rows[i])), [keep.length, rows[0].length]),
-      y: keep.map((i) => labels[i]),
-    }
-  }, [])
+  // 35-dimensional 5x7 noisy digit glyphs, classes 0 to 7.
+  const data = useMemo(() => glyphDigits('lab/embed/digits', { perClass: 16, flip: 0.08, noise: 0.15, classes: 8 }), [])
 
   // Run embedding optimization trace
   const run = useMemo(() => {
+    // Every 10th of 600 exact t-SNE iterations, from tiny random positions with 250 steps of early exaggeration.
     if (method === 'tsne') {
-      const t = trace(tsneSteps(jointProbabilities(data.x, perplexity)), {}, 600, {
-        stream: stream('umap/tsne'),
-        every: 10,
-        record: { cost: (s) => s.kl },
+      const h = { ...tsne.hyper, perplexity, init: 'random' as const, method: 'exact' as const, maxIter: 600 }
+      const setup = tsneSetup(data.x, h, keyFromPath(0, 'umap', 'tsne'))
+      const algorithm = tsneAlgorithm(setup.p, setup.start, {
+        learningRate: setup.learningRate,
+        earlyExaggeration: h.earlyExaggeration,
+        exaggerationIter: h.exaggerationIter,
       })
+      const kept = Array.from(iterate(algorithm, { maxSteps: 600 })).filter(({ t }) => t % 10 === 0)
       return {
-        index: t.index,
-        steps: t.steps.map((s) => toRows(s.embedding)),
-        cost: toFlat(t.series.cost),
+        index: kept.map(({ t }) => t),
+        steps: kept.map(({ state }) => state.y),
+        cost: kept.map(({ state }) => state.kl),
         label: 'KL(P ‖ Q)',
       }
     }
-    const t = trace(umapSteps(fuzzyGraph(data.x, neighbours), { epochs: 200 }), {}, 200, {
-      stream: stream('umap/umap'),
-      every: 2,
+    // Every 2nd of 200 UMAP epochs, from the spectral start, with the learning rate decaying linearly from 1.
+    const h = { ...umap.hyper, nNeighbors: neighbours, nEpochs: 200 }
+    const setup = umapSetup(data.x, h, keyFromPath(0, 'umap', 'umap'))
+    const algorithm = umapAlgorithm(setup.weights, setup.start, {
+      nEpochs: h.nEpochs,
+      a: setup.a,
+      b: setup.b,
+      negativeSampleRate: h.negativeSampleRate,
+      learningRate: h.learningRate,
     })
+    const kept = Array.from(
+      iterate(algorithm, { maxSteps: h.nEpochs, key: keyFromPath(0, 'umap', 'umap', 'layout') }),
+    ).filter(({ t }) => t % 2 === 0)
     return {
-      index: t.index,
-      steps: t.steps.map((s) => toRows(s.embedding)),
-      cost: t.steps.map((s) => s.alpha),
+      index: kept.map(({ t }) => t),
+      steps: kept.map(({ state }) => state.y),
+      // The rate the epoch that reached step t used: α₀ (1 − (t − 1) / epochs), and α₀ at the start.
+      cost: kept.map(({ t }) => h.learningRate * (t === 0 ? 1 : 1 - (t - 1) / h.nEpochs)),
       label: 'Learning Rate α',
     }
   }, [method, perplexity, neighbours, data])
 
-  const k = Math.min(stepIndex, run.steps.length - 1)
+  const walk = usePlayback(run.steps.length, { fps: 60 })
+  const { pause, seek } = walk
+  // A new method starts the walk-through again at its first step.
+  useEffect(() => {
+    pause()
+    seek(0)
+  }, [method, pause, seek])
+  const k = Math.min(walk.frame, run.steps.length - 1)
   const e = run.steps[k]
   const layout = useMemo(() => ({ x: e.map((r) => r[0]), y: e.map((r) => r[1]) }), [e])
 
@@ -85,97 +113,74 @@ export function UmapExplorer() {
   }, [run])
 
   const key = `${method}:${perplexity}:${neighbours}`
-  const z0 = useAxis({
-    label: 'z₁ (Embedding Dimension 1)',
-    ...(frame === 'run' ? { range: runRange, key } : frame === 'grow' ? { hold: 'union' as const, key } : {}),
-    nice: false,
-  })
-  const z1 = useAxis({
-    label: 'z₂ (Embedding Dimension 2)',
-    equal: z0,
-    ...(frame === 'run' ? { range: runRange, key } : frame === 'grow' ? { hold: 'union' as const, key } : {}),
-    nice: false,
-  })
+  const stepRange = fitRange([...layout.x, ...layout.y])
+  const grown = useHeldRange(stepRange, key)
+  const limits = frame === 'run' ? runRange : frame === 'grow' ? grown : stepRange
 
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian([points(groupedPoints(tk, layout.x, layout.y, data.y, DIGIT_NAMES, { size: 8 }))], {
+        figure: fig,
+        aspect: 'equal',
+        x: { label: 'z₁ (Embedding Dimension 1)', limits },
+        y: { label: 'z₂ (Embedding Dimension 2)', limits },
+      }),
+    [layout, data, limits, tk],
+  )
+
+  const stepName = method === 'tsne' ? 'Iteration' : 'Epoch'
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="UMAP vs t-SNE: Iteration-by-Iteration Manifold Layout"
       purpose="UMAP constructs a fuzzy simplicial set representation of the high-dimensional data and minimises cross-entropy to place points in 2D, while t-SNE minimises Kullback-Leibler divergence between Student-t and Gaussian affinities."
-      defaultSize="L"
+      playback={walk}
       controls={
-        <div className="flex flex-col gap-3">
-          <ControlGroup title="1 · Manifold Embedding Method">
-            <Select
-              label="Algorithm"
-              value={method}
-              onChange={(v) => {
-                setMethod(v as 'umap' | 'tsne')
-                setStepIndex(0)
-              }}
-              options={METHOD_OPTIONS}
-            />
+        <div className="flex w-full flex-col gap-3">
+          <ControlPanel title="1 · Manifold Embedding Method" columns={3}>
+            <Select label="Algorithm" value={method} onChange={setMethod} options={METHOD_OPTIONS} />
             {method === 'umap' ? (
-              <NumberSelector
+              <NumberField
                 label="k Nearest Neighbours (n_neighbors)"
                 value={neighbours}
                 onChange={setNeighbours}
                 min={3}
                 max={40}
                 step={1}
-                suggestions={[5, 12, 20, 30]}
+                integer
+                ladder={[5, 12, 20, 30]}
               />
             ) : (
-              <NumberSelector
+              <NumberField
                 label="Perplexity"
                 value={perplexity}
                 onChange={setPerplexity}
                 min={3}
                 max={50}
                 step={1}
-                suggestions={[5, 15, 30, 50]}
+                integer
+                ladder={[5, 15, 30, 50]}
               />
             )}
-            <Select
-              label="Axes Scaling Frame"
-              value={frame}
-              onChange={(v) => setFrame(v as 'run' | 'grow' | 'step')}
-              options={FRAME_OPTIONS}
-            />
-          </ControlGroup>
-
-          <ControlGroup title="2 · Optimization Playback">
-            <Player
-              value={k}
-              onChange={setStepIndex}
-              count={run.steps.length}
-              format={(i) => `${method === 'tsne' ? 'Iteration' : 'Epoch'} ${run.index[i]}`}
-              label={method === 'tsne' ? 'Iteration' : 'Epoch'}
-            />
-          </ControlGroup>
+            <Select label="Axes Scaling Frame" value={frame} onChange={setFrame} options={FRAME_OPTIONS} />
+          </ControlPanel>
+          <ControlPanel title="2 · Optimization Playback">
+            <Player controller={walk} stamp={(i) => `${stepName} ${run.index[Math.min(i, run.index.length - 1)]}`} />
+          </ControlPanel>
         </div>
       }
-      readouts={{
-        'Optimization Progress': (
-          <>
-            <Readout label={method === 'tsne' ? 'Iteration' : 'Epoch'} value={String(run.index[k])} />
-            <Readout label={run.label} value={fmt(run.cost[k])} />
-            <Readout label="Embedded Data Points" value={String(e.length)} />
-            <Readout label="Input Dimensionality" value="35D (5×7 pixel glyphs)" />
-          </>
-        ),
-      }}
+      readouts={[
+        { label: stepName, value: String(run.index[k]) },
+        { label: run.label, value: fmt(run.cost[k]) },
+        { label: 'Embedded Data Points', value: String(e.length) },
+        { label: 'Input Dimensionality', value: '35D (5×7 pixel glyphs)' },
+      ]}
       caption="35-dimensional noisy handwritten digit glyphs (classes 0 through 7) projected onto 2D. UMAP initializes from a Laplacian spectral layout and anneals its learning rate; t-SNE starts from tiny random positions with early exaggeration to pull clusters apart before expanding into final positions. Use the playback slider to step through the trajectory."
     >
-      <Plot x={z0} y={z1}>
-        <Points
-          name="Digit Glyphs"
-          x={layout.x}
-          y={layout.y}
-          group={data.y}
-          groupNames={Array.from({ length: 8 }, (_, c) => `Digit ${c}`)}
-          size={8}
-        />
-      </Plot>
-    </Figure>
+      <div className="mx-auto w-full max-w-lg">
+        <ResponsiveChart square build={build} />
+      </div>
+    </FigureFrame>
   )
 }

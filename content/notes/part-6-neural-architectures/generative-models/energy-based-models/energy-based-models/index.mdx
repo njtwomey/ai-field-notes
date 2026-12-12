@@ -6,10 +6,10 @@ tags: [deep-learning, generative-models, density-estimation, sampling, gradients
 aliases: [energy-based model, energy function, unnormalised density model, contrastive divergence, persistent contrastive divergence, PCD, short-run MCMC, positive phase, negative phase]
 requires: [langevin-dynamics, gradient]
 partOf: [deep-generative-models]
-related: [score-based-generative-models, markov-random-field, exponential-family, joint-energy-models, stochastic-gradient-langevin-dynamics, generative-adversarial-network]
-references: [lecun2006, hinton2002poe, tieleman2008, du2019, nijkamp2019, hyvarinen2005, song2019, gutmann2010]
+related: [score-based-generative-models, markov-random-field, exponential-family, joint-energy-models, composing-energy-based-models, noise-contrastive-estimation, energy-based-networks, stochastic-gradient-langevin-dynamics, generative-adversarial-network]
+references: [lecun2006, hinton2002poe, tieleman2008, du2019, nijkamp2019, hyvarinen2005, song2019, gutmann2010, grathwohl2020, du2020compositional]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-05
 ---
 
 import { EbmTraining } from './EbmTraining'
@@ -69,8 +69,9 @@ $$
 
 A step along this gradient lowers the energy at data points (the positive phase) and raises it at points the model
 currently finds likely (the negative phase). The gradient is zero when the model's samples and the data give the same
-expected $\nabla_{\thetavec} E$. For an exponential family this is moment matching: $\expect_{p_{\thetavec}}[\phivec]
-= \expect_{p_{\text{data}}}[\phivec]$. In code the gradient is obtained from the surrogate loss
+expected $\nabla_{\thetavec} E$. For an exponential family this is moment matching:
+$\expect_{p_{\thetavec}}[\phivec] = \expect_{p_{\text{data}}}[\phivec]$. In code the gradient is obtained from the
+surrogate loss
 
 $$
 \Lcal(\thetavec) = \frac1B \sum_{b=1}^B E_{\thetavec}(\xvec_b^+) - \frac1B \sum_{b=1}^B
@@ -82,9 +83,9 @@ treated as fixed inputs <Cite id="du2019" />.
 
 ### Sampling the negative phase with Langevin dynamics
 
-The negative phase needs samples from $p_{\thetavec}$. The score of an EBM is $\nabla_{\xvec} \log p_{\thetavec}(\xvec)
-= -\nabla_{\xvec} E_{\thetavec}(\xvec)$, free of $Z_{\thetavec}$, and one backward pass computes it. So
-<NoteLink to="langevin-dynamics">Langevin dynamics</NoteLink> applies directly:
+The negative phase needs samples from $p_{\thetavec}$. The score of an EBM is
+$\nabla_{\xvec} \log p_{\thetavec}(\xvec) = -\nabla_{\xvec} E_{\thetavec}(\xvec)$, free of $Z_{\thetavec}$, and one
+backward pass computes it. So <NoteLink to="langevin-dynamics">Langevin dynamics</NoteLink> applies directly:
 
 $$
 \xvec_{k+1} = \xvec_k - h\, \nabla_{\xvec} E_{\thetavec}(\xvec_k) + \sqrt{2h}\, \xivec_k, \qquad \xivec_k \sim
@@ -135,9 +136,10 @@ emerged, and both use heuristics that the theory does not require.
   <NoteLink to="variance-and-covariance">standard deviation</NoteLink> $\sigma$ samples $p_{\thetavec}^{1/T}$ at
   temperature $T = \sigma^2/(2c)$, a sharpened version of the model. The chains reach low-energy regions in fewer steps
   at the price of an inexact negative phase.
-- **Regularisation.** Spectral normalisation limits how sharply the energy can change, which keeps Langevin steps
-  stable. A weak penalty on the squared energies of positive and negative samples stops the energy values from
-  drifting to large magnitudes while their difference is unchanged <Cite id="du2019" />.
+- **Regularisation.** <NoteLink to="weight-and-spectral-normalisation">Spectral normalisation</NoteLink> limits how
+  sharply the energy can change, which keeps Langevin steps stable. A weak penalty on the squared energies of positive
+  and negative samples stops the energy values from drifting to large magnitudes while their difference is unchanged
+  <Cite id="du2019" />.
 
 In the figure, persistent chains with the correct noise approach the maximum-likelihood fit. Short-run chains from
 noise produce samples that match the data while the density itself fits worse. Reduced noise produces samples that sit
@@ -146,15 +148,46 @@ too close to the energy minima, and the model compensates by spreading its densi
 ### Score matching: training without samples
 
 <NoteLink to="score-based-generative-models">Score matching</NoteLink> avoids the negative phase altogether. It fits the
-model score $-\nabla_{\xvec} E_{\thetavec}$ to the score of the data by minimising $\expect_{p_{\text{data}}}\brack{\tfrac12\norm{\nabla_{\xvec} E_{\thetavec}}^2 - \trace\paren{\nabla_{\xvec}^2
-E_{\thetavec}}}$, which contains neither $Z_{\thetavec}$ nor samples from the model <Cite id="hyvarinen2005" />. The
-trace of the <NoteLink to="hessian">Hessian</NoteLink> is expensive in high dimensions; denoising score matching
-replaces it with a regression onto the score of a noise kernel.
+model score $-\nabla_{\xvec} E_{\thetavec}$ to the score of the data by minimising
+
+$$
+\expect_{p_{\text{data}}}\brack{\tfrac12\norm{\nabla_{\xvec} E_{\thetavec}}^2 - \trace\paren{\nabla_{\xvec}^2 E_{\thetavec}}},
+$$
+
+which contains neither $Z_{\thetavec}$ nor samples from the model <Cite id="hyvarinen2005" />. The trace of the
+<NoteLink to="hessian">Hessian</NoteLink> is expensive in high dimensions; denoising score matching replaces it with a
+regression onto the score of a noise kernel.
 <NoteLink to="diffusion-models-as-stochastic-differential-equations">Score-based diffusion</NoteLink> models take this
 route and learn the score directly, without an explicit energy <Cite id="song2019" />.
 **<Gloss name="nce">Noise-contrastive estimation</Gloss>** is a third route: it trains a classifier to separate data
 from samples of a known noise distribution, and the classifier's logit recovers the energy with $\log Z_{\thetavec}$ as
 a learned scalar <Cite id="gutmann2010" />.
+
+## The energy-based family
+
+The notes of this chapter and their neighbours elsewhere each change one part of the recipe above: what the energy is
+computed from, how it is trained, or how trained energies are reused.
+
+- **<NoteLink to="joint-energy-models">Joint energy-based models</NoteLink>** read a classifier's $K$ logits
+  $f_{\thetavec}(\xvec)$ as energies, $p_{\thetavec}(\xvec, y) \propto \exp(f_{\thetavec}(\xvec)[y])$, so that
+  $E_{\thetavec}(\xvec) = -\log\sum_y \exp f_{\thetavec}(\xvec)[y]$. The softmax classifier is unchanged; adding the
+  likelihood of $\xvec$, trained with persistent Langevin chains, improves calibration and
+  <NoteLink to="out-of-distribution-detection">out-of-distribution detection</NoteLink> <Cite id="grathwohl2020" />.
+- **<NoteLink to="composing-energy-based-models">Composing energy-based models</NoteLink>** reuses trained energies
+  without retraining. Adding energies multiplies densities, so separately trained concepts combine by conjunction;
+  subtracting one negates it; a log-sum-exp of energies gives a mixture.
+  <NoteLink to="diffusion-guidance">Classifier-free guidance</NoteLink> applies the same rule to the scores of
+  <NoteLink to="diffusion-models">diffusion models</NoteLink> <Cite id="du2020compositional" />.
+- **<NoteLink to="noise-contrastive-estimation">Noise-contrastive estimation</NoteLink>** trains an energy with no
+  sampler at all: <NoteLink to="logistic-regression">logistic regression</NoteLink> separates data from draws of a known
+  noise density, and $\log Z_{\thetavec}$ becomes one more parameter <Cite id="gutmann2010" />.
+- **<NoteLink to="energy-based-networks">Energy-based networks</NoteLink>** are the quadratic energies over binary units
+  that preceded deep energy-based models. A <NoteLink to="hopfield-network">Hopfield network</NoteLink> descends the
+  energy to recall a stored pattern; a <NoteLink to="boltzmann-machine">Boltzmann machine</NoteLink> samples $e^{-E}$
+  and learns its weights with the same positive and negative phases as above; the
+  <NoteLink to="restricted-boltzmann-machine">restricted Boltzmann machine</NoteLink> makes those phases cheap with
+  block Gibbs sampling; and the <NoteLink to="modern-hopfield-network">modern Hopfield network</NoteLink> has an energy
+  whose update step is <NoteLink to="scaled-dot-product-attention">softmax attention</NoteLink>.
 
 ## Worked example: one gradient step for a Gaussian energy
 

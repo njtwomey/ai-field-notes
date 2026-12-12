@@ -2,25 +2,248 @@
 title: 'Optimistic exploration in Markov decision processes'
 kind: concept
 summary: 'Optimism in the face of uncertainty plans in the most favourable MDP consistent with the data. R-max treats rarely tried state-actions as maximally rewarding; UCRL2 and UCB-VI add confidence bonuses to rewards or values and have regret close to the $\sqrt{T}$ lower bound.'
-tags: [reinforcement-learning, exploration, regret]
-aliases: ['R-max', 'UCRL2', 'UCB-VI', 'optimism under uncertainty', 'MBIE-EB', 'PAC-MDP']
+tags: [reinforcement-learning, exploration, regret, worked-example]
+aliases: ['R-max', 'UCRL2', 'UCB-VI', 'optimism under uncertainty', 'MBIE-EB', 'PAC-MDP', 'E3']
 requires: [exploration-in-reinforcement-learning, upper-confidence-bound-algorithm]
-related: [posterior-sampling-for-reinforcement-learning, value-iteration]
-references: []
-status: stub
-updated: 2026-10-17
+related: [posterior-sampling-for-reinforcement-learning, value-iteration, count-based-exploration-and-intrinsic-motivation, model-based-reinforcement-learning]
+references: [brafman2002, kearns2002, strehl2008, jaksch2010, azar2017, jin2018, osband2017, sutton2018, lattimore2020]
+status: draft
+updated: 2026-12-05
 ---
 
+import { OptimisticChain } from './OptimisticChain'
+
 <Definition>
-To be written.
+**Optimistic exploration** in a <NoteLink to="markov-decision-process">Markov decision process</NoteLink> learns a model
+of the transitions and rewards from visit counts, makes every poorly measured state-action pair look as good as the data
+allow, and acts optimally in that optimistic model. **R-max** replaces each pair tried fewer than $m$ times by a
+transition to a state that pays the largest reward for ever <Cite id="brafman2002" />. **UCRL2** plans in the best MDP
+inside confidence sets around the estimates <Cite id="jaksch2010" />, and **UCB-VI** adds a bonus of order
+$1/\sqrt{N(s, a)}$ to each estimated value <Cite id="azar2017" />.
 </Definition>
 
 ## Intuition
 
-## Details
+An agent that plans in its estimated model, a certainty-equivalent agent, never goes where its estimates say nothing is
+to be gained. If a state has not been visited, its estimated value is whatever the agent assumed, usually zero, and the
+plan avoids it. The estimate is never corrected, because correcting it needs exactly the visit the plan avoids.
+
+Optimism breaks this loop by assuming that the unknown is good. The plan then heads for poorly measured pairs on
+purpose, possibly many steps away, because the model promises reward there. Two things can happen. Either the pair
+really pays, and the agent has found reward. Or it does not, the visit adds to its count, its optimism shrinks, and the
+plan turns elsewhere. Each episode either earns nearly the optimal return or teaches the agent something about a pair it
+knew little about.
+
+This is the principle of <NoteLink to="upper-confidence-bound-algorithm">upper confidence bounds</NoteLink> for bandits,
+carried to MDPs. In a bandit, optimism sends the agent to an arm; in an MDP it sends the agent along a path, and the
+planner turns the optimism of a distant pair into a reason to travel. That is what the
+<NoteLink to="exploration-in-reinforcement-learning">dithering</NoteLink> of $\varepsilon$-greedy cannot do.
+
+## The setting
+
+Episodes $k = 1, \dots, K$ each last $H$ steps and start in a state $s_1$. The MDP has $S$ states, $A$ actions per
+state, transition probabilities $p(s' \mid s, a)$ and mean rewards $r(s, a) \in [0, 1]$. Write $T = KH$ for the total
+number of steps. Before episode $k$ the agent has counts $N_k(s, a)$ of visits to each pair, the empirical transition
+probabilities $\hat p_k(s' \mid s, a)$ and the mean observed rewards $\hat r_k(s, a)$. A policy $\pi$ may depend on the
+step $h$; $V^{\pi}_h(s)$ is its expected return from state $s$ over steps $h, \dots, H$, and $V^*_h$ the optimal one.
+The **regret** after $K$ episodes is the return lost to not knowing the MDP,
+
+$$
+\operatorname{Regret}(K) = \sum_{k=1}^{K}\paren{V^*_1(s_1) - V^{\pi_k}_1(s_1)},
+$$
+
+where $\pi_k$ is the policy followed in episode $k$. An agent that settles on a suboptimal policy loses a constant
+amount per episode, so its regret grows linearly in $K$. A good explorer has regret that grows like $\sqrt{T}$.
+
+## R-max and MBIE-EB
+
+**R-max** keeps a set of **known** pairs, those with $N_k(s, a) \ge m$ for a threshold $m$. Its model uses the estimates
+for known pairs and sends every unknown pair to an absorbing state that pays the largest reward $R_{\max}$ on every
+step. The agent solves this model by
+<NoteLink to="value-iteration">value iteration</NoteLink> (backward induction over $H$ steps) and follows the solution.
+The plan only changes when a pair becomes known, so R-max replans at most $SA$ times. The analysis shows that the number
+of steps on which R-max acts more than $\epsilon$ below optimal is, with high probability, bounded by a polynomial in
+$S$, $A$, $1/\epsilon$ and the horizon <Cite id="brafman2002" />. Algorithms with this guarantee are called **PAC-MDP**;
+E3 was the first <Cite id="kearns2002" />.
+
+The threshold $m$ sets how much evidence makes a pair known. With $m$ too small, a pair is declared known on an
+unrepresentative sample: a move that succeeds with probability 0.35 fails twice in a row with probability 0.42, and an
+R-max agent with $m = 2$ then treats it as useless for good. With $m$ too large, the agent keeps trying pairs it already
+understands. The theory sets $m$ from the accuracy and confidence wanted, which gives values far larger than practical
+implementations use.
+
+**MBIE-EB** replaces the hard threshold by a smooth bonus. It plans in the estimated model with the reward of each pair
+raised by $\beta/\sqrt{N(s, a)}$, the width of a <NoteLink to="confidence-intervals">confidence interval</NoteLink> for
+a mean with $N$ samples <Cite id="strehl2008" />. The bonus decays as the pair is used, so optimism fades gradually
+rather than switching off at $m$ visits. The same bonus, added to a model-free learner, is the starting point of
+<NoteLink to="count-based-exploration-and-intrinsic-motivation">count-based exploration</NoteLink>.
+
+## UCRL2 and UCB-VI
+
+**UCRL2** builds a confidence set around the estimates: every MDP whose transition probabilities lie within an $\ell_1$
+distance of order $\sqrt{S\log(SAT/\delta)/N(s, a)}$ of $\hat p$, and whose rewards lie within a Hoeffding interval of
+$\hat r$. It then plans in the best MDP of that set, the one whose optimal policy has the highest value, by an extended
+value iteration. In an MDP of diameter $D$, the largest expected number of steps needed to get from one state to
+another, its regret after $T$ steps is $\tilde O(DS\sqrt{AT})$, and no algorithm can beat $\Omega(\sqrt{DSAT})$
+<Cite id="jaksch2010" />. The notation $\tilde O$ hides logarithmic factors.
+
+**UCB-VI** is value iteration with a bonus. At step $h$ of the backward pass it computes
+
+$$
+\begin{aligned}
+\tilde Q_h(s, a) &= \min\set{H - h + 1,\ \hat r(s, a) + b(s, a) + \sum_{s'}\hat p(s' \mid s, a)\,\tilde V_{h+1}(s')}, \\
+\tilde V_h(s) &= \max_a \tilde Q_h(s, a),
+\end{aligned}
+$$
+
+with $\tilde V_{H+1} = 0$, and acts greedily with respect to $\tilde Q_h$. The cap at $H - h + 1$ is the largest return
+any policy can collect in the remaining steps. With a Hoeffding bonus $b(s, a) = cHL/\sqrt{N(s, a)}$, where $L$ is a
+logarithm of $SAT/\delta$ and $c$ a constant, the regret is $\tilde O(H\sqrt{SAT})$; with a Bernstein bonus that uses
+the empirical variance of the next state's value it is $\tilde O(\sqrt{HSAT})$ for $T$ large, which matches the lower
+bound $\Omega(\sqrt{HSAT})$ up to logarithmic factors <Cite id="azar2017" />.
+
+## Why optimism bounds the regret
+
+The argument behind every bound above has three steps. Write $\tilde V_{k,h}$ for the optimistic values computed before
+episode $k$ and $b_k$ for the bonus.
+
+**Step 1: optimism.** If the confidence intervals hold, the true MDP is one of the models the agent considers plausible,
+and the optimistic values are at least the optimal ones: $\tilde V_{k,1}(s_1) \ge V^*_1(s_1)$. The episode's regret is
+then bounded by a gap between two values of the agent's own policy:
+
+$$
+V^*_1(s_1) - V^{\pi_k}_1(s_1) \le \tilde V_{k,1}(s_1) - V^{\pi_k}_1(s_1).
+$$
+
+**Step 2: the gap is the bonus along the path.** Let $a = \pi_k(s)$ at step $h$. The optimistic value and the true value
+of $\pi_k$ satisfy one <NoteLink to="bellman-equations">Bellman equation</NoteLink> each, with the estimated model plus
+bonus and with the true model:
+
+$$
+\begin{aligned}
+\tilde V_{k,h}(s) - V^{\pi_k}_h(s)
+&\le b_k(s, a) + \paren{\hat r - r}(s, a) \\
+&\quad + \sum_{s'}\paren{\hat p - p}(s' \mid s, a)\,\tilde V_{k,h+1}(s') \\
+&\quad + \sum_{s'}p(s' \mid s, a)\paren{\tilde V_{k,h+1}(s') - V^{\pi_k}_{h+1}(s')}.
+\end{aligned}
+$$
+
+The estimation errors in the middle are at most the bonus on the event that the confidence intervals hold, provided the
+bonus is chosen wide enough to cover both. The last term is the same gap one step later, averaged over the true next
+state. Unrolling over $h = 1, \dots, H$ gives
+
+$$
+\tilde V_{k,1}(s_1) - V^{\pi_k}_1(s_1) \le 2\,\expect\brack{\sum_{h=1}^{H} b_k(s_h, a_h)},
+$$
+
+the expectation being over the path the agent actually follows. The regret of an episode is at most twice the bonuses it
+collects. An episode that visits only well-measured pairs is nearly optimal.
+
+**Step 3: bonuses run out.** With $b(s, a) = c/\sqrt{N(s, a)}$, the $n$-th visit to a pair collects $c/\sqrt n$. A pair
+visited $N_K(s, a)$ times in total contributes $c\sum_{n=1}^{N_K}n^{-1/2} \le 2c\sqrt{N_K(s, a)}$. Summing over pairs
+and using the Cauchy–Schwarz inequality with $\sum_{s,a}N_K(s, a) = T$,
+
+$$
+\sum_{s,a}2c\sqrt{N_K(s, a)} \le 2c\sqrt{SA\sum_{s,a}N_K(s, a)} = 2c\sqrt{SAT}.
+$$
+
+The total regret is therefore about $4c\sqrt{SAT}$ up to a martingale term of the same order. The constant $c$ carries
+the horizon and the logarithmic confidence term, which is where the bounds of the algorithms differ.
 
 ## Worked example
 
+A chain of three states $\set{0, 1, 2}$ has actions left (L) and right (R); episodes last $H = 3$ steps from state 0,
+and $R_{\max} = 1$. After some episodes the agent has these counts:
+
+| Pair | Visits | Outcomes | Mean reward |
+| --- | --- | --- | --- |
+| (0, L) | 10 | stayed at 0 every time | 0.005 |
+| (0, R) | 5 | stayed at 0 three times, reached 1 twice | 0 |
+| (1, L) | 1 | back to 0 | 0 |
+| (1, R) | 2 | stayed at 1 both times | 0 |
+| (2, L), (2, R) | 0 | none | none |
+
+**Certainty equivalence.** Treat the unvisited pairs as staying put with reward 0. Backward induction from $V_4 = 0$
+gives $V_3(0) = 0.005$ from L, $V_2(0) = 0.010$, and at the first step $Q_1(0, \mathrm{L}) = 0.005 + 0.010 = 0.015$
+against $Q_1(0, \mathrm{R}) = 0.6 \times 0.010 + 0.4 \times 0.005 = 0.008$. The agent rests on the left bank, and will
+keep doing so.
+
+**R-max with $m = 3$.** Pairs (0, L) and (0, R) are known. The other four are unknown and lead to the absorbing state
+that pays 1 per step, so any unknown pair at step $h$ is worth $H - h + 1$: 3 at the first step, 2 at the second and 1
+at the third. At step 3, state 0 is worth 0.005 (L) and state 1 is worth 1. At step 2,
+
+$$
+\begin{aligned}
+Q_2(0, \mathrm{R}) &= 0 + 0.6 \times 0.005 + 0.4 \times 1 = 0.403, \\
+Q_2(0, \mathrm{L}) &= 0.005 + 0.005 = 0.010,
+\end{aligned}
+$$
+
+and state 1 is worth 2. At step 1, $Q_1(0, \mathrm{R}) = 0.6 \times 0.403 + 0.4 \times 2 = 1.042$ against
+$Q_1(0, \mathrm{L}) = 0.005 + 0.403 = 0.408$. R-max swims right, because state 1 still has an unknown pair. The same
+counts that made the certainty-equivalent agent rest make R-max explore.
+
+**A UCB-VI bonus.** With $b(s, a) = cH/\sqrt{N(s, a)}$, $c = 0.1$ and $H = 3$, the pair (0, L) gets
+$0.3/\sqrt{10} = 0.095$, (0, R) gets $0.3/\sqrt 5 = 0.134$, (1, R) gets $0.3/\sqrt 2 = 0.212$ and (1, L) gets 0.3. The
+rarely tried pairs at state 1 now carry the largest bonuses. Backward induction on the estimates plus bonuses gives
+$\tilde Q_1(0, \mathrm{R}) = 0.540$ against $\tilde Q_1(0, \mathrm{L}) = 0.435$, so UCB-VI also swims right.
+
+## On RiverSwim
+
+RiverSwim is a chain on which swimming right against a current advances with probability 0.35, and only the far bank
+pays well <Cite id="strehl2008" />. The figure runs R-max and UCB-VI beside $\varepsilon$-greedy
+<NoteLink to="q-learning">Q-learning</NoteLink> and Q-learning with optimistic initial
+values.
+
+<OptimisticChain />
+
+At the defaults (6 states, $H = 20$, 200 episodes, 8 runs) the optimal expected return per episode is 3.06.
+$\varepsilon$-greedy Q-learning almost never reaches the far bank and its cumulative regret, 594, grows by about 3 per
+episode. Optimistic initial values reach it in most runs but slowly, with a regret of 350. R-max with $m = 3$ and UCB-VI
+with $c = 0.05$ collect most of their regret in the first 20 episodes and end near 24 and 40. With $m = 1$ R-max's
+regret rises to 148, from runs in which a single failed try marked swimming right as useless. UCB-VI with $c = 1$
+explores for the whole run and loses as much as $\varepsilon$-greedy.
+
+## Optimism in practice
+
+Optimism with provable guarantees is a tabular method. Its bonuses need counts, its planner needs a model, and its
+constants are set for worst-case MDPs, so a bonus scale taken from a theorem typically keeps the agent exploring long
+after the task is learned. Practitioners use the idea in three cheaper forms.
+
+- **Optimistic initial values.** Initialise $Q(s, a) = R_{\max}/(1 - \gamma)$ in tabular Q-learning. Every untried
+  action looks best until tried <Cite id="sutton2018" />. The optimism wears off at the
+  <Gloss name="learning-rate">learning rate</Gloss>, not as a confidence interval shrinks, so it explores less
+  systematically than R-max.
+- **Bonuses in a model-free learner.** Q-learning with a bonus of order $\sqrt{H^3L/N(s, a)}$ added to its target has
+  regret $\tilde O(\sqrt{H^3SAT})$, within a factor $\sqrt H$ of model-based optimism <Cite id="jin2018" />. Deep
+  <Gloss name="rl" /> replaces the counts by
+  <NoteLink to="count-based-exploration-and-intrinsic-motivation">pseudo-counts or novelty bonuses</NoteLink>.
+- **Tuned bonus scales.** Implementations treat $c$ or $m$ as a hyperparameter, as in the figure, rather than using the
+  constants of the analysis.
+
+<NoteLink to="posterior-sampling-for-reinforcement-learning">Posterior sampling</NoteLink> is the main alternative.
+It reaches comparable regret without a bonus scale to choose, and on chains such as RiverSwim it usually outperforms
+optimistic algorithms run with their theoretical constants <Cite id="osband2017" />.
+
 ## Assumptions
 
+- **A finite MDP.** Counts, confidence sets and the planner all assume a table of states and actions small enough to
+  visit. The bounds grow with $S$ and $A$.
+- **Bounded rewards.** The optimistic value of an unknown pair needs a known $R_{\max}$; rewards in $[0, 1]$ are the
+  convention.
+- **Episodes or a finite diameter.** The episodic bounds assume a reset to $s_1$ every $H$ steps. Without resets,
+  UCRL2's bound assumes that every state can reach every other in $D$ steps on average; a trap from which the agent
+  cannot return makes regret unbounded for any algorithm.
+- **Planning is affordable.** Each replan solves an MDP of size $S \times A$, once per episode or when a count crosses a
+  threshold.
+
 ## Pitfalls
+
+- **Over-exploration from loose constants.** The bonus widths of the analyses hold uniformly over all MDPs and all
+  times. On a given problem they are far too wide, and an agent using them explores for most of a realistic budget.
+- **A threshold that declares too early.** R-max with a small $m$ can fix a wrong estimate for good, because a known
+  pair is never explored again.
+- **Optimism about the irrelevant.** Optimism treats every unknown pair as promising. In a large state space with many
+  useless states, the agent visits them all; the bounds scale with $S$ for that reason.
+- **Not a deep RL recipe.** Function approximation removes the counts that bonuses depend on. Deep agents need a density
+  model, a hash or an ensemble to estimate novelty, and the guarantees do not carry over.

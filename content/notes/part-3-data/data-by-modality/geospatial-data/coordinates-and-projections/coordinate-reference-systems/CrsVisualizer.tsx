@@ -1,37 +1,33 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+
+type Mode = 'mercator_distortion' | 'longitude_compression' | 'utm_scale'
+
+const MODES: { value: Mode; label: string }[] = [
+  {
+    value: 'mercator_distortion',
+    label: 'Web Mercator (EPSG:3857): Scale Factor k = sec(phi) & Area Inflation (Snyder 1987)',
+  },
+  {
+    value: 'longitude_compression',
+    label: 'Geodesic vs Planar: Longitude Metric Length vs Latitude phi (Vincenty 1975)',
+  },
+  {
+    value: 'utm_scale',
+    label: 'UTM Projection: Scale Factor Across 6° Zone (Central Meridian k0 = 0.9996)',
+  },
+]
 
 export function CrsVisualizer() {
-  const state = useFigureState({
-    mode: choice<'mercator_distortion' | 'longitude_compression' | 'utm_scale'>(
-      [
-        {
-          value: 'mercator_distortion',
-          label: 'Web Mercator (EPSG:3857): Scale Factor k = sec(phi) & Area Inflation (Snyder 1987)',
-        },
-        {
-          value: 'longitude_compression',
-          label: 'Geodesic vs Planar: Longitude Metric Length vs Latitude phi (Vincenty 1975)',
-        },
-        {
-          value: 'utm_scale',
-          label: 'UTM Projection: Scale Factor Across 6° Zone (Central Meridian k0 = 0.9996)',
-        },
-      ],
-      'mercator_distortion',
-      { label: 'crs projection analysis' },
-    ),
-    param1: slider(0, 80, 50, {
-      step: 5,
-      label: 'latitude phi (degrees) / target location / zone longitude offset',
-    }),
-    param2: slider(1, 10, 5, {
-      step: 1,
-      label: 'longitude separation delta lambda (degrees) / UTM zone width / scale factor',
-    }),
+  const { values, set } = useParams({
+    mode: 'mercator_distortion' as Mode,
+    param1: 50,
+    param2: 5,
   })
 
-  const { mode, param1, param2 } = state
+  const { mode, param1, param2 } = values
 
   const results = useMemo(() => {
     if (mode === 'mercator_distortion') {
@@ -130,53 +126,86 @@ export function CrsVisualizer() {
     }
   }, [mode, param1, param2])
 
-  const axisX = useAxis({ label: results.axisXLabel, range: results.xRange })
-  const axisY = useAxis({ label: results.axisYLabel, range: results.yRange })
+  const t = useTokens()
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name:
+                mode === 'mercator_distortion'
+                  ? 'Mercator Linear Scale Factor k = sec(φ)'
+                  : mode === 'longitude_compression'
+                    ? 'Naive Flat Euclidean Distance (km)'
+                    : 'UTM Local Grid Scale Factor k',
+              x: results.x,
+              y: results.y1,
+              colour: t.tab0,
+              width: 2.5,
+            },
+            {
+              name:
+                mode === 'mercator_distortion'
+                  ? 'Mercator Area Inflation Factor k² = sec²(φ)'
+                  : mode === 'longitude_compression'
+                    ? 'True Geodesic Distance on Ellipsoid (km)'
+                    : 'Ideal Unit Scale k = 1.0000',
+              x: results.x,
+              y: results.y2,
+              colour: t.tab1,
+              width: 2.0,
+              dash: 'dashed',
+            },
+          ]),
+          points([{ name: 'Evaluated Locations', x: results.x, y: results.y1, colour: t.tab0, size: 7 }]),
+        ],
+        {
+          figure: fig,
+          title: 'Metric Distortion Across Latitude and Projection Systems',
+          x: { label: results.axisXLabel, limits: results.xRange },
+          y: { label: results.axisYLabel, limits: results.yRange },
+        },
+      ),
+    [results, mode, t],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Coordinate Reference Systems: Projections, Geodesic Curvature, and Distortions"
-      state={state}
-      hoverReadout={false}
-      readouts={
+      controls={
         <>
-          <Readout label="Geographic Location" value={results.stat1} />
-          <Readout label="Primary Metric" value={results.stat2} />
-          <Readout label="Distortion / Scale" value={results.stat3} />
-          <Readout label="Geodetic Insight" value={results.insight} />
+          <Select label="crs projection analysis" value={mode} options={MODES} onChange={(v) => set({ mode: v })} />
+          <NumberField
+            label="latitude phi (degrees) / target location / zone longitude offset"
+            value={param1}
+            onChange={(v) => set({ param1: v })}
+            min={0}
+            max={80}
+            step={5}
+            integer
+          />
+          <NumberField
+            label="longitude separation delta lambda (degrees) / UTM zone width / scale factor"
+            value={param2}
+            onChange={(v) => set({ param2: v })}
+            min={1}
+            max={10}
+            step={1}
+            integer
+          />
         </>
       }
+      readouts={[
+        { label: 'Geographic Location', value: results.stat1 },
+        { label: 'Primary Metric', value: results.stat2 },
+        { label: 'Distortion / Scale', value: results.stat3 },
+        { label: 'Geodetic Insight', value: results.insight },
+      ]}
     >
-      <Plot x={axisX} y={axisY} title="Metric Distortion Across Latitude and Projection Systems">
-        <Curve
-          name={
-            mode === 'mercator_distortion'
-              ? 'Mercator Linear Scale Factor k = sec(φ)'
-              : mode === 'longitude_compression'
-                ? 'Naive Flat Euclidean Distance (km)'
-                : 'UTM Local Grid Scale Factor k'
-          }
-          x={results.x}
-          y={results.y1}
-          slot={0}
-          width={2.5}
-        />
-        <Curve
-          name={
-            mode === 'mercator_distortion'
-              ? 'Mercator Area Inflation Factor k² = sec²(φ)'
-              : mode === 'longitude_compression'
-                ? 'True Geodesic Distance on Ellipsoid (km)'
-                : 'Ideal Unit Scale k = 1.0000'
-          }
-          x={results.x}
-          y={results.y2}
-          slot={1}
-          dashed
-          width={2.0}
-        />
-        <Points name="Evaluated Locations" x={results.x} y={results.y1} slot={0} size={7} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

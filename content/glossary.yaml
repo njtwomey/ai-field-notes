@@ -156,6 +156,19 @@ adversarial-example:
   note: adversarial-examples
   definition: An input changed by a small, often imperceptible, perturbation
     chosen to make a model predict wrongly.
+adwin:
+  short: ADWIN
+  long: Adaptive Windowing
+  kind: acronym
+  aliases:
+    - adaptive-windowing
+  category: part-5-learning-paradigms/online-learning/streaming-and-incremental-learning
+  note: concept-drift-adaptation
+  see:
+    - online-bagging-and-boosting
+  definition: A change detector that keeps a window of recent values and drops its
+    older part whenever the means of two subwindows differ by more than a
+    Hoeffding-style bound, so the window length adapts to the rate of change.
 aic:
   short: AIC
   long: Akaike Information Criterion
@@ -395,6 +408,19 @@ aspp:
   definition: DeepLab's context module, which runs a 1 × 1 convolution, 3 × 3
     atrous convolutions at several rates and a global-pooling branch in parallel
     on one feature map and fuses their concatenation.
+asr:
+  short: ASR
+  long: Automatic Speech Recognition
+  kind: acronym
+  aliases:
+    - automatic-speech-recognition
+    - speech-recognition
+  category: part-6-neural-architectures/large-language-models/multimodal-language-models
+  see:
+    - connectionist-temporal-classification
+    - speech-and-audio-language-models
+  definition: Transcribing spoken audio into text, by a model that maps acoustic
+    frames to a sequence of words or subword tokens.
 associative-memory:
   long: Associative Memory
   kind: concept
@@ -570,6 +596,17 @@ bagging:
   note: bagging
   definition: Training copies of a model on bootstrap samples of the data and
     averaging their predictions, which reduces variance.
+bart:
+  short: BART
+  long: Bayesian Additive Regression Trees
+  kind: acronym
+  aliases:
+    - bayesian-additive-regression-trees
+  category: part-5-learning-paradigms/supervised-learning/trees-and-ensembles
+  note: bayesian-additive-regression-trees
+  definition: A regression model that sums many shallow trees under priors that
+    keep each tree weak, fitted by backfitting Markov chain Monte Carlo to give a
+    posterior over the regression function.
 batch-normalisation:
   short: BatchNorm
   long: Batch Normalisation
@@ -624,6 +661,20 @@ bayesian-optimisation:
     fitting a probabilistic surrogate to the evaluations so far and choosing
     each next evaluation by maximising an acquisition function of the
     surrogate's posterior.
+bbse:
+  short: BBSE
+  long: Black-Box Shift Estimation
+  kind: acronym
+  aliases:
+    - black-box-shift-estimation
+  category: part-5-learning-paradigms/transfer-and-meta-learning/domain-adaptation
+  note: label-shift-and-target-shift
+  see:
+    - prior-shift-correction
+  definition: An estimator of the target class proportions under label shift
+    that inverts a fixed classifier's joint confusion matrix, estimated on
+    labelled source data, against the classifier's predicted-label frequencies
+    on unlabelled target data.
 bcc:
   short: BCC
   long: Bayesian Classifier Combination
@@ -799,6 +850,19 @@ bic:
   definition: The model-selection score $\BIC = -2\ell + k\ln n$ for a model with
     maximised log-likelihood $\ell$, $k$ parameters and $n$ observations. It
     approximates $-2$ times the log marginal likelihood; lower is better.
+big-bench:
+  short: BIG-bench
+  long: Beyond the Imitation Game Benchmark
+  kind: proper-name
+  aliases:
+    - beyond-the-imitation-game-benchmark
+  category: part-6-neural-architectures/large-language-models
+  see:
+    - emergent-abilities-of-language-models
+    - language-model-evaluation
+  definition: A collaborative benchmark of 204 tasks contributed by 450
+    authors, built to measure and extrapolate the capabilities of language
+    models as they scale.
 bilstm-crf:
   short: BiLSTM-CRF
   long: Bidirectional Long Short-Term Memory with a Conditional Random Field
@@ -1031,6 +1095,21 @@ byol:
   definition: "Self-supervised learning without negatives: an online network
     predicts a momentum target network's embedding of another view of the same
     image."
+c-index:
+  short: C-index
+  long: Concordance Index
+  kind: acronym
+  aliases:
+    - concordance-index
+    - harrells-c
+  category: part-5-learning-paradigms/supervised-learning/survival-and-time-to-event-learning
+  note: survival-model-evaluation
+  see:
+    - random-survival-forests
+    - penalised-cox-regression
+  definition: Among pairs of subjects whose order of events is known despite
+    censoring, the share in which the model gives the earlier event the higher
+    risk; 0.5 is chance and 1 a perfect ranking.
 c2st:
   short: C2ST
   long: Classifier Two-Sample Test
@@ -1222,6 +1301,19 @@ cholesky:
     definite matrix with $\Lmat$ lower triangular. It solves linear systems and
     samples multivariate Gaussians at about half the cost of an LU
     factorisation.
+cif:
+  short: CIF
+  long: Cumulative Incidence Function
+  kind: acronym
+  aliases:
+    - cumulative-incidence-function
+  category: part-5-learning-paradigms/supervised-learning/survival-and-time-to-event-learning
+  note: competing-risks
+  see:
+    - neural-survival-models
+  definition: With several competing event types, the probability $F_c(t)$ that
+    an event of type $c$ has happened by time $t$. The functions of all types
+    and the all-cause survival add up to 1 at every time.
 cifar-10:
   short: CIFAR-10
   long: CIFAR-10
@@ -1232,6 +1324,19 @@ cifar-10:
   definition: A dataset of 60,000 colour $32 \times 32$ images in 10 classes,
     50,000 for training and 10,000 for testing. CIFAR-100 has 60,000 images of
     the same size in 100 classes.
+cka:
+  short: CKA
+  long: Centred Kernel Alignment
+  kind: acronym
+  aliases:
+    - centred-kernel-alignment
+    - centered-kernel-alignment
+  category: part-5-learning-paradigms/representation-learning/evaluating-representations
+  note: representation-similarity-measures
+  definition: A similarity between two representations of the same inputs, the
+    normalised Hilbert-Schmidt independence criterion of their centred kernel
+    matrices. Linear CKA is unchanged by rotations and isotropic scaling of either
+    representation.
 class-imbalance:
   long: Class Imbalance
   kind: concept
@@ -1315,6 +1420,28 @@ cn2:
   definition: A sequential covering rule learner (Clark and Niblett, 1989) that
     finds each rule by beam search, scores it by entropy or the Laplace estimate
     and keeps it only if a likelihood-ratio test finds it significant.
+cmdp:
+  short: CMDP
+  long: Constrained Markov Decision Process
+  kind: acronym
+  aliases:
+    - constrained-markov-decision-process
+  category: part-5-learning-paradigms/reinforcement-learning/policy-methods
+  note: constrained-reinforcement-learning
+  definition: A Markov decision process with one or more cost functions whose
+    expected discounted totals must stay below given limits while the
+    expected discounted reward is maximised.
+cnf:
+  short: CNF
+  long: Continuous Normalising Flow
+  kind: acronym
+  aliases:
+    - continuous-normalizing-flow
+  category: part-6-neural-architectures/generative-models/normalising-flows
+  note: continuous-normalising-flows
+  definition: A normalising flow defined by the solution of an ordinary
+    differential equation with a learned velocity field, whose log-density
+    changes along each path by minus the trace of the field's Jacobian.
 cnn:
   short: CNN
   long: Convolutional Neural Network
@@ -1613,7 +1740,7 @@ cot:
   aliases:
     - chain-of-thought-prompting
     - chain-of-thought
-  category: part-6-neural-architectures/large-language-models/working-with-llms
+  category: part-6-neural-architectures/large-language-models/reasoning-and-test-time-compute
   note: chain-of-thought
   definition: Prompting a language model to write intermediate reasoning steps
     before its answer. Self-consistency samples several chains and returns the
@@ -1659,6 +1786,17 @@ cpu:
   category: part-8-practice/engineering
   definition: A general-purpose processor with a few fast cores, optimised for
     low-latency sequential code rather than bulk parallel arithmetic.
+cqr:
+  short: CQR
+  long: Conformalised Quantile Regression
+  kind: acronym
+  aliases:
+    - conformalised-quantile-regression
+  category: part-5-learning-paradigms/supervised-learning/regression/robust-and-quantile-regression
+  note: conformalised-quantile-regression
+  definition: A prediction-interval method that fits lower and upper quantile
+    regressions and shifts both by a quantile of held-out calibration scores, so
+    that coverage is at least $1 - \alpha$ in finite samples.
 credible-interval:
   long: Credible Interval
   kind: concept
@@ -1709,6 +1847,17 @@ crps:
   definition: The score $\int (F(z) - \indicator\set{y \le z})^2\,dz$ of a
     predictive distribution $F$ against an outcome $y$, in the units of the
     data. It reduces to absolute error for a point forecast.
+ctc:
+  short: CTC
+  long: Connectionist Temporal Classification
+  kind: acronym
+  aliases:
+    - connectionist-temporal-classification
+  category: part-6-neural-architectures/sequence-models/sequence-to-sequence-learning
+  note: connectionist-temporal-classification
+  definition: A loss for labelling an unsegmented input sequence, such as audio frames, with a shorter label sequence;
+    it adds a blank symbol and sums the probability of every frame-level path that collapses to the labels, computed by
+    a forward recursion.
 cuped:
   short: CUPED
   long: Controlled Experiments Using Pre-Experiment Data
@@ -1868,6 +2017,17 @@ ddim:
   definition: A sampler for a trained diffusion model that uses a non-Markovian
     process with the same marginals, so it needs no retraining and generates in
     tens of steps; its deterministic form is an ODE solver.
+ddpg:
+  short: DDPG
+  long: Deep Deterministic Policy Gradient
+  kind: acronym
+  aliases:
+    - deep-deterministic-policy-gradient
+  category: part-5-learning-paradigms/reinforcement-learning/policy-methods
+  note: deterministic-policy-gradients
+  definition: An off-policy actor-critic for continuous actions that moves a
+    deterministic actor along the critic's action gradient, with a replay
+    buffer, target networks and exploration noise added to the actions.
 ddpm:
   short: DDPM
   long: Denoising Diffusion Probabilistic Model
@@ -2046,6 +2206,14 @@ diskann:
   definition: A graph-based approximate nearest-neighbour index designed to keep
     most of the graph and vectors on solid-state disk, with compressed vectors
     in memory to guide the search.
+distant-supervision:
+  long: Distant Supervision
+  kind: concept
+  category: part-5-learning-paradigms/weak-supervision/programmatic-weak-supervision
+  note: distant-supervision
+  definition: Labelling training data by aligning it with an external source such
+    as a knowledge base, for example labelling every sentence that mentions two
+    related entities with their relation.
 dkw:
   short: DKW inequality
   long: Dvoretzky–Kiefer–Wolfowitz Inequality
@@ -2057,6 +2225,17 @@ dkw:
   definition: A bound on how far the empirical distribution function of $m$
     independent draws strays from the true one anywhere on the line, exceeding
     $\epsilon$ with probability at most $2e^{-2m\epsilon^2}$.
+dmd:
+  short: DMD
+  long: Dynamic Mode Decomposition
+  kind: acronym
+  aliases:
+    - dynamic-mode-decomposition
+  category: part-6-neural-architectures/scientific-machine-learning/structured-dynamics
+  note: koopman-operator-learning
+  definition: A method that fits the best linear map between consecutive snapshots of
+    a system's state, through a truncated singular value decomposition, and reports its
+    eigenvalues as growth rates and frequencies and its eigenvectors as spatial modes.
 dnf:
   short: DNF
   long: Disjunctive Normal Form
@@ -2274,6 +2453,20 @@ effective-degrees-of-freedom:
   definition: The trace of the influence matrix $\Amat$ of a linear smoother,
     $\hat\yvec = \Amat\yvec$, which measures its flexibility and equals the
     number of parameters for least squares.
+egnn:
+  short: EGNN
+  long: E(n)-Equivariant Graph Neural Network
+  kind: acronym
+  aliases:
+    - e-n-equivariant-graph-neural-network
+  category: part-6-neural-architectures/geometric-deep-learning
+  note: euclidean-equivariant-graph-network
+  see:
+    - se3-equivariant-networks
+  definition: A message passing network on nodes with positions whose messages read
+    only features and squared distances and whose position updates are sums of
+    relative vectors weighted by the messages, so rotations, reflections and
+    translations of the input act the same way on the output.
 ei:
   short: EI
   long: Expected Improvement
@@ -2327,6 +2520,17 @@ elbo:
     evidence $\log p(x)$, for any distribution $q(z)$ over latent variables. The
     gap is $\KL(q(z) \,\|\, p(z \mid x))$, so maximising the bound over $q$
     approximates the posterior.
+elmo:
+  short: ELMo
+  long: Embeddings from Language Models
+  kind: proper-name
+  aliases:
+    - embeddings-from-language-models
+  category: part-5-learning-paradigms/representation-learning/text-and-sequence-representations
+  note: contextual-word-embeddings
+  definition: Contextual word vectors taken from a pretrained bidirectional LSTM
+    language model, given to a task as a learned weighted sum of its layers
+    (Peters et al., 2018).
 elu:
   short: ELU
   long: Exponential Linear Unit
@@ -2525,6 +2729,17 @@ evt:
   definition: The theory of the distribution of extremes. Excesses over a high
     threshold approximately follow a generalised Pareto distribution, which sets
     anomaly thresholds for small false-alarm rates.
+ewc:
+  short: EWC
+  long: Elastic Weight Consolidation
+  kind: acronym
+  aliases:
+    - elastic-weight-consolidation
+  category: part-5-learning-paradigms/online-learning/continual-learning
+  note: regularisation-based-continual-learning
+  definition: A continual learning method that adds to each new task's loss a
+    quadratic penalty on moving each weight away from its value after earlier
+    tasks, weighted by that weight's diagonal Fisher information.
 exact-match:
   short: EM
   long: Exact Match
@@ -2971,6 +3186,20 @@ fwer:
   definition: The probability of at least one false rejection among a family of
     hypothesis tests. The Bonferroni correction controls it by testing each of
     $m$ hypotheses at level $\alpha/m$.
+g-cnn:
+  short: G-CNN
+  long: Group-Equivariant Convolutional Neural Network
+  kind: acronym
+  aliases:
+    - group-equivariant-cnn
+  category: part-6-neural-architectures/geometric-deep-learning
+  note: group-equivariant-convolutional-network
+  see:
+    - steerable-and-spherical-networks
+  definition: A convolutional network whose filters are applied in every
+    transformed copy from a group, such as the four quarter turns, so that
+    transforming the input transforms the feature maps and permutes their
+    orientation channels.
 gae:
   short: GAE
   long: Generalised Advantage Estimation
@@ -3131,6 +3360,18 @@ gla:
     computed from each token, one decay per key dimension, before the new
     outer product is added. It trains chunk by chunk with matrix products and
     generates with a state of fixed size.
+glad:
+  short: GLAD
+  long: Generative Model of Labels, Abilities and Difficulties
+  kind: acronym
+  category: part-5-learning-paradigms/weak-supervision/crowdsourcing
+  see:
+    - label-aggregation-methods
+    - learning-from-crowds
+  definition: A crowd-label model in which an annotator labels an item correctly
+    with probability $\sigma(\eta\kappa)$, the logistic function of the
+    annotator's ability $\eta$ times the item's easiness $\kappa > 0$, fitted
+    by expectation–maximisation.
 glm:
   short: GLM
   long: Generalised Linear Model
@@ -3538,6 +3779,19 @@ hmm:
   definition: 'A generative model of a sequence: a Markov chain of hidden states,
     each emitting an observation. Forward–backward gives every posterior
     marginal and Viterbi the most probable state sequence.'
+hnn:
+  short: HNN
+  long: Hamiltonian Neural Network
+  kind: acronym
+  aliases:
+    - hamiltonian-neural-network
+  category: part-6-neural-architectures/scientific-machine-learning/structured-dynamics
+  note: hamiltonian-neural-network
+  definition: A network $H_{\thetavec}(\qvec, \pvec)$ read as a system's energy,
+    whose vector field is Hamilton's equations $\dot{\qvec} = \partial
+    H_{\thetavec}/\partial \pvec$, $\dot{\pvec} = -\partial
+    H_{\thetavec}/\partial \qvec$, so that its trajectories conserve
+    $H_{\thetavec}$.
 hnsw:
   short: HNSW
   long: Hierarchical Navigable Small World
@@ -3606,6 +3860,17 @@ hstu:
   definition: A sequential architecture for recommendation, a transformer variant
     with pointwise aggregated attention, used to train generative retrieval and
     ranking models on sequences of user actions.
+hubert:
+  short: HuBERT
+  long: Hidden-Unit BERT
+  kind: proper-name
+  aliases:
+    - hidden-unit-bert
+  category: part-5-learning-paradigms/representation-learning/text-and-sequence-representations
+  note: audio-and-speech-representations
+  definition: A self-supervised speech encoder trained, like BERT, to predict the
+    k-means cluster of every masked frame; the first targets cluster MFCCs, later
+    ones the model's own features (Hsu et al., 2021).
 hyperbolic-cosine:
   short: cosh
   long: Hyperbolic Cosine
@@ -3649,6 +3914,15 @@ hyperparameter:
   definition: A setting of a learning algorithm that is fixed before training
     rather than learned by it, such as a learning rate, a regularisation
     strength or the number of trees.
+iaf:
+  short: IAF
+  long: Inverse Autoregressive Flow
+  kind: acronym
+  category: part-6-neural-architectures/generative-models/normalising-flows
+  note: autoregressive-flows
+  definition: A normalising flow whose layers shift and scale each coordinate by
+    amounts computed from the earlier noise coordinates, so sampling takes one
+    pass; used for flexible posteriors in variational inference.
 ica:
   short: ICA
   long: Independent Component Analysis
@@ -3716,6 +3990,31 @@ ilp:
   definition: Learning a logic program that, together with background knowledge,
     entails the positive examples and none of the negative ones. Hypotheses are
     first-order clauses, so one rule can relate any number of objects.
+ltn:
+  short: LTN
+  long: Logic Tensor Network
+  kind: acronym
+  aliases:
+    - logic-tensor-network
+  category: part-5-learning-paradigms/logic-and-rule-learning/neuro-symbolic-learning
+  note: logic-tensor-networks
+  definition: A neuro-symbolic model that grounds constants as vectors and
+    predicates as neural networks returning truth values in [0, 1], relaxes the
+    connectives and quantifiers of first-order logic into differentiable fuzzy
+    operations, and trains the networks to maximise the satisfaction of a
+    knowledge base of axioms.
+ntp:
+  short: NTP
+  long: Neural Theorem Prover
+  kind: acronym
+  aliases:
+    - neural-theorem-prover
+  category: part-5-learning-paradigms/logic-and-rule-learning/neuro-symbolic-learning
+  note: neural-theorem-provers
+  definition: A differentiable backward-chaining prover in which every symbol is
+    an embedding and two symbols unify with a score given by a kernel on their
+    distance, so the score of a proof is differentiable and the embeddings and
+    rules are learned from facts.
 image-classification:
   long: Image Classification
   kind: concept
@@ -3833,6 +4132,19 @@ iou:
   definition: The area of overlap of two regions divided by the area of their
     union, in $[0, 1]$. Object detectors count a predicted box as correct when
     its IoU with a true box exceeds a threshold such as 0.5.
+ipcw:
+  short: IPCW
+  long: Inverse Probability of Censoring Weighting
+  kind: acronym
+  aliases:
+    - inverse-probability-of-censoring-weighting
+  category: part-5-learning-paradigms/supervised-learning/survival-and-time-to-event-learning
+  note: survival-model-evaluation
+  see:
+    - competing-risks
+  definition: Weighting each uncensored observation by one over the estimated
+    probability of remaining uncensored until its time, so that averages over
+    the observed subjects estimate averages over all subjects.
 ips:
   short: IPS
   long: Inverse Propensity Scoring
@@ -3935,6 +4247,17 @@ jensens-inequality:
   definition: For a convex function $f$, $f(\expect[X]) \le \expect[f(X)]$; the
     inequality reverses for a concave $f$. It underlies the evidence lower bound
     and the non-negativity of the KL divergence.
+jepa:
+  short: JEPA
+  long: Joint-Embedding Predictive Architecture
+  kind: acronym
+  aliases:
+    - joint-embedding-predictive-architecture
+  category: part-5-learning-paradigms/representation-learning
+  note: joint-embedding-predictive-architectures
+  definition: A self-supervised architecture that predicts a moving-average
+    encoder's representation of a masked target region from the representation
+    of a visible context region, instead of the target's raw values.
 js:
   short: JS
   long: Jensen–Shannon Divergence
@@ -4023,6 +4346,17 @@ kernel-trick:
   definition: Replacing every inner product $\xvec^\top\xvec'$ in an algorithm by
     a kernel $k(\xvec, \xvec') = \inner{\phi(\xvec)}{\phi(\xvec')}$, which runs
     the algorithm in a feature space without computing $\phi$.
+kge:
+  short: KGE
+  long: Knowledge-Graph Embedding
+  kind: acronym
+  aliases:
+    - knowledge-graph-embedding
+  category: part-5-learning-paradigms/representation-learning/embeddings-of-structured-data
+  note: knowledge-graph-embeddings
+  definition: Vectors for the entities and relations of a knowledge graph with a
+    score of each (head, relation, tail) triple, fitted so that true triples
+    outscore corrupted ones. Used to predict missing links.
 kid:
   short: KID
   long: Kernel Inception Distance
@@ -4188,6 +4522,16 @@ labelling-function:
   note: data-programming
   definition: A program, such as a keyword rule or a heuristic, that votes a label
     for an example or abstains, used as a noisy source of supervision.
+lad:
+  short: LAD
+  long: Least Absolute Deviations
+  kind: acronym
+  aliases:
+    - least-absolute-deviations
+  category: part-5-learning-paradigms/supervised-learning/regression/robust-and-quantile-regression
+  note: least-absolute-deviation-regression
+  definition: Estimation of regression coefficients by minimising the sum of
+    absolute residuals, which estimates the conditional median.
 lagrange-multipliers:
   long: Lagrange Multipliers
   kind: concept
@@ -4557,6 +4901,19 @@ lms:
   definition: An adaptive filter that updates its weights by a stochastic gradient
     step on the squared error at each sample, $\wvec \leftarrow \wvec + \mu
     e[n]\xvec[n]$.
+lnn:
+  short: LNN
+  long: Lagrangian Neural Network
+  kind: acronym
+  aliases:
+    - lagrangian-neural-network
+  category: part-6-neural-architectures/scientific-machine-learning/structured-dynamics
+  note: lagrangian-neural-network
+  definition: A network $L_{\thetavec}(\qvec, \dot{\qvec})$ read as a system's
+    Lagrangian, whose predicted accelerations come from the Euler–Lagrange
+    equation by automatic differentiation, so that its trajectories conserve the
+    energy $\dot{\qvec}\transpose\nabla_{\dot{\qvec}} L_{\thetavec} -
+    L_{\thetavec}$.
 lof:
   short: LOF
   long: Local Outlier Factor
@@ -4762,6 +5119,16 @@ ltr:
     - unbiased-learning-to-rank
   definition: Training a scoring function to order items by relevance, with
     pointwise, pairwise or listwise losses.
+lts:
+  short: LTS
+  long: Least Trimmed Squares
+  kind: acronym
+  aliases:
+    - least-trimmed-squares
+  category: part-5-learning-paradigms/supervised-learning/regression/robust-and-quantile-regression
+  note: high-breakdown-regression
+  definition: A high-breakdown regression estimator that minimises the sum of
+    the $h$ smallest squared residuals, with $h$ about half the sample.
 ltsa:
   short: LTSA
   long: Local Tangent Space Alignment
@@ -4806,6 +5173,16 @@ ma:
     $q$ past noise terms, $x_t = \mu + \varepsilon_t + \theta_1\varepsilon_{t-1}
     + \dots + \theta_q\varepsilon_{t-q}$. Its autocorrelation cuts off after lag
     $q$.
+mace:
+  short: MACE
+  long: Multi-Annotator Competence Estimation
+  kind: acronym
+  category: part-5-learning-paradigms/weak-supervision/crowdsourcing
+  see:
+    - label-aggregation-methods
+  definition: A crowd-label model in which each annotator either copies the true
+    label, with a probability called its trustworthiness, or spams by drawing a
+    label from its own fixed distribution.
 machine-translation:
   short: MT
   long: Machine Translation
@@ -4829,6 +5206,24 @@ macro-mae:
   definition: The mean absolute error of ordinal predictions computed separately
     for each true class and then averaged over the classes, so that rare classes
     count as much as frequent ones.
+made:
+  short: MADE
+  long: Masked Autoencoder for Distribution Estimation
+  kind: acronym
+  category: part-6-neural-architectures/generative-models/autoregressive-generative-models
+  note: neural-autoregressive-density-estimators
+  definition: An autoencoder whose weight matrices are multiplied by binary masks
+    so that output i depends only on the inputs before i in a chosen ordering,
+    which makes its outputs the conditionals of an autoregressive model.
+maf:
+  short: MAF
+  long: Masked Autoregressive Flow
+  kind: acronym
+  category: part-6-neural-architectures/generative-models/normalising-flows
+  note: autoregressive-flows
+  definition: A normalising flow whose layers shift and scale each coordinate by
+    amounts a MADE network computes from the earlier data coordinates, so the
+    density takes one pass and sampling takes one pass per dimension.
 mahalanobis-distance:
   long: Mahalanobis Distance
   kind: concept
@@ -4945,6 +5340,15 @@ masked-autoencoder:
   note: masked-image-modelling
   definition: A vision transformer pretrained by masking most image patches and
     reconstructing their pixels from the visible ones.
+maskgit:
+  short: MaskGIT
+  long: Masked Generative Image Transformer
+  kind: acronym
+  category: part-6-neural-architectures/generative-models/autoregressive-generative-models
+  note: masked-generative-image-transformers
+  definition: A bidirectional transformer over image tokens that generates a
+    token grid in a few rounds, each predicting every masked token and keeping
+    the most confident predictions.
 mass:
   short: MASS
   long: Mueen's Algorithm for Similarity Search
@@ -5028,6 +5432,17 @@ mdl:
   definition: The principle of choosing the model that gives the shortest total
     code for the model and for the data encoded with its help. A code length of
     $L$ bits corresponds to a probability $2^{-L}$.
+mdn:
+  short: MDN
+  long: Mixture Density Network
+  kind: acronym
+  aliases:
+    - mixture-density-network
+  category: part-6-neural-architectures/feedforward-networks/foundations
+  note: mixture-density-networks
+  definition: A neural network whose outputs are the weights, means and variances
+    of a Gaussian mixture, so that it predicts a conditional density $p(\yvec \mid \xvec)$
+    and is trained on the negative log-likelihood.
 mdp:
   short: MDP
   long: Markov Decision Process
@@ -5038,6 +5453,28 @@ mdp:
   note: markov-decision-process
   definition: A model of sequential decisions given by states, actions, transition
     probabilities $p(s' \mid s, a)$, rewards and a discount factor $\gamma$.
+pomdp:
+  short: POMDP
+  long: Partially Observable Markov Decision Process
+  kind: acronym
+  aliases:
+    - partially-observable-markov-decision-process
+  category: part-5-learning-paradigms/reinforcement-learning/markov-decision-processes
+  note: partially-observable-markov-decision-process
+  definition: A Markov decision process in which the agent receives observations
+    drawn from $p(o \mid s', a)$ instead of the state. The belief, the posterior
+    over states given the history, is a sufficient statistic for acting.
+gpi:
+  short: GPI
+  long: Generalised Policy Iteration
+  kind: acronym
+  aliases:
+    - generalised-policy-iteration
+  category: part-5-learning-paradigms/reinforcement-learning/markov-decision-processes
+  note: generalised-policy-iteration
+  definition: Interleaving policy evaluation and greedy policy improvement at any
+    granularity, from exact solves to single sampled transitions. Policy iteration,
+    value iteration and most reinforcement-learning control methods are instances.
 mds:
   short: MDS
   long: Multidimensional Scaling
@@ -5129,6 +5566,18 @@ mfcc:
   note: mel-frequency-cepstral-coefficients
   definition: Audio features computed as the discrete cosine transform of log
     mel-filter-bank energies of each frame.
+mfu:
+  short: MFU
+  long: Model Floating-Point Operation Utilisation
+  kind: acronym
+  aliases:
+    - model-flop-utilisation
+  category: part-6-neural-architectures/transformers/training-and-analysis
+  note: transformer-parameter-and-flop-accounting
+  definition: The training throughput in tokens per second times the FLOPs that one
+    forward and backward pass needs per token, divided by the peak FLOP/s of the
+    hardware. Recomputed work is left out, so runs on different systems compare
+    fairly.
 mgf:
   short: MGF
   long: Moment Generating Function
@@ -5173,6 +5622,17 @@ mil:
   note: multiple-instance-learning
   definition: 'Learning from labelled bags of instances: a bag is positive if at
     least one of its instances is positive, and instance labels are not given.'
+mine:
+  short: MINE
+  long: Mutual Information Neural Estimation
+  kind: acronym
+  aliases:
+    - mutual-information-neural-estimation
+  category: part-5-learning-paradigms/representation-learning/theory-of-representation-learning
+  note: mutual-information-maximisation
+  definition: An estimator of mutual information that trains a neural critic to
+    maximise the Donsker-Varadhan lower bound, with shuffled pairs from a batch
+    standing in for the product of the marginals.
 mips:
   short: MIPS
   long: Maximum Inner Product Search
@@ -5322,7 +5782,7 @@ moe:
   kind: acronym
   aliases:
     - mixture-of-experts
-  category: part-8-practice/engineering/training-at-scale
+  category: part-6-neural-architectures/transformers/block-design
   note: mixture-of-experts
   definition: A layer with $N$ expert networks and a router that sends each token
     to its top $k$ experts, so parameters grow with $N$ while computation per
@@ -5432,6 +5892,17 @@ msprt:
   definition: A sequential test that compares a likelihood ratio averaged over a
     mixing distribution of effects with a threshold, so results can be checked
     at any time without inflating the error rate.
+mteb:
+  short: MTEB
+  long: Massive Text Embedding Benchmark
+  kind: acronym
+  aliases:
+    - massive-text-embedding-benchmark
+  category: part-5-learning-paradigms/representation-learning/text-and-sequence-representations
+  note: text-embedding-models
+  definition: A benchmark of text embedding models over retrieval, clustering,
+    classification, reranking, semantic similarity and other task types in many
+    languages, with a public leaderboard (Muennighoff et al., 2023).
 multi-armed-bandit:
   short: MAB
   long: Multi-Armed Bandit
@@ -5542,6 +6013,15 @@ nas:
   definition: The automatic design of a neural network's structure, such as its
     layers, operations and connections, by searching a space of architectures
     for the one with the best validation performance.
+nade:
+  short: NADE
+  long: Neural Autoregressive Distribution Estimator
+  kind: acronym
+  category: part-6-neural-architectures/generative-models/autoregressive-generative-models
+  note: neural-autoregressive-density-estimators
+  definition: An autoregressive density model whose conditionals share one hidden
+    layer, updated by one weight column per observed input, so all D
+    conditionals cost O(DH).
 naive-bayes:
   long: Naive Bayes
   kind: concept
@@ -5593,6 +6073,18 @@ ner:
   note: named-entity-recognition
   definition: Finding the spans of text that name entities, such as people,
     organisations and places, and labelling their type.
+nerf:
+  short: NeRF
+  long: Neural Radiance Field
+  kind: acronym
+  aliases:
+    - neural-radiance-field
+  category: part-3-data/data-by-modality/three-dimensional-data
+  see:
+    - score-distillation-sampling
+  definition: A network that maps a 3-D position and a viewing direction to a
+    density and a colour, so that volume rendering along camera rays produces an
+    image of the scene from any viewpoint.
 nested-dichotomy:
   long: Nested Dichotomy
   kind: concept
@@ -6047,6 +6539,19 @@ pca:
   definition: 'Finding orthonormal directions of decreasing variance in centred
     data: the eigenvectors of the sample covariance. Projecting onto the first
     $k$ maximises retained variance and minimises squared reconstruction error.'
+pcr:
+  short: PCR
+  long: Principal Component Regression
+  kind: acronym
+  aliases:
+    - principal-component-regression
+  category: part-5-learning-paradigms/supervised-learning/regression/linear
+  note: principal-component-and-partial-least-squares-regression
+  see:
+    - ridge-regression
+  definition: Least-squares regression on the first $k$ principal components of
+    the inputs, which keeps the directions of largest input variance and drops
+    the rest.
 pchip:
   short: PCHIP
   long: Piecewise Cubic Hermite Interpolating Polynomial
@@ -6194,9 +6699,20 @@ pixelcnn:
   long: PixelCNN
   kind: proper-name
   category: part-6-neural-architectures/generative-models/autoregressive-generative-models
-  note: autoregressive-generative-models
+  note: pixelcnn-and-masked-convolution
   definition: An autoregressive image model that predicts each pixel from the
     pixels above and to its left with masked convolutions.
+pls:
+  short: PLS
+  long: Partial Least Squares
+  kind: acronym
+  aliases:
+    - partial-least-squares
+  category: part-5-learning-paradigms/supervised-learning/regression/linear
+  note: principal-component-and-partial-least-squares-regression
+  definition: Regression on $k$ derived directions of the inputs, each chosen to
+    maximise its covariance with the response after the earlier directions are
+    removed.
 plsa:
   short: pLSA
   long: Probabilistic Latent Semantic Analysis
@@ -6553,6 +7069,17 @@ prodlda:
   definition: A neural topic model fitted by amortised variational inference that
     replaces the mixture of topics with a product of experts,
     $\operatorname{softmax}(\thetavec^\top\Bmat)$, which gives sharper topics.
+product-of-experts:
+  long: Product of Experts
+  kind: concept
+  category: part-6-neural-architectures/generative-models/energy-based-models
+  note: composing-energy-based-models
+  see:
+    - restricted-boltzmann-machine
+    - prodlda
+  definition: A density proportional to the product of several model densities,
+    $p(\xvec) \propto \prod_i p_i(\xvec)$, equivalently the sum of their
+    energies. A point is likely only if every expert gives it high probability.
 product-quantisation:
   short: PQ
   long: Product Quantisation
@@ -6632,6 +7159,17 @@ pu-learning:
   note: positive-unlabelled-learning
   definition: Learning a binary classifier from positive examples and unlabelled
     examples, some of which are positive.
+pwcca:
+  short: PWCCA
+  long: Projection-Weighted Canonical Correlation Analysis
+  kind: acronym
+  aliases:
+    - projection-weighted-canonical-correlation-analysis
+  category: part-5-learning-paradigms/representation-learning/evaluating-representations
+  note: representation-similarity-measures
+  definition: A similarity between two representations that averages their
+    canonical correlations, each weighted by how much of the first representation
+    its canonical variable accounts for.
 pymc:
   short: PyMC
   long: PyMC
@@ -6669,6 +7207,30 @@ qda:
   note: quadratic-discriminant-analysis
   definition: A generative classifier that models each class as a Gaussian with
     its own covariance, which makes the decision boundaries quadratic.
+rda:
+  short: RDA
+  long: Regularised Discriminant Analysis
+  kind: acronym
+  aliases:
+    - regularised-discriminant-analysis
+  category: part-5-learning-paradigms/supervised-learning/generative-classifiers
+  note: regularised-discriminant-analysis
+  definition: Gaussian discriminant analysis whose class covariances are mixed with
+    the pooled covariance and shrunk towards a scaled identity, by two
+    parameters chosen by cross-validation, spanning LDA, QDA and nearest-mean
+    rules.
+mda:
+  short: MDA
+  long: Mixture Discriminant Analysis
+  kind: acronym
+  sense: classifier
+  aliases:
+    - mixture-discriminant-analysis
+  category: part-5-learning-paradigms/supervised-learning/generative-classifiers
+  note: mixture-discriminant-analysis
+  definition: A generative classifier that models each class as a mixture of
+    Gaussian subclasses sharing one covariance, fitted by
+    expectation-maximisation within each class.
 qp:
   short: QP
   long: Quadratic Programming
@@ -6832,7 +7394,9 @@ ransac:
   aliases:
     - random-sample-consensus
   category: part-7-application-domains/computer-vision/geometry
-  note: homography
+  note: random-sample-consensus-and-theil-sen-regression
+  see:
+    - homography
   definition: Robust model fitting that repeatedly fits a model to a minimal
     random subset of the data and keeps the model with the most inliers.
 rbf-kernel:
@@ -7031,6 +7595,18 @@ ripper:
   definition: A sequential covering rule learner (Cohen, 1995) that grows each rule
     on part of the data, prunes it on the rest, stops by description length and
     then revises the rule set in an optimisation pass.
+rpca:
+  short: RPCA
+  long: Robust Principal Component Analysis
+  kind: acronym
+  aliases:
+    - robust-pca
+    - principal-component-pursuit
+  category: part-5-learning-paradigms/unsupervised-learning/dimensionality-reduction
+  note: robust-principal-component-analysis
+  definition: 'Splitting a data matrix into a low-rank part and a sparse part by
+    minimising the nuclear norm of the first plus a multiple of the $\ell_1$ norm
+    of the second, so gross errors in a few entries do not bend the subspace.'
 rulefit:
   short: RuleFit
   long: RuleFit
@@ -7083,6 +7659,19 @@ rlcd:
   definition: TypeSafe AI's name for the post-training of its decision model Jev, aimed at
     answers chosen from fixed options with probabilities that match how often the answers are
     right. Its reward and algorithm are unpublished.
+rlaif:
+  short: RLAIF
+  long: Reinforcement Learning from AI Feedback
+  kind: acronym
+  aliases:
+    - reinforcement-learning-from-ai-feedback
+  category: part-6-neural-architectures/large-language-models/fine-tuning-and-alignment
+  note: constitutional-ai-and-ai-feedback
+  see:
+    - reward-models
+  definition: Tuning a language model with reinforcement learning against rewards derived
+    from a language model's judgements of its responses, such as preference labels
+    or ratings, instead of judgements by people.
 rlhf:
   short: RLHF
   long: Reinforcement Learning from Human Feedback
@@ -7246,6 +7835,17 @@ rvm:
   definition: A sparse Bayesian model with the functional form of a support vector
     machine, in which automatic relevance determination prunes most basis
     functions and leaves a few relevance vectors.
+rrf:
+  short: RRF
+  long: Reciprocal Rank Fusion
+  kind: acronym
+  aliases:
+    - reciprocal-rank-fusion
+  category: part-6-neural-architectures/large-language-models/working-with-llms
+  note: retrieval-pipelines-for-language-models
+  definition: Merging several rankings by scoring each item with the sum over
+    rankings of $1/(k + \text{rank})$, usually with $k = 60$; it needs only
+    ranks, not comparable scores.
 rwkv:
   short: RWKV
   long: Receptance Weighted Key Value
@@ -7278,6 +7878,30 @@ s4:
   definition: A state-space sequence layer whose state matrix has a structure,
     from the HiPPO theory of online function approximation, that lets its
     convolution kernel be computed fast and remembers long histories.
+sac:
+  short: SAC
+  long: Soft Actor-Critic
+  kind: acronym
+  aliases:
+    - soft-actor-critic
+  category: part-5-learning-paradigms/reinforcement-learning/policy-methods
+  note: soft-actor-critic
+  definition: An off-policy actor-critic that maximises reward plus a weighted
+    policy entropy, with twin soft Q-functions, a reparameterised stochastic
+    actor and a temperature tuned toward a target entropy.
+sae:
+  short: SAE
+  long: Sparse Autoencoder
+  kind: acronym
+  aliases:
+    - sparse-autoencoders
+  category: part-6-neural-architectures/generative-models/autoencoders
+  note: sparse-autoencoder
+  see:
+    - sparse-autoencoders-for-interpretability
+  definition: An autoencoder whose code is kept sparse by a penalty or a constraint,
+    so that each input is reconstructed from a few active latents, often more latents
+    than input dimensions.
 sample-ratio-mismatch:
   short: SRM
   long: Sample Ratio Mismatch
@@ -7342,6 +7966,16 @@ sbm:
     joined independently with a probability that depends only on their two
     blocks. The contextual form also gives each node features drawn around a
     mean that depends on its block.
+scad:
+  short: SCAD
+  long: Smoothly Clipped Absolute Deviation
+  kind: acronym
+  aliases:
+    - smoothly-clipped-absolute-deviation
+  category: part-5-learning-paradigms/supervised-learning/regression/linear
+  note: adaptive-lasso-and-sparse-recovery
+  definition: A nonconvex sparsity penalty that equals the lasso penalty near zero
+    and becomes constant for large coefficients, so large effects are not shrunk.
 scann:
   short: ScaNN
   long: Scalable Nearest Neighbours
@@ -7353,6 +7987,20 @@ scann:
   definition: Google's vector search library, which trains quantisation codebooks
     with an anisotropic loss that penalises error parallel to each vector more
     than orthogonal error.
+scm:
+  short: SCM
+  long: Structural Causal Model
+  kind: acronym
+  aliases:
+    - structural-causal-model
+  category: part-3-data/exploration-and-discovery/causal-discovery
+  see:
+    - causal-discovery
+    - causal-representation-learning
+  definition: A set of assignments $z_i := f_i(\mathrm{pa}_i, \varepsilon_i)$, one
+    per variable, each a function of the variable's parents in a directed acyclic
+    graph and an independent noise term. An intervention replaces one assignment
+    and leaves the others unchanged.
 score-matching:
   long: Score-Based Generative Model
   kind: concept
@@ -7376,6 +8024,17 @@ sde:
     state by a deterministic drift $f$ plus Brownian noise scaled by a diffusion
     coefficient $g$. It means the corresponding integral equation, with an Itô
     integral for the noise.
+sds:
+  short: SDS
+  long: Score Distillation Sampling
+  kind: acronym
+  aliases:
+    - score-distillation
+  category: part-6-neural-architectures/generative-models/diffusion-models
+  note: score-distillation-sampling
+  definition: Optimising the parameters of a differentiable renderer so that its
+    images look likely to a frozen diffusion model, using the model's noise
+    residual at random noise levels as the gradient on each image.
 seam-carving:
   long: Seam Carving
   kind: concept
@@ -7409,6 +8068,20 @@ secant-line:
   definition: The straight line through two points $(a, f(a))$ and $(a + h, f(a +
     h))$ of a graph, whose slope is the difference quotient. The name, from Latin
     secare (to cut), is unrelated to the function $\sec x = 1/\cos x$.
+self-consistency:
+  long: Self-Consistency
+  kind: concept
+  aliases:
+    - majority-voting
+    - majority-vote
+  category: part-6-neural-architectures/large-language-models/reasoning-and-test-time-compute
+  see:
+    - best-of-n-and-majority-voting
+    - chain-of-thought
+  definition: Sampling several chains of thought for one question and returning the
+    final answer that occurs most often. The vote estimates the mode of the model's
+    answer distribution, summed over reasoning paths.
+
 self-supervised-learning:
   short: SSL
   long: Self-Supervised Learning
@@ -7463,7 +8136,7 @@ seq2seq:
   aliases:
     - encoder-decoder
     - sequence-to-sequence-model
-  category: part-6-neural-architectures/sequence-models/recurrent-networks
+  category: part-6-neural-architectures/sequence-models/sequence-to-sequence-learning
   note: sequence-to-sequence
   definition: "A model that maps an input sequence to an output sequence of a
     different length: an encoder reads the input and a decoder generates the
@@ -7572,6 +8245,17 @@ sift:
   definition: 'A local image feature: keypoints detected at extrema of a
     difference-of-Gaussians scale space, each described by histograms of
     gradient orientations in its neighbourhood.'
+siglip:
+  short: SigLIP
+  long: Sigmoid Loss for Language–Image Pretraining
+  kind: proper-name
+  aliases:
+    - sigmoid-loss-for-language-image-pretraining
+  category: part-5-learning-paradigms/representation-learning/multimodal-representations
+  note: contrastive-language-image-pretraining-variants
+  definition: A variant of CLIP that classifies every image–text pair in a batch
+    as matching or not with its own sigmoid, in place of CLIP's softmax over the
+    batch, so the loss of one pair does not depend on the others.
 significance-level:
   long: Significance Level
   kind: concept
@@ -7605,6 +8289,18 @@ simclr:
   definition: Contrastive image pretraining that pulls together two augmented
     views of each image and pushes apart the other images in the batch, with a
     projection head before the loss.
+sindy:
+  short: SINDy
+  long: Sparse Identification of Nonlinear Dynamics
+  kind: acronym
+  aliases:
+    - sparse-identification-of-nonlinear-dynamics
+  category: part-6-neural-architectures/scientific-machine-learning/structured-dynamics
+  note: sparse-identification-of-nonlinear-dynamics
+  definition: A method that regresses measured time derivatives on a library of
+    candidate terms, such as monomials of the state, and keeps a few terms by
+    sequentially thresholded least squares, giving a readable differential
+    equation.
 sine:
   short: sin
   long: Sine
@@ -7643,7 +8339,7 @@ smo:
   short: SMO
   long: Sequential Minimal Optimisation
   kind: acronym
-  note: sequential-minimal-optimisation
+  note: solving-support-vector-machines
   aliases:
     - sequential-minimal-optimisation
   category: part-5-learning-paradigms/supervised-learning/kernel-methods
@@ -8044,6 +8740,17 @@ sutva:
   definition: The assumption that a unit's outcome depends only on its own
     treatment, with no interference between units and one version of each
     treatment.
+svcca:
+  short: SVCCA
+  long: Singular Vector Canonical Correlation Analysis
+  kind: acronym
+  aliases:
+    - singular-vector-canonical-correlation-analysis
+  category: part-5-learning-paradigms/representation-learning/evaluating-representations
+  note: representation-similarity-measures
+  definition: A similarity between two representations that projects each onto
+    the top singular directions holding 99% of its variance and averages the
+    canonical correlations between the projections.
 svd:
   short: SVD
   long: Singular Value Decomposition
@@ -8081,6 +8788,17 @@ svm:
     margin to the nearest training points, allowing violations at cost $C$. Its
     dual depends on the data only through inner products, so kernels make it
     nonlinear.
+svr:
+  short: SVR
+  long: Support Vector Regression
+  kind: acronym
+  aliases:
+    - support-vector-regression
+  category: part-5-learning-paradigms/supervised-learning/kernel-methods
+  note: support-vector-regression
+  definition: Kernel regression that ignores residuals smaller than $\epsilon$ and
+    penalises larger ones linearly, so the fit depends only on the training points
+    on or outside a tube of half-width $\epsilon$ around it.
 svor:
   short: SVOR
   long: Support Vector Ordinal Regression
@@ -8178,11 +8896,22 @@ td-learning:
   aliases:
     - temporal-difference-learning
     - td
-  category: part-5-learning-paradigms/reinforcement-learning/value-based-methods
+  category: part-5-learning-paradigms/reinforcement-learning/monte-carlo-and-temporal-difference
   note: temporal-difference-learning
   definition: Learning value estimates from sampled transitions by moving each
     estimate toward the reward plus the discounted estimate of the next state,
     $V(S) \leftarrow V(S) + \alpha[R + \gamma V(S') - V(S)]$.
+td3:
+  short: TD3
+  long: Twin Delayed Deep Deterministic Policy Gradient
+  kind: acronym
+  aliases:
+    - twin-delayed-ddpg
+  category: part-5-learning-paradigms/reinforcement-learning/policy-methods
+  note: deterministic-policy-gradients
+  definition: DDPG with two critics whose smaller target is used, noise added to
+    the target action, and actor updates delayed relative to critic updates, to
+    counter overestimation of action values.
 teacher-forcing:
   long: Teacher Forcing
   kind: concept
@@ -8213,6 +8942,18 @@ temperature-scaling:
   definition: Post-hoc calibration that divides a network's logits by a single
     temperature $T > 0$, fitted on held-out data by minimising log loss. It does
     not change the predicted class.
+test-time-compute:
+  long: Test-Time Compute
+  kind: concept
+  aliases:
+    - inference-time-compute
+    - test-time-compute-scaling
+  category: part-6-neural-architectures/large-language-models/reasoning-and-test-time-compute
+  note: test-time-compute-scaling
+  definition: The computation a trained model spends on one input at inference,
+    in generated tokens or floating-point operations. More samples, search over
+    steps or a longer chain of thought spend more of it to raise accuracy.
+
 test-statistic:
   long: Test Statistic
   kind: concept
@@ -8514,6 +9255,18 @@ ucr-archive:
   definition: A public collection of 128 univariate time-series classification
     datasets with fixed train and test splits, maintained by the University of
     California, Riverside.
+ude:
+  short: UDE
+  long: Universal Differential Equation
+  kind: acronym
+  aliases:
+    - universal-differential-equation
+  category: part-6-neural-architectures/scientific-machine-learning/structured-dynamics
+  note: universal-differential-equations
+  definition: A differential equation whose right-hand side combines known
+    mechanistic terms with a neural network for the unknown part, trained so
+    that its solutions match data; sparse regression on the trained network can
+    turn the learned part into a formula.
 ukf:
   short: UKF
   long: Unscented Kalman Filter
@@ -8712,6 +9465,29 @@ vjp:
   definition: The product $\uvec^\top\Jmat$ of a vector with a function's
     Jacobian, computed by one reverse-mode pass without forming $\Jmat$. A
     gradient is the VJP of a scalar output with $\uvec = 1$.
+vla:
+  short: VLA
+  long: Vision-Language-Action Model
+  kind: acronym
+  aliases:
+    - vision-language-action-model
+  category: part-6-neural-architectures/large-language-models/multimodal-language-models
+  note: vision-language-action-models
+  definition: A vision-language model fine-tuned to output robot actions from a
+    camera image and an instruction, as discretised action tokens or through a
+    separate continuous action head.
+vlm:
+  short: VLM
+  long: Vision-Language Model
+  kind: acronym
+  aliases:
+    - vision-language-model
+  category: part-6-neural-architectures/large-language-models/multimodal-language-models
+  note: multimodal-language-models
+  see:
+    - vision-language-connectors
+  definition: A language model that also reads images, usually a pretrained image
+    encoder joined to a pretrained language model by a trained connector.
 vq-vae:
   short: VQ-VAE
   long: Vector-Quantised Variational Autoencoder
@@ -8723,6 +9499,15 @@ vq-vae:
   definition: An autoencoder whose continuous code is replaced by the nearest
     vector of a learned codebook, with a separate prior over code indices fitted
     afterwards.
+vqgan:
+  short: VQGAN
+  long: Vector-Quantised Generative Adversarial Network
+  kind: acronym
+  category: part-6-neural-architectures/generative-models/autoregressive-generative-models
+  note: autoregressive-image-generation-over-tokens
+  definition: An image tokeniser trained as a VQ-VAE with added perceptual and
+    patch-adversarial losses, so that a short grid of codebook indices still
+    decodes to a sharp image.
 warp:
   short: WARP
   long: Weighted Approximate-Rank Pairwise Loss
@@ -8744,6 +9529,17 @@ wasserstein-distance:
     Y}^p}^{1/p}$ between two probability distributions, the least cost of
     transporting one onto the other when moving mass costs distance to the power
     $p$. It stays finite and informative when the distributions do not overlap.
+wav2vec:
+  short: wav2vec 2.0
+  long: Wav2vec 2.0
+  kind: proper-name
+  aliases:
+    - wav2vec-2
+  category: part-5-learning-paradigms/representation-learning/text-and-sequence-representations
+  note: audio-and-speech-representations
+  definition: A self-supervised speech encoder that masks spans of its convolutional
+    frame features and trains a transformer to pick each masked frame's quantised
+    target among distractors (Baevski et al., 2020).
 wavelet-transform:
   long: Wavelet Transform
   kind: concept
@@ -8887,6 +9683,17 @@ wracc:
   definition: The rule quality $\frac{p + n}{P + N}\big(\frac{p}{p + n} -
     \frac{P}{P + N}\big)$, the coverage of a rule times the gain of its
     precision over the class prior.
+wsd:
+  short: WSD
+  long: Warmup-Stable-Decay
+  kind: acronym
+  aliases:
+    - warmup-stable-decay
+  category: part-6-neural-architectures/transformers/training-and-analysis
+  note: transformer-optimisers-and-learning-rate-schedules
+  definition: A learning-rate schedule that warms up linearly, holds the peak rate
+    for most of training and decays it only over a final cooldown, so a run can be
+    extended, or branched into shorter runs, from any checkpoint of the stable phase.
 xgboost:
   short: XGBoost
   long: XGBoost
@@ -9153,7 +9960,7 @@ prm:
   aliases:
     - process-reward-model
     - process-supervised-reward-model
-  category: part-6-neural-architectures/large-language-models/fine-tuning-and-alignment
+  category: part-6-neural-architectures/large-language-models/reasoning-and-test-time-compute
   note: process-reward-models
   see:
     - reward-models
@@ -9166,7 +9973,8 @@ best-of-n:
   kind: concept
   aliases:
     - best-of-n-reranking
-  category: part-6-neural-architectures/large-language-models/fine-tuning-and-alignment
+  category: part-6-neural-architectures/large-language-models/reasoning-and-test-time-compute
+  note: best-of-n-and-majority-voting
   see:
     - reward-models
   definition: Drawing $n$ responses from a policy and keeping the one that a reward
@@ -9215,6 +10023,7 @@ kto:
     - kahneman-tversky-optimisation
     - kahneman-tversky-optimization
   category: part-6-neural-architectures/large-language-models/fine-tuning-and-alignment
+  note: preference-optimisation-variants
   see:
     - direct-preference-optimisation
   definition: A preference-optimisation loss for unpaired data, in which each
@@ -9229,6 +10038,7 @@ ipo:
     - identity-preference-optimisation
     - identity-preference-optimization
   category: part-6-neural-architectures/large-language-models/fine-tuning-and-alignment
+  note: preference-optimisation-variants
   see:
     - direct-preference-optimisation
   definition: A preference-optimisation loss that regresses the gap between the
@@ -9243,6 +10053,7 @@ orpo:
     - odds-ratio-preference-optimisation
     - odds-ratio-preference-optimization
   category: part-6-neural-architectures/large-language-models/fine-tuning-and-alignment
+  note: preference-optimisation-variants
   see:
     - direct-preference-optimisation
   definition: A one-stage fine-tuning loss that adds to the negative log-likelihood of
@@ -9256,6 +10067,7 @@ simpo:
     - simple-preference-optimisation
     - simple-preference-optimization
   category: part-6-neural-architectures/large-language-models/fine-tuning-and-alignment
+  note: preference-optimisation-variants
   see:
     - direct-preference-optimisation
   definition: A preference-optimisation loss without a reference model. Its implicit
@@ -9383,6 +10195,19 @@ nf4:
   definition: A 4-bit data type whose 16 levels sit at quantiles of a standard
     normal distribution, rescaled to $[-1, 1]$ with an exact zero. Each block of
     weights is divided by its largest magnitude and rounded to the nearest level.
+nfe:
+  short: NFE
+  long: Number of Function Evaluations
+  kind: acronym
+  aliases:
+    - number-of-function-evaluations
+  category: part-6-neural-architectures/generative-models/flow-matching-and-fast-sampling
+  see:
+    - higher-order-diffusion-samplers
+    - consistency-models
+  definition: The number of times a sampler evaluates the network to produce one
+    sample, the standard measure of the sampling cost of diffusion and
+    flow models. A second-order solver step costs two evaluations.
 rslora:
   short: rsLoRA
   long: Rank-Stabilised Low-Rank Adaptation
@@ -9514,3 +10339,384 @@ bma:
   note: bayesian-model-averaging
   definition: Prediction with a mixture of candidate models' posterior
     predictive distributions, each weighted by its posterior model probability.
+lp-ft:
+  short: LP-FT
+  long: Linear Probing then Fine-Tuning
+  kind: acronym
+  aliases:
+    - linear-probing-then-fine-tuning
+  category: part-5-learning-paradigms/representation-learning/foundation-models
+  note: transfer-learning-and-fine-tuning
+  see:
+    - robustness-and-calibration-of-pretrained-representations
+  definition: Adapting a pretrained network by first training a linear head on its
+    frozen features, then fine-tuning every parameter from that head. The small
+    starting residuals keep the pretrained features close to where they were.
+wise-ft:
+  short: WiSE-FT
+  long: Weight-Space Ensembles for Fine-Tuning
+  kind: acronym
+  aliases:
+    - weight-space-ensembles-for-fine-tuning
+  category: part-5-learning-paradigms/representation-learning/foundation-models
+  note: robustness-and-calibration-of-pretrained-representations
+  definition: Robust fine-tuning that averages the parameters of a pretrained model
+    and of the same model after fine-tuning, $(1 - \alpha)\thetavec_0 +
+    \alpha\thetavec_1$, to keep accuracy under distribution shift that
+    fine-tuning alone loses.
+foundation-model:
+  long: Foundation Model
+  kind: concept
+  category: part-5-learning-paradigms/representation-learning/foundation-models
+  note: foundation-models
+  see:
+    - transfer-learning-and-fine-tuning
+    - large-language-models
+  definition: A model pretrained on broad data at scale, usually by
+    self-supervision, and adapted to many downstream tasks by probing,
+    fine-tuning or prompting.
+deadly-triad:
+  long: Deadly Triad
+  kind: concept
+  category: part-5-learning-paradigms/reinforcement-learning/monte-carlo-and-temporal-difference
+  note: function-approximation-and-the-deadly-triad
+  see:
+    - deep-q-network
+  definition: The combination of function approximation, bootstrapping and
+    off-policy training, under which temporal-difference value estimates can
+    diverge even though each ingredient alone is stable.
+eligibility-trace:
+  long: Eligibility Trace
+  kind: concept
+  aliases:
+    - eligibility-traces
+  category: part-5-learning-paradigms/reinforcement-learning/monte-carlo-and-temporal-difference
+  note: eligibility-traces
+  see:
+    - generalised-advantage-estimation
+  definition: A decaying record of how recently and how often each state or
+    weight was involved in a prediction, used to send each temporal-difference
+    error back to the states that led to it.
+mcts:
+  short: MCTS
+  long: Monte Carlo Tree Search
+  kind: acronym
+  aliases:
+    - monte-carlo-tree-search
+  category: part-5-learning-paradigms/reinforcement-learning/model-based-and-offline
+  note: monte-carlo-tree-search
+  see:
+    - alphazero-and-muzero
+  definition: A planning method that grows a search tree from the current state by
+    repeated simulations, each selecting children by an upper confidence bound,
+    expanding one leaf, evaluating it and adding the result to every node on its
+    path.
+uct:
+  short: UCT
+  long: Upper Confidence Bounds Applied to Trees
+  kind: acronym
+  aliases:
+    - upper-confidence-bounds-applied-to-trees
+  category: part-5-learning-paradigms/reinforcement-learning/model-based-and-offline
+  note: monte-carlo-tree-search
+  definition: The selection rule of Monte Carlo tree search that treats the actions
+    at each node as a bandit and picks the one with the largest mean return plus
+    $c\sqrt{\ln N / n}$, where $N$ counts visits to the node and $n$ to the action.
+iql:
+  short: IQL
+  long: Implicit Q-Learning
+  kind: acronym
+  aliases:
+    - implicit-q-learning
+  category: part-5-learning-paradigms/reinforcement-learning/model-based-and-offline
+  note: implicit-q-learning
+  see:
+    - offline-reinforcement-learning
+  definition: An offline reinforcement-learning method that evaluates only actions
+    in the dataset, fitting a state value by expectile regression on their
+    Q-values and extracting a policy by advantage-weighted regression.
+rssm:
+  short: RSSM
+  long: Recurrent State-Space Model
+  kind: acronym
+  aliases:
+    - recurrent-state-space-model
+  category: part-5-learning-paradigms/reinforcement-learning/model-based-and-offline
+  note: world-models-and-dreamer
+  definition: A latent dynamics model with a deterministic recurrent state and a
+    stochastic latent state at each step, trained like a sequential variational
+    autoencoder on observations, rewards and actions; the world model of PlaNet
+    and Dreamer.
+irl:
+  short: IRL
+  long: Inverse Reinforcement Learning
+  kind: acronym
+  aliases:
+    - inverse-reinforcement-learning
+    - inverse-optimal-control
+  category: part-5-learning-paradigms/reinforcement-learning/imitation-and-reward-learning
+  note: inverse-reinforcement-learning
+  see:
+    - generative-adversarial-imitation-learning
+    - preference-based-reinforcement-learning
+  definition: Inferring a reward function under which demonstrated behaviour is
+    optimal or near-optimal, given the demonstrations and a model of the
+    environment. Many rewards explain the same behaviour, so methods add a
+    criterion, such as maximum entropy, that picks one.
+hrl:
+  short: HRL
+  long: Hierarchical Reinforcement Learning
+  kind: acronym
+  aliases:
+    - hierarchical-reinforcement-learning
+  category: part-5-learning-paradigms/reinforcement-learning/hierarchical-and-goal-conditioned
+  note: hierarchical-reinforcement-learning
+  see:
+    - options-framework
+    - goal-conditioned-reinforcement-learning
+  definition: Reinforcement learning with a high-level policy that chooses
+    subgoals, skills or options every few steps and low-level policies that
+    carry them out with primitive actions, each level trained on its own reward.
+smdp:
+  short: SMDP
+  long: Semi-Markov Decision Process
+  kind: acronym
+  aliases:
+    - semi-markov-decision-process
+    - semi-mdp
+  category: part-5-learning-paradigms/reinforcement-learning/hierarchical-and-goal-conditioned
+  note: options-framework
+  see:
+    - hierarchical-reinforcement-learning
+  definition: A decision process in which each action takes a random number of
+    time steps, so rewards and the next state's value are discounted by the
+    action's duration. An MDP in which an agent chooses among options is one.
+uvfa:
+  short: UVFA
+  long: Universal Value Function Approximator
+  kind: acronym
+  aliases:
+    - universal-value-function-approximator
+    - universal-value-function
+  category: part-5-learning-paradigms/reinforcement-learning/hierarchical-and-goal-conditioned
+  note: goal-conditioned-reinforcement-learning
+  definition: A single function approximator $Q(s, a, g)$ or $V(s, g)$ that takes
+    the goal $g$ as an input alongside the state, so one network represents the
+    values of many goals and can generalise to goals not trained on.
+her:
+  short: HER
+  long: Hindsight Experience Replay
+  kind: acronym
+  aliases:
+    - hindsight-experience-replay
+    - hindsight-relabelling
+  category: part-5-learning-paradigms/reinforcement-learning/hierarchical-and-goal-conditioned
+  note: goal-conditioned-reinforcement-learning
+  see:
+    - hierarchical-reinforcement-learning
+  definition: Storing each episode of a goal-conditioned agent again with its goal
+    replaced by goals the episode actually achieved, and the rewards recomputed,
+    so that failed episodes yield successful examples for an off-policy learner.
+gail:
+  short: GAIL
+  long: Generative Adversarial Imitation Learning
+  kind: acronym
+  aliases:
+    - generative-adversarial-imitation-learning
+  category: part-5-learning-paradigms/reinforcement-learning/imitation-and-reward-learning
+  note: generative-adversarial-imitation-learning
+  see:
+    - inverse-reinforcement-learning
+  definition: Imitation learning as a two-player game. A discriminator learns to tell
+    the expert's state-action pairs from the policy's, and the policy is trained by
+    reinforcement learning to fool it, which matches the expert's occupancy measure
+    without recovering a reward.
+dagger:
+  short: DAgger
+  long: Dataset Aggregation
+  kind: acronym
+  aliases:
+    - dataset-aggregation
+  category: part-5-learning-paradigms/reinforcement-learning/imitation-and-reward-learning
+  note: dagger
+  see:
+    - behavioural-cloning
+  definition: An imitation-learning algorithm that runs the current policy, has the
+    expert label the states it visits, adds those labels to the training set and
+    refits, so that the policy is trained on the states it reaches itself.
+imitation-learning:
+  long: Imitation Learning
+  kind: concept
+  aliases:
+    - learning-from-demonstration
+    - learning-from-demonstrations
+  category: part-5-learning-paradigms/reinforcement-learning/imitation-and-reward-learning
+  note: imitation-and-reward-learning
+  see:
+    - behavioural-cloning
+    - dagger
+    - inverse-reinforcement-learning
+    - generative-adversarial-imitation-learning
+    - diffusion-policies
+  definition: Learning a policy from demonstrations of a task, either by copying the
+    demonstrated actions or by inferring the reward the demonstrator optimises,
+    instead of from a reward signal alone.
+mln:
+  short: MLN
+  long: Markov Logic Network
+  kind: acronym
+  aliases:
+    - markov-logic-network
+  category: part-5-learning-paradigms/logic-and-rule-learning/statistical-relational-learning
+  note: markov-logic-networks
+  see:
+    - learning-markov-logic-networks
+  definition: A set of weighted first-order formulas that grounds, for a given set of
+    constants, to a Markov random field with one feature per ground formula. A
+    world's log-probability rises by a formula's weight for each true grounding.
+psl:
+  short: PSL
+  long: Probabilistic Soft Logic
+  kind: acronym
+  aliases:
+    - probabilistic-soft-logic
+  category: part-5-learning-paradigms/logic-and-rule-learning/statistical-relational-learning
+  note: probabilistic-soft-logic
+  definition: Weighted first-order rules over atoms with truth values in $[0, 1]$, each
+    ground rule relaxed by Łukasiewicz logic to a hinge loss on its distance to
+    satisfaction. The resulting hinge-loss Markov random field has convex MAP
+    inference.
+problog:
+  short: ProbLog
+  long: ProbLog
+  kind: proper-name
+  category: part-5-learning-paradigms/logic-and-rule-learning/statistical-relational-learning
+  note: probabilistic-logic-programming
+  see:
+    - deepproblog
+  definition: A probabilistic Prolog in which each fact holds with a given probability,
+    independently of the others. A query's probability is the total probability of
+    the subsets of facts that prove it, computed by weighted model counting.
+srl:
+  short: SRL
+  long: Statistical Relational Learning
+  kind: acronym
+  aliases:
+    - statistical-relational-learning
+  category: part-5-learning-paradigms/logic-and-rule-learning/statistical-relational-learning
+  note: statistical-relational-learning
+  definition: Probabilistic models of objects and their relations written as
+    first-order templates, such as weighted formulas or rules with probabilistic
+    facts, that ground to a graphical model for each set of objects.
+marl:
+  short: MARL
+  long: Multi-Agent Reinforcement Learning
+  kind: acronym
+  aliases:
+    - multi-agent-reinforcement-learning
+  category: part-5-learning-paradigms/reinforcement-learning/multi-agent
+  note: multi-agent-reinforcement-learning
+  definition: Reinforcement learning with several agents acting in a shared
+    environment, each choosing actions and receiving rewards that depend on what
+    all of them do.
+nash-equilibrium:
+  long: Nash Equilibrium
+  kind: concept
+  category: part-5-learning-paradigms/reinforcement-learning/multi-agent
+  note: markov-games
+  see:
+    - self-play-and-population-based-training
+    - counterfactual-regret-minimisation
+  definition: A profile of strategies, one per player, in which each strategy is a
+    best response to the others, so no player gains by changing its strategy alone.
+ctde:
+  short: CTDE
+  long: Centralised Training with Decentralised Execution
+  kind: acronym
+  aliases:
+    - centralised-training-with-decentralised-execution
+  category: part-5-learning-paradigms/reinforcement-learning/multi-agent
+  note: centralised-training-with-decentralised-execution
+  definition: A multi-agent training scheme in which learning may use the global
+    state and every agent's action, while each trained policy acts on its own
+    observations alone.
+cfr:
+  short: CFR
+  long: Counterfactual Regret Minimisation
+  kind: acronym
+  aliases:
+    - counterfactual-regret-minimisation
+  category: part-5-learning-paradigms/reinforcement-learning/multi-agent
+  note: counterfactual-regret-minimisation
+  definition: An algorithm for imperfect-information games that runs a regret
+    minimiser at every information set on counterfactual values; in two-player
+    zero-sum games the average strategy converges to a Nash equilibrium.
+nwp:
+  short: NWP
+  long: Numerical Weather Prediction
+  kind: acronym
+  aliases:
+    - numerical-weather-prediction
+  category: part-6-neural-architectures/scientific-machine-learning/applications-of-scientific-machine-learning
+  note: machine-learning-weather-forecasting
+  definition: Forecasting the weather by solving discretised equations of atmospheric
+    fluid dynamics and thermodynamics forward in time from an analysis of current
+    observations.
+msa:
+  short: MSA
+  long: Multiple Sequence Alignment
+  kind: acronym
+  aliases:
+    - multiple-sequence-alignment
+  category: part-6-neural-architectures/scientific-machine-learning/applications-of-scientific-machine-learning
+  note: protein-structure-prediction
+  see:
+    - biological-sequence-data
+  definition: A table of related protein or nucleic-acid sequences arranged so that
+    residues descended from a common ancestral position share a column.
+psrl:
+  short: PSRL
+  long: Posterior Sampling for Reinforcement Learning
+  kind: acronym
+  aliases:
+    - posterior-sampling-for-reinforcement-learning
+  category: part-5-learning-paradigms/reinforcement-learning/exploration
+  note: posterior-sampling-for-reinforcement-learning
+  definition: An exploration method that draws one MDP from the posterior over
+    transitions and rewards at the start of each episode and follows that MDP's
+    optimal policy for the whole episode; Thompson sampling for MDPs.
+rnd:
+  short: RND
+  long: Random Network Distillation
+  kind: acronym
+  aliases:
+    - random-network-distillation
+  category: part-5-learning-paradigms/reinforcement-learning/exploration
+  note: count-based-exploration-and-intrinsic-motivation
+  definition: An exploration bonus equal to the error of a trained network that
+    predicts the output of a fixed, randomly initialised network; the error is
+    small on states like those visited and large on novel ones.
+ucbvi:
+  short: UCB-VI
+  long: Upper Confidence Bound Value Iteration
+  kind: acronym
+  aliases:
+    - ucb-vi
+  category: part-5-learning-paradigms/reinforcement-learning/exploration
+  note: optimistic-exploration-in-markov-decision-processes
+  definition: Value iteration on the estimated model of an episodic MDP with a
+    bonus of order $1/\sqrt{N(s, a)}$ added to each state-action value; with a
+    Bernstein bonus its regret matches the lower bound up to logarithmic factors.
+mcp:
+  short: MCP
+  long: Model Context Protocol
+  kind: acronym
+  aliases:
+    - model-context-protocol
+  category: part-6-neural-architectures/large-language-models/language-model-agents
+  note: function-calling-and-structured-outputs
+  see:
+    - language-model-agents
+  definition: An open protocol, published in 2024, by which servers offer tools,
+    resources and prompts to language-model applications as JSON-RPC messages, so
+    one tool server works with every host that speaks the protocol.

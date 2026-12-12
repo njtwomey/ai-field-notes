@@ -5,20 +5,74 @@ summary: 'Pretraining large language models and the laws its loss obeys: power l
 tags: [large-language-models, scaling, overview]
 aliases: []
 requires: [autoregressive-transformer-language-model]
-related: [language-model-corpora, curricula-and-data-mixtures, training-at-scale]
-references: []
-status: stub
-updated: 2026-10-17
+related: [language-model-corpora, curricula-and-data-mixtures, training-at-scale, large-language-models, reasoning-and-test-time-compute]
+references: [kaplan2020, hoffmann2022, grattafiori2024]
+status: draft
+updated: 2026-12-05
 ---
 
 <Definition>
-To be written.
+Language model pretraining is the first and most expensive stage of building a large language model: next-token
+prediction on trillions of tokens of text. This topic covers how such a run is set up and the empirical laws that govern
+its outcome. The loss of a pretrained model is predictable from its number of parameters and training tokens, which lets
+the size of a run be chosen before it is trained; its abilities on particular tasks are less predictable.
 </Definition>
 
 ## What it is for
 
+A pretraining run costs from $10^{23}$ to over $10^{25}$ <Gloss name="flop" plural />, so it is trained once, without
+the trial and error of smaller models. Every decision has to be made in advance: how many parameters, how many tokens,
+which data in what proportions, in what order and at what <Gloss name="learning-rate">learning rate</Gloss>. The notes
+here give the tools for those decisions. Scaling laws turn runs 100 to 1000 times cheaper into predictions for the large
+one <Cite id="kaplan2020" />. Compute-optimal allocation turns a budget into a model size and a token count
+<Cite id="hoffmann2022" />. The pretraining recipe turns a token count into a stream of packed, well-chosen sequences.
+
+The same tools explain the shape of the models in use. They explain why <Gloss name="gpt-3" /> had 175 billion
+parameters trained on 300 billion tokens, while Llama 3 trained a model of 8 billion parameters on about 15 trillion
+tokens <Cite id="grattafiori2024" />. They also explain why the supply of good text has become a constraint.
+
 ## Main ideas
+
+**Loss follows power laws.** The test loss of a model family falls as a power law in parameters, tokens and compute,
+above an irreducible floor: $L(N, D) = E + A N^{-\alpha} + B D^{-\beta}$. A law fitted to small runs extrapolates to
+large ones when the recipe is held fixed. <NoteLink to="neural-scaling-laws" /> fits such a law and shows how its
+extrapolation fails without the floor $E$.
+
+**A budget has a best split.** For a training budget $C \approx 6ND$, the law fixes the model size and token count that
+minimise the loss, at about 20 tokens per parameter for the Chinchilla fit. Models served to many users are trained
+smaller and on far more tokens, because each served token costs $2N$ FLOPs. <NoteLink to="compute-optimal-training" />
+derives the split and the inference-aware alternative.
+
+**Repeated data is worth less.** When unique text runs out, training repeats it. Four epochs cost almost nothing; beyond
+that, each repetition is worth less than the one before, and the best allocation shifts towards a smaller model trained
+for more epochs. <NoteLink to="data-constrained-scaling" /> gives the effective-data law.
+
+**A run is a pipeline and a schedule.** Text is filtered, deduplicated, mixed and tokenised, then packed into
+fixed-length sequences. Training proceeds in stages: a long main phase, an annealing phase on the best data as the
+learning rate decays, and an extension of the context length. <NoteLink to="language-model-pretraining" /> describes
+each part and works a packing example.
+
+**Abilities need not scale smoothly.** Some benchmark scores sit at chance over many model sizes and then rise sharply.
+Much of the jump comes from metrics that require a whole answer to be right, which turn a smooth improvement per token
+into a step. <NoteLink to="emergent-abilities-of-language-models" /> separates the two.
 
 ## How the notes fit together
 
+Start with <NoteLink to="neural-scaling-laws" />: the other notes use its law.
+<NoteLink to="compute-optimal-training" /> builds on it, and <NoteLink to="data-constrained-scaling" /> modifies it for
+repeated data. <NoteLink to="language-model-pretraining" /> needs the token counts from the allocation and stands
+otherwise on its own. <NoteLink to="emergent-abilities-of-language-models" /> needs the scaling law and the notion of a
+benchmark metric from <NoteLink to="language-model-evaluation" />.
+
 ## Prerequisites and next steps
+
+The notes assume the <NoteLink to="autoregressive-transformer-language-model">autoregressive transformer language
+model</NoteLink> and its training objective, with <NoteLink to="cross-entropy-and-perplexity" /> for the loss. The data
+itself is described in Part III: <NoteLink to="language-model-corpora" />, <NoteLink to="curricula-and-data-mixtures" />
+and <NoteLink to="deduplication-and-record-linkage" />. The engineering that makes a run of this size possible,
+splitting the model and data across many accelerators, is in <NoteLink to="training-at-scale" />.
+
+After pretraining, a model is adapted to follow instructions and preferences (see
+<NoteLink to="large-language-models" />). A second axis of scale, inference compute spent at answer time, is covered in
+<NoteLink to="reasoning-and-test-time-compute" />. Choosing models when one run is all there is, including extrapolation
+from small runs, is treated in <NoteLink to="model-selection-at-scale" />.

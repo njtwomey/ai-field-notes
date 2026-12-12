@@ -2,25 +2,230 @@
 title: 'Steerable and spherical networks'
 kind: concept
 summary: 'Steerable filters are combinations of a fixed basis, such as circular harmonics, that rotate by mixing their coefficients, which gives equivariance to continuous rotations. Spherical CNNs convolve signals on the sphere, such as climate fields and 360-degree images.'
-tags: [geometric-deep-learning, deep-learning]
-aliases: ['steerable CNN', 'harmonic network', 'spherical CNN', 'circular harmonics']
+tags: [geometric-deep-learning, deep-learning, worked-example]
+aliases: ['steerable CNN', 'harmonic network', 'spherical CNN', 'circular harmonics', 'steerable filter']
 requires: [group-equivariant-convolutional-network]
-related: [se3-equivariant-networks, fourier-series]
-references: []
-status: stub
-updated: 2026-10-17
+related:
+  [
+    se3-equivariant-networks,
+    fourier-series,
+    symmetry-and-equivariance,
+    convolution-beyond-images,
+    euclidean-equivariant-graph-network,
+  ]
+references:
+  [
+    freeman1991steerable,
+    worrall2017harmonic,
+    cohen2017steerable,
+    weiler2018steerable,
+    weiler2019general,
+    weiler2018threed,
+    cohen2018spherical,
+    esteves2018spherical,
+    kondor2018clebsch,
+    perraudin2019deepsphere,
+    bonev2023sfno,
+  ]
+status: draft
+updated: 2026-12-05
 ---
 
+import { SteerableFilter } from './SteerableFilter'
+
 <Definition>
-To be written.
+A filter is **steerable** when every rotated copy of it is a linear combination of a fixed, finite set of basis filters,
+with weights that depend only on the angle. Filters built from circular harmonics, a radial profile times
+$\cos m\varphi$ or $\sin m\varphi$, are steerable: rotating one by $\theta$ turns its pair of order-$m$ coefficients by
+the angle $m\theta$. A **steerable CNN** builds every filter from such a basis, so that its
+<NoteLink to="convolutional-layer">feature maps</NoteLink> transform under rotations by any angle in a known way. A
+**spherical CNN** applies the same idea to signals on the sphere, with spherical harmonics as the basis and the 3-D
+rotation group acting on the input.
 </Definition>
 
 ## Intuition
 
-## Details
+A <NoteLink to="group-equivariant-convolutional-network">group-equivariant CNN</NoteLink> handles rotations by
+listing them. It applies each filter in 4 or 8 orientations and keeps one feature map per orientation. A finer
+list, say every $10°$, multiplies the feature maps by 36. It also needs interpolation, because a $10°$ turn does not
+map the pixel grid onto itself, and interpolation makes equivariance approximate.
+
+Steerability replaces the list by a Fourier series in the angle. Any function of the angle $\varphi$ around a centre
+is a sum of frequencies $\cos m\varphi$ and $\sin m\varphi$, as in a <NoteLink to="fourier-series" />. A rotation
+by $\theta$ shifts the angle, and a shift moves each frequency's cosine and sine into each other without touching
+the other frequencies. A filter stored by its coefficients up to order $M$ can therefore be turned to any angle by
+$M$ small $2 \times 2$ rotations, and the response of an image to every turned copy follows from its response to
+$2M + 1$ basis filters. Rotation becomes exact arithmetic on coefficients instead of resampling.
+
+The same structure organises the features. A harmonic network keeps, for each order $m$, a feature whose value
+turns by $m\theta$ when the input turns by $\theta$: order 0 is a scalar such as brightness, order 1 behaves like an
+arrow such as a gradient, order 2 like an undirected line. On the sphere, spherical harmonics play the part of the
+circular harmonics.
+
+## Circular harmonics and the steering rule
+
+Put polar coordinates $(r, \varphi)$ on the plane around the filter's centre, with $\varphi$ measured anticlockwise.
+A filter of maximum order $M$ is
+
+$$
+f(r, \varphi) = \sum_{m=0}^{M} R_m(r)\,\paren{a_m \cos m\varphi + b_m \sin m\varphi},
+$$
+
+with radial profiles $R_m : [0, \infty) \to \reals$, coefficients $a_m, b_m \in \reals$ and $b_0 = 0$. It has $2M + 1$
+coefficients. Rotating the filter anticlockwise by $\theta$ gives $f_\theta(r, \varphi) = f(r, \varphi - \theta)$: the
+rotated filter shows at angle $\varphi$ what the original showed at $\varphi - \theta$.
+
+**The steering rule.** Expand one term with the angle-difference formulas,
+
+$$
+a_m \cos m(\varphi - \theta) + b_m \sin m(\varphi - \theta)
+= (a_m \cos m\theta - b_m \sin m\theta)\cos m\varphi + (a_m \sin m\theta + b_m \cos m\theta)\sin m\varphi.
+$$
+
+So $f_\theta$ is a filter of the same form with coefficients
+
+$$
+\begin{pmatrix} a_m' \\ b_m' \end{pmatrix}
+= \begin{pmatrix} \cos m\theta & -\sin m\theta \\ \sin m\theta & \cos m\theta \end{pmatrix}
+\begin{pmatrix} a_m \\ b_m \end{pmatrix}.
+$$
+
+Order $m$ turns $m$ times as fast as the filter. Order 0 does not turn: it is the rotation-invariant part. Orders never
+mix, so rotation is a block-diagonal matrix on the coefficients. Freeman and Adelson named filters with this property
+steerable and used them to analyse orientation in images <Cite id="freeman1991steerable" />.
+
+**Steering the response.** Correlating an image patch $I$ with $f_\theta$ at one position gives
+$\rho(\theta) = \sum_{\pvec} I(\pvec) f_\theta(\pvec)$. Let $C_m$ and $S_m$ be the correlations of the patch with the
+basis filters $R_m(r)\cos m\varphi$ and $R_m(r)\sin m\varphi$. By linearity and the steering rule,
+
+$$
+\rho(\theta) = \sum_{m=0}^{M} (a_m C_m + b_m S_m)\cos m\theta + (a_m S_m - b_m C_m)\sin m\theta.
+$$
+
+Five correlations, for $M = 2$, give the response at every angle as a trigonometric polynomial of degree $M$. Its
+maximum is the orientation at which the patch matches the filter best. On a pixel grid, the steering of the filter is
+exact, because each sampled pixel of $f_\theta$ obeys the identity above. Rotating the image is not exact, because a
+rotated image must be resampled; equivariance to image rotation by arbitrary angles holds up to that sampling error.
+
+<SteerableFilter />
+
+## Harmonic networks and steerable CNNs
+
+**Rotation orders.** Write the order-$m$ basis in complex form, $W_m(r, \varphi) = R(r) e^{i(m\varphi + \beta)}$ with a
+learned phase $\beta$. Worrall et al. show that correlating an image turned by $\theta$ about the filter's centre with
+$W_m$ gives the unturned response multiplied by $e^{im\theta}$ <Cite id="worrall2017harmonic" />. The magnitude of the
+response is invariant and its phase records the orientation. A harmonic network keeps complex feature maps tagged
+with their rotation order, and correlating an order-$n$ map with an order-$m$ filter gives a map of order $m + n$. Its
+nonlinearities act on magnitudes only, $z \mapsto \sigma(\abs{z} + b)\, z / \abs{z}$, which preserves the phase and
+so the equivariance.
+
+**Feature fields and the kernel constraint.** Steerable CNNs generalise this bookkeeping. Each feature is a field: at
+every pixel it holds a vector of $c$ numbers that transforms under a rotation $g$ by a matrix $\rho(g)$, its field
+type. A scalar field has $\rho(g) = 1$. A vector field, such as an optical-flow field, has $\rho(g)$ equal to the
+$2 \times 2$ rotation matrix. The $4$ orientation channels of a $p4$ feature map form a field whose $\rho(g)$ permutes
+them. A convolution between fields of types $\rho_{\text{in}}$ and $\rho_{\text{out}}$ is equivariant exactly when its
+kernel $k : \reals^2 \to \reals^{c_{\text{out}} \times c_{\text{in}}}$ satisfies
+
+$$
+k(g\xvec) = \rho_{\text{out}}(g)\, k(\xvec)\, \rho_{\text{in}}(g)^{-1} \quad \text{for every rotation } g
+$$
+
+<Cite id="cohen2017steerable" /> <Cite id="weiler2019general" />. The constraint is linear in $k$, so its solutions form
+a vector space, and a layer learns only the coefficients of a basis of that space. Weiler and Cesa solved it for every
+subgroup of the rotations and reflections of the plane. For an input field of order $m$ and an output field of order
+$n$, the solutions are circular harmonics of angular frequencies $\abs{m - n}$ and $m + n$ times free radial profiles
+<Cite id="weiler2019general" />. A scalar-to-scalar kernel must be isotropic; a scalar-to-vector kernel has order 1,
+like the derivative of a Gaussian.
+
+**Practice.** Libraries such as e2cnn and escnn compute the basis once and expand the learned coefficients into ordinary
+filters, so a trained steerable CNN runs at the cost of a plain CNN of the same width <Cite id="weiler2019general" />.
+Fields of the regular representation of a discrete rotation group, such as 8 or 16 rotations, commute with ordinary
+ReLUs and perform well, at the price of one channel per rotation <Cite id="weiler2019general" />. Weiler et al. learn
+each filter as a combination of steerable basis filters and apply it at many sampled orientations by steering instead of
+interpolating; sample efficiency improved as more orientations were sampled <Cite id="weiler2018steerable" />. The same
+construction in three dimensions, with spherical harmonics in place of circular ones, gives 3-D steerable CNNs for
+volumetric data <Cite id="weiler2018threed" />, and the <NoteLink to="se3-equivariant-networks" /> on point clouds.
+
+## Spherical CNNs
+
+Some signals live on a sphere: global weather and climate fields, 360-degree camera images, cosmological maps of the
+sky, the surface of a molecule seen from its centre. A projection to a plane distorts them, so a planar filter means
+different things at the poles and at the equator. The natural symmetry is the 3-D rotation group $SO(3)$, and no
+pixel grid on the sphere is mapped to itself by all rotations.
+
+**Spherical harmonics.** A function on the sphere expands in spherical harmonics $Y_l^m$, with a degree
+$l = 0, 1, 2, \dots$ and an order $m = -l, \dots, l$, so $2l + 1$ functions per degree. Degree 0 is a constant, degree
+1 the three coordinate functions $x, y, z$ of the unit sphere, degree 2 five quadratic patterns. A rotation mixes the
+$2l + 1$ coefficients of degree $l$ among themselves, by a $(2l + 1) \times (2l + 1)$ matrix, and never mixes degrees.
+These are the spherical counterparts of the $2 \times 2$ blocks of the steering rule.
+
+**Spherical correlation.** Cohen et al. correlate a signal $f$ on the sphere with a filter $\psi$ by rotating the
+filter instead of shifting it: $[\psi \star f](\Rmat) = \int_{S^2} \psi(\Rmat^{-1}\xvec) f(\xvec)\, d\xvec$ for every
+rotation $\Rmat$ <Cite id="cohen2018spherical" />. The output is a function on $SO(3)$, three angles per point instead
+of two, and later layers correlate over $SO(3)$. In the spherical-harmonic domain each degree's correlation is a
+product of small matrices, which a generalised fast Fourier transform computes. On digits projected onto the sphere,
+a planar CNN trained on unrotated digits and tested on rotated ones scored 11% accuracy, while a spherical CNN scored
+94% <Cite id="cohen2018spherical" />.
+
+**Variants.** Esteves et al. restrict filters to be symmetric about the north pole, so the output stays on the
+sphere and each degree-$l$ coefficient of the signal is multiplied by one learned number; the filters are cheaper and
+cannot detect orientation <Cite id="esteves2018spherical" />. Clebsch-Gordan nets apply the nonlinearity in the
+spherical-harmonic domain, as products of coefficients decomposed back into degrees <Cite id="kondor2018clebsch" />.
+DeepSphere treats the pixels of a HEALPix sphere sampling as a graph and uses graph convolutions, trading exact
+equivariance for cost linear in the number of pixels <Cite id="perraudin2019deepsphere" />. For global weather,
+spherical Fourier neural operators replace the flat Fourier transform of a
+<NoteLink to="fourier-neural-operator">Fourier neural operator</NoteLink> by the spherical-harmonic transform. The
+change removed artefacts and dissipation, and the model kept plausible atmospheric dynamics over 1,460
+autoregressive steps, a simulated year <Cite id="bonev2023sfno" />.
 
 ## Worked example
 
+Take the filter of orders 0 to 2 with coefficients $a_0 = 0.5$, $a_1 = 1$, $a_2 = 0.8$ and $b_1 = b_2 = 0$, and the same
+radial profile for every order. Along the circle $r = 1$ it reads $f(\varphi) = 0.5 + \cos\varphi + 0.8\cos 2\varphi$,
+up to the factor $R(1)$.
+
+**Steer by $\theta = 30°$.** Order 0 stays at $0.5$. Order 1 turns by $30°$:
+$(a_1', b_1') = (\cos 30°, \sin 30°) = (0.866, 0.5)$. Order 2 turns by $60°$:
+$(a_2', b_2') = 0.8\,(\cos 60°, \sin 60°) = (0.4, 0.693)$.
+
+**Check one point.** At $\varphi = 90°$ the steered coefficients give
+$0.5 + 0.866 \cos 90° + 0.5 \sin 90° + 0.4 \cos 180° + 0.693 \sin 180° = 0.5 + 0.5 - 0.4 = 0.6$. The original filter
+at $\varphi - \theta = 60°$ gives $0.5 + \cos 60° + 0.8 \cos 120° = 0.5 + 0.5 - 0.4 = 0.6$. The two agree, and no
+pixel was resampled.
+
+**The derivative of a Gaussian.** Up to sign, the $x$-derivative of a Gaussian is
+$G^{0°}(x, y) = x\, e^{-(x^2 + y^2)/2} = r e^{-r^2/2} \cos\varphi$: a single order-1 harmonic with $a_1 = 1$. The
+steering rule gives $G^{\theta} = \cos\theta\, G^{0°} + \sin\theta\, G^{90°}$, where $G^{90°}$ is the $y$-derivative.
+Two filters measure the directional derivative in every direction <Cite id="freeman1991steerable" />.
+
+**Find the orientation.** Suppose a patch correlates with $G^{0°}$ to give $C_1 = 3$ and with $G^{90°}$ to give
+$S_1 = 4$. The response at angle $\theta$ is $\rho(\theta) = 3\cos\theta + 4\sin\theta = 5\cos(\theta - 53.1°)$. The
+strongest response is $5$, at $\theta = 53.1°$, the direction of the patch's intensity gradient. Turning the patch by
+$20°$ turns the pair $(C_1, S_1)$ by $20°$ to $(1.45, 4.79)$: the strength stays $5$ and the best angle moves to
+$73.1°$.
+
 ## Assumptions
 
+- **The symmetry holds locally or globally.** Steerable filters suit data where patterns appear at every
+  orientation: textures, microscopy, aerial images, local features of natural images. A spherical CNN suits data with
+  no preferred orientation on the sphere. Weather fields have preferred directions, set by the Earth's rotation and
+  its geography; global weather models use the spherical-harmonic domain for its uniform treatment of the sphere, not
+  for exact rotation equivariance.
+- **Band limits.** A basis up to order $M$ represents angular detail up to frequency $M$. A filter with sharper
+  angular structure, such as a thin line detector, needs higher orders. On a small pixel grid the rings near the
+  centre hold only a few pixels, so high orders alias there.
+- **A rotation centre.** The steering rule describes rotation about the filter's centre. Rotating a whole image is
+  rotation about one point; translation equivariance of the convolution carries it to every other point.
+
 ## Pitfalls
+
+- **Sampling breaks exactness.** On pixels, rotations by angles other than multiples of $90°$ resample the image, so
+  equivariance error is small but not zero. The figure's readout of each order's strength shows the residue.
+- **Pointwise nonlinearities on oriented fields.** A <Gloss name="relu" /> applied to the two components of an order-1
+  field breaks equivariance, as in <NoteLink to="symmetry-and-equivariance" />. Use norm nonlinearities, gated
+  nonlinearities or regular-representation fields.
+- **Too much invariance.** Pooling over orientations at every layer loses the relative orientation of parts. Keep
+  orientation in the features and pool at the end, or relax the group in deeper layers.
+- **Cost of the full rotation group.** $SO(3)$ correlation produces three-dimensional feature maps on a
+  two-dimensional domain, and the cost grows quickly with the band limit. Graph-based or zonal approximations trade
+  exactness for speed.

@@ -2,25 +2,147 @@
 title: 'Neural survival models'
 kind: concept
 summary: 'Neural survival models replace the linear predictor or the hazard with a network. DeepSurv trains a Cox risk score on the partial likelihood, logistic-hazard networks predict one hazard per time interval, and DeepHit predicts a distribution over event times and causes.'
-tags: [survival-analysis, deep-learning]
-aliases: ['DeepSurv', 'DeepHit', 'logistic-hazard network', 'neural Cox model', 'Cox-Time']
+tags: [survival-analysis, deep-learning, worked-example]
+aliases: ['DeepSurv', 'DeepHit', 'logistic-hazard network', 'neural Cox model', 'Cox-Time', 'Nnet-survival']
 requires: [discrete-time-hazard-models, cox-proportional-hazards, multilayer-perceptron]
-related: [competing-risks, gradient-boosted-survival-models]
-references: []
-status: stub
-updated: 2026-10-17
+related: [competing-risks, gradient-boosted-survival-models, survival-model-evaluation, penalised-cox-regression, ridge-regression, early-stopping]
+references: [faraggi1995, katzman2018, kvamme2019, gensheimer2019, kvamme2021, lee2018deephit, wang2019survival]
+status: draft
+updated: 2026-12-05
 ---
 
+import { DeepSurvCurves } from './DeepSurvCurves'
+
 <Definition>
-To be written.
+A **neural survival model** is a neural network trained on right-censored data $(t_i, \delta_i, \xvec_i)$ with a loss
+built from a survival likelihood. Three families cover most of them. A **neural Cox model** such as DeepSurv replaces
+the linear predictor $\betavec^\top\xvec$ of the <NoteLink to="cox-proportional-hazards">Cox model</NoteLink> by a
+network output $g_\theta(\xvec)$ and minimises the negative partial log-likelihood <Cite id="faraggi1995" />
+<Cite id="katzman2018" />. A **logistic-hazard network** outputs one logit per time interval and minimises the Bernoulli
+loss of a <NoteLink to="discrete-time-hazard-models">discrete-time hazard model</NoteLink> <Cite id="gensheimer2019" />.
+A **probability-mass network** such as DeepHit outputs a softmax over time intervals, and over causes when several event
+types compete <Cite id="lee2018deephit" />.
 </Definition>
 
 ## Intuition
 
+Classical survival models put a flexible part where the data are hard to model and a rigid part where they are easy. The
+Cox model leaves the baseline hazard free and makes the effect of the features linear. Neural survival models keep the
+survival likelihood, which handles censoring correctly, and give the rigid part to a network
+<Cite id="wang2019survival" />. The features can then act through any smooth function, interact, or be images, text or
+sequences that a linear predictor cannot use.
+
+The choice among the families is where the network's freedom goes. A neural Cox model makes the risk score nonlinear and
+keeps proportional hazards, so every subject's curve is a power of the same baseline curve. A network that predicts a
+hazard for every interval makes the shape of the curve depend on the features, so curves can cross. A network that
+predicts a full distribution over times, and over causes, is the most flexible and needs the most data to pin down.
+
 ## Details
+
+**Neural Cox models.** With scores $\eta_i = g_\theta(\xvec_i)$, DeepSurv minimises
+
+$$
+L(\theta) = -\frac{1}{N_e}\sum_{j:\,\delta_j = 1}\brack{\eta_j - \log\sum_{k \in R_j}e^{\eta_k}} + \lambda\norm{\theta}_2^2,
+$$
+
+where $N_e$ is the number of events, $R_j$ the risk set at event time $t_j$ and $\lambda$ an L2 penalty on the weights,
+or <Gloss name="weight-decay">weight decay</Gloss> <Cite id="katzman2018" />. A constant added to every score cancels in
+the loss, so the bias of the output layer has no effect. The gradient with respect to the scores is the martingale
+residual of <NoteLink to="gradient-boosted-survival-models">boosted Cox models</NoteLink>, and backpropagation carries
+it into $\theta$. After training, the Breslow estimator on the training scores supplies the baseline:
+$\hat H_0(t) = \sum_{t_j \le t,\,\delta_j = 1}1/\sum_{k \in R_j}e^{\eta_k}$ and
+$\hat S(t \mid \xvec) = \exp\paren{-\hat H_0(t)e^{g_\theta(\xvec)}}$.
+
+The loss couples subjects through the risk sets, so a minibatch loss with risk sets restricted to the batch is a noisy,
+biased estimate of the full loss. Full-batch training works for a few thousand subjects. For more, Cox-CC samples a few
+controls from each event's risk set, a case-control approximation of the partial likelihood whose gradients are cheap
+and unbiased in expectation over the sampling <Cite id="kvamme2019" />. **Cox-Time** feeds time into the network,
+$g_\theta(t, \xvec)$, which removes proportional hazards: the relative risk of two subjects can change over follow-up
+<Cite id="kvamme2019" />.
+
+**Logistic-hazard networks.** Split follow-up into $K$ intervals and let the network output logits
+$\phi_1(\xvec), \dots, \phi_K(\xvec)$ with hazards $h_k(\xvec) = \sigma(\phi_k(\xvec))$. A subject that leaves in
+interval $\kappa_i$, with an observed event when $\delta_i = 1$, has loss
+
+$$
+\begin{gathered}
+-\sum_{k=1}^{\kappa_i}\brack{y_{ik}\log h_k(\xvec_i) + (1 - y_{ik})\log\paren{1 - h_k(\xvec_i)}}, \\
+y_{ik} = \delta_i\,\indicator[k = \kappa_i],
+\end{gathered}
+$$
+
+the <Gloss name="bce">binary cross-entropy</Gloss> of the person-period rows, computed without materialising them
+<Cite id="gensheimer2019" />. Survival is $\hat S(\tau_k \mid \xvec) = \prod_{j \le k}(1 - h_j(\xvec))$, and each
+interval's hazard depends on $\xvec$ separately, so curves can cross. The loss is a sum over subjects, so minibatches
+are unbiased. Placing the interval edges at quantiles of the event times, and interpolating the survival within
+intervals, keeps the grid coarse without losing resolution <Cite id="kvamme2021" />.
+
+**Probability-mass networks.** A softmax over $K + 1$ outputs gives $p_k(\xvec) = \prob(T \in I_k \mid \xvec)$ for
+$k \le K$ and the mass $p_{K+1}$ beyond the last interval. An event in interval $\kappa$ contributes $-\log p_\kappa$; a
+censoring in interval $\kappa$ contributes $-\log\sum_{k > \kappa}p_k$, the log probability of surviving past it.
+DeepHit adds a ranking loss that pushes the predicted cumulative incidence at $t_i$ of a subject with an event at $t_i$
+above that of every subject still at risk then, which targets the <NoteLink to="survival-model-evaluation">concordance
+index</NoteLink> directly. With $C$ <NoteLink to="competing-risks">competing causes</NoteLink> the softmax runs over all
+pairs of cause and interval, and summing its outputs over intervals gives each cause's cumulative incidence
+<Cite id="lee2018deephit" />.
+
+**Which to use.** The neural Cox model needs no time grid and returns a single risk score, the natural input to a
+concordance index; it keeps proportional hazards. Logistic-hazard networks are the simplest non-proportional choice and
+train with minibatches. DeepHit handles competing risks and fits all curves at once; its ranking term improves
+concordance but distorts calibration of the probabilities <Cite id="kvamme2021" />.
+
+<DeepSurvCurves />
 
 ## Worked example
 
+Three subjects have times $1, 2, 3$, event flags $1, 0, 1$ (the subject at 2 censored) and network scores
+$\eta = 0.5, -0.2, 0.1$.
+
+1. **Risk sets.** The event at 1 has everyone at risk; the event at 3 has only subject 3. The censored subject appears
+   only in the first risk set.
+2. **Loss.** The exponentiated scores are $e^{0.5} = 1.649$, $e^{-0.2} = 0.819$ and $e^{0.1} = 1.105$, summing to 3.573.
+   The first event contributes $-(0.5 - \log 3.573) = 0.773$. The second contributes $-(0.1 - \log 1.105) = 0$, because
+   a subject alone in its risk set is certain to be the one that fails. Over $N_e = 2$ events the loss is $0.387$.
+3. **Gradient.** The softmax shares of the first risk set are $0.462, 0.229, 0.309$. The gradient of the loss in
+   $\eta_i$ is (expected minus observed events) over $N_e$: subject 1 has $(0.462 - 1)/2 = -0.269$, subject 2 has
+   $0.229/2 = 0.115$, and subject 3 has $(0.309 + 1 - 1)/2 = 0.155$. A gradient step raises subject 1's score, the one
+   that failed first, and lowers the others.
+4. **Backpropagation.** These three numbers are the only survival-specific step. Backpropagation sends them through the
+   network, so any architecture that outputs a score can be trained this way.
+
+For a probability-mass network with three intervals, take a subject whose softmax outputs are $0.2, 0.5, 0.3$ over the
+intervals and beyond. If its event falls in the second interval, its loss is $-\log 0.5 = 0.693$. If it is censored in
+the first interval, its loss is $-\log(0.5 + 0.3) = 0.223$, which only asks the network to put mass after the first
+interval.
+
+The figure trains a two-layer network on 400 simulated subjects whose log hazard is $1.5x_1x_2$, an interaction with no
+main effects. On the default seed the linear Cox model has a test concordance of 0.49, no better than chance, while the
+network reaches 0.60 and its predicted curves follow the true curves of two subjects whose risks the interaction
+separates.
+
 ## Assumptions
 
+- **Independent censoring**, as in every likelihood above.
+- **Proportional hazards** for neural Cox models other than Cox-Time: the network changes the score, not the shape of
+  the curve over time.
+- **A fixed grid** for logistic-hazard and probability-mass networks. Probability-mass networks put no mass past the
+  last interval except in the extra output, so predictions beyond follow-up are not estimates.
+- **Enough events.** A network has far more parameters than a Cox model. With a few hundred events, a
+  <NoteLink to="penalised-cox-regression">penalised Cox model</NoteLink> or a tree ensemble is often as accurate on
+  tabular features.
+
 ## Pitfalls
+
+- **Minibatch Cox losses.** Restricting risk sets to a small batch changes the loss. Use large batches, case-control
+  sampling, or a discrete-time loss.
+- **Comparing on concordance alone.** DeepHit's ranking loss raises the C-index and can worsen the integrated Brier
+  score; models whose curves cross need the time-dependent metrics of <NoteLink to="survival-model-evaluation">survival
+  model evaluation</NoteLink>.
+- **Splitting by row.** Person-period or time-expanded data must be split into training and
+  <NoteLink to="test-sets">test sets</NoteLink> by subject.
+- **Scale of the scores.** An unregularised network can drive scores to large magnitudes on separable training data, as
+  the unpenalised Cox model diverges. Weight decay and <NoteLink to="early-stopping">early stopping</NoteLink> on
+  held-out partial likelihood control it.
+- **Tabular baselines.** Reported gains over Cox on small tabular data sets often vanish against a tuned penalised Cox
+  model or <NoteLink to="random-survival-forests">random survival forest</NoteLink> under the same evaluation; compare
+  against those, not only against linear Cox.

@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { choice, Figure, Readout, slider, useFigureState } from 'aifn-render'
+import { FigureFrame, NumberField, Select, useParams } from 'omai-render/react'
 
 const DOMAIN_PRESETS = {
   clinical: {
@@ -42,24 +42,19 @@ const DOMAIN_PRESETS = {
 
 type PresetKey = keyof typeof DOMAIN_PRESETS
 
+const PRESET_OPTIONS: { value: PresetKey; label: string }[] = [
+  { value: 'clinical', label: 'clinical trial biostatistics' },
+  { value: 'fraud', label: 'real-time fraud scoring' },
+  { value: 'llm_pretraining', label: 'web corpus LLM pre-training' },
+  { value: 'accounting', label: 'financial ledger auditing' },
+]
+
 export function DataQualityDimensionsRadar() {
-  const state = useFigureState({
-    preset: choice<PresetKey>(
-      [
-        { value: 'clinical', label: 'clinical trial biostatistics' },
-        { value: 'fraud', label: 'real-time fraud scoring' },
-        { value: 'llm_pretraining', label: 'web corpus LLM pre-training' },
-        { value: 'accounting', label: 'financial ledger auditing' },
-      ],
-      'clinical',
-      { label: 'workload profile' },
-    ),
-    cleaningEffort: slider(0, 100, 60, { step: 5, label: 'allocated cleaning budget' }),
-  })
+  const { values, set } = useParams({ preset: 'clinical' as PresetKey, cleaningEffort: 60 })
 
   const results = useMemo(() => {
-    const p = DOMAIN_PRESETS[state.preset]
-    const boost = (state.cleaningEffort - 50) * 0.15
+    const p = DOMAIN_PRESETS[values.preset]
+    const boost = (values.cleaningEffort - 50) * 0.15
 
     const dims = [
       {
@@ -103,24 +98,39 @@ export function DataQualityDimensionsRadar() {
       avgScore,
       bottleneck,
     }
-  }, [state.preset, state.cleaningEffort])
+  }, [values.preset, values.cleaningEffort])
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="The six dimensions of data quality across machine learning workloads"
-      state={state}
-      hoverReadout={false}
       caption="Evaluating the six fundamental dimensions of data quality across workload contexts. In clinical trials, completeness and accuracy are non-negotiable. In real-time fraud scoring, timeliness (sub-second latency) supersedes completeness. In web-scale LLM pre-training, uniqueness (aggressive near-deduplication) is paramount. Data cleaning is an inductive modeling decision calibrated to specific workload failure modes."
-      readouts={
+      exportFormats={[]}
+      controls={
         <>
-          <Readout label="composite quality" value={`${results.avgScore.toFixed(1)} / 100`} />
-          <Readout
-            label="workload bottleneck"
-            value={`${results.bottleneck.name} (${results.bottleneck.score.toFixed(0)}%)`}
+          <Select
+            label="workload profile"
+            value={values.preset}
+            options={PRESET_OPTIONS}
+            onChange={(v) => set({ preset: v })}
           />
-          <Readout label="critical dimension" value={results.bottleneck.desc} />
+          <NumberField
+            label="allocated cleaning budget"
+            value={values.cleaningEffort}
+            onChange={(v) => set({ cleaningEffort: v })}
+            min={0}
+            max={100}
+            step={5}
+            integer
+          />
         </>
       }
+      readouts={[
+        { label: 'composite quality', value: `${results.avgScore.toFixed(1)} / 100` },
+        { label: 'workload bottleneck', value: `${results.bottleneck.name} (${results.bottleneck.score.toFixed(0)}%)` },
+        { label: 'critical dimension', value: results.bottleneck.desc },
+      ]}
     >
       <div style={{ padding: '14px 16px', fontSize: '13px', lineHeight: 1.5 }}>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '12px' }}>
@@ -164,6 +174,6 @@ export function DataQualityDimensionsRadar() {
           })}
         </div>
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

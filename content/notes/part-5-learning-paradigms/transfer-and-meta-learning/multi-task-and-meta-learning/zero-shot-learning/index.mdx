@@ -2,27 +2,148 @@
 title: 'Zero-shot learning'
 kind: concept
 summary: 'Zero-shot learning recognises classes absent from training by mapping inputs and class descriptions, such as attribute vectors or text embeddings, into a shared space. When seen classes also compete, scores favour them unless calibrated.'
-tags: [transfer-learning, few-shot-learning, classification]
-aliases: ['generalised zero-shot learning', 'attribute-based classification', 'direct attribute prediction', 'compatibility function']
+tags: [transfer-learning, few-shot-learning, classification, worked-example]
+aliases: ['generalised zero-shot learning', 'attribute-based classification', 'direct attribute prediction', 'compatibility function', 'GZSL', 'calibrated stacking']
 requires: [transfer-learning, word-embeddings]
-related: [clip, metric-based-few-shot-learning]
-references: []
-status: stub
-updated: 2026-10-17
+related: [clip, metric-based-few-shot-learning, logistic-regression, few-shot-learning-evaluation, meta-learning, black-box-meta-learning]
+references: [lampert2014attributes, palatucci2009, frome2013devise, akata2016ale, romeraparedes2015eszsl, chao2016gzsl, xian2019zsl, radford2021]
+status: draft
+updated: 2026-12-11
 ---
 
+import { AttributeTransfer } from './AttributeTransfer'
+
 <Definition>
-To be written.
+**Zero-shot learning** classifies inputs into classes for which no training examples exist. Training data come from
+**seen** classes $\Ycal_s$; test inputs may belong to **unseen** classes $\Ycal_u$, disjoint from $\Ycal_s$. Every class
+$c$ has a **class description** $\svec_c \in \reals^m$ known in advance: a vector of attributes, the
+<NoteLink to="word-embeddings">word embedding</NoteLink> of its name, or an encoded sentence. A **compatibility
+function** $F(\xvec, \svec_c)$ is learnt on the seen classes, and a test input is assigned to
+$\hat y = \argmax_{c} F(\xvec, \svec_c)$ over the unseen classes (zero-shot learning) or over all classes (**generalised
+zero-shot learning**).
 </Definition>
 
 ## Intuition
 
+A child told that a zebra is a striped horse can recognise one on first sight. The description links the new class to
+things already known: stripes, seen on tigers, and the body of a horse. Lampert et al. made this the standard
+formulation <Cite id="lampert2014attributes" />. A classifier learns to detect **attributes** such as *striped*,
+*hooved* and *aquatic* from classes where they occur, and a new class is defined by which attributes it has.
+
+What transfers is the map from inputs to the description space, not a classifier of classes. Because classes are
+points in that space, a class can be added by writing down its description. Palatucci et al. call the descriptions
+**semantic output codes** and show that a classifier can recognise unseen classes when the codes of the classes are far
+enough apart and each code element is predicted well enough <Cite id="palatucci2009" />.
+
 ## Attribute and embedding models
+
+### Direct attribute prediction
+
+**Direct attribute prediction** (DAP) trains one probabilistic classifier per attribute on the seen classes, giving
+$p(a_k = 1 \mid \xvec)$ for attributes $k = 1, \dots, m$ <Cite id="lampert2014attributes" />. Class $c$ has binary
+attribute vector $\avec^c \in \set{0, 1}^m$. Assuming the attributes independent given the input, and a uniform prior
+over attribute patterns, the class posterior is proportional to the probability of its pattern:
+$$
+p(c \mid \xvec) \propto \prod_{k=1}^{m} p\paren{a_k = a^c_k \mid \xvec}, \qquad
+\log F(\xvec, c) = \sum_{k=1}^{m} \log p\paren{a_k = a^c_k \mid \xvec} .
+$$
+Lampert et al. divide by the prior probability of each attribute value when attributes are unbalanced
+<Cite id="lampert2014attributes" />. The attribute classifiers can be any probabilistic classifier, such as
+<NoteLink to="logistic-regression" /> on pretrained features.
+
+### Compatibility functions
+
+Attribute classifiers are trained to predict attributes, not to rank classes. **Label-embedding** models learn the
+ranking directly with a bilinear compatibility
+$$
+F(\xvec, \svec_c) = \theta(\xvec)\transpose \Wmat \, \svec_c ,
+$$
+where $\theta(\xvec) \in \reals^D$ is a feature vector of the input and $\Wmat \in \reals^{D \times m}$ is learnt on the
+seen classes. ALE trains $\Wmat$ with a ranking loss that puts the true class above the others
+<Cite id="akata2016ale" />. DeViSE takes $\svec_c$ to be word embeddings of the class names, learnt from text alone, and
+trains a linear map from image features into that space with a hinge ranking loss <Cite id="frome2013devise" />. ESZSL
+uses a squared loss with two ridge penalties, which gives $\Wmat$ in closed form <Cite id="romeraparedes2015eszsl" />.
+
+### Vision-language models
+
+<NoteLink to="clip" /> trains an image encoder and a text encoder together on hundreds of millions of image-caption
+pairs, so that matching pairs have high cosine similarity <Cite id="radford2021" />. A class description is any text,
+such as "a photo of a zebra", and zero-shot classification picks the class whose encoded description is most similar
+to the encoded image. The compatibility function is learnt from natural-language supervision rather than from a fixed
+list of seen classes, which is why it covers far more classes than attribute models. Today zero-shot recognition in
+images and text is mostly done this way; attribute models remain where the attributes are the vocabulary of the domain,
+such as fine-grained species identification or industrial defect types.
 
 ## The generalised setting
 
+In the zero-shot setting the candidates are the unseen classes only, so the test answers "which of these new classes".
+In practice a test input can belong to any class. In **generalised zero-shot learning** the arg max runs over
+$\Ycal_s \cup \Ycal_u$, and accuracy on unseen classes collapses <Cite id="chao2016gzsl" />. The compatibility function
+was fitted so that seen classes score highly on seen data, and nothing trained the scores of unseen classes to compete.
+Correlations among attributes in the seen classes add to the bias: if every striped training animal is a tiger, a
+"striped" detector partly detects tigers.
+
+**Calibrated stacking** subtracts a constant $\gamma \geq 0$ from the scores of seen classes,
+$$
+\hat y = \argmax_{c \in \Ycal_s \cup \Ycal_u} \; F(\xvec, \svec_c) - \gamma \, \indicator[c \in \Ycal_s] ,
+$$
+with $\gamma$ chosen on validation classes <Cite id="chao2016gzsl" />. At $\gamma = 0$ seen classes win too often; as
+$\gamma \to \infty$ the classifier never predicts a seen class. Chao et al. trace the whole curve of seen against unseen
+accuracy as $\gamma$ varies and report the area under it.
+
+Xian et al. recommend reporting the mean per-class accuracy on seen classes, $\text{acc}_s$, and on unseen classes,
+$\text{acc}_u$, and their **harmonic mean** <Cite id="xian2019zsl" />
+$$
+H = \frac{2 \, \text{acc}_s \, \text{acc}_u}{\text{acc}_s + \text{acc}_u} ,
+$$
+which is high only when both are high. They also showed that the standard splits of the benchmarks let some unseen
+classes appear in the <Gloss name="imagenet" /> data used to pretrain the feature extractors, and proposed new splits
+without that overlap <Cite id="xian2019zsl" />.
+
 ## Worked example
+
+Seven animal classes are described by three attributes: *striped*, *hooved* and *aquatic*. Lion $(0, 0, 0)$, tiger
+$(1, 0, 0)$, horse $(0, 1, 0)$, seal $(0, 0, 1)$ and water buffalo $(0, 1, 1)$ are seen. Zebra $(1, 1, 0)$ and clownfish
+$(1, 0, 1)$ are unseen. The attribute classifiers return, for a photograph of a zebra, $p(\text{striped}) = 0.4$,
+$p(\text{hooved}) = 0.7$ and $p(\text{aquatic}) = 0.1$; the stripe detector is unsure because in training stripes only
+occurred on tigers.
+
+1. **Class scores.** Each class scores the probability of its attribute pattern. Zebra:
+   $0.4 \times 0.7 \times 0.9 = 0.252$. Horse: $0.6 \times 0.7 \times 0.9 = 0.378$. Tiger:
+   $0.4 \times 0.3 \times 0.9 = 0.108$. Clownfish: $0.4 \times 0.3 \times 0.1 = 0.012$. The others score below $0.17$.
+2. **Zero-shot.** Among the unseen classes, zebra ($0.252$) beats clownfish ($0.012$): correct.
+3. **Generalised zero-shot.** Among all classes, horse ($0.378$) wins: wrong. The log-scores are $-0.97$ for horse and
+   $-1.38$ for zebra.
+4. **Calibration.** Subtracting $\gamma = 0.5$ from the log-scores of seen classes gives $-1.47$ for horse, now below
+   zebra's $-1.38$: correct. The same $\gamma$ also turns into a zebra any horse photograph whose horse log-score
+   exceeds its zebra log-score by less than $0.5$, so $\gamma$ trades seen for unseen accuracy.
+
+The figure runs this experiment with data. Inputs are eight-dimensional mixtures of their class's attributes, a
+class-specific offset that the attributes do not describe, and noise; logistic regression per attribute is fitted on 40
+inputs of each seen class. At the default settings the zero-shot accuracy is $73\%$. In the generalised setting with
+$\gamma = 0$, seen accuracy is $87\%$ and unseen accuracy $38\%$, $H = 0.52$; at $\gamma = 4$ they are $80\%$ and
+$61\%$, $H = 0.69$.
+
+<AttributeTransfer />
 
 ## Assumptions
 
+- **Descriptions are accurate and discriminative.** Two classes with the same description cannot be told apart, and a
+  wrong attribute in a description misleads every prediction of that class.
+- **Attributes transfer.** An attribute detector learnt on seen classes must detect the attribute on unseen ones. When
+  the visual appearance of an attribute differs between classes, such as stripes on a fish and on a horse, the detector
+  fails.
+- **The feature extractor has not seen the unseen classes.** Otherwise the test is not zero-shot.
+- **Seen and unseen inputs share a domain.** A compatibility function fitted to photographs need not apply to sketches.
+
 ## Pitfalls
+
+- **Reporting only the zero-shot setting.** Restricting candidates to unseen classes hides the bias towards seen
+  classes. Report $\text{acc}_s$, $\text{acc}_u$ and $H$ <Cite id="xian2019zsl" />.
+- **Tuning $\gamma$ on unseen test classes.** The calibration constant must be chosen on held-out seen classes treated
+  as unseen, as any hyperparameter.
+- **Per-sample accuracy.** With imbalanced classes, accuracy over test samples is dominated by common classes; use the
+  mean of per-class accuracies.
+- **Overlap with pretraining data.** Classes in a large pretraining corpus, as most everyday categories are for
+  <Gloss name="vlm">vision-language models</Gloss>, are not unseen in the sense of the definition. Zero-shot accuracy of
+  such models measures transfer from pretraining, not recognition of new concepts.

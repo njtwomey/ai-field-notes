@@ -1,26 +1,105 @@
 ---
 title: 'Statistical relational learning'
-kind: concept
-summary: 'Statistical relational learning defines distributions over relational structures by templates that ground to one graphical model per set of objects: Markov logic to an undirected model, probabilistic relational models to a directed one; ProbLog weights logic-program facts.'
+kind: overview
+summary: 'Probability distributions over objects and their relations, written as first-order templates that ground to a graphical model for each database: Markov logic networks, probabilistic soft logic, probabilistic relational models and ProbLog, with their inference and learning.'
 tags: [logic, statistical-relational-learning, graphical-models]
 aliases: ['SRL', 'statistical relational AI', 'StarAI']
 requires: [markov-random-field, bayesian-network, propositional-and-first-order-logic-for-learning]
-related: [knowledge-graph-embeddings, factor-graph]
-references: []
-status: stub
-updated: 2026-10-17
+related: [inductive-logic-programming, neuro-symbolic-learning, knowledge-graph-embeddings, factor-graph, graphical-models, logic-and-rule-learning]
+references: [getoor2007srl, deraedt2016starai, richardson2006mln, friedman1999prm, deraedt2007problog, bach2017hlmrf]
+status: draft
+updated: 2026-12-05
 ---
 
 <Definition>
-To be written.
+
+**Statistical relational learning** builds probabilistic models of domains made of objects and relations, such as people
+and friendships, papers and citations, or students and courses <Cite id="getoor2007srl" />. A model is a set of
+templates written in a first-order language: weighted formulas, rules with probabilistic facts, or conditional
+distributions attached to a relational schema. Given a set of objects, the templates **ground** to an ordinary graphical
+model with one <NoteLink to="random-variable">random variable</NoteLink> per ground atom or attribute, and inference and
+learning run on that ground model. The same templates serve any number of objects.
+
 </Definition>
 
-## Intuition
+## What it is for
 
-## Details
+Relational data break the assumption that examples are independent rows of a table. Whether a person smokes depends on
+whether their friends smoke, a paper's topic on the topics of the papers it cites, and a student's grade on the course's
+difficulty, which other students' grades reveal. Three tasks recur. **Collective classification** labels many linked
+objects at once, so that each label informs its neighbours'. **Link prediction** infers missing relations, such as
+unrecorded friendships or protein interactions. **Entity resolution** decides which records refer to the same object,
+with evidence that propagates through shared attributes and co-authors.
 
-## Worked example
+<NoteLink to="inductive-logic-programming">Inductive logic programming</NoteLink> learns relational rules that hold
+without exception, and a <NoteLink to="bayesian-network">Bayesian network</NoteLink> or
+<NoteLink to="markov-random-field">Markov random field</NoteLink> handles uncertainty over a fixed set of variables.
+Statistical relational learning combines the two: rules with variables, so that one statement covers every object, and
+probabilities, so that rules may have exceptions and conclusions come with degrees of belief
+<Cite id="deraedt2016starai" />.
 
-## Assumptions
+## Main ideas
 
-## Pitfalls
+**Templates and grounding.** A template such as "friends smoke alike" says nothing about any particular person.
+Grounding it over a set of $c$ people creates one ground instance per pair, $c^2$ in all, and the ground instances
+become the factors or conditional distributions of a graphical model. All instances of a template share its parameters,
+which is what lets a model learnt on one database apply to another of a different size.
+
+**Undirected models: Markov logic.** A <NoteLink to="markov-logic-networks">Markov logic network</NoteLink> attaches a
+weight to each first-order formula and grounds to a Markov random field in which a world's log-probability rises by the
+weight for each true grounding <Cite id="richardson2006mln" />. It accepts any formula, including symmetric and cyclic
+dependencies, at the cost of a partition function over all worlds.
+<NoteLink to="learning-markov-logic-networks">Learning Markov logic networks</NoteLink> avoids that function with
+pseudo-likelihood or conditional training.
+
+**Soft truth values: probabilistic soft logic.** <NoteLink to="probabilistic-soft-logic">Probabilistic soft
+logic</NoteLink> lets atoms take truth values in $[0, 1]$ and relaxes each rule to a hinge on its distance to
+satisfaction. Finding the most probable state becomes a convex program, which scales to millions of ground rules
+<Cite id="bach2017hlmrf" />.
+
+**Directed models: probabilistic relational models.** A <NoteLink to="probabilistic-relational-models">probabilistic
+relational model</NoteLink> attaches conditional distributions to the attributes of a database schema, with parents
+reached along foreign keys and aggregated over many-valued links. It grounds to a Bayesian network, so its parameters
+are probabilities learnt by counting <Cite id="friedman1999prm" />.
+
+**Logic programs with probabilistic facts: ProbLog.** <NoteLink to="probabilistic-logic-programming">Probabilistic logic
+programming</NoteLink> keeps a logic program's rules certain and makes its facts independent random events. A query's
+probability is the probability of the worlds that prove it, computed by weighted model counting over the proofs
+<Cite id="deraedt2007problog" />.
+
+| Formalism | Ground model | Truth values | Main inference |
+| --- | --- | --- | --- |
+| Markov logic network | Markov random field | Boolean | Gibbs sampling, MC-SAT, weighted MaxSAT |
+| Probabilistic soft logic | Hinge-loss Markov random field | $[0, 1]$ | Convex optimisation (<Gloss name="admm" />) |
+| Probabilistic relational model | Bayesian network | Discrete attributes | Any Bayesian-network method |
+| ProbLog | Weighted Boolean formula over facts | Boolean | Knowledge compilation, weighted model counting |
+
+**Inference at scale.** Ground models grow as $c^v$ for templates with $v$ variables, and
+<NoteLink to="exact-inference">exact inference</NoteLink> is #P-hard. The field's answers are to ground only what a
+query needs, to exploit the symmetry of interchangeable objects (lifted inference), to relax to convex problems, and to
+compile formulas into circuits that make counting linear in their size <Cite id="deraedt2016starai" />.
+
+## How the notes fit together
+
+Start with <NoteLink to="markov-logic-networks">Markov logic networks</NoteLink>, which introduce grounding, weights as
+log odds and Gibbs sampling on a ground network with the smokers-and-friends example.
+<NoteLink to="learning-markov-logic-networks">Learning Markov logic networks</NoteLink> and
+<NoteLink to="probabilistic-soft-logic">probabilistic soft logic</NoteLink> build on it: the first fits weights and
+formulas, and the second changes the truth values to make inference convex.
+<NoteLink to="probabilistic-relational-models">Probabilistic relational models</NoteLink> need only a Bayesian network
+and this overview. <NoteLink to="probabilistic-logic-programming">Probabilistic logic programming</NoteLink> needs
+<NoteLink to="horn-clauses-and-logic-programs">Horn clauses and logic programs</NoteLink>, and leads to
+<NoteLink to="deepproblog">DeepProbLog</NoteLink> in neuro-symbolic learning.
+
+## Prerequisites and next steps
+
+The notes assume <NoteLink to="markov-random-field">Markov random fields</NoteLink>,
+<NoteLink to="bayesian-network">Bayesian networks</NoteLink> and
+<NoteLink to="propositional-and-first-order-logic-for-learning">propositional and first-order logic</NoteLink>, with
+<NoteLink to="gibbs-sampling">Gibbs sampling</NoteLink> for inference.
+<NoteLink to="neuro-symbolic-learning">Neuro-symbolic learning</NoteLink> puts neural networks inside these models, as
+predicates of a probabilistic logic program or as approximate inference for Markov logic.
+<NoteLink to="knowledge-graph-embeddings">Knowledge-graph embeddings</NoteLink> address link prediction on very large
+relational data with learnt vectors in place of explicit rules, and <NoteLink to="heterogeneous-graph-networks">graph
+neural networks on relational databases</NoteLink> learn the aggregation functions that probabilistic relational models
+fix by hand.

@@ -2,25 +2,167 @@
 title: 'Pretraining a language model'
 kind: concept
 summary: 'A pretraining run turns a filtered, deduplicated and mixed corpus into packed token sequences and trains next-token prediction in stages: a long main phase, an annealing phase on high-quality data as the learning rate decays, and a long-context extension.'
-tags: [large-language-models, training, language-models]
+tags: [large-language-models, training, language-models, worked-example]
 aliases: ['language model pretraining', 'pretraining recipe', 'mid-training', 'annealing phase', 'document packing']
 requires: [autoregressive-transformer-language-model, compute-optimal-training]
-related: [language-model-corpora, curricula-and-data-mixtures, deduplication-and-record-linkage, byte-pair-encoding, long-context-methods, transformer-optimisers-and-learning-rate-schedules]
-references: []
-status: stub
-updated: 2026-10-17
+related: [language-model-corpora, curricula-and-data-mixtures, deduplication-and-record-linkage, near-duplicate-detection, byte-pair-encoding, long-context-methods, transformer-optimisers-and-learning-rate-schedules, learning-rate-schedules, data-constrained-scaling, training-at-scale, benchmark-contamination]
+references: [grattafiori2024, olmo2024olmo2, penedo2024, soldaini2024, lee2022dedup, ding2024packing, krell2021, hu2024minicpm, hagele2024, chen2023, peng2024yarn]
+status: draft
+updated: 2026-12-05
 ---
 
+import { DocumentPacking } from './DocumentPacking'
+
 <Definition>
-To be written.
+Pretraining trains an <NoteLink to="autoregressive-transformer-language-model">autoregressive transformer</NoteLink> to
+predict the next token on a corpus of trillions of tokens, before any fine-tuning. A pretraining run has three parts
+besides the model: a data pipeline that filters, deduplicates, mixes and tokenises text; a packing step that cuts the
+token stream into fixed-length training sequences; and a schedule of stages. The stages are a long main phase on a broad
+mixture, an annealing phase in which the <NoteLink to="learning-rate-schedules">learning rate decays</NoteLink> to near
+zero on upweighted high-quality data, and a phase that extends the context length.
 </Definition>
 
 ## Intuition
 
+The objective of pretraining does not change during a run: minimise the cross-entropy of the next token. Almost every
+decision that distinguishes one run from another is about what text the model sees, in what order, in what shape, and at
+what <Gloss name="learning-rate">learning rate</Gloss>. The model's size and token count come from a scaling law (see
+<NoteLink to="compute-optimal-training" />). The rest of the recipe decides how good those tokens are.
+
+The stages exploit one property of training with a decaying learning rate. While the learning rate is high, the
+parameters move far, and the model absorbs the broad statistics of the main mixture. As the learning rate falls, the
+loss drops quickly and the model settles into what it has seen most recently. Data placed in that final window has an
+outsized effect on the finished model, so runs put their best data there.
+
 ## Details
+
+### From raw text to tokens
+
+Most pretraining text comes from web crawls, chiefly Common Crawl, with code, books, papers, encyclopedias and maths
+added from curated sources (see <NoteLink to="language-model-corpora" />). The web text passes through a pipeline.
+
+1. **Extraction.** Text is pulled out of HTML, dropping navigation, menus and boilerplate.
+2. **Language identification.** A classifier labels each document's language, and documents are routed or dropped.
+3. **Quality filtering.** Heuristic rules remove documents with too few words, too many symbols or repeated lines.
+   Model-based filters score documents with a classifier trained on examples of good text. FineWeb-Edu, for example,
+   keeps the documents that a classifier, trained on educational-value ratings produced by a large model, scores highly
+   <Cite id="penedo2024" />.
+4. **Deduplication.** Exact and near-duplicate documents are removed, the latter with MinHash signatures (see
+   <NoteLink to="near-duplicate-detection" />). Lee et al. found that deduplication reduced the text that models emit
+   verbatim from their training data and made training more efficient <Cite id="lee2022dedup" />.
+5. **Tokenisation.** A <NoteLink to="byte-pair-encoding">byte-pair encoding</NoteLink> tokeniser, trained once on a
+   sample of the corpus, maps the text to integer tokens. Vocabularies range from about 32 000 to over 200 000 tokens;
+   Llama 3 uses 128 000.
+
+Open corpora document these pipelines: Dolma assembled three trillion tokens with its tools released
+<Cite id="soldaini2024" />, and FineWeb fifteen trillion <Cite id="penedo2024" />.
+
+### Mixtures
+
+The corpus is a mixture of domains sampled in chosen proportions, not in proportion to their raw size. Llama 3's final
+mixture was about 50% general knowledge, 25% maths and reasoning, 17% code and 8%
+<NoteLink to="multilingual-text">multilingual text</NoteLink> <Cite id="grattafiori2024" />. Small sources such as maths
+are upsampled, which repeats them; a few repetitions cost little, and many cost more (see
+<NoteLink to="data-constrained-scaling" />). The proportions are chosen with small proxy runs. The note
+<NoteLink to="curricula-and-data-mixtures" /> treats mixture design.
+
+### Packing and masking
+
+A training batch is a set of sequences of fixed length $T$, such as 4096 or 8192 tokens. Documents have every length.
+The usual solution, concatenate-then-split, joins the tokenised documents end to end with an end-of-document token after
+each and cuts the stream every $T$ tokens. No position is wasted on padding. The cost is that a document crossing a cut
+is split, and its tokens after the cut are predicted without its beginning <Cite id="ding2024packing" />.
+
+Two refinements address this. **Document masking** restricts attention to tokens of the same document within a sequence,
+so that the first tokens of a document are not conditioned on the end of an unrelated one <Cite id="krell2021" />. Llama
+3 used such a mask; it had little effect in standard pretraining and mattered when training on very long sequences
+<Cite id="grattafiori2024" />. **Best-fit packing** cuts only documents longer than $T$, into pieces of $T$ tokens, then
+fills sequences with whole pieces by best-fit bin packing. It removes the unnecessary truncations at almost no padding
+cost, and Ding et al. found that it improved reading comprehension and context following and reduced closed-domain
+hallucination <Cite id="ding2024packing" />.
+
+### Optimisation
+
+Pretraining uses <Gloss name="adamw" /> with a short linear warmup, a peak learning rate that falls as the model grows,
+and a decay to a small fraction of the peak (see <NoteLink to="transformer-optimisers-and-learning-rate-schedules" />).
+The batch size often grows during the run. Llama 3 405B used a peak learning rate of $8 \times 10^{-5}$, 8000 warmup
+steps and a cosine decay to $8 \times 10^{-7}$ over 1.2 million steps. Its batch grew from 4 million to 8 million tokens
+after 252 million tokens, and to 16 million after 2.87 trillion <Cite id="grattafiori2024" />.
+
+A cosine schedule fixes the length of the run in advance. The warmup-stable-decay schedule holds the learning rate
+constant after warmup and decays it only in a final phase <Cite id="hu2024minicpm" />. A run can then be continued from
+any checkpoint of the stable phase, and one long run supplies the endpoints of many shorter ones by branching off decays
+<Cite id="hagele2024" />. The decay phase is where annealing happens.
+
+### Stages
+
+- **Main phase.** Most of the compute, on the broad mixture, at the full learning rate. In OLMo 2 it took 90% to 95% of
+  the training <Gloss name="flop" plural /> <Cite id="olmo2024olmo2" />.
+- **Annealing, or mid-training.** The learning rate decays to zero while high-quality sources are upweighted: curated
+  web text, maths, code, instruction-like data. OLMo 2 decayed the learning rate linearly to zero over 50 to 300 billion
+  tokens of a separate mixture, ran this stage several times with different data orders, and averaged the resulting
+  weights <Cite id="olmo2024olmo2" />. Llama 3 annealed the learning rate to zero over its final 40 million tokens while
+  upsampling very high-quality sources, then averaged checkpoints <Cite id="grattafiori2024" />.
+- **Long-context extension.** Attention cost grows with the square of the sequence length, so most training uses a short
+  context and a late phase lengthens it. Llama 3 raised the context from 8000 to 128 000 tokens in six stages over about
+  800 billion tokens, moving on when short-context scores had recovered and the model retrieved facts placed anywhere in
+  the longer window <Cite id="grattafiori2024" />. The <NoteLink to="rotary-position-embedding">rotary position
+  encoding</NoteLink> is rescaled for the longer window <Cite id="chen2023" /> <Cite id="peng2024yarn" /> (see
+  <NoteLink to="long-context-methods" />).
+
+The order of the last two stages varies: Llama 3 extended the context before its final anneal, and annealed at the long
+context.
+
+### Measuring an annealing mixture
+
+Annealing also serves as a cheap experiment. A candidate dataset is added to a short anneal of an existing checkpoint,
+and the change in benchmark scores measures its value. The Llama 3 team annealed their 8-billion-parameter model on the
+training sets of the maths benchmarks GSM8K and MATH. Its validation scores on the two benchmarks improved by 24.0% and
+6.4%; the same anneal had a negligible effect on the 405-billion-parameter model <Cite id="grattafiori2024" />.
 
 ## Worked example
 
+Pack three documents into sequences of $T = 8$ tokens. Document A has 5 tokens, B has 8 and C has 11, each counting its
+end-of-document token. Write A1 to A5 for the tokens of A, and so on.
+
+1. **Concatenate and split.** The stream A1 to A5, B1 to B8, C1 to C11 has 24 tokens and fills three sequences exactly:
+   [A1 to A5, B1 to B3], [B4 to B8, C1 to C3], [C4 to C11]. No position is padded.
+2. **What the cuts cost.** B is cut after B3, so B4 to B8 are predicted without B1 to B3 in view: 5 tokens. C is cut
+   after C3, so C4 to C11 lose C1 to C3: 8 tokens. In all, 13 of the 24 tokens are predicted without the start of their
+   document.
+3. **Cross-document attention.** With a plain <NoteLink to="causal-masking">causal mask</NoteLink>, in the first
+   sequence each of B1, B2 and B3 attends to all five tokens of A: 15 query-key pairs between unrelated documents. The
+   second sequence has another 15, from C1 to C3 onto B4 to B8. A document mask blocks all 30.
+4. **Best-fit packing.** C is longer than 8, so it is cut into C1 to C8 and C9 to C11. The pieces, longest first, are B
+   (8), C1 to C8 (8), A (5) and C9 to C11 (3). B and C1 to C8 fill one sequence each. A opens a third, and C9 to C11
+   fits exactly in its remaining 3 positions. Only C9 to C11 lose their document's start: 3 tokens, the minimum, since C
+   cannot fit in one sequence. No position is padded.
+5. **One document per sequence.** A, B, C1 to C8 and C9 to C11 each take a sequence: four sequences, with 3 and 5 padded
+   positions, 8 of 32 or 25% of the compute wasted.
+
+The figure draws the three packings and the attention mask of any sequence, with and without the document mask.
+
+<DocumentPacking />
+
 ## Assumptions
 
+- **Proxies transfer.** Mixture weights, filters and schedules are chosen on runs far smaller than the final one, on the
+  assumption that their ranking holds at scale.
+- **The tokeniser is fixed.** It is trained before the run and cannot change during it, so every later decision inherits
+  its vocabulary.
+- **Reported recipes.** The stages described here are those that open reports document (Llama 3, OLMo 2, MiniCPM);
+  closed models disclose less, and their recipes may differ.
+
 ## Pitfalls
+
+- **Contamination.** Web crawls contain benchmark questions and answers. Without decontamination against every
+  evaluation set, scores measure memory (see <NoteLink to="benchmark-contamination" />).
+- **Annealing on the test distribution.** Upsampling data close to a benchmark in the final anneal raises that benchmark
+  more than the ability it was meant to measure, as the GSM8K result above shows for the 8-billion-parameter model.
+- **Missing end-of-document tokens.** Without a separator, the model cannot tell where one document ends, and it learns
+  to continue one text with an unrelated one.
+- **A schedule that fixes the length.** A run trained with a cosine schedule to a fixed horizon ends at a learning rate
+  too small to continue it, and raising the rate again restarts the decay. Schedules with a separate decay phase can
+  branch a longer run from any checkpoint before the decay.
+- **Long-context training without document masking.** Long sequences packed from short documents teach the model to
+  attend across unrelated texts, which is the opposite of what a long context is for.

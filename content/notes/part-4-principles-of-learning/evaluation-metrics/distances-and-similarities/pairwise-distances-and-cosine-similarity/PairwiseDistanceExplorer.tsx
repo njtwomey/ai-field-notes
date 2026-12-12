@@ -1,18 +1,19 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
+import { cdist } from 'omai-engine/numerics/geometry'
+import { item } from 'omai-engine/tensor'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  ControlRow,
-  Curve,
-  Figure,
-  Handle,
-  Plot,
-  Plots,
-  Points,
-  Readout,
+  ControlPanel,
+  DraggablePoints,
+  FigureFrame,
+  NumberField,
+  Readouts,
+  ResponsiveChart,
   Select,
-  Slider,
-  formatNumber,
-  useAxis,
-} from 'aifn-render'
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
 
 const fmt = (v: number, digits = 3) => (Number.isFinite(v) ? formatNumber(Number(v.toPrecision(digits))) : '—')
 
@@ -24,6 +25,8 @@ const P_OPTIONS = [
   { value: '4.0', label: 'p = 4.0 (squircle)' },
   { value: '100', label: 'p = ∞ (Chebyshev / L∞ box)' },
 ]
+/** The option whose value names p (a select of strings, as the original). */
+const optionOf = (p: number) => P_OPTIONS.find((o) => Number(o.value) === p)?.value ?? '2.0'
 
 const CANDIDATES: [number, number][] = [
   [1.4, 0.2],
@@ -38,168 +41,198 @@ const CANDIDATE_NAMES = [
   'C (mostly vertical)',
   'D (same ray as B, farther)',
 ]
+const CAND_X = CANDIDATES.map((c) => c[0])
+const CAND_Y = CANDIDATES.map((c) => c[1])
+const CIRCLE_X = Array.from({ length: 90 }, (_, i) => Math.cos((2 * Math.PI * i) / 89))
+const CIRCLE_Y = Array.from({ length: 90 }, (_, i) => Math.sin((2 * Math.PI * i) / 89))
 
-function minkowskiDist(x1: number, y1: number, x2: number, y2: number, p: number): number {
-  const dx = Math.abs(x1 - x2)
-  const dy = Math.abs(y1 - y2)
-  if (p >= 90) return Math.max(dx, dy)
-  return (dx ** p + dy ** p) ** (1 / p)
+/** The Minkowski distance of order p between two points; p ≥ 90 stands for p = ∞ (Chebyshev). */
+const minkowskiDist = (a: [number, number], b: [number, number], p: number): number =>
+  item(p >= 90 ? cdist([a], [b], 'chebyshev') : cdist([a], [b], 'minkowski', { p }))
+
+/** 1 − cos θ between two vectors (1 when either is the zero vector). */
+const cosineDist = (a: [number, number], b: [number, number]): number => item(cdist([a], [b], 'cosine'))
+
+/** The boundary of the L_p ball of radius `radius` around a centre, drawn as a polar curve. */
+function ballBoundary(p: number, centre: [number, number], radius: number) {
+  const steps = 180
+  const x: number[] = []
+  const y: number[] = []
+  for (let i = 0; i <= steps; i++) {
+    const angle = (2 * Math.PI * i) / steps
+    const cosA = Math.cos(angle)
+    const sinA = Math.sin(angle)
+    const r =
+      p >= 90 ? 1 / Math.max(Math.abs(cosA), Math.abs(sinA)) : (Math.abs(cosA) ** p + Math.abs(sinA) ** p) ** (-1 / p)
+    x.push(centre[0] + radius * r * cosA)
+    y.push(centre[1] + radius * r * sinA)
+  }
+  return { x, y }
 }
 
-function cosineDist(x1: number, y1: number, x2: number, y2: number): number {
-  const norm1 = Math.sqrt(x1 * x1 + y1 * y1)
-  const norm2 = Math.sqrt(x2 * x2 + y2 * y2)
-  if (norm1 < 1e-9 || norm2 < 1e-9) return 1
-  const dot = x1 * x2 + y1 * y2
-  const cosSim = Math.max(-1, Math.min(1, dot / (norm1 * norm2)))
-  return 1 - cosSim
-}
+// Triangle inequality check on cosine distance: u = (1, 0) [0°], v = (1, 1) [45°], w = (0, 1) [90°].
+// d(u, w) = 1.0 > d(u, v) + d(v, w) = 0.5858, so the triangle inequality fails.
+const TRIANGLE = (() => {
+  const dUV = cosineDist([1, 0], [1, 1])
+  const dVW = cosineDist([1, 1], [0, 1])
+  const dUW = cosineDist([1, 0], [0, 1])
+  return { dUV, dVW, dUW, sumIntermediate: dUV + dVW, violates: dUW > dUV + dVW }
+})()
 
 export function PairwiseDistanceExplorer() {
+  const tk = useTokens()
   const [pVal, setPVal] = useState(2.0)
   const [query, setQuery] = useState<[number, number]>([0.2, 0.3])
   const [contourDist, setContourDist] = useState(1.2)
+  const pName = pVal >= 90 ? '∞' : String(pVal)
 
-  // Compute unit ball boundary for chosen p
-  const unitBall = useMemo(() => {
-    const steps = 180
-    const xs: number[] = []
-    const ys: number[] = []
-    const p = pVal
-
-    for (let i = 0; i <= steps; i++) {
-      const angle = (2 * Math.PI * i) / steps
-      const cosA = Math.cos(angle)
-      const sinA = Math.sin(angle)
-      const absCos = Math.abs(cosA)
-      const absSin = Math.abs(sinA)
-
-      let r = 1
-      if (p >= 90) {
-        r = 1 / Math.max(absCos, absSin)
-      } else {
-        r = (absCos ** p + absSin ** p) ** (-1 / p)
-      }
-      xs.push(r * cosA)
-      ys.push(r * sinA)
-    }
-    return {
-      x: Float64Array.from(xs),
-      y: Float64Array.from(ys),
-    }
-  }, [pVal])
-
-  // Expanding contour centered at query point
-  const queryContour = useMemo(() => {
-    const steps = 180
-    const xs: number[] = []
-    const ys: number[] = []
-    const p = pVal
-    const radius = contourDist
-
-    for (let i = 0; i <= steps; i++) {
-      const angle = (2 * Math.PI * i) / steps
-      const cosA = Math.cos(angle)
-      const sinA = Math.sin(angle)
-      const absCos = Math.abs(cosA)
-      const absSin = Math.abs(sinA)
-
-      let r = 1
-      if (p >= 90) {
-        r = 1 / Math.max(absCos, absSin)
-      } else {
-        r = (absCos ** p + absSin ** p) ** (-1 / p)
-      }
-      xs.push(query[0] + radius * r * cosA)
-      ys.push(query[1] + radius * r * sinA)
-    }
-    return {
-      x: Float64Array.from(xs),
-      y: Float64Array.from(ys),
-    }
-  }, [pVal, query, contourDist])
+  const unitBall = useMemo(() => ballBoundary(pVal, [0, 0], 1), [pVal])
+  const queryContour = useMemo(() => ballBoundary(pVal, query, contourDist), [pVal, query, contourDist])
 
   // Distances to candidates
-  const distances = useMemo(() => {
-    return CANDIDATES.map(([cx, cy], i) => {
-      const l1 = minkowskiDist(query[0], query[1], cx, cy, 1)
-      const l2 = minkowskiDist(query[0], query[1], cx, cy, 2)
-      const lInf = minkowskiDist(query[0], query[1], cx, cy, 100)
-      const lp = minkowskiDist(query[0], query[1], cx, cy, pVal)
-      const cosD = cosineDist(query[0], query[1], cx, cy)
-      const cosSim = 1 - cosD
-      return {
-        name: CANDIDATE_NAMES[i],
-        pt: [cx, cy],
-        l1,
-        l2,
-        lInf,
-        lp,
-        cosD,
-        cosSim,
-      }
-    })
-  }, [query, pVal])
+  const distances = useMemo(
+    () =>
+      CANDIDATES.map((c, i) => {
+        const cosD = cosineDist(query, c)
+        return {
+          name: CANDIDATE_NAMES[i],
+          l1: minkowskiDist(query, c, 1),
+          l2: minkowskiDist(query, c, 2),
+          lInf: minkowskiDist(query, c, 100),
+          lp: minkowskiDist(query, c, pVal),
+          cosD,
+          cosSim: 1 - cosD,
+        }
+      }),
+    [query, pVal],
+  )
 
-  // Nearest neighbour under selected metric
-  const nearestIdx = useMemo(() => {
-    let best = 0
-    let bestD = Infinity
-    distances.forEach((d, i) => {
-      if (d.lp < bestD) {
-        bestD = d.lp
-        best = i
-      }
-    })
-    return best
-  }, [distances])
+  // Nearest neighbour under the selected metric and under cosine (first of ties, as before).
+  const argminOf = (xs: number[]) => xs.reduce((best, v, i) => (v < xs[best] ? i : best), 0)
+  const nearestIdx = argminOf(distances.map((d) => d.lp))
+  const nearestCosIdx = argminOf(distances.map((d) => d.cosD))
 
-  const nearestCosIdx = useMemo(() => {
-    let best = 0
-    let bestD = Infinity
-    distances.forEach((d, i) => {
-      if (d.cosD < bestD) {
-        bestD = d.cosD
-        best = i
-      }
-    })
-    return best
-  }, [distances])
+  const buildSearch = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'x axis', x: [-2.2, 2.5], y: [0, 0], colour: tk.muted, dash: 'dashed', width: 1, opacity: 0.7 },
+            { name: 'y axis', x: [0, 0], y: [-2.2, 2.5], colour: tk.muted, dash: 'dashed', width: 1, opacity: 0.7 },
+            {
+              name: 'query direction ray',
+              x: [0, query[0] * 2],
+              y: [0, query[1] * 2],
+              colour: tk.muted,
+              width: 1,
+              opacity: 0.7,
+            },
+            { name: `L_${pName} level contour`, x: queryContour.x, y: queryContour.y, colour: tk.fg, width: 2 },
+          ]),
+          points([
+            { name: 'candidate points', x: CAND_X, y: CAND_Y, colour: tk.tab0, size: 8 },
+            {
+              x: [query[0]],
+              y: [query[1]],
+              labels: [`query q: (${fmt(query[0], 2)}, ${fmt(query[1], 2)})`],
+              symbol: 'none',
+              labelOffset: [6, -12],
+              labelColour: tk.fg,
+            },
+          ]),
+        ],
+        {
+          figure: fig,
+          title: `nearest neighbour search under L_${pName}`,
+          aspect: 'equal',
+          x: { label: 'x₁', limits: [-2.2, 2.5] },
+          y: { label: 'x₂', limits: [-2.2, 2.5] },
+        },
+      ),
+    [query, queryContour, pName, tk],
+  )
 
-  const candX = useMemo(() => Float64Array.from(CANDIDATES, (c) => c[0]), [])
-  const candY = useMemo(() => Float64Array.from(CANDIDATES, (c) => c[1]), [])
+  const buildBall = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'u₁ axis', x: [-1.4, 1.4], y: [0, 0], colour: tk.muted, dash: 'dashed', width: 1, opacity: 0.7 },
+            { name: 'u₂ axis', x: [0, 0], y: [-1.4, 1.4], colour: tk.muted, dash: 'dashed', width: 1, opacity: 0.7 },
+            {
+              name: 'L2 unit circle (reference)',
+              x: CIRCLE_X,
+              y: CIRCLE_Y,
+              colour: tk.muted,
+              dash: 'dashed',
+              width: 1,
+              opacity: 0.7,
+            },
+            { name: `unit ball (p = ${pName})`, x: unitBall.x, y: unitBall.y, colour: tk.fg, width: 2 },
+          ]),
+        ],
+        {
+          figure: fig,
+          title: `Minkowski unit ball ||u||_${pName} ≤ 1`,
+          aspect: 'equal',
+          x: { label: 'u₁', limits: [-1.4, 1.4] },
+          y: { label: 'u₂', limits: [-1.4, 1.4] },
+        },
+      ),
+    [unitBall, pName, tk],
+  )
 
-  // Triangle inequality check on Cosine vs Euclidean
-  // Points: u = (1, 0) [0 deg], v = (1, 1) [45 deg], w = (0, 1) [90 deg]
-  const triangleCosine = useMemo(() => {
-    const dUV = 1 - Math.cos(Math.PI / 4) // 1 - 0.7071 = 0.2929
-    const dVW = 1 - Math.cos(Math.PI / 4) // 0.2929
-    const dUW = 1 - Math.cos(Math.PI / 2) // 1.0
-    // d(u, w) = 1.0 > d(u, v) + d(v, w) = 0.5858 => violates triangle inequality!
-    return { dUV, dVW, dUW, sumIntermediate: dUV + dVW, violates: dUW > dUV + dVW }
-  }, [])
-
-  // Axes
-  const geomAxisX = useAxis({ label: 'x₁', range: [-2.2, 2.5] })
-  const geomAxisY = useAxis({ label: 'x₂', range: [-2.2, 2.5] })
-
-  const ballAxisX = useAxis({ label: 'u₁', range: [-1.4, 1.4] })
-  const ballAxisY = useAxis({ label: 'u₂', range: [-1.4, 1.4] })
+  const groups: { title: string; items: { label: string; value: string }[] }[] = [
+    {
+      title: 'nearest neighbour rankings',
+      items: [
+        {
+          label: `nearest under L_${pName}`,
+          value: `${distances[nearestIdx].name} (${fmt(distances[nearestIdx].lp)})`,
+        },
+        {
+          label: 'nearest under cosine similarity',
+          value: `${distances[nearestCosIdx].name} (cosθ = ${fmt(distances[nearestCosIdx].cosSim)})`,
+        },
+      ],
+    },
+    {
+      title: 'distances from query to candidate B',
+      items: [
+        { label: 'Manhattan distance L₁', value: fmt(distances[1].l1) },
+        { label: 'Euclidean distance L₂', value: fmt(distances[1].l2) },
+        { label: 'Chebyshev distance L_∞', value: fmt(distances[1].lInf) },
+        { label: 'cosine distance (1 − cosθ)', value: fmt(distances[1].cosD) },
+      ],
+    },
+    {
+      title: 'metric axiom: triangle inequality',
+      items: [
+        {
+          label: 'cosine distance d(0°, 90°)',
+          value: `${fmt(TRIANGLE.dUW)} > ${fmt(TRIANGLE.sumIntermediate)} (violates!)`,
+        },
+        { label: 'verdict', value: 'cosine distance is a semi-metric, not a true metric' },
+      ],
+    },
+  ]
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Geometry of Minkowski distances and cosine similarity"
       purpose="Visualizes how the norm parameter p deforms the unit ball from the diamond L1 to the circle L2 and box L∞, demonstrating how metric choice flips nearest-neighbor rankings and why cosine distance violates the triangle inequality."
       controls={
-        <>
-          <ControlRow label="Distance metric">
+        <div className="flex w-full flex-col gap-3">
+          <ControlPanel title="Distance metric" columns={2}>
             <Select
               label="Minkowski norm p"
-              value={String(pVal)}
+              value={optionOf(pVal)}
               onChange={(v) => setPVal(Number(v))}
               options={P_OPTIONS}
             />
-            <Slider
+            <NumberField
               label="Contour radius"
               value={contourDist}
               onChange={setContourDist}
@@ -207,9 +240,9 @@ export function PairwiseDistanceExplorer() {
               max={2.5}
               step={0.05}
             />
-          </ControlRow>
-          <ControlRow label="Query manipulation">
-            <Slider
+          </ControlPanel>
+          <ControlPanel title="Query manipulation" columns={2}>
+            <NumberField
               label="Query x₁"
               value={query[0]}
               onChange={(x) => setQuery([x, query[1]])}
@@ -217,7 +250,7 @@ export function PairwiseDistanceExplorer() {
               max={1.5}
               step={0.05}
             />
-            <Slider
+            <NumberField
               label="Query x₂"
               value={query[1]}
               onChange={(y) => setQuery([query[0], y])}
@@ -225,75 +258,40 @@ export function PairwiseDistanceExplorer() {
               max={1.5}
               step={0.05}
             />
-          </ControlRow>
-        </>
+          </ControlPanel>
+        </div>
       }
-      readouts={{
-        'nearest neighbour rankings': (
-          <>
-            <Readout
-              label={`nearest under L_${pVal >= 90 ? '∞' : pVal}`}
-              value={`${distances[nearestIdx].name} (${fmt(distances[nearestIdx].lp)})`}
-            />
-            <Readout
-              label="nearest under cosine similarity"
-              value={`${distances[nearestCosIdx].name} (cosθ = ${fmt(distances[nearestCosIdx].cosSim)})`}
-            />
-          </>
-        ),
-        'distances from query to candidate B': (
-          <>
-            <Readout label="Manhattan distance L₁" value={fmt(distances[1].l1)} />
-            <Readout label="Euclidean distance L₂" value={fmt(distances[1].l2)} />
-            <Readout label="Chebyshev distance L_∞" value={fmt(distances[1].lInf)} />
-            <Readout label="cosine distance (1 − cosθ)" value={fmt(distances[1].cosD)} />
-          </>
-        ),
-        'metric axiom: triangle inequality': (
-          <>
-            <Readout
-              label="cosine distance d(0°, 90°)"
-              value={`${fmt(triangleCosine.dUW)} > ${fmt(triangleCosine.sumIntermediate)} (violates!)`}
-            />
-            <Readout label="verdict" value="cosine distance is a semi-metric, not a true metric" />
-          </>
-        ),
-      }}
       caption="Geometry of distance functions in R². Left: Candidate points A, B, C, D alongside draggable query point q. The red contour is the Lp level set centered at q; as it expands, whichever candidate it touches first is the nearest neighbour. Drag q or change p to observe nearest-neighbour inversions: L1 favours axis-aligned movements (penalising diagonals), L2 treats all rotations symmetrically, and L∞ measures only the single worst coordinate. Right: The Minkowski unit ball {u : ||u||_p ≤ 1}, showing how increasing p swells the geometry from the sharp L1 diamond (encouraging sparse coordinate selection) to the isotropic L2 sphere and the L∞ square."
     >
-      <Plots cols={2}>
-        <Plot x={geomAxisX} y={geomAxisY} title={`nearest neighbour search under L_${pVal >= 90 ? '∞' : pVal}`}>
-          {/* Coordinate axes */}
-          <Curve name="x axis" x={[-2.2, 2.5]} y={[0, 0]} muted dashed thin />
-          <Curve name="y axis" x={[0, 0]} y={[-2.2, 2.5]} muted dashed thin />
-          {/* Query ray from origin */}
-          <Curve name="query direction ray" x={[0, query[0] * 2]} y={[0, query[1] * 2]} muted thin />
-          {/* Level set contour around query */}
-          <Curve name={`L_${pVal >= 90 ? '∞' : pVal} level contour`} x={queryContour.x} y={queryContour.y} emphasis />
-          {/* Candidates */}
-          <Points name="candidate points" x={candX} y={candY} size={8} />
-          {/* Draggable query point */}
-          <Handle
-            kind="point"
-            at={query}
-            onDrag={([x, y]) => setQuery([x, y])}
-            label={`query q: (${fmt(query[0], 2)}, ${fmt(query[1], 2)})`}
+      <div className="flex flex-col gap-4">
+        <div className="grid gap-4 md:grid-cols-2">
+          <ResponsiveChart
+            className="min-w-0"
+            square
+            build={buildSearch}
+            overlay={
+              <DraggablePoints
+                points={[query]}
+                onChange={(pts) => {
+                  const p = pts[0]
+                  if (p) setQuery([p[0], p[1]])
+                }}
+                colour={tk.fg}
+                labels={['query q']}
+              />
+            }
           />
-        </Plot>
-        <Plot x={ballAxisX} y={ballAxisY} title={`Minkowski unit ball ||u||_${pVal >= 90 ? '∞' : pVal} ≤ 1`}>
-          <Curve name="u₁ axis" x={[-1.4, 1.4]} y={[0, 0]} muted dashed thin />
-          <Curve name="u₂ axis" x={[0, 0]} y={[-1.4, 1.4]} muted dashed thin />
-          <Curve
-            name="L2 unit circle (reference)"
-            x={Float64Array.from({ length: 90 }, (_, i) => Math.cos((2 * Math.PI * i) / 89))}
-            y={Float64Array.from({ length: 90 }, (_, i) => Math.sin((2 * Math.PI * i) / 89))}
-            muted
-            dashed
-            thin
-          />
-          <Curve name={`unit ball (p = ${pVal >= 90 ? '∞' : pVal})`} x={unitBall.x} y={unitBall.y} emphasis />
-        </Plot>
-      </Plots>
-    </Figure>
+          <ResponsiveChart className="min-w-0" square build={buildBall} />
+        </div>
+        <div className="grid gap-3 md:grid-cols-3">
+          {groups.map((g) => (
+            <div key={g.title} className="flex flex-col gap-1.5">
+              <span className="text-xs font-medium text-muted-foreground">{g.title}</span>
+              <Readouts items={g.items} />
+            </div>
+          ))}
+        </div>
+      </div>
+    </FigureFrame>
   )
 }

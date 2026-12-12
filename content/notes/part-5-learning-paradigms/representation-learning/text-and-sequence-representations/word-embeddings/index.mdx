@@ -3,14 +3,39 @@ title: Word embeddings
 kind: concept
 summary: A word embedding maps each vocabulary word to a dense vector so that words used in similar contexts get similar vectors. Skip-gram with $k$ negative samples implicitly factorises the pointwise mutual information matrix shifted by $\log k$; GloVe fits log co-occurrence counts.
 tags: [deep-learning, representation-learning, nlp, embeddings, worked-example]
-aliases: [word2vec, skip-gram, skip-gram with negative sampling, SGNS, negative sampling, continuous bag of words, CBOW, GloVe, word vectors, word analogies, fastText]
+aliases: [word2vec, skip-gram, skip-gram with negative sampling, SGNS, negative sampling, continuous bag of words, CBOW, GloVe, word vectors, word analogies]
 requires: [logistic-regression, mutual-information]
 partOf: [self-supervised-learning]
-related: [singular-value-decomposition, pairwise-distances-and-cosine-similarity]
-references: [harris1954, mikolov2013, mikolov2013b, levy2014, pennington2014, bojanowski2017, bolukbasi2016]
+related:
+  [
+    singular-value-decomposition,
+    pairwise-distances-and-cosine-similarity,
+    co-occurrence-matrices-and-pointwise-mutual-information,
+    distributed-representations,
+    subword-and-character-representations,
+    contextual-word-embeddings,
+    random-walk-embeddings,
+    embedding-evaluation,
+  ]
+references:
+  [
+    harris1954,
+    mikolov2013,
+    mikolov2013b,
+    levy2014,
+    levy2015,
+    pennington2014,
+    bojanowski2017,
+    bolukbasi2016,
+    linzen2016,
+    rogers2017,
+    nissim2020,
+  ]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-05
 ---
+
+import { CountVersusPredict } from './CountVersusPredict'
 
 <Definition>
 A word embedding assigns each word $w$ in a vocabulary $\Vcal$ a vector $\vvec_w \in \reals^d$, with $d$ in the tens to
@@ -30,7 +55,13 @@ The **distributional hypothesis** says that words with similar meanings occur in
 therefore places them close together, and anything a downstream model learns about one partly transfers to the other.
 
 Embeddings are learned as a by-product of a prediction task on raw text, with no labels. This makes word2vec an early
-instance of <NoteLink to="self-supervised-learning">self-supervised learning</NoteLink>.
+instance of <NoteLink to="self-supervised-learning">self-supervised learning</NoteLink>. A word embedding is also a
+<NoteLink to="distributed-representations">distributed representation</NoteLink>: no single coordinate means "animal" or
+"plural", and each property is spread over many coordinates shared with other words.
+
+Skip-gram applies to any sequence of discrete tokens, not only to words. DeepWalk and node2vec feed it
+<NoteLink to="random-walk">random walks</NoteLink> on a graph, and the PMI analysis below carries over
+(<NoteLink to="random-walk-embeddings">random-walk embeddings</NoteLink>).
 
 ## Skip-gram with negative sampling
 
@@ -94,9 +125,12 @@ makes the matrix of dot products $\Vmat \Umat^{\tr}$ equal the $\abs{\Vcal} \tim
 shifted by $\log k$. With $d \ll \abs{\Vcal}$ it cannot match every entry. It finds a low-rank approximation of the
 shifted PMI matrix, weighted by how often each pair is observed or sampled.
 
-This connects neural embeddings to older count-based methods. Levy and Goldberg obtained comparable word-similarity
-results by building the shifted positive PMI matrix $\max(\operatorname{PMI} - \log k, 0)$ directly and taking its
-truncated <NoteLink to="singular-value-decomposition">singular value decomposition</NoteLink> <Cite id="levy2014" />.
+This connects neural embeddings to older count-based methods.
+Levy and Goldberg obtained comparable word-similarity results by building the shifted positive PMI matrix
+$\max(\operatorname{PMI} - \log k, 0)$ directly and taking its truncated
+<NoteLink to="singular-value-decomposition">singular value decomposition</NoteLink> <Cite id="levy2014" />. The
+<NoteLink to="co-occurrence-matrices-and-pointwise-mutual-information">co-occurrence and PMI</NoteLink> note builds
+these matrices step by step.
 
 ### Worked example
 
@@ -110,6 +144,31 @@ $$
 The pair occurs 10 times more often than if the words were independent. With $k = 5$ negatives the optimal dot product
 is $\log 10 - \log 5 = \log 2 \approx 0.693$, and $\sigma(0.693) = 2/3$. A pair that occurs exactly as often as
 <NoteLink to="independence">independence</NoteLink> predicts has PMI 0 and optimal dot product $-\log 5 \approx -1.609$.
+
+### Counting against predicting
+
+The figure builds both kinds of vector from one planted corpus. The count-based route takes the shifted PPMI matrix,
+with the context counts raised to the power 0.75 as in word2vec's noise distribution, and keeps its rank-$d$ truncated
+SVD. Each word's vector is its row of $\Umat_d \Sigmamat_d^{1/2}$, where $\Umat_d$ holds the first $d$ left singular
+vectors and $\Sigmamat_d$ the $d$ largest singular values. The predictive route trains skip-gram with $k$ negatives by
+word2vec's own <Gloss name="sgd">stochastic gradient descent</Gloss>. The lower panel tests the derivation above: each
+point is a noun and a context word seen together, placed at its shifted PMI and at skip-gram's trained dot product
+$\uvec_c^{\tr} \vvec_w$.
+
+<CountVersusPredict />
+
+At the defaults (window $L = 6$, $d = 10$, $k = 5$, 20 epochs), skip-gram's dot products correlate with the shifted PMI
+at 0.92 and lie close to the diagonal. With $d = 4$ the correlation falls to 0.53. Four dimensions cannot reproduce a
+matrix of higher rank, so skip-gram settles for a weighted low-rank compromise. After only 5 epochs the correlation is
+0.47: the optimum in the derivation is reached only when training converges.
+
+The SVD separates the three topics poorly at $k = 5$ (topic purity 0.50) and perfectly at $k = 1$ (purity 1.00).
+Subtracting $\log 5 \approx 1.61$ before taking the positive part sets most entries of the matrix to zero, and an
+unweighted SVD spends its rank on fitting those zeros. Levy, Goldberg and Dagan found the same on large corpora: a shift
+with $k > 1$ consistently made SVD worse <Cite id="levy2015" />. Skip-gram absorbs the shift through its weighting of
+observed against sampled pairs and does not suffer from it. The same study recommends smoothing the context
+distribution with exponent 0.75 for every method, and weighting the singular values by $\Sigmamat_d^{p}$ with $p = 0.5$
+or $p = 0$ instead of $p = 1$ <Cite id="levy2015" />.
 
 ## GloVe
 
@@ -145,6 +204,27 @@ $\operatorname{PMI}(\text{king}, c) - \operatorname{PMI}(\text{man}, c) \approx 
 then the rows of the PMI matrix satisfy the analogy, and so does their linear factorisation. The condition says that
 "king" differs from "man" in its contexts the way "queen" differs from "woman".
 
+### Reading analogy scores
+
+Analogy results flatter word vectors in three ways.
+
+- **The inputs are excluded.** The search for $b'$ in $a : a' :: b : b'$ skips $a$, $a'$ and $b$. Without that rule, the
+  vector nearest to $\vvec_{a'} - \vvec_a + \vvec_b$ was $b$ itself in 93% of Linzen's questions and $a'$ in 5%
+  <Cite id="linzen2016" />. The offset moves the query only a short way from $b$.
+- **Neighbours do the work.** A baseline that ignores $a$ and $a'$ and returns the nearest neighbour of $b$ answered 70%
+  of the singular-to-plural questions <Cite id="linzen2016" />. Success on such a category shows that "bananas" sits
+  near "banana", not that the space holds a consistent plural offset. Offset accuracy across categories tracks how
+  close the related words already are to each other <Cite id="rogers2017" />.
+- **Examples are picked.** A single analogy quoted as evidence is usually the best of many queries. The exclusion rule
+  also shapes the famous bias examples: in "man is to doctor as woman is to $x$", the answer "doctor" is forbidden, so
+  the method must return some other word even when "doctor" is the nearest vector <Cite id="nissim2020" />.
+
+An honest report gives accuracy over a whole test set, next to the nearest-neighbour baseline. The figure does this for
+all 210 singular-to-plural questions of its corpus. At the defaults, skip-gram answers every question, and so does the
+"b only" baseline: each plural already sits next to its singular, because both forms share the noun's cue word. After 5
+epochs, skip-gram answers 0.73 of the questions and the baseline 0.20. The plural offset is then consistent, but the
+two forms of each noun have not yet drawn together.
+
 ## Assumptions
 
 - Meaning is reflected in co-occurrence within a small window. Syntax beyond the window and word order within it are
@@ -156,15 +236,20 @@ then the rows of the PMI matrix satisfy the analogy, and so does their linear fa
 
 - **Rare and unseen words.** A word seen a few times gets a noisy vector, and a word never seen gets none. FastText
   represents each word as the sum of vectors for its character $n$-grams, so unseen words still get a vector
-  <Cite id="bojanowski2017" />.
+  <Cite id="bojanowski2017" />. <NoteLink to="subword-and-character-representations">Subword and character
+  representations</NoteLink> covers it and the encoders that drop the fixed vocabulary.
 - **Documents need more than an average.** Averaging word vectors loses which words matched which. The <NoteLink
   to="word-movers-distance">word mover's distance</NoteLink> compares documents by transporting their words in the
   embedding space.
-- **Frequency leaks into the geometry.** <NoteLink to="vector-norms">Vector norms</NoteLink> and nearest neighbours
-  correlate with word frequency. Normalising to unit length before comparing reduces the effect.
+- **Frequency leaks into the geometry.** <NoteLink to="vector-norms">Vector norms</NoteLink> and
+  <NoteLink to="nearest-neighbours">nearest neighbours</NoteLink> correlate with word frequency. Normalising to unit
+  length before comparing reduces the effect.
 - **Social bias.** Embeddings reproduce associations in their training text, including gender stereotypes such as
   $\vvec_{\text{man}} - \vvec_{\text{woman}} \approx \vvec_{\text{programmer}} - \vvec_{\text{homemaker}}$
-  <Cite id="bolukbasi2016" />. Downstream systems inherit them.
+  <Cite id="bolukbasi2016" />. Downstream systems inherit them. Analogy queries are a poor instrument for
+  measuring such bias, because the exclusion rule forces an answer different from the inputs <Cite id="nissim2020" />.
+- **Analogy accuracy is not structure.** A high analogy score can come from near neighbours alone. Report the
+  "b only" baseline beside it, and judge vectors on the task they are for.
 - **Static embeddings are context-free.** The same vector serves every sentence. Contextual encoders trained by
   <NoteLink to="masked-language-modelling">masked language modelling</NoteLink> produce a different vector for each
-  occurrence.
+  occurrence; see <NoteLink to="contextual-word-embeddings">contextual word embeddings</NoteLink>.

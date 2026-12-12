@@ -3,7 +3,9 @@
  * difference penalties, penalised least squares, its Bayesian posterior and the Demmler–Reinsch basis. Bases have at
  * most a few dozen columns, so dense O(p³) linear algebra is enough.
  */
-import { bsplineRow, solve, type Matrix } from '../../regression/nonlinear-regression/_shared/splines'
+import { choleskyJitter, eigh, inv } from 'omai-engine/numerics/linalg'
+import { toArray, toFlat } from 'omai-engine/tensor'
+import { bsplineRow, type Matrix } from '../../regression/nonlinear-regression/_shared/splines'
 
 export type { Matrix }
 
@@ -82,69 +84,16 @@ export const times = (B: Matrix, v: number[]): number[] => B.map((row) => row.re
 
 export const quadForm = (A: Matrix, v: number[]) => times(A, v).reduce((acc, u, i) => acc + u * v[i], 0)
 
-/** Inverse of a small nonsingular matrix, column by column. */
-export function inverse(A: Matrix): Matrix {
-  const p = A.length
-  const cols = Array.from({ length: p }, (_, k) =>
-    solve(
-      A,
-      A.map((_, i) => (i === k ? 1 : 0)),
-    ),
-  )
-  return A.map((_, i) => cols.map((c) => c[i]))
-}
+/** Inverse of a small nonsingular matrix (the engine's LU inverse). */
+export const inverse = (A: Matrix): Matrix => toArray(inv(A)) as Matrix
 
-/** Lower-triangular L with A = L Lᵀ. A tiny jitter guards against round-off in positive semi-definite input. */
-export function cholesky(A: Matrix): Matrix {
-  const p = A.length
-  const L: Matrix = Array.from({ length: p }, () => Array(p).fill(0))
-  for (let i = 0; i < p; i++)
-    for (let j = 0; j <= i; j++) {
-      let s = A[i][j]
-      for (let k = 0; k < j; k++) s -= L[i][k] * L[j][k]
-      L[i][j] = i === j ? Math.sqrt(Math.max(s, 1e-12)) : s / L[j][j]
-    }
-  return L
-}
+/** Lower-triangular L with A = L Lᵀ; the engine's jitter ladder guards against round-off in positive semi-definite input. */
+export const cholesky = (A: Matrix): Matrix => toArray(choleskyJitter(A).l) as Matrix
 
-/** Eigen-decomposition of a symmetric matrix by cyclic Jacobi rotations, eigenvalues ascending. */
+/** Eigen-decomposition of a symmetric matrix (the engine's eigh), eigenvalues ascending, eigenvectors as columns. */
 export function symmetricEigen(A: Matrix): { values: number[]; vectors: Matrix } {
-  const p = A.length
-  const M = A.map((r) => [...r])
-  const V: Matrix = Array.from({ length: p }, (_, i) => Array.from({ length: p }, (_, j) => (i === j ? 1 : 0)))
-  for (let sweep = 0; sweep < 60; sweep++) {
-    let off = 0
-    for (let i = 0; i < p; i++) for (let j = i + 1; j < p; j++) off += M[i][j] ** 2
-    if (off < 1e-22) break
-    for (let i = 0; i < p; i++)
-      for (let j = i + 1; j < p; j++) {
-        if (Math.abs(M[i][j]) < 1e-300) continue
-        const theta = (M[j][j] - M[i][i]) / (2 * M[i][j])
-        const tt = Math.sign(theta || 1) / (Math.abs(theta) + Math.sqrt(theta * theta + 1))
-        const c = 1 / Math.sqrt(tt * tt + 1)
-        const s = tt * c
-        for (let k = 0; k < p; k++) {
-          const a = M[k][i]
-          const b = M[k][j]
-          M[k][i] = c * a - s * b
-          M[k][j] = s * a + c * b
-        }
-        for (let k = 0; k < p; k++) {
-          const a = M[i][k]
-          const b = M[j][k]
-          M[i][k] = c * a - s * b
-          M[j][k] = s * a + c * b
-        }
-        for (let k = 0; k < p; k++) {
-          const a = V[k][i]
-          const b = V[k][j]
-          V[k][i] = c * a - s * b
-          V[k][j] = s * a + c * b
-        }
-      }
-  }
-  const order = M.map((r, i) => [r[i], i]).sort((a, b) => a[0] - b[0])
-  return { values: order.map(([v]) => v), vectors: V.map((row) => order.map(([, i]) => row[i])) }
+  const { eigenvalues, eigenvectors } = eigh(A, { symmetrise: true })
+  return { values: Array.from(toFlat(eigenvalues)), vectors: toArray(eigenvectors) as Matrix }
 }
 
 export type PenalisedFit = {

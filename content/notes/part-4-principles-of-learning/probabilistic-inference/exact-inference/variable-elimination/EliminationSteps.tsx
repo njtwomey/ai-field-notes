@@ -1,5 +1,8 @@
-import { useState } from 'react'
-import { choice, Diagram, Figure, link, MathText, Player, Readout, useFigureState, variable } from 'aifn-render'
+import { useEffect } from 'react'
+import { Choice, FigureFrame, Player, useParams, usePlayback } from 'omai-render/react'
+import { MathText } from '@/components/content/MathText'
+import { link, variable } from '@/components/diagram/components'
+import { Diagram } from '@/components/diagram/Diagram'
 
 type Vertex = { id: string; label?: string; x: number; y: number }
 type Problem = { nodes: Vertex[]; edges: [string, string][]; order: string[] }
@@ -34,6 +37,12 @@ const PROBLEMS = {
 } satisfies Record<string, Problem>
 
 type Key = keyof typeof PROBLEMS
+
+const KEY_OPTIONS: { value: Key; label: string }[] = [
+  { value: 'alarm', label: 'alarm: E, B' },
+  { value: 'leaves', label: 'star: leaves first' },
+  { value: 'centre', label: 'star: centre first' },
+]
 const pairKey = (u: string, v: string) => (u < v ? `${u}|${v}` : `${v}|${u}`)
 
 /** Whether the segment from u to v passes through the centre of some other node. */
@@ -71,21 +80,16 @@ function eliminate(p: Problem, steps: number) {
 
 /** Step through an elimination order; each step joins the eliminated variable's neighbours with fill edges. */
 export function EliminationSteps() {
-  const fs = useFigureState({
-    key: choice<Key>(
-      [
-        { value: 'alarm', label: 'alarm: E, B' },
-        { value: 'leaves', label: 'star: leaves first' },
-        { value: 'centre', label: 'star: centre first' },
-      ],
-      'centre',
-      { label: 'graph and order' },
-    ),
-  })
-  // The position belongs to the graph it was reached on; a new graph starts again from step 0.
-  const [pos, setPos] = useState({ key: fs.key, step: 0 })
-  const steps = pos.key === fs.key ? pos.step : 0
+  const { values: fs, set: setFs } = useParams({ key: 'centre' as Key })
   const p: Problem = PROBLEMS[fs.key]
+  const walk = usePlayback(p.order.length + 1, { fps: 60 })
+  // The position belongs to the graph it was reached on; a new graph starts again from step 0.
+  const { pause, seek } = walk
+  useEffect(() => {
+    pause()
+    seek(0)
+  }, [fs.key, pause, seek])
+  const steps = walk.frame
   const state = eliminate(p, steps)
   const done = steps >= p.order.length
   const label = (id: string) => `$${p.nodes.find((n) => n.id === id)?.label ?? id}$`
@@ -118,33 +122,33 @@ export function EliminationSteps() {
     edges,
   }
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
+      exportFormats={[]}
       title="Elimination order and fill edges"
       caption={
         <MathText text="Each step eliminates the coloured variable. Its current neighbours become a clique; the dashed coloured edges are fill edges added by earlier steps. Eliminated variables stay in place, dashed and grey. In the star, eliminating the leaves first adds nothing, while eliminating the centre first joins every pair of leaves." />
       }
-      state={fs}
       controls={
-        <Player
-          value={steps}
-          onChange={(step) => setPos({ key: fs.key, step })}
-          count={p.order.length + 1}
-          label="variables eliminated"
-        />
-      }
-      readouts={
         <>
-          <Readout label="order" value={<MathText text={p.order.map(label).join(', ')} />} />
-          <Readout
-            label="next"
-            value={done ? 'done' : <MathText text={`${label(state.next!)}, neighbours ${set(state.nextNeighbours)}`} />}
-          />
-          <Readout label="fill edges" value={state.fill.size} />
-          <Readout label="induced width so far" value={width} />
+          <Choice label="graph and order" value={fs.key} options={KEY_OPTIONS} onChange={(v) => setFs({ key: v })} />
+          <div className="w-full">
+            <Player controller={walk} stamp={(k) => `${k} of ${p.order.length} variables eliminated`} />
+          </div>
         </>
       }
+      readouts={[
+        { label: 'order', value: <MathText text={p.order.map(label).join(', ')} /> },
+        {
+          label: 'next',
+          value: done ? 'done' : <MathText text={`${label(state.next!)}, neighbours ${set(state.nextNeighbours)}`} />,
+        },
+        { label: 'fill edges', value: state.fill.size },
+        { label: 'induced width so far', value: width },
+      ]}
     >
       <Diagram spec={spec} ariaLabel="Undirected graph during variable elimination" />
-    </Figure>
+    </FigureFrame>
   )
 }

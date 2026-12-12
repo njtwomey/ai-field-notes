@@ -1,8 +1,9 @@
 /** Starting centres for k-means and Gaussian mixtures: k distinct data points at random, or k-means++. */
-import { stream, uniform } from 'aifn-compute/foundation/random'
-import { fromData, toRows } from 'aifn-compute/foundation/tensor'
-import type { Vec2 } from 'aifn-compute/numerics/linalg'
-import { kmeansPlusPlus } from 'aifn-compute/numerics/neighbours'
+import { initialCentres as randomRows, kmeansPlusPlus } from 'omai-engine/cluster'
+import { keyFromPath } from 'omai-engine/random'
+
+/** A point in the plane. */
+export type Vec2 = [number, number]
 
 export type CentreInit = 'random' | 'kmeans++'
 
@@ -11,14 +12,15 @@ export const CENTRE_INIT_OPTIONS = [
   { value: 'kmeans++', label: 'k-means++' },
 ] as const satisfies readonly { value: CentreInit; label: string }[]
 
-/** k starting centres chosen from the data: distinct points drawn uniformly, or by k-means++ (aifn). */
+/** k starting centres chosen from the data: distinct points drawn uniformly, or by k-means++ (omai). */
 export function initialCentres(points: Vec2[], k: number, init: CentreInit, seed: number): Vec2[] {
-  const s = stream(seed)
-  if (init === 'kmeans++' && points.length >= k) {
-    const x = fromData(Float64Array.from(points.flat()), [points.length, 2])
-    return toRows(kmeansPlusPlus(s, x, k).centroids) as Vec2[]
-  }
-  const picked = new Set<number>()
-  while (picked.size < Math.min(k, points.length)) picked.add(Math.floor(uniform(s) * points.length))
-  return [...picked].map((i) => points[i])
+  const key = keyFromPath(0, seed)
+  const m = Math.min(k, points.length)
+  if (m < 1) return []
+  // Plain k-means++ (one candidate per pick), as before; omai's default is scikit-learn's greedy variant.
+  const centres =
+    init === 'kmeans++' && points.length >= k
+      ? kmeansPlusPlus(points, k, { key, nLocalTrials: 1 }).centres
+      : randomRows(points, m, 'random', key)
+  return centres.map((c) => [c[0], c[1]])
 }

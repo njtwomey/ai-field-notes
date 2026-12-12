@@ -1,5 +1,6 @@
-import { Diagram, Figure } from 'aifn-render'
-import type { DiagramSpec } from 'aifn-render'
+import { FigureFrame } from 'omai-render/react'
+import { Diagram } from '@/components/diagram/Diagram'
+import type { DiagramSpec } from '@/components/diagram/types'
 
 const spec: DiagramSpec = {
   unit: 40,
@@ -48,7 +49,10 @@ const spec: DiagramSpec = {
 /** The interaction protocol of a contextual bandit. */
 export function BanditProtocol() {
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
+      exportFormats={[]}
       title="One round of a contextual bandit"
       caption="The environment reveals a context. The policy picks an arm, possibly at random with probability p_t, and only that arm's reward is observed. The learner updates its estimates before the next context arrives. Logging the context, arm, propensity p_t and reward makes the round reusable for evaluating other policies offline."
     >
@@ -56,6 +60,6 @@ export function BanditProtocol() {
         spec={spec}
         ariaLabel="The environment draws a context; the policy chooses an arm; the chosen arm's reward is observed and used to update the policy; the round is logged with its propensity"
       />
-    </Figure>
+    </FigureFrame>
   )
 }

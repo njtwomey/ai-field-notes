@@ -1,188 +1,206 @@
 ---
 title: Temporal convolutional networks
 kind: concept
-summary: 'A temporal convolutional network stacks causal convolutions, whose output at $t$ reads only inputs at or before $t$. Dilating layer $l$ by $d_l$ gives a receptive field of $1 + (k-1)\sum_l d_l$ steps for kernel size $k$, so doubling dilations grow it exponentially with depth.'
+summary: 'A temporal convolutional network (TCN) stacks residual blocks of two dilated causal convolutions, with dilation $2^i$ in block $i$. It outputs a prediction at every time step in one parallel pass, and $n$ blocks of kernel size $k$ see $1 + 2(k-1)(2^n - 1)$ past steps.'
 tags: [time-series, forecasting, neural-forecasting, convolutional-networks, sequence-models, worked-example]
-aliases:
-  [
-    TCN,
-    TCNs,
-    dilated causal convolutional network,
-    generic TCN,
-    receptive field of dilated convolutions,
-  ]
-requires: [convolutional-layer, residual-network]
+aliases: [TCN, TCNs, generic TCN, temporal convolutional network]
+requires: [wavenet-and-causal-convolution, residual-network]
 partOf: [neural-forecasting-models]
-related: [multi-horizon-quantile-recurrent-network, autoregressive-generative-models, long-short-term-memory, finite-impulse-response-filters, convolution]
-references: [bai2018, oord2016c, yu2016, he2016, wen2017]
+related:
+  [
+    multi-horizon-quantile-recurrent-network,
+    receptive-field-and-dilated-convolution,
+    one-dimensional-convolutional-networks,
+    long-short-term-memory,
+    recurrent-networks,
+    deepar,
+    n-beats,
+    seasonal-autoregressive-integrated-moving-average,
+    time-series-cross-validation,
+  ]
+references:
+  [bai2018, oord2016c, he2016, salimans2016weightnorm, wen2017, chen2019deeptcn, sen2019deepglo, box2015, hyndman2021]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-11
 ---
 
-import { ReceptiveField } from './ReceptiveField'
+import { TcnForecast } from './TcnForecast'
 
 <Definition>
 A **temporal convolutional network** (TCN) maps an input sequence $x_0, \dots, x_T$ to an output sequence
-$\hat y_0, \dots, \hat y_T$ of the same length with a stack of one-dimensional
-<NoteLink to="convolution">convolutions</NoteLink> that are **causal**: each output $\hat y_t$ depends only on
-$x_0, \dots, x_t$ <Cite id="bai2018" />. Layer $l$ applies a **dilated** convolution with kernel size $k$ and dilation
-$d_l$,
-
-$$
-F(s) = \sum_{i=0}^{k-1} f(i)\, x_{s - d_l i},
-$$
-
-so its taps are $d_l$ steps apart. With $d_l = 2^{l-1}$ the number of past steps an output can see, its **receptive
-field**, grows exponentially with the number of layers. <NoteLink to="residual-connections">Residual
-connections</NoteLink> keep deep stacks trainable.
-
+$\hat y_0, \dots, \hat y_T$ of the same length, where each $\hat y_t$ depends only on $x_0, \dots, x_t$
+<Cite id="bai2018" />. It is a stack of $n$ residual blocks. Block $i$, for $i = 0, \dots, n-1$, holds two
+<NoteLink to="wavenet-and-causal-convolution">dilated causal convolutions</NoteLink> with kernel size $k$ and dilation
+$2^i$, each followed by weight normalisation, a <Gloss name="relu" /> and dropout, and adds its input to its output. The
+**receptive field**, the number of past steps one output can read, is $R = 1 + 2(k-1)(2^n - 1)$.
 </Definition>
 
-## Causal convolution
+## Intuition
 
-A standard one-dimensional convolution of width $k$ centred on $t$ reads inputs on both sides of $t$. A forecaster
-cannot read the future, so a TCN uses only taps at $t, t-1, \dots, t-k+1$. In practice the sequence is padded on the
-left with $k - 1$ zeros and convolved normally, which keeps every layer as long as the input
-<Cite id="bai2018" />. Each layer is a finite impulse response filter with learnt taps, as in a
-<NoteLink to="finite-impulse-response-filters">causal FIR filter</NoteLink>, followed by a nonlinearity.
+A forecaster trained on one long series needs a prediction at every time step, and each prediction may read only the
+past. A <NoteLink to="recurrent-networks">recurrent network</NoteLink> meets both needs by carrying a hidden state
+forward one step at a time, so step $t$ waits for step $t - 1$. A one-dimensional convolution computes every output at
+once with the same weights, but a centred kernel reads the future and a short kernel reads little of the past.
 
-With dilation $1$, each layer adds $k - 1$ steps of history. Seeing $1024$ past steps with $k = 2$ would take $1023$
-layers. Dilation removes that linear growth.
+A TCN fixes both problems with two changes to the convolution, both described in full in
+<NoteLink to="wavenet-and-causal-convolution">WaveNet and causal convolution</NoteLink>. A **causal** convolution pads
+the sequence on the left only, so output $t$ reads inputs $t, t - d, \dots, t - (k-1)d$ and nothing later. A **dilated**
+convolution with dilation $d$ spaces its $k$ taps $d$ steps apart. An output of a stack of causal layers with dilations
+$d_1, \dots, d_L$ reads a span of $1 + (k-1)\sum_l d_l$ steps, its
+<NoteLink to="receptive-field-and-dilated-convolution">receptive field</NoteLink>. Doubling dilations make the span grow
+exponentially with depth while the weights grow linearly, and they reach every step inside the span, so no input is
+skipped.
 
-## Dilated convolution
+Bai, Kolter and Koltun took these two ideas from WaveNet <Cite id="oord2016c" />, dropped its gating, skip connections
+and conditioning, and wrapped them in <NoteLink to="residual-network">residual blocks</NoteLink>. The result is a plain
+convolutional sequence model. On the tasks then used to benchmark recurrent networks, it matched or beat
+<Gloss name="lstm" /> and <Gloss name="gru" /> networks of similar size <Cite id="bai2018" />.
 
-A dilated convolution with dilation $d$ applies a $k$-tap filter to inputs spaced $d$ apart:
-$x_s, x_{s-d}, \dots, x_{s-(k-1)d}$. It is the same as a convolution with a filter of length $(k-1)d + 1$ whose
-entries between the taps are zero, computed without the zeros <Cite id="oord2016c" />. At $d = 1$ it is an ordinary
-convolution. The output keeps the input's length, unlike pooling or strided convolution, which shorten it. In image
-segmentation, stacks of dilated convolutions with exponentially growing dilation give exponentially growing receptive
-fields without loss of resolution <Cite id="yu2016" />.
+## Details
 
-## Deriving the receptive field
+### The residual block
 
-Stack $L$ causal layers with kernel size $k$ and dilations $d_1, \dots, d_L$. Consider one unit at the top layer at
-time $s$. Layer $L$ reads layer $L - 1$ at times $s - i_L d_L$ for $i_L \in \{0, \dots, k-1\}$. Each of those reads
-layer $L - 2$ at a further offset $i_{L-1} d_{L-1}$, and so on down to the input. The output at $s$ therefore depends
-on inputs at
+Write $\Xmat \in \reals^{C \times T}$ for the block's input: $C$ channels over $T$ time steps. The block computes
+$\mathcal{F}(\Xmat)$ with two layers, each of them
 
-$$
-s - \sum_{l=1}^{L} i_l\, d_l, \qquad i_l \in \{0, 1, \dots, k-1\}.
-$$
+1. a dilated causal convolution with kernel size $k$ and dilation $d = 2^i$, padded on the left with $(k-1)d$ zeros so
+   the output keeps length $T$;
+2. **weight normalisation**, which writes each kernel as $\wvec = g\, \vvec / \norm{\vvec}$ with a learnt scale $g$
+   and direction $\vvec$ <Cite id="salimans2016weightnorm" />;
+3. a ReLU;
+4. **spatial dropout**, which zeroes whole channels at random during training rather than single values.
 
-The largest offset takes every $i_l = k - 1$ and equals $(k-1)\sum_l d_l$. The smallest is $0$. The **receptive
-field**, the number of time steps from the earliest input reached to the latest, is
+The block's output is $\Ymat = \operatorname{ReLU}(\Xmat + \mathcal{F}(\Xmat))$, as in a residual network
+<Cite id="he2016" />. When the block changes the number of channels, a $1 \times 1$ convolution maps $\Xmat$ to the new
+width before the addition <Cite id="bai2018" />. A forecasting head is one more $1 \times 1$ convolution from the last
+block's channels to the outputs at each step.
 
-$$
-R = 1 + (k - 1)\sum_{l=1}^{L} d_l.
-$$
+### Receptive field of the generic TCN
 
-With no dilation, $d_l = 1$ and $R = 1 + L(k-1)$: linear in depth. With doubling dilations $d_l = 2^{l-1}$ the sum is a
-geometric series, $\sum_{l=1}^{L} 2^{l-1} = 2^L - 1$, so
-
-$$
-R = 1 + (k - 1)(2^L - 1).
-$$
-
-The receptive field doubles with each layer, while the number of parameters grows only linearly in $L$.
-
-**No input is skipped.** $R$ measures the span. A schedule could reach both ends of the span but miss inputs in
-between. For $k = 2$ and $d_l = 2^{l-1}$ this cannot happen: the offsets are $\sum_l i_l 2^{l-1}$ with each
-$i_l \in \{0, 1\}$, which are exactly the binary representations of $0, 1, \dots, 2^L - 1$. Every input in the span is
-reached, and by exactly one path. Dilations that grow faster, such as $d_l = 4^{l-1}$ with $k = 2$, leave holes.
-
-<Derivation title="When a dilation schedule has no holes">
-Let $S_l = (k-1)\sum_{j \le l} d_j$ be the largest offset after $l$ layers, and suppose the offsets reachable after
-$l - 1$ layers are all of $\{0, 1, \dots, S_{l-1}\}$. Layer $l$ adds $i\,d_l$ for $i = 0, \dots, k-1$, so the
-reachable set after $l$ layers is the union of the intervals $[i\,d_l,\ i\,d_l + S_{l-1}]$. Consecutive intervals
-overlap or touch when $d_l \le S_{l-1} + 1$. Then the union is the whole interval $\{0, \dots, S_l\}$. The first layer
-reaches $\{0, \dots, (k-1)d_1\}$ without holes when $d_1 = 1$. By induction, a schedule with $d_1 = 1$ and
-$d_l \le 1 + (k-1)\sum_{j<l} d_j$ for every $l$ has no holes. Doubling satisfies this for every $k \ge 2$, because
-$2^{l-1} \le 1 + (k-1)(2^{l-1} - 1)$. Quadrupling with $k = 2$ violates it at $l = 2$: $4 > 1 + 1$.
-</Derivation>
-
-<ReceptiveField />
-
-## WaveNet
-
-WaveNet is a generative model of raw audio built from dilated causal convolutions <Cite id="oord2016c" />. It models a
-waveform $x_1, \dots, x_T$ autoregressively, $p(\xvec) = \prod_t p(x_t \mid x_1, \dots, x_{t-1})$, with a softmax
-over 256 quantised amplitude values at each step. Because the convolutions are causal, all $T$ conditionals are
-computed in one parallel pass at training time. Generation is sequential: each sampled value is fed back as input.
-
-WaveNet uses $k = 2$ and dilations that double up to a limit and then repeat:
-$1, 2, 4, \dots, 512, 1, 2, 4, \dots, 512, \dots$. One block of ten layers has
+Each convolution with dilation $d$ widens the receptive field by $(k-1)d$ steps, and the residual additions and
+$1 \times 1$ convolutions do not widen it. Block $i$ holds two convolutions at dilation $2^i$, so it adds
+$2(k-1)2^i$ steps. Summing the geometric series over $n$ blocks,
 
 $$
-R = 1 + (2 - 1)(1 + 2 + \dots + 512) = 1 + 1023 = 1024,
+R = 1 + 2(k-1)\sum_{i=0}^{n-1} 2^i = 1 + 2(k-1)(2^n - 1).
 $$
 
-the same span as a single $1024$-tap convolution, with $10$ two-tap filters in place of one long one and a
-nonlinearity after each. Three stacked blocks give $R = 1 + 3 \times 1023 = 3070$.
-
-Each layer uses a gated activation, $\zvec = \tanh(\Wmat_f * \xvec) \odot \sigma(\Wmat_g * \xvec)$, where $*$ is the
-dilated convolution, $\odot$ the elementwise product and $\sigma$ the logistic sigmoid. Residual and parameterised skip
-connections run through the stack. See <NoteLink to="autoregressive-generative-models">autoregressive generative
-models</NoteLink> for WaveNet as a density model.
-
-## The generic TCN
-
-Bai, Kolter and Koltun distilled these ideas into a plain architecture and compared it with recurrent networks on the
-tasks those networks were usually benchmarked on <Cite id="bai2018" />. It has no gating, no skip connections across
-layers and no conditioning.
-
-- **Residual block.** Two dilated causal convolutions with the same dilation, each followed by weight normalisation,
-  a <Gloss name="relu" /> and spatial dropout, which zeroes whole channels. The block's input is added to its output,
-  $\ovec = \operatorname{ReLU}(\xvec + \mathcal{F}(\xvec))$, as in a
-  <NoteLink to="residual-network">residual network</NoteLink> <Cite id="he2016" />. A $1 \times 1$ convolution matches
-  the channel counts when they differ.
-- **Dilation schedule.** Block $i$ uses $d = 2^{i}$ for $i = 0, 1, \dots, n-1$.
-
-Each block holds two convolutions at dilation $2^i$, so a stack of $n$ blocks has
-
-$$
-R = 1 + 2(k-1)\sum_{i=0}^{n-1} 2^{i} = 1 + 2(k-1)(2^n - 1).
-$$
-
-The paper's main tuning rule is to choose $k$ and $n$ so that $R$ covers the history the task needs. Across its tasks
-the generic TCN outperformed <Gloss name="lstm" /> and <Gloss name="gru" /> networks of similar size and retained
-information over longer spans.
-
-## Worked example
-
-Sequential <Gloss name="mnist" /> presents a $28 \times 28$ image one pixel at a time, a sequence of $784$ steps, and
-asks for the digit at the end. The TCN for this task used $k = 7$ and $n = 8$ residual blocks <Cite id="bai2018" />. Its
-receptive field is
-
-$$
-R = 1 + 2 \times 6 \times (2^8 - 1) = 1 + 12 \times 255 = 3061,
-$$
-
-which covers all $784$ pixels from the last step. Seven blocks would give $1 + 12 \times 127 = 1525$, still enough; six
-would give $757$, which is not. An undilated stack with $k = 7$ and two convolutions per block would need
+The paper's main tuning rule is to choose $k$ and $n$ so that $R$ covers the history the task needs
+<Cite id="bai2018" />. For sequential <Gloss name="mnist" />, which presents a $28 \times 28$ image one pixel at a time
+as a sequence of $784$ steps, the TCN used $k = 7$ and $n = 8$ blocks of 25 channels. Its receptive field is
+$1 + 2 \times 6 \times 255 = 3061$ steps, which covers every pixel from the last step. Six blocks would give
+$1 + 12 \times 63 = 757$, too few. An undilated stack with $k = 7$ and two convolutions per block would need
 $\lceil 783 / 12 \rceil = 66$ blocks to cover the image.
 
-## In forecasting
+### Training on a series
 
-A TCN computes an output at every time step with weights shared across time, so it can replace a recurrent encoder in a
-forecaster. MQ-CNN is the multi-horizon quantile recurrent network
-(<NoteLink to="multi-horizon-quantile-recurrent-network">MQ-RNN</NoteLink>) with its recurrent encoder replaced by a
-WaveNet-style dilated convolutional encoder. On Amazon demand data it was the most accurate encoder the authors tried
-<Cite id="wen2017" />.
+A causal network turns one series into many training examples without cutting windows. Feed $x_0, \dots, x_{T-1}$ and
+score output $\hat y_t$ against the next value $x_{t+1}$. One forward pass then gives $T$ one-step-ahead forecasts, each
+from its own history, and the loss averages them. Causality guarantees that no forecast has seen its target. This is
+the convolutional form of the forking sequences of
+<NoteLink to="multi-horizon-quantile-recurrent-network">MQ-RNN</NoteLink>, which score every forecast origin of a series
+in one pass.
 
-## Trade-offs against recurrent networks
+A forecast $H$ steps ahead is produced in one of two ways.
+
+- **Recursive.** A one-step network forecasts $x_{T+1}$, appends the forecast to the input, and runs again, $H$ times.
+  Errors feed back into later inputs.
+- **Direct.** The head outputs $H$ channels at each step, one per horizon, trained against $x_{t+1}, \dots, x_{t+H}$.
+  One pass gives the whole horizon.
+
+Covariates enter as extra input channels. A covariate known in advance, such as the calendar, can be aligned with the
+target time, because it does not reveal the target.
+
+### TCNs in forecasting models
+
+A TCN serves as the encoder of several global forecasting models, fitted to many related series at once.
+
+- **MQ-CNN** is MQ-RNN with its <NoteLink to="long-short-term-memory">LSTM</NoteLink> encoder replaced by a
+  WaveNet-style stack of dilated causal convolutions. On Amazon demand data it was the most accurate encoder the
+  authors tried <Cite id="wen2017" />.
+- **DeepTCN** stacks residual blocks of dilated causal convolutions over many related series and outputs either the
+  parameters of a predictive distribution or a set of quantiles <Cite id="chen2019deeptcn" />.
+- **DeepGLO** uses a TCN to regularise a global low-rank factorisation of thousands of series, and a second TCN to model
+  each series locally <Cite id="sen2019deepglo" />.
+
+The <NoteLink to="neural-forecasting-models">neural forecasting models</NoteLink> overview places these among the
+recurrent, fully connected and attention-based alternatives.
+
+### Trade-offs against recurrent networks
 
 - **Parallel training.** Every output of a layer is computed at once. An <Gloss name="rnn" /> must finish step $t - 1$
   before step $t$.
-- **Stable <NoteLink to="gradient">gradients</NoteLink>.** The backpropagation path has length equal to the depth, not
-  the sequence length, which avoids the exploding and vanishing gradients of long recurrences.
-- **Fixed memory span.** A TCN sees exactly $R$ steps and nothing earlier. An RNN's hidden state can in principle carry
-  information from any distance. A TCN moved to a task that needs longer history must be rebuilt with a larger $R$.
-- **Inference memory.** An RNN keeps only its hidden state between steps. A TCN must keep the last $R$ inputs, or the
-  intermediate activations each layer needs, to produce the next output.
+- **Stable <NoteLink to="gradient">gradients</NoteLink>.** The backpropagation path between an input and an output has
+  length set by the depth, not by the time between them. Long recurrences suffer from
+  <NoteLink to="vanishing-and-exploding-gradients">vanishing and exploding gradients</NoteLink> along that path.
+- **Memory in practice.** On the copy memory task, which asks a network to repeat ten digits after a gap of $T$ steps,
+  TCNs with 10,000 parameters reached 100% accuracy at every $T$ tested, up to 250. LSTMs of the same size fell below
+  20% accuracy for $T < 50$ <Cite id="bai2018" />.
+- **Fixed memory span.** A TCN sees exactly $R$ steps and nothing earlier. A recurrent network's hidden state can in
+  principle carry information from any distance. A TCN moved to a task that needs longer history must be rebuilt with a
+  larger $k$ or more blocks.
+- **Inference memory.** A recurrent network keeps only its hidden state between steps. A TCN must keep the last $R$
+  inputs, or a queue of past activations in every layer, to produce the next output.
+
+<TcnForecast />
+
+## Worked example
+
+The airline passenger series counts international airline passengers each month from January 1949 to December 1960:
+144 values in thousands, with an upward trend and a yearly cycle that peaks each summer <Cite id="box2015" />. The
+figure above trains a TCN on it. The steps are as follows.
+
+1. **Transform.** Take logarithms, so the seasonal swing has a constant size, and difference them: the change into month
+   $m$ is $z_m = \log v_m - \log v_{m-1}$, where $v_m$ is the passenger count. The 143 changes are standardised with
+   the mean $0.0093$ and standard deviation $0.105$ of the training months.
+2. **Split.** The last 24 months, 1959 and 1960, are held out. Training scores the 118 one-step forecasts whose targets
+   lie before 1959.
+3. **Find the lag that matters.** The change into a month resembles the change into the same month a year earlier: July
+   rises and November falls every year. The forecast of $z_m$ comes from the output at the input $z_{m-1}$, so it must
+   read $z_{m-12}$, 11 steps further back. That needs $R \ge 12$.
+4. **Size the network.** With $k = 2$, two blocks give $R = 1 + 2 \times 1 \times 3 = 7$, too few. Three blocks give
+   $R = 1 + 2 \times 7 = 15$, enough. With $k = 3$, two blocks give $R = 1 + 2 \times 2 \times 3 = 13$.
+5. **Count the weights.** With $C = 8$ channels, the first block has a $1 \to 8$ convolution with 32 parameters (16
+   kernel weights, 8 weight-normalisation scales and 8 biases), an $8 \to 8$ convolution with 144, and a $1 \times 1$
+   input projection with 16: 192 in all. Each later block has two $8 \to 8$ convolutions, 288 parameters. The head adds
+   9. Three blocks hold $192 + 288 + 288 + 9 = 777$ parameters.
+6. **Train and score.** Full-batch Adam with <Gloss name="learning-rate">learning rate</Gloss> $0.01$ for 300 steps,
+   seed 1, then the <Gloss name="rmse">root mean squared error (RMSE)</Gloss> of the 24 test forecasts in thousands of
+   passengers, each made from the true past.
+
+| Forecast                                          | $R$ | Train RMSE | Test RMSE |
+| ------------------------------------------------- | --- | ---------- | --------- |
+| TCN, $k = 2$, two blocks                          | 7   | 5.2        | 58.6      |
+| TCN, $k = 2$, three blocks                        | 15  | 3.7        | 23.3      |
+| TCN, $k = 2$, four blocks                         | 31  | 2.8        | 19.2      |
+| Repeat last month, $\hat v_m = v_{m-1}$           |     |            | 51.8      |
+| Repeat last year's change, $\hat v_m = v_{m-1} v_{m-12} / v_{m-13}$ |     |            | 19.7      |
+
+The two-block network fits the training months closely, with an RMSE of 5.2, and fails on the test months, worse than
+repeating last month. It cannot see last year, so it memorises the training months instead of learning the season. Once
+the receptive field reaches 12 months, the test error falls to 23.3 and then 19.2, about that of repeating last year's
+change. On 118 training points the network is no more accurate than a one-line seasonal rule, which is why
+forecasting practice compares every method with such simple benchmarks
+<Cite id="hyndman2021" />.
+
+## Assumptions
+
+- The series is sampled on a regular grid. A dilation of $d$ means a lag of $d$ time units only when steps are equally
+  spaced.
+- The relevant history fits in $R$ steps. Seasonal lags, such as 7 for daily data with a weekly cycle or 12 for monthly
+  data with a yearly one, set the minimum.
+- The patterns are the same at every time, since every output uses the same weights. Trends and changes of level are
+  removed first, by differencing or by scaling each window.
 
 ## Pitfalls
 
-- A convolution library's default padding is symmetric. Without left-only padding the network reads the future and
-  its training loss is misleadingly low.
+- A convolution library's default padding is symmetric. Without left-only padding the network reads the future and its
+  training loss is misleadingly low. Check causality by changing one input and confirming that no earlier output
+  changes.
+- An undersized receptive field does not show in the training loss. The network fits the training data from what it
+  can see, as the two-block network above does, and fails on new data.
 - The receptive field bounds what the network can see, not what it uses. Distant inputs reached by a single path can
-  still receive little weight.
+  receive little weight.
+- A small series gives a large network little to learn from. Compare every TCN with a seasonal naive forecast and a
+  classical model such as <NoteLink to="seasonal-autoregressive-integrated-moving-average">seasonal ARIMA</NoteLink>,
+  scored on later data with <NoteLink to="time-series-cross-validation">time-series cross-validation</NoteLink>.

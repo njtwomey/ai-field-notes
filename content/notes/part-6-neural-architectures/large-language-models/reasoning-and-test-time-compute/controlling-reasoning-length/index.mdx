@@ -1,28 +1,297 @@
 ---
 title: 'Controlling reasoning length'
 kind: technique
-summary: 'The number of reasoning tokens trades accuracy against cost. Budget forcing stops thinking at a cap or appends "Wait" to extend it; length penalties in the RL reward and explicit budget instructions teach a model to think less on easy problems.'
-tags: [large-language-models, reasoning]
-aliases: ['budget forcing', 'thinking budget', 'overthinking']
-requires: [training-reasoning-models]
-related: [test-time-compute-scaling]
-references: []
-status: stub
-updated: 2026-10-17
+summary: 'Setting how many tokens a reasoning model thinks before answering, trading accuracy against cost. Budget forcing caps the thinking or extends it with "Wait" at inference; length penalties or targets in the RL reward teach a model to stop sooner when less thinking suffices.'
+tags: [large-language-models, reasoning, worked-example]
+aliases: ['budget forcing', 'thinking budget', 'overthinking', 'efficient reasoning', 'length-controlled reasoning']
+requires: [training-reasoning-models, test-time-compute-scaling]
+related: [chain-of-thought, group-relative-policy-optimisation, reinforcement-learning-with-verifiable-rewards, language-model-distillation, direct-preference-optimisation, model-merging, key-value-cache, log-normal-distribution]
+references: [muennighoff2025s1, chen2024overthinking, wang2025underthinking, sui2025efficientreasoning, qwen2025qwen3, han2024tokenbudget, ma2025nothinking, kimi2025k15, arora2025efficient, aggarwal2025l1, liu2025drgrpo, yu2025dapo, gema2025inversescaling, snell2024testtime]
+status: draft
+updated: 2026-12-05
 ---
 
+import { LengthBudget } from './LengthBudget'
+
 <Definition>
-To be written.
+**Controlling reasoning length** means setting how many tokens a reasoning model writes in its <Gloss name="cot">chain
+of thought</Gloss> before it gives its answer. At inference, **budget forcing** ends the thinking once it reaches a cap
+of $B$ tokens, or, when the model tries to stop before a minimum, suppresses the end-of-thinking delimiter and appends
+"Wait" so that it carries on <Cite id="muennighoff2025s1" />. In training, a **length
+penalty** in the reinforcement-learning reward, or a target length stated in the prompt and rewarded when
+met, teaches the model to spend fewer tokens where fewer suffice. The goal is the highest accuracy for the tokens spent,
+which is not the same as the shortest trace.
 </Definition>
 
 ## Problem
 
+A model trained by <NoteLink to="training-reasoning-models">reinforcement learning on verifiable rewards</NoteLink>
+writes long chains of thought because long chains earned more reward during training. No reward term asked for brevity.
+Every thinking token costs inference compute, adds one serial decoding step to the response time and adds an entry per
+layer to the <Gloss name="kv-cache" />, so a trace of 10,000 tokens costs at least ten times as much as one of 1,000
+tokens.
+
+The length a trained model chooses is poorly matched to the problem. **Overthinking** is the waste on easy problems.
+Chen et al. asked QwQ-32B-Preview to add 2 and 3: the model wrote 13 solutions, 901 tokens in total, although the first
+solution was correct after 39 tokens <Cite id="chen2024overthinking" />. Across their benchmarks the first round of
+solution was already correct in more than 92% of cases, and it usually took less than 60% of the response
+<Cite id="chen2024overthinking" />. **Underthinking** is the opposite failure on hard problems: the model abandons
+promising lines of reasoning too early and switches between approaches, so extra tokens buy little
+<Cite id="wang2025underthinking" />.
+
+A deployment also needs to choose its own point on the trade-off. A chat reply should arrive in seconds; a competition
+proof can take minutes. Without length control the only dial is the choice of model.
+
+Length control is the sequential branch of <NoteLink to="test-time-compute-scaling">test-time compute
+scaling</NoteLink>: it sets the compute spent inside one trace, where
+<NoteLink to="best-of-n-and-majority-voting">best-of-N and voting</NoteLink> set the number of traces. It keeps the
+trained reasoning model and changes either how the model is decoded (inference-time control) or what the model is
+rewarded for (training-time control). Sui et al. survey the methods and sort them by whether they act on the model, on
+the output during decoding or on the prompt <Cite id="sui2025efficientreasoning" />.
+
 ## Mechanism
+
+### Accuracy and tokens under a cap
+
+A simple model separates what a cap can and cannot do. A problem needs $R > 0$ thinking tokens before the model holds
+its answer; $R$ varies over problems with <Gloss name="cdf">cumulative distribution function</Gloss> $F_R$ and density
+$f_R$. After reaching the answer the model keeps checking it and would stop on its own at $\kappa R$ tokens, where
+$\kappa \ge 1$ is the **overthinking factor**. A trace that reaches $R$ ends with a right answer with probability $q_1$.
+A trace cut off before $R$ is forced to answer with a guess, right with probability $q_0 < q_1$.
+
+Under a cap of $B$ tokens the model is right with probability $q_1$ when $R \le B$ and $q_0$ otherwise, so the accuracy
+is
+
+$$
+A(B) = q_0 + (q_1 - q_0)\,F_R(B).
+$$
+
+The model spends $\min(\kappa R, B)$ tokens on a problem. For a non-negative random variable $Y$,
+$\min(Y, B) = \int_0^B \indicator(Y > t)\,dt$, so taking expectations gives the mean tokens spent:
+
+$$
+T(B) = \expect\big[\min(\kappa R, B)\big] = \int_0^B \pr(\kappa R > t)\,dt.
+$$
+
+Differentiating both with respect to $B$ gives
+
+$$
+A'(B) = (q_1 - q_0)\,f_R(B), \qquad T'(B) = \pr(\kappa R > B).
+$$
+
+Raising the cap by one token buys accuracy only from problems whose need lies right at $B$, through the density
+$f_R(B)$. It costs one token on every trace still running at $B$, which includes the traces whose answer is already
+found, those with $R \le B < \kappa R$. Those tokens are the overthinking. Lowering the cap from $\kappa R$ to $R$ saves
+them at no cost in accuracy, and lowering it below $R$ turns a right answer into a guess. A cap cannot tell the two
+apart, because it sees the length of the trace and not $R$. Removing overthinking without losing accuracy therefore
+needs a smaller $\kappa$, which is a property of the trained model. Uncapped, a fraction $(\kappa - 1)/\kappa$ of all
+thinking tokens comes after the answer: 60% when $\kappa = 2.5$.
+
+A benchmark mixes difficulty classes, and its curves are the weighted averages of the classes' curves. In the figure
+below, the need $R$ of each class is <NoteLink to="log-normal-distribution">log-normal</NoteLink>,
+$\ln R \sim \Gauss(\ln m, s^2)$ with class median $m$ tokens and log-scale spread $s$. Then
+$F_R(B) = \Phi\big((\ln B - \ln m)/s\big)$, where $\Phi$ is the standard normal cumulative distribution function, and
+$T(B)$ has the closed form derived below.
+
+<LengthBudget />
+
+<Derivation title="Mean tokens under a cap for a log-normal need">
+Let $Y = \kappa R$, so $\ln Y \sim \Gauss(\mu, s^2)$ with $\mu = \ln(\kappa m)$. Split the expectation at the cap:
+
+$$
+\expect\big[\min(Y, B)\big] = \expect\big[Y \indicator(Y \le B)\big] + B\,\pr(Y > B).
+$$
+
+The second term is $B\big(1 - \Phi((\ln B - \mu)/s)\big)$. For the first, write $Y = e^{\mu + sZ}$ with $Z$ standard
+normal and <NoteLink to="completing-the-square">complete the square</NoteLink> in the exponent of the normal density:
+
+$$
+\begin{aligned}
+\expect\big[Y \indicator(Y \le B)\big] &= \int_{-\infty}^{z_B} e^{\mu + sz}\,\frac{e^{-z^2/2}}{\sqrt{2\pi}}\,dz \\
+&= e^{\mu + s^2/2} \int_{-\infty}^{z_B} \frac{e^{-(z - s)^2/2}}{\sqrt{2\pi}}\,dz \\
+&= e^{\mu + s^2/2}\,\Phi(z_B - s),
+\end{aligned}
+$$
+
+with $z_B = (\ln B - \mu)/s$. Here $e^{\mu + s^2/2} = \expect[Y]$, and $\Phi(z_B - s)$ is the cumulative distribution
+function at $B$ of a log-normal variable with log-mean $\mu + s^2$. As $B \to \infty$ the first term tends to
+$\expect[Y] = \kappa m\, e^{s^2/2}$ and the second to 0.
+</Derivation>
+
+### Control at inference
+
+**Budget forcing** controls the length of a trace from outside the model <Cite id="muennighoff2025s1" />. To enforce a
+maximum, the decoder appends the end-of-thinking delimiter when the trace reaches $B$ tokens, optionally followed by
+"Final Answer:", and the model answers from what it has. To enforce a minimum, the decoder removes the delimiter
+whenever the model emits it early and appends "Wait", which tends to make the model re-check its work. Muennighoff et
+al. fine-tuned Qwen2.5-32B-Instruct on 1,000 reasoning traces to make s1-32B; budget forcing raised its accuracy on the
+AIME 2024 competition from 50.0% to 56.7% <Cite id="muennighoff2025s1" />. Extension stopped helping after about six
+forced continuations, and suppressing the delimiter too often sent the model into repetitive loops
+<Cite id="muennighoff2025s1" />. The same paper tried stating the budget in the prompt as a number of tokens or steps;
+the model kept to it in only 40% to 60% of cases, because a model cannot count its own tokens, while budget forcing
+keeps to it every time by construction.
+
+Deployed models expose the same mechanism as a **thinking budget**. Qwen3 combines a thinking mode and a non-thinking
+mode in one model, switched by the flags `/think` and `/no_think` in the prompt. When the thinking reaches the user's
+budget, the server inserts "Considering the limited time by the user, I have to give the solution based on the thinking
+directly now." and the end-of-thinking tag, and the model answers <Cite id="qwen2025qwen3" />. The accuracy of
+Qwen3-235B-A22B on maths, coding and science benchmarks rose smoothly with the budget <Cite id="qwen2025qwen3" />.
+Commercial interfaces offer a maximum number of thinking tokens or a coarse effort level that plays the same role.
+
+Two softer controls work through the prompt. Han et al. found that stating a reasonable token budget in the prompt
+shortens the reasoning, that the choice of budget strongly affects how well it works, and they estimated a budget for
+each problem from its complexity <Cite id="han2024tokenbudget" />. Ma et al. skipped the thinking altogether by
+prefilling the thinking block with the sentence "Okay, I think I have finished thinking." At matched low budgets this
+**NoThinking** prompt beat thinking: with DeepSeek-R1-Distill-Qwen-32B and 700 tokens, it scored 51.3% against 28.9% on
+the AMC 2023 problems <Cite id="ma2025nothinking" />.
+
+### Control in training
+
+Training-time control changes $\kappa$, and with it the whole curve, by putting length into the reward of the
+<Gloss name="rl" /> stage. The responses $y_1, \dots, y_G$ to one prompt are sampled and scored as in
+<NoteLink to="group-relative-policy-optimisation">group relative policy optimisation</NoteLink>; let $c_i \in \{0, 1\}$
+say whether response $i$ is correct and $n_i$ be its length in tokens.
+
+**A group-relative length reward.** Kimi k1.5 adds to the accuracy reward a length reward computed within the group
+<Cite id="kimi2025k15" />. With $n_{\min}$ and $n_{\max}$ the shortest and longest lengths in the group, response $i$
+gets
+
+$$
+\lambda_i = 0.5 - \frac{n_i - n_{\min}}{n_{\max} - n_{\min}}
+$$
+
+and the length reward
+
+$$
+\ell_i = \begin{cases} \lambda_i & \text{if } c_i = 1, \\ \min(0, \lambda_i) & \text{if } c_i = 0. \end{cases}
+$$
+
+The shortest response gets $\lambda = 0.5$ and the longest $\lambda = -0.5$. Correct responses are ranked by length;
+wrong ones can only lose, and long wrong ones lose most. The length reward is added with a weight, and it is switched on
+only after a warm-up, because penalising length from the start slows the early learning <Cite id="kimi2025k15" />.
+
+**A length factor on correct answers.** Arora and Zanette multiply the reward of a correct response by
+$1 - \alpha\,\sigma\big((n_i - \bar n)/\hat\sigma_n\big)$, where $\sigma$ is the logistic sigmoid, $\bar n$ and
+$\hat\sigma_n$ are the mean and standard deviation of the lengths of the correct responses to the same prompt, and
+$\alpha \in [0, 1)$ sets the strength; wrong responses get 0 <Cite id="arora2025efficient" />. Normalising per prompt
+makes the penalty relative: on an easy prompt a response is penalised for being longer than the other correct responses
+to that prompt, not for an absolute length that a hard prompt would need. On DeepSeek-R1-Distill-Qwen-7B with
+$\alpha = 0.1$, the chains on the MATH benchmark fell from about 4,000 to 2,600 tokens, at a cost of 2.2 points of
+accuracy <Cite id="arora2025efficient" />.
+
+**A length target in the prompt.** Length-controlled policy optimisation puts a target $n^\star$ in the prompt ("think
+for $n^\star$ tokens") and trains the model to meet it <Cite id="aggarwal2025l1" />. The exact form rewards
+$r_i = c_i - \alpha\,|n^\star - n_i|$ with $\alpha = 0.0003$; a maximum form rewards
+$r_i = c_i \cdot \operatorname{clip}\big(\alpha(n^\star - n_i) + \delta, 0, 1\big)$ with $\delta = 0.5$. The resulting
+model, L1, trained from a 1.5-billion-parameter reasoning model, met maths targets with a mean error of about 3%. At
+budgets of 512 and 1,024 tokens it scored 20 to 25 points above s1-style budget forcing <Cite id="aggarwal2025l1" />.
+One model then serves every point on the curve, chosen per request.
+
+**Long-to-short fine-tuning.** Supervised and preference methods shorten a model without a length term in an RL reward.
+Kimi k1.5 sampled each problem 8 times and fine-tuned on the shortest correct response. It also ran
+<NoteLink to="direct-preference-optimisation">direct preference optimisation</NoteLink> with the shortest correct
+response preferred over wrong ones and over correct ones at least 1.5 times longer, and
+<NoteLink to="model-merging">merged the weights</NoteLink> of a long-chain and a short-chain model
+<Cite id="kimi2025k15" />. Chen et al. trained QwQ-32B-Preview on its own responses cut back to the first correct
+solution plus one round of checking; on the MATH500 benchmark the mean length fell from 2,408 to 1,331 tokens while
+accuracy went from 93.0% to 92.8% <Cite id="chen2024overthinking" />.
+
+The optimiser itself also shapes length. <Gloss name="grpo" /> divides each response's loss by its own length, which
+favours long wrong answers, and removing that division shortens them <Cite id="liu2025drgrpo" />. <Gloss name="dapo" />
+adds a soft penalty to responses that approach the maximum generation length <Cite id="yu2025dapo" />.
 
 ## Worked example
 
+**A cap on a mix of easy and hard problems.** Half the problems are easy, with median need $m = 500$ tokens, and half
+are hard, with $m = 4{,}000$; both classes have spread $s = 0.75$. A trace that reaches its need is right with
+probability $q_1 = 0.9$, and a cut-off trace guesses right with probability $q_0 = 0.1$. The model overthinks with
+$\kappa = 2.5$. These are the defaults of the figure.
+
+1. **Cap of 512 tokens.** For an easy problem, $(\ln 512 - \ln 500)/0.75 = 0.03$, so $F_R(512) = \Phi(0.03) = 0.513$ and
+   the accuracy is $0.1 + 0.8 \times 0.513 = 0.510$. For a hard problem, $(\ln 512 - \ln 4{,}000)/0.75 = -2.74$, so
+   $F_R(512) = 0.003$ and the accuracy is $0.102$. The mix scores $(0.510 + 0.102)/2 = 0.306$.
+2. **Cap of 2,048 tokens.** The standardised caps are $1.88$ for easy and $-0.89$ for hard, so $F_R$ is $0.970$ and
+   $0.186$. The accuracies are $0.876$ and $0.249$, and the mix scores $0.562$.
+3. **Cap of 8,192 tokens.** The standardised caps are $3.73$ and $0.96$, so $F_R$ is $1.000$ and $0.830$. The accuracies
+   are $0.900$ and $0.764$, and the mix scores $0.832$.
+4. **Tokens spent.** The closed form of the derivation gives the mean thinking tokens per problem in the table below.
+
+| Cap $B$ | Accuracy, easy | Accuracy, hard | Accuracy, mix | Tokens, easy | Tokens, hard | Tokens, mix |
+| ------- | -------------- | -------------- | ------------- | ------------ | ------------ | ----------- |
+| 512     | 0.510          | 0.102          | 0.306         | 495          | 512          | 504         |
+| 2,048   | 0.876          | 0.249          | 0.562         | 1,290        | 2,040        | 1,665       |
+| 8,192   | 0.900          | 0.764          | 0.832         | 1,641        | 7,006        | 4,323       |
+| none    | 0.900          | 0.900          | 0.900         | 1,656        | 13,248       | 7,452       |
+
+5. **Reading the table.** Raising the cap from 2,048 to 8,192 lifts the mix from 0.562 to 0.832 at 2.6 times the tokens,
+   and almost all of the gain comes from hard problems. At a cap of 8,192 an easy problem spends 1,641 tokens while its
+   mean need is $500\,e^{0.75^2/2} = 662$: the other 979 tokens are checking after the answer. No cap removes them
+   without also cutting the easy problems in the upper tail of their need, so easy problems keep overthinking under
+   every cap.
+6. **Training instead of capping.** A length penalty that brings $\kappa$ down to 1.2 leaves every accuracy in the table
+   unchanged, because the model still reaches its answer at $R$. Uncapped, it spends
+   $1.2 \times (0.5 \times 662 + 0.5 \times 5{,}299) = 3{,}577$ tokens per problem for an accuracy of 0.900. The model
+   with $\kappa = 2.5$ capped at 8,192 spends more, 4,323 tokens, for less, 0.832.
+
+**A length reward on one group.** Four responses to one prompt have lengths of 1,200, 2,000, 3,600 and 5,200 tokens, and
+the first, second and fourth are correct. Kimi's length reward is added with weight 1.
+
+1. The range is $n_{\max} - n_{\min} = 5{,}200 - 1{,}200 = 4{,}000$, so $\lambda = (0.5, 0.3, -0.1, -0.5)$.
+2. The correct responses keep $\lambda$, and the wrong third response gets $\min(0, -0.1) = -0.1$. The total rewards are
+   $(1.5, 1.3, -0.1, 0.5)$.
+3. Their mean is 0.8 and their standard deviation is 0.640, so the group-relative advantages are
+   $(1.09, 0.78, -1.41, -0.47)$.
+4. Without the length reward the rewards are $(1, 1, 0, 1)$, with mean 0.75 and standard deviation 0.433, and the
+   advantages are $(0.58, 0.58, -1.73, 0.58)$. The length reward turns the 5,200-token correct response from one to
+   reinforce into one to discourage, and it ranks the two shorter correct responses by length.
+
+**A length target.** With target $n^\star = 2{,}000$ and $\alpha = 0.0003$, the exact form of length-controlled policy
+optimisation gives a correct response of 2,000 tokens a reward of 1, a correct response of 2,600 tokens a reward of
+$1 - 0.0003 \times 600 = 0.82$, and a wrong response of 1,500 tokens a reward of $0 - 0.0003 \times 500 = -0.15$.
+
 ## Cost
+
+Inference control is free to apply: budget forcing changes only which tokens the decoder emits, and every token it saves
+is saved compute. A dense transformer with $M$ parameters spends about $2M$ <Gloss name="flop">floating-point
+operations</Gloss> per generated token, so a trace costs in proportion to its length, and each new token's attention
+also reads the whole trace so far. The key-value cache of a trace grows linearly with its length, which limits how many
+traces a server can decode at once. Response time grows with length too: 8,000 thinking tokens at 50 tokens per second
+take 160 seconds. Training control costs a further RL or fine-tuning stage, short beside the original reasoning
+training; Kimi k1.5 ran its length-penalised RL as a separate phase with a much smaller maximum rollout length
+<Cite id="kimi2025k15" />.
 
 ## Trade-offs
 
+- **Cap or train.** A cap is exact, needs no training and works on any model, but it is blind to the need $R$: it cuts
+  hard problems mid-thought and cannot remove the checking that follows the answer. Training lowers $\kappa$ and keeps
+  hard problems whole, at the cost of an RL run and a few points of accuracy <Cite id="arora2025efficient" />.
+- **One operating point or a dial.** A fixed penalty strength $\alpha$ produces one model per operating point. A length
+  target in the prompt gives one model that follows any budget within the range it was trained on
+  <Cite id="aggarwal2025l1" />.
+- **Long or parallel.** At a fixed low budget, several short NoThinking samples combined by a verifier or a confidence
+  score matched thinking at up to nine times lower latency <Cite id="ma2025nothinking" />. Parallel samples share the
+  prompt and decode as a batch; one long trace decodes serially.
+- **Uniform or per-problem budgets.** The best budget depends on the problem's difficulty, which is unknown before
+  solving. Per-prompt normalisation of the length penalty, budgets estimated from the problem
+  <Cite id="han2024tokenbudget" /> and compute allocated by estimated difficulty <Cite id="snell2024testtime" /> are
+  three approximations.
+
 ## Pitfalls
+
+- **A tight cap on a thinking model can be worse than no thinking.** Thinking cut off at a few hundred tokens leaves a
+  half-finished trace, and the forced answer is a guess. At 700 tokens, prompting without thinking scored 51.3% against
+  28.9% for capped thinking <Cite id="ma2025nothinking" />.
+- **Extending past the useful length.** Forced extension with "Wait" flattens out and then loops
+  <Cite id="muennighoff2025s1" />. Gema et al. built tasks on which longer reasoning lowers accuracy, because the model
+  attends to distractors, drifts to spurious correlations or loses track of constraints
+  <Cite id="gema2025inversescaling" />. Evaluate at several lengths, not only the longest.
+- **Underthinking does not yield to more tokens.** A model that switches approaches too often wastes a larger budget the
+  same way. Wang et al. instead penalised, during decoding, the tokens that open a new line of thought
+  <Cite id="wang2025underthinking" />.
+- **Budgets in the prompt as numbers.** A model asked for 500 tokens does not count to 500; without budget forcing or
+  length-controlled training the stated budget is a hint <Cite id="muennighoff2025s1" />.
+- **Judging on easy benchmarks.** Token savings are largest where the problems are easy and smallest where accuracy
+  matters most. Arora and Zanette's reductions ranged from up to 65% on the grade-school maths set GSM8K to 16% on AIME
+  2024 <Cite id="arora2025efficient" />. Report accuracy and length per difficulty, not one average.
+- **Penalising length too early.** A length term switched on from the first step pushes the policy towards short answers
+  before it has learnt to solve hard problems, so Kimi k1.5 warmed the penalty up <Cite id="kimi2025k15" />.

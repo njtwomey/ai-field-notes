@@ -1,5 +1,7 @@
-import { normal, stream, uniform } from 'aifn-compute/foundation/random'
-/** Small 2-D helpers shared by the approximate nearest-neighbour widgets. */
+import { kMeans } from 'omai-engine/cluster'
+import { Generator, keyFromPath } from 'omai-engine/random'
+import { item } from 'omai-engine/tensor'
+/** Small 2-D helpers shared by the approximate nearest-neighbour widgets; the k-means fits are omai-engine's `kMeans`. */
 
 export type P = [number, number]
 
@@ -29,58 +31,29 @@ export function rankBy(pts: P[], q: P): number[] {
 
 /** `n` points from a mixture of `clusters` round Gaussian blobs with centres uniform in [-3, 3]². */
 export function blobs(n: number, clusters: number, spread: number, seed: number): P[] {
-  const g = stream(seed)
-  const centres = Array.from({ length: clusters }, (): P => [6 * uniform(g) - 3, 6 * uniform(g) - 3])
+  const g = new Generator(keyFromPath(0, seed))
+  const centres = Array.from({ length: clusters }, (): P => [6 * item(g.uniform([])) - 3, 6 * item(g.uniform([])) - 3])
   return Array.from({ length: n }, (): P => {
-    const c = centres[Math.floor(uniform(g) * clusters)]
-    return [c[0] + spread * normal(g), c[1] + spread * normal(g)]
+    const c = centres[Math.floor(item(g.uniform([])) * clusters)]
+    return [c[0] + spread * item(g.normal([])), c[1] + spread * item(g.normal([]))]
   })
 }
 
-/** Lloyd's algorithm in 2-D from k-means++-style farthest-first seeding; returns centres and assignments. */
+/** k-means in 2-D (omai-engine `kMeans`, k-means++ seeding from the seed's key); returns centres and assignments. */
 export function kmeans2d(pts: P[], k: number, seed: number, iters = 25): { centres: P[]; assign: number[] } {
-  const g = stream(seed)
-  const centres: P[] = [pts[Math.floor(uniform(g) * pts.length)]]
-  while (centres.length < k) {
-    const d = pts.map((p) => Math.min(...centres.map((c) => dist2(p, c))))
-    let t = uniform(g) * d.reduce((a, b) => a + b, 0)
-    const next = d.findIndex((v) => (t -= v) <= 0)
-    centres.push(pts[next === -1 ? pts.length - 1 : next])
-  }
-  let assign = pts.map((p) => nearest(centres, p))
-  for (let it = 0; it < iters; it++) {
-    const sum = centres.map(() => [0, 0, 0])
-    pts.forEach((p, i) => {
-      const s = sum[assign[i]]
-      s[0] += p[0]
-      s[1] += p[1]
-      s[2] += 1
-    })
-    sum.forEach((s, j) => {
-      if (s[2] > 0) centres[j] = [s[0] / s[2], s[1] / s[2]]
-    })
-    const next = pts.map((p) => nearest(centres, p))
-    if (next.every((a, i) => a === assign[i])) break
-    assign = next
-  }
-  return { centres, assign }
+  const fit = kMeans.with({ nClusters: k, maxIter: iters }).fit({ x: pts }, { key: keyFromPath(0, seed) })
+  return { centres: fit.params.centres.map((c): P => [c[0], c[1]]), assign: [...fit.params.labels] }
 }
 
-/** Lloyd's algorithm on scalars (a 1-D codebook of size k), seeded at evenly spaced quantiles. Returns sorted centres. */
+/**
+ * k-means on scalars (a 1-D codebook of size k) by omai-engine's `kMeans`, started at evenly spaced quantiles.
+ * Returns sorted centres.
+ */
 export function kmeans1d(values: number[], k: number, iters = 40): number[] {
   const sorted = [...values].sort((a, b) => a - b)
-  let centres = Array.from({ length: k }, (_, j) => sorted[Math.floor(((j + 0.5) / k) * sorted.length)])
-  for (let it = 0; it < iters; it++) {
-    const sum = centres.map(() => 0)
-    const count = centres.map(() => 0)
-    for (const v of sorted) {
-      const j = nearest1d(centres, v)
-      sum[j] += v
-      count[j] += 1
-    }
-    centres = centres.map((c, j) => (count[j] ? sum[j] / count[j] : c)).sort((a, b) => a - b)
-  }
-  return centres
+  const init = Array.from({ length: k }, (_, j) => [sorted[Math.floor(((j + 0.5) / k) * sorted.length)]])
+  const fit = kMeans.with({ nClusters: k, init, maxIter: iters }).fit({ x: values.map((v) => [v]) })
+  return fit.params.centres.map((c) => c[0]).sort((a, b) => a - b)
 }
 
 export function nearest1d(centres: number[], v: number): number {

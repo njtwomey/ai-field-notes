@@ -1,45 +1,106 @@
-import { toFlat, type Tensor } from 'aifn-compute/foundation/tensor'
-import type { Trace } from 'aifn-compute/foundation/trace'
-import { decimate, seriesComponents } from 'aifn-compute/foundation/trace'
 import { Check, Copy } from 'lucide-react'
-import { useCallback, useId, useMemo, useState, type ReactNode } from 'react'
-import { Button, Player, Switch } from 'aifn-render/controls'
-import { PanelSlot } from 'aifn-render/layout'
-import { cn } from 'aifn-render/lib/utils'
-import { Badge } from 'aifn-render/ui/badge'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from 'aifn-render/ui/table'
-import { Curve, Handle, niceRange, Plot, useAxis, type AxisModel, type Range } from 'aifn-render/viz'
+import { useCallback, useEffect, useId, useMemo, useState, type ReactNode } from 'react'
+import type { Json } from 'omai-engine/base'
+import { isRun, metricSeries, subsample, tensorSeries, type Run, type TensorEvent } from 'omai-engine/trace'
+import { cartesian, lines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { DraggableLine, Player, ResponsiveChart, Toggle, usePlayback, useTokens } from 'omai-render/react'
+import { slot } from '@lab/kit/plot/data'
 import { formatValue } from './format'
-import { registerView } from './registry'
+import { registerKind, registerView } from './registry'
 import { StateTree } from './StateTree'
 
-export type TracePanelProps<S> = {
-  trace: Trace<S>
+/** What a run recorded at one step: its metrics, its tensors (values, or a summary), and any checkpoint or frame. */
+export type StepState = {
+  step: number
+  metrics: Record<string, number>
+  tensors: Record<string, readonly number[] | TensorEvent['summary']>
+  checkpoint?: Json
+  frame?: Json
+}
+
+export type TracePanelProps = {
+  /** A recorded omai-engine run (`recorder().run()`, `runAlgorithm` with a recorder, a fit's run). */
+  run: Run
+  /** Which run of a nested recording to show (default the first, the root). */
+  runId?: string
   /** Series plotted at first; default the first three. */
   show?: string[]
-  /** A chart of the current state (e.g. a path drawn up to the current step), shown above the series. */
-  renderState?: (state: S, at: { position: number; step: number; trace: Trace<S> }) => ReactNode
-  /** Most points drawn per line; longer traces are decimated for drawing (the cursor stays exact). Default 1500. */
+  /** A chart of the state at the current step (e.g. a path drawn up to it), shown above the series. */
+  renderState?: (state: StepState, at: { position: number; step: number; run: Run }) => ReactNode
+  /** Most points drawn per line; longer series are subsampled for drawing (the readout stays exact). Default 1500. */
   maxPoints?: number
-  /** Components drawn per series; further components are listed but not drawn. Default 8 (the palette's slots). */
+  /** Components drawn per tensor series; further components are listed but not drawn. Default 8 (the palette's slots). */
   maxComponents?: number
   /**
-   * Open at the last kept step, saying why (the finished run is the point). Without it the player opens at the first
-   * kept step, as every walk-through does.
+   * Open at the last recorded step, saying why (the finished run is the point). Without it the player opens at the
+   * first step, as every walk-through does.
    */
   startReason?: string
 }
 
-/** The kept position whose step number is nearest `step` (index is ascending). */
-function nearestPosition(index: ArrayLike<number>, step: number): number {
+/** One recorded series: its steps and one array of values per component. */
+type Series = { name: string; steps: number[]; components: number[][]; shape: readonly number[] }
+
+/** The series of a run: every metric, and every tensor recorded with its full values. */
+function seriesOf(run: Run, runId: string | undefined): Series[] {
+  const metricNames = new Set<string>()
+  const tensorNames = new Set<string>()
+  for (const e of run.events) {
+    if (runId !== undefined && 'runId' in e && e.runId !== runId) continue
+    if (e.type === 'metric') metricNames.add(e.name)
+    else if (e.type === 'tensor' && e.values !== undefined && e.indices === undefined) tensorNames.add(e.name)
+  }
+  const out: Series[] = []
+  for (const name of metricNames) {
+    const s = metricSeries(run, name, runId)
+    out.push({ name, steps: [...s.steps], components: [[...s.values]], shape: [] })
+  }
+  for (const name of tensorNames) {
+    const events = tensorSeries(run, name, runId).filter((e) => e.values !== undefined && e.indices === undefined)
+    const width = events[0]?.values?.length ?? 0
+    out.push({
+      name,
+      steps: events.map((e) => e.step),
+      components: Array.from({ length: width }, (_, k) => events.map((e) => e.values?.[k] ?? Number.NaN)),
+      shape: events[0]?.shape ?? [],
+    })
+  }
+  return out
+}
+
+/** The recorded state at each step of a run, in step order. */
+function statesOf(run: Run, runId: string | undefined): StepState[] {
+  const at = new Map<number, StepState>()
+  const get = (step: number) => {
+    let s = at.get(step)
+    if (!s) {
+      s = { step, metrics: {}, tensors: {} }
+      at.set(step, s)
+    }
+    return s
+  }
+  for (const e of run.events) {
+    if (runId !== undefined && 'runId' in e && e.runId !== runId) continue
+    if (e.type === 'metric') get(e.step).metrics[e.name] = e.value
+    else if (e.type === 'tensor') get(e.step).tensors[e.name] = e.values ?? e.summary
+    else if (e.type === 'checkpoint') get(e.step).checkpoint = e.state
+    else if (e.type === 'frame') get(e.step).frame = e.frame
+  }
+  return [...at.values()].sort((a, b) => a.step - b.step)
+}
+
+/** The kept position whose step number is nearest `step` (steps ascending). */
+function nearestPosition(steps: readonly number[], step: number): number {
   let lo = 0
-  let hi = index.length - 1
+  let hi = steps.length - 1
+  if (hi < 0) return 0
   while (hi - lo > 1) {
     const mid = (lo + hi) >> 1
-    if (index[mid] <= step) lo = mid
+    if ((steps[mid] ?? 0) <= step) lo = mid
     else hi = mid
   }
-  return Math.abs(index[hi] - step) < Math.abs(index[lo] - step) ? hi : lo
+  return Math.abs((steps[hi] ?? 0) - step) < Math.abs((steps[lo] ?? 0) - step) ? hi : lo
 }
 
 /** JSON with typed arrays as plain arrays and functions dropped, for copying a state. */
@@ -62,175 +123,154 @@ function toJson(value: unknown): string {
 }
 
 /**
- * The generic view of any `Trace`, as one figure: play or step through the kept steps, plot any recorded series
- * against the step (a vector series draws one line per component), inspect the current step's state as a typed tree
- * with the changes since the previous kept step highlighted, and see where the time went, per step and per phase.
- *
- * The series and timing panels share one hover (the hovered step reads out on every panel), and every panel's step
- * cursor can be dragged to scrub. When the trace grows (a time-sliced or extended run) and the cursor is at the end,
- * it follows the end.
+ * The generic view of a recorded omai-engine `Run`, as one panel: play or step through the recorded steps, plot any
+ * metric or fully recorded tensor against the step (a tensor draws one line per component), and inspect the record at
+ * the current step (metrics, tensors, checkpoint, frame) as a typed tree with the changes since the previous step
+ * highlighted. The series share one hover, and every series' step cursor can be dragged to scrub. When the run grows
+ * (a time-sliced or extended run) and the cursor is at the end, it follows the end. omai runs carry no timings, so
+ * there is no timing panel.
  */
-export function TracePanel<S>({
-  trace,
+export function TracePanel({
+  run,
+  runId: wanted,
   show,
   renderState,
   maxPoints = 1500,
   maxComponents = 8,
   startReason,
-}: TracePanelProps<S>) {
-  const kept = trace.index.length
-  const last = kept - 1
-  // The cursor is a kept position, or 'end', which follows the end of a growing (time-sliced or extended) trace.
-  const [position, setPositionRaw] = useState<number | 'end'>(startReason ? 'end' : 0)
-  const [logScale, setLogScale] = useState(false)
-  const names = useMemo(() => Object.keys(trace.series), [trace.series])
-  const [chosen, setChosen] = useState<string[]>(() => show ?? names.slice(0, 3))
-  // Names that this trace does not record (after the trace changes) are ignored rather than dropped.
-  const selected = chosen.filter((n) => n in trace.series)
-  const [expanded, setExpanded] = useState<Set<string>>(() => new Set(['state']))
+}: TracePanelProps) {
+  const t = useTokens()
   const group = useId()
+  const head = useMemo(() => {
+    const first = run.events.find((e) => e.type === 'run' && (wanted === undefined || e.runId === wanted))
+    return first?.type === 'run' ? first : undefined
+  }, [run, wanted])
+  const runId = wanted ?? head?.runId
+  const end = useMemo(() => {
+    const e = run.events.find((v) => v.type === 'end' && v.runId === runId)
+    return e?.type === 'end' ? e : undefined
+  }, [run, runId])
+  const series = useMemo(() => seriesOf(run, runId), [run, runId])
+  const states = useMemo(() => statesOf(run, runId), [run, runId])
+  const steps = useMemo(() => states.map((s) => s.step), [states])
+  const kept = states.length
+  const last = Math.max(0, kept - 1)
+  const checkpoints = useMemo(() => states.filter((s) => s.checkpoint !== undefined).length, [states])
 
-  const pos = position === 'end' ? last : Math.min(position, last)
-  const setPosition = useCallback(
-    (p: number) => {
-      const clamped = Math.max(0, Math.min(last, Math.round(p)))
-      setPositionRaw(clamped === last ? 'end' : clamped)
-    },
-    [last],
-  )
-  const step = trace.index[pos]
-  const state = trace.steps[pos]
-  const previousState = pos > 0 ? trace.steps[pos - 1] : undefined
+  const playback = usePlayback(Math.max(1, kept), { fps: 60 })
+  const { frame, seek } = playback
+  // Open at the end when asked, and follow the end of a growing run while the cursor sits there.
+  const [followed, setFollowed] = useState<number | null>(null)
+  useEffect(() => {
+    if (followed === kept) return
+    const atEnd = followed === null ? startReason !== undefined : frame >= followed - 1
+    if (atEnd) seek(last)
+    setFollowed(kept)
+  }, [kept, followed, frame, last, seek, startReason])
+  const pos = Math.min(frame, last)
+  const step = steps[pos] ?? 0
+  const state = states[pos]
+  const previousState = pos > 0 ? states[pos - 1] : undefined
+  const onCursor = useCallback((x: number) => seek(nearestPosition(steps, x)), [seek, steps])
 
-  // Drawing copy of the trace, decimated once per trace.
-  const drawn = useMemo(() => decimate(trace, maxPoints), [trace, maxPoints])
-  const drawnIndex = useMemo(() => Array.from(drawn.index), [drawn])
-  const onCursor = useCallback((x: number) => setPosition(nearestPosition(trace.index, x)), [setPosition, trace.index])
-  // One step axis for every chart: zoom one and all follow. Its range is whole ticks over the kept steps, so a trace
-  // that grows by a few steps keeps the axis (and the charts take the new data as a patch).
-  const stepRange = niceRange([trace.index[0] ?? 0, Math.max(trace.index[last] ?? 1, (trace.index[0] ?? 0) + 1)])
-  const stepAxis = useAxis({ label: 'step', range: stepRange })
-
+  const names = useMemo(() => series.map((s) => s.name), [series])
+  const [chosen, setChosen] = useState<string[]>(() => show ?? names.slice(0, 3))
+  // Names that this run does not record (after the run changes) are ignored rather than dropped.
+  const selected = chosen.filter((n) => names.includes(n))
   const toggleSeries = (name: string) =>
     setChosen((s) => (s.includes(name) ? s.filter((n) => n !== name) : [...s, name]))
-
-  const stoppedVariant =
-    trace.meta.stopped === 'diverged' ? 'destructive' : trace.meta.stopped === 'done' ? 'secondary' : 'outline'
+  const [logScale, setLogScale] = useState(false)
+  const [expanded, setExpanded] = useState<Set<string>>(() => new Set(['state']))
+  const stepRange: [number, number] = [steps[0] ?? 0, Math.max(steps[last] ?? 1, (steps[0] ?? 0) + 1)]
+  const failed = end?.status !== undefined && end.status !== 'completed'
 
   return (
-    <>
-      <PanelSlot slot="about">
-        <span className="flex flex-col gap-1">
-          {/* What ran and how it ended. */}
-          <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
-            <span className="font-mono font-medium text-foreground">{trace.meta.algorithm}</span>
-            <Badge variant={stoppedVariant}>{trace.meta.stopped}</Badge>
-            <span>
-              <Num>{trace.meta.steps}</Num> steps · <Num>{kept}</Num> kept
-              {trace.meta.every > 1 && (
-                <>
-                  {' '}
-                  (every <Num>{trace.meta.every}</Num>)
-                </>
-              )}
-            </span>
-            <span>
-              <Num>{formatMs(trace.timing.totalMs)}</Num> in steps ·{' '}
-              <Num>{Number.isFinite(trace.timing.perSecond) ? formatRate(trace.timing.perSecond) : '∞'}</Num> steps/s
-            </span>
-            {trace.checkpoints.index.length > 1 && (
-              <span>
-                <Num>{trace.checkpoints.index.length}</Num> checkpoints
-              </span>
-            )}
-            <span>
-              key <span className="font-mono">{trace.meta.key.path}</span>
-            </span>
-          </span>
+    <div className="flex w-full flex-col gap-3">
+      {/* What ran and how it ended. */}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+        <span className="font-mono font-medium text-foreground">{head?.name ?? 'run'}</span>
+        <span
+          className={`rounded-md border px-1.5 py-0.5 text-[11px] ${failed ? 'border-destructive text-destructive' : 'border-border'}`}
+        >
+          {end?.status ?? 'running'}
         </span>
-      </PanelSlot>
-      <PanelSlot slot="controls">
-        <>
-          <div className="col-span-full">
-            <Player
-              label={`step (of ${trace.meta.steps}; kept ${pos + 1}/${kept})`}
-              value={pos}
-              onChange={setPosition}
-              count={kept}
-              format={(p) => `${trace.index[Math.min(last, Math.round(p))] ?? ''}`}
-              startReason={startReason}
-            />
-          </div>
-          {/* Which series to plot. */}
-          <div className="col-span-full flex flex-wrap items-center gap-1.5">
-            <span className="mr-1 text-xs text-muted-foreground">Series</span>
-            {names.length === 0 && <span className="text-xs text-muted-foreground">none recorded</span>}
-            {names.map((name) => (
-              <Button
-                key={name}
-                size="xs"
-                variant={selected.includes(name) ? 'secondary' : 'ghost'}
-                aria-pressed={selected.includes(name)}
-                onClick={() => toggleSeries(name)}
-                className={cn('font-mono', !selected.includes(name) && 'text-muted-foreground')}
-              >
-                {selected.includes(name) && <Check />}
-                {name}
-                <span className="text-[10px] opacity-60">[{trace.series[name].shape.slice(1).join('×') || '·'}]</span>
-              </Button>
-            ))}
-            <div className="ml-auto">
-              <Switch label="log y" checked={logScale} onChange={setLogScale} />
-            </div>
-          </div>
-        </>
-      </PanelSlot>
-      {/* The current state's picture spans the figure: a path or a fit needs the room. */}
-      {renderState && <div className="min-w-0">{renderState(state, { position: pos, step, trace })}</div>}
-      {/* Side by side only when the figure itself is wide (a container query, not the window): at size M the series
-          take the full width and the state sits under them. */}
+        <span>
+          <Num>{end?.steps ?? steps[last] ?? 0}</Num> steps · <Num>{kept}</Num> recorded
+        </span>
+        {checkpoints > 1 && (
+          <span>
+            <Num>{checkpoints}</Num> checkpoints
+          </span>
+        )}
+        <span>
+          seed <span className="font-mono">{head?.seed ?? '—'}</span> · run{' '}
+          <span className="font-mono">{runId ?? '—'}</span>
+        </span>
+      </div>
+      <Player
+        controller={playback}
+        stamp={(f) => `step ${steps[Math.min(last, f)] ?? ''} (${Math.min(last, f) + 1}/${kept})`}
+      />
+      {startReason && <p className="text-xs text-muted-foreground">{startReason}</p>}
+      {/* Which series to plot. */}
+      <div className="flex flex-wrap items-center gap-1.5">
+        <span className="mr-1 text-xs text-muted-foreground">Series</span>
+        {names.length === 0 && <span className="text-xs text-muted-foreground">none recorded</span>}
+        {series.map((s) => {
+          const on = selected.includes(s.name)
+          return (
+            <button
+              key={s.name}
+              type="button"
+              aria-pressed={on}
+              onClick={() => toggleSeries(s.name)}
+              className={`inline-flex h-6 items-center gap-1 rounded-md border px-2 font-mono text-xs hover:bg-muted ${on ? 'border-foreground/40 bg-muted' : 'border-border text-muted-foreground'}`}
+            >
+              {on && <Check className="size-3" />}
+              {s.name}
+              <span className="text-[10px] opacity-60">[{s.shape.join('×') || '·'}]</span>
+            </button>
+          )
+        })}
+        <div className="ml-auto">
+          <Toggle label="log y" value={logScale} onChange={setLogScale} width="auto" />
+        </div>
+      </div>
+      {/* The current state's picture spans the panel: a path or a fit needs the room. */}
+      {renderState && state && <div className="min-w-0">{renderState(state, { position: pos, step, run })}</div>}
+      {/* Side by side only when the panel itself is wide (a container query, not the window). */}
       <div className="@container">
         <div className="grid gap-4 @3xl:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
           <div className="flex min-w-0 flex-col gap-4">
-            {/* Series and timing share the hovered step. */}
-            {selected.map((name) => (
-              <SeriesChart
-                key={name}
-                name={name}
-                full={trace.series[name]}
-                drawn={drawn.series[name]}
-                x={drawnIndex}
-                xAxis={stepAxis}
-                position={pos}
-                step={step}
-                onCursor={onCursor}
-                logScale={logScale}
-                maxComponents={maxComponents}
-                hoverGroup={group}
-              />
-            ))}
-
-            <TimingPanel
-              trace={trace}
-              xAxis={stepAxis}
-              step={step}
-              onCursor={onCursor}
-              maxPoints={maxPoints}
-              logScale={logScale}
-              hoverGroup={group}
-            />
+            {selected.map((name) => {
+              const s = series.find((v) => v.name === name)
+              return s ? (
+                <SeriesChart
+                  key={name}
+                  series={s}
+                  stepRange={stepRange}
+                  step={step}
+                  onCursor={onCursor}
+                  logScale={logScale}
+                  maxPoints={maxPoints}
+                  maxComponents={maxComponents}
+                  group={group}
+                  colour={(k) => slot(t, k)}
+                  cursorColour={t.fg}
+                />
+              ) : null
+            })}
           </div>
-
-          {/* The current state. */}
+          {/* The record at the current step. */}
           <section className="flex min-w-0 flex-col gap-2 @3xl:sticky @3xl:top-4 @3xl:max-h-[calc(100svh-2rem)] @3xl:self-start">
             <div className="flex items-center gap-2 text-xs text-muted-foreground">
               <span>
-                State at step <span className="font-mono text-foreground">{step}</span>
+                Recorded at step <span className="font-mono text-foreground">{step}</span>
               </span>
               {previousState !== undefined && (
                 <span className="flex items-center gap-1">
                   <span className="inline-block size-2 rounded-sm bg-primary/15 ring-1 ring-primary/30" /> changed since
-                  step {trace.index[pos - 1]}
+                  step {previousState.step}
                 </span>
               )}
               <CopyButton text={() => toJson(state)} />
@@ -253,17 +293,21 @@ export function TracePanel<S>({
           </section>
         </div>
       </div>
-    </>
+    </div>
   )
 }
 
-registerView<Trace<unknown>>({
+registerKind('trace', isRun)
+registerView<Run>({
   key: 'trace/series',
   kind: 'trace',
   description:
-    'Play through the kept steps, plot any recorded series against the step, inspect the state at the step, and see the timing.',
-  title: (t) => `Trace of ${t.meta.algorithm}`,
-  render: (t) => <TracePanel trace={t} />,
+    'Play through the recorded steps of a run, plot any metric or tensor against the step, and inspect the record at the step.',
+  title: (r) => {
+    const head = r.events.find((e) => e.type === 'run')
+    return `Run of ${head?.type === 'run' ? head.name : 'an algorithm'}`
+  },
+  render: (r) => <TracePanel run={r} />,
 })
 
 function Num({ children }: { children: ReactNode }) {
@@ -273,10 +317,9 @@ function Num({ children }: { children: ReactNode }) {
 function CopyButton({ text }: { text: () => string }) {
   const [copied, setCopied] = useState(false)
   return (
-    <Button
-      variant="ghost"
-      size="xs"
-      className="ml-auto"
+    <button
+      type="button"
+      className="ml-auto inline-flex h-6 items-center gap-1 rounded-md px-2 text-xs hover:bg-muted"
       onClick={() => {
         void navigator.clipboard?.writeText(text()).then(() => {
           setCopied(true)
@@ -284,230 +327,104 @@ function CopyButton({ text }: { text: () => string }) {
         })
       }}
     >
-      {copied ? <Check /> : <Copy />} JSON
-    </Button>
+      {copied ? <Check className="size-3" /> : <Copy className="size-3" />} JSON
+    </button>
   )
-}
-
-const formatMs = (ms: number) =>
-  ms >= 1000 ? `${(ms / 1000).toFixed(2)} s` : `${formatValue(Number(ms.toPrecision(3)))} ms`
-const formatRate = (r: number) =>
-  r >= 1e6 ? `${(r / 1e6).toFixed(1)}M` : r >= 1e3 ? `${(r / 1e3).toFixed(1)}k` : r.toFixed(0)
-
-/** A y axis over `values` (whole ticks; whole decades on a log axis), fixed so new data moves it only by a tick. */
-function useValueAxis(label: string, extent: Range | undefined, log: boolean): AxisModel {
-  const range = extent ? niceRange(extent, log) : undefined
-  return useAxis({ label, log, range: range ? [range[0], range[1]] : undefined })
-}
-
-/** The finite extent of some arrays (positive values only for a log axis). */
-function finiteExtent(arrays: readonly ArrayLike<number>[], positive: boolean): Range | undefined {
-  let lo = Infinity
-  let hi = -Infinity
-  for (const a of arrays)
-    for (let i = 0; i < a.length; i++) {
-      const v = a[i]
-      if (!Number.isFinite(v) || (positive && v <= 0)) continue
-      if (v < lo) lo = v
-      if (v > hi) hi = v
-    }
-  return Number.isFinite(lo) ? [lo, hi] : undefined
 }
 
 /**
- * One recorded series against the step: one line per component, with the step cursor and the current values. The
- * lines are live layers on axes fixed to whole ticks over the data, so a new trace (a dragged start, a time-sliced run)
- * reaches the chart as a patch rather than a full redraw.
+ * One recorded series against the step: one line per component (subsampled for drawing with omai-engine's
+ * `subsample`), a draggable step cursor, and the exact current values under the chart.
  */
 function SeriesChart({
-  name,
-  full,
-  drawn,
-  x,
-  xAxis,
-  position,
+  series,
+  stepRange,
   step,
   onCursor,
   logScale,
+  maxPoints,
   maxComponents,
-  hoverGroup,
+  group,
+  colour,
+  cursorColour,
 }: {
-  name: string
-  full: Tensor
-  drawn: Tensor
-  x: number[]
-  xAxis: AxisModel
-  position: number
+  series: Series
+  stepRange: [number, number]
   step: number
   onCursor: (x: number) => void
   logScale: boolean
+  maxPoints: number
   maxComponents: number
-  hoverGroup: string
+  group: string
+  colour: (k: number) => string
+  cursorColour: string
 }) {
-  const components = useMemo(() => seriesComponents(drawn), [drawn])
+  const { name, steps, components } = series
   const width = components.length
-  const { lines, positive } = useMemo(() => {
+  const drawn = useMemo(() => {
+    const keep = steps.length > maxPoints ? subsample(steps, maxPoints).indices : null
+    const pick = (a: readonly number[]) => (keep ? keep.map((i) => a[i] ?? Number.NaN) : [...a])
     const shown = components.slice(0, maxComponents)
-    const positive = shown.every((c) => c.values.every((v) => v > 0))
-    // Non-finite values (a diverged run) break the axes; draw them as gaps and report them in the readout.
-    const lines = shown.map((c) => ({
-      name: `${name}${c.label}`,
-      y: Array.from(c.values, (v) => (Number.isFinite(v) ? v : NaN)),
+    const positive = shown.every((c) => c.every((v) => v > 0))
+    // Non-finite values (a diverged run) break the axes; draw them as gaps.
+    const curves = shown.map((c, k) => ({
+      name: width > 1 ? `${name}[${k}]` : name,
+      x: pick(steps),
+      y: pick(c).map((v) => (Number.isFinite(v) ? v : Number.NaN)),
     }))
-    return { lines, positive }
-  }, [components, maxComponents, name])
-  const useLog = logScale && positive
-  const extent = useMemo(
-    () =>
-      finiteExtent(
-        lines.map((l) => l.y),
-        useLog,
-      ),
-    [lines, useLog],
+    return { curves, positive }
+  }, [steps, components, maxPoints, maxComponents, name, width])
+  const useLog = logScale && drawn.positive
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian([lines(drawn.curves.map((c, k) => ({ ...c, colour: colour(k), width: 1.5 })))], {
+        figure: fig,
+        x: { label: 'step', limits: stepRange },
+        y: { label: name, scale: useLog ? 'log' : 'linear' },
+        legend: width > 1,
+      }),
+    [drawn, colour, stepRange, name, useLog, width],
   )
-  const yAxis = useValueAxis(name, extent, useLog)
-  // The current values come from the full series, so they are exact at any step.
-  const fullValues = useMemo(() => toFlat(full), [full])
-  const current = useMemo(
-    () => fullValues.slice(position * width, position * width + Math.min(width, 12)).map(formatValue),
-    [fullValues, position, width],
-  )
+  // The current values come from the full series, so they are exact at any step: the last record at or before it.
+  const at = useMemo(() => {
+    let i = -1
+    for (let j = 0; j < steps.length && (steps[j] ?? 0) <= step; j++) i = j
+    return i
+  }, [steps, step])
+  const current = at < 0 ? [] : components.slice(0, 12).map((c) => formatValue(c[at] ?? Number.NaN))
   return (
     <div className="flex flex-col gap-1">
-      <Plot x={xAxis} y={yAxis} hoverGroup={hoverGroup} scale={0.5} ariaLabel={`${name} against step`}>
-        {lines.map((l, k) => (
-          <Curve key={k} id={`line${k}`} name={l.name} x={x} y={l.y} slot={k} live />
-        ))}
-        <Handle kind="x" at={step} label={name} onDrag={onCursor} />
-      </Plot>
+      <ResponsiveChart
+        group={group}
+        aspect={720 / 140}
+        narrowAspect={2.2}
+        build={build}
+        overlay={
+          <DraggableLine
+            axis="x"
+            value={step}
+            onChange={onCursor}
+            min={stepRange[0]}
+            max={stepRange[1]}
+            label={name}
+            colour={cursorColour}
+          />
+        }
+      />
       <div className="flex flex-wrap gap-x-3 font-mono text-xs text-muted-foreground tabular-nums">
         <span>
-          {name} at {step}:
+          {name} at {at < 0 ? step : steps[at]}:
         </span>
         <span className="text-foreground">
-          {width === 1 ? current[0] : `[${current.join(', ')}${width > 12 ? ', …' : ''}]`}
+          {at < 0 ? '—' : width === 1 ? current[0] : `[${current.join(', ')}${width > 12 ? ', …' : ''}]`}
         </span>
         {width > maxComponents && (
           <span>
             (drawing {maxComponents} of {width} components)
           </span>
         )}
-        {logScale && !positive && <span>(linear: values not all positive)</span>}
+        {logScale && !drawn.positive && <span>(linear: values not all positive)</span>}
       </div>
     </div>
-  )
-}
-
-/** Per-step time (bucketed means for long runs) and the per-phase totals. */
-function TimingPanel<S>({
-  trace,
-  xAxis,
-  step,
-  onCursor,
-  maxPoints,
-  logScale,
-  hoverGroup,
-}: {
-  trace: Trace<S>
-  xAxis: AxisModel
-  step: number
-  onCursor: (x: number) => void
-  maxPoints: number
-  logScale: boolean
-  hoverGroup: string
-}) {
-  const { stepMs, totalMs, phases } = trace.timing
-  const line = useMemo(() => {
-    const n = stepMs.length
-    const buckets = Math.min(n, maxPoints)
-    const x: number[] = []
-    const y: number[] = []
-    for (let b = 0; b < buckets; b++) {
-      const from = Math.floor((b * n) / buckets)
-      const to = Math.floor(((b + 1) * n) / buckets)
-      let s = 0
-      for (let i = from; i < to; i++) s += stepMs[i]
-      // Step i takes state i to i + 1, so it is drawn at step i + 1.
-      x.push((from + to) / 2 + 0.5)
-      y.push(s / (to - from))
-    }
-    return { name: n > maxPoints ? 'ms per step (bucket mean)' : 'ms per step', x, y }
-  }, [stepMs, maxPoints])
-  const positive = line.y.every((v) => v > 0)
-  const useLog = logScale && positive
-  const extent = useMemo(() => finiteExtent([line.y], useLog), [line, useLog])
-  const yAxis = useValueAxis('ms', extent && (useLog ? extent : [Math.min(0, extent[0]), extent[1]]), useLog)
-  const inStep = Object.entries(phases).filter(([k]) => k !== 'init' && k !== 'record')
-  return (
-    <section className="flex flex-col gap-2">
-      <div className="text-xs text-muted-foreground">Timing</div>
-      {stepMs.length > 0 ? (
-        <Plot x={xAxis} y={yAxis} hoverGroup={hoverGroup} scale={0.45} ariaLabel="Time per step">
-          <Curve id="ms" name={line.name} x={line.x} y={line.y} slot={0} live />
-          <Handle kind="x" at={step} label="timing" onDrag={onCursor} />
-        </Plot>
-      ) : (
-        <p className="text-xs text-muted-foreground">No steps were run.</p>
-      )}
-      <Table className="text-xs">
-        <TableHeader>
-          <TableRow>
-            <TableHead>phase</TableHead>
-            <TableHead className="text-right">total</TableHead>
-            <TableHead className="text-right">per step</TableHead>
-            <TableHead className="text-right">share of step time</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody className="font-mono tabular-nums">
-          <PhaseRow name="step (all)" ms={totalMs} steps={stepMs.length} share={totalMs > 0 ? 1 : undefined} strong />
-          {inStep.map(([name, ms]) => (
-            <PhaseRow
-              key={name}
-              name={name}
-              ms={ms}
-              steps={stepMs.length}
-              share={totalMs > 0 ? ms / totalMs : undefined}
-              indent
-            />
-          ))}
-          {'init' in phases && <PhaseRow name="init" ms={phases.init} />}
-          {'record' in phases && <PhaseRow name="record" ms={phases.record} steps={trace.index.length} />}
-        </TableBody>
-      </Table>
-    </section>
-  )
-}
-
-function PhaseRow({
-  name,
-  ms,
-  steps,
-  share,
-  strong,
-  indent,
-}: {
-  name: string
-  ms: number
-  steps?: number
-  share?: number
-  strong?: boolean
-  indent?: boolean
-}) {
-  return (
-    <TableRow>
-      <TableCell className={cn(strong && 'font-medium', indent && 'pl-6')}>{name}</TableCell>
-      <TableCell className="text-right">{formatMs(ms)}</TableCell>
-      <TableCell className="text-right">{steps ? formatMs(ms / steps) : ''}</TableCell>
-      <TableCell className="text-right">
-        {share !== undefined && (
-          <span className="inline-flex items-center justify-end gap-2">
-            <span className="h-1.5 w-16 overflow-hidden rounded-full bg-muted">
-              <span className="block h-full bg-primary/60" style={{ width: `${Math.min(100, share * 100)}%` }} />
-            </span>
-            {(share * 100).toFixed(0)}%
-          </span>
-        )}
-      </TableCell>
-    </TableRow>
   )
 }

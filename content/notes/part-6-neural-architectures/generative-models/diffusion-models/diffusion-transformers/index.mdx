@@ -2,27 +2,147 @@
 title: 'Diffusion transformers'
 kind: technique
 summary: 'A diffusion transformer replaces the U-Net denoiser with a transformer over patches of the latent image, and conditions each block on timestep and class by adaptive layer normalisation (adaLN-Zero). Its sample quality improves steadily with compute.'
-tags: [generative-models, diffusion-models, transformer]
-aliases: ['DiT', 'adaLN-Zero', 'MMDiT']
+tags: [deep-learning, generative-models, diffusion-models, transformer, worked-example]
+aliases: ['DiT', 'adaLN-Zero', 'MMDiT', 'adaptive layer normalisation', 'multimodal diffusion transformer']
 requires: [latent-diffusion, multi-head-attention, vision-transformer]
-related: [fully-convolutional-network-and-u-net, flow-matching]
-references: []
-status: stub
-updated: 2026-10-17
+related: [fully-convolutional-network-and-u-net, flow-matching, layer-normalisation, diffusion-conditioning-and-control, video-diffusion-models, neural-scaling-laws, convolution-versus-attention-in-vision]
+references: [peebles2023dit, dosovitskiy2021, perez2018film, esser2024sd3, rombach2022, vaswani2017]
+status: draft
+updated: 2026-12-05
 ---
 
+import { DitBlockDiagram } from './DitBlockDiagram'
+import { PatchCost } from './PatchCost'
+
 <Definition>
-To be written.
+A **diffusion transformer** (DiT) is a diffusion denoiser built as a <NoteLink to="vision-transformer">vision
+transformer</NoteLink> over a latent image <Cite id="peebles2023dit" />. The noisy latent
+$\zvec_t \in \reals^{h \times w \times c}$ is cut into non-overlapping $p \times p$ patches, giving $N = (h/p)(w/p)$
+tokens of $p^2 c$ values each. A linear map embeds each token in $\reals^d$ and a fixed
+<NoteLink to="positional-encoding">positional embedding</NoteLink> is added. A stack of
+<NoteLink to="transformer">transformer blocks</NoteLink> processes the tokens, and a final linear layer maps each token
+back to a $p \times p \times c$ patch of the prediction (noise, and optionally variance). The timestep and the class
+enter every block through **adaLN-Zero**: a small network maps their summed embedding to the scale and shift of each
+layer normalisation and to a scale on each residual branch, initialised so that every block starts as the identity.
 </Definition>
 
 ## Problem
 
+The first <NoteLink to="diffusion-models">diffusion models</NoteLink> used a convolutional
+<NoteLink to="fully-convolutional-network-and-u-net">U-Net</NoteLink>, with attention layers at low resolutions. The
+U-Net's design has many hand-set parts: resolutions, channel multipliers, where attention goes, how conditioning enters.
+Its cost does not grow along one simple axis, and improvements to it did not transfer from the transformers that were
+scaling in language and vision. <NoteLink to="latent-diffusion">Latent diffusion</NoteLink> made the input small enough
+that a plain transformer over patches is affordable: a $256 \times 256$ image becomes a $32 \times 32 \times 4$ latent.
+The question Peebles and Xie asked was whether the U-Net's <NoteLink to="inductive-bias">inductive bias</NoteLink> is
+needed at all, and how a transformer denoiser's quality scales with its compute <Cite id="peebles2023dit" />.
+
 ## Mechanism
+
+**Patchify.** The latent is cut into $p \times p$ patches, as a vision transformer cuts an image
+<Cite id="dosovitskiy2021" />. With $p = 2$ a $32 \times 32$ latent gives 256 tokens; halving $p$ quadruples $N$. Fixed
+two-dimensional sine-cosine positional embeddings tell each token where its patch sits.
+
+**The block.** Each block is a pre-normalisation transformer block: <NoteLink to="multi-head-attention">multi-head
+self-attention</NoteLink> over all $N$ tokens, then a pointwise feed-forward network, each wrapped in a residual
+connection. The token matrix $\Hmat \in \reals^{N \times d}$ is updated as
+
+$$
+\begin{aligned}
+\Hmat &\leftarrow \Hmat + \alphavec_1 \odot \mathrm{Attn}\paren{(\ones + \gammavec_1) \odot \mathrm{LN}(\Hmat) + \betavec_1}, \\
+\Hmat &\leftarrow \Hmat + \alphavec_2 \odot \mathrm{MLP}\paren{(\ones + \gammavec_2) \odot \mathrm{LN}(\Hmat) + \betavec_2},
+\end{aligned}
+$$
+
+where $\mathrm{LN}$ is <NoteLink to="layer-normalisation">layer normalisation</NoteLink> without its own scale and
+shift, and each vector in $\reals^d$ multiplies or shifts every token alike.
+
+**adaLN-Zero.** The six vectors come from the condition. The timestep $t$ and the class $y$ are embedded and summed into
+$\cvec \in \reals^d$, and a per-block regressor maps $\cvec$ to
+$(\gammavec_1, \betavec_1, \alphavec_1, \gammavec_2, \betavec_2, \alphavec_2) \in \reals^{6d}$. Adapting a
+normalisation's scale and shift to a condition is feature-wise linear modulation <Cite id="perez2018film" />. The "Zero"
+is the initialisation: the regressor's last layer starts at zero, so every $\alphavec$ is zero, both residual branches
+contribute nothing, and every block is the identity map at the start of training. Each block then grows from the
+identity, which stabilises training of deep stacks <Cite id="peebles2023dit" />.
+
+<DitBlockDiagram />
+
+Peebles and Xie compared four ways to bring in the condition: as two extra tokens in the sequence, by cross-attention to
+the two embeddings, by adaLN, and by adaLN-Zero. Cross-attention added about 15% to the compute; adaLN-Zero added almost
+none and gave the best samples <Cite id="peebles2023dit" />.
+
+**The output.** After the last block, a final adaptive layer normalisation and a linear layer map each token to its
+$p \times p \times c$ patch of predicted noise (and, in the original DiT, of predicted variance), and the patches are
+reassembled into the latent's shape.
+
+**Scaling.** Peebles and Xie trained twelve models, from DiT-S ($d = 384$, 12 blocks) to DiT-XL ($d = 1152$, 28 blocks),
+each with $p = 8, 4, 2$. Sample quality improved steadily with the forward-pass compute, whether the compute came from a
+wider and deeper model or from smaller patches; models of similar compute reached similar quality
+<Cite id="peebles2023dit" />. DiT-XL/2, at 118.6 billion multiply-adds per forward pass, reached a <Gloss name="fid" />
+of 2.27 on class-conditional <Gloss name="imagenet" /> at $256 \times 256$ with
+<NoteLink to="diffusion-guidance">classifier-free guidance</NoteLink> <Cite id="peebles2023dit" />.
+
+**Text-to-image: the multimodal DiT.** A text prompt is a sequence, so a class embedding does not suffice. Esser et
+al.'s multimodal diffusion transformer (MMDiT) concatenates the text tokens and the image tokens and runs joint
+self-attention over both, with separate weights for each modality in every block. The
+text representation is thus updated by the image as well as read
+by it. Pooled text and timestep embeddings still drive adaLN modulation <Cite id="esser2024sd3" />. Most large image and
+video generators since 2024 use a diffusion transformer of this kind, usually trained with
+<NoteLink to="flow-matching">flow matching</NoteLink>.
 
 ## Worked example
 
+**Tokens.** A $256 \times 256$ RGB image becomes a $32 \times 32 \times 4$ latent. With $p = 2$ there are
+$(32/2)^2 = 256$ tokens of $2 \times 2 \times 4 = 16$ values each, embedded to $d = 1152$ in DiT-XL.
+
+**Modulation of one token.** Take $d = 4$ and a token $\hvec = (1, -1, 2, 0)$. Layer normalisation subtracts the mean
+0.5 and divides by the standard deviation $\sqrt{1.25} = 1.118$, giving $(0.447, -1.342, 1.342, -0.447)$. With
+$\gammavec_1 = 0.2\,\ones$ and $\betavec_1 = 0.1\,\ones$ from the regressor, the modulated input to attention is
+$1.2 \times (0.447, -1.342, 1.342, -0.447) + 0.1 = (0.637, -1.510, 1.710, -0.437)$. At initialisation
+$\alphavec_1 = \zeros$, so whatever attention returns, the token leaves the branch unchanged as $(1, -1, 2, 0)$. Later
+in training, with $\alphavec_1 = 0.5\,\ones$ and an attention output $(0.2, 0, -0.4, 0.6)$, the token becomes
+$(1.1, -1, 1.8, 0.3)$.
+
+**Compute and parameters of DiT-XL/2.** Each block costs $12Nd^2$ multiply-adds in its four attention projections
+($4Nd^2$) and its feed-forward layer of ratio 4 ($8Nd^2$), and $2N^2d$ in the attention scores and the weighted sum of
+values. With $N = 256$ and $d = 1152$ that is $4.08 \times 10^9 + 0.15 \times 10^9 = 4.23 \times 10^9$ per block, and
+$118.4 \times 10^9$ over 28 blocks, against the 118.6 billion reported, which includes the embeddings and the adaLN
+regressors. The blocks hold $12d^2 \times 28 = 446$ million parameters and the adaLN regressors $6d^2 \times 28 = 223$
+million: one third of the reported 675 million is spent on turning the condition into modulation vectors.
+
+<PatchCost />
+
 ## Cost
+
+- **Quadratic attention.** The attention costs $2N^2d$ per block. At 256 tokens it is under 4% of DiT-XL's compute, but
+  its share is $2N/(12d + 2N)$, which reaches 37% at 4096 tokens, the count for a $1024 \times 1024$ image with $f = 8$
+  and $p = 2$. Video latents have tens of thousands of tokens, which is why <NoteLink to="video-diffusion-models">video
+  diffusion</NoteLink> models compress harder or factorise attention.
+- **Patch size.** Halving $p$ quadruples the tokens and multiplies the compute by about four, with no new parameters. It
+  is the cheapest way to buy quality per parameter and the most expensive per sample.
+- **Shared engineering.** A DiT is a transformer, so the kernels, <NoteLink to="flash-attention">fused
+  attention</NoteLink> and parallelism strategies built for <Gloss name="language-model">language models</Gloss> apply
+  directly.
 
 ## Trade-offs
 
+- **Inductive bias against scale.** A U-Net builds in locality and a multi-resolution hierarchy, which helps with little
+  data or compute. A transformer learns them, which costs more at small scale and stops limiting the model at large
+  scale <Cite id="peebles2023dit" />.
+- **adaLN against cross-attention.** adaLN conditions with one vector per block and costs almost nothing; it cannot
+  express a sequence such as a prompt. Text-conditioned models pair adaLN for the timestep with cross-attention or joint
+  attention for the text.
+- **Resolution flexibility.** Fixed positional embeddings tie a model to a training resolution and aspect ratio; models
+  that generate many sizes use embeddings that interpolate or <NoteLink to="rotary-position-embedding">rotary
+  embeddings</NoteLink> in two or three dimensions.
+
 ## Pitfalls
+
+- **Skipping the zero initialisation.** With random modulation at the start, residual branches add noise to every block
+  and deep DiTs train poorly; Peebles and Xie's adaLN without zero initialisation was markedly worse than adaLN-Zero
+  <Cite id="peebles2023dit" />.
+- **Comparing models by parameter count.** Two DiTs with the same weights and different patch sizes differ fourfold in
+  compute and in quality. Compare at equal compute, measured as multiply-adds per forward pass times the number of
+  sampling steps.
+- **Mixing up "flops".** The DiT paper's "Gflops" count multiply-adds; tools that count
+  <Gloss name="flop">floating-point operations</Gloss> report about twice as many for the same model.

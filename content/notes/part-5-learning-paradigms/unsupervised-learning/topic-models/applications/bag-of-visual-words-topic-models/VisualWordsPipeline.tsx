@@ -1,5 +1,7 @@
-import { Diagram, Figure, MathText } from 'aifn-render'
-import type { DiagramSpec } from 'aifn-render'
+import { FigureFrame } from 'omai-render/react'
+import { Diagram } from '@/components/diagram/Diagram'
+import { MathText } from '@/components/content/MathText'
+import type { DiagramSpec } from '@/components/diagram/types'
 
 const box = (id: string, x: number, y: number, label: string, tone: number | 'neutral') => ({
   id,
@@ -34,13 +36,16 @@ const spec: DiagramSpec = {
 
 export function VisualWordsPipeline() {
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
+      exportFormats={[]}
       title="From an image to a document"
       caption={
         <MathText text="Local patches are described by vectors such as SIFT descriptors. A codebook of $V$ centres, learned by $k$-means on descriptors from many images, quantises each descriptor to its nearest centre, a visual word. The image becomes a vector of word counts, which any topic model of text accepts." />
       }
     >
       <Diagram spec={spec} ariaLabel="Pipeline from image patches to visual words to a topic model" />
-    </Figure>
+    </FigureFrame>
   )
 }

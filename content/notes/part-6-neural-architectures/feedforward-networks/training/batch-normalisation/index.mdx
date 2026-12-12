@@ -5,11 +5,13 @@ summary: 'Batch normalisation standardises each feature of a layer over the mini
 tags: [deep-learning, training, normalisation, worked-example]
 aliases: [BatchNorm, BN, batch norm, internal covariate shift]
 requires: [multilayer-perceptron, backpropagation, variance-and-covariance]
-related: [layer-normalisation, vanishing-and-exploding-gradients, decoupled-weight-decay]
-references: [ioffe2015, santurkar2018, goyal2017, goodfellow2016]
+related: [layer-normalisation, normalisation-in-convolutional-networks, vanishing-and-exploding-gradients, decoupled-weight-decay]
+references: [ioffe2015, santurkar2018, goyal2017, ioffe2017renorm, wu2018groupnorm, wu2021rethinkingbatch, goodfellow2016]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-05
 ---
+
+import { BatchStatistics } from './BatchStatistics'
 
 <Definition>
 For a mini-batch of $m$ examples, **batch normalisation** takes each feature $x$ of a layer's pre-activations, with
@@ -53,7 +55,7 @@ $\beta = \mu_B$ recovers the unnormalised input, so the layer can represent the 
 ### Inference
 
 At inference there may be a single example, and the prediction for one example must not depend on the others. During
-training each normalisation layer keeps exponential moving averages
+training each normalisation layer keeps <Gloss name="ema">exponential moving averages</Gloss>
 
 $$
 \mu \leftarrow (1 - \rho)\,\mu + \rho\,\mu_B, \qquad \sigma^2 \leftarrow (1 - \rho)\,\sigma^2 + \rho\,\sigma_B^2,
@@ -107,6 +109,41 @@ and their dot product with $\hat\xvec$ is zero. Raising $x_1$ raises $y_1$, as e
 also changes $y_1$, through the batch mean and variance. In batch normalisation the output for one example depends on
 the rest of its batch.
 
+## Batch statistics against running statistics
+
+Training normalises each feature by the statistics of the current minibatch; evaluation normalises by the running
+averages. The two agree only when the minibatch is large enough for its statistics to be close to the population's. The
+batch mean of $m$ examples drawn independently from a feature with standard deviation $\sigma$ has standard deviation
+$\sigma/\sqrt m$, so the noise in $\mu_B$ halves each time the batch size quadruples. The batch variance $\sigma_B^2$
+has relative <NoteLink to="standard-error">standard error</NoteLink> of about $\sqrt{2/m}$ for a Gaussian feature, and a
+batch of one has $\sigma_B^2 = 0$ exactly.
+
+The figure trains a network with two hidden layers of 32 units, each followed by batch normalisation and
+<Gloss name="relu" />, on two spirals, using the engine's `BatchNorm1d`, whose running statistics `fit` updates as
+buffers. After training it splits 1024 test points into random batches of each size and records two things: the batch
+mean of the first unit before its normalisation, and the test accuracy when every test batch is normalised by its own
+statistics.
+
+<BatchStatistics />
+
+With the defaults, a training batch size of 16 and 1000 steps:
+
+| Evaluation batch size     | 1      | 4      | 16     | 64     | 256    |
+| ------------------------- | ------ | ------ | ------ | ------ | ------ |
+| sd of the batch mean      | 0.221  | 0.126  | 0.063  | 0.028  | 0.016  |
+| $\sigma/\sqrt m$           | 0.233  | 0.117  | 0.058  | 0.029  | 0.015  |
+| accuracy, training mode   | 0.500  | 0.525  | 0.744  | 0.891  | 0.929  |
+
+The unit has test-set mean $-0.212$ and standard deviation $\sigma = 0.233$; the running mean after training is
+$-0.204$. In evaluation mode the network scores $0.917$. In training mode it scores $0.744$ on batches of 16, the size
+it was trained on, because every test batch shifts each unit by a random offset of about $0.06$, a quarter of the unit's
+spread. Batches of one give exactly $0.5$: the single example is normalised to $\hat x = 0$ in every unit, so every
+input produces the same output. The running statistics remove this noise, which is why inference uses them.
+
+Changing the training batch size shows the same noise acting during training. With $m = 2$ the network reaches only
+$0.55$ test accuracy in evaluation mode, because each step normalises by statistics of two points. With $m = 64$ it
+reaches $0.98$.
+
 ## Scale invariance
 
 Let the layer be $\mathrm{BN}(\Wmat\hvec)$. Multiplying the weights by $a > 0$ multiplies every $x_i$, $\mu_B$ and
@@ -147,13 +184,25 @@ into the weights of the preceding layer for free.
 
 - **Small batches.** With $m$ examples, $\mu_B$ and $\sigma_B^2$ are noisy estimates, and with only a few examples per
   device the noise hurts accuracy. <NoteLink to="layer-normalisation">Layer normalisation</NoteLink> normalises over
-  features within one example instead and has no batch dependence.
+  features within one example instead and has no batch dependence. Group normalisation, which normalises groups of
+  channels within one example, comes within half a point of batch normalisation's <Gloss name="imagenet" /> accuracy at
+  32 images per device and keeps that accuracy at 2 images per device, where batch normalisation loses about 10 points
+  <Cite id="wu2018groupnorm" />; <NoteLink to="normalisation-in-convolutional-networks">normalisation in convolutional
+  networks</NoteLink> compares batch, layer, instance and group normalisation by the axes of the activation tensor they
+  average over. Batch renormalisation keeps batch normalisation but corrects each batch's statistics towards the running
+  ones, which improves training on small or non-independent batches <Cite id="ioffe2017renorm" />.
 - **Train and test behave differently.** Training uses batch statistics; inference uses running averages. A model left
   in training mode at test time, or evaluated on data whose statistics differ from the running averages, gives wrong
-  outputs.
+  outputs. The running averages also lag the weights: they average statistics computed under weights from up to about
+  $1/\rho$ steps earlier. Recomputing the population statistics with the final weights, on a pass over training data,
+  removes that lag <Cite id="wu2021rethinkingbatch" />.
+- **Fine-tuning and distributed training.** Fine-tuning a pretrained network on small batches usually freezes its
+  normalisation layers in evaluation mode, so the pretrained statistics are kept. Training on many devices either
+  normalises each device's share of the batch on its own, which makes the effective batch for the statistics the
+  per-device batch, or synchronises the statistics across devices at the cost of one extra communication per layer.
 - **Examples are not independent.** The output for one example depends on the others in its batch. This matters for
-  sequence models, where padding and variable lengths corrupt the statistics, and for losses that compare examples
-  within a batch.
+  <NoteLink to="sequence-models">sequence models</NoteLink>, where padding and variable lengths corrupt the statistics,
+  and for losses that compare examples within a batch.
 - **<Gloss name="resnet">Residual networks</Gloss>.** Initialising $\gamma = 0$ in the last normalisation layer of each
   residual branch makes every block start as the identity, which helps
   <NoteLink to="minibatching-and-batch-size">large-batch training</NoteLink> <Cite id="goyal2017" />.

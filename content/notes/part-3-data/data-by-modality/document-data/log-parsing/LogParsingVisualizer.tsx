@@ -1,37 +1,33 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+
+type Mode = 'drain_template' | 'variable_extraction' | 'session_windowing'
+
+const MODES: { value: Mode; label: string }[] = [
+  {
+    value: 'drain_template',
+    label: 'Drain Parsing: Similarity Threshold vs Template Explosion (He 2017)',
+  },
+  {
+    value: 'variable_extraction',
+    label: 'Variable Fields: Parameter Distribution vs Anomaly Detection (Du 2017)',
+  },
+  {
+    value: 'session_windowing',
+    label: 'Sessionizing: Idle Gap Timeout tau vs Transaction Fragmentation',
+  },
+]
 
 export function LogParsingVisualizer() {
-  const state = useFigureState({
-    logMode: choice<'drain_template' | 'variable_extraction' | 'session_windowing'>(
-      [
-        {
-          value: 'drain_template',
-          label: 'Drain Parsing: Similarity Threshold vs Template Explosion (He 2017)',
-        },
-        {
-          value: 'variable_extraction',
-          label: 'Variable Fields: Parameter Distribution vs Anomaly Detection (Du 2017)',
-        },
-        {
-          value: 'session_windowing',
-          label: 'Sessionizing: Idle Gap Timeout tau vs Transaction Fragmentation',
-        },
-      ],
-      'drain_template',
-      { label: 'log parsing regime' },
-    ),
-    param1: slider(10, 95, 50, {
-      step: 5,
-      label: 'similarity threshold tau (%) / parameter value / idle timeout (min)',
-    }),
-    param2: slider(1, 10, 4, {
-      step: 1,
-      label: 'tree depth / noise rate / session concurrency',
-    }),
+  const { values, set } = useParams({
+    logMode: 'drain_template' as Mode,
+    param1: 50,
+    param2: 4,
   })
 
-  const { logMode, param1, param2 } = state
+  const { logMode, param1, param2 } = values
 
   const results = useMemo(() => {
     if (logMode === 'drain_template') {
@@ -139,53 +135,86 @@ export function LogParsingVisualizer() {
     }
   }, [logMode, param1, param2])
 
-  const axisX = useAxis({ label: results.axisXLabel, range: results.xRange })
-  const axisY = useAxis({ label: results.axisYLabel, range: results.yRange })
+  const t = useTokens()
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name:
+                logMode === 'drain_template'
+                  ? 'Mined Unique Template Count (Scaled x0.5)'
+                  : logMode === 'variable_extraction'
+                    ? 'Downstream Anomaly Outlier Score (%)'
+                    : 'Average Session Event Sequence Length',
+              x: results.x,
+              y: results.baseline,
+              colour: t.tab2,
+              width: 1.8,
+              dash: 'dashed',
+            },
+            {
+              name:
+                logMode === 'drain_template'
+                  ? 'Template Grouping Accuracy GA (%)'
+                  : logMode === 'variable_extraction'
+                    ? 'Normal Empirical Operational Density (%)'
+                    : 'Premature Transaction Fragmentation Rate (%)',
+              x: results.x,
+              y: results.y,
+              colour: t.tab0,
+              width: 2.5,
+            },
+          ]),
+          points([{ name: 'Observed Benchmarks', x: results.x, y: results.y, colour: t.tab0, size: 7 }]),
+        ],
+        {
+          figure: fig,
+          title: 'Log Stream Discretization and Quality Response',
+          x: { label: results.axisXLabel, limits: results.xRange },
+          y: { label: results.axisYLabel, limits: results.yRange },
+        },
+      ),
+    [results, logMode, t],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Log Parsing: Drain Tree Templates, Parameter Extraction, and Sessionizing"
-      state={state}
-      hoverReadout={false}
-      readouts={
+      controls={
         <>
-          <Readout label="Parsing Configuration" value={results.stat1} />
-          <Readout label="Primary Metric" value={results.stat2} />
-          <Readout label="Operational State" value={results.stat3} />
-          <Readout label="System Diagnostic" value={results.warning} />
+          <Select label="log parsing regime" value={logMode} options={MODES} onChange={(v) => set({ logMode: v })} />
+          <NumberField
+            label="similarity threshold tau (%) / parameter value / idle timeout (min)"
+            value={param1}
+            onChange={(v) => set({ param1: v })}
+            min={10}
+            max={95}
+            step={5}
+            integer
+          />
+          <NumberField
+            label="tree depth / noise rate / session concurrency"
+            value={param2}
+            onChange={(v) => set({ param2: v })}
+            min={1}
+            max={10}
+            step={1}
+            integer
+          />
         </>
       }
+      readouts={[
+        { label: 'Parsing Configuration', value: results.stat1 },
+        { label: 'Primary Metric', value: results.stat2 },
+        { label: 'Operational State', value: results.stat3 },
+        { label: 'System Diagnostic', value: results.warning },
+      ]}
     >
-      <Plot x={axisX} y={axisY} title="Log Stream Discretization and Quality Response">
-        <Curve
-          name={
-            logMode === 'drain_template'
-              ? 'Mined Unique Template Count (Scaled x0.5)'
-              : logMode === 'variable_extraction'
-                ? 'Downstream Anomaly Outlier Score (%)'
-                : 'Average Session Event Sequence Length'
-          }
-          x={results.x}
-          y={results.baseline}
-          slot={2}
-          dashed
-          width={1.8}
-        />
-        <Curve
-          name={
-            logMode === 'drain_template'
-              ? 'Template Grouping Accuracy GA (%)'
-              : logMode === 'variable_extraction'
-                ? 'Normal Empirical Operational Density (%)'
-                : 'Premature Transaction Fragmentation Rate (%)'
-          }
-          x={results.x}
-          y={results.y}
-          slot={0}
-          width={2.5}
-        />
-        <Points name="Observed Benchmarks" x={results.x} y={results.y} slot={0} size={7} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

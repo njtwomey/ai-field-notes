@@ -1,17 +1,8 @@
-import { useMemo } from 'react'
-import {
-  Curve,
-  Figure,
-  float,
-  formatNumber,
-  int,
-  Plot,
-  Points,
-  Readout,
-  setting,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Toggle, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
 import { halfSpectrum, whiteNoise, windowOf } from '../_shared/spectra'
 
 const N = 8192
@@ -22,32 +13,23 @@ const SEG = 128
  * independent noise. Coherence is 1/(1 + noise variance) at every frequency; the cross-spectrum's phase is −ωd.
  */
 export function CoherenceDemo() {
-  const state = useFigureState({
-    delay: int(5, { min: 0, max: 20, step: 1, label: 'delay d (samples)', format: (v) => String(v) }),
-    noise: float(0.5, { min: 0, max: 3, step: 0.1, label: 'noise standard deviation σ' }),
-    overlap: float(0.5, {
-      min: 0,
-      max: 0.75,
-      step: 0.25,
-      label: 'segment overlap',
-      format: (v) => `${Math.round(v * 100)}%`,
-    }),
-    single: setting(false, 'estimate from a single segment'),
-  })
+  const tk = useTokens()
+  const { values, set } = useParams({ delay: 5, noise: 0.5, overlap: 0.5, single: false as boolean })
+  const { delay, noise, overlap, single } = values
 
   const r = useMemo(() => {
     const x = whiteNoise(N + 32, 11)
     const e = whiteNoise(N + 32, 12)
-    const y = x.map((_, n) => (n >= state.delay ? x[n - state.delay] : 0) + state.noise * e[n])
+    const y = x.map((_, n) => (n >= delay ? x[n - delay] : 0) + noise * e[n])
     const w = windowOf('hann', SEG)
     const half = SEG / 2 + 1
     const sxx = new Array<number>(half).fill(0)
     const syy = new Array<number>(half).fill(0)
     const sxyRe = new Array<number>(half).fill(0)
     const sxyIm = new Array<number>(half).fill(0)
-    const step = Math.max(1, Math.round(SEG * (1 - state.overlap)))
+    const step = Math.max(1, Math.round(SEG * (1 - overlap)))
     // With "one segment", only the first segment is used: coherence is then identically 1.
-    const last = state.single ? 0 : N - SEG
+    const last = single ? 0 : N - SEG
     let count = 0
     for (let s = 32; s <= 32 + last; s += step) {
       const X = halfSpectrum(
@@ -72,53 +54,92 @@ export function CoherenceDemo() {
     const phase = omega.map((_, k) => Math.atan2(sxyIm[k], sxyRe[k]))
     const mean = coherence.slice(1, -1).reduce((s, v) => s + v, 0) / (half - 2)
     return { omega, coherence, phase, mean, count }
-  }, [state.delay, state.noise, state.overlap, state.single])
+  }, [delay, noise, overlap, single])
 
-  const theory = 1 / (1 + state.noise ** 2)
+  const theory = 1 / (1 + noise ** 2)
   const wrap = (p: number) => Math.atan2(Math.sin(p), Math.cos(p))
-  const coh = [
-    { name: 'estimated coherence', x: r.omega, y: r.coherence, slot: 0 },
-    { name: 'theory 1/(1 + σ²)', x: [0, 1], y: [theory, theory], slot: 1, dashed: true },
-  ] as const
-  const ph = [
-    { name: 'estimated phase of S_xy', x: r.omega, y: r.phase, slot: 0 },
-    {
-      name: 'theory −ωd (wrapped)',
-      x: r.omega,
-      y: r.omega.map((w) => wrap(-w * Math.PI * state.delay)),
-      slot: 1,
-      dashed: true,
-    },
-  ] as const
 
-  const xAxis = useAxis({ label: 'ω / π', range: [0, 1] })
-  const yAxis = useAxis({ label: 'coherence', range: [0, 1.05] })
-  const xAxis2 = useAxis({ label: 'ω / π', range: [0, 1] })
-  const yAxis2 = useAxis({ label: 'phase (rad)', range: [-3.3, 3.3] })
+  const buildCoherence = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'estimated coherence', x: r.omega, y: r.coherence, colour: tk.tab0 },
+            { name: 'theory 1/(1 + σ²)', x: [0, 1], y: [theory, theory], colour: tk.tab1, dash: 'dashed' },
+          ]),
+        ],
+        { figure: fig, x: { label: 'ω / π', limits: [0, 1] }, y: { label: 'coherence', limits: [0, 1.05] } },
+      ),
+    [r, theory, tk],
+  )
+  const buildPhase = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          points([{ name: 'estimated phase of S_xy', x: r.omega, y: r.phase, colour: tk.tab0 }]),
+          lines([
+            {
+              name: 'theory −ωd (wrapped)',
+              x: r.omega,
+              y: r.omega.map((w) => wrap(-w * Math.PI * delay)),
+              colour: tk.tab1,
+              dash: 'dashed',
+            },
+          ]),
+        ],
+        { figure: fig, x: { label: 'ω / π', limits: [0, 1] }, y: { label: 'phase (rad)', limits: [-3.3, 3.3] } },
+      ),
+    [r, delay, tk],
+  )
+
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Coherence and cross-phase"
-      state={state}
       caption="White noise x and y = x delayed by d samples plus independent noise of standard deviation σ. Welch-averaged cross-spectra give a coherence near 1/(1 + σ²) at every frequency, the fraction of y's power linearly explained by x, and a cross-spectrum phase that falls linearly with slope −d, the delay. Estimate from one segment and the coherence is exactly 1 everywhere, whatever the noise: coherence needs averaging."
-
-      readouts={
+      controls={
         <>
-          <Readout label="segments averaged" value={r.count} />
-          <Readout label="mean estimated coherence" value={formatNumber(r.mean)} />
-          <Readout label="theory" value={formatNumber(theory)} />
+          <NumberField
+            label="delay d (samples)"
+            value={delay}
+            onChange={(v) => set({ delay: v })}
+            min={0}
+            max={20}
+            step={1}
+            integer
+            format={(v) => String(v)}
+          />
+          <NumberField
+            label="noise standard deviation σ"
+            value={noise}
+            onChange={(v) => set({ noise: v })}
+            min={0}
+            max={3}
+            step={0.1}
+          />
+          <NumberField
+            label="segment overlap"
+            value={overlap}
+            onChange={(v) => set({ overlap: v })}
+            min={0}
+            max={0.75}
+            step={0.25}
+            format={(v) => `${Math.round(v * 100)}%`}
+          />
+          <Toggle label="estimate from a single segment" value={single} onChange={(v) => set({ single: v })} />
         </>
       }
+      readouts={[
+        { label: 'segments averaged', value: r.count },
+        { label: 'mean estimated coherence', value: formatNumber(r.mean) },
+        { label: 'theory', value: formatNumber(theory) },
+      ]}
     >
       <div className="space-y-4">
-        <Plot x={xAxis} y={yAxis} height={240}>
-          <Curve {...coh[0]} />
-          <Curve {...coh[1]} />
-        </Plot>
-        <Plot x={xAxis2} y={yAxis2} height={240}>
-          <Points {...ph[0]} />
-          <Curve {...ph[1]} />
-        </Plot>
+        <ResponsiveChart aspect={3} narrowAspect={1.6} build={buildCoherence} />
+        <ResponsiveChart aspect={3} narrowAspect={1.6} build={buildPhase} />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

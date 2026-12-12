@@ -1,6 +1,10 @@
-import { useMemo } from 'react'
-import { Curve, Figure, float, formatNumber, int, Plot, Readout, useAxis, useFigureState } from 'aifn-render'
-import { normal, stream, uniform } from 'aifn-compute/foundation/random'
+import { useCallback, useMemo } from 'react'
+import { categorical, Generator, keyFromPath } from 'omai-engine/random'
+import { item } from 'omai-engine/tensor'
+import { cartesian, type Curve, lines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
 
 const M = 1000
 const POSITIVE_SCORE = 2
@@ -15,8 +19,8 @@ const REFERENCE_Y = [1, 1]
 
 /** Scores of the catalogue's M negatives for one query, independent of popularity. */
 function drawScores(seed: number, spread: number): number[] {
-  const r = stream(seed)
-  return Array.from({ length: M }, () => spread * normal(r))
+  const r = new Generator(keyFromPath(0, seed))
+  return Array.from({ length: M }, () => spread * item(r.normal([])))
 }
 
 /**
@@ -27,8 +31,6 @@ function simulate(scores: number[], alpha: number, m: number, seed: number) {
   const weights = Array.from({ length: M }, (_, j) => (j + 1) ** -alpha)
   const total = weights.reduce((a, b) => a + b, 0)
   const q = weights.map((w) => w / total)
-  const cdf: number[] = []
-  q.reduce((acc, p, j) => (cdf[j] = acc + p), 0)
   const expS = scores.map((s) => Math.exp(s))
   const ePos = Math.exp(POSITIVE_SCORE)
 
@@ -39,28 +41,19 @@ function simulate(scores: number[], alpha: number, m: number, seed: number) {
   const fullLoss = -Math.log(ePos / zFull)
 
   const trials = Math.max(200, Math.min(4000, Math.round(80000 / m)))
-  const r = stream(seed)
-  const sample = new Int32Array(m)
+  // Every trial's m negatives at once, drawn from q.
+  const draws = categorical(keyFromPath(0, seed), q, [trials, m]).data
   const plainBins = Array<number>(10).fill(0)
   const fixedBins = Array<number>(10).fill(0)
   let plainLoss = 0
   let fixedLoss = 0
   for (let t = 0; t < trials; t++) {
+    const sample = draws.subarray(t * m, (t + 1) * m)
     let dPlain = ePos
     let dFixed = ePos
-    for (let k = 0; k < m; k++) {
-      // Inverse-CDF draw by binary search.
-      const u = uniform(r)
-      let lo = 0
-      let hi = M - 1
-      while (lo < hi) {
-        const mid = (lo + hi) >> 1
-        if (cdf[mid] < u) lo = mid + 1
-        else hi = mid
-      }
-      sample[k] = lo
-      dPlain += expS[lo]
-      dFixed += expS[lo] / (m * q[lo])
+    for (const j of sample) {
+      dPlain += expS[j]
+      dFixed += expS[j] / (m * q[j])
     }
     for (let k = 0; k < m; k++) {
       const j = sample[k]
@@ -83,48 +76,94 @@ function simulate(scores: number[], alpha: number, m: number, seed: number) {
 
 /** Sampled softmax on a Zipf catalogue: how the logQ correction removes the popularity bias of sampled negatives. */
 export function LogQCorrectionDemo() {
-  const state = useFigureState({
-    logM: int(4, { min: 0, max: 10, step: 1, label: 'sampled negatives m', format: (v) => String(2 ** v) }),
-    alpha: float(1, { min: 0, max: 1.5, step: 0.05, label: 'Zipf exponent α' }),
-    spread: float(1, { min: 0, max: 2, step: 0.1, label: 'score spread σ' }),
-    seed: int(1, { ge: 0, label: 'seed' }),
-  })
-  const m = 2 ** state.logM
-  const scores = useMemo(() => drawScores(state.seed, state.spread), [state.seed, state.spread])
-  const r = useMemo(() => simulate(scores, state.alpha, m, state.seed + 7), [scores, state.alpha, m, state.seed])
+  const t = useTokens()
+  const { values, set } = useParams({ logM: 4, alpha: 1, spread: 1, seed: 1 })
+  const m = 2 ** values.logM
+  const scores = useMemo(() => drawScores(values.seed, values.spread), [values.seed, values.spread])
+  const r = useMemo(() => simulate(scores, values.alpha, m, values.seed + 7), [scores, values.alpha, m, values.seed])
 
   const series = useMemo(
-    () =>
-      [
-        { name: 'full softmax', x: REFERENCE_X, y: REFERENCE_Y, muted: true, dashed: true },
-        { name: 'sampled, no correction', x: BIN_X, y: r.plain, slot: 0 },
-        { name: 'sampled, logQ-corrected', x: BIN_X, y: r.fixed, slot: 1 },
-      ] as const,
-    [r],
+    (): Curve[] => [
+      {
+        name: 'full softmax',
+        x: REFERENCE_X,
+        y: REFERENCE_Y,
+        colour: t.muted,
+        width: 1,
+        opacity: 0.7,
+        dash: 'dashed',
+      },
+      { name: 'sampled, no correction', x: BIN_X, y: r.plain, colour: t.tab0, width: 2 },
+      { name: 'sampled, logQ-corrected', x: BIN_X, y: r.fixed, colour: t.tab1, width: 2 },
+    ],
+    [r, t],
   )
-
-  const xAxis = useAxis({ label: 'log₁₀ popularity rank (1 = most popular)', range: X_RANGE })
-  const yAxis = useAxis({ label: 'push-down ÷ full softmax', range: Y_RANGE, log: true })
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian([lines(series)], {
+        figure: fig,
+        x: { label: 'log₁₀ popularity rank (1 = most popular)', limits: X_RANGE },
+        y: { label: 'push-down ÷ full softmax', limits: Y_RANGE, scale: 'log' },
+      }),
+    [series],
+  )
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="The logQ correction removes the popularity bias"
-      state={state}
       caption="A catalogue of 1000 negatives has Zipf popularity q_j ∝ rank^(−α) and scores that ignore popularity; the positive scores 2. Each line shows, per popularity bin, the expected push-down on the negatives' scores under sampled softmax with m negatives drawn from q, divided by the push-down of the full softmax. The dashed line at 1 is the full softmax. Without the correction the ratio grows in proportion to q_j, so the most popular items are pushed down far too hard. With the correction the ratio tends to 1 as m grows. At small m the corrected pushes still follow popularity, because a softmax over a few candidates gives almost all of its push to whichever negative was drawn."
-
-      readouts={
+      controls={
         <>
-          <Readout label="popularity share of the top 10 items" value={formatNumber(r.topShare)} />
-          <Readout label="full loss" value={formatNumber(r.fullLoss)} />
-          <Readout label="expected sampled loss, no correction" value={formatNumber(r.plainLoss)} />
-          <Readout label="expected sampled loss, corrected" value={formatNumber(r.fixedLoss)} />
+          <NumberField
+            label="sampled negatives m"
+            value={values.logM}
+            onChange={(v) => set({ logM: v })}
+            min={0}
+            max={10}
+            step={1}
+            integer
+            format={(v) => String(2 ** v)}
+            draftText={(v) => String(2 ** v)}
+            parse={(text) => {
+              const n = Number(text)
+              return text.trim() === '' || !Number.isFinite(n) || n <= 0 ? null : Math.round(Math.log2(n))
+            }}
+          />
+          <NumberField
+            label="Zipf exponent α"
+            value={values.alpha}
+            onChange={(v) => set({ alpha: v })}
+            min={0}
+            max={1.5}
+            step={0.05}
+          />
+          <NumberField
+            label="score spread σ"
+            value={values.spread}
+            onChange={(v) => set({ spread: v })}
+            min={0}
+            max={2}
+            step={0.1}
+          />
+          <NumberField
+            label="seed"
+            value={values.seed}
+            onChange={(v) => set({ seed: v })}
+            min={0}
+            integer
+            slider={false}
+          />
         </>
       }
+      readouts={[
+        { label: 'popularity share of the top 10 items', value: formatNumber(r.topShare) },
+        { label: 'full loss', value: formatNumber(r.fullLoss) },
+        { label: 'expected sampled loss, no correction', value: formatNumber(r.plainLoss) },
+        { label: 'expected sampled loss, corrected', value: formatNumber(r.fixedLoss) },
+      ]}
     >
-      <Plot x={xAxis} y={yAxis} height={320}>
-        <Curve {...series[0]} />
-        <Curve {...series[1]} />
-        <Curve {...series[2]} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={720 / 320} narrowAspect={1.2} build={build} />
+    </FigureFrame>
   )
 }

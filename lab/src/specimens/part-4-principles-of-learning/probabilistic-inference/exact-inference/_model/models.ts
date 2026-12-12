@@ -1,98 +1,116 @@
-/** Models written in aifn's description language for the pgm specimens, with the bindings they are shown with. */
-import { dishonestCasino } from 'aifn-methods/inference/sequence-models'
-import { dist, model, type Bindings, type Model } from 'aifn-compute/inference/model'
-import { ldaModel } from 'aifn-methods/inference/topic-models'
-import { toRows } from 'aifn-compute/foundation/tensor'
+/**
+ * Models written in omai-engine's model language (`defineModel` from omai-engine/probprog/model) for the pgm specimens,
+ * with the data they are shown with. A specimen binds an entry (`entry.model.bind(entry.data)`), draws the bound model
+ * in plate notation with `toStructure(bound)` and the expansion of its plates as a factor graph with
+ * `graphStructure(toFactorGraph(bound).graph)` (omai-engine/message-passing); the ids of the expansion are the sites'
+ * names with flat indices (`z[1]`, `y[2]`), which is what `focus` names.
+ */
+import { defineModel, ops, type DataInput, type ModelDefinition } from 'omai-engine/probprog/model'
+import { bernoulli, categorical, dirichlet, normal } from 'omai-engine/probprog/model/dists'
 
-/** The sprinkler network: conditional probability tables indexed by the parents' values. */
-export const sprinkler: Model = model('Sprinkler network', (m) => {
-  const cloudy = m.variable('cloudy', dist.Bernoulli(0.5), { label: 'C' })
-  const pS = m.constant('pS', [0.5, 0.1], { label: '\\pi_S' })
-  const pR = m.constant('pR', [0.2, 0.8], { label: '\\pi_R' })
-  const pW = m.constant(
-    'pW',
-    [
-      [0.01, 0.9],
-      [0.9, 0.99],
-    ],
-    { label: '\\pi_W' },
-  )
-  const s = m.variable('sprinkler', dist.Bernoulli(pS.at(cloudy)), { label: 'S' })
-  const r = m.variable('rain', dist.Bernoulli(pR.at(cloudy)), { label: 'R' })
-  const pw = m.deterministic('pw', 'index', [pW, s, r], { label: 'p_W' })
-  m.observed('wet', dist.Bernoulli(pw), { label: 'W' })
+/** The sprinkler network: each conditional probability table written as a choice on the parents' values. */
+export const sprinkler: ModelDefinition = defineModel('Sprinkler network', (m) => {
+  const cloudy = m.latent('cloudy', bernoulli({ probs: 0.5 }))
+  const s = m.latent('sprinkler', bernoulli({ probs: ops.where(cloudy, 0.1, 0.5) }))
+  const r = m.latent('rain', bernoulli({ probs: ops.where(cloudy, 0.8, 0.2) }))
+  const pw = ops.where(s, ops.where(r, 0.99, 0.9), ops.where(r, 0.9, 0.01))
+  m.observe('wet', bernoulli({ probs: pw }), m.data('wet', { support: 'binary' }))
 })
 
 /** A two-component Gaussian mixture with unknown means: a plate of components and a plate of points. */
-export const mixture: Model = model('Mixture of two Gaussians', (m) => {
-  const K = m.size('K')
-  const pi = m.constant('π', [0.5, 0.5], { label: '\\boldsymbol{\\pi}' })
-  const mu = m.plate('components', K, { label: 'K' }).variable('μ', dist.Normal(0, 10), { label: '\\mu_k' })
-  const points = m.plate('points', 'N', { label: 'N' })
-  const z = points.variable('z', dist.Categorical(pi), { label: 'z_n' })
-  points.observed('x', dist.Normal(mu.at(z), 1), { label: 'x_n' })
+export const mixture: ModelDefinition = defineModel('Mixture of two Gaussians', (m) => {
+  const K = m.range('components', { size: 2 })
+  const N = m.range('points')
+  const pi = m.data('pi', { eventRank: 1, support: 'probability' })
+  const mu = m.latent('mu', normal(0, 10), { dims: [K] })
+  const z = m.latent('z', categorical({ probs: pi }), { dims: [N] })
+  m.observe('x', normal(mu.at(z), 1), m.data('x', { dims: [N] }))
 })
 
-/** The casino HMM unrolled over four rolls (the language has no Markov plate, so the chain is written out). */
-export function casinoModel(n = 4): Model {
-  const h = dishonestCasino()
-  return model('Dishonest casino, unrolled', (m) => {
-    const A = m.constant('A', toRows(h.transition))
-    const B = m.constant('B', toRows(h.emission))
-    let prev = m.variable('y0', dist.Categorical([0.5, 0.5]), { label: 'y_0' })
-    m.observed('x0', dist.Categorical(B.at(prev)), { label: 'x_0' })
-    for (let t = 1; t < n; t++) {
-      const y = m.variable(`y${t}`, dist.Categorical(A.at(prev)), { label: `y_${t}` })
-      m.observed(`x${t}`, dist.Categorical(B.at(y)), { label: `x_${t}` })
-      prev = y
-    }
+/**
+ * The dishonest casino as a hidden Markov model: a recurrence (`scan`) over the rolls, whose state y is the die in use
+ * (1 the loaded one, kept with probability 0.9; the fair one is kept with 0.95) and whose emission is whether the roll
+ * is a six (probability 1/6 with the fair die, 1/2 with the loaded one).
+ */
+export const casino: ModelDefinition = defineModel('Dishonest casino', (m) => {
+  const T = m.range('rolls')
+  const six = m.data('six', { dims: [T], support: 'binary' })
+  m.scan('y', {
+    over: T,
+    init: bernoulli({ probs: 0.5 }),
+    step: ({ prev }) => bernoulli({ probs: ops.where(prev, 0.9, 0.05) }),
+    emit: ({ state, observe }) => observe('six', bernoulli({ probs: ops.where(state, 0.5, 1 / 6) }), six),
   })
-}
+})
+
+/**
+ * Latent Dirichlet allocation: a topic mixture θ per document, a word distribution φ per topic, a topic z and a word w
+ * per position of each document; the Dirichlet concentrations α and β are data.
+ */
+export const lda: ModelDefinition = defineModel('Latent Dirichlet allocation', (m) => {
+  const K = m.range('topics', { size: 2 })
+  const D = m.range('documents')
+  const N = m.range('words')
+  const alpha = m.data('alpha', { eventRank: 1, support: 'positive' })
+  const beta = m.data('beta', { eventRank: 1, support: 'positive' })
+  const theta = m.latent('theta', dirichlet(alpha), { dims: [D] })
+  const phi = m.latent('phi', dirichlet(beta), { dims: [K] })
+  const z = m.latent('z', categorical({ probs: theta }), { dims: [D, N] })
+  m.observe('w', categorical({ probs: phi.at(z) }), m.data('w', { dims: [D, N], support: 'index' }))
+})
 
 export type ModelEntry = {
   label: string
-  model: Model
-  /** Bindings small enough to draw the expanded factor graph. */
-  bindings: Bindings
-  /** Hand placements for the plate diagram, by node name (grid units). */
+  model: ModelDefinition
+  /** Data small enough to draw the expanded factor graph. */
+  data: DataInput
+  /** Hand placements for the plate diagram, by structure node id (grid units, y down). */
   positions?: Record<string, [number, number]>
-  /** The variable whose blanket is shown first. */
+  /** The variable of the expansion whose blanket is shown first. */
   focus: string
 }
 
 export const MODELS: Record<string, ModelEntry> = {
   lda: {
     label: 'Latent Dirichlet allocation',
-    model: ldaModel(),
-    bindings: {
-      sizes: { K: 2, V: 4 },
-      constants: { α: 0.5, β: 0.1 },
-      data: {
-        w: [
-          [0, 1, 1],
-          [2, 3],
-        ],
-      },
+    model: lda,
+    // Two documents of three words over a vocabulary of four.
+    data: {
+      alpha: [0.5, 0.5],
+      beta: [0.1, 0.1, 0.1, 0.1],
+      w: [
+        [0, 1, 1],
+        [2, 3, 3],
+      ],
     },
-    positions: { α: [0, 2.4], θ: [1.7, 2.4], z: [3.5, 2.4], w: [5.3, 2.4], φ: [5.3, -0.4], β: [7.1, -0.4] },
-    focus: 'z[0,1]',
+    positions: {
+      'data:alpha': [0, 2.4],
+      theta: [1.7, 2.4],
+      z: [3.5, 2.4],
+      w: [5.3, 2.4],
+      phi: [5.3, -0.4],
+      'data:beta': [7.1, -0.4],
+    },
+    // Document 0, word 1.
+    focus: 'z[1]',
   },
   sprinkler: {
     label: 'Sprinkler network',
     model: sprinkler,
-    bindings: { data: { wet: 1 } },
+    data: { wet: 1 },
     focus: 'sprinkler',
   },
   mixture: {
     label: 'Gaussian mixture',
     model: mixture,
-    bindings: { sizes: { K: 2 }, data: { x: [-1.2, 0.4, 2.5] } },
+    data: { pi: [0.5, 0.5], x: [-1.2, 0.4, 2.5] },
     focus: 'z[1]',
   },
   casino: {
-    label: 'Casino HMM (unrolled)',
-    model: casinoModel(),
-    bindings: { data: { x0: 5, x1: 5, x2: 0, x3: 5 } },
-    focus: 'y1',
+    label: 'Casino HMM',
+    model: casino,
+    // Six, six, not a six, six.
+    data: { six: [1, 1, 0, 1] },
+    focus: 'y[1]',
   },
 }

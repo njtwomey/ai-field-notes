@@ -5,10 +5,10 @@ summary: A VQ-VAE replaces the continuous latent of a VAE by the nearest vector 
 tags: [deep-learning, generative-models, representation-learning, vector-quantisation, discrete-latents, worked-example]
 aliases: [vector-quantised variational autoencoder, vector quantized VAE, VQ-VAE-2, codebook, commitment loss, straight-through estimator, neural discrete representation learning]
 requires: [variational-autoencoder]
-related: [k-means, quantisation, autoregressive-generative-models, latent-diffusion, gumbel-max-trick]
-references: [oord2017, razavi2019, bengio2013b, esser2021, lee2022rqvae]
+related: [k-means, quantisation, autoregressive-generative-models, latent-diffusion, gumbel-max-trick, residual-quantised-variational-autoencoder, autoregressive-image-generation-over-tokens, product-quantisation, posterior-collapse]
+references: [oord2017, razavi2019, bengio2013b, esser2021, lee2022rqvae, dhariwal2020jukebox, lancucki2020robust, yu2022vitvqgan, mentzer2024fsq, yu2024magvit2]
 status: draft
-updated: 2026-10-09
+updated: 2026-12-05
 ---
 
 import { VqVaeDiagram } from './VqVaeDiagram'
@@ -43,13 +43,15 @@ Many kinds of data are naturally described by discrete symbols: phonemes in spee
 images. A discrete latent also has a simple prior: a <NoteLink to="categorical-distribution">categorical
 distribution</NoteLink> over $K$ indices, which an <NoteLink to="autoregressive-generative-models">autoregressive
 model</NoteLink> can fit exactly by maximum likelihood. A Gaussian-latent
-<NoteLink to="variational-autoencoder">VAE</NoteLink> with an expressive decoder tends to suffer posterior collapse. The
-VQ-VAE avoids it because its <Gloss name="kl" /> term is a constant, as shown below, so there is no pressure towards an
-uninformative code <Cite id="oord2017" />.
+<NoteLink to="variational-autoencoder">VAE</NoteLink> with an expressive decoder tends to suffer
+<NoteLink to="posterior-collapse">posterior collapse</NoteLink>. The VQ-VAE avoids it because its <Gloss name="kl" />
+term is a constant, as shown below, so there is no pressure towards an uninformative code <Cite id="oord2017" />.
 
-In image models the encoder is convolutional and outputs a grid of vectors, e.g. $32 \times 32$ vectors of dimension
-$D$ for a $128 \times 128$ image. Each grid position is quantised separately, so an image becomes a $32 \times 32$ grid
-of integers in $\set{1, \dots, K}$.
+In image models the encoder is convolutional and outputs a grid of vectors, for example $32 \times 32$ vectors of
+dimension $D$ for a $128 \times 128$ image. Each grid position is quantised separately, so an image becomes a
+$32 \times 32$ grid of integers in $\set{1, \dots, K}$. With $K = 512$ each integer holds $\log_2 512 = 9$ bits, so
+the grid holds $1024 \times 9 = 9216$ bits against $128 \times 128 \times 3 \times 8 = 393{,}216$ bits for the
+8-bit colour image, a reduction by a factor of about 43 <Cite id="oord2017" />.
 
 <VqVaeDiagram />
 
@@ -66,61 +68,49 @@ $$
 
 It does not depend on any parameter and drops out of training. The ELBO reduces to the reconstruction term.
 
-
 ## The three loss terms
 
 **Reconstruction.** $-\log p_{\thetavec}(\xvec \mid \zvec_q)$ trains the decoder and, through the straight-through
-estimator, the encoder.
+estimator, the encoder. With a Gaussian decoder of fixed variance it is the squared error $\norm{\xvec - \hat\xvec}^2$
+up to a scale and a constant, which is what image VQ-VAEs use.
 
-**Straight-through <NoteLink to="gradient">gradient</NoteLink>.** The $\argmin$ is piecewise constant, so its derivative
-is zero almost everywhere. The VQ-VAE copies the gradient of the loss with respect to the decoder input $\zvec_q$
-directly to the encoder output $\zvec_e$, as if quantisation were the identity <Cite id="oord2017" />. In code, this is
-$\zvec_q \leftarrow \zvec_e + \mathrm{sg}[\zvec_q - \zvec_e]$: the forward value is $\zvec_q$, and the backward pass
-sees only $\zvec_e$. The approach is the straight-through estimator of Bengio et al. <Cite id="bengio2013b" />. It is
-biased but works because $\zvec_q$ and $\zvec_e$ are close, which the next two terms ensure.
-
-In PyTorch, `detach()` is the stop-gradient:
-
-```python
-# Forward: the code z_q. Backward: the identity onto z_e.
-z_q = z_e + (z_q - z_e).detach()
-```
+**Straight-through <NoteLink to="gradient">gradient</NoteLink>.** The $\argmin$ is piecewise constant, so its
+derivative is zero almost everywhere. The VQ-VAE copies the gradient of the loss with respect to the decoder input
+$\zvec_q$ directly to the encoder output $\zvec_e$, as if quantisation were the identity <Cite id="oord2017" />.
+Written with the stop-gradient, the decoder input is $\zvec_e + \mathrm{sg}[\zvec_q - \zvec_e]$. Its forward value
+is $\zvec_q$, and its derivative with respect to $\zvec_e$ is the identity matrix. The approach is the
+straight-through estimator of Bengio et al. <Cite id="bengio2013b" />. It is biased, and it works because $\zvec_q$
+and $\zvec_e$ are close, which the next two terms ensure.
 
 **Codebook loss.** $\norm{\mathrm{sg}[\zvec_e] - \evec_{k^\star}}^2$ moves the selected codebook vector towards the
 encoder outputs assigned to it. The reconstruction gradient never reaches the codebook, because the straight-through
-copy bypasses it, so this term is the only one that trains the codebook. It is a stochastic version of the
-<NoteLink to="k-means">k-means</NoteLink> centroid update. Replacing it by an exponential moving average of the
-assigned encoder outputs is a common alternative <Cite id="oord2017" />.
+copy bypasses it, so this term is the only one that trains the codebook. Summed over a batch, its gradient with
+respect to $\evec_k$ is $2 n_k (\evec_k - \bar\zvec_k)$, where $n_k$ is the number of encoder outputs assigned to
+code $k$ and $\bar\zvec_k$ is their mean. A gradient step therefore moves each code towards the mean of its
+outputs: a stochastic version of the <NoteLink to="k-means">k-means</NoteLink> centroid update.
 
-```python
-# The gradient reaches the codebook only.
-codebook_loss = F.mse_loss(z_q, z_e.detach())
-```
+The **exponential moving average** (<Gloss name="ema" />) update replaces the codebook loss by that k-means step
+taken directly <Cite id="oord2017" />. Each code keeps a running count $N_k$ and a running sum $\mvec_k \in \reals^D$
+of the encoder outputs assigned to it. After every batch, with a decay $\gamma \in (0, 1)$,
 
-The moving-average alternative drops the codebook loss and sets each code to a running mean after every batch. With
-`onehot` the $[N, K]$ indicator of which code each of the $N$ encoder outputs chose and `decay` around 0.99:
+$$
+N_k \leftarrow \gamma N_k + (1 - \gamma)\, n_k, \qquad
+\mvec_k \leftarrow \gamma \mvec_k + (1 - \gamma) \sum_{i \,:\, k_i^\star = k} \zvec_{e,i}, \qquad
+\evec_k = \frac{\mvec_k}{N_k}.
+$$
 
-```python
-# [K] running count of the outputs assigned to each code
-counts = decay * counts + (1 - decay) * onehot.sum(0)
-# [K, D] running sum of the outputs assigned to each code
-sums = decay * sums + (1 - decay) * onehot.T @ z_e.detach()
-# each code at the running mean of its outputs
-codebook.weight.data = sums / (counts + 1e-5).unsqueeze(1)
-```
+Van den Oord et al. found $\gamma = 0.99$ to work well <Cite id="oord2017" />. The code is a running mean of its
+recent encoder outputs, so it needs no learning rate of its own. Implementations add a small constant to each $N_k$
+before the division, so that a code with no recent outputs does not divide by zero.
 
-**Commitment loss.** $\beta\norm{\zvec_e - \mathrm{sg}[\evec_{k^\star}]}^2$ keeps the encoder outputs near their chosen
-codes. Without it, the encoder output could drift far from every codebook vector while the codebook chases it. Van den
-Oord et al. used $\beta = 0.25$ and found results robust to values from 0.1 to 2 <Cite id="oord2017" />.
+**Commitment loss.** $\beta\norm{\zvec_e - \mathrm{sg}[\evec_{k^\star}]}^2$ keeps the encoder outputs near their
+chosen codes. Without it, the encoder output can drift far from every codebook vector while the codebook chases it.
+Van den Oord et al. used $\beta = 0.25$ and found results robust to values from 0.1 to 2 <Cite id="oord2017" />.
 
-```python
-# The gradient reaches the encoder only.
-commitment_loss = beta * F.mse_loss(z_e, z_q.detach())
-```
-
-`F.mse_loss` averages over elements, where the paper's norms and log-likelihood sum over them. Averaging divides the
-reconstruction term by the number of image values and the codebook and commitment terms by the number of latent
-values. The division changes the balance between the terms, and so what a given $\beta$ means.
+The scale of $\beta$ depends on how the terms are reduced. The paper's norms and log-likelihood sum over elements.
+Many implementations average each term over its elements instead, which divides the reconstruction term by the number
+of image values and the codebook and commitment terms by the number of latent values. The division changes the
+balance between the terms, and so what a given $\beta$ means.
 
 In the figure below, one encoder output and three codes move under each term separately or together. The figure in the
 next section trains a whole VQ-VAE, where $\beta$ sets how far the encoder outputs stray from the codes.
@@ -130,7 +120,9 @@ next section trains a whole VQ-VAE, where $\beta$ sets how far the encoder outpu
 ## Worked example
 
 A codebook has $K = 3$ entries in $D = 2$: $\evec_1 = (0, 0)$, $\evec_2 = (1, 0)$ and $\evec_3 = (0, 1)$. The encoder
-outputs $\zvec_e = (0.8, 0.3)$. The squared distances are
+outputs $\zvec_e = (0.8, 0.3)$.
+
+**Lookup.** The squared distances are
 
 $$
 \begin{aligned}
@@ -140,12 +132,29 @@ $$
 \end{aligned}
 $$
 
-The nearest entry is $\evec_2$, so $\zvec_q = (1, 0)$ and the index 2 is stored. The codebook loss is $0.13$; its
-gradient moves $\evec_2$ towards $(0.8, 0.3)$. With $\beta = 0.25$ the commitment loss is $0.25 \times 0.13 = 0.0325$;
-its gradient moves $\zvec_e$ towards $(1, 0)$. The decoder receives $(1, 0)$, and whatever gradient reaches $(1, 0)$ is
-applied unchanged to $\zvec_e$.
+The nearest entry is $\evec_2$, so $\zvec_q = (1, 0)$ and the index 2 is stored.
 
-## A VQ-VAE in PyTorch
+**Codebook loss.** The codebook loss is $0.13$. Its gradient with respect to $\evec_2$ is
+$2(\evec_2 - \zvec_e) = 2\,(0.2, -0.3) = (0.4, -0.6)$. A gradient step of size $0.1$ moves $\evec_2$ to
+$(1, 0) - 0.1\,(0.4, -0.6) = (0.96, 0.06)$, towards $\zvec_e$. The codes $\evec_1$ and $\evec_3$ were not chosen, so
+their gradient is zero and they stay put.
+
+**Commitment loss.** With $\beta = 0.25$ the commitment loss is $0.25 \times 0.13 = 0.0325$. Its gradient with
+respect to $\zvec_e$ is $2\beta(\zvec_e - \evec_2) = 0.5\,(-0.2, 0.3) = (-0.1, 0.15)$, which pulls $\zvec_e$
+towards $(1, 0)$.
+
+**Straight-through.** Suppose the decoder's reconstruction gradient at its input is
+$\partial L / \partial \zvec_q = (0.5, -0.2)$. The straight-through estimator hands it unchanged to $\zvec_e$, so the
+encoder output receives $(0.5, -0.2) + (-0.1, 0.15) = (0.4, -0.05)$ in total, and backpropagation continues from there
+into the encoder's weights.
+
+**Moving average instead.** Take $\gamma = 0.9$ (smaller than the usual 0.99 so that the step is visible), a running
+count $N_2 = 1$ and a running sum $\mvec_2 = (1, 0)$, so that $\evec_2 = \mvec_2 / N_2 = (1, 0)$. The batch assigns
+one output to code 2: $n_2 = 1$ with sum $(0.8, 0.3)$. Then $N_2 = 0.9 + 0.1 = 1$,
+$\mvec_2 = 0.9\,(1, 0) + 0.1\,(0.8, 0.3) = (0.98, 0.03)$, and the new code is $\evec_2 = (0.98, 0.03)$. Codes 1 and
+3 have $n_k = 0$: their counts and sums both shrink by $0.9$, and their ratio, the code, does not change.
+
+## Architecture at image scale
 
 For images, the encoder is a stack of strided convolutions that shrinks each side by 4 or 8, followed by a few
 residual blocks and a $1 \times 1$ convolution to the code dimension $D$. The decoder mirrors it, with transposed
@@ -154,189 +163,105 @@ den Oord et al. used two stride-2 convolutions, giving a $32 \times 32$ grid of 
 <Cite id="oord2017" />. Audio models use one-dimensional convolutions over time in the same way. Recommender systems
 that turn items into code tuples use multilayer perceptrons on item embeddings.
 
-```python
-import torch
-import torch.nn as nn
-import torch.nn.functional as F
-
-
-class Encoder(nn.Module):
-    """[B, 3, 128, 128] images to [B, D, 32, 32] grids of vectors."""
-
-    def __init__(self, D=64, hidden=128):
-        super().__init__()
-        self.net = nn.Sequential(
-            # 128 → 64
-            nn.Conv2d(3, hidden, 4, stride=2, padding=1),
-            nn.ReLU(),
-            # 64 → 32
-            nn.Conv2d(hidden, hidden, 4, stride=2, padding=1),
-            nn.ReLU(),
-            # one D-vector per grid position
-            nn.Conv2d(hidden, D, 1),
-        )
-
-    def forward(self, x):
-        return self.net(x)
-
-
-class Decoder(nn.Module):
-    """[B, D, 32, 32] grids of codes to [B, 3, 128, 128] images."""
-
-    def __init__(self, D=64, hidden=128):
-        super().__init__()
-        self.net = nn.Sequential(
-            nn.Conv2d(D, hidden, 3, padding=1),
-            nn.ReLU(),
-            # 32 → 64
-            nn.ConvTranspose2d(hidden, hidden, 4, stride=2, padding=1),
-            nn.ReLU(),
-            # 64 → 128
-            nn.ConvTranspose2d(hidden, 3, 4, stride=2, padding=1),
-        )
-
-    def forward(self, z_q):
-        return self.net(z_q)
-```
-
-The quantiser holds the codebook as an `nn.Embedding`: a $K \times D$ table whose row $k$ is the code $\evec_k$. It
-quantises every grid position independently, so it flattens the grid into rows, finds each row's nearest code, and
-reshapes back.
-
-```python
-class VectorQuantiser(nn.Module):
-    def __init__(self, K=512, D=64, beta=0.25):
-        super().__init__()
-        self.codebook = nn.Embedding(K, D)
-        self.codebook.weight.data.uniform_(-1 / K, 1 / K)
-        self.beta = beta
-
-    def forward(self, z_e):  # z_e: [B, D, H, W]
-        B, D, H, W = z_e.shape
-        # [B·H·W, D]: one row per grid position
-        flat = z_e.permute(0, 2, 3, 1).reshape(-1, D)
-        e = self.codebook.weight  # [K, D]
-        # ‖z − e‖² = ‖z‖² − 2 z·e + ‖e‖², every row against
-        # every code at once: [B·H·W, K]
-        dist = (
-            flat.pow(2).sum(1, keepdim=True)
-            - 2 * flat @ e.T
-            + e.pow(2).sum(1)
-        )
-        idx = dist.argmin(1)  # [B·H·W] code indices
-        z_q = self.codebook(idx)  # [B·H·W, D] lookup
-        z_q = z_q.view(B, H, W, D).permute(0, 3, 1, 2)
-
-        codebook_loss = F.mse_loss(z_q, z_e.detach())
-        commitment_loss = F.mse_loss(z_e, z_q.detach())
-        z_q = z_e + (z_q - z_e).detach()  # straight-through
-        vq_loss = codebook_loss + self.beta * commitment_loss
-        return z_q, idx.view(B, H, W), vq_loss
-```
-
-One training step encodes, quantises, decodes and adds the reconstruction term. Squared error is the Gaussian
-log-likelihood up to a constant and a scale.
-
-```python
-encoder, quantiser, decoder = Encoder(), VectorQuantiser(), Decoder()
-parameters = [
-    *encoder.parameters(),
-    *quantiser.parameters(),
-    *decoder.parameters(),
-]
-optimiser = torch.optim.Adam(parameters, lr=2e-4)
-
-for x in loader:  # x: [B, 3, 128, 128]
-    z_q, idx, vq_loss = quantiser(encoder(x))
-    x_hat = decoder(z_q)
-    loss = F.mse_loss(x_hat, x) + vq_loss
-    optimiser.zero_grad()
-    loss.backward()
-    optimiser.step()
-```
+The quantiser treats every grid position as a separate row. A batch of $B$ images with an $H \times W$ grid gives
+$BHW$ rows of dimension $D$. All row-to-code distances come from one matrix product, through
+$\norm{\zvec - \evec}^2 = \norm{\zvec}^2 - 2\,\zvec\transpose\evec + \norm{\evec}^2$, as a $BHW \times K$ table.
+The arg-min of each row is its code index, and the indices reshape back to a $B \times H \times W$ grid of
+integers. One training step encodes, quantises, decodes, and takes a gradient step on the reconstruction term plus the
+codebook and commitment terms. On CIFAR-10, van den Oord et al. trained this architecture (two stride-2 convolutions
+and two residual blocks of 256 channels) with Adam at a learning rate of $2 \times 10^{-4}$ for 250,000 steps of
+batches of 128 <Cite id="oord2017" />.
 
 The figure trains the same model at toy scale: two-dimensional data, a two-dimensional latent and multilayer
-perceptrons in place of the convolutions.
+perceptrons in place of the convolutions. The codebook is trained either by the codebook loss or by the moving average.
 
 <VqVaeTraining />
 
 ## The prior, fitted afterwards
 
-After the autoencoder is trained, every training image is encoded to its grid of indices. A separate
-<Gloss name="ar">autoregressive model</Gloss>, a PixelCNN for images or a WaveNet for audio, is trained by maximum
-likelihood on these grids. To generate, sample a grid of indices from the prior, look up the codebook vectors and decode
-<Cite id="oord2017" />. The two-stage split means the autoencoder handles local detail and the prior handles global
-structure, on a grid many times smaller than the image.
+After the autoencoder is trained, the prior is fitted and used in three steps <Cite id="oord2017" />.
 
-Generation turns sampled integers back into vectors with the same `nn.Embedding` lookup that the quantiser uses, then
-runs the decoder's transposed convolutions to enlarge the grid to an image.
+1. Every training image is encoded to its grid of indices, a $32 \times 32$ array of integers in $\set{1, \dots, K}$
+   for the ImageNet model.
+2. A separate <Gloss name="ar">autoregressive model</Gloss> is trained by maximum likelihood on these grids: a
+   <NoteLink to="pixelcnn-and-masked-convolution">PixelCNN</NoteLink> for images, a
+   <NoteLink to="wavenet-and-causal-convolution">WaveNet</NoteLink> for audio, or a transformer over the flattened grid.
+   Its loss is the cross-entropy of each index given the indices before it.
+3. To generate, the prior samples a grid of indices, each index is replaced by its codebook vector, and the decoder maps
+   the grid of vectors to an image.
 
-```python
-# 1. Encode the training set to grids of indices:
-#    [images, 32, 32], integers in 0 … K − 1.
-with torch.no_grad():
-    grids = torch.cat([quantiser(encoder(x))[1] for x in loader])
+The two-stage split means the autoencoder handles local detail and the prior handles global structure, on a grid many
+times smaller than the image. Decoding uniformly random indices gives noise, because the indices of real images are
+strongly dependent and only the prior knows the dependence.
 
-# 2. Fit an autoregressive prior to the flattened grids by
-#    cross-entropy on each next index. `train_prior` stands for
-#    any such model: a PixelCNN, or a transformer over the 1024
-#    indices of a grid.
-prior = train_prior(grids.flatten(1))
-
-# 3. Generate: sample indices, look up their codes, decode.
-idx = prior.sample(16).view(16, 32, 32)  # [16, 32, 32]
-z_q = quantiser.codebook(idx)  # [16, 32, 32, D]
-z_q = z_q.permute(0, 3, 1, 2)  # [16, D, 32, 32]
-images = decoder(z_q)  # [16, 3, 128, 128]
-```
-
-## VQ-VAE-2
+## VQ-VAE-2 and later tokenisers
 
 VQ-VAE-2 uses a hierarchy of two latent grids <Cite id="razavi2019" />. For $256 \times 256$ images, a top grid of
 $32 \times 32$ codes captures global structure such as shape and layout. A bottom grid of $64 \times 64$ codes,
 conditioned on the top, captures local texture. Separate PixelCNN priors with self-attention are fitted to each level,
-the bottom one conditioned on the top. The model generated <Gloss name="imagenet" /> samples whose quality and diversity
-were competitive with <Gloss name="gan" plural /> of the time <Cite id="razavi2019" />.
+the bottom one conditioned on the top. The model generated ImageNet samples whose quality and diversity were
+competitive with <Gloss name="gan" plural /> of the time <Cite id="razavi2019" />.
 
-Later work kept the two-stage recipe and changed its parts. VQGAN adds an adversarial and a perceptual loss to the
-autoencoder and fits a transformer as the prior <Cite id="esser2021" />. The
+Later work kept the two-stage recipe and changed its parts. <Gloss name="vqgan" /> adds an adversarial and a perceptual
+loss to the autoencoder and fits a transformer as the prior <Cite id="esser2021" />. The
 <NoteLink to="residual-quantised-variational-autoencoder">RQ-VAE</NoteLink> quantises each latent vector in several
 stages, each coding the error the earlier stages left, so a coarser grid of codes holds the same detail
 <Cite id="lee2022rqvae" />. The same learned discrete codes serve as image tokens for large autoregressive image and
-multimodal models.
+multimodal models; <NoteLink to="autoregressive-image-generation-over-tokens">autoregressive image generation over
+tokens</NoteLink> describes that use, and <NoteLink to="latent-diffusion">latent diffusion</NoteLink> compares the
+quantised latent with a continuous one.
 
-## Dead codes and resets
+## Dead codes and restarts
 
-A code that no encoder output chooses has a codebook loss of zero, so it receives no gradient and never moves. Such a
-dead code stays dead for the rest of training, and the model uses fewer than $K$ codes. Codes initialised far from the
-encoder outputs are the usual cause. Two remedies are common: initialise the codebook by
-<NoteLink to="k-means">k-means</NoteLink> on a batch of encoder outputs, or periodically move each unused code onto a
-randomly chosen encoder output. Usage is counted over many batches, so that a code is not reset only because one batch
-missed it:
+A code that no encoder output chooses has a codebook loss of zero, so it receives no gradient and never moves. Under
+the moving-average update the same code keeps its value, as in the worked example. Such a dead code stays dead for the
+rest of training, and the model uses fewer than $K$ codes. Codes initialised far from the encoder outputs are the usual
+cause, and the encoder outputs drift during training, which strands codes that were once in use
+<Cite id="lancucki2020robust" />.
 
-```python
-# After each optimiser step. usage: [K] running count of how
-# often each code was chosen; flat_z_e: this batch's [N, D] rows.
-with torch.no_grad():
-    counts = torch.bincount(idx.flatten(), minlength=K)
-    usage.mul_(0.99).add_(counts, alpha=0.01)
-    dead = (usage < 1e-3).nonzero().squeeze(1)
-    if len(dead) > 0:
-        pick = torch.randint(len(flat_z_e), (len(dead),))
-        quantiser.codebook.weight[dead] = flat_z_e[pick]
-        usage[dead] = 1.0
-```
+Two remedies are common. The first initialises the codebook from the data, for example by
+<NoteLink to="k-means">k-means</NoteLink> on a batch of encoder outputs, so that every code starts inside the data, and
+re-initialises it from the data periodically during training <Cite id="lancucki2020robust" />. The second restarts dead
+codes: each code keeps a running average of how often it is chosen, and when that usage falls below a threshold the code
+is moved onto a randomly chosen encoder output of the current batch <Cite id="dhariwal2020jukebox" />. The usage is
+averaged over many batches, so that a code is not restarted only because one batch missed it. Jukebox used restarts in
+its audio VQ-VAE and reported higher codebook usage from early in training <Cite id="dhariwal2020jukebox" />.
 
-The figure isolates the codebook: the encoder outputs are held fixed, and each step is a gradient step on the codebook
-loss.
+The usual summary of code use is the **perplexity** $\exp\paren{-\sum_k u_k \log u_k}$, where $u_k$ is the share of
+encoder outputs assigned to code $k$. It equals $K$ when every code is used equally and 1 when one code takes
+everything.
+
+The figure isolates the codebook: the encoder outputs are held fixed, and each step moves each code part of the way to
+the mean of its outputs.
 
 <CodebookCollapse />
+
+## Practice
+
+Current VQ tokenisers keep the VQ-VAE's straight-through estimator and commitment term, with $\beta$ near 0.25, and
+train the codebook by the moving average with $\gamma = 0.99$ or by the codebook loss. Two further changes raise
+codebook usage. ViT-VQGAN projects each encoder output to a low-dimensional space before the lookup and
+$\ell_2$-normalises both the projected outputs and the codes, so that the nearest code is the one with the highest
+cosine similarity <Cite id="yu2022vitvqgan" />. Lowering the lookup dimension from 256 to 32 raised the share of codes
+in use from 4% to 96% in their ablation <Cite id="yu2022vitvqgan" />. Dead-code restarts or k-means initialisation are
+added when usage still falls.
+
+Two quantisers drop the learned codebook altogether. Finite scalar quantisation (FSQ) projects each position to a few
+dimensions and rounds each dimension to a few fixed levels, so the codebook is the grid of level combinations and
+cannot collapse <Cite id="mentzer2024fsq" />. Lookup-free quantisation in MAGVIT-v2 keeps only the sign of each
+dimension, so $d$ dimensions give $2^d$ codes <Cite id="yu2024magvit2" />. Both still pass gradients by the
+straight-through estimator. Residual quantisation, which stacks several codebooks, is the standard choice for neural
+audio codecs and is covered in the <NoteLink to="residual-quantised-variational-autoencoder">RQ-VAE</NoteLink> note.
 
 ## Pitfalls
 
 - **Codebook collapse.** Only a few codes get selected, and the rest receive no gradient and never recover. Remedies
-  are k-means initialisation, resets of unused codes, and lower-dimensional or normalised codes.
+  are k-means initialisation, restarts of unused codes, and lower-dimensional or normalised codes. Track the
+  perplexity of code use during training.
 - **Bias of the straight-through gradient.** The encoder is updated as if quantisation were absent. The error grows
   with the distance between $\zvec_e$ and $\zvec_q$.
+- **No commitment.** At $\beta = 0$ the encoder outputs can drift away from the codes without limit, and the codebook
+  and commitment terms grow by orders of magnitude, as the training figure shows.
+- **Mismatched reductions.** A $\beta$ tuned with summed terms does not carry over to averaged terms, and the reverse.
 - **Sampling needs the second stage.** Decoding uniformly random indices gives noise. The generative quality depends
   on the prior as much as on the autoencoder.

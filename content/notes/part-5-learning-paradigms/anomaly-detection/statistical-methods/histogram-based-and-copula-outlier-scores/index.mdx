@@ -1,28 +1,213 @@
 ---
 title: 'Histogram-based and copula outlier scores'
 kind: technique
-summary: 'HBOS, COPOD and ECOD score each feature by how far into a tail its value lies, from histograms or empirical distribution functions, and sum the negative log tail probabilities. They need no distances or tuning and run in linear time, but miss anomalies visible only jointly.'
-tags: [anomaly-detection, statistics, worked-example]
+summary: 'HBOS, COPOD and ECOD score a point one feature at a time, by the negative log of a histogram density (HBOS) or of an empirical tail probability (COPOD, ECOD), summed over features. They need no distances and little tuning, but miss anomalies visible only jointly.'
+tags: [anomaly-detection, statistics, density-estimation, worked-example]
 aliases: ['HBOS', 'histogram-based outlier score', 'COPOD', 'copula-based outlier detection', 'ECOD', 'empirical cumulative distribution outlier detection']
 requires: [histogram-density-estimation, z-score-and-robust-outlier-detection]
-related: [isolation-forest, anomaly-detector-ensembles, mahalanobis-distance-outliers]
-references: []
-status: stub
-updated: 2026-10-17
+related: [isolation-forest, anomaly-detector-ensembles, mahalanobis-distance-outliers, naive-bayes, comparing-anomaly-detectors]
+references: [goldstein2012hbos, li2020copod, li2022ecod, han2022adbench]
+status: draft
+updated: 2026-12-11
 ---
 
+import { MarginalVersusJoint } from './MarginalVersusJoint'
+
 <Definition>
-To be written.
+For data $\xvec_1, \dots, \xvec_n \in \reals^d$, a per-feature outlier score estimates one univariate distribution for
+each of the $d$ features and adds up how unusual each coordinate of a point is. The **histogram-based outlier score**
+(HBOS) uses a histogram per feature and sums $-\log$ of the normalised bar height at each coordinate
+<Cite id="goldstein2012hbos" />. **COPOD** and **ECOD** use the empirical distribution function of each feature and sum
+$-\log$ of the fraction of the data at least as extreme as each coordinate, in the left or the right tail
+<Cite id="li2020copod" /> <Cite id="li2022ecod" />. All three treat the features as independent.
 </Definition>
 
 ## Problem
 
+A detector for tabular data with millions of rows and hundreds of features must be fast, must need no labels and few
+settings, and should say which features made a point anomalous. Neighbour methods such as the
+<NoteLink to="local-outlier-factor" /> cost $O(n^2 d)$ for all pairwise distances. The
+<NoteLink to="mahalanobis-distance-outliers">Mahalanobis distance</NoteLink> needs a $d \times d$ covariance, which
+costs $O(nd^2 + d^3)$ and is unstable when $d$ is not small against $n$.
+
+The <NoteLink to="z-score-and-robust-outlier-detection">robust z-score</NoteLink> already screens one feature at a time
+in linear time, but it assumes a symmetric, roughly Gaussian bulk. Per-feature scores keep the one-feature-at-a-time
+design and drop the parametric assumption. Each feature gets a nonparametric estimate of its distribution, and the
+evidence from all features is combined by adding logarithms, as a <NoteLink to="naive-bayes">naive Bayes</NoteLink>
+model combines per-feature likelihoods.
+
+The price is the independence assumption. A point whose coordinates are each ordinary, but whose combination is rare,
+scores like a normal point. This failure is the subject of the figure below.
+
 ## Mechanism
+
+### Histogram-based outlier score
+
+For feature $j$, HBOS builds a <NoteLink to="histogram-density-estimation">histogram</NoteLink> of
+$x_{1j}, \dots, x_{nj}$ with $k$ bins. Goldstein and Dengel offer two binnings
+<Cite id="goldstein2012hbos" />:
+
+- **Static bins** of equal width over the range of the feature. The height of a bin is its count.
+- **Dynamic bins** that each hold $n/k$ consecutive sorted values. Every bin has the same area, so its height is
+  inversely proportional to its width. Wide bins in a long tail get low heights.
+
+The heights are divided by the tallest bin, so the normalised height $h_j(b)$ of bin $b$ lies in $(0, 1]$ and every
+feature has the same maximum. The score of a point $\xvec$ sums over features:
+
+$$
+\operatorname{HBOS}(\xvec) = \sum_{j=1}^{d} \log\frac{1}{h_j(x_j)},
+$$
+
+where $h_j(x_j)$ is the normalised height of the bin that contains $x_j$. The score is $0$ for a point in the tallest
+bin of every feature and grows as the point falls in lower bars. Up to a constant per feature, it is the negative log of
+the product of the $d$ histogram densities, the joint density of a model with independent features. The authors
+suggest $k \approx \sqrt{n}$ bins.
+
+An empty bin, or a value outside the range of the training data, has height zero and an infinite score. Implementations
+floor the height. The figure below gives such a value the height of half an observation, $0.5/c_{\max}$, with $c_{\max}$
+the largest count.
+
+### Tail probabilities: ECOD
+
+ECOD replaces the histogram by the empirical distribution function of each feature. For a value $z$ of feature $j$ it
+estimates the left and right tail probabilities
+
+$$
+\hat F_j(z) = \frac{1}{n}\sum_{i=1}^{n} \indicator\paren{x_{ij} \le z}, \qquad
+\hat S_j(z) = \frac{1}{n}\sum_{i=1}^{n} \indicator\paren{x_{ij} \ge z}.
+$$
+
+$\hat F_j(z)$ is the fraction of the data at or below $z$; $\hat S_j(z)$ is the fraction at or above it. Both converge
+to the true tail probabilities as $n$ grows, uniformly in $z$, by the
+<NoteLink to="glivenko-cantelli-theorem-and-dkw-inequality">Glivenko–Cantelli theorem</NoteLink>.
+
+If the features were independent, the probability that a fresh point lies at or below $\xvec$ in every feature would be
+$\prod_j F_j(x_j)$. Its negative logarithm is a sum, which avoids underflow when $d$ is large. ECOD forms three sums
+<Cite id="li2022ecod" />:
+
+$$
+O_{\text{left}}(\xvec) = -\sum_{j=1}^{d}\log \hat F_j(x_j), \qquad
+O_{\text{right}}(\xvec) = -\sum_{j=1}^{d}\log \hat S_j(x_j),
+$$
+
+$$
+\begin{aligned}
+O_{\text{auto}}(\xvec) = -\sum_{j=1}^{d} \Big( &\indicator\paren{\gamma_j < 0} \log \hat F_j(x_j) \\
+&+ \indicator\paren{\gamma_j \ge 0} \log \hat S_j(x_j) \Big),
+\end{aligned}
+$$
+
+where $\gamma_j$ is the sample skewness of feature $j$. $O_{\text{auto}}$ looks in the left tail of a feature whose long
+tail is on the left, and in the right tail otherwise. The score is
+$O(\xvec) = \max\set{O_{\text{left}}, O_{\text{right}}, O_{\text{auto}}}$. The maximum catches a point that is extreme
+low on every feature, extreme high on every feature, or extreme on the long side of each. The scores are not
+probabilities; they rank points.
+
+Each term is also a per-feature explanation. The term $-\log \hat S_j(x_j)$ says how far into the right tail of
+feature $j$ the point lies, so the largest terms name the features that made the point anomalous.
+
+### The copula view: COPOD
+
+COPOD computes the same three sums, reached through copulas <Cite id="li2020copod" />. By Sklar's theorem, a joint
+distribution function factors as $F(\xvec) = C(F_1(x_1), \dots, F_d(x_d))$, where the copula $C$ is a joint
+distribution on $[0, 1]^d$ with uniform marginals. COPOD maps each point to its empirical copula observation
+$\hat\uvec = (\hat F_1(x_1), \dots, \hat F_d(x_d))$ and asks how much copula mass lies below it. The derivation then
+approximates the empirical copula by the product of its marginals, the independence copula $C(\uvec) = \prod_j u_j$.
+The product shrinks toward zero as $d$ grows, so COPOD works with its negative logarithm,
+$-\log C(\hat\uvec) = -\sum_j \log \hat F_j(x_j)$, the sum $O_{\text{left}}$ above. Its right-tail and
+skewness-corrected versions and the final maximum match ECOD's. ECOD, from the same group of authors, drops the
+copula language and keeps the computation.
 
 ## Worked example
 
+Eight training points on two strongly correlated features:
+
+| $i$ | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| $x_{i1}$ | 1.0 | 2.0 | 2.5 | 3.0 | 3.0 | 3.5 | 4.0 | 5.0 |
+| $x_{i2}$ | 1.0 | 2.2 | 2.6 | 2.9 | 3.1 | 3.3 | 3.8 | 5.0 |
+
+Two new points are scored. $A = (6, 6)$ lies beyond the range of both features, along the correlation.
+$B = (1.5, 4.5)$ lies inside the range of each feature, far from the diagonal on which the data sit.
+
+**HBOS with four static bins.** Both features range over $[1, 5]$, so the bins are $[1, 2)$, $[2, 3)$, $[3, 4)$ and
+$[4, 5]$. Feature 1 has counts $1, 2, 3, 2$, so its normalised heights are $1/3, 2/3, 1, 2/3$. Feature 2 has counts
+$1, 3, 3, 1$ and heights $1/3, 1, 1, 1/3$. The largest count is 3 in both, so the floor for a value outside the range is
+$0.5/3 = 1/6$.
+
+- $A$: both coordinates are outside the range, so $\operatorname{HBOS}(A) = \log 6 + \log 6 = 3.58$.
+- $B$: $x_1 = 1.5$ falls in the first bin of feature 1, height $1/3$, and $x_2 = 4.5$ in the last bin of feature 2,
+  height $1/3$. So $\operatorname{HBOS}(B) = \log 3 + \log 3 = 2.20$.
+- The training point $(1.0, 1.0)$ also sits in two bins of height $1/3$ and scores $2.20$, the same as $B$.
+
+**ECOD.** A new point is counted as one more observation, so each tail probability uses $n + 1 = 9$ and is at least
+$1/9$. For $B$, one training value of feature 1 is at most $1.5$, so $\hat F_1(1.5) = (1 + 1)/9 = 2/9$, and
+$\hat S_1(1.5) = (7 + 1)/9 = 8/9$. For feature 2, $\hat F_2(4.5) = 8/9$ and $\hat S_2(4.5) = 2/9$. Then
+
+$$
+O_{\text{left}}(B) = -\log\tfrac{2}{9} - \log\tfrac{8}{9} = 1.504 + 0.118 = 1.62,
+\qquad O_{\text{right}}(B) = 0.118 + 1.504 = 1.62.
+$$
+
+Feature 1 has skewness $0$ and feature 2 has skewness $0.03$, so $O_{\text{auto}}$ uses the right tail of both and
+equals $O_{\text{right}}$. The score of $B$ is $1.62$. For $A$, both right tails are $1/9$, so $O(A) = 2 \log 9 = 4.39$,
+the largest score any new point can get with $n = 8$ and $d = 2$. The training point $(1.0, 1.0)$, scored within the
+sample, has left tails $1/8$ on both features and $O = 2\log 8 = 4.16$.
+
+**<NoteLink to="mahalanobis-distance">Mahalanobis distance</NoteLink>.** The sample correlation of the two features is
+$0.99$. The squared Mahalanobis distances under the sample mean and covariance are $8.8$ for $A$, about $580$ for $B$,
+and at most $4.0$ for the training points.
+
+Both per-feature scores rank $A$ first and score $B$ no higher than a corner of the normal data. The Mahalanobis
+distance, which models the correlation, ranks $B$ far above everything else.
+
+<MarginalVersusJoint />
+
+The figure repeats the experiment with 300 correlated Gaussian points. The contours of HBOS and ECOD are boxes aligned
+with the axes, because each score is a sum of functions of one coordinate. At the default positions the point $B$,
+across the short axis, ranks 26th by HBOS and 126th by ECOD among 302 points, and first by the Mahalanobis distance.
+
 ## Cost
+
+- **HBOS:** one pass per feature to count, $O(nd)$, for static bins; one sort per feature, $O(dn\log n)$, for dynamic
+  bins. A new point costs $O(d)$. The model is $dk$ bar heights.
+- **COPOD and ECOD:** one sort per feature, $O(dn\log n)$, and the skewness of each feature. A new point costs
+  $O(d\log n)$ by binary search in the sorted columns. The model is the $nd$ sorted values.
+- Both parallelise over features, and neither has a distance computation. On a dataset of 1,000,000 rows and 15
+  features, Goldstein and Dengel report 38 seconds for HBOS against almost 24 hours for the local outlier factor
+  <Cite id="goldstein2012hbos" />.
 
 ## Trade-offs
 
+- **Against the Mahalanobis distance.** Per-feature scores make no Gaussian assumption and handle skewed and
+  multimodal marginals, but ignore correlation. The Mahalanobis distance captures linear dependence but assumes one
+  elliptical bulk. The two are complementary, and an <NoteLink to="anomaly-detector-ensembles">ensemble</NoteLink> can
+  average their normalised scores.
+- **Against isolation forests and neighbour methods.** The <NoteLink to="isolation-forest" /> and the
+  <NoteLink to="k-nearest-neighbour-anomaly-score" /> see joint structure at higher cost and with settings to choose.
+  Per-feature scores are the fast baseline to beat; benchmark suites such as ADBench include HBOS, COPOD and ECOD for
+  this reason <Cite id="han2022adbench" />.
+- **HBOS against ECOD.** HBOS scores density, so it flags a value in a gap between two modes of a feature. ECOD scores
+  tail position, so it flags only values near the ends. ECOD has no bin count to choose; HBOS needs one and is
+  sensitive to it.
+- **Explanations come free.** Each point's score is a sum of per-feature terms, and the largest terms name the
+  features responsible.
+
 ## Pitfalls
+
+- **Joint anomalies are invisible.** A point that breaks a dependence between features, such as the point $B$ above,
+  scores like a normal point. Decorrelating first, for example by scoring principal components, recovers some of
+  these at the cost of interpretability.
+- **Scores saturate.** HBOS gives every value beyond the training range the floor height, and ECOD gives it the
+  smallest tail probability $1/(n + 1)$. A value five and a value fifty standard deviations out score the same.
+- **Many irrelevant features dilute the signal.** For a continuous feature with no anomaly, $\hat F_j(x_j)$ is close to
+  uniform on $(0, 1)$, and $-\log U$ for a uniform $U$ has mean 1 and variance 1. So $d$ irrelevant features add
+  about $d$ to every score with a spread of about $\sqrt{d}$. One anomalous feature with tail probability $p$ stands
+  out only when $-\log p$ is large against $\sqrt{d}$.
+- **The bin count changes HBOS.** Too few bins merge a gap into its neighbours; too many leave empty bins inside the
+  bulk that score like outliers. Dynamic bins or $k \approx \sqrt{n}$ are the usual defaults.
+- **Ties and discrete features.** A feature with few distinct values gives large tail probabilities to every value,
+  so it contributes little to ECOD. HBOS counts categories directly and handles categorical features without binning.
+- **No threshold.** The scores rank points but carry no false-alarm rate. Set the threshold by an expected
+  contamination, or by <NoteLink to="extreme-value-theory-for-anomalies">extreme value theory</NoteLink> on the scores
+  of normal data.

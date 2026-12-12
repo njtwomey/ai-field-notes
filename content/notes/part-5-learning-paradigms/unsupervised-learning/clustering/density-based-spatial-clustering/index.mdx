@@ -5,13 +5,14 @@ summary: 'DBSCAN clusters points by density. A point with at least minPts points
 tags: [clustering, unsupervised, density-based, worked-example]
 aliases: [density-based spatial clustering of applications with noise, HDBSCAN, core point, border point, density-reachable, mutual reachability distance, k-distance plot]
 requires: [pairwise-distances-and-cosine-similarity]
-related: [optics, k-means, hierarchical-clustering, spectral-clustering, kernel-density-estimation, nearest-neighbour-search]
-references: [ester1996, schubert2017, campello2013, ankerst1999]
+related: [optics, mean-shift, k-means, hierarchical-clustering, spectral-clustering, kernel-density-estimation, nearest-neighbour-search, space-partitioning-trees]
+references: [ester1996, schubert2017, gan2015, bentley1975, campello2013, ankerst1999]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-11
 ---
 
 import { DbscanExplorer } from './DbscanExplorer'
+import { RangeQueryCost } from './RangeQueryCost'
 
 <Definition>
 **DBSCAN** (density-based spatial clustering of applications with noise) takes points $\xvec_1, \dots, \xvec_n$, a
@@ -41,6 +42,12 @@ threshold. Up to a constant factor, that count is a
 <NoteLink to="kernel-density-estimation">kernel density estimate</NoteLink> with a box kernel of radius
 $\varepsilon$.
 
+DBSCAN and <NoteLink to="mean-shift" /> both read clusters off a density estimate, but they define a cluster
+differently. DBSCAN thresholds the box-kernel density at the level that $\varepsilon$ and $\text{minPts}$ set, and a
+cluster is a connected region above the threshold; points below it are noise. Mean shift climbs a smooth kernel density
+estimate from every point to a local maximum, and a cluster is the set of points that reach the same maximum; every
+point belongs to some cluster. DBSCAN's clusters are level sets, and mean shift's are basins of attraction of modes.
+
 ## Reachability and connectivity
 
 The formal definitions make "chained together" precise <Cite id="ester1996" />:
@@ -69,14 +76,57 @@ are core points and whose edges join core points within $\varepsilon$. This is a
    point reached gets the label. Only core points expand the search further.
 3. Repeat step 2 until every core point has a label. Points still unlabelled are noise.
 
-Each point's neighbourhood is queried once. With a spatial index such as a <NoteLink to="nearest-neighbour-search">k-d
-tree</NoteLink> the queries are fast in low dimensions, and the total cost is often close to $O(n \log n)$. The worst
-case, and the usual case in high dimensions, is $O(n^2)$ distance computations <Cite id="schubert2017" />.
+Each point's neighbourhood is queried exactly once, so the cost of DBSCAN is the cost of $n$ range queries; the
+section on cost below works it out with and without a spatial index.
 
 A border point within $\varepsilon$ of core points from two clusters gets the label of whichever cluster reaches it
 first. Core points and noise are determined uniquely; border points can depend on the processing order.
 
 <DbscanExplorer />
+
+## Cost and spatial indexes
+
+A point is queried when the algorithm first reaches it, and it receives a label at that moment, so no point is queried
+twice <Cite id="schubert2017" />. Let $Q$ be the cost of one range query and $r_i$ the number of points that the $i$-th
+query returns. The running time is $O\paren{nQ + \sum_i r_i}$, plus the time to build an index if one is used. The sum
+$\sum_i r_i$ is the total size of the neighbourhoods, and no index makes it smaller.
+
+- **Linear scan.** Without an index, a range query computes the distance from the query point to all $n$ points. For
+  $d$-dimensional Euclidean data $Q = O(nd)$, and DBSCAN takes $\Theta(n^2 d)$ time. Memory is $O(n)$ for the labels
+  when each neighbourhood is discarded after use. Implementations that first store every neighbourhood, as
+  scikit-learn's does, need memory proportional to $\sum_i r_i$, which is quadratic in $n$ in the worst case
+  <Cite id="schubert2017" />.
+- **Spatial index.** A <NoteLink to="space-partitioning-trees">space-partitioning tree</NoteLink> such as the
+  <NoteLink to="k-d-tree">k-d tree</NoteLink> <Cite id="bentley1975" /> stores the points in nested axis-aligned boxes,
+  with a few points in each leaf. A range query descends only into boxes that come within $\varepsilon$ of the query
+  point, and computes distances only to the points of the leaves it reaches. Building the tree takes $O(n \log n)$ time
+  and $O(n)$ memory. In low dimensions with a small $\varepsilon$, a query enters a few leaves, so $Q$ grows like
+  $\log n$ and DBSCAN runs in about $O(n \log n)$ time.
+
+The $O(n \log n)$ running time is typical behaviour, not a guarantee. The original paper derived it from the assumption
+that a small range query in an R\*-tree costs $O(\log n)$ on average <Cite id="ester1996" />. Gan and Tao proved that
+for $d \ge 3$ exact DBSCAN needs $\Omega(n^{4/3})$ time unless unit-spherical emptiness checking, a problem believed to
+need that much, has a faster algorithm <Cite id="gan2015" />. In two dimensions an exact $O(n \log n)$ algorithm exists.
+Gan and Tao also defined $\rho$-approximate DBSCAN, which may treat points at distance up to $(1 + \rho)\varepsilon$
+as neighbours and runs in $O(n)$ expected time for any constant $\rho > 0$ and fixed dimension.
+
+Two conditions make an index stop helping.
+
+- **Large ε.** When each neighbourhood holds a fixed fraction of the data, $\sum_i r_i$ grows like $n^2$ and every
+  method is quadratic. An $\varepsilon$ chosen from the k-distance plot keeps neighbourhoods small, of the order of
+  $\text{minPts}$ points, and with small neighbourhoods an index gives large speed-ups <Cite id="schubert2017" />.
+- **High dimension.** In many dimensions the bounding box of almost every leaf comes within $\varepsilon$ of the query,
+  so the tree prunes nothing and becomes a <NoteLink to="nearest-neighbour-search">linear scan</NoteLink> with overhead.
+  What matters is the intrinsic dimension of the data: points that lie in a few tight clusters prune far better than a
+  uniform cloud of the same ambient dimension.
+
+The figure counts distance evaluations, which do not depend on the machine. With $n = 2000$ points in two dimensions,
+$\text{minPts} = 5$ and $\varepsilon$ at the median <NoteLink to="optics">core distance</NoteLink>, a linear scan makes
+2000 distance computations per query, 4 million in total. A k-d tree with 16 points per leaf makes about 34 per query,
+about 67 thousand in total, which is 60 times fewer; each query returns about 5 points. On a uniform cube in 16
+dimensions the same tree makes 1956 of the 2000 per query.
+
+<RangeQueryCost />
 
 ## Choosing ε and minPts
 
@@ -120,13 +170,15 @@ the dense ones. **HDBSCAN** considers every $\varepsilon$ at once <Cite id="camp
    long, in units of $1/\varepsilon$, each point stays in the cluster.
 
 HDBSCAN needs only $\text{minPts}$ and a minimum cluster size. It can return clusters of different densities in one
-run.
+run. It is the usual first choice for density-based clustering today, and scikit-learn has included it since version
+1.3.
 
 ## Pitfalls
 
 - **Varying density.** Plain DBSCAN cannot separate clusters of very different densities with one $\varepsilon$.
 - **High dimensions.** Distances concentrate as the dimension grows, so the density contrast that DBSCAN relies on
-  fades. Reduce the dimension first, or use a distance suited to the data.
+  fades, and spatial indexes stop pruning, so each query costs a linear scan. Reduce the dimension first, or use a
+  distance suited to the data.
 - **Scaling.** $\varepsilon$ is in the units of the distance. Standardise features, or the widest feature dominates.
 - **Bridges.** A thin line of points between two clusters can make them density-connected, the same chaining effect as
   single linkage.

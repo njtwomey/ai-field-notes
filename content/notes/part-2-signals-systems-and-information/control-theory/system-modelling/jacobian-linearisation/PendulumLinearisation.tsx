@@ -1,16 +1,19 @@
-import { useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  Figure,
-  formatNumber,
-  Handle,
-  Plot,
-  Readout,
-  seriesLayers,
-  type SeriesSpec,
-  slider,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
+  alongAxis,
+  chain,
+  DraggablePoints,
+  FigureFrame,
+  inBox,
+  NumberField,
+  onGrid,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
 import { rk4 } from '../../_shared/control'
 
 const G_OVER_L = 9.81
@@ -31,38 +34,77 @@ function simulate(theta0: number, linear: boolean) {
   return { t, y }
 }
 
+/** θ₀ as its slider kept it: on the vertical axis, whole degrees from 2 to 175. */
+const KEEP_THETA0 = chain(alongAxis('y', 0), inBox([0, 0], [2, 175]), onGrid(1))
+
 export function PendulumLinearisation() {
-  const state = useFigureState({
-    theta0: slider(2, 175, 30, { step: 1, label: 'initial angle θ₀ (degrees)', format: (v) => `${v}°` }),
-  })
+  const { values, set } = useParams({ theta0: 30 })
+  const tokens = useTokens()
 
-  const { series, maxError } = useMemo(() => {
-    const rad = (state.theta0 * Math.PI) / 180
-    const nl = simulate(rad, false)
-    const lin = simulate(rad, true)
-    const deg = (v: number[]) => v.map((r) => (r * 180) / Math.PI)
-    const s: SeriesSpec[] = [
-      { name: 'nonlinear pendulum', type: 'line', x: nl.t, y: deg(nl.y), slot: 0 },
-      { name: 'linearisation', type: 'line', x: lin.t, y: deg(lin.y), slot: 1, dashed: true },
-    ]
-    const err = Math.max(...nl.y.map((v, i) => Math.abs(v - lin.y[i])))
-    return { series: s, maxError: (err * 180) / Math.PI }
-  }, [state.theta0])
+  const { nl, lin, maxError } = useMemo(() => {
+    const rad = (values.theta0 * Math.PI) / 180
+    const nonlinear = simulate(rad, false)
+    const linear = simulate(rad, true)
+    const err = Math.max(...nonlinear.y.map((v, i) => Math.abs(v - linear.y[i])))
+    return { nl: nonlinear, lin: linear, maxError: (err * 180) / Math.PI }
+  }, [values.theta0])
 
-  const xAxis = useAxis({ label: 'time t (s)', range: [0, T_END] })
-  const yAxis = useAxis({ label: 'angle θ (degrees)', range: [-180, 180] })
+  const build = useCallback(
+    (fig: Figure) => {
+      const deg = (v: number[]) => v.map((r) => (r * 180) / Math.PI)
+      return cartesian(
+        [
+          lines([
+            { name: 'nonlinear pendulum', x: nl.t, y: deg(nl.y), colour: tokens.tab0 },
+            { name: 'linearisation', x: lin.t, y: deg(lin.y), colour: tokens.tab1, dash: 'dashed' },
+          ]),
+        ],
+        {
+          figure: fig,
+          x: { label: 'time t (s)', limits: [0, T_END] },
+          y: { label: 'angle θ (degrees)', limits: [-180, 180] },
+        },
+      )
+    },
+    [nl, lin, tokens],
+  )
+
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Where the linear pendulum stops being accurate"
-      state={state}
       caption="The damped pendulum released from rest at angle θ₀, simulated with the full sin θ (solid) and with its linearisation about the hanging equilibrium, sin θ ≈ θ (dashed). Drag the starting point on the vertical axis or use the slider. Below about 20° the curves are indistinguishable. At larger angles the true pendulum swings more slowly than the linear model predicts, so the two drift out of phase; the linear period 2π/3.12 ≈ 2.0 s does not depend on amplitude, the true one does."
-
-      readouts={<Readout label="largest gap over 8 s" value={`${formatNumber(maxError)}°`} />}
+      controls={
+        <NumberField
+          label="initial angle θ₀ (degrees)"
+          value={values.theta0}
+          onChange={(v) => set({ theta0: v })}
+          min={2}
+          max={175}
+          integer
+          format={(v) => `${v}°`}
+        />
+      }
+      readouts={[{ label: 'largest gap over 8 s', value: `${formatNumber(maxError)}°` }]}
     >
-      <Plot x={xAxis} y={yAxis}>
-        {seriesLayers(series)}
-        <Handle kind="point" at={[0, state.theta0]} onDrag={([, y]) => state.set('theta0', y)} label="θ₀" />
-      </Plot>
-    </Figure>
+      <ResponsiveChart
+        aspect={2}
+        narrowAspect={1.4}
+        build={build}
+        overlay={
+          <DraggablePoints
+            points={[[0, values.theta0]]}
+            labels={['θ₀']}
+            colour={tokens.fg}
+            constrain={KEEP_THETA0}
+            onChange={(pts) => {
+              const p = pts[0]
+              if (p !== undefined) set({ theta0: p[1] })
+            }}
+          />
+        }
+      />
+    </FigureFrame>
   )
 }

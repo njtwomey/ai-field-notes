@@ -1,28 +1,24 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+
+type VisualizerMode = 'randomization_breadth' | 'adversarial_alignment' | 'ablation_synergy'
+
+const VISUALIZER_MODES: { value: VisualizerMode; label: string }[] = [
+  { value: 'randomization_breadth', label: 'Domain Randomisation Breadth vs Real-World Transfer (Tobin 2017)' },
+  { value: 'adversarial_alignment', label: 'Domain Adversarial Adaptation Feature Alignment (Ganin 2016)' },
+  { value: 'ablation_synergy', label: 'Visual vs Dynamics Randomisation Factor Synergy' },
+]
 
 export function SimulationAndDomainRandomisationVisualizer() {
-  const state = useFigureState({
-    visualizerMode: choice<'randomization_breadth' | 'adversarial_alignment' | 'ablation_synergy'>(
-      [
-        { value: 'randomization_breadth', label: 'Domain Randomisation Breadth vs Real-World Transfer (Tobin 2017)' },
-        { value: 'adversarial_alignment', label: 'Domain Adversarial Adaptation Feature Alignment (Ganin 2016)' },
-        { value: 'ablation_synergy', label: 'Visual vs Dynamics Randomisation Factor Synergy' },
-      ],
-      'randomization_breadth',
-      { label: 'sim-to-real regime' },
-    ),
-    randomizationRange: slider(1, 10, 6, {
-      step: 1,
-      label: 'simulation parameter randomization breadth sigma',
-    }),
-    adversarialLambda: slider(0.0, 1.0, 0.5, {
-      step: 0.1,
-      label: 'gradient reversal adaptation weight lambda',
-    }),
+  const { values, set } = useParams({
+    visualizerMode: 'randomization_breadth' as VisualizerMode,
+    randomizationRange: 6,
+    adversarialLambda: 0.5,
   })
 
-  const { visualizerMode, randomizationRange, adversarialLambda } = state
+  const { visualizerMode, randomizationRange, adversarialLambda } = values
 
   const results = useMemo(() => {
     if (visualizerMode === 'randomization_breadth') {
@@ -113,69 +109,107 @@ export function SimulationAndDomainRandomisationVisualizer() {
     }
   }, [visualizerMode, randomizationRange, adversarialLambda])
 
-  const axisX = useAxis({
-    label: results.axisXLabel,
-    range: results.xRange,
-  })
-
-  const axisY = useAxis({
-    label: results.axisYLabel,
-    range: results.yRange,
-  })
+  const t = useTokens()
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name:
+                visualizerMode === 'randomization_breadth'
+                  ? 'Simulated Training Accuracy'
+                  : visualizerMode === 'adversarial_alignment'
+                    ? 'Unadapted Domain Discrepancy Baseline'
+                    : 'Ideal Simulation Performance Ceiling',
+              x: results.x,
+              y: results.baseline,
+              colour: t.tab2,
+              dash: 'dashed',
+              width: 1.8,
+            },
+            {
+              name:
+                visualizerMode === 'randomization_breadth'
+                  ? 'Real-World Zero-Shot Transfer Accuracy'
+                  : visualizerMode === 'adversarial_alignment'
+                    ? 'Adapted Domain Discrepancy'
+                    : 'Empirical Real-World Success Rate',
+              x: results.x,
+              y: results.y,
+              colour: t.tab0,
+              width: 2.5,
+            },
+          ]),
+          points([{ name: 'Operating States', x: results.x, y: results.y, colour: t.tab0, size: 7 }]),
+        ],
+        {
+          figure: fig,
+          title: 'Sim-to-Real Trajectory',
+          x: { label: results.axisXLabel, limits: results.xRange },
+          y: { label: results.axisYLabel, limits: results.yRange },
+        },
+      ),
+    [results, visualizerMode, t],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Simulation-to-Real Transfer & Domain Randomisation Inspector"
-      state={state}
-      hoverReadout={false}
-      caption="Quantifying sim-to-real transfer: Domain randomisation variance vs real-world zero-shot accuracy, domain adversarial alignment via gradient reversal, and multi-factor ablation synergy."
-      readouts={
+      caption={
+        'Quantifying sim-to-real transfer: Domain randomisation variance vs real-world zero-shot accuracy, domain adversarial alignment via gradient reversal, and multi-factor ablation synergy.'
+      }
+      controls={
         <>
-          <Readout label="Transfer State" value={results.stat1} />
-          <Readout label="Target Accuracy" value={results.stat2} />
-          <Readout label="Gap Metric" value={results.stat3} />
-          <Readout
-            label="Engineering Directive"
-            value={results.warning}
-            color={
-              visualizerMode === 'randomization_breadth' && randomizationRange <= 2
-                ? 'var(--red-600)'
-                : 'var(--emerald-600)'
-            }
+          <Select
+            label="sim-to-real regime"
+            value={visualizerMode}
+            options={VISUALIZER_MODES}
+            onChange={(v) => set({ visualizerMode: v })}
+          />
+          <NumberField
+            label="simulation parameter randomization breadth sigma"
+            value={randomizationRange}
+            onChange={(v) => set({ randomizationRange: v })}
+            min={1}
+            max={10}
+            step={1}
+            integer
+          />
+          <NumberField
+            label="gradient reversal adaptation weight lambda"
+            value={adversarialLambda}
+            onChange={(v) => set({ adversarialLambda: v })}
+            min={0.0}
+            max={1.0}
+            step={0.1}
           />
         </>
       }
+      readouts={[
+        { label: 'Transfer State', value: results.stat1 },
+        { label: 'Target Accuracy', value: results.stat2 },
+        { label: 'Gap Metric', value: results.stat3 },
+        {
+          label: (
+            <>
+              <span
+                aria-hidden
+                className="mr-1.5 inline-block size-2 rounded-full"
+                style={{
+                  background: visualizerMode === 'randomization_breadth' && randomizationRange <= 2 ? t.tab7 : t.tab2,
+                }}
+              />
+              Engineering Directive
+            </>
+          ),
+          value: results.warning,
+        },
+      ]}
     >
-      <Plot x={axisX} y={axisY} title="Sim-to-Real Trajectory">
-        <Curve
-          name={
-            visualizerMode === 'randomization_breadth'
-              ? 'Simulated Training Accuracy'
-              : visualizerMode === 'adversarial_alignment'
-                ? 'Unadapted Domain Discrepancy Baseline'
-                : 'Ideal Simulation Performance Ceiling'
-          }
-          x={results.x}
-          y={results.baseline}
-          slot={2}
-          dashed
-          width={1.8}
-        />
-        <Curve
-          name={
-            visualizerMode === 'randomization_breadth'
-              ? 'Real-World Zero-Shot Transfer Accuracy'
-              : visualizerMode === 'adversarial_alignment'
-                ? 'Adapted Domain Discrepancy'
-                : 'Empirical Real-World Success Rate'
-          }
-          x={results.x}
-          y={results.y}
-          slot={0}
-          width={2.5}
-        />
-        <Points name="Operating States" x={results.x} y={results.y} slot={0} size={7} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

@@ -1,98 +1,148 @@
-import { useMemo, useState } from 'react'
-import { toRows } from 'aifn-compute/foundation/tensor'
-import type { CrossValidation } from 'aifn-compute/learning/validate'
-import { Select } from 'aifn-render/controls'
-import { PanelSlot } from 'aifn-render/layout'
-import { Bars, Curve, Plot, Plots, Raster, Readout, useAxis } from 'aifn-render/viz'
+import { useCallback, useMemo, useState } from 'react'
+import type { modelSelection } from 'omai-engine/learn'
+import { bars, cartesian, heatmap, referenceLines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { Controls, Readouts, ResponsiveChart, Select, useTokens } from 'omai-render/react'
 import { formatValue } from './format'
 import { registerKind, registerView } from './registry'
 
+/** The result of omai-engine `learn.modelSelection.crossValidate`. */
+type CrossValidateResult = modelSelection.CrossValidateResult
+
 export type CrossValidationPanelProps = {
-  /** The result of `crossValidate` (or the outer level of `nested`). */
-  result: CrossValidation<unknown>
+  /** The result of omai-engine `crossValidate` (or the outer level of a nested search). */
+  result: CrossValidateResult
   /** The metric drawn first (default: the first). */
   metric?: string
+  /** Which way each metric is better, shown as a readout when given. */
+  directions?: Readonly<Record<string, 'higher' | 'lower'>>
 }
 
-const ROLES = ['train', 'test'] as const
+const ROLES = ['unused', 'train', 'test', 'validation'] as const
+
+/** Most cells whose role is shown on hover (one hit area per cell). */
+const HOVER_CELLS = 4000
 
 /**
- * A cross-validation at a glance: the fold assignment matrix (one row per fold, one column per data row; train, test
- * or unused) above the chosen metric on each fold's test rows, with its mean and ± one standard deviation.
+ * A cross-validation at a glance: the fold assignment matrix (one row per fold, fold 1 on top, one column per data
+ * row; train, test, validation or unused) above the chosen metric on each fold's test rows, with its mean and ± one
+ * (population) standard deviation as reference lines.
  */
-export function CrossValidationPanel({ result, metric }: CrossValidationPanelProps) {
-  const names = Object.keys(result.scores)
-  const [chosen, setChosen] = useState(metric ?? names[0])
-  const shown = names.includes(chosen) ? chosen : names[0]
-  const { x, y, z } = useMemo(() => {
-    const rows = toRows(result.assignment)
-    const n = rows[0]?.length ?? 0
-    return {
-      x: Array.from({ length: n }, (_, i) => i),
-      y: rows.map((_, f) => f + 1),
-      z: rows,
+export function CrossValidationPanel({ result, metric, directions }: CrossValidationPanelProps) {
+  const t = useTokens()
+  const names = Object.keys(result.testScores)
+  const [chosen, setChosen] = useState(metric ?? names[0] ?? '')
+  const shown = names.includes(chosen) ? chosen : (names[0] ?? '')
+  const roles = useMemo(() => {
+    let n = 0
+    let validation = false
+    for (const f of result.folds) {
+      for (const i of f.train) n = Math.max(n, i + 1)
+      for (const i of f.test) n = Math.max(n, i + 1)
+      if (f.validation) {
+        validation = true
+        for (const i of f.validation) n = Math.max(n, i + 1)
+      }
     }
+    const z = result.folds.map((f) => {
+      const row = new Array<number>(n).fill(0)
+      for (const i of f.train) row[i] = 1
+      for (const i of f.test) row[i] = 2
+      if (f.validation) for (const i of f.validation) row[i] = 3
+      return row
+    })
+    return { n, z, top: validation ? 3 : 2 }
   }, [result])
-  const bars = useMemo(() => {
-    const scores = Array.from(result.scores[shown]?.data ?? [])
-    return {
-      folds: scores.map((_, f) => f),
-      scores,
-      labels: scores.map((_, f) => String(f + 1)),
-      ends: [-0.5, scores.length - 0.5],
-      mean: result.mean[shown],
-      sd: result.std[shown],
-    }
-  }, [result, shown])
-  const rowAxis = useAxis({ label: 'row' })
-  const foldRows = useAxis({ label: 'fold', format: (v) => v.toFixed(0) })
-  const foldAxis = useAxis({ label: 'fold', categories: bars.labels })
-  const scoreAxis = useAxis({ label: shown })
-  const { mean, sd, ends } = bars
+  const scores = useMemo(() => [...(result.testScores[shown] ?? [])], [result, shown])
+  const mean = result.mean[shown] ?? Number.NaN
+  const sd = result.std[shown] ?? Number.NaN
+  const roleColours = useMemo(() => [t.axis, t.tab0, t.tab1, t.tab2], [t])
+
+  const buildFolds = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          heatmap(roles.z, {
+            x: Array.from({ length: roles.n }, (_, i) => i),
+            y: roles.z.map((_, f) => f + 1),
+            smooth: 'cells',
+            range: [0, roles.top],
+            ramp: roleColours.slice(0, roles.top + 1),
+            colourBar: false,
+            ...(roles.n * roles.z.length <= HOVER_CELLS
+              ? { cellText: (v: number, f: number, i: number) => `fold ${f + 1}, row ${i}: ${ROLES[v] ?? ''}` }
+              : {}),
+          }),
+        ],
+        { figure: fig, legend: false, x: { label: 'row' }, y: { label: 'fold', inverse: true, splitLine: false } },
+      ),
+    [roles, roleColours],
+  )
+  const buildScores = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          bars(
+            scores.map((_, f) => String(f + 1)),
+            [{ name: shown, values: scores, colour: t.tab1 }],
+          ),
+          referenceLines({ y: [{ value: mean, label: 'mean' }] }, { colour: t.fg }),
+          ...(Number.isFinite(sd)
+            ? [
+                referenceLines(
+                  {
+                    y: [
+                      { value: mean - sd, label: '− 1 sd' },
+                      { value: mean + sd, label: '+ 1 sd' },
+                    ],
+                  },
+                  { colour: t.muted, dash: 'dashed' as const },
+                ),
+              ]
+            : []),
+        ],
+        { figure: fig, legend: false, x: { label: 'fold' }, y: { label: shown } },
+      ),
+    [scores, shown, mean, sd, t],
+  )
+  const direction = directions?.[shown]
   return (
-    <>
+    <div className="flex min-w-0 flex-col gap-3">
       {names.length > 1 && (
-        <PanelSlot slot="controls">
+        <Controls>
           <Select label="metric" value={shown} onChange={setChosen} options={names} />
-        </PanelSlot>
+        </Controls>
       )}
-      <PanelSlot slot="readouts">
-        <>
-          <Readout label="folds" value={result.folds.length} />
-          <Readout label={`mean ${shown}`} value={formatValue(result.mean[shown])} />
-          <Readout label="sd over folds" value={formatValue(result.std[shown])} />
-          <Readout label="direction" value={`${result.directions[shown]} is better`} />
-        </>
-      </PanelSlot>
-      <Plots rows={2} heights={[55, 45]}>
-        <Plot x={rowAxis} y={foldRows}>
-          <Raster x={x} y={y} z={z} scale="categorical" categoryNames={ROLES} valueLabel="role" />
-        </Plot>
-        <Plot x={foldAxis} y={scoreAxis}>
-          <Bars name={shown} x={bars.folds} y={bars.scores} slot={1} />
-          <Curve name="mean" x={ends} y={[mean, mean]} emphasis />
-          {Number.isFinite(sd) && <Curve name="± 1 sd" x={ends} y={[mean - sd, mean - sd]} muted dashed />}
-          {Number.isFinite(sd) && <Curve name="± 1 sd" x={ends} y={[mean + sd, mean + sd]} muted dashed />}
-        </Plot>
-      </Plots>
-    </>
+      <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground" aria-label="roles">
+        {ROLES.slice(0, roles.top + 1).map((r, k) => (
+          <span key={r} className="inline-flex items-center gap-1.5">
+            <span className="size-2.5 rounded-sm" style={{ background: roleColours[k] }} />
+            {r}
+          </span>
+        ))}
+      </div>
+      <ResponsiveChart aspect={720 / Math.min(220, 60 + 18 * roles.z.length)} build={buildFolds} />
+      <ResponsiveChart aspect={720 / 220} build={buildScores} />
+      <Readouts
+        items={[
+          { label: 'folds', value: result.folds.length },
+          { label: `mean ${shown}`, value: formatValue(mean) },
+          { label: 'sd over folds', value: formatValue(sd) },
+          ...(direction ? [{ label: 'direction', value: `${direction} is better` }] : []),
+        ]}
+      />
+    </div>
   )
 }
 
 registerKind(
   'cross-validation',
-  (o) =>
-    typeof o === 'object' &&
-    o !== null &&
-    'assignment' in o &&
-    'scores' in o &&
-    'folds' in o &&
-    typeof (o as CrossValidation<unknown>).splitter === 'string',
+  (o) => typeof o === 'object' && o !== null && 'testScores' in o && 'folds' in o && 'mean' in o && 'std' in o,
 )
-registerView<CrossValidation<unknown>>({
+registerView<CrossValidateResult>({
   key: 'cross-validation/folds',
   kind: 'cross-validation',
   description: 'The fold assignment matrix above a metric on each fold, with its mean and ± one standard deviation.',
-  title: (r) => `Cross-validation: ${r.splitter}`,
+  title: (r) => `Cross-validation: ${r.folds.length} folds`,
   render: (r) => <CrossValidationPanel result={r} />,
 })

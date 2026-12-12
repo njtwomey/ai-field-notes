@@ -1,21 +1,11 @@
-import { useMemo } from 'react'
-import { rungeKutta } from 'aifn-compute/dynamics/ode'
-import { trace } from 'aifn-compute/foundation/trace'
-import { toFlat } from 'aifn-compute/foundation/tensor'
-import {
-  Curve,
-  Figure,
-  float,
-  formatNumber,
-  int,
-  Player,
-  Plot,
-  Points,
-  Readout,
-  useAxis,
-  useFigureState,
-  usePlayhead,
-} from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { RK4, rkStep } from 'omai-engine/dynamics/ode'
+import { tensor, toFlat, type Value } from 'omai-engine/tensor'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, Player, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { ReadoutGroups, useKeptPlayback } from '../_shared/figure'
 import { amplitude, blobSheet, linearRate, perturbedSheet } from './sheet'
 
 /** Frames kept for the player. */
@@ -25,36 +15,34 @@ const fmt = (v: number) => formatNumber(v)
 
 /** Krasny's vortex-blob sheet rolling up, with its amplitude against the linear growth law. */
 export function SheetRollUp() {
-  const state = useFigureState({
-    blobs: int(150, { label: 'blobs N', ge: 16, le: 400, suggestions: [64, 100, 150, 200, 300] }),
-    delta: float(0.2, { label: 'smoothing δ', ge: 0, le: 1, suggestions: [0, 0.05, 0.1, 0.2, 0.3, 0.5] }),
-    eps: float(0.01, { label: 'amplitude ε', gt: 0, le: 0.1, suggestions: [0.001, 0.005, 0.01, 0.03] }),
-    duration: float(3, { label: 'duration t', gt: 0, le: 8, suggestions: [1, 2, 3, 4] }),
-    dt: float(0.01, { label: 'RK4 step Δt', gt: 0, le: 0.05, suggestions: [0.005, 0.01, 0.02] }),
-  })
-  const { blobs, delta, eps, duration, dt } = state
+  const tk = useTokens()
+  const { values, set } = useParams({ blobs: 150, delta: 0.2, eps: 0.01, duration: 3, dt: 0.01 })
+  const { blobs, delta, eps, duration, dt } = values
 
   const run = useMemo(() => {
     const steps = Math.max(1, Math.round(duration / dt))
     const every = Math.max(1, Math.round(steps / FRAMES))
-    const tr = trace(
-      rungeKutta(blobSheet(blobs, delta), 'rk4', { stepSize: dt }),
-      { x0: perturbedSheet(blobs, eps) },
-      steps,
-      {
-        every,
-        keep: 'all',
-        timing: false,
-        stopOnNonFinite: false,
-      },
-    )
-    const frames = tr.steps.map((s) => toFlat(s.x))
-    return { frames, times: tr.steps.map((s) => s.time), amps: frames.map(amplitude) }
+    // RK4 steps of dt, keeping every `every`-th step and the last.
+    const f = blobSheet(blobs, delta)
+    const z0 = perturbedSheet(blobs, eps)
+    let z: Value = tensor(z0)
+    let time = 0
+    const frames = [z0]
+    const times = [0]
+    for (let k = 1; k <= steps; k++) {
+      z = rkStep(f, time, z, dt, RK4)
+      time += dt
+      if (k % every === 0 || k === steps) {
+        frames.push(toFlat(z))
+        times.push(time)
+      }
+    }
+    return { frames, times, amps: frames.map(amplitude) }
   }, [blobs, delta, eps, duration, dt])
 
   const count = run.frames.length
-  const [frame, setFrame] = usePlayhead(count)
-  const at = Math.min(frame, count - 1)
+  const playback = useKeptPlayback(count)
+  const at = Math.min(playback.frame, count - 1)
   const z = run.frames[at]
 
   // The sheet over one period, closed by the first blob shifted one period to the right.
@@ -81,50 +69,134 @@ export function SheetRollUp() {
     }
   }, [run, eps, sigma])
 
-  const xAxis = useAxis({ label: 'x', range: [0, 1] })
-  const yAxis = useAxis({ label: 'y', range: [-0.32, 0.32], equal: xAxis })
-  const tAxis = useAxis({ label: 't', range: [0, duration] })
-  const aAxis = useAxis({ label: 'amplitude', log: true, range: [eps / 2, 1] })
+  const buildSheet = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([{ name: 'sheet', x: sheet.x, y: sheet.y, colour: tk.tab0, width: 1.5 }]),
+          points([{ name: 'blobs', x: sheet.x.slice(0, blobs), y: sheet.y.slice(0, blobs), colour: tk.tab0, size: 3 }]),
+        ],
+        {
+          figure: fig,
+          aspect: 'equal',
+          x: { label: 'x', limits: [0, 1] },
+          y: { label: 'y', limits: [-0.32, 0.32] },
+        },
+      ),
+    [sheet, blobs, tk],
+  )
+  const buildGrowth = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name: 'measured amplitude',
+              x: run.times.slice(0, at + 1),
+              y: run.amps.slice(0, at + 1),
+              colour: tk.tab0,
+            },
+            { name: 'ε e^{σt}, δ-sheet', x: run.times, y: growth.blob, colour: tk.tab1, dash: 'dashed' },
+            { name: 'ε e^{πt}, sharp sheet', x: run.times, y: growth.sheet, colour: tk.muted, dash: 'dashed' },
+          ]),
+        ],
+        {
+          figure: fig,
+          x: { label: 't', limits: [0, duration] },
+          y: { label: 'amplitude', scale: 'log', limits: [eps / 2, 1] },
+        },
+      ),
+    [run, at, growth, duration, eps, tk],
+  )
+
   return (
-    <Figure
+    <FigureFrame
       title="Vortex-sheet roll-up"
-      state={state}
+      width="fill"
+      height="auto"
+      playback={playback}
       controls={
-        <Player
-          value={at}
-          onChange={setFrame}
-          count={count}
-          label="time"
-          format={(v) => `t = ${formatNumber(run.times[Math.min(v, count - 1)])}`}
-        />
+        <div className="flex w-full flex-col gap-3">
+          <div className="flex flex-wrap items-end gap-3">
+            <NumberField
+              label="blobs N"
+              value={blobs}
+              onChange={(v) => set({ blobs: v })}
+              min={16}
+              max={400}
+              integer
+              ladder={[64, 100, 150, 200, 300]}
+              slider={false}
+            />
+            <NumberField
+              label="smoothing δ"
+              value={delta}
+              onChange={(v) => set({ delta: v })}
+              min={0}
+              max={1}
+              ladder={[0, 0.05, 0.1, 0.2, 0.3, 0.5]}
+              slider={false}
+            />
+            <NumberField
+              label="amplitude ε"
+              value={eps}
+              onChange={(v) => set({ eps: v })}
+              min={0.0001}
+              max={0.1}
+              ladder={[0.001, 0.005, 0.01, 0.03]}
+              slider={false}
+            />
+            <NumberField
+              label="duration t"
+              value={duration}
+              onChange={(v) => set({ duration: v })}
+              min={0.01}
+              max={8}
+              ladder={[1, 2, 3, 4]}
+              slider={false}
+            />
+            <NumberField
+              label="RK4 step Δt"
+              value={dt}
+              onChange={(v) => set({ dt: v })}
+              min={0.0005}
+              max={0.05}
+              ladder={[0.005, 0.01, 0.02]}
+              slider={false}
+            />
+          </div>
+          <div className="flex flex-col gap-1">
+            <span className="text-xs text-muted-foreground">time</span>
+            <Player controller={playback} stamp={(v) => `t = ${formatNumber(run.times[Math.min(v, count - 1)])}`} />
+          </div>
+        </div>
       }
-      readouts={{
-        now: (
-          <>
-            <Readout label="t" value={fmt(run.times[at])} />
-            <Readout label="amplitude" value={fmt(run.amps[at])} />
-          </>
-        ),
-        'linear growth rates': (
-          <>
-            <Readout label="σ, wavelength 1 (δ-sheet)" value={fmt(sigma)} />
-            <Readout label="σ, wavelength 1 (sharp sheet)" value={fmt(Math.PI)} />
-            <Readout label={`σ, wavelength 1/${shortest} (δ-sheet)`} value={fmt(sigmaShort)} />
-            <Readout label={`σ, wavelength 1/${shortest} (δ = 0)`} value={fmt(sigmaShortBare)} />
-          </>
-        ),
-      }}
       caption="One period of a vortex sheet carrying unit circulation, discretised by N blobs (dots) and started on the growing mode with amplitude ε. The flow above the sheet moves left at ½ and the flow below moves right at ½. Play the time: the wave grows, steepens and rolls up into a spiral around x = ½. The lower chart compares the measured amplitude (half the height of the sheet) with the linear law ε e^{σt}. Set δ to 0 for Rosenhead's point vortices: the shortest waves then grow fastest, they amplify rounding errors, and the sheet turns ragged by about t = 0.3. Larger δ slows the roll-up and gives fewer, fatter turns."
     >
-      <Plot x={xAxis} y={yAxis} height={300}>
-        <Curve name="sheet" x={sheet.x} y={sheet.y} slot={0} width={1.5} silent />
-        <Points name="blobs" x={sheet.x.slice(0, blobs)} y={sheet.y.slice(0, blobs)} slot={0} thin size={3} />
-      </Plot>
-      <Plot x={tAxis} y={aAxis} height={200}>
-        <Curve name="measured amplitude" x={run.times.slice(0, at + 1)} y={run.amps.slice(0, at + 1)} slot={0} />
-        <Curve name="ε e^{σt}, δ-sheet" x={run.times} y={growth.blob} slot={1} dashed />
-        <Curve name="ε e^{πt}, sharp sheet" x={run.times} y={growth.sheet} muted dashed />
-      </Plot>
-    </Figure>
+      <div className="flex flex-col gap-3">
+        <ResponsiveChart aspect={720 / 300} narrowAspect={1.4} build={buildSheet} />
+        <ResponsiveChart aspect={720 / 200} narrowAspect={1.8} build={buildGrowth} />
+        <ReadoutGroups
+          groups={[
+            {
+              title: 'now',
+              items: [
+                { label: 't', value: fmt(run.times[at]) },
+                { label: 'amplitude', value: fmt(run.amps[at]) },
+              ],
+            },
+            {
+              title: 'linear growth rates',
+              items: [
+                { label: 'σ, wavelength 1 (δ-sheet)', value: fmt(sigma) },
+                { label: 'σ, wavelength 1 (sharp sheet)', value: fmt(Math.PI) },
+                { label: `σ, wavelength 1/${shortest} (δ-sheet)`, value: fmt(sigmaShort) },
+                { label: `σ, wavelength 1/${shortest} (δ = 0)`, value: fmt(sigmaShortBare) },
+              ],
+            },
+          ]}
+        />
+      </div>
+    </FigureFrame>
   )
 }

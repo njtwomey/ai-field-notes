@@ -8,9 +8,9 @@
 @import '@fontsource-variable/geist';
 @import '@fontsource-variable/geist-mono';
 @import 'katex/dist/katex.min.css';
-/* Tailwind only generates the classes it finds: scan the lab and the installed aifn-render package. */
+/* Tailwind only generates the classes it finds: scan the lab and the installed omai-render package. */
 @source '.';
-@source '../../node_modules/aifn-render';
+@source '../../node_modules/omai-render/dist/react';
 
 @custom-variant dark (&:is(.dark *));
 

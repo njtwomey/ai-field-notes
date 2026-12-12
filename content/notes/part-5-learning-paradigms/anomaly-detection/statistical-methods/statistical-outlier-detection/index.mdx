@@ -1,21 +1,21 @@
 ---
 title: 'Statistical outlier detection'
 kind: overview
-summary: 'Flagging values that a fitted distribution makes improbable: z-scores and robust z-scores from the median and MAD, Grubbs'' test for one extreme value, Mahalanobis distance with robust covariance for vectors, and extreme value theory for thresholds in the tail.'
+summary: 'Flagging values that a fitted distribution makes improbable: z-scores and robust z-scores, Grubbs'' test for one extreme value, Mahalanobis distance with robust covariance, per-feature histogram and tail scores, and extreme value theory for thresholds in the tail.'
 tags: [anomaly-detection, outliers, robust-statistics]
 aliases: []
 requires: [gaussian-distribution, anomaly-detection]
-related: [anomaly-detection, deep-anomaly-detection]
-references: [iglewicz1993, coles2001]
+related: [anomaly-detection, deep-anomaly-detection, robust-covariance-estimation]
+references: [iglewicz1993, coles2001, goldstein2012hbos, li2022ecod]
 status: draft
-updated: 2026-10-12
+updated: 2026-12-11
 ---
 
 <Definition>
 **Statistical outlier detection** fits a probability model to the data, usually a Gaussian or a model of its tail, and
 flags points that the model makes improbable. Each method states its threshold as a probability, so the expected number
-of false alarms on normal data is known in advance. The methods in this topic work on one variable or on a vector with
-few dimensions, and need no labelled anomalies.
+of false alarms on normal data is known in advance. The methods in this topic need no labelled anomalies. Most work on
+one variable or on a vector with few dimensions; per-feature scores scale to many.
 </Definition>
 
 ## What it is for
@@ -44,7 +44,13 @@ sample is an outlier, with a critical value from a Student $t$ quantile. It is a
 **Several variables at once.** <NoteLink to="mahalanobis-distance-outliers" /> measures distance from the centre in
 units of the covariance. For Gaussian data the squared distance follows a $\ChiSq(p)$ distribution with $p$ the number
 of variables, which sets the threshold. A robust covariance estimate such as the minimum covariance determinant
-prevents masking.
+prevents masking; <NoteLink to="robust-covariance-estimation" /> covers these estimators.
+
+**Many features, one at a time.** <NoteLink to="histogram-based-and-copula-outlier-scores" /> estimates each feature's
+distribution separately, by a histogram (HBOS) or an empirical distribution function (COPOD, ECOD), and sums the
+negative log densities or tail probabilities <Cite id="goldstein2012hbos" /> <Cite id="li2022ecod" />. The scores
+cost linear time and need no covariance, so they scale to thousands of features, but they miss points that are
+anomalous only in combination.
 
 **Thresholds in the tail.** <NoteLink to="extreme-value-theory-for-anomalies" /> models only the excesses over a high
 threshold, which follow a generalised Pareto distribution <Cite id="coles2001" />. It gives thresholds for very small
@@ -56,6 +62,8 @@ false-alarm rates, even beyond the largest value observed, and applies to the sc
   introduces masking and robust estimates.
 - <NoteLink to="grubbs-test" /> and <NoteLink to="mahalanobis-distance-outliers" /> extend it to a formal test and to
   several variables. They are independent of each other.
+- <NoteLink to="histogram-based-and-copula-outlier-scores" /> follows the Mahalanobis note: it trades the covariance
+  for per-feature estimates and shows what that loses.
 - <NoteLink to="extreme-value-theory-for-anomalies" /> stands alone and is useful with every other family of
   detectors.
 

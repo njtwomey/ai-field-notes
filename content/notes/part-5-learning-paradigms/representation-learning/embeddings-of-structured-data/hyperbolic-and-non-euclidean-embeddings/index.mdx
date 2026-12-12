@@ -2,25 +2,355 @@
 title: 'Hyperbolic and non-Euclidean embeddings'
 kind: concept
 summary: 'Poincaré embeddings place a hierarchy''s nodes in the hyperbolic ball, where volume grows exponentially with radius, so trees embed in two dimensions with low distortion. They are fitted by Riemannian gradient descent; mixed-curvature spaces add spherical and flat factors.'
-tags: [representation-learning, graphs, embeddings, geometry]
-aliases: ['Poincaré embeddings', 'mixed-curvature embeddings']
+tags: [representation-learning, graphs, embeddings, geometry, worked-example]
+aliases: ['Poincaré embeddings', 'mixed-curvature embeddings', 'product-space embeddings']
 requires: [hyperbolic-geometry-and-embeddings, node-embeddings]
-related: [knowledge-graph-embeddings, riemannian-geometry-and-manifolds]
-references: []
-status: stub
-updated: 2026-10-17
+related:
+  [
+    riemannian-geometry-and-manifolds,
+    knowledge-graph-embeddings,
+    translational-and-rotational-knowledge-graph-models,
+    multidimensional-scaling,
+    graph-convolutional-network,
+    mean-average-precision-and-mean-reciprocal-rank,
+    sampled-softmax-and-negative-sampling,
+    floating-point-arithmetic,
+    clip,
+  ]
+references:
+  [
+    nickel2017,
+    sarkar2011,
+    sala2018,
+    bonnabel2013,
+    becigneul2019,
+    nickel2018lorentz,
+    gu2019mixed,
+    balazevic2019murp,
+    chami2020atth,
+    chami2019,
+    desai2023meru,
+  ]
+status: draft
+updated: 2026-12-05
 ---
 
+import { PoincareTraining } from './PoincareTraining'
+import { TreeDistortion } from './TreeDistortion'
+
 <Definition>
-To be written.
+A **hyperbolic embedding** maps the nodes of a graph, usually a hierarchy, to points of a space of constant negative
+curvature, so that the geodesic distance between two points reflects the distance or
+the ancestry of their nodes in the graph. **Poincaré embeddings** use the Poincaré ball
+$\mathbb{B}^d = \set{\zvec \in \reals^d : \norm{\zvec} < 1}$ and fit the points by Riemannian gradient descent on a loss
+over related pairs <Cite id="nickel2017" />. **Non-Euclidean embeddings** in general choose the geometry to suit the
+data: negative curvature for trees, positive curvature for cycles, zero curvature for grids, and products of such spaces
+for graphs that mix them <Cite id="gu2019mixed" />.
 </Definition>
 
 ## Intuition
 
+A hierarchy grows exponentially. A tree in which every node has $b$ children has $b^h$ nodes at depth $h$. A
+<NoteLink to="node-embeddings">node embedding</NoteLink> in $\reals^d$ that keeps parents near their children and
+unrelated nodes apart must place those nodes in a ball whose radius grows with $h$. The room in a Euclidean ball of
+radius $r$ grows only as $r^d$. The deep levels of the tree run out of space: siblings and cousins are squeezed
+together, and a downstream model can no longer tell them apart.
+
+The hyperbolic plane has the room a tree needs. A circle of radius $r$ in it has circumference $2\pi \sinh r$, which
+grows like $\pi e^r$ (<NoteLink to="hyperbolic-functions">hyperbolic functions</NoteLink>). The number of points that
+fit on such a circle at a fixed spacing therefore grows exponentially with $r$, at the rate at which a tree's levels
+grow with depth. A tree can be drawn in the hyperbolic plane with the root at the centre, each level on a larger circle
+and every edge of the same length, and no level is crowded.
+
+The geometry also matches the tree's paths. The path between two leaves of a tree climbs to their lowest common
+ancestor and descends again. The geodesic between two points far from the centre of the hyperbolic plane bends towards
+the centre and back out (<NoteLink to="hyperbolic-geometry-and-embeddings">hyperbolic geometry and
+embeddings</NoteLink>). In a Poincaré embedding the norm of a point records the depth of its node, with general
+concepts near the origin and specific ones near the boundary, and the direction of the point records its branch.
+
 ## Details
+
+### The Poincaré ball
+
+The Poincaré ball is the open unit ball with the metric $g_{\zvec} = \lambda_{\zvec}^2 \I$, where
+$\lambda_{\zvec} = 2 / (1 - \norm{\zvec}^2)$ is the conformal factor. The distance between two points
+$\uvec, \vvec \in \mathbb{B}^d$ is
+
+$$
+d_{\mathbb{B}}(\uvec, \vvec) = \arcosh\paren{1 + \frac{2 \norm{\uvec - \vvec}^2}{(1 - \norm{\uvec}^2)(1 - \norm{\vvec}^2)}} .
+$$
+
+A point at Euclidean norm $\rho$ lies at hyperbolic distance $r = 2 \artanh \rho$ from the origin. Conversely, a point
+at hyperbolic radius $r$ has Euclidean norm $\rho = \tanh(r / 2)$ and a gap to the boundary of
+$1 - \rho \approx 2 e^{-r}$. Möbius addition $\oplus$, the hyperbolic counterpart of translation, and the exponential
+map are defined in <NoteLink to="hyperbolic-geometry-and-embeddings">hyperbolic geometry and embeddings</NoteLink>; the
+map $\xvec \mapsto \avec \oplus \xvec$ is an isometry that carries the origin to $\avec$.
+
+### Distortion
+
+The quality of an embedding $f$ of a graph with hop distances $d_G$ is measured by its **distortion**. For a pair of
+nodes $(u, v)$, write $\rho_{uv} = d(f(u), f(v)) / d_G(u, v)$ for the ratio of embedded to graph distance. The
+**worst-case distortion** is $\max \rho_{uv} / \min \rho_{uv}$ over all pairs, which is 1 for
+an embedding that is exact up to a common scale. The **average distortion** is the mean of $\abs{s \rho_{uv} - 1}$ over
+pairs, the mean relative error of the distances after rescaling them by a factor $s$ <Cite id="sala2018" />. In the
+figures, $s$ is fitted by least squares.
+
+A volume argument bounds what Euclidean space can do. Take a star, a centre joined to $n$ leaves, so that the leaves are
+at graph distance 1 from the centre and 2 from each other. Suppose an embedding in $\reals^d$ has every ratio between
+$s$ and $Ds$, so that its worst-case distortion is at most $D$. The leaves are then at least $2s$ apart, and balls of
+radius $s$ around them do not overlap. Every leaf is within $Ds$ of the centre, so all of these balls lie inside one
+ball of radius $(D + 1)s$. Comparing volumes,
+
+$$
+n\, s^d \le (D + 1)^d s^d \quad\Longrightarrow\quad D \ge n^{1/d} - 1 .
+$$
+
+In a fixed dimension, the distortion of a star grows without bound with the number of leaves. The same argument applies
+to the $b^h$ nodes at depth $h$ of a tree with $b$ children per node, which are all at graph distance $h$ from the root
+and at least 2 from each other. Their balls of radius $s$ lie inside a ball of radius $(Dh + 1)s$ around the root, so
+$D \ge (b^{h/d} - 1) / h$, which grows exponentially with the depth in any fixed dimension.
+
+### Sarkar's construction
+
+Sarkar showed that every tree embeds in the hyperbolic plane with worst-case distortion as close to 1 as desired, by a
+construction that needs no optimisation <Cite id="sarkar2011" />:
+
+1. Place the root at the origin and its children at hyperbolic distance $\tau$, evenly spread in angle.
+2. For each later node $u$ at $\zvec_u$, apply the isometry $\xvec \mapsto (-\zvec_u) \oplus \xvec$, which moves $u$ to
+   the origin. Its parent then lies at distance $\tau$ in some direction. Place the children of $u$ at distance $\tau$,
+   at angles evenly spread among the remaining directions.
+3. Undo the isometry with $\xvec \mapsto \zvec_u \oplus \xvec$.
+
+Every edge has hyperbolic length $\tau$, and siblings are separated by the largest angle available. As $\tau$ grows, the
+tree path between two nodes runs ever closer to the geodesic between their points, and the distortion approaches 1. Sala
+et al. embedded the WordNet noun hierarchy this way in two dimensions with a <Gloss name="mean-average-precision" /> of
+0.989, against 0.87 for Poincaré embeddings in 200 dimensions <Cite id="sala2018" />. The price is precision. A node at
+depth $h$ sits at a hyperbolic radius of up to $h\tau$, so its gap to the boundary is about $2 e^{-h\tau}$, and the
+number of bits needed to store its coordinates grows in proportion to $h\tau$. Sala et al. derived matching upper and
+lower bounds on this trade-off between precision, dimension and distortion <Cite id="sala2018" />.
+
+The figure builds the construction for a balanced tree and compares it with the best Euclidean layout found by
+<NoteLink to="multidimensional-scaling">metric multidimensional scaling</NoteLink> (<Gloss name="mds" />) of the same
+hop distances, in 1 to 8 dimensions.
+
+<TreeDistortion />
+
+### Poincaré embeddings
+
+Nickel and Kiela learn the points instead of constructing them, from a list of related pairs alone
+<Cite id="nickel2017" />. The data are the pairs $\Dcal = \set{(u, v)}$ of a relation, such as the is-a pairs of the
+transitive closure of a taxonomy, in which a dog is related to every one of its ancestors. For a pair $(u, v)$, the set
+$\Ncal(u)$ holds $v$ and a sample of nodes $v'$ with $(u, v') \notin \Dcal$, 10 of them per pair in the paper. With
+embeddings $\Theta = \set{\thetavec_u}$, the loss is a softmax over distances:
+
+$$
+\Lcal(\Theta) = -\sum_{(u, v) \in \Dcal} \log \frac{e^{-d_{\mathbb{B}}(\thetavec_u, \thetavec_v)}}{\sum_{v' \in \Ncal(u)}
+e^{-d_{\mathbb{B}}(\thetavec_u, \thetavec_{v'})}} .
+$$
+
+The loss pulls related nodes together and pushes the sampled unrelated ones apart, as
+<NoteLink to="sampled-softmax-and-negative-sampling">negative sampling</NoteLink> does for
+<NoteLink to="random-walk-embeddings">random-walk embeddings</NoteLink>. The loss never mentions depth. The hierarchy
+appears because the root is related to every node and is pulled towards all of them, which puts it near the origin,
+while a leaf is related only to its ancestors and is pushed away from everything else, towards the boundary.
+
+On the transitive closure of the WordNet noun hierarchy, 82,115 nouns and 743,241 is-a pairs, Poincaré embeddings in 5
+dimensions reconstructed the pairs with a mean rank of 4.9 and a mean average precision of 0.823. Euclidean embeddings
+trained the same way reached a mean rank of 1157.3 and a mean average precision of 0.168 in 200 dimensions
+<Cite id="nickel2017" />. On four co-authorship networks, Poincaré embeddings also reconstructed and predicted links
+better than Euclidean ones, most clearly in low dimensions <Cite id="nickel2017" />.
+
+### Riemannian gradient descent
+
+The points must stay inside the ball, and a Euclidean gradient step treats a move near the boundary, which covers a long
+hyperbolic distance, like the same move near the centre. Riemannian <Gloss name="sgd" /> corrects this
+<Cite id="bonnabel2013" />. The Riemannian gradient $\nabla_R \Lcal$ is the tangent vector that represents the
+derivative of the loss in the metric: $g_{\thetavec}(\nabla_R \Lcal, \wvec) = \nabla_E \Lcal\transpose \wvec$ for every
+direction $\wvec$, where $\nabla_E \Lcal$ is the ordinary Euclidean gradient
+(<NoteLink to="riemannian-geometry-and-manifolds">Riemannian geometry</NoteLink>). With
+$g_{\thetavec} = \lambda_{\thetavec}^2 \I$, the left side is $\lambda_{\thetavec}^2 (\nabla_R \Lcal)\transpose \wvec$.
+The two sides agree for every $\wvec$ only if
+
+$$
+\nabla_R \Lcal = \frac{1}{\lambda_{\thetavec}^2} \nabla_E \Lcal = \frac{(1 - \norm{\thetavec}^2)^2}{4}\, \nabla_E \Lcal .
+$$
+
+Nickel and Kiela step along a straight line,
+$\thetavec \leftarrow \operatorname{proj}\paren{\thetavec - \eta\, \nabla_R \Lcal}$ with
+<Gloss name="learning-rate">learning rate</Gloss> $\eta$, where $\operatorname{proj}$ moves a point that has left the
+ball back to norm $1 - \varepsilon$, with $\varepsilon = 10^{-5}$ <Cite id="nickel2017" />. The factor
+$(1 - \norm{\thetavec}^2)^2 / 4$ shrinks the step near the boundary by the square of the factor by which the metric
+stretches lengths there. The step therefore covers a hyperbolic length of
+$\lambda_{\thetavec} \norm{\eta \nabla_R \Lcal} = \eta \norm{\nabla_E \Lcal} / \lambda_{\thetavec}$, which is $\eta$
+times the length of the gradient measured in the metric, wherever $\thetavec$ is. Their recipe also starts every point
+uniformly in $(-0.001, 0.001)^d$ and runs 10 burn-in epochs at a tenth of the learning rate, so that the branches
+separate in angle before any point moves far out.
+
+<Derivation title="The Euclidean gradient of the Poincaré distance">
+Fix $\xvec \in \mathbb{B}^d$ and write $\alpha = 1 - \norm{\thetavec}^2$, $\beta = 1 - \norm{\xvec}^2$ and
+$\gamma = 1 + 2 \norm{\thetavec - \xvec}^2 / (\alpha\beta)$, so that
+$d_{\mathbb{B}}(\thetavec, \xvec) = \arcosh \gamma$. The derivative of $\arcosh$ is $1 / \sqrt{\gamma^2 - 1}$. By the
+quotient rule, with $\partial \alpha / \partial \thetavec = -2\thetavec$,
+
+$$
+\begin{aligned}
+\frac{\partial \gamma}{\partial \thetavec}
+&= \frac{2}{\beta} \paren{\frac{2(\thetavec - \xvec)}{\alpha} + \frac{2 \norm{\thetavec - \xvec}^2 \thetavec}{\alpha^2}} \\
+&= \frac{4}{\beta \alpha^2} \paren{\alpha (\thetavec - \xvec) + \norm{\thetavec - \xvec}^2 \thetavec} .
+\end{aligned}
+$$
+
+Expanding $\alpha (\thetavec - \xvec) + (\norm{\thetavec}^2 - 2 \inner{\thetavec}{\xvec} + \norm{\xvec}^2) \thetavec$,
+the terms in $\norm{\thetavec}^2 \thetavec$ cancel and the bracket equals
+$(\norm{\xvec}^2 - 2 \inner{\thetavec}{\xvec} + 1) \thetavec - \alpha \xvec$. Hence
+
+$$
+\frac{\partial d_{\mathbb{B}}(\thetavec, \xvec)}{\partial \thetavec} = \frac{4}{\beta \sqrt{\gamma^2 - 1}}
+\paren{\frac{\norm{\xvec}^2 - 2 \inner{\thetavec}{\xvec} + 1}{\alpha^2} \thetavec - \frac{\xvec}{\alpha}} ,
+$$
+
+the formula of Nickel and Kiela <Cite id="nickel2017" />. The gradient of the loss follows by the chain rule: for a pair
+$(u, v)$ with softmax weights $p_{v'}$ over $\Ncal(u)$, the derivative of its term with respect to
+$d_{\mathbb{B}}(\thetavec_u, \thetavec_v)$ is $1 - p_v$, and with respect to
+$d_{\mathbb{B}}(\thetavec_u, \thetavec_{v'})$ for a sampled $v' \ne v$ it is $-p_{v'}$.
+</Derivation>
+
+The figure trains Poincaré embeddings of a balanced tree's transitive closure in the disc and, with the same loss and
+the Euclidean distance, in the plane.
+
+<PoincareTraining />
+
+### The Lorentz model
+
+The Poincaré ball is one of several models of the same space. The **Lorentz model** represents $d$-dimensional
+hyperbolic space as the upper sheet of a hyperboloid in $\reals^{d+1}$,
+$\set{\xvec : \inner{\xvec}{\xvec}_{\mathrm{L}} = -1,\ x_0 > 0}$, with the Lorentzian product
+$\inner{\xvec}{\yvec}_{\mathrm{L}} = -x_0 y_0 + \sum_{i=1}^d x_i y_i$ and the distance
+$\arcosh(-\inner{\xvec}{\yvec}_{\mathrm{L}})$. The map $\zvec = (x_1, \dots, x_d) / (1 + x_0)$ carries a point of the
+hyperboloid to the Poincaré ball. The Lorentz distance has no denominator that vanishes at the boundary. The exponential
+map, which follows the geodesic from $\xvec$ in the direction of a tangent vector $\vvec$ for a length
+$\norm{\vvec}_{\mathrm{L}} = \inner{\vvec}{\vvec}_{\mathrm{L}}^{1/2}$, has the closed form
+
+$$
+\exp_{\xvec}(\vvec) = \cosh(\norm{\vvec}_{\mathrm{L}})\, \xvec + \sinh(\norm{\vvec}_{\mathrm{L}})\, \frac{\vvec}{\norm{\vvec}_{\mathrm{L}}} ,
+$$
+
+so a Riemannian step can follow the geodesic exactly. Nickel and Kiela found learning in the Lorentz model substantially
+more efficient than in the Poincaré ball, with the largest gains in low dimensions <Cite id="nickel2018lorentz" />.
+
+### Curvature that matches the data
+
+Most graphs are not trees. A cycle of $m$ nodes embeds exactly in a circle of circumference $m$ with arc-length
+distance, the geometry of a sphere. A large circle in the hyperbolic plane is a poor fit for the cycle: a circle of
+circumference $m$ there has radius $\arsinh(m / 2\pi) \approx \ln(m / \pi)$, so opposite nodes, $m/2$ apart in the
+graph, end up only about $2 \ln(m / \pi)$ apart. A grid embeds exactly in flat space. Gu et al. embed a graph in a
+product of spherical, Euclidean and hyperbolic factors, with the distance $d_{\mathcal{P}} = \paren{\sum_i d_i^2}^{1/2}$
+over the factors' distances $d_i$, and learn each factor's curvature together with the points <Cite id="gu2019mixed" />.
+A graph with tree-like and cyclic parts then places each part in the factor that fits it.
+
+### Hyperbolic models in practice
+
+Hyperbolic embeddings reach beyond single hierarchies:
+
+- **Knowledge graphs.** A knowledge graph often holds several hierarchies at once, one per relation. MuRP, a hyperbolic
+  <Gloss name="kge" />, transforms the head entity by a relation-specific Möbius
+  matrix-vector product and Möbius addition in the Poincaré ball, and
+  outperforms its Euclidean counterpart on link prediction, most clearly in low dimensions
+  <Cite id="balazevic2019murp" />. Chami et al. combine hyperbolic reflections and rotations with attention to capture
+  both hierarchies and the relation patterns of
+  <NoteLink to="translational-and-rotational-knowledge-graph-models">rotational models</NoteLink>
+  <Cite id="chami2020atth" />.
+- **<Gloss name="gnn">Graph neural networks</Gloss>.** Hyperbolic graph convolutional networks define the operations of
+  a <NoteLink to="graph-convolutional-network">graph convolutional network</NoteLink> in the hyperboloid model, with a
+  trainable curvature at each layer <Cite id="chami2019" />.
+- **Images and text.** MERU trains an image-text contrastive model, in the manner of
+  <NoteLink to="clip">CLIP</NoteLink>, whose embeddings lie in hyperbolic space, so that a general caption can sit above
+  the many images it describes, and stays competitive with CLIP on classification and retrieval
+  <Cite id="desai2023meru" />.
+
+Current practice trains in the Lorentz model or with careful clipping in the ball, uses Riemannian Adam
+<Cite id="becigneul2019" /> from libraries such as geoopt, and either fixes the curvature at $-1$ or learns it.
+Hyperbolic models are used mostly at low dimension, where their advantage over Euclidean models is largest
+<Cite id="nickel2018lorentz, balazevic2019murp, chami2020atth" />.
 
 ## Worked example
 
+**A star in the plane.** Take a star with $n = 12$ leaves. The volume bound gives a worst-case distortion of at least
+$\sqrt{12} - 1 = 2.46$ in the plane. The natural layout puts the leaves evenly on a circle of radius $\rho$ around the
+centre. The ratio of embedded to graph distance is $\rho / 1 = \rho$ from the centre to a leaf, and $2\rho / 2 = \rho$
+between opposite leaves. Neighbouring leaves are a chord $2\rho \sin(\pi / 12) = 0.518\rho$ apart, against a graph
+distance of 2, a ratio of $0.259\rho$. The worst-case distortion is $\rho / 0.259\rho = 3.86$.
+
+**The same star in the hyperbolic plane.** Put the centre at the origin and the leaves at hyperbolic radius $r$, with an
+angle $\theta = 2\pi / 12 = 30^\circ$ between neighbours. The hyperbolic
+<NoteLink to="law-of-cosines-and-law-of-sines">law of cosines</NoteLink> gives the distance $\delta$ between two points
+at radius $r$ an angle $\theta$ apart:
+
+$$
+\cosh \delta = \cosh^2 r - \sinh^2 r \cos \theta = 1 + 2 \sinh^2 r \sin^2(\theta / 2) .
+$$
+
+1. At $r = 5$: $\sinh^2 5 = 5506.6$ and $\sin^2 15^\circ = 0.06699$, so $\cosh \delta = 738.7$ and $\delta = 7.298$.
+2. The ratios are $5 / 1 = 5$ from the centre to a leaf, $10 / 2 = 5$ between opposite leaves, whose geodesic passes
+   through the origin, and $7.298 / 2 = 3.649$ between neighbours.
+3. The worst-case distortion is $5 / 3.649 = 1.37$, against 3.86 in the plane.
+4. At $r = 10$ the neighbours are $\delta = 17.297$ apart, and the worst-case distortion falls to $10 / 8.648 = 1.16$.
+
+For large $r$, $\cosh \delta \approx e^\delta / 2$ and $\sinh r \approx e^r / 2$, so
+$\delta \approx 2r + 2 \ln \sin(\pi / n)$ and the distortion $2r / \delta$ tends to 1 as $r$ grows. Keeping it below
+$1 + \varepsilon$ needs $r$ of about $\ln(n / \pi) / \varepsilon$.
+
+**The cost in digits.** In the Poincaré disc the leaves at $r = 5$ have Euclidean norm $\tanh 2.5 = 0.98661$, a gap of
+0.0134 to the boundary. At $r = 10$ the norm is $\tanh 5 = 0.999909$, a gap of $9.1 \times 10^{-5}$. Each unit of radius
+shrinks the gap by a factor of $e$.
+
+**One Riemannian step.** Take a point $\thetavec = (0.5, 0)$, the loss $\ell = d_{\mathbb{B}}(\thetavec, \zeros)$ that
+pulls it towards the origin, and $\eta = 0.1$.
+
+1. The distance is $2 \artanh 0.5 = \ln 3 = 1.0986$.
+2. The Euclidean gradient, from the formula in the derivation with $\alpha = 0.75$, $\beta = 1$ and $\gamma = 1.667$, is
+   $\nabla_E \ell = (2.667, 0)$. It equals the derivative of $2 \artanh \rho$, which is $2 / (1 - \rho^2) = 2.667$.
+3. The Riemannian factor is $(1 - 0.25)^2 / 4 = 0.1406$, so $\nabla_R \ell = (0.375, 0)$.
+4. The step moves the point to $0.5 - 0.1 \times 0.375 = 0.4625$, at distance $2 \artanh 0.4625 = 1.0010$ from the
+   origin. The distance fell by 0.098, close to $\eta$.
+5. A Euclidean step would move the point to $0.5 - 0.267 = 0.233$, at distance 0.475: a jump of 0.62, six times $\eta$.
+
+Near the boundary the difference grows. At $\thetavec = (0.95, 0)$ the distance is $\ln 39 = 3.664$ and the Euclidean
+gradient is $2 / (1 - 0.9025) = 20.51$. A Euclidean step lands at $0.95 - 2.05 = -1.10$, outside the ball. The
+Riemannian factor is $0.0975^2 / 4 = 0.00238$, the step is $0.0049$ in Euclidean terms, and the new distance is 3.568,
+again about $\eta$ less. In both places $\lambda_{\thetavec} \norm{\nabla_R \ell} = 1$: the gradient of a distance has
+unit length in the metric, so each Riemannian step moves the point by about $\eta$ along the geodesic.
+
 ## Assumptions
 
+- **The graph is close to a tree.** Hyperbolic space helps when shortest paths between nodes pass through a few
+  ancestor-like hubs, as in taxonomies, file systems and organisation charts. Grids, long cycles and dense communities
+  gain little.
+- **Distance is the decoder.** The score of a pair is a decreasing function of its distance. A relation that is not
+  distance-like, such as a directed relation or one of several relation types, needs extra structure: relation-specific
+  maps, as in MuRP, or a separate reading of direction.
+- **Coordinates have enough precision.** A hierarchy of depth $h$ embedded with edge length $\tau$ needs about
+  $h\tau / \ln 2$ bits to separate its leaves from the boundary.
+- **The curvature sets the scale.** A ball of curvature $-c$ is the unit ball with every distance divided by $\sqrt{c}$.
+  Fixing $c = 1$ and choosing $\tau$, or fixing $\tau$ and learning $c$, are the same choice.
+
 ## Pitfalls
+
+- **Points run into the boundary.** In 32-bit floats the spacing of numbers just below 1 is about $6 \times 10^{-8}$, so
+  no point can lie further than a hyperbolic radius of about 17 from the origin. In 64-bit floats the limit is a radius
+  of about 37. Beyond it, distinct leaves round to the same boundary point and their distances become meaningless, so
+  the <NoteLink to="floating-point-arithmetic">floating-point</NoteLink> format, not the geometry, sets the distortion.
+- **A Euclidean optimiser breaks the geometry.** Plain SGD or Adam on the ball's coordinates, without the metric factor
+  and the projection, takes huge steps near the boundary and throws points out of the ball, as the worked example shows.
+- **Distance is symmetric.** A Poincaré embedding does not record which node of a pair is the ancestor. Nickel and Kiela
+  read direction from the norms, scoring is-a$(u, v)$ by
+  $-(1 + \alpha (\norm{\vvec} - \norm{\uvec}))\, d_{\mathbb{B}}(\uvec, \vvec)$ with $\alpha = 10^3$, which penalises a
+  candidate ancestor $v$ that lies further out than $u$ <Cite id="nickel2017" />.
+- **Dimension is not the whole cost.** A two-dimensional embedding at a large radius needs many digits per coordinate. A
+  comparison by dimension alone overstates the saving over Euclidean space <Cite id="sala2018" />.
+- **Initialisation and burn-in matter.** Points that move out before the branches have separated in angle freeze a poor
+  layout, because a move along the boundary costs a long hyperbolic distance. Starting near the origin with a reduced
+  rate avoids this.
+- **The norm is not always depth.** The norm records depth only because of how the loss treats nodes with many
+  relations. A node with few recorded relations, such as a general concept missing most of its is-a pairs, can drift
+  outwards and look specific.

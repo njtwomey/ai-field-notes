@@ -5,11 +5,13 @@ summary: 'The deviance of a generalised linear model is twice the log-likelihood
 tags: [generalised-linear-models, model-selection, diagnostics, residuals, worked-example]
 aliases: [GLM deviance, scaled deviance, analysis of deviance, deviance residuals, Pearson residuals, randomised quantile residuals]
 requires: [generalised-linear-model]
-related: [iteratively-reweighted-least-squares, robust-and-distributional-regression-losses]
-references: [mccullagh1989, pierce1986, dunn1996, akaike1974]
+related: [iteratively-reweighted-least-squares, robust-and-distributional-regression-losses, leverage-and-influence, residual-diagnostics, poisson-regression, negative-binomial-and-overdispersion]
+references: [mccullagh1989, pierce1986, dunn1996, akaike1974, pregibon1981, dunn2018]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-05
 ---
+
+import { ResidualPanels } from './ResidualPanels'
 
 <Definition>
 For a <NoteLink to="generalised-linear-model">generalised linear model</NoteLink> with fitted means $\hat\mu_i$, the
@@ -83,16 +85,65 @@ spread.
   the Pearson statistic, and $\hat\phi = X^2/(n - p)$ estimates the dispersion.
 - **Deviance residual** $r^D_i = \sgn(y_i - \hat\mu_i)\sqrt{d(y_i, \hat\mu_i)}$, so that $\sum_i (r^D_i)^2 = D$. It is
   usually closer to normal than the Pearson residual for skewed families <Cite id="pierce1986" />.
-- **Randomised quantile residual.** Map $y_i$ through the fitted distribution function, $u_i = F(y_i; \hat\mu_i,
-  \hat\phi)$, and set $r^Q_i = \Phi^{-1}(u_i)$. For a discrete response, draw $u_i$ uniformly between $F(y_i^-)$ and
-  $F(y_i)$. If the model is correct, $r^Q_i$ is exactly standard normal, so the usual normal quantile plot applies to
-  any family <Cite id="dunn1996" />.
+- **Randomised quantile residual.** Map $y_i$ through the fitted distribution function,
+  $u_i = F(y_i; \hat\mu_i, \hat\phi)$, and set $r^Q_i = \Phi^{-1}(u_i)$. For a discrete response, draw $u_i$ uniformly
+  between $F(y_i^-)$ and $F(y_i)$. If the model is correct, $r^Q_i$ is exactly standard normal, so the usual normal
+  quantile plot applies to any family <Cite id="dunn1996" />.
 
-**Leverage.** The <Gloss name="irls" /> fit is a weighted least-squares fit, with
-<NoteLink to="orthogonal-projection">hat matrix</NoteLink> $\Hmat = \Wmat^{1/2}\Xmat(\Xmat^\top
-\Wmat\Xmat)^{-1}\Xmat^\top\Wmat^{1/2}$. Its diagonal $h_{ii}$ is the leverage of observation $i$.
-<NoteLink to="residual-diagnostics">Standardised residuals</NoteLink> divide by $\sqrt{\hat\phi(1 - h_{ii})}$. Cook's
-distance combines residual and leverage to flag observations that move $\hat\betavec$.
+**Why quantile residuals are normal.** For a continuous response, $F(y_i)$ is uniform on $(0, 1)$ when $F$ is the
+true distribution function, so $\Phi^{-1}(F(y_i))$ is standard normal. For a discrete response $F(y_i)$ takes only a
+few values. Drawing $u_i$ uniformly in $(F(y_i - 1), F(y_i)]$ spreads each atom of probability evenly over its interval,
+which makes $u_i$ uniform again. With the fitted $\hat\mu_i$ in place of the true mean, the result holds
+approximately. The draw adds noise, so the residuals of a discrete model change from one draw to the next; a pattern
+that persists across draws is a real one.
+
+## Residual plots by family
+
+Two plots read the residuals. Residuals against the linear predictor $\hat\eta_i$ test the mean: a trend or a curve
+means a missing term or a wrong link. The spread of the residuals across $\hat\eta$ tests the variance function: a
+funnel means $V(\mu)$ grows faster than assumed. A normal quantile plot of the residuals tests the distribution as a
+whole, but only quantile residuals are expected to be normal.
+
+- **Poisson.** Pearson and deviance residuals of small counts form one band per count value, curved because each
+  band is $(k - \hat\mu)/\sqrt{\hat\mu}$ for fixed $k$. Overdispersed counts show Pearson residuals with a spread well
+  above 1 and $X^2/(n - p)$ well above 1.
+- **Bernoulli.** Pearson and deviance residuals take two values at each $\hat\mu$, one for $y = 0$ and one for $y = 1$,
+  so plots against $\hat\eta$ show two curves whatever the fit. Quantile residuals or binned averages of $y - \hat\mu$
+  are the readable alternatives.
+- **Gamma.** Pearson residuals $(y - \hat\mu)/\hat\mu$ are bounded below by $-1$ and skewed to the right. Deviance
+  residuals are close to normal for moderate $\phi$. A wrong variance power shows as a funnel.
+
+<ResidualPanels />
+
+## Leverage and influence
+
+The <Gloss name="irls" /> fit is a <NoteLink to="heteroscedastic-regression">weighted least-squares</NoteLink> fit, with
+<NoteLink to="orthogonal-projection">hat matrix</NoteLink>
+
+$$
+\Hmat = \Wmat^{1/2}\Xmat(\Xmat^\top\Wmat\Xmat)^{-1}\Xmat^\top\Wmat^{1/2}.
+$$
+
+Its diagonal $h_{ii} \in [0, 1]$ is the **leverage** of observation $i$, and the leverages sum to $p$. Unlike
+<NoteLink to="linear-regression">least squares</NoteLink>, leverage depends on the fit through the weights $w_i$: an
+observation far out in $\xvec$ whose fitted probability is close to 0 or 1 has small $w_i$ and so can have small
+leverage <Cite id="pregibon1981" />. <NoteLink to="residual-diagnostics">Standardised residuals</NoteLink> divide the
+Pearson or deviance residual by $\sqrt{\hat\phi(1 - h_{ii})}$, which gives them roughly unit variance.
+
+**Cook's distance** measures how far $\hat\betavec$ moves when observation $i$ is deleted, in the metric of the
+information matrix. Refitting $n$ times is expensive, so it is approximated by one IRLS step from the full fit
+<Cite id="pregibon1981" />:
+
+$$
+C_i = \frac{(r^P_i)^2}{p\,\hat\phi}\,\frac{h_{ii}}{(1 - h_{ii})^2}.
+$$
+
+The first factor is the squared standardised Pearson residual divided by $p$; the second grows with leverage. An
+observation is influential when both are large. A common screening line is $C_i > 4/n$; such observations deserve a
+look, not automatic deletion. The figure's draggable point shows the effect: a Poisson count of 0 placed at the edge
+of the data, where the fitted mean is about 5.7, has a quantile residual near $-2.8$ and the largest Cook's distance
+of the 151 observations, while the same point moved to the count 3 is unremarkable. See
+<NoteLink to="leverage-and-influence">leverage and influence</NoteLink> for the least-squares case.
 
 ## Worked example: four Poisson observations
 
@@ -108,6 +159,20 @@ A Poisson model gives fitted means $\hat\muvec = (2.5, 0.8, 3.6, 3.1)$ for count
 For $y = 0$ the unit deviance reduces to $2\hat\mu = 1.6$. The deviance is $D = 2.196$ and the Pearson statistic is
 $X^2 = 1.448$. The two residual types agree for observations near their mean and differ for the zero count, where the
 Poisson distribution is most skewed.
+
+**Quantile residuals.** For each count, the Poisson distribution function with mean $\hat\mu$ gives the interval
+$(F(y - 1), F(y)]$ from which $u$ is drawn, and $\Phi^{-1}$ maps its ends to an interval for $r^Q$:
+
+| $y$ | $\hat\mu$ | $F(y - 1)$ | $F(y)$ | range of $r^Q$ | one draw |
+| --- | --- | --- | --- | --- | --- |
+| 2 | 2.5 | 0.287 | 0.544 | $(-0.56, 0.11]$ | $-0.39$ |
+| 0 | 0.8 | 0 | 0.449 | $(-\infty, -0.13]$ | $-1.44$ |
+| 5 | 3.6 | 0.706 | 0.844 | $(0.54, 1.01]$ | $0.59$ |
+| 3 | 3.1 | 0.401 | 0.625 | $(-0.25, 0.32]$ | $-0.04$ |
+
+For $y = 0$, $F(-1) = 0$ and $F(0) = e^{-0.8} = 0.449$, so the residual can be any value below $-0.13$. The drawn
+values are close to the deviance residuals here. With small means the intervals are wide, and a single plot of quantile
+residuals should be read alongside a second draw.
 
 ## Pitfalls
 

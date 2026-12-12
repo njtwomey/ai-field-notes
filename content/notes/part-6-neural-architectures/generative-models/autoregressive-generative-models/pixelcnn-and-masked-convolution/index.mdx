@@ -2,27 +2,197 @@
 title: 'PixelCNN and masked convolution'
 kind: technique
 summary: 'PixelCNN models an image pixel by pixel in raster order with convolutions masked so that no output sees the current or later pixels: type-A masks start the stack, type-B masks follow. Stacked masks leave a blind spot, which gated PixelCNN removes with two stacks.'
-tags: [generative-models, autoregressive-models, convolutional-networks]
-aliases: ['PixelCNN', 'PixelCNN++', 'gated PixelCNN', 'masked convolution', 'PixelRNN']
+tags: [generative-models, autoregressive-models, convolutional-networks, worked-example]
+aliases: ['PixelCNN', 'PixelCNN++', 'gated PixelCNN', 'masked convolution', 'PixelRNN', 'PixelSNAIL', 'blind spot']
 requires: [autoregressive-generative-models, convolutional-layer]
-related: [wavenet-and-causal-convolution, receptive-field-and-dilated-convolution]
-references: []
-status: stub
-updated: 2026-10-17
+related:
+  [
+    wavenet-and-causal-convolution,
+    receptive-field-and-dilated-convolution,
+    neural-autoregressive-density-estimators,
+    vector-quantised-variational-autoencoder,
+    autoregressive-image-generation-over-tokens,
+    long-short-term-memory,
+  ]
+references:
+  [oord2016, oord2016b, salimans2017pixelcnnpp, chen2018pixelsnail, parmar2018image, oord2017, razavi2019, minnen2018, theis2016]
+status: draft
+updated: 2026-12-05
 ---
 
+import { MaskedReceptiveField } from './MaskedReceptiveField'
+
 <Definition>
-To be written.
+**PixelCNN** is an autoregressive model of images. It orders the pixels of an $n \times n$ image row by row, left to
+right (raster order), and factorises the image distribution as $p(\xvec) = \prod_{i=1}^{n^2} p(x_i \mid x_{<i})$, where
+$x_i$ is pixel $i$ and $x_{<i}$ all pixels before it <Cite id="oord2016" />. A stack of **masked convolutions** outputs
+every conditional at once. A masked convolution is a <NoteLink to="convolutional-layer">convolutional layer</NoteLink>
+whose $k \times k$ kernel has its weights fixed at zero at every position that comes after the centre in raster order. A
+**type-A** mask also zeroes the centre and is used in the first layer; a **type-B** mask keeps the centre and is used in
+every later layer.
 </Definition>
 
 ## Problem
 
+An image model with an exact likelihood needs a tractable product of conditionals. PixelRNN computed them with
+two-dimensional <NoteLink to="long-short-term-memory">LSTMs</NoteLink> that sweep the image row by row, so the state at
+each pixel summarises everything above and to the left <Cite id="oord2016" />. Recurrence across rows makes training
+sequential in the image height and slow. PixelCNN keeps the factorisation and the softmax outputs and replaces the
+recurrence by convolutions: every conditional is computed in parallel during training, because the whole training image
+is known and the masks stop each output from reading its own pixel or later ones. The price is a bounded receptive field
+and, in the plain version, a blind spot.
+
+PixelCNN sits between <NoteLink to="neural-autoregressive-density-estimators">MADE</NoteLink>, which masks dense layers,
+and <NoteLink to="wavenet-and-causal-convolution">WaveNet</NoteLink>, which applies the same idea to audio with
+one-dimensional causal convolutions. MADE's masks cost $O(d^2)$ weights for $d$ variables; a masked convolution shares
+one small kernel across all positions, which suits images.
+
 ## Mechanism
+
+### The conditionals
+
+Each pixel has three colour values in $\set{0, \dots, 255}$. PixelCNN orders them too: red, then green given red, then
+blue given red and green,
+
+$$
+\begin{aligned}
+p(x_i \mid x_{<i}) = {} & p(x_{i,R} \mid x_{<i})\, p(x_{i,G} \mid x_{<i}, x_{i,R}) \\
+& \times p(x_{i,B} \mid x_{<i}, x_{i,R}, x_{i,G}),
+\end{aligned}
+$$
+
+and models each factor with a 256-way softmax <Cite id="oord2016" />. The softmax makes no assumption about the shape of
+the distribution, so it can put mass on 0 and 255 at once. Inside the network the feature maps are split into three
+groups, one per colour, and the masks also stop the red group from reading the green and blue groups at the same pixel.
+
+### Mask A and mask B
+
+Number the rows and columns of a $k \times k$ kernel from $0$ with the centre at $(c, c)$, $c = (k - 1)/2$. The masks
+are
+
+$$
+\begin{aligned}
+M^{A}_{u,v} &= \indicator[u < c \text{ or } (u = c \text{ and } v < c)], \\
+M^{B}_{u,v} &= \indicator[u < c \text{ or } (u = c \text{ and } v \le c)].
+\end{aligned}
+$$
+
+The first layer reads the image, and its output at pixel $i$ must not depend on $x_i$; mask A guarantees it. A later
+layer reads feature maps, and the feature at pixel $i$ already depends only on $x_{<i}$. Reading that feature at the
+centre is therefore safe, so mask B keeps the centre. The induction runs through the stack: if every feature at position
+$j$ depends only on pixels before $j$, a mask-B layer at position $i$ combines features at positions $j \le i$, each of
+which depends only on pixels before $j \le i$, so the new feature depends only on pixels before $i$. A mask-B first
+layer would let output $i$ copy $x_i$, and training would drive the likelihood up by copying.
+
+### The blind spot
+
+A masked stack does not see every earlier pixel within reach. With $3 \times 3$ kernels, mask B lets a layer look at the
+row above, columns $c - 1$ to $c + 1$, and at the left neighbour in its own row. A pixel at offset $(-j, m)$, $j$ rows
+up and $m$ columns right, is reached only by stepping up one row and right one column per layer, so after $L$ layers the
+field contains $(-j, m)$ only for $m \le j$. The pixels above and to the right with $m > j$ are earlier in raster order
+and inside the $L$-layer window, yet no path reaches them. That triangle is the **blind spot**; with $k = 3$ it holds
+$L(L-1)/2$ pixels and grows with depth <Cite id="oord2016b" />.
+
+Gated PixelCNN removes it with two stacks <Cite id="oord2016b" />. A **vertical stack** convolves with a kernel that
+covers the current row and the rows above, all $k$ columns, so its field grows as a full rectangle upwards. Its output
+reaches the second stack only after a shift down by one row, so the information from row $r$ arrives at row $r + 1$ and
+nothing from the current row leaks in. A **horizontal stack** convolves along the current row with a $1 \times k$ kernel
+masked to the left of the centre, and adds the shifted vertical features at every layer. The output comes from the
+horizontal stack and sees every earlier pixel within reach.
+
+Gated PixelCNN also replaces the <Gloss name="relu">rectified linear units</Gloss> by a gated activation, as in WaveNet,
+
+$$
+\yvec = \tanh(\Wmat_{f} * \xvec) \odot \sigma(\Wmat_{g} * \xvec),
+$$
+
+where $*$ is a masked convolution, $\odot$ the elementwise product and $\sigma$ the logistic function. A class label or
+an embedding $\hvec$ enters as an extra term $\Vmat\transpose \hvec$ inside both nonlinearities, which turns the model
+into a conditional image generator <Cite id="oord2016b" />.
+
+In the figure the kernels are 0/1 masks and the stack has no nonlinearity, so the output's gradient with respect to each
+input pixel counts the paths between them; a pixel is in the field exactly when that gradient is non-zero.
+
+<MaskedReceptiveField />
+
+### Later variants
+
+PixelCNN++ made five changes <Cite id="salimans2017pixelcnnpp" />. It replaced the 256-way softmax by a discretised
+mixture of logistic distributions, which ties neighbouring intensities together and trains faster. It conditioned on
+whole pixels, predicting the three colours jointly with a linear dependence between them instead of three separate
+softmaxes. It added downsampling, which enlarges the receptive field cheaply, shortcut
+connections between the downsampling and upsampling halves, and <NoteLink to="dropout">dropout</NoteLink>
+against overfitting. PixelSNAIL added self-attention, so each conditional can read any earlier pixel
+<Cite id="chen2018pixelsnail" />, and the Image Transformer replaced the convolutions by local self-attention
+<Cite id="parmar2018image" />.
 
 ## Worked example
 
+**The masks.** For $k = 3$, with rows top to bottom,
+
+$$
+\Mmat^{A} = \begin{pmatrix} 1 & 1 & 1 \\ 1 & 0 & 0 \\ 0 & 0 & 0 \end{pmatrix}, \qquad
+\Mmat^{B} = \begin{pmatrix} 1 & 1 & 1 \\ 1 & 1 & 0 \\ 0 & 0 & 0 \end{pmatrix}.
+$$
+
+Mask A keeps 4 of 9 weights and mask B keeps 5.
+
+**One layer.** Apply mask A with all kept weights equal to 1 to a $5 \times 5$ binary image whose rows are $01100$,
+$11110$, $01110$, $00100$, $00000$. The output at the centre pixel, row 2 and column 2 counted from 0, sums the three
+pixels of row 1 in columns 1 to 3 and the pixel to the left in row 2: $1 + 1 + 1 + 1 = 4$. The centre pixel itself,
+which is 1, and the pixel to its right, also 1, do not enter.
+
+**Three layers.** Stack mask A and then two mask-B layers. For an output pixel far from the borders the field covers:
+
+1. row $-3$: columns $-3$ to $+3$, 7 pixels;
+2. row $-2$: columns $-3$ to $+2$, 6 pixels, so column $+3$ is missed;
+3. row $-1$: columns $-3$ to $+1$, 5 pixels, so columns $+2$ and $+3$ are missed;
+4. row $0$: columns $-3$ to $-1$, 3 pixels.
+
+The output reads $7 + 6 + 5 + 3 = 21$ earlier pixels, and the blind spot holds $1 + 2 = 3$, matching $L(L-1)/2$ for
+$L = 3$. The gated architecture with the same kernels reads 31: four full rows of 7 above (its vertical stack reaches
+one row further because of the shift) and the 3 pixels to the left.
+
+**Units.** Image likelihoods are reported in bits per dimension: the negative log-likelihood in bits divided by the
+number of colour values. A $32 \times 32$ colour image has $3072$ values, so 3.00 bits per dimension is a log-likelihood
+of $-9216$ bits for the whole image, 37.5% of the $24\,576$ bits of its raw 8-bit encoding.
+
 ## Cost
+
+Training costs one forward pass per image for all $3n^2$ conditionals, the same as an ordinary convolutional network of
+the same depth. Sampling costs one pass per colour value, $3n^2$ sequential passes: $3072$ for a $32 \times 32$ image
+and $49\,152$ for $128 \times 128$. Each pass recomputes the whole stack unless the activations of finished pixels are
+cached. The receptive field grows by $(k-1)/2$ pixels per layer, so seeing across a $32 \times 32$ image with
+$3 \times 3$ kernels needs about 30 layers, or downsampling as in PixelCNN++.
 
 ## Trade-offs
 
+On <Gloss name="cifar-10" /> the test negative log-likelihoods were 3.14 bits per dimension for PixelCNN, 3.00 for the
+recurrent PixelRNN <Cite id="oord2016" />, 3.03 for gated PixelCNN <Cite id="oord2016b" />, 2.92 for PixelCNN++
+<Cite id="salimans2017pixelcnnpp" /> and 2.85 for PixelSNAIL <Cite id="chen2018pixelsnail" />. Gated PixelCNN closed
+most of the gap to PixelRNN while keeping parallel training. Attention closed the rest by removing the bounded receptive
+field.
+
+The samples lagged behind the likelihoods. Pixel-level models score well because most of the bits of an image are local
+texture, which a small receptive field predicts; global shape carries few bits, so a model can be good in likelihood and
+still draw incoherent objects <Cite id="theis2016" />. Practice moved the autoregressive model to a smaller grid of
+discrete latent codes: a <Gloss name="vq-vae" /> with a PixelCNN prior over its code indices <Cite id="oord2017" />,
+then VQ-VAE-2 with attention in the prior <Cite id="razavi2019" />, and then transformers over image tokens
+(<NoteLink to="autoregressive-image-generation-over-tokens">autoregressive image models over tokens</NoteLink>). Masked
+convolutions remain in use where a cheap local autoregressive model is enough: learned image codecs predict the
+distribution of each latent value from those already decoded with a masked convolution, the context model of their
+entropy coder <Cite id="minnen2018" />.
+
 ## Pitfalls
+
+- **Mask B in the first layer.** The output can then read its own pixel, the training loss falls far below any honest
+  likelihood, and sampling produces noise. A check that perturbs one input pixel and confirms that no output at or
+  before it changes catches this; the figure's last readout does that count.
+- **Colour channels.** The masks must also respect the order of red, green and blue within a pixel. Forgetting the
+  channel groups lets green read itself at the centre.
+- **Blind spot.** A plain stack of $3 \times 3$ masked layers never sees the pixels above and to the right beyond the
+  diagonal, however deep it is. Use two stacks, or attention.
+- **Padding.** Zero padding is harmless here, but a centred kernel with any padding that brings later pixels into the
+  window breaks causality. Masks, not padding, enforce the order.
+- **Likelihood is not sample quality.** A lower bits-per-dimension figure does not mean better-looking samples; compare
+  samples with sample-based metrics as well.

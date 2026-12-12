@@ -1,28 +1,179 @@
 ---
 title: 'Higher-order diffusion samplers'
 kind: technique
-summary: 'The probability-flow ODE of a diffusion model can be integrated with fewer network calls by higher-order solvers: Heun''s method (as in EDM) and exponential integrators that solve the linear part exactly (DPM-Solver), which give good samples in 10 to 20 steps.'
-tags: [generative-models, diffusion-models, numerical-methods]
-aliases: ['DPM-Solver', 'DPM-Solver++', 'Heun sampler', 'exponential integrator sampler', 'UniPC']
-requires: [probability-flow-ode, denoising-diffusion-implicit-models, numerical-ode-solvers]
-related: [diffusion-design-space, consistency-models]
-references: []
-status: stub
-updated: 2026-10-17
+summary: 'Higher-order diffusion samplers integrate the probability-flow ODE with solvers whose error falls as the square or a higher power of the step size: Heun''s method, DPM-Solver and UniPC. They reach the quality of hundreds of Euler or DDIM steps in 10 to 30 network evaluations.'
+tags: [generative-models, diffusion-models, differential-equations, worked-example]
+aliases: ['DPM-Solver', 'DPM-Solver++', 'UniPC', 'DEIS', 'Heun sampler', 'exponential integrator', 'fast diffusion sampling']
+requires: [probability-flow-ode, numerical-ode-solvers]
+related: [denoising-diffusion-implicit-models, diffusion-design-space, consistency-models, diffusion-distillation, flow-matching, rectified-flow]
+references: [karras2022, lu2022dpmsolver, lu2022dpmsolverpp, zhang2023deis, zhao2023unipc, song2021b, song2021]
+status: draft
+updated: 2026-12-05
 ---
 
+import { SolverComparison } from './SolverComparison'
+
 <Definition>
-To be written.
+A **higher-order diffusion sampler** is a numerical solver of order $p \ge 2$ for the
+<NoteLink to="probability-flow-ode">probability-flow ODE</NoteLink> of a trained diffusion model. Over a fixed noise
+range, a solver of order $p$ with step size $h$ has a global error proportional to $h^p$, against $h$ for the
+first-order Euler and <NoteLink to="denoising-diffusion-implicit-models">DDIM</NoteLink> samplers. Heun's method
+<Cite id="karras2022" />, the exponential integrators DEIS and DPM-Solver <Cite id="zhang2023deis" />
+<Cite id="lu2022dpmsolver" />, and the predictor-corrector UniPC <Cite id="zhao2023unipc" /> are the common examples.
+Each spends its network evaluations on a better estimate of the <Gloss name="ode" />'s solution, not on more steps.
 </Definition>
 
 ## Problem
 
+A diffusion model generates a sample by solving the probability-flow ODE from pure noise to data. Every evaluation of
+the ODE's right-hand side is a forward pass of the network, so the <Gloss name="nfe" /> is the cost of a sample. The
+first samplers needed hundreds of evaluations: the stochastic <Gloss name="ddpm" /> sampler used 1,000, and the
+deterministic DDIM sampler, which is Euler's method in a well-chosen variable, still needed 50 to 100 for good images
+<Cite id="song2021b" />.
+
+The ODE is smooth, so classical numerical analysis applies. A first-order method makes an error of order $h^2$ per step
+and $h$ in total: halving the step size doubles the cost and halves the error. A second-order method halves the error of
+a step eightfold and the total error fourfold. With the same budget of evaluations, a higher-order method lands closer
+to the exact trajectory, as long as the steps are small enough for the higher-order terms to be accurate.
+
 ## Mechanism
+
+### The ODE in two forms
+
+Write the forward process as $\xvec_\sigma = \xvec_0 + \sigma\epsilonvec$ in the variance-exploding form of Karras et
+al. <Cite id="karras2022" />, with $\epsilonvec \sim \Gauss(\zeros, \Imat)$ and the noise level $\sigma$ running from
+about 80 down to 0. A trained denoiser $D_{\thetavec}(\xvec; \sigma) \approx \expect[\xvec_0 \mid \xvec_\sigma = \xvec]$
+gives the probability-flow ODE
+
+$$
+\frac{d\xvec}{d\sigma} = \frac{\xvec - D_{\thetavec}(\xvec; \sigma)}{\sigma}.
+$$
+
+An Euler step from $\sigma$ to $\sigma' < \sigma$ gives
+$\xvec' = D_{\thetavec} + (\sigma'/\sigma)(\xvec - D_{\thetavec})$: it moves to the denoised estimate and keeps the
+fraction $\sigma'/\sigma$ of the noise. That is exactly the DDIM update, so in this form DDIM and Euler coincide, as the
+figure shows.
+
+The variance-preserving form writes $\xvec_t = \alpha_t\xvec_0 + \sigma_t\epsilonvec$ with $\alpha_t^2 + \sigma_t^2 = 1$
+and a noise prediction $\hat\epsilonvec_{\thetavec}(\xvec, t)$. Its ODE is semi-linear: a term linear in $\xvec$ plus a
+nonlinear term carrying the network. Let $\lambda_t = \log(\alpha_t/\sigma_t)$, half the log
+<Gloss name="snr">signal-to-noise ratio</Gloss>, which decreases as $t$ grows.
+Variation of constants solves the linear part exactly
+<Cite id="lu2022dpmsolver" />:
+
+$$
+\begin{aligned}
+\xvec_t &= \frac{\alpha_t}{\alpha_s}\xvec_s \\
+&\quad - \alpha_t\int_{\lambda_s}^{\lambda_t} e^{-\lambda}\,\hat\epsilonvec_{\thetavec}(\xvec_\lambda, \lambda)\,d\lambda.
+\end{aligned}
+$$
+
+Only the integral of the network's output needs approximating.
+
+### Exponential integrators: DEIS and DPM-Solver
+
+An exponential integrator approximates $\hat\epsilonvec_{\thetavec}$ along the step by a polynomial in $\lambda$ and
+integrates the product with $e^{-\lambda}$ exactly. With $h = \lambda_t - \lambda_s$:
+
+- **Order 1.** A constant $\hat\epsilonvec_{\thetavec}(\xvec_s, s)$ gives
+  $\xvec_t = (\alpha_t/\alpha_s)\xvec_s - \sigma_t(e^h - 1)\hat\epsilonvec_{\thetavec}(\xvec_s, s)$. This is DDIM: DDIM
+  is the first-order exponential integrator <Cite id="lu2022dpmsolver" />.
+- **Order 2.** DPM-Solver-2 evaluates the network a second time at the midpoint in $\lambda$ and uses that evaluation in
+  the first-order formula over the whole step, which cancels the leading error term. DPM-Solver-3 adds a third
+  evaluation.
+- **Multistep.** DEIS fits the polynomial to network outputs from earlier steps instead of new evaluations, so each step
+  costs one evaluation whatever the order <Cite id="zhang2023deis" />. DPM-Solver++ does the same in its 2M variant and
+  writes the solver for the data prediction $\hat\xvec_0$ instead of the noise prediction, which stays stable under
+  large <NoteLink to="diffusion-guidance">guidance weights</NoteLink> <Cite id="lu2022dpmsolverpp" />.
+
+Lu et al. report <Gloss name="fid" /> 4.70 on <Gloss name="cifar-10" /> with 10 evaluations and 2.87 with 20, a speed-up
+of 4 to 16 times over earlier samplers at equal quality <Cite id="lu2022dpmsolver" />. DPM-Solver++ gives good guided
+samples in 15 to 20 steps <Cite id="lu2022dpmsolverpp" />.
+
+### Heun's method
+
+Karras et al. use Heun's method on the variance-exploding ODE <Cite id="karras2022" />. A step takes an Euler step to
+$\sigma'$, evaluates the slope there, and repeats the step with the average of the two slopes:
+
+$$
+\begin{aligned}
+\dvec(\xvec, \sigma) &= \paren{\xvec - D_{\thetavec}(\xvec; \sigma)}/\sigma, \\
+\tilde\xvec &= \xvec + (\sigma' - \sigma)\,\dvec(\xvec, \sigma), \\
+\xvec' &= \xvec + \tfrac12(\sigma' - \sigma)\paren{\dvec(\xvec, \sigma) + \dvec(\tilde\xvec, \sigma')}.
+\end{aligned}
+$$
+
+The correction is skipped on the last step to $\sigma = 0$, where the slope is undefined, so $N$ steps cost $2N - 1$
+evaluations. With noise levels spaced by
+$\sigma_i = \paren{\sigma_{\max}^{1/\rho} + \tfrac{i}{N - 1}(\sigma_{\min}^{1/\rho} - \sigma_{\max}^{1/\rho})}^\rho$ and
+$\rho = 7$, which crowds steps at low noise, Heun's method reached FID 1.79 on class-conditional CIFAR-10 with 35
+evaluations <Cite id="karras2022" />.
+
+### Predictor-corrector: UniPC
+
+UniPC adds a corrector to a multistep predictor. After the predictor's step, the network is evaluated at the new point
+anyway for the next step; UniPC uses that evaluation to correct the step just taken, raising the order by one at no
+extra cost <Cite id="zhao2023unipc" />. It reports FID 3.87 on CIFAR-10 with 10 evaluations <Cite id="zhao2023unipc" />.
+
+<SolverComparison />
 
 ## Worked example
 
+Take one-dimensional data $x_0 \sim \Gauss(0, s^2)$ with $s = 0.5$, for which the denoiser is exact and linear,
+$D(x; \sigma) = x\,s^2/(s^2 + \sigma^2)$. The ODE becomes $dx/d\sigma = x\sigma/(s^2 + \sigma^2)$, whose solution scales
+$x$ with $\sqrt{s^2 + \sigma^2}$. Integrate from $x = 2$ at $\sigma = 2$ down to $\sigma = 0.5$.
+
+1. **The exact answer.** $x(0.5) = 2\sqrt{0.5}/\sqrt{4.25} = 0.6860$.
+2. **One Euler step.** The slope at the start is $2 \times 2/4.25 = 0.941$. The step $h = -1.5$ gives
+   $2 - 1.5 \times 0.941 = 0.588$, an error of $-0.098$.
+3. **One Heun step.** The slope at the Euler point is $0.588 \times 0.5/0.5 = 0.588$. The average slope is
+   $(0.941 + 0.588)/2 = 0.765$, so $x' = 2 - 1.5 \times 0.765 = 0.853$, an error of $+0.167$. With one step, Heun's
+   correction overshoots and is worse than Euler at twice the cost.
+4. **Halving the step.** With 2, 4, 8 and 16 steps, Euler's error is $-0.061, -0.034, -0.017, -0.0088$, halving with
+   each doubling (order 1). Heun's error is $0.049, 0.013, 0.0031, 0.00076$, falling fourfold with each doubling (order
+   2).
+5. **Equal cost.** With 16 evaluations, 16 Euler steps miss by $0.0088$ and 8 Heun steps by $0.0031$, almost three times
+   closer. With 8 evaluations the gain is smaller, $0.017$ against $0.013$, and with 2 evaluations Euler wins. The
+   second-order method pays off once its steps are small enough, which is what the figure shows for the mixture.
+
 ## Cost
+
+- **Per step.** Heun and single-step DPM-Solver-2 cost two evaluations per step; multistep methods (DEIS, DPM-Solver++
+  2M, UniPC) cost one, plus a few stored outputs of the size of $\xvec$.
+- **Per sample.** Good image samples need 10 to 30 evaluations with these solvers, against 50 to 1,000 for DDIM and
+  DDPM. Below about 10 evaluations, every solver degrades quickly, and
+  <NoteLink to="flow-matching-and-fast-sampling">few-step generation</NoteLink> needs a trained shortcut
+  (<NoteLink to="consistency-models">consistency models</NoteLink>,
+  <NoteLink to="diffusion-distillation">distillation</NoteLink>).
+- **No training.** A solver works with any trained diffusion or <NoteLink to="flow-matching">flow-matching</NoteLink>
+  model; it changes only the sampling loop.
 
 ## Trade-offs
 
+- **Order against step size.** A higher order pays off only when steps are small enough for the Taylor expansion to
+  hold. With very few steps, second- and third-order methods overshoot, as in step 3 of the worked example and at the
+  left of the figure.
+- **Single-step against multistep.** Single-step methods restart at each step and handle changing step sizes easily.
+  Multistep methods reuse old evaluations and cost one evaluation per step, but their old evaluations become less
+  relevant when the trajectory turns sharply, as it does under strong guidance.
+- **Noise prediction against data prediction.** Solvers written for the noise prediction amplify the large errors of
+  guided noise predictions at low noise. Writing the solver for the data prediction, as DPM-Solver++ does, keeps guided
+  sampling stable <Cite id="lu2022dpmsolverpp" />.
+- **Deterministic against stochastic.** ODE solvers are deterministic and invertible. Stochastic samplers that add fresh
+  noise correct earlier errors and can reach better FID with many steps, but converge more slowly
+  <Cite id="karras2022" />.
+- **The step schedule.** Where the steps go matters as much as the solver. Spacing uniform in $\sigma$ wastes
+  evaluations at high noise; the figure's uniform spacing on the variance-exploding schedule is far worse than Karras
+  spacing for every solver.
+
 ## Pitfalls
+
+- **Counting steps instead of evaluations.** A Heun step costs two evaluations. Comparisons must be at equal
+  evaluations, not equal steps.
+- **A singular final step.** The variance-exploding slope divides by $\sigma$, and the exponential integrators'
+  $\lambda$ is infinite at zero noise. Solvers stop at a small $\sigma_{\min}$, take a final Euler or denoising step, or
+  skip the correction on the last step.
+- **Schedule-dependent equivalences.** DDIM equals Euler only in the variance-exploding variable; in the
+  variance-preserving variable it is an exponential integrator and differs from Euler, as the figure shows.
+- **Mismatched convention.** Flow-matching models put noise at $t = 0$ and data at $t = 1$, the reverse of diffusion. A
+  solver written for one convention needs its time grid reversed for the other.

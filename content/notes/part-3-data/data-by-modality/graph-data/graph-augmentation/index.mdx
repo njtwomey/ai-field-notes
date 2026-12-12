@@ -1,188 +1,182 @@
 ---
 title: 'Graph augmentation'
 kind: concept
-summary: 'Graph augmentation transforms topology and node attributes via edge dropping, node masking, and subgraph extraction to regularise deep graph neural networks, prevent Dirichlet energy oversmoothing, and generate contrastive views.'
-tags: [data, graphs, augmentation, contrastive-learning]
-aliases: [graph-data-augmentation, dropedge, node-dropping, graph-contrastive-learning]
+summary: 'Graph augmentation perturbs an attributed graph by dropping or adding edges, dropping nodes, cropping subgraphs or masking node features. It regularises the training of graph neural networks (DropEdge) and makes the views compared in self-supervised graph pre-training.'
+tags: [data, graphs, augmentation, contrastive-learning, worked-example]
+aliases: [graph-data-augmentation, dropedge, node-dropping]
 requires: [graph-construction, graph-features]
-related: [augmentation-principles, graph-splits-and-sampling]
-references: [rong2020dropedge, you2020graphcl, hou2022graphmae, hassani2020mvgrl]
+related:
+  [
+    augmentation-principles,
+    graph-splits-and-sampling,
+    self-supervised-learning-on-graphs,
+    oversmoothing,
+    graph-convolutional-network,
+    dropout,
+    contrastive-learning,
+    graph-neural-networks-under-heterophily,
+  ]
+references: [rong2020dropedge, you2020graphcl, zhu2021gca, hou2022graphmae, hassani2020mvgrl, zhu2020grace, ding2022graphaugsurvey]
 status: draft
-updated: 2026-10-12
+updated: 2026-12-12
 ---
 
-import { GraphAugmentationVisualizer } from './GraphAugmentationVisualizer'
+import { AugmentedViews } from './AugmentedViews'
 
 <Definition>
-**Graph augmentation** denotes the class of stochastic or deterministic label-preserving transformations
-$\mathcal{T}: \mathcal{G} \to \mathcal{G}$ applied to an attributed graph $G = (V, E, \mathbf{X})$ to produce a
-perturbed variant $\tilde{G} = (\tilde{V}, \tilde{E}, \tilde{\mathbf{X}})$. Augmentations modify either the
-combinatorial topology $(\tilde{V}, \tilde{E})$ through edge dropping, edge addition, or node subsampling, or the
-continuous attribute matrix $\tilde{\mathbf{X}} \in \mathbb{R}^{|\tilde{V}| \times d}$ through masking, Gaussian
-jittering, or feature shuffling, serving as regularisers against oversmoothing and as semantic generating mechanisms for
-graph self-supervised learning.
+**Graph augmentation** is a random transformation $\tilde G \sim q(\cdot \mid G)$ of an attributed graph
+$G = (V, E, \Xmat)$, with $N = |V|$ nodes, edge set $E$ and node features $\Xmat \in \reals^{N \times F}$, into a
+perturbed graph $\tilde G = (\tilde V, \tilde E, \tilde\Xmat)$ that is assumed to keep the labels of interest. The
+transformation removes or adds edges, removes nodes or keeps a subgraph, or masks and perturbs node features. A
+<Gloss name="gnn" /> is trained on the perturbed graphs as a regulariser or compares two perturbed views of one graph as
+a self-supervised signal <Cite id="ding2022graphaugsurvey" />.
 </Definition>
 
-Unlike Euclidean image transforms (rotations, crops) where local pixel topologies remain uniformly structured on regular
-grids, graphs exhibit non-Euclidean, irregular topologies governed by homophily, heterophily, and scale-free degree
-distributions <Cite id="rong2020dropedge" />. Perturbing a single critical bridge edge can disconnect graph components
-or invert semantic properties, requiring graph augmentations to carefully trade off topological invariance against
-structural disruption <Cite id="you2020graphcl" />.
+## Intuition
 
-<GraphAugmentationVisualizer client:load />
+<NoteLink to="image-augmentation">Image augmentation</NoteLink> rests on transformations whose effect on the label is
+known: a flipped cat is still a cat. Graphs have no such catalogue. A graph has no orientation to flip and no grid to
+crop, and its nodes are not independent: dropping one edge changes the input of both endpoints and, after a few rounds
+of message passing, of every node within a few hops.
 
-## Topological Augmentation
+Graph augmentation therefore states a weaker invariance: the label of a node or a graph should not depend on any one
+edge, any one node or any one feature. A citation graph satisfies the invariance well, because a paper's topic does not
+hinge on one reference. A molecule satisfies it poorly, because removing one bond makes a different compound.
+<NoteLink to="augmentation-principles">Augmentation principles</NoteLink> covers the general trade between the
+diversity an augmentation adds and the <NoteLink to="label-noise">label noise</NoteLink> it risks.
 
-Topological augmentations directly manipulate the adjacency matrix $\mathbf{A} \in \{0, 1\}^{N \times N}$ or edge set
-$E \subseteq V \times V$.
+## Operators
 
-### Edge Dropping (DropEdge)
+Write $\Amat \in \set{0, 1}^{N \times N}$ for the symmetric adjacency matrix and $\xvec_i \in \reals^F$ for the
+features of node $i$ (row $i$ of $\Xmat$).
 
-DropEdge <Cite id="rong2020dropedge" /> independently removes edges with dropout probability $p_e \in (0, 1)$ at each
-training epoch. Let $\mathbf{M}^{(e)} \in \{0, 1\}^{N \times N}$ be a symmetric binary mask matrix where each undirected
-entry is drawn as:
-
-$$
-M_{ij}^{(e)} \sim \text{Bernoulli}(1 - p_e), \quad M_{ji}^{(e)} = M_{ij}^{(e)}
-$$
-
-The augmented adjacency matrix is given by the Hadamard product:
+**Edge dropping.** Each undirected edge is kept independently with probability $1 - p_e$, for a drop rate
+$p_e \in [0, 1)$:
 
 $$
-\tilde{\mathbf{A}} = \mathbf{A} \odot \mathbf{M}^{(e)}
+\tilde A_{ij} = A_{ij} M_{ij}, \qquad M_{ij} = M_{ji} \sim \Bern(1 - p_e).
 $$
 
-When message-passing Graph Convolutional Networks (GCNs) are stacked to depth $L$, node embeddings $\mathbf{H}^{(L)}$
-suffer from **oversmoothing**, where representations converge to the dominant eigenvector subspace of the normalised
-graph Laplacian, causing all node embeddings to become indistinguishable. Formally, oversmoothing is quantified by the
-decay of the **Dirichlet energy** $\mathcal{E}(\mathbf{H})$ of the node embeddings:
+The expected number of kept edges is $(1 - p_e)|E|$. A uniform drop does not look at node labels, so a kept edge joins
+two nodes of the same class with the same probability as an edge of the original graph, and the edge homophily (the
+share of edges inside a class) stays the same in expectation.
+
+**Edge addition.** New edges between unconnected pairs add links the data did not record. Random pairs are a poor
+source: on a graph with two equal communities, roughly half the absent pairs cross communities, so each random edge is a
+cross-community edge about half the time. Diffusion gives weighted edges between nearby nodes instead. The personalised
+PageRank matrix
 
 $$
-\mathcal{E}(\mathbf{H}) = \frac{1}{2} \operatorname{Tr}\left(\mathbf{H}^\top \mathbf{L}_{\text{sym}} \mathbf{H}\right) = \frac{1}{2} \sum_{i=1}^N \sum_{j \in \mathcal{N}(i)} A_{ij} \left\| \frac{\mathbf{h}_i}{\sqrt{d_i}} - \frac{\mathbf{h}_j}{\sqrt{d_j}} \right\|_2^2
+\Smat = \alpha \big(\I - (1 - \alpha)\Dmat^{-1}\Amat\big)^{-1}, \qquad \alpha \in (0, 1),
 $$
 
-where $\mathbf{L}_{\text{sym}} = \mathbf{I}_N - \mathbf{D}^{-1/2} \mathbf{A} \mathbf{D}^{-1/2}$. In standard GCNs, as
-$L \to \infty$, $\mathcal{E}(\mathbf{H}^{(L)}) \to 0$ exponentially. By stochastically dropping edges at rate $p_e$,
-DropEdge acts as a data-dependent regulariser that reduces message-passing connectivity, lowers the spectral radius of
-the propagation matrix, and retards the collapse of Dirichlet energy across layers <Cite id="rong2020dropedge" />.
+with $\Dmat$ the diagonal degree matrix and $\alpha$ the restart probability, has as entry $S_{ij}$ the long-run share
+of time that a <NoteLink to="random-walk">random walk</NoteLink> from $i$, which jumps back to $i$ with probability
+$\alpha$ at each step, spends at $j$. Large entries join nodes a few hops apart in the same dense region. MVGRL uses
+$\Smat$ as a second view of the graph <Cite id="hassani2020mvgrl" />.
 
-### Edge Addition and Graph Diffusion
+**Node dropping and subgraphs.** Node dropping removes a random set $V_\text{drop}$ of nodes and every edge incident to
+them, leaving the induced subgraph on $\tilde V = V \setminus V_\text{drop}$. A subgraph view keeps the nodes reached by
+a random walk from a random start. Both assume that a graph's meaning survives in part of it. The neighbour sampling of
+<NoteLink to="graph-splits-and-sampling">mini-batch training</NoteLink> drops nodes for cost rather than for
+regularisation, with the same effect on a node's inputs.
 
-Edge addition introduces synthetic links between high-affinity node pairs that lack direct connections. Rather than
-arbitrary random edge addition—which introduces destructive heterophilous cross-community noise—principled edge
-augmentation leverages **diffusion operators** such as Personalized PageRank (PPR) or heat kernels
-<Cite id="hassani2020mvgrl" />:
+**Feature masking and noise.** Node masking replaces the whole feature vector of each node, with probability $p_x$, by a
+mask token $\xvec_\text{mask} \in \reals^F$ (zeros, or a learned vector). Column masking draws one binary vector
+$\mvec \in \set{0, 1}^F$ with entries $m_k \sim \Bern(1 - p_f)$, for a column mask rate $p_f$, and multiplies every
+node's features by it, $\tilde\xvec_i = \xvec_i \odot \mvec$ <Cite id="zhu2020grace" />. Additive noise sets
+$\tilde\Xmat = \Xmat + \sigma \Emat$, with noise scale $\sigma > 0$ and $\Emat \in \reals^{N \times F}$ a matrix of
+independent standard Gaussians. A masked node can recover its features only through its edges, so masking and edge
+dropping interact: a masked node with no kept, unmasked neighbour carries no information about itself.
 
-$$
-\mathbf{S}_{\text{PPR}} = \alpha \left(\mathbf{I}_N - (1 - \alpha) \mathbf{D}^{-1} \mathbf{A}\right)^{-1}, \quad \alpha \in (0, 1)
-$$
+## Two uses
 
-Multi-View Graph Representation Learning (MVGRL) <Cite id="hassani2020mvgrl" /> constructs contrastive views by pairing
-the original sparse adjacency $\mathbf{A}$ with the continuous, multi-hop diffusion matrix $\mathbf{S}$, learning
-representations invariant across local neighborhood aggregations and global random-walk reachability fields.
+**Regularising supervised training.** DropEdge draws a new edge mask at every training epoch, renormalises the dropped
+adjacency matrix as a <Gloss name="gcn" /> does, and trains on it; validation and test use the full graph
+<Cite id="rong2020dropedge" />. A layer-wise variant draws a separate mask for every layer. Each epoch sees a different
+graph, so the network cannot fit the exact neighbourhood of each labelled node, in the way that
+<NoteLink to="dropout">dropout</NoteLink> stops it fitting exact hidden units. DropEdge also slows
+<NoteLink to="oversmoothing">oversmoothing</NoteLink>, the convergence of node features to an uninformative limit as GCN
+layers are stacked. Rong et al. prove that removing edges either raises an upper bound on the depth at which the
+features come within a given distance of that limit, or enlarges the subspace they converge to, which loses less
+information.
 
-### Node Dropping and Subgraph Extraction
-
-Node dropping removes a subset of vertices $V_{\text{drop}} \subset V$ with probability $p_v$, inducing the
-vertex-induced subgraph:
-
-$$
-\tilde{V} = V \setminus V_{\text{drop}}, \quad \tilde{E} = \{(u, v) \in E \mid u, v \in \tilde{V}\}
-$$
-
-Node deletion removes high-degree hubs and their incident edges simultaneously, exposing the network to structural
-lesions that enforce robustness against missing topological elements.
-
----
-
-## Attribute Augmentation and Masking
-
-While topological augmentations perturb structural connectivity, attribute augmentations modify continuous node features
-$\mathbf{X} \in \mathbb{R}^{N \times d}$.
-
-### Masked Node Feature Autoencoding (GraphMAE)
-
-Inspired by masked autoencoders in computer vision and natural language processing, GraphMAE
-<Cite id="hou2022graphmae" /> masks a substantial fraction $\rho \in [0.5, 0.8]$ of node features with a re-learnable
-mask token vector $\mathbf{x}_{[\text{MASK}]} \in \mathbb{R}^d$:
+**Views for self-supervised pre-training.** Contrastive methods apply two random augmentations to the same graph and
+train an encoder to map the two views close together and other graphs or nodes far apart.
+<NoteLink to="self-supervised-learning-on-graphs">Self-supervised learning on graphs</NoteLink> covers the objectives.
+GraphCL drops nodes, perturbs edges, masks attributes or crops subgraphs at a default ratio of 0.2
+<Cite id="you2020graphcl" />. GCA makes the rates adaptive: an edge's drop probability falls with the
+log-centrality $s_{uv}$ of its endpoints,
 
 $$
-\tilde{\mathbf{x}}_i = \begin{cases} \mathbf{x}_{[\text{MASK}]} & \text{if } m_i = 1 \\ \mathbf{x}_i & \text{if } m_i = 0 \end{cases}, \quad m_i \sim \text{Bernoulli}(\rho)
+p_{uv} = \min\left(\frac{s_\text{max} - s_{uv}}{s_\text{max} - \mu_s}\, p_e,\; p_\tau\right),
 $$
 
-The GNN encoder maps the partially masked graph $(\mathbf{A}, \tilde{\mathbf{X}})$ to latent embeddings $\mathbf{Z}$,
-and a shallow decoder reconstructs the raw continuous features $\mathbf{X}$ using cosine error with a scaled cosine
-power $\gamma \ge 1$:
+where $s_\text{max}$ and $\mu_s$ are the largest and mean edge scores, $p_e$ sets the overall rate and $p_\tau < 1$ caps
+it, so edges between hubs survive and edges between peripheral nodes are dropped more often <Cite id="zhu2021gca" />.
+Masked autoencoders such as GraphMAE use node masking alone and reconstruct the
+hidden features <Cite id="hou2022graphmae" />.
+
+## Worked example
+
+Take the path $0 - 1 - 2 - 3$ with communities $\set{0, 1}$ and $\set{2, 3}$, one scalar feature
+$\xvec = (1, 1, -1, -1)$, and three edges, of which $(1, 2)$ crosses communities. The edge homophily is $2/3$.
+
+**Edge dropping.** With $p_e = 0.5$, each edge survives with probability $0.5$, so a view keeps $1.5$ edges on average
+and keeps all three with probability $0.5^3 = 0.125$. Dropping the cross edge $(1, 2)$ happens in half the views. It
+splits the graph into the two communities and raises the homophily to $1$. Dropping $(0, 1)$ instead lowers it to $1/2$.
+
+**One GCN propagation step.** A GCN layer without weights multiplies by
+$\hat\Amat = \tilde\Dmat^{-1/2}(\Amat + \I)\tilde\Dmat^{-1/2}$, where $\tilde\Dmat$ holds the degrees plus one. On the
+full path the degrees plus one are $(\tilde d_0, \tilde d_1, \tilde d_2, \tilde d_3) = (2, 3, 3, 2)$, so
+$\hat A_{00} = 1/2$, $\hat A_{01} = 1/\sqrt 6 \approx 0.408$ and $\hat A_{11} = \hat A_{12} = 1/3$. Node 0 becomes
+$0.5 \cdot 1 + 0.408 \cdot 1 = 0.908$ and node 1 becomes $0.408 \cdot 1 + (1 - 1)/3 = 0.408$, so
+$\hat\Amat\xvec = (0.908, 0.408, -0.408, -0.908)$. On the view without the cross edge every degree plus one is 2, each
+community averages only itself, and $\hat\Amat\xvec = (1, 1, -1, -1)$.
+
+**Smoothing.** The degree-normalised Dirichlet energy of a signal $\hvec$ on the full path is
 
 $$
-\mathcal{L}_{\text{MAE}} = \frac{1}{|V_{\text{mask}}|} \sum_{i \in V_{\text{mask}}} \left(1 - \frac{\mathbf{x}_i^\top \hat{\mathbf{x}}_i}{\|\mathbf{x}_i\|_2 \|\hat{\mathbf{x}}_i\|_2}\right)^\gamma
+\mathcal{E}(\hvec) = \sum_{(i, j) \in E} \left(\frac{h_i}{\sqrt{\tilde d_i}} - \frac{h_j}{\sqrt{\tilde d_j}}\right)^2 ,
 $$
 
-Unlike standard contrastive methods that require negative pair sampling, feature masking forces the graph encoder to
-infer missing node properties directly from the uncorrupted topological neighborhood and surviving node contexts
-<Cite id="hou2022graphmae" />.
+which is 0 for the smooth signal $h_i \propto \sqrt{\tilde d_i}$ that many GCN layers converge to. For $\xvec$ the three
+edges contribute $(1/\sqrt 2 - 1/\sqrt 3)^2 = 0.017$, $(2/\sqrt 3)^2 = 1.333$ and $0.017$, so
+$\mathcal{E}(\xvec) = 1.367$ and the energy per unit squared norm is $1.367 / 4 = 0.342$. After one step on the full
+path the energy is $0.553$ and the squared norm $1.981$, a ratio of $0.279$. After one step on the view without the
+cross edge the signal is unchanged and the ratio stays $0.342$: the dropped edge was the one that mixed the two
+communities.
 
-### Feature Jittering and Noise Injection
+**Masking.** Mask node 0 with the zero token, $\tilde\xvec = (0, 1, -1, -1)$. One step on the full path gives node 0 the
+value $0.408$, positive like its community, because node 1 passes its feature along. If the view also drops $(0, 1)$,
+node 0 is isolated, keeps only its self-loop and stays at $0$: its feature is lost from this view.
 
-Continuous features can be perturbed by additive Gaussian noise:
+<AugmentedViews client:load />
 
-$$
-\tilde{\mathbf{X}} = \mathbf{X} + \boldsymbol{\Xi}, \quad \boldsymbol{\Xi}_{ij} \sim \mathcal{N}(0, \sigma_e^2)
-$$
+## Choosing an augmentation
 
-or by feature dropout, where dimensions within each node feature vector are zeroed with probability $p_f$. This prevents
-models from over-relying on sparse, high-magnitude individual features.
+The rates in common use are small: GraphCL's default ratio of 0.2 keeps four fifths of the graph. The choice of operator
+depends on the domain. In GraphCL's experiments, edge perturbation improved the social-network datasets and hurt the
+NCI1 molecule dataset, where one edge is one covalent bond and its removal changes the compound. Subgraph views helped
+on all four datasets tested, and attribute masking helped more on the denser social graph <Cite id="you2020graphcl" />.
+Pairing two different augmentations for the two views usually gave larger gains than pairing an augmentation with
+itself, node dropping being the exception. Graph libraries provide the operators as functions on edge indices and
+feature matrices; PyTorch Geometric's `dropout_edge`, `add_random_edge` and `mask_feature` are typical.
 
----
+## Pitfalls
 
-## Contrastive Graph Learning (GraphCL)
-
-In self-supervised graph contrastive learning <Cite id="you2020graphcl" />, augmentations generate pairs of correlated
-views $(\tilde{G}_i^{(1)}, \tilde{G}_i^{(2)})$ from an input graph $G_i$. The views are processed by a shared GNN
-encoder $f_\theta$ and a projection head $g_\phi$ to obtain representation vectors
-$\mathbf{z}_i^{(1)}, \mathbf{z}_i^{(2)} \in \mathbb{R}^k$.
-
-$$
-G_i \longrightarrow \begin{cases}
-\mathcal{T}_1(G_i) = \tilde{G}_i^{(1)} \xrightarrow{\text{GNN}} \mathbf{z}_i^{(1)} \\
-\mathcal{T}_2(G_i) = \tilde{G}_i^{(2)} \xrightarrow{\text{GNN}} \mathbf{z}_i^{(2)}
-\end{cases} \quad \xrightarrow{\text{Contrastive pairing}} \quad \mathcal{L}_{\text{InfoNCE}}
-$$
-
-The encoder parameters are optimised by maximising agreement between positive pairs $(G_i^{(1)}, G_i^{(2)})$ while
-contrasting against negative pairs from other graphs $\{G_j\}_{j \ne i}$ in the minibatch via the normalized
-temperature-scaled cross-entropy loss (InfoNCE):
-
-$$
-\mathcal{L}_{\text{InfoNCE}}(i) = -\log \frac{\exp\left(\frac{\operatorname{sim}(\mathbf{z}_i^{(1)}, \mathbf{z}_i^{(2)})}{\tau}\right)}{\exp\left(\frac{\operatorname{sim}(\mathbf{z}_i^{(1)}, \mathbf{z}_i^{(2)})}{\tau}\right) + \sum_{j \ne i} \exp\left(\frac{\operatorname{sim}(\mathbf{z}_i^{(1)}, \mathbf{z}_j^{(2)})}{\tau}\right)}
-$$
-
-where
-$\operatorname{sim}(\mathbf{u}, \mathbf{v}) = \frac{\mathbf{u}^\top \mathbf{v}}{\|\mathbf{u}\|_2 \|\mathbf{v}\|_2}$
-denotes cosine similarity and $\tau > 0$ is the temperature parameter.
-
-### Augmentation Selection Rules
-
-As demonstrated empirically by You et al. <Cite id="you2020graphcl" />, the optimal choice of augmentation depends
-critically on the underlying graph domain:
-
-| Domain | Recommended Augmentations | Detrimental Augmentations | Semantic Rationale |
-| :--- | :--- | :--- | :--- |
-| **Biochemical Molecules** | Subgraph extraction, Node dropping | Edge perturbation | Edge addition or removal creates chemically impossible rings or breaks covalent bonds, changing molecular reactivity. |
-| **Social Networks** | Edge dropping, Edge addition | Heavy node attribute masking | Social ties are noisy, transient, and redundant, but dense node profiles provide primary identity signals. |
-| **Citation Networks** | Edge dropping, Feature masking | Random node removal | Citation references can be omitted, but key publications form foundational intellectual anchors. |
-
----
-
-## Pitfalls and Topological Sensitivity
-
-1. **Topological Disconnection and Bridge Deletion**: In sparse networks with high clustering coefficients and narrow
-   bottlenecks, randomly dropping edges with probability $p_e$ has a high probability of severing bridge edges
-   ($e \in E$ whose removal increases the number of connected components). Disconnecting components prevents information
-   flow between peripheral nodes and central hubs during GNN message passing.
-2. **Homophily Disruption via Naive Edge Addition**: Randomly adding edges between arbitrary node pairs lowers graph
-   homophily $h = \frac{|\{(u, v) \in E \mid y_u = y_v\}|}{|E|}$, introducing cross-class noise that degrades GNN
-   performance on homophilic benchmark tasks.
-3. **Domain Semantics Violation**: In molecular graphs, atoms and bonds obey valence rules. Modifying an edge from a
-   double bond to a single bond or removing a heteroatom shifts the formal charge and pharmacological activity,
-   invalidating the self-supervised premise that augmented views share underlying semantic labels.
+1. **Disconnection.** A bridge, an edge whose removal splits a component, is dropped with probability $p_e$ in every
+   view. Sparse graphs have many bridges and many degree-one nodes, so high drop rates leave isolated nodes that receive
+   no messages. The figure shows the count of components and isolated nodes for each draw.
+2. **Random edge addition lowers homophily.** On the figure's graph, 40% of the absent pairs lie inside a community.
+   Adding 70 random edges to the 140 original ones, of which 116 lie inside a community, gives a homophily of
+   $(116 + 28) / 210 = 0.69$ against 0.83 before. A homophilous GNN then averages across communities more often.
+3. **Changed semantics.** An augmentation that changes the label breaks the premise that the two views share it.
+   Molecules obey valence rules, so dropped bonds and atoms can describe a different or impossible compound.
+4. **Masking and dropping compound.** A masked node with no kept, unmasked neighbour has no source for its features.
+   A neighbour stays a source when its edge is kept and its features are not masked, with probability
+   $(1 - p_e)(1 - p_x)$. At $p_e = p_x = 0.5$ that probability is $0.25$, and a node of degree 3 loses every source with
+   probability $0.75^3 \approx 0.42$.
+5. **Homophily assumptions under heterophily.** Diffusion and centrality-weighted dropping strengthen links within dense
+   regions. On a <NoteLink to="graph-neural-networks-under-heterophily">heterophilous</NoteLink> graph, where neighbours
+   tend to have different labels, these views reinforce the wrong signal.

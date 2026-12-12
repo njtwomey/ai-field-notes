@@ -2,27 +2,185 @@
 title: 'Penalised Cox regression'
 kind: technique
 summary: 'Adding ridge, lasso or elastic-net penalties to the Cox partial log-likelihood fits proportional-hazards models with more covariates than events. Coordinate descent on a quadratic approximation traces the coefficient path, and $\lambda$ is chosen by cross-validated partial likelihood.'
-tags: [survival-analysis, regularisation, sparsity]
-aliases: ['Cox lasso', 'lasso Cox regression', 'elastic-net Cox regression', 'coxnet']
+tags: [survival-analysis, regularisation, sparsity, worked-example]
+aliases: ['Cox lasso', 'lasso Cox regression', 'elastic-net Cox regression', 'coxnet', 'ridge Cox regression']
 requires: [cox-proportional-hazards, lasso]
-related: [regularised-generalised-linear-models, survival-model-evaluation]
-references: []
-status: stub
-updated: 2026-10-17
+related: [regularised-generalised-linear-models, survival-model-evaluation, elastic-net, ridge-regression, coordinate-descent, cross-validation, one-standard-error-rule]
+references: [tibshirani1997, simon2011, verweij1993, verweij1994, friedman2010, zou2005]
+status: draft
+updated: 2026-12-05
 ---
 
+import { CoxLassoPath } from './CoxLassoPath'
+
 <Definition>
-To be written.
+**Penalised Cox regression** estimates the coefficients $\betavec \in \reals^p$ of the
+<NoteLink to="cox-proportional-hazards">Cox proportional hazards model</NoteLink>
+$h(t \mid \xvec) = h_0(t)\exp(\betavec^\top\xvec)$ by minimising
+
+$$
+-\frac{1}{n}\ell(\betavec) + \lambda\brack{\alpha\norm{\betavec}_1 + \frac{1 - \alpha}{2}\norm{\betavec}_2^2},
+$$
+
+where $\ell$ is the partial log-likelihood, $n$ the number of subjects, $\lambda \ge 0$ the penalty strength and
+$\alpha \in [0, 1]$ the L1 share: $\alpha = 0$ is ridge, $\alpha = 1$ the <NoteLink to="lasso">lasso</NoteLink>, values
+between them the <NoteLink to="elastic-net">elastic net</NoteLink> <Cite id="tibshirani1997" /> <Cite id="simon2011" />.
 </Definition>
 
 ## Problem
 
+The Cox model is fitted by maximising the partial log-likelihood over the observed event times $t_j$,
+
+$$
+\ell(\betavec) = \sum_{j:\,\delta_j = 1}\brack{\betavec^\top\xvec_j - \log\sum_{k \in R_j}\exp(\betavec^\top\xvec_k)},
+$$
+
+where $R_j$ is the risk set, the subjects still under observation at $t_j$. The information in $\ell$ grows with the
+number of events, not the number of subjects. A rule of thumb asks for about ten events per coefficient. Genomic studies
+with thousands of expression levels and a few hundred deaths, or customer data with hundreds of behavioural features and
+a few hundred churners, are far below that.
+
+With too few events per coefficient, maximum partial likelihood has the failures of unpenalised regression elsewhere.
+The estimates have large variance, so hazard ratios are exaggerated and predictions on new subjects are poor. When a
+combination of features orders the event times perfectly, $\ell$ increases without bound along that direction and no
+maximum exists. When $p$ exceeds the number of events this is almost certain. And every coefficient is non-zero, so the
+fit does not say which features matter. A penalty addresses all three, as in
+<NoteLink to="regularised-generalised-linear-models">regularised generalised linear models</NoteLink>.
+
 ## Mechanism
+
+**A quadratic approximation.** The partial likelihood is not a sum over independent observations, so the
+<NoteLink to="heteroscedastic-regression">weighted least-squares</NoteLink> form of
+<NoteLink to="iteratively-reweighted-least-squares">IRLS</NoteLink> does not apply directly. It applies in terms of the
+linear predictor $\eta_i = \betavec^\top\xvec_i$. Write $\ell$ as a function of $\etavec = (\eta_1, \dots, \eta_n)$. Its
+gradient is
+
+$$
+\frac{\partial\ell}{\partial\eta_i} = \delta_i - \sum_{j:\,\delta_j = 1,\ t_j \le t_i}\frac{e^{\eta_i}}{\sum_{k \in R_j}e^{\eta_k}},
+$$
+
+the event indicator minus the subject's expected number of events under the model, and the diagonal of the negative
+Hessian is
+
+$$
+w_i = \sum_{j:\,\delta_j = 1,\ t_j \le t_i}\brack{\frac{e^{\eta_i}}{\sum_{k \in R_j}e^{\eta_k}} - \paren{\frac{e^{\eta_i}}{\sum_{k \in R_j}e^{\eta_k}}}^2}.
+$$
+
+Keeping only the diagonal and expanding $\ell$ to second order around the current $\tilde{\etavec}$ gives, up to a
+constant,
+
+$$
+\begin{gathered}
+-\ell(\betavec) \approx \frac{1}{2}\sum_{i=1}^n w_i\paren{z_i - \betavec^\top\xvec_i}^2, \\
+z_i = \tilde\eta_i + \frac{1}{w_i}\frac{\partial\ell}{\partial\eta_i},
+\end{gathered}
+$$
+
+a weighted least-squares loss in the working response $z_i$ with weights $w_i$ <Cite id="simon2011" />. The full Hessian
+couples subjects through the risk sets; the diagonal approximation keeps each step cheap and the outer loop corrects the
+error.
+
+**Coordinate descent inside.** Adding the penalty to the weighted least-squares loss gives an elastic-net problem,
+solved by <NoteLink to="coordinate-descent">coordinate descent</NoteLink> with soft thresholding exactly as for a
+Gaussian response <Cite id="friedman2010" />. With the partial residual $r_i^{(m)} = z_i - \sum_{l \ne m}x_{il}\beta_l$,
+
+$$
+\begin{gathered}
+\beta_m \leftarrow \frac{S\paren{\frac{1}{n}\sum_i w_i x_{im}r_i^{(m)},\ \lambda\alpha}}{\frac{1}{n}\sum_i w_i x_{im}^2 + \lambda(1 - \alpha)}, \\
+S(u, \gamma) = \sgn(u)\max(\abs{u} - \gamma, 0).
+\end{gathered}
+$$
+
+After the coordinates converge, the gradient and weights are recomputed at the new $\betavec$ and the inner problem is
+solved again. The Cox model has no intercept: a constant added to every $\eta_i$ cancels in $\ell$, and the baseline
+hazard absorbs it.
+
+**The path.** At $\betavec = \zeros$ every subject has the same risk, so the gradient of $-\ell/n$ in $\beta_m$ is
+$-\frac{1}{n}U_m(\zeros)$, where $U_m(\zeros) = \sum_{j:\,\delta_j = 1}(x_{jm} - \bar x_{m,R_j})$ is the log-rank score
+of feature $m$, with $\bar x_{m,R_j}$ the mean of feature $m$ over the risk set. All coefficients stay at zero while
+every score is within the penalty:
+
+$$
+\lambda_{\max} = \frac{1}{n\alpha}\max_m\abs{U_m(\zeros)}.
+$$
+
+The fit is computed on a decreasing grid of $\lambda$ from $\lambda_{\max}$ to a small fraction of it, each warm-started
+from the previous solution. Features are standardised first, because the penalty treats a unit change of every
+coefficient alike.
+
+**Choosing $\lambda$.** Held-out partial likelihood is awkward: a test fold with few events has small risk sets, and its
+partial likelihood is noisy. The cross-validated partial likelihood of Verweij and van Houwelingen uses the full data's
+risk sets. For fold $k$ with coefficients $\hat\betavec_{-k}$ fitted without it,
+
+$$
+\text{CV}_k(\lambda) = \ell\paren{\hat\betavec_{-k}} - \ell_{-k}\paren{\hat\betavec_{-k}},
+$$
+
+the full-data log-likelihood minus the log-likelihood of the training folds, both at the training-fold estimate
+<Cite id="verweij1993" />. The difference is the contribution of fold $k$'s subjects, with risk sets that include
+everyone. The sum over folds is maximised, or the <NoteLink to="one-standard-error-rule">one-standard-error
+rule</NoteLink> picks the largest $\lambda$ within one <NoteLink to="standard-error">standard error</NoteLink> of the
+maximum. The <Gloss name="c-index">concordance index</Gloss> on held-out folds is an alternative criterion.
+
+<CoxLassoPath />
 
 ## Worked example
 
+Five subjects have times $1, 2, 3, 4, 5$, the last censored, and one feature $x = 1, -0.5, 0.5, -1, 0$ with mean 0. Take
+the lasso, $\alpha = 1$.
+
+1. **Score at zero.** The risk set at $t = 1$ is everyone, with mean $\bar x = 0$, so the first event contributes
+   $1 - 0 = 1$. At $t = 2$ the risk set is subjects 2 to 5 with mean $-0.25$, contributing $-0.5 + 0.25 = -0.25$. At
+   $t = 3$ the mean of subjects 3 to 5 is $-0.167$, contributing $0.667$. At $t = 4$ the mean of subjects 4 and 5 is
+   $-0.5$, contributing $-0.5$. The total is $U(0) = 0.917$.
+2. **The largest useful penalty.** $\lambda_{\max} = U(0)/n = 0.917/5 = 0.183$. For $\lambda \ge 0.183$ the lasso
+   estimate is exactly 0.
+3. **Curvature at zero.** The information is the sum over events of the variance of $x$ in the risk set:
+   $0.5 + 0.3125 + 0.389 + 0.25 = 1.451$, or $0.290$ per subject.
+4. **A first Newton step at $\lambda = 0.1$.** Soft thresholding the score per subject and dividing by the curvature
+   gives $\beta = (0.183 - 0.1)/0.290 = 0.287$.
+5. **The solution.** Iterating to convergence gives $\hat\beta = 0.292$ at $\lambda = 0.1$, where
+   $U(\hat\beta)/n = \lambda$ exactly. At $\lambda = 0.05$, $\hat\beta = 0.476$; the unpenalised estimate is $0.671$.
+   The penalty shrinks the coefficient towards zero, and by a fixed amount of score rather than a fixed fraction of
+   $\hat\beta$.
+
+The figure fits the lasso Cox model to 150 simulated subjects with 50 features, of which five affect the hazard. On its
+default seed, 5-fold cross-validation picks $\lambda = 0.087$ and the one-standard-error rule picks $\lambda = 0.120$;
+both keep 7 non-zero coefficients, the five active features and two null ones. Setting the L1 share to 0 shows the
+ridge path, where no coefficient reaches exactly zero.
+
 ## Cost
+
+- **One fit.** Each coordinate-descent sweep costs $O(np)$. Each outer step also needs the gradient and weights, which
+  cumulative sums over the subjects sorted by time give in $O(n)$ after one $O(n \log n)$ sort.
+- **The path.** Warm starts make neighbouring fits cheap, so a path of 50 to 100 penalties costs a few times one fit.
+  Active-set iteration, sweeping only the non-zero coordinates until they converge, and screening rules that skip
+  features which cannot enter at the next $\lambda$ reduce the cost further when $p$ is large.
+- **Cross-validation.** $K$ folds multiply the path cost by $K$.
 
 ## Trade-offs
 
+- **Lasso against ridge.** The lasso selects features and gives an interpretable short list. Among correlated features
+  it picks one somewhat arbitrarily and its selection is unstable across resamples. Ridge keeps every feature, spreads
+  the effect across correlated ones and often predicts as well or better <Cite id="verweij1994" />. The elastic net with
+  $\alpha$ around 0.5 keeps groups of correlated features together <Cite id="zou2005" />.
+- **Bias.** Shrinkage biases the hazard ratios towards 1. Refitting an unpenalised Cox model on the selected features
+  removes the bias but discards the protection against variance, and its standard errors ignore the selection.
+- **Against nonlinear models.** The model is still proportional hazards with a linear predictor. When effects are
+  nonlinear or curves cross, <NoteLink to="random-survival-forests">random survival forests</NoteLink> or
+  <NoteLink to="gradient-boosted-survival-models">boosted models</NoteLink> fit better; with many features and few
+  events the penalised linear model is often the stronger baseline.
+
 ## Pitfalls
+
+- **Unstandardised features.** Without standardisation a feature measured in grams is penalised far more than the same
+  feature in kilograms. Standardise, or set per-feature penalty factors on purpose, for example 0 for a treatment
+  indicator that must stay in the model.
+- **Folds without events.** A fold with few events gives a noisy held-out likelihood. Use the cross-validated partial
+  likelihood of Verweij and van Houwelingen and stratify the folds by the event indicator.
+- **Selection as inference.** The features the lasso keeps are not a confirmed list of risk factors. Standard errors of
+  the refitted model are too small, and a different resample selects a different set.
+- **Ties.** Many identical event times need the Breslow or Efron correction in $\ell$; software differs in which one it
+  uses, which changes coefficients when ties are common.
+- **Proportional hazards.** The penalty does not relax the model's assumption. Check it with the methods for the
+  unpenalised Cox model on the selected features.

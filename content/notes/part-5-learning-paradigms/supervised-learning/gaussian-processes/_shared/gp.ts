@@ -1,7 +1,10 @@
 /**
- * Gaussian-process regression on one-dimensional inputs, for the figures in this category. Matrices are small (at
- * most a few hundred rows), so plain loops and a dense Cholesky factorisation are enough.
+ * Gaussian-process regression on one-dimensional inputs, for the figures in this category. Kernels and Gram matrices
+ * are plain loops; the Cholesky factor, triangular solves and log-determinant are omai-engine's
+ * (`omai-engine/numerics/linalg`).
  */
+import { choleskyJitter, choleskyLogdet, choSolve, solveTriangular } from 'omai-engine/numerics/linalg'
+import { item, toArray, toFlat, type TensorLike, type Value } from 'omai-engine/tensor'
 
 export type Matrix = number[][]
 export type Kernel = (a: number, b: number) => number
@@ -55,49 +58,37 @@ export function makeKernel(name: KernelName, { ell, sf, period = 1, alpha = 1 }:
 
 export const gram = (k: Kernel, a: number[], b: number[]): Matrix => a.map((ai) => b.map((bj) => k(ai, bj)))
 
-/** Lower-triangular L with A = L Lᵀ. A tiny floor on the pivots keeps near-singular prior covariances usable. */
+/**
+ * Lower-triangular L with A = L Lᵀ, by omai-engine's `choleskyJitter`: the plain factor when A is numerically positive
+ * definite, else the factor of A + jI for the smallest relative jitter j on its ladder, so that near-singular prior
+ * covariances stay usable.
+ */
 export function cholesky(a: Matrix): Matrix {
-  const n = a.length
-  const l: Matrix = Array.from({ length: n }, () => new Array<number>(n).fill(0))
-  for (let i = 0; i < n; i++) {
-    for (let j = 0; j <= i; j++) {
-      let s = a[i][j]
-      for (let k = 0; k < j; k++) s -= l[i][k] * l[j][k]
-      l[i][j] = i === j ? Math.sqrt(Math.max(s, 1e-12)) : s / l[j][j]
-    }
-  }
+  if (a.length === 0) return []
+  const factor = choleskyJitter(a).l
+  const l = toArray(factor) as Matrix
+  factors.set(l, factor)
   return l
 }
 
-/** Solves L z = b for lower-triangular L. */
-export function forward(l: Matrix, b: number[]): number[] {
-  const n = l.length
-  const z = new Array<number>(n)
-  for (let i = 0; i < n; i++) {
-    let s = b[i]
-    for (let k = 0; k < i; k++) s -= l[i][k] * z[k]
-    z[i] = s / l[i][i]
-  }
-  return z
-}
+/** The engine tensor of each factor returned by {@link cholesky}, so that repeated solves skip the conversion. */
+const factors = new WeakMap<Matrix, Value>()
+const factorOf = (l: Matrix): TensorLike => factors.get(l) ?? l
 
-/** Solves Lᵀ x = z for lower-triangular L. */
-export function backward(l: Matrix, z: number[]): number[] {
-  const n = l.length
-  const x = new Array<number>(n)
-  for (let i = n - 1; i >= 0; i--) {
-    let s = z[i]
-    for (let k = i + 1; k < n; k++) s -= l[k][i] * x[k]
-    x[i] = s / l[i][i]
-  }
-  return x
-}
+/** Solves L z = b for lower-triangular L (engine `solveTriangular`). */
+export const forward = (l: Matrix, b: number[]): number[] =>
+  l.length === 0 ? [] : Array.from(toFlat(solveTriangular(factorOf(l), b, { lower: true })))
 
-/** Solves A x = b given the Cholesky factor L of A. */
-export const cholSolve = (l: Matrix, b: number[]) => backward(l, forward(l, b))
+/** Solves Lᵀ x = z for lower-triangular L (engine `solveTriangular`). */
+export const backward = (l: Matrix, z: number[]): number[] =>
+  l.length === 0 ? [] : Array.from(toFlat(solveTriangular(factorOf(l), z, { lower: true, transpose: true })))
 
-/** log |A| from the Cholesky factor of A. */
-export const logDet = (l: Matrix) => 2 * l.reduce((s, row, i) => s + Math.log(row[i]), 0)
+/** Solves A x = b given the Cholesky factor L of A (engine `choSolve`). */
+export const cholSolve = (l: Matrix, b: number[]): number[] =>
+  l.length === 0 ? [] : Array.from(toFlat(choSolve(factorOf(l), b)))
+
+/** log |A| from the Cholesky factor of A (engine `choleskyLogdet`). */
+export const logDet = (l: Matrix): number => (l.length === 0 ? 0 : item(choleskyLogdet(factorOf(l))))
 
 export const addDiagonal = (a: Matrix, d: number | number[]): Matrix =>
   a.map((row, i) => row.map((v, j) => (i === j ? v + (typeof d === 'number' ? d : d[i]) : v)))

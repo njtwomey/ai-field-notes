@@ -1,28 +1,24 @@
-import { useMemo } from 'react'
-import { choice, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+
+type SamplingStrategyOption = 'random' | 'cluster_stratified' | 'hdbscan_noise'
+
+const SAMPLING_STRATEGY_OPTIONS: { value: SamplingStrategyOption; label: string }[] = [
+  { value: 'random', label: 'Uniform Random Sampling (Misses Rare Clusters)' },
+  { value: 'cluster_stratified', label: 'Cluster-Then-Sample (Guaranteed Subgroup Coverage)' },
+  { value: 'hdbscan_noise', label: 'Density-Based Noise Isolation (HDBSCAN)' },
+]
 
 export function ClusteringForExplorationVisualizer() {
-  const state = useFigureState({
-    samplingStrategy: choice<'random' | 'cluster_stratified' | 'hdbscan_noise'>(
-      [
-        { value: 'random', label: 'Uniform Random Sampling (Misses Rare Clusters)' },
-        { value: 'cluster_stratified', label: 'Cluster-Then-Sample (Guaranteed Subgroup Coverage)' },
-        { value: 'hdbscan_noise', label: 'Density-Based Noise Isolation (HDBSCAN)' },
-      ],
-      'cluster_stratified',
-      { label: 'exploratory sampling workflow' },
-    ),
-    inspectionBudget: slider(1, 8, 4, {
-      step: 1,
-      label: 'inspected samples per cluster',
-    }),
-    anomalyPrevalence: slider(0.1, 4.0, 0.8, {
-      step: 0.1,
-      label: 'rare anomaly cluster prevalence (%)',
-    }),
+  const { values, set } = useParams({
+    samplingStrategy: 'cluster_stratified' as SamplingStrategyOption,
+    inspectionBudget: 4,
+    anomalyPrevalence: 0.8,
   })
 
-  const { samplingStrategy, inspectionBudget, anomalyPrevalence } = state
+  const { samplingStrategy, inspectionBudget, anomalyPrevalence } = values
 
   const results = useMemo(() => {
     // 3 main clusters + 1 rare anomaly cluster + noise points
@@ -103,48 +99,85 @@ export function ClusteringForExplorationVisualizer() {
     }
   }, [samplingStrategy, inspectionBudget, anomalyPrevalence])
 
-  const axisX = useAxis({
-    label: 'Latent Feature Dimension 1',
-    range: [-7, 8],
-  })
-
-  const axisY = useAxis({
-    label: 'Latent Feature Dimension 2',
-    range: [-6, 6],
-  })
+  const t = useTokens()
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          points([{ name: 'Full Dataset Background', x: results.allX, y: results.allY, colour: t.tab0, size: 5 }]),
+          points([{ name: 'Audited Human Sample', x: results.sampleX, y: results.sampleY, colour: t.tab1, size: 9 }]),
+        ],
+        {
+          figure: fig,
+          title: 'Exploratory Cluster Space',
+          x: { label: 'Latent Feature Dimension 1', limits: [-7, 8] as [number, number] },
+          y: { label: 'Latent Feature Dimension 2', limits: [-6, 6] as [number, number] },
+        },
+      ),
+    [results, t],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Cluster-Then-Sample: Exploratory Subgroup Discovery Explorer"
-      state={state}
-      hoverReadout={false}
       caption="Comparing uniform random sampling against cluster-stratified sampling. Grouping data into clusters guarantees that rare pathological sub-populations and ultra-dense templated bot traffic are surfaced during human audits."
-      readouts={
+      controls={
         <>
-          <Readout
-            label="Rare Anomaly Discovery"
-            value={
-              samplingStrategy === 'cluster_stratified'
-                ? 'GUARANTEED (Covered in Cluster 4)'
-                : samplingStrategy === 'random'
-                  ? results.foundAnomaly
-                    ? 'Found by random chance'
-                    : 'MISSED: Anomaly omitted from review'
-                  : 'Isolated as Unclustered Noise'
-            }
-            color={
-              results.foundAnomaly || samplingStrategy === 'cluster_stratified' ? 'var(--blue-600)' : 'var(--red-600)'
-            }
+          <Select
+            label="exploratory sampling workflow"
+            value={samplingStrategy}
+            options={SAMPLING_STRATEGY_OPTIONS}
+            onChange={(v) => set({ samplingStrategy: v })}
           />
-          <Readout label="Random Sample Miss Probability" value={`${results.missProbRandom.toFixed(1)}%`} />
-          <Readout label="Bot Template Cluster (C3)" value="Ultra-dense radius (r=0.25): Flags automated script" />
+          <NumberField
+            label="inspected samples per cluster"
+            value={inspectionBudget}
+            onChange={(v) => set({ inspectionBudget: v })}
+            min={1}
+            max={8}
+            step={1}
+            integer
+          />
+          <NumberField
+            label="rare anomaly cluster prevalence (%)"
+            value={anomalyPrevalence}
+            onChange={(v) => set({ anomalyPrevalence: v })}
+            min={0.1}
+            max={4.0}
+            step={0.1}
+          />
         </>
       }
+      readouts={[
+        {
+          label: (
+            <span className="inline-flex items-center gap-1.5">
+              <span
+                aria-hidden
+                className="size-2 shrink-0 rounded-full"
+                style={{
+                  background: results.foundAnomaly || samplingStrategy === 'cluster_stratified' ? t.tab0 : t.tab7,
+                }}
+              />
+              {'Rare Anomaly Discovery'}
+            </span>
+          ),
+          value:
+            samplingStrategy === 'cluster_stratified'
+              ? 'GUARANTEED (Covered in Cluster 4)'
+              : samplingStrategy === 'random'
+                ? results.foundAnomaly
+                  ? 'Found by random chance'
+                  : 'MISSED: Anomaly omitted from review'
+                : 'Isolated as Unclustered Noise',
+        },
+        { label: 'Random Sample Miss Probability', value: `${results.missProbRandom.toFixed(1)}%` },
+        { label: 'Bot Template Cluster (C3)', value: 'Ultra-dense radius (r=0.25): Flags automated script' },
+      ]}
     >
-      <Plot x={axisX} y={axisY} title="Exploratory Cluster Space">
-        <Points name="Full Dataset Background" x={results.allX} y={results.allY} slot={0} size={5} />
-        <Points name="Audited Human Sample" x={results.sampleX} y={results.sampleY} slot={1} size={9} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

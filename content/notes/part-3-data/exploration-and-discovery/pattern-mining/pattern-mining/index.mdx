@@ -1,178 +1,313 @@
 ---
 title: 'Frequent itemsets and association rules'
 kind: concept
-summary: 'Pattern mining discovers frequent itemsets, association rules (A ⇒ B), and sequential motifs across transaction databases—leveraging anti-monotonic pruning (Apriori), FP-trees, and interestingness metrics like lift and conviction.'
-tags: [data, algorithms, pattern-mining, association-rules, exploration]
-aliases: [pattern mining, association rules, frequent itemset mining, apriori, fp-growth]
-requires: [data-generating-process, reading-raw-examples]
-related: [slice-analysis, dependence-measures, data-profiling]
-references: [agrawal1994, han2000, brin1997]
+summary: 'Frequent itemset mining finds every set of items that occurs together in at least a minimum share of transactions. Association rules X ⇒ Y are built from those sets and scored by support, confidence and lift. Apriori, FP-growth and Eclat find them without counting every subset.'
+tags: [data, algorithms, pattern-mining, association-rules, exploration, worked-example]
+aliases: [pattern mining, association rules, frequent itemset mining, market basket analysis, apriori, fp-growth, eclat]
+requires: [conditional-probability, independence]
+related:
+  [
+    association-rule-classification,
+    subgroup-discovery,
+    slice-analysis,
+    dependence-measures,
+    data-profiling,
+    multiple-testing,
+    simpsons-paradox,
+    collaborative-filtering,
+  ]
+references:
+  [
+    agrawal1993,
+    agrawal1994,
+    han2000,
+    zaki2000eclat,
+    brin1997,
+    brin1997beyond,
+    tan2002interestingness,
+    pasquier1999,
+    pei2001prefixspan,
+    webb2007significant,
+  ]
 status: draft
-updated: 2026-10-12
+updated: 2026-12-12
 ---
 
-import { PatternMiningVisualizer } from './PatternMiningVisualizer'
+import { AprioriLattice } from './AprioriLattice'
+import { RuleSpace } from './RuleSpace'
 
 <Definition>
-**Pattern mining** is the unsupervised algorithmic extraction of recurring discrete itemsets, conditional association
-rules ($X \Rightarrow Y$), and sequential motifs from transactional databases $\mathcal{D} = \{T_1, \dots, T_N\}$. It
-prunes combinatorial search spaces by exploiting the anti-monotonicity of support and evaluates rule quality using
-information-theoretic interestingness measures such as lift and conviction.
+**Frequent itemset mining** takes a database of $n$ transactions, each a set of items, and a threshold
+$\text{minsup} \in (0, 1]$, and returns every itemset contained in at least a share $\text{minsup}$ of the transactions,
+with its count. An **association rule** $X \Rightarrow Y$ joins two disjoint itemsets; its **support** is the share of
+transactions containing both sides and its **confidence** is the share of transactions containing $X$ that also contain
+$Y$. Association rule mining returns every rule whose support and confidence pass two thresholds
+<Cite id="agrawal1993" />. Apriori, FP-growth and Eclat compute the frequent itemsets exactly by exploiting the fact
+that no itemset is more frequent than any of its subsets.
 </Definition>
 
-In exploratory analysis, tabular and log datasets frequently contain discrete combinatorial events—market baskets of
-purchased products, sets of permissions granted to security roles, co-occurring medical diagnosis codes, or ordered
-sequences of user interface interactions. A brute-force search over all possible combinations of $M$ items requires
-evaluating $2^M$ potential itemsets. Pattern mining algorithms make this combinatorial exploration tractable
-<Cite id="agrawal1994, han2000" />.
+## Problem
 
-<PatternMiningVisualizer />
+A table of transactions records which items occur together: the products in a shopping basket, the diagnosis codes on a
+hospital admission, the permissions held by a user account, the error codes in a crash report. An analyst wants every
+combination of items that occurs often, and every implication of the form "baskets with bread and milk usually also
+contain eggs". With $m$ distinct items there are $2^m - 1$ non-empty itemsets, about $10^{30}$ for $m = 100$, so
+counting every combination is impossible for a real product catalogue. Agrawal, Imieliński and Swami posed the problem
+for supermarket baskets and showed that it can be solved exactly by a search that never looks at most of those
+combinations <Cite id="agrawal1993" />.
 
-## Itemsets, support, and confidence
+Pattern mining is descriptive. It has no target variable and fits no model; its output is a list of itemsets and rules
+with their counts. Two supervised methods reuse its machinery.
+<NoteLink to="association-rule-classification">Association-rule classification</NoteLink> mines rules whose consequent
+is a class label and assembles them into a classifier. <NoteLink to="subgroup-discovery">Subgroup discovery</NoteLink>
+searches the same space of conjunctions for the subsets of rows whose target differs most from the population.
 
-Let $\mathcal{I} = \{i_1, \dots, i_M\}$ denote the universe of discrete items. A transaction database
-$\mathcal{D} = \{T_1, \dots, T_N\}$ consists of $N$ transactions where each $T_k \subseteq \mathcal{I}$. An itemset
-$X \subseteq \mathcal{I}$ is a collection of distinct items.
+## Itemsets, support and confidence
 
-### Support
-
-The **support** of an itemset $X$ measures its empirical frequency across the database:
-
-$$
-\text{supp}(X) = \frac{|\{T \in \mathcal{D} : X \subseteq T\}|}{N} = P(X \subseteq T)
-$$
-
-An itemset is declared **frequent** if $\text{supp}(X) \ge \text{minsup}$, where $\text{minsup} \in (0, 1]$ is a
-user-defined frequency threshold.
-
-### Association rules and confidence
-
-An association rule is an implication expression of the form:
+Let $\mathcal{I} = \{1, \dots, m\}$ be the set of items and $\mathcal{D} = (T_1, \dots, T_n)$ a database of $n$
+transactions, each a set $T_j \subseteq \mathcal{I}$. An **itemset** is a set $X \subseteq \mathcal{I}$; a $k$-itemset
+has $k$ items. A transaction contains $X$ when $X \subseteq T_j$. The **count** $c(X)$ is the number of transactions
+that contain $X$, and the **support** is the share
 
 $$
-X \Rightarrow Y, \quad \text{where } X, Y \subset \mathcal{I} \text{ and } X \cap Y = \emptyset
+\operatorname{supp}(X) = \frac{c(X)}{n} \in [0, 1],
 $$
 
-Where $X$ is the antecedent and $Y$ is the consequent.
+the empirical probability that a random transaction contains every item of $X$. An itemset is **frequent** when
+$\operatorname{supp}(X) \ge \text{minsup}$, which is the same as $c(X) \ge \lceil \text{minsup} \cdot n \rceil$.
 
-The **confidence** of a rule estimates the conditional probability that a transaction contains $Y$ given that it
-contains $X$:
-
-$$
-\text{conf}(X \Rightarrow Y) = \frac{\text{supp}(X \cup Y)}{\text{supp}(X)} = P(Y \subseteq T \mid X \subseteq T)
-$$
-
-A rule is valid if its confidence meets or exceeds a minimum threshold:
-$\text{conf}(X \Rightarrow Y) \ge \text{minconf}$.
-
-## Anti-monotonicity and the Apriori algorithm
-
-The search space of all itemsets forms a Boolean lattice of size $2^{|\mathcal{I}|}$. Rakesh Agrawal and Ramakrishnan
-Srikant introduced the **Apriori principle** <Cite id="agrawal1994" />, leveraging the mathematical property of
-**anti-monotonicity**:
+An **association rule** $X \Rightarrow Y$ has a non-empty **antecedent** $X$ and a non-empty **consequent** $Y$ with
+$X \cap Y = \emptyset$. Its support is $\operatorname{supp}(X \cup Y)$, and its **confidence** is
 
 $$
-\forall X \subseteq Y, \quad \text{supp}(Y) \le \text{supp}(X)
+\operatorname{conf}(X \Rightarrow Y) = \frac{\operatorname{supp}(X \cup Y)}{\operatorname{supp}(X)},
 $$
 
-Any superset of an infrequent itemset is guaranteed to be infrequent. If $\{ \text{Caviar} \}$ fails the minimum support
-threshold, then every combination containing caviar ($\{ \text{Caviar}, \text{Bread} \}$,
-$\{ \text{Caviar}, \text{Wine}, \text{Cheese} \}$) is strictly infrequent and can be pruned immediately without scanning
-the database <Cite id="agrawal1994" />.
+the empirical <NoteLink to="conditional-probability">conditional probability</NoteLink> that a transaction contains $Y$
+given that it contains $X$. The mining problem asks for every rule with support at least $\text{minsup}$ and confidence
+at least $\text{minconf}$.
 
-| Lattice Level | Candidate Itemsets | Frequency Evaluation | Anti-Monotone Pruning Action |
-| :--- | :--- | :--- | :--- |
-| **Level 1 ($k=1$)** | $\{A\}, \{B\}$ frequent; $\{C\}$ infrequent | $\text{supp}(\{C\}) < \text{minsup}$ | Flag $\{C\}$ as infrequent; prune all supersets containing $C$ |
-| **Level 2 ($k=2$)** | $\{A, B\}$ retained; $\{A, C\}, \{B, C\}$ | Contain infrequent subset $\{C\}$ | Discarded *a priori* without scanning database |
-| **Level 3 ($k=3$)** | $\{A, B, C\}, \{A, C, D\}$ | Contain infrequent subset $\{C\}$ | Pruned from candidate generation space |
-| **Level 4 ($k=4$)** | $\{A, B, C, D\}$ | Superset of infrequent $\{C\}$ | Pruned entirely; eliminates combinatorial lattice explosion |
+The problem splits into two steps <Cite id="agrawal1994" />. The first finds every frequent itemset. The second splits
+each frequent itemset $Z$ into an antecedent $X$ and a consequent $Z \setminus X$ and keeps the splits whose confidence
+$c(Z)/c(X)$ reaches $\text{minconf}$. The second step needs no pass over the data, because every subset $X$ of a
+frequent $Z$ is itself frequent and its count is already known. The first step carries all the cost.
 
-### Apriori candidate generation loop
+## The downward closure
 
-1. **Scan 1**: Count support for single items ($L_1$).
-2. **Generate candidates** ($C_k$): Join frequent $(k-1)$-itemsets $L_{k-1} \bowtie L_{k-1}$ sharing their first $k-2$
-   items.
-3. **Prune**: Discard any candidate containing an infrequent $(k-1)$-subset.
-4. **Scan $k$**: Pass over the database to compute support for $C_k$, retaining those exceeding $\text{minsup}$ ($L_k$).
-5. Repeat until no new frequent itemsets are generated.
-
-The primary limitation of Apriori is I/O overhead: it requires $K_{\max}$ complete sequential database passes, becoming
-prohibitive for large transactional lakes.
-
-## FP-growth: candidate-free pattern mining
-
-Han, Pei, and Yin eliminated candidate generation with **FP-growth** (Frequent Pattern Growth) <Cite id="han2000" />,
-compressing transactions into a prefix **Frequent Pattern Tree (FP-tree)** in exactly two database passes:
-
-| Structural Component | Implementation & Memory Layout | Algorithmic Role | Traversal Operation |
-| :--- | :--- | :--- | :--- |
-| **Header Table** | Frequency-sorted item array with head-of-chain pointers | Tracks global frequent 1-itemsets in descending support order | Entry point for mining; chains all physical occurrences of item $i$ |
-| **Prefix Tree Structure** | Directed trie rooted at `null`; nodes store `(item, count)` | Compresses identical transaction prefixes into shared memory paths | Top-down prefix accumulation shares common high-frequency subsets |
-| **Node-Links** | Singly-linked list traversing across disparate tree branches | Connects identical items across distinct prefix paths | Enables rapid bottom-up extraction of conditional pattern bases |
-
-1. **Pass 1**: Compute item supports; filter infrequent items and sort remaining items in descending frequency order.
-2. **Pass 2**: Insert each transaction into the prefix tree, sharing overlapping prefixes across transactions and
-   updating frequency counts. Horizontal node-links chain all instances of each item across branches.
-3. **Recursive divide-and-conquer**: For each item in the header table, extract its **conditional pattern base** (all
-   prefix paths ending in that item) and construct a conditional FP-tree.
-
-FP-growth operates entirely in memory and mines dense transaction sets up to two orders of magnitude faster than Apriori
-<Cite id="han2000" />.
-
-## Interestingness measures: beyond confidence
-
-A dangerous pitfall in pattern mining is relying solely on support and confidence. High confidence does not imply a
-meaningful statistical relationship.
-
-### The independence trap
-
-Suppose $90\%$ of supermarket customers purchase a generic shopping bag ($P(\text{Bag}) = 0.90$). If $92\%$ of customers
-purchasing organic coffee also purchase a bag ($P(\text{Bag} \mid \text{Coffee}) = 0.92$), the rule:
+If $X \subseteq Y$, every transaction that contains $Y$ also contains $X$, so
 
 $$
-\text{Coffee} \Rightarrow \text{Carrier Bag} \quad [\text{supp} = 18\%, \ \text{conf} = 92\%]
+X \subseteq Y \implies c(Y) \le c(X).
 $$
 
-Passes high support and confidence filters. However, because the base rate of purchasing a bag is already $90\%$,
-purchasing coffee increases bag purchase probability by a negligible margin. The high confidence is an artifact of the
-consequent's universal popularity <Cite id="brin1997" />.
+Support is **anti-monotone**: it can only fall as items are added. Two equivalent readings follow. Every subset of a
+frequent itemset is frequent, and every superset of an infrequent itemset is infrequent. This **downward closure** lets
+a search reject an itemset before counting it, as soon as one of its subsets is known to be infrequent.
 
-### Lift, conviction, and leverage
+Confidence has a weaker version of the property. For a fixed frequent itemset $Z$, the rule
+$X \Rightarrow Z \setminus X$ has confidence $c(Z)/c(X)$. Moving items from the antecedent to the consequent shrinks
+$X$, which can only raise $c(X)$ and so can only lower the confidence. Rule generation therefore also proceeds level by
+level: a consequent is extended only if the rule with the smaller consequent passed $\text{minconf}$
+<Cite id="agrawal1994" />.
 
-To measure genuine statistical dependence:
+## Apriori
 
-| Metric | Mathematical Formula | Interpretation |
-| :--- | :--- | :--- |
-| **Lift** <Cite id="brin1997" /> | $\frac{\text{conf}(X \Rightarrow Y)}{\text{supp}(Y)} = \frac{P(X \cap Y)}{P(X) P(Y)}$ | Ratio of joint probability to expected probability under independence. $\text{lift} = 1$: independent; $\text{lift} > 1$: positive association; $\text{lift} < 1$: substitute goods. |
-| **Conviction** <Cite id="brin1997" /> | $\frac{1 - \text{supp}(Y)}{1 - \text{conf}(X \Rightarrow Y)} = \frac{P(X) P(\neg Y)}{P(X \cap \neg Y)}$ | Measures directional implication asymmetry. Invariant to consequent popularity; $\text{conv} \to \infty$ for logical rules. |
-| **Leverage** | $\text{supp}(X \cup Y) - \text{supp}(X)\text{supp}(Y)$ | Absolute difference between observed and expected support under independence. |
+Apriori searches the itemsets one size at a time, keeping the items of each itemset sorted <Cite id="agrawal1994" />. It
+starts with every single item as a candidate. At level $k$ it holds $L_{k-1}$, the frequent $(k-1)$-itemsets, and does
+three things.
 
-## Sequential patterns and subgroup discovery
+1. **Join.** Each pair of itemsets in $L_{k-1}$ that agree on their first $k-2$ items gives one candidate $k$-itemset,
+   their union.
+2. **Prune.** A candidate with any $(k-1)$-subset outside $L_{k-1}$ is discarded without counting, since by the downward
+   closure it cannot be frequent.
+3. **Count.** One pass over the transactions counts the surviving candidates, and $L_k$ keeps those whose count reaches
+   the threshold.
 
-Pattern mining extends beyond static sets to ordered and targeted settings:
+The search stops when the join produces no candidate. It makes one pass over the data per level, so the number of passes
+is at most one more than the size of the largest frequent itemset.
 
-1. **Sequential pattern mining**: Transactions are sequences of itemsets ordered by event time
-   $\langle s_1, s_2, \dots, s_L \rangle$. Algorithms (such as PrefixSpan) discover recurring temporal motifs (e.g.,
-   `User signs up` $\to$ `Views documentation` $\to$ `Calls API` within 7 days).
-2. **Subgroup discovery**: Focuses on discovering itemsets that maximize divergence in a target variable $y$ relative to
-   the population background:
-   $$
-   q(X) = N_X^\gamma \cdot \left( \bar{y}_X - \bar{y}_{\text{global}} \right)
-   $$
-   Subgroup discovery flags specific feature conjunctions that suffer anomalous failure rates (e.g., transactions
-   sharing `[Browser = Safari, Region = EU]` exhibit a $6\times$ higher checkout error rate).
+The join misses no frequent itemset. A frequent $k$-itemset $Z = \{z_1 < \dots < z_k\}$ has the two $(k-1)$-subsets
+$Z \setminus \{z_k\}$ and $Z \setminus \{z_{k-1}\}$, which are frequent by the downward closure and share their first
+$k-2$ items. The join of these two produces $Z$, and the prune keeps it because all its subsets are frequent.
 
-## Diagnostic checklist
+### Worked example
 
-To deploy pattern mining effectively:
+Ten baskets over the five items bread, milk, eggs, jam and cola, with $\text{minsup} = 0.3$, so an itemset is frequent
+when at least 3 baskets contain it.
 
-1. **Enforce item pruning via minsup**: Set minimum support thresholds to eliminate rare, ungeneralizable noise before
-   rule expansion <Cite id="agrawal1994" />.
-2. **Use FP-growth for dense transactions**: Avoid multi-pass Apriori on large databases; use FP-growth to mine compact
-   prefix trees <Cite id="han2000" />.
-3. **Filter candidate rules with Lift**: Never accept rules based on confidence alone; require
-   $\text{lift}(X \Rightarrow Y) > 1.2$ to eliminate consequent base-rate artifacts <Cite id="brin1997" />.
-4. **Audit for substitute goods**: Look for negative lift ($\text{lift} < 0.8$); items that mutually displace each other
-   reveal customer substitution behaviors.
-5. **Extract closed frequent itemsets**: Suppress redundant sub-rules by mining **closed itemsets** (itemsets with no
-   immediate superset sharing the same support) to prevent rule explosion.
+| Basket | Items                  | Basket | Items            |
+| :----- | :--------------------- | :----- | :--------------- |
+| 1      | bread, milk, eggs      | 6      | milk, eggs       |
+| 2      | bread, milk, eggs      | 7      | eggs, cola       |
+| 3      | bread, milk, eggs, jam | 8      | bread, milk      |
+| 4      | bread, jam             | 9      | bread, eggs      |
+| 5      | bread, jam, cola       | 10     | milk, jam        |
+
+**Level 1.** The counts are bread 7, milk 6, eggs 6, jam 4 and cola 2. Cola falls below 3, so
+$L_1 = \{\text{bread}, \text{milk}, \text{eggs}, \text{jam}\}$. From here on, none of the 15 itemsets that contain cola
+together with another item is ever generated.
+
+**Level 2.** The join pairs the four frequent items into 6 candidates. No candidate can be pruned at level 2, because
+every 1-subset is in $L_1$. Counting gives bread and milk 4, bread and eggs 4, bread and jam 3, milk and eggs 4, milk
+and jam 2, eggs and jam 1. The last two are infrequent, so $L_2$ holds the four pairs $\{\text{bread}, \text{milk}\}$,
+$\{\text{bread}, \text{eggs}\}$, $\{\text{bread}, \text{jam}\}$ and $\{\text{milk}, \text{eggs}\}$.
+
+**Level 3.** The join combines pairs that share their first item. The three pairs that start with bread give
+$\{\text{bread}, \text{milk}, \text{eggs}\}$, $\{\text{bread}, \text{milk}, \text{jam}\}$ and
+$\{\text{bread}, \text{eggs}, \text{jam}\}$; the pair that starts with milk has no partner. The prune removes
+$\{\text{bread}, \text{milk}, \text{jam}\}$, which contains the infrequent $\{\text{milk}, \text{jam}\}$, and
+$\{\text{bread}, \text{eggs}, \text{jam}\}$, which contains the infrequent $\{\text{eggs}, \text{jam}\}$. One pass
+counts the remaining candidate $\{\text{bread}, \text{milk}, \text{eggs}\}$ in baskets 1, 2 and 3, a count of 3, so it
+is frequent.
+
+**Level 4.** $L_3$ holds one itemset, so the join produces nothing and the search stops.
+
+Apriori counted $5 + 6 + 1 = 12$ itemsets and found 9 frequent ones. Brute force would have counted all 31.
+
+The rules come from the frequent itemsets. The itemset $\{\text{bread}, \text{milk}, \text{eggs}\}$ with count 3 gives
+six rules. The three with a two-item antecedent each have confidence $3/4 = 0.75$, since each pair inside it has count
+4: for example $\{\text{bread}, \text{milk}\} \Rightarrow \{\text{eggs}\}$. Moving bread into the consequent gives
+$\{\text{milk}\} \Rightarrow \{\text{bread}, \text{eggs}\}$ with confidence $3/6 = 0.5$, lower as the downward property
+of confidence requires. With $\text{minconf} = 0.7$, the three rules with a two-item antecedent survive and the three
+with a one-item antecedent do not.
+
+<AprioriLattice />
+
+## FP-growth and Eclat
+
+Apriori pays in two places. It passes over the data once per level, and its candidate sets can be large: $|L_1| = 1000$
+frequent items give about $5 \times 10^5$ candidate pairs. Two later algorithms return the same itemsets and counts
+without generating candidates.
+
+**FP-growth** compresses the database into a prefix tree <Cite id="han2000" />. The first pass counts the items, drops
+the infrequent ones and orders the rest by descending count. The second pass inserts each transaction, with its items in
+that order, into a tree whose nodes hold an item and a count; transactions that share a prefix share the nodes of that
+prefix. A header table links all the nodes of each item. Mining then recurses: for each item $i$, the **conditional
+pattern base** of $i$ is the list of prefix paths above the nodes of $i$, each weighted by that node's count. It is a
+smaller database of the transactions that contain $i$, mined the same way, and every frequent itemset found in it,
+extended by $i$, is frequent in $\mathcal{D}$.
+
+In the worked example the order is bread (7), milk (6), eggs (6), jam (4), and cola is dropped. The tree stores the 23
+remaining item occurrences in 10 nodes: the path bread 7, milk 4, eggs 3, jam 1, with branches jam 2 and eggs 1 under
+bread, a second root milk 2 with children eggs 1 and jam 1, and a third root eggs 1. The conditional pattern base of jam
+is $(\text{bread}, \text{milk}, \text{eggs})$ with weight 1, $(\text{bread})$ with weight 2 and $(\text{milk})$ with
+weight 1. Within it bread has count 3, milk 2 and eggs 1, so the only frequent itemset that extends jam is
+$\{\text{bread}, \text{jam}\}$ with count 3. Apriori found the same itemset by generating and counting candidates.
+
+**Eclat** stores the data vertically <Cite id="zaki2000eclat" />. Each item keeps its tid-list, the set of indices of
+the transactions that contain it, and the count of an itemset is the size of the intersection of its items' tid-lists.
+In the example, bread has tid-list $\{1, 2, 3, 4, 5, 8, 9\}$ and jam has $\{3, 4, 5, 10\}$; their intersection
+$\{3, 4, 5\}$ gives $c(\{\text{bread}, \text{jam}\}) = 3$. Eclat searches depth first, extending one prefix at a time by
+intersecting the tid-lists of its extensions.
+
+The three algorithms return identical results and differ in memory layout and in how their cost grows with the number of
+items per transaction. Library implementations offer them directly: `mlxtend` provides Apriori and FP-growth in Python,
+Spark MLlib provides a parallel FP-growth for distributed data, and SPMF collects the itemset, sequence and rule miners
+in Java. In recommendation, co-occurrence rules remain a transparent baseline and the source of "frequently bought
+together" lists, beside learned models such as <NoteLink to="collaborative-filtering">collaborative
+filtering</NoteLink>.
+
+## Measures beyond confidence
+
+Confidence ignores how common the consequent is on its own. A consequent contained in 90% of all transactions gives a
+confidence near 0.9 to almost any antecedent, whether or not the two are related. Three measures compare the rule with
+what <NoteLink to="independence">independence</NoteLink> of $X$ and $Y$ would produce.
+
+**Lift** is the ratio of the observed joint support to the support expected under independence
+<Cite id="brin1997beyond" />:
+
+$$
+\begin{aligned}
+\operatorname{lift}(X \Rightarrow Y) &= \frac{\operatorname{conf}(X \Rightarrow Y)}{\operatorname{supp}(Y)} \\
+&= \frac{\operatorname{supp}(X \cup Y)}{\operatorname{supp}(X) \, \operatorname{supp}(Y)}.
+\end{aligned}
+$$
+
+Lift is 1 when $X$ and $Y$ occur together exactly as often as independence predicts, above 1 for a positive association
+and below 1 for a negative one, such as two brands that substitute for each other. It is symmetric in $X$ and $Y$.
+
+**Leverage** is the difference instead of the ratio,
+$\operatorname{supp}(X \cup Y) - \operatorname{supp}(X) \operatorname{supp}(Y)$. It lies in $[-0.25, 0.25]$ and measures
+the excess share of transactions, so a rule must be both common and associated to score high.
+
+**Conviction** compares how often the rule would fail under independence with how often it fails <Cite id="brin1997" />:
+
+$$
+\operatorname{conv}(X \Rightarrow Y) = \frac{1 - \operatorname{supp}(Y)}{1 - \operatorname{conf}(X \Rightarrow Y)}.
+$$
+
+Conviction is 1 under independence and infinite for a rule that never fails, and unlike lift it depends on the rule's
+direction.
+
+In the worked example, $\{\text{milk}\} \Rightarrow \{\text{bread}\}$ has confidence $4/6 = 0.67$ and would pass a
+confidence threshold of 0.6. Bread is in 70% of all baskets, so the lift is $0.67 / 0.7 = 0.95$, the leverage is
+$0.4 - 0.6 \cdot 0.7 = -0.02$ and the conviction is $0.3 / 0.33 = 0.9$. Milk buyers buy bread slightly less often than
+shoppers in general. The rule $\{\text{bread}, \text{milk}\} \Rightarrow \{\text{eggs}\}$ has lift $0.75 / 0.6 = 1.25$,
+leverage $0.3 - 0.4 \cdot 0.6 = 0.06$ and conviction $0.4 / 0.25 = 1.6$, a positive association on all three measures.
+
+<RuleSpace />
+
+The figure mines simulated baskets in which a carrier bag appears in 90% of baskets independently of every other item.
+At the defaults (1000 baskets, seed 7), FP-growth finds 768 rules of at most three items with support at least 0.005. Of
+these, 47 pass a minimum support of 0.05 and a minimum confidence of 0.6. Twenty-nine of the 47 have the carrier bag as
+their consequent, with confidence between 0.85 and 0.95 and lift between 0.95 and 1.06. A minimum lift of 1.2 removes
+all 29 and keeps the 18 rules built on the three planted associations, whose lifts run from 1.65 to 4.0.
+
+Dozens of other measures exist, and they rank the same rules differently. Tan, Kumar and Srivastava compare them by
+properties such as symmetry and invariance to transactions that contain neither side, and recommend choosing a measure
+by the properties an application needs <Cite id="tan2002interestingness" />.
+
+## Closed and maximal itemsets
+
+The output grows quickly. A frequent $k$-itemset has $2^k - 1$ non-empty subsets, all frequent, so one frequent
+20-itemset brings about a million frequent itemsets with it. Two condensed representations keep the information in fewer
+sets.
+
+A **closed** itemset has no proper superset with the same count <Cite id="pasquier1999" />. The closed itemsets
+determine every frequent itemset and its count: the count of a frequent $X$ is the largest count among the closed
+itemsets that contain $X$. A rule set built from closed itemsets alone drops the rules whose support and confidence
+follow from the rules it keeps.
+
+A **maximal** itemset has no frequent proper superset. The maximal itemsets determine which itemsets are frequent but
+not their counts. In the worked example the maximal itemsets are $\{\text{bread}, \text{milk}, \text{eggs}\}$ and
+$\{\text{bread}, \text{jam}\}$, and all 9 frequent itemsets are closed, because no frequent itemset there has a frequent
+superset with the same count.
+
+## Sequences and targets
+
+**Sequential pattern mining** treats each record as a time-ordered sequence of itemsets, such as a customer's successive
+purchases or a user's actions in an application. A pattern such as
+$\langle \{\text{sign up}\}, \{\text{read docs}\}, \{\text{first API call}\} \rangle$ is contained in a sequence when
+its events match events of the sequence in order, with gaps allowed, and its support is the share of sequences that
+contain it. Support is still anti-monotone, so GSP searches level by level as Apriori does, and PrefixSpan grows
+patterns depth first over projected databases as FP-growth does <Cite id="pei2001prefixspan" />.
+
+A designated target changes the question. <NoteLink to="association-rule-classification">Association-rule
+classification</NoteLink> fixes the consequent to a class label, mines the class association rules with Apriori or
+FP-growth, and selects a subset of them as a decision list. <NoteLink to="subgroup-discovery">Subgroup
+discovery</NoteLink> scores each conjunction by how far the target inside it departs from the whole data, weighted by
+its size, and returns the best few; it is the pattern-mining counterpart of <NoteLink to="slice-analysis">slice
+analysis</NoteLink> of a model's errors.
+
+## Assumptions
+
+- Items are binary: present or absent. Quantities are ignored, and numeric attributes must be discretised first, so the
+  patterns found depend on the chosen bins.
+- Transactions are unordered sets and are treated as exchangeable records. Order and time are used only by sequential
+  pattern mining.
+- Patterns below the support threshold are invisible. A rare combination that matters, such as a rare adverse drug
+  interaction, is found only with a low threshold, and a low threshold multiplies the output and the run time.
+
+## Pitfalls
+
+- **Rule explosion.** A dense database yields thousands of rules, many of them variants of one another. In the figure,
+  $\{\text{butter}\} \Rightarrow \{\text{bread}, \text{carrier bag}\}$ survives beside
+  $\{\text{butter}\} \Rightarrow \{\text{bread}\}$ because the bag adds nothing either way. Closed itemsets and a lift
+  or leverage filter cut the list.
+- **Multiple testing.** A miner evaluates thousands of rules on the same data, and some reach a high lift by chance,
+  most often at low support. Webb proposes judging the rules on a
+  <NoteLink to="train-validation-and-test-splits">holdout set</NoteLink> or correcting for the number of rules the
+  search could have produced <Cite id="webb2007significant" />; see <NoteLink to="multiple-testing">multiple
+  testing</NoteLink>.
+- **Association is not causation.** A rule records co-occurrence. A third variable, such as the store or the season, can
+  create an association or reverse it within strata, as in <NoteLink to="simpsons-paradox">Simpson's paradox</NoteLink>.

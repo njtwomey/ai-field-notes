@@ -1,5 +1,9 @@
-import { useMemo } from 'react'
-import { Figure, formatNumber, int, Plot, Raster, Readout, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import palette from '@design/palette.json'
+import { cartesian, heatmap } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, useParams } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
 import { chirp, db, spectrogram } from '../_shared/tf'
 
 const FS = 8000
@@ -22,10 +26,8 @@ const SIGNAL = (() => {
  * locate the click and follow the chirp; long windows separate the two tones.
  */
 export function StftExplorer() {
-  const state = useFigureState({
-    exponent: int(8, { min: 5, max: 10, step: 1, label: 'window length (samples)', format: (v) => String(2 ** v) }),
-  })
-  const size = 2 ** state.exponent
+  const { values, set } = useParams({ exponent: 8 })
+  const size = 2 ** values.exponent
   const hop = size / 4
 
   const r = useMemo(() => {
@@ -38,25 +40,54 @@ export function StftExplorer() {
     return { z, times: centres.map((c) => c / FS), freqs }
   }, [size, hop])
 
-  const xAxis = useAxis({ label: 'time (s)' })
-  const yAxis = useAxis({ label: 'frequency (Hz)' })
+  const surface = useMemo(
+    () =>
+      heatmap(r.z, {
+        x: r.times,
+        y: r.freqs,
+        range: [-FLOOR, 0],
+        smooth: 'cells',
+        ramp: palette.sequential,
+        label: 'dB',
+      }),
+    [r],
+  )
+  const build = useCallback(
+    (fig: Figure) => cartesian([surface], { figure: fig, x: { label: 'time (s)' }, y: { label: 'frequency (Hz)' } }),
+    [surface],
+  )
+
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="The window length trades time for frequency"
-      state={state}
       caption="A chirp sweeping from 300 Hz to 3.5 kHz, two tones at 1.2 and 1.3 kHz in the first half, and a click at 0.4 s, sampled at 8 kHz. Each column is the magnitude spectrum of one Hann-windowed frame, with frames every quarter window. A short window places the click in a thin vertical line but smears the two tones into one band; a long window separates the tones and blurs the click and the chirp. No single length shows everything sharply."
-      readouts={
-        <>
-          <Readout label="window duration" value={`${formatNumber((1000 * size) / FS)} ms`} />
-          <Readout label="bin spacing f_s/L" value={`${formatNumber(FS / size)} Hz`} />
-          <Readout label="Hann main lobe, null to null" value={`${formatNumber((4 * FS) / size)} Hz`} />
-          <Readout label="frames" value={r.times.length} />
-        </>
+      controls={
+        <NumberField
+          label="window length (samples)"
+          value={values.exponent}
+          onChange={(v) => set({ exponent: v })}
+          min={5}
+          max={10}
+          step={1}
+          integer
+          format={(v) => String(2 ** v)}
+          draftText={(v) => String(2 ** v)}
+          parse={(s) => {
+            const n = Number(s)
+            return s.trim() === '' || !Number.isFinite(n) || n <= 0 ? null : Math.round(Math.log2(n))
+          }}
+        />
       }
+      readouts={[
+        { label: 'window duration', value: `${formatNumber((1000 * size) / FS)} ms` },
+        { label: 'bin spacing f_s/L', value: `${formatNumber(FS / size)} Hz` },
+        { label: 'Hann main lobe, null to null', value: `${formatNumber((4 * FS) / size)} Hz` },
+        { label: 'frames', value: r.times.length },
+      ]}
     >
-      <Plot x={xAxis} y={yAxis} height={380}>
-        <Raster x={r.times} y={r.freqs} z={r.z} range={[-FLOOR, 0]} valueLabel={'dB'} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={720 / 380} narrowAspect={1.2} build={build} />
+    </FigureFrame>
   )
 }

@@ -1,167 +1,309 @@
 ---
 title: 'Image augmentation'
 kind: concept
-summary: 'Image augmentation trains on transformed copies of images, by geometric and photometric changes, erasing, mixing images and labels, and learned augmentation policies, to build invariances into a model.'
-tags: [data, computer-vision, deep-learning, augmentation]
-aliases: [image data augmentation, visual augmentation, mixup, cutmix, randaugment]
-requires: []
-related: [digital-images, image-preprocessing, data-augmentation, augmentation-principles]
-references: [zhang2018mixup, cubuk2019autoaugment, yun2019cutmix, cubuk2020randaugment]
+summary: 'Image augmentation trains a vision model on randomly transformed copies of each image: flips, crops, rotations, colour changes and erased patches that keep the label, chosen by hand or by a policy such as RandAugment, with boxes and masks moved along with the pixels.'
+tags: [data, computer-vision, deep-learning, augmentation, worked-example]
+aliases: [image data augmentation, visual augmentation, randaugment, random resized crop, colour jitter, random erasing]
+requires: [digital-images, data-augmentation]
+related:
+  [
+    image-preprocessing,
+    augmentation-principles,
+    mixup-and-cutmix,
+    symmetry-and-equivariance,
+    image-annotation-formats,
+    data-augmentation-for-self-supervision,
+    consistency-regularisation,
+    shape-and-texture-bias,
+    video-augmentation,
+    object-detection,
+    semantic-segmentation,
+  ]
+references:
+  [
+    shorten2019,
+    krizhevsky2012,
+    szegedy2015,
+    devries2017cutout,
+    zhong2020randomerasing,
+    cubuk2019autoaugment,
+    cubuk2020randaugment,
+    muller2021trivialaugment,
+    hendrycks2020augmix,
+    zhang2018mixup,
+    yun2019cutmix,
+    touvron2021,
+    wightman2021resnet,
+    ghiasi2021copypaste,
+    chen2020,
+    chen2020groupaug,
+  ]
 status: draft
-updated: 2026-10-12
+updated: 2026-12-12
 ---
 
-import { ImageAugmentationVisualizer } from './ImageAugmentationVisualizer'
+import { AugmentationGallery } from './AugmentationGallery'
+import { RotationAugmentation } from './RotationAugmentation'
 
 <Definition>
-**Image augmentation** is the systematic application of stochastic geometric, photometric, occlusion, and sample-mixing
-transformations to training images and their associated spatial annotations
-<Cite id="cubuk2019autoaugment, zhang2018mixup" />. By synthesizing realistic visual variability, augmentation enforces
-inductive priors—such as translation invariance, scale equivariance, and illumination robustness—preventing deep vision
-networks from memorizing training pixels and regularizing decision manifolds.
+**Image augmentation** replaces a training image $\xvec$, an array of $H \times W$ pixels with $C$ channels and values
+in $[0, 1]$, by $T(\xvec)$ each time the image is used, where $T$ is drawn at random from a family of transformations
+that keep the label. The family mixes geometric transformations, which move pixels; photometric transformations, which
+change their values; and occlusions, which hide regions. Annotations tied to positions, such as bounding boxes,
+segmentation masks and keypoints, are moved by the same geometric transformation as the pixels; a class label stays as
+it is <Cite id="shorten2019" />.
 </Definition>
 
-In computer vision, high-capacity neural networks (deep CNNs, Vision Transformers) contain tens or hundreds of millions
-of parameters, easily capable of memorizing every training image. Empirical risk minimization on small or un-augmented
-datasets inevitably leads to severe overfitting.
+## Intuition
 
-Modern visual training relies heavily on aggressive data augmentation pipelines. These extend beyond simple horizontal
-flips and crops to include random erasing, inter-sample convex combinations (Mixup and CutMix), automated search
-policies (RandAugment), and test-time ensembling.
+A photograph of a cat stays a photograph of a cat when it is mirrored, cropped a little tighter, taken under dimmer
+light or partly hidden behind a chair. A network trained on one fixed copy of each image does not know this. It can fit
+the training set by memorising details, such as where the cat sits in the frame or the exact colour of the light, that
+do not carry over to new photographs. Augmentation shows the network a fresh variant of every image in every epoch, so
+the only features that predict the label across all the variants are the ones that survive the transformations.
 
-<ImageAugmentationVisualizer />
+Each transformation encodes one invariance the task is assumed to have. The general argument, that training on
+transformed copies pushes the model towards a predictor that is invariant to them and lowers its variance, is in
+<NoteLink to="data-augmentation" /> <Cite id="chen2020groupaug" />. A <Gloss name="cnn" /> already has translation
+equivariance built into its <NoteLink to="convolutional-layer">convolutions</NoteLink>, and
+<NoteLink to="symmetry-and-equivariance">equivariant networks</NoteLink> build in rotations and reflections exactly.
+Augmentation reaches the same goal approximately, for any transformation that can be applied to the data, including ones
+that form no group, such as crops, blur and erased patches. It costs nothing at inference and needs no change to the
+architecture.
 
-## Geometric transforms
+<AugmentationGallery />
 
-Geometric transformations alter spatial pixel coordinates while preserving photometric intensity values:
+## Details
 
-- **Horizontal flip:** Reflects pixels along the vertical center axis. Appropriate for general natural scenes (ImageNet,
-  COCO) where left-right symmetry holds.
-- **Vertical flip:** Reflects along the horizontal axis. Generally invalid for autonomous driving or natural photos
-  (where gravity imposes an upright world), but standard in aerial satellite remote sensing, microscopy, and
-  astronomical imaging.
-- **Random Resized Crop (RRC):** The foundational augmentation in modern vision:
-  1. Samples a random crop area fraction $s \sim \text{Uniform}(0.08, 1.0)$.
-  2. Samples a random aspect ratio $r \sim \text{Uniform}(3/4, 4/3)$.
-  3. Resizes the resulting crop to the target model resolution (e.g., $224 \times 224$).
-  RRC forces the network to recognize objects from partial glimpses and extreme zoom levels.
-- **Affine and perspective distortions:** Random rotation ($\theta \in [-\theta_{\max}, +\theta_{\max}]$), translation,
-  shearing, and homography warping simulate diverse camera vantage points.
+### Geometric transformations
 
-## Photometric transforms
+A geometric transformation maps each output pixel to a location in the input image and reads the input there. For an
+image $W$ pixels wide, the horizontal flip sends column coordinate $x$ to $W - x$. A translation adds a fixed offset. A
+rotation by angle $\theta$ about the image centre, a scaling and a shear are linear maps of the coordinates about the
+centre; together with translations they form the affine maps. Locations that fall between pixels are read by bilinear
+interpolation, and locations outside the image receive a fill value, usually zero.
 
-Photometric transformations modify pixel intensity values while leaving spatial coordinates unchanged:
+- **Horizontal flip.** It is applied with probability $\tfrac12$ and preserves the label of most natural photographs,
+  since the world has no preferred left and right. It changes the meaning of text, of the letters b and d, and of
+  medical images in which the side of the body matters.
+- **Vertical flip and rotation by multiples of $90°$.** Valid for images with no preferred orientation: aerial and
+  <NoteLink to="remote-sensing-imagery">satellite imagery</NoteLink>, microscopy and astronomy. In ordinary photographs
+  gravity fixes "up", and these transformations produce scenes that do not occur.
+- **Padded crop.** The image is padded with $p$ zero pixels on every side and cropped back to its original size at a
+  random position, which shifts its content by up to $p$ pixels in each direction. The standard recipe for the
+  $32 \times 32$ images of <Gloss name="cifar-10" /> uses $p = 4$ with a horizontal flip.
+- **Random resized crop.** A window covering a random fraction $s$ of the image area, with a random aspect ratio $r$
+  (width over height), is cut out and resized to the input size of the network. The window is
+  $w = \mathrm{round}(W\sqrt{sr})$ pixels wide and $h = \mathrm{round}(H\sqrt{s/r})$ pixels high, with $s$ uniform in
+  $[0.08, 1]$ and $\log r$ uniform in $[\log\tfrac34, \log\tfrac43]$. Szegedy et al. introduced this sampling for
+  <Gloss name="imagenet" /> <Cite id="szegedy2015" />. It changes the position, the scale and the aspect ratio of the
+  object together, and at small $s$ it shows only part of the object, so the network learns to recognise parts.
+- **Small rotations, shears and perspective warps.** These simulate a tilted camera or a different viewpoint. Their
+  range must stay small enough that the label survives: a digit rotated by $180°$ can become a different digit.
 
-- **Color jitter:** Randomly shifts brightness, contrast, saturation, and hue within bounded intervals:
-  $$
-  I_{\text{jitter}} = \alpha \cdot I + \beta
-  $$
-- **Gaussian blur:** Convolves images with a Gaussian blur kernel of random radius
-  $\sigma \in [\sigma_{\min}, \sigma_{\max}]$, teaching models invariance to camera defocus and motion blur.
-- **Solarization and Inversion:** Inverts pixel values exceeding a defined luminance threshold, forcing networks to rely
-  on geometric structure rather than absolute luminance polarity.
+### Photometric transformations
 
-## Erasing and cutout
-
-Standard convolutional networks often latch onto small, highly discriminative shortcuts (e.g., classifying a dog purely
-by its snout). **Cutout** and **Random Erasing** counter this by randomly masking rectangular regions $[x, y, w, h]$
-with zeros, random noise, or the dataset mean channel color.
-
-By occluding key visual features during training, regional erasing forces the architecture to assemble distributed
-representations across the entire object extent, improving occlusion robustness in dense deployment scenes.
-
-## Mixup and CutMix
-
-Rather than augmenting images individually, sample-mixing strategies synthesize novel training instances by combining
-pairs of random images and their corresponding ground-truth targets:
-
-### Mixup
-
-Zhang et al. introduced **Mixup**, which constructs virtual training examples via linear convex combinations of pairs
-$(\mathbf{x}_i, \mathbf{y}_i)$ and $(\mathbf{x}_j, \mathbf{y}_j)$ <Cite id="zhang2018mixup" />:
+A photometric transformation changes pixel values and leaves positions unchanged, so boxes and masks need no update.
+Write $\xvec_{ij}$ for the colour of pixel $(i, j)$, a vector of $C$ values, $g_{ij}$ for its grey level and $m$ for the
+mean grey level of the image. **Colour jitter** draws factors $b$, $c$ and $u$ from an interval around 1 and applies, in
+turn,
 
 $$
-\tilde{\mathbf{x}} = \lambda \mathbf{x}_i + (1 - \lambda) \mathbf{x}_j
+\begin{aligned}
+\xvec_{ij} &\leftarrow b\,\xvec_{ij} && \text{(brightness)},\\
+\xvec_{ij} &\leftarrow m + c\,(\xvec_{ij} - m) && \text{(contrast)},\\
+\xvec_{ij} &\leftarrow g_{ij} + u\,(\xvec_{ij} - g_{ij}) && \text{(saturation)},
+\end{aligned}
 $$
 
+and then rotates the hue of every pixel by a random angle. Values are clipped to $[0, 1]$ after each step. A factor
+below 1 moves the image towards black, towards uniform grey or towards greyscale; a factor above 1 moves it away.
+Krizhevsky et al. perturbed the colours of ImageNet images along the principal components of the pixel colours, an
+earlier form of the same idea <Cite id="krizhevsky2012" />.
+
+Other photometric transformations add Gaussian noise, blur with a Gaussian of random width, convert to greyscale, reduce
+the number of intensity levels (posterising) or invert every value above a threshold (solarising). Each removes one cue
+the network could otherwise rely on: absolute brightness, sharp edges, colour or fine intensity detail. Colour jitter is
+valid only where colour does not carry the label. It harms the classification of ripe and unripe fruit, and in stained
+tissue sections the stain colour is part of the diagnosis.
+
+### Occlusion
+
+A network can reach a low training loss by finding one small region that identifies the class, such as the face of a
+dog, and ignoring the rest of the object. **Cutout** sets a square of fixed side, centred at a uniformly random pixel,
+to a constant <Cite id="devries2017cutout" />. DeVries and Taylor used a $16 \times 16$ square on CIFAR-10 images.
+**Random erasing** chooses a rectangle of random area and aspect ratio and fills it with random values, applied to each
+image with a fixed probability <Cite id="zhong2020randomerasing" />. When the most informative region is hidden, the
+loss is lowest for a network that spreads its evidence over the whole object, which also makes it more robust to real
+occlusion.
+
+### Mixing images
+
+Mixup and CutMix change the label as well as the image. Mixup trains on $\lambda\xvec_i + (1 - \lambda)\xvec_j$ with the
+same mixture of the two labels <Cite id="zhang2018mixup" />. CutMix pastes a rectangle of one image into another and
+mixes the labels in proportion to the area each image keeps <Cite id="yun2019cutmix" />. They do not preserve the label
+in the sense of the definition above, and they regularise by a different mechanism, training the network to behave
+linearly between examples. <NoteLink to="mixup-and-cutmix" /> covers both.
+
+### Augmentation policies
+
+A pipeline has many settings: which transformations to use, how often and how strongly. **AutoAugment** searches over
+policies, each a set of pairs of operations with a probability and a magnitude, using a <Gloss name="rl">reinforcement
+learning</Gloss> controller that maximises validation accuracy on a small proxy task <Cite id="cubuk2019autoaugment" />.
+The search is expensive and the policies it finds transfer imperfectly to other models and datasets.
+
+**RandAugment** removes the search <Cite id="cubuk2020randaugment" />. It keeps a list of $K = 14$ operations: identity,
+autocontrast, histogram equalisation, rotation, solarisation, colour, posterisation, contrast, brightness, sharpness,
+two shears and two translations. For each image it applies $N$ operations, each chosen uniformly with probability $1/K$,
+all at one shared magnitude $M$. On AutoAugment's scale, $M = 10$ is the largest setting of each operation, such as a
+rotation of $30°$. The policy space has two integer parameters and about $10^2$ points, against about $10^{32}$ for
+AutoAugment, so a <NoteLink to="grid-search">grid search</NoteLink> on the target task replaces the proxy search. Cubuk
+et al. found that the best magnitude grows with the size of the network and with the size of the training set, from
+$M = 9$ for ResNet-50 to $M = 28$ for the larger EfficientNet-B7 on ImageNet, both with $N = 2$. A policy tuned on a
+small proxy model therefore regularises a large model too weakly. **TrivialAugment** drops both parameters: each image
+gets one operation, chosen uniformly, at a magnitude drawn uniformly, and it matches the tuned methods
+<Cite id="muller2021trivialaugment" />. **AugMix** applies several short chains of operations to one image, mixes the
+results and trains the predictions on the copies to agree, which improves robustness to image corruptions not seen in
+training <Cite id="hendrycks2020augmix" />.
+
+### Moving annotations with the pixels
+
+Classification needs only the image to change. Detection, segmentation and pose estimation also have targets tied to
+positions, and every geometric transformation must be applied to them with the same random draw.
+
+- **Bounding boxes.** A box $[x_0, y_0, x_1, y_1]$ under a horizontal flip becomes $[W - x_1, y_0, W - x_0, y_1]$: the
+  left and right edges swap. Under a crop, boxes are shifted, clipped to the window, and dropped when nothing of them
+  remains. Under a rotation the four corners of the box are rotated, and the new box is the smallest upright box around
+  them. That box is larger than the box of the rotated object, as the worked example below computes.
+- **Segmentation masks.** A mask holds one integer class per pixel. Bilinear interpolation averages the classes of
+  neighbouring pixels and produces numbers that are not classes, or are the wrong class: midway between a pixel of class
+  1 and a pixel of class 3 it gives 2. Masks are therefore resampled by nearest-neighbour interpolation, which copies
+  the class of the closest input pixel.
+- **Keypoints.** Points move with the coordinate map. A horizontal flip also swaps the names of paired points, so the
+  left eye becomes the right eye.
+
+Libraries such as torchvision's transforms and Albumentations take an image together with its boxes, masks and keypoints
+and apply one draw to all of them. Detection and instance segmentation add augmentations of their own: scale jitter,
+which resizes the whole image by a random factor, and copy-paste, which pastes the segmented objects of one image into
+another, together with their masks and boxes <Cite id="ghiasi2021copypaste" />.
+
+### Test-time augmentation
+
+Augmentation can also be applied when predicting. **Test-time augmentation** passes $K$ transformed copies
+$T_1(\xvec), \dots, T_K(\xvec)$ of a test image through the trained network $f$ and averages the predicted class
+probabilities,
+
 $$
-\tilde{\mathbf{y}} = \lambda \mathbf{y}_i + (1 - \lambda) \mathbf{y}_j
+\bar\pvec(\xvec) = \frac{1}{K}\sum_{k=1}^{K} f(T_k(\xvec)).
 $$
 
-where $\lambda \sim \text{Beta}(\alpha, \alpha)$ for hyperparameter $\alpha \in (0, 1]$. 
+Krizhevsky et al. averaged the predictions for ten crops of each test image, the four corners and the centre and their
+mirror images <Cite id="krizhevsky2012" />. When the copies are the original and its mirror image, $\bar\pvec$ is
+exactly invariant to the flip. The cost is $K$ forward passes per prediction.
 
-Mixup enforces the principle that linear interpolations in feature space should correspond to linear interpolations in
-class predictions. This smooths decision boundaries between class manifolds, dampening overconfident predictions and
-improving calibration.
+### Practice
 
-### CutMix
+Training recipes for image classifiers published since 2021 combine a random resized crop and a horizontal flip with
+RandAugment, mixup and CutMix <Cite id="wightman2021resnet" />. The DeiT recipe for <Gloss name="vit">vision
+transformers</Gloss>, which have no built-in translation equivariance, adds random erasing, and its authors report large
+drops in accuracy when the strong augmentations are removed from training on ImageNet alone <Cite id="touvron2021" />.
+Evaluation resizes the image and takes its central crop. Self-supervised methods such as <Gloss name="simclr" /> use
+augmentation to define their task: two augmented views of one image must map to nearby representations, and strong crops
+and colour jitter are what keep the task from being solved by shortcuts <Cite id="chen2020" />; see
+<NoteLink to="data-augmentation-for-self-supervision" />. In semi-supervised learning the same idea drives
+<NoteLink to="consistency-regularisation" />.
 
-Yun et al. introduced **CutMix** to overcome Mixup's unnatural ghost-like blending <Cite id="yun2019cutmix" />. Instead
-of blending pixels across the entire canvas, CutMix replaces a rectangular bounding box region $\mathbf{M}$ from image
-$\mathbf{x}_i$ with the corresponding patch from image $\mathbf{x}_j$:
+## Worked example
 
-$$
-\tilde{\mathbf{x}} = \mathbf{M} \odot \mathbf{x}_i + (\mathbf{1} - \mathbf{M}) \odot \mathbf{x}_j
-$$
+Take a $32 \times 32$ image ($W = H = 32$) with one object whose box is $[x_0, y_0, x_1, y_1] = [4, 8, 20, 16]$, 16
+pixels wide and 8 high. The object is an ellipse that just fills the box, with semi-axes of 8 and 4 pixels.
 
-$$
-\tilde{\mathbf{y}} = \lambda \mathbf{y}_i + (1 - \lambda) \mathbf{y}_j
-$$
+1. **Horizontal flip.** The box becomes $[32 - 20, 8, 32 - 4, 16] = [12, 8, 28, 16]$. Its width stays 16 and its
+   vertical position is unchanged.
+2. **Rotation by $30°$ about the image centre $(16, 16)$.** The box centre $(12, 12)$ moves to $(10.54, 14.54)$. The
+   rotated box is $16 \cos 30° + 8 \sin 30° = 17.86$ pixels wide and $16 \sin 30° + 8 \cos 30° = 14.93$ pixels high, so
+   the new box is $[1.61, 7.07, 19.46, 22.00]$ with an area of 266.6 square pixels. The rotated ellipse itself fits in a
+   box of $14.42 \times 10.58$ pixels, 152.6 square pixels. The box computed from the corners is 75% larger than the
+   object's own box, and a detector trained on it learns loose boxes. Where masks are available, the box is better
+   recomputed from the rotated mask.
+3. **Random resized crop with $s = 0.25$ and $r = \tfrac43$.** Since $32\sqrt{0.25 \cdot 4/3} = 18.48$ and
+   $32\sqrt{0.25 \cdot 3/4} = 13.86$, the window is $w = 18$ pixels wide and $h = 14$ pixels high. Placed with its
+   top-left corner at $(6, 6)$, it is stretched by $32/18 = 1.78$ horizontally and $32/14 = 2.29$ vertically. Box
+   coordinates map by $x \mapsto 1.78\,(x - 6)$ and $y \mapsto 2.29\,(y - 6)$, so the box becomes
+   $[-3.56, 4.57, 24.89, 22.86]$ and is clipped to $[0, 4.57, 24.89, 22.86]$. The window cuts off the left 2 of the 16
+   columns of the object, so the network sees 87.5% of its width, stretched to a different aspect ratio.
+4. **The mask.** At the object's edge a pixel of class 1 (the ellipse) sits next to a pixel of class 0 (background).
+   After the rotation, an output pixel can fall midway between them. Bilinear interpolation reads $0.5$ there, which is
+   no class; nearest-neighbour interpolation reads 0 or 1.
 
-where the mixing proportion $\lambda = 1 - \frac{w h}{W H}$ exactly equals the area proportion of the replaced patch.
-CutMix preserves natural local edge statistics while forcing networks to identify objects from localized sub-regions.
+The second figure trains a network with and without rotation augmentation and shows how far the learnt invariance
+reaches. It trains a <Gloss name="mlp" /> with one hidden layer of 64 units on 100 digit glyphs of $16 \times 16$
+pixels, bitmap-font digits drawn with random scale, shift and slant, ten per digit, by full-batch
+<NoteLink to="adam">Adam</NoteLink> for 150 epochs, and tests it on 500 new glyphs turned by fixed angles.
 
-## Learned policies
+<RotationAugmentation />
 
-Designing augmentation pipelines manually requires tuning dozens of hyperparameters. Automated policies eliminate manual
-tuning:
+With the defaults (seed 1), the results are:
 
-- **AutoAugment:** Formulates augmentation policy discovery as a reinforcement learning search problem over operations,
-  probabilities, and magnitudes <Cite id="cubuk2019autoaugment" />. Highly effective, but computationally prohibitive
-  ($>15{,}000$ GPU hours of search).
-- **RandAugment:** Drastically simplifies policy tuning to just two global hyperparameters
-  <Cite id="cubuk2020randaugment" />:
-  - $N$: Number of augmentation transformations applied sequentially per image.
-  - $M$: Global magnitude of distortion applied uniformly across all selected operations ($M \in [1, 30]$).
-  RandAugment matches or exceeds AutoAugment accuracy while requiring zero pre-training search compute.
+| Largest training rotation $\theta$ | upright | turned $30°$ | turned $45°$ | turned $60°$ | turned $90°$ | 6 and 9 swapped |
+| ---------------------------------- | ------- | ------------ | ------------ | ------------ | ------------ | --------------- |
+| none                               | 0.992   | 0.364        | 0.140        | 0.104        | 0.144        | 0.000           |
+| $30°$                              | 0.988   | 0.964        | 0.476        | 0.220        | 0.174        | 0.000           |
+| $60°$                              | 0.952   | 0.960        | 0.960        | 0.908        | 0.284        | 0.000           |
+| $180°$                             | 0.810   | 0.786        | 0.816        | 0.806        | 0.788        | 0.337           |
 
-## Test-time augmentation
+Step by step:
 
-**Test-Time Augmentation (TTA)** applies data augmentation at inference time rather than training time:
-1. For an input test image $\mathbf{x}$, generate $K$ augmented variants
-   $\{\mathcal{T}_1(\mathbf{x}), \dots, \mathcal{T}_K(\mathbf{x})\}$ (e.g., original, horizontal flip, multi-scale
-   crops).
-2. Forward all $K$ views through the trained model.
-3. Average the resulting softmax predictions:
-   $$
-   \hat{\mathbf{p}}_{\text{TTA}} = \frac{1}{K} \sum_{k=1}^K f(\mathcal{T}_k(\mathbf{x}))
-   $$
+1. **No augmentation.** The network classifies upright digits almost perfectly and fails once they are turned by $30°$.
+   Its first layer has one weight per pixel, and a turned digit puts its ink on pixels that were blank for that digit in
+   training.
+2. **Rotations up to $30°$.** Accuracy at $30°$ rises from 0.364 to 0.964, and accuracy on upright digits barely
+   changes, from 0.992 to 0.988. At $45°$, outside the training range, accuracy is 0.476: the network is invariant to
+   the rotations it was shown and not much further.
+3. **Rotations up to $60°$.** The invariance extends to $60°$, and accuracy on upright digits falls from 0.992 to 0.952.
+   The network now spends capacity on turned digits that the upright test set does not contain.
+4. **Rotations up to $180°$.** Accuracy is nearly the same at every angle, about 0.8, but upright accuracy has fallen
+   from 0.99 to 0.81. A half turn maps a 6 onto a 9, so the augmentation shows the network 6s turned into the shape of a
+   9 with the label 6, and the reverse. The network reads 34% of the upright 6s and 9s in the test set as the other
+   digit. The transformation no longer preserves the label.
 
-TTA acts as an ensemble over spatial views, consistently improving Top-1 accuracy by $0.5\text{--}1.5\%$. However, it
-multiplies inference latency and compute costs by $K\times$, limiting its use in real-time edge deployment.
+The largest useful range is set by the task: wide enough to cover the variation in the <NoteLink to="test-sets">test
+data</NoteLink>, and narrow enough that no transformation turns one class into another.
 
-## Augmenting boxes, masks and keypoints
+<Derivation title="The box around a rotated box">
+Place the origin at the centre of a box of width $w$ and height $h$, so its corners are $(\pm w/2, \pm h/2)$. A rotation
+by $\theta$ sends $(x, y)$ to $(x\cos\theta + y\sin\theta, -x\sin\theta + y\cos\theta)$. The largest new $x$ coordinate
+over the four corners is $\tfrac{w}{2}\abs{\cos\theta} + \tfrac{h}{2}\abs{\sin\theta}$, reached at the corner whose
+signs match those of $\cos\theta$ and $\sin\theta$, and the smallest is its negative. The upright box around the rotated
+corners is therefore $w\abs{\cos\theta} + h\abs{\sin\theta}$ wide and, by the same argument,
+$w\abs{\sin\theta} + h\abs{\cos\theta}$ high. At $\theta = 45°$ a square box of side $a$ becomes a box of side
+$a\sqrt2$, twice the area, while a disc inside it keeps a box of side $a$.
+</Derivation>
 
-In object detection, instance segmentation, and pose estimation, transforming the input image requires applying
-identical synchronized geometric operations to all ground-truth spatial annotations:
+## Assumptions
 
-- **Bounding boxes:** Horizontal flipping maps box $[x_{\min}, y_{\min}, x_{\max}, y_{\max}]$ to
-  $[W - x_{\max}, y_{\min}, W - x_{\min}, y_{\max}]$. Affine rotations require calculating the tightest axis-aligned
-  bounding box enclosing the rotated corners.
-- **Segmentation masks:** Binary or integer class masks must be transformed using identical spatial matrices via
-  **nearest-neighbor interpolation** to avoid creating non-existent fractional class labels along boundaries.
-- **Keypoints:** Joint coordinates $(x, y)$ are multiplied by the transformation matrix, with visibility flags updated
-  to invisible if keypoints fall outside the cropped canvas.
+- **<NoteLink to="augmentation-principles">Label preservation</NoteLink>.** Every transformation in the family leaves
+  the correct label unchanged, or changes it in a known way, as a flip changes the left and right keypoints. The
+  figure's $180°$ rotations break this for 6 and 9.
+- **Coverage of the test variation.** Augmentation supplies the invariances it encodes and no others. It cannot produce
+  variation the transformations cannot generate, such as new object types, new backgrounds or new sensors.
+- **Shared preprocessing.** Augmentation operates on pixel values in their natural range, before normalisation to zero
+  mean and unit variance. The same resizing and normalisation are applied at training and test time; see
+  <NoteLink to="image-preprocessing" />.
 
 ## Pitfalls
 
-- **Semantic label inversion:** Applying horizontal flips to character recognition datasets (OCR, license plate readers)
-  alters class identity (flipping `"d"` produces `"b"`, flipping `"6"` produces an invalid token). Augmentations must
-  strictly preserve task-specific class semantics.
-- **Bilinear interpolation on segmentation masks:** Using bilinear or bicubic interpolation when rotating or scaling
-  segmentation masks introduces interpolated float values between discrete class IDs (e.g., averaging class 0 and class
-  4 produces class 2 along object boundaries).
-- **Augmentation leakage into validation benchmarks:** Applying random crops, flips, or noise to validation and test
-  sets introduces stochastic evaluation noise, corrupting reproducibility and comparison metrics.
-- **Excessive CutMix occlusion:** Pasting an oversized CutMix patch that completely covers a small ground-truth target
-  object results in a training sample where the label claims the target is present, but no target pixels remain visible.
+- **Augmenting the evaluation data.** Random transformations on validation or test images make every evaluation a
+  different random experiment. Evaluation uses the deterministic resize and centre crop; test-time augmentation, when
+  used, is a fixed, documented set of transformations.
+- **Bilinear interpolation of masks.** It produces invalid class values at object boundaries. Masks are resampled by
+  nearest-neighbour interpolation.
+- **Boxes that grow under rotation.** Boxes recomputed from rotated corners are loose, by 75% in area in the worked
+  example. Rotations for detection stay small, or the boxes are recomputed from masks.
+- **Crops that remove the object.** A small random resized crop or a large erased region can leave no part of a small
+  object, and the image is then trained with a label it no longer shows. Detection pipelines drop boxes that lose their
+  area; classification pipelines limit the smallest crop or the largest erased area.
+- **Magnitudes copied across libraries.** Implementations of RandAugment map $M$ to operation strengths on different
+  scales, so a magnitude from a paper must be read on the scale of the library that applies it.
+- **Augmentations that are too weak for the model.** The best strength grows with the model and the dataset
+  <Cite id="cubuk2020randaugment" />. A recipe tuned for a small network underregularises a large one.

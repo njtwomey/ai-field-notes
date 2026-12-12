@@ -1,116 +1,53 @@
-import { useMemo } from 'react'
-import {
-  choice,
-  Curve,
-  Figure,
-  formatNumber,
-  int,
-  Plot,
-  Raster,
-  Readout,
-  seriesLayers,
-  type SeriesSpec,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
-import { normal as drawNormal, stream, uniform as drawUniform } from 'aifn-compute/foundation/random'
+import { useCallback, useMemo } from 'react'
+import palette from '@design/palette.json'
+import { cartesian, heatmap, lines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { Choice, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import type { Resampling } from 'omai-engine/dynamics/filtering'
+import { plotAspect } from '../../_shared/figure-helpers'
+import { extendedKalman, particleFilter, simulate, STEPS, type When } from '../_shared/growth-model'
 
-const STEPS = 50
-const Q = 10
-const R = 1
-const P0 = 5
+type Scheme = Extract<Resampling, 'multinomial' | 'systematic'>
 
-/** Univariate nonstationary growth model: strongly nonlinear dynamics, and an observation that cannot see the sign. */
-const f = (z: number, t: number) => z / 2 + (25 * z) / (1 + z * z) + 8 * Math.cos(1.2 * t)
-const h = (z: number) => (z * z) / 20
-
-type Scheme = 'multinomial' | 'systematic'
-type When = 'always' | 'adaptive' | 'never'
+const PARTICLES: { value: number; label: string }[] = [
+  { value: 10, label: '10' },
+  { value: 100, label: '100' },
+  { value: 1000, label: '1000' },
+  { value: 5000, label: '5000' },
+]
+const WHEN: { value: When; label: string }[] = [
+  { value: 'always', label: 'every step' },
+  { value: 'adaptive', label: 'ESS < N/2' },
+  { value: 'never', label: 'never' },
+]
+const SCHEMES: { value: Scheme; label: string }[] = [
+  { value: 'systematic', label: 'systematic' },
+  { value: 'multinomial', label: 'multinomial' },
+]
 
 const BIN_CENTRES = Array.from({ length: 61 }, (_, i) => i - 30)
 const T = Array.from({ length: STEPS }, (_, i) => i + 1)
 /** Lines that leave the plotted range (the EKF, stray lineages) are clipped to the frame. */
 const clip = (v: number) => Math.max(-30, Math.min(30, v))
 
-function simulate(seed: number) {
-  const g = stream(seed)
-  let z = Math.sqrt(P0) * drawNormal(g)
-  const truth: number[] = []
-  const obs: number[] = []
-  for (let t = 1; t <= STEPS; t++) {
-    z = f(z, t) + Math.sqrt(Q) * drawNormal(g)
-    truth.push(z)
-    obs.push(h(z) + Math.sqrt(R) * drawNormal(g))
-  }
-  return { truth, obs }
-}
-
-/** Indices drawn in proportion to the weights. `cumulative` is the running sum of the normalised weights. */
-function resample(cumulative: number[], scheme: Scheme, uniform: () => number): number[] {
-  const n = cumulative.length
-  // Multinomial: n independent uniforms, sorted. Systematic: one uniform, then evenly spaced.
-  const u =
-    scheme === 'multinomial'
-      ? Array.from({ length: n }, uniform).sort((a, b) => a - b)
-      : Array.from({ length: n }, (_, i) => (uniform() + i) / n)
-  const out: number[] = []
-  let j = 0
-  for (const v of u) {
-    while (j < n - 1 && cumulative[j] < v) j++
-    out.push(j)
-  }
-  return out
-}
-
-/** Bootstrap particle filter: propagate through the dynamics, weight by the likelihood, resample. */
-function particleFilter(obs: number[], n: number, scheme: Scheme, when: When, seed: number) {
-  const g = stream(seed)
-  let particles = Array.from({ length: n }, () => Math.sqrt(P0) * drawNormal(g))
-  // Log-weights, so that without resampling they can fall far below the smallest double without underflowing.
-  let logW = new Array<number>(n).fill(0)
-  // Ancestry, for drawing lineages: history[t][i] is particle i at step t + 1 after propagation, and parent[t][i] is
-  // the index at step t of the particle it descends from (identity when the previous step did not resample).
-  const history: number[][] = []
-  const parent: number[][] = []
-  let lastIdx: number[] = Array.from({ length: n }, (_, i) => i)
-  const mean: number[] = []
-  const ess: number[] = []
-  const density: number[][] = BIN_CENTRES.map(() => new Array<number>(STEPS).fill(0))
-  for (let t = 1; t <= STEPS; t++) {
-    particles = particles.map((z) => f(z, t) + Math.sqrt(Q) * drawNormal(g))
-    history.push(particles)
-    parent.push(lastIdx)
-    lastIdx = Array.from({ length: n }, (_, i) => i)
-    logW = logW.map((lw, i) => lw - (obs[t - 1] - h(particles[i])) ** 2 / (2 * R))
-    const top = Math.max(...logW)
-    const w = logW.map((lw) => Math.exp(lw - top))
-    const total = w.reduce((a, b) => a + b, 0)
-    for (let i = 0; i < n; i++) w[i] /= total
-    mean.push(particles.reduce((a, z, i) => a + w[i] * z, 0))
-    const effective = 1 / w.reduce((a, v) => a + v * v, 0)
-    ess.push(effective / n)
-    // Weighted histogram of the filtering distribution, one bin per unit of z.
+/**
+ * Weighted histogram of the filtering distribution at each step, one bin per unit of z, each column scaled to a
+ * maximum of 1 so that sharp and diffuse posteriors are both visible. Rows are bins (row 0 at z = −30).
+ */
+function filteringDensity(history: number[][], weights: Float64Array[]): number[][] {
+  const density = BIN_CENTRES.map(() => new Array<number>(STEPS).fill(0))
+  history.forEach((particles, t) => {
     particles.forEach((z, i) => {
       const b = Math.round(z) + 30
-      if (b >= 0 && b < BIN_CENTRES.length) density[b][t - 1] += w[i]
+      if (b >= 0 && b < BIN_CENTRES.length) density[b][t] += weights[t][i]
     })
-    if (when === 'never' || (when === 'adaptive' && effective >= n / 2)) {
-      logW = w.map(Math.log)
-      continue
-    }
-    const cumulative: number[] = []
-    w.reduce((a, v, i) => (cumulative[i] = a + v), 0)
-    const idx = resample(cumulative, scheme, () => drawUniform(g))
-    lastIdx = idx
-    particles = idx.map((i) => particles[i])
-    logW = new Array<number>(n).fill(0)
-  }
-  // Scale each time step's column to a maximum of 1, so that sharp and diffuse posteriors are both visible.
+  })
   for (let t = 0; t < STEPS; t++) {
     const peak = Math.max(...density.map((row) => row[t])) || 1
     density.forEach((row) => (row[t] /= peak))
   }
-  return { mean, ess, density, history, parent }
+  return density
 }
 
 /**
@@ -132,113 +69,123 @@ function lineages(history: number[][], parent: number[][], count: number): numbe
   })
 }
 
-/** Extended Kalman filter on the same model, linearised at the current mean. */
-function extendedKalman(obs: number[]) {
-  let m = 0
-  let P = P0
-  return obs.map((x, k) => {
-    const t = k + 1
-    const F = 0.5 + (25 * (1 - m * m)) / (1 + m * m) ** 2
-    m = f(m, t)
-    P = F * F * P + Q
-    const H = m / 10
-    const K = (P * H) / (H * H * P + R)
-    m += K * (x - h(m))
-    P *= 1 - K * H
-    return m
-  })
-}
-
 const rmse = (est: number[], truth: number[]) =>
   Math.sqrt(est.reduce((a, e, t) => a + (e - truth[t]) ** 2, 0) / est.length)
 
 export function ParticleTracking() {
-  const state = useFigureState({
-    n: choice(
-      [
-        { value: '10', label: '10' },
-        { value: '100', label: '100' },
-        { value: '1000', label: '1000' },
-        { value: '5000', label: '5000' },
-      ],
-      '1000',
-      { label: 'particles N' },
-    ),
-    when: choice<When>(
-      [
-        { value: 'always', label: 'every step' },
-        { value: 'adaptive', label: 'ESS < N/2' },
-        { value: 'never', label: 'never' },
-      ],
-      'always',
-      { label: 'resample' },
-    ),
-    scheme: choice<Scheme>(
-      [
-        { value: 'systematic', label: 'systematic' },
-        { value: 'multinomial', label: 'multinomial' },
-      ],
-      'systematic',
-      { label: 'resampling scheme' },
-    ),
-    shown: int(10, { min: 1, max: 50, step: 1, label: 'lineages', format: (v) => String(v) }),
-    seed: int(7, { min: 1, max: 20, step: 1, label: 'seed', format: (v) => String(v) }),
+  const t = useTokens()
+  const { values, set } = useParams({
+    n: 1000,
+    when: 'always' as When,
+    scheme: 'systematic' as Scheme,
+    shown: 10,
+    seed: 7,
   })
 
-  const world = useMemo(() => simulate(state.seed), [state.seed])
+  const world = useMemo(() => simulate(values.seed), [values.seed])
   const ekf = useMemo(() => extendedKalman(world.obs), [world])
   const pf = useMemo(
-    () => particleFilter(world.obs, Number(state.n), state.scheme, state.when, state.seed + 1000),
-    [world, state.n, state.scheme, state.when, state.seed],
+    () => particleFilter(world.obs, values.n, values.scheme, values.when, values.seed),
+    [world, values.n, values.scheme, values.when, values.seed],
   )
+  const density = useMemo(() => filteringDensity(pf.history, pf.weights), [pf])
+  const paths = useMemo(() => lineages(pf.history, pf.parent, values.shown), [pf, values.shown])
 
-  const lines = useMemo(() => lineages(pf.history, pf.parent, state.shown), [pf, state.shown])
-
-  const overlay: SeriesSpec[] = useMemo(
-    () => [
-      ...lines.map((y): SeriesSpec => ({
-        name: 'particle lineages',
-        type: 'line',
+  const surface = useMemo(
+    () =>
+      heatmap(density, {
         x: T,
-        y: y.map(clip),
-        slot: 4,
-        thin: lines.length > 1,
-      })),
-      { name: 'true state', type: 'line', x: T, y: world.truth, slot: 1 },
-      { name: 'particle filter mean', type: 'line', x: T, y: pf.mean, slot: 2 },
-      { name: 'EKF mean', type: 'line', x: T, y: ekf.map(clip), slot: 3 },
-    ],
-    [lines, world, pf, ekf],
+        y: BIN_CENTRES,
+        smooth: 'cells',
+        ramp: palette.sequential,
+        range: [0, 1],
+        label: 'filtering density (column max 1)',
+      }),
+    [density],
   )
-  const essSeries = [{ name: 'effective sample size / N', x: T, y: pf.ess, slot: 0 }] as const
 
-  const xAxis = useAxis({ label: 'step t' })
-  const yAxis = useAxis({ label: 'state z' })
-  const xAxis2 = useAxis({ label: 'step t', hold: 'union' })
-  const yAxis2 = useAxis({ label: 'ESS / N', range: [0, 1] })
+  const buildState = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          surface,
+          lines([
+            ...paths.map((y) => ({
+              name: 'particle lineages',
+              x: T,
+              y: y.map(clip),
+              colour: t.tab4,
+              ...(paths.length > 1 ? { width: 1, opacity: 0.7 } : {}),
+            })),
+            { name: 'true state', x: T, y: world.truth, colour: t.tab1 },
+            { name: 'particle filter mean', x: T, y: pf.mean, colour: t.tab2 },
+            { name: 'EKF mean', x: T, y: ekf.map(clip), colour: t.tab3 },
+          ]),
+        ],
+        {
+          figure: fig,
+          x: { label: 'step t', limits: [0.5, STEPS + 0.5] },
+          y: { label: 'state z', limits: [-30.5, 30.5] },
+        },
+      ),
+    [surface, paths, world, pf, ekf, t],
+  )
+  const buildEss = useCallback(
+    (fig: Figure) =>
+      cartesian([lines([{ name: 'effective sample size / N', x: T, y: pf.ess, colour: t.tab0 }])], {
+        figure: fig,
+        x: { label: 'step t', limits: [0.5, STEPS + 0.5] },
+        y: { label: 'ESS / N', limits: [0, 1] },
+      }),
+    [pf, t],
+  )
+
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Particles tracking a nonlinear state"
-      state={state}
-      caption="The state follows strongly nonlinear dynamics and is observed through z²/20 plus noise, so each observation fits both z and −z. The shading is the particle filter's estimate of the filtering distribution at each step (each column scaled to a maximum of 1). It is often bimodal, with modes at ±z, and the filter keeps both until the dynamics break the tie. The extended Kalman filter keeps one Gaussian and frequently locks onto the wrong sign. Without resampling, the weights collapse onto a few particles within a few steps. The light lines are the ancestral lineages of particles spread evenly through the final population, traced back through the resampling steps; the lineages slider sets how many are drawn (at most N). With resampling at every step they coalesce into one or a few ancestors a few steps back: this is path degeneracy."
-
-      readouts={
+      controls={
         <>
-          <Readout label="RMSE, particle filter" value={formatNumber(rmse(pf.mean, world.truth))} />
-          <Readout label="RMSE, EKF" value={formatNumber(rmse(ekf, world.truth))} />
-          <Readout label="mean ESS / N" value={formatNumber(pf.ess.reduce((a, b) => a + b, 0) / pf.ess.length)} />
+          <Choice label="particles N" value={values.n} options={PARTICLES} onChange={(v) => set({ n: v })} />
+          <Choice label="resample" value={values.when} options={WHEN} onChange={(v) => set({ when: v })} />
+          <Choice
+            label="resampling scheme"
+            value={values.scheme}
+            options={SCHEMES}
+            onChange={(v) => set({ scheme: v })}
+          />
+          <NumberField
+            label="lineages"
+            value={values.shown}
+            onChange={(v) => set({ shown: v })}
+            min={1}
+            max={50}
+            step={1}
+            integer
+          />
+          <NumberField
+            label="seed"
+            value={values.seed}
+            onChange={(v) => set({ seed: v })}
+            min={1}
+            max={20}
+            step={1}
+            integer
+          />
         </>
       }
+      readouts={[
+        { label: 'RMSE, particle filter', value: formatNumber(rmse(pf.mean, world.truth)) },
+        { label: 'RMSE, EKF', value: formatNumber(rmse(ekf, world.truth)) },
+        { label: 'mean ESS / N', value: formatNumber(pf.ess.reduce((a, b) => a + b, 0) / pf.ess.length) },
+      ]}
+      caption="The state follows strongly nonlinear dynamics and is observed through z²/20 plus noise, so each observation fits both z and −z. The shading is the particle filter's estimate of the filtering distribution at each step (each column scaled to a maximum of 1). It is often bimodal, with modes at ±z, and the filter keeps both until the dynamics break the tie. The extended Kalman filter keeps one Gaussian and frequently locks onto the wrong sign. Without resampling, the weights collapse onto a few particles within a few steps. The light lines are the ancestral lineages of particles spread evenly through the final population, traced back through the resampling steps; the lineages slider sets how many are drawn (at most N). With resampling at every step they coalesce into one or a few ancestors a few steps back: this is path degeneracy."
     >
       <div className="space-y-4">
-        <Plot x={xAxis} y={yAxis} height={320}>
-          <Raster x={T} y={BIN_CENTRES} z={pf.density} range={[0, 1]} valueLabel={'filtering density (column max 1)'} />
-          {seriesLayers(overlay, { live: true })}
-        </Plot>
-        <Plot x={xAxis2} y={yAxis2} height={160}>
-          <Curve {...essSeries[0]} />
-        </Plot>
+        <ResponsiveChart aspect={plotAspect(320)} narrowAspect={1.4} build={buildState} />
+        <ResponsiveChart aspect={plotAspect(160)} narrowAspect={2.4} build={buildEss} />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

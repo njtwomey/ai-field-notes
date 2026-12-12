@@ -1,20 +1,12 @@
-import { useMemo } from 'react'
-import {
-  Bars,
-  Diagram,
-  Figure,
-  formatNumber,
-  int,
-  Plot,
-  Readout,
-  setting,
-  slider,
-  useAxis,
-  useFigureState,
-  type DiagramSpec,
-} from 'aifn-render'
-import { networkCost, type LayerSpec } from 'aifn-compute/nn/functional'
+import { useCallback, useMemo } from 'react'
+import { cartesian, histogram } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Toggle, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { Diagram } from '@/components/diagram/Diagram'
+import type { DiagramSpec } from '@/components/diagram/types'
 import { denseLayer } from '../_shared/architectures.ts'
+import { networkCost, type LayerSpec } from '../_shared/network-cost.ts'
 
 /** A dense layer without the 1×1 bottleneck: BN, ReLU, 3×3 convolution to k channels, concatenated to its input. */
 const plainLayer = (k: number): LayerSpec => ({
@@ -27,37 +19,45 @@ const plainLayer = (k: number): LayerSpec => ({
 
 function blockDiagram(layers: number, k0: number, k: number): DiagramSpec {
   const gap = 1.9
-  const nodes: DiagramSpec['nodes'] = [
-    { id: 'n0', x: 0, y: 2, w: 1.2, h: 0.8, label: '$\\xvec_0$', tone: 'neutral', notes: { s: `${k0}` } },
+  // Each node carries a channel count, drawn as a small text node below it.
+  const blocks: { node: DiagramSpec['nodes'][number]; note: string }[] = [
+    { node: { id: 'n0', x: 0, y: 2, w: 1.2, h: 0.8, label: '$\\xvec_0$', tone: 'neutral' }, note: `${k0}` },
     ...Array.from({ length: layers }, (_, i) => ({
-      id: `n${i + 1}`,
-      x: (i + 1) * gap,
-      y: 2,
-      w: 1.1,
-      h: 0.8,
-      label: `$H_{${i + 1}}$`,
-      tone: 0,
-      notes: { s: `${k0 + i * k} in` },
+      node: { id: `n${i + 1}`, x: (i + 1) * gap, y: 2, w: 1.1, h: 0.8, label: `$H_{${i + 1}}$`, tone: 0 },
+      note: `${k0 + i * k} in`,
     })),
     {
-      id: 'out',
-      x: (layers + 1) * gap + 0.2,
-      y: 2,
-      w: 1.3,
-      h: 0.8,
-      shape: 'pill' as const,
-      label: 'concat',
-      tone: 'neutral',
-      notes: { s: `${k0 + layers * k}` },
+      node: {
+        id: 'out',
+        x: (layers + 1) * gap + 0.2,
+        y: 2,
+        w: 1.3,
+        h: 0.8,
+        shape: 'pill' as const,
+        label: 'concat',
+        tone: 'neutral',
+      },
+      note: `${k0 + layers * k}`,
     },
   ]
-  const ids = nodes.map((n) => n.id)
+  const nodes: DiagramSpec['nodes'] = [
+    ...blocks.map((b) => b.node),
+    ...blocks.map(({ node, note }) => ({
+      id: `${node.id}-note`,
+      x: node.x,
+      y: node.y + 0.85,
+      shape: 'text' as const,
+      label: note,
+      small: true,
+    })),
+  ]
+  const ids = blocks.map((b) => b.node.id)
   const edges: DiagramSpec['edges'] = []
   for (let a = 0; a < ids.length; a++)
     for (let b = a + 1; b < ids.length; b++)
       edges.push(
         b === a + 1
-          ? { from: ids[a], to: ids[b] }
+          ? { from: ids[a] ?? '', to: ids[b] ?? '' }
           : { from: `${ids[a]}:n`, to: `${ids[b]}:n`, route: 'curve', bend: 0.32 * (b - a), arrow: 'end' },
       )
   return { nodes, edges, unit: 34 }
@@ -65,14 +65,9 @@ function blockDiagram(layers: number, k0: number, k: number): DiagramSpec {
 
 /** A dense block: every layer reads the concatenation of the block input and all earlier layers' outputs. */
 export function DenseBlockGrowth() {
-  const state = useFigureState({
-    layers: int(4, { min: 1, max: 8, label: 'layers in the block L' }),
-    growth: slider(4, 64, 32, { step: 4, label: 'growth rate k' }),
-    k0: slider(16, 256, 64, { step: 16, label: 'block input channels k₀' }),
-    size: int(56, { min: 7, max: 112, label: 'feature map side', suggestions: [7, 14, 28, 56] }),
-    bottleneck: setting(true, '1×1 bottleneck to 4k channels (DenseNet-B)'),
-  })
-  const { layers, growth: k, k0, size, bottleneck } = state
+  const t = useTokens()
+  const { values, set } = useParams({ layers: 4, growth: 32, k0: 64, size: 56, bottleneck: true as boolean })
+  const { layers, growth: k, k0, size, bottleneck } = values
 
   const cost = useMemo(() => {
     const specs = Array.from({ length: layers }, () => (bottleneck ? denseLayer(k) : plainLayer(k)))
@@ -80,29 +75,81 @@ export function DenseBlockGrowth() {
   }, [layers, k, k0, size, bottleneck])
   const spec = useMemo(() => blockDiagram(layers, k0, k), [layers, k0, k])
 
-  const at = Array.from({ length: layers }, (_, i) => i + 1)
-  const x = useAxis({ label: 'layer ℓ', range: [0.4, layers + 0.6], integer: true })
-  const y = useAxis({ label: 'multiply-adds of layer ℓ (millions)', range: [0, undefined] })
+  const build = useCallback(
+    (fig: Figure) => {
+      const at = Array.from({ length: layers }, (_, i) => i + 1)
+      return cartesian(
+        [
+          histogram(at, {
+            bins: at.flatMap((l) => [l - 0.3, l + 0.3]),
+            weights: cost.layers.map((l) => l.multiplies / 1e6),
+            colour: t.tab0,
+            opacity: 1,
+            name: 'multiply-adds',
+          }),
+        ],
+        {
+          figure: fig,
+          x: { label: 'layer ℓ', limits: [0.4, layers + 0.6], ticks: { interval: 1 } },
+          y: { label: 'multiply-adds of layer ℓ (millions)' },
+          legend: false,
+        },
+      )
+    },
+    [cost, layers, t],
+  )
+  const outChannels = cost.outputShape[0] ?? 0
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Channels and cost inside a dense block"
-      state={state}
-      defaultSize="L"
       caption="Top: a dense block. Each layer H_ℓ reads the concatenation of the block input x₀ and the outputs of all earlier layers (every arc), so layer ℓ receives k₀ + (ℓ − 1)k channels (written under it) and adds k more; the block outputs k₀ + Lk. Bottom: the multiply-adds of each layer for one image, which grow linearly along the block because each layer reads more channels. Switch the bottleneck off to see where it pays: with k₀ = 64 and k = 32 a bare 3×3 layer is cheaper in the first layers, and the 1×1 bottleneck wins once a layer reads more than about 230 channels."
-      readouts={
+      controls={
         <>
-          <Readout label="block output channels" value={cost.outputShape[0]} />
-          <Readout label="after a transition (θ = 0.5)" value={Math.floor(cost.outputShape[0] / 2)} />
-          <Readout label="connections into the layers, L(L + 1)/2" value={(layers * (layers + 1)) / 2} />
-          <Readout label="parameters" value={formatNumber(cost.params)} />
-          <Readout label="multiply-adds" value={`${formatNumber(cost.multiplies / 1e6)} M`} />
+          <NumberField
+            label="layers in the block L"
+            value={layers}
+            onChange={(v) => set({ layers: v })}
+            min={1}
+            max={8}
+            integer
+          />
+          <NumberField label="growth rate k" value={k} onChange={(v) => set({ growth: v })} min={4} max={64} step={4} />
+          <NumberField
+            label="block input channels k₀"
+            value={k0}
+            onChange={(v) => set({ k0: v })}
+            min={16}
+            max={256}
+            step={16}
+          />
+          <NumberField
+            label="feature map side"
+            value={size}
+            onChange={(v) => set({ size: v })}
+            min={7}
+            max={112}
+            integer
+            ladder={[7, 14, 28, 56]}
+          />
+          <Toggle
+            label="1×1 bottleneck to 4k channels (DenseNet-B)"
+            value={bottleneck}
+            onChange={(v) => set({ bottleneck: v })}
+          />
         </>
       }
+      readouts={[
+        { label: 'block output channels', value: outChannels },
+        { label: 'after a transition (θ = 0.5)', value: Math.floor(outChannels / 2) },
+        { label: 'connections into the layers, L(L + 1)/2', value: (layers * (layers + 1)) / 2 },
+        { label: 'parameters', value: formatNumber(cost.params) },
+        { label: 'multiply-adds', value: `${formatNumber(cost.multiplies / 1e6)} M` },
+      ]}
     >
       <Diagram spec={spec} ariaLabel={`Dense block with ${layers} layers; every layer connects to every later layer`} />
-      <Plot x={x} y={y} height={220}>
-        <Bars name="multiply-adds" x={at} y={cost.layers.map((l) => l.multiplies / 1e6)} width={0.6} slot={0} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={720 / 220} narrowAspect={350 / 220} build={build} />
+    </FigureFrame>
   )
 }

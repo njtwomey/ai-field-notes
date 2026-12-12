@@ -1,27 +1,21 @@
-import { useMemo, useState } from 'react'
+import { type ReactNode, useCallback, useEffect, useMemo, useState } from 'react'
+import { cartesian, lines, type PointSet, points } from 'omai-render/charts'
+import { extentOf, type Figure, niceRange, padRange, type Range, unionRange } from 'omai-render/figure'
 import {
-  choice,
-  Curve,
-  Figure,
-  float,
-  formatNumber,
+  FigureFrame,
+  NumberField,
   Player,
-  Plot,
-  Plots,
-  Points,
-  Readout,
-  Segments,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
-import {
-  mineAntecedents,
-  corels,
-  type CorelsNode,
-  type NodeStatus,
-  nominalConditions,
-  ruleText,
-} from 'aifn-compute/learning/rules'
+  Readouts,
+  type ReadoutItem,
+  ResponsiveChart,
+  Select,
+  useParams,
+  usePlayback,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { corels, type CorelsNode, type NodeStatus } from '../_shared/corels-trace'
+import { mineAntecedents, nominalConditions, ruleText } from '../_shared/rule-conditions'
 import { titanicRows, TITANIC_LEVELS, TITANIC_NAMES } from '../_shared/rule-figures'
 
 const LENGTHS = [
@@ -65,20 +59,35 @@ function layout(nodes: readonly CorelsNode[]): number[] {
   return x
 }
 
+/** Readouts in titled groups, drawn under the charts. */
+function ReadoutGroups({ groups }: { groups: readonly { title: ReactNode; items: readonly ReadoutItem[] }[] }) {
+  return (
+    <div className="flex w-full flex-col gap-3">
+      {groups.map((g, k) => (
+        <div key={k} className="flex flex-col gap-1">
+          <div className="text-xs text-muted-foreground">{g.title}</div>
+          <Readouts items={g.items} />
+        </div>
+      ))}
+    </div>
+  )
+}
+
+/** A y range that only grows (aifn's `hold: 'union'`). */
+function useHeldRange(fit: Range): Range {
+  const [held, setHeld] = useState<Range>(fit)
+  const next = unionRange([held, fit]) ?? fit
+  if (next[0] !== held[0] || next[1] !== held[1]) setHeld(next)
+  return next
+}
+
+type Order = 'breadth' | 'best'
+
 /** CORELS's branch and bound on the Titanic data: the prefix tree as it is generated, pruned and evaluated. */
 export function CorelsSearch() {
-  const fig = useFigureState({
-    lambda: float(0.005, {
-      min: 0.001,
-      max: 0.05,
-      step: 0.001,
-      label: 'penalty per rule λ',
-      suggestions: [0.002, 0.005, 0.01, 0.02],
-    }),
-    maxLength: choice(LENGTHS, 1, { label: 'antecedents' }),
-    order: choice<'breadth' | 'best'>(ORDERS, 'breadth', { label: 'queue order' }),
-  })
-  const { lambda, maxLength, order } = fig
+  const tokens = useTokens()
+  const { values, set } = useParams({ lambda: 0.005, maxLength: 1 as 1 | 2, order: 'breadth' as Order })
+  const { lambda, maxLength, order } = values
 
   const data = useMemo(() => titanicRows(), [])
   const ants = useMemo(
@@ -93,17 +102,24 @@ export function CorelsSearch() {
       : prefix.map((j) => ruleText(ants[j].conditions, { names: TITANIC_NAMES, levels: TITANIC_LEVELS })).join(' → ')
 
   const settings = `${lambda}/${maxLength}/${order}`
-  const [pos, setPos] = useState({ settings, at: 0 })
   const steps = result.steps
-  const at = pos.settings === settings ? Math.min(pos.at, steps.length - 1) : 0
+  const playback = usePlayback(Math.max(1, steps.length), { fps: 60 })
+  const { pause, seek } = playback
+  useEffect(() => {
+    pause()
+    seek(0)
+  }, [settings, pause, seek])
+  const at = Math.min(playback.frame, steps.length - 1)
   const s = steps[at]
   const t = at + 1 // search steps are numbered from 1
 
-  const statusAt = (n: CorelsNode): NodeStatus | null => (n.generated > t ? null : n.decided <= t ? n.status : 'queued')
   const view = useMemo(() => {
+    const statusAt = (n: CorelsNode): NodeStatus | null =>
+      n.generated > t ? null : n.decided <= t ? n.status : 'queued'
     const groups: Record<'queued' | 'evaluated' | 'pruned', number[]> = { queued: [], evaluated: [], pruned: [] }
     const counts: Partial<Record<NodeStatus, number>> = {}
-    const edges: { from: [number, number]; to: [number, number] }[] = []
+    const ex: number[] = []
+    const ey: number[] = []
     for (const n of result.nodes) {
       const st = statusAt(n)
       if (!st) continue
@@ -111,10 +127,13 @@ export function CorelsSearch() {
       if (st === 'queued') groups.queued.push(n.id)
       else if (PRUNED.includes(st) && st !== 'lookahead') groups.pruned.push(n.id)
       else groups.evaluated.push(n.id)
-      if (n.parent >= 0) edges.push({ from: [xs[n.parent], n.prefix.length - 1], to: [xs[n.id], n.prefix.length] })
+      if (n.parent >= 0) {
+        ex.push(xs[n.parent], xs[n.id], Number.NaN)
+        ey.push(n.prefix.length - 1, n.prefix.length, Number.NaN)
+      }
     }
-    return { groups, counts, edges }
-  }, [result, xs, t]) // eslint-disable-line react-hooks/exhaustive-deps
+    return { groups, counts, edges: { x: ex, y: ey } }
+  }, [result, xs, t])
 
   const bestPath = useMemo(() => {
     if (!s) return []
@@ -127,73 +146,152 @@ export function CorelsSearch() {
 
   const depth = Math.max(1, ...result.nodes.map((n) => n.prefix.length))
   const width = Math.max(1, ...xs)
-  const xa = useAxis({ label: 'prefixes, in tree order', range: [-1, width + 1], nice: false })
-  const ya = useAxis({
-    label: 'rules in the prefix',
-    range: [-0.4, depth + 0.4],
-    nice: false,
-    inverse: true,
-    integer: true,
-  })
-  const xb = useAxis({ label: 'search step', range: [1, Math.max(2, steps.length)], integer: true })
-  const yb = useAxis({ label: 'regularised risk', hold: 'union' })
-  if (!s) return null
-  const popped = result.nodes[s.node]
-  const pts = (ids: number[]) => ({ x: ids.map((i) => xs[i]), y: ids.map((i) => result.nodes[i].prefix.length) })
-  const upTo = steps.slice(0, at + 1)
+  const upTo = useMemo(() => steps.slice(0, at + 1), [steps, at])
+  const riskRange = useHeldRange(
+    niceRange(
+      padRange(
+        extentOf(
+          [...upTo.map((u) => u.bestObjective), ...upTo.map((u) => result.nodes[u.node].bound)].filter(Number.isFinite),
+        ) ?? [0, 1],
+        0.04,
+      ),
+    ),
+  )
+  const popped = s ? result.nodes[s.node] : undefined
 
+  const buildTree = useCallback(
+    (fig: Figure) => {
+      const pts = (ids: number[]) => ({ x: ids.map((i) => xs[i]), y: ids.map((i) => result.nodes[i].prefix.length) })
+      const sets: PointSet[] = [
+        ...(view.groups.pruned.length > 0
+          ? [{ name: 'pruned', ...pts(view.groups.pruned), colour: tokens.muted, size: 4 }]
+          : []),
+        ...(view.groups.evaluated.length > 0
+          ? [{ name: 'evaluated', ...pts(view.groups.evaluated), colour: tokens.tab1 }]
+          : []),
+        ...(view.groups.queued.length > 0 ? [{ name: 'queued', ...pts(view.groups.queued), colour: tokens.tab0 }] : []),
+        ...(bestPath.length > 0 ? [{ name: 'best list so far', ...pts(bestPath), colour: tokens.fg, size: 9 }] : []),
+        ...(popped
+          ? [
+              {
+                name: 'popped',
+                x: [xs[popped.id]],
+                y: [popped.prefix.length],
+                colour: tokens.fg,
+                size: 14,
+                symbol: 'diamond',
+              },
+            ]
+          : []),
+      ]
+      return cartesian(
+        [
+          ...(view.edges.x.length > 0
+            ? [lines([{ name: 'tree', ...view.edges, colour: tokens.muted, width: 0.8 }])]
+            : []),
+          ...(sets.length > 0 ? [points(sets)] : []),
+        ],
+        {
+          figure: fig,
+          x: { label: 'prefixes, in tree order', limits: [-1, width + 1] },
+          y: { label: 'rules in the prefix', limits: [-0.4, depth + 0.4], inverse: true, ticks: { interval: 1 } },
+        },
+      )
+    },
+    [view, bestPath, popped, xs, result, width, depth, tokens],
+  )
+  const buildRisk = useCallback(
+    (fig: Figure) => {
+      const ks = upTo.map((_, k) => k + 1)
+      return cartesian(
+        [
+          lines([{ name: 'best risk so far', x: ks, y: upTo.map((u) => u.bestObjective), colour: tokens.fg }]),
+          points([
+            {
+              name: 'bound of the popped prefix',
+              x: ks,
+              y: upTo.map((u) => result.nodes[u.node].bound),
+              colour: tokens.tab2,
+              size: 4,
+            },
+          ]),
+        ],
+        {
+          figure: fig,
+          x: { label: 'search step', limits: [1, Math.max(2, steps.length)] },
+          y: { label: 'regularised risk', limits: riskRange },
+        },
+      )
+    },
+    [upTo, result, steps.length, riskRange, tokens],
+  )
+
+  if (!s || !popped) return null
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Branch and bound over rule lists"
-      state={fig}
       caption={`CORELS on the Titanic data: the root is the empty list, and each child appends one more antecedent to its parent's prefix. Each step pops one prefix from the queue (ink), computes its lower bound b (errors of the rows its rules capture, plus λ per rule) and, if b is below the best risk found so far, evaluates the list with that prefix and a default rule, then generates its children. Children that cannot belong to an optimal list are pruned at once (grey): too little support, too few correct rows, a permutation with a smaller bound, or a bound that already reaches the best risk once the unavoidable errors of identical passengers with different fates are added. Coloured points are evaluated or still queued; the ink path is the best list so far. Right: the best risk found and the bound of each popped prefix. When the queue empties the best list is certified optimal over all lists of these antecedents. Step through with the player; lower λ to see the tree grow.`}
-      controls={<Player value={at} onChange={(v) => setPos({ settings, at: v })} count={steps.length} label="step" />}
-      readouts={{
-        [`step ${t}`]: (
-          <>
-            <Readout label="popped prefix" value={text(popped.prefix)} />
-            <Readout
-              label="its bound b, its risk R"
-              value={`${formatNumber(popped.bound)}, ${Number.isFinite(popped.objective) && popped.decided <= t ? formatNumber(popped.objective) : '—'}`}
+      playback={playback}
+      controls={
+        <div className="flex w-full flex-col gap-3">
+          <div className="flex flex-wrap gap-3">
+            <NumberField
+              label="penalty per rule λ"
+              value={lambda}
+              onChange={(v) => set({ lambda: v })}
+              min={0.001}
+              max={0.05}
+              step={0.001}
+              ladder={[0.002, 0.005, 0.01, 0.02]}
             />
-            <Readout label="outcome" value={REASON[popped.status]} />
-            <Readout label="best list so far" value={`${text(s.best)} (risk ${formatNumber(s.bestObjective)})`} />
-            <Readout label="queue" value={s.queue} />
-          </>
-        ),
-        'prefixes so far': (
-          <>
-            {Object.entries(view.counts).map(([k, v]) => (
-              <Readout key={k} label={REASON[k as NodeStatus]} value={v} />
-            ))}
-            <Readout
-              label="certified at the end"
-              value={result.certified ? `yes, after ${steps.length} steps` : 'no (node budget reached)'}
-            />
-          </>
-        ),
-      }}
+            <Select label="antecedents" value={maxLength} options={LENGTHS} onChange={(v) => set({ maxLength: v })} />
+            <Select label="queue order" value={order} options={ORDERS} onChange={(v) => set({ order: v })} />
+          </div>
+          <Player controller={playback} stamp={(k) => `step ${k + 1} of ${steps.length}`} />
+        </div>
+      }
     >
-      <Plots cols={2} widths={[64, 36]}>
-        <Plot x={xa} y={ya}>
-          {view.edges.length > 0 && <Segments name="tree" segments={view.edges} muted width={0.8} />}
-          {view.groups.pruned.length > 0 && <Points name="pruned" {...pts(view.groups.pruned)} muted thin />}
-          {view.groups.evaluated.length > 0 && <Points name="evaluated" {...pts(view.groups.evaluated)} slot={1} />}
-          {view.groups.queued.length > 0 && <Points name="queued" {...pts(view.groups.queued)} slot={0} />}
-          {bestPath.length > 0 && <Points name="best list so far" {...pts(bestPath)} emphasis size={9} />}
-          <Points name="popped" x={[xs[popped.id]]} y={[popped.prefix.length]} emphasis size={14} shape={3} />
-        </Plot>
-        <Plot x={xb} y={yb}>
-          <Curve name="best risk so far" x={upTo.map((_, k) => k + 1)} y={upTo.map((u) => u.bestObjective)} emphasis />
-          <Points
-            name="bound of the popped prefix"
-            x={upTo.map((_, k) => k + 1)}
-            y={upTo.map((u) => result.nodes[u.node].bound)}
-            slot={2}
-            thin
+      <div className="flex w-full flex-col gap-3">
+        <div className="grid gap-4 md:grid-cols-[64fr_36fr]">
+          <ResponsiveChart className="min-w-0" aspect={460 / 280} build={buildTree} />
+          <ResponsiveChart
+            className="min-w-0"
+            aspect={260 / 280}
+            narrowAspect={1.4}
+            narrowBelow={200}
+            build={buildRisk}
           />
-        </Plot>
-      </Plots>
-    </Figure>
+        </div>
+        <ReadoutGroups
+          groups={[
+            {
+              title: `step ${t}`,
+              items: [
+                { label: 'popped prefix', value: text(popped.prefix) },
+                {
+                  label: 'its bound b, its risk R',
+                  value: `${formatNumber(popped.bound)}, ${Number.isFinite(popped.objective) && popped.decided <= t ? formatNumber(popped.objective) : '—'}`,
+                },
+                { label: 'outcome', value: REASON[popped.status] },
+                { label: 'best list so far', value: `${text(s.best)} (risk ${formatNumber(s.bestObjective)})` },
+                { label: 'queue', value: s.queue },
+              ],
+            },
+            {
+              title: 'prefixes so far',
+              items: [
+                ...Object.entries(view.counts).map(([k, v]) => ({ label: REASON[k as NodeStatus], value: v })),
+                {
+                  label: 'certified at the end',
+                  value: result.certified ? `yes, after ${steps.length} steps` : 'no (node budget reached)',
+                },
+              ],
+            },
+          ]}
+        />
+      </div>
+    </FigureFrame>
   )
 }

@@ -1,6 +1,6 @@
 /**
  * The Plot pages of the UI kit (`/ui-kit/<page>`): one page per layer and one for `Plots`, each a review page for that
- * building block against seeded data from aifn. `make lab-shots ARGS="--only ui-kit"` shoots them with the kit.
+ * building block against seeded data from omai-engine. `make lab-shots ARGS="--only ui-kit"` shoots them with the kit.
  */
 import type { ReactNode } from 'react'
 import type { LabPage } from '@lab/layout'
@@ -84,16 +84,19 @@ export const plotKitPages: LabPage[] = [
     'Area above and below zero in the diverging ends, with its net area.',
     () => <SignedAreaFigure />,
   ),
-  page('histogram', 'Layer: Histogram', 'Samples binned by aifn/probability/stats, along x or y.', () => (
-    <HistogramFigure />
-  )),
+  page(
+    'histogram',
+    'Layer: Histogram',
+    'Gamma samples binned with Freedman–Diaconis bins, as counts or as a density under the true one.',
+    () => <HistogramFigure />,
+  ),
   page(
     'density',
     'Layer: Density',
-    'The density of an aifn distribution, evaluated by the distribution object.',
+    'The density of an omai-engine distribution, evaluated by the distribution object.',
     () => <DensityFigure />,
   ),
-  page('mass', 'Layer: Mass', 'The mass function of a discrete aifn distribution, a bar per integer.', () => (
+  page('mass', 'Layer: Mass', 'The mass function of a discrete omai-engine distribution, a bar per integer.', () => (
     <MassFigure />
   )),
   page('rug', 'Layer: Rug', 'A tick per value along the plot edge.', () => <RugFigure />),

@@ -1,22 +1,18 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+
+type DatasetMaturity = 'raw_scrape' | 'academic_dump' | 'enterprise_datasheet'
+
+const DATASET_MATURITY_OPTIONS: { value: DatasetMaturity; label: string }[] = [
+  { value: 'raw_scrape', label: 'Uncurated Web Scrape (Zero documentation, high liability)' },
+  { value: 'academic_dump', label: 'Academic Benchmark (Paper published, ambiguous license)' },
+  { value: 'enterprise_datasheet', label: 'Audited Enterprise Asset (Full Gebru et al. Datasheet)' },
+]
 
 export function DatasetDocumentationVisualizer() {
-  const state = useFigureState({
-    datasetMaturity: choice<'raw_scrape' | 'academic_dump' | 'enterprise_datasheet'>(
-      [
-        { value: 'raw_scrape', label: 'Uncurated Web Scrape (Zero documentation, high liability)' },
-        { value: 'academic_dump', label: 'Academic Benchmark (Paper published, ambiguous license)' },
-        { value: 'enterprise_datasheet', label: 'Audited Enterprise Asset (Full Gebru et al. Datasheet)' },
-      ],
-      'academic_dump',
-      { label: 'documentation regime' },
-    ),
-    complianceHurdle: slider(40, 90, 70, {
-      step: 5,
-      label: 'production compliance threshold score (%)',
-    }),
-  })
+  const { values, set } = useParams({ datasetMaturity: 'academic_dump' as DatasetMaturity, complianceHurdle: 70 })
 
   const results = useMemo(() => {
     // 5 pillars of Gebru et al. 2021 Datasheet standard:
@@ -27,11 +23,11 @@ export function DatasetDocumentationVisualizer() {
     let license = ''
     let piiRisk = ''
 
-    if (state.datasetMaturity === 'raw_scrape') {
+    if (values.datasetMaturity === 'raw_scrape') {
       scores = [15, 20, 10, 25, 5]
       license = 'High Risk (Implied copyright / ToS breach)'
       piiRisk = 'Severe (Unchecked raw user telemetry)'
-    } else if (state.datasetMaturity === 'academic_dump') {
+    } else if (values.datasetMaturity === 'academic_dump') {
       scores = [80, 65, 50, 60, 45]
       license = 'Ambiguous (CC-BY-NC / Non-commercial conflict)'
       piiRisk = 'Moderate (Anonymized without formal verification)'
@@ -41,7 +37,7 @@ export function DatasetDocumentationVisualizer() {
       piiRisk = 'Low (Automated redaction + signed consent)'
     }
 
-    const hurdle = state.complianceHurdle
+    const hurdle = values.complianceHurdle
     const hurdleLine = pillars.map(() => hurdle)
 
     const avgScore = scores.reduce((a, b) => a + b, 0) / scores.length
@@ -56,48 +52,75 @@ export function DatasetDocumentationVisualizer() {
       license,
       piiRisk,
     }
-  }, [state.complianceHurdle, state.datasetMaturity])
+  }, [values.complianceHurdle, values.datasetMaturity])
 
-  const axisX = useAxis({
-    label: 'Datasheet Audit Pillar (1: Intent, 2: Composition, 3: Collection, 4: Cleaning, 5: Licensing)',
-    range: [0.8, 5.2],
-  })
-
-  const axisY = useAxis({
-    label: 'Governance Completeness Score (%)',
-    range: [0, 105],
-  })
+  const t = useTokens()
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          points([{ name: 'Pillar Audit Score', x: results.pillars, y: results.scores, colour: t.tab0, size: 8 }]),
+          lines([{ name: 'Pillar Trajectory', x: results.pillars, y: results.scores, colour: t.tab0, width: 2 }]),
+          lines([
+            {
+              name: 'Enterprise Compliance Hurdle',
+              x: results.pillars,
+              y: results.hurdleLine,
+              colour: t.tab2,
+              width: 2,
+              dash: 'dashed',
+            },
+          ]),
+        ],
+        {
+          figure: fig,
+          title: 'Datasheet Pillar Compliance vs Hurdle',
+          x: {
+            label: 'Datasheet Audit Pillar (1: Intent, 2: Composition, 3: Collection, 4: Cleaning, 5: Licensing)',
+            limits: [0.8, 5.2],
+          },
+          y: { label: 'Governance Completeness Score (%)', limits: [0, 105] },
+        },
+      ),
+    [results, t],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Dataset Provenance, Datasheet Completeness and Governance Auditing"
-      state={state}
-      hoverReadout={false}
       caption="Documenting dataset provenance, collection mechanisms, labeling methodologies, and license terms (Gebru et al. 2021) is critical for enterprise safety. Unaudited web scrapes introduce severe copyright, ToS, and regulatory liabilities when ingested into production pipelines."
-      readouts={
+      controls={
         <>
-          <Readout label="Overall Audit Score" value={`${results.avgScore.toFixed(0)}%`} />
-          <Readout
-            label="Compliance Decision"
-            value={results.passesAudit ? 'Approved for Production' : 'Blocked by Governance'}
+          <Select
+            label="documentation regime"
+            value={values.datasetMaturity}
+            options={DATASET_MATURITY_OPTIONS}
+            onChange={(v) => set({ datasetMaturity: v })}
           />
-          <Readout label="Licensing Risk" value={results.license} />
-          <Readout label="Personal Data / PII Risk" value={results.piiRisk} />
+          <NumberField
+            label="production compliance threshold score (%)"
+            value={values.complianceHurdle}
+            onChange={(v) => set({ complianceHurdle: v })}
+            min={40}
+            max={90}
+            step={5}
+            integer
+          />
         </>
       }
+      readouts={[
+        { label: 'Overall Audit Score', value: `${results.avgScore.toFixed(0)}%` },
+        {
+          label: 'Compliance Decision',
+          value: results.passesAudit ? 'Approved for Production' : 'Blocked by Governance',
+        },
+        { label: 'Licensing Risk', value: results.license },
+        { label: 'Personal Data / PII Risk', value: results.piiRisk },
+      ]}
     >
-      <Plot x={axisX} y={axisY} title="Datasheet Pillar Compliance vs Hurdle">
-        <Points name="Pillar Audit Score" x={results.pillars} y={results.scores} slot={0} size={8} />
-        <Curve name="Pillar Trajectory" x={results.pillars} y={results.scores} slot={0} width={2} />
-        <Curve
-          name="Enterprise Compliance Hurdle"
-          x={results.pillars}
-          y={results.hurdleLine}
-          slot={2}
-          dashed
-          width={2}
-        />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

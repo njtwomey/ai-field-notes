@@ -5,13 +5,14 @@ summary: 'Weight initialisation draws each layer''s weights with a variance that
 tags: [deep-learning, training, initialisation, gradients, worked-example]
 aliases: [Xavier initialisation, Glorot initialisation, He initialisation, Kaiming initialisation, LeCun initialisation, fan-in, fan-out, variance-preserving initialisation]
 requires: [multilayer-perceptron, backpropagation, variance-and-covariance]
-related: [batch-normalisation]
-references: [glorot2010, he2015, lecun1998, sutskever2013, goodfellow2016]
+related: [vanishing-and-exploding-gradients, batch-normalisation, residual-connections, lottery-ticket-hypothesis]
+references: [glorot2010, he2015, lecun1998, saxe2014, mishkin2016, zhang2019fixup, radford2018, radford2019, sutskever2013, goodfellow2016]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-05
 ---
 
 import { SignalPropagation } from '../_shared/SignalPropagation'
+import { InitTraining } from './InitTraining'
 
 <Definition>
 **Weight initialisation** sets the starting weights of a neural network by independent random draws with mean zero and a
@@ -122,7 +123,9 @@ layers telescopes to $n_{\text{in},L+1}/n_{\text{in},1}$, a ratio of two widths 
 ### Simulation of signal propagation
 
 The figure below builds a 30-layer network of width 128 and passes a batch of 32 standard-normal inputs through it. The
-right panel sends a standard-normal gradient back from the top. The curves plot the root mean square (RMS) of each
+weights come from the engine's initialisers (`normalInit`, `xavierNormal`, `kaimingNormal`) with one key per layer,
+so the three schemes draw scaled copies of the same matrices. The right panel sends a standard-normal gradient back
+from the top. The curves plot the root mean square (RMS) of each
 layer's activations and gradients. The RMS is the square root of the second moment, which is the quantity the
 conditions above preserve.
 
@@ -136,20 +139,62 @@ deviation of 0.01.
 
 For linear units the forward recursion multiplies the RMS by $\sqrt{n}\,\sigma$ per layer. The last column is the RMS
 of $\hvec_{30}$ in the figure above, for the linear activation and the first draw of the weights; the input has RMS
-1.01.
+1.02.
 
 | Initialisation      | $\sigma$ | Factor per layer, linear      | After 30 layers        | Figure, linear |
 | ------------------- | -------- | ----------------------------- | ---------------------- | --------- |
-| fixed $0.01$        | 0.01     | $0.01\sqrt{128} = 0.113$      | $0.113^{30} = 4.1\times10^{-29}$ | $4.7\times10^{-29}$ |
-| Xavier              | 0.0884   | 1                             | 1                      | 1.15      |
-| He                  | 0.125    | $\sqrt 2$                     | $2^{15} = 32\,768$     | $37\,600$ |
+| fixed $0.01$        | 0.01     | $0.01\sqrt{128} = 0.113$      | $0.113^{30} = 4.1\times10^{-29}$ | $4.8\times10^{-29}$ |
+| Xavier              | 0.0884   | 1                             | 1                      | 1.19      |
+| He                  | 0.125    | $\sqrt 2$                     | $2^{15} = 32\,768$     | $38\,900$ |
 
 For ReLU units each factor gains a further $1/\sqrt2$. He's factor becomes 1. Xavier's becomes $1/\sqrt2$, which gives
-$2^{-15} = 3.1 \times 10^{-5}$ after 30 layers, and the figure gives
-$3.1 \times 10^{-5}$. The fixed $\sigma = 0.01$ gives $0.080^{30} = 1.2 \times 10^{-33}$, and the figure gives
-$1.2 \times 10^{-33}$. A gradient of size $10^{-33}$ is
-five orders of magnitude above the smallest normal 32-bit floating-point number, about $10^{-38}$, so it is still
-represented. Every weight update it produces is negligible.
+$2^{-15} = 3.1 \times 10^{-5}$ after 30 layers, and the figure gives $5.4 \times 10^{-5}$. The fixed $\sigma = 0.01$
+gives $0.080^{30} = 1.2 \times 10^{-33}$, and the figure gives $2.2 \times 10^{-33}$. One draw of 30 layers differs from
+the prediction by a factor of up to about 2, because each layer's factor is random at finite width. A gradient of size
+$10^{-33}$ is five orders of magnitude above the smallest normal 32-bit floating-point number, about $10^{-38}$, so it
+is still represented. Every weight update it produces is negligible.
+
+## Training from each initialisation
+
+The variance conditions are about the first step. The second figure shows what they mean for training. It trains the
+same network, 10 hidden layers of width 32 with zero biases, on 200 points of two moons by full-batch
+<NoteLink to="gradient-descent">gradient descent</NoteLink> with momentum $0.9$ and step size $0.05$, from the three
+initialisations. The weights are again scaled copies of one draw, so the curves differ only by the scale.
+
+<InitTraining />
+
+With ReLU units and the defaults:
+
+| Initialisation | Gradient norm per layer at step 0 | Loss at step 50 | Loss at step 150 | Test accuracy |
+| -------------- | --------------------------------- | --------------- | ---------------- | ------------- |
+| fixed $0.01$   | about $10^{-15}$                  | $0.693$         | $0.693$          | $0.50$        |
+| Xavier         | about $7 \times 10^{-3}$           | $1.38$          | $0.032$          | $0.98$        |
+| He             | $0.15$ to $0.75$                  | $0.097$         | $0.008$          | $0.97$        |
+
+The fixed scale never leaves $\ln 2 = 0.693$, the loss of predicting both classes with probability $\tfrac12$: its
+gradients are about $10^{-15}$, and 150 steps of size $0.05$ cannot move any weight measurably. Xavier's gradients are
+about 65 times smaller than He's in geometric mean over the layers, because ReLU halves the second moment at every
+layer in both passes. Its loss first rises to $1.38$ at step 50, when the momentum carries the weights past the first
+good region, and it reaches He's accuracy later. The two working schemes end at similar test accuracy: a scale within a
+small factor of the right one is enough for a 10-layer network, and the factor compounds with depth.
+
+## In practice
+
+- **Framework defaults.** PyTorch initialises `Linear` and convolution weights from
+  $\Unif(-1/\sqrt{n_{\text{in}}}, 1/\sqrt{n_{\text{in}}})$, variance $1/(3n_{\text{in}})$, a third of LeCun's. Networks
+  with normalisation layers are insensitive to the difference; a deep plain ReLU stack with this default shrinks its
+  signal by $\sqrt{1/6}$ per layer.
+- **Transformers.** <Gloss name="gpt" /> draws weights from $\Gauss(0, 0.02^2)$ <Cite id="radford2018" />, and
+  <Gloss name="gpt-2" /> scales the weights of the layers that write into the residual stream by $1/\sqrt{N}$, with $N$
+  the number of residual layers, so that the sum of $N$ branch outputs keeps a fixed scale <Cite id="radford2019" />.
+- **Orthogonal weights.** A random orthogonal matrix preserves the norm of every vector, not only the average. Deep
+  linear networks initialised this way learn only a fixed factor more slowly than shallow ones, whatever their depth
+  <Cite id="saxe2014" />.
+- **Data-dependent scaling.** Layer-sequential unit-variance initialisation passes a batch through the network and
+  rescales each layer in turn until its output has variance 1 <Cite id="mishkin2016" />.
+- **Residual branches at zero.** Fixup scales each residual branch's weights down with depth and sets its last layer to
+  zero, so that every block starts as the identity; with it, <Gloss name="resnet">residual networks</Gloss> of 10,000
+  layers train without normalisation <Cite id="zhang2019fixup" />.
 
 ## Cost
 
@@ -164,15 +209,15 @@ network that does not train, or that trains only after many wasted steps while t
 - **Finite width.** The conditions preserve the expected second moment. At finite width each layer multiplies the second
   moment by a random factor with mean 1, so the log of the scale performs a <NoteLink to="random-walk">random
   walk</NoteLink>. Across 40 draws of the 30-layer ReLU network above, the mean square of the last layer's activations
-  was 0.97 and the median RMS was 0.81.
+  was 1.10 and the median RMS was 0.77.
 - **Activation-specific gains.** Frameworks express the rule as $\sigma = \text{gain}/\sqrt{n}$, with gain 1 for linear
   units, $\sqrt2$ for ReLU and $5/3$ for tanh. Tanh with gain 1 still shrinks slowly with depth, because
   $\abs{\tanh(a)} < \abs{a}$ for every $a \ne 0$.
 - **Sigmoid.** Sigmoid outputs have mean $1/2$ and a derivative of at most $1/4$. No variance makes both passes stable;
   in the figure the sigmoid activations settle near 0.5 while the gradients shrink by about a factor of 4 per layer.
-- **Other schemes.** Orthogonal matrices preserve the norm of every vector exactly in a linear network, not only on
-  average. Architectures with normalisation layers or residual connections depend much less on the initial scale; see
-  <NoteLink to="batch-normalisation">batch normalisation</NoteLink> and
-  <NoteLink to="residual-connections">residual connections</NoteLink>.
+- **Normalisation and residual connections.** Architectures with normalisation layers or residual connections depend
+  much less on the initial scale; see <NoteLink to="batch-normalisation">batch normalisation</NoteLink> and
+  <NoteLink to="residual-connections">residual connections</NoteLink>. The initial weights still matter for which
+  sparse subnetworks train well; see the <NoteLink to="lottery-ticket-hypothesis">lottery ticket hypothesis</NoteLink>.
 - **Initialisation interacts with the optimiser.** A good scale and momentum together were needed to train deep and
-  recurrent networks without pre-training <Cite id="sutskever2013" />.
+  <NoteLink to="recurrent-networks">recurrent networks</NoteLink> without pre-training <Cite id="sutskever2013" />.

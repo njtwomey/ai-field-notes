@@ -3,19 +3,43 @@ title: Solving a support vector machine by hand
 kind: example
 summary: A six-point soft-margin SVM with $C = 1/2$, solved exactly twice. As a quadratic programme, a guess of which $\alpha_i$ are $0$, free or $C$ turns the KKT conditions into linear equations. SMO reaches the same $\alpha$ in four pair updates. Each slack is then $\xi_i = \max(0, 1 - y_i f(\xvec_i))$.
 tags: [classification, max-margin, convex-optimisation, constrained-optimisation, worked-example]
-aliases: [SMO worked example, sequential minimal optimisation, sequential minimal optimization, SMO, SVM slack variables, solving the SVM dual, maximal violating pair]
+aliases:
+  [
+    SMO worked example,
+    sequential minimal optimisation,
+    sequential minimal optimization,
+    SMO,
+    Platt's SMO,
+    SMO algorithm,
+    SVM training by SMO,
+    SVM slack variables,
+    solving the SVM dual,
+    maximal violating pair,
+    working set selection,
+    second-order working set selection,
+  ]
 requires: [support-vector-machine]
-related: [quadratic-programming, karush-kuhn-tucker-conditions, lagrange-multipliers, lagrangian-duality, coordinate-descent]
+related:
+  [
+    quadratic-programming,
+    karush-kuhn-tucker-conditions,
+    lagrange-multipliers,
+    lagrangian-duality,
+    coordinate-descent,
+    kernel-support-vector-machine,
+    support-vector-regression,
+  ]
 code: svm-solvers
 references: [flach2012, cortes1995, platt1998, keerthi2001, fan2005, chang2011, nocedal2006]
 status: draft
-updated: 2026-09-29
+updated: 2026-12-05
 ---
 
 import { ActiveSetGuess } from './ActiveSetGuess'
 import { DataScatter } from './DataScatter'
 import { SlackExplorer } from './SlackExplorer'
 import { SmoStepper } from './SmoStepper'
+import { WorkingSetRules } from './WorkingSetRules'
 
 _I found the hand-worked examples in Peter Flach's_ Machine Learning _instructive <Cite id="flach2012" />, and wrote
 this one in the same spirit._
@@ -280,6 +304,18 @@ them in order and stops at the first that satisfies every KKT condition.
 SMO solves the dual without a QP solver. It changes two multipliers at a time and solves each two-variable problem in
 closed form <Cite id="platt1998" />.
 
+General QP methods suit six points but not sixty thousand. Interior-point and active-set solvers work with the dense
+$N \times N$ matrix $\Qmat$, which needs $O(N^2)$ memory, and factorise systems of up to that size at every
+iteration. SMO needs only the kernel values of the pair it updates and the errors $E_t$, which it keeps up to date with
+one kernel column per step. It stores no matrix, and most multipliers never leave $0$.
+
+### Why two multipliers
+
+Coordinate ascent would change one multiplier at a time. The equality constraint forbids it. With
+$\alpha_2, \dots, \alpha_N$ fixed, $\sum_i\alpha_i y_i = 0$ gives $\alpha_1 = -y_1\sum_{i \ge 2}\alpha_i y_i$, so
+$\alpha_1$ cannot move at all. Two multipliers have one degree of freedom between them, the smallest problem that makes
+progress.
+
 ### Pair updates under the equality constraint
 
 The equality constraint $\sum_i\alpha_i y_i = 0$ forbids changing one multiplier alone. Changing a pair $(i, j)$ keeps
@@ -347,6 +383,18 @@ raise $D$, and this condition is equivalent to the KKT conditions of the dual. P
 first multiplier among KKT violators and the second to maximise $\abs{E_i - E_j}$ <Cite id="platt1998" />. LIBSVM
 chooses $j$ using the curvature $\eta$ as well <Cite id="fan2005" /> <Cite id="chang2011" />.
 
+The maximal violating pair is the steepest ascent direction among the feasible moves of two multipliers. Every such move
+raises $D$ at the initial rate $E_j - E_i$ per unit of $s$, by the expansion of $D(s)$ below. The largest rate comes
+from the smallest error in $I_{\text{up}}$ and the largest in $I_{\text{low}}$. The same quantity measures how far
+$\alphavec$ is from optimal: the **KKT violation**
+
+$$
+\max_{t \in I_{\text{low}}} E_t - \min_{t \in I_{\text{up}}} E_t
+$$
+
+is zero at the optimum and positive everywhere else <Cite id="keerthi2001" />. SMO stops when it falls below a
+tolerance, $10^{-3}$ by default in LIBSVM.
+
 ### The bias
 
 The differences $E_j - E_i$ do not depend on $b$, so the sequence of multipliers does not either. SMO still updates $b$
@@ -401,7 +449,9 @@ $\wvec = (\frac34, \frac14)$ and $b = -\frac94$.
 $I_{\text{up}} = \set{2, 3, 5, 6}$ is $0$ and the largest over $I_{\text{low}} = \set{1, 3, 4, 6}$ is $0$. The gap is
 exactly zero, so the KKT conditions hold.
 
-The dual objective rises at every step, $\frac34 < \frac78 < \frac{35}{32} < \frac{19}{16}$. Point $\xvec_1$ enters the
+The dual objective rises at every step, $\frac34 < \frac78 < \frac{35}{32} < \frac{19}{16}$. The column $E_j - E_i$ is
+the KKT violation before each step: $2$, $1$, $1$, $\frac12$, and $0$ at the stop. It stays at $1$ for two steps while
+$D$ climbs, so the violation does not fall monotonically even when the objective improves. Point $\xvec_1$ enters the
 solution at step 1 with $\alpha_1 = C$ and leaves it at step 4. SMO's early steps are greedy, and later steps undo them.
 
 <SmoStepper />
@@ -412,6 +462,43 @@ SMO ends at $\alphavec = (0, \frac12, \frac14, \frac12, 0, \frac14)$, $\wvec = (
 the quadratic-programming solution exactly. The slacks follow from the final errors as $\xi_t = \max(0, -y_t E_t)$:
 $\xi_2 = \max(0, \frac12) = \frac12$, $\xi_4 = \max(0, \frac54) = \frac54$, and the other four are $0$. On larger
 problems SMO stops at a tolerance on the gap, and the two methods agree to that tolerance.
+
+## Working-set selection on larger problems
+
+### The second-order rule
+
+The first-order rule looks only at the slope $E_j - E_i$ and ignores the curvature $\eta$ of the line. Along the
+pair's line, $D(s) = D(0) + s(E_j - E_i) - \frac{\eta}{2}s^2$, so an unclipped step gains
+
+$$
+D(s^\star) - D(0) = \frac{(E_j - E_i)^2}{2\eta_{ij}}, \qquad \eta_{ij} = K_{ii} + K_{jj} - 2K_{ij} .
+$$
+
+A pair with a steep slope and a sharply curved line gains less than a pair with a gentler slope and a flat line.
+Searching all pairs for the largest gain costs $O(N^2)$ per step. The second-order rule of Fan, Chen and Lin keeps the
+cost at $O(N)$: it chooses $i$ as before, the smallest error in $I_{\text{up}}$, and then the $j \in I_{\text{low}}$
+with $E_j > E_i$ that maximises $(E_j - E_i)^2/\eta_{ij}$ <Cite id="fan2005" />. It needs the kernel column of $i$,
+which SMO computes anyway to update the errors. When $\eta_{ij} \le 0$, for identical inputs or an indefinite kernel,
+the line is not curved downward; LIBSVM replaces $\eta_{ij}$ by a small positive constant, so the step runs to an end of
+$[L, H]$.
+
+### Watching the KKT violation
+
+<WorkingSetRules />
+
+On 200 points of two noisy moons, with a <Gloss name="rbf-kernel">Gaussian kernel</Gloss> of length-scale $0.5$ and
+$C = 10$, the maximal violating pair reaches the tolerance $10^{-3}$ after 406 pair updates and the second-order rule
+after 154. Both end at the same 33 support vectors and agree on the dual objective to within $10^{-5}$. The KKT
+violation jumps up and down along the way: a step that fixes one pair can expose a larger violation elsewhere. The dual
+objective rises at every step, which is what guarantees convergence. With a larger $C$ and a shorter length-scale more
+multipliers move between bounds, and both rules need more steps; the second-order rule's advantage grows.
+
+### Caching and shrinking
+
+Production solvers add two devices to SMO <Cite id="chang2011" />. A cache keeps recently used kernel columns, since the
+same few multipliers tend to be chosen again and again. Shrinking sets aside multipliers that have sat at $0$ or $C$ for
+many steps and look likely to stay there, so selection and error updates run over fewer points; a final check on the
+full set catches any that should have moved.
 
 ## Simulation
 
@@ -452,6 +539,8 @@ points. At $C = \frac12$ and the original points it reproduces every number abov
   coordinates, and $f(\xvec) = \sum_i\alpha_i y_i k(\xvec_i, \xvec) + b$ (see the <NoteLink
   to="kernel-support-vector-machine">kernel SVM</NoteLink>).
 - **Another pair-selection rule.** A different rule visits different pairs and takes a different number of steps. The
+  first step has a tie, every class $+1$ point at $E = -1$ against every class $-1$ point at $E = 1$; breaking it as
+  $(6, 3)$ instead of $(4, 1)$ leads to the pairs $(6, 3)$, $(4, 2)$, $(6, 3)$ and the optimum in three steps. The
   optimum does not change. The primal objective is strictly convex in $\wvec$, so every rule reaches the same $\wvec$.
   Here the points with $0 < \alpha_i < C$, $\xvec_3$ and $\xvec_6$, are linearly independent, so $\alphavec$ is unique
   too.

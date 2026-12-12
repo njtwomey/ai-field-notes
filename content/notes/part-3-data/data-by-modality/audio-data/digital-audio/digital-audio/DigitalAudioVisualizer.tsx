@@ -1,37 +1,31 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+
+type VisualizerMode = 'nyquist_aliasing' | 'quantization_sqnr' | 'resampling_comparison'
+
+const VISUALIZER_MODE_OPTIONS: { value: VisualizerMode; label: string }[] = [
+  {
+    value: 'nyquist_aliasing',
+    label: 'Nyquist-Shannon Sampling: Input Frequency vs Apparent Aliased Frequency (Shannon 1949)',
+  },
+  {
+    value: 'quantization_sqnr',
+    label: 'Quantization: Bit Depth B vs Signal-to-Quantization-Noise Ratio (Oppenheim 2010)',
+  },
+  { value: 'resampling_comparison', label: 'Downsampling: Anti-Aliasing Filter Cutoff vs High-Frequency Rejection' },
+]
 
 export function DigitalAudioVisualizer() {
-  const state = useFigureState({
-    visualizerMode: choice<'nyquist_aliasing' | 'quantization_sqnr' | 'resampling_comparison'>(
-      [
-        {
-          value: 'nyquist_aliasing',
-          label: 'Nyquist-Shannon Sampling: Input Frequency vs Apparent Aliased Frequency (Shannon 1949)',
-        },
-        {
-          value: 'quantization_sqnr',
-          label: 'Quantization: Bit Depth B vs Signal-to-Quantization-Noise Ratio (Oppenheim 2010)',
-        },
-        {
-          value: 'resampling_comparison',
-          label: 'Downsampling: Anti-Aliasing Filter Cutoff vs High-Frequency Rejection',
-        },
-      ],
-      'nyquist_aliasing',
-      { label: 'digital audio property' },
-    ),
-    sampleRateKhz: slider(8, 48, 16, {
-      step: 4,
-      label: 'sampling rate f_s (kHz)',
-    }),
-    bitDepth: slider(4, 16, 16, {
-      step: 2,
-      label: 'quantization bit depth B (bits)',
-    }),
+  const tokens = useTokens()
+  const { values, set } = useParams({
+    visualizerMode: 'nyquist_aliasing' as VisualizerMode,
+    sampleRateKhz: 16,
+    bitDepth: 16,
   })
 
-  const { visualizerMode, sampleRateKhz, bitDepth } = state
+  const { visualizerMode, sampleRateKhz, bitDepth } = values
 
   const results = useMemo(() => {
     if (visualizerMode === 'nyquist_aliasing') {
@@ -126,71 +120,123 @@ export function DigitalAudioVisualizer() {
     }
   }, [visualizerMode, sampleRateKhz, bitDepth])
 
-  const axisX = useAxis({
-    label: results.axisXLabel,
-    range: results.xRange,
-  })
-
-  const axisY = useAxis({
-    label: results.axisYLabel,
-    range: results.yRange,
-  })
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name:
+                visualizerMode === 'nyquist_aliasing'
+                  ? 'Nyquist Ceiling Reference (f_s / 2)'
+                  : visualizerMode === 'quantization_sqnr'
+                    ? '16-Bit CD Audio Benchmark (98 dB)'
+                    : 'Naive Decimation (No Anti-Aliasing)',
+              x: results.x,
+              y: results.baseline,
+              colour: tokens.tab2,
+              width: 1.8,
+              dash: 'dashed',
+            },
+            {
+              name:
+                visualizerMode === 'nyquist_aliasing'
+                  ? 'Digitized Apparent Frequency Trajectory'
+                  : visualizerMode === 'quantization_sqnr'
+                    ? 'Quantization SQNR Scaling (6.02 B + 1.76 dB)'
+                    : 'Polyphase Anti-Aliasing Filter Response',
+              x: results.x,
+              y: results.y,
+              colour: tokens.tab0,
+              width: 2.5,
+            },
+          ]),
+          points([{ name: 'Spectral Points', x: results.x, y: results.y, colour: tokens.tab0, size: 7 }]),
+        ],
+        {
+          figure: fig,
+          title: 'Digital Audio Representation Profile',
+          x: {
+            label: results.axisXLabel,
+            limits: results.xRange,
+          },
+          y: {
+            label: results.axisYLabel,
+            limits: results.yRange,
+          },
+        },
+      ),
+    [results, visualizerMode, tokens],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Digital Audio: Nyquist Aliasing, Quantization SQNR, and Resampling Dynamics"
-      state={state}
-      hoverReadout={false}
       caption="Fundamentals of digital audio discretization: Frequency folding past the Nyquist ceiling, dynamic range scaling with quantization bit depth, and anti-aliasing filter rejection during rate conversion."
-      readouts={
+      controls={
         <>
-          <Readout label="Audio Format" value={results.stat1} />
-          <Readout label="Resolution Metric" value={results.stat2} />
-          <Readout
-            label={
-              visualizerMode === 'nyquist_aliasing'
+          <Select
+            label="digital audio property"
+            value={values.visualizerMode}
+            onChange={(v) => set({ visualizerMode: v })}
+            options={VISUALIZER_MODE_OPTIONS}
+          />
+          <NumberField
+            label="sampling rate f_s (kHz)"
+            value={values.sampleRateKhz}
+            onChange={(v) => set({ sampleRateKhz: v })}
+            min={8}
+            max={48}
+            step={4}
+          />
+          <NumberField
+            label="quantization bit depth B (bits)"
+            value={values.bitDepth}
+            onChange={(v) => set({ bitDepth: v })}
+            min={4}
+            max={16}
+            step={2}
+          />
+        </>
+      }
+      readouts={[
+        { label: 'Audio Format', value: results.stat1 },
+        { label: 'Resolution Metric', value: results.stat2 },
+        {
+          label: (
+            <>
+              <span
+                aria-hidden
+                className="mr-1.5 inline-block size-2 rounded-full"
+                style={{ background: visualizerMode === 'nyquist_aliasing' ? tokens.tab0 : tokens.tab3 }}
+              />
+              {visualizerMode === 'nyquist_aliasing'
                 ? 'Aliasing Status'
                 : visualizerMode === 'quantization_sqnr'
                   ? 'Dynamic Range'
-                  : 'Filter Quality'
-            }
-            value={results.stat3}
-            color={visualizerMode === 'nyquist_aliasing' ? 'var(--blue-600)' : 'var(--amber-600)'}
-          />
-          <Readout label="DSP Guidance" value={results.warning} color="var(--red-600)" />
-        </>
-      }
+                  : 'Filter Quality'}
+            </>
+          ),
+          value: results.stat3,
+        },
+        {
+          label: (
+            <>
+              <span
+                aria-hidden
+                className="mr-1.5 inline-block size-2 rounded-full"
+                style={{ background: tokens.tab7 }}
+              />
+              {'DSP Guidance'}
+            </>
+          ),
+          value: results.warning,
+        },
+      ]}
     >
-      <Plot x={axisX} y={axisY} title="Digital Audio Representation Profile">
-        <Curve
-          name={
-            visualizerMode === 'nyquist_aliasing'
-              ? 'Nyquist Ceiling Reference (f_s / 2)'
-              : visualizerMode === 'quantization_sqnr'
-                ? '16-Bit CD Audio Benchmark (98 dB)'
-                : 'Naive Decimation (No Anti-Aliasing)'
-          }
-          x={results.x}
-          y={results.baseline}
-          slot={2}
-          dashed
-          width={1.8}
-        />
-        <Curve
-          name={
-            visualizerMode === 'nyquist_aliasing'
-              ? 'Digitized Apparent Frequency Trajectory'
-              : visualizerMode === 'quantization_sqnr'
-                ? 'Quantization SQNR Scaling (6.02 B + 1.76 dB)'
-                : 'Polyphase Anti-Aliasing Filter Response'
-          }
-          x={results.x}
-          y={results.y}
-          slot={0}
-          width={2.5}
-        />
-        <Points name="Spectral Points" x={results.x} y={results.y} slot={0} size={7} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

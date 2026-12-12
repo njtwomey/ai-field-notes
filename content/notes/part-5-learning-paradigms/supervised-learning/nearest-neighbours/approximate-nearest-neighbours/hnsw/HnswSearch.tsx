@@ -1,23 +1,23 @@
-import { useMemo } from 'react'
+import { useCallback, useEffect, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  Curve,
-  Figure,
-  Handle,
-  int,
+  chain,
+  DraggablePoints,
+  FigureFrame,
+  inBox,
+  NumberField,
+  onGrid,
   Player,
-  Plot,
-  Points,
-  Readout,
-  type Segment,
-  Segments,
-  slider,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
-import { useDerivedState } from '@/lib/use-derived-state'
+  ResponsiveChart,
+  useParams,
+  usePlayback,
+  useTokens,
+} from 'omai-render/react'
 import { nearest, type P } from '../_shared/geometry'
 import { build, search } from './hnsw'
-import { stream, uniform } from 'aifn-compute/foundation/random'
+import { Generator } from 'omai-engine/random'
+import { item } from 'omai-engine/tensor'
 
 const N = 180
 const M = 4
@@ -26,97 +26,115 @@ const RANGE: [number, number] = [-4.2, 4.2]
 
 /** HNSW on 180 random points in the plane: the layers, and a query's greedy descent through them. */
 export function HnswSearch() {
-  const state = useFigureState({
-    ef: int(4, { min: 1, max: 24, step: 1, suggestions: [1, 4, 8, 24], label: 'beam width on layer 0, ef' }),
-    qx: slider(RANGE[0], RANGE[1], 2.3, { step: 0.05, onChart: true }),
-    qy: slider(RANGE[0], RANGE[1], -1.9, { step: 0.05, onChart: true }),
-  })
-  const query: P = useMemo(() => [state.qx, state.qy], [state.qx, state.qy])
+  const t = useTokens()
+  const { values, set } = useParams({ ef: 4, qx: 2.3, qy: -1.9 })
+  const query: P = useMemo(() => [values.qx, values.qy], [values.qx, values.qy])
 
   const graph = useMemo(() => {
-    const g = stream(5)
-    const points = Array.from({ length: N }, (): P => [8 * uniform(g) - 4, 8 * uniform(g) - 4])
-    return build(points, M, EF_CONSTRUCTION, 17)
+    const g = new Generator(5)
+    const pts = Array.from({ length: N }, (): P => [8 * item(g.uniform([])) - 4, 8 * item(g.uniform([])) - 4])
+    return build(pts, M, EF_CONSTRUCTION, 17)
   }, [])
-  const run = useMemo(() => search(graph, query, state.ef), [graph, query, state.ef])
+  const run = useMemo(() => search(graph, query, values.ef), [graph, query, values.ef])
   const last = run.steps.length - 1
-  // The step shown resets to the end of the search whenever the query or ef changes.
-  const initial = useMemo(() => ({ at: run.steps.length - 1 }), [run])
-  const [cursor, setCursor] = useDerivedState(initial)
-  const shown = cursor.at
-  const step = run.steps[Math.min(shown, last)]
+  // The step shown jumps to the end of the search whenever the query or ef changes: a new query shows its whole search.
+  const pb = usePlayback(last + 1, { fps: 60 })
+  const { pause, seek } = pb
+  useEffect(() => {
+    pause()
+    seek(last)
+  }, [run, last, pause, seek])
+  const shown = Math.min(pb.frame, last)
+  const step = run.steps[shown]
   const layer = step.layer
   const truth = nearest(graph.points, query)
   const foundTop = run.result[0]
-
-  const edges = useMemo(
-    (): Segment[] =>
-      graph.links[layer].flatMap((ns, i) =>
-        ns
-          .filter((j) => j > i || !graph.links[layer][j].includes(i))
-          .map((j) => ({ from: graph.points[i], to: graph.points[j] })),
-      ),
-    [graph, layer],
-  )
-  const onLayer = graph.points.flatMap((p, i) => (graph.level[i] >= layer ? [p] : []))
-  const offLayer = graph.points.flatMap((p, i) => (graph.level[i] < layer ? [p] : []))
-  const path = run.steps.slice(0, Math.min(shown, last) + 1).map((s) => graph.points[s.node])
-  const evaluated = step.evaluated.map((i) => graph.points[i])
-
-  const series = [
-    {
-      name: 'not on this layer',
-      x: offLayer.map((p) => p[0]),
-      y: offLayer.map((p) => p[1]),
-      muted: true,
-    },
-    { name: `on layer ${layer}`, x: onLayer.map((p) => p[0]), y: onLayer.map((p) => p[1]), slot: 0 },
-    {
-      name: 'distance computed',
-      x: evaluated.map((p) => p[0]),
-      y: evaluated.map((p) => p[1]),
-      slot: 1,
-    },
-    { name: 'true nearest', x: [graph.points[truth][0]], y: [graph.points[truth][1]], slot: 2 },
-    { name: 'expanded nodes', x: path.map((p) => p[0]), y: path.map((p) => p[1]), emphasis: true },
-  ] as const
   const layerCounts = graph.links.map((_, l) => graph.level.filter((v) => v >= l).length)
 
-  const xAxis = useAxis({ label: 'x₁', range: RANGE })
-  const yAxis = useAxis({ label: 'x₂', range: RANGE, equal: xAxis })
+  const buildPlot = useCallback(
+    (fig: Figure) => {
+      // Each undirected edge of the layer once, as one curve broken by NaN.
+      const ex: number[] = []
+      const ey: number[] = []
+      graph.links[layer].forEach((ns, i) =>
+        ns
+          .filter((j) => j > i || !graph.links[layer][j].includes(i))
+          .forEach((j) => {
+            ex.push(graph.points[i][0], graph.points[j][0], NaN)
+            ey.push(graph.points[i][1], graph.points[j][1], NaN)
+          }),
+      )
+      const onLayer = graph.points.flatMap((p, i) => (graph.level[i] >= layer ? [p] : []))
+      const offLayer = graph.points.flatMap((p, i) => (graph.level[i] < layer ? [p] : []))
+      const path = run.steps.slice(0, shown + 1).map((s) => graph.points[s.node])
+      const evaluated = step.evaluated.map((i) => graph.points[i])
+      const xy = (ps: P[]) => ({ x: ps.map((p) => p[0]), y: ps.map((p) => p[1]) })
+      return cartesian(
+        [
+          lines([{ name: `edges of layer ${layer}`, x: ex, y: ey, colour: t.muted, width: 1, opacity: 0.6 }]),
+          points([
+            { name: 'not on this layer', ...xy(offLayer), colour: t.muted, size: 5 },
+            { name: `on layer ${layer}`, ...xy(onLayer), colour: t.tab0 },
+            { name: 'distance computed', ...xy(evaluated), colour: t.tab1 },
+            { name: 'true nearest', ...xy([graph.points[truth]]), colour: t.tab2, size: 10 },
+          ]),
+          lines([{ name: 'expanded nodes', ...xy(path), colour: t.fg, width: 2, markers: true }]),
+        ],
+        { figure: fig, aspect: 'equal', x: { label: 'x₁', limits: RANGE }, y: { label: 'x₂', limits: RANGE } },
+      )
+    },
+    [graph, layer, run, shown, step, truth, t],
+  )
+
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="HNSW: greedy descent through the layers"
-      state={state}
       caption={`${N} points inserted with M = ${M} links per node (${2 * M} on layer 0) and efConstruction = ${EF_CONSTRUCTION}. Layer sizes from the top: ${[...layerCounts].reverse().join(', ')}. The search starts at the entry point on the top layer, moves greedily to whichever neighbour is closest to the query, drops a layer when no neighbour is closer, and finishes with a beam of width ef on layer 0. Drag the query; step through the search with the player. Grey lines are the edges of the layer being searched.`}
+      playback={pb}
       controls={
-        <Player
-          value={Math.min(shown, last)}
-          onChange={(at) => setCursor({ at })}
-          count={last + 1}
-          label="step"
-          format={(v) => String(v + 1)}
-          startReason="a new query shows its whole search; step back through it"
-        />
-      }
-      readouts={
         <>
-          <Readout label="step" value={`${Math.min(shown, last) + 1} of ${last + 1}`} />
-          <Readout label="layer" value={String(layer)} />
-          <Readout label="distance computations" value={`${step.evaluated.length} of ${N}`} />
-          <Readout label="full search finds the true nearest" value={foundTop === truth ? 'yes' : 'no'} />
+          <NumberField
+            label="beam width on layer 0, ef"
+            value={values.ef}
+            onChange={(v) => set({ ef: v })}
+            min={1}
+            max={24}
+            step={1}
+            integer
+            ladder={[1, 4, 8, 24]}
+          />
+          <div className="w-full" aria-label="step">
+            <Player controller={pb} stamp={(v) => String(v + 1)} />
+          </div>
         </>
       }
+      readouts={[
+        { label: 'step', value: `${shown + 1} of ${last + 1}` },
+        { label: 'layer', value: String(layer) },
+        { label: 'distance computations', value: `${step.evaluated.length} of ${N}` },
+        { label: 'full search finds the true nearest', value: foundTop === truth ? 'yes' : 'no' },
+      ]}
     >
-      <Plot x={xAxis} y={yAxis}>
-        <Points {...series[0]} />
-        <Points {...series[1]} />
-        <Points {...series[2]} />
-        <Points {...series[3]} />
-        <Curve {...series[4]} />
-        <Segments segments={edges} />
-        <Handle {...state.handle(['qx', 'qy'], { label: 'query' })} />
-      </Plot>
-    </Figure>
+      <div className="mx-auto w-full max-w-lg">
+        <ResponsiveChart
+          square
+          build={buildPlot}
+          overlay={
+            <DraggablePoints
+              points={[query]}
+              constrain={chain(onGrid(0.05), inBox(RANGE, RANGE))}
+              colour={t.fg}
+              labels={['query']}
+              onChange={(moved) => {
+                const q = moved[0]
+                if (q) set({ qx: Number(q[0].toFixed(2)), qy: Number(q[1].toFixed(2)) })
+              }}
+            />
+          }
+        />
+      </div>
+    </FigureFrame>
   )
 }

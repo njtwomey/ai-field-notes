@@ -1,27 +1,21 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+
+type OperationalChallenge = 'calibration' | 'rare_scenarios'
+
+const OPERATIONAL_CHALLENGE_OPTIONS: { value: OperationalChallenge; label: string }[] = [
+  { value: 'calibration', label: 'Extrinsic Sensor Calibration (LiDAR-Camera spatial alignment: Caesar et al. 2020)' },
+  {
+    value: 'rare_scenarios',
+    label: 'Long-Tail Critical Scenarios (Waymo Open Dataset active mining: Sun et al. 2020)',
+  },
+]
 
 export function DrivingRoboticsVisualizer() {
-  const state = useFigureState({
-    operationalChallenge: choice<'calibration' | 'rare_scenarios'>(
-      [
-        {
-          value: 'calibration',
-          label: 'Extrinsic Sensor Calibration (LiDAR-Camera spatial alignment: Caesar et al. 2020)',
-        },
-        {
-          value: 'rare_scenarios',
-          label: 'Long-Tail Critical Scenarios (Waymo Open Dataset active mining: Sun et al. 2020)',
-        },
-      ],
-      'calibration',
-      { label: 'robotics data challenge' },
-    ),
-    parameter: slider(0.0, 3.0, 0.8, {
-      step: 0.1,
-      label: 'extrinsic rotation error (degrees) / corner-case mining threshold',
-    }),
-  })
+  const tokens = useTokens()
+  const { values, set } = useParams({ operationalChallenge: 'calibration' as OperationalChallenge, parameter: 0.8 })
 
   const results = useMemo(() => {
     // Generate projection error or long-tail coverage curve across parameter in [0.0, 3.0]
@@ -31,7 +25,7 @@ export function DrivingRoboticsVisualizer() {
     for (let x = 0.0; x <= 3.0; x += 0.1) {
       xGrid.push(x)
       let val = 0
-      if (state.operationalChallenge === 'calibration') {
+      if (values.operationalChallenge === 'calibration') {
         // Pixel displacement at 50m distance: Delta pixels = f * tan(theta)
         // With focal length ~1200 px, 1 deg ≈ 21 pixels
         val = 1200.0 * Math.tan((x * Math.PI) / 180.0)
@@ -42,12 +36,12 @@ export function DrivingRoboticsVisualizer() {
       yGrid.push(val)
     }
 
-    const currentX = state.parameter
+    const currentX = values.parameter
     let metricReadout = ''
     let impactStatus = ''
     let technicalRemedy = ''
 
-    if (state.operationalChallenge === 'calibration') {
+    if (values.operationalChallenge === 'calibration') {
       const pxOffset = 1200.0 * Math.tan((currentX * Math.PI) / 180.0)
       metricReadout = `${pxOffset.toFixed(1)} pixels at 50m`
       impactStatus =
@@ -65,68 +59,94 @@ export function DrivingRoboticsVisualizer() {
       yGrid,
       currentX,
       currentY:
-        state.operationalChallenge === 'calibration'
+        values.operationalChallenge === 'calibration'
           ? 1200.0 * Math.tan((currentX * Math.PI) / 180.0)
           : 45.0 * Math.exp(-1.1 * currentX) + 2.0,
       metricReadout,
       impactStatus,
       technicalRemedy,
     }
-  }, [state.operationalChallenge, state.parameter])
+  }, [values.operationalChallenge, values.parameter])
 
-  const axisX = useAxis({
-    label:
-      state.operationalChallenge === 'calibration'
-        ? 'extrinsic angular rotation error (degrees)'
-        : 'active corner-case mining intensity',
-    range: [0, 3],
-  })
-  const axisY = useAxis({
-    label:
-      state.operationalChallenge === 'calibration'
-        ? '2D-3D projection displacement (pixels)'
-        : 'critical scenario failure rate (%)',
-    range: [0, state.operationalChallenge === 'calibration' ? 70 : 50],
-  })
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name: 'system response curve',
+              x: results.xGrid,
+              y: results.yGrid,
+              colour: values.operationalChallenge === 'calibration' ? tokens.tab1 : tokens.tab0,
+              width: 2.5,
+            },
+          ]),
+          points([
+            {
+              name: 'current operating point',
+              x: [results.currentX],
+              y: [results.currentY],
+              colour: values.operationalChallenge === 'calibration' ? tokens.tab1 : tokens.tab0,
+              size: 6,
+            },
+          ]),
+        ],
+        {
+          figure: fig,
+          title:
+            values.operationalChallenge === 'calibration'
+              ? 'Projection offset vs calibration angular drift'
+              : 'Failure rate vs corner-case mining intensity',
+          x: {
+            label:
+              values.operationalChallenge === 'calibration'
+                ? 'extrinsic angular rotation error (degrees)'
+                : 'active corner-case mining intensity',
+            limits: [0, 3],
+          },
+          y: {
+            label:
+              values.operationalChallenge === 'calibration'
+                ? '2D-3D projection displacement (pixels)'
+                : 'critical scenario failure rate (%)',
+            limits: [0, values.operationalChallenge === 'calibration' ? 70 : 50],
+          },
+        },
+      ),
+    [results, values, tokens],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Driving and robotics data: sensor calibration drift and long-tail safety scenarios"
-      state={state}
-      hoverReadout={false}
       caption="Evaluating multimodal sensor dynamics in autonomous driving and robotics (Caesar et al. 2020 nuScenes, Sun et al. 2020 Waymo). Sub-degree extrinsic calibration drift between LiDAR and RGB camera sensors produces substantial 2D-3D bounding box projection displacements at 50m distance, degrading sensor fusion. Real-world robotics safety is dominated by the long-tail of rare corner cases (e.g. erratic obstacles, dusk glares), requiring active fleet-mining and closed-loop synthetic generation."
-      readouts={
+      controls={
         <>
-          <Readout label="performance metric" value={results.metricReadout} />
-          <Readout label="system safety posture" value={results.impactStatus} />
-          <Readout label="data engineering remedy" value={results.technicalRemedy} />
+          <Select
+            label="robotics data challenge"
+            value={values.operationalChallenge}
+            onChange={(v) => set({ operationalChallenge: v })}
+            options={OPERATIONAL_CHALLENGE_OPTIONS}
+          />
+          <NumberField
+            label="extrinsic rotation error (degrees) / corner-case mining threshold"
+            value={values.parameter}
+            onChange={(v) => set({ parameter: v })}
+            min={0}
+            max={3}
+            step={0.1}
+          />
         </>
       }
+      readouts={[
+        { label: 'performance metric', value: results.metricReadout },
+        { label: 'system safety posture', value: results.impactStatus },
+        { label: 'data engineering remedy', value: results.technicalRemedy },
+      ]}
     >
-      <Plot
-        x={axisX}
-        y={axisY}
-        title={
-          state.operationalChallenge === 'calibration'
-            ? 'Projection offset vs calibration angular drift'
-            : 'Failure rate vs corner-case mining intensity'
-        }
-      >
-        <Curve
-          name="system response curve"
-          x={results.xGrid}
-          y={results.yGrid}
-          slot={state.operationalChallenge === 'calibration' ? 1 : 0}
-          width={2.5}
-        />
-        <Points
-          name="current operating point"
-          x={[results.currentX]}
-          y={[results.currentY]}
-          slot={state.operationalChallenge === 'calibration' ? 1 : 0}
-          size={6}
-        />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

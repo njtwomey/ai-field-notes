@@ -6,11 +6,13 @@ tags: [anomaly-detection, robust-statistics, worked-example]
 aliases: [z-score outlier test, three-sigma rule, modified z-score, median absolute deviation, MAD, Hampel identifier, Hampel filter, robust z-score, Tukey fences]
 requires: [gaussian-distribution]
 partOf: [anomaly-detection]
-related: [grubbs-test, mahalanobis-distance-outliers, median-filter]
+related: [grubbs-test, mahalanobis-distance-outliers, histogram-based-and-copula-outlier-scores, robust-covariance-estimation, median-filter]
 references: [hampel1974, iglewicz1993, rousseeuw1993, leys2013, pearson2002, tukey1977]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-11
 ---
+
+import { MaskingStrip } from './MaskingStrip'
 
 <Definition>
 For observations $x_1, \dots, x_n$ with sample mean $\bar{x}$ and sample <NoteLink to="variance-and-covariance">standard
@@ -112,11 +114,20 @@ The MAD is the mean of the sixth and seventh values, $0.15$, and the robust scal
 robust z-scores of $14.0$ and $15.0$ are $17.8$ and $22.3$. Every other robust z-score lies between $-1.57$ and $1.12$.
 Both outliers are flagged by a wide margin, and no normal value is flagged.
 
+<MaskingStrip />
+
+The figure draws the same twelve values. Dragging an outlier further out moves the mean toward it and widens the
+classical interval almost as fast as the outlier moves, because $s$ grows in proportion to the outlier's deviation.
+With the other outlier held at $14.0$, the z-score of the moving one creeps from $2.40$ at $15$ to $3.04$ at $23.5$,
+below the ceiling $3.18$. Moved out together, one unit apart, the two outliers mask each other more: the z-score of the
+farther one falls to $2.24$ at $23.5$. The median and the MAD do not change while the outliers stay above the median,
+so the robust interval stays fixed on the ten clean values.
+
 ## Hampel identifier and Hampel filter
 
-The Hampel identifier flags $x_i$ when $\abs{x_i - m} > t \cdot 1.4826\,\text{MAD}$, which is the rule
-$\abs{r_i} > t$ with $t = 3$ by default. Applied to a time series in a sliding window of $2w + 1$ points centred on
-each observation, with $m$ and the MAD computed within the window, it becomes the Hampel filter
+The Hampel identifier flags $x_i$ when $\abs{x_i - m} > t \cdot 1.4826\,\text{MAD}$, which is the rule $\abs{r_i} > t$
+with $t = 3$ by default. Applied to a <NoteLink to="time-series">time series</NoteLink> in a sliding window of $2w + 1$
+points centred on each observation, with $m$ and the MAD computed within the window, it becomes the Hampel filter
 <Cite id="pearson2002" />. A flagged value is replaced by the window median. The Hampel filter is a
 <NoteLink to="median-filter" /> that changes only the values it judges to be outliers, so it leaves clean stretches of
 the signal untouched.
@@ -138,7 +149,8 @@ three-sigma rule.
   the normal observations are Gaussian. For heavier-tailed data the same threshold flags more normal values.
 - **One variable at a time.** Each variable is screened separately. An observation can be unremarkable on every
   variable and still anomalous jointly; the <NoteLink to="mahalanobis-distance-outliers">Mahalanobis
-  distance</NoteLink> handles that case.
+  distance</NoteLink> handles that case. Summing per-feature scores, as
+  <NoteLink to="histogram-based-and-copula-outlier-scores">HBOS and ECOD</NoteLink> do, does not.
 
 ## Pitfalls
 

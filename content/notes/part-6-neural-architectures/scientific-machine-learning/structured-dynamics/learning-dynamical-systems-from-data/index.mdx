@@ -1,24 +1,127 @@
 ---
 title: 'Learning dynamical systems from data'
 kind: overview
-summary: 'Ways to fit $\dot x=f(x)$ from trajectories with structure built in: energy-conserving Hamiltonian and Lagrangian networks, neural SDEs and CDEs for noise and irregular sampling, universal differential equations, sparse and symbolic regression, and Koopman operators.'
+summary: 'Fitting $\dot{\xvec} = \fvec(\xvec)$ to observed trajectories with structure built in: energy-conserving Hamiltonian and Lagrangian networks, neural SDEs and CDEs for noise and irregular sampling, universal differential equations, sparse and symbolic regression, and Koopman operators.'
 tags: [scientific-machine-learning, differential-equations, overview]
 aliases: []
-requires: [ordinary-differential-equations]
-related: [neural-ordinary-differential-equations, scientific-machine-learning]
-references: []
-status: stub
-updated: 2026-10-17
+requires: [ordinary-differential-equations, neural-ordinary-differential-equations]
+related:
+  [
+    scientific-machine-learning,
+    operator-learning,
+    physics-informed-neural-networks,
+    subspace-identification,
+    deep-state-space-models,
+  ]
+references: [bruntonkutz2022, kidger2022, willard2022integrating, gruver2022hnn, brunton2016koopman]
+status: draft
+updated: 2026-12-05
 ---
 
 <Definition>
-To be written.
+**Learning a dynamical system from data** means finding a vector field $\fvec : \reals^n \to \reals^n$ whose solutions
+of $\dot{\xvec} = \fvec(\xvec)$ reproduce observed trajectories, given samples $\xvec(t_0), \dots, \xvec(t_N)$ of a
+state $\xvec(t) \in \reals^n$. The methods of this topic restrict $\fvec$ to a structured family: the flow of a learned
+energy, a known model with a learned correction, a short formula, or a linear map on lifted coordinates. The family
+decides what the model conserves, whether it can be read as an equation, and how far it extrapolates
+<Cite id="bruntonkutz2022" />.
 </Definition>
 
 ## What it is for
 
+Science and engineering observe systems that change in time: a pendulum, populations of predators and prey, a chemical
+reactor, a robot arm, a patient's vital signs. A model of the vector field predicts the state from any starting point,
+answers what-if questions under new conditions and, when it is readable, names the mechanism. Classical system
+identification fits linear models of this kind from input and output records, by
+<NoteLink to="autoregressive-exogenous-models-and-prediction-error-methods">prediction-error methods</NoteLink> or
+<NoteLink to="subspace-identification" />. Nonlinear systems need a richer family of models.
+
+A <NoteLink to="neural-ordinary-differential-equations">neural ODE</NoteLink> is the unstructured baseline. Its field
+$\fvec_{\thetavec}$ is a network with parameters $\thetavec$, fitted so that its solutions match the data. It fits the
+training window well and fails in three ways outside it. Small errors in the field accumulate over long rollouts, so a
+simulated frictionless pendulum gains or loses energy. Its thousands of weights say nothing readable about the
+mechanism. Away from the observed states its predictions are unconstrained. Each method in this topic removes one of
+these failures by restricting the form of $\fvec$, and pays for it with an assumption about the system.
+
 ## Main ideas
+
+**Two ways to fit.** Derivative matching estimates $\dot{\xvec}(t_i)$ from the samples, by
+<Gloss name="finite-difference">finite differences</Gloss> or a <NoteLink to="smoothing-splines">smoothing
+spline</NoteLink>, and regresses it on $\xvec(t_i)$. It needs no solver in the training loop, and it amplifies noise: a
+difference over an interval $\Delta t$ multiplies measurement noise by about $1/\Delta t$. Trajectory matching
+integrates the model with a <NoteLink to="numerical-ode-solvers">numerical solver</NoteLink> and compares the simulated
+states with the observed ones, with gradients taken through the solver or by the adjoint method. It tolerates noise and
+sparse sampling at the cost of a solve per training step <Cite id="kidger2022" />.
+
+**Conservation by construction.** A <NoteLink to="hamiltonian-neural-network" /> learns a scalar energy
+$H_{\thetavec}(\qvec, \pvec)$ of positions $\qvec$ and momenta $\pvec$ and takes the field from Hamilton's equations,
+so every exact solution of the model conserves $H_{\thetavec}$. A <NoteLink to="lagrangian-neural-network" /> learns a
+Lagrangian of positions and velocities and obtains accelerations from the
+<NoteLink to="euler-lagrange-equation">Euler–Lagrange equation</NoteLink>. It needs no measured momenta, and each
+prediction costs second derivatives and a linear solve. A numerical integrator adds its own energy error to either
+model. For a Hamiltonian network a
+<NoteLink to="symplectic-integrators-and-energy-drift">symplectic integrator</NoteLink> keeps that error bounded over
+long rollouts. Much of their measured
+advantage over a plain network comes from the second-order form, with $\dot{\qvec}$ fixed as the velocity and only the
+acceleration learned, rather than from energy conservation itself <Cite id="gruver2022hnn" />.
+
+**Noise and irregular sampling.** <NoteLink to="neural-stochastic-and-controlled-differential-equations">Neural
+SDEs</NoteLink> give a <NoteLink to="stochastic-differential-equations">stochastic differential equation</NoteLink> a
+drift network and a diffusion network. The model then generates a distribution of paths from one starting state, not a
+single path. Neural CDEs drive a hidden state by an interpolated path through the observations. They act as
+continuous-time <NoteLink to="recurrent-networks">recurrent networks</NoteLink> for series observed at irregular times.
+
+**Known physics plus a learned term.** A <NoteLink to="universal-differential-equations">universal differential
+equation</NoteLink> keeps the trusted terms of a mechanistic model and lets a network supply one missing term. The
+network has less to learn, and its output is the missing mechanism itself. Surveys of physics-guided machine learning
+place such hybrid models beside physics-informed losses and architectures with built-in conservation
+<Cite id="willard2022integrating" />.
+
+**Equations as the output.** <NoteLink to="sparse-identification-of-nonlinear-dynamics" /> regresses estimated
+derivatives on a library of candidate terms, such as the monomials of the state up to degree 2, and keeps a few terms
+by thresholded least squares. The non-zero coefficients form a short differential equation.
+<NoteLink to="symbolic-regression" /> drops the fixed library and searches over expression trees, so it can find nested
+laws such as $\sin(\omega t + \phi)$, at a far higher search cost. Both trade accuracy against the number of terms.
+
+**Linear dynamics on lifted coordinates.** The <NoteLink to="koopman-operator-learning">Koopman operator</NoteLink>
+advances every observable $g(\xvec)$ of a nonlinear system linearly in time. Dynamic mode decomposition fits a finite
+matrix approximation of it from snapshot pairs. Extended dynamic mode decomposition fits it on a dictionary of
+observables, and deep Koopman networks learn the observables. Prediction becomes a matrix power, and the eigenvalues
+give decay rates and frequencies. A finite linear model that contains the state itself exists only for systems with a
+single isolated fixed point <Cite id="brunton2016koopman" />. A finite Koopman model of a chaotic system predicts it
+only over a short horizon.
 
 ## How the notes fit together
 
+- Read <NoteLink to="neural-ordinary-differential-equations" /> in Part I first. Every note here compares its method
+  with it.
+- <NoteLink to="hamiltonian-neural-network" /> comes before <NoteLink to="lagrangian-neural-network" />, which
+  reuses its energy argument in positions and velocities.
+- <NoteLink to="neural-stochastic-and-controlled-differential-equations" /> adds noise and input paths. It needs
+  <NoteLink to="stochastic-differential-equations" /> as well.
+- <NoteLink to="universal-differential-equations" /> leads into
+  <NoteLink to="sparse-identification-of-nonlinear-dynamics" />, which turns the learned term into a formula.
+  <NoteLink to="symbolic-regression" /> generalises the sparse fit from a fixed library to arbitrary expressions.
+- <NoteLink to="koopman-operator-learning" /> can be read on its own after
+  <NoteLink to="linear-systems-and-the-matrix-exponential">linear systems</NoteLink> and the
+  <NoteLink to="singular-value-decomposition" />. It uses the same polynomial dictionaries as SINDy.
+
+The choice among the methods follows the system and the goal. A conservative mechanical system with long rollouts calls
+for a Hamiltonian or Lagrangian network. Noisy or irregularly sampled series call for a neural SDE or CDE. A partly
+known model calls for a universal differential equation. A readable law calls for sparse or symbolic regression. Linear
+analysis, spectra and linear control call for a Koopman model. The methods also combine: a universal differential
+equation is often followed by sparse regression on its network, and SINDy can be fitted in the latent space of an
+autoencoder.
+
 ## Prerequisites and next steps
+
+A reader needs <NoteLink to="ordinary-differential-equations" />, <NoteLink to="vector-fields-and-flows" /> and
+<NoteLink to="numerical-ode-solvers" />, the <NoteLink to="lasso" /> for the sparse methods, and the neural ODE.
+<NoteLink to="physics-informed-neural-networks" /> work in the other direction: they assume the equation is known and
+learn its solution, and in inverse problems they fit its unknown coefficients. <NoteLink to="operator-learning" /> maps
+an initial or boundary function to the solution of a partial differential equation, for many instances at once. Latent
+dynamics observed through noise are the subject of the <NoteLink to="kalman-filter" /> and of
+<NoteLink to="deep-state-space-models" /> in Part VII. Learned dynamics at scale appear in
+<NoteLink to="machine-learning-weather-forecasting">weather forecasting</NoteLink> and
+<NoteLink to="surrogate-models-and-emulators" />. The parent topic is
+<NoteLink to="scientific-machine-learning" />.

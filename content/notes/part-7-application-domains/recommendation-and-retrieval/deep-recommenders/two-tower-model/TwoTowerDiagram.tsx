@@ -1,5 +1,6 @@
-import { Diagram, Figure } from 'aifn-render'
-import type { DiagramSpec } from 'aifn-render'
+import { FigureFrame } from 'omai-render/react'
+import { Diagram } from '@/components/diagram/Diagram'
+import type { DiagramSpec } from '@/components/diagram/types'
 
 const spec: DiagramSpec = {
   unit: 36,
@@ -30,7 +31,10 @@ const spec: DiagramSpec = {
 /** Two towers that meet only at a dot product, which is what lets the item side be indexed offline. */
 export function TwoTowerDiagram() {
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
+      exportFormats={[]}
       title="The two-tower model"
       caption="User and item features never meet until the final dot product. The item tower is run offline over the whole catalogue and its outputs are stored in an approximate nearest-neighbour index; at request time only the query tower runs, and its vector retrieves the items with the largest dot products."
     >
@@ -38,6 +42,6 @@ export function TwoTowerDiagram() {
         spec={spec}
         ariaLabel="Two-tower model: user features to query tower to u, item features to item tower to v, dot product score, item vectors in an ANN index"
       />
-    </Figure>
+    </FigureFrame>
   )
 }

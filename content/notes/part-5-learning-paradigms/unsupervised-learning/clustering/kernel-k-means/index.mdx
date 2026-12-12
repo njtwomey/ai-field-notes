@@ -2,27 +2,197 @@
 title: 'Kernel k-means'
 kind: technique
 summary: 'Kernel k-means runs Lloyd''s algorithm in the feature space of a kernel, computing each point''s distance to a cluster mean from the Gram matrix alone. Its objective equals a weighted normalised-cut objective, so it separates concentric rings that k-means cannot.'
-tags: [clustering, unsupervised, kernel-methods]
+tags: [clustering, unsupervised, kernel-methods, worked-example]
 aliases: ['kernelised k-means', 'weighted kernel k-means']
 requires: [k-means, kernel-trick]
-related: [spectral-clustering, kernel-principal-component-analysis]
-references: []
-status: stub
-updated: 2026-10-17
+related: [spectral-clustering, kernel-principal-component-analysis, kernel-approximation, median-heuristic]
+references: [dhillon2004, scholkopf1998, shi2000, rahimi2007, williams2001]
+status: draft
+updated: 2026-12-11
 ---
 
+import { KernelRings } from './KernelRings'
+
 <Definition>
-To be written.
+Kernel k-means partitions $n$ points into $k$ clusters by running <NoteLink to="k-means" /> on the images
+$\phi(\xvec_i)$ of the points under the feature map of a positive semidefinite kernel
+$\kappa(\xvec, \yvec) = \inner{\phi(\xvec)}{\phi(\yvec)}$. It minimises the within-cluster sum of squares in the
+feature space, and computes every distance it needs from the Gram matrix $\Kmat \in \reals^{n \times n}$,
+$K_{il} = \kappa(\xvec_i, \xvec_l)$, without forming $\phi$ <Cite id="dhillon2004" />.
 </Definition>
 
 ## Problem
 
+k-means separates clusters by straight boundaries: its clusters are the cells of a Voronoi diagram, which are convex.
+Two concentric rings defeat it. Any straight cut through the plane leaves parts of both rings on each side, so k-means
+returns two half-moons, each holding half of each ring.
+
+The <NoteLink to="kernel-trick" /> offers a way out. A kernel such as the radial basis function (RBF) kernel
+$\kappa(\xvec, \yvec) = \exp(-\gamma\norm{\xvec - \yvec}^2)$, with inverse width $\gamma > 0$, is an inner product in
+a feature space where linear boundaries correspond to curved boundaries in the plane. Kernel k-means keeps the
+objective and the loop of k-means and moves them into that space, the step that
+<NoteLink to="kernel-principal-component-analysis" /> takes for principal component analysis
+<Cite id="scholkopf1998" />.
+
 ## Mechanism
+
+### Distances to a mean from the Gram matrix
+
+Let $C_j$ be cluster $j$, with $n_j$ points. Its mean in the feature space is
+$\mvec_j = \frac{1}{n_j}\sum_{l \in C_j}\phi(\xvec_l)$, a vector that may be infinite-dimensional and is never computed.
+Expanding the squared distance from a point's image to it,
+
+$$
+\begin{aligned}
+\norm{\phi(\xvec_i) - \mvec_j}^2
+&= \inner{\phi(\xvec_i)}{\phi(\xvec_i)} - \frac{2}{n_j}\sum_{l \in C_j}\inner{\phi(\xvec_i)}{\phi(\xvec_l)} +
+\frac{1}{n_j^2}\sum_{l, m \in C_j}\inner{\phi(\xvec_l)}{\phi(\xvec_m)} \\
+&= K_{ii} - \frac{2}{n_j}\sum_{l \in C_j} K_{il} + \frac{1}{n_j^2}\sum_{l, m \in C_j} K_{lm}.
+\end{aligned}
+$$
+
+Every term is an entry of $\Kmat$. The first is the same for every cluster and does not affect the assignment. The
+second is the average similarity of point $i$ to the members of $C_j$. The third is the average similarity within
+$C_j$, the same for every point, and measures how compact the cluster is in the feature space.
+
+### The loop
+
+Kernel k-means starts from labels $c(i)$ and repeats one step: compute the distance of every point to every cluster
+mean with the formula above, under the current labels, and give each point the label of the nearest mean. The means
+are implicit, so the update step of Lloyd's algorithm disappears into the distance formula. The argument for
+k-means carries over unchanged: reassigning to the nearest mean and recomputing the means both lower the objective
+
+$$
+J(c) = \sum_{i=1}^{n}\norm{\phi(\xvec_i) - \mvec_{c(i)}}^2 = \sum_{i=1}^{n} K_{ii} - \sum_{j=1}^{k}\frac{1}{n_j}
+\sum_{i, l \in C_j} K_{il},
+$$
+
+so the loop stops at a fixed point after finitely many steps. The second form follows from the pairwise identity for
+the within-cluster sum of squares proved in the k-means note. For the RBF kernel $K_{ii} = 1$, and minimising $J$
+means maximising $\sum_j n_j \bar K_j$, where $\bar K_j$ is the average similarity between pairs of points of cluster
+$j$. Kernel k-means rewards clusters whose members are similar to one another under the kernel.
+
+With the linear kernel $K_{il} = \xvec_i\transpose\xvec_l$ the feature space is the input space, and kernel k-means is
+k-means.
+
+### Equivalence with the normalised cut
+
+Write the labels as a matrix $\Zmat \in \set{0, 1}^{n \times k}$ with $Z_{ij} = 1$ when $c(i) = j$, and let
+$\Ymat = \Zmat(\Zmat\transpose\Zmat)^{-1/2}$, whose column $j$ holds $1/\sqrt{n_j}$ on the members of cluster $j$. The
+columns of $\Ymat$ are orthonormal, and the second form of $J$ reads
+
+$$
+J = \trace(\Kmat) - \trace(\Ymat\transpose\Kmat\Ymat).
+$$
+
+Kernel k-means maximises $\trace(\Ymat\transpose\Kmat\Ymat)$ over the indicator-shaped $\Ymat$. The
+<NoteLink to="spectral-clustering">normalised cut</NoteLink> of a graph with weight matrix $\Amat$ and degree matrix
+$\Dmat$ has the same shape: with $\Ymat = \Dmat^{1/2}\Zmat(\Zmat\transpose\Dmat\Zmat)^{-1/2}$,
+
+$$
+\operatorname{Ncut} = k - \trace\paren{\Ymat\transpose\Dmat^{-1/2}\Amat\Dmat^{-1/2}\Ymat}
+$$
+
+<Cite id="shi2000" />. Dhillon, Guan and Kulis showed that **weighted kernel k-means**, in which point $i$ carries
+weight $w_i$ and each cluster mean is the weighted mean, has the objective
+$\trace(\Wmat^{1/2}\Kmat\Wmat^{1/2}) - \trace(\Ymat\transpose\Wmat^{1/2}\Kmat\Wmat^{1/2}\Ymat)$ with
+$\Wmat = \diag(w_1, \dots, w_n)$ and $\Ymat = \Wmat^{1/2}\Zmat(\Zmat\transpose\Wmat\Zmat)^{-1/2}$
+<Cite id="dhillon2004" />. Choosing the weights $\Wmat = \Dmat$ and the kernel $\Kmat = \Dmat^{-1}\Amat\Dmat^{-1}$ makes
+$\Wmat^{1/2}\Kmat\Wmat^{1/2} = \Dmat^{-1/2}\Amat\Dmat^{-1/2}$, and the two objectives coincide up to a constant.
+Spectral clustering minimises a relaxation of the normalised cut by eigenvectors; weighted kernel k-means minimises
+the cut itself by local moves, with no eigendecomposition.
+
+<Derivation title="The weighted objective in trace form">
+Weighted kernel k-means minimises $J_w = \sum_j\sum_{i \in C_j} w_i\norm{\phi(\xvec_i) - \mvec_j}^2$ with
+$\mvec_j = \sum_{l \in C_j} w_l\phi(\xvec_l)/s_j$ and $s_j = \sum_{l \in C_j} w_l$. Expanding as in the unweighted
+case,
+
+$$
+\sum_{i \in C_j} w_i\norm{\phi(\xvec_i) - \mvec_j}^2 = \sum_{i \in C_j} w_i K_{ii} - \frac{1}{s_j}
+\sum_{i, l \in C_j} w_i w_l K_{il}.
+$$
+
+Column $j$ of $\Ymat = \Wmat^{1/2}\Zmat(\Zmat\transpose\Wmat\Zmat)^{-1/2}$ holds $\sqrt{w_i/s_j}$ on the members
+of $C_j$, so the diagonal entry $j$ of $\Ymat\transpose\Wmat^{1/2}\Kmat\Wmat^{1/2}\Ymat$ is
+$\frac{1}{s_j}\sum_{i, l \in C_j} w_i w_l K_{il}$. Summing over $j$ gives the trace form.
+
+For the cut, the links inside cluster $j$ are $\sum_{i, l \in C_j} A_{il}$ and its volume is
+$s_j = \sum_{i \in C_j} d_i$. Since $\operatorname{cut}(C_j, \bar C_j) = s_j - \sum_{i, l \in C_j} A_{il}$, the $k$-way
+normalised cut is $\sum_j \operatorname{cut}(C_j, \bar C_j)/s_j = k - \sum_j \frac{1}{s_j}\sum_{i, l \in C_j} A_{il}$.
+With $w_i = d_i$ and $K_{il} = A_{il}/(d_i d_l)$, the weighted sum $\frac{1}{s_j}\sum w_i w_l K_{il}$ equals
+$\frac{1}{s_j}\sum A_{il}$, so $J_w = \trace(\Dmat^{-1}\Amat) - k + \operatorname{Ncut}$. The matrix
+$\Dmat^{-1}\Amat\Dmat^{-1}$ need not be positive semidefinite; adding $\sigma\Dmat^{-1}$ for large enough $\sigma > 0$
+makes it so and shifts $J_w$ by the constant $\sigma(n - k)$, which leaves the minimiser unchanged
+<Cite id="dhillon2004" />.
+</Derivation>
 
 ## Worked example
 
+Five points on a line, $-3, -2.5, 0, 2.5, 3$, with the <Gloss name="rbf-kernel" /> at $\gamma = 0.5$. Take the labelling
+"centre and shell": cluster 1 is $\set{0}$ and cluster 2 is $\set{-3, -2.5, 2.5, 3}$.
+
+In the input space the mean of the shell is $(-3 - 2.5 + 2.5 + 3)/4 = 0$, exactly where the centre point sits, so
+k-means would put the point 0 at distance 0 from both means. In the feature space the picture differs. The kernel values
+needed are $\kappa(0, \pm 3) = e^{-4.5} = 0.0111$, $\kappa(0, \pm 2.5) = e^{-3.125} = 0.0439$,
+$\kappa(2.5, 3) = \kappa(-3, -2.5) = e^{-0.125} = 0.8825$, and every pair from opposite sides of the shell gives
+$e^{-12.5}$ or less, about 0.
+
+1. **The shell's compactness.** The sum of $\Kmat$ over the shell's $4 \times 4$ block is
+   $4 \cdot 1 + 4 \cdot 0.8825 = 7.53$, so the third term is $7.53/16 = 0.471$.
+2. **The centre point.** Its average similarity to the shell is $(2 \cdot 0.0111 + 2 \cdot 0.0439)/4 = 0.0275$, so its
+   squared distance to the shell's mean is $1 - 2 \cdot 0.0275 + 0.471 = 1.416$. Its distance to its own cluster's mean
+   is 0.
+3. **A shell point.** For the point 3, the average similarity to the shell is $(1 + 0.8825 + 0 + 0)/4 = 0.471$, so its
+   squared distance to the shell's mean is $1 - 2 \cdot 0.471 + 0.471 = 0.529$. Its distance to the centre's mean is
+   $1 - 2 \cdot 0.0111 + 1 = 1.978$.
+
+Every point is nearest its own mean, so "centre and shell" is a fixed point of kernel k-means, though not of k-means.
+Its objective is $J = 0 + 4 \cdot 0.529 = 2.12$. The fixed point is not the global minimum: the split
+$\set{-3, -2.5, 0}$ against $\set{2.5, 3}$ has $J = 1.49$. At this width the two halves of the shell are as
+unrelated to each other as to the centre, so the objective prefers to keep each half whole. A ring in the plane
+differs: its points are joined by near neighbours all the way round, and with a width matched to that spacing the
+whole ring is one compact cluster in the feature space. The figure shows that case.
+
+<KernelRings />
+
 ## Cost
+
+The Gram matrix takes $O(n^2 d)$ time to fill and $O(n^2)$ memory. One step evaluates the distance of every point to
+every mean: the second term needs the row sums of $\Kmat$ over each cluster, $O(n^2)$ in total, and the third term the
+block sums, also $O(n^2)$. So a step costs $O(n^2)$ against $O(nkd)$ for k-means, and the memory alone rules out
+exact kernel k-means beyond some tens of thousands of points. Two approximations restore linear cost
+(<NoteLink to="kernel-approximation" />). Random Fourier features map each point to an explicit vector whose inner
+products approximate the RBF kernel, and k-means then runs on those vectors <Cite id="rahimi2007" />. The Nyström
+method builds a low-rank approximation of $\Kmat$ from a sample of its columns <Cite id="williams2001" />.
 
 ## Trade-offs
 
+- **Against spectral clustering.** Both minimise a graph or kernel objective. Spectral clustering solves a relaxation
+  exactly with an eigendecomposition, $O(n^3)$ for a dense matrix, and then rounds; kernel k-means improves the
+  discrete objective directly but only locally. Used together, the eigenvectors give kernel k-means a good start, and
+  kernel k-means refines the rounded labels.
+- **Against k-means on kernel PCA coordinates.** Projecting onto the top principal components in the feature space
+  and running k-means there is the same objective restricted to a few directions. It discards the remaining variance
+  and depends on how many components are kept.
+- **Against density methods.** <NoteLink to="density-based-spatial-clustering">DBSCAN</NoteLink> also separates
+  rings, without choosing $k$, and marks noise. Kernel k-means assigns every point and needs $k$, but has an objective
+  whose value can compare runs.
+
 ## Pitfalls
+
+- **Local minima.** The loop moves points one reassignment at a time from its starting labels, and many starts
+  converge to the half-split that k-means finds. In the figure at the defaults, 11 of 20 k-means++ starts reach the
+  rings. The figure's other start, the spectral relaxation of kernel k-means itself (k-means on the unit-length rows of
+  the leading eigenvectors of $\Kmat$), lands on the half-split at these widths. Run several starts and keep the
+  lowest $J$, or start from the labels of spectral clustering with a normalised Laplacian, which separates these rings
+  for $\gamma \ge 10$ or on a 10-nearest-neighbour graph.
+- **The width.** With $\gamma$ too small, every pair of points is similar and the feature space behaves like the input
+  space; with $\gamma$ too large, every point is similar only to itself and all partitions look alike. The
+  <NoteLink to="median-heuristic" /> sets $\gamma = 1/\operatorname{med}^2$, with $\operatorname{med}$ the median
+  pairwise distance. On the figure's rings that gives $\gamma = 1.2$, too small: the width that separates rings is set
+  by the gap between them, not by the typical distance between points.
+- **The objective may not favour the structure.** When the inner ring is wide or close to the outer one, the
+  half-split has a lower $J$ than the rings, and no start or restart finds them. The figure's readouts compare the two
+  objectives.
+- **No centres to report.** The means live in the feature space. A new point is assigned by computing its kernel with
+  every training point, $O(n)$ per point, and there is no prototype to display.

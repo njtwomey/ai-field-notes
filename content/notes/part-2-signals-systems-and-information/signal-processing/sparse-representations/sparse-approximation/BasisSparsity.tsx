@@ -1,22 +1,20 @@
-import { useMemo } from 'react'
-import { dct, idct } from 'aifn-compute/foundation/fourier'
-import { tensor, toFlat, type Tensor } from 'aifn-compute/foundation/tensor'
-import { hardThreshold } from 'aifn-compute/signal/sparse'
-import { wavedec, waverec } from 'aifn-compute/signal/wavelets'
+import { useCallback, useMemo } from 'react'
+import { dct, idct } from 'omai-engine/numerics/fourier'
+import { wavedec, waverec } from 'omai-engine/signal'
+import { abs, toFlat, topk } from 'omai-engine/tensor'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  Annotation,
-  choice,
-  Curve,
-  Figure,
-  formatNumber,
-  Handle,
-  Plot,
-  Points,
-  Readout,
-  slider,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
+  DraggableLine,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  Select,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { rowBaselines } from '../_shared/rows'
 
 const N = 64
 const LEVELS = 6
@@ -48,9 +46,15 @@ function analyse(
 ): { c: number[]; synth: (c: number[]) => number[]; name: (j: number) => string } {
   if (basis === 'spikes') return { c: x, synth: (c) => c, name: (j) => `spike at i = ${j}` }
   if (basis === 'cosines')
-    return { c: toFlat(dct(x) as Tensor), synth: (c) => toFlat(idct(tensor(c))), name: (j) => `cosine k = ${j}` }
-  const dec = wavedec(x, 'haar', LEVELS)
-  const parts = [toFlat(dec.approx), ...dec.details.map((d) => toFlat(d))]
+    return {
+      c: toFlat(dct(x, 2, { norm: 'ortho' })),
+      synth: (c) => toFlat(idct(c, 2, { norm: 'ortho' })),
+      name: (j) => `cosine k = ${j}`,
+    }
+  // omai lists [approximation, coarsest detail, …, finest detail]; the coefficients here run approximation, then the
+  // details from the finest to the coarsest.
+  const [approx, ...coarseFirst] = wavedec(x, 'haar', { level: LEVELS }).map((part) => toFlat(part))
+  const parts = [approx, ...coarseFirst.reverse()]
   const synth = (c: number[]) => {
     let at = 0
     const cut = parts.map((p) => {
@@ -58,7 +62,7 @@ function analyse(
       at += p.length
       return out
     })
-    return toFlat(waverec({ ...dec, approx: tensor(cut[0]), details: cut.slice(1).map((d) => tensor(d)) }).data)
+    return toFlat(waverec([cut[0], ...cut.slice(1).reverse()], 'haar'))
   }
   // Coefficient 0 is the constant; then the details from the finest (width 2) to the coarsest (width 64).
   const name = (j: number) => {
@@ -72,6 +76,12 @@ function analyse(
     return `Haar ${j}`
   }
   return { c: parts.flat(), synth, name }
+}
+
+/** Hard thresholding: keep the s entries of largest magnitude (the earlier index first among equals), zero the rest. */
+function hardThreshold(c: number[], s: number): number[] {
+  const kept = new Set(toFlat(topk(abs(c), Math.min(s, c.length)).indices))
+  return c.map((v, j) => (kept.has(j) ? v : 0))
 }
 
 /** The atoms an approximation uses, largest coefficient first, at most this many drawn. */
@@ -91,29 +101,20 @@ function errorCurve(c: number[]): number[] {
 }
 
 export function BasisSparsity() {
-  const state = useFigureState({
-    signal: choice(
-      (Object.keys(SIGNALS) as SignalId[]).map((id) => ({ value: id, label: SIGNALS[id].label })),
-      'smooth',
-      { label: 'signal' },
-    ),
-    basis: choice(
-      BASES.map((b) => ({ value: b.id, label: b.label })),
-      'cosines',
-      { label: 'approximate in' },
-    ),
-    s: slider(1, N, 10, { step: 1, label: 'terms kept s' }),
-  })
-  const x = useMemo(() => T.map(SIGNALS[state.signal as SignalId].at), [state.signal])
+  const tk = useTokens()
+  const { values, set } = useParams({ signal: 'smooth' as SignalId, basis: 'cosines' as BasisId, s: 10 })
+  const { signal, basis, s } = values
+  const slots = useMemo(() => [tk.tab0, tk.tab1, tk.tab2], [tk])
+  const x = useMemo(() => T.map(SIGNALS[signal].at), [signal])
   const all = useMemo(() => BASES.map((b) => ({ ...b, ...analyse(x, b.id) })), [x])
   const curves = useMemo(() => all.map((b) => errorCurve(b.c)), [all])
-  const shown = all.find((b) => b.id === state.basis) ?? all[0]
-  const approx = useMemo(() => shown.synth(toFlat(hardThreshold(shown.c, state.s))), [shown, state.s])
+  const shown = all.find((b) => b.id === basis) ?? all[0]
+  const approx = useMemo(() => shown.synth(hardThreshold(shown.c, s)), [shown, s])
   const atoms = useMemo(() => {
     const order = shown.c
       .map((_, j) => j)
       .sort((a, b) => Math.abs(shown.c[b]) - Math.abs(shown.c[a]))
-      .slice(0, Math.min(state.s, MAX_ATOMS))
+      .slice(0, Math.min(s, MAX_ATOMS))
     const curves = order.map((j) => {
       const unit = new Array<number>(N).fill(0)
       unit[j] = shown.c[j]
@@ -126,59 +127,132 @@ export function BasisSparsity() {
       offset: -r,
       label: `${shown.name(a.j)}, coefficient ${formatNumber(a.c)}`,
     }))
-  }, [shown, state.s])
+  }, [shown, s])
   const sAxis = useMemo(() => Array.from({ length: N + 1 }, (_, s) => s), [])
+  const floored = useMemo(() => curves.map((c) => c.map((v) => Math.max(v, 1e-4))), [curves])
 
-  const tx = useAxis({ label: 'sample i', range: [0, N - 1] })
-  const ty = useAxis({ label: 'value', key: state.signal })
-  const ex = useAxis({ label: 'terms kept s', range: [0, N] })
-  const ey = useAxis({ label: 'relative error', log: true, range: [1e-4, 1] })
-  const ax = useAxis({ label: 'sample i', range: [0, N - 1] })
-  const ay = useAxis({
-    label: 'atoms used, largest coefficient first',
-    key: `${state.signal}/${state.basis}/${atoms.length}`,
-  })
+  const buildSignal = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'signal', x: T, y: x, colour: tk.muted, width: 3 },
+            { name: `${s}-term approximation`, x: T, y: approx, colour: slots[shown.slot], width: 1.5 },
+          ]),
+          points([{ name: 'samples', x: T, y: x, colour: tk.muted, size: 3 }]),
+        ],
+        { figure: fig, x: { label: 'sample i', limits: [0, N - 1] }, y: { label: 'value' } },
+      ),
+    [x, approx, s, shown, slots, tk],
+  )
+  const buildError = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines(
+            BASES.map((b, i) => ({
+              name: b.label,
+              x: sAxis,
+              y: floored[i],
+              colour: slots[b.slot],
+              width: b.id === basis ? 2.5 : 1.25,
+            })),
+          ),
+        ],
+        {
+          figure: fig,
+          x: { label: 'terms kept s', limits: [0, N] },
+          y: { label: 'relative error', scale: 'log', limits: [1e-4, 1] },
+        },
+      ),
+    [sAxis, floored, basis, slots],
+  )
+  const buildAtoms = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          ...rowBaselines(
+            atoms.map((a) => a.offset),
+            atoms.map((a) => a.label),
+            [0, N - 1],
+            tk.muted,
+          ),
+          lines(
+            atoms.map((a) => ({
+              name: a.label,
+              x: T,
+              y: a.y.map((v) => v + a.offset),
+              colour: slots[shown.slot],
+              width: 1.5,
+            })),
+          ),
+        ],
+        {
+          figure: fig,
+          legend: false,
+          x: { label: 'sample i', limits: [0, N - 1] },
+          y: { label: 'atoms used, largest coefficient first', limits: [-(atoms.length - 1) - 0.6, 0.9] },
+        },
+      ),
+    [atoms, shown, slots, tk],
+  )
+
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="The same signal is sparse in one basis and dense in another"
-      state={state}
       caption="Left: a signal of 64 samples (grey) and its best approximation with s terms of the chosen basis, the s coefficients of largest magnitude. Right: the relative error of the best s-term approximation in each orthonormal basis, the root of the energy left in the dropped coefficients. Drag the vertical line to change s. Below: the atoms of the chosen basis that the approximation uses, each multiplied by its coefficient and scaled to fit its row, largest coefficient first (at most eight); the approximation on the left is the sum of all s kept atoms. The smooth signal needs few cosines, the steps few Haar wavelets, the spikes few spikes. No basis serves the smooth signal with spikes added: its error falls slowly in all three."
-      readouts={
+      controls={
         <>
-          {BASES.map((b, i) => (
-            <Readout key={b.id} label={`error with ${state.s} ${b.label}`} value={formatNumber(curves[i][state.s])} />
-          ))}
+          <Select
+            label="signal"
+            value={signal}
+            onChange={(v) => set({ signal: v })}
+            options={(Object.keys(SIGNALS) as SignalId[]).map((id) => ({ value: id, label: SIGNALS[id].label }))}
+          />
+          <Select
+            label="approximate in"
+            value={basis}
+            onChange={(v) => set({ basis: v })}
+            options={BASES.map((b) => ({ value: b.id, label: b.label }))}
+          />
+          <NumberField
+            label="terms kept s"
+            value={s}
+            onChange={(v) => set({ s: v })}
+            min={1}
+            max={N}
+            step={1}
+            integer
+          />
         </>
       }
+      readouts={BASES.map((b, i) => ({ label: `error with ${s} ${b.label}`, value: formatNumber(curves[i][s]) }))}
     >
       <div className="grid gap-4 md:grid-cols-2">
-        <Plot x={tx} y={ty} height={260}>
-          <Curve name="signal" x={T} y={x} muted width={3} />
-          <Curve name={`${state.s}-term approximation`} x={T} y={approx} slot={shown.slot} width={1.5} />
-          <Points name="samples" x={T} y={x} muted size={3} />
-        </Plot>
-        <Plot x={ex} y={ey} height={260}>
-          {BASES.map((b, i) => (
-            <Curve
-              key={b.id}
-              name={b.label}
-              x={sAxis}
-              y={curves[i].map((v) => Math.max(v, 1e-4))}
-              slot={b.slot}
-              width={b.id === state.basis ? 2.5 : 1.25}
+        <ResponsiveChart aspect={1.4} build={buildSignal} />
+        <ResponsiveChart
+          aspect={1.4}
+          build={buildError}
+          overlay={
+            <DraggableLine
+              axis="x"
+              value={s}
+              onChange={(v) => set({ s: v })}
+              min={1}
+              max={N}
+              step={1}
+              label="terms kept"
             />
-          ))}
-          <Handle {...state.handle('s', { label: 'terms kept' })} />
-        </Plot>
+          }
+        />
       </div>
-      <Plot x={ax} y={ay} height={60 + 44 * atoms.length} legend={false}>
-        {atoms.map((a) => (
-          <Annotation key={`base-${a.j}`} y={a.offset} text={a.label} muted />
-        ))}
-        {atoms.map((a) => (
-          <Curve key={a.j} name={a.label} x={T} y={a.y.map((v) => v + a.offset)} slot={shown.slot} width={1.5} />
-        ))}
-      </Plot>
-    </Figure>
+      <ResponsiveChart
+        aspect={720 / (60 + 44 * atoms.length)}
+        narrowAspect={400 / (60 + 44 * atoms.length)}
+        build={buildAtoms}
+      />
+    </FigureFrame>
   )
 }

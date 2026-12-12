@@ -1,10 +1,21 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, formatNumber, int, Plot, Points, Readout, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { Choice, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { brentq } from 'omai-engine/numerics/roots'
+import { Generator, keyFromPath } from 'omai-engine/random'
+import { item, linspace, toFlat } from 'omai-engine/tensor'
 import { expit, fitBeta, fitIsotonic, fitPlatt, logLoss, logit } from '../../_shared/calibration'
-import { linspace, toFlat } from 'aifn-compute/foundation/tensor'
-import { normal, stream, uniform } from 'aifn-compute/foundation/random'
 
 type Distortion = 'calibrated' | 'overconfident' | 'underconfident' | 'shifted' | 'wavy'
+const DISTORTIONS: { value: Distortion; label: string }[] = [
+  { value: 'calibrated', label: 'none' },
+  { value: 'overconfident', label: 'over' },
+  { value: 'underconfident', label: 'under' },
+  { value: 'shifted', label: 'shifted' },
+  { value: 'wavy', label: 'wavy' },
+]
 const GRID = toFlat(linspace(0.005, 0.995, 100))
 const TEST = 4000
 const BINS = 10
@@ -25,25 +36,23 @@ function distort(kind: Distortion, q: number): number {
   }
 }
 
-/** The true calibration map: the q whose distorted score is s, found by bisection (distortions are increasing). */
+/** The true calibration map: the q whose distorted score is s, a root of distort(q) − s (distortions are increasing). */
 function trueMap(kind: Distortion, s: number): number {
-  let lo = 1e-9
-  let hi = 1 - 1e-9
-  for (let i = 0; i < 60; i++) {
-    const mid = (lo + hi) / 2
-    if (distort(kind, mid) < s) lo = mid
-    else hi = mid
-  }
-  return (lo + hi) / 2
+  const lo = 1e-9
+  const hi = 1 - 1e-9
+  const g = (q: number) => distort(kind, q) - s
+  if (g(lo) >= 0) return lo
+  if (g(hi) <= 0) return hi
+  return brentq(g, lo, hi).root
 }
 
 function sample(kind: Distortion, n: number, seed: number) {
-  const g = stream(seed)
+  const g = new Generator(keyFromPath(0, seed))
   const scores: number[] = []
   const labels: boolean[] = []
   for (let i = 0; i < n; i++) {
-    const q = expit(1.5 * normal(g))
-    labels.push(uniform(g) < q)
+    const q = expit(1.5 * item(g.normal([])))
+    labels.push(item(g.uniform([])) < q)
     scores.push(Math.min(1 - 1e-6, Math.max(1e-6, distort(kind, q))))
   }
   return { scores, labels }
@@ -55,21 +64,7 @@ function sample(kind: Distortion, n: number, seed: number) {
  * and the model's distortion are chosen by the reader.
  */
 export function CalibrationMaps() {
-  const state = useFigureState({
-    kind: choice<Distortion>(
-      [
-        { value: 'calibrated', label: 'none' },
-        { value: 'overconfident', label: 'over' },
-        { value: 'underconfident', label: 'under' },
-        { value: 'shifted', label: 'shifted' },
-        { value: 'wavy', label: 'wavy' },
-      ],
-      'overconfident',
-      { label: 'model distortion' },
-    ),
-    n: int(300, { min: 30, max: 3000, step: 10, label: 'calibration set size', format: (v) => String(v) }),
-    seed: int(1, { min: 1, max: 30, step: 1, label: 'seed', format: (v) => String(v) }),
-  })
+  const { values: state, set } = useParams({ kind: 'overconfident' as Distortion, n: 300, seed: 1 })
 
   const r = useMemo(() => {
     const cal = sample(state.kind, state.n, 100 + state.seed)
@@ -105,32 +100,85 @@ export function CalibrationMaps() {
     }
   }, [state.kind, state.n, state.seed])
 
-  const xAxis = useAxis({ label: 'raw score s', range: [0, 1] })
-  const yAxis = useAxis({ label: 'calibrated probability', range: [0, 1], equal: xAxis })
-  return (
-    <Figure
-      title="Three calibration maps on the same data"
-      state={state}
-      caption="A simulated model reports a distorted version of each case's true probability. The thick line is the true calibration map from raw score to probability; dots are the observed frequencies of the calibration set in ten bins. Logistic (Platt) calibration fits a sigmoid in the score, isotonic calibration a step function, beta calibration the family σ(a ln s − b ln(1 − s) + c). Log losses are on a separate test set of 4000 cases. Try a calibrated model: beta and isotonic stay near the diagonal, logistic cannot. Shrink the calibration set to see isotonic overfit."
+  const t = useTokens()
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([{ name: 'identity', x: [0, 1], y: [0, 1], colour: t.muted, width: 1, opacity: 0.7, dash: 'dashed' }]),
+          points([
+            {
+              name: 'binned frequency',
+              x: r.bins.map((b) => b.x),
+              y: r.bins.map((b) => b.y),
+              colour: t.muted,
+              opacity: 0.7,
+            },
+          ]),
+          lines([
+            { name: 'true map', x: GRID, y: r.truth, colour: t.fg, width: 2 },
+            { name: 'logistic (Platt)', x: GRID, y: r.platt, colour: t.tab0, width: 2 },
+            { name: 'isotonic', x: GRID, y: r.iso, colour: t.tab1, width: 2 },
+            { name: 'beta', x: GRID, y: r.beta, colour: t.tab2, width: 2 },
+          ]),
+        ],
+        {
+          figure: fig,
+          aspect: 'equal',
+          x: { label: 'raw score s', limits: [0, 1] },
+          y: { label: 'calibrated probability', limits: [0, 1] },
+        },
+      ),
+    [r, t],
+  )
 
-      readouts={
+  return (
+    <FigureFrame
+      width="fill"
+      height="auto"
+      title="Three calibration maps on the same data"
+      caption="A simulated model reports a distorted version of each case's true probability. The thick line is the true calibration map from raw score to probability; dots are the observed frequencies of the calibration set in ten bins. Logistic (Platt) calibration fits a sigmoid in the score, isotonic calibration a step function, beta calibration the family σ(a ln s − b ln(1 − s) + c). Log losses are on a separate test set of 4000 cases. Try a calibrated model: beta and isotonic stay near the diagonal, logistic cannot. Shrink the calibration set to see isotonic overfit."
+      controls={
         <>
-          <Readout label="test log loss: raw" value={formatNumber(r.losses.raw)} />
-          <Readout label="logistic" value={formatNumber(r.losses.platt)} />
-          <Readout label="isotonic" value={formatNumber(r.losses.iso)} />
-          <Readout label="beta" value={formatNumber(r.losses.beta)} />
-          <Readout label="true map" value={formatNumber(r.losses.truth)} />
+          <Choice
+            label="model distortion"
+            value={state.kind}
+            options={DISTORTIONS}
+            onChange={(v) => set({ kind: v })}
+          />
+          <NumberField
+            label="calibration set size"
+            value={state.n}
+            onChange={(v) => set({ n: v })}
+            min={30}
+            max={3000}
+            step={10}
+            integer
+            slider={false}
+          />
+          <NumberField
+            label="seed"
+            value={state.seed}
+            onChange={(v) => set({ seed: v })}
+            min={1}
+            max={30}
+            step={1}
+            integer
+            slider={false}
+          />
         </>
       }
+      readouts={[
+        { label: 'test log loss: raw', value: formatNumber(r.losses.raw) },
+        { label: 'logistic', value: formatNumber(r.losses.platt) },
+        { label: 'isotonic', value: formatNumber(r.losses.iso) },
+        { label: 'beta', value: formatNumber(r.losses.beta) },
+        { label: 'true map', value: formatNumber(r.losses.truth) },
+      ]}
     >
-      <Plot x={xAxis} y={yAxis}>
-        <Curve name="identity" x={[0, 1]} y={[0, 1]} dashed muted />
-        <Points name="binned frequency" x={r.bins.map((b) => b.x)} y={r.bins.map((b) => b.y)} muted />
-        <Curve name="true map" x={GRID} y={r.truth} emphasis />
-        <Curve name="logistic (Platt)" x={GRID} y={r.platt} slot={0} />
-        <Curve name="isotonic" x={GRID} y={r.iso} slot={1} />
-        <Curve name="beta" x={GRID} y={r.beta} slot={2} />
-      </Plot>
-    </Figure>
+      <div className="mx-auto w-full max-w-md">
+        <ResponsiveChart square build={build} />
+      </div>
+    </FigureFrame>
   )
 }

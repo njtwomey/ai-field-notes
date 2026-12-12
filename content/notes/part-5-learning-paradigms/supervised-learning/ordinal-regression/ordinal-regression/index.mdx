@@ -43,13 +43,13 @@ methods in this category.
 
 ## Why classification and regression both fall short
 
-**Multiclass classification ignores the order.** A multiclass model such as
-<NoteLink to="multinomial-logistic-regression">multinomial logistic regression</NoteLink> gives class $k$ its own
-weight vector $\wvec_k$ and sets $P(y = k \mid \xvec) \propto \exp(\wvec_k^\top \xvec)$. Relabel the classes by any
+**<NoteLink to="multiclass-classification">Multiclass classification</NoteLink> ignores the order.** A multiclass model
+such as <NoteLink to="multinomial-logistic-regression">multinomial logistic regression</NoteLink> gives class $k$ its
+own weight vector $\wvec_k$ and sets $P(y = k \mid \xvec) \propto \exp(\wvec_k^\top \xvec)$. Relabel the classes by any
 permutation $\pi$ and relabel the weight vectors the same way: every probability is unchanged, so the likelihood is
-unchanged. The model therefore cannot use the fact that class 3 lies between classes 2 and 4. It fits $K$ weight
-vectors where an ordinal model fits one score, and its 0–1 training loss charges predicting 5 for a true 1 the
-same as predicting 2.
+unchanged. The model therefore cannot use the fact that class 3 lies between classes 2 and 4. It fits $K$ weight vectors
+where an ordinal model fits one score, and its 0–1 training loss charges predicting 5 for a true 1 the same as
+predicting 2.
 
 **Regression assumes equal spacing.** Coding the classes as the numbers $1, \dots, K$, fitting least squares and
 rounding the prediction $\hat y = \wvec^\top\xvec$ to the nearest integer makes two hidden choices. It fixes the cut
@@ -156,17 +156,19 @@ $\expect[y \mid \xvec]$ at the half-way values $1.5, 2.5, \dots$ between classes
 With the default settings ($K = 5$, $\sigma = 0.2$, 20 points per class, seed 1), the held-out metrics show four
 patterns.
 
-- **Linear.** Every model reaches a mean absolute error of 0.15, because one direction orders the classes. With
-  $K = 10$ and 10 points per class the order starts to pay: the cumulative logit fits $2 + 9 = 11$ parameters and
-  reaches 0.30, while multiclass logistic regression fits 27 free parameters and reaches 0.34.
-- **Sine.** The classes still advance along $x_1$, so the single-score models stay close (0.13). The models with a
-  boundary per split follow the waves slightly better (0.12).
-- **Arc.** No single direction orders the classes. The single-score models reach about 0.30, and the models with a
-  separate boundary per split (Frank & Hall, StORM, multiclass) reach 0.07.
-- **Spiral.** The classes wind around each other. The single-score models, SVOR and regression-then-round fail (0.9
-  and above), and Frank & Hall reaches 0.64. StORM and multiclass logistic regression both reach 0.07 with linear
-  potentials. The nonlinear models follow the curve too: the GP reaches 0.07, Li & Lin's reduction with a small network
-  0.07, and the neural heads 0.06 to 0.08.
+- **Linear.** Every model reaches a mean absolute error between 0.11 and 0.14, because one direction orders the
+  classes; the single-score models reach 0.115. With $K = 10$ and 10 points per class the order starts to pay: the
+  cumulative logit fits $2 + 9 = 11$ parameters and reaches 0.31, while multiclass logistic regression fits 27 free
+  parameters and reaches 0.37.
+- **Sine.** The classes still advance along $x_1$, so the single-score models stay close (0.11). Frank & Hall and
+  StORM, with a boundary per split, follow the waves better (0.09).
+- **Arc.** No single direction orders the classes. The single-score models reach about 0.34, and the models with a
+  separate boundary per split (Frank & Hall, StORM, multiclass) reach 0.09 to 0.10.
+- **Spiral.** The classes wind around each other. The single-score models fail: the cumulative, continuation-ratio and
+  adjacent-category models reach 1.19 to 1.35, and SVOR and regression-then-round reach 0.85 and 0.91. Frank & Hall
+  reaches 0.54. StORM and multiclass logistic regression both reach 0.14 with linear potentials. The nonlinear models
+  follow the curve: the GP reaches 0.07, Li & Lin's reduction with a small network 0.09, and the neural heads 0.07 to
+  0.10.
 
 The chooser offers every method in the table below except partial proportional odds, whose separate-slope fit is the
 Frank & Hall fit.

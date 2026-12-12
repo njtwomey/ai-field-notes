@@ -1,22 +1,19 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo } from 'react'
+import { cartesian, lines, points, vectorField } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  choice,
-  Curve,
-  Figure,
-  float,
-  formatNumber,
-  Handle,
-  int,
+  DraggablePoints,
+  FigureFrame,
+  NumberField,
   Player,
-  Plot,
-  Plots,
-  Points,
-  Readout,
-  useAxis,
-  useComputed,
-  useFigureState,
-  Vectors,
-} from 'aifn-render'
+  ResponsiveChart,
+  Select,
+  useParams,
+  usePlayback,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { ReadoutGroups } from '../_shared/figure'
 import { epicycle, epicyclicFrequency, SHEAR_EXPONENT, type Potential } from './shear'
 
 /** The kick arrow is drawn this many times its length in velocity units. */
@@ -25,8 +22,13 @@ const KICK = 0.3
 /** Kept steps per player position. */
 const STRIDE = 3
 
-const clamp = (v: number) => Math.min(KICK, Math.max(-KICK, v))
+const clamp = (v: number) => Math.min(KICK, Math.max(-KICK, Math.round(v / 0.01) * 0.01))
 const circle = Array.from({ length: 181 }, (_, i) => (2 * Math.PI * i) / 180)
+
+const POTENTIALS: { value: Potential; label: string }[] = [
+  { value: 'kepler', label: 'point mass, Φ = −1/r (Kepler)' },
+  { value: 'flat', label: 'flat rotation curve, Φ = ln r' },
+]
 
 /**
  * A particle kicked off a circular orbit at r = 1, in the inertial frame and in the frame rotating with the circular
@@ -34,32 +36,28 @@ const circle = Array.from({ length: 181 }, (_, i) => (2 * Math.PI * i) / 180)
  * beside it.
  */
 export function EpicycleKick() {
-  const state = useFigureState({
-    potential: choice(
-      [
-        { value: 'kepler', label: 'point mass, Φ = −1/r (Kepler)' },
-        { value: 'flat', label: 'flat rotation curve, Φ = ln r' },
-      ],
-      'kepler',
-      { label: 'potential' },
-    ),
-    u0: float(0.1, { min: -KICK, max: KICK, step: 0.01, label: 'radial kick u₀', onChart: true }),
-    v0: float(0, { min: -KICK, max: KICK, step: 0.01, label: 'azimuthal kick v₀', onChart: true }),
-    orbits: int(3, { min: 1, max: 20, label: 'orbits', suggestions: [1, 3, 10] }),
-    stepsPerOrbit: int(400, { min: 20, max: 4000, label: 'RK4 steps per orbit', suggestions: [50, 200, 400, 1000] }),
+  const tk = useTokens()
+  const { values, set } = useParams({
+    potential: 'kepler' as Potential,
+    u0: 0.1,
+    v0: 0,
+    orbits: 3,
+    stepsPerOrbit: 400,
   })
-  const potential = state.potential as Potential
+  const { potential, u0, v0 } = values
   const q = SHEAR_EXPONENT[potential]
   const kappa = epicyclicFrequency(1, q)
 
-  const computed = useComputed(
-    () => epicycle(potential, state.u0, state.v0, state.orbits, state.stepsPerOrbit),
-    [potential, state.u0, state.v0, state.orbits, state.stepsPerOrbit],
+  const r = useMemo(
+    () => epicycle(potential, u0, v0, values.orbits, values.stepsPerOrbit),
+    [potential, u0, v0, values.orbits, values.stepsPerOrbit],
   )
-  const r = computed.value
   const count = Math.floor((r.t.length - 1) / STRIDE) + 1
-  const [position, setPosition] = useState({ r, k: 0 })
-  const k = Math.min(position.r === r ? position.k : 0, count - 1)
+  // The player restarts at t = 0 whenever the run changes.
+  const playback = usePlayback(count, { fps: 60 })
+  const { seek } = playback
+  useEffect(() => seek(0), [r, seek])
+  const k = Math.min(playback.frame, count - 1)
   const i = k * STRIDE
   const upTo = <T,>(a: T[]) => a.slice(0, i + 1)
 
@@ -84,51 +82,92 @@ export function EpicycleKick() {
     return { eta: [lo - pad, hi + pad] as [number, number], xi: [xlo - pad, xhi + pad] as [number, number] }
   }, [r])
 
-  const xa = useAxis({ label: 'x', range: [-1.7, 1.7] })
-  const ya = useAxis({ label: 'y', range: [-1.7, 1.7], equal: xa })
-  const ea = useAxis({ label: 'η, azimuthal offset (behind ← → ahead)', range: range.eta })
-  const xia = useAxis({ label: 'ξ = r − 1', range: range.xi, equal: ea })
+  const tip: [number, number] = [1 + ARROW * u0, ARROW * v0]
+  const buildInertial = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'r = 1', x: circle.map(Math.cos), y: circle.map(Math.sin), colour: tk.muted },
+            { name: 'orbit (whole run)', x: r.x, y: r.y, colour: tk.muted, width: 1 },
+            { name: 'orbit', x: upTo(r.x), y: upTo(r.y), colour: tk.tab0 },
+          ]),
+          points([{ name: 'particle', x: [r.x[i]], y: [r.y[i]], colour: tk.fg }]),
+          vectorField([{ from: [1, 0], to: tip, magnitude: 1 }], { colour: tk.tab1, head: 10, width: 2 }),
+          points([
+            { x: [tip[0]], y: [tip[1]], labels: ['kick'], symbol: 'none', labelOffset: [8, -10], labelColour: tk.tab1 },
+          ]),
+        ],
+        {
+          figure: fig,
+          aspect: 'equal',
+          x: { label: 'x', limits: [-1.7, 1.7] },
+          y: { label: 'y', limits: [-1.7, 1.7] },
+        },
+      ),
+    [r, i, tip[0], tip[1], tk],
+  )
+  const buildRotating = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: "Hill's linear solution", x: r.hillEta, y: r.hillXi, colour: tk.fg, dash: 'dashed', width: 1 },
+            { name: 'epicycle (whole run)', x: r.eta, y: r.xi, colour: tk.muted, width: 1 },
+            { name: 'epicycle', x: upTo(r.eta), y: upTo(r.xi), colour: tk.tab0 },
+          ]),
+          points([{ name: 'particle', x: [r.eta[i]], y: [r.xi[i]], colour: tk.fg }]),
+        ],
+        {
+          figure: fig,
+          aspect: 'equal',
+          x: { label: 'η, azimuthal offset (behind ← → ahead)', limits: range.eta },
+          y: { label: 'ξ = r − 1', limits: range.xi },
+        },
+      ),
+    [r, i, range, tk],
+  )
 
   return (
-    <Figure
+    <FigureFrame
       title="An epicycle in the rotating frame"
-      defaultSize="L"
-      state={state}
+      width="fill"
+      height="auto"
+      playback={playback}
       controls={
-        <Player
-          value={k}
-          onChange={(v) => setPosition({ r, k: v })}
-          count={count}
-          label="time"
-          format={(p) => `t = ${r.t[Math.min(p * STRIDE, r.t.length - 1)].toFixed(2)}`}
-        />
+        <div className="flex w-full flex-col gap-3">
+          <div className="flex flex-wrap items-end gap-3">
+            <Select label="potential" value={potential} options={POTENTIALS} onChange={(v) => set({ potential: v })} />
+            <NumberField
+              label="orbits"
+              value={values.orbits}
+              onChange={(v) => set({ orbits: v })}
+              min={1}
+              max={20}
+              integer
+              ladder={[1, 3, 10]}
+              slider={false}
+            />
+            <NumberField
+              label="RK4 steps per orbit"
+              value={values.stepsPerOrbit}
+              onChange={(v) => set({ stepsPerOrbit: v })}
+              min={20}
+              max={4000}
+              integer
+              ladder={[50, 200, 400, 1000]}
+              slider={false}
+            />
+          </div>
+          <div className="flex flex-col gap-1">
+            <span className="text-xs text-muted-foreground">time</span>
+            <Player
+              controller={playback}
+              stamp={(p) => `t = ${r.t[Math.min(p * STRIDE, r.t.length - 1)].toFixed(2)}`}
+            />
+          </div>
+        </div>
       }
-      readouts={{
-        frequencies: (
-          <>
-            <Readout label="κ / Ω, theory" value={formatNumber(kappa)} />
-            <Readout
-              label="κ / Ω, measured as 360° / azimuth swept"
-              value={Number.isFinite(swept) ? formatNumber(360 / swept) : '—'}
-            />
-            <Readout
-              label="radial period, between pericentres"
-              value={Number.isFinite(radialPeriod) ? formatNumber(radialPeriod) : '—'}
-            />
-            <Readout
-              label="azimuth swept between pericentres"
-              value={Number.isFinite(swept) ? `${swept.toFixed(2)}°` : '—'}
-            />
-          </>
-        ),
-        [`at t = ${r.t[i].toFixed(2)}`]: (
-          <>
-            <Readout label="ξ (radial offset)" value={formatNumber(r.xi[i])} />
-            <Readout label="η (azimuthal offset)" value={formatNumber(r.eta[i])} />
-            <Readout label="energy error E − E₀" value={formatNumber(r.energy[i] - r.energy[0])} />
-          </>
-        ),
-      }}
       caption={
         <>
           Units G = M = 1. The particle starts at (1, 0) with the circular velocity plus a kick of u₀ outwards and v₀
@@ -143,30 +182,57 @@ export function EpicycleKick() {
         </>
       }
     >
-      <Plots cols={2} widths={[1, 1.3]}>
-        <Plot x={xa} y={ya}>
-          <Curve name="r = 1" x={circle.map(Math.cos)} y={circle.map(Math.sin)} muted />
-          <Curve name="orbit (whole run)" x={r.x} y={r.y} slot={0} width={1} muted />
-          <Curve name="orbit" x={upTo(r.x)} y={upTo(r.y)} slot={0} stale={computed.stale} />
-          <Points name="particle" x={[r.x[i]]} y={[r.y[i]]} emphasis live />
-          <Vectors vectors={[{ from: [1, 0], to: [1 + ARROW * state.u0, ARROW * state.v0], label: 'kick', slot: 1 }]} />
-          <Handle
-            kind="point"
-            at={[1 + ARROW * state.u0, ARROW * state.v0]}
-            label="kick"
-            onDrag={([x, y]) => {
-              state.set('u0', clamp((x - 1) / ARROW))
-              state.set('v0', clamp(y / ARROW))
-            }}
+      <div className="flex flex-col gap-3">
+        <div className="grid items-start gap-3 md:grid-cols-[1fr_1.3fr]">
+          <ResponsiveChart
+            className="min-w-0"
+            square
+            build={buildInertial}
+            overlay={
+              <DraggablePoints
+                points={[tip]}
+                onChange={(pts) => {
+                  const p = pts[0]
+                  if (p) set({ u0: clamp((p[0] - 1) / ARROW), v0: clamp(p[1] / ARROW) })
+                }}
+                colour={tk.tab1}
+                labels={['kick']}
+              />
+            }
           />
-        </Plot>
-        <Plot x={ea} y={xia}>
-          <Curve name="Hill's linear solution" x={r.hillEta} y={r.hillXi} emphasis dashed width={1} />
-          <Curve name="epicycle (whole run)" x={r.eta} y={r.xi} slot={0} width={1} muted />
-          <Curve name="epicycle" x={upTo(r.eta)} y={upTo(r.xi)} slot={0} stale={computed.stale} />
-          <Points name="particle" x={[r.eta[i]]} y={[r.xi[i]]} emphasis live />
-        </Plot>
-      </Plots>
-    </Figure>
+          <ResponsiveChart className="min-w-0" aspect={1.3} narrowAspect={1.3} build={buildRotating} />
+        </div>
+        <ReadoutGroups
+          groups={[
+            {
+              title: 'frequencies',
+              items: [
+                { label: 'κ / Ω, theory', value: formatNumber(kappa) },
+                {
+                  label: 'κ / Ω, measured as 360° / azimuth swept',
+                  value: Number.isFinite(swept) ? formatNumber(360 / swept) : '—',
+                },
+                {
+                  label: 'radial period, between pericentres',
+                  value: Number.isFinite(radialPeriod) ? formatNumber(radialPeriod) : '—',
+                },
+                {
+                  label: 'azimuth swept between pericentres',
+                  value: Number.isFinite(swept) ? `${swept.toFixed(2)}°` : '—',
+                },
+              ],
+            },
+            {
+              title: `at t = ${r.t[i].toFixed(2)}`,
+              items: [
+                { label: 'ξ (radial offset)', value: formatNumber(r.xi[i]) },
+                { label: 'η (azimuthal offset)', value: formatNumber(r.eta[i]) },
+                { label: 'energy error E − E₀', value: formatNumber(r.energy[i] - r.energy[0]) },
+              ],
+            },
+          ]}
+        />
+      </div>
+    </FigureFrame>
   )
 }

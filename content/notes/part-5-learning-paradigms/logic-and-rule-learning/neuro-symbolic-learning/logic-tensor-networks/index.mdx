@@ -1,28 +1,189 @@
 ---
 title: 'Logic tensor networks'
 kind: technique
-summary: 'Logic tensor networks ground constants as vectors, predicates as networks returning truth values and quantifiers as smooth aggregators. Training maximises the fuzzy satisfaction of a knowledge base of axioms, so facts and rules train the same networks (Badreddine et al.).'
-tags: [logic, neuro-symbolic, deep-learning]
-aliases: ['LTN', 'real logic']
+summary: 'Logic Tensor Networks ground constants as vectors, predicates as networks returning truth values and quantifiers as smooth aggregators. Training maximises the fuzzy satisfaction of a knowledge base of axioms, so facts and rules train the same networks.'
+tags: [logic, neuro-symbolic, deep-learning, semi-supervised-learning, worked-example]
+aliases: ['LTN', 'real logic', 'Logic Tensor Network']
 requires: [fuzzy-logic-relaxations]
-related: [semantic-loss]
-references: []
-status: stub
-updated: 2026-10-17
+related:
+  [
+    semantic-loss,
+    deepproblog,
+    probabilistic-soft-logic,
+    markov-logic-networks,
+    multilayer-perceptron,
+    semi-supervised-learning,
+    knowledge-graph-embeddings,
+  ]
+references: [badreddine2022ltn, serafini2016ltn, vankrieken2022fuzzy, giunchiglia2022constraints, hu2016harnessing]
+status: draft
+updated: 2026-12-05
 ---
 
+import { LtnRegions } from './LtnRegions'
+
 <Definition>
-To be written.
+A <Gloss name="ltn" /> interprets a first-order language in real numbers, a semantics called **Real Logic**
+<Cite id="badreddine2022ltn" />. Each constant is grounded as a vector, each function as a map between vectors and each
+predicate as a network that returns a truth value in $[0, 1]$. Connectives are fuzzy operators and quantifiers are
+aggregators over the groundings of a variable. A knowledge base is a set of closed formulas, its **satisfaction** is an
+aggregate of their truth values, and training adjusts the parameters of every grounding to maximise it. Labelled facts
+and general rules are axioms of the same kind, so both train the same networks.
 </Definition>
 
 ## Problem
 
+A classifier learns from labelled examples. Prior knowledge about the classes, such as "nothing is both a cat and a
+dog" or "every parent of a parent is a grandparent", says something about every input, labelled or not, but has no
+place in a loss built from labels. Writing each rule as a custom penalty works for one rule at a time and gives no
+common semantics for combining them.
+
+Logic Tensor Networks provide that semantics. Data and knowledge are written in one first-order language. Every
+formula, whether a single labelled fact or a quantified rule, has a differentiable truth value. One objective, the
+satisfaction of the knowledge base, trains all the networks. The same trained groundings answer queries, including
+formulas that were never in the knowledge base.
+
 ## Mechanism
+
+### Grounding
+
+A **grounding** $\Gcal$ assigns real-valued meanings to the symbols of the language
+<Cite id="serafini2016ltn" />:
+
+- a constant $c$ to a vector $\Gcal(c) \in \reals^d$, either a fixed feature vector or a learned embedding;
+- a function symbol $f$ of arity $k$ to a map $\Gcal(f) : \reals^{k d} \to \reals^d$;
+- a predicate symbol $P$ of arity $k$ to a map $\Gcal(P) : \reals^{k d} \to [0, 1]$, typically a small network
+  with a sigmoid output;
+- a variable $x$ to a finite sequence of vectors, the objects it ranges over, often a minibatch.
+
+Learnable parts of the grounding share one parameter vector $\thetavec$. A predicate network applied to a variable
+returns one truth value per object, so an atom with free variables evaluates to a tensor with one axis per variable.
+
+### Connectives and quantifiers
+
+The connectives are a <NoteLink to="fuzzy-logic-relaxations">fuzzy-logic relaxation</NoteLink>. The recommended
+configuration, product Real Logic, uses the standard negation $1 - a$, the product t-norm $ab$ for conjunction, the
+probabilistic sum $a + b - ab$ for disjunction and the Reichenbach implication $1 - a + ab$
+<Cite id="badreddine2022ltn" />. Each operator works elementwise on tensors, broadcasting over the variables of its two
+arguments.
+
+A quantifier aggregates the axis of its variable. Universal quantification uses the generalised mean of the errors,
+
+$$
+\begin{aligned}
+\forall x \, \varphi(x) \;\mapsto\; A_{\text{pME}}(a_1, \dots, a_n)
+&= 1 - \paren{\frac{1}{n} \sum_{i=1}^{n} (1 - a_i)^p}^{1/p},
+\end{aligned}
+$$
+
+and existential quantification the generalised mean $A_{\text{pM}} = \paren{\frac{1}{n} \sum_i a_i^p}^{1/p}$, where
+$a_i$ is the truth value of $\varphi$ for the $i$-th object and $p \ge 1$. A larger $p$ moves $A_{\text{pME}}$
+towards the minimum, so a few counterexamples weigh more. With $p = 2$, $A_{\text{pME}}$ is one minus the
+root-mean-square error of the truth values from 1.
+
+**Guarded quantification** restricts a quantifier to the objects that meet a condition, as in "for every pair of
+people whose ages differ by more than 30". The aggregation then runs over the objects that pass the condition only.
+**Diagonal quantification** pairs the $i$-th object of one variable with the $i$-th of another, which is how labelled
+pairs (an image and its class) enter a formula.
+
+### Learning, querying and reasoning
+
+A knowledge base $\Kcal$ is a set of closed formulas. Its satisfaction, $\text{SatAgg}$, combines the truth values of
+its formulas with an aggregator, again the generalised mean of the errors. Learning seeks the parameters that maximise
+it:
+
+$$
+\thetavec^\star = \argmax_{\thetavec} \; \text{SatAgg}_{\phi \in \Kcal} \, \Gcal_{\thetavec}(\phi),
+$$
+
+where $\Gcal_{\thetavec}(\phi)$ is the truth value of formula $\phi$ under the grounding with parameters $\thetavec$.
+
+Training runs a gradient method on $1 - \text{SatAgg}$. Labels enter as atoms or as quantified formulas over the
+labelled objects, such as $\forall x_A \, A(x_A)$ for the examples labelled $A$. Rules enter as formulas over all
+objects, labelled and unlabelled. A rule over unlabelled data therefore acts as a regulariser, which makes LTNs a
+method of <NoteLink to="semi-supervised-learning">semi-supervised learning</NoteLink>.
+
+A **query** is any formula evaluated under the trained grounding: the truth of $A(c)$ for a new object $c$, or of a
+rule that was never in the knowledge base. Querying measures what the trained networks happen to believe. Badreddine et
+al. also define reasoning as logical consequence: $\phi$ follows from $\Kcal$ if every grounding that satisfies
+$\Kcal$ to a threshold also satisfies $\phi$. They check it by refutation, searching for a grounding that
+satisfies $\Kcal$ while violating $\phi$; if the search fails, $\phi$ is taken to follow.
+
+### Stable operators
+
+Product Real Logic still has vanishing and exploding
+gradients at the edges of $[0, 1]$. The product $ab$ has no gradient at $a = b = 0$. The gradient of the
+generalised mean grows without bound when all its inputs approach 0, and that of the generalised mean of the errors when
+all its inputs approach 1. Stable product Real Logic moves truth values off the dangerous edge before such an operator,
+with $\pi_0(a) = (1 - \epsilon) a + \epsilon$ away from 0 and $\pi_1(a) = (1 - \epsilon) a$ away from 1, for a small
+$\epsilon$ such as $10^{-4}$ <Cite id="badreddine2022ltn" />.
 
 ## Worked example
 
+Take three objects and two predicates with current truth values $A = (0.9, 0.8, 0.3)$ and $B = (0.2, 0.6, 0.7)$. The
+knowledge base has two rules: $\phi_1 = \forall x \, (A(x) \rightarrow \neg B(x))$ and
+$\phi_2 = \forall x \, (A(x) \lor B(x))$. Use product Real Logic with $p = 2$ for both the quantifier and SatAgg.
+
+1. Groundings of $\phi_1$. The Reichenbach implication with consequent $c = 1 - B(x)$ gives $1 - a + ac$:
+   $1 - 0.9 + 0.9 \times 0.8 = 0.82$, $1 - 0.8 + 0.8 \times 0.4 = 0.52$ and $1 - 0.3 + 0.3 \times 0.3 = 0.79$.
+2. Quantifier for $\phi_1$. The errors are $0.18$, $0.48$ and $0.21$, their mean square is $0.1023$, and
+   $\Gcal(\phi_1) = 1 - \sqrt{0.1023} = 0.680$.
+3. Groundings of $\phi_2$. The probabilistic sum gives $0.92$, $0.92$ and $0.79$.
+4. Quantifier for $\phi_2$. The errors $0.08$, $0.08$ and $0.21$ have mean square $0.0190$, so
+   $\Gcal(\phi_2) = 0.862$.
+5. Satisfaction. The two formula errors $0.320$ and $0.138$ have mean square $0.0606$, so
+   $\text{SatAgg} = 1 - \sqrt{0.0606} = 0.754$ and the loss is $0.246$.
+6. Gradient. Differentiating the satisfaction through steps 1 to 5 gives
+   $\partial \text{SatAgg} / \partial A = (0.019, -0.173, -0.057)$ and
+   $\partial \text{SatAgg} / \partial B = (-0.104, -0.249, 0.057)$.
+
+The second object, where $A$ and $B$ are both fairly true, takes the largest push: both predicates are lowered there,
+$B$ more than $A$. The implication's derivative for its consequent is $a = 0.8$ and for its antecedent
+$-(1 - c) = -0.6$, so the rule mostly concludes "not $B$" rather than denying $A$. The third object is moved from $A$
+towards $B$ by equal and opposite amounts, because the disjunction rewards raising $B$ and the implication penalises
+keeping $A$.
+
+The figure trains two predicate networks on points from labels and the same two rules, each of which can be switched
+off.
+
+<LtnRegions />
+
 ## Cost
+
+One evaluation of the satisfaction costs one forward pass of each
+predicate network per grounding of each atom. A formula with $k$ free variables over domains of size $n$ has $n^k$
+groundings, so binary predicates under two quantifiers cost $n^2$ network calls. Training on minibatches keeps $n$
+small, at the price of quantifying over a sample rather than the whole domain. The backward pass costs about as much
+again. With $m$ axioms the cost is the sum of their costs, and there is no inference step beyond the forward pass,
+unlike probabilistic methods that count models.
 
 ## Trade-offs
 
+Against the <NoteLink to="semantic-loss">semantic loss</NoteLink> and <NoteLink to="deepproblog">DeepProbLog</NoteLink>,
+LTNs evaluate first-order formulas in one pass with no compilation and no model counting, and they handle quantifiers
+over large domains by aggregation. The price is semantics. A fuzzy truth value is not a probability, and two equivalent
+formulas can train the networks differently, so the knowledge base must be written with the operators' behaviour in
+mind <Cite id="vankrieken2022fuzzy" />.
+
+Against hand-written penalty terms and rule distillation <Cite id="hu2016harnessing" />, an LTN gives every rule the
+same semantics and lets new formulas be queried after training. Against
+<NoteLink to="probabilistic-soft-logic">probabilistic soft logic</NoteLink>, which also relaxes logic to $[0, 1]$, LTNs
+learn the groundings of the predicates as neural networks rather than inferring truth values of ground atoms, so they
+apply to new objects without new inference <Cite id="giunchiglia2022constraints" />.
+
 ## Pitfalls
+
+- Trivial satisfaction. Positive labels alone are satisfied by predicates that are true everywhere.
+  Negative labels or rules that exclude, such as "A implies not B", are
+  needed to give a predicate a boundary. The figure shows the overlap that remains without them.
+- Implications satisfied by denying the antecedent. A rule $\forall x \, (A(x) \rightarrow B(x))$ over many objects
+  where $A$ is false pushes mostly on $A$. Guarded quantification over the objects where the antecedent holds is one
+  remedy.
+- The aggregation exponent changes the meaning. A small $p$ lets a rule hold on average while failing on some objects;
+  a large $p$ concentrates the gradient on the worst object and can make training unstable. Badreddine et al. raise
+  the existential exponent during training rather than fixing it <Cite id="badreddine2022ltn" />.
+- Satisfaction near 1 is not proof. A high truth value of a queried formula says what the trained networks believe on
+  the objects seen, not that the formula follows from the knowledge base. Reasoning by refutation addresses this at
+  the cost of further optimisation runs.
+- Quantifying over a minibatch. A universally quantified rule is enforced on the sampled objects; with small batches
+  the satisfaction is noisy, and rare violations may never be sampled.

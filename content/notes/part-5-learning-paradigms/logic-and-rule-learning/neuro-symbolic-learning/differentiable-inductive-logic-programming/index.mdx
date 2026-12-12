@@ -1,28 +1,243 @@
 ---
 title: 'Differentiable inductive logic programming'
 kind: technique
-summary: 'Differentiable ILP learns rules by gradient descent. ∂ILP weights candidate clauses from templates and runs fuzzy forward chaining for fixed steps; Neural LP and DRUM learn weighted chains of relations as products of adjacency matrices. Large weights read back as rules.'
-tags: [logic, neuro-symbolic, deep-learning, inductive-logic-programming]
+summary: 'Differentiable ILP learns a logic program by gradient descent: a softmax over a template''s candidate clauses, forward chaining on truth values in $[0, 1]$ with fuzzy conjunction, and cross-entropy on the examples. Neural LP and DRUM do this for chain rules on knowledge graphs.'
+tags: [logic, neuro-symbolic, rule-learning, worked-example]
 aliases: ['dILP', 'differentiable ILP', 'Neural LP', 'DRUM']
 requires: [inductive-logic-programming, fuzzy-logic-relaxations]
-related: [knowledge-graph-rule-mining, foil]
-references: []
-status: stub
-updated: 2026-10-17
+related:
+  [
+    knowledge-graph-rule-mining,
+    foil,
+    learning-from-failures,
+    meta-interpretive-learning,
+    predicate-invention,
+    horn-clauses-and-logic-programs,
+    neural-theorem-provers,
+    label-noise,
+  ]
+references: [evans2018dilp, yang2017neurallp, sadeghian2019drum, payani2019dnl, dong2019nlm, cropper2022ilp30]
+status: draft
+updated: 2026-12-05
 ---
 
+import { DilpTraining } from './DilpTraining'
+
 <Definition>
-To be written.
+**Differentiable inductive logic programming** (∂ILP) learns a <NoteLink to="horn-clauses-and-logic-programs">logic
+program</NoteLink> from positive and negative examples by <NoteLink to="gradient-descent">gradient descent</NoteLink>
+<Cite id="evans2018dilp" />. A program template fixes a finite set of candidate clauses for each predicate to be
+learned, and a softmax over learned weights says how strongly each candidate is believed. Forward chaining runs on truth
+values in $[0, 1]$, with a fuzzy conjunction for clause bodies and the softmax mixture over the candidates, for a fixed
+number of steps. The cross-entropy between the final truth values of the example atoms and their labels is a smooth
+function of the weights. After training, the most probable clauses are read off as the program.
 </Definition>
 
 ## Problem
 
+<NoteLink to="inductive-logic-programming">Inductive logic programming</NoteLink> (<Gloss name="ilp" form="short" />) is
+given background knowledge $B$, a set of definite clauses, together with positive examples $E^+$ and negative examples
+$E^-$, which are ground atoms of a target predicate. It searches for a hypothesis $H$, a set of clauses, such that
+$B \cup H \models e$ for every $e \in E^+$ and for no $e \in E^-$. Symbolic learners such as
+<NoteLink to="foil">FOIL</NoteLink> or <NoteLink to="learning-from-failures">Popper</NoteLink> search a discrete space
+of clauses for a hypothesis that is consistent with the examples.
+
+The discrete search has two limits. A mislabelled example can make the intended program inconsistent with the data,
+and a learner that demands consistency then returns a different program or none <Cite id="evans2018dilp" />. The search
+also needs crisp facts. A fact supplied by a perception model, such as the digit shown in an image, arrives as a
+probability, and a symbolic learner has no way to weigh it.
+
+∂ILP replaces the search by continuous optimisation. Every candidate clause is present in a soft program at once, with
+a weight. The examples are classified by the soft program's truth values, and the weights move to reduce the
+classification error. Noise in the labels becomes noise in a loss, and uncertain facts become truth values between 0
+and 1.
+
 ## Mechanism
+
+### Ground atoms and valuations
+
+The language has a finite set of constants and predicates. A **ground atom** applies a predicate to constants, as in
+$\text{parent}(\text{ann}, \text{bob})$. The family database of the
+<NoteLink to="inductive-logic-programming">ILP notes</NoteLink> has 7 people, so $\text{parent}/2$ has $7^2 = 49$
+ground atoms, $\text{female}/1$ has $7$ and the target $\text{grandparent}/2$ has $49$. A **valuation**
+$\avec \in [0, 1]^{105}$ gives each of these 105 atoms a truth value. The initial valuation $\avec_0$ is 1 on the
+background facts and 0 elsewhere.
+
+### Templates and candidate clauses
+
+A **rule template** states how many existential variables a clause may use, how many atoms its body may have and
+whether the body may mention the predicates being learned. The candidates of a template are all clauses that fit it,
+minus those that are unsafe (a head variable missing from the body), circular (the head repeated in the body) or
+duplicates of another candidate with the body reordered. Evans and Grefenstette require exactly two body atoms and give
+each learned predicate two templates. The figure below allows one or two body atoms and one existential variable $Z$,
+which gives 24 candidates for $\text{grandparent}(X, Y)$ over $\text{parent}$ and $\text{female}$.
+
+The template is the language bias. A learned program can only contain clauses the templates generate, so the template
+must be wide enough to hold the target and narrow enough to keep the candidate count small.
+
+### One step of soft forward chaining
+
+A clause $c$ maps a valuation $\avec$ to the truth values $F_c(\avec)$ of the head atoms it derives. For the clause
+$\text{gp}(X, Y) \leftarrow \text{parent}(X, Z), \text{parent}(Z, Y)$, the head atom $\text{gp}(x, y)$ receives
+
+$$
+F_c(\avec)[\text{gp}(x, y)] = \max_{z} \; \avec[\text{parent}(x, z)] \cdot \avec[\text{parent}(z, y)].
+$$
+
+The product is the <NoteLink to="fuzzy-logic-relaxations">product t-norm</NoteLink> for the conjunction of the body,
+and the maximum over the constant $z$ relaxes the existential quantifier. On crisp inputs the formula reproduces the
+ordinary consequence of the clause.
+
+Let $\wvec$ be the weights of one template's candidates and $\pvec = \operatorname{softmax}(\wvec)$ their
+probabilities, so $p_c = e^{w_c} / \sum_k e^{w_k}$. One inference step mixes the candidates' consequences,
+$\bvec_t = \sum_c p_c F_c(\avec_t)$, and combines the mixture with the previous valuation:
+
+$$
+\avec_{t + 1} = \avec_t + \bvec_t - \avec_t \odot \bvec_t,
+$$
+
+the probabilistic sum, applied elementwise. Evans and Grefenstette tried the elementwise maximum first and switched to
+the probabilistic sum because the maximum passes gradient to only one of its arguments <Cite id="evans2018dilp" />. A
+fixed number $T$ of steps bounds how deep a recursive program can chain.
+
+### The loss and its gradient
+
+Each example $e$ has a label $y_e \in \set{0, 1}$ and a predicted truth value $v_e = \avec_T[e]$. The loss over $N$
+examples is the <Gloss name="bce">binary cross-entropy</Gloss>
+
+$$
+L(\wvec) = -\frac{1}{N} \sum_{e} \brack{y_e \log v_e + (1 - y_e) \log (1 - v_e)}.
+$$
+
+Every operation above is differentiable in $\wvec$ almost everywhere, so any gradient method minimises $L$.
+
+The gradient has a direct reading in the simplest case: one template and one inference step from a crisp background.
+Then $v_e = \sum_c p_c d_{c, e}$, where $d_{c, e} \in \set{0, 1}$ records whether clause $c$ alone derives $e$. The
+softmax derivative $\partial p_k / \partial w_c = p_k (\delta_{kc} - p_c)$ gives
+
+$$
+\frac{\partial v_e}{\partial w_c} = \sum_k d_{k, e} \, p_k (\delta_{kc} - p_c) = p_c \paren{d_{c, e} - v_e}.
+$$
+
+Write $g_e = \partial L / \partial v_e$, which equals $-1 / (N v_e)$ for a positive example and $1 / (N (1 - v_e))$
+for a negative one. The chain rule gives
+
+$$
+\frac{\partial L}{\partial w_c} = p_c \sum_e g_e \paren{d_{c, e} - v_e}.
+$$
+
+A descent step raises $w_c$ when clause $c$ covers positives that the current mixture under-predicts and avoids
+negatives that the mixture over-predicts. The gradient is a soft coverage score, weighted towards the examples the
+current program gets most wrong, in the spirit of FOIL's information gain.
+
+### Reading off the program
+
+Training ends with a soft program. The crisp program keeps, for each template, the most probable candidate, or every
+candidate whose probability exceeds a threshold (Evans and Grefenstette use 0.1). Crisp forward chaining then checks the
+extracted program against the examples, since the soft program and its rounding can disagree.
+
+### Chain rules on knowledge graphs
+
+Neural LP restricts the program to chain rules
+$r(X, Y) \leftarrow r_1(X, Z_1), r_2(Z_1, Z_2), \dots, r_k(Z_{k-1}, Y)$ over a knowledge graph
+<Cite id="yang2017neurallp" />. With $\Mmat_r$ the adjacency matrix of relation $r$, the rule's groundings from entity
+$x$ are counted by $\evec_x\transpose \Mmat_{r_1} \Mmat_{r_2} \cdots \Mmat_{r_k}$. Neural LP replaces each factor by an
+attention-weighted sum $\sum_r \alpha_{t, r} \Mmat_r$ and learns the attention weights, so the matrix products play the
+role of forward chaining over a graph with millions of facts. DRUM adds low-rank factorisations of the attention so that
+several rules are learned at once <Cite id="sadeghian2019drum" />. The
+<NoteLink to="knowledge-graph-rule-mining">knowledge-graph rule mining</NoteLink> note compares these learners with
+symbolic miners. dNL-ILP learns clause bodies with fuzzy conjunction and disjunction units instead of enumerating
+candidates <Cite id="payani2019dnl" />, and Neural Logic Machines learn rule-like tensor operations with no readable
+program at all <Cite id="dong2019nlm" />.
 
 ## Worked example
 
+Take three candidates for $\text{gp}(X, Y)$ on the family database (Ann is the parent of Bob and Cid; Bob of Dee and
+Eve; Cid of Fay; Eve of Gus; Ann, Cid, Dee, Eve and Fay are female):
+
+$$
+\begin{aligned}
+c_1 &: \text{gp}(X, Y) \leftarrow \text{parent}(X, Z), \text{parent}(Z, Y), \\
+c_2 &: \text{gp}(X, Y) \leftarrow \text{parent}(X, Z), \text{female}(Y), \\
+c_3 &: \text{gp}(X, Y) \leftarrow \text{parent}(Z, X), \text{parent}(Z, Y).
+\end{aligned}
+$$
+
+Take four examples: $\text{gp}(\text{ann}, \text{dee})$ and $\text{gp}(\text{bob}, \text{gus})$ are positive, and
+$\text{gp}(\text{bob}, \text{cid})$ and $\text{gp}(\text{ann}, \text{cid})$ are negative. Use one inference step.
+
+1. Coverage. Clause $c_1$ derives both positives (Ann to Bob to Dee, Bob to Eve to Gus) and neither negative, so
+   $\dvec_1 = (1, 1, 0, 0)$ over the four examples in order. Clause $c_2$ derives every pair whose first person is a
+   parent and whose second is female: $\dvec_2 = (1, 0, 1, 1)$. Clause $c_3$ derives pairs with a shared parent: Bob
+   and Cid are both children of Ann, so $\dvec_3 = (0, 0, 1, 0)$.
+2. Initial weights. Start from $\wvec = (0, 0, 0)$, so each candidate has probability $1/3$.
+3. Predictions. Each $v_e$ is the probability mass of the clauses that derive $e$:
+   $\vvec = (2/3, 1/3, 2/3, 1/3)$.
+4. Loss. The cross-entropy is
+   $-\frac{1}{4} \brack{\log \tfrac{2}{3} + \log \tfrac{1}{3} + \log \tfrac{1}{3} + \log \tfrac{2}{3}} = 0.752$.
+5. Loss gradient per example. With $N = 4$, $g_e = -1/(4 v_e)$ for the positives and $1/(4(1 - v_e))$ for the
+   negatives: $\gvec = (-0.375, -0.75, 0.75, 0.375)$.
+6. Weight gradient. For $c_1$, the differences $\dvec_1 - \vvec = (1/3, 2/3, -2/3, -1/3)$ give
+   $\partial L / \partial w_1 = \tfrac{1}{3}(-0.125 - 0.5 - 0.5 - 0.125) = -0.417$. The same computation gives
+   $0.208$ for $c_2$ and $0.208$ for $c_3$. The three sum to zero, because adding a constant to every weight leaves the
+   softmax unchanged.
+7. Step. A gradient step of size 1 sets $\wvec = (0.417, -0.208, -0.208)$ and $\pvec = (0.483, 0.259, 0.259)$. The
+   predictions become $\vvec = (0.741, 0.483, 0.517, 0.259)$ and the loss falls to $0.513$.
+
+Clause $c_1$ gains weight because it is the only candidate that covers the second positive and the only one that
+avoids both negatives. Clauses $c_2$ and $c_3$ lose the same amount for different reasons: $c_2$ covers two negatives
+and $c_3$ covers one negative and no positive. Repeating the step drives $p_1$ towards 1, and the extracted program is
+$c_1$, the definition of grandparent.
+
+The figure runs the same computation on all 49 ordered pairs and all 24 candidates.
+
+<DilpTraining />
+
 ## Cost
+
+The valuation has one entry per ground atom, $\sum_p C^{\text{arity}(p)}$ entries for $C$ constants. A clause with
+$m$ distinct variables has $C^m$ groundings, and one inference step evaluates every grounding of every candidate. The
+recursive ancestor template in the figure has 62 candidates of up to three variables, so four steps on 7 constants
+compute up to $62 \times 7^3 \times 4 \approx 85{,}000$ products per evaluation of the loss.
+
+The candidate count grows quickly with the language. With $P$ predicates of arity 2 and three variables, each body
+atom has $9P$ possible forms, so a two-atom template has on the order of $(9P)^2 / 2$ candidates. Memory, not time, was
+the binding limit in the original work: Evans and Grefenstette restricted predicates to arity at most two for that
+reason <Cite id="evans2018dilp" />. Training takes hundreds to thousands of gradient
+steps, and several random restarts are common because the loss has local minima.
 
 ## Trade-offs
 
+Against symbolic ILP, ∂ILP tolerates noise. Evans and Grefenstette report reasonable performance with up to 20% of the
+training labels flipped, a setting in which a learner that demands consistency fails <Cite id="evans2018dilp" />. ∂ILP
+also accepts uncertain facts: in their experiments the background atoms came from a convolutional network that read
+handwritten digits. The cost is the template. A symbolic learner such as Popper searches an open space of programs with
+<NoteLink to="predicate-invention">predicate invention</NoteLink> and long clauses <Cite id="cropper2022ilp30" />. ∂ILP
+chooses among a fixed, enumerated set and needs memory for every candidate.
+
+Against a neural network trained on the same examples, ∂ILP generalises the way a program does. A learned
+$\text{grandparent}$ clause applies to any family, of any size, because it contains no constants. A network that maps
+pairs of people to labels has no such guarantee. The price is expressiveness: ∂ILP can only find programs its
+templates contain.
+
+Neural LP and DRUM trade the other way. Chain rules over relation matrices scale to knowledge graphs with millions of
+facts, but they cannot express rules with unary predicates, constants or branching bodies.
+
 ## Pitfalls
+
+- Local minima. Evans and Grefenstette report, for each task, the fraction of random initialisations that reached the
+  correct program, and that fraction is well below 1 on the harder tasks. Several restarts, selected by training loss,
+  are standard <Cite id="evans2018dilp" />.
+- Weight split among equivalent clauses. For ancestor, $X$ reaches $Y$ through a parent step at either end of the
+  chain, and both recursive clauses are correct. The softmax divides its mass between them, so a final probability
+  near $0.5$ can belong to a correct clause. Read probabilities as preferences within a template, not as confidence.
+- Too few inference steps. A recursive program with $T$ steps derives only chains of length up to about $T$. Longer
+  chains in the data then look like noise, and a non-recursive clause can fit better.
+- Imbalanced closed-world labels. Labelling every pair not in $E^+$ as negative gives 4 positives among 49 grandparent
+  examples. A program that derives nothing already reaches about 92% accuracy, so report the cross-entropy or the
+  accuracy on positives.
+- Soft programs that fit better than any crisp one. A mixture of clauses can approximate data that no single candidate
+  explains. The extracted program can then be much worse than the training loss suggests. Always check the extracted
+  program by crisp forward chaining.
+- A template that cannot hold the target. Gradient descent still returns the best-fitting mixture of whatever the
+  template allows, and the extracted program looks plausible while being wrong.

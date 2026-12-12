@@ -1,100 +1,177 @@
-import { useMemo, useState } from 'react'
-import { cutTree, mergeTree } from 'aifn-methods/unsupervised/clustering'
-import { toFlat, toRows, type Tensor } from 'aifn-compute/foundation/tensor'
-import { Slider } from 'aifn-render/controls'
-import { PanelSlot } from 'aifn-render/layout'
-import { Plot, Points, Readout, useAxis } from 'aifn-render/viz'
-import { registerView } from './registry'
+import { useCallback, useMemo, useState } from 'react'
+import { cutTree, dendrogram, type Merge } from 'omai-engine/cluster'
+import { isTensor, toFlat, type Tensor } from 'omai-engine/tensor'
+import { cartesian, lines, points as pointLayer } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { DraggableLine, NumberField, Readouts, ResponsiveChart, useTokens } from 'omai-render/react'
+import { classColour } from './ClassLegend'
 import { formatValue } from './format'
-import { TreeView } from 'aifn-render/diagram'
+import { registerView } from './registry'
 
 export type DendrogramPanelProps = {
   /**
-   * A linkage matrix [n − 1, 4] in SciPy's format (from `aifn-methods/unsupervised/cluster`'s `linkage` or an
-   * `agglomerative` model).
+   * The merges of an agglomerative clustering: omai-engine `linkageMatrix` rows `[left, right, height, size]` (SciPy's
+   * format), as an array or an [n − 1, 4] tensor.
    */
-  merges: Tensor
+  merges: readonly Merge[] | Tensor
   /** Where the tree is cut (a merge height); merges above it are undone. */
   cut: number
   onCut: (height: number) => void
   /** Point labels (default the point ids). */
   leafLabels?: readonly string[]
   /** The clustered points [n, 2], drawn beside the tree in their clusters' colours. */
-  points?: Tensor
+  points?: Tensor | readonly (readonly number[])[]
 }
 
-const CLUSTER_NAMES = Array.from({ length: 8 }, (_, k) => `cluster ${k}`)
+/** The merges as `Merge` rows, from an array or an [n − 1, 4] tensor. */
+function mergeRows(merges: readonly Merge[] | Tensor): Merge[] {
+  if (!isTensor(merges)) return merges.map((r): Merge => [r[0], r[1], r[2], r[3]])
+  const flat = toFlat(merges)
+  return Array.from({ length: merges.shape[0] ?? 0 }, (_, i): Merge => [
+    flat[4 * i] ?? 0,
+    flat[4 * i + 1] ?? 0,
+    flat[4 * i + 2] ?? 0,
+    flat[4 * i + 3] ?? 0,
+  ])
+}
 
 /**
- * A dendrogram of agglomerative merges, drawn by `TreeView` with nodes at their merge heights, and a cut: every
- * cluster below the cut in its own colour, the merges above it dimmed. The cut height has a slider (with the number
- * of clusters it gives as a readout); with `points`, the points are drawn beside the tree in the same colours.
+ * A dendrogram of agglomerative merges at their heights, drawn as elbows on a height axis from omai-engine
+ * `dendrogram` (leaf order and link positions), and a cut (omai-engine `cutTree`): every cluster below the cut in its
+ * own colour, the merges above it muted. Drag the cut line, or type its height; the number of clusters it gives is a
+ * readout. With `points`, the points are drawn beside the tree in the same colours.
  */
 export function DendrogramPanel({ merges, cut, onCut, leafLabels, points }: DendrogramPanelProps) {
-  const tree = useMemo(() => mergeTree(merges), [merges])
-  const n = merges.shape[0] + 1
-  const heights = useMemo(() => toRows(merges).map((r) => r[2]), [merges])
-  const top = heights.length ? heights[heights.length - 1] : 1
-  const labels = useMemo(() => toFlat(cutTree(merges, { height: cut })), [merges, cut])
-  // Each node below the cut takes the cluster of its leaves; nodes above it are dimmed.
-  const tone = useMemo(() => {
-    const out = new Array<number | 'neutral'>(tree.nodes.length)
-    const firstLeaf = (v: number): number => (tree.nodes[v].children.length ? firstLeaf(tree.nodes[v].children[0]) : v)
-    for (const node of tree.nodes) out[node.id] = (node.height ?? 0) <= cut ? labels[firstLeaf(node.id)] % 8 : 'neutral'
-    return out
-  }, [tree, labels, cut])
+  const t = useTokens()
+  const list = useMemo(() => mergeRows(merges), [merges])
+  const n = list.length + 1
+  const top = list[list.length - 1]?.[2] ?? 1
+  const labels = useMemo(() => cutTree(list, n, { height: cut }), [list, n, cut])
+  const tree = useMemo(() => dendrogram(list, n), [list, n])
   const clusters = new Set(labels).size
-  const groups = useMemo(() => labels.map((l) => l % 8), [labels])
-  const xAxis = useAxis({ label: 'x₀' })
-  const yAxis = useAxis({ label: 'x₁', equal: xAxis })
+
+  // The elbows of every merge, grouped by colour: a cluster's colour below the cut, muted above it.
+  const elbows = useMemo(() => {
+    const heightOf = (id: number) => (id < n ? 0 : (list[id - n]?.[2] ?? 0))
+    const firstLeaf = (id: number): number => (id < n ? id : firstLeaf(list[id - n]?.[0] ?? 0))
+    const byColour = new Map<string, { x: number[]; y: number[] }>()
+    tree.links.forEach((link, i) => {
+      const merge = list[i]
+      if (!merge) return
+      const below = link.height <= cut
+      const colour = below ? classColour(t, labels[firstLeaf(n + i)] ?? 0) : t.muted
+      const line = byColour.get(colour) ?? { x: [], y: [] }
+      const [x0 = 0, x1 = 0] = link.childX
+      line.x.push(x0, x0, x1, x1, Number.NaN)
+      line.y.push(heightOf(merge[0]), link.height, link.height, heightOf(merge[1]), Number.NaN)
+      byColour.set(colour, line)
+    })
+    return [...byColour.entries()].map(([colour, l]) => ({ colour, ...l }))
+  }, [tree, list, n, cut, labels, t])
+
+  const leafName = useCallback(
+    (v: number) => {
+      const i = Math.round(v)
+      if (Math.abs(v - i) > 1e-6 || i < 0 || i >= n || n > 40) return ''
+      const leaf = tree.leaves[i] ?? i
+      return leafLabels?.[leaf] ?? String(leaf)
+    },
+    [tree, n, leafLabels],
+  )
+  const buildTree = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [lines(elbows.map((e) => ({ x: e.x, y: e.y, colour: e.colour, width: e.colour === t.muted ? 1 : 1.8 })))],
+        {
+          figure: fig,
+          legend: false,
+          tooltip: false,
+          x: {
+            label: 'leaf',
+            limits: [-0.5, n - 0.5],
+            format: leafName,
+            splitLine: false,
+            ...(n <= 40 ? { ticks: { interval: 1 } } : {}),
+          },
+          y: { label: 'merge height', limits: [0, top * 1.05] },
+        },
+      ),
+    [elbows, n, top, leafName, t],
+  )
+
   const scatter = useMemo(() => {
     if (!points) return null
-    const rows = toRows(points)
-    return { x: rows.map((r) => r[0]), y: rows.map((r) => r[1]) }
+    const flat = isTensor(points) ? toFlat(points) : points.flatMap((r) => [r[0] ?? 0, r[1] ?? 0])
+    const d = isTensor(points) ? (points.shape[1] ?? 2) : 2
+    const m = Math.floor(flat.length / d)
+    return {
+      x: Array.from({ length: m }, (_, i) => flat[i * d] ?? 0),
+      y: Array.from({ length: m }, (_, i) => flat[i * d + 1] ?? 0),
+    }
   }, [points])
+  const buildPoints = useCallback(
+    (fig: Figure) => {
+      if (!scatter) return cartesian([], { figure: fig })
+      const ids = [...new Set(labels)].sort((a, b) => a - b)
+      return cartesian(
+        [
+          pointLayer(
+            ids.map((c) => {
+              const at = labels.flatMap((l, i) => (l === c ? [i] : []))
+              return {
+                name: `cluster ${c}`,
+                x: at.map((i) => scatter.x[i] ?? 0),
+                y: at.map((i) => scatter.y[i] ?? 0),
+                colour: classColour(t, c),
+              }
+            }),
+          ),
+        ],
+        { figure: fig, legend: false, aspect: 'equal', x: { label: 'x₀' }, y: { label: 'x₁' } },
+      )
+    },
+    [scatter, labels, t],
+  )
+
   return (
-    <>
-      <PanelSlot slot="controls">
-        <Slider label="cut height" value={cut} min={0} max={top * 1.05} onChange={onCut} />
-      </PanelSlot>
-      <PanelSlot slot="readouts">
-        <Readout label="clusters at the cut" value={clusters} />
-        <Readout label="points" value={n} />
-        <Readout label="top merge" value={formatValue(top)} />
-      </PanelSlot>
-      <div className={scatter ? 'grid grid-cols-[3fr_2fr] gap-2' : undefined}>
-        <TreeView
-          tree={tree}
-          heightAxis
-          ariaLabel="A dendrogram"
-          nodeLabels={(v) => (v < n ? (leafLabels?.[v] ?? (n <= 40 ? String(v) : '')) : '')}
-          nodeTone={(v) => tone[v]}
-          nodeState={(v) => ((tree.nodes[v].height ?? 0) <= cut ? 'done' : 'idle')}
-          edgeTone={(v) => tone[v]}
-          siblingGap={0.2}
+    <div className="flex min-w-0 flex-col gap-3">
+      <NumberField label="cut height" value={cut} min={0} max={top * 1.05} onChange={onCut} />
+      <div className={scatter ? 'grid grid-cols-1 gap-2 md:grid-cols-[3fr_2fr]' : undefined}>
+        <ResponsiveChart
+          aspect={(scatter ? 432 : 720) / 280}
+          build={buildTree}
+          overlay={
+            <DraggableLine axis="y" value={cut} onChange={onCut} min={0} max={top * 1.05} label="cut" colour={t.fg} />
+          }
         />
-        {scatter && (
-          <Plot x={xAxis} y={yAxis} legend={false}>
-            <Points name="points" x={scatter.x} y={scatter.y} group={groups} groupNames={CLUSTER_NAMES} />
-          </Plot>
-        )}
+        {scatter && <ResponsiveChart square build={buildPoints} />}
       </div>
-    </>
+      <Readouts
+        items={[
+          { label: 'clusters at the cut', value: clusters },
+          { label: 'points', value: n },
+          { label: 'top merge', value: formatValue(top) },
+        ]}
+      />
+    </div>
   )
 }
 
 /** A dendrogram that holds its own cut, starting halfway up the top merge (for the registry). */
-function DendrogramWithCut({ merges }: { merges: Tensor }) {
-  const rows = toRows(merges)
-  const [cut, setCut] = useState(() => (rows.length ? rows[rows.length - 1][2] / 2 : 0))
+function DendrogramWithCut({ merges }: { merges: readonly Merge[] | Tensor }) {
+  const [cut, setCut] = useState(() => {
+    const rows = mergeRows(merges)
+    return (rows[rows.length - 1]?.[2] ?? 0) / 2
+  })
   return <DendrogramPanel merges={merges} cut={cut} onCut={setCut} />
 }
 
-// A linkage matrix is a plain tensor; the view is drawn when asked for by key ('linkage/dendrogram').
-registerView<Tensor>({
+// A linkage matrix is plain data; the view is drawn when asked for by key ('linkage/dendrogram').
+registerView<readonly Merge[] | Tensor>({
   key: 'linkage/dendrogram',
   kind: 'linkage',
-  description: 'Agglomerative merges as a dendrogram at their heights, with a cut colouring the clusters below it.',
+  description:
+    'Agglomerative merges as a dendrogram at their heights, with a draggable cut colouring the clusters below it.',
   title: () => 'Dendrogram',
   render: (merges) => <DendrogramWithCut merges={merges} />,
 })

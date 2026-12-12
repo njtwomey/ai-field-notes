@@ -1,41 +1,34 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+
+type Mode = 'ct_windowing' | 'multispectral' | 'wsi_pyramid' | 'depth_sensing'
+
+const MODES: { value: Mode; label: string }[] = [
+  {
+    value: 'ct_windowing',
+    label: 'CT Volumes: Hounsfield Unit (HU) Windowing & Leveling (Hounsfield 1973)',
+  },
+  {
+    value: 'multispectral',
+    label: 'Multispectral Imagery: Sentinel-2 Surface Reflectance Bands (Drusch 2012)',
+  },
+  {
+    value: 'wsi_pyramid',
+    label: 'Digital Pathology: Gigapixel Pyramidal Multi-Resolution Tiling (Macenko 2009)',
+  },
+  {
+    value: 'depth_sensing',
+    label: 'Range & Depth: Active IR / Time-of-Flight Quadratic Error Growth (Newcombe 2011)',
+  },
+]
 
 export function SpecialisedImagingDataVisualizer() {
-  const state = useFigureState({
-    imagingMode: choice<'ct_windowing' | 'multispectral' | 'wsi_pyramid' | 'depth_sensing'>(
-      [
-        {
-          value: 'ct_windowing',
-          label: 'CT Volumes: Hounsfield Unit (HU) Windowing & Leveling (Hounsfield 1973)',
-        },
-        {
-          value: 'multispectral',
-          label: 'Multispectral Imagery: Sentinel-2 Surface Reflectance Bands (Drusch 2012)',
-        },
-        {
-          value: 'wsi_pyramid',
-          label: 'Digital Pathology: Gigapixel Pyramidal Multi-Resolution Tiling (Macenko 2009)',
-        },
-        {
-          value: 'depth_sensing',
-          label: 'Range & Depth: Active IR / Time-of-Flight Quadratic Error Growth (Newcombe 2011)',
-        },
-      ],
-      'ct_windowing',
-      { label: 'specialised modality' },
-    ),
-    paramLevel: slider(-600, 800, 40, {
-      step: 20,
-      label: 'window level L / target band / distance parameter',
-    }),
-    paramWidth: slider(100, 2000, 400, {
-      step: 50,
-      label: 'window width W / patch size / baseline parameter',
-    }),
-  })
+  const tk = useTokens()
+  const { values, set } = useParams({ imagingMode: 'ct_windowing' as Mode, paramLevel: 40, paramWidth: 400 })
 
-  const { imagingMode, paramLevel, paramWidth } = state
+  const { imagingMode, paramLevel, paramWidth } = values
 
   const results = useMemo(() => {
     if (imagingMode === 'ct_windowing') {
@@ -174,57 +167,94 @@ export function SpecialisedImagingDataVisualizer() {
     }
   }, [imagingMode, paramLevel, paramWidth])
 
-  const axisX = useAxis({ label: results.axisXLabel, range: results.xRange })
-  const axisY = useAxis({ label: results.axisYLabel, range: results.yRange })
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name:
+                imagingMode === 'ct_windowing'
+                  ? 'Raw Unwindowed Linear Remapping'
+                  : imagingMode === 'multispectral'
+                    ? 'Clear Deep Water Reflectance Signature (%)'
+                    : imagingMode === 'wsi_pyramid'
+                      ? 'Raw Pyramid Layer Storage (MB x 10)'
+                      : 'Missing / Specular Dropout Pixels (% x 1.2)',
+              x: results.x,
+              y: results.baseline,
+              colour: tk.tab2,
+              dash: 'dashed',
+              width: 1.8,
+            },
+          ]),
+          lines([
+            {
+              name:
+                imagingMode === 'ct_windowing'
+                  ? 'Windowed Display Luminance [L, W]'
+                  : imagingMode === 'multispectral'
+                    ? 'Photosynthetic Canopy Reflectance Spectrum (%)'
+                    : imagingMode === 'wsi_pyramid'
+                      ? 'Extractable Image Patches Across Slide'
+                      : 'Depth Range Uncertainty σ_Z (mm)',
+              x: results.x,
+              y: results.y,
+              colour: tk.tab0,
+              width: 2.5,
+            },
+          ]),
+          points([{ name: 'Spectral / Spatial Samples', x: results.x, y: results.y, colour: tk.tab0, size: 7 }]),
+        ],
+        {
+          figure: fig,
+          title: 'Modality Sensor Response Function',
+          x: { label: results.axisXLabel, limits: results.xRange },
+          y: { label: results.axisYLabel, limits: results.yRange },
+        },
+      ),
+    [results, tk, imagingMode],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Specialised Imaging Data: Modality Formats, Dynamic Ranges, and Physical Scaling"
-      state={state}
-      hoverReadout={false}
-      readouts={
+      controls={
         <>
-          <Readout label="Acquisition Setting" value={results.stat1} />
-          <Readout label="Metric Measurement" value={results.stat2} />
-          <Readout label="Pipeline State" value={results.stat3} />
-          <Readout label="Physical Insight" value={results.warning} />
+          <Select
+            label="specialised modality"
+            value={imagingMode}
+            options={MODES}
+            onChange={(v) => set({ imagingMode: v })}
+          />
+          <NumberField
+            label="window level L / target band / distance parameter"
+            value={paramLevel}
+            onChange={(v) => set({ paramLevel: v })}
+            min={-600}
+            max={800}
+            step={20}
+          />
+          <NumberField
+            label="window width W / patch size / baseline parameter"
+            value={paramWidth}
+            onChange={(v) => set({ paramWidth: v })}
+            min={100}
+            max={2000}
+            step={50}
+          />
         </>
       }
+      readouts={[
+        { label: 'Acquisition Setting', value: results.stat1 },
+        { label: 'Metric Measurement', value: results.stat2 },
+        { label: 'Pipeline State', value: results.stat3 },
+        { label: 'Physical Insight', value: results.warning },
+      ]}
     >
-      <Plot x={axisX} y={axisY} title="Modality Sensor Response Function">
-        <Curve
-          name={
-            imagingMode === 'ct_windowing'
-              ? 'Raw Unwindowed Linear Remapping'
-              : imagingMode === 'multispectral'
-                ? 'Clear Deep Water Reflectance Signature (%)'
-                : imagingMode === 'wsi_pyramid'
-                  ? 'Raw Pyramid Layer Storage (MB x 10)'
-                  : 'Missing / Specular Dropout Pixels (% x 1.2)'
-          }
-          x={results.x}
-          y={results.baseline}
-          slot={2}
-          dashed
-          width={1.8}
-        />
-        <Curve
-          name={
-            imagingMode === 'ct_windowing'
-              ? 'Windowed Display Luminance [L, W]'
-              : imagingMode === 'multispectral'
-                ? 'Photosynthetic Canopy Reflectance Spectrum (%)'
-                : imagingMode === 'wsi_pyramid'
-                  ? 'Extractable Image Patches Across Slide'
-                  : 'Depth Range Uncertainty σ_Z (mm)'
-          }
-          x={results.x}
-          y={results.y}
-          slot={0}
-          width={2.5}
-        />
-        <Points name="Spectral / Spatial Samples" x={results.x} y={results.y} slot={0} size={7} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={720 / 280} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

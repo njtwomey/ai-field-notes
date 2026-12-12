@@ -3,24 +3,211 @@ title: 'M-estimators and Huber regression'
 kind: concept
 summary: 'An M-estimator minimises $\sum_i \rho(r_i / s)$ for a loss $\rho$ that grows more slowly than the square. The Huber loss is quadratic for $|r| \le \delta$ and linear beyond, so each outlier has bounded influence; iteratively reweighted least squares fits it.'
 tags: [regression, robust-statistics, worked-example]
-aliases: ['Huber regression', 'Tukey biweight regression', 'robust linear regression']
+aliases: ['Huber regression', 'Tukey biweight regression', 'robust linear regression', 'redescending M-estimator']
 requires: [linear-regression, regression-losses, iteratively-reweighted-least-squares]
-related: [least-absolute-deviation-regression, high-breakdown-regression, student-t-distribution, residual-diagnostics]
-references: []
-status: stub
-updated: 2026-10-17
+related: [least-absolute-deviation-regression, high-breakdown-regression, random-sample-consensus-and-theil-sen-regression, student-t-distribution, residual-diagnostics, z-score-and-robust-outlier-detection]
+references: [huber1964, huber1973, hampel1974, holland1977, maronna2019, rousseeuw1987robust]
+status: draft
+updated: 2026-12-11
 ---
 
+import { HuberFit } from './HuberFit'
+
 <Definition>
-To be written.
+Take $n$ observations $(\xvec_i, y_i)$ with $\xvec_i \in \reals^p$ (a leading 1 for the intercept), coefficients
+$\betavec \in \reals^p$, residuals $r_i(\betavec) = y_i - \xvec_i^\top\betavec$ and a residual scale $s > 0$. An
+**M-estimator** of $\betavec$ minimises $\sum_{i=1}^n \rho\paren{r_i(\betavec)/s}$ for a symmetric loss $\rho$ with
+$\rho(0) = 0$ that grows more slowly than $u^2/2$ in the tails. **Huber regression** uses
+
+$$
+\rho_c(u) = \begin{cases} \frac12 u^2, & \abs{u} \le c, \\ c\abs{u} - \frac12 c^2, & \abs{u} > c, \end{cases}
+$$
+
+with tuning constant $c > 0$, usually $1.345$. In units of $y$ the loss turns from quadratic to linear at $\delta = cs$
+<Cite id="huber1973" />.
 </Definition>
 
 ## Intuition
 
+In <NoteLink to="linear-regression">least squares</NoteLink> every point pulls on the fitted line with a force
+proportional to its residual. A point 50 units off pulls ten times harder than a point 5 units off, so one gross error
+in $y$ can drag the whole fit. An M-estimator caps or removes that force. Under the Huber loss a point inside the
+threshold pulls exactly as in least squares, and a point beyond it pulls with the constant force $c$, however far away
+it is.
+
+The same idea reads as a weighting. The fit is a weighted least-squares fit in which each point's weight falls as its
+residual grows. Points near the line keep weight 1; far points get small weights. The weights depend on the fit and the
+fit depends on the weights, so the estimator is computed by alternating between the two.
+
+The loss and its effect on a single location estimate are in <NoteLink to="regression-losses">regression
+losses</NoteLink>. This note covers the regression estimator: its estimating equations, the algorithm that solves them,
+the scale it needs, and what it does not protect against.
+
 ## Details
+
+### Estimating equations and weights
+
+Write $\psi = \rho'$ for the **score function** and $u_i = r_i/s$ for the
+standardised residuals. Setting the gradient of $\sum_i \rho(u_i)$ with
+respect to $\betavec$ to zero gives the estimating equations
+
+$$
+\sum_{i=1}^n \psi\paren{\frac{y_i - \xvec_i^\top\betavec}{s}}\, \xvec_i = \zeros.
+$$
+
+For least squares $\psi(u) = u$ and these are the normal equations. For the Huber loss
+$\psi_c(u) = \max(-c, \min(c, u))$, the residual clipped to $[-c, c]$.
+
+Define the **weight function** $w(u) = \psi(u)/u$, with $w(0) = 1$. Then $\psi(u_i) = w(u_i)\,u_i$, and the estimating
+equations become $\sum_i w_i\, r_i\, \xvec_i = \zeros$ with $w_i = w(u_i)$. In matrix form, with
+$\Wmat = \diag(w_1, \dots, w_n)$,
+
+$$
+\Xmat\transpose\Wmat\paren{\yvec - \Xmat\betavec} = \zeros.
+$$
+
+These are the normal equations of <NoteLink to="heteroscedastic-regression">weighted least squares</NoteLink> with
+weights $w_i$. For the Huber loss $w_c(u) = \min\paren{1, c/\abs{u}}$: weight 1 inside the threshold and $c/\abs{u}$
+beyond.
+
+### Iteratively reweighted least squares
+
+The weights depend on $\betavec$, so the equations are solved by iteration <Cite id="holland1977" />. Start from an
+initial fit $\betavec^{(0)}$, such as least squares or a
+<NoteLink to="least-absolute-deviation-regression">least-absolute-deviation</NoteLink> fit. Then repeat:
+
+1. Compute residuals $r_i = y_i - \xvec_i^\top\betavec^{(t)}$ and weights $w_i = w(r_i/s)$.
+2. Solve the weighted least-squares problem:
+   $\betavec^{(t+1)} = (\Xmat\transpose\Wmat\Xmat)^{-1}\Xmat\transpose\Wmat\yvec$.
+
+Stop when the coefficients stop changing. This is the same loop as <Gloss name="irls" /> for a
+<NoteLink to="generalised-linear-model">generalised linear model</NoteLink>, with weights that come from the residuals
+instead of from a variance function.
+
+Each step cannot increase the objective when $g(v) = \rho(\sqrt v)$ is concave on $v \ge 0$, which holds for the Huber
+and biweight losses. A concave function lies below its tangent: $g(v) \le g(v_0) + g'(v_0)(v - v_0)$. With $v = u^2$,
+$v_0 = u_0^2$ and $g'(v_0) = \psi(u_0)/(2u_0) = w(u_0)/2$ this reads
+
+$$
+\rho(u) \le \rho(u_0) + \tfrac12 w(u_0)\paren{u^2 - u_0^2}.
+$$
+
+Summed over the points, the right-hand side is a weighted sum of squared residuals plus a constant, and it equals the
+objective at the current fit. Step 2 minimises that upper bound, so the objective at the new fit is at most its value at
+the old one. IRLS is a majorise-minimise algorithm. For the convex Huber loss the objective has no spurious local
+minima, so IRLS reaches the global minimum from any start.
+
+### The scale
+
+The threshold $c$ is in units of $s$, so $s$ must be known or estimated. Changing the units of $y$ without rescaling $s$
+changes which points count as outliers. The usual estimate is the normalised
+**<NoteLink to="z-score-and-robust-outlier-detection">median absolute deviation</NoteLink>** (MAD) of the residuals of a
+robust starting fit,
+
+$$
+s = 1.4826 \cdot \operatorname{median}_i \abs{r_i - \operatorname{median}_j r_j},
+$$
+
+where $1.4826 = 1/\Phi^{-1}(0.75)$ makes $s$ equal $\sigma$ for Gaussian errors of standard deviation $\sigma$. Huber's
+"proposal 2" instead estimates $s$ jointly with $\betavec$ by minimising $\sum_i \brack{s + s\,\rho_c(r_i/s)}$ over both
+<Cite id="huber1973" />. Scikit-learn's `HuberRegressor` and omai's `huber` use this joint form; statsmodels' `RLM` uses
+the MAD.
+
+### Tuning constant and efficiency
+
+Under Gaussian errors least squares is the most efficient estimator. Robustness costs variance there. The **asymptotic
+relative efficiency** of an M-estimator, the ratio of the least-squares variance to its own, is
+$\paren{\expect[\psi'(Z)]}^2 / \expect[\psi(Z)^2]$ for standard normal $Z$. The Huber constant $c = 1.345$ gives 95%
+efficiency <Cite id="maronna2019" />. As $c \to \infty$ the Huber fit becomes least squares; as $c \to 0$ it approaches
+the least-absolute-deviation fit, whose efficiency at the Gaussian is $2/\pi \approx 64\%$.
+
+### Redescending M-estimators
+
+The Huber score never returns to zero, so a point 1000 scales away still pulls with force $c$. A **redescending** score
+falls to zero and removes gross outliers entirely. Tukey's biweight has
+
+$$
+\psi(u) = u\paren{1 - (u/c)^2}^2 \text{ for } \abs{u} \le c, \qquad \psi(u) = 0 \text{ beyond},
+$$
+
+with $c = 4.685$ for 95% Gaussian efficiency and weight $w(u) = \paren{1 - (u/c)^2}^2$ inside $[-c, c]$. Its loss is
+bounded, hence non-convex, and the objective has local minima. IRLS started from least squares can converge to a fit
+that follows the outliers. Redescending estimators are therefore started from a high-breakdown fit, which is the
+MM-estimator of <NoteLink to="high-breakdown-regression">high-breakdown regression</NoteLink>.
+
+### Influence and leverage
+
+The influence of an observation $(\xvec, y)$ on a regression M-estimator is proportional to
+$\psi(r/s)\,\Mmat^{-1}\xvec$, with $\Mmat = \expect\brack{\psi'(u)\,\xvec\xvec\transpose}$ <Cite id="hampel1974" />. The
+factor $\psi$ is bounded, so a large residual has bounded effect. The factor $\xvec$ is not. A point with an extreme
+$\xvec$, a **leverage point**, can pull the line towards itself until its own residual is small, and then $\psi$ gives
+it no protection. One bad leverage point can move a Huber fit arbitrarily far, so its breakdown point is $1/n$, as for
+least squares <Cite id="rousseeuw1987robust" />. Generalised M-estimators also down-weight rows by their leverage;
+<NoteLink to="high-breakdown-regression">high-breakdown estimators</NoteLink> solve the problem fully.
+
+### Probabilistic reading
+
+Minimising $\sum_i \rho(r_i/s)$ is maximum likelihood for errors with density proportional to $e^{-\rho(r/s)}$. The
+Huber density is Gaussian in the centre and has Laplace (exponential) tails. Huber showed it is the least favourable
+distribution in the $\varepsilon$-contaminated Gaussian neighbourhood, so the Huber estimator minimises the worst-case
+asymptotic variance over that neighbourhood <Cite id="huber1964" />. Regression with
+<NoteLink to="student-t-distribution">Student-t</NoteLink> errors is an M-estimator with
+$\rho(u) = \frac{\nu + 1}{2}\log(1 + u^2/\nu)$, whose score redescends.
 
 ## Worked example
 
+Six points lie close to $y = x$, except that the fourth was recorded as 8:
+
+| $i$ | 1 | 2 | 3 | 4 | 5 | 6 |
+| --- | --- | --- | --- | --- | --- | --- |
+| $x_i$ | 0 | 1 | 2 | 3 | 4 | 5 |
+| $y_i$ | 0.1 | 0.9 | 2.1 | 8 | 3.9 | 5.1 |
+
+Fix the scale at $s = 1$ and take $c = 1$, so the threshold is $\delta = 1$ in units of $y$.
+
+**Start.** Least squares gives $0.5 + 1.14x$. Its residuals are $-0.40, -0.74, -0.68, 4.08, -1.16, -1.10$. The outlier
+has pulled the line up, so every other point now lies below it.
+
+**Iteration 1.** The weights are $\min(1, 1/\abs{r_i})$: $1, 1, 1, 0.245, 0.862, 0.909$. Points 5 and 6 are
+down-weighted slightly because the contaminated line misses them by more than 1. Weighted least squares gives
+$0.154 + 1.048x$.
+
+**Iteration 2.** The new residuals of points 5 and 6 are inside the threshold, so their weights return to 1. Point 4 has
+residual $4.70$ and weight $0.213$. The fit becomes $0.143 + 1.033x$.
+
+**Convergence.** After a few more steps the fit settles at $0.142 + 1.033x$, with point 4 at residual $4.76$ and weight
+$1/4.76 = 0.210$. The clipped residuals are $-0.042, -0.274, -0.107, 1, -0.372, -0.205$. They sum to zero, and so does
+their sum weighted by $x_i$: both estimating equations hold.
+
+Least squares on the five clean points gives $0.026 + 0.998x$. The Huber fit is close to it; its slope is 0.035 higher
+because point 4 still pulls with the bounded force $\psi = 1$.
+
+**Moving the outlier.** Change $y_4$ from 8 to 80. Least squares moves to $7.36 + 3.20x$. The Huber fit does not move at
+all: point 4 enters the estimating equations only through $\psi(r_4) = c = 1$, which is the same for any residual beyond
+the threshold.
+
+<HuberFit />
+
 ## Assumptions
 
+- **Symmetric errors.** With a symmetric error distribution the Huber intercept estimates the centre of symmetry, which
+  is the mean and the median. With skewed errors it estimates a point between the two, which depends on $c$.
+- **Outliers in $y$, not in $\xvec$.** Bounded $\psi$ protects against wild targets only. Rows with extreme features
+  need a leverage-aware or high-breakdown method.
+- **A known or estimable scale.** The threshold $c$ only means something relative to $s$. With a fixed $\delta$ in units
+  of $y$, as in deep-learning uses of the Huber (smooth $L_1$) loss for box regression and
+  <NoteLink to="temporal-difference-learning">temporal-difference errors</NoteLink>, rescaling the targets changes the
+  estimator.
+
 ## Pitfalls
+
+- **Masking.** When outliers are numerous, a least-squares start and its residual scale are both inflated. The outliers
+  then look ordinary and keep high weights. Start from a <Gloss name="lad" /> fit and estimate $s$ from its residuals.
+- **Local minima of redescending losses.** Biweight and Student-t fits depend on the start. Two starts that converge to
+  different lines show that the data support two explanations; use an MM-estimator.
+- **Down-weighted is not wrong.** A point with a small weight is unusual under the fitted model. It may be a recording
+  error, or the first sign that the model is missing a variable. Inspect it before discarding it.
+- **<NoteLink to="standard-error">Standard errors</NoteLink>.** The least-squares formula for $\var(\hat\betavec)$ is
+  wrong for an M-estimator. Use the sandwich form $\Amat^{-1}\Bmat\Amat^{-1}$ with
+  $\Amat = \sum_i \psi'(u_i)\xvec_i\xvec_i\transpose$ and $\Bmat = \sum_i \psi(u_i)^2\xvec_i\xvec_i\transpose$, scaled
+  by $s^2$ <Cite id="maronna2019" />.

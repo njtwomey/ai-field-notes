@@ -1,6 +1,11 @@
-import { useMemo } from 'react'
-import { Curve, Figure, float, formatNumber, int, Plot, Readout, useAxis, useFigureState } from 'aifn-render'
-import { normal, stream } from 'aifn-compute/foundation/random'
+import { useCallback, useMemo, useState } from 'react'
+import { cartesian, lines } from 'omai-render/charts'
+import { extentOf, type Figure, niceRange, padRange, type Range, unionRange } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { lstsq as solveLeastSquares } from 'omai-engine/numerics/linalg'
+import { Generator, keyFromPath } from 'omai-engine/random'
+import { item, toFlat } from 'omai-engine/tensor'
 
 /** Forecast horizon H and look-back length L = 3H, in time steps. */
 const H = 12
@@ -34,32 +39,19 @@ const seasonBasis = (K: number) => (n: number) =>
     Math.sin(2 * Math.PI * (j + 1) * tOf(n)),
   ]).flat()
 
-/** Least squares by the normal equations and Gaussian elimination with partial pivoting; bases here are small. */
-function lstsq(rows: number[][], y: number[]): number[] {
-  const m = rows[0]?.length ?? 0
-  if (m === 0) return []
-  const A = Array.from({ length: m }, (_, i) =>
-    Array.from({ length: m + 1 }, (_, j) =>
-      j < m ? rows.reduce((s, r) => s + r[i] * r[j], 0) : rows.reduce((s, r, k) => s + r[i] * y[k], 0),
-    ),
-  )
-  for (let c = 0; c < m; c++) {
-    let piv = c
-    for (let r = c + 1; r < m; r++) if (Math.abs(A[r][c]) > Math.abs(A[piv][c])) piv = r
-    ;[A[c], A[piv]] = [A[piv], A[c]]
-    for (let r = c + 1; r < m; r++) {
-      const f = A[r][c] / A[c][c]
-      for (let j = c; j <= m; j++) A[r][j] -= f * A[c][j]
-    }
-  }
-  const x = new Array<number>(m).fill(0)
-  for (let r = m - 1; r >= 0; r--) {
-    let s = A[r][m]
-    for (let j = r + 1; j < m; j++) s -= A[r][j] * x[j]
-    x[r] = s / A[r][r]
-  }
-  return x
+/** Least-squares coefficients of a small basis (omai's QR solve); an empty basis has no coefficients. */
+const lstsq = (rows: number[][], y: number[]): number[] =>
+  (rows[0]?.length ?? 0) === 0 ? [] : toFlat(solveLeastSquares(rows, y))
+
+/** An axis range that only grows (aifn `hold: 'union'`). */
+function useHeldRange(fit: Range): Range {
+  const [held, setHeld] = useState<Range>(fit)
+  const next = unionRange([held, fit]) ?? fit
+  if (next[0] !== held[0] || next[1] !== held[1]) setHeld(next)
+  return next
 }
+
+const X_LIMITS: Range = [-L, H - 1]
 
 const dot = (a: number[], b: number[]) => a.reduce((s, v, i) => s + v * b[i], 0)
 const rmse = (a: number[], b: number[]) => Math.sqrt(a.reduce((s, v, i) => s + (v - b[i]) ** 2, 0) / a.length)
@@ -70,16 +62,12 @@ const rmse = (a: number[], b: number[]) => Math.sqrt(a.reduce((s, v, i) => s + (
  * Both bases extend over the forecast window, which gives the two partial forecasts.
  */
 export function BasisFit() {
-  const state = useFigureState({
-    degree: int(2, { min: 0, max: 4, step: 1, label: 'polynomial degree p', format: (v) => String(v) }),
-    harmonics: int(3, { min: 0, max: 6, step: 1, label: 'harmonics K', format: (v) => String(v) }),
-    noise: float(1, { min: 0, max: 4, step: 0.1, label: 'noise sd' }),
-    seed: int(3, { min: 1, max: 30, step: 1, label: 'seed', format: (v) => String(v) }),
-  })
+  const tk = useTokens()
+  const { values: state, set } = useParams({ degree: 2, harmonics: 3, noise: 1, seed: 3 })
 
   const r = useMemo(() => {
-    const g = stream(state.seed)
-    const y = TRUTH.map((v) => v + state.noise * normal(g))
+    const g = new Generator(keyFromPath(0, state.seed))
+    const y = TRUTH.map((v) => v + state.noise * item(g.normal([])))
     const yBack = y.slice(0, L)
 
     const T = trendBasis(state.degree)
@@ -93,53 +81,71 @@ export function BasisFit() {
     const season = STEPS.map((n) => (state.harmonics > 0 ? dot(S(n), thetaS) : 0))
 
     const total = trend.map((v, i) => v + season[i])
-    const data = [
-      { name: 'observed look-back', x: BACK, y: yBack, slot: 0 },
-      { name: 'future values', x: FORE, y: y.slice(L), slot: 0, dashed: true },
-      { name: 'backcast + forecast', x: STEPS, y: total, emphasis: true },
-    ] as const
-    const parts = [
-      { name: 'trend stack', x: STEPS, y: trend, slot: 1 },
-      { name: 'seasonality stack', x: STEPS, y: season, slot: 2 },
-    ] as const
     return {
-      data,
-      parts,
+      y,
+      yBack,
+      trend,
+      season,
+      total,
       backErr: rmse(total.slice(0, L), yBack),
       foreErr: rmse(total.slice(L), TRUTH.slice(L)),
       coefs: state.degree + 1 + 2 * state.harmonics,
     }
   }, [state.degree, state.harmonics, state.noise, state.seed])
 
-  const xAxis = useAxis({ label: 'time step n', hold: 'union' })
-  const yAxis = useAxis({ label: 'y', hold: 'union' })
-  const xAxis2 = useAxis({ label: 'time step n', hold: 'union' })
-  const yAxis2 = useAxis({ label: 'component', hold: 'union' })
+  const dataRange = useHeldRange(niceRange(padRange(extentOf([...r.y, ...r.total]) ?? [0, 1], 0.04)))
+  const partRange = useHeldRange(niceRange(padRange(extentOf([...r.trend, ...r.season]) ?? [-1, 1], 0.04)))
+  const buildData = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'observed look-back', x: BACK, y: r.yBack, colour: tk.tab0, width: 2 },
+            { name: 'future values', x: FORE, y: r.y.slice(L), colour: tk.tab0, width: 2, dash: 'dashed' },
+            { name: 'backcast + forecast', x: STEPS, y: r.total, colour: tk.fg, width: 2 },
+          ]),
+        ],
+        { figure: fig, x: { label: 'time step n', limits: X_LIMITS }, y: { label: 'y', limits: dataRange } },
+      ),
+    [r, tk, dataRange],
+  )
+  const buildParts = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'trend stack', x: STEPS, y: r.trend, colour: tk.tab1, width: 2 },
+            { name: 'seasonality stack', x: STEPS, y: r.season, colour: tk.tab2, width: 2 },
+          ]),
+        ],
+        { figure: fig, x: { label: 'time step n', limits: X_LIMITS }, y: { label: 'component', limits: partRange } },
+      ),
+    [r, tk, partRange],
+  )
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Trend and seasonality bases"
-      state={state}
       caption="A series of 48 steps: a look-back window of L = 36 steps (n < 0) and a forecast window of H = 12 (n ≥ 0), on the N-BEATS grid t = n / H. The trend stack fits a polynomial of degree p in t to the look-back window by least squares; the seasonality stack fits K Fourier harmonics of period H/i to what the trend leaves. Each basis is then evaluated over the forecast window, and the forecast is the sum of the two partial forecasts. In N-BEATS the coefficients come from fully connected networks; here they come from least squares, so the figure shows only what the bases can express. A high polynomial degree fits the look-back window more closely and extrapolates wildly. Too few harmonics leave seasonal shape in the residual."
-
-      readouts={
+      controls={
         <>
-          <Readout label="coefficients (p + 1) + 2K" value={String(r.coefs)} />
-          <Readout label="look-back RMSE" value={formatNumber(r.backErr)} />
-          <Readout label="forecast RMSE vs true signal" value={formatNumber(r.foreErr)} />
+          <NumberField label="polynomial degree p" value={state.degree} onChange={(v) => set({ degree: v })} min={0} max={4} step={1} integer />
+          <NumberField label="harmonics K" value={state.harmonics} onChange={(v) => set({ harmonics: v })} min={0} max={6} step={1} integer />
+          <NumberField label="noise sd" value={state.noise} onChange={(v) => set({ noise: v })} min={0} max={4} step={0.1} />
+          <NumberField label="seed" value={state.seed} onChange={(v) => set({ seed: v })} min={1} max={30} step={1} integer />
         </>
       }
+      readouts={[
+        { label: 'coefficients (p + 1) + 2K', value: String(r.coefs) },
+        { label: 'look-back RMSE', value: formatNumber(r.backErr) },
+        { label: 'forecast RMSE vs true signal', value: formatNumber(r.foreErr) },
+      ]}
     >
       <div className="space-y-3">
-        <Plot x={xAxis} y={yAxis} height={240}>
-          <Curve {...r.data[0]} />
-          <Curve {...r.data[1]} />
-          <Curve {...r.data[2]} />
-        </Plot>
-        <Plot x={xAxis2} y={yAxis2} height={180}>
-          <Curve {...r.parts[0]} />
-          <Curve {...r.parts[1]} />
-        </Plot>
+        <ResponsiveChart aspect={720 / 240} narrowAspect={1.6} build={buildData} />
+        <ResponsiveChart aspect={720 / 180} narrowAspect={2.2} build={buildParts} />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

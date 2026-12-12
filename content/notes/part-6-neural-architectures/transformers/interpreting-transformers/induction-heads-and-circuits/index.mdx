@@ -2,25 +2,157 @@
 title: 'Induction heads and circuits'
 kind: concept
 summary: 'An induction head completes $[A][B] \ldots [A] \to [B]$: a previous-token head writes each token''s predecessor into the residual stream, and a second head attends to the token that followed an earlier match. Its formation coincides with a sharp drop in in-context loss.'
-tags: [transformer, interpretability, in-context-learning]
+tags: [transformer, interpretability, in-context-learning, worked-example]
 aliases: ['induction head', 'induction circuit', 'previous-token head']
 requires: [attention-head-analysis, residual-stream-view]
-related: [in-context-learning, activation-patching]
-references: []
-status: stub
-updated: 2026-10-17
+related: [in-context-learning, activation-patching, rotary-position-embedding]
+references: [olsson2022, elhage2021, olah2020, wang2022ioi, conmy2023]
+status: draft
+updated: 2026-12-05
 ---
 
+import { InductionCircuit } from './InductionCircuit'
+
 <Definition>
-To be written.
+An **induction head** is an <NoteLink to="multi-head-attention">attention head</NoteLink> that, at a position holding
+token $A$, attends to the position just after an earlier occurrence of $A$ and copies the token found there, so that a
+sequence $[A][B] \ldots [A]$ is continued with $[B]$ <Cite id="olsson2022" />. It works with a **previous-token head**
+in an earlier layer, which writes the identity of each position's predecessor into the
+<NoteLink to="residual-connections">residual stream</NoteLink>. The pair is an example of a **circuit**: a subgraph of a
+network's components and the connections between them that implements one behaviour <Cite id="olah2020" />.
 </Definition>
 
 ## Intuition
 
+Text repeats itself. A name, a variable or a phrase that appeared once is likely to appear again, followed by what
+followed it before. A model that notices "the last time I saw this token, the next token was $B$" lowers its loss on
+every repeated span, whatever the tokens are.
+
+Doing this with attention needs two steps. The current position holds $A$ and wants to find the position that came after
+an earlier $A$. That position holds $B$, not $A$; nothing at it says "my predecessor was $A$" unless some earlier
+component wrote it there. A previous-token head does exactly that: each position attends to the one before it and copies
+its token into a spare subspace of the stream. A second head can then search with the query "current token" against keys
+"previous token", find the match, and copy what sits there.
+
 ## Details
+
+### Why one layer is not enough
+
+In the first attention layer, the key at position $j$ is computed from the stream at $j$, which holds only the embedding
+of token $t_j$ and its position. A head in that layer can attend by content ("find earlier copies of $A$") or by
+position ("look one back"), but not by the content of a different position ("find the position whose predecessor is
+$A$"). The identity of $t_{j-1}$ reaches position $j$ only after some head has moved it there. An induction head
+therefore needs at least two layers, and attention-only models with one layer do not form them <Cite id="olsson2022" />.
+
+### The circuit in matrices
+
+Use the notation of the <NoteLink to="residual-stream-view">residual stream view</NoteLink>: rows are tokens, $\tvec_j$
+is the one-hot vector of token $t_j$, $\Wmat_E$ and $\Wmat_U$ are the embedding and unembedding, and each head $h$ has a
+QK matrix $\Wmat_{QK}^h$ and an OV matrix $\Wmat_{OV}^h$. Ignore normalisation and positional terms in the second layer.
+
+Let head $h_0$ in layer 0 be a previous-token head, with $A^{h_0}_{j, j-1} \approx 1$. After layer 0 the stream at $j$
+is
+
+$$
+\xvec_j \approx \tvec_j\Wmat_E + \tvec_{j-1}\Wmat_E\Wmat_{OV}^{h_0}.
+$$
+
+A head $h_1$ in layer 1 scores key $j$ from query $i$ by $\xvec_i\Wmat_{QK}^{h_1}\xvec_j\transpose$. Among the terms of
+this product, one pairs the current token at $i$ with the previous token at $j$:
+
+$$
+\tvec_i\;\underbrace{\Wmat_E\,\Wmat_{QK}^{h_1}\,(\Wmat_{OV}^{h_0})\transpose\,\Wmat_E\transpose}_{V \times V}\;\tvec_{j-1}\transpose .
+$$
+
+The key side reads what $h_0$ wrote, which is **K-composition** <Cite id="elhage2021" />. If this $V \times V$ matrix
+has a large positive diagonal, the score is high exactly when $t_{j-1} = t_i$, which is the induction pattern. If the OV
+circuit of $h_1$, $\Wmat_E\Wmat_{OV}^{h_1}\Wmat_U$, also has a positive diagonal, the head raises the logit of the token
+it attends to, which is $t_j$, the token that followed the earlier match.
+
+### Recognising induction heads
+
+Olsson et al. identify induction heads on sequences of random tokens repeated twice, where nothing but the repetition
+makes the second copy predictable <Cite id="olsson2022" />.
+
+- **Prefix matching.** In the second copy, the head's attention from each token to the position just after that token's
+  first occurrence, averaged over positions. Plotted as a pattern, this is a stripe one step to the right of the
+  diagonal of the first copy.
+- **Copying.** The OV circuit raises the logit of the attended token, measured by the eigenvalues of
+  $\Wmat_E\Wmat_{OV}\Wmat_U$ or by the direct effect on the logits.
+
+The loss on the second copy then falls far below the loss on the first. Both scores are correlational. Knocking out the
+head, or <NoteLink to="activation-patching">patching</NoteLink> its output, tests whether the model actually depends on
+it.
+
+### Formation and in-context learning
+
+Olsson et al. measured in-context learning as the loss on the 500th token of a context minus the loss on the 50th. In
+every model they trained with more than one layer, induction heads appeared in a narrow window early in training, and
+the in-context score improved abruptly in the same window, visible as a bump in the training loss
+<Cite id="olsson2022" />. In larger models, induction heads also complete fuzzy versions of the pattern,
+$[A^*][B^*] \ldots [A] \to [B]$ with $A^*$ similar to $A$, which is closer to learning a task from examples in the
+prompt; see <NoteLink to="in-context-learning">in-context learning</NoteLink>.
+
+### Circuits beyond induction
+
+A circuit names the components, the subspaces through which they communicate, and what each computes. Larger circuits
+have been found the same way. Wang et al. explained how <Gloss name="gpt-2" /> small completes sentences such as "When
+Mary and John went to the store, John gave a drink to" with "Mary", using 26 attention heads in 7 classes, among them
+heads that detect the repeated name, heads that stop later heads from attending to it, and heads that copy the remaining
+name to the output <Cite id="wang2022ioi" />. Finding such circuits by hand takes many patching experiments; automatic
+circuit discovery prunes the graph of connections between components to the ones the behaviour needs, and recovered 68
+of the 32,000 edges of GPT-2 small for one task <Cite id="conmy2023" />.
 
 ## Worked example
 
+The figure below runs a two-layer transformer whose weights were set by hand to contain an induction circuit. Its stream
+has 32 coordinates in four groups: the current token (eight ordinary tokens A to H and a beginning-of-sequence token,
+BOS), a constant 1, the previous token, and the predicted token. It uses <NoteLink to="rotary-position-embedding">rotary
+position embeddings</NoteLink>. Take the prompt BOS A B C A, at positions 0 to 4, and follow the prediction at
+position 4.
+
+1. **Layer 0, head 0 attends one position back.** Its query and key both read only the constant coordinate, rotated by
+   the position. The key is turned so that the score from position $i$ to position $j$ is
+   $20\cos((j - i + 1)\theta_0) + 20\cos((j - i + 1)\theta_1)$, with $\theta_0 = 1$ and $\theta_1 = 0.178$ radians per
+   position. Looking one back gives the maximum, $40$. Looking at itself or two back gives
+   $20\cos 1 + 20\cos 0.178 = 30.5$. The softmax puts weight $1 / (1 + 2e^{-9.5}) = 0.9998$ on the previous position.
+2. **Layer 0 writes the predecessor.** The value of this head copies the token at the attended position into the
+   previous-token group. After layer 0, position 2 (B) records "previous = A", position 3 (C) records "previous = B" and
+   position 4 (A) records "previous = C".
+3. **Layer 1, head 0 matches the current token against recorded predecessors.** Its query at position 4 reads the
+   current token A, and its keys read the previous-token group. The key at position 2 records A and scores 12. Keys
+   recording other tokens score 0. The BOS position scores 5, a resting place for queries with no match. The weights
+   over positions 0 to 4 are proportional to $(e^5, 1, e^{12}, 1, 1)$, which puts $0.999$ on position 2.
+4. **Layer 1 copies.** The value of the head copies the token at position 2, B, into the predicted-token group, and the
+   unembedding reads that group. The model predicts B with probability close to 1, a loss of 0.00 nats.
+5. **Without a match the model abstains.** At position 3 (C), no earlier position records "previous = C". The scores are
+   5 for BOS and 0 for the three others, so BOS gets $e^5 / (e^5 + 3) = 0.98$. The value at BOS is zero, the logits of A
+   to H are equal, and the loss is close to $\ln 8 = 2.08$ nats, a uniform guess.
+
+Knocking out layer 0 head 0 removes step 2. The keys of layer 1 then record nothing, every query rests on BOS, and every
+position costs about 2.08 nats, including the repeated ones. Neither head predicts anything alone; the behaviour belongs
+to the circuit.
+
+<InductionCircuit />
+
 ## Assumptions
 
+- **Exact repetition.** The circuit above copies exact tokens. Induction heads in trained models also match
+  approximately, and their behaviour on natural text mixes induction with other heads that attend to the same positions.
+- **A clean separation into subspaces.** The planted model writes each quantity into its own coordinates. A trained
+  model writes into overlapping directions of the stream, so the $V \times V$ matrices of the derivation are
+  approximately, not exactly, diagonal.
+- **Attention-only reasoning.** The derivation ignores feed-forward layers. In models with them, the evidence that
+  induction heads produce in-context learning is weaker than in attention-only models <Cite id="olsson2022" />.
+
 ## Pitfalls
+
+- **Naming a head from its pattern.** A stripe one step right of the diagonal on repeated random tokens shows prefix
+  matching, not copying, and not that the model relies on the head. Both scores and an intervention are needed.
+- **Assuming one head per role.** Trained models usually have several induction heads and several previous-token heads,
+  which can substitute for each other. Knocking out one may change little, which shows redundancy rather than
+  irrelevance.
+- **Confusing the mechanism with in-context learning in general.** Induction heads explain copying from context and some
+  pattern completion. Learning a new input-output mapping from a few examples involves other mechanisms as well.
+- **Over-reading a planted model.** A model built by hand shows that a mechanism can work and gives clean figures. It
+  says nothing about how often trained models use the same mechanism.

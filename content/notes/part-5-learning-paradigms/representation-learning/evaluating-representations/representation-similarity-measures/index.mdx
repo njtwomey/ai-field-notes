@@ -1,26 +1,214 @@
 ---
 title: 'Representation similarity measures'
 kind: concept
-summary: 'Similarity indices compare two networks'' representations of the same inputs. Linear centred kernel alignment (CKA) is invariant to rotation and isotropic scaling; SVCCA and orthogonal Procrustes choose other invariances, which define when two representations match.'
-tags: [representation-learning, evaluation]
-aliases: ['centred kernel alignment', 'CKA', 'SVCCA', 'Procrustes similarity', 'representational similarity analysis']
+summary: 'Similarity indices compare two networks'' representations of the same inputs. Each fixes which changes count as no change: CCA ignores any invertible linear map, while linear centred kernel alignment (CKA) and Procrustes similarity ignore only rotations and isotropic scaling.'
+tags: [representation-learning, evaluation, interpretability, worked-example]
+aliases:
+  [
+    'centred kernel alignment',
+    'centered kernel alignment',
+    'CKA',
+    'SVCCA',
+    'PWCCA',
+    'Procrustes similarity',
+    'representational similarity analysis',
+  ]
 requires: [canonical-correlation-analysis]
-related: [kernel-two-sample-test, embedding-evaluation]
-references: []
-status: stub
-updated: 2026-10-17
+related:
+  [
+    kernel-two-sample-test,
+    embedding-evaluation,
+    procrustes-analysis,
+    probing-classifiers,
+    effective-rank-and-representation-geometry,
+  ]
+references:
+  [
+    kornblith2019,
+    raghu2017,
+    morcos2018,
+    kriegeskorte2008,
+    li2016convergent,
+    gretton2005,
+    williams2021,
+    ding2021,
+    davari2022,
+    klabunde2025,
+    huh2024,
+  ]
+status: draft
+updated: 2026-12-05
 ---
 
+import { LayerSimilarity } from './LayerSimilarity'
+
 <Definition>
-To be written.
+A representation similarity index $s(\Xmat, \Ymat)$ compares two representations of the same $n$ inputs:
+$\Xmat \in \reals^{n \times p_1}$ and $\Ymat \in \reals^{n \times p_2}$, with one row per input and one column per unit,
+from two layers or two networks. It returns a number, usually in $[0, 1]$, that equals 1 when the representations are
+the same up to a chosen class of transformations, the index's **invariances**. Indices based on <Gloss name="cca" /> are
+invariant to any invertible linear map <Cite id="raghu2017" />. <Gloss name="cka" /> and Procrustes similarity are
+invariant only to orthogonal transformations and isotropic scaling <Cite id="kornblith2019" />.
 </Definition>
 
 ## Intuition
 
+Two networks with the same architecture, trained from different random initialisations, reach the same accuracy. Unit 7
+of one network rarely matches any single unit of the other. Li et al. found that some features are learnt reliably
+across networks and others are not, and that units of different networks often span the same low-dimensional subspace
+in different bases <Cite id="li2016convergent" />. Permuting a layer's units, and permuting the next layer's weights to
+match, leaves the function unchanged. A comparison unit by unit therefore depends on an arbitrary choice of basis.
+
+A similarity index compares representations up to a family of transformations. The family is a modelling decision.
+Too few invariances, and a permuted copy of a layer looks different from the original. Too many, and every pair of wide
+layers looks identical. The indices below differ mainly in this choice and in how they weight directions of high and
+low variance.
+
 ## Details
+
+All the indices below centre each column first, so a shift of every unit by a constant changes nothing.
+
+### Comparing examples instead of units
+
+A layer can be summarised by how it arranges the inputs: the Gram matrix $\Kmat = \Xmat \Xmat^{\tr}$, an $n \times n$
+matrix of dot products between inputs, or a matrix of distances between them. The Gram matrix does not change when the
+units are rotated, $\Xmat \to \Xmat \Qmat$ with $\Qmat^{\tr} \Qmat = \eye$, because
+$\Xmat \Qmat \Qmat^{\tr} \Xmat^{\tr} = \Xmat \Xmat^{\tr}$. It also has the same size for layers of different widths.
+Representational similarity analysis, from neuroscience, compares brain areas or models by correlating their matrices
+of dissimilarities between stimuli <Cite id="kriegeskorte2008" />.
+
+### Centred kernel alignment
+
+The Hilbert-Schmidt independence criterion measures the dependence between two sets of variables through their kernel
+matrices $\Kmat$ and $\Lmat$ on the same $n$ inputs <Cite id="gretton2005" />:
+
+$$
+\operatorname{HSIC}(\Kmat, \Lmat) = \frac{1}{(n - 1)^2} \trace\paren{\Kmat \Hmat \Lmat \Hmat},
+\qquad \Hmat = \eye - \tfrac{1}{n} \ones \ones^{\tr},
+$$
+
+where $\Hmat$ is the $n \times n$ centring matrix. CKA normalises it to lie in $[0, 1]$ <Cite id="kornblith2019" />:
+
+$$
+\operatorname{CKA}(\Kmat, \Lmat) = \frac{\operatorname{HSIC}(\Kmat, \Lmat)}{\sqrt{\operatorname{HSIC}(\Kmat, \Kmat)\, \operatorname{HSIC}(\Lmat, \Lmat)}}.
+$$
+
+With linear kernels $\Kmat = \Xmat \Xmat^{\tr}$ and $\Lmat = \Ymat \Ymat^{\tr}$ and centred columns, the formula reduces
+to products of the small $p \times p$ matrices:
+
+$$
+\operatorname{CKA}_{\text{lin}}(\Xmat, \Ymat) = \frac{\norm{\Ymat^{\tr} \Xmat}_F^2}{\norm{\Xmat^{\tr} \Xmat}_F \, \norm{\Ymat^{\tr} \Ymat}_F}.
+$$
+
+<Derivation title="From Gram matrices to feature matrices">
+With centred columns, $\Hmat \Xmat = \Xmat$, so
+$\trace(\Kmat \Hmat \Lmat \Hmat) = \trace(\Xmat \Xmat^{\tr} \Ymat \Ymat^{\tr})$. The trace is unchanged by a cyclic
+shift, so $\trace(\Xmat \Xmat^{\tr} \Ymat \Ymat^{\tr}) = \trace(\Ymat^{\tr} \Xmat \Xmat^{\tr} \Ymat)$. For any matrix
+$\Amat$, $\trace(\Amat \Amat^{\tr}) = \norm{\Amat}_F^2$; with $\Amat = \Ymat^{\tr} \Xmat$ this gives
+$\norm{\Ymat^{\tr} \Xmat}_F^2$. The same steps give $\norm{\Xmat^{\tr} \Xmat}_F^2$ for
+$\operatorname{HSIC}(\Kmat, \Kmat)$, and the factors $1 / (n - 1)^2$ cancel in the ratio.
+</Derivation>
+
+Linear CKA is unchanged by $\Xmat \to c \Xmat \Qmat$ for any orthogonal $\Qmat$ and scalar $c \ne 0$. It changes under a
+general invertible map, such as stretching one unit. Writing $\Xmat = \Umat_X \Sigmamat_X \Vmat_X^{\tr}$, linear CKA is
+a sum of squared cosines $\inner{\uvec_X^i}{\uvec_Y^j}^2$ between the principal directions of the two representations in
+example space, each weighted by the product of their variances $\lambda_X^i \lambda_Y^j$, the eigenvalues of
+$\Xmat \Xmat^{\tr}$ and $\Ymat \Ymat^{\tr}$ <Cite id="kornblith2019" />. High-variance directions dominate it. A version
+with the <Gloss name="rbf-kernel" /> uses a bandwidth that is a fraction of the median distance between inputs.
+
+### Indices from canonical correlations
+
+<NoteLink to="canonical-correlation-analysis">Canonical correlation analysis</NoteLink> finds pairs of directions, one
+in each representation, whose projections are maximally correlated. The canonical correlations
+$\rho_1 \ge \dots \ge \rho_k$ are the singular values of $\Qmat_X^{\tr} \Qmat_Y$, where $\Qmat_X$ and $\Qmat_Y$ are
+orthonormal bases of the column spaces of the centred $\Xmat$ and $\Ymat$. The **mean CCA** is
+$\bar\rho = \frac{1}{k} \sum_i \rho_i$. An invertible linear map leaves a column space unchanged, so mean CCA is
+invariant to it.
+
+That invariance has two costs. The first is that every canonical direction counts equally, however little variance it
+carries, so directions of noise weigh as much as the dominant ones. The second is that any index invariant to
+invertible linear maps gives the same value for every pair of representations of rank $n$ <Cite id="kornblith2019" />.
+A layer at least as wide as the number of inputs therefore looks identical to every other such layer.
+
+Two variants address the first cost. **<Gloss name="svcca" />** first projects each representation onto its top singular
+directions, the fewest that keep 99% of the variance, and then computes CCA <Cite id="raghu2017" />.
+**<Gloss name="pwcca" />** weights each canonical correlation by how much of the representation its canonical variable
+accounts for <Cite id="morcos2018" />.
+
+### Procrustes similarity
+
+The orthogonal Procrustes problem asks for the rotation $\Qmat$ that brings $\Ymat$ closest to $\Xmat$
+(see <NoteLink to="procrustes-analysis">Procrustes analysis</NoteLink>). After centring and scaling both to unit
+Frobenius norm, the smallest squared distance is
+
+$$
+\min_{\Qmat^{\tr} \Qmat = \eye} \norm{\Xmat - \Ymat \Qmat}_F^2 = 2 - 2 \norm{\Xmat^{\tr} \Ymat}_*,
+$$
+
+where $\norm{\cdot}_*$ is the nuclear norm, the sum of the singular values. The **Procrustes similarity**
+$\norm{\Xmat^{\tr} \Ymat}_* \in [0, 1]$ has the same invariances as linear CKA. It weights directions by their singular
+values rather than their variances, so low-variance directions count for more than in CKA. Williams et al. turned the
+Procrustes distance into a proper metric between representations, which satisfies the triangle inequality
+<Cite id="williams2021" />. In tests that compared indices with changes in the networks' behaviour, CCA was dominated by
+initialisation noise, CKA missed changes outside the top 10 <Gloss name="pca">principal components</Gloss>, and the
+Procrustes distance performed consistently well <Cite id="ding2021" />.
+
+### Uses
+
+Kornblith et al. proposed a sanity check: for networks that differ only in their initialisation, an index should match
+each layer of one network to the corresponding layer of the other. Linear CKA passed it for 10-layer
+<NoteLink to="convolutional-networks">convolutional networks</NoteLink>, while CCA, SVCCA and
+<NoteLink to="linear-regression">linear regression</NoteLink> did not <Cite id="kornblith2019" />. Similarity indices
+are also used to compare layers within a network, networks of different widths, and models trained on different data or
+modalities. Huh et al. used a mutual nearest-neighbour alignment between the kernels of vision and
+<Gloss name="language-model">language models</Gloss> and found that the alignment grows with the models' performance
+<Cite id="huh2024" />.
+
+<LayerSimilarity />
+
+The figure computes all five indices between every layer of two small networks. The early layers resemble the input
+and the late layers resemble the logits under CKA and Procrustes similarity. Mean CCA rates the input as almost fully
+present in every hidden layer, and rates the two logit layers as only half alike, because their second direction is
+noise. Transforming one layer separates the indices by their invariances.
 
 ## Worked example
 
+Take $n = 4$ inputs and two units. Representation $\Xmat$ has rows $(1, 0)$, $(-1, 0)$, $(0, 1)$ and $(0, -1)$.
+Representation $\Ymat$ stretches the second unit by 3: rows $(1, 0)$, $(-1, 0)$, $(0, 3)$ and $(0, -3)$. Both have
+centred columns, and $\Ymat = \Xmat \Amat$ with the invertible $\Amat = \diag(1, 3)$.
+
+1. The cross-product matrix is $\Ymat^{\tr} \Xmat = \diag(2, 6)$, so $\norm{\Ymat^{\tr} \Xmat}_F^2 = 2^2 + 6^2 = 40$.
+2. The self products are $\Xmat^{\tr} \Xmat = \diag(2, 2)$ and $\Ymat^{\tr} \Ymat = \diag(2, 18)$, with Frobenius norms
+   $\sqrt{8} = 2.828$ and $\sqrt{328} = 18.111$.
+3. Linear CKA is $40 / (2.828 \times 18.111) = 40 / 51.22 = 0.781$.
+4. Both column spaces are the whole plane spanned by the two columns, so $\Qmat_X^{\tr} \Qmat_Y$ is orthogonal, both
+   canonical correlations are 1, and mean CCA is 1.
+5. For Procrustes similarity, $\norm{\Xmat}_F = 2$ and $\norm{\Ymat}_F = \sqrt{20} = 4.472$. The singular values of
+   $\Xmat^{\tr} \Ymat = \diag(2, 6)$ are 2 and 6, so the similarity is $(2 + 6) / (2 \times 4.472) = 0.894$.
+6. Replace $\Ymat$ by a rotation $\Xmat \Qmat$ of $\Xmat$. Then $\Ymat^{\tr} \Xmat = \Qmat^{\tr} \Xmat^{\tr} \Xmat$ has
+   Frobenius norm $\norm{\Xmat^{\tr} \Xmat}_F$, and linear CKA, mean CCA and Procrustes similarity are all 1.
+
+The stretch made one direction carry 90% of $\Ymat$'s variance. CKA, which weights directions by variance, fell to 0.78.
+Procrustes similarity, which weights them by standard deviation, fell to 0.89. Mean CCA ignored the change.
+
 ## Assumptions
 
+- Both representations are computed on the same inputs in the same order.
+- The number of inputs exceeds the widths compared, by a wide margin for CCA-based indices.
+- A convolutional or sequence layer is turned into a matrix first, by flattening positions into units or by treating
+  each position as an input; the two choices give different values.
+
 ## Pitfalls
+
+- **Wide layers and CCA.** With width at least $n$, every index invariant to invertible linear maps returns the same
+  value for every pair. Use more inputs than units, or an index with fewer invariances.
+- **A few directions or inputs dominate CKA.** Linear CKA is driven by the highest-variance directions. Davari et al.
+  showed that it is sensitive to outliers and that its value can be changed substantially without changing what the
+  networks compute <Cite id="davari2022" />.
+- **No scale of significance.** A value of 0.8 means little alone. Compare with the similarity between networks that
+  differ only in their initialisation, as in the sanity check above.
+- **Similar is not interchangeable.** Two layers can score high on an index while the rest of each network reads them
+  differently. Functional tests, such as probing both layers or swapping one for the other, check what the index
+  cannot <Cite id="ding2021" />.
+- **Different indices answer different questions.** Survey the invariances needed before choosing one
+  <Cite id="klabunde2025" />.

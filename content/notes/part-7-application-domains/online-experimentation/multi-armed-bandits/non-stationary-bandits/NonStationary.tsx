@@ -1,21 +1,11 @@
-import { useMemo } from 'react'
-import {
-  choice,
-  Curve,
-  Figure,
-  formatNumber,
-  int,
-  Plot,
-  Plots,
-  Readout,
-  setting,
-  slider,
-  type SwitchDef,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, type Curve } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { Choice, FigureFrame, NumberField, ResponsiveChart, Toggle, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
 import { ALGORITHMS, checkpoints, sampleBeta, type Rand } from '../_shared/bandits'
 import { seededRand } from '../_shared/rand'
+import { slotColour, useHeldRange, fitRange } from '../../_shared/figure-helpers'
 
 const HORIZON = 5000
 const RUNS = 10
@@ -119,39 +109,28 @@ function simulate(
   return { t: ts, regret: regret.map((v) => v / RUNS) }
 }
 
+const SCENARIOS: { value: Scenario; label: string }[] = [
+  { value: 'abrupt', label: 'abrupt swaps' },
+  { value: 'drift', label: 'smooth drift' },
+]
+
 /** Two arms whose means change over time, and the dynamic regret of stationary and forgetting UCB policies. */
 export function NonStationary() {
-  const state = useFigureState({
-    scenario: choice<Scenario>(
-      [
-        { value: 'abrupt', label: 'abrupt swaps' },
-        { value: 'drift', label: 'smooth drift' },
-      ],
-      'abrupt',
-      { label: 'change' },
-    ),
-    changes: int(3, { min: 0, max: 10, step: 1, label: 'change points (or half-cycles − 1)' }),
-    gap: slider(0.05, 0.8, 0.3, { step: 0.01, label: 'gap between the arms' }),
-    memory: int(300, {
-      min: 20,
-      max: 3000,
-      step: 10,
-      label: 'discount memory 1/(1 − γ)',
-      suggestions: [50, 100, 300, 1000],
-    }),
-    windowSize: int(300, { min: 20, max: 3000, step: 10, label: 'window τ', suggestions: [50, 100, 300, 1000] }),
-    seed: int(1, { min: 1, max: 30, step: 1, label: 'seed' }),
-    // One switch per policy.
-    ...(Object.fromEntries(POLICIES.map((p) => [`on_${p.id}`, setting(true, p.label)])) as Record<
-      `on_${PolicyId}`,
-      SwitchDef
-    >),
+  const t = useTokens()
+  const { values, set } = useParams({
+    scenario: 'abrupt' as Scenario,
+    changes: 3,
+    gap: 0.3,
+    memory: 300,
+    windowSize: 300,
+    seed: 1,
+    on: POLICIES.map(() => true as boolean),
   })
-  const { scenario, changes, gap, seed } = state
+  const { scenario, changes, gap, seed } = values
 
-  const gamma = 1 - 1 / state.memory
-  const tau = state.windowSize
-  const activeKey = POLICIES.filter((p) => state[`on_${p.id}`])
+  const gamma = 1 - 1 / values.memory
+  const tau = values.windowSize
+  const activeKey = POLICIES.filter((_, i) => values.on[i])
     .map((p) => p.id)
     .join(',')
   const results = useMemo(
@@ -163,12 +142,12 @@ export function NonStationary() {
       ),
     [activeKey, scenario, changes, gap, gamma, tau, seed],
   )
-  const active = POLICIES.filter((p) => results.has(p.id))
+  const active = useMemo(() => POLICIES.filter((p) => results.has(p.id)), [results])
 
   const means = useMemo(() => {
-    const t = checkpoints(HORIZON, 400)
-    const mu = t.map((v) => meansAt(v, scenario, changes, gap))
-    return { t, arm1: mu.map((m) => m[0]), arm2: mu.map((m) => m[1]) }
+    const ts = checkpoints(HORIZON, 400)
+    const mu = ts.map((v) => meansAt(v, scenario, changes, gap))
+    return { t: ts, arm1: mu.map((m) => m[0]), arm2: mu.map((m) => m[1]) }
   }, [scenario, changes, gap])
 
   // Garivier and Moulines' tuning for Υ breakpoints, with rewards in [0, 1] (B = 1).
@@ -176,36 +155,111 @@ export function NonStationary() {
   const tunedTau = 2 * Math.sqrt((HORIZON * Math.log(HORIZON)) / breaks)
   const tunedMemory = 4 * Math.sqrt(HORIZON / breaks)
 
-  const xAxis = useAxis({ label: 'round t', range: [0, HORIZON] })
-  const yMean = useAxis({ label: 'mean', range: [0, 1] })
-  const yRegret = useAxis({ label: 'dynamic regret', range: [0, undefined], hold: 'union' })
+  const buildMeans = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'arm 1 mean', x: means.t, y: means.arm1, colour: t.fg, width: 2 },
+            { name: 'arm 2 mean', x: means.t, y: means.arm2, colour: t.fg, width: 2, dash: 'dashed' },
+          ]),
+        ],
+        { figure: fig, x: { label: 'round t', limits: [0, HORIZON] }, y: { label: 'mean', limits: [0, 1] } },
+      ),
+    [means, t],
+  )
+
+  const regretY = useHeldRange(
+    fitRange(
+      [...results.values()].flatMap((r) => r.regret),
+      { zero: true },
+    ),
+  )
+  const buildRegret = useCallback(
+    (fig: Figure) => {
+      const curves: Curve[] = active.map((p) => {
+        const r = results.get(p.id)
+        return { name: p.label, x: r?.t ?? [], y: r?.regret ?? [], colour: slotColour(t, p.slot), width: 2 }
+      })
+      return cartesian(curves.length > 0 ? [lines(curves)] : [], {
+        figure: fig,
+        x: { label: 'round t', limits: [0, HORIZON] },
+        y: { label: 'dynamic regret', limits: regretY },
+      })
+    },
+    [active, results, regretY, t],
+  )
+
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Forgetting in a changing bandit"
-      state={state}
       caption={`Two Bernoulli arms whose means swap at change points, or drift smoothly (top). Bottom: cumulative dynamic regret, measured against the best arm at each round, averaged over ${RUNS} seeded runs. UCB1 and Thompson sampling accumulate evidence for ever, so after each swap they keep pulling the formerly best arm until the new data outweigh the old; their regret jumps at every change. Discounted UCB weights a reward observed s rounds ago by γ^s, with memory 1/(1 − γ); sliding-window UCB uses only the last τ rounds. Too long a memory reacts slowly; too short a memory keeps re-exploring even when nothing changes.`}
-      readouts={
+      controls={
         <>
-          {active.map((p) => (
-            <Readout key={p.id} label={`${p.label}: regret`} value={formatNumber(results.get(p.id)!.regret.at(-1)!)} />
+          <Choice label="change" value={scenario} options={SCENARIOS} onChange={(v) => set({ scenario: v })} />
+          <NumberField
+            label="change points (or half-cycles − 1)"
+            value={changes}
+            onChange={(v) => set({ changes: v })}
+            min={0}
+            max={10}
+            step={1}
+            integer
+          />
+          <NumberField
+            label="gap between the arms"
+            value={gap}
+            onChange={(v) => set({ gap: v })}
+            min={0.05}
+            max={0.8}
+            step={0.01}
+          />
+          <NumberField
+            label="discount memory 1/(1 − γ)"
+            value={values.memory}
+            onChange={(v) => set({ memory: v })}
+            min={20}
+            max={3000}
+            step={10}
+            integer
+            ladder={[50, 100, 300, 1000]}
+          />
+          <NumberField
+            label="window τ"
+            value={values.windowSize}
+            onChange={(v) => set({ windowSize: v })}
+            min={20}
+            max={3000}
+            step={10}
+            integer
+            ladder={[50, 100, 300, 1000]}
+          />
+          <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={1} max={30} step={1} integer />
+          {POLICIES.map((p, i) => (
+            <Toggle
+              key={p.id}
+              label={p.label}
+              value={values.on[i] ?? false}
+              onChange={(v) => set({ on: values.on.map((o, j) => (j === i ? v : o)) })}
+            />
           ))}
-          <Readout label="tuned window 2√(T ln T / Υ)" value={formatNumber(tunedTau)} />
-          <Readout label="tuned memory 4√(T / Υ)" value={formatNumber(tunedMemory)} />
         </>
       }
+      readouts={[
+        ...active.map((p) => ({
+          label: `${p.label}: regret`,
+          value: formatNumber(results.get(p.id)?.regret.at(-1) ?? NaN),
+        })),
+        { label: 'tuned window 2√(T ln T / Υ)', value: formatNumber(tunedTau) },
+        { label: 'tuned memory 4√(T / Υ)', value: formatNumber(tunedMemory) },
+      ]}
     >
-      <Plots rows={2} heights={[1, 2]}>
-        <Plot x={xAxis} y={yMean}>
-          <Curve name="arm 1 mean" x={means.t} y={means.arm1} emphasis />
-          <Curve name="arm 2 mean" x={means.t} y={means.arm2} emphasis dashed />
-        </Plot>
-        <Plot x={xAxis} y={yRegret}>
-          {active.map((p) => {
-            const r = results.get(p.id)!
-            return <Curve key={p.id} name={p.label} x={r.t} y={r.regret} slot={p.slot} />
-          })}
-        </Plot>
-      </Plots>
-    </Figure>
+      <div className="flex flex-col gap-2">
+        <ResponsiveChart aspect={720 / 120} narrowAspect={3} build={buildMeans} />
+        <ResponsiveChart aspect={720 / 240} narrowAspect={1.5} build={buildRegret} />
+      </div>
+    </FigureFrame>
   )
 }

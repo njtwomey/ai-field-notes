@@ -1,417 +1,419 @@
-import { moons } from 'aifn-methods/data/synthetic'
+/**
+ * Gaussian-process classification on two moons by Laplace and EP, on omai-engine: `gpClassifier` for the field and the
+ * cut, `laplaceMarginal` / `epMarginal` for the evidence (and its gradient in the log hyperparameters), and the
+ * hyperparameter fit as an `lbfgsAlgorithm` run on the negated evidence (a `customVjp` objective whose rule is that
+ * gradient) whose iterates are played back.
+ */
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { customVjp } from 'omai-engine/autodiff'
+import { generate } from 'omai-engine/data'
+import { moons } from 'omai-engine/datasets'
+import { epMarginal, gpClassifier, laplaceMarginal } from 'omai-engine/gp'
+import { rbfKernel, scaleKernel, type Kernel } from 'omai-engine/kernels'
+import { lbfgsAlgorithm } from 'omai-engine/optim'
+import { keyFromPath } from 'omai-engine/random'
+import { mul, tensor, toArray, toFlat } from 'omai-engine/tensor'
+import { iterate } from 'omai-engine/trace'
+import { band, cartesian, contours, heatmap, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  fitGpClassifier,
-  gpClassifier,
-  gpEpEvidence,
-  laplaceLogMarginal,
-  type GpClassificationMethod,
-} from 'aifn-methods/learning/gaussian-processes'
-import { stream } from 'aifn-compute/foundation/random'
-import { fromData, linspace, toFlat, type Tensor } from 'aifn-compute/foundation/tensor'
-import { dataset } from 'aifn-compute/learning/estimators'
-import { gram, rbf } from 'aifn-compute/learning/kernels'
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Button, Player } from 'aifn-render/controls'
-import { Dashboard, DashboardCell, DashboardRow, Figure } from 'aifn-render/layout'
-import { choice, row, setting, slider, toggle, useComputed, useFigureState } from 'aifn-render/state'
-import { Area, Contours, Curve, Handle, Plot, Plots, Points, Raster, Readout, useAxis } from 'aifn-render/viz'
-import { formatValue } from '@lab/views'
+  chain,
+  Choice,
+  DraggablePoints,
+  FigureFrame,
+  inBox,
+  NumberField,
+  Player,
+  ResponsiveChart,
+  Toggle,
+  useJob,
+  usePlayback,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatValue } from '@lab/views/format'
 
-const f3 = (v: number) => formatValue(Number(v.toPrecision(3)))
-const grid = (lo: number, hi: number, n: number) => toFlat(linspace(lo, hi, n))
+const f3 = (v: number) => (Number.isFinite(v) ? formatValue(Number(v.toPrecision(3))) : String(v))
+const grid = (lo: number, hi: number, n: number) => Array.from({ length: n }, (_, i) => lo + ((hi - lo) * i) / (n - 1))
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
 type P2 = [number, number]
+type Method = 'laplace' | 'ep'
 
-const DATA = moons(stream('showcase-gpc'), { n: 50, noise: 0.25 })
-const X = DATA.x as Tensor
-const Y = fromData(Float64Array.from(toFlat(DATA.y as Tensor)), [X.shape[0]])
-const TRAIN = dataset(X, Y)
-const XS = toFlat(X)
-const LABELS = toFlat(Y)
+const DATA = generate(moons, { knobs: { n: 50, noise: 0.25 }, key: keyFromPath(0, 'showcase-gpc') })
+const X = toArray(DATA.data.x) as number[][]
+const LABELS = Array.from(toFlat(DATA.data.y as Parameters<typeof toFlat>[0]), (v) => (v > 0.5 ? 1 : 0))
 const BOX = { x: [-1.8, 2.8] as P2, y: [-1.4, 1.9] as P2 }
 const GX = grid(BOX.x[0], BOX.x[1], 46)
 const GY = grid(BOX.y[0], BOX.y[1], 36)
-const GRID = fromData(Float64Array.from(GY.flatMap((y) => GX.flatMap((x) => [x, y]))), [GX.length * GY.length, 2])
+const GRID = GY.flatMap((y) => GX.map((x) => [x, y]))
 const CUT_POINTS = 90
 /** The decision boundary is drawn within this distance of a training point. */
 const BOUNDARY_REACH = 0.35
 /** Per grid cell (row-major, as the field): whether a training point lies within BOUNDARY_REACH. */
-const NEAR_DATA = GY.flatMap((y) =>
-  GX.map((x) => LABELS.some((_, i) => Math.hypot(XS[2 * i] - x, XS[2 * i + 1] - y) < BOUNDARY_REACH)),
-)
+const NEAR_DATA = GRID.map(([x = 0, y = 0]) => X.some(([a = 0, b = 0]) => Math.hypot(a - x, b - y) < BOUNDARY_REACH))
 
 const METHODS = [
   { value: 'laplace' as const, label: 'Laplace' },
   { value: 'ep' as const, label: 'EP' },
 ]
-const CLASS_NAMES = ['class 0', 'class 1']
-const ELL = { min: 0.05, max: 4, step: 0.01 }
-const VAR = { min: 0.3, max: 1000, step: 0.1 }
-const METHOD_NAME: Record<GpClassificationMethod, string> = { laplace: 'Laplace', ep: 'EP' }
-// Both methods approximate the same model, the probit likelihood Φ(f), so their evidences compare directly.
-const LIKELIHOOD = 'probit' as const
-const FIT_STEPS_PER_SECOND = 6
+const METHOD_NAME: Record<Method, string> = { laplace: 'Laplace', ep: 'EP' }
+const ELL = { min: 0.05, max: 4 }
+const VAR = { min: 0.3, max: 1000 }
 const HYPERPRIOR_SD = 2
 
-// The evidence surface over (log₁₀ ℓ, log₁₀ σ²), per method: each cell is one approximation. Laplace's is computed at
-// once; EP's (about 10 ms a cell) one row per frame, each row warm-started from the last cell's sites, in a snake.
+/** The RBF kernel with signal variance σ²; its theta is (log ℓ, log σ²). */
+const kernelOf = (ell: number, variance: number): Kernel => scaleKernel(rbfKernel({ lengthScale: ell }), variance)
+
+/**
+ * The approximate log marginal likelihood and its gradient in theta. Both methods use the probit likelihood Φ(f), so
+ * their evidences compare directly.
+ */
+const marginal = (method: Method, kernel: Kernel, theta?: readonly number[]) =>
+  method === 'ep'
+    ? epMarginal(kernel, X, LABELS, { theta: theta === undefined ? undefined : [...theta], tol: 1e-5 })
+    : laplaceMarginal(kernel, X, LABELS, { likelihood: 'probit', theta: theta === undefined ? undefined : [...theta] })
+
+// The evidence surface over (log₁₀ ℓ, log₁₀ σ²), per method, one approximation per cell, computed a row per slice.
 const LOG_ELL = grid(-1, 0.6, 15)
 const LOG_VAR = grid(-0.5, 3, 15)
-const kernelAt = (le: number, lv: number) => rbf({ lengthscale: 10 ** le, variance: 10 ** lv })
-const LAPLACE_SURFACE = LOG_VAR.map((lv) =>
-  LOG_ELL.map((le) => laplaceLogMarginal(kernelAt(le, lv), X, Y, { likelihood: LIKELIHOOD })),
-)
-let epSurface: number[][] | null = null
-const epEvidence = gpEpEvidence(Y, { tolerance: 1e-5 })
-const epRow = (r: number) => {
-  const order = r % 2 === 0 ? LOG_ELL : [...LOG_ELL].reverse()
-  const row = order.map((le) => epEvidence(gram(kernelAt(le, LOG_VAR[r]), X)) as number)
-  return r % 2 === 0 ? row : row.reverse()
-}
-
-/** The EP surface, filled a row per frame; rows not yet computed are null. */
-function useEpSurface(active: boolean): (number[] | null)[] {
-  const [rows, setRows] = useState<(number[] | null)[]>(() => epSurface ?? LOG_VAR.map(() => null))
-  useEffect(() => {
-    if (!active || epSurface) return
-    let cancelled = false
-    let r = rows.findIndex((row) => row === null)
-    const next = () => {
-      if (cancelled || r < 0 || r >= LOG_VAR.length) return
-      const row = epRow(r)
-      const at = r
-      setRows((prev) => {
-        const out = prev.slice()
-        out[at] = row
-        if (out.every((x) => x !== null)) epSurface = out as number[][]
-        return out
-      })
-      r++
-      requestAnimationFrame(next)
-    }
-    requestAnimationFrame(next)
-    return () => {
-      cancelled = true
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [active])
+const surfaces: Partial<Record<Method, number[][]>> = {}
+function* evidenceSurface(method: Method): Generator<number, number[][]> {
+  const cached = surfaces[method]
+  if (cached) return cached
+  const rows: number[][] = []
+  for (const lv of LOG_VAR) {
+    rows.push(LOG_ELL.map((le) => marginal(method, kernelOf(10 ** le, 10 ** lv)).value))
+    yield rows.length / LOG_VAR.length
+  }
+  surfaces[method] = rows
   return rows
 }
 
-export function GpClassification() {
-  const state = useFigureState({
-    approx: row('1 · approximation', {
-      method: choice(METHODS, 'laplace', { label: 'posterior approximation' }),
-    }),
-    kernel: row('2 · kernel', {
-      ell: slider(ELL.min, ELL.max, 0.2, { label: 'lengthscale ℓ', step: ELL.step }),
-      variance: slider(VAR.min, VAR.max, 4, { label: 'signal variance σ²', step: VAR.step }),
-    }),
-    reveal: row('3 · reveal', {
-      latent: toggle(false, 'latent mean f̄ instead of π*'),
-      boundary: toggle(true, 'decision boundary (π* = ½)'),
-    }),
-    fitting: row('4 · fit', { hyperprior: setting(true, 'weak hyperprior (log θ ~ N(start, 2²))') }),
-  })
-  const method = state.approx.method as GpClassificationMethod
-  const { latent } = state.reveal
-  const { hyperprior } = state.fitting
-  const [fit, setFit] = useState<ReturnType<typeof fitGpClassifier> | null>(null)
-  const [fitStep, setFitStep] = useState(0)
-  const [playing, setPlaying] = useState(false)
-  const epRows = useEpSurface(method === 'ep')
-  const epDone = epRows.filter((r) => r !== null).length
-  // Until EP's surface is complete its missing rows show Laplace's (the readout says how far it has got).
-  const evidence = useMemo(
-    (): number[][] => (method === 'ep' ? epRows.map((r, i) => r ?? LAPLACE_SURFACE[i]) : LAPLACE_SURFACE),
-    [method, epRows],
-  )
-
-  // While a fit is shown, the hyperparameters are those of its L-BFGS iterate at the played step.
-  const fitPath = useMemo(() => {
-    if (!fit) return null
-    const li = fit.names.findIndex((n) => n.includes('lengthscale'))
-    const vi = fit.names.findIndex((n) => n.includes('variance'))
-    const logMarginal = toFlat(fit.training.series.logMarginal)
-    return fit.training.steps.map((s, i) => {
-      const v = toFlat(s.x)
-      return { ell: Math.exp(v[li]), variance: Math.exp(v[vi]), logMarginal: logMarginal[i] }
-    })
-  }, [fit])
-  const hp = fitPath ? fitPath[Math.min(fitStep, fitPath.length - 1)] : state.kernel
-
-  // The kernel sliders follow the played fit; moving them (or the evidence handle) by hand leaves the fit. `synced`
-  // holds the values last written from the path, so a change that did not come from the path is the reader's.
-  const synced = useRef<{ ell: number; variance: number } | null>(null)
-  useEffect(() => {
-    if (!fitPath) return
-    const p = fitPath[Math.min(fitStep, fitPath.length - 1)]
-    synced.current = { ell: p.ell, variance: p.variance }
-    state.set('kernel.ell', p.ell)
-    state.set('kernel.variance', p.variance)
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- state.set is stable in effect
-  }, [fitPath, fitStep])
-  const clearFit = () => {
-    setFit(null)
-    setPlaying(false)
-    synced.current = null
-  }
-  useEffect(() => {
-    const s = synced.current
-    if (!s) return
-    const moved =
-      Math.abs(state.kernel.ell - s.ell) > ELL.step || Math.abs(state.kernel.variance - s.variance) > VAR.step
-    if (moved) clearFit()
-  }, [state.kernel])
-  useEffect(clearFit, [method, hyperprior])
-
-  // "Fit" plays the path from its start; any scrubbing of the player stops the playback.
-  const advancing = playing && fitPath !== null && fitStep < fitPath.length - 1
-  useEffect(() => {
-    if (!advancing) return
-    const id = setTimeout(() => setFitStep((s) => s + 1), 1000 / FIT_STEPS_PER_SECOND)
-    return () => clearTimeout(id)
-  }, [advancing, fitStep])
-
-  // The model and its field are recomputed by the scheduler: at most once a frame while (ℓ, σ²) is dragged.
-  const fitted = useComputed(() => {
-    const model = gpClassifier({
-      kernel: rbf({ lengthscale: hp.ell, variance: hp.variance }),
-      method,
-      likelihood: LIKELIHOOD,
-    }).fit(TRAIN)
-    const values = latent ? toFlat(model.latent(GRID).mean) : toFlat(model.expect(GRID))
-    const rows = (v: ArrayLike<number>) => GY.map((_, i) => Array.from(v).slice(i * GX.length, (i + 1) * GX.length))
-    // The boundary is drawn only near the data (within BOUNDARY_REACH of a training point): far from it π* is ½
-    // everywhere, and the ½ contour there only traces noise.
-    const informed = Array.from(values, (v, k) => (NEAR_DATA[k] ? v : NaN))
-    return { model, field: rows(values), boundary: rows(informed) }
-  }, [hp.ell, hp.variance, method, latent])
-  const { model, field, boundary } = fitted.value
-
-  const path = useMemo(() => {
-    if (!fitPath) return null
-    const upto = fitPath.slice(0, fitStep + 1)
-    return { x: upto.map((p) => Math.log10(p.ell)), y: upto.map((p) => Math.log10(p.variance)) }
-  }, [fitPath, fitStep])
-
-  const runFit = () => {
-    setFit(
-      fitGpClassifier(rbf({ lengthscale: hp.ell, variance: hp.variance }), X, Y, {
-        method,
-        likelihood: LIKELIHOOD,
-        maxIterations: 60,
-        logPriorScale: hyperprior ? HYPERPRIOR_SD : undefined,
-      }),
-    )
-    setFitStep(0)
-    setPlaying(true)
-  }
-
-  const setHp = useCallback(
-    ([a, b]: P2) => {
-      state.set('kernel.ell', clamp(10 ** a, ELL.min, ELL.max))
-      state.set('kernel.variance', clamp(10 ** b, VAR.min, VAR.max))
-    },
-    [state.set], // eslint-disable-line react-hooks/exhaustive-deps -- the setter is stable
-  )
-
-  return (
-    <Figure
-      title="Gaussian-process classification by Laplace and EP"
-      purpose="The latent posterior's variance pulls the predictive probability π* towards ½ away from the data; the lengthscale sets how far each point's evidence reaches, and the approximate evidence picks it."
-      state={state}
-      defaultSize="XL"
-      controls={
-        <>
-          <Button variant="outline" size="sm" onClick={runFit} aria-label="Fit hyperparameters">
-            Fit hyperparameters (L-BFGS)
-          </Button>
-          {fitPath && (
-            <Player
-              value={fitStep}
-              onChange={(p) => {
-                setPlaying(false)
-                setFitStep(p)
-              }}
-              count={fitPath.length}
-              label="L-BFGS step"
-              format={(p) => `step ${p}`}
-            />
-          )}
-        </>
-      }
-      readouts={{
-        model: (
-          <>
-            <Readout label={`${METHOD_NAME[method]} log p(y | X, θ)`} value={f3(model.logMarginal)} />
-            <Readout label="ℓ" value={f3(hp.ell)} />
-            <Readout label="σ²" value={f3(hp.variance)} />
-            <Readout
-              label={method === 'ep' ? 'EP sweeps to convergence' : 'Newton steps to the mode'}
-              value={method === 'ep' ? Math.ceil(model.training.meta.steps / X.shape[0]) : model.training.meta.steps}
-            />
-          </>
-        ),
-        fit: (
-          <>
-            {fitPath && <Readout label="log evidence at this step" value={f3(fitPath[fitStep].logMarginal)} />}
-            {method === 'ep' && epDone < LOG_VAR.length && (
-              <Readout label="EP evidence surface" value={`${epDone}/${LOG_VAR.length} rows`} />
-            )}
-          </>
-        ),
-      }}
-      caption="Left: 50 points from two noisy moons (blue class 0, red class 1) over the predictive probability π*(x) (or, revealed, the latent posterior mean f̄), computed by aifn’s GP classifier with an RBF kernel and the probit likelihood, its posterior approximated by Laplace (Newton to the mode) or EP (moment-matched sites); with the decision boundary on (the default), the ink line is π* = ½, drawn within 0.35 of a training point (far from the data π* is ½ everywhere, so a boundary there means nothing). Drag the two ends of the dashed line cut, and drag the round handle on the evidence surface to set (ℓ, σ²). Top right: along the cut, f̄ with ± 2 posterior sd (the band), and π* scaled by 10 (dashed): between and beyond the moons the band widens and π* falls back towards ½ even where f̄ does not. Bottom right: the chosen approximation’s log marginal likelihood over log₁₀ ℓ and log₁₀ σ² (one fit per cell), the current hyperparameters (the handle) and, after “Fit hyperparameters”, the L-BFGS path, played as it climbs (by default with a weak Gaussian hyperprior on each log hyperparameter, sd 2 about its start, since on these nearly separable moons the evidence keeps rising with σ², EP’s without bound); its gradients come from differentiating the evidence through the Gram matrix (implicitly through the Laplace mode, at the EP fixed point). EP’s evidence is at or above Laplace’s, by up to 20 nats where σ² is large and the posterior skewed. EP’s surface fills in a row at a time. A very short ℓ overfits each point (π* near 0 or 1 at the data, ½ between), a long one underfits to a nearly linear boundary; the evidence peaks between."
-    >
-      <GpcCharts
-        model={model}
-        field={field}
-        boundary={boundary}
-        fieldStale={fitted.stale}
-        latent={latent}
-        showBoundary={state.reveal.boundary}
-        evidence={evidence}
-        path={path}
-        ell={hp.ell}
-        variance={hp.variance}
-        setHp={setHp}
-      />
-    </Figure>
-  )
-}
-
-type ChartsProps = {
-  model: ReturnType<ReturnType<typeof gpClassifier>['fit']>
-  field: number[][]
-  /** The field where the posterior sd is small (NaN elsewhere), for the decision boundary. */
-  boundary: number[][]
-  fieldStale: boolean
-  latent: boolean
-  /** Draw the decision boundary. */
-  showBoundary: boolean
-  evidence: number[][]
-  path: { x: number[]; y: number[] } | null
-  ell: number
-  variance: number
-  setHp: (p: P2) => void
-}
+type FitStep = { ell: number; variance: number; logMarginal: number }
 
 /**
- * The charts, apart from the figure: the cut is this component's own state, so dragging its ends re-renders only the
- * charts (not the figure's controls and readouts), and the band along it follows by the scheduler.
+ * Maximise the evidence (plus, with the hyperprior, a Gaussian log-prior of sd 2 on each log hyperparameter about its
+ * start) by L-BFGS on theta = (log ℓ, log σ²), keeping every iterate.
  */
-const GpcCharts = memo(function GpcCharts({
-  model,
-  field,
-  boundary,
-  fieldStale,
-  latent,
-  showBoundary,
-  evidence,
-  path,
-  ell,
-  variance,
-  setHp,
-}: ChartsProps) {
+function fitPath(method: Method, ell: number, variance: number, hyperprior: boolean): FitStep[] {
+  const start = [Math.log(ell), Math.log(variance)]
+  const base = kernelOf(ell, variance)
+  const s2 = HYPERPRIOR_SD ** 2
+  let last: { key: string; value: number; gradient: number[]; logMarginal: number } | undefined
+  const at = (theta: readonly number[]) => {
+    const key = theta.join(',')
+    if (last?.key === key) return last
+    const m = marginal(method, base, theta)
+    const prior = hyperprior ? theta.map((v, i) => (v - (start[i] ?? 0)) / s2) : theta.map(() => 0)
+    const logPrior = hyperprior ? -0.5 * theta.reduce((s, v, i) => s + (v - (start[i] ?? 0)) ** 2 / s2, 0) : 0
+    last = {
+      key,
+      value: m.value + logPrior,
+      gradient: Array.from(m.gradient, (g, i) => g - (prior[i] ?? 0)),
+      logMarginal: m.value,
+    }
+    return last
+  }
+  const objective = customVjp({
+    name: 'gpcNegativeEvidence',
+    forward: (x) => {
+      const v = -at(Array.from(toFlat(x))).value
+      return tensor(Number.isFinite(v) ? v : 1e25)
+    },
+    vjp: (g, [x]) => (x ? [mul(g, tensor(at(Array.from(toFlat(x))).gradient.map((v) => -v)))] : [null]),
+  })
+  const out: FitStep[] = []
+  for (const { state } of iterate(lbfgsAlgorithm(objective, tensor(start), { maxIterations: 60 }), { maxSteps: 61 })) {
+    const theta = Array.from(state.x)
+    out.push({ ell: Math.exp(theta[0] ?? 0), variance: Math.exp(theta[1] ?? 0), logMarginal: at(theta).logMarginal })
+  }
+  return out
+}
+
+export function GpClassification() {
+  const t = useTokens()
+  const { values, set } = useParams({
+    method: 'laplace' as Method,
+    ell: 0.2,
+    variance: 4,
+    latent: false as boolean,
+    boundary: true as boolean,
+    hyperprior: true as boolean,
+  })
+  const { method, latent, hyperprior } = values
+  // A fit's path, played; any hand change of the kernel, the method or the hyperprior leaves it.
+  const [fit, setFit] = useState<FitStep[] | null>(null)
+  const change = useCallback(
+    (patch: Partial<typeof values>) => {
+      setFit(null)
+      set(patch)
+    },
+    [set],
+  )
+  const playback = usePlayback(Math.max(1, fit?.length ?? 1), { fps: 6 })
+  const { pause, seek, play } = playback
+  useEffect(() => {
+    if (!fit) return
+    pause()
+    seek(0)
+    play()
+  }, [fit, pause, seek, play])
+  const hp = fit ? (fit[Math.min(playback.frame, fit.length - 1)] ?? values) : values
+
+  const kernel = useMemo(() => kernelOf(hp.ell, hp.variance), [hp.ell, hp.variance])
+  const fitted = useMemo(() => {
+    const model = gpClassifier.with({ kernel, method, likelihood: 'probit', optimise: false }).fit({ x: X, y: LABELS })
+    const m = marginal(method, kernel)
+    const v = latent ? toFlat(model.latent(GRID).mean) : toFlat(model.predictProba(GRID)).filter((_, i) => i % 2 === 1)
+    const rows = (a: ArrayLike<number>) => GY.map((_, i) => Array.from(a).slice(i * GX.length, (i + 1) * GX.length))
+    // The boundary is drawn only near the data: far from it π* is ½ everywhere and the ½ contour only traces noise.
+    const informed = Array.from(v, (x, k) => (NEAR_DATA[k] ? x : Number.NaN))
+    const steps = 'sweeps' in m ? m.sweeps : 'iterations' in m ? m.iterations : Number.NaN
+    return { model, logMarginal: m.value, steps, field: rows(v), boundary: rows(informed) }
+  }, [kernel, method, latent])
+  const { model, field, boundary } = fitted
+
+  // The evidence surface of the chosen method; Laplace's stands in while EP's is computed.
+  const stages = useMemo(() => [{ name: 'evidence surface', run: () => evidenceSurface(method) }], [method])
+  const surfaceJob = useJob<number[][]>({ stages, inputs: [stages] })
+  const laplaceStages = useMemo(() => [{ name: 'Laplace surface', run: () => evidenceSurface('laplace') }], [])
+  const laplaceJob = useJob<number[][]>({ stages: laplaceStages, inputs: [laplaceStages], active: method === 'ep' })
+  const evidence =
+    surfaceJob.phase === 'done' && surfaceJob.result
+      ? surfaceJob.result
+      : (surfaces.laplace ?? laplaceJob.result ?? null)
+
+  // The cut: two draggable ends on the field; the latent band along it.
   const [cut, setCut] = useState<[P2, P2]>([
     [-1.2, 1.2],
     [2.2, -0.8],
   ])
-  const moveCut = (k: 0 | 1, [x, y]: P2) =>
-    setCut((c) => {
-      const next: [P2, P2] = [c[0], c[1]]
-      next[k] = [clamp(x, BOX.x[0], BOX.x[1]), clamp(y, BOX.y[0], BOX.y[1])]
-      return next
-    })
-  // The cut's ends and line move on the pointer (live layers); the latent band along it follows by the scheduler.
-  const along = useComputed(() => {
+  const along = useMemo(() => {
     const [a, b] = cut
     const s = grid(0, 1, CUT_POINTS)
-    const pts = fromData(Float64Array.from(s.flatMap((u) => [a[0] + u * (b[0] - a[0]), a[1] + u * (b[1] - a[1])])), [
-      CUT_POINTS,
-      2,
-    ])
+    const pts = s.map((u) => [a[0] + u * (b[0] - a[0]), a[1] + u * (b[1] - a[1])])
     const q = model.latent(pts)
-    const mean = toFlat(q.mean)
-    const sd = toFlat(q.variance).map(Math.sqrt)
+    const mean = Array.from(toFlat(q.mean))
+    const sd = Array.from(toFlat(q.variance), (v) => Math.sqrt(Math.max(v, 0)))
     const length = Math.hypot(b[0] - a[0], b[1] - a[1])
     return {
       s: s.map((u) => u * length),
       mean,
-      upper: mean.map((m, i) => m + 2 * sd[i]),
-      lower: mean.map((m, i) => m - 2 * sd[i]),
-      prob: toFlat(model.expect(pts)).map((p) => 10 * p),
+      upper: mean.map((m, i) => m + 2 * (sd[i] ?? 0)),
+      lower: mean.map((m, i) => m - 2 * (sd[i] ?? 0)),
+      prob: Array.from(toFlat(model.predictProba(pts)))
+        .filter((_, i) => i % 2 === 1)
+        .map((p) => 10 * p),
     }
-  }, [model, cut[0][0], cut[0][1], cut[1][0], cut[1][1]])
+  }, [model, cut])
 
-  const cutLine = useMemo(
-    () => ({ x: [cut[0][0], cut[1][0]], y: [cut[0][1], cut[1][1]] }),
-    [cut[0][0], cut[0][1], cut[1][0], cut[1][1]], // eslint-disable-line react-hooks/exhaustive-deps -- by value
+  const fieldLayer = useMemo(
+    () =>
+      heatmap(field, {
+        x: GX,
+        y: GY,
+        ramp: 'rdbu',
+        range: latent ? [-6, 6] : [0, 1],
+        centre: latent ? 0 : 0.5,
+        label: latent ? 'f̄' : 'π*',
+      }),
+    [field, latent],
   )
-  const points = useMemo(() => ({ x: LABELS.map((_, i) => XS[2 * i]), y: LABELS.map((_, i) => XS[2 * i + 1]) }), [])
-  const [lo, hi] = latent ? [-6, 6] : [0, 1]
-  const x1 = useAxis({ label: 'x₁', range: BOX.x, nice: false })
-  const x2 = useAxis({ label: 'x₂', range: BOX.y, nice: false, equal: x1 })
-  const dist = useAxis({ label: 'distance along the cut', hold: 'initial' })
-  const fy = useAxis({ label: 'f̄ and 10·π*', range: [-8, 10] })
-  const logEll = useAxis({ label: 'log₁₀ ℓ' })
-  const logVar = useAxis({ label: 'log₁₀ σ²' })
+  const buildField = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          fieldLayer,
+          ...(values.boundary
+            ? [
+                contours(boundary, {
+                  x: GX,
+                  y: GY,
+                  levels: [latent ? 0 : 0.5],
+                  colour: t.fg,
+                  labels: false,
+                  width: 1.5,
+                }),
+              ]
+            : []),
+          points(
+            [0, 1].map((c) => ({
+              name: `class ${c}`,
+              x: X.filter((_, i) => LABELS[i] === c).map((r) => r[0] ?? 0),
+              y: X.filter((_, i) => LABELS[i] === c).map((r) => r[1] ?? 0),
+              colour: c === 1 ? t.tab3 : t.tab0,
+              size: 7,
+              symbol: c === 1 ? 'rect' : 'circle',
+            })),
+          ),
+          lines([
+            {
+              name: 'line cut',
+              x: [cut[0][0], cut[1][0]],
+              y: [cut[0][1], cut[1][1]],
+              colour: t.fg,
+              dash: 'dashed',
+              width: 1.5,
+            },
+          ]),
+        ],
+        { figure: fig, aspect: 'equal', x: { label: 'x₁', limits: BOX.x }, y: { label: 'x₂', limits: BOX.y } },
+      ),
+    [fieldLayer, boundary, values.boundary, latent, cut, t],
+  )
+  const buildCut = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          band([
+            { name: 'f̄ ± 2 sd', x: along.s, lower: along.lower, upper: along.upper, colour: t.tab4, opacity: 0.25 },
+          ]),
+          lines([
+            { name: 'latent mean f̄', x: along.s, y: along.mean, colour: t.tab4 },
+            { name: 'predictive π* (×10)', x: along.s, y: along.prob, colour: t.tab5, dash: 'dashed' },
+          ]),
+        ],
+        { figure: fig, x: { label: 'distance along the cut' }, y: { label: 'f̄ and 10·π*', limits: [-8, 10] } },
+      ),
+    [along, t],
+  )
+  const path = useMemo(() => {
+    if (!fit) return null
+    const upto = fit.slice(0, playback.frame + 1)
+    return { x: upto.map((p) => Math.log10(p.ell)), y: upto.map((p) => Math.log10(p.variance)) }
+  }, [fit, playback.frame])
+  const evidenceLayer = useMemo(
+    () => (evidence ? heatmap(evidence, { x: LOG_ELL, y: LOG_VAR, ramp: 'viridis', label: 'log evidence' }) : null),
+    [evidence],
+  )
+  const buildEvidence = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          ...(evidenceLayer ? [evidenceLayer] : []),
+          ...(path ? [lines([{ name: 'L-BFGS iterates', x: path.x, y: path.y, colour: t.tab1, markers: true }])] : []),
+        ],
+        {
+          figure: fig,
+          legend: false,
+          x: { label: 'log₁₀ ℓ', limits: [LOG_ELL[0] ?? -1, LOG_ELL.at(-1) ?? 0.6] },
+          y: { label: 'log₁₀ σ²', limits: [LOG_VAR[0] ?? -0.5, LOG_VAR.at(-1) ?? 3] },
+        },
+      ),
+    [evidenceLayer, path, t],
+  )
+  const surfaceStatus =
+    surfaceJob.phase === 'done'
+      ? 'complete'
+      : `${Math.round(100 * surfaceJob.progress)}%${method === 'ep' ? ' (Laplace shown meanwhile)' : ''}`
+
   return (
-    <Dashboard>
-      <DashboardRow minHeight={440}>
-        {/* As wide as the equal-units field needs at the row's height (its colour bar included), so it fills the cell. */}
-        <DashboardCell aspect={1.42} stackAspect={1.3}>
-          <Plot x={x1} y={x2}>
-            <Raster
-              x={GX}
-              y={GY}
-              z={field}
-              scale="diverging"
-              range={[lo, hi]}
-              valueLabel={latent ? 'f̄' : 'π*'}
-              stale={fieldStale}
+    <FigureFrame
+      width="fill"
+      height="auto"
+      title="Gaussian-process classification by Laplace and EP"
+      purpose="The latent posterior's variance pulls the predictive probability π* towards ½ away from the data; the lengthscale sets how far each point's evidence reaches, and the approximate evidence picks it."
+      controls={
+        <div className="flex w-full flex-col gap-3">
+          <div className="flex flex-wrap items-end gap-3">
+            <Choice
+              label="1 · approximation"
+              value={method}
+              options={METHODS}
+              onChange={(v) => change({ method: v })}
             />
-            {showBoundary && <Contours x={GX} y={GY} z={boundary} levels={latent ? [0] : [0.5]} stale={fieldStale} />}
-            <Points name="points" x={points.x} y={points.y} group={LABELS} groupNames={CLASS_NAMES} />
-            <Curve name="line cut" x={cutLine.x} y={cutLine.y} emphasis dashed live />
-            <Handle kind="point" at={cut[0]} label="cut start" onDrag={(p) => moveCut(0, p)} />
-            <Handle kind="point" at={cut[1]} label="cut end" onDrag={(p) => moveCut(1, p)} />
-          </Plot>
-        </DashboardCell>
-        <DashboardCell minWidth={400}>
-          <Plots rows={2}>
-            <Plot x={dist} y={fy}>
-              <Area
-                name="f̄ ± 2 sd"
-                x={along.value.s}
-                y={along.value.upper}
-                base={along.value.lower}
-                slot={3}
-                opacity={0.25}
-                line={false}
-                stale={along.stale}
-                live
+            <NumberField
+              label="2 · lengthscale ℓ"
+              value={hp.ell}
+              onChange={(v) => change({ ell: v })}
+              min={ELL.min}
+              max={ELL.max}
+              step={0.01}
+              log
+            />
+            <NumberField
+              label="signal variance σ²"
+              value={hp.variance}
+              onChange={(v) => change({ variance: v })}
+              min={VAR.min}
+              max={VAR.max}
+              step={0.1}
+              log
+            />
+            <Toggle label="latent mean f̄ instead of π*" value={latent} onChange={(v) => set({ latent: v })} />
+            <Toggle label="decision boundary" value={values.boundary} onChange={(v) => set({ boundary: v })} />
+          </div>
+          <div className="flex flex-wrap items-end gap-3">
+            <Toggle
+              label="weak hyperprior (log θ ~ N(start, 2²))"
+              value={hyperprior}
+              onChange={(v) => change({ hyperprior: v })}
+            />
+            <button
+              type="button"
+              className="rounded-md border px-2.5 py-1 text-sm hover:bg-muted"
+              onClick={() => {
+                set({ ell: hp.ell, variance: hp.variance })
+                setFit(fitPath(method, hp.ell, hp.variance, hyperprior))
+              }}
+            >
+              Fit hyperparameters (L-BFGS)
+            </button>
+          </div>
+          {fit && <Player controller={playback} stamp={(k) => `L-BFGS step ${k} of ${fit.length - 1}`} />}
+        </div>
+      }
+      playback={fit ? playback : undefined}
+      readouts={[
+        { label: `${METHOD_NAME[method]} log p(y | X, θ)`, value: f3(fitted.logMarginal) },
+        { label: 'ℓ', value: f3(hp.ell) },
+        { label: 'σ²', value: f3(hp.variance) },
+        { label: method === 'ep' ? 'EP sweeps to convergence' : 'Newton steps to the mode', value: fitted.steps },
+        { label: 'evidence surface', value: surfaceStatus },
+      ]}
+      caption="Left: 50 points from two noisy moons (omai moons; blue class 0, red class 1) over the predictive probability π*(x) (or the latent posterior mean f̄), from omai's gpClassifier with an RBF kernel and the probit likelihood, its posterior approximated by Laplace (Newton to the mode) or EP (moment-matched sites); the ink line is π* = ½, drawn within 0.35 of a training point (far from the data π* is ½ everywhere, so a boundary there means nothing). Drag the two ends of the dashed cut, and drag the round handle on the evidence surface to set (ℓ, σ²). Top right: along the cut, f̄ with ± 2 posterior sd (the band) and π* scaled by 10 (dashed): between and beyond the moons the band widens and π* falls back towards ½ even where f̄ does not. Bottom right: the chosen approximation's log marginal likelihood over log₁₀ ℓ and log₁₀ σ² (one fit per cell), the current hyperparameters (the handle) and, after “Fit hyperparameters”, the L-BFGS path, played as it climbs (by default with a weak Gaussian hyperprior on each log hyperparameter, sd 2 about its start, since on these nearly separable moons the evidence keeps rising with σ²); its gradient is the evidence's analytic gradient through the Gram matrix (implicitly through the Laplace mode, at the EP fixed point). EP's evidence is at or above Laplace's where σ² is large and the posterior skewed. A very short ℓ overfits each point, a long one underfits to a nearly linear boundary; the evidence peaks between."
+    >
+      <div className="grid grid-cols-1 gap-2 md:grid-cols-[7fr_5fr]">
+        <ResponsiveChart
+          aspect={1.42}
+          build={buildField}
+          overlay={
+            <DraggablePoints
+              points={cut}
+              constrain={chain(inBox(BOX.x, BOX.y))}
+              colour={t.fg}
+              labels={['cut start', 'cut end']}
+              onChange={(next) =>
+                setCut([
+                  [clamp(next[0]?.[0] ?? 0, ...BOX.x), clamp(next[0]?.[1] ?? 0, ...BOX.y)],
+                  [clamp(next[1]?.[0] ?? 0, ...BOX.x), clamp(next[1]?.[1] ?? 0, ...BOX.y)],
+                ])
+              }
+            />
+          }
+        />
+        <div className="flex flex-col gap-1">
+          <ResponsiveChart aspect={1.6} build={buildCut} />
+          <ResponsiveChart
+            aspect={1.4}
+            build={buildEvidence}
+            overlay={
+              <DraggablePoints
+                points={[[Math.log10(hp.ell), Math.log10(hp.variance)]]}
+                constrain={chain(
+                  inBox([LOG_ELL[0] ?? -1, LOG_ELL.at(-1) ?? 0.6], [LOG_VAR[0] ?? -0.5, LOG_VAR.at(-1) ?? 3]),
+                )}
+                colour={t.fg}
+                labels={['(ℓ, σ²)']}
+                onChange={([p]) =>
+                  p &&
+                  change({ ell: clamp(10 ** p[0], ELL.min, ELL.max), variance: clamp(10 ** p[1], VAR.min, VAR.max) })
+                }
               />
-              <Curve name="latent mean f̄" x={along.value.s} y={along.value.mean} slot={3} stale={along.stale} live />
-              <Curve
-                name="predictive π* (×10)"
-                x={along.value.s}
-                y={along.value.prob}
-                slot={4}
-                dashed
-                stale={along.stale}
-                live
-              />
-            </Plot>
-            <Plot x={logEll} y={logVar}>
-              <Raster x={LOG_ELL} y={LOG_VAR} z={evidence} valueLabel="log evidence" />
-              {path && <Curve name="L-BFGS iterates" x={path.x} y={path.y} slot={1} showPoints />}
-              <Handle kind="point" at={[Math.log10(ell), Math.log10(variance)]} label="(ℓ, σ²)" onDrag={setHp} />
-            </Plot>
-          </Plots>
-        </DashboardCell>
-      </DashboardRow>
-    </Dashboard>
+            }
+          />
+        </div>
+      </div>
+    </FigureFrame>
   )
-})
+}

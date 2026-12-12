@@ -1,37 +1,29 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+
+type AnnotationMode = 'interpolation_cost' | 'tiou_localization' | 'hota_tracking'
+
+const ANNOTATION_MODES: { value: AnnotationMode; label: string }[] = [
+  {
+    value: 'interpolation_cost',
+    label: 'Keyframe Interpolation: Human Label Budget vs Boundary Drift (Caba 2015)',
+  },
+  {
+    value: 'tiou_localization',
+    label: 'Temporal Action Localization: Boundary Jitter vs tIoU Thresholds (Gu 2018)',
+  },
+  {
+    value: 'hota_tracking',
+    label: 'Object Tracking Evaluation: HOTA Detection vs Association Balance (Luiten 2021)',
+  },
+]
 
 export function VideoAnnotationVisualizer() {
-  const state = useFigureState({
-    annotationMode: choice<'interpolation_cost' | 'tiou_localization' | 'hota_tracking'>(
-      [
-        {
-          value: 'interpolation_cost',
-          label: 'Keyframe Interpolation: Human Label Budget vs Boundary Drift (Caba 2015)',
-        },
-        {
-          value: 'tiou_localization',
-          label: 'Temporal Action Localization: Boundary Jitter vs tIoU Thresholds (Gu 2018)',
-        },
-        {
-          value: 'hota_tracking',
-          label: 'Object Tracking Evaluation: HOTA Detection vs Association Balance (Luiten 2021)',
-        },
-      ],
-      'interpolation_cost',
-      { label: 'video annotation perspective' },
-    ),
-    param1: slider(2, 30, 10, {
-      step: 2,
-      label: 'keyframe interval / temporal boundary jitter / identity switches',
-    }),
-    param2: slider(1, 10, 5, {
-      step: 1,
-      label: 'non-linear curvature / proposal duration / recall parameter',
-    }),
-  })
+  const { values, set } = useParams({ annotationMode: 'interpolation_cost' as AnnotationMode, param1: 10, param2: 5 })
 
-  const { annotationMode, param1, param2 } = state
+  const { annotationMode, param1, param2 } = values
 
   const results = useMemo(() => {
     if (annotationMode === 'interpolation_cost') {
@@ -134,53 +126,91 @@ export function VideoAnnotationVisualizer() {
     }
   }, [annotationMode, param1, param2])
 
-  const axisX = useAxis({ label: results.axisXLabel, range: results.xRange })
-  const axisY = useAxis({ label: results.axisYLabel, range: results.yRange })
+  const t = useTokens()
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name:
+                annotationMode === 'interpolation_cost'
+                  ? 'Human Annotation Cost Relative to Dense (%)'
+                  : annotationMode === 'tiou_localization'
+                    ? 'Empirical Proposal tIoU Coverage (%)'
+                    : 'Legacy CLEAR MOTA Benchmark (%)',
+              x: results.x,
+              y: results.baseline,
+              colour: t.tab2,
+              dash: 'dashed',
+              width: 1.8,
+            },
+            {
+              name:
+                annotationMode === 'interpolation_cost'
+                  ? 'Interpolated Trajectory Box IoU Precision (%)'
+                  : annotationMode === 'tiou_localization'
+                    ? 'Localization Average Precision mAP (%)'
+                    : 'Higher Order Tracking Accuracy (HOTA) (%)',
+              x: results.x,
+              y: results.y,
+              colour: t.tab0,
+              width: 2.5,
+            },
+          ]),
+          points([{ name: 'Benchmark Data Points', x: results.x, y: results.y, colour: t.tab0, size: 7 }]),
+        ],
+        {
+          figure: fig,
+          title: 'Annotation Precision and Evaluation Response',
+          x: { label: results.axisXLabel, limits: results.xRange },
+          y: { label: results.axisYLabel, limits: results.yRange },
+        },
+      ),
+    [results, annotationMode, t],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Video Annotation: Keyframe Interpolation, Temporal IoU, and HOTA Tracking"
-      state={state}
-      hoverReadout={false}
-      readouts={
+      controls={
         <>
-          <Readout label="Annotation Parameter" value={results.stat1} />
-          <Readout label="Primary Accuracy Metric" value={results.stat2} />
-          <Readout label="Secondary Metric" value={results.stat3} />
-          <Readout label="Labeling Diagnostic" value={results.warning} />
+          <Select
+            label="video annotation perspective"
+            value={annotationMode}
+            options={ANNOTATION_MODES}
+            onChange={(v) => set({ annotationMode: v })}
+          />
+          <NumberField
+            label="keyframe interval / temporal boundary jitter / identity switches"
+            value={param1}
+            onChange={(v) => set({ param1: v })}
+            min={2}
+            max={30}
+            step={2}
+            integer
+          />
+          <NumberField
+            label="non-linear curvature / proposal duration / recall parameter"
+            value={param2}
+            onChange={(v) => set({ param2: v })}
+            min={1}
+            max={10}
+            step={1}
+            integer
+          />
         </>
       }
+      readouts={[
+        { label: 'Annotation Parameter', value: results.stat1 },
+        { label: 'Primary Accuracy Metric', value: results.stat2 },
+        { label: 'Secondary Metric', value: results.stat3 },
+        { label: 'Labeling Diagnostic', value: results.warning },
+      ]}
     >
-      <Plot x={axisX} y={axisY} title="Annotation Precision and Evaluation Response">
-        <Curve
-          name={
-            annotationMode === 'interpolation_cost'
-              ? 'Human Annotation Cost Relative to Dense (%)'
-              : annotationMode === 'tiou_localization'
-                ? 'Empirical Proposal tIoU Coverage (%)'
-                : 'Legacy CLEAR MOTA Benchmark (%)'
-          }
-          x={results.x}
-          y={results.baseline}
-          slot={2}
-          dashed
-          width={1.8}
-        />
-        <Curve
-          name={
-            annotationMode === 'interpolation_cost'
-              ? 'Interpolated Trajectory Box IoU Precision (%)'
-              : annotationMode === 'tiou_localization'
-                ? 'Localization Average Precision mAP (%)'
-                : 'Higher Order Tracking Accuracy (HOTA) (%)'
-          }
-          x={results.x}
-          y={results.y}
-          slot={0}
-          width={2.5}
-        />
-        <Points name="Benchmark Data Points" x={results.x} y={results.y} slot={0} size={7} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

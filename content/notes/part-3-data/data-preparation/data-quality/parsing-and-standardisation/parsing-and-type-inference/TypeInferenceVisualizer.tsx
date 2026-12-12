@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { choice, Figure, Readout, useFigureState } from 'aifn-render'
+import { FigureFrame, Select, useParams } from 'omai-render/react'
 
 interface RawRecord {
   idText: string
@@ -19,20 +19,18 @@ const RAW_SAMPLES: RawRecord[] = [
   { idText: '0046', countryCode: 'IT', sensorValue: '23,4', timestampStr: '2026-10-11T20:20:00Z' },
 ]
 
+type ParserType = 'naive_heuristic' | 'strict_schema'
+
+const PARSER_TYPE_OPTIONS: { value: ParserType; label: string }[] = [
+  { value: 'naive_heuristic', label: 'naive heuristic parser (auto dtype guessing)' },
+  { value: 'strict_schema', label: 'strict schema contract (Arrow / Polars explicit)' },
+]
+
 export function TypeInferenceVisualizer() {
-  const state = useFigureState({
-    parserType: choice<'naive_heuristic' | 'strict_schema'>(
-      [
-        { value: 'naive_heuristic', label: 'naive heuristic parser (auto dtype guessing)' },
-        { value: 'strict_schema', label: 'strict schema contract (Arrow / Polars explicit)' },
-      ],
-      'naive_heuristic',
-      { label: 'ingestion parser' },
-    ),
-  })
+  const { values, set } = useParams({ parserType: 'naive_heuristic' as ParserType })
 
   const parsed = useMemo(() => {
-    if (state.parserType === 'naive_heuristic') {
+    if (values.parserType === 'naive_heuristic') {
       return {
         rows: RAW_SAMPLES.map((r) => ({
           // 0042 -> 42 (loss of leading zeros!)
@@ -75,22 +73,31 @@ export function TypeInferenceVisualizer() {
       memoryPerRecord: '24 bytes (contiguous Arrow array)',
       throughput: '850 MB/s (SIMD parallel Rust engine)',
     }
-  }, [state.parserType])
+  }, [values.parserType])
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Silent data corruption across type inference paradigms"
-      state={state}
-      hoverReadout={false}
       caption="Evaluating raw CSV parsing hazards. A naive heuristic parser guesses column types from string patterns: it strips leading zeros from ID strings, converts the ISO country code 'NA' (Namibia) into a missing null, treats the hardware error sentinel -999 as a genuine physical measurement, and falls back to slow Python object strings when encountering European comma decimals. Supplying an explicit schema contract with custom null sentinels preserves ground truth integrity."
-      readouts={
+      exportFormats={[]}
+      controls={
         <>
-          <Readout label="silent corruptions" value={`${parsed.silentCorruptions} cells`} />
-          <Readout label="memory efficiency" value={parsed.memoryPerRecord} />
-          <Readout label="ingestion throughput" value={parsed.throughput} />
-          <Readout label="schema safety" value={state.parserType === 'strict_schema' ? 'Guaranteed' : 'Compromised'} />
+          <Select
+            label="ingestion parser"
+            value={values.parserType}
+            options={PARSER_TYPE_OPTIONS}
+            onChange={(v) => set({ parserType: v })}
+          />
         </>
       }
+      readouts={[
+        { label: 'silent corruptions', value: `${parsed.silentCorruptions} cells` },
+        { label: 'memory efficiency', value: parsed.memoryPerRecord },
+        { label: 'ingestion throughput', value: parsed.throughput },
+        { label: 'schema safety', value: values.parserType === 'strict_schema' ? 'Guaranteed' : 'Compromised' },
+      ]}
     >
       <div style={{ padding: '12px 16px', overflowX: 'auto', fontSize: '13px', lineHeight: 1.5 }}>
         <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
@@ -141,6 +148,6 @@ export function TypeInferenceVisualizer() {
           </tbody>
         </table>
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

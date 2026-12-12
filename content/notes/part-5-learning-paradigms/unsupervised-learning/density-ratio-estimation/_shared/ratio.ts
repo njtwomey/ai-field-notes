@@ -1,20 +1,33 @@
 /**
- * The running problem of the density-ratio notes, and the estimators they compare, composed from engine primitives.
+ * The running problem of the density-ratio notes, and the estimators they compare, composed from omai primitives.
  *
  * The problem: a sample from the numerator p = N(m, s²) and a sample from the denominator q = N(0, 1), so the true
  * ratio r(x) = p(x)/q(x) is known and log r is quadratic in x. The estimators: dividing two kernel density estimates,
  * logistic regression between the samples, KLIEP (projected gradient ascent on the log-likelihood of the p sample
  * over Gaussian-kernel models) and uLSIF (a ridge-regularised linear solve).
  *
- * A candidate for the engine: `aifn-methods/unsupervised/density-ratio` with `kliep(xp, xq, options)` (an Algorithm
- * to trace), `ulsif(xp, xq, options)` with its cross-validation score, and `classifierRatio(xp, xq, options)`, each
+ * A candidate for the engine: `omai-engine/learn` (density ratio) with `kliep(xp, xq, options)` (an Algorithm to
+ * trace), `ulsif(xp, xq, options)` with its cross-validation score, and `classifierRatio(xp, xq, options)`, each
  * returning a ratio function.
  */
-import { child, normals, stream } from 'aifn-compute/foundation/random'
+import { crossGram, rbfKernel } from 'omai-engine/kernels'
+import { binaryCrossEntropyWithLogits } from 'omai-engine/losses'
+import { solve } from 'omai-engine/numerics/linalg'
+import { normalLogPdf } from 'omai-engine/numerics/special'
+import {
+  backtracking,
+  gradientDescentAlgorithm,
+  lbfgs,
+  projectSimplex,
+  proximalGradientAlgorithm,
+} from 'omai-engine/optim'
+import { Generator, keyFromPath } from 'omai-engine/random'
+import { gaussianKde } from 'omai-engine/stats'
 import {
   add,
   div,
   eye,
+  item,
   log,
   matmul,
   mean,
@@ -24,38 +37,45 @@ import {
   tensor,
   toFlat,
   transpose,
-  type Tensor,
-} from 'aifn-compute/foundation/tensor'
-import { run, trace } from 'aifn-compute/foundation/trace'
-import { gram, rbf } from 'aifn-compute/learning/kernels'
-import { binaryCrossEntropyWithLogits } from 'aifn-compute/learning/losses'
-import { solve } from 'aifn-compute/numerics/linalg'
-import { normalLogPdf } from 'aifn-compute/numerics/special'
-import { gradientDescent, lbfgs, objectiveFn } from 'aifn-compute/optim'
-import { projectedGradient, projectSimplex } from 'aifn-compute/optim/proximal'
-import { multivariateKde } from 'aifn-compute/probability/stats'
+  type Value,
+} from 'omai-engine/tensor'
+import { iterate } from 'omai-engine/trace'
 
 /** The numerator p = N(mean, sd²); the denominator q is always N(0, 1). */
 export type Shift = { mean: number; sd: number }
 
 /** log p(x). */
-export const logP = (x: number, s: Shift) => normalLogPdf((x - s.mean) / s.sd) - Math.log(s.sd)
+export const logP = (x: number, s: Shift) => item(normalLogPdf((x - s.mean) / s.sd)) - Math.log(s.sd)
 /** log q(x). */
-export const logQ = (x: number) => normalLogPdf(x)
+export const logQ = (x: number) => item(normalLogPdf(x))
 /** The true log ratio log r(x) = log p(x) − log q(x). */
 export const logRatio = (x: number, s: Shift) => logP(x, s) - logQ(x)
 
+/** log p at every point of xs, in one vector call. */
+export const logPAt = (xs: readonly number[], s: Shift) =>
+  toFlat(normalLogPdf(xs.map((x) => (x - s.mean) / s.sd))).map((v) => v - Math.log(s.sd))
+/** log q at every point of xs, in one vector call. */
+export const logQAt = (xs: readonly number[]) => toFlat(normalLogPdf([...xs]))
+/** log r at every point of xs, in one vector call. */
+export function logRatioAt(xs: readonly number[], s: Shift) {
+  const top = logPAt(xs, s)
+  const bottom = logQAt(xs)
+  return top.map((t, i) => t - bottom[i])
+}
+
 /** A sample from p and a sample from q. A larger n extends a smaller one, so growing samples are nested. */
 export function drawSamples(seed: number, np: number, nq: number, s: Shift) {
-  const root = stream(seed)
-  const xp = toFlat(normals(child(root, 1), [np])).map((z) => s.mean + s.sd * z)
-  const xq = toFlat(normals(child(root, 2), [nq]))
+  const xp = Array.from(new Generator(keyFromPath(0, seed, 1)).normal([np]).data, (z) => s.mean + s.sd * z)
+  const xq = Array.from(new Generator(keyFromPath(0, seed, 2)).normal([nq]).data)
   return { xp, xq }
 }
 
+/** The points as a column, [n, 1]. */
+const column = (x: readonly number[]) => x.map((v) => [v])
+
 /** The Gaussian-kernel design matrix K[i, l] = exp(−(x_i − c_l)²/2σ²), of shape [n, b]. */
-export const design = (x: readonly number[], centres: readonly number[], sigma: number): Tensor =>
-  gram(rbf({ lengthscale: sigma }), tensor([...x]), tensor([...centres]))
+export const design = (x: readonly number[], centres: readonly number[], sigma: number): Value =>
+  crossGram(rbfKernel({ lengthScale: sigma }), column(x), column(centres))
 
 /** At most b members of the p sample, spread through it: the usual kernel centres. */
 export function pickCentres(xp: readonly number[], b: number): number[] {
@@ -76,14 +96,10 @@ export function kernelRatio(
 
 /**
  * The log of a Gaussian kernel density estimate of `sample` at xs, with bandwidth `scale` times Scott's rule (the
- * engine's factor is relative to the sample's standard deviation; Scott's is n^(−1/5) in one dimension).
+ * factor is relative to the sample's standard deviation; Scott's is n^(−1/5) in one dimension).
  */
 export const kdeLogDensity = (sample: readonly number[], xs: readonly number[], scale = 1) =>
-  toFlat(
-    multivariateKde(tensor(sample.map((v) => [v])), tensor(xs.map((x) => [x])), {
-      bandwidth: scale * sample.length ** -0.2,
-    }).logDensity,
-  )
+  toFlat(gaussianKde([...sample], { bandwidth: scale * sample.length ** -0.2 }).logpdf([...xs]))
 
 /** log p̂(x) − log q̂(x) from two kernel density estimates, the plug-in estimate of log r. */
 export function kdeLogRatio(xp: readonly number[], xq: readonly number[], xs: readonly number[], scale = 1) {
@@ -95,8 +111,9 @@ export function kdeLogRatio(xp: readonly number[], xq: readonly number[], xs: re
 /**
  * KLIEP (Sugiyama et al., 2008): maximise the mean of log r̂ over the p sample subject to the mean of r̂ over the q
  * sample being 1, with r̂ = Σ α_l K(·, c_l) and α ≥ 0. With β_l = α_l b_l, where b_l is the q sample's mean of
- * K(·, c_l), the constraints become the probability simplex, so projected gradient with the simplex projection solves
- * it. Returns α and the objective at every step; `accelerated` uses the FISTA extrapolation.
+ * K(·, c_l), the constraints become the probability simplex, so projected gradient (proximal gradient with the
+ * simplex projection as its prox, backtracking from step 1) solves it. Returns α and the objective at every step;
+ * `accelerated` uses the FISTA extrapolation.
  */
 export function kliepTrace(
   xp: readonly number[],
@@ -106,22 +123,21 @@ export function kliepTrace(
   steps: number,
   accelerated = false,
 ) {
-  const scale = toFlat(mean(design(xq, centres, sigma), 0) as Tensor)
+  const scale = toFlat(mean(design(xq, centres, sigma), 0))
   const A = div(design(xp, centres, sigma), tensor(scale))
-  const At = transpose(A)
-  const n = xp.length
-  // f(β) = −mean log(Aβ), with gradient −Aᵀ(1/Aβ)/n.
-  const f = (beta: Tensor) => {
-    const z = matmul(A, beta)
-    return { value: -(mean(log(z)) as number), grad: neg(div(matmul(At, div(1, z)), n)) as Tensor }
-  }
+  // f(β) = −mean log(Aβ); its gradient comes from omai's autodiff.
+  const f = (beta: unknown) => neg(mean(log(matmul(A, beta as Value))))
   const b = centres.length
-  const alg = projectedGradient(f, projectSimplex(1), { stepSize: 1, backtracking: true, accelerated })
-  const tr = trace(alg, { x0: new Array(b).fill(1 / b) }, steps)
+  const alg = proximalGradientAlgorithm(f, (x) => projectSimplex(x, 1), new Array(b).fill(1 / b), {
+    initialStep: 1,
+    accelerate: accelerated,
+    tol: 0,
+  })
+  const tr = Array.from(iterate(alg, { maxSteps: steps }))
   return {
-    alphas: tr.steps.map((s) => toFlat(s.x).map((v, l) => v / scale[l])),
-    objective: tr.steps.map((s) => -s.value),
-    index: Array.from(tr.index),
+    alphas: tr.map(({ state }) => Array.from(state.x, (v, l) => v / scale[l])),
+    objective: tr.map(({ state }) => -state.value),
+    index: tr.map(({ t }) => t),
   }
 }
 
@@ -136,10 +152,10 @@ export function ulsif(
   return ulsifFromDesigns(design(xp, centres, sigma), design(xq, centres, sigma), lambda)
 }
 
-function ulsifFromDesigns(Kp: Tensor, Kq: Tensor, lambda: number) {
+function ulsifFromDesigns(Kp: Value, Kq: Value, lambda: number) {
   const b = Kp.shape[1]
   const H = add(div(matmul(transpose(Kq), Kq), Kq.shape[0]), mul(lambda, eye(b)))
-  return toFlat(solve(H, mean(Kp, 0)) as Tensor).map((a) => Math.max(a, 0))
+  return toFlat(solve(H, mean(Kp, 0))).map((a) => Math.max(a, 0))
 }
 
 /**
@@ -197,17 +213,14 @@ export function featureRows(xs: readonly number[], kind: Features, centres: read
   return xs.map((x) => (kind === 'linear' ? [1, x] : [1, x, (x * x - 1) / Math.SQRT2]))
 }
 
-/** The penalised mean log loss of "from p" (y = 1) against "from q" (y = 0), differentiated by the engine. */
+/** The penalised mean log loss of "from p" (y = 1) against "from q" (y = 0), differentiated by omai's autodiff. */
 function logisticObjective(pRows: number[][], qRows: number[][], lambda: number) {
   const X = tensor([...pRows, ...qRows])
   const y = tensor([...pRows.map(() => 1), ...qRows.map(() => 0)])
-  return objectiveFn({
-    kind: 'objective',
-    name: 'logistic',
-    dim: pRows[0].length,
-    value: (w: Tensor) =>
-      add(binaryCrossEntropyWithLogits(matmul(X, w), y), mul(0.5 * lambda, sum(mul(w, w)))) as Tensor,
-  })
+  return (params: unknown) => {
+    const w = params as Value
+    return add(binaryCrossEntropyWithLogits(matmul(X, w), y), mul(0.5 * lambda, sum(mul(w, w))))
+  }
 }
 
 /**
@@ -217,11 +230,20 @@ function logisticObjective(pRows: number[][], qRows: number[][], lambda: number)
 export function classifierTrace(pRows: number[][], qRows: number[][], lambda: number, steps: number) {
   const f = logisticObjective(pRows, qRows, lambda)
   const d = pRows[0].length
-  const tr = trace(gradientDescent(f, { lineSearch: 'backtracking' }), { x0: new Array(d).fill(0) }, steps)
+  // Each step's line search starts from a step of 1 and halves it until the Armijo condition holds.
+  const halving = backtracking({ interpolation: 'halving', rho: 0.5, c1: 1e-4, maxEvaluations: 50 })
+  const alg = gradientDescentAlgorithm(f, new Array(d).fill(0), {
+    lineSearch: (phi, start) => halving(phi, { ...start, alpha: 1 }),
+    gradTol: 0,
+  })
+  const all = Array.from(iterate(alg, { maxSteps: steps }))
+  // The run ends at the first step whose gradient has Euclidean norm at most 1e-6.
+  const stop = all.findIndex(({ state }) => Math.hypot(...state.grad) <= 1e-6)
+  const tr = stop < 0 ? all : all.slice(0, stop + 1)
   return {
-    weights: tr.steps.map((s) => toFlat(s.x)),
-    loss: tr.steps.map((s) => s.value),
-    index: Array.from(tr.index),
+    weights: tr.map(({ state }) => Array.from(state.x)),
+    loss: tr.map(({ state }) => state.value),
+    index: tr.map(({ t }) => t),
   }
 }
 
@@ -229,7 +251,7 @@ export function classifierTrace(pRows: number[][], qRows: number[][], lambda: nu
 export function classifierFit(pRows: number[][], qRows: number[][], lambda: number) {
   const f = logisticObjective(pRows, qRows, lambda)
   const d = pRows[0].length
-  return toFlat(run(lbfgs(f), { x0: new Array(d).fill(0) }, 200).x)
+  return toFlat(lbfgs(f, new Array(d).fill(0), { maxIterations: 200 }).x as Value)
 }
 
 /** log r̂(x) = log(n_q/n_p) + φ(x)ᵀw, the classifier's log odds corrected for the sample sizes. */
@@ -243,14 +265,17 @@ export const classifierLogRatio = (rows: number[][], w: readonly number[], np: n
  */
 export function ratioErrors(xs: readonly number[], logEst: readonly number[], s: Shift) {
   const dx = xs[1] - xs[0]
+  const lp = logPAt(xs, s)
+  const lq = logQAt(xs)
   let squared = 0
   let kl = 0
-  xs.forEach((x, i) => {
-    const q = Math.exp(logQ(x))
-    const p = Math.exp(logP(x, s))
+  xs.forEach((_, i) => {
+    const q = Math.exp(lq[i])
+    const p = Math.exp(lp[i])
+    const lr = lp[i] - lq[i]
     const est = Math.exp(logEst[i])
-    squared += 0.5 * (est - Math.exp(logRatio(x, s))) ** 2 * q * dx
-    kl += (p * (logRatio(x, s) - Math.max(logEst[i], -700)) + q * est - p) * dx
+    squared += 0.5 * (est - Math.exp(lr)) ** 2 * q * dx
+    kl += (p * (lr - Math.max(logEst[i], -700)) + q * est - p) * dx
   })
   return { squared, kl }
 }

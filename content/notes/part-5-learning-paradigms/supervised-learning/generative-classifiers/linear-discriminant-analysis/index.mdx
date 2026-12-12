@@ -3,22 +3,26 @@ title: Linear discriminant analysis
 kind: concept
 summary: 'Linear discriminant analysis models each class as a Gaussian $\Gauss(\muvec_k, \Sigmamat)$ with a covariance shared by all classes. The quadratic terms cancel, so the Bayes boundary is linear, with normal $\Sigmamat^{-1}(\muvec_1 - \muvec_0)$: the direction Fisher''s criterion finds without assuming Gaussians.'
 tags: [classification, generative-models, linear-models, gaussian, dimensionality-reduction, worked-example]
-aliases: [Fisher's linear discriminant, Fisher discriminant analysis, Gaussian discriminant analysis, pooled covariance, reduced-rank LDA, Fisher's criterion]
+aliases: [Fisher's linear discriminant, Fisher discriminant analysis, Gaussian discriminant analysis, pooled covariance, reduced-rank LDA, Fisher's criterion, shrinkage LDA, canonical discriminant analysis]
 requires: [multivariate-normal-distribution, bayes-theorem]
-related: [quadratic-discriminant-analysis, naive-bayes, logistic-regression, generative-vs-discriminative, bayes-decision-rule]
-references: [fisher1936, hastie2009, bishop2006, friedman1989]
+related: [quadratic-discriminant-analysis, regularised-discriminant-analysis, mixture-discriminant-analysis, naive-bayes, logistic-regression, generative-vs-discriminative, bayes-decision-rule, principal-component-analysis, shrinkage-covariance-estimation]
+references: [fisher1936, rao1948, hastie2009, bishop2006, friedman1989, ledoit2004]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-11
 ---
 
+import { DimensionStudy } from '../_shared/DimensionStudy'
 import { DiscriminantExplorer } from '../_shared/DiscriminantExplorer'
+import { FisherProjection } from './FisherProjection'
+import { WineProjections } from './WineProjections'
 
 <Definition>
-**Linear discriminant analysis** (LDA) assumes that the features $\xvec \in \reals^d$ of class $k \in \set{1, \dots, K}$
-follow a <NoteLink to="multivariate-normal-distribution">multivariate Gaussian</NoteLink> $\Gauss(\muvec_k, \Sigmamat)$
-with a class-specific mean and a <NoteLink to="variance-and-covariance">covariance matrix</NoteLink> $\Sigmamat$ common
-to all classes, and that the classes have priors $\pi_k$. It classifies by the largest posterior $p(y = k \mid \xvec)$.
-Under this model, the boundary between any two classes is a hyperplane.
+**Linear discriminant analysis** (LDA) assumes that the features
+$\xvec \in \reals^d$ of class $k \in \set{1, \dots, K}$ follow a
+<NoteLink to="multivariate-normal-distribution">multivariate Gaussian</NoteLink> $\Gauss(\muvec_k, \Sigmamat)$ with a
+class-specific mean and a <NoteLink to="variance-and-covariance">covariance matrix</NoteLink> $\Sigmamat$ common to all
+classes, and that the classes have priors $\pi_k$. It classifies by the largest posterior $p(y = k \mid \xvec)$. Under
+this model, the boundary between any two classes is a hyperplane.
 </Definition>
 
 ## Deriving the linear boundary
@@ -97,8 +101,9 @@ tilts it. Classifying by the nearest mean in Euclidean distance would use the pe
 more errors.
 
 The error rate of this rule is $\Phi(-\Delta/2)$, where $\Phi$ is the standard normal distribution function and
-$\Delta^2 = (\muvec_1 - \muvec_0)^\top\Sigmamat^{-1}(\muvec_1 - \muvec_0)$ is the squared **Mahalanobis distance**
-between the means. Here $\Delta^2 = (2, 1)\cdot(2, 0) = 4$, so the error is $\Phi(-1) = 0.159$.
+$\Delta^2 = (\muvec_1 - \muvec_0)^\top\Sigmamat^{-1}(\muvec_1 - \muvec_0)$ is the squared
+**<NoteLink to="mahalanobis-distance">Mahalanobis distance</NoteLink>** between the means. Here
+$\Delta^2 = (2, 1)\cdot(2, 0) = 4$, so the error is $\Phi(-1) = 0.159$.
 
 <Derivation title="The error rate of two-class LDA">
 Under class $k$, the score $s = \wvec^\top\xvec + b$ is a linear function of a Gaussian vector, so it is Gaussian with
@@ -142,15 +147,82 @@ Since $\hat\Sigmamat = \Smat_W/(n - 2)$, this is the direction of LDA's boundary
 direction only; the threshold on $z$ is a separate choice. The Gaussian model supplies the threshold that minimises the
 error under its assumptions, including the prior term $\log(\pi_1/\pi_0)$ <Cite id="bishop2006" />.
 
+The figure draws a sample from the worked example's two classes. Dragging the direction $\wvec$ changes how far apart
+the projected classes sit relative to their spread. The separation is largest at Fisher's direction, close to the
+horizontal axis as the worked example predicts, and smaller along the difference of the means. At the maximum, the
+separation equals the sample Mahalanobis distance $\hat\Delta$ between the class means, because
+$\max_{\wvec}\big(\wvec\transpose\dvec\big)^2/\wvec\transpose\hat\Sigmamat\wvec = \dvec\transpose\hat\Sigmamat^{-1}\dvec$
+by the Cauchy-Schwarz inequality in the inner product defined by $\hat\Sigmamat$.
+
+<FisherProjection />
+
 ## Reduced-rank LDA
 
-With $K$ classes, the $K$ means span an affine subspace of dimension at most $K - 1$. After whitening by
-$\Sigmamat^{-1/2}$, classification by $\delta_k$ is nearest-mean classification (with prior offsets), and distances
-orthogonal to the subspace of the means are the same for every class. LDA therefore needs only the $K - 1$
-coordinates within that subspace. Fisher's criterion generalises to the between-class scatter $\Smat_B$: the
-directions maximising $\wvec^\top\Smat_B\wvec / \wvec^\top\Smat_W\wvec$ are the leading eigenvectors of
-$\Smat_W^{-1}\Smat_B$, found in order of separation. Projecting onto the first two gives the best two-dimensional view
-of class separation, a supervised alternative to principal components <Cite id="hastie2009" />.
+With $K$ classes, the $K$ class means span an affine subspace of dimension at most $K - 1$. After whitening by
+$\Sigmamat^{-1/2}$, classification by $\delta_k$ is nearest-mean classification with prior offsets, and distances
+orthogonal to the subspace of the means are the same for every class. LDA therefore needs only the $K - 1$ coordinates
+within that subspace, however large $d$ is.
+
+Rao generalised Fisher's criterion to $K$ classes <Cite id="rao1948" />. Let $\bar\xvec$ be the overall mean and
+$\Smat_B = \sum_k n_k(\mvec_k - \bar\xvec)(\mvec_k - \bar\xvec)\transpose$ the **between-class scatter** matrix, of
+rank at most $K - 1$. The first discriminant direction maximises
+
+$$
+J(\wvec) = \frac{\wvec\transpose\Smat_B\wvec}{\wvec\transpose\Smat_W\wvec},
+$$
+
+and each later direction maximises $J$ subject to being uncorrelated, in the within-class metric, with the earlier ones.
+Setting the gradient of $J$ to zero gives the generalised eigenproblem $\Smat_B\wvec = \lambda\Smat_W\wvec$. The
+directions are the eigenvectors of $\Smat_W^{-1}\Smat_B$ in decreasing order of eigenvalue, and the eigenvalue
+$\lambda$ is the value of $J$ along its direction. At most $K - 1$ eigenvalues are non-zero.
+
+Projecting onto the first $L \le K - 1$ directions gives **reduced-rank LDA**. As a classifier, it assigns a point to
+the nearest projected class mean (with prior offsets), which restricts the class means to an $L$-dimensional subspace
+and regularises the fit. As a visualisation, $L = 2$ gives the two-dimensional view that best separates the classes, a
+supervised alternative to <NoteLink to="principal-component-analysis">principal components</NoteLink>
+<Cite id="hastie2009" />. Each eigenvalue's share of their sum says how much of the between-class variation its
+direction carries.
+
+The figure applies both projections to the wine data: 13 chemical measurements of 178 wines from three cultivars. Two
+discriminant directions separate the cultivars almost completely, with shares $0.69$ and $0.31$ of the between-class
+variance. The first two principal components separate them less well, because they follow the largest total variance,
+whatever its source. LDA's directions do not change when a feature is rescaled, since $\Smat_B$ and $\Smat_W$ rescale
+together. Principal components change completely.
+
+<WineProjections />
+
+## Shrinkage LDA
+
+LDA inverts the pooled covariance $\hat\Sigmamat$, which has $d(d + 1)/2$ entries estimated from $n - K$ degrees of
+freedom. The sample eigenvalues are more spread out than the true ones: the largest are too large and the smallest too
+small, and with $d > n - K$ some are exactly zero. The inverse is dominated by the smallest eigenvalues, so the noisiest
+directions of $\hat\Sigmamat$ get the largest weights in $\wvec = \hat\Sigmamat^{-1}(\hat\muvec_1 - \hat\muvec_0)$.
+
+**Shrinkage LDA** replaces $\hat\Sigmamat$ by a blend with a scaled identity,
+
+$$
+\hat\Sigmamat(\gamma) = (1 - \gamma)\,\hat\Sigmamat + \gamma\,\bar\lambda\,\eye, \qquad
+\bar\lambda = \operatorname{tr}(\hat\Sigmamat)/d,
+$$
+
+with $0 \le \gamma \le 1$. Every eigenvalue $\lambda_j$ moves to $(1 - \gamma)\lambda_j + \gamma\bar\lambda$ and the
+eigenvectors stay. For example, eigenvalues $2.5$ and $0.05$ have mean $1.275$; with $\gamma = 0.2$ they become $2.255$
+and $0.295$, and the <NoteLink to="condition-number">condition number</NoteLink> falls from $50$ to $7.6$. At
+$\gamma = 1$ the covariance is spherical and LDA becomes the nearest-mean classifier.
+
+The intensity $\gamma$ can be chosen by cross-validation or in closed form. The Ledoit-Wolf estimator estimates, from
+the data alone and at the cost of one pass, the $\gamma$ that minimises the expected squared Frobenius error of the
+shrunk covariance <Cite id="ledoit2004" />. It is the default regularised LDA in practice (scikit-learn's
+`shrinkage='auto'`). <NoteLink to="regularised-discriminant-analysis">Regularised discriminant analysis</NoteLink> adds
+a second parameter that blends LDA with <NoteLink to="quadratic-discriminant-analysis">QDA</NoteLink>, and
+<NoteLink to="shrinkage-covariance-estimation">shrinkage covariance estimation</NoteLink> covers the estimators in
+general.
+
+The figure fixes the number of training points per class and adds features that carry no information about the class.
+Plain LDA's test error climbs with the number of features $d$ and, for small $n$, peaks where $d$ approaches the
+$2n - 2$ degrees of freedom of the pooled covariance. Ledoit-Wolf shrinkage keeps the error lower across the range.
+
+<DimensionStudy />
 
 ## LDA and QDA compared
 
@@ -170,9 +242,13 @@ close to the Bayes boundary.
 ## Pitfalls
 
 - **High dimensions.** With $d$ close to $n$, $\hat\Sigmamat$ is nearly singular and its inverse amplifies noise.
-  Shrink it towards a diagonal or scaled identity matrix, as in regularised discriminant analysis
+  Shrink it towards a diagonal or scaled identity matrix, as in shrinkage LDA and
+  <NoteLink to="regularised-discriminant-analysis">regularised discriminant analysis</NoteLink>
   <Cite id="friedman1989" />.
 - **Outliers.** Means and covariances are not robust, and one extreme point can tilt the boundary.
 - **Unequal covariances.** When one class has much larger spread than another, the Bayes boundary is quadratic and
-  the linear boundary from a pooled covariance departs from it, as the figure shows.
+  the linear boundary from a pooled covariance departs from it, as the LDA and QDA figure shows.
+- **Classes made of clusters.** A class with two separate clusters gets one mean between them. LDA then places its
+  boundary through the gap; <NoteLink to="mixture-discriminant-analysis">mixture discriminant analysis</NoteLink> gives
+  each class several subclass means instead.
 - **Name clash.** In topic modelling, LDA means latent Dirichlet allocation, an unrelated model.

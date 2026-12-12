@@ -1,5 +1,6 @@
-import { Diagram, Figure } from 'aifn-render'
-import type { DiagramSpec } from 'aifn-render'
+import { FigureFrame } from 'omai-render/react'
+import { Diagram } from '@/components/diagram/Diagram'
+import type { DiagramSpec } from '@/components/diagram/types'
 
 const spec: DiagramSpec = {
   nodes: [
@@ -23,7 +24,10 @@ const spec: DiagramSpec = {
 /** The Box–Jenkins cycle: identify, estimate, check, and go round again until the residuals look like noise. */
 export function BoxJenkinsDiagram() {
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
+      exportFormats={[]}
       title="The Box–Jenkins cycle"
       caption="Identification proposes a few candidate orders from the plots and correlograms of the transformed and differenced series. Estimation fits each and ranks them. Diagnostic checking asks whether the chosen model's residuals are white noise. If they are not, the pattern left in them suggests how to revise the model, and the cycle repeats."
     >
@@ -31,6 +35,6 @@ export function BoxJenkinsDiagram() {
         spec={spec}
         ariaLabel="Box-Jenkins cycle: series to identification, estimation and residual checking; if the residuals are white noise, forecast; otherwise return to identification"
       />
-    </Figure>
+    </FigureFrame>
   )
 }

@@ -1,5 +1,6 @@
-import { Diagram, Figure } from 'aifn-render'
-import type { DiagramSpec } from 'aifn-render'
+import { FigureFrame } from 'omai-render/react'
+import { Diagram } from '@/components/diagram/Diagram'
+import type { DiagramSpec } from '@/components/diagram/types'
 
 const spec: DiagramSpec = {
   unit: 40,
@@ -42,15 +43,17 @@ const spec: DiagramSpec = {
 /** The two networks of a DeepONet and the dot product that joins them. */
 export function DeepOnetDiagram() {
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
+      exportFormats={[]}
       title="Branch and trunk"
-      hoverReadout={false}
       caption="A DeepONet has two networks. The branch network reads the input function u through its values at m fixed sensors and returns p coefficients. The trunk network reads one query point y of the output's domain and returns p basis values. The predicted output G(u)(y) is the dot product of the two vectors plus a bias. The branch runs once per input function; the trunk runs once per query point, so a batch of N functions at Q points costs N branch passes, Q trunk passes and one N × p by p × Q matrix product."
     >
       <Diagram
         spec={spec}
         ariaLabel="The input function sampled at m sensors goes through the branch network to p coefficients; the query point goes through the trunk network to p basis values; their dot product plus a bias is the prediction"
       />
-    </Figure>
+    </FigureFrame>
   )
 }

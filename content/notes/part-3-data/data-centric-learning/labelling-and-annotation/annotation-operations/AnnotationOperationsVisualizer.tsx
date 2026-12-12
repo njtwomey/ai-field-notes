@@ -1,32 +1,31 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+
+type OpsLens = 'gold_monitor' | 'fatigue_drift' | 'funnel'
+
+const OPS_LENS_OPTIONS: { value: OpsLens; label: string }[] = [
+  { value: 'gold_monitor', label: 'Gold Trap Monitoring & Rater Quarantining' },
+  { value: 'fatigue_drift', label: 'Longitudinal Fatigue Drift (Speed vs Error Surge)' },
+  { value: 'funnel', label: 'Multi-Tier Escalation Funnel & Unit Cost' },
+]
+
+type QuarantineAction = 'auto' | 'none'
+
+const QUARANTINE_ACTION_OPTIONS: { value: QuarantineAction; label: string }[] = [
+  { value: 'auto', label: 'Automated Quarantining & Throttling Enabled' },
+  { value: 'none', label: 'No Automatic Filtering (Polluted Dataset)' },
+]
 
 export function AnnotationOperationsVisualizer() {
-  const state = useFigureState({
-    opsLens: choice<'gold_monitor' | 'fatigue_drift' | 'funnel'>(
-      [
-        { value: 'gold_monitor', label: 'Gold Trap Monitoring & Rater Quarantining' },
-        { value: 'fatigue_drift', label: 'Longitudinal Fatigue Drift (Speed vs Error Surge)' },
-        { value: 'funnel', label: 'Multi-Tier Escalation Funnel & Unit Cost' },
-      ],
-      'gold_monitor',
-      { label: 'operational monitoring lens' },
-    ),
-    goldCutoff: slider(60, 90, 80, {
-      step: 5,
-      label: 'minimum gold accuracy cutoff (%)',
-    }),
-    quarantineAction: choice<'auto' | 'none'>(
-      [
-        { value: 'auto', label: 'Automated Quarantining & Throttling Enabled' },
-        { value: 'none', label: 'No Automatic Filtering (Polluted Dataset)' },
-      ],
-      'auto',
-      { label: 'quarantine enforcement' },
-    ),
+  const { values, set } = useParams({
+    opsLens: 'gold_monitor' as OpsLens,
+    goldCutoff: 80,
+    quarantineAction: 'auto' as QuarantineAction,
   })
 
-  const { opsLens, goldCutoff, quarantineAction } = state
+  const { opsLens, goldCutoff, quarantineAction } = values
 
   const results = useMemo(() => {
     if (opsLens === 'gold_monitor') {
@@ -86,52 +85,101 @@ export function AnnotationOperationsVisualizer() {
     }
   }, [opsLens, goldCutoff, quarantineAction])
 
-  const axisX = useAxis({
-    label:
-      opsLens === 'gold_monitor'
-        ? 'Annotator Identity (A1: Senior, A2: Good, A3: Fatigued, A4: Spammer, A5: Average)'
-        : opsLens === 'fatigue_drift'
-          ? '30-Minute Shift Intervals (Intervals 1-4: Fresh, 5-8: Fatigued)'
-          : 'Escalation Pipeline Stage (1: Raw, 2: Tier 1 Consensus, 3: Adjudication, 4: Audit)',
-    range: opsLens === 'gold_monitor' ? [0.5, 5.5] : opsLens === 'fatigue_drift' ? [0.5, 8.5] : [0.5, 4.5],
-  })
-
-  const axisY = useAxis({
-    label:
-      opsLens === 'gold_monitor'
-        ? 'Rolling Accuracy on Gold Trap Questions (%)'
-        : opsLens === 'fatigue_drift'
-          ? 'Empirical Annotation Error Rate (%)'
-          : 'Pipeline Volume Share (%)',
-    range: [0, 105],
-  })
+  const t = useTokens()
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name: 'Threshold / Baseline Tolerance',
+              x: results.x,
+              y: results.baseline,
+              colour: t.tab2,
+              width: 1.8,
+              dash: 'dashed',
+            },
+          ]),
+          ...(opsLens === 'fatigue_drift'
+            ? [lines([{ name: 'Error Trajectory Over Time', x: results.x, y: results.y, colour: t.tab0, width: 2.5 }])]
+            : [points([{ name: 'Observed Metric Performance', x: results.x, y: results.y, colour: t.tab0, size: 8 }])]),
+        ],
+        {
+          figure: fig,
+          title: 'Annotation Operations Metric Profile',
+          x: {
+            label:
+              opsLens === 'gold_monitor'
+                ? 'Annotator Identity (A1: Senior, A2: Good, A3: Fatigued, A4: Spammer, A5: Average)'
+                : opsLens === 'fatigue_drift'
+                  ? '30-Minute Shift Intervals (Intervals 1-4: Fresh, 5-8: Fatigued)'
+                  : 'Escalation Pipeline Stage (1: Raw, 2: Tier 1 Consensus, 3: Adjudication, 4: Audit)',
+            limits: opsLens === 'gold_monitor' ? [0.5, 5.5] : opsLens === 'fatigue_drift' ? [0.5, 8.5] : [0.5, 4.5],
+          },
+          y: {
+            label:
+              opsLens === 'gold_monitor'
+                ? 'Rolling Accuracy on Gold Trap Questions (%)'
+                : opsLens === 'fatigue_drift'
+                  ? 'Empirical Annotation Error Rate (%)'
+                  : 'Pipeline Volume Share (%)',
+            limits: [0, 105],
+          },
+        },
+      ),
+    [results, opsLens, t],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Annotation Operations & Quality Control Explorer"
-      state={state}
-      hoverReadout={false}
       caption="Operational management of labeling workflows: Tracking rater fidelity via hidden gold questions, diagnosing longitudinal session fatigue surges, and optimizing multi-tier adjudication funnels."
-      readouts={
+      controls={
         <>
-          <Readout label="Operational Status" value={results.stat1} />
-          <Readout label="Quality Diagnostic" value={results.stat2} />
-          <Readout
-            label="Policy Recommendation"
-            value={results.alert}
-            color={opsLens === 'gold_monitor' && goldCutoff > 85 ? 'var(--amber-600)' : 'var(--blue-600)'}
+          <Select
+            label="operational monitoring lens"
+            value={values.opsLens}
+            options={OPS_LENS_OPTIONS}
+            onChange={(v) => set({ opsLens: v })}
+          />
+          <NumberField
+            label="minimum gold accuracy cutoff (%)"
+            value={values.goldCutoff}
+            onChange={(v) => set({ goldCutoff: v })}
+            min={60}
+            max={90}
+            step={5}
+            integer
+          />
+          <Select
+            label="quarantine enforcement"
+            value={values.quarantineAction}
+            options={QUARANTINE_ACTION_OPTIONS}
+            onChange={(v) => set({ quarantineAction: v })}
           />
         </>
       }
+      readouts={[
+        { label: 'Operational Status', value: results.stat1 },
+        { label: 'Quality Diagnostic', value: results.stat2 },
+        {
+          label: (
+            <>
+              <span
+                aria-hidden
+                className="mr-1.5 inline-block size-2 rounded-full"
+                style={{ background: opsLens === 'gold_monitor' && goldCutoff > 85 ? t.tab3 : t.tab0 }}
+              />
+              Policy Recommendation
+            </>
+          ),
+          value: results.alert,
+        },
+      ]}
     >
-      <Plot x={axisX} y={axisY} title="Annotation Operations Metric Profile">
-        <Curve name="Threshold / Baseline Tolerance" x={results.x} y={results.baseline} slot={2} dashed width={1.8} />
-        {opsLens === 'fatigue_drift' ? (
-          <Curve name="Error Trajectory Over Time" x={results.x} y={results.y} slot={0} width={2.5} />
-        ) : (
-          <Points name="Observed Metric Performance" x={results.x} y={results.y} slot={0} size={8} />
-        )}
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

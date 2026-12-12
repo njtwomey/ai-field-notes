@@ -1,21 +1,17 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+
+type ProbeTypeOption = 'single_feature' | 'shuffled_labels'
+
+const PROBE_TYPE_OPTIONS: { value: ProbeTypeOption; label: string }[] = [
+  { value: 'single_feature', label: 'Single-Feature Probing (Detecting Leaky Super-Features)' },
+  { value: 'shuffled_labels', label: 'Shuffled-Label Permutation Probe (Testing Null Hygiene)' },
+]
 
 export function BaselineProbesVisualizer() {
-  const state = useFigureState({
-    probeType: choice<'single_feature' | 'shuffled_labels'>(
-      [
-        { value: 'single_feature', label: 'Single-Feature Probing (Detecting Leaky Super-Features)' },
-        { value: 'shuffled_labels', label: 'Shuffled-Label Permutation Probe (Testing Null Hygiene)' },
-      ],
-      'single_feature',
-      { label: 'diagnostic probe' },
-    ),
-    leakageStrength: slider(0.0, 1.0, 0.6, {
-      step: 0.1,
-      label: 'target leakage injection severity into feature 4',
-    }),
-  })
+  const { values, set } = useParams({ probeType: 'single_feature' as ProbeTypeOption, leakageStrength: 0.6 })
 
   const results = useMemo(() => {
     // 6 candidate features:
@@ -26,7 +22,7 @@ export function BaselineProbesVisualizer() {
     // F5: Zip code median income (61% acc)
     // F6: Random Gaussian noise (50% acc)
     const features = [1, 2, 3, 4, 5, 6]
-    const leak = state.leakageStrength
+    const leak = values.leakageStrength
 
     const singleFeatureAcc = [58.0, 64.0, 52.0, 50.0 + 49.5 * leak, 61.0, 50.2]
 
@@ -42,7 +38,7 @@ export function BaselineProbesVisualizer() {
     const suspicionLine = features.map(() => 85.0)
 
     const plotY =
-      state.probeType === 'single_feature' ? singleFeatureAcc : [50.0, 50.0, 50.0, shuffledValAcc, 50.0, 50.0]
+      values.probeType === 'single_feature' ? singleFeatureAcc : [50.0, 50.0, 50.0, shuffledValAcc, 50.0, 50.0]
 
     return {
       features,
@@ -54,50 +50,84 @@ export function BaselineProbesVisualizer() {
       suspicionLine,
       plotY,
     }
-  }, [state.leakageStrength, state.probeType])
+  }, [values.leakageStrength, values.probeType])
 
-  const axisX = useAxis({
-    label: 'Feature Index (1: Age, 2: Visits, 3: Device, 4: Leaky Candidate, 5: Income, 6: Noise)',
-    range: [0.5, 6.5],
-  })
-
-  const axisY = useAxis({
-    label: 'Validation Accuracy (%)',
-    range: [45, 102],
-  })
+  const t = useTokens()
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          points([
+            {
+              name: 'Probe Accuracy',
+              x: results.features,
+              y: results.plotY,
+              colour: results.isLeaky ? t.tab1 : t.tab0,
+              size: 8,
+            },
+          ]),
+          lines([
+            {
+              name: 'Suspicion Threshold (85%)',
+              x: results.features,
+              y: results.suspicionLine,
+              colour: t.tab2,
+              width: 2,
+              dash: 'dashed',
+            },
+          ]),
+        ],
+        {
+          figure: fig,
+          title: 'Diagnostic Probe Accuracy Across Features',
+          x: {
+            label: 'Feature Index (1: Age, 2: Visits, 3: Device, 4: Leaky Candidate, 5: Income, 6: Noise)',
+            limits: [0.5, 6.5] as [number, number],
+          },
+          y: { label: 'Validation Accuracy (%)', limits: [45, 102] as [number, number] },
+        },
+      ),
+    [results, t],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Baseline Models as Diagnostic Probes: Detecting Leakage and Trivialities"
-      state={state}
-      hoverReadout={false}
       caption="A simple 1-variable baseline acts as a sensor for data integrity. If Feature 4 achieves 95%+ accuracy in isolation, it is almost certainly a post-event label leak rather than a true predictive feature. Shuffling labels confirms whether cross-split entity leakage exists."
-      readouts={
+      controls={
         <>
-          <Readout label="Feature 4 Probe Accuracy" value={`${results.f4Acc.toFixed(1)}%`} />
-          <Readout
-            label="Leakage Alarm"
-            value={results.isLeaky ? 'CRITICAL LEAK DETECTED (Feature 4)' : 'Normal Signal Range'}
+          <Select
+            label="diagnostic probe"
+            value={values.probeType}
+            options={PROBE_TYPE_OPTIONS}
+            onChange={(v) => set({ probeType: v })}
           />
-          <Readout
-            label="Shuffled-Label Probe"
-            value={`${results.shuffledValAcc.toFixed(1)}% val accuracy (${results.shuffledValAcc > 55 ? 'Memory Leak!' : 'Clean Null'})`}
+          <NumberField
+            label="target leakage injection severity into feature 4"
+            value={values.leakageStrength}
+            onChange={(v) => set({ leakageStrength: v })}
+            min={0.0}
+            max={1.0}
+            step={0.1}
           />
-          <Readout label="Noise Baseline (F6)" value="50.2% (Matches random chance)" />
         </>
       }
+      readouts={[
+        { label: 'Feature 4 Probe Accuracy', value: `${results.f4Acc.toFixed(1)}%` },
+        {
+          label: 'Leakage Alarm',
+          value: results.isLeaky ? 'CRITICAL LEAK DETECTED (Feature 4)' : 'Normal Signal Range',
+        },
+        {
+          label: 'Shuffled-Label Probe',
+          value: `${results.shuffledValAcc.toFixed(1)}% val accuracy (${results.shuffledValAcc > 55 ? 'Memory Leak!' : 'Clean Null'})`,
+        },
+        { label: 'Noise Baseline (F6)', value: '50.2% (Matches random chance)' },
+      ]}
     >
-      <Plot x={axisX} y={axisY} title="Diagnostic Probe Accuracy Across Features">
-        <Points name="Probe Accuracy" x={results.features} y={results.plotY} slot={results.isLeaky ? 1 : 0} size={8} />
-        <Curve
-          name="Suspicion Threshold (85%)"
-          x={results.features}
-          y={results.suspicionLine}
-          slot={2}
-          dashed
-          width={2}
-        />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

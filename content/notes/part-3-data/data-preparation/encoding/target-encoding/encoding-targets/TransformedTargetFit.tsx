@@ -1,91 +1,134 @@
-import { useMemo } from 'react'
-import {
-  Area,
-  choice,
-  Curve,
-  Figure,
-  formatNumber,
-  Plot,
-  Points,
-  Readout,
-  slider,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
-import { curve1d } from 'aifn-methods/data/synthetic'
-import { linearRegression } from 'aifn-methods/learning/linear'
-import { splineFeatures } from 'aifn-methods/learning/preprocessing'
-import { logTarget, pipeline, powerTarget, transformTarget } from 'aifn-compute/learning/compose'
-import { asTensor, dataset } from 'aifn-compute/learning/estimators'
-import type { AnyUnivariate } from 'aifn-compute/probability/distributions'
-import { stream } from 'aifn-compute/foundation/random'
-import { fromData, mean, toFlat, type Tensor } from 'aifn-compute/foundation/tensor'
+import { useCallback, useMemo } from 'react'
+import { band, cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { Choice, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { bijectors, gamma } from 'omai-engine/dists'
+import type { Bijector } from 'omai-engine/dists/bijectors'
+import { transformed } from 'omai-engine/dists/compose'
+import { splineFeatures } from 'omai-engine/learn/preprocessing'
+import { linearModel } from 'omai-engine/linear'
+import { Generator, keyFromPath } from 'omai-engine/random'
+import { boxcox } from 'omai-engine/stats'
+import { toFlat } from 'omai-engine/tensor'
 
-const MAPS = [
+type TargetMap = 'none' | 'log' | 'box-cox'
+const MAPS: { value: TargetMap; label: string }[] = [
   { value: 'none', label: 'none: fit y' },
   { value: 'log', label: 'log y' },
   { value: 'box-cox', label: 'Box–Cox' },
-] as const
+]
 const GRID = Array.from({ length: 101 }, (_, i) => i / 100)
-const average = (t: Tensor) => Number(toFlat(asTensor(mean(t)))[0])
+const average = (v: ArrayLike<number>) => Array.from(v).reduce((a, b) => a + b, 0) / v.length
+/** The true mean of y at x: log μ = 0.5 + 0.8x + 0.6 sin 3πx. */
+const trueMean = (x: number) => Math.exp(0.5 + 0.8 * x + 0.6 * Math.sin(3 * Math.PI * x))
+
+/**
+ * n gamma responses at sorted uniform x on [0, 1], with mean μ(x) and coefficient of variation `noise` (shape
+ * 1/noise², rate shape/μ).
+ */
+function gammaDraws(part: string, n: number, noise: number) {
+  const g = new Generator(keyFromPath(0, 'encoding-targets', part))
+  const x = Array.from(g.uniform([n]).data).sort((a, b) => a - b)
+  const shape = 1 / (noise * noise)
+  const y = Array.from(
+    toFlat(
+      gamma(
+        shape,
+        x.map((v) => shape / trueMean(v)),
+      ).sample(g.nextKey()),
+    ),
+  )
+  return { x, y, f: x.map(trueMean) }
+}
 
 /** A regression on a transformed target, mapped back to y: the median, the mean, and the 90% predictive band. */
 export function TransformedTargetFit() {
-  const state = useFigureState({
-    map: choice(MAPS, 'log', { label: 'target transform' }),
-    noise: slider(0.1, 0.8, 0.6, { step: 0.05, label: 'noise (coefficient of variation)' }),
-  })
-  const { map, noise } = state
+  const { values, set } = useParams({ map: 'log' as TargetMap, noise: 0.6 })
+  const { map, noise } = values
   const view = useMemo(() => {
-    const train = curve1d(stream('encoding-targets/train'), { n: 300, case: 'gamma', noise })
-    const test = curve1d(stream('encoding-targets/test'), { n: 2000, case: 'gamma', noise })
-    const truth = curve1d(stream('encoding-targets/grid'), { n: GRID.length, case: 'gamma', noise })
-    const regressor = () => pipeline(splineFeatures({ knots: 8, includeBias: false }), linearRegression())
-    const data = dataset(train.x, train.y!)
-    const model =
-      map === 'none'
-        ? regressor().fit(data)
-        : transformTarget(regressor(), map === 'log' ? logTarget() : powerTarget({ method: 'box-cox' })).fit(data)
-    const x = fromData(Float64Array.from(GRID), [GRID.length, 1])
-    const predictive = model.predictive(x) as AnyUnivariate
-    const quantile = (p: number) => Array.from(toFlat(asTensor(predictive.quantile(fromData(Float64Array.of(p), [])))))
+    const train = gammaDraws('train', 300, noise)
+    const test = gammaDraws('test', 2000, noise)
+    const column = (v: readonly number[]) => v.map((u) => [u])
+    // Cubic spline features of x (8 knots), and least squares on the transformed target z = g(y).
+    const encoder = splineFeatures({ nKnots: 8, includeBias: false }).fit({ x: column(train.x) })
+    let z = train.y
+    let inverse: Bijector[] = []
+    if (map === 'log') {
+      z = train.y.map(Math.log)
+      inverse = [bijectors.exp()]
+    } else if (map === 'box-cox') {
+      // λ by maximum likelihood; the inverse is (1 + λz)^(1/λ), or exp at λ = 0.
+      const { transformed: bz, lambda } = boxcox(train.y)
+      z = Array.from(toFlat(bz))
+      inverse = lambda === 0 ? [bijectors.exp()] : [bijectors.affine(1, lambda), bijectors.power(1 / lambda)]
+    }
+    const model = linearModel({ alpha: 0 }).fit({ x: encoder.transform(column(train.x)), y: z })
+    // The Gaussian predictive of z, pushed back through the inverse transform.
+    const predictive = (x: readonly number[]) => {
+      const base = model.predictDistribution(encoder.transform(column(x)))
+      return inverse.length === 0 ? base : transformed(base, inverse)
+    }
+    const onGrid = predictive(GRID)
+    const onTest = predictive(test.x)
+    const median = (law: typeof onGrid) => Array.from(toFlat(law.ppf(0.5)))
     return {
       train,
-      // curve1d draws x at random; the true mean is drawn on its own sorted inputs.
-      truthX: Array.from(toFlat(truth.x)),
-      truthY: Array.from(toFlat(truth.f!)),
-      point: Array.from(toFlat(model.decide(x))),
-      expected: Array.from(toFlat(model.expect(x))),
-      lo: quantile(0.05),
-      hi: quantile(0.95),
-      trueMean: average(test.f!),
-      pointMean: average(model.decide(test.x) as Tensor),
-      expectedMean: average(model.expect(test.x) as Tensor),
+      truth: GRID.map(trueMean),
+      point: median(onGrid),
+      expected: Array.from(toFlat(onGrid.mean())),
+      lo: Array.from(toFlat(onGrid.ppf(0.05))),
+      hi: Array.from(toFlat(onGrid.ppf(0.95))),
+      trueMean: average(test.f),
+      pointMean: average(median(onTest)),
+      expectedMean: average(toFlat(onTest.mean())),
     }
   }, [map, noise])
-  const xa = useAxis({ label: 'x', range: [0, 1] })
-  const ya = useAxis({ label: 'y', range: [-4, 14] })
+  const t = useTokens()
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          band([
+            { name: '90% predictive band', x: GRID, lower: view.lo, upper: view.hi, colour: t.tab2, opacity: 0.18 },
+          ]),
+          points([{ name: 'training data', x: view.train.x, y: view.train.y, colour: t.muted }]),
+          lines([
+            { name: 'true mean', x: GRID, y: view.truth, colour: t.fg, dash: 'dashed' },
+            { name: 'point prediction (inverse transform)', x: GRID, y: view.point, colour: t.tab0 },
+            { name: 'predictive mean', x: GRID, y: view.expected, colour: t.tab1 },
+          ]),
+        ],
+        { figure: fig, x: { label: 'x', limits: [0, 1] }, y: { label: 'y', limits: [-4, 14] } },
+      ),
+    [view, t],
+  )
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Back-transforming a transformed target"
-      state={state}
-      hoverReadout={false}
       caption="300 positive, right-skewed responses: gamma-distributed with a mean that varies with x (dashed). A regression on cubic spline features of x is fitted to y, to log y, or to a Box–Cox transform of y, and mapped back. The point prediction (solid) is the inverse transform of the fitted value: for a log target that is the median of y, which lies below the mean. The predictive mean (second curve) pushes the whole fitted distribution back through the inverse transform. The shaded band is the 90% predictive interval: fitting y directly gives a symmetric Gaussian band that runs below zero, which a positive quantity cannot do. Raising the noise widens the gap between median and mean. Averages are over 2000 test points."
-      readouts={
+      controls={
         <>
-          <Readout label="average true mean" value={formatNumber(view.trueMean)} />
-          <Readout label="average point prediction" value={formatNumber(view.pointMean)} />
-          <Readout label="average predictive mean" value={formatNumber(view.expectedMean)} />
+          <Choice label="target transform" value={map} options={MAPS} onChange={(v) => set({ map: v })} />
+          <NumberField
+            label="noise (coefficient of variation)"
+            value={noise}
+            onChange={(v) => set({ noise: v })}
+            min={0.1}
+            max={0.8}
+            step={0.05}
+          />
         </>
       }
+      readouts={[
+        { label: 'average true mean', value: formatNumber(view.trueMean) },
+        { label: 'average point prediction', value: formatNumber(view.pointMean) },
+        { label: 'average predictive mean', value: formatNumber(view.expectedMean) },
+      ]}
     >
-      <Plot x={xa} y={ya}>
-        <Area name="90% predictive band" x={GRID} y={view.hi} base={view.lo} slot={2} line={false} opacity={0.18} />
-        <Points name="training data" x={toFlat(view.train.x)} y={toFlat(view.train.y!)} muted />
-        <Curve name="true mean" x={view.truthX} y={view.truthY} emphasis dashed />
-        <Curve name="point prediction (inverse transform)" x={GRID} y={view.point} slot={0} />
-        <Curve name="predictive mean" x={GRID} y={view.expected} slot={1} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

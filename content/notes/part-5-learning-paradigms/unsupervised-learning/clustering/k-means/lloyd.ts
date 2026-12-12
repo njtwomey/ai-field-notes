@@ -1,47 +1,27 @@
-import { assignNearest, lloydUpdate, kmeansPlusPlus } from 'aifn-compute/numerics/neighbours'
-import { fromData, toFlat, toRows } from 'aifn-compute/foundation/tensor'
-import { stream } from 'aifn-compute/foundation/random'
-import type { Vec2 as Point } from 'aifn-compute/numerics/linalg'
-import type { CentreInit } from '../_shared/centres'
+import { nearestCentres } from 'omai-engine/cluster'
+import { kmeansCodebook } from 'omai-engine/numerics/spatial'
+import { toArray } from 'omai-engine/tensor'
+import type { Vec2 as Point } from '../_shared/centres'
 
 export type State = { centroids: Point[]; labels: number[]; inertia: number; iteration: number; done: boolean }
 
 export function assign(points: Point[], centroids: Point[]) {
-  const x = fromData(Float64Array.from(points.flat()), [points.length, 2])
-  const c = fromData(Float64Array.from(centroids.flat()), [centroids.length, 2])
-  const res = assignNearest(x, c)
-  return { labels: Array.from(toFlat(res.labels)), inertia: res.inertia }
+  const res = nearestCentres(points, centroids)
+  return { labels: res.labels, inertia: res.inertia }
 }
 
+/** One Lloyd iteration: move each centroid to the mean of its points (an empty one stays), then reassign. */
 export function step(points: Point[], s: State): State {
-  const x = fromData(Float64Array.from(points.flat()), [points.length, 2])
-  const c = fromData(Float64Array.from(s.centroids.flat()), [s.centroids.length, 2])
-  const labelsTensor = fromData(Int32Array.from(s.labels), [s.labels.length])
-  const next = lloydUpdate(x, labelsTensor, c)
-  const nextCentroids = toRows(next.centroids) as Point[]
-  const nextAssign = assignNearest(x, next.centroids)
+  const book = kmeansCodebook(points, s.centroids.length, { init: s.centroids, maxIterations: 1 })
+  const nextCentroids = (toArray(book.centroids) as number[][]).map((c): Point => [c[0], c[1]])
+  let shift = 0
+  for (const [j, c] of nextCentroids.entries())
+    shift += (c[0] - s.centroids[j][0]) ** 2 + (c[1] - s.centroids[j][1]) ** 2
   return {
     centroids: nextCentroids,
-    labels: Array.from(toFlat(nextAssign.labels)),
-    inertia: nextAssign.inertia,
+    labels: Array.from(book.assignments),
+    inertia: book.inertia,
     iteration: s.iteration + 1,
-    done: next.shift <= 1e-12,
+    done: shift <= 1e-12,
   }
-}
-
-export function converge(points: Point[], k: number, init: CentreInit, seed: number, maxIter = 100): State {
-  const x = fromData(Float64Array.from(points.flat()), [points.length, 2])
-  const s = stream(`kmeans/${seed}`)
-  const c0 =
-    init === 'kmeans++'
-      ? kmeansPlusPlus(s, x, k).centroids
-      : fromData(Float64Array.from(points.slice(0, k).flat()), [k, 2])
-  let curr: State = {
-    centroids: toRows(c0) as Point[],
-    ...assign(points, toRows(c0) as Point[]),
-    iteration: 0,
-    done: false,
-  }
-  for (let i = 0; i < maxIter && !curr.done; i++) curr = step(points, curr)
-  return curr
 }

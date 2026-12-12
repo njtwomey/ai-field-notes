@@ -13,7 +13,7 @@ export const specimens: Specimen[] = [
     module: 'part-4-principles-of-learning/evaluation-metrics/classification-metrics',
     title: 'A threshold, its confusion matrix, ROC and PR',
     description:
-      'A classifier-evaluation dashboard: a 2-D dataset from aifn/datasets and one of thirteen classifiers (logistic, polynomial and spline logistic, k-NN, LDA, QDA, naive Bayes, RBF SVM, tree, forest, boosting, GP, MLP), scored on a held-out set. One threshold moves the decision boundary, the class histograms, the contingency table with its margins (confusionMatrix, confusionMargins) and the operating point on rocCurve and precisionRecallCurve.',
+      'A classifier-evaluation dashboard: a 2-D dataset from omai-engine/datasets and one of thirteen classifiers (logistic, polynomial and spline logistic, k-NN, LDA, QDA, naive Bayes, RBF SVM, tree, forest, boosting, GP, MLP), scored on a held-out set. One threshold moves the decision boundary, the class histograms, the contingency table with its margins (confusionMatrix, confusionMargins) and the operating point on rocCurve and precisionRecallCurve.',
     tags: [
       'confusion matrix',
       'contingency table',

@@ -1,15 +1,21 @@
-import { useMemo } from 'react'
-import { Curve, Figure, float, formatNumber, int, Plot, Readout, useAxis, useFigureState } from 'aifn-render'
-import { normal, stream, uniform } from 'aifn-compute/foundation/random'
-import { expit, logit, posterior, rates, sample, scoreForPosterior } from '../_shared/binormal'
-import { linspace, toFlat } from 'aifn-compute/foundation/tensor'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { adjustPriors, emPriorAdjustmentAlgorithm } from 'omai-engine/learn'
+import { Generator, keyFromPath } from 'omai-engine/random'
+import { linspace, toFlat } from 'omai-engine/tensor'
+import { iterate } from 'omai-engine/trace'
+import { posterior, rates, scoreForPosterior } from '../_shared/binormal'
 
 const N = 5000
 const ITERATIONS = 30
 const S = toFlat(linspace(-4, 6, 201))
+const ITS = Array.from({ length: ITERATIONS + 1 }, (_, i) => i)
 
-/** Posterior re-weighted from prior a to prior b: odds multiplied by (b / (1 − b)) / (a / (1 − a)). */
-const adjust = (p: number, a: number, b: number) => expit(logit(p) + logit(b) - logit(a))
+/** Two-class probability rows [1 − p, p]. */
+const rowsOf = (ps: readonly number[]) => ps.map((p) => [1 - p, p])
 
 /**
  * Label shift between training and deployment. A calibrated classifier for the training prior scores an unlabelled
@@ -17,27 +23,23 @@ const adjust = (p: number, a: number, b: number) => expit(logit(p) + logit(b) - 
  * classifier's confusion rates (Lipton et al.).
  */
 export function PriorShiftEm() {
-  const state = useFigureState({
-    piTrain: float(0.5, { min: 0.05, max: 0.5, step: 0.01, label: 'training prior' }),
-    piNew: float(0.1, { min: 0.01, max: 0.5, step: 0.01, label: 'deployment prior' }),
-    d: float(1.5, { min: 0.5, max: 4, step: 0.1, label: 'separation d' }),
-    seed: int(1, { ge: 0, label: 'seed' }),
-  })
+  const tk = useTokens()
+  const { values: state, set } = useParams({ piTrain: 0.5, piNew: 0.1, d: 1.5, seed: 1 })
 
   const result = useMemo(() => {
-    const g = stream(state.seed)
-    const { s, y } = sample(N, state.piNew, state.d, { uniform: () => uniform(g), normal: () => normal(g) })
+    const g = new Generator(keyFromPath(0, state.seed))
+    const u = toFlat(g.uniform([N]))
+    const z = toFlat(g.normal([N]))
+    const y = u.map((v): number => (v < state.piNew ? 1 : 0))
+    const s = z.map((v, i) => (y[i] === 1 ? state.d : 0) + v)
     const p = s.map((v) => posterior(v, state.piTrain, state.d))
     const naive = p.reduce((a, b) => a + b, 0) / N
-    // EM: E-step adjusts every posterior to the current prior estimate; M-step sets the prior to their mean.
-    const trace = [state.piTrain]
-    let est = state.piTrain
-    for (let it = 0; it < ITERATIONS; it++) {
-      let total = 0
-      for (const pi of p) total += adjust(pi, state.piTrain, est)
-      est = total / N
-      trace.push(est)
-    }
+    // EM (Saerens et al.): the E-step adjusts every posterior to the current prior estimate, the M-step sets the prior
+    // to their mean. State 0 is the training prior; a run that settles early holds its last value.
+    const em = emPriorAdjustmentAlgorithm([1 - state.piTrain, state.piTrain], rowsOf(p), { tol: 1e-300 })
+    const trace = Array.from(iterate(em, { maxSteps: ITERATIONS }), (st) => st.state.priors[1])
+    while (trace.length < ITERATIONS + 1) trace.push(trace[trace.length - 1])
+    const est = trace[ITERATIONS]
     // BBSE with hard predictions at p ≥ 0.5; the rates are those of the training population.
     const t = scoreForPosterior(0.5, state.piTrain, state.d)
     const { tpr, fpr } = rates(t, state.d)
@@ -47,87 +49,109 @@ export function PriorShiftEm() {
     return { trace, est, naive, bbse, actual }
   }, [state.seed, state.piTrain, state.piNew, state.d])
 
-  const traceSeries = useMemo(() => {
-    const its = result.trace.map((_, i) => i)
-    const flat = (v: number) => [v, v]
-    return [
-      { name: 'EM estimate', x: its, y: result.trace, slot: 0 },
-      {
-        name: 'mean of unadjusted posteriors',
-        x: [0, ITERATIONS],
-        y: flat(result.naive),
-        slot: 1,
-        dashed: true,
-      },
-      { name: 'BBSE estimate', x: [0, ITERATIONS], y: flat(result.bbse), slot: 3, dashed: true },
-      {
-        name: 'true deployment prior',
-        x: [0, ITERATIONS],
-        y: flat(state.piNew),
-        emphasis: true,
-        dashed: true,
-      },
-    ] as const
-  }, [result, state.piNew])
-
-  const posteriorSeries = useMemo(
-    () =>
-      [
+  const buildTrace = useCallback(
+    (fig: Figure) => {
+      const flat = (v: number) => [v, v]
+      return cartesian(
+        [
+          lines([
+            { name: 'EM estimate', x: ITS, y: result.trace, colour: tk.tab0 },
+            {
+              name: 'mean of unadjusted posteriors',
+              x: [0, ITERATIONS],
+              y: flat(result.naive),
+              colour: tk.tab1,
+              dash: 'dashed',
+            },
+            { name: 'BBSE estimate', x: [0, ITERATIONS], y: flat(result.bbse), colour: tk.tab3, dash: 'dashed' },
+            { name: 'true deployment prior', x: [0, ITERATIONS], y: flat(state.piNew), colour: tk.fg, dash: 'dashed' },
+          ]),
+        ],
         {
-          name: 'training posterior',
-          x: S,
-          y: S.map((v) => posterior(v, state.piTrain, state.d)),
-          slot: 1,
+          figure: fig,
+          x: { label: 'EM iteration', limits: [0, ITERATIONS] },
+          y: { label: 'estimated prior', limits: [0, 0.6] },
         },
-        {
-          name: 'adjusted with EM prior',
-          x: S,
-          y: S.map((v) => adjust(posterior(v, state.piTrain, state.d), state.piTrain, result.est)),
-          slot: 0,
-        },
-        {
-          name: 'true deployment posterior',
-          x: S,
-          y: S.map((v) => posterior(v, state.piNew, state.d)),
-          emphasis: true,
-          dashed: true,
-        },
-      ] as const,
-    [state.piTrain, state.piNew, state.d, result.est],
+      )
+    },
+    [result, state.piNew, tk],
   )
 
-  const xAxis = useAxis({ label: 'EM iteration', range: [0, ITERATIONS] })
-  const yAxis = useAxis({ label: 'estimated prior', range: [0, 0.6] })
-  const xAxis2 = useAxis({ label: 'score s', range: [-4, 6] })
-  const yAxis2 = useAxis({ label: 'P(y = 1 | s)', range: [0, 1] })
-  return (
-    <Figure
-      title="Estimating the deployment prior"
-      state={state}
-      caption={`A classifier is calibrated for the training prior. It scores ${N} unlabelled deployment cases drawn at a different prior. The mean of its posteriors is pulled towards the training prior. EM alternates between adjusting every posterior to the current estimate and averaging them, and converges to the maximum-likelihood prior. BBSE inverts the classifier's true- and false-positive rates. Right: the posterior before and after adjustment.`}
+  const buildPosterior = useCallback(
+    (fig: Figure) => {
+      const training = S.map((v) => posterior(v, state.piTrain, state.d))
+      const adjusted = toFlat(
+        adjustPriors(rowsOf(training), [1 - state.piTrain, state.piTrain], [1 - result.est, result.est]),
+      ).filter((_, i) => i % 2 === 1)
+      return cartesian(
+        [
+          lines([
+            { name: 'training posterior', x: S, y: training, colour: tk.tab1 },
+            { name: 'adjusted with EM prior', x: S, y: adjusted, colour: tk.tab0 },
+            {
+              name: 'true deployment posterior',
+              x: S,
+              y: S.map((v) => posterior(v, state.piNew, state.d)),
+              colour: tk.fg,
+              dash: 'dashed',
+            },
+          ]),
+        ],
+        { figure: fig, x: { label: 'score s', limits: [-4, 6] }, y: { label: 'P(y = 1 | s)', limits: [0, 1] } },
+      )
+    },
+    [state.piTrain, state.piNew, state.d, result.est, tk],
+  )
 
-      readouts={
+  return (
+    <FigureFrame
+      width="fill"
+      height="auto"
+      title="Estimating the deployment prior"
+      caption={`A classifier is calibrated for the training prior. It scores ${N} unlabelled deployment cases drawn at a different prior. The mean of its posteriors is pulled towards the training prior. EM alternates between adjusting every posterior to the current estimate and averaging them, and converges to the maximum-likelihood prior. BBSE inverts the classifier's true- and false-positive rates. Right: the posterior before and after adjustment.`}
+      controls={
         <>
-          <Readout label="positives in sample" value={formatNumber(result.actual)} />
-          <Readout label="EM" value={formatNumber(result.est)} />
-          <Readout label="BBSE" value={formatNumber(result.bbse)} />
-          <Readout label="mean unadjusted posterior" value={formatNumber(result.naive)} />
+          <NumberField
+            label="training prior"
+            value={state.piTrain}
+            onChange={(v) => set({ piTrain: v })}
+            min={0.05}
+            max={0.5}
+            step={0.01}
+            slider={false}
+          />
+          <NumberField
+            label="deployment prior"
+            value={state.piNew}
+            onChange={(v) => set({ piNew: v })}
+            min={0.01}
+            max={0.5}
+            step={0.01}
+            slider={false}
+          />
+          <NumberField
+            label="separation d"
+            value={state.d}
+            onChange={(v) => set({ d: v })}
+            min={0.5}
+            max={4}
+            step={0.1}
+            slider={false}
+          />
+          <NumberField label="seed" value={state.seed} onChange={(v) => set({ seed: v })} min={0} step={1} integer />
         </>
       }
+      readouts={[
+        { label: 'positives in sample', value: formatNumber(result.actual) },
+        { label: 'EM', value: formatNumber(result.est) },
+        { label: 'BBSE', value: formatNumber(result.bbse) },
+        { label: 'mean unadjusted posterior', value: formatNumber(result.naive) },
+      ]}
     >
       <div className="grid gap-4 md:grid-cols-2">
-        <Plot x={xAxis} y={yAxis}>
-          <Curve {...traceSeries[0]} />
-          <Curve {...traceSeries[1]} />
-          <Curve {...traceSeries[2]} />
-          <Curve {...traceSeries[3]} />
-        </Plot>
-        <Plot x={xAxis2} y={yAxis2}>
-          <Curve {...posteriorSeries[0]} />
-          <Curve {...posteriorSeries[1]} />
-          <Curve {...posteriorSeries[2]} />
-        </Plot>
+        <ResponsiveChart className="min-w-0" aspect={720 / 280} narrowAspect={350 / 280} build={buildTrace} />
+        <ResponsiveChart className="min-w-0" aspect={720 / 280} narrowAspect={350 / 280} build={buildPosterior} />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

@@ -2,14 +2,17 @@
 title: Nearest-neighbour search
 kind: technique
 summary: 'Nearest-neighbour search finds the stored points closest to a query faster than the $O(nd)$ scan. Space-partitioning trees (k-d trees, ball trees) prune regions that cannot beat the current best: exact and fast in low dimensions, overtaken by approximate methods in high ones.'
-tags: [nearest-neighbours, algorithms, similarity-search, information-retrieval]
-aliases: [exact nearest-neighbour search, brute-force nearest-neighbour search]
+tags: [nearest-neighbours, algorithms, similarity-search, information-retrieval, worked-example]
+aliases: [exact nearest-neighbour search, brute-force nearest-neighbour search, k-nearest-neighbour search, linear scan, exhaustive search]
 requires: [k-nearest-neighbours]
-related: [curse-of-dimensionality-for-neighbours, pairwise-distances-and-cosine-similarity, matrix-profile]
-references: [bentley1975, friedman1977, weber1998]
+related: [space-partitioning-trees, approximate-nearest-neighbour-search, curse-of-dimensionality-for-neighbours, pairwise-distances-and-cosine-similarity, mahalanobis-distance, maximum-inner-product-search, metric-learning, matrix-profile]
+references: [bentley1975, friedman1977, weber1998, johnson2019]
 status: draft
-updated: 2026-10-04
+updated: 2026-12-11
 ---
+
+import { MetricNeighbours } from './MetricNeighbours'
+import { ExactSearchCost } from './ExactSearchCost'
 
 <Definition>
 **Nearest-neighbour search** returns, for a query $\qvec \in \reals^d$, the $k$ points of a stored set
@@ -23,9 +26,52 @@ neighbours with high probability, in exchange for much faster queries.
 A brute-force query computes all $n$ distances in $O(nd)$ time. For <NoteLink to="k-nearest-neighbours">$k$-nearest
 neighbours</NoteLink> on a test set of size $m$ that is $O(mnd)$, and for a similarity join of a set with itself,
 $O(n^2 d)$. With a million stored vectors of dimension 768, one query costs about $8 \times 10^8$ multiply-adds.
-Search structures built once in advance reduce the per-query cost.
+Search structures built once in advance reduce the per-query cost. Every such structure is judged against the scan,
+which is exact, needs no build and works for any distance.
 
 ## Mechanism
+
+### The exact baseline: brute force
+
+A **brute-force** search, also called a linear scan, computes the distance from the query to every stored point and
+keeps the $k$ smallest. For the Euclidean distance the squared distance expands as
+
+$$
+\norm{\qvec - \xvec_i}^2 = \norm{\qvec}^2 - 2\,\qvec\transpose\xvec_i + \norm{\xvec_i}^2.
+$$
+
+The norms $\norm{\xvec_i}^2$ are computed once when the data are stored. For a batch of $m$ queries, stacked as the rows
+of $\Qmat \in \reals^{m \times d}$, the cross terms form the matrix product $\Qmat\Xmat\transpose$ of size $m \times n$,
+where $\Xmat \in \reals^{n \times d}$ stacks the stored points. A <NoteLink to="matrix-multiplication">matrix
+multiplication</NoteLink> runs at close to the peak arithmetic rate of a <Gloss name="cpu" /> or a <Gloss name="gpu" />,
+so a scan written this way is far faster than a loop over pairs, although it does the same $O(mnd)$ work. The $k$
+smallest entries of each row are then selected with a heap of size $k$, in $O(n \log k)$ per query. GPU libraries build
+exact search at the scale of millions of vectors on exactly these two steps <Cite id="johnson2019" />.
+
+Two details matter in practice. The $m \times n$ distance matrix does not fit in memory for large $m$ and $n$, so it
+is computed in blocks of queries and stored points, keeping only each query's current $k$ best. The expanded form
+also loses precision when two points are close relative to their norms, because it subtracts large nearly equal
+numbers; recomputing $\norm{\qvec - \xvec_i}^2$ directly for the final $k$ candidates repairs the distances.
+
+A scan can also skip work without an index. **Early abandoning** sums the squared coordinate differences one at a time
+and stops as soon as the partial sum exceeds the current $k$-th best squared distance $r^2$: the point cannot enter the
+answer. **Pivot bounds** use the triangle inequality. If the distances $d(\xvec_i, \pvec)$ from every stored point to a
+fixed pivot $\pvec$ are stored, then $d(\qvec, \xvec_i) \ge \abs{d(\qvec, \pvec) - d(\xvec_i, \pvec)}$, so one distance
+from the query to the pivot rules out every point whose bound exceeds $r$. Space-partitioning trees apply the same bound
+to whole regions at once.
+
+### Worked example
+
+The query is $\qvec = (1, 2)$ and three points are stored: $\xvec_1 = (2, 2)$, $\xvec_2 = (-1, 1)$ and
+$\xvec_3 = (3, 4)$.
+
+1. The stored squared norms are $8$, $2$ and $25$, and $\norm{\qvec}^2 = 5$.
+2. The inner products with the query are $\qvec\transpose\xvec_1 = 6$, $\qvec\transpose\xvec_2 = 1$ and
+   $\qvec\transpose\xvec_3 = 11$.
+3. The squared distances are $5 - 12 + 8 = 1$, $5 - 2 + 2 = 5$ and $5 - 22 + 25 = 8$. The Euclidean order is
+   $\xvec_1, \xvec_2, \xvec_3$, at distances $1$, $2.24$ and $2.83$.
+4. Early abandoning on $\xvec_3$ after $\xvec_1$ is known: the first coordinate alone contributes $(3 - 1)^2 = 4$,
+   which exceeds the best squared distance $1$, so the second coordinate is never read.
 
 ### Space-partitioning trees
 
@@ -39,6 +85,14 @@ bound distances by the triangle inequality, so they need only a metric. For fixe
 $O(\log n)$ <Cite id="friedman1977" />, but the constant grows exponentially with the dimension: a ball of radius $r$
 around the query meets almost every region once $d$ is large, and pruning fails.
 
+<ExactSearchCost />
+
+The figure measures this directly. On uniform data a $k$-d tree query computes about 1% of the distances in two
+dimensions, about a fifth in eight and nearly all of them by sixteen to twenty, where the tree only adds overhead to a
+scan. The ball tree prunes less at every dimension. On data that lie on a two-dimensional plane inside the same cube the
+trees keep pruning at every dimension. The cost of exact search follows the
+intrinsic dimension of the data, not the number of coordinates.
+
 ### Beyond exact search
 
 In high dimensions no exact index beats a scan by much: Weber, Schek and Blott found that partitioning and clustering
@@ -48,23 +102,61 @@ returns most of the true neighbours in a small fraction of the time. Its main fa
 <NoteLink to="locality-sensitive-hashing">locality-sensitive hashing</NoteLink>,
 <NoteLink to="inverted-file-index">inverted files</NoteLink>, <NoteLink to="product-quantisation">product
 quantisation</NoteLink>, graph indexes such as <NoteLink to="hnsw">HNSW</NoteLink>, and
-<NoteLink to="tree-based-approximate-nearest-neighbours">approximate tree search</NoteLink>.
+<NoteLink to="tree-based-approximate-nearest-neighbours">approximate tree search</NoteLink>. Exact brute force stays
+in use beside them, as the ground truth for their recall.
+
+## Choice of distance
+
+The distance decides which points are neighbours, so it is chosen before the search method. The common choices, with
+the definitions in <NoteLink to="pairwise-distances-and-cosine-similarity">pairwise distances</NoteLink>:
+
+- **Euclidean**, $\norm{\qvec - \xvec}$, for coordinates on comparable scales. The squared distance gives the same order
+  and skips the square root.
+- **Cosine**, $1 - \cos\theta$, for vectors whose direction carries the meaning, such as text embeddings. On vectors
+  normalised to unit length, $\norm{\uvec - \vvec}^2 = 2(1 - \cos\theta)$, so cosine search is Euclidean search on
+  normalised data and any Euclidean index serves it.
+- **Inner product**, $\qvec\transpose\xvec$, largest first, for retrieval models trained with dot-product scores. It
+  is not a distance: a point need not be its own best match. <NoteLink to="maximum-inner-product-search" /> reduces it
+  to Euclidean search by appending one coordinate.
+- **Manhattan** and **Chebyshev**, the $\ell_1$ and $\ell_\infty$ norms of the difference, when coordinates are
+  separate costs to add or limits to respect.
+- **Mahalanobis**, $\sqrt{(\qvec - \xvec)\transpose\Mmat(\qvec - \xvec)}$ with $\Mmat$ positive definite, for correlated
+  features or a learnt metric (<NoteLink to="metric-learning" />). Factor $\Mmat = \Lmat\transpose\Lmat$ and store
+  $\Lmat\xvec_i$: the Mahalanobis distance is the Euclidean distance between the mapped points, so a Euclidean index
+  serves it.
+- **Edit, Hamming and Jaccard distances** for strings, binary codes and sets, which have no coordinates.
+
+In the worked example the distance changes the answer. The cosines with $\qvec$ are $6/\sqrt{40} = 0.95$,
+$1/\sqrt{10} = 0.32$ and $11/\sqrt{125} = 0.98$, so the cosine order is $\xvec_3, \xvec_1, \xvec_2$: $\xvec_3$ points
+almost the same way as $\qvec$ but is farthest from it. The inner product ranks $\xvec_3$ first too, by its length.
+
+The distance also limits the index. A $k$-d tree bounds distances by boxes in coordinates, so it needs coordinates and
+a Minkowski norm. Ball trees and vantage-point trees bound distances by the triangle inequality alone, so they work
+for any metric, including edit distance on strings. The cosine distance $1 - \cos\theta$ breaks the triangle
+inequality, so a metric tree uses the angle $\theta$ itself or the Euclidean distance on normalised vectors.
+
+<MetricNeighbours />
 
 ## Cost
 
 | method | build | query | exact? |
 | --- | --- | --- | --- |
 | brute force | none | $O(nd)$ | yes |
-| space-partitioning tree | $O(n \log n)$ | $O(\log n)$ in low intrinsic $d$ | yes |
+| brute force, batched as a matrix product | $O(nd)$ for the norms | $O(nd)$ at matrix-multiply speed | yes |
+| early abandoning or pivot bounds | none, or $O(n)$ distances per pivot | between $O(d)$ and $O(nd)$ | yes |
+| space-partitioning tree | $O(n \log n)$ | $O(\log n)$ in low intrinsic $d$, $O(nd)$ in high | yes |
 
 ## Trade-offs
 
 - **Dimension.** Exact trees fail as the <NoteLink to="curse-of-dimensionality-for-neighbours">curse of
   dimensionality</NoteLink> sets in, because almost nothing can be pruned. Above a few tens of dimensions, approximate
-  methods or brute force on a <Gloss name="gpu" /> are the practical choices.
+  methods or brute force on a GPU are the practical choices.
 - **Metric.** $k$-d trees need coordinates and axis-aligned splits. Ball and vantage-point trees need only a metric, so
   they also serve distances such as edit distance on strings.
 - **<NoteLink to="minibatching-and-batch-size">Batch size</NoteLink>.** For many queries at once, a brute-force scan
-  written as a <NoteLink to="matrix-multiplication">matrix multiplication</NoteLink> often beats a tree, even in
-  moderate dimensions, because it runs at the machine's peak arithmetic rate.
-- **Updates.** Trees accept insertions, but many insertions unbalance them and slow queries until they are rebuilt.
+  written as a matrix multiplication often beats a tree, even in moderate dimensions, because it runs at the machine's
+  peak arithmetic rate.
+- **Data size.** Below some tens of thousands of points a scan answers in milliseconds, and an index is not worth its
+  build time and memory.
+- **Updates.** A scan accepts insertions and deletions for free. Trees accept insertions, but many insertions
+  unbalance them and slow queries until they are rebuilt.

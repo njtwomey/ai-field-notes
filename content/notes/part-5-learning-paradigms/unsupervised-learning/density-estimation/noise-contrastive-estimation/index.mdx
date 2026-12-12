@@ -2,27 +2,162 @@
 title: 'Noise-contrastive estimation'
 kind: concept
 summary: 'Noise-contrastive estimation fits an unnormalised model by logistic regression between data and samples from a known noise density, treating the log-normaliser as one more parameter. The estimate is consistent, and it is more efficient the more the noise resembles the data.'
-tags: [density-estimation, density-ratio-estimation, unnormalised-models]
+tags: [density-estimation, density-ratio-estimation, unnormalised-models, worked-example]
 aliases: ['NCE', 'noise contrastive estimation']
 requires: [logistic-regression, density-ratio-by-classification]
-related: [energy-based-models, contrastive-learning, sampled-softmax-and-negative-sampling]
-references: []
-status: stub
-updated: 2026-10-17
+related: [energy-based-models, contrastive-learning, sampled-softmax-and-negative-sampling, self-normalisation, exponential-family, parametric-density-estimation, contrastive-predictive-coding]
+references: [gutmann2010, gutmann2012, mnih2012nce, ma2018nce]
+status: draft
+updated: 2026-12-11
 ---
 
+import { NceFit } from './NceFit'
+
 <Definition>
-To be written.
+Let $\tilde p_{\thetavec}(\xvec) = \exp(s_{\thetavec}(\xvec) + c)$ be an unnormalised model with a score function
+$s_{\thetavec}$ and a free scalar $c$, and let $q$ be a noise density that can be sampled and evaluated. Given $n$ data
+points $\xvec_1, \dots, \xvec_n$ and $m = \nu n$ noise draws $\yvec_1, \dots, \yvec_m$ from $q$, **noise-contrastive
+estimation** maximises
+
+$$
+\begin{aligned}
+J(\thetavec, c) &= \sum_{i=1}^n \log\sigma\paren{G(\xvec_i)} + \sum_{j=1}^m \log\sigma\paren{-G(\yvec_j)}, \\
+G(\xvec) &= \log\tilde p_{\thetavec}(\xvec) - \log\paren{\nu\, q(\xvec)},
+\end{aligned}
+$$
+
+with $\sigma(z) = 1/(1 + e^{-z})$ the logistic function. The fitted $\tilde p_{\hat\thetavec}$ is the density estimate,
+and $\hat c$ estimates $-\log Z(\hat\thetavec)$, the negative log-normaliser <Cite id="gutmann2010" />.
 </Definition>
 
 ## Intuition
 
+Many models define a density only up to a constant: $p_{\thetavec}(\xvec) = \exp(s_{\thetavec}(\xvec))/Z(\thetavec)$,
+where $Z(\thetavec) = \int\exp(s_{\thetavec}(\xvec))\,d\xvec$ is an integral over the whole space.
+<NoteLink to="energy-based-models">Energy-based models</NoteLink>, <Gloss name="mrf">Markov random fields</Gloss> and
+<Gloss name="language-model">language models</Gloss> with a softmax over a large vocabulary are of this kind. Maximum
+likelihood needs $\log Z(\thetavec)$ and its gradient at every step, and in more than a few dimensions neither can be
+computed.
+
+Noise-contrastive estimation replaces <NoteLink to="density-estimation">density estimation</NoteLink> by classification.
+Mix the data with draws from a noise density $q$ that is known exactly, and train a classifier to say which points are
+data. By the argument of <NoteLink to="density-ratio-by-classification" />, the best classifier's log odds are the log
+ratio $\log p(\xvec) - \log(\nu q(\xvec))$ of the data density to the noise density. The known $\log q$ can be
+subtracted, so a classifier whose log odds are $\log\tilde p_{\thetavec}(\xvec) - \log(\nu q(\xvec))$ learns $\log p$
+itself. The normaliser is not computed: it is absorbed in $c$, which the classifier learns like an intercept.
+
+The model is the classifier. Training is <NoteLink to="logistic-regression" /> with the fixed offset
+$-\log(\nu q(\xvec))$ in every logit, which costs one evaluation of $s_{\thetavec}$ per point and no integral.
+
 ## The classification objective
+
+Label the data $D = 1$ and the noise $D = 0$. In the pooled sample a point is data with probability
+$1/(1 + \nu)$, so by <NoteLink to="bayes-theorem">Bayes' theorem</NoteLink>
+
+$$
+P(D = 1 \mid \xvec) = \frac{p(\xvec)}{p(\xvec) + \nu\, q(\xvec)} = \sigma\paren{\log p(\xvec) - \log(\nu q(\xvec))} .
+$$
+
+Noise-contrastive estimation models this probability by $\sigma(G(\xvec))$, with $\log p$ replaced by
+$\log\tilde p_{\thetavec}$. The objective $J$ is the log-likelihood of the labels, the negative of the
+<Gloss name="bce">binary cross-entropy</Gloss> on the pooled sample.
+
+The gradient makes the mechanism explicit. Since $\frac{d}{dz}\log\sigma(z) = \sigma(-z)$,
+
+$$
+\frac{\partial J}{\partial c} = \sum_{i=1}^n \sigma\paren{-G(\xvec_i)} - \sum_{j=1}^m \sigma\paren{G(\yvec_j)} .
+$$
+
+The first sum is the classifier's total error on the data, the probability it gives each data point of being noise.
+The second is its total error on the noise. At the optimum the two balance. Raising $c$ raises every logit, which
+reduces the error on data and increases it on noise, so $c$ settles where the model's mass matches the data's. The
+gradients for $\thetavec$ have the same form, with each term weighted by $\nabla_{\thetavec}s_{\thetavec}$.
 
 ## Consistency and efficiency
 
+**Consistency.** Divide $J$ by $n$ and let $n \to \infty$ with $\nu$ fixed:
+
+$$
+\frac1n J \to \int \LB p(\xvec)\log\sigma\paren{G(\xvec)} + \nu q(\xvec)\log\paren{1 - \sigma(G(\xvec))}\RB d\xvec .
+$$
+
+For each $\xvec$ the integrand has the form $a\log t + b\log(1 - t)$ in $t = \sigma(G(\xvec))$, with $a = p(\xvec)$ and
+$b = \nu q(\xvec)$. It is maximised at $t = a/(a + b)$, that is at $G(\xvec) = \log p(\xvec) - \log(\nu q(\xvec))$,
+which means $\tilde p_{\thetavec}(\xvec) = p(\xvec)$. If the model family contains $p$ at some $(\thetavec^*, c^*)$,
+that parameter maximises the limit pointwise, so it is the global maximiser. The estimate converges to it, and
+$\tilde p_{\hat\thetavec}$ integrates to 1 in the limit even though no normalisation was imposed
+<Cite id="gutmann2012" />. The argument needs $q(\xvec) > 0$ wherever $p(\xvec) > 0$: where there is no noise, the
+classifier can call everything data and $\tilde p$ is unconstrained.
+
+**Efficiency.** The asymptotic covariance of the estimate decreases as $\nu$ grows and approaches that of maximum
+likelihood as $\nu \to \infty$ <Cite id="gutmann2012" />. For fixed $\nu$ it depends on $q$. Noise that is easy to tell
+from data gives a classifier that is right almost everywhere, and the gradient terms $\sigma(-G(\xvec_i))$ and
+$\sigma(G(\yvec_j))$ are then close to 0 for nearly every point. Little is learned about the shape of $p$. Noise close
+to the data keeps the classification hard and the estimate precise. The ideal $q$ would be $p$ itself.
+
+### Variants
+
+- **<NoteLink to="word-embeddings">Negative sampling</NoteLink>** in word2vec drops the offset $\log(\nu q)$ and the
+  parameter $c$. It is a useful training objective for embeddings but not a consistent density estimator
+  (<NoteLink to="sampled-softmax-and-negative-sampling" />).
+- **Self-normalised language models** set $c = 0$ and let the network's scores absorb the normaliser, which
+  noise-contrastive estimation then drives towards 1 for each context <Cite id="mnih2012nce" />
+  (<NoteLink to="self-normalisation" />).
+- **Ranking noise-contrastive estimation** replaces the binary classifier by a softmax that picks the one data point
+  out of $1 + \nu$ candidates. It needs no $c$ and is consistent under weaker conditions for conditional models
+  <Cite id="ma2018nce" />. InfoNCE in <NoteLink to="contrastive-learning" /> has this form.
+
+<NceFit />
+
 ## Worked example
+
+Take the model $\tilde p(x) = \exp(-x^2/2 + c)$ on the line, with only $c$ unknown; its true value, the one that
+normalises the standard normal, is $c^* = -\log\sqrt{2\pi} = -0.919$. The noise is $q = \Gauss(0, 2^2)$, with
+$\nu = 1$. The data are $\set{-0.5, 0.8}$ and the noise draws are $\set{-2.6, 1.9}$.
+
+1. **The logit.** $\log q(x) = -\log(2\sqrt{2\pi}) - x^2/8 = -1.612 - x^2/8$, so
+   $G(x) = c - x^2/2 + 1.612 + x^2/8 = c + 1.612 - 3x^2/8$.
+2. **The stationarity condition.** $\partial J/\partial c = 0$ reads
+   $\sigma(-G(-0.5)) + \sigma(-G(0.8)) = \sigma(G(-2.6)) + \sigma(G(1.9))$.
+3. **At the true value.** With $c = -0.919$, $c + 1.612 = 0.693 = \log 2$, the ratio of the model to the noise at 0.
+   The logits are $0.599$ and $0.453$ on the data and $-1.842$ and $-0.661$ on the noise. The data side of the condition
+   is $0.354 + 0.389 = 0.743$ and the noise side is $0.137 + 0.341 = 0.477$. The data side is larger, so the gradient is
+   positive and the objective increases with $c$.
+4. **The solution.** Solving the condition numerically gives $c + 1.612 = 1.021$, so $\hat c = -0.591$. The logits are
+   then $0.927$, $0.781$, $-1.514$ and $-0.333$, and both sides equal $0.598$.
+
+The estimate overshoots $c^*$ by $0.33$, because both data points happen to lie within one unit of 0, where the model
+is largest relative to the noise. The estimate is noisy with four points; the figure shows the same estimator with
+hundreds.
+
+**The figure.** A quartic <NoteLink to="exponential-family">exponential-family</NoteLink> model, $\log\tilde p(x) = \theta_1 u + \theta_2 u^2 + \theta_3 u^3 +
+\theta_4 u^4 + c$ in the standardised $u = (x - \bar x)/s$, is fitted to 300 points from $0.7\,\Gauss(0, 1) +
+0.3\,\Gauss(3, 0.5^2)$ against normal noise with the sample's mean and standard deviation. The quartic can be bimodal.
+With $\nu = 4$, the fitted $\hat c = -1.661$, against $-1.692$ for the negative log-normaliser of the maximum-likelihood
+fit, and the noise-contrastive fit has total mass $e^{-0.009}$. Over five noise draws, $\log\int\tilde p$ ranges from
+$-0.025$ to $0.077$ at $\nu = 1$ and from $-0.005$ to $0.003$ at $\nu = 64$. With noise half as wide as the data, the
+far tails of the data hold almost no noise; at $\nu = 4$ the fitted $\theta_4$ is positive, so $\tilde p$ grows without
+bound and has no normaliser at all.
 
 ## Assumptions
 
+- **A noise density that is known exactly.** Both sampling from $q$ and evaluating $\log q$ are needed. An error in
+  $\log q$ passes straight into $\log\tilde p$.
+- **Noise wherever there is data.** $q(\xvec) > 0$ on the support of $p$, and in practice $q$ should not have lighter
+  tails than $p$.
+- **A family containing the truth.** As with maximum likelihood, a misspecified model converges to a best
+  approximation, but here the approximation depends on $q$ and $\nu$, and the fitted model need not integrate to 1.
+- **The normaliser is a free parameter.** The model needs a $c$ it can move freely; a family whose scores cannot
+  shift by a constant cannot normalise itself.
+
 ## Pitfalls
+
+- **Noise that is too easy.** Gaussian noise against natural images, text or any data on a thin manifold is separated
+  almost perfectly by simple features. The classifier then learns those features and nothing else about $p$. Noise from
+  a pretrained model of the data, or noise that is adapted as training goes, keeps the task hard.
+- **Small $\nu$.** With $\nu = 1$ the normaliser estimate is noisy. Each extra noise draw per data point costs one more
+  evaluation of the model and lowers the variance, with diminishing returns as the estimate nears maximum likelihood.
+- **Unbounded models.** Nothing in the objective forbids a model whose integral diverges in regions without noise, as
+  the figure shows with narrow noise. Check $\log\int\tilde p$ where it can be computed, or constrain the family.
+- **Reading $c$ as $-\log Z$ before convergence.** The identity holds at the optimum of the population objective.
+  Early in training, or with a misspecified model, $e^{-c}$ and the true normaliser differ.

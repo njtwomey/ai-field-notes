@@ -1,28 +1,31 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo, type ReactNode } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+
+type Mode = 'wide_long_transform' | 'group_leakage' | 'pivot_sparsity'
+
+const MODES: { value: Mode; label: string }[] = [
+  { value: 'wide_long_transform', label: 'Wide vs Long Layout: Row Count vs Dimensionality (Wickham 2014)' },
+  { value: 'group_leakage', label: 'Long Format Row-Splitting vs Patient Group Leakage' },
+  { value: 'pivot_sparsity', label: 'Pivot Sparsity & Structural NaN Explosion' },
+]
+
+/** A readout label led by a coloured dot (the mark aifn's Readout drew for its colour). */
+function dotted(label: ReactNode, colour: string): ReactNode {
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ background: colour }} />
+      {label}
+    </span>
+  )
+}
 
 export function TidyAndReshapedTablesVisualizer() {
-  const state = useFigureState({
-    visualizerMode: choice<'wide_long_transform' | 'group_leakage' | 'pivot_sparsity'>(
-      [
-        { value: 'wide_long_transform', label: 'Wide vs Long Layout: Row Count vs Dimensionality (Wickham 2014)' },
-        { value: 'group_leakage', label: 'Long Format Row-Splitting vs Patient Group Leakage' },
-        { value: 'pivot_sparsity', label: 'Pivot Sparsity & Structural NaN Explosion' },
-      ],
-      'wide_long_transform',
-      { label: 'structural perspective' },
-    ),
-    entityCount: slider(10, 100, 25, {
-      step: 5,
-      label: 'unique entities / patients N_entities',
-    }),
-    timeHorizon: slider(2, 12, 4, {
-      step: 1,
-      label: 'repeated observation periods T',
-    }),
-  })
+  const tk = useTokens()
+  const { values, set } = useParams({ visualizerMode: 'wide_long_transform' as Mode, entityCount: 25, timeHorizon: 4 })
 
-  const { visualizerMode, entityCount, timeHorizon } = state
+  const { visualizerMode, entityCount, timeHorizon } = values
 
   const results = useMemo(() => {
     if (visualizerMode === 'wide_long_transform') {
@@ -109,65 +112,94 @@ export function TidyAndReshapedTablesVisualizer() {
     }
   }, [visualizerMode, entityCount, timeHorizon])
 
-  const axisX = useAxis({
-    label: results.axisXLabel,
-    range: results.xRange,
-  })
-
-  const axisY = useAxis({
-    label: results.axisYLabel,
-    range: results.yRange,
-  })
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name:
+                visualizerMode === 'wide_long_transform'
+                  ? 'Wide Table Static Entity Row Count'
+                  : visualizerMode === 'group_leakage'
+                    ? 'Group-Aware Entity Split (0% Leakage)'
+                    : 'Acceptable Baseline Sparsity',
+              x: results.x,
+              y: results.baseline,
+              colour: tk.tab2,
+              dash: 'dashed',
+              width: 1.8,
+            },
+          ]),
+          lines([
+            {
+              name:
+                visualizerMode === 'wide_long_transform'
+                  ? 'Long Table Expanded Row Volume (N x T)'
+                  : visualizerMode === 'group_leakage'
+                    ? 'Naive Random Row-Split Contamination'
+                    : 'Pivoted Matrix Sparsity Rate',
+              x: results.x,
+              y: results.y,
+              colour: tk.tab0,
+              width: 2.5,
+            },
+          ]),
+          points([{ name: 'Configuration Coordinates', x: results.x, y: results.y, colour: tk.tab0, size: 7 }]),
+        ],
+        {
+          figure: fig,
+          title: 'Table Reshaping Trajectory',
+          x: { label: results.axisXLabel, limits: results.xRange },
+          y: { label: results.axisYLabel, limits: results.yRange },
+        },
+      ),
+    [results, tk, visualizerMode],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Tidy Data Reshaping & Unit-of-Observation Inspector"
-      state={state}
-      hoverReadout={false}
       caption="Evaluating table structural reshaping: Multiplicative row expansion between wide and long layouts, catastrophic entity leakage under naive long table row splits, and pivot matrix sparsity."
-      readouts={
+      controls={
         <>
-          <Readout label="Layout Mode" value={results.stat1} />
-          <Readout label="Observation Scale" value={results.stat2} />
-          <Readout label="Integrity Dynamic" value={results.stat3} />
-          <Readout
-            label="Structural Directive"
-            value={results.warning}
-            color={visualizerMode === 'group_leakage' ? 'var(--red-600)' : 'var(--blue-600)'}
+          <Select
+            label="structural perspective"
+            value={visualizerMode}
+            options={MODES}
+            onChange={(v) => set({ visualizerMode: v })}
+          />
+          <NumberField
+            label="unique entities / patients N_entities"
+            value={entityCount}
+            onChange={(v) => set({ entityCount: v })}
+            min={10}
+            max={100}
+            step={5}
+          />
+          <NumberField
+            label="repeated observation periods T"
+            value={timeHorizon}
+            onChange={(v) => set({ timeHorizon: v })}
+            min={2}
+            max={12}
+            step={1}
           />
         </>
       }
+      readouts={[
+        { label: 'Layout Mode', value: results.stat1 },
+        { label: 'Observation Scale', value: results.stat2 },
+        { label: 'Integrity Dynamic', value: results.stat3 },
+        {
+          label: dotted('Structural Directive', visualizerMode === 'group_leakage' ? tk.tab7 : tk.tab0),
+          value: results.warning,
+        },
+      ]}
     >
-      <Plot x={axisX} y={axisY} title="Table Reshaping Trajectory">
-        <Curve
-          name={
-            visualizerMode === 'wide_long_transform'
-              ? 'Wide Table Static Entity Row Count'
-              : visualizerMode === 'group_leakage'
-                ? 'Group-Aware Entity Split (0% Leakage)'
-                : 'Acceptable Baseline Sparsity'
-          }
-          x={results.x}
-          y={results.baseline}
-          slot={2}
-          dashed
-          width={1.8}
-        />
-        <Curve
-          name={
-            visualizerMode === 'wide_long_transform'
-              ? 'Long Table Expanded Row Volume (N x T)'
-              : visualizerMode === 'group_leakage'
-                ? 'Naive Random Row-Split Contamination'
-                : 'Pivoted Matrix Sparsity Rate'
-          }
-          x={results.x}
-          y={results.y}
-          slot={0}
-          width={2.5}
-        />
-        <Points name="Configuration Coordinates" x={results.x} y={results.y} slot={0} size={7} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={720 / 280} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

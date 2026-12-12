@@ -1,22 +1,18 @@
-import { useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points, vectorField } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  Area,
-  choice,
-  Curve,
-  Figure,
-  float,
-  formatNumber,
-  Handle,
-  Plot,
-  Points,
-  Readout,
-  slider,
-  useAxis,
-  useFigureState,
-  Vectors,
-} from 'aifn-render'
+  Choice,
+  DraggableLine,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
 import { gaussPdf } from '../_shared/sde'
-import { linspace, toFlat } from 'aifn-compute/foundation/tensor'
+import { linspace, toFlat } from 'omai-engine/tensor'
 
 const XS = toFlat(linspace(-5, 5, 501))
 const DX = XS[1] - XS[0]
@@ -24,26 +20,18 @@ const PI = [0.4, 0.6]
 const TAU = 0.3
 
 type View = 'densities' | 'denoiser'
+const VIEWS: { value: View; label: string }[] = [
+  { value: 'densities', label: 'densities' },
+  { value: 'denoiser', label: 'denoiser' },
+]
 
 /**
  * A prior that is a mixture of two narrow Gaussians, one noisy observation y = x + σε, the exact posterior computed on a
  * grid, and Tweedie's formula y + σ² d/dy log p(y) computed from the marginal alone. The two posterior means agree.
  */
 export function TweedieDenoiser() {
-  const state = useFigureState({
-    view: choice<View>(
-      [
-        { value: 'densities', label: 'densities' },
-        { value: 'denoiser', label: 'denoiser' },
-      ],
-      'densities',
-      { label: 'view' },
-    ),
-    sigma: float(0.8, { min: 0.3, max: 2, step: 0.05, label: 'noise σ' }),
-    y: float(0.6, { min: -4.5, max: 4.5, step: 0.05, label: 'observation y' }),
-    mu1: slider(-4, 4, -1.5, { step: 0.05, onChart: true }),
-    mu2: slider(-4, 4, 1.5, { step: 0.05, onChart: true }),
-  })
+  const tk = useTokens()
+  const { values: state, set } = useParams({ view: 'densities' as View, sigma: 0.8, y: 0.6, mu1: -1.5, mu2: 1.5 })
   const mus = useMemo(() => [state.mu1, state.mu2], [state.mu1, state.mu2])
   const s2 = state.sigma ** 2
 
@@ -78,69 +66,141 @@ export function TweedieDenoiser() {
 
   const tweedie = state.y + s2 * marginal(state.y).score
 
-  const densitySeries = useMemo(
-    () =>
-      [
-        { name: 'prior p(x)', x: XS, y: prior, muted: true },
-        { name: 'noisy marginal p(y)', x: XS, y: XS.map((v) => marginal(v).p), slot: 1 },
-        { name: 'posterior p(x | y)', x: XS, y: post.dens, slot: 0 },
-      ] as const,
-    [prior, marginal, post.dens],
+  const densityCurves = useMemo(
+    () => [
+      { name: 'prior p(x)', x: XS, y: prior, colour: tk.muted, width: 1, opacity: 0.7 },
+      { name: 'noisy marginal p(y)', x: XS, y: XS.map((v) => marginal(v).p), colour: tk.tab1 },
+      { name: 'posterior p(x | y)', x: XS, y: post.dens, colour: tk.tab0, area: 0.25 },
+    ],
+    [prior, marginal, post.dens, tk],
   )
 
-  const denoiserSeries = useMemo(
-    () =>
-      [
-        { name: 'identity: no denoising', x: XS, y: XS, muted: true, dashed: true },
-        {
-          name: 'E[x | y] = y + σ² d/dy log p(y)',
-          x: XS,
-          y: XS.map((v) => v + s2 * marginal(v).score),
-          slot: 0,
-        },
-        { name: 'observation', x: [state.y], y: [tweedie], emphasis: true },
-      ] as const,
-    [marginal, s2, state.y, tweedie],
+  const denoiserCurves = useMemo(
+    () => [
+      {
+        name: 'identity: no denoising',
+        x: XS,
+        y: XS,
+        colour: tk.muted,
+        width: 1,
+        opacity: 0.7,
+        dash: 'dashed' as const,
+      },
+      {
+        name: 'E[x | y] = y + σ² d/dy log p(y)',
+        x: XS,
+        y: XS.map((v) => v + s2 * marginal(v).score),
+        colour: tk.tab0,
+      },
+    ],
+    [marginal, s2, tk],
   )
 
   // The arrow sits just above the tallest curve; the axis grows with the posterior as σ shrinks.
   const top = Math.max(1, ...post.dens, ...prior) * 1.08
-  const xAxis = useAxis({ label: 'x or y', range: [-5, 5] })
-  const yAxis = useAxis({ label: 'density', range: [0, Math.ceil(top * 5.5) / 5] })
-  const xAxis2 = useAxis({ label: 'observation y', range: [-5, 5] })
-  const yAxis2 = useAxis({ label: 'posterior mean E[x | y]', range: [-5, 5] })
-  return (
-    <Figure
-      title="Tweedie's formula: the posterior mean from the noisy density alone"
-      state={state}
-      caption="A signal x is drawn from a prior with two narrow bumps (40% and 60%) and observed with Gaussian noise, y = x + σε. The posterior p(x | y) is computed on a grid with Bayes' rule. Tweedie's formula gets its mean from the density of y alone: the arrow starts at y and moves by σ² times the slope of log p(y). Drag y or either prior bump. The denoiser view plots E[x | y] against y: it is pulled towards the bumps, and more strongly for larger σ."
+  const yTop = Math.ceil(top * 5.5) / 5
+  const buildDensities = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines(densityCurves),
+          vectorField([{ from: [state.y, top], to: [tweedie, top], magnitude: 1 }], {
+            colour: tk.fg,
+            width: 2,
+            head: 10,
+          }),
+        ],
+        { figure: fig, x: { label: 'x or y', limits: [-5, 5] }, y: { label: 'density', limits: [0, yTop] } },
+      ),
+    [densityCurves, state.y, top, tweedie, yTop, tk],
+  )
+  const buildDenoiser = useCallback(
+    (fig: Figure) =>
+      cartesian([lines(denoiserCurves), points([{ name: 'observation', x: [state.y], y: [tweedie], colour: tk.fg }])], {
+        figure: fig,
+        x: { label: 'observation y', limits: [-5, 5] },
+        y: { label: 'posterior mean E[x | y]', limits: [-5, 5] },
+      }),
+    [denoiserCurves, state.y, tweedie, tk],
+  )
 
-      readouts={
+  const yLine = (
+    <DraggableLine
+      axis="x"
+      value={state.y}
+      onChange={(v) => set({ y: v })}
+      min={-4.5}
+      max={4.5}
+      step={0.05}
+      label="y"
+    />
+  )
+  return (
+    <FigureFrame
+      width="fill"
+      height="auto"
+      title="Tweedie's formula: the posterior mean from the noisy density alone"
+      caption="A signal x is drawn from a prior with two narrow bumps (40% and 60%) and observed with Gaussian noise, y = x + σε. The posterior p(x | y) is computed on a grid with Bayes' rule. Tweedie's formula gets its mean from the density of y alone: the arrow starts at y and moves by σ² times the slope of log p(y). Drag y or either prior bump. The denoiser view plots E[x | y] against y: it is pulled towards the bumps, and more strongly for larger σ."
+      controls={
         <>
-          <Readout label="posterior mean (Bayes)" value={formatNumber(post.mean)} />
-          <Readout label="y + σ² d/dy log p(y)" value={formatNumber(tweedie)} />
-          <Readout label="posterior sd" value={formatNumber(post.sd)} />
+          <Choice label="view" value={state.view} options={VIEWS} onChange={(v) => set({ view: v })} />
+          <NumberField
+            label="noise σ"
+            value={state.sigma}
+            onChange={(v) => set({ sigma: v })}
+            min={0.3}
+            max={2}
+            step={0.05}
+          />
+          <NumberField
+            label="observation y"
+            value={state.y}
+            onChange={(v) => set({ y: v })}
+            min={-4.5}
+            max={4.5}
+            step={0.05}
+          />
         </>
       }
+      readouts={[
+        { label: 'posterior mean (Bayes)', value: formatNumber(post.mean) },
+        { label: 'y + σ² d/dy log p(y)', value: formatNumber(tweedie) },
+        { label: 'posterior sd', value: formatNumber(post.sd) },
+      ]}
     >
       {state.view === 'densities' ? (
-        <Plot x={xAxis} y={yAxis} height={320}>
-          <Curve {...densitySeries[0]} />
-          <Curve {...densitySeries[1]} />
-          <Area {...densitySeries[2]} />
-          <Vectors vectors={[{ from: [state.y, top], to: [tweedie, top] }]} />
-          <Handle {...state.handle('y', { label: 'y' })} />
-          <Handle {...state.handle('mu1', { label: 'bump 1' })} />
-          <Handle {...state.handle('mu2', { label: 'bump 2' })} />
-        </Plot>
+        <ResponsiveChart
+          key="densities"
+          aspect={720 / 320}
+          narrowAspect={1.4}
+          build={buildDensities}
+          overlay={
+            <>
+              {yLine}
+              <DraggableLine
+                axis="x"
+                value={state.mu1}
+                onChange={(v) => set({ mu1: v })}
+                min={-4}
+                max={4}
+                step={0.05}
+                label="bump 1"
+              />
+              <DraggableLine
+                axis="x"
+                value={state.mu2}
+                onChange={(v) => set({ mu2: v })}
+                min={-4}
+                max={4}
+                step={0.05}
+                label="bump 2"
+              />
+            </>
+          }
+        />
       ) : (
-        <Plot x={xAxis2} y={yAxis2} height={320}>
-          <Curve {...denoiserSeries[0]} />
-          <Curve {...denoiserSeries[1]} />
-          <Points {...denoiserSeries[2]} />
-          <Handle {...state.handle('y', { label: 'y' })} />
-        </Plot>
+        <ResponsiveChart key="denoiser" aspect={720 / 320} narrowAspect={1.4} build={buildDenoiser} overlay={yLine} />
       )}
-    </Figure>
+    </FigureFrame>
   )
 }

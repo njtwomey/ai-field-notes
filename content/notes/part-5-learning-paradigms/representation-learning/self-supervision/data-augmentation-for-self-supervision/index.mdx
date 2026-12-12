@@ -1,26 +1,198 @@
 ---
 title: 'Data augmentation for self-supervised learning'
 kind: concept
-summary: 'In joint-embedding self-supervision the augmentations define the task: the encoder learns to ignore whatever they change. Without random crops and colour distortion SimCLR loses most of its linear-probe accuracy, because colour histograms alone then match two views of one image.'
-tags: [representation-learning, self-supervised-learning]
+summary: 'In joint-embedding self-supervised learning, the augmentations that make two views of an input define the task: the encoder learns to ignore whatever they change. They must remove shortcuts, such as matching views by colour, and keep the content that downstream tasks need.'
+tags: [representation-learning, self-supervised-learning, computer-vision, worked-example]
 aliases: ['augmentation for contrastive learning', 'view generation', 'multi-crop augmentation']
 requires: [contrastive-learning, data-augmentation]
-related: [augmentation-principles, self-supervised-data-design, what-makes-a-good-representation]
-references: []
-status: stub
-updated: 2026-10-17
+related:
+  [
+    augmentation-principles,
+    self-supervised-data-design,
+    what-makes-a-good-representation,
+    invariance-and-equivariance,
+    non-contrastive-learning,
+    self-distillation-and-dino,
+    masked-image-modelling,
+  ]
+references:
+  [
+    chen2020,
+    grill2020,
+    caron2020,
+    caron2021,
+    tian2020,
+    xiao2021,
+    vonkugelgen2021,
+    balestriero2023,
+    he2022,
+    gao2021simcse,
+    you2020graphcl,
+    baevski2020,
+  ]
+status: draft
+updated: 2026-12-05
 ---
 
+import { AugmentationShortcuts } from './AugmentationShortcuts'
+
 <Definition>
-To be written.
+In joint-embedding <NoteLink to="self-supervised-learning">self-supervised learning</NoteLink>, a stochastic
+augmentation $t \sim \Tcal$ turns each input $\xvec$ into views $t(\xvec)$, and the encoder $f$ is trained so that two
+views of the same input have similar embeddings. The distribution $\Tcal$ of augmentations defines the pretext task. The
+encoder becomes invariant to what the augmentations change and keeps what they leave unchanged.
 </Definition>
 
 ## Intuition
 
+<NoteLink to="contrastive-learning">Contrastive</NoteLink> and
+<NoteLink to="non-contrastive-learning">non-contrastive</NoteLink> methods never see a label. They see pairs of views
+and are told that each pair shows the same thing. Whatever differs between the two views of a pair is, by this
+instruction, irrelevant. Random crops tell the encoder that position and scale are irrelevant. Colour distortion tells
+it that hue and brightness are irrelevant. What is left for the encoder to match on is what the augmentations preserve:
+for natural images, mostly the identity of the objects.
+
+The augmentations must also close shortcuts. If the two views of an image share a cheap statistic that differs between
+images, the encoder can match views by that statistic and learn nothing else. Two crops of one photograph share its
+colour histogram, and colour histograms alone tell most images apart <Cite id="chen2020" />. Augmenting too much breaks
+the other side of the bargain. A crop that misses the object, or a colour change that alters what the object is, makes
+two views that no longer share the content downstream tasks need.
+
+<AugmentationShortcuts />
+
+The figure tests the two shortcuts with encoders that learn nothing. With $B = 64$ sources, chance accuracy is
+$1/64 = 0.016$. With no augmentation, both the raw-pixel encoder and the colour-histogram encoder find every partner.
+Crops of half the image side, with random flips, drop the raw-pixel encoder to 0.08. The colour-histogram encoder still
+finds 0.88 of partners, because both crops of an image share its two colours. Colour jitter at strength $s = 0.5$
+drops it to 0.03. Only an encoder that recognises the shapes can then do better than chance.
+
 ## Details
+
+### The standard image recipe
+
+SimCLR's augmentation policy is the template that most image methods start from <Cite id="chen2020" />.
+
+1. **Random resized crop.** A crop covering 8% to 100% of the image area, with aspect ratio between $3/4$ and $4/3$,
+   is resized to the input size.
+2. **Random horizontal flip.**
+3. **Colour jitter** with probability 0.8. At strength $s$, brightness, contrast and saturation are scaled by factors
+   drawn from $[1 - 0.8 s, 1 + 0.8 s]$ and the hue is shifted by up to $0.2 s$ of a full turn. The
+   <Gloss name="imagenet" /> default is $s = 1$.
+4. **Random greyscale** with probability 0.2.
+5. **Gaussian blur** with probability 0.5, with a kernel 10% of the image side and $\sigma$ drawn from $[0.1, 2.0]$.
+
+<Gloss name="byol" /> uses weaker colour jitter and makes the two views asymmetric. One view is always blurred and
+never solarised; the other is blurred with probability 0.1 and solarised with probability 0.2 <Cite id="grill2020" />.
+
+### Composition and strength
+
+No single transformation suffices. SimCLR's study of pairs of augmentations found that random cropping with colour
+distortion stands out, and that neither works well alone <Cite id="chen2020" />. Cropping makes the task hard: the
+two views may show different parts of the object, or the object and its context. Colour distortion removes the
+colour-histogram shortcut that cropping leaves open.
+
+Contrastive learning wants stronger colour distortion than <NoteLink to="supervised-learning">supervised
+learning</NoteLink> does. As SimCLR's colour strength rose from $1/8$ to 1, its ImageNet linear accuracy rose from 59.6%
+to 63.2%, and to 64.5% with blur added. The same augmentations lowered a supervised ResNet-50 from 77.0% to 75.4%
+<Cite id="chen2020" />. A supervised model has labels to learn from, and augmentation only regularises it. A contrastive
+model has only the augmentations.
+
+### Multi-crop
+
+Multi-crop adds small, low-resolution crops to the two standard views.
+<NoteLink to="clustering-based-self-supervision">SwAV</NoteLink> uses two $224 \times 224$ crops of 14% to 100% of the
+image and six $96 \times 96$ crops of 5% to 14% <Cite id="caron2020" />. Every small crop must agree with the large
+views, so the encoder learns to relate a part to the whole. Small crops cost little because the cost of a forward pass
+grows with the number of pixels. With $2 \times 160 + 4 \times 96$ crops in place of $2 \times 224$, SimCLR's linear
+accuracy rose by 2.4 points and SwAV's by 4.0 points, and a supervised model lost 0.5 points <Cite id="caron2020" />.
+<NoteLink to="self-distillation-and-dino">DINO</NoteLink> feeds all crops to the student and only the large ones to the
+teacher, so every target comes from a view that covers most of the image <Cite id="caron2021" />.
+
+### How much invariance
+
+Augmentations remove information, and the right amount depends on the downstream task. Tian et al. state the target
+as views that share the minimal information necessary to perform well on the downstream task. As views are made to
+share less, downstream accuracy first rises and then falls, with a sweet spot in between <Cite id="tian2020" />.
+
+The removed information is lost to every downstream task. Colour invariance hurts the classification of flowers and
+birds, where colour separates species. Adding rotation to MoCo's augmentations lowered the accuracy of a probe that
+predicts rotation from 61.1% to 43.3%. Training one projection head per augmentation, each invariant to all
+augmentations but its own, recovered it to 65.2% <Cite id="xiao2021" />.
+
+Theory makes the content–style split precise. Suppose each input is generated from content variables, which the
+augmentations never change, and style variables, each of which they change with positive probability. Then contrastive
+learning with these augmentations identifies the content variables up to an invertible map
+<Cite id="vonkugelgen2021" />. The augmentations choose which variables count as content.
+
+### Dependence across families
+
+Methods differ in how much they rely on the recipe. Removing colour distortion cost BYOL 9.1 points of linear accuracy
+and SimCLR 22.2 points. With random crops alone, BYOL fell from 72.5% to 59.4% and SimCLR from 67.9% to 40.3%
+<Cite id="grill2020" />. Grill et al. explain the difference: when two views share a colour histogram, a contrastive
+loss can be minimised by the histogram alone, while BYOL's prediction loss still rewards keeping other features
+<Cite id="grill2020" />. <NoteLink to="masked-image-modelling">Masked image modelling</NoteLink> depends least: the
+masked autoencoder trains with crops only, and adding colour jitter lowers its fine-tuned accuracy from 84.9% to 84.3%
+<Cite id="he2022" />.
+
+### Other modalities
+
+Each modality needs its own notion of a view that preserves content.
+
+- **Text.** Discrete tokens do not tolerate small perturbations well. SimCSE passes the same sentence through the
+  encoder twice and lets the two dropout masks make the two views <Cite id="gao2021simcse" />.
+- **Speech.** <NoteLink to="audio-and-speech-representations">wav2vec 2.0</NoteLink> masks spans of its latent speech
+  features instead of augmenting the waveform <Cite id="baevski2020" />.
+- **Graphs.** <NoteLink to="self-supervised-learning-on-graphs">GraphCL</NoteLink> drops nodes, perturbs edges, masks
+  attributes and samples subgraphs. Composing two different augmentations helps more than repeating one. Edge
+  perturbation helps on social networks and hurts on molecules, where one edge is one covalent bond
+  <Cite id="you2020graphcl" />.
+
+The image recipe was tuned on ImageNet and does not transfer by default. The augmentation pipeline defines what a
+self-supervised model learns, and a standard pipeline encodes assumptions about its data <Cite id="balestriero2023" />.
 
 ## Worked example
 
+A colour encoder that maps each view to its mean colour $(R, G, B)$ meets three images: red A, green B and blue C. The
+distance between two codes is the sum of absolute differences.
+
+1. **Crop only.** Two crops of each image give first views $\avec_1 = (0.80, 0.20, 0.20)$,
+   $\bvec_1 = (0.20, 0.70, 0.30)$, $\cvec_1 = (0.30, 0.30, 0.80)$ and second views $\avec_2 = (0.76, 0.24, 0.22)$,
+   $\bvec_2 = (0.24, 0.66, 0.30)$, $\cvec_2 = (0.33, 0.35, 0.76)$. The crops change the mean colour by a few
+   hundredths.
+2. **Match without jitter.** From $\avec_1$ the distances to the second views are 0.10, 1.12 and 1.18. From $\bvec_1$
+   they are 1.10, 0.08 and 0.94; from $\cvec_1$, 1.10, 0.92 and 0.12. Every partner is nearest, by a margin of at
+   least 0.82. The task is solved by colour alone.
+3. **Jitter the second views at $s = 1$.** Each view draws its own factors. $\avec_2$ is brightened by 1.2 and its hue
+   turned by $+72°$, from $2°$ to $74°$: it becomes the yellow-green $(0.76, 0.91, 0.26)$. $\bvec_2$ is darkened by 0.7
+   and turned by $+72°$, from $129°$ to $201°$: it becomes the dark cyan $(0.17, 0.36, 0.46)$. $\cvec_2$ is turned by
+   $-72°$, from $237°$ to $165°$: it becomes the green-cyan $(0.33, 0.76, 0.65)$. All factors lie inside the ranges of
+   the recipe at $s = 1$.
+4. **Match after jitter.** From $\avec_1$ the distances are 0.82, 1.05 and 1.48, so A still finds its partner. From
+   $\bvec_1$ they are 0.81, 0.53 and 0.54, a margin of 0.01. From $\cvec_1$ they are 1.61, 0.53 and 0.64, so C is
+   matched to B's view.
+5. **Read the result.** The jitter shrinks the smallest margin from 0.82 to below zero: one of three matches fails and
+   another holds by 0.01. Over many images the mean colour carries almost no information about which views belong
+   together, and an encoder must match on features that survive the jitter: shape, texture and layout.
+
 ## Assumptions
 
+- **The augmentations preserve the content.** Two views of an input share the label of every downstream task of
+  interest. A crop of a street scene that shows only the sky breaks this.
+- **The augmentations vary the nuisance factors.** Factors that no augmentation changes remain available as
+  shortcuts.
+- **Downstream tasks do not need what is removed.** A colour-invariant representation cannot serve a task that depends
+  on colour.
+
 ## Pitfalls
+
+- **Copying the ImageNet recipe.** Medical, satellite and microscopy images have different nuisances. Orientation
+  carries no meaning in satellite and microscopy images, so rotations are safe there, while colour can carry the land
+  cover in a satellite image.
+- **Crops on cluttered scenes.** On images with several objects, two random crops often show different objects, and
+  the positive pair teaches a false equivalence.
+- **Leaving a shortcut open.** A watermark, a border or a sensor artefact shared by all crops of one image solves the
+  task. Checking what a fixed, untrained encoder achieves on the pretext task, as in the figure, exposes such cues.
+- **Ignoring the cost.** Augmentation runs on the <Gloss name="cpu" /> for every view of every step, and a heavy
+  pipeline can leave the accelerator idle <Cite id="balestriero2023" />.
+- **Tuning on the probe.** The augmentations are hyperparameters. Choosing them by downstream test accuracy leaks the
+  test set into pretraining.

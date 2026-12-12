@@ -1,73 +1,51 @@
 /**
  * Deep SVDD (Ruff et al. 2018) and Deep SAD (Ruff et al. 2020) on 2-D data, small enough to train in the browser.
  *
- * The network is a ReLU multilayer perceptron 2 → H → H → 2 trained full-batch with Adam. Every quantity is plain
- * arrays, so the same code runs under Node for checking against a NumPy reimplementation.
+ * The network is an omai-engine `mlp` 2 → H → H → 2 with ReLU hidden layers, He-initialised (`kaimingNormal`), and
+ * trained full-batch with the engine's `adam` on gradients from `valueAndGrad`. Training 400 epochs on 150 points
+ * takes about 0.1 s, so the figures train on the main thread.
  *
  * Objectives, for embeddings oᵢ = φ(xᵢ; W) and a centre c:
  *   one-class      (1/n) Σ ‖oᵢ − c‖²                                   + (λ/2) Σ ‖Wˡ‖²
  *   soft-boundary  R² + 1/(νn) Σ max(0, ‖oᵢ − c‖² − R²)                  + (λ/2) Σ ‖Wˡ‖²
  *   Deep SAD       1/(n+m) [Σ unlabelled ‖oᵢ − c‖² + η Σ labelled (‖oⱼ − c‖² + ε)⁻¹] + (λ/2) Σ ‖Wˡ‖²
- * Weight decay applies to weight matrices only, never to biases or a learnable centre.
+ * Weight decay is a loss term on the weight matrices only, never on biases or a learnable centre.
  */
+import { valueAndGrad } from 'omai-engine/autodiff'
+import { rocAucScore } from 'omai-engine/metrics'
+import { kaimingNormal, mlp, type Params, type Sequential } from 'omai-engine/nn'
+import { adam, applyUpdates } from 'omai-engine/optim'
+import { keyFromPath } from 'omai-engine/random'
+import { add, div, item, mul, relu, sub, sum, tensor, toArray, toFlat, zeros, type Value } from 'omai-engine/tensor'
 
 export type Point = [number, number]
 export type Rand = { uniform: () => number; normal: () => number }
 
-export type Net = {
-  sizes: number[]
-  /** W[l] is row-major, sizes[l+1] × sizes[l]. */
-  W: Float64Array[]
-  /** Biases, or null for a bias-free network. */
-  b: Float64Array[] | null
-}
+/** An engine multilayer perceptron with its parameters. */
+export type Net = { module: Sequential; params: Params }
 
-export function initNet(sizes: number[], bias: boolean, r: Rand): Net {
-  const W: Float64Array[] = []
-  const b: Float64Array[] = []
+/** A ReLU network with the given widths, He-initialised weights and, when `bias` is set, zero biases. */
+export function initNet(sizes: number[], bias: boolean, seed: number): Net {
+  const module = mlp(sizes, { bias, key: keyFromPath(seed, 0) })
+  const params: Record<string, Params> = {}
   for (let l = 0; l + 1 < sizes.length; l++) {
-    const fanIn = sizes[l]
-    const w = new Float64Array(sizes[l + 1] * fanIn)
-    // He initialisation, suited to ReLU layers.
-    for (let k = 0; k < w.length; k++) w[k] = r.normal() * Math.sqrt(2 / fanIn)
-    W.push(w)
-    b.push(new Float64Array(sizes[l + 1]))
+    const weight = kaimingNormal(keyFromPath(seed, 1, l), [sizes[l + 1], sizes[l]], { nonlinearity: 'relu' })
+    // The mlp interleaves Linear layers (even indices) with activations (odd indices).
+    params[String(2 * l)] = bias ? { weight, bias: zeros([sizes[l + 1]]) } : { weight }
   }
-  return { sizes, W, b: bias ? b : null }
+  return { module, params }
 }
 
-export const cloneNet = (net: Net): Net => ({
-  sizes: net.sizes,
-  W: net.W.map((w) => w.slice()),
-  b: net.b ? net.b.map((v) => v.slice()) : null,
-})
-
-/** Forward pass keeping every layer's activations (post-ReLU; the last layer is linear). */
-function forwardAll(net: Net, x: Point): Float64Array[] {
-  const acts: Float64Array[] = [Float64Array.from(x)]
-  const L = net.W.length
-  for (let l = 0; l < L; l++) {
-    const nIn = net.sizes[l]
-    const nOut = net.sizes[l + 1]
-    const a = acts[l]
-    const w = net.W[l]
-    const z = new Float64Array(nOut)
-    for (let o = 0; o < nOut; o++) {
-      let s = net.b ? net.b[l][o] : 0
-      for (let i = 0; i < nIn; i++) s += w[o * nIn + i] * a[i]
-      z[o] = l < L - 1 ? Math.max(0, s) : s
-    }
-    acts.push(z)
-  }
-  return acts
-}
-
-export function embed(net: Net, x: Point): Point {
-  const out = forwardAll(net, x)[net.W.length]
-  return [out[0], out[1]]
+/** The embeddings φ(x) of some points. */
+export function embed(net: Net, x: readonly Point[]): Point[] {
+  if (x.length === 0) return []
+  return (toArray(net.module.apply(net.params, tensor(x as Point[]))) as number[][]).map((o): Point => [o[0], o[1]])
 }
 
 export const sqDist = (a: Point, b: Point) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2
+
+/** The anomaly scores ‖φ(x) − c‖² of some points. */
+export const scores = (net: Net, c: Point, x: readonly Point[]): number[] => embed(net, x).map((o) => sqDist(o, c))
 
 export type Objective =
   | { kind: 'one-class' }
@@ -95,8 +73,7 @@ export type Snapshot = { epoch: number; net: Net; c: Point; R: number; loss: num
  */
 export function initialCentre(net: Net, x: Point[], eps = 0.1): Point {
   const c: Point = [0, 0]
-  for (const p of x) {
-    const o = embed(net, p)
+  for (const o of embed(net, x)) {
     c[0] += o[0] / x.length
     c[1] += o[1] / x.length
   }
@@ -112,127 +89,69 @@ export function radiusQuantile(d2: number[], nu: number): number {
 
 export const EPS_SAD = 1e-6
 
-/** Full-batch Adam on the chosen objective. Returns snapshots every `every` epochs. */
+/** The trained quantities: the network's parameters and, when it is learned, the centre. */
+type Tree = { net: Params; c?: Value }
+
+/** Full-batch Adam (omai `adam`, gradients by `valueAndGrad`) on the chosen objective, with snapshots every `every` epochs. */
 export function train(net0: Net, x: Point[], c0: Point, opt: TrainOptions): Snapshot[] {
-  const net = cloneNet(net0)
-  const L = net.W.length
-  const c: Point = [c0[0], c0[1]]
+  const { module } = net0
   const { objective } = opt
   const labelled = objective.kind === 'semi-supervised' ? objective.labelled : []
-  const all = [...x, ...labelled]
+  const xs = tensor(x)
+  const xl = labelled.length ? tensor(labelled) : null
   const n = x.length
   const denom = n + labelled.length
-  let R = 0
   const warmUp = opt.warmUp ?? 10
-  // Adam state: one moment pair per weight matrix, per bias vector and for c.
-  const params: Float64Array[] = [...net.W, ...(net.b ?? [])]
-  const cArr = Float64Array.from(c)
-  if (opt.learnCentre) params.push(cArr)
-  const m1 = params.map((p) => new Float64Array(p.length))
-  const m2 = params.map((p) => new Float64Array(p.length))
-  const b1 = 0.9
-  const b2 = 0.999
+  const fixedCentre = tensor(c0)
+  let R = 0
+
+  /** Squared distances ‖φ(z) − c‖² of the rows of z. */
+  const distances = (t: Tree, z: Value) => {
+    const diff = sub(module.apply(t.net, z), t.c ?? fixedCentre)
+    return sum(mul(diff, diff), 1)
+  }
+  const objectiveOf = (t: Tree): readonly [Value, unknown] => {
+    const d = distances(t, xs)
+    let loss =
+      objective.kind === 'soft-boundary'
+        ? add(R * R, div(sum(relu(sub(d, R * R))), objective.nu * n))
+        : div(sum(d), denom)
+    if (xl && objective.kind === 'semi-supervised') {
+      loss = add(loss, div(mul(objective.eta, sum(div(1, add(distances(t, xl), EPS_SAD)))), denom))
+    }
+    let decay: Value = tensor(0)
+    for (const layer of Object.values(t.net) as { weight: Value }[]) {
+      decay = add(decay, sum(mul(layer.weight, layer.weight)))
+    }
+    return [add(loss, mul(opt.weightDecay / 2, decay)), d]
+  }
+  const step = valueAndGrad<Tree>(objectiveOf, { hasAux: true })
+  const optimiser = adam({ learningRate: opt.lr, b1: 0.9, b2: 0.999, eps: 1e-8 })
+  let tree: Tree = opt.learnCentre ? { net: net0.params, c: tensor(c0) } : { net: net0.params }
+  let state = optimiser.init(tree)
   const snaps: Snapshot[] = []
 
-  const lossAndGrad = (withGrad: boolean) => {
-    const gW = net.W.map((w) => new Float64Array(w.length))
-    const gb = net.b ? net.b.map((v) => new Float64Array(v.length)) : null
-    const gc = new Float64Array(2)
-    let loss = 0
-    const d2: number[] = []
-    for (let i = 0; i < all.length; i++) {
-      const acts = forwardAll(net, all[i])
-      const o = acts[L]
-      const dx = o[0] - cArr[0]
-      const dy = o[1] - cArr[1]
-      const d = dx * dx + dy * dy
-      if (i < n) d2.push(d)
-      // dℓ/dd for this point's term.
-      let dl = 0
-      if (i >= n) {
-        const eta = objective.kind === 'semi-supervised' ? objective.eta : 0
-        loss += eta / (d + EPS_SAD) / denom
-        dl = -eta / (d + EPS_SAD) ** 2 / denom
-      } else if (objective.kind === 'soft-boundary') {
-        const excess = d - R * R
-        if (excess > 0) {
-          loss += excess / (objective.nu * n)
-          dl = 1 / (objective.nu * n)
-        }
-      } else {
-        loss += d / denom
-        dl = 1 / denom
-      }
-      if (!withGrad || dl === 0) continue
-      gc[0] -= 2 * dx * dl
-      gc[1] -= 2 * dy * dl
-      let delta = new Float64Array([2 * dx * dl, 2 * dy * dl])
-      for (let l = L - 1; l >= 0; l--) {
-        const nIn = net.sizes[l]
-        const nOut = net.sizes[l + 1]
-        const a = acts[l]
-        const w = net.W[l]
-        const g = gW[l]
-        for (let o2 = 0; o2 < nOut; o2++) {
-          const dv = delta[o2]
-          if (dv === 0) continue
-          if (gb) gb[l][o2] += dv
-          for (let k = 0; k < nIn; k++) g[o2 * nIn + k] += dv * a[k]
-        }
-        if (l === 0) break
-        const prev = new Float64Array(nIn)
-        for (let k = 0; k < nIn; k++) {
-          if (a[k] <= 0) continue // ReLU derivative
-          let s = 0
-          for (let o2 = 0; o2 < nOut; o2++) s += w[o2 * nIn + k] * delta[o2]
-          prev[k] = s
-        }
-        delta = prev
-      }
-    }
-    if (objective.kind === 'soft-boundary') loss += R * R
-    for (let l = 0; l < L; l++) {
-      const w = net.W[l]
-      let s = 0
-      for (let k = 0; k < w.length; k++) {
-        s += w[k] * w[k]
-        gW[l][k] += opt.weightDecay * w[k]
-      }
-      loss += (opt.weightDecay / 2) * s
-    }
-    return { loss, gW, gb, gc, d2 }
-  }
-
-  const snap = (epoch: number, loss: number) =>
-    snaps.push({ epoch, net: cloneNet(net), c: [cArr[0], cArr[1]], R, loss })
-
   for (let t = 0; t <= opt.epochs; t++) {
-    const { loss, gW, gb, gc, d2 } = lossAndGrad(t < opt.epochs)
-    if (t % opt.every === 0) snap(t, loss)
+    const { value, grad, aux } = step(tree)
+    if (t % opt.every === 0) {
+      const c = tree.c ? toFlat(tree.c) : c0
+      snaps.push({ epoch: t, net: { module, params: tree.net }, c: [c[0], c[1]], R, loss: item(value) })
+    }
     if (t === opt.epochs) break
-    const grads: Float64Array[] = [...gW, ...(gb ?? [])]
-    if (opt.learnCentre) grads.push(gc)
-    const bc1 = 1 - b1 ** (t + 1)
-    const bc2 = 1 - b2 ** (t + 1)
-    params.forEach((p, j) => {
-      const g = grads[j]
-      for (let k = 0; k < p.length; k++) {
-        m1[j][k] = b1 * m1[j][k] + (1 - b1) * g[k]
-        m2[j][k] = b2 * m2[j][k] + (1 - b2) * g[k] * g[k]
-        p[k] -= (opt.lr * (m1[j][k] / bc1)) / (Math.sqrt(m2[j][k] / bc2) + 1e-8)
-      }
-    })
+    const d2 = Array.from(toFlat(aux as Value))
+    const update = optimiser.update(grad, state, tree)
+    state = update.state
+    tree = applyUpdates(tree, update.updates) as Tree
     // The radius is not a gradient parameter: after the warm-up it is set to its optimum given the weights.
     if (objective.kind === 'soft-boundary' && t + 1 >= warmUp) R = radiusQuantile(d2, objective.nu)
   }
   return snaps
 }
 
-/** Area under the ROC curve, counting ties as one half. */
+/** Area under the ROC curve of scores on normal points (negatives) and anomalies (positives), by omai `rocAucScore`. */
 export function auc(normal: number[], anomalous: number[]): number {
-  let s = 0
-  for (const a of anomalous) for (const b of normal) s += a > b ? 1 : a === b ? 0.5 : 0
-  return s / (normal.length * anomalous.length)
+  const labels = [...normal.map(() => 0), ...anomalous.map(() => 1)]
+  return rocAucScore(labels, [...normal, ...anomalous]).estimate.value
 }
 
 export type Shape = 'ring' | 'blobs'
@@ -260,7 +179,12 @@ export function uniformAnomalies(n: number, lim: number, normal: Point[], gap: n
   return out
 }
 
-/** Scores ‖φ(x) − c‖² on a grid, row-major: z[i][j] is the score at (axis[j], axis[i]). */
+/** Scores ‖φ(x) − c‖² on a grid, one batched forward pass: z[i][j] is the score at (axis[j], axis[i]). */
 export function scoreGrid(net: Net, c: Point, axis: number[]): number[][] {
-  return axis.map((v) => axis.map((u) => sqDist(embed(net, [u, v]), c)))
+  const s = scores(
+    net,
+    c,
+    axis.flatMap((v) => axis.map((u): Point => [u, v])),
+  )
+  return axis.map((_, i) => s.slice(i * axis.length, (i + 1) * axis.length))
 }

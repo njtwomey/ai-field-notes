@@ -1,26 +1,156 @@
 ---
 title: 'Universal differential equations'
 kind: concept
-summary: 'A universal differential equation keeps the known terms of a mechanistic model and replaces an unknown term by a neural network, for example $\dot x=\alpha x-\mathrm{NN}_\theta(x,y)$ in predator-prey dynamics. Sparse regression can then turn the learned term into an equation.'
-tags: [scientific-machine-learning, differential-equations]
-aliases: ['UDE', 'hybrid mechanistic model', 'grey-box model', 'universal ODE']
+summary: 'A universal differential equation keeps the known terms of a mechanistic model and lets a neural network supply an unknown term, as in $\dot x = \alpha x + u_{\thetavec}(x, y)$ for predator and prey. Sparse regression on the trained network can then turn the learned term into an equation.'
+tags: [scientific-machine-learning, differential-equations, worked-example]
+aliases: ['UDE', 'hybrid mechanistic model', 'grey-box model', 'universal ODE', 'closure model']
 requires: [neural-ordinary-differential-equations]
-related: [sparse-identification-of-nonlinear-dynamics, physics-informed-neural-networks]
-references: []
-status: stub
-updated: 2026-10-17
+related:
+  [
+    sparse-identification-of-nonlinear-dynamics,
+    physics-informed-neural-networks,
+    hamiltonian-neural-network,
+    symbolic-regression,
+    smoothing-splines,
+  ]
+references: [rackauckas2020ude, willard2022integrating, brunton2016sindy, chen2018]
+status: draft
+updated: 2026-12-05
 ---
 
+import { UdeLotka } from './UdeLotka'
+
 <Definition>
-To be written.
+A **universal differential equation** (UDE) is a differential equation whose right-hand side combines known mechanistic
+terms with one or more <NoteLink to="universal-approximation-theorem">universal approximators</NoteLink>, usually neural
+networks, that stand for the unknown parts. For an <Gloss name="ode" /> with state $\xvec \in \reals^n$ it has the form
+
+$$
+\dot{\xvec} = \fvec\paren{\xvec, t, \uvec_{\thetavec}(\xvec, t)},
+$$
+
+where $\fvec$ is written down from theory and $\uvec_{\thetavec}$ is a network with parameters $\thetavec$, trained so
+that solutions of the equation match data <Cite id="rackauckas2020ude" />. The same construction applies to stochastic,
+delay and <Gloss name="pde">partial differential equations</Gloss>.
 </Definition>
 
 ## Intuition
 
+Scientific models are rarely all known or all unknown. An epidemiologist knows that infections grow with contacts
+between susceptible and infected people but not how behaviour changes the contact rate. An ocean modeller knows the
+equations of fluid flow but not how turbulence mixes heat below the resolution of the grid. A
+<NoteLink to="neural-ordinary-differential-equations">neural ODE</NoteLink> ignores what is known and learns the whole
+vector field from data. A fully mechanistic model uses only what is known and fails where the theory is incomplete.
+
+A UDE keeps the known parts and asks the network to learn only the gap. The network has less to learn, so it needs less
+data, and the known parts carry their behaviour into regions the data never visited: a growth term $\alpha x$
+extrapolates correctly to large $x$, while a network that had to learn it from small $x$ does not. Once trained, the
+network is a function that can be evaluated anywhere the data constrain it, which makes it a source of clean data for
+<NoteLink to="sparse-identification-of-nonlinear-dynamics">sparse regression</NoteLink> or
+<NoteLink to="symbolic-regression">symbolic regression</NoteLink>. That second step turns the learned gap into a
+formula, and the formula, unlike the network, can extrapolate.
+
 ## Details
 
-## Worked example
+**Where the network goes.** The simplest form is additive:
+$\dot{\xvec} = \fvec_{\text{known}}(\xvec) + \uvec_{\thetavec}(\xvec)$, the residual between the theory and the data.
+The network can also sit inside the known structure, as an unknown rate $k_{\thetavec}(\xvec)$ that multiplies a known
+term, or as a closure term in a partial differential equation that stands for the effect of unresolved small scales. A
+form that respects the physics, such as a rate constrained to be positive, makes the learned term more plausible and
+easier to interpret.
+
+**Training through the solver.** The usual loss compares solutions of the UDE with observed states,
+$\Lcal(\thetavec) = \sum_i \norm{\xvec_{\thetavec}(t_i) - \xvec_i}^2$, where $\xvec_{\thetavec}(t)$ is the numerical
+solution from the observed start. Gradients come from backpropagation through the solver or from adjoint sensitivity
+equations, as for any neural ODE <Cite id="chen2018" />. Stiff systems need implicit solvers that can also be
+differentiated, which is much of the engineering in the SciML
+software that introduced the name <Cite id="rackauckas2020ude" />.
+
+**Training by collocation.** A cheaper alternative fits the vector field directly. The observations are smoothed, for
+example by a <NoteLink to="smoothing-splines">smoothing spline</NoteLink>, and the derivative of the smooth curve gives
+targets $\dot{\xvec}_i$. The loss $\sum_i \norm{\fvec(\xvec_i, \uvec_{\thetavec}(\xvec_i)) - \dot{\xvec}_i}^2$ needs no
+solver, so each step costs one network evaluation per observation. It depends on the smoother: smoothing too little
+leaves noise in the derivatives, and smoothing too much flattens real features. The figure uses collocation.
+
+**From network to equation.** After training, the network's output $\uvec_{\thetavec}(\xvec_i)$ at the observed states
+is an estimate of the missing term at those states. Sparse regression of these outputs on a library of candidate terms,
+as in SINDy, gives a short formula <Cite id="brunton2016sindy" />. This works better than SINDy on the raw data, because
+the known terms have been taken out and the network's output is smooth, but it inherits every error the network made.
+The formula replaces the network in the final model.
+
+<UdeLotka />
+
+At the defaults (noise of 1% of each state's mean size, 300 <NoteLink to="adam">Adam</NoteLink> steps then 300
+<Gloss name="l-bfgs" /> steps, $\lambda = 0.1$), both models fit the training window, with mean state errors of 0.01 for
+the neural ODE and 0.02 for the UDE on $[0, 3]$. On that window the prey stays between 0.19 and 1.61, while the true
+cycle later reaches 8.9. At $t = 5$ the truth is $(3.08, 6.70)$; the neural ODE predicts $(8.78, -1.75)$, a negative
+number of predators, and the UDE predicts $(16.9, -2.4)$ and leaves the plot at $t = 8.2$. Its known growth term $1.3x$
+is correct, but the network that should cancel it has never seen a prey population above 1.6. Sparse regression on the
+UDE's network gives $-0.837xy$ for the prey and $0.926xy$ for the predator, against the true $-0.9xy$ and $0.8xy$. The
+model with these terms stays on a closed cycle, with a mean error of 1.1 over $[3, 10]$ against 14 for the neural ODE.
+The pipeline is fragile. At 2% noise the predator term picks up a spurious $-0.17y$, and at 5% the recovered terms are
+wrong.
+
+## Worked example: isolating the missing term
+
+The Lotka–Volterra model has prey $x$ and predators $y$, with
+
+$$
+\dot x = 1.3x - 0.9xy, \qquad \dot y = 0.8xy - 1.8y.
+$$
+
+Suppose the growth $1.3x$ of the prey and the death $-1.8y$ of the predators are known, and the interaction is not. The
+UDE is $\dot x = 1.3x + u_1(x, y)$, $\dot y = -1.8y + u_2(x, y)$. Three states are observed with their derivatives:
+
+| state $(x, y)$ | observed $(\dot x, \dot y)$ | known part $(1.3x, -1.8y)$ | residual $(u_1, u_2)$ |
+| --- | --- | --- | --- |
+| $(1, 2)$ | $(-0.5, -2.0)$ | $(1.3, -3.6)$ | $(-1.8, 1.6)$ |
+| $(2, 3)$ | $(-2.8, -0.6)$ | $(2.6, -5.4)$ | $(-5.4, 4.8)$ |
+| $(3, 1)$ | $(1.2, 0.6)$ | $(3.9, -1.8)$ | $(-2.7, 2.4)$ |
+
+**Step 1, the residuals.** Each residual is the observed derivative minus the known part. At $(1, 2)$, for instance,
+$\dot x = 1.3 - 0.9 \cdot 2 = -0.5$, and $-0.5 - 1.3 = -1.8$. A network trained on the UDE learns to output these
+residuals at these states.
+
+**Step 2, sparse regression.** Regress $u_1$ on the library $x, y, xy$. The three equations $a x + b y + c\,xy = u_1$
+are
+
+$$
+\begin{aligned}
+a + 2b + 2c &= -1.8, \\
+2a + 3b + 6c &= -5.4, \\
+3a + b + 3c &= -2.7.
+\end{aligned}
+$$
+
+The determinant of the coefficient matrix is $1(9 - 6) - 2(6 - 18) + 2(2 - 9) = 13$, which is not zero, so the solution
+is unique. Substituting $(a, b, c) = (0, 0, -0.9)$ satisfies all three rows: $2(-0.9) = -1.8$, $6(-0.9) = -5.4$ and
+$3(-0.9) = -2.7$. The same steps on $u_2$ give $(0, 0, 0.8)$. The missing terms are $-0.9xy$ and $0.8xy$.
+
+**What the known terms saved.** A neural ODE would have to learn $1.3x - 0.9xy$ as one function. On data with
+$x \le 1.6$ it can fit that function there, but nothing makes it continue as $1.3x$ beyond. In the UDE the growth term
+continues correctly by construction, and once the interaction is a formula, the whole model extrapolates.
 
 ## Assumptions
 
+- The known terms are right. A wrong known term forces the network to cancel it, and the cancellation does not
+  extrapolate.
+- The unknown part is a function of the variables given to the network. A missing variable, such as an unobserved
+  species, cannot be recovered this way.
+- For the symbolic step, the missing term lies in the span of the library, and the data cover enough of the state space
+  to tell the library terms apart.
+
 ## Pitfalls
+
+- **A UDE alone need not extrapolate.** The network is still a network outside the data, as the UDE's blow-up in the
+  figure shows. The symbolic step, or a physically constrained form of the network, is what carries the model beyond the
+  data.
+- **Non-identifiability.** If the known part and the network can trade terms, for example a known rate with an uncertain
+  constant, the network can absorb errors in the known part and its output stops meaning "the missing physics".
+- **Collocation and noise.** Smoothed derivatives are biased at the ends of the window and noisy elsewhere, and the
+  recovered terms degrade quickly with noise, as the figure shows between 1% and 5%. Training through the solver is more
+  robust and more expensive.
+- **Stiffness and cost.** Training through the solver of a stiff UDE needs an implicit solver and its adjoint, and each
+  step solves the equation, which costs far more than a step of a feed-forward network.
+- **Related approaches.** Surveys of physics-guided machine learning place UDEs among hybrid models, alongside
+  physics-informed losses and architectures with built-in conservation <Cite id="willard2022integrating" />.

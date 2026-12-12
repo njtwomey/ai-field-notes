@@ -1,5 +1,17 @@
-import { useMemo } from 'react'
-import { Curve, Figure, float, formatNumber, Handle, Plot, Readout, Shapes, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, polygons } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import {
+  alongAxis,
+  DraggablePoints,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { ReadoutGroups } from '../_shared/figure'
 import {
   B_CRIT,
   deflection,
@@ -33,7 +45,7 @@ const circle = (r: number) => {
 const HORIZON_C = circle(HORIZON)
 const PHOTON_C = circle(PHOTON_SPHERE)
 const ISCO_C = circle(ISCO)
-const HORIZON_SHAPE = [{ contours: [HORIZON_C.x.map((x, i) => [x, HORIZON_C.y[i]] as const)], tone: 'ink' as const }]
+const HORIZON_POINTS = HORIZON_C.x.map((x, i) => [x, HORIZON_C.y[i]] as const)
 
 const deg = (a: number) => (Number.isFinite(a) ? `${((a * 180) / Math.PI).toFixed(1)}°` : '–')
 const fmt = (v: number) => (Number.isFinite(v) ? formatNumber(v) : '–')
@@ -43,55 +55,68 @@ const fmt = (v: number) => (Number.isFinite(v) ? formatNumber(v) : '–')
  * in φ: the dragged ray in colour over a fixed fan.
  */
 export function PhotonPaths() {
-  const state = useFigureState({
-    b: float(5.3, {
-      min: B_MIN,
-      max: B_MAX,
-      label: 'impact parameter b (units of M)',
-      suggestions: [3, 5.2, 5.21, 5.3, 6, 9],
-    }),
-  })
-  const b = state.b
+  const tk = useTokens()
+  const { values, set } = useParams({ b: 5.3 })
+  const b = values.b
 
-  const fan = useMemo(
-    () =>
-      FAN.map((fb) => {
-        const ray = rayFromInfinity(fb, STEP, PHI_MAX)
-        return { b: fb, up: rayPoints(ray, R_DRAW, 1), down: rayPoints(ray, R_DRAW, -1) }
-      }),
-    [],
-  )
+  const fan = useMemo(() => {
+    const x: number[] = []
+    const y: number[] = []
+    for (const fb of FAN) {
+      const ray = rayFromInfinity(fb, STEP, PHI_MAX)
+      for (const side of [1, -1]) {
+        const p = rayPoints(ray, R_DRAW, side)
+        x.push(...p.x, NaN)
+        y.push(...p.y, NaN)
+      }
+    }
+    return { x, y }
+  }, [])
   const ray = useMemo(() => rayFromInfinity(b, STEP, PHI_MAX), [b])
   const path = useMemo(() => rayPoints(ray, R_DRAW, 1), [ray])
   const exact = useMemo(() => deflection(b), [b])
 
-  const xa = useAxis({ label: 'x (units of M)', range: [-VIEW_X, VIEW_X] })
-  const ya = useAxis({ label: 'y', range: [-VIEW_Y, VIEW_Y], equal: xa })
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'fan of rays', x: fan.x, y: fan.y, colour: tk.muted, width: 1, opacity: 0.45 },
+            { name: 'r = 6 (ISCO)', x: ISCO_C.x, y: ISCO_C.y, colour: tk.muted },
+            { name: 'photon sphere r = 3', x: PHOTON_C.x, y: PHOTON_C.y, colour: tk.fg, dash: 'dashed' },
+          ]),
+          polygons([{ name: 'horizon r = 2', points: HORIZON_POINTS, colour: tk.fg, opacity: 1, edges: false }]),
+          lines([
+            { name: 'incoming asymptote y = b', x: [-VIEW_X, 0], y: [b, b], colour: tk.muted, dash: 'dashed' },
+            { name: 'the dragged ray', x: path.x, y: path.y, colour: tk.tab0 },
+          ]),
+        ],
+        {
+          figure: fig,
+          aspect: 'equal',
+          x: { label: 'x (units of M)', limits: [-VIEW_X, VIEW_X] },
+          y: { label: 'y', limits: [-VIEW_Y, VIEW_Y] },
+        },
+      ),
+    [fan, b, path, tk],
+  )
 
   return (
-    <Figure
+    <FigureFrame
       title="Photon paths past a black hole"
-      state={state}
-      defaultSize="L"
-      aspect={1.4}
-      readouts={{
-        'the ray': (
-          <>
-            <Readout label="b − b_c (b_c = 3√3 ≈ 5.196)" value={fmt(b - B_CRIT)} />
-            <Readout label="fate" value={exact.fate} />
-            <Readout label="closest approach r₀" value={fmt(exact.closest)} />
-            <Readout label="azimuth swept, in turns" value={fmt(exact.turns)} />
-            <Readout label="first-integral error along the RK4 ray" value={fmt(ray.residual)} />
-          </>
-        ),
-        deflection: (
-          <>
-            <Readout label="deflection α" value={`${deg(exact.alpha)} (${fmt(exact.alpha)} rad)`} />
-            <Readout label="weak field 4/b" value={`${deg(weakDeflection(b))} (${fmt(weakDeflection(b))} rad)`} />
-            <Readout label="strong field ln(3.4823 / (b − b_c))" value={fmt(strongDeflection(b))} />
-          </>
-        ),
-      }}
+      width="fill"
+      height="auto"
+      controls={
+        <NumberField
+          label="impact parameter b (units of M)"
+          value={b}
+          onChange={(v) => set({ b: v })}
+          min={B_MIN}
+          max={B_MAX}
+          ladder={[3, 5.2, 5.21, 5.3, 6, 9]}
+          slider={false}
+        />
+      }
       caption={
         <>
           Units G = c = M = 1, so the horizon (black disc) is at r = 2, the photon sphere (dashed) at r = 3 and the
@@ -104,26 +129,46 @@ export function PhotonPaths() {
         </>
       }
     >
-      <Plot x={xa} y={ya}>
-        {fan.map((f) => (
-          <Curve key={`u${f.b}`} name="fan of rays" x={f.up.x} y={f.up.y} muted thin silent />
-        ))}
-        {fan.map((f) => (
-          <Curve key={`d${f.b}`} name="fan of rays" x={f.down.x} y={f.down.y} muted thin silent />
-        ))}
-        <Curve name="r = 6 (ISCO)" x={ISCO_C.x} y={ISCO_C.y} muted silent />
-        <Curve name="photon sphere r = 3" x={PHOTON_C.x} y={PHOTON_C.y} emphasis dashed silent />
-        <Shapes name="horizon r = 2" shapes={HORIZON_SHAPE} />
-        <Curve name="incoming asymptote y = b" x={[-VIEW_X, 0]} y={[b, b]} muted dashed silent />
-        <Curve name="the dragged ray" x={path.x} y={path.y} slot={0} silent />
-        <Handle
-          kind="point"
-          at={[HANDLE_X, b]}
-          label="b"
-          slot={0}
-          onDrag={([, y]) => state.set('b', Math.min(B_MAX, Math.max(B_MIN, Math.abs(y))))}
+      <div className="flex flex-col gap-3">
+        <ResponsiveChart
+          aspect={1.4}
+          build={build}
+          overlay={
+            <DraggablePoints
+              points={[[HANDLE_X, b]]}
+              constrain={alongAxis('x', HANDLE_X)}
+              onChange={(pts) => {
+                const p = pts[0]
+                if (p) set({ b: Math.min(B_MAX, Math.max(B_MIN, Math.abs(p[1]))) })
+              }}
+              colour={tk.tab0}
+              labels={['b']}
+            />
+          }
         />
-      </Plot>
-    </Figure>
+        <ReadoutGroups
+          groups={[
+            {
+              title: 'the ray',
+              items: [
+                { label: 'b − b_c (b_c = 3√3 ≈ 5.196)', value: fmt(b - B_CRIT) },
+                { label: 'fate', value: exact.fate },
+                { label: 'closest approach r₀', value: fmt(exact.closest) },
+                { label: 'azimuth swept, in turns', value: fmt(exact.turns) },
+                { label: 'first-integral error along the RK4 ray', value: fmt(ray.residual) },
+              ],
+            },
+            {
+              title: 'deflection',
+              items: [
+                { label: 'deflection α', value: `${deg(exact.alpha)} (${fmt(exact.alpha)} rad)` },
+                { label: 'weak field 4/b', value: `${deg(weakDeflection(b))} (${fmt(weakDeflection(b))} rad)` },
+                { label: 'strong field ln(3.4823 / (b − b_c))', value: fmt(strongDeflection(b)) },
+              ],
+            },
+          ]}
+        />
+      </div>
+    </FigureFrame>
   )
 }

@@ -1,37 +1,35 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Button } from '@/components/ui/button'
+import { cartesian, histogram, lines, points, polygons } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  Bars,
-  Button,
-  choice,
-  Curve,
-  Figure,
-  float,
-  formatNumber,
-  Handle,
-  int,
-  Plot,
-  type PlotPointer,
-  Plots,
-  Points,
-  Readout,
-  Segments,
-  setting,
-  Shapes,
-  slider,
-  useAxis,
-  useFigureState,
-  type FilledShape,
-  type Vec2,
-} from 'aifn-render'
+  Backdrop,
+  Choice,
+  DraggablePoints,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  Select,
+  Toggle,
+  useOverlay,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber, type Tokens } from 'omai-render/theme'
+import { trapezoid } from 'omai-engine/numerics/quadrature'
+import { brentq } from 'omai-engine/numerics/roots'
+import { Generator, keyFromPath } from 'omai-engine/random'
+import { expit, ndtr, normalPdf } from 'omai-engine/numerics/special'
+import { item, linspace, toFlat } from 'omai-engine/tensor'
 
+type Vec2 = [number, number]
 type Seg = { from: Vec2; to: Vec2 }
+/** A filled polygon's tone: ink, muted, or a palette slot. */
+type Tone = 'ink' | 'muted' | number
+type Shape = { points: Vec2[]; tone: Tone; opacity: number }
 /** A closed polygon as a filled shape: ink unless a palette slot is given. */
-const fill = (points: Vec2[], tone: FilledShape['tone'], opacity: number): FilledShape => ({
-  contours: [points],
-  tone,
-  opacity,
-})
-const rect = (x: Vec2, y: Vec2): FilledShape =>
+const fill = (pts: Vec2[], tone: Tone, opacity: number): Shape => ({ points: pts, tone, opacity })
+const rect = (x: Vec2, y: Vec2): Shape =>
   fill(
     [
       [x[0], y[0]],
@@ -46,9 +44,15 @@ const rect = (x: Vec2, y: Vec2): FilledShape =>
 const swap = (pts: Vec2[]): Vec2[] => pts.map(([u, v]) => [v, u])
 const xsOf = (pts: Vec2[]) => pts.map((p) => p[0])
 const ysOf = (pts: Vec2[]) => pts.map((p) => p[1])
-import { linspace, toFlat } from 'aifn-compute/foundation/tensor'
-import { normal, stream } from 'aifn-compute/foundation/random'
-import { normalCdf, normalPdf, sigmoid } from 'aifn-compute/numerics/special'
+/** Segments as one curve broken by NaN, so many segments draw as a single line series. */
+const broken = (segs: readonly Seg[]) => ({
+  x: segs.flatMap((s) => [s.from[0], s.to[0], NaN]),
+  y: segs.flatMap((s) => [s.from[1], s.to[1], NaN]),
+})
+const toneColour = (t: Tokens, tone: Tone): string =>
+  tone === 'ink' ? t.fg : tone === 'muted' ? t.muted : ([t.tab0, t.tab1, t.tab2, t.tab3][tone] ?? t.fg)
+const shapesLayer = (t: Tokens, shapes: readonly Shape[]) =>
+  polygons(shapes.map((s) => ({ points: s.points, colour: toneColour(t, s.tone), opacity: s.opacity, edges: false })))
 
 type MapId = 'custom' | 'affine' | 'exp' | 'logistic' | 'ramp'
 
@@ -89,8 +93,8 @@ function transform(id: MapId, a: number, c: number, knots: Vec2[]): Transform {
       return { g: Math.exp, dg: Math.exp, yRange: [0, 8] }
     case 'logistic':
       return {
-        g: (x) => sigmoid(2 * x),
-        dg: (x) => 2 * sigmoid(2 * x) * (1 - sigmoid(2 * x)),
+        g: (x) => item(expit(2 * x)),
+        dg: (x) => 2 * item(expit(2 * x)) * (1 - item(expit(2 * x))),
         yRange: [0, 1],
       }
     case 'ramp':
@@ -158,33 +162,11 @@ function monotoneCubic(knots: Vec2[]): Pick<Transform, 'g' | 'dg'> {
   return { g, dg }
 }
 
-/** g⁻¹(y) by bisection, since every map here is increasing. Clamps to the bracket when y is outside the image. */
+/** g⁻¹(y) by Brent's method, since every map here is increasing. Clamps to the bracket when y is outside the image. */
 function inverse(g: (x: number) => number, y: number, lo = -40, hi = 40): number {
-  for (let i = 0; i < 64; i++) {
-    const mid = (lo + hi) / 2
-    if (g(mid) < y) lo = mid
-    else hi = mid
-  }
-  return (lo + hi) / 2
-}
-
-function histogram(values: number[], [lo, hi]: Vec2) {
-  const width = (hi - lo) / BINS
-  const counts = new Array<number>(BINS).fill(0)
-  for (const v of values) {
-    const bin = Math.floor((v - lo) / width)
-    if (bin >= 0 && bin < BINS) counts[bin]++
-  }
-  return {
-    edges: toFlat(linspace(lo, hi, BINS + 1)),
-    heights: counts.map((k) => k / (values.length * width)),
-  }
-}
-
-function trapezoid(xs: number[], ys: number[]) {
-  let total = 0
-  for (let i = 1; i < xs.length; i++) total += ((xs[i] - xs[i - 1]) * (ys[i] + ys[i - 1])) / 2
-  return total
+  if (g(lo) >= y) return lo
+  if (g(hi) <= y) return hi
+  return brentq((x) => g(x) - y, lo, hi, { xtol: 1e-14, rtol: 1e-15 }).root
 }
 
 /** Round up to 1, 1.5, 2, 2.5, 3, 4, 5, 6 or 8 times a power of ten. */
@@ -212,30 +194,38 @@ const DEFAULT_PROBE: Probe = { from: 'x', at: 0.2 }
 const SAMPLE_SIZES = ['200', '1000', '5000', '20000'] as const
 type SampleSize = (typeof SAMPLE_SIZES)[number]
 
+/** What a panel reports of the pointer: a move, a press, or leaving the panel, at a point in its data coordinates. */
+type PointerKind = 'move' | 'press' | 'leave'
+
+/** Hears the pointer over a panel (an interaction tool on the omai overlay) and reports it in data coordinates. */
+function PanelPointer({ onPointer }: { onPointer: (kind: PointerKind, point: Vec2) => void }) {
+  const { dataOf } = useOverlay()
+  return (
+    <Backdrop
+      onPointerMove={(e) => onPointer('move', [...dataOf(e)])}
+      onPointerDown={(e) => onPointer('press', [...dataOf(e)])}
+      onPointerLeave={(e) => onPointer('leave', [...dataOf(e)])}
+    />
+  )
+}
+
 /**
  * Three aligned panels: y = g(x) in the middle, the Gaussian source density of x below it, and the density of
  * Y = g(X) rotated on its right. A band of x values, its image under g and the equal mass in both are highlighted
  * from the pointer; the Jacobian switch shows what the density of Y becomes without the stretch factor.
  */
 export function DensityTransform() {
-  const state = useFigureState({
-    id: choice<MapId>(
-      (Object.keys(LABELS) as MapId[]).map((k) => ({ value: k, label: LABELS[k] })),
-      'custom',
-      { label: 'map g' },
-    ),
-    mu: float(0, { min: -1.5, max: 1.5, step: 0.05, label: 'source mean μ' }),
-    sigma: float(1, { min: 0.25, max: 1.25, step: 0.05, label: 'source standard deviation σ' }),
-    size: choice<SampleSize>(
-      SAMPLE_SIZES.map((v) => ({ value: v, label: Number(v).toLocaleString('en') })),
-      '5000',
-      { label: 'samples' },
-    ),
-    seed: int(1, { min: 1, max: 20, step: 1, label: 'seed', format: (v) => String(v) }),
-    jacobian: setting(true, 'Jacobian factor |dg⁻¹/dy|'),
-    paths: setting(false, 'show sample paths'),
-    slope: slider(0.25, 2, 1.5, { step: 0.05, label: 'slope a', when: (v) => v.id === 'affine' }),
-    ramp: slider(0, 3, 2, { step: 0.1, label: 'step height c', when: (v) => v.id === 'ramp' }),
+  const tk = useTokens()
+  const { values: state, set } = useParams({
+    id: 'custom' as MapId,
+    mu: 0,
+    sigma: 1,
+    size: '5000' as SampleSize,
+    seed: 1,
+    jacobian: true as boolean,
+    paths: false as boolean,
+    slope: 1.5,
+    ramp: 2,
   })
   const [knots, setKnots] = useState<Vec2[]>(KNOTS)
   const [hover, setHover] = useState<Probe | null>(null)
@@ -250,17 +240,20 @@ export function DensityTransform() {
   const [y0, y1] = yRange
   const m = state.mu
   const s = state.sigma
-  const pX = useCallback((x: number) => normalPdf((x - m) / s) / s, [m, s])
+  const pX = useCallback((x: number) => item(normalPdf((x - m) / s)) / s, [m, s])
 
   // Standard normal draws depend only on the seed and size; the source samples are m + s z, so they move smoothly.
   const z = useMemo(() => {
-    const r = stream(state.seed)
-    return Array.from({ length: Number(state.size) }, () => normal(r))
+    const r = new Generator(keyFromPath(0, state.seed))
+    return Array.from({ length: Number(state.size) }, () => item(r.normal([])))
   }, [state.seed, state.size])
   const xs = useMemo(() => z.map((v) => m + s * v), [z, m, s])
   const ys = useMemo(() => xs.map(g), [xs, g])
-  const sourceHist = useMemo(() => histogram(xs, X_RANGE), [xs])
-  const targetHist = useMemo(() => histogram(ys, yRange), [ys, yRange])
+  // Each sample weighs 1/(n · bin width), so the bars are a density over all n draws (mass outside the range is missing).
+  const weightOf = useCallback(
+    ([lo, hi]: Vec2) => new Array<number>(xs.length).fill(BINS / (xs.length * (hi - lo))),
+    [xs.length],
+  )
 
   // Density curves on a fixed grid. The target curve is parametrised by x: an even grid in x resolves regions that g
   // squashes, and the preimage of an even grid in y resolves regions that g stretches.
@@ -280,9 +273,11 @@ export function DensityTransform() {
     const naive: Vec2[] = params.map((x) => [g(x), pX(x)])
     // ∫ p_X(g⁻¹(y)) dy = ∫ p_X(x) g′(x) dx = E[g′(X)] after substituting y = g(x).
     const wide = toFlat(linspace(m - 8 * s, m + 8 * s, 801))
-    const naiveMass = trapezoid(
-      wide,
-      wide.map((x) => pX(x) * dg(x)),
+    const naiveMass = item(
+      trapezoid(
+        wide.map((x) => pX(x) * dg(x)),
+        { x: wide },
+      ),
     )
     const peak = (pts: Vec2[]) => pts.reduce((a, p) => Math.max(a, p[1]), 0)
     return {
@@ -302,14 +297,6 @@ export function DensityTransform() {
     const pts = toFlat(linspace(x0, x1, 241)).map((x): Vec2 => [x, g(x)])
     return { x: xsOf(pts), y: ysOf(pts) }
   }, [g, x0, x1])
-  const targetBars = useMemo(() => {
-    const centres = targetHist.edges.slice(1).map((e, i) => (e + targetHist.edges[i]) / 2)
-    return { centres, ...targetHist }
-  }, [targetHist])
-  const sourceCentres = useMemo(
-    () => sourceHist.edges.slice(1).map((e, i) => (e + sourceHist.edges[i]) / 2),
-    [sourceHist],
-  )
   const rightCurves = useMemo(() => {
     const target = swap(curves.target)
     const naive = swap(curves.naive)
@@ -352,17 +339,15 @@ export function DensityTransform() {
   const { a, b } = band
   const ya = g(a)
   const yb = g(b)
-  const massX = normalCdf((b - m) / s) - normalCdf((a - m) / s)
+  const massX = item(ndtr((b - m) / s)) - item(ndtr((a - m) / s))
   // The curve's mass over the image band, integrated in y, so the Jacobian's effect shows as a number.
   const massY = useMemo(() => {
     const grid = toFlat(linspace(ya, yb, 41))
-    return trapezoid(
-      grid,
-      grid.map((y) => {
-        const x = inverse(g, y)
-        return state.jacobian ? pX(x) / dg(x) : pX(x)
-      }),
-    )
+    const values = grid.map((y) => {
+      const x = inverse(g, y)
+      return state.jacobian ? pX(x) / dg(x) : pX(x)
+    })
+    return item(trapezoid(values, { x: grid }))
   }, [ya, yb, g, dg, pX, state.jacobian])
 
   const overlay = useMemo(() => {
@@ -409,10 +394,10 @@ export function DensityTransform() {
     [g, x0, x1, y0, y1],
   )
   const pointer = useCallback(
-    (panel: 'main' | 'bottom' | 'right') => (e: PlotPointer) => {
-      if (e.type === 'leave') return setHover(null)
-      const next = locate(panel, e.point)
-      if (e.type === 'move') return setHover(next)
+    (panel: 'main' | 'bottom' | 'right') => (kind: PointerKind, point: Vec2) => {
+      if (kind === 'leave') return setHover(null)
+      const next = locate(panel, point)
+      if (kind === 'move') return setHover(next)
       setPinned((p) => (p ? null : next))
       setHover(next)
     },
@@ -429,32 +414,111 @@ export function DensityTransform() {
   }, [pinned])
 
   const dragKnot = useCallback(
-    (i: number) =>
-      ([x, y]: Vec2) =>
-        setKnots((prev) => {
-          const last = prev.length - 1
-          const nx =
-            i === 0 || i === last
-              ? prev[i][0]
-              : Math.min(Math.max(x, prev[i - 1][0] + KNOT_GAP_X), prev[i + 1][0] - KNOT_GAP_X)
-          const lo = i === 0 ? y0 : prev[i - 1][1] + KNOT_GAP_Y
-          const hi = i === last ? y1 : prev[i + 1][1] - KNOT_GAP_Y
-          const next = [...prev]
-          next[i] = [nx, Math.min(Math.max(y, lo), hi)]
-          return next
-        }),
+    (i: number, [x, y]: Vec2) =>
+      setKnots((prev) => {
+        const last = prev.length - 1
+        const nx =
+          i === 0 || i === last
+            ? prev[i][0]
+            : Math.min(Math.max(x, prev[i - 1][0] + KNOT_GAP_X), prev[i + 1][0] - KNOT_GAP_X)
+        const lo = i === 0 ? y0 : prev[i - 1][1] + KNOT_GAP_Y
+        const hi = i === last ? y1 : prev[i + 1][1] - KNOT_GAP_Y
+        const next = [...prev]
+        next[i] = [nx, Math.min(Math.max(y, lo), hi)]
+        return next
+      }),
     [y0, y1],
   )
 
-  const xAxis = useAxis({ label: 'x', range: X_RANGE })
-  const yAxis = useAxis({ label: 'y = g(x)', range: yRange })
-  const bottomAxis = useAxis({ label: 'p_X(x)', range: [0, bottomMax] })
-  const rightAxis = useAxis({ label: 'density of y', range: [0, rightMax] })
+  const buildMain = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([{ name: 'g', ...curve, colour: tk.fg }]),
+          ...(paths
+            ? [
+                lines([{ ...broken(paths.main), colour: tk.muted, width: 1 }]),
+                points([{ name: 'sample', ...paths.mainDots, colour: tk.fg, size: 5 }]),
+              ]
+            : []),
+          shapesLayer(tk, overlay.main),
+          lines([
+            { ...broken(overlay.mainGuides), colour: tk.muted, width: 1, dash: 'dashed' },
+            { name: 'band', ...overlay.arc, colour: tk.fg, width: 4 },
+          ]),
+        ],
+        { figure: fig, x: { label: 'x', limits: X_RANGE }, y: { label: 'y = g(x)', limits: yRange } },
+      ),
+    [curve, paths, overlay, yRange, tk],
+  )
+
+  const buildRight = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          histogram(ys, {
+            bins: BINS,
+            range: yRange,
+            weights: weightOf(yRange),
+            horizontal: true,
+            name: 'samples of Y',
+            colour: tk.tab1,
+            opacity: 0.5,
+          }),
+          ...(state.jacobian
+            ? [lines([{ name: 'p_Y(y)', x: xsOf(rightCurves.target), y: ysOf(rightCurves.target), colour: tk.tab1 }])]
+            : [
+                shapesLayer(tk, [fill(rightCurves.gap, 2, 0.22)]),
+                lines([
+                  {
+                    name: 'p_X(g⁻¹(y)), no Jacobian',
+                    x: xsOf(rightCurves.naive),
+                    y: ysOf(rightCurves.naive),
+                    colour: tk.tab2,
+                  },
+                ]),
+              ]),
+          ...(paths ? [points([{ name: 'sample', ...paths.rightDots, colour: tk.tab1 }])] : []),
+          shapesLayer(tk, overlay.right),
+          lines([{ ...broken(overlay.rightGuides), colour: tk.muted, width: 1, dash: 'dashed' }]),
+        ],
+        { figure: fig, x: { label: 'density of y', limits: [0, rightMax] }, y: { limits: yRange } },
+      ),
+    [ys, yRange, weightOf, state.jacobian, rightCurves, paths, overlay, rightMax, tk],
+  )
+
+  const buildBottom = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          histogram(xs, {
+            bins: BINS,
+            range: X_RANGE,
+            weights: weightOf(X_RANGE),
+            name: 'samples of X',
+            colour: tk.tab0,
+            opacity: 0.5,
+          }),
+          lines([{ name: 'p_X(x)', x: xsOf(curves.source), y: ysOf(curves.source), colour: tk.tab0 }]),
+          ...(paths
+            ? [
+                lines([{ ...broken(paths.bottom), colour: tk.muted, width: 1 }]),
+                points([{ name: 'sample', ...paths.bottomDots, colour: tk.tab0 }]),
+              ]
+            : []),
+          shapesLayer(tk, overlay.bottom),
+          lines([{ ...broken(overlay.bottomGuides), colour: tk.muted, width: 1, dash: 'dashed' }]),
+        ],
+        { figure: fig, x: { label: 'x', limits: X_RANGE }, y: { label: 'p_X(x)', limits: [0, bottomMax] } },
+      ),
+    [xs, weightOf, curves, paths, overlay, bottomMax, tk],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Stretching space thins out density"
-      state={state}
       caption={
         <>
           X is Gaussian with mean μ and standard deviation σ (histogram and curve below); Y = g(X) is on the right,
@@ -465,76 +529,120 @@ export function DensityTransform() {
         </>
       }
       controls={
-        state.id === 'custom' ? (
-          <Button variant="outline" size="sm" onClick={() => setKnots(KNOTS)}>
-            Reset knots
-          </Button>
-        ) : undefined
-      }
-      readouts={
         <>
-          <Readout label="variance σ²" value={formatNumber(s * s)} />
-          <Readout label="stretch Δy/Δx" value={formatNumber((yb - ya) / (b - a))} />
-          <Readout label="P(X in x-band)" value={formatNumber(massX)} />
-          <Readout
-            label={state.jacobian ? '∫ p_Y over y-band' : '∫ p_X(g⁻¹(y)) over y-band'}
-            value={formatNumber(massY)}
+          <Select
+            label="map g"
+            value={state.id}
+            onChange={(id) => set({ id })}
+            options={(Object.keys(LABELS) as MapId[]).map((k) => ({ value: k, label: LABELS[k] }))}
           />
-          <Readout
-            label={state.jacobian ? '∫ p_Y dy' : '∫ p_X(g⁻¹(y)) dy'}
-            value={state.jacobian ? '1.00' : `${curves.naiveMass.toFixed(2)}, not 1`}
+          <NumberField
+            label="source mean μ"
+            value={m}
+            onChange={(mu) => set({ mu })}
+            min={-1.5}
+            max={1.5}
+            step={0.05}
           />
-          {pinned && <Readout label="band" value="pinned" />}
+          <NumberField
+            label="source standard deviation σ"
+            value={s}
+            onChange={(sigma) => set({ sigma })}
+            min={0.25}
+            max={1.25}
+            step={0.05}
+          />
+          <Choice
+            label="samples"
+            value={state.size}
+            onChange={(size) => set({ size })}
+            options={SAMPLE_SIZES.map((v) => ({ value: v, label: Number(v).toLocaleString('en') }))}
+            width="auto"
+          />
+          <NumberField label="seed" value={state.seed} onChange={(seed) => set({ seed })} min={1} max={20} integer />
+          <Toggle label="Jacobian factor |dg⁻¹/dy|" value={state.jacobian} onChange={(jacobian) => set({ jacobian })} />
+          <Toggle label="show sample paths" value={state.paths} onChange={(v) => set({ paths: v })} />
+          {state.id === 'affine' && (
+            <NumberField
+              label="slope a"
+              value={state.slope}
+              onChange={(slope) => set({ slope })}
+              min={0.25}
+              max={2}
+              step={0.05}
+            />
+          )}
+          {state.id === 'ramp' && (
+            <NumberField
+              label="step height c"
+              value={state.ramp}
+              onChange={(ramp) => set({ ramp })}
+              min={0}
+              max={3}
+              step={0.1}
+            />
+          )}
+          {state.id === 'custom' && (
+            <Button variant="outline" size="sm" onClick={() => setKnots(KNOTS)}>
+              Reset knots
+            </Button>
+          )}
         </>
       }
+      readouts={[
+        { label: 'variance σ²', value: formatNumber(s * s) },
+        { label: 'stretch Δy/Δx', value: formatNumber((yb - ya) / (b - a)) },
+        { label: 'P(X in x-band)', value: formatNumber(massX) },
+        { label: state.jacobian ? '∫ p_Y over y-band' : '∫ p_X(g⁻¹(y)) over y-band', value: formatNumber(massY) },
+        {
+          label: state.jacobian ? '∫ p_Y dy' : '∫ p_X(g⁻¹(y)) dy',
+          value: state.jacobian ? '1.00' : `${curves.naiveMass.toFixed(2)}, not 1`,
+        },
+        ...(pinned ? [{ label: 'band', value: 'pinned' }] : []),
+      ]}
     >
-      <Plots rows={2} cols={2} heights={[3, 1]} widths={[3, 1]} height={540}>
-        <Plot
-          x={xAxis}
-          y={yAxis}
-          onPointer={onMain}
-          ariaLabel="The map y = g(x), with the source density of x below it and the density of y = g(x) to its right"
-        >
-          <Curve name="g" x={curve.x} y={curve.y} emphasis />
-          {paths && <Segments segments={paths.main} muted />}
-          {paths && <Points name="sample" x={paths.mainDots.x} y={paths.mainDots.y} emphasis size={5} />}
-          <Shapes shapes={overlay.main} live />
-          <Segments segments={overlay.mainGuides} dashed live />
-          <Curve name="band" x={overlay.arc.x} y={overlay.arc.y} emphasis width={4} live />
-          {state.id === 'custom' &&
-            knots.map((k, i) => <Handle key={i} kind="point" at={k} label={`knot ${i + 1}`} onDrag={dragKnot(i)} />)}
-        </Plot>
-        <Plot x={rightAxis} y={yAxis} onPointer={onRight}>
-          <Bars
-            name="samples of Y"
-            x={targetBars.centres}
-            y={targetBars.heights}
-            edges={targetBars.edges}
-            orient="y"
-            slot={1}
-          />
-          {state.jacobian ? (
-            <Curve name="p_Y(y)" x={xsOf(rightCurves.target)} y={ysOf(rightCurves.target)} slot={1} />
-          ) : (
+      {/* Three aligned panels in a 3 : 1 grid (widths 3 : 1, heights 3 : 1): equal heights in the top
+          row and equal widths in the left column keep the shared axes in line. */}
+      <div
+        className="grid grid-cols-[3fr_1fr] gap-x-2 gap-y-1"
+        aria-label="The map y = g(x), with the source density of x below it and the density of y = g(x) to its right"
+      >
+        <ResponsiveChart
+          className="min-w-0"
+          aspect={4 / 3}
+          build={buildMain}
+          overlay={
             <>
-              <Shapes shapes={[fill(rightCurves.gap, 2, 0.22)]} />
-              <Curve name="p_X(g⁻¹(y)), no Jacobian" x={xsOf(rightCurves.naive)} y={ysOf(rightCurves.naive)} slot={2} />
+              <PanelPointer onPointer={onMain} />
+              {state.id === 'custom' &&
+                knots.map((k, i) => (
+                  <DraggablePoints
+                    key={i}
+                    points={[k]}
+                    labels={[`knot ${i + 1}`]}
+                    colour={tk.fg}
+                    onChange={([p]) => {
+                      if (p) dragKnot(i, [p[0], p[1]])
+                    }}
+                  />
+                ))}
             </>
-          )}
-          {paths && <Points name="sample" x={paths.rightDots.x} y={paths.rightDots.y} slot={1} />}
-          <Shapes shapes={overlay.right} live />
-          <Segments segments={overlay.rightGuides} dashed live />
-        </Plot>
-        <Plot x={xAxis} y={bottomAxis} onPointer={onBottom}>
-          <Bars name="samples of X" x={sourceCentres} y={sourceHist.heights} edges={sourceHist.edges} slot={0} />
-          <Curve name="p_X(x)" x={xsOf(curves.source)} y={ysOf(curves.source)} slot={0} />
-          {paths && <Segments segments={paths.bottom} muted />}
-          {paths && <Points name="sample" x={paths.bottomDots.x} y={paths.bottomDots.y} slot={0} />}
-          <Shapes shapes={overlay.bottom} live />
-          <Segments segments={overlay.bottomGuides} dashed live />
-        </Plot>
+          }
+        />
+        <ResponsiveChart
+          className="min-w-0"
+          aspect={4 / 9}
+          build={buildRight}
+          overlay={<PanelPointer onPointer={onRight} />}
+        />
+        <ResponsiveChart
+          className="min-w-0"
+          aspect={4}
+          build={buildBottom}
+          overlay={<PanelPointer onPointer={onBottom} />}
+        />
         <div />
-      </Plots>
-    </Figure>
+      </div>
+    </FigureFrame>
   )
 }

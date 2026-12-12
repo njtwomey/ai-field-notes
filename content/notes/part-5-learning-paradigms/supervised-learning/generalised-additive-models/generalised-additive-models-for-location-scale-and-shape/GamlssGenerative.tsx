@@ -1,35 +1,33 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
+import palette from '@design/palette.json'
+import { band, cartesian, heatmap, lines, points } from 'omai-render/charts'
+import { extentOf, niceRange, padRange, type Figure, type Range } from 'omai-render/figure'
 import {
-  Area,
-  choice,
-  Curve,
-  Figure,
-  Handle,
-  Plot,
-  Points,
-  Raster,
-  Readout,
-  setting,
-  useAxis,
-  useFigureState,
-  variants,
-} from 'aifn-render'
-import { fromData, linspace, toFlat, toRows } from 'aifn-compute/foundation/tensor'
-import { bsplineBasis, clampedKnots } from 'aifn-compute/numerics/interpolate'
-import {
-  distributionalFamily,
-  link,
-  type DistributionalFamilyName,
-  type LinkName,
-} from 'aifn-compute/probability/likelihoods'
+  alongAxis,
+  DraggablePoints,
+  FigureFrame,
+  ResponsiveChart,
+  Select,
+  Toggle,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import type { Tokens } from 'omai-render/theme'
+import { families } from 'omai-engine/dists'
+import { bsplineBasis, extendKnots, grevilleAbscissae } from 'omai-engine/nn'
+import { linspace, matmul, toFlat } from 'omai-engine/tensor'
+import { distributionalFamily, onValid, type FamilyName, type ParameterName } from '../_shared/distributional-families'
 
-const GRID = toFlat(linspace(0, 1, 121))
+type LinkName = families.LinkName
+type DistributionalFamilyName = FamilyName
+
+const GRID = Array.from(toFlat(linspace(0, 1, 121)))
 const DEGREE = 3
-const KNOTS = clampedKnots(linspace(0, 1, 4), DEGREE)
+// Breaks 0, 1/3, 2/3, 1 with the boundary knots repeated: a clamped cubic knot vector.
+const KNOTS = extendKnots(toFlat(linspace(0, 1, 4)).slice(1, -1), 0, 1, DEGREE)
 /** Six cubic B-splines on [0, 1]; each coefficient is a control point at its Greville abscissa. */
-const BASIS = toRows(bsplineBasis(fromData(Float64Array.from(GRID)), KNOTS, DEGREE))
-const T = toFlat(KNOTS)
-const CONTROL_X = Array.from({ length: BASIS[0].length }, (_, j) => (T[j + 1] + T[j + 2] + T[j + 3]) / 3)
+const BASIS = bsplineBasis(GRID, KNOTS, DEGREE)
+const CONTROL_X = Array.from(toFlat(grevilleAbscissae(KNOTS, DEGREE)))
 const SYMBOL = { mu: 'μ', sigma: 'σ', nu: 'ν' } as const
 const CENTILES = [0.03, 0.1, 0.25, 0.75, 0.9, 0.97]
 
@@ -42,55 +40,48 @@ const DEFAULTS: Record<DistributionalFamilyName, ((x: number) => number)[]> = {
   poisson: [(x) => 2 + 10 * x * x],
 }
 
-const linkChoice = (names: LinkName[], label: string) => choice(names, names[0], { label })
+const FAMILY_OPTIONS: { value: DistributionalFamilyName; label: string }[] = [
+  { value: 'normal', label: 'Normal' },
+  { value: 'student-t', label: 'Student t' },
+  { value: 'box-cox-cole-green', label: 'BCCG (LMS)' },
+  { value: 'gamma', label: 'Gamma' },
+  { value: 'poisson', label: 'Poisson' },
+]
+/** The links each family's parameters offer in the figure; the first is the default. */
+const LINKS: Record<DistributionalFamilyName, Partial<Record<ParameterName, LinkName[]>>> = {
+  normal: { mu: ['identity', 'log'], sigma: ['log', 'identity'] },
+  'student-t': { mu: ['identity', 'log'], sigma: ['log', 'identity'], nu: ['log', 'identity'] },
+  'box-cox-cole-green': { mu: ['identity', 'log'], sigma: ['log', 'identity'], nu: ['identity'] },
+  gamma: { mu: ['log', 'identity'], sigma: ['log', 'identity'] },
+  poisson: { mu: ['log', 'identity', 'sqrt'] },
+}
+const slotColour = (t: Tokens, k: number): string => [t.tab0, t.tab1, t.tab2][k] ?? t.fg
+const fitted = (vs: number[]): Range => niceRange(padRange(extentOf(vs.filter(Number.isFinite)) ?? [0, 1], 0.04))
+/** Several curves on GRID as one NaN-broken curve, so they share one legend entry. */
+const joined = (ys: number[][]) => ({
+  x: ys.flatMap((_, i) => (i === 0 ? GRID : [NaN, ...GRID])),
+  y: ys.flatMap((y, i) => (i === 0 ? y : [NaN, ...y])),
+})
 
 export function GamlssGenerative() {
-  const state = useFigureState({
-    model: variants(
-      {
-        normal: {
-          label: 'Normal',
-          params: { mu: linkChoice(['identity', 'log'], 'μ link'), sigma: linkChoice(['log', 'identity'], 'σ link') },
-        },
-        'student-t': {
-          label: 'Student t',
-          params: {
-            mu: linkChoice(['identity', 'log'], 'μ link'),
-            sigma: linkChoice(['log', 'identity'], 'σ link'),
-            nu: linkChoice(['log', 'identity'], 'ν link'),
-          },
-        },
-        'box-cox-cole-green': {
-          label: 'BCCG (LMS)',
-          params: {
-            mu: linkChoice(['identity', 'log'], 'μ link'),
-            sigma: linkChoice(['log', 'identity'], 'σ link'),
-            nu: linkChoice(['identity'], 'ν link'),
-          },
-        },
-        gamma: {
-          label: 'Gamma',
-          params: { mu: linkChoice(['log', 'identity'], 'μ link'), sigma: linkChoice(['log', 'identity'], 'σ link') },
-        },
-        poisson: { label: 'Poisson', params: { mu: linkChoice(['log', 'identity', 'sqrt'], 'μ link') } },
-      },
-      { label: 'family', choiceLabel: 'family' },
-    ),
-    centiles: setting(false, 'centile curves'),
-    density: setting(false, 'density'),
+  const { values, set } = useParams({
+    family: 'normal' as DistributionalFamilyName,
+    centiles: false as boolean,
+    density: false as boolean,
   })
+  const [linkPicks, setLinkPicks] = useState<Record<string, LinkName>>({})
+  const tk = useTokens()
 
-  const name = state.model.key as DistributionalFamilyName
+  const name = values.family
   const family = useMemo(() => distributionalFamily(name), [name])
-  const values = state.model.values as Partial<Record<'mu' | 'sigma' | 'nu', LinkName>>
-  const linkNames = family.parameters.map((p) => values[p.name] ?? p.links[0])
+  const linkNames = family.parameters.map((p) => linkPicks[`${name}.${p}`] ?? LINKS[name][p]?.[0] ?? 'identity')
   const key = `${name}|${linkNames.join(',')}`
   const links = useMemo(
     () =>
       key
         .split('|')[1]
         .split(',')
-        .map((l) => link(l as LinkName)),
+        .map((l) => families.linkByName(l as LinkName)),
     [key],
   )
 
@@ -98,7 +89,9 @@ export function GamlssGenerative() {
   const control = useMemo(
     () =>
       edits[key] ??
-      DEFAULTS[name].map((f, k) => CONTROL_X.map((x) => links[k].link(f(Math.min(Math.max(x, 0.01), 0.99))) as number)),
+      DEFAULTS[name].map((f, k) =>
+        Array.from(toFlat(links[k].link(CONTROL_X.map((x) => f(Math.min(Math.max(x, 0.01), 0.99)))))),
+      ),
     [edits, key, name, links],
   )
   const move = (k: number, j: number, y: number) =>
@@ -108,16 +101,15 @@ export function GamlssGenerative() {
     }))
 
   const curves = useMemo(() => {
-    const eta = control.map((c) => BASIS.map((row) => row.reduce((s, b, j) => s + b * c[j], 0)))
-    const theta = eta.map((e, k) => e.map((v) => links[k].inverse(v) as number))
-    const at = (i: number) => theta.map((t) => t[i])
-    const valid = GRID.map((_, i) => family.valid(at(i)))
-    const nan = (i: number, v: number) => (valid[i] ? v : NaN)
-    const mean = GRID.map((_, i) => nan(i, family.mean(at(i))))
-    const sd = GRID.map((_, i) => nan(i, Math.sqrt(family.variance(at(i)))))
-    const median = GRID.map((_, i) => nan(i, family.quantile(0.5, at(i))))
-    const centiles = CENTILES.map((p) => GRID.map((_, i) => nan(i, family.quantile(p, at(i)))))
-    return { eta, theta, valid, mean, sd, median, centiles, at }
+    const eta = control.map((c) => Array.from(toFlat(matmul(BASIS, c))))
+    const theta = eta.map((e, k) => Array.from(toFlat(links[k].inverse(e))))
+    const { valid, safe } = onValid(family, theta)
+    const nan = (v: number[]) => v.map((x, i) => (valid[i] ? x : NaN))
+    const mean = nan(family.mean(safe))
+    const sd = nan(family.variance(safe).map(Math.sqrt))
+    const median = nan(family.quantile(0.5, safe))
+    const centiles = CENTILES.map((p) => nan(family.quantile(p, safe)))
+    return { eta, theta, safe, valid, mean, sd, median, centiles }
   }, [control, links, family])
 
   const yLimits = useMemo(() => {
@@ -128,83 +120,153 @@ export function GamlssGenerative() {
   }, [curves])
 
   const density = useMemo(() => {
-    if (!state.density) return null
-    const xs = GRID.filter((_, i) => i % 2 === 0)
+    if (!values.density) return null
+    const pick = GRID.map((_, i) => i).filter((i) => i % 2 === 0)
+    const xs = pick.map((i) => GRID[i])
     const discrete = family.support === 'non-negative-integers'
     const ys = discrete
       ? Array.from({ length: Math.max(2, Math.ceil(yLimits[1]) + 1) }, (_, i) => i)
       : Array.from({ length: 100 }, (_, i) => yLimits[0] + ((i + 0.5) * (yLimits[1] - yLimits[0])) / 100)
-    const z = ys.map((y) =>
-      xs.map((_, j) => (curves.valid[2 * j] ? Math.exp(family.logPdf(y, curves.at(2 * j))) : NaN)),
-    )
+    const theta = curves.safe.map((t) => pick.map((i) => t[i]))
+    const z = ys.map((y) => family.logPdf(y, theta).map((l, j) => (curves.valid[pick[j]] ? Math.exp(l) : NaN)))
     return { xs, ys, z }
-  }, [state.density, family, curves, yLimits])
+  }, [values.density, family, curves, yLimits])
 
   const invalid = curves.valid.filter((v) => !v).length / GRID.length
-  const x = useAxis({ label: 'x', range: [0, 1] })
-  // Fit, not hold: the axes follow the band and the curves as they are reshaped (frozen during a drag, refitted on release).
-  const y = useAxis({ label: 'y' })
-  const eta = useAxis({ label: 'link scale η_k(x)' })
-  const band = curves.mean.map((m, i) => m + 2 * curves.sd[i])
-  const bandLow = curves.mean.map((m, i) => m - 2 * curves.sd[i])
+  const upper = curves.mean.map((m, i) => m + 2 * curves.sd[i])
+  const lower = curves.mean.map((m, i) => m - 2 * curves.sd[i])
+
+  // Fit, not hold: the axes follow the band and the curves as they are reshaped, frozen during a drag.
+  const yFit = fitted([...upper, ...lower, ...curves.median, ...(values.centiles ? curves.centiles.flat() : [])])
+  const etaFit = fitted([...curves.eta.flat(), ...control.flat()])
+  const [frozen, setFrozen] = useState<{ y: Range; eta: Range } | null>(null)
+  const yRange = frozen?.y ?? yFit
+  const etaRange = frozen?.eta ?? etaFit
+
+  const surface = useMemo(
+    () =>
+      density
+        ? heatmap(density.z, {
+            x: density.xs,
+            y: density.ys,
+            ramp: palette.sequential,
+            colourBar: false,
+            opacity: 0.8,
+            label: 'density',
+            name: 'density',
+          })
+        : null,
+    [density],
+  )
+  const buildResponse = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          ...(surface ? [surface] : []),
+          band([{ name: 'mean ± 2 sd', x: GRID, lower, upper, colour: tk.tab0, opacity: 0.15 }]),
+          lines([
+            { name: 'mean', x: GRID, y: curves.mean, colour: tk.tab0 },
+            { name: 'median', x: GRID, y: curves.median, colour: tk.fg, dash: 'dashed' },
+            ...(values.centiles
+              ? [{ name: 'centiles 3–97', ...joined(curves.centiles), colour: tk.muted, width: 1 }]
+              : []),
+          ]),
+        ],
+        { figure: fig, x: { label: 'x', limits: [0, 1] }, y: { label: 'y', limits: yRange } },
+      ),
+    [surface, lower, upper, curves, values.centiles, yRange, tk],
+  )
+  const buildEta = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines(
+            family.parameters.map((p, k) => ({
+              name: `η for ${SYMBOL[p]} (${linkNames[k]} link)`,
+              x: GRID,
+              y: curves.eta[k],
+              colour: slotColour(tk, k),
+            })),
+          ),
+          points(
+            family.parameters.map((p, k) => ({
+              name: `η for ${SYMBOL[p]} (${linkNames[k]} link)`,
+              x: CONTROL_X,
+              y: control[k],
+              colour: slotColour(tk, k),
+            })),
+          ),
+        ],
+        { figure: fig, x: { label: 'x', limits: [0, 1] }, y: { label: 'link scale η_k(x)', limits: etaRange } },
+      ),
+    [family, linkNames, curves, control, etaRange, tk],
+  )
+
+  const J = CONTROL_X.length
+  const handlePoints = useMemo(
+    () => control.flatMap((c) => c.map((v, j): [number, number] => [CONTROL_X[j], v])),
+    [control],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="GAMLSS as a generative model"
-      state={state}
       caption={
         <>
           Each distribution parameter is a cubic B-spline in x on the link scale, η_k(x) = Σⱼ c_kj Bⱼ(x). The lower
           panel draws every η_k together, one colour per parameter; drag any control point c_kj up or down, and θ_k(x) =
           g_k⁻¹(η_k(x)) follows. The top panel shows the conditional distribution of y: the mean ± 2 standard deviations
-          (band), the median (ink) and, as options, the 3rd to 97th centiles and the density. Dragging σ's points widens
-          or narrows the band without moving the mean. Moving ν (Student t: tail weight; BCCG: skewness) changes the
-          centiles' spacing. With a log link σ stays positive however far η₂ is dragged down; with the identity link the
-          distribution is undefined wherever σ ≤ 0.
+          (band), the median (ink) and, as options, the 3rd to 97th centiles and the density. Dragging σ&apos;s points
+          widens or narrows the band without moving the mean. Moving ν (Student t: tail weight; BCCG: skewness) changes
+          the centiles&apos; spacing. With a log link σ stays positive however far η₂ is dragged down; with the identity
+          link the distribution is undefined wherever σ ≤ 0. The mean is not drawn where it does not exist (Student t
+          with ν ≤ 1; BCCG with −1 ≤ ν &lt; 0, whose upper tail is Pareto of index |ν|), nor the band where the variance
+          does not exist (ν ≤ 2; −2 ≤ ν &lt; 0).
         </>
       }
-      readouts={
+      controls={
         <>
-          <Readout label="family" value={family.abbreviation} />
-          <Readout label="share of x where θ is valid" value={`${Math.round(100 * (1 - invalid))}%`} />
+          <Select label="family" value={name} options={FAMILY_OPTIONS} onChange={(v) => set({ family: v })} />
+          {family.parameters.map((p, k) => (
+            <Select
+              key={`${name}.${p}`}
+              label={`${SYMBOL[p]} link`}
+              value={linkNames[k]}
+              options={(LINKS[name][p] ?? ['identity']).map((l) => ({ value: l, label: l }))}
+              onChange={(v) => setLinkPicks((picks) => ({ ...picks, [`${name}.${p}`]: v }))}
+            />
+          ))}
+          <Toggle label="centile curves" value={values.centiles} onChange={(v) => set({ centiles: v })} />
+          <Toggle label="density" value={values.density} onChange={(v) => set({ density: v })} />
         </>
       }
+      readouts={[
+        { label: 'family', value: family.abbreviation },
+        { label: 'share of x where θ is valid', value: `${Math.round(100 * (1 - invalid))}%` },
+      ]}
     >
-      <Plot x={x} y={y} height={300}>
-        {density && (
-          <Raster name="density" x={density.xs} y={density.ys} z={density.z} colorBar={false} fillOpacity={0.8} />
-        )}
-        <Area name="mean ± 2 sd" x={GRID} y={band} base={bandLow} slot={0} opacity={0.15} />
-        <Curve name="mean" x={GRID} y={curves.mean} slot={0} />
-        <Curve name="median" x={GRID} y={curves.median} emphasis dashed />
-        {state.centiles &&
-          curves.centiles.map((c, j) => <Curve key={j} name="centiles 3–97" x={GRID} y={c} muted width={1} />)}
-      </Plot>
-      <Plot x={x} y={eta} height={240}>
-        {family.parameters.map((p, k) => (
-          <Curve
-            key={p.name}
-            name={`η for ${SYMBOL[p.name]} (${linkNames[k]} link)`}
-            x={GRID}
-            y={curves.eta[k]}
-            slot={k}
-          />
-        ))}
-        {family.parameters.map((p, k) => (
-          <Points
-            key={p.name}
-            name={`η for ${SYMBOL[p.name]} (${linkNames[k]} link)`}
-            x={CONTROL_X}
-            y={control[k]}
-            slot={k}
-          />
-        ))}
-        {control.flatMap((c, k) =>
-          c.map((v, j) => (
-            <Handle key={`${k}-${j}`} kind="point" at={[CONTROL_X[j], v]} onDrag={([, w]) => move(k, j, w)} slot={k} />
-          )),
-        )}
-      </Plot>
-    </Figure>
+      <div className="flex flex-col gap-2">
+        <ResponsiveChart aspect={720 / 300} narrowAspect={1.4} build={buildResponse} />
+        <ResponsiveChart
+          aspect={720 / 240}
+          narrowAspect={1.6}
+          build={buildEta}
+          overlay={
+            <DraggablePoints
+              points={handlePoints}
+              constrainEach={(i) => alongAxis('y', CONTROL_X[i % J])}
+              colour={(i) => slotColour(tk, Math.floor(i / J))}
+              onActive={(i) => setFrozen(i >= 0 ? { y: yRange, eta: etaRange } : null)}
+              onChange={(pts) => {
+                const i = pts.findIndex((p, n) => p !== handlePoints[n])
+                if (i >= 0) move(Math.floor(i / J), i % J, pts[i][1])
+              }}
+            />
+          }
+        />
+      </div>
+    </FigureFrame>
   )
 }

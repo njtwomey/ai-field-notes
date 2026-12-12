@@ -1,5 +1,8 @@
-import { Diagram, factor, Figure, link, MathText, variable } from 'aifn-render'
-import type { DiagramSpec } from 'aifn-render'
+import { FigureFrame } from 'omai-render/react'
+import { MathText } from '@/components/content/MathText'
+import { factor, link, variable } from '@/components/diagram/components'
+import { Diagram } from '@/components/diagram/Diagram'
+import type { DiagramSpec } from '@/components/diagram/types'
 
 const VARIABLES = [variable('1', 1.2, 0, '$x_1$'), variable('2', 0, 2, '$x_2$'), variable('3', 2.4, 2, '$x_3$')]
 
@@ -41,7 +44,10 @@ const PANELS: { caption: string; spec: DiagramSpec }[] = [
 /** The same triangle as an undirected graph and as the factor graphs of two different factorisations. */
 export function TriangleFactorGraphs() {
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
+      exportFormats={[]}
       title="One undirected graph, two factor graphs"
       caption="Circles are variables and squares are factors. The triangle on the left fits both factorisations; the factor graphs tell them apart."
     >
@@ -55,6 +61,6 @@ export function TriangleFactorGraphs() {
           </div>
         ))}
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

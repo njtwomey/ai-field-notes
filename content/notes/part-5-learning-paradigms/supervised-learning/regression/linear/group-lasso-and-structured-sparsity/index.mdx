@@ -1,26 +1,154 @@
 ---
 title: 'Group lasso and structured sparsity'
 kind: concept
-summary: 'The group lasso penalises $\sum_g \sqrt{p_g}\, \norm{\betavec_g}_2$ over blocks of coefficients, so a whole group, such as the dummy columns of one categorical feature, enters or leaves the model together. Sparse-group, fused and overlapping penalties encode other structure.'
-tags: [regression, regularisation, sparsity, linear-models]
-aliases: ['group lasso', 'sparse group lasso', 'fused lasso']
+summary: 'The group lasso penalises $\sum_g \sqrt{p_g}\, \norm{\wvec_g}_2$ over blocks of coefficients, so a whole group, such as the dummy columns of one categorical feature, enters or leaves the model together. Sparse-group, fused and overlapping penalties encode other structure.'
+tags: [regression, regularisation, sparsity, linear-models, worked-example]
+aliases: ['group lasso', 'sparse group lasso', 'fused lasso', 'overlapping group lasso', 'block soft thresholding']
 requires: [lasso]
-related: [elastic-net, regularised-generalised-linear-models, best-subset-and-stepwise-selection]
-references: []
-status: stub
-updated: 2026-10-17
+related: [elastic-net, regularised-generalised-linear-models, best-subset-and-stepwise-selection, one-hot-and-contrast-coding, proximal-gradient-methods, adaptive-lasso-and-sparse-recovery]
+references: [yuan2006, simon2013, tibshirani2005, jacob2009, hastie2015sparsity, bach2012]
+status: draft
+updated: 2026-12-11
 ---
 
+import { GroupLassoPaths } from './GroupLassoPaths'
+
 <Definition>
-To be written.
+The group lasso fits $\yvec \approx \Xmat\wvec$ with the coefficients split into $G$ disjoint groups
+$\wvec = (\wvec_1, \dots, \wvec_G)$, group $g$ holding $p_g$ coefficients. It minimises
+
+$$
+L(\wvec) = \frac{1}{2n}\norm{\yvec - \Xmat\wvec}^2 + \alpha\sum_{g=1}^G \sqrt{p_g}\,\norm{\wvec_g}_2,
+$$
+
+where $\norm{\wvec_g}_2$ is the Euclidean norm of group $g$ and $\alpha \ge 0$ sets the penalty's strength
+<Cite id="yuan2006" />. At the solution each group is either entirely zero or entirely nonzero. With every group of size
+one the penalty is the <NoteLink to="lasso">lasso</NoteLink>'s $\alpha\norm{\wvec}_1$.
 </Definition>
 
 ## Intuition
 
+The lasso selects single coefficients. Many models have coefficients that belong together. A categorical feature with
+$L$ levels enters a linear model as $L - 1$ dummy columns (<NoteLink to="one-hot-and-contrast-coding" />), and the
+question "does this feature matter?" is about all $L - 1$ coefficients at once. A spline basis for one input, the
+polynomial terms of one variable, the expression of the genes on one pathway and the coefficients of one input across
+several tasks are other groups.
+
+The lasso answers a different question. Run on dummy columns, it can keep two levels of a feature and drop the third.
+Dropping a dummy sets that level equal to the reference level, so the fitted model depends on which level was chosen as
+the reference. The group lasso asks the question at the level of groups.
+
+The penalty does this with a norm that is non-smooth only where a whole group is zero. Inside a group,
+$\norm{\wvec_g}_2$ is the ridge-like Euclidean length, which is round and has no corners on the axes. Across groups, the
+penalty is a sum of lengths, which behaves like the lasso's sum of absolute values. The constraint set is therefore a
+ball with corners where whole groups vanish. In three dimensions, with $\set{w_1, w_2}$ one group and $w_3$ another,
+the set $\sqrt2\,\norm{(w_1, w_2)}_2 + \abs{w_3} \le t$ is a double cone: round in the $(w_1, w_2)$ plane and pointed
+along the $w_3$ axis.
+
 ## Details
+
+### Optimality conditions
+
+$L$ is convex. Let $\Xmat_g$ hold the columns of group $g$ and $\rvec = \yvec - \Xmat\hat\wvec$ the residual. The
+subdifferential of $\norm{\wvec_g}_2$ is $\wvec_g/\norm{\wvec_g}_2$ when $\wvec_g \neq \zeros$ and the unit ball
+$\set{\uvec : \norm{\uvec}_2 \le 1}$ when $\wvec_g = \zeros$. Zero lies in the subdifferential of $L$ exactly when, for
+every group,
+
+$$
+\begin{aligned}
+\tfrac{1}{n}\Xmat_g^\top\rvec &= \alpha\sqrt{p_g}\;\hat\wvec_g/\norm{\hat\wvec_g}_2 && \text{if } \hat\wvec_g \neq \zeros, \\
+\tfrac{1}{n}\norm{\Xmat_g^\top\rvec}_2 &\le \alpha\sqrt{p_g} && \text{if } \hat\wvec_g = \zeros.
+\end{aligned}
+$$
+
+A group is in the model only if the length of its correlation with the residual reaches $\alpha\sqrt{p_g}$. At
+$\wvec = \zeros$ the residual is $\yvec$, so every group is zero when
+$\alpha \ge \alpha_{\max} = \max_g \norm{\Xmat_g^\top\yvec}_2/(n\sqrt{p_g})$.
+
+### Block soft thresholding
+
+Suppose the columns of each group are orthonormal after scaling, $\Xmat_g^\top\Xmat_g = n\eye$. Hold the other groups
+fixed and let $\zvec_g = \Xmat_g^\top\rvec_g/n$ be the least-squares coefficients of group $g$ against its partial
+residual $\rvec_g$. The minimiser over $\wvec_g$ is the **block soft-thresholding** operator
+
+$$
+\hat\wvec_g = \paren{1 - \frac{\alpha\sqrt{p_g}}{\norm{\zvec_g}_2}}_+ \zvec_g,
+$$
+
+where $(a)_+ = \max(a, 0)$. It is the <NoteLink to="proximal-gradient-methods">proximal operator</NoteLink> of the
+Euclidean norm. The whole vector $\zvec_g$ shrinks towards zero along its own direction, and it reaches zero when its
+length falls below the threshold. Cycling this update over groups is <NoteLink to="coordinate-descent">block coordinate
+descent</NoteLink>. For non-orthonormal groups the standard solvers are block coordinate descent with an inner loop, or
+proximal gradient descent (<Gloss name="fista" />), which applies the same operator to a gradient step
+<Cite id="hastie2015sparsity" />.
+
+### The group-size weight
+
+A group of $p_g$ pure-noise columns has $\norm{\Xmat_g^\top\yvec}_2$ about $\sqrt{p_g}$ times as large as one noise
+column, because the squared length adds $p_g$ terms of the same size. Without the weight, large groups would enter
+first whatever their signal. The factor $\sqrt{p_g}$ puts groups of different sizes on the same footing
+<Cite id="yuan2006" />.
+
+### Structured relatives
+
+The same construction, a norm with corners where the wanted structure lies, gives a family of penalties
+<Cite id="bach2012" />.
+
+- **Sparse-group lasso** adds $\alpha_1\norm{\wvec}_1$ to the group penalty. It selects groups and then single
+  coefficients within the selected groups <Cite id="simon2013" />.
+- **Fused lasso** penalises $\sum_j \abs{w_{j+1} - w_j}$ alongside $\norm{\wvec}_1$, for coefficients on an ordered
+  axis such as time or position on a genome. Neighbouring coefficients become exactly equal, so the fit is piecewise
+  constant <Cite id="tibshirani2005" />.
+- **Overlapping group lasso** lets a coefficient belong to several groups. Writing $\wvec$ as a sum of latent vectors,
+  one per group, and penalising their lengths selects a union of groups <Cite id="jacob2009" />.
+- **Multi-task lasso** treats the coefficients of one input across $K$ regression targets as a group, so an input is
+  used for all targets or none.
+- **Regularised generalised linear models** apply the group penalty to the logistic or Poisson log-likelihood in place
+  of squared error (<NoteLink to="regularised-generalised-linear-models" />).
 
 ## Worked example
 
+**One block step.** Take two groups of two coefficients each, with least-squares values $\zvec_1 = (3, 4)$ and
+$\zvec_2 = (0.1, 0.1)$, and a threshold $\alpha\sqrt{p_g} = 2.5$ for both.
+
+1. Group 1 has length $\norm{\zvec_1}_2 = 5$. The factor is $1 - 2.5/5 = 0.5$, so $\hat\wvec_1 = (1.5, 2)$. Its
+   direction is unchanged.
+2. Group 2 has length $\sqrt{0.02} = 0.14 < 2.5$, so $\hat\wvec_2 = (0, 0)$. The whole group leaves.
+3. For comparison, the lasso with threshold 2.5 on each coefficient gives $(0.5, 1.5)$ for group 1: each coordinate
+   moves by the same amount, so the direction within the group changes from $(0.6, 0.8)$ to $(0.32, 0.95)$.
+
+**A path on categorical data.** The figure fits 120 rows with three categorical features, one-hot encoded against their
+first level, and three continuous features. Feature A (4 levels, 3 dummies) has level effects $(0, 1.5, -1, 0.5)$ and C
+(5 levels, 4 dummies) has $(0, 0.8, 0.8, 0, -0.6)$. Feature B (3 levels) has no effect. The continuous $x_1$ has slope
+1, and $x_2$, $x_3$ have none. The noise standard deviation is 0.8.
+
+- At $\alpha = 0.108$, the group lasso holds all three dummies of A and none of C. The lasso holds A2 and A3 but not A4,
+  and C2 and C3 but not C4 or C5.
+- At $\alpha = 0.06$, the group lasso holds A and C in full and B not at all. The lasso holds one of B's two dummies
+  and three of C's four.
+- Near the unpenalised end both paths agree with least squares, as they must.
+
+<GroupLassoPaths />
+
 ## Assumptions
 
+- **The groups are known in advance.** The penalty encodes a structure; it does not discover one. A wrong grouping
+  forces unrelated coefficients to enter together.
+- **Columns are on comparable scales.** As with the lasso, the penalty depends on the units of the columns. Continuous
+  features are standardised; dummy columns are usually left as 0 and 1 and their group orthonormalised, as Yuan and Lin
+  assume <Cite id="yuan2006" />.
+- **Within-group sparsity is not wanted.** Inside a selected group every coefficient is nonzero. When single levels or
+  single basis functions should also drop out, the sparse-group lasso is the matching penalty.
+
 ## Pitfalls
+
+- **Group size still matters.** With the $\sqrt{p_g}$ weight a large group of weak columns can enter before a single
+  strong column, or after it, depending on how its signal is spread. Compare the selected groups across a range of
+  $\alpha$, not one value.
+- **Shrinkage bias.** Like the lasso, the group lasso shrinks the coefficients of selected groups towards zero.
+  Refitting least squares on the selected groups, or the adaptive weighting of
+  <NoteLink to="adaptive-lasso-and-sparse-recovery" />, reduces the bias.
+- **The reference level.** Grouping removes the dependence of selection on the reference level only if all dummies of a
+  feature form one group. Splitting them across groups brings it back.
+- **Selection is not inference.** A group the penalty keeps is not shown to matter, and p-values from a refit after
+  selection are too small, as with <NoteLink to="best-subset-and-stepwise-selection">any selection procedure</NoteLink>.

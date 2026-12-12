@@ -1,8 +1,10 @@
 /**
  * A patch memory bank on toy texture images, in the manner of PatchCore (Roth et al. 2022). Features are raw p × p
- * pixel neighbourhoods rather than pretrained network activations; the bank, the nearest-neighbour score, the maximum
- * over patches and the greedy coreset are the same.
+ * pixel neighbourhoods rather than pretrained network activations; the bank, the nearest-neighbour score (omai
+ * `kNearest`), the maximum over patches and the greedy coreset (omai `kCenterGreedy`, in the figure) are the same.
  */
+import { kNearest } from 'omai-engine/numerics/spatial'
+import { toArray } from 'omai-engine/tensor'
 import type { Rand } from './deepOneClass'
 
 export const SIZE = 28
@@ -32,62 +34,22 @@ export function texture(phase: number, rivet: Spot, dent: Spot | null, r: Rand):
   return img
 }
 
-/** Every PATCH × PATCH neighbourhood, in the order of CENTRES (rows outer). */
-export function patches(img: Img): Float64Array[] {
-  const out: Float64Array[] = []
+/** Every PATCH × PATCH neighbourhood as a row of PATCH² pixels, in the order of CENTRES (rows outer). */
+export function patches(img: Img): number[][] {
+  const out: number[][] = []
   for (const row of CENTRES)
     for (const col of CENTRES) {
-      const f = new Float64Array(PATCH * PATCH)
-      let k = 0
+      const f: number[] = []
       for (let dr = -HALF; dr <= HALF; dr++)
-        for (let dc = -HALF; dc <= HALF; dc++) f[k++] = img[(row + dr) * SIZE + col + dc]
+        for (let dc = -HALF; dc <= HALF; dc++) f.push(img[(row + dr) * SIZE + col + dc])
       out.push(f)
     }
   return out
 }
 
-const dist = (a: Float64Array, b: Float64Array) => {
-  let s = 0
-  for (let k = 0; k < a.length; k++) s += (a[k] - b[k]) ** 2
-  return Math.sqrt(s)
-}
-
-/**
- * Greedy k-centre coreset: start from the first patch and repeatedly add the patch farthest from those chosen. It
- * minimises, approximately, the largest distance from any bank patch to the coreset.
- */
-export function greedyCoreset(bank: Float64Array[], k: number): number[] {
-  const chosen = [0]
-  const d = bank.map((p) => dist(p, bank[0]))
-  while (chosen.length < k) {
-    let best = 0
-    for (let i = 1; i < d.length; i++) if (d[i] > d[best]) best = i
-    chosen.push(best)
-    for (let i = 0; i < d.length; i++) d[i] = Math.min(d[i], dist(bank[i], bank[best]))
-  }
-  return chosen
-}
-
-/** k indices drawn without replacement. */
-export function randomSubset(n: number, k: number, r: Rand): number[] {
-  const idx = Array.from({ length: n }, (_, i) => i)
-  for (let i = 0; i < k; i++) {
-    const j = i + Math.floor(r.uniform() * (n - i))
-    ;[idx[i], idx[j]] = [idx[j], idx[i]]
-  }
-  return idx.slice(0, k)
-}
-
-/** Distance from each test patch to its nearest memory patch, as a grid over CENTRES (rows outer). */
-export function anomalyMap(img: Img, memory: Float64Array[]): number[][] {
-  const q = patches(img)
+/** Distance from each test patch to its nearest memory patch (omai `kNearest`), as a grid over CENTRES (rows outer). */
+export function anomalyMap(img: Img, memory: number[][]): number[][] {
+  const near = toArray(kNearest(memory, patches(img), 1).distances) as number[][]
   const n = CENTRES.length
-  return CENTRES.map((_, i) =>
-    CENTRES.map((_, j) => {
-      const p = q[i * n + j]
-      let best = Infinity
-      for (const m of memory) best = Math.min(best, dist(p, m))
-      return best
-    }),
-  )
+  return CENTRES.map((_, i) => CENTRES.map((_, j) => near[i * n + j][0]))
 }

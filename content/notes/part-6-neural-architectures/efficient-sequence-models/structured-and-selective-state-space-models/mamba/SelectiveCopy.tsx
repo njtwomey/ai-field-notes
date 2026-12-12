@@ -1,21 +1,12 @@
-import { useMemo } from 'react'
-import {
-  Bars,
-  choice,
-  Curve,
-  Figure,
-  float,
-  formatNumber,
-  int,
-  Plot,
-  Plots,
-  Readout,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
-import { integers, normal, permutation, stream } from 'aifn-compute/foundation/random'
-import { mul, tensor, toFlat, type Tensor } from 'aifn-compute/foundation/tensor'
-import { discretiseDiagonal, linearRecurrence, selectiveScan } from 'aifn-compute/nn/sequence'
+import { useCallback, useMemo } from 'react'
+import { cartesian, histogram, lines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { discretiseDiagonal, linearRecurrence, selectiveScan } from 'omai-engine/nn'
+import { Generator } from 'omai-engine/random'
+import { item, mul, toFlat } from 'omai-engine/tensor'
+import { barBins, fitRange, useHeldRange } from '../../../_shared/axis-helpers'
 
 const L = 40
 const STEPS = Array.from({ length: L }, (_, t) => t + 1)
@@ -24,12 +15,12 @@ type Rule = 'zoh' | 'euler'
 
 /** A selective-copying input: four marked tokens with values in {−2, −1, 1, 2} at seeded positions, noise elsewhere. */
 function makeTokens(seed: number) {
-  const r = stream(seed)
+  const r = new Generator(seed)
   // Marked positions among tokens 2 to L − 1 (indices 1 to L − 2), values in {−2, −1, 1, 2}.
-  const order = toFlat(permutation(r, L - 2)).map((p) => p + 1)
+  const order = toFlat(r.permutation(L - 2)).map((p) => p + 1)
   const marked = new Set(order.slice(0, 4))
   const VALUES = [-2, -1, 1, 2]
-  const x = STEPS.map((_, i) => (marked.has(i) ? VALUES[integers(r, 4)] : 1.5 * normal(r)))
+  const x = STEPS.map((_, i) => (marked.has(i) ? VALUES[item(r.integers(0, 4, []))] : 1.5 * item(r.normal([]))))
   const isMarked = STEPS.map((_, i) => marked.has(i))
   // The value a copying memory should hold: the most recent marked token (0 before the first).
   let last = 0
@@ -37,10 +28,10 @@ function makeTokens(seed: number) {
   return { x, isMarked, target }
 }
 
-const RULES = [
+const RULES: { value: Rule; label: string }[] = [
   { value: 'zoh', label: 'zero-order hold (gate form)' },
   { value: 'euler', label: 'Euler, B̄ = ΔB (Mamba kernel)' },
-] as const
+]
 
 /**
  * One channel of a selective SSM with N = 1, A = −1, B = C = 1. The step Δ_t is large on marked tokens and small on
@@ -49,37 +40,27 @@ const RULES = [
  * with the zero-order hold for both and `linearRecurrence`.
  */
 export function SelectiveCopy() {
-  const state = useFigureState({
-    keep: float(4, { min: 0.1, max: 10, scale: 'log10', label: 'Δ on marked tokens', suggestions: [0.5, 1, 4, 10] }),
-    skip: float(0.01, {
-      min: 0.0001,
-      max: 1,
-      scale: 'log10',
-      label: 'Δ on other tokens',
-      suggestions: [0.001, 0.01, 0.1],
-    }),
-    fixed: float(0.7, { min: 0.01, max: 10, scale: 'log10', label: 'Δ of the time-invariant layer' }),
-    rule: choice<Rule>(RULES, 'zoh', { label: 'discretisation of B' }),
-    seed: int(3, { min: 0, max: 99, label: 'token seed', suggestions: [1, 2, 3] }),
-  })
-  const { keep, skip, fixed, rule, seed } = state
+  const tk = useTokens()
+  const { values, set } = useParams({ keep: 4, skip: 0.01, fixed: 0.7, rule: 'zoh' as Rule, seed: 3 })
+  const { keep, skip, fixed, rule, seed } = values
   const tokens = useMemo(() => makeTokens(seed), [seed])
 
   const traces = useMemo(() => {
-    const x = tensor(tokens.x.map((v) => [v]))
-    const steps = tensor(tokens.isMarked.map((m) => [m ? keep : skip]))
-    const ones = tensor(tokens.x.map(() => [1]))
-    const a = tensor([-1])
-    const b = tensor([1])
+    // One channel and one state, time first: x and the steps are [L, 1].
+    const x = tokens.x.map((v) => [v])
+    const steps = tokens.isMarked.map((m) => [m ? keep : skip])
+    const ones = tokens.x.map(() => [1])
+    const a = [-1]
+    const b = [1]
     let selective: number[]
     if (rule === 'euler') {
-      selective = toFlat(selectiveScan(x, steps, tensor([[-1]]), ones, ones).outputs as Tensor)
+      selective = toFlat(selectiveScan({ x: [x], dt: [steps], a: [[-1]], b: [ones], c: [ones] }).y)
     } else {
       const d = discretiseDiagonal(a, b, steps, 'zoh')
-      selective = toFlat(linearRecurrence(d.A, mul(d.B, x)) as Tensor)
+      selective = toFlat(linearRecurrence(d.a, mul(d.b, x)))
     }
     const lti = discretiseDiagonal(a, b, fixed, 'zoh')
-    const invariant = toFlat(linearRecurrence(lti.A, mul(lti.B, x)) as Tensor)
+    const invariant = toFlat(linearRecurrence(lti.a, mul(lti.b, x)))
     // The weight a marked token is written with: 1 − e^{−Δ} under the zero-order hold, Δ under Euler.
     const wSel = rule === 'euler' ? keep : 1 - Math.exp(-keep)
     const wLti = 1 - Math.exp(-fixed)
@@ -98,35 +79,110 @@ export function SelectiveCopy() {
   const noiseX = STEPS.filter((_, i) => !tokens.isMarked[i])
   const noiseY = tokens.x.filter((_, i) => !tokens.isMarked[i])
 
-  const xAxis = useAxis({ label: 'token t', range: [0.5, L + 0.5], integer: true })
-  const tokAxis = useAxis({ label: 'x_t', hold: 'union', key: seed })
-  const hAxis = useAxis({ label: 'state h_t', hold: 'union', key: `${seed}-${rule}` })
+  const tokRange = useHeldRange(fitRange([0, ...tokens.x]), `${seed}`)
+  const hRange = useHeldRange(
+    fitRange([...tokens.target, ...traces.selective, ...traces.invariant]),
+    `${seed}-${rule}`,
+  )
+
+  const buildTokens = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          histogram(noiseX, { ...barBins(noiseX, noiseY), name: 'noise token', colour: tk.muted, opacity: 0.7 }),
+          ...(markedX.length > 0
+            ? [histogram(markedX, { ...barBins(markedX, markedY), name: 'marked token', colour: tk.tab2, opacity: 1 })]
+            : []),
+        ],
+        {
+          figure: fig,
+          x: { label: 'token t', limits: [0.5, L + 0.5], ticks: { interval: 5 } },
+          y: { label: 'x_t', limits: tokRange },
+        },
+      ),
+    [noiseX, noiseY, markedX, markedY, tokRange, tk],
+  )
+  const buildStates = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'last marked value', x: STEPS, y: tokens.target, colour: tk.fg, dash: 'dashed' },
+            { name: 'selective', x: STEPS, y: traces.selective, colour: tk.tab0, markers: true },
+            { name: 'time-invariant', x: STEPS, y: traces.invariant, colour: tk.tab1, markers: true },
+          ]),
+        ],
+        {
+          figure: fig,
+          x: { label: 'token t', limits: [0.5, L + 0.5], ticks: { interval: 5 } },
+          y: { label: 'state h_t', limits: hRange },
+        },
+      ),
+    [tokens.target, traces, hRange, tk],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Selection lets a recurrence copy chosen tokens"
-      state={state}
       caption="Selective copying with one state (N = 1, A = −1, B = C = 1). Four marked tokens (coloured bars) sit among noise tokens, and a copying memory should hold the most recent marked value (dashed). The selective layer takes a large step Δ on marked tokens, which overwrites the state, and a small step on the others, which keeps it. The time-invariant layer uses one Δ for every token, so noise enters its state whatever Δ is: a small Δ averages marked and noise tokens alike, and a large Δ overwrites the marked value at the next noise token. The errors divide the state by the weight w with which a marked token is written, as an output map C = 1/w would. Under the Euler rule of Mamba's kernel that weight is Δ rather than 1 − e^{−Δ}, so the curve is scaled by Δ but the decoded error is almost the same."
-      readouts={
+      controls={
         <>
-          <Readout label="selective: write weight" value={formatNumber(traces.wSel)} />
-          <Readout label="selective: RMS error of h_t / w" value={formatNumber(traces.errSel)} />
-          <Readout label="time-invariant: gate 1 − e^{−Δ}" value={formatNumber(traces.wLti)} />
-          <Readout label="time-invariant: RMS error of h_t / w" value={formatNumber(traces.errLti)} />
+          <NumberField
+            label="Δ on marked tokens"
+            value={keep}
+            onChange={(v) => set({ keep: v })}
+            min={0.1}
+            max={10}
+            log
+            ladder={[0.5, 1, 4, 10]}
+            slider={false}
+          />
+          <NumberField
+            label="Δ on other tokens"
+            value={skip}
+            onChange={(v) => set({ skip: v })}
+            min={0.0001}
+            max={1}
+            log
+            ladder={[0.001, 0.01, 0.1]}
+            slider={false}
+          />
+          <NumberField
+            label="Δ of the time-invariant layer"
+            value={fixed}
+            onChange={(v) => set({ fixed: v })}
+            min={0.01}
+            max={10}
+            log
+            slider={false}
+          />
+          <Select label="discretisation of B" value={rule} options={RULES} onChange={(v) => set({ rule: v })} />
+          <NumberField
+            label="token seed"
+            value={seed}
+            onChange={(v) => set({ seed: v })}
+            min={0}
+            max={99}
+            step={1}
+            integer
+            ladder={[1, 2, 3]}
+            slider={false}
+          />
         </>
       }
+      readouts={[
+        { label: 'selective: write weight', value: formatNumber(traces.wSel) },
+        { label: 'selective: RMS error of h_t / w', value: formatNumber(traces.errSel) },
+        { label: 'time-invariant: gate 1 − e^{−Δ}', value: formatNumber(traces.wLti) },
+        { label: 'time-invariant: RMS error of h_t / w', value: formatNumber(traces.errLti) },
+      ]}
     >
-      <Plots rows={2} heights={[1, 2]}>
-        <Plot x={xAxis} y={tokAxis}>
-          <Bars name="noise token" x={noiseX} y={noiseY} muted />
-          <Bars name="marked token" x={markedX} y={markedY} slot={2} />
-        </Plot>
-        <Plot x={xAxis} y={hAxis}>
-          <Curve name="last marked value" x={STEPS} y={tokens.target} emphasis dashed />
-          <Curve name="selective" x={STEPS} y={traces.selective} slot={0} showPoints />
-          <Curve name="time-invariant" x={STEPS} y={traces.invariant} slot={1} showPoints />
-        </Plot>
-      </Plots>
-    </Figure>
+      <div className="flex flex-col gap-2">
+        <ResponsiveChart aspect={720 / 140} narrowAspect={2.8} build={buildTokens} />
+        <ResponsiveChart aspect={720 / 280} narrowAspect={1.4} build={buildStates} />
+      </div>
+    </FigureFrame>
   )
 }

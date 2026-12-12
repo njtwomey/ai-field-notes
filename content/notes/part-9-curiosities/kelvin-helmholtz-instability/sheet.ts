@@ -10,15 +10,13 @@
  * denominator. δ = 0 gives Rosenhead's point-vortex approximation. The flow far above the sheet moves at −½ and far
  * below at +½, so the velocity jump across the sheet is 1. The state is [x₁, y₁, …, x_N, y_N].
  */
-import type { Tensor } from 'aifn-compute/foundation/tensor'
+import type { OdeVectorField } from 'omai-engine/dynamics/ode'
+import { fromStorage, toFlat, type Value } from 'omai-engine/tensor'
 
 const TWO_PI = 2 * Math.PI
 
-/** The entries of a state vector as one contiguous array. */
-const flat = (s: Tensor): ArrayLike<number> => {
-  const d = s.data as Float64Array
-  return s.offset === 0 && d.length === s.shape[0] ? d : d.subarray(s.offset, s.offset + s.shape[0])
-}
+/** The entries of a state vector as one array, without a copy for a tensor (its storage is contiguous). */
+const flat = (s: Value): ArrayLike<number> => (s.kind === 'tensor' ? s.data : toFlat(s))
 
 /**
  * The right-hand side of the δ-equations. Each pair is evaluated once (the kernel is odd), with
@@ -28,13 +26,13 @@ const flat = (s: Tensor): ArrayLike<number> => {
  * @param n The number of blobs N.
  * @param delta The smoothing parameter δ ≥ 0 (dimensionless; δ = 0 is the point-vortex sheet).
  */
-export function blobSheet(n: number, delta: number) {
+export function blobSheet(n: number, delta: number): OdeVectorField {
   const d2 = delta * delta
   const c = new Float64Array(n)
   const s = new Float64Array(n)
   const e = new Float64Array(n)
   const w = 1 / (2 * n)
-  return (_t: number, state: Tensor): Float64Array => {
+  return (_t, state) => {
     const z = flat(state)
     const out = new Float64Array(2 * n)
     for (let j = 0; j < n; j++) {
@@ -60,7 +58,7 @@ export function blobSheet(n: number, delta: number) {
         out[2 * k + 1] -= v
       }
     }
-    return out
+    return fromStorage(out, [2 * n], 'float64')
   }
 }
 

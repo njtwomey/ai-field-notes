@@ -1,6 +1,17 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, float, formatNumber, Handle, Plot, Readout, useAxis, useFigureState } from 'aifn-render'
-import { linspace, toFlat } from 'aifn-compute/foundation/tensor'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import {
+  Choice,
+  DraggableLine,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { linspace, toFlat } from 'omai-engine/tensor'
 
 const P = toFlat(linspace(0.01, 1, 200))
 const VIEW = [
@@ -10,62 +21,81 @@ const VIEW = [
 type View = (typeof VIEW)[number]['value']
 
 const gce = (p: number, q: number) => (1 - p ** q) / q
+const snap = (v: number) => Number((Math.round(Math.min(1, Math.max(0.01, v)) / 0.01) * 0.01).toFixed(2))
 
 /**
  * Cross-entropy, MAE and generalised cross-entropy as functions of the probability p assigned to the given label, and
  * the weight each puts on −∇p relative to cross-entropy's 1/p.
  */
 export function LossShapes() {
-  const state = useFigureState({
-    view: choice<View>(VIEW, 'loss', { label: 'show' }),
-    q: float(0.7, { min: 0.05, max: 1, step: 0.05, label: 'GCE exponent q' }),
-    p: float(0.05, { min: 0.01, max: 1, step: 0.01, label: 'p for readout' }),
-  })
+  const t = useTokens()
+  const { values, set } = useParams({ view: 'loss' as View, q: 0.7, p: 0.05 })
+  const { view, q, p } = values
 
   const series = useMemo(() => {
     const f =
-      state.view === 'loss'
-        ? { ce: (x: number) => -Math.log(x), mae: (x: number) => 2 * (1 - x), gce: (x: number) => gce(x, state.q) }
-        : { ce: (x: number) => 1 / x, mae: () => 2, gce: (x: number) => x ** (state.q - 1) }
+      view === 'loss'
+        ? { ce: (x: number) => -Math.log(x), mae: (x: number) => 2 * (1 - x), gce: (x: number) => gce(x, q) }
+        : { ce: (x: number) => 1 / x, mae: () => 2, gce: (x: number) => x ** (q - 1) }
     return [
-      { name: 'cross-entropy', x: P, y: P.map(f.ce), slot: 0 },
-      { name: 'MAE', x: P, y: P.map(f.mae), slot: 1 },
-      { name: `GCE, q = ${formatNumber(state.q)}`, x: P, y: P.map(f.gce), slot: 2 },
-    ] as const
-  }, [state.view, state.q])
+      { name: 'cross-entropy', x: P, y: P.map(f.ce), colour: t.tab0 },
+      { name: 'MAE', x: P, y: P.map(f.mae), colour: t.tab1 },
+      { name: `GCE, q = ${formatNumber(q)}`, x: P, y: P.map(f.gce), colour: t.tab2 },
+    ]
+  }, [view, q, t])
 
-  const xAxis = useAxis({ label: 'probability of the observed label, p', range: [0, 1] })
-  const yAxis = useAxis({
-    label: state.view === 'loss' ? 'loss' : 'weight on −∇p',
-    range: [0, state.view === 'loss' ? 5 : 25],
-  })
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian([lines(series)], {
+        figure: fig,
+        x: { label: 'probability of the observed label, p', limits: [0, 1] },
+        y: { label: view === 'loss' ? 'loss' : 'weight on −∇p', limits: [0, view === 'loss' ? 5 : 25] },
+      }),
+    [series, view],
+  )
+
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="How much a doubtful label pulls"
       purpose="Compare how cross-entropy, mean absolute error and generalised cross-entropy weight an example whose observed label the model doubts."
-      state={state}
       caption="The horizontal axis is the probability p the model gives to the observed label. A mislabelled example that the model fits well under its true class has small p. Cross-entropy's loss and gradient weight 1/p grow without bound there, so such examples dominate training. MAE weights every example equally and generalised cross-entropy (GCE) weights by p to the power q − 1, between the two. Drag the vertical line to read off values at one p."
-
-      readouts={
+      controls={
         <>
-          <Readout
-            label="cross-entropy"
-            value={formatNumber(state.view === 'loss' ? -Math.log(state.p) : 1 / state.p)}
+          <Choice label="show" value={view} options={VIEW} onChange={(v) => set({ view: v })} />
+          <NumberField
+            label="GCE exponent q"
+            value={q}
+            onChange={(v) => set({ q: v })}
+            min={0.05}
+            max={1}
+            step={0.05}
           />
-          <Readout label="MAE" value={formatNumber(state.view === 'loss' ? 2 * (1 - state.p) : 2)} />
-          <Readout
-            label="GCE"
-            value={formatNumber(state.view === 'loss' ? gce(state.p, state.q) : state.p ** (state.q - 1))}
-          />
+          <NumberField label="p for readout" value={p} onChange={(v) => set({ p: v })} min={0.01} max={1} step={0.01} />
         </>
       }
+      readouts={[
+        { label: 'cross-entropy', value: formatNumber(view === 'loss' ? -Math.log(p) : 1 / p) },
+        { label: 'MAE', value: formatNumber(view === 'loss' ? 2 * (1 - p) : 2) },
+        { label: 'GCE', value: formatNumber(view === 'loss' ? gce(p, q) : p ** (q - 1)) },
+      ]}
     >
-      <Plot x={xAxis} y={yAxis} ariaLabel={'Loss or gradient weight against the probability of the observed label'}>
-        <Curve {...series[0]} />
-        <Curve {...series[1]} />
-        <Curve {...series[2]} />
-        <Handle {...state.handle('p', { label: 'p' })} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart
+        aspect={720 / 280}
+        build={build}
+        overlay={
+          <DraggableLine
+            axis="x"
+            value={p}
+            onChange={(v) => set({ p: snap(v) })}
+            min={0.01}
+            max={1}
+            step={0.01}
+            label="p"
+          />
+        }
+      />
+    </FigureFrame>
   )
 }

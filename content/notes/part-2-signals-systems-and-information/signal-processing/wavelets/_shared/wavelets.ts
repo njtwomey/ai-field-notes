@@ -2,34 +2,31 @@
  * Orthogonal wavelet helpers shared by the wavelet notes: Daubechies filters, the periodic discrete wavelet transform
  * (Mallat's pyramid algorithm), the cascade algorithm and a Morlet continuous wavelet transform.
  */
-import { fft, ifft, nextPowerOfTwo } from 'aifn-compute/foundation/fourier'
-import { complex, imagPart, realPart, tensor, toFlat } from 'aifn-compute/foundation/tensor'
+import { fft, ifft } from 'omai-engine/numerics/fourier'
+import { wavelet } from 'omai-engine/signal'
+import { toFlat } from 'omai-engine/tensor'
+
+/** The smallest power of two at least n. */
+const nextPowerOfTwo = (n: number) => 2 ** Math.max(0, Math.ceil(Math.log2(n)))
 
 /** The complex FFT of (re, im), written back into the two arrays. The inverse is unscaled (no 1/N). */
 function fftInPlace(re: Float64Array, im: Float64Array, inverse = false) {
-  const z = complex(tensor(re), tensor(im))
-  const out = inverse ? ifft(z, { norm: 'forward' }) : fft(z)
-  re.set(toFlat(realPart(out)))
-  im.set(toFlat(imagPart(out)))
+  const out = inverse ? ifft({ re, im }, undefined, -1, 'forward') : fft({ re, im })
+  re.set(toFlat(out.re))
+  im.set(toFlat(out.im))
 }
 
 export type Family = 'haar' | 'db2' | 'db3' | 'db4'
 
 /**
- * Lowpass (scaling) filters h, normalised so Σ h = √2 and Σ h[n] h[n − 2k] = δ[k]. Computed by spectral factorisation
- * (minimum-phase root choice) and checked against those identities; dbN has N vanishing moments and 2N taps.
+ * Lowpass (scaling) filters h, normalised so Σ h = √2 and Σ h[n] h[n − 2k] = δ[k]: omai's reconstruction lowpass
+ * filters (PyWavelets' rec_lo). dbN has N vanishing moments and 2N taps.
  */
 export const FILTERS: Record<Family, number[]> = {
-  haar: [Math.SQRT1_2, Math.SQRT1_2],
-  db2: [0.4829629131445342, 0.8365163037378078, 0.2241438680420134, -0.1294095225512604],
-  db3: [
-    0.3326705529500827, 0.8068915093110928, 0.4598775021184915, -0.1350110200102549, -0.0854412738820267,
-    0.0352262918857096,
-  ],
-  db4: [
-    0.2303778133088973, 0.7148465705529179, 0.6308807679298601, -0.0279837694168616, -0.187034811719095,
-    0.0308413818355603, 0.0328830116668852, -0.0105974017850691,
-  ],
+  haar: Array.from(wavelet('haar').recLo),
+  db2: Array.from(wavelet('db2').recLo),
+  db3: Array.from(wavelet('db3').recLo),
+  db4: Array.from(wavelet('db4').recLo),
 }
 
 export const VANISHING_MOMENTS: Record<Family, number> = { haar: 1, db2: 2, db3: 3, db4: 4 }

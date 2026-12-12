@@ -1,19 +1,20 @@
-import { useMemo, useState } from 'react'
-import { stream } from 'aifn-compute/foundation/random'
-import { tensor, toRows, type Value } from 'aifn-compute/foundation/tensor'
-import { fromEdges } from 'aifn-compute/graph'
-import { Mlp } from 'aifn-compute/nn/layers'
-import { choice, Figure, formatNumber, Player, Plot, Plots, Readout, useAxis, useFigureState } from 'aifn-render'
-import { weisfeilerLeman } from 'aifn-compute/graph/isomorphism'
-import { ginConv } from 'aifn-compute/nn/graph'
-import { drawingRange, graphLayers } from '../_shared/graph-layers'
-import type { Drawn } from '../_shared/graph-pairs'
+import { useCallback, useEffect, useMemo } from 'react'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, Player, ResponsiveChart, Select, useParams, usePlayback, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { graph, weisfeilerLehman } from 'omai-engine/graph'
+import { ginConv, globalPool, messagePassing, mlp, Tanh } from 'omai-engine/nn'
+import { norm } from 'omai-engine/numerics/linalg'
+import { Generator } from 'omai-engine/random'
+import { add, item, sub, tanh, tensor, toArray, toFlat, type Value } from 'omai-engine/tensor'
+import { drawingRange, graphChart, graphLayers } from '../_shared/graph-layers'
+import { messageEdges, type Drawn } from '../_shared/graph-pairs'
 
 type Side = Drawn & { features: number[]; focus: number }
 type Case = { id: string; label: string; left: Side; right: Side; note: string }
 
 function side(name: string, pos: [number, number][], edges: [number, number][], features: number[], focus: number) {
-  return { name, graph: fromEdges(pos.length, edges, { directed: false }), pos, edges, features, focus }
+  return { name, graph: graph(edges, { nodes: pos.length }), pos, edges, features, focus }
 }
 
 /** A centre at the origin with leaves on a circle, carrying the given features. */
@@ -113,26 +114,32 @@ const keyOf = (row: number[]) => row.map((v) => (Math.abs(v) < 1e-12 ? 0 : v).to
 
 /** Fixed random tanh MLPs, one per layer, shared by both graphs (as one trained network would be). */
 function mlps(seed: number) {
-  const s = stream(seed)
+  const s = new Generator(seed)
   return Array.from({ length: LAYERS }, (_, l) => {
-    const mlp = Mlp([l === 0 ? 1 : WIDTH, 16, WIDTH], { activation: 'tanh', outputActivation: 'tanh' })
-    const params = mlp.init(s)
-    return (x: Value) => mlp.apply(params, x)
+    const net = mlp([l === 0 ? 1 : WIDTH, 16, WIDTH], { activation: () => new Tanh(), key: s.nextKey() })
+    return (x: Value) => tanh(net.forward(x))
   })
+}
+
+/** One layer: MLP(h_v + the sum, mean or max of the neighbours' h_u), ε = 0; the sum is the GIN layer. */
+function layer(h: Value, edgeIndex: number[][], net: (x: Value) => Value, aggregate: Aggregate): Value {
+  return aggregate === 'sum' ? ginConv(h, edgeIndex, net) : net(add(h, messagePassing(h, edgeIndex, { aggregate })))
 }
 
 /** Node vectors of both graphs after each layer, and their shared equality classes. */
 function run(c: Case, aggregate: Aggregate) {
   const nets = mlps(7)
-  const layers = [c.left, c.right].map((g) => {
+  const hs = [c.left, c.right].map((g) => {
+    const edgeIndex = messageEdges(g.edges)
     let h: Value = tensor(g.features.map((f) => [f]))
-    const out: number[][][] = [toRows(h as never)]
+    const out: Value[] = [h]
     for (let l = 0; l < LAYERS; l++) {
-      h = ginConv(g.graph, h, nets[l], { aggregate })
-      out.push(toRows(h as never))
+      h = layer(h, edgeIndex, nets[l], aggregate)
+      out.push(h)
     }
     return out
   })
+  const layers = hs.map((g) => g.map((h) => toArray(h) as number[][]))
   // Classes per layer, numbered by sorted vector keys so that both graphs share the palette.
   const classes = Array.from({ length: LAYERS + 1 }, (_, l) => {
     const keys = layers.map((g) => g[l].map(keyOf))
@@ -141,108 +148,102 @@ function run(c: Case, aggregate: Aggregate) {
     return { ids: keys.map((ks) => ks.map((k) => index.get(k)!)), count: distinct.length }
   })
   // Graph readout up to layer l: the sums of node vectors of layers 0..l, concatenated.
-  const readout = (g: number, l: number) =>
-    layers[g].slice(0, l + 1).flatMap((rows) => rows[0].map((_, j) => rows.reduce((s, r) => s + r[j], 0)))
-  const distance = (l: number) => {
-    const a = readout(0, l)
-    const b = readout(1, l)
-    return Math.sqrt(a.reduce((s, v, j) => s + (v - b[j]) ** 2, 0))
-  }
+  const pooled = hs.map((g) => g.map((h) => toFlat(globalPool(h, undefined, 'sum'))))
+  const readout = (g: number, l: number) => pooled[g].slice(0, l + 1).flat()
+  const distance = (l: number) => item(norm(sub(readout(0, l), readout(1, l))))
   return { layers, classes, distance }
 }
 
+const CASE_OPTIONS = CASES.map((x) => ({ value: x.id, label: x.label }))
+const AGGREGATES: { value: Aggregate; label: string }[] = [
+  { value: 'sum', label: 'sum (GIN)' },
+  { value: 'mean', label: 'mean' },
+  { value: 'max', label: 'max' },
+]
+
 /** GIN layers with sum, mean or max aggregation on pairs of graphs, one layer per step. */
 export function AggregatorComparison() {
-  const state = useFigureState({
-    pair: choice(
-      CASES.map((c) => ({ value: c.id, label: c.label })),
-      'path-star',
-      { label: 'pair' },
-    ),
-    aggregate: choice<Aggregate>(
-      [
-        { value: 'sum', label: 'sum (GIN)' },
-        { value: 'mean', label: 'mean' },
-        { value: 'max', label: 'max' },
-      ],
-      'sum',
-      { label: 'aggregator' },
-    ),
-  })
+  const { values: state, set } = useParams({ pair: 'path-star', aggregate: 'sum' as Aggregate })
+  const t = useTokens()
   const c = CASES.find((x) => x.id === state.pair) ?? CASES[0]
   const result = useMemo(() => run(c, state.aggregate), [c, state.aggregate])
   const all = useMemo(
     () => (['sum', 'mean', 'max'] as const).map((a) => ({ a, r: a === state.aggregate ? result : run(c, a) })),
     [c, state.aggregate, result],
   )
-  const wl = useMemo(
-    () =>
-      weisfeilerLeman([c.left.graph, c.right.graph], {
-        initial: [c.left.features, c.right.features],
-      }),
-    [c],
-  )
-  const [pick, setPick] = useState(0)
-  const layer = Math.min(pick, LAYERS)
+  // Colour refinement of both graphs at once, as one disjoint union, so colours compare across the graphs.
+  const wl = useMemo(() => {
+    const n = c.left.pos.length
+    const union = graph([...c.left.edges, ...c.right.edges.map(([a, b]) => [a + n, b + n] as [number, number])], {
+      nodes: n + c.right.pos.length,
+    })
+    return weisfeilerLehman(union, { nodeLabels: [...c.left.features, ...c.right.features] })
+  }, [c])
+  const pb = usePlayback(LAYERS + 1, { fps: 60 })
+  const { pause, seek } = pb
+  useEffect(() => {
+    pause()
+    seek(0)
+  }, [c, pause, seek])
+  const layer = Math.min(pb.frame, LAYERS)
   const ids = result.classes[layer].ids
-  const names = Array.from({ length: result.classes[layer].count }, (_, k) => `vector ${k + 1}`)
+  const count = result.classes[layer].count
   const focusEqual = ids[0][c.left.focus] === ids[1][c.right.focus]
   const firstSplit = (r: ReturnType<typeof run>) => {
     const l = r.classes.findIndex((cl) => cl.ids[0][c.left.focus] !== cl.ids[1][c.right.focus])
     return l < 0 ? 'never' : `layer ${l}`
   }
-  const wlFocus = wl.colours.findIndex((cs) => cs[0][c.left.focus] !== cs[1][c.right.focus])
+  const wlFocus = wl.history.findIndex((cs) => cs[c.left.focus] !== cs[c.left.pos.length + c.right.focus])
 
-  const range = drawingRange([c.left, c.right], 0.5)
-  const lx = useAxis({ range: range.x, nice: false, zoom: false })
-  const ly = useAxis({ range: range.y, nice: false, zoom: false, equal: lx })
-  const rx = useAxis({ range: range.x, nice: false, zoom: false })
-  const ry = useAxis({ range: range.y, nice: false, zoom: false, equal: rx })
-  const labels = (g: Side, k: number) => ids[k].map((id, v) => (layer === 0 ? `x = ${g.features[v]}` : String(id + 1)))
+  const range = useMemo(() => drawingRange([c.left, c.right], 0.5), [c])
+  const panel = useCallback(
+    (k: 0 | 1) => (fig: Figure) => {
+      const g = k === 0 ? c.left : c.right
+      const layers = graphLayers(g, t, {
+        classes: ids[k],
+        classNames: Array.from({ length: count }, (_, j) => `vector ${j + 1}`),
+        labels: ids[k].map((id, v) => (layer === 0 ? `x = ${g.features[v]}` : String(id + 1))),
+        marked: [g.focus],
+      })
+      return graphChart(fig, layers, range, g.name)
+    },
+    [c, ids, count, layer, t, range],
+  )
+  const buildLeft = useMemo(() => panel(0), [panel])
+  const buildRight = useMemo(() => panel(1), [panel])
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Sum, mean and max aggregation in GIN layers"
-      state={state}
-      controls={<Player value={layer} onChange={setPick} count={LAYERS + 1} label="layer" />}
-      readouts={{
-        [`after layer ${layer}`]: (
-          <>
-            <Readout label="distinct node vectors" value={result.classes[layer].count} />
-            <Readout label="marked nodes" value={focusEqual ? 'equal vectors' : 'different vectors'} />
-            <Readout label="graph readout distance" value={formatNumber(result.distance(layer))} />
-          </>
-        ),
-        'marked nodes first differ': (
-          <>
-            {all.map(({ a, r }) => (
-              <Readout key={a} label={a} value={firstSplit(r)} />
-            ))}
-            <Readout label="1-WL colours" value={wlFocus < 0 ? 'never' : `round ${wlFocus}`} />
-          </>
-        ),
-      }}
+      playback={pb}
+      controls={
+        <>
+          <Select label="pair" value={state.pair} options={CASE_OPTIONS} onChange={(v) => set({ pair: v })} />
+          <Select
+            label="aggregator"
+            value={state.aggregate}
+            options={AGGREGATES}
+            onChange={(v) => set({ aggregate: v })}
+          />
+          <div className="w-full">
+            <Player controller={pb} stamp={(f) => `layer ${f}`} />
+          </div>
+        </>
+      }
+      readouts={[
+        { label: `after layer ${layer}: distinct node vectors`, value: String(count) },
+        { label: `after layer ${layer}: marked nodes`, value: focusEqual ? 'equal vectors' : 'different vectors' },
+        { label: `after layer ${layer}: graph readout distance`, value: formatNumber(result.distance(layer)) },
+        ...all.map(({ a, r }) => ({ label: `marked nodes first differ: ${a}`, value: firstSplit(r) })),
+        { label: 'marked nodes first differ: 1-WL colours', value: wlFocus < 0 ? 'never' : `round ${wlFocus}` },
+      ]}
       caption={`${c.note} Each layer computes MLP(h_v + aggregate of the neighbours' h_u) with ε = 0 and fixed random tanh MLPs (width ${WIDTH}), the same weights for both graphs. Nodes with equal vectors share a colour and a number in both panels; the ringed nodes are the ones compared. Step through the layers, and switch the aggregator: sum separates whatever 1-WL separates, mean only multisets with different proportions, max only multisets with different sets of values. The graph readout sums each layer's node vectors and concatenates the layers.`}
     >
-      <Plots cols={2}>
-        <Plot x={lx} y={ly} bare title={c.left.name} legend={false}>
-          {graphLayers(c.left, {
-            classes: ids[0],
-            classNames: names,
-            labels: labels(c.left, 0),
-            marked: [c.left.focus],
-            id: 'left',
-          })}
-        </Plot>
-        <Plot x={rx} y={ry} bare title={c.right.name} legend={false}>
-          {graphLayers(c.right, {
-            classes: ids[1],
-            classNames: names,
-            labels: labels(c.right, 1),
-            marked: [c.right.focus],
-            id: 'right',
-          })}
-        </Plot>
-      </Plots>
-    </Figure>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <ResponsiveChart className="min-w-0" aspect={360 / 280} build={buildLeft} />
+        <ResponsiveChart className="min-w-0" aspect={360 / 280} build={buildRight} />
+      </div>
+    </FigureFrame>
   )
 }

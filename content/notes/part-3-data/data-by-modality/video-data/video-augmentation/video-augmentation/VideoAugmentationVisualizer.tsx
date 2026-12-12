@@ -1,37 +1,29 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+
+type AugMode = 'temporal_consistency' | 'speed_scaling' | 'tube_masking'
+
+const AUG_MODES: { value: AugMode; label: string }[] = [
+  {
+    value: 'temporal_consistency',
+    label: 'Spatial Consistency: Parameter Tying vs Uncoordinated Frame Flicker',
+  },
+  {
+    value: 'speed_scaling',
+    label: 'Temporal Speed: Playback Dilation alpha vs Kinematic Aliasing',
+  },
+  {
+    value: 'tube_masking',
+    label: 'VideoMAE Masking: Spatiotemporal Tube Masking Ratio rho (Tong 2022)',
+  },
+]
 
 export function VideoAugmentationVisualizer() {
-  const state = useFigureState({
-    augMode: choice<'temporal_consistency' | 'speed_scaling' | 'tube_masking'>(
-      [
-        {
-          value: 'temporal_consistency',
-          label: 'Spatial Consistency: Parameter Tying vs Uncoordinated Frame Flicker',
-        },
-        {
-          value: 'speed_scaling',
-          label: 'Temporal Speed: Playback Dilation alpha vs Kinematic Aliasing',
-        },
-        {
-          value: 'tube_masking',
-          label: 'VideoMAE Masking: Spatiotemporal Tube Masking Ratio rho (Tong 2022)',
-        },
-      ],
-      'temporal_consistency',
-      { label: 'augmentation strategy' },
-    ),
-    param1: slider(1, 20, 10, {
-      step: 1,
-      label: 'transform intensity / speed factor / mask ratio',
-    }),
-    param2: slider(4, 32, 16, {
-      step: 4,
-      label: 'temporal clip frames T / patch tube duration',
-    }),
-  })
+  const { values, set } = useParams({ augMode: 'temporal_consistency' as AugMode, param1: 10, param2: 16 })
 
-  const { augMode, param1, param2 } = state
+  const { augMode, param1, param2 } = values
 
   const results = useMemo(() => {
     if (augMode === 'temporal_consistency') {
@@ -158,53 +150,91 @@ export function VideoAugmentationVisualizer() {
     }
   }, [augMode, param1, param2])
 
-  const axisX = useAxis({ label: results.axisXLabel, range: results.xRange })
-  const axisY = useAxis({ label: results.axisYLabel, range: results.yRange })
+  const t = useTokens()
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name:
+                augMode === 'temporal_consistency'
+                  ? 'Tied Consistent Spatial Transform (Ground Truth Motion)'
+                  : augMode === 'speed_scaling'
+                    ? 'Dropped Temporal Frame Rate (%)'
+                    : '2D Image MAE Baseline Transfer Curve (%)',
+              x: results.x,
+              y: results.baseline,
+              colour: t.tab2,
+              dash: 'dashed',
+              width: 1.8,
+            },
+            {
+              name:
+                augMode === 'temporal_consistency'
+                  ? 'Uncoordinated Per-Frame Transform (Temporal Strobing)'
+                  : augMode === 'speed_scaling'
+                    ? 'Kinematic Information Fidelity (%)'
+                    : 'VideoMAE Spatiotemporal Tube Masking Transfer Curve (%)',
+              x: results.x,
+              y: results.y,
+              colour: t.tab0,
+              width: 2.5,
+            },
+          ]),
+          points([{ name: 'Sample Configurations', x: results.x, y: results.y, colour: t.tab0, size: 7 }]),
+        ],
+        {
+          figure: fig,
+          title: 'Video Augmentation Dynamics and Performance Response',
+          x: { label: results.axisXLabel, limits: results.xRange },
+          y: { label: results.axisYLabel, limits: results.yRange },
+        },
+      ),
+    [results, augMode, t],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Video Augmentation: Temporal Parameter Consistency, Speed Scaling, and VideoMAE"
-      state={state}
-      hoverReadout={false}
-      readouts={
+      controls={
         <>
-          <Readout label="Transform Parameter" value={results.stat1} />
-          <Readout label="Primary Trajectory Response" value={results.stat2} />
-          <Readout label="Augmentation Health" value={results.stat3} />
-          <Readout label="Methodological Insight" value={results.warning} />
+          <Select
+            label="augmentation strategy"
+            value={augMode}
+            options={AUG_MODES}
+            onChange={(v) => set({ augMode: v })}
+          />
+          <NumberField
+            label="transform intensity / speed factor / mask ratio"
+            value={param1}
+            onChange={(v) => set({ param1: v })}
+            min={1}
+            max={20}
+            step={1}
+            integer
+          />
+          <NumberField
+            label="temporal clip frames T / patch tube duration"
+            value={param2}
+            onChange={(v) => set({ param2: v })}
+            min={4}
+            max={32}
+            step={4}
+            integer
+          />
         </>
       }
+      readouts={[
+        { label: 'Transform Parameter', value: results.stat1 },
+        { label: 'Primary Trajectory Response', value: results.stat2 },
+        { label: 'Augmentation Health', value: results.stat3 },
+        { label: 'Methodological Insight', value: results.warning },
+      ]}
     >
-      <Plot x={axisX} y={axisY} title="Video Augmentation Dynamics and Performance Response">
-        <Curve
-          name={
-            augMode === 'temporal_consistency'
-              ? 'Tied Consistent Spatial Transform (Ground Truth Motion)'
-              : augMode === 'speed_scaling'
-                ? 'Dropped Temporal Frame Rate (%)'
-                : '2D Image MAE Baseline Transfer Curve (%)'
-          }
-          x={results.x}
-          y={results.baseline}
-          slot={2}
-          dashed
-          width={1.8}
-        />
-        <Curve
-          name={
-            augMode === 'temporal_consistency'
-              ? 'Uncoordinated Per-Frame Transform (Temporal Strobing)'
-              : augMode === 'speed_scaling'
-                ? 'Kinematic Information Fidelity (%)'
-                : 'VideoMAE Spatiotemporal Tube Masking Transfer Curve (%)'
-          }
-          x={results.x}
-          y={results.y}
-          slot={0}
-          width={2.5}
-        />
-        <Points name="Sample Configurations" x={results.x} y={results.y} slot={0} size={7} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

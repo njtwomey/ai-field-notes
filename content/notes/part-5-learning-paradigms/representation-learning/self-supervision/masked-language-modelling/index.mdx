@@ -3,14 +3,38 @@ title: Masked language modelling
 kind: concept
 summary: Masked language modelling corrupts a random 15% of the tokens in a text and trains a bidirectional transformer encoder to predict the originals from the rest. At its optimum the model outputs $p(x_i \mid \text{unmasked tokens})$. BERT introduced it as a pretraining task.
 tags: [deep-learning, representation-learning, self-supervised-learning, nlp, transformer, worked-example]
-aliases: [MLM, BERT, masked LM, cloze task, RoBERTa, span corruption, next sentence prediction]
+aliases:
+  [
+    MLM,
+    BERT,
+    masked LM,
+    cloze task,
+    RoBERTa,
+    span corruption,
+    next sentence prediction,
+    SpanBERT,
+    span masking,
+    whole-word masking,
+  ]
 requires: [transformer, cross-entropy-and-perplexity]
 partOf: [self-supervised-learning]
-related: [masked-image-modelling, word-embeddings, causal-masking]
-references: [devlin2019, liu2019, raffel2020, reimers2019]
+related:
+  [
+    masked-image-modelling,
+    word-embeddings,
+    causal-masking,
+    contextual-word-embeddings,
+    encoder-only-transformers,
+    autoregressive-pretraining-as-representation-learning,
+    probing-classifiers,
+  ]
+references:
+  [devlin2019, liu2019, raffel2020, reimers2019, clark2020electra, joshi2020, wettig2023, google2019wwm, tenney2019]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-05
 ---
+
+import { MaskAndPredict } from './MaskAndPredict'
 
 <Definition>
 Masked language modelling (MLM) trains a model on unlabelled text. For each sequence $\xvec = (x_1, \dots, x_n)$ a
@@ -60,6 +84,14 @@ given the same unmasked tokens, and their product is not the joint distribution 
 "New" and the second "Angeles", and the product of the two conditionals scores "New Angeles" highly. MLM is a
 representation-learning objective, not a generative model.
 
+The figure trains a one-block encoder on a corpus of 27 six-token sentences whose conditionals can be computed
+exactly. In "eve drove to `[MASK]` `[MASK]` usa" the exact conditional of the first masked word is new 0.375, los 0.25
+and san 0.375, and of the second york 0.375, angeles 0.25, diego 0.1875 and jose 0.1875. The trained model's predictions
+come close to both. Their product gives "san york" $0.375 \times 0.375 = 0.14$, the same score as "new york", and puts
+only $0.14 + 0.0625 + 0.07 + 0.07 = 0.34$ of its mass on the four city names that occur.
+
+<MaskAndPredict />
+
 ## The 80/10/10 corruption scheme
 
 Fine-tuning and inference never show the model a `[MASK]` token. If every selected token became `[MASK]`, the model
@@ -105,26 +137,71 @@ did not help. It re-sampled the masked positions each time a sequence was seen (
 once during preprocessing. It trained longer, on about ten times as much text, with larger batches. The same
 architecture then matched or exceeded every model published after BERT on the benchmarks reported.
 
+## What the representations hold
+
+Each layer of a trained encoder gives one vector per token, and that vector depends on the whole input. These are
+<NoteLink to="contextual-word-embeddings">contextual word embeddings</NoteLink>: "bank" gets one vector in "river bank"
+and another in "bank account". Probes on BERT's layers find that the layer where a task is best solved follows the order
+of the classical language-processing pipeline: part-of-speech tags first, then syntactic constituents and dependencies,
+then named entities, semantic roles and coreference <Cite id="tenney2019" />
+(<NoteLink to="probing-classifiers">probing classifiers</NoteLink>). A left-to-right model's state at a token has not
+seen the words after it (<NoteLink to="autoregressive-pretraining-as-representation-learning">autoregressive
+pretraining as representation learning</NoteLink>).
+
 ## Variants
 
+### Which tokens are masked
+
+- **Whole-word masking.** WordPiece splits a rare word into pieces, so "philammon" becomes `phil ##am ##mon`. Masking
+  one piece leaves the others visible, and they give it away. Whole-word masking selects words and masks every piece of
+  a selected word, so `the man jumped up , put his basket on phil ##am ##mon ' s head` becomes
+  `the man [MASK] up , put his basket on [MASK] [MASK] [MASK] ' s head` <Cite id="google2019wwm" />. BERT-Large
+  retrained this way raised SQuAD 1.1 F1 from 91.0 to 92.8 and MultiNLI accuracy from 86.05% to 87.07%
+  <Cite id="google2019wwm" />.
+- **Span masking.** SpanBERT masks contiguous spans of whole words <Cite id="joshi2020" />. Each span length is drawn
+  from a <NoteLink to="geometric-distribution">geometric distribution</NoteLink> with parameter 0.2, clipped at 10
+  words, for a mean of 3.8 words. Spans are drawn until 15% of tokens are covered, and the 80/10/10 rule is applied to
+  whole spans. A span boundary objective predicts each masked token a second time, from the encodings of the two tokens
+  just outside the span and an embedding of the token's position within it, so the boundary encodings must summarise the
+  span. SpanBERT also dropped next sentence prediction. It reached F1 94.6 on SQuAD 1.1 and 88.7 on SQuAD 2.0
+  <Cite id="joshi2020" />.
 - **Span corruption.** <Gloss name="t5" /> replaces contiguous spans of tokens, 15% of tokens in total with a mean span
   length of 3, by single sentinel tokens, and trains an encoder–decoder to output the missing spans
   <Cite id="raffel2020" />. The targets are shorter than the input, which saves computation.
-- **Masking rate.** A higher rate gives more predictions per sequence but less context for each. BERT's 15% is a
-  convention, not an optimum derived from theory.
+- **Masking rate.** A higher rate gives more predictions per sequence but less context for each. For BERT-Large,
+  Wettig et al. found that masking 40% of tokens beat 15% on downstream tasks, and that masking 80% still kept 95% of
+  the fine-tuning performance <Cite id="wettig2023" />. BERT's 15% is a convention, not an optimum.
+
+### Replaced-token detection
+
+ELECTRA turns reconstruction into detection <Cite id="clark2020electra" />. A small generator, itself a masked language
+model between a quarter and a half the size of the main network, fills the masked positions with tokens sampled from its
+predictions. The main network, the discriminator, reads the result and predicts at every position whether the token is
+the original or a replacement, with probability $\sigma(\wvec^{\tr} \hvec_t)$ of "original" from its final encoding
+$\hvec_t$ at position $t$, where $\sigma$ is the logistic sigmoid. A sampled token that equals the original counts as
+original. Both networks are trained together on the generator's MLM loss plus 50 times the discriminator's
+<Gloss name="bce">binary cross-entropy</Gloss>. The generator is trained by maximum likelihood, not to fool the
+discriminator, and is discarded after pretraining.
+
+The discriminator's loss covers every position, not only the masked 15%. Restricting it to the masked positions lowered
+the <Gloss name="glue" /> score from 85.0 to 82.4. ELECTRA-Small, trained on one <Gloss name="gpu" /> for four days,
+outperformed <Gloss name="gpt" />, which used 30 times more compute, and ELECTRA matched RoBERTa and XLNet with under a
+quarter of their compute <Cite id="clark2020electra" />. The <NoteLink to="encoder-only-transformers">encoder-only
+transformers</NoteLink> note covers the architecture.
 
 ## Cost
 
 Only the selected 15% of positions contribute to the loss. A 512-token sequence yields about
 $0.15 \times 512 \approx 77$ predictions, while a causal language model trained on the same sequence makes 512. The
 encoder still processes all 512 tokens. MLM therefore extracts less training signal per unit of computation than
-next-token prediction.
+next-token prediction. Replaced-token detection recovers a loss at all 512 positions for one extra pass of the small
+generator.
 
 ## Assumptions
 
 - The context around a token, on both sides, determines it well enough to make prediction a useful task.
-- Masked positions are chosen uniformly at random. Whole-word masking, which masks all pieces of a word together, and
-  span masking change which predictions are easy.
+- Masked positions are chosen independently and uniformly at random. Whole-word masking and span masking change which
+  predictions are easy.
 
 ## Pitfalls
 

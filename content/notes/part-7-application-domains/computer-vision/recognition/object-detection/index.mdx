@@ -15,6 +15,8 @@ aliases:
     DETR,
     non-maximum suppression,
     NMS,
+    soft-NMS,
+    set prediction,
   ]
 requires: [image-classification, intersection-over-union]
 related:
@@ -27,6 +29,8 @@ related:
     residual-network,
     feature-pyramid-network,
     detection-heads-and-anchors,
+    detection-and-segmentation-datasets,
+    vision-transformer,
   ]
 references:
   [
@@ -37,18 +41,27 @@ references:
     liu2016ssd,
     lin2017,
     lin2017fpn,
+    tian2019,
     carion2020,
+    zhu2021deformabledetr,
+    zhang2023dino,
+    zhao2024rtdetr,
+    wang2024yolov10,
+    li2022vitdet,
+    minderer2022,
+    rezatofighi2019,
+    kuhn1955,
     uijlings2013,
     bodla2017,
-    tian2019,
     everingham2010,
     lin2014,
   ]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-11
 ---
 
 import { NmsExplorer } from './NmsExplorer'
+import { SetMatching } from './SetMatching'
 
 <Definition>
 Object detection takes an image and returns a set of detections, each an axis-aligned bounding box $(x, y, w, h)$
@@ -78,56 +91,37 @@ that matches slots to objects one to one.
   the feature map into a fixed grid, such as $7 \times 7$, and max-pools each cell. The fixed-size result feeds layers
   that output class probabilities and box refinements, trained jointly with one multi-task loss
   <Cite id="girshick2015" />.
-- **Faster R-CNN.** Replace selective search with a region proposal network (RPN) that shares the backbone's features.
-  At every position of the feature map it places $k = 9$ anchor boxes, of three areas ($128^2$, $256^2$, $512^2$ pixels)
-  and three aspect ratios (1:2, 1:1, 2:1). A small convolutional head predicts, for each anchor, an objectness score and
-  four box offsets. Anchors with intersection over union (IoU) above 0.7 with a ground-truth box are positives and below
-  0.3 negatives. The top proposals after non-maximum suppression (NMS) go to the Fast R-CNN head. Detection ran at about
-  5 frames per second with a VGG-16 backbone <Cite id="ren2015" />.
+- **Faster R-CNN.** Replace selective search with a <Gloss name="rpn">region proposal network</Gloss> that shares the
+  backbone's features. At every position of the feature map it scores a fixed set of reference boxes, called anchors,
+  and predicts how to move each one onto an object. The best few hundred proposals go to the Fast R-CNN head. Detection
+  ran at about 5 frames per second with a VGG-16 backbone <Cite id="ren2015" />.
 
-Objects appear at many sizes. A feature pyramid network adds a top-down path with lateral connections to the backbone,
-so that every level of the feature pyramid has strong semantic features, and assigns each anchor size to a level
-<Cite id="lin2017fpn" />; see <NoteLink to="feature-pyramid-network" />.
-
-### Box parameterisation
-
-A detector does not predict box coordinates directly. It predicts offsets relative to an anchor or proposal
-$(x_a, y_a, w_a, h_a)$:
-
-$$
-t_x = \frac{x - x_a}{w_a}, \quad t_y = \frac{y - y_a}{h_a}, \quad t_w = \log\frac{w}{w_a}, \quad t_h = \log\frac{h}{h_a}.
-$$
-
-Dividing the centre offset by the anchor's size makes the target independent of scale: if
-the image, box and anchor are all enlarged by a factor $s$, then $x - x_a$ and $w_a$ both scale by $s$ and $t_x$ is
-unchanged. The same holds for $t_w$, since $\log(sw/(sw_a)) = \log(w/w_a)$. The logarithm also makes the decoded width
-$w = w_a e^{t_w}$ positive for any prediction, and treats doubling and halving symmetrically, as $\pm \log 2$. The
-offsets are trained with the smooth $L_1$ loss, quadratic below 1 and linear above, so large errors on a few
-boxes do not dominate the <NoteLink to="gradient">gradient</NoteLink>. Anchor design, label assignment and the heads
-that predict these offsets are developed in <NoteLink to="detection-heads-and-anchors" />.
+Objects appear at many sizes. A <Gloss name="fpn">feature pyramid network</Gloss> adds a top-down path with lateral
+connections to the backbone, so that every level of the pyramid has strong semantic features, and assigns small objects
+to fine levels and large ones to coarse levels <Cite id="lin2017fpn" />; see <NoteLink to="feature-pyramid-network" />.
 
 ### One-stage detectors
 
-One-stage detectors skip the proposal step and predict classes and boxes densely.
+One-stage detectors skip the proposal step and predict classes and boxes densely. A small convolutional head runs on
+every cell of one or more feature maps and outputs, for each anchor of the cell, class scores and four offsets
+$(t_x, t_y, t_w, t_h)$. The centre offsets are divided by the anchor's width and height and the size offsets are
+logarithms of the size ratios, so a target does not change when the image, the box and the anchor are scaled together.
+Anchor shapes, the assignment of anchors to objects and the regression loss are developed in
+<NoteLink to="detection-heads-and-anchors" />.
 
-- **YOLO** divides the image into an $S \times S$ grid. Each cell predicts $B$ boxes, each with four coordinates and a
-  confidence, plus $C$ class probabilities. With $S = 7$, $B = 2$ and $C = 20$ the output is a
-  $7 \times 7 \times 30$ tensor. The cell containing an object's centre is responsible for it. YOLO ran at 45 frames per
-  second, with more localisation errors than Faster R-CNN <Cite id="redmon2016" />.
-- **SSD** places default boxes of several aspect ratios on six feature maps of decreasing resolution, from
-  $38 \times 38$ to $1 \times 1$ for a $300 \times 300$ input, 8732 boxes in all. Fine maps detect small objects and
-  coarse maps large ones <Cite id="liu2016ssd" />.
-- **RetinaNet** showed that the accuracy gap between one- and two-stage detectors came from
-  <NoteLink to="class-imbalance">class imbalance</NoteLink>: among about 100,000 anchors per image, almost all are easy
-  background. Its <NoteLink to="focal-loss" /> down-weights well-classified anchors so that the rare objects dominate
-  training <Cite id="lin2017" />.
-- **Anchor-free** detectors such as FCOS predict, at each feature-map location inside an object, the distances to the
-  four sides of its box, which removes the anchor hyperparameters <Cite id="tian2019" />.
+The family's milestones each changed one thing. **YOLO** divided the image into a $7 \times 7$ grid whose cells each
+predict two boxes and one class distribution, and ran at 45 frames per second with more localisation errors than Faster
+R-CNN <Cite id="redmon2016" />. **SSD** predicted from six feature maps of decreasing resolution, so that fine maps
+detect small objects and coarse maps large ones <Cite id="liu2016ssd" />. **RetinaNet** showed that the remaining
+accuracy gap to two-stage detectors came from <NoteLink to="class-imbalance">class imbalance</NoteLink>: among about
+100,000 anchors per image almost all are easy background, and its <NoteLink to="focal-loss" /> down-weights them
+<Cite id="lin2017" />. **FCOS** dropped anchors and predicts, from each location inside an object, the distances to the
+four sides of its box <Cite id="tian2019" />.
 
 ### Non-maximum suppression
 
 A dense detector fires several times on each object, with overlapping boxes from neighbouring anchors. Greedy
-non-maximum suppression (NMS) keeps one box per object:
+<Gloss name="nms">non-maximum suppression</Gloss> keeps one box per object:
 
 1. Discard boxes with score below a score threshold. Sort the rest by score.
 2. Move the highest-scoring box from the list to the output.
@@ -136,8 +130,10 @@ non-maximum suppression (NMS) keeps one box per object:
 
 NMS is applied separately for each class. With $n$ boxes it costs $O(n^2)$ IoU computations in the worst case. A
 threshold $\tau$ that is too low deletes a box for a second object that overlaps the first; one that is too high lets
-duplicates survive. Soft-NMS lowers the scores of overlapping boxes in proportion to their IoU instead of deleting them
-<Cite id="bodla2017" />.
+duplicates survive. Soft-NMS replaces the deletion in step 3 by a decay: each remaining score $s_j$ becomes
+$s_j \exp(-\mathrm{IoU}_j^2 / \sigma)$, where $\mathrm{IoU}_j$ is the overlap with the box just kept and $\sigma > 0$
+sets how fast the score falls <Cite id="bodla2017" />. A box for a second object that overlaps the first loses part of
+its score and can still pass the final score threshold.
 
 <NmsExplorer />
 
@@ -145,19 +141,37 @@ duplicates survive. Soft-NMS lowers the scores of overlapping boxes in proportio
 
 DETR removes both anchors and NMS <Cite id="carion2020" />. A CNN backbone and a
 <NoteLink to="transformer">transformer</NoteLink> encoder process the image. A transformer decoder takes $N = 100$
-learned query vectors and outputs $N$ predictions, each a class, which may be "no object", and a box. Training first
-finds the one-to-one assignment $\hat\sigma$ of predictions to the $M \le N$ ground-truth objects that minimises the
-total matching cost,
+learned query vectors and outputs $N$ predictions, each a class distribution over the $K$ classes and "no object"
+($\varnothing$) and a box $\hat b$. Training first finds the one-to-one assignment $\hat\sigma$ of predictions to the
+$M \le N$ ground-truth objects $(c_i, b_i)$ that minimises the total matching cost,
 
 $$
 \hat\sigma = \argmin_{\sigma} \sum_{i=1}^{M} \mathcal{L}_{\text{match}}\paren{y_i, \hat y_{\sigma(i)}},
 $$
 
-where the cost combines the predicted probability of the true class with the $L_1$ and generalised IoU distances
-between boxes. The Hungarian algorithm solves this assignment in $O(N^3)$. The loss is then computed on matched pairs,
-and unmatched predictions are trained to output "no object". Because each object is matched to exactly one
-prediction, the network learns not to produce duplicates. DETR needed far longer training than Faster R-CNN (500 epochs
-on <Gloss name="coco" />) and was weaker on small objects.
+$$
+\begin{aligned}
+\mathcal{L}_{\text{match}}\paren{y_i, \hat y_j} = -\hat p_j(c_i) &+ \lambda_{1} {\norm{b_i - \hat b_j}}_1 \\
+&- \lambda_{\text{g}}\, \mathrm{GIoU}(b_i, \hat b_j),
+\end{aligned}
+$$
+
+where $\hat p_j(c_i)$ is the probability that prediction $j$ gives to the true class, boxes are in fractions of the
+image size, GIoU is the generalised IoU <Cite id="rezatofighi2019" />, and DETR uses $\lambda_1 = 5$ and
+$\lambda_{\text{g}} = 2$. The Hungarian algorithm solves this assignment in $O(N^3)$ <Cite id="kuhn1955" />. The loss is
+then computed on matched pairs, and every unmatched prediction is trained to output $\varnothing$. A second prediction
+of an already matched object is unmatched, so it is trained to say "no object": the network learns not to produce
+duplicates, and needs no NMS.
+
+<SetMatching />
+
+DETR needed 500 training epochs on <Gloss name="coco" /> and was weaker on small objects. Its successors kept the set
+loss and fixed both problems. Deformable DETR attends to a few sampled points around a reference location and across
+pyramid levels, and trains with ten times fewer epochs <Cite id="zhu2021deformabledetr" />. DINO adds denoising queries,
+noised copies of the true boxes that the decoder learns to repair, and reaches 49.4 AP on COCO after 12 epochs with a
+ResNet-50 backbone <Cite id="zhang2023dino" />. RT-DETR reaches 53.1 AP at 108 frames per second on one T4 GPU
+<Cite id="zhao2024rtdetr" />. The one-to-one assignment has also moved into the YOLO family: YOLOv10 trains a
+one-to-one head beside the usual one-to-many head and drops NMS at inference <Cite id="wang2024yolov10" />.
 
 ### Evaluation
 
@@ -167,19 +181,19 @@ classes (see <NoteLink to="mean-average-precision-for-detection" />). PASCAL VOC
 <Cite id="everingham2010" />. COCO averages over thresholds from 0.50 to 0.95 <Cite id="lin2014" />, which rewards
 precise localisation.
 
+### Practice
+
+Real-time detection on images and video uses one-stage detectors of the YOLO family or real-time DETR variants such as
+RT-DETR, chosen by their accuracy at a latency budget. Offline and accuracy-first systems use DETR-family detectors on
+large pretrained backbones; a plain <NoteLink to="vision-transformer" /> with a simple feature pyramid works as such a
+backbone <Cite id="li2022vitdet" />. When the classes are not fixed in advance, open-vocabulary detectors score boxes
+against text embeddings of class names, so a new class is added by writing
+its name <Cite id="minderer2022" />. Most detectors are pretrained or fine-tuned on COCO's 80 classes; the datasets are
+described in <NoteLink to="detection-and-segmentation-datasets" />.
+
 ## Worked example
 
-**Box encoding.** An anchor has centre $(100, 100)$ and size $64 \times 128$ pixels. The ground-truth box has centre
-$(110, 90)$ and size $80 \times 120$. The regression targets are
-
-$$
-t_x = \frac{10}{64} = 0.156, \quad t_y = \frac{-10}{128} = -0.078, \quad t_w = \log\frac{80}{64} = 0.223, \quad
-t_h = \log\frac{120}{128} = -0.065.
-$$
-
-All four are small numbers of order 0.1, whatever the pixel size of the object, which makes them easy to regress.
-
-**NMS.** Take the ten boxes of the figure above: four around person A (scores 0.95, 0.80, 0.70, 0.40), three around
+**NMS.** Take the ten boxes of the NMS figure: four around person A (scores 0.95, 0.80, 0.70, 0.40), three around
 person B (0.90, 0.75, 0.50) and three around object C (0.85, 0.60, 0.30). The best boxes of A and B have IoU 0.35. With
 $\tau = 0.5$ and no score threshold:
 
@@ -192,11 +206,32 @@ Three boxes remain, one per object. With $\tau = 0.3$, step 1 also deletes B 0.9
 B 0.75 has IoU 0.27 with A's box and survives, so B is still detected, but by a worse box. With $\tau = 0.7$, A 0.40
 (IoU 0.57) and C 0.60 (IoU 0.69) survive as duplicates and would count as <Gloss name="fp">false positives</Gloss>.
 
+Soft-NMS with $\sigma = 0.5$ multiplies B 0.90 by $\exp(-0.35^2 / 0.5) = 0.78$ when A 0.95 is kept, so B's best box
+keeps a score of 0.70. The near-duplicates of A, with IoUs from 0.57 to 0.77, fall to 0.21 or less.
+
+**Set matching.** The matching figure has a person and a car and six slots, scored with $\lambda_1 = 5$ and
+$\lambda_{\text{g}} = 2$. For the person, slot 1 gives the class probability 0.80, is at L1 distance 0.046 and has GIoU
+0.785; slot 2 gives 0.60, 0.117 and 0.651. Their costs are
+
+$$
+\begin{aligned}
+c_{\text{person}, 1} &= -0.80 + 5 \times 0.046 - 2 \times 0.785 = -2.14, \\
+c_{\text{person}, 2} &= -0.60 + 5 \times 0.117 - 2 \times 0.651 = -1.32.
+\end{aligned}
+$$
+
+For the car, slot 3 costs $-0.70 + 5 \times 0.058 - 2 \times 0.835 = -2.08$ and slot 4 costs
+$-0.55 + 5 \times 0.129 - 2 \times 0.644 = -1.19$. Every other pair costs more than 5, because the boxes are far apart
+and their GIoU is negative. The assignment of least total cost is person to slot 1 and car to slot 3, with total
+$-4.22$. Slots 2 and 4 are near-duplicates with class probabilities 0.60 and 0.55, and the loss trains both towards
+"no object".
+
 ## Assumptions
 
 - Objects are well described by axis-aligned rectangles. Thin diagonal objects, such as a pole seen at an angle, fill a
   small fraction of their box, and rotated-box or mask-based methods suit them better.
 - Objects of the same class rarely overlap heavily. Crowds violate this, and NMS then removes true detections.
+- The class list is fixed at training time, except for open-vocabulary detectors.
 
 ## Pitfalls
 
@@ -204,7 +239,7 @@ B 0.75 has IoU 0.27 with A's box and survives, so B is still detected, but by a 
   prediction handles overlap better.
 - **Small objects.** Downsampling in the backbone leaves few feature-map cells on a small object. Feature pyramids and
   higher input resolution help.
-- **Anchor design.** Anchors whose sizes and shapes do not cover the dataset's objects leave some objects with no
-  positive anchor, so they are never learned.
+- **Anchors that do not fit the data.** Anchors whose sizes and shapes do not cover the dataset's objects leave some
+  objects with no positive anchor, so they are never learned (see <NoteLink to="detection-heads-and-anchors" />).
 - **Comparing mean average precision across protocols.** VOC <Gloss name="ap" /> at IoU 0.5 and COCO AP averaged over
   0.50 to 0.95 often differ by about 20 points for the same detector.

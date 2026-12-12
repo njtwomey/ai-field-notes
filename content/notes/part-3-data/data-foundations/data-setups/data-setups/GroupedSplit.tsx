@@ -1,103 +1,156 @@
-import { useContext, useMemo, type ReactNode } from 'react'
-import {
-  Bars,
-  Curve,
-  Figure,
-  formatNumber,
-  FrameContext,
-  int,
-  Plot,
-  Points,
-  Readout,
-  slider,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
-import { blobs } from 'aifn-methods/data/synthetic'
-import { kNearestNeighbours } from 'aifn-methods/learning/neighbours'
-import { crossValidate, groupKFold, kFold } from 'aifn-compute/learning/validate'
-import { accuracy } from 'aifn-compute/learning/metrics'
-import { stream } from 'aifn-compute/foundation/random'
-import { fromData, slice, toFlat, type Tensor } from 'aifn-compute/foundation/tensor'
+import { useCallback, useMemo } from 'react'
+import { cartesian, histogram, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { kNeighboursClassifier } from 'omai-engine/learn'
+import { crossValidate, groupKFold, kFold } from 'omai-engine/learn/model-selection'
+import { foldIn, keyFromPath, normal, uniform } from 'omai-engine/random'
+import { toFlat } from 'omai-engine/tensor'
 
 const PANEL = 300
 const SPLITS = ['random 5-fold', 'grouped 5-fold']
 
-/** Plots inside a Figure take the frame's height; this gives the plots inside it a fixed height instead. */
-function FixedHeight({ height, children }: { height: number; children: ReactNode }) {
-  const frame = useContext(FrameContext)
-  return <FrameContext.Provider value={{ ...frame, height }}>{children}</FrameContext.Provider>
-}
-
 /** Rows that come in groups: random cross-validation scores a model on groups it has seen, grouped on new groups. */
 export function GroupedSplit() {
-  const state = useFigureState({
-    groups: int(30, { ge: 6, le: 100, suggestions: [10, 30, 60], label: 'groups (e.g. patients)' }),
-    rows: int(10, { ge: 2, le: 50, suggestions: [2, 10, 30], label: 'rows per group' }),
-    spread: slider(0.2, 5, 1, { step: 0.1, label: 'spread of rows within a group' }),
-    k: int(5, { ge: 1, le: 25, suggestions: [1, 5, 15], label: 'neighbours k' }),
-    seed: int(1, { ge: 1, le: 999, label: 'seed' }),
-  })
-  const { groups, rows, spread, k, seed } = state
+  const { values, set } = useParams({ groups: 30, rows: 10, spread: 1, k: 5, seed: 8 })
+  const { groups, rows, spread, k, seed } = values
   const view = useMemo(() => {
-    const d = blobs(stream(`data-setups/${seed}`), {
-      n: Array.from({ length: groups }, () => rows),
-      centers: groups,
-      sd: spread,
-    })
-    const group = Array.from(toFlat(d.y as Tensor))
+    // Isotropic Gaussian blobs (scikit-learn's make_blobs): group centres uniform in [-10, 10]², rows around them.
+    const key = keyFromPath(seed, 'data-setups', 'blobs')
+    const centres = toFlat(uniform(foldIn(key, 0), [groups, 2], { low: -10, high: 10 }))
+    const noise = toFlat(normal(foldIn(key, 1), [groups * rows, 2], { scale: spread }))
+    const group = Array.from({ length: groups * rows }, (_, i) => Math.floor(i / rows))
+    const x = group.map((g, i) => [
+      (centres[2 * g] ?? 0) + (noise[2 * i] ?? 0),
+      (centres[2 * g + 1] ?? 0) + (noise[2 * i + 1] ?? 0),
+    ])
     // The label is a property of the group, unrelated to where the group lies: odd groups are class 1.
     const label = group.map((g) => g % 2)
-    const data = {
-      kind: 'dataset' as const,
-      x: d.x,
-      y: fromData(Float64Array.from(label), [label.length]),
-      groups: group,
-    }
-    const model = kNearestNeighbours({ k })
-    const options = { stream: stream(`data-setups/cv/${seed}`) }
-    const random = crossValidate(model, data, kFold({ k: 5, shuffle: true }), [accuracy], options).mean.accuracy
-    const grouped = crossValidate(model, data, groupKFold({ k: 5 }), [accuracy], options).mean.accuracy
-    const x1 = Array.from(toFlat(slice(d.x, null, 0) as Tensor))
-    const x2 = Array.from(toFlat(slice(d.x, null, 1) as Tensor))
+    const data = { x, y: label }
+    const model = kNeighboursClassifier({ nNeighbors: k })
+    const options = { scoring: 'accuracy' as const, key: keyFromPath(0, `data-setups/cv/${seed}`) }
+    const random = crossValidate(model, data, { ...options, cv: kFold(5, { shuffle: true }) }).mean.accuracy
+    const grouped = crossValidate(model, data, { ...options, cv: groupKFold(5), groups: group }).mean.accuracy
+    const x1 = x.map((row) => row[0] ?? 0)
+    const x2 = x.map((row) => row[1] ?? 0)
     const pick = (c: number) => ({
       x: x1.filter((_, i) => label[i] === c),
       y: x2.filter((_, i) => label[i] === c),
     })
     return { random, grouped, class0: pick(0), class1: pick(1) }
   }, [groups, rows, spread, k, seed])
-  const px = useAxis({ label: 'x₁' })
-  const py = useAxis({ label: 'x₂' })
-  const sx = useAxis({ label: 'cross-validation', categories: SPLITS })
-  const sy = useAxis({ label: 'accuracy', range: [0, 1] })
+
+  const t = useTokens()
+  const buildRows = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          points([
+            { name: 'class 0', x: view.class0.x, y: view.class0.y, colour: t.tab0 },
+            { name: 'class 1', x: view.class1.x, y: view.class1.y, colour: t.tab1 },
+          ]),
+        ],
+        { figure: fig, title: 'Rows, coloured by class', x: { label: 'x₁' }, y: { label: 'x₂' } },
+      ),
+    [view, t],
+  )
+  const buildScores = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          // Bars of width 0.5 at x = 0 and 1 (an empty bin between them).
+          histogram([0, 1], {
+            bins: [-0.25, 0.25, 0.75, 1.25],
+            weights: [view.random, view.grouped],
+            name: 'estimate',
+            colour: t.tab2,
+            opacity: 1,
+          }),
+          lines([{ name: 'chance', x: [-0.5, 1.5], y: [0.5, 0.5], colour: t.muted, dash: 'dashed' }]),
+        ],
+        {
+          figure: fig,
+          title: 'Estimated accuracy',
+          x: {
+            label: 'cross-validation',
+            limits: [-0.5, 1.5],
+            ticks: { interval: 1 },
+            format: (v) => (Number.isInteger(v) ? (SPLITS[v] ?? '') : ''),
+          },
+          y: { label: 'accuracy', limits: [0, 1] },
+        },
+      ),
+    [view, t],
+  )
+
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Random against grouped cross-validation"
-      state={state}
-      hoverReadout={false}
       caption="Each group is a cloud of rows around its own centre, as repeated measurements of one patient would be. The class is a property of the group, assigned without regard to where the group lies, so a model can predict the class of a new group no better than chance (50%, dashed). Random 5-fold cross-validation puts rows of every group on both sides of the split, and k-nearest neighbours recognises the group from its own rows: the score is high. Grouped 5-fold cross-validation keeps each group in one fold and measures what the model does for a new group. Tight groups and few neighbours widen the gap; with two rows per group or a wide spread it narrows."
-      readouts={
+      controls={
         <>
-          <Readout label="random 5-fold accuracy" value={formatNumber(view.random)} />
-          <Readout label="grouped 5-fold accuracy" value={formatNumber(view.grouped)} />
-          <Readout label="rows" value={String(groups * rows)} />
+          <NumberField
+            label="groups (e.g. patients)"
+            value={groups}
+            onChange={(v) => set({ groups: v })}
+            min={6}
+            max={100}
+            integer
+            ladder={[10, 30, 60]}
+            slider={false}
+          />
+          <NumberField
+            label="rows per group"
+            value={rows}
+            onChange={(v) => set({ rows: v })}
+            min={2}
+            max={50}
+            integer
+            ladder={[2, 10, 30]}
+            slider={false}
+          />
+          <NumberField
+            label="spread of rows within a group"
+            value={spread}
+            onChange={(v) => set({ spread: v })}
+            min={0.2}
+            max={5}
+            step={0.1}
+          />
+          <NumberField
+            label="neighbours k"
+            value={k}
+            onChange={(v) => set({ k: v })}
+            min={1}
+            max={25}
+            integer
+            ladder={[1, 5, 15]}
+            slider={false}
+          />
+          <NumberField
+            label="seed"
+            value={seed}
+            onChange={(v) => set({ seed: v })}
+            min={1}
+            max={999}
+            integer
+            slider={false}
+          />
         </>
       }
+      readouts={[
+        { label: 'random 5-fold accuracy', value: formatNumber(view.random) },
+        { label: 'grouped 5-fold accuracy', value: formatNumber(view.grouped) },
+        { label: 'rows', value: String(groups * rows) },
+      ]}
     >
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <FixedHeight height={PANEL}>
-          <Plot x={px} y={py} title="Rows, coloured by class">
-            <Points name="class 0" x={view.class0.x} y={view.class0.y} slot={0} />
-            <Points name="class 1" x={view.class1.x} y={view.class1.y} slot={1} />
-          </Plot>
-        </FixedHeight>
-        <FixedHeight height={PANEL}>
-          <Plot x={sx} y={sy} title="Estimated accuracy">
-            <Bars name="estimate" x={[0, 1]} y={[view.random, view.grouped]} width={0.5} slot={2} />
-            <Curve name="chance" x={[-0.5, 1.5]} y={[0.5, 0.5]} muted dashed />
-          </Plot>
-        </FixedHeight>
+        <ResponsiveChart className="min-w-0" aspect={720 / PANEL} narrowAspect={360 / PANEL} build={buildRows} />
+        <ResponsiveChart className="min-w-0" aspect={720 / PANEL} narrowAspect={360 / PANEL} build={buildScores} />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

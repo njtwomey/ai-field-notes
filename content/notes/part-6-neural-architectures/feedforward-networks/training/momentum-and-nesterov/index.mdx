@@ -6,9 +6,9 @@ tags: [optimisation, deep-learning, training, momentum, worked-example]
 aliases: [Polyak momentum, Nesterov accelerated gradient, NAG, Nesterov momentum, accelerated gradient descent, SGD with momentum]
 requires: [gradient-descent, eigendecomposition]
 related: [adagrad-and-rmsprop, condition-number, learning-rate-schedules]
-references: [polyak1964, nesterov1983, nesterov2004, sutskever2013, goh2017, lessard2016, goodfellow2016]
+references: [polyak1964, nesterov1983, nesterov2004, sutskever2013, goh2017, lessard2016, goyal2017, pytorch2025sgd, goodfellow2016]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-05
 ---
 
 import { OptimiserComparison } from '../_shared/OptimiserComparison'
@@ -105,10 +105,36 @@ $\sqrt{\beta(1 - \eta\lambda)}$. The effective momentum shrinks in steep directi
 the momentum has carried the parameters up the far wall of a valley, the gradient at the look-ahead point already
 points back, and the velocity is corrected one step earlier than with heavy-ball momentum <Cite id="sutskever2013" />.
 
+### Nesterov momentum as libraries implement it
+
+The look-ahead form needs the gradient at a point other than the stored parameters. Deep-learning libraries store the
+look-ahead point instead. Write $\phivec_t = \thetavec_t + \beta\vvec_t$ for the look-ahead point and
+$\gvec_t = \nabla L(\phivec_t)$ for the gradient there. Then $\vvec_{t+1} - \beta\vvec_t = -\eta\gvec_t$, and
+
+$$
+\phivec_{t+1} - \phivec_t = (1 + \beta)\vvec_{t+1} - \beta\vvec_t = \beta\vvec_{t+1} - \eta\gvec_t .
+$$
+
+With the buffer $\bvec = -\vvec/\eta$, which obeys $\bvec_{t+1} = \beta\bvec_t + \gvec_t$, the update becomes
+
+$$
+\bvec_{t+1} = \beta\bvec_t + \nabla L(\phivec_t), \qquad \phivec_{t+1} = \phivec_t - \eta\paren{\nabla L(\phivec_t) + \beta\bvec_{t+1}}.
+$$
+
+The gradient is now taken at the stored point, as in plain momentum, and the step adds the fresh gradient to the
+momentum buffer once more. This is the form of PyTorch's `SGD(nesterov=True)` and of the engine's `sgd` that drives
+the figure below <Cite id="pytorch2025sgd" />. The two forms visit the same look-ahead points for a constant $\eta$, so
+their convergence rates agree. They differ in the first step, which the stored form takes as $(1 + \beta)\eta\gvec_0$,
+and so in step counts by one or two.
+
 For smooth <NoteLink to="convex-sets-and-functions">convex functions</NoteLink> that are not strongly convex, Nesterov's
 method reduces $L(\thetavec_t) - L^*$ as $O(1/t^2)$, where gradient descent achieves $O(1/t)$
 <Cite id="nesterov1983" />. No method whose steps are linear combinations of past gradients can do better than
 $O(1/t^2)$ on this class in the worst case <Cite id="nesterov2004" />.
+
+The figure runs the engine's update rules on three surfaces: the valley of the worked example below, the same valley
+rotated by $45°$, and Rosenbrock's curved valley $L(x, y) = (1 - x)^2 + 10(y - x^2)^2$. The step size $\eta$ and the
+coefficient $\beta$ are fields; the start point can be dragged.
 
 <OptimiserComparison initial={['sgd', 'momentum', 'nesterov']} />
 
@@ -125,9 +151,13 @@ Take $L(x, y) = \tfrac12(x^2 + 25y^2)$, so $\lambda_{\min} = 1$, $\lambda_{\max}
   regime, so both contract by $\sqrt{0.9} = 0.949$ per step. Nesterov with the same settings contracts the flat
   direction by $\sqrt{0.9 \times 0.97} = 0.934$ and the steep one by $\sqrt{0.9 \times 0.25} = 0.474$.
 
-In the figure, from the default start, the loss falls below $10^{-3}$ after 133 steps of gradient descent, 66 of
-momentum and 30 of Nesterov momentum. On the rotated valley the counts are the same, because all three methods are
-unchanged by a rotation of the parameters.
+In the figure, from the default start $(-2.5, 1)$, the loss falls below $10^{-3}$ after 133 steps of gradient descent,
+66 of momentum and 29 of Nesterov momentum. On the rotated valley the counts are the same, because all three methods
+are unchanged by a rotation of the parameters. Setting $\eta = 0.111$ and $\beta = 0.444$, the tuned values, brings
+momentum down to 20 steps. Nesterov momentum with the same two values diverges: its steep direction has
+$\eta\lambda_{\max} = 2.78$, and the tuning formulas above hold for heavy-ball momentum only. On the Rosenbrock surface,
+with $\eta = 0.01$ and $\beta = 0.9$, gradient descent does not reach $10^{-3}$ within 400 steps, momentum takes 80 and
+Nesterov momentum 38.
 
 ## Cost
 
@@ -144,9 +174,15 @@ gradient per step, evaluated at a different point.
 - **Stochastic gradients.** With noisy gradients, the velocity also averages the noise over about $1/(1 - \beta)$
   steps. Momentum does not remove the noise floor; a decreasing step size does; see
   <NoteLink to="learning-rate-schedules">learning-rate schedules</NoteLink>.
-- **Conventions differ.** Many libraries use $\vvec \leftarrow \beta\vvec + \nabla L$, $\thetavec \leftarrow \thetavec -
-  \eta\vvec$. This is the same method with the step size factored out of the velocity. The two differ when $\eta$
-  changes during training.
-- **Schedules for $\beta$.** Sutskever et al. trained deep autoencoders and recurrent networks with plain stochastic
-  gradients, using Nesterov momentum with $\beta$ raised towards $0.99$ over training and a careful initialisation
-  <Cite id="sutskever2013" />.
+- **Conventions differ.** Many libraries use $\vvec \leftarrow \beta\vvec + \nabla L$ and
+  $\thetavec \leftarrow \thetavec - \eta\vvec$. This is the same method with the step size factored out of the
+  velocity. The two differ when $\eta$ changes during training: the library form applies a new step size to the whole
+  accumulated velocity at once.
+- **Defaults in practice.** $\beta = 0.9$ is the usual value. <Gloss name="sgd">Stochastic gradient descent</Gloss> with
+  momentum $0.9$, a step size scaled in proportion to the batch size, a warmup and a decaying schedule is the standard
+  recipe for training <NoteLink to="convolutional-networks">convolutional networks</NoteLink> on
+  <Gloss name="imagenet" /> <Cite id="goyal2017" />. Adaptive optimisers keep a momentum term too: the first moment of
+  <NoteLink to="adam">Adam</NoteLink> is a momentum buffer with $\beta_1 = 0.9$.
+- **Schedules for $\beta$.** Sutskever et al. trained deep <NoteLink to="autoencoder">autoencoders</NoteLink> and
+  <NoteLink to="recurrent-networks">recurrent networks</NoteLink> with plain stochastic gradients, using Nesterov
+  momentum with $\beta$ raised towards $0.99$ over training and a careful initialisation <Cite id="sutskever2013" />.

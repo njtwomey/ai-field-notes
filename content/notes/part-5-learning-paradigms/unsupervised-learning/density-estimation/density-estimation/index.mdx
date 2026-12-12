@@ -1,24 +1,112 @@
 ---
 title: 'Density estimation'
 kind: overview
-summary: 'Estimating a probability density from a sample: parametric fits by maximum likelihood, histograms, kernel and nearest-neighbour estimates, mixture models and estimators of unnormalised models, with bandwidth choice and the curse of dimension as the recurring problems.'
+summary: 'Estimating a probability density from a sample: maximum-likelihood fits of a family, histograms, kernel and nearest-neighbour estimates, and noise-contrastive estimation of unnormalised models. Bandwidth choice and the curse of dimension recur throughout.'
 tags: [density-estimation, unsupervised, nonparametric]
 aliases: []
 requires: [random-variable]
-related: [density-ratio-estimation, gaussian-mixture-model, normalising-flow, energy-based-models]
-references: []
-status: stub
-updated: 2026-10-17
+related: [density-ratio-estimation, gaussian-mixture-model, normalising-flow, energy-based-models, anomaly-detection, unsupervised-learning]
+references: [silverman1986, scott2015, wasserman2006]
+status: draft
+updated: 2026-12-11
 ---
 
 <Definition>
-To be written.
+Density estimation constructs an estimate $\hat f$ of the probability density $f$ of a random variable from an
+independent sample $\xvec_1, \dots, \xvec_n \in \reals^d$ drawn from $f$. A parametric estimate fits a family
+$p_{\thetavec}$ with a fixed number of parameters. A nonparametric estimate, such as a histogram or a kernel density
+estimate, lets the sample set the shape and has a smoothing parameter in place of a family. An estimate is judged by how
+far it is from $f$, measured by the integrated squared error $\int(\hat f - f)^2$ or by the
+<Gloss name="kl">Kullback–Leibler divergence</Gloss> $\KL(f \,\|\, \hat f)$ <Cite id="silverman1986" />.
 </Definition>
 
 ## What it is for
 
+A density answers questions that a sample alone does not: the probability of a region, the number and location of
+modes, and how unusual a new point is. Machine learning uses these answers in several places.
+
+- <NoteLink to="anomaly-detection">Anomaly detection</NoteLink> flags points where an estimated density is low.
+- <NoteLink to="generative-classifiers">Generative classifiers</NoteLink> such as <NoteLink to="naive-bayes">naive
+  Bayes</NoteLink> and <NoteLink to="quadratic-discriminant-analysis">quadratic discriminant analysis</NoteLink>
+  estimate one density per class and classify by Bayes' rule.
+- <NoteLink to="mean-shift">Mean shift</NoteLink> clusters points by the mode of a kernel density estimate that each one
+  climbs to.
+- Importance weights for <NoteLink to="dataset-shift">covariate shift</NoteLink> are ratios of two densities
+  (<NoteLink to="density-ratio-estimation">density-ratio estimation</NoteLink>).
+- Exploratory analysis plots a histogram or a kernel density estimate to show the shape of a distribution.
+
+In many dimensions, density estimation is the problem that <NoteLink to="deep-generative-models">deep generative
+models</NoteLink> solve: a <NoteLink to="normalising-flow">normalising flow</NoteLink> or an
+<NoteLink to="autoregressive-generative-models">autoregressive model</NoteLink> is a parametric density with very many
+parameters, fitted by maximum likelihood.
+
 ## Main ideas
+
+**A family or a smoothing parameter.** <NoteLink to="parametric-density-estimation">Parametric density
+estimation</NoteLink> maximises the log-likelihood $\sum_i \log p_{\thetavec}(\xvec_i)$ over a family. When the family
+contains $f$, its error falls at the parametric rate $1/n$. When it does not, the error converges to the divergence from
+$f$ to the closest member of the family, and more data cannot remove it. A
+<NoteLink to="gaussian-mixture-model">Gaussian mixture</NoteLink> sits between the two approaches: a parametric family
+whose component count grows with the data.
+
+**Local averaging trades bias against variance.** A <NoteLink to="histogram-density-estimation">histogram</NoteLink>
+counts points in bins of width $h$, a <NoteLink to="kernel-density-estimation">kernel density estimate</NoteLink>
+averages a bump of width $h$ centred on each point, and a
+<NoteLink to="k-nearest-neighbour-density-estimation">$k$-nearest-neighbour estimate</NoteLink> divides $k$ by the
+volume of the ball that holds $k$ points. A wide window averages many points and blurs the shape, so the bias grows; a
+narrow one averages few points, so the variance grows. Balancing the two gives a mean integrated squared error that
+falls as $n^{-2/3}$ for a histogram and $n^{-4/5}$ for a kernel estimate with a second-order kernel, slower than the
+parametric $1/n$.
+
+**The smoothing parameter is chosen from the data.** <NoteLink to="bandwidth-selection">Bandwidth selection</NoteLink>
+uses a rule of thumb that assumes a normal density (Silverman's, Scott's), cross-validation of the integrated squared
+error or of the likelihood, or a plug-in estimate of the curvature term in the error formula, such as Sheather–Jones.
+Rules of thumb oversmooth a multimodal density. The choice of bandwidth matters far more than the choice of kernel.
+
+**Dimension slows every nonparametric estimate.** In $d$ dimensions the bandwidth becomes a matrix, and the error of a
+kernel estimate falls as $n^{-4/(d+4)}$ <Cite id="scott2015" />. For a standard normal target, a kernel estimate needs
+4 points in one dimension and 842,000 in ten for the same relative accuracy at the mode <Cite id="silverman1986" />.
+<NoteLink to="multivariate-kernel-density-estimation">Multivariate kernel density estimation</NoteLink> develops the
+bandwidth matrix and the rate. Beyond a few dimensions, practice turns to parametric and semi-parametric models.
+
+**Unnormalised models need other estimators.** A model $\tilde p_{\thetavec}(\xvec) / Z(\thetavec)$ whose normaliser
+$Z(\thetavec) = \int \tilde p_{\thetavec}$ cannot be computed has no tractable likelihood.
+<NoteLink to="noise-contrastive-estimation">Noise-contrastive estimation</NoteLink> fits it by
+<NoteLink to="logistic-regression">logistic regression</NoteLink> of the data against samples from a known noise
+density, with $\log Z$ as one more parameter. Score matching and <Gloss name="contrastive-divergence">contrastive
+divergence</Gloss>, the estimators of <NoteLink to="energy-based-models">energy-based models</NoteLink>, avoid the
+normaliser in other ways.
+
+**Held-out log-likelihood compares estimators.** The mean log density of held-out points estimates
+$-\entropy(f) - \KL(f \,\|\, \hat f)$, so a higher score means a smaller divergence from the truth. The score ranks only
+estimates that integrate to 1 and are positive wherever data can fall.
+<NoteLink to="comparing-density-estimators">Comparing density estimators</NoteLink> applies it to five estimators as the
+sample grows, in one and in two dimensions.
 
 ## How the notes fit together
 
+- Start with <NoteLink to="parametric-density-estimation" /> for maximum likelihood, then
+  <NoteLink to="histogram-density-estimation" /> for the simplest nonparametric estimate and its bias–variance analysis.
+- <NoteLink to="kernel-density-estimation" /> is the central note. <NoteLink to="bandwidth-selection" />,
+  <NoteLink to="multivariate-kernel-density-estimation" /> and <NoteLink to="k-nearest-neighbour-density-estimation" />
+  each build on it: the first chooses its bandwidth, the second extends it to $d$ dimensions, and the third lets the
+  bandwidth follow the local density.
+- <NoteLink to="noise-contrastive-estimation" /> stands apart. It needs logistic regression and
+  <NoteLink to="density-ratio-by-classification">density ratios by classification</NoteLink> rather than the
+  smoothing notes.
+- <NoteLink to="comparing-density-estimators" /> comes last and uses every estimator in the topic.
+
 ## Prerequisites and next steps
+
+The notes assume a <NoteLink to="random-variable">random variable</NoteLink> and its density,
+<NoteLink to="expectation">expectation</NoteLink> and <NoteLink to="taylor-series">Taylor series</NoteLink> for the
+bias calculations, and the <NoteLink to="exponential-family">exponential family</NoteLink> for the parametric note.
+<NoteLink to="estimation">Estimation</NoteLink> covers the statistical background of fitting parameters.
+
+The topic leads to <NoteLink to="density-ratio-estimation">density-ratio estimation</NoteLink>, which estimates $f/g$
+without estimating either density; to <NoteLink to="gaussian-mixture-model">Gaussian mixtures</NoteLink> and
+<NoteLink to="expectation-maximisation">expectation–maximisation</NoteLink>; and to the deep generative models of Part
+VI, which estimate densities in thousands of dimensions: <NoteLink to="normalising-flow">normalising flows</NoteLink>,
+<NoteLink to="neural-autoregressive-density-estimators">neural autoregressive density estimators</NoteLink>,
+<NoteLink to="energy-based-models">energy-based models</NoteLink> and
+<NoteLink to="score-based-generative-models">score-based generative models</NoteLink> <Cite id="wasserman2006" />.

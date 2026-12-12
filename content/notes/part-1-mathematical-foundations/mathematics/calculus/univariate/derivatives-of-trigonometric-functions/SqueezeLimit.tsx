@@ -1,21 +1,18 @@
-import { useContext, useMemo, type ReactNode } from 'react'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points, polygons } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  Curve,
-  Figure,
-  formatNumber,
-  FrameContext,
-  Handle,
-  Plot,
-  Points,
-  Readout,
-  Shapes,
-  slider,
-  useAxis,
-  useElementSize,
-  useFigureState,
-  type FilledShape,
-} from 'aifn-render'
-import { linspace, toFlat } from 'aifn-compute/foundation/tensor'
+  DraggableLine,
+  DraggablePoints,
+  FigureFrame,
+  NumberField,
+  onCircle,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { linspace, toFlat } from 'omai-engine/tensor'
 
 const H_MIN = 0.05
 const H_MAX = 1.1
@@ -27,103 +24,136 @@ const RATIO = HS.map((h) => Math.sin(h) / h)
 const LOWER = HS.map(Math.cos)
 const ONE = HS.map(() => 1)
 
-/** Plots inside a Figure take the frame's height; this gives the plots inside it a fixed height instead. */
-function FixedHeight({ height, children }: { height: number; children: ReactNode }) {
-  const frame = useContext(FrameContext)
-  return <FrameContext.Provider value={{ ...frame, height }}>{children}</FrameContext.Provider>
-}
-
 /**
  * The squeeze behind sin h / h → 1. For 0 < h < π/2 the triangle OAP lies inside the sector OAP, which lies inside the
  * triangle OAT, so ½ sin h ≤ ½ h ≤ ½ tan h, and dividing by ½ sin h traps sin h / h between cos h and 1.
  */
 export function SqueezeLimit() {
-  const state = useFigureState({
-    h: slider(H_MIN, H_MAX, 0.9, { step: 0.01, label: 'angle h (rad)' }),
-  })
-  const { h } = state
+  const { values, set } = useParams({ h: 0.9 })
+  const tokens = useTokens()
+  const { h } = values
   const c = Math.cos(h)
   const s = Math.sin(h)
   const t = Math.tan(h)
+  const setH = (v: number) => set({ h: Math.min(H_MAX, Math.max(H_MIN, Math.round(v * 100) / 100)) })
 
-  const shapes = useMemo((): FilledShape[] => {
+  const areas = useMemo(() => {
     const arc = toFlat(linspace(0, h, 64)).map((u): [number, number] => [Math.cos(u), Math.sin(u)])
-    return [
+    return polygons([
       {
-        contours: [
-          [
-            [0, 0],
-            [1, 0],
-            [1, t],
-          ],
+        points: [
+          [0, 0],
+          [1, 0],
+          [1, t],
         ],
-        tone: 2,
+        colour: tokens.tab2,
         opacity: 0.18,
+        edges: false,
       },
-      { contours: [[[0, 0], ...arc]], tone: 1, opacity: 0.3 },
+      { points: [[0, 0], ...arc], colour: tokens.tab1, opacity: 0.3, edges: false },
       {
-        contours: [
-          [
-            [0, 0],
-            [1, 0],
-            [c, s],
-          ],
+        points: [
+          [0, 0],
+          [1, 0],
+          [c, s],
         ],
-        tone: 0,
+        colour: tokens.tab0,
         opacity: 0.45,
+        edges: false,
       },
-    ]
-  }, [h, c, s, t])
-  const edges = useMemo(() => ({ x: [0, 1, 1, 0, c], y: [0, 0, t, 0, s] }), [c, s, t])
+    ])
+  }, [h, c, s, t, tokens])
 
-  const [cell, size] = useElementSize<HTMLDivElement>()
-  const height = Math.max(240, Math.round(size.width))
-
-  const x = useAxis({ label: 'x', range: [-0.2, 1.25] })
-  const y = useAxis({ label: 'y', range: [-0.2, 2.1], equal: x })
-  const hx = useAxis({ label: 'h (rad)', range: [0, H_MAX] })
-  const ry = useAxis({ label: 'value', range: [0, 1.1] })
+  const buildAreas = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          areas,
+          lines([
+            { x: CIRCLE.x, y: CIRCLE.y, colour: tokens.muted },
+            { x: TANGENT_LINE.x, y: TANGENT_LINE.y, colour: tokens.muted, dash: 'dashed' },
+            { x: [0, 1, 1, 0, c], y: [0, 0, t, 0, s], colour: tokens.fg, width: 1 },
+          ]),
+        ],
+        {
+          figure: fig,
+          title: 'three nested areas',
+          x: { label: 'x', limits: [-0.2, 1.25] },
+          y: { label: 'y', limits: [-0.2, 2.1] },
+          aspect: 'equal',
+          legend: false,
+        },
+      ),
+    [areas, c, s, t, tokens],
+  )
+  const buildSqueeze = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: '1', x: HS, y: ONE, colour: tokens.muted, dash: 'dashed' },
+            { name: 'sin h / h', x: HS, y: RATIO, colour: tokens.tab1 },
+            { name: 'cos h', x: HS, y: LOWER, colour: tokens.tab0 },
+          ]),
+          points([{ name: 'at h', x: [h, h], y: [s / h, c], colour: tokens.fg, size: 7 }]),
+        ],
+        {
+          figure: fig,
+          title: 'the squeeze',
+          x: { label: 'h (rad)', limits: [0, H_MAX] },
+          y: { label: 'value', limits: [0, 1.1] },
+        },
+      ),
+    [h, s, c, tokens],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Squeezing sin h / h"
-      state={state}
       caption="Drag the point P = (cos h, sin h) along the unit circle. A = (1, 0), and T = (1, tan h) is where the ray OP meets the tangent line x = 1. Three nested regions share the vertex O: the triangle OAP (blue, area ½ sin h), the sector OAP (orange, area ½ h, because the angle is in radians) and the triangle OAT (green, area ½ tan h). Their areas are in increasing order for every h in (0, π/2). Dividing by ½ sin h and taking reciprocals gives cos h ≤ sin h / h ≤ 1, drawn on the right. As h → 0 the lower bound cos h rises to 1, so sin h / h is squeezed to 1."
-      readouts={
-        <>
-          <Readout label="½ sin h (triangle OAP)" value={formatNumber(s / 2)} />
-          <Readout label="½ h (sector)" value={formatNumber(h / 2)} />
-          <Readout label="½ tan h (triangle OAT)" value={formatNumber(t / 2)} />
-          <Readout label="cos h" value={formatNumber(c)} />
-          <Readout label="sin h / h" value={formatNumber(s / h)} />
-        </>
+      controls={
+        <NumberField
+          label="angle h (rad)"
+          value={h}
+          onChange={(v) => set({ h: v })}
+          min={H_MIN}
+          max={H_MAX}
+          step={0.01}
+        />
       }
+      readouts={[
+        { label: '½ sin h (triangle OAP)', value: formatNumber(s / 2) },
+        { label: '½ h (sector)', value: formatNumber(h / 2) },
+        { label: '½ tan h (triangle OAT)', value: formatNumber(t / 2) },
+        { label: 'cos h', value: formatNumber(c) },
+        { label: 'sin h / h', value: formatNumber(s / h) },
+      ]}
     >
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <div ref={cell}>
-          <Plot x={x} y={y} fitHeight legend={false} title="three nested areas">
-            <Shapes name="areas" shapes={shapes} />
-            <Curve name="unit circle" x={CIRCLE.x} y={CIRCLE.y} muted silent />
-            <Curve name="tangent line x = 1" x={TANGENT_LINE.x} y={TANGENT_LINE.y} muted dashed silent />
-            <Curve name="edges" x={edges.x} y={edges.y} emphasis width={1} silent />
-            <Handle
-              kind="point"
-              at={[c, s]}
-              label="P"
-              onDrag={([a, b]) => state.set('h', Math.min(H_MAX, Math.max(H_MIN, Math.atan2(b, a))))}
+        <ResponsiveChart
+          square
+          build={buildAreas}
+          overlay={
+            <DraggablePoints
+              points={[[c, s]]}
+              labels={['P']}
+              colour={tokens.fg}
+              constrain={onCircle([0, 0], 1)}
+              onChange={(pts) => {
+                const p = pts[0]
+                if (p !== undefined) setH(Math.atan2(p[1], p[0]))
+              }}
             />
-          </Plot>
-        </div>
-        <FixedHeight height={height}>
-          <Plot x={hx} y={ry} title="the squeeze">
-            <Curve name="1" x={HS} y={ONE} muted dashed />
-            <Curve name="sin h / h" x={HS} y={RATIO} slot={1} />
-            <Curve name="cos h" x={HS} y={LOWER} slot={0} />
-            <Points name="at h" x={[h, h]} y={[s / h, c]} emphasis size={7} live />
-            <Handle {...state.handle('h', { label: 'h' })} />
-          </Plot>
-        </FixedHeight>
+          }
+        />
+        <ResponsiveChart
+          square
+          build={buildSqueeze}
+          overlay={<DraggableLine axis="x" value={h} onChange={setH} min={H_MIN} max={H_MAX} step={0.01} label="h" />}
+        />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

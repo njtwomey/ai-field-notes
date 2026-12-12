@@ -124,12 +124,12 @@ The figure trains a <Gloss name="relu" /> network $2 \to 16 \to 16 \to 2$ withou
 epochs on 150 normal points in two Gaussian blobs. An unseen class of 47 anomalies sits between the blobs, near
 $(0, 1.3)$. The threshold is the 95th percentile of the training scores.
 
-- With $\eta = 0$, the model is Deep SVDD. The network interpolates between the blobs, and 49 % of the unseen cluster
-  scores above the threshold.
-- With $\eta = 1$ and three labelled anomalies drawn from the same cluster, 96 % of the cluster is flagged. The
-  labels raise the scores of the region between the blobs.
-- The <Gloss name="auroc">area under the ROC curve</Gloss> on anomalies drawn uniformly over the square falls from
-  $0.956$ to $0.911$. The push away from three points reshapes the map elsewhere too. Labels help most on anomalies like
+- With $\eta = 0$, the model is Deep SVDD. The network interpolates between the blobs, and 35 of the 47 points of the
+  unseen cluster (74 %) score above the threshold.
+- With $\eta = 1$ and three labelled anomalies drawn from the same cluster, all 47 are flagged. The labels raise the
+  scores of the region between the blobs.
+- The <Gloss name="auroc">area under the ROC curve</Gloss> on the unseen cluster rises from $0.927$ to $0.999$. On
+  anomalies drawn uniformly over the square it moves only from $0.882$ to $0.898$. Labels help most on anomalies like
   the labelled ones.
 
 Moving the labelled anomalies moves the high-score region with them. A labelled anomaly placed inside a normal blob

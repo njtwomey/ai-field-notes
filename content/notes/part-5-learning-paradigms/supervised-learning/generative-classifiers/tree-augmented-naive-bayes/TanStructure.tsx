@@ -1,6 +1,9 @@
 import { useMemo, useState } from 'react'
-import { choice, Diagram, Figure, link, MathText, Player, Readout, useFigureState, variable } from 'aifn-render'
-import type { DiagramEdge, DiagramSpec } from 'aifn-render'
+import { FigureFrame, Player, Select, useParams, usePlayback } from 'omai-render/react'
+import { MathText } from '@/components/content/MathText'
+import { link, variable } from '@/components/diagram/components'
+import { Diagram } from '@/components/diagram/Diagram'
+import type { DiagramEdge, DiagramSpec } from '@/components/diagram/types'
 
 /** The worked example's 16 training rows: class c, then features x1..x4. */
 const DATA = [
@@ -108,21 +111,18 @@ const COMPLETE: [number, number][] = [
 ]
 
 type View = 'kruskal' | 'nb' | 'tan'
+const VIEW_OPTIONS: { value: View; label: string }[] = [
+  { value: 'kruskal', label: "Kruskal's algorithm" },
+  { value: 'nb', label: 'naive Bayes' },
+  { value: 'tan', label: 'TAN' },
+]
 
 /** The complete graph of conditional mutual informations, Kruskal's algorithm on it, and the resulting TAN. */
 export function TanStructure() {
-  const state = useFigureState({
-    view: choice<View>(
-      [
-        { value: 'kruskal', label: "Kruskal's algorithm" },
-        { value: 'nb', label: 'naive Bayes' },
-        { value: 'tan', label: 'TAN' },
-      ],
-      'kruskal',
-      { label: 'view' },
-    ),
-  })
-  const [steps, setSteps] = useState(0)
+  const { values, set } = useParams({ view: 'kruskal' as View })
+  const view = values.view
+  const walk = usePlayback(EDGES.length + 1, { fps: 60 })
+  const steps = walk.frame
   const [root, setRoot] = useState(0)
   const accepted = kruskal(steps)
   const next = EDGES[steps]
@@ -131,7 +131,7 @@ export function TanStructure() {
   const tan = useMemo(() => evaluate(directed(root)), [root])
 
   let spec: DiagramSpec
-  if (state.view === 'kruskal') {
+  if (view === 'kruskal') {
     const ends = next ? [id(next.i), id(next.j)] : []
     spec = {
       unit: 48,
@@ -150,7 +150,7 @@ export function TanStructure() {
     const parents = directed(root)
     const edges: DiagramEdge[] = Array.from({ length: D }, (_, i) => link('c', id(i)))
     // Tree edges run along the feature row, bowing below it so that they clear the features in between.
-    if (state.view === 'tan')
+    if (view === 'tan')
       parents.forEach((p, i) => {
         if (p !== null) edges.push(link(id(p), id(i), true, { highlight: true, route: 'curve', bend: 0.35 * (i - p) }))
       })
@@ -159,7 +159,7 @@ export function TanStructure() {
       nodes: [
         variable('c', 2.25, 0, '$c$'),
         ...Array.from({ length: D }, (_, i) =>
-          variable(id(i), 1.5 * i, 1.8, `$x_${i + 1}$`, { highlight: state.view === 'tan' && i === root }),
+          variable(id(i), 1.5 * i, 1.8, `$x_${i + 1}$`, { highlight: view === 'tan' && i === root }),
         ),
       ],
       edges,
@@ -173,13 +173,15 @@ export function TanStructure() {
   const treeWeight = EDGES.reduce((s, e, k) => s + (k < steps && accepted[k] ? e.w : 0), 0)
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
+      exportFormats={[]}
       title="Learning the TAN structure"
-      state={state}
       caption={
         <MathText
           text={
-            state.view === 'kruskal'
+            view === 'kruskal'
               ? 'Edge weights are the conditional mutual informations $I(x_i; x_j \\mid c)$ in bits, from the worked example. The player considers edges from heaviest to lightest: a coloured edge is accepted into the tree, a dashed edge is rejected because it would close a cycle. The coloured nodes are the ends of the next edge.'
               : 'The class $c$ is a parent of every feature. In the TAN graph the coloured arrows are the maximum spanning tree, directed away from the coloured root; click a feature to make it the root. The training log-likelihood does not change with the root.'
           }
@@ -187,55 +189,48 @@ export function TanStructure() {
       }
       controls={
         <>
-          {state.view === 'kruskal' && (
-            <Player
-              value={steps}
-              onChange={setSteps}
-              count={EDGES.length + 1}
-              label="edges considered"
-              format={(k) => `${k} of ${EDGES.length}`}
-            />
+          <Select label="view" value={view} options={VIEW_OPTIONS} onChange={(v) => set({ view: v })} />
+          {view === 'kruskal' && (
+            <div className="w-full">
+              <Player controller={walk} stamp={(k) => `${k} of ${EDGES.length} edges considered`} />
+            </div>
           )}
         </>
       }
       readouts={
-        state.view === 'kruskal' ? (
-          <>
-            <Readout label="step" value={`${steps} / ${EDGES.length}`} />
-            <Readout
-              label="next"
-              value={
-                done ? (
+        view === 'kruskal'
+          ? [
+              { label: 'step', value: `${steps} / ${EDGES.length}` },
+              {
+                label: 'next',
+                value: done ? (
                   'done'
                 ) : (
                   <MathText
                     text={`$x_${next.i + 1}$–$x_${next.j + 1}$ (${next.w.toFixed(3)} bits) ${verdict(steps)}`}
                   />
-                )
-              }
-            />
-            <Readout label="tree weight (bits)" value={treeWeight.toFixed(3)} />
-          </>
-        ) : (
-          <>
-            <Readout label="training log-likelihood (bits)" value={(state.view === 'nb' ? nb : tan).ll.toFixed(2)} />
-            <Readout
-              label={<MathText text="$p(c = 1 \mid \xvec = (1, 1, 1, 0))$" />}
-              value={(state.view === 'nb' ? nb : tan).posterior.toFixed(3)}
-            />
-          </>
-        )
+                ),
+              },
+              { label: 'tree weight (bits)', value: treeWeight.toFixed(3) },
+            ]
+          : [
+              { label: 'training log-likelihood (bits)', value: (view === 'nb' ? nb : tan).ll.toFixed(2) },
+              {
+                label: <MathText text="$p(c = 1 \mid \xvec = (1, 1, 1, 0))$" />,
+                value: (view === 'nb' ? nb : tan).posterior.toFixed(3),
+              },
+            ]
       }
     >
       <Diagram
         spec={spec}
         ariaLabel={
-          state.view === 'kruskal'
+          view === 'kruskal'
             ? 'Complete graph over four features weighted by conditional mutual information'
             : 'Class node with arrows to four features, plus tree edges between features in the TAN view'
         }
-        onNodeClick={state.view === 'tan' ? (n) => n.startsWith('x') && setRoot(Number(n.slice(1)) - 1) : undefined}
+        onNodeClick={view === 'tan' ? (n) => n.startsWith('x') && setRoot(Number(n.slice(1)) - 1) : undefined}
       />
-    </Figure>
+    </FigureFrame>
   )
 }

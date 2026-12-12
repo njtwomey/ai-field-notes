@@ -1,21 +1,11 @@
-import { useMemo } from 'react'
-import {
-  choice,
-  Curve,
-  Diagram,
-  factor,
-  Figure,
-  float,
-  formatNumber,
-  link,
-  Plot,
-  Points,
-  Readout,
-  useAxis,
-  useFigureState,
-  variable,
-} from 'aifn-render'
-import type { DiagramSpec } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { Choice, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { factor, link, variable } from '@/components/diagram/components'
+import { Diagram } from '@/components/diagram/Diagram'
+import type { DiagramSpec } from '@/components/diagram/types'
 
 type Weapon = 'unknown' | 'revolver' | 'dagger'
 type Hair = 'unknown' | 'found' | 'absent'
@@ -38,73 +28,93 @@ function posterior(prior: number, messages: [number, number][]) {
 
 const STEPS = [0, 1, 2]
 
+const WEAPONS: { value: Weapon; label: string }[] = [
+  { value: 'unknown', label: 'not yet' },
+  { value: 'revolver', label: 'revolver' },
+  { value: 'dagger', label: 'dagger' },
+]
+const HAIRS: { value: Hair; label: string }[] = [
+  { value: 'unknown', label: 'not checked' },
+  { value: 'found', label: 'found' },
+  { value: 'absent', label: 'not found' },
+]
+
 /** Toggle the evidence and watch the belief about the murderer change, one factor message at a time. */
 export function MurderMystery() {
-  const state = useFigureState({
-    prior: float(0.3, { min: 0.05, max: 0.95, step: 0.05, label: 'prior P(Grey)', format: (v) => v.toFixed(2) }),
-    weapon: choice<Weapon>(
-      [
-        { value: 'unknown', label: 'not yet' },
-        { value: 'revolver', label: 'revolver' },
-        { value: 'dagger', label: 'dagger' },
-      ],
-      'revolver',
-      { label: 'weapon found' },
-    ),
-    hair: choice<Hair>(
-      [
-        { value: 'unknown', label: 'not checked' },
-        { value: 'found', label: 'found' },
-        { value: 'absent', label: 'not found' },
-      ],
-      'found',
-      { label: 'grey hair at the scene' },
-    ),
-  })
+  const t = useTokens()
+  const { values, set } = useParams({ prior: 0.3, weapon: 'revolver' as Weapon, hair: 'found' as Hair })
 
-  const { steps, points } = useMemo(() => {
-    const wMsg: [number, number] = [weaponLik(state.weapon, 'grey'), weaponLik(state.weapon, 'auburn')]
-    const hMsg: [number, number] = [hairLik(state.hair, 'grey'), hairLik(state.hair, 'auburn')]
-    const steps = [posterior(state.prior, []), posterior(state.prior, [wMsg]), posterior(state.prior, [wMsg, hMsg])]
-    const points = [
-      { name: 'P(Grey)', x: STEPS, y: steps, slot: 0 },
-      { name: 'after each clue', x: STEPS, y: steps, emphasis: true },
-    ] as const
-    return { steps, points }
-  }, [state.prior, state.weapon, state.hair])
+  const steps = useMemo(() => {
+    const wMsg: [number, number] = [weaponLik(values.weapon, 'grey'), weaponLik(values.weapon, 'auburn')]
+    const hMsg: [number, number] = [hairLik(values.hair, 'grey'), hairLik(values.hair, 'auburn')]
+    return [posterior(values.prior, []), posterior(values.prior, [wMsg]), posterior(values.prior, [wMsg, hMsg])]
+  }, [values.prior, values.weapon, values.hair])
   const final = steps[2]
-  const weaponSeen = state.weapon !== 'unknown'
-  const hairSeen = state.hair !== 'unknown'
+  const weaponSeen = values.weapon !== 'unknown'
+  const hairSeen = values.hair !== 'unknown'
   const spec = useMemo((): DiagramSpec => graph(final, weaponSeen, hairSeen), [final, weaponSeen, hairSeen])
 
-  const xAxis = useAxis({ label: 'clues included (0 = prior, 1 = weapon, 2 = weapon and hair)', range: [0, 2] })
-  const yAxis = useAxis({ label: 'P(Grey is the murderer)', range: [0, 1] })
-  return (
-    <Figure
-      title="Updating the belief about the murderer"
-      state={state}
-      caption="Choose the evidence. The murderer node is shaded by the posterior probability that Grey did it, and observed clues are filled. The chart follows P(Grey) from the prior, through the weapon factor's message, to the hair factor's message. The probabilities of each clue under each suspect are those of Model-Based Machine Learning, chapter 1."
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([{ name: 'P(Grey)', x: STEPS, y: steps, colour: t.tab0, width: 2 }]),
+          points([{ name: 'after each clue', x: STEPS, y: steps, colour: t.fg, symbol: 'diamond', size: 12 }]),
+        ],
+        {
+          figure: fig,
+          x: {
+            label: 'clues included (0 = prior, 1 = weapon, 2 = weapon and hair)',
+            limits: [0, 2],
+            ticks: { interval: 1 },
+          },
+          y: { label: 'P(Grey is the murderer)', limits: [0, 1] },
+        },
+      ),
+    [steps, t],
+  )
 
-      readouts={
+  return (
+    <FigureFrame
+      width="fill"
+      height="auto"
+      title="Updating the belief about the murderer"
+      caption="Choose the evidence. The murderer node is shaded by the posterior probability that Grey did it, and observed clues are filled. The chart follows P(Grey) from the prior, through the weapon factor's message, to the hair factor's message. The probabilities of each clue under each suspect are those of Model-Based Machine Learning, chapter 1."
+      controls={
         <>
-          <Readout label="prior" value={formatNumber(steps[0])} />
-          <Readout label="after weapon" value={formatNumber(steps[1])} />
-          <Readout label="after hair" value={formatNumber(steps[2])} />
-          <Readout label="P(Auburn)" value={formatNumber(1 - final)} />
+          <NumberField
+            label="prior P(Grey)"
+            value={values.prior}
+            onChange={(v) => set({ prior: v })}
+            min={0.05}
+            max={0.95}
+            step={0.05}
+            format={(v) => v.toFixed(2)}
+          />
+          <Choice label="weapon found" value={values.weapon} options={WEAPONS} onChange={(v) => set({ weapon: v })} />
+          <Choice
+            label="grey hair at the scene"
+            value={values.hair}
+            options={HAIRS}
+            onChange={(v) => set({ hair: v })}
+          />
         </>
       }
+      readouts={[
+        { label: 'prior', value: formatNumber(steps[0]) },
+        { label: 'after weapon', value: formatNumber(steps[1]) },
+        { label: 'after hair', value: formatNumber(steps[2]) },
+        { label: 'P(Auburn)', value: formatNumber(1 - final) },
+      ]}
     >
       <div className="grid grid-cols-1 items-center gap-4 md:grid-cols-2">
         <Diagram
           spec={spec}
           ariaLabel="Factor graph: a prior factor on the murderer, and two factors linking the murderer to the weapon and to the hair"
         />
-        <Plot x={xAxis} y={yAxis} height={260}>
-          <Curve {...points[0]} />
-          <Points {...points[1]} />
-        </Plot>
+        <ResponsiveChart className="min-w-0" aspect={720 / 260} narrowAspect={350 / 260} build={build} />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }
 

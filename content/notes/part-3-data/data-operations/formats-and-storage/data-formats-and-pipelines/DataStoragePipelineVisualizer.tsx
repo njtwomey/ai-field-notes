@@ -1,23 +1,20 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+
+type StorageFormat = 'row' | 'columnar' | 'array' | 'sharded'
+
+const STORAGE_FORMAT_OPTIONS: { value: StorageFormat; label: string }[] = [
+  { value: 'sharded', label: 'Sharded Sequential Records (WebDataset / TFRecord: Linear streaming)' },
+  { value: 'columnar', label: 'Columnar File (Apache Parquet: Projection pushdown, compressed chunks)' },
+  { value: 'array', label: 'Chunked N-D Array (Zarr / HDF5: Multidimensional tensor slices)' },
+  { value: 'row', label: 'Row Text Records (JSON Lines / CSV: Heavy text parsing overhead)' },
+]
 
 export function DataStoragePipelineVisualizer() {
-  const state = useFigureState({
-    storageFormat: choice<'row' | 'columnar' | 'array' | 'sharded'>(
-      [
-        { value: 'sharded', label: 'Sharded Sequential Records (WebDataset / TFRecord: Linear streaming)' },
-        { value: 'columnar', label: 'Columnar File (Apache Parquet: Projection pushdown, compressed chunks)' },
-        { value: 'array', label: 'Chunked N-D Array (Zarr / HDF5: Multidimensional tensor slices)' },
-        { value: 'row', label: 'Row Text Records (JSON Lines / CSV: Heavy text parsing overhead)' },
-      ],
-      'sharded',
-      { label: 'data storage format' },
-    ),
-    ioWorkers: slider(1, 16, 4, {
-      step: 1,
-      label: 'asynchronous I/O prefetch worker processes',
-    }),
-  })
+  const { values, set } = useParams({ storageFormat: 'sharded' as StorageFormat, ioWorkers: 4 })
+  const { storageFormat, ioWorkers } = values
 
   const results = useMemo(() => {
     // Generate throughput curves across workers W in [1, 16]
@@ -32,13 +29,13 @@ export function DataStoragePipelineVisualizer() {
       wGrid.push(w)
       let baseThroughputPerWorker = 0
 
-      if (state.storageFormat === 'sharded') {
+      if (storageFormat === 'sharded') {
         // High sequential streaming bandwidth, minimal random IOPS
         baseThroughputPerWorker = 180.0
-      } else if (state.storageFormat === 'columnar') {
+      } else if (storageFormat === 'columnar') {
         // Efficient decompression, moderate decode overhead
         baseThroughputPerWorker = 120.0
-      } else if (state.storageFormat === 'array') {
+      } else if (storageFormat === 'array') {
         // Direct buffer memcpy, good chunk alignment
         baseThroughputPerWorker = 140.0
       } else {
@@ -54,7 +51,7 @@ export function DataStoragePipelineVisualizer() {
       gpuStallGrid.push(stallPct)
     }
 
-    const currentW = state.ioWorkers
+    const currentW = ioWorkers
     const currentIdx = currentW - 1
     const currentThroughput = throughputGrid[currentIdx]
     const currentGpuStall = gpuStallGrid[currentIdx]
@@ -62,13 +59,13 @@ export function DataStoragePipelineVisualizer() {
     let compressionRatio = '1.0x (Baseline)'
     let accessPattern = 'Sequential streaming'
 
-    if (state.storageFormat === 'sharded') {
+    if (storageFormat === 'sharded') {
       compressionRatio = '2.8x (Tar / Zstandard sharded)'
       accessPattern = 'High-throughput sequential linear streaming'
-    } else if (state.storageFormat === 'columnar') {
+    } else if (storageFormat === 'columnar') {
       compressionRatio = '4.2x (Parquet Snappy / Dictionary encoding)'
       accessPattern = 'Selective column projection pushdown'
-    } else if (state.storageFormat === 'array') {
+    } else if (storageFormat === 'array') {
       compressionRatio = '2.1x (Blosc / Zstandard chunked arrays)'
       accessPattern = 'Multidimensional chunk strided slices'
     } else {
@@ -86,45 +83,75 @@ export function DataStoragePipelineVisualizer() {
       compressionRatio,
       accessPattern,
     }
-  }, [state.storageFormat, state.ioWorkers])
+  }, [storageFormat, ioWorkers])
 
-  const axisX = useAxis({
-    label: 'concurrent I/O prefetch workers',
-    range: [1, 16],
-  })
-  const axisY = useAxis({
-    label: 'pipeline ingest throughput (MB/s)',
-    range: [0, 2200],
-  })
+  const t = useTokens()
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name: 'pipeline throughput (MB/s)',
+              x: results.wGrid,
+              y: results.throughputGrid,
+              colour: t.tab0,
+              width: 2.5,
+            },
+          ]),
+          points([
+            {
+              name: 'current worker configuration',
+              x: [results.currentW],
+              y: [results.currentThroughput],
+              colour: t.tab0,
+              size: 6,
+            },
+          ]),
+        ],
+        {
+          figure: fig,
+          title: 'Ingest throughput across parallel loader workers',
+          x: { label: 'concurrent I/O prefetch workers', limits: [1, 16] },
+          y: { label: 'pipeline ingest throughput (MB/s)', limits: [0, 2200] },
+        },
+      ),
+    [results, t],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Storage format layout and data pipeline throughput dynamics"
-      state={state}
-      hoverReadout={false}
       caption="Evaluating storage layouts and data pipeline throughput. Sequential sharded formats (WebDataset / TFRecord) maximize linear streaming bandwidth from local NVMe or cloud object storage, bypassing random IOPS bottlenecks to prevent GPU starvation (Mohan et al. 2021). Columnar formats (Apache Parquet) excel at feature engineering via column projection and dictionary compression. Text formats (JSON Lines, CSV) incur severe CPU parsing overheads, bottlenecking modern accelerators even with multiple worker processes."
-      readouts={
+      controls={
         <>
-          <Readout label="ingest throughput" value={`${results.currentThroughput.toFixed(0)} MB/s`} />
-          <Readout
-            label="GPU data stall fraction"
-            value={`${results.currentGpuStall.toFixed(1)}% idle waiting for I/O`}
+          <Select
+            label="data storage format"
+            value={storageFormat}
+            options={STORAGE_FORMAT_OPTIONS}
+            onChange={(v) => set({ storageFormat: v })}
           />
-          <Readout label="compression efficiency" value={results.compressionRatio} />
-          <Readout label="optimal access pattern" value={results.accessPattern} />
+          <NumberField
+            label="asynchronous I/O prefetch worker processes"
+            value={ioWorkers}
+            onChange={(v) => set({ ioWorkers: v })}
+            min={1}
+            max={16}
+            step={1}
+            integer
+          />
         </>
       }
+      readouts={[
+        { label: 'ingest throughput', value: `${results.currentThroughput.toFixed(0)} MB/s` },
+        { label: 'GPU data stall fraction', value: `${results.currentGpuStall.toFixed(1)}% idle waiting for I/O` },
+        { label: 'compression efficiency', value: results.compressionRatio },
+        { label: 'optimal access pattern', value: results.accessPattern },
+      ]}
     >
-      <Plot x={axisX} y={axisY} title="Ingest throughput across parallel loader workers">
-        <Curve name="pipeline throughput (MB/s)" x={results.wGrid} y={results.throughputGrid} slot={0} width={2.5} />
-        <Points
-          name="current worker configuration"
-          x={[results.currentW]}
-          y={[results.currentThroughput]}
-          slot={0}
-          size={6}
-        />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

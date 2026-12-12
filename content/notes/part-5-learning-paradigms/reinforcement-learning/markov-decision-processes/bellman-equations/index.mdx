@@ -9,8 +9,10 @@ partOf: [reinforcement-learning]
 related: [matrix-inverse, vector-norms, hamilton-jacobi-bellman-equation]
 references: [bellman1957, puterman1994, sutton2018, bertsekas2017]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-05
 ---
+
+import { BackupDiagrams } from './BackupDiagrams'
 
 <Definition>
 For a policy $\pi$ in a <NoteLink to="markov-decision-process">Markov decision process</NoteLink>, the **Bellman
@@ -40,6 +42,22 @@ table satisfy one of these equations.
 Bellman's **principle of optimality** says the same thing for control: whatever the first action, an optimal policy
 must act optimally from the state that action leads to <Cite id="bellman1957" />. So the best first action is the one
 that maximises immediate reward plus the discounted optimal value of the next state.
+
+## Backup diagrams
+
+A **backup diagram** draws one Bellman equation as a tree <Cite id="sutton2018" />. Open circles are states, dots are
+actions, and time runs downwards. The value at the root is computed from the values at the leaves. Each branch from an
+action to a next state $s'$ is weighted by $p(s' \mid s, a)$ and discounted by $\gamma$, and the reward $r(s, a)$ is
+added at the action. Each branch from a state to an action is weighted by $\pi(a \mid s)$ in the expectation equations
+and maximised over in the optimality equations. The trees for state values start at a state and end at the next states.
+The trees for action values start at a state–action pair and end at the next actions; their equations are derived below.
+
+<BackupDiagrams />
+
+With the numbers of the machine MDP of the worked example below, the expectation trees show the policy "always run" and
+the optimality trees show the optimal values. The two differ in the worn state. "Always run" runs a worn machine,
+although under that policy a repair is worth 11.21 against 10.00 for running. The optimality trees take the maximum, and
+a repair is worth 12.88 against 12.59 for running.
 
 ## Deriving the expectation equation
 
@@ -166,7 +184,8 @@ worn one. Repairing a worn machine beats running it by only $0.29$, less than a 
 
 When time is continuous, letting the step length shrink to zero turns the optimality equation into a
 <Gloss name="pde">partial differential equation</Gloss> for the <Gloss name="value-function">value function</Gloss>, the
-<NoteLink to="hamilton-jacobi-bellman-equation">Hamilton–Jacobi–Bellman equation</NoteLink> of optimal control.
+<NoteLink to="hamilton-jacobi-bellman-equation">Hamilton–Jacobi–Bellman equation</NoteLink> of
+<NoteLink to="optimal-control">optimal control</NoteLink>.
 
 ## Assumptions
 

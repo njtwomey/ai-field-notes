@@ -1,19 +1,11 @@
-import { useMemo } from 'react'
-import {
-  choice,
-  Figure,
-  formatNumber,
-  int,
-  Plot,
-  Readout,
-  type Segment,
-  Segments,
-  seriesLayers,
-  type SeriesSpec,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
-import { TS_DEFAULTS, trueSkill1v1, type Rating } from '../_shared/skill'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { Choice, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { trueskillThroughTimeAlgorithm, type SkillEstimate } from 'omai-engine/message-passing'
+import { iterate } from 'omai-engine/trace'
+import { TS_DEFAULTS } from '../_shared/skill'
 
 const NAMES = ['A', 'B', 'C', 'D', 'E', 'F']
 /** Winner, loser. A beats B, C beats D, E beats F, then B beats C and D beats E. */
@@ -24,58 +16,49 @@ const PLAYED: [number, number][] = [
   [1, 2],
   [3, 4],
 ]
-const OPTS = { beta: TS_DEFAULTS.beta, tau: 0, eps: 0 }
-const PRIOR = { prec: 1 / TS_DEFAULTS.sigma ** 2, h: TS_DEFAULTS.mu / TS_DEFAULTS.sigma ** 2 }
+const MAX_SWEEPS = 8
 
-/** One forward pass: each game updates the current beliefs once (Gaussian density filtering). */
-function online(order: [number, number][]): Rating[] {
-  const r: Rating[] = NAMES.map(() => ({ mu: TS_DEFAULTS.mu, sigma: TS_DEFAULTS.sigma }))
-  for (const [w, l] of order) {
-    const u = trueSkill1v1(r[w], r[l], 'win', OPTS)
-    r[w] = u.p1
-    r[l] = u.p2
-  }
-  return r
-}
+type Order = 'played' | 'reversed'
+const ORDERS: { value: Order; label: string }[] = [
+  { value: 'played', label: 'as played' },
+  { value: 'reversed', label: 'reversed' },
+]
+
+type Rating = { mu: number; sigma: number }
 
 /**
- * Expectation propagation over all games with static skills. Each game keeps a Gaussian message to each of its two
- * players (natural parameters). A visit removes the game's old messages (the cavity), redoes the two-player update
- * against the cavity, and stores the new messages. The first sweep equals the online pass.
+ * Expectation propagation over all games with static skills (one period, no drift), on the engine's TrueSkill Through
+ * Time schedule: each sweep is a forward pass over the games, which visits each game, removes its old messages (the
+ * cavity) and redoes the two-player update, then a backward pass. The first forward pass is the online pass (Gaussian
+ * density filtering). Returns the beliefs at the end of the forward pass of every sweep, so entry k − 1 is after k
+ * forward passes.
  */
-function ep(order: [number, number][], sweeps: number): Rating[] {
-  const msg = order.map(() => [
-    { prec: 0, h: 0 },
-    { prec: 0, h: 0 },
-  ])
-  const marginal = () => {
-    const m = NAMES.map(() => ({ ...PRIOR }))
-    order.forEach(([w, l], k) => {
-      m[w].prec += msg[k][0].prec
-      m[w].h += msg[k][0].h
-      m[l].prec += msg[k][1].prec
-      m[l].h += msg[k][1].h
-    })
-    return m
+function forwardPasses(order: [number, number][]): Rating[][] {
+  const alg = trueskillThroughTimeAlgorithm(
+    order.map(([w, l]) => ({ teams: [w, l], time: 0 })),
+    {
+      players: NAMES.length,
+      prior: { mean: TS_DEFAULTS.mu, sd: TS_DEFAULTS.sigma },
+      beta: TS_DEFAULTS.beta,
+      gamma: 0,
+      tol: 0,
+      maxSweeps: MAX_SWEEPS,
+    },
+  )
+  const ends: Rating[][] = []
+  let last: readonly SkillEstimate[] | undefined
+  let sweep = 0
+  const toRatings = (skills: readonly SkillEstimate[]) => skills.map((k) => ({ mu: k.mean, sigma: k.sd }))
+  for (const { state } of iterate(alg, { maxSteps: 50 * MAX_SWEEPS })) {
+    // The forward pass of a sweep ends at its last match update, where the backward pass begins.
+    if (state.direction === 'backward' && state.match >= 0 && state.sweep === sweep && last !== undefined) {
+      ends.push(toRatings(last))
+      sweep += 1
+      if (ends.length === MAX_SWEEPS) break
+    }
+    if (state.direction === 'forward' && state.match >= 0) last = state.skills
   }
-  for (let s = 0; s < sweeps; s++) {
-    order.forEach(([w, l], k) => {
-      const m = marginal()
-      const cw = { prec: m[w].prec - msg[k][0].prec, h: m[w].h - msg[k][0].h }
-      const cl = { prec: m[l].prec - msg[k][1].prec, h: m[l].h - msg[k][1].h }
-      const u = trueSkill1v1(
-        { mu: cw.h / cw.prec, sigma: 1 / Math.sqrt(cw.prec) },
-        { mu: cl.h / cl.prec, sigma: 1 / Math.sqrt(cl.prec) },
-        'win',
-        OPTS,
-      )
-      const pw = 1 / u.p1.sigma ** 2
-      const pl = 1 / u.p2.sigma ** 2
-      msg[k][0] = { prec: pw - cw.prec, h: u.p1.mu * pw - cw.h }
-      msg[k][1] = { prec: pl - cl.prec, h: u.p2.mu * pl - cl.h }
-    })
-  }
-  return marginal().map((m) => ({ mu: m.h / m.prec, sigma: 1 / Math.sqrt(m.prec) }))
+  return ends
 }
 
 const ranking = (r: Rating[]) =>
@@ -86,66 +69,75 @@ const ranking = (r: Rating[]) =>
     .join(' ')
 
 export function OnlineVsSmoothed() {
-  const state = useFigureState({
-    sweeps: int(1, { min: 1, max: 8, step: 1, label: 'EP sweeps', format: (v) => String(v) }),
-    order: choice<'played' | 'reversed'>(
-      [
-        { value: 'played', label: 'as played' },
-        { value: 'reversed', label: 'reversed' },
-      ],
-      'played',
-      { label: 'game order' },
-    ),
-  })
+  const tk = useTokens()
+  const { values: state, set } = useParams({ sweeps: 1, order: 'played' as Order })
 
-  const res = useMemo(() => {
-    const games = state.order === 'played' ? PLAYED : [...PLAYED].reverse()
-    return { online: online(games), ep: ep(games, state.sweeps) }
-  }, [state.order, state.sweeps])
+  const passes = useMemo(() => forwardPasses(state.order === 'played' ? PLAYED : [...PLAYED].reverse()), [state.order])
+  const res = useMemo(
+    () => ({ online: passes[0], ep: passes[Math.min(state.sweeps, passes.length) - 1] }),
+    [passes, state.sweeps],
+  )
 
-  const { series, segments } = useMemo(() => {
-    const xs = NAMES.map((_, i) => i + 1)
-    const mk = (name: string, r: Rating[], dx: number, slot: number): SeriesSpec => ({
-      name,
-      type: 'scatter',
-      x: xs.map((x) => x + dx),
-      y: r.map((v) => v.mu),
-      slot,
-    })
-    const bars = (r: Rating[], dx: number): Segment[] =>
-      r.map((v, i) => ({ from: [i + 1 + dx, v.mu - v.sigma], to: [i + 1 + dx, v.mu + v.sigma] }))
-    return {
-      series: [
-        mk('online, one pass', res.online, -0.12, 0),
-        mk(`EP, ${state.sweeps} sweep${state.sweeps > 1 ? 's' : ''}`, res.ep, 0.12, 1),
-      ],
-      segments: [...bars(res.online, -0.12), ...bars(res.ep, 0.12)],
-    }
-  }, [res, state.sweeps])
+  const build = useCallback(
+    (fig: Figure) => {
+      const xs = NAMES.map((_, i) => i + 1)
+      const mk = (name: string, r: Rating[], dx: number, colour: string) => ({
+        name,
+        x: xs.map((x) => x + dx),
+        y: r.map((v) => v.mu),
+        colour,
+      })
+      const bars = (r: Rating[], dx: number) => ({
+        x: r.flatMap((_, i) => [i + 1 + dx, i + 1 + dx, NaN]),
+        y: r.flatMap((v) => [v.mu - v.sigma, v.mu + v.sigma, NaN]),
+      })
+      const on = bars(res.online, -0.12)
+      const ep = bars(res.ep, 0.12)
+      return cartesian(
+        [
+          lines([{ x: [...on.x, ...ep.x], y: [...on.y, ...ep.y], colour: tk.muted, width: 1 }]),
+          points([
+            mk('online, one pass', res.online, -0.12, tk.tab0),
+            mk(`EP, ${state.sweeps} sweep${state.sweeps > 1 ? 's' : ''}`, res.ep, 0.12, tk.tab1),
+          ]),
+        ],
+        {
+          figure: fig,
+          x: { label: 'player (A = 1, …, F = 6)', limits: [0.5, 6.5] },
+          y: { label: 'skill μ ± σ', limits: [10, 40] },
+        },
+      )
+    },
+    [res, state.sweeps, tk],
+  )
 
-  const xAxis = useAxis({ label: 'player (A = 1, …, F = 6)', range: [0.5, 6.5] })
-  const yAxis = useAxis({ label: 'skill μ ± σ', range: [10, 40] })
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Filtering against smoothing on five games"
-      state={state}
       caption="Six players start with the same belief. The games are A beats B, C beats D, E beats F, then B beats C and D beats E. One online pass leaves A, C and E tied, and B and D tied, because each update sees only the past. Step through the EP sweeps: repeated sweeps let the later games revise the earlier ones: B's win over C shows that A's win was against a good player. Skills are held fixed here, as within one year of TrueSkill Through Time. Bars are μ ± σ."
-
-      readouts={
+      controls={
         <>
-          <Readout label="online order" value={ranking(res.online)} />
-          <Readout label="EP order" value={ranking(res.ep)} />
-          <Readout
-            label="μ of A, online / EP"
-            value={`${formatNumber(res.online[0].mu)} / ${formatNumber(res.ep[0].mu)}`}
+          <NumberField
+            label="EP sweeps"
+            value={state.sweeps}
+            onChange={(v) => set({ sweeps: v })}
+            min={1}
+            max={MAX_SWEEPS}
+            step={1}
+            integer
           />
+          <Choice label="game order" value={state.order} options={ORDERS} onChange={(v) => set({ order: v })} />
         </>
       }
+      readouts={[
+        { label: 'online order', value: ranking(res.online) },
+        { label: 'EP order', value: ranking(res.ep) },
+        { label: 'μ of A, online / EP', value: `${formatNumber(res.online[0].mu)} / ${formatNumber(res.ep[0].mu)}` },
+      ]}
     >
-      <Plot x={xAxis} y={yAxis} height={300}>
-        {seriesLayers(series)}
-        <Segments segments={segments} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={720 / 300} build={build} />
+    </FigureFrame>
   )
 }

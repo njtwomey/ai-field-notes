@@ -2,27 +2,173 @@
 title: 'Neural spline flows'
 kind: technique
 summary: 'A spline flow replaces the affine map inside a coupling or autoregressive layer by a monotonic rational-quadratic spline whose knots the network outputs, giving flexible one-dimensional transforms that are still exactly invertible.'
-tags: [generative-models, normalising-flows]
-aliases: ['rational-quadratic spline flow', 'spline coupling layer']
+tags: [generative-models, normalising-flows, density-estimation, worked-example]
+aliases: ['rational-quadratic spline flow', 'spline coupling layer', 'NSF', 'RQ-NSF', 'monotonic rational-quadratic spline']
 requires: [autoregressive-flows]
-related: [splines-and-interpolation, monotone-and-shape-preserving-interpolation]
-references: []
-status: stub
-updated: 2026-10-17
+related:
+  [
+    splines-and-interpolation,
+    monotone-and-shape-preserving-interpolation,
+    normalising-flow,
+    glow-and-invertible-convolutions,
+    continuous-normalising-flows,
+  ]
+references: [durkan2019, huang2018naf, cranmer2020]
+status: draft
+updated: 2026-12-05
 ---
 
+import { SplineTransform } from './SplineTransform'
+
 <Definition>
-To be written.
+A **neural spline flow** is a <NoteLink to="normalising-flow">normalising flow</NoteLink> whose coupling or
+<NoteLink to="autoregressive-flows">autoregressive</NoteLink> layers transform each coordinate by a monotonic
+**rational-quadratic spline** instead of an affine map <Cite id="durkan2019" />. On an interval $[-B, B]$ the spline has
+$K$ bins separated by $K + 1$ knots $(x^{(k)}, y^{(k)})$, increasing in both coordinates, with a positive derivative
+$\delta^{(k)}$ at each knot. Inside a bin it is a ratio of two quadratics in $x$ that passes through the two knots with
+the two given derivatives. Outside $[-B, B]$ it is the identity. For each transformed coordinate, the conditioner
+network outputs the $3K - 1$ numbers that fix the knots and the interior derivatives.
 </Definition>
 
 ## Problem
 
+The affine layer $x_i = z_i e^{\alpha_i} + \mu_i$ of RealNVP, MAF and IAF moves and stretches each conditional, but
+cannot change its shape. Given the earlier coordinates, an affine layer maps a Gaussian to a Gaussian. Bimodal, skewed
+or heavy-tailed conditionals need many stacked layers, each of which adds conditioner networks and permutations.
+
+The one-dimensional map inside a layer, the **transformer**, only has to be monotone: a monotone map of each coordinate
+keeps the layer's Jacobian triangular and the layer invertible. Any monotone function would do, and a flexible one makes
+every layer more expressive. Neural autoregressive flows use a small monotone neural network as the transformer and make
+the flow universal <Cite id="huang2018naf" />, but that network has no closed-form inverse, so sampling from a coupling
+flow built with it, or scoring with an IAF, needs a numerical root search per coordinate.
+
+A spline fixes both problems. A piecewise function with $K$ bins can bend $K$ times, and the rational-quadratic form
+chosen by Durkan et al. is monotone whenever its knots increase and its knot derivatives are positive, has an analytic
+derivative, and is inverted by solving one quadratic equation <Cite id="durkan2019" />.
+
 ## Mechanism
+
+### The rational-quadratic spline in one bin
+
+Take bin $k$, from knot $(x^{(k)}, y^{(k)})$ to knot $(x^{(k+1)}, y^{(k+1)})$, with knot derivatives $\delta^{(k)}$ and
+$\delta^{(k+1)}$. Write $w = x^{(k+1)} - x^{(k)}$ and $h = y^{(k+1)} - y^{(k)}$ for the bin's width and height,
+$s = h / w$ for its mean slope, and $\xi = (x - x^{(k)}) / w \in [0, 1]$ for the position within the bin. The spline is
+
+$$
+\begin{aligned}
+D(\xi) &= s + \brack{\delta^{(k+1)} + \delta^{(k)} - 2s}\, \xi(1 - \xi), \\
+g(x) &= y^{(k)} + \frac{h \brack{s\, \xi^2 + \delta^{(k)} \xi (1 - \xi)}}{D(\xi)}.
+\end{aligned}
+$$
+
+The denominator $D(\xi)$ is positive in the bin. At $\xi = 0$ the fraction is 0 and $g = y^{(k)}$; at $\xi = 1$ it is
+$h$ and $g = y^{(k+1)}$. Its derivative,
+
+$$
+g'(x) = \frac{s^2 \brack{\delta^{(k+1)} \xi^2 + 2 s\, \xi(1 - \xi) + \delta^{(k)} (1 - \xi)^2}}{D(\xi)^2},
+$$
+
+equals $\delta^{(k)}$ at $\xi = 0$ and $\delta^{(k+1)}$ at $\xi = 1$, so neighbouring bins join with matching slopes.
+The numerator is a sum of positive terms whenever $s > 0$ and both $\delta$ are positive, so $g' > 0$ everywhere: the
+spline is strictly increasing, and so invertible, with no constraint on the network beyond producing positive widths,
+heights and derivatives. This construction is due to Gregory and Delbourgo, and Durkan et al. adopted it for flows
+<Cite id="durkan2019" />. The layer's log-determinant is $\sum_i \log g_i'(x_i)$ over the transformed coordinates.
+
+### The inverse is a quadratic
+
+Given $y$ in bin $k$, multiply out the formula for $g$ with $\Delta = y - y^{(k)}$. Clearing the denominator leaves a
+quadratic $a \xi^2 + b \xi + c = 0$ with
+
+$$
+\begin{aligned}
+a &= h \paren{s - \delta^{(k)}} + \Delta \paren{\delta^{(k+1)} + \delta^{(k)} - 2s}, \\
+b &= h\, \delta^{(k)} - \Delta \paren{\delta^{(k+1)} + \delta^{(k)} - 2s}, \qquad c = -s \Delta.
+\end{aligned}
+$$
+
+Monotonicity guarantees exactly one root in $[0, 1]$, and the numerically stable form of it is
+$\xi = 2c / \paren{-b - \sqrt{b^2 - 4ac}}$, from which $x = x^{(k)} + w \xi$. The bin of $y$ is found by searching the
+$y$-knots. The inverse therefore costs the same as the forward pass, with no iteration.
+
+### What the network outputs
+
+For each coordinate it transforms, the conditioner outputs $3K - 1$ unconstrained numbers <Cite id="durkan2019" />:
+
+- $K$ numbers passed through a softmax and multiplied by $2B$ give the bin widths, whose cumulative sums from $-B$ are
+  the $x$-knots;
+- $K$ more give the heights and the $y$-knots in the same way, so the spline maps $[-B, B]$ onto itself;
+- $K - 1$ numbers passed through a softplus give the positive interior derivatives.
+
+The end derivatives $\delta^{(0)}$ and $\delta^{(K)}$ are fixed at 1, so the spline joins the identity tails outside
+$[-B, B]$ without a kink. Durkan et al. report that leaving them free caused numerical failures in training
+<Cite id="durkan2019" />. In a coupling layer the conditioner reads the unchanged half (RQ-NSF (C)); in an
+autoregressive layer a <Gloss name="made" /> reads the prefix (RQ-NSF (AR)), and both inherit the costs of their affine
+counterparts.
+
+The figure lets the knots of one spline be dragged, and shows what that single transform does to a standard normal.
+
+<SplineTransform />
 
 ## Worked example
 
+A spline with $K = 3$ bins on $[-1, 1]$ has knots $(-1, -1)$, $(-0.2, -0.5)$, $(0.4, 0.6)$ and $(1, 1)$, interior
+derivatives $\delta^{(1)} = 1.2$ and $\delta^{(2)} = 0.8$, and end derivatives 1. Evaluate it at $x = 0.1$, then invert.
+
+1. **Bin.** $0.1$ lies between $-0.2$ and $0.4$: bin 1, with $w = 0.6$, $h = 1.1$ and $s = 1.1 / 0.6 = 1.833$.
+2. **Position.** $\xi = (0.1 + 0.2) / 0.6 = 0.5$, so $\xi(1 - \xi) = 0.25$ and $\xi^2 = 0.25$.
+3. **Numerator.** $s \xi^2 + \delta^{(1)} \xi(1 - \xi) = 1.833 \times 0.25 + 1.2 \times 0.25 = 0.4583 + 0.3 = 0.7583$.
+4. **Denominator.** $s + (0.8 + 1.2 - 3.667) \times 0.25 = 1.833 - 0.4167 = 1.4167$.
+5. **Value.** $g(0.1) = -0.5 + 1.1 \times 0.7583 / 1.4167 = -0.5 + 0.5888 = 0.0888$.
+6. **Derivative.** The bracket in the numerator of $g'$ is
+   $0.8 \times 0.25 + 2 \times 1.833 \times 0.25 + 1.2 \times 0.25 = 1.4167$. Then
+   $g'(0.1) = 1.833^2 \times 1.4167 / 1.4167^2 = 3.361 / 1.4167 = 2.373$, and the log-determinant contribution of this
+   coordinate is $\log 2.373 = 0.864$.
+7. **Inverse.** Start from $y = 0.0888$, so $\Delta = 0.5888$. The coefficients are
+   $a = 1.1 \times (1.833 - 1.2) + 0.5888 \times (-1.667) = 0.6967 - 0.9814 = -0.2847$,
+   $b = 1.1 \times 1.2 + 0.9814 = 2.3014$ and $c = -1.833 \times 0.5888 = -1.0795$.
+8. **Root.** $b^2 - 4ac = 5.2964 - 1.2294 = 4.0669$, with square root $2.0167$. Then
+   $\xi = 2 \times (-1.0795) / (-2.3014 - 2.0167) = -2.159 / -4.318 = 0.5$, and $x = -0.2 + 0.6 \times 0.5 = 0.1$, the
+   starting point.
+
+An affine layer with the same end points would have a single slope; this spline has slope 2.373 at $x = 0.1$ and slope 1
+at the ends, which is the extra freedom that lets one layer reshape a density.
+
 ## Cost
+
+- **Conditioner output.** A spline layer needs $3K - 1$ outputs per transformed coordinate against 2 for an affine
+  layer, so the conditioner's last layer is about $1.5K$ times wider.
+- **Evaluation.** Finding the bin of each input takes $O(\log K)$ comparisons by binary search; the formula and its
+  derivative then cost a constant number of operations. The inverse costs the same.
+- **Wall-clock.** Durkan et al. measured splines adding about 30 to 40 percent to the time of a training update compared
+  with affine transforms <Cite id="durkan2019" />.
 
 ## Trade-offs
 
+- **More bins, fewer layers.** Each bin adds a bend, so a spline flow reaches a given likelihood with fewer layers than
+  an affine flow. Durkan et al. used $K = 8$ bins and $B = 3$ for tabular data, found little change for $B$ between 1
+  and 5, and reported that the coupling version beat Glow and
+  <NoteLink to="continuous-normalising-flows">FFJORD</NoteLink> on several
+  tabular benchmarks <Cite id="durkan2019" />. On 64 by 64 images a
+  spline coupling flow came close to Glow with about a seventh of its parameters.
+- **Coupling or autoregressive.** The spline is only the transformer. With coupling layers both directions take one
+  pass; with autoregressive layers each layer conditions more coordinates but one direction becomes sequential, exactly
+  as for <NoteLink to="autoregressive-flows">MAF and IAF</NoteLink>.
+- **Practice today.** Spline flows are a standard choice of flow for tabular <NoteLink to="density-estimation">density
+  estimation</NoteLink> and for <NoteLink to="amortised-inference">neural posterior estimation</NoteLink> in
+  simulation-based inference, where a flexible conditional density in tens of dimensions is needed
+  <Cite id="cranmer2020" />.
+
 ## Pitfalls
+
+- **The spline only acts on $[-B, B]$.** Outside the interval the layer is the identity, so data that are not
+  standardised to roughly unit scale receive no flexibility in the tails. Standardise the inputs, and choose $B$ to
+  cover the bulk of the base distribution.
+- **Tiny bins and derivatives.** A bin of near-zero width or a derivative near zero makes $\log g'$ blow up. The softmax
+  is offset by a minimum bin size and the softplus by a minimum derivative, typically about $10^{-3}$.
+- **Discontinuous second derivative.** The spline is smooth to first order only: $g'$ is continuous but $g''$ jumps at
+  the knots. A density modelled with spline layers has kinks wherever knots fall, which matters if gradients of the
+  log-density, such as scores, are used downstream.
+- **Bin search has no gradient.** The bin index is a step function of the input and the knots, so implementations
+  compute it outside <NoteLink to="automatic-differentiation">automatic differentiation</NoteLink>. Gradients still
+  reach every parameter, because within a bin the formula is smooth and at a knot the neighbouring bins agree in value
+  and slope.

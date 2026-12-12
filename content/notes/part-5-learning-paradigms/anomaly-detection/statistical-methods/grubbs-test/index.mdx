@@ -6,11 +6,13 @@ tags: [anomaly-detection, hypothesis-testing, worked-example]
 aliases: [Grubbs test, Grubbs's test, maximum normed residual test, extreme studentized deviate test, ESD test, generalized ESD test]
 requires: [student-t-distribution, null-and-alternative-hypotheses]
 partOf: [anomaly-detection]
-related: [z-score-and-robust-outlier-detection, multiple-testing]
+related: [z-score-and-robust-outlier-detection, multiple-testing, extreme-value-theory-for-anomalies]
 references: [grubbs1950, grubbs1969, rosner1983, iglewicz1993]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-11
 ---
+
+import { GrubbsCurve } from './GrubbsCurve'
 
 <Definition>
 Grubbs' test decides whether the observation farthest from the mean of a univariate sample is an outlier, assuming that
@@ -132,6 +134,14 @@ the test finds no outlier. The value $14.0$ inflates $s$ and hides $15.0$.
 Remove $14.0$ and test again: now $n = 11$, $G = 2.995$ and $G_\text{crit} = 2.355$, and $15.0$ is rejected. Keeping
 $14.0$ and removing $15.0$ instead gives $G = 2.984$, also rejected. Each outlier is detected alone; together they mask
 each other.
+
+<GrubbsCurve />
+
+The figure holds the ten clean values and the outlier at $14.0$ fixed and moves the other suspect. $G$ is smallest,
+$2.13$, when the suspect sits at $14.0$: the two values inflate $s$ together and neither stands out. Moving the suspect
+toward the bulk leaves $14.0$ alone in the tail, and $14.0$ is rejected. Moving it outward, the test rejects only once
+the suspect passes about $15.07$. Without the second outlier, $G$ rises steeply and levels off below the ceiling
+$(n - 1)/\sqrt{n}$, and a suspect at $15.0$ is rejected.
 
 ## Several outliers: the generalised ESD test
 

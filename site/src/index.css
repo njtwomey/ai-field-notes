@@ -7,7 +7,8 @@
 /* Tailwind only generates classes it finds. Notes and their widgets live outside site/. */
 @source '.';
 @source '../../content';
-@source '../../node_modules/aifn-render';
+/* omai-render's controls, players and frames are styled with Tailwind classes. */
+@source '../../node_modules/omai-render/dist/react';
 
 @custom-variant dark (&:is(.dark *));
 

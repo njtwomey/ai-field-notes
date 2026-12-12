@@ -1,28 +1,24 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+
+type VisualizerMode = 'croston_sba' | 'censored_stockout' | 'zero_inflation_tradeoff'
+
+const VISUALIZER_MODES: { value: VisualizerMode; label: string }[] = [
+  { value: 'croston_sba', label: 'Intermittent Demand: Croston vs SBA Bias Correction (Syntetos 2005)' },
+  { value: 'censored_stockout', label: 'Stock-Out Censoring: Latent Demand vs Observed Sales (Tobin 1958)' },
+  { value: 'zero_inflation_tradeoff', label: 'Zero-Inflation: Zero Mass % vs Continuous Forecast Distortion' },
+]
 
 export function IntermittentAndCensoredSeriesVisualizer() {
-  const state = useFigureState({
-    visualizerMode: choice<'croston_sba' | 'censored_stockout' | 'zero_inflation_tradeoff'>(
-      [
-        { value: 'croston_sba', label: 'Intermittent Demand: Croston vs SBA Bias Correction (Syntetos 2005)' },
-        { value: 'censored_stockout', label: 'Stock-Out Censoring: Latent Demand vs Observed Sales (Tobin 1958)' },
-        { value: 'zero_inflation_tradeoff', label: 'Zero-Inflation: Zero Mass % vs Continuous Forecast Distortion' },
-      ],
-      'croston_sba',
-      { label: 'demand modeling regime' },
-    ),
-    intermittencyRate: slider(40, 90, 70, {
-      step: 5,
-      label: 'sparsity fraction (% zero days)',
-    }),
-    stockoutSeverity: slider(1, 8, 4, {
-      step: 1,
-      label: 'stock-out supply bottleneck level',
-    }),
+  const { values, set } = useParams({
+    visualizerMode: 'croston_sba' as VisualizerMode,
+    intermittencyRate: 70,
+    stockoutSeverity: 4,
   })
 
-  const { visualizerMode, intermittencyRate, stockoutSeverity } = state
+  const { visualizerMode, intermittencyRate, stockoutSeverity } = values
 
   const results = useMemo(() => {
     if (visualizerMode === 'croston_sba') {
@@ -112,71 +108,118 @@ export function IntermittentAndCensoredSeriesVisualizer() {
     }
   }, [visualizerMode, intermittencyRate, stockoutSeverity])
 
-  const axisX = useAxis({
-    label: results.axisXLabel,
-    range: results.xRange,
-  })
-
-  const axisY = useAxis({
-    label: results.axisYLabel,
-    range: results.yRange,
-  })
+  const t = useTokens()
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name:
+                visualizerMode === 'croston_sba'
+                  ? 'Syntetos-Boylan Corrected Rate (SBA)'
+                  : visualizerMode === 'censored_stockout'
+                    ? 'Observed Truncated Sales min(Demand, Inventory)'
+                    : 'Conditional Positive Transaction Mean',
+              x: results.x,
+              y: results.baseline,
+              colour: t.tab2,
+              dash: 'dashed',
+              width: 1.8,
+            },
+            {
+              name:
+                visualizerMode === 'croston_sba'
+                  ? 'Standard Croston Forecast (Positively Biased)'
+                  : visualizerMode === 'censored_stockout'
+                    ? 'True Latent Customer Demand'
+                    : 'Unconditional MSE Prediction',
+              x: results.x,
+              y: results.y,
+              colour: t.tab0,
+              width: 2.5,
+            },
+          ]),
+          points([{ name: 'Period Measurements', x: results.x, y: results.y, colour: t.tab0, size: 7 }]),
+        ],
+        {
+          figure: fig,
+          title: 'Intermittent Demand Profile',
+          x: { label: results.axisXLabel, limits: results.xRange },
+          y: { label: results.axisYLabel, limits: results.yRange },
+        },
+      ),
+    [results, visualizerMode, t],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Intermittent & Censored Demand: Croston Decompositions, Stock-Out Truncation, and Hurdle Dynamics"
-      state={state}
-      hoverReadout={false}
-      caption="Dynamics of intermittent and censored time series: The Syntetos-Boylan correction on Croston demand estimates, right-censored sales truncation under inventory stock-outs, and zero-inflation forecast distortion."
-      readouts={
+      caption={
+        'Dynamics of intermittent and censored time series: The Syntetos-Boylan correction on Croston demand estimates, right-censored sales truncation under inventory stock-outs, and zero-inflation forecast distortion.'
+      }
+      controls={
         <>
-          <Readout label="Demand Regime" value={results.stat1} />
-          <Readout label="Observed Metric" value={results.stat2} />
-          <Readout
-            label={
-              visualizerMode === 'croston_sba'
+          <Select
+            label="demand modeling regime"
+            value={visualizerMode}
+            options={VISUALIZER_MODES}
+            onChange={(v) => set({ visualizerMode: v })}
+          />
+          <NumberField
+            label="sparsity fraction (% zero days)"
+            value={intermittencyRate}
+            onChange={(v) => set({ intermittencyRate: v })}
+            min={40}
+            max={90}
+            step={5}
+            integer
+          />
+          <NumberField
+            label="stock-out supply bottleneck level"
+            value={stockoutSeverity}
+            onChange={(v) => set({ stockoutSeverity: v })}
+            min={1}
+            max={8}
+            step={1}
+            integer
+          />
+        </>
+      }
+      readouts={[
+        { label: 'Demand Regime', value: results.stat1 },
+        { label: 'Observed Metric', value: results.stat2 },
+        {
+          label: (
+            <>
+              <span
+                aria-hidden
+                className="mr-1.5 inline-block size-2 rounded-full"
+                style={{ background: visualizerMode === 'censored_stockout' ? t.tab7 : t.tab0 }}
+              />
+              {visualizerMode === 'croston_sba'
                 ? 'Croston Bias'
                 : visualizerMode === 'censored_stockout'
                   ? 'Lost Sales'
-                  : 'MSE Output'
-            }
-            value={results.stat3}
-            color={visualizerMode === 'censored_stockout' ? 'var(--red-600)' : 'var(--blue-600)'}
-          />
-          <Readout label="Modeling Directive" value={results.warning} color="var(--amber-600)" />
-        </>
-      }
+                  : 'MSE Output'}
+            </>
+          ),
+          value: results.stat3,
+        },
+        {
+          label: (
+            <>
+              <span aria-hidden className="mr-1.5 inline-block size-2 rounded-full" style={{ background: t.tab3 }} />
+              Modeling Directive
+            </>
+          ),
+          value: results.warning,
+        },
+      ]}
     >
-      <Plot x={axisX} y={axisY} title="Intermittent Demand Profile">
-        <Curve
-          name={
-            visualizerMode === 'croston_sba'
-              ? 'Syntetos-Boylan Corrected Rate (SBA)'
-              : visualizerMode === 'censored_stockout'
-                ? 'Observed Truncated Sales min(Demand, Inventory)'
-                : 'Conditional Positive Transaction Mean'
-          }
-          x={results.x}
-          y={results.baseline}
-          slot={2}
-          dashed
-          width={1.8}
-        />
-        <Curve
-          name={
-            visualizerMode === 'croston_sba'
-              ? 'Standard Croston Forecast (Positively Biased)'
-              : visualizerMode === 'censored_stockout'
-                ? 'True Latent Customer Demand'
-                : 'Unconditional MSE Prediction'
-          }
-          x={results.x}
-          y={results.y}
-          slot={0}
-          width={2.5}
-        />
-        <Points name="Period Measurements" x={results.x} y={results.y} slot={0} size={7} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

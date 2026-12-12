@@ -46,6 +46,11 @@ $(\ln N)/\eta$, independent of $T$. For log loss the algorithm is exactly the Ba
 sequence of experts that switches a few times. Fixed share mixes a little uniform weight back in every round, so that
 an expert that was poor earlier can recover quickly.
 
+**Learners playing each other.** <NoteLink to="online-learning-in-games" /> lets every player of a repeated game run a
+no-regret learner. The average joint play approaches a coarse correlated equilibrium, and in two-player zero-sum games
+the average strategies approach a minimax pair, while the strategies themselves can cycle. Optimistic Hedge, which
+counts the latest payoffs twice, converges faster.
+
 **The rates cannot be improved.** <NoteLink to="lower-bounds-for-online-learning" /> draws losses at random to show
 that no algorithm has regret below $(1 - o(1))\sqrt{(T\ln N)/2}$ on every sequence, so Hedge is optimal including its
 constant.
@@ -54,8 +59,8 @@ constant.
 
 - Start with <NoteLink to="weighted-majority">weighted majority</NoteLink>, then
   <NoteLink to="hedge-and-exponential-weights" />. Every other note builds on Hedge.
-- The aggregating algorithm, tracking and lower-bound notes each extend Hedge in one direction and can be read in any
-  order.
+- The aggregating algorithm, tracking, games and lower-bound notes each extend Hedge in one direction and can be read
+  in any order.
 
 ## Prerequisites and next steps
 

@@ -2,25 +2,235 @@
 title: 'The design space of diffusion models'
 kind: concept
 summary: 'EDM separates a diffusion model into independent choices: the noise levels $\sigma$ and their spacing, the network''s preconditioning and target ($\epsilon$, $\xvec_0$ or $v$), the loss weight over $\sigma$, and the ODE or SDE sampler. Each can be tuned on its own.'
-tags: [generative-models, diffusion-models]
-aliases: ['EDM', 'elucidated diffusion models', 'v-prediction', 'diffusion preconditioning']
+tags: [deep-learning, generative-models, diffusion-models, worked-example]
+aliases: ['EDM', 'elucidated diffusion models', 'v-prediction', 'diffusion preconditioning', 'noise schedule', 'loss weighting of diffusion models']
 requires: [score-based-generative-models, denoising-diffusion-implicit-models]
-related: [probability-flow-ode, higher-order-diffusion-samplers, flow-matching]
-references: []
-status: stub
-updated: 2026-10-17
+related: [probability-flow-ode, higher-order-diffusion-samplers, flow-matching, denoising-diffusion-probabilistic-models, latent-diffusion, consistency-models]
+references: [karras2022, kingma2021vdm, kingma2023objectives, salimans2022progressive, nichol2021, hang2023minsnr, lin2024schedules, hoogeboom2023simple, chen2023noise, esser2024sd3]
+status: draft
+updated: 2026-12-05
 ---
 
+import { NoiseLevelDesign } from './NoiseLevelDesign'
+import { Preconditioning } from './Preconditioning'
+
 <Definition>
-To be written.
+The **design space of diffusion models** is the view, due to Karras et al., that a diffusion model is fixed by four
+separate choices <Cite id="karras2022" />. The **noise levels** say which corruption strengths $\sigma$ the model sees
+and in what order a sampler visits them. The **parameterisation** says what the network outputs (the noise
+$\epsilonvec$, the clean data $\xvec_0$, the velocity $\vvec$, or a preconditioned mix) and how its input is scaled. The
+**loss weighting** says how much each noise level counts in training. The **sampler** is the numerical method,
+deterministic or stochastic, that integrates from noise to data. EDM ("Elucidating the Design space of diffusion
+Models") is the recipe that sets each choice from first principles.
 </Definition>
 
 ## Intuition
 
+Every diffusion model in this chapter trains one network to denoise data corrupted by Gaussian noise at many strengths,
+then chains its denoising steps into a sampler. The
+<NoteLink to="denoising-diffusion-probabilistic-models">DDPM</NoteLink> and the
+<NoteLink to="score-based-generative-models">score-based</NoteLink> papers described their models as wholes: a variance
+schedule $\beta_t$, a noise-prediction network, an unweighted loss and an ancestral sampler. Changing one part seemed to
+require changing the others.
+
+Karras et al. showed that the parts are separable. Once the data are scaled so that only the noise-to-signal ratio
+matters, every published model is the same denoiser trained on the same family of corruptions. The models differ in four
+places: which noise levels they visit, how the network's input and output are scaled, how the loss weights the levels,
+and how the sampler steps between them. Each place can be improved on its own. With the improved choices, the same
+network architecture reached a <Gloss name="fid" /> of 1.79 on class-conditional <Gloss name="cifar-10" /> with 35
+network evaluations per sample <Cite id="karras2022" />.
+
 ## Details
+
+### One corruption, several clocks
+
+Write the forward process as $\xvec_t = \alpha_t \xvec_0 + \sigma_t \epsilonvec$ with
+$\epsilonvec \sim \Gauss(\zeros, \Imat)$, where $\alpha_t$ scales the signal and $\sigma_t$ the noise at time
+$t \in [0, 1]$. The DDPM process is the variance-preserving case $\alpha_t^2 + \sigma_t^2 = 1$, with
+$\alpha_t = \sqrt{\bar\alpha_t}$. The variance-exploding case keeps $\alpha_t = 1$. Dividing by $\alpha_t$ turns any
+such process into a variance-exploding one,
+
+$$
+\frac{\xvec_t}{\alpha_t} = \xvec_0 + \tilde\sigma_t \epsilonvec, \qquad \tilde\sigma_t = \frac{\sigma_t}{\alpha_t},
+$$
+
+so a model that knows $\alpha_t$ sees exactly the same information as one trained on
+$\xvec_0 + \tilde\sigma\epsilonvec$. The only quantity that matters is the effective noise level $\tilde\sigma$, or
+equivalently the **log signal-to-noise ratio** $\lambda = \log(\alpha_t^2 / \sigma_t^2) = -2 \log \tilde\sigma$. EDM
+therefore uses $\sigma$ itself as the time variable, with $\alpha = 1$. A noise schedule such as the linear or the
+cosine one <Cite id="nichol2021" /> is a clock: it says how fast $\lambda$ falls as $t$ runs from 0 to 1, and so which
+levels a uniform grid of times visits.
+
+<NoiseLevelDesign />
+
+Kingma et al. showed that the continuous-time <Gloss name="elbo">evidence lower bound</Gloss> depends on the schedule
+only through its end points $\lambda_{\max}$ and $\lambda_{\min}$: the clock between them changes the variance of a
+Monte Carlo estimate of the loss, not its value <Cite id="kingma2021vdm" />. What a schedule does change in practice is
+two things: where a sampler with a fixed number of steps places them, and, when training draws $t$ uniformly, how often
+each noise level is trained.
+
+### The sampler's noise levels
+
+Karras et al. space the sampler's levels as
+
+$$
+\begin{aligned}
+\sigma_i &= \paren{\sigma_{\max}^{1/\rho} + \frac{i}{N-1}\paren{\sigma_{\min}^{1/\rho} - \sigma_{\max}^{1/\rho}}}^{\rho}, \\
+i &= 0, \dots, N - 1,
+\end{aligned}
+$$
+
+followed by $\sigma_N = 0$, with $\sigma_{\max} = 80$, $\sigma_{\min} = 0.002$ and $\rho = 7$ for images scaled to
+$[-1, 1]$ <Cite id="karras2022" />. A larger $\rho$ packs more steps at small $\sigma$, where the sampler's local error
+is largest relative to the remaining detail. They integrate the <NoteLink to="probability-flow-ode">probability flow
+ODE</NoteLink> $d\xvec / d\sigma = (\xvec - D(\xvec; \sigma)) / \sigma$, where $D$ is the denoiser, with Heun's
+second-order method, the trapezoidal correction of an Euler step. Stochastic variants add a little fresh noise at each
+step and remove it again, which corrects accumulated errors at the cost of more steps.
+<NoteLink to="higher-order-diffusion-samplers">Higher-order samplers</NoteLink> and
+<NoteLink to="denoising-diffusion-implicit-models">DDIM</NoteLink> are other points on this axis.
+
+### What the network predicts
+
+Given $\xvec = \xvec_0 + \sigma\epsilonvec$, the three common targets determine each other:
+$\epsilonvec = (\xvec - \xvec_0)/\sigma$, and in variance-preserving coordinates the **velocity** is
+$\vvec = \alpha\epsilonvec - \sigma\xvec_0$ <Cite id="salimans2022progressive" />. They differ in how an error in the
+network's output becomes an error in the clean-data estimate $\hat\xvec_0$, the quantity the sampler acts on. A noise
+predictor gives $\hat\xvec_0 = \xvec - \sigma\hat\epsilonvec$, so an output error $\delta$ becomes $\sigma\delta$:
+harmless at small $\sigma$ and amplified 80-fold at $\sigma = 80$. A direct $\xvec_0$ predictor has the opposite defect:
+at small $\sigma$ it must reproduce its input almost exactly through the whole network, when the answer is nearly the
+input itself.
+
+EDM's **preconditioning** combines the two. The network $F_{\thetavec}$ is wrapped as
+
+$$
+\begin{aligned}
+D(\xvec; \sigma) &= c_{\text{skip}}(\sigma)\, \xvec \\
+&\quad + c_{\text{out}}(\sigma)\, F_{\thetavec}\paren{c_{\text{in}}(\sigma)\, \xvec;\, c_{\text{noise}}(\sigma)},
+\end{aligned}
+$$
+
+and the coefficients follow from three requirements, with $\sigma_{\text{data}}$ the standard deviation of the data (0.5
+for images in $[-1, 1]$).
+
+- **Unit-variance input.** $\operatorname{Var}(\xvec) = \sigma_{\text{data}}^2 + \sigma^2$, so
+  $c_{\text{in}} = 1 / \sqrt{\sigma^2 + \sigma_{\text{data}}^2}$.
+- **Unit-variance target.** Training $D$ towards $\xvec_0$ trains $F$ towards
+  $(\xvec_0 - c_{\text{skip}}\xvec) / c_{\text{out}}$. Its variance is
+  $\brack{(1 - c_{\text{skip}})^2 \sigma_{\text{data}}^2 + c_{\text{skip}}^2 \sigma^2} / c_{\text{out}}^2$, which equals
+  1 when $c_{\text{out}}^2 = (1 - c_{\text{skip}})^2 \sigma_{\text{data}}^2 + c_{\text{skip}}^2 \sigma^2$.
+- **Least amplification.** An error in $F$ reaches $\hat\xvec_0$ multiplied by $c_{\text{out}}$, so $c_{\text{skip}}$
+  minimises $c_{\text{out}}^2$. Setting the derivative
+  $-2(1 - c_{\text{skip}})\sigma_{\text{data}}^2 + 2c_{\text{skip}}\sigma^2$ to zero gives
+
+$$
+\begin{aligned}
+c_{\text{skip}} &= \frac{\sigma_{\text{data}}^2}{\sigma^2 + \sigma_{\text{data}}^2}, \\
+c_{\text{out}} &= \frac{\sigma\, \sigma_{\text{data}}}{\sqrt{\sigma^2 + \sigma_{\text{data}}^2}}.
+\end{aligned}
+$$
+
+At small $\sigma$, $c_{\text{skip}} \to 1$ and $c_{\text{out}} \approx \sigma$: the network predicts a small correction
+to its input, as a noise predictor does. At large $\sigma$, $c_{\text{skip}} \to 0$ and
+$c_{\text{out}} \to \sigma_{\text{data}}$: the network predicts the clean data, and its errors are never amplified
+beyond $\sigma_{\text{data}}$. The noise level enters the network as $c_{\text{noise}} = \tfrac14 \ln \sigma$
+<Cite id="karras2022" />.
+
+Velocity prediction is the same preconditioning with $\sigma_{\text{data}} = 1$. With $\sigma_{\text{data}} = 1$ the
+coefficients become $c_{\text{skip}} = 1/(1 + \sigma^2) = \alpha^2$, $c_{\text{out}} = \sigma/\sqrt{1 + \sigma^2}$,
+which is the variance-preserving noise scale, and $c_{\text{in}} = \alpha$. The clean-data estimate of a velocity
+predictor, $\hat\xvec_0 = \alpha\xvec_t - \sigma_t\hat\vvec$ in variance-preserving coordinates, has exactly this form
+with $F = -\hat\vvec$. This is why $v$-prediction is stable at high noise and is the default of many text-to-image
+models <Cite id="salimans2022progressive" />.
+
+<Preconditioning />
+
+### The loss weighting and the training noise distribution
+
+The training loss is
+
+$$
+\Lcal(\thetavec) = \expect\brack{w(\sigma)\, \norm{D(\xvec_0 + \sigma\epsilonvec; \sigma) - \xvec_0}^2},
+$$
+
+where the expectation is over training noise levels
+$\sigma \sim p_{\text{train}}$, data $\xvec_0$ and noise $\epsilonvec \sim \Gauss(\zeros, \Imat)$. The loss has two
+separate knobs: the density $p_{\text{train}}$ of training noise levels and the weight $w(\sigma)$. Only their product
+matters for the expected gradient; how it splits between the two changes the variance. EDM sets
+$w(\sigma) = 1/c_{\text{out}}^2$, which makes the loss on $F$ an unweighted squared error with a unit-variance target at
+every level, and draws $\ln\sigma \sim \Gauss(-1.2, 1.2^2)$ <Cite id="karras2022" />. That density concentrates training
+on intermediate levels. At very small $\sigma$ the denoising task is nearly trivial, and at very large $\sigma$ the best
+possible output is close to the data mean whatever the network does, so neither end rewards effort.
+
+The figure's emphasis view compares recipes in one currency: the weight on the noise-prediction error
+$\norm{\hat\epsilonvec - \epsilonvec}^2$ per unit of $\lambda$. In that currency the evidence lower bound weights every
+$\lambda$ equally. Kingma and Gao showed that any weighting that does not increase with $\lambda$ is the evidence lower
+bound of the data augmented with Gaussian noise, which explains why heavily reweighted objectives still behave like
+likelihood training <Cite id="kingma2023objectives" />. DDPM's unweighted noise loss with a uniform $t$ on the linear
+schedule spreads its effort widely. Min-SNR-$\gamma$ caps the weight on the clean-data error at
+$\min(\mathrm{SNR}, \gamma)$ with $\gamma = 5$, treating levels as competing tasks; Hang et al. reported convergence 3.4
+times faster than earlier weightings <Cite id="hang2023minsnr" />.
+
+### Practice since EDM
+
+Later work kept the separation and moved the defaults.
+
+- **Resolution shifts the schedule.** At higher resolution neighbouring pixels are more redundant, so the same per-pixel
+  noise destroys less of the image. Hoogeboom et al. and Chen shift the log-SNR of the schedule down as resolution
+  grows, so that the noisy end really erases the image <Cite id="hoogeboom2023simple" /> <Cite id="chen2023noise" />.
+- **Zero terminal SNR.** Common schedules end with a small residual signal at $t = 1$, while sampling starts from pure
+  noise. Lin et al. traced Stable Diffusion's inability to generate very bright or very dark images to this mismatch,
+  and fixed it by rescaling the schedule to reach zero signal, predicting $\vvec$ and starting the sampler at the last
+  step <Cite id="lin2024schedules" />.
+- **Flow-matching schedules.** Large text-to-image models from 2024 train a velocity on the straight path
+  $\xvec_t = (1 - t)\xvec_0 + t\epsilonvec$ (<NoteLink to="flow-matching">flow matching</NoteLink>,
+  <NoteLink to="rectified-flow">rectified flow</NoteLink>) and draw $t$ from a logit-normal density that concentrates
+  training on intermediate levels, as EDM's log-normal does <Cite id="esser2024sd3" />. The design-space view applies
+  unchanged: the path is a schedule, the velocity a parameterisation, the logit-normal a training density.
 
 ## Worked example
 
+Take one clean scalar $x_0 = 0.4$ from data with $\sigma_{\text{data}} = 0.5$, the noise draw $\epsilon = -0.5$ and the
+level $\sigma = 1$.
+
+1. **The noisy input.** $x = x_0 + \sigma\epsilon = 0.4 - 0.5 = -0.1$. In variance-preserving coordinates
+   $\alpha = 1/\sqrt{1 + \sigma^2} = 0.707$ and $\sigma_t = \sigma\alpha = 0.707$, so $x_t = \alpha x = -0.0707$ and
+   $\lambda = -2\ln 1 = 0$: signal and noise have equal variance.
+2. **The three plain targets.** The noise target is $\epsilon = -0.5$. The clean-data target is $x_0 = 0.4$. The
+   velocity target is $v = \alpha\epsilon - \sigma_t x_0 = 0.707 \times (-0.5) - 0.707 \times 0.4 = -0.636$.
+3. **EDM's coefficients.** $\sigma^2 + \sigma_{\text{data}}^2 = 1.25$, so $c_{\text{skip}} = 0.25/1.25 = 0.2$,
+   $c_{\text{out}} = 0.5/\sqrt{1.25} = 0.447$, $c_{\text{in}} = 1/\sqrt{1.25} = 0.894$ and
+   $c_{\text{noise}} = \tfrac14\ln 1 = 0$.
+4. **EDM's target for $F$.** The network sees $c_{\text{in}} x = -0.0894$ and is trained towards
+   $(x_0 - c_{\text{skip}} x)/c_{\text{out}} = (0.4 + 0.02)/0.447 = 0.939$. The loss weight is $1/c_{\text{out}}^2 = 5$.
+5. **Error amplification.** Suppose each network's output is off by 0.1. The clean-data estimate is then off by
+   $\sigma \times 0.1 = 0.1$ for the noise predictor, by 0.1 for the clean-data predictor, by
+   $\sigma_t \times 0.1 = 0.071$ for the velocity predictor and by $c_{\text{out}} \times 0.1 = 0.045$ for EDM. At
+   $\sigma = 80$ the same output error costs 8 for the noise predictor and 0.05 for EDM; at $\sigma = 0.002$ it costs
+   0.0002 for both, and 0.1 for the clean-data predictor.
+
 ## Assumptions
 
+- **Gaussian corruption of continuous data.** The analysis assumes $\xvec_t = \alpha_t\xvec_0 + \sigma_t\epsilonvec$
+  with Gaussian $\epsilonvec$. <NoteLink to="discrete-diffusion">Discrete diffusion</NoteLink> uses other corruptions,
+  and the preconditioning argument does not transfer.
+- **A known data scale.** The coefficients use one number $\sigma_{\text{data}}$ for all coordinates. Data, or latents,
+  with a different spread need rescaling first; <NoteLink to="latent-diffusion">latent diffusion</NoteLink> divides its
+  latents by their measured standard deviation for this reason.
+- **Separability is approximate.** The four choices are separable in the sense that each can be changed without
+  retraining the others' rationale. The best settings still interact: the best sampler step count depends on how well
+  the network was trained at the levels it visits.
+
 ## Pitfalls
+
+- **Mixing conventions.** Libraries describe time by $t \in [0, 1]$, by integer steps out of 1000, by $\sigma$ or by
+  $\lambda$, and <NoteLink to="diffusion-guidance">guidance weights</NoteLink> and step counts do not transfer between
+  them. Convert through $\lambda$ before comparing.
+- **Changing the target without the weight.** Switching a model from $\epsilonvec$ to $\xvec_0$ or $\vvec$ prediction
+  with an unweighted squared error silently changes the weighting over noise levels by $\mathrm{SNR}$ or
+  $\mathrm{SNR} + 1$. Writing the loss as a weighted clean-data error, with the weight stated, keeps the objective fixed
+  when the target changes.
+- **Training–sampling mismatch at the ends.** A sampler that starts at a level the model never trained on, or a schedule
+  whose last level still contains signal, produces systematic colour and brightness errors
+  <Cite id="lin2024schedules" />.
+- **Quoting step counts without the solver.** Network evaluations, not steps, measure cost: one Heun step costs two
+  evaluations, and 18 Heun steps are the 35 evaluations of the CIFAR-10 result above.

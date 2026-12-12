@@ -1,8 +1,8 @@
 /**
  * Small graphs used across the expressiveness notes, with drawing positions: pairs that the 1-WL test separates or
- * not, built as engine `Graph`s (undirected).
+ * not, built as omai-engine `Graph`s (undirected).
  */
-import { fromEdges, type Graph } from 'aifn-compute/graph'
+import { graph, type Graph } from 'omai-engine/graph'
 
 export type Drawn = {
   /** A short name for legends and readouts. */
@@ -24,7 +24,18 @@ export type Pair = {
 }
 
 function drawn(name: string, pos: [number, number][], edges: [number, number][]): Drawn {
-  return { name, graph: fromEdges(pos.length, edges, { directed: false }), pos, edges }
+  return { name, graph: graph(edges, { nodes: pos.length }), pos, edges }
+}
+
+/**
+ * The edge index `[2, 2E]` of an undirected edge list for the message-passing layers of `omai-engine/nn`: each edge
+ * once in each direction (row 0 the sources, row 1 the targets).
+ */
+export function messageEdges(edges: readonly (readonly [number, number])[]): number[][] {
+  return [
+    [...edges.map(([a]) => a), ...edges.map(([, b]) => b)],
+    [...edges.map(([, b]) => b), ...edges.map(([a]) => a)],
+  ]
 }
 
 const ring = (n: number, cx = 0, cy = 0, r = 1, phase = Math.PI / 2): [number, number][] =>

@@ -1,27 +1,25 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, formatNumber, Plot, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
 import { grid, TAU } from '../_shared/geometry'
 
+type Mode = 'product' | 'sum'
 const T = grid(0, 2 * TAU, 1201)
+const MODES = [
+  { value: 'product' as const, label: 'product sin(mt) sin(nt)' },
+  { value: 'sum' as const, label: 'sum sin(mt) + sin(nt)' },
+]
 
 /**
  * Product-to-sum and sum-to-product. A product of two sinusoids is a sum of two cosines at the difference and sum
  * frequencies; a sum of two sinusoids is a fast oscillation inside a slow envelope (beats).
  */
 export function ProductToSum() {
-  const state = useFigureState({
-    mode: choice(
-      [
-        { value: 'product', label: 'product sin(mt) sin(nt)' },
-        { value: 'sum', label: 'sum sin(mt) + sin(nt)' },
-      ],
-      'product',
-      { label: 'identity' },
-    ),
-    m: slider(0.5, 12, 4, { step: 0.5, label: 'frequency m' }),
-    n: slider(0.5, 12, 3, { step: 0.5, label: 'frequency n' }),
-  })
-  const { mode, m, n } = state
+  const { values, set } = useParams<{ mode: Mode; m: number; n: number }>({ mode: 'product', m: 4, n: 3 })
+  const { mode, m, n } = values
+  const tokens = useTokens()
 
   const curves = useMemo(() => {
     if (mode === 'product') {
@@ -38,37 +36,62 @@ export function ProductToSum() {
     }
   }, [mode, m, n])
 
-  const x = useAxis({ label: 't', range: [0, 2 * TAU] })
-  const y = useAxis({ label: 'y', range: mode === 'product' ? [-1.1, 1.1] : [-2.2, 2.2] })
   const product = mode === 'product'
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: product ? '½ cos((m − n)t)' : 'envelope', x: T, y: curves.a, colour: tokens.tab0, dash: 'dashed' },
+            {
+              name: product ? '−½ cos((m + n)t)' : 'envelope',
+              x: T,
+              y: curves.b,
+              colour: product ? tokens.tab1 : tokens.tab0,
+              dash: 'dashed',
+            },
+            { name: product ? 'sin(mt) sin(nt)' : 'sin(mt) + sin(nt)', x: T, y: curves.main, colour: tokens.fg },
+          ]),
+        ],
+        {
+          figure: fig,
+          x: { label: 't', limits: [0, 2 * TAU] },
+          y: { label: 'y', limits: product ? [-1.1, 1.1] : [-2.2, 2.2] },
+        },
+      ),
+    [curves, product, tokens],
+  )
+
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Products and sums of sinusoids"
-      state={state}
       caption={
         product
           ? 'The black curve is sin(mt) sin(nt). The dashed curves are ½ cos((m − n)t) and −½ cos((m + n)t); at every t they add up to the black curve. Multiplying two sinusoids creates the difference and sum frequencies and removes the originals, which is how a radio mixer shifts a signal in frequency. With m = n the slow term is the constant ½, the average of sin²(mt).'
           : 'The black curve is sin(mt) + sin(nt). It equals 2 sin((m + n)t/2) cos((m − n)t/2): a fast oscillation at the mean frequency inside the slow envelope ±2 cos((m − n)t/2) (dashed). Two close frequencies produce beats, swells that repeat every 2π/|m − n| in t. With m = n the envelope is flat.'
       }
+      controls={
+        <>
+          <Select label="identity" value={mode} options={MODES} onChange={(v) => set({ mode: v })} />
+          <NumberField label="frequency m" value={m} onChange={(v) => set({ m: v })} min={0.5} max={12} step={0.5} />
+          <NumberField label="frequency n" value={n} onChange={(v) => set({ n: v })} min={0.5} max={12} step={0.5} />
+        </>
+      }
       readouts={
-        product ? (
-          <>
-            <Readout label="difference frequency |m − n|" value={formatNumber(Math.abs(m - n))} />
-            <Readout label="sum frequency m + n" value={formatNumber(m + n)} />
-          </>
-        ) : (
-          <>
-            <Readout label="carrier frequency (m + n)/2" value={formatNumber((m + n) / 2)} />
-            <Readout label="beat period 2π/|m − n|" value={m === n ? 'none' : formatNumber(TAU / Math.abs(m - n))} />
-          </>
-        )
+        product
+          ? [
+              { label: 'difference frequency |m − n|', value: formatNumber(Math.abs(m - n)) },
+              { label: 'sum frequency m + n', value: formatNumber(m + n) },
+            ]
+          : [
+              { label: 'carrier frequency (m + n)/2', value: formatNumber((m + n) / 2) },
+              { label: 'beat period 2π/|m − n|', value: m === n ? 'none' : formatNumber(TAU / Math.abs(m - n)) },
+            ]
       }
     >
-      <Plot x={x} y={y}>
-        <Curve name={product ? '½ cos((m − n)t)' : 'envelope'} x={T} y={curves.a} slot={0} dashed />
-        <Curve name={product ? '−½ cos((m + n)t)' : 'envelope'} x={T} y={curves.b} slot={product ? 1 : 0} dashed />
-        <Curve name={product ? 'sin(mt) sin(nt)' : 'sin(mt) + sin(nt)'} x={T} y={curves.main} emphasis />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={1.8} narrowAspect={1.3} build={build} />
+    </FigureFrame>
   )
 }

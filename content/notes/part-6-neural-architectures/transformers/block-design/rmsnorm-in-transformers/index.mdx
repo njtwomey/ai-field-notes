@@ -6,11 +6,18 @@ tags: [deep-learning, transformer, normalisation, worked-example]
 aliases: [pre-RMSNorm, RMSNorm placement, T5 layer norm, scale-only layer normalisation]
 requires: [layer-normalisation, pre-norm-and-post-norm]
 partOf: [modern-decoder-block]
-related: [residual-stream-view, bias-terms-and-dropout-in-modern-transformers, query-key-normalisation-and-logit-soft-capping]
+related:
+  [
+    residual-stream-view,
+    bias-terms-and-dropout-in-modern-transformers,
+    query-key-normalisation-and-logit-soft-capping,
+  ]
 references: [zhang2019, ba2016, raffel2020, touvron2023b, gemmateam2024]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-05
 ---
+
+import { NormScale } from './NormScale'
 
 <Definition>
 For a token's residual vector $\xvec \in \reals^d$, RMSNorm computes
@@ -41,7 +48,8 @@ the shift do anything the rest of the block cannot.
 
 ### Placement
 
-In a pre-norm block each sublayer reads a normalised copy of the residual stream and adds its output back unnormalised:
+In a pre-norm block each sublayer reads a normalised copy of the <NoteLink to="residual-connections">residual
+stream</NoteLink> and adds its output back unnormalised:
 
 $$
 \hvec = \xvec + \operatorname{Attn}(\operatorname{RMSNorm}_1(\xvec)), \qquad
@@ -107,6 +115,29 @@ $\operatorname{RMSNorm}(\Rmat\xvec) = \Rmat\operatorname{RMSNorm}(\xvec)$. Layer
 orthogonal matrices that map $\ones$ to $\pm\ones$. This is why a rotated basis of the residual stream is equivalent to
 the original in an RMSNorm model once the gains are folded; see <NoteLink to="residual-stream-view">the residual stream
 view</NoteLink>.
+
+### Scale through depth
+
+In a pre-norm stack each block adds its branch output to the residual stream and nothing rescales the sum, so the root
+mean square of the stream grows with depth, roughly as $\sqrt L$ after $L$ blocks of independent branches. LayerNorm and
+RMSNorm treat that growth identically: both divide by a per-token scale, so the sublayer input has root mean square 1 at
+every depth (with unit gains), whatever the size of the stream. The choice of normalisation therefore does not change
+how the stream grows. It changes only what the normalised vector contains.
+
+The difference is the component along $\ones$. Let the embeddings be $\xvec = \zvec + \mu\ones$ with
+$\zvec \sim \Gauss(\zeros, \I)$ and a common offset $\mu$. Then $\bar x \approx \mu$ and
+$\norm{\xvec}^2 \approx d(1 + \mu^2)$, so the share of the squared norm of $\operatorname{RMSNorm}(\xvec)$ that lies
+along $\ones$ is
+
+$$
+\frac{d\,\bar x^2}{\norm{\xvec}^2} \approx \frac{\mu^2}{1 + \mu^2}.
+$$
+
+LayerNorm sets that share to 0. With $\mu = 1$, half of the RMSNorm output at the first block is the constant direction,
+and with $\mu = 3$ it is 90%. Deeper in the stack the share falls, because the branches add new directions while the
+offset stays fixed.
+
+<NormScale />
 
 ## Worked example
 

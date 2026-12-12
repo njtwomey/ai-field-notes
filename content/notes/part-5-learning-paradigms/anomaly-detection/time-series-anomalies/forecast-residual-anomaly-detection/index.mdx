@@ -6,37 +6,43 @@ tags: [anomaly-detection, time-series, forecasting, worked-example]
 aliases: [residual-based anomaly detection, prediction-based anomaly detection, forecast error anomaly detection, S-H-ESD, seasonal hybrid ESD, nonparametric dynamic thresholding, innovation outlier test]
 requires: [prediction-intervals]
 partOf: [anomaly-detection]
-related: [time-series-anomaly-types, time-series-decomposition, kalman-filter, probabilistic-forecasting, extreme-value-theory-for-anomalies, cumulative-sum-control-chart]
-references: [hundman2018, hochenbaum2017, rosner1983, hyndman2021]
+related: [time-series-anomaly-types, holt-winters, error-trend-seasonal-models, time-series-decomposition, kalman-filter, probabilistic-forecasting, extreme-value-theory-for-anomalies, cumulative-sum-control-chart, forecasting-foundation-models]
+references: [hundman2018, hochenbaum2017, rosner1983, hyndman2021, hyndman2008, siffer2017]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-11
 ---
+
+import { ResidualMonitor } from './ResidualMonitor'
 
 <Definition>
 Forecast-residual <NoteLink to="anomaly-detection">anomaly detection</NoteLink> fits a forecasting model to the normal
-behaviour of a time series. At each time $t$ it computes the one-step forecast $\hat{y}_{t \mid t-1}$ and an estimate
-$\hat{\sigma}_t$ of the forecast's <NoteLink to="variance-and-covariance">standard deviation</NoteLink>, and flags $y_t$
-when the standardised residual
+behaviour of a <NoteLink to="time-series">time series</NoteLink>. At each time $t$ it computes the one-step forecast
+$\hat{y}_{t \mid t-1}$ and an estimate $\hat{\sigma}_t$ of the forecast's
+<NoteLink to="variance-and-covariance">standard deviation</NoteLink>, and flags $y_t$ when the standardised residual
 
 $$
 z_t = \frac{y_t - \hat{y}_{t \mid t-1}}{\hat{\sigma}_t}
 $$
 
 exceeds a threshold $\tau$ in absolute value. Equivalently, it flags values outside a
-<NoteLink to="prediction-intervals">prediction interval</NoteLink>.
+<NoteLink to="prediction-intervals">prediction interval</NoteLink> of half-width $\tau\hat{\sigma}_t$.
 </Definition>
 
 ## Problem
 
 A threshold on the raw values of a series cannot find contextual anomalies. Web traffic of 5,000 requests per minute is
 normal at noon and anomalous at 4 a.m. A detector needs the <NoteLink to="expectation">expected value</NoteLink> at each
-time, which depends on trend, seasonality and recent history. A forecasting model computes exactly that.
+time, which depends on trend, seasonality and recent history. A forecasting model computes exactly that. The residual
+$y_t - \hat{y}_{t \mid t-1}$ removes everything the model can predict, so what remains is compared with the noise
+alone. Point anomalies and contextual anomalies both show as large residuals; see
+<NoteLink to="time-series-anomaly-types" />.
 
 ## Mechanism
 
 1. **Fit a model of normal behaviour.** Any forecasting model works: seasonal naive, exponential smoothing,
    <Gloss name="arima" />, a <Gloss name="state-space-model">state-space model</Gloss> or a neural forecaster. The model
-   must capture the regular patterns, since everything it misses ends up in the residual.
+   must capture the regular patterns, since everything it misses ends up in the residual. Fit it to a stretch of data
+   believed to be normal.
 2. **Forecast one step ahead.** At time $t$, forecast $y_t$ from $y_1, \dots, y_{t-1}$.
 3. **Standardise the residual.** Divide by the forecast's standard deviation. For a Gaussian state-space model the
    <NoteLink to="kalman-filter" /> gives it exactly as the innovation variance. Otherwise estimate it from recent
@@ -45,10 +51,54 @@ time, which depends on trend, seasonality and recent history. A forecasting mode
 4. **Threshold.** Flag $\abs{z_t} > \tau$.
 5. **Protect the model's state.** Before the model updates on a flagged value, replace the value by its forecast.
 
-Step 5 keeps an anomalous value out of the forecasts that follow it. For an <Gloss name="ar">autoregressive
-model</Gloss>, a single anomalous value at $t_0$ enters the forecast of $y_{t_0 + 1}$ and produces a residual of the
-opposite sign one step later (see <NoteLink to="time-series-anomaly-types" />). Updating a smoothing model on an anomaly
-shifts its level and hides the anomalies that follow.
+Step 5 keeps an anomalous value out of the forecasts that follow it. Without it, a single anomaly produces a second
+residual of the opposite sign, the echo. For an <Gloss name="ar">autoregressive model</Gloss>, a single anomalous value
+at $t_0$ enters the forecast of $y_{t_0 + 1}$ directly (see <NoteLink to="time-series-anomaly-types" />). For a
+smoothing model it enters the level.
+
+### The echo in exponential smoothing
+
+<NoteLink to="simple-exponential-smoothing">Simple exponential smoothing</NoteLink> forecasts with the level $\ell_t$,
+updated in error-correction form as $\ell_t = \ell_{t-1} + \alpha e_t$, where $e_t = y_t - \ell_{t-1}$ is the one-step
+residual and $0 < \alpha \le 1$ is the smoothing constant. The <NoteLink to="holt-winters">Holt–Winters</NoteLink> model
+adds seasonal states but updates its level the same way <Cite id="hyndman2008" />.
+
+Let the series sit at a constant level $\lambda$ without noise, and let a spike of size $\omega$ arrive at $t_0$. Then
+$e_{t_0} = \omega$ and the level jumps to $\lambda + \alpha\omega$. The next forecast is too high by $\alpha\omega$, so
+$e_{t_0 + 1} = -\alpha\omega$, and the level moves back by $\alpha^2\omega$. By induction,
+
+$$
+e_{t_0 + j} = -\alpha\omega(1 - \alpha)^{j-1}, \qquad j \ge 1.
+$$
+
+The echo starts at $-\alpha$ times the spike and decays geometrically at rate $1 - \alpha$. A level shift of size
+$\omega$ at $t_0$ gives the opposite pattern: $e_{t_0 + j} = \omega(1 - \alpha)^j$ for $j \ge 0$, a run of positive
+residuals that decays as the level catches up.
+
+**Worked example.** Take $\alpha = 0.6$, a noise scale $\sigma$ and $\tau = 3$.
+
+- A spike of $10\sigma$ gives $z = 10$ at $t_0$, then $-6$, $-2.4$, $-0.96$. Without protection the detector raises a
+  second alarm one step later, for a value that is normal. With protection the spike is replaced by its forecast, the
+  level does not move, and the echo vanishes.
+- A level shift of $5\sigma$ gives $z = 5$, $2$, $0.8$, … without protection: one alarm, after which the model has
+  absorbed the new level. With protection every value after the shift is replaced by the old forecast, the level never
+  moves, and $z = 5$ at every step: an endless run of alarms. With noise, the run ends when one value happens to fall
+  inside the band and is let into the level.
+
+Protection therefore trades one failure for another. It removes the echoes of isolated anomalies and turns a level
+shift into a long run of alarms. Practical detectors cap the number of consecutive replacements, or hand long runs to a
+change-point detector such as <NoteLink to="cumulative-sum-control-chart" />.
+
+### A Holt–Winters monitor
+
+The figure fits a Holt–Winters model with additive error and season and no trend, ETS(A, N, A), by maximum likelihood
+to a week of clean hourly readings <Cite id="hyndman2021" />. It then monitors the next week one hour at a time with
+$\hat{\sigma}$ the standard deviation of the one-step residuals on the training week. The fitted smoothing constant of
+the level is about $0.67$ and that of the season is close to zero, so the daily pattern is learnt once and kept. The
+spike's echo appears one hour after it, at about $-\alpha$ times its $z$ plus noise. The contextual anomaly, a value
+normal at the daily peak placed at the daily trough, lies inside the range of the series and far outside the band.
+
+<ResidualMonitor />
 
 ## Choosing the threshold
 
@@ -60,11 +110,15 @@ per-step false-alarm rate of $0.0027$ and gives $1{,}440 \times 0.0027 = 3.9$ fa
 per 30 days, the per-step rate must be $\alpha = 1/(30 \times 1{,}440) = 1/43{,}200$. Solving
 $2\paren{1 - \Phi(\tau)} = \alpha$ gives $\tau = \Phi^{-1}(1 - \alpha/2) = 4.23$.
 
-Residuals are rarely exactly Gaussian. Their tails are usually heavier, which makes Gaussian thresholds too low. Two
-alternatives avoid the assumption.
+Two effects push the real rate above the Gaussian one. Residuals usually have heavier tails than a Gaussian. The scale
+$\hat{\sigma}$ estimated from the residuals of the fitting data is too small, because a model with many parameters
+fits its own training data more closely than new data: the Holt–Winters model in the figure fits 24 seasonal states.
+Estimating $\hat{\sigma}$ from one-step residuals on held-out normal data, and setting $\tau$ from their empirical
+quantiles, avoids both. Two further alternatives avoid the Gaussian assumption.
 
 - **Extreme value theory.** Fit a generalised Pareto distribution to the largest $\abs{z_t}$ and set $\tau$ for the
-  target rate (see <NoteLink to="extreme-value-theory-for-anomalies" />).
+  target rate (see <NoteLink to="extreme-value-theory-for-anomalies" />). Siffer and colleagues update the fit as the
+  stream arrives <Cite id="siffer2017" />.
 - **Nonparametric dynamic thresholding.** Hundman and colleagues forecast spacecraft telemetry with
   <Gloss name="lstm" /> networks and smoothed the absolute residuals with an
   <NoteLink to="simple-exponential-smoothing">exponentially weighted moving average</NoteLink>
@@ -72,6 +126,10 @@ alternatives avoid the assumption.
   threshold is the one whose removal of the values above it reduces the mean and standard deviation of the smoothed
   residuals the most, penalised by the number of values and contiguous sequences it flags. A pruning step then drops
   flagged sequences whose peak residual is close to that of the next-highest one.
+
+A <NoteLink to="probabilistic-forecasting">probabilistic forecast</NoteLink> generalises the standardised residual. The
+detector flags $y_t$ when it falls outside the central interval of the predictive distribution, or when its predictive
+log density falls below a threshold. Quantile forecasts give asymmetric bands for skewed series such as counts.
 
 ## Decomposition instead of a forecast
 
@@ -82,22 +140,33 @@ median and the median absolute deviation in place of the mean and standard devia
 <Cite id="rosner1983" />. It is an offline method: the decomposition uses the whole window, including values after each
 candidate anomaly. See <NoteLink to="time-series-decomposition" /> and <NoteLink to="grubbs-test" />.
 
+## Practice
+
+Monitoring systems for operational metrics commonly use a seasonal model (Holt–Winters, a decomposition, or a
+regression on time-of-day and day-of-week features), a robust scale, and a threshold tuned to an alarm budget per
+day. Neural forecasters replace the seasonal model when many related series share patterns. Pretrained
+<NoteLink to="forecasting-foundation-models">forecasting foundation models</NoteLink> can supply the forecast without a
+model fitted per series; the residual test on top is unchanged. Alarms are usually reported per event, merging
+consecutive flags, and scored against labelled intervals (see <NoteLink to="evaluating-anomaly-detectors" />).
+
 ## Cost
 
 The cost is that of running the forecaster once per step plus a constant for the test. Online forecasters such as
-exponential smoothing and the Kalman filter update in constant time per step. Neural forecasters cost one forward
-pass per step after training.
+<NoteLink to="exponential-smoothing">exponential smoothing</NoteLink> and the Kalman filter update in constant time per
+step. Neural forecasters cost one forward pass per step after training. Protecting the state costs nothing extra in an
+online implementation: the replaced value enters the same update.
 
 ## Trade-offs
 
 - **Model quality sets detection quality.** A model that misses the weekly pattern turns every weekend into an
   anomaly. A model that fits too closely, or adapts too fast, forecasts the anomaly itself and reports a small
   residual.
-- **Level shifts.** After a persistent shift, every residual is large until the model adapts. The detector raises a long
-  run of alarms for a single change. Pairing it with a change-point detector such as
-  <NoteLink to="cumulative-sum-control-chart" /> separates the two.
+- **Level shifts.** After a persistent shift, every residual is large until the model adapts. Without protection the
+  run is short when $\alpha$ is large; with protection it can last indefinitely. Pairing the detector with a
+  change-point detector such as <NoteLink to="cumulative-sum-control-chart" /> separates the two.
 - **One step against many.** Some anomalies, such as a slow drift, are small at each step and large only in
   accumulation. One-step residuals miss them; residuals of $h$-step forecasts, or cumulative sums of residuals, find
   them.
-- **Multivariate series.** Forecasting each channel separately ignores anomalies in the relations between channels.
-  A multivariate model with a joint residual covariance, tested with a Mahalanobis distance, catches them.
+- **Multivariate series.** Forecasting each channel separately ignores anomalies in the relations between channels. A
+  multivariate model with a joint residual covariance, tested with a <NoteLink to="mahalanobis-distance">Mahalanobis
+  distance</NoteLink>, catches them.

@@ -1,7 +1,10 @@
-import { useMemo } from 'react'
-import { Bars, choice, Figure, formatNumber, Plot, Readout, useAxis, useFigureState } from 'aifn-render'
-import { layerCost, networkCost, type LayerSpec } from 'aifn-compute/nn/functional'
+import { useCallback, useMemo } from 'react'
+import { bars, cartesian } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
 import { resnet } from '../_shared/architectures.ts'
+import { layerCost, networkCost, type LayerSpec } from '../_shared/network-cost.ts'
 
 type Depth = 18 | 34 | 50 | 101 | 152
 type Option = 'A' | 'B' | 'C'
@@ -37,9 +40,9 @@ function shortcutCost(depth: Depth, option: Option) {
   let blocks = 0
   const stages = AT.map((i) => {
     const row = cost.layers[i + 1]
-    const [inC, h, w] = row.inputShape
-    const [out, h2, w2] = row.outputShape
-    const n = model.stages[i + 1].layers.length
+    const [inC = 0, h = 1, w = 1] = row?.inputShape ?? []
+    const [out = 0, h2 = 1, w2 = 1] = row?.outputShape ?? []
+    const n = model.stages[i + 1]?.layers.length ?? 0
     const stride = h / h2
     const first = layerCost(projection(out, stride), [inC, h, w])
     const rest = layerCost(projection(out, 1), [out, h2, w2])
@@ -50,7 +53,7 @@ function shortcutCost(depth: Depth, option: Option) {
     shortcuts = add(shortcuts, chosen)
     projections += option === 'C' ? n : option === 'B' && needed ? 1 : 0
     blocks += n
-    return { branchParams: row.params - built.params, shortcutParams: chosen.params }
+    return { branchParams: (row?.params ?? 0) - built.params, shortcutParams: chosen.params }
   })
   return {
     stages,
@@ -64,57 +67,62 @@ function shortcutCost(depth: Depth, option: Option) {
 
 /** Where the parameters of a ResNet sit, for identity, needed-only and all-projection shortcuts. */
 export function ShortcutCost() {
-  const state = useFigureState({
-    depth: choice<Depth>([18, 34, 50, 101, 152], 50, { label: 'ResNet depth' }),
-    option: choice<Option>(
-      [
-        { value: 'A', label: 'A: identity, zero-padded channels' },
-        { value: 'B', label: 'B: projection where the shape changes' },
-        { value: 'C', label: 'C: projection on every block' },
-      ],
-      'B',
-      { label: 'shortcuts' },
-    ),
-  })
-  const { depth, option } = state
+  const t = useTokens()
+  const { values, set } = useParams({ depth: 50 as Depth, option: 'B' as Option })
+  const { depth, option } = values
   const c = useMemo(() => shortcutCost(depth, option), [depth, option])
   const identity = useMemo(() => shortcutCost(depth, 'A'), [depth])
   const extra = (100 * (c.multiplies - identity.multiplies)) / identity.multiplies
 
-  const x = useAxis({ label: 'stage', categories: STAGES })
-  const y = useAxis({ label: 'parameters (millions)', range: [0, undefined] })
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          bars(STAGES, [
+            { name: 'residual branches', values: c.stages.map((s) => s.branchParams / 1e6), colour: t.tab0 },
+            { name: 'shortcuts', values: c.stages.map((s) => s.shortcutParams / 1e6), colour: t.tab1 },
+          ]),
+        ],
+        { figure: fig, x: { label: 'stage' }, y: { label: 'parameters (millions)' } },
+      ),
+    [c, t],
+  )
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="What shortcuts cost"
-      state={state}
       caption="Parameters of each stage of a ResNet, split into the residual branches and the shortcuts, counted from the network's layer specification with batch normalisation included. Option A keeps every shortcut an identity and pads the extra channels with zeros, so its shortcuts cost nothing. Option B, used for the ImageNet ResNets of He et al. (2016), puts a 1 × 1 projection on each block whose shape changes: three blocks in ResNet-18 and -34, four in the bottleneck networks, whose first block widens 64 channels to 256. Option C puts a projection on every block. In a bottleneck network a projection has almost as many weights as the branch beside it, so in ResNet-50 option C adds 75% to 88% to the parameters of each stage."
-      readouts={
+      controls={
         <>
-          <Readout label="projection shortcuts" value={`${c.projections} of ${c.blocks} blocks`} />
-          <Readout label="shortcut parameters" value={formatNumber(c.shortcuts.params)} />
-          <Readout label="share of the network" value={`${formatNumber((100 * c.shortcuts.params) / c.params)}%`} />
-          <Readout label="network parameters" value={`${formatNumber(c.params / 1e6)} M`} />
-          <Readout label="multiply-adds per 224 × 224 image" value={`${formatNumber(c.multiplies / 1e9)} G`} />
-          <Readout label="multiply-adds above option A" value={`${formatNumber(extra)}%`} />
+          <Select
+            label="ResNet depth"
+            value={depth}
+            options={[18, 34, 50, 101, 152] as const}
+            onChange={(v) => set({ depth: v })}
+          />
+          <Select
+            label="shortcuts"
+            value={option}
+            options={[
+              { value: 'A' as const, label: 'A: identity, zero-padded channels' },
+              { value: 'B' as const, label: 'B: projection where the shape changes' },
+              { value: 'C' as const, label: 'C: projection on every block' },
+            ]}
+            onChange={(v) => set({ option: v })}
+          />
         </>
       }
+      readouts={[
+        { label: 'projection shortcuts', value: `${c.projections} of ${c.blocks} blocks` },
+        { label: 'shortcut parameters', value: formatNumber(c.shortcuts.params) },
+        { label: 'share of the network', value: `${formatNumber((100 * c.shortcuts.params) / c.params)}%` },
+        { label: 'network parameters', value: `${formatNumber(c.params / 1e6)} M` },
+        { label: 'multiply-adds per 224 × 224 image', value: `${formatNumber(c.multiplies / 1e9)} G` },
+        { label: 'multiply-adds above option A', value: `${formatNumber(extra)}%` },
+      ]}
     >
-      <Plot x={x} y={y} height={300}>
-        <Bars
-          name="residual branches"
-          x={AT.map((i) => i - 0.2)}
-          y={c.stages.map((s) => s.branchParams / 1e6)}
-          width={0.38}
-          slot={0}
-        />
-        <Bars
-          name="shortcuts"
-          x={AT.map((i) => i + 0.2)}
-          y={c.stages.map((s) => s.shortcutParams / 1e6)}
-          width={0.38}
-          slot={1}
-        />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={720 / 300} narrowAspect={350 / 300} build={build} />
+    </FigureFrame>
   )
 }

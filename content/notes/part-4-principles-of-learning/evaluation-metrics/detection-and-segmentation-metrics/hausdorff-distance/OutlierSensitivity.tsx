@@ -1,5 +1,12 @@
-import { useMemo, useState } from 'react'
-import { Figure, formatNumber, Handle, Plot, Readout, seriesLayers, type SeriesSpec, useAxis } from 'aifn-render'
+import { useCallback, useMemo, useState } from 'react'
+import { hausdorffDistance } from 'omai-engine/metrics'
+import { cdist } from 'omai-engine/numerics/geometry'
+import { quantile } from 'omai-engine/stats'
+import { item, mean, min, toFlat } from 'omai-engine/tensor'
+import { cartesian, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { DraggablePoints, FigureFrame, inBox, ResponsiveChart, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
 
 type Vec = [number, number]
 const N = 40
@@ -14,72 +21,81 @@ const ring = (cx: number, cy: number, rx: number, ry: number): Vec[] =>
 const TRUTH = ring(6, 6, 3, 3)
 const PRED = ring(6.3, 5.8, 3.2, 2.8)
 
-const dist = (a: Vec, b: Vec) => Math.hypot(a[0] - b[0], a[1] - b[1])
 /** Distance from each point of A to its nearest point of B. */
-const nearest = (a: Vec[], b: Vec[]) => a.map((p) => Math.min(...b.map((q) => dist(p, q))))
-const percentile = (xs: number[], q: number) => {
-  const s = [...xs].sort((u, v) => u - v)
-  const pos = (s.length - 1) * q
-  const lo = Math.floor(pos)
-  return s[lo] + (s[Math.min(lo + 1, s.length - 1)] - s[lo]) * (pos - lo)
-}
+const nearest = (a: Vec[], b: Vec[]) => toFlat(min(cdist(a, b), 1))
+const directed = (a: Vec[], b: Vec[]) => hausdorffDistance(a, b, { directed: true }).estimate.value
 
 /**
  * Ground-truth and predicted boundaries, with one extra predicted point that can be dragged away. The Hausdorff
  * distance follows the worst point; the 95th-percentile distance and the average surface distance barely move.
  */
 export function OutlierSensitivity() {
+  const tk = useTokens()
   const [stray, setStray] = useState<Vec>([6.3, 8.6])
 
   const r = useMemo(() => {
     const pred = [...PRED, stray]
-    const ab = nearest(TRUTH, pred)
-    const ba = nearest(pred, TRUTH)
-    const both = [...ab, ...ba]
+    const both = [...nearest(TRUTH, pred), ...nearest(pred, TRUTH)]
     return {
-      hAB: Math.max(...ab),
-      hBA: Math.max(...ba),
-      hd95: percentile(both, 0.95),
-      assd: both.reduce((s, v) => s + v, 0) / both.length,
+      hAB: directed(TRUTH, pred),
+      hBA: directed(pred, TRUTH),
+      hd95: quantile(both, 0.95),
+      assd: item(mean(both)),
       pred,
     }
   }, [stray])
 
-  const pts = (name: string, p: Vec[], slot: number): SeriesSpec => ({
-    name,
-    type: 'scatter',
-    x: p.map((v) => v[0]),
-    y: p.map((v) => v[1]),
-    slot,
-  })
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          points([
+            {
+              name: 'ground-truth boundary',
+              x: TRUTH.map((v) => v[0]),
+              y: TRUTH.map((v) => v[1]),
+              colour: tk.tab0,
+            },
+            { name: 'predicted boundary', x: r.pred.map((v) => v[0]), y: r.pred.map((v) => v[1]), colour: tk.tab1 },
+          ]),
+        ],
+        { figure: fig, aspect: 'equal', x: { limits: VIEW }, y: { limits: VIEW } },
+      ),
+    [r, tk],
+  )
 
-  const xAxis = useAxis({ range: VIEW })
-  const yAxis = useAxis({ range: VIEW, equal: xAxis })
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="One stray point sets the Hausdorff distance"
       caption="Two boundaries: the ground truth and a close prediction, plus one extra predicted point that can be dragged. The Hausdorff distance is the largest distance from any point of either boundary to the other, so it jumps as soon as the stray point leaves the ring. The 95th-percentile Hausdorff distance and the average symmetric surface distance use the whole distribution of distances and barely change."
-      readouts={
-        <>
-          <Readout label="h(truth → prediction)" value={formatNumber(r.hAB)} />
-          <Readout label="h(prediction → truth)" value={formatNumber(r.hBA)} />
-          <Readout label="Hausdorff distance" value={formatNumber(Math.max(r.hAB, r.hBA))} />
-          <Readout label="HD95" value={formatNumber(r.hd95)} />
-          <Readout label="average surface distance" value={formatNumber(r.assd)} />
-        </>
-      }
+      readouts={[
+        { label: 'h(truth → prediction)', value: formatNumber(r.hAB) },
+        { label: 'h(prediction → truth)', value: formatNumber(r.hBA) },
+        { label: 'Hausdorff distance', value: formatNumber(Math.max(r.hAB, r.hBA)) },
+        { label: 'HD95', value: formatNumber(r.hd95) },
+        { label: 'average surface distance', value: formatNumber(r.assd) },
+      ]}
     >
       <div className="mx-auto w-full max-w-md">
-        <Plot x={xAxis} y={yAxis}>
-          {seriesLayers([pts('ground-truth boundary', TRUTH, 0), pts('predicted boundary', r.pred, 1)])}
-          <Handle
-            kind="point"
-            at={stray}
-            label="stray point"
-            onDrag={([x, y]) => setStray([Math.min(11.5, Math.max(0.5, x)), Math.min(11.5, Math.max(0.5, y))])}
-          />
-        </Plot>
+        <ResponsiveChart
+          square
+          build={build}
+          overlay={
+            <DraggablePoints
+              points={[stray]}
+              constrain={inBox([0.5, 11.5], [0.5, 11.5])}
+              onChange={(pts) => {
+                const p = pts[0]
+                if (p) setStray([p[0], p[1]])
+              }}
+              colour={tk.fg}
+              labels={['stray point']}
+            />
+          }
+        />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

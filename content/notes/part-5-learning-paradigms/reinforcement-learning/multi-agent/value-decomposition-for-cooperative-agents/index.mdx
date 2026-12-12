@@ -1,28 +1,169 @@
 ---
 title: 'Value decomposition for cooperative agents'
 kind: technique
-summary: 'For a team sharing one reward, value decomposition learns per-agent utilities whose combination gives the joint $Q$: a sum in VDN, a monotonic mixing network in QMIX. Monotonicity makes each agent''s greedy action jointly greedy, at the cost of the joint values it can represent.'
-tags: [reinforcement-learning, multi-agent, value-based-methods]
-aliases: ['VDN', 'value decomposition networks', 'QMIX', 'QTRAN', 'monotonic value factorisation']
+summary: 'Value decomposition learns a team''s joint action value as a combination of per-agent utilities: a sum in VDN, a monotonic mixing network in QMIX. Each agent then acts greedily on its own utility, and the joint greedy action needs no search over joint actions.'
+tags: [reinforcement-learning, multi-agent, deep-learning, worked-example]
+aliases: ['VDN', 'value-decomposition networks', 'QMIX', 'QTRAN', 'weighted QMIX', 'individual-global-max', 'IGM', 'mixing network', 'relative overgeneralisation']
 requires: [markov-games, deep-q-network]
-related: [centralised-training-with-decentralised-execution]
-references: []
-status: stub
-updated: 2026-10-17
+partOf: [multi-agent-reinforcement-learning]
+related: [centralised-training-with-decentralised-execution, q-learning, multi-agent-environments]
+references: [sunehag2018vdn, rashid2018qmix, son2019qtran, rashid2020weighted, claus1998, samvelyan2019smac, albrecht2024marl]
+status: draft
+updated: 2026-12-05
 ---
 
+import { MonotonicFit } from './MonotonicFit'
+
 <Definition>
-To be written.
+**Value decomposition** trains a team of $N$ agents that share one reward by learning a joint action value
+$Q_{\text{tot}}(\tau, \avec)$ as a fixed-form function of per-agent utilities $Q_i(\tau_i, a_i)$. $\tau_i$ is agent
+$i$'s history of observations and actions, $\tau$ all of them, and $\avec$ the joint action. The form is chosen so that
+the joint action that maximises $Q_{\text{tot}}$ is the one each agent picks by maximising its own $Q_i$. **VDN** uses a
+sum <Cite id="sunehag2018vdn" />; **QMIX** uses a network that is monotonic in every $Q_i$ <Cite id="rashid2018qmix" />.
 </Definition>
 
 ## Problem
 
+A team that shares a reward could learn one <NoteLink to="deep-q-network">deep Q-network</NoteLink> over the joint
+action. That fails twice. With $\abs{\Acal}$ actions per agent there are $\abs{\Acal}^N$ joint actions, so a joint
+Q-network has an output per joint action and acting greedily needs a search over all of them. And the network needs
+every agent's observation, so it cannot run on agents that see only their own.
+
+Independent Q-learners avoid both problems but learn from a shared reward that mixes everyone's contribution, and their
+environments change as their teammates learn (<NoteLink to="markov-games">independent learners</NoteLink>). The goal of
+value decomposition is a joint value that is learned centrally, from the team reward, and executed by each agent alone.
+It is the value-based form of <NoteLink to="centralised-training-with-decentralised-execution">centralised training with
+decentralised execution</NoteLink>.
+
+The requirement is the **individual-global-max** (IGM) condition:
+
+$$
+\begin{aligned}
+\argmax_{\avec} Q_{\text{tot}}(\tau, \avec) = \big(&\argmax_{a_1} Q_1(\tau_1, a_1), \dots, \\
+&\argmax_{a_N} Q_N(\tau_N, a_N)\big).
+\end{aligned}
+$$
+
+If it holds, the agents' independent greedy choices together form the team's greedy joint action.
+
 ## Mechanism
+
+**VDN.** Value-decomposition networks set
+
+$$
+Q_{\text{tot}}(\tau, \avec) = \sum_{i=1}^{N} Q_i(\tau_i, a_i).
+$$
+
+A sum is maximised by maximising each term, so IGM holds. Each $Q_i$ is a recurrent Q-network, often with shared
+parameters and an agent identifier. The networks are trained end to end on the team's temporal-difference error,
+
+$$
+L = \paren{r + \gamma \max_{\avec'} Q^-_{\text{tot}}(\tau', \avec') - Q_{\text{tot}}(\tau, \avec)}^2,
+$$
+
+where $Q^-_{\text{tot}}$ uses target networks and the maximum over $\avec'$ splits into one maximum per agent. No agent
+receives its own reward. The gradient of the team error through the sum is what assigns credit.
+
+**QMIX.** QMIX replaces the sum by a **mixing network** $f$:
+
+$$
+\begin{aligned}
+Q_{\text{tot}}(\tau, \avec, s) &= f\paren{Q_1(\tau_1, a_1), \dots, Q_N(\tau_N, a_N); s}, \\
+\frac{\partial f}{\partial Q_i} &\ge 0 \quad \text{for every } i.
+\end{aligned}
+$$
+
+The condition makes $Q_{\text{tot}}$ non-decreasing in every agent's utility, which is enough for IGM. The mixing
+network is a small feed-forward network whose weights come from **hypernetworks**, networks that take the global state
+$s$ and output the mixing weights. Taking the absolute value of those outputs keeps the weights non-negative and the
+mixing monotonic. The biases are unconstrained. The state enters only through the mixer, so it informs training without
+being needed at execution.
+
+<Derivation title="Monotonic mixing satisfies the individual-global-max condition">
+Let $a_i^* = \argmax_{a_i} Q_i(\tau_i, a_i)$ for each agent. For any joint action $\avec$, replace $a_1$ by $a_1^*$.
+$Q_1$ does not decrease, and $f$ is non-decreasing in its first argument, so $Q_{\text{tot}}$ does not decrease. Repeat
+for agents 2 to $N$. After $N$ replacements the joint action is $\avec^*$ and
+$Q_{\text{tot}}(\tau, \avec^*) \ge Q_{\text{tot}}(\tau, \avec)$. So $\avec^*$ maximises $Q_{\text{tot}}$. The converse
+fails: some joint values that satisfy IGM are not monotonic in any choice of utilities.
+</Derivation>
+
+**What the forms can represent.** VDN can represent exactly the tables in which every agent's effect adds to the
+others'. On a single state QMIX can represent any table whose entries increase along some ranking of each agent's
+actions, because the utilities define the rankings and a monotonic $f$ can take any values that respect them. A table in
+which the best action of one agent depends on what the others do, such as a coordination game with a penalty for
+miscoordination, falls outside both.
+
+**Beyond monotonicity.** QTRAN learns an unconstrained joint value and adds soft penalties that make the sum of
+utilities agree with it at the greedy joint action and stay below it elsewhere <Cite id="son2019qtran" />. Weighted QMIX
+keeps the monotonic mixer but weights the <Gloss name="td-learning" /> loss: full weight on the joint action believed
+optimal, a weight $\alpha < 1$ on the rest <Cite id="rashid2020weighted" />. The projection onto monotonic functions
+then spends its accuracy on the best joint action, where IGM needs it.
+
+<MonotonicFit />
 
 ## Worked example
 
+Claus and Boutilier's **climbing game** has two agents with actions A, B and C and the shared payoff table
+<Cite id="claus1998" />
+
+$$
+\Rmat = \begin{bmatrix} 11 & -30 & 0 \\ -30 & 7 & 6 \\ 0 & 0 & 5 \end{bmatrix},
+$$
+
+with agent 1's action indexing rows and agent 2's columns. The optimum is (A, A), worth 11, but either agent that strays
+from A while the other plays it costs the team 30. It is a one-step game, so $Q_{\text{tot}}$ should equal $\Rmat$.
+
+**VDN's best fit.** Suppose every joint action is tried equally often, as under uniform exploration. The least-squares
+sum $u_1(i) + u_2(j)$ closest to a table is its row means plus its column means minus its grand mean.
+
+1. **Row means**, the average payoff of each of agent 1's actions over agent 2's: A gives $(11 - 30 + 0)/3 = -6.33$, B
+   gives $(-30 + 7 + 6)/3 = -5.67$, C gives $5/3 = 1.67$.
+2. **Column means**: A gives $-6.33$, B gives $(-30 + 7 + 0)/3 = -7.67$, C gives $(0 + 6 + 5)/3 = 3.67$.
+3. **Grand mean**: the nine entries sum to $-31$, so $-31/9 = -3.44$.
+4. **Fitted values.** $Q_{\text{tot}}(\text{A}, \text{A}) = -6.33 - 6.33 + 3.44 = -9.22$ and
+   $Q_{\text{tot}}(\text{C}, \text{C}) = 1.67 + 3.67 + 3.44 = 8.78$, the largest entry.
+
+The agents play (C, C) and earn 5. Action A looks bad to each agent because, averaged over the partner's exploration, it
+risks the $-30$. This failure, a good joint action losing to a safe one because its components look poor on average, is
+**relative overgeneralisation**.
+
+**The monotonic fit.** The best table that increases along a ranking of each agent's actions has a weighted squared
+error of $110.8$ per entry against VDN's $175.1$, so QMIX's class is larger. It still prefers (C, C). For (A, A) to be
+the greedy entry, A must rank first for both agents. A monotonic table then has
+$Q_{\text{tot}}(\text{A}, \text{B}) \ge Q_{\text{tot}}(\text{B}, \text{B})$ and
+$Q_{\text{tot}}(\text{B}, \text{A}) \ge Q_{\text{tot}}(\text{B}, \text{B})$, which the payoffs $-30$ and $7$ violate
+by 37. The least-squares fit pays less by ranking C first and giving up the optimum.
+
+**Weighting.** Give the squared error of (A, A) weight 1 and every other entry weight $\alpha$. In the figure the
+monotonic fit switches to (A, A) for $\alpha$ below about $0.5$, and the additive fit for $\alpha$ below about $0.1$.
+This is weighted QMIX's remedy, with the optimum given in advance. The learning algorithm has to estimate which joint
+action deserves the weight.
+
 ## Cost
+
+- **Per-agent networks.** Each agent's network has $\abs{\Acal_i}$ outputs, so the model grows linearly in $N$ instead
+  of exponentially. Greedy action selection costs $\sum_i \abs{\Acal_i}$ evaluations.
+- **Mixing network.** QMIX adds a hypernetwork forward pass per transition at training time and nothing at execution.
+- **Data.** Training is off-policy from a replay buffer of whole episodes, as for a recurrent DQN, with one team TD
+  error per transition.
 
 ## Trade-offs
 
+- **VDN versus QMIX.** QMIX represents more joint values and uses the state during training. It is the standard baseline
+  on the StarCraft multi-agent challenge <Cite id="samvelyan2019smac" />. VDN has no mixer and no state input, and is
+  simpler to tune.
+- **Monotonic versus unconstrained.** QTRAN and weighted QMIX represent tables such as the climbing game, at the cost of
+  extra losses and hyperparameters, and their advantages on benchmarks are mixed.
+- **Value-based versus actor-critic.** Value decomposition needs discrete actions. Continuous actions and general-sum
+  games use centralised critics with policy gradients.
+
 ## Pitfalls
+
+- **Assuming IGM holds for the true values.** The decomposition guarantees that greedy choices agree with
+  $Q_{\text{tot}}$, not that $Q_{\text{tot}}$ matches the team's return. When the true value is outside the class, the
+  agents coordinate on the best joint action of a wrong table.
+- **Exploration that hides the optimum.** Under $\epsilon$-greedy exploration the fitted values average over partners'
+  random actions, which is what pushes the climbing game to (C, C). Reducing exploration late in training does not undo
+  a decomposition that has already ranked A last.
+- **Reading the utilities as rewards.** $Q_i$ is a learned utility with no fixed scale or meaning; only its ranking of
+  agent $i$'s actions is used.

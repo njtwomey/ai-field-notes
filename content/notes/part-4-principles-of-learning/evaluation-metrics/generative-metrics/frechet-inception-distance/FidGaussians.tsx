@@ -1,19 +1,19 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
+import { cholesky } from 'omai-engine/numerics/linalg'
+import { linspace, toArray, toFlat } from 'omai-engine/tensor'
+import { cartesian, lines, type Curve } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  Figure,
-  float,
-  formatNumber,
-  Handle,
-  Plot,
-  Readout,
-  seriesLayers,
-  type SeriesSpec,
-  slider,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
+  DraggablePoints,
+  FigureFrame,
+  inBox,
+  NumberField,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
 import { frechet2d, type Cov, type Vec } from '../_shared/fid'
-import { linspace, toFlat } from 'aifn-compute/foundation/tensor'
 
 const RANGE: [number, number] = [-5, 5]
 const ANGLES = toFlat(linspace(0, 2 * Math.PI, 97))
@@ -28,16 +28,14 @@ const cov = (s1: number, s2: number, rho: number): Cov => [
   [rho * s1 * s2, s2 * s2],
 ]
 
-/** The 1σ and 2σ contours of a 2-D Gaussian, via its Cholesky factor. */
-function contour(name: string, mean: Vec, c: Cov, radius: number, style: Partial<SeriesSpec>): SeriesSpec {
-  const l11 = Math.sqrt(c[0][0])
-  const l21 = c[1][0] / l11
-  const l22 = Math.sqrt(Math.max(c[1][1] - l21 * l21, 0))
+/** The contour of a 2-D Gaussian at `radius` standard deviations: the unit circle through its Cholesky factor. */
+function contour(name: string, mean: Vec, c: Cov, radius: number, style: Partial<Curve>): Curve {
+  const l = toArray(cholesky(c)) as number[][]
   const pts = ANGLES.map((t) => {
     const [a, b] = [radius * Math.cos(t), radius * Math.sin(t)]
-    return [mean[0] + l11 * a, mean[1] + l21 * a + l22 * b]
+    return [mean[0] + l[0][0] * a, mean[1] + l[1][0] * a + l[1][1] * b]
   })
-  return { name, type: 'line', x: pts.map((p) => p[0]), y: pts.map((p) => p[1]), ...style }
+  return { name, x: pts.map((p) => p[0]), y: pts.map((p) => p[1]), width: 2, ...style }
 }
 
 /**
@@ -46,50 +44,95 @@ function contour(name: string, mean: Vec, c: Cov, radius: number, style: Partial
  * the covariance term even when the means agree.
  */
 export function FidGaussians() {
+  const tk = useTokens()
   const [mean, setMean] = useState<Vec>([1, 0.5])
-  const state = useFigureState({
-    s1: float(1.2, { min: 0.1, max: 2.5, step: 0.05, label: 'generated σ₁' }),
-    s2: float(0.8, { min: 0.1, max: 2.5, step: 0.05, label: 'generated σ₂' }),
-    rho: slider(-0.95, 0.95, 0, { step: 0.05, label: 'generated correlation ρ' }),
-  })
+  const { values, set } = useParams({ s1: 1.2, s2: 0.8, rho: 0 })
+  const { s1, s2, rho } = values
 
-  const gen = cov(state.s1, state.s2, state.rho)
-  const r = useMemo(() => frechet2d(REAL_MEAN, REAL_COV, mean, gen), [mean, gen[0][0], gen[0][1], gen[1][1]]) // eslint-disable-line react-hooks/exhaustive-deps
+  const gen = useMemo(() => cov(s1, s2, rho), [s1, s2, rho])
+  const r = useMemo(() => frechet2d(REAL_MEAN, REAL_COV, mean, gen), [mean, gen])
 
-  const series: SeriesSpec[] = [
-    contour('real', REAL_MEAN, REAL_COV, 1, { slot: 0 }),
-    contour('real', REAL_MEAN, REAL_COV, 2, { slot: 0, dashed: true }),
-    contour('generated', mean, gen, 1, { slot: 1 }),
-    contour('generated', mean, gen, 2, { slot: 1, dashed: true }),
-  ]
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            contour('real', REAL_MEAN, REAL_COV, 1, { colour: tk.tab0 }),
+            contour('real', REAL_MEAN, REAL_COV, 2, { colour: tk.tab0, dash: 'dashed' }),
+            contour('generated', mean, gen, 1, { colour: tk.tab1 }),
+            contour('generated', mean, gen, 2, { colour: tk.tab1, dash: 'dashed' }),
+          ]),
+        ],
+        {
+          figure: fig,
+          aspect: 'equal',
+          x: { label: 'feature 1', limits: RANGE },
+          y: { label: 'feature 2', limits: RANGE },
+        },
+      ),
+    [mean, gen, tk],
+  )
 
-  const xAxis = useAxis({ label: 'feature 1', range: RANGE })
-  const yAxis = useAxis({ label: 'feature 2', range: RANGE, equal: xAxis })
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="The Fréchet distance between two Gaussians"
-      state={state}
       caption="FID fits a Gaussian to the features of real images and another to the features of generated ones, and measures the Fréchet distance between them. Here the features are two-dimensional so the Gaussians can be drawn: solid lines are 1σ contours, dashed 2σ. Drag the generated mean or change its spread. The mean term is the squared distance between centres; the covariance term is zero only when the covariances match, so shrinking the generated spread (as in mode collapse) is penalised even with identical means."
-
-      readouts={
+      controls={
         <>
-          <Readout label="mean term ‖μ₁ − μ₂‖²" value={formatNumber(r.meanTerm)} />
-          <Readout label="covariance term" value={formatNumber(r.covTerm)} />
-          <Readout label="FID" value={formatNumber(r.fid)} />
+          <NumberField
+            label="generated σ₁"
+            value={s1}
+            onChange={(v) => set({ s1: v })}
+            min={0.1}
+            max={2.5}
+            step={0.05}
+            slider={false}
+          />
+          <NumberField
+            label="generated σ₂"
+            value={s2}
+            onChange={(v) => set({ s2: v })}
+            min={0.1}
+            max={2.5}
+            step={0.05}
+            slider={false}
+          />
+          <NumberField
+            label="generated correlation ρ"
+            value={rho}
+            onChange={(v) => set({ rho: v })}
+            min={-0.95}
+            max={0.95}
+            step={0.05}
+          />
         </>
       }
+      readouts={[
+        { label: 'mean term ‖μ₁ − μ₂‖²', value: formatNumber(r.meanTerm) },
+        { label: 'covariance term', value: formatNumber(r.covTerm) },
+        { label: 'FID', value: formatNumber(r.fid) },
+      ]}
     >
       <div className="mx-auto w-full max-w-md">
-        <Plot x={xAxis} y={yAxis}>
-          {seriesLayers(series)}
-          <Handle
-            kind="point"
-            at={mean}
-            label="generated mean"
-            onDrag={([x, y]) => setMean([Math.max(-4, Math.min(4, x)), Math.max(-4, Math.min(4, y))])}
-          />
-        </Plot>
+        <ResponsiveChart
+          square
+          build={build}
+          overlay={
+            <DraggablePoints
+              points={[mean]}
+              constrain={inBox([-4, 4], [-4, 4])}
+              onChange={(pts) => {
+                const p = pts[0]
+                if (p) setMean([p[0], p[1]])
+              }}
+              colour={tk.tab1}
+              labels={['generated mean']}
+            />
+          }
+        />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

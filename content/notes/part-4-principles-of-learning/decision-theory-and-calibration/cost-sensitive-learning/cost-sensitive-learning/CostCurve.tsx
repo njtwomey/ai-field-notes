@@ -1,19 +1,10 @@
-import { useMemo } from 'react'
-import {
-  Curve,
-  Figure,
-  float,
-  formatNumber,
-  Handle,
-  int,
-  Plot,
-  Readout,
-  slider,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
-import { linspace, toFlat } from 'aifn-compute/foundation/tensor'
-import { normal, stream, uniform } from 'aifn-compute/foundation/random'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { DraggableLine, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { Generator } from 'omai-engine/random'
+import { item, linspace, toFlat } from 'omai-engine/tensor'
 
 const N = 4000
 const THRESHOLDS = toFlat(linspace(0.001, 0.999, 250))
@@ -23,25 +14,19 @@ const THRESHOLDS = toFlat(linspace(0.001, 0.999, 250))
  * decisions cost nothing (c₀₀ = c₁₁ = 0), so the optimal threshold is p* = c₁₀ / (c₁₀ + c₀₁).
  */
 export function CostCurve() {
-  const state = useFigureState({
-    fp: int(5, { min: 1, max: 50, step: 1, label: 'false-positive cost c₁₀' }),
-    fn: int(100, { min: 1, max: 200, step: 1, label: 'false-negative cost c₀₁' }),
-    base: float(0.05, { min: 0.01, max: 0.5, step: 0.01, label: 'base rate P(j = 1)' }),
-    separation: float(2.5, { min: 0.5, max: 5, step: 0.1, label: 'class separation' }),
-    threshold: slider(0.001, 0.999, 0.5, { step: 0.001, onChart: true }),
-  })
+  const { values: state, set } = useParams({ fp: 5, fn: 100, base: 0.05, separation: 2.5, threshold: 0.5 })
 
   // Simulated examples: a latent score is N(±d/2, 1) by class, and the probability reported for each example is the
   // exact posterior P(j = 1 | score) under that model, so the classifier is calibrated by construction.
   const data = useMemo(() => {
-    const g = stream(7)
+    const g = new Generator(7)
     const d = state.separation
     const pi = state.base
     const labels: boolean[] = []
     const probs: number[] = []
     for (let i = 0; i < N; i++) {
-      const positive = uniform(g) < pi
-      const s = (positive ? d / 2 : -d / 2) + normal(g)
+      const positive = item(g.uniform([])) < pi
+      const s = (positive ? d / 2 : -d / 2) + item(g.normal([]))
       // Likelihood ratio of N(d/2, 1) to N(−d/2, 1) at s is exp(d s).
       const odds = (pi / (1 - pi)) * Math.exp(d * s)
       labels.push(positive)
@@ -77,29 +62,97 @@ export function CostCurve() {
   const atStar = evaluate(pStar)
   const atHalf = evaluate(0.5)
 
-  const xAxis = useAxis({ label: 'decision threshold on p', range: [0, 1] })
-  const yAxis = useAxis({ label: 'expected cost per decision', range: [0, top] })
-  return (
-    <Figure
-      title="Expected cost against the threshold"
-      state={state}
-      caption="Each simulated example gets a calibrated probability p of being positive and is flagged when p is at least the threshold. The curve is the average cost per decision; correct decisions cost nothing. The dashed line is Elkan's optimal threshold p* = c₁₀ / (c₁₀ + c₀₁), which sits at the bottom of the curve whatever the base rate or the classifier's quality. Drag the threshold, or change the costs and watch p* move."
+  const t = useTokens()
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'expected cost', x: THRESHOLDS, y: curve, colour: t.tab0, width: 2 },
+            { name: 'optimal threshold p*', x: [pStar, pStar], y: [0, top], colour: t.tab1, width: 2, dash: 'dashed' },
+          ]),
+        ],
+        {
+          figure: fig,
+          x: { label: 'decision threshold on p', limits: [0, 1] },
+          y: { label: 'expected cost per decision', limits: [0, top] },
+        },
+      ),
+    [curve, pStar, top, t],
+  )
 
-      readouts={
+  return (
+    <FigureFrame
+      width="fill"
+      height="auto"
+      title="Expected cost against the threshold"
+      caption="Each simulated example gets a calibrated probability p of being positive and is flagged when p is at least the threshold. The curve is the average cost per decision; correct decisions cost nothing. The dashed line is Elkan's optimal threshold p* = c₁₀ / (c₁₀ + c₀₁), which sits at the bottom of the curve whatever the base rate or the classifier's quality. Drag the threshold, or change the costs and watch p* move."
+      controls={
         <>
-          <Readout label="p*" value={formatNumber(pStar)} />
-          <Readout label="cost at threshold" value={formatNumber(at.cost)} />
-          <Readout label="cost at p*" value={formatNumber(atStar.cost)} />
-          <Readout label="cost at 0.5" value={formatNumber(atHalf.cost)} />
-          <Readout label="TP, FP, FN, TN" value={`${at.tp}, ${at.fp}, ${at.fn}, ${at.tn}`} />
+          <NumberField
+            label="false-positive cost c₁₀"
+            value={state.fp}
+            onChange={(v) => set({ fp: v })}
+            min={1}
+            max={50}
+            step={1}
+            integer
+            slider={false}
+          />
+          <NumberField
+            label="false-negative cost c₀₁"
+            value={state.fn}
+            onChange={(v) => set({ fn: v })}
+            min={1}
+            max={200}
+            step={1}
+            integer
+            slider={false}
+          />
+          <NumberField
+            label="base rate P(j = 1)"
+            value={state.base}
+            onChange={(v) => set({ base: v })}
+            min={0.01}
+            max={0.5}
+            step={0.01}
+            slider={false}
+          />
+          <NumberField
+            label="class separation"
+            value={state.separation}
+            onChange={(v) => set({ separation: v })}
+            min={0.5}
+            max={5}
+            step={0.1}
+            slider={false}
+          />
         </>
       }
+      readouts={[
+        { label: 'p*', value: formatNumber(pStar) },
+        { label: 'cost at threshold', value: formatNumber(at.cost) },
+        { label: 'cost at p*', value: formatNumber(atStar.cost) },
+        { label: 'cost at 0.5', value: formatNumber(atHalf.cost) },
+        { label: 'TP, FP, FN, TN', value: `${at.tp}, ${at.fp}, ${at.fn}, ${at.tn}` },
+      ]}
     >
-      <Plot x={xAxis} y={yAxis} height={320}>
-        <Curve name="expected cost" x={THRESHOLDS} y={curve} slot={0} />
-        <Curve name="optimal threshold p*" x={[pStar, pStar]} y={[0, top]} slot={1} dashed />
-        <Handle {...state.handle('threshold', { label: 'threshold' })} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart
+        aspect={720 / 320}
+        narrowAspect={1.4}
+        build={build}
+        overlay={
+          <DraggableLine
+            axis="x"
+            value={state.threshold}
+            onChange={(v) => set({ threshold: v })}
+            min={0.001}
+            max={0.999}
+            step={0.001}
+            label="threshold"
+          />
+        }
+      />
+    </FigureFrame>
   )
 }

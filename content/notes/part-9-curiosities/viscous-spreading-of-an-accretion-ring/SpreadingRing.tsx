@@ -1,19 +1,8 @@
-import { useMemo } from 'react'
-import {
-  Curve,
-  Dashboard,
-  DashboardCell,
-  DashboardRow,
-  Figure,
-  Handle,
-  Player,
-  Plot,
-  Readout,
-  slider,
-  useAxis,
-  useFigureState,
-  usePlayhead,
-} from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { DraggableLine, FigureFrame, Player, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { ReadoutGroups, useKeptPlayback } from '../_shared/figure'
 import { angularMomentumDensity, budget, massDensity, surfaceDensity } from './ring'
 
 // The Player scrubs τ = 12νt/R₀² on a log scale: 20 frames per decade from 10⁻³ to 10³.
@@ -37,11 +26,12 @@ const pct = (v: number) => `${(100 * v).toFixed(1)}%`
 const fix = (v: number, d = 4) => v.toFixed(d)
 
 export function SpreadingRing() {
-  const state = useFigureState({
-    split: slider(0.2, 3, 1, { label: 'split radius r_c / R₀', step: 0.01, onChart: true }),
-  })
-  const split = state.split
-  const [frame, setFrame] = usePlayhead(FRAMES + 1)
+  const t = useTokens()
+  const { values, set } = useParams({ split: 1 })
+  const split = values.split
+  const playback = useKeptPlayback(FRAMES + 1)
+  const frame = playback.frame
+  const { seek } = playback
   const tau = TAUS[frame]
 
   // The whole history of the budget, by quadrature at every frame (about 50 ms).
@@ -68,87 +58,140 @@ export function SpreadingRing() {
 
   const disc = now.massInside + now.massOutside
   const angular = now.angularInside + now.angularOutside
+  const peak = Math.max(...profile)
+  const perPeak = Math.max(...perLog.mass, ...perLog.angular)
 
-  const rAxis = useAxis({ label: 'radius r / R₀', range: [0, 2.5], nice: false })
-  const sAxis = useAxis({ label: 'surface density Σ / (m / πR₀²)', range: [0, undefined] })
-  const logR = useAxis({ label: 'radius r / R₀', log: true, range: [0.01, 1000] })
-  const perAxis = useAxis({ label: 'per unit ln r (units m, m√(GMR₀))', range: [0, undefined] })
-  const tAxis = useAxis({
-    label: 'viscous time τ = 12νt / R₀²',
-    log: true,
-    range: [10 ** LOG_TAU_MIN, 10 ** LOG_TAU_MAX],
-  })
-  const fAxis = useAxis({ label: 'fraction of the total', range: [0, 1] })
+  const buildProfile = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'Σ(r)', x: LINEAR, y: profile, colour: t.tab0 },
+            { name: 'initial radius', x: [1, 1], y: [0, peak], colour: t.muted, dash: 'dashed' },
+          ]),
+        ],
+        {
+          figure: fig,
+          legend: false,
+          x: { label: 'radius r / R₀', limits: [0, 2.5] },
+          y: { label: 'surface density Σ / (m / πR₀²)', limits: [0, peak * 1.05] },
+        },
+      ),
+    [profile, peak, t],
+  )
+  const buildPerLog = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'mass, dM/d ln r', x: LOGARITHMIC, y: perLog.mass, colour: t.tab0 },
+            { name: 'angular momentum, dJ/d ln r', x: LOGARITHMIC, y: perLog.angular, colour: t.tab1 },
+          ]),
+        ],
+        {
+          figure: fig,
+          x: { label: 'radius r / R₀', scale: 'log', limits: [0.01, 1000] },
+          y: { label: 'per unit ln r (units m, m√(GMR₀))', limits: [0, perPeak * 1.05] },
+        },
+      ),
+    [perLog, perPeak, t],
+  )
+  const buildHistory = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'mass inside r_c', x: TAUS, y: history.inside, colour: t.tab0 },
+            { name: 'mass outside r_c', x: TAUS, y: history.outside, colour: t.tab0, dash: 'dashed' },
+            { name: 'mass onto the centre', x: TAUS, y: history.accreted, colour: t.tab2 },
+            { name: 'angular momentum outside r_c', x: TAUS, y: history.angularOutside, colour: t.tab1 },
+          ]),
+        ],
+        {
+          figure: fig,
+          x: { label: 'viscous time τ = 12νt / R₀²', scale: 'log', limits: [10 ** LOG_TAU_MIN, 10 ** LOG_TAU_MAX] },
+          y: { label: 'fraction of the total', limits: [0, 1] },
+        },
+      ),
+    [history, t],
+  )
+
+  const splitLine = (
+    <DraggableLine
+      axis="x"
+      value={split}
+      onChange={(v) => set({ split: v })}
+      min={0.2}
+      max={3}
+      step={0.01}
+      label="r_c"
+    />
+  )
 
   return (
-    <Figure
+    <FigureFrame
       title="A spreading ring"
       purpose="A ring of gas in a Keplerian disc spreads under constant viscosity: the mass flows onto the centre while the angular momentum moves to ever larger radii in a shrinking share of the mass."
-      state={state}
-      defaultSize="XL"
+      width="fill"
+      height="auto"
+      playback={playback}
       controls={
-        <Player
-          value={frame}
-          onChange={setFrame}
-          count={FRAMES + 1}
-          label="viscous time τ"
-          format={(k) => `τ = ${tauAt(k).toPrecision(3)}`}
-        />
+        <div className="flex w-full flex-col gap-1">
+          <span className="text-xs text-muted-foreground">viscous time τ</span>
+          <Player controller={playback} stamp={(k) => `τ = ${tauAt(k).toPrecision(3)}`} />
+        </div>
       }
-      readouts={{
-        time: (
-          <>
-            <Readout label="τ = 12νt / R₀²" value={tau.toPrecision(3)} />
-            <Readout label="t in viscous times R₀²/ν" value={(tau / 12).toPrecision(3)} />
-          </>
-        ),
-        'mass (units m)': (
-          <>
-            <Readout label="in the disc, ∫2πRΣ dR" value={fix(disc)} />
-            <Readout label="in the disc, closed form P(¼, 1/τ)" value={fix(now.discClosedForm)} />
-            <Readout label="onto the centre, ∫Ṁ dt" value={fix(now.accreted)} />
-            <Readout label="total" value={fix(disc + now.accreted, 6)} />
-          </>
-        ),
-        [`beyond r_c = ${split.toFixed(2)} R₀`]: (
-          <>
-            <Readout label="share of the mass" value={pct(now.massOutside)} />
-            <Readout label="share of the angular momentum" value={pct(now.angularOutside)} />
-            <Readout label="total angular momentum (units m√(GMR₀))" value={fix(angular, 6)} />
-          </>
-        ),
-      }}
       caption="Top left: the surface density Σ(r) at the current τ, from the closed form. Top right: the mass and the angular momentum per unit ln r on a log radius axis; the area under each curve against ln r is the disc's total. Bottom: the history of the budget split at r_c, every value an integral of the closed form by adaptive Gauss–Kronrod quadrature. Drag the vertical r_c line in either radius chart to move the split, and drag the τ line on the bottom chart to scrub time. The total mass stays 1 and the total angular momentum stays 1 at every τ."
     >
-      <Dashboard>
-        <DashboardRow minHeight={240}>
-          <DashboardCell>
-            <Plot x={rAxis} y={sAxis} legend={false}>
-              <Curve name="Σ(r)" x={LINEAR} y={profile} slot={0} live />
-              <Curve name="initial radius" x={[1, 1]} y={[0, Math.max(...profile)]} muted dashed />
-              <Handle {...state.handle('split', { label: 'r_c' })} />
-            </Plot>
-          </DashboardCell>
-          <DashboardCell>
-            <Plot x={logR} y={perAxis}>
-              <Curve name="mass, dM/d ln r" x={LOGARITHMIC} y={perLog.mass} slot={0} live />
-              <Curve name="angular momentum, dJ/d ln r" x={LOGARITHMIC} y={perLog.angular} slot={1} live />
-              <Handle {...state.handle('split', { label: 'r_c' })} />
-            </Plot>
-          </DashboardCell>
-        </DashboardRow>
-        <DashboardRow minHeight={220}>
-          <DashboardCell>
-            <Plot x={tAxis} y={fAxis}>
-              <Curve name="mass inside r_c" x={TAUS} y={history.inside} slot={0} />
-              <Curve name="mass outside r_c" x={TAUS} y={history.outside} slot={0} dashed />
-              <Curve name="mass onto the centre" x={TAUS} y={history.accreted} slot={2} />
-              <Curve name="angular momentum outside r_c" x={TAUS} y={history.angularOutside} slot={1} />
-              <Handle kind="x" at={tau} onDrag={(t) => setFrame(frameOf(t))} label="τ" />
-            </Plot>
-          </DashboardCell>
-        </DashboardRow>
-      </Dashboard>
-    </Figure>
+      <div className="flex flex-col gap-3">
+        <div className="grid gap-3 md:grid-cols-2">
+          <ResponsiveChart className="min-w-0" aspect={360 / 260} build={buildProfile} overlay={splitLine} />
+          <ResponsiveChart className="min-w-0" aspect={360 / 260} build={buildPerLog} overlay={splitLine} />
+        </div>
+        <ResponsiveChart
+          aspect={720 / 240}
+          narrowAspect={1.4}
+          build={buildHistory}
+          overlay={
+            <DraggableLine
+              axis="x"
+              value={tau}
+              onChange={(v) => seek(frameOf(v))}
+              min={10 ** LOG_TAU_MIN}
+              max={10 ** LOG_TAU_MAX}
+              label="τ"
+            />
+          }
+        />
+        <ReadoutGroups
+          groups={[
+            {
+              title: 'time',
+              items: [
+                { label: 'τ = 12νt / R₀²', value: tau.toPrecision(3) },
+                { label: 't in viscous times R₀²/ν', value: (tau / 12).toPrecision(3) },
+              ],
+            },
+            {
+              title: 'mass (units m)',
+              items: [
+                { label: 'in the disc, ∫2πRΣ dR', value: fix(disc) },
+                { label: 'in the disc, closed form P(¼, 1/τ)', value: fix(now.discClosedForm) },
+                { label: 'onto the centre, ∫Ṁ dt', value: fix(now.accreted) },
+                { label: 'total', value: fix(disc + now.accreted, 6) },
+              ],
+            },
+            {
+              title: `beyond r_c = ${split.toFixed(2)} R₀`,
+              items: [
+                { label: 'share of the mass', value: pct(now.massOutside) },
+                { label: 'share of the angular momentum', value: pct(now.angularOutside) },
+                { label: 'total angular momentum (units m√(GMR₀))', value: fix(angular, 6) },
+              ],
+            },
+          ]}
+        />
+      </div>
+    </FigureFrame>
   )
 }

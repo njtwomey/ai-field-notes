@@ -1,9 +1,27 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, float, formatNumber, Handle, Plot, Readout, useAxis, useFigureState } from 'aifn-render'
-import { linspace, toFlat } from 'aifn-compute/foundation/tensor'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import {
+  Choice,
+  DraggableLine,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { linspace, softmax, toFlat } from 'omai-engine/tensor'
 
 type Word = 'rib' | 'rob'
+const WORDS: { value: Word; label: string }[] = [
+  { value: 'rob', label: 'r o b' },
+  { value: 'rib', label: 'r i b' },
+]
 const P_AXIS = toFlat(linspace(0.01, 0.99, 99))
+const snap = (v: number) => Math.min(0.99, Math.max(0.01, Number((Math.round(v / 0.01) * 0.01).toFixed(2))))
+
+type Pair = { rib: number; rob: number }
 
 /**
  * The label-bias example of Lafferty, McCallum and Pereira. Two paths leave the start on "r": 1→2→3 spells "rib",
@@ -11,68 +29,110 @@ const P_AXIS = toFlat(linspace(0.01, 0.99, 99))
  * probability 1 whatever the second letter is; only the first transition, fixed by the training share p of "rib",
  * decides. A CRF normalises over whole paths, so the evidence feature on the second letter (weight w) is not cancelled.
  */
-function probabilities(p: number, w: number, word: Word) {
-  // MEMM: P(path | x) is the product of local transition probabilities; the middle letter never enters.
-  const memm = { rib: p, rob: 1 - p }
+function probabilities(ps: readonly number[], w: number, word: Word): { memm: Pair; crf: Pair }[] {
   // CRF: path scores add the start bias and the evidence feature, then normalise over both paths.
   const matchRib = word === 'rib' ? w : 0
   const matchRob = word === 'rob' ? w : 0
-  const sRib = Math.log(p) + matchRib
-  const sRob = Math.log(1 - p) + matchRob
-  const top = Math.max(sRib, sRob)
-  const eRib = Math.exp(sRib - top)
-  const eRob = Math.exp(sRob - top)
-  const crf = { rib: eRib / (eRib + eRob), rob: eRob / (eRib + eRob) }
-  return { memm, crf }
+  const crf = toFlat(
+    softmax(
+      ps.map((p) => [Math.log(p) + matchRib, Math.log(1 - p) + matchRob]),
+      1,
+    ),
+  )
+  // MEMM: P(path | x) is the product of local transition probabilities; the middle letter never enters.
+  return ps.map((p, i) => ({ memm: { rib: p, rob: 1 - p }, crf: { rib: crf[2 * i], rob: crf[2 * i + 1] } }))
 }
 
+const decode = (d: Pair) => (d.rib >= d.rob ? 'rib' : 'rob')
+
 export function LabelBias() {
-  const state = useFigureState({
-    word: choice<Word>(
-      [
-        { value: 'rob', label: 'r o b' },
-        { value: 'rib', label: 'r i b' },
-      ],
-      'rob',
-      { label: 'observed word x' },
-    ),
-    p: float(0.6, { min: 0.01, max: 0.99, step: 0.01, label: 'training share of rib, p' }),
-    w: float(4, { min: 0, max: 8, step: 0.1, label: 'CRF evidence weight w' }),
-  })
+  const t = useTokens()
+  const { values, set } = useParams({ word: 'rob' as Word, p: 0.6, w: 4 })
+  const { word, p, w } = values
 
-  const series = useMemo(() => {
-    const curves = P_AXIS.map((q) => probabilities(q, state.w, state.word))
-    return [
-      { name: 'MEMM: P(correct path | x)', x: P_AXIS, y: curves.map((c) => c.memm[state.word]), slot: 1 },
-      { name: 'CRF: P(correct path | x)', x: P_AXIS, y: curves.map((c) => c.crf[state.word]), slot: 0 },
-    ] as const
-  }, [state.w, state.word])
+  const curves = useMemo(() => probabilities(P_AXIS, w, word), [w, word])
+  const here = probabilities([p], w, word)[0]
 
-  const here = probabilities(state.p, state.w, state.word)
-  const decode = (d: { rib: number; rob: number }) => (d.rib >= d.rob ? 'rib' : 'rob')
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name: 'MEMM: P(correct path | x)',
+              x: P_AXIS,
+              y: curves.map((c) => c.memm[word]),
+              colour: t.tab1,
+              width: 2,
+            },
+            {
+              name: 'CRF: P(correct path | x)',
+              x: P_AXIS,
+              y: curves.map((c) => c.crf[word]),
+              colour: t.tab0,
+              width: 2,
+            },
+          ]),
+        ],
+        {
+          figure: fig,
+          x: { label: 'training share of rib, p', limits: [0, 1] },
+          y: { label: 'P(correct path | x)', limits: [0, 1] },
+        },
+      ),
+    [curves, word, t],
+  )
 
-  const xAxis = useAxis({ label: 'training share of rib, p', range: [0, 1] })
-  const yAxis = useAxis({ label: 'P(correct path | x)', range: [0, 1] })
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Label bias"
-      state={state}
       caption="Two words, rib and rob, share their first and last letters. In training, a fraction p of the words starting with r were rib. An MEMM decides between the two paths at the first letter and then passes probability 1 along each path, because each middle state has only one successor, so the second letter cannot change its mind. A CRF weighs the evidence of the second letter (weight w) against the same prior, over whole paths. Choose the observed word and drag p."
-
-      readouts={
+      controls={
         <>
-          <Readout label="MEMM decodes" value={decode(here.memm)} />
-          <Readout label="MEMM P(correct)" value={formatNumber(here.memm[state.word])} />
-          <Readout label="CRF decodes" value={decode(here.crf)} />
-          <Readout label="CRF P(correct)" value={formatNumber(here.crf[state.word])} />
+          <Choice label="observed word x" value={word} options={WORDS} onChange={(v) => set({ word: v })} />
+          <NumberField
+            label="training share of rib, p"
+            value={p}
+            onChange={(v) => set({ p: v })}
+            min={0.01}
+            max={0.99}
+            step={0.01}
+          />
+          <NumberField
+            label="CRF evidence weight w"
+            value={w}
+            onChange={(v) => set({ w: v })}
+            min={0}
+            max={8}
+            step={0.1}
+          />
         </>
       }
+      readouts={[
+        { label: 'MEMM decodes', value: decode(here.memm) },
+        { label: 'MEMM P(correct)', value: formatNumber(here.memm[word]) },
+        { label: 'CRF decodes', value: decode(here.crf) },
+        { label: 'CRF P(correct)', value: formatNumber(here.crf[word]) },
+      ]}
     >
-      <Plot x={xAxis} y={yAxis} height={300}>
-        <Curve {...series[0]} />
-        <Curve {...series[1]} />
-        <Handle {...state.handle('p', { label: 'p' })} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart
+        aspect={720 / 300}
+        narrowAspect={1.4}
+        build={build}
+        overlay={
+          <DraggableLine
+            axis="x"
+            value={p}
+            onChange={(v) => set({ p: snap(v) })}
+            min={0.01}
+            max={0.99}
+            step={0.01}
+            label="p"
+          />
+        }
+      />
+    </FigureFrame>
   )
 }

@@ -5,14 +5,14 @@
  * smooth colliding spheres does: it removes the pair's approach or separation speed, conserves the pair's momentum, and
  * exerts no torque about any point, so the cloud's total angular momentum is conserved exactly by the forces.
  *
- * The engine does the numerics: `rungeKutta` integrates, `kdTree` and `treeSearch` find the neighbours, `eigh` gives
+ * The engine does the numerics: `rkStep` with the RK4 tableau integrates, `kdTree` finds the neighbours, `eigh` gives
  * the second-moment tensor's eigenvalues.
  */
-import { rungeKutta, type OdeState, type Rhs } from 'aifn-compute/dynamics/ode'
-import { child, standardNormals, stream, units } from 'aifn-compute/foundation/random'
-import { tensor, toFlat } from 'aifn-compute/foundation/tensor'
-import { eigh } from 'aifn-compute/numerics/linalg'
-import { kdTree, treeSearch } from 'aifn-compute/numerics/neighbours'
+import { RK4, rkStep, type OdeVectorField } from 'omai-engine/dynamics/ode'
+import { eigh } from 'omai-engine/numerics/linalg'
+import { kdTree } from 'omai-engine/numerics/spatial'
+import { Generator, keyFromPath } from 'omai-engine/random'
+import { fromStorage, tensor, toFlat, type Value } from 'omai-engine/tensor'
 
 /** The softening length ε of the central potential (length units, G = M = 1). */
 export const SOFTENING = 0.2
@@ -49,10 +49,9 @@ export type CloudOptions = {
 
 /** The state x = (positions, velocities): 3n positions then 3n velocities, particle-major. */
 export function initialCloud({ n, spin, dispersion, seed }: Pick<CloudOptions, 'n' | 'spin' | 'dispersion' | 'seed'>) {
-  const root = stream(seed)
-  const dir = standardNormals(child(root, 'direction'), 3 * n)
-  const rad = units(child(root, 'radius'), n)
-  const kick = standardNormals(child(root, 'velocity'), 3 * n)
+  const dir = new Generator(keyFromPath(0, seed, 'direction')).normal([3 * n]).data
+  const rad = new Generator(keyFromPath(0, seed, 'radius')).uniform([n]).data
+  const kick = new Generator(keyFromPath(0, seed, 'velocity')).normal([3 * n]).data
   const [a, b] = SHELL
   const x = new Float64Array(6 * n)
   for (let i = 0; i < n; i++) {
@@ -82,7 +81,7 @@ export function initialCloud({ n, spin, dispersion, seed }: Pick<CloudOptions, '
 /** The unordered neighbour pairs (i < j) among each particle's k nearest, flattened as [i₀, j₀, i₁, j₁, …]. */
 export function neighbourPairs(x: ArrayLike<number>, n: number, k: number): Int32Array {
   const rows = Array.from({ length: n }, (_, i) => [x[3 * i], x[3 * i + 1], x[3 * i + 2]])
-  const found = toFlat(treeSearch(kdTree(rows, { leafSize: 16 }), rows, k + 1).indices)
+  const found = toFlat(kdTree(rows, { leafSize: 16 }).query(rows, k + 1).indices)
   const seen = new Set<number>()
   const out: number[] = []
   for (let i = 0; i < n; i++)
@@ -130,7 +129,7 @@ export function addDrag(x: ArrayLike<number>, n: number, pairs: Int32Array, gamm
 }
 
 /** The right-hand side f(t, x): positions move with the velocities; velocities change by gravity plus drag. */
-export function cloudRhs(n: number, gamma: number, pairs: { current: Int32Array }): Rhs {
+export function cloudRhs(n: number, gamma: number, pairs: { current: Int32Array }): OdeVectorField {
   const eps2 = SOFTENING * SOFTENING
   return (_t, state) => {
     const x = toFlat(state)
@@ -150,7 +149,7 @@ export function cloudRhs(n: number, gamma: number, pairs: { current: Int32Array 
       f[k] = x[3 * n + k]
       f[3 * n + k] = acc[k]
     }
-    return f
+    return fromStorage(f, [6 * n], 'float64')
   }
 }
 
@@ -195,7 +194,8 @@ export function diagnostics(x: ArrayLike<number>, n: number, pairs: Int32Array, 
     [m[1] / n, m[3] / n, m[4] / n],
     [m[2] / n, m[4] / n, m[5] / n],
   ]
-  const lambda = toFlat(eigh(tensor(M)).values)
+  // The eigenvalues in ascending order: λ₃ ≤ λ₂ ≤ λ₁.
+  const lambda = toFlat(eigh(tensor(M)).eigenvalues)
   const drag = new Float64Array(3 * n)
   addDrag(x, n, pairs, gamma, drag)
   let tx = 0
@@ -211,7 +211,7 @@ export function diagnostics(x: ArrayLike<number>, n: number, pairs: Int32Array, 
   return {
     energy: e / n,
     angularMomentum: [lx / n, ly / n, lz / n],
-    axisRatio: Math.sqrt(Math.max(0, lambda[2]) / lambda[0]),
+    axisRatio: Math.sqrt(Math.max(0, lambda[0]) / lambda[2]),
     radius: Math.sqrt(M[0][0] + M[1][1]),
     height: Math.sqrt(M[2][2]),
     dragTorque: Math.hypot(tx, ty, tz) / n,
@@ -232,23 +232,22 @@ export function simulateCloud(o: CloudOptions): CloudFrame[] {
   const { n, dissipation: gamma, neighbours: k } = o
   const x0 = initialCloud(o)
   const pairs = { current: neighbourPairs(x0, n, k) }
-  const solver = rungeKutta(cloudRhs(n, gamma, pairs), 'rk4', { stepSize: o.stepSize })
-  const s = stream(o.seed)
-  let state: OdeState = solver.init({ x0 }, s)
-  const frame = (st: OdeState): CloudFrame => {
-    const x = toFlat(st.x)
-    return {
-      time: st.time,
-      positions: Float64Array.from(x.slice(0, 3 * n)),
-      ...diagnostics(x, n, pairs.current, gamma),
-    }
-  }
-  const frames = [frame(state)]
+  const f = cloudRhs(n, gamma, pairs)
+  let state: Value = fromStorage(x0, [6 * n], 'float64')
+  let time = 0
+  const frame = (x: number[], t: number): CloudFrame => ({
+    time: t,
+    positions: Float64Array.from(x.slice(0, 3 * n)),
+    ...diagnostics(x, n, pairs.current, gamma),
+  })
+  const frames = [frame(Array.from(x0), 0)]
   for (let step = 0; step < o.steps; step++) {
-    if (step > 0 && step % o.refresh === 0) pairs.current = neighbourPairs(toFlat(state.x), n, k)
-    state = solver.step(state, { t: step, stream: s })
-    if (state.diverged) break
-    if ((step + 1) % o.every === 0) frames.push(frame(state))
+    if (step > 0 && step % o.refresh === 0) pairs.current = neighbourPairs(toFlat(state), n, k)
+    state = rkStep(f, time, state, o.stepSize, RK4)
+    time += o.stepSize
+    const x = toFlat(state)
+    if (!x.every(Number.isFinite)) break
+    if ((step + 1) % o.every === 0) frames.push(frame(x, time))
   }
   return frames
 }

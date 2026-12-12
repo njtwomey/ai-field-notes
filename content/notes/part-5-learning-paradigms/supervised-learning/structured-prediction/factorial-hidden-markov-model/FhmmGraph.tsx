@@ -1,5 +1,8 @@
-import { Diagram, Figure, link, MathText, setting, useFigureState, variable } from 'aifn-render'
-import type { DiagramEdge, DiagramNode } from 'aifn-render'
+import { FigureFrame, Toggle, useParams } from 'omai-render/react'
+import { MathText } from '@/components/content/MathText'
+import { link, variable } from '@/components/diagram/components'
+import { Diagram } from '@/components/diagram/Diagram'
+import type { DiagramEdge, DiagramNode } from '@/components/diagram/types'
 import { POSITIONS } from '../_shared/chain-graph'
 
 const CHAINS = [1, 2, 3]
@@ -47,13 +50,14 @@ const MORALISED = { unit: 44, nodes: NODES, edges: [...DIRECTED, ...MORAL] }
 
 /** M = 3 hidden chains share each observation; moralising shows how observing x_n couples them. */
 export function FhmmGraph() {
-  const state = useFigureState({
-    moral: setting(false, 'couple chains given x'),
-  })
+  const { values: state, set } = useParams({ moral: false as boolean })
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
+      exportFormats={[]}
       title="The factorial HMM as a graph"
-      state={state}
+      controls={<Toggle label="couple chains given x" value={state.moral} onChange={(v) => set({ moral: v })} />}
       caption={
         <MathText
           text={
@@ -65,6 +69,6 @@ export function FhmmGraph() {
       }
     >
       <Diagram spec={state.moral ? MORALISED : PLAIN} ariaLabel="Factorial hidden Markov model with three chains" />
-    </Figure>
+    </FigureFrame>
   )
 }

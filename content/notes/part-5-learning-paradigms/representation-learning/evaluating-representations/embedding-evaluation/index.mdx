@@ -16,10 +16,19 @@ aliases:
     word similarity benchmark,
   ]
 requires: [logistic-regression, pairwise-distances-and-cosine-similarity]
-related: [contrastive-learning, non-contrastive-learning, masked-image-modelling, word-embeddings]
+related:
+  [
+    contrastive-learning,
+    non-contrastive-learning,
+    masked-image-modelling,
+    word-embeddings,
+    probing-classifiers,
+    representation-similarity-measures,
+    effective-rank-and-representation-geometry,
+  ]
 references: [alain2016, chen2020, wu2018, caron2021, wang2020, he2022, kumar2022]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-05
 ---
 
 import { AlignUniform } from './AlignUniform'
@@ -103,7 +112,7 @@ $$
 $$
 
 Both are better when lower. Alignment is small when related inputs map close together. Uniformity is small when
-embeddings are spread out: the <NoteLink to="first-order-linear-odes">exponential decays</NoteLink> with distance, so
+embeddings are spread out: the exponential decays with distance, so
 its average is large only if many pairs are close. For unit vectors $\norm{\uvec - \vvec}^2 = 2 - 2 \uvec^{\tr} \vvec$,
 so both quantities are functions of cosine similarity.
 
@@ -136,6 +145,21 @@ it towards 0.
 - **Cross-lingual embeddings without parallel text.** <NoteLink to="backretrieval">Backretrieval</NoteLink> retrieves a
   target-language caption for each source-language caption and checks whether the retrieved caption's image finds the
   query's own image among the source images.
+
+## Beyond downstream accuracy
+
+The protocols above score a representation by a task it will be used for. Three related measurements ask other
+questions about the same frozen features.
+
+- **What a layer encodes.** <NoteLink to="probing-classifiers">Probing classifiers</NoteLink> train small models to
+  predict a linguistic or semantic property from one layer, and use control tasks and description length to separate
+  what the layer encodes from what the probe learns.
+- **How two representations compare.** <NoteLink to="representation-similarity-measures">Representation similarity
+  measures</NoteLink>, such as centred kernel alignment and canonical correlation, score how alike two networks or two
+  layers represent the same inputs, with no task at all.
+- **How the embeddings fill their space.** <NoteLink to="effective-rank-and-representation-geometry">Effective rank and
+  representation geometry</NoteLink> covers the effective rank of the embedding matrix and anisotropy, which detect
+  collapse and narrow cones without labels, alongside the alignment and uniformity defined here.
 
 ## Assumptions
 

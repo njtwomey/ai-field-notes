@@ -1,9 +1,13 @@
 /**
  * The sources the Huffman showcase codes: named distributions over symbols a, b, c, … (or English letters), each with
- * its symbol names. Symbol k keeps palette slot k everywhere on the page (tree, table, bars, bit string); the palette
- * has eight slots, so a source with more symbols shows the ninth and later in the muted chrome colour.
+ * its symbol names. Symbol k keeps palette slot k everywhere on the page (tree, table, bars, bit string); eight slots
+ * are used, so a source with more symbols shows the ninth and later in the theme's muted colour.
  */
-import { chrome, SLOTS, seriesColor, type Mode } from 'aifn-render/design'
+import type { Tokens } from 'omai-render/theme'
+import { slot } from '@lab/kit/plot/data'
+
+/** The palette slots a symbol can take; later symbols are muted. */
+const SLOTS = 8
 
 export type SourceName = 'zipf' | 'uniform' | 'dyadic' | 'skewed' | 'ties' | 'english'
 
@@ -95,9 +99,9 @@ export function makeSource(name: SourceName, k: number, s: number, q: number): S
   }
 }
 
-/** The colour of symbol k: its palette slot, or the muted chrome colour past the eighth. */
-export function symbolColor(mode: Mode, k: number): string {
-  return k < SLOTS ? seriesColor(mode, k) : chrome(mode).muted
+/** The colour of symbol k from the theme's tokens (`useTokens()`): its palette slot, or the muted colour past the eighth. */
+export function symbolColor(t: Tokens, k: number): string {
+  return k < SLOTS ? slot(t, k) : t.muted
 }
 
 /** Probabilities as ".07", "1"; small ones with more digits. */

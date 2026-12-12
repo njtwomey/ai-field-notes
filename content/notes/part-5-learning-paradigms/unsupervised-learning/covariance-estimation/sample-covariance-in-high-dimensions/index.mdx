@@ -2,27 +2,196 @@
 title: 'Sample covariance in high dimensions'
 kind: concept
 summary: 'When $p/n$ does not vanish, sample covariance eigenvalues spread around the true ones. For identity covariance they follow the Marchenko–Pastur law on $[(1-\sqrt{\gamma})^2, (1+\sqrt{\gamma})^2]$ with $\gamma = p/n$, so large eigenvalues come out too large and small ones too small.'
-tags: [covariance-estimation, high-dimensional, linear-algebra, worked-example]
-aliases: ['Marchenko–Pastur law', 'Marchenko–Pastur distribution', 'eigenvalue spreading', 'spiked covariance model']
+tags: [covariance-estimation, high-dimensional, linear-algebra, random-matrix-theory, worked-example]
+aliases: ['Marchenko–Pastur law', 'Marchenko–Pastur distribution', 'eigenvalue spreading', 'spiked covariance model', 'BBP phase transition', 'Baik–Ben Arous–Péché transition']
 requires: [variance-and-covariance, eigendecomposition]
-related: [shrinkage-covariance-estimation, principal-component-analysis]
-references: []
-status: stub
-updated: 2026-10-17
+related: [shrinkage-covariance-estimation, principal-component-analysis, wishart-distribution, condition-number, covariance-thresholding-and-banding, factor-model-covariance-estimation]
+references: [marchenko1967, johnstone2001, baik2005, laloux1999, donoho2018, wainwright2019]
+status: draft
+updated: 2026-12-05
 ---
 
+import { EigenvalueSpread } from './EigenvalueSpread'
+
 <Definition>
-To be written.
+Let $\xvec_1, \dots, \xvec_n \in \reals^p$ be independent with mean zero and covariance $\Sigmamat$, and let
+$\Smat = \frac1n\sum_{i=1}^n \xvec_i\xvec_i^\top$ be the sample covariance. In the **proportional regime** $p$ and
+$n$ grow together with $p/n \to \gamma \in (0, \infty)$. For $\Sigmamat = \Imat$ the histogram of the $p$ eigenvalues
+of $\Smat$ converges to the **Marchenko–Pastur law**, supported on $[(1 - \sqrt\gamma)^2, (1 + \sqrt\gamma)^2]$ with an
+extra mass $1 - 1/\gamma$ at zero when $\gamma > 1$ <Cite id="marchenko1967" />. The eigenvalues of $\Smat$ spread
+around those of $\Sigmamat$ even though $\expect[\Smat] = \Sigmamat$.
 </Definition>
 
 ## Intuition
 
+The sample covariance is unbiased entry by entry. Each of its $p(p+1)/2$ entries has
+<NoteLink to="standard-error">standard error</NoteLink> of order $1/\sqrt n$. With $p$ fixed and $n \to \infty$ every
+error vanishes and the eigenvalues of $\Smat$ converge to those of $\Sigmamat$. With $p$ comparable to $n$ the many
+small errors add up in the directions that the eigendecomposition picks out.
+
+The largest eigenvalue of $\Smat$ is the largest variance of any projection $\uvec^\top\xvec$ with
+$\norm{\uvec} = 1$. The eigendecomposition searches all directions for the one with the highest sample variance. In a
+$p$-dimensional space there are many nearly independent directions, and by chance some of them have sample variance
+well above the true value. The search finds them. The smallest eigenvalue is the same search for the lowest sample
+variance, and it finds directions where the sample happens to be thin. So the top of the sample spectrum is biased up
+and the bottom is biased down, by an amount set by $\gamma = p/n$.
+
+The trace is not biased. $\trace(\Smat)$ is a sum of diagonal entries, each unbiased, so the mean eigenvalue is right.
+The spreading moves eigenvalues apart without moving their centre.
+
+## How far the eigenvalues spread
+
+The first two moments of the spectrum follow from the entries of $\Smat$. Take $\Sigmamat = \Imat$ and Gaussian
+data, so the coordinates $x_{ij}$ are independent standard normal. The mean of the eigenvalues
+$\lambda_1 \ge \dots \ge \lambda_p$ of $\Smat$ is
+
+$$
+\frac1p\sum_{k=1}^p \lambda_k = \frac1p\trace(\Smat) = \frac1p\sum_{j=1}^p s_{jj},
+\qquad \expect\LB\frac1p\trace(\Smat)\RB = 1.
+$$
+
+The mean of the squared eigenvalues is $\frac1p\trace(\Smat^2) = \frac1p\sum_{j,l} s_{jl}^2$. An off-diagonal entry
+$s_{jl} = \frac1n\sum_i x_{ij}x_{il}$ is a mean of $n$ independent products with mean 0 and variance 1, so
+$\expect[s_{jl}^2] = 1/n$. A diagonal entry is a mean of $n$ independent $\ChiSq(1)$ variables, with mean 1 and
+variance $2/n$, so $\expect[s_{jj}^2] = 1 + 2/n$. Adding the $p$ diagonal and $p(p-1)$ off-diagonal terms,
+
+$$
+\expect\LB\frac1p\trace(\Smat^2)\RB = \frac1p\LB p\paren{1 + \frac2n} + \frac{p(p-1)}{n}\RB = 1 + \frac{p+1}{n}
+\;\to\; 1 + \gamma.
+$$
+
+The variance of the eigenvalues around their mean is therefore about $(1 + \gamma) - 1^2 = \gamma$. Every population
+eigenvalue is 1, so the population spectrum has variance 0. The sample spectrum has variance $\gamma$: with $p = n/2$
+the sample eigenvalues have standard deviation $0.71$ around a true value of 1. Only $\gamma \to 0$ removes the spread.
+
 ## The Marchenko–Pastur law
+
+Marchenko and Pastur found the whole limiting shape, not only its first two moments <Cite id="marchenko1967" />. For
+$\Sigmamat = \sigma^2\Imat$ and $\gamma \le 1$ the eigenvalue histogram converges to the density
+
+$$
+\begin{aligned}
+f_\gamma(x) &= \frac{\sqrt{(b - x)(x - a)}}{2\pi\gamma\sigma^2 x}, \qquad a \le x \le b, \\
+a &= \sigma^2(1 - \sqrt\gamma)^2, \qquad b = \sigma^2(1 + \sqrt\gamma)^2.
+\end{aligned}
+$$
+
+Its mean is $\sigma^2$ and its variance $\gamma\sigma^4$, as the moment calculation above gives for $\sigma = 1$. For
+$\gamma > 1$ the matrix $\Smat$ has rank at most $n < p$. A fraction $1 - 1/\gamma$ of its eigenvalues are exactly zero
+and the other $n$ follow the same curve with total mass $1/\gamma$.
+
+Three features of the law matter for estimation.
+
+- **The edges.** With $\gamma = 0.1$ the sample eigenvalues of an identity covariance range over $[0.47, 1.73]$. With
+  $\gamma = 0.5$ they range over $[0.09, 2.91]$. A ratio of ten observations per variable still leaves the largest
+  sample eigenvalue 73% above the truth.
+- **The condition number.** The <NoteLink to="condition-number">condition number</NoteLink> of $\Smat$ tends to
+  ${\paren{(1 + \sqrt\gamma)/(1 - \sqrt\gamma)}}^2$, which is 34 for $\gamma = 0.5$. The true condition number is 1.
+  Any method that inverts $\Smat$ amplifies the small eigenvalues' errors.
+- **The inverse.** For Gaussian data the <NoteLink to="wishart-distribution">Wishart</NoteLink> moments give
+  $\expect[\Smat^{-1}] = \frac{n}{n - p - 1}\Sigmamat^{-1}$ for $n > p + 1$. With $p = n/2$ the inverse sample
+  covariance overstates the <Gloss name="precision-matrix">precision matrix</Gloss> by a factor of about 2.
+
+The law is universal. It holds for independent entries of any distribution with finite variance, not only Gaussian
+ones. The edges are approached by the extreme eigenvalues when the fourth moment is finite.
+
+<EigenvalueSpread />
 
 ## Spiked eigenvalues
 
+Real covariances are not multiples of the identity. The **spiked covariance model** of Johnstone adds a few large
+eigenvalues to a flat bulk: $\Sigmamat$ has eigenvalues $\ell_1, \dots, \ell_r$ above 1 and all others equal to 1
+<Cite id="johnstone2001" />. It describes data with a few strong directions of variation and noise elsewhere, the
+setting of <NoteLink to="principal-component-analysis">principal component analysis</NoteLink>.
+
+A spike is visible in the sample spectrum only if it is large enough. Baik, Ben Arous and Péché proved a sharp
+threshold <Cite id="baik2005" />. For a single spike $\ell$ in the proportional regime,
+
+$$
+\lambda_1(\Smat) \;\to\;
+\begin{cases}
+\ell\paren{1 + \dfrac{\gamma}{\ell - 1}} & \text{if } \ell > 1 + \sqrt\gamma, \\[1ex]
+(1 + \sqrt\gamma)^2 & \text{if } \ell \le 1 + \sqrt\gamma.
+\end{cases}
+$$
+
+Above the threshold $1 + \sqrt\gamma$ the top sample eigenvalue separates from the bulk, but it overshoots the true
+spike by the factor $1 + \gamma/(\ell - 1)$. Below the threshold the spike is invisible: the top sample eigenvalue
+sits at the bulk edge, the same as for pure noise.
+
+The eigenvector suffers too. Let $\uvec$ be the population spike direction and $\hat\uvec$ the top sample
+eigenvector. Above the threshold the squared cosine between them converges to
+
+$$
+\cos^2(\hat\uvec, \uvec) \;\to\; \frac{1 - \gamma/(\ell - 1)^2}{1 + \gamma/(\ell - 1)},
+$$
+
+which is below 1 for every finite $\ell$. Below the threshold it converges to 0: the sample eigenvector carries no
+information about the spike direction.
+
+So the sample spectrum distorts in two ways at once. Spikes come out too large, and the bulk comes out too wide.
+Estimators that correct the eigenvalues, from linear
+<NoteLink to="shrinkage-covariance-estimation">shrinkage</NoteLink> to eigenvalue-by-eigenvalue optimal shrinkage,
+undo both <Cite id="donoho2018" />.
+
 ## Worked example
+
+Take $n = 300$ observations of $p = 150$ independent standard normal variables, the figure's defaults with the spike
+set to $\ell = 1$. The population covariance is $\Imat_{150}$, with every eigenvalue equal to 1.
+
+1. **The ratio.** $\gamma = 150/300 = 0.5$ and $\sqrt\gamma = 0.707$.
+2. **The predicted edges.** $a = (1 - 0.707)^2 = 0.086$ and $b = (1 + 0.707)^2 = 2.914$.
+3. **The observed range.** For seed 1 the sample eigenvalues run from $0.094$ to $2.737$. Every one of the 150 true
+   eigenvalues is 1, yet the largest sample eigenvalue is 2.7 times too large and the smallest is 11 times too small.
+4. **The moments.** The mean eigenvalue is $0.998$, close to 1. The mean squared eigenvalue is $1.495$, close to the
+   predicted $1 + 151/300 = 1.503$. The eigenvalues' variance is about $0.5 = \gamma$.
+5. **The condition number.** $2.737/0.094 = 29$, where the truth is 1. The limiting value is
+   $(1.707/0.293)^2 = 34$; finite samples sit inside the limiting edges.
+6. **A strong spike.** Set $\ell = 4$. The threshold is $1 + 0.707 = 1.707$, so the spike is detectable. Its predicted
+   sample eigenvalue is $4 \times (1 + 0.5/3) = 4.667$; the seed gives $4.407$. The predicted squared cosine with the
+   spike direction is $(1 - 0.5/9)/(1 + 0.5/3) = 0.81$; the seed gives $0.78$.
+7. **A weak spike.** Set $\ell = 1.5$, below the threshold. The top sample eigenvalue is $2.773$, at the bulk edge and
+   almost twice the true $1.5$. Its eigenvector has squared cosine $0.07$ with the spike direction, whose limit below
+   the threshold is 0.
+
+## What follows for estimation
+
+The sample covariance is the <Gloss name="mle" /> for Gaussian data, and it is unbiased. Neither property protects
+its spectrum. In operator norm its error is of order $\sqrt{p/n}$ <Cite id="wainwright2019" />, which does not vanish
+in the proportional regime. Every remedy in this chapter adds structure the sample covariance ignores:
+
+- <NoteLink to="shrinkage-covariance-estimation">Shrinkage</NoteLink> pulls the eigenvalues back together and keeps
+  the eigenvectors.
+- <NoteLink to="covariance-thresholding-and-banding">Thresholding and banding</NoteLink> assume most covariances are
+  zero.
+- The <NoteLink to="graphical-lasso">graphical lasso</NoteLink> assumes most entries of the inverse are zero.
+- <NoteLink to="factor-model-covariance-estimation">Factor models</NoteLink> assume a few spikes plus a simple
+  residual, the spiked model itself.
+
+The Marchenko–Pastur edge is also used directly. Eigenvalues of a sample correlation matrix below
+$(1 + \sqrt\gamma)^2$ are indistinguishable from noise. Laloux and coauthors found that most eigenvalues of stock-return
+correlation matrices lie inside this bulk, and replacing them by their average gives better portfolio risk estimates
+<Cite id="laloux1999" />. Counting the eigenvalues above the edge is a common way to choose the number of principal
+components or factors.
 
 ## Assumptions
 
+- **Independent rows.** The law describes independent observations. Autocorrelated rows, as in
+  <NoteLink to="time-series">time series</NoteLink>, carry fewer effective observations and spread the spectrum further.
+- **A flat population spectrum.** The Marchenko–Pastur law is the case $\Sigmamat = \sigma^2\Imat$. A general
+  $\Sigmamat$ gives a different limiting shape, still wider than the population spectrum, which the Marchenko–Pastur
+  equation relates to it.
+- **Known or removed mean.** Estimating the mean uses one degree of freedom; with $n$ replaced by $n - 1$ the results
+  are unchanged.
+
 ## Pitfalls
+
+- **Reading noise as structure.** A sample eigenvalue of 2.7 looks like a strong factor, but with $\gamma = 0.5$ it is
+  the noise edge. Compare the spectrum with the Marchenko–Pastur edge before interpreting a component.
+- **Unequal variances.** The edge assumes equal noise variance in every variable. Apply it to the correlation matrix,
+  or estimate the noise variance first.
+- **Heavy tails.** With infinite fourth moments the largest eigenvalues escape the edge even for pure noise. A few
+  extreme observations create apparent spikes; a
+  <NoteLink to="robust-covariance-estimation">robust estimate</NoteLink> or rank-based correlations avoid this.
+- **Trusting the eigenvector of a moderate spike.** Even above the threshold the sample eigenvector is tilted away from
+  the truth. With $\gamma = 0.5$ and $\ell = 4$, a fifth of its squared length points elsewhere.

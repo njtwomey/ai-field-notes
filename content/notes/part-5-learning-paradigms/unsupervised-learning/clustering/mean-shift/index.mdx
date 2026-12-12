@@ -5,24 +5,187 @@ summary: 'Mean shift moves each point to the kernel-weighted mean of the data ar
 tags: [clustering, unsupervised, density-estimation, worked-example]
 aliases: ['mean-shift clustering', 'mode seeking', 'mean shift vector', 'blurring mean shift']
 requires: [kernel-density-estimation]
-related: [density-based-spatial-clustering, bandwidth-selection]
-references: []
-status: stub
-updated: 2026-10-17
+related: [density-based-spatial-clustering, bandwidth-selection, gaussian-mixture-model, k-means, expectation-maximisation]
+references: [fukunaga1975, cheng1995, comaniciu2002, carreira2007, pedregosa2011]
+status: draft
+updated: 2026-12-05
 ---
 
+import { MeanShiftClimb } from './MeanShiftClimb'
+
 <Definition>
-To be written.
+**Mean shift** is a clustering method that finds the modes of a <NoteLink to="kernel-density-estimation" /> by
+repeatedly moving a point to the kernel-weighted mean of the data around it <Cite id="fukunaga1975" />. Started from
+every data point, the iterations climb the density estimate; data points whose iterations end at the same mode form one
+cluster. The only parameter is the kernel bandwidth $h$, and the number of clusters is the number of modes the estimate
+has at that bandwidth.
 </Definition>
 
 ## Problem
 
+<NoteLink to="k-means" /> needs the number of clusters $k$ in advance and assumes each cluster is a compact blob around
+a centre. A density view of clustering drops both requirements. A cluster is a region of high density, and a natural
+representative of a cluster is a peak of the density, a mode. The data define the density, so the number of peaks, and
+hence of clusters, follows from the data once the scale of the estimate is fixed.
+
+The density is unknown and estimated with a kernel density estimate. Finding its modes is an optimisation problem with
+many local maxima, and every local maximum is wanted: each one is a cluster. Mean shift solves it with a fixed-point
+iteration that needs no step size and no gradient code.
+
 ## Mechanism
+
+### The mean shift step
+
+Let $\xvec_1, \dots, \xvec_n \in \reals^d$ be the data and $h > 0$ the bandwidth. The Gaussian kernel density estimate
+is
+
+$$
+\hat f(\xvec) = \frac{1}{n(2\pi h^2)^{d/2}} \sum_{i=1}^n \exp\paren{-\frac{\norm{\xvec - \xvec_i}^2}{2h^2}}.
+$$
+
+For a point $\xvec$, give each data point the weight $w_i(\xvec) = \exp(-\norm{\xvec - \xvec_i}^2 / 2h^2)$. The
+**mean shift step** replaces $\xvec$ by the weighted mean of the data:
+
+$$
+\xvec \leftarrow \mvec(\xvec) = \frac{\sum_i w_i(\xvec)\,\xvec_i}{\sum_i w_i(\xvec)}.
+$$
+
+The difference $\mvec(\xvec) - \xvec$ is the **mean shift vector**. Data near $\xvec$ have weights near 1 and data many
+bandwidths away have weights near 0, so the step moves $\xvec$ towards the bulk of its neighbourhood. A point stops
+moving when it is the weighted mean of its own neighbourhood.
+
+### The step climbs the density
+
+Differentiating $\hat f$ term by term gives
+
+$$
+\nabla \hat f(\xvec) = \frac{1}{n(2\pi h^2)^{d/2}} \sum_{i=1}^n w_i(\xvec)\,\frac{\xvec_i - \xvec}{h^2}.
+$$
+
+Dividing by $\hat f(\xvec)$, which is the same constant times $\sum_i w_i(\xvec)$, gives
+
+$$
+\frac{\nabla \hat f(\xvec)}{\hat f(\xvec)} = \frac{1}{h^2}\paren{\frac{\sum_i w_i(\xvec)\,\xvec_i}{\sum_i w_i(\xvec)} - \xvec},
+$$
+
+so
+
+$$
+\mvec(\xvec) - \xvec = h^2\,\nabla \log \hat f(\xvec).
+$$
+
+The mean shift vector points along the gradient of the log density, and the step is gradient ascent on $\log \hat f$
+with step size $h^2$ <Cite id="fukunaga1975" />. The step size adapts by itself: the vector is long where the density
+is low and changing fast, and short near a mode, where the gradient vanishes. The fixed points of the step are exactly
+the stationary points of $\hat f$, and in practice the iterations end at modes, since saddle points and minima repel
+them.
+
+Comaniciu and Meer proved convergence for every kernel with a convex, decreasing profile: the density values along the
+iterations increase and the iterations converge <Cite id="comaniciu2002" />. Carreira-Perpiñán showed that Gaussian mean
+shift is an expectation-maximisation algorithm <Cite id="carreira2007" />. The model is a mixture of $n$ Gaussians with
+fixed means $\xvec_i$, equal weights and covariance $h^2\eye$, and the parameter is the single location $\xvec$; the
+weights $w_i / \sum_l w_l$ are the E-step responsibilities, and the weighted mean is the M-step. Like
+<NoteLink to="expectation-maximisation" /> in general, the ascent is monotone and usually linear, and it slows to a
+crawl where the density is flat or ridge-shaped.
+
+### Other kernels and their shadows
+
+Any kernel with profile $k$, so that $K(\xvec) \propto k(\norm{\xvec}^2)$, gives a mean shift step whose weights use the
+derivative profile $g = -k'$ <Cite id="cheng1995" />. The step climbs the density estimated with $K$, which Cheng calls
+the **shadow** of the kernel that sets the weights. The Gaussian profile is its own shadow up to scale. The **flat
+kernel**, $g(r) = 1$ for $r \le 1$ and 0 otherwise, averages the data points within distance $h$ with equal weights; its
+shadow is the Epanechnikov kernel, profile $k(r) = (1 - r)_+$. Flat-kernel mean shift therefore climbs an Epanechnikov
+density estimate. Its $h$ is a radius, so it needs a larger $h$ than the <Gloss name="rbf-kernel">Gaussian
+kernel</Gloss>'s standard deviation to see the same structure.
+
+### From modes to clusters
+
+The algorithm runs the iteration from a set of seeds:
+
+1. Start one seed at each data point, or at a coarser set of starting points.
+2. Move every seed by mean shift steps until it moves less than a tolerance, typically $10^{-3}h$.
+3. Merge end points that lie within a small distance of one another, such as $h$, into one mode.
+4. Give each data point the mode its seed reached, or the nearest mode when seeds were not the data.
+
+Each mode defines a cluster, its **<NoteLink to="stability-and-equilibria">basin of attraction</NoteLink>**: the set of
+starting points whose iterations end there. The number of clusters is the number of modes, and the cluster shapes are
+the basins, which need not be convex.
+
+**Blurring mean shift** moves the data themselves: at every iteration each data point is replaced by its mean shift
+image, and the next iteration uses the moved data <Cite id="cheng1995" />. The data contract towards the modes faster,
+but the density estimate changes at every step, and run long enough every point collapses to a single location.
 
 ## Worked example
 
+Five points on a line, $1, 2, 3, 7, 8$, with the Gaussian kernel and $h = 1$.
+
+**First step from 3.** The weights are $w_i = \exp(-(3 - x_i)^2 / 2)$:
+
+| $x_i$ | 1 | 2 | 3 | 7 | 8 |
+| --- | --- | --- | --- | --- | --- |
+| $(3 - x_i)^2$ | 4 | 1 | 0 | 16 | 25 |
+| $w_i$ | 0.1353 | 0.6065 | 1 | 0.0003 | 0.0000 |
+
+The weights sum to 1.7422 and the weighted sum of the points is 4.3508, so the new position is
+$4.3508 / 1.7422 = 2.497$. The far points 7 and 8 contribute almost nothing.
+
+**Later steps.** From 2.497 the iterations go to 2.266, 2.145, 2.079 and on to 2.000. The steps shrink as the seed
+approaches the mode, where the density gradient vanishes. The seeds started at 1 and 2 also end at 2.000. The seeds
+started at 7 and 8 move to 7.377 and 7.622 and both end at 7.500.
+
+**Clusters.** Two modes, 2.0 and 7.5, give two clusters, $\set{1, 2, 3}$ and $\set{7, 8}$. No number of clusters was
+given; the two groups are the two peaks of the density estimate at $h = 1$.
+
+**A wider bandwidth.** With $h = 3$ the kernels of the two groups overlap into a single peak. The seed started at 8
+moves to 6.554, 5.693, 5.042, 4.524 and on to 3.235, where the seed started at 3 also ends. All five points form one
+cluster. For these points the density estimate has two modes for every $h$ below about 2.17 and one mode above it.
+
+<MeanShiftClimb />
+
+The figure runs the omai mean shift on 150 standardised points in three round blobs of 60, 60 and 30 points. With the
+Gaussian kernel at $h = 0.4$, the seeds take 27 steps to settle on three modes, and the clusters have 60, 60 and 30
+points. At $h = 0.25$ the estimate has six modes and the large blobs split. At the suggested $h = 0.88$, from the rule
+described under Cost, the Gaussian estimate has a single mode, while the flat kernel at the same $h$ recovers the three
+blobs. On three sheared blobs the Gaussian kernel at $h = 0.3$ finds three large clusters of 51, 48 and 47 points and
+two clusters of 3 and 1, and needs 99 steps; at $h = 0.4$ two blobs merge and the run needs 129 steps.
+
 ## Cost
+
+Each step of every seed computes the distances to all $n$ data points, $O(nd)$ work per seed. With one seed per data
+point a round costs $O(n^2 d)$, and the number of rounds depends on how flat the density is near the modes, from tens
+to hundreds in the figure.
+
+Standard implementations cut both factors <Cite id="pedregosa2011" />. With the flat kernel only the data within
+distance $h$ matter, so a <NoteLink to="space-partitioning-trees">spatial index</NoteLink> such as a
+<NoteLink to="k-d-tree">k-d tree</NoteLink> returns them without scanning every point. **Bin seeding** starts the seeds
+on a grid of cell size $h$, one per occupied cell, instead of at every data point. scikit-learn's default bandwidth, the
+`estimate_bandwidth` rule that omai copies, averages each point's distance to its $q n$-th nearest neighbour, with
+quantile $q = 0.3$ by default; the figure uses $q = 0.2$.
+
+The memory is $O(nd)$ for the data and the seeds. The result is deterministic given the seeds and $h$: no random
+initialisation is involved.
 
 ## Trade-offs
 
+- **No $k$, one $h$.** The number of clusters follows from the bandwidth, so mean shift replaces the choice of $k$ with
+  the choice of $h$, a scale in the units of the data. $h$ is often easier to reason about, and it changes the cluster
+  count in jumps.
+- **Arbitrary shapes, one scale.** Basins of attraction can take any shape, but one $h$ serves the whole space. Clusters
+  of very different spreads cannot all be resolved at once: an $h$ fine enough for a tight cluster splits a broad one.
+- **Gaussian against flat kernel.** The Gaussian kernel gives a smooth density and slow convergence; the flat kernel
+  stops in fewer steps, allows neighbour search, and climbs the rougher Epanechnikov estimate.
+- **Compared with density-based clustering.** <NoteLink to="density-based-spatial-clustering" /> also needs no $k$ and
+  marks low-density points as noise, which mean shift does not: every point belongs to some mode.
+
 ## Pitfalls
+
+- **Bandwidth chosen for density accuracy.** A bandwidth chosen to estimate the density well, by the rules in
+  <NoteLink to="bandwidth-selection" />, is not chosen to give a useful number of modes. Small tail bumps of the
+  estimate become clusters of one or two points.
+- **High dimension.** Kernel density estimates need many more points as $d$ grows, and distances concentrate, so the
+  weights stop separating near from far. Mean shift is used mostly in low dimension: image pixels in joint colour and
+  position space, and object tracking <Cite id="comaniciu2002" />.
+- **Unscaled features.** One isotropic bandwidth treats a unit of every feature alike. Standardise the features, or use
+  a <NoteLink to="multivariate-kernel-density-estimation">bandwidth matrix</NoteLink>, before running mean shift.
+- **Merge tolerance.** Seeds approach a flat mode slowly and stop at the tolerance, so their end points scatter around
+  it. A merge radius that is too small reports one mode as several.

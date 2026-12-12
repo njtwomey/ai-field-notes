@@ -3,12 +3,12 @@ title: Backpropagation through time
 kind: technique
 summary: Backpropagation through time trains a recurrent network by unrolling it over the sequence and backpropagating through the unrolled graph. The gradient reaching step $k$ from step $t$ is a product of $t - k$ Jacobians, so it vanishes or explodes exponentially in the gap.
 tags: [deep-learning, sequence-models, gradients, worked-example]
-aliases: [BPTT, truncated BPTT, vanishing gradients, exploding gradients, gradient clipping]
+aliases: [BPTT]
 requires: [recurrent-neural-network, backpropagation, jacobian]
-related: [long-short-term-memory, gated-recurrent-unit]
+related: [truncated-backpropagation-through-time, gradient-clipping, vanishing-and-exploding-gradients, long-short-term-memory, gated-recurrent-unit]
 references: [werbos1990, bengio1994, pascanu2013]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-05
 ---
 
 import { GradientDecay } from './GradientDecay'
@@ -85,7 +85,8 @@ $$
 
 A single long-range term can then dominate the sum, and one gradient step can throw the parameters far away. Both
 failures come from one fact: backpropagation through $t - k$ steps multiplies $t - k$ Jacobians that all contain the
-same matrix $\Wmat$.
+same matrix $\Wmat$. A deep feedforward network fails in the same way, with one Jacobian per layer in place of one per
+step (<NoteLink to="vanishing-and-exploding-gradients">vanishing and exploding gradients</NoteLink>).
 
 <GradientDecay />
 
@@ -102,15 +103,15 @@ saturation, $h_t$ near $\pm 1$, has $1 - h_t^2$ near zero, which cuts the chain 
 The forward pass stores $T$ states of size $n$, so memory grows linearly with the sequence length. Time is
 $O(T n^2)$ per sequence, the same order as the forward pass.
 
-**Truncated BPTT** splits a long sequence into chunks of $K$ steps. It carries the hidden state forward across chunks
-but stops the backward pass at each chunk boundary. Memory is $O(K n)$. Dependencies longer than $K$ steps receive no
-gradient.
+<NoteLink to="truncated-backpropagation-through-time">Truncated BPTT</NoteLink> splits a long sequence into chunks of
+$K$ steps. It carries the hidden state forward across chunks but stops the backward pass at each chunk boundary. Memory
+is $O(K n)$. Dependencies longer than $K$ steps receive no gradient.
 
 ## Trade-offs
 
-- **Gradient clipping** handles explosion. If the gradient $\gvec$ has norm above a threshold $\tau$, rescale it to
-  $\tau\, \gvec / \norm{\gvec}$ <Cite id="pascanu2013" />. The direction is kept and the step length is bounded.
-  Clipping does not help vanishing.
+- **Gradient clipping** handles explosion. <NoteLink to="gradient-clipping">Norm clipping</NoteLink> rescales a gradient
+  $\gvec$ whose norm exceeds a threshold $\tau$ to $\tau\, \gvec / \norm{\gvec}$ <Cite id="pascanu2013" />. The
+  direction is kept and the step length is bounded. Clipping does not help vanishing.
 - **Gated architectures** handle vanishing. The <NoteLink to="long-short-term-memory">long short-term memory
   (LSTM)</NoteLink> and <NoteLink to="gated-recurrent-unit">gated recurrent unit (GRU)</NoteLink> add a path whose
   Jacobian is a diagonal of gates that can stay close to 1.

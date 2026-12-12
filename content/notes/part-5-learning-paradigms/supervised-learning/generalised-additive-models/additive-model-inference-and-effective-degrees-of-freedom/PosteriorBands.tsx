@@ -1,18 +1,9 @@
-import { useMemo } from 'react'
-import {
-  Button,
-  Figure,
-  float,
-  formatNumber,
-  int,
-  Plot,
-  Readout,
-  seriesLayers,
-  type SeriesSpec,
-  setting,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Toggle, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { Button } from '@/components/ui/button'
 import { logDet } from '../../regression/nonlinear-regression/_shared/splines'
 import {
   cholesky,
@@ -23,8 +14,8 @@ import {
   times,
   uniformKnots,
 } from '../_shared/core-smoothing'
-import { linspace, toFlat } from 'aifn-compute/foundation/tensor'
-import { normal, stream, uniform } from 'aifn-compute/foundation/random'
+import { Generator, keyFromPath } from 'omai-engine/random'
+import { item, linspace, toFlat } from 'omai-engine/tensor'
 
 const N = 100
 const K = 17
@@ -33,21 +24,22 @@ const GRID = toFlat(linspace(0, 1, 121))
 const LOG_LAMBDAS = toFlat(linspace(-9, 1, 51))
 const truth = (x: number) => Math.sin(2 * Math.PI * x) * Math.exp(-x) + 0.5 * x
 
+/** Several curves on one x grid as one curve, broken by NaN between them (one legend entry). */
+const joined = (ys: number[][]) => ({
+  x: ys.flatMap((_, i) => (i === 0 ? GRID : [NaN, ...GRID])),
+  y: ys.flatMap((y, i) => (i === 0 ? y : [NaN, ...y])),
+})
+
 export function PosteriorBands() {
-  const state = useFigureState({
-    logLambda: float(-5, { min: -9, max: 1, step: 0.1, label: 'log₁₀ λ', format: (v) => v.toFixed(1) }),
-    noise: float(0.3, { min: 0.05, max: 1, step: 0.05, label: 'noise σ' }),
-    showDraws: setting(true, 'posterior draws'),
-    count: int(20, { min: 1, max: MAX_DRAWS, step: 1, label: 'draws', format: (v) => String(v) }),
-    seed: int(1, { ge: 0, label: 'seed' }),
-  })
+  const { values, set } = useParams({ logLambda: -5, noise: 0.3, showDraws: true as boolean, count: 20, seed: 1 })
+  const tk = useTokens()
 
   const data = useMemo(() => {
-    const r = stream(state.seed)
-    const x = Array.from({ length: N }, () => uniform(r))
-    const eps = Array.from({ length: N }, () => normal(r))
-    return { x, y: x.map((xi, i) => truth(xi) + state.noise * eps[i]) }
-  }, [state.seed, state.noise])
+    const r = new Generator(keyFromPath(0, values.seed))
+    const x = Array.from({ length: N }, () => item(r.uniform([])))
+    const eps = Array.from({ length: N }, () => item(r.normal([])))
+    return { x, y: x.map((xi, i) => truth(xi) + values.noise * eps[i]) }
+  }, [values.seed, values.noise])
   const t = useMemo(() => uniformKnots(K, 0, 1), [])
   const S = useMemo(() => derivativePenalty(t, 3, 2, 0, 1), [t])
   const B = useMemo(() => designMatrix(data.x, t), [data, t])
@@ -68,7 +60,10 @@ export function PosteriorBands() {
     return best.logLambda
   }, [B, BtB, S, data, p])
 
-  const fit = useMemo(() => penalisedFit(B, BtB, data.y, S, 10 ** state.logLambda), [B, BtB, S, data, state.logLambda])
+  const fit = useMemo(
+    () => penalisedFit(B, BtB, data.y, S, 10 ** values.logLambda),
+    [B, BtB, S, data, values.logLambda],
+  )
   const sigma2 = fit.rss / (N - fit.edf)
   // Bayesian posterior covariance V_β = (BᵀB + λS)⁻¹ σ̂²; pointwise standard error of f̂(x) is √(b(x)ᵀ V_β b(x)).
   const curve = times(gridB, fit.coef)
@@ -81,38 +76,49 @@ export function PosteriorBands() {
   // Draw k uses its own stream, so raising the count adds curves without redrawing the earlier ones.
   const draws = useMemo(() => {
     const L = factor
-    return Array.from({ length: state.count }, (_, k) => {
-      const r = stream((1000 + state.seed) * 1000 + k)
-      const z = Array.from({ length: p }, () => normal(r))
+    return Array.from({ length: values.count }, (_, k) => {
+      const r = new Generator(keyFromPath(0, (1000 + values.seed) * 1000 + k))
+      const z = Array.from({ length: p }, () => item(r.normal([])))
       const beta = fit.coef.map((c, i) => c + L[i].reduce((acc, v, j) => acc + v * z[j], 0))
       return times(gridB, beta)
     })
-  }, [factor, fit, gridB, p, state.seed, state.count])
+  }, [factor, fit, gridB, p, values.seed, values.count])
 
-  const series: SeriesSpec[] = [
-    ...(state.showDraws
-      ? draws.map((y): SeriesSpec => ({
-          name: 'posterior draws',
-          type: 'line',
-          x: GRID,
-          y,
-          slot: 3,
-          thin: draws.length > 1,
-        }))
-      : []),
-    { name: 'data', type: 'scatter', x: data.x, y: data.y, muted: true },
-    { name: 'true f', type: 'line', x: GRID, y: GRID.map(truth), slot: 2, dashed: true },
-    { name: '95% band', type: 'line', x: GRID, y: upper, slot: 1 },
-    { name: '95% band', type: 'line', x: GRID, y: lower, slot: 1 },
-    { name: 'posterior mean f̂', type: 'line', x: GRID, y: curve, slot: 0 },
-  ]
+  const build = useCallback(
+    (fig: Figure) => {
+      const shown = values.showDraws ? draws : []
+      return cartesian(
+        [
+          ...(shown.length
+            ? [
+                lines([
+                  {
+                    name: 'posterior draws',
+                    ...joined(shown),
+                    colour: tk.tab3,
+                    ...(shown.length > 1 ? { width: 1, opacity: 0.45 } : {}),
+                  },
+                ]),
+              ]
+            : []),
+          points([{ name: 'data', x: data.x, y: data.y, colour: tk.muted }]),
+          lines([
+            { name: 'true f', x: GRID, y: GRID.map(truth), colour: tk.tab2, dash: 'dashed' },
+            { name: '95% band', ...joined([upper, lower]), colour: tk.tab1 },
+            { name: 'posterior mean f̂', x: GRID, y: curve, colour: tk.tab0 },
+          ]),
+        ],
+        { figure: fig, x: { label: 'x', limits: [0, 1] }, y: { label: 'f(x)', limits: [-2, 2.5] } },
+      )
+    },
+    [values.showDraws, draws, data, upper, lower, curve, tk],
+  )
 
-  const xAxis = useAxis({ label: 'x', range: [0, 1] })
-  const yAxis = useAxis({ label: 'f(x)', range: [-2, 2.5] })
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Posterior bands and draws for a penalised spline"
-      state={state}
       caption={
         <>
           A cubic spline with 20 B-splines and the penalty λ∫f″², fitted to 100 points. The band is f̂(x) ± 1.96 standard
@@ -124,23 +130,47 @@ export function PosteriorBands() {
       }
       controls={
         <>
-          <Button variant="outline" size="sm" onClick={() => state.set('logLambda', remlBest)}>
+          <NumberField
+            label="log₁₀ λ"
+            value={values.logLambda}
+            onChange={(v) => set({ logLambda: v })}
+            min={-9}
+            max={1}
+            step={0.1}
+            format={(v) => v.toFixed(1)}
+          />
+          <NumberField
+            label="noise σ"
+            value={values.noise}
+            onChange={(v) => set({ noise: v })}
+            min={0.05}
+            max={1}
+            step={0.05}
+          />
+          <Toggle label="posterior draws" value={values.showDraws} onChange={(v) => set({ showDraws: v })} />
+          <NumberField
+            label="draws"
+            value={values.count}
+            onChange={(v) => set({ count: v })}
+            min={1}
+            max={MAX_DRAWS}
+            step={1}
+            integer
+          />
+          <NumberField label="seed" value={values.seed} onChange={(v) => set({ seed: v })} min={0} integer />
+          <Button variant="outline" size="sm" onClick={() => set({ logLambda: remlBest })}>
             Set λ by REML
           </Button>
         </>
       }
-      readouts={
-        <>
-          <Readout label="edf" value={formatNumber(fit.edf)} />
-          <Readout label="σ̂" value={formatNumber(Math.sqrt(sigma2))} />
-          <Readout label="REML log₁₀ λ" value={remlBest.toFixed(1)} />
-          <Readout label="truth inside band" value={`${Math.round(100 * covered)}% of x`} />
-        </>
-      }
+      readouts={[
+        { label: 'edf', value: formatNumber(fit.edf) },
+        { label: 'σ̂', value: formatNumber(Math.sqrt(sigma2)) },
+        { label: 'REML log₁₀ λ', value: remlBest.toFixed(1) },
+        { label: 'truth inside band', value: `${Math.round(100 * covered)}% of x` },
+      ]}
     >
-      <Plot x={xAxis} y={yAxis} height={340}>
-        {seriesLayers(series)}
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={720 / 340} narrowAspect={1.3} build={build} />
+    </FigureFrame>
   )
 }

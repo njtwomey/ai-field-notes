@@ -1,18 +1,13 @@
-import { useMemo } from 'react'
-import {
-  Curve,
-  Figure,
-  float,
-  formatNumber,
-  Plot,
-  Raster,
-  Readout,
-  type Segment,
-  Segments,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
-import { dtw, lbKeogh } from '../_shared/tsc'
+import { useCallback, useMemo } from 'react'
+import palette from '@design/palette.json'
+import { cartesian, heatmap, lines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { dtw, lbKeogh } from 'omai-engine/signal'
+import { maximumFilter, minimumFilter } from 'omai-engine/signal/image'
+import { toFlat } from 'omai-engine/tensor'
+import { fitRange, segmentCurve, useHeldRange } from '../../_shared/figure-helpers'
 
 const N = 40
 const INDEX = Array.from({ length: N }, (_, i) => i)
@@ -28,101 +23,136 @@ function pair(warp: number) {
   return { a, b }
 }
 
+/** DTW with squared pointwise cost (a_i − b_j)², distance √D(n, m), within a Sakoe–Chiba band of half-width r. */
+const squaredDtw = (a: number[], b: number[], r?: number) =>
+  dtw(a, b, { cost: 'squared', stepPattern: 'symmetric1', ...(r === undefined ? {} : { window: r }) })
+
 export function DtwAlignment() {
-  const state = useFigureState({
-    warp: float(0.12, { min: 0, max: 0.25, step: 0.01, label: 'amount of warping' }),
-    r: float(6, { min: 0, max: N - 1, step: 1, label: 'window half-width r', format: (v) => String(v) }),
-  })
+  const t = useTokens()
+  const { values, set } = useParams({ warp: 0.12, r: 6 })
 
   const res = useMemo(() => {
-    const { a, b } = pair(state.warp)
-    const full = dtw(a, b)
-    const windowed = dtw(a, b, state.r)
-    const lb = lbKeogh(a, b, state.r)
+    const { a, b } = pair(values.warp)
+    const full = squaredDtw(a, b)
+    const windowed = squaredDtw(a, b, values.r)
+    // LB_Keogh: the envelope of b over |k − i| ≤ r (clipped at the ends) and a's excursions outside it.
+    const upper = Array.from(toFlat(maximumFilter(b, 2 * values.r + 1, { mode: 'nearest' })))
+    const lower = Array.from(toFlat(minimumFilter(b, 2 * values.r + 1, { mode: 'nearest' })))
+    const lb = lbKeogh(a, b, values.r)
     const euclid = Math.sqrt(a.reduce((s, v, i) => s + (v - b[i]) ** 2, 0))
     // Pointwise cost (a_i − b_j)² as −log₁₀, so cheap matches are dark and the valley the path follows stands out.
     const z = INDEX.map((j) => INDEX.map((i) => -Math.log10((a[i] - b[j]) ** 2 + 1e-3)))
-    return { a, b, full, windowed, lb, euclid, z }
-  }, [state.warp, state.r])
+    const path = windowed.index1.map((i, k): [number, number] => [i, windowed.index2[k]])
+    return { a, b, full, windowed, path, upper, lower, lb, euclid, z }
+  }, [values.warp, values.r])
 
-  const path = res.windowed.path
-  const overlay = [
-    {
-      name: 'warping path',
-      x: path.map((p) => p[0]),
-      y: path.map((p) => p[1]),
-      emphasis: true,
+  const surface = useMemo(
+    () => heatmap(res.z, { x: INDEX, y: INDEX, smooth: 'cells', ramp: palette.sequential, label: '−log₁₀ cost' }),
+    [res.z],
+  )
+  const buildCost = useCallback(
+    (fig: Figure) => {
+      const above = INDEX.filter((i) => i + values.r < N)
+      const below = INDEX.filter((i) => i - values.r >= 0)
+      return cartesian(
+        [
+          surface,
+          lines([
+            { name: 'warping path', x: res.path.map((p) => p[0]), y: res.path.map((p) => p[1]), colour: t.fg },
+            { name: 'window edge', x: above, y: above.map((i) => i + values.r), colour: t.tab2 },
+            { name: 'window edge', x: below, y: below.map((i) => i - values.r), colour: t.tab2 },
+          ]),
+        ],
+        {
+          figure: fig,
+          x: { label: 'i (series a)', limits: [-0.5, N - 0.5] },
+          y: { label: 'j (series b)', limits: [-0.5, N - 0.5] },
+        },
+      )
     },
-    {
-      name: 'window edge',
-      x: INDEX.filter((i) => i + state.r < N),
-      y: INDEX.filter((i) => i + state.r < N).map((i) => i + state.r),
-      slot: 2,
-    },
-    {
-      name: 'window edge',
-      x: INDEX.filter((i) => i - state.r >= 0),
-      y: INDEX.filter((i) => i - state.r >= 0).map((i) => i - state.r),
-      slot: 2,
-    },
-  ] as const
+    [surface, res.path, values.r, t],
+  )
 
   // Alignment: draw b shifted down by 3 and join the points the path matches.
   const shift = 3
-  const alignment: Segment[] = path
-    .filter((_, k) => k % 2 === 0)
-    .map(([i, j]) => ({ from: [i, res.a[i]], to: [j, res.b[j] - shift] }))
-  const pairSeries = [
-    { name: 'a', x: INDEX, y: res.a, slot: 0 },
-    { name: 'b (shifted down)', x: INDEX, y: res.b.map((v) => v - shift), slot: 1 },
-  ] as const
-  const envelope = [
-    { name: 'envelope of b', x: INDEX, y: res.lb.upper, dashed: true, slot: 1 },
-    { name: 'envelope of b', x: INDEX, y: res.lb.lower, dashed: true, slot: 1 },
-    { name: 'a', x: INDEX, y: res.a, slot: 0 },
-  ] as const
+  const pairRange = useHeldRange(fitRange([...res.a, ...res.b.map((v) => v - shift)]))
+  const envelopeRange = useHeldRange(fitRange([...res.a, ...res.upper, ...res.lower]))
+  const buildPair = useCallback(
+    (fig: Figure) => {
+      const links = segmentCurve(
+        res.path
+          .filter((_, k) => k % 2 === 0)
+          .map(([i, j]) => ({ from: [i, res.a[i]] as const, to: [j, res.b[j] - shift] as const })),
+      )
+      return cartesian(
+        [
+          lines([
+            { ...links, colour: t.muted, width: 1 },
+            { name: 'a', x: INDEX, y: res.a, colour: t.tab0 },
+            { name: 'b (shifted down)', x: INDEX, y: res.b.map((v) => v - shift), colour: t.tab1 },
+          ]),
+        ],
+        { figure: fig, x: { show: false, limits: [0, N - 1] }, y: { show: false, limits: pairRange } },
+      )
+    },
+    [res, t, pairRange],
+  )
+  const buildEnvelope = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'envelope of b', x: INDEX, y: res.upper, colour: t.tab1, dash: 'dashed' },
+            { name: 'envelope of b', x: INDEX, y: res.lower, colour: t.tab1, dash: 'dashed' },
+            { name: 'a', x: INDEX, y: res.a, colour: t.tab0 },
+          ]),
+        ],
+        { figure: fig, x: { show: false, limits: [0, N - 1] }, y: { show: false, limits: envelopeRange } },
+      ),
+    [res, t, envelopeRange],
+  )
 
-  const xAxis = useAxis({ label: 'i (series a)' })
-  const yAxis = useAxis({ label: 'j (series b)' })
-  const xAxis2 = useAxis({ label: 't', hold: 'union' })
-  const yAxis2 = useAxis({ hold: 'union' })
-  const xAxis3 = useAxis({ label: 't', hold: 'union' })
-  const yAxis3 = useAxis({ hold: 'union' })
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Warping one series onto another"
-      state={state}
-      caption="Series b is series a with its time axis bent. Left: the cost of matching a_i with b_j (log scale, dark = cheap), the optimal warping path, and the Sakoe–Chiba window of half-width r that the path must stay within. Right, top: the matched points joined. Right, bottom: LB_Keogh wraps b in an envelope r steps wide and charges a only where it leaves the envelope, a cheap lower bound on the windowed DTW distance. A window of 0 forces the diagonal path, which is the Euclidean distance."
-
-      readouts={
+      controls={
         <>
-          <Readout label="Euclidean" value={formatNumber(res.euclid)} />
-          <Readout label="DTW, no window" value={formatNumber(res.full.distance)} />
-          <Readout label="DTW, window r" value={formatNumber(res.windowed.distance)} />
-          <Readout label="LB_Keogh, window r" value={formatNumber(res.lb.bound)} />
+          <NumberField
+            label="amount of warping"
+            value={values.warp}
+            onChange={(v) => set({ warp: v })}
+            min={0}
+            max={0.25}
+            step={0.01}
+          />
+          <NumberField
+            label="window half-width r"
+            value={values.r}
+            onChange={(v) => set({ r: v })}
+            min={0}
+            max={N - 1}
+            step={1}
+            integer
+          />
         </>
       }
+      readouts={[
+        { label: 'Euclidean', value: formatNumber(res.euclid) },
+        { label: 'DTW, no window', value: formatNumber(res.full.distance) },
+        { label: 'DTW, window r', value: formatNumber(res.windowed.distance) },
+        { label: 'LB_Keogh, window r', value: formatNumber(res.lb) },
+      ]}
+      caption="Series b is series a with its time axis bent. Left: the cost of matching a_i with b_j (log scale, dark = cheap), the optimal warping path, and the Sakoe–Chiba window of half-width r that the path must stay within. Right, top: the matched points joined. Right, bottom: LB_Keogh wraps b in an envelope r steps wide and charges a only where it leaves the envelope, a cheap lower bound on the windowed DTW distance. A window of 0 forces the diagonal path, which is the Euclidean distance."
     >
       <div className="grid gap-4 md:grid-cols-2">
-        <Plot x={xAxis} y={yAxis} height={360}>
-          <Raster x={INDEX} y={INDEX} z={res.z} valueLabel={'−log₁₀ cost'} />
-          <Curve {...overlay[0]} live />
-          <Curve {...overlay[1]} live />
-          <Curve {...overlay[2]} live />
-        </Plot>
+        <ResponsiveChart className="min-w-0" aspect={1} build={buildCost} />
         <div className="min-w-0 space-y-3">
-          <Plot x={xAxis2} y={yAxis2} height={170} bare>
-            <Curve {...pairSeries[0]} />
-            <Curve {...pairSeries[1]} />
-            <Segments segments={alignment} />
-          </Plot>
-          <Plot x={xAxis3} y={yAxis3} height={170} bare>
-            <Curve {...envelope[0]} />
-            <Curve {...envelope[1]} />
-            <Curve {...envelope[2]} />
-          </Plot>
+          <ResponsiveChart aspect={350 / 170} build={buildPair} />
+          <ResponsiveChart aspect={350 / 170} build={buildEnvelope} />
         </div>
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

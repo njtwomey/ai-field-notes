@@ -5,24 +5,163 @@ summary: 'A reward specifies the task, and an agent optimises exactly what it sa
 tags: [reinforcement-learning, reward-learning, safety, worked-example]
 aliases: ['reward shaping', 'potential-based reward shaping', 'reward hacking', 'specification gaming', 'reward misspecification', 'sparse rewards']
 requires: [markov-decision-process, q-learning]
-related: [count-based-exploration-and-intrinsic-motivation, inverse-reinforcement-learning, reinforcement-learning-from-human-feedback]
-references: []
-status: stub
-updated: 2026-10-17
+partOf: [reinforcement-learning]
+related: [count-based-exploration-and-intrinsic-motivation, inverse-reinforcement-learning, reinforcement-learning-from-human-feedback, preference-based-reinforcement-learning, reward-models]
+references: [ng1999, wiewiora2003, amodei2016, clark2016, krakovna2020, skalse2022, pan2022, gao2023overoptimisation, hadfieldmenell2017, sutton2018]
+status: draft
+updated: 2026-12-05
 ---
 
+import { ShapingRace } from './ShapingRace'
+
 <Definition>
-To be written.
+**Reward design** is the choice of the reward function $r(s, a, s')$ that a reinforcement-learning agent maximises.
+**Reward shaping** adds a term $F(s, a, s')$ to a task's reward to make it easier to learn. Shaping is
+**potential-based** when $F(s, a, s') = \gamma\Phi(s') - \Phi(s)$ for some function $\Phi$ of the state and the discount
+$\gamma$; exactly these terms leave every optimal policy unchanged <Cite id="ng1999" />. **Reward hacking**, also called
+specification gaming, is high reward obtained by behaviour the designer did not intend <Cite id="amodei2016" />.
 </Definition>
 
 ## Intuition
 
+A <Gloss name="rl" /> agent receives one number per step and maximises the expected discounted sum of those numbers.
+Everything the designer wants must be in that number. The agent has no access to the intent behind it.
+
+Two problems follow. The first is sparsity. A reward that pays only on success, such as 1 for reaching a goal and 0
+otherwise, states the task exactly, but an agent exploring at random may take thousands of episodes to see a single
+non-zero reward. Designers add intermediate rewards, such as a bonus for moving towards the goal, to guide learning. The
+second problem is that intermediate rewards change the task. An agent that is paid for progress can learn to make
+progress without finishing. In an early example, a simulated bicycle rewarded for heading towards its goal learnt to
+ride in circles near the start, collecting the reward again on every loop <Cite id="ng1999" />. A boat-racing agent in
+the game CoastRunners learnt to circle in a lagoon hitting the same respawning targets, scoring more than any finishing
+run <Cite id="clark2016" />.
+
+Potential-based shaping solves the second problem for the first kind of fix. It adds guidance that cannot be farmed,
+because it cancels around every loop.
+
 ## Potential-based shaping
+
+Let $M$ be an <Gloss name="mdp" /> with reward $r$ and discount $\gamma \in [0, 1)$, and let $M'$ be the same MDP with
+reward $r + F$. Write $Q^*_M$ for the optimal action values of $M$. If $F(s, a, s') = \gamma\Phi(s') - \Phi(s)$ for a
+real function $\Phi$ of the state, then
+
+$$
+Q^*_{M'}(s, a) = Q^*_M(s, a) - \Phi(s).
+$$
+
+The shift $-\Phi(s)$ is the same for every action in state $s$, so the greedy action in every state, and with it every
+optimal policy, is the same in $M$ and $M'$. Conversely, Ng, Harada and Russell showed that if $F$ is not of this form,
+there exist transition and reward functions for which shaping with $F$ changes the optimal policy <Cite id="ng1999" />.
+
+The reason is a telescoping sum. Along any trajectory $s_0, s_1, \dots, s_T$, the discounted shaping terms add up to
+
+$$
+\sum_{t=0}^{T-1}\gamma^t\paren{\gamma\Phi(s_{t+1}) - \Phi(s_t)} = \gamma^T\Phi(s_T) - \Phi(s_0).
+$$
+
+The total depends only on the endpoints. In an episodic task with $\Phi = 0$ at terminal states, every episode from
+$s_0$ gets the same offset $-\Phi(s_0)$. A loop that returns to its starting state $s$ after $k$ steps collects
+$\gamma^k\Phi(s) - \Phi(s)$, which is at most 0 when $\Phi(s) \ge 0$. No policy gains from shaping by going around in
+circles.
+
+<Derivation title="The shaped optimal action values">
+$Q^*_{M'}$ is the unique fixed point of the <NoteLink to="bellman-equations">Bellman optimality equation</NoteLink> of
+$M'$,
+
+$$
+Q(s, a) = \expect_{s'}\LB r(s, a, s') + \gamma\Phi(s') - \Phi(s) + \gamma\max_{a'}Q(s', a') \RB.
+$$
+
+Substitute $Q(s, a) = Q^*_M(s, a) - \Phi(s)$ on the right. The maximum becomes $\max_{a'}Q^*_M(s', a') - \Phi(s')$, its
+$-\gamma\Phi(s')$ cancels the $+\gamma\Phi(s')$ of the shaping term, and what remains is
+
+$$
+\expect_{s'}\LB r(s, a, s') + \gamma\max_{a'}Q^*_M(s', a') \RB - \Phi(s) = Q^*_M(s, a) - \Phi(s),
+$$
+
+by the Bellman equation of $M$. The substitution is a fixed point, and fixed points are unique, so it equals $Q^*_{M'}$.
+</Derivation>
+
+A good potential is an estimate of the optimal value, $\Phi \approx V^*_M$. Then the shaped optimal values
+$Q^*_M - \Phi$ are close to zero, and a learner that starts from zero values starts almost at the answer. Wiewiora
+showed that a Q-learner with potential-based shaping behaves exactly like an unshaped Q-learner whose initial values are
+$\Phi(s)$ <Cite id="wiewiora2003" />. A potential is a value initialisation in disguise. A bad potential is a bad
+initialisation: it slows learning, but it cannot change what the agent converges to.
 
 ## Reward hacking
 
+Shaping is one source of misspecified rewards. The more common source is the task reward itself, written as a measurable
+proxy for what the designer wants. Optimising a proxy hard enough finds the places where the proxy and the intent
+disagree. Collected examples include a robot arm rewarded for raising the bottom face of a red block, which flipped the
+block over instead of stacking it, a simulated walker that exploited a physics bug to
+slide along the ground, and a grasping policy trained on human feedback that held its hand between the camera and the
+object so that it looked grasped <Cite id="krakovna2020" />.
+
+Three results make the problem precise. Skalse and colleagues define a proxy as unhackable with respect to the true
+reward if improving the proxy never decreases the true return; over the set of all stochastic policies, two rewards are
+unhackable only if one of them is constant <Cite id="skalse2022" />. Pan, Bhatia and Steinhardt found that more capable
+agents exploit misspecified rewards more, sometimes with a sharp transition at a capability threshold
+<Cite id="pan2022" />. Gao, Schulman and Hilton measured the same effect for learnt <NoteLink to="reward-models">reward
+models</NoteLink> in <Gloss name="language-model">language-model</Gloss> tuning: the true quality first rises and then
+falls as the policy is optimised further against the proxy <Cite id="gao2023overoptimisation" />.
+
+Mitigations treat the reward as uncertain. Inverse reward design reads a designed reward as evidence about the intended
+one in the training environments, and acts cautiously in new situations <Cite id="hadfieldmenell2017" />.
+<NoteLink to="reinforcement-learning-from-human-feedback">RLHF</NoteLink> keeps the policy close to a reference model
+with a <Gloss name="kl" /> penalty, which limits how far it can move into regions where the reward model is wrong.
+
 ## Worked example
+
+A grid of $7 \times 5$ cells has a wall with one gap at the top. The agent starts in the bottom-left corner and the goal
+is in the bottom-right corner, 14 moves away round the wall. Reaching the goal pays 1 and ends the episode; every other
+step pays 0; $\gamma = 0.95$. Let $d(s)$ be the number of moves from $s$ to the goal.
+
+**Step 1: a potential.** Take $\Phi(s) = w\,\gamma^{d(s) - 1}$ with weight $w \ge 0$, and $\Phi = 0$ at the goal. For
+$w = 1$ this is the optimal value $V^*(s)$, the discounted reward of the shortest route. At the start, with $w = 0.5$,
+$\Phi = 0.5 \times 0.95^{13} = 0.26$.
+
+**Step 2: the shaped return.** Every episode that ends at the goal gets the extra term $-\Phi(\text{start}) = -0.26$,
+whatever route it takes. Every route keeps its rank, so the shortest route stays optimal.
+
+**Step 3: a progress bonus.** Pay instead $w$ for every move that lowers $d$, and nothing for a move that raises it.
+This is not of the form $\gamma\Phi(s') - \Phi(s)$, because a loop out and back collects $w$ and pays nothing.
+
+**Step 4: when the loop wins.** In the cell next to the goal, entering the goal pays $1 + w$ (the goal and the bonus).
+Stepping away and back forever pays $w$ on every second step, worth
+$\gamma w + \gamma^3 w + \dots = \gamma w / (1 - \gamma^2) = 9.74\,w$. The loop is worth more when $9.74\,w > 1 + w$,
+that is $w > 0.114$.
+
+The figure trains <Gloss name="q-learning" /> on the three rewards, with step size 0.5 and $\varepsilon$-greedy
+exploration at $\varepsilon = 0.1$, averaged over 10 runs.
+
+<ShapingRace />
+
+Without shaping, the agent needs about 100 episodes before its episodes shorten, because it must stumble on the goal by
+chance: the mean episode length is 61 steps at episode 50 and 18 at episode 100. With potential-based shaping at
+$w = 0.5$, episodes are down to about 20 steps by the fifth episode. With the progress bonus at $w = 0.5$, the learnt
+greedy policy loops next to the goal in every run. When $d$ is the Manhattan distance instead, which ignores the wall,
+the potential pulls the agent into the dead end below the gap first. Learning is slower than with the true distance, but
+still faster than with no shaping, and the final policy still takes the shortest route.
 
 ## Assumptions
 
+- Policy invariance holds for the optimal policy of the shaped MDP. A learner that stops early, or a function
+  approximator that cannot represent $Q^*_M - \Phi$, can still end with a different policy.
+- The guarantee needs $\Phi$ to depend on the state only, or on state and action with the matching correction, and
+  $\Phi = 0$ at terminal states of an episodic task. A potential that is non-zero at the goal shifts the value of ending
+  the episode.
+- Reward-hacking results are about the gap between a proxy and an intended reward. The intended reward is rarely written
+  down, so the gap is found by testing, not by proof.
+
 ## Pitfalls
+
+- **Progress bonuses.** Rewarding a decrease in distance without charging the matching increase creates loops. Write
+  such a bonus as $\gamma\Phi(s') - \Phi(s)$.
+- **Negative potentials with zero-initialised values.** With $\Phi(s) = -w\,d(s)$, the shaped values start far below
+  their optimum, and staying in place pays $(1 - \gamma)w\,d(s) > 0$ per step. The optimum is unchanged, but a greedy
+  learner can sit still for a long time. Shift the potential, or initialise values optimistically.
+- **Shaping that encodes the solution.** A potential built from a planner's <Gloss name="value-function">value
+  function</Gloss> solves most of the task in advance. It speeds learning but hides whether the agent could learn the
+  task.
+- **Measuring the proxy.** A rising training reward does not show that the agent does what was intended. Watch the
+  behaviour and track an independent measure of the goal.

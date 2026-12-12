@@ -1,9 +1,22 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, float, formatNumber, Plot, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { Choice, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
 import { FILTERS, wavedec, waverec, type Family } from '../_shared/wavelets'
-import { normal, stream } from 'aifn-compute/foundation/random'
+import { Generator } from 'omai-engine/random'
+import { item } from 'omai-engine/tensor'
 
 type Rule = 'soft' | 'hard'
+
+const RULES: { value: Rule; label: string }[] = [
+  { value: 'soft', label: 'soft' },
+  { value: 'hard', label: 'hard' },
+]
+const FAMILIES: { value: Family; label: string }[] = [
+  { value: 'haar', label: 'Haar' },
+  { value: 'db4', label: 'db4' },
+]
 
 const N = 1024
 const LEVELS = 6
@@ -11,8 +24,8 @@ const T = Array.from({ length: N }, (_, n) => n / N)
 // Donoho and Johnstone's HeaviSine: a sinusoid with two jumps.
 const TRUTH = T.map((t) => 4 * Math.sin(4 * Math.PI * t) - Math.sign(t - 0.3) - Math.sign(0.72 - t))
 const NOISE = (() => {
-  const g = stream(11)
-  return Array.from({ length: N }, () => normal(g))
+  const g = new Generator(11)
+  return Array.from({ length: N }, () => item(g.normal([])))
 })()
 
 const median = (v: number[]) => {
@@ -25,77 +38,82 @@ const median = (v: number[]) => {
  * while a piecewise-smooth signal concentrates in a few large ones, so a threshold removes mostly noise.
  */
 export function DenoiseExplorer() {
-  const state = useFigureState({
-    sigma: float(0.5, { min: 0.1, max: 1.5, step: 0.05, label: 'noise σ' }),
-    multiplier: slider(0, 2, 1, { step: 0.05, label: 'threshold (× universal)' }),
-    rule: choice<Rule>(
-      [
-        { value: 'soft', label: 'soft' },
-        { value: 'hard', label: 'hard' },
-      ],
-      'soft',
-      { label: 'rule' },
-    ),
-    family: choice<Family>(
-      [
-        { value: 'haar', label: 'Haar' },
-        { value: 'db4', label: 'db4' },
-      ],
-      'db4',
-      { label: 'wavelet' },
-    ),
-  })
+  const tokens = useTokens()
+  const { values, set } = useParams({ sigma: 0.5, multiplier: 1, rule: 'soft' as Rule, family: 'db4' as Family })
 
   const r = useMemo(() => {
-    const y = TRUTH.map((v, n) => v + state.sigma * NOISE[n])
-    const h = FILTERS[state.family]
+    const y = TRUTH.map((v, n) => v + values.sigma * NOISE[n])
+    const h = FILTERS[values.family]
     const { approx, details } = wavedec(y, h, LEVELS)
     // Noise level from the finest details: median absolute deviation / 0.6745.
     const sigmaHat = median(Array.from(details[0], Math.abs)) / 0.6745
-    const lambda = state.multiplier * sigmaHat * Math.sqrt(2 * Math.log(N))
+    const lambda = values.multiplier * sigmaHat * Math.sqrt(2 * Math.log(N))
     let kept = 0
     const shrink = (d: Float64Array) =>
       d.map((v) => {
         const a = Math.abs(v)
         if (a <= lambda) return 0
         kept++
-        return state.rule === 'hard' ? v : Math.sign(v) * (a - lambda)
+        return values.rule === 'hard' ? v : Math.sign(v) * (a - lambda)
       })
     const cleaned = waverec(approx, details.map(shrink), h)
     const mse = (v: ArrayLike<number>) => TRUTH.reduce((s, t, n) => s + (v[n] - t) ** 2, 0) / N
     const total = details.reduce((s, d) => s + d.length, 0)
     return { y, cleaned: Array.from(cleaned), sigmaHat, lambda, mseNoisy: mse(y), mseClean: mse(cleaned), kept, total }
-  }, [state.sigma, state.multiplier, state.rule, state.family])
+  }, [values.sigma, values.multiplier, values.rule, values.family])
 
-  const series = [
-    { name: 'noisy', x: T, y: r.y, muted: true },
-    { name: 'denoised', x: T, y: r.cleaned, slot: 0 },
-    { name: 'true signal', x: T, y: TRUTH, slot: 1, dashed: true },
-  ] as const
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'noisy', x: T, y: r.y, colour: tokens.muted, width: 1, opacity: 0.7 },
+            { name: 'denoised', x: T, y: r.cleaned, colour: tokens.tab0 },
+            { name: 'true signal', x: T, y: TRUTH, colour: tokens.tab1, dash: 'dashed' },
+          ]),
+        ],
+        { figure: fig, x: { label: 't', limits: [0, 1] }, y: { label: 'value', limits: [-8, 6] } },
+      ),
+    [r, tokens],
+  )
 
-  const xAxis = useAxis({ label: 't', range: [0, 1] })
-  const yAxis = useAxis({ label: 'value', range: [-8, 6] })
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Thresholding wavelet coefficients"
-      state={state}
       caption="HeaviSine, a sinusoid with two jumps, plus white Gaussian noise; 1,024 samples and a 6-level orthogonal DWT. Detail coefficients smaller than the threshold λ are set to zero (hard) or shrunk toward zero by λ (soft); the approximation is kept. λ is a multiple of the universal threshold σ̂√(2 ln N), with σ̂ estimated from the finest details by the median absolute deviation. At multiplier 0 nothing is removed; at 1, soft thresholding gives a visibly smooth estimate that keeps the jumps sharp."
-
-      readouts={
+      controls={
         <>
-          <Readout label="σ̂ (MAD)" value={formatNumber(r.sigmaHat)} />
-          <Readout label="λ" value={formatNumber(r.lambda)} />
-          <Readout label="details kept" value={`${r.kept} of ${r.total}`} />
-          <Readout label="MSE noisy" value={formatNumber(r.mseNoisy)} />
-          <Readout label="MSE denoised" value={formatNumber(r.mseClean)} />
+          <NumberField
+            label="noise σ"
+            value={values.sigma}
+            onChange={(v) => set({ sigma: v })}
+            min={0.1}
+            max={1.5}
+            step={0.05}
+          />
+          <NumberField
+            label="threshold (× universal)"
+            value={values.multiplier}
+            onChange={(v) => set({ multiplier: v })}
+            min={0}
+            max={2}
+            step={0.05}
+          />
+          <Choice label="rule" value={values.rule} onChange={(v) => set({ rule: v })} options={RULES} />
+          <Choice label="wavelet" value={values.family} onChange={(v) => set({ family: v })} options={FAMILIES} />
         </>
       }
+      readouts={[
+        { label: 'σ̂ (MAD)', value: formatNumber(r.sigmaHat) },
+        { label: 'λ', value: formatNumber(r.lambda) },
+        { label: 'details kept', value: `${r.kept} of ${r.total}` },
+        { label: 'MSE noisy', value: formatNumber(r.mseNoisy) },
+        { label: 'MSE denoised', value: formatNumber(r.mseClean) },
+      ]}
     >
-      <Plot x={xAxis} y={yAxis} height={340}>
-        <Curve {...series[0]} />
-        <Curve {...series[1]} />
-        <Curve {...series[2]} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={720 / 340} narrowAspect={1.3} build={build} />
+    </FigureFrame>
   )
 }

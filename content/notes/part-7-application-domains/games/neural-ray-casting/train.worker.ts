@@ -5,9 +5,9 @@
  * view. Held-out errors cost about as much as fifteen training steps, so they are evaluated at most every 100 steps.
  */
 
-import { child, stream } from 'aifn-compute/foundation/random'
-import { ravel, type Params } from 'aifn-compute/foundation/pytree'
-import type { TrainingState } from 'aifn-compute/nn/training'
+import type { TrainState } from 'omai-engine/nn'
+import { ravel } from 'omai-engine/tensor'
+import { iterate } from 'omai-engine/trace'
 import { rayOffsets, worldById, type World } from '../_shared/world'
 import { buildModel, errors, type Model, type ModelOptions } from './neural'
 
@@ -30,12 +30,13 @@ export type FromWorker = {
 /** Milliseconds of training between looks at the message queue (pause, reset, a new setting). */
 const SLICE = 40
 const EVAL_MIN = 100
-const ROOT = stream('neural-ray-casting/run')
 
 let model: Model | null = null
 let world: World | null = null
 let options: ModelOptions | null = null
-let state: TrainingState<Params[]> | null = null
+/** The training run, stepped lazily (nothing is recorded), and its latest state. */
+let run: Generator<{ readonly state: TrainState }> | null = null
+let state: TrainState | null = null
 let generation = 0
 let running = false
 let every = 100
@@ -47,7 +48,7 @@ function post(evaluate: boolean) {
   if (!model || !state || !world || !options) return
   const checkpoint = evaluate
     ? {
-        t: state.t,
+        t: state.step,
         train: errors(model.net, world, state.params, model.trainCheck, options).rmse,
         ...(({ rmse, relative, within10 }) => ({ test: rmse, relative, within10 }))(
           errors(model.net, world, state.params, model.test, options),
@@ -55,22 +56,24 @@ function post(evaluate: boolean) {
       }
     : null
   const now = performance.now()
-  const stepsPerSecond = now > rateFrom.time ? ((state.t - rateFrom.t) * 1000) / (now - rateFrom.time) : 0
-  rateFrom = { t: state.t, time: now }
-  const { vector } = ravel(state.params)
-  const message: FromWorker = { type: 'sync', generation, t: state.t, params: vector, checkpoint, stepsPerSecond }
-  postMessage(message, { transfer: [vector.buffer] })
+  const stepsPerSecond = now > rateFrom.time ? ((state.step - rateFrom.t) * 1000) / (now - rateFrom.time) : 0
+  rateFrom = { t: state.step, time: now }
+  const { flat } = ravel(state.params)
+  const message: FromWorker = { type: 'sync', generation, t: state.step, params: flat, checkpoint, stepsPerSecond }
+  postMessage(message, { transfer: [flat.buffer] })
 }
 
 function loop() {
   timer = undefined
-  if (!running || !model || !state) return
+  if (!running || !model || !run) return
   const start = performance.now()
   while (performance.now() - start < SLICE) {
-    state = model.alg.step(state, { t: state.t, stream: child(ROOT, 'step', state.t) })
-    if (state.t % every === 0) {
-      const evaluate = state.t - lastEval >= Math.max(every, EVAL_MIN)
-      if (evaluate) lastEval = state.t
+    const next = run.next()
+    if (next.done) break
+    state = next.value.state
+    if (state.step % every === 0) {
+      const evaluate = state.step - lastEval >= Math.max(every, EVAL_MIN)
+      if (evaluate) lastEval = state.step
       post(evaluate)
     }
   }
@@ -84,7 +87,8 @@ onmessage = (e: MessageEvent<ToWorker>) => {
     world = worldById(m.world)
     options = m.options
     model = buildModel(world, rayOffsets(options.rays, options.fov), options)
-    state = model.alg.init(model.start, child(ROOT, 'init'))
+    run = iterate(model.alg, { maxSteps: Infinity })
+    state = run.next().value?.state ?? null
     lastEval = 0
     rateFrom = { t: 0, time: performance.now() }
     post(true)
@@ -92,7 +96,7 @@ onmessage = (e: MessageEvent<ToWorker>) => {
     every = Math.max(1, Math.round(m.steps))
   } else {
     running = m.on
-    rateFrom = { t: state?.t ?? 0, time: performance.now() }
+    rateFrom = { t: state?.step ?? 0, time: performance.now() }
   }
   if (running && timer === undefined) timer = setTimeout(loop, 0)
 }

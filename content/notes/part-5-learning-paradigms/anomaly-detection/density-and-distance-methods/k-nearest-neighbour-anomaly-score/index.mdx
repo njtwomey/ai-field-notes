@@ -6,10 +6,10 @@ tags: [anomaly-detection, nearest-neighbours, nonparametric, worked-example]
 aliases: [kNN anomaly score, k-NN outlier score, distance-based outliers, k-distance outlier, kNN distance outlier detection, DB outliers]
 requires: [k-nearest-neighbours]
 partOf: [anomaly-detection]
-related: [local-outlier-factor, nearest-neighbour-search, curse-of-dimensionality-for-neighbours, kernel-density-estimation]
-references: [knorr1998, ramaswamy2000, angiulli2002, bay2003]
+related: [local-outlier-factor, k-nearest-neighbour-density-estimation, density-model-anomaly-detection, nearest-neighbour-search, curse-of-dimensionality-for-neighbours, kernel-density-estimation]
+references: [knorr1998, ramaswamy2000, angiulli2002, bay2003, han2022adbench]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-11
 ---
 
 import { LocalDensityFigure } from '../_shared/LocalDensityFigure'
@@ -18,8 +18,8 @@ import { LocalDensityFigure } from '../_shared/LocalDensityFigure'
 For a data set $\Dcal = \set{\xvec_1, \dots, \xvec_n}$ in $\reals^p$ and a distance $\delta$, let $r_k(\xvec)$ be the
 distance from $\xvec$ to its $k$-th nearest neighbour in $\Dcal$, not counting $\xvec$ itself. The <Gloss name="knn" />
 <NoteLink to="anomaly-detection">anomaly score</NoteLink> is $s(\xvec) = r_k(\xvec)$ <Cite id="ramaswamy2000" />. A
-common variant averages the distances to all $k$ nearest neighbours <Cite id="angiulli2002" />. Points with the largest
-scores are reported as anomalies.
+common variant averages the distances to all $k$ <NoteLink to="nearest-neighbours">nearest neighbours</NoteLink>
+<Cite id="angiulli2002" />. Points with the largest scores are reported as anomalies.
 </Definition>
 
 ## Intuition
@@ -39,7 +39,8 @@ The k-NN distance ranks points by an estimate of the data density. Let the data 
 around $\xvec$ has volume $V_p r^p$, where $V_p$ is the volume of the <NoteLink to="vector-norms">unit ball</NoteLink>
 in $\reals^p$. For a small ball the probability mass inside it is about $f(\xvec) V_p r^p$, so among $n$ points about
 $n f(\xvec) V_p r^p$ fall inside. The ball of radius $r_k(\xvec)$ contains $k$ points by construction. Setting the two
-equal and solving for $f$ gives the k-NN density estimate
+equal and solving for $f$ gives the
+<NoteLink to="k-nearest-neighbour-density-estimation">k-NN density estimate</NoteLink>
 
 $$
 \hat{f}(\xvec) = \frac{k}{n\,V_p\,r_k(\xvec)^p}.
@@ -47,7 +48,12 @@ $$
 
 For fixed $k$, $n$ and $p$, $\hat{f}$ is a decreasing function of $r_k$. Ranking points by decreasing $r_k$ is the same
 as ranking them by increasing estimated density. A <NoteLink to="kernel-density-estimation">kernel density
-estimate</NoteLink> gives a similar ranking with a fixed bandwidth in place of an adaptive radius.
+estimate</NoteLink> gives a similar ranking with a fixed bandwidth in place of an adaptive radius. Scoring by the
+negative log of a fitted density, as in <NoteLink to="density-model-anomaly-detection" />, makes the density explicit.
+
+The mean of the $k$ distances also tracks the density. It averages the radii of the balls holding $1, 2, \dots, k$
+points, so one unusually close or far neighbour moves it less than it moves $r_k$. Both scores order the points of a
+smooth density in the same way for large $n$; they differ at cluster edges and for small groups of points.
 
 ## Worked example
 
@@ -76,17 +82,36 @@ score then ranks the sparse cluster's fringe above the anomaly.
 
 <LocalDensityFigure initialScore="knn" />
 
-With the k-NN distance, the figure's default, only the far anomaly reaches the top three for any $k$; the two anomalies
-beside the tight cluster are outranked by the fringe of the diffuse cluster. Switching to the local outlier factor
-(LOF), which divides each point's density by its neighbours' density, ranks all three first (see
-<NoteLink to="local-outlier-factor" />).
+With the $k$-th neighbour distance, the figure's default, only the far anomaly reaches the top three for any $k$ from
+2 to 40; the two anomalies beside the tight cluster are outranked by the fringe of the diffuse cluster. The mean
+distance behaves the same way. Switching to the local outlier factor (LOF), which divides each point's density by its
+neighbours' density, ranks all three first (see <NoteLink to="local-outlier-factor" />).
+
+## Training points and new points
+
+The score is used in two settings. In outlier detection, the points to score are the training points themselves. Each
+point is left out of its own neighbour list, so $r_k(\xvec_i)$ is the distance to the $k$-th nearest other point; with
+the point included, $r_1$ would always be $0$. In novelty detection, a model of normal data is stored and each new point
+$\xvec$ is scored by its distance to the $k$-th nearest stored point. The two scores live on the same scale, so a
+threshold set as a quantile of the training scores applies to new points. The heat map in the figure is the novelty
+score of a new point placed at each position.
 
 ## Cost
 
-Computing $r_k$ for all $n$ points by brute force costs $O(n^2 p)$. Spatial indices such as k-d trees reduce this in low
-dimension (see <NoteLink to="nearest-neighbour-search" />). When only the top $m$ outliers are needed, a point can be
-discarded as soon as $k$ neighbours closer than the current $m$-th largest score are found. With the data in random
-order this pruning makes the search close to linear in $n$ in practice <Cite id="bay2003" />.
+Computing $r_k$ for all $n$ points by brute force costs $O(n^2 p)$. Spatial indices such as <NoteLink to="k-d-tree">k-d
+trees</NoteLink> reduce this in low dimension (see <NoteLink to="nearest-neighbour-search" />). When only the top $m$
+outliers are needed, a point can be discarded as soon as $k$ neighbours closer than the current $m$-th largest score are
+found. With the data in random order this pruning makes the search close to linear in $n$ in practice
+<Cite id="bay2003" />.
+
+## In practice
+
+The k-NN distance is a standard baseline for tabular anomaly detection. Features are standardised first, $k$ is set
+between about 5 and 20, and the threshold is a quantile of the training scores for an assumed contamination. The score
+competes with more elaborate detectors: ADBench, which compares 30 detectors on 57 data sets, finds that none of the
+unsupervised detectors is statistically better than the others <Cite id="han2022adbench" />. For images, text and other
+high-dimensional inputs, the same score is computed on features from a pretrained network, where Euclidean distance is
+meaningful (<NoteLink to="pretrained-features-for-anomaly-detection" />).
 
 ## Assumptions
 

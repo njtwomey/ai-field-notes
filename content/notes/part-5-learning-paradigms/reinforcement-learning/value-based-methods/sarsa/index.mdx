@@ -3,13 +3,13 @@ title: SARSA
 kind: concept
 summary: 'SARSA is on-policy TD control. After each step it updates $Q(S,A)$ towards $R + \gamma Q(S'', A'')$, where $A''$ is the action the agent will actually take next, and acts $\varepsilon$-greedily with respect to $Q$. It learns the value of the exploring policy it follows.'
 tags: [reinforcement-learning, value-based-methods, on-policy, temporal-difference, worked-example]
-aliases: [Sarsa, state-action-reward-state-action, on-policy TD control, expected SARSA, modified connectionist Q-learning, GLIE]
+aliases: [Sarsa, state-action-reward-state-action, on-policy TD control, modified connectionist Q-learning, GLIE]
 requires: [temporal-difference-learning, epsilon-greedy]
 partOf: [reinforcement-learning]
-related: [q-learning, policy-iteration]
+related: [q-learning, expected-sarsa-and-double-q-learning, policy-iteration, n-step-bootstrapping]
 references: [rummery1994, sutton2018, singh2000]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-05
 ---
 
 import { CliffWalking } from '../_shared/CliffWalking'
@@ -79,8 +79,10 @@ $A' = \text{right}$. With $\alpha = 0.5$ and $\gamma = 1$:
 - **SARSA** uses the action it will take: target $-1 + (-5) = -6$, and
   $Q(S, A) \leftarrow -3 + 0.5\,(-6 - (-3)) = -4.5$.
 - **Q-learning** would use the best action: target $-1 + (-2) = -3$, and $Q(S, A)$ stays at $-3$.
-- **Expected SARSA** (below) with $\varepsilon = 0.1$ over two actions weights left by $0.95$ and right by $0.05$:
-  target $-1 + (0.95 \cdot (-2) + 0.05 \cdot (-5)) = -3.15$, and $Q(S, A) \leftarrow -3.075$.
+- **Expected SARSA** with $\varepsilon = 0.1$ over two actions weights left by $0.95$ and right by $0.05$:
+  target $-1 + (0.95 \cdot (-2) + 0.05 \cdot (-5)) = -3.15$, and $Q(S, A) \leftarrow -3.075$. This is the average of
+  SARSA's two possible updates, taken without sampling; see
+  <NoteLink to="expected-sarsa-and-double-q-learning">expected SARSA</NoteLink>.
 
 SARSA's single sample punishes $(S, A)$ for an exploratory choice made afterwards. Averaged over many visits, that
 punishment is the true cost of exploring from $S'$.
@@ -91,11 +93,12 @@ SARSA learns the long detour and Q-learning the short bridge between traps.
 ## Variants
 
 - **Expected SARSA.** Replace $Q(S_{t+1}, A_{t+1})$ by its <NoteLink to="expectation">expectation</NoteLink> under the
-  policy, $\sum_{a'}\pi(a' \mid S_{t+1})\,Q(S_{t+1}, a')$. This removes the variance due to sampling $A_{t+1}$ at the
-  cost of a sum over actions. With a greedy target policy it is Q-learning <Cite id="sutton2018" />.
-- **$n$-step SARSA and SARSA($\lambda$).** Use $n$-step returns or eligibility traces over state-action pairs, as in
-  <NoteLink to="temporal-difference-learning">TD($\lambda$)</NoteLink>. Traces speed up credit assignment when rewards
-  are sparse.
+  policy, $\sum_{a'}\pi(a' \mid S_{t+1})\,Q(S_{t+1}, a')$. The expected update is unchanged and the variance of
+  sampling $A_{t+1}$ disappears, so larger step sizes work. With a greedy target policy it is Q-learning
+  <Cite id="sutton2018" />. <NoteLink to="expected-sarsa-and-double-q-learning" /> treats it in full.
+- **$n$-step SARSA and SARSA($\lambda$).** Use <NoteLink to="n-step-bootstrapping">$n$-step returns</NoteLink> or
+  eligibility traces over state-action pairs, as in <NoteLink to="eligibility-traces">TD($\lambda$)</NoteLink>. Traces
+  speed up credit assignment when rewards are sparse.
 - **Function approximation.** Semi-gradient SARSA with linear features is more stable than off-policy Q-learning with
   the same features, because it learns on-policy.
 
@@ -104,3 +107,12 @@ SARSA learns the long detour and Q-learning the short bridge between traps.
 - **Freezing $\varepsilon$ and reading the greedy policy.** With constant exploration, $Q$ estimates the exploring
   policy's values. The greedy policy read off it is safe but can be longer than optimal, as the cliff figure shows.
 - **Step size too large with stochastic rewards.** A large $\alpha$ lets single unlucky samples dominate $Q$.
+
+## In practice
+
+Tabular SARSA suits small problems and teaching. Its on-policy idea survives in two places. The critic of an
+<NoteLink to="actor-critic">actor-critic</NoteLink> method evaluates the policy that generates its data, as SARSA does,
+and semi-gradient SARSA with tile-coded features was the standard linear control method before deep networks
+<Cite id="sutton2018" />. When the cost of exploring matters, as for a robot that learns on hardware, learning the
+values of the exploring policy steers the learned policy away from states where an exploratory action is expensive,
+which is the behaviour the cliff-walking figure shows.

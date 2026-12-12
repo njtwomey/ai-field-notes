@@ -1,25 +1,27 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+
+type ModelScale = '7b' | '70b'
+
+const MODEL_SCALE_OPTIONS: { value: ModelScale; label: string }[] = [
+  { value: '70b', label: '70B Parameter Model (High memorization capacity)' },
+  { value: '7b', label: '7B Parameter Model (Moderate memorization capacity)' },
+]
+
+type DedupState = 'raw' | 'deduplicated'
+
+const DEDUP_STATE_OPTIONS: { value: DedupState; label: string }[] = [
+  { value: 'raw', label: 'Raw Web Crawl (Unfiltered duplicates C in [1, 50])' },
+  { value: 'deduplicated', label: 'Deduplicated Corpus (Near-dedup caps C = 1: Lee 2022)' },
+]
 
 export function TrainingDataExtractionVisualizer() {
-  const state = useFigureState({
-    modelScale: choice<'7b' | '70b'>(
-      [
-        { value: '70b', label: '70B Parameter Model (High memorization capacity)' },
-        { value: '7b', label: '7B Parameter Model (Moderate memorization capacity)' },
-      ],
-      '70b',
-      { label: 'model capacity' },
-    ),
-    dedupState: choice<'raw' | 'deduplicated'>(
-      [
-        { value: 'raw', label: 'Raw Web Crawl (Unfiltered duplicates C in [1, 50])' },
-        { value: 'deduplicated', label: 'Deduplicated Corpus (Near-dedup caps C = 1: Lee 2022)' },
-      ],
-      'raw',
-      { label: 'corpus preprocessing' },
-    ),
-    duplicationCount: slider(1, 40, 10, { step: 1, label: 'raw sequence duplicate count C' }),
+  const { values, set } = useParams({
+    modelScale: '70b' as ModelScale,
+    dedupState: 'raw' as DedupState,
+    duplicationCount: 10,
   })
 
   const results = useMemo(() => {
@@ -38,8 +40,8 @@ export function TrainingDataExtractionVisualizer() {
     }
 
     // Evaluated at user slider
-    const effectiveC = state.dedupState === 'deduplicated' ? 1 : state.duplicationCount
-    const is70b = state.modelScale === '70b'
+    const effectiveC = values.dedupState === 'deduplicated' ? 1 : values.duplicationCount
+    const is70b = values.modelScale === '70b'
 
     const currentProb = is70b
       ? Math.min(100, 100 * (1 - Math.exp(-0.045 * effectiveC ** 1.35)))
@@ -59,53 +61,85 @@ export function TrainingDataExtractionVisualizer() {
       currentProb,
       riskLevel,
     }
-  }, [state.modelScale, state.dedupState, state.duplicationCount])
+  }, [values.modelScale, values.dedupState, values.duplicationCount])
 
-  const axisX = useAxis({
-    label: 'sequence occurrence frequency in training corpus C (duplicates)',
-    range: [1, 40],
-  })
-  const axisY = useAxis({
-    label: 'verbatim training data extraction probability (%)',
-    range: [0, 105],
-  })
+  const t = useTokens()
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name: 'verbatim extraction probability curve P(extract | C)',
+              x: results.cGrid,
+              y: results.activeGrid,
+              colour: t.tab0,
+              width: 2.5,
+            },
+          ]),
+          points([
+            {
+              name: 'current sequence operating point',
+              x: [results.effectiveC],
+              y: [results.currentProb],
+              colour: t.tab1,
+              size: 6,
+            },
+          ]),
+        ],
+        {
+          figure: fig,
+          title: 'Extraction probability as a function of training duplication count',
+          x: { label: 'sequence occurrence frequency in training corpus C (duplicates)', limits: [1, 40] },
+          y: { label: 'verbatim training data extraction probability (%)', limits: [0, 105] },
+        },
+      ),
+    [results, t],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Training-data extraction: duplicate amplification and super-linear memorization"
-      state={state}
-      hoverReadout={false}
       caption="Evaluating training data extraction risk in large language models. The probability of extracting a verbatim training sequence scales super-linearly with its duplication count C in the pretraining corpus. Larger models (70B) memorize duplicated sequences at significantly lower thresholds. Applying MinHash deduplication caps sequence multiplicity to C=1, suppressing extraction risk by over 80%."
-      readouts={
+      controls={
         <>
-          <Readout label="effective duplicate count" value={`${results.effectiveC} copies in corpus`} />
-          <Readout label="verbatim extraction probability" value={`${results.currentProb.toFixed(1)}%`} />
-          <Readout label="privacy risk classification" value={results.riskLevel} />
-          <Readout
-            label="deduplication benefit"
-            value={
-              state.dedupState === 'deduplicated' ? 'Protected by Deduplication (C=1)' : 'Unmitigated Duplication Risk'
-            }
+          <Select
+            label="model capacity"
+            value={values.modelScale}
+            options={MODEL_SCALE_OPTIONS}
+            onChange={(v) => set({ modelScale: v })}
+          />
+          <Select
+            label="corpus preprocessing"
+            value={values.dedupState}
+            options={DEDUP_STATE_OPTIONS}
+            onChange={(v) => set({ dedupState: v })}
+          />
+          <NumberField
+            label="raw sequence duplicate count C"
+            value={values.duplicationCount}
+            onChange={(v) => set({ duplicationCount: v })}
+            min={1}
+            max={40}
+            step={1}
+            integer
           />
         </>
       }
+      readouts={[
+        { label: 'effective duplicate count', value: `${results.effectiveC} copies in corpus` },
+        { label: 'verbatim extraction probability', value: `${results.currentProb.toFixed(1)}%` },
+        { label: 'privacy risk classification', value: results.riskLevel },
+        {
+          label: 'deduplication benefit',
+          value:
+            values.dedupState === 'deduplicated' ? 'Protected by Deduplication (C=1)' : 'Unmitigated Duplication Risk',
+        },
+      ]}
     >
-      <Plot x={axisX} y={axisY} title="Extraction probability as a function of training duplication count">
-        <Curve
-          name="verbatim extraction probability curve P(extract | C)"
-          x={results.cGrid}
-          y={results.activeGrid}
-          slot={0}
-          width={2.5}
-        />
-        <Points
-          name="current sequence operating point"
-          x={[results.effectiveC]}
-          y={[results.currentProb]}
-          slot={1}
-          size={6}
-        />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

@@ -1,28 +1,25 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+
+type VisualizerMode = 'preemphasis_tilt' | 'loudness_normalisation' | 'vad_tradeoff'
+
+const VISUALIZER_MODE_OPTIONS: { value: VisualizerMode; label: string }[] = [
+  { value: 'preemphasis_tilt', label: 'Pre-Emphasis Filter: High-Frequency Formant Boost (Rabiner 2007)' },
+  { value: 'loudness_normalisation', label: 'Loudness Normalisation: Peak vs Gated Perceptual LUFS' },
+  { value: 'vad_tradeoff', label: 'Voice Activity Detection: Energy Threshold vs Speech Clipping Rate' },
+]
 
 export function AudioPreprocessingVisualizer() {
-  const state = useFigureState({
-    visualizerMode: choice<'preemphasis_tilt' | 'loudness_normalisation' | 'vad_tradeoff'>(
-      [
-        { value: 'preemphasis_tilt', label: 'Pre-Emphasis Filter: High-Frequency Formant Boost (Rabiner 2007)' },
-        { value: 'loudness_normalisation', label: 'Loudness Normalisation: Peak vs Gated Perceptual LUFS' },
-        { value: 'vad_tradeoff', label: 'Voice Activity Detection: Energy Threshold vs Speech Clipping Rate' },
-      ],
-      'preemphasis_tilt',
-      { label: 'preprocessing transformation' },
-    ),
-    filterAlpha: slider(0.85, 0.99, 0.97, {
-      step: 0.02,
-      label: 'pre-emphasis coefficient alpha',
-    }),
-    energyThresholdDb: slider(-50, -15, -30, {
-      step: 5,
-      label: 'VAD energy threshold (dBFS)',
-    }),
+  const tokens = useTokens()
+  const { values, set } = useParams({
+    visualizerMode: 'preemphasis_tilt' as VisualizerMode,
+    filterAlpha: 0.97,
+    energyThresholdDb: -30,
   })
 
-  const { visualizerMode, filterAlpha, energyThresholdDb } = state
+  const { visualizerMode, filterAlpha, energyThresholdDb } = values
 
   const results = useMemo(() => {
     if (visualizerMode === 'preemphasis_tilt') {
@@ -114,71 +111,123 @@ export function AudioPreprocessingVisualizer() {
     }
   }, [visualizerMode, filterAlpha, energyThresholdDb])
 
-  const axisX = useAxis({
-    label: results.axisXLabel,
-    range: results.xRange,
-  })
-
-  const axisY = useAxis({
-    label: results.axisYLabel,
-    range: results.yRange,
-  })
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name:
+                visualizerMode === 'preemphasis_tilt'
+                  ? 'Glottal Acoustic Roll-off (-6 dB / octave)'
+                  : visualizerMode === 'loudness_normalisation'
+                    ? 'Integrated LUFS Reference (-23 LUFS)'
+                    : 'Background Noise Pass-Through Rate (%)',
+              x: results.x,
+              y: results.baseline,
+              colour: tokens.tab2,
+              width: 1.8,
+              dash: 'dashed',
+            },
+            {
+              name:
+                visualizerMode === 'preemphasis_tilt'
+                  ? 'Pre-Emphasis Filter Boost (dB)'
+                  : visualizerMode === 'loudness_normalisation'
+                    ? 'Peak Normalized Inconsistent Level'
+                    : 'Speech Clipping / Dropped Consonants Rate (%)',
+              x: results.x,
+              y: results.y,
+              colour: tokens.tab0,
+              width: 2.5,
+            },
+          ]),
+          points([{ name: 'Operating Parameters', x: results.x, y: results.y, colour: tokens.tab0, size: 7 }]),
+        ],
+        {
+          figure: fig,
+          title: 'Audio Preprocessing Profile',
+          x: {
+            label: results.axisXLabel,
+            limits: results.xRange,
+          },
+          y: {
+            label: results.axisYLabel,
+            limits: results.yRange,
+          },
+        },
+      ),
+    [results, visualizerMode, tokens],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Audio Preprocessing: Pre-Emphasis Tilting, Loudness Normalization, and VAD Cutoffs"
-      state={state}
-      hoverReadout={false}
       caption="Essential audio pipeline transforms: Compensating for natural glottal roll-off via pre-emphasis, the failure of peak normalization vs gated LUFS, and the speech clipping vs noise trade-off in VAD."
-      readouts={
+      controls={
         <>
-          <Readout label="Pipeline Parameter" value={results.stat1} />
-          <Readout label="Acoustic Impact" value={results.stat2} />
-          <Readout
-            label={
-              visualizerMode === 'preemphasis_tilt'
+          <Select
+            label="preprocessing transformation"
+            value={values.visualizerMode}
+            onChange={(v) => set({ visualizerMode: v })}
+            options={VISUALIZER_MODE_OPTIONS}
+          />
+          <NumberField
+            label="pre-emphasis coefficient alpha"
+            value={values.filterAlpha}
+            onChange={(v) => set({ filterAlpha: v })}
+            min={0.85}
+            max={0.99}
+            step={0.02}
+          />
+          <NumberField
+            label="VAD energy threshold (dBFS)"
+            value={values.energyThresholdDb}
+            onChange={(v) => set({ energyThresholdDb: v })}
+            min={-50}
+            max={-15}
+            step={5}
+          />
+        </>
+      }
+      readouts={[
+        { label: 'Pipeline Parameter', value: results.stat1 },
+        { label: 'Acoustic Impact', value: results.stat2 },
+        {
+          label: (
+            <>
+              <span
+                aria-hidden
+                className="mr-1.5 inline-block size-2 rounded-full"
+                style={{ background: visualizerMode === 'preemphasis_tilt' ? tokens.tab0 : tokens.tab3 }}
+              />
+              {visualizerMode === 'preemphasis_tilt'
                 ? 'Spectrum Balance'
                 : visualizerMode === 'loudness_normalisation'
                   ? 'Consistency'
-                  : 'Noise Leak'
-            }
-            value={results.stat3}
-            color={visualizerMode === 'preemphasis_tilt' ? 'var(--blue-600)' : 'var(--amber-600)'}
-          />
-          <Readout label="DSP Recommendation" value={results.warning} color="var(--red-600)" />
-        </>
-      }
+                  : 'Noise Leak'}
+            </>
+          ),
+          value: results.stat3,
+        },
+        {
+          label: (
+            <>
+              <span
+                aria-hidden
+                className="mr-1.5 inline-block size-2 rounded-full"
+                style={{ background: tokens.tab7 }}
+              />
+              {'DSP Recommendation'}
+            </>
+          ),
+          value: results.warning,
+        },
+      ]}
     >
-      <Plot x={axisX} y={axisY} title="Audio Preprocessing Profile">
-        <Curve
-          name={
-            visualizerMode === 'preemphasis_tilt'
-              ? 'Glottal Acoustic Roll-off (-6 dB / octave)'
-              : visualizerMode === 'loudness_normalisation'
-                ? 'Integrated LUFS Reference (-23 LUFS)'
-                : 'Background Noise Pass-Through Rate (%)'
-          }
-          x={results.x}
-          y={results.baseline}
-          slot={2}
-          dashed
-          width={1.8}
-        />
-        <Curve
-          name={
-            visualizerMode === 'preemphasis_tilt'
-              ? 'Pre-Emphasis Filter Boost (dB)'
-              : visualizerMode === 'loudness_normalisation'
-                ? 'Peak Normalized Inconsistent Level'
-                : 'Speech Clipping / Dropped Consonants Rate (%)'
-          }
-          x={results.x}
-          y={results.y}
-          slot={0}
-          width={2.5}
-        />
-        <Points name="Operating Parameters" x={results.x} y={results.y} slot={0} size={7} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

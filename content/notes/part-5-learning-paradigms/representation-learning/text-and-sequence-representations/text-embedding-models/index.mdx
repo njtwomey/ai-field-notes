@@ -2,25 +2,188 @@
 title: 'Text embedding models'
 kind: concept
 summary: 'A text embedding model maps a query or passage to one vector for retrieval, clustering and classification. Dual encoders, including adapted decoder language models, are trained contrastively on text pairs with in-batch and hard negatives and task instructions; MTEB compares them.'
-tags: [representation-learning, embeddings, nlp, retrieval]
+tags: [representation-learning, embeddings, nlp, retrieval, worked-example]
 aliases: ['embedding model', 'dense text embeddings', 'E5', 'BGE', 'MTEB', 'instruction-tuned embeddings']
 requires: [contrastive-learning, sentence-embeddings]
-related: [retrieval-augmented-generation, contrastive-losses-for-retrieval, evaluating-retrieval-systems, matryoshka-and-compressed-embeddings]
-references: []
-status: stub
-updated: 2026-10-17
+related:
+  [
+    retrieval-augmented-generation,
+    contrastive-losses-for-retrieval,
+    evaluating-retrieval-systems,
+    matryoshka-and-compressed-embeddings,
+    approximate-nearest-neighbour-search,
+    contextual-word-embeddings,
+  ]
+references:
+  [
+    karpukhin2020,
+    xiong2021ance,
+    wang2022e5,
+    su2023instructor,
+    xiao2024cpack,
+    wang2024e5mistral,
+    behnamghader2024,
+    lee2025nvembed,
+    zhang2025qwen3,
+    thakur2021,
+    muennighoff2023,
+    enevoldsen2025,
+    cormack2009,
+  ]
+status: draft
+updated: 2026-12-05
 ---
 
+import { DenseVersusLexical } from './DenseVersusLexical'
+
 <Definition>
-To be written.
+A text embedding model is an encoder $f$ that maps any text, from a short query to a long passage, to one vector
+$f(x) \in \reals^d$ such that the cosine similarity of two vectors measures how well the texts match. It is trained
+contrastively on pairs of related texts, and one model serves retrieval, clustering, classification and semantic
+similarity.
 </Definition>
 
 ## Intuition
 
+A search engine that only matches words misses a passage that answers the question in other words. A query "how do I
+stop my laptop overheating" shares no content word with a passage about "reducing CPU temperature in
+notebooks". An embedding model learns from millions of matched pairs that these phrasings name the same thing, and
+places both texts near each other in $\reals^d$.
+
+Each text is embedded once, on its own. A corpus of passages is embedded ahead of time and stored in an
+<NoteLink to="approximate-nearest-neighbour-search">approximate nearest-neighbour index</NoteLink>. At query time the
+model embeds only the query, and the index returns the passages with the highest cosine similarity. The same vectors
+also feed clustering, classification by a linear model, duplicate detection and the retrieval step of
+<NoteLink to="retrieval-augmented-generation">retrieval-augmented generation</NoteLink>.
+
 ## Details
+
+### Architecture and loss
+
+An embedding model is a bi-encoder: one transformer reads each text, and pooling turns its token vectors into one
+vector. <NoteLink to="sentence-embeddings">Sentence embeddings</NoteLink> covers the bi-encoder, pooling, and why it
+replaces a cross-encoder for search. Training uses the InfoNCE loss of
+<NoteLink to="contrastive-learning">contrastive learning</NoteLink>. For a query $q$ with relevant passage $p^+$ and
+negative passages $p_1, \dots, p_M$,
+
+$$
+\Lcal(q) = -\log \frac{\exp\paren{s(q, p^+) / \tau}}{\exp\paren{s(q, p^+) / \tau} + \sum_{j=1}^{M} \exp\paren{s(q, p_j) / \tau}},
+$$
+
+where $s(q, p)$ is the cosine similarity of $f(q)$ and $f(p)$ and $\tau > 0$ is the temperature. The negatives are the
+passages of the other pairs in the batch, often with hard negatives added: passages that look relevant but are not.
+Dense passage retrieval mined them with <Gloss name="bm25" /> <Cite id="karpukhin2020" />. ANCE mined them with the
+model being trained, from a nearest-neighbour index refreshed during training, so they stay hard as the model improves
+<Cite id="xiong2021ance" />.
+
+### Training in stages
+
+E5 trains in two stages <Cite id="wang2022e5" />. The first stage is weakly supervised contrastive pre-training on text
+pairs harvested from the web: title and body, question and answer, post and comment. E5 filtered 1.3 billion such pairs
+to 270 million. A model trained on all the noisy pairs ranked each pair's passage against a million random passages, and
+a pair was kept only if its own passage came in the top 2. A shared encoder reads both sides, with the prefixes "query:
+" and "passage: " to mark which side is which. The temperature was 0.01. E5 was the first model to beat BM25 on the BEIR
+zero-shot retrieval benchmark without labelled data <Cite id="wang2022e5" />. The second stage fine-tunes on labelled
+pairs with mined hard negatives. BGE released its training data, a Chinese benchmark and models in several sizes for
+Chinese and English <Cite id="xiao2024cpack" />.
+
+Instructions generalise the prefixes. INSTRUCTOR embeds each text together with a sentence that describes the task and
+domain, of the form "Represent the (domain) (text type) for (task)". One model trained on instructions for 330 tasks
+reached the state of the art on 70 evaluation tasks, 66 of them unseen in training <Cite id="su2023instructor" />.
+
+### Decoder language models as encoders
+
+Since 2024 many of the models at the top of the <Gloss name="mteb" /> leaderboard start from
+<NoteLink to="autoregressive-transformer-language-model">decoder-only language models</NoteLink>
+<Cite id="lee2025nvembed" />. A decoder's attention is causal, so the vector at the last token is the only one that has
+seen the whole text. Three changes adapt such a model:
+
+- **Bidirectional attention.** LLM2Vec removes the causal mask, trains briefly by masked next-token prediction so the
+  model learns to use the words to its right, and then trains contrastively <Cite id="behnamghader2024" />.
+- **Pooling.** NV-Embed pools the token vectors with a small latent attention layer, which beat mean pooling and the
+  last-token vector, and removes the causal mask during contrastive training <Cite id="lee2025nvembed" />.
+- **<NoteLink to="synthetic-data">Synthetic data</NoteLink>.** E5-mistral used proprietary
+  <Gloss name="language-model">language models</Gloss> to write training pairs for hundreds of thousands of embedding
+  tasks in 93 languages, and fine-tuned an open 7-billion-parameter model on them for fewer than 1,000 steps
+  <Cite id="wang2024e5mistral" />. The Qwen3 Embedding models, at 0.6, 4 and 8 billion parameters, combine large-scale
+  unsupervised pre-training, <Gloss name="sft">supervised fine-tuning</Gloss>, training data written by the backbone
+  model and the merging of several fine-tuned checkpoints <Cite id="zhang2025qwen3" />.
+
+A larger model costs more per text. Embedding a corpus with an 8-billion-parameter model takes roughly 70 times the
+compute of a 110-million-parameter encoder, because the cost of a forward pass grows with the parameter count.
+
+### Benchmarks
+
+BEIR measures zero-shot retrieval on heterogeneous datasets, where BM25 remains a strong baseline
+<Cite id="thakur2021" />. MTEB widened evaluation to 8 task types, 58 datasets and 112 languages, and found that no
+single model led on every task type <Cite id="muennighoff2023" />. Its successor MMTEB has more than 500 tasks in more
+than 250 languages. There, models with billions of parameters led some languages and task types, but the best publicly
+available model overall was multilingual-e5-large-instruct with 560 million parameters <Cite id="enevoldsen2025" />.
+
+### Dense against lexical retrieval
+
+The figure trains a small bi-encoder on a corpus where every concept has a passage spelling and a query spelling, and a
+chosen fraction of concepts is spelt the same in both. BM25 can only match those shared spellings. The bi-encoder learns
+which spellings name the same concept from the training pairs.
+
+<DenseVersusLexical />
+
+At the defaults (30% shared spellings, batch 32, temperature 0.05, 300 steps), the bi-encoder ranks the right passage
+first for 0.38 of held-out queries, and BM25 for 0.19. The untrained bi-encoder scores 0.03 and improves as it learns
+the pairs of spellings. With every concept spelt the same, BM25 reaches 0.92 and the bi-encoder 0.73: exact matching
+wins when the wording already agrees. With 60% shared, the two are close (0.54 and 0.56), and fusing their rankings
+beats both at 0.63.
+
+Fusion uses <NoteLink to="retrieval-pipelines-for-language-models">reciprocal rank fusion</NoteLink>, which adds
+$1 / (k + r_m(p))$ over the retrievers $m$, with $r_m(p)$ the rank retriever $m$ gives passage $p$ and $k = 60$
+<Cite id="cormack2009" />. It needs no calibration between the scores of the retrievers, only their ranks. Fusion hurts
+when one retriever is much worse: at 30% shared it falls below the bi-encoder alone (0.37).
+
+The temperature sets how sharply the loss focuses on the closest negatives. At $\tau = 0.5$ the bi-encoder reaches only
+0.24, at $\tau = 0.05$ 0.38, and at $\tau = 0.01$ 0.35. A batch of 8 gives 0.21, because each step sees fewer pairs and
+each query is contrasted against only 7 negatives.
 
 ## Worked example
 
+Take a batch of three pairs and the first query $q_1$, with cosine similarities $s(q_1, p_1) = 0.8$ to its own passage,
+and $s(q_1, p_2) = 0.5$ and $s(q_1, p_3) = 0.3$ to the in-batch negatives.
+
+1. **At $\tau = 0.05$.** The logits $s / \tau$ are 16, 10 and 6. The probability of the right passage is
+   $1 / (1 + e^{-6} + e^{-10}) = 1 / 1.00253 = 0.9975$, and the loss is $-\log 0.9975 = 0.0025$.
+2. **Gradient weights.** The gradient of the loss with respect to $s(q_1, p_j) / \tau$ is the softmax probability of
+   $p_j$. These are $e^{-6} / 1.00253 = 0.0025$ for $p_2$ and $e^{-10} / 1.00253 = 0.000045$ for $p_3$. The closer
+   negative gets $e^{4} = 55$ times the push of the other.
+3. **At $\tau = 1$.** The logits are 0.8, 0.5 and 0.3. The probability of the right passage is
+   $e^{0.8} / (e^{0.8} + e^{0.5} + e^{0.3}) = 2.226 / 5.224 = 0.426$, and the loss is 0.853. The ratio of the two
+   negatives' weights is only $e^{0.2} = 1.22$. A high temperature spreads the push evenly over easy and hard negatives.
+4. **A hard negative.** Add a passage $h$ that mentions the same entities but does not answer, with $s(q_1, h) = 0.75$.
+   At $\tau = 0.05$ its logit is 15, the probability of the right passage falls to
+   $1 / (1 + e^{-1} + e^{-6} + e^{-10}) = 0.730$, and the loss rises to 0.315.
+
+In-batch negatives drawn at random are usually easy, and at a low temperature they contribute almost no gradient. A
+mined hard negative gives the model something to learn: the loss is about 125 times larger, and 99% of the push on the
+negatives falls on $h$.
+
 ## Assumptions
 
+- **One vector holds what matters.** A single $d$-dimensional vector must hold every aspect a query might ask about. A
+  long passage that covers several topics is matched by its average.
+- **Training pairs resemble the use.** A model trained on web question-answer pairs ranks legal or medical passages
+  less well. The domain of the training pairs bounds the domain of reliable use.
+- **Texts fit the input length.** Encoders truncate input beyond their maximum length, often 512 tokens, so the end of a
+  long document is silently dropped unless the document is split into chunks.
+- **Queries and passages are formatted as in training.** Prefixes and instructions are part of the input the model was
+  trained on.
+
 ## Pitfalls
+
+- **A missing prefix or instruction.** E5 and similar models expect "query: " and "passage: "; an instruction-tuned
+  model expects its instruction on the query. Omitting them changes every vector.
+- **False hard negatives.** A mined negative can be a relevant passage that nobody labelled. Training then pushes a
+  correct answer away from the query.
+- **Average benchmark rank.** A leaderboard average mixes retrieval, clustering, classification and similarity. Choose a
+  model by the tasks and languages closest to the application.
+- **Vectors belong to one model.** Changing or updating the model changes the space, so a stored corpus must be
+  re-embedded. Scores from different models are not comparable.
+- **Dense is not always better.** On exact identifiers, rare names and wording that matches the corpus, BM25 often wins,
+  as in the figure with every spelling shared. Hybrid retrieval keeps both.

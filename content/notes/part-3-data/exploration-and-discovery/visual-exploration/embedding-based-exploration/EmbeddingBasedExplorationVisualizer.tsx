@@ -1,28 +1,24 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+
+type RetrievalModeOption = 'neighbors' | 'ood_outliers' | 'zero_shot'
+
+const RETRIEVAL_MODE_OPTIONS: { value: RetrievalModeOption; label: string }[] = [
+  { value: 'neighbors', label: 'Semantic Nearest-Neighbour Query' },
+  { value: 'ood_outliers', label: 'k-NN Out-of-Distribution Outlier Detection' },
+  { value: 'zero_shot', label: 'Zero-Shot Prototype Centroids & Partitioning' },
+]
 
 export function EmbeddingBasedExplorationVisualizer() {
-  const state = useFigureState({
-    retrievalMode: choice<'neighbors' | 'ood_outliers' | 'zero_shot'>(
-      [
-        { value: 'neighbors', label: 'Semantic Nearest-Neighbour Query' },
-        { value: 'ood_outliers', label: 'k-NN Out-of-Distribution Outlier Detection' },
-        { value: 'zero_shot', label: 'Zero-Shot Prototype Centroids & Partitioning' },
-      ],
-      'neighbors',
-      { label: 'embedding exploration lens' },
-    ),
-    simThreshold: slider(0.4, 0.95, 0.75, {
-      step: 0.05,
-      label: 'cosine similarity retrieval cutoff',
-    }),
-    outlierThreshold: slider(0.4, 1.2, 0.75, {
-      step: 0.05,
-      label: 'mean k-NN distance OOD threshold',
-    }),
+  const { values, set } = useParams({
+    retrievalMode: 'neighbors' as RetrievalModeOption,
+    simThreshold: 0.75,
+    outlierThreshold: 0.75,
   })
 
-  const { retrievalMode, simThreshold, outlierThreshold } = state
+  const { retrievalMode, simThreshold, outlierThreshold } = values
 
   const results = useMemo(() => {
     // Generate synthetic points on 2D embedding plane (normalized)
@@ -90,76 +86,121 @@ export function EmbeddingBasedExplorationVisualizer() {
     }
   }, [retrievalMode, simThreshold, outlierThreshold])
 
-  const axisX = useAxis({
-    label: 'Latent Embedding Coordinate Z1',
-    range: [-4.5, 4.5],
-  })
-
-  const axisY = useAxis({
-    label: 'Latent Embedding Coordinate Z2',
-    range: [-4.5, 4.5],
-  })
+  const t = useTokens()
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          points([
+            { name: 'Background Unstructured Embeddings', x: results.allX, y: results.allY, colour: t.tab0, size: 6 },
+          ]),
+          ...(retrievalMode === 'neighbors'
+            ? [
+                points([
+                  { name: 'Semantic Query Point', x: results.queryX, y: results.queryY, colour: t.tab2, size: 11 },
+                ]),
+                points([
+                  {
+                    name: 'Retrieved Nearest Neighbours',
+                    x: results.retrievedX,
+                    y: results.retrievedY,
+                    colour: t.tab1,
+                    size: 8,
+                  },
+                ]),
+              ]
+            : []),
+          ...(retrievalMode === 'zero_shot'
+            ? [
+                lines([
+                  {
+                    name: 'Zero-Shot Decision Boundary',
+                    x: results.boundX,
+                    y: results.boundY,
+                    colour: t.tab2,
+                    width: 2,
+                    dash: 'dashed',
+                  },
+                ]),
+              ]
+            : []),
+        ],
+        {
+          figure: fig,
+          title: 'Embedding Latent Space',
+          x: { label: 'Latent Embedding Coordinate Z1', limits: [-4.5, 4.5] as [number, number] },
+          y: { label: 'Latent Embedding Coordinate Z2', limits: [-4.5, 4.5] as [number, number] },
+        },
+      ),
+    [results, retrievalMode, t],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Unstructured Data Embedding Explorer"
-      state={state}
-      hoverReadout={false}
       caption="Exploring unstructured images, text, and audio via foundation model embeddings. Vector representations enable semantic nearest-neighbor retrieval, isolation of multimodal outliers, and zero-shot partition audits."
-      readouts={
+      controls={
         <>
-          {retrievalMode === 'neighbors' && (
-            <>
-              <Readout label="Retrieved Neighbours" value={`${results.retrievedCount} instances`} />
-              <Readout
-                label="Retrieval Status"
-                value={
-                  results.retrievedCount > 0
-                    ? `Matched with cosine sim ≥ ${simThreshold.toFixed(2)}`
-                    : 'Threshold too strict: No matches'
-                }
-              />
-            </>
-          )}
-          {retrievalMode === 'ood_outliers' && (
-            <>
-              <Readout label="OOD Anomalies Flagged" value={`${results.oodCount} isolated points`} />
-              <Readout
-                label="Auditing Priority"
-                value="Flagged records include corrupted files, blank inputs, or out-of-domain noise"
-              />
-            </>
-          )}
-          {retrievalMode === 'zero_shot' && (
-            <>
-              <Readout label="Zero-Shot Boundary" value="Separates Class Prompt A vs Class Prompt B" />
-              <Readout
-                label="Semantic Separation"
-                value="Clear cluster margin indicates strong zero-shot discriminability"
-              />
-            </>
-          )}
+          <Select
+            label="embedding exploration lens"
+            value={retrievalMode}
+            options={RETRIEVAL_MODE_OPTIONS}
+            onChange={(v) => set({ retrievalMode: v })}
+          />
+          <NumberField
+            label="cosine similarity retrieval cutoff"
+            value={simThreshold}
+            onChange={(v) => set({ simThreshold: v })}
+            min={0.4}
+            max={0.95}
+            step={0.05}
+          />
+          <NumberField
+            label="mean k-NN distance OOD threshold"
+            value={outlierThreshold}
+            onChange={(v) => set({ outlierThreshold: v })}
+            min={0.4}
+            max={1.2}
+            step={0.05}
+          />
         </>
       }
+      readouts={[
+        ...(retrievalMode === 'neighbors'
+          ? [
+              { label: 'Retrieved Neighbours', value: `${results.retrievedCount} instances` },
+              {
+                label: 'Retrieval Status',
+                value:
+                  results.retrievedCount > 0
+                    ? `Matched with cosine sim ≥ ${simThreshold.toFixed(2)}`
+                    : 'Threshold too strict: No matches',
+              },
+            ]
+          : []),
+        ...(retrievalMode === 'ood_outliers'
+          ? [
+              { label: 'OOD Anomalies Flagged', value: `${results.oodCount} isolated points` },
+              {
+                label: 'Auditing Priority',
+                value: 'Flagged records include corrupted files, blank inputs, or out-of-domain noise',
+              },
+            ]
+          : []),
+        ...(retrievalMode === 'zero_shot'
+          ? [
+              { label: 'Zero-Shot Boundary', value: 'Separates Class Prompt A vs Class Prompt B' },
+              {
+                label: 'Semantic Separation',
+                value: 'Clear cluster margin indicates strong zero-shot discriminability',
+              },
+            ]
+          : []),
+      ]}
     >
-      <Plot x={axisX} y={axisY} title="Embedding Latent Space">
-        <Points name="Background Unstructured Embeddings" x={results.allX} y={results.allY} slot={0} size={6} />
-        {retrievalMode === 'neighbors' && (
-          <>
-            <Points name="Semantic Query Point" x={results.queryX} y={results.queryY} slot={2} size={11} />
-            <Points
-              name="Retrieved Nearest Neighbours"
-              x={results.retrievedX}
-              y={results.retrievedY}
-              slot={1}
-              size={8}
-            />
-          </>
-        )}
-        {retrievalMode === 'zero_shot' && (
-          <Curve name="Zero-Shot Decision Boundary" x={results.boundX} y={results.boundY} slot={2} dashed width={2} />
-        )}
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

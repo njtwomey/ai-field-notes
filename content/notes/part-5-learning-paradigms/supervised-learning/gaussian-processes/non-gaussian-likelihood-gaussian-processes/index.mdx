@@ -2,25 +2,201 @@
 title: 'Gaussian processes with non-Gaussian likelihoods'
 kind: concept
 summary: 'Counts, heavy-tailed noise and input-dependent noise need a Poisson, Student-t or heteroscedastic likelihood, which makes the Gaussian process posterior non-Gaussian. The Laplace, expectation propagation and variational approximations used for classification apply unchanged.'
-tags: [gaussian-process, bayesian, regression]
-aliases: ['robust Gaussian process regression', 'Student-t Gaussian process likelihood', 'Poisson Gaussian process', 'heteroscedastic Gaussian process']
+tags: [gaussian-process, bayesian, regression, approximate-inference, worked-example]
+aliases: ['robust Gaussian process regression', 'Student-t Gaussian process likelihood', 'Poisson Gaussian process', 'heteroscedastic Gaussian process', 'log Gaussian Cox process', 'latent Gaussian model']
 requires: [gaussian-process-classification]
-related: [heteroscedastic-regression, expectation-propagation, laplace-approximation, variational-inference]
-references: []
-status: stub
-updated: 2026-10-17
+related: [heteroscedastic-regression, expectation-propagation, laplace-approximation, variational-inference, sparse-gaussian-processes, student-t-distribution, poisson-regression, m-estimators-and-huber-regression]
+references: [rasmussen2006, vanhatalo2009, jylanki2011, moller1998, goldberg1998, lazarogredilla2011, hensman2015, nickisch2008]
+status: draft
+updated: 2026-12-11
 ---
 
+import { PoissonCounts } from './PoissonCounts'
+import { RobustRegression } from './RobustRegression'
+
 <Definition>
-To be written.
+A Gaussian process with a non-Gaussian likelihood keeps the prior $f \sim \GP(0, k)$ of
+<NoteLink to="gaussian-process">Gaussian process regression</NoteLink> and replaces the Gaussian noise model by another
+observation model $p(y_i \mid f_i)$, with $f_i = f(\xvec_i)$ and the observations independent given $f$
+<Cite id="rasmussen2006" />. The posterior
+$p(\fvec \mid \yvec) \propto \prod_i p(y_i \mid f_i)\,\Gauss(\fvec \mid \zeros, \Kmat)$ is then not Gaussian. It is
+approximated by a Gaussian $q(\fvec) = \Gauss(\mvec, \Smat)$, by the <NoteLink to="laplace-approximation">Laplace
+approximation</NoteLink>, <Gloss name="ep">expectation propagation</Gloss> or <Gloss name="vi">variational
+inference</Gloss>, and predictions integrate the likelihood over $q$.
 </Definition>
 
 ## Intuition
 
+The Gaussian likelihood of GP regression makes three assumptions about the targets: they are real numbers, their
+errors have the same variance everywhere, and large errors are as rare as a normal distribution says. Data break each
+of them. A sensor that occasionally returns garbage produces errors of fifty standard deviations. Counts of events are
+non-negative integers whose variance grows with their mean. The noise of a measurement can depend on where it is
+taken.
+
+The fix is to keep the prior over functions and change only the likelihood. The prior still says that $f$ is smooth and
+varies on a length-scale $\ell$. The likelihood says how an observation relates to $f$ at its input: a
+<NoteLink to="student-t-distribution">Student-t distribution</NoteLink> centred on $f$ for heavy-tailed noise, a
+<NoteLink to="poisson-distribution">Poisson distribution</NoteLink> with rate $e^{f}$ for counts, a Gaussian with
+variance $e^{g(\xvec)}$ from a second latent function $g$ for input-dependent noise.
+<NoteLink to="gaussian-process-classification">Gaussian process classification</NoteLink> is the first instance of the
+pattern, with a Bernoulli likelihood, and its three approximations carry over unchanged.
+
+<RobustRegression />
+
 ## Details
+
+### The general recipe
+
+Every likelihood that factorises over data points gives a log posterior of the form
+
+$$
+\Psi(\fvec) = \sum_{i=1}^{N} \ln p(y_i \mid f_i) - \tfrac12\fvec\transpose\Kmat^{-1}\fvec + \text{const}.
+$$
+
+The three approximations need only one-dimensional quantities from each likelihood term.
+
+- **Laplace** needs the first and second derivatives of $\ln p(y_i \mid f_i)$ in $f_i$. The Newton iteration and the
+  predictive formulas of the classification note hold with $\Wmat = \diag(W_{ii})$,
+  $W_{ii} = -\partial^2 \ln p(y_i \mid f_i)/\partial f_i^2$.
+- **Expectation propagation** needs the normaliser, mean and variance of each tilted distribution
+  $p(y_i \mid f_i)\,\Gauss(f_i \mid \mu_{-i}, \sigma_{-i}^2)$, one-dimensional integrals computed by quadrature when
+  they have no closed form.
+- **Variational inference** needs $\expect_{\Gauss(f_i \mid m_i, S_{ii})}[\ln p(y_i \mid f_i)]$, also a
+  one-dimensional integral, computed by Gauss–Hermite quadrature.
+
+The predictive distribution of a new observation is $p(y_* \mid \yvec) \approx \int p(y_* \mid f_*)\,q(f_*)\,df_*$,
+with $q(f_*)$ the Gaussian predictive of the latent value. Its mean and variance follow from the laws of total
+expectation and total variance over the likelihood's own moments.
+
+| Likelihood | Targets | $\ln p(y \mid f)$ up to a constant | Log-concave in $f$ |
+| --- | --- | --- | --- |
+| Gaussian | real | $-(y - f)^2/2\sigma^2$ | yes |
+| Student-t, $\nu$ degrees of freedom, scale $\sigma$ | real, with outliers | $-\tfrac{\nu + 1}{2}\ln\paren{1 + \tfrac{(y - f)^2}{\nu\sigma^2}}$ | no |
+| Poisson, log link | counts $0, 1, 2, \dots$ | $y f - e^{f}$ | yes |
+| Bernoulli, probit | $\set{0, 1}$ | $\ln\Phi((2y - 1)f)$ | yes |
+| Gaussian with variance $e^{g}$ | real | $-(y - f)^2/2e^{g} - g/2$ | not jointly in $(f, g)$ |
+
+Log-concavity decides how hard inference is. When every $\ln p(y_i \mid f_i)$ is concave, $\Psi$ is strictly concave,
+its mode is unique and every $W_{ii} \ge 0$, so the Laplace approximation and EP behave as in classification. When it
+is not, the posterior can have several modes.
+
+### Heavy-tailed noise
+
+The Student-t likelihood $y_i \mid f_i \sim \StudentT_\nu(f_i, \sigma^2)$ is a scale mixture of Gaussians: each
+observation gets its own noise variance, drawn from an <NoteLink to="inverse-gamma-distribution">inverse gamma
+distribution</NoteLink>. An observation far from the rest is explained by a large noise variance of its own and stops
+pulling on $f$. The pull of a residual $r = y - f$ is the derivative of the log-likelihood in $f$, the influence
+function of <NoteLink to="m-estimators-and-huber-regression">M-estimation</NoteLink>:
+
+$$
+\psi_{\text{Gauss}}(r) = \frac{r}{\sigma^2}, \qquad \psi_t(r) = \frac{(\nu + 1)\,r}{\nu\sigma^2 + r^2}.
+$$
+
+The Gaussian influence grows without bound. The Student-t influence peaks at $\abs{r} = \sqrt\nu\,\sigma$ and decays to
+zero, so the larger an outlier, the less it moves the fit. Small $\nu$ gives heavy tails ($\nu = 1$ is the
+<NoteLink to="cauchy-distribution">Cauchy distribution</NoteLink>); as $\nu \to \infty$ the Student-t tends to the
+Gaussian.
+
+The price is the loss of log-concavity. The second derivative gives
+
+$$
+W_{ii} = \frac{(\nu + 1)(\nu\sigma^2 - r_i^2)}{(\nu\sigma^2 + r_i^2)^2},
+$$
+
+which is negative for $\abs{r_i} > \sqrt\nu\,\sigma$. Each outlier makes a negative contribution to the curvature,
+and the posterior can be bimodal: one mode that fits the outlier and one that ignores it. The Laplace approximation
+then needs a factorisation that tolerates negative $W_{ii}$ <Cite id="vanhatalo2009" />, and EP needs damped,
+parallel site updates to converge <Cite id="jylanki2011" />. The variational approximation needs no change, since its
+expectations are integrals of the log-likelihood whatever its shape.
+
+### Counts
+
+Counts $y_i \in \set{0, 1, 2, \dots}$ are modelled as $y_i \sim \Poisson(e^{f_i})$, so the GP is a prior on the log
+rate. The derivatives are $\partial\ln p/\partial f_i = y_i - e^{f_i}$ and $W_{ii} = e^{f_i} > 0$, so the posterior
+is log-concave and has a unique mode. Points with a large rate have a large $W_{ii}$, which acts like a small noise
+variance: a count of 100 pins the log rate more tightly than a count of 1. Binning a spatial or temporal point pattern
+and placing a GP on the log intensity gives the log Gaussian Cox process <Cite id="moller1998" />. Counts more variable
+than a Poisson distribution allows need a negative binomial likelihood, with one extra dispersion parameter.
+
+<PoissonCounts />
+
+### Input-dependent noise
+
+When the noise variance changes with $\xvec$, a second Gaussian process $g \sim \GP(0, k_g)$ models its logarithm:
+$y_i \sim \Gauss(f(\xvec_i), e^{g(\xvec_i)})$ <Cite id="goldberg1998" />. The model has two latent functions, $2N$
+latent values and a posterior that is non-Gaussian in $g$. The original treatment sampled $g$ by
+<Gloss name="mcmc">Markov chain Monte Carlo</Gloss>. A variational approximation with a Gaussian over $g$ makes it about
+as cheap as standard GP regression <Cite id="lazarogredilla2011" />. The same construction, one latent GP per parameter
+of the observation distribution, handles any likelihood with several parameters. See
+<NoteLink to="heteroscedastic-regression" /> for the general problem.
+
+### Approximations in practice
+
+For log-concave likelihoods such as the Poisson and the probit, the Laplace approximation is fast and adequate, and EP
+is more accurate <Cite id="nickisch2008" />. For the Student-t likelihood the variational approximation, or EP with
+damping, is the safer choice. Current GP libraries fit every non-Gaussian likelihood the same way: a variational
+Gaussian over $M$ inducing values, one-dimensional Gauss–Hermite quadrature for each expected log-likelihood, and
+minibatch optimisation of the bound <Cite id="hensman2015" />. A new likelihood then needs only its log density. The
+figures on this page use that method with the inducing inputs on the training inputs, which makes it the full
+variational GP.
 
 ## Worked example
 
+**Student-t versus Gaussian on one observation.** Take the prior $f \sim \Gauss(0, 1)$ at one input, noise scale
+$\sigma = 0.5$ and an observation $y$. With a Gaussian likelihood the posterior is
+$\Gauss\paren{y/(1 + \sigma^2),\ \sigma^2/(1 + \sigma^2)} = \Gauss(0.8y,\ 0.2)$: the posterior mean is $0.8y$ whatever
+$y$ is, and the variance is $0.2$ whatever $y$ is. With a Student-t likelihood with $\nu = 4$ the posterior is
+one-dimensional, so its moments can be computed by quadrature:
+
+| Observation $y$ | Gaussian mean | Student-t mean | Student-t variance |
+| --- | --- | --- | --- |
+| 1 | 0.80 | 0.74 | 0.28 |
+| 3 | 2.40 | 1.85 | 0.75 |
+| 6 | 4.80 | 1.01 | 1.26 |
+
+For $y = 1$ the two likelihoods agree closely. For $y = 6$ the Gaussian posterior moves most of the way to the
+observation, while the Student-t posterior moves back toward the prior: the observation is six prior standard
+deviations away and is mostly explained as noise. The Student-t posterior variance also grows with $y$, because a
+surprising observation leaves it unclear whether $f$ moved or the noise was large. The influence values above show the
+same thing: at $\nu = 4$ and $\sigma = 0.5$, residuals of 0.5, 1, 2 and 5 pull with strength 2.0, 2.5, 2.0 and 0.96
+under the Student-t likelihood, and 2, 4, 8 and 20 under the Gaussian one.
+
+**Laplace approximation for one count.** Take the prior $f \sim \Gauss(0, 1)$ on the log rate and one count $y = 4$.
+The log posterior is $\Psi(f) = 4f - e^{f} - f^2/2$, with derivative $4 - e^{f} - f$ and second derivative
+$-e^{f} - 1$.
+
+1. <NoteLink to="newtons-method">Newton's method</NoteLink> from $f = 0$ gives the iterates $1.5$, $1.139$, $1.075$ and
+   $1.074$. The mode is $\hat f = 1.074$.
+2. The curvature is $W = e^{\hat f} = 2.93$, so the Laplace variance is $1/(1 + 2.93) = 0.255$.
+3. The posterior median of the rate is $e^{1.074} = 2.93$. The count of 4 is shrunk toward the prior median rate
+   $e^{0} = 1$.
+
+The exact posterior of $f$, by quadrature, has mean $0.980$ and variance $0.266$. The Laplace mean is too large by
+$0.09$, because the posterior is skewed toward small $f$: the term $-e^{f}$ falls off much faster on the right than on
+the left. The posterior mean of the rate is $3.02$ exactly and $\exp(1.074 + 0.255/2) = 3.32$ under the Laplace
+approximation.
+
 ## Assumptions
 
+- **Conditional independence.** The observations are independent given $f$, so the likelihood factorises and each
+  approximation needs only one-dimensional integrals. Correlated noise belongs in the kernel instead.
+- **A Gaussian approximation is adequate.** All three methods approximate the posterior of $\fvec$ by a single
+  Gaussian. Multimodal posteriors, as the Student-t likelihood can produce, are summarised by one mode or a
+  compromise between modes.
+- **Fixed likelihood parameters.** The degrees of freedom $\nu$, the scale $\sigma$ and the dispersion of a negative
+  binomial are fitted with the kernel hyperparameters by maximising the approximate evidence. $\nu$ is often fixed
+  (at 3 or 4) because its evidence surface is flat.
+
 ## Pitfalls
+
+- **Laplace with a Student-t likelihood.** Negative $W_{ii}$ break the standard stable factorisation, and Newton's
+  method can converge to the mode that fits an outlier. Use a variational or damped EP approximation, or check the
+  fit by starting from the Gaussian-likelihood solution.
+- **Transforming counts instead.** Fitting a Gaussian GP to $\log(y + 1)$ or $\sqrt y$ treats every count as equally
+  informative and gives intervals that ignore the count's size. A Poisson or negative binomial likelihood weights each
+  count by its information.
+- **Reporting $e^{\mu}$ as the mean rate.** The posterior median of the rate is $e^{\mu}$, but its mean is
+  $e^{\mu + s^2/2}$, larger by a factor that grows with the latent variance $s^2$.
+- **Unidentified heteroscedastic models.** With two flexible latent functions, a wiggly $f$ with small noise and a
+  smooth $f$ with large noise can fit the data equally well. Give $g$ a longer length-scale than $f$ or a prior that
+  favours constant noise.

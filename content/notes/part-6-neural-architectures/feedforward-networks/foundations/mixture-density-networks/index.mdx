@@ -1,99 +1,287 @@
 ---
 title: Mixture density networks
 kind: concept
-summary: 'A mixture density network (MDN) combines a neural network with a mixture model to predict a full conditional probability distribution $p(\yvec \mid \xvec)$ rather than a single point estimate. It resolves inverse and multi-modal problems where the conditional mean $\expect[\yvec \mid \xvec]$ fails.'
+summary: 'A mixture density network (MDN) is a neural network whose outputs are the weights, means and variances of a Gaussian mixture, so it predicts a conditional density $p(\yvec \mid \xvec)$, not a single value. Trained by negative log-likelihood, it handles targets with several valid values.'
 tags: [deep-learning, probabilistic, regression, multimodal, worked-example]
 aliases: [MDN, conditional density estimation, multimodal regression, mixture density network, Gaussian mixture network]
-requires: [gaussian-mixture-model, regression-losses, softmax-and-log-sum-exp]
-related: [variational-autoencoder, normalising-flow]
-references: [bishop1994, bishop2006]
+requires: [multilayer-perceptron, gaussian-mixture-model, regression-losses, softmax-and-log-sum-exp]
+related: [heteroscedastic-regression, mixture-of-experts, expectation-maximisation, normalising-flow, diffusion-policies, quantile-regression, variational-autoencoder, aleatoric-and-epistemic-uncertainty, probabilistic-forecasting]
+references: [bishop1994, bishop2006, nix1994, jacobs1991, seitzer2022, makansi2019, graves2013generating, ha2017sketch, ha2018, chi2023]
 status: draft
-updated: 2026-10-03
+updated: 2026-12-11
 ---
 
 import { MdnExplorer } from './MdnExplorer'
+import { VarianceCollapse } from './VarianceCollapse'
 
 <Definition>
-A **mixture density network** (MDN) <Cite id="bishop1994" /> parameterises a conditional probability density
-$p(\yvec \mid \xvec)$ as a mixture of $K$ parametric distributions (typically Gaussians), whose parameters are
-determined by the outputs of a feed-forward neural network:
+A **mixture density network** (MDN) <Cite id="bishop1994" /> is a neural network that maps an input $\xvec \in \reals^M$
+to the parameters of a mixture of $K$ Gaussians over the target $\yvec \in \reals^D$:
 
 $$
-p(\yvec \mid \xvec) = \sum_{k=1}^K \pi_k(\xvec) \, \mathcal{N}\big(\yvec; \, \muvec_k(\xvec), \, \sigma_k^2(\xvec)\Imat\big),
+p(\yvec \mid \xvec) = \sum_{k=1}^K \pi_k(\xvec) \, \Gauss\big(\yvec \mid \muvec_k(\xvec), \, \sigma_k^2(\xvec)\Imat\big).
 $$
 
-where:
-1. $\pi_k(\xvec) \ge 0$ with $\sum_{k=1}^K \pi_k(\xvec) = 1$ are the **mixing coefficients** (or priors),
-2. $\muvec_k(\xvec) \in \reals^D$ are the **component means**,
-3. $\sigma_k^2(\xvec) > 0$ are the **component variances**.
+The **mixing coefficients** $\pi_k(\xvec) \ge 0$ sum to 1 over $k$. The **component means** $\muvec_k(\xvec)$ lie in
+$\reals^D$. The **component variances** $\sigma_k^2(\xvec) > 0$ are scalars, so each component is isotropic. The network
+is trained by minimising the negative log-likelihood of the training targets under this density.
 </Definition>
 
-## Why Standard Regression Fails on Inverse Problems
+## Why squared error fails on multi-valued targets
 
-Standard neural network regression minimizes the mean squared error (MSE):
-
-$$
-\mathcal{L}_{\text{MSE}}(\thetavec) = \frac{1}{2N}\sum_{i=1}^N \norm{\yvec_i - f(\xvec_i; \thetavec)}^2.
-$$
-
-Given sufficient capacity and data, the function $f^*(\xvec)$ that globally minimises MSE is the **conditional
-expectation**:
+A network trained on squared error,
 
 $$
-f^*(\xvec) = \expect[\yvec \mid \xvec] = \int \yvec \, p(\yvec \mid \xvec) \, \mathrm{d}\yvec.
+\mathcal{L}_{\text{MSE}}(\thetavec) = \frac{1}{2N}\sum_{i=1}^N \norm{\yvec_i - f(\xvec_i; \thetavec)}^2,
 $$
 
-When the underlying physical or mathematical process is one-to-one (unimodal), the conditional mean is an excellent
-predictor. However, many real-world problems are **inverse problems** that are many-to-one in the forward direction,
-making the inverse mapping one-to-many:
-- **Kinematics**: Reaching a 2D coordinate $(x, y)$ with a robotic arm can be accomplished by either an "elbow-up" or
-  "elbow-down" joint configuration.
-- **Acoustics & speech**: Multiple articulatory vocal tract shapes can produce identical acoustic spectra.
-- **Folded mappings**: As shown in Bishop's classic benchmark $x = t + 0.3 \sin(2\pi t)$, inverting $x \mapsto t$
-  produces three distinct valid branches for $x \in [0.2, 0.8]$.
+approaches the **conditional mean** $f^*(\xvec) = \expect[\yvec \mid \xvec]$ as capacity and data grow (the derivation
+is in <NoteLink to="regression-losses" />). The conditional mean is one point per input. It describes the target well
+when $p(\yvec \mid \xvec)$ has a single peak.
 
-In these settings, the average $\expect[\yvec \mid \xvec]$ of two or more valid configurations frequently lies in a
-region of near-zero probability. In robotics, averaging elbow-up and elbow-down commands the arm to punch straight
-through an obstacle, reaching neither solution.
+Many problems have several valid targets for one input. They are usually **inverse problems**: the forward map from
+cause to observation is many-to-one, so the map from observation back to cause is one-to-many.
 
-<MdnExplorer />
+- **Kinematics.** A two-joint arm reaches the same hand position with the elbow up or the elbow down.
+- **Speech.** Different vocal-tract shapes produce the same acoustic spectrum.
+- **A folded curve.** Bishop's benchmark draws $t$ uniformly on $[0, 1]$ and sets $x = t + 0.3 \sin(2\pi t)$ plus noise
+  <Cite id="bishop2006" />. Inverting it, three values of $t$ give the same $x$ for $x$ between about 0.41 and 0.59.
 
-## Network Architecture & Parameterization
+The mean of two or more separated branches can fall between them, where the density is low. Averaging the elbow-up and
+elbow-down joint angles gives a configuration that reaches neither target. A
+<NoteLink to="heteroscedastic-regression">heteroscedastic</NoteLink> network, which predicts a mean and a variance,
+does not help: its mean is the same average, and the variance only widens around it. Predicting several peaks needs a
+density with several peaks.
 
-An MDN maps an input $\xvec \in \reals^M$ through standard hidden layers to three distinct linear output heads:
+## The output head
 
-### 1. Mixing coefficients $\pi_k(\xvec)$
-The mixing coefficients represent probabilities and must sum to 1. They are parameterised by passing raw logits
-$z_k^\pi$ through a <NoteLink to="softmax-and-log-sum-exp">softmax</NoteLink>:
+An MDN keeps the body of an ordinary <NoteLink to="multilayer-perceptron">multilayer perceptron</NoteLink> and replaces
+its output layer. The last hidden vector feeds three linear heads, whose raw outputs are passed through functions that
+enforce each parameter's constraint.
+
+**Mixing coefficients.** $K$ logits $z_k^\pi$ go through a
+<NoteLink to="softmax-and-log-sum-exp">softmax</NoteLink>, which makes them positive and sum to 1:
+
 $$
 \pi_k(\xvec) = \frac{\exp(z_k^\pi)}{\sum_{j=1}^K \exp(z_j^\pi)}.
 $$
 
-### 2. Component variances $\sigma_k^2(\xvec)$
-Variances must strictly satisfy $\sigma_k > 0$. They are computed by taking the exponential (or softplus) of the
-variance outputs $z_k^\sigma$:
-$$
-\sigma_k(\xvec) = \exp(z_k^\sigma).
-$$
+**Standard deviations.** $K$ outputs $z_k^\sigma$ go through an exponential, which makes them positive:
+$\sigma_k(\xvec) = \exp(z_k^\sigma)$. A softplus, $\log(1 + e^{z})$, grows linearly rather than exponentially and is a
+common alternative. Either is usually shifted by a small floor $\varepsilon$, for reasons given under Pitfalls.
 
-### 3. Component means $\muvec_k(\xvec)$
-The means are unconstrained real vectors and directly equal the linear output units $z_{k,d}^\mu$:
-$$
-\mu_{k, d}(\xvec) = z_{k, d}^\mu.
-$$
+**Means.** $K \times D$ outputs are used as they are: $\mu_{kd}(\xvec) = z_{kd}^\mu$.
 
-For a target $\yvec \in \reals^D$ and $K$ mixture components, the network outputs $K + K + (K \times D) = K(D + 2)$
-values.
+The head has $K(D + 2)$ outputs. With $K = 1$ the softmax is the constant 1, and the MDN reduces to the mean-variance
+network of <NoteLink to="heteroscedastic-regression" /> <Cite id="nix1994" />. A full covariance per component replaces
+$\sigma_k$ with a Cholesky factor whose diagonal passes through an exponential; it costs $D(D+1)/2$ outputs per
+component instead of 1.
 
-## Maximum Likelihood Training
+<MdnExplorer />
 
-The network parameters $\thetavec$ are trained end-to-end by minimising the negative log-likelihood (NLL) of the
-training dataset:
+## Training by maximum likelihood
+
+The parameters $\thetavec$ of the body and the heads are fitted by minimising the negative log-likelihood (NLL) of the
+$N$ training pairs:
 
 $$
-\mathcal{L}_{\text{NLL}}(\thetavec) = -\sum_{i=1}^N \log \left[ \sum_{k=1}^K \pi_k(\xvec_i) \, \mathcal{N}\big(\yvec_i; \, \muvec_k(\xvec_i), \, \sigma_k^2(\xvec_i)\Imat\big) \right].
+\mathcal{L}(\thetavec) = -\sum_{i=1}^N \log \sum_{k=1}^K \pi_k(\xvec_i) \, \Gauss\big(\yvec_i \mid \muvec_k(\xvec_i), \, \sigma_k^2(\xvec_i)\Imat\big).
 $$
 
-Using the log-sum-exp trick ensures numerical stability when calculating the sum of exponential likelihoods across
-components. Gradients flow simultaneously into the mixture weights, means, and variances, dynamically specializing each
-Gaussian component to track individual solution branches.
+The inner sum is evaluated in log space: $\log \sum_k \exp\big(\log \pi_k + \log \Gauss_k\big)$ by
+<NoteLink to="softmax-and-log-sum-exp">log-sum-exp</NoteLink>. Multiplying densities directly underflows as soon as a
+target lies a few standard deviations from every mean.
+
+### The gradients
+
+The gradients with respect to the three heads explain both how an MDN learns and how it fails. Take one training pair
+$(\xvec, \yvec)$ and write $\Gauss_k = \Gauss(\yvec \mid \muvec_k, \sigma_k^2\Imat)$ and
+$p = \sum_j \pi_j \Gauss_j$. Define the **responsibility** of component $k$ for the pair,
+
+$$
+\gamma_k = \frac{\pi_k \Gauss_k}{\sum_{j=1}^K \pi_j \Gauss_j},
+$$
+
+the posterior probability that the pair came from component $k$. The responsibilities are positive and sum to 1. The
+per-pair loss is $\ell = -\log p$.
+
+**Means.** Only $\Gauss_k$ depends on $\muvec_k$, and
+$\partial \Gauss_k / \partial \muvec_k = \Gauss_k (\yvec - \muvec_k)/\sigma_k^2$. So
+
+$$
+\frac{\partial \ell}{\partial \muvec_k} = -\frac{\pi_k \Gauss_k}{p} \cdot \frac{\yvec - \muvec_k}{\sigma_k^2} = \gamma_k \, \frac{\muvec_k - \yvec}{\sigma_k^2}.
+$$
+
+**Standard deviations.** With $\sigma_k = e^{z_k^\sigma}$, the log density is
+$\log \Gauss_k = -D z_k^\sigma - \norm{\yvec - \muvec_k}^2 e^{-2 z_k^\sigma}/2$ plus a constant. Its derivative is
+$-D + \norm{\yvec - \muvec_k}^2/\sigma_k^2$, so
+
+$$
+\frac{\partial \ell}{\partial z_k^\sigma} = \gamma_k \left( D - \frac{\norm{\yvec - \muvec_k}^2}{\sigma_k^2} \right).
+$$
+
+**Logits.** The softmax has $\partial \pi_j / \partial z_k^\pi = \pi_j(\delta_{jk} - \pi_k)$, where $\delta_{jk}$ is 1
+when $j = k$ and 0 otherwise. Summing over $j$,
+
+$$
+\frac{\partial \ell}{\partial z_k^\pi} = -\frac{1}{p} \sum_{j=1}^K \Gauss_j \pi_j(\delta_{jk} - \pi_k) = \pi_k - \gamma_k.
+$$
+
+Each gradient is weighted by the responsibility $\gamma_k$. A component's mean moves toward the targets it explains, its
+variance grows when those targets are farther than $\sigma_k\sqrt{D}$ and shrinks when they are closer, and its weight
+moves toward its share of responsibility. These are the updates of the M-step of
+<NoteLink to="expectation-maximisation">expectation-maximisation</NoteLink> for a
+<NoteLink to="gaussian-mixture-model">Gaussian mixture</NoteLink>, taken as gradient steps and shared across inputs
+through the network. Gradients then flow from the heads into the body by
+<NoteLink to="backpropagation">backpropagation</NoteLink>.
+
+### Predictions
+
+The network returns a density, and a point prediction must be chosen from it.
+
+- **The conditional mean** is $\sum_k \pi_k \muvec_k$. It reproduces what squared error would have predicted and has
+  the same failure.
+- **The mean of the heaviest component**, $\muvec_{k^*}$ with $k^* = \arg\max_k \pi_k$, approximates the most probable
+  value when the components are well separated.
+- **Samples** draw $k$ from $\Cat(\pi_1, \dots, \pi_K)$ and then $\yvec$ from component $k$.
+  <NoteLink to="sequence-models">Sequence models</NoteLink> built on MDN heads generate by sampling.
+
+The predictive variance of a scalar target follows from the <NoteLink to="law-of-total-expectation">law of total
+variance</NoteLink>:
+
+$$
+\var[y \mid \xvec] = \sum_{k=1}^K \pi_k \sigma_k^2 + \sum_{k=1}^K \pi_k (\mu_k - \bar\mu)^2, \qquad \bar\mu = \sum_{k=1}^K \pi_k \mu_k.
+$$
+
+The first term is the spread within components and the second the spread between them. A bimodal prediction has a
+large variance even when each component is narrow.
+
+## Worked example
+
+Take $K = 2$ components and a scalar target ($D = 1$). At some input the heads output logits
+$z^\pi = (0.4, -0.4)$, means $\mu = (0.2, 0.8)$ and $z^\sigma = (-2.303, -2.303)$. The observed target is $y = 0.25$.
+
+1. **Weights.** $e^{0.4} = 1.492$ and $e^{-0.4} = 0.670$, so $\pi = (1.492, 0.670)/2.162 = (0.690, 0.310)$.
+2. **Standard deviations.** $\sigma_k = e^{-2.303} = 0.1$ for both components.
+3. **Component densities.** For component 1 the standardised distance is $(0.25 - 0.2)/0.1 = 0.5$, and
+   $\Gauss_1 = e^{-0.5^2/2} / (0.1\sqrt{2\pi}) = 0.8825 \times 3.989 = 3.521$. For component 2 the distance is
+   $(0.25 - 0.8)/0.1 = -5.5$, and $\Gauss_2 = 3.989 \times e^{-15.125} = 1.08 \times 10^{-6}$.
+4. **Likelihood.** $p = 0.690 \times 3.521 + 0.310 \times 1.08 \times 10^{-6} = 2.429$, and the loss is
+   $\ell = -\log 2.429 = -0.888$. A density above 1 gives a negative loss; only differences in NLL carry meaning.
+5. **Responsibilities.** $\gamma_1 = 2.429/2.429 \approx 1$ and $\gamma_2 = 1.4 \times 10^{-7}$. The target is
+   explained entirely by component 1.
+6. **Gradients.** For the logits, $\pi - \gamma = (-0.310, 0.310)$: a descent step raises $\pi_1$. For the means,
+   $\partial \ell / \partial \mu_1 = 1 \times (0.2 - 0.25)/0.01 = -5$, which moves $\mu_1$ up toward $y$, and
+   $\partial \ell / \partial \mu_2 \approx 8 \times 10^{-6}$. For the standard deviations,
+   $\partial \ell / \partial z_1^\sigma = 1 \times (1 - 0.25) = 0.75$, which shrinks $\sigma_1$ because the target lies
+   inside one standard deviation.
+7. **Point predictions.** The mixture mean is $0.690 \times 0.2 + 0.310 \times 0.8 = 0.386$. The density there is
+   $0.49$, against $2.75$ at $\mu_1 = 0.2$ and $1.24$ at $\mu_2 = 0.8$. The predictive variance is
+   $0.01 + 0.690 \times 0.310 \times 0.6^2 = 0.087$, a standard deviation of $0.295$, three times either component's.
+
+Step 6 already shows the second component receiving almost no gradient from this target. Over a whole dataset, a
+component that explains no targets receives no gradient at all.
+
+## Pitfalls
+
+### Variance collapse
+
+The mixture likelihood has no maximum. Place one component's mean exactly on a training target $y_i$, keep another
+component broad enough to cover the remaining targets, and shrink the first component's standard deviation. The term of
+$y_i$ contains $\pi_k \Gauss(y_i \mid y_i, \sigma_k^2) = \pi_k / (\sigma_k\sqrt{2\pi})$, which grows without bound as
+$\sigma_k \to 0$. Every other term stays finite, so the total NLL falls without bound. In the worked example, setting
+$\mu_1 = y = 0.25$ gives a loss of $-1.01$ at $\sigma_1 = 0.1$, $-3.32$ at $0.01$ and $-5.62$ at $0.001$: each tenfold
+decrease subtracts $\ln 10 = 2.30$.
+
+The same singularity exists for an unconditional <NoteLink to="gaussian-mixture-model" />. An MDN is more exposed,
+because $\sigma_k(\xvec)$ is a function: the network can make one component narrow at a single training input and broad
+elsewhere. The training NLL then keeps improving while the validation NLL worsens. The symptoms are standard deviations
+that approach the floor and gradient norms that grow, since the mean gradient scales as $1/\sigma_k^2$.
+
+The figure fits eight targets in two clusters with two components of weight 0.5. The second component is broad
+($\sigma_2 = 0.25$, mean 0.5) and covers every target. With the first mean on the target 0.2, the average NLL has a
+local minimum of $-0.08$ near $\sigma_1 = 0.05$, where the first component fits its cluster. Below
+$\sigma_1 \approx 0.01$ the curve falls by $\ln 10 / 8 \approx 0.29$ per tenfold decrease, one target's share of
+$\ln 10$, and it passes below the honest fit once $\sigma_1 < 3.5 \times 10^{-4}$. Gradient descent started at a small
+$\sigma_1$ follows this slope and never returns.
+
+<VarianceCollapse />
+
+The remedies bound the likelihood or penalise narrow components:
+
+- **A floor** $\sigma_k = \varepsilon + \exp(z_k^\sigma)$, or $\varepsilon + \operatorname{softplus}(z_k^\sigma)$, with
+  $\varepsilon$ between $10^{-3}$ and $10^{-2}$ of the target's standard deviation. In the figure, $\varepsilon = 0.01$
+  bounds the curve, whose minimum is again $-0.08$, at $\sigma_1 \approx 0.052$.
+- **Weight decay** on the variance head, or a prior on $\sigma_k$ that makes training maximum a posteriori.
+- **Early stopping** on the validation NLL, which detects collapse as the gap between training and validation NLL
+  opens.
+- **Standardised targets** with unit variance, so that a single $\varepsilon$ means the same thing for every output.
+
+### Mode collapse and dead components
+
+The gradient of every parameter of component $k$ carries the factor $\gamma_k$. A component that drifts away from the
+data, or whose weight falls toward 0 early in training, has $\gamma_k \approx 0$ for every target and stops learning.
+Nothing in the loss revives it. The opposite failure also occurs: two components settle on the same branch and share its
+weight, while a branch elsewhere goes unmodelled. In the folded-curve figure, the run with $K = 5$ and the other
+settings at their defaults ends with two components below weight 0.01 at $x = 0.5$, and two components whose means agree
+to 0.01 at $x = 0.7$. Both outcomes waste capacity, and the second leaves a real branch uncovered. Mixture heads in
+high-dimensional prediction tasks are reported to train unstably and to collapse modes <Cite id="makansi2019" />.
+
+The remedies spread the components and keep them alive:
+
+- **Initialise the means apart.** Set the biases of the mean head to $K$ quantiles of the targets, or to $k$-means
+  centres of them, with small weights, so each component starts on a different part of the target range.
+- **Start with equal weights** by initialising the logit head near zero, and use a smaller learning rate on it than on
+  the means.
+- **Regularise the weights**, for example with a small bonus for the entropy of the batch-averaged $\pi$.
+- **Choose $K$ by validation NLL.** Too few components force averaging between branches; extra components usually fade
+  to near-zero weight and cost little.
+
+### Gradient scale and the mean-variance trade-off
+
+The mean gradient $\gamma_k(\muvec_k - \yvec)/\sigma_k^2$ is large for narrow components and small for broad ones. Early
+in training a narrow component can take steps large enough to diverge. Clipping the gradient norm is the standard fix;
+the figure clips at 10. Late in training a broad component learns its mean slowly, and a network can settle on a poor
+mean with an inflated variance. This is the same problem that heteroscedastic networks have, and the β-NLL weighting,
+which multiplies each term by a stop-gradient copy of $\sigma^{2\beta}$, carries over to each component
+<Cite id="seitzer2022" />.
+
+### Isotropic components in several dimensions
+
+With $\sigma_k^2\Imat$ the target dimensions are independent within a component. Correlated outputs then need many
+components, one per region of the joint distribution. Diagonal or full covariances fix this at the cost of more outputs.
+Graves used bivariate Gaussians with a predicted correlation for pen offsets <Cite id="graves2013generating" />.
+
+## Relation to other models
+
+- <NoteLink to="heteroscedastic-regression">Heteroscedastic regression</NoteLink> is the case $K = 1$: one Gaussian
+  whose mean and variance depend on $\xvec$.
+- A <NoteLink to="gaussian-mixture-model">Gaussian mixture model</NoteLink> is the case with no input: fixed
+  $\pi_k$, $\muvec_k$ and $\sigma_k$, fitted by expectation-maximisation.
+- A <NoteLink to="mixture-of-experts">mixture of experts</NoteLink> also has input-dependent weights from a gating
+  network, and each expert defines one component, but each expert is a separate network with its own parameters
+  <Cite id="jacobs1991" />. In an MDN all components are read from one shared body.
+- Conditional <NoteLink to="normalising-flow">normalising flows</NoteLink> and
+  <NoteLink to="diffusion-policies">diffusion models</NoteLink> represent conditional densities of any shape and scale
+  to high-dimensional targets. They cost more to train and to sample from than a mixture head.
+- <NoteLink to="quantile-regression">Quantile regression</NoteLink> predicts quantiles of
+  $p(y \mid \xvec)$ instead of a density. It needs no distributional form but does not separate the branches.
+
+## In practice
+
+MDN heads were the standard output layer of sequence generators for continuous data. Graves predicted pen offsets for
+handwriting with a recurrent network and a mixture of bivariate Gaussians <Cite id="graves2013generating" />. Sketch-RNN
+generated drawings the same way and sampled with a temperature $\tau$ that scales the logits by $1/\tau$ and the
+variances by $\tau$, trading diversity for fidelity <Cite id="ha2017sketch" />. World Models used a recurrent MDN to
+predict the next latent state of an environment, where a mixture represents several possible futures
+<Cite id="ha2018" />.
+
+In robot learning, mixture-of-Gaussians action heads were a common way to represent several valid actions in behaviour
+cloning. Diffusion policies were introduced as an alternative that represents action distributions of any shape
+<Cite id="chi2023" />. MDN heads remain a cheap choice when the target has a few dimensions and a few modes: they cost
+one forward pass to evaluate and one categorical draw plus one Gaussian draw to sample.
+
+Typical settings: standardised inputs and targets, $K$ between 3 and 20 chosen by validation NLL, a floored exponential
+or softplus for $\sigma_k$, <NoteLink to="adam">Adam</NoteLink> with a <Gloss name="learning-rate">learning rate</Gloss>
+around $10^{-3}$, <NoteLink to="gradient-clipping">gradient-norm clipping</NoteLink>, and held-out NLL as the
+model-selection criterion.

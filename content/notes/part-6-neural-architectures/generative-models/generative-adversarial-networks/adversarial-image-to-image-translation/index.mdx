@@ -2,27 +2,154 @@
 title: 'Image-to-image translation with GANs'
 kind: technique
 summary: 'Pix2pix trains a conditional GAN with a patch discriminator and an L1 loss on paired images. CycleGAN learns unpaired translation with two generators and a cycle-consistency loss $\norm{G(F(\yvec)) - \yvec}_1$ that keeps the content.'
-tags: [generative-models, adversarial-training, computer-vision]
-aliases: ['pix2pix', 'CycleGAN', 'cycle consistency', 'PatchGAN', 'unpaired image translation']
+tags: [generative-models, adversarial-training, computer-vision, conditional-generation, worked-example]
+aliases: ['pix2pix', 'CycleGAN', 'cycle consistency', 'cycle-consistency loss', 'PatchGAN', 'patch discriminator', 'unpaired image translation', 'paired image translation']
 requires: [conditional-generative-adversarial-network]
-related: [fully-convolutional-network-and-u-net]
-references: []
-status: stub
-updated: 2026-10-17
+related: [fully-convolutional-network-and-u-net, receptive-field-and-dilated-convolution, domain-adaptation, semantic-segmentation, diffusion-conditioning-and-control]
+references: [isola2017pix2pix, zhu2017cyclegan, park2020cut, chu2017steganography, wang2018pix2pixhd, park2019spade, mao2017lsgan, mirza2014]
+status: draft
+updated: 2026-12-05
 ---
 
+import { CycleMaps } from './CycleMaps'
+
 <Definition>
-To be written.
+**Image-to-image translation** maps an image of one kind to the corresponding image of another kind: a label map to a
+photo, a sketch to a shoe, a day scene to a night scene. Two <Gloss name="gan" /> methods define the field. **Pix2pix**
+learns the map from paired examples $(\xvec, \yvec)$ with a
+<NoteLink to="conditional-generative-adversarial-network">conditional GAN</NoteLink> whose discriminator judges image
+patches, plus an L1 loss to the target <Cite id="isola2017pix2pix" />. **CycleGAN** learns from two unpaired collections
+with two generators $G: \mathcal{X} \to \mathcal{Y}$ and $F: \mathcal{Y} \to \mathcal{X}$, each trained adversarially,
+and a **cycle-consistency** loss that makes $F(G(\xvec)) \approx \xvec$ and $G(F(\yvec)) \approx \yvec$
+<Cite id="zhu2017cyclegan" />.
 </Definition>
 
 ## Problem
 
+Many vision tasks produce an image from an image: colourisation, super-resolution, rendering a segmentation map as a
+photo, turning an aerial photo into a map. A network trained with a pixel loss alone, such as the <Gloss name="mse">mean
+squared error</Gloss> to the target, predicts the conditional mean of the target. Where several outputs are plausible,
+the mean of them is blurry: the average of a red car and a blue car is a brownish smear.
+
+A conditional GAN replaces part of the pixel loss with a learned judge of realism, which rewards a sharp sample from the
+conditional distribution over the blurry mean. Two difficulties remain. Paired data are expensive or impossible to
+collect: no photo of a horse has a matching photo of the same horse as a zebra. And an adversarial loss alone does not
+tie the output to the input: any output that looks like a real target image satisfies it.
+
 ## Mechanism
+
+### Pix2pix: paired translation
+
+Given pairs $(\xvec, \yvec)$ of a source image and its target, pix2pix trains a generator $G(\xvec)$ and a
+discriminator $D(\xvec, \yvec)$ that sees the source and a candidate target stacked as channels
+<Cite id="isola2017pix2pix" />. The objective is
+
+$$
+G^\star = \arg\min_G \max_D\ \mathcal{L}_{\text{cGAN}}(G, D) + \lambda\, \expect_{\xvec, \yvec}\brack{\norm{\yvec - G(\xvec)}_1},
+$$
+
+with $\mathcal{L}_{\text{cGAN}}$ the conditional GAN value and $\lambda = 100$ in the original paper. The two terms have
+separate jobs. The L1 term pins the low-frequency content of the output to the target: it is minimised by the
+conditional median, and it blurs less than the squared error. The adversarial term supplies the high-frequency detail
+that L1 averages away.
+
+**The patch discriminator.** The L1 term already handles global structure, so the discriminator needs to judge only
+local texture. PatchGAN is a fully convolutional discriminator whose output is a grid of logits, each one judging one
+patch of the input; the loss averages over the grid. Its patch size is its
+<NoteLink to="receptive-field-and-dilated-convolution">receptive field</NoteLink>, 70 × 70 pixels in the standard
+design. A patch discriminator has fewer parameters than a whole-image one, runs on images of any size, and treats the
+image as a field of independent patches.
+
+**The generator** is a <NoteLink to="fully-convolutional-network-and-u-net">U-Net</NoteLink>: an
+encoder-decoder with skip connections between mirrored layers, so fine spatial detail of
+the input (edges, positions) passes straight to the output instead of through the bottleneck. Pix2pix drops the noise
+input $\zvec$; <NoteLink to="dropout">dropout</NoteLink> provides the only randomness, and the outputs vary little.
+
+### CycleGAN: unpaired translation
+
+Given samples from $p_X$ (horses) and from $p_Y$ (zebras) with no pairing, CycleGAN trains two generators and two
+discriminators: $D_Y$ tells real $\yvec$ from $G(\xvec)$, and $D_X$ tells real $\xvec$ from $F(\yvec)$
+<Cite id="zhu2017cyclegan" />. The adversarial losses alone admit many solutions. Any map $G$ that pushes $p_X$ onto
+$p_Y$ wins the game, including maps that send every horse to an unrelated zebra or permute the zebras among
+themselves. The cycle-consistency loss restricts the solutions:
+
+$$
+\mathcal{L}_{\text{cyc}}(G, F) = \expect_{\xvec \sim p_X}\brack{\norm{F(G(\xvec)) - \xvec}_1} +
+\expect_{\yvec \sim p_Y}\brack{\norm{G(F(\yvec)) - \yvec}_1}.
+$$
+
+The full objective is
+$\mathcal{L}_{\text{GAN}}(G, D_Y) + \mathcal{L}_{\text{GAN}}(F, D_X) + \lambda\, \mathcal{L}_{\text{cyc}}(G, F)$, with
+$\lambda = 10$ and the least-squares GAN loss <Cite id="mao2017lsgan" />.
+
+A zero cycle loss means $F \circ G$ is the identity on the data, so $G$ is injective on $p_X$: two different horses
+cannot map to the same zebra, since $F$ could not then recover both. Cycle consistency rules out collapse and many
+arbitrary maps, but not all of them: any bijection that matches the distributions has zero cycle loss. In practice the
+generator's architecture breaks the tie. A convolutional generator with a limited receptive field changes local
+appearance (stripes, colour, texture) far more easily than it moves content across the image, so the learned map keeps
+the layout of the input.
+
+<CycleMaps />
 
 ## Worked example
 
+**A round trip.** Take two-pixel images. Let the learned maps be
+
+$$
+G(\xvec) = \begin{pmatrix} x_1 + x_2 \\ x_2 - x_1 \end{pmatrix}, \qquad
+F(\yvec) = \begin{pmatrix} 0.5\, y_1 - 0.4\, y_2 \\ 0.5\, y_1 + 0.5\, y_2 \end{pmatrix}.
+$$
+
+1. The source $\xvec = (1, 2)$ maps to $G(\xvec) = (3, 1)$.
+2. Mapping back gives $F(3, 1) = (1.5 - 0.4,\ 1.5 + 0.5) = (1.1, 2.0)$.
+3. The forward cycle error is $\abs{1.1 - 1} + \abs{2.0 - 2} = 0.1$.
+4. A target $\yvec = (4, 0)$ maps to $F(\yvec) = (2, 2)$, and $G(2, 2) = (4, 0)$, so its backward cycle error is 0.
+5. With $\lambda = 10$, these two samples add $10 \times (0.1 + 0) = 1.0$ to the generators' loss. The exact inverse
+   of $G$ has first row $(0.5, -0.5)$ and second row $(0.5, 0.5)$, for which both cycle errors are zero.
+
+**The patch size.** The 70 × 70 PatchGAN stacks five 4 × 4 convolutions with strides 2, 2, 2, 1 and 1. Working back
+from one output logit, the receptive field grows as $r \leftarrow (r - 1)s + k$ for each layer of kernel $k$ and
+stride $s$: $1 \to 4 \to 7 \to 16 \to 34 \to 70$. On a 256 × 256 input the output is a 30 × 30 grid of logits,
+so the discriminator judges 900 overlapping patches of 70 × 70 pixels.
+
 ## Cost
+
+- Pix2pix costs one generator and one discriminator, the same as a conditional GAN. The patch discriminator is smaller
+  than a whole-image one.
+- CycleGAN trains two generators and two discriminators, and each generator step runs both generators twice (for the
+  forward and backward cycles). A CycleGAN step costs about twice a pix2pix step.
+- CycleGAN updates the discriminators on a buffer of the 50 most recent generated images instead of only the latest
+  ones, which damps oscillation at the cost of memory for the buffer <Cite id="zhu2017cyclegan" />.
 
 ## Trade-offs
 
+- **Paired against unpaired.** Paired data let pix2pix learn the exact correspondence. Without pairs CycleGAN must
+  infer it, and it can change content the user wanted kept, such as an object's shape or a face's identity.
+- **Cycle consistency against large changes.** The cycle loss favours maps that keep all the information of the
+  input. Translations that should discard or add structure, such as cat to dog with a change of shape, fail or produce
+  only texture changes.
+- **One-sided alternatives.** Contrastive unpaired translation (CUT) drops the second generator. It keeps content by a
+  patchwise contrastive loss that makes each output patch closer to the input patch at the same location than to
+  other input patches <Cite id="park2020cut" />.
+- **Resolution and semantics.** Pix2pixHD adds multi-scale discriminators and a coarse-to-fine generator for 2048 ×
+  1024 outputs <Cite id="wang2018pix2pixhd" />. SPADE feeds the label map into every normalisation layer instead of
+  only the input, so the layout is not washed out by normalisation <Cite id="park2019spade" />.
+
+<NoteLink to="diffusion-models">Diffusion models</NoteLink> conditioned on an input image, through concatenation or
+control networks, now produce the highest quality translations (see
+<NoteLink to="diffusion-conditioning-and-control">diffusion conditioning and control</NoteLink>). GAN translators stay
+in use where a single forward pass matters, where paired data are scarce, and in <NoteLink to="domain-adaptation">domain
+adaptation</NoteLink>, where a CycleGAN maps labelled synthetic images towards the look of unlabelled real ones.
+
 ## Pitfalls
+
+- **Hidden information.** A CycleGAN can satisfy the cycle loss by encoding the source image in a nearly invisible
+  high-frequency signal in its output, which $F$ decodes <Cite id="chu2017steganography" />. The cycle loss is then near
+  zero while the visible output has lost content, and small perturbations of the output break the round trip.
+- **Hallucinated content.** In medical or scientific images, a translator trained on unpaired data can add or remove
+  structures, such as lesions, to match the target domain's statistics. A realistic output is not evidence of a
+  faithful one.
+- **The L1 weight.** With $\lambda$ too small pix2pix produces sharp but wrong outputs; with $\lambda$ too large the
+  output approaches the blurry L1 solution.
+- **Mode collapse to the input.** With the cycle loss weighted heavily, $G$ can stay close to the identity and change
+  the input too little to fool $D_Y$.

@@ -1,19 +1,10 @@
-import { useMemo, useState } from 'react'
-import {
-  choice,
-  Curve,
-  Figure,
-  formatNumber,
-  Handle,
-  Plot,
-  Raster,
-  Readout,
-  seriesLayers,
-  type SeriesSpec,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
-import { linspace, toFlat } from 'aifn-compute/foundation/tensor'
+import { useCallback, useMemo, useState } from 'react'
+import { cartesian, heatmap, lines, points } from 'omai-render/charts'
+import { extentOf, type Figure, niceRange, padRange, type Range, unionRange } from 'omai-render/figure'
+import { Choice, DraggablePoints, FigureFrame, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { linspace, toFlat } from 'omai-engine/tensor'
+import palette from '@design/palette.json'
 
 type Vec = [number, number]
 type Fn = {
@@ -26,6 +17,7 @@ const WIDTH = 0.5
 const hill = (dx: number, dy: number) => Math.exp(-(dx * dx + dy * dy) / (2 * WIDTH ** 2))
 
 const FUNCTIONS: Record<'hills' | 'ridge', Fn> = {
+  // Two narrow bumps on a flat plain: the slices cut through clearly shaped peaks.
   // Two narrow bumps on a flat plain: the slices cut through clearly shaped peaks.
   hills: {
     f: (x, y) => hill(x - 1, y) + 0.8 * hill(x + 1, y - 1),
@@ -43,92 +35,146 @@ const AXIS = toFlat(linspace(-2.5, 2.5, 51))
 const LINE = toFlat(linspace(-2.5, 2.5, 200))
 const TANGENT = 0.7
 
+/** An axis range that grows to cover each new fit of the data and never shrinks, so the axis holds still. */
+function useHeldRange(fit: Range): Range {
+  const [held, setHeld] = useState<Range>(fit)
+  const next = unionRange([held, fit]) ?? fit
+  if (next[0] !== held[0] || next[1] !== held[1]) setHeld(next)
+  return next
+}
+
 /** A surface with two perpendicular slices through a point; each slice's slope there is one partial derivative. */
 export function Slices() {
-  const state = useFigureState({
-    name: choice<keyof typeof FUNCTIONS>(
-      [
-        { value: 'hills', label: 'two hills' },
-        { value: 'ridge', label: 'ridge' },
-      ],
-      'hills',
-      { label: 'function' },
-    ),
-  })
+  const { values, set } = useParams({ name: 'hills' as keyof typeof FUNCTIONS })
   const [point, setPoint] = useState<Vec>([0.6, 0.4])
-  const fn = FUNCTIONS[state.name]
+  const tokens = useTokens()
+  const fn = FUNCTIONS[values.name]
   const [px, py] = point
 
-  const z = useMemo(() => AXIS.map((y) => AXIS.map((x) => fn.f(x, y))), [fn])
+  // The surface is painted once per function, not on every drag.
+  const surface = useMemo(
+    () =>
+      heatmap(
+        AXIS.map((y) => AXIS.map((x) => fn.f(x, y))),
+        { x: AXIS, y: AXIS, ramp: palette.sequential, label: 'f' },
+      ),
+    [fn],
+  )
   const fx = fn.fx(px, py)
   const fy = fn.fy(px, py)
   const f0 = fn.f(px, py)
 
-  const overlay = useMemo(
-    () =>
-      [
-        { name: 'slice y = y₀', x: [LINE[0], LINE[LINE.length - 1]], y: [py, py], slot: 1 },
-        { name: 'slice x = x₀', x: [px, px], y: [LINE[0], LINE[LINE.length - 1]], slot: 2 },
-      ] as const,
-    [px, py],
+  const lo = LINE[0]
+  const hi = LINE[LINE.length - 1]
+  const buildSurface = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          surface,
+          lines([
+            { name: 'slice y = y₀', x: [lo, hi], y: [py, py], colour: tokens.tab1 },
+            { name: 'slice x = x₀', x: [px, px], y: [lo, hi], colour: tokens.tab2 },
+          ]),
+        ],
+        { figure: fig, x: { label: 'x', limits: [lo, hi] }, y: { label: 'y', limits: [lo, hi] } },
+      ),
+    [surface, px, py, lo, hi, tokens],
   )
-  const slice = (along: 'x' | 'y'): SeriesSpec[] => {
-    const values = LINE.map((t) => (along === 'x' ? fn.f(t, py) : fn.f(px, t)))
+
+  const yRange: Range = [-0.1, 1.15]
+  const sliceLayers = (along: 'x' | 'y') => {
+    const ys = LINE.map((t) => (along === 'x' ? fn.f(t, py) : fn.f(px, t)))
     const at = along === 'x' ? px : py
     const slope = along === 'x' ? fx : fy
     return [
-      { name: along === 'x' ? 'f(x, y₀)' : 'f(x₀, y)', type: 'line', x: LINE, y: values, slot: along === 'x' ? 1 : 2 },
-      {
-        name: 'tangent',
-        type: 'line',
-        x: [at - TANGENT, at + TANGENT],
-        y: [f0 - TANGENT * slope, f0 + TANGENT * slope],
-        slot: 0,
-        dashed: true,
-      },
-      { name: 'point', type: 'scatter', x: [at], y: [f0], emphasis: true },
+      lines([
+        {
+          name: along === 'x' ? 'f(x, y₀)' : 'f(x₀, y)',
+          x: LINE,
+          y: ys,
+          colour: along === 'x' ? tokens.tab1 : tokens.tab2,
+        },
+        {
+          name: 'tangent',
+          x: [at - TANGENT, at + TANGENT],
+          y: [f0 - TANGENT * slope, f0 + TANGENT * slope],
+          colour: tokens.tab0,
+          dash: 'dashed',
+        },
+      ]),
+      points([{ name: 'point', x: [at], y: [f0], colour: tokens.fg }]),
     ]
   }
+  const xSlice = useHeldRange(niceRange(padRange(extentOf([lo, hi, px - TANGENT, px + TANGENT]) ?? [lo, hi], 0.04)))
+  const ySlice = useHeldRange(niceRange(padRange(extentOf([lo, hi, py - TANGENT, py + TANGENT]) ?? [lo, hi], 0.04)))
+  const buildX = useCallback(
+    (fig: Figure) =>
+      cartesian(sliceLayers('x'), {
+        figure: fig,
+        x: { label: 'x', limits: xSlice },
+        y: { label: 'f(x, y₀)', limits: yRange },
+      }),
+    // sliceLayers reads fn, the point and the slopes
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [fn, px, py, fx, f0, xSlice, tokens],
+  )
+  const buildY = useCallback(
+    (fig: Figure) =>
+      cartesian(sliceLayers('y'), {
+        figure: fig,
+        x: { label: 'y', limits: ySlice },
+        y: { label: 'f(x₀, y)', limits: yRange },
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [fn, px, py, fy, f0, ySlice, tokens],
+  )
 
   const clamp = (v: number) => Math.round(Math.min(Math.max(v, AXIS[0]), AXIS[AXIS.length - 1]) * 100) / 100
-  const yRange: [number, number] = [-0.1, 1.15]
-
-  const xAxis = useAxis({ label: 'x' })
-  const yAxis = useAxis({ label: 'y' })
-  const xAxis2 = useAxis({ label: 'x', hold: 'union' })
-  const yAxis2 = useAxis({ label: 'f(x, y₀)', range: yRange })
-  const xAxis3 = useAxis({ label: 'y', hold: 'union' })
-  const yAxis3 = useAxis({ label: 'f(x₀, y)', range: yRange })
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Partial derivatives are slopes of slices"
-      state={state}
       caption="Drag the point on the surface. The orange line holds y fixed and the green line holds x fixed; the two charts below show the surface along each line. The slope of each slice at the point, drawn dashed, is one partial derivative. On the ridge the slice across it is steep while the slice along it is nearly level."
-
-      readouts={
-        <>
-          <Readout label="(x₀, y₀)" value={`(${formatNumber(px)}, ${formatNumber(py)})`} />
-          <Readout label="∂f/∂x" value={formatNumber(fx)} />
-          <Readout label="∂f/∂y" value={formatNumber(fy)} />
-        </>
+      controls={
+        <Choice
+          label="function"
+          value={values.name}
+          onChange={(v) => set({ name: v })}
+          options={[
+            { value: 'hills', label: 'two hills' },
+            { value: 'ridge', label: 'ridge' },
+          ]}
+          width="auto"
+        />
       }
+      readouts={[
+        { label: '(x₀, y₀)', value: `(${formatNumber(px)}, ${formatNumber(py)})` },
+        { label: '∂f/∂x', value: formatNumber(fx) },
+        { label: '∂f/∂y', value: formatNumber(fy) },
+      ]}
     >
       <div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-        <Plot x={xAxis} y={yAxis} height={400}>
-          <Raster x={AXIS} y={AXIS} z={z} valueLabel={'f'} />
-          <Curve {...overlay[0]} live />
-          <Curve {...overlay[1]} live />
-          <Handle kind="point" at={point} label="point" onDrag={([x, y]) => setPoint([clamp(x), clamp(y)])} />
-        </Plot>
+        <ResponsiveChart
+          aspect={1.1}
+          build={buildSurface}
+          overlay={
+            <DraggablePoints
+              points={[point]}
+              labels={['point']}
+              colour={tokens.fg}
+              onChange={(pts) => {
+                const p = pts[0]
+                if (p !== undefined) setPoint([clamp(p[0]), clamp(p[1])])
+              }}
+            />
+          }
+        />
         <div className="space-y-2">
-          <Plot x={xAxis2} y={yAxis2} height={190}>
-            {seriesLayers(slice('x'))}
-          </Plot>
-          <Plot x={xAxis3} y={yAxis3} height={190}>
-            {seriesLayers(slice('y'))}
-          </Plot>
+          <ResponsiveChart aspect={1.5} narrowAspect={1.8} build={buildX} />
+          <ResponsiveChart aspect={1.5} narrowAspect={1.8} build={buildY} />
         </div>
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

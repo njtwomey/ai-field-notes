@@ -1,28 +1,213 @@
 ---
 title: 'Logit lens'
 kind: technique
-summary: 'The logit lens applies the final normalisation and unembedding to the residual stream after each layer, giving one next-token distribution per layer. It shows where a prediction forms; the tuned lens fits an affine map per layer to correct the drift between layers.'
-tags: [transformer, interpretability]
+summary: 'The logit lens applies a transformer''s final normalisation and unembedding to the residual stream after every block, giving one next-token distribution per depth that shows where a prediction forms. The tuned lens first passes each depth through a trained affine map.'
+tags: [transformer, interpretability, worked-example]
 aliases: ['tuned lens']
 requires: [residual-stream-view, embeddings-and-output-heads]
-related: [attention-head-analysis, activation-patching]
-references: []
-status: stub
-updated: 2026-10-17
+related: [attention-head-analysis, activation-patching, probing-classifiers, kullback-leibler-divergence, induction-heads-and-circuits]
+references: [nostalgebraist2020, belrose2023, wendler2024, elhage2021]
+status: draft
+updated: 2026-12-05
 ---
 
+import { LensMap } from './LensMap'
+
 <Definition>
-To be written.
+The **logit lens** reads the <NoteLink to="residual-connections">residual stream</NoteLink> of a transformer after each
+block through the model's own output layer: the final normalisation, the unembedding $\Wmat_U \in \reals^{d \times V}$
+and a softmax over the $V$ tokens of the vocabulary. A model with $L$ blocks gives $L + 1$ next-token distributions at
+every position, one per depth, and the last of them is the model's output <Cite id="nostalgebraist2020" />. The **tuned
+lens** first maps the stream at each depth through an affine **translator**, trained so that the resulting distribution
+matches the model's output <Cite id="belrose2023" />.
 </Definition>
 
 ## Problem
 
+A hidden state of a transformer is a vector of a few thousand numbers. Its coordinates have no names, and the
+<NoteLink to="residual-stream-view">residual stream view</NoteLink> shows that they have no privileged basis either.
+Saying what a layer represents needs a decoder that turns the vector into something readable.
+
+A <NoteLink to="probing-classifiers">probe</NoteLink> is a decoder trained for one property. It needs labelled examples,
+and it can decode information that the model never uses. The output head is a decoder that the model already has:
+training made it turn the final stream into a distribution over the vocabulary. Applying the same head to an earlier
+stream asks a narrower question, with no training and no labels: which tokens would the model predict if no later block
+wrote anything.
+
+The question has a useful answer because the stream is a sum. Each block adds its output to the stream instead of
+replacing it, so the stream after block $\ell$ is part of the final stream, and the final prediction is built by adding
+to it. Reading the lens at every depth shows at which block the eventual answer becomes the top token, which blocks
+change it, and which early guesses are overwritten.
+
 ## Mechanism
+
+### The logit lens
+
+Fix one position of one prompt. Let $\xvec_0 \in \reals^d$ be the stream entering the first block, the token's
+embedding, and $\xvec_\ell$ the stream after block $\ell$, for $\ell = 1, \dots, L$. Block $\ell$ adds a vector
+$\fvec_\ell \in \reals^d$, so $\xvec_\ell = \xvec_{\ell-1} + \fvec_\ell$. The vector $\fvec_\ell$ depends on earlier
+positions through attention, but at this position it is one vector. The model's logits are
+
+$$
+\zvec = \operatorname{norm}(\xvec_L)\,\Wmat_U \in \reals^V, \qquad \pvec = \operatorname{softmax}(\zvec),
+$$
+
+where $\operatorname{norm}$ is the final normalisation. For <Gloss name="rmsnorm" /> with gain $\gvec \in \reals^d$,
+
+$$
+\operatorname{norm}(\xvec) = \frac{\gvec \odot \xvec}{\rho(\xvec)}, \qquad \rho(\xvec) = \sqrt{\tfrac1d \norm{\xvec}^2 + \epsilon},
+$$
+
+with $\odot$ the elementwise product and $\epsilon$ a small constant. The logit lens at depth $\ell$ applies the same
+map to $\xvec_\ell$:
+
+$$
+\zvec_\ell = \operatorname{norm}(\xvec_\ell)\,\Wmat_U, \qquad \qvec_\ell = \operatorname{softmax}(\zvec_\ell), \qquad \ell = 0, \dots, L.
+$$
+
+At $\ell = L$ it returns the model's output, $\qvec_L = \pvec$. Four summaries of $\qvec_\ell$ are read in practice: its
+top token; the probability or the rank of a chosen token, usually the model's final answer; its entropy; and the
+<Gloss name="kl" /> $\KL(\pvec \,\|\, \qvec_\ell)$ from the model's output, which is zero at the last depth and measures
+how far the depth is from the final prediction.
+
+### What the lens leaves out
+
+The relation between a lens reading and the output follows from the sum. Fold the gain into the unembedding,
+$\Wmat' = \operatorname{diag}(\gvec)\,\Wmat_U$, so that $\operatorname{norm}(\xvec)\Wmat_U = \xvec\Wmat' / \rho(\xvec)$.
+Substituting $\xvec_L = \xvec_\ell + \sum_{k > \ell} \fvec_k$ gives
+
+$$
+\begin{aligned}
+\zvec &= \frac{\xvec_\ell\Wmat'}{\rho(\xvec_L)} + \sum_{k=\ell+1}^{L} \frac{\fvec_k\Wmat'}{\rho(\xvec_L)} \\
+&= \frac{\rho(\xvec_\ell)}{\rho(\xvec_L)}\,\zvec_\ell + \sum_{k=\ell+1}^{L} \frac{\fvec_k\Wmat'}{\rho(\xvec_L)}.
+\end{aligned}
+$$
+
+The output logits are the lens logits at depth $\ell$, multiplied by a positive factor, plus one term per later block.
+The factor acts like an inverse temperature: it changes how confident the distribution is but not the order of the
+tokens. The terms $\fvec_k\Wmat'/\rho(\xvec_L)$ are the **direct logit contributions** of the later blocks, each block's
+write read straight through the output head. The lens at depth $\ell$ is therefore exactly the model's output with the
+direct writes of blocks $\ell + 1$ to $L$ removed and the temperature changed. It is close to the output when the later
+blocks write little into the directions that $\Wmat_U$ reads. A <NoteLink to="layer-normalisation">layer
+normalisation</NoteLink> also subtracts the mean of the coordinates, which is linear, and adds a bias, which is the same
+constant for every depth, so the same decomposition holds. Because the normalisation divides by $\rho$, the lens ignores
+the length of $\xvec_\ell$: multiplying the stream by any positive number leaves $\qvec_\ell$ unchanged.
+
+### Why the lens can mislead
+
+The unembedding was trained to read the final stream only. Earlier streams can carry the eventual prediction in
+directions that a later block moves into the space $\Wmat_U$ reads. They can also hold large components that later
+blocks cancel. The lens then reports a distribution that the model never acts on. Belrose et al. found the logit lens
+unreliable on several model families, among them BLOOM, OPT 125M and GPT-Neo, and attributed this to **representational
+drift**: the covariance of the hidden states changes from layer to layer, and a few high-variance dimensions appear in
+some layers and not others <Cite id="belrose2023" />.
+
+### The tuned lens
+
+The tuned lens inserts one affine map per depth before the output layer:
+
+$$
+\qvec_\ell^{\text{tuned}} = \operatorname{softmax}\paren{\operatorname{norm}(\xvec_\ell\Amat_\ell + \bvec_\ell)\,\Wmat_U}, \qquad \ell = 0, \dots, L - 1,
+$$
+
+with $\Amat_\ell \in \reals^{d \times d}$ and $\bvec_\ell \in \reals^d$. The model stays frozen. The translators are
+fitted by minimising $\expect\left[\KL(\pvec \,\|\, \qvec_\ell^{\text{tuned}})\right]$ over the positions of a text
+corpus, starting from $\Amat_\ell = \eye$ and $\bvec_\ell = \zeros$, so that training starts at the logit lens
+<Cite id="belrose2023" />. The divergence is taken from the output to the lens, so a lens is penalised most for giving
+low probability to tokens the model predicts.
+
+An affine map can undo a change of basis between depth $\ell$ and the output, and a shift. If the stream at depth $\ell$
+carries the final answer in rotated or rescaled directions, the right translator recovers it. A translator cannot carry
+out computation that the later blocks still have to do, such as combining information from another position or applying
+a nonlinearity. The tuned lens therefore still shows where a prediction forms. It removes the part of the logit lens's
+error that comes from the basis. Belrose et al. checked that the tuned lens relies on the same directions as the model:
+removing a direction changed the tuned lens's output and the model's output by amounts with Spearman correlation 0.89
+for Pythia 410M at layer 18 <Cite id="belrose2023" />.
+
+### In practice
+
+The logit lens is the first thing usually run on a new model, because it needs only a hook on the stream and the model's
+own head. On <Gloss name="gpt-2" /> it showed predictions moving toward the final output well before the last layer, and
+the current input token disappearing from the readings after the first block <Cite id="nostalgebraist2020" />. Wendler
+et al. applied it to <Gloss name="llama" /> 2 on prompts in languages other than English with a single-token answer.
+Middle layers already gave the right word, but its English version had higher probability than its version in the
+prompt's language, and only the last layers moved toward the prompt's language <Cite id="wendler2024" />. A tuned lens
+is trained once per model and then used the same way. Belrose et al. also used the trajectory of tuned-lens predictions
+across layers as features for detecting prompt-injection attacks, with near-perfect <Gloss name="auroc" /> on several
+tasks; a baseline based on the <NoteLink to="mahalanobis-distance">Mahalanobis distance</NoteLink> of the activations
+did about as well <Cite id="belrose2023" />.
 
 ## Worked example
 
+Take a stream of width $d = 2$, three tokens A, B and C, and an unembedding with columns $\uvec_A = (2, 0)$,
+$\uvec_B = (0, 2)$ and $\uvec_C = (-1, -1)$. The final normalisation is RMSNorm with unit gain and $\epsilon = 0$, so
+$\rho(\xvec) = \norm{\xvec}/\sqrt2$. The embedding is $\xvec_0 = (1, 0)$, block 1 writes $\fvec_1 = (-0.5, 0.5)$ and
+block 2 writes $\fvec_2 = (0, 1)$.
+
+1. **Depth 0.** $\rho(\xvec_0) = 0.707$, so $\operatorname{norm}(\xvec_0) = (1.414, 0)$. The logits are
+   $(2.83, 0, -1.41)$ and the lens distribution is $(0.93, 0.06, 0.01)$. The lens predicts A with confidence.
+2. **Depth 1.** $\xvec_1 = (0.5, 0.5)$, $\rho = 0.5$, $\operatorname{norm}(\xvec_1) = (1, 1)$. The logits are
+   $(2, 2, -2)$ and the distribution is $(0.50, 0.50, 0.01)$. A and B are tied.
+3. **Depth 2, the output.** $\xvec_2 = (0.5, 1.5)$, $\rho = 1.118$, $\operatorname{norm}(\xvec_2) = (0.447, 1.342)$. The
+   logits are $(0.89, 2.68, -1.79)$ and the model predicts B with probability 0.85.
+4. **Check the decomposition at depth 1.** The factor is $\rho(\xvec_1)/\rho(\xvec_2) = 0.447$, so the rescaled lens
+   logits are $(0.89, 0.89, -0.89)$. Block 2's direct contribution is
+   $\fvec_2\Wmat_U/\rho(\xvec_2) = (0, 2, -1)/1.118 = (0, 1.79, -0.89)$. Their sum is $(0.89, 2.68, -1.79)$, the output
+   logits.
+5. **Divergence from the output.** $\KL(\pvec \,\|\, \qvec_0) = 2.05$ nats, $\KL(\pvec \,\|\, \qvec_1) = 0.28$ nats and
+   $\KL(\pvec \,\|\, \qvec_2) = 0$.
+
+The answer B forms in two steps: block 1 removes the embedding's preference for A, and block 2 writes B. Step 4 shows
+that the reading at depth 1 differs from the output only by block 2's direct write and a change of temperature.
+
+The figure trains a transformer with three blocks on sequences of residues modulo 5 in which each token from the third
+on is the sum of the two before it, so the model must fetch the previous token by attention before it can predict. With
+the defaults, 200 steps of <NoteLink to="adam">Adam</NoteLink> give a held-out loss of 0.22 nats per token, against a
+floor of 0.15 set by the first next token, which cannot be predicted. The mean divergence from the output is 2.17, 1.92
+and 0.40 nats under the logit lens at depths 0, 1 and 2, and 1.41, 0.68 and 0.08 nats under the tuned lens. At the
+embedding the logit lens does worse than a uniform guess, because the embedding's own reading is confidently wrong; the
+tuned lens learns to fall back to a near-uniform distribution. Most of the answer is readable after block 2. Other seeds
+give the same order at every depth.
+
+<LensMap />
+
 ## Cost
+
+The logit lens costs one forward pass plus the output layer applied at $L + 1$ depths, $(L + 1)\,dV$ multiply-adds per
+position. For a model with $d = 4096$, $L = 32$ and $V = 32{,}000$, such as Llama 2 7B, that is
+$33 \times 4096 \times 32{,}000 \approx 4.3 \times 10^9$ multiply-adds per position, about two thirds of the forward
+pass of a model with 6.7 billion parameters. Keeping every distribution costs $(L + 1)V$ numbers per position, about a
+million in that model, so analyses usually keep only the top tokens, the rank of the answer or the divergence.
+
+A tuned lens has $L$ translators of $d^2 + d$ parameters, about 537 million for the same model, or 8% of its size.
+Training it needs the frozen model's streams and output distributions on a corpus and gradient steps on the translators
+only. In the figure, 100 Adam steps on 64 sequences take about 0.3 s.
 
 ## Trade-offs
 
+- **Logit lens against tuned lens.** The logit lens needs no training and has an exact relation to the output, derived
+  above. The tuned lens is closer to the output at every depth, but it is a trained decoder with $d^2$ parameters per
+  depth, and it reads what is linearly decodable rather than what the model's head reads.
+- **Lens against probe.** A probe can target any property for which labels exist. A lens reads only the next-token
+  distribution, but needs no labels and uses the model's own decoder.
+- **Lens against intervention.** A lens observes. It says what can be read from a depth, not what later blocks use.
+  <NoteLink to="activation-patching">Activation patching</NoteLink> tests whether an activation matters to the output.
+- **Which summary.** The top token alone discards the order and calibration of the other candidates
+  <Cite id="nostalgebraist2020" />. The rank of the final answer and the divergence from the output are more stable
+  across depths.
+
 ## Pitfalls
+
+- **Reading drift as belief.** An early-layer reading can reflect a basis that the output head does not share. A
+  confident wrong token at an early depth, as in the figure's embedding row, says more about the head than about the
+  model's intermediate guess.
+- **Reading confidence as progress.** The factor $\rho(\xvec_\ell)/\rho(\xvec_L)$ changes the confidence of a reading
+  without changing its ranking. Compare ranks or divergences across depths, not raw probabilities.
+- **Reading absence as absence.** Information can sit in directions that $\Wmat_U$ ignores. In the figure, the stream
+  after block 1 already holds the previous token, which the answer needs, but no lens shows it as a token. A probe or a
+  patching experiment can find what the lens misses.
+- **Tied embeddings at depth 0.** With $\Wmat_U = \Wmat_E\transpose$, the reading at depth 0 scores each token by the
+  dot product of its embedding with the current token's embedding, which often makes the current token itself the top
+  prediction. That reading describes the embedding matrix, not a computation.
+- **Translators outside their corpus.** A tuned lens is fitted on one distribution of text. On prompts far from it, a
+  translator can map the stream to distributions the model would not produce.

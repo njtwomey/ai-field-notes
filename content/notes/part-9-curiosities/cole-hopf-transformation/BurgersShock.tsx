@@ -1,22 +1,20 @@
-import { useMemo } from 'react'
-import { heatEquation } from 'aifn-methods/dynamics/pde'
-import { trace } from 'aifn-compute/foundation/trace'
-import { toFlat } from 'aifn-compute/foundation/tensor'
+import { useCallback, useMemo } from 'react'
+import { grid1d, heat1dAlgorithm, periodic } from 'omai-engine/dynamics/pde'
+import { runAlgorithm } from 'omai-engine/trace'
+import { cartesian, lines, type Curve } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  choice,
-  Curve,
-  Figure,
-  float,
-  formatNumber,
+  FigureFrame,
+  NumberField,
   Player,
-  Plot,
-  Readout,
-  slider,
-  toggle,
-  useAxis,
-  useFigureState,
-  usePlayhead,
-} from 'aifn-render'
+  ResponsiveChart,
+  Select,
+  Toggle,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { ReadoutGroups, useKeptPlayback } from '../_shared/figure'
 import {
   characteristics,
   initialPhi,
@@ -40,23 +38,22 @@ const WORK = 8e6
 
 const fmt = (v: number) => formatNumber(v)
 
+const PROFILES: { value: ProfileName; label: string }[] = [
+  { value: 'sine', label: 'sine, u₀ = A sin x' },
+  { value: 'step', label: 'step, u₀ = ±A' },
+]
+
 /** Burgers' equation solved through the heat equation: φ by the engine's finite differences, mapped back to u. */
 export function BurgersShock() {
-  const state = useFigureState({
-    profile: choice<ProfileName>(
-      [
-        { value: 'sine', label: 'sine, u₀ = A sin x' },
-        { value: 'step', label: 'step, u₀ = ±A' },
-      ],
-      'sine',
-      { label: 'initial profile' },
-    ),
-    amp: slider(0.5, 2, 1, { label: 'amplitude A', step: 0.05 }),
-    nu: float(0.05, { label: 'viscosity ν', ge: 0.005, le: 0.5, suggestions: [0.01, 0.02, 0.05, 0.1, 0.2] }),
-    duration: float(3, { label: 'duration t', gt: 0, le: 6, suggestions: [1, 2, 3, 5] }),
-    inviscid: toggle(true, 'inviscid characteristics'),
+  const tk = useTokens()
+  const { values, set } = useParams({
+    profile: 'sine' as ProfileName,
+    amp: 1,
+    nu: 0.05,
+    duration: 3,
+    inviscid: true as boolean,
   })
-  const { profile, amp, nu, duration } = state
+  const { profile, amp, nu, duration } = values
 
   const run = useMemo(() => {
     const target = Math.ceil(L / ((4 * nu) / amp / POINTS_PER_WIDTH)) + 1
@@ -67,27 +64,26 @@ export function BurgersShock() {
     const dt = (DIFFUSION_NUMBER * dx * dx) / nu
     const steps = Math.max(1, Math.ceil(duration / dt))
     const every = Math.max(1, Math.round(steps / FRAMES))
-    const tr = trace(
-      heatEquation({
-        diffusivity: nu,
-        grid: { a: 0, b: L, n },
-        boundary: { kind: 'periodic' },
-        dt,
-        scheme: 'explicit',
-      }),
-      { u0: initialPhi(profile, amp, nu) },
-      steps,
-      { every, keep: 'all', timing: false, stopOnNonFinite: false },
-    )
+    // FTCS on the periodic grid (the last point repeats the first) for `steps` steps of dt, keeping every `every`-th.
+    const heat = heat1dAlgorithm(initialPhi(profile, amp, nu), grid1d(0, L, n), {
+      alpha: nu,
+      left: periodic(),
+      right: periodic(),
+      dt,
+      tEnd: steps * dt,
+      scheme: 'explicit',
+      every,
+    })
+    const { state: done } = runAlgorithm(heat, { maxSteps: steps })
     const xs = Array.from({ length: n }, (_, i) => i * dx)
-    const phis = tr.steps.map((s) => toFlat(s.u))
+    const phis = done.us.map((u) => Array.from(u))
     const us = phis.map((p) => velocityFromPhi(p, dx, nu))
-    return { n, dx, xs, phis, us, times: tr.steps.map((s) => s.time) }
+    return { n, dx, xs, phis, us, times: [...done.ts] }
   }, [profile, amp, nu, duration])
 
   const count = run.times.length
-  const [frame, setFrame] = usePlayhead(count)
-  const at = Math.min(frame, count - 1)
+  const playback = useKeptPlayback(count)
+  const at = Math.min(playback.frame, count - 1)
   const t = run.times[at]
   const u = run.us[at]
   const phi = run.phis[at]
@@ -101,54 +97,103 @@ export function BurgersShock() {
   const chars = useMemo(() => characteristics(u0, t, 600), [u0, t])
   const breaking = profile === 'sine' ? 1 / amp : 0
 
-  const xAxis = useAxis({ label: 'x', range: [0, L] })
-  const uAxis = useAxis({ label: 'u', range: [-1.4 * amp, 1.4 * amp] })
-  const xAxis2 = useAxis({ label: 'x', range: [0, L] })
-  const pAxis = useAxis({ label: 'φ / max φ', range: [0, 1.05] })
-  return (
-    <Figure
-      title="A Burgers shock from the heat equation"
-      state={state}
-      controls={
-        <Player
-          value={at}
-          onChange={setFrame}
-          count={count}
-          label="time"
-          format={(v) => `t = ${formatNumber(run.times[Math.min(v, count - 1)])}`}
-        />
+  const buildU = useCallback(
+    (fig: Figure) => {
+      const curves: Curve[] = [{ name: 'u at t = 0', x: run.xs, y: start, colour: tk.muted }]
+      if (values.inviscid) {
+        curves.push({ name: 'inviscid (characteristics)', x: chars.x, y: chars.u, colour: tk.tab1, dash: 'dashed' })
       }
-      readouts={{
-        now: (
-          <>
-            <Readout label="t" value={fmt(t)} />
-            <Readout
-              label="breaking time 1/A"
-              value={profile === 'sine' ? fmt(breaking) : '0 (a jump from the start)'}
+      curves.push({ name: 'u(x, t)', x: run.xs, y: Array.from(u), colour: tk.tab0 })
+      return cartesian([lines(curves)], {
+        figure: fig,
+        x: { label: 'x', limits: [0, L] },
+        y: { label: 'u', limits: [-1.4 * amp, 1.4 * amp] },
+      })
+    },
+    [run, start, chars, u, values.inviscid, amp, tk],
+  )
+  const buildPhi = useCallback(
+    (fig: Figure) =>
+      cartesian([lines([{ name: 'φ(x, t) / max φ', x: run.xs, y: Array.from(phiShown), colour: tk.tab2 }])], {
+        figure: fig,
+        x: { label: 'x', limits: [0, L] },
+        y: { label: 'φ / max φ', limits: [0, 1.05] },
+      }),
+    [run, phiShown, tk],
+  )
+
+  return (
+    <FigureFrame
+      title="A Burgers shock from the heat equation"
+      width="fill"
+      height="auto"
+      playback={playback}
+      controls={
+        <div className="flex w-full flex-col gap-3">
+          <div className="flex flex-wrap items-end gap-3">
+            <Select label="initial profile" value={profile} options={PROFILES} onChange={(v) => set({ profile: v })} />
+            <NumberField
+              label="amplitude A"
+              value={amp}
+              onChange={(v) => set({ amp: v })}
+              min={0.5}
+              max={2}
+              step={0.05}
             />
-            <Readout label="grid" value={`${run.n} points, Δx = ${fmt(run.dx)}`} />
-          </>
-        ),
-        shock: (
-          <>
-            <Readout label="jump Δu" value={fmt(shock.jump)} />
-            <Readout label="measured width Δu / max(−uₓ)" value={fmt(shock.width)} />
-            <Readout label="predicted width 8ν/Δu" value={fmt(predicted)} />
-            <Readout label="ratio" value={fmt(shock.width / predicted)} />
-            <Readout label="grid points across the width" value={fmt(shock.width / run.dx)} />
-          </>
-        ),
-      }}
+            <NumberField
+              label="viscosity ν"
+              value={nu}
+              onChange={(v) => set({ nu: v })}
+              min={0.005}
+              max={0.5}
+              ladder={[0.01, 0.02, 0.05, 0.1, 0.2]}
+              slider={false}
+            />
+            <NumberField
+              label="duration t"
+              value={duration}
+              onChange={(v) => set({ duration: v })}
+              min={0.01}
+              max={6}
+              ladder={[1, 2, 3, 5]}
+              slider={false}
+            />
+            <Toggle label="inviscid characteristics" value={values.inviscid} onChange={(v) => set({ inviscid: v })} />
+          </div>
+          <div className="flex flex-col gap-1">
+            <span className="text-xs text-muted-foreground">time</span>
+            <Player controller={playback} stamp={(v) => `t = ${formatNumber(run.times[Math.min(v, count - 1)])}`} />
+          </div>
+        </div>
+      }
       caption="Top: the Burgers velocity u(x, t) on a periodic interval, recovered as u = −2ν φₓ/φ from φ, which the heat equation φₜ = ν φₓₓ evolves (bottom, scaled to a maximum of 1). The engine solves the heat equation by explicit finite differences. Play the time. The sine steepens until it breaks at t = 1/A and then carries a shock at x = π; the step makes a shock at x = π and a rarefaction fan at x = 0 from the start. The dashed curve is the inviscid solution by characteristics, which folds over where the viscous solution has its shock. Type a smaller ν: the shock narrows in proportion, and the measured width approaches 8ν/Δu once the shock is narrow compared with the wave."
     >
-      <Plot x={xAxis} y={uAxis} height={280}>
-        <Curve name="u at t = 0" x={run.xs} y={start} muted />
-        {state.inviscid && <Curve name="inviscid (characteristics)" x={chars.x} y={chars.u} slot={1} dashed silent />}
-        <Curve name="u(x, t)" x={run.xs} y={Array.from(u)} slot={0} />
-      </Plot>
-      <Plot x={xAxis2} y={pAxis} height={180}>
-        <Curve name="φ(x, t) / max φ" x={run.xs} y={Array.from(phiShown)} slot={2} />
-      </Plot>
-    </Figure>
+      <div className="flex flex-col gap-3">
+        <ResponsiveChart aspect={720 / 280} narrowAspect={1.4} build={buildU} />
+        <ResponsiveChart aspect={720 / 180} narrowAspect={2} build={buildPhi} />
+        <ReadoutGroups
+          groups={[
+            {
+              title: 'now',
+              items: [
+                { label: 't', value: fmt(t) },
+                { label: 'breaking time 1/A', value: profile === 'sine' ? fmt(breaking) : '0 (a jump from the start)' },
+                { label: 'grid', value: `${run.n} points, Δx = ${fmt(run.dx)}` },
+              ],
+            },
+            {
+              title: 'shock',
+              items: [
+                { label: 'jump Δu', value: fmt(shock.jump) },
+                { label: 'measured width Δu / max(−uₓ)', value: fmt(shock.width) },
+                { label: 'predicted width 8ν/Δu', value: fmt(predicted) },
+                { label: 'ratio', value: fmt(shock.width / predicted) },
+                { label: 'grid points across the width', value: fmt(shock.width / run.dx) },
+              ],
+            },
+          ]}
+        />
+      </div>
+    </FigureFrame>
   )
 }

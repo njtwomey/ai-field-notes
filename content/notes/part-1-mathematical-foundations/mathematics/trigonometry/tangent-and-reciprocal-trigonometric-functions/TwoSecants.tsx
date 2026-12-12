@@ -1,22 +1,22 @@
-import { useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  Curve,
-  Figure,
-  formatNumber,
-  Handle,
-  Plot,
-  Points,
-  Readout,
-  slider,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
-import { FixedHeight } from '../_shared/FixedHeight'
+  DraggableLine,
+  FigureFrame,
+  NumberField,
+  Readouts,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
 import { grid, toDegrees } from '../_shared/geometry'
 
-const PANEL = 300
+const ASPECT = 1.2
 const CAP = 6
-const TH = grid(-1.5 * Math.PI, 1.5 * Math.PI, 721)
+const TH_RANGE: [number, number] = [-1.5 * Math.PI, 1.5 * Math.PI]
+const TH = grid(TH_RANGE[0], TH_RANGE[1], 721)
 const COS = TH.map(Math.cos)
 // sec θ = 1/cos θ, broken (NaN) where it leaves the view so the asymptotes are not joined.
 const SEC = TH.map((t) => {
@@ -33,12 +33,9 @@ const FX = X.map(f)
  * secant line, the line through two points of a curve, whose slope is the difference quotient.
  */
 export function TwoSecants() {
-  const state = useFigureState({
-    theta: slider(-1.5 * Math.PI, 1.5 * Math.PI, 1, { step: 0.01, label: 'angle θ (rad)' }),
-    a: slider(-2, 2, -0.5, { step: 0.01, label: 'first point a' }),
-    b: slider(-2, 2, 1.5, { step: 0.01, label: 'second point b' }),
-  })
-  const { theta, a, b } = state
+  const { values, set } = useParams({ theta: 1, a: -0.5, b: 1.5 })
+  const { theta, a, b } = values
+  const tokens = useTokens()
   const sec = 1 / Math.cos(theta)
 
   const line = useMemo(() => {
@@ -48,53 +45,140 @@ export function TwoSecants() {
   }, [a, b])
   const alpha = Math.atan(line.slope)
 
-  const tx = useAxis({ label: 'θ (rad)', range: [-1.5 * Math.PI, 1.5 * Math.PI] })
-  const ty = useAxis({ label: 'value', range: [-CAP, CAP] })
-  const xx = useAxis({ label: 'x', range: [-2, 2] })
-  const xy = useAxis({ label: 'y', range: [-1, 3] })
+  const buildSec = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'cos θ', x: TH, y: COS, colour: tokens.muted, dash: 'dashed' },
+            { name: 'sec θ', x: TH, y: SEC, colour: tokens.tab0 },
+          ]),
+          ...(Math.abs(sec) <= CAP
+            ? [points([{ name: '(θ, sec θ)', x: [theta], y: [sec], colour: tokens.fg, size: 8 }])]
+            : []),
+        ],
+        {
+          figure: fig,
+          title: 'secant function sec θ = 1/cos θ',
+          x: { label: 'θ (rad)', limits: TH_RANGE },
+          y: { label: 'value', limits: [-CAP, CAP] },
+        },
+      ),
+    [theta, sec, tokens],
+  )
+
+  const buildLine = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'y = f(x)', x: X, y: FX, colour: tokens.fg },
+            { name: 'tangent at a', x: X, y: line.tangent, colour: tokens.muted, dash: 'dashed' },
+            { name: 'secant line', x: X, y: line.y, colour: tokens.tab1 },
+          ]),
+          points([{ name: 'the two points', x: [a, b], y: [f(a), f(b)], colour: tokens.tab1, size: 8 }]),
+        ],
+        {
+          figure: fig,
+          title: 'secant line of a curve',
+          x: { label: 'x', limits: [-2, 2] },
+          y: { label: 'y', limits: [-1, 3] },
+        },
+      ),
+    [line, a, b, tokens],
+  )
+
+  const groups = [
+    {
+      title: 'secant function',
+      items: [
+        { label: 'cos θ', value: formatNumber(Math.cos(theta)) },
+        { label: 'sec θ', value: Math.abs(sec) < 1e6 ? formatNumber(sec) : 'undefined' },
+      ],
+    },
+    {
+      title: 'secant line',
+      items: [
+        { label: 'slope (f(b) − f(a))/(b − a)', value: formatNumber(line.slope) },
+        { label: 'inclination α', value: `${formatNumber(toDegrees(alpha))}°` },
+        { label: 'tan α', value: formatNumber(Math.tan(alpha)) },
+        { label: 'tangent slope f′(a)', value: formatNumber(df(a)) },
+      ],
+    },
+  ]
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Two meanings of secant"
-      state={state}
       caption="Left: the secant function sec θ = 1/cos θ (blue) with cos θ (dashed). Drag θ: sec θ is large where cos θ is small and undefined where cos θ = 0, at odd multiples of π/2. Right: a secant line of the curve y = x³/4 − x + 1, the line through the points above a and b; drag either vertical line. Its slope is the difference quotient (f(b) − f(a))/(b − a), and that slope is the tangent of the angle α the line makes with the x-axis. Bring b towards a and the secant line turns into the dashed tangent line at a, whose slope is the derivative f′(a). Nothing on the right involves 1/cos: the two uses share only the Latin secare, to cut."
-      readouts={{
-        'secant function': (
-          <>
-            <Readout label="cos θ" value={formatNumber(Math.cos(theta))} />
-            <Readout label="sec θ" value={Math.abs(sec) < 1e6 ? formatNumber(sec) : 'undefined'} />
-          </>
-        ),
-        'secant line': (
-          <>
-            <Readout label="slope (f(b) − f(a))/(b − a)" value={formatNumber(line.slope)} />
-            <Readout label="inclination α" value={`${formatNumber(toDegrees(alpha))}°`} />
-            <Readout label="tan α" value={formatNumber(Math.tan(alpha))} />
-            <Readout label="tangent slope f′(a)" value={formatNumber(df(a))} />
-          </>
-        ),
-      }}
+      controls={
+        <>
+          <NumberField
+            label="angle θ (rad)"
+            value={theta}
+            onChange={(v) => set({ theta: v })}
+            min={TH_RANGE[0]}
+            max={TH_RANGE[1]}
+            step={0.01}
+          />
+          <NumberField label="first point a" value={a} onChange={(v) => set({ a: v })} min={-2} max={2} step={0.01} />
+          <NumberField label="second point b" value={b} onChange={(v) => set({ b: v })} min={-2} max={2} step={0.01} />
+        </>
+      }
     >
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <FixedHeight height={PANEL}>
-          <Plot x={tx} y={ty} title="secant function sec θ = 1/cos θ">
-            <Curve name="cos θ" x={TH} y={COS} muted dashed />
-            <Curve name="sec θ" x={TH} y={SEC} slot={0} />
-            <Points name="(θ, sec θ)" x={[theta]} y={[Math.abs(sec) <= CAP ? sec : NaN]} emphasis size={8} live />
-            <Handle {...state.handle('theta', { label: 'θ' })} />
-          </Plot>
-        </FixedHeight>
-        <FixedHeight height={PANEL}>
-          <Plot x={xx} y={xy} title="secant line of a curve">
-            <Curve name="y = f(x)" x={X} y={FX} emphasis />
-            <Curve name="tangent at a" x={X} y={line.tangent} muted dashed />
-            <Curve name="secant line" x={X} y={line.y} slot={1} />
-            <Points name="the two points" x={[a, b]} y={[f(a), f(b)]} slot={1} size={8} live />
-            <Handle {...state.handle('a', { label: 'a' })} />
-            <Handle {...state.handle('b', { label: 'b' })} />
-          </Plot>
-        </FixedHeight>
+        <ResponsiveChart
+          aspect={ASPECT}
+          build={buildSec}
+          overlay={
+            <DraggableLine
+              axis="x"
+              value={theta}
+              onChange={(v) => set({ theta: v })}
+              min={TH_RANGE[0]}
+              max={TH_RANGE[1]}
+              step={0.01}
+              label="θ"
+            />
+          }
+        />
+        <ResponsiveChart
+          aspect={ASPECT}
+          build={buildLine}
+          overlay={
+            <>
+              <DraggableLine
+                axis="x"
+                value={a}
+                onChange={(v) => set({ a: v })}
+                min={-2}
+                max={2}
+                step={0.01}
+                label="a"
+              />
+              <DraggableLine
+                axis="x"
+                value={b}
+                onChange={(v) => set({ b: v })}
+                min={-2}
+                max={2}
+                step={0.01}
+                label="b"
+              />
+            </>
+          }
+        />
       </div>
-    </Figure>
+      <div className="mt-3 grid gap-3 sm:grid-cols-2">
+        {groups.map((group) => (
+          <div key={group.title}>
+            <p className="mb-1 text-xs font-medium text-muted-foreground">{group.title}</p>
+            <Readouts items={group.items} />
+          </div>
+        ))}
+      </div>
+    </FigureFrame>
   )
 }

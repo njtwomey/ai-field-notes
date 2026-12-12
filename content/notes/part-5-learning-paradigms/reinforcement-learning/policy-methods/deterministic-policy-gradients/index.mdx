@@ -1,15 +1,15 @@
 ---
 title: Deterministic policy gradients
 kind: concept
-summary: 'For a deterministic policy $a = \mu_{\thetavec}(s)$ over continuous actions, the return''s gradient is $\expect_s[\nabla_{\thetavec}\mu_{\thetavec}(s)\,\nabla_a Q(s,a)|_{a=\mu_{\thetavec}(s)}]$: move the action uphill on a learned critic. DDPG and TD3 build on it; SAC adds an entropy bonus.'
+summary: 'For a deterministic policy $a = \mu_{\thetavec}(s)$ over continuous actions, the return''s gradient is $\expect_s[\nabla_{\thetavec}\mu_{\thetavec}(s)\,\nabla_a Q(s,a)|_{a=\mu_{\thetavec}(s)}]$: move the action uphill on a learned critic. DDPG applies it with deep networks and replay; TD3 adds twin critics and delayed updates.'
 tags: [reinforcement-learning, policy-methods, continuous-control, off-policy, worked-example]
-aliases: [DPG, deterministic policy gradient theorem, DDPG, deep deterministic policy gradient, TD3, twin delayed DDPG, clipped double Q-learning, SAC, soft actor-critic, maximum entropy reinforcement learning, soft Bellman equation]
+aliases: [DPG, deterministic policy gradient theorem, DDPG, deep deterministic policy gradient, TD3, twin delayed DDPG, clipped double Q-learning]
 requires: [policy-gradient-theorem, actor-critic, deep-q-network]
 partOf: [reinforcement-learning]
-related: [reparameterisation-trick, entropy, softmax-and-log-sum-exp]
+related: [soft-actor-critic, reparameterisation-trick, continuous-control-on-a-pendulum]
 references: [silver2014, lillicrap2016, fujimoto2018, haarnoja2018]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-05
 ---
 
 <Definition>
@@ -33,9 +33,8 @@ that direction, through the <NoteLink to="derivative">chain rule</NoteLink> into
 is needed, so the estimate has none of the action noise that makes <NoteLink to="policy-gradient-theorem">stochastic
 policy gradients</NoteLink> high in variance, especially in many action dimensions.
 
-The alternative, maximising $Q(s, a)$ over $a$ at every step as in <NoteLink to="deep-q-network">DQN</NoteLink>, is
-an inner optimisation problem per step. The actor $\mu_{\thetavec}$ learns to solve it approximately, once, for all
-states.
+The alternative, maximising $Q(s, a)$ over $a$ at every step as in <NoteLink to="deep-q-network">DQN</NoteLink>, is an
+inner optimisation problem per step. The actor $\mu_{\thetavec}$ learns to solve it approximately, once, for all states.
 
 ## Derivation
 
@@ -59,15 +58,15 @@ combined with replayed data.
 
 - a **critic** $Q_{\phivec}(s, a)$ regressed on targets $y = r + \gamma Q_{\phivec^-}(s', \mu_{\thetavec^-}(s'))$, with
   target networks for both actor and critic;
-- an **actor** updated by $\nabla_{\thetavec}\frac1B\sum_i Q_{\phivec}(s_i, \mu_{\thetavec}(s_i))$ over a minibatch
-  from a replay buffer;
+- an **actor** updated by $\nabla_{\thetavec}\frac1B\sum_i Q_{\phivec}(s_i, \mu_{\thetavec}(s_i))$ over a minibatch from
+  a replay buffer;
 - **soft target updates** $\phivec^- \leftarrow \tau\phivec + (1 - \tau)\phivec^-$ with small $\tau$, such as 0.001;
 - **exploration noise** added to the actor's output when acting, since a deterministic policy does not explore.
 
 ## TD3
 
-The actor maximises the critic, so it seeks out and exploits the critic's overestimates, and these are fed back
-through the targets. **Twin delayed DDPG** makes three changes <Cite id="fujimoto2018" />:
+The actor maximises the critic, so it seeks out and exploits the critic's overestimates, and these are fed back through
+the targets. **Twin delayed DDPG** makes three changes <Cite id="fujimoto2018" />:
 
 - **Clipped <NoteLink to="q-learning">double Q-learning</NoteLink>.** Learn two critics and use the smaller of their
   target estimates, $y = r + \gamma\min_{j = 1, 2}Q_{\phivec_j^-}(s', \tilde a)$. The minimum biases targets down rather
@@ -78,51 +77,25 @@ through the targets. **Twin delayed DDPG** makes three changes <Cite id="fujimot
 - **Delayed policy updates.** Update the actor and targets once per two critic updates, so the actor follows a critic
   that has had time to settle.
 
-## Soft actor-critic and maximum-entropy RL
+## Soft actor-critic
 
-**Maximum-entropy RL** adds the policy's <NoteLink to="entropy">entropy</NoteLink> to the reward, with temperature
-$\alpha > 0$:
-
-$$
-J(\pi) = \expect_\pi\brack{\sum_t\gamma^t\paren{R_{t+1} + \alpha\,\entropy\brack{\pi(\cdot \mid S_t)}}}.
-$$
-
-The agent is rewarded for acting as randomly as possible while still collecting reward. This keeps exploration going
-and makes learned behaviour robust to perturbations.
-
-**The optimal policy is a softmax of $Q$.** At one state, choose the action distribution $\pi$ to maximise
-$\sum_a\pi(a)Q(a) + \alpha\entropy[\pi]$ subject to $\sum_a\pi(a) = 1$. Setting the derivative of the Lagrangian to
-zero, $Q(a) - \alpha(\log\pi(a) + 1) - \lambda = 0$, gives $\pi(a) \propto \exp(Q(a)/\alpha)$. The maximum value is
-$\alpha\log\sum_a\exp(Q(a)/\alpha)$, a smooth maximum that tends to $\max_a Q(a)$ as $\alpha \to 0$; see
-<NoteLink to="softmax-and-log-sum-exp">softmax and log-sum-exp</NoteLink>. The **soft Bellman equations** follow:
-
-$$
-q(s, a) = r(s, a) + \gamma\,\expect_{s'}\brack{v(s')}, \qquad v(s) = \expect_{a \sim \pi}\brack{q(s, a) - \alpha\log\pi(a \mid s)}.
-$$
-
-**Soft actor-critic** (SAC) learns two critics by these equations, with the clipped double-Q minimum of TD3, and trains
-a stochastic Gaussian actor to minimise $\KL(\pi_{\thetavec}(\cdot \mid s) \,\|\, \exp(Q(s, \cdot)/\alpha)/Z(s))$. The
-actor's sampled actions are written as $a = \tanh(\mu_{\thetavec}(s) + \sigma_{\thetavec}(s)\odot\epsilon)$ with
-$\epsilon \sim \Gauss(\zeros, \eye)$, so the gradient flows through the sample by the
-<NoteLink to="reparameterisation-trick">reparameterisation trick</NoteLink> <Cite id="haarnoja2018" />. SAC is
-off-policy, uses a replay buffer, and is less sensitive to hyperparameters than DDPG.
+<NoteLink to="soft-actor-critic">Soft actor-critic</NoteLink> replaces the deterministic actor by a stochastic one and
+adds the policy's <NoteLink to="entropy">entropy</NoteLink>, weighted by a temperature $\alpha$, to the reward. Its
+actor is trained through sampled actions by the <NoteLink to="reparameterisation-trick">reparameterisation
+trick</NoteLink>, so its gradient also flows through $\nabla_a Q$, as in the deterministic policy gradient. It keeps
+TD3's twin critics, and the entropy replaces DDPG's hand-set exploration noise <Cite id="haarnoja2018" />.
 
 ## Worked example
 
-**Deterministic gradient.** A one-dimensional problem has critic $Q(s, a) = 5 - (a - 2)^2$ at some state, and the
-actor outputs $a = \mu_\theta(s) = \theta$ with $\theta = 0.5$. Then $\nabla_a Q = -2(a - 2) = 3$ at $a = 0.5$ and
+**Deterministic gradient.** A one-dimensional problem has critic $Q(s, a) = 5 - (a - 2)^2$ at some state, and the actor
+outputs $a = \mu_\theta(s) = \theta$ with $\theta = 0.5$. Then $\nabla_a Q = -2(a - 2) = 3$ at $a = 0.5$ and
 $\nabla_\theta\mu = 1$, so the gradient is 3. A step of size 0.1 moves $\theta$ to 0.8, towards the critic's peak at 2.
-
-**Soft policy.** Three actions have $Q = (1, 2, 3)$. With $\alpha = 1$ the optimal soft policy is
-$\exp(Q)/\sum\exp(Q) = (0.090, 0.245, 0.665)$ and the soft value is $\log(e + e^2 + e^3) = 3.41$: the best action's
-value 3 plus an entropy bonus. With $\alpha = 0.5$ the policy sharpens to $(0.016, 0.117, 0.867)$ and the soft value
-falls to 3.07.
 
 ## Pitfalls
 
 - **Critic exploitation.** The actor follows $\nabla_a Q$ wherever the critic is wrong, so it exploits the critic's
   overestimates, which TD3's changes are designed to counter.
-- **Exploration noise scale.** DDPG's performance depends heavily on the noise added to actions; SAC's learned variance
-  avoids this choice.
-- **Bounded actions.** A $\tanh$ squashing changes the density of the actions; SAC corrects the log-probability with
-  the Jacobian of the squashing.
+- **Exploration noise scale.** DDPG's performance depends heavily on the noise added to actions; the stochastic actor of
+  <NoteLink to="soft-actor-critic">soft actor-critic</NoteLink> learns its own variance instead.
+- **Bounded actions.** Clipping the actor's output at the action bounds gives zero gradient once the action reaches a
+  bound. A $\tanh$ output layer keeps the gradient but saturates when its input is large.

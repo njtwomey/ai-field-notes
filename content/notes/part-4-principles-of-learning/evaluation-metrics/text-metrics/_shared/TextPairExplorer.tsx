@@ -1,24 +1,12 @@
-import { useMemo, useState } from 'react'
-import {
-  Bars,
-  choice,
-  Curve,
-  Figure,
-  formatNumber,
-  Plot,
-  Readout,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-  Textarea,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
+import { useCallback, useMemo, useState } from 'react'
+import { cartesian, histogram, lines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { Choice, FigureFrame, Readouts, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
-import { bleu, chrf, errorRates, rougeL, rougeN, tokens } from './text'
+import { textPairMetrics } from './text'
 
 type Focus = 'bleu' | 'chrf' | 'rouge' | 'wer'
 
@@ -33,6 +21,16 @@ const PRESETS = {
   },
 } as const
 type Preset = keyof typeof PRESETS | 'custom'
+type Beta = '1' | '2' | '3'
+const PRESET_OPTIONS: { value: Preset; label: string }[] = [
+  ...(Object.keys(PRESETS) as (keyof typeof PRESETS)[]).map((k) => ({ value: k, label: PRESETS[k].label })),
+  { value: 'custom', label: 'custom' },
+]
+const BETAS: { value: Beta; label: string }[] = [
+  { value: '1', label: '1' },
+  { value: '2', label: '2' },
+  { value: '3', label: '3' },
+]
 
 const TITLES: Record<Focus, string> = {
   bleu: 'BLEU on one sentence pair',
@@ -57,71 +55,85 @@ export function TextPairExplorer({ focus }: { focus: Focus }) {
     ref: PRESETS[first].ref,
     hyp: PRESETS[first].hyp,
   })
-  const state = useFigureState({
-    preset: choice<Preset>(
-      [
-        ...(Object.keys(PRESETS) as (keyof typeof PRESETS)[]).map((k) => ({ value: k, label: PRESETS[k].label })),
-        { value: 'custom', label: 'custom' },
-      ],
-      first,
-      { label: 'example' },
-    ),
-    beta: choice<'1' | '2' | '3'>(
-      [
-        { value: '1', label: '1' },
-        { value: '2', label: '2' },
-        { value: '3', label: '3' },
-      ],
-      '2',
-      { label: 'β (weight of recall)', when: () => focus === 'chrf' },
-    ),
-  })
+  const t = useTokens()
+  const { values: state, set } = useParams({ preset: first as Preset, beta: '2' as Beta })
 
   const { ref, hyp } = state.preset === 'custom' ? custom : PRESETS[state.preset]
   const edit = (next: { ref: string; hyp: string }) => {
     setCustom(next)
-    state.set('preset', 'custom')
+    set({ preset: 'custom' })
   }
 
   const m = useMemo(() => {
-    const r = tokens(ref)
-    const h = tokens(hyp)
-    const b = bleu([{ hyp: h, refs: [r] }])
-    const bs = bleu([{ hyp: h, refs: [r] }], 4, true)
-    const c = chrf(hyp, ref, 6, Number(state.beta))
-    const r1 = rougeN(h, r, 1)
-    const r2 = rougeN(h, r, 2)
-    const rl = rougeL(h, r)
-    const e = errorRates(r, h)
-    const cer = errorRates([...ref.replace(/\s+/g, ' ').trim()], [...hyp.replace(/\s+/g, ' ').trim()]).wer
-    return { b, bs, c, r1, r2, rl, e, cer }
+    const s = textPairMetrics(ref, hyp, Number(state.beta))
+    return { b: s.bleu, bs: s.smoothedBleu, c: s.chrf, r1: s.rouge1, r2: s.rouge2, rl: s.rougeL, e: s.wer, cer: s.cer }
   }, [ref, hyp, state.beta])
 
-  const bleuBars = [{ name: 'clipped precision pₙ', x: [1, 2, 3, 4], y: m.b.precisions, slot: 0 }] as const
-  const chrfLines = [
-    { name: 'precision', x: [1, 2, 3, 4, 5, 6], y: m.c.precisions, slot: 0 },
-    { name: 'recall', x: [1, 2, 3, 4, 5, 6], y: m.c.recalls, slot: 1, dashed: true },
-  ] as const
-
-  const xAxis = useAxis({ label: 'n-gram order n', hold: 'union' })
-  const yAxis = useAxis({ label: 'pₙ', range: [0, 1] })
-  const xAxis2 = useAxis({ label: 'character n-gram order n', hold: 'union' })
-  const yAxis2 = useAxis({ label: 'score', range: [0, 1] })
+  const buildBleu = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          histogram([1, 2, 3, 4], {
+            bins: [1, 2, 3, 4].flatMap((k) => [k - 0.4, k + 0.4]),
+            weights: m.b.precisions,
+            name: 'clipped precision pₙ',
+            colour: t.tab0,
+            opacity: 1,
+          }),
+        ],
+        {
+          figure: fig,
+          x: { label: 'n-gram order n', limits: [0.5, 4.5], ticks: { interval: 1 } },
+          y: { label: 'pₙ', limits: [0, 1] },
+        },
+      ),
+    [m, t],
+  )
+  const buildChrf = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'precision', x: [1, 2, 3, 4, 5, 6], y: m.c.precisions, colour: t.tab0, width: 2 },
+            { name: 'recall', x: [1, 2, 3, 4, 5, 6], y: m.c.recalls, colour: t.tab1, width: 2, dash: 'dashed' },
+          ]),
+        ],
+        {
+          figure: fig,
+          x: { label: 'character n-gram order n', limits: [1, 6], ticks: { interval: 1 } },
+          y: { label: 'score', limits: [0, 1] },
+        },
+      ),
+    [m, t],
+  )
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title={TITLES[focus]}
-      state={state}
       caption={CAPTIONS[focus]}
-      readouts={
+      exportFormats={focus === 'bleu' || focus === 'chrf' ? undefined : []}
+      controls={
         <>
-          <Readout label="BLEU" value={formatNumber(m.b.score)} />
-          <Readout label="smoothed BLEU" value={formatNumber(m.bs.score)} />
-          <Readout label={`chrF${state.beta}`} value={formatNumber(m.c.F)} />
-          <Readout label="ROUGE-L F" value={formatNumber(m.rl.F)} />
-          <Readout label="WER" value={formatNumber(m.e.wer)} />
-          <Readout label="CER" value={formatNumber(m.cer)} />
+          <Select label="example" value={state.preset} options={PRESET_OPTIONS} onChange={(v) => set({ preset: v })} />
+          {focus === 'chrf' && (
+            <Choice
+              label="β (weight of recall)"
+              value={state.beta}
+              options={BETAS}
+              onChange={(v) => set({ beta: v })}
+            />
+          )}
         </>
       }
+      readouts={[
+        { label: 'BLEU', value: formatNumber(m.b.score) },
+        { label: 'smoothed BLEU', value: formatNumber(m.bs) },
+        { label: `chrF${state.beta}`, value: formatNumber(m.c.F) },
+        { label: 'ROUGE-L F', value: formatNumber(m.rl.F) },
+        { label: 'WER', value: formatNumber(m.e.wer) },
+        { label: 'CER', value: formatNumber(m.cer) },
+      ]}
     >
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="space-y-1 text-xs text-muted-foreground">
@@ -144,31 +156,27 @@ export function TextPairExplorer({ focus }: { focus: Focus }) {
 
       {focus === 'bleu' && (
         <div className="space-y-2">
-          <Plot x={xAxis} y={yAxis} height={220}>
-            <Bars {...bleuBars[0]} />
-          </Plot>
-          <div className="flex flex-wrap gap-x-6 gap-y-1 text-xs text-muted-foreground">
-            <Readout
-              label="matched / total n-grams"
-              value={m.b.matched.map((v, i) => `${v}/${m.b.total[i]}`).join(', ')}
-            />
-            <Readout label="hypothesis length c" value={m.b.hypLength} />
-            <Readout label="reference length r" value={m.b.refLength} />
-            <Readout label="brevity penalty" value={formatNumber(m.b.bp)} />
-          </div>
+          <ResponsiveChart aspect={720 / 220} narrowAspect={1.6} build={buildBleu} />
+          <Readouts
+            items={[
+              { label: 'matched / total n-grams', value: m.b.matched.map((v, i) => `${v}/${m.b.total[i]}`).join(', ') },
+              { label: 'hypothesis length c', value: String(m.b.hypLength) },
+              { label: 'reference length r', value: String(m.b.refLength) },
+              { label: 'brevity penalty', value: formatNumber(m.b.bp) },
+            ]}
+          />
         </div>
       )}
 
       {focus === 'chrf' && (
         <div className="space-y-2">
-          <Plot x={xAxis2} y={yAxis2} height={220}>
-            <Curve {...chrfLines[0]} />
-            <Curve {...chrfLines[1]} />
-          </Plot>
-          <div className="flex flex-wrap gap-x-6 gap-y-1 text-xs text-muted-foreground">
-            <Readout label="average precision" value={formatNumber(m.c.P)} />
-            <Readout label="average recall" value={formatNumber(m.c.R)} />
-          </div>
+          <ResponsiveChart aspect={720 / 220} narrowAspect={1.6} build={buildChrf} />
+          <Readouts
+            items={[
+              { label: 'average precision', value: formatNumber(m.c.P) },
+              { label: 'average recall', value: formatNumber(m.c.R) },
+            ]}
+          />
         </div>
       )}
 
@@ -225,14 +233,16 @@ export function TextPairExplorer({ focus }: { focus: Focus }) {
               </span>
             ))}
           </div>
-          <div className="flex flex-wrap gap-x-6 gap-y-1 text-xs text-muted-foreground">
-            <Readout label="H, S, D, I" value={`${m.e.H}, ${m.e.S}, ${m.e.D}, ${m.e.I}`} />
-            <Readout label="MER" value={formatNumber(m.e.mer)} />
-            <Readout label="WIL" value={formatNumber(m.e.wil)} />
-            <Readout label="WIP" value={formatNumber(m.e.wip)} />
-          </div>
+          <Readouts
+            items={[
+              { label: 'H, S, D, I', value: `${m.e.H}, ${m.e.S}, ${m.e.D}, ${m.e.I}` },
+              { label: 'MER', value: formatNumber(m.e.mer) },
+              { label: 'WIL', value: formatNumber(m.e.wil) },
+              { label: 'WIP', value: formatNumber(m.e.wip) },
+            ]}
+          />
         </div>
       )}
-    </Figure>
+    </FigureFrame>
   )
 }

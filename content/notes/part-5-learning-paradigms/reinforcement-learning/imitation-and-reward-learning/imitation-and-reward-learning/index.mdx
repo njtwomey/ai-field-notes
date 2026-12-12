@@ -1,24 +1,116 @@
 ---
 title: 'Imitation and reward learning'
 kind: overview
-summary: 'Learning behaviour when rewards are absent or hard to write down: behavioural cloning and DAgger from demonstrations, inverse RL and adversarial imitation that recover a reward, reward shaping and its pitfalls, and rewards learned from preferences.'
+summary: 'Learning behaviour without a written reward: behavioural cloning, DAgger and diffusion policies copy demonstrations; inverse RL and adversarial imitation infer or match the expert''s objective; reward shaping and rewards learned from comparisons specify it.'
 tags: [reinforcement-learning, imitation-learning, reward-learning]
 aliases: ['imitation learning', 'learning from demonstrations']
 requires: [markov-decision-process]
-related: [reinforcement-learning-from-human-feedback, reward-models, supervised-learning]
-references: []
-status: stub
-updated: 2026-10-17
+partOf: [reinforcement-learning]
+related: [reinforcement-learning-from-human-feedback, reward-models, supervised-learning, offline-reinforcement-learning, policy-methods]
+references: [osa2018, arora2021, wirth2017, amodei2016, ross2010, ross2011, chi2023, ng2000, ziebart2008, ho2016, ng1999, christiano2017, ouyang2022, brohan2022rt1, padalkar2023]
+status: draft
+updated: 2026-12-05
 ---
 
 <Definition>
-To be written.
+**Imitation and reward learning** covers methods that produce a policy for a <Gloss name="mdp" /> when no written reward
+captures the task. **Imitation learning** learns the policy from demonstrations, the states an expert visited and the
+actions it took in them. **Reward learning** infers a reward function from demonstrations or from human comparisons and
+trains the policy on it by <Gloss name="rl">reinforcement learning</Gloss>. **Reward design** studies how a written
+reward determines what an agent learns <Cite id="osa2018" />.
 </Definition>
 
 ## What it is for
 
+Reinforcement learning maximises the expected discounted sum of a reward $r(s, a)$, a number for each state $s$ and
+action $a$. For many tasks, writing that reward is the hard part. A driver can steer a car and a teleoperator can fold a
+towel, but neither can write a function that scores every state of the road or the cloth. A reward written anyway is
+optimised exactly as written. An agent then finds behaviour that scores highly and was not intended, which is called
+reward hacking <Cite id="amodei2016" />.
+
+The methods in this topic replace or repair the reward with other evidence of what is wanted. Demonstrations show the
+wanted behaviour directly. Comparisons of two behaviours say which one is better, and people give comparisons more
+consistently than numeric scores <Cite id="wirth2017" />. Both kinds of evidence are used at scale. Robot manipulation
+policies are trained by copying large collections of teleoperated episodes <Cite id="brohan2022rt1" />
+<Cite id="padalkar2023" />. <Gloss name="llm">Large language models</Gloss> are fine-tuned against rewards learned from
+human comparisons of their answers <Cite id="ouyang2022" />.
+
 ## Main ideas
+
+- **Copying actions.** <NoteLink to="behavioural-cloning">Behavioural cloning</NoteLink> treats expert state-action
+  pairs as a labelled data set and fits a policy $\pi_{\thetavec}(a \mid s)$ with parameters $\thetavec$ by supervised
+  learning, with no reward and no interaction. A small mistake carries the cloned policy to states the expert never
+  visited, where it has no training data. A per-step error rate $\varepsilon$ can therefore cost of order
+  $\varepsilon T^2$ over a horizon of $T$ steps, a failure called compounding error <Cite id="ross2010" />.
+
+- **Training on the learner's own states.** <NoteLink to="dagger"><Gloss name="dagger" /></NoteLink> runs the current
+  policy, asks the expert for the right action in every state the policy reaches, adds those labels to the data set and
+  retrains. The training states then come from the learner's own distribution, and the cost grows as $\varepsilon T$.
+  The price is an expert who can be queried during training <Cite id="ross2011" />.
+
+- **Modelling the whole action distribution.** Demonstrations are often multimodal: one expert passes an obstacle on the
+  left, another on the right. A squared-error fit averages the two into a path through the obstacle.
+  <NoteLink to="diffusion-policies">Diffusion policies</NoteLink> model the conditional distribution of actions with a
+  denoising diffusion model and sample a short sequence of future actions at once <Cite id="chi2023" />.
+
+- **Recovering the objective.** <NoteLink to="inverse-reinforcement-learning"><Gloss name="irl" /></NoteLink> infers a
+  reward under which the demonstrations are optimal <Cite id="ng2000" />. A reward, unlike a copied policy, can be
+  reused when the dynamics change. The problem is ill-posed: the zero reward makes every behaviour optimal.
+  Maximum-entropy <Gloss name="irl" /> picks one reward by making each trajectory exponentially more probable the higher
+  its return <Cite id="ziebart2008" />.
+
+- **Matching occupancy.** <NoteLink to="generative-adversarial-imitation-learning"><Gloss name="gail" /></NoteLink>
+  trains a discriminator to tell expert state-action pairs from the policy's and rewards the policy for fooling it. At
+  equilibrium the policy visits states and takes actions with the expert's frequencies <Cite id="ho2016" />. It needs
+  far fewer demonstrations than cloning, but it needs access to the environment and returns no reusable reward.
+
+- **Shaping a reward.** <NoteLink to="reward-design-and-shaping">Reward shaping</NoteLink> adds a term to a sparse
+  reward to speed learning. A term $F(s, s') = \gamma\Phi(s') - \Phi(s)$, for any function $\Phi$ of the state and
+  discount $\gamma \in [0, 1)$, leaves every optimal policy unchanged <Cite id="ng1999" />. Other bonuses can change the
+  optimum, for example by rewarding a loop that collects the bonus forever.
+
+- **Learning a reward from comparisons.** <NoteLink to="preference-based-reinforcement-learning">Preference-based
+  reinforcement learning</NoteLink> shows a person two short segments of behaviour and fits a reward model so that the
+  preferred segment has the larger summed reward under the <Gloss name="bradley-terry" /> model. The policy is trained
+  by reinforcement learning on the reward model. A simulated robot learned a back-flip from about 900 comparisons this
+  way <Cite id="christiano2017" />.
 
 ## How the notes fit together
 
+The notes form two threads.
+
+1. **Demonstrations.** Behavioural cloning comes first; every other imitation note starts from it.
+   <Gloss name="dagger" /> repairs compounding error with an interactive expert. Diffusion policies repair the averaging
+   of multimodal actions with a more expressive policy class.
+
+2. **Rewards.** Reward design and shaping sets out what a reward specifies, which transformations of it preserve optimal
+   policies, and how agents exploit a flawed one. Inverse reinforcement learning uses those transformations to explain
+   why demonstrations do not determine a reward. <Gloss name="gail" /> builds on maximum-entropy <Gloss name="irl" />
+   and requires it. Preference-based reinforcement learning requires the <Gloss name="irl" /> note and
+   <NoteLink to="logistic-regression">logistic regression</NoteLink>.
+
+The two threads meet in the choice of method. With a fixed data set of demonstrations and no simulator, cloning or a
+diffusion policy is the default. An expert who can label new states makes <Gloss name="dagger" /> possible. A simulator
+with few demonstrations favours adversarial imitation. A reward that must transfer to new dynamics, or be inspected,
+calls for <Gloss name="irl" />. A behaviour that people can judge but not perform, such as a back-flip, calls for
+comparisons.
+
 ## Prerequisites and next steps
+
+The notes assume the <NoteLink to="markov-decision-process">Markov decision process</NoteLink> and
+<NoteLink to="supervised-learning">supervised learning</NoteLink>. Inverse reinforcement learning also uses
+<NoteLink to="value-iteration">value iteration</NoteLink>, reward shaping uses
+<NoteLink to="q-learning">Q-learning</NoteLink>, adversarial imitation uses the
+<NoteLink to="generative-adversarial-network">generative adversarial network</NoteLink>, and diffusion policies use
+<NoteLink to="denoising-diffusion-probabilistic-models">denoising diffusion probabilistic models</NoteLink>.
+
+<NoteLink to="reinforcement-learning-from-human-feedback">Reinforcement learning from human feedback</NoteLink>
+optimises a reward learned from comparisons with a penalty for moving away from a reference policy.
+<NoteLink to="reward-models">Reward models</NoteLink> and <NoteLink to="direct-preference-optimisation">direct
+preference optimisation</NoteLink> cover the same idea for <Gloss name="language-model">language models</Gloss>.
+<NoteLink to="offline-reinforcement-learning">Offline reinforcement learning</NoteLink> learns from a fixed data set as
+cloning does, but uses the logged rewards to improve on the behaviour in the data.
+<NoteLink to="vision-language-action-models">Vision-language-action models</NoteLink> combine diffusion or flow-matching
+action heads with pretrained vision-language models and are trained on <NoteLink to="robot-learning-datasets">robot
+learning datasets</NoteLink>. Surveys cover imitation learning <Cite id="osa2018" />, inverse reinforcement learning
+<Cite id="arora2021" /> and preference-based reinforcement learning <Cite id="wirth2017" />.

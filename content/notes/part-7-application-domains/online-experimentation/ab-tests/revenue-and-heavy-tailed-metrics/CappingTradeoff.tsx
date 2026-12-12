@@ -1,6 +1,18 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, float, formatNumber, Handle, Plot, Readout, useAxis, useFigureState } from 'aifn-render'
-import { normalCdf, normalQuantile } from 'aifn-compute/numerics/special'
+import { useCallback } from 'react'
+import { cartesian, lines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import {
+  DraggableLine,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  Select,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { ndtr, ndtri } from 'omai-engine/numerics/special'
+import { item } from 'omai-engine/tensor'
 
 type Lift = 'value' | 'rate'
 
@@ -17,7 +29,7 @@ const LIFTS: { value: Lift; label: string }[] = [
 function cappedMoment(c: number, mu: number, s: number, k: number): number {
   if (!Number.isFinite(c)) return Math.exp(k * mu + (k * k * s * s) / 2)
   const z = (Math.log(c) - mu) / s
-  return Math.exp(k * mu + (k * k * s * s) / 2) * normalCdf(z - k * s) + c ** k * (1 - normalCdf(z))
+  return Math.exp(k * mu + (k * k * s * s) / 2) * item(ndtr(z - k * s)) + c ** k * (1 - item(ndtr(z)))
 }
 
 /**
@@ -26,7 +38,7 @@ function cappedMoment(c: number, mu: number, s: number, k: number): number {
  * (var_c / var) / (Δ_c / Δ)². Every ratio is independent of μ, which only sets the currency scale.
  */
 function tradeoff(share: number, p: number, s: number, lift: Lift) {
-  const c = share <= 0 ? Infinity : Math.exp(MU + s * normalQuantile(1 - share))
+  const c = share <= 0 ? Infinity : Math.exp(MU + s * item(ndtri(1 - share)))
   const m1 = cappedMoment(c, MU, s, 1)
   const m2 = cappedMoment(c, MU, s, 2)
   const mean = p * m1
@@ -41,48 +53,91 @@ function tradeoff(share: number, p: number, s: number, lift: Lift) {
 }
 
 export function CappingTradeoff() {
-  const state = useFigureState({
-    share: float(2, { min: 0, max: X_MAX, step: 0.25, label: 'buyers above the cap (%)' }),
-    p: float(0.05, { min: 0.01, max: 0.3, step: 0.01, label: 'purchase rate p' }),
-    sigma: float(1.2, { min: 0.4, max: 2, step: 0.05, label: 'log-normal σ of purchase value' }),
-    lift: choice<Lift>(LIFTS, 'value', { label: 'the treatment raises' }),
-  })
+  const tk = useTokens()
+  const { values: state, set } = useParams({ share: 2, p: 0.05, sigma: 1.2, lift: 'value' as Lift })
 
-  const series = useMemo(() => {
-    const xs = Array.from({ length: X_MAX * 4 + 1 }, (_, i) => i / 4)
-    const rows = xs.map((x) => tradeoff(x / 100, state.p, state.sigma, state.lift))
-    return [
-      { name: 'users needed', x: xs, y: rows.map((r) => Math.min(r.users, Y_MAX)), slot: 0 },
-      { name: 'variance', x: xs, y: rows.map((r) => r.varianceRatio), slot: 1 },
-      { name: 'effect retained', x: xs, y: rows.map((r) => r.retained), slot: 2 },
-    ] as const
-  }, [state.p, state.sigma, state.lift])
+  const build = useCallback(
+    (fig: Figure) => {
+      const xs = Array.from({ length: X_MAX * 4 + 1 }, (_, i) => i / 4)
+      const rows = xs.map((x) => tradeoff(x / 100, state.p, state.sigma, state.lift))
+      return cartesian(
+        [
+          lines([
+            { name: 'users needed', x: xs, y: rows.map((r) => Math.min(r.users, Y_MAX)), colour: tk.tab0, width: 2 },
+            { name: 'variance', x: xs, y: rows.map((r) => r.varianceRatio), colour: tk.tab1, width: 2 },
+            { name: 'effect retained', x: xs, y: rows.map((r) => r.retained), colour: tk.tab2, width: 2 },
+          ]),
+        ],
+        {
+          figure: fig,
+          x: { label: 'buyers above the cap (%)', limits: [0, X_MAX] },
+          y: { label: 'ratio to the uncapped metric', limits: [0, Y_MAX] },
+        },
+      )
+    },
+    [state.p, state.sigma, state.lift, tk],
+  )
 
   const r = tradeoff(state.share / 100, state.p, state.sigma, state.lift)
 
-  const xAxis = useAxis({ label: 'buyers above the cap (%)', range: [0, X_MAX] })
-  const yAxis = useAxis({ label: 'ratio to the uncapped metric', range: [0, Y_MAX] })
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="What capping revenue buys and costs"
-      state={state}
       caption="Revenue per user is zero for non-buyers and log-normal for buyers. Capping each user's revenue at c cuts the variance, but a change in the capped mean is smaller than the change in the true mean. The users needed for fixed power scale as variance ÷ effect², shown relative to no cap (1 = no gain; below 1 = capping helps). When the treatment raises purchase values, much of the effect sits in the tail that the cap removes; when it raises the purchase rate, the capped metric keeps most of it. Drag the line labelled cap, or use its slider; 0% means no cap."
-
-      readouts={
+      controls={
         <>
-          <Readout label="cap (median purchase = 33.1)" value={Number.isFinite(r.c) ? formatNumber(r.c) : 'none'} />
-          <Readout label="variance ratio" value={formatNumber(r.varianceRatio)} />
-          <Readout label="effect retained" value={formatNumber(r.retained)} />
-          <Readout label="users needed, ratio" value={formatNumber(r.users)} />
+          <NumberField
+            label="buyers above the cap (%)"
+            value={state.share}
+            onChange={(v) => set({ share: v })}
+            min={0}
+            max={X_MAX}
+            step={0.25}
+          />
+          <NumberField
+            label="purchase rate p"
+            value={state.p}
+            onChange={(v) => set({ p: v })}
+            min={0.01}
+            max={0.3}
+            step={0.01}
+          />
+          <NumberField
+            label="log-normal σ of purchase value"
+            value={state.sigma}
+            onChange={(v) => set({ sigma: v })}
+            min={0.4}
+            max={2}
+            step={0.05}
+          />
+          <Select label="the treatment raises" value={state.lift} options={LIFTS} onChange={(v) => set({ lift: v })} />
         </>
       }
+      readouts={[
+        { label: 'cap (median purchase = 33.1)', value: Number.isFinite(r.c) ? formatNumber(r.c) : 'none' },
+        { label: 'variance ratio', value: formatNumber(r.varianceRatio) },
+        { label: 'effect retained', value: formatNumber(r.retained) },
+        { label: 'users needed, ratio', value: formatNumber(r.users) },
+      ]}
     >
-      <Plot x={xAxis} y={yAxis} height={320}>
-        <Curve {...series[0]} />
-        <Curve {...series[1]} />
-        <Curve {...series[2]} />
-        <Handle kind="x" at={state.share} label="cap" onDrag={(x) => state.set('share', Math.round(x * 4) / 4)} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart
+        aspect={720 / 320}
+        narrowAspect={1.2}
+        build={build}
+        overlay={
+          <DraggableLine
+            axis="x"
+            value={state.share}
+            onChange={(x) => set({ share: Math.round(x * 4) / 4 })}
+            min={0}
+            max={X_MAX}
+            step={0.25}
+            label="cap"
+          />
+        }
+      />
+    </FigureFrame>
   )
 }

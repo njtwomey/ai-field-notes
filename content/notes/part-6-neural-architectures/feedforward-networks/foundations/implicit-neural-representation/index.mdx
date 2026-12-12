@@ -2,25 +2,149 @@
 title: 'Implicit neural representations'
 kind: concept
 summary: 'An implicit neural representation stores a signal as a coordinate network, such as $f_\theta(x,y)\to$ colour or $f_\theta(\xvec)\to$ signed distance. Plain ReLU MLPs fit only low frequencies; Fourier-feature inputs and sine activations (SIREN) fit fine detail.'
-tags: [neural-networks, deep-learning, signal-processing]
-aliases: ['SIREN', 'sinusoidal representation network', 'Fourier feature network', 'spectral bias']
+tags: [neural-networks, deep-learning, signal-processing, neural-fields, worked-example]
+aliases: ['SIREN', 'sinusoidal representation network', 'Fourier feature network', 'spectral bias', 'neural field', 'coordinate network', 'coordinate-based MLP']
 requires: [multilayer-perceptron, random-fourier-features]
-related: [failure-modes-of-physics-informed-networks, neural-tangent-kernel]
-references: []
-status: stub
-updated: 2026-10-17
+related: [failure-modes-of-physics-informed-networks, neural-tangent-kernel, positional-and-coordinate-encoding, hypernetwork, neural-ray-casting]
+references: [sitzmann2020, tancik2020, rahaman2019, mildenhall2020, mueller2022instant, park2019deepsdf, xie2022fields]
+status: draft
+updated: 2026-12-11
 ---
 
+import { SpectralBias } from './SpectralBias'
+
 <Definition>
-To be written.
+An **implicit neural representation**, or **neural field**, stores a signal $s : \Omega \to \reals^c$ on a domain
+$\Omega \subset \reals^d$ as the weights $\thetavec$ of a network $f_{\thetavec} : \reals^d \to \reals^c$ fitted so that
+$f_{\thetavec}(\xvec) \approx s(\xvec)$ at sampled coordinates $\xvec$. An image is a field with $d = 2$ and $c = 3$
+(position to colour), a shape is a signed distance field with $d = 3$ and $c = 1$ (position to signed distance from the
+surface), and a sound is a field with $d = c = 1$ (time to pressure) <Cite id="xie2022fields" />. The network is a
+<NoteLink to="multilayer-perceptron">multilayer perceptron</NoteLink>, usually with an encoding of the coordinates in
+front of it or periodic activations inside it.
 </Definition>
 
 ## Intuition
 
+A grid stores a signal as values at fixed points. A coordinate network stores it as a function that can be evaluated
+anywhere. The function has no resolution of its own: an image fitted at $32 \times 32$ pixels can be queried at any
+point in between. Its size is the size of the network, not of the grid. It is differentiable in its input, so a fitted
+distance field gives surface normals by <NoteLink to="automatic-differentiation">automatic
+differentiation</NoteLink>, and a fitted field can be constrained by a differential equation, as in
+<NoteLink to="physics-informed-neural-networks">physics-informed networks</NoteLink>.
+
+The obstacle is **spectral bias**. Trained by <NoteLink to="gradient-descent">gradient descent</NoteLink>, a plain
+<Gloss name="relu" /> perceptron on raw low-dimensional coordinates fits the slow,
+smooth parts of a signal first and its fast, fine parts very slowly or not at all <Cite id="rahaman2019" />. Fitted to a
+photograph it returns a blur. Two changes remove the obstacle: lift the coordinates to sines and cosines of many
+frequencies before the first layer (**<NoteLink to="positional-and-coordinate-encoding">Fourier features</NoteLink>**),
+or use the sine as the activation of every layer (**SIREN**).
+
 ## Details
+
+**Why low frequencies come first.** For a wide network trained by gradient descent on the squared error, the
+training dynamics are close to <NoteLink to="kernel-regression">kernel regression</NoteLink> with the network's
+<NoteLink to="neural-tangent-kernel">neural tangent kernel</NoteLink> $\Theta$. Write the residual on the $n$ training
+points, $\rvec_t = f_t(\Xmat) - \yvec$, in the eigenbasis of the $n \times n$ kernel matrix $\Kmat$ with eigenvalues
+$\lambda_1 \ge \dots \ge \lambda_n$. With step size $\eta$, one step of gradient descent multiplies the component along
+eigenvector $i$ by $1 - \eta\lambda_i$, so after $t$ steps that component is scaled by $(1 - \eta\lambda_i)^t$.
+Components with large eigenvalues vanish quickly and components with small eigenvalues hardly move. For a ReLU
+perceptron on low-dimensional inputs the eigenvectors with large eigenvalues are smooth and the eigenvalues fall quickly
+with frequency, so the high-frequency part of the target is learned last <Cite id="tancik2020" />.
+
+**Fourier features.** Map each coordinate $\xvec \in \reals^d$ to
+
+$$
+\gammavec(\xvec) = \paren{\cos(2\pi\Bmat\xvec),\ \sin(2\pi\Bmat\xvec)} \in \reals^{2m},
+$$
+
+where $\Bmat \in \reals^{m \times d}$ has entries drawn from $\Gauss(0, \sigma^2)$ and is fixed, then train a ReLU
+perceptron on $\gammavec(\xvec)$. The inner product $\gammavec(\xvec)^\top\gammavec(\xvec')$ depends only on
+$\xvec - \xvec'$, and it is the <NoteLink to="random-fourier-features">random Fourier feature</NoteLink> approximation
+of a Gaussian kernel whose width shrinks as $\sigma$ grows. The network's tangent kernel inherits this stationary
+kernel, so $\sigma$ sets the bandwidth of frequencies the network learns at similar rates <Cite id="tancik2020" />. The
+NeRF **positional encoding** is the deterministic variant with frequencies
+$2^0, 2^1, \dots, 2^{L-1}$ times $\pi$ on each coordinate <Cite id="mildenhall2020" />.
+
+**SIREN.** A sinusoidal representation network replaces every ReLU by a sine: a hidden layer computes
+$\hvec_\ell = \sin(\omega_0(\Wmat_\ell\hvec_{\ell-1} + \bvec_\ell))$ with a frequency factor $\omega_0$, set to 30 in
+the original work <Cite id="sitzmann2020" />. The initialisation matters. Hidden weights are drawn uniformly from
+$\pm\sqrt{6/n_{\ell-1}}/\omega_0$, which keeps the pre-activations of every layer at the same spread so that deep SIRENs
+neither saturate nor collapse. The derivative of a sine is a shifted sine, so the gradient of a SIREN with respect to
+its input is itself a SIREN, which makes SIRENs suited to fitting signals through their derivatives
+<Cite id="sitzmann2020" />.
+
+**Practice.** Coordinate networks underlie neural radiance fields, which map a 3-D position and a viewing direction to
+colour and density and render images by integrating along rays <Cite id="mildenhall2020" />, and learned signed
+distance fields of shapes <Cite id="park2019deepsdf" />. Much 3-D work since 2022 replaces the fixed encoding by a
+**multiresolution hash grid**: trainable feature vectors stored at the corners of grids at several resolutions, read by
+interpolation and fed to a small perceptron, which fits a scene in seconds rather than hours
+<Cite id="mueller2022instant" />. A network fitted to one signal represents only that signal. Representing many
+signals with one model needs a latent code per signal as an extra input, or a
+<NoteLink to="hypernetwork">hypernetwork</NoteLink> that outputs the field's weights.
 
 ## Worked example
 
+**A Fourier feature by hand.** Take one coordinate, $d = 1$, two frequencies $\Bmat = (1, 3)^\top$ and the input
+$x = 0.25$. Then $2\pi\Bmat x = (\pi/2, 3\pi/2)$ and
+
+$$
+\gammavec(0.25) = \paren{\cos\tfrac{\pi}{2},\ \cos\tfrac{3\pi}{2},\ \sin\tfrac{\pi}{2},\ \sin\tfrac{3\pi}{2}}
+= (0, 0, 1, -1).
+$$
+
+A linear layer on $\gammavec(x)$ with weight 1 on the fourth feature outputs $\sin(6\pi x)$ exactly, a function with
+six periods on $[-1, 1]$. A ReLU perceptron on the raw $x$ has to build those six periods from twelve straight
+segments, and gradient descent finds such segments last.
+
+**Three networks on one signal.** The figure fits
+
+$$
+s(x) = \sin(\pi x) + 0.5\sin(6\pi x) + 0.25\sin(20\pi x), \qquad x \in [-1, 1],
+$$
+
+which has components of 0.5, 3 and 10 cycles per unit length, from 128 evenly spaced samples. Each network has two
+hidden layers of 32 units and is trained by full-batch <NoteLink to="adam">Adam</NoteLink> at learning rate 0.005 for
+500 steps. Projecting each fit onto the three sines gives the amplitude it has learned of each component; the true
+amplitudes are 1, 0.5 and 0.25.
+
+| Network                         | Parameters | Amplitudes learned | Error on 400 points |
+| ------------------------------- | ---------- | ------------------ | ------------------- |
+| ReLU perceptron on $x$          | 1153       | 0.99, 0.31, 0.02   | 0.267               |
+| Fourier features, $\sigma = 1$  | 3169       | 1.00, 0.51, 0.17   | 0.079               |
+| Fourier features, $\sigma = 5$  | 3169       | 1.00, 0.50, 0.25   | 0.011               |
+| Fourier features, $\sigma = 50$ | 3169       | 0.27, 0.08, 0.06   | 0.803               |
+| SIREN, $\omega_0 = 30$          | 1153       | 1.00, 0.50, 0.25   | 0.008               |
+
+The error is the root-mean-square error against $s$ on 400 points of $[-1, 1]$. The parameter counts follow from the
+widths: the ReLU perceptron has $(1 \cdot 32 + 32) + (32 \cdot 32 + 32) + (32 + 1) = 1153$ parameters, and the Fourier
+network's first layer reads $2m = 64$ features, which adds $63 \times 32 = 2016$; the matrix $\Bmat$ is fixed and not
+counted.
+
+The ReLU run shows spectral bias as it happens. After 65 steps its amplitudes are $(0.89, -0.01, -0.01)$: only the
+slowest component is present. After 260 steps they are $(1.00, 0.08, 0.01)$ and after 500 $(0.99, 0.31, 0.02)$. The
+10-cycle component has not started. With $\sigma = 50$ the network fits the 128 samples to a squared error below
+$10^{-20}$ but its frequencies lie far above the 32 cycles per unit that the sample spacing can resolve, so between the
+samples it oscillates and the error on the dense grid is the largest in the table.
+
+<SpectralBias />
+
 ## Assumptions
 
+- The signal is sampled densely enough for the frequencies wanted. A field interpolates between samples; detail above
+  half the sampling rate is invented, not recovered.
+- One network per signal. Fitting is an optimisation run for every new image or shape unless the model is conditioned
+  on a code.
+- The coordinates are scaled to a fixed range, such as $[-1, 1]^d$. The scale $\sigma$ of Fourier features and the
+  factor $\omega_0$ of a SIREN are only meaningful relative to that range.
+
 ## Pitfalls
+
+- **A Fourier scale that is too large.** Large $\sigma$ fits the training samples exactly and adds noise-like detail
+  between them, as the run with $\sigma = 50$ shows. Choose $\sigma$ on held-out coordinates.
+- **SIREN without its initialisation.** A sine network initialised like a ReLU network has pre-activations whose spread
+  grows or shrinks with depth, and it trains badly or not at all.
+- **Storage claims.** A $32 \times 32$ colour image has 3072 values, fewer than the 3169 parameters of the Fourier
+  network above. A neural field saves memory only for large or high-dimensional signals, or when it is quantised and
+  pruned.
+- **Extrapolation.** Periodic encodings and sine activations repeat outside the training range. A field says nothing
+  reliable beyond the domain it was fitted on.

@@ -2,27 +2,175 @@
 title: 'Translational and rotational knowledge-graph models'
 kind: technique
 summary: 'TransE models a relation as a translation, scoring a triple by the distance between head plus relation and tail; TransH and TransR translate in relation-specific spaces; RotatE rotates in the complex plane. They differ in which relation patterns they can express.'
-tags: [representation-learning, graphs, embeddings, knowledge-graphs]
-aliases: ['TransE', 'TransH', 'TransR', 'RotatE']
+tags: [representation-learning, graphs, embeddings, knowledge-graphs, worked-example]
+aliases: ['TransE', 'TransH', 'TransR', 'RotatE', 'translational distance models']
 requires: [knowledge-graph-embeddings]
-related: [bilinear-and-tensor-factorisation-knowledge-graph-models]
-references: []
-status: stub
-updated: 2026-10-17
+related:
+  [
+    bilinear-and-tensor-factorisation-knowledge-graph-models,
+    knowledge-graph-data,
+    hyperbolic-and-non-euclidean-embeddings,
+    approximate-nearest-neighbour-search,
+    sampled-softmax-and-negative-sampling,
+  ]
+references: [bordes2013transe, wang2014transh, lin2015transr, sun2019rotate, ruffinelli2020, wang2017kgsurvey]
+status: draft
+updated: 2026-12-05
 ---
 
+import { RelationPatterns } from './RelationPatterns'
+
 <Definition>
-To be written.
+A **translational** knowledge-graph model scores a triple $(h, r, t)$ by how close the head, transformed by the
+relation, lands to the tail. **TransE** translates, $f(h, r, t) = -\norm{\evec_h + \rvec_r - \evec_t}$
+<Cite id="bordes2013transe" />. **TransH** and **TransR** first project entities into a space specific to the relation
+<Cite id="wang2014transh, lin2015transr" />. **RotatE** gives entities complex coordinates and makes each relation a
+rotation, $f(h, r, t) = -\norm{\evec_h \circ \rvec_r - \evec_t}$ with $\abs{r_i} = 1$ <Cite id="sun2019rotate" />.
 </Definition>
 
 ## Problem
 
+A <NoteLink to="knowledge-graph-embeddings">knowledge-graph embedding</NoteLink> needs a score function that is cheap to
+evaluate for every candidate entity, has few parameters per relation, and can express the regularities that relations
+follow. A translation is the simplest geometric operation with a direction: $\evec_h + \rvec_r \approx \evec_t$ says
+that the relation moves the head to the tail, and the reverse move needs $-\rvec_r$, a different relation. Translations
+add, so two relations applied in turn are the relation with the summed vector, which matches the way parentOf applied
+twice gives grandparentOf.
+
+TransE showed that this one idea, with $d$ numbers per relation, predicts missing links in Freebase and WordNet
+<Cite id="bordes2013transe" />. Its failures are geometric too. A translation cannot be its own reverse unless it is
+zero, and one translation from one head reaches only one point. The later models in this family change the
+transformation to remove one failure at a time <Cite id="wang2017kgsurvey" />.
+
 ## Mechanism
+
+### TransE
+
+Each entity $e$ has $\evec_e \in \reals^d$ and each relation $r$ has $\rvec_r \in \reals^d$. The score is the negative
+$L_1$ or $L_2$ distance $f(h, r, t) = -\norm{\evec_h + \rvec_r - \evec_t}$. Training minimises the margin loss
+
+$$
+\sum_{(h, r, t) \in \Gcal}\; \sum_{(h', r, t')} \max\paren{0,\; \gamma - f(h, r, t) + f(h', r, t')},
+$$
+
+where $(h', r, t')$ replaces the head or the tail of a known triple with a random entity and $\gamma > 0$ is the margin.
+Without a constraint the loss could be lowered by spreading all entities apart, so TransE renormalises every entity
+vector to unit length before each step <Cite id="bordes2013transe" />.
+
+Two failures follow from the geometry. If $(h, r, t_1)$ and $(h, r, t_2)$ both hold exactly, then
+$\evec_{t_1} = \evec_h + \rvec_r = \evec_{t_2}$: all the tails of a one-to-many relation collapse to one point. If $r$
+is symmetric, $\evec_h + \rvec_r = \evec_t$ and $\evec_t + \rvec_r = \evec_h$ add to $2 \rvec_r = 0$, so $\rvec_r = 0$
+and every related pair coincides.
+
+### TransH
+
+TransH gives each relation a unit normal vector $\wvec_r$ and a translation $\dvec_r$ that lies in the hyperplane
+orthogonal to $\wvec_r$. Entities are projected onto the hyperplane before the translation <Cite id="wang2014transh" />:
+
+$$
+\evec_\perp = \evec - \paren{\wvec_r\transpose \evec}\, \wvec_r, \qquad
+f(h, r, t) = -\norm{\evec_{h \perp} + \dvec_r - \evec_{t \perp}}_2^2 .
+$$
+
+Two tails that differ only along $\wvec_r$ have the same projection, so they can both be exact tails of the same head
+while staying distinct entities. The relation costs $2d$ numbers.
+
+### TransR
+
+TransR maps entities into a relation space of dimension $k$ with a matrix $\Mmat_r \in \reals^{k \times d}$, and
+translates there <Cite id="lin2015transr" />:
+
+$$
+f(h, r, t) = -\norm{\Mmat_r \evec_h + \rvec_r - \Mmat_r \evec_t}_2^2 .
+$$
+
+The projection can discard any directions that do not matter to the relation, not just one. The price is $k d$
+parameters per relation and $O(k d)$ work per score.
+
+### RotatE
+
+RotatE gives each entity $\evec_e \in \complex^d$ and each relation unit-modulus coordinates $r_i = e^{i \theta_{r,i}}$,
+so applying the relation rotates each complex coordinate of the head by the angle $\theta_{r,i}$
+<Cite id="sun2019rotate" />. Rotations express the four relation patterns:
+
+- **symmetry**: $r \circ r = 1$, which holds when every $\theta_{r,i} \in \set{0, \pi}$;
+- **antisymmetry**: any $\theta_{r,i} \notin \set{0, \pi}$;
+- **inversion**: $r_2 = \bar r_1$, the angles negated;
+- **composition**: $r_3 = r_1 \circ r_2$, the angles added.
+
+RotatE is trained with a negative-sampling loss with a shift $\gamma$,
+$-\log \sigma(\gamma + f(h, r, t)) - \sum_j p_j \log \sigma(-\gamma - f(h'_j, r, t'_j))$, where the weights $p_j$ are a
+softmax over the current scores of the negatives. This **self-adversarial sampling** spends the gradient on the
+negatives that the model currently scores too high.
 
 ## Worked example
 
+**TransE cannot keep spouses apart.** Let marriedTo have translation $\rvec$, with Ann and Bob married. Exact fit
+requires $\evec_{\text{Ann}} + \rvec = \evec_{\text{Bob}}$ and $\evec_{\text{Bob}} + \rvec = \evec_{\text{Ann}}$. Adding
+the two gives $2 \rvec = 0$, so $\rvec = 0$ and $\evec_{\text{Ann}} = \evec_{\text{Bob}}$. Anything the graph says
+about Ann's parents now also holds for Bob.
+
+**TransH keeps two tails apart.** In $d = 2$, take $\wvec_r = (0, 1)$ and $\dvec_r = (1, 0)$, so the hyperplane is the
+horizontal axis. Let $\evec_h = (1, 2)$, $\evec_{t_1} = (2, -1)$ and $\evec_{t_2} = (2, 5)$. The projections are
+$\evec_{h \perp} = (1, 2) - 2\, (0, 1) = (1, 0)$, $\evec_{t_1 \perp} = (2, 0)$ and $\evec_{t_2 \perp} = (2, 0)$. Then
+$\evec_{h \perp} + \dvec_r = (2, 0)$, and both triples score $-\norm{(0, 0)}^2 = 0$, the best possible, with $t_1$ and
+$t_2$ six units apart.
+
+**RotatE with one complex coordinate.** Place Ann at $1$. Let marriedTo rotate by $\pi$, which multiplies by $-1$: Bob
+is at $-1$, and rotating Bob by $\pi$ returns to $1$, so the relation is symmetric with Ann and Bob distinct. Let
+parentOf rotate by $\pi/2$, which multiplies by $i$: Ann's child Cara is at $i$. childOf rotates by $-\pi/2$: Cara
+times $-i$ is $1$, Ann again. Composition makes grandparentOf a rotation by $\pi/2 + \pi/2 = \pi$, the same as
+marriedTo, so with one coordinate Ann's grandchild would sit on Bob. More coordinates give the two relations different
+angles in at least one of them, which separates the two.
+
+The figure trains TransE and RotatE, both with uniform negatives, on a synthetic kinship graph with symmetric, inverse
+and composed relations.
+
+<RelationPatterns />
+
+At the defaults, TransE reaches a filtered <Gloss name="mrr" /> of 0.22 on held-out spouse triples and 0.39 on sibling
+triples, against 0.63 and 0.57 for RotatE, and its spouse and sibling translations are a third the length of its parent
+translation. RotatE's spouse phases sit within 0.2 radians of 0 or $\pi$, and in seven of its eight coordinates the
+child phase is within 0.15 radians of the negated parent phase.
+
 ## Cost
+
+| Model | Parameters per relation | Work per score |
+| --- | --- | --- |
+| TransE | $d$ | $O(d)$ |
+| TransH | $2d$ | $O(d)$ |
+| TransR | $k d + k$ | $O(k d)$ |
+| RotatE | $d$ angles, entities $2d$ reals | $O(d)$ |
+
+Ranking every candidate tail for one query costs $O(\abs{\Ecal} d)$ for TransE and RotatE. Because their scores are
+distances, the candidates nearest $\evec_h + \rvec_r$ can also be retrieved from an
+<NoteLink to="approximate-nearest-neighbour-search">approximate nearest-neighbour index</NoteLink> over the entity
+vectors, which bilinear scores do not allow directly.
 
 ## Trade-offs
 
+- **TransE or RotatE.** RotatE expresses symmetry and inversion at the same cost per score. TransE is simpler, and its
+  vectors can be added and subtracted for analogies.
+- **One-to-many relations.** A rotation is invertible, so RotatE, like TransE, maps a head to a single point and must
+  compromise among many tails. TransH and TransR handle one-to-many relations by projection, at the cost of
+  parameters (TransR) or of the patterns a projection loses.
+- **Hierarchies.** A tree's number of nodes grows exponentially with depth, faster than a Euclidean ball's volume.
+  Deep hierarchies such as WordNet's hypernyms fit better in
+  <NoteLink to="hyperbolic-and-non-euclidean-embeddings">hyperbolic space</NoteLink>.
+- **Bilinear alternatives.** <NoteLink to="bilinear-and-tensor-factorisation-knowledge-graph-models">Bilinear
+  models</NoteLink> score by a product rather than a distance. They train with a softmax over all entities easily and
+  have matched translational models when both are tuned <Cite id="ruffinelli2020" />.
+
 ## Pitfalls
+
+- **Norm constraints.** Without renormalisation or a penalty, translational losses can fall by scaling entity vectors,
+  and scores lose meaning. The margin $\gamma$ or shift sets the scale of the distances and must be tuned with it.
+- **Credit for training tricks.** The RotatE paper also trained TransE with self-adversarial sampling and reported
+  large gains for it, so comparisons between models must share the sampling scheme <Cite id="sun2019rotate" />.
+- **False negatives from corruption.** Replacing the tail of (Ann, parentOf, Cara) by a random
+  person often produces another true but unrecorded fact for one-to-many relations. TransH corrupts the head of such
+  relations more often than the tail, with probabilities set by the average number of tails per head and heads per tail
+  <Cite id="wang2014transh" />.
+- **Reading geometry as semantics.** A small translation in a trained TransE may mean a symmetric relation, or only an
+  under-trained one. Phases of a trained RotatE are noisy, and a relation is symmetric in the model only when every
+  phase sits at 0 or $\pi$.

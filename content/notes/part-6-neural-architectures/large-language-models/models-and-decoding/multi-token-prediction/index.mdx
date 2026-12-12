@@ -2,27 +2,188 @@
 title: 'Multi-token prediction'
 kind: technique
 summary: 'Multi-token prediction adds $k-1$ heads to a shared trunk that predict tokens $t+2, \ldots, t+k$. Training gets a denser signal at each position, and at inference the extra heads draft tokens that the main head verifies, as in speculative decoding.'
-tags: [language-models, large-language-models, training]
-aliases: ['multi-token prediction heads', 'self-speculative decoding']
+tags: [language-models, large-language-models, training, worked-example]
+aliases: ['multi-token prediction heads', 'self-speculative decoding', 'MTP', 'blockwise parallel decoding']
 requires: [autoregressive-transformer-language-model, speculative-decoding]
-related: [embeddings-and-output-heads]
-references: []
-status: stub
-updated: 2026-10-17
+related: [embeddings-and-output-heads, decoding-strategies, key-value-cache, causal-masking]
+references: [gloeckle2024, deepseek2024, stern2018, qi2020, cai2024medusa, li2024eagle, leviathan2023]
+status: draft
+updated: 2026-12-05
 ---
 
+import { MultiTokenHeads } from './MultiTokenHeads'
+
 <Definition>
-To be written.
+**Multi-token prediction** trains a <Gloss name="language-model">language model</Gloss> to predict, at every position
+$t$, the next $k$ tokens $x_{t+1}, \dots, x_{t+k}$ instead of only $x_{t+1}$. A shared transformer trunk reads
+$x_{\le t}$ once, and $k$ output heads each predict one of the future tokens. Head 1 is the ordinary next-token head.
+The other heads add training signal, and at inference they can draft tokens that head 1 checks in one
+forward pass <Cite id="gloeckle2024" />.
 </Definition>
 
 ## Problem
 
+An <NoteLink to="autoregressive-transformer-language-model" /> is trained on one target per position: the next token,
+given the true prefix. Two limits follow.
+
+- **Training looks one step ahead.** Most next tokens are easy to predict from the last few, such as the rest of a word
+  or a closing bracket. The tokens that decide what comes later, such as the choice of an algorithm or of an argument,
+  get the same weight as the easy ones, and the loss never asks the model to plan past them.
+- **Generation is one token per pass.** Each generated token needs a forward pass of the whole model, and that pass is
+  limited by reading the weights from memory. <NoteLink to="speculative-decoding" /> drafts several tokens with a
+  second, smaller model and verifies them in one pass, but the second model has to be trained, stored and kept aligned.
+
+Multi-token prediction keeps the trunk, the <NoteLink to="causal-masking">causal mask</NoteLink> and the next-token
+head, and adds heads that look further ahead. The training signal per position grows from one target to $k$, and the
+extra heads are a draft model that shares the trunk's computation. Earlier forms of the idea are blockwise parallel
+decoding, which added heads for future positions to a translation model to decode several tokens per step
+<Cite id="stern2018" />, and ProphetNet, which pretrained a <Gloss name="seq2seq">sequence-to-sequence model</Gloss> to
+predict the next $n$ tokens <Cite id="qi2020" />.
+
 ## Mechanism
+
+**Architecture.** The trunk maps the prefix to a hidden state $\zvec_t = f_{\thetavec}(x_{\le t}) \in \reals^d$.
+Head $i$, for $i = 1, \dots, k$, is a small network $h_i$, in Gloeckle et al. one transformer layer, followed by the
+unembedding matrix $\Wmat_U \in \reals^{V \times d}$ shared by all heads:
+
+$$
+p_i(x_{t+i} \mid x_{\le t}) = \operatorname{softmax}\big(\Wmat_U \, h_i(\zvec_t)\big).
+$$
+
+To compare with a next-token model of the same size, Gloeckle et al. removed one trunk layer for each head they added
+<Cite id="gloeckle2024" />.
+
+**Loss.** For a sequence of $T$ tokens, the loss sums the cross-entropy of every head at every position where its
+target exists:
+
+$$
+\Lcal(\thetavec) = -\sum_{t=1}^{T-1} \; \sum_{i=1}^{\min(k, T-t)} \log p_i(x_{t+i} \mid x_{\le t}).
+$$
+
+With $k = 1$ this is the ordinary next-token loss. All heads read the same $\zvec_t$, so the trunk must encode what the
+next $k$ tokens will be, not only the next one.
+
+**What the extra heads reward.** Take two consecutive tokens $X = x_{t+1}$ and $Y = x_{t+2}$. Next-token training
+asks, at positions $t$ and $t+1$, for $\entropy(X) + \entropy(Y \mid X)$. A second head at position $t$ adds
+$\entropy(Y)$, the cost of predicting $Y$ without seeing $X$. The identity
+$\entropy(X) = \entropy(X \mid Y) + I(X; Y)$ gives
+
+$$
+\entropy(X) + \entropy(Y) = \entropy(X \mid Y) + 2\, I(X; Y) + \entropy(Y \mid X),
+$$
+
+where $I$ is the <NoteLink to="mutual-information">mutual information</NoteLink>. The term $\entropy(Y \mid X)$ is
+trained again at the next position, so the two-token loss weights $I(X; Y)$ twice where the next-token loss
+$\entropy(X) = \entropy(X \mid Y) + I(X; Y)$ weights it once. Tokens that carry information about what follows count for
+more <Cite id="gloeckle2024" />.
+
+**Sequential heads.** DeepSeek-V3 predicts the extra tokens with sequential modules instead of independent heads. Module
+$i$ combines the hidden state from module $i-1$ with the embedding of the token $x_{t+i}$, passes the result through its
+own <NoteLink to="transformer">transformer block</NoteLink> and predicts $x_{t+i+1}$, so each prediction conditions on
+the tokens before it. It used one extra module, shared the embedding and output head with the main model, and weighted
+the extra loss by 0.3 for the first 10 trillion training tokens and by 0.1 for the last 4.8 trillion
+<Cite id="deepseek2024" />.
+
+**Inference.** The extra heads can be dropped, leaving an ordinary next-token model. Or they can draft: at position
+$t$, head 1 gives $x_{t+1}$ and heads 2 to $k$ give drafts $\tilde x_{t+2}, \dots, \tilde x_{t+k}$. The next forward
+pass runs the trunk on all of them at once, as speculative decoding does, and head 1's prediction at each drafted
+position checks the draft that follows it. Under greedy decoding a draft is accepted if it equals head 1's choice, and
+the first rejected draft is replaced by head 1's choice at that position. Under sampling the accept-reject rule of
+<NoteLink to="speculative-decoding" /> keeps the output distributed exactly as head 1 alone would generate it
+<Cite id="leviathan2023" />.
+
+<Derivation title="Tokens per forward pass">
+
+Suppose each draft is accepted with probability $\alpha$, independently of the others, and that a draft counts only if
+every earlier draft was accepted. With $k$ heads, a pass yields head 1's token and then draft $j$ with probability
+$\alpha^{j-1}$, for $j = 2, \dots, k$. The expected number of tokens per pass is
+
+$$
+\sum_{j=1}^{k} \alpha^{j-1} = \frac{1 - \alpha^{k}}{1 - \alpha}.
+$$
+
+The sum is bounded by $1 / (1 - \alpha)$ however many heads are added. With $\alpha = 0.7$ and $k = 4$ it is
+$(1 - 0.7^4) / 0.3 = 2.53$; with $k = 8$, 3.14; the bound is 3.33. DeepSeek-V3's one extra module was accepted 85% to
+90% of the time, which gives 1.85 to 1.9 tokens per pass and matches the 1.8 times higher decoding speed it reported
+<Cite id="deepseek2024" />.
+
+</Derivation>
 
 ## Worked example
 
+Take $k = 4$ heads and the six-character string "little", with characters as tokens: $x_1 \dots x_6 =$ l, i, t, t, l,
+e. At position $t$ the trunk has read $x_{\le t}$, and head $i$ is trained on $x_{t+i}$ when it exists.
+
+| position $t$ | prefix | head 1 | head 2 | head 3 | head 4 |
+| --- | --- | --- | --- | --- | --- |
+| 1 | l | i | t | t | l |
+| 2 | li | t | t | l | e |
+| 3 | lit | t | l | e | none |
+| 4 | litt | l | e | none | none |
+| 5 | littl | e | none | none | none |
+
+Next-token training gets 5 targets from this string. Four heads get $5 + 4 + 3 + 2 = 14$ from the same five trunk
+passes.
+
+**Loss at one position.** At $t = 2$, suppose the heads give their targets the probabilities 0.9, 0.6, 0.5 and 0.3. The
+loss terms are $-\ln 0.9 = 0.105$, $-\ln 0.6 = 0.511$, $-\ln 0.5 = 0.693$ and $-\ln 0.3 = 1.204$ nats, 2.513 in all.
+The next-token loss would use only the first, 0.105. The further heads have higher losses because more unseen choices
+lie between the prefix and their target.
+
+**Drafting.** At $t = 2$ head 1 emits t, and heads 2 to 4 draft t, l and e. The next pass reads "li" followed by t, t,
+l, e. Head 1 at "lit" predicts t, which matches the first draft, and at "litt" predicts l, which matches the second. At
+"littl" it predicts e, which matches the third. All three drafts are accepted, and one pass has produced four
+characters. Had head 1 predicted y at "litt", only the first draft would be accepted, y would replace the second, and
+the third would be discarded.
+
+<MultiTokenHeads />
+
+The figure repeats the experiment with count tables standing in for trained heads, on a stream of nursery-rhyme words.
+With 4 characters of context, the held-out loss rises from 1.66 <NoteLink to="perplexity-as-a-metric">bits per
+character</NoteLink> for head 1 to 2.62, 3.50 and 4.08 for heads 2 to 4. The last is already no better than ignoring the
+context, 4.12 bits: a word and the space after it average about five characters, so the character four places ahead
+usually lies in the next word, which is a fresh draw. Head 2's drafts are accepted 71% of the time, and 4 heads yield
+2.48 characters per forward pass against 2.53 for independent acceptances at 0.7.
+
 ## Cost
+
+- **Parameters.** Each extra head adds a transformer layer or a block. Holding the total fixed means a slightly
+  shallower trunk.
+- **Memory.** Every head produces logits over the whole vocabulary, so storing all of them would multiply the largest
+  activation by $k$. Gloeckle et al. ran the forward and backward pass of one head at a time after the trunk, freeing
+  each head's logits before the next, which brings peak memory back to that of one head. Training then took 1.02 to
+  1.22 times as long as next-token training <Cite id="gloeckle2024" />.
+- **Inference.** Self-speculative decoding needs no second model and no second <NoteLink to="key-value-cache" />, so it
+  adds little memory. The speed-up depends on the acceptance rate. A 7-billion-parameter model with 4 heads ran 3.0
+  times faster on code, accepting about 2.5 of every 3 drafts, and a byte-level model with 8 heads ran 6.4 times faster
+  <Cite id="gloeckle2024" />.
 
 ## Trade-offs
 
+**Scale.** The training benefit depends on model size. Multi-token prediction made small models worse on code
+benchmarks and large ones better: at 0.3 billion parameters, pass@1 on MBPP fell from 1.8 to 1.0 with 4 heads, while
+13-billion-parameter models solved 12% more HumanEval problems and 17% more MBPP problems than next-token models of the
+same size <Cite id="gloeckle2024" />. The gains were largest on generative coding tasks.
+
+**Number of heads.** Far heads are inaccurate, and a draft is only used if every earlier draft was accepted, so tokens
+per pass flatten after a few heads (see the derivation). Gloeckle et al. found 4 heads best for token-level models and
+8 for byte-level models, where bytes are shorter and more predictable than tokens. DeepSeek-V3 used one.
+
+**Other ways to draft.** Medusa adds draft heads to an already trained model, trains only them, and verifies a tree of
+candidate continuations with tree-shaped attention, reporting speed-ups of 2.2 to 3.6 times <Cite id="cai2024medusa" />.
+EAGLE drafts at the level of the trunk's top-layer features, one step ahead, and reported 2.7 to 3.5 times lower
+latency for a 70-billion-parameter chat model <Cite id="li2024eagle" />. Both accelerate a model without changing its
+pretraining. Multi-token prediction changes the pretraining objective and gets drafting heads as a by-product.
+
 ## Pitfalls
+
+- **Independent heads make inconsistent drafts.** Parallel heads predict each future token without seeing the drafts
+  before it. After "in", head 1 may choose "New" while head 2 drafts "Angeles", a token that only follows "Los". The
+  verification pass rejects such drafts, so they cost speed, not correctness. Sequential modules avoid the problem by
+  conditioning each prediction on the previous token.
+- **Weighting the extra loss.** The extra heads compete with the next-token head for the trunk's capacity. A large
+  weight on their loss can lower next-token quality, which is why DeepSeek-V3 lowered its weight late in training.
+- **Evaluate with head 1.** Perplexity and benchmark scores of the model come from the next-token head. The extra heads'
+  losses are higher by construction and say nothing about the model's quality as a language model.
+- **Sampling needs the exact acceptance rule.** Accepting drafts that merely have high probability changes the output
+  distribution. Only the speculative accept-reject rule, or greedy matching under greedy decoding, keeps it unchanged.

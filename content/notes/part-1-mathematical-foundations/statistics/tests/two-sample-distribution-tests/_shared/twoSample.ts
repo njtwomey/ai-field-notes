@@ -8,18 +8,17 @@
  * set then serves every permutation.
  *
  * A candidate for the engine: `mmdTest(x, y, { kernel, estimator: 'unbiased' | 'biased', resamples })` and
- * `energyTest(x, y, { resamples })` in `aifn-compute/probability/tests`, returning a `TestResult` whose `null` is the
+ * `energyTest(x, y, { resamples })` in `omai-engine/stats/tests`, returning a `TestResult` whose `null` is the
  * permutation distribution, beside `mmdWitness(x, y, kernel, at)` and `classifierTwoSampleTest(x, y, classifier)`.
  */
-import { child, normals, stream, uniform, type Stream } from 'aifn-compute/foundation/random'
-import { fromData, tensor, toFlat, toRows, type Tensor } from 'aifn-compute/foundation/tensor'
-import { classProbabilities, dataset, hasPredictive, type Distribution } from 'aifn-compute/learning/estimators'
-import { gram, rbf } from 'aifn-compute/learning/kernels'
-import { pairwiseDistances } from 'aifn-compute/numerics/linalg'
-import { normalLogPdf } from 'aifn-compute/numerics/special'
-import { median, permutationTest } from 'aifn-compute/probability/stats'
-import { binomialTest, ksTest, mannWhitneyU, welchTTest } from 'aifn-compute/probability/tests'
-import { kNearestNeighbours } from 'aifn-methods/learning/neighbours'
+import { binomial, normal } from 'omai-engine/dists'
+import { crossGram, gram, rbfKernel } from 'omai-engine/kernels'
+import { kNeighboursClassifier } from 'omai-engine/learn'
+import { cdist } from 'omai-engine/numerics/geometry'
+import { Generator, keyFromPath } from 'omai-engine/random'
+import { median, permutationTest } from 'omai-engine/stats'
+import { binomTest, ks2samp, mannWhitneyU, ttestInd } from 'omai-engine/stats/tests'
+import { add, mean, mul, tensor, toArray, toFlat } from 'omai-engine/tensor'
 
 /** One point per row; one-dimensional samples are rows of length 1. */
 export type Points = number[][]
@@ -46,22 +45,25 @@ export function alternative(kind: ShiftKind, delta: number, z: readonly number[]
   return z.map((v, i) => (u[i] < 0.5 ? -a : a) + s * v)
 }
 
-/** A pair of one-dimensional samples: n from N(0, 1) and m from the alternative, from one seed. */
-export function oneDimensionalPair(seed: number | Stream, n: number, m: number, kind: ShiftKind, delta: number) {
-  const root = typeof seed === 'number' ? stream(seed) : seed
-  const x = toFlat(normals(child(root, 'x'), [n]))
-  const z = toFlat(normals(child(root, 'y'), [m]))
-  const u = Array.from({ length: m }, (_, i) => uniform(child(root, 'u', i)))
+/**
+ * A pair of one-dimensional samples: n from N(0, 1) and m from the alternative, from one seed or generator. The three
+ * draws (x, the alternative's normals, its mixture labels) take one key each, so x does not change with m, δ or the kind.
+ */
+export function oneDimensionalPair(seed: number | Generator, n: number, m: number, kind: ShiftKind, delta: number) {
+  const g = typeof seed === 'number' ? new Generator(keyFromPath(0, seed)) : seed
+  const x = toFlat(g.normal([n]))
+  const z = toFlat(g.normal([m]))
+  const u = toFlat(g.uniform([m]))
   return { x, y: alternative(kind, delta, z, u) }
 }
 
-/** The density of the alternative of strength δ at x, for drawing it beside N(0, 1). */
-export function alternativeDensity(kind: ShiftKind, delta: number, x: number): number {
-  if (kind === 'mean') return Math.exp(normalLogPdf(x - delta))
-  if (kind === 'scale') return Math.exp(normalLogPdf(x / (1 + delta))) / (1 + delta)
+/** The density of the alternative of strength δ at every point of xs, for drawing it beside N(0, 1). */
+export function alternativeDensity(kind: ShiftKind, delta: number, xs: readonly number[]): number[] {
+  if (kind === 'mean') return toFlat(normal(delta, 1).prob(xs))
+  if (kind === 'scale') return toFlat(normal(0, 1 + delta).prob(xs))
   const a = 0.95 * Math.min(delta, 1)
   const s = Math.sqrt(1 - a * a)
-  return (0.5 * (Math.exp(normalLogPdf((x + a) / s)) + Math.exp(normalLogPdf((x - a) / s)))) / s
+  return toFlat(mul(0.5, add(normal(-a, s).prob(xs), normal(a, s).prob(xs))))
 }
 
 /**
@@ -69,9 +71,9 @@ export function alternativeDensity(kind: ShiftKind, delta: number, x: number): n
  * correlation ρ. With μ = 0 and ρ ≠ 0, Q differs from P only in its dependence: both marginals are N(0, 1).
  */
 export function twoDimensionalPair(seed: number, n: number, m: number, mu: readonly [number, number], rho: number) {
-  const root = stream(seed)
-  const zx = toRows(normals(child(root, 'x'), [n, 2])) as number[][]
-  const zy = toRows(normals(child(root, 'y'), [m, 2])) as number[][]
+  const g = new Generator(keyFromPath(0, seed))
+  const zx = toArray(g.normal([n, 2])) as number[][]
+  const zy = toArray(g.normal([m, 2])) as number[][]
   const c = Math.sqrt(1 - rho * rho)
   return { x: zx, y: zy.map(([a, b]) => [mu[0] + a, mu[1] + rho * a + c * b]) }
 }
@@ -81,13 +83,12 @@ export const asRows = (v: readonly number[]): Points => v.map((x) => [x])
 
 /** The Gaussian kernel matrix exp(−‖a − b‖²/2σ²) of the pooled sample, row-major [N × N]. */
 export function kernelMatrix(pooled: Points, sigma: number): Float64Array {
-  const t = tensor(pooled)
-  return Float64Array.from(toFlat(gram(rbf({ lengthscale: sigma }), t, t)))
+  return Float64Array.from(toFlat(gram(rbfKernel({ lengthScale: sigma }), tensor(pooled))))
 }
 
 /** The Euclidean distance matrix of the pooled sample, row-major [N × N]. */
 export function distanceMatrix(pooled: Points): Float64Array {
-  return Float64Array.from(toFlat(pairwiseDistances(pooled) as Tensor))
+  return Float64Array.from(toFlat(cdist(pooled, pooled)))
 }
 
 /** The median distance between distinct pooled points: the usual default kernel width ("median heuristic"). */
@@ -142,32 +143,30 @@ const range = (from: number, to: number) => Array.from({ length: to - from }, (_
 /**
  * A permutation test of a statistic of a pooled matrix (kernel or distance): the first n pooled points are one
  * sample, the rest the other. Large values are evidence against the null. Returns the engine's observed value, null
- * values and p-value.
+ * values and p-value. The permutations take one key from the generator.
  */
 export function matrixPermutationTest(
-  s: Stream,
+  s: Generator,
   M: Float64Array,
   n: number,
   stat: (M: Float64Array, N: number, ix: ArrayLike<number>, iy: ArrayLike<number>) => number,
   resamples: number,
 ) {
   const N = Math.round(Math.sqrt(M.length))
-  return permutationTest(s, range(0, n), range(n, N), (ix, iy) => stat(M, N, ix, iy), {
-    resamples,
+  const test = permutationTest([range(0, n), range(n, N)], (ix, iy) => stat(M, N, ix, iy), {
+    nResamples: resamples,
     alternative: 'greater',
+    key: s.nextKey(),
   })
+  return { observed: test.statistic, null: toFlat(test.nullDistribution), pValue: test.pValue }
 }
 
 /** The MMD witness function μ_x(t) − μ_y(t) = mean k(x_i, t) − mean k(y_j, t) at the query points. */
 export function witness(x: Points, y: Points, at: Points, sigma: number): number[] {
-  const k = rbf({ lengthscale: sigma })
-  const q = tensor(at)
-  const mean = (s: Points) => {
-    const G = toRows(gram(k, q, tensor(s))) as number[][]
-    return G.map((row) => row.reduce((a, v) => a + v, 0) / s.length)
-  }
-  const mx = mean(x)
-  const my = mean(y)
+  const k = rbfKernel({ lengthScale: sigma })
+  const embedding = (s: Points) => toFlat(mean(crossGram(k, at, s), 1))
+  const mx = embedding(x)
+  const my = embedding(y)
   return mx.map((v, i) => v - my[i])
 }
 
@@ -180,25 +179,22 @@ export function classifierTest(x: Points, y: Points, k: number, at?: Points) {
   const half = (s: Points) => ({ train: s.filter((_, i) => i % 2 === 0), test: s.filter((_, i) => i % 2 === 1) })
   const hx = half(x)
   const hy = half(y)
-  const d = x[0].length
-  const rows = (s: Points) => fromData(Float64Array.from(s.flat()), [s.length, d])
-  const labels = (a: number, b: number) => fromData(Float64Array.from([...Array(a).fill(0), ...Array(b).fill(1)]))
-  const model = kNearestNeighbours({ k }).fit(
-    dataset(rows([...hx.train, ...hy.train]), labels(hx.train.length, hy.train.length)),
-  )
-  if (!hasPredictive(model)) throw new Error('k-nearest neighbours should give class probabilities')
-  const probability = (s: Points) => {
-    const dist = (model as unknown as { predictive(x: Tensor): Distribution }).predictive(rows(s))
-    return (toRows(classProbabilities(dist)) as number[][]).map((p) => p[1])
-  }
+  const labels = (a: number, b: number) => [...Array<number>(a).fill(0), ...Array<number>(b).fill(1)]
+  const model = kNeighboursClassifier({ nNeighbors: k }).fit({
+    x: [...hx.train, ...hy.train],
+    y: labels(hx.train.length, hy.train.length),
+  })
+  const probability = (s: Points) => (toArray(model.predictProba(s)) as number[][]).map((p) => p[1])
   const px = probability(hx.test)
   const py = probability(hy.test)
   // Ties (probability exactly ½) count as half right, so a classifier that cannot tell scores ½ on average.
   const score = (p: number, label: 0 | 1) => (p === 0.5 ? 0.5 : (p > 0.5 ? 1 : 0) === label ? 1 : 0)
   const correct = px.reduce((a, p) => a + score(p, 0), 0) + py.reduce((a, p) => a + score(p, 1), 0)
   const nTest = px.length + py.length
-  const test = binomialTest(Math.round(correct), nTest, { p: 0.5, alternative: 'greater' })
-  return { accuracy: correct / nTest, nTest, pValue: test.pValue, test, field: at ? probability(at) : [] }
+  const test = binomTest(Math.round(correct), nTest, 0.5, { alternative: 'greater' })
+  // The null law of the number correct, Binomial(n_test, ½), at 0, 1, …, n_test.
+  const nullPmf = toFlat(binomial(nTest, 0.5).prob(Array.from({ length: nTest + 1 }, (_, i) => i)))
+  return { accuracy: correct / nTest, nTest, pValue: test.pValue, nullPmf, field: at ? probability(at) : [] }
 }
 
 /** The one-dimensional tests the comparison runs, by name. */
@@ -206,16 +202,16 @@ export const ONE_D_TESTS = ['Welch t', 'Mann–Whitney', 'Kolmogorov–Smirnov',
 export type OneDTest = (typeof ONE_D_TESTS)[number]
 
 /** The p-value of every test in ONE_D_TESTS on one pair of one-dimensional samples. */
-export function allPValues(s: Stream, x: readonly number[], y: readonly number[], resamples: number) {
+export function allPValues(s: Generator, x: readonly number[], y: readonly number[], resamples: number) {
   const pooled = asRows([...x, ...y])
   const n = x.length
   const sigma = medianHeuristic(pooled)
   return {
-    'Welch t': welchTTest(x, y).pValue,
+    'Welch t': ttestInd(x, y, { equalVar: false }).pValue,
     'Mann–Whitney': mannWhitneyU(x, y).pValue,
-    'Kolmogorov–Smirnov': ksTest(x, y).pValue,
-    energy: matrixPermutationTest(child(s, 'energy'), distanceMatrix(pooled), n, energy, resamples).pValue,
-    MMD: matrixPermutationTest(child(s, 'mmd'), kernelMatrix(pooled, sigma), n, mmd2, resamples).pValue,
+    'Kolmogorov–Smirnov': ks2samp(x, y).pValue,
+    energy: matrixPermutationTest(s, distanceMatrix(pooled), n, energy, resamples).pValue,
+    MMD: matrixPermutationTest(s, kernelMatrix(pooled, sigma), n, mmd2, resamples).pValue,
     classifier: classifierTest(asRows(x), asRows(y), 9).pValue,
   } satisfies Record<OneDTest, number>
 }

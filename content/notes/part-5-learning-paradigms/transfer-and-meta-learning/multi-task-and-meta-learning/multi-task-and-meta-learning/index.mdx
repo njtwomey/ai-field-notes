@@ -1,14 +1,14 @@
 ---
 title: 'Multi-task and meta-learning'
 kind: overview
-summary: 'Learning several tasks together or learning how to learn new ones: hard and soft parameter sharing, hierarchical Bayesian priors across tasks, MAML and Reptile, prototypical networks for few-shot classification, and episode-based evaluation.'
+summary: 'Learning several tasks together, or learning to learn new ones from few examples: parameter sharing and gradient conflict, hierarchical priors, MAML and Reptile, black-box and Bayesian meta-learners, prototypical networks, zero-shot learning and episodic evaluation.'
 tags: [meta-learning, multi-task-learning, few-shot-learning, transfer-learning]
 aliases: []
 requires: [transfer-learning]
 related: [domain-adaptation, transfer-learning, representation-learning]
-references: [caruana1997, hospedales2021]
+references: [caruana1997, hospedales2021, finn2017maml]
 status: draft
-updated: 2026-10-12
+updated: 2026-12-11
 ---
 
 <Definition>
@@ -30,36 +30,55 @@ policies are the standard applications.
 
 **Share parameters across tasks.** <NoteLink to="multi-task-learning" /> uses common layers with one output head per
 task (hard sharing), or separate parameters coupled by a penalty (soft sharing) <Cite id="caruana1997" />. The shared
-part is fitted to all the tasks' data. Tasks that conflict can hurt each other, which makes grouping and gradient
-balancing part of the method.
+part is fitted to all the tasks' data, so its cost is spread over them. Tasks whose gradients on the shared layers
+point in different directions or differ in scale can hurt each other, and
+<NoteLink to="gradient-conflict-in-multi-task-learning" /> covers loss weighting, gradient projection and common
+descent directions.
 
 **Share a prior.** <NoteLink to="hierarchical-bayesian-transfer" /> gives every task's parameters a common Gaussian
-prior, learns the prior's mean and covariance from source tasks, and uses it for a new task. A new task starts at the
-source mean and moves towards its own estimate as its data grow, the same shrinkage as in
-<NoteLink to="hierarchical-models">hierarchical models</NoteLink>.
+prior, learns its mean and covariance from source tasks, and uses it for a new task. A new task starts at the source
+mean and moves towards its own estimate as its data grow, the same shrinkage as in
+<NoteLink to="hierarchical-models">hierarchical models</NoteLink>. <NoteLink to="bayesian-meta-learning" /> extends the
+idea to neural networks and to distributions over functions, where a network such as a neural process learns to output
+the posterior predictive from a support set.
 
-**Learn an initialisation.** <NoteLink to="meta-learning" /> covers MAML, which learns parameters from which one or a
-few gradient steps fit any new task, by differentiating through those steps. First-order MAML and Reptile drop the
-second derivatives, which contribute little <Cite id="finn2017maml" />. Meta-learning methods are surveyed in
+**Learn an initialisation.** <NoteLink to="meta-learning" /> states the bilevel problem: an inner learner adapts to each
+task's support set and an outer loop tunes what the inner learner starts from, scored on query sets.
+<NoteLink to="model-agnostic-meta-learning" /> learns an initialisation from which a few gradient steps fit any task,
+by differentiating through those steps <Cite id="finn2017maml" />; <NoteLink to="reptile" /> moves the initialisation
+towards the adapted weights and needs no second derivatives. Meta-learning methods are surveyed in
 <Cite id="hospedales2021" />.
 
-**Learn a metric.** <NoteLink to="metric-based-few-shot-learning" /> trains an embedding on many small episodes so that
-a new class is recognised by distance to a few examples. Prototypical networks classify by the nearest class mean, and
-with squared Euclidean distance this is a linear classifier.
+**Learn the learner.** <NoteLink to="black-box-meta-learning" /> trains a sequence model that reads the support set and
+predicts the queries in one forward pass, so adaptation happens in activations. A transformer trained on regression
+prompts this way behaves like gradient descent or least squares in context.
+
+**Learn a metric or a description.** <NoteLink to="metric-based-few-shot-learning" /> trains an embedding on many small
+episodes so that a new class is recognised by distance to a few examples; prototypical networks classify by the nearest
+class mean, a linear classifier in the embedding. <NoteLink to="zero-shot-learning" /> goes one step further and
+recognises classes with no examples at all, from attribute vectors or text embeddings of their descriptions.
 
 **Evaluate on episodes.** <NoteLink to="few-shot-learning-evaluation" /> tests on episodes of $N$ unseen classes with
-$K$ labelled examples each, and reports mean accuracy with a confidence interval over hundreds of episodes. A
-pretrained network with a linear classifier on top is the baseline that meta-learning methods must beat.
+$K$ labelled examples each, and reports mean accuracy with a confidence interval over hundreds of episodes, paired when
+two methods are compared. <NoteLink to="comparing-few-shot-learning-methods" /> runs MAML, Reptile, prototypical
+networks and a pretrained baseline on the same tasks; a pretrained network with a simple classifier on top is the
+baseline every meta-learner must beat.
 
 ## How the notes fit together
 
-- Start with <NoteLink to="multi-task-learning">multi-task learning</NoteLink>, then
-  <NoteLink to="hierarchical-bayesian-transfer">hierarchical Bayesian transfer</NoteLink>, which gives the probabilistic
-  reading of sharing.
-- <NoteLink to="meta-learning" /> and <NoteLink to="metric-based-few-shot-learning">metric-based few-shot
-  learning</NoteLink> are the two main families of few-shot learners. Read them in that order: the metric-based note
-  reuses the episodic training of the first.
-- <NoteLink to="few-shot-learning-evaluation" /> comes last and applies to both.
+- **Multi-task learning first.** <NoteLink to="multi-task-learning" /> introduces sharing;
+  <NoteLink to="gradient-conflict-in-multi-task-learning" /> follows it and is needed only for training several deep
+  tasks at once. <NoteLink to="hierarchical-bayesian-transfer" /> gives the probabilistic reading of soft sharing.
+- **Then the meta-learning core.** <NoteLink to="meta-learning" /> defines the problem and the three families. The
+  optimisation-based family is <NoteLink to="model-agnostic-meta-learning" />, then <NoteLink to="reptile" />, which
+  assumes it. <NoteLink to="black-box-meta-learning" /> and
+  <NoteLink to="metric-based-few-shot-learning" /> are the other two families and can be read in either order.
+- **Bayesian meta-learning** needs both <NoteLink to="hierarchical-bayesian-transfer" /> and
+  <NoteLink to="meta-learning" />; it reads best after the black-box note, since a neural process is a black-box learner
+  trained with the log loss.
+- **Zero-shot learning** stands apart: it needs transfer learning and word embeddings, not the meta-learning notes.
+- **Evaluation last.** <NoteLink to="few-shot-learning-evaluation" /> applies to every few-shot method, and
+  <NoteLink to="comparing-few-shot-learning-methods" /> puts the families side by side with its protocol.
 
 ## Prerequisites and next steps
 

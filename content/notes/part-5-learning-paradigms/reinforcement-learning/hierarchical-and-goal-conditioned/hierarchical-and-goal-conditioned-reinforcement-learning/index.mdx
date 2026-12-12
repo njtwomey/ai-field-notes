@@ -1,24 +1,98 @@
 ---
 title: 'Hierarchical and goal-conditioned reinforcement learning'
 kind: overview
-summary: 'Reinforcement learning with structure over time and goals: options and semi-MDPs for temporally extended actions, feudal and subgoal hierarchies, goal-conditioned value functions with hindsight relabelling, and the successor representation that separates dynamics from reward.'
+summary: 'Reinforcement learning with structure over time and goals: options and semi-MDPs for temporally extended actions, feudal and subgoal hierarchies, goal-conditioned value functions with hindsight relabelling, and the successor representation, which separates dynamics from reward.'
 tags: [reinforcement-learning, hierarchical-rl]
-aliases: []
+aliases: ['temporal abstraction in reinforcement learning']
 requires: [markov-decision-process, q-learning]
-related: [imitation-and-reward-learning, exploration-in-reinforcement-learning]
-references: []
-status: stub
-updated: 2026-10-17
+partOf: [reinforcement-learning]
+related: [imitation-and-reward-learning, exploration-in-reinforcement-learning, model-based-reinforcement-learning, multi-agent-reinforcement-learning]
+references: [sutton1999options, liu2022gcrl, sutton2018]
+status: draft
+updated: 2026-12-05
 ---
 
 <Definition>
-To be written.
+**Hierarchical and goal-conditioned reinforcement learning** studies agents that act and learn at more than one time
+scale or for more than one goal. Hierarchical methods let an agent choose temporally extended actions, such as "go to
+the doorway", and learn which ones to choose. Goal-conditioned methods train one policy and one
+<Gloss name="value-function">value function</Gloss> that take the goal as an input. The successor representation factors
+a value function into where a policy goes and what it is paid there <Cite id="sutton1999options" />
+<Cite id="liu2022gcrl" />.
 </Definition>
 
 ## What it is for
 
+Flat <NoteLink to="reinforcement-learning">reinforcement learning</NoteLink> chooses one primitive action per step and
+learns one task at a time. Both choices fail on long tasks with <NoteLink to="reward-design-and-shaping">sparse
+rewards</NoteLink>. A <NoteLink to="random-walk">random walk</NoteLink> over primitive actions rarely reaches a goal
+hundreds of steps away, and a value function learnt for one goal says nothing about the next.
+
+The methods in this topic add structure to the agent, not to the environment. Temporally extended actions shorten the
+effective horizon and make exploration move further per decision. Goal inputs let every episode teach about many goals,
+and hindsight relabelling turns a failed episode into a successful one for the goal it reached. Separating dynamics from
+reward lets an agent re-evaluate a policy for a new reward without new experience. These ideas appear in robot
+manipulation with motion primitives and goal-conditioned policies, in navigation with waypoints, in offline
+goal-reaching from logged data and in zero-shot transfer between tasks that share an environment.
+
 ## Main ideas
+
+- **Options and semi-MDPs.** An option is a policy with a start set and a termination condition. An MDP with options is
+  a <Gloss name="smdp">semi-Markov decision process</Gloss>, whose Bellman equation discounts each option by its
+  duration. SMDP Q-learning learns option values from whole options; intra-option learning updates every option
+  consistent with each step <NoteLink to="options-framework">(options framework)</NoteLink>.
+
+- **Hierarchies of policies.** A high-level policy sets subgoals or picks skills every few steps, and low-level policies
+  carry them out for an <NoteLink to="count-based-exploration-and-intrinsic-motivation">intrinsic reward</NoteLink>.
+  When both levels learn at once, the high level faces a non-stationary problem, which methods such as HIRO and
+  hierarchical actor-critic correct by relabelling stored subgoals
+  (<NoteLink to="hierarchical-reinforcement-learning">hierarchical reinforcement learning</NoteLink>).
+
+- **Goals as inputs.** A <Gloss name="uvfa">universal value function approximator</Gloss> $Q(s, a, g)$ generalises
+  across goals $g$. <Gloss name="her">Hindsight experience replay</Gloss> relabels each stored episode with goals it
+  actually achieved, so a sparse goal-reaching reward still produces successes to learn from (<NoteLink
+  to="goal-conditioned-reinforcement-learning">goal-conditioned reinforcement learning</NoteLink>).
+
+- **Predicting occupancy instead of value.** The successor representation $M_\pi = (\eye - \gamma P_\pi)^{-1}$
+  counts discounted future visits to each state under policy $\pi$, with transition matrix $P_\pi$ and discount
+  $\gamma$. Values for any reward vector $r$ are $M_\pi r$. Successor features extend this to rewards linear in
+  features and support transfer by generalised policy improvement
+  (<NoteLink to="successor-representation">successor representation</NoteLink>).
+
+- **Hierarchy as exploration.** Much of the measured benefit of hierarchies comes from exploring with temporally
+  extended behaviour, not from the hierarchy itself. A fair comparison gives the flat agent equally good exploration.
 
 ## How the notes fit together
 
+Start with the <NoteLink to="options-framework">options framework</NoteLink>. It defines temporally extended actions and
+the semi-MDP view that every hierarchical method uses for its upper level.
+<NoteLink to="hierarchical-reinforcement-learning">Hierarchical reinforcement learning</NoteLink> requires it and adds
+the questions of where low-level skills come from and how two learning levels interact.
+
+<NoteLink to="goal-conditioned-reinforcement-learning">Goal-conditioned reinforcement learning</NoteLink> can be read
+on its own after <NoteLink to="q-learning">Q-learning</NoteLink> and the
+<NoteLink to="deep-q-network">deep Q-network</NoteLink>. It supplies the low level of most subgoal hierarchies: a
+policy that reaches whatever goal it is given.
+
+The <NoteLink to="successor-representation">successor representation</NoteLink> needs only the
+<NoteLink to="bellman-equations">Bellman equations</NoteLink> and a matrix inverse. It connects the other notes: a
+goal-conditioned value for "be at $g$" is one column of it, and its eigenvectors define options that move between
+regions of the state space.
+
 ## Prerequisites and next steps
+
+The notes assume the <NoteLink to="markov-decision-process">Markov decision process</NoteLink>,
+<NoteLink to="q-learning">Q-learning</NoteLink> and the <NoteLink to="bellman-equations">Bellman equations</NoteLink>.
+The successor representation also uses the <NoteLink to="matrix-inverse">matrix inverse</NoteLink> and the
+<NoteLink to="markov-chain">Markov chain</NoteLink>.
+
+The topic leads to <NoteLink to="exploration-in-reinforcement-learning">exploration</NoteLink>, where intrinsic rewards
+and skill discovery overlap with hierarchical methods; to
+<NoteLink to="model-based-reinforcement-learning">model-based reinforcement learning</NoteLink>, where option models
+and world-model agents plan over long horizons; and to
+<NoteLink to="offline-reinforcement-learning">offline reinforcement learning</NoteLink>, where goal-conditioned methods
+learn from logged trajectories. The successor representation links to
+<NoteLink to="laplacian-eigenmaps">Laplacian eigenmaps</NoteLink> and
+<NoteLink to="diffusion-maps">diffusion maps</NoteLink> through the random walk it is built from. Sutton and Barto
+cover options and temporal abstraction in their textbook <Cite id="sutton2018" />, and Liu, Zhu and Zhang survey
+goal-conditioned methods <Cite id="liu2022gcrl" />.

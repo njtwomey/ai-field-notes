@@ -26,10 +26,10 @@ weights <Cite id="he2016" />.
 A deep plain network multiplies its signal by one <NoteLink to="jacobian">Jacobian</NoteLink> per layer in each
 direction; see <NoteLink to="vanishing-and-exploding-gradients">vanishing and exploding gradients</NoteLink>. Careful
 <NoteLink to="weight-initialisation">initialisation</NoteLink> sets the average factor to 1 at the start, but only for a
-matched activation, and the factor drifts as the weights change. He et al. observed that plain convolutional networks of
-56 layers had higher training error than networks of 20 layers, an optimisation failure rather than overfitting
-<Cite id="he2016" />. The architecture that fixed it is described in <NoteLink to="residual-network">residual
-network</NoteLink>.
+matched activation, and the factor drifts as the weights change. He et al. observed that plain
+<NoteLink to="convolutional-networks">convolutional networks</NoteLink> of 56 layers had higher training error than
+networks of 20 layers, an optimisation failure rather than overfitting <Cite id="he2016" />. The architecture that fixed
+it is described in <NoteLink to="residual-network">residual network</NoteLink>.
 
 ## Mechanism
 
@@ -95,13 +95,14 @@ in one of three ways.
   normalisation <Cite id="zhang2019fixup" />.
 - **Start each branch at zero.** Setting the scale of the last normalisation layer in each branch to 0 makes every block
   the identity at initialisation. Goyal et al. used this for <NoteLink to="minibatching-and-batch-size">large-batch
-  training</NoteLink> of ResNet-50 <Cite id="goyal2017" />.
+  training</NoteLink> of <NoteLink to="classic-convolutional-network-architectures">ResNet-50</NoteLink>
+  <Cite id="goyal2017" />.
 - **Normalise inside the branch.** In a pre-normalisation block,
   $\hvec_\ell = \hvec_{\ell-1} + F_\ell(\operatorname{LN}(\hvec_{\ell-1}))$, each branch sees an input of unit scale, so
   its output has a bounded scale. The residual stream's mean square then grows linearly in $L$ rather than
-  exponentially, and each branch's relative contribution shrinks with depth. Pre-LN
-  <NoteLink to="transformer">transformers</NoteLink> train without warmup <Cite id="xiong2020" />; see
-  <NoteLink to="layer-normalisation">layer normalisation</NoteLink>.
+  exponentially, and each branch's relative contribution shrinks with depth.
+  <NoteLink to="pre-norm-and-post-norm">Pre-LN</NoteLink> <NoteLink to="transformer">transformers</NoteLink> train
+  without warmup <Cite id="xiong2020" />; see <NoteLink to="layer-normalisation">layer normalisation</NoteLink>.
 
 ## Simulation
 
@@ -121,18 +122,18 @@ ReLU branches, He initialisation, $L = 30$.
 
 | Branch scale $\alpha$  | Predicted RMS growth $(1 + \alpha^2)^{L/2}$ | Simulated RMS of $\hvec_{30}$ | Simulated gradient RMS at the input |
 | ---------------------- | -------------------------------------------- | ----------------------------- | ----------------------------------- |
-| 1                      | $2^{15} = 32\,768$                           | $47\,000$                     | $48\,900$                           |
-| 0.5                    | $1.25^{15} = 28.4$                           | $38.8$                        | $38.9$                              |
-| $1/\sqrt{30} = 0.183$  | $(31/30)^{15} = 1.64$                        | $1.70$                        | $1.69$                              |
+| 1                      | $2^{15} = 32\,768$                           | $76\,100$                     | $51\,600$                           |
+| 0.5                    | $1.25^{15} = 28.4$                           | $49.8$                        | $40.0$                              |
+| $1/\sqrt{30} = 0.183$  | $(31/30)^{15} = 1.64$                        | $1.80$                        | $1.66$                              |
 
-The simulated columns are the figure's first draw of the weights. The input and the top gradient both have RMS close to 1.
-Over 20 draws of the weights, the mean square of $\hvec_{30}$ was $9.0 \times 10^8$ for $\alpha = 1$, against the
-predicted $2^{30} = 1.07 \times 10^9$, and $2.66$ for $\alpha = 1/\sqrt{30}$, against the predicted
-$(31/30)^{30} = 2.67$. A single draw deviates more for $\alpha = 1$ because the random per-layer factors compound over
-30 layers.
+The simulated columns are the figure's first draw of the weights. The input and the top gradient both have RMS close to
+1. Over 20 draws of the weights, the mean square of $\hvec_{30}$ was $1.8 \times 10^9$ for $\alpha = 1$, against the
+predicted $2^{30} = 1.07 \times 10^9$, and $2.74$ for $\alpha = 1/\sqrt{30}$, against the predicted
+$(31/30)^{30} = 2.67$. For $\alpha = 1$ the random per-layer factors compound over 30 layers, so a few large draws
+dominate the mean square and 20 draws estimate it poorly.
 
 For comparison, the plain sigmoid stack with Xavier initialisation shrinks the gradient by a factor of about
-$10^{-19}$ over the same 30 layers. The residual sigmoid stack with $\alpha = 1/\sqrt{30}$ passes it with RMS $1.03$.
+$10^{-19}$ over the same 30 layers. The residual sigmoid stack with $\alpha = 1/\sqrt{30}$ passes it with RMS $1.02$.
 
 ## Cost
 

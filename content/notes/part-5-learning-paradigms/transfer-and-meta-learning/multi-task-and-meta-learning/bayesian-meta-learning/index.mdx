@@ -1,26 +1,191 @@
 ---
 title: 'Bayesian meta-learning'
 kind: concept
-summary: 'Bayesian meta-learning treats task parameters as draws from a learned prior and infers a posterior from a few examples, so few-shot predictions carry uncertainty. Neural processes encode the context set into the posterior; probabilistic MAML adds uncertainty to MAML.'
-tags: [meta-learning, bayesian, few-shot-learning]
-aliases: ['neural processes', 'conditional neural process', 'CNP', 'probabilistic MAML', 'amortised Bayesian meta-learning']
+summary: 'Bayesian meta-learning treats each task''s parameters as a draw from a prior learnt across tasks and predicts a new task from the posterior given its few examples, so predictions carry uncertainty. Neural processes learn the map from examples to predictive distribution directly.'
+tags: [meta-learning, bayesian-inference, few-shot-learning, gaussian-processes, worked-example]
+aliases: ['neural processes', 'conditional neural process', 'CNP', 'probabilistic MAML', 'amortised Bayesian meta-learning', 'attentive neural process', 'Bayesian MAML', 'VERSA']
 requires: [hierarchical-bayesian-transfer, meta-learning]
-related: [black-box-meta-learning, gaussian-processes]
-references: []
-status: stub
-updated: 2026-10-17
+related: [black-box-meta-learning, gaussian-processes, model-agnostic-meta-learning, gaussian-process, variational-inference, in-context-learning, metric-based-few-shot-learning]
+references: [garnelo2018cnp, garnelo2018np, kim2019anp, grant2018, finn2018platipus, kim2018bmaml, gordon2019versa, muller2022pfn, hollmann2023tabpfn, hollmann2025tabpfn, rasmussen2006, hospedales2021]
+status: draft
+updated: 2026-12-11
 ---
 
+import { NeuralProcess } from './NeuralProcess'
+
 <Definition>
-To be written.
+**Bayesian meta-learning** treats the parameters $\phivec_i$ of each task $\Tcal_i$ as a draw from a prior
+$p(\phivec \mid \thetavec)$ whose hyperparameters $\thetavec$ are shared by all tasks and learnt from many of them.
+Adapting to a new task means computing, exactly or approximately, the posterior
+$p(\phivec \mid \Dcal^{\text{tr}}, \thetavec)$ given its support set $\Dcal^{\text{tr}}$, and predicting a query
+$\xvec_*$ by the <NoteLink to="bayesian-inference">posterior predictive distribution</NoteLink>
+$$
+p(y_* \mid \xvec_*, \Dcal^{\text{tr}}, \thetavec) = \int p(y_* \mid \xvec_*, \phivec) \, p(\phivec \mid
+\Dcal^{\text{tr}}, \thetavec) \, d\phivec .
+$$
+Meta-training chooses $\thetavec$, or a network that approximates this whole map, to maximise the log predictive
+probability of query sets given support sets.
 </Definition>
 
 ## Intuition
 
+Few examples rarely determine a task. Five points of a curve fit many curves, and one photograph of a new animal fits
+several species. A point estimate picks one of the fits and reports it with the same confidence whether it came from
+five examples or five thousand. A posterior keeps all the fits that are plausible under what earlier tasks have shown,
+weighted by how well they explain the new examples. Its spread is large where the support set says little and small
+where it pins the task down.
+
+<NoteLink to="hierarchical-bayesian-transfer" /> already does this for linear models: a Gaussian prior over task
+weights is estimated from source tasks and updated in closed form on the new task. Bayesian meta-learning carries the
+same structure to models where the posterior has no closed form, such as neural networks and distributions over
+functions. Two approaches dominate. **Amortised inference** trains a network that reads a support set and outputs the
+posterior or the predictive distribution directly, so that adaptation is one forward pass. **Approximate inference
+around a learnt initialisation** keeps gradient-based adaptation, as in <NoteLink to="model-agnostic-meta-learning" />,
+and adds a distribution over the adapted parameters.
+
 ## Details
+
+### The hierarchical model
+
+Each task has its own parameters, drawn from a shared prior, and its own data, drawn given those parameters:
+$$
+\phivec_i \sim p(\phivec \mid \thetavec), \qquad (\xvec, y) \in \Dcal_i \sim p(y \mid \xvec, \phivec_i) \, p(\xvec) .
+$$
+This is the model of <NoteLink to="hierarchical-models" /> with tasks as groups. Learning $\thetavec$ from tasks is
+empirical Bayes, and <NoteLink to="meta-learning" />'s support and query split appears naturally: the support set
+conditions the posterior and the query set scores its predictions.
+
+### The meta-training objective is a proper scoring rule
+
+Let $q_{\thetavec}(y_* \mid \xvec_*, \Dcal^{\text{tr}})$ be any predictive distribution computed from a support set,
+by exact inference in a model or by a network. Meta-training maximises the expected log predictive probability of query
+points over tasks,
+$$
+\Lcal(\thetavec) = \expect_{\Tcal \sim p(\Tcal)} \, \expect_{\Dcal^{\text{tr}}, (\xvec_*, y_*) \sim \Tcal}
+\brack{\log q_{\thetavec}(y_* \mid \xvec_*, \Dcal^{\text{tr}})} .
+$$
+Group the expectation by what $q$ sees. For a fixed support set and query input, the task distribution induces a
+conditional distribution of $y_*$: the true posterior predictive under $p(\Tcal)$, written
+$p_* = p(y_* \mid \xvec_*, \Dcal^{\text{tr}})$. Write $q_* = q_{\thetavec}(y_* \mid \xvec_*, \Dcal^{\text{tr}})$.
+Adding and subtracting $\log p_*$ inside the expectation gives
+$$
+\begin{aligned}
+\Lcal(\thetavec) &= \expect_{\Dcal^{\text{tr}}, \xvec_*} \brack{\expect_{y_* \sim p_*} \brack{\log p_* - \log p_* + \log q_*}} \\
+&= -\expect_{\Dcal^{\text{tr}}, \xvec_*} \brack{\KL\paren{p_* \,\|\, q_*}} - \expect_{\Dcal^{\text{tr}}, \xvec_*} \brack{H(p_*)} ,
+\end{aligned}
+$$
+where $H$ is the entropy, which does not depend on $\thetavec$. The Kullback-Leibler divergence is non-negative and zero
+only when the two distributions agree. So the maximiser over all predictive maps is the exact posterior predictive of
+the task distribution the training tasks come from. A network trained on enough tasks with this objective learns to
+perform Bayesian inference for that prior, without the prior ever being written down. Neural processes and prior-fitted
+networks rest on this argument <Cite id="muller2022pfn" />.
+
+### Neural processes
+
+A **conditional neural process** (CNP) is the simplest network of this kind <Cite id="garnelo2018cnp" />. An encoder
+$h_{\thetavec}$ embeds each support pair, the embeddings are averaged, and a decoder $g_{\thetavec}$ maps the average
+and a query input to a Gaussian:
+$$
+\begin{aligned}
+\rvec_j &= h_{\thetavec}(\xvec_j, y_j), \qquad \rvec = \frac{1}{n} \sum_{j=1}^{n} \rvec_j, \\
+(\mu_*, \sigma_*) &= g_{\thetavec}(\xvec_*, \rvec), \qquad q(y_* \mid \xvec_*, \Dcal^{\text{tr}}) = \Gauss(y_* \mid \mu_*, \sigma_*^2) .
+\end{aligned}
+$$
+Here $\rvec_j, \rvec \in \reals^R$ are representations of dimension $R$ ($R = 32$ in the figure), and $\sigma_* > 0$.
+The average makes the prediction invariant to the order of the support set, as a posterior is, and accepts any number
+$n$ of examples. Prediction costs $O(n + m)$ for $m$ query points, against the $O(n^3)$ of a
+<NoteLink to="gaussian-process">Gaussian process</NoteLink>. Training maximises $\Lcal$ by stochastic gradient
+ascent over sampled tasks, with the support set a
+random subset of each task's points and the targets all of them.
+
+A CNP predicts each query point independently, so it cannot draw coherent functions. The **neural process** adds a
+global latent variable $\zvec$ with an approximate posterior computed from the support set, and trains by a
+<Gloss name="elbo" /> in which the posterior given all of a task's points is pulled towards the posterior given the
+support set alone <Cite id="garnelo2018np" />. Samples of $\zvec$ give whole functions that agree with the support set
+and with each other. Both models compress the support set into one fixed-size vector, which makes them **underfit**:
+their predictions miss the support points they were given. **Attentive neural processes** replace the average by
+attention from each query input to the support points, so nearby examples dominate the prediction, and fit the support
+points much more closely <Cite id="kim2019anp" />.
+
+### Bayesian versions of gradient-based meta-learning
+
+Grant et al. showed that a few gradient steps from a learnt initialisation $\thetavec$, as in MAML, approximate the
+<Gloss name="map-estimate">maximum a posteriori</Gloss> estimate of $\phivec_i$ under a Gaussian prior centred at
+$\thetavec$, so MAML is empirical Bayes in a hierarchical model with a point estimate for each task
+<Cite id="grant2018" />. Adding a <NoteLink to="laplace-approximation">Laplace approximation</NoteLink> around the
+adapted parameters gives each task a Gaussian posterior. **Probabilistic MAML** learns a distribution over
+initialisations by <Gloss name="vi">variational inference</Gloss>; sampling an initialisation and taking the gradient
+steps gives samples of plausible task parameters, which matters when a few examples are ambiguous between tasks <Cite
+id="finn2018platipus" />. **Bayesian MAML** adapts an ensemble of parameter particles by Stein variational
+gradient descent, so the particles spread over the task posterior instead of
+collapsing to one mode <Cite id="kim2018bmaml" />. **VERSA** amortises the posterior of the last layer: a network reads
+the support set of each class and outputs a Gaussian over that class's classifier weights in one pass
+<Cite id="gordon2019versa" />.
+
+### Prior-fitted networks
+
+The scoring-rule argument does not need a neural process. A transformer that reads a whole dataset as a sequence,
+trained on millions of synthetic datasets drawn from a chosen prior over data-generating processes, approximates the
+posterior predictive of that prior <Cite id="muller2022pfn" />.
+<NoteLink to="tabular-foundation-models">TabPFN</NoteLink> applies this to small tabular problems: its prior mixes
+<Gloss name="scm">structural causal models</Gloss> and simple functions, and at test time it predicts a new table's test
+rows in one forward pass, without gradient steps <Cite id="hollmann2023tabpfn" /> <Cite id="hollmann2025tabpfn" />. This
+is the form of Bayesian meta-learning in wide use in 2024 to 2026, and it connects to
+<NoteLink to="black-box-meta-learning" />: a black-box meta-learner trained with the log loss is an amortised Bayesian
+one.
 
 ## Worked example
 
+The tasks are functions drawn from a Gaussian process with the squared-exponential kernel
+$k(x, x') = \exp(-(x - x')^2 / 2)$, length scale 1 and unit variance, observed with noise of variance
+$\sigma^2 = 0.0025$. For this task distribution the exact posterior predictive is Gaussian process regression
+<Cite id="rasmussen2006" />, so it is the target a neural process is trained towards. The support set is
+$(x, y) = (0, 1)$ and $(1, 0.5)$.
+
+1. **Kernel values.** $k(0, 1) = e^{-1/2} = 0.6065$. The noisy kernel matrix of the support set is
+   $\Kmat = \begin{pmatrix} a & b \\ b & a \end{pmatrix}$ with $a = 1 + \sigma^2 = 1.0025$ and $b = 0.6065$.
+2. **Weights at $x_* = 0.5$.** Both support points are $0.5$ away, so
+   $\kvec_* = (e^{-1/8}, e^{-1/8}) = (0.8825, 0.8825)$. For a matrix of this form $\Kmat \ones = (a + b) \ones$, so
+   $\Kmat^{-1} \ones = \ones / (a + b)$ and
+   $\kvec_*\transpose \Kmat^{-1} = (0.8825 / 1.609) \, \ones\transpose = (0.5485, 0.5485)$.
+3. **Predictive mean.** $\mu_* = 0.5485 \times (1 + 0.5) = 0.823$, between the two observations.
+4. **Predictive variance.** The function variance is $1 - 0.5485 \times 2 \times 0.8825 = 0.032$. Adding the noise
+   variance gives $0.0345$, a standard deviation of $0.186$.
+5. **Far from the data.** At $x_* = 2$, $\kvec_* = (e^{-2}, e^{-1/2}) = (0.135, 0.607)$, and the same algebra gives
+   mean $0.048$ and standard deviation $0.742$. One support point is a full length scale away, so the prediction has
+   moved most of the way back to the prior, mean $0$ and standard deviation $1$.
+
+A neural process meets the same support set with no kernel in sight. After 1000 meta-training steps on such functions
+(the figure's default), the CNP predicts $0.92 \pm 0.29$ at $x_* = 0.5$, close to the posterior but less certain. At
+$x_* = 2$ it predicts $0.61 \pm 0.37$: it extrapolates the support values with half the posterior's spread. The CNP has
+learnt where to be uncertain in typical support sets but not the exact posterior.
+
+<NeuralProcess />
+
+Averaged over 30 new tasks, the exact posterior's log-likelihood per held-out point rises from $-0.79$ with one context
+point to $1.21$ with twelve, against $-1.27$ for the prior alone. The CNP rises from $-1.12$ to $-0.42$ after 1000 steps
+and to $-0.22$ after 3000. It uses its context, but the fixed-size average limits how much of it reaches the decoder.
+
 ## Assumptions
 
+- **Tasks are exchangeable draws from one distribution.** The learnt prior, explicit or implicit, is a fit to the
+  training tasks. A test task from elsewhere is predicted with the wrong prior and with confidence that does not apply.
+- **The predictive family can express the posterior.** A CNP's Gaussian per query point cannot represent a bimodal
+  predictive, and a single Gaussian over task weights cannot represent tasks that form clusters.
+- **Enough training tasks.** The scoring-rule argument holds in the limit of many tasks and a flexible network. With few
+  tasks, the network memorises them, as any black-box meta-learner can.
+
 ## Pitfalls
+
+- **Underfitting the support set.** Neural processes with an averaged representation predict poorly at the very points
+  they were given <Cite id="kim2019anp" />. Check the predictive at the support inputs, and use attention when it misses
+  them.
+- **Overconfidence out of range.** A network calibrated on typical support sets has no reason to widen its predictive
+  for inputs or support sizes it never saw. The worked example's CNP gives half the posterior's spread one length scale
+  from the data.
+- **Calling a spread a posterior.** A predicted standard deviation is a posterior only if the training objective was a
+  proper scoring rule and training reached its optimum. Evaluate it on held-out tasks with the log-likelihood or a
+  calibration plot.
+- **Cost moved, not removed.** Amortised inference is cheap per task because the cost was paid in meta-training, which
+  needs many tasks from the right distribution. When a closed-form posterior exists, as for Gaussian processes and
+  <NoteLink to="hierarchical-bayesian-transfer">linear-Gaussian hierarchies</NoteLink>, it is exact and cheaper.

@@ -1,9 +1,10 @@
 /**
- * Layers that draw a small graph in a bare `Plot`: edges as segments, nodes as points grouped by class (a colour
+ * Layers that draw a small graph in a bare chart: edges as one broken line, nodes as points grouped by class (a colour
  * class of colour refinement, an encoding class), so equal classes share a colour and a marker in every panel.
  */
-import type { ReactElement } from 'react'
-import { Points, Segments } from 'aifn-render'
+import { cartesian, type Layer, lines, MARKERS, points, type PointSet } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import type { Tokens } from 'omai-render/theme'
 import type { Drawn } from './graph-pairs'
 
 export type GraphLayerOptions = {
@@ -17,12 +18,19 @@ export type GraphLayerOptions = {
   removedEdges?: ReadonlySet<number>
   /** Nodes ringed in ink, e.g. a deleted node or an ego root. */
   marked?: readonly number[]
-  /** Series id prefix, unique per panel. */
-  id: string
+}
+
+/** An axis range. */
+export type Range = [number, number]
+
+/** The palette colour of slot k (the eight categorical slots of design/palette.json, cycled past the eighth). */
+export function slotColour(t: Tokens, k: number): string {
+  const slots = [t.tab0, t.tab1, t.tab2, t.tab3, t.tab4, t.tab5, t.tab6, t.tab7]
+  return slots[((k % slots.length) + slots.length) % slots.length] ?? t.fg
 }
 
 /** The axis range of a drawing, padded by `pad` on every side. */
-export function drawingRange(ds: readonly Drawn[], pad = 0.45): { x: [number, number]; y: [number, number] } {
+export function drawingRange(ds: readonly Drawn[], pad = 0.45): { x: Range; y: Range } {
   const xs = ds.flatMap((d) => d.pos.map((p) => p[0]))
   const ys = ds.flatMap((d) => d.pos.map((p) => p[1]))
   return {
@@ -31,68 +39,73 @@ export function drawingRange(ds: readonly Drawn[], pad = 0.45): { x: [number, nu
   }
 }
 
-/** The layers of one graph drawing, edges first. */
-export function graphLayers(d: Drawn, options: GraphLayerOptions): ReactElement[] {
-  const kept = d.edges.flatMap((e, k) => (options.removedEdges?.has(k) ? [] : [e]))
-  const removed = d.edges.flatMap((e, k) => (options.removedEdges?.has(k) ? [e] : []))
-  const seg = (es: readonly (readonly [number, number])[]) =>
-    es.map(([a, b]) => ({ from: d.pos[a] as readonly [number, number], to: d.pos[b] as readonly [number, number] }))
-  const x = d.pos.map((p) => p[0])
-  const y = d.pos.map((p) => p[1])
-  const layers: ReactElement[] = [
-    <Segments key={`${options.id}-edges`} id={`${options.id}-edges`} name="edges" segments={seg(kept)} width={1.5} />,
-  ]
-  if (removed.length > 0) {
-    layers.push(
-      <Segments
-        key={`${options.id}-removed`}
-        id={`${options.id}-removed`}
-        name="removed edge"
-        segments={seg(removed)}
-        dashed
-        muted
-      />,
-    )
+/** Edges as one curve, each segment followed by a break. */
+function segments(d: Drawn, es: readonly (readonly [number, number])[]): { x: number[]; y: number[] } {
+  return {
+    x: es.flatMap(([a, b]) => [d.pos[a][0], d.pos[b][0], NaN]),
+    y: es.flatMap(([a, b]) => [d.pos[a][1], d.pos[b][1], NaN]),
   }
+}
+
+/** The layers of one graph drawing, edges first. */
+export function graphLayers(d: Drawn, t: Tokens, options: GraphLayerOptions = {}): Layer[] {
+  const kept = d.edges.filter((_, k) => !options.removedEdges?.has(k))
+  const removed = d.edges.filter((_, k) => options.removedEdges?.has(k) === true)
+  const layers: Layer[] = [lines([{ name: 'edges', ...segments(d, kept), colour: t.fgSecondary, width: 1.5 }])]
+  if (removed.length > 0) {
+    layers.push(lines([{ name: 'removed edge', ...segments(d, removed), colour: t.muted, width: 1.5, dash: 'dashed' }]))
+  }
+  const sets: PointSet[] = []
+  // A marked node is an ink disc drawn under its class marker, which shows as a ring around it.
   const marked = options.marked ?? []
   if (marked.length > 0) {
-    layers.push(
-      <Points
-        key={`${options.id}-marked`}
-        id={`${options.id}-marked`}
-        name="marked node"
-        x={marked.map((v) => x[v])}
-        y={marked.map((v) => y[v])}
-        emphasis
-        size={22}
-      />,
-    )
+    sets.push({
+      name: 'marked node',
+      x: marked.map((v) => d.pos[v][0]),
+      y: marked.map((v) => d.pos[v][1]),
+      colour: t.fg,
+      size: 24,
+    })
   }
-  layers.push(
-    options.classes ? (
-      <Points
-        key={`${options.id}-nodes`}
-        id={`${options.id}-nodes`}
-        name="nodes"
-        x={x}
-        y={y}
-        group={options.classes}
-        groupNames={options.classNames}
-        labels={options.labels}
-        size={14}
-      />
-    ) : (
-      <Points
-        key={`${options.id}-nodes`}
-        id={`${options.id}-nodes`}
-        name="nodes"
-        x={x}
-        y={y}
-        muted
-        labels={options.labels}
-        size={14}
-      />
-    ),
-  )
+  const labelled = (nodes: number[]) => (options.labels ? { labels: nodes.map((v) => options.labels?.[v] ?? '') } : {})
+  const classes = options.classes
+  if (classes) {
+    const ids = [...new Set(Array.from(classes))].sort((a, b) => a - b)
+    for (const c of ids) {
+      const nodes = d.pos.map((_, v) => v).filter((v) => classes[v] === c)
+      sets.push({
+        name: options.classNames?.[c] ?? `class ${c + 1}`,
+        x: nodes.map((v) => d.pos[v][0]),
+        y: nodes.map((v) => d.pos[v][1]),
+        colour: slotColour(t, c),
+        symbol: MARKERS[c % MARKERS.length],
+        size: 14,
+        ...labelled(nodes),
+      })
+    }
+  } else {
+    const nodes = d.pos.map((_, v) => v)
+    sets.push({
+      name: 'nodes',
+      x: nodes.map((v) => d.pos[v][0]),
+      y: nodes.map((v) => d.pos[v][1]),
+      colour: t.muted,
+      size: 14,
+      ...labelled(nodes),
+    })
+  }
+  layers.push(points(sets.filter((s) => d.pos.length > 0 && (s.x as number[]).length > 0)))
   return layers
+}
+
+/** A bare chart of graph layers with equal axis units, a title and no legend. */
+export function graphChart(fig: Figure, layers: readonly Layer[], range: { x: Range; y: Range }, title?: string) {
+  return cartesian(layers, {
+    figure: fig,
+    ...(title === undefined ? {} : { title }),
+    aspect: 'equal',
+    legend: false,
+    x: { show: false, splitLine: false, limits: range.x },
+    y: { show: false, splitLine: false, limits: range.y },
+  })
 }

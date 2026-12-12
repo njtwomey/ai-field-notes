@@ -1,25 +1,26 @@
 ---
 title: Model-based reinforcement learning
 kind: concept
-summary: 'Model-based RL learns or is given a model of transitions and rewards and uses it to plan: to generate simulated experience (Dyna), or to search ahead from the current state (MCTS, AlphaZero). One-step model errors compound over the horizon; MuZero learns only what planning needs.'
-tags: [reinforcement-learning, model-based, planning, tree-search, worked-example]
-aliases: [model-based RL, Dyna, Dyna-Q, Monte Carlo tree search, MCTS, UCT, PUCT, AlphaGo, AlphaZero, MuZero, learned dynamics model, compounding model error]
+summary: 'Model-based RL learns or is given a model of transitions and rewards and uses it to improve a policy by computation: to generate simulated experience, to search ahead from the current state, or to extend value targets. One-step model errors compound over long rollouts.'
+tags: [reinforcement-learning, model-based, planning, worked-example]
+aliases: [model-based RL, MBRL, learned dynamics model, compounding model error, model-based value expansion, MBPO]
 requires: [markov-decision-process, q-learning]
 partOf: [reinforcement-learning]
-related: [value-iteration, upper-confidence-bound-algorithm, policy-iteration]
-references: [sutton1990, sutton2018, kocsis2006, silver2016, silver2017, silver2018, schrittwieser2020]
+related: [dyna, monte-carlo-tree-search, alphazero-and-muzero, world-models-and-dreamer, model-predictive-control-with-learned-models, value-iteration]
+references: [sutton2018, moerland2023, sutton1990, janner2019, chua2018, feinberg2018, buckman2018, lambert2020, kaiser2020, hafner2020, kocsis2006, silver2018, schrittwieser2020]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-05
 ---
 
-import { DynaDiagram } from './DynaDiagram'
+import { CompoundingError } from './CompoundingError'
 
 <Definition>
-**Model-based reinforcement learning** uses a model of the environment, a transition distribution
-$\hat p(s' \mid s, a)$ and a reward function $\hat r(s, a)$, to improve a policy by computation rather than by more
-interaction. The model is either known, as the rules of a board game are, or learned from observed transitions by
-supervised learning. Planning with it means computing values or actions from simulated transitions, by dynamic
-programming, by sampled updates, or by search from the current state <Cite id="sutton2018" />.
+**Model-based reinforcement learning** uses a model of the environment, a transition distribution $\hat p(s' \mid s, a)$
+and a reward function $\hat r(s, a)$, to improve a policy by computation rather than by more interaction. The model is
+either known, as the rules of a board game are, or learned from observed transitions by
+<NoteLink to="supervised-learning">supervised learning</NoteLink>. Planning with it means computing values or actions
+from simulated transitions, by dynamic programming, by sampled updates, or by search from the current state
+<Cite id="sutton2018" />.
 </Definition>
 
 ## Intuition
@@ -27,25 +28,32 @@ programming, by sampled updates, or by search from the current state <Cite id="s
 Model-free methods such as <NoteLink to="q-learning">Q-learning</NoteLink> use each real transition once or a few times
 and forget it. A model stores what was learned about the dynamics, and planning extracts its consequences for every
 state and action without spending more real interactions. When interaction is expensive, as with robots, patients or
-slow simulators, this matters. The cost is that the policy is only as good as the model: a planner will exploit any
-error in the model that makes a bad action look good.
+slow simulators, this matters. The cost is that the policy is only as good as the model: a planner exploits any error in
+the model that makes a bad action look good.
 
-## Dyna: learning, planning and acting together
+Model-based methods differ in two choices <Cite id="moerland2023" />. The first is what the model is: a table of
+observed outcomes, a neural network that predicts the next state, an ensemble of such networks, or a latent model that
+predicts only rewards and values. The second is how the policy uses it: to generate extra training data, to search at
+decision time, to improve the targets of a value function, or to differentiate the return through the model.
 
-**Dyna-Q** interleaves three processes after every real step $(S, A, R, S')$ <Cite id="sutton1990" />:
+## Learning a model
 
-1. **Direct RL:** a Q-learning update on the real transition.
-2. **Model learning:** record $\hat p$ and $\hat r$ for $(S, A)$; in a deterministic tabular world, store $(R, S')$.
-3. **Planning:** repeat $n$ times: pick a previously seen pair $(s, a)$ at random, simulate $(r, s')$ from the model,
-   and apply the same Q-learning update to the simulated transition.
+A learned model is a supervised regression from $(s, a)$ to $(s', r)$, fitted to the agent's own transitions. In a small
+discrete world the maximum-likelihood model is a table of counts: $\hat p(s' \mid s, a)$ is the fraction of visits to
+$(s, a)$ that led to $s'$. In a deterministic world one stored outcome per pair is the whole model, which is what
+<NoteLink to="dyna">Dyna-Q</NoteLink> keeps.
 
-<DynaDiagram />
+In continuous state spaces the model is usually a <NoteLink to="multilayer-perceptron">multilayer perceptron</NoteLink>
+that predicts the change $s' - s$ and the reward. A Gaussian output head with a learned variance captures noise in the
+environment, the **aleatoric** uncertainty. An ensemble of networks trained from different initialisations captures
+uncertainty about the model itself, the **epistemic** uncertainty: the members agree where data is dense and disagree
+where it is not. PETS combines both and plans with sampled members <Cite id="chua2018" />.
 
-Real and simulated experience are processed identically. With $n = 0$ Dyna-Q is Q-learning; with larger $n$ each real
-step is followed by $n$ imagined ones, and values propagate backwards through the known transitions far faster than
-real experience alone could carry them. On a maze where reward appears only at the goal, Q-learning propagates the goal
-value back one state per episode, whereas Dyna-Q with 50 planning steps finds the path within a few episodes
-<Cite id="sutton2018" />.
+The model is trained for one-step accuracy but used over many steps. Its training loss counts every prediction error
+equally, while the return depends only on the errors that change decisions. This **objective mismatch** means a lower
+one-step loss need not give a better policy <Cite id="lambert2020" />. Models of images spend capacity on pixels that do
+not affect reward; <NoteLink to="alphazero-and-muzero">MuZero</NoteLink> and the latent models of
+<NoteLink to="world-models-and-dreamer">Dreamer</NoteLink> predict only what planning needs.
 
 ## Compounding model error
 
@@ -53,8 +61,8 @@ A learned model that is accurate for one step can be poor for many. Let the one-
 $\varepsilon$ in total variation, $\operatorname{TV}(\hat p(\cdot \mid s, a), p(\cdot \mid s, a)) \le \varepsilon$ for
 all $s, a$, where $\operatorname{TV}(P, Q) = \sup_E\abs{P(E) - Q(E)}$. Let $d_k$ be the
 <NoteLink to="f-divergences-and-jensen-shannon">total-variation distance</NoteLink> between the true and modelled state
-distributions $k$ steps into a rollout of a fixed policy from the same start. One step from two distributions $\rho$ and
-$\hat\rho$ gives
+distributions $k$ steps into a rollout of a fixed policy from the same start. Write $\rho$ and $\hat\rho$ for the two
+distributions at step $k$, and $P$ and $\hat P$ for the true and modelled one-step kernels. One step gives
 
 $$
 d_{k+1} \le \underbrace{\operatorname{TV}\paren{\rho P,\ \hat\rho P}}_{\le\,d_k} + \underbrace{\operatorname{TV}\paren{\hat\rho P,\ \hat\rho\hat P}}_{\le\,\varepsilon},
@@ -70,72 +78,75 @@ $$
 $$
 
 The error grows with the square of the effective horizon $1/(1 - \gamma)$, while the return itself grows only linearly.
-Long imagined rollouts are therefore unreliable, and practical methods use short model rollouts branched from real
-states, or plan only a few steps ahead and <NoteLink to="bootstrap">bootstrap</NoteLink> from a learned
-<Gloss name="value-function">value function</Gloss>.
+The bound is a worst case. In a chain that mixes, the two distributions forget their start and $d_k$ levels off below 1,
+as the figure shows. In a chain that does not, such as a deterministic system in which every step moves the state, the
+error keeps growing.
 
-## Monte Carlo tree search
+<CompoundingError />
 
-**Monte Carlo tree search** (MCTS) plans from the current state only. It grows a search tree by repeated simulations,
-each with four phases:
+Long imagined rollouts are therefore unreliable. Practical methods branch short model rollouts from real states, plan
+only a few steps ahead and <NoteLink to="bootstrap">bootstrap</NoteLink> from a learned
+<Gloss name="value-function">value function</Gloss>, or weight model predictions by the agreement of an ensemble.
 
-1. **Selection.** From the root, descend through the tree choosing actions by a bandit rule.
-2. **Expansion.** Add a new leaf node for the first state reached that is not in the tree.
-3. **Evaluation.** Estimate the leaf's value, originally by a random rollout to the end of the game.
-4. **Backup.** Add the result to the visit counts $N$ and mean values $Q$ of every node on the path.
+## Uses of a model
 
-**UCT** uses <NoteLink to="upper-confidence-bound-algorithm">UCB1</NoteLink> for selection, treating each node's actions
-as a bandit: $\argmax_a[Q(s, a) + c\sqrt{\ln N(s)/N(s, a)}]$. The exploration term shrinks as an action is tried, so the
-search concentrates on promising lines while still checking others, and the value estimate at the root converges to the
-minimax or optimal value as the number of simulations grows <Cite id="kocsis2006" />.
+**Simulated experience.** The model generates transitions that a model-free learner trains on as if they were real.
+<NoteLink to="dyna">Dyna</NoteLink> makes $n$ Q-learning updates on modelled transitions after every real step
+<Cite id="sutton1990" />. Model-based policy optimisation (MBPO) runs rollouts of $k$ steps from states in the
+<NoteLink to="deep-q-network">replay buffer</NoteLink> and trains a <Gloss name="sac">soft actor-critic</Gloss> on them;
+its analysis bounds the return error of a $k$-step branch by terms that grow with $k$ and with the policy's shift from
+the data, which favours $k$ between 1 and a few dozen <Cite id="janner2019" />. SimPLe trained a video-prediction model
+of Atari games and a policy entirely inside it, matching model-free methods given 100,000 real steps
+<Cite id="kaiser2020" />.
 
-## AlphaZero and MuZero
+**Search at decision time.** The model is used only to choose the current action.
+<NoteLink to="model-predictive-control-with-learned-models">Model predictive control</NoteLink> optimises a sequence of
+actions over a short horizon by simulating it, executes the first action and replans at the next step, so model errors
+far ahead matter less <Cite id="chua2018" />. In games with discrete moves, <NoteLink to="monte-carlo-tree-search">Monte
+Carlo tree search</NoteLink> grows a search tree from the current position by repeated simulations, choosing moves by an
+<Gloss name="ucb">upper confidence bound</Gloss> and averaging the results of random play-outs <Cite id="kocsis2006" />.
+<NoteLink to="alphazero-and-muzero">AlphaZero and MuZero</NoteLink> replace the play-outs with a learned value and guide
+the search with a learned policy prior; MuZero runs the search inside a learned latent model <Cite id="silver2018" />
+<Cite id="schrittwieser2020" />.
 
-**AlphaGo** combined MCTS with deep networks trained first on human games and then by self-play, and defeated a
-professional Go player <Cite id="silver2016" />. **AlphaGo Zero** and **AlphaZero** learned from self-play alone, with
-one network $f_{\thetavec}(s) = (\pvec, v)$ that outputs a policy prior $\pvec$ over moves and a value estimate $v$
-<Cite id="silver2017" /> <Cite id="silver2018" />:
+**Value expansion.** A value target can use $H$ modelled steps before bootstrapping:
+$\hat r_0 + \gamma\hat r_1 + \dots + \gamma^H V(\hat s_H)$. Model-based value expansion (MVE) uses a fixed $H$
+<Cite id="feinberg2018" />. STEVE computes the target for several horizons with an ensemble and averages them with
+weights inversely proportional to their variance across the ensemble, so it uses long horizons only where the model is
+consistent <Cite id="buckman2018" />.
 
-- **Search.** MCTS selects by the PUCT rule $\argmax_a\brack{Q(s, a) + c\,P(s, a)\sqrt{N(s)}/(1 + N(s, a))}$, which
-  focuses exploration on moves the network rates as likely. Leaves are evaluated by $v$, not by rollouts.
-- **Training.** After each self-play game with outcome $z \in \set{-1, 0, 1}$, the network is trained on every
-  position $s$ to predict the outcome and the search's visit distribution $\pivec_s$:
-  $(z - v)^2 - \pivec_s\transpose\log\pvec + c\norm{\thetavec}^2$.
-
-This is <NoteLink to="policy-iteration">policy iteration</NoteLink> with search as the improvement operator. The visit
-distribution of MCTS is a better policy than the network's prior, and training the network towards it improves the
-prior used in the next search. AlphaZero reached superhuman play in chess, shogi and Go with the same algorithm
-<Cite id="silver2018" />.
-
-**MuZero** removes the need for known rules. It learns three functions: a representation $h$ from observations to a
-latent state, a dynamics function $g$ from a latent state and action to the next latent state and a reward, and a
-prediction function $f$ from a latent state to a policy and value. MCTS runs inside the latent model. The model is
-trained end to end to predict, $k$ steps ahead of each real state, the observed rewards, the search policies and the
-value targets; it is never trained to reconstruct observations <Cite id="schrittwieser2020" />. A model only has to be
-right about what planning uses, and MuZero learns exactly that. It matched AlphaZero in board games and set the state
-of the art on Atari.
+**Gradients through the model.** A differentiable model lets the return of an imagined trajectory be differentiated with
+respect to the policy's parameters, through every predicted transition.
+<NoteLink to="world-models-and-dreamer">Dreamer</NoteLink> trains its actor this way on 15-step imagined trajectories in
+a latent model <Cite id="hafner2020" />.
 
 ## Worked example
 
-A UCT node has been visited $N(s) = 100$ times. Action $a$ has mean value 0.6 from 40 visits; action $b$ has mean
-value 0.5 from 10 visits. With $c = \sqrt 2$ and $\ln 100 = 4.605$:
+**Compounding error, exactly.** In the figure's default setting, a robot on a track of 20 cells advances with
+probability 0.8 and stays with probability 0.2. The model, wrong with probability $\varepsilon = 0.05$, predicts a step
+back instead. The steps compare the exact distances with the bound.
 
-- $a$: $0.6 + \sqrt 2\sqrt{4.605/40} = 0.6 + 0.48 = 1.08$;
-- $b$: $0.5 + \sqrt 2\sqrt{4.605/10} = 0.5 + 0.96 = 1.46$.
+1. After one step, the true distribution is 0.8 on cell 1 and 0.2 on cell 0. The model's is 0.76 on cell 1, 0.19 on cell
+   0 and 0.05 on cell 19. The distance is half the summed absolute differences, $\tfrac12(0.04 + 0.01 + 0.05) = 0.05$,
+   equal to the bound $1 \cdot \varepsilon$.
+2. After 10 steps the exact distance is 0.23, against the bound $10\varepsilon = 0.5$. The two distributions have both
+   spread over several cells, and spreading overlaps them.
+3. After 60 steps the exact distance is 0.49; the bound $60\varepsilon = 3$ exceeds the largest possible distance of 1.
 
-The search explores $b$ next, although its mean is lower, because 10 visits leave its value uncertain.
-
-**Compounding error.** With one-step error $\varepsilon = 0.01$ and $\gamma = 0.9$, the bound on the return error is
+**The return bound.** With one-step error $\varepsilon = 0.01$ and $\gamma = 0.9$, the bound on the return error is
 $2 \cdot 0.9 \cdot 0.01\,R_{\max}/0.01 = 1.8\,R_{\max}$, a fifth of the largest possible return $10\,R_{\max}$. With
-$\gamma = 0.99$ the bound is $198\,R_{\max}$, larger than the largest possible return of $100\,R_{\max}$: a model with
-1% one-step error says nothing useful about long-horizon returns.
+$\gamma = 0.99$ the bound is $198\,R_{\max}$, larger than the largest possible return of $100\,R_{\max}$. A model with
+1% one-step error carries no guarantee about long-horizon returns, which is why the uses above keep imagined rollouts
+short.
 
 ## Pitfalls
 
 - **Model exploitation.** Planning maximises over the model's errors. Ensembles of models and penalties for model
   uncertainty keep the planner in regions where the model is trustworthy.
-- **Objective mismatch.** A model trained to predict observations spends capacity on details, such as background
-  pixels, that do not affect decisions.
-- **Changing environments.** A tabular model that is never revisited stays wrong after the environment changes; Dyna
-  variants add <NoteLink to="exploration-in-reinforcement-learning">exploration bonuses</NoteLink> for long-untried
-  actions.
+- **Objective mismatch.** A model trained to predict observations spends capacity on details, such as background pixels,
+  that do not affect decisions <Cite id="lambert2020" />.
+- **Long rollouts.** Errors compound, so a policy trained on long imagined rollouts learns the model's dynamics, not the
+  environment's. Short branched rollouts and value bootstrapping limit the damage.
+- **Changing environments.** A model that is never revisited stays wrong after the environment changes;
+  <NoteLink to="dyna">Dyna-Q+</NoteLink> adds <NoteLink to="exploration-in-reinforcement-learning">exploration
+  bonuses</NoteLink> for long-untried actions.

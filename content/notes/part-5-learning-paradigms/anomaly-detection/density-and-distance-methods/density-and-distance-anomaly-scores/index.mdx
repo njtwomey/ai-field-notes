@@ -5,20 +5,73 @@ summary: 'Anomaly scores from how sparse the data are around a point: distance t
 tags: [anomaly-detection, density-estimation, nearest-neighbours]
 aliases: []
 requires: [anomaly-detection]
-related: [kernel-density-estimation, k-nearest-neighbour-density-estimation, statistical-outlier-detection]
-references: []
-status: stub
-updated: 2026-10-17
+related: [kernel-density-estimation, k-nearest-neighbour-density-estimation, statistical-outlier-detection, isolation-forest, deep-anomaly-detection]
+references: [aggarwal2017, campos2016]
+status: draft
+updated: 2026-12-11
 ---
 
 <Definition>
-To be written.
+Density and distance anomaly scores rate a point as anomalous when few normal points lie near it. Distance scores
+measure the emptiness of the neighbourhood directly, by the distance to the $k$-th nearest neighbour. The local outlier
+factor compares that emptiness with the emptiness around the neighbours. Density-model scores fit an explicit
+probability density and use the negative log-likelihood $-\log p(\xvec)$.
 </Definition>
 
 ## What it is for
 
+These scores find point anomalies in data without labels: a fraudulent transaction among ordinary ones, a faulty
+sensor reading, an unusual patient record. They need no assumption that normal data form one elliptical cloud, which
+many <NoteLink to="statistical-outlier-detection">statistical tests</NoteLink> make. They work for
+clusters of any shape and number. They are the standard baselines against which newer detectors, such as the
+<NoteLink to="isolation-forest" /> and deep one-class methods, are compared <Cite id="aggarwal2017" />.
+
 ## Main ideas
+
+**Sparsity is the signal.** Every score in this chapter estimates how much probability mass lies near a point. The
+<NoteLink to="k-nearest-neighbour-anomaly-score">distance to the $k$-th neighbour</NoteLink> is large where the mass is
+small: it is a decreasing function of the
+<NoteLink to="k-nearest-neighbour-density-estimation">k-nearest-neighbour density estimate</NoteLink>. A
+<NoteLink to="kernel-density-estimation">kernel estimate</NoteLink> or a
+<NoteLink to="gaussian-mixture-model">Gaussian mixture</NoteLink> states the same quantity as a normalised density.
+
+**Global and local scale.** A distance score compares every point with one scale. When normal clusters differ in
+density, the fringe of a diffuse cluster outscores an anomaly beside a tight one. The
+<NoteLink to="local-outlier-factor" /> divides a point's density by the density of its neighbours, so it is near 1
+inside any cluster and large only for points sparser than their surroundings.
+
+**Explicit density models.** <NoteLink to="density-model-anomaly-detection" /> fits a density and thresholds the
+negative log-likelihood. An explicit model can be compared with others by held-out likelihood, thresholded by a
+probability and extended to many dimensions with a normalising flow. Deep likelihoods also fail in a way the simpler
+scores do not: they can rank inputs of an unseen kind above the training data, because the region of highest density
+is not where typical points lie.
+
+**One smoothing parameter.** Each method has a scale to choose: the neighbour count $k$, the bandwidth or the number
+of mixture components. A small scale lets a small group of anomalies hide each other; a large one blurs small normal
+clusters into their surroundings. Benchmarks find that the best method and setting change from data set to data set
+<Cite id="campos2016" />.
+
+**Distances must mean something.** All of these scores need features on comparable scales and a dimension low enough
+for neighbourhoods to be informative. In high dimension, distances concentrate and density estimates need impractical
+amounts of data. For images and text, the scores are computed on features from a pretrained network.
 
 ## How the notes fit together
 
+- Start with <NoteLink to="k-nearest-neighbour-anomaly-score" />: the simplest score and its link to
+  <NoteLink to="density-estimation">density estimation</NoteLink>.
+- <NoteLink to="local-outlier-factor" /> builds on it and fixes its failure on clusters of different density. The two
+  notes share a figure, so the scores can be compared on the same data.
+- <NoteLink to="density-model-anomaly-detection" /> replaces the implicit estimate by a fitted model, from a kernel
+  estimate to a normalising flow, and explains the likelihood paradox of deep models.
+
 ## Prerequisites and next steps
+
+The chapter assumes the framing of <NoteLink to="anomaly-detection" />: a score, a threshold and the difference
+between novelty and outlier detection. It uses <NoteLink to="k-nearest-neighbours" /> and the density estimates of
+<NoteLink to="kernel-density-estimation" /> and <NoteLink to="gaussian-mixture-model" />.
+
+Next, <NoteLink to="isolation-forest" /> scores anomalies by how quickly random cuts separate them, without distances.
+<NoteLink to="one-class-support-vector-machine" /> learns a boundary around the support of the density instead of the
+density itself. <NoteLink to="deep-anomaly-detection" /> moves the same ideas into learned feature spaces, and
+<NoteLink to="out-of-distribution-detection" /> applies them to the inputs of a trained classifier. Detectors are
+compared in <NoteLink to="comparing-anomaly-detectors" />.

@@ -2,25 +2,156 @@
 title: 'Deep Gaussian processes and deep kernel learning'
 kind: concept
 summary: 'A deep Gaussian process feeds one GP''s output into another, giving non-stationary functions at the cost of intractable inference. Deep kernel learning instead passes inputs through a neural network before a standard kernel and trains both on the marginal likelihood.'
-tags: [gaussian-process, deep-learning, bayesian]
-aliases: ['deep Gaussian process', 'deep GP', 'deep kernel learning', 'DKL']
+tags: [gaussian-process, deep-learning, bayesian, variational-inference, worked-example]
+aliases: ['deep Gaussian process', 'deep GP', 'deep kernel learning', 'DKL', 'doubly stochastic variational inference']
 requires: [gaussian-process, sparse-gaussian-processes]
-related: [scalable-and-deep-gaussian-processes, gaussian-process-latent-variable-model, gaussian-processes-and-bayesian-linear-regression]
-references: []
-status: stub
-updated: 2026-10-17
+related: [scalable-and-deep-gaussian-processes, covariance-functions, gaussian-process-latent-variable-model, gaussian-processes-and-bayesian-linear-regression, gaussian-process-hyperparameter-learning, variational-inference]
+references: [damianou2013, salimbeni2017, duvenaud2014, wilson2016, ober2021, hensman2013]
+status: draft
+updated: 2026-12-11
 ---
 
+import { DeepPriorDraws } from './DeepPriorDraws'
+
 <Definition>
-To be written.
+A deep Gaussian process is a composition $f = g_L \circ \dots \circ g_1$ of functions, each drawn from a
+<NoteLink to="gaussian-process">Gaussian process</NoteLink>: the hidden layer $\hvec_1 = g_1(\xvec)$ is the input of
+$g_2$, and so on <Cite id="damianou2013" />. Deep kernel learning keeps a single GP but feeds it learned features,
+$k_{\text{deep}}(\xvec, \xvec') = k(\gvec_{\wvec}(\xvec), \gvec_{\wvec}(\xvec'))$, where $\gvec_{\wvec}$ is a neural
+network with weights $\wvec$ trained jointly with the kernel hyperparameters <Cite id="wilson2016" />.
 </Definition>
 
 ## Intuition
 
+A stationary <NoteLink to="covariance-functions">covariance function</NoteLink> such as the squared exponential gives
+every region of the input space the same smoothness. Many functions have regions of different character: a step
+followed by a plateau, a signal that is flat in one regime and oscillates in another. A single stationary GP fitted to
+such a function has to choose one length-scale. The short one needed for the step makes the plateaus wiggle and the
+uncertainty grow quickly between data points.
+
+Composition solves this by warping the input. If the hidden layer $h = g_1(x)$ is nearly flat over an interval of
+$x$, the whole interval maps to almost one input of $g_2$, and the output is flat there. Where $g_1$ is steep, a small
+step in $x$ is a large step in the input of $g_2$, and the output changes quickly. A stationary GP on the warped input
+is a non-stationary GP on the original one. In a deep GP the warp is itself a GP, learned from the data. In deep kernel
+learning the warp is a neural network.
+
+<DeepPriorDraws />
+
 ## Details
+
+### The deep GP prior
+
+Each layer $\ell = 1, \dots, L$ has its own kernel $k_\ell$ and maps a $D_{\ell-1}$-dimensional input to $D_\ell$
+outputs, each an independent GP draw. Given the previous layer, a layer is an ordinary GP; marginally, it is not. The
+output covariance of a two-layer GP is an average over the hidden layer. With <Gloss name="rbf-kernel">squared
+exponential kernels</Gloss> of unit variance, length-scales $\ell_1$ and $\ell_2$ and scalar inputs, the hidden
+difference $d = g_1(x) - g_1(x')$ is Gaussian with variance $s^2 = 2(1 - k_1(x, x'))$, and
+
+$$
+\cov[f(x), f(x')] = \expect_d\brack{\exp\paren{-\frac{d^2}{2\ell_2^2}}} = \paren{1 + \frac{s^2}{\ell_2^2}}^{-1/2}.
+$$
+
+The expectation is the <Gloss name="mgf">moment generating function</Gloss> of $d^2$, a scaled chi-squared variable with
+one degree of freedom. The distribution of $f$ is not Gaussian: it is a continuous mixture of Gaussian processes, one
+for each hidden layer. The mixture is the source of both the extra flexibility and the intractable inference.
+
+### Pathologies of depth
+
+As $L$ grows with the same kernel in every layer, the composition concentrates: each layer maps a large region to a
+small one, and draws become flat almost everywhere with rare jumps. The figure's readouts show the flat fraction
+rising with depth and length-scale. In terms of derivatives, the Jacobian of the composition is a product of $L$
+random Jacobians, and its spectrum degenerates to a few directions, so the representation of the inputs collapses
+<Cite id="duvenaud2014" />. Feeding the original input into every layer, $g_\ell(\hvec_{\ell-1}, \xvec)$, keeps the
+input information and avoids the collapse. In practice two to five layers suffice, and inner layers are often given a
+linear mean function so that they start close to the identity <Cite id="salimbeni2017" />.
+
+### Inference
+
+The marginal likelihood requires integrating over the hidden layers, which enter the next kernel nonlinearly. There
+is no closed form. The standard approximation is variational with inducing points in every layer:
+
+1. Each layer gets $M$ inducing inputs and a Gaussian variational distribution $q(\uvec_\ell)$ over the inducing
+   outputs, as in the <NoteLink to="sparse-gaussian-processes">stochastic variational GP</NoteLink>
+   <Cite id="hensman2013" />.
+2. Given a sample of the previous layer's output at one data point, the layer's marginal at that point is Gaussian
+   with a mean and variance computed from the inducing variables.
+3. Doubly stochastic variational inference propagates single samples through the layers with the
+   <NoteLink to="reparameterisation-trick">reparameterisation trick</NoteLink> and estimates the
+   <Gloss name="elbo">evidence lower bound</Gloss> from a minibatch of data. The two sources of noise, minibatches and
+   layer samples, give the method its name <Cite id="salimbeni2017" />.
+
+The cost per step is $O(BLM^2)$ for minibatch size $B$, so deep GPs scale to millions of points. The first deep-GP
+inference scheme collapsed the hidden layers analytically with a mean-field variational distribution, which needs
+kernel expectations under Gaussian inputs and is limited to squared exponential and linear kernels
+<Cite id="damianou2013" />. The predictive distribution of a deep GP is a mixture of Gaussians, approximated
+by averaging over samples.
+
+### Deep kernel learning
+
+Deep kernel learning places a neural network $\gvec_{\wvec}$ in front of a base kernel, often a spectral mixture or
+squared exponential kernel, and trains $\wvec$ and the kernel hyperparameters together by maximising the
+<NoteLink to="gaussian-process-hyperparameter-learning">GP marginal likelihood</NoteLink> <Cite id="wilson2016" />. The
+model is still a GP, so exact or scalable GP inference applies, and the predictive variance comes for free. It is
+equivalent to <NoteLink to="bayesian-linear-regression">Bayesian linear regression</NoteLink> in the last layer when the
+base kernel is linear.
+
+Deep kernel learning is a point estimate of a very flexible kernel. With many network weights and little data, the
+marginal likelihood can be overfitted: the network can map training inputs so that all of them are strongly correlated,
+which makes the data fit with a large noise variance or overconfident predictions <Cite id="ober2021" />. Remedies are a
+Bayesian or stochastic treatment of the network weights, <Gloss name="weight-decay">weight decay</Gloss>, and a
+validation set for <NoteLink to="early-stopping">early stopping</NoteLink>.
+
+| Model | Function class | Inference | Uncertainty |
+| --- | --- | --- | --- |
+| GP, stationary kernel | stationary, one smoothness | exact | well calibrated in-distribution |
+| deep GP | non-stationary, compositional | variational, sampled | propagates through layers |
+| deep kernel learning | stationary in learned features | exact GP given $\wvec$ | ignores uncertainty in $\wvec$ |
+| Bayesian neural network | very flexible | variational or sampling | depends on the approximation |
 
 ## Worked example
 
+**Two-layer covariance.** Take $\ell_1 = \ell_2 = 1$. At distance $r = 1$ the first layer gives
+$k_1 = e^{-1/2} = 0.607$, so $s^2 = 2(1 - 0.607) = 0.787$ and the two-layer covariance is $(1 + 0.787)^{-1/2} = 0.748$.
+A Monte Carlo average over 3000 pairs of draws in node gives $0.725$, within its <NoteLink to="standard-error">standard
+error</NoteLink> of about $0.02$.
+
+| Distance $r$ | One layer, $e^{-r^2/2}$ | Two layers |
+| --- | --- | --- |
+| 0.5 | 0.882 | 0.900 |
+| 1 | 0.607 | 0.748 |
+| 3 | 0.011 | 0.580 |
+| $\infty$ | 0 | $1/\sqrt{3} = 0.577$ |
+
+The two-layer covariance never decays to zero. Distant inputs often reach hidden values close to each other, since
+$g_1$ is bounded in probability, and then the second layer correlates them. The two-layer prior has
+long-range dependence that no squared exponential kernel has.
+
+**A step function.** Forty inputs evenly spaced on $[-1, 1]$, spacing $0.051$, with targets $-1$ for $x < 0$ and $+1$
+for $x \ge 0$. A single GP with a squared exponential kernel and noise variance $0.01$, its hyperparameters fitted by
+maximising the marginal likelihood with omai-engine's `gpRegression`, learns a length-scale of $0.088$: under two grid
+spacings, to fit the jump. Its predictive mean overshoots to $1.176$ next to the jump and rings, at $1.128$ for
+$x = 0.1$ and $0.937$ for $x = 0.15$, before settling within $0.01$ of 1 by $x = 0.3$. The same short length-scale
+governs the flat parts, so beyond the data the prediction falls from $0.80$ at $x = 1.05$ to $0.08$ at $x = 1.2$, back
+to the prior mean, with a predictive standard deviation that rises from $0.08$ to $0.79$. A two-layer model can instead
+learn a hidden layer that is steep near $x = 0$ and flat elsewhere, followed by a smooth second layer, and use a long
+length-scale on both plateaus.
+
 ## Assumptions
 
+- **Composition fits the data.** Deep GPs help when the function is non-stationary or compositional. On stationary
+  data of moderate size they match a single GP and cost more.
+- **The <NoteLink to="variational-inference">variational family</NoteLink>.** Doubly stochastic inference keeps the
+  dependence between layers through sampling but uses a Gaussian per layer. The posterior of the hidden layers can be
+  multimodal, because the warp is unidentifiable: a reflected hidden layer with a reflected next layer gives the same
+  function.
+- **A fixed network in deep kernel learning.** Deep kernel learning treats $\wvec$ as a hyperparameter. Its
+  uncertainty estimates ignore uncertainty about the features.
+
 ## Pitfalls
+
+- **Too many layers.** Deeper is not more flexible in a useful way: beyond a few layers, draws degenerate into
+  piecewise constant functions. Add input connections or linear mean functions.
+- **Overfitting the marginal likelihood in deep kernel learning.** Monitor held-out likelihood and calibration, not
+  only the training objective.
+- **Reading the hidden layers.** Hidden layers are identified only up to reflections and shifts. They are not
+  interpretable as estimated latent variables without extra constraints.

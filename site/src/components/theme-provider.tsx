@@ -1,5 +1,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
-import { ThemeContext as RenderThemeContext } from 'aifn-render'
+import { ThemeProvider as OmaiThemeProvider } from 'omai-render/react'
+import type { CssVariableMap, TokenOverride, TokenPatch } from 'omai-render/theme'
+import palette from '@design/palette.json'
 
 export type ThemePreference = 'light' | 'dark' | 'system'
 type ThemeContext = {
@@ -9,6 +11,43 @@ type ThemeContext = {
 }
 
 const Context = createContext<ThemeContext | null>(null)
+
+/** omai-render tokens for one mode from design/palette.json: categorical slots as tab0 to tab7, chrome as the axes and text. */
+function paletteTokens(mode: 'light' | 'dark'): TokenPatch {
+  const c = palette.chrome[mode]
+  const [tab0, tab1, tab2, tab3, tab4, tab5, tab6, tab7] = palette.categorical[mode]
+  return {
+    tab0,
+    tab1,
+    tab2,
+    tab3,
+    tab4,
+    tab5,
+    tab6,
+    tab7,
+    fg: c.ink,
+    fgSecondary: c.inkSecondary,
+    muted: c.muted,
+    grid: c.grid,
+    axis: c.axis,
+    bg: c.surface,
+  }
+}
+
+/** Charts and scenes drawn by omai-render take the site's data palette and chrome. */
+const OMAI_TOKENS: TokenOverride = { light: paletteTokens('light'), dark: paletteTokens('dark') }
+
+/** omai-render's HTML controls (`--wb-*`) read the site's shadcn variables, so they match the rest of the UI. */
+const OMAI_CSS_VARIABLES: CssVariableMap = {
+  fg: '--foreground',
+  bg: '--background',
+  surface: '--muted',
+  muted: '--muted-foreground',
+  grid: '--border',
+  accent: '--primary',
+  danger: '--destructive',
+  font: '--font-sans',
+}
 const STORAGE_KEY = 'mlc-theme'
 
 function readPreference(): ThemePreference {
@@ -53,17 +92,16 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
   return (
     <Context.Provider value={value}>
-      <RenderThemeContext.Provider value={value}>{children}</RenderThemeContext.Provider>
+      <OmaiThemeProvider mode={resolved} tokens={OMAI_TOKENS} cssVariables={OMAI_CSS_VARIABLES}>
+        {children}
+      </OmaiThemeProvider>
     </Context.Provider>
   )
 }
 
 // eslint-disable-next-line react/only-export-components
 export function useTheme(): ThemeContext {
-  // Both hooks run on every render (rules of hooks); the site's context wins over the render package's.
-  const site = useContext(Context)
-  const render = useContext(RenderThemeContext)
-  const ctx = site ?? render
+  const ctx = useContext(Context)
   if (!ctx) {
     const isDark =
       typeof document !== 'undefined'

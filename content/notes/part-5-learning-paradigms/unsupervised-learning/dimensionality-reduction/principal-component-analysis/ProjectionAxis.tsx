@@ -1,35 +1,34 @@
-import { useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points, vectorField } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  Curve,
-  Figure,
-  formatNumber,
-  Handle,
-  Plot,
-  Points,
-  Readout,
-  type Segment,
-  Segments,
-  slider,
-  useAxis,
-  useFigureState,
-  Vectors,
-} from 'aifn-render'
-import { linspace, toFlat } from 'aifn-compute/foundation/tensor'
-import { normal, stream } from 'aifn-compute/foundation/random'
-import { eigh2 } from 'aifn-compute/numerics/linalg'
+  DraggableLine,
+  DraggablePoints,
+  FigureFrame,
+  NumberField,
+  onCircle,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { Generator } from 'omai-engine/random'
+import { eigh } from 'omai-engine/numerics/linalg'
+import { cov } from 'omai-engine/stats'
+import { linspace, mean, toArray, toFlat } from 'omai-engine/tensor'
+import { fitRange, type Segment, segmentCurve } from '../../_shared/charts'
 
 const N = 100
 const ARROW = 3
 
 /** Centred points from a correlated Gaussian: x₂ = 0.6 x₁ + noise. */
 function sample(): [number, number][] {
-  const r = stream(5)
-  const raw = Array.from({ length: N }, () => {
-    const a = 1.6 * normal(r)
-    return [a, 0.6 * a + 0.6 * normal(r)] as [number, number]
+  const e = toArray(new Generator(5).normal([N, 2])) as number[][]
+  const raw = e.map(([e1, e2]) => {
+    const a = 1.6 * e1
+    return [a, 0.6 * a + 0.6 * e2] as [number, number]
   })
-  const mx = raw.reduce((s, p) => s + p[0], 0) / N
-  const my = raw.reduce((s, p) => s + p[1], 0) / N
+  const [mx, my] = toFlat(mean(raw, 0))
   return raw.map(([x, y]) => [x - mx, y - my])
 }
 
@@ -37,21 +36,22 @@ function sample(): [number, number][] {
 const fold = (deg: number) => ((((deg + 90) % 180) + 180) % 180) - 90
 const rad = (deg: number) => (deg * Math.PI) / 180
 
+const onTip = onCircle([0, 0], ARROW)
+
 export function ProjectionAxis() {
-  const state = useFigureState({
-    angle: slider(-90, 90, -30, { step: 1, label: 'direction of u (degrees)', format: (v) => `${v}°` }),
-  })
-  const { angle, set } = state
+  const { values: state, set } = useParams({ angle: -30 })
+  const { angle } = state
+  const tk = useTokens()
   const data = useMemo(() => {
     const pts = sample()
-    const sxx = pts.reduce((s, p) => s + p[0] * p[0], 0) / N
-    const sxy = pts.reduce((s, p) => s + p[0] * p[1], 0) / N
-    const syy = pts.reduce((s, p) => s + p[1] * p[1], 0) / N
-    const eig = eigh2([
-      [sxx, sxy],
-      [sxy, syy],
-    ])
-    const v = eig.vectors[0]
+    const covariance = cov(pts, undefined, { rowvar: false, ddof: 0 })
+    const [[sxx, sxy], [, syy]] = toArray(covariance) as number[][]
+    // omai's eigh is ascending with the eigenvectors as columns: the last column is the first principal direction.
+    const { eigenvalues, eigenvectors } = eigh(covariance)
+    const [small, large] = toFlat(eigenvalues)
+    const e = toArray(eigenvectors) as number[][]
+    const eig = { values: [large, small] }
+    const v = [e[0][1], e[1][1]]
     // Projected variance u'Su along every direction, for the curve in the right panel.
     const thetas = toFlat(linspace(-90, 90, 181))
     const variance = thetas.map((t) => {
@@ -59,12 +59,14 @@ export function ProjectionAxis() {
       return c * c * sxx + 2 * c * s * sxy + s * s * syy
     })
     const total = sxx + syy
+    const error = variance.map((v) => total - v)
     return {
       pts,
       total,
       thetas,
       variance,
-      error: variance.map((v) => total - v),
+      error,
+      top: fitRange([0, ...variance, ...error])[1],
       eig,
       pc1: fold((Math.atan2(v[1], v[0]) * 180) / Math.PI),
     }
@@ -78,73 +80,135 @@ export function ProjectionAxis() {
     })
     const variance = data.pts.reduce((s, [x, y]) => s + (u[0] * x + u[1] * y) ** 2, 0) / N
     const residuals: Segment[] = data.pts.map((p, i) => ({ from: p, to: proj[i] }))
-    const series = [
-      { name: 'axis', x: [-8 * u[0], 8 * u[0]], y: [-8 * u[1], 8 * u[1]], muted: true },
-      { name: 'data', x: data.pts.map((p) => p[0]), y: data.pts.map((p) => p[1]), slot: 0 },
-      { name: 'projection', x: proj.map((p) => p[0]), y: proj.map((p) => p[1]), slot: 1 },
-    ] as const
-    return { u, variance, error: data.total - variance, residuals, series }
+    const tip: [number, number] = [ARROW * u[0], ARROW * u[1]]
+    return { u, tip, proj, variance, error: data.total - variance, residuals: segmentCurve(residuals) }
   }, [angle, data])
 
-  const vectors = useMemo<Segment[]>(() => [{ from: [0, 0], to: [ARROW * fit.u[0], ARROW * fit.u[1]] }], [fit.u])
-  const tipHandle = useMemo<Handle[]>(
-    () => [
-      {
-        kind: 'point',
-        at: [ARROW * fit.u[0], ARROW * fit.u[1]],
-        label: 'u',
-        onDrag: ([x, y]) => set('angle', fold((Math.atan2(y, x) * 180) / Math.PI)),
-      },
-    ],
-    [fit.u, set],
+  const { tip } = fit
+  const buildPoints = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name: 'axis',
+              x: [-8 * fit.u[0], 8 * fit.u[0]],
+              y: [-8 * fit.u[1], 8 * fit.u[1]],
+              colour: tk.muted,
+              width: 1,
+            },
+          ]),
+          points([
+            { name: 'data', x: data.pts.map((p) => p[0]), y: data.pts.map((p) => p[1]), colour: tk.tab0 },
+            { name: 'projection', x: fit.proj.map((p) => p[0]), y: fit.proj.map((p) => p[1]), colour: tk.tab1 },
+          ]),
+          lines([{ ...fit.residuals, colour: tk.muted, width: 1 }]),
+          vectorField([{ from: [0, 0], to: fit.tip, magnitude: 1 }], { colour: tk.fg, head: 10, width: 2 }),
+          points([
+            {
+              x: [fit.tip[0]],
+              y: [fit.tip[1]],
+              labels: ['u'],
+              symbol: 'none',
+              labelOffset: [6, -12],
+              labelColour: tk.fg,
+            },
+          ]),
+        ],
+        { figure: fig, aspect: 'equal', x: { label: 'x₁', limits: [-5, 5] }, y: { label: 'x₂', limits: [-4, 4] } },
+      ),
+    [data, fit, tk],
   )
-  const angleHandle = useMemo<Handle[]>(
-    () => [{ kind: 'x', at: angle, label: 'direction', onDrag: (x) => set('angle', x) }],
-    [angle, set],
+  const buildCurves = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'projected variance', x: data.thetas, y: data.variance, colour: tk.tab1, width: 2 },
+            { name: 'reconstruction MSE', x: data.thetas, y: data.error, colour: tk.tab2, width: 2 },
+          ]),
+          points([
+            {
+              name: 'current u',
+              x: [angle, angle],
+              y: [fit.variance, fit.error],
+              colour: tk.fg,
+              symbol: 'diamond',
+              size: 16,
+            },
+          ]),
+        ],
+        {
+          figure: fig,
+          x: { label: 'direction of u (degrees)', limits: [-90, 90] },
+          y: { label: 'per point', limits: [0, data.top] },
+        },
+      ),
+    [data, fit, angle, tk],
   )
-
-  const xAxis = useAxis({ label: 'x₁', range: [-5, 5] })
-  const yAxis = useAxis({ label: 'x₂', range: [-4, 4], equal: xAxis })
-  const xAxis2 = useAxis({ label: 'direction of u (degrees)', range: [-90, 90] })
-  const yAxis2 = useAxis({ label: 'per point', range: [0, undefined], hold: 'union' })
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Maximum variance is minimum reconstruction error"
-      state={state}
-      caption="Left: each point is projected onto the line through the origin in direction u; the grey segments are the reconstruction errors. Drag the tip of the arrow u, or the vertical line on the right, or use the slider. Right: the variance of the projections and the mean squared reconstruction error for every direction. They always sum to the total variance, so the direction that maximises one minimises the other: the first principal component."
-
-      readouts={
-        <>
-          <Readout label="projected variance uᵀSu" value={formatNumber(fit.variance)} />
-          <Readout label="reconstruction MSE" value={formatNumber(fit.error)} />
-          <Readout label="sum (total variance)" value={formatNumber(data.total)} />
-          <Readout
-            label="first principal component"
-            value={`${formatNumber(data.pc1)}°, λ₁ = ${formatNumber(data.eig.values[0])}`}
-          />
-        </>
+      controls={
+        <NumberField
+          label="direction of u (degrees)"
+          value={angle}
+          onChange={(v) => set({ angle: v })}
+          min={-90}
+          max={90}
+          step={1}
+          format={(v) => `${v}°`}
+        />
       }
+      caption="Left: each point is projected onto the line through the origin in direction u; the grey segments are the reconstruction errors. Drag the tip of the arrow u, or the vertical line on the right, or use the slider. Right: the variance of the projections and the mean squared reconstruction error for every direction. They always sum to the total variance, so the direction that maximises one minimises the other: the first principal component."
+      readouts={[
+        { label: 'projected variance uᵀSu', value: formatNumber(fit.variance) },
+        { label: 'reconstruction MSE', value: formatNumber(fit.error) },
+        { label: 'sum (total variance)', value: formatNumber(data.total) },
+        {
+          label: 'first principal component',
+          value: `${formatNumber(data.pc1)}°, λ₁ = ${formatNumber(data.eig.values[0])}`,
+        },
+      ]}
     >
       <div className="grid gap-4 md:grid-cols-2">
-        <Plot x={xAxis} y={yAxis}>
-          <Curve {...fit.series[0]} />
-          <Points {...fit.series[1]} />
-          <Points {...fit.series[2]} />
-          <Segments segments={fit.residuals} />
-          <Vectors vectors={vectors} />
-          {(tipHandle ?? []).map((h, i) => (
-            <Handle key={i} {...h} />
-          ))}
-        </Plot>
-        <Plot x={xAxis2} y={yAxis2} height={320}>
-          <Curve name="projected variance" x={data.thetas} y={data.variance} slot={1} />
-          <Curve name="reconstruction MSE" x={data.thetas} y={data.error} slot={2} />
-          <Points name="current u" x={[angle, angle]} y={[fit.variance, fit.error]} emphasis />
-          {(angleHandle ?? []).map((h, i) => (
-            <Handle key={i} {...h} />
-          ))}
-        </Plot>
+        <ResponsiveChart
+          className="min-w-0"
+          square
+          build={buildPoints}
+          overlay={
+            <DraggablePoints
+              points={[tip]}
+              constrain={onTip}
+              colour={tk.fg}
+              labels={['u']}
+              onChange={(pts) => {
+                const p = pts[0]
+                if (p) set({ angle: Math.round(fold((Math.atan2(p[1], p[0]) * 180) / Math.PI)) })
+              }}
+            />
+          }
+        />
+        <ResponsiveChart
+          className="min-w-0"
+          aspect={720 / 320}
+          narrowAspect={350 / 320}
+          build={buildCurves}
+          overlay={
+            <DraggableLine
+              axis="x"
+              value={angle}
+              onChange={(v) => set({ angle: v })}
+              min={-90}
+              max={90}
+              step={1}
+              label="direction"
+            />
+          }
+        />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

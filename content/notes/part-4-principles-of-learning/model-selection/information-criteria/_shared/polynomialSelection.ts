@@ -2,17 +2,14 @@
  * Shared simulation for the information-criteria figures: polynomials of degree 0 to MAX_DEGREE fitted by maximum
  * likelihood (Gaussian noise of unknown variance) to samples from a known regression function, the degree each
  * criterion chooses, and the excess error of every fit against the true function. Everything composes engine calls:
- * the data come from `drawTrainingSet`, the fits are `glm`, the criteria are `informationCriteria`, and the errors are
- * `meanSquaredError` on a fixed grid.
+ * the fits are `polyfit`, the maximised log-likelihood is `gaussianLogLikelihood`, the criteria are `aic`, `aicc`
+ * and `bic`, and the errors are `meanSquaredError` on a fixed grid.
  */
-import { drawTrainingSet, targetFunction, unitGrid, type TargetName } from 'aifn-methods/theory'
-import { glm } from 'aifn-methods/learning/generalised/glm'
-import { polynomialFeatures } from 'aifn-methods/learning/preprocessing'
-import { gaussianFamily } from 'aifn-compute/probability/likelihoods'
-import { meanSquaredError } from 'aifn-compute/learning/metrics'
-import { informationCriteria } from 'aifn-compute/learning/selection'
-import { child, stream } from 'aifn-compute/foundation/random'
-import { fromData, toFlat, type Tensor } from 'aifn-compute/foundation/tensor'
+import { aic, aicc, bic, gaussianLogLikelihood } from 'omai-engine/learn/model-selection'
+import { meanSquaredError } from 'omai-engine/metrics'
+import { polyfit, polyval } from 'omai-engine/numerics/polynomial'
+import { Generator, keyFromPath } from 'omai-engine/random'
+import { linspace, toFlat } from 'omai-engine/tensor'
 
 export const MAX_DEGREE = 8
 export const DEGREES = Array.from({ length: MAX_DEGREE + 1 }, (_, d) => d)
@@ -20,37 +17,56 @@ export const N_GRID = [30, 60, 125, 250, 500, 1000, 2000]
 export const CRITERIA = ['aic', 'aicc', 'bic'] as const
 export type Criterion = (typeof CRITERIA)[number]
 
-const GRID = unitGrid(201)
-const column = (x: Float64Array) => fromData(x, [x.length, 1])
+/**
+ * A regression function on [−1, 1]: `sine` sin(πx), `step` (±0.5, jumping at 0), `quadratic` x² − 0.3, or `wiggly`
+ * sin(4x) + 0.5 cos(9x).
+ */
+export type TargetName = 'sine' | 'step' | 'quadratic' | 'wiggly'
+const TARGETS: Record<TargetName, (x: number) => number> = {
+  sine: (x) => Math.sin(Math.PI * x),
+  step: (x) => (x < 0 ? -0.5 : 0.5),
+  quadratic: (x) => x * x - 0.3,
+  wiggly: (x) => Math.sin(4 * x) + 0.5 * Math.cos(9 * x),
+}
+
+const GRID = Array.from(toFlat(linspace(-1, 1, 201)))
 const argmin = (v: ArrayLike<number>) => {
   let best = 0
   for (let i = 1; i < v.length; i++) if (v[i] < v[best]) best = i
   return best
 }
 
+/** n training pairs: x uniform on [−1, 1] and y = f(x) + σε with ε ~ N(0, 1). */
+function drawTrainingSet(seed: string, target: TargetName, n: number, noise: number) {
+  const g = new Generator(keyFromPath(0, seed, 'train'))
+  const f = TARGETS[target]
+  const x = Array.from(g.uniform([n], -1, 1).data)
+  const e = g.normal([n]).data
+  return { x, y: x.map((v, i) => f(v) + noise * e[i]) }
+}
+
 /** A polynomial of degree d with Gaussian noise of unknown variance, fitted by maximum likelihood. */
-export function fitPolynomial(degree: number, x: Float64Array, y: Float64Array) {
-  const features = polynomialFeatures({ degree, includeBias: true }).fit({ x: column(x) })
-  const model = glm({ family: gaussianFamily(), intercept: false }).fit({
-    x: features.transform(column(x)),
-    y: fromData(y),
-  })
-  const predict = (at: Float64Array): Tensor => model.decide(features.transform(column(at)))
-  return { model, predict }
+export function fitPolynomial(degree: number, x: readonly number[], y: readonly number[]) {
+  const coef = polyfit(x, y, degree)
+  const predict = (at: readonly number[]): number[] => Array.from(toFlat(polyval(at, coef)))
+  const fitted = predict(x)
+  const rss = fitted.reduce((a, v, i) => a + (y[i] - v) ** 2, 0)
+  return { coef, predict, logLikelihood: gaussianLogLikelihood(rss, x.length) }
 }
 
 /** One replicate: the degree each criterion chooses, and the excess error of every degree's fit on the grid. */
 export function selectOnce(seed: string, target: TargetName, n: number, noise: number) {
-  const train = drawTrainingSet(child(stream(seed), 'train'), target, n, noise)
-  const truth = Array.from(GRID, targetFunction(target))
+  const train = drawTrainingSet(seed, target, n, noise)
+  const truth = GRID.map(TARGETS[target])
   const fits = DEGREES.map((d) => fitPolynomial(d, train.x, train.y))
-  const criteria = informationCriteria({
-    logLik: fits.map((f) => f.model.logLikelihood),
-    k: DEGREES.map((d) => d + 2),
-    n,
-  })
-  const excess = fits.map((f) => meanSquaredError(truth, f.predict(GRID)))
-  const chosen = Object.fromEntries(CRITERIA.map((c) => [c, argmin(toFlat(criteria[c]))])) as Record<Criterion, number>
+  // k = degree + 2 parameters: the d + 1 coefficients and the noise variance.
+  const criteria: Record<Criterion, number[]> = {
+    aic: fits.map((f, d) => aic(f.logLikelihood, d + 2)),
+    aicc: fits.map((f, d) => aicc(f.logLikelihood, d + 2, n)),
+    bic: fits.map((f, d) => bic(f.logLikelihood, d + 2, n)),
+  }
+  const excess = fits.map((f) => meanSquaredError(truth, f.predict(GRID)).estimate.value)
+  const chosen = Object.fromEntries(CRITERIA.map((c) => [c, argmin(criteria[c])])) as Record<Criterion, number>
   return { chosen, excess, oracle: Math.min(...excess), best: argmin(excess) }
 }
 

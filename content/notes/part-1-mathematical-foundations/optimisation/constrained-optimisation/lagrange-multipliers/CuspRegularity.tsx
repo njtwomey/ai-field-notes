@@ -1,4 +1,4 @@
-import { Readout, formatNumber } from 'aifn-render'
+import { formatNumber } from 'omai-render/theme'
 import { ConstrainedExplorer, type ConstrainedProblem } from './ConstrainedExplorer'
 
 /** Minimise x on the cusp x³ = y², parametrised as (t², t³). The minimum is the origin, where ∇g = 0. */
@@ -27,7 +27,7 @@ export function CuspRegularity() {
       tLabel="parameter t"
       tSymbol="t"
       fLabel="f"
-      readout={({ gradG }) => <Readout label="‖∇g‖" value={formatNumber(Math.hypot(gradG[0], gradG[1]))} />}
+      readout={({ gradG }) => [{ label: '‖∇g‖', value: formatNumber(Math.hypot(gradG[0], gradG[1])) }]}
     />
   )
 }

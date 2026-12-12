@@ -5,13 +5,14 @@ summary: 'AdaGrad and RMSProp divide each gradient coordinate by the root of an 
 tags: [optimisation, deep-learning, training, adaptive-learning-rate, worked-example]
 aliases: [AdaGrad, Adagrad, RMSProp, RMSprop, adaptive learning rate, per-parameter learning rate, diagonal preconditioning]
 requires: [gradient-descent]
-related: [condition-number, learning-rate-schedules]
-references: [duchi2011, tieleman2012, kingma2015, goodfellow2016, ruder2016]
+related: [momentum-and-nesterov, adam, condition-number, learning-rate-schedules, online-convex-optimisation, stochastic-gradient-descent-for-linear-models]
+references: [duchi2011, tieleman2012, zeiler2012adadelta, graves2013generating, mcmahan2013adclick, mnih2015, mnih2016, kingma2015, goodfellow2016, ruder2016]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-11
 ---
 
 import { OptimiserComparison } from '../_shared/OptimiserComparison'
+import { SparseFeatures } from './SparseFeatures'
 
 <Definition>
 Let $\gvec_t = \nabla L(\thetavec_t)$ be the <NoteLink to="gradient">gradient</NoteLink> at step $t$, and let all
@@ -23,8 +24,8 @@ $$
 \thetavec_{t+1} = \thetavec_t - \eta\,\frac{\gvec_t}{\sqrt{\svec_t} + \epsilon}.
 $$
 
-**RMSProp** replaces the sum with an exponential moving average with decay $\rho \in (0, 1)$, typically $0.9$
-<Cite id="tieleman2012" />:
+**RMSProp** replaces the sum with an <Gloss name="ema">exponential moving average</Gloss> with decay $\rho \in (0, 1)$,
+typically $0.9$ <Cite id="tieleman2012" />:
 
 $$
 \svec_t = \rho\,\svec_{t-1} + (1 - \rho)\,\gvec_t \odot \gvec_t, \qquad
@@ -37,10 +38,12 @@ Both start from $\svec_0 = \zeros$. The constant $\epsilon$, typically $10^{-8}$
 ## Problem
 
 <NoteLink to="gradient-descent">Gradient descent</NoteLink> uses one step size $\eta$ for every parameter. Parameters
-whose gradients are large need a small step for stability, and parameters whose gradients are small then barely move.
-In a network this happens between layers, whose gradient scales differ, and within a layer, between weights attached to
+whose gradients are large need a small step for stability, and parameters whose gradients are small then barely move. In
+a network this happens between layers, whose gradient scales differ, and within a layer, between weights attached to
 frequent and rare input features. A word that appears once in a thousand examples receives a gradient once in a thousand
-steps. With one global step size its embedding hardly learns.
+steps. With one global step size its embedding hardly learns. A decaying global schedule, such as
+$\eta_t = \eta/\sqrt{t}$, makes this worse: by the time a rare feature appears, the step size has been shrunk by the
+many updates of the common features.
 
 ## Mechanism
 
@@ -78,9 +81,83 @@ Tieleman and Hinton presented it as a mini-batch version of Rprop, which uses on
 <Cite id="tieleman2012" />.
 
 Because the step stays of order $\eta$, RMSProp with a fixed $\eta$ does not settle into a minimum. Near the minimum the
-gradient is small, but so is its running root mean square, and the ratio remains near 1 in size. The iterates hover at
-a distance set by $\eta$. A decreasing step size removes this; see
-<NoteLink to="learning-rate-schedules">learning-rate schedules</NoteLink>.
+gradient is small, but so is its running root mean square, and the ratio remains near 1 in size. The iterates hover at a
+distance set by $\eta$. A decreasing step size removes this; see <NoteLink to="learning-rate-schedules">learning-rate
+schedules</NoteLink>.
+
+Graves's **centred RMSProp** also keeps a moving average $\bar\gvec_t$ of the gradient and divides by
+$\sqrt{\svec_t - \bar\gvec_t \odot \bar\gvec_t + \epsilon}$, an estimate of the gradient's standard deviation rather
+than its root mean square <Cite id="graves2013generating" />. A coordinate whose gradient is large but consistent then
+takes a larger step than under plain RMSProp, because its variance is small.
+
+### Adadelta
+
+AdaGrad's and RMSProp's step $\eta\,g_{t,k}/\sqrt{s_{t,k}}$ has the units of $\eta$, not of the parameter. Zeiler's
+**Adadelta** replaces $\eta$ by the root of a second moving average, of the squared past updates $\Delta\theta_{t,k}$
+<Cite id="zeiler2012adadelta" />:
+
+$
+\Delta\thetavec_t = -\frac{\sqrt{\uvec_{t-1} + \epsilon}}{\sqrt{\svec_t + \epsilon}} \odot \gvec_t, \qquad
+\uvec_t = \rho\,\uvec_{t-1} + (1 - \rho)\,\Delta\thetavec_t \odot \Delta\thetavec_t,
+$
+
+with $\svec_t$ the RMSProp average and $\uvec_0 = \zeros$. The numerator has the units of the parameter and the
+denominator those of the gradient, so the update has the units of a parameter change, as a Newton step does. There is no
+step size to choose. The price is a slow start: $\uvec$ begins at zero, so the first step has size
+$\sqrt\epsilon/\sqrt{1 - \rho}$ in every coordinate, about 0.003 for $\epsilon = 10^{-6}$ and $\rho = 0.9$, whatever the
+size of the gradient. PyTorch keeps a multiplier with default 1 in front of the update.
+
+## Worked example: four steps by hand
+
+Take two coordinates. Coordinate 1 receives the gradient 4 at every step. Coordinate 2 is a rare feature: its gradient
+is 0 for three steps and 1 at step 4. Gradient descent uses $\eta = 0.01$, the largest round value that keeps steps of
+coordinate 1 small; AdaGrad and RMSProp use $\eta = 0.1$ and $\rho = 0.9$. The table lists the size of each step
+$\abs{\Delta\theta_{t,k}}$.
+
+| Step $t$ | $g_{t,1}$ | $g_{t,2}$ | Gradient descent | AdaGrad, $\sqrt{s_{t,1}}$ | AdaGrad step | RMSProp, $\sqrt{s_{t,1}}$ | RMSProp step |
+| -------- | --------- | --------- | ---------------- | ------------------------- | ------------ | ------------------------- | ------------ |
+| 1        | 4         | 0         | 0.04, 0          | 4.00                      | 0.100, 0     | 1.26                      | 0.316, 0     |
+| 2        | 4         | 0         | 0.04, 0          | 5.66                      | 0.071, 0     | 1.74                      | 0.229, 0     |
+| 3        | 4         | 0         | 0.04, 0          | 6.93                      | 0.058, 0     | 2.08                      | 0.192, 0     |
+| 4        | 4         | 1         | 0.04, 0.01       | 8.00                      | 0.050, 0.100 | 2.35                      | 0.171, 0.316 |
+
+Each pair is (coordinate 1, coordinate 2). The computations run as follows.
+
+1. **AdaGrad, coordinate 1.** The sum grows by $4^2 = 16$ per step: $s_{t,1} = 16t$. The step is
+   $0.1 \times 4/\sqrt{16t} = 0.1/\sqrt t$, which gives 0.100, 0.071, 0.058 and 0.050.
+2. **AdaGrad, coordinate 2.** The sum stays 0 until step 4, when it becomes $1^2 = 1$. The step is
+   $0.1 \times 1/\sqrt 1 = 0.1$: the full step size, twice what coordinate 1 receives at the same step.
+3. **RMSProp, coordinate 1.** The average is $s_{t,1} = 16(1 - 0.9^t)$: 1.6, 3.04, 4.34 and 5.50. Its root falls short
+   of the gradient's size 4 because $\svec_0 = \zeros$, so the steps start at $0.1 \times 4/1.26 = 0.316$ and decrease
+   towards $\eta = 0.1$ as the average fills up.
+4. **RMSProp, coordinate 2.** At step 4, $s_{4,2} = 0.1 \times 1 = 0.1$, and the step is
+   $0.1 \times 1/\sqrt{0.1} = 0.316$.
+5. **Gradient descent.** The step is $\eta g$: 0.04 for coordinate 1 at every step and 0.01 for coordinate 2 at step 4.
+
+Gradient descent moves the rare coordinate a quarter as far as the common one. Both adaptive methods move it at least as
+far. The large early steps of RMSProp are the zero-initialisation bias that <NoteLink to="adam">Adam</NoteLink>
+corrects.
+
+## Sparse features
+
+The figure below fits a linear model to a stream of examples with 20 binary features of very different frequencies, one
+example per step. Feature 1 appears in 80% of the examples and feature 20 in about 1.6%. Each method's update is the
+engine's, and the model starts from $\wvec = \zeros$.
+
+<SparseFeatures />
+
+At the default step size $\eta = 0.3$, after 1000 examples and with <Gloss name="sgd" /> on the schedule
+$\eta/\sqrt{1 + t}$, the mean error $\abs{w_j - w_j^*}$ over the ten rarer features is 0.76 for SGD, 0.23 for AdaGrad
+and 0.63 for RMSProp. Over the ten more frequent features it is 0.13, 0.03 and 0.53. AdaGrad and the decaying SGD have
+the same $1/\sqrt t$ decay. The difference is whose $t$ it is: SGD counts every example, AdaGrad counts only the
+examples in which the feature appeared. RMSProp at this step size never stops moving: its error on the frequent features
+is the hovering described above.
+
+The sweep on the right shows the step sizes at which each method works. AdaGrad's error on the rare features stays below
+0.13 for every $\eta$ from 0.5 to 1.7, while constant-step SGD diverges for $\eta$ near 1 and above. Over the swept
+range, each method's best rare-feature error lies between 0.11 and 0.15 on this stream. The advantage of per-coordinate
+steps is a wide range of good step sizes, and good rare-feature estimates under a decaying schedule, rather than a lower
+best error.
 
 ## Coordinates, not directions
 
@@ -107,8 +184,6 @@ coordinate axes.
 
 <OptimiserComparison initial={['sgd', 'adagrad', 'rmsprop']} />
 
-## Worked example
-
 In the figure, with the default step sizes of $0.03$ for gradient descent ($\eta$ in the figure) and $0.1$ for the
 adaptive methods ($\alpha$ in the figure), and 150 steps, the step counts to reach a loss below $10^{-3}$ are:
 
@@ -121,18 +196,33 @@ adaptive methods ($\alpha$ in the figure), and 150 steps, the step counts to rea
 AdaGrad's steps at $\eta = 0.1$ decay too quickly: after 150 steps its loss is still $0.24$ on the axis-aligned valley.
 With each method's step size tuned separately over a grid for the fewest steps, AdaGrad needs 6 steps on the
 axis-aligned valley ($\eta \approx 1.4$) and 75 on the rotated one. RMSProp needs 6 ($\eta \approx 0.40$) and 38.
-<NoteLink to="momentum-and-nesterov">Nesterov momentum</NoteLink>, tuned the same way, needs 10 on both. On the
+<NoteLink to="momentum-and-nesterov">Nesterov momentum</NoteLink>, tuned the same way, needs 8 on both. On the
 axis-aligned valley the adaptive methods beat every method that ignores coordinates; on the rotated valley their
 advantage is gone.
 
 ## Cost
 
-One extra vector the size of the parameters, and an elementwise square, square root and division per step.
+One extra vector the size of the parameters, and an elementwise square, square root and division per step. Adadelta and
+centred RMSProp keep two.
+
+## In practice
+
+- **<Gloss name="rl">Reinforcement learning</Gloss>.** The <Gloss name="dqn">deep Q-network</Gloss> that learned Atari
+  games was trained with RMSProp <Cite id="mnih2015" />, and the asynchronous <NoteLink to="actor-critic">actor-critic
+  methods</NoteLink> of the following year shared one RMSProp state across parallel workers <Cite id="mnih2016" />. The
+  noisy, non-stationary gradients of value learning suit a denominator that forgets.
+- **Sparse linear models at scale.** Click-prediction models over billions of sparse features use per-coordinate step
+  sizes of AdaGrad's form, $\eta_{t,k} = \alpha/(\beta + \sqrt{\sum_{i \le t} g_{i,k}^2})$, inside the
+  <Gloss name="ftrl">follow-the-regularised-leader</Gloss> algorithm <Cite id="mcmahan2013adclick" />.
+- **Deep networks.** For dense networks, Adam and its decoupled form <Gloss name="adamw" /> replaced both methods during
+  the late 2010s. RMSProp is Adam with $\beta_1 = 0$ and no bias correction, so the choice between them is mostly
+  whether to add momentum.
 
 ## Trade-offs
 
-- **AdaGrad suits sparse, convex problems.** Linear models over sparse features, such as text classifiers, benefit from
-  its per-feature steps and its decay. For deep networks its decay is usually too aggressive.
+- **AdaGrad suits sparse, convex problems.** <NoteLink to="linear-models">Linear models</NoteLink> over sparse features,
+  such as text classifiers, benefit from its per-feature steps and its decay. For deep networks its decay is usually too
+  aggressive.
 - **RMSProp needs a schedule to converge.** With a constant $\eta$ it hovers near a minimum. A decaying step size or
   averaging the iterates removes the hovering.
 - **Only axis-aligned benefit.** Adaptive methods help when the scales that matter are those of individual parameters.

@@ -1,5 +1,6 @@
-import { normal, stream, uniform } from 'aifn-compute/foundation/random'
-import { normalCdf } from 'aifn-compute/numerics/special'
+import { Generator, keyFromPath } from 'omai-engine/random'
+import { ndtr } from 'omai-engine/numerics/special'
+import { item } from 'omai-engine/tensor'
 /**
  * Simulation and test statistics for class-conditional label noise, shared by the label-noise notes.
  *
@@ -15,17 +16,17 @@ const sigmoid = (z: number) => 1 / (1 + Math.exp(-Math.max(-30, Math.min(30, z))
 
 /** Clean data from a two-class mixture; `u` is one uniform per point, reused for flips (common random numbers). */
 function sampleFrom(centres: [Pt[], Pt[]], n: number, seed: number): Sample {
-  const r = stream(seed)
+  const r = new Generator(keyFromPath(0, seed))
   const X: Pt[] = []
   const y: number[] = []
   const u: number[] = []
   for (let i = 0; i < n; i++) {
-    const label = uniform(r) < 0.5 ? 1 : 0
+    const label = item(r.uniform([])) < 0.5 ? 1 : 0
     const comps = centres[label]
-    const c = comps[Math.floor(uniform(r) * comps.length)]
-    X.push([c[0] + normal(r), c[1] + normal(r)])
+    const c = comps[Math.floor(item(r.uniform([])) * comps.length)]
+    X.push([c[0] + item(r.normal([])), c[1] + item(r.normal([]))])
     y.push(label)
-    u.push(uniform(r))
+    u.push(item(r.uniform([])))
   }
   return { X, y, u }
 }
@@ -119,7 +120,7 @@ export function fitLogistic(X: Pt[], y: number[]) {
 
 export type TestResult = { etaBar: number; se: number; z: number; p: number }
 
-const twoSided = (z: number) => 2 * (1 - normalCdf(Math.abs(z)))
+const twoSided = (z: number) => 2 * (1 - item(ndtr(Math.abs(z))))
 
 /**
  * Poyiadzi et al. (2022): mean fitted posterior over the anchors, with null variance (1/16) x̄ᵀ Ĥ x̄, where x̄ is the
@@ -152,6 +153,7 @@ export function localTest(X: Pt[], y: number[], anchors: Pt[], h: number): TestR
   for (let j = 0; j < k; j++) {
     for (let l = 0; l < k; l++) {
       // [B_j⁻¹ (Σ_i s_ij s_ilᵀ) B_l⁻¹]₀₀ = Σ_i (row0_j · s_ij)(row0_l · s_il)
+      // [B_j⁻¹ (Σ_i s_ij s_ilᵀ) B_l⁻¹]₀₀ = Σ_i (row0_j · s_ij)(row0_l · s_il)
       const sj = fits[j].scores
       const sl = fits[l].scores
       const rj = fits[j].row0
@@ -171,9 +173,9 @@ export function localTest(X: Pt[], y: number[], anchors: Pt[], h: number): TestR
 
 /** k anchors on the line x₂ = −x₁ with x₁ uniform on [−4, 4], where the two-Gaussian posterior is exactly 1/2. */
 export function lineAnchors(k: number, seed: number): Pt[] {
-  const r = stream(seed)
+  const r = new Generator(keyFromPath(0, seed))
   return Array.from({ length: k }, () => {
-    const t = -4 + 8 * uniform(r)
+    const t = -4 + 8 * item(r.uniform([]))
     return [t, -t] as Pt
   })
 }
@@ -183,14 +185,14 @@ export function lineAnchors(k: number, seed: number): Pt[] {
  * η − 1/2 along the line and bisect it.
  */
 export function xorAnchors(k: number, seed: number): Pt[] {
-  const r = stream(seed)
+  const r = new Generator(keyFromPath(0, seed))
   const out: Pt[] = []
   const f = (p: Pt) => xorPosterior(p) - 0.5
   const inBox = (p: Pt) => Math.abs(p[0]) <= 4 && Math.abs(p[1]) <= 4
   let guard = 0
   while (out.length < k && guard++ < 1000) {
-    const p: Pt = [-4 + 8 * uniform(r), -4 + 8 * uniform(r)]
-    const ang = 2 * Math.PI * uniform(r)
+    const p: Pt = [-4 + 8 * item(r.uniform([])), -4 + 8 * item(r.uniform([]))]
+    const ang = 2 * Math.PI * item(r.uniform([]))
     const d: Pt = [Math.cos(ang), Math.sin(ang)]
     const at = (t: number): Pt => [p[0] + t * d[0], p[1] + t * d[1]]
     const crossings: number[] = []
@@ -198,7 +200,7 @@ export function xorAnchors(k: number, seed: number): Pt[] {
       if (inBox(at(t)) && inBox(at(t + 0.1)) && f(at(t)) * f(at(t + 0.1)) < 0) crossings.push(t)
     }
     if (!crossings.length) continue
-    let lo = crossings[Math.floor(uniform(r) * crossings.length)]
+    let lo = crossings[Math.floor(item(r.uniform([])) * crossings.length)]
     let hi = lo + 0.1
     for (let it = 0; it < 40; it++) {
       const m = (lo + hi) / 2

@@ -2,25 +2,201 @@
 title: 'Pretext tasks'
 kind: concept
 summary: 'A pretext task is a supervised problem whose labels come from the input itself: predicting an image''s rotation, solving a jigsaw of its patches, colourising it. It teaches a feature only if no shortcut, such as chromatic aberration, solves it without that feature.'
-tags: [representation-learning, self-supervised-learning]
-aliases: ['rotation prediction', 'jigsaw pretext task', 'colourisation pretext task', 'context prediction']
+tags: [representation-learning, self-supervised-learning, worked-example]
+aliases:
+  [
+    'rotation prediction',
+    'jigsaw pretext task',
+    'colourisation pretext task',
+    'context prediction',
+    'RotNet',
+    'PIRL',
+    'pretext-invariant representation learning',
+  ]
 requires: [self-supervised-learning]
-related: [self-supervised-anomaly-detection, self-supervised-data-design, subpopulation-shift-and-shortcuts]
-references: []
-status: stub
-updated: 2026-10-17
+related:
+  [
+    masked-image-modelling,
+    contrastive-learning,
+    invariance-and-equivariance,
+    self-supervised-anomaly-detection,
+    self-supervised-data-design,
+    subpopulation-shift-and-shortcuts,
+  ]
+references: [doersch2015, noroozi2016, gidaris2018, zhang2016, pathak2016, misra2020, kolesnikov2019, golan2018]
+status: draft
+updated: 2026-12-05
 ---
 
+import { ContextShortcut } from './ContextShortcut'
+
 <Definition>
-To be written.
+A pretext task is a supervised problem built from unlabelled data. A known operation hides or changes part of each
+input, and a network predicts what was hidden or which change was applied: the rotation of an image, the position of
+one patch relative to another, the order of shuffled tiles, or the colours of a greyscale image. After training, the
+network's encoder is kept and its prediction head is discarded.
 </Definition>
 
 ## Intuition
 
+A network can turn a rotated photograph upright only if it knows what upright objects look like. Rotation prediction
+asks for that knowledge without a single human label: the labels are the four quarter turns, and every image supplies
+all four <Cite id="gidaris2018" />. Every pretext task follows the same plan. The designer picks an operation whose
+outcome can be predicted only by recognising the content that downstream tasks need.
+
+A pretext task fails when something other than that content predicts the label, because training takes the cheapest
+route to a low loss. When two patches of a photograph touch, the lines and textures that continue across their shared
+border reveal which side one patch sits on, and no knowledge of objects is needed. Such a low-level cue is a
+**shortcut**. Doersch et al. named boundary patterns and textures continuing between patches as possible shortcuts for
+predicting where one patch sits relative to another <Cite id="doersch2015" />.
+
+The figure measures that shortcut on a texture that contains no objects at all. A rule that compares only the facing
+borders of two patches names the neighbour's position, and its accuracy is set by the gap between the patches.
+
+<ContextShortcut />
+
+With the default texture scale $\sigma = 3$ pixels and 12-pixel patches, the border rule is right in 99% of trials
+when the patches touch. Two pixels that face each other across the border then have correlation
+$e^{-1/36} = 0.97$. At a gap of 2 pixels the rule is right in 71% of trials, at 4 pixels in 41%, and at 12 pixels in
+26%, close to the chance rate of 25%. A jitter of 4 pixels lowers the rate for touching patches to 66%, because the
+facing borders no longer line up pixel for pixel. Photographs are correlated over far longer distances than this
+texture. Doersch et al. left a gap of 48 pixels between patches 96 pixels wide and jittered each patch by up to 7 pixels
+<Cite id="doersch2015" />.
+
 ## Details
+
+### Two kinds of task
+
+A **transformation-prediction** task has a set of operations $g_y$, one for each label $y$ in a finite set $\Ycal$. Each
+training example applies $g_y$ to an input $\xvec$ with a random $y$, and a classifier predicts $y$ from $g_y(\xvec)$.
+For rotation, $\Ycal$ holds the four quarter turns. For a jigsaw, $\Ycal$ is a set of tile orders. For context
+prediction, $\Ycal$ holds the eight positions a neighbouring patch can occupy.
+
+A **withheld-part** task splits $\xvec$ into a visible part $\xvec_v$ and a hidden part $\xvec_h$ and predicts
+$\xvec_h$ from $\xvec_v$: the colour of an image from its lightness, a missing region from its surroundings, or a
+masked word from its sentence. <NoteLink to="masked-image-modelling">Masked image modelling</NoteLink> and
+<NoteLink to="masked-language-modelling">masked language modelling</NoteLink> are withheld-part tasks.
+
+A transformation-prediction task is trained with the cross-entropy loss
+
+$$
+\Lcal(\theta) = -\expect_{\xvec, y}\brack{\log p_\theta\paren{y \mid g_y(\xvec)}},
+$$
+
+where $p_\theta$ is the softmax output of a head on the encoder's representation of $g_y(\xvec)$. The loss cannot fall
+below the conditional entropy of $y$ given $g_y(\xvec)$. It reaches zero only when every transformed input identifies
+its label. The worked example computes this floor for rotated digits.
+
+### A catalogue of tasks
+
+**Context prediction** samples a $96 \times 96$ patch and one of its eight neighbours, and predicts which of the eight
+positions the neighbour occupies. The network found a shortcut beyond the borders: chromatic aberration, a lens artefact
+that separates green from magenta by an amount that depends on where a patch lies in the frame. The network learned to
+locate a patch relative to the lens, which makes the relative position easy. Two fixes removed the cue: shifting green
+and magenta towards grey, and dropping two of the three colour channels of each patch at random and replacing them with
+Gaussian noise. Pretraining with colour dropping raised <NoteLink to="object-detection">object detection</NoteLink> on
+PASCAL VOC 2007 from 39.8 <Gloss name="mean-average-precision">mean average precision</Gloss> for training from scratch
+to 46.3, against 54.2 for pretraining with <Gloss name="imagenet" /> labels <Cite id="doersch2015" />.
+
+**Jigsaw puzzles** crop a $225 \times 225$ window, split it into a $3 \times 3$ grid of $75 \times 75$ cells, and take a
+$64 \times 64$ tile at a random offset inside each cell, so neighbouring tiles are 0 to 22 pixels apart. The tiles are
+shuffled with one order from a fixed set, and the network predicts which order. There are $9! = 362{,}880$ orders. The
+set is chosen greedily so that its orders differ in many positions, measured by the Hamming distance. With only 6 to 10
+orders the puzzle is too easy and transfer suffers; the authors conclude that a good pretext task is neither simple
+nor ambiguous. Each tile's mean and standard deviation are normalised separately, about 30% of the images are
+greyscale, and the colour channels are shifted by 0 to 2 pixels. Without the per-tile normalisation, detection on
+PASCAL VOC 2007 fell from 52.6 to 43.5 mean average precision <Cite id="noroozi2016" />.
+
+**Rotation prediction** turns each image by 0°, 90°, 180° or 270° and predicts the turn. Turns by multiples of 90° are
+flips and transposes of the pixel grid, so they leave no low-level artefact. Other angles need interpolation, which
+leaves a trace that reveals the angle. On <Gloss name="cifar-10" />, a classifier on features learned with four turns
+reached 89.06%, against 88.51% with eight turns and 87.46% with the two turns 0° and 180° <Cite id="gidaris2018" />.
+
+**Colourisation** gives the network the lightness channel L of the CIE Lab colour space and asks for the two colour
+channels a and b. Regression with squared error predicts the mean of the plausible colours of each pixel, and the mean
+of several saturated colours is a dull grey. Zhang et al. instead quantise the ab plane into a grid with spacing 10,
+keep the $Q = 313$ bins inside the gamut, and train a per-pixel classifier over the bins with cross-entropy, reweighted
+so that rare colours count more <Cite id="zhang2016" />. The input and target are different channels of one image.
+
+**Inpainting** removes a region of the image and predicts it from the surroundings, trained with a reconstruction loss
+and an adversarial loss <Cite id="pathak2016" />.
+
+### Predicting the operation or ignoring it
+
+A transformation-prediction task makes the representation **covary** with the operation: the features must change when
+the image is rotated, or the rotation could not be read from them. Most semantic downstream tasks need the opposite. The
+class of an image does not change when its tiles are shuffled. PIRL keeps the jigsaw operation but asks the
+representation of the shuffled image to match that of the original and to differ from those of other images, with a
+contrastive loss and a memory bank of features. With a 50-layer <Gloss name="resnet" /> encoder, a linear classifier on
+ImageNet reached 63.6% top-1 accuracy on PIRL features against 45.7% on features from jigsaw prediction
+<Cite id="misra2020" />. The operations of pretext tasks became the augmentations of
+<NoteLink to="contrastive-learning">contrastive learning</NoteLink>, which asks for invariance rather than prediction
+(<NoteLink to="invariance-and-equivariance">invariance and equivariance</NoteLink>).
+
+### The architecture changes the ranking
+
+The quality of a pretext task depends on the network that solves it. Across rotation, exemplar, jigsaw and relative
+patch location, the ranking of architectures was not the same for every task. Representations in <Gloss name="resnet" />
+models kept improving up to the last layer before the classifier, while those in a <Gloss name="vgg" /> network
+deteriorated towards the end. Wider networks and larger representations improved the representations, and rotation
+prediction with the strongest model reached 55.4% linear accuracy on ImageNet <Cite id="kolesnikov2019" />. A comparison
+of pretext tasks holds only for the architecture it used.
+
+### Uses beyond pretraining
+
+A network trained on a pretext task over normal data solves the task worse on unusual data. Classifying which of several
+geometric transformations was applied to an image gives an <NoteLink to="anomaly-detection">anomaly score</NoteLink>
+<Cite id="golan2018" />; <NoteLink to="self-supervised-anomaly-detection">self-supervised anomaly detection</NoteLink>
+develops the idea.
 
 ## Worked example
 
+Rotation prediction runs on the ten digit glyphs of a $5 \times 7$ bitmap font, the font of the omai engine's digit
+dataset. Each glyph is turned by 0°, 90°, 180° or 270°, so there are 40 equally likely pairs of digit and turn. The
+question is the best accuracy any network can reach.
+
+1. **Shapes.** A turn by 90° or 270° makes an image 7 pixels wide and 5 tall, so it is never confused with an image
+   turned by 0° or 180°. Confusion is possible only between images of the same shape.
+2. **Symmetric glyphs.** The glyphs of 0 and 8 are unchanged by a half turn: reversing the order of the rows and the
+   order of the pixels within each row returns the same bitmap. The upright 0 and the 0 turned by 180° are one image
+   with two labels. So are the 0 turned by 90° and by 270°. The same holds for 8.
+3. **A pair of glyphs.** The glyph of 6 turned by 180° is exactly the glyph of 9. The upright 9 has two equally likely
+   explanations: a 9 turned by 0° or a 6 turned by 180°. The pair 6 and 9 produces four such images, one for each
+   turn of the 9.
+4. **Counting.** The digits 0, 8, 6 and 9 produce 8 ambiguous images, each shared by 2 of the 40 pairs. A guess is right
+   for one pair of each, 8 of these 16 pairs. The other 24 pairs have images of their own and are all classified
+   correctly.
+5. **Result.** The best accuracy is $(24 + 8) / 40 = 0.8$. The cross-entropy cannot fall below
+   $\tfrac{16}{40} \log 2 = 0.277$ nats, the conditional entropy of the turn given the image.
+
+The 20% error is irreducible, whatever the network. Reaching 80% still requires telling every glyph from its turned
+versions, which is the shape knowledge a digit classifier needs. A dataset of symmetric glyphs alone would make the
+rotation task teach nothing.
+
 ## Assumptions
 
+- **Canonical structure.** Rotation prediction assumes that images have an upright orientation. Colourisation assumes
+  that colour follows from shape and context. Context prediction assumes that the parts of objects sit in consistent
+  relative positions. Aerial images and microscope slides have no upright orientation, so their rotation label cannot
+  be predicted from content.
+- **No trace of the operation.** The operation must leave no low-level evidence such as interpolation artefacts,
+  continuous borders or lens effects.
+- **Shared features.** The features that solve the pretext task must be the features the downstream task needs.
+  Predicting a turn needs shape and orientation; a downstream task about texture or colour gains little from it.
+- **Harmless covariance.** Features that encode the operation must not hurt the downstream task, or an invariant
+  objective must remove them later.
+
 ## Pitfalls
+
+- **Shortcuts.** Continuous borders, chromatic aberration and per-tile brightness each solved a pretext task without
+  any knowledge of objects. Each needs its own countermeasure: gaps and jitter, colour dropping or channel shifts, and
+  per-tile normalisation.
+- **Too easy or too ambiguous.** A jigsaw with a few orders is solved from coarse cues. Orders that differ in only one
+  or two tiles, or symmetric objects under rotation, make the label unpredictable.
+- **Reading pretext accuracy as quality.** A shortcut gives high pretext accuracy and a poor representation. Quality
+  is measured downstream with <NoteLink to="probing-classifiers">probing classifiers</NoteLink> or fine-tuning.
+- **Probing one layer.** The best layer depends on the architecture, and the last layer of a VGG-style network is not
+  it <Cite id="kolesnikov2019" />.
+- **Shortcuts in the probe data.** A representation that encodes a nuisance cue can look good on a benchmark that shares
+  the cue; <NoteLink to="subpopulation-shift-and-shortcuts">subpopulation shift and shortcuts</NoteLink> covers the
+  downstream side.

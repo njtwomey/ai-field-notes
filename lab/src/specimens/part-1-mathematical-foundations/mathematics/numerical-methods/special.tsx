@@ -60,7 +60,7 @@ export const specimens: Specimen[] = [
     module: 'part-1-mathematical-foundations/mathematics/numerical-methods',
     title: 'Derivatives through the tape',
     description:
-      'Each one-argument primitive f evaluated on a whole grid tensor, with f′ from grad (aifn/autodiff) of Σ f(x), one backward sweep over its recorded derivative rules, against central differences.',
+      'Each one-argument primitive f evaluated on a whole grid tensor, with f′ from grad (omai-engine/autodiff) of Σ f(x), one backward sweep over its recorded derivative rules, against central differences.',
     tags: ['derivative', 'primitive', 'autodiff', 'tensor'],
     render: () => <DerivativeKernelsSpecimen />,
   },

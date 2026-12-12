@@ -1,5 +1,6 @@
-import { Diagram, Figure } from 'aifn-render'
-import type { DiagramSpec } from 'aifn-render'
+import { FigureFrame } from 'omai-render/react'
+import { Diagram } from '@/components/diagram/Diagram'
+import type { DiagramSpec } from '@/components/diagram/types'
 
 const SPEC: DiagramSpec = {
   unit: 40,
@@ -38,7 +39,10 @@ const SPEC: DiagramSpec = {
 /** The EP loop for one site: cavity, tilted distribution, projection and site update. */
 export function EpLoop() {
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
+      exportFormats={[]}
       title="One EP update"
       caption="Remove site i from the approximation to get the cavity; multiply the cavity by the exact factor tᵢ to get the tilted distribution; project that back onto the family by matching expected sufficient statistics; store the ratio of the projection to the cavity as the new site. Every other site is untouched. EP repeats this for i = 1, …, n until no site changes."
     >
@@ -46,6 +50,6 @@ export function EpLoop() {
         spec={SPEC}
         ariaLabel="Cycle: approximation q, remove site i to get the cavity, multiply by factor t_i to get the tilted distribution, project by matching moments, divide by the cavity to get the new site, back to q"
       />
-    </Figure>
+    </FigureFrame>
   )
 }

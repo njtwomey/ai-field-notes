@@ -1,18 +1,19 @@
-import { useMemo } from 'react'
+import { useCallback, useMemo, useState } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import { extentOf, type Figure, niceRange, padRange, type Range, unionRange } from 'omai-render/figure'
 import {
-  choice,
-  Curve,
-  Figure,
-  formatNumber,
-  Handle,
-  Plot,
-  Points,
-  Readout,
-  slider,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
-import { linspace, toFlat } from 'aifn-compute/foundation/tensor'
+  Choice,
+  DraggableLine,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  Select,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { simpson } from 'omai-engine/numerics/quadrature'
+import { item, linspace, toFlat } from 'omai-engine/tensor'
 
 type Functional = 'length' | 'energy'
 type Direction = 'sine' | 'double' | 'bump' | 'endpoint'
@@ -38,18 +39,24 @@ const EPS = { min: -0.6, max: 0.6, step: 0.01 }
 const GRID = toFlat(linspace(0, 1, 201))
 const EPS_GRID = toFlat(linspace(EPS.min, EPS.max, 121))
 
-/** Simpson's rule on the fixed grid of 201 points. */
-function simpson(values: number[]): number {
-  const h = 1 / (values.length - 1)
-  let s = values[0] + values[values.length - 1]
-  for (let i = 1; i < values.length - 1; i++) s += (i % 2 ? 4 : 2) * values[i]
-  return (s * h) / 3
-}
-
 /** J[x + εη] for the straight line y = x from (0, 0) to (1, 1), whose slope is 1. */
 function value(functional: Functional, direction: Direction, eps: number): number {
   const { deta } = DIRECTIONS[direction]
-  return simpson(GRID.map((x) => INTEGRANDS[functional](1 + eps * deta(x))))
+  // Simpson's rule (omai-engine) on the fixed grid of 201 points.
+  return item(
+    simpson(
+      GRID.map((x) => INTEGRANDS[functional](1 + eps * deta(x))),
+      { dx: 1 / (GRID.length - 1) },
+    ),
+  )
+}
+
+/** An axis range that grows to cover each new fit of the data and never shrinks, so the axis holds still. */
+function useHeldRange(fit: Range): Range {
+  const [held, setHeld] = useState<Range>(fit)
+  const next = unionRange([held, fit]) ?? fit
+  if (next[0] !== held[0] || next[1] !== held[1]) setHeld(next)
+  return next
 }
 
 /**
@@ -57,79 +64,105 @@ function value(functional: Functional, direction: Direction, eps: number): numbe
  * points fixed, the functional has zero slope at ε = 0: the straight line is stationary.
  */
 export function PathVariation() {
-  const state = useFigureState({
-    functional: choice<Functional>(
-      [
-        { value: 'length', label: 'length ∫√(1 + y′²)' },
-        { value: 'energy', label: 'energy ∫y′²' },
-      ],
-      'length',
-      { label: 'functional J' },
-    ),
-    direction: choice<Direction>(
-      (Object.keys(DIRECTIONS) as Direction[]).map((d) => ({ value: d, label: DIRECTIONS[d].label })),
-      'sine',
-      { label: 'perturbation η' },
-    ),
-    eps: slider(EPS.min, EPS.max, 0.3, { step: EPS.step, label: 'ε' }),
+  const tokens = useTokens()
+  const { values, set } = useParams({
+    functional: 'length' as Functional,
+    direction: 'sine' as Direction,
+    eps: 0.3,
   })
-  const eps = state.eps
-  const { eta } = DIRECTIONS[state.direction]
+  const { eps, functional, direction } = values
+  const { eta } = DIRECTIONS[direction]
 
-  const curve = useMemo(
-    () => EPS_GRID.map((e) => value(state.functional, state.direction, e)),
-    [state.functional, state.direction],
-  )
-  const current = value(state.functional, state.direction, eps)
+  const curve = useMemo(() => EPS_GRID.map((e) => value(functional, direction, e)), [functional, direction])
+  const current = value(functional, direction, eps)
   const h = 1e-4
-  const slopeAtZero =
-    (value(state.functional, state.direction, h) - value(state.functional, state.direction, -h)) / (2 * h)
+  const slopeAtZero = (value(functional, direction, h) - value(functional, direction, -h)) / (2 * h)
 
-  const paths = useMemo(
-    () =>
-      [
-        { name: 'straight line', x: GRID, y: GRID, slot: 0, dashed: true },
-        { name: 'x + εη', x: GRID, y: GRID.map((x) => x + eps * eta(x)), slot: 1 },
-      ] as const,
-    [eps, eta],
+  const buildPaths = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'straight line', x: GRID, y: GRID, colour: tokens.tab0, dash: 'dashed' },
+            { name: 'x + εη', x: GRID, y: GRID.map((x) => x + eps * eta(x)), colour: tokens.tab1 },
+          ]),
+        ],
+        { figure: fig, x: { label: 'x', limits: [0, 1] }, y: { label: 'y', limits: [-0.6, 1.6] } },
+      ),
+    [eps, eta, tokens],
   )
-  const series = useMemo(
-    () =>
-      [
-        { name: 'J(ε)', x: EPS_GRID, y: curve, slot: 0 },
-        { name: 'current ε', x: [eps], y: [current], emphasis: true },
-      ] as const,
-    [curve, eps, current],
+  const epsRange = useHeldRange(niceRange(padRange(extentOf(EPS_GRID) ?? [EPS.min, EPS.max], 0.04)))
+  const jRange = useHeldRange(niceRange(padRange(extentOf(curve) ?? [0, 1], 0.04)))
+  const buildFunctional = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([{ name: 'J(ε)', x: EPS_GRID, y: curve, colour: tokens.tab0 }]),
+          points([{ name: 'current ε', x: [eps], y: [current], colour: tokens.fg }]),
+        ],
+        { figure: fig, x: { label: 'ε', limits: epsRange }, y: { label: 'J(ε)', limits: jRange } },
+      ),
+    [curve, eps, current, epsRange, jRange, tokens],
   )
 
-  const xAxis = useAxis({ label: 'x', range: [0, 1] })
-  const yAxis = useAxis({ label: 'y', range: [-0.6, 1.6] })
-  const xAxis2 = useAxis({ label: 'ε', hold: 'union' })
-  const yAxis2 = useAxis({ label: 'J(ε)', hold: 'union' })
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Perturbing the shortest path"
-      state={state}
       caption="Left: the straight line between the fixed end points and a perturbed path x + εη. Right: the functional along that family of paths. For every η that vanishes at both ends, J(ε) has zero slope at ε = 0, so the straight line is stationary, and here it is the minimum. Choose 'x (moves the end)' to see the slope at ε = 0 become nonzero: that perturbation leaves the admissible class, which is why the end-point terms matter. Drag the ε line or use the slider."
-      readouts={
+      controls={
         <>
-          <Readout label="J(ε)" value={formatNumber(current)} />
-          <Readout label="J(0), the straight line" value={formatNumber(value(state.functional, state.direction, 0))} />
-          <Readout label="dJ/dε at ε = 0" value={formatNumber(Math.abs(slopeAtZero) < 1e-9 ? 0 : slopeAtZero)} />
+          <Choice
+            label="functional J"
+            value={functional}
+            onChange={(v) => set({ functional: v })}
+            options={[
+              { value: 'length', label: 'length ∫√(1 + y′²)' },
+              { value: 'energy', label: 'energy ∫y′²' },
+            ]}
+            width="auto"
+          />
+          <Select
+            label="perturbation η"
+            value={direction}
+            onChange={(v) => set({ direction: v })}
+            options={(Object.keys(DIRECTIONS) as Direction[]).map((d) => ({ value: d, label: DIRECTIONS[d].label }))}
+          />
+          <NumberField
+            label="ε"
+            value={eps}
+            onChange={(v) => set({ eps: v })}
+            min={EPS.min}
+            max={EPS.max}
+            step={EPS.step}
+          />
         </>
       }
+      readouts={[
+        { label: 'J(ε)', value: formatNumber(current) },
+        { label: 'J(0), the straight line', value: formatNumber(value(functional, direction, 0)) },
+        { label: 'dJ/dε at ε = 0', value: formatNumber(Math.abs(slopeAtZero) < 1e-9 ? 0 : slopeAtZero) },
+      ]}
     >
       <div className="grid gap-4 md:grid-cols-2">
-        <Plot x={xAxis} y={yAxis} height={300}>
-          <Curve {...paths[0]} />
-          <Curve {...paths[1]} />
-        </Plot>
-        <Plot x={xAxis2} y={yAxis2} height={300}>
-          <Curve {...series[0]} />
-          <Points {...series[1]} />
-          <Handle {...state.handle('eps', { label: 'ε' })} />
-        </Plot>
+        <ResponsiveChart aspect={1.2} build={buildPaths} />
+        <ResponsiveChart
+          aspect={1.2}
+          build={buildFunctional}
+          overlay={
+            <DraggableLine
+              axis="x"
+              value={eps}
+              onChange={(v) => set({ eps: v })}
+              min={EPS.min}
+              max={EPS.max}
+              step={EPS.step}
+              label="ε"
+            />
+          }
+        />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

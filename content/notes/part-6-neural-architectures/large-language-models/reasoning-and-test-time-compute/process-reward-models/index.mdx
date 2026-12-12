@@ -1,28 +1,186 @@
 ---
 title: 'Process reward models'
 kind: technique
-summary: 'A process reward model scores each step of a reasoning trace instead of only the final answer. Step labels come from people or from Monte Carlo rollouts that estimate how often each prefix still reaches a correct answer; the scores guide search and reranking.'
-tags: [large-language-models, reasoning, reward-models]
-aliases: ['process reward model', 'step-level reward', 'process supervision']
+summary: 'A process reward model scores each step of a reasoning trace rather than only its final answer. Step labels come from people or from rollouts that estimate the chance of finishing correctly from each prefix; the scores rank solutions, guide search and give dense rewards in RL.'
+tags: [large-language-models, reasoning, reward-modelling, worked-example]
+aliases: ['process supervision', 'step-level reward model', 'process verifier']
 requires: [reward-models, chain-of-thought]
-related: [search-over-reasoning-steps, reinforcement-learning-with-verifiable-rewards]
-references: []
-status: stub
-updated: 2026-10-17
+related: [best-of-n-and-majority-voting, search-over-reasoning-steps, training-reasoning-models, reinforcement-learning-with-verifiable-rewards, monte-carlo-and-temporal-difference-learning, reward-model-overoptimisation]
+references: [uesato2022, lightman2023, wang2024mathshepherd, luo2024omegaprm, setlur2024progress, zhang2025prmlessons, snell2024testtime, deepseek2025r1, kimi2025k15, zhang2025genrm]
+status: draft
+updated: 2026-12-05
 ---
 
+import { StepValues } from './StepValues'
+
 <Definition>
-To be written.
+A **process reward model** (<Gloss name="prm" />) takes a problem $x$ and a reasoning trace split into steps
+$s_1, \dots, s_T$, and returns a score $r_t \in [0, 1]$ for each prefix $s_{\le t} = (s_1, \dots, s_t)$. The score
+estimates whether the trace is still on a path to a correct solution after step $t$. An **outcome reward model**
+(<Gloss name="orm" />) returns one score for the whole trace. Training a model of either kind from labels is **process
+supervision** or **outcome supervision** respectively <Cite id="uesato2022" />.
 </Definition>
 
 ## Problem
 
+An outcome label says whether the final answer is right. It does not say where a wrong solution went wrong, and it
+rewards a right answer reached by faulty steps. A ten-step solution with an arithmetic slip at step 7 gets the same
+outcome label as one that misread the problem at step 1. A learner given only outcomes must work out which step caused
+the failure, which is the credit-assignment problem of <Gloss name="rl">reinforcement learning</Gloss>.
+
+Uesato et al. compared the two kinds of supervision on grade-school maths. Outcome supervision gave about the same
+final-answer error rate with fewer labels. Process supervision, or a <NoteLink to="reward-models">reward
+model</NoteLink> trained to imitate it, was needed to make the reasoning itself correct: among solutions with a correct
+final answer, the share with a reasoning error fell from 14.0% to 3.4% <Cite id="uesato2022" />. A score per step is
+also what search needs. A <NoteLink to="search-over-reasoning-steps">search over reasoning steps</NoteLink> must decide
+which partial solutions to extend before any of them has an answer.
+
 ## Mechanism
+
+### What a step score means
+
+Fix a policy $\pi$ that continues partial solutions, called the completer. The **value** of a prefix is the probability
+that a continuation sampled from $\pi$ ends in a correct answer:
+
+$$
+V^{\pi}(x, s_{\le t}) = \pr_{s_{>t} \sim \pi(\cdot \mid x, s_{\le t})}\big(\text{answer}(s) \text{ is correct}\big).
+$$
+
+This is the state-value function of reinforcement learning with a reward of 1 for a correct final answer and 0
+otherwise, as in <NoteLink to="monte-carlo-and-temporal-difference-learning">Monte Carlo and temporal-difference
+learning</NoteLink>. A correct step keeps the value high. A wrong step drops it to the small chance that the rest of the
+solution recovers. Two definitions of a step label follow:
+
+- **Correctness.** The step is right or wrong as judged by a person who reads it. Lightman et al. collected 800,000 such
+  labels on solutions to MATH problems, released as PRM800K <Cite id="lightman2023" />.
+- **Value.** The step's label is $V^{\pi}(x, s_{\le t})$, or the indicator that it is above zero. It needs no person,
+  only a checker of final answers and enough rollouts.
+
+Setlur et al. argued that the useful step reward is the **progress** a step makes, the change in value
+$V^{\mu}(x, s_{\le t}) - V^{\mu}(x, s_{< t})$ under a separate prover policy $\mu$ <Cite id="setlur2024progress" />. The
+change in value is the step's advantage. It credits a step for what it adds, so a correct but useless step scores near
+zero and a step that rescues a weak prefix scores high.
+
+### Labels from rollouts
+
+Math-Shepherd built step labels without people <Cite id="wang2024mathshepherd" />. From each prefix $s_{\le t}$ of a
+sampled solution it draws $n$ completions, checks their final answers, and counts the successes $k_t$. Two labels come
+out:
+
+$$
+y^{\text{soft}}_t = \frac{k_t}{n}, \qquad y^{\text{hard}}_t = \indicator[k_t \ge 1].
+$$
+
+The soft label is an unbiased Monte Carlo estimate of $V^{\pi}$ with <NoteLink to="standard-error">standard
+error</NoteLink> $\sqrt{V(1 - V)/n}$. The hard label asks whether the prefix can still reach the answer. Both cost $n$
+completions per step, so $nT$ generations per trace. OmegaPRM cut that cost by binary search: it locates the first step
+whose rollouts never succeed, labelling a trace with about $\log_2 T$ rollout batches. It collected 1.5 million step
+annotations and raised Gemini Pro's accuracy on the MATH500 subset from 51% to 69.4% with search guided by the resulting
+PRM <Cite id="luo2024omegaprm" />.
+
+Rollout labels have two faults. A completer that sometimes recovers from an error gives a wrong step a value above zero,
+so a hard label calls it good. A trace with flawed steps but a correct answer has high values at every step, so its
+errors are never labelled. Zhang et al. found Monte Carlo labels generalising worse than labels from a strong
+<Gloss name="language-model">language-model</Gloss> judge or from people. They kept only the steps where the two kinds
+of label agree <Cite id="zhang2025prmlessons" />.
+
+<StepValues />
+
+### Training and scoring
+
+A PRM is usually a language model with a scalar head. The trace is read once, and the head's output at the token that
+ends step $t$ is passed through a sigmoid $\sigma$ to give $r_t$. With labels $y_t \in [0, 1]$, hard or soft, the loss
+for one trace is the summed cross-entropy
+
+$$
+\mathcal{L} = -\sum_{t=1}^{T} \big[y_t \log r_t + (1 - y_t)\log(1 - r_t)\big].
+$$
+
+A soft label makes $r_t$ a regression onto the estimated value. A generative PRM instead writes a short critique of each
+step and then a verdict, which costs a generation per trace but can reason about the step <Cite id="zhang2025genrm" />.
+
+To score a whole trace, the step scores are aggregated. Lightman et al. used the product $\prod_t r_t$, the probability
+that every step is correct if the step scores are independent <Cite id="lightman2023" />. The minimum $\min_t r_t$
+scores a trace by its weakest step. The last score $r_T$ is the value of the full trace, which is an outcome score from
+a model trained on steps.
+
+### Uses
+
+- **Reranking.** Best-of-N with a PRM's trace score picks among complete samples. On MATH problems with 1,860 samples,
+  it solved 78.2% of problems, against 72.4% for an outcome reward model and 69.6% for majority voting
+  <Cite id="lightman2023" />. See <NoteLink to="best-of-n-and-majority-voting">best-of-N and majority voting</NoteLink>.
+- **Search.** Beam search and tree search extend the prefixes with the
+  highest step scores. Snell et al. found PRM-guided beam search beating best-of-N on harder problems at the same budget
+  and losing on easy ones, where the search exploited the PRM's errors <Cite id="snell2024testtime" />.
+- **Dense rewards in training.** A step reward assigns credit inside the trace. Math-Shepherd's step-by-step
+  <Gloss name="ppo" /> raised Mistral-7B from 77.9% to 84.1% on GSM8K and from 28.6% to 33.0% on MATH
+  <Cite id="wang2024mathshepherd" />.
 
 ## Worked example
 
+The problem: a shop has 4 crates of 18 apples, sells 12 apples, packs the rest into bags of 6 and sells each bag for 3
+pounds. How much does it take for the bags? A sampled solution has four steps.
+
+1. $4 \times 18 = 72$ apples. Correct.
+2. $72 - 12 = 60$ apples left. Correct.
+3. $60 / 6 = 12$ bags. Wrong: the right number is 10.
+4. $12 \times 3 = 36$ pounds. Follows from step 3; the right answer is 30.
+
+The outcome label is 0 for every step. It says the trace failed and nothing about where.
+
+Model the completer as writing a correct next step with probability $q = 0.9$, and let a prefix with an error still end
+at 30 with probability $\rho = 0.02$, by luck or by a correction later in the trace. A correct prefix with $k$ steps
+left has value $q^k + (1 - q^k)\rho$.
+
+1. **True values.** Before step 1 four steps remain: $0.9^4 + (1 - 0.9^4) \times 0.02 = 0.656 + 0.007 = 0.663$. After
+   step 1: $0.729 + 0.271 \times 0.02 = 0.734$. After step 2: $0.81 + 0.19 \times 0.02 = 0.814$. After step 3, which
+   contains the error: $\rho = 0.02$. After step 4 the answer is known to be wrong: 0.
+2. **Progress.** The changes in value are $+0.071$, $+0.080$, $-0.794$ and $-0.020$. Step 3 is the one large negative
+   change, so a progress reward puts the blame there.
+3. **Soft labels, $n = 8$.** One draw of eight rollouts per prefix gives $6, 5, 8, 1, 0$ successes, so the soft labels
+   are $0.75, 0.625, 1.0, 0.125, 0$ for the question and the four steps. The standard error near a value of 0.73 is
+   $\sqrt{0.73 \times 0.27/8} = 0.16$, which is why step 1 scores below the question here. The largest estimated drop is
+   still at step 3, $0.125 - 1.0 = -0.875$.
+4. **Hard labels.** One of the eight rollouts from the wrong step recovered, so its hard label is 1, as are those of
+   steps 1 and 2. The hard labels locate no error. The chance of that outcome is $1 - 0.98^8 = 0.149$ with eight
+   rollouts and $1 - 0.98^{64} = 0.726$ with 64. More rollouts make the soft label more precise and the hard label less
+   useful.
+
+The figure draws this trace. Moving the wrong step, the rollout count and the seed shows the soft labels converging to
+the true values and the hard labels drifting towards 1.
+
 ## Cost
+
+Human step labels are the most expensive supervision in the pipeline: PRM800K took 800,000 judgements of single steps
+<Cite id="lightman2023" />. Rollout labels replace people by compute: $n$ completions for each of $T$ steps of each
+trace, or about $n \log_2 T$ with binary search <Cite id="luo2024omegaprm" />. At inference a scalar PRM reads a trace
+in one forward pass and scores every step, so its cost is that of an outcome reward model. Search calls it once per
+expanded prefix.
 
 ## Trade-offs
 
+- **Granularity.** A step must be defined. Line breaks work for maths written one equation per line. For free-form
+  reasoning the boundaries are arbitrary. DeepSeek-R1's authors listed three obstacles to PRMs in general reasoning:
+  defining a fine-grained step, judging whether an intermediate step is correct, and reward hacking once a model-based
+  PRM is in the training loop <Cite id="deepseek2025r1" />. Neither DeepSeek-R1 nor Kimi k1.5 used a PRM in its
+  reinforcement learning; both trained on outcome rewards from answer checkers <Cite id="deepseek2025r1" />
+  <Cite id="kimi2025k15" />.
+- **Correctness or value.** A human correctness label judges the step. A value label judges what the completer can do
+  from the step, so it depends on the completer and changes when the policy does.
+- **Exploitation.** A learned step score is a proxy, and a policy or a search optimised against it finds its errors, as
+  with any <NoteLink to="reward-model-overoptimisation">reward model</NoteLink>. Search with a high budget against a PRM
+  can return confident steps that the PRM misjudges.
+- **Evaluation.** Ranking accuracy under best-of-N mixes PRM quality with the policy's habit of reaching correct answers
+  by faulty steps. Zhang et al. recommended also measuring how often a PRM finds the first wrong step in labelled traces
+  <Cite id="zhang2025prmlessons" />.
+
 ## Pitfalls
+
+- **Hard labels with a recovering completer.** A completer that fixes its own errors makes the hard label call wrong
+  steps good. Use soft labels, or the change in value.
+- **Labelling only from the policy being trained.** Rollout labels describe the completer that produced them. When the
+  policy changes, the labels go stale.
+- **Few rollouts.** A soft label from eight rollouts has a standard error up to 0.18. Step-to-step differences smaller
+  than that are noise.
+- **Trusting a correct final answer.** A trace that reaches the right answer through a wrong step gets high values at
+  every step and teaches the PRM that the step is fine.

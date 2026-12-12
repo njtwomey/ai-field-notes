@@ -1,26 +1,243 @@
 ---
 title: 'Variants of contrastive language-image pretraining'
 kind: concept
-summary: 'ALIGN trains CLIP''s loss on a billion noisy alt-text pairs; SigLIP replaces the batch softmax with an independent sigmoid loss per image-text pair, removing the global normalisation; LiT freezes a pretrained image tower and trains only the text tower.'
-tags: [representation-learning, multimodal, contrastive-learning]
-aliases: ['ALIGN', 'SigLIP', 'locked-image tuning', 'LiT', 'sigmoid loss for language-image pretraining']
+summary: 'Variants of CLIP change one ingredient: ALIGN trains on noisy alt-text at scale, SigLIP scores each image–text pair with its own sigmoid, LiT trains a text tower against a frozen image model, FLIP masks image patches and CoCa adds a captioning loss.'
+tags: [representation-learning, multimodal, contrastive-learning, worked-example]
+aliases:
+  [
+    'ALIGN',
+    'SigLIP',
+    'SigLIP 2',
+    'sigmoid loss for language-image pretraining',
+    'locked-image tuning',
+    'LiT',
+    'FLIP',
+    'fast language-image pretraining',
+    'CoCa',
+    'contrastive captioner',
+  ]
 requires: [clip]
-related: [modality-gap, text-embedding-models]
-references: []
-status: stub
-updated: 2026-10-17
+related: [modality-gap, multimodal-embedding-spaces, text-embedding-models, vision-language-connectors, paired-data-curation]
+references: [radford2021, jia2021, zhai2023, zhai2022, li2023flip, yu2022coca, tschannen2025, cherti2023, beyer2024paligemma]
+status: draft
+updated: 2026-12-05
 ---
 
+import { SoftmaxVsSigmoid } from './SoftmaxVsSigmoid'
+
 <Definition>
-To be written.
+A variant of contrastive language–image pretraining keeps the design of <NoteLink to="clip">CLIP</NoteLink>: an image
+encoder and a text encoder map matching image–text pairs to nearby unit vectors in a shared space. It changes one
+ingredient. ALIGN changes the data, SigLIP replaces the batch softmax with an independent sigmoid loss per pair, LiT
+freezes a pretrained image encoder and trains only the text encoder, FLIP drops most image patches during training, and
+CoCa adds a captioning loss to the contrastive one.
 </Definition>
 
 ## Intuition
 
-## Details
+<Gloss name="clip" /> has four ingredients: the image–text pairs, the two encoders, the loss that matches them, and the
+batch over which the loss is computed. The loss compares every image with every text in a batch of 32,768 pairs
+<Cite id="radford2021" />. Each image's loss is normalised over all the texts in the batch, so every embedding has to be
+gathered onto every accelerator, and an $N \times N$ matrix of similarities has to fit in memory.
+
+Each variant relaxes one of these costs or limits. ALIGN shows that a larger, barely filtered set of pairs works as well
+as a smaller curated one. <Gloss name="siglip" /> turns the batch-wide softmax into a separate yes-or-no decision for
+every image–text pair, so the loss of one pair no longer depends on the rest of the batch. LiT starts from an image
+model that is already trained and freezes it, so only the text tower learns. FLIP shows the image encoder only a random
+half or quarter of each image's patches, so each step is cheaper. CoCa trains the towers to write the caption as well as
+to match it.
+
+## Notation
+
+A batch holds $N$ image–text pairs. Image $i$ has unit embedding $\uvec_i \in \reals^D$ and text $j$ has unit embedding
+$\vvec_j \in \reals^D$, with cosine similarity $s_{ij} = \uvec_i^{\tr} \vvec_j \in [-1, 1]$. The logit scale
+$t = 1/\tau > 0$ is the inverse temperature; both CLIP and SigLIP learn it. The Kronecker delta $\delta_{ij}$ is 1 when
+$i = j$ and 0 otherwise, and $\sigma(a) = 1 / (1 + e^{-a})$ is the logistic sigmoid.
+
+## Why the softmax loss couples the batch
+
+CLIP's loss with logits $\ell_{ij} = t s_{ij}$ is the mean of a cross-entropy over each row and one over each column of
+the $N \times N$ logit matrix. Write $P^{\text{row}}_{ij} = e^{\ell_{ij}} / \sum_k e^{\ell_{ik}}$ for the probability
+that image $i$ assigns to text $j$, and $P^{\text{col}}_{ij} = e^{\ell_{ij}} / \sum_k e^{\ell_{kj}}$ for the probability
+that text $j$ assigns to image $i$. The gradient of the loss with respect to one logit is
+
+$$
+\frac{\partial \mathcal{L}_{\text{softmax}}}{\partial \ell_{ij}} = \frac{P^{\text{row}}_{ij} + P^{\text{col}}_{ij} - 2 \delta_{ij}}{2N}.
+$$
+
+The row probabilities sum to 1, so the total push of image $i$ on its $N - 1$ negatives is $1 - P^{\text{row}}_{ii}$,
+the probability its positive misses. A new hard negative in the batch takes probability, and push, from every other text
+in the row. The normalisers $\sum_k e^{\ell_{ik}}$ and $\sum_k e^{\ell_{kj}}$ need every embedding in the batch, which
+is why <NoteLink to="data-parallelism">data-parallel</NoteLink> CLIP training gathers all $N$ image and text embeddings
+onto each device.
+
+## SigLIP: one sigmoid per pair
+
+The sigmoid loss for language–image pretraining treats each of the $N^2$ image–text pairs in a batch as a binary
+classification: matching or not <Cite id="zhai2023" />. Its logits carry a learned bias $b$, $\ell_{ij} = t s_{ij} + b$,
+and its labels are $z_{ij} = 1$ for $i = j$ and $z_{ij} = -1$ otherwise. The loss is
+
+$$
+\mathcal{L}_{\text{sigmoid}} = -\frac{1}{N} \sum_{i=1}^{N} \sum_{j=1}^{N} \log \sigma(z_{ij} \ell_{ij}).
+$$
+
+This is <NoteLink to="logistic-regression">logistic regression</NoteLink> on all pairs of the
+batch, with $N$ positives and $N^2 - N$ negatives. The derivative of $-\log \sigma(a)$ is $\sigma(a) - 1$, and the
+derivative of $-\log \sigma(-a)$ is $\sigma(a)$. Both cases give one expression:
+
+$$
+\frac{\partial \mathcal{L}_{\text{sigmoid}}}{\partial \ell_{ij}} = \frac{\sigma(\ell_{ij}) - \delta_{ij}}{N}.
+$$
+
+A matching pair is pulled together with strength $1 - \sigma(\ell_{ii})$ and a non-matching pair is pushed apart with
+strength $\sigma(\ell_{ij})$. Neither strength depends on any other pair in the batch. The bias sets a global threshold:
+a pair counts as matching when $s_{ij} > -b/t$, whatever the other texts are.
+
+**Initialising the bias.** A batch of $N$ pairs has $N^2 - N$ negatives, so at the start of training the negatives
+dominate the loss. Zhai et al. initialise $t = 10$ and $b = -10$, which makes every pair start with
+$\sigma(\ell_{ij}) \approx 0$, the prior probability that a random pair matches <Cite id="zhai2023" />. With a
+base-sized model and batches of 8,192, this initialisation gave 63.0% zero-shot <Gloss name="imagenet" /> accuracy,
+against 62.0% with no bias and 61.7% with a bias initialised at 0 <Cite id="zhai2023" />.
+
+**Chunked computation.** The sigmoid loss is a sum of terms that each involve one image and one text. With the batch
+split over $M$ devices of $N/M$ pairs each, every device first computes the terms for its own images against its own
+texts. It then passes its texts to the next device and adds the terms for the block it receives, until it has seen all
+$M$ blocks. A final sum across devices gives the loss. No device gathers the whole batch, and at any moment each holds
+only an $(N/M) \times (N/M)$ block of similarities rather than the $N \times N$ matrix. This made batches of over a
+million pairs trainable on a few devices <Cite id="zhai2023" />.
+
+**Batch size.** With a frozen image tower, the sigmoid loss outperformed the softmax loss by a large margin at batch
+sizes below 16,384. The two losses converged as the batch grew, and both stopped improving at about 32,768 pairs; a
+batch of one million did not help <Cite id="zhai2023" />. A text tower trained this way against a frozen
+<Gloss name="vit" />-g reached 84.5% zero-shot ImageNet accuracy in two days on four <Gloss name="tpu" /> chips
+<Cite id="zhai2023" />. Models trained with the sigmoid loss also kept their advantage when images, texts or pairings in
+the training data were randomly corrupted <Cite id="zhai2023" />.
+
+<SoftmaxVsSigmoid />
+
+The figure scores one batch of toy embeddings with both losses. Each matrix cell is $N$ times the gradient on one pair's
+logit. The softmax matrix shares out one unit of push per row and per column. Most negatives get almost none, and the
+false negatives, pairs whose images show the same kind of object, take about half of all the
+push in the batch. The sigmoid matrix pushes every negative by $\sigma(t s_{ij} + b)$, a function of that pair alone. As
+the batch grows, the softmax push per negative falls roughly as $1/N$ while the sigmoid push per negative stays level,
+so the total push on one image's negatives grows with $N$ under the sigmoid loss and stays below 1 under the softmax
+loss.
+
+## ALIGN: scale over curation
+
+ALIGN keeps CLIP's softmax loss and learned temperature but changes the data <Cite id="jia2021" />. Its 1.8 billion
+image–alt-text pairs come from the web with only simple filters: images whose shorter side is under 200 pixels and
+alt-texts shared by more than 10 images are dropped, along with alt-texts that are very short, very long or contain rare
+tokens. The image encoder is an EfficientNet-L2 and the text encoder is <Gloss name="bert" />-Large. ALIGN reached 76.4%
+zero-shot ImageNet accuracy, against CLIP's 76.2% from 400 million pairs <Cite id="jia2021" />. The result shows that
+the <NoteLink to="contrastive-learning">contrastive loss</NoteLink> tolerates noisy captions when there are enough of
+them. How to filter and balance such data is the subject of <NoteLink to="paired-data-curation">paired-data
+curation</NoteLink>.
+
+## LiT: lock the image tower
+
+Locked-image tuning initialises the image tower from a model already trained on images, freezes it, and trains only the
+text tower with the contrastive loss <Cite id="zhai2022" />. Zhai et al. name each setting with two letters, image tower
+first: L for a pretrained, locked tower, U for a pretrained tower that keeps training, and u for a tower trained from
+scratch. CLIP and ALIGN are uu, and LiT is Lu. On their large dataset, Lu reached 70.1% zero-shot ImageNet accuracy,
+against 57.2% for Uu and 50.6% for uu <Cite id="zhai2022" />.
+
+Locking works because the image model's features are already good; the text tower only has to learn to read them out.
+The locked image embeddings can be computed once and stored, so each training step costs one text-tower pass. With a
+ViT-g/14 image model, LiT reached 85.2% zero-shot ImageNet accuracy and 81.7% after only 300 million pairs, where CLIP
+needed 12.8 billion pairs seen to reach 76.2% <Cite id="zhai2022" />. The price is that the image tower never learns
+from captions. Concepts that its pretraining did not separate stay merged, and its embeddings are the ones a later user
+gets.
+
+## FLIP: mask the image
+
+FLIP (fast language–image pretraining) removes a random 50% or 75% of each training image's patches before the image
+encoder sees it <Cite id="li2023flip" />. A <NoteLink to="vision-transformer">vision transformer</NoteLink> processes
+only the visible patches, so the image encoder's cost falls to a half or a quarter, and larger batches fit in the same
+memory. Unlike <NoteLink to="masked-image-modelling">masked image modelling</NoteLink>, FLIP does not reconstruct the
+missing patches; the contrastive loss on the visible ones is the whole objective. With the batch enlarged to keep memory
+use fixed, masking half the patches gave 1.2 percentage points higher zero-shot ImageNet accuracy than the unmasked
+baseline, and masking 75% matched it, at 0.50 and 0.33 times the wall-clock time <Cite id="li2023flip" />. The trained
+encoder is applied to whole images at test time. A short final phase of training without masking reduces the mismatch
+between masked training images and whole test images.
+
+## CoCa: contrastive and captioning losses
+
+CoCa (contrastive captioner) adds a text decoder that writes the caption one token at a time <Cite id="yu2022coca" />.
+The first half of the decoder layers has no cross-attention to the image, so it encodes the text alone and supplies the
+text embedding for the contrastive loss. The second half cross-attends to the image encoder's tokens, as in an
+<NoteLink to="encoder-decoder-cross-attention">encoder–decoder transformer</NoteLink>, and is trained with a captioning
+loss. Both losses share one forward pass. CoCa reached 86.3% zero-shot ImageNet accuracy <Cite id="yu2022coca" />. The
+captioning loss asks the model to account for every word of the caption, which a matching loss can ignore.
+
+## SigLIP 2 and current practice
+
+SigLIP 2 combines the sigmoid loss with several objectives developed separately: captioning-based pretraining,
+self-distillation, masked prediction and online data curation <Cite id="tschannen2025" />. It is trained on multilingual
+data and comes in four sizes from 86 million to 1 billion parameters, with variants that accept several resolutions and
+keep each image's native aspect ratio. The added objectives improved localisation and dense prediction, where the image
+tower must describe regions as well as whole images.
+
+Open checkpoints are trained in both styles. OpenCLIP models reproduce CLIP on the public LAION data, and their
+zero-shot classification and retrieval accuracy follow power laws in model size, data and compute
+<Cite id="cherti2023" />. SigLIP image towers serve as the image encoders of many
+<NoteLink to="vision-language-connectors">vision–language models</NoteLink>; PaliGemma, for example, connects a SigLIP
+So400m encoder to a Gemma <Gloss name="language-model">language model</Gloss> <Cite id="beyer2024paligemma" />.
 
 ## Worked example
 
+One image has cosine similarities 0.7, 0.5 and 0.1 with texts 1, 2 and 3, of which text 1 is its caption. The softmax
+loss uses scale $t = 10$ and the sigmoid loss uses $t = 10$ and bias $b = -5$. Only image 1's row is followed, so the
+factors $1/N$ and $1/(2N)$ are left out.
+
+**Step 1: softmax row.** The logits are $\ell = (7, 5, 1)$. The softmax gives probabilities
+
+$$
+P^{\text{row}} = \frac{(e^{7}, e^{5}, e^{1})}{e^{7} + e^{5} + e^{1}} = (0.879, 0.119, 0.002).
+$$
+
+The row's cross-entropy is $-\log 0.879 = 0.129$. Its gradient with respect to the logits is
+$P^{\text{row}} - (1, 0, 0) = (-0.121, 0.119, 0.002)$. Text 2 receives almost all of the push, because it holds almost
+all the probability the caption does not.
+
+**Step 2: sigmoid terms.** The logits are $\ell = 10 s + b = (2, 0, -4)$, with sigmoids $(0.881, 0.500, 0.018)$. The
+three terms are $-\log \sigma(2) = 0.127$ for the caption, $-\log \sigma(0) = 0.693$ for text 2 and
+$-\log \sigma(4) = 0.018$ for text 3. The gradients $\sigma(\ell) - \delta$ are $(-0.119, 0.500, 0.018)$. Text 2 is
+pushed by 0.5 because its similarity 0.5 sits exactly on the decision threshold $-b/t = 0.5$.
+
+**Step 3: add a fourth text.** A fourth text with similarity 0.6 joins the batch. Under the softmax loss the logits
+become $(7, 5, 1, 6)$ and the probabilities $(0.664, 0.090, 0.002, 0.244)$. The row loss rises from 0.129 to 0.409, and
+the push on text 2 falls from 0.119 to 0.090, because text 4 takes part of the probability. Under the sigmoid loss the
+first three terms do not change. The new term has logit $10 \times 0.6 - 5 = 1$, sigmoid 0.731, loss
+$-\log(1 - 0.731) = 1.313$ and push 0.731.
+
+**Step 4: the imbalance at scale.** At initialisation every similarity is near 0. In a batch of 32,768 with $t = 10$ and
+$b = 0$, every term of image 1's row equals $\log 2 = 0.693$. The 32,767 negatives contribute 22,712 to the row's sum
+and the caption 0.693, so 99.997% of the loss comes from negatives and the first updates push every pair apart. With
+$b = -10$ the caption's term is $-\log \sigma(-10) = 10.0$, and each negative's term is
+$\log(1 + e^{-10}) = 4.5 \times 10^{-5}$, for a total of 1.49 over all negatives. The positive term now dominates, and
+the early updates pull captions towards their images.
+
 ## Assumptions
 
+- Each image has exactly one positive text in the batch. Two pairs that show the same thing ("a photo of a dog" twice)
+  are false negatives under both losses.
+- The sigmoid loss assumes that whether a pair matches can be decided from its similarity alone, with one threshold
+  $-b/t$ for all queries. The softmax loss only ranks the texts for each image and needs no global threshold.
+- LiT assumes that the frozen image model already separates the concepts the captions name.
+- FLIP assumes that a random subset of patches still carries the content the caption describes.
+
 ## Pitfalls
+
+- **Comparing variants across recipes.** Published variants differ in data, batch size, model size and training length
+  at the same time. Differences in their headline numbers mostly reflect the data and compute; compare losses at a fixed
+  recipe, as the ablations in each paper do.
+- **Bias initialisation.** A sigmoid loss with $b = 0$ spends its first updates pushing every pair apart. Initialise $b$
+  near the log-odds that a random pair matches, $-\log(N - 1)$, which is about $-10$ for a batch of 32,768.
+- **Reading sigmoid scores as a distribution.** The zero-shot scores $\sigma(t s_k + b)$ of a SigLIP model are
+  independent per class and do not sum to 1. Use them as multi-label scores, or take a softmax over the classes for a
+  single-label prediction.
+- **Locked towers keep their blind spots.** A LiT model cannot recognise what its frozen image model never learned to
+  separate, however good the captions.
+- **Masked training, unmasked testing.** A FLIP encoder meets whole images only at test time. A short unmasked phase at
+  the end of training reduces the mismatch and gives a better accuracy for the time spent <Cite id="li2023flip" />.

@@ -1,26 +1,12 @@
-import { useMemo, useState } from 'react'
-import { learnerResponses } from 'aifn-methods/data/synthetic'
-import {
-  learnerModelRun,
-  type LearnerModelKind,
-  type LearnerModelResult,
-  type LearnerModelRunResult,
-} from 'aifn-methods/inference/learner-models'
-import { stream } from 'aifn-compute/foundation/random'
-import {
-  Bars,
-  ControlRow,
-  Curve,
-  Figure,
-  NumberSelector,
-  Plot,
-  Plots,
-  Points,
-  Readout,
-  Select,
-  formatNumber,
-  useAxis,
-} from 'aifn-render'
+import { useCallback, useMemo, useState } from 'react'
+import { cartesian, lines, points, polygons, type Curve } from 'omai-render/charts'
+import { extentOf, niceRange, padRange, type Figure, type Range } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useJob, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { contentStage } from '@/workers/stage'
+import { useHeldRange } from '../../_shared/figure'
+import type { LearnerModelKind, LearnerModelResult } from '../_shared/learnerModels'
+import type { LearnerStudy, LearnerStudyInput } from '../_shared/learner-models.stage'
 
 const fmt = (v: number | undefined, digits = 3) =>
   v !== undefined && Number.isFinite(v) ? formatNumber(Number(v.toPrecision(digits))) : '—'
@@ -35,10 +21,26 @@ const GROUPS = ['no condition', 'dyslexia', 'dyscalculia', 'SPD', 'two or more']
 const COUNTS = ['no condition', 'one condition', 'two or more']
 const ZEROS = ['structural (context)', 'incorrect (ability)']
 
+type Baseline = 'irt' | 'ktm'
+const BASELINES: { value: Baseline; label: string }[] = [
+  { value: 'irt', label: 'IRT (2PL)' },
+  { value: 'ktm', label: 'linear KTM' },
+]
+
+const padded = (values: number[]): Range => niceRange(padRange(extentOf(values) ?? [-1, 1], 0.05))
+
+/** The last finished result, kept while a new run computes. */
+function useLastResult<R>(result: R | undefined): R | undefined {
+  const [held, setHeld] = useState<R | undefined>(undefined)
+  if (result !== undefined && result !== held) setHeld(result)
+  return result ?? held
+}
+
 export function ZeroInflatedLearnerExplorer() {
+  const tk = useTokens()
   const [students, setStudents] = useState(120)
   const [inflationRate, setInflationRate] = useState(0.6)
-  const [baselineModel, setBaselineModel] = useState<LearnerModelKind>('irt')
+  const [baselineModel, setBaselineModel] = useState<Baseline>('irt')
 
   const items = 40
   const attempts = 20
@@ -46,178 +48,226 @@ export function ZeroInflatedLearnerExplorer() {
   const seed = 1
   const maxSteps = 120
 
-  const run: LearnerModelRunResult = useMemo(() => {
-    const data = learnerResponses(stream(`zilm/${seed}`), {
-      students,
-      items,
-      attempts: Math.min(attempts, items),
-      difficultySpread: spread,
-      inflation: { dyslexia: inflationRate, dyscalculia: inflationRate, spd: inflationRate },
-      baseRate: 0.02,
-    })
-    let last: LearnerModelRunResult | null = null
-    for (const step of learnerModelRun(data, { seed, maxSteps })) {
-      last = step
-    }
-    return last!
-  }, [students, inflationRate, items, attempts, spread, seed, maxSteps])
+  const stages = useMemo(() => {
+    const input: LearnerStudyInput = { students, rate: inflationRate, items, attempts, spread, seed, maxSteps }
+    return [
+      contentStage<undefined, LearnerStudy>({
+        name: 'fitting the learner models',
+        module: 'skill-rating/_shared/learner-models',
+        fn: 'learnerStudy',
+        input: () => input,
+      }),
+    ]
+  }, [students, inflationRate])
+  const job = useJob<LearnerStudy>({ stages, inputs: [students, inflationRate] })
+  const run = useLastResult(job.phase === 'done' ? job.result : undefined)
+  const stale = job.phase !== 'done'
+  const opacity = stale ? 0.4 : 1
 
   const of = (m: LearnerModelKind): LearnerModelResult | undefined => run?.results.find((r) => r.model === m)
   const baseline = of(baselineModel)
   const zilm = of('zilm')
 
-  const counts = run ? Array.from(run.truth.conditionCount, (c) => Math.min(2, c)) : []
-  const truthAbility = run ? Array.from(run.truth.ability) : []
+  const counts = useMemo(() => (run ? Array.from(run.truth.conditionCount, (c) => Math.min(2, c)) : []), [run])
+  const truthAbility = useMemo(() => (run ? Array.from(run.truth.ability) : []), [run])
 
-  const tAxis = useAxis({ label: 'true ability θ', hold: 'union', key: `${students}/${inflationRate}` })
-  const eAxis = useAxis({
-    label: 'estimated ability θ̂',
-    hold: 'union',
-    key: `${students}/${inflationRate}`,
-    equal: tAxis,
-  })
-  const eAxis2 = useAxis({
-    label: 'estimated ability θ̂',
-    hold: 'union',
-    key: `${students}/${inflationRate}`,
-    equal: tAxis,
-  })
-  const tAxis2 = useAxis({ label: 'true ability θ', hold: 'union', key: `${students}/${inflationRate}` })
-  const gAxis = useAxis({ label: 'group', categories: GROUPS })
-  const bAxis = useAxis({ label: 'mean θ̂ − θ (bias)', hold: 'union', key: `${students}/${inflationRate}` })
-  const rAxis = useAxis({ label: 'true θ − b of student and item', hold: 'union', key: `${students}/${inflationRate}` })
-  const pAxis = useAxis({ label: 'posterior that zero is structural', range: [0, 1] })
-
-  const diagonal = (r: LearnerModelResult | undefined) => {
-    if (!r || !run) return null
-    const lo = Math.min(...truthAbility, ...r.fit.ability)
-    const hi = Math.max(...truthAbility, ...r.fit.ability)
-    return <Curve name="θ̂ = θ" x={[lo, hi]} y={[lo, hi]} emphasis dashed />
-  }
-
+  const key = run ? `${run.input.students}/${run.input.rate}` : ''
+  const abilityRange = useHeldRange(
+    padded([
+      ...truthAbility,
+      ...(baseline ? Array.from(baseline.fit.ability) : []),
+      ...(zilm ? Array.from(zilm.fit.ability) : []),
+    ]),
+    key,
+  )
+  const biasRange = useHeldRange(
+    padded([
+      0,
+      ...(run?.results ?? []).flatMap((r) => r.equity.groups.map((g) => (Number.isFinite(g.bias) ? g.bias : 0))),
+    ]),
+    key,
+  )
   const zeros = zilm?.zeros
-  const zeroX =
-    zeros && run ? Array.from(zeros.student, (p, j) => run.truth.ability[p] - run.truth.difficulty[zeros.item[j]]) : []
-  const zeroKind = zeros ? Array.from(zeros.structural, (s) => (s ? 0 : 1)) : []
+  const zeroX = useMemo(
+    () =>
+      zeros && run
+        ? Array.from(zeros.student, (p, j) => run.truth.ability[p] - run.truth.difficulty[zeros.item[j]])
+        : [],
+    [zeros, run],
+  )
+  const zeroRange = useHeldRange(padded(zeroX), key)
+
+  const slots = useMemo(() => [tk.tab0, tk.tab1, tk.tab2], [tk])
+
+  const scatter = useCallback(
+    (r: LearnerModelResult | undefined, title: string) => (fig: Figure) => {
+      const layers = []
+      if (r && run) {
+        const fitAbility = Array.from(r.fit.ability)
+        const lo = Math.min(...truthAbility, ...fitAbility)
+        const hi = Math.max(...truthAbility, ...fitAbility)
+        layers.push(lines([{ name: 'θ̂ = θ', x: [lo, hi], y: [lo, hi], colour: tk.fg, dash: 'dashed' }]))
+        const sets = COUNTS.flatMap((name, g) => {
+          const js = counts.flatMap((c, p) => (c === g ? [p] : []))
+          return js.length
+            ? [
+                {
+                  name,
+                  x: js.map((p) => truthAbility[p]),
+                  y: js.map((p) => fitAbility[p]),
+                  colour: slots[g],
+                  size: 5,
+                  opacity,
+                },
+              ]
+            : []
+        })
+        if (sets.length) layers.push(points(sets))
+      }
+      return cartesian(layers, {
+        figure: fig,
+        title,
+        aspect: 'equal',
+        x: { label: 'true ability θ', limits: abilityRange },
+        y: { label: 'estimated ability θ̂', limits: abilityRange },
+      })
+    },
+    [run, truthAbility, counts, slots, opacity, abilityRange, tk],
+  )
+  const buildBaseline = useMemo(
+    () => scatter(baseline, baseline ? MODELS[baseline.model].name : 'Baseline model'),
+    [scatter, baseline],
+  )
+  const buildZilm = useMemo(() => scatter(zilm, 'IRT-ZILM'), [scatter, zilm])
+
+  const groupsByModel = useMemo(
+    () => ORDER.map((m) => run?.results.find((r) => r.model === m)?.equity.groups ?? []),
+    [run],
+  )
+  const buildBias = useCallback(
+    (fig: Figure) => {
+      const bars = ORDER.flatMap((m, j) =>
+        groupsByModel[j].map((g) => {
+          const x = g.group + (j - 1) * 0.27
+          const y = Number.isFinite(g.bias) ? g.bias : 0
+          return {
+            name: MODELS[m].name,
+            colour: slots[MODELS[m].slot],
+            opacity: 0.85 * opacity,
+            edges: false,
+            points: [
+              [x - 0.125, 0],
+              [x + 0.125, 0],
+              [x + 0.125, y],
+              [x - 0.125, y],
+            ] as [number, number][],
+          }
+        }),
+      )
+      return cartesian(
+        [
+          ...(bars.length ? [polygons(bars)] : []),
+          lines([
+            { name: 'no bias', x: [-0.5, GROUPS.length - 0.5], y: [0, 0], colour: tk.muted, dash: 'dashed' } as Curve,
+          ]),
+        ],
+        {
+          figure: fig,
+          title: 'Ability bias by condition group',
+          x: {
+            label: 'group',
+            limits: [-0.5, GROUPS.length - 0.5],
+            ticks: { interval: 1 },
+            format: (v) => (Number.isInteger(v) ? (GROUPS[v] ?? '') : ''),
+          },
+          y: { label: 'mean θ̂ − θ (bias)', limits: biasRange },
+        },
+      )
+    },
+    [groupsByModel, slots, opacity, biasRange, tk],
+  )
+
+  const buildZeros = useCallback(
+    (fig: Figure) => {
+      const zeroKind = zeros ? Array.from(zeros.structural, (s) => (s ? 0 : 1)) : []
+      const sets = zeros
+        ? ZEROS.flatMap((label, kind) => {
+            const pick = zeroKind.flatMap((k, j) => (k === kind ? [j] : []))
+            return pick.length
+              ? [
+                  {
+                    name: label,
+                    x: pick.map((j) => zeroX[j]),
+                    y: pick.map((j) => zeros.posterior[j]),
+                    colour: slots[kind],
+                    size: 4,
+                    opacity,
+                  },
+                ]
+              : []
+          })
+        : []
+      return cartesian(sets.length ? [points(sets)] : [], {
+        figure: fig,
+        title: 'Structural zero posterior probability',
+        x: { label: 'true θ − b of student and item', limits: zeroRange },
+        y: { label: 'posterior that zero is structural', limits: [0, 1] },
+      })
+    },
+    [zeros, zeroX, slots, opacity, zeroRange],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Ability estimates with and without zero inflation"
       purpose="Standard learner models attribute every incorrect answer to low ability. When an item format is unsuitable for a neurodivergent student, zeros arise from context rather than inability. IRT-ZILM models structural zeros with probability π, removing ability bias."
       controls={
         <>
-          <ControlRow label="Learners & format penalty">
-            <NumberSelector
-              label="Students"
-              value={students}
-              onChange={setStudents}
-              min={60}
-              max={300}
-              step={30}
-              suggestions={[60, 120, 200]}
-            />
-            <NumberSelector
-              label="Unsuitable format zero rate r"
-              value={inflationRate}
-              onChange={setInflationRate}
-              min={0.1}
-              max={0.9}
-              step={0.1}
-              suggestions={[0.2, 0.4, 0.6, 0.8]}
-            />
-          </ControlRow>
-          <ControlRow label="Baseline comparator">
-            <Select
-              label="Baseline model"
-              value={baselineModel}
-              onChange={(v) => setBaselineModel(v as LearnerModelKind)}
-              options={[
-                { value: 'irt', label: 'IRT (2PL)' },
-                { value: 'ktm', label: 'linear KTM' },
-              ]}
-            />
-          </ControlRow>
+          <NumberField
+            label="Students"
+            value={students}
+            onChange={setStudents}
+            min={60}
+            max={300}
+            step={30}
+            integer
+            ladder={[60, 120, 200]}
+          />
+          <NumberField
+            label="Unsuitable format zero rate r"
+            value={inflationRate}
+            onChange={setInflationRate}
+            min={0.1}
+            max={0.9}
+            step={0.1}
+            ladder={[0.2, 0.4, 0.6, 0.8]}
+          />
+          <Select label="Baseline model" value={baselineModel} onChange={setBaselineModel} options={BASELINES} />
         </>
       }
-      readouts={{
-        comparisons: (
-          <>
-            {ORDER.map((m) => {
-              const r = of(m)
-              return (
-                <Readout
-                  key={m}
-                  label={`${MODELS[m].name}: equity gap · RMSE · test NLL`}
-                  value={r ? `${fmt(r.equity.gap)} · ${fmt(r.equity.rmse)} · ${fmt(r.test.nll)}` : '—'}
-                />
-              )
-            })}
-            <Readout label="Structural-zero AUROC" value={fmt(zeros?.auroc)} />
-          </>
-        ),
-      }}
+      readouts={[
+        ...ORDER.map((m) => {
+          const r = of(m)
+          return {
+            label: `${MODELS[m].name}: equity gap · RMSE · test NLL`,
+            value: r ? `${fmt(r.equity.gap)} · ${fmt(r.equity.rmse)} · ${fmt(r.test.nll)}` : '—',
+          }
+        }),
+        { label: 'Structural-zero AUROC', value: fmt(zeros?.auroc) },
+        ...(job.phase === 'running'
+          ? [{ label: job.stageName ?? 'fitting', value: `${Math.round(100 * job.progress)}%` }]
+          : []),
+      ]}
       caption="Simulated students with abilities θ ~ N(0, 1) and neurodivergent conditions attempt items with varying formats. Standard IRT underestimates students facing unsuitable formats (points shifted below diagonal). IRT-ZILM separates structural zeros caused by delivery from ability-related errors, restoring calibration and closing the equity gap."
     >
-      <Plots cols={2}>
-        <Plot x={tAxis} y={eAxis} title={baseline ? MODELS[baseline.model].name : 'Baseline model'}>
-          {diagonal(baseline)}
-          {baseline && (
-            <Points
-              name="students"
-              x={truthAbility}
-              y={Array.from(baseline.fit.ability)}
-              group={counts}
-              groupNames={COUNTS}
-              size={5}
-            />
-          )}
-        </Plot>
-        <Plot x={tAxis2} y={eAxis2} title="IRT-ZILM">
-          {diagonal(zilm)}
-          {zilm && (
-            <Points
-              name="students"
-              x={truthAbility}
-              y={Array.from(zilm.fit.ability)}
-              group={counts}
-              groupNames={COUNTS}
-              size={5}
-            />
-          )}
-        </Plot>
-        <Plot x={gAxis} y={bAxis} title="Ability bias by condition group">
-          {ORDER.map((m, j) => {
-            const r = of(m)
-            return r ? (
-              <Bars
-                key={m}
-                name={MODELS[m].name}
-                slot={j}
-                x={r.equity.groups.map((g) => g.group + (j - 1) * 0.27)}
-                y={r.equity.groups.map((g) => (Number.isFinite(g.bias) ? g.bias : 0))}
-                width={0.25}
-              />
-            ) : null
-          })}
-          <Curve name="no bias" x={[-0.5, GROUPS.length - 0.5]} y={[0, 0]} muted dashed />
-        </Plot>
-        <Plot x={rAxis} y={pAxis} title="Structural zero posterior probability">
-          {zeros &&
-            ZEROS.map((label, kind) => {
-              const pick = zeroKind.flatMap((k, j) => (k === kind ? [j] : []))
-              return (
-                <Points
-                  key={label}
-                  name={label}
-                  slot={kind}
-                  x={pick.map((j) => zeroX[j])}
-                  y={pick.map((j) => zeros.posterior[j])}
-                  size={4}
-                />
-              )
-            })}
-        </Plot>
-      </Plots>
-    </Figure>
+      <div className="grid gap-4 md:grid-cols-2">
+        <ResponsiveChart className="min-w-0" aspect={360 / 280} build={buildBaseline} />
+        <ResponsiveChart className="min-w-0" aspect={360 / 280} build={buildZilm} />
+        <ResponsiveChart className="min-w-0" aspect={360 / 280} build={buildBias} />
+        <ResponsiveChart className="min-w-0" aspect={360 / 280} build={buildZeros} />
+      </div>
+    </FigureFrame>
   )
 }

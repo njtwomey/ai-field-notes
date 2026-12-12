@@ -1,25 +1,21 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+
+type UnawarenessPolicyOption = 'blind' | 'aware_penalized' | 'naive_aware'
+
+const UNAWARENESS_POLICY_OPTIONS: { value: UnawarenessPolicyOption; label: string }[] = [
+  { value: 'blind', label: 'Blind Model (Protected attribute A removed: "Fairness through Unawareness")' },
+  { value: 'naive_aware', label: 'Unconstrained Model (A included directly as explicit predictor)' },
+  {
+    value: 'aware_penalized',
+    label: 'Aware Penalized Model (A used during training to enforce demographic parity)',
+  },
+]
 
 export function ProxyAttributesVisualizer() {
-  const state = useFigureState({
-    unawarenessPolicy: choice<'blind' | 'aware_penalized' | 'naive_aware'>(
-      [
-        { value: 'blind', label: 'Blind Model (Protected attribute A removed: "Fairness through Unawareness")' },
-        { value: 'naive_aware', label: 'Unconstrained Model (A included directly as explicit predictor)' },
-        {
-          value: 'aware_penalized',
-          label: 'Aware Penalized Model (A used during training to enforce demographic parity)',
-        },
-      ],
-      'blind',
-      { label: 'training regime' },
-    ),
-    proxyCorrelation: slider(0.0, 0.95, 0.7, {
-      step: 0.05,
-      label: 'correlation between proxy feature X_proxy and protected attribute A (rho)',
-    }),
-  })
+  const { values, set } = useParams({ unawarenessPolicy: 'blind' as UnawarenessPolicyOption, proxyCorrelation: 0.7 })
 
   const results = useMemo(() => {
     const rhoGrid: number[] = []
@@ -31,10 +27,10 @@ export function ProxyAttributesVisualizer() {
     for (let r = 0.0; r <= 0.95; r += 0.05) {
       rhoGrid.push(r)
       let di = 1.0
-      if (state.unawarenessPolicy === 'aware_penalized') {
+      if (values.unawarenessPolicy === 'aware_penalized') {
         // Active mitigation maintains near parity across all correlation levels
         di = Math.max(0.85, 1.0 - 0.1 * r)
-      } else if (state.unawarenessPolicy === 'blind') {
+      } else if (values.unawarenessPolicy === 'blind') {
         // When blind, proxy correlation reconstructs A: disparity scales with r^2
         const leak = r * r * baseDisparity
         const p1 = 0.8
@@ -50,11 +46,11 @@ export function ProxyAttributesVisualizer() {
       diGrid.push(di)
     }
 
-    const currentRho = state.proxyCorrelation
+    const currentRho = values.proxyCorrelation
     let currentDi = 1.0
-    if (state.unawarenessPolicy === 'aware_penalized') {
+    if (values.unawarenessPolicy === 'aware_penalized') {
       currentDi = Math.max(0.85, 1.0 - 0.1 * currentRho)
-    } else if (state.unawarenessPolicy === 'blind') {
+    } else if (values.unawarenessPolicy === 'blind') {
       const leak = currentRho * currentRho * baseDisparity
       const p1 = 0.8
       const p0 = Math.max(0.1, p1 - leak)
@@ -76,56 +72,82 @@ export function ProxyAttributesVisualizer() {
       proxyR2,
       fourFifthsCompliant,
     }
-  }, [state.unawarenessPolicy, state.proxyCorrelation])
+  }, [values.unawarenessPolicy, values.proxyCorrelation])
 
-  const axisX = useAxis({
-    label: 'correlation rho = Corr(X_proxy, A)',
-    range: [0, 1],
-  })
-  const axisY = useAxis({
-    label: 'disparate impact ratio P(Y=1 | A=0) / P(Y=1 | A=1)',
-    range: [0.4, 1.05],
-  })
+  const t = useTokens()
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name: 'disparate impact curve',
+              x: results.rhoGrid,
+              y: results.diGrid,
+              colour: results.fourFifthsCompliant ? t.tab0 : t.tab1,
+              width: 2.5,
+            },
+          ]),
+          points([
+            {
+              name: 'current proxy operating point',
+              x: [results.currentRho],
+              y: [results.currentDi],
+              colour: results.fourFifthsCompliant ? t.tab0 : t.tab1,
+              size: 6,
+            },
+          ]),
+        ],
+        {
+          figure: fig,
+          title: 'Disparate impact ratio as proxy correlation rises',
+          x: { label: 'correlation rho = Corr(X_proxy, A)', limits: [0, 1] as [number, number] },
+          y: { label: 'disparate impact ratio P(Y=1 | A=0) / P(Y=1 | A=1)', limits: [0.4, 1.05] as [number, number] },
+        },
+      ),
+    [results, t],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Fairness through unawareness versus proxy feature leakage"
-      state={state}
-      hoverReadout={false}
       caption="Evaluating the fallacy of 'fairness through unawareness'. Merely deleting protected attribute A from training data fails to prevent discriminatory impact if remaining features X_proxy correlate with A (e.g. ZIP code, education history, credit tier). As proxy correlation rho rises, a blind model reconstructs A with coefficient of determination R² = rho², driving the disparate impact ratio below the US EEOC four-fifths threshold (0.80). Paradoxically, enforcing fair treatment requires collecting A to audit and constrain demographic parity."
-      readouts={
+      controls={
         <>
-          <Readout
-            label="disparate impact ratio"
-            value={`${results.currentDi.toFixed(2)} (${results.currentDi >= 0.8 ? 'Compliant' : 'Adverse Impact'})`}
+          <Select
+            label="training regime"
+            value={values.unawarenessPolicy}
+            options={UNAWARENESS_POLICY_OPTIONS}
+            onChange={(v) => set({ unawarenessPolicy: v })}
           />
-          <Readout
-            label="proxy reconstructibility (R²)"
-            value={`${(results.proxyR2 * 100).toFixed(1)}% of A variance explained`}
-          />
-          <Readout
-            label="EEOC four-fifths rule"
-            value={results.fourFifthsCompliant ? 'Passed (DI ≥ 0.80)' : 'Violated (DI < 0.80)'}
+          <NumberField
+            label="correlation between proxy feature X_proxy and protected attribute A (rho)"
+            value={values.proxyCorrelation}
+            onChange={(v) => set({ proxyCorrelation: v })}
+            min={0.0}
+            max={0.95}
+            step={0.05}
           />
         </>
       }
+      readouts={[
+        {
+          label: 'disparate impact ratio',
+          value: `${results.currentDi.toFixed(2)} (${results.currentDi >= 0.8 ? 'Compliant' : 'Adverse Impact'})`,
+        },
+        {
+          label: 'proxy reconstructibility (R²)',
+          value: `${(results.proxyR2 * 100).toFixed(1)}% of A variance explained`,
+        },
+        {
+          label: 'EEOC four-fifths rule',
+          value: results.fourFifthsCompliant ? 'Passed (DI ≥ 0.80)' : 'Violated (DI < 0.80)',
+        },
+      ]}
     >
-      <Plot x={axisX} y={axisY} title="Disparate impact ratio as proxy correlation rises">
-        <Curve
-          name="disparate impact curve"
-          x={results.rhoGrid}
-          y={results.diGrid}
-          slot={results.fourFifthsCompliant ? 0 : 1}
-          width={2.5}
-        />
-        <Points
-          name="current proxy operating point"
-          x={[results.currentRho]}
-          y={[results.currentDi]}
-          slot={results.fourFifthsCompliant ? 0 : 1}
-          size={6}
-        />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

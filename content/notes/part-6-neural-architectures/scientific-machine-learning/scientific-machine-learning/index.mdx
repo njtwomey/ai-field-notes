@@ -1,24 +1,154 @@
 ---
 title: 'Scientific machine learning'
 kind: overview
-summary: 'Learning models that respect known physics or replace expensive simulators: physics-informed networks with equation residuals, neural operators that map functions to functions, energy-conserving and discovered dynamics, and applications in weather, proteins and materials.'
+summary: 'Models that combine data with known equations, conservation laws and symmetries: physics-informed networks fitted to equation residuals, neural operators that learn solvers, structured and discovered dynamics, and learned simulators of weather, proteins and materials.'
 tags: [scientific-machine-learning, differential-equations, overview]
 aliases: ['SciML', 'physics-informed machine learning']
 requires: [multilayer-perceptron, ordinary-differential-equations]
-related: [geometric-deep-learning, neural-ordinary-differential-equations, partial-differential-equations]
-references: []
-status: stub
-updated: 2026-10-17
+related:
+  [
+    physics-informed-neural-networks,
+    operator-learning,
+    learning-dynamical-systems-from-data,
+    applications-of-scientific-machine-learning,
+    geometric-deep-learning,
+    neural-ordinary-differential-equations,
+    partial-differential-equations,
+    numerical-methods,
+  ]
+references: [karniadakis2021, baker2019, willard2022integrating, azizzadenesheli2024neuraloperators, bruntonkutz2022]
+status: draft
+updated: 2026-12-11
 ---
 
 <Definition>
-To be written.
+**Scientific machine learning** (SciML) builds models of physical systems that combine data with what is already known
+about the system: its governing equations, its conservation laws and its symmetries. It covers networks trained to
+satisfy a differential equation, networks that learn the solution operator of an equation from solved instances, models
+of dynamics with built-in structure or a readable form, and learned replacements for expensive simulators. The term took
+hold after a 2018 workshop of the US Department of Energy, whose report named domain awareness, interpretability and
+robustness as the field's foundational research needs <Cite id="baker2019" />.
 </Definition>
 
 ## What it is for
 
+Science and engineering have equations for many systems: the Navier–Stokes equations for fluids, the Schrödinger
+equation for electrons, Newton's and Hamilton's equations for mechanics. Numerical solvers turn the equations into
+answers, and they have three limits. They are slow when the grid is fine or the same problem is solved many times, as in
+design loops, uncertainty quantification and forecasts issued every six hours. They need every coefficient, boundary
+value and source term, and these are often unknown and must be inferred from measurements. They need the equation
+itself, which is missing for many systems, such as the regulation of genes in a cell or the closure term of a turbulence
+model.
+
+Machine learning fitted to data alone has the opposite limits. A network needs many examples, is unconstrained outside
+them, and can violate <NoteLink to="transport-and-continuity-equations">conservation of mass</NoteLink> or energy.
+Scientific data are scarce and expensive: one climate simulation, wind-tunnel run or quantum-chemistry calculation can
+take hours or days. Scientific machine learning puts the known physics into the model, so that fewer data suffice, the
+predictions obey the laws, and the learned part is small enough to inspect <Cite id="karniadakis2021" />. Surveys group
+the ways of doing so by where the knowledge enters: the loss function, the initialisation, the architecture, or a hybrid
+of a mechanistic model and a network <Cite id="willard2022integrating" />.
+
 ## Main ideas
+
+**Physics in the loss.** A <NoteLink to="physics-informed-neural-networks">physics-informed neural network</NoteLink>
+represents the solution $u_{\thetavec}(x, t)$ of an equation $\mathcal{N}[u] = 0$ by a network
+with parameters $\thetavec$. Its loss adds the squared residual $\mathcal{N}[u_{\thetavec}]$ at unlabelled collocation
+points to the misfit at the initial, boundary and data points, with the derivatives in the residual taken by
+<NoteLink to="automatic-differentiation">automatic differentiation</NoteLink> of the network in its inputs. The equation
+then constrains the network where there are no data. In the
+<NoteLink to="physics-informed-network-for-a-damped-oscillator">damped oscillator example</NoteLink>, a network that
+sees ten early observations misses the later motion by several times its amplitude when trained on the data alone, and
+recovers it to about 3% when trained on the equation as well. The residual is a soft penalty. Its weight against the
+other terms has to be set (<NoteLink to="loss-balancing-for-physics-informed-networks">loss balancing</NoteLink>), and
+training fails on stiff, high-frequency or strongly convective solutions
+(<NoteLink to="failure-modes-of-physics-informed-networks">failure modes</NoteLink>).
+
+**Learning the solver, not one solution.** A physics-informed network solves one instance, and a new initial condition
+means training again. <NoteLink to="operator-learning">Operator learning</NoteLink> fits the solution operator $\Gcal$
+that maps an input function, such as an initial condition or a coefficient field, to the solution, from many pairs
+computed by a classical solver. A new instance then costs one forward pass. <NoteLink to="deeponet">DeepONet</NoteLink>
+expands the output in learned basis functions of the query point, with coefficients computed from the input at fixed
+sensors. The <NoteLink to="fourier-neural-operator">Fourier neural operator</NoteLink> multiplies the lowest Fourier
+modes of a field by learned weights, so its parameters do not depend on the grid.
+<NoteLink to="graph-and-mesh-neural-operators">Graph and mesh neural operators</NoteLink> pass messages between the
+nodes of irregular meshes. The <NoteLink to="physics-informed-neural-operator">physics-informed neural
+operator</NoteLink> adds the equation residual to the data loss and needs fewer solved pairs
+<Cite id="azizzadenesheli2024neuraloperators" />.
+
+**Structure in the architecture.** Some laws can be built into the form of the model, so that they hold for every value
+of the parameters. A <NoteLink to="hamiltonian-neural-network">Hamiltonian neural network</NoteLink> learns a scalar
+energy $H_{\thetavec}(\qvec, \pvec)$ of positions $\qvec$ and momenta $\pvec$ and takes the dynamics from Hamilton's
+equations, so the learned flow conserves $H_{\thetavec}$ exactly. A <NoteLink to="lagrangian-neural-network">Lagrangian
+neural network</NoteLink> does the same with a Lagrangian of positions and velocities.
+<NoteLink to="machine-learned-interatomic-potentials">Machine-learned interatomic potentials</NoteLink> predict an
+energy and take the forces as its negative gradient, so the forces are conservative, and their
+<NoteLink to="symmetry-and-equivariance">equivariant layers</NoteLink> give the same energy for a rotated molecule
+(<NoteLink to="geometric-deep-learning">geometric deep learning</NoteLink>).
+<NoteLink to="hard-constraints-for-physics-informed-networks">Hard constraints</NoteLink> write a physics-informed
+network's output so that it meets its boundary conditions exactly. A built-in law holds everywhere; a loss term holds
+approximately, and only where it is evaluated.
+
+**Known model plus learned term, and equations as output.** A <NoteLink to="universal-differential-equations">universal
+differential equation</NoteLink> keeps the trusted terms of a mechanistic model and lets a network supply the missing
+one. <NoteLink to="sparse-identification-of-nonlinear-dynamics">Sparse identification of nonlinear dynamics</NoteLink>
+regresses estimated derivatives on a library of candidate terms and keeps a few, so its output is a short differential
+equation. <NoteLink to="symbolic-regression">Symbolic regression</NoteLink> searches over expression trees instead of a
+fixed library. <NoteLink to="inverse-problems-with-physics-informed-networks">Inverse problems</NoteLink> make an
+unknown coefficient of a known equation, such as a diffusivity, a trainable parameter. Sparse and symbolic regression
+return an equation and inverse problems return its parameters, so the result can be checked against theory
+<Cite id="bruntonkutz2022" />.
+<NoteLink to="koopman-operator-learning">Koopman operator learning</NoteLink> takes a third route: it lifts a nonlinear
+system to coordinates in which it evolves linearly.
+
+**Rollouts, error and trust.** Learned dynamics and learned solvers are applied step after step, so their errors
+compound. A model whose one-step error is far below a solver's can still drift, lose energy or blow up over thousands of
+steps, so its long-run behaviour is tested separately from its one-step accuracy. A learned model also lacks the error
+bound that a convergent numerical scheme has through its step size or residual. The field's answers are conservation by
+construction, <NoteLink to="symplectic-integrators-and-energy-drift">symplectic integrators</NoteLink>, comparison with
+reference solutions on held-out instances, and emulators that report their own uncertainty, such as the
+<NoteLink to="gaussian-process">Gaussian process</NoteLink> emulators of
+<NoteLink to="surrogate-models-and-emulators">surrogate modelling</NoteLink>.
+
+**Learned simulators at scale.** The ideas above run in production in four places.
+<NoteLink to="machine-learning-weather-forecasting">Weather models</NoteLink> trained on about 40 years of reanalysis
+step the global atmosphere and produce a 10-day forecast in under a minute <Cite id="lam2023graphcast" />.
+<NoteLink to="protein-structure-prediction">Protein structure prediction</NoteLink> maps a sequence and its aligned
+homologues to 3-D coordinates. Interatomic potentials replace quantum-mechanical force calculations in molecular
+dynamics. Surrogates replace engineering simulators in design and calibration loops.
 
 ## How the notes fit together
 
+- <NoteLink to="physics-informed-neural-networks">Physics-informed neural networks</NoteLink> come first: the residual
+  loss, hard constraints, loss balancing, failure modes, inverse problems and weak-form and domain-decomposition
+  variants, then worked examples on the damped oscillator, the heat equation and
+  <NoteLink to="physics-informed-network-for-burgers-equation">Burgers' equation</NoteLink>.
+- <NoteLink to="operator-learning">Operator learning</NoteLink> follows and needs
+  <NoteLink to="partial-differential-equations">partial differential equations</NoteLink>. The physics-informed neural
+  operator joins it to the first topic.
+- <NoteLink to="learning-dynamical-systems-from-data">Learning dynamical systems from data</NoteLink> needs the
+  <NoteLink to="neural-ordinary-differential-equations">neural ODE</NoteLink> as its baseline and covers
+  energy-conserving networks, <NoteLink to="neural-stochastic-and-controlled-differential-equations">neural
+  SDEs</NoteLink> and CDEs, universal differential equations, sparse and symbolic regression, and Koopman operators.
+- <NoteLink to="applications-of-scientific-machine-learning">Applications of scientific machine learning</NoteLink>
+  comes last and draws on the other three, together with <NoteLink to="graph-neural-networks">graph neural
+  networks</NoteLink>, equivariant networks and attention.
+
+Three threads cross the topics. The equation residual appears in physics-informed networks and in the physics-informed
+neural operator. The Fourier view explains both the Fourier neural operator and the
+<NoteLink to="implicit-neural-representation">spectral bias</NoteLink> that makes physics-informed networks miss high
+frequencies. Message passing on graphs drives mesh neural operators, GraphCast and the interatomic potentials.
+
 ## Prerequisites and next steps
+
+A reader needs the <NoteLink to="multilayer-perceptron">multilayer perceptron</NoteLink>,
+<NoteLink to="ordinary-differential-equations">ordinary differential equations</NoteLink>,
+<NoteLink to="partial-differential-equations">partial differential equations</NoteLink> for the field topics,
+<NoteLink to="numerical-ode-solvers">numerical ODE solvers</NoteLink> as the classical baseline, and
+<NoteLink to="automatic-differentiation">automatic differentiation</NoteLink>.
+<NoteLink to="neural-ordinary-differential-equations">Neural ordinary differential equations</NoteLink> in Part I are
+the unstructured model of dynamics that the structured models improve on. Equivariant architectures are developed in
+<NoteLink to="geometric-deep-learning">geometric deep learning</NoteLink>, and uncertainty in
+<NoteLink to="uncertainty-quantification">uncertainty quantification</NoteLink>. The data these models learn from are
+described in <NoteLink to="scientific-data">scientific data</NoteLink> and
+<NoteLink to="weather-and-climate-datasets">weather and climate datasets</NoteLink>. Combining a model with streaming
+observations is the subject of the <NoteLink to="kalman-filter">Kalman filter</NoteLink>.

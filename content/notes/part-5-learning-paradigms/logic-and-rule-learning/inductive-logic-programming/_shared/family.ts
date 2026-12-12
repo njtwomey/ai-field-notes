@@ -1,4 +1,4 @@
-import type { DiagramEdge, DiagramNode, DiagramSpec, Tone } from 'aifn-render'
+import type { DiagramEdge, DiagramNode, DiagramSpec, Tone } from '@/components/diagram/types'
 
 /**
  * The family database of the inductive logic programming notes: seven people over four generations. Ann is the
@@ -67,8 +67,8 @@ export function familyDiagram(h: FamilyHighlight = {}, options: { extended?: boo
       h: 0.7,
       label: p,
       filled: female.includes(p),
+      // A toned person keeps its tone's colour (the site diagram's highlight would draw it in the accent colour).
       tone: (tone ?? 'ink') as Tone,
-      highlight: tone !== undefined,
     }
   })
   const edges: DiagramEdge[] = parent.map(([a, b]) => {
@@ -79,7 +79,6 @@ export function familyDiagram(h: FamilyHighlight = {}, options: { extended?: boo
       route: 'straight' as const,
       arrow: 'end' as const,
       tone: (tone ?? 'neutral') as Tone,
-      highlight: tone !== undefined,
     }
   })
   return { unit: 40, nodes, edges: [...edges, ...(h.extra ?? [])] }

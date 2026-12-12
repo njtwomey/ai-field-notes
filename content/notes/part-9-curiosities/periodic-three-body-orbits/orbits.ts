@@ -9,12 +9,12 @@
  * - The figure-eight: the initial conditions computed by Simó and printed by Chenciner and Montgomery (2000, Fig. 1):
  *   x₁ = −x₂ = (0.97000436, −0.24308753), x₃ = 0, v₃ = −2v₁ = −2v₂ = (−0.93240737, −0.86473146), period 6.32591398.
  *
- * Plain physics, no React. The integration is the engine's `symplectic` (leapfrog).
+ * Plain physics, no React. The integration is the engine's `symplecticStep` with the leapfrog (`STORMER_VERLET`,
+ * drift–kick–drift).
  */
-import { symplectic } from 'aifn-compute/dynamics/ode'
-import { live } from 'aifn-compute/foundation/trace'
-import { toFlat } from 'aifn-compute/foundation/tensor'
-import { angularMomentum, nBodyHamiltonian, toCentreOfMassFrame } from '../_shared/gravity'
+import { STORMER_VERLET, symplecticStep, type SeparableSystem } from 'omai-engine/dynamics/ode'
+import { fromStorage, toFlat, type Value } from 'omai-engine/tensor'
+import { angularMomentum, energy, potentialGradient, toCentreOfMassFrame, velocities } from '../_shared/gravity'
 
 export const MASSES = [1, 1, 1]
 
@@ -78,19 +78,33 @@ export function mutualDistances(q: ArrayLike<number>): [number, number, number] 
   return [d(0, 1), d(0, 2), d(1, 2)]
 }
 
+/** The equal-mass three-body problem as a separable system, with the closed-form velocities and forces of gravity. */
+const THREE_BODY: SeparableSystem = {
+  velocity: (p) => fromStorage(velocities(MASSES, toFlat(p)), [2 * MASSES.length], 'float64'),
+  force: (q) =>
+    fromStorage(
+      potentialGradient(MASSES, toFlat(q)).map((g) => -g),
+      [2 * MASSES.length],
+      'float64',
+    ),
+}
+
 /** Every body's path over `steps` leapfrog steps of size h from (q, p), keeping every `stride`-th step. */
 function integrate(q0: ArrayLike<number>, p0: ArrayLike<number>, h: number, steps: number, stride: number) {
-  const solver = symplectic(nBodyHamiltonian(MASSES), 'leapfrog', { stepSize: h })
   const q: number[][] = []
   const err: number[] = []
-  let e0 = NaN
-  for (const { step, state } of live(solver, { q0: q0, p0: p0 })) {
-    if (step === 0) e0 = state.energy
+  let qs: Value = fromStorage(Float64Array.from(q0), [q0.length], 'float64')
+  let ps: Value = fromStorage(Float64Array.from(p0), [p0.length], 'float64')
+  const e0 = energy(MASSES, q0, p0)
+  for (let step = 0; ; step++) {
+    const qf = toFlat(qs)
+    const e = energy(MASSES, qf, toFlat(ps))
     if (step % stride === 0 || step === steps) {
-      q.push(toFlat(state.q))
-      err.push(Math.abs(state.energyError / e0))
+      q.push(qf)
+      err.push(Math.abs((e - e0) / e0))
     }
-    if (step >= steps || state.diverged) break
+    if (step >= steps || !Number.isFinite(e)) break
+    ;({ q: qs, p: ps } = symplecticStep(THREE_BODY, qs, ps, h, STORMER_VERLET))
   }
   return { q, err }
 }

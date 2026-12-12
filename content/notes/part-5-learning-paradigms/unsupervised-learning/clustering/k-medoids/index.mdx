@@ -1,28 +1,183 @@
 ---
 title: 'k-medoids'
 kind: technique
-summary: 'k-medoids chooses $k$ data points as centres and assigns each point to its nearest medoid under any dissimilarity. PAM swaps a medoid for a non-medoid while total dissimilarity falls; CLARA and CLARANS search samples to scale. One outlier cannot drag a medoid away.'
+summary: 'k-medoids chooses $k$ data points as centres, the medoids, and assigns each point to its nearest medoid under any dissimilarity. PAM swaps a medoid for a non-medoid while total dissimilarity falls; CLARA and CLARANS search samples to scale. One outlier cannot drag a medoid away.'
 tags: [clustering, unsupervised, robust-statistics, worked-example]
 aliases: ['partitioning around medoids', 'PAM algorithm', 'CLARA', 'CLARANS', 'FasterPAM', 'medoid']
 requires: [k-means, pairwise-distances-and-cosine-similarity]
-related: [k-modes-and-k-prototypes, affinity-propagation, robust-covariance-estimation]
-references: []
-status: stub
-updated: 2026-10-17
+related: [k-modes-and-k-prototypes, affinity-propagation, robust-covariance-estimation, fuzzy-c-means, k-means-initialisation-and-variants, hierarchical-clustering]
+references: [kaufman1990, ng2002clarans, schubert2021, hastie2009]
+status: draft
+updated: 2026-12-05
 ---
 
+import { MedoidVersusMean } from './MedoidVersusMean'
+import { PamSteps } from './PamSteps'
+
 <Definition>
-To be written.
+k-medoids takes $n$ objects, a dissimilarity $d(i, l) \ge 0$ between every pair, and a number of clusters $k$. It
+chooses a set $M$ of $k$ objects, the **medoids**, to minimise the total dissimilarity of every object to its nearest
+medoid:
+
+$$
+J(M) = \sum_{i=1}^{n} \min_{m \in M} d(i, m), \qquad M \subset \set{1, \dots, n}, \quad \abs{M} = k.
+$$
+
+Each object belongs to the cluster of its nearest medoid. The medoid of a set of objects is the member with the
+smallest total dissimilarity to the others <Cite id="kaufman1990" />.
 </Definition>
 
 ## Problem
 
+<NoteLink to="k-means">k-means</NoteLink> summarises each cluster by its mean and scores a point by its squared
+Euclidean distance to that mean. Three things follow from that choice.
+
+- **A mean needs a vector space.** Strings, sets, rankings, molecules and mixed records have dissimilarities but no
+  average. Their mean is undefined, so k-means cannot run on them.
+- **Squares amplify outliers.** A point at distance $r$ from its centre adds $r^2$ to the objective. Adding one point
+  at $\xvec_o$ to a cluster of $n_j$ points moves the mean by $(\xvec_o - \bar\xvec_j)/(n_j + 1)$, so the mean follows
+  the outlier without bound.
+- **A mean is not an example.** The centre of a cluster of customers or proteins is usually not a customer or a
+  protein, so it cannot be shown as the cluster's representative.
+
+k-medoids keeps the structure of k-means, nearest-centre assignment and a sum over points, and changes the centre
+and the cost. The centres must be objects of the data set, and the cost is any dissimilarity, used as given rather than
+squared. With $d$ the squared Euclidean distance and centres allowed anywhere, the objective becomes the k-means
+inertia. With $d$ the Euclidean distance and centres restricted to data points, it is the discrete $k$-median problem of
+facility location.
+
 ## Mechanism
+
+All algorithms below work on the $n \times n$ dissimilarity matrix $\Dmat$ with entries $D_{il} = d(i, l)$. The
+dissimilarity can come from the <NoteLink to="pairwise-distances-and-cosine-similarity">usual distances</NoteLink>
+(Manhattan, Euclidean, cosine), from an edit distance, or from a hand-made table. It need not satisfy the triangle
+inequality. Minimising $J$ exactly is NP-hard, so practical methods find local minima.
+
+### PAM: BUILD then SWAP
+
+Partitioning around medoids (PAM) has two phases
+<Cite id="kaufman1990" />. Write $D_i$ for the dissimilarity of object $i$ to its nearest current medoid.
+
+1. **BUILD.** The first medoid is the object with the smallest row sum, $\argmin_m \sum_i D_{im}$: the medoid of the
+   whole data set. Each later medoid is the object $o$ with the largest gain
+   $\sum_i \max(0,\, D_i - D_{io})$, the total amount by which it brings objects closer. BUILD stops at $k$ medoids.
+2. **SWAP.** For every medoid $m$ and every non-medoid $o$, compute the change of cost
+   $\Delta J(m, o) = J(M \setminus \set{m} \cup \set{o}) - J(M)$. Make the exchange with the most negative
+   $\Delta J$. Stop when no exchange lowers the cost.
+
+Every SWAP step lowers $J$, and there are finitely many sets of $k$ medoids, so PAM stops. It stops at a set that no
+single exchange improves, which is a local minimum under the swap neighbourhood.
+
+The change of cost needs only the nearest and second-nearest medoid of each object. Let $E_i$ be the dissimilarity of
+$i$ to its second-nearest medoid. After swapping $m$ out and $o$ in, object $i$ is at dissimilarity
+$\min(E_i, D_{io})$ if its nearest medoid was $m$, and at $\min(D_i, D_{io})$ otherwise. So
+
+$$
+\Delta J(m, o) = \sum_{i : \text{nearest is } m} \big(\min(E_i, D_{io}) - D_i\big) +
+\sum_{i : \text{nearest is not } m} \big(\min(D_i, D_{io}) - D_i\big),
+$$
+
+a sum of $n$ terms for each of the $k(n - k)$ pairs.
+
+<PamSteps />
+
+### The alternating heuristic
+
+A k-means-style loop alternates two steps: assign each object to its nearest medoid, then replace each medoid by the
+medoid of its own cluster. Each step lowers $J$, and each iteration costs $O(\sum_j n_j^2)$ rather than PAM's
+$O(k(n - k)n)$. A medoid can only move within its own cluster, so the loop stops at configurations that a single PAM
+swap would still improve, for example when two medoids sit in one true cluster and none in another.
+
+### Scaling up: CLARA, CLARANS and FasterPAM
+
+- **CLARA** (clustering large applications) runs PAM on a random sample of $s$ objects, $s = 40 + 2k$ by default,
+  scores the medoids it finds on all $n$ objects, and keeps the best of several samples
+  <Cite id="kaufman1990" />. It never forms the full $n \times n$ matrix.
+- **CLARANS** (clustering large applications based on randomised search) searches the swap neighbourhood at random: it
+  tries random pairs $(m, o)$, moves on the first one that lowers $J$, declares a local minimum after a fixed number of
+  failures, and restarts several times <Cite id="ng2002clarans" />.
+- **FasterPAM** computes, for one candidate $o$, the change of cost for all $k$ medoids at once in $O(n)$ time, and
+  makes the first improving swap instead of the best one. Each pass over the candidates then costs $O(n^2)$ instead of
+  $O(kn^2)$, and the solutions match PAM's quality <Cite id="schubert2021" />.
 
 ## Worked example
 
+Take seven points in the plane: $a = (1, 0)$, $b = (2, 3)$, $c = (1, 1)$ on the left; $d = (9, 2)$, $e = (10, 2)$,
+$f = (8, 2)$ on the right; and an outlier $g = (9, 11)$ above $d$. Use the Manhattan dissimilarity
+$d(\pvec, \qvec) = \abs{p_1 - q_1} + \abs{p_2 - q_2}$ and $k = 2$.
+
+| | $a$ | $b$ | $c$ | $d$ | $e$ | $f$ | $g$ | row sum |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| $a$ | 0 | 4 | 1 | 10 | 11 | 9 | 19 | 54 |
+| $b$ | 4 | 0 | 3 | 8 | 9 | 7 | 15 | 46 |
+| $c$ | 1 | 3 | 0 | 9 | 10 | 8 | 18 | 49 |
+| $d$ | 10 | 8 | 9 | 0 | 1 | 1 | 9 | 38 |
+| $e$ | 11 | 9 | 10 | 1 | 0 | 2 | 10 | 43 |
+| $f$ | 9 | 7 | 8 | 1 | 2 | 0 | 10 | 37 |
+| $g$ | 19 | 15 | 18 | 9 | 10 | 10 | 0 | 81 |
+
+1. **First medoid.** The smallest row sum is 37, at $f$. With $M = \set{f}$ the cost is $J = 37$.
+2. **Second medoid.** The current dissimilarities are the column of $f$: $(9, 7, 8, 1, 2, 0, 10)$ for $a$ to $g$.
+   Candidate $c$ lowers $a$ from 9 to 1, $b$ from 7 to 3 and $c$ from 8 to 0, a gain of $8 + 4 + 8 = 20$. The other
+   gains are 19 for $a$, 17 for $b$, 10 for $g$, 3 for $d$ and 2 for $e$. BUILD adds $c$, and $J = 37 - 20 = 17$.
+3. **First SWAP.** Of the ten exchanges, only $f \to d$ lowers the cost. It changes the dissimilarities of the four
+   objects of the right cluster: $d$ from 1 to 0, $e$ from 2 to 1, $f$ from 0 to 1 and $g$ from 10 to 9, so
+   $\Delta J = -1 - 1 + 1 - 1 = -2$. The exchange $f \to e$ gives $\Delta J = 0$ and every other one is positive.
+   PAM swaps, and $J = 15$.
+4. **Second SWAP.** From $M = \set{c, d}$ the best exchanges are $c \to a$ with $\Delta J = +1$ and $d \to e$ or
+   $d \to f$ with $+2$. No exchange lowers $J$, so PAM stops with medoids $c$ and $d$, clusters $\set{a, b, c}$ and
+   $\set{d, e, f, g}$, and $J = 15$.
+
+The greedy BUILD picked $f$ because $f$ is the medoid of all seven points. SWAP corrected it to $d$, the medoid of
+the right cluster.
+
+**The outlier.** k-means on the same points finds the same two clusters. Its right centre is the mean of $d$, $e$,
+$f$ and $g$, $(9, 4.25)$, which lies on no point and sits 2.25 units above the three points it should represent.
+Without $g$, both the mean and the medoid of the right cluster are $d = (9, 2)$. Adding $g$ moves the mean and leaves
+the medoid where it was.
+
+<MedoidVersusMean />
+
 ## Cost
+
+| Algorithm | Time | Memory |
+| --- | --- | --- |
+| Dissimilarity matrix | $O(n^2)$ evaluations of $d$ | $O(n^2)$ |
+| PAM, BUILD | $O(kn^2)$ | $O(n^2)$ |
+| PAM, each SWAP step | $O(k(n - k)\,n)$ | $O(n^2)$ |
+| FasterPAM, each pass | $O(n^2)$ | $O(n^2)$ |
+| CLARA, each sample | PAM on $s$ objects, plus $O(kn)$ to score | $O(s^2)$ |
+
+The quadratic memory is the binding limit. At $n = 10^5$ a matrix of 8-byte floats takes 80 GB. CLARA and CLARANS
+exist for that reason, and both trade solution quality for it.
 
 ## Trade-offs
 
+| | k-means | k-medoids |
+| --- | --- | --- |
+| Centre | Mean, anywhere in the space | A data point |
+| Cost of a point | Squared Euclidean distance | Any dissimilarity, unsquared |
+| Input | Coordinates | A dissimilarity matrix or function |
+| Influence of one outlier on a centre | Unbounded | Limited to choosing another data point |
+| Time per iteration | $O(nkd)$ | $O(k(n - k)n)$ for PAM, $O(n^2)$ for FasterPAM |
+| Memory | $O(nd)$ | $O(n^2)$ |
+
+k-medoids is the default when only dissimilarities exist, when the centres must be shown as real examples, or when
+outliers would drag means. k-means is the default for large numeric data sets, where its linear cost matters.
+<NoteLink to="k-modes-and-k-prototypes">k-modes</NoteLink> is a cheaper alternative for categorical records, and
+<NoteLink to="affinity-propagation" /> also selects exemplars from the data but chooses $k$ through a preference
+value.
+
 ## Pitfalls
+
+- **Robust is not immune.** An outlier far enough from every cluster lowers $J$ most by becoming a medoid itself. With
+  a fixed $k$, it then takes one of the $k$ clusters and two real clusters merge. k-means reaches this point at a
+  smaller distance, since it pays the squared distance.
+- **The dissimilarity still needs scaling.** On raw coordinates, a feature measured in thousands dominates the
+  Manhattan or Euclidean dissimilarity. Standardise features, or build a dissimilarity designed for the data.
+- **Clusters are Voronoi cells.** Each cluster is the set of objects nearer to its medoid than to any other. Elongated,
+  nested or non-convex clusters are cut the same way k-means cuts them.
+- **Samples can miss small clusters.** A CLARA sample of $40 + 2k$ objects may contain no member of a small cluster,
+  and then no medoid represents it.
+- **Ties.** On integer-valued dissimilarities several medoid sets can have the same cost, and the one returned depends
+  on the order of the objects.

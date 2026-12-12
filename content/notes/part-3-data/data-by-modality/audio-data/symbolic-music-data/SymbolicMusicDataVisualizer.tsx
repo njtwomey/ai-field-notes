@@ -1,34 +1,28 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+
+type VisualizerMode = 'piano_roll_grid' | 'tokenization_density' | 'dtw_tempo_alignment'
+
+const VISUALIZER_MODE_OPTIONS: { value: VisualizerMode; label: string }[] = [
+  { value: 'piano_roll_grid', label: 'Piano Roll Discretization: Grid Resolution vs Matrix Sparsity (Müller 2015)' },
+  { value: 'tokenization_density', label: 'Sequence Tokenization: Dense Piano Roll vs Sparse Event Tokens' },
+  {
+    value: 'dtw_tempo_alignment',
+    label: 'Audio-to-Score Alignment: Rubato Performance vs Metronomic Grid (Hawthorne 2018)',
+  },
+]
 
 export function SymbolicMusicDataVisualizer() {
-  const state = useFigureState({
-    visualizerMode: choice<'piano_roll_grid' | 'tokenization_density' | 'dtw_tempo_alignment'>(
-      [
-        {
-          value: 'piano_roll_grid',
-          label: 'Piano Roll Discretization: Grid Resolution vs Matrix Sparsity (Müller 2015)',
-        },
-        { value: 'tokenization_density', label: 'Sequence Tokenization: Dense Piano Roll vs Sparse Event Tokens' },
-        {
-          value: 'dtw_tempo_alignment',
-          label: 'Audio-to-Score Alignment: Rubato Performance vs Metronomic Grid (Hawthorne 2018)',
-        },
-      ],
-      'piano_roll_grid',
-      { label: 'symbolic representation perspective' },
-    ),
-    gridStepMs: slider(10, 100, 25, {
-      step: 5,
-      label: 'piano roll time-step resolution (ms)',
-    }),
-    polyphonicNotes: slider(1, 8, 4, {
-      step: 1,
-      label: 'average active notes / polyphony voice count',
-    }),
+  const tokens = useTokens()
+  const { values, set } = useParams({
+    visualizerMode: 'piano_roll_grid' as VisualizerMode,
+    gridStepMs: 25,
+    polyphonicNotes: 4,
   })
 
-  const { visualizerMode, gridStepMs, polyphonicNotes } = state
+  const { visualizerMode, gridStepMs, polyphonicNotes } = values
 
   const results = useMemo(() => {
     if (visualizerMode === 'piano_roll_grid') {
@@ -115,71 +109,123 @@ export function SymbolicMusicDataVisualizer() {
     }
   }, [visualizerMode, gridStepMs, polyphonicNotes])
 
-  const axisX = useAxis({
-    label: results.axisXLabel,
-    range: results.xRange,
-  })
-
-  const axisY = useAxis({
-    label: results.axisYLabel,
-    range: results.yRange,
-  })
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name:
+                visualizerMode === 'piano_roll_grid'
+                  ? 'Matrix Sparsity Reference Threshold (%)'
+                  : visualizerMode === 'tokenization_density'
+                    ? 'Dense Piano Roll Frame Count'
+                    : 'Strict Metronomic Score Reference (Constant Tempo)',
+              x: results.x,
+              y: results.baseline,
+              colour: tokens.tab2,
+              width: 1.8,
+              dash: 'dashed',
+            },
+            {
+              name:
+                visualizerMode === 'piano_roll_grid'
+                  ? 'Discretization Timing Jitter (ms)'
+                  : visualizerMode === 'tokenization_density'
+                    ? 'Sparse Event Token Count (REMI Format)'
+                    : 'Observed Human Performance Timeline (Rubato)',
+              x: results.x,
+              y: results.y,
+              colour: tokens.tab0,
+              width: 2.5,
+            },
+          ]),
+          points([{ name: 'Configuration Anchors', x: results.x, y: results.y, colour: tokens.tab0, size: 7 }]),
+        ],
+        {
+          figure: fig,
+          title: 'Symbolic Music Representation Profile',
+          x: {
+            label: results.axisXLabel,
+            limits: results.xRange,
+          },
+          y: {
+            label: results.axisYLabel,
+            limits: results.yRange,
+          },
+        },
+      ),
+    [results, visualizerMode, tokens],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Symbolic Music Data: Piano Roll Grids, Event Tokenization, and Score-Audio Alignment"
-      state={state}
-      hoverReadout={false}
       caption="Representing symbolic musical compositions: Trade-offs between continuous time-step quantization and matrix sparsity, discrete event tokenization compression, and acoustic DTW alignment under expressive rubato."
-      readouts={
+      controls={
         <>
-          <Readout label="Symbolic Setup" value={results.stat1} />
-          <Readout label="Precision Metric" value={results.stat2} />
-          <Readout
-            label={
-              visualizerMode === 'piano_roll_grid'
+          <Select
+            label="symbolic representation perspective"
+            value={values.visualizerMode}
+            onChange={(v) => set({ visualizerMode: v })}
+            options={VISUALIZER_MODE_OPTIONS}
+          />
+          <NumberField
+            label="piano roll time-step resolution (ms)"
+            value={values.gridStepMs}
+            onChange={(v) => set({ gridStepMs: v })}
+            min={10}
+            max={100}
+            step={5}
+          />
+          <NumberField
+            label="average active notes / polyphony voice count"
+            value={values.polyphonicNotes}
+            onChange={(v) => set({ polyphonicNotes: v })}
+            min={1}
+            max={8}
+            step={1}
+          />
+        </>
+      }
+      readouts={[
+        { label: 'Symbolic Setup', value: results.stat1 },
+        { label: 'Precision Metric', value: results.stat2 },
+        {
+          label: (
+            <>
+              <span
+                aria-hidden
+                className="mr-1.5 inline-block size-2 rounded-full"
+                style={{ background: visualizerMode === 'piano_roll_grid' ? tokens.tab3 : tokens.tab0 }}
+              />
+              {visualizerMode === 'piano_roll_grid'
                 ? 'Matrix Sparsity'
                 : visualizerMode === 'tokenization_density'
                   ? 'Sequence Scale'
-                  : 'Alignment Status'
-            }
-            value={results.stat3}
-            color={visualizerMode === 'piano_roll_grid' ? 'var(--amber-600)' : 'var(--blue-600)'}
-          />
-          <Readout label="Representation Directive" value={results.warning} color="var(--red-600)" />
-        </>
-      }
+                  : 'Alignment Status'}
+            </>
+          ),
+          value: results.stat3,
+        },
+        {
+          label: (
+            <>
+              <span
+                aria-hidden
+                className="mr-1.5 inline-block size-2 rounded-full"
+                style={{ background: tokens.tab7 }}
+              />
+              {'Representation Directive'}
+            </>
+          ),
+          value: results.warning,
+        },
+      ]}
     >
-      <Plot x={axisX} y={axisY} title="Symbolic Music Representation Profile">
-        <Curve
-          name={
-            visualizerMode === 'piano_roll_grid'
-              ? 'Matrix Sparsity Reference Threshold (%)'
-              : visualizerMode === 'tokenization_density'
-                ? 'Dense Piano Roll Frame Count'
-                : 'Strict Metronomic Score Reference (Constant Tempo)'
-          }
-          x={results.x}
-          y={results.baseline}
-          slot={2}
-          dashed
-          width={1.8}
-        />
-        <Curve
-          name={
-            visualizerMode === 'piano_roll_grid'
-              ? 'Discretization Timing Jitter (ms)'
-              : visualizerMode === 'tokenization_density'
-                ? 'Sparse Event Token Count (REMI Format)'
-                : 'Observed Human Performance Timeline (Rubato)'
-          }
-          x={results.x}
-          y={results.y}
-          slot={0}
-          width={2.5}
-        />
-        <Points name="Configuration Anchors" x={results.x} y={results.y} slot={0} size={7} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

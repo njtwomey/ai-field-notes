@@ -1,61 +1,51 @@
-import { useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points, vectorField } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  Curve,
-  Figure,
-  formatNumber,
-  Handle,
-  Plot,
-  Points,
-  Readout,
-  type Segment,
-  Segments,
-  slider,
-  useAxis,
-  useFigureState,
-  Vectors,
-} from 'aifn-render'
-import { normal, stream } from 'aifn-compute/foundation/random'
-import { eigh2 } from 'aifn-compute/numerics/linalg'
+  DraggablePoints,
+  FigureFrame,
+  NumberField,
+  onCircle,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { multivariateNormal } from 'omai-engine/dists'
+import { eigh } from 'omai-engine/numerics/linalg'
+import { keyFromPath } from 'omai-engine/random'
+import { cov } from 'omai-engine/stats'
+import { mean, sub, toArray, toFlat } from 'omai-engine/tensor'
 
 const N = 80
 const ARROW = 3
 
-/** Zero-mean points from N(0, [[3, 1], [1, 2]]), drawn through the Cholesky factor of the covariance. */
+/** Points from N(0, [[3, 1], [1, 2]]), centred on their sample mean. */
 function sample(seed: number): [number, number][] {
-  const r = stream(seed)
-  const l11 = Math.sqrt(3)
-  const l21 = 1 / l11
-  const l22 = Math.sqrt(2 - l21 * l21)
-  const raw = Array.from({ length: N }, () => {
-    const a = normal(r)
-    const b = normal(r)
-    return [l11 * a, l21 * a + l22 * b] as [number, number]
-  })
-  const mx = raw.reduce((s, p) => s + p[0], 0) / N
-  const my = raw.reduce((s, p) => s + p[1], 0) / N
-  return raw.map(([x, y]) => [x - mx, y - my])
+  const raw = multivariateNormal([0, 0], {
+    covariance: [
+      [3, 1],
+      [1, 2],
+    ],
+  }).sample(keyFromPath(0, seed), [N])
+  return toArray(sub(raw, mean(raw, 0))) as [number, number][]
 }
 
 /** Fold an angle in degrees into [-90, 90): the directions u and -u give the same autoencoder. */
 const fold = (deg: number) => ((((deg + 90) % 180) + 180) % 180) - 90
 
 export function LinearAutoencoder() {
-  const state = useFigureState({
-    angle: slider(-90, 90, -20, { step: 1, label: 'direction of u (degrees)', format: (v) => `${v}°` }),
-  })
-  const { angle, set } = state
+  const tokens = useTokens()
+  const { values, set } = useParams({ angle: -20 })
+  const angle = values.angle
 
   const data = useMemo(() => {
     const pts = sample(11)
-    const sxx = pts.reduce((s, p) => s + p[0] * p[0], 0) / N
-    const sxy = pts.reduce((s, p) => s + p[0] * p[1], 0) / N
-    const syy = pts.reduce((s, p) => s + p[1] * p[1], 0) / N
-    const eig = eigh2([
-      [sxx, sxy],
-      [sxy, syy],
-    ])
-    const v = eig.vectors[0]
-    return { pts, pcaAngle: fold((Math.atan2(v[1], v[0]) * 180) / Math.PI), bestMse: eig.values[1] }
+    // The covariance divided by N (the data are centred); omai's eigh is ascending with eigenvectors as columns, so
+    // the first principal direction is the last column and the smallest possible MSE is the smallest eigenvalue.
+    const { eigenvalues, eigenvectors } = eigh(cov(pts, undefined, { rowvar: false, ddof: 0 }))
+    const v = (toArray(eigenvectors) as number[][]).map((row) => row[1])
+    return { pts, pcaAngle: fold((Math.atan2(v[1], v[0]) * 180) / Math.PI), bestMse: toFlat(eigenvalues)[0] }
   }, [])
 
   const fit = useMemo(() => {
@@ -66,54 +56,107 @@ export function LinearAutoencoder() {
       return [u[0] * z, u[1] * z] as [number, number]
     })
     const mse = data.pts.reduce((s, [x, y], i) => s + (x - recon[i][0]) ** 2 + (y - recon[i][1]) ** 2, 0) / N
-    const residuals: Segment[] = data.pts.map((p, i) => ({ from: p, to: recon[i] }))
-    const series = [
-      { name: 'code axis', x: [-8 * u[0], 8 * u[0]], y: [-8 * u[1], 8 * u[1]], muted: true },
-      { name: 'data x', x: data.pts.map((p) => p[0]), y: data.pts.map((p) => p[1]), slot: 0 },
-      { name: 'reconstruction x̂', x: recon.map((p) => p[0]), y: recon.map((p) => p[1]), slot: 1 },
-    ] as const
-    return { u, mse, residuals, series }
+    // The residual segments as one curve broken by NaN.
+    const residuals = {
+      x: data.pts.flatMap((p, i) => [p[0], recon[i][0], NaN]),
+      y: data.pts.flatMap((p, i) => [p[1], recon[i][1], NaN]),
+    }
+    return { u, recon, mse, residuals }
   }, [angle, data])
 
-  const vectors = useMemo<Segment[]>(() => [{ from: [0, 0], to: [ARROW * fit.u[0], ARROW * fit.u[1]] }], [fit.u])
-  const handles = useMemo<Handle[]>(
-    () => [
-      {
-        kind: 'point',
-        at: [ARROW * fit.u[0], ARROW * fit.u[1]],
-        onDrag: ([x, y]) => set('angle', fold((Math.atan2(y, x) * 180) / Math.PI)),
-        label: 'u',
-      },
-    ],
-    [fit.u, set],
+  const tip: [number, number] = [ARROW * fit.u[0], ARROW * fit.u[1]]
+
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name: 'code axis',
+              x: [-8 * fit.u[0], 8 * fit.u[0]],
+              y: [-8 * fit.u[1], 8 * fit.u[1]],
+              colour: tokens.muted,
+              width: 1,
+              opacity: 0.7,
+            },
+          ]),
+          points([
+            { name: 'data x', x: data.pts.map((p) => p[0]), y: data.pts.map((p) => p[1]), colour: tokens.tab0 },
+            {
+              name: 'reconstruction x̂',
+              x: fit.recon.map((p) => p[0]),
+              y: fit.recon.map((p) => p[1]),
+              colour: tokens.tab1,
+            },
+          ]),
+          lines([{ ...fit.residuals, colour: tokens.muted, width: 1 }]),
+          vectorField([{ from: [0, 0], to: [ARROW * fit.u[0], ARROW * fit.u[1]], magnitude: 1 }], {
+            colour: tokens.fg,
+            head: 10,
+            width: 2,
+          }),
+          points([
+            {
+              x: [ARROW * fit.u[0]],
+              y: [ARROW * fit.u[1]],
+              symbol: 'none',
+              labels: ['u'],
+              labelOffset: [8, -10],
+              labelColour: tokens.fg,
+            },
+          ]),
+        ],
+        {
+          figure: fig,
+          aspect: 'equal',
+          x: { label: 'x₁', limits: [-6, 6] },
+          y: { label: 'x₂', limits: [-5, 5] },
+        },
+      ),
+    [data, fit, tokens],
   )
 
-  const xAxis = useAxis({ label: 'x₁', range: [-6, 6] })
-  const yAxis = useAxis({ label: 'x₂', range: [-5, 5], equal: xAxis })
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="A linear autoencoder with a one-dimensional code"
-      state={state}
       caption="The encoder computes the code z = uᵀx and the decoder returns x̂ = u z. Drag the tip of the arrow u, or use the slider. The grey segments are the reconstruction errors. The mean squared error is smallest when u points along the first principal direction of the data."
-
-      readouts={
-        <>
-          <Readout label="reconstruction MSE" value={formatNumber(fit.mse)} />
-          <Readout label="smallest possible MSE" value={formatNumber(data.bestMse)} />
-          <Readout label="first principal direction" value={`${formatNumber(data.pcaAngle)}°`} />
-        </>
+      controls={
+        <NumberField
+          label="direction of u (degrees)"
+          value={angle}
+          onChange={(v) => set({ angle: v })}
+          min={-90}
+          max={90}
+          step={1}
+          integer
+          format={(v) => `${v}°`}
+        />
       }
+      readouts={[
+        { label: 'reconstruction MSE', value: formatNumber(fit.mse) },
+        { label: 'smallest possible MSE', value: formatNumber(data.bestMse) },
+        { label: 'first principal direction', value: `${formatNumber(data.pcaAngle)}°` },
+      ]}
     >
-      <Plot x={xAxis} y={yAxis}>
-        <Curve {...fit.series[0]} />
-        <Points {...fit.series[1]} />
-        <Points {...fit.series[2]} />
-        <Segments segments={fit.residuals} />
-        <Vectors vectors={vectors} />
-        {(handles ?? []).map((h, i) => (
-          <Handle key={i} {...h} />
-        ))}
-      </Plot>
-    </Figure>
+      <ResponsiveChart
+        aspect={720 / 280}
+        narrowAspect={1.1}
+        build={build}
+        overlay={
+          <DraggablePoints
+            points={[tip]}
+            labels={['u']}
+            colour={tokens.fg}
+            constrain={onCircle([0, 0], ARROW)}
+            onChange={(pts) => {
+              const p = pts[0]
+              if (p) set({ angle: Math.round(fold((Math.atan2(p[1], p[0]) * 180) / Math.PI)) })
+            }}
+          />
+        }
+      />
+    </FigureFrame>
   )
 }

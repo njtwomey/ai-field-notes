@@ -2,27 +2,225 @@
 title: 'Kernel approximation'
 kind: technique
 summary: 'Exact kernel methods cost $O(n^3)$ time and $O(n^2)$ memory. The Nyström method builds a rank-$m$ Gram matrix from $m$ landmark columns; random Fourier features sample $m$ frequencies of a shift-invariant kernel. Either turns the problem into a linear model on $m$ features.'
-tags: [kernels, scalability, kernel-methods]
+tags: [kernels, scalability, kernel-methods, worked-example]
 aliases: ['Nyström method', 'low-rank kernel approximation', 'Nyström kernel approximation']
 requires: [kernel-ridge-regression, random-fourier-features]
-related: [sparse-gaussian-processes, kernel-principal-component-analysis, scalable-and-deep-gaussian-processes]
-references: []
-status: stub
-updated: 2026-10-17
+related:
+  [
+    sparse-gaussian-processes,
+    kernel-principal-component-analysis,
+    scalable-and-deep-gaussian-processes,
+    leverage-and-influence,
+    support-vector-regression,
+  ]
+references: [williams2001, drineas2005, rahimi2007, yang2012nystrom, alaoui2015, musco2017, rudi2015, rudi2017]
+status: draft
+updated: 2026-12-05
 ---
 
+import { KernelApproximation } from './KernelApproximation'
+
 <Definition>
-To be written.
+A kernel approximation replaces a positive semi-definite kernel $k$ on $n$
+training points by an explicit feature map $\zvec : \Xcal \to \reals^m$ with $m \ll n$, such that
+$\zvec(\xvec)^\top\zvec(\xvec') \approx k(\xvec, \xvec')$. The $n \times n$ Gram matrix $\Kmat$ is then approximated by
+the rank-$m$ matrix $\tilde{\Kmat} = \Zmat\Zmat^\top$, where the rows of $\Zmat \in \reals^{n \times m}$ are
+$\zvec(\xvec_i)^\top$, and any kernel method becomes a linear method on $m$ features. The **Nyström method** builds
+$\zvec$ from $m$ landmark points <Cite id="williams2001" />; **random Fourier features** build it from $m$ random
+frequencies of a shift-invariant kernel <Cite id="rahimi2007" />.
 </Definition>
 
 ## Problem
 
+<NoteLink to="kernel-ridge-regression">Kernel ridge regression</NoteLink> solves
+$(\Kmat + \lambda\eye)\alphavec = \yvec$. Storing $\Kmat$ takes $n^2$ numbers and factorising it takes about $n^3/3$
+<Gloss name="flop">floating-point operations</Gloss>. At $n = 10^5$ that is $10^{10}$ entries, 80 GB in double
+precision, and about $3 \times 10^{14}$ operations. <Gloss name="gp">Gaussian processes</Gloss>,
+<NoteLink to="kernel-support-vector-machine">kernel support vector machines</NoteLink> and kernel principal component
+analysis hit the same wall.
+
+The Gram matrix of a smooth kernel is close to low rank. Its eigenvalues decay quickly, because nearby points have
+nearly identical kernel rows. A rank-$m$ approximation that keeps the leading part of the spectrum loses little, and
+it can be stored as an $n \times m$ factor.
+
 ## Mechanism
+
+### From features to a linear model
+
+Suppose $\tilde{\Kmat} = \Zmat\Zmat^\top$. Kernel ridge regression with $\tilde{\Kmat}$ in place of $\Kmat$ equals
+<NoteLink to="ridge-regression">ridge regression</NoteLink> on the features $\Zmat$:
+
+$$
+\wvec = (\Zmat^\top\Zmat + \lambda\eye_m)^{-1}\Zmat^\top\yvec, \qquad f(\xvec) = \zvec(\xvec)^\top\wvec .
+$$
+
+The fitted values agree because
+$\Zmat(\Zmat^\top\Zmat + \lambda\eye_m)^{-1}\Zmat^\top = \tilde{\Kmat}(\tilde{\Kmat} + \lambda\eye_n)^{-1}$.
+Forming $\Zmat^\top\Zmat$ costs $O(nm^2)$ and solving the $m \times m$ system costs $O(m^3)$.
+
+<Derivation title="Why the primal and dual fits agree">
+Start from $\Zmat^\top(\Zmat\Zmat^\top + \lambda\eye_n) = (\Zmat^\top\Zmat + \lambda\eye_m)\Zmat^\top$, which holds
+because both sides equal $\Zmat^\top\Zmat\Zmat^\top + \lambda\Zmat^\top$. Both bracketed matrices are positive
+definite for $\lambda > 0$. Multiply on the left by $(\Zmat^\top\Zmat + \lambda\eye_m)^{-1}$ and on the right by
+$(\Zmat\Zmat^\top + \lambda\eye_n)^{-1}$:
+
+$$
+(\Zmat^\top\Zmat + \lambda\eye_m)^{-1}\Zmat^\top = \Zmat^\top(\Zmat\Zmat^\top + \lambda\eye_n)^{-1} .
+$$
+
+Multiplying both sides by $\Zmat$ on the left gives
+$\Zmat(\Zmat^\top\Zmat + \lambda\eye_m)^{-1}\Zmat^\top = \tilde{\Kmat}(\tilde{\Kmat} + \lambda\eye_n)^{-1}$, the
+smoother of kernel ridge regression with $\tilde{\Kmat}$.
+</Derivation>
+
+The question is how to choose $\zvec$.
+
+### The Nyström method
+
+Pick $m$ landmark points $\cvec_1, \dots, \cvec_m$, usually a subset of the training inputs. Let $\Kmat_{mm}$ be the
+$m \times m$ Gram matrix of the landmarks and $\kvec_m(\xvec) = \paren{k(\cvec_1, \xvec), \dots, k(\cvec_m, \xvec)}$
+the kernel values between a point and the landmarks. The Nyström feature map and Gram approximation are
+
+$$
+\zvec(\xvec) = \Kmat_{mm}^{-1/2}\kvec_m(\xvec), \qquad \tilde{\Kmat} = \Kmat_{nm}\Kmat_{mm}^{-1}\Kmat_{mn},
+$$
+
+with $\Kmat_{nm}$ the $n \times m$ matrix of kernel values between training points and landmarks, and a
+pseudo-inverse when $\Kmat_{mm}$ is singular <Cite id="williams2001" /> <Cite id="drineas2005" />.
+
+The construction has a geometric reading. In the kernel's feature space, $\tilde k(\xvec, \xvec')$ is the inner
+product of the projections of $\phivec(\xvec)$ and $\phivec(\xvec')$ onto the span of
+$\phivec(\cvec_1), \dots, \phivec(\cvec_m)$. Three facts follow. The approximation is exact on every row and column of
+a landmark. The error $\Kmat - \tilde{\Kmat}$ is positive semi-definite, because a projection never lengthens a vector.
+Adding a landmark never increases the error. The name comes from Nyström's method for integral equations, which
+approximates eigenfunctions of an integral operator from a few quadrature points.
+
+**Choosing landmarks.** Uniform sampling of the training points is the default. It places landmarks where the data are
+dense, which can leave sparse regions without any. **Ridge leverage scores** correct this:
+
+$$
+\ell_i(\lambda) = \brack{\Kmat(\Kmat + \lambda\eye)^{-1}}_{ii}, \qquad \sum_{i=1}^n \ell_i(\lambda) =
+\mathrm{df}(\lambda) .
+$$
+
+The score $\ell_i(\lambda)$ is the diagonal of the kernel ridge smoother, the
+<NoteLink to="leverage-and-influence">leverage</NoteLink> of point $i$. It is large for an isolated point, which no
+other point can stand in for, and small for a point in a crowd. The scores sum to the
+<NoteLink to="effective-degrees-of-freedom">effective degrees of freedom</NoteLink> $\mathrm{df}(\lambda)$. Sampling
+landmarks in proportion to $\ell_i(\lambda)$ reduces the number of landmarks needed to the effective dimension of the
+problem rather than the worst case <Cite id="alaoui2015" />. Exact scores need the inverse that the approximation is
+meant to avoid, so practical methods estimate them, for example by recursive sampling with $O(nm)$ kernel evaluations
+<Cite id="musco2017" />. Cluster centres from $k$-means are a common heuristic alternative.
+
+### Random Fourier features
+
+A shift-invariant kernel $k(\xvec, \xvec') = \kappa(\xvec - \xvec')$ is, by Bochner's theorem, the Fourier transform of
+a probability density $p(\omegavec)$ over frequencies, up to scale. For the <Gloss name="rbf-kernel">Gaussian
+kernel</Gloss> with length-scale $\ell$, $p$ is the normal density $\Gauss(\zeros, \ell^{-2}\eye)$. Then
+$k(\xvec, \xvec') = \expect_{\omegavec}\brack{\cos\paren{\omegavec^\top(\xvec - \xvec')}}$, and averaging over $m$
+sampled frequencies gives an unbiased estimate. The <NoteLink to="random-fourier-features">random Fourier
+features</NoteLink> note derives the map $\zvec(\xvec) = \sqrt{2/m}\,\paren{\cos(\omegavec_j^\top\xvec + b_j)}_{j=1}^m$
+with random phases $b_j$ <Cite id="rahimi2007" />.
+
+The map does not look at the data. It approximates the kernel everywhere in input space, with an error that shrinks
+like $1/\sqrt m$, whereas the Nyström map spends its features on the region the data occupy.
 
 ## Worked example
 
+Take three points on a line, $x = 0, 1, 2$, and the Gaussian kernel $k(x, x') = \exp(-(x - x')^2/2)$. The exact Gram
+matrix is
+
+$$
+\Kmat = \begin{pmatrix} 1 & 0.6065 & 0.1353 \\ 0.6065 & 1 & 0.6065 \\ 0.1353 & 0.6065 & 1 \end{pmatrix} .
+$$
+
+**One landmark, $c = 1$.** Here $\Kmat_{mm} = 1$ and $\kvec_m(x) = k(1, x)$, so $z(x) = k(1, x)$ and
+$\tilde K_{ij} = k(1, x_i)\,k(1, x_j)$:
+
+$$
+\tilde{\Kmat} = \begin{pmatrix} 0.3679 & 0.6065 & 0.3679 \\ 0.6065 & 1 & 0.6065 \\ 0.3679 & 0.6065 & 0.3679
+\end{pmatrix} .
+$$
+
+The middle row and column, those of the landmark, are exact. The other entries are underestimates or overestimates:
+$\tilde K_{11} = 0.3679$ against $1$, and $\tilde K_{13} = 0.3679$ against $0.1353$. A single landmark cannot tell
+$x = 0$ from $x = 2$, which sit at the same distance from it.
+
+**Two landmarks, $c = 0$ and $c = 2$.** Now
+$\Kmat_{mm} = \begin{pmatrix} 1 & 0.1353 \\ 0.1353 & 1 \end{pmatrix}$, and every entry in the rows and columns of
+$x = 0$ and $x = 2$ is exact. The one remaining entry is the middle diagonal. With $\kvec_m(1) = (0.6065, 0.6065)$,
+
+$$
+\tilde K_{22} = \kvec_m(1)^\top\Kmat_{mm}^{-1}\kvec_m(1) = \frac{2 \times 0.6065^2}{1 + 0.1353} = 0.6481 .
+$$
+
+The error $K_{22} - \tilde K_{22} = 0.352$ is the part of $\phivec(1)$ that lies outside the span of $\phivec(0)$ and
+$\phivec(2)$. It is non-negative, as the projection argument requires.
+
+**Random features for comparison.** Use the paired form $\zvec(x) = m^{-1/2}\paren{\cos\omega_j x, \sin\omega_j x}$,
+whose inner products are $\tilde k(x, x') = \frac1m\sum_j\cos\paren{\omega_j(x - x')}$. With $m = 2$ frequencies
+$\omega = (0.3, 1.5)$, drawn from $\Gauss(0, 1)$, the estimates are
+$\tilde k(0, 1) = \frac12(\cos 0.3 + \cos 1.5) = 0.513$ against $0.6065$, and
+$\tilde k(0, 2) = \frac12(\cos 0.6 + \cos 3) = -0.082$ against $0.1353$. The second estimate is negative although the
+kernel is positive everywhere. Random features are a Monte Carlo average and need many more features than Nyström
+landmarks for the same Gram error on data like these.
+
+<KernelApproximation />
+
+The figure runs the comparison on 300 points of a noisy sinc curve, 85% of them crowded into a third of the range. At
+$m = 32$, ridge regression on leverage-score Nyström features reaches a test error of $0.026$ against $0.024$ for the
+exact fit. Uniform landmarks give $0.065$ at the same $m$: few of them fall in the sparse region, where the curve still
+oscillates. Random Fourier features give $0.055$ with a Gram error near $0.5$. Leverage-score landmarks have the
+larger Gram error at small $m$, because the Frobenius norm is dominated by the dense block that uniform landmarks
+cover well, yet the smaller test error. The Gram error and the prediction error measure different things.
+
 ## Cost
+
+With $n$ training points, $m$ features and inputs of dimension $d$:
+
+| | exact kernel ridge | Nyström | random Fourier features |
+| --- | --- | --- | --- |
+| memory | $O(n^2)$ | $O(nm)$ | $O(nm)$ |
+| building features | none | $O(nmd + m^3)$ | $O(nmd)$ |
+| solving | $O(n^3)$ | $O(nm^2 + m^3)$ | $O(nm^2 + m^3)$ |
+| one prediction | $O(nd)$ | $O(md + m^2)$ | $O(md)$ |
+
+At $n = 10^5$ and $m = 10^3$, the factor $\Zmat$ has $10^8$ entries, 800 MB, against 80 GB for $\Kmat$, and the solve
+takes about $10^{11}$ operations instead of $3 \times 10^{14}$. Iterative solvers push further: FALKON combines Nyström
+features with a preconditioned <Gloss name="cg">conjugate-gradient</Gloss> solver and reaches the statistical accuracy
+of exact kernel ridge regression with $O(n)$ memory and $O(n\sqrt n)$ time on millions of points <Cite id="rudi2017" />.
 
 ## Trade-offs
 
+- **Data-dependent against data-independent.** Nyström adapts to the data and to the spectrum of $\Kmat$. When the
+  eigenvalues have a large gap, it gives a much better generalisation bound than random Fourier features with the same
+  $m$ <Cite id="yang2012nystrom" />. Random features need no pass over the data, can be drawn before the data arrive,
+  and suit streaming.
+- **Kernel classes.** Nyström works with any positive semi-definite kernel, including
+  <NoteLink to="kernels-for-structured-data">kernels on strings and graphs</NoteLink>. Random Fourier features need a
+  shift-invariant kernel with a known spectral density; dot-product kernels need other sketches.
+- **Approximation as regularisation.** Fewer features restrict the fit to an $m$-dimensional function space, which
+  acts as an extra penalty. The number of landmarks can be tuned like $\lambda$, and a well-chosen $m$ far below $n$
+  loses no statistical accuracy <Cite id="rudi2015" />. In the figure, random features at $m = 64$ score slightly
+  better than the exact fit for this reason.
+- **Uniform against leverage sampling.** Uniform landmarks cost nothing to choose and suit evenly spread data.
+  Leverage-score sampling costs an extra pass and pays off when the data have sparse regions that matter.
+
+The same factorisations appear under other names: the subset-of-regressors and
+<NoteLink to="sparse-gaussian-processes">inducing-point Gaussian processes</NoteLink> are Nyström approximations of
+the prior covariance, and <NoteLink to="kernel-principal-component-analysis">kernel PCA</NoteLink> on Nyström features
+approximates the leading kernel principal components.
+
 ## Pitfalls
+
+- **A short length-scale.** When the length-scale is small relative to the spacing of the data, the kernel matrix is
+  close to the identity and has no low-rank structure. No approximation with $m \ll n$ is accurate, and the exact
+  kernel method was overfitting anyway.
+- **An ill-conditioned landmark matrix.** Duplicate or near-duplicate landmarks make $\Kmat_{mm}$ singular. Use the
+  pseudo-inverse with clipped eigenvalues, or add a small jitter to the diagonal.
+- **Judging by the Gram error alone.** The relative Frobenius error weights every entry equally, so it rewards
+  landmarks in dense regions. Check the prediction error on held-out data, as in the figure.
+- **Retuning after approximating.** The best $\lambda$ for the approximate model differs from the exact one, because
+  the feature restriction already regularises. Tune $\lambda$ and $m$ together.
+- **Comparing random features across seeds.** A single draw of random features is noisy at small $m$. Average over
+  draws, or increase $m$, before reading differences between settings.

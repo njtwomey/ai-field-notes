@@ -1,21 +1,19 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
+import { cartesian, heatmap, lines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  Curve,
-  Figure,
-  float,
-  formatNumber,
-  Handle,
-  int,
+  DraggableLine,
+  FigureFrame,
+  NumberField,
   Player,
-  Plot,
-  Raster,
-  Readout,
-  slider,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
-import { heatProblem, pinnVariantRun, type PinnVariantSnapshot } from 'aifn-methods/neural/pinn'
-import { FixedHeight, pick, rowsOf, useSlicedRuns } from '../_shared/useSlicedRuns'
+  ResponsiveChart,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { divergingRamp, panel, stepStamp } from '../_shared/figure-helpers'
+import { heatProblem, pinnVariantRun, type PinnSnapshot } from '../_shared/pinn'
+import { pick, rowsOf, useCheckpointPlayback, useSlicedRuns } from '../_shared/useSlicedRuns'
 
 const PANEL = 240
 /** Floor of the log axis: a hard-constrained network's misfit is zero up to rounding. */
@@ -35,20 +33,20 @@ type Setup = {
  * as penalty terms, once with them built into the trial function u = sin πx + t(1 − x²)N(x, t).
  */
 export function SoftAndHardConditions() {
-  const state = useFigureState({
-    kappa: slider(0.02, 0.4, 0.1, { step: 0.02, label: 'diffusivity κ' }),
-    collocation: int(64, { ge: 16, le: 1024, suggestions: [32, 64, 128, 256], label: 'collocation points' }),
-    adamSteps: int(300, { ge: 0, le: 5000, suggestions: [300, 800, 2000], label: 'Adam steps' }),
-    rate: float(0.005, { ge: 1e-4, le: 0.1, suggestions: [0.001, 0.005, 0.02], label: 'Adam learning rate' }),
-    lbfgsSteps: int(100, { ge: 0, le: 2000, suggestions: [0, 100, 200, 500], label: 'L-BFGS steps' }),
-    seed: int(0, { ge: 0, le: 999, label: 'seed' }),
+  const { values, set } = useParams({
+    kappa: 0.1,
+    collocation: 64,
+    adamSteps: 300,
+    rate: 0.005,
+    lbfgsSteps: 100,
+    seed: 0,
   })
-  const { kappa, collocation, adamSteps, rate, lbfgsSteps, seed } = state
+  const { kappa, collocation, adamSteps, rate, lbfgsSteps, seed } = values
   const setup = useMemo<Setup>(
     () => ({ kappa, collocation, adamSteps, rate, lbfgsSteps, seed }),
     [kappa, collocation, adamSteps, rate, lbfgsSteps, seed],
   )
-  const { snapshots, done } = useSlicedRuns<PinnVariantSnapshot>(setup, () =>
+  const { snapshots, done } = useSlicedRuns<PinnSnapshot>(setup, () =>
     (['soft', 'hard'] as const).map((constraint) =>
       pinnVariantRun(heatProblem(setup.kappa), {
         constraint,
@@ -63,23 +61,24 @@ export function SoftAndHardConditions() {
       }),
     ),
   )
-  const count = Math.max(1, ...snapshots.map((s) => s.length))
-  const [pos, setPos] = useState({ setup, at: 0 })
-  const at = pos.setup === setup ? Math.min(pos.at, count - 1) : 0
+  const count = Math.max(0, ...snapshots.map((s) => s.length))
+  const playback = useCheckpointPlayback(setup, count)
+  const at = playback.frame
   const soft = pick(snapshots[0], at)
   const hard = pick(snapshots[1], at)
   const [slice, setSlice] = useState(0.5)
+  const t = useTokens()
 
   const view = useMemo(() => {
     if (!soft || !hard || !soft.solution) return null
     const nx = soft.xs.length
-    const error = (s: PinnVariantSnapshot) => s.prediction.map((v, i) => v - s.solution![i])
+    const error = (s: PinnSnapshot) => s.prediction.map((v, i) => v - (s.solution?.[i] ?? 0))
     const softError = error(soft)
     const hardError = error(hard)
     const scale = Math.max(1e-6, ...softError.map(Math.abs), ...hardError.map(Math.abs))
     const row = Math.round(slice * (soft.ts.length - 1)) * nx
-    const kept = (run: readonly PinnVariantSnapshot[] | undefined) => (run ?? []).slice(0, at + 1)
-    const trace = (run: readonly PinnVariantSnapshot[] | undefined, f: (s: PinnVariantSnapshot) => number) =>
+    const kept = (run: readonly PinnSnapshot[] | undefined) => (run ?? []).slice(0, at + 1)
+    const trace = (run: readonly PinnSnapshot[] | undefined, f: (s: PinnSnapshot) => number) =>
       kept(run).map((s) => Math.max(FLOOR, f(s)))
     return {
       xs: soft.xs,
@@ -99,92 +98,167 @@ export function SoftAndHardConditions() {
     }
   }, [soft, hard, slice, snapshots, at])
 
-  const xA = useAxis({ label: 'x', range: [-1, 1] })
-  const tA = useAxis({ label: 't', range: [0, 1] })
-  const xB = useAxis({ label: 'x', range: [-1, 1] })
-  const tB = useAxis({ label: 't', range: [0, 1] })
-  const xC = useAxis({ label: 'x', range: [-1, 1] })
-  const uC = useAxis({ label: 'u', range: [-1.1, 1.1] })
-  const sD = useAxis({ label: 'step', range: [0, Math.max(10, adamSteps + lbfgsSteps)] })
-  const eD = useAxis({ label: 'error', log: true, range: [FLOOR, 10] })
+  const errorMap = useCallback(
+    (title: string, z: number[][] | undefined) => (fig: Figure) =>
+      cartesian(
+        view && z
+          ? [
+              heatmap(z, {
+                x: view.xs,
+                y: view.ts,
+                ramp: divergingRamp(t),
+                centre: 0,
+                range: [-view.scale, view.scale],
+                label: 'u_θ − u',
+              }),
+            ]
+          : [],
+        { figure: fig, title, legend: false, x: { label: 'x', limits: [-1, 1] }, y: { label: 't', limits: [0, 1] } },
+      ),
+    [view, t],
+  )
+  const softMap = useMemo(() => errorMap('error, soft conditions', view?.softError), [errorMap, view])
+  const hardMap = useMemo(() => errorMap('error, hard conditions', view?.hardError), [errorMap, view])
+  const sliceChart = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        view
+          ? [
+              lines([
+                { name: 'exact', x: view.xs, y: view.exact, colour: t.muted, dash: 'dashed' },
+                { name: 'soft', x: view.xs, y: view.softSlice, colour: t.tab1 },
+                { name: 'hard', x: view.xs, y: view.hardSlice, colour: t.tab0, width: 2.5 },
+              ]),
+            ]
+          : [],
+        {
+          figure: fig,
+          title: `u(x, t) at t = ${slice.toFixed(2)}`,
+          x: { label: 'x', limits: [-1, 1] },
+          y: { label: 'u', limits: [-1.1, 1.1] },
+        },
+      ),
+    [view, slice, t],
+  )
+  const total = Math.max(10, adamSteps + lbfgsSteps)
+  const errorChart = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        view
+          ? [
+              lines([
+                { name: 'relative error, soft', x: view.steps, y: view.softL2, colour: t.tab1 },
+                { name: 'relative error, hard', x: view.hardSteps, y: view.hardL2, colour: t.tab0, width: 2.5 },
+                { name: 'misfit, soft', x: view.steps, y: view.softCondition, colour: t.tab1, dash: 'dashed' },
+                { name: 'misfit, hard', x: view.hardSteps, y: view.hardCondition, colour: t.tab0, dash: 'dashed' },
+              ]),
+            ]
+          : [],
+        {
+          figure: fig,
+          title: 'error and condition misfit',
+          x: { label: 'step', limits: [0, total] },
+          y: { label: 'error', scale: 'log', limits: [FLOOR, 10] },
+        },
+      ),
+    [view, total, t],
+  )
   const percent = (e?: number) => (e === undefined || !Number.isFinite(e) ? '…' : `${(100 * e).toFixed(2)}%`)
+  const handle = (
+    <DraggableLine
+      axis="y"
+      value={slice}
+      onChange={(v) => setSlice(Math.min(1, Math.max(0, v)))}
+      min={0}
+      max={1}
+      step={0.01}
+      label="slice"
+    />
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Penalised against built-in conditions"
-      state={state}
-      defaultSize="XL"
-      hoverReadout={false}
+      playback={playback}
       caption={`The heat equation u_t = κu_xx on [−1, 1] × [0, 1] from u(x, 0) = sin πx with u(±1, t) = 0, solved by two networks with two hidden layers of 12 tanh units that start from the same weights. The soft network penalises the misfit to the initial and boundary values next to the residual, both with weight 1. The hard network is u = sin πx + t(1 − x²)N(x, t), which meets the conditions for every weight, and is trained on the residual alone. Training is Adam, then L-BFGS; the player scrubs the checkpoints. Top: the error u_θ − u of each network over the domain, on one colour scale. Drag the horizontal line to choose the time of the slice drawn bottom left. Bottom right: the relative L2 error (solid) and the largest misfit to the conditions (dashed) against the step, on a log scale; the hard network's misfit sits at rounding level, drawn at ${FLOOR}.`}
       controls={
-        <Player
-          value={at}
-          onChange={(a) => setPos({ setup, at: a })}
-          count={count}
-          label="checkpoint"
-          format={(a) => {
-            const s = pick(snapshots[0], a)
-            return s ? `step ${s.done} (${s.phase === 'adam' ? 'Adam' : 'L-BFGS'})` : 'step 0'
-          }}
-        />
+        <div className="flex w-full flex-col gap-3">
+          <div className="flex flex-wrap gap-3">
+            <NumberField
+              label="diffusivity κ"
+              value={kappa}
+              onChange={(v) => set({ kappa: v })}
+              min={0.02}
+              max={0.4}
+              step={0.02}
+            />
+            <NumberField
+              label="collocation points"
+              value={collocation}
+              onChange={(v) => set({ collocation: v })}
+              min={16}
+              max={1024}
+              step={1}
+              integer
+              ladder={[32, 64, 128, 256]}
+            />
+            <NumberField
+              label="Adam steps"
+              value={adamSteps}
+              onChange={(v) => set({ adamSteps: v })}
+              min={0}
+              max={5000}
+              step={1}
+              integer
+              ladder={[300, 800, 2000]}
+            />
+            <NumberField
+              label="Adam learning rate"
+              value={rate}
+              onChange={(v) => set({ rate: v })}
+              min={1e-4}
+              max={0.1}
+              ladder={[0.001, 0.005, 0.02]}
+            />
+            <NumberField
+              label="L-BFGS steps"
+              value={lbfgsSteps}
+              onChange={(v) => set({ lbfgsSteps: v })}
+              min={0}
+              max={2000}
+              step={1}
+              integer
+              ladder={[0, 100, 200, 500]}
+            />
+            <NumberField
+              label="seed"
+              value={seed}
+              onChange={(v) => set({ seed: v })}
+              min={0}
+              max={999}
+              step={1}
+              integer
+            />
+          </div>
+          <Player controller={playback} stamp={(a) => stepStamp(pick(snapshots[0], a))} />
+        </div>
       }
-      readouts={
-        <>
-          <Readout label="step" value={soft ? `${soft.done}${done ? '' : ', training…'}` : '…'} />
-          <Readout label="error, soft" value={percent(soft?.error2.at(-1))} />
-          <Readout label="error, hard" value={percent(hard?.error2.at(-1))} />
-          <Readout label="condition misfit, soft" value={soft ? formatNumber(soft.conditionError) : '…'} />
-          <Readout label="condition misfit, hard" value={hard ? formatNumber(hard.conditionError) : '…'} />
-        </>
-      }
+      readouts={[
+        { label: 'step', value: soft ? `${soft.done}${done ? '' : ', training…'}` : '…' },
+        { label: 'error, soft', value: percent(soft?.error2.at(-1)) },
+        { label: 'error, hard', value: percent(hard?.error2.at(-1)) },
+        { label: 'condition misfit, soft', value: soft ? formatNumber(soft.conditionError) : '…' },
+        { label: 'condition misfit, hard', value: hard ? formatNumber(hard.conditionError) : '…' },
+      ]}
     >
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <FixedHeight height={PANEL}>
-          <Plot x={xA} y={tA} title="error, soft conditions">
-            {view && (
-              <Raster
-                x={view.xs}
-                y={view.ts}
-                z={view.softError}
-                scale="diverging"
-                range={[-view.scale, view.scale]}
-                valueLabel="u_θ − u"
-              />
-            )}
-            <Handle kind="y" at={slice} label="slice" onDrag={(t) => setSlice(Math.min(1, Math.max(0, t)))} />
-          </Plot>
-        </FixedHeight>
-        <FixedHeight height={PANEL}>
-          <Plot x={xB} y={tB} title="error, hard conditions">
-            {view && (
-              <Raster
-                x={view.xs}
-                y={view.ts}
-                z={view.hardError}
-                scale="diverging"
-                range={[-view.scale, view.scale]}
-                valueLabel="u_θ − u"
-              />
-            )}
-            <Handle kind="y" at={slice} label="slice" onDrag={(t) => setSlice(Math.min(1, Math.max(0, t)))} />
-          </Plot>
-        </FixedHeight>
-        <FixedHeight height={PANEL}>
-          <Plot x={xC} y={uC} title={`u(x, t) at t = ${slice.toFixed(2)}`}>
-            {view && <Curve name="exact" x={view.xs} y={view.exact} muted dashed />}
-            {view && <Curve name="soft" x={view.xs} y={view.softSlice} slot={1} />}
-            {view && <Curve name="hard" x={view.xs} y={view.hardSlice} slot={0} emphasis />}
-          </Plot>
-        </FixedHeight>
-        <FixedHeight height={PANEL}>
-          <Plot x={sD} y={eD} title="error and condition misfit">
-            {view && <Curve name="relative error, soft" x={view.steps} y={view.softL2} slot={1} />}
-            {view && <Curve name="relative error, hard" x={view.hardSteps} y={view.hardL2} slot={0} emphasis />}
-            {view && <Curve name="misfit, soft" x={view.steps} y={view.softCondition} slot={1} dashed />}
-            {view && <Curve name="misfit, hard" x={view.hardSteps} y={view.hardCondition} slot={0} dashed />}
-          </Plot>
-        </FixedHeight>
+        <ResponsiveChart {...panel(PANEL)} build={softMap} overlay={handle} />
+        <ResponsiveChart {...panel(PANEL)} build={hardMap} overlay={handle} />
+        <ResponsiveChart {...panel(PANEL)} build={sliceChart} />
+        <ResponsiveChart {...panel(PANEL)} build={errorChart} />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

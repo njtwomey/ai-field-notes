@@ -3,14 +3,16 @@ title: Replay and architectural methods
 kind: concept
 summary: 'Replay methods keep a small memory of past examples, or a generator of them, and train on it alongside each new task; gradient episodic memory projects each gradient so that, to first order, no stored task''s loss rises. Architectural methods give each task its own parameters.'
 tags: [continual-learning, online-learning, deep-learning, optimisation, worked-example]
-aliases: [experience replay for continual learning, rehearsal, gradient episodic memory, averaged GEM, generative replay, deep generative replay, pseudo-rehearsal, parameter isolation, iCaRL]
+aliases: [experience replay for continual learning, rehearsal, gradient episodic memory, averaged GEM, generative replay, deep generative replay, pseudo-rehearsal, parameter isolation, iCaRL, dark experience replay, DER, PackNet, hard attention to the task, HAT, bias correction, BiC]
 requires: [continual-learning, gradient-descent]
 partOf: [online-learning]
-related: [regularisation-based-continual-learning, streaming-algorithms-for-learning, lagrangian-duality, variational-autoencoder, generative-adversarial-network, transfer-learning-and-fine-tuning]
-references: [lopezpaz2017, chaudhry2019, rolnick2019, shin2017, rusu2016, rebuffi2017, vandeven2019]
+related: [regularisation-based-continual-learning, streaming-algorithms-for-learning, lagrangian-duality, variational-autoencoder, generative-adversarial-network, transfer-learning-and-fine-tuning, continual-learning-with-pretrained-models, evaluating-continual-learners, knowledge-distillation]
+references: [lopezpaz2017, chaudhry2019, chaudhry2019tiny, rolnick2019, vitter1985, buzzega2020, wu2019bic, shin2017, rusu2016, mallya2018packnet, serra2018hat, rebuffi2017, vandeven2019, wang2023clsurvey]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-11
 ---
+
+import { ReplayBufferSize } from './ReplayBufferSize'
 
 <Definition>
 A **replay** method for <NoteLink to="continual-learning">continual learning</NoteLink> stores a memory $\Mcal$ of
@@ -34,7 +36,7 @@ $m$ examples per task, that estimate is unbiased for each old task's risk, but n
 is small.
 
 When tasks are not delimited, or examples arrive as a stream, the memory is filled by reservoir sampling: each of the
-$n$ examples seen so far is in the buffer with probability $m/n$, whatever $n$ is (see
+$n$ examples seen so far is in the buffer with probability $m/n$, whatever $n$ is <Cite id="vitter1985" /> (see
 <NoteLink to="streaming-algorithms-for-learning" />). Rolnick and co-authors show that a replay buffer, combined with
 behaviour cloning on the replayed data, largely removes forgetting in continual <Gloss name="rl">reinforcement
 learning</Gloss> <Cite id="rolnick2019" />. In supervised benchmarks, small replay buffers are among the strongest
@@ -43,6 +45,30 @@ baselines, and replay is the one family that works well in the class-incremental
 **Choosing exemplars.** iCaRL keeps, for each class, the examples whose feature mean best approximates the class's full
 feature mean, chosen greedily, and classifies by the nearest class mean in feature space. The nearest-mean rule is less
 biased towards recent classes than the network's output layer <Cite id="rebuffi2017" />.
+
+**How much memory.** The figure trains a 64-64-10 network on five class-incremental tasks of two handwritten digits
+each, keeping a fixed number of random training examples per class and adding the loss on the whole memory to every
+step. Without memory, the final average accuracy ACC is 20%: only the newest task is recognised. One stored example
+per class lifts it to 53%, five to 81% and ten to 93%, against 97% for joint training on all data seen so far. Ten
+per class is 100 images, 8% of the training set. The gain is steepest for the first few examples, which matches the
+finding of Chaudhry and co-authors that memories of one example per class, replayed at every step, already remove
+much of the forgetting, and that repeated training on so few examples overfits less than expected
+<Cite id="chaudhry2019tiny" />.
+
+<ReplayBufferSize />
+
+**Replaying outputs as well as inputs.** Dark experience replay stores, with each example, the network's logits at the
+time it was stored, and adds a squared error between the current and the stored logits on replayed examples
+<Cite id="buzzega2020" />. The stored logits carry the old model's similarities between classes, as in
+<NoteLink to="knowledge-distillation" />, which a hard label does not. The variant DER++ adds the cross-entropy on the
+stored labels of a second replayed batch. Neither needs task boundaries, since the buffer is filled by reservoir
+sampling as the stream goes by <Cite id="buzzega2020" />.
+
+**Correcting the output layer.** In class-incremental learning the newest classes have most of the training data,
+and the output layer learns a bias towards them even with replay. Bias correction fits two scalars, a scale and an
+offset for the logits of the new classes, on a small validation set balanced over old and new classes, after each
+task <Cite id="wu2019bic" />. The mechanism of the bias, a gradient that lowers every absent class's weights, is
+derived in <NoteLink to="continual-learning-with-pretrained-models" />.
 
 ## Gradient episodic memory
 
@@ -77,10 +103,13 @@ memory gradients and a small quadratic program.
 **A-GEM.** Averaged GEM replaces the $k - 1$ constraints with one, on the gradient $\gvec_{\text{ref}}$ of a batch drawn
 from the whole memory. Projection onto a single half-space has a closed form:
 
-$$
-\tilde\gvec = \gvec - \frac{\gvec^\top\gvec_{\text{ref}}}{\gvec_{\text{ref}}^\top\gvec_{\text{ref}}}\gvec_{\text{ref}} \quad\text{if } \gvec^\top\gvec_{\text{ref}} < 0,
-\qquad \tilde\gvec = \gvec \text{ otherwise}.
-$$
+$
+\tilde\gvec =
+\begin{cases}
+\gvec - \dfrac{\gvec^\top\gvec_{\text{ref}}}{\gvec_{\text{ref}}^\top\gvec_{\text{ref}}}\gvec_{\text{ref}} & \text{if } \gvec^\top\gvec_{\text{ref}} < 0, \\
+\gvec & \text{otherwise}.
+\end{cases}
+$
 
 It costs one extra gradient per step and matches GEM's accuracy on the reported benchmarks <Cite id="chaudhry2019" />.
 
@@ -110,8 +139,18 @@ old features through the laterals. The price is growth: the parameters grow line
 lateral connections quadratically. The task identity must be known at test time to choose the column, which limits
 the method to the task-incremental scenario.
 
-A lighter form keeps one network and assigns each task a subset of its weights, frozen after the task, or a learned
-mask over units. These methods also need the task identity at test time.
+A lighter form keeps one network and gives each task a part of it. **PackNet** trains a task, prunes the weights of
+smallest magnitude among those still free, retrains the rest briefly, and freezes them for that task; the pruned
+weights are released to the next task <Cite id="mallya2018packnet" />. At test time a task uses its own weights and
+those of earlier tasks, so its accuracy never changes, and the network fills up after a number of tasks set by the
+pruning ratio. **Hard attention to the task** learns, for each task, a nearly binary mask over the units of every
+layer, from a task embedding passed through a steep sigmoid. Gradients to a weight are scaled down by the masks of
+earlier tasks that use it, so weights that old tasks rely on barely move <Cite id="serra2018hat" />. Both need the
+task identity at test time to choose the weights or mask.
+
+With a pretrained backbone, the parameters given to each task shrink to an adapter or a set of prompts, and a
+learned key can choose them from the input, so the task identity is no longer needed. These methods are in
+<NoteLink to="continual-learning-with-pretrained-models" />.
 
 ## Comparison
 
@@ -121,7 +160,18 @@ mask over units. These methods also need the task identity at test time.
 | GEM | examples | $k - 1$ memory gradients and a quadratic program | no |
 | A-GEM | examples | one memory gradient | no |
 | Generative replay | a generator | generating a batch; training the generator | no |
+| Dark experience replay | examples and their logits | a memory batch | no |
 | Progressive networks | all past columns | forward passes through old columns | yes |
+| PackNet, hard attention to the task | one mask per task | none | yes |
+| Prompt pool on a frozen backbone | prompts and keys | a second forward pass | no |
+
+## Practice
+
+Replay with a small buffer is the default baseline of current continual learning work, and the component most
+methods add to whatever else they do <Cite id="wang2023clsurvey" />. Reservoir sampling fills the buffer when task
+boundaries are unknown; class-balanced sampling and stored logits are common refinements. Generative replay is used
+where examples may not be kept, and parameter isolation where the task identity is known. With a pretrained
+backbone, replay of stored feature vectors costs a fraction of replaying images.
 
 ## Assumptions
 

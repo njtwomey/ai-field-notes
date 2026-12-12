@@ -1,28 +1,202 @@
 ---
 title: 'Online learning in games'
 kind: concept
-summary: 'When every player of a repeated game runs a no-regret learner, average play converges to the minimax value of a two-player zero-sum game and to a coarse correlated equilibrium in general. Optimistic variants that predict the next loss converge faster.'
-tags: [online-learning, regret, game-theory]
-aliases: ['no-regret dynamics', 'regret matching', 'fictitious play', 'optimistic Hedge', 'coarse correlated equilibrium']
+summary: 'When every player of a repeated game runs a no-regret learner, average joint play approaches a coarse correlated equilibrium, and in two-player zero-sum games the average strategies approach a minimax pair. Optimistic learners, which predict the next payoff, converge faster.'
+tags: [online-learning, regret, game-theory, multi-agent, worked-example]
+aliases: ['no-regret dynamics', 'regret matching', 'optimistic Hedge', 'optimistic multiplicative weights', 'coarse correlated equilibrium', 'Hannan consistency']
 requires: [hedge-and-exponential-weights]
-related: [markov-games, counterfactual-regret-minimisation, lower-bounds-for-online-learning]
-references: []
-status: stub
-updated: 2026-10-17
+partOf: [online-learning]
+related: [markov-games, counterfactual-regret-minimisation, self-play-and-population-based-training, multi-agent-reinforcement-learning, lower-bounds-for-online-learning, follow-the-regularised-leader, online-mirror-descent, exp3, generative-adversarial-network]
+references: [freund1999games, cesabianchi2006, hart2000, blum2007, brown1951, robinson1951, bailey2018mwu, rakhlin2013predictable, syrgkanis2015, daskalakis2021nearoptimal, daskalakis2019lastiterate, zinkevich2007cfr]
+status: draft
+updated: 2026-12-11
 ---
 
+import { NoRegretDynamics } from './NoRegretDynamics'
+
 <Definition>
-To be written.
+A **repeated normal-form game** has players $i = 1, \dots, n$, each with a finite set $\Acal_i$ of actions and a payoff
+$u_i(\avec) \in [-1, 1]$ for every joint action $\avec = (a_1, \dots, a_n)$. In each round $t = 1, \dots, T$, every
+player chooses a mixed strategy $\xvec_{t,i}$, a probability vector over $\Acal_i$, and then observes the expected
+payoff of each of its actions against the others' strategies. **No-regret dynamics** are the play that results when
+every player chooses its strategies with an <NoteLink to="online-learning">online learning</NoteLink> algorithm whose
+regret grows sublinearly in $T$. The average joint play of no-regret dynamics converges to the set of **coarse
+correlated equilibria**; in two-player zero-sum games the average strategies converge to a minimax pair
+<Cite id="freund1999games" /> <Cite id="cesabianchi2006" />.
 </Definition>
 
 ## Intuition
 
+<NoteLink to="hedge-and-exponential-weights">Hedge</NoteLink> guarantees small regret against every sequence of loss
+vectors, including one produced by other learners. A player who runs Hedge in a game therefore needs no model of the
+other players and no knowledge of their payoffs. It sees only the payoff each of its own actions would have earned, and
+its regret bound holds whatever the others do.
+
+The guarantee is about the average, not about the current strategy. In rock-paper-scissors, a player who leans towards
+rock teaches the opponent to play paper, which teaches the first player to play scissors, and so on. The strategies
+chase each other around the simplex of mixed strategies. The time average of each player's strategies still
+approaches uniform play, the game's unique <Gloss name="nash-equilibrium">Nash equilibrium</Gloss>, because a player
+whose average was far from it would have a fixed action with much higher payoff in hindsight, which no-regret rules out.
+
 ## No-regret dynamics and equilibria
+
+**Notation.** Write $\avec_{-i}$ for the actions of the players other than $i$ and $\xvec_{t,-i}$ for their mixed
+strategies in round $t$. Player $i$'s payoff vector in round $t$ is $\uvec_{t,i}$, with entry
+$u_{t,i}(a) = \expect_{\avec_{-i} \sim \xvec_{t,-i}} u_i(a, \avec_{-i})$ for each $a \in \Acal_i$. Its expected
+payoff is $\inner{\xvec_{t,i}}{\uvec_{t,i}}$. Its **external regret** after $T$ rounds is
+
+$$
+R_{T,i} = \max_{a \in \Acal_i}\sum_{t=1}^{T}u_{t,i}(a) - \sum_{t=1}^{T}\inner{\xvec_{t,i}}{\uvec_{t,i}},
+$$
+
+the payoff it gave up by not playing its best fixed action in hindsight. A learner with $R_{T,i}/T \to 0$ on every
+sequence is **no-regret**, or **Hannan consistent**.
+
+**Coarse correlated equilibrium.** A distribution $\sigma$ over joint actions is an $\epsilon$-coarse correlated
+equilibrium (CCE) if no player gains more than $\epsilon$ by ignoring it and committing to a fixed action:
+
+$$
+\expect_{\avec \sim \sigma}\brack{u_i(\avec)} \ge \expect_{\avec \sim \sigma}\brack{u_i(a', \avec_{-i})} - \epsilon
+\quad\text{for every player } i \text{ and action } a' \in \Acal_i.
+$$
+
+Think of a mediator who draws $\avec$ from $\sigma$ and recommends $a_i$ to player $i$. Each player decides before
+hearing the recommendation whether to follow it or to play some fixed $a'$; at a CCE following is a best choice. Every
+Nash equilibrium, a product distribution, is a CCE.
+
+**No-regret play is a CCE.** Let $\bar\sigma_T$ be the empirical distribution of joint play: in round $t$ the joint
+action is drawn from the product of the players' strategies, and $\bar\sigma_T$ averages these $T$ product
+distributions. Both sides of the CCE inequality are linear in $\sigma$, so under $\bar\sigma_T$ they are averages
+over rounds:
+
+$$
+\expect_{\bar\sigma_T}\brack{u_i(a', \avec_{-i})} - \expect_{\bar\sigma_T}\brack{u_i(\avec)}
+= \frac1T\sum_{t=1}^{T}u_{t,i}(a') - \frac1T\sum_{t=1}^{T}\inner{\xvec_{t,i}}{\uvec_{t,i}} \le \frac{R_{T,i}}{T}.
+$$
+
+So $\bar\sigma_T$ is an $\epsilon_T$-CCE with $\epsilon_T = \max_iR_{T,i}/T$. With Hedge on payoffs in $[-1, 1]$,
+$R_{T,i} = O(\sqrt{T\ln\abs{\Acal_i}})$ and $\epsilon_T = O(\sqrt{\ln\abs{\Acal_i}/T})$
+<Cite id="cesabianchi2006" />. Nothing is coordinated: each player runs its own learner on its own payoffs, and the
+correlation in $\bar\sigma_T$ comes from the shared history.
+
+**Correlated equilibrium.** A **correlated equilibrium** strengthens the condition: each player may deviate after
+hearing its recommendation, by any map from recommended to played actions. The matching notion of regret is **swap
+regret**, the gain from the best such map in hindsight. Blum and Mansour turn any external-regret learner with $N$
+actions into a swap-regret learner by running $N$ copies, one per recommended action, and playing the stationary
+distribution of their combined advice; with Hedge copies the swap regret is $O(\sqrt{TN\ln N})$ <Cite id="blum2007" />.
+Hart and Mas-Colell's regret matching, in its conditional form that compares each pair of actions, also drives the
+empirical play to the set of correlated equilibria <Cite id="hart2000" />. The unconditional form, which plays each
+action in proportion to its positive external regret, is no-regret and reaches the coarse set.
+
+**Two-player zero-sum games.** Let the row player's payoff be $\xvec^\top\Amat\yvec$ and the column player's its
+negation, with $\Amat$ of size $\abs{\Acal_1} \times \abs{\Acal_2}$. Write $\bar\xvec$ and $\bar\yvec$ for the
+average strategies. Adding the two players' regret inequalities, as
+<NoteLink to="hedge-and-exponential-weights">the Hedge note derives</NoteLink>, gives
+
+$$
+\max_{\yvec}\paren{-\bar\xvec^\top\Amat\yvec} + \max_{\xvec}\xvec^\top\Amat\bar\yvec \le \frac{R_{T,1} + R_{T,2}}{T}.
+$$
+
+The left side is the **NashConv** of $(\bar\xvec, \bar\yvec)$, the total gain available from switching to best
+responses, which for a zero-sum game equals the duality gap
+$\max_{\xvec}\xvec^\top\Amat\bar\yvec - \min_{\yvec}\bar\xvec^\top\Amat\yvec$. It is zero exactly at a minimax pair. So
+the average strategies form a $(R_{T,1} + R_{T,2})/T$-approximate Nash equilibrium, and the average payoff converges to
+the value of the game. Freund and Schapire used this to prove von Neumann's minimax theorem and to solve games
+approximately <Cite id="freund1999games" />. In general-sum games the marginals of a CCE need not form a Nash
+equilibrium, and no-regret dynamics are not known to find one.
+
+**What the strategies themselves do.** In a zero-sum game with an equilibrium in the interior of the simplex, Hedge's
+strategies do not converge. With a constant step size the <Gloss name="kl">Kullback-Leibler divergence</Gloss> from the
+equilibrium grows, and the strategies spiral out towards the boundary of the simplex <Cite id="bailey2018mwu" />. The
+figure shows the spiral; only the averages settle.
+
+<NoRegretDynamics />
+
+**Fictitious play** is the classical alternative: each player best responds to the empirical frequencies of the
+others' past actions <Cite id="brown1951" />. In two-player zero-sum games the empirical frequencies converge to
+equilibrium <Cite id="robinson1951" />. Fictitious play is <NoteLink to="follow-the-regularised-leader">follow the
+leader</NoteLink> in self-play, so it is not no-regret: against an adversarial sequence its regret grows linearly.
+<NoteLink to="self-play-and-population-based-training" /> treats it and its sequential extensions.
 
 ## Optimistic learning
 
+In self-play the payoff vector a player sees changes slowly. If the other players move by a step of size $\eta$, then
+$\uvec_{t,i}$ differs from $\uvec_{t-1,i}$ by $O(\eta)$. Hedge ignores this. Its bound pays $\eta/2$ per round for the
+whole size of $\uvec_{t,i}$, as if each round's payoffs were a surprise.
+
+**Optimistic Hedge** treats the last payoff vector as a prediction of the next one. With
+$U_{t,i}(a) = \sum_{s \le t}u_{s,i}(a)$ the cumulative payoff of action $a$, it plays
+
+$$
+x_{t+1,i}(a) \propto \exp\paren{\eta\paren{U_{t,i}(a) + u_{t,i}(a)}},
+$$
+
+counting the latest round twice. Hedge plays $\exp(\eta U_{t,i}(a))$. When the prediction is good the extra term
+moves the strategy to where the next round's payoffs will push it anyway, one round early. Rakhlin and Sridharan show
+that the regret of optimistic mirror descent is bounded by the sum of squared prediction errors
+$\norm{\uvec_{t,i} - \uvec_{t-1,i}}_\infty^2$ instead of the squared payoffs. In self-play those errors are small, and
+in a two-player zero-sum game the duality gap of the averages falls as $O((\log T)/T)$ instead of $O(1/\sqrt T)$
+<Cite id="rakhlin2013predictable" />.
+
+The speed-up extends to general-sum games with any number of players. With optimistic learners every player's average
+regret falls as $O(T^{-3/4})$ and the sum of the players' payoffs approaches its optimum at rate $O(1/T)$
+<Cite id="syrgkanis2015" />. Optimistic Hedge in fact has regret polylogarithmic in $T$ for every player, so its play
+reaches an approximate coarse correlated equilibrium at rate about $1/T$ <Cite id="daskalakis2021nearoptimal" />.
+Optimism also changes what the strategies themselves do: in zero-sum games with a unique equilibrium, the last
+iterate of optimistic multiplicative weights converges to it <Cite id="daskalakis2019lastiterate" />. In the figure,
+the optimistic learner's strategies spiral inwards. The same extrapolation, applied to gradients, is optimistic
+gradient descent-ascent, used for min-max problems such as training
+<NoteLink to="generative-adversarial-network">generative adversarial networks</NoteLink>.
+
 ## Worked example
+
+**Two rounds of matching pennies.** The row player wins 1 when the two coins match and loses 1 otherwise; the column
+player's payoff is the negation. Both run Hedge with $\eta = 0.5$. The row player starts at
+$\xvec_{0} = (0.5, 0.5)$ over (heads, tails) and the column player at $\yvec_{0} = (0.8, 0.2)$. Hedge starts the
+cumulative payoff of each action $a$ at $\ln x_0(a)/\eta$, so that its first strategy is the given one.
+
+1. Round 1, row player. Against $\yvec_0$, heads pays $0.8 - 0.2 = 0.6$ and tails pays $-0.6$. The new strategy puts
+   weight $\propto e^{0.5 \cdot 0.6}$ on heads and $\propto e^{-0.5 \cdot 0.6}$ on tails:
+   $x(\text{heads}) = 1/(1 + e^{-0.6}) = 0.646$.
+2. Round 1, column player. Against $\xvec_0 = (0.5, 0.5)$ both its actions pay 0, so it stays at $(0.8, 0.2)$.
+3. Round 2, row player. Against $\yvec_1 = (0.8, 0.2)$ heads again pays $0.6$; its cumulative advantage is $1.2$, and
+   $x(\text{heads}) = 1/(1 + e^{-1.2}) = 0.769$.
+4. Round 2, column player. Against $\xvec_1 = (0.646, 0.354)$, heads pays $-(0.646 - 0.354) = -0.291$ and tails
+   $+0.291$. The new strategy has weights $0.8e^{-0.146} = 0.691$ on heads and
+   $0.2e^{0.146} = 0.231$ on tails, so $y(\text{heads}) = 0.691/0.922 = 0.749$.
+
+The row player moves towards the column player's favourite, and the column player starts to flee it. Two rounds later
+the column player is at $(0.467, 0.533)$ and the row player at $(0.878, 0.122)$: the cycle has begun.
+
+**The averaging bound on rock-paper-scissors.** Payoffs lie in $[-1, 1]$, a range of 2, so Hoeffding's lemma bounds
+Hedge's regret by $\ln N/\eta + \eta T(2)^2/8 = \ln N/\eta + \eta T/2$. With $N = 3$, $\eta = 0.1$ and $T = 1000$,
+each player's regret is at most $\ln 3/0.1 + 0.1 \cdot 1000/2 = 11.0 + 50.0 = 61.0$. The NashConv of the average
+strategies is therefore at most $2 \cdot 61.0/1000 = 0.122$. At the figure's defaults the measured NashConv of the
+averages is $0.035$, while the current strategies have NashConv $1.59$ against a maximum of 2: they sit near the edge
+of the simplex. Optimistic Hedge with the same step reaches $0.0052$ for the averages and $0.075$ for the current
+strategies.
 
 ## Assumptions
 
+- **Full information.** Each player sees the payoff of every one of its actions against the others' strategies. With
+  only the realised payoff of the action played, each player runs a bandit learner such as
+  <NoteLink to="exp3">EXP3</NoteLink>; the same conclusions hold with regret $O(\sqrt{TN\ln N})$, so convergence is
+  slower by a factor of about $\sqrt N$.
+- **Bounded payoffs and finite actions.** The rates scale with the payoff range and with $\ln\abs{\Acal_i}$.
+- **The equilibrium concept is fixed by the regret notion.** External regret gives coarse correlated equilibria, swap
+  regret correlated equilibria, and only zero-sum structure turns them into Nash equilibria.
+- **Simultaneous moves in a known normal form.** Sequential games with hidden information are handled by
+  <NoteLink to="counterfactual-regret-minimisation" />, which runs regret matching at every information set
+  <Cite id="zinkevich2007cfr" />; games with state are <NoteLink to="markov-games" />.
+
 ## Pitfalls
+
+- **Reporting the last iterate.** The averages converge; Hedge's and regret matching's current strategies keep cycling,
+  and in zero-sum games Hedge's drift outwards. Report the average strategy, or use an optimistic learner.
+- **Averaging the marginals in a general-sum game.** The CCE guarantee is for the average of the joint distributions,
+  $\bar\sigma_T$. The product of the players' average strategies is a different distribution and need not be an
+  approximate CCE.
+- **Step sizes too large.** Hedge's iterates reach the boundary faster with a larger $\eta$. The last-iterate
+  convergence of optimistic Hedge needs $\eta$ below a game-dependent threshold <Cite id="daskalakis2019lastiterate" />.
+- **Expecting a Nash equilibrium in general-sum games.** No-regret dynamics find the coarse correlated set, which can
+  contain outcomes no Nash equilibrium produces.

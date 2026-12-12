@@ -2,25 +2,168 @@
 title: 'Neural Turing machines and memory networks'
 kind: concept
 summary: 'A neural Turing machine couples a recurrent controller to an external memory matrix that it reads and writes by soft attention, addressed by content and by location. Memory networks and differentiable neural computers share the design and learn tasks such as copying.'
-tags: [sequence-models, recurrent-networks, memory, attention]
-aliases: ['neural Turing machine', 'memory networks', 'end-to-end memory networks', 'differentiable neural computer']
+tags: [sequence-models, recurrent-networks, memory, attention, worked-example]
+aliases: ['neural Turing machine', 'NTM', 'memory networks', 'end-to-end memory networks', 'differentiable neural computer', 'DNC']
 requires: [long-short-term-memory, scaled-dot-product-attention]
-related: [modern-hopfield-network, bahdanau-attention]
-references: []
-status: stub
-updated: 2026-10-17
+related: [modern-hopfield-network, bahdanau-attention, key-value-cache, retrieval-augmented-generation, delta-rule-and-test-time-training, pairwise-distances-and-cosine-similarity, softmax-and-log-sum-exp]
+references: [graves2014ntm, weston2015memory, sukhbaatar2015, graves2016dnc, collier2018]
+status: draft
+updated: 2026-12-06
 ---
 
+import { CopyTaskMemory } from './CopyTaskMemory'
+
 <Definition>
-To be written.
+A neural Turing machine (NTM) is a neural network controller, usually an
+<NoteLink to="long-short-term-memory">LSTM</NoteLink>, coupled to an external memory matrix
+$\Mmat \in \reals^{N \times W}$ of $N$ slots of width $W$ <Cite id="graves2014ntm" />. At every step the controller
+emits the parameters of read and write heads. Each head turns them into a weighting over the slots, by similarity of
+content and by position, and reads a weighted average of the slots or writes to every slot in proportion to its weight.
+Every operation is differentiable, so the controller and the use of memory are learned together by
+<NoteLink to="gradient-descent">gradient descent</NoteLink>. Memory networks read a memory of stored items by the same
+kind of soft attention <Cite id="weston2015memory" /> <Cite id="sukhbaatar2015" />, and the differentiable neural
+computer extends the neural Turing machine with memory allocation and links between writes <Cite id="graves2016dnc" />.
 </Definition>
 
 ## Intuition
 
+A <NoteLink to="recurrent-neural-network">recurrent network</NoteLink> stores everything it remembers in its hidden
+state. Storage and computation share the same vector: to remember twice as much, the state must grow, and the recurrent
+weights grow with its square. A computer separates the two. A small processor reads and writes a large memory by
+address, and the memory can grow without changing the processor.
+
+A neural Turing machine copies that split. The controller is the processor and the memory matrix is the tape. A
+conventional address picks one slot, which is a discrete choice with no gradient. The neural Turing machine replaces it
+by a weighting $\wvec \in [0, 1]^N$ that sums to 1. A read returns the average of the slots under $\wvec$, and a write
+changes each slot in proportion to its weight. When $\wvec$ puts almost all its mass on one slot, this behaves like an
+ordinary address; when it is spread out, gradients still tell the controller how to move it.
+
+Two ways of producing $\wvec$ cover the two ways programs use memory. **Content addressing** finds the slots whose
+contents resemble a key, like looking a word up in a dictionary. **Location addressing** moves the previous weighting by
+a few slots, like stepping through an array.
+
 ## Details
+
+**Content addressing.** The head emits a key $\kvec \in \reals^W$ and a key strength $\beta \ge 0$. The weighting is a
+<NoteLink to="softmax-and-log-sum-exp">softmax</NoteLink> of the cosine similarities between the key and each slot
+$\Mmat_i$ (the $i$-th row):
+
+$$
+w^{c}_i = \frac{\exp\paren{\beta\, K(\kvec, \Mmat_i)}}{\sum_{j=1}^{N} \exp\paren{\beta\, K(\kvec, \Mmat_j)}}, \qquad
+K(\uvec, \vvec) = \frac{\uvec\transpose \vvec}{\norm{\uvec}\, \norm{\vvec}}.
+$$
+
+A large $\beta$ concentrates the weighting on the best match; $\beta = 0$ spreads it evenly. This is attention with the
+<NoteLink to="pairwise-distances-and-cosine-similarity">cosine similarity</NoteLink> as score and $1/\beta$ as
+temperature.
+
+**Location addressing.** Three more stages turn $\wvec^{c}$ into the final weighting.
+
+1. **Interpolation.** A gate $g \in (0, 1)$ chooses between the content weighting and the head's previous weighting:
+   $\wvec^{g} = g\, \wvec^{c} + (1 - g)\, \wvec_{t-1}$. With $g = 0$ the content lookup is ignored and the head starts
+   from where it was.
+2. **Shift.** A distribution $\svec$ over allowed integer shifts, such as $-1$, $0$ and $+1$, rotates the weighting by
+   circular convolution: $\tilde w_i = \sum_{j} w^{g}_j\, s\paren{(i - j) \bmod N}$.
+3. **Sharpening.** A soft shift blurs the weighting. An exponent $\gamma \ge 1$ undoes the blur:
+   $w_i = \tilde w_i^{\gamma} / \sum_j \tilde w_j^{\gamma}$.
+
+**Reading and writing.** A read head returns $\rvec_t = \sum_i w_i \Mmat_i \in \reals^W$. A write head emits an erase
+vector $\evec \in (0, 1)^W$ and an add vector $\avec \in \reals^W$ and updates every slot:
+
+$$
+\Mmat_i \leftarrow \Mmat_i \odot \paren{\ones - w_i\, \evec} + w_i\, \avec.
+$$
+
+A slot with weight 1 and $\evec = \ones$ is overwritten by $\avec$; a slot with weight 0 is untouched.
+
+**Controller.** At step $t$ the controller reads the input $\xvec_t$ and the previous read vectors. Linear layers on its
+state produce the output and every head parameter, each squashed into its range: a sigmoid for $g$ and $\evec$, a
+softplus for $\beta$, one plus a softplus for $\gamma$ and a softmax for $\svec$. The memory is not a parameter: it
+starts from a fixed value for each sequence and is changed only by writes.
+
+**Memory networks.** Memory networks store items, such as the sentences of a story, as rows of a memory and answer a
+question by reading them <Cite id="weston2015memory" />. The first version picked supporting items by hard selection and
+needed them labelled in training. End-to-end memory networks made the read soft: a query $\uvec$ scores every stored
+item $\mvec_i$, $p_i = \operatorname{softmax}_i(\uvec\transpose \mvec_i)$, reads $\ovec = \sum_i p_i \cvec_i$ from a
+second embedding of the items, and repeats with $\uvec \leftarrow \uvec + \ovec$ for several hops
+<Cite id="sukhbaatar2015" />. They train from question and answer pairs alone. The memory is written once, when the
+items are embedded, and only read afterwards.
+
+**Differentiable neural computer.** The differentiable neural computer keeps content addressing and adds two mechanisms
+<Cite id="graves2016dnc" />. A usage vector tracks which slots are in use, so the write head can allocate a free slot
+instead of shifting into one. A temporal link matrix $\Lmat \in [0, 1]^{N \times N}$ records which slot was written
+after which, so a read head can replay writes in order, forwards or backwards. Trained on randomly generated graphs
+given as lists of edges, it learned to find shortest paths between given nodes and then applied this to specific graphs
+such as a transport network.
+
+<CopyTaskMemory />
 
 ## Worked example
 
+**A content read.** Take a memory of four slots of width 3 and a key that resembles the first slot:
+
+$$
+\Mmat = \begin{pmatrix} 1 & 0 & 1 \\ 0 & 1 & 1 \\ 1 & 1 & 0 \\ 0 & 0 & 1 \end{pmatrix}, \qquad \kvec = (1, 0, 0.8).
+$$
+
+1. **Similarities.** $\norm{\kvec} = \sqrt{1.64} = 1.281$. Slot 1: $\kvec\transpose \Mmat_1 = 1.8$ and
+   $\norm{\Mmat_1} = \sqrt{2}$, so $K = 1.8 / 1.811 = 0.994$. Likewise slot 2 gives $0.8 / 1.811 = 0.442$, slot 3 gives
+   $1 / 1.811 = 0.552$ and slot 4 gives $0.8 / 1.281 = 0.625$.
+2. **Weights with $\beta = 5$.** The exponentials $e^{5K}$ are $143.9$, $9.1$, $15.8$ and $22.7$, which sum to $191.5$.
+   The weighting is $\wvec = (0.751, 0.048, 0.083, 0.119)$.
+3. **Read.** $\rvec = 0.751 (1, 0, 1) + 0.048 (0, 1, 1) + 0.083 (1, 1, 0) + 0.119 (0, 0, 1) = (0.834, 0.130, 0.917)$.
+   The read is close to slot 1 but mixed with the others.
+4. **Weights with $\beta = 20$.** The weight on slot 1 rises to $0.9992$ and the read becomes $(0.999, 0.000, 1.000)$,
+   almost exactly slot 1.
+
+**A location step.** Let the previous weighting be $(0, 1, 0, 0)$, on slot 2, and the gate $g = 0$. A shift kernel with
+weight $0.8$ on a shift of one slot and $0.1$ on shifts of zero and two slots gives $\tilde\wvec = (0, 0.1, 0.8, 0.1)$:
+the head has moved to slot 3, with some blur. Sharpening with $\gamma = 2$ squares the entries to
+$(0, 0.01, 0.64, 0.01)$ and renormalises to $(0, 0.015, 0.970, 0.015)$. Without sharpening the blur would compound:
+after $k$ such shifts the weighting is the $k$-fold convolution of the kernel, and its peak falls at every step.
+
+**The copy task.** The figure runs both mechanisms on the copy task of the original paper: read a sequence of random
+binary vectors, then output it again <Cite id="graves2014ntm" />. Here the controller's outputs are set by hand. The
+write head starts at slot 0 and shifts one slot per input; the read head finds the first input by content and then
+shifts one slot per output. A trained controller learns this program: Graves and colleagues found that the trained
+neural Turing machine wrote the inputs to consecutive slots and read them back the same way, and that it copied
+sequences longer than those seen in training, which an LSTM trained on the same data did not.
+
 ## Assumptions
 
+- **A fixed memory.** The number of slots $N$ and their width $W$ are chosen in advance. Every read and write touches
+  all $N$ slots, so each step costs $O(N W)$ per head, and the differentiable neural computer's link matrix costs
+  $O(N^2)$.
+- **Soft addressing approximates hard addressing.** The heads are trained with soft weightings and work best when the
+  weightings become nearly one-hot. Sharpening and large key strengths push them there.
+- **Algorithmic structure in the task.** The gains over an LSTM are largest on tasks with a clear program: copying,
+  repeating, sorting, <NoteLink to="long-range-and-recall-benchmarks">associative recall</NoteLink>, graph traversal.
+
 ## Pitfalls
+
+- **Cosine content addressing ignores scale.** A slot that holds a faint copy of a vector matches the key exactly as
+  well as a slot that holds the full vector. A soft write leaves such faint copies in neighbouring slots, and a later
+  lookup can split its weight between them.
+- **Blur from soft shifts.** Without enough sharpening, each soft shift spreads the weighting further, and reads mix
+  neighbouring slots. The figure shows this when $\gamma = 1$.
+- **Wrap-around.** Shifts are circular: past the last slot the head returns to slot 0 and overwrites the start of the
+  memory.
+- **Hard training.** Many open-source implementations of the neural Turing machine were unstable in training or failed
+  to reproduce the published results. The initial contents of the memory matter: initialising every slot to a small
+  constant made training converge about twice as fast as the next best scheme <Cite id="collier2018" />.
+  <NoteLink to="gradient-clipping">Gradient clipping</NoteLink> and training on short sequences before long ones also
+  help.
+
+## Practice
+
+Neural Turing machines and differentiable neural computers are rarely used in current systems. Their ideas survive
+elsewhere. The content read is the attention of <NoteLink to="bahdanau-attention">Bahdanau attention</NoteLink> and of
+<NoteLink to="scaled-dot-product-attention">transformers</NoteLink>, whose <NoteLink to="key-value-cache">key-value
+cache</NoteLink> is a memory written once per token and read by content, with no location addressing and no overwriting.
+The same read is one retrieval step of a <NoteLink to="modern-hopfield-network">modern Hopfield network</NoteLink>.
+<NoteLink to="linear-attention">Linear attention</NoteLink> and its
+<NoteLink to="delta-rule-and-test-time-training">delta-rule</NoteLink> variants keep a fixed-size memory matrix that is
+written by outer products and erased in proportion to what it already stores, close to the erase-and-add write.
+<NoteLink to="retrieval-augmented-generation">Retrieval-augmented generation</NoteLink> gives a
+<Gloss name="language-model">language model</Gloss> an external memory of documents read by similarity of embeddings,
+like a memory network with a very large, fixed memory.

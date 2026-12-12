@@ -1,34 +1,41 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo, type ReactNode } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+
+type Mode = 'kaplan_meier_censoring' | 'landmarking_dynamics' | 'competing_risks'
+
+const MODES: { value: Mode; label: string }[] = [
+  {
+    value: 'kaplan_meier_censoring',
+    label: 'Right Censoring: Kaplan-Meier Risk Set vs Naive Imputation (Kaplan 1958)',
+  },
+  {
+    value: 'landmarking_dynamics',
+    label: 'Landmarking: Dynamic Risk Prediction & Landmark Windows (van Houwelingen 2007)',
+  },
+  { value: 'competing_risks', label: 'Competing Risks: Cumulative Incidence vs Kaplan-Meier Bias' },
+]
+
+/** A readout label led by a coloured dot (the mark aifn's Readout drew for its colour). */
+function dotted(label: ReactNode, colour: string): ReactNode {
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ background: colour }} />
+      {label}
+    </span>
+  )
+}
 
 export function TimeToEventDataVisualizer() {
-  const state = useFigureState({
-    visualizerMode: choice<'kaplan_meier_censoring' | 'landmarking_dynamics' | 'competing_risks'>(
-      [
-        {
-          value: 'kaplan_meier_censoring',
-          label: 'Right Censoring: Kaplan-Meier Risk Set vs Naive Imputation (Kaplan 1958)',
-        },
-        {
-          value: 'landmarking_dynamics',
-          label: 'Landmarking: Dynamic Risk Prediction & Landmark Windows (van Houwelingen 2007)',
-        },
-        { value: 'competing_risks', label: 'Competing Risks: Cumulative Incidence vs Kaplan-Meier Bias' },
-      ],
-      'kaplan_meier_censoring',
-      { label: 'survival analysis perspective' },
-    ),
-    cohortSize: slider(100, 1000, 400, {
-      step: 50,
-      label: 'initial study cohort N',
-    }),
-    censoringRate: slider(10, 70, 35, {
-      step: 5,
-      label: 'right-censoring proportion (% censored)',
-    }),
+  const tk = useTokens()
+  const { values, set } = useParams({
+    visualizerMode: 'kaplan_meier_censoring' as Mode,
+    cohortSize: 400,
+    censoringRate: 35,
   })
 
-  const { visualizerMode, cohortSize, censoringRate } = state
+  const { visualizerMode, cohortSize, censoringRate } = values
 
   const results = useMemo(() => {
     if (visualizerMode === 'kaplan_meier_censoring') {
@@ -114,71 +121,101 @@ export function TimeToEventDataVisualizer() {
     }
   }, [visualizerMode, cohortSize, censoringRate])
 
-  const axisX = useAxis({
-    label: results.axisXLabel,
-    range: results.xRange,
-  })
-
-  const axisY = useAxis({
-    label: results.axisYLabel,
-    range: results.yRange,
-  })
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name:
+                visualizerMode === 'kaplan_meier_censoring'
+                  ? 'Naive Imputation (Censoring Treated as Event)'
+                  : visualizerMode === 'landmarking_dynamics'
+                    ? 'Initial Baseline Cohort (100%)'
+                    : 'Biased 1 - KM Treating Competing Risks as Censored',
+              x: results.x,
+              y: results.baseline,
+              colour: tk.tab2,
+              dash: 'dashed',
+              width: 1.8,
+            },
+          ]),
+          lines([
+            {
+              name:
+                visualizerMode === 'kaplan_meier_censoring'
+                  ? 'True Kaplan-Meier Survival S(t)'
+                  : visualizerMode === 'landmarking_dynamics'
+                    ? 'Eligible Event-Free Risk Cohort at Landmark s'
+                    : 'True Cumulative Incidence Function CIF_1(t)',
+              x: results.x,
+              y: results.y,
+              colour: tk.tab0,
+              width: 2.5,
+            },
+          ]),
+          points([{ name: 'Operating Measurement', x: results.x, y: results.y, colour: tk.tab0, size: 7 }]),
+        ],
+        {
+          figure: fig,
+          title: 'Survival & Risk Trajectory',
+          x: { label: results.axisXLabel, limits: results.xRange },
+          y: { label: results.axisYLabel, limits: results.yRange },
+        },
+      ),
+    [results, tk, visualizerMode],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Time-to-Event Data: Right-Censoring Mechanics, Landmarking, and Competing Risks"
-      state={state}
-      hoverReadout={false}
       caption="Evaluating survival and duration modeling: Risk set adjustment under right censoring, dynamic prediction through landmark cohort conditioning, and cumulative incidence bias under competing risks."
-      readouts={
+      controls={
         <>
-          <Readout label="Study Cohort" value={results.stat1} />
-          <Readout label="Censoring Metric" value={results.stat2} />
-          <Readout
-            label={
-              visualizerMode === 'kaplan_meier_censoring'
-                ? '60-Mo Survival'
-                : visualizerMode === 'landmarking_dynamics'
-                  ? 'Active Units'
-                  : 'Primary Incidence'
-            }
-            value={results.stat3}
-            color={visualizerMode === 'competing_risks' ? 'var(--red-600)' : 'var(--blue-600)'}
+          <Select
+            label="survival analysis perspective"
+            value={visualizerMode}
+            options={MODES}
+            onChange={(v) => set({ visualizerMode: v })}
           />
-          <Readout label="Methodological Directive" value={results.warning} color="var(--amber-600)" />
+          <NumberField
+            label="initial study cohort N"
+            value={cohortSize}
+            onChange={(v) => set({ cohortSize: v })}
+            min={100}
+            max={1000}
+            step={50}
+          />
+          <NumberField
+            label="right-censoring proportion (% censored)"
+            value={censoringRate}
+            onChange={(v) => set({ censoringRate: v })}
+            min={10}
+            max={70}
+            step={5}
+          />
         </>
       }
+      readouts={[
+        { label: 'Study Cohort', value: results.stat1 },
+        { label: 'Censoring Metric', value: results.stat2 },
+        {
+          label: dotted(
+            visualizerMode === 'kaplan_meier_censoring'
+              ? '60-Mo Survival'
+              : visualizerMode === 'landmarking_dynamics'
+                ? 'Active Units'
+                : 'Primary Incidence',
+            visualizerMode === 'competing_risks' ? tk.tab7 : tk.tab0,
+          ),
+          value: results.stat3,
+        },
+        { label: dotted('Methodological Directive', tk.tab3), value: results.warning },
+      ]}
     >
-      <Plot x={axisX} y={axisY} title="Survival & Risk Trajectory">
-        <Curve
-          name={
-            visualizerMode === 'kaplan_meier_censoring'
-              ? 'Naive Imputation (Censoring Treated as Event)'
-              : visualizerMode === 'landmarking_dynamics'
-                ? 'Initial Baseline Cohort (100%)'
-                : 'Biased 1 - KM Treating Competing Risks as Censored'
-          }
-          x={results.x}
-          y={results.baseline}
-          slot={2}
-          dashed
-          width={1.8}
-        />
-        <Curve
-          name={
-            visualizerMode === 'kaplan_meier_censoring'
-              ? 'True Kaplan-Meier Survival S(t)'
-              : visualizerMode === 'landmarking_dynamics'
-                ? 'Eligible Event-Free Risk Cohort at Landmark s'
-                : 'True Cumulative Incidence Function CIF_1(t)'
-          }
-          x={results.x}
-          y={results.y}
-          slot={0}
-          width={2.5}
-        />
-        <Points name="Operating Measurement" x={results.x} y={results.y} slot={0} size={7} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={720 / 280} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

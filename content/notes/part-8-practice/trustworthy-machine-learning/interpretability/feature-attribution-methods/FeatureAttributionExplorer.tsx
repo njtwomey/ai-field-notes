@@ -1,32 +1,43 @@
-import { useMemo, useState } from 'react'
-import { Bars, ControlRow, Figure, Plot, Plots, Readout, Select, formatNumber, useAxis } from 'aifn-render'
-import { normals, stream } from 'aifn-compute/foundation/random'
-import { fromData, toFlat, type Tensor } from 'aifn-compute/foundation/tensor'
-import { exactShapley, interventionalValue, kernelShap, lime, type ScalarModel } from 'aifn-compute/learning/explain'
+import { useCallback, useMemo, useState } from 'react'
+import { cartesian, histogram } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, ResponsiveChart, Select, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { interventionalValue, kernelShap, lime, shapleyValues, type PredictFunction } from 'omai-engine/explain'
+import { expit } from 'omai-engine/numerics/special'
+import { Generator, keyFromPath } from 'omai-engine/random'
+import { fromStorage, toFlat, type Tensor } from 'omai-engine/tensor'
 
-const METHODS = [
+type Method = 'exactshap' | 'kernelshap' | 'lime'
+const NONE = new Array<boolean>(6).fill(false)
+const BAR_INDICES = [0, 1, 2, 3, 4, 5]
+// Bars of width 0.6 centred on the feature indices (the bins between them stay empty).
+const BAR_EDGES = BAR_INDICES.flatMap((k) => [k - 0.3, k + 0.3])
+const SAMPLES = Array.from({ length: 8 }, (_, i) => ({ value: i, label: `Sample point #${i + 1}` }))
+
+const METHODS: { value: Method; label: string }[] = [
   { value: 'exactshap', label: 'Exact Shapley (all 2⁶ coalitions)' },
   { value: 'kernelshap', label: 'KernelSHAP (sampled linear surrogate)' },
   { value: 'lime', label: 'LIME (local exponential kernel surrogate)' },
 ]
 
 export function FeatureAttributionExplorer() {
-  const [methodChoice, setMethodChoice] = useState<'exactshap' | 'kernelshap' | 'lime'>('exactshap')
+  const t = useTokens()
+  const [methodChoice, setMethodChoice] = useState<Method>('exactshap')
   const [sampleIdx, setSampleIdx] = useState(0)
 
   // Synthetic dataset of 30 test points in 6D
   const flatX = useMemo(() => {
-    const s = stream('attribution-points')
-    const X = normals(s, [30, 6])
+    const X = new Generator(keyFromPath(0, 'attribution-points')).normal([30, 6])
     return Float64Array.from(toFlat(X))
   }, [])
 
   // Non-linear scoring model with main effects, interaction, and noise
-  const scoringModel: ScalarModel = useMemo(() => {
+  const scoringModel: PredictFunction = useMemo(() => {
     return (Xmat: Tensor) => {
       const [m, d] = Xmat.shape
       const flat = toFlat(Xmat)
-      const out = new Float64Array(m)
+      const z = new Float64Array(m)
       for (let r = 0; r < m; r++) {
         const x0 = flat[r * d + 0]
         const x1 = flat[r * d + 1]
@@ -34,10 +45,9 @@ export function FeatureAttributionExplorer() {
         const x3 = flat[r * d + 3]
         const x4 = flat[r * d + 4]
         const x5 = flat[r * d + 5]
-        const z = 1.8 * x0 - 1.2 * x1 + 2.5 * x2 * x3 + 0.1 * x4 - 0.05 * x5
-        out[r] = 1 / (1 + Math.exp(-z))
+        z[r] = 1.8 * x0 - 1.2 * x1 + 2.5 * x2 * x3 + 0.1 * x4 - 0.05 * x5
       }
-      return fromData(out, [m])
+      return fromStorage(Float64Array.from(toFlat(expit(z))), [m], 'float64')
     }
   }, [])
 
@@ -45,7 +55,7 @@ export function FeatureAttributionExplorer() {
   const background = useMemo(() => {
     const d = 6
     const bgN = 15
-    return fromData(flatX.subarray(0, bgN * d), [bgN, d])
+    return fromStorage(flatX.slice(0, bgN * d), [bgN, d], 'float64')
   }, [flatX])
 
   // Selected instance
@@ -56,9 +66,8 @@ export function FeatureAttributionExplorer() {
   }, [flatX, sampleIdx])
 
   const prediction = useMemo(() => {
-    const input = fromData(instance, [1, 6])
-    const out = scoringModel(input)
-    return 'shape' in out ? toFlat(out as Tensor)[0] : (out as Float64Array)[0]
+    const input: Tensor = fromStorage(instance.slice(), [1, 6], 'float64')
+    return toFlat(scoringModel(input))[0]
   }, [scoringModel, instance])
 
   // Compute local attributions
@@ -69,25 +78,31 @@ export function FeatureAttributionExplorer() {
 
     if (methodChoice === 'exactshap') {
       const v = interventionalValue(scoringModel, instance, background)
-      const shap = exactShapley(v, d)
-      values = Array.from(shap.values)
-      base = shap.base
+      values = shapleyValues(v, d)
+      base = v(NONE)
     } else if (methodChoice === 'kernelshap') {
-      const kShap = kernelShap(scoringModel, instance, background, {
-        samples: 60,
-        stream: stream(`kernelshap-${sampleIdx}`),
+      const kShap = kernelShap(scoringModel, [Array.from(instance)], background, {
+        nSamples: 60,
+        key: keyFromPath(0, 'kernelshap', sampleIdx),
       })
-      values = Array.from(kShap.values)
-      base = kShap.base
+      values = [...kShap.values[0]]
+      base = kShap.baseValue
     } else {
-      const s = stream(`lime-${sampleIdx}`)
-      const l = lime(scoringModel, instance, s, { samples: 150 })
-      values = Array.from(l.coefficients)
-      base = l.intercept
+      // Sampled around the instance at the data's per-feature scale; coefficients are per standard deviation.
+      const l = lime(scoringModel, instance, fromStorage(flatX.slice(), [30, d], 'float64'), {
+        nSamples: 150,
+        sampleAroundInstance: true,
+        featureSelection: 'none',
+        nFeatures: d,
+        key: keyFromPath(0, 'lime', sampleIdx),
+      })
+      l.weights.forEach(([j, w]) => (values[j] = w))
+      // The surrogate's prediction at the instance, as the base of the local explanation.
+      base = l.localPrediction
     }
 
     return { attributions: values, baseValue: base }
-  }, [scoringModel, instance, background, methodChoice, sampleIdx])
+  }, [scoringModel, instance, background, methodChoice, sampleIdx, flatX])
 
   // Global feature importance (mean absolute Exact Shapley over 10 instances)
   const globalImportance = useMemo(() => {
@@ -97,70 +112,68 @@ export function FeatureAttributionExplorer() {
 
     for (let i = 0; i < nSamples; i++) {
       const inst = flatX.subarray(i * d, (i + 1) * d)
-      const v = interventionalValue(scoringModel, inst, background)
-      const shap = exactShapley(v, d)
+      const shap = shapleyValues(interventionalValue(scoringModel, inst, background), d)
       for (let j = 0; j < d; j++) {
-        imp[j] += Math.abs(shap.values[j]) / nSamples
+        imp[j] += Math.abs(shap[j]) / nSamples
       }
     }
     return imp
   }, [scoringModel, flatX, background])
 
-  const barIndices = [0, 1, 2, 3, 4, 5]
-
-  const localX = useAxis({ label: 'Feature Index (0 to 5)', range: [-0.5, 5.5] })
-  const localY = useAxis({ label: 'Attribution φⱼ', range: [-0.4, 0.4] })
-
-  const globalX = useAxis({ label: 'Feature Index (0 to 5)', range: [-0.5, 5.5] })
-  const globalY = useAxis({ label: 'Mean |Exact Shapley| Importance', range: [0, 0.3] })
-
   const sumAttr = attributions.reduce((a, b) => a + b, 0)
 
+  const buildLocal = useCallback(
+    (fig: Figure) =>
+      cartesian([histogram(BAR_INDICES, { bins: BAR_EDGES, weights: attributions, colour: t.tab0, opacity: 1 })], {
+        figure: fig,
+        title: `Local attribution φ for sample #${sampleIdx + 1}`,
+        legend: false,
+        x: { label: 'Feature Index (0 to 5)', limits: [-0.5, 5.5] },
+        y: { label: 'Attribution φⱼ', limits: [-0.4, 0.4] },
+      }),
+    [attributions, sampleIdx, t],
+  )
+  const buildGlobal = useCallback(
+    (fig: Figure) =>
+      cartesian([histogram(BAR_INDICES, { bins: BAR_EDGES, weights: globalImportance, colour: t.tab1, opacity: 1 })], {
+        figure: fig,
+        title: 'Global feature importance (mean |Shapley|)',
+        legend: false,
+        x: { label: 'Feature Index (0 to 5)', limits: [-0.5, 5.5] },
+        y: { label: 'Mean |Exact Shapley| Importance', limits: [0, 0.3] },
+      }),
+    [globalImportance, t],
+  )
+
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Feature Attribution: Exact Shapley, KernelSHAP & LIME"
       purpose="Compare local feature attribution fidelity, non-linear feature interaction capture, and sampling variance across Shapley and surrogate methods."
       caption={
         'Interactive Feature Attribution comparison (Lundberg et al., 2020; Ribeiro et al., 2016). Features x₁ and x₂ have direct main effects, x₃ and x₄ interact nonlinearly (x₃ · x₄), while x₅ and x₆ are pure noise features. Exact Shapley and KernelSHAP cleanly identify the true signal features and assign minimal attribution to noise, satisfying exact completeness (Σ φⱼ = f(x) - E[f(x)]).'
       }
+      controls={
+        <>
+          <Select label="Attribution method" value={methodChoice} options={METHODS} onChange={setMethodChoice} />
+          <Select label="Instance to explain" value={sampleIdx} options={SAMPLES} onChange={setSampleIdx} />
+        </>
+      }
+      readouts={[
+        { label: 'Prediction f(x)', value: formatNumber(Number(prediction.toFixed(3))) },
+        { label: 'Base value E[f(x)]', value: formatNumber(Number(baseValue.toFixed(3))) },
+        { label: 'Sum of attributions Σ φⱼ', value: formatNumber(Number(sumAttr.toFixed(3))) },
+        {
+          label: 'Completeness gap',
+          value: formatNumber(Number(Math.abs(baseValue + sumAttr - prediction).toFixed(4))),
+        },
+      ]}
     >
-      <ControlRow label="Explainer settings">
-        <Select
-          label="Attribution method"
-          value={methodChoice}
-          options={METHODS}
-          onChange={(v) => setMethodChoice(v as any)}
-        />
-        <Select
-          label="Instance to explain"
-          value={String(sampleIdx)}
-          options={Array.from({ length: 8 }, (_, i) => ({
-            value: String(i),
-            label: `Sample point #${i + 1}`,
-          }))}
-          onChange={(v) => setSampleIdx(Number(v))}
-        />
-      </ControlRow>
-
-      <Plots>
-        <Plot x={localX} y={localY} title={`Local attribution φ for sample #${sampleIdx + 1}`}>
-          <Bars x={barIndices} y={attributions} slot={0} width={0.6} />
-        </Plot>
-
-        <Plot x={globalX} y={globalY} title="Global feature importance (mean |Shapley|)">
-          <Bars x={barIndices} y={globalImportance} slot={1} width={0.6} />
-        </Plot>
-      </Plots>
-
-      <ControlRow label="Diagnostics">
-        <Readout label="Prediction f(x)" value={formatNumber(Number(prediction.toFixed(3)))} />
-        <Readout label="Base value E[f(x)]" value={formatNumber(Number(baseValue.toFixed(3)))} />
-        <Readout label="Sum of attributions Σ φⱼ" value={formatNumber(Number(sumAttr.toFixed(3)))} />
-        <Readout
-          label="Completeness gap"
-          value={formatNumber(Number(Math.abs(baseValue + sumAttr - prediction).toFixed(4)))}
-        />
-      </ControlRow>
-    </Figure>
+      <div className="grid w-full gap-4 sm:grid-cols-2">
+        <ResponsiveChart aspect={1.3} build={buildLocal} />
+        <ResponsiveChart aspect={1.3} build={buildGlobal} />
+      </div>
+    </FigureFrame>
   )
 }

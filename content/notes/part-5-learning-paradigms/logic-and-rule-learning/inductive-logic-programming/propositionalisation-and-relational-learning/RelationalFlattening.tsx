@@ -1,42 +1,27 @@
 import { useMemo, useState } from 'react'
-import { applyRuleList, ruleList, type Predicate } from 'aifn-compute/learning/explain'
-import {
-  choice,
-  cn,
-  Figure,
-  formatNumber,
-  int,
-  Readout,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-  useFigureState,
-} from 'aifn-render'
+import { FigureFrame, NumberField, Select, useParams } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { cn } from '@/lib/utils'
 import {
   aggregateFeatures,
+  applyRuleList,
   attributeFeatures,
   existentialFeatures,
   featureTable,
+  ruleList,
   wordify,
+  type Predicate,
   type PropositionalFeature,
-} from 'aifn-compute/logic/induction'
+} from '../_shared/propositionalise'
 import { CUSTOMERS } from './customers'
 
-const schema = {
-  method: choice(
-    [
-      { value: 'existential', label: 'first-order features (RSD)' },
-      { value: 'aggregate', label: 'counts (RELAGGS)' },
-      { value: 'words', label: 'Wordification' },
-    ] as const,
-    'existential',
-    { label: 'construction' },
-  ),
-  tests: int(2, { label: 'tests per feature at most', min: 1, max: 3, suggestions: [1, 2, 3] }),
-}
+type Method = 'existential' | 'aggregate' | 'words'
+const METHODS: { value: Method; label: string }[] = [
+  { value: 'existential', label: 'first-order features (RSD)' },
+  { value: 'aggregate', label: 'counts (RELAGGS)' },
+  { value: 'words', label: 'Wordification' },
+]
 
 const PEOPLE = CUSTOMERS.individuals
 const ORDERS = CUSTOMERS.children[0].rows
@@ -50,7 +35,7 @@ const condition = (f: PropositionalFeature, p: Predicate) => {
 
 /** A customers-and-orders database turned into one row per customer by three propositionalisation methods. */
 export function RelationalFlattening() {
-  const state = useFigureState(schema)
+  const { values: state, set } = useParams({ method: 'existential' as Method, tests: 2 })
   const features = useMemo((): PropositionalFeature[] => {
     if (state.method === 'existential')
       return [...attributeFeatures(CUSTOMERS), ...existentialFeatures(CUSTOMERS, { maxTests: state.tests })]
@@ -60,7 +45,7 @@ export function RelationalFlattening() {
   const learnt = useMemo(() => {
     const X = featureTable(CUSTOMERS, features)
     const list = ruleList(X, LABELS, { minSupport: 1, bins: 4, maxConditions: 2, maxRules: 4 })
-    const predicted = Array.from(applyRuleList(list, X).labels)
+    const predicted = applyRuleList(list, X)
     const rowKey = X.map((r) => r.join(','))
     const conflicts: string[] = []
     for (let i = 0; i < PEOPLE.length; i++)
@@ -76,36 +61,49 @@ export function RelationalFlattening() {
   const value = (v: number) => (Number.isInteger(v) ? `${v}` : v.toFixed(2))
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
+      exportFormats={[]}
       title="From two linked tables to one row per customer"
-      state={state}
-      defaultSize="L"
-      hoverReadout={false}
-      readouts={
+      controls={
         <>
-          <Readout label="features" value={features.length} />
-          <Readout
-            label="customers no feature tells apart"
-            value={learnt.conflicts.length ? learnt.conflicts.join('; ') : 'none'}
+          <Select label="construction" value={state.method} options={METHODS} onChange={(v) => set({ method: v })} />
+          <NumberField
+            label="tests per feature at most"
+            value={state.tests}
+            onChange={(v) => set({ tests: v })}
+            min={1}
+            max={3}
+            step={1}
+            integer
+            ladder={[1, 2, 3]}
+            slider={false}
           />
-          <Readout
-            label="decision list learnt on the flat table"
-            value={
-              learnt.list.rules
-                .map(
-                  (r) =>
-                    `if ${r.rule.map((p) => condition(features[p.feature], p)).join(' and ')} then ${r.label ? 'churn' : 'stay'}`,
-                )
-                .join('; ') + `; else ${learnt.list.defaultLabel ? 'churn' : 'stay'}`
-            }
-          />
-          <Readout label="training errors" value={`${learnt.errors} of ${PEOPLE.length}`} />
         </>
       }
+      readouts={[
+        { label: 'features', value: features.length },
+        {
+          label: 'customers no feature tells apart',
+          value: learnt.conflicts.length ? learnt.conflicts.join('; ') : 'none',
+        },
+        {
+          label: 'decision list learnt on the flat table',
+          value:
+            learnt.list.rules
+              .map(
+                (r) =>
+                  `if ${r.rule.map((p) => condition(features[p.feature], p)).join(' and ')} then ${r.label ? 'churn' : 'stay'}`,
+              )
+              .join('; ') + `; else ${learnt.list.defaultLabel ? 'churn' : 'stay'}`,
+        },
+        { label: 'training errors', value: `${learnt.errors} of ${PEOPLE.length}` },
+      ]}
       caption="Eight customers (left, top) and their fifteen orders (left, bottom); a customer churned when one of their orders was both late and of high value. Pick a construction and the most attribute tests a feature may combine. The table on the right has one column per customer and one row per constructed feature: an existential feature is 1 when some order of the customer passes all its tests, a count is the number of orders that pass its test, and a Wordification word counts the orders that contain it. Click a feature to highlight the orders behind it. A decision list (sequential covering) is then learnt on the flat table. With single tests, Amy and Ben get identical rows and no learner can separate them."
     >
-      <div className="grid h-full gap-3 md:grid-cols-[minmax(0,0.75fr)_minmax(0,1.25fr)]">
-        <div className="h-full overflow-auto">
+      <div className="grid gap-3 md:grid-cols-[minmax(0,0.75fr)_minmax(0,1.25fr)]">
+        <div className="overflow-auto">
           <Table className="text-xs">
             <TableHeader>
               <TableRow>
@@ -147,7 +145,7 @@ export function RelationalFlattening() {
             </TableBody>
           </Table>
         </div>
-        <div className="h-full overflow-auto">
+        <div className="overflow-auto">
           <Table className="text-xs">
             <TableHeader>
               <TableRow>
@@ -187,6 +185,6 @@ export function RelationalFlattening() {
           </Table>
         </div>
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

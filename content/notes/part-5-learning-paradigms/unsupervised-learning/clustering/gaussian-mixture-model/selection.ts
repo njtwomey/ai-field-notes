@@ -1,13 +1,14 @@
 /**
  * Best-of-several EM fits of a diagonal Gaussian mixture for k = 1 … K_MAX on the first n points of `blobData`, with
- * the aifn-engine's `gaussianMixture`. Fits are made one at a time (`fitNext`), so a figure can spread them over
- * several frames, and kept, so changing the restart budget or returning to an n refits nothing already fitted.
+ * omai's `gaussianMixture`. Fits are made one at a time (`fitNext`), so a figure can spread them over several frames,
+ * and kept, so changing the restart budget or returning to an n refits nothing already fitted.
  */
-import { gaussianMixture, type GaussianMixtureModel } from 'aifn-methods/unsupervised/clustering'
-import { child, stream } from 'aifn-compute/foundation/random'
-import { dataset } from 'aifn-compute/learning/estimators'
-import { fromData, toArray, toRows, type Tensor } from 'aifn-compute/foundation/tensor'
-import type { Vec2 as Point } from 'aifn-compute/numerics/linalg'
+import { kmeansPlusPlus, nearestCentres } from 'omai-engine/cluster'
+import { matrixView } from 'omai-engine/learn'
+import { gaussianMixture, gaussianMStep } from 'omai-engine/mixture'
+import { keyFromPath } from 'omai-engine/random'
+import { toFlat } from 'omai-engine/tensor'
+import type { Vec2 as Point } from '../_shared/centres'
 import { blobData } from './data'
 
 export const K_MAX = 8
@@ -17,6 +18,17 @@ export const K_MAX = 8
  * diverges.
  */
 const REGULARISATION = 1e-3
+
+const estimator = (k: number) =>
+  gaussianMixture.with({
+    nComponents: k,
+    covarianceType: 'diag',
+    regCovar: REGULARISATION,
+    tol: 1e-5,
+    maxIter: 200,
+  })
+
+type GaussianMixtureModel = ReturnType<ReturnType<typeof estimator>['fit']>
 
 export type KFit = {
   k: number
@@ -28,29 +40,27 @@ export type KFit = {
   model: GaussianMixtureModel
 }
 
-const ROOT = stream('gaussian-mixture-model/model-selection')
-
-/** The first n points as an n × 2 tensor, one per n. */
-const inputs = new Map<number, Tensor>()
+/** The first n points as rows, one per n. */
+const inputs = new Map<number, Point[]>()
 const firstPoints = (n: number) => {
   let x = inputs.get(n)
-  if (!x) inputs.set(n, (x = fromData(Float64Array.from(blobData().points.slice(0, n).flat()), [n, 2])))
+  if (!x) inputs.set(n, (x = blobData().points.slice(0, n)))
   return x
 }
 
-/** EM from k-means++ seeding number r, which draws from the same child stream at every n and k. */
+/** EM from k-means++ seeding number r, which draws from the same key at every n and k. */
 const fits = new Map<string, GaussianMixtureModel>()
 const key = (n: number, k: number, r: number) => `${n}/${k}/${r}`
 
 function fit(n: number, k: number, r: number): GaussianMixtureModel {
-  const estimator = gaussianMixture({
-    k,
-    covariance: 'diagonal',
-    regularisation: REGULARISATION,
-    tolerance: 1e-5,
-    maxSteps: 200,
-  })
-  const model = estimator.fit(dataset(firstPoints(n)), { stream: child(ROOT, 'restart', r), trace: { every: 1000 } })
+  const x = firstPoints(n)
+  // The start: k-means++ centres (one candidate per pick), then one M-step on the hard assignment to them.
+  const seed = keyFromPath(0, 'gaussian-mixture-model/model-selection', 'restart', r)
+  const centres = kmeansPlusPlus(x, k, { key: seed, nLocalTrials: 1 }).centres
+  const { labels } = nearestCentres(x, centres)
+  const hard = labels.map((l) => Array.from({ length: k }, (_, j) => (j === l ? 1 : 0)))
+  const start = gaussianMStep(matrixView(x, 'model-selection'), hard, 'diag', REGULARISATION)
+  const model = estimator(k).with({ init: start }).fit({ x }, { explain: false })
   fits.set(key(n, k, r), model)
   return model
 }
@@ -80,17 +90,16 @@ export function bestFits(n: number, restarts: number): KFit[] {
   return Array.from({ length: K_MAX }, (_, i) => {
     const k = i + 1
     const runs = Array.from({ length: restarts }, (_, r) => fits.get(key(n, k, r)) ?? fit(n, k, r))
-    const best = runs.reduce((a, b) => (b.logLikelihood > a.logLikelihood ? b : a))
+    const best = runs.reduce((a, b) => (b.params.logLikelihood > a.params.logLikelihood ? b : a))
     return {
       k,
-      deviance: -2 * n * best.logLikelihood,
-      means: toRows(best.means) as Point[],
-      covariances: toArray(best.covariances) as number[][][],
+      deviance: -2 * n * best.params.logLikelihood,
+      means: best.params.means.map((m): Point => [m[0], m[1]]),
+      covariances: best.params.covariances,
       model: best,
     }
   })
 }
 
 /** The most likely component of each of the first n points under a fit. */
-export const labelsOf = (fit: KFit, n: number) =>
-  (toRows(fit.model.responsibilities(firstPoints(n))) as number[][]).map((r) => r.indexOf(Math.max(...r)))
+export const labelsOf = (fit: KFit, n: number) => Array.from(toFlat(fit.model.predict(firstPoints(n))))

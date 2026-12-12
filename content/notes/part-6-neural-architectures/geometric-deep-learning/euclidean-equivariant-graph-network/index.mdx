@@ -2,25 +2,219 @@
 title: 'E(n)-equivariant graph network'
 kind: concept
 summary: 'An E(n)-equivariant graph network computes messages from node features and squared distances only, and moves each coordinate by $\sum_j(\xvec_i-\xvec_j)\phi(m_{ij})$. Rotations, reflections and translations of the input then act the same on the output, with no spherical harmonics.'
-tags: [geometric-deep-learning, graph-neural-networks, scientific-machine-learning]
+tags: [geometric-deep-learning, graph-neural-networks, scientific-machine-learning, worked-example]
 aliases: ['EGNN', 'E(n) equivariant graph neural network', 'equivariant message passing']
 requires: [message-passing-neural-network, symmetry-and-equivariance]
-related: [se3-equivariant-networks, machine-learned-interatomic-potentials, point-cloud-networks]
-references: []
-status: stub
-updated: 2026-10-17
+related:
+  [
+    se3-equivariant-networks,
+    machine-learned-interatomic-potentials,
+    point-cloud-networks,
+    canonicalisation-and-frame-averaging,
+    group-equivariant-convolutional-network,
+  ]
+references:
+  [satorras2021egnn, villar2021scalars, schutt2017schnet, joshi2023expressive, hoogeboom2022edm, duval2023hitchhiker]
+status: draft
+updated: 2026-12-05
 ---
 
+import { EgnnEquivariance } from './EgnnEquivariance'
+
 <Definition>
-To be written.
+An E(n)-equivariant graph network (EGNN) is a <Gloss name="gnn">message passing</Gloss> network on nodes that carry a
+feature vector $\hvec_i \in \reals^d$ and a position $\xvec_i \in \reals^n$. Each layer computes edge messages from the
+two features and the squared distance $\norm{\xvec_i - \xvec_j}^2$, updates the features from the summed messages, and
+moves each position along the relative vectors $\xvec_i - \xvec_j$ by weights computed from the messages. Rotating,
+reflecting or translating the input positions leaves the output features unchanged and moves the output positions the
+same way <Cite id="satorras2021egnn" />.
 </Definition>
 
 ## Intuition
 
-## Details
+A molecule, a particle system or a protein is a set of points in space with a feature on each point, such as an atom
+type or a charge. Its energy does not change when the whole system is rotated or shifted. The forces on its atoms and
+the velocities of its particles turn with it. A network that predicts these quantities should have the same
+behaviour, for every input, without learning it from rotated copies of the data.
+
+A <NoteLink to="message-passing-neural-network">message passing network</NoteLink> already handles one symmetry of
+such data: relabelling the nodes relabels the outputs. It does not handle the geometric symmetries. If its messages
+read the coordinates as plain numbers, a rotated molecule gives unrelated outputs. If its messages read only the
+distances between atoms, as SchNet does <Cite id="schutt2017schnet" />, every output is unchanged by rotations,
+which is right for an energy and wrong for a force or a displacement, since those must turn.
+
+The <Gloss name="egnn" /> keeps both kinds of output with one rule. Quantities that should not change are computed only
+from quantities that do not change: features and distances. Quantities that should turn are built as sums of relative
+position vectors $\xvec_i - \xvec_j$, weighted by numbers of the first kind. A weighted sum of vectors turns when the
+vectors turn, and the weights do not. Earlier networks with vector outputs, such as tensor field networks and the
+<NoteLink to="se3-equivariant-networks">SE(3)-Transformer</NoteLink>, build their features from spherical harmonics; the
+EGNN needs none, and its construction works the same in any dimension $n$.
+
+## The layer
+
+A graph has $N$ nodes and an edge set; node $i$ has the neighbours $\Ncal(i)$. For a point cloud with no given
+edges, $\Ncal(i)$ is every other node, or every node within a cut-off radius. Each edge may carry attributes
+$\avec_{ij}$, such as a bond type. Layer $l$ maps features $\hvec_i^{l} \in \reals^{d}$ and positions
+$\xvec_i^{l} \in \reals^n$ to new ones:
+
+$$
+\begin{aligned}
+\mvec_{ij} &= \phi_e\paren{\hvec_i^{l}, \hvec_j^{l}, \norm{\xvec_i^{l} - \xvec_j^{l}}^2, \avec_{ij}}, \\
+\xvec_i^{l+1} &= \xvec_i^{l} + C \sum_{j \in \Ncal(i)} \paren{\xvec_i^{l} - \xvec_j^{l}}\, \phi_x(\mvec_{ij}), \\
+\mvec_i &= \sum_{j \in \Ncal(i)} \mvec_{ij}, \qquad
+\hvec_i^{l+1} = \phi_h\paren{\hvec_i^{l}, \mvec_i}.
+\end{aligned}
+$$
+
+The edge network $\phi_e$ returns a message
+$\mvec_{ij} \in \reals^{d_m}$. The coordinate network $\phi_x$ maps a message to one number, the weight of the relative
+vector $\xvec_i - \xvec_j$; a positive weight pushes $i$ away from $j$ and a negative one pulls it closer. The node
+network $\phi_h$ is the update of an ordinary message passing layer. All three are small <Gloss name="mlp" />s with
+<Gloss name="silu" /> activations, shared by all nodes and edges. The constant $C$ averages the coordinate update;
+Satorras et al. use $C = 1/(N - 1)$ on fully connected graphs <Cite id="satorras2021egnn" />. The only change from an
+ordinary message passing layer is the squared distance in $\phi_e$ and the line that moves $\xvec_i$.
+
+A network stacks $L$ such layers. Its outputs are the final features, for invariant predictions such as an energy
+after a sum over nodes, and the final positions, whose displacement $\xvec_i^{L} - \xvec_i^{0}$ is a vector per
+node, for equivariant predictions such as a force or a future position.
+
+## Why the layer is equivariant
+
+The group $E(n)$ contains every map $\xvec \mapsto \Qmat\xvec + \gvec$ with $\Qmat \in \reals^{n \times n}$
+orthogonal, $\Qmat^\tr\Qmat = \I$, and $\gvec \in \reals^n$. The matrix $\Qmat$ is a rotation, or a rotation
+combined with a reflection, and $\gvec$ is a translation. The claim is that moving every input position by the same
+$\Qmat$ and $\gvec$ leaves $\hvec_i^{l+1}$ unchanged and sends $\xvec_i^{l+1}$ to
+$\Qmat\xvec_i^{l+1} + \gvec$. The argument has four steps.
+
+**Relative vectors turn and ignore translation.** The moved positions have differences
+$(\Qmat\xvec_i + \gvec) - (\Qmat\xvec_j + \gvec) = \Qmat(\xvec_i - \xvec_j)$. The translation cancels.
+
+**Distances do not change.** The squared distance of the moved pair is $\norm{\Qmat(\xvec_i - \xvec_j)}^2$, which
+expands to $(\xvec_i - \xvec_j)^\tr \Qmat^\tr \Qmat (\xvec_i - \xvec_j)$. Because $\Qmat^\tr\Qmat = \I$, it equals
+$\norm{\xvec_i - \xvec_j}^2$.
+
+**Messages and features do not change.** The inputs of $\phi_e$ are features, which the motion does not touch, and
+squared distances, which it leaves unchanged. So every $\mvec_{ij}$ is the same number vector as before, and so are
+$\mvec_i$ and $\hvec_i^{l+1}$.
+
+**The coordinate update moves with the input.** Substituting the first three steps,
+
+$$
+(\Qmat\xvec_i + \gvec) + C\sum_{j} \Qmat(\xvec_i - \xvec_j)\, \phi_x(\mvec_{ij})
+= \Qmat\paren{\xvec_i + C\sum_j (\xvec_i - \xvec_j)\, \phi_x(\mvec_{ij})} + \gvec
+= \Qmat\xvec_i^{l+1} + \gvec,
+$$
+
+since $\Qmat$ is linear and the weights $\phi_x(\mvec_{ij})$ are numbers. Composition then carries the property
+through any number of layers, as in <NoteLink to="symmetry-and-equivariance" />. The sums over neighbours make each
+layer permutation-equivariant as well.
+
+The argument also shows what would break it. A message that reads $\xvec_i$ itself, an absolute coordinate,
+changes under translation. A coordinate update that applies an elementwise nonlinearity to $\xvec_i - \xvec_j$
+changes under rotation, because a rotation mixes the coordinates. The weights may be any function of invariants; the
+vectors they multiply must enter linearly. Villar et al. show that this form is general: every $O(n)$-equivariant
+function of a set of vectors can be written as a sum of those vectors weighted by functions of their inner products
+<Cite id="villar2021scalars" />.
+
+<Derivation title="The velocity variant">
+For dynamics, each node also carries an initial velocity $\vvec_i^{\text{init}}$, which turns under $\Qmat$ and
+ignores $\gvec$. The layer computes a velocity and then a position:
+
+$$
+\vvec_i^{l+1} = \phi_v\paren{\hvec_i^{l}}\, \vvec_i^{\text{init}} + C\sum_{j} (\xvec_i^{l} - \xvec_j^{l})\,
+\phi_x(\mvec_{ij}), \qquad \xvec_i^{l+1} = \xvec_i^{l} + \vvec_i^{l+1},
+$$
+
+where $\phi_v$ returns one number per node. Under the motion, $\phi_v(\hvec_i)$ is unchanged and multiplies
+$\Qmat\vvec_i^{\text{init}}$, and the sum becomes $\Qmat$ times the old sum, so the new velocity becomes
+$\Qmat\vvec_i^{l+1}$. Adding it to $\Qmat\xvec_i^{l} + \gvec$ gives $\Qmat\xvec_i^{l+1} + \gvec$. With zero
+initial velocity the variant is the plain layer <Cite id="satorras2021egnn" />.
+</Derivation>
 
 ## Worked example
 
+Take $N = 3$ particles in the plane at $\xvec_1 = (0, 0)$, $\xvec_2 = (2, 0)$ and $\xvec_3 = (0, 1)$, with scalar
+features $h = (1, 1, 2)$. Use one layer on the complete graph with hand-picked functions in place of trained networks:
+the message $m_{ij} = h_i h_j / (1 + \norm{\xvec_i - \xvec_j}^2)$, the coordinate weight $\phi_x(m) = m$, the
+feature update $h_i' = h_i + m_i$, and $C = 1/(N - 1) = 1/2$.
+
+**Distances and messages.** The squared distances are $4$ for the pair $(1, 2)$, $1$ for $(1, 3)$ and $5$ for
+$(2, 3)$. The messages are $m_{12} = 1 \cdot 1 / 5 = 0.2$, $m_{13} = 1 \cdot 2 / 2 = 1$ and
+$m_{23} = 1 \cdot 2 / 6 = 0.333$, and each is the same in both directions.
+
+**Features.** Node 1 receives $m_1 = 0.2 + 1 = 1.2$, node 2 receives $0.2 + 0.333 = 0.533$ and node 3 receives
+$1 + 0.333 = 1.333$. The new features are $h' = (2.2, 1.533, 3.333)$.
+
+**Positions.** Node 1 is pushed away from node 2 along $(-2, 0)$ with weight $0.2$ and away from node 3 along
+$(0, -1)$ with weight $1$:
+$\xvec_1' = (0, 0) + \tfrac{1}{2}\brack{0.2\,(-2, 0) + 1\,(0, -1)} = (-0.2, -0.5)$. In the same way,
+$\xvec_2' = (2, 0) + \tfrac12\brack{0.2\,(2, 0) + 0.333\,(2, -1)} = (2.533, -0.167)$ and
+$\xvec_3' = (0, 1) + \tfrac12\brack{1\,(0, 1) + 0.333\,(-2, 1)} = (-0.333, 1.667)$.
+
+**Rotate the input.** A quarter turn, $\Qmat(a, b) = (-b, a)$, moves the particles to $(0, 0)$, $(0, 2)$ and
+$(-1, 0)$. The distances are unchanged, so the messages and $h'$ are unchanged. Node 2 now moves to
+$(0, 2) + \tfrac12\brack{0.2\,(0, 2) + 0.333\,(1, 2)} = (0.167, 2.533)$, which is $\Qmat(2.533, -0.167)$. The
+other two nodes give $(0.5, -0.2) = \Qmat(-0.2, -0.5)$ and $(-1.667, -0.333) = \Qmat(-0.333, 1.667)$.
+
+**Translate the input.** Shifting every particle by $\gvec = (3, -1)$ leaves every difference, distance and message
+unchanged, so every new position is the old one plus $(3, -1)$: $\xvec_1' = (2.8, -1.5)$.
+
+**A layer on absolute coordinates fails.** Replace the relative vector by the neighbour's position:
+$\xvec_i' = \xvec_i + C\sum_j m_{ij}\, \xvec_j$. Before the shift, node 1 moves to $(0.2, 0.5)$. After the
+shift it moves to $(5, -1.1)$ instead of $(3.2, -0.5)$. The error is $C\, m_1\, \gvec = 0.6\,(3, -1)$, which is
+$(1.8, -0.6)$: the update depends on where the origin is.
+
+<EgnnEquivariance />
+
+## Uses and practice
+
+- **Dynamics.** On a charged 5-particle system in 3-D, predicting positions 1,000 steps ahead, an EGNN had a mean
+  squared error of 0.0071 against 0.0155 for a tensor field network and 0.0244 for an SE(3)-Transformer, with a
+  forward pass about 20 times faster than the SE(3)-Transformer <Cite id="satorras2021egnn" />. The cheaper layer
+  lost nothing on this task.
+- **Molecule generation.** Equivariant diffusion models generate 3-D molecules by denoising atom positions and types
+  with an EGNN, so the learned distribution over structures does not depend on the orientation of the coordinate
+  frame <Cite id="hoogeboom2022edm" />.
+- **Energies and forces.** An interatomic potential sums an invariant energy per atom from the final features and
+  takes forces as its negative gradient with respect to positions, which keeps them conservative. The gradient of an
+  invariant energy is automatically equivariant. <NoteLink to="machine-learned-interatomic-potentials" /> describes
+  the recipe. For the most accurate potentials, practitioners use networks with higher-order vector and tensor
+  features, such as NequIP and MACE, described in <NoteLink to="se3-equivariant-networks" />
+  <Cite id="duval2023hitchhiker" />.
+- **Sizes.** Satorras et al. used 4 layers of width 64 for the particle system and 7 layers of width 128 for the QM9
+  molecules <Cite id="satorras2021egnn" />. Molecular models replace the complete graph by a radius graph with a
+  cut-off of a few ångström. Implementations bound the coordinate step, with a tanh on $\phi_x$ or by dividing each
+  relative vector by $\norm{\xvec_i - \xvec_j} + 1$ <Cite id="hoogeboom2022edm" />.
+
+## Expressive power
+
+An EGNN layer sees the geometry only through pairwise distances to its neighbours. Two neighbourhoods with the same
+distances and features give the same messages, even when the angles between the neighbours differ. Stacking layers
+recovers some of this, because the coordinate updates carry directional information from one layer to the next:
+equivariant networks of this kind can tell apart geometric graphs that every network with invariant features only,
+such as SchNet, confuses <Cite id="joshi2023expressive" />. Networks whose features include higher-order tensors, such
+as the <NoteLink to="se3-equivariant-networks">SE(3)-equivariant networks</NoteLink>, carry angles directly and are more
+expressive still.
+
 ## Assumptions
 
+- **The task has the symmetry.** The target must be invariant or equivariant under all of $E(n)$. Gravity, an
+  external field or a fixed boundary picks out a direction and breaks the rotation symmetry.
+- **Reflections are symmetries.** $E(n)$ contains reflections, and squared distances cannot tell a configuration
+  from its mirror image. Properties that differ between the two hands of a chiral molecule are out of reach.
+- **The features carry no frame.** Node features must themselves be invariant: atom types, charges, masses. A feature
+  such as a raw coordinate, a dipole direction written as three numbers or an absolute angle breaks the property.
+
 ## Pitfalls
+
+- **Absolute positions leak in.** <NoteLink to="positional-encoding">Positional encodings</NoteLink>, a coordinate
+  concatenated to $\hvec_i$, or a global frame from the data loader make the network depend on the coordinate system,
+  and the equivariance error is no longer zero. The check is cheap: rotate and shift a test input and compare outputs,
+  as in the figure.
+- **Unbounded coordinate updates.** With an unbounded $\phi_x$, positions can move far in one layer and distances,
+  and therefore messages, explode. Bound the weight or normalise the relative vectors.
+- **Fully connected graphs scale quadratically.** $N$ nodes give $N(N - 1)$ messages per layer. Large systems need a
+  cut-off radius, which makes the network blind to interactions beyond it.
+- **Forces predicted directly are not conservative.** Reading a force off $\xvec_i^{L} - \xvec_i^{0}$ is equivariant
+  but need not be the gradient of any energy, and a molecular dynamics run driven by it can drift in energy. Take
+  forces as $-\nabla E$ when energy must be conserved.

@@ -6,19 +6,73 @@ tags: [large-language-models, multimodal, overview]
 aliases: ['vision-language models', 'VLMs']
 requires: [autoregressive-transformer-language-model, vision-transformer]
 related: [clip, multimodal-and-paired-data, modality-tokenisation, multimodal-representations]
-references: []
-status: stub
-updated: 2026-10-17
+references: [yin2024mllmsurvey, liu2024llava15, alayrac2022]
+status: draft
+updated: 2026-12-05
 ---
 
 <Definition>
-To be written.
+A multimodal <Gloss name="language-model">language model</Gloss> is a transformer language model whose inputs or outputs
+include images, audio, video or robot actions alongside text. Most are built by joining pretrained parts: an encoder
+turns the other modality into vectors, a trained connector maps them into the language model's token space, and the
+language model reasons over them and answers in text. Others are trained from scratch on one sequence of text and
+discrete image or audio tokens, and can generate every modality they read.
 </Definition>
 
 ## What it is for
 
+Text-only language models cannot see a chart, read a scanned form, hear a question or move a robot arm. Multimodal
+language models answer questions about images and documents, describe and compare pictures, transcribe and translate
+speech, hold spoken conversations, generate images, and control robots from camera images and spoken or written
+instructions. They reuse what a pretrained language model knows: LLaVA-1.5 turns a text model into one that discusses
+images in about a day of training on one eight-accelerator machine <Cite id="liu2024llava15" />. The survey of Yin and
+co-authors organises the field by architecture, training recipe and evaluation <Cite id="yin2024mllmsurvey" />.
+
 ## Main ideas
+
+**An encoder and a connector.** An image encoder, usually a <NoteLink to="vision-transformer" /> trained contrastively
+as in <NoteLink to="clip" />, turns an image into patch vectors. A connector maps them to the language model's width: an
+MLP projector keeps one token per patch, a resampler or Q-Former compresses the patches to a fixed number of learned
+queries, and Flamingo-style gated cross-attention feeds them to new layers inside a frozen model
+<Cite id="alayrac2022" />. The connector decides how many positions an image occupies, and so the cost of every prompt
+that contains one (<NoteLink to="vision-language-connectors" />).
+
+**Staged training.** A new connector is first aligned on image-caption pairs with the encoder and the language model
+frozen, then the connector and the language model are instruction-tuned on image conversations and question answering.
+Interleaved web documents and text-only data keep few-shot and text abilities. High-resolution images are cut into tiles
+plus a thumbnail, because the encoder has a fixed input size (<NoteLink to="training-multimodal-language-models" />).
+
+**One sequence for every modality.** A native model tokenises images with a
+<NoteLink to="vector-quantised-variational-autoencoder" /> and audio with a codec, adds the codes to the vocabulary, and
+trains one transformer on interleaved sequences. It generates images as it generates text, at the cost of long
+sequences, slow generation and training instabilities that text models do not show
+(<NoteLink to="native-multimodal-models" />).
+
+**Audio by features or by codec tokens.** Speech enters either as encoder features through a projector, about 25 per
+second, which serve understanding, or as residual codec tokens, which the model can also generate. Full-duplex models
+listen and speak at once (<NoteLink to="speech-and-audio-language-models" />).
+
+**Actions as another output.** A vision-language-action model fine-tunes a vision-language model on robot
+demonstrations, emitting binned action tokens or driving a continuous head trained by flow matching, so that knowledge
+from web images transfers to control (<NoteLink to="vision-language-action-models" />).
 
 ## How the notes fit together
 
+Start with <NoteLink to="vision-language-connectors" />: every other note assumes its patch vectors, visual tokens and
+token counts. <NoteLink to="training-multimodal-language-models" /> follows, with the losses, data and tiling that turn
+the parts into an assistant. <NoteLink to="native-multimodal-models" /> contrasts the connector design with early fusion
+over discrete tokens. <NoteLink to="speech-and-audio-language-models" /> applies both routes to audio.
+<NoteLink to="vision-language-action-models" /> extends the outputs from text to robot actions and comes last.
+
 ## Prerequisites and next steps
+
+The chapter assumes <NoteLink to="autoregressive-transformer-language-model">decoder-only language models</NoteLink>,
+the <NoteLink to="vision-transformer" /> and <NoteLink to="encoder-decoder-cross-attention">cross-attention</NoteLink>.
+<NoteLink to="supervised-fine-tuning" /> and the
+<NoteLink to="residual-quantised-variational-autoencoder">RQ-VAE</NoteLink> are needed for the training and audio notes.
+
+Related material lies in other Parts. Contrastive image-text encoders are in
+<NoteLink to="multimodal-representations" />, the data side (pairing, synchronising and arranging modalities) is in
+<NoteLink to="multimodal-and-paired-data" /> and <NoteLink to="modality-tokenisation" />, and image-text corpora are in
+<NoteLink to="image-text-datasets" />. Imitation learning for the robot policies is in
+<NoteLink to="behavioural-cloning" /> and <NoteLink to="diffusion-policies" />.

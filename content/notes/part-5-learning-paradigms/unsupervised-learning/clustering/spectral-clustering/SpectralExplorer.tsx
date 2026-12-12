@@ -1,146 +1,144 @@
-import { useMemo, useState } from 'react'
-import { Figure, ControlGroup, Select, NumberSelector, Plots, Plot, Points, Readout, useAxis } from 'aifn-render'
-import { circles, moons } from 'aifn-methods/data/synthetic'
-import { kmeans, spectralClustering } from 'aifn-methods/unsupervised/clustering'
-import { dataset } from 'aifn-compute/learning/estimators'
-import { stream } from 'aifn-compute/foundation/random'
-import { toFlat, toRows, type Tensor } from 'aifn-compute/foundation/tensor'
+import { useCallback, useMemo } from 'react'
+import { cartesian, points as pointLayer, type PointSet } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import type { Tokens } from 'omai-render/theme'
+import { generate } from 'omai-engine/data'
+import { circles, moons } from 'omai-engine/datasets'
+import { keyFromPath } from 'omai-engine/random'
+import { toArray } from 'omai-engine/tensor'
+import type { Vec2 } from '../_shared/centres'
+import { kmeans, spectralFit } from '../_shared/spectral-affinities'
 
 type Shape = 'circles' | 'moons'
 type ViewMode = 'compare' | 'embedding'
 
-const columns = (x: Tensor) => {
-  const rows = toRows(x)
-  return { x0: rows.map((r) => r[0]), x1: rows.map((r) => r[1]) }
+const SHAPES: { value: Shape; label: string }[] = [
+  { value: 'circles', label: 'concentric circles' },
+  { value: 'moons', label: 'interlocking moons' },
+]
+const VIEWS: { value: ViewMode; label: string }[] = [
+  { value: 'compare', label: 'k-means against spectral clustering' },
+  { value: 'embedding', label: 'spectral clusters and their embedding' },
+]
+
+/** Two clusters as two point sets in palette slots 0 and 1. */
+function clusterSets(t: Tokens, x: number[], y: number[], labels: ArrayLike<number>): PointSet[] {
+  return [0, 1].flatMap((c) => {
+    const idx = x.flatMap((_, i) => (labels[i] === c ? [i] : []))
+    return idx.length > 0
+      ? [
+          {
+            name: `cluster ${c + 1}`,
+            x: idx.map((i) => x[i]),
+            y: idx.map((i) => y[i]),
+            colour: c === 0 ? t.tab0 : t.tab1,
+            size: 6,
+          },
+        ]
+      : []
+  })
 }
 
-export function SpectralExplorer() {
-  const [shape, setShape] = useState<Shape>('circles')
-  const [lengthscale, setLengthscale] = useState(0.15)
-  const [view, setView] = useState<ViewMode>('compare')
+const columns = (rows: Vec2[]) => ({ x0: rows.map((r) => r[0]), x1: rows.map((r) => r[1]) })
 
-  const data = useMemo(() => {
-    if (shape === 'circles') {
-      return circles(stream('spectral/circles'), { n: 200, noise: 0.05, factor: 0.5 })
-    }
-    return moons(stream('spectral/moons'), { n: 200, noise: 0.08 })
+export function SpectralExplorer() {
+  const t = useTokens()
+  const { values, set } = useParams({ shape: 'circles' as Shape, lengthscale: 0.1, view: 'compare' as ViewMode })
+  const { shape, lengthscale, view } = values
+
+  // 200 points in sklearn's layout (evenly spaced angles plus Gaussian noise), outer ring or moon first.
+  const data = useMemo((): Vec2[] => {
+    const generated =
+      shape === 'circles'
+        ? generate(circles, {
+            knobs: { n: 200, noise: 0.05, factor: 0.5, shuffle: false },
+            key: keyFromPath(7, 1),
+          })
+        : generate(moons, { knobs: { n: 200, noise: 0.08, shuffle: false }, key: keyFromPath(7, 2) })
+    return (toArray(generated.data.x) as number[][]).map((r): Vec2 => [r[0], r[1]])
   }, [shape])
 
-  const cols = useMemo(() => columns(data.x), [data])
+  const cols = useMemo(() => columns(data), [data])
 
-  const km = useMemo(
-    () => kmeans({ k: 2, restarts: 5 }).fit(dataset(data.x), { stream: stream('spectral/km') }),
-    [data],
+  const kmLabels = useMemo(() => kmeans(data, 2, 5, keyFromPath(7, 3)), [data])
+
+  const sc = useMemo(() => spectralFit(data, lengthscale, 2, keyFromPath(7, 4)), [data, lengthscale])
+
+  const scLabels = sc.labels
+
+  const embedding = useMemo(() => ({ u0: sc.embedding.map((r) => r[0]), u1: sc.embedding.map((r) => r[1]) }), [sc])
+
+  const eigenvalues = sc.eigenvalues
+
+  const buildLeft = useCallback(
+    (fig: Figure) =>
+      cartesian([pointLayer(clusterSets(t, cols.x0, cols.x1, view === 'compare' ? kmLabels : scLabels))], {
+        figure: fig,
+        aspect: 'equal',
+        legend: false,
+        x: { label: view === 'compare' ? 'x₀ (k-means)' : 'x₀ (data space)' },
+        y: { label: 'x₁' },
+      }),
+    [t, cols, view, kmLabels, scLabels],
   )
 
-  const sc = useMemo(
-    () =>
-      spectralClustering({
-        k: 2,
-        affinity: { kind: 'rbf', lengthscale },
-        normaliseRows: true,
-      }).fit(dataset(data.x), { stream: stream('spectral/sc') }),
-    [data, lengthscale],
+  const buildRight = useCallback(
+    (fig: Figure) => {
+      const embedded = view === 'embedding'
+      return cartesian(
+        [pointLayer(clusterSets(t, embedded ? embedding.u0 : cols.x0, embedded ? embedding.u1 : cols.x1, scLabels))],
+        {
+          figure: fig,
+          aspect: 'equal',
+          legend: false,
+          x: { label: embedded ? 'u₁ (eigenvector 1)' : 'x₀ (spectral)', ...(embedded ? { limits: [-1.2, 1.2] } : {}) },
+          y: { label: embedded ? 'u₂ (eigenvector 2)' : 'x₁', ...(embedded ? { limits: [-1.2, 1.2] } : {}) },
+        },
+      )
+    },
+    [t, cols, embedding, view, scLabels],
   )
-
-  const kmLabels = useMemo(() => toFlat(km.decide(data.x)), [km, data])
-  const scLabels = useMemo(() => toFlat(sc.labels), [sc])
-
-  const embedding = useMemo(() => {
-    const rows = toRows(sc.embedding)
-    return { u0: rows.map((r) => r[0]), u1: rows.map((r) => r[1]) }
-  }, [sc])
-
-  const eigenvalues = useMemo(() => toFlat(sc.eigenvalues), [sc])
-
-  // Axis hooks for 2D data
-  const ax = useAxis({ label: view === 'compare' ? 'x₀ (k-means)' : 'x₀ (data space)' })
-  const ay = useAxis({ label: 'x₁', equal: ax })
-
-  const bx = useAxis({
-    label: view === 'compare' ? 'x₀ (spectral)' : 'u₁ (eigenvector 1)',
-    ...(view === 'embedding' ? { range: [-1.2, 1.2] } : {}),
-  })
-  const by = useAxis({
-    label: view === 'compare' ? 'x₁' : 'u₂ (eigenvector 2)',
-    equal: bx,
-    ...(view === 'embedding' ? { range: [-1.2, 1.2] } : {}),
-  })
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Spectral clustering against k-means"
-      purpose="k-means cuts the raw feature space into convex Voronoi cells, making it impossible to separate concentric rings or interleaved manifolds; spectral clustering projects onto the bottom eigenvectors of the normalised graph Laplacian, where non-linear manifolds unroll into easily separable clusters."
-      defaultSize="L"
       controls={
-        <ControlGroup title="Clustering configuration">
-          <Select
-            label="dataset"
-            value={shape}
-            onChange={(v) => setShape(v as Shape)}
-            options={[
-              { value: 'circles', label: 'concentric circles' },
-              { value: 'moons', label: 'interlocking moons' },
-            ]}
-          />
-          <NumberSelector
-            label="affinity lengthscale ℓ"
+        <>
+          <Select label="dataset" value={shape} onChange={(v) => set({ shape: v })} options={SHAPES} />
+          <NumberField
+            label="affinity width σ"
             value={lengthscale}
-            onChange={(v) => setLengthscale(Math.max(0.02, Math.min(1.0, v)))}
+            onChange={(v) => set({ lengthscale: Math.max(0.02, Math.min(1.0, v)) })}
             min={0.02}
             max={1.0}
             step={0.01}
-            suggestions={[0.05, 0.1, 0.15, 0.25, 0.5]}
+            ladder={[0.05, 0.1, 0.15, 0.25, 0.5]}
           />
-          <Select
-            label="view mode"
-            value={view}
-            onChange={(v) => setView(v as ViewMode)}
-            options={[
-              { value: 'compare', label: 'k-means vs Spectral in 2D' },
-              { value: 'embedding', label: 'Spectral clusters & 2D Laplacian embedding' },
-            ]}
-          />
-        </ControlGroup>
-      }
-      readouts={
-        <>
-          <Readout
-            label="top eigenvalues"
-            value={eigenvalues
-              .slice(0, 3)
-              .map((v) => v.toFixed(4))
-              .join(', ')}
-          />
-          <Readout label="connected components" value={sc.components} />
-          <Readout
-            label="eigengap (λ₂ - λ₁)"
-            value={eigenvalues.length >= 2 ? (eigenvalues[1] - eigenvalues[0]).toFixed(4) : '—'}
-          />
+          <Select label="view" value={view} onChange={(v) => set({ view: v })} options={VIEWS} />
         </>
       }
-      caption="Left plot shows either raw k-means partition (which divides the plane with a linear cut) or the spectral result. Right plot contrasts the spectral clustering in 2D or reveals the normalised Laplacian eigenvector coordinates (u₁, u₂), where points on separate manifolds collapse onto distinct orthogonal poles on the unit circle."
+      readouts={[
+        {
+          label: 'two largest eigenvalues of D^(−1/2) W D^(−1/2)',
+          value: eigenvalues
+            .slice(0, 2)
+            .map((v) => v.toFixed(4))
+            .join(', '),
+        },
+        {
+          label: 'second eigenvalue of the normalised Laplacian',
+          value: sc.laplacianEigenvalues.length >= 2 ? sc.laplacianEigenvalues[1].toFixed(4) : '—',
+        },
+      ]}
+      caption="Two hundred points on two concentric circles or two interlocking moons, clustered into two groups with a Gaussian affinity of width σ. In the comparison view the left panel shows k-means, whose clusters are the two half-planes of a straight cut, and the right panel shows spectral clustering. In the embedding view the left panel shows the spectral clusters and the right panel each point at its row of the row-normalised eigenvector matrix (u₁, u₂): points of one connected group land together on the unit circle. The readouts give the two largest eigenvalues of the normalised affinity D^(−1/2) W D^(−1/2), which equal 1 minus the two smallest of the normalised Laplacian. A second eigenvalue near 1 means two nearly disconnected groups; a large σ joins the groups and lowers it."
     >
-      <Plots cols={2}>
-        <Plot x={ax} y={ay} legend={false}>
-          <Points
-            name="left-points"
-            x={cols.x0}
-            y={cols.x1}
-            group={view === 'compare' ? kmLabels : scLabels}
-            groupNames={['cluster 1', 'cluster 2']}
-          />
-        </Plot>
-        <Plot x={bx} y={by} legend={false}>
-          <Points
-            name="right-points"
-            x={view === 'compare' ? cols.x0 : embedding.u0}
-            y={view === 'compare' ? cols.x1 : embedding.u1}
-            group={scLabels}
-            groupNames={['cluster 1', 'cluster 2']}
-          />
-        </Plot>
-      </Plots>
-    </Figure>
+      <div className="grid gap-4 md:grid-cols-2">
+        <ResponsiveChart className="min-w-0" aspect={720 / 360} narrowAspect={1} build={buildLeft} />
+        <ResponsiveChart className="min-w-0" aspect={720 / 360} narrowAspect={1} build={buildRight} />
+      </div>
+    </FigureFrame>
   )
 }

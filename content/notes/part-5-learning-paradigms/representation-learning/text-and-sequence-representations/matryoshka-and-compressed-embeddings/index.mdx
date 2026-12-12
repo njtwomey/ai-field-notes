@@ -2,27 +2,160 @@
 title: 'Matryoshka and compressed embeddings'
 kind: technique
 summary: 'Matryoshka representation learning sums the training loss over nested prefixes of the embedding, so its first 64 or 128 coordinates work as a smaller embedding. Scalar, binary and product quantisation shrink stored vectors further; recall falls as dimensions and bits drop.'
-tags: [representation-learning, embeddings, retrieval, quantisation]
+tags: [representation-learning, embeddings, retrieval, quantisation, worked-example]
 aliases: ['Matryoshka representation learning', 'embedding truncation', 'embedding quantisation']
 requires: [text-embedding-models]
 related: [product-quantisation, scalar-quantisation-and-binary-codes, approximate-nearest-neighbour-search]
-references: []
-status: stub
-updated: 2026-10-17
+references: [kusupati2022, openai2024embeddings, shakir2024, jegou2011]
+status: draft
+updated: 2026-12-05
 ---
 
+import { NestedPrefixes } from './NestedPrefixes'
+
 <Definition>
-To be written.
+Matryoshka <NoteLink to="representation-learning">representation learning</NoteLink> trains an embedding
+$\zvec \in \reals^d$ so that every prefix $\zvec_{1:m}$, the first $m$ coordinates for $m$ in a nested set such as
+$\{64, 128, 256, \dots, d\}$, is itself a usable embedding. It does so by adding the training loss of each prefix to the
+loss of the full vector <Cite id="kusupati2022" />. Compressed embeddings shrink stored vectors further by storing each
+coordinate in fewer bits: 8-bit integers, single sign bits, or the codebook indices of
+<NoteLink to="product-quantisation">product quantisation</NoteLink>.
 </Definition>
 
 ## Problem
 
+A <NoteLink to="text-embedding-models">text embedding model</NoteLink> with $d = 1024$ stores each vector in 1024
+float32 numbers, 4096 bytes. A corpus of 100 million passages then needs about 410 GB for its vectors alone, before any
+index. Search cost grows with the same numbers: an exact search reads every stored byte, and an
+<NoteLink to="approximate-nearest-neighbour-search">approximate index</NoteLink> still compares the query with many
+stored vectors.
+
+Two ways to shrink a vector are to keep fewer coordinates and to store each coordinate in fewer bits. Neither is free.
+An ordinary model has no reason to order its coordinates by importance, so its first 256 of 1024 coordinates carry no
+more of the ranking information than any other 256. Storing coordinates in fewer bits adds rounding error to every
+similarity.
+
 ## Mechanism
+
+### Nested prefixes
+
+Let $f(x) \in \reals^d$ be the embedding of text $x$ and $f(x)_{1:m}$ its first $m$ coordinates. Let $\Lcal_m$ be the
+<NoteLink to="contrastive-learning">contrastive loss</NoteLink> of the model computed on the prefixes alone, each prefix
+normalised to unit length. The Matryoshka loss is
+
+$$
+\Lcal_{\text{MRL}} = \sum_{m \in \Mcal} c_m \, \Lcal_m ,
+$$
+
+where $\Mcal$ is the set of nested sizes and $c_m \ge 0$ their weights, usually equal. The model, the batch and the
+negatives are unchanged; only the loss is evaluated $\abs{\Mcal}$ times on slices of the same vectors. Because
+$\Lcal_m$ for small $m$ only sees the first coordinates, training pushes the information that matters most for ranking
+into the front of the vector. The later coordinates add detail <Cite id="kusupati2022" />.
+
+At deployment the vector is cut to any size in $\Mcal$ and renormalised. Kusupati et al. reported embeddings up to 14
+times smaller for the same ImageNet-1K classification accuracy, and up to 14 times faster large-scale retrieval
+<Cite id="kusupati2022" />. OpenAI's text-embedding-3 models were trained this way and accept a requested dimension.
+Cut to 256 dimensions, text-embedding-3-large still beat the full 1536-dimensional text-embedding-ada-002 on MTEB
+<Cite id="openai2024embeddings" />.
+
+### Fewer bits per coordinate
+
+- **8-bit integers.** Each coordinate $j$ gets a scale $s_j = \max_i \abs{z_{ij}} / 127$ fitted on a sample of stored
+  vectors, and is stored as the integer $\operatorname{round}(z_{ij} / s_j)$. Vectors take a quarter of the space of
+  float32. <NoteLink to="scalar-quantisation-and-binary-codes">Scalar quantisation and binary codes</NoteLink> covers
+  the scale and zero-point choices.
+- **Sign bits.** Each coordinate is stored as one bit, its sign, so vectors take $1/32$ of the space. Two codes are
+  compared by Hamming distance, the number of differing bits, with an XOR and a population count per 64 bits.
+- **Rescoring.** A first pass ranks by the cheap codes and keeps a few times more candidates than needed. A second pass
+  reranks those candidates by a more exact score. Shakir, Aarsen and Lee rescored with the dot product of the float
+  query and each candidate's signs, so no float passage vectors need storing. On MTEB retrieval, sign bits kept about
+  92.5% of the float32 score without rescoring and about 96% with it, and 8-bit integers about 97% for one model without
+  rescoring <Cite id="shakir2024" />.
+- **Product quantisation.** The vector is split into sub-vectors, and each is replaced by the index of its nearest
+  centroid in a small codebook <Cite id="jegou2011" />. A vector becomes a few bytes, and distances come from lookup
+  tables.
+
+Truncation and quantisation combine. A Matryoshka vector cut to 256 coordinates and stored as 8-bit integers takes 256
+bytes instead of 4096.
+
+### Truncating trained encoders
+
+The figure trains two copies of the same small bi-encoder from the paraphrase-retrieval task of the
+<NoteLink to="text-embedding-models">text embedding models</NoteLink> note, with 32 dimensions. One minimises the
+ordinary contrastive loss on its full vectors. The other minimises the mean of the losses on its first 2, 4, 8, 16 and
+32 coordinates. Both are then cut and compressed, and each point plots recall at 1 against the bytes stored per vector.
+
+<NestedPrefixes />
+
+At the defaults (800 steps), the ordinary encoder cut to 8 coordinates ranks the right passage first for 0.14 of
+held-out queries, and the Matryoshka encoder for 0.26. At 4 coordinates the two score 0.05 and 0.12. At the full 32
+coordinates the ordinary encoder is ahead, 0.45 against 0.40: in this small model the nested losses cost some full-size
+accuracy. Storing the Matryoshka vectors as 8-bit integers changes recall at 1 by at most 0.01 at every size. Sign bits
+lose half: 32 bits score 0.20 against 0.40 for the float vectors they came from, and rescoring the 40 best by the float
+query raises that to 0.24. With 32 coordinates, one bit each cannot keep the fine differences between close passages;
+the retention figures above came from models with hundreds of dimensions or more.
 
 ## Worked example
 
+Take $d = 4$, temperature $\tau = 0.1$, and a query $\qvec = (1, 0, 1, 0) / \sqrt{2}$ with one relevant passage
+$\pvec^+ = (0.6, 0.5, 0.6, 0.1)$ and one negative $\pvec^- = (0.9, 0.1, -0.4, 0.1)$.
+
+1. **Full vectors.** $\qvec \cdot \pvec^+ = 1.2 / \sqrt{2} = 0.849$ and $\norm{\pvec^+} = \sqrt{0.98} = 0.990$, so
+   the cosine is 0.857. For the negative, $\qvec \cdot \pvec^- = 0.5 / \sqrt{2} = 0.354$ and
+   $\norm{\pvec^-} = \sqrt{0.99} = 0.995$, a cosine of 0.355. The relevant passage ranks first.
+2. **First two coordinates.** The prefix of the query is $(1, 0)$. The cosines become $0.6 / \norm{(0.6, 0.5)} = 0.768$
+   for $\pvec^+$ and $0.9 / \norm{(0.9, 0.1)} = 0.994$ for $\pvec^-$. The negative now ranks first: the coordinate that
+   separated them was the third, which truncation drops.
+3. **Ordinary loss.** On the full vectors the InfoNCE loss is
+   $\log\paren{1 + e^{(0.355 - 0.857) / 0.1}} = \log(1 + e^{-5.02}) = 0.0066$. It is nearly zero, so ordinary training
+   has no reason to change anything.
+4. **Matryoshka loss.** The prefix term adds $\log\paren{1 + e^{(0.994 - 0.768) / 0.1}} = \log(1 + e^{2.26}) = 2.36$.
+   With $\Mcal = \{2, 4\}$ and equal weights $\tfrac12$, the loss is $\tfrac12 (2.36 + 0.0066) = 1.18$. Almost all
+   of it comes from the prefix, and its gradient moves the separating information into the first two coordinates.
+5. **8-bit storage of $\pvec^+$.** Suppose the scale of coordinate 3 is $s_3 = 0.9 / 127 = 0.00709$. Then
+   $0.6 / 0.00709 = 84.7$ is stored as 85 and read back as $85 \times 0.00709 = 0.602$, an error of 0.002.
+6. **Sign bits.** $\pvec^+$ becomes $(+, +, +, +)$ and $\pvec^-$ becomes $(+, +, -, +)$. The query becomes
+   $(+, +, +, +)$, because a zero counts as positive. The Hamming distances are 0 and 1, so the ranking survives here,
+   but any passage with all four coordinates positive would tie with $\pvec^+$.
+
 ## Cost
+
+Training adds one loss evaluation per nested size on slices of vectors that are already computed. For a transformer
+encoder this is negligible next to the forward and backward passes. Inference costs nothing extra: the model computes
+the full vector, and the user keeps the prefix.
+
+| Storage for 100 million vectors, $d = 1024$ | Bytes per vector | Total  |
+| ------------------------------------------- | ---------------- | ------ |
+| float32, all coordinates                    | 4096             | 410 GB |
+| float32, first 256 coordinates              | 1024             | 102 GB |
+| 8-bit integers, all coordinates             | 1024             | 102 GB |
+| 8-bit integers, first 256 coordinates       | 256              | 26 GB  |
+| sign bits, all coordinates                  | 128              | 13 GB  |
+
+Search time on an exact scan falls in proportion to the bytes read. Sign-bit comparison is faster again, because XOR
+and population count replace multiply-adds; Shakir, Aarsen and Lee measured a mean speed-up of about 25 times over
+float32 on <Gloss name="cpu" /> <Cite id="shakir2024" />.
 
 ## Trade-offs
 
+- **Truncation against quantisation.** Truncating a Matryoshka vector keeps exact float arithmetic and works with any
+  index, but drops information outright. Quantisation keeps every coordinate but rounds it. At equal bytes, 8-bit
+  integers of the full vector and float32 of a quarter of the coordinates take the same space; which is better depends
+  on how much the model packed into the prefix.
+- **Sign bits need many dimensions.** With hundreds of dimensions, sign bits keep most of the ranking quality, and
+  rescoring recovers most of the rest. With tens of dimensions, as in the figure, the same codes lose half of it.
+- **Product quantisation against both.** Product quantisation needs a trained codebook and per-query lookup tables, but
+  reaches any chosen number of bytes per vector, down to a few.
+- **Full-size accuracy.** The nested losses compete with the full-size loss. In the figure's small model the full
+  vectors lose some accuracy, so the full-size score needs checking as well as the prefixes.
+
 ## Pitfalls
+
+- **Truncating a model not trained for it.** Cutting an ordinary embedding to its first $m$ coordinates discards an
+  arbitrary share of its information; in the figure, recall at 1 at 8 coordinates is 0.14 against 0.26.
+- **Forgetting to renormalise.** A truncated prefix has a smaller norm that differs between vectors. Cosine similarity
+  must be computed on the renormalised prefix, or dot products will favour vectors with large leading coordinates.
+- **Calibrating scales on the wrong sample.** Scales fitted on vectors from another domain clip coordinates that fall
+  outside the observed range, and every clipped coordinate is wrong.
+- **Mixing sizes in one index.** Vectors truncated to different sizes, or quantised with different scales, are not
+  comparable. An index holds one size and one encoding.

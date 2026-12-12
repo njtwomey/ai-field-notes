@@ -1,28 +1,260 @@
 ---
-title: 'Online mirror descent'
+title: Online mirror descent
 kind: technique
-summary: 'Online mirror descent steps in a dual space defined by a mirror map and maps back by a Bregman projection. On the simplex with the negative-entropy map it is the exponentiated-gradient form of Hedge, with regret $O(\sqrt{T\log d})$ against $O(\sqrt{Td})$ for online gradient descent.'
-tags: [online-learning, regret, optimisation, convexity]
-aliases: ['OMD', 'Bregman projection', 'lazy mirror descent']
+summary: 'Online mirror descent takes each gradient step in the dual space of a mirror map $\psi$ and maps back by a Bregman projection. Its regret is $D_\psi(\uvec, \wvec_1)/\eta + (\eta/2)\sum_t\norm{\gvec_t}_*^2$; on the simplex with negative entropy that gives $\sqrt{2T\ln N}$ against $\sqrt{TN}$ for Euclidean steps.'
+tags: [online-learning, regret, optimisation, convexity, worked-example]
+aliases: [OMD, Bregman projection, lazy mirror descent, greedy mirror descent, online exponentiated gradient]
 requires: [online-gradient-descent, mirror-descent]
-related: [follow-the-regularised-leader, hedge-and-exponential-weights]
-references: []
-status: stub
-updated: 2026-10-17
+partOf: [online-learning]
+related: [follow-the-regularised-leader, hedge-and-exponential-weights, adaptive-online-methods, bregman-divergences-and-scoring-rules, online-convex-optimisation]
+references: [kivinen1997, beck2003, shalevshwartz2012, hazan2016, orabona2019]
+status: draft
+updated: 2026-12-11
 ---
 
+import { SimplexPaths } from './SimplexPaths'
+
 <Definition>
-To be written.
+**Online mirror descent** (OMD) is an algorithm for <NoteLink to="online-convex-optimisation" />. It fixes a
+differentiable, strictly convex **mirror map** $\psi$ and its Bregman divergence
+$D_\psi(\uvec, \wvec) = \psi(\uvec) - \psi(\wvec) - \inner{\nabla\psi(\wvec)}{\uvec - \wvec}$. After playing
+$\wvec_t \in \Wcal$ and observing a subgradient $\gvec_t \in \partial f_t(\wvec_t)$, it steps in the dual space and
+projects back in the divergence:
 </Definition>
+
+$$
+\begin{aligned}
+\nabla\psi(\tilde\wvec_{t+1}) &= \nabla\psi(\wvec_t) - \eta\gvec_t, \\
+\wvec_{t+1} &= \argmin_{\wvec \in \Wcal} D_\psi(\wvec, \tilde\wvec_{t+1}).
+\end{aligned}
+$$
+
+The two steps together are
+$\wvec_{t+1} = \argmin_{\wvec \in \Wcal}\paren{\eta\inner{\gvec_t}{\wvec} + D_\psi(\wvec, \wvec_t)}$. With
+$\psi(\wvec) = \tfrac12\norm{\wvec}_2^2$ the divergence is $\tfrac12\norm{\uvec - \wvec}_2^2$ and OMD is
+<NoteLink to="online-gradient-descent" />. With the negative entropy on the probability simplex it is the exponentiated
+gradient update of Kivinen and Warmuth <Cite id="kivinen1997" />.
 
 ## Problem
 
+<NoteLink to="online-gradient-descent" /> (OGD) measures both the step and the distance to the comparator in the
+Euclidean norm. Its regret bound $DG\sqrt{T}$ multiplies the Euclidean diameter $D$ of the decision set by a bound $G$
+on the Euclidean norm of the gradients. Some problems are badly described by these two numbers.
+
+On the probability simplex $\Delta_N = \set{\wvec \in \reals^N : \wvec \ge \zeros, \ones\transpose\wvec = 1}$ of $N$
+experts, the losses of prediction with expert advice are linear, $f_t(\wvec) = \inner{\lvec_t}{\wvec}$, with each
+expert's loss $\ell_{t,i} \in [0, 1]$. The diameter is small, $D = \sqrt2$, but the gradient $\lvec_t$ can have
+Euclidean norm $\sqrt N$. OGD's bound grows as $\sqrt{TN}$. The entries of $\lvec_t$ are bounded by $1$ whatever $N$ is,
+so a method that measures gradients in the max norm $\norm{\cdot}_\infty$ can avoid the factor $\sqrt N$. Online mirror
+descent is that method: the mirror map chooses the norm in which steps are taken, and the gradients are measured in its
+dual norm.
+
+OMD keeps the structure of OGD, a gradient step followed by a projection onto $\Wcal$. It changes the geometry of both:
+the step is taken on $\nabla\psi(\wvec)$ instead of on $\wvec$, and the projection minimises $D_\psi$ instead of the
+Euclidean distance. The offline version, for one fixed objective, is <NoteLink to="mirror-descent" />
+<Cite id="beck2003" />; this note treats the online version and its regret.
+
 ## Mechanism
+
+**Notation.** $\norm{\cdot}$ is a norm on $\reals^d$ and
+$\norm{\gvec}_* = \max_{\norm{\vvec} \le 1}\inner{\gvec}{\vvec}$ its dual norm. The mirror map $\psi$ is **$1$-strongly
+convex** with respect to $\norm{\cdot}$ if $D_\psi(\uvec, \wvec) \ge \tfrac12\norm{\uvec - \wvec}^2$ for all
+$\uvec, \wvec$ in its domain. The regret against $\uvec \in \Wcal$ is
+$R_T(\uvec) = \sum_{t=1}^{T}\paren{f_t(\wvec_t) - f_t(\uvec)}$, and by the linearisation argument of
+<NoteLink to="online-convex-optimisation" /> it is at most $\sum_t\inner{\gvec_t}{\wvec_t - \uvec}$.
+
+**Three facts about Bregman divergences** carry the analysis.
+
+- **Three-point identity.** For any $\avec, \bvec, \cvec$ in the domain of $\psi$, the identity $(\ast)$ below holds.
+  Expanding the three divergences from the definition, the $\psi$ values cancel and the inner products combine to the
+  left side.
+- **Bregman projections do not increase divergences to points of $\Wcal$.** If
+  $\wvec' = \argmin_{\wvec \in \Wcal}D_\psi(\wvec, \vvec)$, then $D_\psi(\uvec, \wvec') \le D_\psi(\uvec, \vvec)$ for
+  every $\uvec \in \Wcal$. This is the generalised Pythagorean inequality, proved below; for the Euclidean map it is the
+  non-expansiveness of projection used in <NoteLink to="online-gradient-descent" />.
+- **Divergences are at least half a squared norm** when $\psi$ is $1$-strongly convex with respect to $\norm{\cdot}$.
+
+$$
+\begin{aligned}
+&\inner{\nabla\psi(\bvec) - \nabla\psi(\avec)}{\cvec - \avec} \\
+&\quad = D_\psi(\cvec, \avec) + D_\psi(\avec, \bvec) - D_\psi(\cvec, \bvec). \qquad (\ast)
+\end{aligned}
+$$
+
+**One round.** Apply the three-point identity with $\avec = \wvec_t$, $\bvec = \tilde\wvec_{t+1}$ and $\cvec = \uvec$.
+The dual step gives $\nabla\psi(\tilde\wvec_{t+1}) - \nabla\psi(\wvec_t) = -\eta\gvec_t$, so
+
+$$
+\eta\inner{\gvec_t}{\wvec_t - \uvec} = D_\psi(\uvec, \wvec_t) - D_\psi(\uvec, \tilde\wvec_{t+1}) + D_\psi(\wvec_t, \tilde\wvec_{t+1}).
+$$
+
+The projection replaces $D_\psi(\uvec, \tilde\wvec_{t+1})$ by the smaller $D_\psi(\uvec, \wvec_{t+1})$:
+
+$$
+\eta\inner{\gvec_t}{\wvec_t - \uvec} \le D_\psi(\uvec, \wvec_t) - D_\psi(\uvec, \wvec_{t+1}) + D_\psi(\wvec_t, \tilde\wvec_{t+1}).
+$$
+
+The first two terms measure progress towards $\uvec$. The last term measures how far the round's step moved the learner,
+in the divergence.
+
+**The size of a step.** The three-point identity with $\cvec = \bvec$ gives
+
+$$
+D_\psi(\wvec_t, \tilde\wvec_{t+1}) + D_\psi(\tilde\wvec_{t+1}, \wvec_t) = \eta\inner{\gvec_t}{\wvec_t - \tilde\wvec_{t+1}}.
+$$
+
+The right side is at most $\eta\norm{\gvec_t}_*\norm{\wvec_t - \tilde\wvec_{t+1}}$ by the definition of the dual norm,
+and strong convexity bounds the second divergence on the left below by $\tfrac12\norm{\wvec_t - \tilde\wvec_{t+1}}^2$.
+Writing $r = \norm{\wvec_t - \tilde\wvec_{t+1}}$,
+
+$$
+D_\psi(\wvec_t, \tilde\wvec_{t+1}) \le \eta\norm{\gvec_t}_*\,r - \tfrac12 r^2 \le \frac{\eta^2}{2}\norm{\gvec_t}_*^2,
+$$
+
+because the quadratic in $r$ is largest at $r = \eta\norm{\gvec_t}_*$.
+
+**Sum over rounds.** The progress terms telescope to
+$D_\psi(\uvec, \wvec_1) - D_\psi(\uvec, \wvec_{T+1}) \le D_\psi(\uvec, \wvec_1)$. Dividing by $\eta$,
+
+$$
+R_T(\uvec) \le \frac{D_\psi(\uvec, \wvec_1)}{\eta} + \frac{\eta}{2}\sum_{t=1}^{T}\norm{\gvec_t}_*^2.
+$$
+
+With $D_\psi(\uvec, \wvec_1) \le B$ for every comparator and $\norm{\gvec_t}_* \le G_*$, the step
+$\eta = \sqrt{2B/(TG_*^2)}$ balances the two terms and gives $R_T \le G_*\sqrt{2BT}$ <Cite id="shalevshwartz2012" />
+<Cite id="hazan2016" />.
+
+**The entropic mirror map on the simplex.** Take $\psi(\wvec) = \sum_i w_i\ln w_i$ on the positive orthant. Its gradient
+is $\nabla\psi(\wvec)_i = \ln w_i + 1$, so the dual step multiplies each coordinate by $e^{-\eta g_{t,i}}$, and the
+Bregman projection of a positive vector onto $\Delta_N$ in this divergence divides by its sum. The update is
+
+$$
+w_{t+1,i} = \frac{w_{t,i}\,e^{-\eta g_{t,i}}}{\sum_{j=1}^{N}w_{t,j}\,e^{-\eta g_{t,j}}}.
+$$
+
+Starting from the uniform point, $D_\psi(\uvec, \wvec_1) = \sum_i u_i\ln(Nu_i) \le \ln N$ for every
+$\uvec \in \Delta_N$. The step term can be checked directly. For non-negative losses, and using
+$e^{-x} \le 1 - x + x^2/2$ for $x \ge 0$,
+
+$$
+\begin{aligned}
+D_\psi(\wvec_t, \tilde\wvec_{t+1}) &= \sum_i w_{t,i}\paren{e^{-\eta g_{t,i}} - 1 + \eta g_{t,i}} \\
+&\le \frac{\eta^2}{2}\sum_i w_{t,i}g_{t,i}^2 \le \frac{\eta^2}{2}\norm{\gvec_t}_\infty^2.
+\end{aligned}
+$$
+
+With losses in $[0, 1]$, $\norm{\gvec_t}_\infty \le 1$ and
+
+$$
+R_T \le \frac{\ln N}{\eta} + \frac{\eta T}{2} = \sqrt{2T\ln N} \quad \text{at} \quad \eta = \sqrt{\frac{2\ln N}{T}}.
+$$
+
+This is the regret of <NoteLink to="hedge-and-exponential-weights">Hedge</NoteLink>, which plays the same weights.
+
+**The Euclidean mirror map on the simplex.** With $\psi = \tfrac12\norm{\cdot}_2^2$ from the uniform point,
+$D_\psi(\uvec, \wvec_1) = \tfrac12\norm{\uvec - \wvec_1}_2^2 \le \tfrac12(1 - 1/N) < \tfrac12$, and
+$\norm{\gvec_t}_2^2 \le N$. The bound is $1/(2\eta) + \eta TN/2$, which is $\sqrt{TN}$ at $\eta = 1/\sqrt{TN}$. The
+ratio of the two bounds is $\sqrt{N/(2\ln N)}$: $1.2$ at $N = 3$, $3.3$ at $N = 100$ and $23$ at $N = 10\,000$.
+
+**Lazy and greedy forms.** The update above is the **greedy** form: it projects after every step. The **lazy** form
+keeps the unprojected dual sum $\thetavec_{t+1} = \nabla\psi(\wvec_1) - \eta\sum_{s \le t}\gvec_s$ and plays the Bregman
+projection of $\nabla\psi^*(\thetavec_{t+1})$ onto $\Wcal$, where $\psi^*$ is the
+<NoteLink to="conjugate-functions">convex conjugate</NoteLink> and $\nabla\psi^* = (\nabla\psi)^{-1}$. The lazy form is
+<NoteLink to="follow-the-regularised-leader" /> on the linearised losses with regulariser $\psi/\eta$, also called dual
+averaging. The two forms coincide when $\Wcal$ is the whole domain of $\psi$, and for the entropy on the simplex, where
+projection is a normalisation that commutes with the multiplicative updates. They differ for the Euclidean map on a
+constrained set, and they satisfy the same bound for a fixed $\eta$ <Cite id="hazan2016" />.
+
+<Derivation title="The generalised Pythagorean inequality">
+Let $\wvec' = \argmin_{\wvec \in \Wcal}D_\psi(\wvec, \vvec)$ and $\uvec \in \Wcal$. The objective
+$\wvec \mapsto D_\psi(\wvec, \vvec)$ is convex with gradient $\nabla\psi(\wvec) - \nabla\psi(\vvec)$, so the first-order
+optimality condition at the constrained minimiser is
+$\inner{\nabla\psi(\wvec') - \nabla\psi(\vvec)}{\uvec - \wvec'} \ge 0$. The three-point identity $(\ast)$ with
+$\avec = \wvec'$, $\bvec = \vvec$ and $\cvec = \uvec$ equates
+$\inner{\nabla\psi(\vvec) - \nabla\psi(\wvec')}{\uvec - \wvec'}$ with
+$D_\psi(\uvec, \wvec') + D_\psi(\wvec', \vvec) - D_\psi(\uvec, \vvec)$. The left side is non-positive by the optimality
+condition, so $D_\psi(\uvec, \wvec') + D_\psi(\wvec', \vvec) \le D_\psi(\uvec, \vvec)$. Dropping the non-negative
+$D_\psi(\wvec', \vvec)$ gives $D_\psi(\uvec, \wvec') \le D_\psi(\uvec, \vvec)$.
+</Derivation>
 
 ## Worked example
 
+Take $N = 3$ experts, step $\eta = 1$, and three rounds with loss vectors $\lvec_1 = (1, 0, 0.5)$,
+$\lvec_2 = (1, 0.5, 0)$ and $\lvec_3 = (0.5, 0, 1)$. The experts' totals are $(2.5, 0.5, 1.5)$, so expert 2 is best,
+with total loss $0.5$. Both learners start at $\wvec_1 = (\tfrac13, \tfrac13, \tfrac13)$ and pay
+$\inner{\lvec_1}{\wvec_1} = 0.5$ in round 1.
+
+**Entropic mirror descent.**
+
+- Round 1 update: multiply by $e^{-\lvec_1}$, giving $\tfrac13(e^{-1}, 1, e^{-0.5}) = (0.123, 0.333, 0.202)$. Their sum
+  is $0.658$, so $\wvec_2 = (0.186, 0.507, 0.307)$.
+- Round 2: the learner pays $\inner{\lvec_2}{\wvec_2} = 0.186 + 0.253 = 0.440$. The update gives
+  $\wvec_3 = (0.100, 0.450, 0.450)$.
+- Round 3: it pays $\inner{\lvec_3}{\wvec_3} = 0.050 + 0.450 = 0.500$, and $\wvec_4 = (0.090, 0.665, 0.245)$.
+
+The total is $1.440$ and the regret against expert 2 is $0.940$. No weight ever reaches zero: expert 1, which lost every
+round, still holds $9\%$ of the mass.
+
+**Euclidean projected descent.**
+
+- Round 1 update: $\wvec_1 - \lvec_1 = (-0.667, 0.333, -0.167)$. The Euclidean projection onto $\Delta_3$ subtracts a
+  constant $\tau$ and clips at zero, with $\tau$ chosen so that the result sums to one. Here $\tau = -0.667$ keeps
+  coordinates 2 and 3, giving $\wvec_2 = (0, 0.75, 0.25)$.
+- Round 2: the learner pays $0.375$. The step gives $(-1, 0.25, 0.25)$, which projects to $\wvec_3 = (0, 0.5, 0.5)$.
+- Round 3: it pays $0.5$, and $\wvec_4 = (0, 1, 0)$.
+
+The total is $1.375$ and the regret is $0.875$. The Euclidean learner set expert 1's weight to exactly zero after one
+round and ends on a vertex.
+
+With three experts the two geometries perform about equally; the bounds differ by a factor of $1.2$. The figure below
+repeats the comparison over many rounds and then lets the number of experts grow.
+
+<SimplexPaths />
+
 ## Cost
+
+- **Entropic map.** One exponential and one normalisation per coordinate: $O(N)$ time and memory per round.
+- **Euclidean map on the simplex.** The projection sorts the coordinates to find $\tau$: $O(N\log N)$ per round.
+- **General mirror maps.** The Bregman projection onto $\Wcal$ is a convex program. For a ball, a box or the simplex
+  with the matching map it has a closed form or a one-dimensional root-finding problem; for a polytope it can dominate
+  the cost of a round.
+
+The <NoteLink to="adaptive-online-methods">AdaGrad</NoteLink> family and the
+<NoteLink to="online-newton-step-and-exp-concavity">online Newton step</NoteLink> are mirror descent with a mirror map
+$\psi_t(\wvec) = \tfrac12\wvec\transpose\Hmat_t\wvec$ that changes every round. Their per-round cost is set by
+$\Hmat_t$: $O(d)$ for a diagonal matrix and $O(d^2)$ for a full one.
 
 ## Trade-offs
 
+The mirror map is a choice of geometry. The bound $G_*\sqrt{2BT}$ is small when the set has a small Bregman radius $B$
+and the gradients have a small dual norm $G_*$.
+
+| Decision set | Mirror map $\psi$ | Divergence | Gradients measured in | Regret |
+| --- | --- | --- | --- | --- |
+| Euclidean ball of radius $R$ | $\tfrac12\norm{\wvec}_2^2$ | $\tfrac12\norm{\uvec - \wvec}_2^2$ | $\norm{\cdot}_2 \le G$ | $O(RG\sqrt{T})$ |
+| Simplex $\Delta_N$ | $\sum_i w_i\ln w_i$ | KL divergence | $\norm{\cdot}_\infty \le G_\infty$ | $G_\infty\sqrt{2T\ln N}$ |
+| $\ell_1$ ball of radius $R$ | $\tfrac12\norm{\wvec}_q^2$, $q = \ln d/(\ln d - 1)$ | $p$-norm divergence | $\norm{\cdot}_\infty \le G_\infty$ | $O(RG_\infty\sqrt{T\ln d})$ |
+
+- **Entropy against Euclidean steps.** The entropy wins when gradients are dense and bounded entry by entry, as in
+  expert advice and boosting. Euclidean steps win when gradients are bounded in $\norm{\cdot}_2$ but have few large
+  entries, and on sets such as balls that the entropy does not fit.
+- **The $p$-norm maps** interpolate. With $q$ close to $1$ they give the logarithmic dependence on dimension of the
+  entropy on any $\ell_1$ ball, without restricting the iterates to the simplex <Cite id="shalevshwartz2012" />.
+- **Greedy against lazy.** The lazy form (<NoteLink to="follow-the-regularised-leader" />) sums gradients and projects
+  once; it produces exact zeros under an $\ell_1$ term and tolerates step sizes that change over time. The greedy form
+  reacts faster after a change in the losses, because its state is the last projected point and not the whole sum.
+
 ## Pitfalls
+
+- **Projecting in the wrong divergence.** The analysis needs the Bregman projection in $D_\psi$. Exponentiated steps
+  followed by a Euclidean projection onto the simplex lose the bound.
+- **Weights at zero stay at zero.** Multiplicative updates never revive a coordinate that reaches $0$. Start from an
+  interior point, or mix in a little of the uniform distribution each round, as
+  <NoteLink to="tracking-the-best-expert">fixed share</NoteLink> does.
+- **Decreasing step sizes in the greedy form.** The bound above uses one $\eta$. With $\eta_t$ decreasing, the standard
+  analysis of greedy mirror descent needs a bound on $D_\psi(\uvec, \wvec_t)$ for all $t$, which the entropy does not
+  have near the boundary of the simplex. The lazy form, or the doubling trick, avoids that condition
+  <Cite id="orabona2019" />.
+- **Step sizes from the worst case are conservative.** The tuned $\eta = \sqrt{2\ln N/T}$ protects against adversarial
+  losses. On stochastic losses with a clear best expert, much larger steps, close to following the leader, have smaller
+  regret, as the figure shows for $\eta = 1$.

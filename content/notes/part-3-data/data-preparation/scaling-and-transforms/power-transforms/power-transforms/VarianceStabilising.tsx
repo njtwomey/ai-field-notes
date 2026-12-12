@@ -1,75 +1,91 @@
-import { useMemo } from 'react'
-import {
-  choice,
-  Curve,
-  Figure,
-  formatNumber,
-  Plot,
-  Points,
-  Readout,
-  slider,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
-import { child, stream } from 'aifn-compute/foundation/random'
-import { log1p, sqrt, variance } from 'aifn-compute/foundation/tensor'
-import { NegativeBinomial, Poisson } from 'aifn-compute/probability/distributions'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { Choice, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { negativeBinomial, poisson } from 'omai-engine/dists'
+import { keyFromPath } from 'omai-engine/random'
+import { item, log1p, sqrt, variance } from 'omai-engine/tensor'
 
 const DRAWS = 3000
 /** Means from 0.25 to 128, evenly spaced on a log scale. */
 const MEANS = Array.from({ length: 19 }, (_, i) => 0.25 * 2 ** (i / 2))
 
-const FAMILIES = [
+type Family = 'poisson' | 'negative-binomial'
+const FAMILIES: { value: Family; label: string }[] = [
   { value: 'poisson', label: 'Poisson' },
   { value: 'negative-binomial', label: 'negative binomial' },
-] as const
+]
 
 /** How the variance of counts, and of their square root and logarithm, changes with the mean. */
 export function VarianceStabilising() {
-  const state = useFigureState({
-    family: choice(FAMILIES, 'poisson', { label: 'counts' }),
-    r: slider(0.5, 20, 2, { step: 0.5, label: 'negative binomial r' }),
-  })
-  const { family, r } = state
+  const { values, set } = useParams({ family: 'poisson' as Family, r: 2 })
+  const { family, r } = values
   const view = useMemo(() => {
     const raw: number[] = []
     const root: number[] = []
     const log: number[] = []
     MEANS.forEach((mu, i) => {
       // The negative binomial with r successes and mean μ has p = r / (r + μ) and variance μ + μ²/r.
-      const dist = family === 'poisson' ? Poisson(mu) : NegativeBinomial(r, r / (r + mu))
-      const x = dist.sample(child(stream('variance-stabilising'), family, i), { shape: [DRAWS] })
-      raw.push(variance(x) as number)
-      root.push(variance(sqrt(x)) as number)
-      log.push(variance(log1p(x)) as number)
+      const dist = family === 'poisson' ? poisson(mu) : negativeBinomial(r, r / (r + mu))
+      const x = dist.sample(keyFromPath(0, 'variance-stabilising', family, i), [DRAWS])
+      raw.push(item(variance(x)))
+      root.push(item(variance(sqrt(x))))
+      log.push(item(variance(log1p(x))))
     })
     return { raw, root, log }
   }, [family, r])
-  const mx = useAxis({ label: 'mean μ', log: true })
-  const vy = useAxis({ label: 'variance', log: true })
   const last = MEANS.length - 1
+  const t = useTokens()
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'variance of x', x: MEANS, y: view.raw, colour: t.tab0, markers: true },
+            { name: 'variance of √x', x: MEANS, y: view.root, colour: t.tab1, markers: true },
+            { name: 'variance of log(1 + x)', x: MEANS, y: view.log, colour: t.tab2, markers: true },
+            {
+              name: '1/4',
+              x: [MEANS[0], MEANS[last]],
+              y: [0.25, 0.25],
+              colour: t.muted,
+              width: 1,
+              opacity: 0.7,
+              dash: 'dashed',
+            },
+          ]),
+        ],
+        { figure: fig, x: { label: 'mean μ', scale: 'log' }, y: { label: 'variance', scale: 'log' } },
+      ),
+    [view, last, t],
+  )
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Variance against mean, before and after a transform"
-      state={state}
       caption={`For each mean μ from 0.25 to 128, ${DRAWS} counts are drawn and three variances are measured: of the counts, of their square roots and of log(1 + x). Both axes are logarithmic. Poisson counts have variance μ, a line of slope 1; their square roots have variance close to 1/4 once μ exceeds about 3, which is what variance-stabilising means. log(1 + x) over-corrects Poisson counts: its variance keeps falling, roughly as 1/μ. Negative binomial counts have variance μ + μ²/r, and for them the logarithm stabilises the variance at large μ while the square root does not.`}
-      readouts={
+      controls={
         <>
-          <Readout label={`variance of x at μ = ${MEANS[last]}`} value={formatNumber(view.raw[last])} />
-          <Readout label="of √x" value={formatNumber(view.root[last])} />
-          <Readout label="of log(1 + x)" value={formatNumber(view.log[last])} />
+          <Choice label="counts" value={family} options={FAMILIES} onChange={(v) => set({ family: v })} />
+          <NumberField
+            label="negative binomial r"
+            value={r}
+            onChange={(v) => set({ r: v })}
+            min={0.5}
+            max={20}
+            step={0.5}
+          />
         </>
       }
+      readouts={[
+        { label: `variance of x at μ = ${MEANS[last]}`, value: formatNumber(view.raw[last]) },
+        { label: 'of √x', value: formatNumber(view.root[last]) },
+        { label: 'of log(1 + x)', value: formatNumber(view.log[last]) },
+      ]}
     >
-      <Plot x={mx} y={vy}>
-        <Curve name="variance of x" x={MEANS} y={view.raw} slot={0} />
-        <Points name="variance of x" x={MEANS} y={view.raw} slot={0} />
-        <Curve name="variance of √x" x={MEANS} y={view.root} slot={1} />
-        <Points name="variance of √x" x={MEANS} y={view.root} slot={1} />
-        <Curve name="variance of log(1 + x)" x={MEANS} y={view.log} slot={2} />
-        <Points name="variance of log(1 + x)" x={MEANS} y={view.log} slot={2} />
-        <Curve name="1/4" x={[MEANS[0], MEANS[last]]} y={[0.25, 0.25]} muted dashed silent />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

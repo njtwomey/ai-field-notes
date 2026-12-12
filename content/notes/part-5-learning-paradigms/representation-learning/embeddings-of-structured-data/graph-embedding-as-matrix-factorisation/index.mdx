@@ -2,25 +2,200 @@
 title: 'Graph embedding as matrix factorisation'
 kind: concept
 summary: 'DeepWalk with negative sampling implicitly factorises the log of a window-averaged sum of powers of the random-walk transition matrix (NetMF), as skip-gram factorises shifted PMI for words. A truncated SVD of that matrix gives comparable embeddings.'
-tags: [representation-learning, graphs, embeddings, matrix-factorisation]
-aliases: ['NetMF', 'network embedding as matrix factorisation']
+tags: [representation-learning, graphs, embeddings, matrix-factorisation, worked-example]
+aliases: ['NetMF', 'network embedding as matrix factorisation', 'DeepWalk as matrix factorisation']
 requires: [random-walk-embeddings, singular-value-decomposition]
-related: [co-occurrence-matrices-and-pointwise-mutual-information, laplacian-eigenmaps, word-embeddings]
-references: []
-status: stub
-updated: 2026-10-17
+related:
+  [
+    node-embeddings,
+    co-occurrence-matrices-and-pointwise-mutual-information,
+    word-embeddings,
+    laplacian-eigenmaps,
+    spectral-clustering,
+    graph-laplacian-and-graph-fourier-transform,
+    markov-chain,
+  ]
+references: [qiu2018netmf, levy2014, perozzi2014deepwalk, tang2015line, grover2016node2vec, belkin2003]
+status: draft
+updated: 2026-12-05
 ---
 
+import { NetmfConvergence } from './NetmfConvergence'
+
 <Definition>
-To be written.
+**Graph embedding as matrix factorisation** is the result that shallow node-embedding methods trained on sampled
+<NoteLink to="random-walk">random walks</NoteLink> find low-rank factors of a fixed node-by-node matrix determined by
+the graph. For DeepWalk <Cite id="perozzi2014deepwalk" /> with window $T$ and $b$ negative samples, that matrix is <Cite id="qiu2018netmf" />
+
+$$
+\Mmat = \frac{\operatorname{vol}(G)}{b\, T} \paren{\sum_{r=1}^{T} \Pmat^{r}} \Dmat^{-1},
+$$
+
+where $\Amat$ is the adjacency matrix, $\Dmat$ the diagonal matrix of degrees $d_v$, $\operatorname{vol}(G) =
+\sum_v d_v$ and $\Pmat = \Dmat^{-1} \Amat$ the random-walk <NoteLink to="markov-chain">transition matrix</NoteLink>.
+DeepWalk's node and context vectors satisfy $\Zmat \Cmat\transpose \approx \log \Mmat$ entrywise. **NetMF** computes
+$\Mmat$ directly and factorises it by a truncated singular value decomposition.
 </Definition>
 
 ## Intuition
 
+<NoteLink to="random-walk-embeddings">Random-walk node embeddings</NoteLink> look like a stochastic procedure: sample
+walks, cut them into (node, context) pairs, run skip-gram with negative sampling. Two facts turn the procedure into a
+fixed matrix.
+
+The first is about skip-gram. When the vectors are wide enough to set every dot product freely, its optimum makes the
+dot product of a node vector $\zvec_u$ and a context vector $\cvec_x$ equal the <Gloss name="pmi" /> of the pair,
+shifted by $\log b$ <Cite id="levy2014" />. The objective is a weighted factorisation of a shifted PMI matrix, as for
+<NoteLink to="word-embeddings">word embeddings</NoteLink>.
+
+The second is about walks. The PMI depends on the walks only through pair counts. For long walks on a connected graph,
+those counts settle to values set by the transition matrix and the degrees, so the PMI matrix converges to $\log \Mmat$
+in the definition. The sampling adds noise but no information. Qiu et al. derived the matrix for DeepWalk, LINE and
+node2vec <Cite id="qiu2018netmf" />.
+
+Seeing the matrix explains the hyperparameters. The window $T$ chooses which powers of $\Pmat$ count, and so how far
+apart two nodes can be and still be called similar. The number of negatives $b$ shifts every entry by $-\log b$.
+
 ## Details
+
+### From walk counts to the matrix
+
+Take a connected, undirected graph that is not bipartite. A random walk on it has the stationary distribution
+$\pi_v = d_v / \operatorname{vol}(G)$, and after many steps the walk is at node $w$ with probability $\pi_w$. The
+probability that the node $r$ steps later is $c$ is then $\pi_w (\Pmat^r)_{wc}$.
+
+A walk contributes pairs at every offset $r = 1, \dots, T$ in both directions, the same number at each offset. As the
+walks lengthen, the share of pairs that are $(w, c)$ converges to
+
+$
+\begin{aligned}
+\frac{\#(w, c)}{\abs{\Dcal}} &\to \frac{1}{2T} \sum_{r=1}^{T} \paren{\frac{d_w}{\operatorname{vol}(G)} (\Pmat^r)_{wc} +
+\frac{d_c}{\operatorname{vol}(G)} (\Pmat^r)_{cw}} \\
+&= \frac{1}{T} \sum_{r=1}^{T} \frac{d_w}{\operatorname{vol}(G)} (\Pmat^r)_{wc},
+\end{aligned}
+$
+
+where the two terms are equal because the walk is reversible: $d_w (\Pmat^r)_{wc} = d_c (\Pmat^r)_{cw}$. The node and
+context marginals converge to the stationary distribution, $\#(w) / \abs{\Dcal} \to d_w / \operatorname{vol}(G)$ and
+likewise for $c$. Substituting into the shifted PMI,
+
+$
+\begin{aligned}
+\log \frac{\#(w, c)\, \abs{\Dcal}}{\#(w)\, \#(c)\, b} &\to \log \paren{\frac{\operatorname{vol}(G)}{b\, T}
+\sum_{r=1}^{T} (\Pmat^r)_{wc} \frac{1}{d_c}} \\
+&= \log M_{wc} .
+\end{aligned}
+$
+
+The factor $1 / d_c$ is what PMI adds to raw co-occurrence. A walk reaches a hub often from anywhere, so a pair
+involving a hub must co-occur far more often than average to score high.
+
+### Special cases
+
+- **LINE.** With $T = 1$, $\Mmat = \operatorname{vol}(G)\, \Dmat^{-1} \Amat \Dmat^{-1} / b$. An edge $(u, v)$ gets
+  $\log(\operatorname{vol}(G) / (b\, d_u d_v))$, and a non-edge gets $\log 0 = -\infty$. LINE's second-order objective
+  factorises this matrix <Cite id="tang2015line" />.
+- **node2vec.** The second-order walk of node2vec <Cite id="grover2016node2vec" /> has a stationary distribution over
+  edges rather than nodes. Its matrix has the same form with that distribution in place of
+  $d_v / \operatorname{vol}(G)$, and has no closed form in $\Amat$, but it can be computed from the edge-level
+  transition matrix <Cite id="qiu2018netmf" />.
+- **Large windows.** As $T \to \infty$, $\frac{1}{T} \sum_r \Pmat^r$ tends to the matrix whose rows are all the
+  stationary distribution, $M_{wc} \to 1 / b$, and $\log \Mmat$ tends to the constant $-\log b$. A very large window
+  forgets the graph.
+
+### The spectral filter
+
+Write $\Pmat^r \Dmat^{-1} = \Dmat^{-1/2} \Amat_{\mathrm{sym}}^r \Dmat^{-1/2}$ with the symmetric normalised adjacency
+$\Amat_{\mathrm{sym}} = \Dmat^{-1/2} \Amat \Dmat^{-1/2} = \Umat \Lambdamat \Umat\transpose$, whose eigenvalues
+$\lambda_i$ lie in $[-1, 1]$. Then
+
+$
+\begin{aligned}
+\Mmat &= \frac{\operatorname{vol}(G)}{b}\, \Dmat^{-1/2}\, \Umat\, f_T(\Lambdamat)\, \Umat\transpose \Dmat^{-1/2}, \\
+f_T(\lambda) &= \frac{1}{T} \sum_{r=1}^{T} \lambda^r .
+\end{aligned}
+$
+
+The filter $f_T$ keeps eigenvalues near 1, whose eigenvectors vary slowly over the graph and mark its communities, as in
+<NoteLink to="spectral-clustering">spectral clustering</NoteLink> and <NoteLink to="laplacian-eigenmaps">Laplacian
+eigenmaps</NoteLink> <Cite id="belkin2003" />. It shrinks negative eigenvalues, whose eigenvectors alternate in sign
+across edges, because odd and even powers cancel. At $\lambda = 0.9$ the filter gives 0.900, 0.855, 0.737 and 0.586 for
+$T = 1, 2, 5, 10$. At $\lambda = -0.5$ it gives $-0.500$, $-0.125$, $-0.069$ and $-0.033$. Windows of 5 to 10 are
+typical, and such a window is a low-pass filter on the graph.
+
+### NetMF
+
+NetMF replaces the walks by the matrix <Cite id="qiu2018netmf" />:
+
+1. compute $\Mmat$ from $\Amat$, a dense $n \times n$ matrix;
+2. take the truncated logarithm $\Mmat' = \log \max(\Mmat, 1)$ entrywise, which replaces $-\infty$ and every negative
+   PMI by 0;
+3. compute the rank-$d$ <Gloss name="svd" /> $\Mmat' \approx \Umat_d \Sigmamat_d \Vmat_d\transpose$;
+4. return the embedding $\Umat_d \Sigmamat_d^{1/2}$.
+
+The exact matrix removes sampling noise, and Qiu et al. report NetMF outperforming DeepWalk and LINE in node
+classification on their benchmark graphs. For large $T$, they replace step 1 by the top eigenpairs of
+$\Amat_{\mathrm{sym}}$, filtered by $f_T$. The dense matrix needs $O(n^2)$ memory: 80 GB in double precision for
+$n = 10^5$ nodes.
+
+A singular value decomposition of a symmetric matrix keeps the largest singular values, which may belong to negative
+eigenvalues. The node factor $\Umat_d \Sigmamat_d^{1/2}$ and the context factor $\Vmat_d \Sigmamat_d^{1/2}$ then
+differ, and $\Zmat \Cmat\transpose$ can represent the negative part that a single table cannot
+(<NoteLink to="node-embeddings">node embeddings</NoteLink>).
 
 ## Worked example
 
+Take four nodes: a triangle $1, 2, 3$ and a leaf $4$ attached to node 2. The degrees are $d = (2, 3, 2, 1)$ and
+$\operatorname{vol}(G) = 8$. Use $b = 1$.
+
+**Window $T = 1$.** $M_{uv} = 8 A_{uv} / (d_u d_v)$. The three kinds of edge give
+
+- $M_{13} = 8 / (2 \times 2) = 2$, $\log M_{13} = 0.693$;
+- $M_{12} = M_{23} = 8 / (2 \times 3) = 1.333$, $\log = 0.288$;
+- $M_{24} = 8 / (3 \times 1) = 2.667$, $\log = 0.981$.
+
+The edge to the leaf scores highest: the leaf's walks always pass through node 2, far more often than node 2's
+frequency predicts. The edges into the hub score lowest. Every non-edge, including the diagonal, has $M = 0$, which the
+truncated logarithm sets to 0.
+
+**Window $T = 2$.** Now $\Mmat = \frac{8}{2} (\Pmat + \Pmat^2) \Dmat^{-1}$. For nodes 1 and 2, $P_{12} = 1/2$, and
+$(\Pmat^2)_{12} = P_{13} P_{32} = (1/2)(1/2) = 1/4$, so $M_{12} = 4 \times (3/4) / 3 = 1$ and $\log M_{12} = 0$:
+within two steps, node 1 meets the hub exactly as often as the hub's frequency predicts. For nodes 1 and 4,
+$P_{14} = 0$ and $(\Pmat^2)_{14} = P_{12} P_{24} = (1/2)(1/3) = 1/6$, so $M_{14} = 4 \times (1/6) / 1 = 0.667$ and
+$\log M_{14} = -0.405$. The two nodes co-occur, but less often than chance, and the truncated logarithm sets the entry
+to 0. For nodes 1 and 3, $(\Pmat^2)_{13} = P_{12} P_{23} = 1/6$ and $M_{13} = 4 \times (1/2 + 1/6) / 2 = 1.333$,
+$\log = 0.288$.
+
+**Embedding.** At $T = 1$ the truncated log has eigenvalues $1.170$, $0.553$, $-0.693$ and $-1.030$. The two largest
+singular values are 1.170 and 1.030, so a two-dimensional NetMF embedding uses one negative direction, and its node and
+context factors differ. Nodes 1 and 3 are interchangeable by symmetry. The only direction that tells them apart,
+$(1, 0, -1, 0)$ with eigenvalue $-0.693$, is not among the two kept, so both get the vector $(0.419, -0.121)$.
+
+The figure compares DeepWalk with the closed form on Zachary's karate
+club.
+
+<NetmfConvergence />
+
 ## Assumptions
 
+- **Long walks on a connected, non-bipartite graph.** The convergence uses the stationary distribution. Walks of
+  finite length started uniformly at every node, as DeepWalk samples them, approach it only once the walk has mixed,
+  and on a bipartite graph the walk alternates between the two sides and has no single limit.
+- **Wide enough vectors.** The PMI optimum holds when every dot product can be set freely. With small $d$, skip-gram
+  finds a low-rank approximation weighted by how often each pair and its negative samples occur, while NetMF's SVD
+  weights every entry equally. The two embeddings agree in their leading directions, not exactly.
+- **Uniform negatives.** The derivation draws negatives in proportion to $\#(c)$. word2vec's default $\#(c)^{3/4}$
+  adds a shift that depends on the context node.
+
 ## Pitfalls
+
+- **The truncation is a choice.** $\log \max(\Mmat, 1)$ discards every pair that co-occurs less often than chance. The
+  share discarded grows with $b$: on the karate club with $T = 5$, two thirds of the entries are zeroed at $b = 1$ and
+  all but 17 of 1156 at $b = 5$, which leaves nothing to embed.
+- **Dense matrices do not scale.** $\Mmat$ has $n^2$ entries even for a sparse graph, because $\Pmat^r$ fills in with
+  $r$. Walks keep memory proportional to the number of edges.
+- **Factors are not unique.** $\Zmat \Cmat\transpose = (\Zmat \Rmat)(\Cmat \Rmat^{-\top})\transpose$ for any invertible
+  $d \times d$ matrix $\Rmat$. NetMF's choice $\Umat_d \Sigmamat_d^{1/2}$ is one convention, and comparisons with a
+  trained embedding need an alignment, such as the Procrustes rotation in the figure.
+- **Equivalence in the limit only.** The derivation explains what DeepWalk estimates, not how close a finite run gets.
+  With one walk per node on the karate club, a fifth of the pairs with $M > 0$ never appear in the corpus.

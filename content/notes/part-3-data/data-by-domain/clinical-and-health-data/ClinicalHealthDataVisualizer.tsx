@@ -1,23 +1,23 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+
+type ClinicalChallenge = 'informative_sampling' | 'immortal_time'
+
+const CLINICAL_CHALLENGE_OPTIONS: { value: ClinicalChallenge; label: string }[] = [
+  {
+    value: 'informative_sampling',
+    label: 'Informative Sampling (Test frequency carries diagnostic signal: Agniel 2018)',
+  },
+  { value: 'immortal_time', label: 'Immortal Time Bias (Cohort index misalignment inflates treatment survival)' },
+]
 
 export function ClinicalHealthDataVisualizer() {
-  const state = useFigureState({
-    clinicalChallenge: choice<'informative_sampling' | 'immortal_time'>(
-      [
-        {
-          value: 'informative_sampling',
-          label: 'Informative Sampling (Test frequency carries diagnostic signal: Agniel 2018)',
-        },
-        { value: 'immortal_time', label: 'Immortal Time Bias (Cohort index misalignment inflates treatment survival)' },
-      ],
-      'informative_sampling',
-      { label: 'EHR epidemiological challenge' },
-    ),
-    testFrequency: slider(1, 20, 6, {
-      step: 1,
-      label: 'clinical observation frequency (lab tests ordered per 24h / delay days)',
-    }),
+  const tokens = useTokens()
+  const { values, set } = useParams({
+    clinicalChallenge: 'informative_sampling' as ClinicalChallenge,
+    testFrequency: 6,
   })
 
   const results = useMemo(() => {
@@ -28,7 +28,7 @@ export function ClinicalHealthDataVisualizer() {
     for (let f = 1; f <= 20; f += 1) {
       xGrid.push(f)
       let val = 0
-      if (state.clinicalChallenge === 'informative_sampling') {
+      if (values.clinicalChallenge === 'informative_sampling') {
         // Acuity/mortality risk surges with lab test frequency: P(ICU transfer) ~ 1 - exp(-0.14 * f)
         val = 100.0 * (1.0 - Math.exp(-0.14 * f))
       } else {
@@ -38,12 +38,12 @@ export function ClinicalHealthDataVisualizer() {
       yGrid.push(val)
     }
 
-    const currentF = state.testFrequency
+    const currentF = values.testFrequency
     let readoutA = ''
     let readoutB = ''
     let statusMsg = ''
 
-    if (state.clinicalChallenge === 'informative_sampling') {
+    if (values.clinicalChallenge === 'informative_sampling') {
       const risk = 100.0 * (1.0 - Math.exp(-0.14 * currentF))
       readoutA = `${risk.toFixed(1)}% ICU transfer probability`
       readoutB = `${currentF} lab orders / 24h`
@@ -64,61 +64,87 @@ export function ClinicalHealthDataVisualizer() {
       readoutB,
       statusMsg,
     }
-  }, [state.clinicalChallenge, state.testFrequency])
+  }, [values.clinicalChallenge, values.testFrequency])
 
-  const axisX = useAxis({
-    label:
-      state.clinicalChallenge === 'informative_sampling'
-        ? 'lab tests ordered per 24 hours'
-        : 'exposure definition delay (days)',
-    range: [1, 20],
-  })
-  const axisY = useAxis({
-    label:
-      state.clinicalChallenge === 'informative_sampling'
-        ? 'predicted adverse outcome risk (%)'
-        : 'apparent hazard ratio (true HR = 1.0)',
-    range: [0, state.clinicalChallenge === 'informative_sampling' ? 100 : 1.1],
-  })
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name: 'epidemiological curve',
+              x: results.xGrid,
+              y: results.yGrid,
+              colour: values.clinicalChallenge === 'immortal_time' ? tokens.tab1 : tokens.tab0,
+              width: 2.5,
+            },
+          ]),
+          points([
+            {
+              name: 'current clinical cohort operating point',
+              x: [results.currentX],
+              y: [results.currentY],
+              colour: values.clinicalChallenge === 'immortal_time' ? tokens.tab1 : tokens.tab0,
+              size: 6,
+            },
+          ]),
+        ],
+        {
+          figure: fig,
+          title:
+            values.clinicalChallenge === 'informative_sampling'
+              ? 'Acuity risk vs clinical observation intensity'
+              : 'Spurious hazard ratio vs immortal delay window',
+          x: {
+            label:
+              values.clinicalChallenge === 'informative_sampling'
+                ? 'lab tests ordered per 24 hours'
+                : 'exposure definition delay (days)',
+            limits: [1, 20],
+          },
+          y: {
+            label:
+              values.clinicalChallenge === 'informative_sampling'
+                ? 'predicted adverse outcome risk (%)'
+                : 'apparent hazard ratio (true HR = 1.0)',
+            limits: [0, values.clinicalChallenge === 'informative_sampling' ? 100 : 1.1],
+          },
+        },
+      ),
+    [results, values, tokens],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Clinical and health data: informative observation processes and immortal time bias"
-      state={state}
-      hoverReadout={false}
       caption="Evaluating epidemiological dynamics in electronic health records (EHR) (Johnson et al. 2016, Rajkomar et al. 2018). In clinical data, lab tests are ordered selectively when patients deteriorate: test frequency alone strongly predicts acuity (informative observation). In cohort studies, misaligning the study index date with treatment initiation creates an artificial 'immortal window' where treated patients cannot experience the endpoint event, falsely exaggerating treatment efficacy."
-      readouts={
+      controls={
         <>
-          <Readout label="outcome estimate" value={results.readoutA} />
-          <Readout label="exposure scale" value={results.readoutB} />
-          <Readout label="clinical epidemiological implication" value={results.statusMsg} />
+          <Select
+            label="EHR epidemiological challenge"
+            value={values.clinicalChallenge}
+            onChange={(v) => set({ clinicalChallenge: v })}
+            options={CLINICAL_CHALLENGE_OPTIONS}
+          />
+          <NumberField
+            label="clinical observation frequency (lab tests ordered per 24h / delay days)"
+            value={values.testFrequency}
+            onChange={(v) => set({ testFrequency: v })}
+            min={1}
+            max={20}
+            step={1}
+          />
         </>
       }
+      readouts={[
+        { label: 'outcome estimate', value: results.readoutA },
+        { label: 'exposure scale', value: results.readoutB },
+        { label: 'clinical epidemiological implication', value: results.statusMsg },
+      ]}
     >
-      <Plot
-        x={axisX}
-        y={axisY}
-        title={
-          state.clinicalChallenge === 'informative_sampling'
-            ? 'Acuity risk vs clinical observation intensity'
-            : 'Spurious hazard ratio vs immortal delay window'
-        }
-      >
-        <Curve
-          name="epidemiological curve"
-          x={results.xGrid}
-          y={results.yGrid}
-          slot={state.clinicalChallenge === 'immortal_time' ? 1 : 0}
-          width={2.5}
-        />
-        <Points
-          name="current clinical cohort operating point"
-          x={[results.currentX]}
-          y={[results.currentY]}
-          slot={state.clinicalChallenge === 'immortal_time' ? 1 : 0}
-          size={6}
-        />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

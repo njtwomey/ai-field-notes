@@ -1,8 +1,13 @@
-import { useMemo, useState } from 'react'
-import { choice, Figure, Player, Plot, Plots, Readout, useAxis, useFigureState } from 'aifn-render'
-import { weisfeilerLeman } from 'aifn-compute/graph/isomorphism'
-import { drawingRange, graphLayers } from '../_shared/graph-layers'
+import { useCallback, useEffect, useMemo } from 'react'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, Player, ResponsiveChart, Select, useParams, usePlayback, useTokens } from 'omai-render/react'
+import { drawingRange, graphChart, graphLayers } from '../_shared/graph-layers'
 import { pairById, PAIRS } from '../_shared/graph-pairs'
+import { refine } from '../_shared/wl-graphs'
+
+const PAIR_OPTIONS = PAIRS.map((p) => ({ value: p.id, label: p.label }))
+
+const labels = (cs: readonly number[]) => cs.map((c) => String(c + 1))
 
 const histogramText = (h: readonly number[]) =>
   h
@@ -12,67 +17,71 @@ const histogramText = (h: readonly number[]) =>
 
 /** Colour refinement on two graphs at once, with one shared palette, one round per step. */
 export function ColourRefinement() {
-  const state = useFigureState({
-    pair: choice(
-      PAIRS.map((p) => ({ value: p.id, label: p.label })),
-      'path-star',
-      { label: 'pair of graphs' },
-    ),
-  })
-  const pair = pairById(state.pair)
-  const trace = useMemo(() => weisfeilerLeman([pair.left.graph, pair.right.graph]), [pair])
-  const [pick, setPick] = useState(0)
+  const { values, set } = useParams({ pair: 'path-star' })
+  const pair = pairById(values.pair)
+  const t = useTokens()
+  const trace = useMemo(() => refine([pair.left.graph, pair.right.graph]), [pair])
   const count = trace.stable + 1
-  const round = Math.min(pick, count - 1)
+  const pb = usePlayback(count, { fps: 60 })
+  const { pause, seek } = pb
+  useEffect(() => {
+    pause()
+    seek(0)
+  }, [trace, pause, seek])
+  const round = Math.min(pb.frame, count - 1)
   const colours = trace.colours[round]
   const classes = trace.classes[round]
-  const names = Array.from({ length: classes }, (_, c) => `colour ${c + 1}`)
-  const labels = (cs: Int32Array) => Array.from(cs, (c) => String(c + 1))
   const [hl, hr] = trace.histograms[round]
-  const tied = hl.every((v, i) => v === hr[i])
-
-  const range = drawingRange([pair.left, pair.right])
-  const lx = useAxis({ range: range.x, nice: false, zoom: false })
-  const ly = useAxis({ range: range.y, nice: false, zoom: false, equal: lx })
-  const rx = useAxis({ range: range.x, nice: false, zoom: false })
-  const ry = useAxis({ range: range.y, nice: false, zoom: false, equal: rx })
+  const tied = hl.length === hr.length && hl.every((v, i) => v === hr[i])
+  const range = useMemo(() => drawingRange([pair.left, pair.right]), [pair])
+  const panel = useCallback(
+    (k: 0 | 1) => (fig: Figure) => {
+      const d = k === 0 ? pair.left : pair.right
+      const names = Array.from({ length: classes }, (_, c) => `colour ${c + 1}`)
+      const layers = graphLayers(d, t, { classes: colours[k], classNames: names, labels: labels(colours[k]) })
+      return graphChart(fig, layers, range, d.name)
+    },
+    [pair, colours, classes, t, range],
+  )
+  const buildLeft = useMemo(() => panel(0), [panel])
+  const buildRight = useMemo(() => panel(1), [panel])
   const verdict =
     trace.distinguishedAt >= 0
       ? `histograms differ from round ${trace.distinguishedAt}: not isomorphic`
       : 'histograms equal at the stable round: the test is inconclusive'
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Colour refinement on two graphs"
-      state={state}
+      playback={pb}
       controls={
-        <Player
-          value={round}
-          onChange={setPick}
-          count={count}
-          label="round"
-          format={(t) => (t === trace.stable && t > 0 ? `${t} (stable)` : String(t))}
-        />
-      }
-      readouts={
         <>
-          <Readout label="round" value={round} />
-          <Readout label="colours in use" value={classes} />
-          <Readout label={`${pair.left.name}`} value={histogramText(hl)} />
-          <Readout label={`${pair.right.name}`} value={histogramText(hr)} />
-          <Readout label="this round" value={tied ? 'histograms equal' : 'histograms differ'} />
-          <Readout label="verdict" value={verdict} />
+          <Select
+            label="pair of graphs"
+            value={values.pair}
+            options={PAIR_OPTIONS}
+            onChange={(v) => set({ pair: v })}
+          />
+          <div className="w-full">
+            <Player controller={pb} stamp={(f) => `round ${f === trace.stable && f > 0 ? `${f} (stable)` : f}`} />
+          </div>
         </>
       }
+      readouts={[
+        { label: 'round', value: String(round) },
+        { label: 'colours in use', value: String(classes) },
+        { label: pair.left.name, value: histogramText(hl) },
+        { label: pair.right.name, value: histogramText(hr) },
+        { label: 'this round', value: tied ? 'histograms equal' : 'histograms differ' },
+        { label: 'verdict', value: verdict },
+      ]}
       caption={`${pair.note} Every node starts with colour 1. Each round gives a node a new colour for each distinct pair of its old colour and the multiset of its neighbours' old colours; the numbering is shared by both graphs, so equal numbers mean equal signatures. Step through the rounds with the player; the last round is the first one that splits no colour class.`}
     >
-      <Plots cols={2}>
-        <Plot x={lx} y={ly} bare title={pair.left.name} legend={false}>
-          {graphLayers(pair.left, { classes: colours[0], classNames: names, labels: labels(colours[0]), id: 'left' })}
-        </Plot>
-        <Plot x={rx} y={ry} bare title={pair.right.name} legend={false}>
-          {graphLayers(pair.right, { classes: colours[1], classNames: names, labels: labels(colours[1]), id: 'right' })}
-        </Plot>
-      </Plots>
-    </Figure>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <ResponsiveChart className="min-w-0" aspect={360 / 280} build={buildLeft} />
+        <ResponsiveChart className="min-w-0" aspect={360 / 280} build={buildRight} />
+      </div>
+    </FigureFrame>
   )
 }

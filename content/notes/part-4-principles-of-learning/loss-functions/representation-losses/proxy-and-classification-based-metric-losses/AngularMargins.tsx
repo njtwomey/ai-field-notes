@@ -1,23 +1,28 @@
-import { useMemo } from 'react'
-import { Curve, Figure, float, formatNumber, Plot, Readout, slider, useAxis, useFigureState } from 'aifn-render'
-import { linspace, toFlat } from 'aifn-compute/foundation/tensor'
+import { useCallback, useMemo, useState } from 'react'
+import { cartesian, lines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { brentq } from 'omai-engine/numerics/roots'
+import { linspace, toFlat } from 'omai-engine/tensor'
 
 const toRad = (deg: number) => (deg * Math.PI) / 180
 const toDeg = (rad: number) => (rad * 180) / Math.PI
 
-/** Bisection for the angle θ in [0, φ] where the target logit g(θ) equals the rival logit cos(φ − θ). */
+/** The angle θ in [0, φ] where the target logit g(θ) equals the rival logit cos(φ − θ); null when it never wins. */
 function boundary(g: (t: number) => number, phi: number): number | null {
   const h = (t: number) => g(t) - Math.cos(phi - t)
-  let lo = 0
-  let hi = phi
-  if (h(lo) < 0) return null
-  if (h(hi) > 0) return phi
-  for (let i = 0; i < 50; i++) {
-    const mid = (lo + hi) / 2
-    if (h(mid) > 0) lo = mid
-    else hi = mid
-  }
-  return (lo + hi) / 2
+  if (h(0) < 0) return null
+  if (h(phi) > 0) return phi
+  return brentq(h, 0, phi).root
+}
+
+/** A range that only grows. */
+function useHeldRange(fit: readonly [number, number]): [number, number] {
+  const [held, setHeld] = useState<[number, number]>([fit[0], fit[1]])
+  const next: [number, number] = [Math.min(held[0], fit[0]), Math.max(held[1], fit[1])]
+  if (next[0] !== held[0] || next[1] !== held[1]) setHeld(next)
+  return next
 }
 
 /**
@@ -26,64 +31,81 @@ function boundary(g: (t: number) => number, phi: number): number | null {
  * rival's logit is that loss's training decision boundary.
  */
 export function AngularMargins() {
-  const state = useFigureState({
-    phiDeg: slider(30, 120, 90, {
-      step: 5,
-      label: 'angle between class weights φ (degrees)',
-      format: (v) => v.toFixed(0),
-    }),
-    mCos: float(0.35, { min: 0, max: 0.8, step: 0.05, label: 'CosFace margin m' }),
-    mArc: slider(0, 1, 0.5, { step: 0.05, label: 'ArcFace margin m (radians)' }),
-  })
-
+  const tk = useTokens()
+  const [phiDeg, setPhiDeg] = useState(90)
+  const [mCos, setMCos] = useState(0.35)
+  const [mArc, setMArc] = useState(0.5)
   const r = useMemo(() => {
-    const phi = toRad(state.phiDeg)
+    const phi = toRad(phiDeg)
     const theta = toFlat(linspace(0, phi, 181))
     const deg = theta.map(toDeg)
     // cos(θ + m) stops decreasing once θ + m > π; the widget's ranges keep θ + m below π.
     const soft = (t: number) => Math.cos(t)
-    const cosface = (t: number) => Math.cos(t) - state.mCos
-    const arcface = (t: number) => Math.cos(t + state.mArc)
+    const cosface = (t: number) => Math.cos(t) - mCos
+    const arcface = (t: number) => Math.cos(t + mArc)
     const series = [
-      { name: 'normalised softmax: cos θ', x: deg, y: theta.map(soft), slot: 0 },
-      { name: 'CosFace: cos θ − m', x: deg, y: theta.map(cosface), slot: 1 },
-      { name: 'ArcFace: cos(θ + m)', x: deg, y: theta.map(arcface), slot: 2 },
+      { name: 'normalised softmax: cos θ', x: deg, y: theta.map(soft), colour: tk.tab0 },
+      { name: 'CosFace: cos θ − m', x: deg, y: theta.map(cosface), colour: tk.tab1 },
+      { name: 'ArcFace: cos(θ + m)', x: deg, y: theta.map(arcface), colour: tk.tab2 },
       {
         name: 'rival class: cos(φ − θ)',
         x: deg,
         y: theta.map((t) => Math.cos(phi - t)),
-        emphasis: true,
-        dashed: true,
+        colour: tk.fg,
+        dash: 'dashed' as const,
       },
-    ] as const
+    ]
     const b = [boundary(soft, phi), boundary(cosface, phi), boundary(arcface, phi)].map((v) =>
       v === null ? 'none' : `${formatNumber(toDeg(v))}°`,
     )
     return { series, b }
-  }, [state.phiDeg, state.mCos, state.mArc])
-
-  const xAxis = useAxis({ label: "angle θ to class 1's weight (degrees)", hold: 'union' })
-  const yAxis = useAxis({ label: 'logit / s', range: [-1.2, 1] })
+  }, [phiDeg, mCos, mArc, tk])
+  const xRange = useHeldRange([0, phiDeg])
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian([lines(r.series)], {
+        figure: fig,
+        x: { label: "angle θ to class 1's weight (degrees)", limits: xRange },
+        y: { label: 'logit / s', limits: [-1.2, 1] },
+      }),
+    [r, xRange],
+  )
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Where each margin puts the training decision boundary"
-      state={state}
       caption="Two class weight vectors lie φ apart, and a feature lies between them at angle θ from class 1. Each coloured curve is class 1's logit divided by the scale s; the dashed curve is class 2's. During training, class 1 wins where its curve is above the dashed one. Normalised softmax splits the angle in half. ArcFace moves the boundary toward class 1 by exactly m/2 radians, whatever φ is; CosFace moves it by an amount that depends on φ. At test time both classes use plain cosine, so the training margin leaves a gap between the classes."
-
-      readouts={
+      controls={
         <>
-          <Readout label="softmax boundary θ" value={r.b[0]} />
-          <Readout label="CosFace boundary θ" value={r.b[1]} />
-          <Readout label="ArcFace boundary θ" value={r.b[2]} />
+          <NumberField
+            label="angle between class weights φ (degrees)"
+            value={phiDeg}
+            onChange={setPhiDeg}
+            min={30}
+            max={120}
+            step={5}
+            format={(v) => v.toFixed(0)}
+          />
+          <NumberField
+            label="CosFace margin m"
+            value={mCos}
+            onChange={setMCos}
+            min={0}
+            max={0.8}
+            step={0.05}
+            slider={false}
+          />
+          <NumberField label="ArcFace margin m (radians)" value={mArc} onChange={setMArc} min={0} max={1} step={0.05} />
         </>
       }
+      readouts={[
+        { label: 'softmax boundary θ', value: r.b[0] },
+        { label: 'CosFace boundary θ', value: r.b[1] },
+        { label: 'ArcFace boundary θ', value: r.b[2] },
+      ]}
     >
-      <Plot x={xAxis} y={yAxis}>
-        <Curve {...r.series[0]} />
-        <Curve {...r.series[1]} />
-        <Curve {...r.series[2]} />
-        <Curve {...r.series[3]} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={720 / 280} narrowAspect={1.3} build={build} />
+    </FigureFrame>
   )
 }

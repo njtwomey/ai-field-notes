@@ -1,26 +1,28 @@
-import { useMemo } from 'react'
-import { basisPursuit } from 'aifn-compute/signal/sparse'
-import { linspace, toFlat } from 'aifn-compute/foundation/tensor'
+import { useCallback, useMemo } from 'react'
+import { basisPursuit } from 'omai-engine/optim'
+import { linspace, toFlat } from 'omai-engine/tensor'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  Curve,
-  Figure,
-  formatNumber,
-  Handle,
-  Plot,
-  Points,
-  Readout,
-  setting,
-  slider,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
+  chain,
+  DraggablePoints,
+  FigureFrame,
+  inBox,
+  onGrid,
+  ResponsiveChart,
+  Toggle,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
 
 const R = 3
 const THETA = toFlat(linspace(0, 2 * Math.PI, 241))
 /** Entries this close to zero count as zero in the readouts. */
 const ZERO = 1e-6
 
-const coord = (initial: number, label: string) => slider(-2.5, 2.5, initial, { step: 0.05, label, onChart: true })
+/** The ℓ2 solution stays in [−2.5, 2.5]² on a grid of 0.05, as its two coordinates did. */
+const KEEP_P = chain(onGrid(0.05), inBox([-2.5, 2.5], [-2.5, 2.5]))
 const nonZeros = (x: readonly number[]) => x.filter((v) => Math.abs(v) > ZERO).length
 const show = (x: readonly number[]) => `(${x.map((v) => formatNumber(Math.abs(v) < ZERO ? 0 : v)).join(', ')})`
 
@@ -29,12 +31,9 @@ const show = (x: readonly number[]) => `(${x.map((v) => formatNumber(Math.abs(v)
  * perpendicular from the origin, which is dense; the smallest ℓ1 ball, a diamond, touches it at a corner on an axis.
  */
 export function NormBalls() {
-  const state = useFigureState({
-    px: coord(1.4, 'x₁ of the ℓ2 solution'),
-    py: coord(0.6, 'x₂ of the ℓ2 solution'),
-    half: setting(false, 'show the ℓ½ ball'),
-  })
-  const { px, py, half } = state
+  const tk = useTokens()
+  const { values, set } = useParams({ px: 1.4, py: 0.6, half: false as boolean })
+  const { px, py, half } = values
 
   const g = useMemo(() => {
     // The line is {x : p·x = |p|²}, perpendicular to p through p, so p is its point of least ℓ2 norm.
@@ -45,7 +44,8 @@ export function NormBalls() {
     const b = norm * norm
     const t = [-4 * R, 4 * R]
     const line = { x: t.map((s) => p[0] - s * uy), y: t.map((s) => p[1] + s * ux) }
-    const l1 = toFlat(basisPursuit([[p[0], p[1]]], [b], { method: 'interior-point' }).x)
+    // ADMM converges slowly only near a tie, where the readouts report an edge; the cap keeps a drag cheap there.
+    const l1 = toFlat(basisPursuit([[p[0], p[1]]], [b], { maxIterations: 2000 }).coef)
     // Every ball is drawn at the size at which it first meets the line.
     const r1 = b / Math.max(Math.abs(p[0]), Math.abs(p[1]))
     const circle = { x: THETA.map((s) => norm * Math.cos(s)), y: THETA.map((s) => norm * Math.sin(s)) }
@@ -59,36 +59,71 @@ export function NormBalls() {
     return { p, line, l1: [l1[0], l1[1]], circle, diamond, quarter, tie }
   }, [px, py])
 
-  const xAxis = useAxis({ label: 'x₁', range: [-R, R] })
-  const yAxis = useAxis({ label: 'x₂', range: [-R, R], equal: xAxis })
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'solutions of a·x = b', x: g.line.x, y: g.line.y, colour: tk.fg },
+            { name: 'smallest ℓ2 ball', x: g.circle.x, y: g.circle.y, colour: tk.tab0, dash: 'dashed' },
+            { name: 'smallest ℓ1 ball', x: g.diamond.x, y: g.diamond.y, colour: tk.tab1 },
+            ...(half
+              ? [{ name: 'smallest ℓ½ ball', x: g.quarter.x, y: g.quarter.y, colour: tk.tab2, dash: 'dashed' as const }]
+              : []),
+          ]),
+          points([{ name: 'ℓ1 solution', x: [g.l1[0]], y: [g.l1[1]], colour: tk.tab1, size: 10 }]),
+          points([
+            {
+              x: [px],
+              y: [py],
+              labels: ['ℓ2 solution'],
+              symbol: 'none',
+              labelOffset: [6, -12],
+              labelColour: tk.fg,
+            },
+          ]),
+        ],
+        { figure: fig, aspect: 'equal', x: { label: 'x₁', limits: [-R, R] }, y: { label: 'x₂', limits: [-R, R] } },
+      ),
+    [g, half, px, py, tk],
+  )
+
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Why the ℓ1 ball finds a sparse solution"
-      state={state}
       caption="One equation in two unknowns: every point of the line solves it. The ℓ2 solution (the handle; drag it) is the foot of the perpendicular from the origin, where the smallest circle meets the line; both of its coordinates are non-zero. The smallest ℓ1 ball, a diamond, first meets the line at one of its corners, which lie on the axes, so the ℓ1 solution has one non-zero coordinate. The corner it meets is on the axis of the larger coordinate of the ℓ2 solution. When the two coordinates have equal size the line is parallel to an edge of the diamond and every point of that edge is an ℓ1 solution. The ℓ½ ball is pointier still and meets the line at the same corner."
-      readouts={
-        <>
-          <Readout label="ℓ2 solution" value={show(g.p)} />
-          <Readout label="its non-zeros" value={String(nonZeros(g.p))} />
-          <Readout label="ℓ1 solution" value={g.tie ? 'an edge (not unique)' : show(g.l1)} />
-          <Readout label="its non-zeros" value={g.tie ? '1 or 2' : String(nonZeros(g.l1))} />
-          <Readout
-            label="‖x‖₁ of each"
-            value={`${formatNumber(Math.abs(g.p[0]) + Math.abs(g.p[1]))} vs ${formatNumber(Math.abs(g.l1[0]) + Math.abs(g.l1[1]))}`}
-          />
-        </>
-      }
+      controls={<Toggle label="show the ℓ½ ball" value={half} onChange={(v) => set({ half: v })} />}
+      readouts={[
+        { label: 'ℓ2 solution', value: show(g.p) },
+        { label: 'its non-zeros', value: String(nonZeros(g.p)) },
+        { label: 'ℓ1 solution', value: g.tie ? 'an edge (not unique)' : show(g.l1) },
+        { label: 'its non-zeros', value: g.tie ? '1 or 2' : String(nonZeros(g.l1)) },
+        {
+          label: '‖x‖₁ of each',
+          value: `${formatNumber(Math.abs(g.p[0]) + Math.abs(g.p[1]))} vs ${formatNumber(Math.abs(g.l1[0]) + Math.abs(g.l1[1]))}`,
+        },
+      ]}
     >
       <div className="mx-auto w-full max-w-lg">
-        <Plot x={xAxis} y={yAxis}>
-          <Curve name="solutions of a·x = b" x={g.line.x} y={g.line.y} emphasis />
-          <Curve name="smallest ℓ2 ball" x={g.circle.x} y={g.circle.y} slot={0} dashed />
-          <Curve name="smallest ℓ1 ball" x={g.diamond.x} y={g.diamond.y} slot={1} />
-          {half && <Curve name="smallest ℓ½ ball" x={g.quarter.x} y={g.quarter.y} slot={2} dashed />}
-          <Points name="ℓ1 solution" x={[g.l1[0]]} y={[g.l1[1]]} slot={1} size={10} />
-          <Handle {...state.handle(['px', 'py'], { label: 'ℓ2 solution' })} />
-        </Plot>
+        <ResponsiveChart
+          square
+          build={build}
+          overlay={
+            <DraggablePoints
+              points={[[px, py]]}
+              labels={['ℓ2 solution']}
+              colour={tk.fg}
+              constrain={KEEP_P}
+              onChange={(pts) => {
+                const p = pts[0]
+                if (p) set({ px: p[0], py: p[1] })
+              }}
+            />
+          }
+        />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

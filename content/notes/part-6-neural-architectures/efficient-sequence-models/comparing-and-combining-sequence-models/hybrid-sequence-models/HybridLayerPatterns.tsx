@@ -1,7 +1,9 @@
 import { useMemo } from 'react'
-import { choice, Diagram, Figure, formatNumber, int, Readout, useFigureState } from 'aifn-render'
-import type { DiagramEdge, DiagramGroup, DiagramNode, DiagramSpec, Tone } from 'aifn-render'
-import { kvCacheMemory } from 'aifn-compute/nn/attention'
+import { Diagram } from '@/components/diagram/Diagram'
+import type { DiagramEdge, DiagramGroup, DiagramNode, DiagramSpec, Tone } from '@/components/diagram/types'
+import { FigureFrame, NumberField, Select, useParams } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { kvCacheMemory } from '../../_shared/attention-costs'
 
 /** What a token-mixing layer is: a recurrence, global (full) attention, or sliding-window attention. */
 type Kind = 'recurrent' | 'global' | 'window'
@@ -155,7 +157,6 @@ function buildSpec(model: Model): DiagramSpec {
       w: BOX,
       h: BOX,
       tone: TONE[kind],
-      ariaLabel: `layer ${i + 1}: ${kind}`,
     })
   })
   const rows = Math.ceil(stack.length / PER_ROW)
@@ -273,35 +274,41 @@ function cacheShare(model: Model, context: number) {
 
 /** Layer patterns of published hybrid sequence models: the whole stack and a zoomed unit. */
 export function HybridLayerPatterns() {
-  const state = useFigureState({
-    model: choice<ModelId>(OPTIONS, 'jamba', { label: 'model' }),
-    context: int(131072, {
-      min: 1024,
-      max: 4194304,
-      label: 'context length (tokens)',
-      suggestions: [4096, 32768, 131072, 1048576],
-    }),
-  })
+  const { values: state, set } = useParams({ model: 'jamba' as ModelId, context: 131072 })
   const model: Model = MODELS[state.model]
   const spec = useMemo(() => buildSpec(model), [model])
   const cache = cacheShare(model, state.context)
   const unit = model.unitOnly ? ' per unit' : ''
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
+      exportFormats={[]}
       title="Layer patterns of hybrid sequence models"
-      state={state}
-      caption="Choose a model. Top: every token-mixing layer of the stack in order, 16 to a row (for Griffin and Kimi Linear, whose depth is not given in their papers, the repeating unit four times). Blue boxes are recurrent or linear-attention layers, which keep a fixed-size state; orange boxes are global attention and green boxes sliding-window attention, which keep a key-value cache. Hymba's layers each run attention and SSM heads side by side, so its stack is coloured by the attention part. Bottom: one stretch of the stack with its feed-forward sublayers. The readouts compare the key-value cache with a model of the same depth in which every token mixer is global attention with the same heads, at the context length typed in: global layers keep every token, window layers at most their window, recurrent layers none. Raise the context length to see the window hybrids' share fall towards the share of global layers."
-      readouts={
+      controls={
         <>
-          <Readout label="model" value={model.facts} />
-          <Readout label={`global attention layers${unit}`} value={`${cache.global} of ${cache.mixers}`} />
-          <Readout label={`sliding-window layers${unit}`} value={`${cache.window} of ${cache.mixers}`} />
-          <Readout label="KV cache vs all-attention stack" value={`${formatNumber(100 * cache.share)}%`} />
+          <Select label="model" value={state.model} options={OPTIONS} onChange={(v) => set({ model: v })} />
+          <NumberField
+            label="context length (tokens)"
+            value={state.context}
+            onChange={(v) => set({ context: v })}
+            min={1024}
+            max={4194304}
+            integer
+            ladder={[4096, 32768, 131072, 1048576]}
+          />
         </>
       }
+      caption="Choose a model. Top: every token-mixing layer of the stack in order, 16 to a row (for Griffin and Kimi Linear, whose depth is not given in their papers, the repeating unit four times). Blue boxes are recurrent or linear-attention layers, which keep a fixed-size state; orange boxes are global attention and green boxes sliding-window attention, which keep a key-value cache. Hymba's layers each run attention and SSM heads side by side, so its stack is coloured by the attention part. Bottom: one stretch of the stack with its feed-forward sublayers. The readouts compare the key-value cache with a model of the same depth in which every token mixer is global attention with the same heads, at the context length typed in: global layers keep every token, window layers at most their window, recurrent layers none. Raise the context length to see the window hybrids' share fall towards the share of global layers."
+      readouts={[
+        { label: 'model', value: model.facts },
+        { label: `global attention layers${unit}`, value: `${cache.global} of ${cache.mixers}` },
+        { label: `sliding-window layers${unit}`, value: `${cache.window} of ${cache.mixers}` },
+        { label: 'KV cache vs all-attention stack', value: `${formatNumber(100 * cache.share)}%` },
+      ]}
     >
       <Diagram spec={spec} ariaLabel={`Layer pattern of ${model.name}: ${model.zoomLabel}`} />
-    </Figure>
+    </FigureFrame>
   )
 }

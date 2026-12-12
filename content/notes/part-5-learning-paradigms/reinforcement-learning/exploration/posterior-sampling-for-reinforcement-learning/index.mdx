@@ -1,26 +1,200 @@
 ---
 title: 'Posterior sampling for reinforcement learning'
 kind: concept
-summary: 'Posterior sampling for RL draws one MDP from the posterior over transitions and rewards at the start of each episode and follows that MDP''s optimal policy. It extends Thompson sampling to MDPs, explores deeply, and has Bayesian regret $\tilde O(HS\sqrt{AT})$.'
-tags: [reinforcement-learning, exploration, bayesian]
-aliases: ['PSRL', 'Thompson sampling for MDPs', 'randomised value functions', 'bootstrapped DQN']
+summary: 'Posterior sampling for RL draws one MDP from the posterior over transitions and rewards at the start of each episode and follows that MDP''s optimal policy. It extends Thompson sampling to MDPs, explores deeply, and has Bayesian regret $\tilde O(H\sqrt{SAT})$.'
+tags: [reinforcement-learning, exploration, bayesian, regret, worked-example]
+aliases: ['PSRL', 'Thompson sampling for MDPs', 'randomised value functions', 'bootstrapped DQN', 'RLSVI']
 requires: [exploration-in-reinforcement-learning, thompson-sampling]
-related: [optimistic-exploration-in-markov-decision-processes, conjugate-priors]
-references: []
-status: stub
-updated: 2026-10-17
+related: [optimistic-exploration-in-markov-decision-processes, conjugate-priors, dirichlet-distribution, count-based-exploration-and-intrinsic-motivation, bootstrap]
+references: [osband2013, osband2017, osband2016, osband2018, osband2019, jaksch2010, russo2018]
+status: draft
+updated: 2026-12-05
 ---
 
+import { PosteriorChain } from './PosteriorChain'
+
 <Definition>
-To be written.
+**Posterior sampling for reinforcement learning** (PSRL) keeps a posterior distribution over the transition
+probabilities and mean rewards of a <NoteLink to="markov-decision-process">Markov decision process</NoteLink>. At the
+start of each episode it draws one MDP $\tilde M_k$ from the posterior, computes the optimal policy of $\tilde M_k$, and
+follows that policy for the whole episode. At the end of the episode it updates the posterior with the transitions it
+observed <Cite id="osband2013" />.
 </Definition>
 
 ## Intuition
 
-## Details
+<NoteLink to="thompson-sampling">Thompson sampling</NoteLink> pulls each bandit arm with the posterior probability that
+the arm is the best. PSRL applies the same rule to whole policies: a policy is followed with the posterior probability
+that it is optimal. A pair of states and actions that has been tried rarely has a wide posterior. Some draws make it
+look excellent, and in those episodes the sampled MDP's optimal policy goes there, however many steps away it is. Other
+draws make it look poor, and the agent spends those episodes exploiting what it knows. As the pair is visited its
+posterior narrows, the draws agree, and the agent stops going there unless it really pays.
+
+Two choices make this work in an MDP. The agent samples a whole model rather than independent noise at each step, so the
+draws are consistent across states: if the sample says the far bank pays, it also says how to get there. And it commits
+to the sample for an episode. Resampling at every step would give the agent a new opinion each move, and it would wander
+like an $\varepsilon$-greedy agent. Committing to one hypothesis long enough to test it is called
+**<NoteLink to="exploration-in-reinforcement-learning">deep exploration</NoteLink>**.
+
+PSRL needs no bonus and no confidence level. Its prior sets how much it explores, and the posterior update removes the
+exploration as evidence accumulates. Strens proposed the algorithm in 2000; Osband, Russo and Van Roy gave it a regret
+bound in 2013 <Cite id="osband2013" />.
+
+## The algorithm
+
+Take an episodic MDP with $S$ states, $A$ actions, horizon $H$, episodes $k = 1, \dots, K$ starting in $s_1$, and
+$T = KH$ steps in total. For a tabular MDP the standard model is conjugate, so the posterior has closed form.
+
+- **Transitions.** For each pair $(s, a)$, the next-state distribution $p(\cdot \mid s, a)$ is a probability vector of
+  length $S$ with a <NoteLink to="dirichlet-distribution">Dirichlet</NoteLink> prior $\Dir(\alpha_0, \dots, \alpha_0)$.
+  After $N(s, a, s')$ observed transitions to each $s'$, the posterior is
+  $\Dir(\alpha_0 + N(s, a, 1), \dots, \alpha_0 + N(s, a, S))$ by <NoteLink to="conjugate-priors">conjugacy</NoteLink>:
+  the counts add to the prior's parameters.
+- **Rewards.** For each pair, the mean reward $r(s, a)$ has a Gaussian prior $\Gauss(0, \sigma^2)$, and each observed
+  reward is the mean plus Gaussian noise of variance $\sigma^2$. After $N(s, a)$ rewards summing to $R(s, a)$, the
+  posterior is $\Gauss\paren{R(s, a)/(N(s, a) + 1),\ \sigma^2/(N(s, a) + 1)}$.
+
+Each episode then runs three steps.
+
+1. Draw $\tilde p(\cdot \mid s, a)$ and $\tilde r(s, a)$ for every pair from their posteriors. Together they form the
+   sampled MDP $\tilde M_k$.
+2. Solve $\tilde M_k$ by backward induction over $H$ steps, as in <NoteLink to="value-iteration">value
+   iteration</NoteLink>, to get its optimal policy $\tilde\pi_k$.
+3. Follow $\tilde\pi_k$ for $H$ steps and add the observed transitions and rewards to the counts.
+
+The cost per episode is $SA$ Dirichlet and Gaussian draws and one backward induction, $O(HS^2A)$ operations. The prior
+weight $\alpha_0$ matters: with $\alpha_0 = 1$ an untried pair is equally likely to lead to any of the $S$ states, which
+spreads belief over many impossible transitions when $S$ is large. Smaller weights such as $\alpha_0 = 1/S$ let a few
+observations dominate.
+
+## Why sampling explores
+
+Let $M^*$ be the true MDP, random under the prior, and $\Hcal_k$ the history of observations before episode $k$. The
+sample $\tilde M_k$ is drawn from $p(M \mid \Hcal_k)$, which is also the distribution of $M^*$ given $\Hcal_k$. So for
+any function $g$ of an MDP that is fixed given the history,
+
+$$
+\expect\brack{g(\tilde M_k) \mid \Hcal_k} = \expect\brack{g(M^*) \mid \Hcal_k}.
+$$
+
+Two consequences follow.
+
+**Probability matching.** Take $g(M) = \indicator\set{\pi \text{ is optimal for } M}$ for a fixed policy $\pi$. The
+identity says that PSRL follows $\pi$ in episode $k$ with exactly the posterior probability that $\pi$ is optimal. This
+is the property of Thompson sampling, lifted from arms to policies.
+
+**Sampled values stand in for optimism.** Take $g(M) = V^*_{M,1}(s_1)$, the optimal value of $M$ from the start. The
+expected regret of episode $k$ is
+
+$$
+\begin{aligned}
+&\expect\brack{V^*_{M^*,1}(s_1) - V^{\tilde\pi_k}_{M^*,1}(s_1)} \\
+&\quad = \expect\brack{V^{\tilde\pi_k}_{\tilde M_k,1}(s_1) - V^{\tilde\pi_k}_{M^*,1}(s_1)},
+\end{aligned}
+$$
+
+because $V^*_{\tilde M_k,1}(s_1) = V^{\tilde\pi_k}_{\tilde M_k,1}(s_1)$ by the choice of $\tilde\pi_k$, and the identity
+swaps $M^*$ for $\tilde M_k$ in the first term. The right-hand side compares the same policy in the sampled and the true
+model. It is the quantity that the <NoteLink to="optimistic-exploration-in-markov-decision-processes">optimistic
+algorithms</NoteLink> bound after first proving that their values are optimistic. PSRL needs no such step: in
+expectation the sampled MDP is exactly as good as the true one. The gap is again a sum of model errors along the path
+the agent follows, and those shrink like $1/\sqrt{N(s, a)}$ because the posterior concentrates at that rate.
+
+## Regret
+
+The guarantees are on the **Bayesian regret**, the expected regret when the true MDP is drawn from the prior. Osband,
+Russo and Van Roy proved $\tilde O(HS\sqrt{AT})$ for PSRL <Cite id="osband2013" />, where $\tilde O$ hides logarithmic
+factors. A sharper analysis gives $\tilde O(H\sqrt{SAT})$ <Cite id="osband2017" />. These bounds match those of the best
+optimistic algorithms of the same period. The Bayesian guarantee is weaker than the frequentist bounds of optimism,
+which hold for every MDP. In simulations PSRL usually beats optimistic algorithms run with the constants of their
+analyses, whose confidence sets must hold in the worst case and are much wider than the posterior
+<Cite id="osband2017" />.
 
 ## Worked example
 
+Take a chain with states 0 and 1 and episodes of $H = 2$ steps from state 0. At state 0, action L stays and pays 0.1,
+and action R pays nothing and reaches state 1 with an unknown probability $\theta$, otherwise staying at 0. At state 1,
+action R pays 1. All other quantities are known.
+
+**The decision.** At the last step, state 0 is worth 0.1 and state 1 is worth 1. At the first step,
+
+$$
+\begin{aligned}
+Q(0, \mathrm{L}) &= 0.1 + 0.1 = 0.2, \\
+Q(0, \mathrm{R}) &= \theta \times 1 + (1 - \theta) \times 0.1 = 0.1 + 0.9\,\theta.
+\end{aligned}
+$$
+
+Swimming right is optimal exactly when $\theta > 1/9 \approx 0.111$.
+
+**The posterior.** With two possible next states the Dirichlet prior on $(1 - \theta, \theta)$ is a Beta prior; take
+$\theta \sim \Beta(1, 1)$, the uniform distribution. Suppose R has been tried four times and failed each time. The
+posterior is $\Beta(1, 5)$, with mean $1/6 = 0.167$. A certainty-equivalent agent using the maximum-likelihood estimate
+$\hat\theta = 0/4 = 0$ concludes that R is useless and rests at state 0 from now on.
+
+**Two draws.** A draw $\tilde\theta = 0.30$ gives $Q(0, \mathrm{R}) = 0.1 + 0.27 = 0.37 > 0.2$, and PSRL swims right for
+the episode. A draw $\tilde\theta = 0.05$ gives $0.145 < 0.2$, and PSRL rests.
+
+**How often it explores.** PSRL swims right with the posterior probability that $\theta > 1/9$. Under $\Beta(1, 5)$ the
+density is $5(1 - \theta)^4$, so
+
+$$
+\prob\paren{\theta > 1/9} = \int_{1/9}^{1} 5(1 - \theta)^4\,d\theta = {\paren{8/9}}^5 = 0.555.
+$$
+
+Four failures are weak evidence: if the true $\theta$ is 0.35, as on RiverSwim, they happen with probability
+$0.65^4 = 0.18$. After 20 failures the probability falls to $(8/9)^{21} = 0.084$, and a run of 20 failures has
+probability $0.65^{20} \approx 0.0002$ under $\theta = 0.35$. PSRL's exploration fades at the rate the evidence
+warrants.
+
+## On RiverSwim
+
+<PosteriorChain />
+
+At the defaults (6 states, $H = 20$, $\alpha_0 = 0.2$, 200 episodes, 8 runs) PSRL's cumulative regret ends near 79,
+against 594 for $\varepsilon$-greedy <NoteLink to="q-learning">Q-learning</NoteLink> and 377 for Q-learning with a count
+bonus. UCB-VI with its bonus scale tuned by hand to $c = 0.05$ ends near 28; with $c = 1$ it ends near 591 (see the
+<NoteLink to="optimistic-exploration-in-markov-decision-processes">optimism note</NoteLink>). PSRL has no bonus scale.
+Its prior weight plays that role and is less sensitive: $\alpha_0 = 0.05$ ends near 72 and $\alpha_0 = 1$ near 132.
+
+## Approximate posteriors in deep RL
+
+Exact posteriors exist only for small tabular models. Deep <Gloss name="rl" /> agents approximate the posterior over
+<Gloss name="value-function">value functions</Gloss> instead of over MDPs, and keep the two ingredients that make PSRL
+explore: a sample that is consistent across states, and a commitment to it for a whole episode.
+
+- **Bootstrapped DQN** trains an ensemble of $Q$-network heads on shared features, each on a
+  <NoteLink to="bootstrap">bootstrap</NoteLink> resample of the replay data, and follows one randomly chosen head per
+  episode <Cite id="osband2016" />.
+- **Randomised prior functions** add to each ensemble member a fixed, randomly initialised network that is never
+  trained. The prior network keeps the members apart in regions without data, where plain ensembles would collapse to
+  the same prediction <Cite id="osband2018" />.
+- **Randomised least-squares value iteration** (RLSVI) fits a linear value function to perturbed targets and acts
+  greedily with respect to one fit per episode; it approximates posterior sampling over value functions with a regret
+  guarantee in the tabular case <Cite id="osband2019" />.
+
+An ensemble of $E$ members costs about $E$ times the computation of one value network. It trades the calibration of an
+exact posterior for scale, and its exploration is only as good as its spread in unvisited regions.
+
 ## Assumptions
 
+- **A prior that reflects the problem.** The guarantees are averages over the prior. A prior that puts little mass on
+  the true MDP slows learning: on RiverSwim, $\alpha_0 = 1$ spreads belief over jumps to every state.
+- **Episodes.** PSRL resamples at episode boundaries. Without natural episodes, the agent must choose when to resample.
+  UCRL2 starts a new episode whenever the count of some pair doubles <Cite id="jaksch2010" />, and posterior sampling
+  can resample on the same schedule.
+- **A solvable sampled MDP.** Each episode needs the optimal policy of $\tilde M_k$. For a table this is a backward
+  induction; for large models it is itself approximate.
+- **Stationarity.** The posterior assumes fixed transitions and rewards. Under drift it concentrates on a stale model.
+
 ## Pitfalls
+
+- **Resampling too often.** A new sample at every step destroys deep exploration: successive actions then serve
+  different hypotheses, and the agent dithers.
+- **Overconfident approximate posteriors.** An ensemble whose members agree on unvisited states stops exploring there.
+  Randomised priors and diverse initialisation exist to prevent this.
+- **Bayesian guarantees only.** A frequentist worst case can be bad for PSRL on an MDP that the prior considers very
+  unlikely.
+- **Model cost.** Sampling and solving a full MDP each episode is cheap for a table and expensive for a learned
+  <NoteLink to="world-models-and-dreamer">world model</NoteLink>; value-based approximations avoid the planning step but
+  lose the consistency of a sampled model.

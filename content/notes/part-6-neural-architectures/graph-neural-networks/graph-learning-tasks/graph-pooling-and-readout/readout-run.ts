@@ -1,29 +1,16 @@
 /**
  * The graph-classification run behind the readout figure: the same two-layer message passing network trained four
- * times, once per readout, on cycles, stars and random trees with constant node features. The layers and the training
- * are engine calls; the readouts come from this sub-chapter's pooling candidate.
+ * times, once per readout, on cycles, stars and random trees with constant node features. The layers, the readouts,
+ * the loss and the optimiser are omai calls; the graphs come from this sub-chapter's `graphFamilies`.
  */
-import { child, normals, stream } from 'aifn-compute/foundation/random'
-import {
-  add,
-  matmul,
-  mul,
-  ones,
-  tanh,
-  tensor,
-  toRows,
-  zeros,
-  type Tensor,
-  type Value,
-} from 'aifn-compute/foundation/tensor'
-import { live } from 'aifn-compute/foundation/trace'
-import { propagate } from 'aifn-compute/graph/propagation'
-import { softmaxCrossEntropy } from 'aifn-compute/learning/losses'
-import { relu } from 'aifn-compute/nn/functional'
-import { trainingLoop } from 'aifn-compute/nn/training'
-import { adamRule } from 'aifn-compute/optim/first-order'
-import { attentionPool, batchGraphs, globalPool, type GraphBatch } from 'aifn-compute/nn/graph'
-import { graphFamilies } from 'aifn-methods/data/synthetic'
+import { crossEntropy } from 'omai-engine/losses'
+import { edgeSoftmax, globalPool, messagePassing } from 'omai-engine/nn'
+import { adam, minimizer } from 'omai-engine/optim'
+import { keyFromPath, normal } from 'omai-engine/random'
+import { add, argmax, matmul, mul, ones, relu, tanh, toFlat, zeros, type Value } from 'omai-engine/tensor'
+import { iterate } from 'omai-engine/trace'
+import { batchGraphs, type GraphBatch } from '../_shared/graph-batch'
+import { graphFamilies } from '../_shared/graph-families'
 
 export const READOUTS = ['sum', 'mean', 'max', 'attention'] as const
 export type Readout = (typeof READOUTS)[number]
@@ -48,74 +35,78 @@ export type Checkpoint = {
 }
 
 type Params = {
-  w0: Tensor
-  b0: Tensor
-  w1: Tensor
-  b1: Tensor
-  gate: Tensor
-  w2: Tensor
-  b2: Tensor
-  w3: Tensor
-  b3: Tensor
+  w0: Value
+  b0: Value
+  w1: Value
+  b1: Value
+  gate: Value
+  w2: Value
+  b2: Value
+  w3: Value
+  b3: Value
 }
 
 /** The data: 90 graphs, the first 60 for training; labels for both tasks. */
-export const DATA = graphFamilies(stream('graph-readout/data'), { count: TRAIN + TEST, minNodes: 6, maxNodes: 13 })
+export const DATA = graphFamilies('graph-readout/data', { count: TRAIN + TEST, minNodes: 6, maxNodes: 13 })
 const labelsFor = (task: Task) => (task === 'family' ? [...DATA.family] : DATA.size.map((n) => (n >= LARGE ? 1 : 0)))
 const TRAIN_BATCH = batchGraphs(DATA.graphs.slice(0, TRAIN))
 const TEST_BATCH = batchGraphs(DATA.graphs.slice(TRAIN))
 
 /**
  * Two GIN-0 layers $\hvec' = \tanh((\hvec + \sum_{u \in \Ncal(v)} \hvec_u)\Wmat + \bvec)$ from a constant
- * feature 1 on every node, the readout, and a one-hidden-layer ReLU classifier on the graph vector.
+ * feature 1 on every node, the readout, and a one-hidden-layer ReLU classifier on the graph vector. The attention
+ * readout weights each node by the softmax of its gate score over its own graph (omai's `edgeSoftmax` grouped by the
+ * batch vector) and sums.
  */
 function logits(p: Params, b: GraphBatch, readout: Readout): Value {
-  let h: Value = ones([b.graph.nodes, 1])
+  let h: Value = ones([b.nodes, 1])
   for (const [w, c] of [
     [p.w0, p.b0],
     [p.w1, p.b1],
   ] as const)
-    h = tanh(add(matmul(add(h, propagate(b.graph, h)), w), c))
+    h = tanh(add(matmul(add(h, messagePassing(h, b.edgeIndex, { numNodes: b.nodes })), w), c))
   const pooled =
     readout === 'attention'
-      ? attentionPool(h, matmul(h, p.gate), b.batch, b.graphs).pooled
-      : globalPool(h, b.batch, b.graphs, readout)
+      ? globalPool(mul(h, edgeSoftmax(matmul(h, p.gate), b.batch, b.graphs)), b.batch, 'sum', b.graphs)
+      : globalPool(h, b.batch, readout, b.graphs)
   return add(matmul(relu(add(matmul(pooled, p.w2), p.b2)), p.w3), p.b3)
 }
 
 function init(classes: number, seed: number): Params {
-  const s = stream(`graph-readout/init/${seed}`)
+  const draw = (name: string, shape: number[]) => normal(keyFromPath(0, 'graph-readout/init', seed, name), shape)
   return {
-    w0: normals(child(s, 'w0'), [1, HIDDEN]),
+    w0: draw('w0', [1, HIDDEN]),
     b0: zeros([HIDDEN]),
-    w1: mul(normals(child(s, 'w1'), [HIDDEN, HIDDEN]), 1 / Math.sqrt(HIDDEN)) as Tensor,
+    w1: mul(draw('w1', [HIDDEN, HIDDEN]), 1 / Math.sqrt(HIDDEN)),
     b1: zeros([HIDDEN]),
-    gate: mul(normals(child(s, 'gate'), [HIDDEN, 1]), 1 / Math.sqrt(HIDDEN)) as Tensor,
-    w2: mul(normals(child(s, 'w2'), [HIDDEN, HIDDEN]), 1 / Math.sqrt(HIDDEN)) as Tensor,
+    gate: mul(draw('gate', [HIDDEN, 1]), 1 / Math.sqrt(HIDDEN)),
+    w2: mul(draw('w2', [HIDDEN, HIDDEN]), 1 / Math.sqrt(HIDDEN)),
     b2: zeros([HIDDEN]),
-    w3: mul(normals(child(s, 'w3'), [HIDDEN, classes]), 1 / Math.sqrt(HIDDEN)) as Tensor,
+    w3: mul(draw('w3', [HIDDEN, classes]), 1 / Math.sqrt(HIDDEN)),
     b3: zeros([classes]),
   }
 }
 
 const accuracy = (p: Params, b: GraphBatch, readout: Readout, labels: readonly number[]) => {
-  const rows = toRows(logits(p, b, readout) as Tensor) as number[][]
-  return rows.filter((r, i) => r.indexOf(Math.max(...r)) === labels[i]).length / labels.length
+  const predicted = toFlat(argmax(logits(p, b, readout), -1))
+  return predicted.filter((c, i) => c === labels[i]).length / labels.length
 }
 
 /** Full-batch Adam for every readout in turn, one step each per round, with a checkpoint every few steps. */
 export function* readoutRun(setup: Setup): Generator<Checkpoint> {
   const labels = labelsFor(setup.task)
   const classes = setup.task === 'family' ? 3 : 2
-  const yTrain = tensor(labels.slice(0, TRAIN))
-  const runs = READOUTS.map((readout) => {
-    const alg = trainingLoop({
-      loss: (p: Params) => softmaxCrossEntropy(logits(p, TRAIN_BATCH, readout), yTrain),
-      data: { y: yTrain },
-      optimizer: adamRule({ stepSize: setup.rate }),
-    })
-    return live(alg, { params: init(classes, setup.seed) }, { stream: stream(`graph-readout/run/${setup.seed}`) })
-  })
+  const yTrain = labels.slice(0, TRAIN)
+  const runs = READOUTS.map((readout) =>
+    iterate(
+      minimizer(
+        (p) => crossEntropy(logits(p as Params, TRAIN_BATCH, readout), yTrain),
+        init(classes, setup.seed),
+        adam({ learningRate: setup.rate }),
+      ),
+      { maxSteps: setup.steps },
+    ),
+  )
   const state = READOUTS.map(() => null as null | { params: Params; loss: number })
   const checkpoint = (step: number): Checkpoint => {
     const rec = (f: (k: number, r: Readout) => number) =>
@@ -130,8 +121,8 @@ export function* readoutRun(setup: Setup): Generator<Checkpoint> {
   for (let step = 0; step <= setup.steps; step++) {
     runs.forEach((it, k) => {
       const next = it.next()
-      if (!next.done && !next.value.state.diverged)
-        state[k] = { params: next.value.state.params, loss: next.value.state.loss }
+      if (!next.done && Number.isFinite(next.value.state.value))
+        state[k] = { params: next.value.state.params as Params, loss: next.value.state.value }
     })
     if (step % EVERY === 0 || step === setup.steps) yield checkpoint(step)
   }

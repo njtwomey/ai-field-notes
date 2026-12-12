@@ -1,212 +1,255 @@
-import { useMemo, useState } from 'react'
-import {
-  ControlRow,
-  Curve,
-  Figure,
-  Plot,
-  Plots,
-  Points,
-  Readout,
-  Select,
-  Slider,
-  formatNumber,
-  useAxis,
-} from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { Choice, FigureFrame, NumberField, ResponsiveChart, useJob, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { contentStage } from '@/workers/stage'
+import { GRID_LINES, GRID_POINTS, ROWS, type BetaStudyInput, type BetaStudyResult } from '../_shared/beta-vae-study'
+import { useLastResult } from '../_shared/figure'
 
-const fmt = (v: number, digits = 3) => (Number.isFinite(v) ? formatNumber(Number(v.toPrecision(digits))) : '—')
+const BETAS = [0.25, 1, 4, 16]
+type BetaChoice = '0.25' | '1' | '4' | '16'
+const CHOICES: { value: BetaChoice; label: string }[] = BETAS.map((b) => ({
+  value: String(b) as BetaChoice,
+  label: `β = ${b}`,
+}))
+const LIMIT = 3.2
+/** A latent coordinate whose mean KL is below this many nats is treated as unused. */
+const UNUSED = 0.05
 
-const BETA_PRESETS = [
-  { value: '0.2', label: 'β = 0.2 (low regularization: sharp, entangled)' },
-  { value: '1.0', label: 'β = 1.0 (standard VAE: balanced ELBO, entangled)' },
-  { value: '4.0', label: 'β = 4.0 (β-VAE: axis-aligned disentanglement)' },
-  { value: '12.0', label: 'β = 12.0 (over-regularized: posterior collapse)' },
-]
+const fmt = (v: number | undefined) => (v === undefined || !Number.isFinite(v) ? '—' : formatNumber(v))
 
+/** Split a flat k × 2 array into polylines of `per` points each. */
+const polylines = (flat: readonly number[], per: number) =>
+  Array.from({ length: Math.floor(flat.length / (2 * per)) }, (_, l) => ({
+    x: Array.from({ length: per }, (_, i) => flat[2 * (l * per + i)] ?? 0),
+    y: Array.from({ length: per }, (_, i) => flat[2 * (l * per + i) + 1] ?? 0),
+  }))
+
+/**
+ * A β sweep of small VAEs with a two-dimensional latent on data made from two known factors. Left: the codes of the
+ * selected run, with the images of the factor grid. Middle: rate against distortion for every β. Right: the mutual
+ * information gap of each factor against β.
+ */
 export function BetaVaeExplorer() {
-  const [beta, setBeta] = useState(4.0)
-  const [traversalAxis, setTraversalAxis] = useState<'z1' | 'z2'>('z1')
-  const [fixedCoord, setFixedCoord] = useState(0.0)
+  const t = useTokens()
+  const { values, set } = useParams({ shown: '1' as BetaChoice, angle: 90, steps: 600, seed: 2 })
+  const { angle, steps, seed } = values
 
-  // Disentanglement mechanics:
-  // True independent factors: v1 in [-1.5, 1.5] (X position), v2 in [-1.5, 1.5] (Y position / scale)
-  // For small beta, encoder rotates the factors by an entanglement angle phi.
-  // As beta increases to ~4-6, the factorized prior forces phi -> 0 (disentanglement).
-  // For excessive beta (> 8), capacity collapses and z2 shrinks to 0.
-  const entanglementAngle = useMemo(() => {
-    if (beta < 1.0) return Math.PI / 4 // 45 deg, fully coupled
-    return Math.PI / 4 / (1 + 0.8 * (beta - 1.0) ** 1.5)
-  }, [beta])
+  const input = useMemo((): BetaStudyInput => ({ betas: BETAS, angle, steps, seed }), [angle, steps, seed])
+  const stages = useMemo(
+    () => [
+      contentStage<undefined, BetaStudyResult>({
+        name: 'training',
+        module: 'autoencoders/_shared/beta-vae-study',
+        fn: 'sweep',
+        input: () => input,
+      }),
+    ],
+    [input],
+  )
+  const job = useJob<BetaStudyResult>({ stages, inputs: [input] })
+  const result = useLastResult(job.phase === 'done' ? job.result : undefined)
+  const stale = result?.input !== input
+  const opacity = stale ? 0.4 : 1
+  const pts = result?.points ?? []
+  const shownIndex = BETAS.indexOf(Number(values.shown))
+  const sel = pts[shownIndex]
 
-  const z2Variance = useMemo(() => {
-    // Dimension 2 collapses when beta > 8
-    if (beta <= 4.0) return 1.0
-    return Math.max(0.05, 1.0 - 0.12 * (beta - 4.0))
-  }, [beta])
-
-  // Synthetic population of 120 points with ground-truth factors v1, v2
-  const data = useMemo(() => {
-    const pts: { v1: number; v2: number; z1: number; z2: number }[] = []
-    const cosP = Math.cos(entanglementAngle)
-    const sinP = Math.sin(entanglementAngle)
-    const n = 11
-
-    for (let i = 0; i < n; i++) {
-      const v1 = -1.5 + (3.0 * i) / (n - 1)
-      for (let j = 0; j < n; j++) {
-        const v2 = -1.5 + (3.0 * j) / (n - 1)
-        // Entangled latent coordinates
-        const z1 = v1 * cosP - v2 * sinP
-        const z2 = (v1 * sinP + v2 * cosP) * Math.sqrt(z2Variance)
-        pts.push({ v1, v2, z1, z2 })
-      }
-    }
-    return pts
-  }, [entanglementAngle, z2Variance])
-
-  // Latent traversals along chosen axis
-  const traversalSteps = 7
-  const traversalValues = useMemo(
-    () => Float64Array.from({ length: traversalSteps }, (_, i) => -1.8 + (3.6 * i) / (traversalSteps - 1)),
-    [traversalSteps],
+  const buildLatent = useCallback(
+    (fig: Figure) => {
+      const per = GRID_POINTS.length
+      const half = GRID_LINES.length
+      const all = sel ? polylines(sel.grid, per) : []
+      const along = all.slice(0, half)
+      const across = all.slice(half)
+      const codes = sel?.codes ?? []
+      const n = Math.min(ROWS, Math.floor(codes.length / 2))
+      return cartesian(
+        [
+          ...(n > 0
+            ? [
+                points([
+                  {
+                    name: 'codes of the training rows',
+                    x: Array.from({ length: n }, (_, i) => codes[2 * i] ?? 0),
+                    y: Array.from({ length: n }, (_, i) => codes[2 * i + 1] ?? 0),
+                    colour: t.muted,
+                    size: 3,
+                    opacity: 0.35 * opacity,
+                  },
+                ]),
+              ]
+            : []),
+          lines([
+            ...along.map((l, i) => ({
+              ...(i === 0 ? { name: 'v₁ varies (v₂ fixed)' } : {}),
+              ...l,
+              colour: t.tab1,
+              opacity,
+            })),
+            ...across.map((l, i) => ({
+              ...(i === 0 ? { name: 'v₂ varies (v₁ fixed)' } : {}),
+              ...l,
+              colour: t.tab2,
+              opacity,
+            })),
+          ]),
+        ],
+        {
+          figure: fig,
+          aspect: 'equal',
+          x: { label: 'code coordinate z₁', limits: [-LIMIT, LIMIT] },
+          y: { label: 'code coordinate z₂', limits: [-LIMIT, LIMIT] },
+        },
+      )
+    },
+    [sel, opacity, t],
   )
 
-  // Decoded output positions for each traversal step: (x_decoded, y_decoded)
-  const decodedShapes = useMemo(() => {
-    const cosP = Math.cos(entanglementAngle)
-    const sinP = Math.sin(entanglementAngle)
-    const invScale2 = 1 / Math.max(1e-4, Math.sqrt(z2Variance))
+  const buildFrontier = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name: 'one VAE per β',
+              x: pts.map((p) => p.rate),
+              y: pts.map((p) => p.distortion),
+              colour: t.tab0,
+              opacity,
+            },
+          ]),
+          ...(pts.length > 0
+            ? [
+                points([
+                  { x: pts.map((p) => p.rate), y: pts.map((p) => p.distortion), colour: t.tab0, size: 6, opacity },
+                ]),
+              ]
+            : []),
+          ...(sel
+            ? [
+                points([
+                  {
+                    name: `β = ${sel.beta}`,
+                    x: [sel.rate],
+                    y: [sel.distortion],
+                    colour: t.fg,
+                    symbol: 'diamond',
+                    size: 10,
+                  },
+                ]),
+              ]
+            : []),
+        ],
+        {
+          figure: fig,
+          x: { label: 'rate R (nats)', limits: [0, 5] },
+          y: { label: 'distortion D (nats)', scale: 'log', limits: [0.1, 30] },
+        },
+      ),
+    [pts, sel, opacity, t],
+  )
 
-    return Array.from(traversalValues, (val) => {
-      const z1 = traversalAxis === 'z1' ? val : fixedCoord
-      const z2 = traversalAxis === 'z2' ? val : fixedCoord
-      // Invert the decoder map to find reconstructed (v1, v2)
-      const v1Rec = z1 * cosP + z2 * invScale2 * sinP
-      const v2Rec = -z1 * sinP + z2 * invScale2 * cosP
-      return { val, v1Rec, v2Rec }
-    })
-  }, [traversalAxis, fixedCoord, traversalValues, entanglementAngle, z2Variance])
+  const buildMig = useCallback(
+    (fig: Figure) => {
+      const bs = pts.map((p) => p.beta)
+      const factor = (k: number) => pts.map((p) => p.perFactor[k] ?? 0)
+      return cartesian(
+        [
+          lines([
+            ...(sel
+              ? [{ name: 'selected β', x: [sel.beta, sel.beta], y: [0, 1], colour: t.muted, dash: 'dashed' as const }]
+              : []),
+            { name: 'factor v₁', x: bs, y: factor(0), colour: t.tab1, opacity },
+            { name: 'factor v₂', x: bs, y: factor(1), colour: t.tab2, opacity },
+          ]),
+          ...(pts.length > 0
+            ? [
+                points([
+                  { x: bs, y: factor(0), colour: t.tab1, size: 6, opacity },
+                  { x: bs, y: factor(1), colour: t.tab2, size: 6, opacity },
+                ]),
+              ]
+            : []),
+        ],
+        {
+          figure: fig,
+          x: { label: 'KL weight β', scale: 'log', limits: [0.18, 22] },
+          y: { label: 'mutual information gap', limits: [0, 1] },
+        },
+      )
+    },
+    [pts, sel, opacity, t],
+  )
 
-  // Rate-Distortion curve values
-  const rdPoints = useMemo(() => {
-    const betas = [0.1, 0.2, 0.5, 1.0, 2.0, 4.0, 8.0, 16.0]
-    return betas.map((b) => {
-      const rate = 8.0 / (1 + 0.6 * b)
-      const dist = 0.2 + 0.35 * b ** 0.8
-      return { b, rate, dist }
-    })
-  }, [])
-
-  const currentRate = 8.0 / (1 + 0.6 * beta)
-  const currentDist = 0.2 + 0.35 * beta ** 0.8
-
-  const z1Values = useMemo(() => Float64Array.from(data, (p) => p.z1), [data])
-  const z2Values = useMemo(() => Float64Array.from(data, (p) => p.z2), [data])
-
-  // Decoded shapes representation: sequence of generated points in output observation space
-  const recXs = useMemo(() => Float64Array.from(decodedShapes, (d) => d.v1Rec), [decodedShapes])
-  const recYs = useMemo(() => Float64Array.from(decodedShapes, (d) => d.v2Rec), [decodedShapes])
-
-  // Axes
-  const latentXAxis = useAxis({ label: 'latent coordinate z₁', range: [-2.6, 2.6] })
-  const latentYAxis = useAxis({ label: 'latent coordinate z₂', range: [-2.6, 2.6] })
-
-  const outputXAxis = useAxis({ label: 'output factor 1 (e.g. position x)', range: [-2.4, 2.4] })
-  const outputYAxis = useAxis({ label: 'output factor 2 (e.g. position y / scale)', range: [-2.4, 2.4] })
-
-  const rateAxis = useAxis({ label: 'rate R = KL(q ‖ p) (nats)', range: [0, 8.5] })
-  const distAxis = useAxis({ label: 'distortion D = −E[log p(x | z)]', range: [0, 4.2] })
-
-  const rdCurveR = useMemo(() => Float64Array.from(rdPoints, (p) => p.rate), [rdPoints])
-  const rdCurveD = useMemo(() => Float64Array.from(rdPoints, (p) => p.dist), [rdPoints])
-
-  const disentanglementScore = Math.max(0, Math.min(100, Math.round((1 - (4 * entanglementAngle) / Math.PI) * 100)))
+  const kl = sel?.klPerDim ?? []
+  const active = kl.filter((v) => v >= UNUSED).length
+  const c = sel?.correlation ?? []
 
   return (
-    <Figure
-      title="β-VAE: the rate–distortion trade-off and latent disentanglement"
-      purpose="Visualizes how scaling the KL weight β forces factorized latent coordinates to align with ground-truth generative factors (disentanglement) at the cost of higher reconstruction distortion, and reveals posterior collapse under excessive β."
+    <FigureFrame
+      width="fill"
+      height="auto"
+      title="A β sweep of trained VAEs on two known factors"
+      caption={`Four VAEs with a two-dimensional latent, one per β, trained for the same number of Adam steps on 400 points x = v₁u₁ + 0.6 v₂u₂ + noise, where the factors v₁, v₂ are uniform on [−1, 1] and the unit vectors u₁, u₂ meet at the chosen angle. Left: the encoder means of the training rows (grey) and the images of the factor grid: orange lines vary v₁ with v₂ fixed, green lines vary v₂ with v₁ fixed. A disentangled code draws them parallel to the axes. Middle: rate against distortion (log scale) for the four runs, where the distortion is the squared error over 2σ² with σ = 0.1, the negative log-likelihood up to a constant; the diamond is the selected β. Right: the mutual information gap of each factor, the normalised gap between the information the best and the second-best code coordinate carry about it. With the defaults, β = 0.25 gives a rotated, entangled grid; β = 1 and 4 align it with the axes; β = 16 sets the second coordinate to the prior and loses v₂. At 45° no β aligns the code with the factors, because the encoder finds the data's principal axes. Change the seed to see how much the result of one run depends on its initialisation.${
+        job.phase === 'running' ? ` (Training: ${Math.round(100 * job.progress)}%.)` : ''
+      }${job.phase === 'error' ? ` (Training failed: ${String(job.error)}.)` : ''}`}
       controls={
         <>
-          <ControlRow label="Model regularisation">
-            <Slider label="KL weight β" value={beta} onChange={setBeta} min={0.2} max={12.0} step={0.2} />
-            <Select
-              label="Preset configuration"
-              value={String(beta)}
-              onChange={(v) => setBeta(Number(v))}
-              options={BETA_PRESETS}
-            />
-          </ControlRow>
-          <ControlRow label="Latent traversal inspection">
-            <Select
-              label="Traversal axis"
-              value={traversalAxis}
-              onChange={(v) => setTraversalAxis(v as 'z1' | 'z2')}
-              options={[
-                { value: 'z1', label: 'Vary z₁ across [−1.8, 1.8] (fixed z₂)' },
-                { value: 'z2', label: 'Vary z₂ across [−1.8, 1.8] (fixed z₁)' },
-              ]}
-            />
-            <Slider
-              label="Fixed coordinate value"
-              value={fixedCoord}
-              onChange={setFixedCoord}
-              min={-1.5}
-              max={1.5}
-              step={0.25}
-            />
-          </ControlRow>
+          <Choice
+            label="show β"
+            value={values.shown}
+            options={CHOICES}
+            onChange={(v) => set({ shown: v })}
+            width="auto"
+          />
+          <NumberField
+            label="angle between factor directions (°)"
+            value={angle}
+            onChange={(v) => set({ angle: v })}
+            min={20}
+            max={90}
+            step={5}
+            integer
+            ladder={[45, 60, 90]}
+          />
+          <NumberField
+            label="training steps"
+            value={steps}
+            onChange={(v) => set({ steps: v })}
+            min={100}
+            max={2000}
+            step={50}
+            integer
+            ladder={[250, 600, 1200]}
+          />
+          <NumberField
+            label="seed"
+            value={seed}
+            onChange={(v) => set({ seed: v })}
+            min={0}
+            max={999}
+            step={1}
+            integer
+          />
         </>
       }
-      readouts={{
-        'rate–distortion trade-off': (
-          <>
-            <Readout label="rate R (KL divergence)" value={`${fmt(currentRate, 3)} nats`} />
-            <Readout label="distortion D (recon error)" value={fmt(currentDist, 3)} />
-            <Readout label="β-weighted objective (D + βR)" value={fmt(currentDist + beta * currentRate, 3)} />
-          </>
-        ),
-        'disentanglement & capacity': (
-          <>
-            <Readout label="axis alignment score" value={`${disentanglementScore}%`} />
-            <Readout
-              label="latent coordinate z₂ status"
-              value={z2Variance < 0.3 ? 'collapsed (inactive)' : `${fmt(z2Variance * 100, 1)}% variance`}
-            />
-            <Readout
-              label="traversal effect"
-              value={
-                disentanglementScore > 75
-                  ? `moves purely factor ${traversalAxis === 'z1' ? '1 (horizontal)' : '2 (vertical)'}`
-                  : 'couples both factors (tilted traversal)'
-              }
-            />
-          </>
-        ),
-      }}
-      caption={`Interactive β-VAE latent traversals. Left: Latent coordinates (z₁, z₂) for 120 points generated from two independent ground-truth factors. At β = 1.0 (standard VAE), the coordinates are rotated by 45° relative to the axes: the two generative factors are entangled. At β = 4.0, the factorized isotropic Gaussian prior p(z) = N(0, I) penalizes cross-covariance, rotating the coordinates into orthogonal alignment with the axes (disentanglement). Center: Decoded observation space under latent traversal. In a disentangled model, sweeping z₁ changes only factor 1 along a clean horizontal line. At β = 1.0, sweeping z₁ slants across both factors. At β > 8.0, coordinate z₂ collapses to 0. Right: The rate–distortion curve D vs R, showing how β sets the tradeoff between compression and fidelity.`}
+      readouts={[
+        { label: 'rate R (nats)', value: fmt(sel?.rate) },
+        { label: 'distortion D (nats)', value: fmt(sel?.distortion) },
+        { label: 'KL of z₁, z₂ (nats)', value: kl.length ? kl.map((v) => fmt(v)).join(', ') : '—' },
+        { label: 'coordinates in use', value: sel ? active : '—' },
+        { label: '|corr(z₁, v₁)|, |corr(z₁, v₂)|', value: c.length ? `${fmt(c[0])}, ${fmt(c[1])}` : '—' },
+        { label: '|corr(z₂, v₁)|, |corr(z₂, v₂)|', value: c.length ? `${fmt(c[2])}, ${fmt(c[3])}` : '—' },
+        { label: 'mutual information gap', value: fmt(sel?.mig) },
+      ]}
     >
-      <Plots cols={3}>
-        <Plot x={latentXAxis} y={latentYAxis} title="latent space q(z | x) (color = factor 1)">
-          <Points name="latent codes" x={z1Values} y={z2Values} size={4} />
-          {/* Traversal path in latent space */}
-          <Curve
-            name="traversal trajectory"
-            x={traversalAxis === 'z1' ? Float64Array.from([-1.8, 1.8]) : Float64Array.from([fixedCoord, fixedCoord])}
-            y={traversalAxis === 'z1' ? Float64Array.from([fixedCoord, fixedCoord]) : Float64Array.from([-1.8, 1.8])}
-            emphasis
-          />
-        </Plot>
-        <Plot x={outputXAxis} y={outputYAxis} title="decoded traversal in output space">
-          <Curve name="neutral axes" x={[-2.4, 2.4]} y={[0, 0]} muted dashed thin />
-          <Curve name="neutral vertical" x={[0, 0]} y={[-2.4, 2.4]} muted dashed thin />
-          <Points name="decoded steps" x={recXs} y={recYs} size={8} emphasis />
-          <Curve name="traversal line in output" x={recXs} y={recYs} emphasis />
-        </Plot>
-        <Plot x={rateAxis} y={distAxis} title="rate–distortion trade-off">
-          <Curve name="R–D frontier" x={rdCurveR} y={rdCurveD} muted />
-          <Points name={`operating point (β=${fmt(beta, 1)})`} x={[currentRate]} y={[currentDist]} size={9} emphasis />
-        </Plot>
-      </Plots>
-    </Figure>
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+        <ResponsiveChart square build={buildLatent} />
+        <ResponsiveChart square build={buildFrontier} />
+        <ResponsiveChart square build={buildMig} />
+      </div>
+    </FigureFrame>
   )
 }

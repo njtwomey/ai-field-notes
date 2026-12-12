@@ -1,27 +1,29 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+
+type GeneralisationLevel = 'raw' | 'moderate' | 'broad' | 'high_dim_collapse'
+
+const GENERALISATION_LEVEL_OPTIONS: { value: GeneralisationLevel; label: string }[] = [
+  { value: 'moderate', label: 'Moderate Generalisation (Age [10y bins], ZIP 3-digit: k=4)' },
+  { value: 'broad', label: 'Broad Generalisation (Age [30y bins], ZIP state: k=10)' },
+  { value: 'high_dim_collapse', label: 'High-Dimension Collapse (Curse of dimensionality: Aggarwal 2005)' },
+  { value: 'raw', label: 'Raw Unprotected Records (Exact age, 5-digit ZIP: k=1)' },
+]
+
+type EnforceLdiversity = 'no' | 'yes'
+
+const ENFORCE_LDIVERSITY_OPTIONS: { value: EnforceLdiversity; label: string }[] = [
+  { value: 'yes', label: 'Enforce l-diversity (l >= 2 sensitive values per group)' },
+  { value: 'no', label: 'No l-diversity (vulnerable to homogeneity attacks)' },
+]
 
 export function KAnonymityVisualizer() {
-  const state = useFigureState({
-    generalisationLevel: choice<'raw' | 'moderate' | 'broad' | 'high_dim_collapse'>(
-      [
-        { value: 'moderate', label: 'Moderate Generalisation (Age [10y bins], ZIP 3-digit: k=4)' },
-        { value: 'broad', label: 'Broad Generalisation (Age [30y bins], ZIP state: k=10)' },
-        { value: 'high_dim_collapse', label: 'High-Dimension Collapse (Curse of dimensionality: Aggarwal 2005)' },
-        { value: 'raw', label: 'Raw Unprotected Records (Exact age, 5-digit ZIP: k=1)' },
-      ],
-      'moderate',
-      { label: 'anonymisation transformation' },
-    ),
-    enforceLdiversity: choice<'no' | 'yes'>(
-      [
-        { value: 'yes', label: 'Enforce l-diversity (l >= 2 sensitive values per group)' },
-        { value: 'no', label: 'No l-diversity (vulnerable to homogeneity attacks)' },
-      ],
-      'yes',
-      { label: 'l-diversity constraint' },
-    ),
-    targetK: slider(2, 12, 4, { step: 1, label: 'minimum k threshold' }),
+  const { values, set } = useParams({
+    generalisationLevel: 'moderate' as GeneralisationLevel,
+    enforceLdiversity: 'yes' as EnforceLdiversity,
+    targetK: 4,
   })
 
   const results = useMemo(() => {
@@ -41,18 +43,18 @@ export function KAnonymityVisualizer() {
     let utilityPct = 100
     let homogeneityRisk = 'Critical (100% Certainty)'
 
-    if (state.generalisationLevel === 'raw') {
+    if (values.generalisationLevel === 'raw') {
       achievedK = 1
       diversityL = 1
       utilityPct = 99.0
       homogeneityRisk = 'Critical (Unique Records)'
-    } else if (state.generalisationLevel === 'moderate') {
-      achievedK = Math.max(state.targetK, 4)
-      diversityL = state.enforceLdiversity === 'yes' ? 3 : 1
-      utilityPct = state.enforceLdiversity === 'yes' ? 68.0 : 78.5
-      homogeneityRisk = state.enforceLdiversity === 'yes' ? 'Safe (l >= 3)' : 'Homogeneity Attack (l = 1)'
-    } else if (state.generalisationLevel === 'broad') {
-      achievedK = Math.max(state.targetK, 10)
+    } else if (values.generalisationLevel === 'moderate') {
+      achievedK = Math.max(values.targetK, 4)
+      diversityL = values.enforceLdiversity === 'yes' ? 3 : 1
+      utilityPct = values.enforceLdiversity === 'yes' ? 68.0 : 78.5
+      homogeneityRisk = values.enforceLdiversity === 'yes' ? 'Safe (l >= 3)' : 'Homogeneity Attack (l = 1)'
+    } else if (values.generalisationLevel === 'broad') {
+      achievedK = Math.max(values.targetK, 10)
       diversityL = 4
       utilityPct = 38.0
       homogeneityRisk = 'Safe (High Entropy)'
@@ -72,11 +74,11 @@ export function KAnonymityVisualizer() {
     for (let g = 0; g < N_GROUPS; g++) {
       groupX.push(g)
       let sz = achievedK
-      if (state.generalisationLevel === 'moderate') {
+      if (values.generalisationLevel === 'moderate') {
         sz = achievedK + (g % 3)
-      } else if (state.generalisationLevel === 'broad') {
+      } else if (values.generalisationLevel === 'broad') {
         sz = achievedK + (g % 5) * 2
-      } else if (state.generalisationLevel === 'raw') {
+      } else if (values.generalisationLevel === 'raw') {
         sz = 1
       } else {
         sz = 30 + g * 4
@@ -94,48 +96,81 @@ export function KAnonymityVisualizer() {
       groupX,
       groupSizes,
     }
-  }, [state.generalisationLevel, state.enforceLdiversity, state.targetK])
+  }, [values.generalisationLevel, values.enforceLdiversity, values.targetK])
 
-  const axisX = useAxis({
-    label: 'anonymity threshold k (equivalence group minimum cardinality)',
-    range: [1, 15],
-  })
-  const axisY = useAxis({
-    label: 'retained dataset utility for downstream ML (%)',
-    range: [0, 105],
-  })
+  const t = useTokens()
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name: 'utility decay curve as k increases',
+              x: results.kGrid,
+              y: results.utilityCurve,
+              colour: t.tab0,
+              width: 2.5,
+            },
+          ]),
+          points([
+            {
+              name: 'current operating anonymity and utility',
+              x: [Math.min(15, results.achievedK)],
+              y: [results.utilityPct],
+              colour: t.tab1,
+              size: 6,
+            },
+          ]),
+        ],
+        {
+          figure: fig,
+          title: 'The fundamental Pareto frontier: Privacy k vs Analytical Utility',
+          x: { label: 'anonymity threshold k (equivalence group minimum cardinality)', limits: [1, 15] },
+          y: { label: 'retained dataset utility for downstream ML (%)', limits: [0, 105] },
+        },
+      ),
+    [results, t],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="k-anonymity, l-diversity, and the curse of dimensionality in disclosure control"
-      state={state}
-      hoverReadout={false}
       caption="Evaluating k-anonymity and l-diversity in tabular disclosure control. While k-anonymity groups records into clusters of size >= k via attribute generalization and suppression, identical sensitive values within a cluster remain vulnerable to homogeneity attacks. Enforcing l-diversity resolves homogeneity, but as attribute dimensionality increases, Aggarwal's curse of dimensionality forces generalization hierarchies to collapse, destroying downstream machine learning utility."
-      readouts={
+      controls={
         <>
-          <Readout label="achieved k-anonymity" value={`k = ${results.achievedK} records`} />
-          <Readout label="sensitive diversity l" value={`l = ${results.diversityL} distinct values`} />
-          <Readout label="retained ML utility" value={`${results.utilityPct.toFixed(1)}%`} />
-          <Readout label="disclosure risk" value={results.homogeneityRisk} />
+          <Select
+            label="anonymisation transformation"
+            value={values.generalisationLevel}
+            options={GENERALISATION_LEVEL_OPTIONS}
+            onChange={(v) => set({ generalisationLevel: v })}
+          />
+          <Select
+            label="l-diversity constraint"
+            value={values.enforceLdiversity}
+            options={ENFORCE_LDIVERSITY_OPTIONS}
+            onChange={(v) => set({ enforceLdiversity: v })}
+          />
+          <NumberField
+            label="minimum k threshold"
+            value={values.targetK}
+            onChange={(v) => set({ targetK: v })}
+            min={2}
+            max={12}
+            step={1}
+            integer
+          />
         </>
       }
+      readouts={[
+        { label: 'achieved k-anonymity', value: `k = ${results.achievedK} records` },
+        { label: 'sensitive diversity l', value: `l = ${results.diversityL} distinct values` },
+        { label: 'retained ML utility', value: `${results.utilityPct.toFixed(1)}%` },
+        { label: 'disclosure risk', value: results.homogeneityRisk },
+      ]}
     >
-      <Plot x={axisX} y={axisY} title="The fundamental Pareto frontier: Privacy k vs Analytical Utility">
-        <Curve
-          name="utility decay curve as k increases"
-          x={results.kGrid}
-          y={results.utilityCurve}
-          slot={0}
-          width={2.5}
-        />
-        <Points
-          name="current operating anonymity and utility"
-          x={[Math.min(15, results.achievedK)]}
-          y={[results.utilityPct]}
-          slot={1}
-          size={6}
-        />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

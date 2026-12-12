@@ -1,4 +1,4 @@
-import type { RelationalDatabase } from 'aifn-compute/logic/induction'
+import type { RelationalDatabase } from '../_shared/propositionalise'
 
 /**
  * Eight customers and their fifteen orders. A customer churned (label 1) exactly when one of their orders was both

@@ -23,10 +23,11 @@ requires: [multilayer-perceptron]
 related: [quantisation, key-value-cache]
 references: [jacob2018, nagel2021, frantar2023, lin2024, dettmers2022]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-12
 ---
 
 import { BitsErrorExplorer } from './BitsErrorExplorer'
+import { PtqComparison } from './PtqComparison'
 import { QuantisationExplorer } from './QuantisationExplorer'
 import { ServingCostExplorer } from './ServingCostExplorer'
 
@@ -114,11 +115,11 @@ $$
 
 The rounding term grows as $c^2$ and the clipping term falls as $c$ grows, so there is an interior minimum. Setting $c$
 to the largest absolute value, the simplest choice, makes the clipping term zero but lets a single outlier widen every
-step. For two million standard Gaussian weights at 4 bits, the largest value is $5.35$
-<NoteLink to="variance-and-covariance">standard deviations</NoteLink> and gives an MSE of $0.049$. The minimising range
-is $c = 2.45$ standard deviations and gives $0.013$, about a quarter. Range-setting methods therefore search over $c$,
-by grid search or golden-section search, for the minimum of the MSE on the tensor itself or on a calibration batch
-<Cite id="nagel2021" />.
+step. For two million standard Gaussian weights at 4 bits, the largest value is $4.87$
+<NoteLink to="variance-and-covariance">standard deviations</NoteLink> and gives an MSE of $0.040$. The minimising range
+is $c = 2.47$ standard deviations and gives $0.013$, about a third. Range-setting methods therefore search over $c$, by
+grid search or golden-section search, for the minimum of the MSE on the tensor
+itself or on a calibration batch <Cite id="nagel2021" />.
 
 <QuantisationExplorer />
 
@@ -171,6 +172,22 @@ layer's output, not of each weight, do much better <Cite id="nagel2021" />.
   error. It multiplies each such input channel of $\Wmat$ by a factor $\sigma > 1$ and divides the matching activation
   by $\sigma$, which leaves the product unchanged. The group scale barely moves, so the relative rounding error of the
   salient weights falls by about $\sigma$ <Cite id="lin2024" />. AWQ needs no backpropagation and no weight updates.
+
+The figure below quantises one linear layer of 32 outputs and 128 inputs by all three methods. Its inputs share 8
+latent factors, so the input channels are correlated, and 4 of the 128 channels carry activations 10 times larger
+than the rest. Each method is scored by the output signal-to-noise ratio on 256 held-out inputs, the columns of
+$\Xmat$:
+
+$$
+\mathrm{SNR} = 10 \log_{10} \frac{{\norm{\Wmat \Xmat}}_F^2}{{\norm{\Wmat \Xmat - \hat\Wmat \Xmat}}_F^2} \ \text{dB}.
+$$
+
+At 4 bits, round to nearest reaches $18.4$ dB. GPTQ reaches $29.2$ dB, because it
+moves each column's rounding error onto later columns whose inputs are correlated with it. AWQ reaches $22.3$ dB with
+exponent $\alpha = 0.45$, where its per-channel factor is $\sigma_j = (\text{mean} \abs{x_j})^\alpha$. With the
+salient-channel scale set to 1, AWQ gains $0.8$ dB over round to nearest and GPTQ still gains $7.7$ dB.
+
+<PtqComparison />
 
 ### Quantisation-aware training
 

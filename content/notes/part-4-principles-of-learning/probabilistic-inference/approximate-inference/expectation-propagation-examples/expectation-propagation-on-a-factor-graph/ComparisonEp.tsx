@@ -1,15 +1,8 @@
-import { useMemo } from 'react'
-import {
-  Figure,
-  float,
-  formatNumber,
-  Plot,
-  Readout,
-  seriesLayers,
-  type SeriesSpec,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, type Curve, lines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { formatNumber, type Tokens } from 'omai-render/theme'
 import { comparisonEp } from '../_shared/comparisons'
 import { grid, logNormalCdf, normalLogPdf, normalPdf, toMoments } from '../_shared/ep'
 
@@ -21,7 +14,9 @@ const NAMES = ['A', 'B', 'C']
 const SWEEPS = 4
 const XS = grid(-4, 4, 161)
 const X_RANGE: [number, number] = [-4, 4]
-const Y_RANGE: [number | undefined, number | undefined] = [0, undefined]
+const Y_LIMITS = { kind: 'auto', includeZero: true } as const
+/** Data colour k of the site palette, one per player. */
+const slotColour = (t: Tokens, k: number): string => [t.tab0, t.tab1, t.tab2, t.tab3][k] ?? t.fg
 const G = grid(-5, 5, 61)
 
 /** Exact marginals of the three skills, by summing the joint over a 61³ grid. */
@@ -54,10 +49,8 @@ function exactMarginals(noiseVar: number) {
  * from the two games are revised in turn until they agree.
  */
 export function ComparisonEp() {
-  const state = useFigureState({
-    step: float(1, { min: 0, max: GAMES.length * SWEEPS, step: 1, label: 'factor updates', format: (v) => String(v) }),
-    noise: float(1, { min: 0.1, max: 3, step: 0.05, label: 'performance noise σ_n²' }),
-  })
+  const { values: state, set } = useParams({ step: 1, noise: 1 })
+  const t = useTokens()
 
   const r = useMemo(
     () => ({
@@ -69,58 +62,80 @@ export function ComparisonEp() {
 
   const cur = state.step === 0 ? null : r.steps[state.step - 1]
   const marginals = cur ? cur.marginals : NAMES.map(() => ({ mean: 0, variance: 1 }))
-  const series: SeriesSpec[] = [
-    ...marginals.map((m, j) => ({
-      name: `EP s_${NAMES[j]}`,
-      type: 'line' as const,
-      x: XS,
-      y: XS.map((x) => normalPdf(x, m.mean, m.variance)),
-      slot: j,
-    })),
-    ...r.exact.map((e, j) => ({
-      name: `exact s_${NAMES[j]}`,
-      type: 'line' as const,
-      x: G,
-      y: e.density,
-      slot: j,
-      dashed: true,
-    })),
-  ]
+  const build = useCallback(
+    (fig: Figure) => {
+      const series: Curve[] = [
+        ...marginals.map((m, j) => ({
+          name: `EP s_${NAMES[j]}`,
+          x: XS,
+          y: XS.map((x) => normalPdf(x, m.mean, m.variance)),
+          colour: slotColour(t, j),
+        })),
+        ...r.exact.map((e, j) => ({
+          name: `exact s_${NAMES[j]}`,
+          x: G,
+          y: e.density,
+          colour: slotColour(t, j),
+          dash: 'dashed' as const,
+        })),
+      ]
+      return cartesian([lines(series)], {
+        figure: fig,
+        x: { label: 'skill', limits: X_RANGE },
+        y: { label: 'density', limits: Y_LIMITS },
+      })
+    },
+    [marginals, r.exact, t],
+  )
   const g = cur ? GAMES[cur.game] : null
   const where =
     cur && g ? `sweep ${cur.sweep + 1}, game ${cur.game + 1} (${NAMES[g.winner]} beat ${NAMES[g.loser]})` : 'prior'
   const msg = cur ? cur.messages.map((m) => toMoments(m)) : null
 
-  const xAxis = useAxis({ label: 'skill', range: X_RANGE })
-  const yAxis = useAxis({ label: 'density', range: Y_RANGE })
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Messages on the comparison graph"
-      state={state}
-      caption="Skill marginals after the chosen number of factor updates (solid) against the exact marginals from a grid over all three skills (dashed). Update 1 processes A's win over B with B's prior as its cavity. Update 2 processes B's win over C, with B already lowered by the first game. Update 3 revisits game 1 with the new cavity for B; after two sweeps nothing changes. Raise the performance noise σ_n² and the games say less."
-
-      readouts={
+      controls={
         <>
-          <Readout label="position" value={where} />
-          {cur && msg && g && (
-            <Readout
-              label="messages sent"
-              value={`to ${NAMES[g.winner]}: N(${formatNumber(msg[0].mean)}, ${formatNumber(msg[0].variance)}); to ${NAMES[g.loser]}: N(${formatNumber(msg[1].mean)}, ${formatNumber(msg[1].variance)})`}
-            />
-          )}
-          {marginals.map((m, j) => (
-            <Readout
-              key={j}
-              label={`s_${NAMES[j]} EP / exact`}
-              value={`${formatNumber(m.mean)} ± ${formatNumber(Math.sqrt(m.variance))} / ${formatNumber(r.exact[j].mean)} ± ${formatNumber(Math.sqrt(r.exact[j].variance))}`}
-            />
-          ))}
+          <NumberField
+            label="factor updates"
+            value={state.step}
+            onChange={(v) => set({ step: v })}
+            min={0}
+            max={GAMES.length * SWEEPS}
+            step={1}
+            integer
+          />
+          <NumberField
+            label="performance noise σ_n²"
+            value={state.noise}
+            onChange={(v) => set({ noise: v })}
+            min={0.1}
+            max={3}
+            step={0.05}
+          />
         </>
       }
+      caption="Skill marginals after the chosen number of factor updates (solid) against the exact marginals from a grid over all three skills (dashed). Update 1 processes A's win over B with B's prior as its cavity. Update 2 processes B's win over C, with B already lowered by the first game. Update 3 revisits game 1 with the new cavity for B; after two sweeps nothing changes. Raise the performance noise σ_n² and the games say less."
+      readouts={[
+        { label: 'position', value: where },
+        ...(cur && msg && g
+          ? [
+              {
+                label: 'messages sent',
+                value: `to ${NAMES[g.winner]}: N(${formatNumber(msg[0].mean)}, ${formatNumber(msg[0].variance)}); to ${NAMES[g.loser]}: N(${formatNumber(msg[1].mean)}, ${formatNumber(msg[1].variance)})`,
+              },
+            ]
+          : []),
+        ...marginals.map((m, j) => ({
+          label: `s_${NAMES[j]} EP / exact`,
+          value: `${formatNumber(m.mean)} ± ${formatNumber(Math.sqrt(m.variance))} / ${formatNumber(r.exact[j].mean)} ± ${formatNumber(Math.sqrt(r.exact[j].variance))}`,
+        })),
+      ]}
     >
-      <Plot x={xAxis} y={yAxis}>
-        {seriesLayers(series)}
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={720 / 280} build={build} />
+    </FigureFrame>
   )
 }

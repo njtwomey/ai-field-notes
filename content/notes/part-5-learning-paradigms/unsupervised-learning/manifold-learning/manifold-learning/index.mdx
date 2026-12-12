@@ -5,11 +5,13 @@ summary: 'Nonlinear embeddings of data that lie near a low-dimensional manifold:
 tags: [manifold-learning, dimensionality-reduction, unsupervised, visualisation]
 aliases: []
 requires: [principal-component-analysis, eigendecomposition]
-related: [dimensionality-reduction, clustering, gaussian-process-latent-variable-model-family]
-references: [tenenbaum2000, bohm2022]
+related: [dimensionality-reduction, clustering, evaluating-embeddings, manifold-hypothesis-and-intrinsic-dimension, gaussian-process-latent-variable-model-family]
+references: [tenenbaum2000, roweis2000, belkin2003, coifman2006, vandermaaten2008, mcinnes2018, bohm2022, venna2006, lee2009, wattenberg2016, kobak2021, chari2023]
 status: draft
-updated: 2026-10-12
+updated: 2026-12-12
 ---
+
+import { MethodMap } from './MethodMap'
 
 <Definition>
 **Manifold learning** maps points $\xvec_i \in \reals^D$ to coordinates $\yvec_i \in \reals^m$, with $m \ll D$, on the
@@ -34,18 +36,19 @@ nearest-neighbour graph, and so recovers the coordinates of a manifold that can 
 <Cite id="tenenbaum2000" />.
 
 **Keep local geometry.** <NoteLink to="locally-linear-embedding" /> reconstructs each point from its neighbours and
-finds low-dimensional points that the same weights reconstruct.
+finds low-dimensional points that the same weights reconstruct <Cite id="roweis2000" />.
 <NoteLink to="local-tangent-space-alignment-and-hessian-eigenmaps" /> align local tangent spaces.
 <NoteLink to="laplacian-eigenmaps" /> keep neighbours close by minimising a weighted sum of squared distances over the
-graph, and <NoteLink to="diffusion-maps">diffusion maps</NoteLink> embed by random-walk distances. All four reduce to
-the bottom eigenvectors of a sparse matrix.
+graph <Cite id="belkin2003" />, and <NoteLink to="diffusion-maps">diffusion maps</NoteLink> embed by random-walk
+distances <Cite id="coifman2006" />. All four reduce to the bottom eigenvectors of a sparse matrix.
 
 **Keep neighbours.** <NoteLink to="t-distributed-stochastic-neighbour-embedding">t-SNE</NoteLink> matches neighbour
-probabilities in the data with heavy-tailed ones in the embedding, which separates clusters clearly.
-<NoteLink to="uniform-manifold-approximation-and-projection">UMAP</NoteLink> does the same with a fuzzy neighbour graph
-and no global normalisation, so it scales further. <NoteLink to="pacmap-trimap-and-largevis" /> shows that these
-methods differ mainly in the balance of attraction between neighbours and repulsion between other points, a single
-spectrum that also contains Laplacian eigenmaps <Cite id="bohm2022" />.
+probabilities in the data with heavy-tailed ones in the embedding, which separates clusters clearly
+<Cite id="vandermaaten2008" />. <NoteLink to="uniform-manifold-approximation-and-projection">UMAP</NoteLink> does the
+same with a fuzzy neighbour graph and no global normalisation, so it scales further <Cite id="mcinnes2018" />.
+<NoteLink to="pacmap-trimap-and-largevis" /> shows that these methods differ mainly in the balance of attraction
+between neighbours and repulsion between other points, a single spectrum that also contains Laplacian eigenmaps
+<Cite id="bohm2022" />.
 
 **Topology on a grid.** <NoteLink to="self-organising-maps" /> place prototypes on a fixed lattice and pull lattice
 neighbours together during training, so the lattice folds onto the data.
@@ -53,6 +56,80 @@ neighbours together during training, so the lattice folds onto the data.
 **Mapping new points and judging the result.** <NoteLink to="parametric-and-neural-embeddings" /> train a network to
 produce the embedding, which maps unseen points directly. <NoteLink to="evaluating-embeddings" /> scores an embedding
 by trustworthiness and continuity, read off the co-ranking matrix of neighbour ranks before and after.
+
+## A map of the methods
+
+A two-dimensional map of data with more degrees of freedom than two cannot keep every relation. Each method chooses
+which relation to keep, and that choice decides what a reader may read off its picture. The table lists the choice of
+each method, how it is computed, and whether distances between far-apart points in its output mean anything.
+
+| Method | Keeps | Computed by | Far distances meaningful |
+| --- | --- | --- | --- |
+| PCA, classical MDS | Euclidean distances, as far as a linear projection allows | top eigenvectors of a covariance or Gram matrix | yes, for linear structure |
+| Metric and non-metric MDS | given dissimilarities, or only their order | iterative stress majorisation (SMACOF) | yes, up to a monotone map for non-metric MDS |
+| Isomap | geodesic distances along the neighbour graph | classical MDS of shortest-path distances | yes, if the manifold unrolls flat |
+| LLE, LTSA, Hessian eigenmaps | local linear reconstructions or tangent coordinates | bottom eigenvectors of a sparse matrix | no |
+| Laplacian eigenmaps | graph neighbours placed close | bottom eigenvectors of the graph Laplacian | no |
+| Diffusion maps | random-walk distances at time $t$ | top eigenvectors of a Markov matrix | diffusion distance only |
+| t-SNE | neighbour probabilities at a perplexity | gradient descent on a KL divergence | no |
+| UMAP, PaCMAP, TriMap | fuzzy neighbour graph, near and mid-near pairs, triplets | stochastic gradient descent with negative samples | partly, through the start and mid-range terms |
+| Self-organising maps | lattice adjacency of prototypes | competitive learning | no |
+
+Three consequences follow from the table.
+
+- **Distance methods keep the layout and depend on the graph.** Isomap reproduces the whole sheet when the manifold is
+  isometric to a convex region of the plane. One edge between two layers of a roll, a short circuit, replaces many
+  geodesic distances with short cuts and folds the sheet.
+- **Spectral local methods keep order, not scale.** LLE and Laplacian eigenmaps fix the scale of each axis by a
+  normalisation constraint on the eigenvectors, so the length of an axis carries no unit. Distances along an axis can
+  stretch in one region and shrink in another while the order of the points stays right.
+- **Neighbour methods keep small neighbourhoods and discard sizes and gaps.** t-SNE gives every point about the same
+  number of effective neighbours, so a tight cluster and a diffuse one are drawn at similar sizes, and the gaps
+  between clusters do not scale with the distances in the data <Cite id="wattenberg2016" />. The starting layout
+  carries most of the global arrangement that survives: t-SNE started from PCA keeps it about as well as UMAP, and UMAP
+  started at random loses it <Cite id="kobak2021" />.
+
+<MethodMap />
+
+The figure measures each picture against the true geometry. On the Swiss roll at its defaults (400 points, $k = 6$, seed
+1), Isomap recovers the unrolled sheet: the Spearman correlation between true and embedded distances is $\rho = 0.996$.
+t-SNE has the highest trustworthiness at neighbourhood size $K = 10$, $T(10) = 0.998$, but $\rho = 0.35$: its
+neighbourhoods are right and its global layout is not. PCA projects the layers of the roll onto each other, with
+$T(10) = 0.956$ and $\rho = 0.38$. Raising $k$ to 8 adds short circuits, and Isomap's $\rho$ falls to 0.43.
+
+On the three clusters, the widest cluster has 4 times the spread of the tightest, and the far cluster is 3 times as
+far from the tightest as the near one. PCA keeps both ratios (4.1 and 3.0) and all distances, $\rho = 0.98$, at a
+trustworthiness of $T(10) = 0.90$. t-SNE keeps neighbourhoods better, $T(10) = 0.96$, and draws the three clusters at
+equal size (ratio 1.00) and almost equal spacing (ratio 1.05), $\rho = 0.73$. UMAP and PaCMAP do the same. No method
+keeps more than 45% of the 10 nearest neighbours. Each cluster fills ten dimensions, and no
+two-dimensional picture holds its neighbourhoods.
+
+## When to trust an embedding
+
+An embedding is a hypothesis about the data, and each claim read off it needs its own check.
+
+- **Check the neighbour graph first.** Isomap, LLE, Laplacian eigenmaps, UMAP and PaCMAP all start from a graph that
+  joins each point to its $k$ <NoteLink to="k-nearest-neighbours">nearest neighbours</NoteLink>. A graph in several
+  pieces gives disconnected embeddings, or none for Isomap. A $k$ large enough to bridge two layers gives short
+  circuits. Count the connected components, and compare the embedding at two or three values of $k$.
+- **Score local faithfulness against a baseline.** Trustworthiness $T(K)$ penalises points drawn as neighbours that are
+  not neighbours in the data; continuity $C(K)$ penalises true neighbours drawn apart <Cite id="venna2006" />. Plot both
+  against $K$ from the co-ranking matrix <Cite id="lee2009" />, and compare with PCA and with the random level
+  $K/(n-1)$ of the fraction of neighbours kept. <NoteLink to="evaluating-embeddings" /> derives the measures and their
+  pitfalls.
+- **Separate local claims from global ones.** "These points are near each other" needs high trustworthiness at small
+  $K$. Cluster sizes, distances between clusters and the arrangement of clusters need a global check: a Shepard
+  diagram, or the correlation between data distances and embedded distances. A neighbour method passes the first and
+  can fail the second, as the clusters in the figure do.
+- **Repeat with other seeds and settings.** Change the seed, the perplexity or $k$, and the initialisation. Structure
+  that appears in one run only is an artefact of that run. Random data can look clustered at small perplexity
+  <Cite id="wattenberg2016" />.
+- **Estimate the intrinsic dimension.** If the data have many more than two degrees of freedom, every two-dimensional
+  map distorts most neighbourhoods. <NoteLink to="manifold-hypothesis-and-intrinsic-dimension" /> gives the TwoNN
+  and maximum-likelihood estimators of the intrinsic dimension.
+- **Test conclusions in the original space.** A cluster seen in an embedding is confirmed by clustering, or by a
+  test, on the input features. Chari and Pachter showed that single-cell embeddings distort most distances and
+  neighbour ranks, so a picture alone does not certify a biological claim <Cite id="chari2023" />.
 
 ## How the notes fit together
 

@@ -5,7 +5,8 @@
  *
  * The random source is passed in (a seeded `stream` in the widgets).
  */
-import { type Stream, uniform } from 'aifn-compute/foundation/random'
+import { Generator } from 'omai-engine/random'
+import { item } from 'omai-engine/tensor'
 
 export const K = 3
 
@@ -24,11 +25,11 @@ export const loggingProb = (a: number, x: number, eps: number) => (1 - eps) * (a
 
 export type Row = { x: number; a: number; r: number; p: number }
 
-export function logData(n: number, eps: number, g: Stream): Row[] {
+export function logData(n: number, eps: number, g: Generator): Row[] {
   return Array.from({ length: n }, () => {
-    const x = uniform(g)
-    const a = uniform(g) < 1 - eps ? favourite(x) : Math.floor(uniform(g) * K)
-    return { x, a, r: uniform(g) < mu(a, x) ? 1 : 0, p: loggingProb(a, x, eps) }
+    const x = item(g.uniform([]))
+    const a = item(g.uniform([])) < 1 - eps ? favourite(x) : Math.floor(item(g.uniform([])) * K)
+    return { x, a, r: item(g.uniform([])) < mu(a, x) ? 1 : 0, p: loggingProb(a, x, eps) }
   })
 }
 

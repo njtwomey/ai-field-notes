@@ -1,5 +1,9 @@
-import { useMemo } from 'react'
-import { Curve, Figure, float, formatNumber, int, Plot, Readout, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { fitRange, plotAspect, useHeldRange } from '../../_shared/figure'
 
 const MAX_DISTANCE = 2000
 const DISTANCES = Array.from({ length: 401 }, (_, i) => (i * MAX_DISTANCE) / 400)
@@ -31,38 +35,59 @@ function curves(d: number, base: number) {
 
 /** Long-term decay of RoPE: how the bound and the self-score fall with distance, for a chosen base and head width. */
 export function RopeDecay() {
-  const state = useFigureState({
-    logBase: float(4, {
-      min: 2,
-      max: 6.5,
-      step: 0.1,
-      label: 'base',
-      points_per_decade: 2,
-      logTransform: 'value-is-log',
-      format: (v) => Math.round(10 ** v).toLocaleString(),
-    }),
-    d: int(128, { min: 16, max: 256, step: 16, label: 'head width d' }),
-  })
-  const base = 10 ** state.logBase
-  const r = useMemo(() => curves(state.d, base), [state.d, base])
-  const series = [
-    { name: 'decay bound (mean |S_j|, normalised)', x: DISTANCES, y: r.bound, slot: 0 },
-    { name: 'score of q with itself, divided by d/2', x: DISTANCES, y: r.self, slot: 1 },
-  ] as const
-  const xAxis = useAxis({ label: 'distance m − n', hold: 'union' })
-  const yAxis = useAxis({ label: 'relative size', range: [-0.2, 1] })
+  const tk = useTokens()
+  const { values, set } = useParams({ logBase: 4, d: 128 })
+  const base = 10 ** values.logBase
+  const r = useMemo(() => curves(values.d, base), [values.d, base])
+  const xRange = useHeldRange(fitRange(DISTANCES))
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'decay bound (mean |S_j|, normalised)', x: DISTANCES, y: r.bound, colour: tk.tab0 },
+            { name: 'score of q with itself, divided by d/2', x: DISTANCES, y: r.self, colour: tk.tab1 },
+          ]),
+        ],
+        {
+          figure: fig,
+          x: { label: 'distance m − n', limits: xRange },
+          y: { label: 'relative size', limits: [-0.2, 1] },
+        },
+      ),
+    [r, xRange, tk],
+  )
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Long-term decay of rotary scores"
-      state={state}
       caption="The decay bound is the mean of |S_j| from Su et al.'s argument, normalised to 1 at distance 0; it bounds how large a rotary score can be at each distance. The second curve is the rotated score of a query with an identical key at distance r, when every pair contributes equally. Both fall with distance, with ripples. A larger base slows every rotation, so the fall is slower and reaches further."
-
-      readouts={<Readout label="longest wavelength (tokens)" value={formatNumber(Math.round(r.wavelength))} />}
+      controls={
+        <>
+          <NumberField
+            label="base"
+            value={base}
+            onChange={(v) => set({ logBase: Math.round(Math.log10(v) * 10) / 10 })}
+            min={100}
+            max={10 ** 6.5}
+            log
+            format={(v) => Math.round(v).toLocaleString()}
+          />
+          <NumberField
+            label="head width d"
+            value={values.d}
+            onChange={(v) => set({ d: v })}
+            min={16}
+            max={256}
+            step={16}
+            integer
+          />
+        </>
+      }
+      readouts={[{ label: 'longest wavelength (tokens)', value: formatNumber(Math.round(r.wavelength)) }]}
     >
-      <Plot x={xAxis} y={yAxis} height={300}>
-        <Curve {...series[0]} />
-        <Curve {...series[1]} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={plotAspect(300)} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

@@ -2,25 +2,212 @@
 title: 'Multi-view representation learning'
 kind: concept
 summary: 'Multi-view learning trains on two or more views of each object, such as two sensors or an image and its caption, and keeps what the views share. CCA, deep CCA and contrastive losses learn this shared code, which predicts any label the views share.'
-tags: [representation-learning, multimodal]
-aliases: ['multi-view learning', 'multiview learning', 'deep canonical correlation analysis', 'deep CCA']
+tags: [representation-learning, multimodal, worked-example]
+aliases:
+  [
+    'multi-view learning',
+    'multiview learning',
+    'deep canonical correlation analysis',
+    'deep CCA',
+    'DCCA',
+    'deep canonically correlated autoencoders',
+    'DCCAE',
+    'multi-view redundancy',
+  ]
 requires: [canonical-correlation-analysis]
-related: [co-training, contrastive-learning, clip, shared-and-multi-view-gaussian-process-latent-variable-models]
-references: []
-status: stub
-updated: 2026-10-17
+related:
+  [
+    co-training,
+    contrastive-learning,
+    clip,
+    shared-and-multi-view-gaussian-process-latent-variable-models,
+    information-bottleneck,
+    mutual-information-maximisation,
+    multimodal-embedding-spaces,
+    what-makes-a-good-representation,
+  ]
+references:
+  [
+    hotelling1936,
+    blum1998,
+    hardoon2004,
+    andrew2013,
+    wang2015dccae,
+    tian2020cmc,
+    tian2020,
+    federici2020,
+    tosh2021,
+    zbontar2021,
+    radford2021,
+    huh2024,
+  ]
+status: draft
+updated: 2026-12-05
 ---
 
+import { TwoViewCca } from './TwoViewCca'
+
 <Definition>
-To be written.
+**Multi-view representation learning** fits an encoder $f_v$ for each of two or more views $\xvec_1, \xvec_2, \dots$ of
+the same object, such as the audio and video of one utterance or an image and its caption, so that the codes
+$\zvec_v = f_v(\xvec_v)$ of one object agree across views while the codes of different objects stay distinct. The
+agreement objective keeps the information the views share and discards what only one view contains.
 </Definition>
 
 ## Intuition
 
-## Details
+Two microphones in a room record the same speaker. Each recording also holds noise near its own microphone: a fan by
+one, traffic by the other. The speech is in both recordings, and each noise is in one. A function of the first
+recording that can be predicted from the second must be built from what the two have in common, which is the speech.
+Asking two encoders to agree on each pair of recordings therefore filters out each microphone's noise without anyone
+labelling what is speech and what is noise.
+
+The same argument covers many pairs: an image and the text written about it, a photograph and its depth map, two
+crops of one picture, a protein's sequence and its structure, the readings of two sensors on one machine. The views
+must be paired, so that each training example is one object seen twice, and they must differ, so that the nuisances
+of one are absent from the other.
+
+Blum and Mitchell stated the assumption that makes the argument exact for labels: each view alone suffices to predict
+the label, and the views are independent given the label <Cite id="blum1998" />. Under that assumption anything that
+links $\xvec_1$ to $\xvec_2$ passes through the label, so a code that captures what the views share captures the
+label. <NoteLink to="co-training" /> uses the assumption to label data. Multi-view representation learning uses it to
+learn features.
+
+## Canonical correlation analysis
+
+The linear case is <NoteLink to="canonical-correlation-analysis" /> <Cite id="hotelling1936" />. For centred views
+$\xvec_1 \in \reals^{p}$ and $\xvec_2 \in \reals^{q}$ with covariances $\Sigmamat_{11}$, $\Sigmamat_{22}$ and
+cross-covariance $\Sigmamat_{12}$, CCA finds directions $\wvec_1$ and $\wvec_2$ that maximise
+
+$$
+\rho = \corr\paren{\wvec_1\transpose \xvec_1, \wvec_2\transpose \xvec_2}
+= \frac{\wvec_1\transpose \Sigmamat_{12} \wvec_2}
+{\sqrt{\wvec_1\transpose \Sigmamat_{11} \wvec_1}\, \sqrt{\wvec_2\transpose \Sigmamat_{22} \wvec_2}}.
+$$
+
+The first pair of directions gives the first canonical correlation $\rho_1$. Further pairs maximise the same ratio
+subject to being uncorrelated with the earlier ones, and their projections stacked together form a $k$-dimensional
+code for each view.
+
+CCA ignores variance. <NoteLink to="principal-component-analysis" /> picks the direction in which one view varies
+most, which is the nuisance whenever the nuisance is larger than the shared signal. CCA divides by each projection's
+spread, so a direction is worth only as much as the part of its variation the other view can predict. A nuisance
+private to one view adds to the denominator and not to the numerator, so the best direction is one that cancels it.
+
+<TwoViewCca />
+
+In the figure the nuisance of each view has twice the standard deviation of the shared factor. The first principal
+direction of view 1 lies at 26°, close to the nuisance at 20°, and its projection has a correlation of 0.31 with the
+shared factor. The first canonical direction lies at 109°, 39° from the direction at 70° along which the shared factor
+moves the data: it is the direction that cancels the nuisance. Its projection has a correlation of 0.93 with the
+shared factor, and the canonical correlation between the views is 0.86. Projecting on the shared factor's own
+direction gives a correlation of only 0.58 with it, because that direction also picks up part of the nuisance.
 
 ## Worked example
 
+A small example with one shared factor shows each step by hand. Let $s$, $n$ and $e$ be independent with variances 1,
+4 and 1. View 1 has two features, $\xvec_1 = (s + n, n)$: the first measures the shared factor plus a nuisance, the
+second measures the nuisance alone. View 2 is one feature, $x_2 = s + e$.
+
+1. **Covariances.** $\Sigmamat_{11} = \begin{pmatrix} 5 & 4 \\ 4 & 4 \end{pmatrix}$, since
+   $\var(s + n) = 5$, $\var(n) = 4$ and $\cov(s + n, n) = 4$. The cross-covariance is
+   $\Sigmamat_{12} = (1, 0)\transpose$, since only the first feature contains $s$, and $\Sigmamat_{22} = 2$.
+2. **Principal direction.** The eigenvalues of $\Sigmamat_{11}$ are $(9 \pm \sqrt{65})/2$, that is 8.53 and 0.47.
+   The leading eigenvector is $(0.75, 0.66)$, close to $(1, 1)/\sqrt 2$, the direction along which $n$ moves view 1.
+   Its projection is $0.75 s + 1.41 n$, with variance 8.53 and correlation $0.75 / \sqrt{8.53} = 0.26$ with $s$.
+3. **Canonical direction.** With a one-dimensional second view, the canonical direction of view 1 is the regression
+   direction $\wvec_1 \propto \Sigmamat_{11}^{-1} \Sigmamat_{12}$. The inverse is
+   $\Sigmamat_{11}^{-1} = \tfrac14 \begin{pmatrix} 4 & -4 \\ -4 & 5 \end{pmatrix}$, so $\wvec_1 \propto (1, -1)$.
+4. **What the projection holds.** $\wvec_1\transpose \xvec_1 = (s + n) - n = s$. Subtracting the second feature from
+   the first removes the nuisance exactly, and the code is the shared factor itself.
+5. **Canonical correlation.** $\rho^2 = \Sigmamat_{21} \Sigmamat_{11}^{-1} \Sigmamat_{12} / \Sigmamat_{22}
+   = 1 / 2$, so $\rho = 0.71$: the code $s$ correlates with $s + e$ at $1/\sqrt 2$, the limit set by the noise $e$ in
+   view 2.
+6. **The signal direction.** Projecting on $(1, 0)$, the direction in which $s$ moves view 1, gives $s + n$. Its
+   correlation with $s$ is $1/\sqrt 5 = 0.45$ and with view 2 is $1/\sqrt{10} = 0.32$. The direction that agrees best
+   with the other view is the one orthogonal to the nuisance, $(1, -1)$, not the one parallel to the signal.
+
+## Nonlinear views
+
+Linear CCA finds shared structure only when it is linear in both views. Kernel CCA applies CCA to the features of a
+kernel in each view and needs regularisation, since with as many features as points it finds perfect correlations
+<Cite id="hardoon2004" />.
+
+**Deep CCA** replaces the two linear maps by neural networks $f_1$ and $f_2$ with $k$ outputs each
+<Cite id="andrew2013" />. On a batch of paired outputs it estimates the covariances $\hat\Sigmamat_{11}$ and
+$\hat\Sigmamat_{22}$, each with a small multiple of the identity added, and the cross-covariance $\hat\Sigmamat_{12}$,
+then maximises the total canonical correlation of the outputs, the sum of the singular values of
+$\hat\Sigmamat_{11}^{-1/2} \hat\Sigmamat_{12} \hat\Sigmamat_{22}^{-1/2}$. The gradient passes through the covariance
+estimates, so the objective is computed on large batches; Andrew et al. trained on the full dataset at once.
+
+Wang, Arora, Livescu and Bilmes compared objectives that learn a code from two views when only one view is available
+at test time <Cite id="wang2015dccae" />. Correlation-based objectives gave better features than objectives that
+reconstruct one view from the other, on tasks in vision, speech and language. Their deep canonically correlated
+autoencoder, which adds to deep CCA a reconstruction term for each view, did best on most of the tasks.
+
+## Contrastive and redundancy-reduction objectives
+
+Contrastive losses reach the same goal by a different route. Contrastive multiview coding trains one encoder per view
+with InfoNCE, so that each object's code in one view picks out its own code in the other among those of other objects
+<Cite id="tian2020cmc" />. Its views were channels of one image: luminance against colour, depth, surface normals.
+<NoteLink to="clip" /> is the image-and-text case at scale, trained on 400 million pairs of images and captions
+<Cite id="radford2021" />.
+
+<NoteLink to="non-contrastive-learning">Barlow Twins</NoteLink> pushes the cross-correlation matrix of two views' codes
+towards the identity: diagonal entries towards 1, so that each feature agrees across views, and off-diagonal entries
+towards 0, so that features carry different information <Cite id="zbontar2021" />. This is the CCA objective in a soft
+form. CCA constrains each view's code to be white and maximises the diagonal of the cross-correlation; Barlow Twins
+penalises departures from both. Self-supervised methods that compare two augmentations of one image treat the
+augmentations as views, and the choice of augmentations decides what counts as shared
+(<NoteLink to="contrastive-learning" />).
+
+## What the shared code keeps
+
+The information-theoretic version of the argument states when the shared code suffices for a task. Call the views
+**mutually redundant** for a target $y$ when each view holds the information about $y$ that the other does, so that
+$I(y; \xvec_1 \mid \xvec_2) = 0$ and $I(y; \xvec_2 \mid \xvec_1) = 0$. Federici et al. showed that, under redundancy, a
+code $\zvec_1$ of view 1 that keeps everything view 1 knows about view 2, $I(\zvec_1; \xvec_2) = I(\xvec_1; \xvec_2)$,
+also keeps everything view 1 knows about $y$ <Cite id="federici2020" />. Whatever else the code holds,
+$I(\zvec_1; \xvec_1 \mid \xvec_2)$, is information about view 1 that view 2 cannot confirm, and their multi-view
+<NoteLink to="information-bottleneck" /> discards it without labels. Tosh, Krishnamurthy and Hsu showed that, under
+approximate redundancy, a linear predictor on a contrastively learnt code is nearly as good as the best predictor of
+$y$ from the view <Cite id="tosh2021" />.
+
+Tian et al. turned the argument into advice for choosing views: the best pair shares the information the task needs
+and as little else as possible <Cite id="tian2020" />. Two crops that share the background let an encoder agree on
+the background; crops that share only the object force it to encode the object.
+
+Huh et al. reported that representations trained separately on images and on text grow more alike as the models grow
+larger and better, measured by how often two models agree on each point's <NoteLink to="nearest-neighbours">nearest
+neighbours</NoteLink> <Cite id="huh2024" />. They read this as evidence that different views of the world converge on a
+shared statistical model of it, the "platonic representation hypothesis".
+
+## In practice
+
+Multi-view objectives are used wherever paired data come for free: images and alt-text for vision-language models, audio
+and video tracks of the same clip, the readings of several sensors on one device, multiple omics assays of one tissue
+sample, a query and the item clicked in a two-tower recommender. Linear CCA remains a standard tool for comparing two
+sets of measurements and for comparing the representations of two networks (<NoteLink
+to="representation-similarity-measures" />). Deep CCA is used when one view is available at training time only, such as
+articulatory measurements that help an acoustic model of speech.
+
 ## Assumptions
 
+- **Paired views.** Every training example provides both views of the same object.
+- **Redundancy.** The information the task needs appears in each view. A label that depends on a detail only one view
+  records is lost.
+- **Independent nuisances.** What is private to each view is independent across views. Nuisances the views share are
+  kept with the signal.
+
 ## Pitfalls
+
+- **Shared shortcuts.** A timestamp, a watermark or a recording device that both views reveal is shared information,
+  and the code learns it. Augmentations and views must differ in every factor the code should ignore.
+- **Overfitting the correlation.** With few samples relative to the dimension of the views, unregularised CCA finds
+  near-perfect correlations in noise. Ridge terms on $\Sigmamat_{11}$ and $\Sigmamat_{22}$ or a cap on the number of
+  directions prevent it.
+- **Small batches in deep CCA.** The objective depends on covariance estimates from the batch, which are noisy and
+  biased for small batches.
+- **Signal direction against canonical direction.** The canonical direction is the one that cancels private
+  variation, which need not be the direction along which the shared factor moves the data. Reading a canonical
+  direction as the signal's direction misreads the model.

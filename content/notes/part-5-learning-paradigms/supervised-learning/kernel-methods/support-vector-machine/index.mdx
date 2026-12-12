@@ -5,7 +5,15 @@ summary: A support vector machine is a linear classifier $\sgn(\wvec^\top\xvec +
 tags: [classification, max-margin, kernels, convex-optimisation, worked-example]
 aliases: [SVM, support vector classifier, maximum-margin classifier, soft-margin SVM, hard-margin SVM, linear SVM, hinge loss, support vectors]
 requires: [dot-product, vector-norms]
-related: [logistic-regression, structural-support-vector-machine, perceptron, gradient-descent, surrogate-losses, sequential-minimal-optimisation]
+related:
+  [
+    logistic-regression,
+    structural-support-vector-machine,
+    perceptron,
+    gradient-descent,
+    surrogate-losses,
+    solving-support-vector-machines,
+  ]
 references: [cortes1995, boser1992, scholkopf2002, platt1998, platt1999, hastie2009]
 status: draft
 updated: 2026-10-03
@@ -154,9 +162,8 @@ conditions and repeating converges to the solution.
 
 <SmoOptimization />
 
-See <NoteLink to="sequential-minimal-optimisation">sequential minimal optimisation</NoteLink> for the full derivation,
-working pair selection heuristics and convergence proof, and <NoteLink to="solving-support-vector-machines">solving a
-support vector machine by hand</NoteLink> for every step worked through on six points. Linear SVMs on large sparse data
+See <NoteLink to="solving-support-vector-machines">solving a support vector machine by hand</NoteLink> for the full
+derivation of the pair update, the working-set selection rules and every step worked through on six points. Linear SVMs on large sparse data
 are usually trained on the explicit weight vector $\wvec$ instead, by <NoteLink to="coordinate-descent">coordinate
 descent</NoteLink> on the dual or <NoteLink to="subgradients">subgradient methods</NoteLink> on the primal hinge loss.
 

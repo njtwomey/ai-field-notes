@@ -1,21 +1,18 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+
+type ModelType = 'cascade' | 'dbn'
+
+const MODEL_TYPE_OPTIONS: { value: ModelType; label: string }[] = [
+  { value: 'cascade', label: 'Cascade Model (Craswell et al. 2008: stops at first satisfied click)' },
+  { value: 'dbn', label: 'Dynamic Bayesian Network (Chapelle & Zhang 2009: multi-click continuation)' },
+]
 
 export function SearchRelevanceVisualizer() {
-  const state = useFigureState({
-    modelType: choice<'cascade' | 'dbn'>(
-      [
-        { value: 'cascade', label: 'Cascade Model (Craswell et al. 2008: stops at first satisfied click)' },
-        { value: 'dbn', label: 'Dynamic Bayesian Network (Chapelle & Zhang 2009: multi-click continuation)' },
-      ],
-      'cascade',
-      { label: 'click model' },
-    ),
-    persistenceGamma: slider(0.4, 0.95, 0.75, {
-      step: 0.05,
-      label: 'user browsing persistence (continuation probability gamma)',
-    }),
-  })
+  const tokens = useTokens()
+  const { values, set } = useParams({ modelType: 'cascade' as ModelType, persistenceGamma: 0.75 })
 
   const results = useMemo(() => {
     const ranks = [1, 2, 3, 4, 5]
@@ -31,7 +28,7 @@ export function SearchRelevanceVisualizer() {
     // Satisfaction probability given click: s_k
     const satisfaction = grades.map((g) => g / 4.0)
 
-    const gamma = state.persistenceGamma
+    const gamma = values.persistenceGamma
     const examinationProb: number[] = []
     const clickProb: number[] = []
 
@@ -44,7 +41,7 @@ export function SearchRelevanceVisualizer() {
       const c = currentExam * a
       clickProb.push(c)
 
-      if (state.modelType === 'cascade') {
+      if (values.modelType === 'cascade') {
         // Cascade: user abandons if satisfied upon click
         // Next doc examined if current doc not clicked, or clicked but not satisfied
         currentExam = currentExam * (1.0 - a * s)
@@ -80,37 +77,79 @@ export function SearchRelevanceVisualizer() {
       totalClicks,
       rank4ClickProb,
     }
-  }, [state.modelType, state.persistenceGamma])
+  }, [values.modelType, values.persistenceGamma])
 
-  const axisX = useAxis({
-    label: 'SERP Display Rank (1 to 5)',
-    range: [0.8, 5.2],
-  })
-
-  const axisY = useAxis({
-    label: 'Probability',
-    range: [0, 1.05],
-  })
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name: 'Examination P(Examined | k)',
+              x: results.ranks,
+              y: results.examinationProb,
+              colour: tokens.tab0,
+              width: 2.5,
+            },
+          ]),
+          points([
+            {
+              name: 'Observed Click P(Click | k)',
+              x: results.ranks,
+              y: results.clickProb,
+              colour: tokens.tab1,
+              size: 8,
+            },
+          ]),
+        ],
+        {
+          figure: fig,
+          title: 'Examination Decay vs Document Click Likelihood',
+          x: {
+            label: 'SERP Display Rank (1 to 5)',
+            limits: [0.8, 5.2],
+          },
+          y: {
+            label: 'Probability',
+            limits: [0, 1.05],
+          },
+        },
+      ),
+    [results, tokens],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="User Browsing and Cascade Click Models on Search Result Pages"
-      state={state}
-      hoverReadout={false}
       caption="Under cascade and DBN click models, user examination decays sequentially down the SERP. Even though Rank 4 holds the highest graded relevance (Perfect grade 4), its observed click rate is suppressed because satisfied clicks at earlier ranks terminate the search session."
-      readouts={
+      controls={
         <>
-          <Readout label="SERP NDCG@5" value={results.ndcg.toFixed(3)} />
-          <Readout label="Rank 1 Click P(C1)" value={`${(results.clickProb[0] * 100).toFixed(1)}%`} />
-          <Readout label="Rank 4 Click P(C4) [Grade 4]" value={`${(results.rank4ClickProb * 100).toFixed(1)}%`} />
-          <Readout label="Expected Total Clicks" value={results.totalClicks.toFixed(2)} />
+          <Select
+            label="click model"
+            value={values.modelType}
+            onChange={(v) => set({ modelType: v })}
+            options={MODEL_TYPE_OPTIONS}
+          />
+          <NumberField
+            label="user browsing persistence (continuation probability gamma)"
+            value={values.persistenceGamma}
+            onChange={(v) => set({ persistenceGamma: v })}
+            min={0.4}
+            max={0.95}
+            step={0.05}
+          />
         </>
       }
+      readouts={[
+        { label: 'SERP NDCG@5', value: results.ndcg.toFixed(3) },
+        { label: 'Rank 1 Click P(C1)', value: `${(results.clickProb[0] * 100).toFixed(1)}%` },
+        { label: 'Rank 4 Click P(C4) [Grade 4]', value: `${(results.rank4ClickProb * 100).toFixed(1)}%` },
+        { label: 'Expected Total Clicks', value: results.totalClicks.toFixed(2) },
+      ]}
     >
-      <Plot x={axisX} y={axisY} title="Examination Decay vs Document Click Likelihood">
-        <Curve name="Examination P(Examined | k)" x={results.ranks} y={results.examinationProb} slot={0} width={2.5} />
-        <Points name="Observed Click P(Click | k)" x={results.ranks} y={results.clickProb} slot={1} size={8} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

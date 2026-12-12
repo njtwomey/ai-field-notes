@@ -1,145 +1,111 @@
-import { useMemo } from 'react'
-import { Bars, Figure, float, formatNumber, Plot, Points, Readout, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, histogram, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { beliefPropagation, enumerate, factorValues, isingModel, logPartition } from 'omai-engine/pgm'
 
 const SIDE = 3
-const N = SIDE * SIDE
-const EDGES: [number, number][] = []
-for (let r = 0; r < SIDE; r++)
-  for (let c = 0; c < SIDE; c++) {
-    if (c + 1 < SIDE) EDGES.push([r * SIDE + c, r * SIDE + c + 1])
-    if (r + 1 < SIDE) EDGES.push([r * SIDE + c, (r + 1) * SIDE + c])
-  }
-const NEIGHBOURS: number[][] = Array.from({ length: N }, () => [])
-EDGES.forEach(([i, j]) => {
-  NEIGHBOURS[i].push(j)
-  NEIGHBOURS[j].push(i)
-})
 const MAX_ITERS = 500
 const TOL = 1e-9
-const SPINS = [-1, 1]
-const NODES = Array.from({ length: N }, (_, i) => i + 1)
+/** omai's grid spins s_<row>_<col>, numbered row by row as nodes 1 to 9. */
+const NAMES = Array.from({ length: SIDE * SIDE }, (_, i) => `s_${Math.floor(i / SIDE)}_${i % SIDE}`)
+const NODES = NAMES.map((_, i) => i + 1)
+const BINS = NODES.flatMap((k) => [k - 0.4, k + 0.4])
 
-/** Exact marginals P(x_i = +1) and log Z by enumerating all 2⁹ spin configurations. */
+/** The 3 × 3 Ising grid with p(x) ∝ exp(J Σ xᵢxⱼ + h Σ xᵢ): exact marginals P(xᵢ = +1) and log Z by enumeration. */
 function exact(J: number, h: number) {
-  const weights: number[] = []
-  let top = -Infinity
-  for (let s = 0; s < 1 << N; s++) {
-    const x = (i: number) => ((s >> i) & 1 ? 1 : -1)
-    let e = 0
-    EDGES.forEach(([i, j]) => (e += J * x(i) * x(j)))
-    for (let i = 0; i < N; i++) e += h * x(i)
-    weights.push(e)
-    top = Math.max(top, e)
+  const model = isingModel({ rows: SIDE, cols: SIDE, coupling: J, field: h })
+  return {
+    marginals: NAMES.map((v) => factorValues(enumerate(model, [v]))[1]),
+    logZ: logPartition(model),
   }
-  let Z = 0
-  const up = new Array<number>(N).fill(0)
-  weights.forEach((e, s) => {
-    const w = Math.exp(e - top)
-    Z += w
-    for (let i = 0; i < N; i++) if ((s >> i) & 1) up[i] += w
-  })
-  return { marginals: up.map((u) => u / Z), logZ: top + Math.log(Z) }
 }
 
-/** Parallel (flooding) sum-product on the grid, messages normalised to sum to 1, with damping. */
+/** Parallel (flooding) sum-product on the grid with damping, and the Bethe approximation to log Z. */
 function loopy(J: number, h: number, damping: number) {
-  const psiI = SPINS.map((s) => Math.exp(h * s))
-  const psiIJ = SPINS.map((a) => SPINS.map((b) => Math.exp(J * a * b)))
-  const key = (i: number, j: number) => i * N + j
-  let msg = new Map<number, number[]>()
-  EDGES.forEach(([i, j]) => {
-    msg.set(key(i, j), [0.5, 0.5])
-    msg.set(key(j, i), [0.5, 0.5])
-  })
-  // Product of the node potential and all incoming messages except the one from `except`.
-  const incoming = (m: Map<number, number[]>, i: number, except: number) =>
-    SPINS.map((_, a) => NEIGHBOURS[i].reduce((p, k) => (k === except ? p : p * m.get(key(k, i))![a]), psiI[a]))
-  let iterations = MAX_ITERS
-  for (let t = 0; t < MAX_ITERS; t++) {
-    const next = new Map<number, number[]>()
-    let change = 0
-    msg.forEach((old, k) => {
-      const i = Math.floor(k / N)
-      const j = k % N
-      const pre = incoming(msg, i, j)
-      const raw = SPINS.map((_, b) => pre[0] * psiIJ[0][b] + pre[1] * psiIJ[1][b])
-      const total = raw[0] + raw[1]
-      const m = raw.map((v, b) => (1 - damping) * (v / total) + damping * old[b])
-      change = Math.max(change, Math.abs(m[0] - old[0]))
-      next.set(k, m)
-    })
-    msg = next
-    if (change < TOL) {
-      iterations = t + 1
-      break
-    }
+  const model = isingModel({ rows: SIDE, cols: SIDE, coupling: J, field: h })
+  const r = beliefPropagation(model, { schedule: 'flooding', damping, tol: TOL, maxIter: MAX_ITERS })
+  return {
+    marginals: NAMES.map((v) => factorValues(r.marginals[v])[1]),
+    iterations: r.iterations,
+    converged: r.converged,
+    logZ: r.logPartition,
   }
-  const beliefs = Array.from({ length: N }, (_, i) => incoming(msg, i, -1))
-  const marginals = beliefs.map((b) => b[1] / (b[0] + b[1]))
-  // Bethe approximation to log Z = −F_Bethe, from edge and node beliefs at the final messages.
-  let F = 0
-  EDGES.forEach(([i, j]) => {
-    const bi = incoming(msg, i, j)
-    const bj = incoming(msg, j, i)
-    const raw = SPINS.map((_, a) => SPINS.map((_, b) => bi[a] * psiIJ[a][b] * bj[b]))
-    const total = raw.flat().reduce((s, v) => s + v, 0)
-    SPINS.forEach((_, a) =>
-      SPINS.forEach((_, b) => {
-        const p = raw[a][b] / total
-        if (p > 0) F += p * (Math.log(p) - Math.log(psiIJ[a][b] * psiI[a] * psiI[b]))
-      }),
-    )
-  })
-  marginals.forEach((p1, i) => {
-    const d = NEIGHBOURS[i].length
-    ;[1 - p1, p1].forEach((p, a) => {
-      if (p > 0) F -= (d - 1) * p * (Math.log(p) - Math.log(psiI[a]))
-    })
-  })
-  return { marginals, iterations, converged: iterations < MAX_ITERS, logZ: -F }
 }
 
 export function LoopyIsing() {
-  const state = useFigureState({
-    J: float(0.5, { min: -1.5, max: 1.5, step: 0.05, label: 'coupling J' }),
-    h: float(0.1, { min: -0.5, max: 0.5, step: 0.01, label: 'field h' }),
-    damping: float(0, { min: 0, max: 0.9, step: 0.05, label: 'damping' }),
-  })
+  const { values: state, set } = useParams({ J: 0.5, h: 0.1, damping: 0 })
+  const t = useTokens()
 
   const truth = useMemo(() => exact(state.J, state.h), [state.J, state.h])
   const bp = useMemo(() => loopy(state.J, state.h, state.damping), [state.J, state.h, state.damping])
 
-  const series = useMemo(
-    () =>
-      [
-        { name: 'exact P(xᵢ = +1)', x: NODES, y: truth.marginals, slot: 0 },
-        { name: 'loopy BP belief', x: NODES, y: bp.marginals, slot: 1 },
-      ] as const,
-    [truth, bp],
-  )
   const maxError = Math.max(...truth.marginals.map((p, i) => Math.abs(p - bp.marginals[i])))
 
-  const xAxis = useAxis({ label: 'node', hold: 'union' })
-  const yAxis = useAxis({ label: 'P(xᵢ = +1)', range: [0, 1] })
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          histogram(NODES, {
+            bins: BINS,
+            weights: truth.marginals,
+            name: 'exact P(xᵢ = +1)',
+            colour: t.tab0,
+            opacity: 1,
+          }),
+          points([{ x: NODES, y: bp.marginals, name: 'loopy BP belief', colour: t.tab1 }]),
+        ],
+        {
+          figure: fig,
+          x: { label: 'node', limits: [0.5, SIDE * SIDE + 0.5], ticks: { interval: 1 } },
+          y: { label: 'P(xᵢ = +1)', limits: [0, 1] },
+        },
+      ),
+    [truth, bp, t],
+  )
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Loopy belief propagation on a 3 × 3 Ising grid"
-      state={state}
-      caption="Spins xᵢ ∈ {−1, +1} on a 3 × 3 grid (nodes numbered row by row; node 5 is the centre), with coupling J between neighbours and field h on every node. Bars are the exact marginals from all 512 configurations; points are loopy BP beliefs after parallel updates. For weak coupling the two agree closely. Strong positive coupling makes loopy BP overconfident, because evidence circulates around the grid's cycles and is counted repeatedly. Strong negative coupling (antiferromagnetic) makes the undamped messages oscillate; damping restores convergence but not accuracy."
-
-      readouts={
+      controls={
         <>
-          <Readout label="iterations" value={bp.converged ? bp.iterations : `no convergence in ${MAX_ITERS}`} />
-          <Readout label="largest marginal error" value={formatNumber(maxError)} />
-          <Readout label="log Z, exact" value={formatNumber(truth.logZ)} />
-          <Readout label="log Z, Bethe" value={formatNumber(bp.logZ)} />
+          <NumberField
+            label="coupling J"
+            value={state.J}
+            onChange={(v) => set({ J: v })}
+            min={-1.5}
+            max={1.5}
+            step={0.05}
+          />
+          <NumberField
+            label="field h"
+            value={state.h}
+            onChange={(v) => set({ h: v })}
+            min={-0.5}
+            max={0.5}
+            step={0.01}
+          />
+          <NumberField
+            label="damping"
+            value={state.damping}
+            onChange={(v) => set({ damping: v })}
+            min={0}
+            max={0.9}
+            step={0.05}
+          />
         </>
       }
+      caption="Spins xᵢ ∈ {−1, +1} on a 3 × 3 grid (nodes numbered row by row; node 5 is the centre), with coupling J between neighbours and field h on every node. Bars are the exact marginals from all 512 configurations; points are loopy BP beliefs after parallel updates. For weak coupling the two agree closely. Strong positive coupling makes loopy BP overconfident, because evidence circulates around the grid's cycles and is counted repeatedly. Strong negative coupling (antiferromagnetic) makes the undamped messages oscillate; damping restores convergence but not accuracy."
+      readouts={[
+        { label: 'iterations', value: bp.converged ? bp.iterations : `no convergence in ${MAX_ITERS}` },
+        { label: 'largest marginal error', value: formatNumber(maxError) },
+        { label: 'log Z, exact', value: formatNumber(truth.logZ) },
+        { label: 'log Z, Bethe', value: formatNumber(bp.logZ) },
+      ]}
     >
-      <Plot x={xAxis} y={yAxis} height={280}>
-        <Bars {...series[0]} />
-        <Points {...series[1]} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={720 / 280} build={build} />
+    </FigureFrame>
   )
 }

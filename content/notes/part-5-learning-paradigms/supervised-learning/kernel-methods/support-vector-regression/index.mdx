@@ -5,22 +5,221 @@ summary: 'Support vector regression ignores residuals smaller than $\epsilon$ an
 tags: [regression, kernels, max-margin, worked-example]
 aliases: ['SVR', 'epsilon-insensitive loss', 'epsilon-SVR', 'nu-SVR']
 requires: [support-vector-machine, kernel-ridge-regression]
-related: [solving-support-vector-machines, regression-losses, m-estimators-and-huber-regression]
-references: []
-status: stub
-updated: 2026-10-17
+related:
+  [
+    solving-support-vector-machines,
+    regression-losses,
+    m-estimators-and-huber-regression,
+    quantile-regression,
+    kernel-approximation,
+  ]
+references: [drucker1996, smola2004, scholkopf2000nu, vapnik1998, chang2011, scholkopf2002]
+status: draft
+updated: 2026-12-05
 ---
 
+import { SvrTube } from './SvrTube'
+
 <Definition>
-To be written.
+Support vector regression (SVR) fits $f(\xvec) = \wvec^\top\phivec(\xvec) + b$ in the feature space of a kernel $k$ by
+minimising
+
+$$
+\frac12\norm{\wvec}^2 + C\sum_{i=1}^{N} L_\epsilon\paren{y_i - f(\xvec_i)}, \qquad
+L_\epsilon(r) = \max\paren{0, \abs{r} - \epsilon},
+$$
+
+where $L_\epsilon$ is the $\epsilon$-insensitive loss, $\epsilon \ge 0$ is the half-width of a tube around $f$ and
+$C > 0$ is the price of one unit of residual outside the tube <Cite id="drucker1996" />. The solution is
+$f(\xvec) = \sum_i \beta_i k(\xvec_i, \xvec) + b$ with $\beta_i = 0$ for every training point strictly inside the tube.
 </Definition>
 
 ## Intuition
 
+<NoteLink to="kernel-ridge-regression">Kernel ridge regression</NoteLink> penalises every residual by its square. Every
+training point then pulls on the fit, and the fit is a sum of kernels over all $N$ training points. A
+<NoteLink to="support-vector-machine">support vector machine</NoteLink> classifier does something different: points far
+on the correct side of the margin pay nothing and drop out of the solution.
+
+Support vector regression carries that idea to regression. A residual smaller than $\epsilon$ costs nothing, so a
+point within $\epsilon$ of the fit exerts no pull. A residual larger than $\epsilon$ costs $C$ per unit of excess,
+linearly, so a far-off point pulls with a bounded force. The region within $\epsilon$ of the fit is the
+**$\epsilon$-tube**. The fit is the flattest function, in the sense of a small $\norm{\wvec}$, that keeps the data
+inside the tube up to a total violation priced at $C$ <Cite id="smola2004" />.
+
+Three kinds of training point result. Points strictly inside the tube have no influence. Points on its edge hold the
+fit in place, like the free support vectors of a classifier. Points outside the tube pull with the maximum force
+$C$. The support vectors are the points on or outside the tube, and only they appear in $f$.
+
+<SvrTube />
+
 ## Details
+
+### The primal problem
+
+Write the residual as $r_i = y_i - f(\xvec_i)$. A point above the tube needs slack $\xi_i \ge 0$ and a point below it
+needs $\xi_i^* \ge 0$:
+
+$$
+\begin{aligned}
+\min_{\wvec, b, \xivec, \xivec^*}\ & \frac12\norm{\wvec}^2 + C\sum_{i=1}^{N}(\xi_i + \xi_i^*) \\
+\text{subject to}\ & y_i - \wvec^\top\phivec(\xvec_i) - b \le \epsilon + \xi_i, \\
+& \wvec^\top\phivec(\xvec_i) + b - y_i \le \epsilon + \xi_i^*, \qquad \xi_i, \xi_i^* \ge 0 .
+\end{aligned}
+$$
+
+For fixed $\wvec$ and $b$ the smallest feasible slacks are $\xi_i = \max(0, r_i - \epsilon)$ and
+$\xi_i^* = \max(0, -r_i - \epsilon)$. At most one of them is positive, and their sum is $L_\epsilon(r_i)$, so this
+problem is the one in the definition. It is a convex quadratic programme with $2N$ slack variables.
+
+### The dual problem
+
+Attach multipliers $\alpha_i \ge 0$ to the upper constraints and $\alpha_i^* \ge 0$ to the lower ones. Setting the
+derivatives of the Lagrangian to zero, exactly as for the
+<NoteLink to="support-vector-machine">support vector machine</NoteLink>, gives three conditions:
+
+$$
+\wvec = \sum_{i}(\alpha_i - \alpha_i^*)\,\phivec(\xvec_i), \qquad \sum_i(\alpha_i - \alpha_i^*) = 0, \qquad
+0 \le \alpha_i, \alpha_i^* \le C .
+$$
+
+The first is the <NoteLink to="representer-theorem">representer theorem</NoteLink> for this problem, the second comes
+from $b$, and the box comes from the slacks. A point cannot lie both above and below the tube when $\epsilon > 0$, so at
+the optimum $\alpha_i\alpha_i^* = 0$. Write $\beta_i = \alpha_i - \alpha_i^*$, so that
+$\alpha_i + \alpha_i^* = \abs{\beta_i}$. The dual becomes a problem in $N$ variables:
+
+$$
+\max_{\betavec}\ \yvec^\top\betavec - \frac12\betavec^\top\Kmat\betavec - \epsilon\norm{\betavec}_1
+\quad \text{subject to} \quad \ones^\top\betavec = 0, \ \ -C \le \beta_i \le C,
+$$
+
+with $\Kmat_{ij} = k(\xvec_i, \xvec_j)$. Compare the kernel ridge dual: kernel ridge regression maximises
+$\yvec^\top\betavec - \frac12\betavec^\top(\Kmat + \lambda\eye)\betavec$, whose maximiser is
+$\betavec = (\Kmat + \lambda\eye)^{-1}\yvec$. SVR replaces the squared penalty $\frac{\lambda}{2}\norm{\betavec}^2$ on
+the dual coefficients by the $\ell_1$ penalty $\epsilon\norm{\betavec}_1$ and caps each coefficient at $C$. The
+$\ell_1$ penalty sets coefficients exactly to zero, as it does in the <Gloss name="lasso" />. That is the source of
+the sparsity.
+
+### Which points are support vectors
+
+The <NoteLink to="karush-kuhn-tucker-conditions">KKT conditions</NoteLink> tie each coefficient to its residual:
+
+| $\beta_i$ | residual $r_i = y_i - f(\xvec_i)$ | position |
+| --- | --- | --- |
+| $0$ | $\abs{r_i} \le \epsilon$ | inside the tube or on its edge |
+| $0 < \abs{\beta_i} < C$ | $r_i = \epsilon\sgn(\beta_i)$ | on the edge |
+| $\abs{\beta_i} = C$ | $r_i\sgn(\beta_i) \ge \epsilon$ | outside the tube or on its edge |
+
+A positive $\beta_i$ belongs to a point above the fit and a negative one to a point below. A free coefficient,
+$0 < \abs{\beta_i} < C$, fixes the bias: $b = y_i - \sum_j \beta_j k(\xvec_j, \xvec_i) - \epsilon\sgn(\beta_i)$.
+The trained predictor is
+
+$$
+f(\xvec) = \sum_{i : \beta_i \ne 0}\beta_i\, k(\xvec_i, \xvec) + b ,
+$$
+
+a sum over the support vectors only.
+
+### The roles of $\epsilon$ and $C$
+
+The tube half-width $\epsilon$ is in the units of $y$. A wider tube leaves more points inside, so the fit has fewer
+support vectors and is cheaper to evaluate, at the price of ignoring structure smaller than $\epsilon$. With
+$\epsilon = 0$ the loss is the absolute residual and SVR becomes least-absolute-deviation regression with an
+<Gloss name="rkhs" /> penalty, which estimates a conditional median (see
+<NoteLink to="quantile-regression">quantile regression</NoteLink>).
+
+The price $C$ plays the role of $1/\lambda$ in kernel ridge regression. Dividing the objective by $C$ gives
+$\sum_i L_\epsilon(r_i) + \frac{1}{2C}\norm{\wvec}^2$. A large $C$ makes violations expensive and the fit follows
+the data. A small $C$ makes flatness cheap and the fit shrinks toward the constant $b$. Each point's pull is capped at
+$C$ because $L_\epsilon$ grows linearly, so a single gross outlier moves the fit far less than it moves a least-squares
+fit. The loss behaves like the <NoteLink to="m-estimators-and-huber-regression">Huber loss</NoteLink> turned inside out:
+flat near zero and linear in the tails.
+
+### The $\nu$ form
+
+Choosing $\epsilon$ needs a guess of the noise scale. The $\nu$-SVR makes $\epsilon$ a variable and adds
+$C\nu\epsilon$ to the objective, for a chosen $\nu \in (0, 1]$ <Cite id="scholkopf2000nu" />. The optimum then
+satisfies two bounds: at most a fraction $\nu$ of the points lie outside the tube, and at least a fraction $\nu$ are
+support vectors. Setting $\nu$ fixes the sparsity, and the tube width adapts to the noise.
 
 ## Worked example
 
+Fit a linear SVR, with $k(x, x') = xx'$ so that $f(x) = wx + b$, to four points in one dimension, with
+$\epsilon = \frac12$ and $C = 1$:
+
+| point | $x_i$ | $y_i$ |
+| --- | --- | --- |
+| 1 | $0$ | $0$ |
+| 2 | $1$ | $1$ |
+| 3 | $2$ | $3$ |
+| 4 | $3$ | $2$ |
+
+In one dimension with a linear kernel, $w = \sum_i\beta_i x_i$ and $\betavec^\top\Kmat\betavec = w^2$.
+
+**Step 1: guess the status of each point.** Point 3 sits well above the trend of the others, so guess that it lies
+outside the tube: $\beta_3 = C = 1$. Points 1 and 4 hold the line from below, so guess that they lie on the lower edge
+of the tube with $-1 < \beta_1, \beta_4 < 0$. Point 2 lies near the line, so guess that it is inside: $\beta_2 = 0$.
+
+**Step 2: solve the equations the guess implies.** A point on the lower edge has $f(x_i) = y_i + \epsilon$. Point 1
+gives $f(0) = b = \frac12$. Point 4 gives $f(3) = 3w + \frac12 = \frac52$, so $w = \frac23$. The weight is also
+$w = 0\cdot\beta_1 + 2\beta_3 + 3\beta_4 = 2 + 3\beta_4$, so $\beta_4 = -\frac49$. The equality constraint
+$\beta_1 + \beta_3 + \beta_4 = 0$ then gives $\beta_1 = -\frac59$.
+
+**Step 3: check the conditions the guess did not impose.** Both free coefficients satisfy $0 < \abs{\beta_i} < 1$.
+The fit is $f(x) = \frac23 x + \frac12$.
+
+| point | $f(x_i)$ | $r_i$ | $\beta_i$ | condition | holds |
+| --- | --- | --- | --- | --- | --- |
+| 1 | $1/2$ | $-1/2$ | $-5/9$ | $r_i = -\epsilon$ | yes |
+| 2 | $7/6$ | $-1/6$ | $0$ | $\abs{r_i} \le \epsilon$ | yes |
+| 3 | $11/6$ | $7/6$ | $1$ | $r_i \ge \epsilon$ | yes |
+| 4 | $5/2$ | $-1/2$ | $-4/9$ | $r_i = -\epsilon$ | yes |
+
+Every KKT condition holds, and the problem is convex, so the guess is right.
+
+**Step 4: certify the optimum by duality.** Only point 3 needs slack: $\xi_3 = r_3 - \epsilon = \frac23$. The primal
+objective is $\frac12 w^2 + C\xi_3 = \frac29 + \frac23 = \frac89$. The dual objective is
+
+$$
+\yvec^\top\betavec - \frac12 w^2 - \epsilon\norm{\betavec}_1
+= \paren{3 - \tfrac89} - \tfrac29 - \tfrac12\paren{\tfrac59 + 1 + \tfrac49} = \tfrac89 .
+$$
+
+The two objectives agree, which proves optimality. Three of the four points are support vectors. Moving point 2
+anywhere within the tube leaves the fit unchanged. Ordinary least squares on the same points has slope $0.8$: it pays
+the square of point 3's residual and tilts toward it, while SVR caps point 3's pull at $C$.
+
+The figure above runs the same problem at scale: an SMO solver fits the dual on a noisy sinc sample with a Gaussian
+kernel. At $\epsilon = 0.1$, $C = 10$ and length-scale $0.6$, 22 of the 60 points are support
+vectors; widening the tube to $\epsilon = 0.2$ leaves 7.
+
+## Solving it
+
+The dual is a quadratic programme with a box and one equality constraint, the same structure as the classifier's dual.
+<Gloss name="smo">Sequential minimal optimisation</Gloss> applies after writing it in the $2N$ variables
+$(\alpha_i, \alpha_i^*)$, which is how LIBSVM trains SVR <Cite id="chang2011" />; see
+<NoteLink to="solving-support-vector-machines">solving a support vector machine</NoteLink> for the pair update. A linear
+SVR on explicit features is solved in the primal or by dual <NoteLink to="coordinate-descent">coordinate
+descent</NoteLink>, and <NoteLink to="kernel-approximation">kernel approximation</NoteLink> turns a kernel SVR on large
+data into a linear one.
+
 ## Assumptions
 
+- **Noise of a known scale.** The tube width $\epsilon$ only makes sense relative to the spread of $y$ around the true
+  function. Without a guess of that spread, use the $\nu$ form.
+- **A kernel that matches the target.** As in kernel ridge regression, the kernel and its length-scale decide which
+  functions are cheap in $\norm{\wvec}^2$.
+- **Comparable feature scales.** A radial kernel measures Euclidean distance, so standardise the inputs.
+
 ## Pitfalls
+
+- **$\epsilon$ in the wrong units.** $\epsilon$ is measured in the units of $y$. Rescaling the targets without rescaling
+  $\epsilon$ changes the model. Standardise $y$ or set $\epsilon$ from its scale.
+- **Expecting sparsity on noisy data.** Every point outside the tube is a support vector. With $\epsilon$ well below
+  the noise level most points lie outside, and the fit is as dense as kernel ridge regression: in the figure,
+  $\epsilon = 0.02$ makes 52 of the 60 points support vectors.
+- **Tuning one hyperparameter at a time.** $C$, $\epsilon$ and the kernel length-scale interact. Search them jointly
+  by <NoteLink to="cross-validation">cross-validation</NoteLink>, on logarithmic grids for $C$ and the length-scale.
+- **Reading the tube as a prediction interval.** The tube is a property of the loss, not of the noise. It carries no
+  coverage guarantee. Use <NoteLink to="quantile-regression">quantile regression</NoteLink> or a
+  <Gloss name="gp">Gaussian process</Gloss> for intervals.

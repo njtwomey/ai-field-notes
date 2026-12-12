@@ -1,31 +1,38 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo, type ReactNode } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+
+type Mode = 'fanout_row_explosion' | 'deep_feature_synthesis' | 'relational_graph_scaling'
+
+const MODES: { value: Mode; label: string }[] = [
+  { value: 'fanout_row_explosion', label: 'Denormalization: 1-to-Many Join Fan-Out & Row Explosion (Codd 1970)' },
+  {
+    value: 'deep_feature_synthesis',
+    label: 'Relational Feature Aggregation Depth vs Feature Count (Kanter 2015)',
+  },
+  { value: 'relational_graph_scaling', label: 'Relational Graph Message Passing: Memory Complexity (Fey 2024)' },
+]
+
+/** A readout label led by a coloured dot (the mark aifn's Readout drew for its colour). */
+function dotted(label: ReactNode, colour: string): ReactNode {
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ background: colour }} />
+      {label}
+    </span>
+  )
+}
 
 export function MultiTableDataVisualizer() {
-  const state = useFigureState({
-    visualizerMode: choice<'fanout_row_explosion' | 'deep_feature_synthesis' | 'relational_graph_scaling'>(
-      [
-        { value: 'fanout_row_explosion', label: 'Denormalization: 1-to-Many Join Fan-Out & Row Explosion (Codd 1970)' },
-        {
-          value: 'deep_feature_synthesis',
-          label: 'Relational Feature Aggregation Depth vs Feature Count (Kanter 2015)',
-        },
-        { value: 'relational_graph_scaling', label: 'Relational Graph Message Passing: Memory Complexity (Fey 2024)' },
-      ],
-      'fanout_row_explosion',
-      { label: 'relational learning approach' },
-    ),
-    entityCount: slider(100, 1000, 400, {
-      step: 50,
-      label: 'root parent entities N_users',
-    }),
-    fanoutFactor: slider(2, 12, 5, {
-      step: 1,
-      label: 'child branching factor k',
-    }),
+  const tk = useTokens()
+  const { values, set } = useParams({
+    visualizerMode: 'fanout_row_explosion' as Mode,
+    entityCount: 400,
+    fanoutFactor: 5,
   })
 
-  const { visualizerMode, entityCount, fanoutFactor } = state
+  const { visualizerMode, entityCount, fanoutFactor } = values
 
   const results = useMemo(() => {
     if (visualizerMode === 'fanout_row_explosion') {
@@ -114,71 +121,101 @@ export function MultiTableDataVisualizer() {
     }
   }, [visualizerMode, entityCount, fanoutFactor])
 
-  const axisX = useAxis({
-    label: results.axisXLabel,
-    range: results.xRange,
-  })
-
-  const axisY = useAxis({
-    label: results.axisYLabel,
-    range: results.yRange,
-  })
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name:
+                visualizerMode === 'fanout_row_explosion'
+                  ? 'Normalized Root Entity Count (No Duplication)'
+                  : visualizerMode === 'deep_feature_synthesis'
+                    ? 'Pruning Threshold Benchmark'
+                    : 'Relational Graph Message-Passing Footprint',
+              x: results.x,
+              y: results.baseline,
+              colour: tk.tab2,
+              dash: 'dashed',
+              width: 1.8,
+            },
+          ]),
+          lines([
+            {
+              name:
+                visualizerMode === 'fanout_row_explosion'
+                  ? 'Denormalized Flattened Row Expansion'
+                  : visualizerMode === 'deep_feature_synthesis'
+                    ? 'Engineered Feature Cardinality by Depth'
+                    : 'Flattened Denormalized Matrix Footprint',
+              x: results.x,
+              y: results.y,
+              colour: tk.tab0,
+              width: 2.5,
+            },
+          ]),
+          points([{ name: 'Configuration Trajectory', x: results.x, y: results.y, colour: tk.tab0, size: 7 }]),
+        ],
+        {
+          figure: fig,
+          title: 'Relational Data Representation Profile',
+          x: { label: results.axisXLabel, limits: results.xRange },
+          y: { label: results.axisYLabel, limits: results.yRange },
+        },
+      ),
+    [results, tk, visualizerMode],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Relational & Multi-Table Data: Join Fan-Out, Feature Synthesis, and Graph Learning Dynamics"
-      state={state}
-      hoverReadout={false}
       caption="Evaluating learning across relational schemas: Multiplicative fan-out row explosion under naive table joins, aggregation feature explosion in Deep Feature Synthesis, and relational graph message passing."
-      readouts={
+      controls={
         <>
-          <Readout label="Entity Scope" value={results.stat1} />
-          <Readout label="Complexity Scale" value={results.stat2} />
-          <Readout
-            label={
-              visualizerMode === 'fanout_row_explosion'
-                ? 'Fan-Out Factor'
-                : visualizerMode === 'deep_feature_synthesis'
-                  ? 'Dimensionality'
-                  : 'Flattened Footprint'
-            }
-            value={results.stat3}
-            color={visualizerMode === 'relational_graph_scaling' ? 'var(--blue-600)' : 'var(--amber-600)'}
+          <Select
+            label="relational learning approach"
+            value={visualizerMode}
+            options={MODES}
+            onChange={(v) => set({ visualizerMode: v })}
           />
-          <Readout label="Architectural Directive" value={results.warning} color="var(--red-600)" />
+          <NumberField
+            label="root parent entities N_users"
+            value={entityCount}
+            onChange={(v) => set({ entityCount: v })}
+            min={100}
+            max={1000}
+            step={50}
+          />
+          <NumberField
+            label="child branching factor k"
+            value={fanoutFactor}
+            onChange={(v) => set({ fanoutFactor: v })}
+            min={2}
+            max={12}
+            step={1}
+          />
         </>
       }
+      readouts={[
+        { label: 'Entity Scope', value: results.stat1 },
+        { label: 'Complexity Scale', value: results.stat2 },
+        {
+          label: dotted(
+            visualizerMode === 'fanout_row_explosion'
+              ? 'Fan-Out Factor'
+              : visualizerMode === 'deep_feature_synthesis'
+                ? 'Dimensionality'
+                : 'Flattened Footprint',
+            visualizerMode === 'relational_graph_scaling' ? tk.tab0 : tk.tab3,
+          ),
+          value: results.stat3,
+        },
+        { label: dotted('Architectural Directive', tk.tab7), value: results.warning },
+      ]}
     >
-      <Plot x={axisX} y={axisY} title="Relational Data Representation Profile">
-        <Curve
-          name={
-            visualizerMode === 'fanout_row_explosion'
-              ? 'Normalized Root Entity Count (No Duplication)'
-              : visualizerMode === 'deep_feature_synthesis'
-                ? 'Pruning Threshold Benchmark'
-                : 'Relational Graph Message-Passing Footprint'
-          }
-          x={results.x}
-          y={results.baseline}
-          slot={2}
-          dashed
-          width={1.8}
-        />
-        <Curve
-          name={
-            visualizerMode === 'fanout_row_explosion'
-              ? 'Denormalized Flattened Row Expansion'
-              : visualizerMode === 'deep_feature_synthesis'
-                ? 'Engineered Feature Cardinality by Depth'
-                : 'Flattened Denormalized Matrix Footprint'
-          }
-          x={results.x}
-          y={results.y}
-          slot={0}
-          width={2.5}
-        />
-        <Points name="Configuration Trajectory" x={results.x} y={results.y} slot={0} size={7} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={720 / 280} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

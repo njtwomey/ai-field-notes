@@ -1,80 +1,76 @@
-import { useMemo, useState } from 'react'
-import {
-  Curve,
-  Figure,
-  float,
-  formatNumber,
-  int,
-  Player,
-  Plot,
-  Plots,
-  Points,
-  Readout,
-  Segments,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
-import { treeParzenSteps, type TreeParzenState } from 'aifn-methods/optimisation/tree-parzen'
-import { forrester } from 'aifn-methods/data/objectives'
-import { real, space } from 'aifn-compute/foundation/space'
-import { stream } from 'aifn-compute/foundation/random'
-import { linspace, tensor, toFlat } from 'aifn-compute/foundation/tensor'
-import { trace } from 'aifn-compute/foundation/trace'
-import { FixedHeight } from '../_shared/FixedHeight'
+import { useCallback, useEffect, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, Player, ResponsiveChart, usePlayback, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { real } from 'omai-engine/space'
+import { linspace, toFlat } from 'omai-engine/tensor'
+import { iterate } from 'omai-engine/trace'
+import { tpeAlgorithm, type TpeState } from 'omai-engine/tune'
+import { FORRESTER_MIN, forresterAt, forresterCurve } from '../../_shared/forrester'
+import { useHeldRange } from '../_shared/held'
 
-const F = forrester()
-const SPACE = space({ lambda: real(0, 1) })
-const objective = ({ lambda }: { lambda: number }) => F.value(tensor([lambda]))
+const SPACE = real(0, 1)
+const objective = (lambda: unknown) => forresterAt(Number(lambda))
 const XS = toFlat(linspace(0, 1, 201))
-const TRUTH = XS.map((x) => F.value(tensor([x])))
+const TRUTH = forresterCurve(XS)
 /** Random evaluations before the densities take over. */
 const INIT = 10
 
+/** A log-axis range held in whole decades (it only grows while the run stays the same). */
+function useHeldDecades(values: readonly number[], key: string): [number, number] {
+  const positive = values.filter((v) => v > 0 && Number.isFinite(v))
+  const held = useHeldRange(
+    positive.length > 0 ? [Math.log10(Math.min(...positive)), Math.log10(Math.max(...positive))] : [-1, 1],
+    key,
+  )
+  return [10 ** Math.floor(held[0]), 10 ** Math.ceil(held[1])]
+}
+
 /** TPE on the Forrester function: the split into good and bad, the two Parzen densities, and their ratio. */
 export function TpeWalkthrough() {
-  const state = useFigureState({
-    gamma: float(0.15, { label: 'good fraction γ', gt: 0, le: 1, suggestions: [0.1, 0.15, 0.25, 0.5] }),
-    candidates: int(24, { label: 'candidates drawn from ℓ', min: 1, max: 500, suggestions: [1, 4, 24, 100] }),
-    budget: int(30, { label: 'evaluations after the random start', min: 1, max: 100, suggestions: [20, 30, 60] }),
-    seed: int(3, { label: 'seed', min: 0, max: 99, suggestions: [1, 2, 3, 4] }),
-  })
+  const t = useTokens()
+  const { values, set } = useParams({ gamma: 0.15, candidates: 24, budget: 30, seed: 3 })
+  const { gamma, candidates, budget, seed } = values
 
   const run = useMemo(() => {
-    const alg = treeParzenSteps(objective, SPACE, {
-      gamma: state.gamma,
-      candidates: state.candidates,
-      init: INIT,
+    const alg = tpeAlgorithm(objective, SPACE, {
+      gamma: (n) => Math.ceil(gamma * n),
+      nEiCandidates: candidates,
+      nStartupTrials: INIT,
     })
-    const tr = trace(alg, {}, state.budget, { stream: stream(state.seed), keep: 'all' })
-    return tr.steps as readonly TreeParzenState[]
-  }, [state.gamma, state.candidates, state.budget, state.seed])
+    // The states from the end of the random start (INIT evaluations) to INIT + budget.
+    return Array.from(iterate(alg, { maxSteps: INIT + budget, seed }), (s) => s.state).slice(INIT) as TpeState[]
+  }, [gamma, candidates, budget, seed])
 
-  const key = `${state.gamma}|${state.candidates}|${state.budget}|${state.seed}`
-  const [cursor, setCursor] = useState({ key, step: 0 })
-  const at = Math.min(cursor.key === key ? cursor.step : 0, run.length - 1)
+  const key = `${gamma}|${candidates}|${budget}|${seed}`
+  const pb = usePlayback(run.length, { fps: 60 })
+  const { pause, seek } = pb
+  useEffect(() => {
+    pause()
+    seek(0)
+  }, [key, pause, seek])
+  const at = Math.min(pb.frame, run.length - 1)
   const s = run[at]
 
-  const view = useMemo(() => {
-    const lam = s.observations.map((o) => Number(o.lambda))
-    const loss = toFlat(s.losses)
-    const isGood = new Set(s.good)
+  const v = useMemo(() => {
+    const lam = s.observations.map((o) => Number(o))
     const pick = (keep: boolean) => {
-      const idx = lam.map((_, i) => i).filter((i) => isGood.has(i) === keep)
-      return { x: idx.map((i) => lam[i]), y: idx.map((i) => loss[i]) }
+      const idx = lam.map((_, i) => i).filter((i) => s.good[i] === keep)
+      return { x: idx.map((i) => lam[i]), y: idx.map((i) => s.losses[i]) }
     }
     const m = s.marginals[0]
-    const grid = toFlat(m.at)
-    const cand = toFlat(s.candidates)
-    const ratioAt = toFlat(s.scores).map((v) => Math.exp(v))
-    const chosen = Number(s.next.lambda)
-    const chosenIndex = cand.findIndex((u) => Math.abs(u - toFlat(s.nextU)[0]) < 1e-12)
+    const cand = s.candidates.map((c) => Number(c))
+    const ratioAt = s.scores.map((sc) => Math.exp(sc))
+    const chosen = Number(s.next)
+    const chosenIndex = cand.findIndex((u) => Math.abs(u - chosen) < 1e-12)
     return {
       good: pick(true),
       bad: pick(false),
-      grid,
-      ell: toFlat(m.good),
-      g: toFlat(m.bad),
-      ratio: toFlat(m.ratio),
+      grid: m ? [...m.at] : [],
+      ell: m ? [...m.good] : [],
+      g: m ? [...m.bad] : [],
+      ratio: m ? [...m.ratio] : [],
       cand,
       ratioAt,
       chosen,
@@ -82,57 +78,124 @@ export function TpeWalkthrough() {
     }
   }, [s])
 
-  const lamAxis = useAxis({ label: 'hyperparameter λ', range: [0, 1] })
-  const lossAxis = useAxis({ label: 'loss f(λ)', range: [-8, 17] })
-  const dAxis = useAxis({ label: 'density', hold: 'union', key })
-  const rAxis = useAxis({ label: 'ratio ℓ/g', log: true, hold: 'union', key })
-  const v = view
+  const dRange = useHeldRange([0, ...v.ell, ...v.g], key)
+  const rRange = useHeldDecades([...v.ratio, ...v.ratioAt], key)
+  const lamAxis = { label: 'hyperparameter λ', limits: [0, 1] as const }
+
+  const buildEvaluations = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'objective f', x: XS, y: TRUTH, colour: t.muted, width: 1, opacity: 0.7, dash: 'dashed' },
+            { name: 'split y*', x: [0, 1], y: [s.threshold, s.threshold], colour: t.tab1, width: 1, dash: 'dashed' },
+            { name: 'next λ', x: [v.chosen, v.chosen], y: [-8, 17], colour: t.fg, width: 1, dash: 'dashed' },
+          ]),
+          points([
+            ...(v.bad.x.length > 0 ? [{ name: 'bad group', x: v.bad.x, y: v.bad.y, colour: t.tab0, size: 7 }] : []),
+            ...(v.good.x.length > 0 ? [{ name: 'good group', x: v.good.x, y: v.good.y, colour: t.tab1, size: 9 }] : []),
+          ]),
+        ],
+        { figure: fig, title: 'evaluations', x: lamAxis, y: { label: 'loss f(λ)', limits: [-8, 17] } },
+      ),
+    [s, v, t],
+  )
+  const buildDensities = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'ℓ(λ), good', x: v.grid, y: v.ell, colour: t.tab1, width: 2 },
+            { name: 'g(λ), bad', x: v.grid, y: v.g, colour: t.tab0, width: 2 },
+          ]),
+        ],
+        { figure: fig, title: 'Parzen densities', x: lamAxis, y: { label: 'density', limits: dRange } },
+      ),
+    [v, dRange, t],
+  )
+  const buildRatio = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([{ name: 'ℓ(λ)/g(λ)', x: v.grid, y: v.ratio, colour: t.tab3, width: 2 }]),
+          points([
+            { name: 'candidates from ℓ', x: v.cand, y: v.ratioAt, colour: t.tab3, size: 6 },
+            { name: 'chosen', x: [v.chosen], y: [v.chosenRatio], colour: t.fg, size: 10 },
+          ]),
+        ],
+        { figure: fig, title: 'ratio', x: lamAxis, y: { label: 'ratio ℓ/g', scale: 'log', limits: rRange } },
+      ),
+    [v, rRange, t],
+  )
+
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
+      playback={pb}
       title="The tree-structured Parzen estimator, step by step"
-      state={state}
       caption={`TPE minimising the Forrester function over λ in [0, 1], after ${INIT} random evaluations. Top: the objective (dashed), the evaluations split at the γ-quantile y* of their losses into a good group (the best ⌈γn⌉) and a bad group, and the next evaluation (vertical line). Middle: the Parzen densities ℓ of the good group and g of the bad group, each a mixture of truncated Gaussian kernels plus a broad prior component. Bottom: the ratio ℓ/g on a log scale, the candidates drawn from ℓ (dots at their ratio) and the one chosen, the candidate with the largest ratio. Step through with the player. A small γ makes ℓ sharp around the best few evaluations and the search exploits; γ = 0.5 spreads ℓ and the search explores. With one candidate per step TPE samples from ℓ; with hundreds it maximises the ratio almost exactly.`}
       controls={
-        <Player
-          value={at}
-          onChange={(p) => setCursor({ key, step: p })}
-          count={run.length}
-          label="step"
-          format={(p) => `${INIT + p} evaluations`}
-        />
+        <div className="flex w-full flex-col gap-3">
+          <div className="flex flex-wrap gap-3">
+            <NumberField
+              label="good fraction γ"
+              value={gamma}
+              onChange={(x) => set({ gamma: x })}
+              min={0.01}
+              max={1}
+              slider={false}
+              ladder={[0.1, 0.15, 0.25, 0.5]}
+            />
+            <NumberField
+              label="candidates drawn from ℓ"
+              value={candidates}
+              onChange={(x) => set({ candidates: x })}
+              min={1}
+              max={500}
+              integer
+              slider={false}
+              ladder={[1, 4, 24, 100]}
+            />
+            <NumberField
+              label="evaluations after the random start"
+              value={budget}
+              onChange={(x) => set({ budget: x })}
+              min={1}
+              max={100}
+              integer
+              slider={false}
+              ladder={[20, 30, 60]}
+            />
+            <NumberField
+              label="seed"
+              value={seed}
+              onChange={(x) => set({ seed: x })}
+              min={0}
+              max={99}
+              integer
+              slider={false}
+              ladder={[1, 2, 3, 4]}
+            />
+          </div>
+          <Player controller={pb} stamp={(f) => `${INIT + f} evaluations`} />
+        </div>
       }
-      readouts={
-        <>
-          <Readout label="evaluations n" value={String(s.observations.length)} />
-          <Readout label="good group ⌈γn⌉" value={String(s.good.length)} />
-          <Readout label="split y*" value={formatNumber(s.threshold)} />
-          <Readout label="best loss" value={formatNumber(s.best)} />
-          <Readout label="at λ" value={formatNumber(Number(s.incumbent.lambda))} />
-          <Readout label="next λ" value={formatNumber(v.chosen)} />
-          <Readout label="true minimum" value={`${formatNumber(F.minimumValue)} at 0.757`} />
-        </>
-      }
+      readouts={[
+        { label: 'evaluations n', value: String(s.observations.length) },
+        { label: 'good group ⌈γn⌉', value: String(s.good.filter(Boolean).length) },
+        { label: 'split y*', value: formatNumber(s.threshold) },
+        { label: 'best loss', value: formatNumber(s.best) },
+        { label: 'at λ', value: formatNumber(Number(s.incumbent)) },
+        { label: 'next λ', value: formatNumber(v.chosen) },
+        { label: 'true minimum', value: `${formatNumber(FORRESTER_MIN)} at 0.757` },
+      ]}
     >
-      <FixedHeight height={640}>
-        <Plots rows={3} heights={[3, 2, 2]}>
-          <Plot x={lamAxis} y={lossAxis} title="evaluations">
-            <Curve name="objective f" x={XS} y={TRUTH} muted dashed />
-            <Curve name="split y*" x={[0, 1]} y={[s.threshold, s.threshold]} slot={1} dashed width={1} />
-            {v.bad.x.length > 0 && <Points name="bad group" x={v.bad.x} y={v.bad.y} slot={0} size={7} />}
-            {v.good.x.length > 0 && <Points name="good group" x={v.good.x} y={v.good.y} slot={1} size={9} />}
-            <Segments name="next λ" segments={[{ from: [v.chosen, -8], to: [v.chosen, 17] }]} emphasis dashed />
-          </Plot>
-          <Plot x={lamAxis} y={dAxis} title="Parzen densities">
-            <Curve name="ℓ(λ), good" x={v.grid} y={v.ell} slot={1} />
-            <Curve name="g(λ), bad" x={v.grid} y={v.g} slot={0} />
-          </Plot>
-          <Plot x={lamAxis} y={rAxis} title="ratio">
-            <Curve name="ℓ(λ)/g(λ)" x={v.grid} y={v.ratio} slot={3} />
-            <Points name="candidates from ℓ" x={v.cand} y={v.ratioAt} slot={3} size={6} />
-            <Points name="chosen" x={[v.chosen]} y={[v.chosenRatio]} emphasis size={10} />
-          </Plot>
-        </Plots>
-      </FixedHeight>
-    </Figure>
+      <div className="flex flex-col gap-2">
+        <ResponsiveChart aspect={720 / 274} narrowAspect={1.6} build={buildEvaluations} />
+        <ResponsiveChart aspect={720 / 183} narrowAspect={2.4} build={buildDensities} />
+        <ResponsiveChart aspect={720 / 183} narrowAspect={2.4} build={buildRatio} />
+      </div>
+    </FigureFrame>
   )
 }

@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
-import { choice, Figure, formatNumber, Readout, slider, useFigureState } from 'aifn-render'
+import { FigureFrame, NumberField, Select, useParams, type ReadoutItem } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
 import { fitGp2d, GP_CAP } from './gp2d'
 import { MAP_CAPTION, negativeShare } from './mapText'
 import { OrdinalDataControls } from './OrdinalDataControls'
@@ -58,16 +59,10 @@ export function OrdinalModelLab({
 }: Props) {
   // One list in the overview's family order; each option names its family, which search also matches.
   const options = FAMILIES.flatMap((f) =>
-    f.models
-      .filter((m) => models.includes(m))
-      .map((m) => ({ value: m, label: `${LABELS[m]} (${f.label})`, keywords: f.label })),
+    f.models.filter((m) => models.includes(m)).map((m) => ({ value: m, label: `${LABELS[m]} (${f.label})` })),
   )
-  const state = useFigureState({
-    model: choice<LabModel>(options, initialModel, { label: 'model' }),
-    lengthscale: slider(0.2, 2.5, 0.8, { step: 0.05, label: 'GP lengthscale ℓ', when: (v) => v.model === 'gp' }),
-    sigma: slider(0.05, 1, 0.3, { step: 0.05, label: 'GP noise σ', when: (v) => v.model === 'gp' }),
-  })
-  const { model, lengthscale, sigma } = state
+  const { values, set } = useParams({ model: initialModel, lengthscale: 0.8, sigma: 0.3 })
+  const { model, lengthscale, sigma } = values
   const { spec, setSpec, resolution, setResolution, fill, setFill } = useOrdinalData(initialData)
   const [query, setQuery] = useState<Point>([0, 1.5])
 
@@ -92,39 +87,63 @@ export function OrdinalModelLab({
   )
   const probs = fitted.probs(query)
 
+  const readouts: ReadoutItem[] = [
+    ...(fitting ? [{ label: 'fitting', value: '…' }] : []),
+    { label: 'accuracy', value: formatNumber(metrics.accuracy) },
+    { label: 'MAE', value: formatNumber(metrics.mae) },
+    { label: 'macro-MAE', value: formatNumber(metrics.macroMae) },
+    { label: 'QWK', value: formatNumber(metrics.qwk) },
+    { label: 'predicted class at x', value: fitted.predict(query) + 1 },
+    { label: 'E[y | x]', value: formatNumber(expectedClass(probs)) },
+    ...(fitted.invalidMass
+      ? [{ label: 'mass on invalid codes at x', value: formatNumber(fitted.invalidMass(query)) }]
+      : []),
+    ...(negative !== null ? [{ label: 'grid with a negative probability', value: formatNumber(negative) }] : []),
+    ...(gp ? [{ label: 'GP log evidence', value: formatNumber(gp.logEvidence) }] : []),
+  ]
+
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title={title}
-      state={state}
       caption={`Each model is fitted to the same training points, an equal number per class, drawn along the chosen curve and cut into K classes by position along it; only the selected model is fitted. The neural models have one hidden layer of 24 units; the GP uses at most ${GP_CAP} points. ${MAP_CAPTION} Metrics are computed on ${TEST_PER_CLASS} held-out points per class from the same curve, whatever the training size.`}
       controls={
-        <OrdinalDataControls
-          spec={spec}
-          setSpec={setSpec}
-          resolution={resolution}
-          setResolution={setResolution}
-          fill={fill}
-          setFill={setFill}
-        />
-      }
-      readouts={
         <>
-          {fitting && <Readout label="fitting" value="…" />}
-          <Readout label="accuracy" value={formatNumber(metrics.accuracy)} />
-          <Readout label="MAE" value={formatNumber(metrics.mae)} />
-          <Readout label="macro-MAE" value={formatNumber(metrics.macroMae)} />
-          <Readout label="QWK" value={formatNumber(metrics.qwk)} />
-          <Readout label="predicted class at x" value={fitted.predict(query) + 1} />
-          <Readout label="E[y | x]" value={formatNumber(expectedClass(probs))} />
-          {fitted.invalidMass && (
-            <Readout label="mass on invalid codes at x" value={formatNumber(fitted.invalidMass(query))} />
+          <Select label="model" value={model} options={options} onChange={(v) => set({ model: v })} />
+          {model === 'gp' && (
+            <>
+              <NumberField
+                label="GP lengthscale ℓ"
+                value={lengthscale}
+                onChange={(v) => set({ lengthscale: v })}
+                min={0.2}
+                max={2.5}
+                step={0.05}
+              />
+              <NumberField
+                label="GP noise σ"
+                value={sigma}
+                onChange={(v) => set({ sigma: v })}
+                min={0.05}
+                max={1}
+                step={0.05}
+              />
+            </>
           )}
-          {negative !== null && <Readout label="grid with a negative probability" value={formatNumber(negative)} />}
-          {gp && <Readout label="GP log evidence" value={formatNumber(gp.logEvidence)} />}
+          <OrdinalDataControls
+            spec={spec}
+            setSpec={setSpec}
+            resolution={resolution}
+            setResolution={setResolution}
+            fill={fill}
+            setFill={setFill}
+          />
         </>
       }
+      readouts={readouts}
     >
       <OrdinalMap fitted={fitted} data={d} resolution={resolution} fill={fill} query={query} setQuery={setQuery} />
-    </Figure>
+    </FigureFrame>
   )
 }

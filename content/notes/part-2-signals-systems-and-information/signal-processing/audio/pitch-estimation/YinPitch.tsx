@@ -1,42 +1,36 @@
-import { useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  Curve,
-  Figure,
-  Handle,
-  float,
-  formatNumber,
-  int,
-  Plot,
-  Points,
-  Readout,
-  setting,
-  slider,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
+  DraggableLine,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  Toggle,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
 import { harmonicTone } from '../_shared/audio'
 
 const FS = 16000
 const W = 512
 const MAX_LAG = 400 // down to 40 Hz
 const MIN_LAG = 32 // up to 500 Hz
+const LAGS = Array.from({ length: MAX_LAG }, (_, t) => t)
 
 /**
  * YIN's cumulative mean normalised difference d′(τ) for one frame of a harmonic tone, with the plain autocorrelation
  * for comparison. YIN takes the first dip below the threshold and refines it by parabolic interpolation.
  */
 export function YinPitch() {
-  const state = useFigureState({
-    f0: int(220, { min: 60, max: 450, step: 1, label: 'f₀ (Hz)' }),
-    noise: float(0.1, { min: 0, max: 1.5, step: 0.05, label: 'noise level' }),
-    threshold: slider(0.02, 0.5, 0.1, { step: 0.01, label: 'YIN threshold' }),
-    drop: setting(false, 'remove the fundamental'),
-  })
+  const tk = useTokens()
+  const { values, set } = useParams({ f0: 220, noise: 0.1, threshold: 0.1, drop: false as boolean })
 
   const r = useMemo(() => {
     // Harmonics 1..10 at amplitude 1/h, optionally without the fundamental, plus white noise.
-    const x = harmonicTone(state.f0, FS, W + MAX_LAG + 2, 10, state.noise, 4, (h) =>
-      state.drop && h === 1 ? 0 : 1 / h,
+    const x = harmonicTone(values.f0, FS, W + MAX_LAG + 2, 10, values.noise, 4, (h) =>
+      values.drop && h === 1 ? 0 : 1 / h,
     )
     const d = Array.from({ length: MAX_LAG }, (_, tau) => {
       let s = 0
@@ -51,7 +45,7 @@ export function YinPitch() {
     })
     let tau = -1
     for (let t = MIN_LAG; t < MAX_LAG - 1; t++) {
-      if (dPrime[t] < state.threshold) {
+      if (dPrime[t] < values.threshold) {
         while (t + 1 < MAX_LAG - 1 && dPrime[t + 1] < dPrime[t]) t++
         tau = t
         break
@@ -68,38 +62,93 @@ export function YinPitch() {
     })
     const acfLag = acf.slice(MIN_LAG).reduce((best, v, i) => (v > acf[best] ? i + MIN_LAG : best), MIN_LAG)
     return { dPrime, tau, refined, acf: acf.map((v) => v / acf[0]), acfLag }
-  }, [state.f0, state.noise, state.threshold, state.drop])
+  }, [values.f0, values.noise, values.threshold, values.drop])
 
-  const lags = Array.from({ length: MAX_LAG }, (_, t) => t)
-  const series = [
-    { name: 'YIN d′(τ)', x: lags, y: r.dPrime, slot: 0 },
-    { name: 'normalised autocorrelation', x: lags, y: r.acf, slot: 1 },
-    { name: 'threshold', x: [0, MAX_LAG], y: [state.threshold, state.threshold], dashed: true, slot: 2 },
-    { name: 'YIN choice', x: [r.tau], y: [r.dPrime[r.tau]], emphasis: true },
-  ] as const
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'YIN d′(τ)', x: LAGS, y: r.dPrime, colour: tk.tab0 },
+            { name: 'normalised autocorrelation', x: LAGS, y: r.acf, colour: tk.tab1 },
+            {
+              name: 'threshold',
+              x: [0, MAX_LAG],
+              y: [values.threshold, values.threshold],
+              dash: 'dashed',
+              colour: tk.tab2,
+            },
+          ]),
+          points([{ name: 'YIN choice', x: [r.tau], y: [r.dPrime[r.tau]], colour: tk.fg, size: 9 }]),
+        ],
+        {
+          figure: fig,
+          x: { label: 'lag τ (samples)', limits: [0, MAX_LAG] },
+          y: { label: 'value', limits: [-1, 2] },
+        },
+      ),
+    [r, values.threshold, tk],
+  )
 
-  const xAxis = useAxis({ label: 'lag τ (samples)', hold: 'union' })
-  const yAxis = useAxis({ label: 'value', range: [-1, 2] })
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="YIN against the autocorrelation"
-      state={state}
       caption="One 512-sample frame of a harmonic tone at 16 kHz with added noise. The autocorrelation (orange) has nearly equal peaks at every multiple of the period, and its largest peak in the search range is often a multiple, an octave or sub-harmonic error. YIN's cumulative mean normalised difference (blue) is 1 at lag 0 and dips towards 0 at each period; taking the first dip below the threshold picks the period itself, and parabolic interpolation refines it below one sample. Removing the fundamental does not change the period, and YIN still finds it. Drag the dashed threshold line to move it."
-      readouts={
+      controls={
         <>
-          <Readout label="true period" value={`${formatNumber(FS / state.f0)} samples`} />
-          <Readout label="YIN" value={`${formatNumber(FS / r.refined)} Hz`} />
-          <Readout label="autocorrelation peak" value={`${formatNumber(FS / r.acfLag)} Hz`} />
+          <NumberField
+            label="f₀ (Hz)"
+            value={values.f0}
+            onChange={(v) => set({ f0: v })}
+            min={60}
+            max={450}
+            step={1}
+            integer
+          />
+          <NumberField
+            label="noise level"
+            value={values.noise}
+            onChange={(v) => set({ noise: v })}
+            min={0}
+            max={1.5}
+            step={0.05}
+          />
+          <NumberField
+            label="YIN threshold"
+            value={values.threshold}
+            onChange={(v) => set({ threshold: v })}
+            min={0.02}
+            max={0.5}
+            step={0.01}
+          />
+          <Toggle label="remove the fundamental" value={values.drop} onChange={(v) => set({ drop: v })} />
         </>
       }
+      readouts={[
+        { label: 'true period', value: `${formatNumber(FS / values.f0)} samples` },
+        { label: 'YIN', value: `${formatNumber(FS / r.refined)} Hz` },
+        { label: 'autocorrelation peak', value: `${formatNumber(FS / r.acfLag)} Hz` },
+      ]}
     >
-      <Plot x={xAxis} y={yAxis} height={320}>
-        <Curve {...series[0]} />
-        <Curve {...series[1]} />
-        <Curve {...series[2]} />
-        <Points {...series[3]} />
-        <Handle {...state.handle('threshold', { axis: 'y', label: 'threshold' })} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart
+        aspect={720 / 320}
+        narrowAspect={1.4}
+        build={build}
+        overlay={
+          <DraggableLine
+            axis="y"
+            value={values.threshold}
+            onChange={(v) => set({ threshold: v })}
+            min={0.02}
+            max={0.5}
+            step={0.01}
+            label="threshold"
+            colour={tk.tab2}
+          />
+        }
+      />
+    </FigureFrame>
   )
 }

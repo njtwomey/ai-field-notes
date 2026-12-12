@@ -5,10 +5,10 @@ summary: 'Deep anomaly detectors score inputs by a distance or a probability in 
 tags: [anomaly-detection, deep-learning, representation-learning]
 aliases: [deep one-class classification methods, deep anomaly detectors, deep novelty detection]
 partOf: [anomaly-detection]
-related: [autoencoder-anomaly-detection, self-supervised-learning, transfer-learning-and-fine-tuning]
-references: [ruff2021, ruff2018, ruff2020, chalapathy2018, liznerski2021, goyal2020, golan2018, bergman2020, tack2020, bergman2020b, reiss2021, reiss2023, roth2022]
+related: [autoencoder-anomaly-detection, self-supervised-learning, transfer-learning-and-fine-tuning, out-of-distribution-detection, density-model-anomaly-detection]
+references: [ruff2021, ruff2018, ruff2020, chalapathy2018, liznerski2021, goyal2020, golan2018, bergman2020, tack2020, bergman2020b, reiss2021, reiss2023, roth2022, nalisnick2019]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-11
 ---
 
 <Definition>
@@ -49,6 +49,8 @@ by its objective.
 | <NoteLink to="pretrained-features-for-anomaly-detection">PANDA, mean-shifted contrastive</NoteLink> | compactness or contrastive fine-tuning of pretrained features | normal data plus a pretrained network | as above | <NoteLink to="early-stopping">early stopping</NoteLink>, <NoteLink to="regularisation-based-continual-learning">elastic weight consolidation</NoteLink>, mean-shifted angles | pretrained features are good but not tuned to the class |
 | <NoteLink to="pretrained-features-for-anomaly-detection">PatchCore</NoteLink> | nearest-neighbour distance per patch, maximum over patches | normal data plus a pretrained network | defects change local mid-level features | frozen features | industrial inspection and defect segmentation |
 | <NoteLink to="autoencoder-anomaly-detection">Autoencoder</NoteLink> | reconstruction error | normal data only | anomalies reconstruct badly | the decoder must reproduce the input | smooth, low-dimensional normal data |
+| <NoteLink to="density-model-anomaly-detection">Deep density model</NoteLink> (normalising flow) | negative log-likelihood | normal data only | anomalies have low density | the density must integrate to one | tabular or low-dimensional data; image likelihoods track input complexity |
+| <NoteLink to="out-of-distribution-detection">Out-of-distribution scores</NoteLink> | maximum softmax, energy, or feature distance of a trained classifier | labelled normal classes | anomalies belong to none of the classes | supervised features cannot collapse | a classifier for the normal classes already exists |
 
 ## Choosing a method
 
@@ -60,6 +62,12 @@ by its objective.
 - **Without pretraining or labels, prefer a task that needs discrimination.** Transformation prediction, contrastive
   learning with shifts and DROCC all train on a task that the constant map fails. Pure one-class objectives such as Deep
   SVDD and OC-NN need architectural restrictions and a good initialisation to avoid collapse.
+- **With a classifier already trained on the normal classes, score its outputs.** The maximum softmax probability, the
+  energy of the logits and distances in the classifier's feature space need no retraining. Logit scores miss inputs far
+  from the training data; feature distances catch them (<NoteLink to="out-of-distribution-detection" />).
+- **Likelihoods of a deep generative model are a weak score for images.** A flow can assign higher likelihood to unseen
+  kinds of image than to its training data <Cite id="nalisnick2019" />; check it on near and far outliers, or use a
+  likelihood ratio (<NoteLink to="density-model-anomaly-detection" />).
 - **Data without a spatial or semantic structure** (tabular records, sensor vectors) benefit less from deep features.
   Compare against shallow detectors such as the <NoteLink to="isolation-forest">isolation forest</NoteLink> before
   choosing a deep one.

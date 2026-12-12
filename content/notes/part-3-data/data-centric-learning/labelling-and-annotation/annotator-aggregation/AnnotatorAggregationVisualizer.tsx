@@ -1,28 +1,24 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+
+type AggregationLens = 'dawid_skene' | 'soft_labels' | 'glad_curve'
+
+const AGGREGATION_LENS_OPTIONS: { value: AggregationLens; label: string }[] = [
+  { value: 'dawid_skene', label: 'Dawid-Skene Probabilistic Weighting vs Majority Vote' },
+  { value: 'soft_labels', label: 'Soft Label Target Distribution (Preserving Ambiguity)' },
+  { value: 'glad_curve', label: 'GLAD: Expertise (α) and Instance Difficulty (β)' },
+]
 
 export function AnnotatorAggregationVisualizer() {
-  const state = useFigureState({
-    aggregationLens: choice<'dawid_skene' | 'soft_labels' | 'glad_curve'>(
-      [
-        { value: 'dawid_skene', label: 'Dawid-Skene Probabilistic Weighting vs Majority Vote' },
-        { value: 'soft_labels', label: 'Soft Label Target Distribution (Preserving Ambiguity)' },
-        { value: 'glad_curve', label: 'GLAD: Expertise (α) and Instance Difficulty (β)' },
-      ],
-      'dawid_skene',
-      { label: 'aggregation mechanism' },
-    ),
-    spammerRate: slider(0.1, 0.8, 0.35, {
-      step: 0.05,
-      label: 'noisy crowd rater fraction in pool',
-    }),
-    difficulty: slider(0.2, 3.0, 1.5, {
-      step: 0.2,
-      label: 'instance intrinsic difficulty (beta)',
-    }),
+  const { values, set } = useParams({
+    aggregationLens: 'dawid_skene' as AggregationLens,
+    spammerRate: 0.35,
+    difficulty: 1.5,
   })
 
-  const { aggregationLens, spammerRate, difficulty } = state
+  const { aggregationLens, spammerRate, difficulty } = values
 
   const results = useMemo(() => {
     if (aggregationLens === 'dawid_skene') {
@@ -90,52 +86,97 @@ export function AnnotatorAggregationVisualizer() {
     }
   }, [aggregationLens, spammerRate, difficulty])
 
-  const axisX = useAxis({
-    label:
-      aggregationLens === 'dawid_skene'
-        ? 'Annotator Identifier (1-2: Senior Experts, 3: Average, 4-5: Noisy Crowd)'
-        : aggregationLens === 'soft_labels'
-          ? 'Model Predicted Probability for Class 1 (%)'
-          : 'Annotator Expertise Score (α)',
-    range: aggregationLens === 'dawid_skene' ? [0.5, 5.5] : aggregationLens === 'soft_labels' ? [0, 100] : [-2.2, 4.2],
-  })
-
-  const axisY = useAxis({
-    label:
-      aggregationLens === 'dawid_skene'
-        ? 'Inferred Voting Weight w_m = ln(p / (1 - p))'
-        : aggregationLens === 'soft_labels'
-          ? 'Cross-Entropy Training Loss'
-          : 'Probability of Correct Annotation (%)',
-    range: aggregationLens === 'dawid_skene' ? [0, 4.0] : aggregationLens === 'soft_labels' ? [0.4, 3.2] : [0, 105],
-  })
+  const t = useTokens()
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'Dawid-Skene Weight / Soft Loss Profile', x: results.x, y: results.y, colour: t.tab0, width: 2.5 },
+          ]),
+          lines([
+            {
+              name: 'Unweighted Majority Vote / Hard One-Hot Loss',
+              x: results.x,
+              y: results.baseline,
+              colour: t.tab2,
+              width: 1.8,
+              dash: 'dashed',
+            },
+          ]),
+          points([{ name: 'Operating Diagnostic Point', x: results.x, y: results.y, colour: t.tab1, size: 7 }]),
+        ],
+        {
+          figure: fig,
+          title: 'Aggregation Diagnostic Profile',
+          x: {
+            label:
+              aggregationLens === 'dawid_skene'
+                ? 'Annotator Identifier (1-2: Senior Experts, 3: Average, 4-5: Noisy Crowd)'
+                : aggregationLens === 'soft_labels'
+                  ? 'Model Predicted Probability for Class 1 (%)'
+                  : 'Annotator Expertise Score (α)',
+            limits:
+              aggregationLens === 'dawid_skene'
+                ? [0.5, 5.5]
+                : aggregationLens === 'soft_labels'
+                  ? [0, 100]
+                  : [-2.2, 4.2],
+          },
+          y: {
+            label:
+              aggregationLens === 'dawid_skene'
+                ? 'Inferred Voting Weight w_m = ln(p / (1 - p))'
+                : aggregationLens === 'soft_labels'
+                  ? 'Cross-Entropy Training Loss'
+                  : 'Probability of Correct Annotation (%)',
+            limits:
+              aggregationLens === 'dawid_skene' ? [0, 4.0] : aggregationLens === 'soft_labels' ? [0.4, 3.2] : [0, 105],
+          },
+        },
+      ),
+    [results, aggregationLens, t],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Annotator Aggregation & Consensus Modeling Explorer"
-      state={state}
-      hoverReadout={false}
       caption="Comparing consensus aggregation strategies: Dawid-Skene down-weights noisy crowd raters using inferred log-odds weights, while soft distribution labels preserve natural human ambiguity to improve probability calibration."
-      readouts={
+      controls={
         <>
-          <Readout label="Primary Diagnostic" value={results.status1} />
-          <Readout label="Aggregation Behavior" value={results.status2} />
-          <Readout label="Theoretical Insight" value={results.alert} />
+          <Select
+            label="aggregation mechanism"
+            value={values.aggregationLens}
+            options={AGGREGATION_LENS_OPTIONS}
+            onChange={(v) => set({ aggregationLens: v })}
+          />
+          <NumberField
+            label="noisy crowd rater fraction in pool"
+            value={values.spammerRate}
+            onChange={(v) => set({ spammerRate: v })}
+            min={0.1}
+            max={0.8}
+            step={0.05}
+          />
+          <NumberField
+            label="instance intrinsic difficulty (beta)"
+            value={values.difficulty}
+            onChange={(v) => set({ difficulty: v })}
+            min={0.2}
+            max={3.0}
+            step={0.2}
+          />
         </>
       }
+      readouts={[
+        { label: 'Primary Diagnostic', value: results.status1 },
+        { label: 'Aggregation Behavior', value: results.status2 },
+        { label: 'Theoretical Insight', value: results.alert },
+      ]}
     >
-      <Plot x={axisX} y={axisY} title="Aggregation Diagnostic Profile">
-        <Curve name="Dawid-Skene Weight / Soft Loss Profile" x={results.x} y={results.y} slot={0} width={2.5} />
-        <Curve
-          name="Unweighted Majority Vote / Hard One-Hot Loss"
-          x={results.x}
-          y={results.baseline}
-          slot={2}
-          dashed
-          width={1.8}
-        />
-        <Points name="Operating Diagnostic Point" x={results.x} y={results.y} slot={1} size={7} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

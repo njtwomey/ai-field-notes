@@ -143,12 +143,12 @@ The figure builds a bank of 4,608 patches of $5 \times 5$ raw pixels from eight 
 image has one bright rivet in a random place, so rivet patches are a few percent of the bank. The test image has a
 rivet at column 20, row 8, and a dark dent at column 10, row 18.
 
-- With the full bank, the rivet patch scores $0.57$ and the dent patch $1.09$. The image score, the largest patch
-  score, is $1.17$, next to the dent.
-- A random 10 % of the bank, 461 patches, keeps few rivet patches. The rivet patch now scores $1.01$, and the largest
-  patch score in the image, $1.28$, sits beside the rivet rather than the dent. The detector would point an inspector
+- With the full bank, the rivet patch scores $0.58$ and the dent patch $1.07$. The image score, the largest patch
+  score, is $1.13$, next to the dent.
+- A random 10 % of the bank, 461 patches, keeps few rivet patches. The rivet patch now scores $1.20$, and the largest
+  patch score in the image, $1.33$, sits beside the rivet rather than the dent. The detector would point an inspector
   at the normal part.
-- A greedy coreset of the same size keeps the rivet at $0.57$. The largest score, $1.21$, is beside the dent.
+- A greedy coreset of the same size keeps the rivet at $0.58$. The largest score, $1.17$, is beside the dent.
 
 The raw-pixel features stand in for a pretrained network's features. The bank, the nearest-neighbour score, the maximum
 over patches and the coreset are those of PatchCore.

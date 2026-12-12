@@ -2,25 +2,173 @@
 title: 'Distributed representations'
 kind: concept
 summary: 'A distributed representation encodes an input as a pattern over many shared features, so $n$ binary features distinguish up to $2^n$ inputs, while a local (one-hot) code needs one unit per input. Shared features let what is learnt about one input carry over to similar inputs.'
-tags: [representation-learning, embeddings]
-aliases: ['distributed code', 'local versus distributed codes']
+tags: [representation-learning, embeddings, worked-example]
+aliases: ['distributed code', 'local versus distributed codes', 'local representation', 'grandmother cell']
 requires: [what-makes-a-good-representation]
-related: [word-embeddings, one-hot-encoding-of-words, category-embeddings]
-references: []
-status: stub
-updated: 2026-10-17
+related:
+  [
+    word-embeddings,
+    one-hot-encoding-of-words,
+    category-embeddings,
+    linear-representation-hypothesis,
+    sparse-autoencoders-for-interpretability,
+    dictionary-learning,
+    k-means,
+    k-nearest-neighbours,
+  ]
+references: [hinton1986distributed, bengio2013, cover1965, montufar2014, bengio2003, mikolov2013, elhage2022, johnson1984, olshausen1996, mccloskey1989]
+status: draft
+updated: 2026-12-05
 ---
 
+import { LocalVersusDistributed } from './LocalVersusDistributed'
+
 <Definition>
-To be written.
+A **local representation** codes each input, or each class of inputs, with its own unit: one unit is active and the
+rest are off, as in a one-hot vector. A **distributed representation** codes each input as a pattern of activity over
+many units, and each unit takes part in the codes of many inputs. The units of a distributed code stand for features
+that inputs share, such as colour or size, and an input is identified by its combination of features
+<Cite id="hinton1986distributed" />.
 </Definition>
 
 ## Intuition
 
-## Details
+Take objects that are red or blue, square or triangular, small or large. A local code gives each of the eight
+combinations its own unit: eight units, one active. A distributed code gives each attribute a unit, whose value says
+which way the attribute goes: three units, each on for half of the objects. The local code has one unit per object;
+the distributed code has one unit per attribute, and the number of objects it can name doubles with each unit added.
+
+The economy matters less than what it does to learning. In the distributed code, everything learnt about the unit for
+"red" applies to every red object, including red objects never seen in training. In the local code the eight units
+are unrelated: learning that the red small square is red says nothing about the red large triangle, and an object
+whose unit was never active in training gets no prediction at all. A distributed code generalises across inputs that
+share features. A local code generalises only to inputs that activate the same unit.
+
+Hinton, McClelland and Rumelhart set out these properties for neural networks: codes built from shared features
+support generalisation to new combinations, degrade gracefully when units are damaged, and let similar inputs have
+similar codes <Cite id="hinton1986distributed" />. Bengio, Courville and Vincent list distributed codes among the
+priors that make a representation useful, and contrast them with the local partitions of clustering and
+nearest-neighbour methods <Cite id="bengio2013" />.
+
+## Counting regions
+
+A learnt feature is rarely a hand-chosen attribute. In a neural network a binary feature is often a threshold on a
+linear function of the input, $h_i(\xvec) = [\wvec_i\transpose \xvec + b_i > 0]$, which splits the input space along
+a hyperplane. The code $\paren{h_1(\xvec), \dots, h_n(\xvec)}$ is constant on each region cut out by the $n$
+hyperplanes, so the number of regions is the number of inputs the code can tell apart.
+
+A local code with $n$ units, such as <NoteLink to="k-means" /> with $n$ centroids or a nearest-neighbour rule with $n$
+prototypes, splits the space into the $n$ cells of the nearest unit. The distributed code does better.
+
+**Claim.** $n$ lines in general position in the plane, no two parallel and no three through one point, cut it into
+$1 + n + n(n-1)/2$ regions.
+
+**Proof.** With no lines there is one region. Add the lines one at a time. The $k$-th line crosses each of the $k - 1$
+earlier lines once, at $k - 1$ distinct points, which divide it into $k$ pieces. Each piece runs through one existing
+region and splits it in two, so the $k$-th line adds $k$ regions. After $n$ lines the count is
+$1 + 1 + 2 + \dots + n = 1 + n(n+1)/2$, which equals $1 + n + n(n-1)/2$.
+
+In $d$ dimensions the same argument gives $\sum_{i=0}^{d} \binom{n}{i}$ regions for $n$ hyperplanes in general position,
+which grows as $n^d / d!$ for $n$ much larger than $d$, against $n$ for the local code. When $n \le d$ every one of the
+$2^n$ codes has a region. In the plane, three lines give seven regions, and one of the eight codes has none: the
+complement of the central triangle's code, which would need a point on the far side of all three lines at once.
+
+<Derivation title="Regions of n hyperplanes in d dimensions">
+Let $R_d(n)$ be the number of regions of $n$ hyperplanes in general position in $\reals^d$. Adding the $n$-th
+hyperplane $H$ to the $n - 1$ others: each earlier hyperplane meets $H$ in a $(d-1)$-dimensional flat, and these
+$n - 1$ flats are in general position inside $H$, which is a copy of $\reals^{d-1}$. They cut $H$ into
+$R_{d-1}(n-1)$ pieces. Each piece splits one existing region of $\reals^d$ in two, so
+
+$$
+R_d(n) = R_d(n - 1) + R_{d-1}(n - 1), \qquad R_d(0) = 1, \quad R_0(n) = 1.
+$$
+
+The candidate $S_d(n) = \sum_{i=0}^{d} \binom{n}{i}$ meets the boundary conditions, and Pascal's rule
+$\binom{n}{i} = \binom{n-1}{i} + \binom{n-1}{i-1}$ gives
+
+$$
+S_d(n) = \sum_{i=0}^{d} \binom{n-1}{i} + \sum_{i=1}^{d} \binom{n-1}{i-1} = S_d(n-1) + S_{d-1}(n-1),
+$$
+
+the same recursion. So $R_d(n) = S_d(n)$. Cover used the dual of this count, the number of ways a hyperplane can
+split $n$ points, to find the capacity of a linear threshold unit <Cite id="cover1965" />.
+</Derivation>
+
+<LocalVersusDistributed />
+
+The count measures what the code can tell apart, and the parameters it costs. A local code that tells $N$ regions
+apart needs $N$ units and, to learn anything about each region, examples in every region. The $n$ hyperplanes of a
+distributed code have $n(d + 1)$ parameters and tell apart about $n^d / d!$ regions. Each hyperplane is fitted from
+the examples on both of its sides, which is every example, so a region with no training examples still receives a
+code built from features learnt elsewhere <Cite id="bengio2013" />. Deep networks compound the effect: Montúfar et al.
+showed that the number of linear regions of a network of rectified linear units can grow exponentially with its depth
+while the number of units grows linearly <Cite id="montufar2014" />.
 
 ## Worked example
 
+Objects have three binary attributes: colour (red 1, blue 0), shape (triangle 1, square 0) and size (large 1, small
+0). There are $2^3 = 8$ objects. The task is to predict "red" with a linear score passed through a threshold at 0.
+Training data contain six of the objects; the red large triangle $(1, 1, 1)$ and the blue small square $(0, 0, 0)$
+are never seen.
+
+1. **Local code.** Each object is a one-hot vector of length 8, and a linear score $\sum_j w_j e_j + b$ reads off one
+   weight per object. Training sets the weights of the six seen objects: positive for the three red ones, negative
+   for the three blue ones. The weights of the two unseen objects receive no gradient, because their units are never
+   active, so they stay at their initial value, 0. The score of the red large triangle is the bias $b$, the same as
+   for the blue small square, and the model cannot tell them apart.
+2. **Distributed code.** Each object is its three attributes, and the score is $w_1 x_1 + w_2 x_2 + w_3 x_3 + b$.
+   The rule "red" is $x_1 = 1$, and $w = (2, 0, 0)$ with $b = -1$ fits all six seen objects: the score is $+1$ for red
+   objects and $-1$ for blue ones.
+3. **The unseen objects.** The red large triangle scores $2 \cdot 1 - 1 = +1$ and is predicted red. The blue small
+   square scores $-1$ and is predicted blue. Both predictions are right, because the weight on colour was learnt from
+   every training object.
+4. **Parameters.** The local code's linear readout has 8 weights and a bias, one weight per object. The distributed
+   code's has 3 weights and a bias, one per attribute. With $k$ binary attributes the counts are $2^k$ and $k$.
+5. **When the distributed code fails.** Change the task to "the colour and the shape agree" (red triangle or blue
+   square). That is an exclusive-or of $x_1$ and $x_2$, and no linear score on the three attributes separates it. The
+   local code's readout can fit any labelling of the objects it sees. A distributed code helps exactly when the task
+   is simple in terms of the features it uses.
+
+## Distributed codes in learnt models
+
+Word embeddings are the standard example. A one-hot code for a vocabulary of $V$ words has $V$ units and makes every
+pair of words equally different. Bengio et al. gave each word a learnt vector of tens of features and predicted the next
+word from the vectors of the previous ones <Cite id="bengio2003" />. Words used in similar contexts received similar
+vectors, so a sentence never seen in training got a sensible probability when its words had been seen in similar
+sentences. The vectors of word2vec go further: directions in the space correspond to attributes shared by many words,
+such as gender or tense <Cite id="mikolov2013" /> (<NoteLink to="word-embeddings" />). The same move turns the one-hot
+codes of categorical variables into <NoteLink to="category-embeddings">learnt embeddings</NoteLink>.
+
+A network can hold more features than it has dimensions. In $m$ dimensions only $m$ vectors are exactly orthogonal,
+but the number of vectors whose pairwise angles all lie within a small tolerance of 90° grows exponentially with $m$
+<Cite id="johnson1984" />. Elhage et al. trained small networks to store $n$ sparse features in $m < n$ dimensions and
+found that, when each feature is rarely active, the networks give features nearly orthogonal directions and tolerate
+the interference, a regime they called **superposition** <Cite id="elhage2022" />. Each unit of such a network then
+responds to several unrelated features. <NoteLink to="sparse-autoencoders-for-interpretability">Sparse
+autoencoders</NoteLink> try to recover the features from the units.
+
+Sparse distributed codes sit between the extremes. A code with $k$ of $n$ units active has $\binom{n}{k}$ patterns,
+far more than $n$, while each pattern uses few units. Olshausen and Field found that a sparse code fitted to patches of
+natural images learns localised, oriented, bandpass features resembling the receptive fields of simple cells in the
+visual cortex <Cite id="olshausen1996" /> (<NoteLink to="dictionary-learning" />).
+
 ## Assumptions
 
+- **The task is simple in the features.** The advantage comes from sharing: a target that depends on the features
+  through a simple function, such as a linear one, is learnt once per feature. A target that assigns arbitrary labels
+  to the combinations needs one parameter per combination whatever the code.
+- **The features are learnable from the data.** Every feature is fitted from the examples on both of its sides. A
+  feature that separates nothing in the training data is not learnt.
+
 ## Pitfalls
+
+- **Counting dimensions instead of regions.** What a code can tell apart depends on the function class that reads it.
+  A real-valued vector of dimension $n$ holds unlimited information in principle; a linear readout separates far less.
+- **Interference.** Shared units mean that learning about one input changes the codes of others. Training a network on
+  new items after old ones can overwrite what it knew, the <NoteLink to="continual-learning">catastrophic
+  interference</NoteLink> of sequential learning <Cite id="mccloskey1989" />.
+- **Binding.** One distributed code for a scene holding several objects mixes their features. Adding the codes of a
+  red square and a blue triangle gives the same pattern as adding those of a blue square and a red triangle; keeping
+  objects apart needs separate slots or features of conjunctions.
+- **Unreadable units.** In a distributed code, especially one in superposition, a single unit rarely means a single
+  thing. Interpreting a network unit by unit misreads it.

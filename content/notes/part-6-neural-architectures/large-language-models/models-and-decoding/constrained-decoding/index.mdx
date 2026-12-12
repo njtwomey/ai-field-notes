@@ -2,27 +2,180 @@
 title: 'Constrained and structured decoding'
 kind: technique
 summary: 'Constrained decoding masks the logits at each step to the tokens that keep the output inside a regular expression, grammar or JSON schema, so every sample is valid. Masks are precomputed per automaton state, and renormalising after masking changes the output distribution.'
-tags: [language-models, decoding, large-language-models]
-aliases: ['structured decoding', 'grammar-constrained decoding', 'JSON mode', 'logit masking']
+tags: [language-models, decoding, large-language-models, worked-example]
+aliases: ['structured decoding', 'grammar-constrained decoding', 'JSON mode', 'logit masking', 'structured outputs', 'guided generation']
 requires: [decoding-strategies]
-related: [function-calling-and-structured-outputs, byte-pair-encoding, generative-recommendation-losses]
-references: []
-status: stub
-updated: 2026-10-17
+related: [function-calling-and-structured-outputs, byte-pair-encoding, generative-recommendation-losses, beam-search, rejection-sampling, tokenisation]
+references: [willard2023, geng2023, scholak2021, park2024gad, dong2024xgrammar, beurerkellner2024, tam2024]
+status: draft
+updated: 2026-12-05
 ---
 
+import { ConstrainedDates } from './ConstrainedDates'
+
 <Definition>
-To be written.
+**Constrained decoding** restricts an autoregressive <Gloss name="language-model">language model</Gloss> to outputs in
+a formal language, such as the strings matched by a regular expression, the programs of a grammar or the documents
+valid under a <Gloss name="json" /> schema. At each step the decoder sets the logit of every token that would make the
+output impossible to complete to $-\infty$, then samples or searches as usual from the renormalised distribution. Every
+finished output is in the language <Cite id="willard2023" />.
 </Definition>
 
 ## Problem
 
+Programs that consume a model's output need it in a fixed format: a date, a label from a list, a function call with
+typed arguments, a JSON record, a SQL query. A model prompted for the format usually produces it, but not always, and
+one missing bracket breaks the parser. Retrying until the output parses wastes calls and gives no guarantee.
+
+The format is a set $\Lcal$ of valid strings. **Unconstrained decoding** (see <NoteLink to="decoding-strategies" />)
+samples $y_t$ from $p(\cdot \mid \yvec_{<t})$ and may leave $\Lcal$ at any step.
+**<NoteLink to="rejection-sampling">Rejection sampling</NoteLink>** draws whole outputs and keeps the valid ones. It
+samples exactly from $p(\yvec \mid \yvec \in \Lcal)$, but its expected number of draws is $1 / P(\yvec \in \Lcal)$,
+which is large when the model rarely gets the format right. Constrained decoding removes the invalid tokens during
+generation, so one pass always gives a valid output.
+
 ## Mechanism
+
+**An automaton tracks the prefix.** A regular expression compiles into a deterministic finite automaton: a set of
+states, a start state, a transition for each allowed character and a set of accepting states. Reading the output so
+far moves the automaton to a state $s_t$. A token $v$ of the vocabulary $\Vcal$ is **allowed** in state $s$ if reading
+its characters from $s$ never reaches a dead end. The end token is allowed only in an accepting state.
+
+**The mask.** At step $t$ the model gives logits $\zvec_t \in \reals^{|\Vcal|}$. Let $A(s_t) \subseteq \Vcal$ be the
+allowed tokens. The decoder replaces
+
+$$
+\tilde z_{t,v} = \begin{cases} z_{t,v} & v \in A(s_t), \\ -\infty & v \notin A(s_t), \end{cases}
+$$
+
+and applies temperature, top-$k$ or top-$p$ to $\tilde\zvec_t$ as usual. After the softmax, an allowed token has
+probability
+
+$$
+q(v \mid \yvec_{<t}) = \frac{p(v \mid \yvec_{<t})}{Z_t}, \qquad Z_t = \sum_{u \in A(s_t)} p(u \mid \yvec_{<t}),
+$$
+
+where $Z_t$ is the probability mass the model put on allowed tokens. The chosen token moves the automaton to its next
+state, and the loop repeats.
+
+**Precomputed masks.** The allowed set depends only on the state. For a regular expression, the decoder can walk every
+token's characters through the automaton from every state once, before decoding, and store $A(s)$ for each state.
+Each step is then a table lookup, whatever the size of the vocabulary <Cite id="willard2023" />.
+
+**Grammars.** JSON, SQL and most programming languages need nesting, which no finite automaton can count. A
+context-free grammar is tracked by a pushdown automaton, a finite automaton with a stack, or by an incremental parser
+<Cite id="scholak2021" />. The allowed set then depends on the stack as well as the state, so it cannot be fully
+precomputed. A JSON schema compiles into such a grammar: the required keys in order, the type of each value, the
+allowed strings of an enumeration. Grammars also cover tasks without a fixed output format, such as entity linking to a
+list of names or constituency parsing, where they let an untuned model beat unconstrained ones
+<Cite id="geng2023" />. A fixed list of choices is the simplest case: a trie of the choices' token sequences allows at
+each step the children of the current node, as in generative recommendation over item identifiers (see
+<NoteLink to="generative-recommendation-losses" />).
+
+### Masking changes the distribution
+
+Masked decoding samples $\yvec$ with probability $q(\yvec) = \prod_t p(y_t \mid \yvec_{<t}) / Z_t(\yvec_{<t})$. The
+distribution the model assigns to valid outputs is $p(\yvec \mid \yvec \in \Lcal) = p(\yvec) / P(\Lcal)$. Their ratio,
+
+$$
+\frac{q(\yvec)}{p(\yvec \mid \yvec \in \Lcal)} = \frac{P(\Lcal)}{\prod_t Z_t(\yvec_{<t})},
+$$
+
+depends on $\yvec$ through the product of the allowed masses along its path. Two valid outputs whose prefixes lost
+different amounts of mass to the mask are reweighted differently. Masking therefore samples valid outputs, but not in
+the proportions the model gives them <Cite id="park2024gad" />. The cause is that the mask asks only whether a prefix
+can still be completed, not how likely the model is to complete it.
+
+<Derivation title="The exact per-step distribution">
+
+The exact conditional factorises by the chain rule:
+
+$$
+p(v \mid \yvec_{<t}, \Lcal) = \frac{p(v \mid \yvec_{<t}) \, P(\Lcal \mid \yvec_{<t} v)}{P(\Lcal \mid \yvec_{<t})},
+$$
+
+where $P(\Lcal \mid \yvec_{<t} v)$ is the probability that the model, continuing from the prefix $\yvec_{<t} v$,
+finishes inside $\Lcal$. Masking replaces this probability with an indicator: 1 when some completion exists and 0 when
+none does. The two agree only when every allowed prefix is completed validly with probability 1. Grammar-aligned
+decoding estimates $P(\Lcal \mid \cdot)$ from earlier samples and corrects the mask with it, so that repeated sampling
+approaches the exact conditional <Cite id="park2024gad" />.
+
+</Derivation>
 
 ## Worked example
 
+Decode a date in the form YYYY-MM-DD with a vocabulary of 12 tokens: the digits 0 to 9, the hyphen and ⟨end⟩. The
+automaton has 14 states. Four states read the year's digits, one the hyphen, three the month, one the hyphen, four the
+day and one accepts. A month starts with 0 or 1; after 0 the second digit is 1 to 9, after 1 it is 0 to 2.
+
+Suppose the year and its hyphen are done, and the model gives the first digit of the month the probabilities 0.45 for
+0, 0.30 for 1, 0.10 for 2, 0.05 for 3, 0.05 for the hyphen and 0.05 for ⟨end⟩.
+
+1. **Mask.** The automaton allows 0 and 1. Their mass is $Z = 0.45 + 0.30 = 0.75$, so 0.25 is removed.
+2. **Renormalise.** The masked distribution is $0.45 / 0.75 = 0.6$ for 0 and $0.30 / 0.75 = 0.4$ for 1.
+3. **Second digit after 1.** Suppose the model gives 0.2 to 0, 0.1 to 1, 0.1 to 2, 0.5 to the digits 3 to 9 together
+   and 0.1 to the hyphen. Only 0, 1 and 2 are allowed, so $Z = 0.4$ and the masked distribution is
+   $(0.5, 0.25, 0.25)$.
+4. **Second digit after 0.** Suppose the model gives 0.9 to the digits 1 to 9 together. Then $Z = 0.9$.
+
+Masked decoding starts the month with 1 with probability 0.4. The model itself starts a valid month with 1 with
+probability $0.30 \times 0.4 = 0.12$ and with 0 with probability $0.45 \times 0.9 = 0.405$. Conditioned on validity,
+the first digit is 1 with probability $0.12 / (0.12 + 0.405) = 0.229$. Masking makes months 10 to 12 about 1.75 times
+as frequent as the model's own conditional distribution, because the model's mass on 13 to 19 is moved onto 10 to 12
+instead of being removed with the 1.
+
+<ConstrainedDates />
+
+The figure runs the same automaton on a real model: a character n-gram model trained on 400 valid dates. At order 4 it
+produces a valid date on its own about 30% of the time; with the mask, every time. Among valid dates, masking gives
+October to December a share of about 0.27, against about 0.14 for the model's own distribution given validity, which the
+unconstrained samples that happen to be valid estimate.
+
 ## Cost
+
+- **Regular expressions.** Precomputing the masks walks every token through the automaton from every state, which costs
+  about the number of states times the total length of the vocabulary's tokens. The result is cached per pattern. Each
+  step then costs a lookup and an $O(|\Vcal|)$ masking of the logits.
+- **Grammars.** The allowed set depends on the parser's stack, so part of it must be computed at every step. XGrammar
+  splits the vocabulary at each grammar position into tokens whose validity the position alone decides, precomputed,
+  and tokens that need the stack, checked at run time. It reports speedups of up to 100 times over earlier engines
+  <Cite id="dong2024xgrammar" />.
+- **Overlap with the model.** The mask for step $t+1$ can be computed on the <Gloss name="cpu" /> while the accelerator
+  runs the forward pass for step $t$, so a well-implemented constraint
+  adds little latency.
 
 ## Trade-offs
 
+**Validity against quality.** The constraint guarantees the syntax, not the content. A model that wanted to write
+something else is forced into the nearest valid continuation, and its answer can get worse. Restricting models to JSON
+or XML output lowered their accuracy on reasoning tasks, more so for stricter formats <Cite id="tam2024" />. A common
+remedy lets the model reason in free text first and constrains only the final answer, or puts a free-text reasoning
+field first in the schema.
+
+**Token boundaries.** Subword tokens such as those of <NoteLink to="byte-pair-encoding" /> do not align with the
+grammar's characters. A token can cross from one grammar element into the next, as the token `",` closes a string and
+starts the separator before the next field. If the mask allows only <NoteLink to="tokenisation">tokenisations</NoteLink>
+that respect the grammar's boundaries, the model must produce token sequences it rarely saw in training, which lowers
+accuracy. Aligning the constraint with the subword vocabulary removes most of that loss <Cite id="beurerkellner2024" />.
+
+**Masking against exact conditioning.** Masking is cheap and always valid but biased. Rejection sampling is exact but
+costs $1 / P(\Lcal)$ draws. Grammar-aligned decoding sits between them, converging to the exact distribution over
+repeated samples <Cite id="park2024gad" />.
+
+In practice, hosted model APIs accept a JSON schema and constrain the output to it, and open-source serving engines
+implement the masks with grammar libraries such as XGrammar and Outlines. Constraints also combine with
+<NoteLink to="beam-search" />, which prunes candidates after the mask, and with function calling (see
+<NoteLink to="function-calling-and-structured-outputs" />), where the schema of each tool constrains its arguments.
+
 ## Pitfalls
+
+- **Syntax is not semantics.** The date pattern accepts 2023-02-30. Checks that need the meaning of the output, such as
+  valid calendar dates or foreign keys that exist, belong after decoding.
+- **Dead ends at the length limit.** A mask that only asks whether a completion exists can leave the output unfinished
+  when the token budget runs out. The mask must also forbid prefixes that cannot finish within the remaining tokens.
+- **Unbounded repetition.** A grammar that allows any amount of whitespace, or any number of array items, lets a model
+  emit whitespace or items until the length limit. Schemas used for decoding bound the whitespace and the lengths.
+- **Probabilities after masking.** Log-probabilities of a constrained output are those of $q$, not of the model.
+  Scoring or ranking outputs with them, for example in an evaluation, measures the constraint as well as the model.
+- **Prompt and constraint disagree.** A schema the prompt does not describe forces the model to guess field meanings
+  from their names. Describe the format in the prompt as well as enforcing it.

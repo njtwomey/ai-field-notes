@@ -1,26 +1,148 @@
 ---
 title: 'Black-box meta-learning'
 kind: concept
-summary: 'Black-box meta-learning trains a sequence model that reads a task''s examples and outputs predictions, so adaptation happens in activations, not weights. Memory-augmented networks, SNAIL and RL² are examples; a transformer trained on regression tasks fits least squares in context.'
-tags: [meta-learning, few-shot-learning, transformers]
+summary: 'Black-box meta-learning trains a sequence model that reads a task''s examples and outputs predictions, so adaptation happens in activations. Memory-augmented networks, SNAIL and RL² are examples; a transformer trained on regression tasks fits least squares in context.'
+tags: [meta-learning, few-shot-learning, transformers, worked-example]
 aliases: ['model-based meta-learning', 'memory-augmented neural networks', 'SNAIL', 'RL²', 'meta-reinforcement learning', 'in-context meta-learning']
 requires: [meta-learning, transformer]
-related: [in-context-learning, bayesian-meta-learning]
-references: []
-status: stub
-updated: 2026-10-17
+related: [in-context-learning, bayesian-meta-learning, linear-attention, model-agnostic-meta-learning, metric-based-few-shot-learning, ridge-regression]
+references: [hochreiter2001learning, santoro2016mann, mishra2018snail, duan2016rl2, wang2016rl, garg2022incontext, vonoswald2023, akyurek2023, hospedales2021, brown2020]
+status: draft
+updated: 2026-12-11
 ---
 
+import { InContextRegression } from './InContextRegression'
+
 <Definition>
-To be written.
+**Black-box meta-learning**, also called model-based meta-learning, trains a sequence model $f_{\thetavec}$ that takes a
+task's support set $\Dcal^{\text{tr}} = \set{(\xvec_i, y_i)}_{i=1}^{n}$ and a query input $\xvec_q$ and outputs a
+prediction $\hat y_q = f_{\thetavec}(\Dcal^{\text{tr}}, \xvec_q)$ in one forward pass. The weights $\thetavec$ are
+trained across many tasks to minimise the query loss,
+$$
+\min_{\thetavec} \; \expect_{\Tcal \sim p(\Tcal)} \expect_{(\Dcal^{\text{tr}}, \xvec_q, y_q) \sim \Tcal}
+\brack{\ell\paren{f_{\thetavec}(\Dcal^{\text{tr}}, \xvec_q), y_q}} ,
+$$
+and are fixed at test time. Adaptation to a new task happens in the model's activations, not in its weights.
 </Definition>
 
 ## Intuition
 
+In the bilevel picture of <NoteLink to="meta-learning" />, every method has an inner learner $\text{Adapt}(\thetavec,
+\Dcal^{\text{tr}})$. Optimisation-based methods fix it to <NoteLink to="gradient-descent">gradient descent</NoteLink>;
+metric-based methods fix it to a comparison in an embedding. Black-box methods do not fix it at all. A network reads the
+examples one after another and builds an internal state, such as the hidden state of a recurrent network or the keys and
+values of a transformer, and that state plays the role of the task-specific parameters. Meta-training searches over
+learning algorithms, as far as the network can represent them.
+
+The cost of that generality is that the learning rule has to be learnt from data. A gradient-based learner keeps
+improving as the support set grows, because gradient descent does. A black-box learner does whatever it was trained to
+do on support sets like those it saw, and nothing guarantees what it does on others.
+
 ## Details
+
+### Recurrent and memory-augmented learners
+
+Hochreiter, Younger and Conwell trained a recurrent network on sequences of input-target pairs from many functions, so
+that it learnt each new function from the sequence alone <Cite id="hochreiter2001learning" />. Santoro et al. gave such
+a network an external memory with content-based reads and writes, **memory-augmented neural networks**, and fed each
+label one step after its input, so the network must store an input until its label arrives and bind the two
+<Cite id="santoro2016mann" />. The label delay forces the network to learn to remember, not to map inputs to labels.
+
+### SNAIL
+
+The **simple neural attentive learner** interleaves causal temporal convolutions, which aggregate nearby examples, with
+causal soft attention, which retrieves specific earlier examples <Cite id="mishra2018snail" />. It applies to few-shot
+classification and to <Gloss name="rl">reinforcement learning</Gloss> with the same architecture.
+
+### RL² and meta-reinforcement learning
+
+In **RL²** a recurrent policy acts in a <Gloss name="mdp">Markov decision process</Gloss> drawn from a distribution of
+them, and its hidden state is kept across several episodes of the same process <Cite id="duan2016rl2" />. Its inputs are
+the observation, the previous action, the reward and a termination flag. Training by an ordinary reinforcement-learning
+algorithm, the "slow" learner, across many processes produces a policy whose hidden-state dynamics are a "fast" learner:
+within a few episodes it explores, identifies the process and exploits it. Wang et al. proposed the same construction
+independently <Cite id="wang2016rl" />.
+
+### Transformers and in-context learning
+
+A transformer that reads the support set as a sequence of tokens is a black-box meta-learner. Garg et al. trained
+transformers from scratch on prompts $(\xvec_1, y_1, \dots, \xvec_n, y_n, \xvec_q)$ with $y = \wvec\transpose \xvec$ for
+a fresh $\wvec$ in every prompt, and found that their query error matched least squares as a function of $n$
+<Cite id="garg2022incontext" />. The same models learnt sparse linear functions, <NoteLink to="decision-tree">decision
+trees</NoteLink> and two-layer networks in context.
+
+<Gloss name="llm">Large language models</Gloss> learn tasks from examples in the prompt without meta-training on an
+explicit task distribution <Cite id="brown2020" />. Their pretraining corpus contains many implicit tasks, and the
+ability is studied in <NoteLink to="in-context-learning" />.
+
+### What a linear-attention layer computes
+
+Von Oswald et al. showed that one layer of linear self-attention can implement one step of gradient descent on the
+context <Cite id="vonoswald2023" />. Make each context example a token $\evec_i = (\xvec_i, y_i) \in \reals^{d+1}$ and
+the query a token $\zvec_q = (\xvec_q, 0)$. A linear self-attention layer with matrices $\Pmat, \Qmat \in \reals^{(d+1) \times
+(d+1)}$ updates the query token by
+$$
+\zvec_q \leftarrow \zvec_q + \frac{1}{n} \sum_{i=1}^{n} \Pmat \evec_i \, \paren{\evec_i\transpose \Qmat \zvec_q} ,
+$$
+a softmax-free attention in which $\evec_i\transpose \Qmat \zvec_q$ is the score of example $i$ and $\Pmat \evec_i$ its
+value. Let $\Qmat$ have the $d \times d$ identity in its top-left block and zeros elsewhere, so the score is
+$\xvec_i\transpose \xvec_q$. Let $\Pmat$ have a single non-zero entry $\eta$ in its bottom-right corner, so the value's
+last coordinate is $\eta y_i$. The last coordinate of the query token, read as the prediction, becomes
+$$
+\hat y_q = \frac{\eta}{n} \sum_{i=1}^{n} y_i \, \xvec_i\transpose \xvec_q = \wvec_1\transpose \xvec_q,
+\qquad \wvec_1 = \frac{\eta}{n} \sum_{i=1}^{n} y_i \xvec_i .
+$$
+$\wvec_1$ is exactly one gradient step of size $\eta$ from $\wvec_0 = \zeros$ on the loss
+$\frac{1}{2n} \sum_i (\wvec\transpose \xvec_i - y_i)^2$, whose gradient at zero is $-\frac{1}{n} \sum_i y_i \xvec_i$.
+Von Oswald et al. found that <NoteLink to="linear-attention">linear-attention</NoteLink> layers trained on regression
+prompts converge to this solution, and that deeper stacks behave like more steps of a preconditioned gradient descent
+<Cite id="vonoswald2023" />. Akyürek et al. found that transformers move from gradient-descent-like to ridge-like and
+then least-squares-like behaviour as their depth and width grow <Cite id="akyurek2023" />.
 
 ## Worked example
 
+Take $d = 1$ and three context examples $(x, y) = (1, 2), (2, 3), (-1, -1)$, with query $x_q = 1.5$.
+
+1. **One linear-attention layer with $\eta = 1$.** The scores are $x_i x_q = 1.5, 3, -1.5$. The values are
+   $y_i = 2, 3, -1$. The update is
+   $\frac{1}{3}(2 \times 1.5 + 3 \times 3 + (-1)(-1.5)) = \frac{1}{3}(3 + 9 + 1.5) = 4.5$.
+2. **One gradient step.** $w_1 = \frac{1}{3}(2 \times 1 + 3 \times 2 + (-1)(-1)) = 3$ and $w_1 x_q = 4.5$, the same
+   number.
+3. **Least squares.** $w = \sum_i x_i y_i / \sum_i x_i^2 = 9 / 6 = 1.5$, so $\hat y_q = 2.25$. One step with $\eta = 1$
+   overshoots because the mean of $x_i^2$ is $2$. The step $\eta = 1/2$, the inverse of that curvature, gives least
+   squares in one step; for $d > 1$ one step reaches least squares only when the inputs are whitened, which is why
+   deeper stacks learn something like a preconditioner.
+4. **Ridge with $\lambda = 1$.** $w = 9 / (6 + 1) = 1.29$ and $\hat y_q = 1.93$, shrunk towards zero, as the Gaussian
+   prior on $w$ asks.
+
+The figure trains linear-attention stacks on prompts with $d = 3$, weights $\wvec \sim \Gauss(\zeros, \eye)$ and inputs
+$\xvec \sim \Gauss(\zeros, \eye)$, by Adam on the query error over random tasks (in the worker). With noise
+$\sigma = 0.1$, one layer trained for 1000 steps reaches a query error of $0.63$ at $n = 20$, close to one hand-tuned
+gradient step ($0.54$) and far from ridge regression ($0.011$). Two layers reach $0.29$. With one or two examples,
+lengths never seen in training, the two-layer stack's error explodes.
+
+<InContextRegression />
+
 ## Assumptions
 
+- **Test tasks resemble training tasks.** The learnt rule is fitted to $p(\Tcal)$. Garg et al. tested transformers
+  trained on isotropic Gaussian inputs on shifted prompts and found the error grew under some shifts, such as inputs
+  scaled up <Cite id="garg2022incontext" />.
+- **Support sets of familiar size.** A black-box learner is trained on support sets up to some length. Beyond it, or
+  below the shortest length seen, its behaviour is unconstrained.
+- **Many training tasks.** The outer loop sees one task per prompt. With few distinct tasks the model can memorise them
+  and retrieve, rather than learn to fit.
+
 ## Pitfalls
+
+- **No consistency guarantee.** Gradient descent on more data converges to the best fit; a black-box learner has no such
+  property, and more context can make it worse outside the trained range.
+- **Cost grows with the support set.** Attention over $n$ examples costs $O(n^2)$ per layer, and the support set must
+  fit in the context window. Gradient-based adaptation costs $O(n)$ per step.
+- **Opaque adaptation.** What the network computes from the support set is not inspectable without probing, as in the
+  analyses above. Metric-based and gradient-based learners state their rule.
+- **Confusing in-context learning with retrieval.** A model that has seen the test task during training can appear to
+  learn it in context. Evaluate on tasks drawn fresh from the distribution, as the regression experiments do.
+- **Comparisons across families.** Report the baselines that suit the task: least squares or ridge for regression
+  prompts, and a fine-tuned or prototype-based learner for few-shot classification (see
+  <NoteLink to="metric-based-few-shot-learning" /> and <NoteLink to="model-agnostic-meta-learning" />).

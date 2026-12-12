@@ -1,36 +1,18 @@
-import { useMemo } from 'react'
-import {
-  Diagram,
-  Figure,
-  int,
-  link,
-  MathText,
-  Plot,
-  Readout,
-  seriesLayers,
-  useAxis,
-  useFigureState,
-  variable,
-} from 'aifn-render'
-import type { DiagramEdge, DiagramNode } from 'aifn-render'
-import { stream, uniform } from 'aifn-compute/foundation/random'
+import { useCallback, useMemo, useState } from 'react'
+import { cartesian, histogram } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { MathText } from '@/components/content/MathText'
+import { link, variable } from '@/components/diagram/components'
+import { Diagram } from '@/components/diagram/Diagram'
+import type { DiagramEdge, DiagramNode } from '@/components/diagram/types'
+import { BOARDS, PINS, QUERY, pinBoardWalks, visitCounts } from '../_shared/pin-board-walks'
 
-/** A toy pin–board graph: each board lists the pins saved to it. Pin 1 is the query. */
-const BOARDS: number[][] = [
-  [1, 2, 3, 4],
-  [1, 3, 5],
-  [4, 6, 7],
-  [5, 8, 9],
-  [2, 6],
-]
-const PINS = 9
-const QUERY = 1
 const MAX_WALKS = 60
 
 const PIN_IDS = Array.from({ length: PINS }, (_, i) => i + 1)
 const pinId = (p: number) => `p${p}`
 const boardId = (b: number) => `b${b + 1}`
-const boardsOf = PIN_IDS.map((p) => BOARDS.flatMap((pins, b) => (pins.includes(p) ? [b] : [])))
 
 const PIN_GAP = 1.3
 const NODES: DiagramNode[] = [
@@ -39,42 +21,22 @@ const NODES: DiagramNode[] = [
 ]
 const BASE_EDGES: DiagramEdge[] = BOARDS.flatMap((pins, b) => pins.map((p) => link(boardId(b), pinId(p), false)))
 
-type Walk = { pins: number[]; boards: number[] }
-
-/** Walks from the query: each step goes pin → random board of that pin → random pin of that board. */
-function simulateWalks(length: number): Walk[] {
-  const r = stream(11 + length)
-  const pick = <T,>(xs: T[]) => xs[Math.floor(uniform(r) * xs.length)]
-  return Array.from({ length: MAX_WALKS }, () => {
-    const walk: Walk = { pins: [QUERY], boards: [] }
-    let pin = QUERY
-    for (let s = 0; s < length; s++) {
-      const board = pick(boardsOf[pin - 1])
-      pin = pick(BOARDS[board])
-      walk.boards.push(board)
-      walk.pins.push(pin)
-    }
-    return walk
-  })
+/** An axis top that only grows. */
+function useHeldTop(top: number): number {
+  const [held, setHeld] = useState(top)
+  if (top > held) setHeld(top)
+  return Math.max(top, held)
 }
 
 /** Random-walk neighbourhood sampling and importance pooling, as in PinSage, on a nine-pin, five-board graph. */
 export function NeighbourhoodSampling() {
-  const state = useFigureState({
-    walks: int(12, { min: 0, max: MAX_WALKS, step: 1, label: 'walks simulated', format: (v) => String(v) }),
-    length: int(2, { min: 1, max: 4, step: 1, label: 'steps per walk', format: (v) => String(v) }),
-    top: int(3, { min: 1, max: 6, step: 1, label: 'neighbourhood size T', format: (v) => String(v) }),
-  })
-  const n = state.walks
-  const T = state.top
+  const t = useTokens()
+  const { values, set } = useParams({ walks: 12, length: 2, top: 3 })
+  const n = values.walks
+  const T = values.top
 
-  const all = useMemo(() => simulateWalks(state.length), [state.length])
-
-  const counts = useMemo(() => {
-    const c = new Array<number>(PINS + 1).fill(0)
-    for (const w of all.slice(0, n)) for (const p of w.pins.slice(1)) c[p]++
-    return c
-  }, [all, n])
+  const all = useMemo(() => pinBoardWalks(values.length, MAX_WALKS), [values.length])
+  const counts = useMemo(() => visitCounts(all, n), [all, n])
 
   // Neighbourhood: the T non-query pins with the highest visit counts (ties broken by pin number), visited at least once.
   const neighbours = useMemo(
@@ -102,25 +64,27 @@ export function NeighbourhoodSampling() {
     return { nodes, edges: [...BASE_EDGES, ...walkEdges] }
   }, [last, neighbours])
 
-  const barSeries = useMemo(() => {
-    const hood = new Set(neighbours)
-    return [
-      {
-        name: 'in the top-T neighbourhood',
-        type: 'bar' as const,
-        x: PIN_IDS,
-        y: PIN_IDS.map((p) => (hood.has(p) ? counts[p] : 0)),
-        slot: 0,
-      },
-      {
-        name: 'other pins (and the query)',
-        type: 'bar' as const,
-        x: PIN_IDS,
-        y: PIN_IDS.map((p) => (hood.has(p) ? 0 : counts[p])),
-        muted: true,
-      },
-    ] as const
-  }, [counts, neighbours])
+  // Visit counts as bars at each pin: the neighbourhood's in colour, the rest (and the query) in grey.
+  const visitTop = useHeldTop(Math.max(1, ...counts))
+  const buildBars = useCallback(
+    (fig: Figure) => {
+      const hood = new Set(neighbours)
+      const bins = PIN_IDS.flatMap((p) => [p - 0.4, p + 0.4])
+      const bars = (keep: (p: number) => boolean) => PIN_IDS.map((p) => (keep(p) ? counts[p] : 0))
+      return cartesian(
+        [
+          histogram(PIN_IDS, { bins, weights: bars((p) => hood.has(p)), colour: t.tab0, opacity: 1 }),
+          histogram(PIN_IDS, { bins, weights: bars((p) => !hood.has(p)), colour: t.muted, opacity: 1 }),
+        ],
+        {
+          figure: fig,
+          x: { label: 'pin', limits: [0, PINS + 1] },
+          y: { label: 'visits', limits: [0, visitTop] },
+        },
+      )
+    },
+    [counts, neighbours, visitTop, t],
+  )
 
   const path = last
     ? last.pins
@@ -131,35 +95,55 @@ export function NeighbourhoodSampling() {
     ? neighbours.map((p) => `$p_${p}$: ${(counts[p] / pooledTotal).toFixed(2)}`).join(', ')
     : 'empty'
 
-  const xAxis = useAxis({ label: 'pin', range: [0, PINS + 1] })
-  const yAxis = useAxis({ label: 'visits', range: [0, undefined], hold: 'union' })
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Random-walk neighbourhoods and importance pooling"
-      state={state}
+      controls={
+        <>
+          <NumberField
+            label="walks simulated"
+            value={n}
+            onChange={(v) => set({ walks: v })}
+            min={0}
+            max={MAX_WALKS}
+            step={1}
+            integer
+          />
+          <NumberField
+            label="steps per walk"
+            value={values.length}
+            onChange={(v) => set({ length: v })}
+            min={1}
+            max={4}
+            step={1}
+            integer
+          />
+          <NumberField
+            label="neighbourhood size T"
+            value={T}
+            onChange={(v) => set({ top: v })}
+            min={1}
+            max={6}
+            step={1}
+            integer
+          />
+        </>
+      }
+      readouts={[
+        { label: 'latest walk', value: <MathText text={path} /> },
+        { label: 'pooling weights', value: <MathText text={weights} /> },
+      ]}
       caption={
         <MathText text="Pins sit on the bottom row and boards on the top; an edge means the pin is saved to the board. Every walk starts at the query pin $p_1$ (coloured) and repeats a step pin → random board → random pin of that board. Each pin reached is counted. Step through the walks with the arrows: the latest walk is drawn with arrows, the counts are the bars, and the $T$ most-visited pins other than $p_1$ (shaded) form the neighbourhood. Their pooling weights are the counts divided by the neighbourhood's total. Longer walks reach pins that share no board with $p_1$, such as $p_7$ and $p_8$." />
-      }
-
-      readouts={
-        <>
-          <Readout label="latest walk" value={<MathText text={path} />} />
-          <Readout label="pooling weights" value={<MathText text={weights} />} />
-        </>
       }
     >
       <Diagram
         spec={spec}
         ariaLabel="Bipartite graph of nine pins and five boards with the latest random walk from pin 1 highlighted"
       />
-      <Plot
-        x={xAxis}
-        y={yAxis}
-        height={220}
-        ariaLabel={'Visit counts per pin, with the top-T neighbourhood highlighted'}
-      >
-        {seriesLayers(barSeries)}
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={720 / 220} narrowAspect={1.6} build={buildBars} />
+    </FigureFrame>
   )
 }

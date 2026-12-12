@@ -3,7 +3,7 @@ title: Random Fourier features
 kind: technique
 summary: Random Fourier features replace a shift-invariant kernel, such as the Gaussian kernel, with an explicit map to D random cosine features whose inner products approximate the kernel. Kernel methods then run as linear models, in time linear in the number of examples.
 tags: [kernels, approximation, randomised-algorithms, feature-maps]
-aliases: [RFF, random features, random kitchen sinks, Bochner's theorem, kernel approximation]
+aliases: [RFF, random features, random kitchen sinks, Bochner's theorem]
 requires: [kernel-trick]
 references: [rahimi2007, hofmann2008]
 status: draft
@@ -91,6 +91,7 @@ fitting cost $O(ND^2)$ is far below the $O(N^3)$ of the exact kernel method when
 
 - **Accuracy against size.** Halving the error needs four times as many features. Methods that adapt to the data, such
   as the Nyström approximation, are often more accurate for the same $D$ <Cite id="hofmann2008" />.
+  <NoteLink to="kernel-approximation">Kernel approximation</NoteLink> compares the two maps on one regression problem.
 - **Shift-invariant kernels only.** The construction needs $k$ to depend on $\xvec - \xvec'$. Polynomial kernels need
   other random feature schemes.
 - **Randomness.** Different draws give different models. Fix the seed for reproducibility.

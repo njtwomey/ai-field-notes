@@ -1,19 +1,21 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  choice,
-  Curve,
-  Figure,
-  float,
-  formatNumber,
-  int,
-  Plot,
-  Points,
-  Readout,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
+  Backdrop,
+  Choice,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  Select,
+  useOverlay,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { kNearest } from 'omai-engine/numerics/spatial'
 import { iccBetaThree, iccTwoPL, runExperiment } from './instanceIrt'
-import { linspace, toFlat } from 'aifn-compute/foundation/tensor'
+import { linspace, toFlat } from 'omai-engine/tensor'
 
 type Model = '2PL' | 'beta3'
 type Colour = 'difficulty' | 'discrimination' | 'label'
@@ -37,27 +39,38 @@ const BAND_NAMES: Record<Colour, string[]> = {
   label: ['given class 0', 'given class 1', 'flipped label'],
 }
 
+const MODELS: { value: Model; label: string }[] = [
+  { value: '2PL', label: '2PL' },
+  { value: 'beta3', label: 'β³' },
+]
+
+const COLOURS: { value: Colour; label: string }[] = [
+  { value: 'discrimination', label: 'discrimination' },
+  { value: 'difficulty', label: 'difficulty' },
+  { value: 'label', label: 'given label' },
+]
+
+/** A click on the chart, in data coordinates: picks the nearest point. */
+function ClickPicker({ onPick }: { onPick: (p: [number, number]) => void }) {
+  const { dataOf } = useOverlay()
+  return (
+    <Backdrop
+      cursor="pointer"
+      onPointerDown={(e) => {
+        const [x, y] = dataOf(e)
+        onPick([x, y])
+      }}
+    />
+  )
+}
+
 export function InstanceIrtExplorer({ initialModel = '2PL' }: { initialModel?: Model }) {
-  const state = useFigureState({
-    model: choice<Model>(
-      [
-        { value: '2PL', label: '2PL' },
-        { value: 'beta3', label: 'β³' },
-      ],
-      initialModel,
-      { label: 'IRT model' },
-    ),
-    colour: choice<Colour>(
-      [
-        { value: 'discrimination', label: 'discrimination' },
-        { value: 'difficulty', label: 'difficulty' },
-        { value: 'label', label: 'given label' },
-      ],
-      'discrimination',
-      { label: 'colour by' },
-    ),
-    noise: float(0.15, { min: 0, max: 0.3, step: 0.05, label: 'label noise rate' }),
-    seed: int(1, { min: 1, max: 20, step: 1, label: 'seed' }),
+  const tk = useTokens()
+  const { values: state, set } = useParams({
+    model: initialModel as Model,
+    colour: 'discrimination' as Colour,
+    noise: 0.15,
+    seed: 1,
   })
   const [picked, setPicked] = useState<number | null>(null)
 
@@ -73,37 +86,73 @@ export function InstanceIrtExplorer({ initialModel = '2PL' }: { initialModel?: M
   const firstFlipped = data.test.flipped.indexOf(true)
   const sel = picked ?? (firstFlipped >= 0 ? firstFlipped : 0)
 
-  const feature = useMemo(() => {
-    const group =
-      state.colour === 'label'
-        ? data.test.y.map((y, j) => (data.test.flipped[j] ? 2 : y))
-        : state.colour === 'difficulty'
-          ? tertiles(difficulty)
-          : a.map((v) => (v < 0 ? 0 : v < 1 ? 1 : 2))
-    return [
-      {
-        name: 'instances',
-        x: data.test.x.map((p) => p[0]),
-        y: data.test.x.map((p) => p[1]),
-        group,
-        groupNames: BAND_NAMES[state.colour],
-      },
-      { name: 'selected', x: [data.test.x[sel][0]], y: [data.test.x[sel][1]], emphasis: true },
-    ] as const
-  }, [data, state.colour, difficulty, a, sel])
+  const buildFeature = useCallback(
+    (fig: Figure) => {
+      const group =
+        state.colour === 'label'
+          ? data.test.y.map((y, j) => (data.test.flipped[j] ? 2 : y))
+          : state.colour === 'difficulty'
+            ? tertiles(difficulty)
+            : a.map((v) => (v < 0 ? 0 : v < 1 ? 1 : 2))
+      const slots = [tk.tab0, tk.tab1, tk.tab2]
+      const sets = [0, 1, 2].flatMap((g) => {
+        const js = group.flatMap((v, j) => (v === g ? [j] : []))
+        return js.length
+          ? [
+              {
+                name: BAND_NAMES[state.colour][g],
+                x: js.map((j) => data.test.x[j][0]),
+                y: js.map((j) => data.test.x[j][1]),
+                colour: slots[g],
+              },
+            ]
+          : []
+      })
+      return cartesian(
+        [
+          points([
+            ...sets,
+            {
+              name: 'selected',
+              x: [data.test.x[sel][0]],
+              y: [data.test.x[sel][1]],
+              colour: tk.fg,
+              symbol: 'diamond',
+              size: 14,
+            },
+          ]),
+        ],
+        { figure: fig, aspect: 'equal', x: { label: 'x₁', limits: FEATURE_X }, y: { label: 'x₂', limits: FEATURE_Y } },
+      )
+    },
+    [data, state.colour, difficulty, a, sel, tk],
+  )
 
-  const icc = useMemo(() => {
-    const grid = state.model === '2PL' ? THETA_2PL : THETA_B3
-    const curve =
-      state.model === '2PL'
-        ? grid.map((t) => iccTwoPL(twoPL.a[sel], twoPL.c[sel], t))
-        : grid.map((t) => iccBetaThree(t, betaThree.delta[sel], betaThree.a[sel]))
-    const responses = state.model === '2PL' ? resp.correct.map((row) => row[sel]) : resp.probs.map((row) => row[sel])
-    return [
-      { name: 'classifiers', x: ability, y: responses, slot: 0 },
-      { name: 'item characteristic curve', x: grid, y: curve, emphasis: true },
-    ] as const
-  }, [state.model, twoPL, betaThree, resp, ability, sel])
+  const buildIcc = useCallback(
+    (fig: Figure) => {
+      const grid = state.model === '2PL' ? THETA_2PL : THETA_B3
+      const curve =
+        state.model === '2PL'
+          ? grid.map((t) => iccTwoPL(twoPL.a[sel], twoPL.c[sel], t))
+          : grid.map((t) => iccBetaThree(t, betaThree.delta[sel], betaThree.a[sel]))
+      const responses = state.model === '2PL' ? resp.correct.map((row) => row[sel]) : resp.probs.map((row) => row[sel])
+      return cartesian(
+        [
+          points([{ name: 'classifiers', x: ability, y: responses, colour: tk.tab0 }]),
+          lines([{ name: 'item characteristic curve', x: grid, y: curve, colour: tk.fg, width: 2 }]),
+        ],
+        {
+          figure: fig,
+          x: {
+            label: state.model === '2PL' ? 'ability θ' : 'ability θ ∈ (0, 1)',
+            limits: state.model === '2PL' ? [-3.5, 3.5] : [0, 1],
+          },
+          y: { label: state.model === '2PL' ? 'correct' : 'P(given label)', limits: [0, 1] },
+        },
+      )
+    },
+    [state.model, twoPL, betaThree, resp, ability, sel, tk],
+  )
 
   const flagged = a.map((v) => v < 0)
   const nFlagged = flagged.filter(Boolean).length
@@ -111,30 +160,16 @@ export function InstanceIrtExplorer({ initialModel = '2PL' }: { initialModel?: M
   const caught = flagged.filter((f, j) => f && data.test.flipped[j]).length
   const againstBayes = flagged.filter((f, j) => f && data.test.bayes[j] < 0.5).length
 
-  const pick = ([x, y]: [number, number]) => {
-    let best = 0
-    let bestD = Infinity
-    data.test.x.forEach((p, j) => {
-      const d = (p[0] - x) ** 2 + (p[1] - y) ** 2
-      if (d < bestD) {
-        bestD = d
-        best = j
-      }
-    })
-    setPicked(best)
+  const pick = (p: [number, number]) => {
+    if (!p.every(Number.isFinite)) return
+    setPicked(toFlat(kNearest(data.test.x, [p], 1).indices)[0])
   }
 
-  const xAxis = useAxis({ label: 'x₁', range: FEATURE_X })
-  const yAxis = useAxis({ label: 'x₂', range: FEATURE_Y, equal: xAxis })
-  const xAxis2 = useAxis({
-    label: state.model === '2PL' ? 'ability θ' : 'ability θ ∈ (0, 1)',
-    range: state.model === '2PL' ? [-3.5, 3.5] : [0, 1],
-  })
-  const yAxis2 = useAxis({ label: state.model === '2PL' ? 'correct' : 'P(given label)', range: [0, 1] })
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Instances as test items, classifiers as respondents"
-      state={state}
       caption={
         <>
           Two Gaussian classes; a fraction of the 70 test labels is flipped. Seventeen classifiers (QDA, LDA, naive
@@ -146,51 +181,56 @@ export function InstanceIrtExplorer({ initialModel = '2PL' }: { initialModel?: M
           other class&apos;s side of the Bayes boundary, which no classifier can tell from a flip.
         </>
       }
-
-      readouts={
+      controls={
         <>
-          <Readout
-            label={`instance ${sel + 1}:`}
-            value={`label ${data.test.y[sel]}${data.test.flipped[sel] ? ' (flipped)' : ''}`}
+          <Choice label="IRT model" value={state.model} options={MODELS} onChange={(v) => set({ model: v })} />
+          <Select label="colour by" value={state.colour} options={COLOURS} onChange={(v) => set({ colour: v })} />
+          <NumberField
+            label="label noise rate"
+            value={state.noise}
+            onChange={(v) => set({ noise: v })}
+            min={0}
+            max={0.3}
+            step={0.05}
           />
-          <Readout label="Bayes P(given label)" value={formatNumber(data.test.bayes[sel])} />
-          <Readout label="instance hardness" value={formatNumber(hardness[sel])} />
-          <Readout label="discrimination a" value={formatNumber(a[sel])} />
-          <Readout
-            label={state.model === '2PL' ? 'difficulty b' : 'difficulty δ'}
-            value={formatNumber(difficulty[sel])}
-          />
-          <Readout
-            label="a < 0:"
-            value={`${nFlagged} flagged, ${caught} of ${nFlipped} flips, ${againstBayes} against the Bayes rule`}
+          <NumberField
+            label="seed"
+            value={state.seed}
+            onChange={(v) => set({ seed: v })}
+            min={1}
+            max={20}
+            step={1}
+            integer
           />
         </>
       }
+      readouts={[
+        {
+          label: `instance ${sel + 1}:`,
+          value: `label ${data.test.y[sel]}${data.test.flipped[sel] ? ' (flipped)' : ''}`,
+        },
+        { label: 'Bayes P(given label)', value: formatNumber(data.test.bayes[sel]) },
+        { label: 'instance hardness', value: formatNumber(hardness[sel]) },
+        { label: 'discrimination a', value: formatNumber(a[sel]) },
+        { label: state.model === '2PL' ? 'difficulty b' : 'difficulty δ', value: formatNumber(difficulty[sel]) },
+        {
+          label: 'a < 0:',
+          value: `${nFlagged} flagged, ${caught} of ${nFlipped} flips, ${againstBayes} against the Bayes rule`,
+        },
+      ]}
     >
       <div className="space-y-2">
-        <Plot
-          x={xAxis}
-          y={yAxis}
-          onPlotClick={pick}
-          ariaLabel={'Test instances in feature space, coloured by fitted IRT parameter'}
-        >
-          <Points {...feature[0]} />
-          <Points {...feature[1]} />
-        </Plot>
-        <Plot
-          x={xAxis2}
-          y={yAxis2}
-          height={300}
-          ariaLabel={'Item characteristic curve of the selected instance with classifier responses'}
-        >
-          <Points {...icc[0]} />
-          <Curve {...icc[1]} />
-        </Plot>
+        <div role="img" aria-label="Test instances in feature space, coloured by fitted IRT parameter">
+          <ResponsiveChart aspect={720 / 280} build={buildFeature} overlay={<ClickPicker onPick={pick} />} />
+        </div>
+        <div role="img" aria-label="Item characteristic curve of the selected instance with classifier responses">
+          <ResponsiveChart aspect={720 / 300} build={buildIcc} />
+        </div>
       </div>
       <p className="mt-2 text-xs text-muted-foreground">
         {n} test instances, {resp.names.length} classifiers. Best accuracy on the given labels:{' '}
         {formatNumber(Math.max(...resp.accuracy))}.
       </p>
-    </Figure>
+    </FigureFrame>
   )
 }

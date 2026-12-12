@@ -2,25 +2,157 @@
 title: 'Principal-component and partial least squares regression'
 kind: concept
 summary: 'Both regress $y$ on a few derived directions of collinear inputs. Principal-component regression keeps the directions of largest input variance; partial least squares picks directions of largest covariance with $y$. Ridge shrinks smoothly along the same principal axes.'
-tags: [regression, linear-models, dimensionality-reduction]
-aliases: ['principal component regression', 'partial least squares', 'PLS regression', 'NIPALS']
+tags: [regression, linear-models, dimensionality-reduction, worked-example]
+aliases: ['principal component regression', 'partial least squares', 'PLS regression', 'NIPALS', 'PLS1', 'PLS2']
 requires: [ridge-regression, principal-component-analysis]
-related: [canonical-correlation-analysis, multioutput-regression]
-references: []
-status: stub
-updated: 2026-10-17
+related: [canonical-correlation-analysis, multioutput-regression, multicollinearity, singular-value-decomposition, cross-validation]
+references: [hastie2009, jolliffe1982, frank1993, wold2001]
+status: draft
+updated: 2026-12-11
 ---
 
+import { ComponentRegression } from './ComponentRegression'
+
 <Definition>
-To be written.
+Principal-component regression (<Gloss name="pcr" />) and partial least squares (<Gloss name="pls" />) regression fit
+$\yvec$ by least squares on $k$ derived inputs $\tvec_1, \dots, \tvec_k$, each a linear combination
+$\tvec_m = \Xmat\vvec_m$ of the $p$ centred columns of $\Xmat \in \reals^{n \times p}$, with $k \le p$. PCR takes
+$\vvec_m$ to be the first $k$ principal directions of $\Xmat$, which ignore $\yvec$. PLS chooses each $\vvec_m$ to
+maximise the covariance of $\tvec_m$ with $\yvec$. With $k = p$ both equal ordinary least squares.
 </Definition>
 
 ## Intuition
 
+Collinear inputs carry fewer independent pieces of information than they have columns. Fifty near-infrared absorbances
+of one sample, or ten blood measurements that all track body size, vary along a few directions and barely along the
+rest. <NoteLink to="linear-regression">Least squares</NoteLink> still estimates one coefficient per column, and the
+coefficients along the barely varying directions have huge variance (<NoteLink to="multicollinearity" />).
+
+One remedy is to regress on fewer, better-chosen inputs. Replace the $p$ columns by $k$ combinations of them, fit
+least squares on those, and translate the result back into a coefficient vector for the original columns. The methods
+differ in how they choose the combinations.
+
+- **PCR** picks the directions along which the inputs vary most, the leading
+  <NoteLink to="principal-component-analysis">principal components</NoteLink>. It never looks at $\yvec$. That is safe
+  when the response varies mostly along the main axes of the inputs, and fails when it does not.
+- **PLS** picks directions that both vary and predict: each one maximises the covariance between the combination and
+  the response. It looks at $\yvec$ from the first component, so it usually needs fewer components than PCR.
+- <NoteLink to="ridge-regression">Ridge regression</NoteLink> keeps all directions but shrinks each one, the more the
+  less the inputs vary along it. It is the smooth version of PCR's hard cut.
+
 ## Details
+
+### Principal-component regression
+
+Centre $\Xmat$ and $\yvec$, and take the <NoteLink to="singular-value-decomposition" />
+$\Xmat = \Umat\Dmat\Vmat^\top$ with singular values $d_1 \ge \dots \ge d_p$. The principal directions are the columns
+$\vvec_j$ of $\Vmat$, and the scores are $\tvec_j = \Xmat\vvec_j = d_j\uvec_j$. The scores are orthogonal, so the
+least-squares fit on the first $k$ of them is a sum of separate projections:
+
+$$
+\hat\yvec_{\mathrm{PCR}(k)} = \sum_{j=1}^k \uvec_j\uvec_j^\top\yvec,
+\qquad
+\hat\wvec_{\mathrm{PCR}(k)} = \sum_{j=1}^k \frac{\uvec_j^\top\yvec}{d_j}\,\vvec_j.
+$$
+
+Compare ridge, $\hat\yvec_\lambda = \sum_j \frac{d_j^2}{d_j^2 + \lambda}\uvec_j\uvec_j^\top\yvec$. Both act on the same
+principal directions. PCR applies the factor 1 to the first $k$ and 0 to the rest. Ridge applies a factor that falls
+smoothly from near 1 to near 0 as $d_j$ shrinks. Neither ever looks at how much of $\yvec$ lies along a direction when
+deciding how much to keep it.
+
+That is PCR's weakness. A direction of small input variance can carry most of the signal: the difference of two
+correlated measurements, for example. PCR discards it unless $k$ reaches its rank in the variance ordering
+<Cite id="jolliffe1982" />.
+
+### Partial least squares
+
+PLS builds its directions one at a time. The first weight vector solves
+
+$$
+\vvec_1 = \argmax_{\norm{\vvec} = 1} \paren{\yvec^\top\Xmat\vvec}^2 \quad\Longrightarrow\quad
+\vvec_1 = \frac{\Xmat^\top\yvec}{\norm{\Xmat^\top\yvec}}.
+$$
+
+The squared covariance $\paren{\yvec^\top\Xmat\vvec}^2/n^2$ is the product of three factors: the variance of
+$\Xmat\vvec$, its squared correlation with $\yvec$, and the variance of $\yvec$. PCR maximises the first factor
+alone, and least squares the second alone. PLS trades them off <Cite id="frank1993" />.
+
+Later components repeat the step on deflated inputs. The NIPALS algorithm for one response (PLS1) runs, for
+$m = 1, \dots, k$, starting from $\Xmat_1 = \Xmat$:
+
+1. Weight $\vvec_m = \Xmat_m^\top\yvec / \norm{\Xmat_m^\top\yvec}$ and score $\tvec_m = \Xmat_m\vvec_m$.
+2. Loading $\pvec_m = \Xmat_m^\top\tvec_m / (\tvec_m^\top\tvec_m)$, the regression of each column on the score.
+3. Deflation $\Xmat_{m+1} = \Xmat_m - \tvec_m\pvec_m^\top$, which removes the part of every column the score explains.
+
+The scores $\tvec_1, \dots, \tvec_k$ are orthogonal, and $\yvec$ is regressed on them. The $k$-component PLS fit equals
+the least-squares fit restricted to the Krylov subspace spanned by
+$\Xmat^\top\yvec, (\Xmat^\top\Xmat)\Xmat^\top\yvec, \dots, (\Xmat^\top\Xmat)^{k-1}\Xmat^\top\yvec$. PLS is therefore
+the same computation as $k$ steps of conjugate gradients on the normal equations started at zero
+<Cite id="hastie2009" />.
+
+With several responses (PLS2), the weight vector maximises the covariance with a combination of the responses, found
+as the leading singular vectors of $\Xmat^\top\Ymat$. <NoteLink to="canonical-correlation-analysis" /> maximises
+correlation instead of covariance between the two blocks, and <NoteLink to="multioutput-regression" /> places PLS2
+among the other methods for several targets.
+
+### Shrinkage in all three
+
+All three methods shrink the least-squares solution, and all three reach it at full size: $k = p$ for PCR and PLS,
+$\lambda = 0$ for ridge. Frank and Friedman compared them as shrinkage estimators. Ridge and PCR shrink along every
+principal direction by a factor between 0 and 1. PLS can expand some directions, with factors above 1. In their
+simulations ridge was generally the most accurate, but its advantage over PCR and PLS was small
+<Cite id="frank1993" />.
 
 ## Worked example
 
+**Four rows, two collinear columns.** The centred inputs are $(-2, -1.6)$, $(-1, -1.4)$, $(1, 1.4)$, $(2, 1.6)$ and the
+response is $\yvec = (-1, 1, -1, 1)$, which equals $2.5(x_1 - x_2)$ exactly. The response lies along the difference of
+the two columns, the direction in which they barely differ.
+
+1. **The input covariance.** $\Xmat^\top\Xmat = \begin{pmatrix} 10 & 9.2 \\ 9.2 & 9.04 \end{pmatrix}$, with eigenvalues
+   18.73 and 0.31. The first principal direction is $\vvec_1 = (0.725, 0.688)$, close to $(1, 1)/\sqrt2$.
+2. **PCR with one component.** The score is $\tvec_1 = \Xmat\vvec_1$, with $\tvec_1^\top\tvec_1 = 18.73$ and
+   $\tvec_1^\top\yvec = 0.725 \cdot 2 + 0.688 \cdot 0.4 = 1.73$, using $\Xmat^\top\yvec = (2, 0.4)$. The fit removes
+   $1.73^2/18.73 = 0.16$ of the total sum of squares $\yvec^\top\yvec = 4$, so $R^2 = 0.04$.
+3. **PLS with one component.** The weight is $\Xmat^\top\yvec$ normalised, $\vvec_1 = (0.981, 0.196)$. Then
+   $\tvec_1^\top\yvec = \norm{\Xmat^\top\yvec} = 2.04$ and $\tvec_1^\top\tvec_1 = 13.5$, so the fit removes
+   $2.04^2/13.5 = 0.31$ and $R^2 = 0.08$. The PLS direction has less variance (13.5 against 18.7) and more covariance
+   with $\yvec$ (2.04 against 1.73) than the PCR direction.
+4. **Two components.** Both reach least squares, $\hat\wvec = (2.5, -2.5)$ with $R^2 = 1$, because the second
+   direction is the one that carries the signal.
+5. **Ridge.** The signal lies along the second principal direction, whose squared singular value is 0.31. Ridge with
+   $\lambda = 1$ keeps the fraction $0.31/1.31 = 0.23$ of it, and needs $\lambda$ well below 0.31 to keep most of it.
+
+The example is extreme on purpose: the response is a contrast, the case Jolliffe warned about. When the response
+follows the main axes of the inputs, one PCR or PLS component captures it.
+
+**Ten features.** The figure repeats the experiment at scale. Ten features have variances $10, 5, 2.5, \dots$ along
+their principal directions, and all the signal (coefficient 3) lies along one of them. With the signal on the fifth
+direction, 50 training rows and noise $\sigma = 1$, the error on fresh data is 7.1 for PCR with four components and
+falls to 1.18 only at five. PLS reaches 1.17 with three components. Ridge reaches 1.19 at 7.4 degrees of freedom, and
+least squares on all ten columns has 1.31.
+
+<ComponentRegression />
+
 ## Assumptions
 
+- **A few directions carry the response.** Both methods help when the response depends on a low-dimensional part of
+  the inputs. PCR further assumes that part is where the inputs vary most.
+- **Comparable column scales.** Principal directions and covariances depend on units. Standardise columns measured in
+  different units; leave spectra and other same-unit columns unscaled if their variances carry meaning.
+- **The number of components is tuned.** $k$ plays the role of $\lambda$ and is chosen by
+  <NoteLink to="cross-validation" />, refitting the components inside each fold.
+
 ## Pitfalls
+
+- **Discarding the signal.** PCR ranks directions by input variance alone. A response that lives on a low-variance
+  direction is invisible to the first components, as in the worked example.
+- **Overfitting with PLS.** Because PLS looks at $\yvec$, its components can fit noise when $n$ is small and $p$ large.
+  Its cross-validation must recompute the components in every fold; components fitted once on all data leak the
+  held-out responses.
+- **Reading the components.** The components are linear combinations of all inputs, so the fitted model uses every
+  column. Neither method selects features. When selection is the goal, the
+  <NoteLink to="lasso">lasso</NoteLink> or the <NoteLink to="elastic-net">elastic net</NoteLink> fits better.
+- **Practice.** PLS remains standard in chemometrics and spectroscopy, where hundreds of wavelengths are measured on
+  tens of samples <Cite id="wold2001" />. For prediction elsewhere, ridge and the elastic net with cross-validated
+  penalties usually match or beat both, and are the more common default.

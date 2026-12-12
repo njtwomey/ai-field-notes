@@ -5,14 +5,13 @@
  * NeRF), because a plain MLP fits the low frequencies of a function first and the walls' edges are high frequencies.
  */
 
-import { Mlp, type Layer } from 'aifn-compute/nn/layers'
-import { trainingLoop, type TrainingState } from 'aifn-compute/nn/training'
-import { adamRule } from 'aifn-compute/optim/first-order'
-import { meanSquaredErrorLoss } from 'aifn-compute/learning/losses'
-import { fromData, toFlat, unwrap, type Tensor } from 'aifn-compute/foundation/tensor'
-import { child, stream, uniform, type Stream } from 'aifn-compute/foundation/random'
-import type { Params } from 'aifn-compute/foundation/pytree'
-import type { Algorithm } from 'aifn-compute/foundation/trace'
+import { xy } from 'omai-engine/data'
+import { mse } from 'omai-engine/losses'
+import { fitAlgorithm, mlp, type Params, type Sequential, type TrainState } from 'omai-engine/nn'
+import { adam } from 'omai-engine/optim'
+import { foldIn, keyFromPath, uniform, type Key } from 'omai-engine/random'
+import { fromStorage, toFlat, type Tensor } from 'omai-engine/tensor'
+import type { Algorithm } from 'omai-engine/trace'
 import { castFan, castRay, freeCells, isFree, MAX_DISTANCE, type Pose, type World } from '../_shared/world'
 
 export type Encoding = 'raw' | 'fourier'
@@ -70,12 +69,12 @@ export function encode(w: World, p: Pose, encoding: Encoding, octaves: number, o
 }
 
 /** n poses drawn uniformly over the free floor (a free cell, then a point in it clear of walls) and headings. */
-export function samplePoses(w: World, n: number, s: Stream): Pose[] {
+export function samplePoses(w: World, n: number, k: Key): Pose[] {
   const cells = freeCells(w)
   const poses: Pose[] = []
   // Points too close to a wall are skipped, so draw in rounds until there are enough.
   for (let round = 0; poses.length < n && round < 20; round++) {
-    const d = toFlat(uniform(child(s, round), 0, 1, { shape: [4 * n] }) as Tensor)
+    const d = toFlat(uniform(foldIn(k, round), [4 * n]))
     for (let i = 0; i < n && poses.length < n; i++) {
       const c = cells[Math.min(cells.length - 1, Math.floor(d[4 * i] * cells.length))]
       const x = c.x - 0.5 + d[4 * i + 1]
@@ -113,7 +112,7 @@ export function makeDataset(
       encode(w, p, o.encoding, o.octaves, xs, i * F)
       castFan(w, p, offsets).forEach((h, r) => (ys[i * R + r] = toTarget(h.distance, scale, o.target)))
     })
-    return { x: fromData(xs, [poses.length, F]), y: fromData(ys, [poses.length, R]) }
+    return { x: fromStorage(xs, [poses.length, F], 'float64'), y: fromStorage(ys, [poses.length, R], 'float64') }
   }
   const angles = perRay ?? Float64Array.of(0)
   const n = poses.length * angles.length
@@ -126,25 +125,31 @@ export function makeDataset(
       encode(w, q, o.encoding, o.octaves, xs, i * F)
       ys[i++] = toTarget(castRay(w, q.x, q.y, q.theta).distance, scale, o.target)
     }
-  return { x: fromData(xs, [n, F]), y: fromData(ys, [n, 1]) }
+  return { x: fromStorage(xs, [n, F], 'float64'), y: fromStorage(ys, [n, 1], 'float64') }
 }
 
-/** The network for these options: an MLP from the encoded input to R distances (fan form) or one (ray form). */
-export function network(o: ModelOptions): Layer<Params[]> {
+/**
+ * The network for these options: a ReLU MLP from the encoded input to R distances (fan form) or one (ray form), its
+ * weights initialised from `key`.
+ */
+export function network(o: ModelOptions, key?: Key): Sequential {
   const F = featureCount(o.encoding, o.octaves)
-  return Mlp([F, ...Array.from({ length: o.depth }, () => o.width), o.form === 'fan' ? o.rays : 1])
+  return mlp([F, ...Array.from({ length: o.depth }, () => o.width), o.form === 'fan' ? o.rays : 1], {
+    ...(key === undefined ? {} : { key }),
+  })
 }
 
-const rootStream = (w: World, seed: number) => stream(`neural-ray-casting/${w.id}/${seed}`)
+/** The keys of one world and seed: the initial weights, the training and held-out poses, the minibatch shuffles. */
+const rootKey = (w: World, seed: number, part: string) => keyFromPath(0, 'neural-ray-casting', w.id, seed, part)
 
 /** The initial weights, the same wherever they are drawn (the page and the training worker). */
-export const initialParams = (w: World, o: ModelOptions, seed = 1): Params[] =>
-  network(o).init(child(rootStream(w, seed), 'init'))
+export const initialParams = (w: World, o: ModelOptions, seed = 1): Params =>
+  network(o, rootKey(w, seed, 'init')).params
 
 export type Model = {
-  net: Layer<Params[]>
-  alg: Algorithm<{ params: Params[] }, TrainingState<Params[]>>
-  start: { params: Params[] }
+  net: Sequential
+  /** Minibatch Adam on the training set, from the initial weights; it runs until the page stops it. */
+  alg: Algorithm<TrainState>
   train: Dataset
   /** 200 training poses, each with its whole fan, for the training error. */
   trainCheck: Dataset
@@ -153,40 +158,41 @@ export type Model = {
 }
 
 export function buildModel(w: World, offsets: Float64Array, o: ModelOptions, seed = 1): Model {
-  const root = rootStream(w, seed)
   // The same number of distances in both forms: 4000 fans of R rays, or 4000 R single rays.
-  const poses = samplePoses(w, o.form === 'fan' ? 4000 : 4000 * offsets.length, child(root, 'train'))
+  const poses = samplePoses(w, o.form === 'fan' ? 4000 : 4000 * offsets.length, rootKey(w, seed, 'train'))
   const train = makeDataset(w, poses, offsets, o, null)
   const trainCheck = makeDataset(w, poses.slice(0, 200), offsets, o, offsets)
-  const test = makeDataset(w, samplePoses(w, 200, child(root, 'test')), offsets, o, offsets)
-  const net = network(o)
-  const alg = trainingLoop({
-    loss: (p: Params[], b: { x: Tensor; y: Tensor }) => meanSquaredErrorLoss(net.apply(p, b.x), b.y),
-    data: { x: train.x, y: train.y },
+  const test = makeDataset(w, samplePoses(w, 200, rootKey(w, seed, 'test')), offsets, o, offsets)
+  const net = network(o, rootKey(w, seed, 'init'))
+  const alg = fitAlgorithm(net, xy(train.x, train.y), {
+    loss: mse,
+    optimizer: adam({ learningRate: o.learningRate }),
+    // No end: the worker steps it while the page says run.
+    epochs: Infinity,
     batchSize: o.batchSize,
-    optimizer: adamRule({ stepSize: o.learningRate }),
+    key: rootKey(w, seed, 'run'),
   })
-  return { net, alg, start: { params: initialParams(w, o, seed) }, train, trainCheck, test }
+  return { net, alg, train, trainCheck, test }
 }
 
 /** The network's ray distances (unscaled) for the fan at one pose. */
 export function predict(
-  net: Layer<Params[]>,
+  net: Sequential,
   w: World,
-  params: Params[],
+  params: Params,
   p: Pose,
   offsets: Float64Array,
   o: ModelOptions,
 ): Float64Array {
   const d = makeDataset(w, [p], offsets, o, offsets)
-  const out = toFlat(unwrap(net.apply(params, d.x)) as Tensor)
+  const out = toFlat(net.apply(params, d.x))
   const scale = distanceScale(w)
   return Float64Array.from(out, (v) => Math.min(MAX_DISTANCE, Math.max(0.05, fromTarget(v, scale, o.target))))
 }
 
 /** Errors of the network's distances on a dataset: root mean square in cells, and the median relative error. */
-export function errors(net: Layer<Params[]>, w: World, params: Params[], d: Dataset, o: ModelOptions) {
-  const out = toFlat(unwrap(net.apply(params, d.x)) as Tensor)
+export function errors(net: Sequential, w: World, params: Params, d: Dataset, o: ModelOptions) {
+  const out = toFlat(net.apply(params, d.x))
   const y = toFlat(d.y)
   const scale = distanceScale(w)
   let s = 0

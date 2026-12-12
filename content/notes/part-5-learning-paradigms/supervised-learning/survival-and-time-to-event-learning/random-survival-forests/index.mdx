@@ -2,27 +2,168 @@
 title: 'Random survival forests'
 kind: technique
 summary: 'A random survival forest grows trees on bootstrap samples, choosing each split to maximise the log-rank statistic between the children. Each leaf stores a Nelson–Aalen cumulative hazard; the forest averages them, giving one survival curve per subject without proportional hazards.'
-tags: [survival-analysis, trees, ensembles]
+tags: [survival-analysis, trees, ensembles, worked-example]
 aliases: ['random survival forest', 'RSF', 'survival tree', 'log-rank splitting']
 requires: [random-forest, log-rank-test, nelson-aalen-estimator]
-related: [gradient-boosted-survival-models, survival-model-evaluation]
-references: []
-status: stub
-updated: 2026-10-17
+related: [gradient-boosted-survival-models, survival-model-evaluation, cox-proportional-hazards, decision-tree, random-forest-importance-and-out-of-bag-estimates, feature-importance-measures]
+references: [ishwaran2008, leblanc1993, hothorn2006, breiman2001, polsterl2020]
+status: draft
+updated: 2026-12-05
 ---
 
+import { ForestCurves } from './ForestCurves'
+
 <Definition>
-To be written.
+A **random survival forest** is a <NoteLink to="random-forest">random forest</NoteLink> for right-censored data
+$(t_i, \delta_i, \xvec_i)$, where $t_i$ is the observed time, $\delta_i = 1$ marks an observed event and
+$\xvec_i \in \reals^p$ are the features. Each of $B$ trees is grown on a bootstrap sample. At each node a random subset
+of features is searched for the split whose two children differ most by the <NoteLink to="log-rank-test">log-rank
+statistic</NoteLink>. Each leaf stores the <NoteLink to="nelson-aalen-estimator">Nelson–Aalen</NoteLink> cumulative
+hazard of its training subjects. The forest's cumulative hazard for a new $\xvec$ is the average over trees of the
+hazard of the leaf that $\xvec$ falls in, and its survival curve is $\hat S(t \mid \xvec) = \exp(-\hat H(t \mid \xvec))$
+<Cite id="ishwaran2008" />.
 </Definition>
 
 ## Problem
 
+The <NoteLink to="cox-proportional-hazards">Cox model</NoteLink> fixes the shape of every subject's hazard:
+$h(t \mid \xvec) = h_0(t)\exp(\betavec^\top\xvec)$ is one baseline curve scaled by a constant per subject. Three common
+patterns break that shape.
+
+- **Crossing curves.** A treatment that helps early and harms later, or a feature that changes the shape of the hazard
+  rather than its level, gives survival curves that cross. A constant hazard ratio cannot represent a crossing, and the
+  fitted coefficient averages the early and late effects towards zero.
+- **Nonlinear effects.** Risk that rises at both ends of a feature's range, such as at low and high blood pressure,
+  needs a hand-chosen transformation in the linear predictor.
+- **Interactions.** A feature that matters only for some values of another needs product terms chosen in advance.
+
+A tree handles all three without being told: it splits the feature space into regions and estimates a separate
+cumulative hazard in each, with no shared baseline and no linear predictor. A single tree is unstable, because a small
+change in the data changes the first split and everything below it. Averaging many randomised trees reduces that
+variance, as for regression and classification forests <Cite id="breiman2001" />.
+
 ## Mechanism
+
+**Growing one tree.** Draw a bootstrap sample of $n$ subjects with replacement; about 37% of subjects are left out of
+each tree and form its out-of-bag set. Starting from the root, at each node:
+
+1. Choose $m$ of the $p$ features at random (`mtry`).
+2. For each chosen feature, try a set of thresholds $c$: all distinct values, or a few drawn at random (`nsplit`), which
+   is faster and reduces the preference for features with many distinct values.
+3. For each candidate split into left and right children, compute the log-rank statistic below and keep the split that
+   maximises it.
+4. Stop when a child would hold fewer than a minimum number of subjects or events; the node becomes a leaf.
+
+**The splitting rule.** Let $t_{(1)} < \dots < t_{(K)}$ be the distinct event times in the node. At $t_{(k)}$, let $Y_k$
+subjects be at risk and $d_k$ have the event, of whom $Y_{kL}$ and $d_{kL}$ are in the left child. Under no difference
+between the children, $d_{kL}$ has hypergeometric mean $E_k = d_k Y_{kL}/Y_k$ and variance
+$V_k = d_k\frac{Y_{kL}}{Y_k}\paren{1 - \frac{Y_{kL}}{Y_k}}\frac{Y_k - d_k}{Y_k - 1}$. The split statistic is
+
+$$
+\chi^2(\xvec_{\cdot j}, c) = \frac{\paren{\sum_k (d_{kL} - E_k)}^2}{\sum_k V_k},
+$$
+
+the log-rank chi-squared of the two children. A large value means the children's survival differs, so the split
+separates subjects with different prognoses. It plays the role of the drop in squared error in a
+<NoteLink to="decision-tree">regression tree</NoteLink>. Other rules use the log-rank score or a likelihood of an
+exponential model in each child <Cite id="leblanc1993" /> <Cite id="ishwaran2008" />.
+
+**Leaf estimates.** A leaf $\ell$ holds the in-bag subjects that reach it. Their Nelson–Aalen estimate is
+$\hat H_\ell(t) = \sum_{t_{(k)} \le t} d_{k\ell}/Y_{k\ell}$, a step function computed once when the tree is grown.
+Censored subjects count in the risk sets $Y_{k\ell}$ until their censoring time, so the leaf estimate uses them as
+Nelson–Aalen does.
+
+**The ensemble.** For a new subject, drop $\xvec$ down each tree $b$ to its leaf $\ell_b(\xvec)$ and average:
+
+$$
+\begin{gathered}
+\hat H(t \mid \xvec) = \frac{1}{B}\sum_{b=1}^B \hat H_{\ell_b(\xvec)}(t), \\
+\hat S(t \mid \xvec) = \exp\paren{-\hat H(t \mid \xvec)}.
+\end{gathered}
+$$
+
+Because each leaf has its own hazard shape, subjects in different regions can have survival curves of any shape,
+including curves that cross.
+
+**<NoteLink to="bagging">Out-of-bag error</NoteLink> and importance.** Averaging only the trees for which subject $i$
+was out of bag gives an honest prediction for $i$ without a test set, the
+<NoteLink to="random-forest-importance-and-out-of-bag-estimates">out-of-bag estimate</NoteLink>. To score it with the
+<NoteLink to="survival-model-evaluation">concordance index</NoteLink>, the curve is reduced to one risk number, the
+**ensemble mortality** $\sum_k \hat H(t_{(k)} \mid \xvec)$, the expected number of events among subjects like $\xvec$ if
+all were followed over the observed event times <Cite id="ishwaran2008" />.
+<NoteLink to="feature-importance-measures">Permutation importance</NoteLink> permutes one feature in the out-of-bag data
+and records the drop in concordance. **Minimal depth**, the depth of a feature's first split averaged over trees, ranks
+features without permutation: features that split near the root separate the most subjects.
+
+<ForestCurves />
 
 ## Worked example
 
+Take one node of six subjects with a single feature $x = 1, 2, 3, 4, 5, 6$, times $t = 2, 3, 5, 6, 8, 9$ and event flags
+$\delta = 1, 1, 0, 1, 1, 0$ (the subjects at 5 and 9 are censored). The distinct event times are 2, 3, 6 and 8.
+
+1. **Split $x \le 2$.** The left child holds the subjects with times 2 and 3. At $t = 2$ all 6 are at risk, 1 has the
+   event, 2 are on the left: $E = 1 \times 2/6 = 0.333$ and $V = 1 \times (2/6)(4/6)(5/5) = 0.222$. At $t = 3$, 5 are at
+   risk with 1 on the left: $E = 0.2$, $V = 0.16$. At $t = 6$ and $t = 8$ no left subject is at risk, so $E = V = 0$.
+   The left child has $O = 2$ observed events against $E = 0.533$ expected, so $\chi^2 = (2 - 0.533)^2/0.382 = 5.63$.
+2. **Other splits.** The same calculation gives $\chi^2 = 2.47$ for $x \le 3$ and $2.86$ for $x \le 4$. Moving the
+   censored subject at 5 to the left in $x \le 3$ adds a subject at risk without an event, which weakens the contrast.
+   The node splits at $x \le 2$.
+3. **Leaf hazards.** If both children are leaves, the left one has 2 at risk and 1 event at $t = 2$, then 1 at risk and
+   1 event at $t = 3$: $\hat H_L = 0.5$ on $[2, 3)$ and $1.5$ from 3. The right one has its first event at 6 with 3 at
+   risk (the subject censored at 5 has left), then 2 at risk at 8: $\hat H_R = 1/3 = 0.333$ on $[6, 8)$ and
+   $0.333 + 1/2 = 0.833$ from 8.
+4. **Averaging.** Suppose three trees put a new subject in leaves whose hazards at $t = 7$ are 0.4, 0.8 and 0.6. The
+   forest's hazard is $\hat H(7) = 0.6$ and its survival $\hat S(7) = e^{-0.6} = 0.549$. The average is taken over
+   hazards, not over survival probabilities.
+
+The figure fits a forest to 300 simulated subjects whose Weibull shape depends on $x_1$, so their survival curves cross
+at 5 years. On the default seed the Cox model gives $x_1$ a coefficient of 0.01, near zero, because the early and late
+effects cancel. On a fresh test cohort the integrated Brier score over 0.5 to 10 years is 0.172 for the forest with 100
+trees, 0.179 for Cox and 0.167 for the true curves. The out-of-bag concordance is only 0.56, because crossing curves
+have no single correct ranking: the ensemble mortality orders subjects by their hazard summed over the whole grid, and
+the order of two subjects with crossing curves depends on the time.
+
 ## Cost
+
+- **Growing.** A node with $n_v$ subjects sorted by time evaluates each candidate split in $O(n_v)$, so a node costs
+  $O(m \cdot s \cdot n_v)$ for $m$ features and $s$ thresholds per feature. Each level of a balanced tree touches every
+  subject once, so a tree costs about $O(m s n \log n)$, and the forest $B$ times that. Trees are independent and grow
+  in parallel.
+- **Memory.** Every leaf stores a step function over the event times it saw. With $L$ leaves per tree and $K$ distinct
+  event times, a forest holds up to $O(B L K)$ numbers, far more than a regression forest's one value per leaf. Storing
+  the hazards on a fixed time grid caps $K$.
+- **Prediction.** One pass down each tree, then an average of $B$ curves on the grid: $O(B(\log n + K))$ per subject.
 
 ## Trade-offs
 
+- **Against Cox.** A forest needs no proportional hazards, no chosen transformations and no interaction terms, and it
+  predicts a full curve per subject. It gives no hazard ratios, and with few events, or when proportional hazards hold,
+  Cox with the right terms has lower variance.
+- **Leaf size.** The minimum leaf size is the main smoothing
+  parameter. Small leaves have noisy Nelson–Aalen steps; large leaves blur regions with different hazards.
+  Defaults of a few events per leaf work because averaging over trees smooths the steps.
+- **Features per split.** Small $m$ decorrelates the trees and helps when many features carry signal; large $m$ finds
+  the few strong features more reliably when most are noise.
+- **Splitting rule.** Exhaustive log-rank search prefers features with many distinct values. Random thresholds reduce
+  that bias; conditional-inference trees remove it by choosing the feature by a permutation test before choosing the
+  threshold <Cite id="hothorn2006" />.
+- **Against boosting.** <NoteLink to="gradient-boosted-survival-models">Gradient-boosted survival models</NoteLink>
+  usually need tuning of rounds and <Gloss name="learning-rate">learning rate</Gloss> but often reach a better
+  concordance; a forest works well at its defaults and comes with an out-of-bag error estimate. Both are implemented in
+  scikit-survival <Cite id="polsterl2020" />.
+
 ## Pitfalls
+
+- **Ranking with a single number.** The C-index of a forest depends on the summary used to rank subjects. Ensemble
+  mortality, the predicted median and survival at a fixed horizon give different values when curves cross. Report the
+  <NoteLink to="survival-model-evaluation">integrated Brier score</NoteLink> alongside it.
+- **Extrapolation in time.** Each leaf's hazard is flat after its last event, so predicted survival stops falling beyond
+  the follow-up of the training data. Predictions past that time are not estimates.
+- **Small leaves with few events.** A leaf with one event has a single step from 0 to $1/Y$; a forest of such leaves
+  predicts lumpy curves. Set the minimum leaf size by events, not only by subjects.
+- **Importance of correlated features.** Permutation importance splits credit between correlated features and can rank
+  both low; minimal depth has the same problem.
+- **Dependent censoring.** Nelson–Aalen in each leaf assumes censoring independent of the event time within the leaf. A
+  feature that drives both censoring and risk, such as a site that loses patients early, biases the leaves that it does
+  not split.

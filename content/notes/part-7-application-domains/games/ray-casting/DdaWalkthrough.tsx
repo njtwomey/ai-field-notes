@@ -1,27 +1,21 @@
-import { useContext, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points, polygons, referenceLines, vectorField, type Curve } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  Annotation,
-  Bars,
-  Curve,
-  Figure,
-  type FilledShape,
-  FrameContext,
-  Handle,
+  chain,
+  DraggablePoints,
+  FigureFrame,
+  inBox,
+  NumberField,
+  onGrid,
   Player,
-  Plot,
-  Points,
-  Readout,
-  Segments,
-  setting,
-  Shapes,
-  slider,
+  ResponsiveChart,
   Tex,
-  useAxis,
-  useFigureState,
-  type Vector,
-  Vectors,
-} from 'aifn-render'
-import { mute, seriesColor, useTheme } from 'aifn-render/design'
+  Toggle,
+  usePlayback,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
 import { castFan, rayOffsets, worldById } from '../_shared/world'
 import { traceRay, type DdaTrace } from './dda'
 
@@ -45,11 +39,23 @@ const square = (cx: number, cy: number): [number, number][] => [
   [cx, cy + 1],
 ]
 
-/** Plots inside a Figure take the frame's height; this gives the plot inside it a fixed height instead. */
-function FixedHeight({ height, children }: { height: number; children: ReactNode }) {
-  const frame = useContext(FrameContext)
-  return <FrameContext.Provider value={{ ...frame, height }}>{children}</FrameContext.Provider>
+/** Mix a hex colour towards black by `amount` (0 keeps it, 1 is black). */
+function darken(hex: string, amount: number): string {
+  const n = parseInt(hex.slice(1, 7), 16)
+  const part = (v: number) =>
+    Math.round(v * (1 - amount))
+      .toString(16)
+      .padStart(2, '0')
+  return `#${part((n >> 16) & 255)}${part((n >> 8) & 255)}${part(n & 255)}`
 }
+
+/** One column's wall slice as a rectangle from −h to h, centred at x and w wide. */
+const slice = (x: number, h: number, w: number): [number, number][] => [
+  [x - w / 2, -h],
+  [x + w / 2, -h],
+  [x + w / 2, h],
+  [x - w / 2, h],
+]
 
 /** What frame k of the trace shows: before any step (k = 0) or just after step k. */
 function frameAt(tr: DdaTrace, k: number) {
@@ -88,34 +94,27 @@ function describe(tr: DdaTrace, k: number): string {
 
 /** One ray traced through a grid map by the digital differential analyser, step by step, with the view it renders. */
 export function DdaWalkthrough() {
-  const state = useFigureState({
-    x: slider(1.05, 6.95, 1.5, { step: 0.05, onChart: true }),
-    y: slider(1.05, 6.95, 1.5, { step: 0.05, onChart: true }),
-    heading: slider(-180, 180, 45, { step: 1, label: <Tex>{'\\text{heading } \\theta \\; (^\\circ)'}</Tex> }),
-    offset: slider(-30, 30, -15, {
-      step: 1,
-      label: <Tex>{'\\text{ray angle from the heading } \\alpha \\; (^\\circ)'}</Tex>,
-    }),
-    fan: setting(false, { label: 'draw every column’s ray' }),
-  })
-  const [frame, setFrame] = useState(0)
+  const tk = useTokens()
+  const { values: state, set } = useParams({ x: 1.5, y: 1.5, heading: 45, offset: -15, fan: false as boolean })
 
   const angle = (state.heading + state.offset) * DEG
   const tr = useMemo(() => traceRay(WORLD, state.x, state.y, angle), [state.x, state.y, angle])
   const count = tr.steps.length + 1
-  const k = Math.min(frame, count - 1)
+  const playback = usePlayback(count, { fps: 60 })
+  const k = Math.min(playback.frame, count - 1)
   const f = frameAt(tr, k)
   const last = tr.steps.at(-1)
 
   const map = useMemo(() => {
-    const walls: FilledShape[] = []
+    const walls: [number, number][][] = []
     for (let cy = 0; cy < WORLD.height; cy++)
-      for (let cx = 0; cx < WORLD.width; cx++)
-        if (WORLD.cells[cy * WORLD.width + cx] !== 0) walls.push({ contours: [square(cx, cy)], tone: 'muted' })
-    const grid: { from: [number, number]; to: [number, number] }[] = []
-    for (let i = 0; i <= WORLD.width; i++) grid.push({ from: [i, 0], to: [i, WORLD.height] })
-    for (let j = 0; j <= WORLD.height; j++) grid.push({ from: [0, j], to: [WORLD.width, j] })
-    return { walls, grid }
+      for (let cx = 0; cx < WORLD.width; cx++) if (WORLD.cells[cy * WORLD.width + cx] !== 0) walls.push(square(cx, cy))
+    // The grid lines as one curve, broken between lines.
+    const gx: number[] = []
+    const gy: number[] = []
+    for (let i = 0; i <= WORLD.width; i++) (gx.push(i, i, NaN), gy.push(0, WORLD.height, NaN))
+    for (let j = 0; j <= WORLD.height; j++) (gx.push(0, WORLD.width, NaN), gy.push(j, j, NaN))
+    return { walls, grid: { x: gx, y: gy } }
   }, [])
 
   // The whole ray, the crossings and the fan depend on the pose only; the frame picks how much of them to show.
@@ -142,7 +141,7 @@ export function DdaWalkthrough() {
       vertical: pick('vertical'),
       horizontal: pick('horizontal'),
       candidates,
-      cell: [{ contours: [square(...now.cell)], tone: 0, opacity: 0.25 }] as FilledShape[],
+      cell: square(...now.cell),
     }
   }, [ray, tr, k])
 
@@ -153,27 +152,23 @@ export function DdaWalkthrough() {
       vertical: { x: [] as number[], h: [] as number[] },
       horizontal: { x: [] as number[], h: [] as number[] },
     }
-    const rays: { from: [number, number]; to: [number, number] }[] = []
+    const rays = { x: [] as number[], y: [] as number[] }
     hits.forEach((hit, i) => {
       const p = hit.distance * Math.cos(OFFSETS[i])
       const face = hit.side === 0 ? faces.vertical : faces.horizontal
       face.x.push(((i + 0.5) * SCREEN_W) / COLUMNS)
       face.h.push(FOCAL / p / 2)
-      rays.push({ from: [state.x, state.y], to: [hit.x, hit.y] })
+      rays.x.push(state.x, hit.x, NaN)
+      rays.y.push(state.y, hit.y, NaN)
     })
-    const below = (h: number[]) => h.map((v) => -v)
     return {
       rays,
-      vertical: { x: faces.vertical.x, up: faces.vertical.h, down: below(faces.vertical.h) },
-      horizontal: { x: faces.horizontal.x, up: faces.horizontal.h, down: below(faces.horizontal.h) },
-      heading: [
-        {
-          from: [state.x, state.y],
-          to: [state.x + Math.cos(heading), state.y + Math.sin(heading)],
-          head: 8,
-          width: 1.5,
-        },
-      ] as Vector[],
+      vertical: faces.vertical,
+      horizontal: faces.horizontal,
+      heading: {
+        from: [state.x, state.y] as [number, number],
+        to: [state.x + Math.cos(heading), state.y + Math.sin(heading)] as [number, number],
+      },
     }
   }, [state.x, state.y, state.heading])
 
@@ -181,118 +176,164 @@ export function DdaWalkthrough() {
   const column = (SCREEN_W / 2) * (1 + Math.tan(state.offset * DEG) / Math.tan(FOV / 2))
   const perp = last && last.material !== 0 ? last.t * Math.cos(state.offset * DEG) : NaN
 
-  // Faces met across a horizontal grid line are drawn darker, as in Wolfenstein 3D.
-  const mode = useTheme().resolved
-  const shaded = mute(seriesColor(mode, 0), '#000000', 0.6)
+  const buildMap = useCallback(
+    (fig: Figure) => {
+      const curves: Curve[] = [
+        { x: map.grid.x, y: map.grid.y, colour: tk.muted, width: 0.75, opacity: 0.7 },
+        ...(state.fan ? [{ x: view.rays.x, y: view.rays.y, colour: tk.muted, width: 1, opacity: 0.7 }] : []),
+        { x: ray.full.x, y: ray.full.y, colour: tk.muted, width: 1, opacity: 0.7, dash: 'dashed' },
+        { name: 'ray', x: shown.travelled.x, y: shown.travelled.y, colour: tk.tab0, width: 2 },
+      ]
+      const marks = [
+        { name: 'vertical-line crossings', x: shown.vertical.x, y: shown.vertical.y, colour: tk.tab1, size: 7 },
+        {
+          name: 'horizontal-line crossings',
+          x: shown.horizontal.x,
+          y: shown.horizontal.y,
+          colour: tk.tab2,
+          size: 7,
+          symbol: 'rect',
+        },
+        ...(shown.candidates
+          ? [
+              {
+                name: 'next vertical-line crossing',
+                x: [shown.candidates.vertical[0]],
+                y: [shown.candidates.vertical[1]],
+                colour: tk.tab1,
+                size: 12,
+                symbol: 'diamond',
+              },
+              {
+                name: 'next horizontal-line crossing',
+                x: [shown.candidates.horizontal[0]],
+                y: [shown.candidates.horizontal[1]],
+                colour: tk.tab2,
+                size: 12,
+                symbol: 'diamond',
+              },
+            ]
+          : []),
+        ...(f.hit
+          ? [{ name: 'hit', x: [shown.end[0]], y: [shown.end[1]], colour: tk.fg, size: 12, symbol: 'cross' }]
+          : []),
+      ]
+      return cartesian(
+        [
+          polygons(map.walls.map((points) => ({ points, colour: tk.muted, opacity: 0.6, edges: false }))),
+          polygons([{ points: shown.cell, colour: tk.tab0, opacity: 0.25, edges: false }]),
+          lines(curves),
+          vectorField([{ ...view.heading, magnitude: 1 }], { colour: tk.fg, head: 8, width: 1.5 }),
+          points(marks),
+        ],
+        {
+          figure: fig,
+          aspect: 'equal',
+          x: { label: 'x', limits: [0, WORLD.width], ticks: { interval: 1 } },
+          y: { label: 'y (downwards)', limits: [0, WORLD.height], inverse: true, ticks: { interval: 1 } },
+        },
+      )
+    },
+    [map, state.fan, view, ray, shown, f.hit, tk],
+  )
 
-  const xAxis = useAxis({ label: 'x', range: [0, WORLD.width], nice: false, integer: true })
-  const yAxis = useAxis({
-    label: 'y (downwards)',
-    range: [0, WORLD.height],
-    nice: false,
-    integer: true,
-    inverse: true,
-    equal: xAxis,
-  })
-  const cAxis = useAxis({ label: 'screen column (pixels)', range: [0, SCREEN_W], nice: false })
-  const hAxis = useAxis({ label: 'pixels from the horizon', range: [-SCREEN_H / 2, SCREEN_H / 2], nice: false })
+  const buildView = useCallback(
+    (fig: Figure) => {
+      const w = SCREEN_W / COLUMNS
+      // Faces met across a horizontal grid line are drawn darker, as in Wolfenstein 3D.
+      const shaded = darken(tk.tab0, 0.6)
+      return cartesian(
+        [
+          polygons([
+            ...view.vertical.x.map((x, i) => ({
+              name: 'face across a vertical line',
+              points: slice(x, view.vertical.h[i], w),
+              colour: tk.tab0,
+              opacity: 1,
+              edges: false,
+            })),
+            ...view.horizontal.x.map((x, i) => ({
+              name: 'face across a horizontal line',
+              points: slice(x, view.horizontal.h[i], w),
+              colour: shaded,
+              opacity: 1,
+              edges: false,
+            })),
+          ]),
+          referenceLines({ x: [{ value: column, label: 'this ray' }] }, { colour: tk.muted, dash: 'dashed' }),
+        ],
+        {
+          figure: fig,
+          legend: false,
+          x: { label: 'screen column (pixels)', limits: [0, SCREEN_W] },
+          y: { label: 'pixels from the horizon', limits: [-SCREEN_H / 2, SCREEN_H / 2] },
+        },
+      )
+    },
+    [view, column, tk],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
+      playback={playback}
       title="One ray through the grid, step by step"
-      state={state}
       caption={`${describe(tr, k)} Left: the map from above, with y growing downwards as in the game's map and angles measured from the +x axis towards +y. Walls are grey; the camera is the large dot and the arrow is its heading. The ray (blue) is drawn up to the current crossing, and the dashed line is the rest of its way to the wall. Dots are the crossings so far, on vertical grid lines and on horizontal ones; the two diamonds are the next crossing of each kind, and the analyser always takes the nearer one. The shaded square is the current cell. Drag the camera, or set the heading and the ray's angle within the 60° view. Right: the view this camera renders on a 320-pixel screen, one slice per 8-pixel column of height f / p, with f ≈ 277 pixels; the dashed line marks this ray's column.`}
-      controls={<Player value={k} onChange={setFrame} count={count} label="step" />}
-      readouts={
-        <>
-          <Readout label="step" value={`${k} of ${count - 1}`} />
-          <Readout label="cell" value={cellName(f.cell)} />
-          <Readout label={<Tex>{'t'}</Tex>} value={fmt(f.t)} />
-          <Readout label={<Tex>{'t_x \\text{ (next vertical line)}'}</Tex>} value={f.hit ? '·' : fmt(f.nextX)} />
-          <Readout label={<Tex>{'t_y \\text{ (next horizontal line)}'}</Tex>} value={f.hit ? '·' : fmt(f.nextY)} />
-          <Readout label={<Tex>{'p = t \\cos\\alpha'}</Tex>} value={f.hit ? fmt(perp) : '·'} />
-          <Readout label={<Tex>{'f / p \\text{ (pixels)}'}</Tex>} value={f.hit ? fmt(FOCAL / perp) : '·'} />
-        </>
+      controls={
+        <div className="flex w-full flex-col gap-3">
+          <div className="flex flex-wrap gap-3">
+            <NumberField
+              label={<Tex>{'\\text{heading } \\theta \\; (^\\circ)'}</Tex>}
+              value={state.heading}
+              onChange={(v) => set({ heading: v })}
+              min={-180}
+              max={180}
+              step={1}
+            />
+            <NumberField
+              label={<Tex>{'\\text{ray angle from the heading } \\alpha \\; (^\\circ)'}</Tex>}
+              value={state.offset}
+              onChange={(v) => set({ offset: v })}
+              min={-30}
+              max={30}
+              step={1}
+            />
+            <Toggle label="draw every column’s ray" value={state.fan} onChange={(v) => set({ fan: v })} />
+          </div>
+          <Player controller={playback} stamp={(s) => `step ${Math.min(s, count - 1)} of ${count - 1}`} />
+        </div>
       }
+      readouts={[
+        { label: 'step', value: `${k} of ${count - 1}` },
+        { label: 'cell', value: cellName(f.cell) },
+        { label: <Tex>{'t'}</Tex>, value: fmt(f.t) },
+        { label: <Tex>{'t_x \\text{ (next vertical line)}'}</Tex>, value: f.hit ? '·' : fmt(f.nextX) },
+        { label: <Tex>{'t_y \\text{ (next horizontal line)}'}</Tex>, value: f.hit ? '·' : fmt(f.nextY) },
+        { label: <Tex>{'p = t \\cos\\alpha'}</Tex>, value: f.hit ? fmt(perp) : '·' },
+        { label: <Tex>{'f / p \\text{ (pixels)}'}</Tex>, value: f.hit ? fmt(FOCAL / perp) : '·' },
+      ]}
     >
       <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2">
-        <Plot x={xAxis} y={yAxis} fitHeight>
-          <Shapes shapes={map.walls} muted />
-          <Segments segments={map.grid} muted width={0.75} />
-          <Shapes shapes={shown.cell} slot={0} live />
-          {state.fan && <Segments segments={view.rays} muted />}
-          <Vectors vectors={view.heading} />
-          <Curve x={ray.full.x} y={ray.full.y} muted dashed width={1} silent />
-          <Curve name="ray" x={shown.travelled.x} y={shown.travelled.y} slot={0} live silent />
-          <Points name="vertical-line crossings" x={shown.vertical.x} y={shown.vertical.y} slot={1} size={7} live />
-          <Points
-            name="horizontal-line crossings"
-            x={shown.horizontal.x}
-            y={shown.horizontal.y}
-            slot={2}
-            size={7}
-            shape={1}
-            live
-          />
-          {shown.candidates && (
-            <Points
-              name="next vertical-line crossing"
-              x={[shown.candidates.vertical[0]]}
-              y={[shown.candidates.vertical[1]]}
-              slot={1}
-              shape={3}
-              size={12}
-              live
+        <ResponsiveChart
+          className="min-w-0"
+          aspect={1}
+          build={buildMap}
+          overlay={
+            <DraggablePoints
+              points={[[state.x, state.y]]}
+              labels={['camera']}
+              colour={tk.fg}
+              constrain={chain(onGrid(0.05), inBox([1.05, 6.95], [1.05, 6.95]))}
+              onChange={(pts) => {
+                const p = pts[0]
+                if (p) set({ x: p[0], y: p[1] })
+              }}
             />
-          )}
-          {shown.candidates && (
-            <Points
-              name="next horizontal-line crossing"
-              x={[shown.candidates.horizontal[0]]}
-              y={[shown.candidates.horizontal[1]]}
-              slot={2}
-              shape={3}
-              size={12}
-              live
-            />
-          )}
-          {f.hit && <Points name="hit" x={[shown.end[0]]} y={[shown.end[1]]} emphasis shape={4} size={12} live />}
-          <Handle {...state.handle(['x', 'y'], { label: 'camera' })} />
-        </Plot>
-        <FixedHeight height={300}>
-          <Plot x={cAxis} y={hAxis} legend={false}>
-            <Bars
-              name="face across a vertical line"
-              x={view.vertical.x}
-              y={view.vertical.up}
-              width={SCREEN_W / COLUMNS}
-              slot={0}
-            />
-            <Bars
-              name="face across a vertical line"
-              x={view.vertical.x}
-              y={view.vertical.down}
-              width={SCREEN_W / COLUMNS}
-              slot={0}
-            />
-            <Bars
-              name="face across a horizontal line"
-              x={view.horizontal.x}
-              y={view.horizontal.up}
-              width={SCREEN_W / COLUMNS}
-              color={shaded}
-            />
-            <Bars
-              name="face across a horizontal line"
-              x={view.horizontal.x}
-              y={view.horizontal.down}
-              width={SCREEN_W / COLUMNS}
-              color={shaded}
-            />
-            <Annotation x={column} text="this ray" dashed live />
-          </Plot>
-        </FixedHeight>
+          }
+        />
+        <ResponsiveChart className="min-w-0" aspect={720 / 300} narrowAspect={350 / 300} build={buildView} />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

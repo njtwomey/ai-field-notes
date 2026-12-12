@@ -1,28 +1,35 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo, type ReactNode } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+
+type Mode = 'dimensionality_dilution' | 'latency_frontier' | 'hashing_collision'
+
+const MODES: { value: Mode; label: string }[] = [
+  { value: 'dimensionality_dilution', label: 'Feature Dilution: Text Dimension vs Tabular Split Probability' },
+  { value: 'latency_frontier', label: 'Inference Latency vs Semantic Capacity Trade-off (Reimers 2019)' },
+  { value: 'hashing_collision', label: 'Hashed N-Grams: Hash Space Bits vs Collision Rate (Weinberger 2009)' },
+]
+
+/** A readout label led by a coloured dot (the mark aifn's Readout drew for its colour). */
+function dotted(label: ReactNode, colour: string): ReactNode {
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ background: colour }} />
+      {label}
+    </span>
+  )
+}
 
 export function TextFieldsInTablesVisualizer() {
-  const state = useFigureState({
-    visualizerMode: choice<'dimensionality_dilution' | 'latency_frontier' | 'hashing_collision'>(
-      [
-        { value: 'dimensionality_dilution', label: 'Feature Dilution: Text Dimension vs Tabular Split Probability' },
-        { value: 'latency_frontier', label: 'Inference Latency vs Semantic Capacity Trade-off (Reimers 2019)' },
-        { value: 'hashing_collision', label: 'Hashed N-Grams: Hash Space Bits vs Collision Rate (Weinberger 2009)' },
-      ],
-      'dimensionality_dilution',
-      { label: 'tabular-text integration mode' },
-    ),
-    tabularFeatures: slider(5, 50, 15, {
-      step: 5,
-      label: 'native tabular columns D_tab',
-    }),
-    textDimensions: slider(16, 768, 384, {
-      step: 16,
-      label: 'text embedding dimensions D_text',
-    }),
+  const tk = useTokens()
+  const { values, set } = useParams({
+    visualizerMode: 'dimensionality_dilution' as Mode,
+    tabularFeatures: 15,
+    textDimensions: 384,
   })
 
-  const { visualizerMode, tabularFeatures, textDimensions } = state
+  const { visualizerMode, tabularFeatures, textDimensions } = values
 
   const results = useMemo(() => {
     if (visualizerMode === 'dimensionality_dilution') {
@@ -114,71 +121,101 @@ export function TextFieldsInTablesVisualizer() {
     }
   }, [visualizerMode, tabularFeatures, textDimensions])
 
-  const axisX = useAxis({
-    label: results.axisXLabel,
-    range: results.xRange,
-  })
-
-  const axisY = useAxis({
-    label: results.axisYLabel,
-    range: results.yRange,
-  })
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name:
+                visualizerMode === 'dimensionality_dilution'
+                  ? '50% Equal Partition Reference'
+                  : visualizerMode === 'latency_frontier'
+                    ? '5 ms Real-Time SLA Limit'
+                    : '1% Negligible Collision Threshold',
+              x: results.x,
+              y: results.baseline,
+              colour: tk.tab2,
+              dash: 'dashed',
+              width: 1.8,
+            },
+          ]),
+          lines([
+            {
+              name:
+                visualizerMode === 'dimensionality_dilution'
+                  ? 'Tabular Column Selection Probability'
+                  : visualizerMode === 'latency_frontier'
+                    ? 'Per-Sample Inference Latency'
+                    : 'N-Gram Hash Collision Probability',
+              x: results.x,
+              y: results.y,
+              colour: tk.tab0,
+              width: 2.5,
+            },
+          ]),
+          points([{ name: 'Configuration Coordinates', x: results.x, y: results.y, colour: tk.tab0, size: 7 }]),
+        ],
+        {
+          figure: fig,
+          title: 'Tabular-Text Representation Profile',
+          x: { label: results.axisXLabel, limits: results.xRange },
+          y: { label: results.axisYLabel, limits: results.yRange },
+        },
+      ),
+    [results, tk, visualizerMode],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Text Fields in Tables: Feature Dilution, Serving Latency, and N-Gram Hashing Trade-offs"
-      state={state}
-      hoverReadout={false}
       caption="Evaluating free-text columns within tabular pipelines: Disproportionate feature dimensionality diluting tree splits, the latency frontier between linear n-grams and neural transformers, and hash space collision dynamics."
-      readouts={
+      controls={
         <>
-          <Readout label="Pipeline Scope" value={results.stat1} />
-          <Readout label="Capacity Metric" value={results.stat2} />
-          <Readout
-            label={
-              visualizerMode === 'dimensionality_dilution'
-                ? 'Split Exposure'
-                : visualizerMode === 'latency_frontier'
-                  ? 'Architecture'
-                  : 'Collision'
-            }
-            value={results.stat3}
-            color={visualizerMode === 'latency_frontier' ? 'var(--blue-600)' : 'var(--amber-600)'}
+          <Select
+            label="tabular-text integration mode"
+            value={visualizerMode}
+            options={MODES}
+            onChange={(v) => set({ visualizerMode: v })}
           />
-          <Readout label="Design Guidance" value={results.warning} color="var(--red-600)" />
+          <NumberField
+            label="native tabular columns D_tab"
+            value={tabularFeatures}
+            onChange={(v) => set({ tabularFeatures: v })}
+            min={5}
+            max={50}
+            step={5}
+          />
+          <NumberField
+            label="text embedding dimensions D_text"
+            value={textDimensions}
+            onChange={(v) => set({ textDimensions: v })}
+            min={16}
+            max={768}
+            step={16}
+          />
         </>
       }
+      readouts={[
+        { label: 'Pipeline Scope', value: results.stat1 },
+        { label: 'Capacity Metric', value: results.stat2 },
+        {
+          label: dotted(
+            visualizerMode === 'dimensionality_dilution'
+              ? 'Split Exposure'
+              : visualizerMode === 'latency_frontier'
+                ? 'Architecture'
+                : 'Collision',
+            visualizerMode === 'latency_frontier' ? tk.tab0 : tk.tab3,
+          ),
+          value: results.stat3,
+        },
+        { label: dotted('Design Guidance', tk.tab7), value: results.warning },
+      ]}
     >
-      <Plot x={axisX} y={axisY} title="Tabular-Text Representation Profile">
-        <Curve
-          name={
-            visualizerMode === 'dimensionality_dilution'
-              ? '50% Equal Partition Reference'
-              : visualizerMode === 'latency_frontier'
-                ? '5 ms Real-Time SLA Limit'
-                : '1% Negligible Collision Threshold'
-          }
-          x={results.x}
-          y={results.baseline}
-          slot={2}
-          dashed
-          width={1.8}
-        />
-        <Curve
-          name={
-            visualizerMode === 'dimensionality_dilution'
-              ? 'Tabular Column Selection Probability'
-              : visualizerMode === 'latency_frontier'
-                ? 'Per-Sample Inference Latency'
-                : 'N-Gram Hash Collision Probability'
-          }
-          x={results.x}
-          y={results.y}
-          slot={0}
-          width={2.5}
-        />
-        <Points name="Configuration Coordinates" x={results.x} y={results.y} slot={0} size={7} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={720 / 280} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

@@ -2,27 +2,159 @@
 title: 'Monotone constraints in gradient boosting'
 kind: technique
 summary: 'A monotone constraint forces a boosted model''s prediction to be non-decreasing, or non-increasing, in a chosen feature. Splits on that feature must order their child values, and each leaf value is bounded by limits passed down from its ancestors.'
-tags: [boosting, trees, shape-constraints]
+tags: [boosting, trees, shape-constraints, worked-example]
 aliases: ['monotonic constraints', 'monotone gradient boosting', 'interaction constraints']
 requires: [gradient-boosting]
-related: [shape-constrained-additive-models, isotonic-regression, second-order-boosting]
-references: []
-status: stub
-updated: 2026-10-17
+related: [shape-constrained-additive-models, isotonic-regression, second-order-boosting, xgboost-lightgbm-catboost, decision-tree]
+references: [xgboostmonotonic, xgboostinteraction, lightgbmparams, sklearnhgb]
+status: draft
+updated: 2026-12-11
 ---
 
+import { MonotoneDemand } from './MonotoneDemand'
+
 <Definition>
-To be written.
+A model $F(\xvec)$ is **non-decreasing in feature $j$** if raising $x_j$ while holding the other features fixed never
+lowers the prediction: $F(\xvec) \le F(\xvec')$ whenever $x'_j \ge x_j$ and $x'_k = x_k$ for every $k \ne j$. A
+**monotone constraint** in <NoteLink to="gradient-boosting">gradient boosting</NoteLink> enforces this, or its
+non-increasing mirror image, for chosen features by constraining every tree. A split on a constrained feature is kept
+only if its two child values are in the required order, and every leaf value is clipped into bounds that the splits
+above it pass down <Cite id="xgboostmonotonic" />.
 </Definition>
 
 ## Problem
 
+Domain knowledge often fixes the direction of an effect. Demand falls as price rises, other things equal. A credit
+score should not fall when income rises. An insurance premium should not fall as the insured value grows. A boosted
+model fitted without this knowledge follows the noise of its training data, so its prediction can rise and fall in a
+feature whose true effect is monotone. Such a model is less accurate where data are sparse, extrapolates badly, and
+produces explanations that a domain expert, a customer or a regulator rejects: a higher price that predicts more
+demand for some weeks.
+
+The constraint is on the model as a function, for every value of the other features. A monotone
+**partial dependence** curve, the prediction averaged over the rows of the data as $x_j$ alone is varied, does not
+suffice: individual predictions can still move the wrong way while the average does not. The constraint must hold for
+each row's own curve, the curve of $F$ as $x_j$ varies with the row's other features fixed.
+
+Gradient boosting builds $F = F_0 + \nu\sum_m h_m$ from <NoteLink to="decision-tree">regression trees</NoteLink> $h_m$.
+A sum of non-decreasing functions is non-decreasing, and multiplying by $\nu > 0$ keeps the direction. It therefore
+suffices to make every tree non-decreasing in $x_j$, and the constraint becomes a constraint on how each tree is grown.
+
 ## Mechanism
+
+Take a constraint that $F$ be non-decreasing in feature $j$; a non-increasing constraint swaps every inequality. Each
+node of a tree in growth carries an interval $[\ell, u]$ that its leaf values must lie in. The root has
+$[-\infty, \infty]$.
+
+1. **Candidate values.** For a candidate split, compute the child values as usual (the mean residual of each child for
+   squared error, or $-G/(H + \lambda)$ for <NoteLink to="second-order-boosting">second-order boosting</NoteLink>) and
+   clip each into the node's interval $[\ell, u]$. Call them $w_L$ and $w_R$.
+2. **Order check.** If the split is on feature $j$ and $w_L > w_R$, reject it. Splits on unconstrained features are
+   not checked.
+3. **Gain.** Score the surviving candidates by the loss decrease computed with the clipped values $w_L$ and $w_R$, and
+   keep the best.
+4. **Bounds.** After a split on feature $j$, let $c = (w_L + w_R)/2$. The left child gets the interval
+   $[\ell, \min(u, c)]$ and the right child $[\max(\ell, c), u]$. After a split on any other feature, both children
+   inherit $[\ell, u]$.
+5. **Leaves.** Every leaf value is clipped into its interval.
+
+This is the scheme of <Gloss name="xgboost" /> and of LightGBM's `basic` method <Cite id="xgboostmonotonic" />
+<Cite id="lightgbmparams" />.
+
+### Why the tree is monotone
+
+Every leaf in a node's subtree has a value in the node's interval, because intervals only shrink on the way down and
+leaves are clipped into theirs. At a split on feature $j$ with midpoint $c$, every leaf on the left therefore has a
+value at most $c$, and every leaf on the right a value at least $c$.
+
+Now take two inputs $\xvec$ and $\xvec'$ that differ only in feature $j$, with $x'_j > x_j$. Both start at the root
+and follow the same branches until they reach a node whose test separates them. That test cannot be on another feature,
+because the two inputs agree there. If they never separate, they reach the same leaf and $F$ is equal. If they
+separate, the test is $x_j \le t$ with $x_j \le t < x'_j$, so $\xvec$ goes left and $\xvec'$ goes right. The leaf of
+$\xvec$ has a value at most $c$, and the leaf of $\xvec'$ a value at least $c$. So the tree's value at $\xvec$ is at
+most its value at $\xvec'$.
+
+The order check in step 2 alone does not suffice. It orders the two children's values when they are created, but later
+splits below the children change the values that the leaves end up with. The bounds of step 4 carry the order down to
+every leaf.
+
+### Interaction constraints
+
+A second kind of constraint limits which features may appear together on one root-to-leaf path. Each group of features
+listed may interact; a split is allowed only if the features on its path, including its own, lie within one group
+<Cite id="xgboostinteraction" />. With every feature in a group of its own, each tree uses one feature, and the boosted
+model is an additive model $F(\xvec) = \sum_j f_j(x_j)$. Combining the two constraints gives a monotone additive model,
+the boosted counterpart of <NoteLink to="shape-constrained-additive-models">shape-constrained additive
+models</NoteLink>.
 
 ## Worked example
 
+Four rows have one feature, the price $p = 1, 2, 3, 4$, and residuals $r = (2, 0, 3, 1)$. Each round fits a tree of
+depth up to 3 to the residuals with squared error, constrained to be non-increasing in $p$. The root's mean is $1.5$ and
+its sum of squares is $0.25 + 2.25 + 2.25 + 0.25 = 5$.
+
+- **Root.** The threshold $t = 2.5$ gives children $(2, 0)$ and $(3, 1)$ with means $1$ and $2$, sums of squares $2$
+  and $2$, and the largest gain, $5 - 2 - 2 = 1$. Its values rise with price, so it is rejected. The thresholds
+  $t = 1.5$ and $t = 3.5$ both give a gain of $5 - 4.667 = 0.333$, with values in falling order. Take $t = 3.5$:
+  the left child $(2, 0, 3)$ has value $5/3 \approx 1.667$ and the right child $(1)$ has value $1$. The midpoint
+  $c = (1.667 + 1)/2 = 1.333$ gives the left subtree the interval $[1.333, \infty]$ and the right subtree
+  $[-\infty, 1.333]$.
+- **Left child** $(2, 0, 3)$, sum of squares $4.667$. The threshold $t = 2.5$ would give values $1$ and $3$, rising, and
+  is rejected. The threshold $t = 1.5$ gives values
+  $2$ and $1.5$, falling and inside $[1.333, \infty]$, with gain $4.667 - 0 - 4.5 = 0.167$.
+- **Right grandchild** $(0, 3)$. Its only split gives values $0$ and $3$, rising: rejected, so it is a leaf with value
+  $1.5$.
+
+The constrained tree predicts $(2, 1.5, 1.5, 1)$ at the four prices, with training sum of squares $4.5$. An
+unconstrained tree of the same depth fits the residuals exactly, predicting $(2, 0, 3, 1)$, which rises from $p = 2$ to
+$p = 3$. The constrained fit is the non-increasing <NoteLink to="isotonic-regression">isotonic regression</NoteLink> of
+the residuals: the pool-adjacent-violators algorithm pools the violating pair $(0, 3)$ into $1.5$ and returns the same
+four values. On one feature with deep enough trees, the constrained tree recovers the isotonic fit.
+
+The figure applies the same construction to 200 weeks of synthetic demand, $12 - 4\log p$ plus 2 in promotion weeks plus
+Gaussian noise. Both models use 100 trees of depth 3 with learning rate $0.1$. The
+constrained trees are grown by a stand-in for the missing engine option and revived as an omai gradient-boosting model.
+At noise standard deviation $1.5$ (variance $2.25$), the free model's test <Gloss name="mse">mean squared error</Gloss>
+is $2.48$ and the constrained model's is $2.26$. The free model's partial dependence rises on 20 of the 60 grid steps,
+and one week's predicted demand rises by $1.37$ between neighbouring prices. The constrained model's curves never rise.
+
+<MonotoneDemand />
+
 ## Cost
+
+The split search is the same as without constraints; each candidate needs one comparison more, and each node two
+numbers more. Training time is essentially unchanged.
+
+The price is in accuracy when the constraint removes useful splits. The midpoint bound is conservative: it forbids any
+leaf in the left subtree from exceeding $c$, even where no leaf of the right subtree is near it in the other features.
+LightGBM's `intermediate` and `advanced` methods compute tighter bounds from the leaves that actually neighbour each
+other, constraining the trees less <Cite id="lightgbmparams" />. In the figure with no noise, the constrained model's
+test error is $0.037$ against the free model's $0.022$: the true curve is monotone, but the greedy, conservatively
+bounded trees fit it a little worse.
 
 ## Trade-offs
 
+- **Variance against bias.** A correct constraint removes functions the data cannot rule out, which lowers variance
+  most where the data are noisy or sparse, as the figure shows at high noise. A wrong constraint adds bias that no
+  amount of data removes.
+- **Trust and regulation.** A monotone model has explanations that agree with the known direction for every input, so
+  its <NoteLink to="shapley-additive-explanations-for-trees">SHAP values</NoteLink> and partial dependence never show a
+  reversed effect. In credit scoring this is often a requirement.
+- **Classification.** For log loss, the constraint applies to the raw score $F$, the log-odds. The logistic function is
+  increasing, so the predicted probability is monotone in the same direction.
+- **Support.** XGBoost and LightGBM take a constraint per feature <Cite id="xgboostmonotonic" />
+  <Cite id="lightgbmparams" />. Scikit-learn's <NoteLink to="histogram-gradient-boosting">histogram gradient
+  boosting</NoteLink> supports it for regression and binary classification, but not for multiclass problems or
+  categorical features <Cite id="sklearnhgb" />.
+
 ## Pitfalls
+
+- **Conditional, not marginal.** The constraint fixes the direction holding the other features fixed. If price is
+  higher in promotion weeks, demand plotted against price alone can rise, although at any fixed promotion state it
+  falls. Check the direction against domain knowledge, not against a scatter plot.
+- **Only for numeric order.** A constraint needs an ordered feature. An ordinal category must be encoded as numbers
+  in its natural order first.
+- **Empty trees.** With histogram split finding and coarse bins, every candidate split on a constrained feature can be
+  rejected, and trees stop growing early <Cite id="xgboostmonotonic" />. More bins or a smaller learning rate help.
+- **Constraints do not fix leakage.** A model can be monotone in a feature and still learn a spurious effect through a
+  correlated, unconstrained feature.

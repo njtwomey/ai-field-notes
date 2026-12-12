@@ -1,18 +1,17 @@
-import { useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
+import palette from '@design/palette.json'
+import { cartesian, heatmap, lines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  choice,
-  Figure,
-  float,
-  Handle,
-  int,
-  Plot,
-  Raster,
-  Readout,
-  seriesLayers,
-  type SeriesSpec,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
+  DraggableLine,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  Select,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { linspace, toFlat } from 'omai-engine/tensor'
 import {
   exhaustive,
   minimumDistance,
@@ -23,13 +22,9 @@ import {
   type Code,
   type CodeName,
 } from './codes'
-import { linspace, toFlat } from 'aifn-compute/foundation/tensor'
 
 const P_GRID = toFlat(linspace(0, 0.5, 26))
-const P_RANGE: [number, number] = [0, 0.5]
-const Y_RANGE: [number | undefined, number | undefined] = [0, 1]
-const ENTRY_RANGE: [number, number] = [-1, 1]
-const ENTRY_TICKS = [-1, 0, 1]
+const snapP = (v: number) => Number((Math.round(Math.min(0.5, Math.max(0, v)) / 0.01) * 0.01).toFixed(2))
 
 /** Fixed order, so each code keeps its colour slot. */
 const CODES: { value: CodeName; label: string }[] = [
@@ -46,13 +41,8 @@ const pct = (v: number) => `${(100 * v).toFixed(1)}%`
  * decoding the true class when each binary classifier errs independently with probability p.
  */
 export function CodeExplorer() {
-  const state = useFigureState({
-    k: int(4, { min: 3, max: 7, step: 1, label: 'classes, K' }),
-    chosen: choice<CodeName>(CODES, 'exhaustive', { label: 'code shown' }),
-    p: float(0.1, { min: 0, max: 0.5, step: 0.01, label: 'bit error rate, p' }),
-    length: int(10, { min: 3, max: 40, step: 1, label: 'random code length, L' }),
-    seed: int(1, { ge: 0, label: 'seed' }),
-  })
+  const t = useTokens()
+  const { values: state, set } = useParams({ k: 4, chosen: 'exhaustive' as CodeName, p: 0.1, length: 10, seed: 1 })
 
   const codes = useMemo(
     (): Record<Exclude<CodeName, 'random'>, Code> => ({
@@ -85,37 +75,64 @@ export function CodeExplorer() {
   )
   const randomCurve = useMemo(() => P_GRID.map((q) => randomEvaluator.at(q)), [randomEvaluator])
 
-  const series = useMemo((): SeriesSpec[] => {
-    const curves = [...fixedCurves, randomCurve]
-    return CODES.map((c, slot) => ({
-      name: `${c.label} (L = ${all[c.value][0].length})`,
-      type: 'line',
-      x: P_GRID,
-      y: curves[slot],
-      slot,
-    }))
-  }, [fixedCurves, randomCurve, all])
-
   const code = all[state.chosen]
-  const heat = useMemo(
-    () => ({
-      x: code[0].map((_, s) => s + 1),
-      y: code.map((_, r) => r + 1),
-    }),
-    [code],
-  )
   const d = useMemo(() => minimumDistance(code), [code])
   const correctable = Math.max(0, Math.floor((d - 1) / 2))
   const success = useMemo(() => evaluators[state.chosen].at(state.p), [evaluators, state.chosen, state.p])
 
-  const xAxis = useAxis({ label: 'column (binary classifier)' })
-  const yAxis = useAxis({ label: 'class' })
-  const xAxis2 = useAxis({ label: 'bit error rate p', range: P_RANGE })
-  const yAxis2 = useAxis({ label: 'P(correct class)', range: Y_RANGE })
+  const buildMatrix = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          heatmap(code, {
+            x: [1, code[0].length],
+            y: [1, code.length],
+            smooth: 'cells',
+            ramp: [...palette.diverging.negative, palette.diverging.midpoint[t.mode], ...palette.diverging.positive],
+            range: [-1, 1],
+            centre: 0,
+            label: 'entry',
+          }),
+        ],
+        {
+          figure: fig,
+          x: { label: 'column (binary classifier)' },
+          y: { label: 'class' },
+        },
+      ),
+    [code, t],
+  )
+
+  const buildCurves = useCallback(
+    (fig: Figure) => {
+      const curves = [...fixedCurves, randomCurve]
+      const slots = [t.tab0, t.tab1, t.tab2, t.tab3]
+      return cartesian(
+        [
+          lines(
+            CODES.map((c, slot) => ({
+              name: `${c.label} (L = ${all[c.value][0].length})`,
+              x: P_GRID,
+              y: curves[slot],
+              colour: slots[slot],
+            })),
+          ),
+        ],
+        {
+          figure: fig,
+          x: { label: 'bit error rate p', limits: [0, 0.5] },
+          y: { label: 'P(correct class)', limits: [0, 1] },
+        },
+      )
+    },
+    [fixedCurves, randomCurve, all, t],
+  )
+
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Redundant codes buy robustness to bit errors"
-      state={state}
       caption={
         <>
           Each row of the matrix is a class's codeword and each column one binary classifier (red +1, blue −1, grey 0:
@@ -126,45 +143,80 @@ export function CodeExplorer() {
           exactly; longer ones use 300 simulated inputs per class. Drag the vertical line to move p.
         </>
       }
-
-      readouts={
+      controls={
         <>
-          <Readout label="columns L" value={code[0].length} />
-          <Readout label="minimum distance d" value={d} />
-          <Readout label="guaranteed corrections ⌊(d − 1)/2⌋" value={correctable} />
-          <Readout label="rate log₂K / L" value={(Math.log2(state.k) / code[0].length).toFixed(3)} />
-          <Readout
-            label={`P(correct class) at p = ${state.p.toFixed(2)}${evaluators[state.chosen].exact ? '' : ' (simulated)'}`}
-            value={pct(success)}
+          <NumberField
+            label="classes, K"
+            value={state.k}
+            onChange={(v) => set({ k: v })}
+            min={3}
+            max={7}
+            step={1}
+            integer
+            slider={false}
           />
+          <Select label="code shown" value={state.chosen} options={CODES} onChange={(v) => set({ chosen: v })} />
+          <NumberField
+            label="bit error rate, p"
+            value={state.p}
+            onChange={(v) => set({ p: v })}
+            min={0}
+            max={0.5}
+            step={0.01}
+            slider={false}
+          />
+          <NumberField
+            label="random code length, L"
+            value={state.length}
+            onChange={(v) => set({ length: v })}
+            min={3}
+            max={40}
+            step={1}
+            integer
+            slider={false}
+          />
+          <NumberField label="seed" value={state.seed} onChange={(v) => set({ seed: v })} min={0} step={1} integer />
         </>
       }
+      readouts={[
+        { label: 'columns L', value: String(code[0].length) },
+        { label: 'minimum distance d', value: String(d) },
+        { label: 'guaranteed corrections ⌊(d − 1)/2⌋', value: String(correctable) },
+        { label: 'rate log₂K / L', value: (Math.log2(state.k) / code[0].length).toFixed(3) },
+        {
+          label: `P(correct class) at p = ${state.p.toFixed(2)}${evaluators[state.chosen].exact ? '' : ' (simulated)'}`,
+          value: pct(success),
+        },
+      ]}
     >
       <div className="grid gap-4 lg:grid-cols-2">
-        <div>
+        <div className="min-w-0">
           <p className="mb-1 text-center text-sm font-medium">
             Code matrix: {CODES.find((c) => c.value === state.chosen)?.label}
           </p>
-          <Plot x={xAxis} y={yAxis} height={300}>
-            <Raster
-              x={heat.x}
-              y={heat.y}
-              z={code}
-              scale={'diverging'}
-              range={ENTRY_RANGE}
-              scaleTicks={ENTRY_TICKS}
-              valueLabel={'entry'}
-            />
-          </Plot>
+          <ResponsiveChart aspect={720 / 300} narrowAspect={360 / 300} narrowBelow={560} build={buildMatrix} />
         </div>
-        <div>
+        <div className="min-w-0">
           <p className="mb-1 text-center text-sm font-medium">Probability of decoding the true class</p>
-          <Plot x={xAxis2} y={yAxis2} height={300}>
-            {seriesLayers(series)}
-            <Handle {...state.handle('p', { label: 'bit error rate p' })} />
-          </Plot>
+          <ResponsiveChart
+            aspect={720 / 300}
+            narrowAspect={360 / 300}
+            narrowBelow={560}
+            build={buildCurves}
+            overlay={
+              <DraggableLine
+                axis="x"
+                value={state.p}
+                min={0}
+                max={0.5}
+                step={0.01}
+                label="bit error rate p"
+                onChange={(v) => set({ p: snapP(v) })}
+              />
+            }
+          />
         </div>
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

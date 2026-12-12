@@ -1,24 +1,83 @@
 ---
 title: 'Multimodal representations'
 kind: overview
-summary: 'Shared embedding spaces for images, text, audio and other modalities: CLIP and its contrastive variants, spaces that bind several modalities through one, and the geometry of the gap between modalities.'
+summary: 'Shared embedding spaces for images, text, audio and other modalities: CLIP and contrastive variants such as SigLIP and LiT, spaces such as ImageBind that bind several modalities through images, and the modality gap between the regions each modality occupies.'
 tags: [representation-learning, multimodal]
 aliases: []
 requires: [contrastive-learning]
-related: [multimodal-and-paired-data, large-language-models]
-references: []
-status: stub
-updated: 2026-10-17
+related: [multimodal-and-paired-data, multimodal-language-models, large-language-models]
+references: [baltrusaitis2019, radford2021, girdhar2023]
+status: draft
+updated: 2026-12-05
 ---
 
 <Definition>
-To be written.
+Multimodal <NoteLink to="representation-learning">representation learning</NoteLink> trains encoders for different kinds
+of data, such as images, text and audio, so that their outputs share one vector space. In that space an image lies close
+to the text that describes it, and a sound close to an image of its source. This topic covers spaces trained with
+contrastive losses on naturally occurring pairs: <NoteLink to="clip">CLIP</NoteLink> and its variants, spaces that join
+more than two modalities, and the geometry that such training produces.
 </Definition>
 
 ## What it is for
 
+A shared space turns cross-modal problems into comparisons of embeddings. Searching photos with a sentence, classifying
+images into classes named only at test time, scoring how well a generated image matches its prompt and filtering web
+data for well-captioned images all reduce to cosine similarities between an image embedding and a text embedding.
+Representation is one of the core problems of multimodal machine learning, alongside translation between modalities,
+alignment of their parts, fusion and transfer <Cite id="baltrusaitis2019" />.
+
+The image encoders of these spaces are also standard visual front ends.
+<NoteLink to="multimodal-language-models">Multimodal language models</NoteLink> read images through encoders trained
+with CLIP or SigLIP losses, joined to the <Gloss name="language-model">language model</Gloss> by
+<NoteLink to="vision-language-connectors">vision–language connectors</NoteLink>.
+
 ## Main ideas
+
+**Contrastive matching of natural pairs.** <Gloss name="clip" /> trains an image encoder and a text encoder on 400
+million web image–caption pairs to pick out each image's caption among the other captions in a batch
+<Cite id="radford2021" />. Captions replace a fixed label set. Classifying into new classes then means embedding a
+sentence for each class name and choosing the nearest, which is developed in <NoteLink to="clip">CLIP</NoteLink>.
+
+**Changing one ingredient at a time.** Later models keep the dual encoder and change one part of the recipe. ALIGN uses
+a larger, noisier set of pairs; <Gloss name="siglip" /> scores each image–text pair with its own sigmoid, so the loss
+needs no normalisation over the batch; LiT freezes a pretrained image encoder; FLIP masks image patches; CoCa adds a
+captioning loss. <NoteLink to="contrastive-language-image-pretraining-variants">Variants of contrastive language–image
+pretraining</NoteLink> compares them and derives the per-pair gradients of the softmax and sigmoid losses.
+
+**Binding modalities through an anchor.** Paired data rarely exists for every combination of modalities, but most
+modalities occur alongside images. ImageBind trains encoders for audio, depth, thermal images and motion readings
+against images alone, and they become comparable with text without any pairs that join them <Cite id="girdhar2023" />. A
+triangle inequality on angles gives the condition under which such emergent alignment holds, in
+<NoteLink to="multimodal-embedding-spaces">multimodal embedding spaces</NoteLink>.
+
+**The geometry of the shared space.** Contrastive training ranks matching pairs above non-matching ones but does not
+make the modalities overlap. Image and text embeddings occupy separate cones of the unit sphere, offset by the
+<NoteLink to="modality-gap">modality gap</NoteLink>. The gap decides when embeddings of two modalities can be mixed in
+one search index or substituted for one another, and it depends on the temperature of the loss.
 
 ## How the notes fit together
 
+Start with <NoteLink to="clip">CLIP</NoteLink>. It defines the dual encoder, the symmetric InfoNCE loss and zero-shot
+classification, which every other note assumes. <NoteLink to="contrastive-language-image-pretraining-variants">Variants
+of contrastive language–image pretraining</NoteLink> follows directly, as a comparison of training recipes.
+<NoteLink to="multimodal-embedding-spaces">Multimodal embedding spaces</NoteLink> extends the two-modality space to many
+and to single models that embed any mix of images and text. <NoteLink to="modality-gap">The modality gap</NoteLink>
+describes the geometry that all of these produce. The last two can be read in either order after CLIP.
+
 ## Prerequisites and next steps
+
+The notes assume <NoteLink to="contrastive-learning">contrastive learning</NoteLink>: the InfoNCE loss, negatives and
+the temperature. The <NoteLink to="softmax-and-log-sum-exp">softmax</NoteLink> and
+<NoteLink to="logistic-regression">logistic regression</NoteLink> underlie the two losses compared in the variants note,
+and the image encoders are usually <NoteLink to="vision-transformer">vision transformers</NoteLink>.
+
+The data side is in <NoteLink to="multimodal-and-paired-data">multimodal and paired data</NoteLink>, including
+<NoteLink to="image-text-datasets">image–text datasets</NoteLink> and <NoteLink to="paired-data-curation">paired-data
+curation</NoteLink>. Trained spaces are used through <NoteLink to="approximate-nearest-neighbour-search">approximate
+nearest-neighbour search</NoteLink> and <NoteLink to="evaluation-metrics">evaluation metrics</NoteLink> such as
+<NoteLink to="clip-score">CLIPScore</NoteLink>. <NoteLink to="audio-and-speech-representations">Audio and speech
+representations</NoteLink> covers language–audio models trained on direct pairs, and
+<NoteLink to="multi-view-representation-learning">multi-view representation learning</NoteLink> places these models in
+the wider family of methods that learn what two views of an object share, from <Gloss name="cca">canonical correlation
+analysis</Gloss> to contrastive losses.

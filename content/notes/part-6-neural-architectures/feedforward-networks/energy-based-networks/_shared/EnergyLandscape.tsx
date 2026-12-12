@@ -1,31 +1,34 @@
 import { Shuffle } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo } from 'react'
+import { cartesian, heatmap, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  Button,
-  choice,
-  Curve,
-  Figure,
-  formatNumber,
-  Handle,
-  int,
+  chain,
+  DraggableLine,
+  DraggablePoints,
+  FigureFrame,
+  inBox,
+  NumberField,
+  onGrid,
   Player,
-  Plot,
-  Points,
-  Raster,
-  Readout,
-  seriesLayers,
-  slider,
-  type SeriesSpec,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
-import { normal, stream, uniform } from 'aifn-compute/foundation/random'
+  ResponsiveChart,
+  Select,
+  usePlayback,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import palette from '@design/palette.json'
+import { Generator, keyFromPath } from 'omai-engine/random'
+import { item } from 'omai-engine/tensor'
+import { Button } from '@/components/ui/button'
+import { fitRange, useHeldRange } from '../../../_shared/axis-helpers'
 import {
   codeOf,
   gray,
   grayInverse,
   hebbian,
-  hopfieldEnergy,
+  hopfieldEnergies,
   isFixedPoint,
   randomPattern,
   runAsync,
@@ -38,6 +41,8 @@ import {
 const N = 10
 const SIDE = 32
 const AXIS = Array.from({ length: SIDE }, (_, i) => i)
+const MAP_LIMITS: [number, number] = [-0.5, SIDE - 0.5]
+const START_CONSTRAINT = chain(onGrid(1), inBox([0, SIDE - 1], [0, SIDE - 1]))
 
 export type LandscapeScenario = 'ferromagnet' | 'hopfield-2' | 'hopfield-3' | 'spin-glass'
 
@@ -59,21 +64,22 @@ function network(scenario: LandscapeScenario): Network {
   }
   if (scenario === 'spin-glass') {
     // Sherrington–Kirkpatrick couplings J_ij ~ N(0, 1/N), symmetric.
-    const g = stream(3)
+    const g = new Generator(3)
     const w = new Float64Array(N * N)
-    for (let i = 0; i < N; i++) for (let j = i + 1; j < N; j++) w[i * N + j] = w[j * N + i] = normal(g) / Math.sqrt(N)
+    for (let i = 0; i < N; i++)
+      for (let j = i + 1; j < N; j++) w[i * N + j] = w[j * N + i] = item(g.normal([])) / Math.sqrt(N)
     return { W: { n: N, w }, patterns: [] }
   }
   const P = scenario === 'hopfield-2' ? 2 : 3
-  const g = stream(scenario === 'hopfield-2' ? 1 : 4)
-  const patterns = Array.from({ length: P }, () => randomPattern(N, () => uniform(g)))
+  const g = new Generator(keyFromPath(0, scenario === 'hopfield-2' ? 1 : 4))
+  const patterns = Array.from({ length: P }, () => randomPattern(N, () => item(g.uniform([]))))
   return { W: hebbian(patterns, N), patterns }
 }
 
 /** Seeded uniform draws for the update order. */
 function draws(seed: number) {
-  const g = stream(seed)
-  return () => uniform(g)
+  const g = new Generator(keyFromPath(0, seed))
+  return () => item(g.uniform([]))
 }
 
 /** Map cell (column, row) of a state: Gray-code positions, so neighbouring cells differ in one unit. */
@@ -82,37 +88,51 @@ const codeAt = (col: number, row: number) => gray(col) | (gray(row) << 5)
 
 const spinText = (s: ArrayLike<number>) => Array.from(s, (v) => (v > 0 ? '+' : '−')).join('')
 
+const cellsOf = (codes: Iterable<number>) => {
+  const cells = [...codes].map(cellOf)
+  return { x: cells.map((c) => c[0]), y: cells.map((c) => c[1]) }
+}
+
 /**
  * Every state of a ten-unit network on one map, coloured by energy, with the network's fixed points marked. Drag the
  * start state anywhere and step through asynchronous updates one unit at a time.
  */
 export function EnergyLandscape({ initial = 'hopfield-3' }: { initial?: LandscapeScenario }) {
-  const state = useFigureState({
-    network: choice<LandscapeScenario>(SCENARIOS, initial, { label: 'network' }),
-    temperature: slider(0, 1.5, 0, { step: 0.05, label: 'temperature T' }),
-    seed: int(1, { ge: 0, label: 'update-order seed' }),
+  const tk = useTokens()
+  const { values: p, set } = useParams({
+    network: initial as LandscapeScenario,
+    temperature: 0,
+    seed: 1,
     // The start state's map cell, moved by its handle.
-    col: slider(0, SIDE - 1, 20, { step: 1, onChart: true }),
-    row: slider(0, SIDE - 1, 9, { step: 1, onChart: true }),
+    col: 20,
+    row: 9,
   })
-  const { network: scenario, temperature, seed } = state
-  const start = codeAt(state.col, state.row)
+  const { network: scenario, temperature, seed, col, row } = p
+  const start = codeAt(col, row)
 
   const net = useMemo(() => network(scenario), [scenario])
   const energies = useMemo(() => {
-    const e = new Float64Array(1 << N)
-    for (let c = 0; c < e.length; c++) e[c] = hopfieldEnergy(net.W, spinsOf(c, N))
-    return e
+    const states = Array.from({ length: 1 << N }, (_, c) => spinsOf(c, N))
+    return Float64Array.from(hopfieldEnergies(net.W, states))
   }, [net])
-  const z = useMemo(() => AXIS.map((row) => AXIS.map((col) => energies[codeAt(col, row)])), [energies])
   const fixed = useMemo(() => {
     const out: number[] = []
     for (let c = 0; c < 1 << N; c++) if (isFixedPoint(net.W, spinsOf(c, N))) out.push(c)
     return out
   }, [net])
+  const surface = useMemo(() => {
+    const z = AXIS.map((r) => AXIS.map((c) => energies[codeAt(c, r)]))
+    let lo = Infinity
+    let hi = -Infinity
+    for (const v of energies) {
+      lo = Math.min(lo, v)
+      hi = Math.max(hi, v)
+    }
+    return heatmap(z, { x: AXIS, y: AXIS, smooth: 'cells', ramp: palette.sequential, range: [lo, hi], label: 'E' })
+  }, [energies])
 
-  const memoryCodes = useMemo(() => new Set(net.patterns.map((p) => codeOf(p))), [net])
-  const reversedCodes = useMemo(() => new Set(net.patterns.map((p) => codeOf(p.map((v) => -v)))), [net])
+  const memoryCodes = useMemo(() => new Set(net.patterns.map((q) => codeOf(q))), [net])
+  const reversedCodes = useMemo(() => new Set(net.patterns.map((q) => codeOf(q.map((v) => -v)))), [net])
 
   const traj = useMemo(
     () => runAsync(net.W, spinsOf(start, N), draws(seed), { T: temperature, maxSweeps: temperature > 0 ? 30 : 20 }),
@@ -120,9 +140,14 @@ export function EnergyLandscape({ initial = 'hopfield-3' }: { initial?: Landscap
   )
   const total = traj.sites.length
   // The walk through the updates restarts at 0 for a new run.
-  const [position, setPosition] = useState({ traj, t: 0 })
-  const shown = position.traj === traj ? Math.min(position.t, total) : 0
-  const go = (v: number) => setPosition({ traj, t: Math.max(0, Math.min(total, Math.round(v))) })
+  const pb = usePlayback(total + 1, { fps: 60 })
+  const { pause, seek } = pb
+  useEffect(() => {
+    pause()
+    seek(0)
+  }, [traj, pause, seek])
+  const shown = Math.min(pb.frame, total)
+  const go = (v: number) => seek(Math.max(0, Math.min(total, Math.round(v))))
   const spins = useMemo(() => stateAt(traj, shown), [traj, shown])
 
   // The visited states in order, one point per change of state.
@@ -137,40 +162,65 @@ export function EnergyLandscape({ initial = 'hopfield-3' }: { initial?: Landscap
     return { x: cells.map((c) => c[0]), y: cells.map((c) => c[1]) }
   }, [traj, shown])
 
-  const overlay = useMemo((): SeriesSpec[] => {
-    const points = (codes: number[]) => ({ x: codes.map((c) => cellOf(c)[0]), y: codes.map((c) => cellOf(c)[1]) })
-    const hasMemories = net.patterns.length > 0
-    const other = fixed.filter((c) => !memoryCodes.has(c) && !reversedCodes.has(c))
-    const layers: SeriesSpec[] = [{ name: 'path', type: 'line', ...path, slot: 3, showPoints: true }]
-    if (hasMemories) {
-      layers.push({ name: 'stored pattern', type: 'scatter', ...points([...memoryCodes]), slot: 0 })
-      layers.push({ name: 'reversed pattern', type: 'scatter', ...points([...reversedCodes]), slot: 1 })
-      if (other.length) layers.push({ name: 'spurious minimum', type: 'scatter', ...points(other), slot: 2 })
-    } else layers.push({ name: 'local minimum', type: 'scatter', ...points(fixed), slot: 2 })
-    return layers
-  }, [net, fixed, memoryCodes, reversedCodes, path])
-
   const code = codeOf(spins)
+  const here = cellOf(code)
+  const markers = useMemo(() => {
+    const other = fixed.filter((c) => !memoryCodes.has(c) && !reversedCodes.has(c))
+    if (net.patterns.length === 0) return [{ name: 'local minimum', ...cellsOf(fixed), colour: tk.tab2 }]
+    return [
+      { name: 'stored pattern', ...cellsOf(memoryCodes), colour: tk.tab0 },
+      { name: 'reversed pattern', ...cellsOf(reversedCodes), colour: tk.tab1 },
+      ...(other.length > 0 ? [{ name: 'spurious minimum', ...cellsOf(other), colour: tk.tab2 }] : []),
+    ]
+  }, [net, fixed, memoryCodes, reversedCodes, tk])
+
+  const buildMap = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          surface,
+          lines([{ name: 'path', ...path, colour: tk.tab3, markers: true }]),
+          points(markers.map((m) => ({ ...m, size: 8 }))),
+          points([{ name: 'now', x: [here[0]], y: [here[1]], colour: tk.fg, size: 11 }]),
+        ],
+        {
+          figure: fig,
+          aspect: 'equal',
+          x: { label: 'units 1–5 (Gray-code position)', limits: MAP_LIMITS },
+          y: { label: 'units 6–10 (Gray-code position)', limits: MAP_LIMITS },
+        },
+      ),
+    [surface, path, markers, here[0], here[1], tk],
+  )
+
   const updates = useMemo(() => Array.from({ length: total + 1 }, (_, i) => i), [total])
   const lastSite = shown > 0 ? traj.sites[shown - 1] : null
-  const series = useMemo(
-    () =>
-      [
-        { name: 'energy', x: updates, y: traj.energy, slot: 3 },
-        { name: 'now', x: [shown], y: [traj.energy[shown]], emphasis: true },
-      ] as const,
-    [updates, traj, shown],
+  // The energy axes only grow while the network stays the same.
+  const xRange = useHeldRange([0, Math.max(1, total)], scenario)
+  const yRange = useHeldRange(fitRange(traj.energy), scenario)
+  const buildEnergy = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([{ name: 'energy', x: updates, y: traj.energy, colour: tk.tab3 }]),
+          points([{ name: 'now', x: [shown], y: [traj.energy[shown]], colour: tk.fg, size: 9 }]),
+        ],
+        {
+          figure: fig,
+          legend: false,
+          x: { label: 'update', limits: xRange },
+          y: { label: 'energy E', limits: yRange },
+        },
+      ),
+    [updates, traj, shown, xRange, yRange, tk],
   )
-  const [lo, hi] = useMemo(() => [Math.min(...energies), Math.max(...energies)], [energies])
 
-  const xAxis = useAxis({ label: 'units 1–5 (Gray-code position)' })
-  const yAxis = useAxis({ label: 'units 6–10 (Gray-code position)', equal: xAxis })
-  const xAxis2 = useAxis({ label: 'update', hold: 'union' })
-  const yAxis2 = useAxis({ label: 'energy E', hold: 'union' })
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Energy landscape of a ten-unit network"
-      state={state}
+      playback={pb}
       caption={
         <>
           All 1024 states of ten ±1 units, coloured by energy (light is low). Units 1–5 set the column and units 6–10
@@ -183,50 +233,86 @@ export function EnergyLandscape({ initial = 'hopfield-3' }: { initial?: Landscap
       }
       controls={
         <>
-          <Player value={shown} onChange={go} count={total + 1} label="update" format={(v) => `update ${v}`} />
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              const [c, r] = cellOf(Math.floor(uniform(stream(seed * 7919 + start)) * (1 << N)))
-              state.set('col', c)
-              state.set('row', r)
-            }}
-          >
-            <Shuffle /> Random start
-          </Button>
-        </>
-      }
-      readouts={
-        <>
-          <Readout label="state" value={spinText(spins)} />
-          <Readout label="energy" value={formatNumber(energies[code])} />
-          <Readout label="last update" value={lastSite === null ? '–' : `unit ${lastSite + 1}`} />
-          <Readout label="fixed points" value={fixed.length} />
-          <Readout
-            label="now"
-            value={isFixedPoint(net.W, spins) ? 'at a fixed point' : traj.converged || temperature > 0 ? 'moving' : '–'}
+          <Select label="network" value={scenario} options={SCENARIOS} onChange={(v) => set({ network: v })} />
+          <NumberField
+            label="temperature T"
+            value={temperature}
+            onChange={(v) => set({ temperature: v })}
+            min={0}
+            max={1.5}
+            step={0.05}
           />
+          <NumberField
+            label="update-order seed"
+            value={seed}
+            onChange={(v) => set({ seed: v })}
+            min={0}
+            step={1}
+            integer
+            slider={false}
+          />
+          <div className="flex w-full flex-wrap items-center gap-2">
+            <div className="min-w-0 flex-1">
+              <Player controller={pb} stamp={(k) => 'update ' + k} />
+            </div>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                const [c, r] = cellOf(
+                  Math.floor(item(new Generator(keyFromPath(0, seed * 7919 + start)).uniform([])) * (1 << N)),
+                )
+                set({ col: c, row: r })
+              }}
+            >
+              <Shuffle /> Random start
+            </Button>
+          </div>
         </>
       }
+      readouts={[
+        { label: 'state', value: spinText(spins) },
+        { label: 'energy', value: formatNumber(energies[code]) },
+        { label: 'last update', value: lastSite === null ? '–' : 'unit ' + (lastSite + 1) },
+        { label: 'fixed points', value: String(fixed.length) },
+        {
+          label: 'now',
+          value: isFixedPoint(net.W, spins) ? 'at a fixed point' : traj.converged || temperature > 0 ? 'moving' : '–',
+        },
+      ]}
     >
       <div className="grid gap-4 lg:grid-cols-[3fr_2fr]">
-        <Plot
-          x={xAxis}
-          y={yAxis}
-          ariaLabel={'Energy of every state of a ten-unit network, with fixed points and the path of the current run'}
+        <div
+          role="img"
+          aria-label="Energy of every state of a ten-unit network, with fixed points and the path of the current run"
+          className="min-w-0"
         >
-          <Raster x={AXIS} y={AXIS} z={z} range={[lo, hi]} valueLabel={'E'} />
-          {seriesLayers(overlay, { live: true })}
-          {cellOf(code) && <Points x={[cellOf(code)[0]]} y={[cellOf(code)[1]]} emphasis live />}
-          <Handle {...state.handle(['col', 'row'], { label: 'start' })} />
-        </Plot>
-        <Plot x={xAxis2} y={yAxis2} height={300} ariaLabel={'Energy after each asynchronous update'}>
-          <Curve {...series[0]} />
-          <Points {...series[1]} />
-          <Handle kind="x" at={shown} label="update" onDrag={go} />
-        </Plot>
+          <ResponsiveChart
+            className="min-w-0"
+            square
+            build={buildMap}
+            overlay={
+              <DraggablePoints
+                points={[[col, row]]}
+                constrain={START_CONSTRAINT}
+                labels={['start']}
+                colour={tk.fg}
+                onChange={([q]) => {
+                  if (q) set({ col: Math.round(q[0]), row: Math.round(q[1]) })
+                }}
+              />
+            }
+          />
+        </div>
+        <div role="img" aria-label="Energy after each asynchronous update" className="min-w-0">
+          <ResponsiveChart
+            className="min-w-0"
+            aspect={1.3}
+            build={buildEnergy}
+            overlay={<DraggableLine axis="x" value={shown} onChange={go} min={0} max={total} step={1} label="update" />}
+          />
+        </div>
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

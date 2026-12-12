@@ -1,6 +1,9 @@
-import { useMemo } from 'react'
-import { choice, Figure, float, Plot, Points, Raster, Readout, slider, useAxis, useFigureState } from 'aifn-render'
-import { AXIS, SIZE, gaussianBlur, gradients, testImage, type Image } from '../_shared/image'
+import { useCallback, useMemo } from 'react'
+import { points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { Choice, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { SIZE, gaussianBlur, gradients, testImage, type Image } from '../_shared/image'
+import { IMAGE_ASPECT, imageChart, imageLayer } from '../_shared/image-chart'
 
 type Method = 'harris' | 'shi-tomasi'
 
@@ -50,83 +53,107 @@ function peaks(R: Image, threshold: number): { x: number[]; y: number[] } {
   return { x, y }
 }
 
+const METHODS: { value: Method; label: string }[] = [
+  { value: 'harris', label: 'Harris' },
+  { value: 'shi-tomasi', label: 'Shi–Tomasi' },
+]
+
 /** Harris (or Shi–Tomasi) corner response on a test image, with detected corners overlaid. */
 export function HarrisResponse() {
-  const state = useFigureState({
-    method: choice<Method>(
-      [
-        { value: 'harris', label: 'Harris' },
-        { value: 'shi-tomasi', label: 'Shi–Tomasi' },
-      ],
-      'harris',
-      { label: 'response' },
-    ),
-    k: float(0.05, {
-      min: 0.01,
-      max: 0.24,
-      step: 0.01,
-      label: 'Harris k',
-      format: (v) => v.toFixed(2),
-      when: (v) => v.method === 'harris',
-    }),
-    sigma: float(1.5, { min: 0.7, max: 3, step: 0.1, label: 'window σ (pixels)', format: (v) => v.toFixed(1) }),
-    frac: slider(0.01, 0.3, 0.05, {
-      step: 0.01,
-      label: 'threshold (fraction of max |R|)',
-      format: (v) => v.toFixed(2),
-    }),
-  })
+  const tk = useTokens()
+  const { values, set } = useParams({ method: 'harris' as Method, k: 0.05, sigma: 1.5, frac: 0.05 })
 
-  const tensor = useMemo(() => structureTensor(state.sigma), [state.sigma])
-  const R = useMemo(() => response(tensor, state.method, state.k), [tensor, state.method, state.k])
+  const tensor = useMemo(() => structureTensor(values.sigma), [values.sigma])
+  const R = useMemo(() => response(tensor, values.method, values.k), [tensor, values.method, values.k])
   const bound = useMemo(() => R.reduce((m, row) => row.reduce((mm, v) => Math.max(mm, Math.abs(v)), m), 1e-12), [R])
-  const corners = useMemo(() => peaks(R, state.frac * bound), [R, state.frac, bound])
+  const corners = useMemo(() => peaks(R, values.frac * bound), [R, values.frac, bound])
   const edgeCount = useMemo(
-    () => R.reduce((n, row) => n + row.filter((v) => v < -state.frac * bound).length, 0),
-    [R, state.frac, bound],
+    () => R.reduce((n, row) => n + row.filter((v) => v < -values.frac * bound).length, 0),
+    [R, values.frac, bound],
   )
-  const overlay = [{ name: 'corners', x: corners.x, y: corners.y, emphasis: true }] as const
+  const harris = values.method === 'harris'
 
-  const xAxis = useAxis({ label: 'column' })
-  const yAxis = useAxis({ label: 'row' })
-  const xAxis2 = useAxis({ label: 'column' })
-  const yAxis2 = useAxis({ label: 'row' })
+  const input = useMemo(() => imageLayer(INPUT, { range: [0, 1], label: 'intensity', mode: tk.mode }), [tk.mode])
+  const surface = useMemo(
+    () =>
+      imageLayer(R, {
+        range: harris ? [-bound, bound] : [0, bound],
+        signed: harris,
+        label: 'response',
+        mode: tk.mode,
+      }),
+    [R, harris, bound, tk.mode],
+  )
+  const marks = useMemo(
+    () =>
+      corners.x.length
+        ? [points([{ name: 'corners', x: corners.x, y: corners.y, colour: tk.fg, symbol: 'diamond', size: 10 }])]
+        : [],
+    [corners, tk],
+  )
+  const left = useCallback((fig: Figure) => imageChart(fig, [input, ...marks]), [input, marks])
+  const right = useCallback((fig: Figure) => imageChart(fig, [surface, ...marks]), [surface, marks])
+
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Corner response from the structure tensor"
-      state={state}
       caption="Left: the test image. Right: the corner response at every pixel, with detected corners (local maxima above the threshold) as diamonds. Harris's R = det M − k (tr M)² is positive at corners, negative along edges (one large eigenvalue) and near zero on flat regions. Raising k makes the detector stricter: points where one eigenvalue dominates turn negative. Shi–Tomasi uses the smaller eigenvalue, which is never negative. A wider integration window σ blurs the response and merges nearby corners."
-
-      readouts={
+      controls={
         <>
-          <Readout label="corners detected" value={String(corners.x.length)} />
-          {state.method === 'harris' && (
-            <>
-              <Readout label="edge pixels (R below −threshold)" value={String(edgeCount)} />
-              <Readout label="largest eigenvalue ratio accepted" value={maxRatio(state.k)} />
-            </>
-          )}
+          <Choice label="response" value={values.method} options={METHODS} onChange={(v) => set({ method: v })} />
+          {harris ? (
+            <NumberField
+              label="Harris k"
+              value={values.k}
+              onChange={(v) => set({ k: v })}
+              min={0.01}
+              max={0.24}
+              step={0.01}
+              format={(v) => v.toFixed(2)}
+            />
+          ) : null}
+          <NumberField
+            label="window σ (pixels)"
+            value={values.sigma}
+            onChange={(v) => set({ sigma: v })}
+            min={0.7}
+            max={3}
+            step={0.1}
+            format={(v) => v.toFixed(1)}
+          />
+          <NumberField
+            label="threshold (fraction of max |R|)"
+            value={values.frac}
+            onChange={(v) => set({ frac: v })}
+            min={0.01}
+            max={0.3}
+            step={0.01}
+            format={(v) => v.toFixed(2)}
+          />
         </>
       }
+      readouts={[
+        { label: 'corners detected', value: String(corners.x.length) },
+        ...(harris
+          ? [
+              { label: 'edge pixels (R below −threshold)', value: String(edgeCount) },
+              { label: 'largest eigenvalue ratio accepted', value: maxRatio(values.k) },
+            ]
+          : []),
+      ]}
     >
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <Plot x={xAxis} y={yAxis} height={320} ariaLabel={'Test image with detected corners'}>
-          <Raster x={AXIS} y={AXIS} z={INPUT} range={[0, 1]} valueLabel={'intensity'} />
-          <Points {...overlay[0]} live />
-        </Plot>
-        <Plot x={xAxis2} y={yAxis2} height={320} ariaLabel={'Corner response'}>
-          <Raster
-            x={AXIS}
-            y={AXIS}
-            z={R}
-            scale={state.method === 'harris' ? 'diverging' : 'sequential'}
-            range={state.method === 'harris' ? [-bound, bound] : [0, bound]}
-            valueLabel={'response'}
-          />
-          <Points {...overlay[0]} live />
-        </Plot>
+        <ResponsiveChart
+          className="min-w-0"
+          aspect={IMAGE_ASPECT}
+          label="Test image with detected corners"
+          build={left}
+        />
+        <ResponsiveChart className="min-w-0" aspect={IMAGE_ASPECT} label="Corner response" build={right} />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }
 

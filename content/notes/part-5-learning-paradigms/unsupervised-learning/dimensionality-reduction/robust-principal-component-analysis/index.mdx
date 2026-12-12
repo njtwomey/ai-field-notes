@@ -2,27 +2,197 @@
 title: 'Robust principal component analysis'
 kind: technique
 summary: 'Robust PCA splits a data matrix into a low-rank part plus a sparse part, $\Mmat = \Lmat + \Smat$, by minimising the nuclear norm of $\Lmat$ plus $\lambda$ times the $\ell_1$ norm of $\Smat$. Under incoherence this principal component pursuit recovers both exactly, and gross corruptions land in $\Smat$.'
-tags: [dimensionality-reduction, robust-statistics, convexity]
+tags: [dimensionality-reduction, robust-statistics, convexity, worked-example]
 aliases: ['robust PCA', 'RPCA', 'principal component pursuit', 'low-rank plus sparse decomposition']
 requires: [principal-component-analysis, singular-value-decomposition, proximal-gradient-methods]
-related: [principal-component-reconstruction-error, robust-covariance-estimation, matrix-norms]
-references: []
-status: stub
-updated: 2026-10-17
+related: [principal-component-reconstruction-error, robust-covariance-estimation, matrix-norms, lasso, compressed-sensing, randomised-and-incremental-principal-component-analysis, sparse-principal-component-analysis, anomaly-detection]
+references: [candes2011rpca, chandrasekaran2011rank, lin2010alm, cai2010, bouwmans2014, hubert2005, candes2009matrix]
+status: draft
+updated: 2026-12-11
 ---
 
+import { RobustPcaVideo } from './RobustPcaVideo'
+
 <Definition>
-To be written.
+**Robust principal component analysis** in the sense of Candès, Li, Ma and Wright takes a data matrix
+$\Mmat \in \reals^{m \times n}$ and splits it as $\Mmat = \Lmat + \Smat$, where $\Lmat$ has low rank and $\Smat$ has
+few non-zero entries of arbitrary size. **Principal component pursuit** (PCP) finds the split by solving the convex
+problem
+
+$$
+\min_{\Lmat, \Smat}\; \norm{\Lmat}_* + \lambda\norm{\Smat}_1 \quad \text{subject to} \quad \Lmat + \Smat = \Mmat,
+$$
+
+where $\norm{\Lmat}_*$ is the sum of the singular values of $\Lmat$, $\norm{\Smat}_1 = \sum_{ij}\abs{S_{ij}}$ and
+$\lambda > 0$ weighs the two terms, by default $\lambda = 1/\sqrt{\max(m, n)}$ <Cite id="candes2011rpca" />.
 </Definition>
 
 ## Problem
 
+<NoteLink to="principal-component-analysis">Principal component analysis</NoteLink> finds the rank-$k$ matrix closest to
+the data in squared error. Squared error lets one large entry dominate. Take the $3 \times 3$ matrix of ones and
+replace its top-right entry by 7. The best rank-1 approximation of that matrix is
+
+$$
+\begin{pmatrix} 1.283 & 1.283 & 6.895 \\ 0.239 & 0.239 & 1.283 \\ 0.239 & 0.239 & 1.283 \end{pmatrix}.
+$$
+
+One corrupted entry has changed every entry of the fit, and no entry equals the true value 1. In data the corrupted
+entries are often numerous and in unknown places: occluded or saturated pixels, sensor glitches, faulty records in
+a table, moving objects in front of a static scene.
+
+Earlier robust versions of PCA downweight whole observations: they estimate a
+<NoteLink to="robust-covariance-estimation">robust covariance</NoteLink> or, as ROBPCA does, discard the rows farthest
+from a robust subspace <Cite id="hubert2005" />. That works when a few rows are bad and the rest are clean. It fails
+when every row has a few bad entries, because then no row is clean. Robust PCA keeps the low-rank model of PCA and
+changes the error model: the error is no longer small and dense but large and sparse, and its support is unknown.
+
 ## Mechanism
+
+### From rank and counts to norms
+
+The natural problem is to find the split with the lowest rank plus the fewest corrupted entries,
+$\min \rank(\Lmat) + \gamma\norm{\Smat}_0$ subject to $\Lmat + \Smat = \Mmat$, where $\norm{\Smat}_0$ counts the
+non-zero entries. Rank and counts are not convex, and the problem is NP-hard in general. PCP replaces each by its
+convex envelope on the unit ball: the rank by the nuclear norm, which sums the singular values, and the count by the
+$\ell_1$ norm, which sums the absolute entries <Cite id="chandrasekaran2011rank" />. This is the same move that turns
+best-subset selection into the <NoteLink to="lasso">lasso</NoteLink> and sparse recovery into
+<NoteLink to="compressed-sensing">compressed sensing</NoteLink>. See
+<NoteLink to="matrix-norms">matrix norms</NoteLink> for the nuclear norm.
+
+### When the split is identifiable
+
+Some matrices are both low rank and sparse. The matrix with a single 1 in its corner has rank 1 and one non-zero entry,
+so it could belong to either part. The recovery theory rules such cases out with two conditions on the true parts
+$\Lmat_0$ and $\Smat_0$ <Cite id="candes2011rpca" />.
+
+- **Incoherence of $\Lmat_0$.** Write $\Lmat_0 = \Umat\Sigmamat\Vmat\transpose$ with rank $r$. Its singular vectors are
+  spread out: $\max_i \norm{\Umat\transpose\evec_i}^2 \le \mu r/m$ and
+  $\max_j \norm{\Vmat\transpose\evec_j}^2 \le \mu r/n$ for a modest constant $\mu \ge 1$, where $\evec_i$ is the
+  $i$-th standard basis vector. A low-rank matrix
+  with this property is dense, so it cannot look sparse.
+- **Random support of $\Smat_0$.** The positions of the corrupted entries are drawn uniformly at random. Their values
+  can be anything, including adversarial. A support concentrated in a few columns would look low rank.
+
+Under these conditions, Candès and colleagues proved that PCP with $\lambda = 1/\sqrt{\max(m, n)}$ returns
+$\Lmat_0$ and $\Smat_0$ exactly, with high probability, as long as the rank of $\Lmat_0$ is at most a constant times
+$\min(m, n)/(\mu\log^2\max(m, n))$ and a constant fraction of the entries are corrupted. The same $\lambda$ works for
+every rank and every corruption level in that range, so the method needs no tuning in the ideal case.
+
+### Solving it: two proximal steps and a dual step
+
+PCP is solved by the <Gloss name="admm" />, an augmented Lagrangian method that updates the two parts in turn
+<Cite id="candes2011rpca" /> <Cite id="lin2010alm" />. With a multiplier matrix $\Ymat \in \reals^{m \times n}$ and a
+penalty $\mu > 0$, the augmented Lagrangian is
+
+$$
+\begin{aligned}
+\ell(\Lmat, \Smat, \Ymat) = {} & \norm{\Lmat}_* + \lambda\norm{\Smat}_1 + \inner{\Ymat}{\Mmat - \Lmat - \Smat} \\
+& + \frac{\mu}{2}\norm{\Mmat - \Lmat - \Smat}_F^2.
+\end{aligned}
+$$
+
+Minimising over $\Lmat$ with $\Smat$ and $\Ymat$ fixed is a proximal problem for the nuclear norm, and minimising over
+$\Smat$ is a proximal problem for the $\ell_1$ norm (see
+<NoteLink to="proximal-gradient-methods">proximal gradient methods</NoteLink>). Each iteration makes three updates:
+
+$$
+\begin{aligned}
+\Lmat &\leftarrow \mathcal{D}_{1/\mu}\paren{\Mmat - \Smat + \Ymat/\mu}, \\
+\Smat &\leftarrow \mathcal{S}_{\lambda/\mu}\paren{\Mmat - \Lmat + \Ymat/\mu}, \\
+\Ymat &\leftarrow \Ymat + \mu\paren{\Mmat - \Lmat - \Smat}.
+\end{aligned}
+$$
+
+$\mathcal{S}_\tau$ is entrywise soft thresholding, $\mathcal{S}_\tau(x) = \sgn(x)\max(\abs{x} - \tau, 0)$.
+$\mathcal{D}_\tau$ is **<NoteLink to="structured-sparsity-penalties">singular value thresholding</NoteLink>**: take the
+<NoteLink to="singular-value-decomposition">SVD</NoteLink> $\Xmat = \Qmat\Sigmamat\Rmat\transpose$ and soft-threshold
+the singular values, $\mathcal{D}_\tau(\Xmat) = \Qmat\,\mathcal{S}_\tau(\Sigmamat)\,\Rmat\transpose$
+<Cite id="cai2010" />. The $\Lmat$-step zeroes every singular value below $1/\mu$, which is how the rank falls. The
+$\Smat$-step zeroes every residual entry below $\lambda/\mu$, which is how the support of $\Smat$ forms. The
+$\Ymat$-step accumulates the constraint violation, so entries the two parts fail to explain get pushed into one of
+them at the next iteration.
+
+<Derivation title="Singular value thresholding is the proximal operator of the nuclear norm">
+The claim is that $\mathcal{D}_\tau(\Xmat)$ minimises $\tau\norm{\Zmat}_* + \frac12\norm{\Zmat - \Xmat}_F^2$ over
+$\Zmat$. Let $\Zmat$ have singular values $\zeta_1 \ge \zeta_2 \ge \dots$ and let $\Xmat$ have singular values
+$\sigma_1 \ge \sigma_2 \ge \dots$. Expand the square:
+$\norm{\Zmat - \Xmat}_F^2 = \norm{\Zmat}_F^2 - 2\trace(\Zmat\transpose\Xmat) + \norm{\Xmat}_F^2$. The Frobenius norms
+depend only on the singular values. Von Neumann's trace inequality states
+$\trace(\Zmat\transpose\Xmat) \le \sum_i \zeta_i\sigma_i$, with equality when $\Zmat$ shares the singular vectors of
+$\Xmat$. So for fixed singular values the objective is smallest when $\Zmat = \Qmat\diag(\zeta)\Rmat\transpose$, and
+the problem separates into one scalar problem per singular value: minimise $\tau\zeta_i + \frac12(\zeta_i - \sigma_i)^2$
+over $\zeta_i \ge 0$. Its solution is $\zeta_i = \max(\sigma_i - \tau, 0)$, the soft threshold.
+</Derivation>
+
+Two choices of $\mu$ are common. Candès and colleagues keep $\mu = mn/(4\norm{\Mmat}_1)$ fixed, which is plain ADMM
+and converges to the minimiser. Lin, Chen and Ma grow $\mu$ geometrically from $1.25/\norm{\Mmat}_2$, which reaches a
+feasible split in a few tens of iterations <Cite id="lin2010alm" />. The figure below uses ADMM with residual
+balancing, which raises or lowers $\mu$ to keep the constraint violation and the change in $\Smat$ comparable.
+
+<RobustPcaVideo />
 
 ## Worked example
 
+Take the matrix of the Problem section, $\Mmat = \Lmat_0 + \Smat_0$ with $\Lmat_0$ the $3 \times 3$ matrix of ones and
+$\Smat_0$ zero except $(\Smat_0)_{13} = 6$. Compare the PCP objective $\norm{\Lmat}_* + \lambda\norm{\Smat}_1$ at three
+feasible splits.
+
+1. **Everything in $\Lmat$.** $\Lmat = \Mmat$, $\Smat = \zeros$. The rows of $\Mmat$ are $(1, 1, 7)$ and twice
+   $(1, 1, 1)$, so it has rank 2. Its singular values satisfy $\sigma_1^2 + \sigma_2^2 = \norm{\Mmat}_F^2 = 8 + 49 =
+   57$, and $\sigma_1\sigma_2 = 12$, the square root of the sum of squared $2 \times 2$ minors ($4 \times 6^2 = 144$).
+   So $\norm{\Mmat}_* = \sigma_1 + \sigma_2 = \sqrt{57 + 2 \cdot 12} = 9$. The objective is 9.
+2. **The true split.** $\Lmat_0$ has rank 1 with singular value 3, so $\norm{\Lmat_0}_* = 3$, and
+   $\norm{\Smat_0}_1 = 6$. The objective is $3 + 6\lambda$.
+3. **Everything in $\Smat$.** $\Lmat = \zeros$, $\Smat = \Mmat$. The objective is $\lambda\norm{\Mmat}_1 = 15\lambda$.
+
+The true split beats the first when $3 + 6\lambda < 9$, that is $\lambda < 1$, and beats the third when
+$3 + 6\lambda < 15\lambda$, that is $\lambda > 1/3$. The default $\lambda = 1/\sqrt 3 = 0.577$ lies in between: the
+three objectives are 9, 6.464 and 8.660. These three splits are not the only feasible ones, but running ADMM on
+$\Mmat$ with $\lambda = 0.577$ returns $\Lmat_0$ and $\Smat_0$ to four decimals, so the true split is the minimiser.
+At $\lambda = 1$ the solver returns $\Lmat = \Mmat$: the corruption is too cheap to keep out of the
+low-rank part. Compare the rank-1 PCA fit in the Problem section, whose error is spread over all nine entries.
+
 ## Cost
+
+Each iteration costs one SVD of an $m \times n$ matrix, $O(mn\min(m, n))$, plus $O(mn)$ for the thresholding and the
+dual step. ADMM needs tens to a few hundred iterations. Only the singular values above $1/\mu$ survive the
+thresholding, so a partial SVD that computes just those, by Lanczos iterations or a
+<NoteLink to="randomised-and-incremental-principal-component-analysis">randomised SVD</NoteLink>, cuts the cost to about
+$O(mnr)$ per iteration when the rank $r$ of $\Lmat$ is small. Non-convex alternatives fix the rank in advance and
+alternate a truncated SVD with hard thresholding of the residual; they are faster on large matrices and give up the
+convex guarantee.
 
 ## Trade-offs
 
+- **Against PCA.** PCP costs many SVDs where PCA costs one. In return, gross errors in unknown entries do not move the
+  subspace. With no corruption and a well-chosen $\lambda$, $\Smat$ stays near zero and $\Lmat$ is close to the PCA
+  fit of the same rank.
+- **Against row-wise robust methods.** Robust covariance estimators and ROBPCA reject whole observations. PCP keeps
+  every row and repairs individual entries. When whole rows are outliers, a column-sparse penalty
+  $\sum_j\norm{\Smat_{:j}}_2$ in place of $\norm{\Smat}_1$ fits better; this variant is called outlier pursuit.
+- **Dense noise.** Real data have small noise everywhere as well as large errors in a few places. The equality
+  constraint forces that noise into $\Smat$ or $\Lmat$. Stable PCP relaxes the constraint to
+  $\norm{\Mmat - \Lmat - \Smat}_F \le \delta$, with $\delta$ set from the noise level.
+- **Missing entries.** Restricting the constraint to observed entries combines PCP with
+  <NoteLink to="matrix-factorisation-for-recommendation">matrix completion</NoteLink>
+  <Cite id="candes2009matrix" />.
+
+In practice the main application is background subtraction in fixed-camera video: the frames are the columns of
+$\Mmat$, the static background is low rank, and moving objects are sparse <Cite id="bouwmans2014" />. Other uses are
+removing shadows and specular highlights from aligned face images, finding anomalies in network traffic matrices, and
+cleaning sensor arrays before a downstream <NoteLink to="anomaly-detection">anomaly detector</NoteLink>.
+
 ## Pitfalls
+
+- **Structured corruption is not sparse in the required sense.** An object that stands still in the same place for
+  many frames forms a low-rank pattern, so it ends up in $\Lmat$ as part of the background. A corrupted column or row
+  is also low rank.
+- **The default $\lambda$ assumes the theory's regime.** Its guarantee needs incoherence and a random support. With
+  structured data, inspect the rank of $\Lmat$ and the share of non-zero entries of $\Smat$, and adjust $\lambda$.
+  In the figure, $\lambda$ at twice the default lets the noise leak into $\Lmat$ once 20% of pixels are corrupted,
+  and half the default moves part of the background into $\Smat$.
+- **Units matter across columns.** The $\ell_1$ penalty treats all entries alike. Columns in different units need
+  scaling first, as for PCA.
+- **Exactly zero entries of $\Smat$ need convergence.** An early-stopped solver leaves many tiny entries in $\Smat$.
+  Count entries above a threshold rather than exact non-zeros.

@@ -1,25 +1,24 @@
-import { useContext, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo } from 'react'
+import { cartesian, histogram, lines, points, referenceLines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  Annotation,
-  Bars,
-  choice,
-  Curve,
-  Figure,
-  float,
-  formatNumber,
-  FrameContext,
-  Handle,
-  int,
+  Choice,
+  DraggablePoints,
+  FigureFrame,
+  inBox,
+  NumberField,
   Player,
-  Plot,
-  Points,
-  Readout,
-  slider,
-  useAxis,
-  useComputed,
-  useFigureState,
-} from 'aifn-render'
-import { postTrainingTrace } from 'aifn-methods/neural/post-training'
+  ResponsiveChart,
+  useJob,
+  usePlayback,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { contentStage } from '@/workers/stage'
+import { barBins } from '../../../_shared/axis-helpers'
+import { useLastResult } from '../_shared/hooks'
+import type { PreferenceInput, PreferenceRun } from '../_shared/post-training.stage'
 
 /** The unlabelled responses: fixed features φ_k in the plane. */
 const OTHERS: readonly (readonly [number, number])[] = [
@@ -43,90 +42,85 @@ const RIGHT = AT.map((k) => k + 0.2)
 const TOP = 280
 const BOTTOM = 200
 
-/** Plots inside a Figure take the frame's height; this gives the plots inside it a fixed height instead. */
-function FixedHeight({ height, children }: { height: number; children: ReactNode }) {
-  const frame = useContext(FrameContext)
-  return <FrameContext.Provider value={{ ...frame, height }}>{children}</FrameContext.Provider>
-}
+type Loss = 'dpo' | 'ipo' | 'simpo'
+type Optimiser = 'adam' | 'sgd'
+const LOSSES: { value: Loss; label: string }[] = [
+  { value: 'dpo', label: 'DPO' },
+  { value: 'ipo', label: 'IPO (β is τ)' },
+  { value: 'simpo', label: 'SimPO (γ = 0)' },
+]
+const OPTIMISERS: { value: Optimiser; label: string }[] = [
+  { value: 'adam', label: 'Adam' },
+  { value: 'sgd', label: 'SGD' },
+]
+const snap = (v: number) => Number((Math.round(v / 0.05) * 0.05).toFixed(2))
 
 export function LikelihoodDisplacement() {
-  const state = useFigureState({
-    wx: slider(-SPAN, SPAN, 1.4, { step: 0.05, onChart: true }),
-    wy: slider(-SPAN, SPAN, 0.8, { step: 0.05, onChart: true }),
-    lx: slider(-SPAN, SPAN, 1.1, { step: 0.05, onChart: true }),
-    ly: slider(-SPAN, SPAN, 1.1, { step: 0.05, onChart: true }),
-    loss: choice(
-      [
-        { value: 'dpo', label: 'DPO' },
-        { value: 'ipo', label: 'IPO (β is τ)' },
-        { value: 'simpo', label: 'SimPO (γ = 0)' },
-      ],
-      'dpo',
-      { label: 'loss' },
-    ),
-    beta: float(0.1, { gt: 0, le: 10, scale: 'log10', suggestions: [0.01, 0.1, 0.5, 2], label: 'β' }),
-    nllWeight: float(0, { ge: 0, le: 5, suggestions: [0, 0.1, 0.5, 1], label: 'NLL weight on the chosen response' }),
-    optimiser: choice(
-      [
-        { value: 'adam', label: 'Adam' },
-        { value: 'sgd', label: 'SGD' },
-      ],
-      'adam',
-      { label: 'optimiser' },
-    ),
-    learningRate: float(0.01, {
-      gt: 0,
-      le: 10,
-      scale: 'log10',
-      suggestions: [0.003, 0.01, 0.03, 0.1, 1],
-      label: 'learning rate',
-    }),
-    steps: int(300, { ge: 10, le: 2000, suggestions: [100, 300, 1000], label: 'steps' }),
+  const t = useTokens()
+  const { values: state, set } = useParams({
+    wx: 1.4,
+    wy: 0.8,
+    lx: 1.1,
+    ly: 1.1,
+    loss: 'dpo' as Loss,
+    beta: 0.1,
+    nllWeight: 0,
+    optimiser: 'adam' as Optimiser,
+    learningRate: 0.01,
+    steps: 300,
   })
   const { wx, wy, lx, ly, loss, beta, nllWeight, optimiser, learningRate, steps } = state
 
-  const run = useComputed(() => {
-    const features = [[wx, wy], [lx, ly], ...OTHERS.map((p) => [p[0], p[1]])]
-    const trace = postTrainingTrace(
-      { features, theta0: THETA0 },
-      {
-        method: 'dpo',
-        pairs: [{ chosen: 0, rejected: 1 }],
-        beta,
-        loss,
-        nllWeight,
-        optimiser,
-        learningRate,
-        steps,
-        seed: 1,
-      },
-    )
-    // The policy's mean feature Σ_k π(k) φ_k at each step: where the probability mass sits in feature space.
-    const mean = trace.map((s) =>
-      features.reduce((acc, phi, k) => [acc[0] + s.probs[k] * phi[0], acc[1] + s.probs[k] * phi[1]], [0, 0]),
-    )
-    return {
-      trace,
-      mean,
-      x: trace.map((s) => s.step),
-      logpChosen: trace.map((s) => s.logpChosen ?? NaN),
-      logpRejected: trace.map((s) => s.logpRejected ?? NaN),
-      margin: trace.map((s) => s.margin ?? NaN),
-      accuracy: trace.map((s) => s.accuracy ?? NaN),
-    }
-  }, [wx, wy, lx, ly, loss, beta, nllWeight, optimiser, learningRate, steps])
-  const r = run.value
-
-  const key = `${wx}|${wy}|${lx}|${ly}|${loss}|${beta}|${nllWeight}|${optimiser}|${learningRate}|${steps}`
-  const [pos, setPos] = useState({ key, step: 0 })
-  const step = pos.key === key ? Math.min(pos.step, r.trace.length - 1) : 0
-  const now = r.trace[step]
-
-  const path = useMemo(
-    () => ({ x: r.mean.slice(0, step + 1).map((m) => m[0]), y: r.mean.slice(0, step + 1).map((m) => m[1]) }),
-    [r.mean, step],
+  // The toy policy trains in the stage worker; the last finished run stays drawn (faded) while a new one trains.
+  const features = useMemo(() => [[wx, wy], [lx, ly], ...OTHERS.map((p) => [p[0], p[1]])], [wx, wy, lx, ly])
+  const stages = useMemo(
+    () => [
+      contentStage<undefined, PreferenceRun>({
+        name: 'training',
+        module: 'fine-tuning-and-alignment/_shared/post-training',
+        fn: 'preference',
+        input: (): PreferenceInput => ({
+          features,
+          theta0: THETA0,
+          options: { chosen: 0, rejected: 1, beta, loss, nllWeight, optimiser, learningRate, steps },
+        }),
+      }),
+    ],
+    [features, beta, loss, nllWeight, optimiser, learningRate, steps],
   )
+  const job = useJob<PreferenceRun>({
+    stages,
+    inputs: [features, beta, loss, nllWeight, optimiser, learningRate, steps],
+  })
+  const result = useLastResult(job.result)
+  const trace = result?.snapshots
+  const stale = job.phase === 'running'
+
+  const run = useMemo(
+    () =>
+      result && {
+        mean: result.mean,
+        x: result.snapshots.map((s) => s.step),
+        logpChosen: result.snapshots.map((s) => s.logpChosen),
+        logpRejected: result.snapshots.map((s) => s.logpRejected),
+        margin: result.snapshots.map((s) => s.margin),
+        accuracy: result.snapshots.map((s) => s.accuracy),
+      },
+    [result],
+  )
+
+  // The walk-through opens at step 0 for every new run.
+  const playback = usePlayback(trace?.length ?? 1, { fps: 60 })
+  const { pause, seek } = playback
+  useEffect(() => {
+    pause()
+    seek(0)
+  }, [trace, pause, seek])
+  const step = trace ? Math.min(playback.frame, trace.length - 1) : 0
+  const now = trace?.[step]
+
   const top = useMemo(() => {
+    if (!now) return 0
     let best = 0
     now.probs.forEach((p, k) => {
       if (p > now.probs[best]) best = k
@@ -134,87 +128,225 @@ export function LikelihoodDisplacement() {
     return best
   }, [now])
   const reference = useMemo(() => AT.map(() => 1 / K), [])
+  const fade = stale ? 0.4 : 1
 
-  const fx = useAxis({ label: 'feature φ₁', range: [-SPAN, SPAN] })
-  const fy = useAxis({ label: 'feature φ₂', range: [-SPAN, SPAN], equal: fx })
-  const bx = useAxis({ label: 'response', categories: NAMES })
-  const by = useAxis({ label: 'probability', range: [0, 1] })
-  const sx = useAxis({ label: 'step', integer: true, range: [0, steps] })
-  const ly1 = useAxis({ label: 'log π(y)', key })
-  const ly2 = useAxis({ label: 'margin, accuracy', key })
+  const buildFeatures = useCallback(
+    (fig: Figure) => {
+      const path = run ? run.mean.slice(0, step + 1) : []
+      const here = run?.mean[step]
+      return cartesian(
+        [
+          points([
+            {
+              name: 'unlabelled responses',
+              x: OTHERS.map((p) => p[0]),
+              y: OTHERS.map((p) => p[1]),
+              labels: OTHER_NAMES,
+              colour: t.muted,
+              size: 9,
+            },
+          ]),
+          ...(path.length
+            ? [
+                lines([
+                  {
+                    name: 'mean feature',
+                    x: path.map((m) => m[0]),
+                    y: path.map((m) => m[1]),
+                    colour: t.fg,
+                    width: 1.5,
+                    opacity: fade,
+                  },
+                ]),
+              ]
+            : []),
+          points([
+            ...(here ? [{ name: 'mean feature now', x: [here[0]], y: [here[1]], colour: t.fg, size: 7 }] : []),
+            { name: 'chosen', x: [wx], y: [wy], labels: ['W, chosen'], colour: t.tab0, size: 9 },
+            { name: 'rejected', x: [lx], y: [ly], labels: ['L, rejected'], colour: t.tab1, size: 9 },
+          ]),
+        ],
+        {
+          figure: fig,
+          aspect: 'equal',
+          x: { label: 'feature φ₁', limits: [-SPAN, SPAN] },
+          y: { label: 'feature φ₂', limits: [-SPAN, SPAN] },
+        },
+      )
+    },
+    [run, step, wx, wy, lx, ly, fade, t],
+  )
 
+  const buildPolicy = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          histogram(LEFT, { ...barBins(LEFT, reference, 0.19), name: 'π_ref', colour: t.muted, opacity: 1 }),
+          ...(now
+            ? [histogram(RIGHT, { ...barBins(RIGHT, now.probs, 0.19), name: 'π_θ', colour: t.tab2, opacity: fade })]
+            : []),
+        ],
+        {
+          figure: fig,
+          x: {
+            label: 'response',
+            limits: [-0.5, K - 0.5],
+            ticks: { interval: 1 },
+            format: (v: number) => (Number.isInteger(v) ? (NAMES[v] ?? '') : ''),
+          },
+          y: { label: 'probability', limits: [0, 1] },
+        },
+      ),
+    [reference, now, fade, t],
+  )
+
+  const buildLogp = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          ...(run
+            ? [
+                lines([
+                  { name: 'logps/chosen', x: run.x, y: run.logpChosen, colour: t.tab0, width: 2, opacity: fade },
+                  { name: 'logps/rejected', x: run.x, y: run.logpRejected, colour: t.tab1, width: 2, opacity: fade },
+                ]),
+              ]
+            : []),
+          referenceLines({ y: [LOG_REF] }, { colour: t.muted, dash: 'dashed' }),
+          referenceLines({ x: [step] }, { colour: t.fg, dash: 'solid' }),
+        ],
+        { figure: fig, x: { label: 'step', limits: [0, steps] }, y: { label: 'log π(y)' } },
+      ),
+    [run, step, steps, fade, t],
+  )
+
+  const buildRewards = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          ...(run
+            ? [
+                lines([
+                  { name: 'rewards/margins', x: run.x, y: run.margin, colour: t.tab3, width: 2, opacity: fade },
+                  { name: 'rewards/accuracies', x: run.x, y: run.accuracy, colour: t.tab4, width: 2, opacity: fade },
+                ]),
+              ]
+            : []),
+          referenceLines({ x: [step] }, { colour: t.fg, dash: 'solid' }),
+        ],
+        { figure: fig, x: { label: 'step', limits: [0, steps] }, y: { label: 'margin, accuracy' } },
+      ),
+    [run, step, steps, fade, t],
+  )
+
+  const count = trace?.length ?? 1
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Likelihood displacement"
-      state={state}
-      defaultSize="L"
+      playback={playback}
       caption="A toy policy over eight responses, π_θ(k) ∝ exp(θᵀφ_k), with fixed two-dimensional features φ_k and a uniform reference (θ₀ = 0), trained on one preference pair: chosen (W) over rejected (L). Top left: the features; drag the chosen and rejected points. The black path is the policy's mean feature Σ_k π_θ(k) φ_k up to the current step (the dot). Top right: π_ref (grey) and π_θ (green) at the current step. Bottom: TRL's metrics, logps/chosen and logps/rejected (left; the dashed line is the reference log-probability, log 1/8), rewards/margins and rewards/accuracies (right). Play the steps. For this policy the gradient of log π(chosen) − log π(rejected) with respect to θ is φ_chosen − φ_rejected, so every loss here moves θ along that difference. At the defaults the two features are close and their difference points towards E, the response furthest along it. Accuracy is 1 from the first step and the margin grows, while log π(chosen) falls from −2.08 to about −6.5 by step 300 and E, which neither label mentions, takes 0.97 of the probability. Drag rejected to the origin, so that the difference points at chosen itself, and log π(chosen) rises instead, to about −0.2; drag it onto A, where the difference still points at E, and E still takes the mass. With an NLL weight of 0.1 or more, log π(chosen) rises to about −0.8 by step 300, chosen becomes the most probable response and E ends below 0.2. The rejected response, being similar, rises too, and the margin grows about six times more slowly."
       controls={
-        <Player
-          value={step}
-          onChange={(s) => setPos({ key, step: s })}
-          count={r.trace.length}
-          label="step"
-          format={(s) => (s === 0 ? 'start: the reference policy' : `step ${s} of ${r.trace.length - 1}`)}
-        />
+        <div className="flex w-full flex-col gap-3">
+          <div className="flex flex-wrap gap-3">
+            <Choice label="loss" value={loss} options={LOSSES} onChange={(v) => set({ loss: v })} />
+            <NumberField
+              label="β"
+              value={beta}
+              onChange={(v) => set({ beta: v })}
+              min={0.001}
+              max={10}
+              log
+              ladder={[0.01, 0.1, 0.5, 2]}
+              slider={false}
+            />
+            <NumberField
+              label="NLL weight on the chosen response"
+              value={nllWeight}
+              onChange={(v) => set({ nllWeight: v })}
+              min={0}
+              max={5}
+              ladder={[0, 0.1, 0.5, 1]}
+              slider={false}
+            />
+            <Choice label="optimiser" value={optimiser} options={OPTIMISERS} onChange={(v) => set({ optimiser: v })} />
+            <NumberField
+              label="learning rate"
+              value={learningRate}
+              onChange={(v) => set({ learningRate: v })}
+              min={0.0001}
+              max={10}
+              log
+              ladder={[0.003, 0.01, 0.03, 0.1, 1]}
+              slider={false}
+            />
+            <NumberField
+              label="steps"
+              value={steps}
+              onChange={(v) => set({ steps: v })}
+              min={10}
+              max={2000}
+              integer
+              ladder={[100, 300, 1000]}
+              slider={false}
+            />
+          </div>
+          <Player
+            controller={playback}
+            stamp={(s) =>
+              stale && !trace
+                ? `training… ${Math.round(job.progress * 100)}%`
+                : s === 0
+                  ? 'start: the reference policy'
+                  : `step ${s} of ${count - 1}`
+            }
+          />
+        </div>
       }
       readouts={
-        <>
-          <Readout label="loss" value={formatNumber(now.loss)} />
-          <Readout label="logps/chosen" value={formatNumber(now.logpChosen ?? NaN)} />
-          <Readout label="logps/rejected" value={formatNumber(now.logpRejected ?? NaN)} />
-          <Readout label="rewards/margins" value={formatNumber(now.margin ?? NaN)} />
-          <Readout label="rewards/accuracies" value={formatNumber(now.accuracy ?? NaN)} />
-          <Readout label="KL(π_θ ‖ π_ref)" value={formatNumber(now.kl)} />
-          <Readout label="most probable response" value={`${NAMES[top]} (${formatNumber(now.probs[top])})`} />
-        </>
+        now
+          ? [
+              { label: 'loss', value: formatNumber(now.loss) },
+              { label: 'logps/chosen', value: formatNumber(now.logpChosen) },
+              { label: 'logps/rejected', value: formatNumber(now.logpRejected) },
+              { label: 'rewards/margins', value: formatNumber(now.margin) },
+              { label: 'rewards/accuracies', value: formatNumber(now.accuracy) },
+              { label: 'KL(π_θ ‖ π_ref)', value: formatNumber(now.kl) },
+              { label: 'most probable response', value: `${NAMES[top]} (${formatNumber(now.probs[top])})` },
+            ]
+          : [{ label: 'training', value: `${Math.round(job.progress * 100)}%` }]
       }
     >
       <div className="flex flex-col gap-3">
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <FixedHeight height={TOP}>
-            <Plot x={fx} y={fy}>
-              <Points
-                name="unlabelled responses"
-                x={OTHERS.map((p) => p[0])}
-                y={OTHERS.map((p) => p[1])}
-                labels={OTHER_NAMES}
-                muted
-                size={9}
+          <ResponsiveChart
+            aspect={360 / TOP}
+            narrowAspect={1.1}
+            build={buildFeatures}
+            overlay={
+              <DraggablePoints
+                points={[
+                  [wx, wy],
+                  [lx, ly],
+                ]}
+                constrain={inBox([-SPAN, SPAN], [-SPAN, SPAN])}
+                colour={(i) => (i === 0 ? t.tab0 : t.tab1)}
+                labels={['chosen', 'rejected']}
+                onChange={(pts) => {
+                  const [w, l] = pts
+                  if (w && l) set({ wx: snap(w[0]), wy: snap(w[1]), lx: snap(l[0]), ly: snap(l[1]) })
+                }}
               />
-              <Curve name="mean feature" x={path.x} y={path.y} emphasis width={1.5} live />
-              <Points name="mean feature now" x={[r.mean[step][0]]} y={[r.mean[step][1]]} emphasis size={7} live />
-              <Points name="chosen" x={[wx]} y={[wy]} labels={['W, chosen']} slot={0} size={9} live />
-              <Points name="rejected" x={[lx]} y={[ly]} labels={['L, rejected']} slot={1} size={9} live />
-              <Handle {...state.handle(['wx', 'wy'], { label: 'chosen' })} slot={0} />
-              <Handle {...state.handle(['lx', 'ly'], { label: 'rejected' })} slot={1} />
-            </Plot>
-          </FixedHeight>
-          <FixedHeight height={TOP}>
-            <Plot x={bx} y={by}>
-              <Bars name="π_ref" x={LEFT} y={reference} width={0.38} muted />
-              <Bars name="π_θ" x={RIGHT} y={now.probs} width={0.38} slot={2} live />
-            </Plot>
-          </FixedHeight>
+            }
+          />
+          <ResponsiveChart aspect={360 / TOP} narrowAspect={1.3} build={buildPolicy} />
         </div>
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <FixedHeight height={BOTTOM}>
-            <Plot x={sx} y={ly1}>
-              <Curve name="logps/chosen" x={r.x} y={r.logpChosen} slot={0} stale={run.stale} />
-              <Curve name="logps/rejected" x={r.x} y={r.logpRejected} slot={1} stale={run.stale} />
-              <Annotation y={LOG_REF} dashed muted />
-              <Annotation x={step} live />
-            </Plot>
-          </FixedHeight>
-          <FixedHeight height={BOTTOM}>
-            <Plot x={sx} y={ly2}>
-              <Curve name="rewards/margins" x={r.x} y={r.margin} slot={3} stale={run.stale} />
-              <Curve name="rewards/accuracies" x={r.x} y={r.accuracy} slot={4} stale={run.stale} />
-              <Annotation x={step} live />
-            </Plot>
-          </FixedHeight>
+          <ResponsiveChart aspect={360 / BOTTOM} narrowAspect={1.6} build={buildLogp} />
+          <ResponsiveChart aspect={360 / BOTTOM} narrowAspect={1.6} build={buildRewards} />
         </div>
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

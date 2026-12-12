@@ -1,34 +1,30 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+
+type Mode = 'wer_sensitivity' | 'numeral_rules' | 'disfluency_impact'
+
+const MODES: { value: Mode; label: string }[] = [
+  {
+    value: 'wer_sensitivity',
+    label: 'Evaluation Sensitivity: Normalization Pipeline vs Measured WER (Radford 2023)',
+  },
+  {
+    value: 'numeral_rules',
+    label: 'Non-Standard Words: Digit Formats vs Verbalized Spoken Length (Sproat 2001)',
+  },
+  { value: 'disfluency_impact', label: 'Disfluency Mismatch: False Deletions vs Ground Truth Retention' },
+]
 
 export function TranscriptNormalisationVisualizer() {
-  const state = useFigureState({
-    visualizerMode: choice<'wer_sensitivity' | 'numeral_rules' | 'disfluency_impact'>(
-      [
-        {
-          value: 'wer_sensitivity',
-          label: 'Evaluation Sensitivity: Normalization Pipeline vs Measured WER (Radford 2023)',
-        },
-        {
-          value: 'numeral_rules',
-          label: 'Non-Standard Words: Digit Formats vs Verbalized Spoken Length (Sproat 2001)',
-        },
-        { value: 'disfluency_impact', label: 'Disfluency Mismatch: False Deletions vs Ground Truth Retention' },
-      ],
-      'wer_sensitivity',
-      { label: 'normalization perspective' },
-    ),
-    acousticErrorBase: slider(4, 20, 8, {
-      step: 1,
-      label: 'underlying acoustic WER (%)',
-    }),
-    nswDensity: slider(2, 16, 8, {
-      step: 2,
-      label: 'non-standard words / numbers per 100 words',
-    }),
+  const { values, set } = useParams({
+    visualizerMode: 'wer_sensitivity' as Mode,
+    acousticErrorBase: 8,
+    nswDensity: 8,
   })
 
-  const { visualizerMode, acousticErrorBase, nswDensity } = state
+  const { visualizerMode, acousticErrorBase, nswDensity } = values
 
   const results = useMemo(() => {
     if (visualizerMode === 'wer_sensitivity') {
@@ -118,71 +114,116 @@ export function TranscriptNormalisationVisualizer() {
     }
   }, [visualizerMode, acousticErrorBase, nswDensity])
 
-  const axisX = useAxis({
-    label: results.axisXLabel,
-    range: results.xRange,
-  })
-
-  const axisY = useAxis({
-    label: results.axisYLabel,
-    range: results.yRange,
-  })
+  const t = useTokens()
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name:
+                visualizerMode === 'wer_sensitivity'
+                  ? 'True Acoustic Error Floor (Fully Normalized)'
+                  : visualizerMode === 'numeral_rules'
+                    ? 'Raw Written Representation (1 Token)'
+                    : 'Zero Deletion Benchmark',
+              x: results.x,
+              y: results.baseline,
+              colour: t.tab2,
+              width: 1.8,
+              dash: 'dashed',
+            },
+            {
+              name:
+                visualizerMode === 'wer_sensitivity'
+                  ? 'Measured Word Error Rate (WER)'
+                  : visualizerMode === 'numeral_rules'
+                    ? 'Expanded Spoken Word Count'
+                    : 'False Deletion Error Rate (%)',
+              x: results.x,
+              y: results.y,
+              colour: t.tab0,
+              width: 2.5,
+            },
+          ]),
+          points([{ name: 'Evaluation Stages', x: results.x, y: results.y, colour: t.tab0, size: 7 }]),
+        ],
+        {
+          figure: fig,
+          title: 'Transcript Normalization Profile',
+          x: { label: results.axisXLabel, limits: results.xRange },
+          y: { label: results.axisYLabel, limits: results.yRange },
+        },
+      ),
+    [results, visualizerMode, t],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Transcript Normalisation: Normalization Pipelines, Numeral Verbalization, and WER Sensitivity"
-      state={state}
-      hoverReadout={false}
       caption="The impact of text normalization on ASR benchmarks: The dramatic swing in measured Word Error Rate across preprocessing stages, numeric verbalization expansion, and disfluency deletion penalties."
-      readouts={
+      controls={
         <>
-          <Readout label="Benchmark Setup" value={results.stat1} />
-          <Readout label="Observed Metric" value={results.stat2} />
-          <Readout
-            label={
-              visualizerMode === 'wer_sensitivity'
+          <Select
+            label="normalization perspective"
+            value={visualizerMode}
+            options={MODES}
+            onChange={(v) => set({ visualizerMode: v })}
+          />
+          <NumberField
+            label="underlying acoustic WER (%)"
+            value={acousticErrorBase}
+            onChange={(v) => set({ acousticErrorBase: v })}
+            min={4}
+            max={20}
+            step={1}
+            integer
+          />
+          <NumberField
+            label="non-standard words / numbers per 100 words"
+            value={nswDensity}
+            onChange={(v) => set({ nswDensity: v })}
+            min={2}
+            max={16}
+            step={2}
+            integer
+          />
+        </>
+      }
+      readouts={[
+        { label: 'Benchmark Setup', value: results.stat1 },
+        { label: 'Observed Metric', value: results.stat2 },
+        {
+          label: (
+            <>
+              <span
+                aria-hidden
+                className="mr-1.5 inline-block size-2 rounded-full"
+                style={{ background: visualizerMode === 'wer_sensitivity' ? t.tab7 : t.tab0 }}
+              />
+              {visualizerMode === 'wer_sensitivity'
                 ? 'Phantom WER'
                 : visualizerMode === 'numeral_rules'
                   ? 'Expansion Status'
-                  : 'Deletion Penalty'
-            }
-            value={results.stat3}
-            color={visualizerMode === 'wer_sensitivity' ? 'var(--red-600)' : 'var(--blue-600)'}
-          />
-          <Readout label="Evaluation Rule" value={results.warning} color="var(--amber-600)" />
-        </>
-      }
+                  : 'Deletion Penalty'}
+            </>
+          ),
+          value: results.stat3,
+        },
+        {
+          label: (
+            <>
+              <span aria-hidden className="mr-1.5 inline-block size-2 rounded-full" style={{ background: t.tab3 }} />
+              Evaluation Rule
+            </>
+          ),
+          value: results.warning,
+        },
+      ]}
     >
-      <Plot x={axisX} y={axisY} title="Transcript Normalization Profile">
-        <Curve
-          name={
-            visualizerMode === 'wer_sensitivity'
-              ? 'True Acoustic Error Floor (Fully Normalized)'
-              : visualizerMode === 'numeral_rules'
-                ? 'Raw Written Representation (1 Token)'
-                : 'Zero Deletion Benchmark'
-          }
-          x={results.x}
-          y={results.baseline}
-          slot={2}
-          dashed
-          width={1.8}
-        />
-        <Curve
-          name={
-            visualizerMode === 'wer_sensitivity'
-              ? 'Measured Word Error Rate (WER)'
-              : visualizerMode === 'numeral_rules'
-                ? 'Expanded Spoken Word Count'
-                : 'False Deletion Error Rate (%)'
-          }
-          x={results.x}
-          y={results.y}
-          slot={0}
-          width={2.5}
-        />
-        <Points name="Evaluation Stages" x={results.x} y={results.y} slot={0} size={7} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

@@ -1,13 +1,10 @@
 import { Menu } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { Badge } from 'aifn-render/ui/badge'
-import { Button } from 'aifn-render/ui/button'
-import { cn } from 'aifn-render/lib/utils'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import type { Specimen } from '../specimen'
 import { FAMILIES, LAB_FAMILY, familyOf, importPath, TAXONOMY } from './families'
-import { FigurePage } from 'aifn-render/layout'
 import { hrefOf, pathKey, redirectHashRoute, revealHash, specimenPath } from './paths'
 import { Sidebar, type Entry, type LabPage, type PlaceholderPage } from './Sidebar'
+import { ICON_BUTTON } from './theme'
 
 export type { LabPage, PlaceholderPage }
 
@@ -119,19 +116,16 @@ export function Shell({ specimens, pages = [] }: { specimens: readonly Specimen[
   return (
     <div className="flex h-svh overflow-hidden bg-background text-foreground">
       <aside
-        className={cn(
-          'fixed inset-y-0 left-0 z-40 w-72 shrink-0 border-r bg-sidebar text-sidebar-foreground transition-transform md:static md:translate-x-0',
-          open ? 'translate-x-0 shadow-xl' : '-translate-x-full',
-        )}
+        className={`fixed inset-y-0 left-0 z-40 w-72 shrink-0 border-r bg-sidebar text-sidebar-foreground transition-transform md:static md:translate-x-0 ${open ? 'translate-x-0 shadow-xl' : '-translate-x-full'}`}
       >
         <Sidebar entries={entries} current={current} onSelect={go} onClose={() => setOpen(false)} />
       </aside>
       {open && <div className="fixed inset-0 z-30 bg-black/30 md:hidden" onClick={() => setOpen(false)} />}
       <main ref={main} className="min-w-0 flex-1 overflow-y-auto overscroll-contain">
         <div className="sticky top-0 z-20 flex items-center gap-2 border-b bg-background/90 px-4 py-2 backdrop-blur md:hidden">
-          <Button variant="ghost" size="icon-sm" aria-label="Open index" onClick={() => setOpen(true)}>
+          <button type="button" className={ICON_BUTTON} aria-label="Open index" onClick={() => setOpen(true)}>
             <Menu />
-          </Button>
+          </button>
           <span className="truncate text-sm font-medium">{current?.title}</span>
         </div>
         <div className="mx-auto flex w-full max-w-[1400px] flex-col gap-6 px-4 py-6 md:px-8">
@@ -145,16 +139,16 @@ export function Shell({ specimens, pages = [] }: { specimens: readonly Specimen[
 function Page({ entry }: { entry: Entry }) {
   if (entry.kind === 'page') {
     return (
-      <FigurePage scope={entry.key} key={entry.key}>
-        <PageHeader kicker="aifn lab" title={entry.title} description={entry.page.description} />
+      <Fragment key={entry.key}>
+        <PageHeader kicker="omai lab" title={entry.title} description={entry.page.description} />
         {entry.page.render()}
-      </FigurePage>
+      </Fragment>
     )
   }
 
   if (entry.kind === 'placeholder') {
     return (
-      <FigurePage scope={entry.key} key={entry.key}>
+      <Fragment key={entry.key}>
         <PageHeader
           kicker={importPath(entry.module)}
           title={entry.title}
@@ -162,16 +156,16 @@ function Page({ entry }: { entry: Entry }) {
           tags={['roadmap', 'planned']}
         />
         <PlaceholderView placeholder={entry.placeholder} />
-      </FigurePage>
+      </Fragment>
     )
   }
 
   const s = entry.specimen
   return (
-    <FigurePage scope={entry.key} key={entry.key}>
+    <Fragment key={entry.key}>
       <PageHeader kicker={importPath(s.module)} title={s.title} description={s.description} tags={s.tags} />
       <div className="flex flex-col gap-6">{s.render()}</div>
-    </FigurePage>
+    </Fragment>
   )
 }
 
@@ -180,9 +174,9 @@ function PlaceholderView({ placeholder }: { placeholder: PlaceholderPage }) {
     <div className="flex max-w-4xl flex-col gap-6">
       <div className="rounded-xl border border-dashed border-border bg-card/60 p-6 text-card-foreground">
         <div className="mb-3 flex items-center gap-2">
-          <Badge variant="outline" className="font-mono text-xs tracking-wider text-muted-foreground uppercase">
+          <span className={`${BADGE} border-border font-mono tracking-wider text-muted-foreground uppercase`}>
             Roadmap Topic
-          </Badge>
+          </span>
           <span className="text-xs text-muted-foreground">AI Field Notes · Planned Capabilities</span>
         </div>
         <h2 className="mb-2 text-xl font-semibold tracking-tight">{placeholder.title}</h2>
@@ -234,12 +228,16 @@ function PageHeader({
       {tags && tags.length > 0 && (
         <div className="flex flex-wrap gap-1 pt-1">
           {tags.map((t) => (
-            <Badge key={t} variant="secondary" className="font-normal">
+            <span key={t} className={`${BADGE} bg-secondary font-normal text-secondary-foreground`}>
               {t}
-            </Badge>
+            </span>
           ))}
         </div>
       )}
     </header>
   )
 }
+
+/** A small pill (shadcn Badge); the variant's colours are added by the caller. */
+const BADGE =
+  'inline-flex h-5 w-fit shrink-0 items-center justify-center gap-1 overflow-hidden rounded-4xl border border-transparent px-2 py-0.5 text-xs font-medium whitespace-nowrap'

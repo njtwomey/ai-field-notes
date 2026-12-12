@@ -7,10 +7,12 @@ aliases: [Hedge algorithm, exponentially weighted average forecaster, exponentia
 requires: [expectation, softmax-and-log-sum-exp]
 partOf: [online-learning]
 related: [weighted-majority, exp3, mirror-descent, follow-the-regularised-leader, adaboost, lower-bounds-for-online-learning, hoeffdings-inequality]
-references: [freund1997, cesabianchi2006, cesabianchi1997, littlestone1994, orabona2019]
+references: [freund1997, cesabianchi2006, cesabianchi1997, littlestone1994, orabona2019, auer2002b, freund1999games]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-11
 ---
+
+import { HedgeWeights } from './HedgeWeights'
 
 <Definition>
 In the **experts problem** a learner chooses, each round $t = 1, \dots, T$, a probability vector $\pvec_t$ over $N$
@@ -81,6 +83,27 @@ only logarithmically, so a million experts cost less than twice as much as forty
 <NoteLink to="lower-bounds-for-online-learning" /> shows that random losses force regret
 $(1 - o(1))\sqrt{(T\ln N)/2}$ on every algorithm.
 
+## Hedge on three loss sequences
+
+The bound holds for every sequence, but how close Hedge comes to it depends on the sequence. The figure runs Hedge
+and follow the leader (FTL), which plays the expert with the smallest cumulative loss, on three kinds of losses with
+$N = 4$ or $N = 2$ experts. Its regret curve at round $t$ is measured against the best expert over the first $t$
+rounds.
+
+- **One better expert.** The four experts lose with probabilities 0.35, 0.45, 0.5 and 0.55. At $\eta = 0.1$ and
+  $T = 1000$, Hedge's weight on expert 1 passes $0.5$ at round 72 and $0.9$ at round 354, and its regret ends at 16.2,
+  below the bound of 26.4. FTL's regret is 0: once expert 1 leads, it stays ahead, and FTL follows it from then on.
+  Stochastic losses with a gap are the easy case.
+- **Fair coins.** Every expert loses with probability $\tfrac12$. The best expert in hindsight is ahead only by
+  chance. Hedge's regret is 19.4 and FTL's 20.0 with seed 1, near the expected regret of
+  $\tfrac12\expect\brack{\max_{i \le 4}Z_i}\sqrt T = 0.515\sqrt{1000} = 16.3$ that such random losses force on every
+  algorithm, with $Z_i$ independent standard normals (see <NoteLink to="lower-bounds-for-online-learning" />).
+- **Alternating losses.** Two experts lose $(\tfrac12, 0)$, then $(0, 1)$ and $(1, 0)$ in turn. The leader changes
+  every round and is always the expert about to lose, so FTL's regret grows as $t/2$, reaching 500 at $T = 1000$.
+  Hedge's weights stay near $\tfrac12$ each, and its regret is 12.7.
+
+<HedgeWeights />
+
 ## Not knowing the horizon
 
 The tuned $\eta$ needs $T$.
@@ -103,10 +126,23 @@ $2\sqrt{(T\ln N)/2} + \sqrt{\ln N/8}$ for every $T$, a factor of 2 over the tune
 
 ## Worked example
 
-Take $N = 100$ experts and $T = 10\,000$ rounds. The tuned rate is $\eta = \sqrt{8\ln 100/10\,000} = 0.061$. The regret
-bound is $\sqrt{10\,000 \cdot 4.605/2} = 151.7$, so the average loss per round exceeds the best expert's by at most
-$0.015$. The doubling trick raises the bound to $3.41 \times 151.7 = 518$ and the anytime rate to
-$2 \times 151.7 + 0.76 = 304$.
+**Three rounds by hand.** Take $N = 3$ experts and $\eta = \ln 2$, so that each unit of cumulative loss halves an
+expert's weight, $e^{-\eta L} = 2^{-L}$. The losses are $\lvec_1 = (1, 0, 0.5)$, $\lvec_2 = (0, 1, 0.5)$ and
+$\lvec_3 = (1, 0, 0)$.
+
+1. Round 1. All cumulative losses are 0, so $\pvec_1 = (\tfrac13, \tfrac13, \tfrac13)$ and Hedge pays
+   $\inner{\pvec_1}{\lvec_1} = (1 + 0 + 0.5)/3 = 0.5$.
+2. Round 2. The cumulative losses are $(1, 0, 0.5)$, giving unnormalised weights
+   $(2^{-1}, 2^0, 2^{-0.5}) = (0.5, 1, 0.707)$ with sum $2.207$. So $\pvec_2 = (0.227, 0.453, 0.320)$, and Hedge pays
+   $0.453 \cdot 1 + 0.320 \cdot 0.5 = 0.613$.
+3. Round 3. The cumulative losses are $(1, 1, 1)$, so $\pvec_3$ is uniform again and Hedge pays $\tfrac13$.
+
+Hedge's total is $0.5 + 0.613 + 0.333 = 1.447$. The experts' totals are $(2, 1, 1)$, so the best is 1 and the regret is
+$0.447$. The bound is $\ln 3/\ln 2 + 3\ln 2/8 = 1.585 + 0.260 = 1.845$. Round 2 shows the cost of reacting: Hedge moved
+weight onto expert 2, the leader after round 1, just before expert 2 lost. **At scale.** Take $N = 100$ experts and
+$T = 10\,000$ rounds. The tuned rate is $\eta = \sqrt{8\ln 100/10\,000} = 0.061$. The regret bound is
+$\sqrt{10\,000 \cdot 4.605/2} = 151.7$, so the average loss per round exceeds the best expert's by at most $0.015$. The
+doubling trick raises the bound to $3.41 \times 151.7 = 518$ and the anytime rate to $2 \times 151.7 + 0.76 = 304$.
 
 ## Solving zero-sum games
 
@@ -123,7 +159,9 @@ $$
 
 Hence $\max_{\qvec}\bar\pvec^\top\Amat\qvec \le \min_{\pvec}\pvec^\top\Amat\bar\qvec + 2R_T/T$. Since
 $\min_{\pvec}\max_{\qvec} \ge \max_{\qvec}\min_{\pvec}$ always holds, and $R_T/T \to 0$, this proves von Neumann's
-minimax theorem, and $\bar\pvec$ is a $2R_T/T$-optimal strategy <Cite id="freund1997" />. <NoteLink
+minimax theorem, and $\bar\pvec$ is a $2R_T/T$-optimal strategy <Cite id="freund1997" /> <Cite id="freund1999games" />.
+<NoteLink to="online-learning-in-games" /> follows the strategies themselves, which cycle while their averages converge,
+and extends the argument to games with more players. <NoteLink
 to="adaboost" /> is this construction with examples as rows and weak hypotheses as columns.
 
 ## Relation to other algorithms
@@ -133,8 +171,28 @@ to="adaboost" /> is this construction with examples as rows and weak hypotheses 
   above is $2\sqrt 2 \approx 2.8$ times tighter.
 - **Mirror descent** with the entropy mirror map, the exponentiated gradient update, is Hedge with the loss vector
   replaced by a gradient (see <NoteLink to="mirror-descent" />).
-- **Bandit feedback.** When only the chosen expert's loss is seen, <NoteLink to="exp3">EXP3</NoteLink> runs Hedge on
-  importance-weighted loss estimates and pays an extra $\sqrt{N}$ in the regret.
+- **Bandit feedback.** <NoteLink to="exp3">EXP3</NoteLink> is Hedge on estimated losses; see the next section.
+
+## Bandit feedback
+
+In the experts problem the learner sees every expert's loss. In the adversarial
+<NoteLink to="multi-armed-bandit">bandit</NoteLink> problem it draws one expert $I_t \sim \pvec_t$ and sees only
+$\ell_{t,I_t}$. Hedge cannot be run directly, because the other experts' losses are unknown. EXP3 runs Hedge on the
+importance-weighted estimates
+
+$$
+\hat\ell_{t,i} = \frac{\ell_{t,i}\indicator\set{I_t = i}}{p_{t,i}},
+$$
+
+which are unbiased: $\expect[\hat\ell_{t,i}] = p_{t,i} \cdot \ell_{t,i}/p_{t,i} = \ell_{t,i}$ <Cite id="auer2002b" />.
+The potential argument above goes through in expectation, but the estimates are no longer in $[0, 1]$: an expert drawn
+with small probability gets a large estimate. Hoeffding's lemma is replaced by $e^{-x} \le 1 - x + x^2/2$ for $x \ge 0$,
+whose second-order term has expectation
+$\tfrac{\eta^2}{2}\sum_ip_{t,i}\expect[\hat\ell_{t,i}^2] = \tfrac{\eta^2}{2}\sum_i\ell_{t,i}^2 \le \eta^2N/2$ per round.
+The bound becomes $\ln N/\eta + \eta TN/2$, which is $\sqrt{2TN\ln N}$ at $\eta = \sqrt{2\ln N/(TN)}$. Seeing one loss
+instead of $N$ costs a factor of about $\sqrt N$, and a lower bound of order $\sqrt{TN}$ shows the factor is unavoidable
+<Cite id="auer2002b" />. With the bandit toggle on, the figure runs EXP3 at this rate on the same losses: with one
+better expert its regret at $T = 1000$ is 55.7, against a bound of 105.3.
 
 ## Assumptions
 

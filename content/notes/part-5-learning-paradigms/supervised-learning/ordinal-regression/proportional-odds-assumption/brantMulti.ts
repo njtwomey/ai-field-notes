@@ -1,4 +1,7 @@
-import { regularisedGammaP, sigmoid } from 'aifn-compute/numerics/special'
+import { linearModel } from 'omai-engine/linear'
+import { inv } from 'omai-engine/numerics/linalg'
+import { chdtrc, expit } from 'omai-engine/numerics/special'
+import { item, matmul, toArray, toFlat, transpose } from 'omai-engine/tensor'
 /**
  * Brant's test for inputs of any dimension D: a separate binary logit per cumulative split, the joint covariance of
  * their slopes, and a Wald test that all K − 1 slope vectors are equal, on D(K − 2) degrees of freedom.
@@ -7,54 +10,30 @@ import { regularisedGammaP, sigmoid } from 'aifn-compute/numerics/special'
 type Mat = number[][]
 
 const zeros = (r: number, c: number): Mat => Array.from({ length: r }, () => Array(c).fill(0) as number[])
-const mul = (a: Mat, b: Mat): Mat => a.map((row) => b[0].map((_, j) => row.reduce((s, v, k) => s + v * b[k][j], 0)))
-const transpose = (a: Mat): Mat => a[0].map((_, j) => a.map((row) => row[j]))
-
-/** Inverse of a symmetric positive definite matrix by Gauss–Jordan elimination with partial pivoting. */
-function inverse(a: Mat): Mat {
-  const n = a.length
-  const m = a.map((row, i) => [...row, ...row.map((_, j) => (i === j ? 1 : 0))])
-  for (let c = 0; c < n; c++) {
-    let p = c
-    for (let r = c + 1; r < n; r++) if (Math.abs(m[r][c]) > Math.abs(m[p][c])) p = r
-    ;[m[c], m[p]] = [m[p], m[c]]
-    const d = m[c][c] || 1e-12
-    for (let j = 0; j < 2 * n; j++) m[c][j] /= d
-    for (let r = 0; r < n; r++) {
-      if (r === c) continue
-      const f = m[r][c]
-      for (let j = 0; j < 2 * n; j++) m[r][j] -= f * m[c][j]
-    }
-  }
-  return m.map((row) => row.slice(n))
-}
+const mul = (a: Mat, b: Mat): Mat => toArray(matmul(a, b)) as Mat
+const inverse = (a: Mat): Mat => toArray(inv(a)) as Mat
 
 /**
- * Binary logistic regression by Newton's method with a small ridge (λ) on the slopes, which keeps the estimates finite
- * when a split separates the data. Returns the coefficients and the inverse of the penalised information.
+ * Binary logistic regression with a small ridge (λ) on the slopes, which keeps the estimates finite when a split
+ * separates the data. `x` carries the constant in its first column. Returns the coefficients (intercept first) and the
+ * inverse of the penalised information X'WX + λ diag(0, 1, …, 1).
  */
 function logit(x: number[][], t: number[], lambda: number) {
   const d = x[0].length
-  let beta = Array(d).fill(0) as number[]
-  let cov = zeros(d, d)
-  for (let it = 0; it < 50; it++) {
-    const g = beta.map((b, j) => (j === 0 ? 0 : -lambda * b))
-    const h = zeros(d, d)
-    for (let j = 1; j < d; j++) h[j][j] += lambda
-    x.forEach((xi, i) => {
-      const p = sigmoid(xi.reduce((s, v, j) => s + v * beta[j], 0))
-      const w = p * (1 - p)
-      for (let a = 0; a < d; a++) {
-        g[a] += (t[i] - p) * xi[a]
-        for (let b = 0; b < d; b++) h[a][b] += w * xi[a] * xi[b]
-      }
-    })
-    cov = inverse(h)
-    const step = cov.map((row) => row.reduce((s, v, j) => s + v * g[j], 0))
-    beta = beta.map((b, j) => b + step[j])
-    if (step.reduce((s, v) => s + Math.abs(v), 0) < 1e-9) break
-  }
-  return { beta, cov }
+  // scikit-learn's scaling: the mean deviance / 2 plus alpha/2 |w|², so alpha = λ / n matches λ/2 |w|² on the sum.
+  const fit = linearModel({ family: 'binomial', alpha: lambda / x.length, solver: 'irls', tol: 1e-10 }).fit({
+    x: x.map((xi) => xi.slice(1)),
+    y: t,
+  })
+  const beta = [fit.params.intercept, ...fit.params.coef]
+  const p = toFlat(expit(x.map((xi) => xi.reduce((s, v, j) => s + v * beta[j], 0))))
+  const h = zeros(d, d)
+  for (let j = 1; j < d; j++) h[j][j] += lambda
+  x.forEach((xi, i) => {
+    const w = p[i] * (1 - p[i])
+    for (let a = 0; a < d; a++) for (let b = 0; b < d; b++) h[a][b] += w * xi[a] * xi[b]
+  })
+  return { beta, cov: inverse(h) }
 }
 
 export type BrantResult = { chi2: number; df: number; p: number; slopes: number[][] }
@@ -70,7 +49,7 @@ export function brantTest(xs: number[][], y: number[], k: number, lambda = 1e-2)
       lambda,
     ),
   )
-  const pi = splits.map((s) => x.map((xi) => sigmoid(xi.reduce((acc, v, j) => acc + v * s.beta[j], 0))))
+  const pi = splits.map((s) => toFlat(expit(x.map((xi) => xi.reduce((acc, v, j) => acc + v * s.beta[j], 0)))))
   const D = d - 1
   const size = D * (k - 1)
   // Joint covariance of all the estimates, A⁻¹ B A⁻¹: A⁻¹ is block-diagonal with each fit's inverse information, and B
@@ -98,9 +77,9 @@ export function brantTest(xs: number[][], y: number[], k: number, lambda = 1e-2)
       C[j * D + a][(j + 1) * D + a] = -1
     }
   const diff = C.map((row) => row.reduce((s, v, i) => s + v * stacked[i], 0))
-  const S = mul(mul(C, sigma), transpose(C))
+  const S = mul(mul(C, sigma), toArray(transpose(C)) as Mat)
   const Sinv = inverse(S)
   const chi2 = diff.reduce((s, v, i) => s + v * Sinv[i].reduce((t, w, j) => t + w * diff[j], 0), 0)
   const df = D * (k - 2)
-  return { chi2, df, p: 1 - regularisedGammaP(df / 2, chi2 / 2), slopes }
+  return { chi2, df, p: item(chdtrc(df, chi2)), slopes }
 }

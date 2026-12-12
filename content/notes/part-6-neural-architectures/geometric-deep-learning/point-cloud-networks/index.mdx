@@ -143,7 +143,7 @@ is $D$'s. $D$ becomes critical, and the global feature is $(1, 0.3, 1, 1)$.
   scans can miss the extremes the network relies on.
 - **Coordinates are in a consistent frame and scale.** PointNet is not invariant to rotation, translation or scale.
   Inputs are centred and scaled to the unit sphere, and rotations are handled by augmentation, by the T-net, or by an
-  <NoteLink to="euclidean-equivariant-graph-network">equivariant network</NoteLink>.
+  equivariant network.
 - **Local geometry matters less than global shape** for plain PointNet. Tasks that depend on fine local structure need
   PointNet++, DGCNN or a point transformer.
 

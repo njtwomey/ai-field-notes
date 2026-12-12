@@ -1,7 +1,10 @@
-import { useMemo } from 'react'
-import { Area, Curve, Figure, formatNumber, int, Plot, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { band, cartesian, lines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
 import { betaPdf, betaQuantile } from '../_shared/beta'
-import { linspace, toFlat } from 'aifn-compute/foundation/tensor'
+import { linspace, toFlat } from 'omai-engine/tensor'
 
 const GRID = toFlat(linspace(0.001, 0.999, 400))
 
@@ -10,12 +13,8 @@ const GRID = toFlat(linspace(0.001, 0.999, 400))
  * Beta(a + k, b + n − k); its mean is a weighted average of the prior mean and k/n with weight n/(κ + n) on the data.
  */
 export function BetaUpdate() {
-  const state = useFigureState({
-    m: slider(0.05, 0.95, 0.3, { step: 0.05, label: 'prior mean m' }),
-    kappa: int(10, { min: 1, max: 100, suggestions: [1, 2, 10, 50, 100], label: 'prior strength κ = a + b' }),
-    n: int(20, { min: 0, max: 200, suggestions: [0, 5, 20, 100, 200], label: 'trials n' }),
-    rate: slider(0, 1, 0.7, { step: 0.01, label: 'observed success rate k/n' }),
-  })
+  const tk = useTokens()
+  const { values: state, set } = useParams({ m: 0.3, kappa: 10, n: 20, rate: 0.7 })
   const { m, kappa, n, rate } = state
 
   const r = useMemo(() => {
@@ -32,38 +31,88 @@ export function BetaUpdate() {
     const post = GRID.map((x) => betaPdf(x, a1, b1))
     const inside = GRID.map((x, i) => (x >= lo && x <= hi ? post[i] : NaN))
     const cap = Math.min(Math.max(...post, ...like) * 1.08, 40)
-    const series = [
-      { name: 'prior', x: GRID, y: prior, slot: 0, dashed: true },
-      { name: 'likelihood (normalised)', x: GRID, y: like, slot: 1 },
-      { name: 'posterior', x: GRID, y: post, slot: 2 },
-      { name: '95% credible interval', x: GRID, y: inside, slot: 2 },
-    ] as const
-    return { k, a1, b1, lo, hi, series, cap, mean: a1 / (a1 + b1), w: n / (kappa + n) }
-  }, [m, kappa, n, rate])
+    const layers = [
+      band([
+        {
+          name: '95% credible interval',
+          x: GRID,
+          lower: GRID.map(() => 0),
+          upper: inside,
+          colour: tk.tab2,
+          opacity: 0.25,
+        },
+      ]),
+      lines([
+        { name: 'prior', x: GRID, y: prior, colour: tk.tab0, dash: 'dashed' },
+        { name: 'likelihood (normalised)', x: GRID, y: like, colour: tk.tab1 },
+        { name: 'posterior', x: GRID, y: post, colour: tk.tab2 },
+      ]),
+    ]
+    return { k, a1, b1, lo, hi, layers, cap, mean: a1 / (a1 + b1), w: n / (kappa + n) }
+  }, [m, kappa, n, rate, tk])
 
-  const xAxis = useAxis({ label: 'success probability θ', range: [0, 1] })
-  const yAxis = useAxis({ label: 'density', range: [0, r.cap] })
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(r.layers, {
+        figure: fig,
+        x: { label: 'success probability θ', limits: [0, 1] },
+        y: { label: 'density', limits: [0, r.cap] },
+      }),
+    [r],
+  )
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Beta–Binomial updating"
       caption="A Beta prior with mean m and strength κ = a + b (pseudo-observations), updated with k successes in n trials. The posterior Beta(a + k, b + n − k) sits between the prior and the likelihood; its mean gives weight n/(κ + n) to the data. The shaded band is the central 95% credible interval. A strong prior needs many trials to move; with n much larger than κ the prior hardly matters."
-      state={state}
-      readouts={
+      controls={
         <>
-          <Readout label="successes k" value={`${r.k} of ${n}`} />
-          <Readout label="posterior" value={`Beta(${formatNumber(r.a1)}, ${formatNumber(r.b1)})`} />
-          <Readout label="posterior mean" value={formatNumber(r.mean)} />
-          <Readout label="95% interval" value={`[${formatNumber(r.lo)}, ${formatNumber(r.hi)}]`} />
-          <Readout label="weight on data n/(κ + n)" value={formatNumber(r.w)} />
+          <NumberField
+            label="prior mean m"
+            value={m}
+            onChange={(v) => set({ m: v })}
+            min={0.05}
+            max={0.95}
+            step={0.05}
+          />
+          <NumberField
+            label="prior strength κ = a + b"
+            value={kappa}
+            onChange={(v) => set({ kappa: v })}
+            min={1}
+            max={100}
+            integer
+            ladder={[1, 2, 10, 50, 100]}
+          />
+          <NumberField
+            label="trials n"
+            value={n}
+            onChange={(v) => set({ n: v })}
+            min={0}
+            max={200}
+            integer
+            ladder={[0, 5, 20, 100, 200]}
+          />
+          <NumberField
+            label="observed success rate k/n"
+            value={rate}
+            onChange={(v) => set({ rate: v })}
+            min={0}
+            max={1}
+            step={0.01}
+          />
         </>
       }
+      readouts={[
+        { label: 'successes k', value: `${r.k} of ${n}` },
+        { label: 'posterior', value: `Beta(${formatNumber(r.a1)}, ${formatNumber(r.b1)})` },
+        { label: 'posterior mean', value: formatNumber(r.mean) },
+        { label: '95% interval', value: `[${formatNumber(r.lo)}, ${formatNumber(r.hi)}]` },
+        { label: 'weight on data n/(κ + n)', value: formatNumber(r.w) },
+      ]}
     >
-      <Plot x={xAxis} y={yAxis} height={300}>
-        <Curve {...r.series[0]} />
-        <Curve {...r.series[1]} />
-        <Curve {...r.series[2]} />
-        <Area {...r.series[3]} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={720 / 300} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

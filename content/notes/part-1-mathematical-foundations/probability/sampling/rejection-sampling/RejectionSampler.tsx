@@ -1,18 +1,10 @@
-import { useMemo } from 'react'
-import {
-  Figure,
-  float,
-  formatNumber,
-  int,
-  Plot,
-  Readout,
-  seriesLayers,
-  type SeriesSpec,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
-import { linspace, toFlat } from 'aifn-compute/foundation/tensor'
-import { stream, uniform } from 'aifn-compute/foundation/random'
+import { useCallback, useMemo } from 'react'
+import { cartesian, histogram, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { Generator } from 'omai-engine/random'
+import { item, linspace, toFlat } from 'omai-engine/tensor'
 
 const bump = (x: number, mu: number, sd: number) => Math.exp(-0.5 * ((x - mu) / sd) ** 2)
 const unnormalised = (x: number) => 0.6 * bump(x, 0.3, 0.08) + 0.4 * bump(x, 0.72, 0.1)
@@ -24,91 +16,122 @@ const target = (x: number) => unnormalised(x) / Z
 const PEAK = Math.max(...GRID.map(target))
 const BINS = 40
 
+const WIDTH = 1 / BINS
+/** Bars 0.8 of a bin wide, as weighted bins with empty gaps between. */
+const BAR_EDGES = Array.from({ length: BINS }, (_, i) => [(i + 0.1) * WIDTH, (i + 0.9) * WIDTH]).flat()
+const BAR_CENTRES = BAR_EDGES.slice(0, -1).map((e, i) => (e + (BAR_EDGES[i + 1] ?? e)) / 2)
+const CURVE_X = toFlat(linspace(0, 1, 301))
+const CURVE_Y = CURVE_X.map(target)
+
 /**
  * Rejection sampling from a two-bump density on [0, 1] with a uniform proposal. Each proposal x gets a height
  * u · M · q(x); it is accepted when the height falls under the target density.
  */
 export function RejectionSampler() {
-  const state = useFigureState({
-    m: float(3, { min: 1, max: 6, step: 0.1, label: 'envelope constant M' }),
-    n: int(1500, { min: 200, max: 4000, step: 100, label: 'proposals' }),
-  })
+  const tk = useTokens()
+  const { values: state, set } = useParams({ m: 3, n: 1500 })
 
-  const { scatter, histogram, rate } = useMemo(() => {
-    const r = stream(4)
-    const xs: number[] = []
-    const hs: number[] = []
-    const accepted: number[] = []
-    const groups: number[] = []
+  const { proposals, heights, rate } = useMemo(() => {
+    const r = new Generator(4)
+    const accepted = { x: [] as number[], y: [] as number[] }
+    const rejected = { x: [] as number[], y: [] as number[] }
+    const kept: number[] = []
     for (let i = 0; i < state.n; i++) {
-      const x = uniform(r)
-      const h = uniform(r) * state.m
+      const x = item(r.uniform([]))
+      const h = item(r.uniform([])) * state.m
       const ok = h <= target(x)
-      xs.push(x)
-      hs.push(h)
-      groups.push(ok ? 0 : 1)
-      if (ok) accepted.push(x)
+      const into = ok ? accepted : rejected
+      into.x.push(x)
+      into.y.push(h)
+      if (ok) kept.push(x)
     }
-    const counts = new Array(BINS).fill(0)
-    for (const x of accepted) counts[Math.min(Math.floor(x * BINS), BINS - 1)]++
-    const width = 1 / BINS
+    const counts = new Array<number>(BINS).fill(0)
+    for (const x of kept) counts[Math.min(Math.floor(x * BINS), BINS - 1)]++
     return {
-      scatter: {
-        name: 'proposals',
-        type: 'scatter',
-        x: xs,
-        y: hs,
-        group: groups,
-        groupNames: ['accepted', 'rejected'],
-      } satisfies SeriesSpec,
-      histogram: {
-        name: 'accepted samples',
-        type: 'bar',
-        x: counts.map((_, i) => (i + 0.5) * width),
-        y: counts.map((c) => (accepted.length ? c / (accepted.length * width) : 0)),
-        slot: 0,
-      } satisfies SeriesSpec,
-      rate: accepted.length / state.n,
+      proposals: { accepted, rejected },
+      heights: counts.map((c) => (kept.length ? c / (kept.length * WIDTH) : 0)),
+      rate: kept.length / state.n,
     }
   }, [state.m, state.n])
 
-  const curves = useMemo((): SeriesSpec[] => {
-    const xs = toFlat(linspace(0, 1, 301))
-    return [
-      { name: 'target p(x)', type: 'line', x: xs, y: xs.map(target), slot: 2 },
-      { name: 'envelope M·q(x)', type: 'line', x: [0, 1], y: [state.m, state.m], slot: 3, dashed: true },
-    ]
-  }, [state.m])
-  const density = curves[0]
   const valid = state.m >= PEAK
 
-  const xAxis = useAxis({ label: 'x', range: [0, 1] })
-  const yAxis = useAxis({ label: 'height u·M·q(x)', range: [0, 6] })
-  const xAxis2 = useAxis({ label: 'x', range: [0, 1] })
-  const yAxis2 = useAxis({ label: 'density', range: [0, 4] })
-  return (
-    <Figure
-      title="Accept what falls under the curve"
-      state={state}
-      caption="Each proposal x is drawn uniformly on [0, 1] and given a uniform height between 0 and M. It is kept when the height falls under the target density. Kept points are uniform under the curve, so their x values follow the target. A larger M wastes more proposals: the acceptance rate is 1/M. When M drops below the peak of the target, the envelope no longer covers it, the tops of the bumps are cut off, and the histogram on the right is wrong."
+  const buildProposals = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          // One point set per class, each in its own colour and marker.
+          points(
+            [
+              { name: 'accepted', ...proposals.accepted, colour: tk.tab0, symbol: 'circle', size: 5 },
+              { name: 'rejected', ...proposals.rejected, colour: tk.tab1, symbol: 'rect', size: 5 },
+            ].filter((p) => p.x.length > 0),
+          ),
+          lines([
+            { name: 'target p(x)', x: CURVE_X, y: CURVE_Y, colour: tk.tab2 },
+            { name: 'envelope M·q(x)', x: [0, 1], y: [state.m, state.m], colour: tk.tab3, dash: 'dashed' },
+          ]),
+        ],
+        { figure: fig, x: { label: 'x', limits: [0, 1] }, y: { label: 'height u·M·q(x)', limits: [0, 6] } },
+      ),
+    [proposals, state.m, tk],
+  )
 
-      readouts={
+  const buildHistogram = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          histogram(BAR_CENTRES, {
+            bins: BAR_EDGES,
+            weights: heights.flatMap((h) => [h, 0]).slice(0, -1),
+            name: 'accepted samples',
+            colour: tk.tab0,
+          }),
+          lines([{ name: 'target p(x)', x: CURVE_X, y: CURVE_Y, colour: tk.tab2 }]),
+        ],
+        { figure: fig, x: { label: 'x', limits: [0, 1] }, y: { label: 'density', limits: [0, 4] } },
+      ),
+    [heights, tk],
+  )
+
+  return (
+    <FigureFrame
+      width="fill"
+      height="auto"
+      title="Accept what falls under the curve"
+      caption="Each proposal x is drawn uniformly on [0, 1] and given a uniform height between 0 and M. It is kept when the height falls under the target density. Kept points are uniform under the curve, so their x values follow the target. A larger M wastes more proposals: the acceptance rate is 1/M. When M drops below the peak of the target, the envelope no longer covers it, the tops of the bumps are cut off, and the histogram on the right is wrong."
+      controls={
         <>
-          <Readout label="acceptance rate" value={`${(100 * rate).toFixed(1)}%`} />
-          <Readout label="1/M" value={`${(100 / state.m).toFixed(1)}%`} />
-          <Readout label="peak of p" value={formatNumber(PEAK)} />
-          <Readout label="envelope" value={valid ? 'covers p' : 'too low: biased'} />
+          <NumberField
+            label="envelope constant M"
+            value={state.m}
+            onChange={(m) => set({ m })}
+            min={1}
+            max={6}
+            step={0.1}
+          />
+          <NumberField
+            label="proposals"
+            value={state.n}
+            onChange={(n) => set({ n })}
+            min={200}
+            max={4000}
+            step={100}
+            integer
+          />
         </>
       }
+      readouts={[
+        { label: 'acceptance rate', value: `${(100 * rate).toFixed(1)}%` },
+        { label: '1/M', value: `${(100 / state.m).toFixed(1)}%` },
+        { label: 'peak of p', value: formatNumber(PEAK) },
+        { label: 'envelope', value: valid ? 'covers p' : 'too low: biased' },
+      ]}
     >
       <div className="grid gap-4 md:grid-cols-2">
-        <Plot x={xAxis} y={yAxis} height={300}>
-          {seriesLayers([scatter, ...curves])}
-        </Plot>
-        <Plot x={xAxis2} y={yAxis2} height={300}>
-          {seriesLayers([histogram, density])}
-        </Plot>
+        <ResponsiveChart aspect={1.2} build={buildProposals} />
+        <ResponsiveChart aspect={1.2} build={buildHistogram} />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

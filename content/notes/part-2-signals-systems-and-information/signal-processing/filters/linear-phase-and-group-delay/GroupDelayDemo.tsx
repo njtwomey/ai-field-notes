@@ -1,8 +1,12 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, float, formatNumber, Plot, Readout, useAxis, useFigureState } from 'aifn-render'
-import { toFlat } from 'aifn-compute/foundation/tensor'
-import { unwrapPhase } from 'aifn-compute/signal'
-import { applyFilter, firLowpass, groupDelay, iirLowpass, response as freqz } from '../_shared/design'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { unwrap } from 'omai-engine/signal'
+import { freqz as responseAt } from 'omai-engine/systems'
+import { angle, linspace, toFlat } from 'omai-engine/tensor'
+import { applyFilter, firLowpass, groupDelay, iirLowpass } from '../_shared/design'
 
 const LENGTH = 400
 const CENTRE = 120
@@ -16,24 +20,23 @@ const FILTERS = {
   })(),
 }
 type Key = keyof typeof FILTERS
+const FILTER_OPTIONS: { value: Key; label: string }[] = (Object.keys(FILTERS) as Key[]).map((k) => ({
+  value: k,
+  label: FILTERS[k].label,
+}))
+const INDEX = Array.from({ length: LENGTH }, (_, i) => i)
 
 /**
  * A Gaussian tone burst through a filter. Its envelope is delayed by the group delay at the carrier frequency; the
  * carrier's phase is shifted by the phase delay.
  */
 export function GroupDelayDemo() {
-  const state = useFigureState({
-    key: choice<Key>(
-      (Object.keys(FILTERS) as Key[]).map((k) => ({ value: k, label: FILTERS[k].label })),
-      'butter',
-      { label: 'filter' },
-    ),
-    carrier: float(0.2, { min: 0.05, max: 0.45, step: 0.01, label: 'carrier ω₀ (×π)' }),
-  })
-  const { b, a } = FILTERS[state.key]
+  const tk = useTokens()
+  const { values, set } = useParams({ key: 'butter' as Key, carrier: 0.2 })
+  const { b, a } = FILTERS[values.key]
 
   const r = useMemo(() => {
-    const w0 = state.carrier * Math.PI
+    const w0 = values.carrier * Math.PI
     const envelope = Array.from({ length: LENGTH }, (_, n) => Math.exp(-0.5 * ((n - CENTRE) / WIDTH) ** 2))
     const x = envelope.map((e, n) => e * Math.cos(w0 * n))
     const y = applyFilter(b, a, x)
@@ -48,47 +51,52 @@ export function GroupDelayDemo() {
     const peak = env.indexOf(Math.max(...env))
     const tg = groupDelay(b, a, [w0])[0]
     // Phase delay needs the unwrapped phase at ω₀: evaluate the response on a grid from 0 to ω₀ and unwrap.
-    const grid = freqz(b, a, 256)
-    const upTo = grid.omega.map((w) => (w * w0) / Math.PI)
-    const phases = upTo.map((w) => {
-      const H = (coef: number[]) =>
-        coef.reduce((acc, c, k) => [acc[0] + c * Math.cos(w * k), acc[1] - c * Math.sin(w * k)], [0, 0])
-      const [nr, ni] = H(b)
-      const [dr, di] = H(a)
-      return Math.atan2(ni * dr - nr * di, nr * dr + ni * di)
-    })
-    const phase = toFlat(unwrapPhase(phases))[phases.length - 1]
+    const phases = toFlat(angle(responseAt(b, a, linspace(0, w0, 256)).h))
+    const phase = toFlat(unwrap(phases))[phases.length - 1]
     return { x, y, env, tg, tp: -phase / w0, measured: peak - CENTRE }
-  }, [b, a, state.carrier])
+  }, [b, a, values.carrier])
 
-  const n = Array.from({ length: LENGTH }, (_, i) => i)
-  const series = [
-    { name: 'input burst', x: n, y: r.x, muted: true },
-    { name: 'output', x: n, y: r.y, slot: 0 },
-    { name: 'output envelope', x: n, y: r.env, slot: 1, dashed: true },
-  ] as const
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'input burst', x: INDEX, y: r.x, colour: tk.muted, width: 1, opacity: 0.7 },
+            { name: 'output', x: INDEX, y: r.y, colour: tk.tab0 },
+            { name: 'output envelope', x: INDEX, y: r.env, colour: tk.tab1, dash: 'dashed' },
+          ]),
+        ],
+        { figure: fig, x: { label: 'n', limits: [0, LENGTH - 1] }, y: { label: 'amplitude', limits: [-1.1, 1.1] } },
+      ),
+    [r, tk],
+  )
 
-  const xAxis = useAxis({ label: 'n', range: [0, LENGTH - 1] })
-  const yAxis = useAxis({ label: 'amplitude', range: [-1.1, 1.1] })
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Group delay moves the envelope"
-      state={state}
       caption="A Gaussian tone burst at carrier frequency ω₀ passes through a filter. The envelope of the output is delayed by the group delay −dφ/dω at ω₀; the carrier inside it is shifted by the phase delay −φ/ω₀. For the linear-phase FIR filter the two are equal, 20 samples at every frequency. For the Butterworth filter the group delay depends on ω₀ and grows sharply near its cutoff at 0.35π, so different frequencies arrive at different times."
-
-      readouts={
+      controls={
         <>
-          <Readout label="group delay at ω₀" value={`${formatNumber(r.tg)} samples`} />
-          <Readout label="phase delay at ω₀" value={`${formatNumber(r.tp)} samples`} />
-          <Readout label="measured envelope delay" value={`${r.measured} samples`} />
+          <Select label="filter" value={values.key} options={FILTER_OPTIONS} onChange={(v) => set({ key: v })} />
+          <NumberField
+            label="carrier ω₀ (×π)"
+            value={values.carrier}
+            onChange={(v) => set({ carrier: v })}
+            min={0.05}
+            max={0.45}
+            step={0.01}
+          />
         </>
       }
+      readouts={[
+        { label: 'group delay at ω₀', value: `${formatNumber(r.tg)} samples` },
+        { label: 'phase delay at ω₀', value: `${formatNumber(r.tp)} samples` },
+        { label: 'measured envelope delay', value: `${r.measured} samples` },
+      ]}
     >
-      <Plot x={xAxis} y={yAxis} height={300}>
-        <Curve {...series[0]} />
-        <Curve {...series[1]} />
-        <Curve {...series[2]} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={720 / 300} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

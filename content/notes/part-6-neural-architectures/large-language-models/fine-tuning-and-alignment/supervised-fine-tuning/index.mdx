@@ -12,7 +12,6 @@ aliases:
     assistant-only loss,
     sequence packing,
     rejection-sampling fine-tuning,
-    sequence-level distillation,
   ]
 requires: [autoregressive-transformer-language-model, cross-entropy-and-perplexity]
 partOf: [adapting-pretrained-language-models]
@@ -20,6 +19,7 @@ related:
   [
     instruction-tuning-and-alignment,
     knowledge-distillation,
+    language-model-distillation,
     transfer-learning-and-fine-tuning,
     continual-learning,
     learning-rate-schedules,
@@ -27,7 +27,7 @@ related:
   ]
 references: [zhou2023lima, touvron2023, lambert2024, ouyang2022, kim2016, howard2023]
 status: draft
-updated: 2026-10-07
+updated: 2026-12-06
 ---
 
 <Definition>
@@ -190,7 +190,9 @@ Two consequences follow from the form of the divergence.
 
 The student is trained on teacher prefixes and generates from its own. Its errors produce prefixes the teacher never
 wrote, and SFT gives no signal on them. On-policy distillation samples responses from the student and scores each
-token with the teacher's distribution <Cite id="agarwal2024" />.
+token with the teacher's distribution <Cite id="agarwal2024" />. <NoteLink to="language-model-distillation">Language
+model distillation</NoteLink> compares the token-level, sequence-level and on-policy forms and the divergence each
+minimises.
 
 ## Data
 
@@ -308,8 +310,9 @@ on held-out prompts. Each pattern below has a common cause.
   (<Gloss name="exact-match">exact match</Gloss>, unit tests passed, judge scores) and choose checkpoints by it.
 - **<NoteLink to="training-stability-at-scale">Loss spikes</NoteLink>.** An isolated spike with a gradient-norm spike
   usually comes from one bad batch: a very long or corrupted example, or a mislabelled one. Repeated spikes or a loss
-  that climbs and stays high mean the learning rate is too high. Gradient clipping at a norm of 1.0, the usual default,
-  limits the damage of a single batch <Cite id="hf2026trlsft" />.
+  that climbs and stays high mean the learning rate is too high. <NoteLink to="gradient-clipping">Gradient
+  clipping</NoteLink> at a norm of 1.0, the usual default, limits the damage of a single batch
+  <Cite id="hf2026trlsft" />.
 
 ## Catastrophic forgetting
 
@@ -356,7 +359,7 @@ sustaining $3 \times 10^{14}$ operations per second.
   another; preference optimisation and reinforcement learning can.
 - **Data defines the ceiling.** Responses written or generated for SFT bound the quality of the result. Distillation
   copies a teacher's style more easily than its knowledge.
-- **<NoteLink to="autoregressive-transformer-language-model">Exposure bias</NoteLink>.** The model trains on reference
+- **<NoteLink to="teacher-forcing-and-exposure-bias">Exposure bias</NoteLink>.** The model trains on reference
   prefixes and generates from its own, so errors in long outputs compound.
 - **Forgetting against learning.** Settings that learn the new task faster (higher learning rate, more epochs, full
   fine-tuning) also forget more.
@@ -383,17 +386,14 @@ comparable, and a switch of convention between runs changes the effective learni
   that does not stop.
 - **Packing without boundaries.** Packed examples that attend across boundaries learn spurious context.
 - **Selecting checkpoints by evaluation loss.** Evaluation loss can rise while generated outputs improve.
-- **Contaminated evaluation.** Synthetic data and public instruction sets often contain benchmark items or paraphrases
-  of them.
+- **Contaminated evaluation.** <NoteLink to="synthetic-data">Synthetic data</NoteLink> and public instruction sets often
+  contain benchmark items or paraphrases of them.
 - **Forgetting unmeasured.** A gain on the target task can hide losses in general ability and safety that only a
   separate evaluation shows.
 
 ## Tools
 
-TRL's `SFTTrainer` applies chat templates, builds the masked labels (`completion_only_loss`, `assistant_only_loss`),
-packs with position-index resets, and accepts a PEFT configuration for adapter training <Cite id="hf2026trlsft" />.
-Transformers' `apply_chat_template` renders a conversation with the model's own template
-<Cite id="hf2026chattemplates" />. <NoteLink to="parameter-efficient-fine-tuning">Parameter-efficient
-fine-tuning</NoteLink> lists the adapter libraries and training front ends.
-<NoteLink to="bootstrapping-a-language-model-for-a-new-task">Bootstrapping a language model for a new task</NoteLink>
+The training libraries that implement this loss, with chat templates, loss masking and packing, are listed in
+<NoteLink to="adapting-pretrained-language-models">adapting pretrained language models</NoteLink>, and
+<NoteLink to="bootstrapping-a-language-model-for-a-new-task">bootstrapping a language model for a new task</NoteLink>
 walks through a complete run.

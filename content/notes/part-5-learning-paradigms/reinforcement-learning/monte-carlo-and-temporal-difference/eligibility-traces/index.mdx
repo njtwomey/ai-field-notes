@@ -5,24 +5,195 @@ summary: 'The λ-return averages all $n$-step returns with weights $(1-\lambda)\
 tags: [reinforcement-learning, temporal-difference, worked-example]
 aliases: ['TD(lambda)', 'TD(λ)', 'lambda-return', 'λ-return', 'eligibility trace', 'accumulating trace', 'replacing trace', 'Watkins''s Q(λ)', 'true online TD(λ)']
 requires: [temporal-difference-learning, n-step-bootstrapping]
-related: [generalised-advantage-estimation, actor-critic]
-references: []
-status: stub
-updated: 2026-10-17
+partOf: [reinforcement-learning]
+related: [generalised-advantage-estimation, actor-critic, monte-carlo-prediction-and-control, random-walk-prediction]
+references: [sutton1988, sutton2018, singh1996, vanseijen2014, watkins1989, munos2016, schulman2016, schulman2017, tesauro1995]
+status: draft
+updated: 2026-12-05
 ---
 
+import { TraceWalk } from './TraceWalk'
+import { LambdaSweep } from './LambdaSweep'
+
 <Definition>
-To be written.
+The **$\lambda$-return** $G_t^\lambda$ is a weighted average of all $n$-step returns from time $t$, with weight
+$(1 - \lambda)\lambda^{n-1}$ on the $n$-step return, for a parameter $\lambda \in [0, 1]$. **TD($\lambda$)** moves value
+estimates towards the $\lambda$-return without waiting for it. Each state, or each weight of a parametric estimate,
+keeps an **eligibility trace** that decays by $\gamma\lambda$ per step and grows when the state is visited. Every
+<Gloss name="td-learning" /> error then updates all states in proportion to their traces <Cite id="sutton1988" />.
 </Definition>
 
 ## Intuition
 
+A reward arrives at the end of a long corridor. TD(0) credits only the state just before the reward; earlier states
+learn of it one episode at a time, one step further back per episode. Monte Carlo credits every state in the corridor at
+once, but only when the episode ends, and with the full noise of the return.
+<NoteLink to="n-step-bootstrapping">$n$-step methods</NoteLink> sit between the two but must pick one $n$ and wait $n$
+steps before each update.
+
+An eligibility trace is a short-term memory of which states led to the present. When a TD error occurs, every state with
+a positive trace receives a share of it, the most recent states the largest share. The decay $\gamma\lambda$ sets how
+far back the credit reaches. $\lambda = 0$ gives TD(0). $\lambda = 1$ gives Monte Carlo. The update happens on every
+step, in time proportional to the number of states with traces.
+
 ## The forward view
+
+The $n$-step return from time $t$ is
+
+$$
+G_{t:t+n} = R_{t+1} + \gamma R_{t+2} + \dots + \gamma^{n-1}R_{t+n} + \gamma^n V(S_{t+n}),
+$$
+
+with $G_{t:t+n} = G_t$, the full return, when the episode ends at $T \le t + n$. The weights
+$(1 - \lambda)\lambda^{n-1}$ for $n = 1, 2, \dots$ are positive and sum to 1. In an episode that ends at time $T$, every
+$n$-step return with $n \ge T - t$ equals $G_t$, and their weights add up to $\lambda^{T-t-1}$:
+
+$$
+G_t^\lambda = (1 - \lambda)\sum_{n=1}^{T-t-1}\lambda^{n-1}G_{t:t+n} + \lambda^{T-t-1}G_t.
+$$
+
+The **offline $\lambda$-return algorithm** waits until the end of the episode and then moves each visited state towards
+its $\lambda$-return, $V(S_t) \leftarrow V(S_t) + \alpha\paren{G_t^\lambda - V(S_t)}$, with step size
+$\alpha \in (0, 1]$. This forward view looks ahead from each state to rewards it has not seen yet.
+
+The $\lambda$-return error has a simple form. Write $\delta_k = R_{k+1} + \gamma V(S_{k+1}) - V(S_k)$ for the TD error
+at step $k$, with $V$ held fixed and the value of the terminal state 0. Then
+
+$$
+G_t^\lambda - V(S_t) = \sum_{k=t}^{T-1}(\gamma\lambda)^{k-t}\,\delta_k.
+$$
+
+The $\lambda$-return error is a discounted sum of future TD errors, with discount $\gamma\lambda$ in place of $\gamma$.
+For $\lambda = 1$ it is the Monte Carlo error $G_t - V(S_t)$; for $\lambda = 0$ it is $\delta_t$ alone.
+
+<Derivation title="The λ-return error as a sum of TD errors">
+The $\lambda$-return satisfies the recursion
+$G_t^\lambda = R_{t+1} + \gamma\paren{(1 - \lambda)V(S_{t+1}) + \lambda G_{t+1}^\lambda}$, with $G_{T}^\lambda = 0$:
+with probability $1 - \lambda$ the return stops and bootstraps from $V(S_{t+1})$, otherwise it continues. Subtracting
+$V(S_t)$ and adding and subtracting $\gamma\lambda V(S_{t+1})$ gives
+$G_t^\lambda - V(S_t) = \delta_t + \gamma\lambda\paren{G_{t+1}^\lambda - V(S_{t+1})}$. Unrolling to the end of the
+episode, where both terms are 0, gives the sum.
+</Derivation>
 
 ## The backward view
 
+The forward view is not causal: the update of $V(S_t)$ needs TD errors that occur after $t$. Exchanging the order of
+summation removes the look-ahead. Over one episode, the offline $\lambda$-return algorithm changes the value of state
+$s$ by
+
+$$
+\begin{aligned}
+\Delta V(s) &= \alpha\sum_{t=0}^{T-1}\indicator[S_t = s]\sum_{k=t}^{T-1}(\gamma\lambda)^{k-t}\delta_k \\
+&= \alpha\sum_{k=0}^{T-1}\delta_k\underbrace{\sum_{t=0}^{k}(\gamma\lambda)^{k-t}\indicator[S_t = s]}_{e_k(s)}.
+\end{aligned}
+$$
+
+The inner sum $e_k(s)$ depends only on the past. It is the **accumulating trace**, and it obeys a one-line recursion:
+
+$$
+e_k(s) = \gamma\lambda\,e_{k-1}(s) + \indicator[S_k = s], \qquad e_{-1}(s) = 0.
+$$
+
+**Tabular TD($\lambda$)** keeps the traces, and at every step $k$ applies
+$V(s) \leftarrow V(s) + \alpha\,\delta_k\,e_k(s)$ to every state $s$. If $V$ is held fixed during the episode and the
+increments are applied at its end, TD($\lambda$) makes exactly the updates of the offline $\lambda$-return algorithm.
+Applied online, the two differ slightly, because later TD errors are computed with already updated values.
+
+With a parametric estimate $V_{\wvec}(s)$ and weights $\wvec \in \reals^d$, the trace is a vector of the same size as
+$\wvec$:
+
+$$
+\evec_t = \gamma\lambda\,\evec_{t-1} + \nabla_{\wvec}V_{\wvec}(S_t), \qquad \wvec \leftarrow \wvec + \alpha\,\delta_t\,\evec_t.
+$$
+
+With one-hot features, $\nabla_{\wvec}V_{\wvec}(S_t)$ is the indicator of $S_t$ and the tabular algorithm is recovered.
+The trace is cleared at the start of each episode.
+
+**Variants.** A **replacing trace** sets $e(S_t) = 1$ instead of adding 1 <Cite id="singh1996" />. A state left many
+times in a short span then cannot build up a trace above 1, which prevents the overshoot that accumulating traces cause
+at large $\alpha$ and $\lambda$ near 1. **True online TD($\lambda$)** uses the **dutch trace**
+$\evec_t = \gamma\lambda\evec_{t-1} + \paren{1 - \alpha\gamma\lambda\,\evec_{t-1}\transpose\xvec_t}\xvec_t$ for linear
+values $V_{\wvec}(s) = \wvec\transpose\xvec(s)$, with features $\xvec_t = \xvec(S_t)$, and a correction term in the
+weight update. Its weights equal, at every step, those of the online $\lambda$-return algorithm, which redoes all
+forward-view updates of the episode so far with the latest weights <Cite id="vanseijen2014" />.
+
+**Control.** Sarsa($\lambda$) keeps traces over state-action pairs. **Watkins's Q($\lambda$)** cuts all traces to zero
+after an exploratory action, since the greedy target policy would not have taken it <Cite id="watkins1989" />.
+Retrace($\lambda$) generalises the cut: each trace decays by $\gamma\lambda\min(1, \pi(a \mid s)/b(a \mid s))$, which
+keeps off-policy learning safe without cutting on every exploratory action
+<Cite id="munos2016" />.
+
+<TraceWalk />
+
+The figure follows one episode of the 19-state <NoteLink to="random-walk">random walk</NoteLink>. Before any learning
+every value is 0, so every TD error is 0 until the walk falls off an end. The final TD error then updates every state
+the walk passed through, weighted by how recently and how often it was left. TD(0) would have updated only the last
+state.
+
 ## Worked example
+
+A short episode keeps the numbers small: $\gamma = 0.9$, $\lambda = 0.5$, $\alpha = 0.1$, so $\gamma\lambda = 0.45$. All
+values start at 0. The episode visits $A$, $B$, $A$ and then terminates, with rewards 0, 0 and 1.
+
+**Backward view, accumulating traces.**
+
+1. Step 0 leaves $A$. The TD error is $\delta_0 = 0 + 0.9 \cdot V(B) - V(A) = 0$. The trace is $e(A) = 1$.
+2. Step 1 leaves $B$. The TD error is $\delta_1 = 0 + 0.9 \cdot V(A) - V(B) = 0$. The traces decay and $B$ is added:
+   $e(A) = 0.45$, $e(B) = 1$.
+3. Step 2 leaves $A$ for the terminal state. The TD error is $\delta_2 = 1 + 0 - 0 = 1$. The traces decay and $A$ is
+   added: $e(A) = 0.45 \cdot 0.45 + 1 = 1.2025$, $e(B) = 0.45$.
+4. The updates are $V(A) \leftarrow 0 + 0.1 \cdot 1 \cdot 1.2025 = 0.12025$ and
+   $V(B) \leftarrow 0 + 0.1 \cdot 1 \cdot 0.45 = 0.045$.
+
+**Forward view.** The $\lambda$-return errors are discounted sums of the TD errors $(0, 0, 1)$. From step 2 the sum is 1.
+From step 1 it is $0.45 \cdot 1 = 0.45$. From step 0 it is $0.45^2 = 0.2025$. The same value follows from the
+definition: the 1- and 2-step returns from step 0 bootstrap from zero values and equal 0, and the full return is
+$0.9^2 = 0.81$, which carries the remaining weight $\lambda^2 = 0.25$, giving $0.25 \cdot 0.81 = 0.2025$. State $A$ is
+left at steps 0 and 2, so its offline update is $0.1 \cdot (0.2025 + 1) = 0.12025$. State $B$ receives
+$0.1 \cdot 0.45 = 0.045$. Both match the backward view.
+
+**Replacing traces.** At step 2 the trace of $A$ is reset to 1 instead of rising to 1.2025, and $V(A)$ becomes 0.1.
+
+## Choosing λ
+
+<LambdaSweep />
+
+On the 19-state random walk, the error averaged over the first 10 episodes and 100 runs is lowest for $\lambda = 0.8$:
+0.263 with accumulating traces at $\alpha = 0.3$, and 0.255 with true online TD($\lambda$) at $\alpha = 0.4$. TD(0)
+reaches 0.346 at best ($\alpha = 0.8$), and constant-$\alpha$ Monte Carlo ($\lambda = 1$) 0.505 ($\alpha = 0.05$). The
+curves have the same shape as those of <NoteLink to="n-step-bootstrapping">$n$-step methods</NoteLink> on the same task,
+with $\lambda$ in the role of $n$. A larger $\lambda$ needs a smaller $\alpha$, because its targets carry more noise.
+
+## Practice
+
+- **Policy-gradient critics.** <NoteLink to="generalised-advantage-estimation">Generalised advantage
+  estimation</NoteLink> is the forward view applied to advantages:
+  $\hat A_t = \sum_{k \ge t}(\gamma\lambda)^{k-t}\delta_k$, computed backwards over a stored rollout segment
+  <Cite id="schulman2016" />. <Gloss name="ppo" /> uses $\lambda = 0.95$ and $\gamma = 0.99$ in its Atari and MuJoCo
+  experiments <Cite id="schulman2017" />.
+- **Off-policy value learning.** Deep agents with <NoteLink to="deep-q-network">replay buffers</NoteLink> compute
+  truncated $\lambda$-returns or Retrace targets over stored sequences rather than keeping online traces
+  <Cite id="munos2016" />. Online traces assume updates in time order along one trajectory, and a replay buffer that
+  samples stored transitions at random does not provide that order.
+- **Linear and tabular prediction.** Where online traces are cheap, true online TD($\lambda$) is preferred to
+  accumulating traces: it matches the online $\lambda$-return algorithm exactly and is less sensitive to $\alpha$
+  <Cite id="vanseijen2014" />. TD($\lambda$) with a neural network learned backgammon at expert level in TD-Gammon
+  <Cite id="tesauro1995" />.
 
 ## Assumptions
 
+- **Markov states for small λ.** Bootstrapping assumes the <NoteLink to="bellman-equations">Bellman equation</NoteLink>
+  holds for the states used. A larger $\lambda$ relies less on it, and $\lambda = 1$ not at all.
+- **Episodic resets.** The traces are cleared at the start of each episode. In continuing tasks they decay without
+  reset.
+- **On-policy data.** The traces above assume the data come from the policy being evaluated. Off-policy traces need
+  importance ratios or cuts.
+
 ## Pitfalls
+
+- **Accumulating traces overshoot.** With $\lambda$ near 1 and a large $\alpha$, a state left many times builds a trace
+  well above 1, and a single TD error moves its value past the target. On the random walk, accumulating traces with
+  $\lambda \ge 0.975$ diverge at $\alpha = 0.4$. Use replacing or dutch traces, or a smaller $\alpha$.
+- **λ and α interact.** The best $\alpha$ falls as $\lambda$ rises. Tuning one with the other fixed misjudges both.
+- **Cost per step.** Tabular TD($\lambda$) updates every state with a non-zero trace at every step. Implementations drop
+  traces below a small threshold.

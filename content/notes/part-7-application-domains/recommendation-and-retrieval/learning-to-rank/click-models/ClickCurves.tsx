@@ -1,5 +1,8 @@
-import { useMemo } from 'react'
-import { Curve, Figure, float, formatNumber, Plot, Readout, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
 
 const K = 10
 const RANKS = Array.from({ length: K }, (_, k) => k + 1)
@@ -9,53 +12,81 @@ const RANKS = Array.from({ length: K }, (_, k) => k + 1)
  * which the user scans down and stops at the first click, so P(examine k) = Π_{j<k}(1 − r_j).
  */
 export function ClickCurves() {
-  const state = useFigureState({
-    eta: float(1, { min: 0, max: 2, step: 0.05, label: 'position-bias exponent η' }),
-    top: float(0.4, { min: 0.05, max: 0.9, step: 0.05, label: 'relevance at rank 1' }),
-    decay: float(0.8, { min: 0.3, max: 1, step: 0.05, label: 'relevance decay per rank' }),
-  })
+  const t = useTokens()
+  const { values, set } = useParams({ eta: 1, top: 0.4, decay: 0.8 })
+  const { eta, top, decay } = values
 
-  const { series, cascadeExam, pbmExam, clicksPbm, clicksCascade } = useMemo(() => {
-    const r = RANKS.map((k) => state.top * state.decay ** (k - 1))
-    const pbmExam = RANKS.map((k) => k ** -state.eta)
+  const { r, cascadeExam, pbmExam, clicksPbm, clicksCascade } = useMemo(() => {
+    const r = RANKS.map((k) => top * decay ** (k - 1))
+    const pbmExam = RANKS.map((k) => k ** -eta)
     const cascadeExam: number[] = []
     let survive = 1
     for (const rk of r) {
       cascadeExam.push(survive)
       survive *= 1 - rk
     }
-    const series = [
-      { name: 'examination, position-based π(k)', x: RANKS, y: pbmExam, slot: 0 },
-      { name: 'examination, cascade', x: RANKS, y: cascadeExam, slot: 1 },
-      { name: 'relevance r_k', x: RANKS, y: r, dashed: true, slot: 2 },
-    ] as const
     const clicksPbm = r.reduce((s, rk, k) => s + rk * pbmExam[k], 0)
     const clicksCascade = r.reduce((s, rk, k) => s + rk * cascadeExam[k], 0)
-    return { series, cascadeExam, pbmExam, clicksPbm, clicksCascade }
-  }, [state.eta, state.top, state.decay])
+    return { r, cascadeExam, pbmExam, clicksPbm, clicksCascade }
+  }, [eta, top, decay])
 
-  const xAxis = useAxis({ label: 'rank k', range: [1, K] })
-  const yAxis = useAxis({ label: 'probability', range: [0, 1] })
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'examination, position-based π(k)', x: RANKS, y: pbmExam, colour: t.tab0 },
+            { name: 'examination, cascade', x: RANKS, y: cascadeExam, colour: t.tab1 },
+            { name: 'relevance r_k', x: RANKS, y: r, colour: t.tab2, dash: 'dashed' },
+          ]),
+        ],
+        { figure: fig, x: { label: 'rank k', limits: [1, K] }, y: { label: 'probability', limits: [0, 1] } },
+      ),
+    [pbmExam, cascadeExam, r, t],
+  )
+
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Two models of where users look"
-      state={state}
-      caption="A ranked list of ten results whose relevance decays with rank (dashed). The position-based model assumes examination depends only on rank, π(k) = k^(−η). The cascade model assumes the user reads from the top and stops at the first click, so reaching rank k requires skipping everything above it. Make the top results more relevant and the cascade's examination curve drops faster, because users stop earlier; the position-based curve does not react to relevance at all."
-
-      readouts={
+      controls={
         <>
-          <Readout label="P(examine rank 5), position-based" value={formatNumber(pbmExam[4])} />
-          <Readout label="P(examine rank 5), cascade" value={formatNumber(cascadeExam[4])} />
-          <Readout label="expected clicks, position-based" value={formatNumber(clicksPbm)} />
-          <Readout label="expected clicks, cascade" value={formatNumber(clicksCascade)} />
+          <NumberField
+            label="position-bias exponent η"
+            value={eta}
+            onChange={(v) => set({ eta: v })}
+            min={0}
+            max={2}
+            step={0.05}
+          />
+          <NumberField
+            label="relevance at rank 1"
+            value={top}
+            onChange={(v) => set({ top: v })}
+            min={0.05}
+            max={0.9}
+            step={0.05}
+          />
+          <NumberField
+            label="relevance decay per rank"
+            value={decay}
+            onChange={(v) => set({ decay: v })}
+            min={0.3}
+            max={1}
+            step={0.05}
+          />
         </>
       }
+      readouts={[
+        { label: 'P(examine rank 5), position-based', value: formatNumber(pbmExam[4]) },
+        { label: 'P(examine rank 5), cascade', value: formatNumber(cascadeExam[4]) },
+        { label: 'expected clicks, position-based', value: formatNumber(clicksPbm) },
+        { label: 'expected clicks, cascade', value: formatNumber(clicksCascade) },
+      ]}
+      caption="A ranked list of ten results whose relevance decays with rank (dashed). The position-based model assumes examination depends only on rank, π(k) = k^(−η). The cascade model assumes the user reads from the top and stops at the first click, so reaching rank k requires skipping everything above it. Make the top results more relevant and the cascade's examination curve drops faster, because users stop earlier; the position-based curve does not react to relevance at all."
     >
-      <Plot x={xAxis} y={yAxis}>
-        <Curve {...series[0]} />
-        <Curve {...series[1]} />
-        <Curve {...series[2]} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={720 / 280} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

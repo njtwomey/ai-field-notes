@@ -1,18 +1,18 @@
-import { useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
+import type { Figure } from 'omai-render/figure'
 import {
-  choice,
-  Figure,
-  formatNumber,
-  Plot,
-  Raster,
-  Readout,
-  setting,
-  slider,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  Select,
+  Choice,
+  Toggle,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { IMAGE_ASPECT, imageChart, imageLayer } from '../_shared/image-chart'
 import {
-  AXIS,
   SOBEL_X,
   SOBEL_Y,
   correlate,
@@ -65,86 +65,103 @@ function apply(img: Image, kernel: KernelName, boxSize: number, sigma: number, b
   }
 }
 
+const KERNELS: { value: KernelName; label: string }[] = [
+  { value: 'box', label: 'box' },
+  { value: 'gaussian', label: 'Gaussian' },
+  { value: 'sobel-x', label: 'Sobel x' },
+  { value: 'sobel-y', label: 'Sobel y' },
+  { value: 'log', label: 'LoG' },
+  { value: 'sharpen', label: 'sharpen' },
+]
+const BORDERS: { value: Border; label: string }[] = [
+  { value: 'zero', label: 'zero' },
+  { value: 'replicate', label: 'replicate' },
+  { value: 'reflect', label: 'reflect' },
+]
+
 /** A 64 × 64 test image and the result of filtering it with a chosen kernel and border rule. */
 export function ImageFilterExplorer() {
-  const state = useFigureState({
-    kernel: choice<KernelName>(
-      [
-        { value: 'box', label: 'box' },
-        { value: 'gaussian', label: 'Gaussian' },
-        { value: 'sobel-x', label: 'Sobel x' },
-        { value: 'sobel-y', label: 'Sobel y' },
-        { value: 'log', label: 'LoG' },
-        { value: 'sharpen', label: 'sharpen' },
-      ],
-      'gaussian',
-      { label: 'kernel' },
-    ),
-    border: choice<Border>(
-      [
-        { value: 'zero', label: 'zero' },
-        { value: 'replicate', label: 'replicate' },
-        { value: 'reflect', label: 'reflect' },
-      ],
-      'zero',
-      { label: 'border' },
-    ),
-    noisy: setting(true, 'add noise (σ = 0.08)'),
-    boxSize: slider(3, 11, 5, {
-      step: 2,
-      label: 'box size k',
-      format: (v) => `${v} × ${v}`,
-      when: (v) => v.kernel === 'box',
-    }),
-    sigma: slider(0.5, 3, 1.5, {
-      step: 0.1,
-      label: 'Gaussian σ (pixels)',
-      format: (v) => v.toFixed(1),
-      when: (v) => v.kernel === 'gaussian' || v.kernel === 'log' || v.kernel === 'sharpen',
-    }),
+  const tk = useTokens()
+  const { values, set } = useParams({
+    kernel: 'gaussian' as KernelName,
+    border: 'zero' as Border,
+    noisy: true as boolean,
+    boxSize: 5,
+    sigma: 1.5,
   })
-  const { kernel, border, noisy, boxSize, sigma } = state
+  const { kernel, border, noisy, boxSize, sigma } = values
   const input = noisy ? NOISY : CLEAN
 
   const res = useMemo(() => apply(input, kernel, boxSize, sigma, border), [input, kernel, boxSize, sigma, border])
   const [lo, hi] = useMemo(() => extent(res.out), [res])
   const bound = Math.max(Math.abs(lo), Math.abs(hi), 1e-9)
-  const outRange: [number, number] = res.signed ? [-bound, bound] : [Math.min(0, lo), Math.max(1, hi)]
   const k = res.size
 
-  const xAxis = useAxis({ label: 'column' })
-  const yAxis = useAxis({ label: 'row' })
-  const xAxis2 = useAxis({ label: 'column' })
-  const yAxis2 = useAxis({ label: 'row' })
+  const inputLayer = useMemo(
+    () => imageLayer(input, { range: [0, 1], label: 'intensity', mode: tk.mode }),
+    [input, tk.mode],
+  )
+  const outputLayer = useMemo(
+    () =>
+      imageLayer(res.out, {
+        range: res.signed ? [-bound, bound] : [Math.min(0, lo), Math.max(1, hi)],
+        signed: res.signed,
+        label: 'output',
+        mode: tk.mode,
+      }),
+    [res, bound, lo, hi, tk.mode],
+  )
+  const left = useCallback((fig: Figure) => imageChart(fig, [inputLayer]), [inputLayer])
+  const right = useCallback((fig: Figure) => imageChart(fig, [outputLayer]), [outputLayer])
+
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Filtering an image with a kernel"
       caption="Left: the input. Right: the filtered image. Box and Gaussian kernels average and blur; the Gaussian has no ringing and is isotropic. Sobel kernels respond to horizontal and vertical intensity changes with a sign. The Laplacian of Gaussian (LoG) is zero on flat regions and changes sign across an edge. Unsharp masking adds back what a Gaussian blur removes. Switch the border rule to zero padding and watch a dark frame appear at the image boundary."
-      state={state}
-      readouts={
+      controls={
         <>
-          <Readout label="kernel size" value={`${k} × ${k}`} />
-          <Readout label="multiply-adds per pixel, direct" value={String(k * k)} />
-          <Readout label="separable" value={res.separable ? `yes: ${2 * k} per pixel` : 'no'} />
-          <Readout label="output range" value={`${formatNumber(lo)} to ${formatNumber(hi)}`} />
+          <Select label="kernel" value={kernel} options={KERNELS} onChange={(v) => set({ kernel: v })} />
+          <Choice label="border" value={border} options={BORDERS} onChange={(v) => set({ border: v })} />
+          <Toggle label="add noise (σ = 0.08)" value={noisy} onChange={(v) => set({ noisy: v })} />
+          {kernel === 'box' ? (
+            <NumberField
+              label="box size k"
+              value={boxSize}
+              onChange={(v) => set({ boxSize: v })}
+              min={3}
+              max={11}
+              step={2}
+              integer
+              format={(v) => `${v} × ${v}`}
+              draftText={(v) => String(v)}
+            />
+          ) : null}
+          {kernel === 'gaussian' || kernel === 'log' || kernel === 'sharpen' ? (
+            <NumberField
+              label="Gaussian σ (pixels)"
+              value={sigma}
+              onChange={(v) => set({ sigma: v })}
+              min={0.5}
+              max={3}
+              step={0.1}
+              format={(v) => v.toFixed(1)}
+            />
+          ) : null}
         </>
       }
+      readouts={[
+        { label: 'kernel size', value: `${k} × ${k}` },
+        { label: 'multiply-adds per pixel, direct', value: String(k * k) },
+        { label: 'separable', value: res.separable ? `yes: ${2 * k} per pixel` : 'no' },
+        { label: 'output range', value: `${formatNumber(lo)} to ${formatNumber(hi)}` },
+      ]}
     >
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <Plot x={xAxis} y={yAxis} height={320} ariaLabel={'Input test image'}>
-          <Raster x={AXIS} y={AXIS} z={input} range={[0, 1]} valueLabel={'intensity'} />
-        </Plot>
-        <Plot x={xAxis2} y={yAxis2} height={320} ariaLabel={'Filtered image'}>
-          <Raster
-            x={AXIS}
-            y={AXIS}
-            z={res.out}
-            scale={res.signed ? 'diverging' : 'sequential'}
-            range={outRange}
-            valueLabel={'output'}
-          />
-        </Plot>
+        <ResponsiveChart className="min-w-0" aspect={IMAGE_ASPECT} label="Input test image" build={left} />
+        <ResponsiveChart className="min-w-0" aspect={IMAGE_ASPECT} label="Filtered image" build={right} />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

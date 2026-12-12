@@ -1,29 +1,26 @@
-import { useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines } from 'omai-render/charts'
+import { extentOf, niceRange, padRange, type Figure } from 'omai-render/figure'
 import {
-  choice,
-  Figure,
-  formatNumber,
-  Handle,
-  Plot,
-  Readout,
-  seriesLayers,
-  type SeriesSpec,
-  slider,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-  useAxis,
-  useComputed,
-  useFigureState,
-} from 'aifn-render'
+  Choice,
+  DraggableLine,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { cn } from '@/lib/utils'
 import { type KnotPath, larsPathsData } from '../_shared/diabetes'
-import { featureStyle } from '../_shared/features'
+import { featureCurveStyle } from '../_shared/featureCurves'
 
 type Method = 'lar' | 'lasso'
+const METHODS: { value: Method; label: string }[] = [
+  { value: 'lar', label: 'LARS' },
+  { value: 'lasso', label: 'LARS–lasso' },
+]
 
 /** Coefficients at ‖w‖₁ = t: the paths are straight lines between consecutive knots. */
 function at(path: KnotPath, t: number): number[] {
@@ -35,56 +32,80 @@ function at(path: KnotPath, t: number): number[] {
   return path.coef.map((row) => row[k - 1] + f * (row[k] - row[k - 1]))
 }
 
-/** LARS and LARS–lasso paths on the diabetes data, from the engine's `leastAngleRegression`. */
+/** LARS and LARS–lasso paths on the diabetes data, from the engine's `larsPath`. */
 export function LarsPaths() {
-  const data = useComputed(larsPathsData, [], { mode: 'release' }).value
-  const state = useFigureState({
-    method: choice<Method>(
-      [
-        { value: 'lar', label: 'LARS' },
-        { value: 'lasso', label: 'LARS–lasso' },
-      ],
-      'lasso',
-      { label: 'method' },
-    ),
-    // Position along the path as a fraction of the OLS solution's ‖w‖₁, so one control serves both methods.
-    t: slider(0, 1, 0.4, { step: 0.005, label: '‖w‖₁ as a fraction of the OLS ‖w‖₁' }),
-  })
+  const t = useTokens()
+  const data = useMemo(() => larsPathsData(), [])
+  // Position along the path as a fraction of the OLS solution's ‖w‖₁, so one control serves both methods.
+  const { values: state, set } = useParams({ method: 'lasso' as Method, t: 0.4 })
   const path = data[state.method]
   const max = path.l1Norm[path.l1Norm.length - 1]
   const shown = state.t * max
-  const xAxis = useAxis({ label: '‖w‖₁', hold: 'union' })
-  const yAxis = useAxis({ label: 'coefficient', hold: 'union' })
 
-  const series = useMemo(
-    (): SeriesSpec[] =>
-      data.features.map((name, j) => ({
-        type: 'line',
-        x: path.l1Norm,
-        y: path.coef[j],
-        ...featureStyle(name),
-      })),
-    [path, data],
+  const curves = useMemo(
+    () => data.features.map((name, j) => ({ x: path.l1Norm, y: path.coef[j], ...featureCurveStyle(t, name) })),
+    [path, data, t],
+  )
+  // Both methods end at the same OLS solution, so one pair of ranges covers both.
+  const ranges = useMemo(() => {
+    const all = [data.lar, data.lasso]
+    return {
+      x: [0, Math.max(...all.map((p) => p.l1Norm[p.l1Norm.length - 1]))] as [number, number],
+      y: niceRange(padRange(extentOf(all.flatMap((p) => p.coef.flat())) ?? [-1, 1], 0.04)),
+    }
+  }, [data])
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian([lines(curves)], {
+        figure: fig,
+        x: { label: '‖w‖₁', limits: ranges.x },
+        y: { label: 'coefficient', limits: [ranges.y[0], ranges.y[1]] },
+      }),
+    [curves, ranges],
   )
   const coef = at(path, shown)
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Least-angle regression on the diabetes data"
-      state={state}
       caption="Coefficients against ‖w‖₁, the total absolute size of the fit, from the empty model (left) to OLS (right). Each kink is a knot where a feature joins the active set. In plain LARS the ten features enter in ten steps and never leave. With the lasso modification, the coefficient of s3 reaches zero at α = 0.104 and s3 leaves the active set; it rejoins at α = 0.062 and ends with the opposite sign. The LARS–lasso path is exactly the lasso path. The table lists each change to the active set with the α at which it happens, in the lasso's scaling. Drag the ‖w‖₁ line to read the coefficients anywhere along the path."
-      readouts={
+      controls={
         <>
-          <Readout label="‖w‖₁" value={formatNumber(shown)} />
-          <Readout label="knots" value={path.l1Norm.length - 1} />
-          <Readout label="active features" value={coef.filter((c) => Math.abs(c) > 1e-9).length} />
+          <Choice label="method" value={state.method} options={METHODS} onChange={(v) => set({ method: v })} />
+          <NumberField
+            label="‖w‖₁ as a fraction of the OLS ‖w‖₁"
+            value={state.t}
+            onChange={(v) => set({ t: v })}
+            min={0}
+            max={1}
+            step={0.005}
+          />
         </>
       }
+      readouts={[
+        { label: '‖w‖₁', value: formatNumber(shown) },
+        { label: 'knots', value: path.l1Norm.length - 1 },
+        { label: 'active features', value: coef.filter((c) => Math.abs(c) > 1e-9).length },
+      ]}
     >
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_240px]">
-        <Plot x={xAxis} y={yAxis} height={360}>
-          {seriesLayers(series)}
-          <Handle kind="x" at={shown} label="‖w‖₁" onDrag={(x) => state.set('t', Math.min(1, Math.max(0, x / max)))} />
-        </Plot>
+        <ResponsiveChart
+          className="min-w-0"
+          aspect={720 / 360}
+          narrowAspect={1.1}
+          build={build}
+          overlay={
+            <DraggableLine
+              axis="x"
+              value={shown}
+              onChange={(x) => set({ t: Math.min(1, Math.max(0, x / max)) })}
+              min={0}
+              max={max}
+              label="‖w‖₁"
+            />
+          }
+        />
         <div className="space-y-4">
           <Table>
             <TableHeader>
@@ -106,6 +127,6 @@ export function LarsPaths() {
           </Table>
         </div>
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

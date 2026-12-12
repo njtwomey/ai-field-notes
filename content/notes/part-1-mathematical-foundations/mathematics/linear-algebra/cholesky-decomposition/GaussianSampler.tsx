@@ -1,56 +1,49 @@
-import { useMemo } from 'react'
-import {
-  Figure,
-  float,
-  formatNumber,
-  int,
-  Plot,
-  Readout,
-  seriesLayers,
-  type SeriesSpec,
-  slider,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
-import { linspace, toFlat } from 'aifn-compute/foundation/tensor'
-import { normal, stream } from 'aifn-compute/foundation/random'
-import { cholesky2, eigh2 } from 'aifn-compute/numerics/linalg'
+import { useCallback, useMemo } from 'react'
+import { cholesky, eigh } from 'omai-engine/numerics/linalg'
+import { key, normal } from 'omai-engine/random'
+import { cov } from 'omai-engine/stats'
+import { linspace, matmul, toArray, toFlat, transpose } from 'omai-engine/tensor'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
 
 const N = 400
 const R = 4.5
 
 /** Samples x = Lz from N(0, Σ), where Σ = LLᵀ is built from two standard deviations and a correlation. */
 export function GaussianSampler() {
-  const state = useFigureState({
-    s1: float(1.5, { min: 0.2, max: 2, step: 0.05, label: 'σ₁' }),
-    s2: float(0.8, { min: 0.2, max: 2, step: 0.05, label: 'σ₂' }),
-    rho: slider(-0.95, 0.95, 0.6, { step: 0.05, label: 'correlation ρ' }),
-    seed: int(1, { min: 1, max: 20, step: 1, label: 'seed' }),
-  })
+  const tk = useTokens()
+  const { values: state, set } = useParams({ s1: 1.5, s2: 0.8, rho: 0.6, seed: 1 })
 
   // Standard normal draws, fixed per seed so that moving a slider transforms the same points.
   const z = useMemo(() => {
-    const g = stream(state.seed)
-    return Array.from({ length: N }, () => [normal(g), normal(g)] as [number, number])
+    return toArray(normal(key(state.seed), [N, 2])) as [number, number][]
   }, [state.seed])
 
   const r = useMemo(() => {
     const p = state.s1 ** 2
     const q = state.rho * state.s1 * state.s2
     const rr = state.s2 ** 2
-    const L = cholesky2([
+    const sigma = [
       [p, q],
       [q, rr],
-    ])!
-    const x = z.map(([a, b]) => [L[0][0] * a, L[1][0] * a + L[1][1] * b] as [number, number])
-    // Sample covariance, to compare with Σ.
-    const m = [x.reduce((s, v) => s + v[0], 0) / N, x.reduce((s, v) => s + v[1], 0) / N]
-    const c = (i: number, j: number) => x.reduce((s, v) => s + (v[i] - m[i]) * (v[j] - m[j]), 0) / (N - 1)
-    // The 2σ ellipse: the image of the circle of radius 2 under L, drawn along Σ's eigenvectors.
-    const { values, vectors } = eigh2([
-      [p, q],
-      [q, rr],
-    ])
+    ]
+    const L = toArray(cholesky(sigma)) as number[][]
+    // Each row of z is one draw; x = L z for every row at once.
+    const x = toArray(matmul(z, transpose(L))) as [number, number][]
+    // Sample covariance (n − 1 in the denominator), to compare with Σ.
+    const S = toArray(cov(x, undefined, { rowvar: false })) as number[][]
+    // The 2σ ellipse: the image of the circle of radius 2 under L, drawn along Σ's eigenvectors (omai: ascending, as
+    // columns; the larger eigenvalue first here).
+    const eig = eigh(sigma)
+    const [small, large] = toFlat(eig.eigenvalues)
+    const ev = toArray(eig.eigenvectors) as number[][]
+    const values = [large, small]
+    const vectors = [
+      [ev[0][1], ev[1][1]],
+      [ev[0][0], ev[1][0]],
+    ]
     const t = toFlat(linspace(0, 2 * Math.PI, 97))
     const ellipse = {
       x: t.map(
@@ -62,44 +55,61 @@ export function GaussianSampler() {
           2 * (Math.sqrt(values[0]) * Math.cos(s) * vectors[0][1] + Math.sqrt(values[1]) * Math.sin(s) * vectors[1][1]),
       ),
     }
-    const series: SeriesSpec[] = [
-      { name: 'samples Lz', type: 'scatter', x: x.map((v) => v[0]), y: x.map((v) => v[1]), slot: 0 },
-      { name: '2σ contour of Σ', type: 'line', ...ellipse, slot: 1 },
-    ]
-    return { L, series, sample: [c(0, 0), c(0, 1), c(1, 1)], sigma: [p, q, rr] }
+    return { L, x, ellipse, sample: [S[0][0], S[0][1], S[1][1]], sigma: [p, q, rr] }
   }, [z, state.s1, state.s2, state.rho])
 
   const { L } = r
-  const xAxis = useAxis({ label: 'x₁', range: [-R, R] })
-  const yAxis = useAxis({ label: 'x₂', range: [-R, R], equal: xAxis })
-  return (
-    <Figure
-      title="Correlated Gaussian samples from a Cholesky factor"
-      state={state}
-      caption="Each point starts as a pair of independent standard normal draws z. Multiplying by the Cholesky factor L of Σ gives x = Lz, whose covariance is LLᵀ = Σ. The first coordinate uses only z₁; the second mixes in z₁ through the off-diagonal entry of L, which creates the correlation. The ellipse is the contour two standard deviations out."
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          points([{ name: 'samples Lz', x: r.x.map((v) => v[0]), y: r.x.map((v) => v[1]), colour: tk.tab0, size: 5 }]),
+          lines([{ name: '2σ contour of Σ', ...r.ellipse, colour: tk.tab1 }]),
+        ],
+        { figure: fig, aspect: 'equal', x: { label: 'x₁', limits: [-R, R] }, y: { label: 'x₂', limits: [-R, R] } },
+      ),
+    [r, tk],
+  )
 
-      readouts={
+  return (
+    <FigureFrame
+      width="fill"
+      height="auto"
+      title="Correlated Gaussian samples from a Cholesky factor"
+      controls={
         <>
-          <Readout
-            label="L"
-            value={`[[${formatNumber(L[0][0])}, 0], [${formatNumber(L[1][0])}, ${formatNumber(L[1][1])}]]`}
+          <NumberField label="σ₁" value={state.s1} onChange={(s1) => set({ s1 })} min={0.2} max={2} step={0.05} />
+          <NumberField label="σ₂" value={state.s2} onChange={(s2) => set({ s2 })} min={0.2} max={2} step={0.05} />
+          <NumberField
+            label="correlation ρ"
+            value={state.rho}
+            onChange={(rho) => set({ rho })}
+            min={-0.95}
+            max={0.95}
+            step={0.05}
           />
-          <Readout
-            label="Σ"
-            value={`[[${formatNumber(r.sigma[0])}, ${formatNumber(r.sigma[1])}], [·, ${formatNumber(r.sigma[2])}]]`}
-          />
-          <Readout
-            label="sample covariance"
-            value={`[[${formatNumber(r.sample[0])}, ${formatNumber(r.sample[1])}], [·, ${formatNumber(r.sample[2])}]]`}
-          />
+          <NumberField label="seed" value={state.seed} onChange={(seed) => set({ seed })} min={1} max={20} integer />
         </>
       }
+      caption="Each point starts as a pair of independent standard normal draws z. Multiplying by the Cholesky factor L of Σ gives x = Lz, whose covariance is LLᵀ = Σ. The first coordinate uses only z₁; the second mixes in z₁ through the off-diagonal entry of L, which creates the correlation. The ellipse is the contour two standard deviations out."
+      readouts={[
+        {
+          label: 'L',
+          value: `[[${formatNumber(L[0][0])}, 0], [${formatNumber(L[1][0])}, ${formatNumber(L[1][1])}]]`,
+        },
+        {
+          label: 'Σ',
+          value: `[[${formatNumber(r.sigma[0])}, ${formatNumber(r.sigma[1])}], [·, ${formatNumber(r.sigma[2])}]]`,
+        },
+        {
+          label: 'sample covariance',
+          value: `[[${formatNumber(r.sample[0])}, ${formatNumber(r.sample[1])}], [·, ${formatNumber(r.sample[2])}]]`,
+        },
+      ]}
     >
       <div className="mx-auto w-full max-w-lg">
-        <Plot x={xAxis} y={yAxis}>
-          {seriesLayers(r.series)}
-        </Plot>
+        <ResponsiveChart square build={build} />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

@@ -9,15 +9,18 @@ partOf: [online-learning]
 related: [hedge-and-exponential-weights, perceptron, tracking-the-best-expert, lower-bounds-for-online-learning]
 references: [littlestone1994, littlestone1988, cesabianchi2006]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-11
 ---
 
+import { MistakeCount } from './MistakeCount'
+
 <Definition>
-In **prediction with expert advice** for binary outcomes, each round $t$ every expert $i = 1, \dots, N$ predicts
-$x_{t,i} \in \set{0, 1}$, the learner predicts $\hat y_t$, and then the outcome $y_t \in \set{0, 1}$ is revealed. The
-**weighted majority algorithm** keeps weights $w_{t,i} > 0$, starting at $w_{1,i} = 1$. It predicts $1$ if the experts
-predicting $1$ hold at least half the total weight, and $0$ otherwise. After $y_t$ is revealed, each expert that
-predicted wrongly has its weight multiplied by a fixed $\beta \in [0, 1)$ <Cite id="littlestone1994" />.
+In **<NoteLink to="prediction-with-expert-advice">prediction with expert advice</NoteLink>** for binary outcomes, each
+round $t$ every expert $i = 1, \dots, N$ predicts $x_{t,i} \in \set{0, 1}$, the learner predicts $\hat y_t$, and then
+the outcome $y_t \in \set{0, 1}$ is revealed. The **weighted majority algorithm** keeps weights $w_{t,i} > 0$, starting
+at $w_{1,i} = 1$. It predicts $1$ if the experts predicting $1$ hold at least half the total weight, and $0$ otherwise.
+After $y_t$ is revealed, each expert that predicted wrongly has its weight multiplied by a fixed $\beta \in [0, 1)$
+<Cite id="littlestone1994" />.
 </Definition>
 
 ## Notation
@@ -103,11 +106,49 @@ sublinear in $m$, which is a regret bound. The general form of this algorithm fo
 
 ## Worked example
 
-Take $N = 1024$ experts, the best of which makes $m = 20$ mistakes, and $\beta = \tfrac12$.
+**Four rounds by hand.** Three experts A, B and C predict a binary outcome, with $\beta = \tfrac12$. The table lists
+each round's predictions, the weights at the start of the round, the share of weight voting for 1, the learner's
+prediction and the outcome.
+
+| Round | A, B, C predict | Weights | Weight on 1 | Learner | Outcome | Experts wrong |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | 1, 0, 0 | 1, 1, 1 | 1/3 | 0 | 1 | B, C |
+| 2 | 0, 1, 1 | 1, ½, ½ | 1/2 | 1 | 1 | A |
+| 3 | 1, 1, 0 | ½, ½, ½ | 2/3 | 1 | 0 | A, B |
+| 4 | 1, 0, 0 | ¼, ¼, ½ | 1/4 | 0 | 0 | A |
+
+1. Round 1. Only A votes for 1, with a third of the weight, so the learner predicts 0 and errs. B and C erred, and
+   their weights halve.
+2. Round 2. B and C vote for 1 with total weight 1, exactly half of $W_2 = 2$. Ties go to 1, which is right. A erred.
+3. Round 3. A and B vote for 1 with two thirds of the weight, the learner predicts 1 and errs. A and B halve.
+4. Round 4. Only A votes for 1, with a quarter of the weight. The learner predicts 0 and is right.
+
+The learner made $M = 2$ mistakes; A made 3, B 2 and C 1, so $m = 1$. The bound is
+$(\ln 3 + \ln 2)/\ln(4/3) = (1.099 + 0.693)/0.288 = 6.23$. Both sides of the analysis can be checked: the final total
+weight is $\tfrac18 + \tfrac14 + \tfrac12 = 0.875$, below $N\paren{\tfrac34}^M = 3 \cdot 0.5625 = 1.69$ and above
+C's weight $\beta^{m} = 0.5$.
+
+**Bounds at scale.** Take $N = 1024$ experts, the best of which makes $m = 20$ mistakes, and $\beta = \tfrac12$.
 
 - Deterministic weighted majority: $M \le (\ln 1024 + 20\ln 2)/\ln(4/3) = (6.93 + 13.86)/0.288 = 72.3$.
 - Randomised weighted majority: $\expect[M] \le (20\ln 2 + \ln 1024)/(1 - \tfrac12) = 41.6$.
 - If some expert were perfect, halving would make at most $\log_2 1024 = 10$ mistakes.
+
+## Mistakes over a long run
+
+The figure runs both versions on two sequences and draws each bound at the best expert's running mistake count.
+
+- **Independent experts.** The outcomes are fair coins and each expert is wrong independently, the first with
+  probability 0.1 and the others at rates rising evenly to 0.5. With $N = 8$, $\beta = \tfrac12$ and $T = 1000$, the
+  best expert makes $m = 112$ mistakes, weighted majority 114, and randomised weighted majority 117.2 in expectation.
+  The bounds, 277.1 and 159.4, are far above, because they hold for the worst case and these experts' errors rarely
+  coincide. With many experts the vote can even beat the best of them: at $N = 64$ and a best rate of 0.2, seed 1
+  gives 165 mistakes against the best expert's 174.
+- **Adversary.** Two experts always disagree and each outcome is set against the vote, as in the argument above. The
+  vote errs in all 1000 rounds while the better expert errs in 500. The randomised learner's expected mistakes are 583
+  at $\beta = \tfrac12$, 513 at $\beta = 0.9$ and 501 at $\beta = 0.99$: as $\beta \to 1$ they approach $m$.
+
+<MistakeCount />
 
 ## Assumptions
 

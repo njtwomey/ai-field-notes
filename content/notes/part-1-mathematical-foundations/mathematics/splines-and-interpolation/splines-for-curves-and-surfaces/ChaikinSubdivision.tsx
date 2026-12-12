@@ -1,17 +1,17 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
+import { cartesian, type Curve, lines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  Figure,
-  formatNumber,
-  Handle,
-  int,
-  Plot,
-  Readout,
-  seriesLayers,
-  type SeriesSpec,
-  setting,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
+  DraggablePoints,
+  FigureFrame,
+  inBox,
+  NumberField,
+  ResponsiveChart,
+  Toggle,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
 import type { Vec2 } from '../_shared/splines'
 
 const START: Vec2[] = [
@@ -60,83 +60,103 @@ function segmentDistance(q: Vec2, a: Vec2, b: Vec2): number {
 
 const closeLoop = (P: Vec2[]): Vec2[] => [...P, P[0]]
 
+const IN_VIEW = inBox(X, Y)
+
 /** Chaikin subdivision of a draggable closed polygon, converging to a uniform quadratic B-spline. */
 export function ChaikinSubdivision() {
   const [points, setPoints] = useState<Vec2[]>(START)
-  const state = useFigureState({
-    rounds: int(2, { min: 0, max: 6, step: 1, label: 'Rounds of subdivision', format: (v) => String(v) }),
-    limit: setting(true, 'limit curve'),
-  })
+  const { values, set } = useParams({ rounds: 2, limit: true as boolean })
+  const { rounds, limit } = values
+  const tokens = useTokens()
 
   const r = useMemo(() => {
     let refined = points
-    for (let k = 0; k < state.rounds; k++) refined = chaikin(refined)
+    for (let k = 0; k < rounds; k++) refined = chaikin(refined)
     const curve = quadraticLimit(points)
     // Distance from each refined vertex to the limit curve, measured to a fine polyline through it.
     const fine = closeLoop(quadraticLimit(points, 120))
     const gap = Math.max(
-      ...refined.map((q) => Math.min(...fine.slice(1).map((b, i) => segmentDistance(q, fine[i], b)))),
+      ...refined.map((q) => Math.min(...fine.slice(1).map((b, i) => segmentDistance(q, fine[i] ?? b, b)))),
     )
-    const series: SeriesSpec[] = [
-      {
-        name: 'control polygon',
-        type: 'line',
-        x: closeLoop(points).map((q) => q[0]),
-        y: closeLoop(points).map((q) => q[1]),
-        muted: true,
-        dashed: true,
-      },
-    ]
-    if (state.rounds > 0)
-      series.push({
-        name: `after ${state.rounds} round${state.rounds > 1 ? 's' : ''}`,
-        type: 'line',
-        x: closeLoop(refined).map((q) => q[0]),
-        y: closeLoop(refined).map((q) => q[1]),
-        slot: 0,
-      })
-    if (state.limit)
-      series.push({
-        name: 'quadratic B-spline (limit)',
-        type: 'line',
-        x: closeLoop(curve).map((q) => q[0]),
-        y: closeLoop(curve).map((q) => q[1]),
-        slot: 1,
-        dashed: true,
-      })
-    return { series, count: refined.length, gap }
-  }, [points, state.rounds, state.limit])
+    return { refined, curve, count: refined.length, gap }
+  }, [points, rounds])
 
-  const handles: Handle[] = points.map((q, i) => ({
-    kind: 'point',
-    at: q,
-    onDrag: ([x, y]) =>
-      setPoints((prev) =>
-        prev.map((old, j) => (j === i ? [Math.min(Math.max(x, X[0]), X[1]), Math.min(Math.max(y, Y[0]), Y[1])] : old)),
-      ),
-  }))
+  const build = useCallback(
+    (fig: Figure) => {
+      const poly = closeLoop(points)
+      const curves: Curve[] = [
+        {
+          name: 'control polygon',
+          x: poly.map((q) => q[0]),
+          y: poly.map((q) => q[1]),
+          colour: tokens.muted,
+          dash: 'dashed',
+        },
+      ]
+      if (rounds > 0) {
+        const refined = closeLoop(r.refined)
+        curves.push({
+          name: `after ${rounds} round${rounds > 1 ? 's' : ''}`,
+          x: refined.map((q) => q[0]),
+          y: refined.map((q) => q[1]),
+          colour: tokens.tab0,
+        })
+      }
+      if (limit) {
+        const curve = closeLoop(r.curve)
+        curves.push({
+          name: 'quadratic B-spline (limit)',
+          x: curve.map((q) => q[0]),
+          y: curve.map((q) => q[1]),
+          colour: tokens.tab1,
+          dash: 'dashed',
+        })
+      }
+      return cartesian([lines(curves)], { figure: fig, aspect: 'equal', x: { limits: X }, y: { limits: Y } })
+    },
+    [points, r, rounds, limit, tokens],
+  )
 
-  const xAxis = useAxis({ range: X })
-  const yAxis = useAxis({ range: Y, equal: xAxis })
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Chaikin's corner cutting"
-      state={state}
       caption="Drag the control points. Each round replaces every edge by its points at 1/4 and 3/4, cutting every corner. Step through the rounds: the polygon converges to the uniform quadratic B-spline of the original points (dashed), and the largest gap between polygon vertices and the limit curve falls by about 4 each round."
-
-      readouts={
+      controls={
         <>
-          <Readout label="vertices" value={r.count} />
-          <Readout label="max vertex distance to limit" value={formatNumber(r.gap)} />
+          <NumberField
+            label="Rounds of subdivision"
+            value={rounds}
+            onChange={(v) => set({ rounds: v })}
+            min={0}
+            max={6}
+            step={1}
+            integer
+            format={(v) => String(v)}
+          />
+          <Toggle label="limit curve" value={limit} onChange={(v) => set({ limit: v })} />
         </>
       }
+      readouts={[
+        { label: 'vertices', value: String(r.count) },
+        { label: 'max vertex distance to limit', value: formatNumber(r.gap) },
+      ]}
     >
-      <Plot x={xAxis} y={yAxis} ariaLabel={'Chaikin subdivision'}>
-        {seriesLayers(r.series)}
-        {(handles ?? []).map((h, i) => (
-          <Handle key={i} {...h} />
-        ))}
-      </Plot>
-    </Figure>
+      <ResponsiveChart
+        aspect={(X[1] - X[0]) / (Y[1] - Y[0])}
+        narrowAspect={1.3}
+        build={build}
+        overlay={
+          <DraggablePoints
+            points={points}
+            labels={points.map((_, i) => `control point ${i + 1}`)}
+            colour={tokens.fg}
+            constrain={IN_VIEW}
+            onChange={(pts) => setPoints(pts.map((p): Vec2 => [p[0], p[1]]))}
+          />
+        }
+      />
+    </FigureFrame>
   )
 }

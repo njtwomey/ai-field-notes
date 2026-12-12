@@ -1,66 +1,60 @@
-import { useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
+import palette from '@design/palette.json'
+import { cartesian, heatmap, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  choice,
-  Figure,
-  formatNumber,
-  Handle,
-  int,
-  Plot,
-  Points,
-  Raster,
-  Readout,
-  slider,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
-import { fitDensity, scorePoint, twoDensityData, type Pt } from './localDensity'
-import { linspace, toFlat } from 'aifn-compute/foundation/tensor'
-
-type Score = 'knn' | 'lof'
+  chain,
+  Choice,
+  DraggablePoints,
+  FigureFrame,
+  inBox,
+  NumberField,
+  onGrid,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { linspace, toFlat } from 'omai-engine/tensor'
+import { fitDensity, twoDensityData, type Pt, type Score } from './localDensity'
 
 const X = toFlat(linspace(-3, 10, 40))
 const Y = toFlat(linspace(-3.5, 8, 36))
+const GRID: Pt[] = Y.flatMap((y) => X.map((x): Pt => [x, y]))
 const DATA = twoDensityData()
 const PLANTED = new Set(DATA.planted)
-const SCORE_OPTIONS = [
-  { value: 'knn', label: 'k-NN distance' },
+const SCORE_OPTIONS: { value: Score; label: string }[] = [
+  { value: 'knn', label: 'k-th neighbour distance' },
+  { value: 'knnMean', label: 'mean neighbour distance' },
   { value: 'lof', label: 'LOF' },
-] as const
+]
+const LABEL: Record<Score, string> = { knn: 'k-th neighbour distance', knnMean: 'mean neighbour distance', lof: 'LOF' }
+
+const PROBE = chain(onGrid(0.05, 0.05), inBox([-3, 10], [-3.5, 8]))
 
 /**
- * Anomaly scores over the plane for a tight and a diffuse cluster. The k-NN distance marks the whole diffuse cluster
+ * Anomaly scores over the plane for a tight and a diffuse cluster. The k-NN distances mark the whole diffuse cluster
  * as unusual; LOF, which divides by the neighbours' own density, is near 1 inside both clusters.
  */
 export function LocalDensityFigure({ initialScore = 'lof' }: { initialScore?: Score }) {
-  const state = useFigureState({
-    score: choice<Score>(SCORE_OPTIONS, initialScore, { label: 'score' }),
-    k: int(10, { min: 2, max: 40, step: 1, label: 'neighbours k', format: (v) => String(v) }),
-    px: slider(-3, 10, 1.6, { step: 0.05, onChart: true }),
-    py: slider(-3.5, 8, 1.4, { step: 0.05, onChart: true }),
-  })
+  const tk = useTokens()
+  const { values: state, set } = useParams({ score: initialScore as Score, k: 10, px: 1.6, py: 1.4 })
 
   const model = useMemo(() => fitDensity(DATA.points, state.k), [state.k])
 
   const grid = useMemo(() => {
-    const knn: number[][] = []
-    const lof: number[][] = []
-    for (const y of Y) {
-      const rk: number[] = []
-      const rl: number[] = []
-      for (const x of X) {
-        const s = scorePoint(model, [x, y])
-        rk.push(s.knn)
-        rl.push(s.lof)
-      }
-      knn.push(rk)
-      lof.push(rl)
+    const flat = model.score(GRID)
+    const rows = (s: number[]) => Y.map((_, i) => s.slice(i * X.length, (i + 1) * X.length))
+    // The distance colour scales stop at the 90th percentile of the grid so that the clusters' interiors keep contrast.
+    const p90 = (s: number[]) => [...s].sort((a, b) => a - b)[Math.floor(0.9 * s.length)]
+    return {
+      knn: { z: rows(flat.knn), range: [0, p90(flat.knn)] as [number, number] },
+      knnMean: { z: rows(flat.knnMean), range: [0, p90(flat.knnMean)] as [number, number] },
+      lof: { z: rows(flat.lof), range: [1, 3] as [number, number] },
     }
-    // The k-NN colour scale stops at the 90th percentile of the grid so that the clusters' interiors keep contrast.
-    const sorted = knn.flat().sort((a, b) => a - b)
-    return { knn, lof, knnTop: sorted[Math.floor(0.9 * sorted.length)] }
   }, [model])
 
-  const trainScores = state.score === 'knn' ? model.knn : model.lof
+  const trainScores = model.train[state.score]
   const top = useMemo(
     () =>
       trainScores
@@ -72,66 +66,108 @@ export function LocalDensityFigure({ initialScore = 'lof' }: { initialScore?: Sc
   )
   const hits = top.filter((i) => PLANTED.has(i)).length
 
-  const overlay = useMemo(() => {
-    const pts = DATA.points
-    return [
-      {
-        name: 'points',
-        x: pts.map((p) => p[0]),
-        y: pts.map((p) => p[1]),
-        group: pts.map((_, i) => (PLANTED.has(i) ? 1 : 0)),
-        groupNames: ['data', 'planted outliers'],
-      },
-      {
-        name: `top ${PLANTED.size} scores`,
-        x: top.map((i) => pts[i][0]),
-        y: top.map((i) => pts[i][1]),
-        emphasis: true,
-      },
-    ] as const
-  }, [top])
-
   const probe: Pt = [state.px, state.py]
-  const probeScore = scorePoint(model, probe)
-  const lo = state.score === 'knn' ? 0 : 1
-  const hi = state.score === 'knn' ? grid.knnTop : 3
+  const probeScore = model.score([probe])
 
-  const xAxis = useAxis({ label: 'x₁' })
-  const yAxis = useAxis({ label: 'x₂' })
+  const surface = useMemo(
+    () =>
+      heatmap(grid[state.score].z, {
+        x: X,
+        y: Y,
+        ramp: palette.sequential,
+        range: grid[state.score].range,
+        label: LABEL[state.score],
+      }),
+    [grid, state.score],
+  )
+
+  const build = useCallback(
+    (fig: Figure) => {
+      const pts = DATA.points
+      const pick = (planted: boolean) => pts.flatMap((p, i) => (PLANTED.has(i) === planted ? [p] : []))
+      const data = pick(false)
+      const planted = pick(true)
+      return cartesian(
+        [
+          surface,
+          points([
+            { name: 'data', x: data.map((p) => p[0]), y: data.map((p) => p[1]), colour: tk.tab0 },
+            { name: 'planted outliers', x: planted.map((p) => p[0]), y: planted.map((p) => p[1]), colour: tk.tab1 },
+            ...(top.length > 0
+              ? [
+                  {
+                    name: `top ${PLANTED.size} scores`,
+                    x: top.map((i) => pts[i][0]),
+                    y: top.map((i) => pts[i][1]),
+                    colour: tk.fg,
+                    symbol: 'diamond',
+                    size: 14,
+                  },
+                ]
+              : []),
+            {
+              x: [state.px],
+              y: [state.py],
+              labels: ['probe'],
+              symbol: 'none',
+              labelOffset: [6, -12] as const,
+              labelColour: tk.fg,
+            },
+          ]),
+        ],
+        {
+          figure: fig,
+          x: { label: 'x₁', limits: [X[0], X[X.length - 1]] },
+          y: { label: 'x₂', limits: [Y[0], Y[Y.length - 1]] },
+        },
+      )
+    },
+    [surface, top, state.px, state.py, tk],
+  )
+
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Global distance against local density"
-      state={state}
-      caption="A tight cluster at the origin, a diffuse cluster to the upper right and three planted outliers (two just outside the tight cluster, one far from both). The shading is the score a new point would get at each place; darker is more anomalous. Ink diamonds mark the three training points with the highest scores. Drag the probe point to read its scores. The k-NN distance darkens the diffuse cluster's fringe and misses the two local outliers; LOF stays near 1 inside both clusters and ranks all three planted points first."
-
-      readouts={
+      caption="A tight cluster at the origin, a diffuse cluster to the upper right and three planted outliers (two just outside the tight cluster, one far from both). The shading is the score a new point would get at each place; darker is more anomalous. Ink diamonds mark the three training points with the highest scores. Drag the probe point to read its scores. Both k-NN distances darken the diffuse cluster's fringe and miss the two local outliers for every k; LOF stays near 1 inside both clusters and ranks all three planted points first for every k from 3 to 37."
+      controls={
         <>
-          <Readout label="planted outliers in the top 3" value={`${hits} of ${PLANTED.size}`} />
-          <Readout label="probe k-NN distance" value={formatNumber(probeScore.knn)} />
-          <Readout label="probe LOF" value={formatNumber(probeScore.lof)} />
+          <Choice label="score" value={state.score} options={SCORE_OPTIONS} onChange={(v) => set({ score: v })} />
+          <NumberField
+            label="neighbours k"
+            value={state.k}
+            onChange={(v) => set({ k: v })}
+            min={2}
+            max={40}
+            step={1}
+            integer
+          />
         </>
       }
+      readouts={[
+        { label: 'planted outliers in the top 3', value: `${hits} of ${PLANTED.size}` },
+        { label: 'probe k-th neighbour distance', value: formatNumber(probeScore.knn[0]) },
+        { label: 'probe mean neighbour distance', value: formatNumber(probeScore.knnMean[0]) },
+        { label: 'probe LOF', value: formatNumber(probeScore.lof[0]) },
+      ]}
     >
-      <Plot x={xAxis} y={yAxis} height={420}>
-        <Raster
-          x={X}
-          y={Y}
-          z={state.score === 'knn' ? grid.knn : grid.lof}
-          range={[lo, hi]}
-          valueLabel={state.score === 'knn' ? 'k-NN distance' : 'LOF'}
-        />
-        <Points {...overlay[0]} live />
-        <Points {...overlay[1]} live />
-        <Handle
-          kind="point"
-          at={probe}
-          label="probe"
-          onDrag={([a, b]) => {
-            state.set('px', a)
-            state.set('py', b)
-          }}
-        />
-      </Plot>
-    </Figure>
+      <ResponsiveChart
+        aspect={720 / 420}
+        build={build}
+        overlay={
+          <DraggablePoints
+            points={[probe]}
+            labels={['probe']}
+            colour={tk.fg}
+            constrain={PROBE}
+            onChange={(p) => {
+              const q = p[0]
+              if (q) set({ px: q[0], py: q[1] })
+            }}
+          />
+        }
+      />
+    </FigureFrame>
   )
 }

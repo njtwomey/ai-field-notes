@@ -14,14 +14,29 @@ related:
     key-value-cache,
     multi-query-and-grouped-query-attention,
     rotary-position-embedding,
+    mixture-of-experts,
+    mixture-of-experts-routing-variants,
+    transformer-parameter-and-flop-accounting,
   ]
 references:
-  [vaswani2017, touvron2023b, touvron2023, grattafiori2024, chowdhery2022, gemmateam2024, shazeer2020, zhang2019]
+  [
+    vaswani2017,
+    touvron2023b,
+    touvron2023,
+    grattafiori2024,
+    chowdhery2022,
+    gemmateam2024,
+    shazeer2020,
+    zhang2019,
+    jiang2024mixtral,
+    deepseek2024,
+  ]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-05
 ---
 
 import { BlockBuilder } from './BlockBuilder'
+import { BlockMap } from './BlockMap'
 
 <Definition>
 A modern decoder block maps a sequence of residual vectors $\Xmat \in \reals^{n \times d}$ to
@@ -43,21 +58,36 @@ Llama 3 models <Cite id="touvron2023" /> <Cite id="grattafiori2024" />.
 
 ## Components
 
-The block keeps the skeleton of the 2017 <NoteLink to="transformer">transformer</NoteLink> decoder: a residual stream,
-causal self-attention and a position-wise feed-forward network. It drops cross-attention, since there is no encoder, and
-replaces almost every part.
+The block keeps the skeleton of the 2017 <NoteLink to="transformer">transformer</NoteLink> decoder: a
+<NoteLink to="residual-connections">residual stream</NoteLink>, causal self-attention and a position-wise feed-forward
+network. It drops cross-attention, since there is no encoder, and replaces almost every part.
 
 | Part            | 2017 transformer                                 | Modern decoder block                                                            | Note                                                                                           |
 | --------------- | ------------------------------------------------ | ------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
 | Stack           | encoder and decoder                              | decoder only                                                                    | <NoteLink to="decoder-only-transformers">decoder-only transformers</NoteLink>                  |
 | Norm placement  | post-norm: $\operatorname{LN}(\xvec + F(\xvec))$ | pre-norm: $\xvec + F(\operatorname{RMSNorm}(\xvec))$, final norm                | <NoteLink to="pre-norm-and-post-norm">pre-norm and post-norm</NoteLink>                        |
-| Norm type       | LayerNorm, gain and shift                        | RMSNorm, gain only                                                              | <NoteLink to="rmsnorm-in-transformers">RMSNorm in transformers</NoteLink>                      |
+| Norm type       | <NoteLink to="layer-normalisation">LayerNorm</NoteLink>, gain and shift                        | RMSNorm, gain only                                                              | <NoteLink to="rmsnorm-in-transformers">RMSNorm in transformers</NoteLink>                      |
 | Position        | sinusoids added to the input once                | rotation of $\qvec$ and $\kvec$ in every layer                                  | <NoteLink to="rotary-position-embedding">rotary position embedding</NoteLink>                  |
 | <NoteLink to="multi-head-attention">Attention heads</NoteLink> | $h$ query, key and value heads                   | $h$ query heads sharing $g < h$ key-value heads                                 | <NoteLink to="multi-query-and-grouped-query-attention">grouped-query attention</NoteLink>      |
 | Feed-forward    | $\max(0, \xvec\Wmat_1)\Wmat_2$, width $4d$       | $(\operatorname{SiLU}(\xvec\Wmat) \odot \xvec\Vmat)\Wmat_2$, width about $8d/3$ | <NoteLink to="gated-feed-forward-layers">gated feed-forward layers</NoteLink>                  |
 | Biases          | every linear map and norm                        | none                                                                            | <NoteLink to="bias-terms-and-dropout-in-modern-transformers">bias terms and dropout</NoteLink> |
-| Dropout         | 0.1 on sublayer outputs and embeddings           | none in pre-training                                                            | <NoteLink to="bias-terms-and-dropout-in-modern-transformers">bias terms and dropout</NoteLink> |
+| <NoteLink to="dropout">Dropout</NoteLink>         | 0.1 on sublayer outputs and embeddings           | none in pre-training                                                            | <NoteLink to="bias-terms-and-dropout-in-modern-transformers">bias terms and dropout</NoteLink> |
 | Embeddings      | tied, input scaled by $\sqrt d$                  | often untied                                                                    | <NoteLink to="embeddings-and-output-heads">embeddings and output heads</NoteLink>              |
+| Sparse variant  | one dense feed-forward layer per block           | in MoE models, a router and $N$ gated experts, $k$ per token                    | <NoteLink to="mixture-of-experts">mixture of experts</NoteLink>, <NoteLink to="mixture-of-experts-routing-variants">routing variants</NoteLink> |
+
+<BlockMap />
+
+The notes of this chapter take the parts in turn. <NoteLink to="pre-norm-and-post-norm">Pre-norm and
+post-norm</NoteLink> places the normalisation, and <NoteLink to="rmsnorm-in-transformers">RMSNorm in
+transformers</NoteLink> chooses what it computes. <NoteLink to="gated-feed-forward-layers">Gated feed-forward
+layers</NoteLink> replace the <Gloss name="relu" /> layer. <NoteLink to="mixture-of-experts">Mixture of
+experts</NoteLink> replaces the dense feed-forward layer by many experts and a router, and
+<NoteLink to="mixture-of-experts-routing-variants">routing variants for mixture of experts</NoteLink> compares the rules
+that decide which expert sees which token. <NoteLink to="parallel-attention-and-feed-forward">Parallel attention and
+feed-forward</NoteLink> runs the two sublayers side by side,
+<NoteLink to="bias-terms-and-dropout-in-modern-transformers">bias terms and dropout</NoteLink> explains what was
+removed, and <NoteLink to="embeddings-and-output-heads">embeddings and output heads</NoteLink> covers the two vocabulary
+matrices at the ends of the stack.
 
 Two further changes appear in some models but not in the Llama line:
 <NoteLink to="parallel-attention-and-feed-forward">parallel attention and feed-forward</NoteLink> (GPT-J,
@@ -81,6 +111,9 @@ For one token with residual vector $\xvec \in \reals^d$, $h$ query heads of size
 After the last block a final RMSNorm and the output head give the logits.
 
 ## Counting parameters, FLOPs and cache
+
+Per-component counts for a whole model, with the KV cache and training FLOPs, are worked through in
+<NoteLink to="transformer-parameter-and-flop-accounting">parameters and FLOPs of a transformer</NoteLink>.
 
 **Parameters.** The attention projections have $d \cdot d$ for $\Wmat_Q$ and $\Wmat_O$ each and $d \cdot g d_h$ for
 $\Wmat_K$ and $\Wmat_V$ each, $2d^2 + 2 d g d_h$ in total. The gated feed-forward layer has $3 d d'_{ff}$. Two RMSNorms
@@ -128,9 +161,12 @@ attention term is 16% of the total.
   attention logits with a soft cap of 50 <Cite id="gemmateam2024" />.
 - **PaLM** uses parallel sublayers, multi-query attention ($g = 1$), SwiGLU, rotary positions, tied embeddings and no
   biases <Cite id="chowdhery2022" />.
-- **Mixture-of-experts models** replace the feed-forward layer with many gated experts and a router; see
-  <NoteLink to="mixture-of-experts">mixture of experts</NoteLink>. DeepSeek-V3 also replaces grouped-query attention
-  with <NoteLink to="multi-head-latent-attention">multi-head latent attention</NoteLink>; see
+- **Mixture-of-experts models** replace the feed-forward layer of some or all blocks with many gated experts and a
+  router; see <NoteLink to="mixture-of-experts">mixture of experts</NoteLink>. Mixtral keeps the Llama block and routes
+  each token to 2 of 8 experts <Cite id="jiang2024mixtral" />. DeepSeek-V3 uses 256 fine-grained routed experts and one
+  shared expert per layer <Cite id="deepseek2024" />, two of the
+  <NoteLink to="mixture-of-experts-routing-variants">routing variants</NoteLink>, and also replaces grouped-query
+  attention with <NoteLink to="multi-head-latent-attention">multi-head latent attention</NoteLink>; see
   <NoteLink to="gpt-2-vs-deepseek-v3">GPT-2 and DeepSeek-V3</NoteLink>.
 - **Long context** changes the attention pattern, not the block: see
   <NoteLink to="sliding-window-and-sparse-attention">sliding-window and sparse attention</NoteLink> and

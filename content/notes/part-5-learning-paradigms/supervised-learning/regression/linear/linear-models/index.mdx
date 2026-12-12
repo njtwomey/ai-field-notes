@@ -1,21 +1,22 @@
 ---
 title: 'Linear models'
 kind: overview
-summary: 'Least squares and its penalised forms: ridge shrinks the weights, the lasso sets some to zero, the elastic net mixes both. Least-angle regression traces the lasso path, SGD fits at scale, and Bayesian linear regression gives a posterior.'
-tags: [regression, linear-models, regularisation]
+summary: 'Least squares and its penalised and reduced forms: ridge shrinks the weights, the lasso and its group and adaptive variants set some to zero, PCR and PLS regress on derived directions, and Bayesian regression with Gaussian or sparse priors gives a posterior.'
+tags: [regression, linear-models, regularisation, sparsity]
 aliases: []
 requires: [linear-regression, gradient-descent]
-related: [nonlinear-regression, generalised-linear-model]
-references: [hastie2009, bishop2006]
+related: [nonlinear-regression, generalised-linear-model, robust-and-quantile-regression, regularisation]
+references: [hastie2009, hastie2015sparsity, bishop2006]
 status: draft
-updated: 2026-10-12
+updated: 2026-12-11
 ---
 
 <Definition>
 A **linear model** for <NoteLink to="regression">regression</NoteLink> predicts a continuous target $y$ from a feature
 vector $\xvec \in \reals^d$ as $\hat y = \wvec^\top\xvec + b$. The weights $\wvec \in \reals^d$ and the intercept $b$
-are chosen to minimise a loss on the training data, usually the squared error, plus an optional penalty on $\wvec$. The
-topic covers that loss, the penalties, and the algorithms that fit them.
+are chosen to minimise a loss on the training data, usually the squared error, plus an optional penalty on $\wvec$, or
+are given a prior and a posterior. The topic covers that loss, the penalties and priors, and the algorithms that fit
+them.
 </Definition>
 
 ## What it is for
@@ -23,27 +24,41 @@ topic covers that loss, the penalties, and the algorithms that fit them.
 Linear models are the default first model for a continuous target. They fit in closed form or in one pass over the
 data, and each weight reads as the change in prediction per unit change in one feature with the others held fixed.
 They serve as baselines, as the final layer of many neural networks, and as the building block of
-<NoteLink to="basis-expansions">basis expansions</NoteLink>, splines and generalised linear models. With many
-features, the penalised variants also select or stabilise the features that matter.
+<NoteLink to="basis-expansions">basis expansions</NoteLink>, splines and generalised linear models. With many or
+correlated features, the penalised and reduced variants stabilise the fit or select the features that matter.
 
 ## Main ideas
 
-**Least squares has a closed form.** Minimising the <Gloss name="mse">mean squared error</Gloss> gives the normal
-equations $\Xmat^\top\Xmat\wvec = \Xmat^\top\yvec$, where $\Xmat \in \reals^{n \times d}$ stacks the $n$ training inputs
-as rows and $\yvec \in \reals^n$ holds the targets. The fitted values are the orthogonal projection of $\yvec$ onto the
-column space of $\Xmat$. Under Gaussian noise, least squares is also the maximum-likelihood fit.
-<NoteLink to="linear-regression" /> develops both views.
+**Least squares is a projection.** Minimising the squared error gives the normal equations
+$\Xmat^\top\Xmat\wvec = \Xmat^\top\yvec$, where $\Xmat \in \reals^{n \times p}$ stacks the $n$ training inputs as rows
+and $\yvec \in \reals^n$ holds the targets. The fitted values are the orthogonal projection of $\yvec$ onto the column
+space of $\Xmat$. Under uncorrelated errors of equal variance, least squares is the best linear unbiased estimator
+(Gauss–Markov); under Gaussian errors it is also the maximum-likelihood fit. <Gloss name="qr" /> and the SVD solve it
+stably. <NoteLink to="linear-regression" /> develops all of these.
 
-**Penalties trade variance for bias.** When features are many or correlated, least-squares weights have high variance.
-<NoteLink to="ridge-regression" /> adds $\lambda\norm{\wvec}_2^2$ and shrinks every weight, most along the directions in
-which the data carry least information. <NoteLink to="lasso">The lasso</NoteLink> adds $\alpha\norm{\wvec}_1$ and sets
-some weights exactly to zero, so it selects features. <NoteLink to="elastic-net">The elastic net</NoteLink> mixes the
-two, keeping exact zeros while sharing weight across groups of correlated features.
+**Penalties trade variance for bias.** When features are many or correlated, least-squares weights have high
+variance. <NoteLink to="ridge-regression" /> adds $\lambda\norm{\wvec}_2^2$ and shrinks every weight, most along the
+directions in which the data carry least information; generalised cross-validation chooses $\lambda$ from one SVD.
+<NoteLink to="lasso">The lasso</NoteLink> adds $\alpha\norm{\wvec}_1$ and sets some weights exactly to zero, so it
+selects features. <NoteLink to="elastic-net">The elastic net</NoteLink> mixes the two, keeping exact zeros while sharing
+weight across groups of correlated features.
 
 **A penalty defines a path of solutions.** Each value of the penalty strength gives a different model, from all weights
 zero to the unpenalised fit. <NoteLink to="least-angle-regression" /> computes the whole lasso path for about the cost
 of one least-squares fit. The strength itself is chosen by <NoteLink to="cross-validation">cross-validation</NoteLink>
 or by the marginal likelihood.
+
+**Penalties can encode structure and reduce bias.** The
+<NoteLink to="group-lasso-and-structured-sparsity">group lasso</NoteLink> selects whole blocks of weights, such as the
+dummy columns of one categorical feature; fused and overlapping penalties encode order and overlap. The lasso shrinks
+large weights and can pick a correlated decoy instead of the true features.
+<NoteLink to="adaptive-lasso-and-sparse-recovery">The adaptive lasso and the nonconvex SCAD and MCP penalties</NoteLink>
+shrink large weights less, and the irrepresentable condition says when the lasso recovers the right features.
+
+**Fewer derived inputs instead of a penalty.**
+<NoteLink to="principal-component-and-partial-least-squares-regression">Principal-component and partial least squares
+regression</NoteLink> regress on $k$ combinations of the features. PCR keeps the directions of largest input variance;
+PLS keeps directions of largest covariance with the target. Ridge is the smooth version of PCR's cut.
 
 **The same objectives can be fitted by stochastic gradients.** When the data do not fit in memory,
 <NoteLink to="stochastic-gradient-descent-for-linear-models">stochastic gradient descent</NoteLink> fits ridge, lasso
@@ -53,24 +68,36 @@ approximately.
 **Penalties are priors.** Ridge is the posterior mode under a Gaussian prior on $\wvec$, and the lasso is the mode
 under a Laplace prior. <NoteLink to="bayesian-linear-regression" /> keeps the whole Gaussian posterior, which gives
 predictive uncertainty and lets the marginal likelihood set the prior and noise precisions.
+<NoteLink to="sparse-bayesian-priors">Sparse priors</NoteLink> (Laplace, spike and slab, horseshoe) give the posterior
+the lasso's preference for zeros, with uncertainty and inclusion probabilities for every weight.
 
 ## How the notes fit together
 
-- Start with <NoteLink to="linear-regression">linear regression</NoteLink>. Every other note in the topic modifies its
-  objective or its fitting algorithm.
-- <NoteLink to="ridge-regression" /> and <NoteLink to="lasso">lasso</NoteLink> come next and can be read in either
-  order. The elastic net and least-angle regression both build on the lasso.
-- The SGD note needs ridge and the lasso. Bayesian linear regression needs only linear regression and Bayes' theorem.
+1. <NoteLink to="linear-regression">Linear regression</NoteLink> comes first. Every other note in the topic modifies
+   its objective, its inputs or its fitting algorithm.
+2. <NoteLink to="ridge-regression" /> and the <NoteLink to="lasso">lasso</NoteLink> come next, in either order.
+3. The <NoteLink to="elastic-net" /> and <NoteLink to="least-angle-regression" /> build on the lasso.
+4. The <NoteLink to="group-lasso-and-structured-sparsity">group lasso</NoteLink> and the
+   <NoteLink to="adaptive-lasso-and-sparse-recovery">adaptive lasso</NoteLink> extend the lasso's penalty; read them
+   after it.
+5. <NoteLink to="principal-component-and-partial-least-squares-regression">PCR and PLS</NoteLink> need ridge and
+   <Gloss name="pca">principal component analysis</Gloss>.
+6. <NoteLink to="stochastic-gradient-descent-for-linear-models">Stochastic gradient descent</NoteLink> needs ridge and
+   the lasso.
+7. <NoteLink to="bayesian-linear-regression" /> needs only linear regression and Bayes' theorem;
+   <NoteLink to="sparse-bayesian-priors" /> follows it and the lasso.
 
 ## Prerequisites and next steps
 
 The notes assume <NoteLink to="gradient-descent">gradient descent</NoteLink>, <NoteLink to="vector-norms">vector
-norms</NoteLink>, the <NoteLink to="singular-value-decomposition">singular value decomposition</NoteLink> for ridge, and
-<NoteLink to="orthogonal-projection">orthogonal projection</NoteLink> for least-angle regression.
-<NoteLink to="regularisation" /> places these penalties among the other ways to control complexity.
+norms</NoteLink>, the <NoteLink to="singular-value-decomposition">singular value decomposition</NoteLink> for ridge and
+PCR, and <NoteLink to="orthogonal-projection">orthogonal projection</NoteLink> for least squares and least-angle
+regression. <NoteLink to="regularisation" /> places these penalties among the other ways to control complexity, and
+<NoteLink to="ordinary-least-squares-inference" /> covers standard errors and tests for the unpenalised fit.
 
-The topic leads in several directions. <NoteLink to="nonlinear-regression" /> keeps the model linear in its weights but
-replaces the features with nonlinear transformations of them. <NoteLink to="generalised-linear-model">Generalised linear
+The topic leads in several directions. <NoteLink to="robust-and-quantile-regression" /> keeps the linear predictor but
+changes the squared loss. <NoteLink to="nonlinear-regression" /> keeps the model linear in its weights but replaces the
+features with nonlinear transformations of them. <NoteLink to="generalised-linear-model">Generalised linear
 models</NoteLink> keep the linear predictor but change the response distribution, which gives logistic and
 <NoteLink to="poisson-regression">Poisson regression</NoteLink>. <NoteLink to="kernel-ridge-regression" /> and
 <NoteLink to="gaussian-process">Gaussian processes</NoteLink> take ridge regression and Bayesian linear regression to

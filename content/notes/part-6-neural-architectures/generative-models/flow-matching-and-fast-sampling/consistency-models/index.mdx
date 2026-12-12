@@ -1,28 +1,191 @@
 ---
 title: 'Consistency models'
 kind: technique
-summary: 'A consistency model $f_{\thetavec}(\xvec_t, t)$ maps every point of a probability-flow trajectory to the trajectory''s clean endpoint, with $f(\xvec, \epsilon) = \xvec$ built in. It samples in one step, or a few with re-noising, and is trained by distillation or from scratch.'
-tags: [generative-models, diffusion-models]
-aliases: ['consistency distillation', 'latent consistency model', 'one-step diffusion']
-requires: [probability-flow-ode, denoising-diffusion-implicit-models]
-related: [rectified-flow, diffusion-distillation, mean-flows-and-shortcut-models]
-references: []
-status: stub
-updated: 2026-10-17
+summary: 'A consistency model is a network $f_{\thetavec}(\xvec, \sigma)$ trained so that every point on one trajectory of a diffusion model''s probability-flow ODE maps to the trajectory''s clean end. One evaluation turns noise into a sample; a few more refine it.'
+tags: [generative-models, diffusion-models, worked-example]
+aliases: ['consistency model', 'consistency distillation', 'consistency training', 'CM', 'CD', 'CT', 'latent consistency models', 'LCM']
+requires: [probability-flow-ode, diffusion-design-space]
+related: [diffusion-distillation, rectified-flow, mean-flows-and-shortcut-models, higher-order-diffusion-samplers, flow-matching]
+references: [song2023consistency, song2024ict, lu2025scm, kim2024ctm, luo2023lcm, heek2024multistep, karras2022, song2021]
+status: draft
+updated: 2026-12-05
 ---
 
+import { ConsistencyDistillation } from './ConsistencyDistillation'
+
 <Definition>
-To be written.
+A **consistency model** is a network $f_{\thetavec}(\xvec, \sigma)$ that takes a noisy point $\xvec \in \reals^d$ at a
+noise level $\sigma \in [\epsilon, T]$ and returns the clean end of the
+<NoteLink to="probability-flow-ode">probability-flow ODE</NoteLink> trajectory through that point
+<Cite id="song2023consistency" />. Every point of one trajectory has the same output (self-consistency), and the output
+at the smallest level $\epsilon$ is the input itself (the boundary condition):
+
+$$
+\begin{aligned}
+f_{\thetavec}(\xvec_\sigma, \sigma) &= f_{\thetavec}(\xvec_{\sigma'}, \sigma') \quad \text{for } \xvec_\sigma, \xvec_{\sigma'} \text{ on one trajectory}, \\
+f_{\thetavec}(\xvec, \epsilon) &= \xvec.
+\end{aligned}
+$$
+
+A sample is $f_{\thetavec}(\xvec_T, T)$ with $\xvec_T \sim \Gauss(\zeros, T^2\Imat)$: one network evaluation.
 </Definition>
 
 ## Problem
 
+A diffusion model samples by integrating the probability-flow ODE from pure noise to data. This note uses the convention
+of Karras et al. <Cite id="karras2022" />: the noisy point is $\xvec_\sigma = \xvec_0 + \sigma\epsilonvec$ with
+$\epsilonvec \sim \Gauss(\zeros, \Imat)$, and the <Gloss name="ode" /> runs from $\sigma = T = 80$ down to
+$\sigma = \epsilon = 0.002$ for data scaled to standard deviation $\sigma_d = 0.5$. Each solver step costs a network
+evaluation, and good solvers still need 10 to 50 of them (<NoteLink to="higher-order-diffusion-samplers">higher-order
+samplers</NoteLink>).
+
+The ODE defines a map from every point $(\xvec, \sigma)$ to the clean end of its trajectory. A network that learns this
+map directly can jump from noise to data in one evaluation. Training on the map is hard, because computing a target
+requires solving the ODE. A consistency model avoids the solve: it only requires that its outputs agree at neighbouring
+points of the same trajectory, and the boundary condition pins down what they agree on.
+
 ## Mechanism
+
+### Parameterisation with the boundary built in
+
+The boundary condition is enforced by construction, not learned. With a free network $F_{\thetavec}$,
+
+$$
+f_{\thetavec}(\xvec, \sigma) = c_{\text{skip}}(\sigma)\,\xvec + c_{\text{out}}(\sigma)\,F_{\thetavec}(\xvec, \sigma),
+$$
+
+with $c_{\text{skip}}(\sigma) = \sigma_d^2 / \paren{(\sigma - \epsilon)^2 + \sigma_d^2}$ and
+$c_{\text{out}}(\sigma) = \sigma_d(\sigma - \epsilon)/\sqrt{\sigma_d^2 + \sigma^2}$ <Cite id="song2023consistency" />.
+At $\sigma = \epsilon$ the coefficients are $c_{\text{skip}} = 1$ and $c_{\text{out}} = 0$, so
+$f_{\thetavec}(\xvec, \epsilon) = \xvec$ for every $\thetavec$. At $\sigma = 80$ they are
+$c_{\text{skip}} = 3.9 \times 10^{-5}$ and $c_{\text{out}} = 0.49998$: the output is almost entirely the network's,
+scaled to the data's standard deviation. These coefficients mirror the preconditioning of
+<NoteLink to="diffusion-design-space">the design space of diffusion models</NoteLink>, shifted so that the
+skip connection is exact at $\epsilon$.
+
+### Self-consistency is enough
+
+Discretise the noise range into levels $\epsilon = \sigma_1 < \sigma_2 < \dots < \sigma_N = T$. If $f$ satisfies the
+boundary condition and agrees exactly at each pair of neighbouring levels on every trajectory, then by induction from
+$\sigma_1$ upwards, $f(\xvec_{\sigma_n}, \sigma_n) = f(\xvec_{\sigma_1}, \sigma_1) = \xvec_{\sigma_1}$ for every $n$:
+the network returns the clean end of each trajectory. Training therefore needs only local comparisons between
+neighbouring levels. Song et al. show that if the agreement error per pair is small, the error of the endpoint grows at
+most linearly in the number of levels, with the step size of the ODE solver as the remaining error
+<Cite id="song2023consistency" />.
+
+### Consistency distillation
+
+Consistency distillation uses a pretrained diffusion model as the teacher. One training step is as follows.
+
+1. Draw a data point $\xvec_0$, a level index $n$ and noise $\zvec \sim \Gauss(\zeros, \Imat)$, and set
+   $\xvec = \xvec_0 + \sigma_{n+1}\zvec$.
+2. Take one ODE step of the teacher from $\sigma_{n+1}$ down to $\sigma_n$, for example a Heun step, giving $\hat\xvec$.
+   Then $\xvec$ and $\hat\xvec$ lie, up to the solver's error, on the same trajectory.
+3. Minimise the distance between $f_{\thetavec}(\xvec, \sigma_{n+1})$ and $f_{\thetavec^-}(\hat\xvec, \sigma_n)$.
+
+The target network $\thetavec^-$ is an <Gloss name="ema" /> of $\thetavec$,
+$\thetavec^- \leftarrow \mu\thetavec^- + (1 - \mu)\thetavec$, and no gradient flows through it. The lower level's output
+is the target because it is closer to the boundary, where the output is fixed; information about the clean end flows up
+the levels one step at a time. Song et al. measured the distance with LPIPS, a perceptual distance between images, on
+images, and reported one-step <Gloss name="fid" /> scores of 3.55 on <Gloss name="cifar-10" /> and 6.20 on
+<Gloss name="imagenet" /> $64 \times 64$ <Cite id="song2023consistency" />.
+
+### Consistency training without a teacher
+
+Without a teacher, the ODE step can be replaced by the same noise draw at the lower level:
+$\hat\xvec = \xvec_0 + \sigma_n\zvec$. The pair $(\xvec_0 + \sigma_{n+1}\zvec, \xvec_0 + \sigma_n\zvec)$ estimates a
+step of the ODE without bias as the levels get closer, the same identity that lets
+<NoteLink to="score-based-generative-models">denoising score matching</NoteLink> replace the unknown score. Song and
+Dhariwal made consistency training competitive by removing the EMA target ($\mu = 0$), using a pseudo-Huber loss,
+sampling levels from a lognormal density and doubling $N$ on a schedule during training; one-step FID reached 2.51 on
+CIFAR-10 and 3.25 on ImageNet $64 \times 64$, and two steps gave 2.24 and 2.77 <Cite id="song2024ict" />. Lu and Song
+took $N \to \infty$, training in continuous time with a tangent of $f_{\thetavec}$ along the ODE, and scaled the method
+to 1.5 billion parameters, reaching a two-step FID of 1.88 on ImageNet $512 \times 512$ <Cite id="lu2025scm" />.
+
+### Multistep sampling
+
+One evaluation gives a sample $\xvec = f_{\thetavec}(\xvec_T, T)$. To refine it, re-noise to an intermediate level
+$\tau$ and map back:
+
+$$
+\xvec' = f_{\thetavec}\paren{\xvec + \sqrt{\tau^2 - \epsilon^2}\,\zvec,\ \tau}, \qquad \zvec \sim \Gauss(\zeros, \Imat).
+$$
+
+The re-noised point is a fresh point at level $\tau$ whose clean part is the first sample. Each extra step trades one
+evaluation for a correction of the first step's errors. The levels $\tau$ are chosen by hand or by a search.
+
+<ConsistencyDistillation />
 
 ## Worked example
 
+Take one-dimensional data $x_0 \sim \Gauss(0, \sigma_d^2)$ with $\sigma_d = 0.5$, so that the ODE is solvable in closed
+form. Then $x_\sigma \sim \Gauss(0, \sigma_d^2 + \sigma^2)$, the trajectories scale every point by the ratio of standard
+deviations, and the exact consistency function is
+
+$$
+f(x, \sigma) = x\,\frac{\sqrt{\sigma_d^2 + \epsilon^2}}{\sqrt{\sigma_d^2 + \sigma^2}}.
+$$
+
+1. **The map at one point.** At $x = 10$ and $\sigma = 20$, $f = 10 \times 0.500004 / 20.0062 = 0.24992$. A point twenty
+   times larger than the data scale maps to a point inside it.
+2. **The parameterisation.** At $\sigma = 20$, $c_{\text{skip}} = 0.25/(19.998^2 + 0.25) = 6.25 \times 10^{-4}$ and
+   $c_{\text{out}} = 0.5 \times 19.998/20.0062 = 0.49979$. The skip term contributes $0.0062$, so the network output
+   must be $F = (0.24992 - 0.0062)/0.49979 = 0.4876$.
+3. **A distillation pair.** Let the next lower level be $\sigma_n = 15$. The exact teacher step moves $x = 10$ to
+   $\hat x = 10 \times \sqrt{225.25}/\sqrt{400.25} = 7.5018$. The target network at $(\hat x, 15)$ outputs, if exact,
+   $7.5018 \times 0.500004/15.0083 = 0.24992$, the same value as in step 1: the two points are on one trajectory. A
+   model that output $0.30$ at $(10, 20)$ would incur the squared loss $(0.30 - 0.24992)^2 = 0.0025$.
+4. **One-step sampling.** Draw $z = 0.5$, so $x_T = 80 \times 0.5 = 40$. The sample is
+   $f(40, 80) = 40 \times 0.500004/80.0016 = 0.25$, one evaluation.
+5. **A second step.** Re-noise to $\tau = 2$ with $z' = -1$: $0.25 - \sqrt{4 - 0.000004} = -1.75$. Then
+   $f(-1.75, 2) = -1.75 \times 0.500004/2.0616 = -0.424$. The second sample is a new draw from the same distribution;
+   for an exact model it changes nothing about the distribution, and for an imperfect model it gives the network a
+   second chance at a level where it is more accurate.
+
 ## Cost
+
+- **Training.** Consistency distillation costs a teacher ODE step (one or two teacher evaluations), a forward pass of
+  the target network and a forward and backward pass of the student per sample. Consistency training drops the teacher.
+  The figure's model trains in about one second on a one-dimensional mixture with 18 levels.
+- **Sampling.** One network evaluation per step, with one to four steps in practice. The figure's one-step samples are
+  at a 1-Wasserstein distance of about 0.10 from the data, closer than 16 steps of the deterministic
+  <Gloss name="ddim" /> sampler on the same exact teacher.
+- **Memory.** Distillation holds three networks: the student, its EMA target and the teacher.
+
+## In practice
+
+Latent consistency models distil a latent text-to-image diffusion model, with
+<NoteLink to="diffusion-guidance">classifier-free guidance</NoteLink> folded into the teacher's ODE, into a model that
+samples in two to four steps <Cite id="luo2023lcm" />.
+Multistep consistency models
+interpolate between a consistency model and a diffusion sampler by splitting the noise range into segments, one
+consistency function per segment; with eight steps they reached FID 1.4 on ImageNet $64 \times 64$ and 2.1 on ImageNet
+$128 \times 128$ <Cite id="heek2024multistep" />. Consistency trajectory models generalise the target from "jump to the
+end" to "jump from any level to any lower level", which supports both one-step generation and accurate long ODE jumps
+<Cite id="kim2024ctm" />.
 
 ## Trade-offs
 
+- **Distillation or training.** Distillation inherits the teacher's quality and its biases, and needs a trained
+  diffusion model. Training from scratch needs no teacher but more careful schedules and
+  <NoteLink to="loss-functions">loss functions</NoteLink> <Cite id="song2024ict" />.
+- **Number of levels.** Few levels give large, inaccurate teacher steps; many levels give small steps that propagate the
+  boundary information slowly. Consistency training increases $N$ during training to get both.
+- **One step or several.** Each extra step costs an evaluation and improves quality, with diminishing returns after two
+  to four steps. A diffusion sampler with tens of steps still beats most one-step consistency models in FID.
+- **Against other one-step methods.** <NoteLink to="rectified-flow">Rectified flow</NoteLink> straightens the ODE
+  itself; <NoteLink to="diffusion-distillation">distribution-matching distillation</NoteLink> trains a generator without
+  following trajectories; <NoteLink to="mean-flows-and-shortcut-models">mean flows</NoteLink> learn the average velocity
+  over an interval, a jump of any length.
+
 ## Pitfalls
+
+- **Collapse.** The consistency loss alone is minimised by any constant function. The boundary condition is what rules
+  this out, so the parameterisation must enforce $f(\xvec, \epsilon) = \xvec$ exactly.
+- **Stopping gradients.** Without the stop-gradient on the target branch, the network can lower the loss by moving both
+  outputs towards each other at the expense of the boundary information.
+- **Inconsistent conventions.** Consistency models are written in the noise-level convention, with noise growing in
+  $\sigma$; flow-matching models put noise at $t = 0$. Translating between them requires matching both the time variable
+  and the scaling of $\xvec$.
+- **Re-noising levels.** In multistep sampling, a level $\tau$ that is too small cannot fix the first step's errors, and
+  one that is too large discards the first step; the figure exposes $\tau$ as a control.

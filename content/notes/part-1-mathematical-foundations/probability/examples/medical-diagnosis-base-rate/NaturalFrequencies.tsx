@@ -1,27 +1,18 @@
-import { useMemo } from 'react'
-import {
-  Figure,
-  float,
-  formatNumber,
-  Plot,
-  Readout,
-  seriesLayers,
-  type SeriesSpec,
-  slider,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
 
 const PEOPLE = 1000
 const COLUMNS = 50
 
+const percent = (v: number) => `${v}%`
+
 /** A population of 1,000 as a grid, split by disease status and test result. Positives are highlighted. */
 export function NaturalFrequencies() {
-  const state = useFigureState({
-    prevalence: slider(0.1, 50, 1, { step: 0.1, label: 'prevalence', format: (v) => `${v}%` }),
-    sensitivity: float(99, { min: 50, max: 100, step: 0.5, label: 'sensitivity P(+ | D)', format: (v) => `${v}%` }),
-    specificity: float(95, { min: 50, max: 100, step: 0.5, label: 'specificity P(− | not D)', format: (v) => `${v}%` }),
-  })
+  const tk = useTokens()
+  const { values: state, set } = useParams({ prevalence: 1, sensitivity: 99, specificity: 95 })
 
   const result = useMemo(() => {
     const sick = Math.round((PEOPLE * state.prevalence) / 100)
@@ -31,48 +22,88 @@ export function NaturalFrequencies() {
     const falsePos = Math.round((healthy * (100 - state.specificity)) / 100)
     const trueNeg = healthy - falsePos
     // Lay people out in reading order, grouped so each outcome forms one block.
-    const groups: [string, number, Partial<SeriesSpec>][] = [
-      ['true positive', truePos, { slot: 0 }],
-      ['missed (false negative)', falseNeg, { slot: 2 }],
-      ['false positive', falsePos, { slot: 1 }],
-      ['true negative', trueNeg, { muted: true }],
+    const groups: [string, number, number][] = [
+      ['true positive', truePos, 0],
+      ['missed (false negative)', falseNeg, 2],
+      ['false positive', falsePos, 1],
+      ['true negative', trueNeg, -1],
     ]
     let index = 0
-    const series = groups.map(([name, count, style]): SeriesSpec => {
-      const cells = Array.from({ length: count }, () => index++)
-      return {
-        name,
-        type: 'scatter',
-        x: cells.map((i) => i % COLUMNS),
-        y: cells.map((i) => -Math.floor(i / COLUMNS)),
-        ...style,
-      }
+    const cells = groups.map(([name, count, slot]) => {
+      const ids = Array.from({ length: count }, () => index++)
+      return { name, slot, x: ids.map((i) => i % COLUMNS), y: ids.map((i) => -Math.floor(i / COLUMNS)) }
     })
     const exact =
       (state.sensitivity * state.prevalence) /
       (state.sensitivity * state.prevalence + (100 - state.specificity) * (100 - state.prevalence))
-    return { truePos, falsePos, falseNeg, series, exact }
+    return { truePos, falsePos, falseNeg, cells, exact }
   }, [state.prevalence, state.sensitivity, state.specificity])
 
-  const xAxis = useAxis({ range: [-1, COLUMNS] })
-  const yAxis = useAxis({ range: [-PEOPLE / COLUMNS, 1] })
-  return (
-    <Figure
-      title="1,000 people take the test"
-      state={state}
-      caption="Each mark is a person. Of everyone who tests positive, what share is sick? Lower the prevalence: the false positives, drawn from the large healthy majority, soon outnumber the true positives."
+  const build = useCallback(
+    (fig: Figure) => {
+      const colourOf = (slot: number) => [tk.tab0, tk.tab1, tk.tab2][slot] ?? tk.muted
+      return cartesian(
+        [
+          points(
+            result.cells
+              .filter((g) => g.x.length > 0)
+              .map((g) => ({ name: g.name, x: g.x, y: g.y, colour: colourOf(g.slot), size: 6 })),
+          ),
+        ],
+        {
+          figure: fig,
+          x: { limits: [-1, COLUMNS], show: false, splitLine: false },
+          y: { limits: [-PEOPLE / COLUMNS, 1], show: false, splitLine: false },
+        },
+      )
+    },
+    [result.cells, tk],
+  )
 
-      readouts={
+  return (
+    <FigureFrame
+      width="fill"
+      height="auto"
+      title="1,000 people take the test"
+      caption="Each mark is a person. Of everyone who tests positive, what share is sick? Lower the prevalence: the false positives, drawn from the large healthy majority, soon outnumber the true positives."
+      controls={
         <>
-          <Readout label="positives" value={result.truePos + result.falsePos} />
-          <Readout label="of which sick" value={result.truePos} />
-          <Readout label="P(D | +)" value={`${formatNumber(100 * result.exact)}%`} />
+          <NumberField
+            label="prevalence"
+            value={state.prevalence}
+            onChange={(prevalence) => set({ prevalence })}
+            min={0.1}
+            max={50}
+            step={0.1}
+            format={percent}
+          />
+          <NumberField
+            label="sensitivity P(+ | D)"
+            value={state.sensitivity}
+            onChange={(sensitivity) => set({ sensitivity })}
+            min={50}
+            max={100}
+            step={0.5}
+            format={percent}
+          />
+          <NumberField
+            label="specificity P(− | not D)"
+            value={state.specificity}
+            onChange={(specificity) => set({ specificity })}
+            min={50}
+            max={100}
+            step={0.5}
+            format={percent}
+          />
         </>
       }
+      readouts={[
+        { label: 'positives', value: result.truePos + result.falsePos },
+        { label: 'of which sick', value: result.truePos },
+        { label: 'P(D | +)', value: `${formatNumber(100 * result.exact)}%` },
+      ]}
     >
-      <Plot x={xAxis} y={yAxis} height={240} bare>
-        {seriesLayers(result.series)}
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={720 / 240} narrowAspect={2} build={build} />
+    </FigureFrame>
   )
 }

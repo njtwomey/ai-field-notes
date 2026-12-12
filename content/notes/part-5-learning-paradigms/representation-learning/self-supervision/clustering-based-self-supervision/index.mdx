@@ -1,28 +1,175 @@
 ---
 title: 'Clustering-based self-supervision'
 kind: technique
-summary: 'Clustering-based methods train on cluster assignments as targets. DeepCluster alternates k-means on the features with predicting the cluster ids; SwAV predicts one view''s assignment from another view and balances the clusters with the Sinkhorn algorithm.'
-tags: [representation-learning, self-supervised-learning]
-aliases: ['DeepCluster', 'SwAV', 'swapped assignment prediction']
+summary: 'Clustering-based methods train an encoder to predict cluster assignments of its own features. DeepCluster alternates k-means with predicting the cluster ids; SwAV predicts one view''s assignment from another view and balances the clusters with the Sinkhorn algorithm.'
+tags: [representation-learning, self-supervised-learning, computer-vision, worked-example]
+aliases: ['DeepCluster', 'SwAV', 'swapped assignment prediction', 'SeLa']
 requires: [non-contrastive-learning, k-means]
-related: [entropic-regularisation-and-sinkhorn, clustering, self-distillation-and-dino]
-references: []
-status: stub
-updated: 2026-10-17
+related:
+  [
+    entropic-regularisation-and-sinkhorn,
+    optimal-transport,
+    clustering,
+    self-distillation-and-dino,
+    contrastive-learning,
+    data-augmentation-for-self-supervision,
+  ]
+references: [caron2018, asano2020, caron2020, cuturi2013, caron2021, oquab2024]
+status: draft
+updated: 2026-12-05
 ---
 
+import { SwavCodes } from './SwavCodes'
+
 <Definition>
-To be written.
+Clustering-based self-supervision trains an encoder $f$ to predict a cluster assignment, or code, of each input from
+its own features. The codes come from clustering the current features: by k-means over the dataset in DeepCluster, or
+by a balanced assignment of each batch to $K$ learned prototypes in SeLa and SwAV. A constraint that the clusters be
+used about equally stops the trivial solution in which every input falls in one cluster.
 </Definition>
 
 ## Problem
 
+Instance discrimination treats every image as its own class and contrasts it with many others
+(<NoteLink to="contrastive-learning">contrastive learning</NoteLink>). It needs large batches or a memory of negatives,
+and it pushes apart two images of the same kind of object as hard as two unrelated ones. Clustering offers targets at a
+coarser grain: images whose features are similar share a code, and the encoder learns what makes them similar.
+
+Clustering one's own features and then predicting the clusters has a trivial solution. If every input is assigned to
+one cluster, predicting the assignment is perfect and the features carry no information. A clustering method needs a
+mechanism that keeps the clusters balanced.
+
 ## Mechanism
+
+### DeepCluster
+
+DeepCluster alternates two steps <Cite id="caron2018" />.
+
+1. **Cluster.** Compute the features of every training image with the current network, reduce them to 256 dimensions by
+   <Gloss name="pca" />, whiten and $\ell_2$-normalise them, and run <NoteLink to="k-means">k-means</NoteLink> with
+   $k = 10{,}000$ on <Gloss name="imagenet" />. Each image's cluster index is its pseudo-label.
+2. **Predict.** Train the network with a freshly initialised classification head to predict the pseudo-labels for one
+   epoch. The head is reset each time because cluster indices have no meaning across clusterings.
+
+Two degenerate outcomes are handled by hand. When a cluster becomes empty, a random non-empty centroid is copied with
+a small perturbation, and the points of that cluster are split between the two. When the clusters are imbalanced,
+images are sampled uniformly over clusters, so that a large cluster does not dominate the loss. The clustering pass
+over the whole dataset is repeated every epoch.
+
+### Balanced online assignment
+
+SeLa replaces k-means with an assignment problem: give every image a label so as to maximise the agreement between
+labels and network predictions, subject to every label being used equally often. The constrained problem is an
+<NoteLink to="optimal-transport">optimal transport</NoteLink> problem, and the
+<NoteLink to="entropic-regularisation-and-sinkhorn">Sinkhorn-Knopp algorithm</NoteLink> solves it quickly
+<Cite id="asano2020" /> <Cite id="cuturi2013" />.
+
+SwAV makes the assignment online, within each batch <Cite id="caron2020" />. Let $\zvec_1, \dots, \zvec_B$ be the
+$\ell_2$-normalised embeddings of a batch, collected as the columns of $\Zmat \in \reals^{d \times B}$, and let the $K$
+prototypes $\cvec_1, \dots, \cvec_K$ be the $\ell_2$-normalised columns of $\Cmat \in \reals^{d \times K}$. The codes
+$\Qmat \in \reals^{K \times B}$ maximise the agreement $\operatorname{tr}(\Qmat\transpose \Cmat\transpose \Zmat)$ plus
+$\varepsilon$ times the entropy of $\Qmat$, over the transportation polytope
+
+$$
+\Qmat \ones_B = \frac{1}{K} \ones_K, \qquad \Qmat\transpose \ones_K = \frac{1}{B} \ones_B .
+$$
+
+The first constraint gives each prototype an equal share of the batch. The second gives each image a total weight of
+$1/B$. The solution has the form
+
+$$
+\Qmat^\star = \operatorname{diag}(\uvec) \exp\paren{\Cmat\transpose \Zmat / \varepsilon} \operatorname{diag}(\vvec),
+$$
+
+with scaling vectors $\uvec \in \reals^K$ and $\vvec \in \reals^B$. The Sinkhorn-Knopp algorithm finds them by
+alternately rescaling the rows of $\exp(\Cmat\transpose \Zmat / \varepsilon)$ to sum to $1/K$ and its columns to sum to
+$1/B$. SwAV uses $\varepsilon = 0.05$ and three iterations, and multiplies each column by $B$ so that each image's code
+$\qvec_i$ sums to 1. The codes are targets: no gradient flows through the Sinkhorn iterations.
+
+<SwavCodes />
+
+### Swapped prediction
+
+SwAV computes codes for two views $s$ and $t$ of each image and predicts each view's code from the other view's
+embedding. With $\pvec_t = \operatorname{softmax}(\Cmat\transpose \zvec_t / \tau)$, the loss for one image is
+
+$$
+\begin{aligned}
+L &= \ell(\zvec_t, \qvec_s) + \ell(\zvec_s, \qvec_t), \\
+\ell(\zvec_t, \qvec_s) &= -\sum_{k=1}^{K} q_s^{(k)} \log p_t^{(k)},
+\end{aligned}
+$$
+
+with temperature $\tau = 0.1$. The gradient trains both the encoder and the prototypes. SwAV uses $K = 3{,}000$
+prototypes on ImageNet and found results similar from 1,000 to 100,000. With multi-crop, two $224 \times 224$ crops
+and six $96 \times 96$ crops, a ResNet-50 reaches 75.3% linear accuracy on ImageNet <Cite id="caron2020" />.
+
+Equipartition plays the part that negatives play in contrastive learning. A constant encoder would put every image on
+the same prototype, and the constraint forbids it: the codes must spread the batch over all $K$ prototypes, so they
+can only be predicted from features that tell images apart.
 
 ## Worked example
 
+Four embeddings meet $K = 2$ prototypes at $\varepsilon = 0.25$. Their scores $\zvec_i\transpose \cvec_k$ are
+$(0.9, 0.1)$, $(0.8, 0.3)$, $(0.6, 0.4)$ and $(0.2, 0.6)$.
+
+1. **Softmax codes.** Dividing by $\varepsilon$ and exponentiating gives $(36.60, 1.49)$, $(24.53, 3.32)$,
+   $(11.02, 4.95)$ and $(2.23, 11.02)$. Normalising each image's pair gives codes $(0.961, 0.039)$, $(0.881, 0.119)$,
+   $(0.690, 0.310)$ and $(0.168, 0.832)$. Prototype 1 receives a mean code of 0.675 and prototype 2 receives 0.325. The
+   first three images all lean towards prototype 1.
+2. **Normalise.** Dividing the matrix of exponentials by its total, 95.17, makes it sum to 1. Prototype 1's row then
+   sums to 0.782 and prototype 2's to 0.218.
+3. **Rescale the rows.** Each prototype's row is scaled to sum to $1/K = 0.5$. Prototype 1's entries shrink by a factor
+   of $0.5 / 0.782$ and prototype 2's grow by $0.5 / 0.218$. The images' columns now sum to 0.282, 0.245, 0.193 and
+   0.280.
+4. **Rescale the columns.** Each image's column is scaled to sum to $1/B = 0.25$, and multiplying by $B = 4$ gives the
+   codes $(0.873, 0.127)$, $(0.674, 0.326)$, $(0.383, 0.617)$ and $(0.053, 0.947)$. The mean codes are 0.496 and
+   0.504. Image 3, the least decided, has moved to prototype 2.
+5. **Repeat.** Two more iterations give $(0.875, 0.125)$, $(0.679, 0.321)$, $(0.389, 0.611)$ and $(0.055, 0.945)$, with
+   mean codes 0.499 and 0.501.
+6. **Swapped loss.** Suppose the other view of image 1 has scores $(0.6, 0.4)$. With $\tau = 0.1$ its prediction is
+   $\operatorname{softmax}(6, 4) = (0.881, 0.119)$, and the loss against the code $(0.875, 0.125)$ is
+   $-(0.875 \log 0.881 + 0.125 \log 0.119) = 0.377$. This equals the entropy of the code, the smallest possible
+   value, because the prediction matches the code. A more confident prediction, from scores $(0.85, 0.15)$, gives
+   $(0.999, 0.001)$ and a loss of 0.876. A soft code sets how confident the prediction should be.
+
 ## Cost
+
+- **SwAV.** The Sinkhorn step costs a few passes over the $K \times B$ score matrix per batch: with $K = 3{,}000$ and
+  $B = 4{,}096$, three iterations touch about 37 million entries, small next to a ResNet-50 forward pass. The swapped
+  loss compares each image with $K$ prototypes, not with $B - 1$ other images, so it does not need a large batch of
+  negatives.
+- **Small batches.** Equipartition over a batch smaller than $K$ is a strong constraint. SwAV then keeps the features
+  of recent batches in a queue, about 3,840 features for batches of 256, and computes codes over the queue and the
+  batch together <Cite id="caron2020" />.
+- **DeepCluster.** Each epoch adds a forward pass over the whole dataset and a k-means run on its features. The
+  pseudo-labels lag behind the network by up to an epoch.
 
 ## Trade-offs
 
+- **Clustering or instance discrimination.** Clustering compares images with prototypes, which is cheaper than
+  comparing every pair, and groups similar images instead of separating them. Equal-size clusters are an assumption
+  about the data: a class that fills half of a batch must still be split across prototypes.
+- **Offline or online.** DeepCluster's k-means sees the whole dataset but is stale and expensive. SwAV's assignment sees
+  one batch, or a queue, and is always current.
+- **Hard or soft codes.** DeepCluster uses one cluster index per image. SwAV's codes are soft, and $\varepsilon$ sets
+  how soft.
+- **Explicit or implicit balance.** <NoteLink to="self-distillation-and-dino">DINO</NoteLink> is a clustering method
+  with a moving-average teacher and no explicit balance: centring the teacher's outputs keeps any one output from
+  dominating <Cite id="caron2021" />. DINOv2 replaces centring with the Sinkhorn-Knopp step of SwAV
+  <Cite id="oquab2024" />.
+
 ## Pitfalls
+
+- **Collapse without balance.** Dropping the equipartition constraint, or running too few Sinkhorn iterations at a
+  small $\varepsilon$, lets one prototype take most of the batch. The share of the batch per prototype is the quantity
+  to monitor, as in the figure.
+- **Empty clusters in DeepCluster.** Without reassignment, k-means on drifting features leaves clusters with no
+  members, and the classification head wastes outputs on them <Cite id="caron2018" />.
+- **Label permutation.** Cluster indices change from one clustering to the next. A head kept across clusterings
+  receives contradictory targets.
+- **<NoteLink to="class-imbalance">Imbalanced data</NoteLink>.** Long-tailed datasets violate equal cluster sizes, and
+  the constraint splits common classes and merges rare ones.
+- **Augmentations still matter.** The two views must share the content the codes should capture. Without colour
+  distortion, clusters form around colour, as in contrastive learning
+  (<NoteLink to="data-augmentation-for-self-supervision">data augmentation for self-supervision</NoteLink>).

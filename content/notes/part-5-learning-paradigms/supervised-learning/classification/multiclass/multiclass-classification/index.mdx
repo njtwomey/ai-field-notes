@@ -8,7 +8,7 @@ requires: [bayes-decision-rule, logistic-regression]
 related: [multinomial-logistic-regression, support-vector-machine, source-coding-theorem, hierarchical-softmax, surrogate-losses, averaging-multiclass-metrics, binary-decomposition-for-ordinal-regression]
 references: [allwein2000reducing, dietterich1995ecoc, rifkin2004defense, hsu2002comparison, tewari2007consistency, hastie2009, bishop2006]
 status: draft
-updated: 2026-09-30
+updated: 2026-12-11
 ---
 
 import { MulticlassReductions } from '../_shared/MulticlassReductions'
@@ -17,9 +17,10 @@ import { MulticlassReductions } from '../_shared/MulticlassReductions'
 **Multiclass classification** is the task of predicting a label $y \in \{1, \dots, K\}$ with $K > 2$ mutually exclusive
 classes from an input $\xvec$. Under the 0–1 loss the optimal rule predicts the class with the largest posterior
 probability. There are two families of methods. **Direct** models, such as multinomial logistic regression, decision
-trees and nearest neighbours, handle $K$ classes in one model. **Reductions** train several binary classifiers and
-combine their outputs; one-versus-rest, one-versus-one, error-correcting output codes and tree reductions are all
-reductions, and each is a choice of code matrix <Cite id="allwein2000reducing" />.
+trees and <NoteLink to="nearest-neighbours">nearest neighbours</NoteLink>, handle $K$ classes in one model.
+**Reductions** train several binary classifiers and combine their outputs; one-versus-rest, one-versus-one,
+error-correcting output codes and tree reductions are all reductions, and each is a choice of code matrix
+<Cite id="allwein2000reducing" />.
 </Definition>
 
 ## The problem and its Bayes rule
@@ -181,8 +182,8 @@ $\lceil\log_2 K\rceil$ is optimal.
 ## Comparison
 
 The table compares the methods for $K$ classes and $n$ training examples, with roughly balanced classes. A binary
-training run on $m$ examples costs $O(m^\alpha)$: $\alpha \approx 1$ for linear models trained by stochastic
-<NoteLink to="gradient">gradient</NoteLink>, $\alpha$ between 2 and 3 for
+training run on $m$ examples costs $O(m^\alpha)$: $\alpha \approx 1$ for linear
+models trained by stochastic <NoteLink to="gradient">gradient</NoteLink>, $\alpha$ between 2 and 3 for
 <NoteLink to="kernel-support-vector-machine">kernel support vector machines</NoteLink>.
 
 | | One-versus-rest | One-versus-one | Dense output code | Tree reduction | Direct model |
@@ -224,8 +225,10 @@ correlated with each other.
 
 ## Choosing a method
 
-- **A probabilistic model with gradient training** (logistic model, neural network): use the direct softmax model.
-  It gives coherent probabilities, and its cost grows with $K$ only through the output layer.
+- **A probabilistic model with gradient training** (logistic model, neural network): use the direct softmax model,
+  <NoteLink to="multinomial-logistic-regression">multinomial logistic regression</NoteLink> for a linear model or a
+  softmax output layer for a network. It gives coherent probabilities, and its cost grows with $K$ only through the
+  output layer.
 - **A binary-only learner with superlinear training cost** (kernel support vector machine): one-versus-one. Its small
   problems make training cheapest.
 - **A linear model on large data**: one-versus-rest. The problems are independent and parallelise, and prediction is
@@ -245,12 +248,21 @@ metrics</NoteLink> explains micro and macro averages.
 
 <MulticlassReductions />
 
-Every rule in the figure uses the same linear logistic base learner. The differences come only from the binary
-problems each rule defines and from how it combines the outputs. "OvR claims" shows the unclaimed and contested
-regions; "OvR argmax" resolves them by comparing scores. "ECOC Hamming" uses the exhaustive seven-column code and leaves
-large tied regions, because columns such as $\{1, 4\}$ against $\{2, 3\}$ are not linearly separable here and err
-often. "ECOC loss" decodes the same code by summed logistic loss and has no ties. The multinomial model fits one joint
-likelihood.
+Every rule in the figure uses the same linear logistic base learner. The differences come only from the binary problems
+each rule defines and from how it combines the outputs. "OvR claims" shows the unclaimed and contested regions; "OvR
+argmax" resolves them by comparing scores. "ECOC Hamming" uses the exhaustive seven-column code and leaves large tied
+regions. Class 2 lies between classes 1 and 3, so a line splits poorly any column that puts classes 1 and 3 on one side
+and class 2 on the other. The column $\{1, 3, 4\}$ against $\{2\}$ misclassifies 25% of the training points and the
+column $\{1, 3\}$ against $\{2, 4\}$ 27%; the other five columns misclassify between 4% and 13%. "ECOC loss" decodes the
+same code by summed logistic loss and has no ties. The multinomial model is
+<NoteLink to="multinomial-logistic-regression">multinomial logistic regression</NoteLink> on the two inputs, one joint
+likelihood over all four classes.
+
+At the default settings, four classes of 40 points with standard deviation 0.8, the training accuracies are 85% for
+one-versus-rest argmax, 73% for one-versus-rest claims with ties broken at random, 89% for one-versus-one voting, 77%
+for Hamming decoding, 84% for loss-based decoding and 88% for the multinomial model. Hamming decoding leaves 36% of the
+plotted plane tied. One-versus-one and the multinomial model compare classes in pairs, and a line separates any two of
+these classes well; one-versus-rest and the dense code ask lines to split unions of classes.
 
 ## Worked example: one wrong classifier
 

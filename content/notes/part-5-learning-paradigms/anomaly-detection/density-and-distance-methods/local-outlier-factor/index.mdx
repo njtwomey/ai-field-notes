@@ -6,10 +6,10 @@ tags: [anomaly-detection, nearest-neighbours, nonparametric, worked-example]
 aliases: [LOF, local reachability density, reachability distance, lrd, local outliers]
 requires: [k-nearest-neighbour-anomaly-score]
 partOf: [anomaly-detection]
-related: [k-nearest-neighbours, nearest-neighbour-search, isolation-forest]
-references: [breunig2000, schubert2012]
+related: [k-nearest-neighbours, k-nearest-neighbour-density-estimation, density-model-anomaly-detection, nearest-neighbour-search, isolation-forest]
+references: [breunig2000, schubert2012, tang2002cof]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-11
 ---
 
 import { LocalDensityFigure } from '../_shared/LocalDensityFigure'
@@ -17,8 +17,9 @@ import { LocalDensityFigure } from '../_shared/LocalDensityFigure'
 <Definition>
 The local outlier factor of Breunig, Kriegel, Ng and Sander <Cite id="breunig2000" /> scores a point $\xvec$ by the
 ratio of its neighbours' local density to its own. The local density is the inverse of the mean reachability distance
-from $\xvec$ to its $k$ nearest neighbours. A LOF near 1 means $\xvec$ is as dense as its neighbourhood; a LOF well
-above 1 means $\xvec$ is sparser than its neighbourhood and is a local outlier.
+from $\xvec$ to its $k$ <NoteLink to="nearest-neighbours">nearest neighbours</NoteLink>. A LOF near 1 means $\xvec$ is
+as dense as its neighbourhood; a LOF well above 1 means $\xvec$ is sparser than its neighbourhood and is a local
+outlier.
 </Definition>
 
 ## Intuition
@@ -62,10 +63,10 @@ neighbour's scale sets the floor.
 
 ### Why LOF is close to 1 inside any cluster
 
-LOF is a ratio of densities, so it does not change when all distances are multiplied by a constant $c > 0$. Every
-k-distance and every reachability distance is multiplied by $c$, every lrd is divided by $c$, and each ratio
-$\text{lrd}(\ovec)/\text{lrd}(\xvec)$ is unchanged. A diffuse cluster that is a scaled copy of a tight cluster has the
-same LOF values.
+LOF is a ratio of densities, so it does not change when all distances
+are multiplied by a constant $c > 0$. Every k-distance and every reachability distance is multiplied by $c$, every lrd
+is divided by $c$, and each ratio $\text{lrd}(\ovec)/\text{lrd}(\xvec)$ is unchanged. A diffuse cluster that is a scaled
+copy of a tight cluster has the same LOF values.
 
 Deep inside a cluster where the density is roughly constant, a point and its neighbours have neighbourhoods of the same
 size, so their lrd values are about equal and the ratio is about 1. Breunig and colleagues proved bounds of this kind:
@@ -107,9 +108,18 @@ LOF ranks $x$ first. Every other point gets a LOF of $1$, whatever the density o
 <LocalDensityFigure initialScore="lof" />
 
 The figure plants two anomalies just outside a tight cluster and one far from everything. Under LOF, all three are the
-top-scored points for every $k$ from 3 to 30. Under the k-NN distance, the fringe of the diffuse cluster outranks the
-two local anomalies. The LOF shading is near 1 over both clusters and rises only around the tight cluster's edge and
-far from all data.
+top-scored points for every $k$ from 3 to 37. Under either k-NN distance, the fringe of the diffuse cluster outranks the
+two local anomalies for every $k$. The LOF shading is near 1 over both clusters and rises only around the tight
+cluster's edge and far from all data. The training LOF values of the 140 cluster points lie between 0.93 and 2.33 at
+$k = 10$; the three planted points score 3.15 to 3.26.
+
+## Scoring new points
+
+LOF was defined for the points of one data set. To score a new point $\qvec$, its $k$ nearest neighbours are found
+among the training points, and $\text{lrd}(\qvec)$ is computed from its reachability distances to them. The training
+points keep their stored k-distances and lrd values, so adding $\qvec$ does not change anyone else's neighbourhood.
+$\text{LOF}(\qvec)$ is then the mean ratio of the neighbours' stored lrd to $\text{lrd}(\qvec)$. This is the
+novelty mode of common implementations; the heat map in the figure is this score at every position of the plane.
 
 ## Choosing k
 
@@ -117,6 +127,15 @@ $k$ sets the size of the neighbourhood that counts as local. Breunig and colleag
 avoid unstable densities, and at most the size of the smallest group of points that should count as a cluster rather
 than as outliers. They suggest computing LOF over a range of $k$ and keeping each point's maximum
 <Cite id="breunig2000" />.
+
+## In practice
+
+scikit-learn's `LocalOutlierFactor` uses $k = 20$ by default and, with `contamination='auto'`, flags points whose LOF
+exceeds 1.5. Its default mode scores the training data; scoring new points needs `novelty=True`. Features are
+standardised first, as for any distance-based method. LOF is most useful where clusters differ in density by an order
+of magnitude or more. When density is roughly uniform, the plain
+<NoteLink to="k-nearest-neighbour-anomaly-score">k-NN distance</NoteLink> ranks points almost the same way at a lower
+cost.
 
 ## Cost
 
@@ -137,8 +156,11 @@ k-distances and lrd values of the training data.
   in one data set and a normal fluctuation in another. Rank by LOF, or calibrate a threshold on held-out data.
 - **Duplicates.** When more than $k$ points coincide, their k-distance is zero and their lrd is infinite.
   Implementations either deduplicate or add a small constant.
-- **Border points.** Points on the boundary between a dense and a sparse cluster have neighbours in both and can get
-  LOF values above 1 without being anomalous.
+- **Border points.** Points on the boundary between a dense
+  and a sparse cluster have neighbours in both and can get LOF values above 1 without being anomalous.
 - **Many variants.** Connectivity-based, probabilistic and influence-based variants change how the neighbourhood and the
-  reference set are chosen. Schubert, Zimek and Kriegel show that they share the same pattern: a local model of each
-  point and a comparison with a reference set <Cite id="schubert2012" />.
+  reference set are chosen. The connectivity-based outlier factor replaces the mean reachability distance by the average
+  length of a chain of nearest links through the neighbours, so a point in the middle of a sparse line of points scores
+  near 1 and a point off the end of the line scores high <Cite id="tang2002cof" />. Schubert, Zimek and Kriegel show
+  that they share the same pattern: a local model of each point and a comparison with a reference set
+  <Cite id="schubert2012" />.

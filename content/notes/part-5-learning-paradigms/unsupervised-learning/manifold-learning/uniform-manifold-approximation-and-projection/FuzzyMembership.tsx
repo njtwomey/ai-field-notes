@@ -1,0 +1,169 @@
+import { useCallback, useMemo, useState } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import {
+  DraggablePoints,
+  FigureFrame,
+  inBox,
+  NumberField,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { segmentCurve } from '../../_shared/charts'
+import { type Point, twoDensities, umapView } from '../_shared/neighbourhoods'
+
+const X_RANGE: [number, number] = [-4, 6]
+const Y_RANGE: [number, number] = [-4, 4]
+const CIRCLE = Array.from({ length: 73 }, (_, i) => (2 * Math.PI * i) / 72)
+
+export function FuzzyMembership() {
+  const tk = useTokens()
+  const data = useMemo(() => twoDensities(5), [])
+  const [query, setQuery] = useState<Point>([-1.2, 0.6])
+  const { values: state, set } = useParams({ k: 8 })
+  const view = useMemo(() => umapView(data.points, query, state.k), [data, query, state.k])
+  const forwardSum = view.neighbours.reduce((s, v) => s + v.forward, 0)
+
+  const buildPlane = useCallback(
+    (fig: Figure) => {
+      const ring = (r: number) => ({
+        x: CIRCLE.map((a) => query[0] + r * Math.cos(a)),
+        y: CIRCLE.map((a) => query[1] + r * Math.sin(a)),
+      })
+      const nb = view.neighbours
+      const spokes = segmentCurve(nb.map((v) => ({ from: query, to: data.points[v.j] })))
+      return cartesian(
+        [
+          lines([
+            { name: 'ρ', ...ring(view.rho), colour: tk.fg, width: 1 },
+            { name: 'ρ + σ', ...ring(view.rho + view.sigma), colour: tk.muted, width: 1, dash: 'dashed' },
+            { name: 'edges to the k − 1 neighbours', ...spokes, colour: tk.tab2, width: 1 },
+          ]),
+          points([
+            {
+              name: 'dense group',
+              x: data.points.slice(0, 30).map((p) => p[0]),
+              y: data.points.slice(0, 30).map((p) => p[1]),
+              colour: tk.tab0,
+              size: 6,
+            },
+            {
+              name: 'sparse group',
+              x: data.points.slice(30).map((p) => p[0]),
+              y: data.points.slice(30).map((p) => p[1]),
+              colour: tk.tab1,
+              size: 6,
+            },
+          ]),
+          points([
+            {
+              name: 'w(j | i)',
+              x: nb.map((v) => data.points[v.j][0]),
+              y: nb.map((v) => data.points[v.j][1]),
+              labels: nb.map((v) => formatNumber(v.forward)),
+              symbol: 'none',
+              labelPosition: 'top',
+            },
+            { name: 'point i', x: [query[0]], y: [query[1]], colour: tk.fg, symbol: 'diamond', size: 12 },
+          ]),
+        ],
+        { figure: fig, aspect: 'equal', x: { label: 'x₁', limits: X_RANGE }, y: { label: 'x₂', limits: Y_RANGE } },
+      )
+    },
+    [data, view, query, tk],
+  )
+  const curve = useMemo(() => {
+    const top = Math.max(...view.neighbours.map((v) => v.distance), view.rho + 3 * view.sigma) * 1.1
+    const d = Array.from({ length: 121 }, (_, i) => (top * i) / 120)
+    return { d, w: d.map((v) => Math.exp(-Math.max(0, v - view.rho) / view.sigma)), top }
+  }, [view])
+  const buildCurve = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([{ name: 'exp(−(d − ρ)/σ)', x: curve.d, y: curve.w, colour: tk.muted }]),
+          points([
+            {
+              name: 'w(j | i), from i',
+              x: view.neighbours.map((v) => v.distance),
+              y: view.neighbours.map((v) => v.forward),
+              colour: tk.tab2,
+              size: 7,
+            },
+            {
+              name: 'w(i | j), from j',
+              x: view.neighbours.map((v) => v.distance),
+              y: view.neighbours.map((v) => v.backward),
+              colour: tk.tab0,
+              size: 6,
+              symbol: 'triangle',
+            },
+            {
+              name: 'fuzzy union wᵢⱼ',
+              x: view.neighbours.map((v) => v.distance),
+              y: view.neighbours.map((v) => v.union),
+              colour: tk.fg,
+              symbol: 'diamond',
+              size: 8,
+            },
+          ]),
+        ],
+        {
+          figure: fig,
+          x: { label: 'distance from point i', limits: [0, curve.top] },
+          y: { label: 'membership', limits: [0, 1.05] },
+        },
+      ),
+    [curve, view, tk],
+  )
+
+  return (
+    <FigureFrame
+      width="fill"
+      height="auto"
+      title="One point's fuzzy memberships"
+      controls={
+        <NumberField
+          label="k (n_neighbors, the point included)"
+          value={state.k}
+          onChange={(k) => set({ k })}
+          min={3}
+          max={30}
+          step={1}
+          integer
+          ladder={[4, 8, 15, 30]}
+        />
+      }
+      caption="Drag the diamond, point i. Left: the edges from i to its k − 1 nearest other points, labelled with the memberships w(j | i) that i gives them; the solid circle has radius ρᵢ, the distance to the nearest neighbour, and the dashed one ρᵢ + σᵢ. Right: the memberships against distance. Every point gives its nearest neighbour membership 1 and its memberships sum to log₂ k, so σᵢ is small in the dense group and large in the sparse one. Triangles are the memberships the neighbours give back (0 when i is not among their own neighbours); diamonds are the fuzzy unions a + b − ab that become the graph's edge weights. Memberships from the engine's fuzzySimplicialSet."
+      readouts={[
+        { label: 'ρᵢ', value: formatNumber(view.rho) },
+        { label: 'σᵢ', value: formatNumber(view.sigma) },
+        { label: 'Σⱼ w(j | i)', value: formatNumber(forwardSum) },
+        { label: 'log₂ k', value: formatNumber(Math.log2(state.k)) },
+      ]}
+    >
+      <div className="grid gap-4 md:grid-cols-2">
+        <ResponsiveChart
+          className="min-w-0"
+          aspect={1.25}
+          build={buildPlane}
+          overlay={
+            <DraggablePoints
+              points={[query]}
+              constrain={inBox(X_RANGE, Y_RANGE)}
+              onChange={(pts) => {
+                const p = pts[0]
+                if (p) setQuery([p[0], p[1]])
+              }}
+              colour={tk.fg}
+              labels={['point i']}
+            />
+          }
+        />
+        <ResponsiveChart className="min-w-0" aspect={1.25} build={buildCurve} />
+      </div>
+    </FigureFrame>
+  )
+}

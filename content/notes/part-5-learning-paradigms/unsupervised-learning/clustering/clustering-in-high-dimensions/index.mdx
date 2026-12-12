@@ -2,25 +2,144 @@
 title: 'Clustering in high dimensions'
 kind: concept
 summary: 'As dimension grows, distances to the nearest and farthest points approach each other, and irrelevant features add noise to every distance, so distance-based clusters blur. Remedies are feature selection, projection before clustering, and subspace clustering.'
-tags: [clustering, unsupervised, high-dimensional]
+tags: [clustering, unsupervised, high-dimensional, worked-example]
 aliases: ['curse of dimensionality in clustering']
 requires: [k-means, curse-of-dimensionality-for-neighbours]
-related: [subspace-clustering-and-co-clustering, principal-component-analysis, random-projections]
-references: []
-status: stub
-updated: 2026-10-17
+related: [subspace-clustering-and-co-clustering, principal-component-analysis, random-projections, feature-selection]
+references: [kriegel2009, beyer1999, aggarwal2001, parsons2004]
+status: draft
+updated: 2026-12-11
 ---
 
+import { HighDimClusters } from './HighDimClusters'
+
 <Definition>
-To be written.
+**Clustering in high dimensions** refers to the problems that distance-based clustering meets when each point has
+many features, and to the remedies. As the dimension $D$ grows, the distances between points concentrate around a
+common value, features that carry no cluster structure add noise to every distance, and different clusters may be
+defined by different subsets of features. Kriegel, Kröger and Zimek group these effects and the methods that answer
+them <Cite id="kriegel2009" />.
 </Definition>
 
 ## Intuition
 
+A cluster structure lives in a few directions; the remaining coordinates are noise. Every squared Euclidean distance
+is a sum over all $D$ coordinates. The structured coordinates contribute a fixed amount, the gap between clusters,
+while each noise coordinate adds a random amount. With many noise coordinates the sum of the random parts swamps the
+gap: two points of one cluster are then about as far apart as two points of different clusters, and nothing built on
+distances (centres, linkages, neighbourhoods, densities) can tell the clusters apart.
+
+The general form of this effect, the ratio of the farthest to the nearest distance tending to 1, is the subject of
+<NoteLink to="curse-of-dimensionality-for-neighbours" /> <Cite id="beyer1999" />. For clustering, the relevant
+quantity is narrower: how the gap between clusters compares with the spread of distances within them.
+
 ## Details
+
+### Signal and noise in a squared distance
+
+Take two clusters in $\reals^D$ with centres $\Delta$ apart along one coordinate and independent Gaussian noise of
+variance $\sigma^2$ in every coordinate. For two points $\xvec, \yvec$, the difference $\xvec - \yvec$ has
+independent coordinates of variance $2\sigma^2$, plus the gap $\Delta$ in one coordinate when the points come from
+different clusters. So
+
+$$
+\mathbb{E}\norm{\xvec - \yvec}^2 = 2\sigma^2 D \ \text{(same cluster)}, \qquad
+\mathbb{E}\norm{\xvec - \yvec}^2 = 2\sigma^2 D + \Delta^2 \ \text{(different clusters)},
+$$
+
+and the ratio of the two is $1 + \Delta^2/(2\sigma^2 D)$, which tends to 1. Within a cluster,
+$\norm{\xvec - \yvec}^2/(2\sigma^2)$ is chi-squared with $D$ degrees of freedom, with variance $2D$, so the squared
+distance has standard deviation $2\sigma^2\sqrt{2D} = \sigma^2\sqrt{8D}$. The gap $\Delta^2$ is fixed while that spread
+grows like $\sqrt{D}$: once $\sigma^2\sqrt{8D}$ exceeds $\Delta^2$, a single distance says little about whether two
+points share a cluster. Methods that read single distances, such as <NoteLink to="hierarchical-clustering">single
+linkage</NoteLink>, <Gloss name="dbscan" /> and nearest-neighbour graphs, fail first.
+
+### Averaging helps, search does not
+
+k-means averages: a centre is the mean of many points, so its noise shrinks with the cluster size. The k-means
+objective can still prefer the true clusters at dimensions where single distances are useless. The difficulty moves
+to the search. <NoteLink to="k-means" /> starts from seeds chosen among the points, and in high dimension a point's
+distances to the seeds are dominated by noise, so the first assignment is close to random. Lloyd's iterations then
+settle in one of many local optima that split the data along noise directions, and restarts rarely land in the
+basin of the true split.
+
+### Four effects
+
+Kriegel and colleagues separate four problems <Cite id="kriegel2009" />.
+
+1. **Concentration of distances**: the effect above, for any distribution with independent-ish coordinates.
+2. **Irrelevant features**: coordinates with no cluster structure, which add noise without signal.
+3. **Correlated features**: clusters that lie along arbitrarily oriented subspaces, so that no single feature is
+   relevant or irrelevant.
+4. **Local feature relevance**: each cluster has its own relevant features, so no global selection or projection
+   serves every cluster.
+
+### Remedies
+
+- **Feature selection and weighting** (<NoteLink to="feature-selection" />) remove irrelevant features before
+  clustering. Without labels the criterion must itself be unsupervised, such as the variance of a feature, its
+  multimodality, or the quality of the clustering it supports.
+- **Projection before clustering.** <NoteLink to="principal-component-analysis" /> keeps the directions of largest
+  variance. When the clusters are separated along a direction whose variance exceeds that of the noise, the leading
+  components carry the separation and k-means on them succeeds. <Gloss name="pca" /> needs enough points: with $n$
+  points in $D$ dimensions, the largest sample variance of pure noise is about $\sigma^2(1 + \sqrt{D/n})^2$, and once
+  that rivals the variance $\sigma^2 + \Delta^2/4$ of the separating direction, the leading components mix signal with
+  noise. <NoteLink to="random-projections" /> preserve all pairwise distances approximately, noise included, so they
+  reduce cost but do not improve the ratio of signal to noise.
+- **Subspace and projected clustering** look for each cluster in its own subset of features or its own subspace, which
+  answers local feature relevance and correlated features (<NoteLink to="subspace-clustering-and-co-clustering" />)
+  <Cite id="parsons2004" />.
+- **Model-based clustering with structured covariances**, such as mixtures of factor analysers, fits each cluster's
+  low-dimensional structure and its noise level, so noise coordinates are explained rather than counted in distances.
+- **Other dissimilarities.** Fractional norms $\norm{\cdot}_q$ with $q < 1$ keep more contrast between near and far
+  points than the Euclidean norm <Cite id="aggarwal2001" />, and shared-nearest-neighbour similarities depend on the
+  ranks of distances rather than their values.
+
+The figure runs the two-cluster model with a fixed gap and a growing number of noise coordinates.
+
+<HighDimClusters />
 
 ## Worked example
 
+Two clusters of 100 points each, unit noise variance ($\sigma = 1$), centres $\Delta = 4$ apart along the first
+coordinate. One more coordinate is noise, and $p$ further noise coordinates make the dimension $D = p + 2$.
+
+1. **The ratio of mean squared distances.** It is $1 + 16/(2D)$: 5 at $D = 2$, 1.67 at $D = 12$, 1.08 at $D = 102$
+   and 1.008 at $D = 1002$. The measured ratios on the generated data are 5.3, 1.71, 1.08 and 1.008.
+2. **When single distances fail.** The within-cluster squared distance has standard deviation $\sqrt{8D}$, which
+   equals the gap $\Delta^2 = 16$ at $8D = 256$, that is $D = 32$. Beyond about 30 dimensions a pair of points from
+   different clusters is often closer than a pair from one cluster.
+3. **What the k-means objective says.** Splitting the data into its true clusters reduces the total within-cluster
+   sum of squares by about $n\Delta^2/4 = 200 \cdot 16/4 = 800$ from the separation, plus about $D$ from fitting noise
+   with two cluster means. On the first data set at $D = 1002$ the true split reduces it by 1819. The best of 20 runs
+   of k-means reduces it by only 1341: the objective still prefers the true clusters, and Lloyd's algorithm does not
+   find them.
+4. **What the figure shows.** k-means on all coordinates keeps an
+   <NoteLink to="rand-index-and-adjusted-rand-index">adjusted Rand index</NoteLink> near 0.9 (the best possible with
+   this overlap) up to $D \approx 100$, then falls to 0.56 at $D = 202$, 0.27 at $D = 402$ and 0.02 at $D = 1002$ (means
+   of three data sets). k-means on the first two principal components holds 0.83 at $D = 202$ and 0.74 at $D = 402$ and
+   still scores 0.57 at $D = 1002$, where the largest noise variance, about $(1 + \sqrt{1001/200})^2 = 10.5$, is twice
+   the variance $1 + 16/4 = 5$ along the separating direction.
+
 ## Assumptions
 
+- The analysis assumes noise that is independent across coordinates. Real features are often correlated and have low
+  intrinsic dimension, and then the effective number of noise coordinates is much smaller than $D$: images and text
+  embeddings cluster better than their nominal dimension suggests.
+- It assumes that the clusters differ in a few directions. When many coordinates each carry a little separation, the
+  gap $\Delta^2$ grows with $D$ too, and high dimension helps instead of hurting.
+- The <Gloss name="pca" /> remedy assumes that the separation lies along a direction of large variance. A separation
+  along a direction of small variance is invisible to the leading components.
+
 ## Pitfalls
+
+- **Clustering after standardising every feature.** Scaling irrelevant features to unit variance raises them to the
+  level of the relevant ones. Inspect or select features before scaling all of them equally.
+- **Reading a clustering as found structure.** In high dimension k-means always returns $k$ groups, and a noise split
+  can have a plausible-looking objective. Compare against clusterings of data with the same marginals and no
+  structure, or check stability under resampling.
+- **Too few points for principal components.** As $D/n$ grows, the leading sample components follow noise more and more.
+  Keep $n$ well above $D$ or use fewer, selected features before projecting.
+- **Trusting <NoteLink to="nearest-neighbours">nearest neighbours</NoteLink>.** Neighbourhood
+  graphs for <NoteLink to="spectral-clustering">spectral clustering</NoteLink>, <Gloss name="dbscan" /> and
+  HDBSCAN inherit the concentration of distances; their neighbours in high dimension can be nearly arbitrary.

@@ -1,19 +1,8 @@
 import { useMemo, useState } from 'react'
-import {
-  choice,
-  Figure,
-  formatNumber,
-  Readout,
-  setting,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-  Textarea,
-  useFigureState,
-} from 'aifn-render'
+import { FigureFrame, Select, Toggle, useParams } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
 import { NEGATIONS, STOP_WORDS, counts, lemmatise, ngrams, normalise, porterStem, tokenise } from './text'
 
@@ -38,6 +27,26 @@ type Settings = {
   morph: Morph
   grams: Grams
 }
+
+const SENTENCES: { value: string; label: string }[] = [
+  ...CORPUS.map((_, i) => ({ value: String(i), label: String(i + 1) })),
+  { value: 'custom', label: 'custom' },
+]
+const MORPHS: { value: Morph; label: string }[] = [
+  { value: 'none', label: 'none' },
+  { value: 'porter', label: 'Porter stem' },
+  { value: 'lemma', label: 'lemma' },
+]
+const GRAMS: { value: Grams; label: string }[] = [
+  { value: '1', label: 'unigrams' },
+  { value: '1-2', label: '1 + 2' },
+  { value: '2', label: 'bigrams' },
+]
+const WEIGHTS: { value: Weight; label: string }[] = [
+  { value: 'count', label: 'count' },
+  { value: 'binary', label: 'binary' },
+  { value: 'tfidf', label: 'TF-IDF' },
+]
 
 /** One token after the pipeline, with whether a stop list removed it. */
 type Tok = { raw: string; term: string; removed: boolean }
@@ -68,44 +77,16 @@ function features(toks: Tok[], grams: Grams): string[] {
 
 /** Raw text → normalised tokens → stop words → stems or lemmas → n-grams → weighted bag, over a six-sentence corpus. */
 export function PipelineExplorer() {
-  const state = useFigureState({
-    sentence: choice(
-      [...CORPUS.map((_, i) => ({ value: String(i), label: String(i + 1) })), { value: 'custom', label: 'custom' }],
-      '0',
-      { label: 'sentence' },
-    ),
-    morph: choice<Morph>(
-      [
-        { value: 'none', label: 'none' },
-        { value: 'porter', label: 'Porter stem' },
-        { value: 'lemma', label: 'lemma' },
-      ],
-      'none',
-      { label: 'stemming or lemmatisation' },
-    ),
-    grams: choice<Grams>(
-      [
-        { value: '1', label: 'unigrams' },
-        { value: '1-2', label: '1 + 2' },
-        { value: '2', label: 'bigrams' },
-      ],
-      '1',
-      { label: 'n-grams' },
-    ),
-    weight: choice<Weight>(
-      [
-        { value: 'count', label: 'count' },
-        { value: 'binary', label: 'binary' },
-        { value: 'tfidf', label: 'TF-IDF' },
-      ],
-      'count',
-      { label: 'weighting' },
-    ),
-    casefold: setting(true, 'case folding'),
-    accents: setting(false, 'strip accents'),
-    contractions: setting(false, 'expand contractions'),
-    stop: setting(false, 'remove stop words'),
-    keepNegation: setting(true, { label: '…but keep negations', when: (v) => Boolean(v.stop) }),
+  const { values: state, set } = useParams({
+    sentence: '0' as string,
+    morph: 'none' as Morph,
+    grams: '1' as Grams,
+    weight: 'count' as Weight,
+    casefold: true as boolean,
+    accents: false as boolean,
+    contractions: false as boolean,
+    stop: false as boolean,
+    keepNegation: true as boolean,
   })
   const { sentence, casefold, accents, contractions, stop, keepNegation, morph, grams, weight } = state
   // Typed text is kept while a corpus sentence is shown, and comes back with "custom".
@@ -132,66 +113,88 @@ export function PipelineExplorer() {
   }, [text, sentence, casefold, accents, contractions, stop, keepNegation, morph, grams, weight])
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
+      exportFormats={[]}
       title="From raw text to a bag of words"
       caption="Pick a sentence or type one. Each switch is one pipeline step; the chips show the tokens after it (struck through when a stop list removes them), and the table shows the resulting features with their weight. Corpus vocabulary is the number of distinct features across all six sentences: watch it shrink with case folding and stemming, and grow with bigrams. Stemming uses Porter's 1980 rules; lemmatisation uses a small built-in dictionary."
-      state={state}
-      readouts={
+      controls={
         <>
-          <Readout label="tokens kept" value={`${r.toks.filter((t) => !t.removed).length} / ${r.toks.length}`} />
-          <Readout label="distinct features here" value={r.rows.length} />
-          <Readout label="corpus vocabulary" value={r.vocab} />
-          <Readout label="documents N" value={r.N} />
+          <Select label="sentence" value={sentence} options={SENTENCES} onChange={(v) => set({ sentence: v })} />
+          <Select
+            label="stemming or lemmatisation"
+            value={morph}
+            options={MORPHS}
+            onChange={(v) => set({ morph: v })}
+          />
+          <Select label="n-grams" value={grams} options={GRAMS} onChange={(v) => set({ grams: v })} />
+          <Select label="weighting" value={weight} options={WEIGHTS} onChange={(v) => set({ weight: v })} />
+          <Toggle label="case folding" value={casefold} onChange={(v) => set({ casefold: v })} />
+          <Toggle label="strip accents" value={accents} onChange={(v) => set({ accents: v })} />
+          <Toggle label="expand contractions" value={contractions} onChange={(v) => set({ contractions: v })} />
+          <Toggle label="remove stop words" value={stop} onChange={(v) => set({ stop: v })} />
+          {stop && (
+            <Toggle label="…but keep negations" value={keepNegation} onChange={(v) => set({ keepNegation: v })} />
+          )}
         </>
       }
+      readouts={[
+        { label: 'tokens kept', value: `${r.toks.filter((t) => !t.removed).length} / ${r.toks.length}` },
+        { label: 'distinct features here', value: r.rows.length },
+        { label: 'corpus vocabulary', value: r.vocab },
+        { label: 'documents N', value: r.N },
+      ]}
     >
-      <Textarea
-        value={text}
-        onChange={(e) => {
-          setCustom(e.target.value)
-          state.set('sentence', 'custom')
-        }}
-        className="min-h-10 font-mono text-sm"
-        aria-label="text to process"
-      />
-      <div className="flex flex-wrap gap-1.5">
-        {r.toks.map((t, i) => (
-          <span
-            key={i}
-            className={cn(
-              'inline-flex flex-col items-center rounded-md border px-2 py-1 font-mono text-xs',
-              t.removed && 'border-dashed text-muted-foreground line-through',
-            )}
-          >
-            <span>{t.term}</span>
-            {t.term !== t.raw && <span className="text-[10px] text-muted-foreground">{t.raw}</span>}
-          </span>
-        ))}
-      </div>
-      <div className="max-h-72 overflow-auto rounded-lg border">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>feature</TableHead>
-              <TableHead>tf</TableHead>
-              <TableHead>df</TableHead>
-              <TableHead>idf = ln(N / df)</TableHead>
-              <TableHead>weight</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {r.rows.map((row) => (
-              <TableRow key={row.term}>
-                <TableCell className="font-mono text-xs">{row.term}</TableCell>
-                <TableCell className="font-mono text-xs tabular-nums">{row.n}</TableCell>
-                <TableCell className="font-mono text-xs tabular-nums">{row.d}</TableCell>
-                <TableCell className="font-mono text-xs tabular-nums">{formatNumber(row.idf)}</TableCell>
-                <TableCell className="font-mono text-xs tabular-nums">{formatNumber(row.w)}</TableCell>
+      <div className="flex flex-col gap-3">
+        <Textarea
+          value={text}
+          onChange={(e) => {
+            setCustom(e.target.value)
+            set({ sentence: 'custom' })
+          }}
+          className="min-h-10 font-mono text-sm"
+          aria-label="text to process"
+        />
+        <div className="flex flex-wrap gap-1.5">
+          {r.toks.map((t, i) => (
+            <span
+              key={i}
+              className={cn(
+                'inline-flex flex-col items-center rounded-md border px-2 py-1 font-mono text-xs',
+                t.removed && 'border-dashed text-muted-foreground line-through',
+              )}
+            >
+              <span>{t.term}</span>
+              {t.term !== t.raw && <span className="text-[10px] text-muted-foreground">{t.raw}</span>}
+            </span>
+          ))}
+        </div>
+        <div className="max-h-72 overflow-auto rounded-lg border">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>feature</TableHead>
+                <TableHead>tf</TableHead>
+                <TableHead>df</TableHead>
+                <TableHead>idf = ln(N / df)</TableHead>
+                <TableHead>weight</TableHead>
               </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+            </TableHeader>
+            <TableBody>
+              {r.rows.map((row) => (
+                <TableRow key={row.term}>
+                  <TableCell className="font-mono text-xs">{row.term}</TableCell>
+                  <TableCell className="font-mono text-xs tabular-nums">{row.n}</TableCell>
+                  <TableCell className="font-mono text-xs tabular-nums">{row.d}</TableCell>
+                  <TableCell className="font-mono text-xs tabular-nums">{formatNumber(row.idf)}</TableCell>
+                  <TableCell className="font-mono text-xs tabular-nums">{formatNumber(row.w)}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

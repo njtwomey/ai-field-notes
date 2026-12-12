@@ -1,38 +1,34 @@
 import { useMemo, useRef, useState } from 'react'
-import { choice, Figure, formatNumber, int, Readout, setting, useElementSize, useFigureState } from 'aifn-render'
-import { chrome, seriesColor, useTheme } from 'aifn-render/design'
+import { FigureFrame, NumberField, Select, Toggle, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
 import { drawMap, drawView, prepareCanvas } from '../_shared/render'
 import { useGame } from '../_shared/useGame'
+import { useElementSize } from '../_shared/useElementSize'
 import { castFan, rayOffsets, WORLDS, worldById, type Hit, type Pose } from '../_shared/world'
 
 const MATERIAL_NAMES = ['', 'stone', 'brick', 'wood', 'metal']
+const MAPS = WORLDS.map((w) => ({ value: w.id, label: w.label }))
+type Look = 'texture' | 'depth'
+const LOOKS: { value: Look; label: string }[] = [
+  { value: 'texture', label: 'textured walls' },
+  { value: 'depth', label: 'depth only' },
+]
 
 export function RaycasterGame() {
-  const state = useFigureState({
-    world: choice(
-      WORLDS.map((w) => ({ value: w.id, label: w.label })),
-      'columns',
-      { label: 'map' },
-    ),
-    fov: int(66, { ge: 30, le: 140, suggestions: [45, 66, 90, 120], label: 'field of view (°)' }),
-    rays: int(240, { ge: 2, le: 480, suggestions: [8, 24, 80, 240, 480], label: 'rays (screen columns)' }),
-    look: choice(
-      [
-        { value: 'texture', label: 'textured walls' },
-        { value: 'depth', label: 'depth only' },
-      ],
-      'texture',
-      { label: 'walls' },
-    ),
-    fisheye: setting(false, { label: 'fish-eye (Euclidean distance)' }),
+  const { values: state, set } = useParams({
+    world: 'columns' as string,
+    fov: 66,
+    rays: 240,
+    look: 'texture' as Look,
+    fisheye: false as boolean,
   })
   const world = worldById(state.world)
   const fov = (state.fov * Math.PI) / 180
   const offsets = useMemo(() => rayOffsets(state.rays, fov), [state.rays, fov])
-  const mode = useTheme().resolved
-  const dark = mode === 'dark'
-  const colours = chrome(mode)
-  const rayColour = seriesColor(mode, 3)
+  const tk = useTokens()
+  const dark = tk.mode === 'dark'
+  const colours = { ink: tk.fg, grid: tk.grid, surface: tk.bg }
+  const rayColour = tk.tab3
 
   const [viewBox, viewSize] = useElementSize<HTMLDivElement>()
   const [mapBox, mapSize] = useElementSize<HTMLDivElement>()
@@ -72,22 +68,45 @@ export function RaycasterGame() {
 
   const deg = info ? ((((info.pose.theta * 180) / Math.PI) % 360) + 360) % 360 : 0
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
+      exportFormats={[]}
       title="A ray-casting renderer"
-      state={state}
-      defaultSize="XL"
       caption="Left: the first-person view. Each screen column is one ray from the eye through the projection plane; the column's wall slice is f / p pixels tall, where p is the hit's distance perpendicular to the projection plane and f = (W / 2) / tan(fov / 2). Faces met across a horizontal grid line are drawn darker, as in Wolfenstein 3D. Right: the same scene from above, with the camera (black), its rays and their hits (yellow). Click the view, then walk with the arrow keys or W A S D (Q and E also turn, Shift runs). Press on the map to move the camera to that cell and drag to turn it. Reduce the rays to see the view as a few wide slices; turn on fish-eye to use the Euclidean distance, which bends straight walls."
-      readouts={
+      controls={
         <>
-          <Readout
-            label="position (x, y)"
-            value={info ? `${formatNumber(info.pose.x)}, ${formatNumber(info.pose.y)}` : '–'}
+          <Select label="map" value={state.world} options={MAPS} onChange={(v) => set({ world: v })} />
+          <NumberField
+            label="field of view (°)"
+            value={state.fov}
+            onChange={(v) => set({ fov: v })}
+            min={30}
+            max={140}
+            step={1}
+            integer
+            ladder={[45, 66, 90, 120]}
           />
-          <Readout label="heading" value={info ? `${deg.toFixed(0)}°` : '–'} />
-          <Readout label="centre ray distance" value={info ? formatNumber(info.centre.distance) : '–'} />
-          <Readout label="centre ray hits" value={info ? MATERIAL_NAMES[info.centre.material] : '–'} />
+          <NumberField
+            label="rays (screen columns)"
+            value={state.rays}
+            onChange={(v) => set({ rays: v })}
+            min={2}
+            max={480}
+            step={1}
+            integer
+            ladder={[8, 24, 80, 240, 480]}
+          />
+          <Select label="walls" value={state.look} options={LOOKS} onChange={(v) => set({ look: v })} />
+          <Toggle label="fish-eye (Euclidean distance)" value={state.fisheye} onChange={(v) => set({ fisheye: v })} />
         </>
       }
+      readouts={[
+        { label: 'position (x, y)', value: info ? `${formatNumber(info.pose.x)}, ${formatNumber(info.pose.y)}` : '–' },
+        { label: 'heading', value: info ? `${deg.toFixed(0)}°` : '–' },
+        { label: 'centre ray distance', value: info ? formatNumber(info.centre.distance) : '–' },
+        { label: 'centre ray hits', value: info ? MATERIAL_NAMES[info.centre.material] : '–' },
+      ]}
     >
       <div
         {...areaProps}
@@ -110,6 +129,6 @@ export function RaycasterGame() {
           />
         </div>
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

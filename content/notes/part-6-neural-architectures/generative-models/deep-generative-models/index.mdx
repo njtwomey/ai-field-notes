@@ -1,95 +1,125 @@
 ---
 title: Deep generative models
 kind: overview
-summary: Deep generative models fit a distribution $p_{\thetavec}(\xvec)$ to data with neural networks and draw new samples from it. The families (autoregressive models, VAEs, flows, GANs, diffusion) differ in exactness of likelihood, sampling speed and latent space.
+summary: 'Neural networks that fit a distribution $p_{\thetavec}(\xvec)$ to data and sample from it: autoencoders and VAEs, autoregressive models, normalising flows, GANs, energy-based models, diffusion models and flow matching, which differ in likelihood, sampling cost and mode coverage.'
 tags: [deep-learning, generative-models, density-estimation, overview]
-aliases: [deep generative model, generative model families, likelihood-based generative models, implicit generative models]
-related: [autoencoder, gaussian-mixture-model, frechet-inception-distance, precision-and-recall-for-generative-models]
-references: [murphy2022, papamakarios2021, kingma2019, song2021]
+aliases: [deep generative model, deep generative modelling, generative model families, likelihood-based generative models, implicit generative models]
+requires: [multilayer-perceptron, kullback-leibler-divergence]
+related: [deep-generative-models-compared, generative-model-metrics, autoencoder, gaussian-mixture-model, energy-based-networks, frechet-inception-distance, precision-and-recall-for-generative-models]
+references: [bondtaylor2022, murphy2022, papamakarios2021, kingma2019, goodfellow2014, song2021, theis2016]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-05
 ---
 
 <Definition>
 A **deep generative model** is a probability distribution $p_{\thetavec}(\xvec)$ over high-dimensional data, such as
 images, audio or text, whose parameters $\thetavec$ are those of one or more neural networks. It is trained on samples
-from the data distribution $p_{\text{data}}$ so that $p_{\thetavec} \approx p_{\text{data}}$. It must support drawing
-new samples, and some families also evaluate the density $p_{\thetavec}(\xvec)$ of a given point.
+from the data distribution $p_{\text{data}}$ so that $p_{\thetavec} \approx p_{\text{data}}$. Every family can draw new
+samples. Some families also evaluate the density $p_{\thetavec}(\xvec)$ of a given point, exactly or through a bound,
+and some cannot evaluate it at all <Cite id="bondtaylor2022" />.
 </Definition>
 
-## Components
+## What it is for
 
-Every family turns simple randomness into structured data, and each chooses a different way to make training
-tractable.
+A generative model produces new data: images and video from text, speech, molecules, and the next token of a
+<Gloss name="llm">large language model</Gloss>. A model that evaluates its density also scores data, which serves
+compression, <NoteLink to="anomaly-detection">anomaly detection</NoteLink> and model comparison by held-out
+log-likelihood. Learned priors in <Gloss name="vi">variational inference</Gloss> and decoders of latent codes are
+generative models inside larger systems.
 
-- **<NoteLink to="autoregressive-generative-models">Autoregressive models</NoteLink>** factorise $p(\xvec) = \prod_i
-  p(x_i \mid x_{<i})$ and predict each factor with a masked network.
-- **<NoteLink to="variational-autoencoder">Variational autoencoders</NoteLink>** introduce a latent $\zvec$, decode it
-  with $p_{\thetavec}(\xvec \mid \zvec)$, and maximise the <Gloss name="elbo">evidence lower bound</Gloss> (ELBO) with
-  an encoder $q_{\phivec}(\zvec \mid \xvec)$. The
-  <NoteLink to="vector-quantised-variational-autoencoder">vector-quantised variational autoencoder (VQ-VAE)</NoteLink>
-  uses a discrete latent and a separately fitted prior.
-- **<NoteLink to="normalising-flow">Normalising flows</NoteLink>** map noise to data through an invertible network and
-  compute the likelihood by <NoteLink to="change-of-variables">change of variables</NoteLink>.
-- **<NoteLink to="generative-adversarial-network">Generative adversarial networks</NoteLink>** train a sampler against
-  a discriminator and never evaluate a density.
-- **<NoteLink to="denoising-diffusion-probabilistic-models">Diffusion models</NoteLink>** add noise to data over many
-  steps and learn to reverse it; <NoteLink to="score-based-generative-models">score-based models</NoteLink> describe
-  the same process through the score $\nabla_{\xvec} \log p_t(\xvec)$.
+Every family draws noise, usually a standard Gaussian vector, and transforms it with a learned network: in one pass, in
+a loop over the elements of the output, or in an iterative denoising loop. The families differ in how they make
+training tractable. That choice fixes three properties: whether the likelihood is exact, bounded or missing; how many
+network evaluations one sample costs; and whether the model covers every mode of the data or drops some.
 
-The comparison below states the classical form of each family; many
-current models combine several.
+## Main ideas
 
-| Family            | Likelihood                                   | Sampling                                 | Latent space                                        | Training objective                                |
-| ----------------- | -------------------------------------------- | ---------------------------------------- | --------------------------------------------------- | ------------------------------------------------- |
-| Autoregressive    | Exact                                        | Slow: one network pass per element       | None                                                | Maximum likelihood (sum of cross-entropies)       |
-| VAE               | Lower bound (ELBO); estimate by sampling     | Fast: one decoder pass                   | Low-dimensional, continuous, with a Gaussian prior  | Maximise the ELBO                                 |
-| VQ-VAE            | Bound, via the prior over codes              | Slow if the prior is autoregressive      | Discrete grid of codebook indices                   | Reconstruction plus codebook and commitment losses, then prior likelihood |
-| Normalising flow  | Exact                                        | Fast: one inverse pass                   | Same dimension as the data, invertible              | Maximum likelihood                                |
-| GAN               | None                                         | Fast: one generator pass                 | Low-dimensional noise, no encoder                   | Minimax game against a discriminator              |
-| Diffusion / score | Lower bound, or exact via the <NoteLink to="probability-flow-ode">probability flow ODE</NoteLink> | Slow: tens to a thousand network passes | Noise of the same dimension as the data             | Denoising (noise-prediction) regression           |
+**Factorise by the chain rule.** An <Gloss name="ar">autoregressive model</Gloss> writes
+$p(\xvec) = \prod_i p(x_i \mid x_{<i})$ and predicts each conditional with a network masked so that it cannot see later
+elements. Training on all positions is parallel and the likelihood is exact. Sampling takes one network pass per
+element.
 
+**Introduce a latent and bound the likelihood.** A <NoteLink to="variational-autoencoder" /> decodes a low-dimensional
+latent $\zvec$ with $p_{\thetavec}(\xvec \mid \zvec)$ and trains an encoder $q_{\phivec}(\zvec \mid \xvec)$ jointly, by
+maximising the <Gloss name="elbo">evidence lower bound</Gloss>. Sampling is one decoder pass, and the latent space
+supports interpolation and editing.
 
+**Transform noise invertibly.** A <NoteLink to="normalising-flow" /> models data as $\xvec = f(\zvec)$ for an
+invertible, differentiable $f$ and simple noise $\zvec$. The <NoteLink to="change-of-variables" /> formula gives the
+exact log-likelihood, and coupling layers make both the inverse and the Jacobian determinant cheap
+<Cite id="papamakarios2021" />.
 
-- **Likelihood.** Exact likelihood allows model comparison by held-out log-likelihood, compression and anomaly
-  scoring. A GAN supports none of these, and its quality is judged by sample metrics such as the
-  <NoteLink to="frechet-inception-distance">Fréchet inception distance (FID)</NoteLink>.
-- **Sampling speed.** Single-pass samplers (VAE, flow, GAN) are fast. Autoregressive and
-  <Gloss name="diffusion-model">diffusion models</Gloss> trade sequential computation for sample quality.
-  <NoteLink to="denoising-diffusion-implicit-models">Denoising diffusion implicit models (DDIM)</NoteLink> and
-  <Gloss name="ode" /> solvers reduce diffusion sampling to tens of steps.
-- **Latent space.** Only VAEs, and to a degree GANs, provide a compact latent in which interpolation and editing are
-  meaningful. Flows and diffusion models have latents as large as the data; the deterministic DDIM map still makes
-  their latents usable for inversion and interpolation.
-- **Objective.** Likelihood-based objectives cover all modes of the data but can spend capacity on imperceptible
-  detail. The adversarial objective produces sharp samples but can drop modes.
+**Train a sampler against a critic.** A <NoteLink to="generative-adversarial-network" /> trains a generator against a
+discriminator that tells real from generated data <Cite id="goodfellow2014" />. At the optimal discriminator the
+generator minimises a Jensen–Shannon divergence, which gives no useful gradient when the two distributions do not
+overlap. The <NoteLink to="wasserstein-gan" /> replaces it with the Wasserstein-1 distance, estimated by a 1-Lipschitz
+critic. No density is ever written down, so the model is judged by sample metrics.
 
-## Data flow
+**Assign energies and sample by Langevin dynamics.** An <NoteLink to="energy-based-models">energy-based model</NoteLink>
+defines $p_{\thetavec}(\xvec) \propto \exp(-E_{\thetavec}(\xvec))$ with any scalar network. The log-likelihood gradient
+lowers the energy of data and raises it at model samples, which are drawn by Langevin dynamics. The normalising
+constant is never computed, so the likelihood is known only up to a constant.
 
-Sampling in every family follows one pattern: draw simple noise, then apply a learned transformation.
+**Reverse a noising process.** A <Gloss name="diffusion-model" /> adds Gaussian noise to data over many steps and trains
+a network to remove it, which reduces training to regression on denoising targets. The
+<NoteLink to="score-based-generative-models">score-based view</NoteLink> describes the same model through the score
+$\nabla_{\xvec} \log p_t(\xvec)$ and a reverse-time <Gloss name="sde">stochastic differential equation</Gloss>
+<Cite id="song2021" />. <NoteLink to="flow-matching" /> keeps the regression and replaces the noising process by any
+path from noise to data, learning the velocity field of an ordinary differential equation.
 
-1. **Noise.** A standard Gaussian vector (VAE, flow, GAN, diffusion), uniform random numbers for sampling categorical
-   conditionals (autoregressive), or both.
-2. **Transformation.** One network pass (VAE decoder, flow, GAN generator), a sequential loop over elements
-   (autoregressive), or an iterative denoising loop (diffusion).
-3. **Output.** A sample in data space, optionally decoded from a latent space (VQ-VAE,
-   <NoteLink to="latent-diffusion">latent diffusion</NoteLink>).
+**Families meet.** A diffusion model's <Gloss name="probability-flow-ode" /> is a
+<NoteLink to="continuous-normalising-flows">continuous normalising flow</NoteLink> with an exact likelihood. An
+autoregressive model with Gaussian conditionals is a flow <Cite id="papamakarios2021" />. Two-stage models fit a second
+generative model to an <NoteLink to="autoencoder">autoencoder</NoteLink>'s codes, as in
+<NoteLink to="vector-quantised-variational-autoencoder" /> and <NoteLink to="latent-diffusion" />.
 
-Training differs more than sampling. Likelihood-based families maximise $\log p_{\thetavec}(\xvec)$ or a bound on it;
-GANs replace the likelihood by a learned discriminator; diffusion models reduce training to regression on denoising
-targets.
+## The families compared
 
-## Variants
+The table states the classical form of each family. Many current models combine several.
 
-- **Two-stage models** compress data with an <NoteLink to="autoencoder">autoencoder</NoteLink> and fit a second
-  generative model to the codes: VQ-VAE with an autoregressive prior, and <NoteLink to="latent-diffusion">latent
-  diffusion</NoteLink>.
-- **Conditional models** learn $p(\xvec \mid \cvec)$ for a label, text or image $\cvec$:
-  <NoteLink to="conditional-variational-autoencoder">conditional VAEs</NoteLink>, conditional GANs, and diffusion
-  models with <NoteLink to="diffusion-guidance">guidance</NoteLink>.
-- **Hybrids** combine families: VAEs with flow posteriors or autoregressive decoders, and autoencoders trained with
-  adversarial losses.
-- **Links between families.** A diffusion model's probability flow ODE is a
-  <NoteLink to="neural-ordinary-differential-equations">continuous normalising flow</NoteLink> <Cite id="song2021" />.
-  An <Gloss name="ar">autoregressive model</Gloss> with Gaussian conditionals is a flow <Cite id="papamakarios2021" />.
-  A diffusion model is a hierarchical VAE with a fixed encoder.
+| Family | Likelihood | Network evaluations per sample | Mode coverage |
+| --- | --- | --- | --- |
+| Autoregressive | Exact | One per element (pixel or token) | Covers modes (maximum likelihood) |
+| VAE | Lower bound (ELBO) | One decoder pass | Covers modes; samples blurred between them |
+| Normalising flow | Exact | One inverse pass | Covers modes (maximum likelihood) |
+| GAN | None | One generator pass | Prone to dropping modes |
+| Energy-based model | Up to the unknown constant $Z_{\thetavec}$ | Tens to hundreds of Langevin steps | Covers modes when the chains mix |
+| Diffusion model | Lower bound, or exact by the probability flow ODE | Tens to a thousand; a few after distillation | Covers modes |
+| Flow matching | Exact by the ODE | Tens of ODE steps; one or a few with distillation or mean flows | Covers modes |
+
+Likelihood and sample quality are different properties: a model can have a good held-out likelihood and poor samples,
+or the reverse <Cite id="theis2016" />. Maximum likelihood minimises $\KL(p_{\text{data}} \,\|\, p_{\thetavec})$, which
+charges every data point the model neglects, so likelihood-trained families spread mass over all modes and blur. The
+adversarial objective never asks whether every mode was produced, so GANs give sharp samples and can drop modes.
+<NoteLink to="deep-generative-models-compared" /> fits six of the families to the same two-dimensional data and
+measures all three columns, including the cost of each sample in <Gloss name="nfe" plural />.
+
+## How the notes fit together
+
+Start with <NoteLink to="autoencoders-and-variational-autoencoders" />: the
+<NoteLink to="variational-autoencoder" /> introduces the latent variables and bounds that diffusion models reuse. The
+other chapters can be read in any order after it.
+
+- <NoteLink to="autoregressive-generative-models" /> covers the chain-rule factorisation, NADE and MADE, PixelCNN, and
+  transformers over discrete image tokens.
+- <NoteLink to="normalising-flow" /> opens the chapter on flows: coupling layers, autoregressive flows, spline
+  transforms, Glow and continuous flows.
+- <NoteLink to="generative-adversarial-network" /> opens the chapter on GANs: the minimax game, the Wasserstein critic,
+  stabilisers, conditional GANs, image translation and StyleGAN.
+- <NoteLink to="energy-based-models" /> opens the chapter on energies: Langevin training, classifiers read as energies,
+  and composition of energies.
+- <NoteLink to="diffusion-models" /> covers DDPM, score matching, DDIM, guidance, latent diffusion, diffusion
+  transformers and discrete diffusion. It builds on the VAE's evidence lower bound.
+- <NoteLink to="flow-matching-and-fast-sampling" /> covers velocity fields from noise to data and the few-step
+  samplers. It builds on continuous normalising flows and the diffusion chapter.
+
+## Prerequisites and next steps
+
+The notes assume the <NoteLink to="multilayer-perceptron" />, the <NoteLink to="kullback-leibler-divergence" /> and
+maximum likelihood. Flows use the <NoteLink to="change-of-variables" />. GANs use
+<NoteLink to="f-divergences-and-jensen-shannon" /> and <NoteLink to="optimal-transport" />; energy-based models use
+<NoteLink to="langevin-dynamics" />. The older energy-based networks of physics,
+<NoteLink to="hopfield-network">Hopfield networks</NoteLink> and <NoteLink to="boltzmann-machine">Boltzmann
+machines</NoteLink>, are in <NoteLink to="energy-based-networks" />. Samples are scored by the
+<NoteLink to="generative-model-metrics" />, and <NoteLink to="image-generators-on-imagenet" /> compares one large model
+from each of four families on one benchmark.

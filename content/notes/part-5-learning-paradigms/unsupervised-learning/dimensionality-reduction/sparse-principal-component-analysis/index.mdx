@@ -2,27 +2,186 @@
 title: 'Sparse principal component analysis'
 kind: technique
 summary: 'Sparse PCA finds directions of high variance with few non-zero loadings, by an $\ell_1$ penalty or a cardinality constraint on the loading vector. Each component reads as a small set of features, at the cost of less variance explained and of correlated components.'
-tags: [dimensionality-reduction, sparsity, interpretability]
-aliases: ['sparse PCA', 'SPCA', 'SCoTLASS', 'penalised matrix decomposition']
+tags: [dimensionality-reduction, sparsity, interpretability, worked-example]
+aliases: ['sparse PCA', 'SPCA', 'SCoTLASS', 'penalised matrix decomposition', 'thresholded power iteration']
 requires: [principal-component-analysis, lasso]
-related: [non-negative-matrix-factorisation, dictionary-learning]
-references: []
-status: stub
-updated: 2026-10-17
+related: [non-negative-matrix-factorisation, dictionary-learning, factor-analysis, robust-principal-component-analysis, randomised-and-incremental-principal-component-analysis, proximal-gradient-methods, elastic-net]
+references: [zou2006spca, shen2008spca, jolliffe2003, daspremont2007, witten2009pmd, johnstone2009]
+status: draft
+updated: 2026-12-11
 ---
 
+import { SparsePcaPath } from './SparsePcaPath'
+
 <Definition>
-To be written.
+**Sparse principal component analysis** looks for a unit loading vector $\vvec \in \reals^d$ that has high variance
+$\vvec\transpose\Smat\vvec$ under the sample covariance $\Smat$ and few non-zero entries. The ideal problem is
+
+$$
+\max_{\vvec}\; \vvec\transpose\Smat\vvec \quad \text{subject to} \quad \norm{\vvec}_2 = 1,\;\; \norm{\vvec}_0 \le c,
+$$
+
+where $\norm{\vvec}_0$ counts the non-zero entries and $c$ is the allowed number of features. Practical methods replace
+the count by an $\ell_1$ penalty or constraint, as the <NoteLink to="lasso">lasso</NoteLink> does for regression
+<Cite id="jolliffe2003" /> <Cite id="zou2006spca" />.
 </Definition>
 
 ## Problem
 
+Every principal direction of ordinary <NoteLink to="principal-component-analysis">PCA</NoteLink> is a linear
+combination of all $d$ features. With ten features a reader can still name what a component measures. With 20,000 gene
+expression levels or 500 stock returns, a component with 20,000 small non-zero weights has no reading. Rounding small
+loadings to zero by hand gives a direction that no longer maximises anything, and it can keep the wrong features
+when features are correlated.
+
+A second reason is statistical. When the number of features $d$ grows in proportion to the number of samples $n$, the
+leading eigenvector of the sample covariance does not converge to the true one: the noise in $d$ directions adds up
+<Cite id="johnstone2009" />. If the true direction is sparse, an estimator that first selects the few
+high-variance features and then runs PCA on them is consistent again.
+
+Sparse PCA keeps PCA's objective, variance along a unit direction, and adds a sparsity requirement on the direction.
+It gives up the closed-form eigenvector solution: the cardinality-constrained problem is NP-hard, and its convex and
+non-convex relaxations are solved iteratively.
+
 ## Mechanism
+
+### Formulations
+
+- **Cardinality constraint.** The problem in the definition. Exhaustive search over the $\binom{d}{c}$ supports
+  solves it for small $d$: on each support the best direction is the top eigenvector of the corresponding
+  $c \times c$ block of $\Smat$.
+- **$\ell_1$ constraint (SCoTLASS).** Replace $\norm{\vvec}_0 \le c$ by $\norm{\vvec}_1 \le t$
+  <Cite id="jolliffe2003" />.
+  Maximising the convex function $\vvec\transpose\Smat\vvec$ over a non-convex set stays non-convex.
+- **Regression form (SPCA).** Zou, Hastie and Tibshirani write each principal component as a
+  <NoteLink to="ridge-regression">ridge regression</NoteLink> of its scores on the features and add an
+  <NoteLink to="elastic-net">elastic-net</NoteLink> penalty on the regression coefficients, which become the sparse
+  loadings <Cite id="zou2006spca" />.
+- **Penalised rank-one approximation.** Shen and Huang fit $\Xmat \approx \uvec\vvec\transpose$ with an $\ell_1$
+  penalty on $\vvec$ <Cite id="shen2008spca" />. Witten, Tibshirani and Hastie add constraints on both factors and call
+  the result the penalised matrix decomposition <Cite id="witten2009pmd" />.
+- **Semidefinite relaxation.** d'Aspremont and colleagues lift $\vvec\vvec\transpose$ to a positive semidefinite
+  matrix and relax the cardinality constraint, which gives a convex problem and an upper bound on the achievable
+  variance <Cite id="daspremont2007" />.
+
+### The thresholded power iteration
+
+The rank-one form leads to the simplest algorithm. Let $\Xmat$ be the centred $n \times d$ data matrix. Fit
+
+$$
+\min_{\uvec, \vvec}\; \norm{\Xmat - \uvec\vvec\transpose}_F^2 + \lambda\norm{\vvec}_1 \quad \text{subject to} \quad
+\norm{\uvec}_2 = 1,
+$$
+
+with $\uvec \in \reals^n$ and $\vvec \in \reals^d$. Without the penalty, the solution is the top singular pair, and
+$\vvec/\norm{\vvec}$ is the first principal direction. Alternate over the two factors.
+
+**Update of $\uvec$.** With $\vvec$ fixed, expand the objective:
+
+$$
+\norm{\Xmat - \uvec\vvec\transpose}_F^2 = \norm{\Xmat}_F^2 - 2\uvec\transpose\Xmat\vvec + \norm{\uvec}^2\norm{\vvec}^2.
+$$
+
+With $\norm{\uvec} = 1$ only the middle term depends on $\uvec$, and it is smallest at
+$\uvec = \Xmat\vvec/\norm{\Xmat\vvec}$.
+
+**Update of $\vvec$.** With $\uvec$ fixed and of unit length, the same expansion plus the penalty gives, up to a
+constant,
+
+$$
+\norm{\vvec}^2 - 2\vvec\transpose\Xmat\transpose\uvec + \lambda\norm{\vvec}_1 = \sum_j \paren{v_j^2 - 2v_jg_j + \lambda\abs{v_j}},
+$$
+
+with $\gvec = \Xmat\transpose\uvec$. The sum separates over features. Each term is minimised by
+soft thresholding, $v_j = \sgn(g_j)\max(\abs{g_j} - \lambda/2, 0)$, the same rule that solves the lasso with an
+orthogonal design (see <NoteLink to="proximal-gradient-methods">proximal gradient methods</NoteLink>).
+
+Put together, one iteration computes $\gvec \propto \Xmat\transpose\Xmat\vvec = n\Smat\vvec$ and soft-thresholds it.
+With $\lambda = 0$ that is the power method for the top eigenvector of $\Smat$. A positive $\lambda$ zeroes every
+loading whose pull $\abs{g_j}$ is below the threshold, and shrinks the rest by the same amount. The loading vector is
+$\vvec/\norm{\vvec}$. Further components come from repeating the procedure on the deflated data
+$\Xmat - \Xmat\vvec\vvec\transpose$.
+
+omai's sparsePca uses this iteration with a threshold set relative to the largest entry,
+$\lambda/2 = \alpha\max_j\abs{g_j}$ for a sparsity level $\alpha \in [0, 1)$. The relative threshold makes $\alpha$
+free of the scale of the data: $\alpha = 0$ is PCA, and $\alpha$ near 1 keeps only the largest loading.
+
+<SparsePcaPath />
+
+### Variance of several sparse components
+
+Ordinary principal components are orthogonal and their scores are uncorrelated, so their variances add up to the
+variance they explain together. Sparse components are neither. Adding $\vvec_1\transpose\Smat\vvec_1$ and
+$\vvec_2\transpose\Smat\vvec_2$ counts their shared variance twice. Zou and colleagues define the **adjusted variance**
+from the $n \times k$ score matrix $\Zmat = \Xmat\Vmat$: take its QR factorisation $\Zmat = \Qmat\Rmat$ and sum
+$R_{jj}^2/n$ <Cite id="zou2006spca" />. Each $R_{jj}^2/n$ is the variance of component $j$ left after regressing out the
+earlier components, so the sum counts shared variance once.
 
 ## Worked example
 
+Take three features with covariance
+
+$$
+\Smat = \begin{pmatrix} 4 & 2 & 0.5 \\ 2 & 3 & 0.4 \\ 0.5 & 0.4 & 1 \end{pmatrix},
+$$
+
+total variance $\trace\Smat = 8$. Its top eigenvalue is $\lambda_1 = 5.650$, with eigenvector
+$\vvec_0 = (0.781, 0.610, 0.136)$: PCA's first component uses all three features. Run the thresholded power iteration
+from $\vvec_0$ with $\alpha = 0.3$.
+
+1. **Multiply.** $\Smat\vvec_0 = \lambda_1\vvec_0 = (4.411, 3.446, 0.771)$.
+2. **Threshold.** The threshold is $0.3 \times 4.411 = 1.323$. Soft thresholding gives
+   $(4.411 - 1.323,\; 3.446 - 1.323,\; 0) = (3.088, 2.122, 0)$: the third loading, $0.771 < 1.323$, is zeroed.
+3. **Normalise.** The norm is $3.747$, so $\vvec_1 = (0.824, 0.566, 0)$, with variance
+   $\vvec_1\transpose\Smat\vvec_1 = 5.546$.
+4. **Repeat.** The iteration settles at $\vvec = (0.847, 0.531, 0)$ with variance $5.518$: two features, and
+   $5.518/5.650 = 97.7\%$ of the first principal component's variance. The same loadings come out of omai's
+   sparsePca on six points with this covariance.
+5. **Compare with the exact two-feature answer.** The best direction on features 1 and 2 is the top eigenvector of the
+   block $\begin{pmatrix} 4 & 2 \\ 2 & 3 \end{pmatrix}$: eigenvalue $3.5 + \sqrt{0.25 + 4} = 5.562$, direction
+   $(0.788, 0.615, 0)$. Soft thresholding found the right support but shrank the smaller loading, which costs
+   $5.562 - 5.518 = 0.044$ of variance.
+
+Refitting the top eigenvector on the selected support removes that shrinkage. The same correction is used after the
+lasso in regression.
+
+Starting the iteration from $(1, 0, 0)$ with $\alpha = 0.5$ gives $\Smat\vvec = (4, 2, 0.5)$, threshold 2, and
+soft-thresholded vector $(2, 0, 0)$: the iteration is stuck at the single-feature direction $(1, 0, 0)$, with variance
+4. From $\vvec_0$ at the same $\alpha$ it keeps two features. The starting point matters.
+
 ## Cost
+
+Each iteration costs two <NoteLink to="matrix-vector-product">matrix-vector products</NoteLink>, $\Xmat\vvec$ and
+$\Xmat\transpose\uvec$, which is $O(nd)$, or $O(d^2)$ with a precomputed $\Smat$. Tens of iterations per component are
+typical, and $k$ components cost $k$ times that plus the deflation. The elastic-net formulation costs a lasso path per
+component. The semidefinite relaxation works with a $d \times d$ matrix variable and costs $O(d^3)$ or more per
+iteration, which limits it to a few hundred features; its value is the certificate: no $c$-sparse direction has more
+variance than its bound.
 
 ## Trade-offs
 
+- **Interpretability against variance.** Each zeroed loading costs variance. In the figure's graded data, the first
+  sparse component keeps 92% of PCA's first variance with 5 of 8 features at $\alpha = 0.3$, and 80% with 4 features
+  at $\alpha = 0.5$.
+- **Sparse loadings, not sparse scores.** Sparse PCA makes each direction depend on few features.
+  <NoteLink to="dictionary-learning">Dictionary learning</NoteLink> makes each data point depend on few atoms. The two
+  are transposes of the same penalised factorisation.
+- **Against rotation.** <NoteLink to="factor-analysis">Factor analysis</NoteLink> rotates a dense solution (varimax)
+  to make loadings near 0 or large, without changing the variance explained jointly. Sparse PCA makes exact zeros and
+  gives up some variance.
+- **Against non-negativity.** <NoteLink to="non-negative-matrix-factorisation">NMF</NoteLink> often gives sparse,
+  parts-based factors on non-negative data, but it does not control the sparsity directly.
+
 ## Pitfalls
+
+- **Correlated components.** Sparse components are not orthogonal and their scores are correlated. Report adjusted
+  variance, not the sum of the individual variances.
+- **Non-convexity.** Different starts and deflation orders give different components. At large $\alpha$ in the
+  figure, the components swap order and jump to other features.
+- **Scale.** As in PCA, features with larger variance attract the loadings. Standardise features in different
+  units first.
+- **Choosing the sparsity.** Pick $\alpha$ or $\lambda$ for a target number of features per component, or by
+  cross-validating the reconstruction error of held-out rows. The variance retained always falls as sparsity grows,
+  so it cannot choose the level by itself.
+- **Shrinkage.** Soft thresholding biases the kept loadings toward zero. Refit on the support when the loading values,
+  not just the support, matter.

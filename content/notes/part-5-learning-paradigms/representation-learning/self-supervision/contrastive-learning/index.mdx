@@ -1,7 +1,7 @@
 ---
 title: Contrastive learning
 kind: concept
-summary: Contrastive learning trains an encoder to pick the matching view of an input out of $N$ candidates. Its InfoNCE loss $\mathcal{L}$ gives the bound $I \ge \log N - \mathcal{L}$ on the mutual information between views. SimCLR draws negatives from the batch; MoCo keeps a queue.
+summary: Contrastive learning trains an encoder to pick the matching view of an input out of $N$ candidates. Its InfoNCE loss $\mathcal{L}$ gives the bound $I \ge \log N - \mathcal{L}$ on the mutual information between views, which never exceeds $\log N$. SimCLR draws negatives from the batch; MoCo keeps a queue.
 tags: [deep-learning, representation-learning, self-supervised-learning, information-theory, worked-example]
 aliases:
   [
@@ -9,21 +9,49 @@ aliases:
     InfoNCE loss,
     NT-Xent,
     contrastive loss,
-    contrastive predictive coding,
-    CPC,
     SimCLR,
     MoCo,
     momentum contrast,
     instance discrimination,
     negative pairs,
     hard negatives,
+    debiased contrastive loss,
   ]
 requires: [mutual-information, softmax-and-log-sum-exp]
 partOf: [self-supervised-learning]
-related: [word-embeddings, data-augmentation]
-references: [oord2018, poole2019, gutmann2010, chen2020, he2020, wu2018, wang2020, wang2021]
+related:
+  [
+    mutual-information-maximisation,
+    theory-of-contrastive-learning,
+    contrastive-predictive-coding,
+    non-contrastive-learning,
+    data-augmentation-for-self-supervision,
+    clip,
+    text-embedding-models,
+    comparing-self-supervised-methods,
+    word-embeddings,
+  ]
+references:
+  [
+    oord2018,
+    poole2019,
+    gutmann2010,
+    chen2020,
+    he2020,
+    wu2018,
+    wang2020,
+    wang2021,
+    arora2019contrastive,
+    haochen2021spectral,
+    tschannen2020,
+    robinson2021hardnegatives,
+    chuang2020debiased,
+    radford2021,
+    zhai2023,
+    wang2022e5,
+  ]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-05
 ---
 
 import { TemperatureDemo } from './TemperatureDemo'
@@ -50,73 +78,41 @@ the same source as the anchor.
 
 To minimise the InfoNCE loss, the encoder must keep whatever distinguishes one input from the others and discard
 whatever changes between two views of one input. The choice of views therefore decides what the representation learns.
-If views differ in colour, colour is discarded. If they differ in crop, position is discarded.
+If views differ in colour, colour is discarded. If they differ in crop, position is discarded
+(<NoteLink to="data-augmentation-for-self-supervision">data augmentation for self-supervised learning</NoteLink>).
 
 The negatives stop the trivial solution. An encoder that maps every input to the same vector makes the positive score
 equal every negative score. The loss is then $\log N$, its value for a uniform guess.
 
-## The loss is a bound on mutual information
+## What the loss estimates
 
-Let $(X, Y)$ have joint density $p(x, y)$ with marginals $p(x)$ and $p(y)$. Draw $x$ and the positive $y_1$ from
-$p(x, y)$, and draw $y_2, \dots, y_N$ independently from $p(y)$. Write $y_{1:N}$ for all $N$ candidates and let
-$f(x, y) = s(x, y)/\tau$ be any critic. Then
-
-$$
-I(X; Y) \ge \log N - \mathcal{L}_{\text{NCE}}.
-$$
-
-The proof follows Poole et al. <Cite id="poole2019" />.
-
-**Step 1: the extra candidates carry no information.** The negatives are independent of $(X, Y_1)$, so
-$I(X; Y_{1:N}) = I(X; Y_1) = I(X; Y)$.
-
-**Step 2: any normalised guess gives a lower bound.** For any <NoteLink to="conditional-probability">conditional
-density</NoteLink> $q(y_{1:N} \mid x)$,
+Let the anchor $x$ and its positive be drawn from the joint density $p(x, y)$ of the two views, and the negatives
+independently from the marginal $p(y)$. For every critic,
 
 $$
-I(X; Y_{1:N}) - \expect\brack{\log \frac{q(y_{1:N} \mid x)}{p(y_{1:N})}}
-= \expect\brack{\log \frac{p(y_{1:N} \mid x)}{q(y_{1:N} \mid x)}}
-= \expect_x\brack{\KL\paren{p(y_{1:N} \mid x) \,\|\, q(y_{1:N} \mid x)}} \ge 0,
+I(X; Y) \ge \log N - \mathcal{L}_{\text{NCE}},
 $$
 
-because <NoteLink to="kullback-leibler-divergence">KL divergence</NoteLink> is non-negative. So
-$I(X; Y) \ge \expect[\log q(y_{1:N} \mid x) / p(y_{1:N})]$ for every valid $q$.
+so minimising the InfoNCE loss maximises a lower bound on the <NoteLink to="mutual-information">mutual
+information</NoteLink> between the views <Cite id="oord2018" />. The loss is a cross-entropy and never negative, so the
+bound can never exceed $\log N$. With $N = 4096$ candidates, no critic certifies more than $\log 4096 \approx 8.32$ nats
+<Cite id="poole2019" />. The loss is also the cross-entropy of an $N$-way classifier that names the positive. By
+<NoteLink to="bayes-theorem">Bayes' rule</NoteLink> the posterior that candidate $i$ is the positive is proportional to
+$p(y_i \mid x) / p(y_i)$, so the best critic is $s^*(x, y)/\tau = \log \frac{p(y \mid x)}{p(y)} + c(x)$ for any $c(x)$.
+The critic learns the log <NoteLink to="density-ratio-estimation">density ratio</NoteLink>, the
+<Gloss name="pmi">pointwise mutual information</Gloss>, and never has to model $p(y)$ itself. This is the idea of
+<Gloss name="nce">noise-contrastive estimation</Gloss>, which fits an unnormalised density by classifying data against
+noise <Cite id="gutmann2010" />. The <NoteLink to="mutual-information-maximisation">mutual information
+maximisation</NoteLink> note derives the bound and compares it with other estimators of mutual information.
 
-**Step 3: build $q$ from the critic.** Let $m(x, y_{1:N}) = \frac{1}{N} \sum_{j=1}^{N} e^{f(x, y_j)}$ and set
-
-$$
-q(y_{1:N} \mid x) = p(y_{1:N}) \, \frac{e^{f(x, y_1)}}{m(x, y_{1:N})}, \qquad p(y_{1:N}) = \prod_{j=1}^{N} p(y_j).
-$$
-
-This $q$ integrates to 1. Under $p(y_{1:N})$ the candidates are exchangeable, so each ratio $e^{f(x, y_i)} / m$ has the
-same <NoteLink to="expectation">expectation</NoteLink>. The $N$ ratios sum to $N$ by the definition of $m$. Each
-therefore has expectation 1, and $\int q \, dy_{1:N} = \expect_{p(y_{1:N})}[e^{f(x, y_1)} / m] = 1$.
-
-**Step 4: substitute.** The ratio $q / p(y_{1:N})$ is $e^{f(x, y_1)} / m$, so
-
-$$
-I(X; Y) \ge \expect\brack{\log \frac{e^{f(x, y_1)}}{\frac{1}{N} \sum_{j} e^{f(x, y_j)}}}
-= \log N + \expect\brack{\log \frac{e^{f(x, y_1)}}{\sum_{j} e^{f(x, y_j)}}} = \log N - \mathcal{L}_{\text{NCE}}.
-$$
-
-Minimising the InfoNCE loss maximises a lower bound on the <NoteLink to="mutual-information">mutual
-information</NoteLink> between the two views. The loss is non-negative, so the bound can never exceed $\log N$. With
-$N = 4096$ candidates, no critic can certify more than $\log 4096 \approx 8.32$ nats. This is one reason contrastive
-methods use large batches or large banks of negatives.
-
-**The optimal critic.** The loss is the cross-entropy of an $N$-way classifier that must name the positive's index $i$.
-Given $x$, the probability of the candidates when index $i$ is the positive is
-$p(y_i \mid x) \prod_{l \ne i} p(y_l) = \frac{p(y_i \mid x)}{p(y_i)} \prod_{l} p(y_l)$. With a uniform prior over $i$,
-<NoteLink to="bayes-theorem">Bayes' rule</NoteLink> gives the posterior
-
-$$
-\pr(i \mid x, y_{1:N}) = \frac{p(y_i \mid x) / p(y_i)}{\sum_{j} p(y_j \mid x) / p(y_j)}.
-$$
-
-The best classifier matches this posterior, so the optimal critic is $f^*(x, y) = \log \frac{p(y \mid x)}{p(y)} + c(x)$
-for any $c(x)$ <Cite id="oord2018" />. The critic learns the log density ratio, the <Gloss name="pmi">pointwise mutual
-information</Gloss>, and never has to model $p(y)$ itself. This is the same idea as <Gloss name="nce">noise-contrastive
-estimation</Gloss>, which fits an unnormalised density by classifying data against noise <Cite id="gutmann2010" />.
+Mutual information alone does not explain why the features are useful: an invertible map of the encoder keeps the mutual
+information and can still wreck a linear probe <Cite id="tschannen2020" />. Two other analyses tie the loss to
+downstream accuracy. Under a latent-class model, in which both views are draws from one hidden class, the contrastive
+loss bounds the loss of a mean classifier on the classes, with slack that grows with the chance that a negative shares
+the anchor's class <Cite id="arora2019contrastive" />. The spectral contrastive loss turns contrastive learning into
+<NoteLink to="spectral-clustering">spectral clustering</NoteLink> of the graph that links inputs by augmentation
+<Cite id="haochen2021spectral" />. The <NoteLink to="theory-of-contrastive-learning">theory of contrastive
+learning</NoteLink> note develops both.
 
 ## Temperature and hard negatives
 
@@ -147,6 +143,31 @@ Take one anchor with a positive at cosine similarity 0.8 and three negatives at 
 Lower temperature separates the positive more sharply and aims the gradient at the confusable negatives. Too low a
 temperature also pushes apart negatives that are genuinely similar, such as two images of the same class.
 
+### Hard and false negatives
+
+Temperature reweights the negatives a batch already contains. Hard-negative sampling changes which negatives enter.
+Robinson et al. draw negatives from a tilted distribution $q_\beta(y^-) \propto e^{\beta\, s(x, y^-)}\, p(y^-)$, which
+favours negatives close to the anchor; $\beta = 0$ recovers uniform sampling <Cite id="robinson2021hardnegatives" />.
+They implement the tilt as importance weights on the in-batch negatives, so it costs no extra encoder passes. On STL10
+with 510 negatives it improved SimCLR's linear-probe accuracy by 7.3 points <Cite id="robinson2021hardnegatives" />.
+
+The hardest negatives are also the likeliest to be false negatives, inputs of the anchor's own
+class. If a fraction $\pi$ of the data shares the anchor's class, a uniformly drawn negative is a false negative with
+probability $\pi$. The debiased contrastive loss of Chuang et al. replaces the average of $e^{s(x, y^-_j)/\tau}$ over
+the negatives by an estimate of its average over true negatives only
+<Cite id="chuang2020debiased" />:
+
+$$
+g = \max\set{\frac{1}{1 - \pi} \paren{\frac{1}{N - 1} \sum_{j=2}^{N} e^{s(x, y^-_j)/\tau} - \pi\, e^{s(x, y^{+\prime})/\tau}},\; e^{-1/\tau}},
+$$
+
+where $y^{+\prime}$ is a second positive view of the anchor, which stands in for an unseen same-class input. The floor
+$e^{-1/\tau}$ is the smallest value $e^{s/\tau}$ can take for cosine similarities, and it keeps the estimate positive.
+The loss then uses $(N - 1)\, g$ in place of the sum over negatives. With one extra positive this raised SimCLR's STL10
+accuracy by 4.3 points <Cite id="chuang2020debiased" />. Text-embedding models take the opposite route: they mine hard
+negatives with a search engine or an earlier model and filter out the ones that are true matches
+(<NoteLink to="text-embedding-models">text embedding models</NoteLink>).
+
 ## Alignment and uniformity
 
 Normalise the encodings to the unit sphere, so $s(x, y) = f(x)^{\tr} f(y)$. Subtract the constant $\log N$ from the
@@ -170,9 +191,11 @@ smallest when the encodings are spread uniformly over the sphere. See
 
 ## Methods
 
-**Contrastive predictive coding** (CPC) introduced InfoNCE. An <Gloss name="ar">autoregressive model</Gloss> summarises
+**Contrastive predictive coding** (CPC) introduced InfoNCE. An autoregressive model summarises
 a sequence up to time $t$, and the critic must pick the true encoding of step $t + k$ from negatives taken from other
-times and sequences <Cite id="oord2018" />.
+times and sequences <Cite id="oord2018" />. The
+<NoteLink to="contrastive-predictive-coding">contrastive predictive coding</NoteLink> note covers the architecture and
+the role of the horizon.
 
 **Instance discrimination** treats every image in the dataset as its own class and stores one feature vector per image
 in a memory bank to supply negatives <Cite id="wu2018" />.
@@ -190,25 +213,37 @@ representation reached 76.5% top-1 accuracy on <Gloss name="imagenet" /> <Cite i
 **MoCo** decouples the number of negatives from the <NoteLink to="minibatching-and-batch-size">batch size</NoteLink>
 <Cite id="he2020" />. It keeps a queue of encoded keys from recent batches, 65,536 in the paper, and uses them all as
 negatives. Keys in the queue were encoded at different training steps. To keep them consistent, the key encoder is not
-trained by <NoteLink to="gradient-descent">gradient descent</NoteLink> but follows the query encoder as an exponential
-moving average, $\thetavec_k \leftarrow m \thetavec_k + (1 - m) \thetavec_q$ with $m = 0.999$. A key encoder copied
-directly from the query encoder at each step changed too fast, and training failed <Cite id="he2020" />.
+trained by <NoteLink to="gradient-descent">gradient descent</NoteLink> but follows the query encoder as an
+<Gloss name="ema">exponential moving average</Gloss>, $\thetavec_k \leftarrow m \thetavec_k + (1 - m) \thetavec_q$ with
+$m = 0.999$. A key encoder copied directly from the query encoder at each step changed too fast, and training failed
+<Cite id="he2020" />.
+
+**Practice today.** For image encoders trained on images alone, self-distillation and masked prediction have largely
+replaced pure contrastive pretraining as the source of frozen features
+(<NoteLink to="self-distillation-and-dino">DINO</NoteLink>, <NoteLink to="masked-image-modelling">masked image
+modelling</NoteLink>). InfoNCE remains the default wherever paired data supply the positives.
+<NoteLink to="clip">CLIP</NoteLink> trains image and text encoders with a symmetric InfoNCE loss over image-caption
+pairs <Cite id="radford2021" />, and <Gloss name="siglip" /> replaces the batch softmax by an independent sigmoid on
+each pair <Cite id="zhai2023" />. Text-embedding models such as E5 train dual encoders on text pairs with in-batch
+negatives <Cite id="wang2022e5" />. The <NoteLink to="comparing-self-supervised-methods">comparison of self-supervised
+methods</NoteLink> trains SimCLR beside <Gloss name="byol" />, DINO and a masked autoencoder on one dataset.
 
 ## Assumptions
 
 - Two views of one input share the information that matters for downstream tasks, and what differs between views is
   nuisance.
-- Negatives drawn from the data are mostly unrelated to the anchor. The bound in the derivation assumes they are
-  independent draws from $p(y)$.
+- Negatives drawn from the data are mostly unrelated to the anchor. The bound assumes they are independent draws from
+  $p(y)$.
 
 ## Pitfalls
 
-- **<Gloss name="fn">False negatives</Gloss>.** Two different images of dogs are negatives for each other. The loss
+- **False negatives.** Two different images of dogs are negatives for each other. The loss
   pushes them apart, which works against class structure. The effect grows as the batch grows relative to the number of
-  classes.
+  classes, and as the temperature falls, since a low temperature concentrates the gradient on the most similar
+  negatives.
 - **The bound saturates.** The estimate $\log N - \mathcal{L}$ cannot exceed $\log N$. When the true mutual information
-  is larger, InfoNCE underestimates it badly, so it is a poor estimator of mutual information even when it trains good
-  representations <Cite id="poole2019" />.
+  is larger, InfoNCE underestimates it badly, so it is a poor estimator of mutual information even when it trains
+  <NoteLink to="what-makes-a-good-representation">good representations</NoteLink> <Cite id="poole2019" />.
 - **Augmentations define the invariances.** Colour jitter makes the representation ignore colour. That helps object
   classification and hurts a task, such as flower species, that depends on colour.
 - **Batch size and temperature interact.** Changing either changes which negatives dominate the gradient. They must be

@@ -1,21 +1,17 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+
+type EstimatorMode = 'naive_observational' | 'ips_debiased'
+
+const ESTIMATOR_MODE_OPTIONS: { value: EstimatorMode; label: string }[] = [
+  { value: 'naive_observational', label: 'Naive Observational Difference E[Y | A=1] - E[Y | A=0]' },
+  { value: 'ips_debiased', label: 'Causal Inverse Propensity Weighted (IPS / Doubly Robust)' },
+]
 
 export function ObservationalLoggedDataVisualizer() {
-  const state = useFigureState({
-    estimatorMode: choice<'naive_observational' | 'ips_debiased'>(
-      [
-        { value: 'naive_observational', label: 'Naive Observational Difference E[Y | A=1] - E[Y | A=0]' },
-        { value: 'ips_debiased', label: 'Causal Inverse Propensity Weighted (IPS / Doubly Robust)' },
-      ],
-      'naive_observational',
-      { label: 'estimation strategy' },
-    ),
-    confoundingSeverity: slider(0.0, 1.2, 0.7, {
-      step: 0.1,
-      label: 'logging policy confounding strength gamma (assignment bias)',
-    }),
-  })
+  const { values, set } = useParams({ estimatorMode: 'naive_observational' as EstimatorMode, confoundingSeverity: 0.7 })
 
   const results = useMemo(() => {
     // 10 user strata with baseline severity X in [1..10]
@@ -23,7 +19,7 @@ export function ObservationalLoggedDataVisualizer() {
     // True treatment effect: tau = -4.0 (treatment lowers outcome by 4.0 units)
     // Y1 = Y0 + tau = 2.0 * X - 4.0
     const xGrid = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
-    const gamma = state.confoundingSeverity
+    const gamma = values.confoundingSeverity
 
     const propensities: number[] = []
     let treatedWeightedY = 0
@@ -71,7 +67,7 @@ export function ObservationalLoggedDataVisualizer() {
     const ipsATE = meanTreatedIPS - meanControlIPS
 
     const trueATE = -4.0
-    const estimatedATE = state.estimatorMode === 'naive_observational' ? naiveATE : ipsATE
+    const estimatedATE = values.estimatorMode === 'naive_observational' ? naiveATE : ipsATE
     const signFlip = estimatedATE > 0 && trueATE < 0
 
     return {
@@ -83,52 +79,77 @@ export function ObservationalLoggedDataVisualizer() {
       ipsATE,
       signFlip,
     }
-  }, [state.confoundingSeverity, state.estimatorMode])
+  }, [values.confoundingSeverity, values.estimatorMode])
 
-  const axisX = useAxis({
-    label: 'Baseline Severity / Risk Score X (1 to 10)',
-    range: [0.8, 10.2],
-  })
-
-  const axisY = useAxis({
-    label: 'Treatment Assignment Propensity P(A=1 | X)',
-    range: [0, 1.05],
-  })
+  const t = useTokens()
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name: 'Logging Policy Propensity pi_0(A=1 | X)',
+              x: results.xGrid,
+              y: results.propensities,
+              colour: t.tab0,
+              width: 2.5,
+            },
+          ]),
+          points([
+            { name: 'Strata Propensity Points', x: results.xGrid, y: results.propensities, colour: t.tab1, size: 7 },
+          ]),
+        ],
+        {
+          figure: fig,
+          title: 'Logging Policy Treatment Probability by Severity',
+          x: { label: 'Baseline Severity / Risk Score X (1 to 10)', limits: [0.8, 10.2] },
+          y: { label: 'Treatment Assignment Propensity P(A=1 | X)', limits: [0, 1.05] },
+        },
+      ),
+    [results, t],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Observational Confounding and Counterfactual Causal Adjustment"
-      state={state}
-      hoverReadout={false}
       caption="The true intervention effect is beneficial (tau = -4.0). Under confounded logging policies, sicker users receive treatment disproportionately. Naive correlation shows a sign inversion (appearing harmful), whereas inverse propensity scoring (IPS) recovers the true causal benefit."
-      readouts={
+      controls={
         <>
-          <Readout label="True Causal ATE" value="-4.00 (Beneficial)" />
-          <Readout
-            label="Estimated Effect"
-            value={`${results.estimatedATE > 0 ? '+' : ''}${results.estimatedATE.toFixed(2)} (${results.signFlip ? 'Spurious Sign Inversion!' : 'Unbiased'})`}
+          <Select
+            label="estimation strategy"
+            value={values.estimatorMode}
+            options={ESTIMATOR_MODE_OPTIONS}
+            onChange={(v) => set({ estimatorMode: v })}
           />
-          <Readout
-            label="Confounding Bias"
-            value={`${Math.abs(results.estimatedATE - results.trueATE).toFixed(2)} units distortion`}
-          />
-          <Readout
-            label="Randomization Status"
-            value={state.confoundingSeverity < 0.1 ? 'Unconfounded RCT' : 'Confounded Logging Policy'}
+          <NumberField
+            label="logging policy confounding strength gamma (assignment bias)"
+            value={values.confoundingSeverity}
+            onChange={(v) => set({ confoundingSeverity: v })}
+            min={0.0}
+            max={1.2}
+            step={0.1}
           />
         </>
       }
+      readouts={[
+        { label: 'True Causal ATE', value: '-4.00 (Beneficial)' },
+        {
+          label: 'Estimated Effect',
+          value: `${results.estimatedATE > 0 ? '+' : ''}${results.estimatedATE.toFixed(2)} (${results.signFlip ? 'Spurious Sign Inversion!' : 'Unbiased'})`,
+        },
+        {
+          label: 'Confounding Bias',
+          value: `${Math.abs(results.estimatedATE - results.trueATE).toFixed(2)} units distortion`,
+        },
+        {
+          label: 'Randomization Status',
+          value: values.confoundingSeverity < 0.1 ? 'Unconfounded RCT' : 'Confounded Logging Policy',
+        },
+      ]}
     >
-      <Plot x={axisX} y={axisY} title="Logging Policy Treatment Probability by Severity">
-        <Curve
-          name="Logging Policy Propensity pi_0(A=1 | X)"
-          x={results.xGrid}
-          y={results.propensities}
-          slot={0}
-          width={2.5}
-        />
-        <Points name="Strata Propensity Points" x={results.xGrid} y={results.propensities} slot={1} size={7} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

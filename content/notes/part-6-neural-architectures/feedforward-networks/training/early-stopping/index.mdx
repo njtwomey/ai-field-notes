@@ -5,11 +5,14 @@ summary: 'Early stopping tracks a validation loss during training, stops once it
 tags: [deep-learning, training, regularisation, model-selection, worked-example]
 aliases: [patience, validation-based early stopping, best checkpoint]
 requires: [gradient-descent, ridge-regression]
-related: [data-augmentation, learning-rate-schedules, time-series-cross-validation, regularisation]
-references: [prechelt1998, goodfellow2016]
+related: [implicit-regularisation, double-descent, grokking, hold-out-validation, validation-curves, dropout, data-augmentation, learning-rate-schedules, time-series-cross-validation, regularisation]
+references: [prechelt1998, goodfellow2016, yao2007, ali2019, raskutti2014, nakkiran2020]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-11
 ---
+
+import { ShrinkageFactors } from './ShrinkageFactors'
+import { ValidationPatience } from './ValidationPatience'
 
 <Definition>
 **Early stopping** splits off a validation set, evaluates the validation loss every $k$ training steps, and keeps a copy
@@ -26,6 +29,38 @@ starts to fit the noise. The number of training steps is therefore a hyperparame
 value is not known in advance.
 
 ## Mechanism
+
+### The stopping rule
+
+Training runs as usual. Every $k$ epochs (or steps) the model is evaluated on the
+<NoteLink to="hold-out-validation">validation set</NoteLink>, which plays no part in the gradient updates. Two numbers
+are kept: the lowest validation loss seen so far, with a copy of the parameters that reached it, and a counter of
+evaluations since that loss last improved. An improvement resets the counter to 0; any other evaluation adds 1. When the
+counter reaches the patience $P$, training stops and the saved copy is returned. A minimum improvement $\delta$ can be
+required, so that a fall smaller than $\delta$ counts as no improvement.
+
+The patience exists because validation curves are noisy. A rule that stopped
+at the first rise ($P = 1$) would stop at the first fluctuation. A large $P$ waits through fluctuations and plateaus, at
+the price of $P \cdot k$ epochs of training after the best point. Once training has passed the lowest validation loss of
+the run, a larger $P$ changes only how long training continues, not which model is returned.
+
+<ValidationPatience />
+
+The figure trains a network with two hidden layers of 64 tanh units on 20 noisy points of two periods of a sine, by
+full-batch <NoteLink to="adam">Adam</NoteLink>, and records three curves after every epoch. The training loss falls
+throughout, to 0.005 after 1000 epochs, below the noise variance of $0.3^2 = 0.09$. The distance of the network from the
+true function is lowest, 0.085, at epoch 273, and rises to 0.238 by epoch 1000 as the network bends towards individual
+noisy points. The validation loss tracks it with noise: its lowest value is at epoch 384.
+
+With evaluation every $k = 10$ epochs and patience $P = 5$, the best evaluation is at epoch 400 and training stops at
+epoch 450. The returned network is 0.094 from the truth, close to the best of the whole run and less than half the
+distance of the last epoch. Setting $k = 1$ and $P = 20$ shows what too short a patience does: the validation loss
+pauses between epochs 5 and 25, and training stops at epoch 25 with a network 0.554 from the truth. With seed 3 the
+validation set is unlucky: its loss reaches a low at epoch 8 that it does not beat for more than 100 epochs, so with
+$k = 1$ every patience up to 100 stops early with an underfitted network, and the overall minimum at epoch 172 is never
+reached. Twenty validation points are too few for a reliable stopping signal.
+
+### Early stopping as an L2 penalty
 
 Training from small initial weights, the parameters move away from the initialisation step by step. Stopping early
 limits how far they travel. For a quadratic loss the limit approximately matches an L2 penalty
@@ -56,7 +91,9 @@ $$
 Directions of high curvature are fitted within a few steps; directions of low curvature, where the data carries little
 information about $\thetavec$, stay near zero. The number of steps plays the role of the inverse penalty strength.
 
-## Worked example
+<ShrinkageFactors />
+
+## Worked example: shrinkage factors
 
 With $\eta = 0.01$ and $\tau = 100$, the matching penalty is $\alpha \approx 1/(100 \times 0.01) = 1$. The fraction of
 $\theta_k^*$ recovered in each eigen-direction:
@@ -71,6 +108,58 @@ $\theta_k^*$ recovered in each eigen-direction:
 The two agree where $\lambda_k \ll \alpha$, as the derivation assumed. In high-curvature directions early stopping
 shrinks less than ridge. It behaves more like a sharp cut-off: directions with $\lambda_k \gg \alpha$ are recovered
 almost fully.
+
+## Worked example: the stopping rule by hand
+
+Nine evaluations return the validation losses 0.50, 0.40, 0.35, 0.36, 0.34, 0.35, 0.37, 0.36 and 0.38. The table tracks
+the best loss and the counter for patience $P = 3$.
+
+| Evaluation | Loss | Best so far | Counter | Action                       |
+| ---------- | ---- | ----------- | ------- | ---------------------------- |
+| 1          | 0.50 | 0.50 (1)    | 0       | save                         |
+| 2          | 0.40 | 0.40 (2)    | 0       | save                         |
+| 3          | 0.35 | 0.35 (3)    | 0       | save                         |
+| 4          | 0.36 | 0.35 (3)    | 1       |                              |
+| 5          | 0.34 | 0.34 (5)    | 0       | save                         |
+| 6          | 0.35 | 0.34 (5)    | 1       |                              |
+| 7          | 0.37 | 0.34 (5)    | 2       |                              |
+| 8          | 0.36 | 0.34 (5)    | 3       | stop, return evaluation 5    |
+
+Evaluation 9 never runs. With $P = 2$ the counter reaches 2 at evaluation 7, one evaluation sooner, and the returned
+model is the same. With $P = 1$ the rise at evaluation 4 stops training at once, and the returned model is evaluation 3,
+with loss 0.35 instead of 0.34.
+
+## Implicit regularisation
+
+Early stopping is the oldest and clearest case of <NoteLink to="implicit-regularisation">implicit
+regularisation</NoteLink>: the optimiser's path, cut at a chosen time, does the work of a penalty that is never written
+down. For least squares the correspondence is tight. Under the calibration $\alpha = 1/t$, where $t$ is the time of
+continuous-time gradient descent, the risk of the stopped iterate is no more than 1.69 times the risk of ridge
+regression, at every point of the path and with no assumptions on the features <Cite id="ali2019" />. In nonparametric
+regression with kernels, stopping gradient descent at the right time attains the same convergence rates as the best
+penalised estimator <Cite id="yao2007" />, and that time can be chosen from the data without a validation set
+<Cite id="raskutti2014" />.
+
+For deep networks the validation curve need not have a single minimum. Nakkiran et al. found epoch-wise
+<NoteLink to="double-descent">double descent</NoteLink>: for some models and noisy labels, the test error rises and then
+falls again with more training <Cite id="nakkiran2020" />. <NoteLink to="grokking">Grokking</NoteLink> is an extreme
+case, in which validation accuracy jumps long after the training loss has flattened. A patience shorter than the second
+descent stops on the first, worse minimum.
+
+## In practice
+
+- **Fine-tuning and small models.** Fine-tuning a pretrained model on a small labelled set, and training networks on
+  tabular data, use early stopping with a patience of a few evaluations and keep the best checkpoint. Libraries expose
+  it as a callback: monitor, patience and minimum delta.
+- **Large-scale pretraining** does not stop early. The number of steps is fixed in advance by the compute budget and the
+  learning-rate schedule decays to its end, so stopping midway would leave the model at a large step size.
+- **Gradient boosting** stops adding trees when the validation loss has not improved for a set number of rounds; the
+  same rule with trees as the steps.
+- **Reducing the learning rate on a plateau** uses the same counter: after $P$ evaluations without improvement it
+  divides the step size by a factor instead of stopping.
+- **Monitor what matters.** Validation loss and validation accuracy can disagree: a classifier can grow overconfident,
+  raising the loss, while its accuracy still improves. The monitored quantity should be the one the model will be judged
+  by.
 
 ## Cost
 
@@ -91,3 +180,5 @@ training steps after the stopping point, which often outweighs both.
   schedule leaves a model trained at a large step size.
 - **Selection bias.** Choosing the best of many validation evaluations makes the reported validation loss optimistic.
   Report performance on a separate test set.
+- **Small validation sets.** The stopping epoch is chosen from a noisy curve. With few validation points, as in the
+  figure's seed 3, the curve's minimum can sit far from the minimum of the true error.

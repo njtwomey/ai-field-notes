@@ -1,18 +1,19 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo } from 'react'
+import { cartesian, lines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  choice,
-  Curve,
-  Figure,
-  float,
-  formatNumber,
-  int,
+  FigureFrame,
+  NumberField,
   Player,
-  Plot,
-  Readout,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
-import { stream, uniform } from 'aifn-compute/foundation/random'
+  ResponsiveChart,
+  Select,
+  usePlayback,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { Generator, keyFromPath } from 'omai-engine/random'
+import { item } from 'omai-engine/tensor'
 
 const sigmoid = (u: number) => 1 / (1 + Math.exp(-u))
 /** The true probability that the answer is "yes" in context x. */
@@ -41,9 +42,9 @@ const OPTIMUM: Record<Reward, (p: number) => number> = {
  * depends on π directly. "supervised" is log-loss training on the label, for reference.
  */
 function train(reward: Reward, lr: number, steps: number, seed: number): Float64Array {
-  const r = stream(seed)
-  const xs = Array.from({ length: N }, () => -3 + 6 * uniform(r))
-  const ys = xs.map((x) => (uniform(r) < truth(x) ? 1 : 0))
+  const r = new Generator(keyFromPath(0, seed))
+  const xs = Array.from({ length: N }, () => -3 + 6 * item(r.uniform([])))
+  const ys = xs.map((x) => (item(r.uniform([])) < truth(x) ? 1 : 0))
   const trace = new Float64Array(2 * (steps + 1))
   let w = 0
   let b = 0
@@ -54,7 +55,7 @@ function train(reward: Reward, lr: number, steps: number, seed: number): Float64
     let gw = 0
     let gb = 0
     for (let i = 0; i < BATCH; i++) {
-      const n = Math.floor(uniform(r) * N)
+      const n = Math.floor(item(r.uniform([])) * N)
       const x = xs[n]
       const y = ys[n]
       const pi = sigmoid(w * x + b)
@@ -66,7 +67,7 @@ function train(reward: Reward, lr: number, steps: number, seed: number): Float64
         const acts: number[] = []
         const rews: number[] = []
         for (let g = 0; g < GROUP; g++) {
-          const a = uniform(r) < pi ? 1 : 0
+          const a = item(r.uniform([])) < pi ? 1 : 0
           const c = a === y ? 1 : 0
           const pa = a === 1 ? pi : 1 - pi
           acts.push(a)
@@ -93,31 +94,30 @@ function train(reward: Reward, lr: number, steps: number, seed: number): Float64
   return trace
 }
 
+const REWARDS: { value: Reward; label: string }[] = [
+  { value: 'correct', label: 'correct answer: 1, else 0' },
+  { value: 'coupled', label: 'correct − (π(a) − correct)²' },
+  { value: 'proper', label: '2 × correct − ‖π‖²' },
+  { value: 'supervised', label: 'supervised log loss' },
+]
+
 export function RewardCalibration() {
-  const state = useFigureState({
-    reward: choice(
-      [
-        { value: 'correct', label: 'correct answer: 1, else 0' },
-        { value: 'coupled', label: 'correct − (π(a) − correct)²' },
-        { value: 'proper', label: '2 × correct − ‖π‖²' },
-        { value: 'supervised', label: 'supervised log loss' },
-      ],
-      'correct',
-      { label: 'reward' },
-    ),
-    steps: int(600, { min: 10, max: 5000, label: 'training steps', suggestions: [200, 600, 2000] }),
-    lr: float(1, { min: 0.05, max: 5, step: 0.05, label: 'learning rate', suggestions: [0.3, 1, 3] }),
-    seed: int(1, { min: 1, max: 999, label: 'seed' }),
-  })
-  const reward = state.reward as Reward
+  const t = useTokens()
+  const { values: state, set } = useParams({ reward: 'correct' as Reward, steps: 600, lr: 1, seed: 1 })
+  const reward = state.reward
   const trace = useMemo(
     () => train(reward, state.lr, state.steps, state.seed),
     [reward, state.lr, state.steps, state.seed],
   )
 
-  const key = `${reward}|${state.lr}|${state.steps}|${state.seed}`
-  const [pos, setPos] = useState({ key, step: 0 })
-  const step = pos.key === key ? Math.min(pos.step, state.steps) : 0
+  // The walk-through opens at step 0 for every new training run.
+  const playback = usePlayback(state.steps + 1, { fps: 60 })
+  const { pause, seek } = playback
+  useEffect(() => {
+    pause()
+    seek(0)
+  }, [trace, pause, seek])
+  const step = Math.min(playback.frame, state.steps)
   const w = trace[2 * step]
   const b = trace[2 * step + 1]
 
@@ -135,36 +135,77 @@ export function RewardCalibration() {
   }
   const m = GRID.length
 
-  const xAxis = useAxis({ label: 'context x', range: [-3, 3] })
-  const yAxis = useAxis({ label: 'probability of "yes"', range: [0, 1] })
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'true probability p', x: GRID, y: TRUE_CURVE, colour: t.muted, width: 2 },
+            { name: "the reward's optimum", x: GRID, y: optimum, colour: t.tab1, width: 2 },
+            { name: 'model π', x: GRID, y: policy, colour: t.tab0, width: 2 },
+          ]),
+        ],
+        {
+          figure: fig,
+          x: { label: 'context x', limits: [-3, 3] },
+          y: { label: 'probability of "yes"', limits: [0, 1] },
+        },
+      ),
+    [optimum, policy, t],
+  )
+
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Which rewards keep a decision calibrated"
-      state={state}
+      playback={playback}
       caption="A yes-or-no decision model π(yes | x) = σ(wx + b), trained by policy gradient. In each context it samples four answers, a checker says which are correct, and each answer's reward is compared with the others' (a group baseline). The muted curve is the true probability, 'the reward's optimum' is where the chosen reward's expected value peaks, and 'model π' is the model at the current step. The correctness reward alone pushes towards certainty. Adding the squared error of the model's own probability for the sampled answer still overshoots. Doubling the correctness reward and subtracting the sum of squared probabilities is the Brier score in expectation, and stays calibrated, as supervised log loss does."
       controls={
-        <Player
-          value={step}
-          onChange={(k) => setPos({ key, step: k })}
-          count={state.steps + 1}
-          label="step"
-          format={(k) => `step ${k} of ${state.steps}`}
-        />
+        <div className="flex w-full flex-col gap-3">
+          <div className="flex flex-wrap gap-3">
+            <Select label="reward" value={state.reward} options={REWARDS} onChange={(r) => set({ reward: r })} />
+            <NumberField
+              label="training steps"
+              value={state.steps}
+              onChange={(steps) => set({ steps })}
+              min={10}
+              max={5000}
+              integer
+              ladder={[200, 600, 2000]}
+              slider={false}
+            />
+            <NumberField
+              label="learning rate"
+              value={state.lr}
+              onChange={(lr) => set({ lr })}
+              min={0.05}
+              max={5}
+              step={0.05}
+              ladder={[0.3, 1, 3]}
+              slider={false}
+            />
+            <NumberField
+              label="seed"
+              value={state.seed}
+              onChange={(seed) => set({ seed })}
+              min={1}
+              max={999}
+              integer
+              slider={false}
+            />
+          </div>
+          <Player controller={playback} stamp={(k) => `step ${k} of ${state.steps}`} />
+        </div>
       }
-      readouts={
-        <>
-          <Readout label="slope w" value={formatNumber(w)} />
-          <Readout label="accuracy" value={formatNumber(acc / m)} />
-          <Readout label="expected Brier" value={formatNumber(brier / m)} />
-          <Readout label="mean |π − p|" value={formatNumber(gap / m)} />
-        </>
-      }
+      readouts={[
+        { label: 'slope w', value: formatNumber(w) },
+        { label: 'accuracy', value: formatNumber(acc / m) },
+        { label: 'expected Brier', value: formatNumber(brier / m) },
+        { label: 'mean |π − p|', value: formatNumber(gap / m) },
+      ]}
     >
-      <Plot x={xAxis} y={yAxis} height={300}>
-        <Curve name="true probability p" x={GRID} y={TRUE_CURVE} muted />
-        <Curve name="the reward's optimum" x={GRID} y={optimum} slot={1} />
-        <Curve name="model π" x={GRID} y={policy} slot={0} live />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={720 / 300} narrowAspect={1.3} build={build} />
+    </FigureFrame>
   )
 }

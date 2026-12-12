@@ -1,21 +1,11 @@
-import { useMemo } from 'react'
-import {
-  Area,
-  choice,
-  Curve,
-  Figure,
-  float,
-  formatNumber,
-  Handle,
-  Plot,
-  Points,
-  Readout,
-  slider,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
-import { linspace, toFlat } from 'aifn-compute/foundation/tensor'
-import { normalCdf, normalPdf, normalQuantile } from 'aifn-compute/numerics/special'
+import { useCallback, useMemo, useState } from 'react'
+import { band, cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { Choice, DraggableLine, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { type Distribution, logNormal, normal } from 'omai-engine/dists'
+import { pinball } from 'omai-engine/losses'
+import { dot, item, linspace, toFlat } from 'omai-engine/tensor'
 
 type Dist = 'gaussian' | 'lognormal'
 
@@ -26,100 +16,128 @@ const Q_GRID = toFlat(linspace(2, 26, 121))
 const DY = Y_GRID[1] - Y_GRID[0]
 
 /** Two outcome distributions with median 10: Gaussian with sd 2, and log-normal with log-scale sd 0.4 (right-skewed). */
-const DISTS: Record<Dist, { pdf: (y: number) => number; cdf: (y: number) => number; quantile: (p: number) => number }> =
-  {
-    gaussian: {
-      pdf: (y) => normalPdf((y - 10) / 2) / 2,
-      cdf: (y) => normalCdf((y - 10) / 2),
-      quantile: (p) => 10 + 2 * normalQuantile(p),
-    },
-    lognormal: {
-      pdf: (y) => (y <= 0 ? 0 : normalPdf((Math.log(y) - Math.log(10)) / 0.4) / (0.4 * y)),
-      cdf: (y) => (y <= 0 ? 0 : normalCdf((Math.log(y) - Math.log(10)) / 0.4)),
-      quantile: (p) => 10 * Math.exp(0.4 * normalQuantile(p)),
-    },
-  }
+const DISTS: Record<Dist, Distribution> = {
+  gaussian: normal(10, 2),
+  lognormal: logNormal(Math.log(10), 0.4),
+}
+const DENSITIES: Record<Dist, number[]> = {
+  gaussian: toFlat(DISTS.gaussian.prob(Y_GRID)),
+  lognormal: toFlat(DISTS.lognormal.prob(Y_GRID)),
+}
+const DIST_OPTIONS: { value: Dist; label: string }[] = [
+  { value: 'gaussian', label: 'Gaussian' },
+  { value: 'lognormal', label: 'log-normal' },
+]
 
-const pinball = (u: number, tau: number) => (u >= 0 ? tau * u : (tau - 1) * u)
+/** Expected pinball loss E[rho_tau(Y - q)], by a Riemann sum of the loss against a density given on Y_GRID. */
+const expectedLoss = (density: number[], tau: number, q: number) =>
+  DY * item(dot(pinball(Y_GRID.map(() => q), Y_GRID, { tau, reduction: 'none' }), density))
 
-/** Expected pinball loss E[rho_tau(Y - q)], by numerical integration of a density given on Y_GRID. */
-function expectedLoss(density: number[], tau: number, q: number) {
-  let s = 0
-  for (let i = 0; i < Y_GRID.length; i++) s += pinball(Y_GRID[i] - q, tau) * density[i]
-  return s * DY
+/** A top that only grows (aifn `hold: 'union'` on an axis from 0). */
+function useHeldTop(peak: number): number {
+  const [held, setHeld] = useState(peak)
+  if (peak > held) setHeld(peak)
+  return Math.max(held, peak)
 }
 
+const snap = (v: number, step: number) => Number((Math.round(v / step) * step).toFixed(2))
+
 export function PinballExplorer() {
-  const state = useFigureState({
-    tau: slider(0.05, 0.95, 0.9, { step: 0.05, label: 'quantile level τ', format: (v) => v.toFixed(2) }),
-    q: float(10, { min: 2, max: 26, step: 0.1, label: 'forecast q', format: (v) => v.toFixed(1) }),
-    dist: choice<Dist>(
-      [
-        { value: 'gaussian', label: 'Gaussian' },
-        { value: 'lognormal', label: 'log-normal' },
-      ],
-      'gaussian',
-      { label: 'outcome distribution' },
-    ),
-  })
+  const t = useTokens()
+  const { values, set } = useParams({ tau: 0.9, q: 10, dist: 'gaussian' as Dist })
+  const { tau, q, dist } = values
 
-  const d = DISTS[state.dist]
-  const density = useMemo(() => Y_GRID.map((y) => DISTS[state.dist].pdf(y)), [state.dist])
-  const curve = useMemo(() => Q_GRID.map((qq) => expectedLoss(density, state.tau, qq)), [density, state.tau])
-  const best = d.quantile(state.tau)
-  const lossAtQ = expectedLoss(density, state.tau, state.q)
-  const lossAtBest = expectedLoss(density, state.tau, best)
+  const d = DISTS[dist]
+  const density = DENSITIES[dist]
+  const curve = useMemo(() => Q_GRID.map((qq) => expectedLoss(density, tau, qq)), [density, tau])
+  const best = item(d.ppf(tau))
+  const lossAtQ = expectedLoss(density, tau, q)
+  const lossAtBest = expectedLoss(density, tau, best)
+  const below = useMemo(() => {
+    const idx = Y_GRID.flatMap((y, i) => (y <= q ? [i] : []))
+    return { x: idx.map((i) => Y_GRID[i]), y: idx.map((i) => density[i]) }
+  }, [density, q])
 
-  const lossSeries = useMemo(() => {
-    const qStar = DISTS[state.dist].quantile(state.tau)
-    return [
-      { name: 'expected pinball loss', x: Q_GRID, y: curve, slot: 0 },
-      {
-        name: 'minimum: the τ-quantile',
-        x: [qStar],
-        y: [expectedLoss(density, state.tau, qStar)],
-        emphasis: true,
-      },
-    ] as const
-  }, [curve, density, state.dist, state.tau])
-  const densitySeries = useMemo(() => {
-    const below = Y_GRID.filter((y) => y <= state.q)
-    return [
-      { name: 'density of Y', x: Y_GRID, y: density, slot: 1 },
-      { name: 'P(Y ≤ q)', x: below, y: below.map((y) => DISTS[state.dist].pdf(y)), slot: 1 },
-    ] as const
-  }, [density, state.q, state.dist])
+  const lossTop = useHeldTop(Math.max(...curve))
+  const densityTop = useHeldTop(Math.max(...density))
+  const buildLoss = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([{ name: 'expected pinball loss', x: Q_GRID, y: curve, colour: t.tab0, width: 2 }]),
+          points([{ name: 'minimum: the τ-quantile', x: [best], y: [lossAtBest], colour: t.fg, size: 9 }]),
+        ],
+        { figure: fig, x: { label: 'forecast q', limits: [2, 26] }, y: { label: 'expected loss', limits: [0, lossTop * 1.05] } },
+      ),
+    [curve, best, lossAtBest, t, lossTop],
+  )
+  const buildDensity = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([{ name: 'density of Y', x: Y_GRID, y: density, colour: t.tab1, width: 2 }]),
+          band([{ name: 'P(Y ≤ q)', x: below.x, lower: below.x.map(() => 0), upper: below.y, colour: t.tab1, opacity: 0.25 }]),
+        ],
+        { figure: fig, x: { label: 'y', limits: [2, 26] }, y: { label: 'density', limits: [0, densityTop * 1.05] } },
+      ),
+    [density, below, t, densityTop],
+  )
 
-  const xAxis = useAxis({ label: 'forecast q', range: [2, 26] })
-  const yAxis = useAxis({ label: 'expected loss', range: [0, undefined], hold: 'union' })
-  const xAxis2 = useAxis({ label: 'y', range: [2, 26] })
-  const yAxis2 = useAxis({ label: 'density', range: [0, undefined], hold: 'union' })
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="The pinball loss is minimised at the quantile"
-      state={state}
       caption="The outcome Y has the distribution in the lower panel (both choices have median 10). The upper panel shows the expected pinball loss of a forecast q at level τ. Drag the vertical line or use the slider to move q. The loss is lowest where the shaded probability below q equals τ, that is, at the τ-quantile of Y. For the skewed distribution the quantiles above the median lie further out than below it."
-
-      readouts={
+      controls={
         <>
-          <Readout label="P(Y ≤ q)" value={formatNumber(d.cdf(state.q))} />
-          <Readout label="expected loss at q" value={formatNumber(lossAtQ)} />
-          <Readout label="τ-quantile" value={formatNumber(best)} />
-          <Readout label="expected loss at the quantile" value={formatNumber(lossAtBest)} />
+          <NumberField
+            label="quantile level τ"
+            value={tau}
+            onChange={(v) => set({ tau: v })}
+            min={0.05}
+            max={0.95}
+            step={0.05}
+            format={(v) => v.toFixed(2)}
+          />
+          <NumberField
+            label="forecast q"
+            value={q}
+            onChange={(v) => set({ q: v })}
+            min={2}
+            max={26}
+            step={0.1}
+            format={(v) => v.toFixed(1)}
+          />
+          <Choice label="outcome distribution" value={dist} options={DIST_OPTIONS} onChange={(v) => set({ dist: v })} />
         </>
       }
+      readouts={[
+        { label: 'P(Y ≤ q)', value: formatNumber(item(d.cdf(q))) },
+        { label: 'expected loss at q', value: formatNumber(lossAtQ) },
+        { label: 'τ-quantile', value: formatNumber(best) },
+        { label: 'expected loss at the quantile', value: formatNumber(lossAtBest) },
+      ]}
     >
       <div className="space-y-4">
-        <Plot x={xAxis} y={yAxis} height={220}>
-          <Curve {...lossSeries[0]} />
-          <Points {...lossSeries[1]} />
-          <Handle {...state.handle('q', { label: 'q' })} />
-        </Plot>
-        <Plot x={xAxis2} y={yAxis2} height={160}>
-          <Curve {...densitySeries[0]} />
-          <Area {...densitySeries[1]} />
-        </Plot>
+        <ResponsiveChart
+          aspect={720 / 220}
+          narrowAspect={1.8}
+          build={buildLoss}
+          overlay={
+            <DraggableLine
+              axis="x"
+              value={q}
+              onChange={(v) => set({ q: snap(Math.min(26, Math.max(2, v)), 0.1) })}
+              min={2}
+              max={26}
+              step={0.1}
+              label="q"
+            />
+          }
+        />
+        <ResponsiveChart aspect={720 / 160} narrowAspect={2.4} build={buildDensity} />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

@@ -1,17 +1,10 @@
-import { useMemo } from 'react'
-import {
-  Bars,
-  Figure,
-  float,
-  formatNumber,
-  Handle,
-  Plot,
-  Points,
-  Readout,
-  slider,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, histogram, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { DraggableLine, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { brierScoreLoss, logLoss } from 'omai-engine/metrics'
+import { barBins } from '../../../../_shared/axis-helpers'
 
 const L = 5
 const LEVELS = [1, 2, 3, 4, 5]
@@ -23,8 +16,9 @@ function prediction(a: number, c: number): number[] {
 
 /** Penalties (lower is better) for a prediction q when the true level is y. */
 function penalties(q: number[], y: number) {
-  const log = -Math.log(q[y - 1])
-  const brier = q.reduce((s, p, i) => s + (p - (i + 1 === y ? 1 : 0)) ** 2, 0)
+  const log = logLoss([y], [q], { labels: LEVELS }).estimate.value
+  const brier = brierScoreLoss([y], [q], { labels: LEVELS }).estimate.value
+  // The ranked probability score: the Brier score of each cumulative question "is the rating at most l?".
   let F = 0
   let rps = 0
   for (let l = 1; l < L; l++) {
@@ -35,17 +29,8 @@ function penalties(q: number[], y: number) {
 }
 
 export function OrdinalReward() {
-  const state = useFigureState({
-    y: slider(1, 5, 2, { step: 1, label: 'true rating y' }),
-    a: slider(1, 5, 4, { step: 1, onChart: true }),
-    c: float(0.7, {
-      min: 0.21,
-      max: 0.99,
-      step: 0.01,
-      label: 'probability on that level',
-      suggestions: [0.5, 0.7, 0.9],
-    }),
-  })
+  const t = useTokens()
+  const { values: state, set } = useParams({ y: 2, a: 4, c: 0.7 })
   const { y, a, c } = state
   const q = useMemo(() => prediction(a, c), [a, c])
   const now = penalties(q, y)
@@ -60,36 +45,101 @@ export function OrdinalReward() {
     return { log: rel('log'), brier: rel('brier'), rps: rel('rps') }
   }, [c, y])
 
-  const qx = useAxis({ label: 'rating', range: [0.5, 5.5], integer: true })
-  const qy = useAxis({ label: 'predicted probability', range: [0, 1] })
-  const sx = useAxis({ label: 'level the model favours', range: [0.5, 5.5], integer: true })
-  const sy = useAxis({ label: 'penalty, relative to the worst level', range: [0, 1.05] })
+  const buildPrediction = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          histogram(LEVELS, { ...barBins(LEVELS, q, 0.4), name: 'prediction', colour: t.tab0, opacity: 1 }),
+          points([{ name: 'true rating', x: [y], y: [q[y - 1]], colour: t.fg, size: 10 }]),
+        ],
+        {
+          figure: fig,
+          x: { label: 'rating', limits: [0.5, 5.5], ticks: { interval: 1 } },
+          y: { label: 'predicted probability', limits: [0, 1] },
+        },
+      ),
+    [q, y, t],
+  )
+  const buildSweep = useCallback(
+    (fig: Figure) => {
+      const left = LEVELS.map((l) => l - 0.27)
+      const right = LEVELS.map((l) => l + 0.27)
+      return cartesian(
+        [
+          histogram(left, { ...barBins(left, sweep.log, 0.125), name: 'log loss', colour: t.tab1, opacity: 1 }),
+          histogram(LEVELS, { ...barBins(LEVELS, sweep.brier, 0.125), name: 'Brier', colour: t.tab2, opacity: 1 }),
+          histogram(right, {
+            ...barBins(right, sweep.rps, 0.125),
+            name: 'ranked probability score',
+            colour: t.tab0,
+            opacity: 1,
+          }),
+        ],
+        {
+          figure: fig,
+          x: { label: 'level the model favours', limits: [0.5, 5.5], ticks: { interval: 1 } },
+          y: { label: 'penalty, relative to the worst level', limits: [0, 1.05] },
+        },
+      )
+    },
+    [sweep, t],
+  )
+
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Order-blind and order-aware rewards on a rating scale"
-      state={state}
-      caption="Left: a prediction on a 1 to 5 scale that favours one level (drag it) and spreads the rest evenly; the dot marks the true rating. Right: each penalty for every level the model could favour, scaled to its worst case. Log loss and the Brier score charge every wrong level the same, so a near miss earns no credit. The ranked probability score, the sum of Brier scores over the four questions 'is the rating above ℓ?', grows with the distance from the truth."
-      readouts={
+      controls={
         <>
-          <Readout label="log loss" value={formatNumber(now.log)} />
-          <Readout label="Brier" value={formatNumber(now.brier)} />
-          <Readout label="ranked probability score" value={formatNumber(now.rps)} />
-          <Readout label="expected level" value={formatNumber(q.reduce((s, p, i) => s + p * (i + 1), 0))} />
+          <NumberField
+            label="true rating y"
+            value={y}
+            onChange={(v) => set({ y: v })}
+            min={1}
+            max={5}
+            step={1}
+            integer
+          />
+          <NumberField
+            label="probability on that level"
+            value={c}
+            onChange={(v) => set({ c: v })}
+            min={0.21}
+            max={0.99}
+            step={0.01}
+            ladder={[0.5, 0.7, 0.9]}
+            slider={false}
+          />
         </>
       }
+      caption="Left: a prediction on a 1 to 5 scale that favours one level (drag it) and spreads the rest evenly; the dot marks the true rating. Right: each penalty for every level the model could favour, scaled to its worst case. Log loss and the Brier score charge every wrong level the same, so a near miss earns no credit. The ranked probability score, the sum of Brier scores over the four questions 'is the rating above ℓ?', grows with the distance from the truth."
+      readouts={[
+        { label: 'log loss', value: formatNumber(now.log) },
+        { label: 'Brier', value: formatNumber(now.brier) },
+        { label: 'ranked probability score', value: formatNumber(now.rps) },
+        { label: 'expected level', value: formatNumber(q.reduce((s, p, i) => s + p * (i + 1), 0)) },
+      ]}
     >
       <div className="grid gap-4 md:grid-cols-2">
-        <Plot x={qx} y={qy} height={260}>
-          <Bars name="prediction" x={LEVELS} y={q} slot={0} />
-          <Points name="true rating" x={[y]} y={[q[y - 1]]} emphasis size={10} />
-          <Handle {...state.handle('a', { label: 'favoured level' })} />
-        </Plot>
-        <Plot x={sx} y={sy} height={260}>
-          <Bars name="log loss" x={LEVELS.map((l) => l - 0.27)} y={sweep.log} width={0.25} slot={1} />
-          <Bars name="Brier" x={LEVELS} y={sweep.brier} width={0.25} slot={2} />
-          <Bars name="ranked probability score" x={LEVELS.map((l) => l + 0.27)} y={sweep.rps} width={0.25} slot={0} />
-        </Plot>
+        <ResponsiveChart
+          aspect={360 / 260}
+          narrowAspect={1.3}
+          build={buildPrediction}
+          overlay={
+            <DraggableLine
+              axis="x"
+              value={a}
+              onChange={(v) => set({ a: v })}
+              min={1}
+              max={5}
+              step={1}
+              label="favoured level"
+            />
+          }
+        />
+        <ResponsiveChart aspect={360 / 260} narrowAspect={1.3} build={buildSweep} />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

@@ -2,27 +2,195 @@
 title: 'Randomised and incremental PCA'
 kind: technique
 summary: 'Randomised PCA multiplies the data by a random matrix, orthonormalises the product and takes an exact SVD of the small projected matrix; a few power iterations sharpen it. Incremental PCA updates the leading components batch by batch, so data larger than memory can be reduced.'
-tags: [dimensionality-reduction, linear-algebra, scalability]
-aliases: ['randomised SVD', 'randomized PCA', 'Halko–Martinsson–Tropp algorithm', 'incremental PCA', 'streaming PCA', 'Oja''s rule']
+tags: [dimensionality-reduction, linear-algebra, scalability, worked-example]
+aliases: ['randomised SVD', 'randomized SVD', 'randomized PCA', 'randomised range finder', 'Halko–Martinsson–Tropp algorithm', 'incremental PCA', 'streaming PCA', 'Oja''s rule', 'Oja''s subspace rule']
 requires: [principal-component-analysis, singular-value-decomposition]
-related: [random-projections]
-references: []
-status: stub
-updated: 2026-10-17
+related: [random-projections, qr-decomposition, kernel-approximation, latent-semantic-analysis, robust-principal-component-analysis, online-learning]
+references: [halko2011, martinsson2020, ross2008ivt, brand2006, oja1982]
+status: draft
+updated: 2026-12-11
 ---
 
+import { IncrementalPcaAngle } from './IncrementalPcaAngle'
+import { RandomisedSvdError } from './RandomisedSvdError'
+
 <Definition>
-To be written.
+**Randomised PCA** computes the top $k$ principal components of an $n \times d$ centred data matrix $\Xmat$ from a
+sketch $\Ymat = \Xmat\Omegamat$, where $\Omegamat$ is a $d \times (k + p)$ Gaussian random matrix. An orthonormal
+basis $\Qmat$ of the columns of $\Ymat$ captures the dominant column space of $\Xmat$, and the exact SVD of the small
+$(k + p) \times d$ matrix $\Qmat\transpose\Xmat$ gives the components <Cite id="halko2011" />. **Incremental PCA**
+reads $\Xmat$ in batches of rows and updates a rank-$k$ SVD after each batch, so the whole matrix is never in memory
+<Cite id="ross2008ivt" />.
 </Definition>
 
 ## Problem
 
+Exact PCA computes a full <NoteLink to="singular-value-decomposition">SVD</NoteLink> of $\Xmat$, which costs
+$O(nd\min(n, d))$ time and needs all of $\Xmat$ in memory. For a million rows and ten thousand features that is about
+$10^{14}$ operations, almost all of them spent on components that are thrown away. The usual goal is the top $k$
+components, with $k$ in the tens or hundreds. Two separate obstacles arise. The first is wasted arithmetic: the work
+should scale with $k$, not with $\min(n, d)$. The second is memory: the rows may arrive as a stream or sit on disk.
+Randomised PCA removes the first obstacle and keeps the batch setting. Incremental PCA and Oja's rule remove the
+second.
+
+Both keep what <NoteLink to="principal-component-analysis">PCA</NoteLink> computes, the leading singular subspace of
+the centred data. Both change how it is computed, and both return an approximation whose error can be measured
+against the exact answer.
+
 ## Mechanism
+
+### Randomised SVD
+
+The algorithm of Halko, Martinsson and Tropp has two stages <Cite id="halko2011" />.
+
+1. **Range finding.** Draw $\Omegamat \in \reals^{d \times (k + p)}$ with independent standard normal entries, form
+   $\Ymat = \Xmat\Omegamat$ ($n \times (k + p)$), and orthonormalise its columns by a
+   <NoteLink to="qr-decomposition">QR factorisation</NoteLink>, $\Ymat = \Qmat\Rmat$.
+2. **Exact SVD of a small matrix.** Form $\Bmat = \Qmat\transpose\Xmat$, which is $(k + p) \times d$, take its SVD
+   $\Bmat = \tilde\Umat\Sigmamat\Vmat\transpose$, and set $\Umat = \Qmat\tilde\Umat$. Keep the first $k$ triplets. The
+   rows of $\Vmat\transpose$ are the principal directions and $\sigma_j^2/n$ are the variances.
+
+Each column of $\Ymat$ is a random combination $\Xmat\omegavec = \sum_j \sigma_j\uvec_j(\vvec_j\transpose\omegavec)$
+of the left singular vectors, weighted by the singular values. A Gaussian $\omegavec$ gives every direction a weight
+$\vvec_j\transpose\omegavec \sim \Gauss(0, 1)$, so the directions with large $\sigma_j$ dominate the sketch. With
+$k$ columns the sketch would span a random $k$-dimensional subspace that leans toward the top directions. The $p$
+extra columns, the **oversampling**, make it very unlikely that the sketch misses one of the top $k$ directions. The
+approximation is $\Xmat \approx \Qmat\Qmat\transpose\Xmat$, and its error is
+$\norm{\Xmat - \Qmat\Qmat\transpose\Xmat}_2$, compared with the best possible rank-$k$ error $\sigma_{k+1}$ from the
+Eckart–Young theorem.
+
+**Power iterations.** When the singular values decay slowly, the tail directions together carry enough weight to
+tilt the sketch. Replacing $\Ymat = \Xmat\Omegamat$ by $\Ymat = (\Xmat\Xmat\transpose)^q\Xmat\Omegamat$ weights
+direction $j$ by $\sigma_j^{2q+1}$ instead of $\sigma_j$, so the ratio between a top and a tail direction is raised to
+the power $2q + 1$. Halko and colleagues bound the expected spectral error by $\sigma_{k+1}$ times a factor that grows
+with $\sqrt{\min(n, d)}$ and falls with the oversampling $p$; $q$ power iterations raise that factor to the power
+$1/(2q + 1)$, which pulls it toward 1 <Cite id="halko2011" />. Each power iteration costs two more passes over $\Xmat$.
+In floating point, the columns are re-orthonormalised by QR between multiplications. Without that step the small
+directions fall below rounding error after a few products.
+
+<RandomisedSvdError />
+
+**Centring.** PCA needs the centred matrix $\Xmat - \ones\bar\xvec\transpose$. Randomised PCA never forms it: every
+product $(\Xmat - \ones\bar\xvec\transpose)\Omegamat = \Xmat\Omegamat - \ones(\bar\xvec\transpose\Omegamat)$ costs
+the same as the uncentred one. A sparse $\Xmat$ therefore stays sparse.
+
+### Incremental PCA
+
+Incremental PCA keeps four things after the first $t$ rows: the count $t$, the mean $\bar\xvec_t$, and the top $k$
+singular values $\Sigmamat_t$ and right singular vectors $\Vmat_t$ ($d \times k$) of the centred rows seen so far. The
+$k \times d$ matrix $\Sigmamat_t\Vmat_t\transpose$ has the same rank-$k$ scatter as the data it summarises, since
+$(\Sigmamat_t\Vmat_t\transpose)\transpose(\Sigmamat_t\Vmat_t\transpose) = \Vmat_t\Sigmamat_t^2\Vmat_t\transpose$.
+
+A new batch of $b$ rows with mean $\bar\xvec_B$ is folded in by stacking three blocks
+of rows,
+
+$$
+\begin{pmatrix}
+\Sigmamat_t\Vmat_t\transpose \\
+\Xmat_B - \ones\bar\xvec_B\transpose \\
+\sqrt{tb/(t + b)}\,\paren{\bar\xvec_t - \bar\xvec_B}\transpose
+\end{pmatrix},
+$$
+
+a $(k + b + 1) \times d$ matrix, and taking its SVD <Cite id="ross2008ivt" />. The first block is the old data's
+scatter, the second the batch's scatter about its own mean, and the third row corrects for the two means being
+different: the scatter about the combined mean equals the sum of the two scatters about their own means plus
+$\frac{tb}{t + b}(\bar\xvec_t - \bar\xvec_B)(\bar\xvec_t - \bar\xvec_B)\transpose$. The top $k$ singular triplets of
+the stack are the new $\Sigmamat_{t+b}$ and $\Vmat_{t+b}$. Brand gives the same update as a low-rank modification of
+a thin SVD <Cite id="brand2006" />.
+
+The update is exact when the data seen so far have rank at most $k$. Otherwise each batch truncates the stack to $k$
+directions and discards the variance in the rest. Those discarded directions never return, so incremental PCA ends
+close to, but not at, the batch answer. Keeping a few more components than needed reduces that loss.
+
+### Oja's rule
+
+Oja's rule is the stochastic-gradient version: one row at a time, no SVD at all <Cite id="oja1982" />. For one
+direction $\wvec$ and a centred row $\xvec$ with projection $y = \wvec\transpose\xvec$,
+
+$$
+\wvec \leftarrow \wvec + \eta\,y\paren{\xvec - y\wvec}.
+$$
+
+The term $\eta y\xvec$ is a Hebbian step that moves $\wvec$ toward directions where $y$ is large. Its expectation is
+$\eta\Smat\wvec$, one step of the power method on the covariance $\Smat$. The term $-\eta y^2\wvec$ keeps
+$\norm{\wvec}$ near 1. Oja showed that with decreasing steps $\wvec$ converges to the top eigenvector. The subspace
+version updates $k$ directions together, $\Wmat \leftarrow \Wmat + \eta(\xvec - \Wmat\yvec)\yvec\transpose$ with
+$\yvec = \Wmat\transpose\xvec$. A constant step $\eta$ trades speed against accuracy: large steps move fast and
+then jitter around the answer, small steps settle close to it but slowly, and a step above about
+$1/\norm{\xvec}^2$ diverges.
+
+<IncrementalPcaAngle />
 
 ## Worked example
 
+**Randomised range finding.** Let $\Xmat$ be the $4 \times 3$ matrix with rows $(3, 0, 0)$, $(0, 1, 0)$,
+$(0, 0, 0.1)$ and $(0, 0, 0)$. Its singular values are 3, 1 and 0.1, with left singular vectors along the first three
+coordinate axes. Take $k = 1$, no oversampling, and the sketch vector $\omegavec = (1, 1, 1)\transpose$ in place of a
+random draw.
+
+1. **Sketch.** $\yvec = \Xmat\omegavec = (3, 1, 0.1, 0)\transpose$, with norm $3.164$. Normalising gives
+   $\qvec = (0.948, 0.316, 0.032, 0)\transpose$, at $18.5°$ to the top singular vector $\evec_1$.
+2. **Small SVD.** $\qvec\transpose\Xmat = (2.845, 0.316, 0.003)$, whose norm $2.862$ is the estimate of
+   $\sigma_1 = 3$.
+3. **Error.** $\norm{\Xmat - \qvec\qvec\transpose\Xmat}_2 = 1.343$, against the optimum $\sigma_2 = 1$.
+4. **One power iteration.** $\yvec = \Xmat\Xmat\transpose\Xmat\omegavec = (27, 1, 0.001, 0)\transpose$: each
+   coordinate is multiplied by $\sigma_j^2$, which is 9, 1 and 0.01. Now $\qvec = (0.9993, 0.0370, 0, 0)\transpose$ is
+   $2.1°$ from $\evec_1$, the estimate of $\sigma_1$ is $2.998$, and the error is $1.0055$.
+5. **Two power iterations.** The angle falls to $0.24°$ and the error to $1.0001$.
+
+The ratio $\sigma_1/\sigma_2 = 3$ becomes $3^3 = 27$ after one power iteration and $3^5 = 243$ after two, which is why
+the tilt toward $\evec_2$ shrinks so fast.
+
+**Merging two batches.** Take one feature, a first batch $\{0, 2\}$ (mean 1, sum of squared deviations 2) and a
+second batch $\{4, 6, 8\}$ (mean 6, sum of squared deviations 8). The five values have mean 4 and sum of squared
+deviations $16 + 4 + 0 + 4 + 16 = 40$. The two batch scatters add up to only 10. The missing 30 is the
+mean-correction term, $\frac{2 \cdot 3}{5}(1 - 6)^2 = 1.2 \times 25 = 30$. This is the squared length of the extra row
+that incremental PCA appends to its stack.
+
 ## Cost
+
+| Method | Time | Passes over the data | Memory |
+| --- | --- | --- | --- |
+| Exact PCA (full SVD) | $O(nd\min(n, d))$ | Data in memory | $O(nd)$ |
+| Randomised PCA, $q$ power iterations | $O(nd(k + p)(2q + 1)) + O((n + d)(k + p)^2)$ | $2q + 2$ | $O((n + d)(k + p))$ beyond the data |
+| Incremental PCA, batches of $b$ | $O(nd(k + b))$ in total | 1 | $O((k + b)d)$ |
+| Oja's rule | $O(ndk)$ per pass | 1 or more | $O(dk)$ |
+
+The products $\Xmat\Omegamat$ and $\Xmat\transpose\Qmat$ are matrix-matrix multiplications, the fastest operation on
+modern hardware, and they parallelise across rows. A sparse $\Xmat$ with $z$ non-zeros costs $O(z(k + p))$ per
+product. Common practice sets the oversampling to about 10 and uses one to a few power iterations
+<Cite id="martinsson2020" />.
 
 ## Trade-offs
 
+- **Randomised against exact.** Randomised PCA is approximate, but its error is controlled by $p$ and $q$ and is
+  typically within a few per cent of $\sigma_{k+1}$ after one or two power iterations. It needs random access to all
+  of $\Xmat$ for several passes.
+- **Randomised against incremental.** Incremental PCA reads each row once and needs memory independent of $n$. Its
+  error does not shrink with more passes, because truncation at each batch loses directions for good. Larger batches
+  and a few spare components reduce that error.
+- **Incremental against Oja.** Oja's rule is cheaper per row and suits a stream that never ends or drifts, since it
+  can track a moving subspace with a constant step. It needs a step size, and its accuracy is limited by that step.
+- **Against random projections.** <NoteLink to="random-projections">Random projections</NoteLink> use a random matrix
+  alone and keep all pairwise distances approximately. Randomised PCA uses a random matrix only to find the
+  data's dominant subspace, then fits that subspace exactly.
+
+Related uses of the same sketching idea: truncated SVD for
+<NoteLink to="latent-semantic-analysis">latent semantic analysis</NoteLink>, the partial SVDs inside
+<NoteLink to="robust-principal-component-analysis">robust PCA</NoteLink>, and Nyström
+<NoteLink to="kernel-approximation">kernel approximation</NoteLink>.
+
 ## Pitfalls
+
+- **Slow spectral decay.** With a flat spectrum and $q = 0$ the error can be several times $\sigma_{k+1}$. Use at least
+  one or two power iterations unless the spectrum is known to drop sharply.
+- **No re-orthonormalisation.** Computing $(\Xmat\Xmat\transpose)^q\Xmat\Omegamat$ without QR between products loses
+  every direction below about $\sigma_1 \cdot 10^{-16/(2q+1)}$ to rounding.
+- **Signs and order differ from exact PCA.** As with any SVD, each component is defined up to sign. Compare subspaces
+  by principal angles, not by entries.
+- **Forgetting to centre.** Randomised SVD of the raw $\Xmat$ is truncated SVD, not PCA. The first direction then
+  points toward the mean.
+- **Small batches.** A batch needs at least $k$ rows, and each truncation loses more when batches are small. In the
+  incremental figure, batches of 50 rows end about $1.3°$ from the batch answer and batches of 400 rows about
+  $0.3°$.

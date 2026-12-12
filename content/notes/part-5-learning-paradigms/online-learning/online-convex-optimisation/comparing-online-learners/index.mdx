@@ -2,25 +2,152 @@
 title: 'Comparing online learners'
 kind: example
 summary: 'Online gradient descent, AdaGrad, the online Newton step and follow-the-regularised-leader run on one stream of logistic losses with sparse and drifting features. Cumulative regret against the best fixed weight vector shows when adaptivity and curvature pay.'
-tags: [online-learning, regret, worked-example]
-aliases: ['online learner comparison']
+tags: [online-learning, regret, logistic-regression, worked-example]
+aliases: ['online learner comparison', 'OGD vs AdaGrad vs ONS']
 requires: [online-gradient-descent, adaptive-online-methods, online-newton-step-and-exp-concavity]
-related: [follow-the-regularised-leader, online-to-batch-conversion]
-references: []
-status: stub
-updated: 2026-10-17
+partOf: [online-learning]
+related: [follow-the-regularised-leader, online-to-batch-conversion, online-mirror-descent, parameter-free-online-learning, logistic-regression]
+references: [zinkevich2003, duchi2011, hazan2007, mcmahan2017b, hazan2016]
+status: draft
+updated: 2026-12-11
 ---
 
+import { CompareLearners } from './CompareLearners'
+
 <Definition>
-To be written.
+This example runs four learners for <NoteLink to="online-convex-optimisation" /> on one stream of logistic losses:
+<NoteLink to="online-gradient-descent" /> (OGD), diagonal <NoteLink to="adaptive-online-methods">AdaGrad</NoteLink>, the
+<NoteLink to="online-newton-step-and-exp-concavity">online Newton step</NoteLink> (ONS) and
+<NoteLink to="follow-the-regularised-leader" /> (FTRL). It compares their cumulative regret against the logistic fit to
+the whole stream as the features go from dense to sparse and as the generating weights drift.
 </Definition>
 
 ## Setup
 
+**The stream.** Each round $t = 1, \dots, T$ brings a feature vector $\xvec_t \in \set{-1, 0, 1}^d$ and a label
+$y_t \in \set{0, 1}$. Feature $i$ (counted from $1$) is active, nonzero, with probability $r_i = \max(0.01, i^{-s})$,
+and then equals $+1$ or $-1$ with equal chance. The **sparsity exponent** $s \ge 0$ sets how fast activity falls off: at
+$s = 0$ every feature is active in every round; at $s = 2$ feature 2 is active in a quarter of the rounds and features
+$10$ to $20$ in one round in a hundred. Rare features carry larger weights, as rare words do in text: the generating
+weights are $w^\star_i = 0.7z_i/\sqrt{r_i}$ with $z_i$ standard normal. The label is $1$ with probability
+$\sigma(\inner{\wvec^\star}{\xvec_t})$, where $\sigma(z) = 1/(1 + e^{-z})$.
+
+**Drift.** With drift $k > 0$ the generating weights turn from one draw $\wvec^\star_a$ to another $\wvec^\star_b$
+through $k$ quarter turns, $\wvec^\star_t = \cos\theta_t\,\wvec^\star_a + \sin\theta_t\,\wvec^\star_b$ with $\theta_t$
+rising linearly from $0$ to $k\pi/2$.
+
+**Losses and comparator.** The loss of round $t$ is the logistic loss
+$f_t(\wvec) = -y_t\ln\sigma(\inner{\wvec}{\xvec_t}) - (1 - y_t)\ln\paren{1 - \sigma(\inner{\wvec}{\xvec_t})}$, with
+gradient $\gvec_t = \paren{\sigma(\inner{\wvec_t}{\xvec_t}) - y_t}\xvec_t$. The comparator $\uvec$ is the
+<NoteLink to="logistic-regression" /> fit to all $T$ rounds, with a negligible ridge penalty and no intercept. Regret
+after $t$ rounds is $R_t = \sum_{s \le t}\paren{f_s(\wvec_s) - f_s(\uvec)}$.
+
+**The learners.** All start at $\wvec_1 = \zeros$; the defaults are $d = 20$ and $T = 2000$.
+
+| Learner | Update | Domain | Default |
+| --- | --- | --- | --- |
+| OGD | $\wvec_{t+1} = \Pi(\wvec_t - \eta_t\gvec_t)$, $\eta_t = c/\sqrt t$ | ball, radius $20$ | $c = 1$ |
+| <Gloss name="adagrad" /> | per-coordinate steps $\eta/\sqrt{\sum_{s \le t}g_{s,i}^2}$ | box, half-width $10$ | $\eta = 1$ |
+| ONS | Newton-like step with $\Amat_t = \epsilon\I + \sum_{s \le t}\gvec_s\gvec_s\transpose$ | ball, radius $20$ | $\gamma = 0.3$, $\epsilon = 1$ |
+| FTRL | minimise $\sum_{s \le t}\inner{\gvec_s}{\wvec} + \tfrac{\sqrt t}{2c}\norm{\wvec}_2^2$ | ball, radius $20$ | $c = 1$ |
+
+FTRL with this regulariser on the linearised losses is the lazy form of OGD, also called dual averaging
+<Cite id="mcmahan2017b" />. The domains are large enough to contain every comparator in the figure.
+
 ## Solution
+
+The regret bounds of the learners predict which one wins, through how they measure the comparator and the gradients.
+
+**What the gradients look like.** Coordinate $i$ of $\gvec_t$ is $\paren{\sigma(\cdot) - y_t}x_{t,i}$. It is zero when
+feature $i$ is inactive and at most $1$ in absolute value otherwise. Over $T$ rounds, $\sum_t g_{t,i}^2 \le N_i$, where
+$N_i \approx r_iT$ is the number of rounds in which feature $i$ is active, and $\norm{\gvec_t}_2^2$ is at most the
+number of active features, about $\sum_i r_i$ on average.
+
+**OGD and FTRL.** Started at $\zeros$ with steps $c/\sqrt t$, both have regret of order
+
+$$
+R_T \lesssim \paren{\frac{\norm{\uvec}_2^2}{2c} + c\sum_{i=1}^{d}r_i}\sqrt{T}
+$$
+
+<Cite id="zinkevich2003" />. The comparator enters through its Euclidean norm, and every coordinate shares one step
+size.
+
+**AdaGrad.** Each coordinate has its own step and its own bound <Cite id="duchi2011" />:
+
+$$
+R_T \lesssim \sum_{i=1}^{d}\paren{\frac{u_i^2}{2\eta} + \eta}\sqrt{\sum_{t=1}^{T}g_{t,i}^2} \approx \sum_{i=1}^{d}\paren{\frac{u_i^2}{2\eta} + \eta}\sqrt{r_iT}.
+$$
+
+A large weight $u_i$ costs in proportion to $\sqrt{r_i}$, the square root of how often its feature appears. A rare
+feature with a large weight is cheap for AdaGrad and expensive for OGD, which charges $u_i^2$ at the full rate
+$\sqrt{T}$.
+
+**The numbers.** With $c = \eta = 1$ and the comparators of the default stream, the two bracketed factors, in units of
+$\sqrt T$, are:
+
+| Sparsity $s$ | $\norm{\uvec}_2$ | $\sum_i r_i$ | OGD factor | AdaGrad factor | Ratio |
+| --- | --- | --- | --- | --- | --- |
+| $0$ | $3.7$ | $20$ | $27.0$ | $27.0$ | $1.00$ |
+| $1$ | $11.4$ | $3.6$ | $68.6$ | $27.1$ | $0.40$ |
+| $2$ | $14.6$ | $1.65$ | $108.1$ | $18.3$ | $0.17$ |
+
+On dense features the bounds coincide, because $r_i = 1$ for all $i$ turns the AdaGrad bound into the OGD bound. As the
+sparsity grows the comparator's norm grows, because rare features have large weights, and almost all of that norm sits
+on features that AdaGrad charges at a fraction of the rate.
+
+**ONS.** The logistic loss is exp-concave on a bounded domain, so ONS has a logarithmic regret bound
+$O\paren{(d/\alpha)\log T}$ <Cite id="hazan2007" />. The exp-concavity constant $\alpha$ of the logistic loss falls
+exponentially in $\norm{\uvec}_2$ times the feature norm, so for comparators of norm $15$ the bound is vacuous at
+$T = 2000$. The full matrix $\Amat_t$ still gives the learner per-direction steps: a direction that the features rarely
+excite keeps a small eigenvalue of $\Amat_t$ and receives large steps, as AdaGrad's rare coordinates do. ONS therefore
+behaves like AdaGrad on sparse features, at a cost of $O(d^2)$ per round instead of $O(d)$ <Cite id="hazan2016" />.
 
 ## Simulation
 
+<CompareLearners />
+
+The left panel shows cumulative regret at the chosen sparsity and drift. The right panel shows the regret after $T$
+rounds for six sparsity exponents, with the same step sizes. At the defaults the final regrets are:
+
+| Setting | OGD | AdaGrad | ONS | FTRL |
+| --- | --- | --- | --- | --- |
+| $s = 0$, no drift | $102$ | $225$ | $167$ | $130$ |
+| $s = 2$, no drift | $213$ | $66$ | $59$ | $266$ |
+| $s = 2$, drift $1$ | $70$ | $-41$ | $-47$ | $92$ |
+
+Across the sweep $s = 0, 0.5, \dots, 2.5$, AdaGrad's regret falls from $225$ to $61$ and ONS's from $167$ to $51$, while
+OGD's rises from $102$ to a peak of $256$ at $s = 1$ and FTRL's to $360$.
+
 ## What it illustrates
 
+- **The bounds predict the ranking on sparse features.** The ratio of AdaGrad's to OGD's final regret is $0.38$ at
+  $s = 1$ and $0.31$ at $s = 2$, close to the ratios $0.40$ and $0.17$ of the bound factors. The gain comes from rare
+  features with large weights, which is the regime of text and click data.
+- **Equal bounds do not mean equal regret.** At $s = 0$ the bound factors are equal, yet OGD's regret is half of
+  AdaGrad's. AdaGrad's steps shrink with the accumulated squared gradients of each coordinate, and on dense features
+  every coordinate accumulates at the full rate, so its steps are as small as OGD's or smaller.
+- **Curvature helps through its geometry here, not through its logarithmic rate.** ONS matches AdaGrad on sparse
+  features although its $\log T$ guarantee is vacuous for these comparators. Its advantage comes from preconditioning by
+  $\Amat_t$.
+- **Lazy and greedy Euclidean updates are close.** FTRL with a Euclidean regulariser has OGD's geometry and OGD's
+  weakness on sparse features; it finishes behind OGD at every sparsity in the sweep. Lazy updates pay off with an
+  $\ell_1$ term, which this example does not use.
+- **Negative regret under drift.** With drift the best fixed weight vector fits neither the start nor the end of the
+  stream. Learners that keep moving, as AdaGrad and ONS do on rare coordinates, beat it, and their regret goes below
+  zero. Regret against a fixed comparator then says little about tracking; <NoteLink to="tracking-the-best-expert" />
+  and dynamic regret measure that.
+
 ## Variations
+
+- **Step sizes.** Each learner has one scale: $c$ for OGD and FTRL, $\eta$ for AdaGrad, $\gamma$ for ONS. Raising OGD's
+  $c$ from $1$ to $3$ lowers its regret from $213$ to $152$ at $s = 2$, where the comparator's norm is large, and raises
+  it from $102$ to $419$ at $s = 0$. A <NoteLink to="parameter-free-online-learning" /> learner removes the need to set
+  the scale, at a logarithmic cost.
+- **Dimension.** With $d = 40$ the dense stream gives OGD $176$ against AdaGrad's $413$, and the sparse stream ($s = 2$)
+  gives OGD $347$ against AdaGrad's $110$ and ONS's $96$. ONS's $O(d^2)$ cost per round grows fourfold.
+- **Rounds.** Doubling the stream to $T = 4000$ at $s = 2$ raises OGD's regret from $213$ to $369$, while AdaGrad's goes
+  from $66$ to $70$ and ONS's from $59$ to $61$. Once the adaptive learners have found the rare weights, they add little
+  regret.
+- **Online to batch.** The average iterate of a learner with regret $R_T$ has excess expected risk at most $R_T/T$ on
+  independent data, by <NoteLink to="online-to-batch-conversion" />. The ranking of the learners carries over to a
+  single pass of training on a static data set.

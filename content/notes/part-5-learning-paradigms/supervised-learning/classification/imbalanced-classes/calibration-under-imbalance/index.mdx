@@ -6,11 +6,13 @@ tags: [class-imbalance, calibration, classification, probabilistic, worked-examp
 aliases: [recalibration after resampling, calibrating imbalanced classifiers]
 requires: [logistic-regression, calibration-error]
 partOf: [class-imbalance]
-related: [random-over-and-undersampling, class-weights, prior-shift-correction, threshold-moving, log-loss-and-brier-score, focal-loss]
+related: [random-over-and-undersampling, class-weights, prior-shift-correction, threshold-moving, log-loss-and-brier-score, focal-loss, ensemble-methods-for-imbalance]
 references: [platt1999, zadrozny2002, niculescumizil2005, wallace2012, dalpozzolo2015, vandengoorbergh2022, guo2017]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-11
 ---
+
+import { PriorCorrectionReliability } from './PriorCorrectionReliability'
 
 <Definition>
 A classifier with output $q(\xvec) \in [0, 1]$ is **calibrated** if, among cases given probability $q$, a fraction $q$
@@ -118,6 +120,37 @@ probability for a case that is positive 15.5% of the time.
 
 Platt scaling fitted to the logit on a large held-out set at $\pi = 0.02$ would find $a \approx 1$ and
 $b \approx -\log 49 = -3.89$, reproducing the analytic correction.
+
+## Experiment: reliability before and after correction
+
+The figure trains a model on rebalanced data and measures its calibration on a test sample at the deployment
+prevalence. The generator has two Gaussian classes in two dimensions with identity covariance and means 2 apart, so the
+true posterior is logistic in the features and logistic regression is well specified. Training, calibration and test
+samples all hold 50 negatives per positive: 100, 50 and 500 positives at the defaults. The model is a
+<NoteLink to="logistic-regression">logistic regression</NoteLink> with balanced class weights, so
+$\kappa = w_1/w_0 = 50$. The reliability curves use 10 equal-mass bins of the test predictions.
+
+<PriorCorrectionReliability />
+
+At the defaults (seed 0) the results are as follows.
+
+- **The raw output follows the distortion curve.** Its points lie on $q/(q + 50(1 - q))$, far below the diagonal. The
+  bin with mean prediction 0.84 holds 15% positives. The expected calibration error, the bin-weighted mean gap between
+  the two axes over the same bins, is 0.205, and the Brier score 0.111.
+- **The prior correction removes the distortion without held-out data.** It moves every point to within 0.02 of the
+  diagonal: the calibration error falls to 0.003 and the Brier score to 0.015.
+- **Platt scaling recovers the correction from data.** Fitted on the calibration sample, it finds $a = 0.93$ and
+  $b = -3.93$, close to the analytic $a = 1$ and $b = -\log 50 = -3.91$. Its calibration error is 0.001.
+- **Isotonic regression is coarser with 50 positives.** Its step function has few distinct levels, so the test
+  predictions fall into fewer bins. The ties it creates lower the AUROC from 0.918 to 0.910. The other three estimates
+  are monotone in $q$ and leave the AUROC unchanged.
+
+Two other models show the limits of the analytic correction. A logistic regression trained on a balanced
+<NoteLink to="random-over-and-undersampling">undersample</NoteLink> sees only 100 negatives. Its slope is too steep, so
+after the prior correction its top bin still predicts 0.28 where 15% are positive, and the calibration error stays at
+0.017. Platt scaling finds $a = 0.73$ and fixes the slope as well, with a calibration error of 0.001. A balanced random
+forest (see <NoteLink to="ensemble-methods-for-imbalance">ensemble methods for imbalance</NoteLink>) is not a logistic
+model at all; the prior correction still removes most of its error, from 0.186 to 0.004.
 
 ## Assumptions
 

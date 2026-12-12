@@ -3,12 +3,12 @@ title: Adapting pretrained language models
 kind: overview
 summary: 'A pretrained language model is adapted to a new task by prompting, retrieval, supervised fine-tuning of all or some weights, preference optimisation, or reinforcement learning against a checkable reward. Each changes something different at its own cost in data, memory and risk.'
 tags: [language-models, large-language-models, fine-tuning, alignment, reinforcement-learning]
-aliases: [LLM adaptation, adapting an LLM, fine-tuning large language models, LLM fine-tuning, LLM post-training pipeline, fine-tuning tools, TRL, Unsloth, Axolotl, LLaMA-Factory, OpenRLHF, verl, torchtune, training signals]
+aliases: [LLM adaptation, adapting an LLM, fine-tuning large language models, LLM fine-tuning, LLM post-training pipeline, fine-tuning tools, TRL, Hugging Face PEFT, GRPOTrainer, Unsloth, Axolotl, LLaMA-Factory, OpenRLHF, verl, torchtune, bitsandbytes, training signals]
 requires: [autoregressive-transformer-language-model]
 related: [instruction-tuning-and-alignment, reinforcement-learning-from-human-feedback, transfer-learning-and-fine-tuning, prompting, retrieval-augmented-generation, knowledge-distillation, model-quantisation, language-model-evaluation]
-references: [ouyang2022, lambert2024, deepseek2025r1, vonwerra2020, mangrulkar2022, kwon2023]
+references: [ouyang2022, lambert2024, deepseek2025r1, vonwerra2020, mangrulkar2022, kwon2023, dettmers2021bitsandbytes, goddard2024mergekit]
 status: draft
-updated: 2026-10-07
+updated: 2026-12-06
 ---
 
 <Definition>
@@ -33,12 +33,23 @@ assigns to the model's own sampled responses.
 - <NoteLink to="quantised-low-rank-adaptation">Quantised low-rank adaptation</NoteLink>: low-rank adapters on a 4-bit
   base model, and the memory accounting of fine-tuning.
 - <NoteLink to="reward-models">Reward models</NoteLink>: scalar scorers fitted to preference comparisons.
+- <NoteLink to="reward-model-overoptimisation">Reward model overoptimisation</NoteLink>: why a policy optimised against
+  a learned reward first improves and then degrades in true quality, and how far from its start the peak lies.
 - <NoteLink to="direct-preference-optimisation">Direct preference optimisation</NoteLink>: a classification loss on
-  preference pairs that needs no reward model, and its variants.
+  preference pairs that needs no reward model.
+- <NoteLink to="preference-optimisation-variants">Preference optimisation variants</NoteLink>: losses that bound the
+  preference margin, learn from unpaired feedback, drop the reference model, or train on pairs sampled from the
+  current policy.
+- <NoteLink to="constitutional-ai-and-ai-feedback">Constitutional AI and AI feedback</NoteLink>: preference labels and
+  self-critiques written by a language model, guided by a short list of principles.
 - <NoteLink to="reinforcement-learning-with-verifiable-rewards">Reinforcement learning with verifiable
   rewards</NoteLink>: policy optimisation against a reward computed by a program.
 - <NoteLink to="group-relative-policy-optimisation">Group relative policy optimisation</NoteLink>: a policy-gradient
   method that compares each sampled response with the others for the same prompt instead of using a value network.
+- <NoteLink to="language-model-distillation">Language model distillation</NoteLink>: training a small model to imitate
+  a large one on its next-token distributions, its generated text, or the student's own samples.
+- <NoteLink to="model-merging">Model merging</NoteLink>: combining models fine-tuned from one parent by arithmetic on
+  their weights, with no further training.
 - <NoteLink to="bootstrapping-a-language-model-for-a-new-task">Bootstrapping a language model for a new task</NoteLink>:
   a worked example from the evaluation set to deployment, with memory, token and cost arithmetic.
 
@@ -109,11 +120,13 @@ built first: a set of real inputs with known good outputs, a metric and a score 
    already solves some of the prompts. A prompt that the model never solves gives no reward signal.
 
 A larger model that already does the task well is a source of training data. Its outputs, filtered for quality, become
-demonstrations for a smaller model: this is <NoteLink to="knowledge-distillation">distillation</NoteLink> through data.
+demonstrations for a smaller model: this is <NoteLink to="language-model-distillation">distillation</NoteLink> through
+data.
 Zephyr built a 7-billion-parameter chat model from the outputs and preference judgements of larger models
 <Cite id="tunstall2023" />. DeepSeek-R1's reasoning traces, used as fine-tuning data, improved smaller open models
 <Cite id="deepseek2025r1" />. Self-Instruct generated instruction data from a model's own outputs, with filtering
-<Cite id="wang2023selfinstruct" />.
+<Cite id="wang2023selfinstruct" />. Several models fine-tuned from one parent on different tasks can also be combined
+into one by <NoteLink to="model-merging">model merging</NoteLink>, with no further training.
 
 ## The standard pipeline
 
@@ -187,8 +200,9 @@ by an inference engine such as vLLM <Cite id="kwon2023" />.
   safety evaluation repeated.
 - **<Gloss name="reward-hacking">Reward overoptimisation</Gloss>.** A learned reward is a proxy. Gao et al. found that
   as the policy moved away from its starting point, the reward model's score kept rising while a gold-standard reward
-  rose and then fell <Cite id="gao2023overoptimisation" />. Response length is a common exploit: a reward that depended
-  on length alone reproduced most of the gains of RLHF in several settings <Cite id="singhal2024" />.
+  rose and then fell <Cite id="gao2023overoptimisation" />. <NoteLink to="reward-model-overoptimisation">Reward model
+  overoptimisation</NoteLink> covers the effect and its remedies. Response length is a common exploit: a reward that
+  depended on length alone reproduced most of the gains of RLHF in several settings <Cite id="singhal2024" />.
 - **<Gloss name="likelihood-displacement">Likelihood displacement</Gloss>.** Under DPO, the probability of the preferred
   responses often falls during training, and the mass it loses can move to other responses, including ones opposite in
   meaning to the preferred one <Cite id="razin2025" />.
@@ -202,18 +216,20 @@ by an inference engine such as vLLM <Cite id="kwon2023" />.
 | Tool | Role |
 | --- | --- |
 | TRL <Cite id="vonwerra2020" /> | Hugging Face library of post-training trainers built on Transformers: `SFTTrainer`, `DPOTrainer`, `RewardTrainer`, `GRPOTrainer` and others. |
-| PEFT <Cite id="mangrulkar2022" /> | Library of parameter-efficient methods, LoRA among them, that wraps a Transformers model and saves, loads and merges adapters. |
+| PEFT <Cite id="mangrulkar2022" /> | Hugging Face library of parameter-efficient methods (LoRA and its variants, <Gloss name="ia3" />, prompt and prefix tuning, and others) that wraps a Transformers model with `get_peft_model` and saves, loads and merges adapters. Several adapters can share one base. |
+| bitsandbytes <Cite id="dettmers2021bitsandbytes" /> | <Gloss name="nf4">4-bit NormalFloat</Gloss> and 8-bit layers, double quantisation, and 8-bit and paged optimisers; Transformers loads a QLoRA base through it. |
 | Unsloth <Cite id="han2023unsloth" /> | Fine-tuning library with custom kernels that lower the time and memory of LoRA, quantised low-rank adaptation (QLoRA), full fine-tuning and reinforcement learning. |
 | Axolotl <Cite id="axolotl2023" /> | Fine-tuning driven by one YAML file per run, covering full, LoRA and QLoRA training, preference methods and GRPO, on one or many GPUs. |
 | LLaMA-Factory <Cite id="zheng2024llamafactory" /> | Unified fine-tuning of many open model families from a command line or a web interface. |
 | torchtune <Cite id="torchtune2024" /> | PyTorch-native fine-tuning recipes. Its repository states that development wound down in 2025. |
 | OpenRLHF <Cite id="hu2024openrlhf" /> | Distributed RLHF framework on Ray, vLLM and DeepSpeed, for PPO, GRPO and related methods across many GPUs. |
 | verl <Cite id="sheng2025" /> | Reinforcement-learning library for language models implementing HybridFlow, with vLLM or SGLang rollouts and FSDP or Megatron training. |
-| vLLM <Cite id="kwon2023" /> <Cite id="vllm2023" /> | Inference engine with paged attention memory. It generates rollouts for RL, serves many LoRA adapters on one base model, and constrains outputs to a JSON schema. |
+| mergekit <Cite id="goddard2024mergekit" /> | Merges models fine-tuned from one parent by averaging, task arithmetic, TIES, DARE, SLERP and other methods, one tensor at a time, on a <Gloss name="cpu" /> or a GPU. |
+| vLLM <Cite id="kwon2023" /> <Cite id="vllm2023" /> | Inference engine with <NoteLink to="paged-attention">paged attention</NoteLink> memory. It generates rollouts for RL, serves many LoRA adapters on one base model, and constrains outputs to a JSON schema. |
 
 The tools divide by scale. One task on one GPU fits TRL with PEFT, or Unsloth. Repeatable multi-GPU runs from a config
 file fit Axolotl or LLaMA-Factory. Reinforcement learning across many GPUs, where generation and training must share
-hardware, fits verl or OpenRLHF. Serving the result fits vLLM.
+hardware, fits verl or OpenRLHF. Merging finished models fits mergekit. Serving the result fits vLLM.
 
 ## Reading the training signals
 

@@ -1,28 +1,178 @@
 ---
 title: 'Sparse identification of nonlinear dynamics'
 kind: technique
-summary: 'SINDy regresses measured derivatives $\dot\Xmat$ on a library $\Theta(\Xmat)$ of candidate terms (polynomials, sines) with a sparsity penalty, by sequentially thresholded least squares. The few non-zero coefficients give a readable equation.'
+summary: 'SINDy regresses measured time derivatives on a library of candidate terms, such as monomials of the state, and keeps only a few terms by sequentially thresholded least squares. The non-zero coefficients form a readable differential equation.'
 tags: [scientific-machine-learning, differential-equations, sparsity, worked-example]
-aliases: ['SINDy', 'sequentially thresholded least squares', 'equation discovery']
+aliases: ['SINDy', 'sequentially thresholded least squares', 'STLSQ', 'equation discovery']
 requires: [lasso, ordinary-differential-equations]
-related: [symbolic-regression, universal-differential-equations, koopman-operator-learning]
-references: []
-status: stub
-updated: 2026-10-17
+related:
+  [
+    symbolic-regression,
+    universal-differential-equations,
+    koopman-operator-learning,
+    ridge-regression,
+    feature-selection,
+    neural-ordinary-differential-equations,
+  ]
+references:
+  [brunton2016sindy, zhang2019stlsq, messenger2021weaksindy, fasel2022ensemblesindy, champion2019coordinates, kaptanoglu2022pysindy]
+status: draft
+updated: 2026-12-05
 ---
 
+import { SindyLorenz } from './SindyLorenz'
+
 <Definition>
-To be written.
+**Sparse identification of nonlinear dynamics** (SINDy) fits an <Gloss name="ode">ordinary differential equation</Gloss>
+$\dot{\xvec} = \fvec(\xvec)$ with state $\xvec \in \reals^n$ to sampled trajectories by writing each component of
+$\fvec$ as a sparse linear combination of $k$ candidate functions. With the $m$ sampled states stacked in
+$\Xmat \in \reals^{m \times n}$, their time derivatives in $\dot{\Xmat} \in \reals^{m \times n}$, and the candidates
+evaluated on every sample in the library matrix $\Thetamat(\Xmat) \in \reals^{m \times k}$, SINDy solves
+
+$$
+\dot{\Xmat} \approx \Thetamat(\Xmat)\,\Ximat, \qquad \Ximat \in \reals^{k \times n} \text{ sparse},
+$$
+
+usually by sequentially thresholded least squares <Cite id="brunton2016sindy" />. Column $j$ of $\Ximat$ holds the
+coefficients of the equation for $\dot x_j$, and its non-zero entries name the terms of that equation.
 </Definition>
 
 ## Problem
 
+A trajectory of a physical, chemical or biological system is often available while its equations are not. A
+<NoteLink to="neural-ordinary-differential-equations">neural ODE</NoteLink> can fit such data, but its vector field is a
+network with thousands of parameters that says nothing readable about the mechanism and extrapolates poorly. Most
+equations that scientists write down have a different shape: a handful of simple terms, such as $x$, $xy$ or
+$\sin\theta$, each with one coefficient. SINDy searches that space directly. It assumes that the true $\fvec$ is a
+combination of few terms from a list that the user supplies, and it returns the coefficients of those terms.
+
+The search over subsets of $k$ terms is combinatorial: $2^k$ subsets per equation. SINDy replaces it with a sparse
+regression, which is a convex fit followed by pruning and costs a few least-squares solves.
+
 ## Mechanism
 
-## Worked example
+**The library.** The user chooses the candidate functions. The common default is every monomial of the state up to a
+degree $p$: for $n = 3$ and $p = 2$ these are $1, x, y, z, x^2, xy, xz, y^2, yz, z^2$, so $k = 10$. Trigonometric terms,
+rational terms or known forcing inputs are added when the physics suggests them. Row $i$ of $\Thetamat(\Xmat)$ is the
+library evaluated at the $i$-th sampled state.
+
+**The derivatives.** When $\dot{\Xmat}$ is not measured, it is estimated from states sampled every $\Delta t$. A central
+difference $\paren{\xvec_{i+1} - \xvec_{i-1}}/(2\Delta t)$ has error $O(\Delta t^2)$ on clean data but divides
+measurement noise by $2\Delta t$, so practical pipelines smooth first or use the weak form described under trade-offs.
+
+**Sequentially thresholded least squares (STLSQ).** Each column $\xivec_j$ of $\Ximat$ is fitted separately, with a
+threshold $\lambda > 0$:
+
+1. Fit all $k$ coefficients by least squares,
+   $\xivec_j = \arg\min_{\xivec} \norm{\dot{\Xmat}_{:,j} - \Thetamat\xivec}^2$, often with a small ridge penalty for
+   numerical stability.
+2. Set every coefficient with $\abs{\xi_{jl}} < \lambda$ to zero.
+3. Refit the remaining coefficients by least squares on their columns of $\Thetamat$ alone.
+4. Repeat steps 2 and 3 until the set of non-zero terms stops changing.
+
+The refit in step 3 matters. Dropping a term changes the best coefficients of the others, because the library columns
+are correlated. A term that looked large only because it stood in for a missing true term shrinks once that term is back
+in the fit, and the next pass removes it. STLSQ converges in at most $k$ passes, because the support only ever shrinks,
+and its iterates approximate local minimisers of the least-squares error plus a penalty on the number of non-zero
+coefficients, an $\ell_0$ penalty <Cite id="zhang2019stlsq" />.
+
+**Relation to the lasso.** The <NoteLink to="lasso">lasso</NoteLink> adds $\alpha\norm{\xivec}_1$ to the least-squares
+error and also gives exact zeros. It shrinks the coefficients it keeps towards zero, which biases a coefficient such as
+28 in the Lorenz system. STLSQ keeps unbiased least-squares values on its support, and its threshold has the units of a
+coefficient, which makes it easy to set when the expected size of real terms is known.
+
+<SindyLorenz />
+
+At the defaults ($\sigma = 0.1$, $\Delta t = 0.002$, 5000 samples, $\lambda = 0.1$), the least-squares fit gives all 30
+coefficients non-zero values, the largest spurious one a constant of $-1.38$ in the equation for $\dot y$. STLSQ keeps
+exactly the seven true terms: $\dot x = -9.99x + 9.99y$, $\dot y = 27.84x - 0.95y - 1.00xz$ and
+$\dot z = -2.67z + 1.00xy$. Lowering $\lambda$ to 0.01 keeps four spurious terms of size 0.01 to 0.02. Raising it to 0.9
+drops the true term $-y$, and at 1.5 the equation for $\dot z$ is empty: the term $xy$, of size 1, falls below the
+threshold, and the refit of $\dot z$ on $z$ alone gives a coefficient of $-0.03$, which the next pass removes. At
+$\sigma = 0.5$ spurious constants of size 0.3 to 0.5 survive, and at $\sigma = 1$ the recovered model has 14 terms and
+the wrong coefficient on $x$ in the equation for $\dot y$. With 1000 samples instead of 5000 at $\sigma = 0.5$, the fit
+fails completely.
+
+## Worked example: a one-dimensional system by hand
+
+The system is $\dot x = x - \tfrac12x^2$, with fixed points at 0 and 2. Four samples are observed, with one noisy
+derivative: at $x = -1, 0, 1, 2$ the measured $\dot x$ is $-1.5, 0.1, 0.5, 0$. The true value at $x = 0$ is 0. The
+library is $1, x, x^2$, so
+
+$$
+\Thetamat = \begin{pmatrix} 1 & -1 & 1 \\ 1 & 0 & 0 \\ 1 & 1 & 1 \\ 1 & 2 & 4 \end{pmatrix}, \qquad
+\dot{\xvec} = \begin{pmatrix} -1.5 \\ 0.1 \\ 0.5 \\ 0 \end{pmatrix}.
+$$
+
+**Step 1, least squares.** The normal equations $\Thetamat\transpose\Thetamat\,\xivec = \Thetamat\transpose\dot{\xvec}$
+are
+
+$$
+\begin{pmatrix} 4 & 2 & 6 \\ 2 & 6 & 8 \\ 6 & 8 & 18 \end{pmatrix}\xivec =
+\begin{pmatrix} -0.9 \\ 2 \\ -1 \end{pmatrix},
+$$
+
+with solution $\xivec = (0.055, 1.015, -0.525)$. Substituting checks the first row:
+$4(0.055) + 2(1.015) + 6(-0.525) = 0.22 + 2.03 - 3.15 = -0.9$. The noise has leaked into all three coefficients,
+including a constant term that the true system lacks.
+
+**Step 2, threshold.** With $\lambda = 0.2$, the constant $0.055$ is below the threshold and is set to zero. The other
+two coefficients stay.
+
+**Step 3, refit.** Least squares on the columns $x$ and $x^2$ alone gives the normal equations
+
+$$
+\begin{pmatrix} 6 & 8 \\ 8 & 18 \end{pmatrix}\begin{pmatrix} \xi_x \\ \xi_{x^2} \end{pmatrix} =
+\begin{pmatrix} 2 \\ -1 \end{pmatrix}.
+$$
+
+The determinant is $6 \cdot 18 - 8 \cdot 8 = 44$, so $\xi_x = (18 \cdot 2 - 8 \cdot (-1))/44 = 1$ and
+$\xi_{x^2} = (6 \cdot (-1) - 8 \cdot 2)/44 = -0.5$. Both are above $\lambda$, so the support is unchanged and the
+iteration stops with $\dot x = x - 0.5x^2$, the true equation.
+
+The refit is exact here for a specific reason. The only noisy sample is at $x = 0$, where both kept terms vanish, so the
+error lies entirely in the direction of the dropped constant column. With noise at other samples the refit would give
+coefficients near, but not equal to, 1 and $-0.5$.
 
 ## Cost
 
+The library has $k = \binom{n + p}{p}$ monomials of degree at most $p$ in $n$ states: 10 for $n = 3$, $p = 2$, and 286
+for $n = 10$, $p = 3$. Each least-squares solve costs $O(mk^2 + k^3)$, and STLSQ makes at most $k$ passes for each of
+the $n$ equations, so a fit costs $O(n k (mk^2 + k^3))$ in the worst case and a few solves in practice. The Lorenz fit
+in the figure, with $m = 5000$ and $k = 10$, takes about 30 ms in JavaScript. The cost grows quickly with the state
+dimension, which is why SINDy is applied to systems with a handful of variables, or to a low-dimensional set of
+coordinates learned first.
+
 ## Trade-offs
 
+- **Library choice.** SINDy can only find terms in its library. A library that is too small misses the true model, and a
+  large one makes the columns more correlated, the least-squares fit noisier, and spurious terms more likely.
+- **Threshold.** $\lambda$ trades sparsity against fit. Practice scans $\lambda$ and picks the model at the elbow of
+  error against number of terms, or uses cross-validation or an information criterion on held-out trajectories.
+- **Weak form.** Weak SINDy multiplies the equation by smooth test functions and integrates by parts, so that the
+  derivative moves onto the test function and no derivative of the noisy data is taken. It tolerates far more noise than
+  finite differences <Cite id="messenger2021weaksindy" />.
+- **Ensembles.** Ensemble-SINDy refits on bootstrap resamples of the data or of the library and keeps the terms that
+  appear in most fits. It gives inclusion probabilities for each term and works with less data and more noise
+  <Cite id="fasel2022ensemblesindy" />.
+- **Coordinates.** The equations are sparse only in the right variables. SINDy
+  <NoteLink to="autoencoder">autoencoders</NoteLink> learn a coordinate system with an autoencoder and fit a SINDy model
+  in its latent space at the same time <Cite id="champion2019coordinates" />.
+- **Software.** PySINDy implements the library, the optimisers above, weak forms, ensembles and extensions to
+  <Gloss name="pde">partial differential equations</Gloss> and control inputs <Cite id="kaptanoglu2022pysindy" />.
+
 ## Pitfalls
+
+- **Noisy derivatives.** A finite difference of noisy samples multiplies the noise by about $1/\Delta t$. In the figure,
+  $\sigma = 0.5$ at $\Delta t = 0.002$ gives derivative noise of standard deviation about 180, and the fit survives only
+  because 5000 samples average it out.
+- **Biased coefficients.** Noise in the states also enters the library columns, which biases the least-squares
+  coefficients (the errors-in-variables problem). In the figure the coefficient of $y$ in $\dot y$ comes out as $-0.95$
+  at $\sigma = 0.1$ instead of $-1$.
+- **Scaling.** One threshold applies to all coefficients, so a library column with large values, such as $z^2$ with
+  $z \approx 25$, needs only a small coefficient to matter. Normalising the columns, then rescaling the coefficients,
+  makes the threshold comparable across terms.
+- **Insufficient excitation.** Data that stay near one fixed point or one orbit do not distinguish terms that agree
+  there. Several trajectories from different starts make the library columns less correlated.
+- **No guarantee of stability.** A recovered model can match the data and still blow up from a nearby start, because
+  nothing in the fit constrains the dynamics away from the data.

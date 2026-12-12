@@ -5,22 +5,214 @@ summary: 'Second-order (Newton) boosting expands the loss to second order around
 tags: [boosting, trees, ensembles, worked-example]
 aliases: ['Newton boosting', 'regularised gradient boosting', 'XGBoost objective', 'structure score']
 requires: [gradient-boosting, newtons-method]
-related: [xgboost-lightgbm-catboost, histogram-gradient-boosting, adaboost]
-references: []
-status: stub
-updated: 2026-10-17
+related: [xgboost-lightgbm-catboost, histogram-gradient-boosting, gradient-boosting-tuning, adaboost, tree-pruning, logistic-regression]
+references: [chen2016b, friedman2000, friedman2001, sigrist2021, xgboostparams, hastie2009]
+status: draft
+updated: 2026-12-11
 ---
 
+import { NewtonSplit } from './NewtonSplit'
+
 <Definition>
-To be written.
+**Second-order boosting**, or **Newton boosting**, grows each tree of a boosted ensemble by minimising a second-order
+Taylor model of the training loss around the current predictions, plus a penalty on the tree's size. Each row $i$
+contributes its gradient $g_i$ and Hessian $h_i$ of the loss. A leaf whose rows have gradient sum $G$ and Hessian sum
+$H$ gets the value $w^* = -G/(H + \lambda)$. A split is scored by the closed-form drop in the penalised model loss,
+minus a cost $\gamma$ for the extra leaf <Cite id="chen2016b" />.
 </Definition>
 
 ## Intuition
 
+<NoteLink to="gradient-boosting">Gradient boosting</NoteLink> takes a step of <NoteLink to="gradient-descent">gradient
+descent</NoteLink> in function space. Each tree is fitted by least squares
+to the negative gradients $-g_i$, so the tree's structure sees only the slope of the loss at every row. The curvature
+enters later, if at all, through a <NoteLink to="line-search">line search</NoteLink> for each leaf's value. For squared
+error this costs nothing, because every row has the same curvature. For the log loss the curvature $p(1 - p)$ is $0.25$
+at a predicted probability $p = 0.5$ and $0.0099$ at $p = 0.99$. A gradient step treats a unit of gradient alike at both
+rows, although the slope of the loss changes 25 times more slowly at the confident one, so the step that cancels its
+gradient is 25 times longer.
+
+<NoteLink to="newtons-method">Newton's method</NoteLink> uses both. It replaces the loss by its local quadratic model
+and jumps to the quadratic's minimum. Second-order boosting does the same with a tree as the step: the quadratic model
+of the loss is minimised over the tree's leaf values in closed form, and the minimum value of that model scores the
+tree's structure. Both the splits and the leaf values then come from one objective. The objective also carries explicit
+penalties on the leaf values and the number of leaves, so the regularisation that gradient boosting gets only from
+shrinkage and depth limits becomes part of the split criterion.
+
+The method keeps everything else of gradient boosting: the additive
+model $F_M = F_0 + \nu\sum_m f_m$ with a <Gloss name="learning-rate">learning rate</Gloss> $\nu$, small
+trees, subsampling and <NoteLink to="early-stopping">early stopping</NoteLink>. It changes how one tree is grown.
+Friedman's LogitBoost already took Newton steps for the log loss <Cite id="friedman2000" />; XGBoost made the
+second-order objective, with its penalties, the general recipe for any twice-differentiable loss
+<Cite id="chen2016b" />.
+
 ## Details
+
+### The penalised second-order objective
+
+At round $t$ the model has raw predictions $\hat y_i = F_{t-1}(\xvec_i)$ for the $n$ training rows. The next tree
+$f_t$ adds $f_t(\xvec_i)$ to each. The objective penalises the tree's number of leaves $T$ and its leaf values
+$w_1, \dots, w_T$:
+
+$$
+\Lcal^{(t)} = \sum_{i=1}^n l\big(y_i, \hat y_i + f_t(\xvec_i)\big) + \gamma T + \frac{\lambda}{2}\sum_{j=1}^T w_j^2,
+$$
+
+where $l$ is the per-row loss, $\gamma \ge 0$ is the cost of a leaf and $\lambda \ge 0$ is an L2 penalty on leaf
+values. Write
+
+$$
+g_i = \frac{\partial l(y_i, \hat y)}{\partial \hat y}\bigg|_{\hat y = \hat y_i}, \qquad
+h_i = \frac{\partial^2 l(y_i, \hat y)}{\partial \hat y^2}\bigg|_{\hat y = \hat y_i}.
+$$
+
+The <NoteLink to="taylor-series">Taylor expansion</NoteLink> of each loss term to second order in $f_t(\xvec_i)$ gives
+$l(y_i, \hat y_i) + g_i f_t(\xvec_i) + \frac12 h_i f_t(\xvec_i)^2$. The first term does not depend on the tree and is
+dropped. A tree is constant on each leaf, $f_t(\xvec_i) = w_j$ for every row in leaf $j$'s set $I_j$, so the sums group
+by leaf. With $G_j = \sum_{i \in I_j} g_i$ and $H_j = \sum_{i \in I_j} h_i$,
+
+$$
+\tilde\Lcal^{(t)} = \sum_{j=1}^T \Big[G_j w_j + \frac12 (H_j + \lambda) w_j^2\Big] + \gamma T.
+$$
+
+### Leaf values and the structure score
+
+Each bracket depends on its own $w_j$ only. For a convex loss $h_i \ge 0$, so $H_j + \lambda > 0$ whenever
+$\lambda > 0$ or the leaf has positive curvature, and the bracket is a parabola with its minimum where its derivative
+$G_j + (H_j + \lambda) w_j$ is zero:
+
+$$
+w_j^* = -\frac{G_j}{H_j + \lambda}.
+$$
+
+This is one Newton step on the leaf's rows, shrunk towards zero by $\lambda$. Substituting $w_j^*$ back,
+$G_j w_j^* + \frac12(H_j + \lambda) w_j^{*2} = -\frac12 G_j^2/(H_j + \lambda)$, so the best value of the model loss
+for a fixed tree structure is
+
+$$
+\tilde\Lcal^{(t)}_{\min} = -\frac12 \sum_{j=1}^T \frac{G_j^2}{H_j + \lambda} + \gamma T.
+$$
+
+This **structure score** depends on the structure only through which rows share a leaf. It plays the role that impurity
+plays in a <NoteLink to="decision-tree">decision tree</NoteLink>: lower is better.
+
+### Split gain
+
+Splitting a leaf with sums $(G, H)$ into a left child with $(G_L, H_L)$ and a right child with $(G_R, H_R)$, where
+$G = G_L + G_R$ and $H = H_L + H_R$, removes one term of the score, adds two and adds one leaf. The change in the
+structure score, with its sign flipped, is the **gain**
+
+$$
+\text{gain} = \frac12\brack{\frac{G_L^2}{H_L + \lambda} + \frac{G_R^2}{H_R + \lambda} - \frac{G^2}{H + \lambda}} - \gamma.
+$$
+
+The tree grower evaluates the gain at every candidate threshold of every feature and makes the best split if its gain
+is positive. Evaluating one candidate needs only four running sums, so a scan over the sorted values of a feature costs
+the same as a least-squares split search. The penalty $\gamma$ acts as a minimum gain per extra leaf, the same role the
+complexity parameter $\alpha$ plays in <NoteLink to="tree-pruning">cost-complexity pruning</NoteLink>.
+
+<Derivation title="The tree is a weighted least-squares fit to Newton targets">
+<NoteLink to="completing-the-square">Complete the square</NoteLink> in each row's quadratic term:
+
+$$
+g_i f + \frac12 h_i f^2 = \frac12 h_i\Big(f + \frac{g_i}{h_i}\Big)^2 - \frac{g_i^2}{2h_i}.
+$$
+
+The last term does not depend on $f$. Up to the penalties, minimising the second-order objective over trees is therefore
+minimising $\sum_i \frac12 h_i\big(f_t(\xvec_i) - z_i\big)^2$ with targets $z_i = -g_i/h_i$, the per-row Newton
+steps, and weights $h_i$. The weighted mean of the targets in a leaf is $\sum h_i z_i / \sum h_i = -G_j/H_j$, the leaf
+value with $\lambda = 0$. Rows with small curvature have large, unstable targets $z_i$ but small weights. Gradient
+boosting fits the same tree with every weight set to 1 and targets $-g_i$, which is this objective when every $h_i$
+is equal.
+</Derivation>
+
+### Common losses
+
+- **Squared error**, $l = \frac12(y - \hat y)^2$: $g_i = \hat y_i - y_i$ and $h_i = 1$. $H_j$ is the leaf's row count
+  $n_j$ and $w_j^* = n_j/(n_j + \lambda)$ times the mean residual. Second-order and gradient boosting coincide except
+  for the shrinkage by $\lambda$.
+- **<NoteLink to="cross-entropy-and-perplexity">Log loss</NoteLink>** with raw score $\hat y$ the log-odds and
+  $p = \sigma(\hat y)$: $g_i = p_i - y_i$ and $h_i = p_i(1 - p_i)$. Confidently classified rows have small $h_i$.
+- **Poisson deviance** with a log link: $g_i = e^{\hat y_i} - y_i$ and $h_i = e^{\hat y_i}$.
+- **Absolute error and the pinball loss** have $h_i = 0$ almost everywhere. Newton boosting has nothing to work with;
+  libraries fall back to $h_i = 1$ for the structure and set leaf values by a quantile of the residuals, as Friedman
+  does (see <NoteLink to="gradient-boosting">gradient boosting</NoteLink>).
+
+Two further controls bound the size of a leaf. **Minimum Hessian per leaf** (XGBoost's `min_child_weight`,
+LightGBM's `min_sum_hessian_in_leaf`) forbids a split that leaves a child with $H$ below a threshold. For squared error
+this is a minimum leaf size; for the log loss it refuses leaves made of a few confidently predicted rows. An **L1
+penalty** $\alpha\sum_j\abs{w_j}$ replaces $G_j$ by its soft-thresholded value
+$\sgn(G_j)\max(\abs{G_j} - \alpha, 0)$ in both the leaf value and the score, which sets leaves with small total
+gradient to exactly zero.
+
+<NewtonSplit />
 
 ## Worked example
 
+Eight rows have one feature $x = 1, \dots, 8$ and labels $y = (0, 0, 1, 0, 1, 1, 0, 1)$. The current model predicts
+log-odds $\hat y = -1$ for rows 1 to 4 and $\hat y = 2$ for rows 5 to 8. Row 3 (a 1 among 0s) and row 7 (a 0 among 1s)
+are misclassified. Take the log loss, $\lambda = 1$ and $\gamma = 0$.
+
+**Gradients and Hessians.** On the left, $p = \sigma(-1) = 0.269$ and $h = 0.269 \times 0.731 = 0.197$. On the right,
+$p = \sigma(2) = 0.881$ and $h = 0.881 \times 0.119 = 0.105$. The gradients $g = p - y$ are
+
+| row | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| $g_i$ | 0.269 | 0.269 | −0.731 | 0.269 | −0.119 | −0.119 | 0.881 | −0.119 |
+| $h_i$ | 0.197 | 0.197 | 0.197 | 0.197 | 0.105 | 0.105 | 0.105 | 0.105 |
+
+The node's sums are $G = 0.599$ and $H = 1.206$, so its own score term is $G^2/(H + \lambda) = 0.359/2.206 = 0.163$.
+
+**One candidate.** The threshold $x \le 6.5$ sends rows 1 to 6 left and rows 7 and 8 right:
+
+- Left: $G_L = 3(0.269) - 0.731 - 2(0.119) = -0.163$ and $H_L = 4(0.197) + 2(0.105) = 0.996$, so
+  $G_L^2/(H_L + 1) = 0.0265/1.996 = 0.013$.
+- Right: $G_R = 0.881 - 0.119 = 0.762$ and $H_R = 0.210$, so $G_R^2/(H_R + 1) = 0.580/1.210 = 0.479$.
+- Gain: $\frac12(0.013 + 0.479 - 0.163) = 0.165$.
+
+Scanning all seven thresholds gives gains $-0.024$, $0.024$, $0.125$, $0.017$, $0.076$, $0.165$ and $0.048$, so
+$x \le 6.5$ is the best split.
+
+**Leaf values.** $w_L = 0.163/1.996 = 0.082$ and $w_R = -0.762/1.210 = -0.629$. With $\nu = 1$ the right leaf's
+probability moves from $0.881$ to $\sigma(2 - 0.629) = 0.797$, towards its label mean $0.5$. The summed log loss falls
+from $4.761$ to $4.320$.
+
+**Without the penalty.** With $\lambda = 0$ the same split wins, but the right leaf's value is
+$-0.762/0.210 = -3.63$, the full Newton step and the value Friedman's log-loss leaf would take. It moves that leaf's
+probability to $\sigma(2 - 3.63) = 0.164$, overshooting the label mean. The quadratic model promised a loss decrease of
+$\frac12(0.0266 + 2.762) = 1.39$; the true loss falls by only $0.28$, to $4.480$. The small Hessian $H_R = 0.210$ made
+the quadratic model nearly flat, and its minimum lies far outside the region where the expansion holds.
+
+**Leaf penalty and minimum Hessian.** With $\gamma = 0.2$ the best gain becomes $0.165 - 0.2 < 0$ and the node stays a
+leaf. XGBoost's default minimum Hessian per leaf is 1 <Cite id="xgboostparams" />. Here no split can give both
+children $H \ge 1$, because $H = 1.206$ in total, so the default would not split this node at all.
+
 ## Assumptions
 
+- The loss is twice differentiable in the raw prediction, and $H_j + \lambda > 0$ in every leaf. Convex losses give
+  $h_i \ge 0$; for a non-convex loss a negative $H_j$ makes the parabola open downwards and $w_j^*$ a maximum.
+- The quadratic model is accurate over the step a leaf takes. This holds when leaf values are small, which shrinkage
+  $\nu$, the penalty $\lambda$ and the minimum Hessian per leaf all enforce.
+- Rows are scored independently: the loss is a sum over rows, so the Hessian with respect to the $n$ predictions is
+  diagonal and one number $h_i$ per row describes it. <NoteLink to="ranking-losses">Ranking losses</NoteLink>, whose
+  terms couple rows, use a diagonal approximation.
+
 ## Pitfalls
+
+- **Exploding leaves on separable data.** As a class becomes well fitted, $h_i = p_i(1 - p_i)$ goes to zero and
+  $-G/H$ grows without bound. Keep $\lambda > 0$ or a minimum Hessian per leaf; XGBoost's `max_delta_step` caps
+  $\abs{w_j}$ directly and is recommended for extremely imbalanced classes <Cite id="xgboostparams" />.
+- **$\gamma$ is in units of the summed loss.** Gains grow with the number of rows in a node, so a fixed $\gamma$
+  prunes more on small data than on large. Rescaling the loss, or the row weights, changes what $\gamma$ and the
+  minimum Hessian mean.
+- **Defaults differ between libraries.** XGBoost uses $\lambda = 1$ and a minimum Hessian of 1; LightGBM and
+  scikit-learn's histogram booster use $\lambda = 0$ and rely on a minimum of 20 rows per leaf. The same model fitted
+  with each library's defaults is not the same model.
+- **Second order is not always better.** On squared error it changes nothing but the shrinkage. Sigrist found Newton
+  boosting more accurate than gradient boosting on most of the classification and regression data sets he compared,
+  and found that faster convergence was not the reason <Cite id="sigrist2021" />. A tuned learning rate and tree size
+  matter more than the choice; see <NoteLink to="gradient-boosting-tuning">tuning gradient boosting</NoteLink>.
+
+The same gain, computed from binned gradient and Hessian sums, drives
+<NoteLink to="histogram-gradient-boosting">histogram-based gradient boosting</NoteLink>. The libraries that build on
+it are compared in <NoteLink to="xgboost-lightgbm-catboost">XGBoost, LightGBM and CatBoost</NoteLink>.

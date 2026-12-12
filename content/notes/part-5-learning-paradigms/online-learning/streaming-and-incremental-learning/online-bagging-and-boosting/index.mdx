@@ -2,27 +2,170 @@
 title: 'Online bagging and boosting'
 kind: technique
 summary: 'Online bagging replaces bootstrap resampling by giving each arriving example a Poisson(1) weight in each ensemble member, which matches the bootstrap as the stream grows. Online boosting sets weights from each member''s running error; Hoeffding-tree ensembles add drift detectors.'
-tags: [online-learning, ensembles, streaming]
-aliases: ['Oza–Russell online bagging', 'online AdaBoost', 'adaptive random forest', 'leveraging bagging']
+tags: [online-learning, ensembles, streaming, concept-drift, worked-example]
+aliases: ['Oza–Russell online bagging', 'online AdaBoost', 'adaptive random forest', 'leveraging bagging', 'ADWIN bagging', 'OzaBag', 'OzaBoost', 'ARF']
 requires: [bagging, streaming-algorithms-for-learning]
-related: [concept-drift-adaptation, adaboost]
-references: []
-status: stub
-updated: 2026-10-17
+partOf: [online-learning]
+related: [concept-drift-adaptation, adaboost, random-forest, bootstrap, poisson-distribution, binomial-distribution, evaluating-learners-on-data-streams, weighted-majority, decision-tree]
+references: [oza2001, breiman1996, freund1997, domingos2000, bifet2007, bifet2009, bifet2010, gomes2017]
+status: draft
+updated: 2026-12-05
 ---
 
+import { OnlineEnsembles } from './OnlineEnsembles'
+
 <Definition>
-To be written.
+**Online bagging** trains $M$ base learners on a stream. For each arriving example and each member $m$, it draws a count
+$K_m \sim \Poisson(1)$ and updates member $m$ with the example $K_m$ times, or once with weight $K_m$; the ensemble
+predicts by majority vote <Cite id="oza2001" />. **Online boosting** passes each example through the members in order
+with a weight $\lambda$ that rises after a member misclassifies it and falls after a member classifies it correctly, and
+votes with weights computed from each member's running error. Drift-aware ensembles add a change detector per member and
+replace members that have gone stale.
 </Definition>
 
 ## Problem
 
+<NoteLink to="bagging" /> and <NoteLink to="adaboost" /> are batch procedures. Bagging draws <NoteLink to="bootstrap" />
+samples of size $n$ from a training set of known size $n$. AdaBoost reweights the whole training set after each member,
+using that member's error on all of it. A stream has no known size and cannot be stored, so neither the resampling nor
+the reweighting can be done as written.
+
+The base learner of choice on streams is the Hoeffding tree of <NoteLink to="streaming-algorithms-for-learning" />,
+which grows a tree from a single pass in constant memory per leaf. A single tree has the variance of any tree, and it
+adapts poorly to <NoteLink to="concept-drift-adaptation">concept drift</NoteLink>: it never revises a split, and each
+leaf counts every example it has received since it was created. Online ensembles address both problems with the same
+machinery.
+
 ## Mechanism
+
+### Online bagging: Poisson counts replace the bootstrap
+
+A bootstrap sample draws $n$ times with replacement from $n$ examples. The number of copies $K$ of one particular
+example is a count of successes in $n$ independent draws, each of which picks that example with probability $1/n$, so
+$K \sim \Binom(n, 1/n)$. As $n$ grows,
+
+$$
+\prob(K = k) = \binom{n}{k}\frac{1}{n^k}\paren{1 - \frac1n}^{n-k} \to \frac{e^{-1}}{k!},
+$$
+
+because $\binom{n}{k}/n^k \to 1/k!$ and $(1 - 1/n)^{n-k} \to e^{-1}$. The limit is the
+<NoteLink to="poisson-distribution">Poisson distribution</NoteLink> with mean 1. Online bagging therefore draws
+$K_m \sim \Poisson(1)$ independently for every member and every example, and needs neither $n$ nor the stored data
+<Cite id="oza2001" />.
+
+Two differences from the bootstrap vanish as $n$ grows. The bootstrap counts of different examples are dependent,
+because they sum to $n$; the Poisson counts are independent, and their sum is only close to $n$. Each bootstrap sample
+omits a fraction $(1 - 1/n)^n \to e^{-1} = 0.368$ of the examples; each online member omits each example with
+probability $\prob(K_m = 0) = e^{-1}$, the same in the limit. Oza and Russell show that when the base learner is
+lossless, meaning that its online updates produce the same model as batch training on the same multiset of examples, the
+online ensemble converges to the batch bagging ensemble as $n \to \infty$ <Cite id="oza2001" />.
+<NoteLink to="naive-bayes">Naive Bayes</NoteLink> is lossless; a Hoeffding tree is close to lossless once its splits are
+settled.
+
+### Online boosting: weights from running errors
+
+AdaBoost trains member $m + 1$ on weights under which the examples member $m$ misclassified carry half the total weight,
+and the examples it classified correctly carry the other half <Cite id="freund1997" />. Online boosting imitates this
+one example at a time <Cite id="oza2001" />. Each member $m$ keeps two running sums: $\lambda^{\mathrm{sc}}_m$, the
+total weight of the examples it classified correctly, and $\lambda^{\mathrm{sw}}_m$, the total weight of those it got
+wrong. Let $N$ be the number of examples seen so far, including the current one. An arriving example $(\xvec, y)$ starts
+with weight $\lambda = 1$, and for $m = 1, \dots, M$:
+
+1. Draw $K \sim \Poisson(\lambda)$ and update member $h_m$ with $(\xvec, y)$ $K$ times.
+2. If $h_m(\xvec) = y$, add $\lambda$ to $\lambda^{\mathrm{sc}}_m$ and multiply $\lambda$ by
+   $N/(2\lambda^{\mathrm{sc}}_m)$.
+3. Otherwise, add $\lambda$ to $\lambda^{\mathrm{sw}}_m$ and multiply $\lambda$ by $N/(2\lambda^{\mathrm{sw}}_m)$.
+
+The weights average one per example, so the two sums together are close to $N$. Multiplying the correctly classified
+examples by $N/(2\lambda^{\mathrm{sc}}_m)$ scales their total to $N/2$, and the same holds for the misclassified ones:
+this is AdaBoost's half-and-half rule. A member with error $\varepsilon_m < 1/2$ has $\lambda^{\mathrm{sc}}_m > N/2$, so
+correct examples lose weight and wrong ones gain it. The ensemble predicts the class with the largest total vote, where
+member $m$ votes with weight $\log\paren{(1 - \varepsilon_m)/\varepsilon_m}$ and
+
+$$
+\varepsilon_m = \frac{\lambda^{\mathrm{sw}}_m}{\lambda^{\mathrm{sc}}_m + \lambda^{\mathrm{sw}}_m}.
+$$
+
+Members with $\varepsilon_m \ge 1/2$ get no vote.
+
+One difference does not vanish quickly. AdaBoost judges member $m$ on the whole training set before it reweights any
+example. Online boosting judges member $m$ on the examples seen so far, while member $m$ itself is still learning, so
+the early weights are set by poor early members. Online boosting is accordingly less stable than online bagging,
+especially on small streams and with <NoteLink to="label-noise">label noise</NoteLink>.
+
+### Drift: a detector per member
+
+On a drifting stream the members of an online bagging ensemble go stale together. Three designs add adaptation.
+
+- **ADWIN bagging** gives each member an <NoteLink to="concept-drift-adaptation">ADWIN</NoteLink> detector on its stream
+  of 0/1 errors. When any detector cuts its window, the member with the highest error estimate is removed and a new,
+  empty member takes its place <Cite id="bifet2009" /> <Cite id="bifet2007" />.
+- **Leveraging bagging** draws the counts from $\Poisson(6)$ instead of $\Poisson(1)$. The larger mean repeats most
+  examples several times, which speeds up learning and makes the members more diverse. It also randomises the outputs
+  with error-correcting codes and keeps an ADWIN detector per member <Cite id="bifet2010" />.
+- **Adaptive random forest** (ARF) grows Hoeffding trees that consider a random subset of $\sqrt{M'} + 1$ of the $M'$
+  features at each split, trains them with $\Poisson(6)$ counts, and attaches a detector with two thresholds to each
+  tree. A warning starts a background tree on the new data; a confirmed drift replaces the tree with its background tree
+  <Cite id="gomes2017" />.
+
+<OnlineEnsembles />
 
 ## Worked example
 
+**Poisson against binomial counts.** With $n = 10$ examples, the bootstrap count of one example is $\Binom(10, 0.1)$.
+Its probabilities of $0$, $1$, $2$ and at least $3$ copies are $0.349$, $0.387$, $0.194$ and $0.070$. The $\Poisson(1)$
+probabilities are $0.368$, $0.368$, $0.184$ and $0.080$. With $n = 100$ the binomial gives $0.366$, $0.370$ and $0.185$
+for $0$, $1$ and $2$ copies, already within $0.002$ of the Poisson values. Each member skips about $36.8\%$ of the
+examples and sees $63.2\%$ at least once, as a bootstrap sample does.
+
+**One step of online boosting.** After $N - 1 = 100$ examples, member 1 has $\lambda^{\mathrm{sc}}_1 = 80$ and
+$\lambda^{\mathrm{sw}}_1 = 20$, an error $\varepsilon_1 = 0.2$ and a vote weight $\log(0.8/0.2) = \log 4 = 1.39$.
+Example 101 arrives with $\lambda = 1$, so $N = 101$.
+
+1. If member 1 classifies it correctly after its update, $\lambda^{\mathrm{sc}}_1 = 81$ and $\lambda$ becomes
+   $101/(2 \times 81) = 0.623$. Member 2 sees the example $K \sim \Poisson(0.623)$ times, and skips it with probability
+   $e^{-0.623} = 0.536$.
+2. If member 1 misclassifies it, $\lambda^{\mathrm{sw}}_1 = 21$ and $\lambda$ becomes $101/(2 \times 21) = 2.40$. Member
+   2 sees it $\Poisson(2.40)$ times and skips it with probability only $0.090$.
+
+A misclassified example reaches member 2 with about four times the weight of a correctly classified one, the ratio
+$(1 - \varepsilon_1)/\varepsilon_1 = 4$ that AdaBoost would apply.
+
+**The figure.** On the default stream the concept changes twice. Before the first drift, ten bagged trees are more
+accurate than one tree. After the second drift, which reverses much of the boundary, the single tree and plain online
+bagging drop and stay low for hundreds of examples, because their leaves outvote the new concept with counts from the
+old one. ADWIN bagging replaces trees after the drift and recovers sooner.
+
 ## Cost
+
+Online bagging costs $M$ base-learner updates per example in expectation, since $\expect[K_m] = 1$, plus $M$ predictions
+for the vote. The members are independent given their counts, so they can be updated in parallel. Online boosting gives
+each member an expected $\lambda$ updates per example, more for examples the earlier members misclassified, and must
+visit the members in order. Leveraging bagging and ARF spend about six updates per member per example. An ADWIN detector
+adds $O(\log W)$ memory and time per member for a window of $W$ values. Memory is $M$ trees.
 
 ## Trade-offs
 
+- **Bagging against boosting.** Online bagging reduces variance, parallelises, and tolerates label noise. Online
+  boosting can reduce bias, but it concentrates weight on hard examples, and with label noise the hardest examples are
+  the mislabelled ones.
+- **Resampling rate.** A Poisson mean above 1, as in leveraging bagging and ARF, trains members faster and decorrelates
+  them, at several times the update cost.
+- **Replacing members.** Detectors make the ensemble track drift, but each replacement discards a trained member, and a
+  sensitive detector replaces members on noise. A replaced member's knowledge of a concept that later returns is lost,
+  which is what weighted ensembles in <NoteLink to="concept-drift-adaptation" /> keep instead.
+
+In practice, adaptive random forests and leveraging bagging are the standard strong baselines for classification on
+drifting streams, and stream-learning libraries such as MOA and river provide them beside Oza–Russell bagging and
+boosting.
+
 ## Pitfalls
+
+- **Treating the members as unrelated to the drift.** Plain online bagging of Hoeffding trees has no forgetting at all,
+  so it recovers from a drift only as fast as new counts outvote old ones, as the figure shows after the second drift.
+- **Boosting on noisy labels.** Mislabelled examples are misclassified by every good member, so their weight grows at
+  every stage and later members fit the noise.
+- **Judging an ensemble on shuffled data.** A shuffled test set removes the drift that the detectors exist for. Evaluate
+  prequentially, as in <NoteLink to="evaluating-learners-on-data-streams" />.
+- **Too few examples for the trees.** Hoeffding trees split only after a few hundred examples per leaf, so on short
+  streams an ensemble of them is an ensemble of stumps or of single leaves.

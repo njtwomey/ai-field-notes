@@ -1,28 +1,31 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo, type ReactNode } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+
+type Mode = 'feature_swapping' | 'mixup_embedding' | 'noise_scaling'
+
+const MODES: { value: Mode; label: string }[] = [
+  { value: 'feature_swapping', label: 'Feature Swapping (SAINT / CutMix) vs Correlation Integrity' },
+  { value: 'mixup_embedding', label: 'Input Space vs Embedding Space Mixup (Categorical Validity)' },
+  { value: 'noise_scaling', label: 'Noise Injection: Unscaled Raw vs Robust IQR-Scaled Noise' },
+]
+
+/** A readout label led by a coloured dot (the mark aifn's Readout drew for its colour). */
+function dotted(label: ReactNode, colour: string): ReactNode {
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ background: colour }} />
+      {label}
+    </span>
+  )
+}
 
 export function TabularAugmentationVisualizer() {
-  const state = useFigureState({
-    visualizerMode: choice<'feature_swapping' | 'mixup_embedding' | 'noise_scaling'>(
-      [
-        { value: 'feature_swapping', label: 'Feature Swapping (SAINT / CutMix) vs Correlation Integrity' },
-        { value: 'mixup_embedding', label: 'Input Space vs Embedding Space Mixup (Categorical Validity)' },
-        { value: 'noise_scaling', label: 'Noise Injection: Unscaled Raw vs Robust IQR-Scaled Noise' },
-      ],
-      'feature_swapping',
-      { label: 'augmentation strategy' },
-    ),
-    swapRate: slider(0.05, 0.5, 0.2, {
-      step: 0.05,
-      label: 'feature swap probability p_swap',
-    }),
-    noiseMagnitude: slider(0.05, 0.5, 0.15, {
-      step: 0.05,
-      label: 'Gaussian noise magnitude sigma',
-    }),
-  })
+  const tk = useTokens()
+  const { values, set } = useParams({ visualizerMode: 'feature_swapping' as Mode, swapRate: 0.2, noiseMagnitude: 0.15 })
 
-  const { visualizerMode, swapRate, noiseMagnitude } = state
+  const { visualizerMode, swapRate, noiseMagnitude } = values
 
   const results = useMemo(() => {
     if (visualizerMode === 'feature_swapping') {
@@ -97,69 +100,99 @@ export function TabularAugmentationVisualizer() {
     }
   }, [visualizerMode, swapRate, noiseMagnitude])
 
-  const axisX = useAxis({
-    label: results.axisXLabel,
-    range: results.xRange,
-  })
-
-  const axisY = useAxis({
-    label: results.axisYLabel,
-    range: results.yRange,
-  })
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name:
+                visualizerMode === 'feature_swapping'
+                  ? 'Joint Correlation Violation Hazard'
+                  : visualizerMode === 'mixup_embedding'
+                    ? 'Naive Input-Space Categorical Validity'
+                    : 'Unscaled Raw Noise Distortion',
+              x: results.x,
+              y: results.baseline,
+              colour: tk.tab2,
+              dash: 'dashed',
+              width: 1.8,
+            },
+          ]),
+          lines([
+            {
+              name:
+                visualizerMode === 'feature_swapping'
+                  ? 'Downstream Regularization Benefit'
+                  : visualizerMode === 'mixup_embedding'
+                    ? 'Post-Embedding Semantic Manifold Validity'
+                    : 'Robust IQR-Scaled Perturbation',
+              x: results.x,
+              y: results.y,
+              colour: tk.tab0,
+              width: 2.5,
+            },
+          ]),
+          points([{ name: 'Operating Samples', x: results.x, y: results.y, colour: tk.tab0, size: 7 }]),
+        ],
+        {
+          figure: fig,
+          title: 'Tabular Augmentation Dynamics',
+          x: { label: results.axisXLabel, limits: results.xRange },
+          y: { label: results.axisYLabel, limits: results.yRange },
+        },
+      ),
+    [results, tk, visualizerMode],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Tabular Data Augmentation & Integrity Diagnostics"
-      state={state}
-      hoverReadout={false}
       caption="Evaluating tabular data augmentation mechanics: Feature swapping (SAINT) vs correlation breakdown, input-space versus embedding-space Mixup validity, and robust IQR noise scaling."
-      readouts={
+      controls={
         <>
-          <Readout label="Augmentation Setting" value={results.stat1} />
-          <Readout label="Regularization Metric" value={results.stat2} />
-          <Readout label="Integrity Impact" value={results.stat3} />
-          <Readout
-            label="Methodological Notice"
-            value={results.warning}
-            color={
-              (visualizerMode === 'feature_swapping' && swapRate > 0.3) || visualizerMode === 'noise_scaling'
-                ? 'var(--blue-600)'
-                : 'var(--emerald-600)'
-            }
+          <Select
+            label="augmentation strategy"
+            value={visualizerMode}
+            options={MODES}
+            onChange={(v) => set({ visualizerMode: v })}
+          />
+          <NumberField
+            label="feature swap probability p_swap"
+            value={swapRate}
+            onChange={(v) => set({ swapRate: v })}
+            min={0.05}
+            max={0.5}
+            step={0.05}
+          />
+          <NumberField
+            label="Gaussian noise magnitude sigma"
+            value={noiseMagnitude}
+            onChange={(v) => set({ noiseMagnitude: v })}
+            min={0.05}
+            max={0.5}
+            step={0.05}
           />
         </>
       }
+      readouts={[
+        { label: 'Augmentation Setting', value: results.stat1 },
+        { label: 'Regularization Metric', value: results.stat2 },
+        { label: 'Integrity Impact', value: results.stat3 },
+        {
+          label: dotted(
+            'Methodological Notice',
+            (visualizerMode === 'feature_swapping' && swapRate > 0.3) || visualizerMode === 'noise_scaling'
+              ? tk.tab0
+              : tk.tab2,
+          ),
+          value: results.warning,
+        },
+      ]}
     >
-      <Plot x={axisX} y={axisY} title="Tabular Augmentation Dynamics">
-        <Curve
-          name={
-            visualizerMode === 'feature_swapping'
-              ? 'Joint Correlation Violation Hazard'
-              : visualizerMode === 'mixup_embedding'
-                ? 'Naive Input-Space Categorical Validity'
-                : 'Unscaled Raw Noise Distortion'
-          }
-          x={results.x}
-          y={results.baseline}
-          slot={2}
-          dashed
-          width={1.8}
-        />
-        <Curve
-          name={
-            visualizerMode === 'feature_swapping'
-              ? 'Downstream Regularization Benefit'
-              : visualizerMode === 'mixup_embedding'
-                ? 'Post-Embedding Semantic Manifold Validity'
-                : 'Robust IQR-Scaled Perturbation'
-          }
-          x={results.x}
-          y={results.y}
-          slot={0}
-          width={2.5}
-        />
-        <Points name="Operating Samples" x={results.x} y={results.y} slot={0} size={7} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={720 / 280} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

@@ -2,25 +2,158 @@
 title: 'Effective rank and representation geometry'
 kind: concept
 summary: 'Label-free measures of how embeddings fill their space: effective rank, the exponential of the entropy of the normalised singular values (used by RankMe), alignment of positive pairs, uniformity on the sphere, and anisotropy, the mean cosine similarity of random pairs.'
-tags: [representation-learning, evaluation]
-aliases: ['RankMe', 'anisotropy of embeddings', 'isotropy of embeddings']
+tags: [representation-learning, evaluation, self-supervised-learning, worked-example]
+aliases: ['RankMe', 'effective rank', 'anisotropy of embeddings', 'isotropy of embeddings', 'narrow cone', 'representation degeneration']
 requires: [dimensional-collapse]
-related: [embedding-evaluation, contextual-word-embeddings, modality-gap]
-references: []
-status: stub
-updated: 2026-10-17
+related: [embedding-evaluation, contextual-word-embeddings, modality-gap, probing-classifiers, representation-similarity-measures]
+references: [roy2007, garrido2023, wang2020, ethayarajh2019, mu2018, gao2019, jing2022]
+status: draft
+updated: 2026-12-05
 ---
 
+import { GeometryPanel } from './GeometryPanel'
+
 <Definition>
-To be written.
+For $n$ embeddings in $\reals^d$, stacked as the rows of $\Zmat \in \reals^{n \times d}$ with singular values
+$\sigma_1 \ge \dots \ge \sigma_m$, $m = \min(n, d)$, the **effective rank** is
+
+$$
+\operatorname{erank}(\Zmat) = \exp\paren{-\sum_{k=1}^{m} p_k \log p_k}, \qquad p_k = \frac{\sigma_k}{\sum_{j} \sigma_j},
+$$
+
+the exponential of the entropy of the normalised singular values <Cite id="roy2007" />. RankMe is the effective rank of
+a network's embeddings, used to predict downstream performance without labels <Cite id="garrido2023" />. **Anisotropy**
+is the mean cosine similarity between the embeddings of two different inputs <Cite id="ethayarajh2019" />. **Alignment**
+and **uniformity** measure how close the embeddings of related inputs are and how evenly all embeddings spread over the
+unit sphere <Cite id="wang2020" />.
 </Definition>
 
 ## Intuition
 
+A <NoteLink to="probing-classifiers">probe</NoteLink> needs labels and a choice of downstream task. Geometry needs
+neither. It can be computed on any batch during training, so it can monitor a self-supervised run whose pretext loss
+says little about the quality of its features.
+
+Two kinds of failure are visible in the geometry. In <NoteLink to="dimensional-collapse">dimensional
+collapse</NoteLink>, the embeddings vary along only a few directions, and the singular values of the centred
+embeddings fall to zero beyond the first few. In a **narrow cone**, every embedding shares a large common component,
+so any two embeddings point in nearly the same direction and their cosine similarity is close to 1. A representation
+that uses many directions and points them in all directions has room to separate many classes. Neither property
+guarantees that the directions it uses carry the information a task needs.
+
 ## Details
+
+### Effective rank
+
+The normalised singular values $p_k$ form a probability distribution over directions. Its entropy is 0 when one
+direction holds all the mass and $\log r$ when $r$ directions hold equal mass. The effective rank therefore runs from 1,
+for a representation on a single line, to $m$, for one that uses every direction equally. It equals the ordinary rank
+$r$ when the $r$ nonzero singular values are equal, and it falls smoothly as some of them shrink, so it needs no
+threshold for "zero" <Cite id="roy2007" />. Scaling $\Zmat$ by a constant leaves it unchanged.
+
+Garrido et al. applied the effective rank to the embeddings of joint-embedding methods. Their RankMe adds a small
+$\epsilon$ to each $p_k$ for numerical stability and uses the embedding matrix $\Zmat$ as it is, without centring.
+Across hyperparameters of <Gloss name="simclr" />, <NoteLink to="non-contrastive-learning">VICReg</NoteLink> and
+<NoteLink to="self-distillation-and-dino">DINO</NoteLink>, a higher RankMe of the projector's output went with a higher
+linear-probe accuracy of the encoder's output, in and <Gloss name="ood">out of distribution</Gloss>, apart from some
+degenerate solutions at full rank. Choosing hyperparameters by RankMe, with no labels, recovered most of the accuracy
+obtained by choosing them with a labelled validation set <Cite id="garrido2023" />.
+
+### Centring
+
+The singular values of $\Zmat$ mix two things: the spread of the embeddings around their mean
+$\bar{\zvec} = \frac1n \sum_i \zvec_i$, and the mean itself. A large common offset adds one large singular value, which
+lowers the effective rank of the raw embeddings without any loss of spread. The effective rank of the centred rows
+$\zvec_i - \bar{\zvec}$ measures the spread alone and is the one that diagnoses dimensional collapse
+<Cite id="jing2022" />. The effective rank ignores scale, so a fully collapsed representation whose remaining variance
+is numerical noise still has a centred effective rank near $d$. A floor on the total variance, below which the rank is
+reported as 0, catches this case.
+
+### Anisotropy and the narrow cone
+
+Anisotropy is
+
+$$
+a(\Zmat) = \frac{1}{n(n - 1)} \sum_{i \ne j} \frac{\zvec_i\transpose \zvec_j}{\norm{\zvec_i} \norm{\zvec_j}}.
+$$
+
+It is close to 0 for embeddings spread evenly in direction and close to 1 when they all point the same way. For $n$
+unit vectors with zero mean it equals $-1 / (n - 1)$, because the sum over pairs is
+$\sum_{i \ne j} \zvec_i\transpose \zvec_j = \norm{\sum_i \zvec_i}^2 - n = -n$.
+
+Ethayarajh measured anisotropy in the contextual representations of <Gloss name="elmo" />, <Gloss name="bert" /> and
+<Gloss name="gpt-2" /> as the average cosine similarity between the representations of randomly sampled words. In almost
+all layers the representations of all words occupied a narrow cone, and in GPT-2's last layer two random words had an
+average cosine similarity close to 1 <Cite id="ethayarajh2019" />. Gao et al. found the same degeneration in the
+<NoteLink to="word-embeddings">word embeddings</NoteLink> of trained text-generation models, which spread in a narrow
+cone and limit the model's expressiveness <Cite id="gao2019" />. For static word vectors, Mu et al. removed the common
+mean vector and a few dominating principal directions, which made the vectors more isotropic and improved them on
+word-similarity and analogy benchmarks <Cite id="mu2018" />.
+
+Anisotropy distorts any measure built on cosine similarity. With a common offset, the cosine similarity of two
+unrelated inputs is high, and differences between related and unrelated pairs shrink. Ethayarajh subtracted the
+anisotropy baseline from each similarity before comparing layers for this reason <Cite id="ethayarajh2019" />. Centring
+the embeddings before taking cosines removes the offset.
+
+### Alignment and uniformity
+
+Alignment is the mean squared distance between the normalised embeddings of positive pairs, such as two augmentations of
+one input. Uniformity is the logarithm of the mean Gaussian potential $e^{-2 \norm{\zvec_i - \zvec_j}^2}$ over
+all pairs of normalised embeddings <Cite id="wang2020" />. Both are lower when better, and a
+constant encoder has the best alignment and the worst uniformity, 0. The <NoteLink to="embedding-evaluation">embedding
+evaluation</NoteLink> note treats both in detail. Uniformity and anisotropy are related: embeddings in a narrow cone are
+close together on the sphere and have high uniformity.
+
+<GeometryPanel />
+
+The figure tracks all these measures while a linear encoder trains on four objectives, beside the accuracy of a linear
+probe for classes the encoder never sees. Under <Gloss name="infonce" /> and VICReg the probe ends at about the same
+accuracy, although the effective ranks differ by almost two. Under the variance hinge alone, the representation keeps
+one direction, the least noisy input coordinate, which carries no class information. Under invariance alone it collapses
+to a single vector: RankMe falls to 1 and the anisotropy rises to 1.
 
 ## Worked example
 
+Four embeddings in $\reals^2$ share the common offset $\bar{\zvec} = (4, 0)$ and spread around it as the corners of a
+square:
+
+$$
+\Zmat = \begin{pmatrix} 3 & 1 \\ 3 & -1 \\ 5 & 1 \\ 5 & -1 \end{pmatrix}, \qquad
+\Zmat - \ones \bar{\zvec}\transpose = \begin{pmatrix} -1 & 1 \\ -1 & -1 \\ 1 & 1 \\ 1 & -1 \end{pmatrix}.
+$$
+
+1. **Raw singular values.** The columns of $\Zmat$ are orthogonal, since $3 - 3 + 5 - 5 = 0$, with norms
+   $\sqrt{9 + 9 + 25 + 25} = \sqrt{68} = 8.246$ and $\sqrt{4} = 2$. These are the singular values.
+2. **Raw effective rank.** $p = (8.246, 2) / 10.246 = (0.805, 0.195)$. The entropy is
+   $-0.805 \log 0.805 - 0.195 \log 0.195 = 0.175 + 0.319 = 0.494$ nats, and the effective rank is $e^{0.494} = 1.64$.
+3. **Centred effective rank.** The centred columns are orthogonal with equal norms $\sqrt 4 = 2$, so $p = (0.5, 0.5)$,
+   the entropy is $\log 2$, and the effective rank is 2.
+4. **Raw anisotropy.** The six cosines between rows are $8/10 = 0.800$ for the two rows with first coordinate 3,
+   $24/26 = 0.923$ for the two with first coordinate 5, $16/\sqrt{260} = 0.992$ twice and $14/\sqrt{260} = 0.868$ twice.
+   Their mean is $5.444 / 6 = 0.907$.
+5. **Centred anisotropy.** The centred rows have norm $\sqrt 2$ and sum to zero. Four pairs are orthogonal and two are
+   opposite, so the mean cosine is $(0 + 0 + 0 + 0 - 1 - 1) / 6 = -0.333 = -1/3$, as the formula $-1/(n - 1)$ gives.
+
+The spread of the four points is perfectly isotropic in two dimensions. The raw measures report an effective rank of
+1.64 and an anisotropy of 0.91, both because of the offset.
+
 ## Assumptions
 
+- The embeddings come from a sample of inputs large enough for the spectrum to settle: at least as many inputs as
+  dimensions, since the effective rank cannot exceed $\min(n, d)$.
+- All compared embeddings are measured at the same layer, with the same normalisation and on the same inputs.
+- High rank and low anisotropy are treated as necessary for a <NoteLink to="what-makes-a-good-representation">good
+  representation</NoteLink>, not sufficient.
+
 ## Pitfalls
+
+- **Rank is not accuracy.** A representation can spread over many directions that carry no task information, and two
+  representations of different effective rank can support the same probe accuracy.
+- **Centred or raw.** RankMe and the effective rank of centred embeddings answer different questions. A common offset
+  lowers the first and leaves the second unchanged.
+- **Scale invariance hides complete collapse.** A collapsed encoder's residual noise can have a high centred effective
+  rank. Check the total variance as well.
+- **Batch size caps the rank.** Embeddings of 64 inputs have an effective rank of at most 64, whatever their width.
+- **Projector or encoder.** Joint-embedding methods often collapse in the projector's output more than in the
+  encoder's. RankMe was validated on projector outputs as a predictor of encoder accuracy, not as a measure of the
+  encoder itself <Cite id="garrido2023" />.

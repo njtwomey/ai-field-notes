@@ -1,21 +1,19 @@
-import { useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  choice,
-  Figure,
-  formatNumber,
-  Handle,
-  int,
-  Plot,
-  Readout,
-  seriesLayers,
-  type SeriesSpec,
-  slider,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
+  Choice,
+  DraggableLine,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
 import { joinPaths } from '../_shared/sde'
-import { linspace, toFlat } from 'aifn-compute/foundation/tensor'
-import { normal, stream } from 'aifn-compute/foundation/random'
+import { Generator } from 'omai-engine/random'
+import { item, linspace, toFlat } from 'omai-engine/tensor'
 
 const PATHS = 2000
 const MAX_SHOWN = 50
@@ -33,27 +31,26 @@ const FUNCS: Record<
   cos: { f: (w) => Math.cos(w), ito: (t) => Math.exp(-t / 2), label: 'cos W', range: [-1, 1] },
 }
 
+const OPTIONS: { value: F; label: string }[] = (Object.keys(FUNCS) as F[]).map((key) => ({
+  value: key,
+  label: FUNCS[key].label,
+}))
+const snapT = (v: number) => Number((Math.round(v / 0.05) * 0.05).toFixed(2))
+
 /**
  * Simulated paths of f(W_t) and their average over 2,000 paths, against two predictions of the mean: the ordinary
  * chain rule (the mean stays at f(0)) and Itô's lemma (the mean moves by ½ E f''(W) dt).
  */
 export function ItoMeans() {
-  const state = useFigureState({
-    which: choice<F>(
-      (Object.keys(FUNCS) as F[]).map((key) => ({ value: key, label: FUNCS[key].label })),
-      'exp',
-      { label: 'f(W)' },
-    ),
-    t: slider(0, T, 1, { step: 0.05, label: 'time t' }),
-    count: int(12, { min: 1, max: MAX_SHOWN, step: 1, label: 'paths', format: (v) => String(v) }),
-  })
+  const tk = useTokens()
+  const { values: state, set } = useParams({ which: 'exp' as F, t: 1, count: 12 })
 
   const paths = useMemo(() => {
-    const rs = stream(21)
+    const rs = new Generator(21)
     const sd = Math.sqrt(T / STEPS)
     return Array.from({ length: PATHS }, () => {
       const w = new Float64Array(STEPS + 1)
-      for (let k = 1; k <= STEPS; k++) w[k] = w[k - 1] + sd * normal(rs)
+      for (let k = 1; k <= STEPS; k++) w[k] = w[k - 1] + sd * item(rs.normal([]))
       return w
     })
   }, [])
@@ -64,39 +61,78 @@ export function ItoMeans() {
     return TIMES.map((_, k) => paths.reduce((s, w) => s + f(w[k]), 0) / PATHS)
   }, [state.which, paths])
 
-  const series = useMemo(() => {
+  const curves = useMemo(() => {
     const { f, ito } = FUNCS[state.which]
-    const out: SeriesSpec[] = []
     const shown = joinPaths(paths.slice(0, state.count).map((w) => ({ x: TIMES, y: TIMES.map((_, k) => f(w[k])) })))
-    out.push({ name: 'paths of f(W_t)', type: 'line', ...shown, slot: 3, thin: state.count > 1 })
-    out.push({ name: 'average of 2,000 paths', type: 'line', x: TIMES, y: mean, slot: 0 })
-    out.push({ name: "Itô's lemma", type: 'line', x: TIMES, y: TIMES.map(ito), slot: 1, dashed: true })
-    out.push({ name: 'ordinary chain rule', type: 'line', x: TIMES, y: TIMES.map(() => f(0)), slot: 2, dashed: true })
-    return out
-  }, [state.which, paths, mean, state.count])
+    return [
+      { name: 'paths of f(W_t)', ...shown, colour: tk.tab3, ...(state.count > 1 ? { width: 1, opacity: 0.45 } : {}) },
+      { name: 'average of 2,000 paths', x: TIMES, y: mean, colour: tk.tab0 },
+      { name: "Itô's lemma", x: TIMES, y: TIMES.map(ito), colour: tk.tab1, dash: 'dashed' as const },
+      { name: 'ordinary chain rule', x: TIMES, y: TIMES.map(() => f(0)), colour: tk.tab2, dash: 'dashed' as const },
+    ]
+  }, [state.which, paths, mean, state.count, tk])
 
   const k = Math.round((state.t / T) * STEPS)
   const { f, ito, label, range } = FUNCS[state.which]
-  const xAxis = useAxis({ label: 't', range: [0, T] })
-  const yAxis = useAxis({ label: `f(W_t) = ${label}`, range: range })
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian([lines(curves)], {
+        figure: fig,
+        x: { label: 't', limits: [0, T] },
+        y: { label: `f(W_t) = ${label}`, limits: range },
+      }),
+    [curves, label, range],
+  )
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Itô's lemma predicts the mean; the ordinary chain rule does not"
-      state={state}
-      caption="The light lines are simulated paths of f(Wₜ); the paths slider sets how many are drawn. The solid line averages 2,000 such paths. The ordinary chain rule, df = f′(W) dW, has mean zero and predicts that the average stays at f(0). Itô's lemma adds ½f″(W) dt and predicts t for W², e^{t/2} for eᵂ and e^{−t/2} for cos W; the simulated average follows it. Drag the vertical line to read the values at another time."
-
-      readouts={
+      caption="The light lines are simulated paths of f(Wₜ); the paths field sets how many are drawn. The solid line averages 2,000 such paths. The ordinary chain rule, df = f′(W) dW, has mean zero and predicts that the average stays at f(0). Itô's lemma adds ½f″(W) dt and predicts t for W², e^{t/2} for eᵂ and e^{−t/2} for cos W; the simulated average follows it. Drag the vertical line to read the values at another time."
+      controls={
         <>
-          <Readout label={`average of ${label}`} value={formatNumber(mean[k])} />
-          <Readout label="Itô prediction" value={formatNumber(ito(state.t))} />
-          <Readout label="chain-rule prediction" value={formatNumber(f(0))} />
+          <Choice label="f(W)" value={state.which} options={OPTIONS} onChange={(v) => set({ which: v })} />
+          <NumberField
+            label="time t"
+            value={state.t}
+            onChange={(v) => set({ t: snapT(v) })}
+            min={0}
+            max={T}
+            step={0.05}
+          />
+          <NumberField
+            label="paths"
+            value={state.count}
+            onChange={(v) => set({ count: v })}
+            min={1}
+            max={MAX_SHOWN}
+            step={1}
+            integer
+          />
         </>
       }
+      readouts={[
+        { label: `average of ${label}`, value: formatNumber(mean[k]) },
+        { label: 'Itô prediction', value: formatNumber(ito(state.t)) },
+        { label: 'chain-rule prediction', value: formatNumber(f(0)) },
+      ]}
     >
-      <Plot x={xAxis} y={yAxis} height={300}>
-        {seriesLayers(series)}
-        <Handle {...state.handle('t', { label: 't' })} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart
+        aspect={720 / 300}
+        narrowAspect={1.4}
+        build={build}
+        overlay={
+          <DraggableLine
+            axis="x"
+            value={state.t}
+            onChange={(v) => set({ t: snapT(v) })}
+            min={0}
+            max={T}
+            step={0.05}
+            label="t"
+          />
+        }
+      />
+    </FigureFrame>
   )
 }

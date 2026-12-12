@@ -1,5 +1,7 @@
-import { choice, Diagram, factor, Figure, link, useFigureState, variable } from 'aifn-render'
-import type { DiagramSpec } from 'aifn-render'
+import { Choice, FigureFrame, useParams } from 'omai-render/react'
+import { factor, link, variable } from '@/components/diagram/components'
+import { Diagram } from '@/components/diagram/Diagram'
+import type { DiagramSpec } from '@/components/diagram/types'
 
 type Target = 'x1' | 'x2'
 
@@ -26,28 +28,33 @@ function spec(target: Target): DiagramSpec {
 }
 
 export function GibbsFactorGraph() {
-  const state = useFigureState({
-    target: choice<Target>(
-      [
-        { value: 'x1', label: 'x₁' },
-        { value: 'x2', label: 'x₂' },
-      ],
-      'x1',
-      { label: 'full conditional of' },
-    ),
-  })
-  const other = state.target === 'x1' ? 'x₂' : 'x₁'
-  const self = state.target === 'x1' ? 'x₁' : 'x₂'
+  const { values, set } = useParams({ target: 'x1' as Target })
+  const target = values.target
+  const other = target === 'x1' ? 'x₂' : 'x₁'
+  const chosen = target === 'x1' ? 'x₁' : 'x₂'
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
+      exportFormats={[]}
       title="The bivariate Gaussian as a factor graph"
-      state={state}
-      caption={`The joint density is φ₁(x₁) φ₂(x₂) ψ₁₂(x₁, x₂): one factor for each diagonal entry of the precision matrix and one for the off-diagonal entry. The dashed outline holds the factors that touch ${self}; their product is the full conditional of ${self}, because every other factor is constant in ${self}. The shaded variable, ${other}, is ${self}'s Markov blanket: the only variable the conditional depends on.`}
+      controls={
+        <Choice
+          label="full conditional of"
+          value={target}
+          options={[
+            { value: 'x1', label: 'x₁' },
+            { value: 'x2', label: 'x₂' },
+          ]}
+          onChange={(v) => set({ target: v })}
+        />
+      }
+      caption={`The joint density is φ₁(x₁) φ₂(x₂) ψ₁₂(x₁, x₂): one factor for each diagonal entry of the precision matrix and one for the off-diagonal entry. The dashed outline holds the factors that touch ${chosen}; their product is the full conditional of ${chosen}, because every other factor is constant in ${chosen}. The shaded variable, ${other}, is ${chosen}'s Markov blanket: the only variable the conditional depends on.`}
     >
       <Diagram
-        spec={spec(state.target)}
+        spec={spec(target)}
         ariaLabel="Factor graph with variables x1 and x2, unary factors phi1 and phi2, and a pair factor psi12 between them"
       />
-    </Figure>
+    </FigureFrame>
   )
 }

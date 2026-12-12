@@ -2,25 +2,171 @@
 title: 'Neural scaling laws'
 kind: concept
 summary: 'Test loss of a language model falls as a power law in parameters $N$, training tokens $D$ and compute, above an irreducible term: $L(N, D) = E + A N^{-\alpha} + B D^{-\beta}$. A law fitted on small runs predicts the loss of much larger ones.'
-tags: [large-language-models, scaling, language-models]
+tags: [large-language-models, scaling, language-models, worked-example]
 aliases: ['scaling laws', 'scaling laws for language models', 'Kaplan scaling laws', 'power-law scaling of loss']
 requires: [autoregressive-transformer-language-model, cross-entropy-and-perplexity]
-related: [compute-optimal-training, data-constrained-scaling, transformer-parameter-and-flop-accounting, double-descent]
-references: []
-status: stub
-updated: 2026-10-17
+related: [compute-optimal-training, data-constrained-scaling, emergent-abilities-of-language-models, transformer-parameter-and-flop-accounting, model-selection-at-scale, learning-curves-and-sample-size, double-descent, test-time-compute-scaling]
+references: [kaplan2020, hoffmann2022, besiroglu2024, hestness2017, pearce2024, porian2024, hagele2024, openai2023gpt4, gadre2024overtraining, grattafiori2024]
+status: draft
+updated: 2026-12-05
 ---
 
+import { ScalingLawFit } from './ScalingLawFit'
+
 <Definition>
-To be written.
+A neural scaling law is an empirical formula for the test loss of a model family as a function of its scale. For
+transformer <Gloss name="language-model">language models</Gloss> the standard form is
+$L(N, D) = E + A N^{-\alpha} + B D^{-\beta}$, where $L$ is the cross-entropy on held-out text in nats per token, $N$ the
+number of parameters and $D$ the number of training tokens. The constants $E, A, B > 0$ and the exponents
+$\alpha, \beta > 0$ are fitted to a set of small training runs. The fitted law is then used to predict the loss of a run
+at much larger scale before it is trained <Cite id="hoffmann2022" />.
 </Definition>
 
 ## Intuition
 
+A language model trained on a finite corpus with a finite number of parameters misses the true distribution of text for
+three separate reasons. Text has intrinsic uncertainty: even a perfect model cannot predict the next token with
+certainty, and its loss is the entropy of the text, $E$. A model with $N$ parameters cannot represent the perfect
+predictor, which costs an extra $A N^{-\alpha}$. A model trained on $D$ tokens has not seen enough data to find its best
+parameters, which costs an extra $B D^{-\beta}$. The scaling law adds the three terms.
+
+Each excess term is a power law. On a plot with logarithmic axes a power law is a straight line: multiplying $N$ by 10
+multiplies the model term by $10^{-\alpha}$, whatever $N$ is. With $\alpha = 0.35$, each tenfold increase in parameters
+removes 55% of the model term that remains. The excess loss never reaches zero, and each further reduction costs ten
+times more than the last.
+
+Power laws of this kind appeared before transformers. Hestness et al. measured generalisation error against training-set
+size in <Gloss name="machine-translation">machine translation</Gloss>, language modelling,
+image processing and speech recognition, and found a power law in each, with
+an exponent that depended on the task and changed little with the architecture <Cite id="hestness2017" />. Kaplan et al.
+found the same for transformer language models over more than seven orders of magnitude of compute, with exponents near
+0.076 for parameters and 0.095 for tokens when the other quantity does not limit the loss <Cite id="kaplan2020" />.
+
+The practical value is prediction. A run at the target scale is expensive enough to be trained once. A scaling law
+fitted on runs 100 to 1000 times cheaper predicts its loss, and the same fit chooses between model sizes, token counts
+and architectures before the large run starts (see <NoteLink to="model-selection-at-scale" />). OpenAI predicted aspects
+of the performance of GPT-4, including its final loss, from models trained with at most 1/1000 of its compute
+<Cite id="openai2023gpt4" />.
+
 ## Details
+
+### The quantities
+
+- **Parameters $N$.** Hoffmann et al. count all parameters. Kaplan et al. count only non-embedding parameters, which
+  excludes the token and <NoteLink to="positional-encoding">position embeddings</NoteLink> <Cite id="kaplan2020" />. The
+  two conventions give different exponents at small scale, where the embeddings are a large share of the model
+  <Cite id="pearce2024" />.
+- **Tokens $D$.** The number of training tokens processed, each seen once. Repeated tokens are worth less than fresh
+  ones (see <NoteLink to="data-constrained-scaling" />).
+- **Compute $C$.** Training costs about $C \approx 6ND$ <Gloss name="flop" plural />: $2N$ per token for the forward
+  pass and $4N$ for the backward pass (see <NoteLink to="autoregressive-transformer-language-model" />).
+- **Loss $L$.** The average next-token cross-entropy on held-out text from the training distribution, in nats per token
+  (see <NoteLink to="cross-entropy-and-perplexity" />). It depends on the tokeniser, so laws fitted with different
+  tokenisers are not comparable.
+
+### The limits of the law
+
+Each term dominates in one regime. With unlimited data, $D \to \infty$, the loss falls to $E + A N^{-\alpha}$: the model
+is capacity-limited. With unlimited parameters it falls to $E + B D^{-\beta}$: the model is data-limited. For a fixed
+compute budget, $N$ and $D$ trade against each other through $C = 6ND$. A small model trained on many tokens wastes
+compute on data it cannot use, and a large model trained on few tokens is far from its best parameters. The best split
+balances the two excess terms. At that split the lowest attainable loss is itself a power law in compute,
+$L^*(C) = E + K C^{-\gamma}$, with $\gamma = \alpha \beta / (\alpha + \beta)$ and a constant $K > 0$. The note
+<NoteLink to="compute-optimal-training" /> derives the split and its exponent.
+
+### Two generations of fits
+
+Kaplan et al. fitted pure power laws without an irreducible term and concluded that a growing budget should go mostly to
+parameters: the optimal $N$ grew as $C^{0.73}$ <Cite id="kaplan2020" />. Hoffmann et al. trained over 400 models from 70
+million to over 16 billion parameters on 5 to 500 billion tokens, with each run's
+<NoteLink to="learning-rate-schedules">learning-rate schedule</NoteLink> matched to its length. Three estimation methods
+gave $N_{\mathrm{opt}} \propto C^{a}$ with $a$ between 0.46 and 0.50: parameters and tokens should grow in about equal
+proportion <Cite id="hoffmann2022" />.
+
+Later work traced the disagreement to the protocol. Pearce and Song attribute most of it to Kaplan et al.'s counting of
+non-embedding parameters at small scale <Cite id="pearce2024" />. Porian et al. attribute it to the compute of the last
+layer, the length of learning-rate warmup and optimiser settings that were not tuned per scale; with these corrected,
+Kaplan's setup reproduces the Hoffmann law <Cite id="porian2024" />. A scaling law is therefore a property of a training
+recipe as well as of the model family.
+
+### Fitting a law
+
+Hoffmann et al. fitted the five constants of $L(N, D)$ by minimising a Huber loss between predicted and observed log
+losses with <Gloss name="l-bfgs" />, started from a grid of initial values <Cite id="hoffmann2022" />. Besiroglu et al.
+reconstructed the data from the paper's figure and refitted it. They found the published constants inconsistent with the
+paper's other two estimates and their <NoteLink to="confidence-intervals">confidence intervals</NoteLink> implausibly
+narrow. Their refit gives $E = 1.82$, $A = 482$, $B = 2085$, $\alpha = 0.348$ and $\beta = 0.366$, which implies about
+20 tokens per parameter at the compute-optimal split <Cite id="besiroglu2024" />. The figures in this chapter use the
+refit.
+
+Three practices make a fit reliable. Runs span at least two orders of magnitude in $N$ and in $D$, so that the curvature
+from $E$ is visible. Each run's learning-rate schedule ends at its own length, because a checkpoint taken midway through
+a longer cosine schedule has a higher loss than a run that ended there; a constant <Gloss name="learning-rate">learning
+rate</Gloss> with a short final cooldown lets one long run provide several endpoints <Cite id="hagele2024" />.
+Uncertainty comes from refitting on resampled runs (a bootstrap), not from the curvature of one fit.
+
+### From loss to task performance
+
+The law predicts loss, not accuracy on a task. Benchmark accuracy is a nonlinear function of loss: it can stay near
+chance while the loss falls and then rise quickly (see <NoteLink to="emergent-abilities-of-language-models" />).
+Two-step methods bridge the gap. The Llama 3 team fitted the negative log-likelihood of correct benchmark answers
+against training compute, then mapped that likelihood to accuracy with a sigmoid fitted on smaller and older models
+<Cite id="grattafiori2024" />. Gadre et al. fitted a power law between validation perplexity and the average top-1 error
+over a suite of downstream tasks <Cite id="gadre2024overtraining" />.
 
 ## Worked example
 
+Take three runs with enough data that the data term is negligible, so that $L(N) = E + A N^{-\alpha}$. The sizes are
+$N_1 = 10^7$, $N_2 = 10^8$ and $N_3 = 10^9$ parameters, and the measured losses are $L_1 = 3.0$, $L_2 = 2.4$ and
+$L_3 = 2.1$ nats per token. The task is to predict the loss of a fourth run with $N_4 = 10^{10}$, ten times larger than
+the largest.
+
+1. **Differences remove $E$.** $L_1 - L_2 = A N_1^{-\alpha}(1 - 10^{-\alpha}) = 0.6$ and
+   $L_2 - L_3 = A N_1^{-\alpha} 10^{-\alpha} (1 - 10^{-\alpha}) = 0.3$, because $N_2 = 10 N_1$ and $N_3 = 100 N_1$.
+2. **Their ratio gives the exponent.** $0.3 / 0.6 = 10^{-\alpha}$, so $\alpha = \log_{10} 2 = 0.301$. Each tenfold
+   increase in parameters halves the model term.
+3. **The model term at $N_1$.** From the first difference, $A N_1^{-\alpha} = 0.6 / (1 - 0.5) = 1.2$ nats, so
+   $A = 1.2 \times 10^{7 \times 0.301} = 1.2 \times 128 = 154$.
+4. **The irreducible term.** $E = L_1 - 1.2 = 1.8$ nats per token.
+5. **The prediction.** At $N_4$ the model term has halved three times from $N_1$: $1.2 \times 0.5^3 = 0.15$. The
+   predicted loss is $1.8 + 0.15 = 1.95$.
+6. **The same data without $E$.** A pure power law $L = K N^{-\gamma}$ through the two largest runs has
+   $10^{-\gamma} = 2.1 / 2.4 = 0.875$ per decade. It predicts $2.1 \times 0.875 = 1.84$ at $N_4$, and a loss that keeps
+   falling towards zero. If the fourth run measures 1.96, the law with $E$ is off by 0.01 nats and the pure power law by
+   0.12.
+
+The figure repeats the experiment in two variables. Synthetic runs of five model sizes, each trained for six lengths,
+are drawn from the refitted law with noise. The law is fitted to the smallest sizes and extrapolated to a run with ten
+times the parameters of the largest run. With $E$ in the fit, three or more sizes predict the held-out loss to within a
+few hundredths of a nat at low noise. Without $E$, every fit predicts a loss several tenths of a nat too low. With only
+two sizes, the fit cannot separate $E$ from the model term.
+
+<ScalingLawFit />
+
 ## Assumptions
 
+- **One recipe.** The runs share the architecture family, tokeniser, data distribution and optimiser, and
+  hyperparameters are set well at every scale. A learning rate tuned at one size and reused at another distorts the law,
+  unless the parameterisation is designed for transfer (see <NoteLink to="maximal-update-parameterisation" />).
+- **Fresh data.** Every token is seen once. Repetition breaks the $D$ term (see
+  <NoteLink to="data-constrained-scaling" />).
+- **In-distribution loss.** The law describes loss on the training distribution. Loss on another distribution and
+  accuracy on a task follow from it only through a further fitted relation.
+- **A bounded extrapolation.** The power-law form is checked only over the fitted range. Extrapolations of one to two
+  orders of magnitude in compute are common in practice; the error grows with the distance.
+
 ## Pitfalls
+
+- **Dropping the irreducible term.** A pure power law fitted where the loss is still far above $E$ looks straight on a
+  log-log plot. It extrapolates to losses below the entropy of text.
+- **Mismatched schedules.** Intermediate checkpoints of one long cosine run have higher losses than separate runs of
+  those lengths. A law fitted to them overstates the benefit of more tokens.
+- **Parameter conventions.** Counting or excluding embedding parameters changes the fitted exponents at small scale, and
+  with them the recommended allocation <Cite id="pearce2024" />.
+- **Overconfident fits.** Five constants fitted to a few dozen correlated runs have wide uncertainty. Besiroglu et al.
+  estimate that the published Chinchilla intervals would have needed over 600 000 experiments
+  <Cite id="besiroglu2024" />.
+- **Tokens are not comparable across tokenisers.** A loss in nats per token, and a count of tokens, depend on the
+  tokeniser. Bits per byte removes the dependence (see <NoteLink to="perplexity-as-a-metric" />).
+- **Loss is not capability.** A smooth fall in loss can hide abrupt changes in particular tasks, and a task can stop
+  improving while the loss falls.

@@ -1,6 +1,6 @@
 /**
- * The figure-state pages of the UI kit (`/ui-kit/<page>`): state with its URL round trip, probes, the scheduler and
- * equations. `make lab-shots ARGS="--only ui-kit"` shoots them with the rest of the kit.
+ * The figure-state pages of the UI kit (`/ui-kit/<page>`): state from one `useParams` record, probes, a sliced `useJob`
+ * and equations. `make lab-shots ARGS="--only ui-kit"` shoots them with the rest of the kit.
  */
 import type { ReactNode } from 'react'
 import type { LabPage } from '@lab/layout'
@@ -23,8 +23,8 @@ const page = (slug: string, title: string, description: string, body: () => Reac
 export const stateKitPages: LabPage[] = [
   page(
     'state',
-    'State: useFigureState',
-    'One declaration gives the control rows (variants, a reveal row, a setting), typed values, a handle on the chart, reset and the URL round trip.',
+    'State: useParams',
+    'One useParams record gives the grouped control rows, a reveal row, typed values, a handle on the chart and reset.',
     () => <FigureStateFigure />,
   ),
   page(
@@ -40,14 +40,14 @@ export const stateKitPages: LabPage[] = [
   ),
   page(
     'scheduler',
-    'State: useComputed scheduler',
-    'An expensive derived path under a draggable start: frame and release modes against a plain memo, with run times.',
+    'State: useJob',
+    'An expensive derived path under a draggable start: a useJob generator run in slices against a plain memo, with run times.',
     () => <SchedulerFigure />,
   ),
   page(
     'equations',
     'State: equations',
-    'The equation band with live values, and EquationSteps walking through the chain rule with a Player.',
+    'The equation band with live values, and the chain rule as a sequence of equations played with a Player.',
     () => (
       <>
         <EquationFigure />

@@ -1,124 +1,188 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points, type PointSet } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  Annotation,
-  choice,
-  Curve,
-  Figure,
-  formatNumber,
-  int,
+  FigureFrame,
+  NumberField,
   Player,
-  Plot,
-  Plots,
-  Points,
-  Readout,
-  slider,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
-import { toFlat } from 'aifn-compute/foundation/tensor'
-import { adjacencySpectrum, dirichletEnergy } from 'aifn-compute/nn/graph'
-import { propagationStack } from 'aifn-methods/neural/graph'
-import { LABELLED, plantedPartition, readoutAccuracy } from '../_shared/communities'
+  ResponsiveChart,
+  Select,
+  useParams,
+  usePlayback,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import {
+  energy,
+  gcnSpectrum,
+  LABELLED,
+  plantedPartition,
+  propagationStack,
+  readoutAccuracy,
+} from '../_shared/communities'
 
 const DEPTH = 64
 const LAYERS = Array.from({ length: DEPTH + 1 }, (_, k) => k)
 type Variant = 'plain' | 'pairnorm'
+const VARIANTS: { value: Variant; label: string }[] = [
+  { value: 'plain', label: 'plain: Â H' },
+  { value: 'pairnorm', label: 'PairNorm after each Â H' },
+]
+const COMMUNITIES = ['community 1', 'community 2']
+const MARKER = ['circle', 'rect']
+
+/** Whole decades around the positive values, for a log axis. */
+function decades(vs: readonly number[]): [number, number] {
+  const pos = vs.filter((v) => v > 0 && Number.isFinite(v))
+  if (pos.length === 0) return [0.1, 1]
+  return [10 ** Math.floor(Math.log10(Math.min(...pos))), 10 ** Math.ceil(Math.log10(Math.max(...pos)))]
+}
+const positive = (vs: readonly number[]) => vs.map((v) => (v > 0 ? v : NaN))
 
 /** Weight-free GCN propagation on a planted partition: features, Dirichlet energy and readout accuracy by layer. */
 export function SmoothingDepth() {
-  const state = useFigureState({
-    shown: choice<Variant>(
-      [
-        { value: 'plain', label: 'plain: Â H' },
-        { value: 'pairnorm', label: 'PairNorm after each Â H' },
-      ],
-      'plain',
-      { label: 'features drawn' },
-    ),
-    pOut: slider(0, 0.15, 0.04, { step: 0.01, label: 'edge probability across communities' }),
-    seed: int(1, { min: 0, max: 999, label: 'seed' }),
-  })
-  const [layer, setLayer] = useState(2)
+  const { values: state, set } = useParams({ shown: 'plain' as Variant, pOut: 0.04, seed: 1 })
+  const t = useTokens()
 
   const run = useMemo(() => {
     const data = plantedPartition(state.seed, 0.25, state.pOut)
-    const { values, contraction } = adjacencySpectrum(data.graph)
+    const { values, contraction } = gcnSpectrum(data)
     const stacks = {
-      plain: propagationStack(data.graph, data.x, { depth: DEPTH, variant: 'plain' }),
-      pairnorm: propagationStack(data.graph, data.x, { depth: DEPTH, variant: 'pairnorm' }),
+      plain: propagationStack(data, { depth: DEPTH, variant: 'plain' }),
+      pairnorm: propagationStack(data, { depth: DEPTH, variant: 'pairnorm' }),
     }
-    const energy = {
-      plain: stacks.plain.map((h) => dirichletEnergy(data.graph, h)),
-      pairnorm: stacks.pairnorm.map((h) => dirichletEnergy(data.graph, h)),
+    const energies = {
+      plain: stacks.plain.map((h) => energy(data, h)),
+      pairnorm: stacks.pairnorm.map((h) => energy(data, h)),
     }
     const accuracy = {
       plain: stacks.plain.map((h) => readoutAccuracy(h, data.y)),
       pairnorm: stacks.pairnorm.map((h) => readoutAccuracy(h, data.y)),
     }
-    const bound = LAYERS.map((k) => energy.plain[0] * contraction ** (2 * k))
-    return { data, mu2: toFlat(values)[1], contraction, stacks, energy, accuracy, bound }
+    const bound = LAYERS.map((k) => energies.plain[0] * contraction ** (2 * k))
+    return { data, mu2: values[1], contraction, stacks, energy: energies, accuracy, bound }
   }, [state.seed, state.pOut])
 
-  const k = Math.min(layer, DEPTH)
+  const pb = usePlayback(DEPTH + 1, { fps: 60 })
+  const k = Math.min(pb.frame, DEPTH)
   const h = run.stacks[state.shown][k]
-  const fx = useAxis({ label: 'feature 1' })
-  const fy = useAxis({ label: 'feature 2' })
-  const lx = useAxis({ label: 'layer', range: [0, DEPTH], integer: true })
-  const ex = useAxis({ label: 'layer', range: [0, DEPTH], integer: true })
-  const ey = useAxis({ label: 'Dirichlet energy', log: true })
-  const ay = useAxis({ label: 'accuracy', range: [0, 1] })
-  const labelled = new Set(LABELLED)
-  const groupNames = ['community 1', 'community 2']
+
+  const buildFeatures = useCallback(
+    (fig: Figure) => {
+      const labelled = new Set(LABELLED)
+      const ring: PointSet = {
+        name: 'labelled',
+        x: h.filter((_, i) => labelled.has(i)).map((r) => r[0]),
+        y: h.filter((_, i) => labelled.has(i)).map((r) => r[1]),
+        colour: t.fg,
+        size: 16,
+      }
+      const groups: PointSet[] = [0, 1].map((c) => ({
+        name: COMMUNITIES[c],
+        x: h.filter((_, i) => run.data.y[i] === c).map((r) => r[0]),
+        y: h.filter((_, i) => run.data.y[i] === c).map((r) => r[1]),
+        colour: c === 0 ? t.tab0 : t.tab1,
+        symbol: MARKER[c],
+        size: 9,
+      }))
+      return cartesian([points([ring, ...groups].filter((s) => (s.x as number[]).length > 0))], {
+        figure: fig,
+        title: `features at layer ${k}`,
+        x: { label: 'feature 1' },
+        y: { label: 'feature 2' },
+      })
+    },
+    [h, k, run, t],
+  )
+  const buildEnergy = useCallback(
+    (fig: Figure) => {
+      const [lo, hi] = decades([...run.energy.plain, ...run.energy.pairnorm, ...run.bound])
+      return cartesian(
+        [
+          lines([
+            { name: 'plain', x: LAYERS, y: positive(run.energy.plain), colour: t.tab0 },
+            { name: 'PairNorm', x: LAYERS, y: positive(run.energy.pairnorm), colour: t.tab1 },
+            { name: 'bound E₀λ^(2k)', x: LAYERS, y: positive(run.bound), colour: t.muted, dash: 'dashed' },
+            { x: [k, k], y: [lo, hi], colour: t.fg, dash: 'dashed', width: 1 },
+          ]),
+        ],
+        {
+          figure: fig,
+          title: 'energy by layer',
+          x: { label: 'layer', limits: [0, DEPTH] },
+          y: { label: 'Dirichlet energy', scale: 'log', limits: [lo, hi] },
+        },
+      )
+    },
+    [run, k, t],
+  )
+  const buildAccuracy = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'plain', x: LAYERS, y: run.accuracy.plain, colour: t.tab0 },
+            { name: 'PairNorm', x: LAYERS, y: run.accuracy.pairnorm, colour: t.tab1 },
+            { name: 'chance', x: [0, DEPTH], y: [0.5, 0.5], colour: t.muted, dash: 'dashed' },
+            { x: [k, k], y: [0, 1], colour: t.fg, dash: 'dashed', width: 1 },
+          ]),
+        ],
+        {
+          figure: fig,
+          title: 'readout accuracy',
+          x: { label: 'layer', limits: [0, DEPTH] },
+          y: { label: 'accuracy', limits: [0, 1] },
+        },
+      ),
+    [run, k, t],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Oversmoothing on a planted partition"
-      state={state}
-      defaultSize="L"
-      controls={<Player value={k} onChange={setLayer} count={DEPTH + 1} label="layer" />}
-      readouts={
+      playback={pb}
+      controls={
         <>
-          <Readout label="μ₂ of Â" value={formatNumber(run.mu2)} />
-          <Readout label="λ = max(|μ₂|, |μ_N|)" value={formatNumber(run.contraction)} />
-          <Readout label="edges inside communities" value={formatNumber(run.data.homophily)} />
-          <Readout label={`energy at layer ${k} (plain)`} value={formatNumber(run.energy.plain[k])} />
-          <Readout label={`accuracy at layer ${k} (plain)`} value={formatNumber(run.accuracy.plain[k])} />
-          <Readout label={`accuracy at layer ${k} (PairNorm)`} value={formatNumber(run.accuracy.pairnorm[k])} />
+          <Select label="features drawn" value={state.shown} options={VARIANTS} onChange={(v) => set({ shown: v })} />
+          <NumberField
+            label="edge probability across communities"
+            value={state.pOut}
+            onChange={(v) => set({ pOut: v })}
+            min={0}
+            max={0.15}
+            step={0.01}
+          />
+          <NumberField
+            label="seed"
+            value={state.seed}
+            onChange={(v) => set({ seed: v })}
+            min={0}
+            max={999}
+            step={1}
+            integer
+          />
+          <div className="w-full">
+            <Player controller={pb} stamp={(f) => `layer ${f}`} />
+          </div>
         </>
       }
+      readouts={[
+        { label: 'μ₂ of Â', value: formatNumber(run.mu2) },
+        { label: 'λ = max(|μ₂|, |μ_N|)', value: formatNumber(run.contraction) },
+        { label: 'edges inside communities', value: formatNumber(run.data.homophily) },
+        { label: `energy at layer ${k} (plain)`, value: formatNumber(run.energy.plain[k]) },
+        { label: `accuracy at layer ${k} (plain)`, value: formatNumber(run.accuracy.plain[k]) },
+        { label: `accuracy at layer ${k} (PairNorm)`, value: formatNumber(run.accuracy.pairnorm[k]) },
+      ]}
       caption="Forty nodes in two communities of 20 (edge probability 0.25 inside a community), each with a 2-D feature whose mean depends on its community. Every layer multiplies the features by the GCN matrix Â, with no weights. Left: the features at the layer chosen with the player (axes refit at every layer; ringed nodes are the 8 labelled ones). Middle: the Dirichlet energy on a log scale, with the bound E₀λ^(2k) dashed. Right: accuracy on the 32 unlabelled nodes of a ridge readout fitted to the labelled ones (penalty 0.05, the analogue of weight decay). A few layers average away the noise inside each community and accuracy rises; the energy then falls geometrically, the features collapse onto one line through the origin and plain accuracy drops towards chance. PairNorm keeps the energy fixed, but its features also end on one line, here the community direction. Raise the cross-community edge probability to bring μ₂ down and the collapse forward."
     >
-      <Plots cols={3}>
-        <Plot x={fx} y={fy} title={`features at layer ${k}`}>
-          <Points
-            name="labelled"
-            x={h.filter((_, i) => labelled.has(i)).map((r) => r[0])}
-            y={h.filter((_, i) => labelled.has(i)).map((r) => r[1])}
-            emphasis
-            size={16}
-          />
-          <Points
-            name="nodes"
-            x={h.map((r) => r[0])}
-            y={h.map((r) => r[1])}
-            group={run.data.y}
-            groupNames={groupNames}
-            size={9}
-          />
-        </Plot>
-        <Plot x={ex} y={ey} title="energy by layer">
-          <Curve name="plain" x={LAYERS} y={run.energy.plain} slot={0} />
-          <Curve name="PairNorm" x={LAYERS} y={run.energy.pairnorm} slot={1} />
-          <Curve name="bound E₀λ^(2k)" x={LAYERS} y={run.bound} dashed muted />
-          <Annotation x={k} dashed />
-        </Plot>
-        <Plot x={lx} y={ay} title="readout accuracy">
-          <Curve name="plain" x={LAYERS} y={run.accuracy.plain} slot={0} />
-          <Curve name="PairNorm" x={LAYERS} y={run.accuracy.pairnorm} slot={1} />
-          <Curve name="chance" x={[0, DEPTH]} y={[0.5, 0.5]} dashed muted />
-          <Annotation x={k} dashed />
-        </Plot>
-      </Plots>
-    </Figure>
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+        <ResponsiveChart className="min-w-0" aspect={300 / 320} build={buildFeatures} />
+        <ResponsiveChart className="min-w-0" aspect={300 / 320} build={buildEnergy} />
+        <ResponsiveChart className="min-w-0" aspect={300 / 320} build={buildAccuracy} />
+      </div>
+    </FigureFrame>
   )
 }

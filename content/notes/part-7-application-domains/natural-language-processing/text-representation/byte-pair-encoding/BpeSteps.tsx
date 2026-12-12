@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react'
-import { Figure, Player, Readout } from 'aifn-render'
+import { useMemo } from 'react'
+import { FigureFrame, Player, usePlayback } from 'omai-render/react'
 
 const END = '</w>'
 const CORPUS: [string, number][] = [
@@ -27,7 +27,11 @@ function applyMerge(symbols: string[], [a, b]: Pair): string[] {
   return out
 }
 
-/** Learn merges on the toy corpus. Ties go to the pair seen first when the corpus is read left to right. */
+/**
+ * Learn merges on the toy corpus. Ties go to the pair seen first when the corpus is read left to right, with `</w>` a
+ * symbol of its own, as in Sennrich et al. and the note's table. omai-engine's trainBpe glues the end marker to the last
+ * character and breaks count ties in another order, so its merge list differs from the one the note quotes.
+ */
 function learn(): { merges: Pair[]; counts: number[] } {
   let words = CORPUS.map(([w, f]) => ({ symbols: split(w), f }))
   const merges: Pair[] = []
@@ -69,31 +73,29 @@ function Tokens({ symbols }: { symbols: string[] }) {
 /** Byte-pair encoding learned step by step on Sennrich et al.'s toy corpus. */
 export function BpeSteps() {
   const { merges, counts } = useMemo(() => learn(), [])
-  const [step, setStep] = useState(0)
+  const playback = usePlayback(merges.length + 1, { fps: 60 })
+  const step = playback.frame
   const active = merges.slice(0, step)
   const symbolTypes = new Set(CORPUS.flatMap(([w]) => encode(w, active))).size
   const corpusTokens = CORPUS.reduce((n, [w, f]) => n + f * encode(w, active).length, 0)
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
+      exportFormats={[]}
       title="Byte-pair encoding, one merge at a time"
       caption="The corpus holds 'low' five times, 'lower' twice, 'newest' six times and 'widest' three times; </w> marks the end of a word. Each step merges the most frequent adjacent pair of symbols, weighting each word by its count. The unseen words at the bottom are encoded by replaying the learned merges in order."
       controls={
-        <Player
-          value={step}
-          onChange={setStep}
-          count={merges.length + 1}
-          label="merges"
-          format={(k) => `${k} of ${merges.length}`}
-        />
+        <div className="w-full">
+          <Player controller={playback} stamp={(k) => `${k} of ${merges.length}`} />
+        </div>
       }
-      readouts={
-        <>
-          <Readout label="merges" value={step} />
-          <Readout label="corpus length (tokens)" value={corpusTokens} />
-          <Readout label="distinct symbols in corpus" value={symbolTypes} />
-        </>
-      }
+      readouts={[
+        { label: 'merges', value: step },
+        { label: 'corpus length (tokens)', value: corpusTokens },
+        { label: 'distinct symbols in corpus', value: symbolTypes },
+      ]}
     >
       <div className="grid gap-4 text-sm md:grid-cols-2">
         <div className="space-y-2">
@@ -128,6 +130,6 @@ export function BpeSteps() {
           </ol>
         </div>
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

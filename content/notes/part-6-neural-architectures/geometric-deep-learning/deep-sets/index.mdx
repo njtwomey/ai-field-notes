@@ -114,11 +114,11 @@ before the pool lets every element see a summary of the others.
 equivariant: permuting the queries, keys and values permutes the outputs. The Set Transformer stacks self-attention
 blocks over the elements and pools with attention from a few learned seed vectors, which can weight elements by
 relevance. For large sets it attends through $k$ learned inducing points, cutting the cost from $O(n^2)$ to $O(nk)$
-<Cite id="lee2019settransformer" />. A <NoteLink to="transformer" /> encoder with <Gloss name="nope">no positional
-encoding</Gloss> is a set model, and attention-based pooling is the standard readout in multiple-instance learning
+<Cite id="lee2019settransformer" />. A <NoteLink to="transformer" /> encoder with no positional
+encoding is a set model, and attention-based pooling is the standard readout in multiple-instance learning
 <Cite id="ilse2018" />.
 
-<Gloss name="gnn">Message passing</Gloss> on a graph is the same construction with neighbourhoods: each node pools its
+Message passing on a graph is the same construction with neighbourhoods: each node pools its
 neighbours' messages with a permutation-invariant aggregator, and a final pooling over all nodes is a Deep Sets readout;
 see <NoteLink to="graph-pooling-and-readout" />.
 

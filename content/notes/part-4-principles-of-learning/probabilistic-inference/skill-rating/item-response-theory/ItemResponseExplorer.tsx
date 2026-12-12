@@ -1,19 +1,20 @@
-import { useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, type Curve } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  choice,
-  Figure,
-  formatNumber,
-  Handle,
-  Plot,
-  Readout,
-  row,
-  seriesLayers,
-  slider,
-  type SeriesSpec,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
-import { linspace, toFlat } from 'aifn-compute/foundation/tensor'
+  Choice,
+  ControlPanel,
+  DraggableLine,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { newton } from 'omai-engine/numerics/roots'
+import { linspace, toFlat } from 'omai-engine/tensor'
+import { fitRange, useHeldRange } from '../../_shared/figure'
 
 type Form = '1PL' | '2PL' | '3PL' | '4PL'
 type Item = { a: number; b: number; c: number; d: number }
@@ -30,19 +31,15 @@ const ANSWERS = [
   { value: 'wrong' as const, label: 'wrong' },
   { value: 'none' as const, label: 'skip' },
 ]
-type Shown = { sel: string; form: string }
-/** One item's parameters as fields, shown while the item is selected and its form uses them. */
-const itemFields = <const J extends '1' | '2' | '3'>(j: J, it: Item) => {
-  const sel = String(Number(j) - 1)
-  const uses = (from: number) => (v: Readonly<Record<string, unknown>>) =>
-    (v as Shown).sel === sel && FORMS.indexOf((v as Shown).form as Form) >= from
-  return {
-    [`b${j}`]: slider(-3, 3, it.b, { step: 0.05, label: 'difficulty b', when: uses(0) }),
-    [`a${j}`]: slider(0.2, 3, it.a, { step: 0.05, label: 'discrimination a', when: uses(1) }),
-    [`c${j}`]: slider(0, 0.4, it.c, { step: 0.01, label: 'guessing floor c', when: uses(2) }),
-    [`d${j}`]: slider(0.6, 1, it.d, { step: 0.01, label: 'ceiling d', when: uses(3) }),
-  } as Record<`${'a' | 'b' | 'c' | 'd'}${J}`, ReturnType<typeof slider>>
-}
+const FORM_OPTIONS = FORMS.map((f) => ({ value: f, label: f }))
+type Sel = '0' | '1' | '2'
+const ITEM_OPTIONS: { value: Sel; label: string }[] = [
+  { value: '0', label: 'item 1' },
+  { value: '1', label: 'item 2' },
+  { value: '2', label: 'item 3' },
+]
+type Key = `${'a' | 'b' | 'c' | 'd'}${1 | 2 | 3}`
+
 const THETA = toFlat(linspace(-4, 4, 321))
 const X_RANGE: [number, number] = [-4, 4]
 const PRIOR_SD = 1
@@ -90,49 +87,42 @@ function posterior(items: Item[], answers: Answer[]) {
   let mle = mixed && best > 0 && best < THETA.length - 1 ? THETA[best] : null
   const testInfoAt = (t: number) => items.reduce((acc, it, i) => (answers[i] === 'none' ? acc : acc + info(it, t)), 0)
   if (mle !== null) {
-    // Polish the grid maximum with Fisher scoring: θ ← θ + score / information.
-    for (let n = 0; n < 20; n++) {
-      const t: number = mle
-      const score = items.reduce((acc, it, i) => {
+    // Polish the grid maximum with Fisher scoring, Newton's method on the score with the test information as the slope.
+    const score = (t: number) =>
+      items.reduce((acc, it, i) => {
         if (answers[i] === 'none') return acc
         const s = logistic(it.a * (t - it.b))
         const pr = it.c + (it.d - it.c) * s
         const dp = it.a * (it.d - it.c) * s * (1 - s)
         return acc + (((answers[i] === 'right' ? 1 : 0) - pr) * dp) / (pr * (1 - pr))
       }, 0)
-      mle = t + score / testInfoAt(t)
-    }
+    mle = newton(score, mle, { fprime: (t) => -testInfoAt(t), maxIterations: 20 }).root
   }
   const testInfo = mle === null ? 0 : testInfoAt(mle)
   return { dens, eap, psd, mle, se: mle === null ? null : 1 / Math.sqrt(testInfo) }
 }
 
 export function ItemResponseExplorer() {
-  const state = useFigureState({
-    form: choice<Form>(
-      FORMS.map((f) => ({ value: f, label: f })),
-      '3PL',
-      { label: 'form' },
-    ),
-    sel: choice<'0' | '1' | '2'>(
-      [
-        { value: '0', label: 'item 1' },
-        { value: '1', label: 'item 2' },
-        { value: '2', label: 'item 3' },
-      ],
-      '1',
-      { label: 'item to edit' },
-    ),
-    ...itemFields('1', START[0]),
-    ...itemFields('2', START[1]),
-    ...itemFields('3', START[2]),
-    answers: row('answers to items 1, 2, 3', {
-      ans1: choice(ANSWERS, 'right', { label: 'item 1' }),
-      ans2: choice(ANSWERS, 'right', { label: 'item 2' }),
-      ans3: choice(ANSWERS, 'wrong', { label: 'item 3' }),
-    }),
+  const tk = useTokens()
+  const { values: v, set } = useParams({
+    form: '3PL' as Form,
+    sel: '1' as Sel,
+    a1: START[0].a,
+    b1: START[0].b,
+    c1: START[0].c,
+    d1: START[0].d,
+    a2: START[1].a,
+    b2: START[1].b,
+    c2: START[1].c,
+    d2: START[1].d,
+    a3: START[2].a,
+    b3: START[2].b,
+    c3: START[2].c,
+    d3: START[2].d,
+    ans1: 'right' as Answer,
+    ans2: 'right' as Answer,
+    ans3: 'wrong' as Answer,
   })
-  const v = state.values
   const items = useMemo(
     (): Item[] => [
       { a: v.a1, b: v.b1, c: v.c1, d: v.d1 },
@@ -141,40 +131,44 @@ export function ItemResponseExplorer() {
     ],
     [v.a1, v.b1, v.c1, v.d1, v.a2, v.b2, v.c2, v.d2, v.a3, v.b3, v.c3, v.d3],
   )
-  const { ans1, ans2, ans3 } = state.answers
+  const { ans1, ans2, ans3 } = v
   const answers = useMemo((): Answer[] => [ans1, ans2, ans3], [ans1, ans2, ans3])
-  const i = Number(state.sel)
-  const k = FORMS.indexOf(state.form)
+  const i = Number(v.sel)
+  const k = FORMS.indexOf(v.form)
 
-  const setParam = (key: keyof Item, value: number) => state.set(`${key}${i + 1}`, value)
-  const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
+  const keyOf = (p: keyof Item): Key => `${p}${(i + 1) as 1 | 2 | 3}`
+  const setParam = (p: keyof Item, value: number) => {
+    const key = keyOf(p)
+    set({ [key]: value } as Partial<Record<Key, number>>)
+  }
+  const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x))
 
-  const eff = useMemo(() => items.map((it) => effective(it, state.form)), [items, state.form])
+  const eff = useMemo(() => items.map((it) => effective(it, v.form)), [items, v.form])
+  const slots = useMemo(() => [tk.tab0, tk.tab1, tk.tab2], [tk])
 
-  const icc = useMemo<SeriesSpec[]>(
+  const iccCurves = useMemo(
     () =>
-      eff.map((it, j) => ({
+      eff.map((it, j): Curve => ({
         name: `item ${j + 1}`,
-        type: 'line',
         x: THETA,
         y: THETA.map((t) => prob(it, t)),
-        slot: j,
+        colour: slots[j],
       })),
-    [eff],
+    [eff, slots],
   )
-  const infoSeries = useMemo<SeriesSpec[]>(() => {
+  const infoCurves = useMemo(() => {
     const per = eff.map((it) => THETA.map((t) => info(it, t)))
     return [
-      ...per.map<SeriesSpec>((y, j) => ({ name: `item ${j + 1}`, type: 'line', x: THETA, y, slot: j })),
+      ...per.map((y, j): Curve => ({ name: `item ${j + 1}`, x: THETA, y, colour: slots[j] })),
       {
         name: 'test',
-        type: 'line',
         x: THETA,
         y: THETA.map((_, q) => per.reduce((a, p) => a + p[q], 0)),
-        emphasis: true,
+        colour: tk.fg,
+        width: 2,
       },
     ]
-  }, [eff])
+  }, [eff, slots, tk])
 
   const posts = useMemo(
     () =>
@@ -186,79 +180,171 @@ export function ItemResponseExplorer() {
       ),
     [items, answers],
   )
-  const postSeries = useMemo<SeriesSpec[]>(
+  const postCurves = useMemo(
     () =>
-      FORMS.map<SeriesSpec>((f, q) =>
-        f === state.form
-          ? { name: `${f} (shown)`, type: 'line', x: THETA, y: posts[q].dens, emphasis: true }
-          : { name: f, type: 'line', x: THETA, y: posts[q].dens, muted: true, dashed: true },
+      FORMS.map((f, q): Curve =>
+        f === v.form
+          ? { name: `${f} (shown)`, x: THETA, y: posts[q].dens, colour: tk.fg, width: 2 }
+          : { name: f, x: THETA, y: posts[q].dens, colour: tk.muted, width: 1, opacity: 0.7, dash: 'dashed' },
       ),
-    [posts, state.form],
+    [posts, v.form, tk],
+  )
+
+  const infoRange = useHeldRange(
+    fitRange(
+      infoCurves.flatMap((c) => c.y as number[]),
+      0,
+    ),
+  )
+  const postRange = useHeldRange(
+    fitRange(
+      postCurves.flatMap((c) => c.y as number[]),
+      0,
+    ),
+  )
+
+  const buildIcc = useCallback(
+    (fig: Figure) =>
+      cartesian([lines(iccCurves)], {
+        figure: fig,
+        x: { label: 'ability θ', limits: X_RANGE },
+        y: { label: 'P(correct)', limits: [0, 1] },
+      }),
+    [iccCurves],
+  )
+  const buildInfo = useCallback(
+    (fig: Figure) =>
+      cartesian([lines(infoCurves)], {
+        figure: fig,
+        x: { label: 'ability θ', limits: X_RANGE },
+        y: { label: 'information', limits: infoRange },
+      }),
+    [infoCurves, infoRange],
+  )
+  const buildPost = useCallback(
+    (fig: Figure) =>
+      cartesian([lines(postCurves)], {
+        figure: fig,
+        x: { label: 'ability θ', limits: X_RANGE },
+        y: { label: 'posterior density', limits: postRange },
+      }),
+    [postCurves, postRange],
   )
 
   const cur = items[i]
-  const handles: Handle[] = [
-    { kind: 'x', at: cur.b, label: 'b', onDrag: (x) => setParam('b', Math.round(clamp(x, -3, 3) * 20) / 20) },
-    ...(k >= 2
-      ? [
-          {
-            kind: 'y',
-            at: cur.c,
-            label: 'c',
-            onDrag: (y: number) => setParam('c', Math.round(clamp(y, 0, 0.4) * 100) / 100),
-          } as Handle,
-        ]
-      : []),
-    ...(k >= 3
-      ? [
-          {
-            kind: 'y',
-            at: cur.d,
-            label: 'd',
-            onDrag: (y: number) => setParam('d', Math.round(clamp(y, 0.6, 1) * 100) / 100),
-          } as Handle,
-        ]
-      : []),
-  ]
   const p = posts[k]
-  const est = (v: number | null, s: number | null) =>
-    v === null ? 'unbounded' : `${formatNumber(v)} ± ${formatNumber(s ?? 0)}`
+  const est = (x: number | null, s: number | null) =>
+    x === null ? 'unbounded' : `${formatNumber(x)} ± ${formatNumber(s ?? 0)}`
 
-  const xAxis = useAxis({ label: 'ability θ', range: X_RANGE })
-  const yAxis = useAxis({ label: 'P(correct)', range: [0, 1] })
-  const xAxis2 = useAxis({ label: 'ability θ', range: X_RANGE })
-  const yAxis2 = useAxis({ label: 'information', range: [0, undefined], hold: 'union' })
-  const xAxis3 = useAxis({ label: 'ability θ', range: X_RANGE })
-  const yAxis3 = useAxis({ label: 'posterior density', hold: 'union' })
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Item characteristic curves, information and a three-item test"
-      state={state}
       caption="Pick a form and an item. On the top chart, drag the vertical line to move the item's difficulty b, and in 3PL and 4PL drag the horizontal lines to set the guessing floor c and the ceiling d; the discrimination a is a slider. Forms that drop a parameter set it back to its default (a = 1, c = 0, d = 1). The middle chart shows each item's information and the test information: guessing and slipping lower the peak, and the 3PL peak moves above b. The bottom chart is the posterior of ability for the answers chosen, with a standard normal prior, under the chosen form (solid) and the other forms (dashed). The default items and answers are those of the worked 2PL example in the note on ability estimation: in 2PL the EAP is 0.312."
-      readouts={
-        <>
-          <Readout label={`${state.form} MLE ± SE`} value={est(p.mle, p.se)} />
-          <Readout label={`${state.form} EAP ± posterior sd`} value={est(p.eap, p.psd)} />
-          {FORMS.filter((f) => f !== state.form).map((f) => (
-            <Readout key={f} label={`${f} EAP`} value={formatNumber(posts[FORMS.indexOf(f)].eap)} />
-          ))}
-        </>
+      controls={
+        <div className="flex w-full flex-col gap-3">
+          <div className="flex flex-wrap gap-3">
+            <Choice label="form" value={v.form} options={FORM_OPTIONS} onChange={(x) => set({ form: x })} />
+            <Choice label="item to edit" value={v.sel} options={ITEM_OPTIONS} onChange={(x) => set({ sel: x })} />
+            <NumberField
+              label="difficulty b"
+              value={cur.b}
+              onChange={(x) => setParam('b', x)}
+              min={-3}
+              max={3}
+              step={0.05}
+            />
+            {k >= 1 && (
+              <NumberField
+                label="discrimination a"
+                value={cur.a}
+                onChange={(x) => setParam('a', x)}
+                min={0.2}
+                max={3}
+                step={0.05}
+              />
+            )}
+            {k >= 2 && (
+              <NumberField
+                label="guessing floor c"
+                value={cur.c}
+                onChange={(x) => setParam('c', x)}
+                min={0}
+                max={0.4}
+                step={0.01}
+              />
+            )}
+            {k >= 3 && (
+              <NumberField
+                label="ceiling d"
+                value={cur.d}
+                onChange={(x) => setParam('d', x)}
+                min={0.6}
+                max={1}
+                step={0.01}
+              />
+            )}
+          </div>
+          <ControlPanel title="answers to items 1, 2, 3" columns={3} collapsible={false}>
+            <Choice label="item 1" value={v.ans1} options={ANSWERS} onChange={(x) => set({ ans1: x })} />
+            <Choice label="item 2" value={v.ans2} options={ANSWERS} onChange={(x) => set({ ans2: x })} />
+            <Choice label="item 3" value={v.ans3} options={ANSWERS} onChange={(x) => set({ ans3: x })} />
+          </ControlPanel>
+        </div>
       }
+      readouts={[
+        { label: `${v.form} MLE ± SE`, value: est(p.mle, p.se) },
+        { label: `${v.form} EAP ± posterior sd`, value: est(p.eap, p.psd) },
+        ...FORMS.filter((f) => f !== v.form).map((f) => ({
+          label: `${f} EAP`,
+          value: formatNumber(posts[FORMS.indexOf(f)].eap),
+        })),
+      ]}
     >
       <div className="space-y-2">
-        <Plot x={xAxis} y={yAxis} height={260}>
-          {seriesLayers(icc)}
-          {handles.map((h, i) => (
-            <Handle key={i} {...h} />
-          ))}
-        </Plot>
-        <Plot x={xAxis2} y={yAxis2} height={200}>
-          {seriesLayers(infoSeries)}
-        </Plot>
-        <Plot x={xAxis3} y={yAxis3} height={200}>
-          {seriesLayers(postSeries)}
-        </Plot>
+        <ResponsiveChart
+          aspect={720 / 260}
+          build={buildIcc}
+          overlay={
+            <>
+              <DraggableLine
+                axis="x"
+                value={cur.b}
+                min={-3}
+                max={3}
+                step={0.05}
+                label="b"
+                onChange={(x) => setParam('b', Math.round(clamp(x, -3, 3) * 20) / 20)}
+              />
+              {k >= 2 && (
+                <DraggableLine
+                  axis="y"
+                  value={cur.c}
+                  min={0}
+                  max={0.4}
+                  step={0.01}
+                  label="c"
+                  onChange={(y) => setParam('c', Math.round(clamp(y, 0, 0.4) * 100) / 100)}
+                />
+              )}
+              {k >= 3 && (
+                <DraggableLine
+                  axis="y"
+                  value={cur.d}
+                  min={0.6}
+                  max={1}
+                  step={0.01}
+                  label="d"
+                  onChange={(y) => setParam('d', Math.round(clamp(y, 0.6, 1) * 100) / 100)}
+                />
+              )}
+            </>
+          }
+        />
+        <ResponsiveChart aspect={720 / 200} build={buildInfo} />
+        <ResponsiveChart aspect={720 / 200} build={buildPost} />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

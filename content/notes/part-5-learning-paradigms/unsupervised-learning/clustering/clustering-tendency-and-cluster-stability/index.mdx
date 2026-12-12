@@ -1,28 +1,256 @@
 ---
 title: 'Clustering tendency and cluster stability'
 kind: concept
-summary: 'Clusters should be tested before they are trusted. The Hopkins statistic compares nearest-neighbour distances from data points and from uniform points to ask whether the data cluster at all. Stability re-clusters subsamples and measures their agreement by adjusted Rand index.'
+summary: 'Clustering tendency asks whether data depart from a reference with no groups; the Hopkins statistic compares nearest-neighbour distances from data points and from uniform points. Cluster stability re-clusters subsamples and measures their agreement by adjusted Rand index.'
 tags: [clustering, unsupervised, model-selection, worked-example]
-aliases: ['Hopkins statistic', 'clustering tendency', 'cluster stability', 'visual assessment of cluster tendency', 'VAT', 'resampling stability']
+aliases: ['Hopkins statistic', 'clustering tendency', 'cluster stability', 'visual assessment of cluster tendency', 'resampling stability', 'stability index', 'pvclust']
 requires: [k-means, rand-index-and-adjusted-rand-index]
-related: [choosing-the-number-of-clusters, internal-clustering-indices, hierarchical-clustering, consensus-clustering]
-references: []
-status: stub
-updated: 2026-10-17
+related: [choosing-the-number-of-clusters, internal-clustering-indices, hierarchical-clustering, consensus-clustering, bootstrap]
+references: [hopkins1954, bezdek2002, benhur2002, lange2004, hennig2007, vonluxburg2010, tibshirani2001, suzuki2006, shimodaira2004, fisher1936, sokal1962]
+status: draft
+updated: 2026-12-05
 ---
 
+import { StructureOrNoise } from './StructureOrNoise'
+import { TendencyStability } from './TendencyStability'
+
 <Definition>
-To be written.
+**Clustering tendency** is the degree to which a data set departs from a reference distribution with no groups,
+measured before any clustering is run. **Cluster stability** is the degree to which a clustering method returns the same
+clusters on perturbed copies of the data, such as subsamples or bootstrap samples. A clustering algorithm returns
+clusters on any input, uniform noise included, so neither property can be read off its output.
 </Definition>
 
 ## Intuition
 
+<NoteLink to="k-means" /> with $k = 3$ on uniform noise returns three convex cells of similar size. A dendrogram of
+noise has long branches near the root, and a cut at any height returns clusters. The output of a clustering method
+therefore shows how the method grouped the points. The output does not show whether the data have groups.
+
+Two checks separate structure from artefact. The first compares the data with a reference that has no groups: data
+with clusters have short distances between neighbours inside clusters and long distances across empty space between
+them, and a reference without groups has neither. The second perturbs the data and runs the method again: a cluster
+that reflects structure reappears, and a cluster that the method cut out of noise moves from one perturbation to the
+next. Each check gives a number, and each number means something only beside its value on data without groups.
+
 ## Clustering tendency
+
+### The Hopkins statistic
+
+The **Hopkins statistic** tests whether $n$ points in $\reals^d$ are spread uniformly over their bounding box
+<Cite id="hopkins1954" />. Draw $m$ points uniformly from the bounding box, with $m$ much smaller than $n$, and let
+$u_i$ be the distance from the $i$th of them to its nearest data point. Draw $m$ of the data points and let $w_i$ be the
+distance from the $i$th of them to its nearest other data point. Then
+
+$$
+H = \frac{\sum_{i=1}^m u_i^d}{\sum_{i=1}^m u_i^d + \sum_{i=1}^m w_i^d}.
+$$
+
+Hopkins and Skellam worked in the plane with squared distances; the power $d$ extends the statistic to $d$ dimensions.
+$H$ lies in $[0, 1]$. Clustered data have short within-cluster distances $w_i$ and long distances $u_i$ from empty
+space, so $H$ approaches 1. Regularly spaced data, such as points on a grid, have $w_i$ larger than typical $u_i$ and
+push $H$ towards 0.
+
+Under uniformity $H$ has a known distribution. Model the data as a <NoteLink to="poisson-process">Poisson
+process</NoteLink> of intensity $\lambda$ points per unit volume, and let $v_d$ be the volume of the
+<NoteLink to="vector-norms">unit ball</NoteLink> in $d$ dimensions. The ball of radius $r$ around any fixed location
+contains no data point with probability $e^{-\lambda v_d r^d}$, the Poisson probability of zero points in volume
+$v_d r^d$. So the nearest-point distance $R$ satisfies $\pr(\lambda v_d R^d > t) = e^{-t}$: the quantity
+$\lambda v_d R^d$ is $\Exp(1)$. This holds for $u_i$, measured from a random location. It also holds for $w_i$, measured
+from a data point, because the other points of a Poisson process are again a Poisson process of the same intensity. So
+all $2m$ values $u_i^d$ and $w_i^d$ are independent exponentials with the same rate $\lambda v_d$, when $m$ is small
+enough that the nearest-neighbour balls rarely overlap. A sum of $m$ such exponentials is $\GammaD(m, \lambda v_d)$, and
+for independent gamma variables with the same rate, $G_1/(G_1 + G_2) \sim \Beta(m, m)$. Therefore
+
+$$
+H \sim \Beta(m, m) \quad \text{under uniformity}, \qquad \expect[H] = \tfrac12.
+$$
+
+The <NoteLink to="beta-distribution">beta distribution</NoteLink> gives a <NoteLink to="p-value" /> for the null
+hypothesis of uniformity. In practice $m$ is about $n/10$ and $H$ is averaged over several draws of the probes.
+
+### The reference decides what counts as structure
+
+The Hopkins statistic tests uniformity over the bounding box, not grouping. A single Gaussian is concentrated near its
+mean and sparse near the edges of its box, so its $u_i$ are long and its $w_i$ short, and $H$ is well above $\tfrac12$
+although the data have one group. In the figure below, one Gaussian blob of 150 points in the plane scores
+$H \approx 0.79$. Three blobs whose centres are 4 standard deviations apart score about the same, 0.78, because their
+union fills the box more evenly than one blob does. A high $H$ shows only that the data are not uniform over their
+bounding box.
+
+The <NoteLink to="choosing-the-number-of-clusters">gap statistic</NoteLink> makes the same comparison with uniform
+reference data for every number of clusters $k$ <Cite id="tibshirani2001" />. Its rule can choose $k = 1$, and on
+uniform noise it does. Other tests use a different reference, such as a single Gaussian fitted to the data, or a
+unimodality test on the distances. The choice of reference is part of the question being asked: "not uniform" and
+"more than one group" are different claims.
+
+**Visual assessment of cluster tendency** (VAT) reorders the $n \times n$ matrix of pairwise distances
+so that points close to each other are adjacent, with an ordering built like a minimum spanning tree, and displays it as
+an image <Cite id="bezdek2002" />. Clusters appear as dark blocks on the diagonal. VAT shows the number and sizes of
+groups at a glance for a few thousand points, but it gives no number to test.
 
 ## Stability under resampling
 
-## Worked example
+### Agreement between subsamples
+
+Ben-Hur, Elisseeff and Guyon measure the stability of a method with $k$ clusters by clustering pairs of random
+subsamples and comparing the two labellings on the points both contain <Cite id="benhur2002" />:
+
+1. Draw two subsamples $S_1$ and $S_2$, each a fraction $f$ of the $n$ points without replacement, typically
+   $f = 0.8$.
+2. Cluster each with the same method and the same $k$.
+3. Compare the two labellings on $S_1 \cap S_2$ with the
+   <NoteLink to="rand-index-and-adjusted-rand-index">adjusted Rand index</NoteLink>, which is 1 for identical partitions
+   and 0 for agreement at chance level.
+4. Repeat for $B$ pairs and average.
+
+The mean adjusted Rand index $s_k$ is close to 1 when every subsample yields the same partition. A $k$ larger than the
+number of groups splits some group along an arbitrary line, which moves between subsamples and lowers $s_k$. A $k$
+smaller than the number of groups must merge two groups, and when several merges are equally good the choice moves
+between subsamples too. Lange and colleagues turn the same idea into a prediction problem: a classifier trained on one
+half's clustering predicts labels on the other half, and the disagreement, normalised by its value for random labels,
+measures instability <Cite id="lange2004" />.
+
+### Cluster by cluster
+
+A clustering can be stable as a whole and still contain one unstable cluster. Hennig measures each cluster separately
+<Cite id="hennig2007" />:
+
+1. Cluster the full data into $k$ clusters.
+2. Draw a resample: a <NoteLink to="bootstrap">bootstrap</NoteLink> sample, or a subsample without replacement. Cluster
+   it with the same method and the same $k$.
+3. For each original cluster $C$, keep only its points that are in the resample, $C'$. Find the resampled cluster $D$
+   with the highest **Jaccard similarity** $J(C', D) = \abs{C' \cap D}/\abs{C' \cup D}$.
+4. Repeat for $B$ resamples and average $J$ for each cluster.
+
+A mean Jaccard near 1 means the cluster is recovered almost exactly every time. Hennig counts a cluster as dissolved in
+a resample when its best Jaccard similarity is at most 0.5, and reads a mean of 0.75 or more as a sign of a stable
+cluster.
+
+### Bootstrap p-values for the clusters of a tree
+
+**pvclust** assesses each cluster of a dendrogram with a
+<NoteLink to="parametric-bootstrap-and-bootstrap-hypothesis-tests">bootstrap p-value</NoteLink>
+<Cite id="suzuki2006" />. The bootstrap probability $\text{BP}$ of a cluster is the fraction of bootstrap trees that
+contain exactly that set of points. The bootstrap probability is biased. The multiscale bootstrap corrects the bias by
+resampling $n' = n/\sigma^2$ points for several scales $\sigma^2$, computing
+$z(\sigma^2) = \Phi^{-1}(1 - \text{BP}(\sigma^2))$ with $\Phi$ the standard normal distribution function, and fitting
+$\sigma z(\sigma^2) = v + c\sigma^2$. The **approximately unbiased** (AU) <NoteLink to="p-value">p-value</NoteLink> is
+$1 - \Phi(v - c)$, whereas the plain bootstrap gives $\text{BP} = 1 - \Phi(v + c)$ <Cite id="shimodaira2004" />. The
+parameter $v$ is a signed distance from the data to the boundary of the region of data sets that produce the cluster,
+and $c$ is the curvature of that boundary. A cluster with an AU value above 0.95 is supported at the 5% level.
+
+### What stability does not show
+
+Stability measures reproducibility, not meaning. For k-means on large samples, stability depends mainly on whether the
+objective has a unique global minimum, not on whether $k$ matches the groups in the data <Cite id="vonluxburg2010" />.
+A symmetric data set, such as one round Gaussian, has many equally good partitions and gives unstable clusterings for
+most $k$. A $k$ that is wrong but has a unique optimum gives stable clusterings. Stability is therefore evidence
+against a clustering when it is low, and weak evidence for it when it is high.
+
+<TendencyStability />
+
+In the figure, three unit-variance blobs move apart from one blob ($s = 0$) to three well-separated ones ($s = 8$). The
+Hopkins statistic starts at 0.79 for one blob, dips to 0.72 near $s = 1.5$ as the blobs smear the cloud into a more
+even triangle, and rises to 0.93 at $s = 8$. The stability index for $k = 3$ is 0.76 for one blob: 3-means splits a
+round cloud of 150 points into three sectors whose orientation the sample's irregularities fix fairly well. The index
+for $k = 3$ reaches 0.99 at $s = 4$ and stays near 1, while $k = 2$ stays below 0.6, because two of three equal blobs
+must merge and each subsample picks its own pair. Real structure shows as a stability near 1 that clearly exceeds the
+one-blob value, not as a high value alone.
+
+## Worked example: the Hopkins statistic
+
+Six points in the plane ($d = 2$), in two tight triples: $(0, 0)$, $(0.5, 0)$, $(0, 0.5)$ and $(4, 4)$, $(3.5, 4)$,
+$(4, 3.5)$. The bounding box is $[0, 4]^2$. Take $m = 2$.
+
+- **Sampled data points.** $(0, 0)$ and $(4, 4)$. Each has its nearest neighbour at distance $w = 0.5$, so
+  $\sum w_i^2 = 0.25 + 0.25 = 0.5$.
+- **Uniform points.** Suppose the two uniform draws are $(2, 1)$ and $(1, 3)$. The nearest data point to $(2, 1)$ is
+  $(0.5, 0)$, with $u_1^2 = 1.5^2 + 1^2 = 3.25$. The nearest data points to $(1, 3)$ are $(0, 0.5)$ and $(3.5, 4)$,
+  tied, with $u_2^2 = 1^2 + 2.5^2 = 7.25$. So $\sum u_i^2 = 10.5$.
+- **Statistic.** $H = 10.5/(10.5 + 0.5) = 0.955$.
+
+Under uniformity $H \sim \Beta(2, 2)$, with density $6h(1 - h)$ and distribution function $3h^2 - 2h^3$. The
+probability of a value at least as large is $1 - (3 \cdot 0.955^2 - 2 \cdot 0.955^3) = 0.006$. With only two draws of
+each kind, one test is noisy; in practice $m$ is about $n/10$ and $H$ is averaged over several draws. The numbers match
+SciPy's `cKDTree` <NoteLink to="nearest-neighbour-search">nearest-neighbour search</NoteLink> and `scipy.stats.beta`.
+
+## Checking a hierarchical clustering
+
+The checks apply to any method. The figure below runs one pipeline on two data sets of the same size $n$ and dimension
+$d$: standardise each feature to mean 0 and standard deviation 1, build an
+<NoteLink to="hierarchical-clustering">agglomerative tree</NoteLink>, cut it.
+
+- **Structured data.** Fisher's Iris data <Cite id="fisher1936" />: 150 flowers, 50 from each of three species of iris
+  (setosa, versicolor, virginica), with four measurements in centimetres (sepal length, sepal width, petal length,
+  petal width). The alternative is three Gaussian clusters with unit variance whose centres form a triangle of side 6
+  in the first two coordinates.
+- **Random data.** $n$ points drawn uniformly from the bounding box of the standardised structured data, or from a
+  single standard Gaussian in $d$ dimensions. Neither has groups.
+
+<StructureOrNoise />
+
+The two dendrograms look alike. Both end in a few long branches near the root, and both give clean-looking clusters
+when cut. The checks in the table tell them apart.
+
+**The jump at the cut.** Let $h_1 \le h_2 \le \dots \le h_{n-1}$ be the merge heights. A cut with $k$ clusters applies
+the first $n - k$ merges. The **jump ratio** at that cut is $h_{n-k+1}/h_{n-k}$: the height of the first merge above the
+cut divided by the height of the last merge below it. A large ratio is a long vertical gap in the dendrogram, the usual
+visual cue for a natural cut. Noise also produces jumps near the root, because few merges happen there. With Ward's
+linkage the merge cost grows with the cluster sizes, so the last merges are the tallest on any data. On uniform noise of
+the size and shape of the standardised Iris data, the Ward jump ratio at $k = 2$ has median 1.14 and 95th percentile
+1.32 over 200 draws. On Iris it is 2.16, well outside that range.
+
+**Cophenetic correlation.** The correlation between the original distances and the heights at which pairs first join
+<Cite id="sokal1962" /> measures how faithfully the tree reproduces the distances, not whether groups exist. On
+standardised Iris it is 0.75 to 0.85 across the four linkages; on uniform noise of the same shape it is about 0.5 with
+Ward's linkage. The <NoteLink to="hierarchical-clustering">hierarchical clustering</NoteLink> note treats it as a
+property of the dendrogram.
+
+**Gap statistic with the same linkage.** Here $W_k$, the within-cluster sum of squares of the $k$-cluster cut, is
+compared with its mean over 10 uniform reference sets clustered with the same linkage. The rule chooses $k = 1$ for
+uniform noise. A single Gaussian is not uniform, so its gap is positive for every $k$; the gap falls as $k$ grows, and
+the rule still chooses $k = 1$.
+
+**Hopkins and stability.** The Hopkins statistic is about 0.99 for Iris and about 0.5 for uniform noise, with $m = n/10$
+and the mean over 10 draws, and between about 0.8 and 0.95 for one Gaussian. The table's stability is Hennig's mean
+Jaccard over 20 subsamples of 80% of the points, averaged over clusters. With Ward's linkage, Iris cut into two clusters
+scores about 0.99 and uniform noise about 0.45 to 0.65. Single linkage on noise splits off one or two outlying points
+and keeps everything else in one cluster. The same split recurs in every subsample, so its stability is close to 1. The
+cluster sizes in the table show this failure: a "clustering" of 149 points and 1 point is not a finding.
+
+**Reading the Iris result.** Iris cut into two clusters with Ward's linkage separates the 49 setosa flowers from the
+rest (one setosa flower falls with the other species). The jump ratio and the stability support this split. Cut into
+three clusters, Ward returns groups of 49, 30 and 71 flowers. The second and third mix versicolor and virginica (27 and
+23 versicolor with 2 and 48 virginica), and their stability falls to about 0.7. Iris has three species but two
+well-separated groups in these four measurements, because versicolor and virginica overlap in sepal and petal size. The
+three-cluster cut looks as clean in the dendrogram as the two-cluster cut. Only the checks, and the species labels, show
+that the third cluster is not supported by the data. The gap rule is no guide to the species count either: on Iris it
+chooses $k = 2$ with single and average linkage and $k = 4$ or 5 with complete and Ward linkage, because the elongated
+versicolor and virginica cloud departs from uniformity at several scales.
 
 ## Assumptions
 
+- **A meaningful reference.** Tendency tests compare with a reference, usually uniform over the bounding box. The
+  verdict is "not like the reference", and a different reference gives a different verdict.
+- **Few probes.** The $\Beta(m, m)$ law of the Hopkins statistic holds when the $m$ probes' nearest-neighbour balls
+  rarely overlap, so $m$ must be small compared with $n$.
+- **Resamples resemble the population.** Subsamples of 80% of the points behave like new samples only when $n$ is
+  large enough that small clusters keep enough points in every subsample.
+- **The same method throughout.** Stability is a property of a method on a data set. The same data can be stable for
+  k-means with $k = 2$ and unstable for single linkage with $k = 3$.
+
 ## Pitfalls
+
+- **High $H$ without groups.** Any non-uniform density, such as one Gaussian or a skewed cloud, gives $H$ well above
+  $\tfrac12$. Clustering tendency is necessary for clusters but not sufficient.
+- **Bounding box and outliers.** One outlier stretches the bounding box, fills it with empty space and raises $H$.
+  Standardise, remove extreme outliers, or draw the probes from a tighter region.
+- **Stable artefacts.** Single linkage peeling off outliers, Ward's linkage halving a uniform cloud into equal parts,
+  and k-means splitting an elongated cloud at its waist all recur in every subsample. Read stability together with the
+  cluster sizes and with the value on a no-group reference.
+- **Stability can favour small $k$.** The coarsest split of a data set is often the most reproducible one, so $k = 2$
+  can score highest without being the best description. Compare $s_k$ across $k$ together with the reference curve.
+- **High dimension.** In many dimensions most of the bounding box lies far from every data point, so uniform probes are
+  far from the data and $H$ approaches 1 for almost any data that are not uniform; see
+  <NoteLink to="clustering-in-high-dimensions" />.

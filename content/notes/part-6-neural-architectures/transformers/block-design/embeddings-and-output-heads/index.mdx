@@ -17,11 +17,20 @@ aliases:
 requires: [transformer, softmax-and-log-sum-exp]
 partOf: [modern-decoder-block]
 related:
-  [tokenisation, maximal-update-parameterisation, residual-stream-view, autoregressive-transformer-language-model]
+  [
+    tokenisation,
+    maximal-update-parameterisation,
+    residual-stream-view,
+    logit-lens,
+    autoregressive-transformer-language-model,
+    transformer-parameter-and-flop-accounting,
+  ]
 references: [press2017, vaswani2017, radford2019, chowdhery2022, touvron2023, grattafiori2024, gemmateam2024]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-05
 ---
+
+import { EmbeddingShare } from './EmbeddingShare'
 
 <Definition>
 The **input embedding** is a matrix $\Emat \in \reals^{V \times d}$ whose row $\evec_w$ is the vector for token $w$ of a
@@ -32,11 +41,15 @@ tying** uses one matrix for both, $\Umat = \Emat^\tr$ <Cite id="press2017" />.
 
 ## Intuition
 
-The input embedding gives each token's contribution to the residual stream. The output head scores how well the final
-hidden state predicts each token. Column $\uvec_w$ of $\Umat$ is a direction in the hidden space, and the logit of $w$
-is the dot product $\hvec \cdot \uvec_w$. Both matrices hold one $d$-vector per token. Tokens that are interchangeable
-in context should have similar output vectors, and tokens with similar meaning should have similar input vectors. Press
-and Wolf argued that these are close enough to share <Cite id="press2017" />.
+The input embedding gives each token's contribution to the <NoteLink to="residual-connections">residual
+stream</NoteLink>. The output head scores how well the final hidden state predicts each token. Column $\uvec_w$ of
+$\Umat$ is a direction in the hidden space, and the logit of $w$ is the dot product $\hvec \cdot \uvec_w$. Both matrices
+hold one $d$-vector per token. Tokens that are interchangeable in context should have similar output vectors, and tokens
+with similar meaning should have similar input vectors. Press and Wolf argued that these are close enough to share
+<Cite id="press2017" />. Because the head reads any vector of the residual stream, it can also be applied to the state
+after an intermediate block, which gives that block's current
+<NoteLink to="autoregressive-transformer-language-model">next-token prediction</NoteLink>; this is the
+<NoteLink to="logit-lens">logit lens</NoteLink>.
 
 ## Weight tying
 
@@ -100,6 +113,22 @@ GPT-2 small's 124,439,808 parameters and Llama 2 7B's 6,738,415,616 are the coun
 matrices respectively <Cite id="radford2019" /> <Cite id="touvron2023" />. Gemma 2 reports 590,118,912 embedding
 parameters for its 2B model, $256{,}128 \times 2{,}304$, and states that its embeddings are tied
 <Cite id="gemmateam2024" />.
+
+The share follows from the two growth rates. With about $12d^2$
+parameters in each of $L$ blocks ($4d^2$ in attention and $8d^2$ in the feed-forward layer), the vocabulary matrices
+hold a fraction
+
+$$
+\frac{V}{V + 12Ld} \ \text{(tied)}, \qquad \frac{2V}{2V + 12Ld} \ \text{(untied)}
+$$
+
+of all parameters. The blocks grow as $Ld^2$ and the vocabulary matrices as $Vd$, so the share falls with width and
+depth and rises with the vocabulary. For Llama 3 8B, $12Ld = 1{,}572{,}864$ and $2V = 256{,}512$, so the approximation
+gives 14.0% against the published 13.1%; each real block has 218.1 million parameters rather than $12d^2 = 201.3$
+million, because its feed-forward width of 14,336 exceeds $8d/3$ by more than <Gloss name="gqa">grouped-query
+attention</Gloss> saves in the key and value projections.
+
+<EmbeddingShare />
 
 An untied head costs $Vd$ parameters but no extra compute: the logits need the product $\hvec\Umat$ either way. It frees
 the input rows to specialise as stream contributions and the output columns as prediction directions.

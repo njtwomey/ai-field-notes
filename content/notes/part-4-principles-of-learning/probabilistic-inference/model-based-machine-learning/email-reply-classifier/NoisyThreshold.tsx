@@ -1,63 +1,106 @@
-import { useMemo } from 'react'
-import { Curve, Figure, float, formatNumber, Handle, Plot, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { DraggableLine, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
 import { Phi, grid } from '../_shared/gaussian'
 
 const S = grid(-10, 10, 201)
 
 /** Why the classifier adds noise before the threshold: the step becomes a probit curve whose width is the noise. */
 export function NoisyThreshold() {
-  const state = useFigureState({
-    threshold: slider(-6, 6, 2, { step: 0.1, label: 'threshold θ', format: (v) => v.toFixed(1) }),
-    noiseVar: float(10, { min: 0.1, max: 30, step: 0.1, label: 'noise variance σ²', format: (v) => v.toFixed(1) }),
-    weightVar: float(0, {
-      min: 0,
-      max: 10,
-      step: 0.1,
-      label: 'score variance from the weights',
-      format: (v) => v.toFixed(1),
-    }),
-  })
+  const t = useTokens()
+  const { values, set } = useParams({ threshold: 2, noiseVar: 10, weightVar: 0 })
 
-  const series = useMemo(() => {
-    const sd = Math.sqrt(state.noiseVar)
-    const sdAll = Math.sqrt(state.noiseVar + state.weightVar)
-    return [
-      { name: 'no noise (step)', x: S, y: S.map((s) => (s > state.threshold ? 1 : 0)), muted: true },
-      { name: 'noisy score', x: S, y: S.map((s) => Phi((s - state.threshold) / sd)), slot: 0 },
-      {
-        name: 'noisy score, uncertain weights',
-        x: S,
-        y: S.map((s) => Phi((s - state.threshold) / sdAll)),
-        slot: 1,
-        dashed: true,
-      },
-    ] as const
-  }, [state.threshold, state.noiseVar, state.weightVar])
+  const curves = useMemo(() => {
+    const sd = Math.sqrt(values.noiseVar)
+    const sdAll = Math.sqrt(values.noiseVar + values.weightVar)
+    return {
+      step: S.map((s) => (s > values.threshold ? 1 : 0)),
+      noisy: S.map((s) => Phi((s - values.threshold) / sd)),
+      uncertain: S.map((s) => Phi((s - values.threshold) / sdAll)),
+    }
+  }, [values.threshold, values.noiseVar, values.weightVar])
 
-  const xAxis = useAxis({ label: 'score', range: [-10, 10] })
-  const yAxis = useAxis({ label: 'P(reply)', range: [0, 1] })
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'no noise (step)', x: S, y: curves.step, colour: t.muted, width: 1, opacity: 0.7 },
+            { name: 'noisy score', x: S, y: curves.noisy, colour: t.tab0, width: 2 },
+            {
+              name: 'noisy score, uncertain weights',
+              x: S,
+              y: curves.uncertain,
+              colour: t.tab1,
+              width: 2,
+              dash: 'dashed',
+            },
+          ]),
+        ],
+        { figure: fig, x: { label: 'score', limits: [-10, 10] }, y: { label: 'P(reply)', limits: [0, 1] } },
+      ),
+    [curves, t],
+  )
+
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="From a hard threshold to a reply probability"
-      state={state}
       caption="The reply probability as a function of an email's score. Without noise, the model says reply exactly when the score passes the threshold, and one mislabelled email has probability zero. Gaussian noise of variance σ² turns the step into Φ((score − θ)/σ). Uncertainty about the weights adds its variance to σ² and flattens the curve further, so an unfamiliar email gets a less extreme prediction. Drag the threshold line."
-
-      readouts={
+      controls={
         <>
-          <Readout label="P(reply | score 0)" value={formatNumber(Phi(-state.threshold / Math.sqrt(state.noiseVar)))} />
-          <Readout
-            label="P(reply | score 5)"
-            value={formatNumber(Phi((5 - state.threshold) / Math.sqrt(state.noiseVar)))}
+          <NumberField
+            label="threshold θ"
+            value={values.threshold}
+            onChange={(v) => set({ threshold: v })}
+            min={-6}
+            max={6}
+            step={0.1}
+            format={(v) => v.toFixed(1)}
+          />
+          <NumberField
+            label="noise variance σ²"
+            value={values.noiseVar}
+            onChange={(v) => set({ noiseVar: v })}
+            min={0.1}
+            max={30}
+            step={0.1}
+            format={(v) => v.toFixed(1)}
+          />
+          <NumberField
+            label="score variance from the weights"
+            value={values.weightVar}
+            onChange={(v) => set({ weightVar: v })}
+            min={0}
+            max={10}
+            step={0.1}
+            format={(v) => v.toFixed(1)}
           />
         </>
       }
+      readouts={[
+        { label: 'P(reply | score 0)', value: formatNumber(Phi(-values.threshold / Math.sqrt(values.noiseVar))) },
+        { label: 'P(reply | score 5)', value: formatNumber(Phi((5 - values.threshold) / Math.sqrt(values.noiseVar))) },
+      ]}
     >
-      <Plot x={xAxis} y={yAxis}>
-        <Curve {...series[0]} />
-        <Curve {...series[1]} />
-        <Curve {...series[2]} />
-        <Handle {...state.handle('threshold', { label: 'threshold' })} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart
+        aspect={720 / 280}
+        build={build}
+        overlay={
+          <DraggableLine
+            axis="x"
+            value={values.threshold}
+            onChange={(v) => set({ threshold: v })}
+            min={-6}
+            max={6}
+            step={0.1}
+            label="threshold"
+          />
+        }
+      />
+    </FigureFrame>
   )
 }

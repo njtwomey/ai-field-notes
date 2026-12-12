@@ -1,20 +1,18 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
+import palette from '@design/palette.json'
+import { linspace, toFlat } from 'omai-engine/tensor'
+import { cartesian, type Curve, heatmap, lines, points } from 'omai-render/charts'
+import { extentOf, type Figure, type Range, unionRange } from 'omai-render/figure'
 import {
-  choice,
-  Figure,
-  float,
-  formatNumber,
-  Handle,
-  int,
-  Plot,
-  Raster,
-  Readout,
-  seriesLayers,
-  type SeriesSpec,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
-import { linspace, toFlat } from 'aifn-compute/foundation/tensor'
+  Choice,
+  DraggablePoints,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
 
 type Vec = [number, number]
 type Variant = 'strong' | 'convex'
@@ -28,10 +26,15 @@ const FLOOR = 1e-14
 const TARGET = 1e-6
 
 const METHODS = [
-  { id: 'gd', label: 'gradient descent', slot: 1 },
-  { id: 'hb', label: 'heavy ball', slot: 2 },
-  { id: 'nag', label: 'Nesterov', slot: 3 },
+  { id: 'gd', label: 'gradient descent', slot: 'tab1' },
+  { id: 'hb', label: 'heavy ball', slot: 'tab2' },
+  { id: 'nag', label: 'Nesterov', slot: 'tab3' },
 ] as const
+
+const VARIANTS: { value: Variant; label: string }[] = [
+  { value: 'strong', label: 'knows μ' },
+  { value: 'convex', label: 'convex schedule' },
+]
 
 const clamp = (v: number) => Math.round(Math.min(Math.max(v, RANGE[0]), RANGE[1]) * 100) / 100
 
@@ -77,37 +80,33 @@ function run(method: (typeof METHODS)[number]['id'], mu: number, start: Vec, ste
   return { path, values }
 }
 
+/** A range that covers every range shown so far and never shrinks, so the axes hold still while the controls move. */
+function useHeld(fit: Range): Range {
+  const [held, setHeld] = useState<Range>(fit)
+  const next = unionRange([held, fit]) ?? fit
+  if (next[0] !== held[0] || next[1] !== held[1]) setHeld(next)
+  return next
+}
+
+/** The whole decades around the positive values, for a log axis. */
+function decades(values: readonly number[]): Range {
+  const [lo, hi] = extentOf(values.filter((v) => v > 0)) ?? [0.1, 1]
+  return [10 ** Math.floor(Math.log10(lo)), 10 ** Math.ceil(Math.log10(hi))]
+}
+
 export function AccelerationExplorer() {
-  const state = useFigureState({
-    logKappa: float(2, {
-      min: 0.5,
-      max: 3,
-      step: 0.05,
-      label: 'condition number κ = L/μ',
-      points_per_decade: 2,
-      logTransform: 'value-is-log',
-      format: (v) => formatNumber(10 ** v),
-    }),
-    steps: int(150, { min: 20, max: 500, step: 10, label: 'iterations' }),
-    variant: choice<Variant>(
-      [
-        { value: 'strong', label: 'knows μ' },
-        { value: 'convex', label: 'convex schedule' },
-      ],
-      'strong',
-      { label: 'Nesterov momentum' },
-    ),
-  })
+  const tokens = useTokens()
+  const { values: state, set } = useParams({ logKappa: 2, steps: 150, variant: 'strong' as Variant })
   const [start, setStart] = useState<Vec>([-1, 0.8])
 
   const kappa = 10 ** state.logKappa
   const mu = L / kappa
 
-  const grid = useMemo(() => {
+  const surface = useMemo(() => {
     const x = toFlat(linspace(RANGE[0], RANGE[1], GRID))
     const y = toFlat(linspace(RANGE[0], RANGE[1], GRID))
     const z = y.map((yv) => x.map((xv) => Math.log10(0.5 * (mu * xv * xv + L * yv * yv) + 1e-4)))
-    return { x, y, z }
+    return heatmap(z, { x, y, ramp: palette.sequential, label: 'log₁₀ f' })
   }, [mu])
 
   const runs = useMemo(
@@ -115,21 +114,31 @@ export function AccelerationExplorer() {
     [mu, start, state.steps, state.variant],
   )
 
-  const overlay = useMemo(
-    (): SeriesSpec[] => [
-      ...METHODS.map((m, i): SeriesSpec => ({
-        name: m.label,
-        type: 'line',
-        x: runs[i].path.map((p) => p[0]),
-        y: runs[i].path.map((p) => p[1]),
-        slot: m.slot,
-      })),
-      { name: 'minimum', type: 'scatter', x: [0], y: [0], emphasis: true },
-    ],
-    [runs],
+  const buildPaths = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          surface,
+          lines(
+            METHODS.map((m, i) => ({
+              name: m.label,
+              x: runs[i].path.map((p) => p[0]),
+              y: runs[i].path.map((p) => p[1]),
+              colour: tokens[m.slot],
+            })),
+          ),
+          points([{ name: 'minimum', x: [0], y: [0], colour: tokens.fg }]),
+        ],
+        {
+          figure: fig,
+          x: { label: 'x (flat, curvature μ)', limits: RANGE },
+          y: { label: 'y (steep, curvature L)', limits: RANGE },
+        },
+      ),
+    [surface, runs, tokens],
   )
 
-  const curves = useMemo((): SeriesSpec[] => {
+  const curves = useMemo((): { list: Curve[]; values: number[] } => {
     const f0 = runs[0].values[0]
     const r2 = start[0] ** 2 + start[1] ** 2
     const ks = Array.from({ length: state.steps + 1 }, (_, k) => k)
@@ -142,54 +151,91 @@ export function AccelerationExplorer() {
           : Math.min(f0, (2 * L * r2) / (k + 1) ** 2),
       ),
     )
-    return [
-      ...METHODS.map((m, i): SeriesSpec => ({
-        name: m.label,
-        type: 'line',
-        x: ks,
-        y: runs[i].values.map(floor),
-        slot: m.slot,
-      })),
-      { name: 'bound: gradient descent', type: 'line', x: ks, y: gdBound, slot: 1, dashed: true },
-      { name: 'bound: Nesterov', type: 'line', x: ks, y: nagBound, slot: 3, dashed: true },
-    ]
-  }, [runs, start, state.steps, mu, state.variant])
+    const values = runs.map((r) => r.values.map(floor))
+    return {
+      list: [
+        ...METHODS.map((m, i): Curve => ({ name: m.label, x: ks, y: values[i], colour: tokens[m.slot] })),
+        { name: 'bound: gradient descent', x: ks, y: gdBound, colour: tokens.tab1, dash: 'dashed' },
+        { name: 'bound: Nesterov', x: ks, y: nagBound, colour: tokens.tab3, dash: 'dashed' },
+      ],
+      values: [...values.flat(), ...gdBound, ...nagBound],
+    }
+  }, [runs, start, state.steps, mu, state.variant, tokens])
+
+  const kRange = useHeld([0, state.steps])
+  const top = useHeld(decades(curves.values))
+  const buildCurves = useCallback(
+    (fig: Figure) =>
+      cartesian([lines(curves.list)], {
+        figure: fig,
+        x: { label: 'iteration k', limits: kRange },
+        y: { label: 'f − f*', scale: 'log', limits: [FLOOR, top[1]] },
+      }),
+    [curves, kRange, top],
+  )
 
   const stepsTo = (values: number[]) => {
     const hit = values.findIndex((v) => v <= TARGET * values[0])
     return hit < 0 ? `> ${state.steps}` : String(hit)
   }
 
-  const xAxis = useAxis({ label: 'x (flat, curvature μ)' })
-  const yAxis = useAxis({ label: 'y (steep, curvature L)' })
-  const xAxis2 = useAxis({ label: 'iteration k', hold: 'union' })
-  const yAxis2 = useAxis({ label: 'f − f*', range: [FLOOR, undefined], hold: 'union', log: true })
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Acceleration on an ill-conditioned quadratic"
-      state={state}
       caption="Left: log₁₀ f for f = ½(μx² + y²), with each method's path from the same start; drag the start point to move it. Right: f − f* per iteration on a log scale, with the guaranteed bounds dashed. Gradient descent uses step 1/L; heavy ball uses Polyak's tuned step and momentum; Nesterov uses step 1/L with momentum (√κ − 1)/(√κ + 1) when μ is known, or the (t_k − 1)/t_{k+1} schedule when it is not. Raise κ and compare the slopes."
-
-      readouts={
+      controls={
         <>
-          <Readout label="κ" value={formatNumber(kappa)} />
-          <Readout label="√κ" value={formatNumber(Math.sqrt(kappa))} />
-          {METHODS.map((m, i) => (
-            <Readout key={m.id} label={`${m.label}: steps to 10⁻⁶ f₀`} value={stepsTo(runs[i].values)} />
-          ))}
+          <NumberField
+            label="condition number κ = L/μ"
+            value={kappa}
+            onChange={(v) => set({ logKappa: Math.round(Math.log10(v) * 20) / 20 })}
+            min={10 ** 0.5}
+            max={1000}
+            log
+          />
+          <NumberField
+            label="iterations"
+            value={state.steps}
+            onChange={(steps) => set({ steps })}
+            min={20}
+            max={500}
+            step={10}
+            integer
+          />
+          <Choice
+            label="Nesterov momentum"
+            value={state.variant}
+            options={VARIANTS}
+            onChange={(variant) => set({ variant })}
+          />
         </>
       }
+      readouts={[
+        { label: 'κ', value: formatNumber(kappa) },
+        { label: '√κ', value: formatNumber(Math.sqrt(kappa)) },
+        ...METHODS.map((m, i) => ({ label: `${m.label}: steps to 10⁻⁶ f₀`, value: stepsTo(runs[i].values) })),
+      ]}
     >
       <div className="grid gap-4 md:grid-cols-2">
-        <Plot x={xAxis} y={yAxis} height={360}>
-          <Raster x={grid.x} y={grid.y} z={grid.z} valueLabel={'log₁₀ f'} />
-          {seriesLayers(overlay, { live: true })}
-          <Handle kind="point" at={start} label="start" onDrag={([x, y]) => setStart([clamp(x), clamp(y)])} />
-        </Plot>
-        <Plot x={xAxis2} y={yAxis2} height={360}>
-          {seriesLayers(curves)}
-        </Plot>
+        <ResponsiveChart
+          aspect={1}
+          build={buildPaths}
+          overlay={
+            <DraggablePoints
+              points={[start]}
+              onChange={(pts) => {
+                const p = pts[0]
+                if (p) setStart([clamp(p[0]), clamp(p[1])])
+              }}
+              colour={tokens.fg}
+              labels={['start']}
+            />
+          }
+        />
+        <ResponsiveChart aspect={1} build={buildCurves} />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

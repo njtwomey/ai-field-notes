@@ -130,7 +130,7 @@ export function moduleLabel(module: string): string {
 /** The breadcrumb / kicker for a module: e.g. "Part I · Mathematics · Linear algebra". */
 export function importPath(module: string): string {
   const f = familyOf(module)
-  if (!f || f.id === OTHER_FAMILY || f.id === LAB_FAMILY) return module || 'aifn lab'
+  if (!f || f.id === OTHER_FAMILY || f.id === LAB_FAMILY) return module || 'omai lab'
   const part = TAXONOMY.find((p) => p.id === f.id)
   const prefix = part ? part.roman : f.title
   if (module === f.id) return prefix

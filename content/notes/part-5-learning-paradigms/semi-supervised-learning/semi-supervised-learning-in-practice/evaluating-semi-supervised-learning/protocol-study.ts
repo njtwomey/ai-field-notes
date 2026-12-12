@@ -5,20 +5,21 @@
  * figure then selects settings by validation accuracy, for the semi-supervised method over the whole grid and for the
  * baseline over a random subset of the grid of a given size.
  */
-import { moons } from 'aifn-methods/data'
-import { pointAffinity } from 'aifn-compute/graph/propagation'
-import { gram, rbf } from 'aifn-compute/learning/kernels'
-import { child, stream } from 'aifn-compute/foundation/random'
-import { matmul, tensor, toArray, toFlat, type Tensor } from 'aifn-compute/foundation/tensor'
-import { laplacianRegularisedLeastSquares } from 'aifn-methods/learning/semi-supervised'
-import { laplacian } from 'aifn-compute/graph/matrices'
-import { semiSupervisedSplit } from 'aifn-methods/data/synthetic'
+import { generate, semiSupervisedSplit, xyClasses } from 'omai-engine/data'
+import { moons } from 'omai-engine/datasets'
+import { crossGram, rbfKernel } from 'omai-engine/kernels'
+import { laplacianRlsAlgorithm } from 'omai-engine/learn'
+import { keyFromPath } from 'omai-engine/random'
+import { asTensor, matmul, tensor, toFlat, type Tensor, type TensorLike, type Value } from 'omai-engine/tensor'
+import { runAlgorithm } from 'omai-engine/trace'
 
 export const POINTS = 100
 export const NOISE = 0.1
 export const TEST_POINTS = 1000
 export const LARGE_VALIDATION = 500
 export const GAMMA_I = 1e4
+const GRAPH_SIGMA = 0.2
+const GRAPH_NEIGHBOURS = 8
 export const REPEATS = 5
 export const LABEL_COUNTS = [1, 2, 4, 8, 16]
 /** The hyperparameter grid: kernel lengthscale ℓ and ambient weight γ_A. */
@@ -41,6 +42,32 @@ export interface Scores {
 /** scores[method][label count][repeat][config]. */
 export type Study = Record<'supervised' | 'semiSupervised', Scores[][][]>
 
+/** n points of two moons from the key at `path` below seed 0. */
+const twoMoons = (n: number, ...path: (string | number)[]) =>
+  generate(moons, { knobs: { n, noise: NOISE }, key: keyFromPath(0, ...path) }).data
+
+/**
+ * The LapRLS coefficients α (one per point) for targets with -1 on the unlabelled rows: classes 0 and 1 become
+ * targets −1 and +1, and γ_I = 0 gives kernel ridge regression on the labelled rows (α = 0 elsewhere).
+ */
+function lapRlsAlpha(x: TensorLike, labels: number[], lengthscale: number, gammaA: number, gammaI: number): Tensor {
+  const algorithm = laplacianRlsAlgorithm(
+    { x, y: labels },
+    {
+      kernel: 'rbf',
+      gamma: 1 / (2 * lengthscale ** 2),
+      degree: 3,
+      coef0: 1,
+      gammaA,
+      gammaI,
+      nNeighbors: GRAPH_NEIGHBOURS,
+      graphGamma: 1 / (2 * GRAPH_SIGMA ** 2),
+      normalised: false,
+    },
+  )
+  return tensor(runAlgorithm(algorithm, { maxSteps: 1 }).state.alpha)
+}
+
 const signAccuracy = (f: ArrayLike<number>, y: ArrayLike<number>) => {
   let right = 0
   for (let i = 0; i < y.length; i++) if ((f[i] > 0 ? 1 : 0) === y[i]) right++
@@ -49,56 +76,43 @@ const signAccuracy = (f: ArrayLike<number>, y: ArrayLike<number>) => {
 
 /** Run the whole study (about half a second). */
 export function runStudy(seed: number): Study {
-  const root = stream(seed)
-  const test = moons(child(root, 'test'), { n: TEST_POINTS, noise: NOISE, spacing: 'random' })
-  const large = moons(child(root, 'validation'), { n: LARGE_VALIDATION, noise: NOISE, spacing: 'random' })
+  const test = twoMoons(TEST_POINTS, seed, 'test')
+  const large = twoMoons(LARGE_VALIDATION, seed, 'validation')
   const yTest = toFlat(test.y)
   const yLarge = toFlat(large.y)
   const study: Study = { supervised: LABEL_COUNTS.map(() => []), semiSupervised: LABEL_COUNTS.map(() => []) }
   for (let r = 0; r < REPEATS; r++) {
-    const s = child(root, 'repeat', r)
-    const d = moons(child(s, 'data'), { n: POINTS, noise: NOISE, spacing: 'random' })
+    const d = twoMoons(POINTS, seed, 'repeat', r, 'data')
     const y = toFlat(d.y)
-    const targets = y.map((v) => (v === 1 ? 1 : -1))
-    const lap = laplacian(pointAffinity(d.x, { gamma: 1 / (2 * 0.2 ** 2), neighbours: 8 }))
-    const kernels = new Map<number, { K: Tensor; Kt: Tensor; Kv: Tensor; rows: number[][] }>()
+    const kernels = new Map<number, { Kt: Value; Kv: Value }>()
     for (const [ls] of CONFIGS)
       if (!kernels.has(ls)) {
-        const k = rbf({ lengthscale: ls })
-        const K = gram(k, d.x)
-        kernels.set(ls, { K, Kt: gram(k, test.x, d.x), Kv: gram(k, large.x, d.x), rows: toArray(K) as number[][] })
+        const k = rbfKernel({ lengthScale: ls })
+        kernels.set(ls, { Kt: asTensor(crossGram(k, test.x, d.x)), Kv: asTensor(crossGram(k, large.x, d.x)) })
       }
     LABEL_COUNTS.forEach((m, mi) => {
-      const split = semiSupervisedSplit(child(s, 'split', m), y, m)
-      const small = moons(child(s, 'small-validation', m), { n: 2 * m, noise: NOISE, spacing: 'random' })
+      const split = semiSupervisedSplit(xyClasses(d.x, y), {
+        labelled: 2 * m,
+        stratify: true,
+        key: keyFromPath(0, seed, 'repeat', r, 'split', m),
+      })
+      const labels = y.map(() => -1)
+      for (const i of split.labelledIndices) labels[i] = y[i]
+      const small = twoMoons(2 * m, seed, 'repeat', r, 'small-validation', m)
       const ySmall = toFlat(small.y)
-      const L = split.labelled
       const sup: Scores[] = []
       const ssl: Scores[] = []
       for (const [ls, gammaA] of CONFIGS) {
         const g = kernels.get(ls)!
-        const Ks = gram(rbf({ lengthscale: ls }), small.x, d.x)
+        const Ks = crossGram(rbfKernel({ lengthScale: ls }), small.x, d.x)
         const score = (alpha: Tensor): Scores => ({
           test: signAccuracy(toFlat(matmul(g.Kt, alpha)), yTest),
           large: signAccuracy(toFlat(matmul(g.Kv, alpha)), yLarge),
           small: signAccuracy(toFlat(matmul(Ks, alpha)), ySmall),
         })
-        // Kernel ridge regression on the labelled points: LapRLS on those points alone with no graph term.
-        const KLL = L.map((i) => L.map((j) => g.rows[i][j]))
-        const zero = L.map(() => L.map(() => 0))
-        const krr = laplacianRegularisedLeastSquares(
-          KLL,
-          zero,
-          L.map((i) => targets[i]),
-          L.map((_, q) => q),
-          { gammaA, gammaI: 0 },
-        )
-        const a = toFlat(krr.alpha)
-        const full = new Array<number>(POINTS).fill(0)
-        L.forEach((i, q) => (full[i] = a[q]))
-        sup.push(score(tensor(full)))
-        const lapRls = laplacianRegularisedLeastSquares(g.K, lap, targets, L, { gammaA, gammaI: GAMMA_I })
-        ssl.push(score(lapRls.alpha))
+        // Kernel ridge regression on the labelled points: LapRLS with no graph term.
+        sup.push(score(lapRlsAlpha(d.x, labels, ls, gammaA, 0)))
+        ssl.push(score(lapRlsAlpha(d.x, labels, ls, gammaA, GAMMA_I)))
       }
       study.supervised[mi].push(sup)
       study.semiSupervised[mi].push(ssl)

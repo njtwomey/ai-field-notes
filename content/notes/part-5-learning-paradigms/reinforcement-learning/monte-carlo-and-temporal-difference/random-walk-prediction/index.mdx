@@ -1,26 +1,138 @@
 ---
 title: 'Prediction on a random walk'
 kind: example
-summary: 'On a 19-state random walk that pays 1 at the right end, TD(0), $n$-step TD, TD(λ) and Monte Carlo estimate state values from the same episodes. Error curves over the step size show bootstrapping learning faster and intermediate $n$ and λ doing best.'
+summary: 'On a 19-state random walk that pays −1 off the left end and +1 off the right, TD(0), $n$-step TD, TD(λ) and Monte Carlo estimate state values from the same episodes. Error curves show bootstrapping learning faster and intermediate $n$ and λ doing best.'
 tags: [reinforcement-learning, temporal-difference, worked-example]
 aliases: ['random walk prediction', 'TD versus Monte Carlo']
 requires: [temporal-difference-learning, n-step-bootstrapping, eligibility-traces]
-related: [monte-carlo-prediction-and-control]
-references: []
-status: stub
-updated: 2026-10-17
+partOf: [reinforcement-learning]
+related: [monte-carlo-prediction-and-control, markov-chain]
+references: [sutton2018, sutton1988, vanseijen2014]
+status: draft
+updated: 2026-12-05
 ---
 
+import { WalkRace } from './WalkRace'
+
 <Definition>
-To be written.
+The **<NoteLink to="random-walk">random walk</NoteLink>** is the standard test of value prediction in
+<Gloss name="rl">reinforcement learning</Gloss>. A row of states ends in a terminal state at each side. Each episode
+starts in the middle and moves one state left or right with probability $1/2$ until it leaves the row. The value of a
+state is the expected final reward. The task has known exact values, needs no actions and no exploration, and has long
+enough episodes to separate methods by how they propagate information <Cite id="sutton1988" />.
 </Definition>
 
 ## Setup
 
+The version used here has 19 non-terminal states, numbered 1 to 19, as in Sutton and Barto's comparisons of $n$-step
+methods and TD($\lambda$) <Cite id="sutton2018" />. Leaving off the left end, from state 1, pays $-1$. Leaving off the
+right end, from state 19, pays $+1$. Every other step pays 0. There is no discounting, $\gamma = 1$. Episodes start in
+state 10.
+
+The policy is fixed: the walk itself. The quantity to learn is the value $v(i)$ of each state $i$, the expected reward
+at the end of an episode that passes through $i$. Every method starts from $V(i) = 0$ for all $i$ and sees the same
+episodes.
+
+The error after each episode is the <Gloss name="rmse">root-mean-squared error</Gloss> over the 19 states,
+
+$$
+\mathrm{RMS}(V) = \sqrt{\frac{1}{19}\sum_{i=1}^{19}\paren{V(i) - v(i)}^2}.
+$$
+
+All states are weighted equally, rather than by how often they are visited.
+
 ## Solution
+
+The values satisfy the <NoteLink to="bellman-equations">Bellman equation</NoteLink> of the walk. Number the left
+terminal state 0 and the right terminal state 20, and give them the boundary values $v(0) = -1$ and $v(20) = +1$, the
+rewards for reaching them. Then for every non-terminal state
+
+$$
+v(i) = \tfrac{1}{2}v(i - 1) + \tfrac{1}{2}v(i + 1), \qquad i = 1, \dots, 19.
+$$
+
+Each value is the average of its neighbours, so the values lie on a straight line through the two boundary values:
+
+$$
+v(i) = -1 + \frac{2i}{20} = \frac{i}{10} - 1.
+$$
+
+The true values run from $-0.9$ at state 1 to $0.9$ at state 19 in steps of 0.1, with $v(10) = 0$ at the start. The RMS
+error of the all-zero initial estimate is
+$\sqrt{\frac{2}{19}\paren{0.1^2 + 0.2^2 + \dots + 0.9^2}} = \sqrt{0.3} = 0.548$.
+
+The episodes are long. A symmetric walk on $\set{0, \dots, 20}$ started at $i$ ends after $i(20 - i)$ steps on average,
+the classical gambler's-ruin duration. From state 10 that is 100 steps. A typical episode revisits the central states
+many times and reaches the outer states rarely.
+
+<Derivation title="The expected episode length">
+Let $L(i)$ be the expected number of steps to absorption from state $i$, with $L(0) = L(20) = 0$. One step is always
+taken, then the walk continues from a neighbour: $L(i) = 1 + \frac{1}{2}L(i - 1) + \frac{1}{2}L(i + 1)$. The second
+difference of $L$ is the constant $-2$, so $L$ is a quadratic that vanishes at 0 and 20: $L(i) = i(20 - i)$.
+</Derivation>
 
 ## Simulation
 
+<WalkRace />
+
+The figure runs four methods on the same episodes. With the default settings and 100 runs, the averaged errors after
+selected episodes are:
+
+| method | step size | 1 | 10 | 25 | 100 |
+| --- | --- | --- | --- | --- | --- |
+| TD(0) | 0.1 | 0.539 | 0.474 | 0.380 | 0.093 |
+| 4-step TD | 0.1 | 0.520 | 0.316 | 0.135 | 0.113 |
+| true online TD(λ = 0.8) | 0.1 | 0.517 | 0.302 | 0.128 | 0.114 |
+| Monte Carlo | 0.02 | 0.535 | 0.434 | 0.340 | 0.285 |
+
+The methods are computed in the shared module of this chapter from omai's TD agents (TD(0) and TD($\lambda$) with dutch
+traces, which is true online TD($\lambda$) <Cite id="vanseijen2014" />) and an $n$-step learner composed from the same
+pieces.
+
+**Early learning.** After the first episode only the states near its end have changed under TD(0): the walk earns its
+single non-zero reward on the last step, and TD(0) passes it back one state. After 10 episodes, TD(0) has removed 13% of
+the initial error, and 4-step TD and TD($\lambda$) have removed over 40%. The multi-step methods carry each final reward
+back over many states at once.
+
+**Late learning.** By episode 100, TD(0) has the lowest error at this step size. Its targets are the least noisy, and
+once values have spread across the row its slow propagation no longer matters. The multi-step methods level off near
+0.11, where the noise of their longer targets balances further learning. A smaller step size would lower that floor and
+slow the start.
+
+**Monte Carlo.** Constant-$\alpha$ Monte Carlo moves every visited state towards the episode's final reward, $\pm 1$.
+That target has the largest possible variance on this task, and every-visit updates apply it many times per episode to
+the central states, so Monte Carlo needs a step size several times smaller than the TD methods. At $\alpha = 0.02$ it is
+ahead of TD(0) for the first few dozen episodes, because each of its updates reaches every visited state. It then levels
+off near 0.29, three times the error of TD(0) at episode 100.
+
+**Sweeps over the step size.** Averaging the error over the first 10 episodes and sweeping $\alpha$ gives one number per
+setting. With 100 runs, the best results are 0.346 for TD(0) at $\alpha = 0.8$, 0.264 for 4-step TD at $\alpha = 0.4$,
+0.263 for TD($\lambda$) with accumulating traces at $\lambda = 0.8$ and $\alpha = 0.3$, 0.255 for true online
+TD($\lambda$) at $\lambda = 0.8$ and $\alpha = 0.4$, and 0.505 for Monte Carlo at $\alpha = 0.05$. The sweep figures are
+in <NoteLink to="n-step-bootstrapping">$n$-step bootstrapping</NoteLink> and
+<NoteLink to="eligibility-traces">eligibility traces</NoteLink>.
+
 ## What it illustrates
 
+- **Bootstrapping beats complete returns when the states are Markov.** Averaged over the first 10 episodes, every TD
+  method at its best step size has a lower error than Monte Carlo at its best, and by episode 100 every TD method in the
+  figure is well below Monte Carlo.
+- **Intermediate targets are best for a fixed budget.** Both families have a U-shaped error in their parameter: $n = 4$
+  and $\lambda = 0.8$ beat both ends.
+- **Step size and target length interact.** The best $\alpha$ falls as $n$ or $\lambda$ grows. Comparing methods at one
+  shared $\alpha$, as in the figure, favours whichever method that $\alpha$ suits.
+- **Fast start or low floor.** At a fixed step size, the multi-step methods learn fastest early and TD(0) reaches the
+  lowest error late.
+
 ## Variations
+
+- **The 5-state walk.** Sutton and Barto's first comparison of TD(0) and Monte Carlo uses 5 states, reward 1 only on the
+  right and 0 on the left, and initial values 0.5; its true values are $1/6$ to $5/6$ <Cite id="sutton2018" />. The
+  <NoteLink to="temporal-difference-learning">temporal-difference learning</NoteLink> note shows it.
+- **Batch updating.** Replaying the first episodes until the values converge separates the methods by their fixed points
+  rather than their speed: batch TD finds the certainty-equivalence values and batch Monte Carlo the sample averages.
+- **Longer walks or jumps.** A longer row or steps of several states change how far information must travel and favour
+  larger $n$ or $\lambda$.
+- **Features instead of a table.** Aggregating states into groups turns the task into a test of linear TD, where the TD
+  fixed point differs from the best fit (<NoteLink to="function-approximation-and-the-deadly-triad">function
+  approximation and the deadly triad</NoteLink>).

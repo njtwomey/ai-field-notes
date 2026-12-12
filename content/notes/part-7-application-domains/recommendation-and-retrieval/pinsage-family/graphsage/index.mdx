@@ -6,25 +6,40 @@ tags: [graph-neural-networks, embeddings, deep-learning, inductive-learning, wor
 aliases: [SAGE, sample and aggregate, inductive graph embedding, GraphSAGE-mean, GraphSAGE-pool, neighbourhood sampling]
 requires: [message-passing-neural-network]
 partOf: [pinsage-family]
-related: [graph-convolutional-network, graph-attention-network, pinsage, word-embeddings]
+related:
+  [
+    message-passing-layers,
+    neighbour-sampling-and-scalable-graph-networks,
+    graph-isomorphism-network,
+    graph-convolutional-network,
+    graph-attention-network,
+    transductive-and-inductive-learning,
+    pinsage,
+    word-embeddings,
+  ]
 references: [hamilton2017graphsage, ying2018pinsage, kipf2017, xu2019]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-12
 ---
+
+import { InductiveSampling } from './InductiveSampling'
 
 <Definition>
 **GraphSAGE** ("sample and aggregate") computes an embedding $\zvec_v$ for a node $v$ of a graph from input features
-$\xvec_v$. It sets $\hvec_v^{(0)} = \xvec_v$ and, for $k = 1, \dots, K$,
+$\xvec_v \in \reals^{F}$. It sets $\hvec_v^{(0)} = \xvec_v$ and, for $k = 1, \dots, K$,
 
 $$
-\hvec_{\Ncal(v)}^{(k)} = \mathrm{AGGREGATE}_k\paren{\set{\hvec_u^{(k-1)} : u \in \Ncal_k(v)}}, \qquad
-\hvec_v^{(k)} = \frac{\sigma\paren{\Wmat_k\,[\hvec_v^{(k-1)} \Vert \hvec_{\Ncal(v)}^{(k)}]}}
-{\norm{\sigma\paren{\Wmat_k\,[\hvec_v^{(k-1)} \Vert \hvec_{\Ncal(v)}^{(k)}]}}_2},
+\begin{aligned}
+\hvec_{\Ncal(v)}^{(k)} &= \mathrm{AGGREGATE}_k\paren{\set{\hvec_u^{(k-1)} : u \in \Ncal_k(v)}}, \\
+\uvec_v^{(k)} &= \sigma\paren{\Wmat_k\,[\hvec_v^{(k-1)} \Vert \hvec_{\Ncal(v)}^{(k)}]}, \\
+\hvec_v^{(k)} &= \uvec_v^{(k)} / {\norm{\uvec_v^{(k)}}}_2,
+\end{aligned}
 $$
 
-with $\zvec_v = \hvec_v^{(K)}$. $\Ncal_k(v)$ is a fixed-size uniform sample of $v$'s neighbours drawn afresh at each
-layer, $[\cdot \Vert \cdot]$ is concatenation, $\sigma$ is a non-linearity, and the weights $\Wmat_k$ and the aggregator
-parameters are shared by all nodes <Cite id="hamilton2017graphsage" />.
+with $\zvec_v = \hvec_v^{(K)}$, where $\uvec_v^{(k)}$ is the unnormalised layer output. $\Ncal_k(v)$ is a uniform sample
+of at most $S_k$ of $v$'s neighbours, drawn afresh at each layer and each minibatch. $[\cdot \Vert \cdot]$ is
+concatenation, $\sigma$ is a non-linearity, and the weights $\Wmat_k$ and the aggregator parameters are shared by all
+nodes <Cite id="hamilton2017graphsage" />.
 </Definition>
 
 ## Intuition
@@ -32,29 +47,29 @@ parameters are shared by all nodes <Cite id="hamilton2017graphsage" />.
 Earlier node-embedding methods such as DeepWalk learn one free vector per node. They are **transductive**: a node that
 was absent during training has no vector, and adding nodes requires more training. GraphSAGE is **inductive**. It learns
 the functions that turn a neighbourhood into a vector, not the vectors themselves. A new node with features and edges is
-embedded by running those functions <Cite id="hamilton2017graphsage" />.
+embedded by running those functions, and so is every node of a new graph from the same domain
+<Cite id="hamilton2017graphsage" />. <NoteLink to="transductive-and-inductive-learning">Transductive and inductive
+learning</NoteLink> sets out the two settings in general.
 
-GraphSAGE is a <NoteLink to="message-passing-neural-network">message passing neural network</NoteLink> with two
-specific choices. The update concatenates the node's own vector with the neighbourhood aggregate before a dense layer,
-which acts as a skip connection between layers. The neighbourhood is a sample of fixed size, which bounds the cost of a
-minibatch.
+GraphSAGE is a <NoteLink to="message-passing-neural-network">message passing neural network</NoteLink> with two specific
+choices. The update concatenates the node's own vector with the neighbourhood aggregate before a dense layer, which acts
+as a skip connection between layers. The neighbourhood is a sample of fixed size, which bounds the cost of a minibatch.
+<NoteLink to="message-passing-layers">Message-passing layers</NoteLink> places GraphSAGE beside graph convolution,
+<NoteLink to="graph-attention-network">graph attention</NoteLink> and gated updates.
 
-## Why sampling bounds the cost
+## The layer as two weight matrices
 
-To compute $\zvec_v$ with $K$ layers, the model needs layer-$(K-1)$ vectors of $v$'s sampled neighbours, which need
-layer-$(K-2)$ vectors of their sampled neighbours, and so on. With $S_k$ samples at layer $k$, the tree of required
-nodes has at most $1 + S_K + S_K S_{K-1} + \dots + \prod_{k=1}^{K} S_k$ nodes. The last term dominates, so the cost per
-target node is $O(\prod_{k=1}^{K} S_k)$, whatever the graph's size or degree distribution. Without sampling, the
-neighbourhood of a single node can include a large fraction of the graph, and the paper notes that the worst-case cost
-of a batch is then $O(\abs{\Vcal})$ <Cite id="hamilton2017graphsage" />.
+Split $\Wmat_k$ into the columns that multiply the node's own vector and the columns that multiply the aggregate,
+$\Wmat_k = [\Wmat_k^{\mathrm{self}} \; \Wmat_k^{\mathrm{neigh}}]$. Block multiplication gives
 
-The experiments use $K = 2$ with $S_1 = 25$ and $S_2 = 10$, so each target node needs at most
-$1 + S_2 + S_2 S_1 = 1 + 10 + 250 = 261$ vectors: the algorithm samples from the last layer down, so the target's own
-neighbours are drawn with $S_K = S_2$. The authors found high performance with $K = 2$ and $S_1 S_2 \le 500$
-<Cite id="hamilton2017graphsage" />.
+$$
+\Wmat_k\,[\hvec_v^{(k-1)} \Vert \hvec_{\Ncal(v)}^{(k)}] = \Wmat_k^{\mathrm{self}}\hvec_v^{(k-1)} + \Wmat_k^{\mathrm{neigh}}\hvec_{\Ncal(v)}^{(k)}.
+$$
 
-In the minibatch algorithm, the sampled sets are built from the targets outwards, and the layers are then computed from
-the outermost set inwards, computing only the vectors that the recursion needs <Cite id="hamilton2017graphsage" />.
+The concatenation is therefore a separate linear map for the node and for its neighbours, summed. With $d_k$ output
+units, each matrix is $d_k \times d_{k-1}$. Graph libraries implement the layer in this form: a "root" weight on the
+node and a "neighbour" weight on the aggregate. A graph convolutional network ties the two maps into one and includes
+the node in its own average, so it cannot weigh a node's features against its neighbours' <Cite id="kipf2017" />.
 
 ## Aggregators
 
@@ -75,15 +90,75 @@ paper compares four <Cite id="hamilton2017graphsage" />.
 The GCN aggregator lacks the concatenation. The paper reports that the concatenation, a skip connection between search
 depths, gives significant gains <Cite id="hamilton2017graphsage" />.
 
+Mean and max lose information that a sum keeps. A mean cannot tell the neighbour multiset $\set{\avec, \bvec}$ from
+$\set{\avec, \avec, \bvec, \bvec}$, and a max cannot tell $\set{\avec, \bvec}$ from $\set{\avec, \bvec, \bvec}$. The
+<NoteLink to="graph-isomorphism-network">graph isomorphism network</NoteLink> uses a sum followed by an
+<Gloss name="mlp" /> for this reason, and is as discriminative as the Weisfeiler–Leman test <Cite id="xu2019" />. The
+mean is still the common default for node classification, where the proportions of neighbour types carry the signal and
+the counts vary with degree.
+
+## Why sampling bounds the cost
+
+To compute $\zvec_v$ with $K$ layers, the model needs layer-$(K-1)$ vectors of $v$'s sampled neighbours, which need
+layer-$(K-2)$ vectors of their sampled neighbours, and so on. With $S_k$ samples at layer $k$, the tree of required
+nodes has at most $1 + S_K + S_K S_{K-1} + \dots + \prod_{k=1}^{K} S_k$ nodes. The last term dominates, so the cost per
+target node is $O(\prod_{k=1}^{K} S_k)$, whatever the graph's size or degree distribution. Without sampling, the
+neighbourhood of a single node can include a large fraction of the graph, and the paper notes that the worst-case cost
+of a batch is then $O(\abs{\Vcal})$ <Cite id="hamilton2017graphsage" />.
+
+The experiments use $K = 2$ with $S_1 = 25$ and $S_2 = 10$, so each target node needs at most
+$1 + S_2 + S_2 S_1 = 1 + 10 + 250 = 261$ vectors: the algorithm samples from the last layer down, so the target's own
+neighbours are drawn with $S_K = S_2$. The authors found high performance with $K = 2$ and $S_1 S_2 \le 500$. Two layers
+improved accuracy by about 10 to 15% over one, and a third layer added 0 to 5% at a much larger cost
+<Cite id="hamilton2017graphsage" />.
+
+In the minibatch algorithm, the sampled sets are built from the targets outwards, and the layers are then computed from
+the outermost set inwards, computing only the vectors that the recursion needs <Cite id="hamilton2017graphsage" />.
+<NoteLink to="neighbour-sampling-and-scalable-graph-networks">Neighbour sampling and scalable graph networks</NoteLink>
+covers the growth of the full neighbourhood with depth, the variance that sampling adds, and the alternatives:
+layer-wise sampling, graph partitions, subgraph sampling and precomputed propagation.
+
 ## Worked example
 
-Take a node $v$ with $\hvec_v^{(0)} = (1, 0)$ and a sample of two neighbours with vectors $(0, 1)$ and $(1, 1)$. The
-mean aggregator gives $\hvec_{\Ncal(v)}^{(1)} = (0.5, 1)$. The concatenation is $(1, 0, 0.5, 1)$. Let
-$\Wmat_1 = \begin{pmatrix} 1 & 0 & 1 & 0 \\ 0 & 1 & 0 & 1 \end{pmatrix}$, which adds the node's vector to the aggregate,
-and let $\sigma$ be <Gloss name="relu" />. Then $\sigma(\Wmat_1 [\cdot]) = (1.5, 1)$, with norm
-$\sqrt{1.5^2 + 1^2} \approx 1.803$. The layer-1 vector is $\hvec_v^{(1)} \approx (0.832, 0.555)$. A different uniform
-sample of neighbours would give a different aggregate, so the embedding is itself a
-<NoteLink to="random-variable">random variable</NoteLink> during training.
+Take a node $v$ with $\hvec_v^{(0)} = (1, 0)$ and two neighbours with vectors $(0, 1)$ and $(1, 1)$. Let
+$\Wmat_1 = \begin{pmatrix} 1 & 0 & 1 & 0 \\ 0 & 1 & 0 & 1 \end{pmatrix}$, which adds the node's vector to the aggregate
+($\Wmat_1^{\mathrm{self}} = \Wmat_1^{\mathrm{neigh}} = \Imat$), and let $\sigma$ be <Gloss name="relu" />.
+
+**Full neighbourhood.** The mean aggregator gives $\hvec_{\Ncal(v)}^{(1)} = (0.5, 1)$. The concatenation is
+$(1, 0, 0.5, 1)$. Then $\sigma(\Wmat_1 [\cdot]) = (1.5, 1)$, with norm $\sqrt{1.5^2 + 1^2} \approx 1.803$. The layer-1
+vector is $\hvec_v^{(1)} \approx (0.832, 0.555)$.
+
+**One sampled neighbour.** With $S_1 = 1$, the sample is $(0, 1)$ or $(1, 1)$, each with probability $1/2$. The first
+gives $\sigma(\Wmat_1[\cdot]) = (1, 1)$ and $\hvec_v^{(1)} \approx (0.707, 0.707)$. The second gives $(2, 1)$ and
+$\hvec_v^{(1)} \approx (0.894, 0.447)$.
+
+**What sampling preserves.** The expected aggregate is $\frac{1}{2}(0, 1) + \frac{1}{2}(1, 1) = (0.5, 1)$, the
+full-neighbourhood mean, so the sampled aggregate is unbiased. The expected embedding is
+$\frac{1}{2}(0.707, 0.707) + \frac{1}{2}(0.894, 0.447) \approx (0.801, 0.577)$, which differs from $(0.832, 0.555)$. The
+non-linearity and the normalisation are not linear, so an unbiased aggregate gives a biased embedding. During training
+the embedding is a <NoteLink to="random-variable">random variable</NoteLink>, and the network learns weights that work
+on average over the samples.
+
+## An unseen graph
+
+The figure tests the inductive claim on a contextual block model: two communities, edges more likely within a community
+than across it, and node features whose mean depends on the community. A two-layer GraphSAGE network trains on one graph
+from the model with a fresh sample of $S$ neighbours per node and layer at every step. It then classifies every node of
+a second graph from the same model with no retraining, using engine calls for the data (`makeContextualSbm`), the
+sampler (`neighbourSample`), the layer (`SAGEConv`) and the training loop (`fit`).
+
+<InductiveSampling />
+
+At the defaults, 200 nodes per graph with a mean degree of about 10 and 81% of edges inside a community, the network
+reaches a test accuracy of 0.84 when it aggregates every neighbour. A perceptron of the same width on the features alone
+reaches 0.64. One sampled neighbour per node and layer gives 0.70, and five give 0.80. Sampling noise shows in the
+predictions: with one neighbour, about a third of the test nodes change class from one draw to the next, and with five,
+about one in seven.
+
+The training fan-out matters less than the test fan-out once it reaches a few neighbours. Training with $S = 2$ lowers
+the full-neighbourhood accuracy to 0.77, and training with $S = 10$ gives 0.83, the same as $S = 5$ within the noise of
+one seed. When the two edge probabilities are equal, the neighbours carry no information about the class, the aggregate
+adds noise to the node's own features, and GraphSAGE falls to or below the perceptron.
 
 ## Training objectives
 
@@ -99,42 +174,50 @@ of skip-gram with negative sampling used for <NoteLink to="word-embeddings">word
 is that $\zvec_u$ is computed from $u$'s features and neighbourhood, not looked up in a table. With labels, the loss is
 replaced or augmented by a task loss such as cross-entropy.
 
-## Relation to the Weisfeiler–Lehman test
+## Relation to the Weisfeiler–Leman test
 
 With $K = \abs{\Vcal}$, identity weight matrices and a hash function as aggregator without non-linearity, the GraphSAGE
-forward pass is the Weisfeiler–Lehman vertex-refinement test for graph isomorphism. GraphSAGE replaces the hash by
-trainable aggregators, a continuous approximation of the test <Cite id="hamilton2017graphsage" />. Later work made the
-expressive power precise for sum aggregation <Cite id="xu2019" />.
+forward pass is the <NoteLink to="weisfeiler-leman-test">Weisfeiler–Leman</NoteLink> vertex-refinement test for graph
+isomorphism. GraphSAGE replaces the hash by trainable aggregators, a continuous approximation of the test
+<Cite id="hamilton2017graphsage" />. The approximation is exact only for an injective aggregator. Mean and max are not
+injective on multisets, so GraphSAGE with these aggregators is strictly less discriminative than the test, while sum
+aggregation matches it <Cite id="xu2019" />.
 
-## Reported results
+## What the experiments showed
 
-The paper classifies unseen nodes in a citation graph and a Reddit post graph, and nodes of unseen protein–protein
-interaction graphs (PPI). Micro-averaged F1 scores with supervised training <Cite id="hamilton2017graphsage" />:
+The paper classifies unseen nodes in a citation graph and a Reddit post graph, and nodes of entirely unseen
+protein–protein interaction graphs. Across the three, supervised GraphSAGE improved micro-averaged F1 by 51% on average
+over a classifier on the node features alone. The proposed aggregators (mean with concatenation, LSTM, pooling) gained
+7.4% on average over the GCN aggregator, and the LSTM and pooling aggregators were the strongest. A transductive
+baseline, DeepWalk with extra rounds of training for the new nodes, was 100 to 500 times slower at test time and less
+accurate <Cite id="hamilton2017graphsage" />.
 
-| method           | citation | Reddit | PPI   |
-| ---------------- | -------- | ------ | ----- |
-| raw features     | 0.575    | 0.585  | 0.422 |
-| DeepWalk + features | 0.701 | 0.691  | —     |
-| GraphSAGE-GCN    | 0.772    | 0.930  | 0.500 |
-| GraphSAGE-mean   | 0.820    | 0.950  | 0.598 |
-| GraphSAGE-LSTM   | 0.832    | 0.954  | 0.612 |
-| GraphSAGE-pool   | 0.839    | 0.948  | 0.600 |
+## In practice
 
-Across the three domains the supervised models improved F1 by 51% on average over node features alone, and the
-proposed aggregators gained 7.4% on average over the GCN aggregator <Cite id="hamilton2017graphsage" />.
+GraphSAGE with the mean aggregator is a standard baseline for node classification on large graphs. Practitioners use two
+or three layers with fan-outs of 10 to 25 per layer, train on sampled minibatches and, at inference, aggregate every
+neighbour or a larger sample than in training. Graph libraries provide the layer and a neighbour loader that takes one
+fan-out per layer.
 
 ## Role in the PinSage family
 
-<NoteLink to="pinsage">PinSage</NoteLink> is GraphSAGE adapted to Pinterest's pin–board graph. It keeps the
-per-node computation graph, shared weights and concatenation. It replaces uniform neighbour sampling by the top $T$
-nodes of random-walk visit counts and the mean or max aggregator by a mean weighted by those counts
+<NoteLink to="pinsage">PinSage</NoteLink> is GraphSAGE adapted to Pinterest's pin–board graph. It keeps the per-node
+computation graph, shared weights and concatenation. It replaces uniform neighbour sampling by the top $T$ nodes of
+random-walk visit counts and the mean or max aggregator by a mean weighted by those counts
 <Cite id="ying2018pinsage" />. The name "Sage" recurs in later Pinterest models that do not all use graphs.
 
 ## Pitfalls
 
 - **Sampling adds variance.** Each forward pass sees a different neighbourhood, so training is noisier than with full
-  neighbourhoods.
+  neighbourhoods, and predictions at a small test fan-out change from draw to draw.
+- **An unbiased aggregate gives a biased embedding.** The non-linearity and the normalisation act on the sampled
+  aggregate, so the average embedding over samples is not the full-neighbourhood embedding.
 - **Uniform sampling ignores importance.** Every neighbour is equally likely to be sampled, whether it is strongly or
   weakly connected. The paper lists non-uniform samplers as future work, which PinSage then supplied.
-- **The LSTM aggregator is order-dependent.** Random permutation hides the dependence in expectation but not in a
-  single pass.
+- **Mean and max discard counts.** Neighbourhoods with the same proportions of neighbour types, or the same set of
+  distinct types, get the same aggregate.
+- **Heterophily.** When neighbours tend to belong to other classes, averaging them blurs the node's own signal. The
+  separate self weight helps, but a features-only model can still win
+  (<NoteLink to="graph-neural-networks-under-heterophily">graph neural networks under heterophily</NoteLink>).
+- **The LSTM aggregator is order-dependent.** Random permutation hides the dependence in expectation but not in a single
+  pass.

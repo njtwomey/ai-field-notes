@@ -1,5 +1,8 @@
-import { normal, stream, uniform } from 'aifn-compute/foundation/random'
-import { normalCdf, normalPdf, sigmoid } from 'aifn-compute/numerics/special'
+import { Generator, keyFromPath } from 'omai-engine/random'
+import { expit } from 'omai-engine/numerics/special'
+import { item } from 'omai-engine/tensor'
+import { ordinal, ordinalProbabilities, softmaxRows, type OrdinalLink, type OrdinalMode } from 'omai-engine/linear'
+import { adjacentCategoryProbabilities, fitAdjacentCategory } from './adjacentCategory'
 /**
  * Shared data, models and metrics for the ordinal regression notes. Every figure in the category draws from the same
  * seeded datasets, so a model can be compared with another on identical points.
@@ -72,13 +75,17 @@ export function curve(shape: Shape, t: number, k: number): Point {
   switch (shape) {
     case 'linear': {
       // A straight segment of length 5 at 30° to the x-axis.
+      // A straight segment of length 5 at 30° to the x-axis.
       const u = -2.5 + 5 * t
       return [u * LINE[0], u * LINE[1]]
     }
     case 'sine':
       // Left to right while going up and down twice.
+      // Left to right while going up and down twice.
       return [-2.5 + 5 * t, 1.5 * Math.sin(4 * Math.PI * t)]
     case 'arc': {
+      // Three quarters of a circle of radius 2.2, anticlockwise from −45°. A per-class angle would pass a full turn and
+      // bring the last class back next to the first, so the arc keeps a fixed total angle.
       // Three quarters of a circle of radius 2.2, anticlockwise from −45°. A per-class angle would pass a full turn and
       // bring the last class back next to the first, so the arc keeps a fixed total angle.
       const a = -Math.PI / 4 + 1.5 * Math.PI * t
@@ -105,15 +112,15 @@ export const classOf = (t: number, k: number) => Math.min(Math.floor(t * k), k -
 
 /** `perClass` points in each class, with t uniform within the class's interval, so every class has the same count. */
 function draw(spec: DataSpec, perClass: number, seed: number): Sample {
-  const r = stream(seed)
+  const r = new Generator(keyFromPath(0, seed))
   const x: Point[] = []
   const y: number[] = []
   for (let c = 0; c < spec.k; c++)
     for (let i = 0; i < perClass; i++) {
-      const t = (c + uniform(r)) / spec.k
+      const t = (c + item(r.uniform([]))) / spec.k
       const [cx, cy] = curve(spec.shape, t, spec.k)
       const sd = spec.noise * noiseScale(spec.shape, t, spec.k)
-      x.push([cx + sd * normal(r), cy + sd * normal(r)])
+      x.push([cx + sd * item(r.normal([])), cy + sd * item(r.normal([]))])
       y.push(c)
     }
   return { x, y }
@@ -221,7 +228,7 @@ export function minimise(init: number[], lossGrad: LossGrad, rate = 0.05): numbe
 
 export const softplus = (z: number) => (z > 0 ? z + Math.log1p(Math.exp(-z)) : Math.log1p(Math.exp(z)))
 const logisticPdf = (z: number) => {
-  const s = sigmoid(z)
+  const s = item(expit(z))
   return s * (1 - s)
 }
 
@@ -321,74 +328,8 @@ function cumulativeLoss(F: (z: number) => number, f: (z: number) => number): Thr
   }
 }
 
-export function cumulativeProbs(F: (z: number) => number, s: number, th: number[]): number[] {
-  const cdf = [...th.map((t) => F(t - s)), 1]
-  return cdf.map((c, k) => c - (k > 0 ? cdf[k - 1] : 0))
-}
-
-/** Continuation ratio: P(y = k | y ≥ k) = σ(θ_k − s). */
-const continuationLoss: ThresholdLoss = (s, th, y, dTheta) => {
-  let loss = 0
-  let ds = 0
-  if (y < th.length) {
-    const z = th[y] - s
-    loss += softplus(-z)
-    const g = sigmoid(z) - 1
-    dTheta[y] += g
-    ds -= g
-  }
-  for (let j = 0; j < y; j++) {
-    const z = s - th[j]
-    loss += softplus(-z)
-    const g = sigmoid(z) - 1
-    ds += g
-    dTheta[j] -= g
-  }
-  return [loss, ds]
-}
-
-export function continuationProbs(s: number, th: number[]): number[] {
-  let remaining = 1
-  const out: number[] = []
-  for (const t of th) {
-    const h = sigmoid(t - s)
-    out.push(remaining * h)
-    remaining *= 1 - h
-  }
-  out.push(remaining)
-  return out
-}
-
-/** Adjacent category: log P(y = k + 1)/P(y = k) = s − θ_k, so class k has logit k·s − Σ_{j<k} θ_j. */
-function adjacentLogits(s: number, th: number[]): number[] {
-  const a = [0]
-  let cumulative = 0
-  for (let k = 1; k <= th.length; k++) {
-    cumulative += th[k - 1]
-    a.push(k * s - cumulative)
-  }
-  return a
-}
-
-function softmax(a: number[]): number[] {
-  const top = Math.max(...a)
-  const e = a.map((v) => Math.exp(v - top))
-  const z = e.reduce((x, y) => x + y, 0)
-  return e.map((v) => v / z)
-}
-
-const adjacentLoss: ThresholdLoss = (s, th, y, dTheta) => {
-  const p = softmax(adjacentLogits(s, th))
-  let ds = 0
-  for (let k = 0; k < p.length; k++) {
-    const g = p[k] - (k === y ? 1 : 0)
-    ds += g * k
-    for (let j = 0; j < k; j++) dTheta[j] -= g
-  }
-  return [-Math.log(Math.max(p[y], 1e-12)), ds]
-}
-
-export const adjacentProbs = (s: number, th: number[]) => softmax(adjacentLogits(s, th))
+/** The softmax of one score vector: the engine's row softmax. */
+const softmax = (a: number[]): number[] => Array.from(softmaxRows(a, a.length))
 
 /**
  * Threshold losses of Rennie & Srebro with the logistic surrogate. All-threshold penalises every threshold on the wrong
@@ -402,15 +343,16 @@ function thresholdLoss(all: boolean): ThresholdLoss {
       if (!all && j !== y - 1 && j !== y) continue
       if (j < y) {
         // s should lie above θ_j.
+        // s should lie above θ_j.
         const z = th[j] - s
         loss += softplus(z)
-        ds -= sigmoid(z)
-        dTheta[j] += sigmoid(z)
+        ds -= item(expit(z))
+        dTheta[j] += item(expit(z))
       } else {
         const z = s - th[j]
         loss += softplus(z)
-        ds += sigmoid(z)
-        dTheta[j] -= sigmoid(z)
+        ds += item(expit(z))
+        dTheta[j] -= item(expit(z))
       }
     }
     return [loss, ds]
@@ -459,6 +401,7 @@ function scoreModel(data: Sample, k: number, loss: ThresholdLoss, ordered: boole
     grad[0] = grad[0] / n + L2 * params[0]
     grad[1] = grad[1] / n + L2 * params[1]
     if (ordered) {
+      // θ_j = raw_0 + Σ_{i≤j, i≥1} exp(raw_i), so dL/draw_i = exp(raw_i) Σ_{j≥i} dL/dθ_j.
       // θ_j = raw_0 + Σ_{i≤j, i≥1} exp(raw_i), so dL/draw_i = exp(raw_i) Σ_{j≥i} dL/dθ_j.
       let tail = 0
       for (let j = nT - 1; j >= 0; j--) {
@@ -520,7 +463,7 @@ function binaryDecompositionProblem(data: Sample, k: number): Problem {
           const z = dot3(params, 3 * j, f)
           const t = data.y[i] > j ? 1 : 0
           total += softplus(t ? -z : z)
-          const g = sigmoid(z) - t
+          const g = item(expit(z)) - t
           for (let d = 0; d < 3; d++) grad[3 * j + d] += (g * f[d]) / n
         }
       }
@@ -529,7 +472,7 @@ function binaryDecompositionProblem(data: Sample, k: number): Problem {
     },
     build: (p) => {
       const probs = (x: Point) =>
-        exceedanceProbs(Array.from({ length: k - 1 }, (_, j) => sigmoid(dot3(p, 3 * j, withBias(x)))))
+        exceedanceProbs(Array.from({ length: k - 1 }, (_, j) => item(expit(dot3(p, 3 * j, withBias(x))))))
       return { probs, predict: (x) => argmax(probs(x)) }
     },
   }
@@ -560,10 +503,12 @@ function fitRegression(data: Sample, k: number): Fitted {
   const th = Array.from({ length: k - 1 }, (_, j) => j + 0.5)
   return {
     probs: (x) =>
-      cumulativeProbs(
-        (v: number) => normalCdf(v),
-        fit(x) / sigma,
-        th.map((t) => t / sigma),
+      Array.from(
+        ordinalProbabilities(
+          [fit(x) / sigma],
+          th.map((t) => t / sigma),
+          'probit',
+        ),
       ),
     predict: (x) => clip(Math.round(fit(x)), 0, k - 1),
     score: fit,
@@ -680,8 +625,8 @@ function polynomial(degree: number, train: Point[]): FeatureMap {
  * equal k(x)ᵀK_mm⁻¹k(x′). This is K_nm K_mm^{−1/2} up to a rotation, which a linear model does not notice.
  */
 function nystrom(train: Point[], m = NYSTROM_LANDMARKS, seed = 3): FeatureMap {
-  const r = stream(seed)
-  const order = train.map((_, i) => i).sort(() => uniform(r) - 0.5)
+  const r = new Generator(keyFromPath(0, seed))
+  const order = train.map((_, i) => i).sort(() => item(r.uniform([])) - 0.5)
   const z = order.slice(0, Math.min(m, train.length)).map((i) => train[i])
   const dists = z
     .flatMap((a, i) => z.slice(i + 1).map((b) => Math.hypot(a[0] - b[0], a[1] - b[1])))
@@ -884,7 +829,7 @@ type Head = {
   predict?: (z: number[]) => number
 }
 
-const bce = (z: number, t: number): [number, number] => [softplus(t ? -z : z), sigmoid(z) - t]
+const bce = (z: number, t: number): [number, number] => [softplus(t ? -z : z), item(expit(z)) - t]
 
 /** Count of binary outputs above ½: the rank rule of OR-CNN, CORAL and CORN. */
 const countRule = (q: number[]) => q.filter((v) => v > 0.5).length
@@ -899,11 +844,11 @@ function heads(k: number): Record<'orcnn' | 'coral' | 'corn' | 'sord', Head> {
     })
     return [loss, dz]
   }
-  const exceed = (z: number[]) => exceedanceProbs(z.map((v: number) => sigmoid(v)))
+  const exceed = (z: number[]) => exceedanceProbs(z.map((v: number) => item(expit(v))))
   // CORN: output j estimates P(y > j | y > j − 1) and is trained only on the examples that reached level j.
   const cornExceed = (z: number[]) => {
     let run = 1
-    return z.map((zj) => (run *= sigmoid(zj)))
+    return z.map((zj) => (run *= item(expit(zj))))
   }
   return {
     orcnn: {
@@ -911,14 +856,14 @@ function heads(k: number): Record<'orcnn' | 'coral' | 'corn' | 'sord', Head> {
       shared: false,
       loss: binary,
       probs: exceed,
-      predict: (z) => countRule(z.map((v: number) => sigmoid(v))),
+      predict: (z) => countRule(z.map((v: number) => item(expit(v)))),
     },
     coral: {
       outputs: k - 1,
       shared: true,
       loss: binary,
       probs: exceed,
-      predict: (z) => countRule(z.map((v: number) => sigmoid(v))),
+      predict: (z) => countRule(z.map((v: number) => item(expit(v)))),
     },
     corn: {
       outputs: k - 1,
@@ -941,6 +886,7 @@ function heads(k: number): Record<'orcnn' | 'coral' | 'corn' | 'sord', Head> {
       shared: false,
       loss: (z, y) => {
         // Soft target t_c ∝ exp(−|c − y|): cross-entropy −Σ t_c log p_c, with gradient p − t in the logits.
+        // Soft target t_c ∝ exp(−|c − y|): cross-entropy −Σ t_c log p_c, with gradient p − t in the logits.
         const t = softmax(z.map((_, c) => -Math.abs(c - y)))
         const p = softmax(z)
         return [-t.reduce((s, tc, c) => s + tc * Math.log(Math.max(p[c], 1e-12)), 0), p.map((pc, c) => pc - t[c])]
@@ -959,8 +905,12 @@ function mlpProblem(data: Sample, head: Head, seed = 7): Problem {
   const out = head.outputs
   const inDim = 3 * H // W₁ (H × 2) and b₁
   const headDim = head.shared ? H + out : out * (H + 1)
-  const r = stream(seed)
-  const init = [...Array.from({ length: 2 * H }, () => 0.8 * normal(r)), ...Array(H).fill(0), ...Array(headDim).fill(0)]
+  const r = new Generator(keyFromPath(0, seed))
+  const init = [
+    ...Array.from({ length: 2 * H }, () => 0.8 * item(r.normal([]))),
+    ...Array(H).fill(0),
+    ...Array(headDim).fill(0),
+  ]
   const n = data.y.length
   const hidden = (p: number[], x: Point) =>
     Array.from({ length: H }, (_, u) => Math.tanh(p[2 * u] * x[0] + p[2 * u + 1] * x[1] + p[2 * H + u]))
@@ -1030,9 +980,9 @@ function mlpProblem(data: Sample, head: Head, seed = 7): Problem {
 function liLinProblem(data: Sample, k: number, seed = 11): Problem {
   const H = HIDDEN
   const inputs = 2 + (k - 1)
-  const r = stream(seed)
+  const r = new Generator(keyFromPath(0, seed))
   const dim = H * inputs + H + H + 1
-  const init = [...Array.from({ length: H * inputs }, () => 0.8 * normal(r)), ...Array(2 * H + 1).fill(0)]
+  const init = [...Array.from({ length: H * inputs }, () => 0.8 * item(r.normal([]))), ...Array(2 * H + 1).fill(0)]
   const n = data.y.length
   const W2 = H * inputs + H
   const forward = (p: number[], x: Point, j: number) => {
@@ -1072,7 +1022,7 @@ function liLinProblem(data: Sample, k: number, seed = 11): Problem {
     init,
     lossGrad,
     build: (p) => {
-      const exceed = (x: Point) => Array.from({ length: k - 1 }, (_, j) => sigmoid(forward(p, x, j).g))
+      const exceed = (x: Point) => Array.from({ length: k - 1 }, (_, j) => item(expit(forward(p, x, j).g)))
       return { probs: (x) => exceedanceProbs(exceed(x)), predict: (x) => countRule(exceed(x)) }
     },
   }
@@ -1098,7 +1048,7 @@ function scoreFitted(
   }
 }
 
-const exceedFromScore = (s: number, th: number[]) => exceedanceProbs(th.map((t) => sigmoid(s - t)))
+const exceedFromScore = (s: number, th: number[]) => exceedanceProbs(th.map((t) => item(expit(s - t))))
 
 function scoreProblem(
   data: Sample,
@@ -1119,35 +1069,36 @@ function scoreProblem(
   }
 }
 
+/**
+ * A single-score model fitted by the engine's ordinal regression (Newton steps on the exact likelihood), with the same
+ * ridge on w as the models fitted here. The cumulative mode keeps the thresholds ordered; the sequential
+ * (continuation-ratio) mode leaves them free.
+ */
+function engineOrdinal(data: Sample, link: OrdinalLink, mode: OrdinalMode): Fitted {
+  const { coef, thresholds } = ordinal({ link, mode, alpha: L2 }).fit({ x: data.x, y: data.y }).params
+  const probsOf = (s: number, th: number[]) => Array.from(ordinalProbabilities([s], th, link, mode))
+  return scoreFitted([coef[0], coef[1]], thresholds, probsOf, false)
+}
+
+/** The adjacent-category model, fitted by the stand-in of adjacentCategory.ts (engine L-BFGS on its likelihood). */
+function adjacentFit(data: Sample, k: number): Fitted {
+  const { coef, thresholds } = fitAdjacentCategory(data.x, data.y, k, { alpha: L2 })
+  const probsOf = (s: number, th: number[]) => Array.from(adjacentCategoryProbabilities([s], th))
+  return scoreFitted([coef[0], coef[1]], thresholds, probsOf, false)
+}
+
 /** The optimisation problem of a model on a dataset, or the fitted model itself when it has a closed form. */
 function problemFor(spec: DataSpec, model: ModelId): Problem | Fitted {
   const { train, k } = dataset(spec)
   switch (model) {
     case 'cumulative-logit':
-      return scoreProblem(
-        train,
-        k,
-        cumulativeLoss((v: number) => sigmoid(v), logisticPdf),
-        true,
-        (s, th) => cumulativeProbs((v: number) => sigmoid(v), s, th),
-        false,
-      )
+      return engineOrdinal(train, 'logit', 'cumulative')
     case 'cumulative-probit':
-      return scoreProblem(
-        train,
-        k,
-        cumulativeLoss(
-          (v: number) => normalCdf(v),
-          (v: number) => normalPdf(v),
-        ),
-        true,
-        (s, th) => cumulativeProbs((v: number) => normalCdf(v), s, th),
-        false,
-      )
+      return engineOrdinal(train, 'probit', 'cumulative')
     case 'continuation-ratio':
-      return scoreProblem(train, k, continuationLoss, false, continuationProbs, false)
+      return engineOrdinal(train, 'logit', 'sequential')
     case 'adjacent-category':
-      return scoreProblem(train, k, adjacentLoss, false, adjacentProbs, false)
+      return adjacentFit(train, k)
     case 'immediate-threshold':
       return scoreProblem(train, k, thresholdLoss(false), true, exceedFromScore, true)
     case 'all-threshold':
@@ -1272,7 +1223,7 @@ export function logistic1d(x: number[], t: number[]) {
     let h01 = 0
     let h11 = 1e-6
     for (let i = 0; i < x.length; i++) {
-      const p = sigmoid(a + b * x[i])
+      const p = item(expit(a + b * x[i]))
       const r = t[i] - p
       const w = p * (1 - p)
       g0 += r
@@ -1302,15 +1253,15 @@ export function logistic1d(x: number[], t: number[]) {
  * number of splits with u < P(y > j | x), and every split has exactly its stated probability.
  */
 export function nonParallelSample(n: number, delta: number, seed = 5): { x: number[]; y: number[] } {
-  const r = stream(seed)
+  const r = new Generator(keyFromPath(0, seed))
   const x: number[] = []
   const y: number[] = []
   const theta = [-2.5, 0, 2.5]
   for (let i = 0; i < n; i++) {
-    const xi = -3 + 6 * uniform(r)
-    const u = uniform(r)
+    const xi = -3 + 6 * item(r.uniform([]))
+    const u = item(r.uniform([]))
     x.push(xi)
-    y.push(theta.filter((t, j) => u < sigmoid(1.2 * (1 + delta * (j - 1)) * xi - t)).length)
+    y.push(theta.filter((t, j) => u < item(expit(1.2 * (1 + delta * (j - 1)) * xi - t))).length)
   }
   return { x, y }
 }
@@ -1318,7 +1269,8 @@ export function nonParallelSample(n: number, delta: number, seed = 5): { x: numb
 /** A cumulative logit or all-threshold (CORAL) fit to one feature: the slope w and the ordered thresholds. */
 export function fitShared1d(x: number[], y: number[], k: number, loss: 'cumulative-logit' | 'all-threshold') {
   const sample: Sample = { x: x.map((v) => [v, 0] as Point), y }
-  const l = loss === 'cumulative-logit' ? cumulativeLoss((v: number) => sigmoid(v), logisticPdf) : thresholdLoss(true)
+  const l =
+    loss === 'cumulative-logit' ? cumulativeLoss((v: number) => item(expit(v)), logisticPdf) : thresholdLoss(true)
   const m = scoreModel(sample, k, l, true)
   const { w, theta } = m.decode(minimise(m.init, m.lossGrad))
   return { w: w[0], theta }

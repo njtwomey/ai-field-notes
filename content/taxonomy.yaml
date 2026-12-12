@@ -2688,7 +2688,7 @@
           index: training-at-scale
           title: Training at scale
           description: The memory footprint of training, mixed precision, data and model parallelism, ZeRO
-            sharding of optimiser state, and mixture-of-experts layers.
+            sharding of optimiser state, and 3D parallelism.
         - id: inference
           index: efficient-inference
           title: Efficient inference

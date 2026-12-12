@@ -1,28 +1,188 @@
 ---
 title: 'Continual learning with pretrained models'
 kind: technique
-summary: 'A pretrained backbone changes continual learning. Prompt-based methods such as L2P and DualPrompt learn small prompts, picked per input from a pool, while the backbone stays frozen; adapters and class-mean classifiers on frozen features confine forgetting to the head.'
-tags: [continual-learning, transfer-learning, deep-learning]
-aliases: ['prompt-based continual learning', 'learning to prompt', 'L2P', 'DualPrompt', 'CODA-Prompt']
+summary: 'Continual learning with a pretrained model keeps the backbone frozen and learns each task in a few parameters: class means, a linear head, adapters, or prompts picked per input from a pool (L2P, DualPrompt). Forgetting can then occur only in those parameters.'
+tags: [continual-learning, transfer-learning, deep-learning, worked-example]
+aliases: ['prompt-based continual learning', 'learning to prompt', 'L2P', 'DualPrompt', 'CODA-Prompt', 'RanPAC', 'SimpleCIL', 'first-session adaptation']
 requires: [continual-learning, parameter-efficient-fine-tuning]
-related: [replay-and-architectural-methods, transfer-learning-and-fine-tuning, evaluating-continual-learners]
-references: []
-status: stub
-updated: 2026-10-17
+related: [replay-and-architectural-methods, regularisation-based-continual-learning, evaluating-continual-learners, transfer-learning-and-fine-tuning, lifelong-and-continual-transfer, low-rank-adaptation, vision-transformer, linear-discriminant-analysis, model-merging]
+references: [janson2022, zhou2023revisiting, zhou2024clptm, wang2022l2p, wang2022dualprompt, smith2023coda, mcdonnell2023ranpac, rebuffi2017, wu2019bic, vandeven2019]
+status: draft
+updated: 2026-12-11
 ---
 
+import { FrozenBackbone } from './FrozenBackbone'
+
 <Definition>
-To be written.
+**Continual learning with a pretrained model** starts a sequence of tasks from a network already trained on a large
+dataset, keeps all or most of its weights frozen, and learns each new task in a small set of parameters:
+<NoteLink to="metric-based-few-shot-learning">class prototypes</NoteLink>, a linear head, adapters or prompts. Because
+the shared features no longer change, forgetting can occur only in those parameters, and methods differ in how they keep
+them from interfering <Cite id="zhou2024clptm" />.
 </Definition>
 
 ## Problem
 
+A network trained from scratch on a task sequence must learn its features and keep them at the same time. Training on
+a new task moves the shared weights, and the old tasks lose the features they relied on
+(<NoteLink to="continual-learning" />). Regularisation and replay limit that movement, but in the class-incremental
+scenario, where the model must name a class out of all classes seen so far, only replay works well
+<Cite id="vandeven2019" />.
+
+A pretrained backbone, such as a <Gloss name="vit" /> trained on <Gloss name="imagenet" />, already computes features
+that separate most downstream classes. If those features are frozen, the hard part of continual learning, keeping a
+representation while it is being learnt, disappears. What remains is learning and keeping a classifier on fixed
+features. Janson and co-authors showed that a frozen pretrained network with a nearest-class-mean classifier, which
+trains no parameters at all, matched or beat several continual learning methods on standard class-incremental
+benchmarks <Cite id="janson2022" />. Since then, methods built on pretrained models are compared against that baseline.
+
+The family keeps two things from <NoteLink to="replay-and-architectural-methods">architectural methods</NoteLink>:
+the frozen weights cannot be overwritten, and new tasks add parameters. It changes one thing: the frozen part is shared
+by every task and was never trained on any of them.
+
 ## Mechanism
+
+Let $f : \reals^D \to \reals^d$ be the frozen backbone, mapping an input $\xvec$ to a feature vector
+$\hvec = f(\xvec)$. Classes arrive in tasks $k = 1, \dots, K$; $\Ccal_k$ is the set of classes of task $k$ and
+$S_c$ the training examples of class $c$.
+
+### Class means on frozen features
+
+The **nearest-class-mean** classifier keeps one prototype per class, the mean feature of its training examples,
+
+$$
+\muvec_c = \frac{1}{|S_c|}\sum_{\xvec \in S_c} f(\xvec),
+$$
+
+and predicts the class with the nearest prototype, $\hat y = \argmin_c \norm{f(\xvec) - \muvec_c}^2$. A prototype
+is computed once, from the task that brings its class, and never changes. Its classifier after task $k$ is the same as
+the one computed from the data of all tasks at once, so the final model does not depend on the task order. No examples
+are stored: the memory is $d$ numbers per class. Old classes still lose accuracy, for a different reason: a new class
+can place its prototype nearer to some old examples than their own prototype is. That is interference at test time, not
+forgetting, and it is the only loss this classifier has. iCaRL used the same rule on stored exemplars to avoid the bias
+of a trained output layer <Cite id="rebuffi2017" />. SimpleCIL is the name Zhou and co-authors give to this classifier
+on a pretrained backbone <Cite id="zhou2023revisiting" />.
+
+Two refinements keep the order invariance and improve accuracy. The first replaces the means with a
+<NoteLink to="ridge-regression">ridge-regression</NoteLink> head computed from accumulated statistics. With one-hot
+targets $\yvec$, the head $\Wmat = (\Gmat + \lambda\eye)^{-1}\Cmat$ needs only $\Gmat = \sum\hvec\hvec\transpose$ and
+$\Cmat = \sum\hvec\yvec\transpose$. Both are sums over examples, so each task adds its own terms and the result equals
+joint training exactly. RanPAC applies this to a random nonlinear projection of the frozen features to a higher
+dimension, which makes the classes more nearly linearly separable <Cite id="mcdonnell2023ranpac" />. The second adapts
+the backbone once: on the first task only, a
+<NoteLink to="parameter-efficient-fine-tuning">parameter-efficient</NoteLink> module is trained, then frozen, and
+prototypes are taken from the adapted features, alone or concatenated with the original ones
+<Cite id="zhou2023revisiting" />. First-session adaptation narrows the gap between the pretraining domain and the
+stream's domain at the cost of one training run.
+
+### A trained head forgets
+
+A linear softmax head on frozen features, logits $z_c = \wvec_c\transpose\hvec + b_c$ and probabilities
+$p_c = e^{z_c}/\sum_{c'}e^{z_{c'}}$, trained on each task in turn, forgets even though the features are fixed. The
+gradient of the cross-entropy $-\log p_y$ with respect to the weights of class $c$ is
+
+$$
+\frac{\partial(-\log p_y)}{\partial\wvec_c} = (p_c - \indicator[c = y])\,\hvec.
+$$
+
+During task $k$ every label $y$ is in $\Ccal_k$. For an old class $c \notin \Ccal_k$, the indicator is always zero, so
+each step changes $\wvec_c$ by $-\eta\,p_c\hvec$ with <Gloss name="learning-rate">learning rate</Gloss> $\eta$, and its
+bias by $-\eta\,p_c$. The old classes' scores fall on every input that looks like the new task, and their biases fall
+everywhere. The head ends up favouring the newest classes; this is the recency bias of class-incremental learning
+<Cite id="wu2019bic" />. Fixes act on the head alone: replaying a few stored features, which are cheap since they have
+only $d$ entries; training only the logits of the current classes; freezing the rows of old classes; or correcting the
+bias of new classes' logits on a small balanced set <Cite id="wu2019bic" />.
+
+### Prompts selected from a pool
+
+Prompt-based methods condition the frozen transformer itself on learned tokens, as in prompt tuning, and choose the
+tokens per input so that no task identity is needed at test time. **Learning to prompt** (L2P) keeps a pool of $M$
+prompts $\Pmat_m \in \reals^{L_p \times D}$, each a sequence of $L_p$ token embeddings of width $D$, with a learned key
+$\kvec_m \in \reals^D$ <Cite id="wang2022l2p" />. An input first passes through the frozen model without prompts;
+its class-token output is the query $\qvec(\xvec)$. The $N$ prompts whose keys have the highest cosine similarity
+with the query are prepended to the input tokens, and the prompted input passes through the frozen model again to the
+classifier head. Training minimises the cross-entropy plus a term that pulls the selected keys towards the query,
+$\lambda\sum_{i}\big(1 - \cos(\qvec(\xvec), \kvec_{s_i})\big)$. Only prompts, keys and head are trained. Inputs of
+similar tasks select the same prompts and share them; inputs of a new kind of task select prompts that earlier tasks
+used little.
+
+**DualPrompt** splits the prompts in two: a general prompt shared by all tasks, attached to the early layers, and one
+expert prompt per task, attached to later layers, both as prefixes to the attention keys and values
+<Cite id="wang2022dualprompt" />. During training the task's own expert prompt is used; at test time it is chosen by
+matching the query to the task keys. **CODA-Prompt** removes the hard selection: the prompt is a weighted sum of prompt
+components, with weights from an attention between the query and learned keys, so the whole procedure is
+differentiable. New tasks add components while the old ones are frozen <Cite id="smith2023coda" />.
+
+### Adapters per task
+
+<NoteLink to="low-rank-adaptation">Low-rank adapters</NoteLink> or bottleneck adapters can be trained per task and
+frozen afterwards, as in the architectural methods. With the task identity given at test time, this is
+task-incremental learning without forgetting. Without it, the adapter must be chosen from the input, which brings back
+the selection problem that prompt pools solve with keys.
+
+<FrozenBackbone />
 
 ## Worked example
 
+Three classes arrive in two tasks: task 1 brings classes A and B, task 2 brings C. The frozen backbone gives
+two-dimensional features.
+
+**Class means.** Task 1 has A at $(2, 0)$ and $(2, 1)$, and B at $(0, 2)$ and $(1, 2)$, so
+$\muvec_A = (2, 0.5)$ and $\muvec_B = (0.5, 2)$. Task 2 has C at $(2, 2)$ and $(3, 3)$, so $\muvec_C = (2.5, 2.5)$.
+Neither $\muvec_A$ nor $\muvec_B$ changes in task 2.
+
+- A test example of class A at $\hvec = (1.8, 1.4)$ has squared distances $0.85$ to $\muvec_A$, $2.05$ to $\muvec_B$
+  and $1.70$ to $\muvec_C$. It is classified A before and after task 2.
+- A test example of class A at $\hvec = (2.2, 1.6)$ has squared distances $1.25$ to $\muvec_A$ and $3.05$ to
+  $\muvec_B$, so it is classified A after task 1. After task 2 its distance to $\muvec_C$ is $0.90$, and it is
+  classified C. Class A's prototype did not move; a new prototype took the example.
+
+**A trained head.** After task 1, a linear head has $\wvec_A = (1, -1)$, $\wvec_B = (-1, 1)$, $\wvec_C = (0, 0)$ and
+zero biases. Task 2 trains it on the class-C example $\hvec = (2, 2)$. The logits are all $0$, so
+$p_A = p_B = p_C = 1/3$. The gradients are $(p_A - 0)\hvec = (2/3, 2/3)$ for $\wvec_A$, the same for $\wvec_B$, and
+$(p_C - 1)\hvec = (-4/3, -4/3)$ for $\wvec_C$. One step with $\eta = 0.5$ gives $\wvec_A = (2/3, -4/3)$,
+$\wvec_B = (-4/3, 2/3)$ and $\wvec_C = (2/3, 2/3)$.
+
+- Class A's own mean feature, $\hvec = (2, 0.5)$, had logits $(1.5, -1.5, 0)$ for (A, B, C) before the step and is
+  classified A.
+- After the step its logits are $(0.67, -2.33, 1.67)$, and it is classified C. One gradient step on one example of the
+  new class has moved the head's boundary past the centre of an old class; the features are untouched.
+
 ## Cost
+
+| Method | Trained per task | Stored | Inference |
+| --- | --- | --- | --- |
+| Nearest class mean | nothing | $d$ numbers per class | one pass and $C$ distances |
+| Ridge head on accumulated statistics | a $d \times d$ solve | $\Gmat$ and $\Cmat$, $d^2 + dC$ numbers | one pass |
+| Linear head with feature replay | a $d \times C$ head | a few feature vectors per class | one pass |
+| Prompt pool (L2P, DualPrompt) | prompts, keys and head | the pool, $M L_p D$ numbers | two passes: query, then prompted |
+| Adapter per task | one adapter | one adapter per task | one pass with the chosen adapter |
+
+Here $C$ is the number of classes seen so far. The prompt methods double the cost of inference, because the query needs
+a pass of its own. The prototype and ridge methods need one forward pass per training example and no backpropagation,
+so a task is learnt in seconds where prompt tuning trains for epochs.
 
 ## Trade-offs
 
+- **Feature quality caps accuracy.** A frozen backbone can only separate classes its features separate. Where the
+  stream's domain is far from the pretraining data, such as medical or satellite images for an ImageNet backbone, the
+  frozen methods fall behind, and some adaptation of the backbone pays for its risk of forgetting. First-session
+  adaptation is the cheapest form <Cite id="zhou2023revisiting" />.
+- **Training parameters brings back forgetting.** Every trained parameter shared across tasks, whether a head, a shared
+  prompt or an adapter, can be overwritten by later tasks, and needs the protections of
+  <NoteLink to="regularisation-based-continual-learning" /> or <NoteLink to="replay-and-architectural-methods" />.
+  Statistics that are sums over examples (means, $\Gmat$, $\Cmat$) cannot be overwritten.
+- **Task identity.** Per-task prompts or adapters are free of forgetting only if the right one is used at test time.
+  Selection by keys can choose the wrong one, which is task confusion under another name.
+
 ## Pitfalls
+
+- **Pretraining that has seen the stream.** An ImageNet-21k backbone has seen images of most classes of split
+  CIFAR-100 and split ImageNet-R. High accuracy on such streams measures the pretraining as much as the continual
+  learner. In the figure, the default backbone was pretrained on held-out images of all ten digits, which is why its
+  class means come within a few points of joint training.
+- **Omitting the class-mean baseline.** A method on a pretrained backbone that does not beat the nearest class mean on
+  the same frozen features has not shown that its trained parameters help <Cite id="janson2022" />.
+- **Reading the matrix as before.** With a frozen backbone and class means, negative backward transfer on the
+  accuracy matrix (<NoteLink to="evaluating-continual-learners" />) comes from new classes competing with old ones,
+  not from lost features. Comparing with joint training on the same features separates the two.

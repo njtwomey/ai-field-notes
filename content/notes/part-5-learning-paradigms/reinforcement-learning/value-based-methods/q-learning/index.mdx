@@ -3,13 +3,13 @@ title: Q-learning
 kind: concept
 summary: 'Q-learning is off-policy TD control: it updates $Q(S,A)$ towards $R + \gamma \max_{a''} Q(S'', a'')$ whatever action is taken next, so it learns $q_*$ while following any policy that keeps exploring. The max overestimates under noise; double Q-learning corrects this.'
 tags: [reinforcement-learning, value-based-methods, off-policy, temporal-difference, worked-example]
-aliases: [Watkins Q-learning, tabular Q-learning, maximisation bias, overestimation bias, double Q-learning, off-policy TD control]
+aliases: [Watkins Q-learning, tabular Q-learning, maximisation bias, overestimation bias, off-policy TD control]
 requires: [temporal-difference-learning, bellman-equations]
 partOf: [reinforcement-learning]
-related: [sarsa, value-iteration, epsilon-greedy]
+related: [sarsa, expected-sarsa-and-double-q-learning, value-iteration, epsilon-greedy, fitted-q-iteration]
 references: [watkins1989, watkins1992, tsitsiklis1994, jaakkola1994, hasselt2010, sutton2018]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-05
 ---
 
 import { CliffWalking } from '../_shared/CliffWalking'
@@ -75,28 +75,14 @@ SARSA at $\varepsilon = 0.1$ and $\alpha = 0.5$.
 ## Maximisation bias
 
 The target uses $\max_{a'}Q(S_{t+1}, a')$, the maximum of noisy estimates. For any random estimates $\hat Q(a)$ with
-means $q(a)$,
-
-$$
-\expect\brack{\max_a\hat Q(a)} \ge \max_a\expect\brack{\hat Q(a)} = \max_a q(a),
-$$
-
-because the maximum is a <NoteLink to="convex-sets-and-functions">convex function</NoteLink> and
-<NoteLink to="expectation">Jensen's inequality</NoteLink> applies. More directly:
-$\max_a\hat Q(a) \ge \hat Q(a^\dagger)$ for the truly best action $a^\dagger$, whose expectation is $\max_a q(a)$. The
-bias is largest when many actions have similar values and the estimates are noisy. It is then fed back through
-bootstrapping, and states with many actions look better than they are <Cite id="hasselt2010" />.
-
-**Double Q-learning** removes the bias by using two tables, $Q^A$ and $Q^B$, trained on different samples. At each step
-one of them, say $Q^A$, is chosen at random and updated with the other's estimate of its own best action:
-
-$$
-Q^A(S_t, A_t) \leftarrow Q^A(S_t, A_t) + \alpha\brack{R_{t+1} + \gamma Q^B\paren{S_{t+1}, \argmax_{a'}Q^A(S_{t+1}, a')} - Q^A(S_t, A_t)}.
-$$
-
-If $Q^B$ is independent of $Q^A$, then given the selected action $\hat a = \argmax_{a'}Q^A(S_{t+1}, a')$, the estimate
-$Q^B(S_{t+1}, \hat a)$ has mean $q(S_{t+1}, \hat a) \le \max_{a'}q(S_{t+1}, a')$. The selection noise no longer inflates
-the value. The estimator can underestimate, but it does not compound an upward bias <Cite id="hasselt2010" />.
+means $q(a)$, $\max_a\hat Q(a) \ge \hat Q(a^\dagger)$ for the truly best action $a^\dagger$, so
+$\expect\brack{\max_a\hat Q(a)} \ge \max_a q(a)$: the maximum is biased upwards. The bias is largest when many actions
+have similar values and the estimates are noisy, and bootstrapping feeds it back to earlier states, so states with many
+uncertain actions look better than they are <Cite id="hasselt2010" />. Double Q-learning removes the bias by selecting
+the maximising action with one table and evaluating it with an independently trained second table; expected SARSA
+removes a different error, the noise of sampling the next action. Both are in
+<NoteLink to="expected-sarsa-and-double-q-learning" />, with a figure of the bias on Sutton and Barto's example
+<Cite id="sutton2018" />.
 
 ## Worked example
 
@@ -105,10 +91,8 @@ $Q(S', \cdot) = (0.2, 0.5, -0.1)$. With $\gamma = 0.9$ and $\alpha = 0.1$, the t
 $Q(S, A) \leftarrow 0 + 0.1 \cdot 1.45 = 0.145$. The update is the same whichever action the agent takes in $S'$.
 
 **Maximisation bias.** A state has 10 actions, each with true value 0. Each action's estimate is its true value plus
-independent standard normal noise. The single estimator reports $\max_a\hat Q(a)$, whose expectation is the expected
-maximum of 10 standard normals, $1.54$, although every action is worth 0. The double estimator selects
-$\hat a = \argmax_a\hat Q^A(a)$ and reports $\hat Q^B(\hat a)$, an independent estimate with mean 0: it is unbiased
-here.
+independent standard normal noise. The target uses $\max_a\hat Q(a)$, whose expectation is the expected maximum of 10
+standard normals, $1.54$, although every action is worth 0.
 
 **A maze.** The <NoteLink to="solving-a-maze">solving a maze</NoteLink> example runs Q-learning live on several mazes,
 with a time slider that shows the values and greedy policy after any past episode.
@@ -117,10 +101,10 @@ with a time slider that shows the values and greedy policy after any past episod
 
 - **Deep Q-learning.** A neural network replaces the table; experience replay and a target network stabilise training.
   See <NoteLink to="deep-q-network">deep Q-network</NoteLink>.
-- **Expected SARSA** with a greedy target policy is Q-learning; with an $\varepsilon$-greedy target it interpolates
-  between Q-learning and SARSA.
-- **$n$-step Q-learning.** Multi-step targets propagate reward faster but are off-policy for $n > 1$ unless corrected
-  by importance weights or truncated at exploratory actions.
+- **<NoteLink to="expected-sarsa-and-double-q-learning">Expected SARSA</NoteLink>** with a greedy target policy is
+  Q-learning; with an $\varepsilon$-greedy target it interpolates between Q-learning and SARSA.
+- **$n$-step Q-learning.** Multi-step targets propagate reward faster but are off-policy for $n > 1$ unless corrected by
+  importance weights or truncated at exploratory actions.
 
 ## Assumptions
 

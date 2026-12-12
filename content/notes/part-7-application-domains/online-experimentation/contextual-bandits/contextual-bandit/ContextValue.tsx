@@ -1,17 +1,20 @@
-import { useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
+import type { Point2 } from 'omai-engine/numerics/geometry'
+import { linspace, toFlat } from 'omai-engine/tensor'
+import { cartesian, lines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  choice,
-  Figure,
-  formatNumber,
-  Handle,
-  Plot,
-  Readout,
-  seriesLayers,
-  type SeriesSpec,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
-import { linspace, toFlat } from 'aifn-compute/foundation/tensor'
+  alongAxis,
+  chain,
+  Choice,
+  DraggablePoints,
+  FigureFrame,
+  inBox,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
 
 const GRID = toFlat(linspace(0, 1, 201))
 const START: [number, number][] = [
@@ -20,6 +23,11 @@ const START: [number, number][] = [
   [0.15, 0.55],
 ]
 type Contexts = 'uniform' | 'low' | 'high'
+const CONTEXTS: { value: Contexts; label: string }[] = [
+  { value: 'uniform', label: 'uniform' },
+  { value: 'low', label: 'mostly low x' },
+  { value: 'high', label: 'mostly high x' },
+]
 /** Context densities on [0, 1]: uniform, Beta(1, 3) and Beta(3, 1). */
 const DENSITY: Record<Contexts, (x: number) => number> = {
   uniform: () => 1,
@@ -33,20 +41,11 @@ const DENSITY: Record<Contexts, (x: number) => number> = {
  */
 export function ContextValue() {
   const [ends, setEnds] = useState(START)
-  const state = useFigureState({
-    contexts: choice<Contexts>(
-      [
-        { value: 'uniform', label: 'uniform' },
-        { value: 'low', label: 'mostly low x' },
-        { value: 'high', label: 'mostly high x' },
-      ],
-      'uniform',
-      { label: 'context distribution' },
-    ),
-  })
+  const tk = useTokens()
+  const { values: state, set } = useParams({ contexts: 'uniform' as Contexts })
 
   const mu = (a: number, x: number) => ends[a][0] + (ends[a][1] - ends[a][0]) * x
-  const weights = GRID.map(DENSITY[state.contexts])
+  const weights = useMemo(() => GRID.map(DENSITY[state.contexts]), [state.contexts])
   const total = weights.reduce((acc, w) => acc + w, 0)
   const expect = (f: (x: number) => number) => GRID.reduce((acc, x, i) => acc + weights[i] * f(x), 0) / total
   const armValues = ends.map((_, a) => expect((x) => mu(a, x)))
@@ -54,67 +53,99 @@ export function ContextValue() {
   const envelope = (x: number) => Math.max(...ends.map((_, a) => mu(a, x)))
   const policyValue = expect(envelope)
 
-  const series: SeriesSpec[] = [
-    {
-      name: 'context density (scaled)',
-      type: 'line',
-      x: GRID,
-      y: weights.map((w) => (0.15 * w) / Math.max(...weights)),
-      muted: true,
-      area: true,
+  const build = useCallback(
+    (fig: Figure) => {
+      const slots = [tk.tab0, tk.tab1, tk.tab2]
+      const peak = Math.max(...weights)
+      return cartesian(
+        [
+          lines([
+            {
+              name: 'context density (scaled)',
+              x: GRID,
+              y: weights.map((w) => (0.15 * w) / peak),
+              colour: tk.muted,
+              width: 1,
+              opacity: 0.7,
+              area: true,
+            },
+            ...ends.map((e, a) => ({
+              name: `arm ${a + 1}${a === bestArm ? ' (best single arm)' : ''}`,
+              x: [0, 1],
+              y: [e[0], e[1]],
+              colour: slots[a],
+              width: 2,
+            })),
+            {
+              name: 'best policy π*(x)',
+              x: GRID,
+              y: GRID.map((x) => Math.max(...ends.map((e) => e[0] + (e[1] - e[0]) * x))),
+              colour: tk.fg,
+              width: 2,
+              dash: 'dashed' as const,
+            },
+          ]),
+        ],
+        {
+          figure: fig,
+          x: { label: 'context x', limits: [-0.05, 1.05] },
+          y: { label: 'expected reward μ(x, a)', limits: [0, 1] },
+        },
+      )
     },
-    ...ends.map((_, a): SeriesSpec => ({
-      name: `arm ${a + 1}${a === bestArm ? ' (best single arm)' : ''}`,
-      type: 'line',
-      x: [0, 1],
-      y: [ends[a][0], ends[a][1]],
-      slot: a,
-    })),
-    { name: 'best policy π*(x)', type: 'line', x: GRID, y: GRID.map(envelope), emphasis: true, dashed: true },
-  ]
-  const handles: Handle[] = ends.flatMap((e, a) =>
-    [0, 1].map((side): Handle => ({
-      kind: 'point',
-      at: [side, e[side]],
-      label: `arm ${a + 1}`,
-      onDrag: ([, y]) =>
-        setEnds((prev) =>
-          prev.map((p, b) =>
-            b === a
-              ? side === 0
-                ? [Math.min(1, Math.max(0, Math.round(y * 100) / 100)), p[1]]
-                : [p[0], Math.min(1, Math.max(0, Math.round(y * 100) / 100))]
-              : p,
-          ),
-        ),
-    })),
+    [ends, weights, bestArm, tk],
   )
-
-  const xAxis = useAxis({ label: 'context x', range: [-0.05, 1.05] })
-  const yAxis = useAxis({ label: 'expected reward μ(x, a)', range: [0, 1] })
+  // The six end points, arm a's at indices 2a (x = 0) and 2a + 1 (x = 1); each moves only vertically.
+  const handlePoints: Point2[] = ends.flatMap((e): Point2[] => [
+    [0, e[0]],
+    [1, e[1]],
+  ])
+  const snap = (y: number) => Math.min(1, Math.max(0, Math.round(y * 100) / 100))
+  const onDrag = (pts: Point2[]) => {
+    const i = pts.findIndex((p, j) => p !== handlePoints[j])
+    const p = pts[i]
+    if (i < 0 || !p) return
+    const a = Math.floor(i / 2)
+    const side = i % 2
+    setEnds((prev) =>
+      prev.map((q, b): [number, number] => (b === a ? (side === 0 ? [snap(p[1]), q[1]] : [q[0], snap(p[1])]) : q)),
+    )
+  }
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="What the context is worth"
-      state={state}
       caption="Three arms whose expected reward depends on a context x in [0, 1], for example a user's position on some scale. Drag the end points of each line. The dashed upper envelope is the best policy π*(x), which picks the best arm for each context. A bandit that ignores x can at best learn the single arm with the highest average, and loses the difference between the two values in every round, however long it runs. When one arm is best for every x, the context is worthless."
-
-      readouts={
-        <>
-          {armValues.map((v, a) => (
-            <Readout key={a} label={`E[μ(x, ${a + 1})]`} value={formatNumber(v)} />
-          ))}
-          <Readout label="best single arm, max E[μ]" value={formatNumber(armValues[bestArm])} />
-          <Readout label="best policy, E[max μ]" value={formatNumber(policyValue)} />
-          <Readout label="lost per round without context" value={formatNumber(policyValue - armValues[bestArm])} />
-        </>
+      controls={
+        <Choice
+          label="context distribution"
+          value={state.contexts}
+          options={CONTEXTS}
+          onChange={(v) => set({ contexts: v })}
+        />
       }
+      readouts={[
+        ...armValues.map((v, a) => ({ label: `E[μ(x, ${a + 1})]`, value: formatNumber(v) })),
+        { label: 'best single arm, max E[μ]', value: formatNumber(armValues[bestArm]) },
+        { label: 'best policy, E[max μ]', value: formatNumber(policyValue) },
+        { label: 'lost per round without context', value: formatNumber(policyValue - armValues[bestArm]) },
+      ]}
     >
-      <Plot x={xAxis} y={yAxis}>
-        {seriesLayers(series)}
-        {(handles ?? []).map((h, i) => (
-          <Handle key={i} {...h} />
-        ))}
-      </Plot>
-    </Figure>
+      <ResponsiveChart
+        aspect={720 / 280}
+        narrowAspect={1.4}
+        build={build}
+        overlay={
+          <DraggablePoints
+            points={handlePoints}
+            onChange={onDrag}
+            constrainEach={(i) => chain(alongAxis('y', i % 2), inBox([0, 1], [0, 1]))}
+            colour={(i) => [tk.tab0, tk.tab1, tk.tab2][Math.floor(i / 2)] ?? tk.fg}
+            labels={handlePoints.map((_, i) => `arm ${Math.floor(i / 2) + 1}`)}
+          />
+        }
+      />
+    </FigureFrame>
   )
 }

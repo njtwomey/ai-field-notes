@@ -1,30 +1,24 @@
-import { useMemo } from 'react'
-import {
-  Area,
-  choice,
-  Curve,
-  Diagram,
-  factor,
-  Figure,
-  float,
-  formatNumber,
-  int,
-  link,
-  MathText,
-  Plot,
-  Readout,
-  type Segment,
-  Segments,
-  seriesLayers,
-  type SeriesSpec,
-  slider,
-  useAxis,
-  useFigureState,
-  variable,
-} from 'aifn-render'
-import type { DiagramSpec } from 'aifn-render'
-import { TS_DEFAULTS, drawMargin, gauss, trueSkill1v1, type Outcome } from '../_shared/skill'
-import { linspace, toFlat } from 'aifn-compute/foundation/tensor'
+import { useCallback, useMemo } from 'react'
+import { Diagram } from '@/components/diagram/Diagram'
+import { factor, link, variable } from '@/components/diagram/components'
+import type { DiagramSpec } from '@/components/diagram/types'
+import { MathText } from '@/components/content/MathText'
+import { cartesian, lines, type Curve } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { Choice, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { normal } from 'omai-engine/dists'
+import { TS_DEFAULTS, drawMargin, trueSkill1v1, type Outcome } from '../_shared/skill'
+import { linspace, toFlat } from 'omai-engine/tensor'
+import { fitRange, useHeldRange } from '../../_shared/figure'
+
+const OUTCOMES: { value: Outcome; label: string }[] = [
+  { value: 'win', label: 'A wins' },
+  { value: 'draw', label: 'draw' },
+  { value: 'loss', label: 'B wins' },
+]
+
+const density = (xs: number[], m: number, s: number) => toFlat(normal(m, s).prob(xs))
 
 const SKILL_RANGE: [number, number] = [0, 50]
 const SKILL_X = toFlat(linspace(SKILL_RANGE[0], SKILL_RANGE[1], 301))
@@ -79,23 +73,16 @@ function graph(step: number): DiagramSpec {
 }
 
 export function TrueSkillUpdate() {
-  const state = useFigureState({
-    step: int(3, { min: 0, max: 3, step: 1, label: 'message step', format: (v) => String(v) }),
-    outcome: choice<Outcome>(
-      [
-        { value: 'win', label: 'A wins' },
-        { value: 'draw', label: 'draw' },
-        { value: 'loss', label: 'B wins' },
-      ],
-      'loss',
-      { label: 'outcome' },
-    ),
-    pDraw: slider(0, 0.6, 0.1, { step: 0.01, label: 'draw probability (sets ε)' }),
-    muA: float(30, { min: 5, max: 45, step: 0.5, label: 'μ of A' }),
-    sA: float(4, { min: 0.5, max: 12, step: 0.1, label: 'σ of A' }),
-    muB: float(22, { min: 5, max: 45, step: 0.5, label: 'μ of B' }),
-    sB: float(6, { min: 0.5, max: 12, step: 0.1, label: 'σ of B' }),
-    beta: float(TS_DEFAULTS.beta, { min: 0.5, max: 12, step: 0.05, label: 'performance noise β' }),
+  const tk = useTokens()
+  const { values: state, set } = useParams({
+    step: 3,
+    outcome: 'loss' as Outcome,
+    pDraw: 0.1,
+    muA: 30,
+    sA: 4,
+    muB: 22,
+    sB: 6,
+    beta: TS_DEFAULTS.beta,
   })
 
   const r = useMemo(() => {
@@ -113,29 +100,28 @@ export function TrueSkillUpdate() {
   const sdA = Math.sqrt(u.var1)
   const sdB = Math.sqrt(u.var2)
 
-  const skillSeries = useMemo<SeriesSpec[]>(() => {
-    const curve = (name: string, m: number, s: number, slot: number, dashed = false): SeriesSpec => ({
+  const skillCurves = useMemo<Curve[]>(() => {
+    const curve = (name: string, m: number, s: number, colour: string, dashed = false): Curve => ({
       name,
-      type: 'line',
       x: SKILL_X,
-      y: SKILL_X.map((x) => gauss(x, m, s)),
-      slot,
-      dashed,
+      y: density(SKILL_X, m, s),
+      colour,
+      dash: dashed ? 'dashed' : 'solid',
     })
-    const out: SeriesSpec[] = []
+    const out: Curve[] = []
     const prior = k === 3
-    out.push(curve(prior ? 'A prior' : 'A skill', state.muA, sdA, 0, prior))
-    out.push(curve(prior ? 'B prior' : 'B skill', state.muB, sdB, 1, prior))
+    out.push(curve(prior ? 'A prior' : 'A skill', state.muA, sdA, tk.tab0, prior))
+    out.push(curve(prior ? 'B prior' : 'B skill', state.muB, sdB, tk.tab1, prior))
     if (k === 1 || k === 2) {
-      out.push(curve('A performance', state.muA, Math.sqrt(u.var1 + state.beta ** 2), 0, true))
-      out.push(curve('B performance', state.muB, Math.sqrt(u.var2 + state.beta ** 2), 1, true))
+      out.push(curve('A performance', state.muA, Math.sqrt(u.var1 + state.beta ** 2), tk.tab0, true))
+      out.push(curve('B performance', state.muB, Math.sqrt(u.var2 + state.beta ** 2), tk.tab1, true))
     }
     if (k === 3) {
-      out.push(curve('A posterior', u.p1.mu, u.p1.sigma, 0))
-      out.push(curve('B posterior', u.p2.mu, u.p2.sigma, 1))
+      out.push(curve('A posterior', u.p1.mu, u.p1.sigma, tk.tab0))
+      out.push(curve('B posterior', u.p2.mu, u.p2.sigma, tk.tab1))
     }
     return out
-  }, [k, state.muA, state.muB, sdA, sdB, u, state.beta])
+  }, [k, state.muA, state.muB, sdA, sdB, u, state.beta, tk])
 
   const diff = useMemo(() => {
     const lo = u.t - 4 * u.c
@@ -143,79 +129,125 @@ export function TrueSkillUpdate() {
     const xs = toFlat(linspace(lo, hi, 401))
     const inside = (d: number) =>
       state.outcome === 'win' ? d > eps : state.outcome === 'loss' ? d < -eps : Math.abs(d) <= eps
-    const series = [
-      { name: 'prior of d', x: xs, y: xs.map((d) => gauss(d, u.t, u.c)), muted: true, dashed: true },
-      {
-        name: 'truncated by the outcome',
-        x: xs,
-        y: xs.map((d) => (inside(d) ? gauss(d, u.t, u.c) / u.pOutcome : 0)),
-        slot: 2,
-      },
-      {
-        name: 'moment-matched Gaussian',
-        x: xs,
-        y: xs.map((d) => gauss(d, u.dMean, Math.sqrt(u.dVar))),
-        emphasis: true,
-      },
-    ] as const
-    const top = Math.max(...series[1].y, ...series[2].y)
-    const segments: Segment[] =
-      eps > 0
-        ? [
-            { from: [-eps, 0], to: [-eps, top] },
-            { from: [eps, 0], to: [eps, top] },
-          ]
-        : []
-    segments.push({ from: [0, 0], to: [0, top] })
-    return { series, segments, range: [lo, hi] as [number, number] }
+    const prior = density(xs, u.t, u.c)
+    const truncated = xs.map((d, i) => (inside(d) ? prior[i] / u.pOutcome : 0))
+    const matched = density(xs, u.dMean, Math.sqrt(u.dVar))
+    const top = Math.max(...truncated, ...matched)
+    // Grey markers at 0 and, for a positive draw margin, at ±ε.
+    const marks = eps > 0 ? [-eps, eps, 0] : [0]
+    return {
+      xs,
+      prior,
+      truncated,
+      matched,
+      marks: { x: marks.flatMap((m) => [m, m, NaN]), y: marks.flatMap(() => [0, top, NaN]) },
+      range: [lo, hi] as [number, number],
+    }
   }, [u, eps, state.outcome])
 
   const spec = useMemo(() => graph(k), [k])
 
-  const xAxis = useAxis({ label: 'skill', range: SKILL_RANGE })
-  const yAxis = useAxis({ label: 'density', hold: 'union' })
-  const xAxis2 = useAxis({ label: 'performance difference d', range: diff.range })
-  const yAxis2 = useAxis({ label: 'density', hold: 'union' })
-  return (
-    <Figure
-      title="One TrueSkill update, message by message"
-      state={state}
-      caption="Set the two skill beliefs and the outcome, then step through the messages. The lower chart shows the performance difference d = p_A − p_B: its Gaussian prior (dashed), the part the outcome allows (shaded, between the grey lines at ±ε for a draw), and the Gaussian with the same mean and variance (dark). An unexpected result gives a large v, so large shifts in both means; the player with the larger σ moves further."
+  const yTop = useHeldRange(
+    fitRange(
+      skillCurves.flatMap((c) => c.y as number[]),
+      0,
+    ),
+  )
+  const yDiff = useHeldRange(fitRange([...diff.prior, ...diff.truncated, ...diff.matched], 0))
 
-      readouts={
+  const buildSkills = useCallback(
+    (fig: Figure) =>
+      cartesian([lines(skillCurves)], {
+        figure: fig,
+        x: { label: 'skill', limits: SKILL_RANGE },
+        y: { label: 'density', limits: yTop },
+      }),
+    [skillCurves, yTop],
+  )
+
+  const buildDiff = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'prior of d', x: diff.xs, y: diff.prior, colour: tk.muted, width: 1, dash: 'dashed' },
+            { name: 'truncated by the outcome', x: diff.xs, y: diff.truncated, colour: tk.tab2, area: true },
+            { name: 'moment-matched Gaussian', x: diff.xs, y: diff.matched, colour: tk.fg, width: 2 },
+            { ...diff.marks, colour: tk.muted, width: 1 },
+          ]),
+        ],
+        {
+          figure: fig,
+          x: { label: 'performance difference d', limits: diff.range },
+          y: { label: 'density', limits: yDiff },
+        },
+      ),
+    [diff, yDiff, tk],
+  )
+
+  return (
+    <FigureFrame
+      width="fill"
+      height="auto"
+      title="One TrueSkill update, message by message"
+      caption="Set the two skill beliefs and the outcome, then step through the messages. The lower chart shows the performance difference d = p_A − p_B: its Gaussian prior (dashed), the part the outcome allows (shaded, between the grey lines at ±ε for a draw), and the Gaussian with the same mean and variance (dark). An unexpected result gives a large v, so large shifts in both means; the player with the larger σ moves further."
+      controls={
         <>
-          <Readout label="P(outcome)" value={formatNumber(u.pOutcome)} />
-          <Readout label="t" value={formatNumber(u.t)} />
-          <Readout label="c" value={formatNumber(u.c)} />
-          <Readout label="ε" value={formatNumber(eps)} />
-          <Readout label="v" value={formatNumber(u.v)} />
-          <Readout label="w" value={formatNumber(u.w)} />
-          <Readout label="A: μ, σ" value={`${formatNumber(u.p1.mu)}, ${formatNumber(u.p1.sigma)}`} />
-          <Readout label="B: μ, σ" value={`${formatNumber(u.p2.mu)}, ${formatNumber(u.p2.sigma)}`} />
+          <NumberField
+            label="message step"
+            value={state.step}
+            onChange={(v) => set({ step: v })}
+            min={0}
+            max={3}
+            step={1}
+            integer
+          />
+          <Choice label="outcome" value={state.outcome} options={OUTCOMES} onChange={(v) => set({ outcome: v })} />
+          <NumberField
+            label="draw probability (sets ε)"
+            value={state.pDraw}
+            onChange={(v) => set({ pDraw: v })}
+            min={0}
+            max={0.6}
+            step={0.01}
+          />
+          <NumberField label="μ of A" value={state.muA} onChange={(v) => set({ muA: v })} min={5} max={45} step={0.5} />
+          <NumberField label="σ of A" value={state.sA} onChange={(v) => set({ sA: v })} min={0.5} max={12} step={0.1} />
+          <NumberField label="μ of B" value={state.muB} onChange={(v) => set({ muB: v })} min={5} max={45} step={0.5} />
+          <NumberField label="σ of B" value={state.sB} onChange={(v) => set({ sB: v })} min={0.5} max={12} step={0.1} />
+          <NumberField
+            label="performance noise β"
+            value={state.beta}
+            onChange={(v) => set({ beta: v })}
+            min={0.5}
+            max={12}
+            step={0.05}
+          />
         </>
       }
+      readouts={[
+        { label: 'P(outcome)', value: formatNumber(u.pOutcome) },
+        { label: 't', value: formatNumber(u.t) },
+        { label: 'c', value: formatNumber(u.c) },
+        { label: 'ε', value: formatNumber(eps) },
+        { label: 'v', value: formatNumber(u.v) },
+        { label: 'w', value: formatNumber(u.w) },
+        { label: 'A: μ, σ', value: `${formatNumber(u.p1.mu)}, ${formatNumber(u.p1.sigma)}` },
+        { label: 'B: μ, σ', value: `${formatNumber(u.p2.mu)}, ${formatNumber(u.p2.sigma)}` },
+      ]}
     >
       <div className="grid grid-cols-1 gap-4 md:grid-cols-[120px_1fr]">
         <div className="mx-auto w-28 md:w-full">
           <Diagram spec={spec} ariaLabel="Two-player TrueSkill factor graph with the current step highlighted" />
         </div>
-        <div className="space-y-2">
+        <div className="min-w-0 space-y-2">
           <p className="min-h-10 text-xs text-muted-foreground">
             <MathText text={STEPS[k]} />
           </p>
-          <Plot x={xAxis} y={yAxis} height={240}>
-            {seriesLayers(skillSeries)}
-          </Plot>
-          {k >= 2 && (
-            <Plot x={xAxis2} y={yAxis2} height={200}>
-              <Curve {...diff.series[0]} />
-              <Area {...diff.series[1]} />
-              <Curve {...diff.series[2]} />
-              <Segments segments={diff.segments} />
-            </Plot>
-          )}
+          <ResponsiveChart aspect={600 / 240} build={buildSkills} />
+          {k >= 2 && <ResponsiveChart aspect={600 / 200} build={buildDiff} />}
         </div>
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

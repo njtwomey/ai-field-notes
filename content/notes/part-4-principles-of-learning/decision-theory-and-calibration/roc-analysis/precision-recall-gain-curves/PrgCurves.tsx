@@ -1,7 +1,10 @@
-import { useMemo } from 'react'
-import { Curve, Figure, formatNumber, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { linspace, toFlat } from 'omai-engine/tensor'
 import { rocExample } from '../../_shared/rocExample'
-import { linspace, toFlat } from 'aifn-compute/foundation/tensor'
 
 /**
  * The same classifier in precision-recall space and in precision-recall-gain space, at a chosen prevalence π. The
@@ -9,9 +12,7 @@ import { linspace, toFlat } from 'aifn-compute/foundation/tensor'
  * through it are drawn in both: a hyperbola in PR space, a straight line of slope −1 in PRG space.
  */
 export function PrgCurves() {
-  const state = useFigureState({
-    pi: slider(0.02, 0.8, 0.2, { step: 0.01, label: 'prevalence π' }),
-  })
+  const { values: state, set } = useParams({ pi: 0.2 })
   const data = useMemo(() => rocExample(), [])
 
   const r = useMemo(() => {
@@ -38,44 +39,89 @@ export function PrgCurves() {
     return { pts, best, inGain, fg, iso }
   }, [data, state.pi])
 
-  const xAxis = useAxis({ label: 'recall', range: [0, 1] })
-  const yAxis = useAxis({ label: 'precision', range: [0, 1] })
-  const xAxis2 = useAxis({ label: 'recall gain', range: [0, 1] })
-  const yAxis2 = useAxis({ label: 'precision gain', range: [0, 1] })
-  return (
-    <Figure
-      title="Precision-recall and precision-recall-gain curves"
-      state={state}
-      caption="One classifier's thresholds, drawn in PR space (left) and PRG space (right) at prevalence π. The ringed point has the highest F1. The line through it is its F1 isometric: a hyperbola in PR space, but in PRG space a straight line of slope −1, so the F1-optimal point is where a line of slope −1 touches the curve. Change π: the PR baseline (precision = π) moves, while in PRG space the always-positive classifier stays at (1, 0)."
+  const t = useTokens()
+  const buildPr = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name: 'baseline precision = π',
+              x: [0, 1],
+              y: [state.pi, state.pi],
+              colour: t.muted,
+              width: 1,
+              opacity: 0.7,
+              dash: 'dashed',
+            },
+            { name: 'PR curve', x: r.pts.map((q) => q.rec), y: r.pts.map((q) => q.prec), colour: t.tab0, width: 2 },
+            { name: 'F1 isometric', x: r.iso.x, y: r.iso.y, colour: t.tab1, width: 2, dash: 'dashed' },
+          ]),
+          points([{ name: 'best F1', x: [r.best.rec], y: [r.best.prec], colour: t.fg }]),
+        ],
+        { figure: fig, x: { label: 'recall', limits: [0, 1] }, y: { label: 'precision', limits: [0, 1] } },
+      ),
+    [r, state.pi, t],
+  )
+  const buildPrg = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'baseline F1 = π', x: [0, 1], y: [1, 0], colour: t.muted, width: 1, opacity: 0.7, dash: 'dashed' },
+            {
+              name: 'PRG curve',
+              x: r.inGain.map((q) => q.recG),
+              y: r.inGain.map((q) => q.precG),
+              colour: t.tab0,
+              width: 2,
+            },
+            {
+              name: 'F1 isometric',
+              x: [Math.max(0, 2 * r.fg - 1), Math.min(1, 2 * r.fg)],
+              y: [Math.min(1, 2 * r.fg - Math.max(0, 2 * r.fg - 1)), 2 * r.fg - Math.min(1, 2 * r.fg)],
+              colour: t.tab1,
+              width: 2,
+              dash: 'dashed',
+            },
+          ]),
+          points([{ name: 'best F1', x: [r.best.recG], y: [r.best.precG], colour: t.fg }]),
+        ],
+        {
+          figure: fig,
+          x: { label: 'recall gain', limits: [0, 1] },
+          y: { label: 'precision gain', limits: [0, 1] },
+        },
+      ),
+    [r, t],
+  )
 
-      readouts={
-        <>
-          <Readout label="best F1" value={formatNumber(r.best.f1)} />
-          <Readout label="its F1 gain" value={formatNumber(r.fg)} />
-          <Readout label="(recall gain + precision gain) / 2" value={formatNumber((r.best.recG + r.best.precG) / 2)} />
-        </>
+  return (
+    <FigureFrame
+      width="fill"
+      height="auto"
+      title="Precision-recall and precision-recall-gain curves"
+      caption="One classifier's thresholds, drawn in PR space (left) and PRG space (right) at prevalence π. The ringed point has the highest F1. The line through it is its F1 isometric: a hyperbola in PR space, but in PRG space a straight line of slope −1, so the F1-optimal point is where a line of slope −1 touches the curve. Change π: the PR baseline (precision = π) moves, while in PRG space the always-positive classifier stays at (1, 0)."
+      controls={
+        <NumberField
+          label="prevalence π"
+          value={state.pi}
+          onChange={(v) => set({ pi: v })}
+          min={0.02}
+          max={0.8}
+          step={0.01}
+        />
       }
+      readouts={[
+        { label: 'best F1', value: formatNumber(r.best.f1) },
+        { label: 'its F1 gain', value: formatNumber(r.fg) },
+        { label: '(recall gain + precision gain) / 2', value: formatNumber((r.best.recG + r.best.precG) / 2) },
+      ]}
     >
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <Plot x={xAxis} y={yAxis} height={300}>
-          <Curve name="baseline precision = π" x={[0, 1]} y={[state.pi, state.pi]} dashed muted />
-          <Curve name="PR curve" x={r.pts.map((q) => q.rec)} y={r.pts.map((q) => q.prec)} slot={0} />
-          <Curve name="F1 isometric" x={r.iso.x} y={r.iso.y} slot={1} dashed />
-          <Points name="best F1" x={[r.best.rec]} y={[r.best.prec]} emphasis />
-        </Plot>
-        <Plot x={xAxis2} y={yAxis2} height={300}>
-          <Curve name="baseline F1 = π" x={[0, 1]} y={[1, 0]} dashed muted />
-          <Curve name="PRG curve" x={r.inGain.map((q) => q.recG)} y={r.inGain.map((q) => q.precG)} slot={0} />
-          <Curve
-            name="F1 isometric"
-            x={[Math.max(0, 2 * r.fg - 1), Math.min(1, 2 * r.fg)]}
-            y={[Math.min(1, 2 * r.fg - Math.max(0, 2 * r.fg - 1)), 2 * r.fg - Math.min(1, 2 * r.fg)]}
-            slot={1}
-            dashed
-          />
-          <Points name="best F1" x={[r.best.recG]} y={[r.best.precG]} emphasis />
-        </Plot>
+        <ResponsiveChart className="min-w-0" aspect={720 / 300} narrowAspect={350 / 300} build={buildPr} />
+        <ResponsiveChart className="min-w-0" aspect={720 / 300} narrowAspect={350 / 300} build={buildPrg} />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

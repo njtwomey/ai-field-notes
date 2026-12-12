@@ -1,17 +1,10 @@
-import { useMemo } from 'react'
-import {
-  Figure,
-  formatNumber,
-  Handle,
-  int,
-  Plot,
-  Readout,
-  seriesLayers,
-  type SeriesSpec,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
-import { stream, uniform as drawUniform } from 'aifn-compute/foundation/random'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { DraggableLine, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { Generator, keyFromPath } from 'omai-engine/random'
+import { item } from 'omai-engine/tensor'
 
 /** P(at least two of n share a value) when each is uniform on d values, exactly. */
 function exactMatch(n: number, d: number): number {
@@ -24,33 +17,19 @@ const approxMatch = (n: number, d: number) => 1 - Math.exp((-n * (n - 1)) / (2 *
 
 /** Exact and approximate collision probability against group size, checked by simulation at the chosen size. */
 export function BirthdayCurve() {
-  const state = useFigureState({
-    n: int(23, { min: 2, max: 200, step: 1, label: 'people n' }),
-    days: int(365, { min: 20, max: 2000, step: 5, label: 'days d' }),
-    trials: int(2000, { min: 200, max: 20000, step: 200, label: 'simulated groups' }),
-    seed: int(1, { min: 0, max: 30, step: 1, label: 'seed' }),
-  })
+  const tk = useTokens()
+  const { values: state, set } = useParams({ n: 23, days: 365, trials: 2000, seed: 1 })
   const nMax = Math.min(state.days + 1, Math.ceil(4 * Math.sqrt(state.days)))
   const people = Math.min(state.n, nMax)
 
-  const curves = useMemo((): SeriesSpec[] => {
+  const curves = useMemo(() => {
     const ns = Array.from({ length: nMax }, (_, i) => i + 1)
-    return [
-      { name: 'exact', type: 'line', x: ns, y: ns.map((k) => exactMatch(k, state.days)), slot: 0 },
-      {
-        name: '1 − exp(−n(n − 1)/2d)',
-        type: 'line',
-        x: ns,
-        y: ns.map((k) => approxMatch(k, state.days)),
-        dashed: true,
-        slot: 1,
-      },
-    ]
+    return { ns, exact: ns.map((k) => exactMatch(k, state.days)), approx: ns.map((k) => approxMatch(k, state.days)) }
   }, [state.days, nMax])
 
   const simulated = useMemo(() => {
-    const draws = stream(state.seed)
-    const uniform = () => drawUniform(draws)
+    const draws = new Generator(keyFromPath(0, state.seed))
+    const uniform = () => item(draws.uniform([]))
     let hits = 0
     const seen = new Uint32Array(state.days)
     for (let t = 1; t <= state.trials; t++) {
@@ -67,35 +46,78 @@ export function BirthdayCurve() {
     return hits / state.trials
   }, [state.days, people, state.trials, state.seed])
 
-  const series = useMemo(
-    (): SeriesSpec[] => [
-      ...curves,
-      { name: 'simulated', type: 'scatter', x: [people], y: [simulated], emphasis: true },
-    ],
-    [curves, people, simulated],
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'exact', x: curves.ns, y: curves.exact, colour: tk.tab0 },
+            { name: '1 − exp(−n(n − 1)/2d)', x: curves.ns, y: curves.approx, dash: 'dashed', colour: tk.tab1 },
+          ]),
+          points([{ name: 'simulated', x: [people], y: [simulated], colour: tk.fg }]),
+        ],
+        {
+          figure: fig,
+          x: { label: 'people n', limits: [1, nMax] },
+          y: { label: 'P(some pair shares)', limits: [0, 1] },
+        },
+      ),
+    [curves, people, simulated, nMax, tk],
   )
 
-  const xAxis = useAxis({ label: 'people n', range: [1, nMax] })
-  const yAxis = useAxis({ label: 'P(some pair shares)', range: [0, 1] })
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="How many people until a shared birthday?"
-      state={state}
       caption="Probability that at least two of n people share a birthday, when each birthday is uniform on d days. Drag the line labelled n, or use its slider, to pick a group size; the marker is the share of simulated groups with a match. The curve passes one half near n = 1.18√d."
-
-      readouts={
+      controls={
         <>
-          <Readout label="exact" value={formatNumber(exactMatch(people, state.days))} />
-          <Readout label="approximation" value={formatNumber(approxMatch(people, state.days))} />
-          <Readout label="simulated" value={formatNumber(simulated)} />
-          <Readout label="1.18√d" value={formatNumber(1.1774 * Math.sqrt(state.days))} />
+          <NumberField label="people n" value={state.n} onChange={(n) => set({ n })} min={2} max={200} integer />
+          <NumberField
+            label="days d"
+            value={state.days}
+            onChange={(days) => set({ days })}
+            min={20}
+            max={2000}
+            step={5}
+            integer
+          />
+          <NumberField
+            label="simulated groups"
+            value={state.trials}
+            onChange={(trials) => set({ trials })}
+            min={200}
+            max={20000}
+            step={200}
+            integer
+          />
+          <NumberField label="seed" value={state.seed} onChange={(seed) => set({ seed })} min={0} max={30} integer />
         </>
       }
+      readouts={[
+        { label: 'exact', value: formatNumber(exactMatch(people, state.days)) },
+        { label: 'approximation', value: formatNumber(approxMatch(people, state.days)) },
+        { label: 'simulated', value: formatNumber(simulated) },
+        { label: '1.18√d', value: formatNumber(1.1774 * Math.sqrt(state.days)) },
+      ]}
     >
-      <Plot x={xAxis} y={yAxis} height={300}>
-        {seriesLayers(series)}
-        <Handle kind="x" at={people} label="n" onDrag={(x) => state.set('n', Math.round(x))} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart
+        aspect={720 / 300}
+        narrowAspect={1.4}
+        build={build}
+        overlay={
+          <DraggableLine
+            axis="x"
+            value={people}
+            onChange={(x) => set({ n: Math.min(Math.max(Math.round(x), 2), nMax) })}
+            min={2}
+            max={nMax}
+            step={1}
+            label="n"
+          />
+        }
+      />
+    </FigureFrame>
   )
 }

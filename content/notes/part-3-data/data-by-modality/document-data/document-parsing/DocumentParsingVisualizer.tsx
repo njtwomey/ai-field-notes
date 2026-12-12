@@ -1,37 +1,33 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+
+type Mode = 'xycut_reading_order' | 'table_grid' | 'rag_noise_impact'
+
+const MODES: { value: Mode; label: string }[] = [
+  {
+    value: 'xycut_reading_order',
+    label: 'Reading Order: Multi-Column XY-Cut Projection Profile (Ha 1995)',
+  },
+  {
+    value: 'table_grid',
+    label: 'Table Structure: Coordinate Jitter vs Cell Bounding Box Alignment F1',
+  },
+  {
+    value: 'rag_noise_impact',
+    label: 'Downstream Impact: Extraction Noise vs Dense Retrieval Cosine Sim (Blecher 2023)',
+  },
+]
 
 export function DocumentParsingVisualizer() {
-  const state = useFigureState({
-    parsingMode: choice<'xycut_reading_order' | 'table_grid' | 'rag_noise_impact'>(
-      [
-        {
-          value: 'xycut_reading_order',
-          label: 'Reading Order: Multi-Column XY-Cut Projection Profile (Ha 1995)',
-        },
-        {
-          value: 'table_grid',
-          label: 'Table Structure: Coordinate Jitter vs Cell Bounding Box Alignment F1',
-        },
-        {
-          value: 'rag_noise_impact',
-          label: 'Downstream Impact: Extraction Noise vs Dense Retrieval Cosine Sim (Blecher 2023)',
-        },
-      ],
-      'xycut_reading_order',
-      { label: 'document parsing challenge' },
-    ),
-    param1: slider(5, 50, 20, {
-      step: 5,
-      label: 'column gutter width / coordinate jitter / noise injection rate',
-    }),
-    param2: slider(1, 10, 4, {
-      step: 1,
-      label: 'cutting threshold / table row count / embedding penalty',
-    }),
+  const { values, set } = useParams({
+    parsingMode: 'xycut_reading_order' as Mode,
+    param1: 20,
+    param2: 4,
   })
 
-  const { parsingMode, param1, param2 } = state
+  const { parsingMode, param1, param2 } = values
 
   const results = useMemo(() => {
     if (parsingMode === 'xycut_reading_order') {
@@ -140,53 +136,91 @@ export function DocumentParsingVisualizer() {
     }
   }, [parsingMode, param1, param2])
 
-  const axisX = useAxis({ label: results.axisXLabel, range: results.xRange })
-  const axisY = useAxis({ label: results.axisYLabel, range: results.yRange })
+  const t = useTokens()
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name:
+                parsingMode === 'xycut_reading_order'
+                  ? 'Projection Cut Threshold Boundary'
+                  : parsingMode === 'table_grid'
+                    ? 'Cell Text Ingestion Accuracy (%)'
+                    : 'Embedding Vector Cosine Similarity (%)',
+              x: results.x,
+              y: results.baseline,
+              colour: t.tab2,
+              width: 1.8,
+              dash: 'dashed',
+            },
+            {
+              name:
+                parsingMode === 'xycut_reading_order'
+                  ? 'Horizontal Spatial Projection Profile Energy'
+                  : parsingMode === 'table_grid'
+                    ? 'Table Structure Reconstruction F1 (%)'
+                    : 'Downstream Question-Answering Accuracy (%)',
+              x: results.x,
+              y: results.y,
+              colour: t.tab0,
+              width: 2.5,
+            },
+          ]),
+          points([{ name: 'Layout Data Points', x: results.x, y: results.y, colour: t.tab0, size: 7 }]),
+        ],
+        {
+          figure: fig,
+          title: 'Document Layout Parsing and Downstream Degradation',
+          x: { label: results.axisXLabel, limits: results.xRange },
+          y: { label: results.axisYLabel, limits: results.yRange },
+        },
+      ),
+    [results, parsingMode, t],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Document Parsing: Multi-Column XY-Cut, Table Grids, and Extraction Noise"
-      state={state}
-      hoverReadout={false}
-      readouts={
+      controls={
         <>
-          <Readout label="Layout Parameter" value={results.stat1} />
-          <Readout label="Structural Precision" value={results.stat2} />
-          <Readout label="Extraction Decision" value={results.stat3} />
-          <Readout label="Parsing Diagnostic" value={results.warning} />
+          <Select
+            label="document parsing challenge"
+            value={parsingMode}
+            options={MODES}
+            onChange={(v) => set({ parsingMode: v })}
+          />
+          <NumberField
+            label="column gutter width / coordinate jitter / noise injection rate"
+            value={param1}
+            onChange={(v) => set({ param1: v })}
+            min={5}
+            max={50}
+            step={5}
+            integer
+          />
+          <NumberField
+            label="cutting threshold / table row count / embedding penalty"
+            value={param2}
+            onChange={(v) => set({ param2: v })}
+            min={1}
+            max={10}
+            step={1}
+            integer
+          />
         </>
       }
+      readouts={[
+        { label: 'Layout Parameter', value: results.stat1 },
+        { label: 'Structural Precision', value: results.stat2 },
+        { label: 'Extraction Decision', value: results.stat3 },
+        { label: 'Parsing Diagnostic', value: results.warning },
+      ]}
     >
-      <Plot x={axisX} y={axisY} title="Document Layout Parsing and Downstream Degradation">
-        <Curve
-          name={
-            parsingMode === 'xycut_reading_order'
-              ? 'Projection Cut Threshold Boundary'
-              : parsingMode === 'table_grid'
-                ? 'Cell Text Ingestion Accuracy (%)'
-                : 'Embedding Vector Cosine Similarity (%)'
-          }
-          x={results.x}
-          y={results.baseline}
-          slot={2}
-          dashed
-          width={1.8}
-        />
-        <Curve
-          name={
-            parsingMode === 'xycut_reading_order'
-              ? 'Horizontal Spatial Projection Profile Energy'
-              : parsingMode === 'table_grid'
-                ? 'Table Structure Reconstruction F1 (%)'
-                : 'Downstream Question-Answering Accuracy (%)'
-          }
-          x={results.x}
-          y={results.y}
-          slot={0}
-          width={2.5}
-        />
-        <Points name="Layout Data Points" x={results.x} y={results.y} slot={0} size={7} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

@@ -5,11 +5,13 @@ summary: 'A complementary label names one class an instance does not belong to. 
 tags: [weak-supervision, complementary-labels, multiclass, risk-estimation, worked-example]
 aliases: [complementary labels, complementary-label learning, negative labels, learning from complementary labels]
 requires: [empirical-risk-minimisation, multinomial-logistic-regression]
-related: [partial-label-learning, non-negative-positive-unlabelled-learning]
+related: [partial-label-learning, non-negative-positive-unlabelled-learning, learning-from-similar-and-unlabelled-pairs]
 references: [ishida2017, ishida2019]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-11
 ---
+
+import { ComplementaryTraining } from './ComplementaryTraining'
 
 <Definition>
 In **complementary-label learning** each training instance $\xvec$ comes with a **complementary label**
@@ -74,20 +76,49 @@ $$
 Ishida et al. derive this estimator for arbitrary losses and models <Cite id="ishida2019" />. The first term penalises
 confidence in every class; the second rewards pushing the loss up on the complementary label, that is, moving
 probability away from the class the instance is known not to be. Because the estimator is unbiased, it also allows
-model selection by cross-validation on complementary-labelled data alone.
+<NoteLink to="model-selection">model selection</NoteLink> by cross-validation on complementary-labelled data alone.
 
 The first paper on the setting obtained an unbiased estimator only for losses satisfying a symmetry condition, such as
-one-versus-all and pairwise-comparison losses built from a binary loss with $\ell(z) + \ell(-z) = 1$, and proved an
-<NoteLink to="empirical-risk-minimisation">estimation error</NoteLink> bound at the optimal parametric rate
-<Cite id="ishida2017" />.
+<Gloss name="ovr">one-versus-all</Gloss> and pairwise-comparison losses built from a binary loss with
+$\ell(z) + \ell(-z) = 1$, and proved an <NoteLink to="empirical-risk-minimisation">estimation error</NoteLink> bound at
+the optimal parametric rate <Cite id="ishida2017" />.
 
 ## Correcting negative risks
 
 The negative coefficient $-(K - 1)$ lets the empirical risk go below zero, and flexible models exploit this, as in
-<NoteLink to="non-negative-positive-unlabelled-learning">positive-unlabelled learning</NoteLink>. Ishida et al. rewrite
-the risk as a sum of per-class terms, each non-negative in the population, and correct the empirical terms that turn
-negative: either by clipping them at zero or by taking a <NoteLink to="gradient">gradient</NoteLink> ascent step on them
-<Cite id="ishida2019" />.
+<NoteLink to="non-negative-positive-unlabelled-learning">positive-unlabelled learning</NoteLink>. With the softmax
+cross-entropy the estimate is unbounded below: driving the predicted probability of a complementary label to zero sends
+its loss, and with it the subtracted term, to infinity. Ishida et al. report that for a linear model on
+<Gloss name="mnist" /> the empirical risk crosses zero at about the epoch where test accuracy peaks, and that a
+<Gloss name="mlp" /> goes negative faster and loses more accuracy <Cite id="ishida2019" />.
+
+**Per-class terms.** Group the sample by the class $k$ that each loss is evaluated at. For $n$ complementary-labelled
+points,
+
+$$
+\hat{R}_k(f) = \frac{1}{n}\sum_{i=1}^{n}\ell(f(\xvec_i), k) - \frac{K - 1}{n}\sum_{i:\ \bar{y}_i = k}\ell(f(\xvec_i), k),
+$$
+
+and the unbiased estimate is $\hat{R}(f) = \sum_{k=1}^{K}\hat{R}_k(f)$.
+
+The expectation of the first sum is $\expect_{p(\xvec)}[\ell(f(\xvec), k)]$. The expectation of the second is
+$(K - 1)\int \bar{p}(\xvec, k)\,\ell(f(\xvec), k)\,d\xvec = \int \LP p(\xvec) - p(\xvec, k) \RP \ell(f(\xvec), k)\,d\xvec$.
+Their difference is $\int p(\xvec, y = k)\,\ell(f(\xvec), k)\,d\xvec$, the risk contributed by the points whose true
+class is $k$, which is non-negative. Each $\hat{R}_k$ therefore estimates a non-negative quantity, and a negative value
+signals overfitting <Cite id="ishida2019" />.
+
+**Two corrections.** The **max operator** minimises $\sum_k \max\set{0, \hat{R}_k(f)}$. **Gradient ascent** takes an
+ordinary <NoteLink to="gradient-descent">gradient descent</NoteLink> step on $\hat{R}$ while every
+$\hat{R}_k \ge -\beta$. When some term falls below $-\beta$, it instead steps along the
+<NoteLink to="gradient">gradient</NoteLink> of $\sum_k \min\set{-\beta, \hat{R}_k}$, which raises only the terms below
+$-\beta$, with the step size discounted by $\gamma$. Ishida et al. use $\beta = 0$ and $\gamma = 1$, and gradient ascent
+gives the best accuracy of the corrections in their experiments with deep models <Cite id="ishida2019" />.
+
+The figure trains one network on ring data three ways: with ordinary labels, with the unbiased risk and with gradient
+ascent. The unbiased run's estimate falls below $-1000$ within 150 steps, and its accuracy drops below that of the
+corrected run, which holds the estimate near zero.
+
+<ComplementaryTraining />
 
 ## Assumptions and pitfalls
 

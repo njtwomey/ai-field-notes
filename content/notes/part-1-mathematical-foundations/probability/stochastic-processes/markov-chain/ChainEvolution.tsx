@@ -1,22 +1,23 @@
-import { useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
+import { cartesian, type Curve, lines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  Button,
-  choice,
-  Diagram,
-  Figure,
-  formatNumber,
-  Handle,
-  MathText,
-  Plot,
-  Readout,
-  seriesLayers,
-  type SeriesSpec,
-  slider,
-  type SliderDef,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
-import type { DiagramEdge, DiagramSpec, Side } from 'aifn-render'
+  Choice,
+  DraggableLine,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber, type Tokens } from 'omai-render/theme'
+import { MathText } from '@/components/content/MathText'
+import { Diagram } from '@/components/diagram/Diagram'
+import { eigvals } from 'omai-engine/numerics/linalg'
+import { stationaryDistribution } from 'omai-engine/stochastic'
+import { toFlat } from 'omai-engine/tensor'
+import type { DiagramEdge, DiagramSpec, Side } from '@/components/diagram/types'
+import { Button } from '@/components/ui/button'
 
 type Matrix = number[][]
 type State = '0' | '1' | '2'
@@ -53,13 +54,12 @@ const PRESETS: Record<string, RowSpec[]> = {
   ],
 }
 
-/** The two sliders of row i of P: the probability of staying, and the share of the rest that moves on. */
-function rowFields<I extends 0 | 1 | 2>(i: I, init: RowSpec) {
-  return {
-    [`stay${i}`]: slider(0, 1, init.stay, { step: 0.05, label: `${NAMES[i]}: stay` }),
-    [`next${i}`]: slider(0, 1, init.next, { step: 0.05, label: `${NAMES[i]}: share to ${NAMES[(i + 1) % 3]}` }),
-  } as Record<`stay${I}` | `next${I}`, SliderDef>
-}
+/** The site palette's colour of categorical slot k, from the theme tokens. */
+const slotColour = (t: Tokens, k: number): string =>
+  [t.tab0, t.tab1, t.tab2, t.tab3, t.tab4, t.tab5, t.tab6, t.tab7][k] ?? t.fg
+
+const START_OPTIONS: { value: State; label: string }[] = NAMES.map((n, i) => ({ value: String(i) as State, label: n }))
+const ROWS = [0, 1, 2] as const
 
 function toMatrix(rows: RowSpec[]): Matrix {
   return rows.map(({ stay, next }, i) => {
@@ -71,57 +71,43 @@ function toMatrix(rows: RowSpec[]): Matrix {
   })
 }
 
-/** Solve π(P − I) = 0 with Σπ = 1 by Gaussian elimination; null when the solution is not unique. */
+/** The stationary distribution π = πP from the engine; null when it is not unique (several closed classes). */
 function stationary(P: Matrix): number[] | null {
-  // Rows: the first two balance equations (columns of Pᵀ − I) and the normalisation.
-  const A = [
-    [P[0][0] - 1, P[1][0], P[2][0], 0],
-    [P[0][1], P[1][1] - 1, P[2][1], 0],
-    [1, 1, 1, 1],
-  ]
-  for (let c = 0; c < 3; c++) {
-    let pivot = c
-    for (let r = c + 1; r < 3; r++) if (Math.abs(A[r][c]) > Math.abs(A[pivot][c])) pivot = r
-    if (Math.abs(A[pivot][c]) < 1e-10) return null
-    ;[A[c], A[pivot]] = [A[pivot], A[c]]
-    for (let r = 0; r < 3; r++) {
-      if (r === c) continue
-      const f = A[r][c] / A[c][c]
-      for (let k = c; k < 4; k++) A[r][k] -= f * A[c][k]
-    }
+  try {
+    return toFlat(stationaryDistribution(P))
+  } catch {
+    return null
   }
-  return A.map((row, i) => row[3] / row[i])
 }
 
-/** Moduli of the two eigenvalues other than 1: roots of x² − (tr P − 1)x + det P = 0. */
+/** The largest modulus among the eigenvalues of P other than the eigenvalue 1. */
 function secondEigenvalue(P: Matrix): number {
-  const tr = P[0][0] + P[1][1] + P[2][2]
-  const det =
-    P[0][0] * (P[1][1] * P[2][2] - P[1][2] * P[2][1]) -
-    P[0][1] * (P[1][0] * P[2][2] - P[1][2] * P[2][0]) +
-    P[0][2] * (P[1][0] * P[2][1] - P[1][1] * P[2][0])
-  const b = tr - 1
-  const disc = b * b - 4 * det
-  if (disc < 0) return Math.sqrt(Math.max(det, 0))
-  const r = Math.sqrt(disc)
-  return Math.max(Math.abs((b + r) / 2), Math.abs((b - r) / 2))
+  const { re, im } = eigvals(P)
+  const values = toFlat(re).map((r, i) => ({ r, i: toFlat(im)[i] ?? 0 }))
+  // Drop the eigenvalue closest to 1 (a stochastic matrix always has it), then take the largest modulus left.
+  let unit = 0
+  values.forEach((v, k) => {
+    const u = values[unit]
+    if (Math.hypot(v.r - 1, v.i) < Math.hypot(u.r - 1, u.i)) unit = k
+  })
+  return Math.max(...values.filter((_, k) => k !== unit).map((v) => Math.hypot(v.r, v.i)))
 }
 
 const pct = (v: number) => v.toFixed(2)
 
 /** A three-state chain with editable rows: the distribution of X_t from a chosen start, against the stationary π. */
 export function ChainEvolution() {
+  const tk = useTokens()
   const w = PRESETS.weather
-  const state = useFigureState({
-    ...rowFields(0, w[0]),
-    ...rowFields(1, w[1]),
-    ...rowFields(2, w[2]),
-    time: slider(0, STEPS, 3, { step: 1, label: 'time t', format: (v) => String(v) }),
-    start: choice<State>(
-      NAMES.map((n, i) => ({ value: String(i) as State, label: n })),
-      '2',
-      { label: 'start state' },
-    ),
+  const { values: state, set } = useParams({
+    stay0: w[0].stay,
+    next0: w[0].next,
+    stay1: w[1].stay,
+    next1: w[1].next,
+    stay2: w[2].stay,
+    next2: w[2].next,
+    time: 3,
+    start: '2' as State,
   })
   const rows = useMemo<RowSpec[]>(
     () => [
@@ -132,9 +118,13 @@ export function ChainEvolution() {
     [state.stay0, state.next0, state.stay1, state.next1, state.stay2, state.next2],
   )
   const setRows = (preset: RowSpec[]) =>
-    preset.forEach(({ stay, next }, i) => {
-      state.set(`stay${i}`, stay)
-      state.set(`next${i}`, next)
+    set({
+      stay0: preset[0].stay,
+      next0: preset[0].next,
+      stay1: preset[1].stay,
+      next1: preset[1].next,
+      stay2: preset[2].stay,
+      next2: preset[2].next,
     })
   const P = useMemo(() => toMatrix(rows), [rows])
   const pi = useMemo(() => stationary(P), [P])
@@ -151,21 +141,20 @@ export function ChainEvolution() {
     return out
   }, [P, state.start])
 
-  const series = useMemo((): SeriesSpec[] => {
-    const lines: SeriesSpec[] = [0, 1, 2].map((j) => ({
+  const curves = useMemo((): Curve[] => {
+    const out: Curve[] = [0, 1, 2].map((j) => ({
       name: `P(X_t = ${NAMES[j]})`,
-      type: 'line',
       x: TIMES,
       y: path.map((d) => d[j]),
-      slot: j,
+      colour: slotColour(tk, j),
     }))
     if (pi) {
       pi.forEach((v, j) =>
-        lines.push({ name: `π(${NAMES[j]})`, type: 'line', x: [0, STEPS], y: [v, v], slot: j, dashed: true }),
+        out.push({ name: `π(${NAMES[j]})`, x: [0, STEPS], y: [v, v], colour: slotColour(tk, j), dash: 'dashed' }),
       )
     }
-    return lines
-  }, [path, pi])
+    return out
+  }, [path, pi, tk])
 
   const t = state.time
   // Each state is shaded by P(X_t = state), in the colour of its line; arrows carry the transition probabilities.
@@ -206,43 +195,86 @@ export function ChainEvolution() {
 
   const tv = pi ? 0.5 * path[STEPS].reduce((s, v, j) => s + Math.abs(v - pi[j]), 0) : NaN
 
-  const xAxis = useAxis({ label: 't', range: [0, STEPS] })
-  const yAxis = useAxis({ label: 'probability', range: [0, 1] })
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian([lines(curves)], {
+        figure: fig,
+        x: { label: 't', limits: [0, STEPS] },
+        y: { label: 'probability', limits: [0, 1] },
+      }),
+    [curves],
+  )
+  const rowField = (i: 0 | 1 | 2, kind: 'stay' | 'next') => {
+    return (
+      <NumberField
+        key={`${kind}${i}`}
+        label={kind === 'stay' ? `${NAMES[i]}: stay` : `${NAMES[i]}: share to ${NAMES[(i + 1) % 3]}`}
+        value={rows[i][kind]}
+        onChange={(v) => setRows(rows.map((r, j) => (j === i ? { ...r, [kind]: v } : r)))}
+        min={0}
+        max={1}
+        step={0.05}
+      />
+    )
+  }
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="A three-state chain approaching its stationary distribution"
-      state={state}
       caption={
         <MathText text="States sunny (S), cloudy (C) and rainy (R). Each row of $P$ is set by the probability of staying and the share of the remainder that moves on to the next state (S → C → R → S). The graph shows the chain at time $t$: arrows carry the transition probabilities, self-loops included, and each state is shaded by $P(X_t = \text{state})$. Solid lines are $P(X_t = \text{state})$ from the chosen start; dashed lines are the stationary $\pi$. The distance shrinks like $\abs{\lambda_2}^t$. Step $t$ with the arrows or drag it on the chart. The cycle preset is periodic and never settles; the sticky preset settles slowly." />
       }
       controls={
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-sm text-muted-foreground">preset</span>
-          {Object.keys(PRESETS).map((name) => (
-            <Button key={name} variant="outline" size="sm" onClick={() => setRows(PRESETS[name])}>
-              {name}
-            </Button>
-          ))}
-        </div>
-      }
-      readouts={
         <>
-          <Readout label="π" value={pi ? `(${pi.map(pct).join(', ')})` : 'not unique'} />
-          <Readout label="|λ₂|" value={formatNumber(lambda2)} />
-          <Readout label={`total variation at t = ${STEPS}`} value={Number.isNaN(tv) ? '—' : formatNumber(tv)} />
+          <div className="flex w-full flex-wrap items-center gap-2">
+            <span className="text-sm text-muted-foreground">preset</span>
+            {Object.keys(PRESETS).map((name) => (
+              <Button key={name} variant="outline" size="sm" onClick={() => setRows(PRESETS[name])}>
+                {name}
+              </Button>
+            ))}
+          </div>
+          {ROWS.flatMap((i) => [rowField(i, 'stay'), rowField(i, 'next')])}
+          <NumberField
+            label="time t"
+            value={state.time}
+            onChange={(v) => set({ time: v })}
+            min={0}
+            max={STEPS}
+            step={1}
+            integer
+          />
+          <Choice label="start state" value={state.start} options={START_OPTIONS} onChange={(v) => set({ start: v })} />
         </>
       }
+      readouts={[
+        { label: 'π', value: pi ? `(${pi.map(pct).join(', ')})` : 'not unique' },
+        { label: '|λ₂|', value: formatNumber(lambda2) },
+        { label: `total variation at t = ${STEPS}`, value: Number.isNaN(tv) ? '—' : formatNumber(tv) },
+      ]}
     >
       <div className="grid items-center gap-4 md:grid-cols-2">
         <Diagram
           spec={diagram}
           ariaLabel="Transition graph of the chain, each state shaded by its probability at time t"
         />
-        <Plot x={xAxis} y={yAxis} height={260}>
-          {seriesLayers(series)}
-          <Handle kind="x" at={t} label="t" onDrag={(x) => state.set('time', x)} />
-        </Plot>
+        <ResponsiveChart
+          aspect={1.35}
+          build={build}
+          overlay={
+            <DraggableLine
+              axis="x"
+              value={t}
+              onChange={(v) => set({ time: v })}
+              min={0}
+              max={STEPS}
+              step={1}
+              label="t"
+            />
+          }
+        />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

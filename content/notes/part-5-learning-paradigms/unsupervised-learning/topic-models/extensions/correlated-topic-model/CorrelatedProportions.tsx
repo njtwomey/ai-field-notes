@@ -1,69 +1,104 @@
-import { useMemo } from 'react'
-import { Figure, formatNumber, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
-import { normal, stream } from 'aifn-compute/foundation/random'
-import { tensor, toFlat } from 'aifn-compute/foundation/tensor'
-import { softmax } from 'aifn-compute/numerics/special'
-import { dirichlet } from 'aifn-compute/probability/samplers'
-import { correlation } from 'aifn-compute/probability/stats'
+import { useCallback, useMemo } from 'react'
+import { cartesian, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { dirichlet, Generator } from 'omai-engine/random'
+import { pearson } from 'omai-engine/stats'
+import { softmax, toArray } from 'omai-engine/tensor'
 
 const K = 5
 const SAMPLES = 400
 
 /** Topic proportions for five topics under a symmetric Dirichlet and under a logistic normal. */
 export function CorrelatedProportions() {
-  const state = useFigureState({
-    alpha: slider(0.1, 3, 0.5, { step: 0.05, label: 'Dirichlet α' }),
-    rho: slider(-0.95, 0.95, 0.8, { step: 0.05, label: 'logistic-normal correlation ρ' }),
-    scale: slider(0.2, 2.5, 1, { step: 0.1, label: 'logistic-normal scale s' }),
-  })
+  const { values: state, set } = useParams({ alpha: 0.5, rho: 0.8, scale: 1 })
   const { alpha, rho, scale } = state
+  const tk = useTokens()
 
   const dir = useMemo(() => {
-    const r = stream(5)
+    const r = new Generator(10)
     const concentration = new Array<number>(K).fill(alpha)
-    return Array.from({ length: SAMPLES }, () => toFlat(dirichlet(r, concentration)))
+    return toArray(dirichlet(r.nextKey(), concentration, SAMPLES)) as number[][]
   }, [alpha])
   const logn = useMemo(() => {
-    const r = stream(6)
+    const e = toArray(new Generator(6).normal([SAMPLES, K])) as number[][]
     // η ~ N(0, s²Σ) with unit variances and correlation ρ between topics 1 and 2 only, via a 2 × 2 Cholesky factor.
-    return Array.from({ length: SAMPLES }, () => {
-      const e = Array.from({ length: K }, () => normal(r))
-      const eta = e.map((v) => scale * v)
-      eta[1] = scale * (rho * e[0] + Math.sqrt(1 - rho * rho) * e[1])
-      return toFlat(softmax(tensor(eta)))
+    const eta = e.map((row) => {
+      const v = row.map((u) => scale * u)
+      v[1] = scale * (rho * row[0] + Math.sqrt(1 - rho * rho) * row[1])
+      return v
     })
+    return toArray(softmax(eta, -1)) as number[][]
   }, [rho, scale])
 
   const dirPoints = useMemo(() => ({ x: dir.map((t) => t[0]), y: dir.map((t) => t[1]) }), [dir])
   const lognPoints = useMemo(() => ({ x: logn.map((t) => t[0]), y: logn.map((t) => t[1]) }), [logn])
-  const corrDir = correlation(dirPoints.x, dirPoints.y)
-  const corrLogn = correlation(lognPoints.x, lognPoints.y)
+  const corrDir = pearson(dirPoints.x, dirPoints.y).statistic
+  const corrLogn = pearson(lognPoints.x, lognPoints.y).statistic
 
-  const xAxis = useAxis({ label: 'θ₁ (Dirichlet)', range: [0, 1] })
-  const yAxis = useAxis({ label: 'θ₂', range: [0, 1] })
-  const xAxis2 = useAxis({ label: 'θ₁ (logistic normal)', range: [0, 1] })
-  const yAxis2 = useAxis({ label: 'θ₂', range: [0, 1] })
+  const buildDir = useCallback(
+    (fig: Figure) =>
+      cartesian([points([{ name: 'Dirichlet', ...dirPoints, colour: tk.tab0 }])], {
+        figure: fig,
+        x: { label: 'θ₁ (Dirichlet)', limits: [0, 1] },
+        y: { label: 'θ₂', limits: [0, 1] },
+      }),
+    [dirPoints, tk],
+  )
+  const buildLogn = useCallback(
+    (fig: Figure) =>
+      cartesian([points([{ name: 'logistic normal', ...lognPoints, colour: tk.tab1 }])], {
+        figure: fig,
+        x: { label: 'θ₁ (logistic normal)', limits: [0, 1] },
+        y: { label: 'θ₂', limits: [0, 1] },
+      }),
+    [lognPoints, tk],
+  )
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Topic correlations: Dirichlet against logistic normal"
-      state={state}
-      caption="Each point is the topic proportions of one simulated document with five topics, plotted as the share of topic 1 against the share of topic 2. Left: a symmetric Dirichlet, as in LDA. Whatever α is, the correlation between two proportions stays at −1/(K − 1) = −0.25: the concentration changes how spread the points are, never how the topics co-occur. Right: the logistic normal of the correlated topic model, with correlation ρ between the log-weights of topics 1 and 2. Positive ρ makes documents that use topic 1 also use topic 2, which the Dirichlet cannot express."
-      readouts={
+      controls={
         <>
-          <Readout label="corr(θ₁, θ₂), Dirichlet" value={formatNumber(corrDir)} />
-          <Readout label="theory −1/(K − 1)" value="−0.25" />
-          <Readout label="corr(θ₁, θ₂), logistic normal" value={formatNumber(corrLogn)} />
+          <NumberField
+            label="Dirichlet α"
+            value={alpha}
+            onChange={(v) => set({ alpha: v })}
+            min={0.1}
+            max={3}
+            step={0.05}
+          />
+          <NumberField
+            label="logistic-normal correlation ρ"
+            value={rho}
+            onChange={(v) => set({ rho: v })}
+            min={-0.95}
+            max={0.95}
+            step={0.05}
+          />
+          <NumberField
+            label="logistic-normal scale s"
+            value={scale}
+            onChange={(v) => set({ scale: v })}
+            min={0.2}
+            max={2.5}
+            step={0.1}
+          />
         </>
       }
+      caption="Each point is the topic proportions of one simulated document with five topics, plotted as the share of topic 1 against the share of topic 2. Left: a symmetric Dirichlet, as in LDA. Whatever α is, the correlation between two proportions stays at −1/(K − 1) = −0.25: the concentration changes how spread the points are, never how the topics co-occur. Right: the logistic normal of the correlated topic model, with correlation ρ between the log-weights of topics 1 and 2. Positive ρ makes documents that use topic 1 also use topic 2, which the Dirichlet cannot express."
+      readouts={[
+        { label: 'corr(θ₁, θ₂), Dirichlet', value: formatNumber(corrDir) },
+        { label: 'theory −1/(K − 1)', value: '−0.25' },
+        { label: 'corr(θ₁, θ₂), logistic normal', value: formatNumber(corrLogn) },
+      ]}
     >
       <div className="grid gap-4 lg:grid-cols-2">
-        <Plot x={xAxis} y={yAxis} height={300}>
-          <Points name="Dirichlet" {...dirPoints} slot={0} />
-        </Plot>
-        <Plot x={xAxis2} y={yAxis2} height={300}>
-          <Points name="logistic normal" {...lognPoints} slot={1} />
-        </Plot>
+        <ResponsiveChart className="min-w-0" aspect={720 / 300} narrowAspect={350 / 300} build={buildDir} />
+        <ResponsiveChart className="min-w-0" aspect={720 / 300} narrowAspect={350 / 300} build={buildLogn} />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

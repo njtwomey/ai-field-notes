@@ -1,59 +1,76 @@
-import { useMemo, useState } from 'react'
+import { type ReactNode, useCallback, useMemo, useState } from 'react'
+import { cartesian, type Curve, lines } from 'omai-render/charts'
+import { extentOf, type Figure, niceRange, padRange, type Range, unionRange } from 'omai-render/figure'
 import {
-  Curve,
-  Figure,
-  float,
-  formatNumber,
-  Handle,
-  int,
-  Plot,
-  Plots,
-  Readout,
-  Segments,
-  toggle,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
-import { stream } from 'aifn-compute/foundation/random'
-import { dataset } from 'aifn-compute/learning/estimators'
-import { toArray, toFlat } from 'aifn-compute/foundation/tensor'
-import { friedman1 } from 'aifn-methods/data/synthetic'
-import { gradientBoosting } from 'aifn-methods/learning/trees-and-ensembles/boosting'
-import { ensembleRules, ruleText } from 'aifn-compute/learning/rules'
-import { ruleFitPath, ruleFitPredict, ruleImportances } from 'aifn-methods/learning/linear'
+  DraggableLine,
+  FigureFrame,
+  NumberField,
+  Readouts,
+  type ReadoutItem,
+  ResponsiveChart,
+  Toggle,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber, type Tokens } from 'omai-render/theme'
+import { generate } from 'omai-engine/data'
+import { friedman1 } from 'omai-engine/datasets'
+import { gradientBoostingRegressor } from 'omai-engine/ensembles'
+import { keyFromPath } from 'omai-engine/random'
+import { toArray, toFlat } from 'omai-engine/tensor'
+import { ruleText } from '../_shared/rule-conditions'
+import { ensembleRules, ruleFitPath, ruleFitPredict, ruleImportances } from '../_shared/rulefit'
 
 const N_TRAIN = 400
 const N_TEST = 1000
 
 const mse = (p: readonly number[], y: readonly number[]) => p.reduce((a, v, i) => a + (v - y[i]) ** 2, 0) / y.length
 
+/** Readouts in titled groups, drawn under the charts. */
+function ReadoutGroups({ groups }: { groups: readonly { title: ReactNode; items: readonly ReadoutItem[] }[] }) {
+  return (
+    <div className="flex w-full flex-col gap-3">
+      {groups.map((g, k) => (
+        <div key={k} className="flex flex-col gap-1">
+          <div className="text-xs text-muted-foreground">{g.title}</div>
+          <Readouts items={g.items} />
+        </div>
+      ))}
+    </div>
+  )
+}
+
+/** A y range that only grows (aifn's `hold: 'union'`). */
+function useHeldRange(fit: Range): Range {
+  const [held, setHeld] = useState<Range>(fit)
+  const next = unionRange([held, fit]) ?? fit
+  if (next[0] !== held[0] || next[1] !== held[1]) setHeld(next)
+  return next
+}
+
+/** Palette slot k of the site's tokens (aifn `slot: k`). */
+const slotColour = (t: Tokens, k: number): string =>
+  [t.tab0, t.tab1, t.tab2, t.tab3, t.tab4, t.tab5, t.tab6, t.tab7][k] ?? t.fg
+
 /**
  * RuleFit on Friedman's first benchmark: rules from every node of a boosted ensemble, a lasso path over them and the
  * linear terms, held-out error against the number of terms kept, and the coefficient paths.
  */
 export function RuleFitPath() {
-  const fig = useFigureState({
-    trees: int(50, { min: 5, max: 150, label: 'trees in the ensemble', suggestions: [20, 50, 100] }),
-    leaves: int(4, { min: 2, max: 8, label: 'leaves per tree', suggestions: [2, 4, 6] }),
-    rate: float(0.1, { min: 0.01, max: 1, step: 0.01, label: 'boosting learning rate', suggestions: [0.05, 0.1, 0.3] }),
-    linear: toggle(true, { label: 'add the linear terms' }),
-    seed: int(1, { min: 1, max: 999, label: 'seed' }),
-  })
-  const { trees, leaves, rate, linear, seed } = fig
+  const tokens = useTokens()
+  const { values, set } = useParams({ trees: 50, leaves: 4, rate: 0.1, linear: true as boolean, seed: 1 })
+  const { trees, leaves, rate, linear, seed } = values
 
   const data = useMemo(() => {
-    const tr = friedman1(stream(`rulefit-train-${seed}`), { n: N_TRAIN, d: 10, noise: 1 })
-    const te = friedman1(stream(`rulefit-test-${seed}`), { n: N_TEST, d: 10, noise: 1 })
-    // `friedman1` always returns targets; the Dataset type marks them optional for unlabelled data.
-    if (!tr.y || !te.y) throw new Error('friedman1 returned no targets')
+    const draw = (part: string, n: number) =>
+      generate(friedman1, { knobs: { n, nFeatures: 10, noise: 1 }, key: keyFromPath(0, 'rulefit', part, seed) }).data
+    const tr = draw('train', N_TRAIN)
+    const te = draw('test', N_TEST)
     return {
-      tr,
-      te,
-      trY: tr.y,
       xtr: toArray(tr.x) as number[][],
-      ytr: toFlat(tr.y),
+      ytr: Array.from(toFlat(tr.y)),
       xte: toArray(te.x) as number[][],
-      yte: toFlat(te.y),
+      yte: Array.from(toFlat(te.y)),
     }
   }, [seed])
 
@@ -63,14 +80,16 @@ export function RuleFitPath() {
   }, [data])
 
   const result = useMemo(() => {
-    const model = gradientBoosting({
-      stages: trees,
+    // Best-first trees of at most `leaves` leaves; a depth limit of `leaves` never binds.
+    const model = gradientBoostingRegressor({
+      nEstimators: trees,
       learningRate: rate,
-      tree: { maxLeaves: leaves },
+      maxLeafNodes: leaves,
+      maxDepth: leaves,
       subsample: 0.5,
-    }).fit(dataset(data.tr.x, data.trY), { stream: stream(`rulefit-boost-${seed}`) })
-    const ensembleTest = mse(toFlat(model.decide(data.te.x)), data.yte)
-    const rules = ensembleRules(model.stages.map((s) => s[0]))
+    }).fit({ x: data.xtr, y: data.ytr }, { key: keyFromPath(0, 'rulefit-boost', seed) })
+    const ensembleTest = mse(Array.from(toFlat(model.predict(data.xte))), data.yte)
+    const rules = ensembleRules(model.params.stages.map((s) => s[0]))
     const fit = ruleFitPath(data.xtr, data.ytr, rules, {
       linear,
       count: 30,
@@ -101,83 +120,181 @@ export function RuleFitPath() {
   const describe = (r: (typeof terms)[number]) =>
     r.kind === 'rule' ? ruleText(r.conditions) : `linear term in x${r.feature + 1}`
 
+  const topKey = top.join(',')
   const paths = useMemo(() => {
-    const segs: { from: [number, number]; to: [number, number] }[] = []
+    const x: number[] = []
+    const y: number[] = []
     const K = fit.coef[0].length
     for (let k = 0; k < K; k++) {
       if (top.includes(k) || fit.coef.every((c) => c[k] === 0)) continue
-      for (let s = 1; s < fit.alphas.length; s++) {
-        segs.push({
-          from: [fit.alphas[s - 1], fit.coef[s - 1][k]],
-          to: [fit.alphas[s], fit.coef[s][k]],
-        })
+      for (let s = 0; s < fit.alphas.length; s++) {
+        x.push(fit.alphas[s])
+        y.push(fit.coef[s][k])
       }
+      x.push(Number.NaN)
+      y.push(Number.NaN)
     }
-    return segs
-  }, [fit, top.join(',')]) // eslint-disable-line react-hooks/exhaustive-deps
+    return { x, y }
+  }, [fit, topKey]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const maxTerms = Math.max(...fit.nonzero, 1)
   const coefRange = useMemo(() => {
     const all = fit.coef.flat()
     return [Math.min(0, ...all), Math.max(0, ...all)]
   }, [fit])
-  const xa = useAxis({ label: 'terms with nonzero coefficient', range: [0, maxTerms], nice: false })
-  const ya = useAxis({ label: 'mean squared error', range: [0, undefined] })
-  const xb = useAxis({ label: 'lasso penalty α', log: true, inverse: true, nice: false })
-  const yb = useAxis({ label: 'coefficient (scaled design)', hold: 'union' })
+  const errorMax = useMemo(
+    () => Math.max(...test, ...train, ensembleTest, linearOnly),
+    [test, train, ensembleTest, linearOnly],
+  )
+  const coefHeld = useHeldRange(niceRange(padRange((extentOf(coefRange) ?? [0, 1]) as Range, 0.04)))
+  const alphaRange = useMemo((): Range => {
+    const pos = fit.alphas.filter((v) => v > 0)
+    return [Math.min(...pos), Math.max(...pos)]
+  }, [fit])
 
   const ruleCount = terms.filter((r) => r.kind === 'rule').length
+
+  const buildError = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'held-out error', x: fit.nonzero, y: test, colour: tokens.tab0 },
+            { name: 'training error', x: fit.nonzero, y: train, colour: tokens.tab1 },
+            {
+              name: 'boosted ensemble',
+              x: [0, maxTerms],
+              y: [ensembleTest, ensembleTest],
+              colour: tokens.fg,
+              dash: 'dashed',
+            },
+            {
+              name: 'linear terms alone',
+              x: [0, maxTerms],
+              y: [linearOnly, linearOnly],
+              colour: tokens.muted,
+              dash: 'dashed',
+            },
+          ]),
+        ],
+        {
+          figure: fig,
+          x: { label: 'terms with nonzero coefficient', limits: [0, maxTerms] },
+          y: { label: 'mean squared error', limits: [0, niceRange([0, errorMax])[1]] },
+        },
+      ),
+    [fit, test, train, maxTerms, ensembleTest, linearOnly, errorMax, tokens],
+  )
+  const buildPaths = useCallback(
+    (fig: Figure) => {
+      const curves: Curve[] = [
+        ...(paths.x.length > 0 ? [{ name: 'other terms', ...paths, colour: tokens.muted, width: 0.6 }] : []),
+        ...top.map((k, j) => ({
+          name: describe(terms[j]),
+          x: fit.alphas,
+          y: fit.coef.map((c) => c[k]),
+          colour: slotColour(tokens, j),
+        })),
+        { x: [fit.alphas[t], fit.alphas[t]], y: coefRange, colour: tokens.fg, dash: 'dashed' as const },
+      ]
+      return cartesian([lines(curves)], {
+        figure: fig,
+        x: { label: 'lasso penalty α', scale: 'log', inverse: true, limits: alphaRange },
+        y: { label: 'coefficient (scaled design)', limits: coefHeld },
+      })
+    },
+    [paths, top, terms, fit, t, coefRange, alphaRange, coefHeld, tokens], // eslint-disable-line react-hooks/exhaustive-deps
+  )
+
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="RuleFit: a lasso path over rules from a boosted ensemble"
-      state={fig}
       caption={`Friedman's first benchmark: ${N_TRAIN} training rows of ten uniform inputs, y = 10 sin(πx₁x₂) + 20(x₃ − ½)² + 10x₄ + 5x₅ + noise of variance 1, and ${N_TEST} held-out rows; x₆ to x₁₀ are noise. Gradient boosting grows the trees (half of the rows per tree); every node except a root becomes a 0/1 rule, rules with identical coverage are merged, and the winsorised inputs, scaled to standard deviation 0.4, join as linear terms when switched on. Left: training and held-out error along the lasso path against the number of terms kept, with the held-out error of the boosted ensemble that supplied the rules (dashed ink) and of the best lasso on the linear terms alone (dashed grey). Right: the coefficient paths as the penalty falls; the three most important terms at the chosen penalty are coloured. Drag the vertical line to choose a penalty; it opens at the smallest held-out error.`}
-      readouts={{
-        [`at α = ${formatNumber(fit.alphas[t])}`]: (
-          <>
-            <Readout label="terms kept" value={`${fit.nonzero[t]} (${ruleCount} rules)`} />
-            <Readout label="held-out MSE, training MSE" value={`${formatNumber(test[t])}, ${formatNumber(train[t])}`} />
-            <Readout
-              label="smallest held-out MSE on the path"
-              value={`${formatNumber(test[best])} with ${fit.nonzero[best]} terms`}
-            />
-            <Readout label="boosted ensemble, held-out MSE" value={formatNumber(ensembleTest)} />
-            <Readout label="lasso on the linear terms alone" value={formatNumber(linearOnly)} />
-            <Readout
-              label="candidate rules"
-              value={`${candidates} from the trees, ${fit.rules.length} after merging equal coverage`}
-            />
-          </>
-        ),
-        'most important terms': (
-          <>
-            {terms.slice(0, 6).map((r, k) => (
-              <Readout
-                key={k}
-                label={`${k + 1}. ${describe(r)}`}
-                value={`${r.kind === 'rule' ? `s = ${r.support.toFixed(2)}, ` : ''}coef ${formatNumber(r.coefficient)}, importance ${formatNumber(r.importance)}`}
-              />
-            ))}
-          </>
-        ),
-      }}
+      controls={
+        <>
+          <NumberField
+            label="trees in the ensemble"
+            value={trees}
+            onChange={(v) => set({ trees: v })}
+            min={5}
+            max={150}
+            integer
+            ladder={[20, 50, 100]}
+          />
+          <NumberField
+            label="leaves per tree"
+            value={leaves}
+            onChange={(v) => set({ leaves: v })}
+            min={2}
+            max={8}
+            integer
+            ladder={[2, 4, 6]}
+          />
+          <NumberField
+            label="boosting learning rate"
+            value={rate}
+            onChange={(v) => set({ rate: v })}
+            min={0.01}
+            max={1}
+            step={0.01}
+            ladder={[0.05, 0.1, 0.3]}
+          />
+          <Toggle label="add the linear terms" value={linear} onChange={(v) => set({ linear: v })} />
+          <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={1} max={999} integer />
+        </>
+      }
     >
-      <Plots cols={2}>
-        <Plot x={xa} y={ya}>
-          <Curve name="held-out error" x={fit.nonzero} y={test} slot={0} />
-          <Curve name="training error" x={fit.nonzero} y={train} slot={1} />
-          <Curve name="boosted ensemble" x={[0, maxTerms]} y={[ensembleTest, ensembleTest]} dashed emphasis />
-          <Curve name="linear terms alone" x={[0, maxTerms]} y={[linearOnly, linearOnly]} dashed muted />
-          <Handle kind="x" at={fit.nonzero[t]} label="penalty" onDrag={(x) => setPick({ settings, t: nearest(x) })} />
-        </Plot>
-        <Plot x={xb} y={yb}>
-          {paths.length > 0 && <Segments name="other terms" segments={paths} muted width={0.6} />}
-          {top.map((k, j) => (
-            <Curve key={k} name={describe(terms[j])} x={fit.alphas} y={fit.coef.map((c) => c[k])} slot={j} />
-          ))}
-          <Curve name="chosen penalty" x={[fit.alphas[t], fit.alphas[t]]} y={coefRange} dashed emphasis silent />
-        </Plot>
-      </Plots>
-    </Figure>
+      <div className="flex w-full flex-col gap-3">
+        <div className="grid gap-4 md:grid-cols-2">
+          <ResponsiveChart
+            className="min-w-0"
+            aspect={720 / 280}
+            narrowAspect={350 / 280}
+            build={buildError}
+            overlay={
+              <DraggableLine
+                axis="x"
+                value={fit.nonzero[t]}
+                onChange={(x) => setPick({ settings, t: nearest(x) })}
+                min={0}
+                max={maxTerms}
+                label="penalty"
+              />
+            }
+          />
+          <ResponsiveChart className="min-w-0" aspect={720 / 280} narrowAspect={350 / 280} build={buildPaths} />
+        </div>
+        <ReadoutGroups
+          groups={[
+            {
+              title: `at α = ${formatNumber(fit.alphas[t])}`,
+              items: [
+                { label: 'terms kept', value: `${fit.nonzero[t]} (${ruleCount} rules)` },
+                { label: 'held-out MSE, training MSE', value: `${formatNumber(test[t])}, ${formatNumber(train[t])}` },
+                {
+                  label: 'smallest held-out MSE on the path',
+                  value: `${formatNumber(test[best])} with ${fit.nonzero[best]} terms`,
+                },
+                { label: 'boosted ensemble, held-out MSE', value: formatNumber(ensembleTest) },
+                { label: 'lasso on the linear terms alone', value: formatNumber(linearOnly) },
+                {
+                  label: 'candidate rules',
+                  value: `${candidates} from the trees, ${fit.rules.length} after merging equal coverage`,
+                },
+              ],
+            },
+            {
+              title: 'most important terms',
+              items: terms.slice(0, 6).map((r, k) => ({
+                label: `${k + 1}. ${describe(r)}`,
+                value: `${r.kind === 'rule' ? `s = ${r.support.toFixed(2)}, ` : ''}coef ${formatNumber(r.coefficient)}, importance ${formatNumber(r.importance)}`,
+              })),
+            },
+          ]}
+        />
+      </div>
+    </FigureFrame>
   )
 }

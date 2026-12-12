@@ -1,22 +1,25 @@
-import { useMemo } from 'react'
+import { useCallback, useMemo, useState } from 'react'
+import { cartesian, heatmap, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  Figure,
-  float,
-  Handle,
-  int,
-  Plot,
-  Raster,
-  Readout,
-  row,
-  seriesLayers,
-  type SeriesSpec,
-  setting,
-  slider,
-  useAxis,
-  useFigureState,
-  variants,
-} from 'aifn-render'
+  ControlPanel,
+  DraggablePoints,
+  FigureFrame,
+  inBox,
+  NumberField,
+  ResponsiveChart,
+  Select,
+  Toggle,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import type { Tokens } from 'omai-render/theme'
+import palette from '@design/palette.json'
+import { linspace, toFlat } from 'omai-engine/tensor'
+import { decades, useHeldRange } from './heldAxes'
 import {
+  BETA,
+  CORE_OPTIMISERS,
   KAPPA,
   OPTIMISERS,
   SURFACES,
@@ -26,7 +29,6 @@ import {
   type SurfaceId,
   type Vec,
 } from './optimisers'
-import { linspace, toFlat } from 'aifn-compute/foundation/tensor'
 
 const GRID = 81
 const TOL = 1e-3
@@ -36,132 +38,213 @@ const FLOOR = 1e-12
 type Props = {
   /** Optimisers switched on at first render; the others can be switched on by the reader. */
   initial?: OptimiserId[]
+  /** The optimisers the reader can switch on (default the six core ones: SGD to Adam). */
+  offered?: OptimiserId[]
   initialSurface?: SurfaceId
 }
 
+/** One surface's own settings: each surface opens at its own step sizes and start, and keeps them when revisited. */
+type Settings = { eta: number; alpha: number; x0: number; y0: number }
+
+const SURFACE_OPTIONS: { value: SurfaceId; label: string }[] = SURFACES.map((s) => ({ value: s.id, label: s.label }))
+
 const clamp = (v: number, [lo, hi]: Vec) => Math.round(Math.min(Math.max(v, lo), hi) * 100) / 100
 
-/** One surface's own settings: each surface opens at its own step sizes and start, and keeps them when revisited. */
-function surfaceCase(id: SurfaceId) {
-  const s = SURFACES.find((x) => x.id === id)!
-  return {
-    label: s.label,
-    params: {
-      eta: float(s.eta, {
-        min: 1e-3,
-        max: 0.3,
-        scale: 'log10',
-        suggestions: [0.001, 0.003, 0.01, 0.03, 0.1, 0.3],
-        label: 'SGD-family step size η',
-      }),
-      alpha: float(s.alpha, {
-        min: 3e-3,
-        max: 1,
-        scale: 'log10',
-        suggestions: [0.003, 0.01, 0.03, 0.1, 0.3, 1],
-        label: 'adaptive step size α',
-      }),
-      x0: slider(s.xRange[0], s.xRange[1], s.start[0], { step: 0.01, onChart: true }),
-      y0: slider(s.yRange[0], s.yRange[1], s.start[1], { step: 0.01, onChart: true }),
-    },
-  }
-}
+const slotColour = (t: Tokens, k: number): string =>
+  [t.tab0, t.tab1, t.tab2, t.tab3, t.tab4, t.tab5, t.tab6, t.tab7][k] ?? t.fg
 
-export function OptimiserComparison({ initial = ['sgd', 'nesterov', 'adam'], initialSurface = 'valley' }: Props) {
-  const state = useFigureState({
-    surface: variants(
-      { valley: surfaceCase('valley'), rotated: surfaceCase('rotated'), rosenbrock: surfaceCase('rosenbrock') },
-      { choiceLabel: 'surface', initial: initialSurface },
-    ),
-    steps: int(150, { min: 20, max: 400, suggestions: [50, 150, 400], label: 'steps' }),
-    show: row(
-      'optimisers',
-      Object.fromEntries(OPTIMISERS.map((o) => [o.id, setting(initial.includes(o.id), o.label)])) as Record<
-        OptimiserId,
-        ReturnType<typeof setting>
-      >,
-    ),
+export function OptimiserComparison({
+  initial = ['sgd', 'nesterov', 'adam'],
+  offered = CORE_OPTIMISERS,
+  initialSurface = 'valley',
+}: Props) {
+  const tokens = useTokens()
+  const { values, set } = useParams({ surface: initialSurface as SurfaceId, steps: 150, beta: BETA })
+  const [settings, setSettings] = useState<Record<SurfaceId, Settings>>(() => {
+    const out = {} as Record<SurfaceId, Settings>
+    for (const s of SURFACES) out[s.id] = { eta: s.eta, alpha: s.alpha, x0: s.start[0], y0: s.start[1] }
+    return out
   })
-  const surface = SURFACES.find((s) => s.id === state.surface.key)!
-  const { eta, alpha, x0, y0 } = state.surface.values
-  const steps = state.steps
+  const [shownIds, setShownIds] = useState<Record<OptimiserId, boolean>>(() => {
+    const out = {} as Record<OptimiserId, boolean>
+    for (const o of OPTIMISERS) out[o.id] = initial.includes(o.id)
+    return out
+  })
+  const offeredKey = offered.join(',')
+  const isOffered = useMemo(() => new Set(offeredKey.split(',')), [offeredKey])
+  const surface = SURFACES.find((s) => s.id === values.surface) ?? SURFACES[0]
+  const { eta, alpha, x0, y0 } = settings[surface.id]
+  const steps = values.steps
+  const update = (patch: Partial<Settings>) =>
+    setSettings((prev) => ({ ...prev, [surface.id]: { ...prev[surface.id], ...patch } }))
   const start = useMemo<Vec>(() => [x0, y0], [x0, y0])
-  const showValues = state.show
-  const shown = useMemo(() => OPTIMISERS.map((o) => showValues[o.id]), [showValues])
 
-  const grid = useMemo(() => {
+  const field = useMemo(() => {
     const x = toFlat(linspace(surface.xRange[0], surface.xRange[1], GRID))
     const y = toFlat(linspace(surface.yRange[0], surface.yRange[1], GRID))
     const z = y.map((yv) => x.map((xv) => Math.log10(surface.f([xv, yv]).loss + 0.01)))
-    return { x, y, z }
+    return heatmap(z, { x, y, ramp: palette.sequential, label: 'log₁₀(L + 0.01)' })
   }, [surface])
 
   const runs = useMemo(
     () =>
-      OPTIMISERS.map((o, i) =>
-        shown[i] ? optimise(surface.f, start, o.id, o.adaptive ? alpha : eta, steps) : undefined,
+      OPTIMISERS.map((o) =>
+        shownIds[o.id] && isOffered.has(o.id)
+          ? optimise(surface.f, start, o.id, o.adaptive ? alpha : eta, steps, values.beta)
+          : undefined,
       ),
-    [surface, start, eta, alpha, steps, shown],
+    [surface, start, eta, alpha, steps, values.beta, shownIds, isOffered],
   )
 
-  const overlay = useMemo((): SeriesSpec[] => {
-    const paths = OPTIMISERS.flatMap((o, i): SeriesSpec[] => {
-      const run = runs[i]
-      if (!run) return []
-      return [{ name: o.label, type: 'line', x: run.path.map((p) => p[0]), y: run.path.map((p) => p[1]), slot: i + 1 }]
-    })
-    return [
-      ...paths,
-      { name: 'minimum', type: 'scatter', x: [surface.minimum[0]], y: [surface.minimum[1]], emphasis: true },
-    ]
-  }, [runs, surface])
-
   const curves = useMemo(
-    (): SeriesSpec[] =>
-      OPTIMISERS.flatMap((o, i): SeriesSpec[] => {
+    () =>
+      OPTIMISERS.flatMap((o, i) => {
         const run = runs[i]
         if (!run) return []
-        const y = run.losses.map((l) => Math.max(l, FLOOR))
-        return [{ name: o.label, type: 'line', x: y.map((_, t) => t), y, slot: i + 1 }]
+        return [{ name: o.label, slot: (i + 1) % 8, run, y: run.losses.map((l) => Math.max(l, FLOOR)) }]
       }),
     [runs],
   )
+  const stepRange = useHeldRange([0, Math.max(1, ...curves.map((c) => c.y.length - 1))])
+  const lossRange = useHeldRange(decades(curves.flatMap((c) => c.y)))
 
-  const xAxis = useAxis({ label: 'x' })
-  const yAxis = useAxis({ label: 'y' })
-  const xAxis2 = useAxis({ label: 'step', hold: 'union' })
-  const yAxis2 = useAxis({ label: 'loss L', hold: 'union', log: true })
+  const buildPaths = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          field,
+          lines(
+            curves.map((c) => ({
+              name: c.name,
+              x: c.run.path.map((p) => p[0]),
+              y: c.run.path.map((p) => p[1]),
+              colour: slotColour(tokens, c.slot),
+            })),
+          ),
+          points([{ name: 'minimum', x: [surface.minimum[0]], y: [surface.minimum[1]], colour: tokens.fg }]),
+          points([
+            { x: [x0], y: [y0], symbol: 'none', labels: ['start'], labelOffset: [6, -10], labelColour: tokens.fg },
+          ]),
+        ],
+        {
+          figure: fig,
+          x: { label: 'x', limits: surface.xRange },
+          y: { label: 'y', limits: surface.yRange },
+        },
+      ),
+    [field, curves, surface, x0, y0, tokens],
+  )
+
+  const buildLosses = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines(
+            curves.map((c) => ({ name: c.name, x: c.y.map((_, t) => t), y: c.y, colour: slotColour(tokens, c.slot) })),
+          ),
+        ],
+        {
+          figure: fig,
+          x: { label: 'step', limits: stepRange },
+          y: { label: 'loss L', scale: 'log', limits: lossRange },
+        },
+      ),
+    [curves, stepRange, lossRange, tokens],
+  )
+
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Optimisers on three surfaces"
-      caption={`Left: log₁₀(L + 0.01) over the parameters, with each optimiser's path from the same start; drag the start point to move it. Right: the loss per step on a log scale. The valley is L = ½(x² + ${KAPPA}y²), with condition number ${KAPPA}; the rotated valley is the same function turned by 45°, so its axes of curvature are no longer the coordinate axes. SGD, momentum (β = 0.9) and Nesterov share the step size η; AdaGrad, RMSProp (ρ = 0.9) and Adam (β₁ = 0.9, β₂ = 0.999) share the step size α. Rotation leaves the SGD family unchanged and slows the per-coordinate methods.`}
-      state={state}
+      caption={`Left: log₁₀(L + 0.01) over the parameters, with each optimiser's path from the same start; drag the start point to move it. Right: the loss per step on a log scale. The valley is L = ½(x² + ${KAPPA}y²), with condition number ${KAPPA}; the rotated valley is the same function turned by 45°, so its axes of curvature are no longer the coordinate axes. Every optimiser is the engine's update rule. SGD, momentum and Nesterov share the step size η, and momentum and Nesterov the coefficient β (Nesterov in the form PyTorch uses, which tracks the look-ahead point); AdaGrad, RMSProp (ρ = 0.9) and Adam (β₁ = 0.9, β₂ = 0.999)${isOffered.has('amsgrad') || isOffered.has('nadam') ? ', with its variants AMSGrad and NAdam,' : ''} share the step size α. Rotation leaves the SGD family unchanged and slows the per-coordinate methods.`}
+      controls={
+        <div className="flex w-full flex-col gap-3">
+          <div className="flex flex-wrap gap-3">
+            <Select
+              label="surface"
+              value={values.surface}
+              options={SURFACE_OPTIONS}
+              onChange={(v) => set({ surface: v })}
+            />
+            <NumberField
+              label="SGD-family step size η"
+              value={eta}
+              onChange={(v) => update({ eta: v })}
+              min={1e-3}
+              max={0.3}
+              log
+              ladder={[0.001, 0.003, 0.01, 0.03, 0.1, 0.3]}
+            />
+            <NumberField
+              label="momentum β"
+              value={values.beta}
+              onChange={(v) => set({ beta: v })}
+              min={0}
+              max={0.99}
+              step={0.01}
+              ladder={[0, 0.5, 0.9, 0.95, 0.99]}
+            />
+            <NumberField
+              label="adaptive step size α"
+              value={alpha}
+              onChange={(v) => update({ alpha: v })}
+              min={3e-3}
+              max={1}
+              log
+              ladder={[0.003, 0.01, 0.03, 0.1, 0.3, 1]}
+            />
+            <NumberField
+              label="steps"
+              value={steps}
+              onChange={(v) => set({ steps: v })}
+              min={20}
+              max={400}
+              integer
+              ladder={[50, 150, 400]}
+            />
+          </div>
+          <ControlPanel title="optimisers" columns={6} collapsible={false}>
+            {OPTIMISERS.filter((o) => isOffered.has(o.id)).map((o) => (
+              <Toggle
+                key={o.id}
+                label={o.label}
+                value={shownIds[o.id]}
+                onChange={(on) => setShownIds((prev) => ({ ...prev, [o.id]: on }))}
+              />
+            ))}
+          </ControlPanel>
+        </div>
+      }
       readouts={OPTIMISERS.flatMap((o, i) => {
         const run = runs[i]
         if (!run) return []
         const hit = stepsTo(run.losses, TOL)
         const value = run.diverged ? 'diverged' : hit === undefined ? `> ${steps}` : String(hit)
-        return [<Readout key={o.id} label={`${o.label}: steps to L < 10⁻³`} value={value} />]
+        return [{ label: `${o.label}: steps to L < 10⁻³`, value }]
       })}
     >
       <div className="grid gap-4 md:grid-cols-2">
-        <Plot x={xAxis} y={yAxis} height={340}>
-          <Raster x={grid.x} y={grid.y} z={grid.z} valueLabel={'log₁₀(L + 0.01)'} />
-          {seriesLayers(overlay, { live: true })}
-          <Handle
-            kind="point"
-            at={start}
-            label="start"
-            onDrag={([x, y]) => {
-              state.set('surface.x0', clamp(x, surface.xRange))
-              state.set('surface.y0', clamp(y, surface.yRange))
-            }}
-          />
-        </Plot>
-        <Plot x={xAxis2} y={yAxis2} height={340}>
-          {seriesLayers(curves)}
-        </Plot>
+        <ResponsiveChart
+          className="min-w-0"
+          aspect={720 / 340}
+          narrowAspect={350 / 340}
+          build={buildPaths}
+          overlay={
+            <DraggablePoints
+              points={[start]}
+              labels={['start']}
+              colour={tokens.fg}
+              constrain={inBox(surface.xRange, surface.yRange)}
+              onChange={(pts) => {
+                const p = pts[0]
+                if (p) update({ x0: clamp(p[0], surface.xRange), y0: clamp(p[1], surface.yRange) })
+              }}
+            />
+          }
+        />
+        <ResponsiveChart className="min-w-0" aspect={720 / 340} narrowAspect={350 / 340} build={buildLosses} />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

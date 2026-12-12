@@ -12,17 +12,32 @@ aliases:
     structured pruning,
     2:4 sparsity,
     N:M sparsity,
-    lottery ticket hypothesis,
     Optimal Brain Damage,
     Optimal Brain Surgeon,
     SparseGPT,
+    Wanda,
   ]
 requires: [multilayer-perceptron]
-related: [model-quantisation, knowledge-distillation]
-references: [han2015, lecun1990, hassibi1993, frankle2019, zhu2017b, mishra2021, frantar2023b]
+related: [model-quantisation, knowledge-distillation, lottery-ticket-hypothesis]
+references:
+  [
+    han2015,
+    lecun1990,
+    hassibi1993,
+    frankle2019,
+    zhu2017b,
+    mishra2021,
+    frantar2023b,
+    sun2023wanda,
+    muralidharan2024,
+    blalock2020,
+    hoefler2021,
+  ]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-12
 ---
+
+import { PruningPatterns } from './PruningPatterns'
 
 <Definition>
 Pruning removes parameters from a trained neural network by fixing them at zero with a binary mask $\mvec$, so that the
@@ -39,20 +54,26 @@ million, and 92% of VGG-16's, from 138 million to 10.3 million, with no loss of 
 cheaper to run. Pruning must decide which weights to remove, how to recover the accuracy lost, and how to arrange the
 zeros so that hardware can exploit them.
 
+Pruning sits beside two other ways of shrinking a trained network.
+<NoteLink to="model-quantisation">Quantisation</NoteLink> keeps every weight and stores each in fewer bits.
+<NoteLink to="knowledge-distillation">Distillation</NoteLink> trains a smaller dense network to imitate the large one.
+Pruning keeps the large network's architecture and its trained values, and deletes the weights it can spare.
+
 ## Mechanism
 
 ### Which weights to remove: the second-order saliency
 
-Let $L(\wvec)$ be the training loss at the trained weights $\wvec$. A small change $\deltavec$ changes the loss by
+Let $L(\wvec)$ be the training loss at the trained weights $\wvec \in \reals^{d}$, with $d$ the number of weights. A
+small change $\deltavec$ changes the loss by
 
 $$
 L(\wvec + \deltavec) - L(\wvec) = \gvec^\tr \deltavec + \tfrac12 \deltavec^\tr \Hmat \deltavec + O\paren{\norm{\deltavec}^3},
 $$
 
 where $\gvec = \nabla L(\wvec)$ is the <NoteLink to="gradient">gradient</NoteLink> and $\Hmat = \nabla^2 L(\wvec)$ the
-<NoteLink to="hessian">Hessian</NoteLink>. Training has converged to a local minimum, so $\gvec \approx \zeros$.
-Removing weight $q$ alone sets $\deltavec = -w_q \evec_q$, where $\evec_q$ is the $q$-th unit vector. The first-order
-term vanishes and the quadratic term gives the **saliency**
+$d \times d$ <NoteLink to="hessian">Hessian</NoteLink>. Training has converged to a local minimum, so
+$\gvec \approx \zeros$. Removing weight $q$ alone sets $\deltavec = -w_q \evec_q$, where $\evec_q$ is the $q$-th unit
+vector. The first-order term vanishes and the quadratic term gives the **saliency**
 
 $$
 \Delta L_q \approx \tfrac12 w_q^2 H_{qq}.
@@ -62,6 +83,12 @@ Optimal Brain Damage prunes the weights of smallest saliency, computing the diag
 backpropagation-like pass <Cite id="lecun1990" />. If the diagonal entries $H_{qq}$ are similar across a layer, the
 saliency ranks weights by $w_q^2$, which is **magnitude pruning**: remove the weights with the smallest $\abs{w_q}$.
 Magnitude pruning needs no second <NoteLink to="derivative">derivatives</NoteLink>, and is the standard baseline.
+
+The two rankings disagree when the curvature varies. Take three weights $\wvec = (0.5, -0.2, 0.3)$ with Hessian diagonal
+$(H_{11}, H_{22}, H_{33}) = (0.1, 2.0, 1.0)$. The saliencies are $\tfrac12 \cdot 0.25 \cdot 0.1 = 0.0125$,
+$\tfrac12 \cdot 0.04 \cdot 2.0 = 0.04$ and $\tfrac12 \cdot 0.09 \cdot 1.0 = 0.045$. Magnitude pruning removes weight 2,
+the smallest in absolute value, for a predicted loss increase of $0.04$. Optimal Brain Damage removes weight 1, the
+largest, for $0.0125$, because the loss is nearly flat along that weight.
 
 The saliency ignores two things. Other weights can move to compensate for the removed one, and weights are removed many
 at a time, so their interactions through off-diagonal entries of $\Hmat$ matter.
@@ -81,9 +108,13 @@ $$
 
 Optimal Brain Surgeon removes the weight with smallest $\Delta L_q$ and applies $\deltavec$ to the others
 <Cite id="hassibi1993" />. When $\Hmat$ is diagonal, $\brack{\Hmat^{-1}}_{qq} = 1 / H_{qq}$, the compensation is zero,
-and the result reduces to Optimal Brain Damage. SparseGPT applies this update layer by layer, with the Hessian
-$2\Xmat\Xmat^\tr$ of a linear layer's squared reconstruction error on calibration inputs $\Xmat$
-<Cite id="frantar2023b" />.
+and the result reduces to Optimal Brain Damage.
+
+A two-weight example shows the compensation. Let $\wvec = (0.5, 0.3)$ and $\Hmat$ have diagonal entries $2$ and
+off-diagonal entries $1$, so $\Hmat^{-1}$ has diagonal entries $2/3$ and off-diagonal entries $-1/3$. Removing weight 2
+alone costs $\tfrac12 \cdot 0.3^2 \cdot 2 = 0.09$. Optimal Brain Surgeon predicts $0.3^2 / (2 \cdot 2/3) = 0.0675$, with
+$\deltavec = -(0.3 / (2/3)) \cdot (-1/3, 2/3) = (0.15, -0.3)$: weight 1 moves from $0.5$ to $0.65$ and takes over part
+of weight 2's role. Checking, $\Hmat\deltavec = (0, -0.45)$ and $\tfrac12 \deltavec^\tr \Hmat \deltavec = 0.0675$.
 
 </Derivation>
 
@@ -101,35 +132,114 @@ $$
 s_t = s_f + (s_i - s_f)\paren{1 - \frac{t - t_0}{n \Delta t}}^3.
 $$
 
-The cubic prunes quickly while many redundant weights remain and slowly near the target. They found that a large model
-pruned to a given number of non-zero weights consistently beat a small dense model with the same number
-<Cite id="zhu2017b" />.
+The cubic prunes quickly while many redundant weights remain and slowly near the target. With $s_i = 0$ and
+$s_f = 0.9$, a quarter of the way through the schedule the sparsity is already $0.9\paren{1 - 0.75^3} = 0.52$. Zhu and
+Gupta found that a large model pruned to a given number of non-zero weights consistently beat a small dense model with
+the same number <Cite id="zhu2017b" />.
 
-For <Gloss name="llm">large language models</Gloss>, retraining is expensive. SparseGPT prunes 175-billion-parameter
-models to 50% unstructured sparsity in one shot, without retraining and with little loss in perplexity, and reaches 60%
-with a negligible increase <Cite id="frantar2023b" />.
+### Pruning large language models
+
+For <Gloss name="llm">large language models</Gloss>, retraining after pruning costs too much, so one-shot methods prune
+one linear layer at a time from a small set of calibration sequences. Let a layer have weights
+$\Wmat \in \reals^{d_{\text{out}} \times d_{\text{in}}}$ and calibration inputs
+$\Xmat \in \reals^{d_{\text{in}} \times N}$, one column for each of $N$ tokens. The pruned layer $\widehat{\Wmat}$
+should keep the outputs, so the loss is the reconstruction error $\norm{\Wmat\Xmat - \widehat{\Wmat}\Xmat}^2$. As a
+function of one row of $\widehat{\Wmat}$, this loss is quadratic with Hessian $2\Xmat\Xmat^\tr$, a
+$d_{\text{in}} \times d_{\text{in}}$ matrix shared by every row. SparseGPT applies an approximate Optimal Brain Surgeon
+update with this Hessian and prunes 175-billion-parameter models to 50% unstructured sparsity without retraining and
+with little loss in perplexity <Cite id="frantar2023b" />.
+
+Wanda drops the weight update. It scores weight $W_{ij}$ by $\abs{W_{ij}} \cdot \norm{\Xmat_{j,:}}_2$, its magnitude
+times the norm of input feature $j$ over the calibration tokens, and removes the lowest scores within each output row
+$i$ <Cite id="sun2023wanda" />. The score is the saliency of the reconstruction error: the Hessian diagonal is
+$H_{jj} = 2\norm{\Xmat_{j,:}}_2^2$, so $\tfrac12 W_{ij}^2 H_{jj} = \paren{\abs{W_{ij}} \norm{\Xmat_{j,:}}_2}^2$. A small
+weight on an input with large activations therefore matters. Large language models have a few input features with
+activations much larger than the rest, and plain magnitude pruning removes the weights that read them. Wanda uses the
+pruned model as it is, with no retraining, and is competitive with methods that update the weights on
+<Gloss name="llama" /> and LLaMA-2 models <Cite id="sun2023wanda" />.
+
+Structured pruning followed by distillation is the route to a smaller model that is fast on any hardware. Minitron
+removes layers, attention heads, MLP neurons and embedding channels from a pretrained 15-billion-parameter model, ranked
+by their activations on calibration data, and retrains the result by distillation from the original. Deriving 8- and
+4-billion-parameter models this way took up to 40 times fewer training tokens than training them from scratch
+<Cite id="muralidharan2024" />.
 
 ### The lottery ticket hypothesis
 
-Frankle and Carbin asked whether the sparse sub-network found by pruning could have been trained from the start. Their
-procedure trains a network from initial weights $\wvec_0$, prunes a fraction of the smallest-magnitude weights, and
-resets the survivors to their values in $\wvec_0$, not to new random values; iterating this finds sub-networks of 10–20%
-of the original size or less that train to the same accuracy as the full network on <Gloss name="mnist" /> and
-<Gloss name="cifar-10" />. Reinitialised randomly, the same sparse architectures train worse <Cite id="frankle2019" />.
-The result suggests that dense networks train well partly because they contain many candidate sub-networks with lucky
-initial weights.
+Frankle and Carbin found that the sparse subnetwork produced by iterative magnitude pruning, reset to its original
+initial weights, trains alone to the accuracy of the dense network, while the same architecture from fresh random
+weights trains worse <Cite id="frankle2019" />. The <NoteLink to="lottery-ticket-hypothesis">lottery ticket
+hypothesis</NoteLink> note covers the procedure, its controls and its limits. The procedure trains the network once per
+round, so it is a tool for studying training, not a compression method.
 
 ### Structure of the zeros
 
 - **Unstructured** sparsity allows any pattern. It reaches the highest sparsity for a given accuracy, but general
   hardware multiplies dense blocks, so irregular zeros save little time unless the sparsity is very high.
-- **Structured** pruning removes whole output channels, attention heads or layers. The result is a smaller dense
-  network that runs faster on any hardware, but removing whole units costs more accuracy per removed weight
+- **Structured** pruning removes whole output channels, hidden units, attention heads or layers. The result is a smaller
+  dense network that runs faster on any hardware, but removing whole units costs more accuracy per removed weight
   <Cite id="mishra2021" />.
 - **N:M** sparsity keeps at most $N$ non-zeros in every group of $M$ consecutive weights. NVIDIA Ampere
   <Gloss name="gpu" plural /> execute 2:4 sparse <NoteLink to="matrix-multiplication">matrix products</NoteLink> at
   twice the throughput of dense ones <Cite id="mishra2021" />. The pattern is regular enough for hardware and
   fine-grained enough to keep accuracy close to the dense model after fine-tuning.
+
+The ranking can also be **global**, one threshold over every layer's weights, or **layerwise**, the same fraction
+removed from each layer. A global threshold lets layers with many redundant weights lose more of them; it also lets a
+layer whose weights are small in scale lose almost all of them.
+
+## Worked example
+
+The figure prunes a trained classifier of the 8 × 8 handwritten digits. Each image is 64 pixels with grey levels from 0
+to 16, scaled to $[0, 1]$. The network has two hidden layers of 48 <Gloss name="relu" /> units, so its weight matrices
+are $48 \times 64$, $48 \times 48$ and $10 \times 48$: $5856$ weights in all. It is trained with
+<NoteLink to="adam">Adam</NoteLink> at <Gloss name="learning-rate">learning rate</Gloss> $0.01$ in minibatches of 64 for
+30 epochs on 1078 digits and scored on the other 719, where it classifies 96.2% correctly.
+
+The trained weights are then pruned by four rules at sparsities from 0 to 98%: magnitude with one global threshold,
+magnitude with the same fraction per layer, structured removal of whole hidden units, and random removal. Structured
+pruning removes, from each hidden layer, the units whose incoming weights have the smallest $\ell_2$ norm, together
+with their biases and their outgoing weights. The two N:M patterns keep the largest 2, or the largest 1, of every 4
+consecutive weights in each row. Each mask is scored as it is, and again after three epochs of fine-tuning of the
+surviving weights at learning rate $0.005$ with the mask fixed.
+
+<PruningPatterns />
+
+With the defaults:
+
+| Weights removed                       | 50%   | 70%   | 80%   | 90%   |
+| ------------------------------------- | ----- | ----- | ----- | ----- |
+| magnitude, global, pruned only        | 0.962 | 0.910 | 0.801 | 0.416 |
+| magnitude, per layer, pruned only     | 0.955 | 0.873 | 0.777 | 0.391 |
+| structured, pruned only               | 0.928 | 0.866 | 0.594 | 0.243 |
+| random, pruned only                   | 0.545 | 0.307 | 0.121 | 0.082 |
+| magnitude, global, fine-tuned         | 0.965 | 0.965 | 0.958 | 0.834 |
+| magnitude, per layer, fine-tuned      | 0.965 | 0.971 | 0.949 | 0.747 |
+| structured, fine-tuned                | 0.969 | 0.961 | 0.939 | 0.658 |
+| random, fine-tuned                    | 0.942 | 0.850 | 0.739 | 0.231 |
+
+The structured rows are at the nearest whole number of units: 19, 29, 35 and 41 of the 48 units per hidden
+layer, which remove 49%, 70%, 81% and 90% of the weights.
+
+1. **Most weights are spare.** Without any retraining, global magnitude pruning keeps the dense accuracy to 50% sparsity
+   and loses less than 0.01 at 60%. Random pruning loses 0.14 at 20% and falls to 0.55 at 50%. Which weights are
+   removed matters more than how many.
+2. **A global threshold spends the budget unevenly.** At 70% the global threshold keeps 31.7% of the input layer,
+   26.0% of the hidden-to-hidden layer and 37.9% of the output layer, and scores 0.910 against 0.873 for 30% of every
+   layer.
+3. **Whole units cost more.** Removing 29 of 48 units per hidden layer removes 70% of the weights and scores 0.866
+   before fine-tuning. At 81% structured pruning scores 0.594, against 0.801 for global magnitude pruning at 80%.
+4. **Fine-tuning recovers most of the loss.** Three epochs of fine-tuning bring global magnitude pruning back to 0.958
+   at 80%, within 0.005 of the dense network, and structured pruning to 0.939. At 90% the order is global magnitude
+   0.834, per-layer magnitude 0.747, structured 0.658 and random 0.231.
+5. **N:M patterns.** The 2:4 pattern removes 50% of the weights and scores 0.937 before fine-tuning, below the 0.962
+   of an unconstrained global threshold at the same sparsity, and 0.961 after. The 1:4 pattern removes 75%, scores
+   0.508 before fine-tuning and 0.928 after.
+
+On seeds 2 and 3, random pruning is again the worst rule at every sparsity up to 80%, before and after fine-tuning;
+structured pruning again scores below global magnitude pruning at 70% before fine-tuning; and global magnitude pruning
+is again the best rule after fine-tuning at 90%. The gap between the global and per-layer thresholds before fine-tuning
+changes sign at 70% on seed 3, so that comparison is within the noise of one small network.
 
 ## Cost
 
@@ -147,16 +257,25 @@ A $4096 \times 4096$ matrix in 16-bit precision holds $16{,}777{,}216$ weights i
 Unstructured sparsity must therefore be high to pay for its indices, and speed-ups on GPUs need specialised kernels.
 2:4 sparsity saves less memory but runs on existing tensor cores.
 
+### Compute
+
+Magnitude pruning costs one sort of the weights. Optimal Brain Damage needs the Hessian diagonal, one extra backward
+pass per batch. Optimal Brain Surgeon needs the inverse Hessian, which for a whole network of $d$ weights is a
+$d \times d$ matrix; SparseGPT makes it affordable by working on one layer at a time, where the Hessian is
+$d_{\text{in}} \times d_{\text{in}}$ and shared by every row. Fine-tuning costs a fraction of the original training;
+iterative pruning repeats it once per round.
+
 ## Trade-offs
 
 - **Sparsity against accuracy.** Moderate unstructured sparsity often causes no loss of accuracy after fine-tuning;
   beyond a model-specific level, accuracy falls quickly.
 - **Granularity against speed.** Finer patterns keep more accuracy; coarser patterns run faster on standard hardware.
-- **One-shot against iterative.** One-shot methods with second-order compensation avoid retraining. Iterative prune and
-  fine-tune cycles reach higher sparsity at the cost of training time.
-- **Compared with other compression.** <NoteLink to="model-quantisation">Quantisation</NoteLink> reduces bits per
-  weight; pruning reduces the number of weights; <NoteLink to="knowledge-distillation">distillation</NoteLink> trains a
-  smaller dense model. The three combine: a distilled model can be pruned and then quantised.
+  N:M patterns sit between the two.
+- **One-shot against iterative.** One-shot methods with second-order compensation or activation-aware scores avoid
+  retraining. Iterative prune and fine-tune cycles reach higher sparsity at the cost of training time.
+- **Compared with other compression.** Quantisation reduces bits per weight; pruning reduces the number of weights;
+  distillation trains a smaller dense model. The three combine: a distilled model can be pruned and then quantised,
+  and a structurally pruned model is usually retrained by distillation.
 
 ## Pitfalls
 
@@ -164,5 +283,15 @@ Unstructured sparsity must therefore be high to pay for its indices, and speed-u
   dense kernels.
 - **Uniform per-layer sparsity.** Layers differ in redundancy. The first and last layers are usually most sensitive, and
   a single global magnitude threshold prunes layers unevenly.
+- **Magnitudes on different scales.** Magnitude is a proxy for saliency only when the curvature, or the input scale, is
+  similar across the weights compared. Normalisation layers, unnormalised inputs and outlier activation features break
+  this; ranking within a layer or by an activation-aware score such as Wanda's repairs it.
 - **Pruning after quantisation.** Pruning changes weight ranges; quantisation scales must be set after the final mask.
+- **Comparing methods unfairly.** A survey of 81 pruning papers found that they rarely share architectures, datasets,
+  sparsities or metrics, so most pairs of methods cannot be compared from the published numbers, and well-tuned
+  magnitude pruning is often competitive <Cite id="blalock2020" />. Compare at equal sparsity, equal fine-tuning budget
+  and against magnitude pruning.
 - **Evaluating on the wrong metric.** Average accuracy can hide large drops on rare classes or long-tail inputs.
+
+For a survey of sparsity in deep learning, covering pruning criteria, schedules, sparse training and hardware, see
+Hoefler et al. <Cite id="hoefler2021" />.

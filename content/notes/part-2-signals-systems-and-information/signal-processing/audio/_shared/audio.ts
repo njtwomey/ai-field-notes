@@ -1,11 +1,28 @@
 /** Audio feature helpers shared by the audio notes: mel filter banks, power spectrograms, the DCT, and synthesis. */
-import { nextPowerOfTwo, rfft } from 'aifn-compute/foundation/fourier'
-import { normal, stream } from 'aifn-compute/foundation/random'
-import { complexAbs, toFlat, type Tensor } from 'aifn-compute/foundation/tensor'
-import { hzToMel, melToHz } from 'aifn-compute/signal/audio'
-import { getWindow, type WindowName } from 'aifn-compute/signal/windows'
+import { dct as trigDct, rfft } from 'omai-engine/numerics/fourier'
+import { Generator, keyFromPath } from 'omai-engine/random'
+import { audio, getWindow } from 'omai-engine/signal'
+import { absComplex, toArray, toFlat } from 'omai-engine/tensor'
 
 export type MelNorm = 'htk' | 'slaney'
+
+/** The window names the audio notes use (scipy.signal.get_window names, plus 'rectangular' and 'triangular'). */
+export type WindowName =
+  | 'rectangular'
+  | 'boxcar'
+  | 'hann'
+  | 'hamming'
+  | 'blackman'
+  | 'blackmanharris'
+  | 'nuttall'
+  | 'flattop'
+  | 'bartlett'
+  | 'triangular'
+
+const windowSpec = (name: WindowName) => (name === 'rectangular' ? 'boxcar' : name === 'triangular' ? 'triang' : name)
+
+/** The smallest power of two at least n (the default FFT length). */
+const nextPowerOfTwo = (n: number) => 2 ** Math.max(0, Math.ceil(Math.log2(n)))
 
 /**
  * Triangular mel filter bank: `count` filters with edges equally spaced in mel between fMin and fMax, evaluated at
@@ -13,23 +30,24 @@ export type MelNorm = 'htk' | 'slaney'
  * width), so wide high-frequency filters do not dominate.
  */
 export function melFilterBank(count: number, nfft: number, fs: number, fMin = 0, fMax = fs / 2, norm: MelNorm = 'htk') {
-  const edgesMel = Array.from(
-    { length: count + 2 },
-    (_, i) => hzToMel(fMin) + ((hzToMel(fMax) - hzToMel(fMin)) * i) / (count + 1),
-  )
-  const edges = edgesMel.map((v: number) => melToHz(v))
-  const bins = Array.from({ length: nfft / 2 + 1 }, (_, k) => (k * fs) / nfft)
-  const filters = Array.from({ length: count }, (_, m) => {
-    const [lo, mid, hi] = [edges[m], edges[m + 1], edges[m + 2]]
-    const scale = norm === 'slaney' ? 2 / (hi - lo) : 1
-    return bins.map((f) => scale * Math.max(0, Math.min((f - lo) / (mid - lo), (hi - f) / (hi - mid))))
-  })
+  // Edges on the HTK mel scale; librosa's filters with norm null (peak 1) or 'slaney' (2 / band width).
+  const edges = toFlat(audio.melFrequencies(count + 2, fMin, fMax, true))
+  const bins = toFlat(audio.fftFrequencies(fs, nfft))
+  const filters = toArray(
+    audio.melFilterBank(fs, nfft, {
+      nMels: count,
+      fmin: fMin,
+      fmax: fMax,
+      htk: true,
+      norm: norm === 'slaney' ? 'slaney' : null,
+    }),
+  ) as number[][]
   return { filters, edges, bins }
 }
 
 /** |X[k]|, k = 0..nfft/2, of a real signal zero-padded (or cut) to nfft samples: the one-sided magnitude spectrum. */
 export const magnitudeSpectrum = (x: ArrayLike<number>, nfft = nextPowerOfTwo(x.length)): number[] =>
-  toFlat(complexAbs(rfft(Float64Array.from(x), { n: nfft }) as Tensor) as Tensor)
+  toFlat(absComplex(rfft(Array.from(x), nfft)))
 
 /**
  * Short-time magnitude spectra: frames of `size` samples every `hop` samples (no padding), each multiplied by a
@@ -43,7 +61,7 @@ export function stft(
   window: WindowName = 'hann',
   nfft = nextPowerOfTwo(size),
 ) {
-  const w = toFlat(getWindow(window, size, { periodic: true }))
+  const w = toFlat(getWindow(windowSpec(window), size))
   const frames: number[][] = []
   const centres: number[] = []
   for (let start = 0; start + size <= x.length; start += hop) {
@@ -69,14 +87,7 @@ export const applyBank = (power: number[][], filters: number[][]) =>
   power.map((frame) => filters.map((w) => w.reduce((s, wk, k) => s + wk * frame[k], 0)))
 
 /** Orthonormal DCT-II, as scipy.fft.dct(norm='ortho'). */
-export function dct(x: ArrayLike<number>): number[] {
-  const n = x.length
-  return Array.from({ length: n }, (_, k) => {
-    let s = 0
-    for (let i = 0; i < n; i++) s += x[i] * Math.cos((Math.PI * k * (2 * i + 1)) / (2 * n))
-    return s * Math.sqrt((k === 0 ? 1 : 2) / n)
-  })
-}
+export const dct = (x: ArrayLike<number>): number[] => toFlat(trigDct(Array.from(x), 2, { norm: 'ortho' }))
 
 /** A harmonic tone: Σ_h amp(h) cos(2π h f0 t), with optional white noise of standard deviation `noise`. */
 export function harmonicTone(
@@ -88,11 +99,11 @@ export function harmonicTone(
   seed = 1,
   amp = (h: number) => 1 / h,
 ) {
-  const g = stream(seed)
+  const z = toFlat(new Generator(keyFromPath(0, seed)).normal([n]))
   return Array.from({ length: n }, (_, i) => {
     let s = 0
     for (let h = 1; h <= harmonics && h * f0 < fs / 2; h++) s += amp(h) * Math.cos((2 * Math.PI * h * f0 * i) / fs)
-    return s + noise * normal(g)
+    return s + noise * z[i]
   })
 }
 

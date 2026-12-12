@@ -1,7 +1,10 @@
 /** Test signals and time-frequency helpers shared by the time-frequency notes. */
-import { fft, ifft, isPowerOfTwo, rfft } from 'aifn-compute/foundation/fourier'
-import { complex, complexAbs, imagPart, realPart, tensor, toFlat } from 'aifn-compute/foundation/tensor'
-import { getWindow } from 'aifn-compute/signal/windows'
+import { fft, ifft, rfft } from 'omai-engine/numerics/fourier'
+import { getWindow, hilbert, wignerVille as wvd } from 'omai-engine/signal'
+import { absComplex, toFlat } from 'omai-engine/tensor'
+
+/** Whether n is a positive power of two. */
+export const isPowerOfTwo = (n: number) => Number.isInteger(n) && n > 0 && (n & (n - 1)) === 0
 
 const TAU = 2 * Math.PI
 
@@ -10,17 +13,14 @@ const TAU = 2 * Math.PI
  * by N where they need the true inverse.
  */
 export function fftParts(re: Float64Array, im: Float64Array, inverse = false): void {
-  const z = complex(tensor(re), tensor(im))
-  const out = inverse ? ifft(z, { norm: 'forward' }) : fft(z)
-  re.set(toFlat(realPart(out)))
-  im.set(toFlat(imagPart(out)))
+  const out = inverse ? ifft({ re, im }, undefined, -1, 'forward') : fft({ re, im })
+  re.set(toFlat(out.re))
+  im.set(toFlat(out.im))
 }
 
 /** One-sided magnitude spectrum |X[k]|, k = 0 … nfft/2, of x zero-padded to nfft samples. */
 export function magnitudeSpectrum(x: ArrayLike<number>, nfft = x.length): number[] {
-  const padded = new Float64Array(nfft)
-  padded.set(Array.from(x).slice(0, nfft))
-  return toFlat(complexAbs(rfft(padded)))
+  return toFlat(absComplex(rfft(Float64Array.from(x), nfft)))
 }
 
 /** Decibels, 20 log₁₀ of a magnitude, floored so that zeros stay finite. */
@@ -31,7 +31,7 @@ export const db = (magnitude: number, floor = -200) => Math.max(floor, 20 * Math
  * Returns each frame's one-sided magnitude spectrum and the frame's centre in samples.
  */
 export function spectrogram(x: ArrayLike<number>, size: number, hop: number, nfft = size) {
-  const w = toFlat(getWindow('hann', size, { periodic: true }))
+  const w = toFlat(getWindow('hann', size))
   const frames: number[][] = []
   const centres: number[] = []
   for (let start = 0; start + size <= x.length; start += hop) {
@@ -65,23 +65,8 @@ export function chirp(n: number, fs: number, f0: number, f1: number, amplitude =
 export function analytic(x: ArrayLike<number>): { re: Float64Array; im: Float64Array } {
   const n = x.length
   if (!isPowerOfTwo(n)) throw new Error('analytic: length must be a power of two')
-  const re = Float64Array.from(x)
-  const im = new Float64Array(n)
-  fftParts(re, im)
-  for (let k = 1; k < n / 2; k++) {
-    re[k] *= 2
-    im[k] *= 2
-  }
-  for (let k = n / 2 + 1; k < n; k++) {
-    re[k] = 0
-    im[k] = 0
-  }
-  fftParts(re, im, true)
-  for (let i = 0; i < n; i++) {
-    re[i] /= n
-    im[i] /= n
-  }
-  return { re, im }
+  const z = hilbert(Float64Array.from(x))
+  return { re: Float64Array.from(toFlat(z.re)), im: Float64Array.from(toFlat(z.im)) }
 }
 
 /**
@@ -91,26 +76,7 @@ export function analytic(x: ArrayLike<number>): { re: Float64Array; im: Float64A
  */
 export function wignerVille(z: { re: ArrayLike<number>; im: ArrayLike<number> }): Float64Array[] {
   const n = z.re.length
-  const rows: Float64Array[] = []
-  const re = new Float64Array(n)
-  const im = new Float64Array(n)
-  for (let t = 0; t < n; t++) {
-    re.fill(0)
-    im.fill(0)
-    const maxLag = Math.min(t, n - 1 - t, n / 2 - 1)
-    for (let m = -maxLag; m <= maxLag; m++) {
-      // z[t+m] · conj(z[t−m])
-      const ar = z.re[t + m]
-      const ai = z.im[t + m]
-      const br = z.re[t - m]
-      const bi = -z.im[t - m]
-      const idx = (m + n) % n
-      re[idx] = ar * br - ai * bi
-      im[idx] = ar * bi + ai * br
-    }
-    fftParts(re, im)
-    // The lag sequence is conjugate-symmetric, so the transform is real.
-    rows.push(Float64Array.from(re))
-  }
-  return rows
+  // omai returns the distribution as [frequency, time]; the rows here are times.
+  const values = toFlat(wvd({ re: Float64Array.from(z.re), im: Float64Array.from(z.im) }, { analytic: false }).values)
+  return Array.from({ length: n }, (_, t) => Float64Array.from({ length: n }, (_, k) => values[k * n + t]))
 }

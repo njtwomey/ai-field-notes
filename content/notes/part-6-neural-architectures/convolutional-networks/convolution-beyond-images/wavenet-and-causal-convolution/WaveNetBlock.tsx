@@ -1,5 +1,6 @@
-import { Diagram, Figure } from 'aifn-render'
-import type { DiagramSpec } from 'aifn-render'
+import { FigureFrame } from 'omai-render/react'
+import { Diagram } from '@/components/diagram/Diagram'
+import type { DiagramSpec } from '@/components/diagram/types'
 
 const spec: DiagramSpec = {
   unit: 38,
@@ -89,15 +90,17 @@ const spec: DiagramSpec = {
 /** One WaveNet residual block and the output head. */
 export function WaveNetBlock() {
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
+      exportFormats={[]}
       title="Inside a WaveNet"
-      hoverReadout={false}
       caption="One residual block of WaveNet (dashed box) and the output head below it. The dilated causal convolution produces two sets of channels. One passes through tanh (the filter), the other through a sigmoid (the gate), and their elementwise product is the block's activation. A 1 × 1 convolution of the activation is added to the block's input and passed to the next block (the residual path); a second 1 × 1 convolution sends a copy to the skip sum. The head adds the skip outputs of every block and maps them, through two ReLU and 1 × 1 convolution stages, to a softmax over the 256 μ-law levels of the next sample. Conditioning inputs, such as a speaker embedding or upsampled text features, are added inside both the filter and the gate."
     >
       <Diagram
         spec={spec}
         ariaLabel="WaveNet block: a dilated causal convolution splits into a tanh filter and a sigmoid gate, multiplied elementwise; a 1 by 1 convolution adds the result to the block input for the residual path, another 1 by 1 convolution sends it to a skip sum; the skip sum of all blocks passes through ReLU, 1 by 1 convolution, ReLU, 1 by 1 convolution and a softmax over 256 levels"
       />
-    </Figure>
+    </FigureFrame>
   )
 }

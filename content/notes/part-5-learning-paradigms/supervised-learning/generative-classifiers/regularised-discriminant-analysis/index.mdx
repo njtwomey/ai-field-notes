@@ -2,27 +2,204 @@
 title: 'Regularised discriminant analysis'
 kind: technique
 summary: 'Friedman''s regularised discriminant analysis shrinks each class covariance towards the pooled covariance by $\alpha$ and towards a scaled identity by $\gamma$. The two parameters, chosen by cross-validation, move the classifier between quadratic, linear and nearest-mean rules.'
-tags: [classification, generative-models, regularisation]
+tags: [classification, generative-models, regularisation, gaussian, worked-example]
 aliases: ['RDA', 'regularized discriminant analysis', 'Friedman''s regularised discriminant analysis', 'shrinkage discriminant analysis']
 requires: [linear-discriminant-analysis, quadratic-discriminant-analysis]
-related: [naive-bayes, cross-validation]
-references: []
-status: stub
-updated: 2026-10-17
+related: [naive-bayes, cross-validation, shrinkage-covariance-estimation, bias-variance-decomposition, mixture-discriminant-analysis]
+references: [friedman1989, hastie2009, ledoit2004]
+status: draft
+updated: 2026-12-11
 ---
 
+import { RdaExplorer } from './RdaExplorer'
+
 <Definition>
-To be written.
+**Regularised discriminant analysis** (RDA) is Gaussian discriminant analysis with each class covariance replaced by a
+blend of three estimates: the class's own sample covariance, the pooled covariance of all classes, and a multiple of
+the identity matrix. A parameter $\alpha \in [0, 1]$ sets the weight of the class covariance against the pooled one,
+and a parameter $\gamma \in [0, 1]$ sets the weight of the identity. Both are chosen by cross-validation. The corners
+of the $(\alpha, \gamma)$ square are linear discriminant analysis, quadratic discriminant analysis and the
+nearest-mean classifier.
 </Definition>
 
 ## Problem
 
+<NoteLink to="quadratic-discriminant-analysis">Quadratic discriminant analysis</NoteLink> (QDA) estimates one
+$d \times d$ covariance matrix $\Sigmamat_k$ per class $k$, from that class's $n_k$ points alone. The sample covariance
+$\hat\Sigmamat_k$ has rank at most $n_k - 1$, so it is singular whenever $n_k \le d$, and the discriminant needs its
+inverse. Even when $n_k$ exceeds $d$, the smallest eigenvalues of $\hat\Sigmamat_k$ are biased downwards and the
+largest upwards. Inverting it magnifies the directions where the class happened to show little spread, and the
+boundary bends around the training points.
+
+<NoteLink to="linear-discriminant-analysis">Linear discriminant analysis</NoteLink>
+(LDA) avoids most of this by pooling all $n$ points into one covariance
+$\hat\Sigmamat$. The pooled estimate has $n - K$ degrees of freedom for $K$ classes instead of $n_k - 1$. It is biased
+whenever the true class covariances differ, and the bias cannot shrink with more data. With $d$ close to $n - K$ the
+pooled estimate is itself ill-conditioned.
+
+LDA and QDA are two points on a <NoteLink to="bias-variance-decomposition">bias-variance trade-off</NoteLink>.
+Friedman's regularised discriminant analysis turns the choice between them into a continuous parameter, and adds a
+second one for the case where even the pooled estimate is too noisy <Cite id="friedman1989" />.
+
 ## Mechanism
+
+### Two shrinkage steps
+
+The first step mixes each class covariance with the pooled one:
+
+$$
+\hat\Sigmamat_k(\alpha) = \alpha\,\hat\Sigmamat_k + (1 - \alpha)\,\hat\Sigmamat, \qquad 0 \le \alpha \le 1.
+$$
+
+At $\alpha = 1$ every class keeps its own covariance (QDA). At $\alpha = 0$ every class gets the pooled covariance
+(LDA). In between, a class borrows strength from the others in the directions its own sample measures poorly.
+
+The second step shrinks the result towards a multiple of the identity with the same trace:
+
+$$
+\hat\Sigmamat_k(\alpha, \gamma) = (1 - \gamma)\,\hat\Sigmamat_k(\alpha) + \gamma\,\frac{\operatorname{tr}\hat\Sigmamat_k(\alpha)}{d}\,\eye,
+\qquad 0 \le \gamma \le 1.
+$$
+
+The factor $\operatorname{tr}(\cdot)/d$ is the average eigenvalue, so the shrinkage keeps the total variance and pulls
+every eigenvalue $\lambda_j$ towards the mean eigenvalue $\bar\lambda$: the new eigenvalues are
+$(1 - \gamma)\lambda_j + \gamma\bar\lambda$ and the eigenvectors are unchanged. A zero eigenvalue becomes
+$\gamma\bar\lambda > 0$, so for any $\gamma > 0$ the matrix is invertible. This is the same move as
+<NoteLink to="shrinkage-covariance-estimation">shrinkage covariance estimation</NoteLink>, applied inside a classifier.
+
+RDA then classifies with the quadratic discriminant of QDA, using the regularised matrices:
+
+$$
+\begin{aligned}
+\delta_k(\xvec) = \log\pi_k &- \frac{1}{2}\log\det\hat\Sigmamat_k(\alpha, \gamma) \\
+&- \frac{1}{2}(\xvec - \hat\muvec_k)\transpose\hat\Sigmamat_k(\alpha, \gamma)^{-1}(\xvec - \hat\muvec_k),
+\end{aligned}
+$$
+
+and predicts $\argmax_k\delta_k(\xvec)$. Here $\pi_k$ is the prior of class $k$ and $\hat\muvec_k$ its sample mean.
+The means and priors are not regularised.
+
+Friedman's paper writes the first parameter as $\lambda = 1 - \alpha$ and mixes the scatter matrices weighted by their
+sample sizes rather than the covariances. The convex form above is the one in Hastie, Tibshirani and Friedman's
+textbook and most software <Cite id="hastie2009" />. The two agree at the corners and differ little in between.
+
+### The corners of the square
+
+| $\alpha$ | $\gamma$ | Covariance of class $k$ | Rule |
+| --- | --- | --- | --- |
+| 1 | 0 | $\hat\Sigmamat_k$ | QDA |
+| 0 | 0 | $\hat\Sigmamat$ | LDA |
+| 0 | 1 | $(\operatorname{tr}\hat\Sigmamat/d)\,\eye$, shared | Nearest mean in Euclidean distance, with prior offsets |
+| 1 | 1 | $(\operatorname{tr}\hat\Sigmamat_k/d)\,\eye$, one scale per class | Nearest mean, with a spread per class |
+
+At $(0, 1)$ every class shares one spherical covariance $\sigma^2\eye$, and the discriminant reduces to
+$-\norm{\xvec - \hat\muvec_k}^2/(2\sigma^2) + \log\pi_k$. The classifier then ignores all correlation between
+features. Between the corners lies a family of classifiers that keep some of each estimate.
+
+Shrinking towards the diagonal of $\hat\Sigmamat_k(\alpha)$ instead of a scaled identity is a common variant. Its
+$\gamma = 1$ end keeps each feature's own variance and drops the correlations, which is Gaussian
+<NoteLink to="naive-bayes">naive Bayes</NoteLink> (with the pooled variances at $\alpha = 0$).
+
+### Choosing the parameters
+
+$\alpha$ and $\gamma$ are chosen by <NoteLink to="cross-validation">cross-validation</NoteLink> over a grid, typically
+$11 \times 11$ values from 0 to 1. Each grid point is one complete discriminant analysis, fitted on the training folds
+and scored by misclassification rate or log loss on the held-out fold. The pair with the lowest cross-validated error
+is refitted on all the data.
 
 ## Worked example
 
+Two classes in the plane have six training points between them:
+
+| Class | Points | Mean | Sample covariance (divisor $n_k - 1$) |
+| --- | --- | --- | --- |
+| 0 | $(-1, 0)$, $(1, 0)$ | $(0, 0)$ | $\diag(2, 0)$ |
+| 1 | $(3, 1)$, $(5, 1)$, $(4, 0)$, $(4, 2)$ | $(4, 1)$ | $\diag(\tfrac{2}{3}, \tfrac{2}{3})$ |
+
+The priors are the class frequencies, $\pi_0 = 1/3$ and $\pi_1 = 2/3$. Class 0 has two points, both on the line
+$x_2 = 0$, so $\hat\Sigmamat_0$ has a zero variance along $x_2$ and no inverse. QDA cannot be computed.
+
+**LDA** pools the scatter matrices over $n - K = 4$ degrees of freedom:
+$\hat\Sigmamat = \big(1 \cdot \diag(2, 0) + 3 \cdot \diag(\tfrac{2}{3}, \tfrac{2}{3})\big)/4 = \diag(1, 0.5)$. The test
+point $\xvec = (2, 0.5)$ has squared <NoteLink to="mahalanobis-distance">Mahalanobis distance</NoteLink>
+$2^2/1 + 0.5^2/0.5 = 4.5$ from $\hat\muvec_0$ and $(-2)^2/1 + (-0.5)^2/0.5 = 4.5$ from $\hat\muvec_1$. The distances are
+equal, so the posterior equals the prior: $p(y = 0 \mid \xvec) = 1/3$, and LDA predicts class 1.
+
+**RDA with $\alpha = 0.5$, $\gamma = 0$** averages each class covariance with the pooled one:
+
+$$
+\hat\Sigmamat_0(0.5) = \tfrac{1}{2}\diag(2, 0) + \tfrac{1}{2}\diag(1, 0.5) = \diag(1.5, 0.25), \qquad
+\hat\Sigmamat_1(0.5) = \diag(0.833, 0.583).
+$$
+
+Both are invertible. Class 0 keeps a wide spread along $x_1$, the direction its two points span, and borrows a small
+variance along $x_2$ from the pooled estimate. The three terms of each discriminant are:
+
+| Term | Class 0 | Class 1 |
+| --- | --- | --- |
+| $\log\pi_k$ | $\log(1/3) = -1.099$ | $\log(2/3) = -0.405$ |
+| $-\frac{1}{2}\log\det\hat\Sigmamat_k(\alpha)$ | $-\frac{1}{2}\log 0.375 = 0.490$ | $-\frac{1}{2}\log 0.486 = 0.361$ |
+| squared distance | $4/1.5 + 0.25/0.25 = 3.667$ | $4/0.833 + 0.25/0.583 = 5.229$ |
+| $-\frac{1}{2}\times$ squared distance | $-1.833$ | $-2.614$ |
+| $\delta_k(\xvec)$ | $-2.442$ | $-2.659$ |
+
+The posterior of class 0 is $1/(1 + e^{\delta_1 - \delta_0}) = 1/(1 + e^{-0.217}) = 0.554$, and RDA predicts class 0.
+The test point lies 2 units along $x_1$ from each mean. Class 0's spread along $x_1$ is 1.5 against class 1's 0.83,
+so the displacement is more typical of class 0. LDA's pooled covariance cannot express this difference, and QDA's
+estimate of class 0 does not exist.
+
+**Adding $\gamma = 0.2$** pulls each matrix a fifth of the way towards its average eigenvalue: $\hat\Sigmamat_0$
+becomes $0.8 \cdot \diag(1.5, 0.25) + 0.2 \cdot 0.875\,\eye = \diag(1.375, 0.375)$ and $\hat\Sigmamat_1$ becomes
+$\diag(0.808, 0.608)$. The two classes' shapes move closer to circles and to each other, and the posterior of class 0
+falls slightly, to $0.544$.
+
+## Cross-validation in the figure
+
+The figure fits RDA to three Gaussian classes with unequal covariances, with few points per class. The two maps show
+the cross-validated error and the error on fresh points over the same $11 \times 11$ grid. With 10 points per class
+the cross-validated error moves in steps of $1/30$, and its lowest cell is often far from the lowest cell of the test
+error. The test-error map is usually flat over a wide region: many $(\alpha, \gamma)$ pairs are nearly as good as the
+best, and the corners are seldom the best.
+
+<RdaExplorer />
+
 ## Cost
+
+A single fit costs the same as QDA. Forming the $K$ class scatter matrices costs $O(n d^2)$, and inverting or
+factorising the $K$ regularised covariances costs $O(K d^3)$. Classifying one point costs $O(K d^2)$.
+
+Cross-validation multiplies the fitting cost by the number of grid points and folds. A grid of $A$ values of $\alpha$
+and $G$ values of $\gamma$ with $F$ folds needs $A G F$ fits. The scatter matrices do not depend on $\alpha$ or
+$\gamma$, so they are computed once per fold. Each grid point then needs only the $K$ eigendecompositions, for a total
+of $O(F(n d^2 + A G K d^3))$. One eigendecomposition per class and fold serves every $\gamma$ at a given $\alpha$,
+because shrinking towards the scaled identity keeps the eigenvectors and only moves the eigenvalues.
+
+The number of estimated quantities is QDA's: $K d$ means and $K d(d + 1)/2$ covariance entries. Regularisation does not
+remove parameters. It constrains them, which reduces their effective number.
 
 ## Trade-offs
 
+- **Against LDA and QDA.** RDA contains both, so with the parameters chosen well it is never much worse than the
+  better of the two. The price is the cross-validation loop and the variance of the chosen pair.
+- **Against analytic shrinkage.** The Ledoit-Wolf estimator gives a closed-form $\gamma$ for each covariance with no
+  cross-validation <Cite id="ledoit2004" />. It targets <NoteLink to="covariance-estimation">covariance
+  estimation</NoteLink> error, not classification error, but it costs one fit and works well for LDA in high dimensions.
+  scikit-learn's LDA offers it as `shrinkage='auto'`.
+- **Against naive Bayes.** Gaussian naive Bayes fixes all correlations at zero. RDA lets the data decide how much
+  correlation to keep, at the cost of $O(d^2)$ storage per class.
+- **Against discriminative models.** RDA still assumes Gaussian classes. When the classes are far from Gaussian, a
+  <NoteLink to="mixture-discriminant-analysis">Gaussian mixture per class</NoteLink> or a discriminative model with its
+  own regularisation is the better route.
+
 ## Pitfalls
+
+- **Scale.** The target $(\operatorname{tr}\Sigmamat/d)\,\eye$ treats all features as having the same units.
+  Shrinkage with $\gamma > 0$ pulls a feature measured in kilometres and one measured in millimetres towards the same
+  variance. Standardise the features first, or shrink towards the diagonal.
+- **Noisy selection.** With few points, the cross-validated error surface is rough and its minimum moves between
+  samples of the same size, as the figure shows. Repeated cross-validation, or a log-loss criterion, gives a smoother
+  surface than the misclassification rate.
+- **Probabilities.** Shrinkage changes the determinants as well as the inverses, so the posteriors of RDA are less
+  extreme than those of QDA but are still not calibrated. Use them as scores, or calibrate them.
+- **Unequal class sizes.** The convex mix with weight $\alpha$ treats a class of 5 points and a class of 500 alike.
+  Friedman's sample-size-weighted form lets a small class borrow more from the pool than a large one.

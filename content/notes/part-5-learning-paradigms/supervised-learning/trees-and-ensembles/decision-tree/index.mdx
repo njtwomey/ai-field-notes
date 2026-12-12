@@ -8,7 +8,7 @@ requires: [entropy]
 related: [tree-pruning, bagging, random-forest, gradient-boosting, log-loss-and-brier-score, mutual-information]
 references: [breiman1984, quinlan1986, hastie2009, hyafil1976]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-05
 ---
 
 import { TreePartition } from './TreePartition'
@@ -68,6 +68,15 @@ decreases the impurity.
 For regression, $Q(R) = \hat\sigma_R^2$, the variance of the targets in the node. Then $n_R Q(R)$ is the node's
 squared-error loss at its optimal constant, and $\Delta$ is the reduction in training sum of squares that the split
 achieves.
+
+A node holds six points with $x = 1, 2, \dots, 6$ and targets $y = (1, 2, 1.5, 6, 7, 6.5)$. The node's mean is 4, and
+its sum of squares is $9 + 4 + 6.25 + 4 + 9 + 6.25 = 38.5$. The threshold $t = 3.5$ puts the first three points left,
+with mean $1.5$ and sum of squares $0.5$, and the last three right, with mean $6.5$ and sum of squares $0.5$. Its
+decrease is $\Delta = 38.5 - 0.5 - 0.5 = 37.5$. The threshold $t = 2.5$ leaves $(1, 2)$ on the left, with sum of squares
+$0.5$, and $(1.5, 6, 7, 6.5)$ on the right, with mean $5.25$ and sum of squares $19.25$, so its decrease is only
+$18.75$. CART keeps $t = 3.5$, and the two leaves predict $1.5$ and $6.5$. The split search sorts the points by $x$ once
+and updates the running sums $\sum y$ and $\sum y^2$ on each side as the threshold moves, so all five thresholds cost
+one pass.
 
 ### Impurities for classification
 
@@ -133,7 +142,7 @@ preference produces smaller trees.
 
 Every split reduces the training loss or leaves it unchanged. A tree grown until every leaf is pure has zero training
 error, which is possible whenever no two training points with different labels share an input. Such a tree memorises
-the label noise.
+the <NoteLink to="label-noise">label noise</NoteLink>.
 Depth trades the bias of coarse boxes against the variance of boxes fitted to a few points.
 
 <TreePartition />
@@ -148,12 +157,23 @@ lists down to the children removes the repeated sorts. Prediction costs $O(D)$ c
 
 ## Other feature types
 
-- **Categorical features.** A feature with $L$ unordered levels admits $2^{L-1} - 1$ binary partitions of its levels.
-  For a binary outcome, or for regression with squared error, sorting the levels by their mean target and treating the
-  result as ordered finds the optimal partition among $L - 1$ candidates <Cite id="breiman1984" />.
-- **Missing values.** CART stores **surrogate splits** at each node: splits on other features that best mimic the
-  primary split's routing of the training points. A point missing the primary feature follows the first surrogate
-  whose feature it has <Cite id="breiman1984" />.
+**Categorical features.** A split on a feature with $L$ unordered levels sends a subset of the levels left and the rest
+right. There are $2^{L-1} - 1$ such partitions, too many to search for large $L$. For a binary outcome, or for
+regression with squared error, sorting the levels by their mean target and treating the result as an ordered feature
+finds the optimal partition among only $L - 1$ candidates <Cite id="breiman1984" />. For more than two classes no such
+ordering is exact, and implementations use heuristics or one-hot columns.
+<NoteLink to="missing-values-and-categorical-splits-in-trees">Missing values and categorical splits in trees</NoteLink>
+gives the ordering result, its limits and a worked example. A level with few rows has a noisy mean, so the sorted order
+overfits; boosting libraries limit this with a minimum count per level or with
+<NoteLink to="ordered-boosting-and-categorical-features">ordered target statistics</NoteLink>.
+
+**Missing values.** A point with no value for the split feature cannot take the test $x_j \le t$. CART stores
+**surrogate splits** at each node: splits on other features that best mimic the primary split's routing of the training
+points. A point missing the primary feature follows the first surrogate whose feature it has, and the majority branch
+when it has none <Cite id="breiman1984" />. <NoteLink to="gradient-boosting">Gradient-boosting</NoteLink> libraries
+instead learn a **default direction** per split: the search tries sending all missing points left and then right and
+keeps the side with the larger decrease. Both rules and their cost are developed in
+<NoteLink to="missing-values-and-categorical-splits-in-trees">missing values and categorical splits in trees</NoteLink>.
 
 ## Properties
 
@@ -171,7 +191,9 @@ lists down to the children removes the repeated sorts. Prediction costs $O(D)$ c
   variance of one tree; <NoteLink to="bagging">bagging</NoteLink> and
   <NoteLink to="random-forest">random forests</NoteLink> average many trees instead.
 - **Axis-aligned boundaries.** A diagonal boundary $x_1 = x_2$ needs a staircase of many splits. A linear model
-  represents it with one weight vector.
+  represents it with one weight vector. <NoteLink to="oblique-and-soft-decision-trees">Oblique trees</NoteLink> split on
+  a linear combination of features instead, and soft trees route each point left with a probability, which makes the
+  tree differentiable.
 - **Bias towards features with many thresholds.** A feature with many distinct values offers many candidate splits,
   and the best of many candidates on pure noise still reduces impurity. Impurity-based feature importances inherit this
   bias <Cite id="strobl2007" />.

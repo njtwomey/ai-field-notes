@@ -1,22 +1,19 @@
-import { useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
+import palette from '@design/palette.json'
+import { cartesian, heatmap, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  Annotation,
-  choice,
-  Curve,
-  Figure,
-  formatNumber,
-  Handle,
-  int,
-  Plot,
-  Points,
-  Raster,
-  Readout,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
-import { conv } from 'aifn-compute/foundation/convolution'
-import { fromData, toArray, type Tensor } from 'aifn-compute/foundation/tensor'
-import { FixedHeight } from '../_shared/FixedHeight'
+  DraggableLine,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  Select,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { conv3d } from 'omai-engine/nn'
+import { fromStorage, toArray } from 'omai-engine/tensor'
 
 /** Frames, rows and columns of the clip. */
 const T = 10
@@ -73,19 +70,23 @@ function clip(v: number): Float64Array {
 
 /** The 3-D convolution of the clip, valid in time (T − 2 output frames) and same-padded in space. */
 function respond(v: number, kind: Kernel): number[][][] {
-  const x = fromData(clip(v), [1, 1, T, H, W])
-  const w = fromData(Float64Array.from(kernel(kind).flat(2)), [1, 1, 3, 3, 3])
-  const y = conv(x, w, {
-    padding: [
-      [0, 0],
-      [1, 1],
-      [1, 1],
-    ],
-    flip: false,
-    layout: 'ncdhw',
-  }) as Tensor
+  const x = fromStorage(clip(v), [1, 1, T, H, W], 'float64')
+  const w = fromStorage(Float64Array.from(kernel(kind).flat(2)), [1, 1, 3, 3, 3], 'float64')
+  const y = conv3d(x, w, { padding: [0, 1, 1] })
   return (toArray(y) as number[][][][][])[0][0]
 }
+
+const COLS = Array.from({ length: W }, (_, j) => j)
+const ROWS = Array.from({ length: H }, (_, i) => i)
+const IN_TIMES = Array.from({ length: T }, (_, t) => t)
+// Output frame t' reads input frames t', t' + 1, t' + 2, so it is drawn at the middle one.
+const OUT_TIMES = Array.from({ length: T - 2 }, (_, t) => t + 1)
+const COL_X = { label: 'column', limits: [-0.5, W - 0.5] as [number, number] }
+const FRAME_AXES = {
+  x: COL_X,
+  y: { label: 'row', limits: [-0.5, H - 0.5] as [number, number], ticks: { interval: 1 } },
+}
+const FRAME_Y = { label: 'frame', limits: [-0.5, T - 0.5] as [number, number], ticks: { interval: 1 } }
 
 const energy = (y: number[][][]) => y.flat(2).reduce((a, v) => a + v * v, 0)
 
@@ -94,12 +95,9 @@ const energy = (y: number[][][]) => y.flat(2).reduce((a, v) => a + v * v, 0)
  * and time responds to motion at the matching speed; a kernel that is the same on every frame does not see motion.
  */
 export function MotionKernels() {
-  const state = useFigureState({
-    kernel: choice<Kernel>(KERNELS, 'tuned', { label: 'kernel' }),
-    speed: int(1, { ge: -2, le: 2, label: 'bar speed v (pixels per frame)' }),
-    frame: int(5, { ge: 1, le: T - 2, label: 'frame', onChart: true }),
-  })
-  const { kernel: kind, speed, frame } = state
+  const tk = useTokens()
+  const { values, set } = useParams({ kernel: 'tuned' as Kernel, speed: 1, frame: 5 })
+  const { kernel: kind, speed, frame } = values
 
   const input = useMemo(() => {
     const x = clip(speed)
@@ -109,77 +107,171 @@ export function MotionKernels() {
   }, [speed])
   const output = useMemo(() => respond(speed, kind), [speed, kind])
   const tuning = useMemo(() => SPEEDS.map((v) => energy(respond(v, kind))), [kind])
-
-  const cols = useMemo(() => Array.from({ length: W }, (_, j) => j), [])
-  const rows = useMemo(() => Array.from({ length: H }, (_, i) => i), [])
-  const inTimes = useMemo(() => Array.from({ length: T }, (_, t) => t), [])
-  // Output frame t' reads input frames t', t' + 1, t' + 2, so it is drawn at the middle one.
-  const outTimes = useMemo(() => Array.from({ length: T - 2 }, (_, t) => t + 1), [])
   const outFrame = output[frame - 1]
 
-  const fx = useAxis({ label: 'column', range: [-0.5, W - 0.5] })
-  const fy = useAxis({ label: 'row', range: [-0.5, H - 0.5], integer: true, equal: fx })
-  const sx = useAxis({ label: 'column', range: [-0.5, W - 0.5] })
-  const sy = useAxis({ label: 'frame', range: [-0.5, T - 0.5], integer: true })
-  const vx = useAxis({ label: 'bar speed v (pixels per frame)', range: [-2.5, 2.5], integer: true })
-  const vy = useAxis({ label: 'response energy Σ y²', range: [0, undefined], key: kind })
+  const ramp = useMemo(
+    () => ({
+      sequential: palette.sequential,
+      diverging: [...palette.diverging.negative, palette.diverging.midpoint[tk.mode], ...palette.diverging.positive],
+    }),
+    [tk.mode],
+  )
+  /** A diverging heatmap of a response, symmetric about zero. */
+  const response = useCallback(
+    (z: number[][], y: number[]) => {
+      const s = Math.max(1e-12, ...z.flat().map(Math.abs))
+      return heatmap(z, {
+        x: COLS,
+        y,
+        smooth: 'cells',
+        ramp: ramp.diverging,
+        centre: 0,
+        range: [-s, s],
+        label: 'response',
+      })
+    },
+    [ramp],
+  )
+  const brightness = useCallback(
+    (z: number[][], y: number[]) =>
+      heatmap(z, {
+        x: COLS,
+        y,
+        smooth: 'cells',
+        ramp: ramp.sequential,
+        range: [0, 1],
+        colourBar: false,
+        label: 'brightness',
+      }),
+    [ramp],
+  )
+
+  const buildInputFrame = useCallback(
+    (fig: Figure) =>
+      cartesian([brightness(input[frame], ROWS)], {
+        figure: fig,
+        aspect: 'equal',
+        title: `input, frame ${frame}`,
+        ...FRAME_AXES,
+      }),
+    [brightness, input, frame],
+  )
+  const buildOutputFrame = useCallback(
+    (fig: Figure) =>
+      cartesian([response(outFrame, ROWS)], {
+        figure: fig,
+        aspect: 'equal',
+        title: `output, frame ${frame}`,
+        ...FRAME_AXES,
+      }),
+    [response, outFrame, frame],
+  )
+  const buildInputSlice = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          brightness(
+            input.map((f) => f[ROW]),
+            IN_TIMES,
+          ),
+        ],
+        {
+          figure: fig,
+          title: 'input, row 8 in every frame',
+          x: COL_X,
+          y: FRAME_Y,
+        },
+      ),
+    [brightness, input],
+  )
+  const buildOutputSlice = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          response(
+            output.map((f) => f[ROW]),
+            OUT_TIMES,
+          ),
+          lines([{ x: COL_X.limits, y: [frame, frame], colour: tk.fg, dash: 'dashed', width: 1 }]),
+          points([
+            { x: [COL_X.limits[1]], y: [frame], symbol: 'none', labels: ['frame shown'], labelPosition: 'left' },
+          ]),
+        ],
+        { figure: fig, title: 'output, row 8 in every frame', x: COL_X, y: FRAME_Y },
+      ),
+    [response, output, frame, tk],
+  )
+  const buildTuning = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([{ name: 'response energy', x: SPEEDS, y: tuning, colour: tk.tab0, markers: true }]),
+          points([{ name: 'this speed', x: [speed], y: [energy(output)], colour: tk.fg, symbol: 'diamond', size: 9 }]),
+        ],
+        {
+          figure: fig,
+          x: { label: 'bar speed v (pixels per frame)', limits: [-2.5, 2.5], ticks: { interval: 1 } },
+          y: { label: 'response energy Σ y²', limits: [0, Math.max(1e-9, ...tuning) * 1.1] },
+        },
+      ),
+    [tk, tuning, speed, output],
+  )
+
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Motion is orientation in space and time"
-      state={state}
-      defaultSize="L"
-      caption="A bright bar two pixels wide crosses a clip of 10 frames of 16 × 24 pixels at v pixels per frame. Top: one frame of the clip and the same frame of the output of a 3 × 3 × 3 convolution, which cross-correlates the clip with the kernel over frames, rows and columns (valid in time, so frames 1 to 8 have outputs). Middle: the space-time slice through row 8, one row of pixels per frame, where a moving bar is a slanted stripe; drag the frame line on the left slice to choose the frame shown at the top. Bottom: the energy of the whole output for every speed. The 2-D edge kernel responds to the bar's two edges with the same energy at every speed: one frame carries no motion. Its inflated copy gives the same output on a still clip and averages the bar over three frames when it moves, so its energy falls to a third at 1 pixel per frame and a ninth at 2. The temporal difference gives nothing on a still clip and grows with speed in either direction. The space-time diagonal kernel, whose taps follow a line moving one column per frame, gives nothing on a still clip and responds more than three times as strongly at v = +1 as at v = −1: it detects direction. At 2 pixels per frame it responds equally to both directions, because three frames are too few to tell fast motions apart."
-      readouts={
+      controls={
         <>
-          <Readout label="response energy at this speed" value={formatNumber(energy(output))} />
-          <Readout label="at v = 0" value={formatNumber(tuning[2])} />
-          <Readout label="at v = +1 and v = −1" value={`${formatNumber(tuning[3])} and ${formatNumber(tuning[1])}`} />
-          <Readout label="weights" value="3 × 3 × 3 = 27" />
+          <Select label="kernel" value={kind} options={KERNELS} onChange={(v) => set({ kernel: v })} />
+          <NumberField
+            label="bar speed v (pixels per frame)"
+            value={speed}
+            onChange={(v) => set({ speed: v })}
+            min={-2}
+            max={2}
+            step={1}
+            integer
+          />
         </>
       }
+      caption="A bright bar two pixels wide crosses a clip of 10 frames of 16 × 24 pixels at v pixels per frame. Top: one frame of the clip and the same frame of the output of a 3 × 3 × 3 convolution, which cross-correlates the clip with the kernel over frames, rows and columns (valid in time, so frames 1 to 8 have outputs). Middle: the space-time slice through row 8, one row of pixels per frame, where a moving bar is a slanted stripe; drag the frame line on the left slice to choose the frame shown at the top. Bottom: the energy of the whole output for every speed. The 2-D edge kernel responds to the bar's two edges with the same energy at every speed: one frame carries no motion. Its inflated copy gives the same output on a still clip and averages the bar over three frames when it moves, so its energy falls to a third at 1 pixel per frame and a ninth at 2. The temporal difference gives nothing on a still clip and grows with speed in either direction. The space-time diagonal kernel, whose taps follow a line moving one column per frame, gives nothing on a still clip and responds more than three times as strongly at v = +1 as at v = −1: it detects direction. At 2 pixels per frame it responds equally to both directions, because three frames are too few to tell fast motions apart."
+      readouts={[
+        { label: 'response energy at this speed', value: formatNumber(energy(output)) },
+        { label: 'at v = 0', value: formatNumber(tuning[2]) },
+        { label: 'at v = +1 and v = −1', value: `${formatNumber(tuning[3])} and ${formatNumber(tuning[1])}` },
+        { label: 'weights', value: '3 × 3 × 3 = 27' },
+      ]}
     >
-      <FixedHeight height={190}>
-        <div className="grid gap-4 md:grid-cols-2">
-          <Plot x={fx} y={fy} title={`input, frame ${frame}`} ariaLabel="One frame of the clip">
-            <Raster x={cols} y={rows} z={input[frame]} scale="sequential" colorBar={false} valueLabel="brightness" />
-          </Plot>
-          <Plot x={fx} y={fy} title={`output, frame ${frame}`} ariaLabel="The same frame of the convolution output">
-            <Raster x={cols} y={rows} z={outFrame} scale="diverging" valueLabel="response" />
-          </Plot>
-        </div>
-      </FixedHeight>
-      <FixedHeight height={190}>
-        <div className="mt-3 grid gap-4 md:grid-cols-2">
-          <Plot x={sx} y={sy} title="input, row 8 in every frame" ariaLabel="Space-time slice of the clip">
-            <Raster
-              x={cols}
-              y={inTimes}
-              z={input.map((f) => f[ROW])}
-              scale="sequential"
-              colorBar={false}
-              valueLabel="brightness"
-            />
-            <Handle
-              kind="y"
-              at={frame}
-              onDrag={(y) => state.set('frame', Math.min(T - 2, Math.max(1, Math.round(y))))}
+      <div className="grid gap-4 md:grid-cols-2">
+        <ResponsiveChart className="min-w-0" aspect={720 / 190} narrowAspect={350 / 190} build={buildInputFrame} />
+        <ResponsiveChart className="min-w-0" aspect={720 / 190} narrowAspect={350 / 190} build={buildOutputFrame} />
+      </div>
+      <div className="mt-3 grid gap-4 md:grid-cols-2">
+        <ResponsiveChart
+          className="min-w-0"
+          aspect={720 / 190}
+          narrowAspect={350 / 190}
+          build={buildInputSlice}
+          overlay={
+            <DraggableLine
+              axis="y"
+              value={frame}
+              onChange={(y) => set({ frame: Math.min(T - 2, Math.max(1, Math.round(y))) })}
+              min={1}
+              max={T - 2}
+              step={1}
               label="frame shown"
+              colour={tk.fg}
             />
-          </Plot>
-          <Plot x={sx} y={sy} title="output, row 8 in every frame" ariaLabel="Space-time slice of the output">
-            <Raster x={cols} y={outTimes} z={output.map((f) => f[ROW])} scale="diverging" valueLabel="response" />
-            <Annotation y={frame} text="frame shown" dashed />
-          </Plot>
-        </div>
-      </FixedHeight>
-      <FixedHeight height={170}>
-        <div className="mt-3">
-          <Plot x={vx} y={vy} ariaLabel="Response energy against bar speed">
-            <Curve name="response energy" x={SPEEDS} y={tuning} slot={0} showPoints />
-            <Points name="this speed" x={[speed]} y={[energy(output)]} emphasis size={9} />
-          </Plot>
-        </div>
-      </FixedHeight>
-    </Figure>
+          }
+        />
+        <ResponsiveChart className="min-w-0" aspect={720 / 190} narrowAspect={350 / 190} build={buildOutputSlice} />
+      </div>
+      <div className="mt-3">
+        <ResponsiveChart aspect={720 / 170} build={buildTuning} />
+      </div>
+    </FigureFrame>
   )
 }

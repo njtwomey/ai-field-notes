@@ -5,11 +5,13 @@ summary: 'Data programming labels training data with labelling functions, progra
 tags: [weak-supervision, programmatic-weak-supervision, labelling-functions, latent-variable-models, worked-example]
 aliases: [labelling functions, labeling functions, label model, generative label model, noise-aware loss, weak supervision sources, LF]
 requires: [logistic-regression, bayes-theorem]
-related: [snorkel, label-model-estimation, dawid-skene-model, learning-from-crowds, factor-graph]
+related: [snorkel, label-model-estimation, dawid-skene-model, learning-from-crowds, factor-graph, labelling-with-language-models, distant-supervision]
 references: [ratner2016, ratner2017, zhang2022survey]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-11
 ---
+
+import { AgreementIdentity } from './AgreementIdentity'
 
 <Definition>
 **Data programming** is a paradigm for building training sets without hand labelling, introduced by Ratner, De Sa, Wu,
@@ -22,11 +24,14 @@ for a discriminative **end model**.
 
 ## Labelling functions
 
-A labelling function is ordinary code. For relation extraction from biomedical text, one LF labels a gene–disease
-pair positive if it appears in a curated knowledge base; another labels it negative if the text between the mentions
-matches "not cause"; a third combines a pattern with a second knowledge base <Cite id="ratner2016" />. LFs may be
-wrong, may overlap, and may conflict. A manual annotation is a special case: an LF that looks up the hand label. The
-user's effort moves from labelling thousands of examples to writing tens of functions.
+A labelling function is ordinary code. For relation extraction from biomedical text, one LF labels a gene–disease pair
+positive if it appears in a curated knowledge base; another labels it negative if the text between the mentions matches
+"not cause"; a third combines a pattern with a second knowledge base <Cite id="ratner2016" />. LFs may be wrong, may
+overlap, and may conflict. A manual annotation is a special case: an LF that looks up the hand label. The user's effort
+moves from labelling thousands of examples to writing tens of functions. A knowledge-base lookup on its own is the
+labelling rule of <NoteLink to="distant-supervision" />. A prompted language model is a labelling function written in
+natural language: its answer, mapped to a vote or an abstention, enters the label matrix like any other (see
+<NoteLink to="labelling-with-language-models" />).
 
 The LF outputs on $n$ unlabelled points form the **label matrix** $\Lmat \in \set{-1, 0, +1}^{n \times m}$. Majority
 vote over each row is the simplest aggregation. It ignores that some LFs are more accurate than others and that some are
@@ -49,8 +54,8 @@ $$
 (\hat{\alphavec}, \hat{\betavec}) = \argmax_{\alphavec, \betavec}\ \sum_{\xvec \in S}\log\sum_{y' \in \set{-1, 1}}\mu_{\alphavec, \betavec}(\lambdavec(\xvec), y').
 $$
 
-This is the Dawid–Skene model with LFs in place of annotators, one accuracy per LF, and abstentions; see <NoteLink
-to="dawid-skene-model" />. Ratner et al. solve it by <Gloss name="sgd">stochastic gradient descent</Gloss>.
+This is the Dawid–Skene model with LFs in place of annotators, one accuracy per LF, and abstentions; see
+<NoteLink to="dawid-skene-model" />. Ratner et al. solve it by <Gloss name="sgd">stochastic gradient descent</Gloss>.
 
 ## Why agreements identify accuracies
 
@@ -79,13 +84,22 @@ counting $+1$, disagreements $-1$ and abstentions 0. Each pair of LFs gives one 
   information. Every LF must co-vote with others often enough to estimate the products.
 
 $\beta_i$ is observable directly as the fraction of points on which LF $i$ votes, so the accuracy follows as
-$\alpha_i = (1 + a_i/\beta_i)/2$. The closed-form **triplet method** built on this identity, and estimators that
-handle correlated LFs, are the subject of <NoteLink to="label-model-estimation" />.
+$\alpha_i = (1 + a_i/\beta_i)/2$. The closed-form **triplet method** built on this identity, and estimators that handle
+correlated LFs, are the subject of <NoteLink to="label-model-estimation" />.
 
 **Worked example.** Three LFs with coverage 1 have observed products $\expect[\lambda_1\lambda_2] = 0.30$,
 $\expect[\lambda_1\lambda_3] = 0.18$ and $\expect[\lambda_2\lambda_3] = 0.15$. Then
 $a_1 = \sqrt{0.30 \times 0.18 / 0.15} = 0.6$, $a_2 = 0.30/0.6 = 0.5$ and $a_3 = 0.18/0.6 = 0.3$. The accuracies are
 $\alpha = (1 + a)/2 = (0.8, 0.75, 0.65)$.
+
+<AgreementIdentity />
+
+The figure checks the identity on data from the engine's labelling-function generator, with 2,000 items and five
+functions whose accuracies lie between 0.6 and 0.9. Every pair of independent functions has an observed mean of
+$\lambda_i\lambda_j$ within 0.015 of the predicted $a_ia_j$. The label model's labels are right on 85.3% of items, close
+to the 85.4% of the exact posterior under the true model and above the 83.7% of majority vote. Adding two copies of the
+first function puts the three pairs of copies at 0.38, against a predicted 0.03. The label model then estimates the
+copied function's accuracy at 0.99 instead of 0.73, and its labels fall to 79.9%, the level of majority vote.
 
 ## From the label model to training labels
 
@@ -113,10 +127,10 @@ encodes.
 ## Guarantees
 
 Ratner et al. prove that, if the data are generated by some member of the model family, if the class label is
-independent of the features given the LF outputs, and if the end-model learner has bounded generalisation risk
-$\chi$, then with $m \ge 2000$ LFs and $\abs{S} \ge \frac{356}{\epsilon^2}\log\frac{m}{3\epsilon}$ unlabelled points the
-expected parameter errors are at most $m\epsilon^2$ <Cite id="ratner2016" />. Under the same conditions, the end
-model's excess risk is at most $\chi + \frac{\epsilon}{27\rho}$. The theorem assumes $0.3 \le \beta_i \le 0.5$ and
+independent of the features given the LF outputs, and if the end-model learner has bounded generalisation risk $\chi$,
+then with $m \ge 2000$ LFs and $\abs{S} \ge \frac{356}{\epsilon^2}\log\frac{m}{3\epsilon}$ unlabelled points the
+expected parameter errors are at most $m\epsilon^2$ <Cite id="ratner2016" />. Under the same conditions, the end model's
+excess risk is at most $\chi + \frac{\epsilon}{27\rho}$. The theorem assumes $0.3 \le \beta_i \le 0.5$ and
 $0.8 \le \alpha_i \le 0.9$. It uses $m \ge 2000$ only to simplify the statement. The error falls as
 $\tilde{O}(\abs{S}^{-1/2})$ in the number of **unlabelled** points, the same rate that labelled data would give, while
 the user supplies a fixed number of LFs.
@@ -141,8 +155,8 @@ have placed second <Cite id="ratner2016" />. Data programming became the core of
 ## Assumptions and pitfalls
 
 - **Conditional independence.** The independent model counts two copies of one heuristic as two independent votes, and
-  their high agreement inflates both estimated accuracies. The figure in <NoteLink to="label-model-estimation" />
-  shows this.
+  their high agreement inflates both estimated accuracies. The figure in <NoteLink to="label-model-estimation" /> shows
+  this.
 - **Better than random.** The sign of the solution is fixed by assuming LFs beat chance on average. A set dominated by
   adversarial or inverted LFs is learnt upside down.
 - **Class balance.** The simple model assumes balanced classes. Imbalanced problems need a class prior in the model.

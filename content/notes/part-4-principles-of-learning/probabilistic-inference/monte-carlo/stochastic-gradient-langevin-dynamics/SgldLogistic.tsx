@@ -1,24 +1,24 @@
-import { useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
+import palette from '@design/palette.json'
+import { cartesian, heatmap, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  choice,
-  Figure,
-  float,
-  formatNumber,
-  Handle,
-  int,
-  Plot,
-  Raster,
-  Readout,
-  seriesLayers,
-  type SeriesSpec,
-  setting,
-  slider,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
+  chain,
+  Choice,
+  DraggablePoints,
+  FigureFrame,
+  inBox,
+  NumberField,
+  onGrid,
+  ResponsiveChart,
+  Toggle,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { Generator, keyFromPath } from 'omai-engine/random'
+import { item, linspace, toFlat } from 'omai-engine/tensor'
 import { splitRhat } from '../../_shared/mcmc'
-import { linspace, toFlat } from 'aifn-compute/foundation/tensor'
-import { normal, stream, uniform } from 'aifn-compute/foundation/random'
 
 /** Bayesian logistic regression without intercept: y ~ Bern(σ(wᵀx)), w ~ N(0, τ²I), N = 50 points. */
 const N = 50
@@ -29,11 +29,11 @@ const BURN_POINTS = 400
 const SHOWN = 3000
 
 const DATA = (() => {
-  const g = stream(3)
+  const g = new Generator(3)
   return Array.from({ length: N }, () => {
-    const x: [number, number] = [normal(g), normal(g)]
+    const x: [number, number] = [item(g.normal([])), item(g.normal([]))]
     const p = 1 / (1 + Math.exp(-(TRUE_W[0] * x[0] + TRUE_W[1] * x[1])))
-    return { x, y: uniform(g) < p ? 1 : 0 }
+    return { x, y: item(g.uniform([])) < p ? 1 : 0 }
   })
 })()
 
@@ -93,7 +93,7 @@ function sgld(
   start: [number, number],
   seed: number,
 ) {
-  const g = stream(seed)
+  const g = new Generator(keyFromPath(0, seed))
   const w: [number, number] = [...start]
   const path = { x: [w[0]], y: [w[1]] }
   const order = Array.from({ length: N }, (_, i) => i)
@@ -102,7 +102,7 @@ function sgld(
     eps = a * (1 + t / 100) ** -gamma
     // Partial Fisher–Yates shuffle: the first n entries are a batch drawn without replacement.
     for (let i = 0; i < n; i++) {
-      const j = i + Math.floor(uniform(g) * (N - i))
+      const j = i + Math.floor(item(g.uniform([])) * (N - i))
       ;[order[i], order[j]] = [order[j], order[i]]
     }
     let g0 = -w[0] / (TAU * TAU)
@@ -113,8 +113,8 @@ function sgld(
       g1 += (N / n) * d1
     }
     const sd = noise ? Math.sqrt(eps) : 0
-    w[0] += (eps / 2) * g0 + sd * normal(g)
-    w[1] += (eps / 2) * g1 + sd * normal(g)
+    w[0] += (eps / 2) * g0 + sd * item(g.normal([]))
+    w[1] += (eps / 2) * g1 + sd * item(g.normal([]))
     if (!Number.isFinite(w[0]) || Math.abs(w[0]) > 1e3 || Math.abs(w[1]) > 1e3) break
     path.x.push(w[0])
     path.y.push(w[1])
@@ -135,32 +135,34 @@ function noiseRatio(eps: number, n: number, w: [number, number]) {
   return (((eps * eps) / 4) * ((N * N) / n) * fpc * trV) / (2 * eps)
 }
 
+const SURFACE = heatmap(EXACT.z, { x: W0, y: W1, ramp: palette.sequential, label: 'posterior (relative)' })
+
 export function SgldLogistic() {
-  const state = useFigureState({
-    batch: choice<Batch>(BATCH_OPTIONS, '5', { label: 'minibatch size n' }),
-    chains: int(4, { min: 1, max: 10, step: 1, label: 'chains', format: (v) => String(v) }),
-    noise: setting(true, 'inject Langevin noise'),
-    a: float(0.05, { min: 0.005, max: 0.3, step: 0.005, label: 'initial step a', format: (v) => v.toFixed(3) }),
-    gamma: float(0.33, { min: 0, max: 1, step: 0.01, label: 'decay exponent γ' }),
-    steps: int(2000, { min: 10, max: 5000, step: 10, label: 'iterations', format: (v) => String(v) }),
-    seed: int(1, { min: 1, max: 20, step: 1, label: 'noise seed', format: (v) => String(v) }),
-    s0: slider(-0.5, 5.5, 0, { step: 0.05, onChart: true }),
-    s1: slider(-3.5, 1.5, 0, { step: 0.05, onChart: true }),
+  const t = useTokens()
+  const { values, set } = useParams({
+    batch: '5' as Batch,
+    chains: 4,
+    noise: true as boolean,
+    a: 0.05,
+    gamma: 0.33,
+    steps: 2000,
+    seed: 1,
+    s0: 0,
+    s1: 0,
   })
-  const n = Number(state.batch)
+  const n = Number(values.batch)
 
   // Each chain has its own random stream and starts at the common start point.
   const runs = useMemo(
     () =>
-      Array.from({ length: state.chains }, (_, k) =>
-        sgld(state.a, state.gamma, n, state.steps, state.noise, [state.s0, state.s1], state.seed * 1000 + k),
+      Array.from({ length: values.chains }, (_, k) =>
+        sgld(values.a, values.gamma, n, values.steps, values.noise, [values.s0, values.s1], values.seed * 1000 + k),
       ),
-    [state.chains, state.a, state.gamma, n, state.steps, state.noise, state.s0, state.s1, state.seed],
+    [values.chains, values.a, values.gamma, n, values.steps, values.noise, values.s0, values.s1, values.seed],
   )
   const run = runs[0]
 
-  const { overlay, mean, sd0, rhat } = useMemo(() => {
-    const many = runs.length > 1
+  const { burn, samples, mean, sd0, rhat } = useMemo(() => {
     // Discard the first quarter of each chain as burn-in; pool and average the rest.
     const kept = runs.map((r) => {
       const from = Math.floor(r.path.x.length / 4)
@@ -174,73 +176,142 @@ export function SgldLogistic() {
     // Split R̂ needs chains of equal length; a diverged chain stops early and has no R̂.
     const equal = kept.every((c) => c.x.length === kept[0].x.length) && kept[0].x.length >= 4
     const rhat = equal ? Math.max(splitRhat(kept.map((c) => c.x)), splitRhat(kept.map((c) => c.y))) : null
-    // Drawing only: each burn-in path is thinned to about BURN_POINTS points, the kept samples to about SHOWN in all.
-    const burn = runs.map((r, j): SeriesSpec => {
+    // Drawing only: each burn-in path is thinned to about BURN_POINTS points, the kept samples to about SHOWN in all;
+    // the burn-in paths are one curve broken between chains, so the legend lists it once.
+    const bx: number[] = []
+    const by: number[] = []
+    runs.forEach((r, j) => {
       const stride = Math.max(1, Math.ceil(kept[j].from / BURN_POINTS))
-      const idx: number[] = []
-      for (let i = 0; i <= kept[j].from; i += stride) idx.push(i)
-      return {
-        name: 'burn-in',
-        type: 'line',
-        x: idx.map((i) => r.path.x[i]),
-        y: idx.map((i) => r.path.y[i]),
-        slot: 2,
-        thin: many,
+      for (let i = 0; i <= kept[j].from; i += stride) {
+        bx.push(r.path.x[i])
+        by.push(r.path.y[i])
       }
+      bx.push(NaN)
+      by.push(NaN)
     })
     const stride = Math.max(1, Math.ceil(xs.length / SHOWN))
-    const overlay: SeriesSpec[] = [
-      ...burn,
-      {
-        name: 'kept samples',
-        type: 'scatter',
-        x: xs.filter((_, i) => i % stride === 0),
-        y: ys.filter((_, i) => i % stride === 0),
-        slot: 1,
-      },
-    ]
-    return { overlay, mean, sd0, rhat }
+    const samples = { x: xs.filter((_, i) => i % stride === 0), y: ys.filter((_, i) => i % stride === 0) }
+    return { burn: { x: bx, y: by }, samples, mean, sd0, rhat }
   }, [runs])
 
   const ratio = noiseRatio(run.eps, n, run.end)
 
-  const xAxis = useAxis({ label: 'w₁' })
-  const yAxis = useAxis({ label: 'w₂' })
-  return (
-    <Figure
-      title="SGLD on a Bayesian logistic regression"
-      state={state}
-      caption="The shaded grid is the exact posterior of the two weights of a logistic regression on 50 points with prior N(0, 4I). SGLD takes minibatch gradient steps of size ε_t = a(1 + t/100)^(−γ) and adds N(0, ε_t I) noise. Several chains run from the same start, each with its own random stream; their burn-in paths (the first quarter of each run) are the light lines, and the chains slider sets how many run. Drag the start point. The kept samples, pooled over the chains, cover the posterior, and their mean and spread match the exact values. Split R̂ compares the kept samples of the chains: near 1 they agree. Switching the noise off turns SGLD into minibatch SGD: the chain settles near the posterior mode and its spread shrinks to the small jitter left by minibatch noise, far below the posterior spread. With γ = 0 and a large a the step stays large, the minibatch noise stays comparable to the injected noise, and the samples spread too wide. The last readout compares the two noise sources at the final step of the first chain."
+  const build = useCallback(
+    (fig: Figure) => {
+      const many = runs.length > 1
+      return cartesian(
+        [
+          SURFACE,
+          lines([
+            {
+              name: 'burn-in',
+              x: burn.x,
+              y: burn.y,
+              colour: t.tab2,
+              ...(many ? { width: 1, opacity: 0.45 } : { width: 2 }),
+            },
+          ]),
+          ...(samples.x.length > 0
+            ? [points([{ name: 'kept samples', x: samples.x, y: samples.y, colour: t.tab1, size: 4 }])]
+            : []),
+        ],
+        { figure: fig, x: { label: 'w₁', limits: [-0.5, 5.5] }, y: { label: 'w₂', limits: [-3.5, 1.5] } },
+      )
+    },
+    [runs, burn, samples, t],
+  )
 
-      readouts={
+  return (
+    <FigureFrame
+      width="fill"
+      height="auto"
+      title="SGLD on a Bayesian logistic regression"
+      caption="The shaded grid is the exact posterior of the two weights of a logistic regression on 50 points with prior N(0, 4I). SGLD takes minibatch gradient steps of size ε_t = a(1 + t/100)^(−γ) and adds N(0, ε_t I) noise. Several chains run from the same start, each with its own random stream; their burn-in paths (the first quarter of each run) are the light lines, and the chains slider sets how many run. Drag the start point. The kept samples, pooled over the chains, cover the posterior, and their mean and spread match the exact values. Split R̂ compares the kept samples of the chains: near 1 they agree. Switching the noise off turns SGLD into minibatch SGD: the chain settles near the posterior mode and its spread shrinks to the small jitter left by minibatch noise, far below the posterior spread. With γ = 0 and a large a the step stays large, the minibatch noise stays comparable to the injected noise, and the samples spread too wide. The last readout compares the two noise sources at the final step of the first chain."
+      controls={
         <>
-          <Readout
-            label="posterior mean (exact → SGLD)"
-            value={`(${formatNumber(EXACT.mean[0])}, ${formatNumber(EXACT.mean[1])}) → (${formatNumber(mean[0])}, ${formatNumber(mean[1])})`}
+          <Choice
+            label="minibatch size n"
+            value={values.batch}
+            options={BATCH_OPTIONS}
+            onChange={(v) => set({ batch: v })}
           />
-          <Readout label="sd of w₁ (exact → SGLD)" value={`${formatNumber(EXACT.sd0)} → ${formatNumber(sd0)}`} />
-          <Readout label="split R̂ (worse weight)" value={rhat === null ? 'a chain diverged' : formatNumber(rhat)} />
-          <Readout label="final step ε_t" value={run.eps.toExponential(2)} />
-          <Readout
-            label="minibatch / injected noise variance"
-            value={state.noise ? formatNumber(ratio) : 'no injected noise'}
+          <NumberField
+            label="chains"
+            value={values.chains}
+            onChange={(v) => set({ chains: v })}
+            min={1}
+            max={10}
+            step={1}
+            integer
+          />
+          <Toggle label="inject Langevin noise" value={values.noise} onChange={(v) => set({ noise: v })} />
+          <NumberField
+            label="initial step a"
+            value={values.a}
+            onChange={(v) => set({ a: v })}
+            min={0.005}
+            max={0.3}
+            step={0.005}
+            format={(v) => v.toFixed(3)}
+          />
+          <NumberField
+            label="decay exponent γ"
+            value={values.gamma}
+            onChange={(v) => set({ gamma: v })}
+            min={0}
+            max={1}
+            step={0.01}
+          />
+          <NumberField
+            label="iterations"
+            value={values.steps}
+            onChange={(v) => set({ steps: v })}
+            min={10}
+            max={5000}
+            step={10}
+            integer
+          />
+          <NumberField
+            label="noise seed"
+            value={values.seed}
+            onChange={(v) => set({ seed: v })}
+            min={1}
+            max={20}
+            step={1}
+            integer
           />
         </>
       }
+      readouts={[
+        {
+          label: 'posterior mean (exact → SGLD)',
+          value: `(${formatNumber(EXACT.mean[0])}, ${formatNumber(EXACT.mean[1])}) → (${formatNumber(mean[0])}, ${formatNumber(mean[1])})`,
+        },
+        { label: 'sd of w₁ (exact → SGLD)', value: `${formatNumber(EXACT.sd0)} → ${formatNumber(sd0)}` },
+        { label: 'split R̂ (worse weight)', value: rhat === null ? 'a chain diverged' : formatNumber(rhat) },
+        { label: 'final step ε_t', value: run.eps.toExponential(2) },
+        {
+          label: 'minibatch / injected noise variance',
+          value: values.noise ? formatNumber(ratio) : 'no injected noise',
+        },
+      ]}
     >
-      <Plot x={xAxis} y={yAxis} height={420}>
-        <Raster x={W0} y={W1} z={EXACT.z} valueLabel={'posterior (relative)'} />
-        {seriesLayers(overlay, { live: true })}
-        <Handle
-          kind="point"
-          at={[state.s0, state.s1]}
-          label="start"
-          onDrag={([x, y]) => {
-            state.set('s0', x)
-            state.set('s1', y)
-          }}
-        />
-      </Plot>
-    </Figure>
+      <ResponsiveChart
+        aspect={720 / 420}
+        build={build}
+        overlay={
+          <DraggablePoints
+            points={[[values.s0, values.s1]]}
+            constrain={chain(onGrid(0.05), inBox([-0.5, 5.5], [-3.5, 1.5]))}
+            onChange={(pts) => {
+              const p = pts[0]
+              if (p) set({ s0: p[0], s1: p[1] })
+            }}
+            colour={t.tab2}
+            labels={['start']}
+          />
+        }
+      />
+    </FigureFrame>
   )
 }

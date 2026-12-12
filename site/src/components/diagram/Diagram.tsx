@@ -1,8 +1,8 @@
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { useTheme } from '@/components/theme-provider'
 import { MathText } from '@/components/content/MathText'
-import { chrome, seriesColor, type Mode } from 'aifn-render'
-import type { DiagramEdge, DiagramGroup, DiagramNode, DiagramSpec, Direction, Side, Tone } from './types'
+import { useTokens } from 'omai-render/react'
+import type { Tokens } from 'omai-render/theme'
+import type { DiagramEdge, DiagramGroup, DiagramNode, DiagramSpec, Direction, ElementState, Side, Tone } from './types'
 
 type Pt = { x: number; y: number }
 type Box = { x0: number; y0: number; x1: number; y1: number }
@@ -37,11 +37,31 @@ function extent(n: DiagramNode): Box {
   return { x0: n.x - w / 2, y0: n.y - h / 2, x1: n.x + w / 2, y1: n.y + h / 2 }
 }
 
-function toneColour(mode: Mode, tone: Tone | undefined): string {
-  const c = chrome(mode)
-  if (tone === undefined || tone === 'ink') return c.ink
-  if (tone === 'neutral') return c.muted
-  return seriesColor(mode, tone)
+const SLOTS = ['tab0', 'tab1', 'tab2', 'tab3', 'tab4', 'tab5', 'tab6', 'tab7'] as const
+
+/** A palette slot's colour: the theme provider maps omai's `tab0` to `tab7` to design/palette.json. */
+function slotColour(t: Tokens, slot: number): string {
+  const name = SLOTS[slot]
+  if (name === undefined) throw new Error(`categorical slot ${slot} out of range (0–${SLOTS.length - 1})`)
+  return t[name]
+}
+
+/** The chrome colours a diagram draws with, from the theme tokens (design/palette.json's chrome). */
+function chromeOf(t: Tokens) {
+  return { ink: t.fg, inkSecondary: t.fgSecondary, muted: t.muted, surface: t.bg }
+}
+
+function toneColour(t: Tokens, tone: Tone | undefined): string {
+  if (tone === undefined || tone === 'ink') return t.fg
+  if (tone === 'neutral') return t.muted
+  return slotColour(t, tone)
+}
+
+/** Colour, stroke weight, opacity and fill factor of an element in a step state (unset: drawn plainly). */
+function stateLook(state: ElementState | undefined, colour: string, muted: string, active: string) {
+  if (state === 'idle') return { colour: muted, opacity: 0.45, weight: 1, fill: 0.6 }
+  if (state === 'active') return { colour: active, opacity: 1, weight: 1.8, fill: 2.2 }
+  return { colour, opacity: 1, weight: 1, fill: 1 }
 }
 
 /** The point on a node's outline on the given side. */
@@ -314,14 +334,17 @@ export function Diagram({
   ariaLabel,
   className,
   onNodeClick,
+  onNodeHover,
 }: {
   spec: DiagramSpec
   ariaLabel: string
   className?: string
   /** Makes nodes clickable, e.g. to choose which node a figure is about. */
   onNodeClick?: (id: string) => void
+  /** Called with a node's id when the pointer enters it and with null when it leaves. */
+  onNodeHover?: (id: string | null) => void
 }) {
-  const { resolved: mode } = useTheme()
+  const tokens = useTokens()
   const u = source.unit ?? 40
   const [fit, setFit] = useState<Record<string, [number, number]>>({})
   const spec = useMemo(() => prepare(source, fit), [source, fit])
@@ -367,7 +390,12 @@ export function Diagram({
     }
     return { byId, groups, edges, view }
   }, [spec])
-  const c = chrome(mode)
+  const c = chromeOf(tokens)
+  // The colour of an active element: its tone, or the accent colour when it has none.
+  const activeColour = (tone: Tone | undefined) =>
+    tone === undefined || tone === 'ink' || tone === 'neutral'
+      ? slotColour(tokens, ACCENT_SLOT)
+      : toneColour(tokens, tone)
   const { view } = layout
   const width = (view.x1 - view.x0) * u
   const height = (view.y1 - view.y0) * u
@@ -385,7 +413,7 @@ export function Diagram({
       style={{ width: '100%', height: 'auto', display: 'block' }}
     >
       {layout.groups.map(({ g, box }) => {
-        const colour = toneColour(mode, g.tone ?? 'neutral')
+        const colour = toneColour(tokens, g.tone ?? 'neutral')
         const b = scaled(box)
         const at = g.labelAt ?? 'top-left'
         const right = at.endsWith('right')
@@ -429,11 +457,18 @@ export function Diagram({
       })}
 
       {layout.edges.map(({ e, pts, loop }, i) => {
-        const colour = e.highlight
-          ? seriesColor(mode, ACCENT_SLOT)
-          : e.tone === undefined
-            ? c.inkSecondary
-            : toneColour(mode, e.tone)
+        const look = stateLook(
+          e.state,
+          e.highlight
+            ? slotColour(tokens, ACCENT_SLOT)
+            : e.tone === undefined
+              ? c.inkSecondary
+              : toneColour(tokens, e.tone),
+          c.muted,
+          activeColour(e.tone),
+        )
+        const colour = look.colour
+        const edgeWidth = (e.highlight ? 2.5 : 1.5) * look.weight
         if (loop) {
           const [s0, c0, c1, s1, apex] = [loop.s0, loop.c0, loop.c1, loop.s1, loop.apex].map((p) => ({
             x: p.x * u,
@@ -461,12 +496,12 @@ export function Diagram({
               ),
             })
           return (
-            <g key={i}>
+            <g key={i} opacity={look.opacity}>
               <path
                 d={`M ${s0.x} ${s0.y} C ${c0.x} ${c0.y} ${c1.x} ${c1.y} ${end.x} ${end.y}`}
                 fill="none"
                 stroke={colour}
-                strokeWidth={e.highlight ? 2.5 : 1.5}
+                strokeWidth={edgeWidth}
                 strokeDasharray={e.dashed ? '5 4' : undefined}
               />
               {(e.arrow ?? 'end') !== 'none' && <polygon points={arrowHead(s1, c1, head)} fill={colour} />}
@@ -566,7 +601,7 @@ export function Diagram({
           })
         }
         return (
-          <g key={i}>
+          <g key={i} opacity={look.opacity}>
             <path
               d={
                 control
@@ -575,7 +610,7 @@ export function Diagram({
               }
               fill="none"
               stroke={colour}
-              strokeWidth={e.highlight ? 2.5 : 1.5}
+              strokeWidth={edgeWidth}
               strokeDasharray={e.dashed ? '5 4' : undefined}
             />
             {(arrow === 'end' || arrow === 'both') && (
@@ -590,21 +625,38 @@ export function Diagram({
 
       {spec.nodes.map((n) => {
         const shape = n.shape ?? 'box'
-        const colour = n.highlight
-          ? seriesColor(mode, ACCENT_SLOT)
-          : toneColour(mode, n.tone ?? (shape === 'op' || shape === 'text' || shape === 'factor' ? 'ink' : 'neutral'))
+        const look = stateLook(
+          n.state,
+          n.highlight
+            ? slotColour(tokens, ACCENT_SLOT)
+            : toneColour(
+                tokens,
+                n.tone ?? (shape === 'op' || shape === 'text' || shape === 'factor' ? 'ink' : 'neutral'),
+              ),
+          c.muted,
+          activeColour(n.tone),
+        )
+        const colour = look.colour
         const b = scaled(extent(n))
         const w = b.x1 - b.x0
         const h = b.y1 - b.y0
         const dash = n.dashed || shape === 'noise' ? '4 3' : undefined
+        const fillOpacity =
+          n.shade !== undefined ? 0.04 + 0.5 * Math.min(Math.max(n.shade, 0), 1) : n.filled ? 0.35 : 0.14
         const tint = {
           fill: colour,
-          fillOpacity: n.shade !== undefined ? 0.04 + 0.5 * Math.min(Math.max(n.shade, 0), 1) : n.filled ? 0.35 : 0.14,
+          fillOpacity: Math.min(fillOpacity * look.fill, 0.6),
           stroke: colour,
-          strokeWidth: n.highlight ? 2.5 : 1.5,
+          strokeWidth: (n.highlight ? 2.5 : 1.5) * look.weight,
           strokeDasharray: dash,
+          opacity: look.opacity,
         }
-        const labelColour = n.highlight || (shape === 'text' && n.tone !== undefined) ? colour : c.ink
+        const labelColour =
+          n.highlight || n.state === 'active' || (shape === 'text' && n.tone !== undefined)
+            ? colour
+            : n.state === 'idle'
+              ? c.muted
+              : c.ink
         const side = n.labelSide ?? (shape === 'factor' || shape === 'dot' ? 'n' : undefined)
         // A label beside the shape gets a box the size of a text node on that side.
         const outside = (s: Side): Box => {
@@ -627,7 +679,17 @@ export function Diagram({
           })
         let body = null
         if (shape === 'factor') {
-          body = <rect x={b.x0} y={b.y0} width={w} height={h} fill={colour} />
+          const grow = n.state === 'active' ? 3 : 0
+          body = (
+            <rect
+              x={b.x0 - grow}
+              y={b.y0 - grow}
+              width={w + 2 * grow}
+              height={h + 2 * grow}
+              fill={colour}
+              opacity={look.opacity}
+            />
+          )
         } else if (shape === 'box' || shape === 'pill') {
           body = <rect x={b.x0} y={b.y0} width={w} height={h} rx={shape === 'pill' ? h / 2 : 6} {...tint} />
         } else if (shape === 'stack') {
@@ -661,7 +723,7 @@ export function Diagram({
           body = <polygon points={trapezoid(n, u)} {...tint} strokeLinejoin="round" />
         } else if (ROUND.has(shape)) {
           const r = Math.min(w, h) / 2
-          if (shape === 'dot') body = <circle cx={n.x * u} cy={n.y * u} r={r} fill={colour} />
+          if (shape === 'dot') body = <circle cx={n.x * u} cy={n.y * u} r={r} fill={colour} opacity={look.opacity} />
           else if (shape === 'op')
             body = <circle cx={n.x * u} cy={n.y * u} r={r} fill={c.surface} stroke={colour} strokeWidth={1.5} />
           else
@@ -674,13 +736,32 @@ export function Diagram({
               </>
             )
         }
+        // A chosen node is ringed in ink, 4 px outside its outline.
+        const ring = 4
+        const selection = !n.selected ? null : ROUND.has(shape) ? (
+          <circle cx={n.x * u} cy={n.y * u} r={Math.min(w, h) / 2 + ring} fill="none" stroke={c.ink} strokeWidth={2} />
+        ) : (
+          <rect
+            x={b.x0 - ring}
+            y={b.y0 - ring}
+            width={w + 2 * ring}
+            height={h + 2 * ring}
+            rx={shape === 'pill' ? h / 2 + ring : 8}
+            fill="none"
+            stroke={c.ink}
+            strokeWidth={2}
+          />
+        )
         return (
           <g
             key={n.id}
             onClick={onNodeClick ? () => onNodeClick(n.id) : undefined}
+            onPointerEnter={onNodeHover ? () => onNodeHover(n.id) : undefined}
+            onPointerLeave={onNodeHover ? () => onNodeHover(null) : undefined}
             style={onNodeClick ? { cursor: 'pointer' } : undefined}
           >
             {body}
+            {selection}
           </g>
         )
       })}

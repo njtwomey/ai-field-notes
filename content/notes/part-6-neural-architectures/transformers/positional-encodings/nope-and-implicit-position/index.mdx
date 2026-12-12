@@ -3,14 +3,15 @@ title: NoPE and implicit position
 kind: concept
 summary: 'A causal decoder with no positional encoding (NoPE) can still infer position: the causal mask lets query $t$ see exactly $t$ keys, and uniform attention to a start token yields $1/t$. Such language models nearly match those with explicit encodings. Bidirectional encoders cannot.'
 tags: [deep-learning, transformer, positional-encoding, attention, language-models, worked-example]
-aliases: [NoPE, NoPos, no positional encoding, implicit positional information, position-free transformer]
+aliases: [NoPE, NoPos, no positional encoding, implicit positional information, position-free transformer, interleaved NoPE layers, iRoPE]
 requires: [causal-masking, scaled-dot-product-attention]
 partOf: [positional-encoding]
-related: [alibi, t5-relative-position-bias, attention-sinks, decoder-only-transformers]
-references: [haviv2022, kazemnejad2023]
+related: [alibi, rotary-position-embedding, t5-relative-position-bias, attention-sinks, decoder-only-transformers, long-context-methods, learned-absolute-position-embeddings, sliding-window-and-sparse-attention]
+references: [haviv2022, kazemnejad2023, chi2023latent, yang2025rnope, meta2025llama4]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-05
 ---
+import { CausalCounting } from './CausalCounting'
 
 <Definition>
 A NoPE <NoteLink to="transformer">transformer</NoteLink> is a transformer with no positional encoding of any kind: no
@@ -44,20 +45,34 @@ other functions of $t$. Kazemnejad et al. also show that later layers can then i
 of the form $f_{\text{content}}(\qvec, \kvec) + f_{\text{rel}}(n - m)$.
 
 **Counting without a start token.** Averages carry position even without a special token. If the token embeddings
-$\xvec_j$ are independent with mean $\zeros$ and covariance $\sigma^2 \eye_d$, the uniform average
+$\xvec_j \in \reals^d$ are independent with mean $\zeros$ and covariance $\sigma^2 \eye_d$, the uniform average
 $\bar\xvec_t = \frac{1}{t} \sum_{j \le t} \xvec_j$ has
 
 $$
 \expect\norm{\bar\xvec_t}^2 = \frac{1}{t^2} \sum_{j \le t} \expect\norm{\xvec_j}^2 = \frac{d \sigma^2}{t}.
 $$
 
-The cross terms vanish because distinct embeddings are independent with mean zero. The norm of the average shrinks
-like $1/\sqrt{t}$, so a later layer can read an estimate of position from it.
+The cross terms vanish because distinct embeddings are independent with mean zero. The squared norm of the average
+shrinks like $1/t$, so a later layer can read an estimate of position from it. Chi et al. show that this is what a NoPE
+model does at initialisation: its small random query and key weights make attention nearly uniform, and the variance of
+each attention output falls in proportion to $1/t$. They find the shrinking variance still present in the lower layers
+after pretraining <Cite id="chi2023latent" />.
+
+**How precise the estimate is.** For Gaussian embeddings, $t\norm{\bar\xvec_t}^2/\sigma^2$ is a sum of $d$ squared
+standard normal variables: a chi-squared variable with mean $d$ and variance $2d$. The relative spread of
+$\norm{\bar\xvec_t}^2$ is therefore $\sqrt{2d}/d = \sqrt{2/d}$ at every position, and so is the relative error of the
+position read from it, $\hat t = d\sigma^2/\norm{\bar\xvec_t}^2$. Telling $t$ from $t + 1$ needs a relative error below
+about $1/t$, so $d$ must exceed about $2t^2$: one averaged norm locates position 10 in $d = 200$ dimensions but cannot
+separate 100 from 101 in $d = 4096$. The start-token signal is exact, but its neighbouring values $1/t$ and $1/(t+1)$
+differ by about $1/t^2$.
+
+<CausalCounting />
 
 **Why encoders cannot.** With no mask, every query sees all $n$ keys, and the equivariance argument applies to every
 layer. A bidirectional model without position information computes a function of the multiset of tokens. Haviv et al.
 trained masked <Gloss name="language-model">language models</Gloss> without position information and they failed to
-converge <Cite id="haviv2022" />.
+converge <Cite id="haviv2022" />. Chi et al. note the same in their terms: without a mask, the output variance is the
+same at every position <Cite id="chi2023latent" />.
 
 ## Evidence
 
@@ -73,8 +88,8 @@ models</NoteLink> on the Pile with 1024-token inputs. At 1.3 billion parameters 
 | <Gloss name="alibi" />                | 12.51      |
 
 The gap to learned embeddings was 0.11 at 125 million parameters (22.15 against 22.04) and 0.05 at 1.3 billion.
-Probing classifiers recovered each token's absolute position from the hidden states of the NoPE model about as
-accurately as from a model with learned embeddings.
+<NoteLink to="probing-classifiers">Probing classifiers</NoteLink> recovered each token's absolute position from the
+hidden states of the NoPE model about as accurately as from a model with learned embeddings.
 
 **Length generalisation.** Kazemnejad et al. trained small <NoteLink to="decoder-only-transformers">decoder-only
 models</NoteLink> from scratch on synthetic reasoning and arithmetic tasks and tested them on longer instances. NoPE
@@ -84,10 +99,24 @@ those of the T5 bias. In a later experiment with 1-billion-parameter code models
 and ALiBi kept a stable perplexity up to almost twice the training length while rotary perplexity exploded
 <Cite id="kazemnejad2023" />.
 
+## NoPE layers in current models
+
+Since 2025 some large models drop position information from a fraction of their layers instead of all of them. Llama 4
+interleaves attention layers without positional embeddings among its rotary layers, and scales the attention temperature
+at inference to help it generalise to longer inputs <Cite id="meta2025llama4" />. Yang et al. found that in such
+interleaved models the NoPE layers carry long-range retrieval and the rotary layers local structure. Their design
+repeats a group of three rotary layers restricted to a <NoteLink to="sliding-window-and-sparse-attention">sliding
+window</NoteLink> of 4096 tokens followed by one NoPE layer with full attention, so 25% of the layers have no position
+encoding. It matched or beat a full-rotary baseline on short and long-context benchmarks <Cite id="yang2025rnope" />.
+The causal mask and the rotary layers below give the NoPE layers all the position information they need.
+
 ## Worked example
 
 Take the input "⟨s⟩ the cat sat" with one head whose query projection is 0 and whose value reads the start-token
-feature. The scores are all 0. With the causal mask the weights are
+feature.
+
+1. **Scores.** The query is $\zeros$, so every score is 0.
+2. **Weights.** With the causal mask, the softmax spreads each row evenly over the visible keys:
 
 $$
 \Amat = \begin{bmatrix}
@@ -95,12 +124,17 @@ $$
 \tfrac12 & \tfrac12 & 0 & 0 \\
 \tfrac13 & \tfrac13 & \tfrac13 & 0 \\
 \tfrac14 & \tfrac14 & \tfrac14 & \tfrac14
-\end{bmatrix},
+\end{bmatrix}.
 $$
 
-and the values are $(1, 0, 0, 0)$. The outputs are $1, \tfrac12, \tfrac13, \tfrac14$: the output at position $t$ is
-$1/t$, which determines how many keys that position sees. Without the mask every row would be
-$(\tfrac14, \tfrac14, \tfrac14, \tfrac14)$ and every output $\tfrac14$.
+3. **Outputs.** The values are $(1, 0, 0, 0)$, so the outputs are $1, \tfrac12, \tfrac13, \tfrac14$. The output at
+   position $t$ is $1/t$, which determines how many keys that position sees.
+4. **Without the mask.** Every row would be $(\tfrac14, \tfrac14, \tfrac14, \tfrac14)$ and every output $\tfrac14$: no
+   position information.
+5. **Random embeddings instead.** Drop the start token and give the four tokens independent embeddings with
+   $\sigma^2 = 1$ in $d = 64$ dimensions. The expected squared norms of the four outputs are $64, 32, 21.3, 16$, each
+   with a relative spread of $\sqrt{2/64} \approx 0.18$. Position 4 is read back as 4 give or take about 0.7, which
+   cannot be confused with 1 or 2 but can be confused with 3 or 5.
 
 ## Assumptions
 
@@ -116,5 +150,5 @@ $(\tfrac14, \tfrac14, \tfrac14, \tfrac14)$ and every output $\tfrac14$.
 - **Padding and packing.** Left padding or packing several documents into one sequence changes how many keys each
   position sees, and so changes the implicit position unless masks separate the documents.
 - **Scale of the evidence.** The strongest length-generalisation results come from small models on synthetic tasks.
-  Large-scale language modelling results show NoPE close to, not better than, explicit encodings at the training
-  length <Cite id="haviv2022" />.
+  Large-scale language modelling results show NoPE close to, not better than, explicit encodings at the training length
+  <Cite id="haviv2022" />.

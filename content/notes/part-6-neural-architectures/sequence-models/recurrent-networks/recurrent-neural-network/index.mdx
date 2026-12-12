@@ -5,11 +5,13 @@ summary: A recurrent neural network reads a sequence one element at a time and u
 tags: [deep-learning, sequence-models, worked-example]
 aliases: [RNN, vanilla RNN, Elman network, simple recurrent network, hidden state]
 requires: [backpropagation]
-related: [backpropagation-through-time, long-short-term-memory, gated-recurrent-unit, hidden-markov-model, multilayer-perceptron]
-references: [elman1990, goodfellow2016]
+related: [backpropagation-through-time, truncated-backpropagation-through-time, long-short-term-memory, gated-recurrent-unit, bidirectional-and-stacked-recurrent-networks, echo-state-networks, linear-recurrent-models, hidden-markov-model, multilayer-perceptron]
+references: [elman1990, goodfellow2016, bengio1994]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-06
 ---
+
+import { UnrolledState } from './UnrolledState'
 
 <Definition>
 A recurrent neural network (RNN) maps a sequence $\xvec_1, \dots, \xvec_T$ with $\xvec_t \in \reals^m$ to hidden states
@@ -55,7 +57,8 @@ so $\hvec_t$ depends on $\xvec_1, \dots, \xvec_t$ and on nothing later.
 - **Many to many, unaligned.** An encoder reads the input and a decoder writes an output of a different length. See
   <NoteLink to="sequence-to-sequence">sequence-to-sequence models</NoteLink>.
 - **Bidirectional.** A second RNN reads the sequence backwards. Concatenating the two states at step $t$ gives a
-  representation of the whole sequence centred on $t$. This needs the whole input in advance.
+  representation of the whole sequence centred on $t$. This needs the whole input in advance; see
+  <NoteLink to="bidirectional-and-stacked-recurrent-networks">bidirectional and stacked recurrent networks</NoteLink>.
 
 As a **<Gloss name="language-model">language model</Gloss>**, an RNN predicts
 $p(x_{t+1} \mid x_1, \dots, x_t) = \operatorname{softmax}(\Vmat \hvec_t + \cvec)$ and is trained to maximise the
@@ -84,6 +87,36 @@ $\tanh z \approx z$, so the state decays like $w^t$. With $\abs{w} < 1$ the netw
 factor governs how <NoteLink to="gradient">gradients</NoteLink> shrink when they flow backwards, which is the subject of
 <NoteLink to="backpropagation-through-time">backpropagation through time</NoteLink>.
 
+## Memory and the spectral radius
+
+How long an input stays visible in the state depends mostly on the recurrent matrix $\Wmat$. After an input at step
+$t_0$, suppose the later inputs are zero and the bias is zero. While the state is small, $\tanh z \approx z$, so the
+recurrence is close to the linear map $\hvec_{t} \approx \Wmat \hvec_{t-1}$ and
+
+$$
+\hvec_{t_0 + k} \approx \Wmat^{k}\, \hvec_{t_0}.
+$$
+
+Write $\hvec_{t_0}$ in the eigenvectors of $\Wmat$ (see <NoteLink to="eigendecomposition" />). Each component is
+multiplied by its eigenvalue $\lambda_i$ at every step, so it scales as $\abs{\lambda_i}^k$. The slowest component
+decays at the rate set by the spectral radius $\rho(\Wmat) = \max_i \abs{\lambda_i}$.
+
+- **$\rho < 1$.** The state returns to zero and the input is forgotten geometrically. Shrinking to 1% of its size takes
+  about $\ln 0.01 / \ln \rho$ steps: 7 steps for $\rho = 0.5$ and 44 for $\rho = 0.9$.
+- **$\rho$ near 1.** The slowest component barely decays, and the state keeps a trace of the input for tens of steps.
+- **$\rho > 1$.** The zero state is unstable. A small input grows until the $\tanh$ units saturate, and the network
+  settles into activity of its own, often irregular, that persists without input. The state then reflects the network's
+  own dynamics more than the input that started them.
+
+The linear picture is approximate, because $\tanh$ shrinks large pre-activations and the eigenvectors of a non-symmetric
+$\Wmat$ need not be orthogonal. The figure computes the real trajectory. The same matrix $\Wmat$, multiplied by the
+derivatives of $\tanh$, scales gradients on their way back in time, which is why the spectral radius also decides
+whether gradients vanish or explode in <NoteLink to="backpropagation-through-time">backpropagation through
+time</NoteLink>. An <NoteLink to="echo-state-networks">echo state network</NoteLink> uses the first regime on purpose:
+it fixes a random $\Wmat$ with $\rho$ just below 1 and trains only the readout.
+
+<UnrolledState />
+
 ## Relation to other sequence models
 
 A <NoteLink to="hidden-markov-model">hidden Markov model</NoteLink> also keeps a state that summarises the past. Its
@@ -92,8 +125,12 @@ An RNN's state is a deterministic real vector, so there is nothing to average ov
 differentiable function.
 
 Gated variants, the <NoteLink to="long-short-term-memory">long short-term memory (LSTM)</NoteLink> and the
-<NoteLink to="gated-recurrent-unit">gated recurrent unit (GRU)</NoteLink>, replace the RNN's update to keep
-information for longer.
+<NoteLink to="gated-recurrent-unit">gated recurrent unit (GRU)</NoteLink>, replace the RNN's update to keep information
+for longer. Plain Elman networks are rarely trained today. Current <NoteLink to="recurrent-networks">recurrent
+models</NoteLink> keep the idea of a state updated step by step but make the update linear in the state, with learned,
+<NoteLink to="gated-linear-recurrence">input-dependent decay</NoteLink>, so that training runs in parallel over the
+sequence; these are the <NoteLink to="linear-recurrent-models">linear recurrent models</NoteLink> and
+state-space models such as <NoteLink to="mamba" />.
 
 ## Assumptions
 

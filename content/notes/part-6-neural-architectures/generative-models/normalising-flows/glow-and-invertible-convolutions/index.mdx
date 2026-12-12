@@ -2,25 +2,184 @@
 title: 'Glow and invertible 1x1 convolutions'
 kind: concept
 summary: 'Glow builds a flow from steps of activation normalisation, an invertible $1\times1$ convolution that mixes channels by a learned matrix, and an affine coupling layer, arranged over several scales. An LU-factored convolution has a cheap log-determinant.'
-tags: [generative-models, normalising-flows, convolutional-networks]
-aliases: ['Glow', 'invertible 1x1 convolution', 'ActNorm', 'multi-scale flow']
+tags: [generative-models, normalising-flows, convolutional-networks, worked-example]
+aliases: ['Glow', 'invertible 1x1 convolution', 'ActNorm', 'multi-scale flow', 'activation normalisation', 'squeeze operation']
 requires: [normalising-flow, one-by-one-convolution]
-related: [convolutional-layer]
-references: []
-status: stub
-updated: 2026-10-17
+related:
+  [
+    convolutional-layer,
+    lower-upper-decomposition,
+    batch-normalisation,
+    neural-spline-flows,
+    autoregressive-flows,
+  ]
+references: [kingma2018, dinh2017, dinh2015, durkan2019, nalisnick2019, papamakarios2021, zhai2025tarflow]
+status: draft
+updated: 2026-12-05
 ---
 
+import { GlowArchitecture } from './GlowArchitecture'
+import { ChannelMixer } from './ChannelMixer'
+
 <Definition>
-To be written.
+**Glow** is a <NoteLink to="normalising-flow">normalising flow</NoteLink> for images built from repeated **steps of
+flow**, each made of three invertible layers applied to a feature map of height $h$, width $w$ and $c$ channels
+<Cite id="kingma2018" />:
+
+1. **activation normalisation** (ActNorm), a learned scale and shift per channel;
+2. an **invertible $1 \times 1$ convolution**, which multiplies the channel vector of every pixel by one learned
+   invertible matrix $\Wmat \in \reals^{c \times c}$;
+3. an **affine coupling layer**, which scales and shifts half of the channels by amounts a convolutional network
+   computes from the other half.
+
+The steps are arranged in a **multi-scale** architecture of $L$ levels. Parameterising $\Wmat$ by its LU factors makes
+the log-determinant of the $1 \times 1$ convolution cost $O(c)$ instead of $O(c^3)$.
 </Definition>
 
 ## Intuition
 
+A coupling layer transforms one half of the channels and leaves the other half alone, so a flow made only of couplings
+must change which channels are in each half between layers. RealNVP did this with fixed choices: reversing the order of
+the channels, or alternating checkerboard and channel masks <Cite id="dinh2017" />. A fixed permutation moves
+information between the halves, but always in the same way, and the network cannot learn a better one.
+
+A permutation of channels is a $c \times c$ matrix applied to the channel vector at every pixel, which is exactly what a
+<NoteLink to="one-by-one-convolution">$1 \times 1$ convolution</NoteLink> computes. Glow replaces the fixed permutation
+by a learned $1 \times 1$ convolution, a generalised permutation that can also rotate, shear and scale the channels
+<Cite id="kingma2018" />. The only requirements are that its matrix stays invertible and that its log-determinant is
+cheap.
+
+Images also have structure at several scales. The multi-scale architecture, taken from RealNVP, folds space into
+channels and sets half of the dimensions aside at each level, so later levels work on a coarser grid with more channels
+and the latent code holds a block of numbers for each scale.
+
+<GlowArchitecture />
+
 ## Details
+
+### Activation normalisation
+
+ActNorm computes $\yvec_{ij} = \svec \odot \hvec_{ij} + \bvec$ at every pixel $(i, j)$, with a scale
+$\svec \in \reals^c$ and a bias $\bvec \in \reals^c$ shared by all pixels. Its Jacobian is diagonal, and its
+log-determinant over the feature map is $hw \sum_{c'} \log\abs{s_{c'}}$. The parameters are initialised from the first
+minibatch so that every channel has zero mean and unit variance after the layer, and are trained as ordinary parameters
+from then on <Cite id="kingma2018" />. ActNorm replaces <NoteLink to="batch-normalisation">batch
+normalisation</NoteLink>, whose statistics depend on the batch: large Glow models were trained with one image per
+accelerator, where batch statistics are useless.
+
+### The invertible $1 \times 1$ convolution
+
+The layer computes $\yvec_{ij} = \Wmat \hvec_{ij}$ at each of the $hw$ pixels. The Jacobian of the whole map is block
+diagonal, with one copy of $\Wmat$ per pixel, so
+
+$$
+\log\abs{\det \frac{\partial \yvec}{\partial \hvec}} = hw \log\abs{\det \Wmat}.
+$$
+
+The inverse applies $\Wmat^{-1}$ at every pixel. Computing $\det \Wmat$ costs $O(c^3)$, comparable to the $O(hwc^2)$ of
+the convolution itself for the channel counts Glow uses, but it has to be recomputed and differentiated at every
+training step. Glow initialises $\Wmat$ to a random rotation, whose log-determinant is 0, so the layer starts by
+preserving volume.
+
+The **LU parameterisation** removes the determinant. Every invertible matrix can be written
+$\Wmat = \Pmat \Lmat (\Umat + \diag(\svec))$ by <NoteLink to="lower-upper-decomposition">LU decomposition</NoteLink>,
+with $\Pmat$ a permutation, $\Lmat$ lower triangular with ones on the diagonal, $\Umat$ strictly upper triangular, and
+$\svec \in \reals^c$ the diagonal of the upper factor. Glow computes this factorisation of the random initial rotation,
+freezes $\Pmat$, and trains $\Lmat$, $\Umat$ and $\svec$. A permutation has determinant $\pm 1$ and a unit triangular
+matrix determinant 1, so
+
+$$
+\log\abs{\det \Wmat} = \sum_{k=1}^c \log\abs{s_k},
+$$
+
+a cost of $O(c)$ <Cite id="kingma2018" />. Training $\log\abs{s_k}$ with a fixed sign keeps every $s_k$ away from zero,
+so $\Wmat$ stays invertible.
+
+The second figure shows the layer with two channels: one matrix moves the channel vector of every pixel, and the LU
+diagonal gives the log-determinant.
+
+<ChannelMixer />
+
+### The affine coupling layer
+
+The coupling layer splits the channels into halves $\hvec_a$ and $\hvec_b$, computes a log-scale and a shift
+$(\log\svec, \tvec) = \mathrm{NN}(\hvec_a)$ with a three-layer convolutional network, and outputs $\hvec_a$ unchanged
+beside $\svec \odot \hvec_b + \tvec$, as in <NoteLink to="normalising-flow">RealNVP</NoteLink>. Glow splits along
+channels only and drops RealNVP's spatial checkerboard masks, since the $1 \times 1$ convolutions already decide which
+information lands in each half. The last convolution of each network starts at zero, so every coupling layer starts as
+the identity, which Kingma and Dhariwal found helps train very deep flows <Cite id="kingma2018" />. With $\svec = \ones$
+the layer is the additive coupling of NICE, which preserves volume <Cite id="dinh2015" />.
+
+### The multi-scale architecture
+
+Each of the $L$ levels does three things to a feature map of size $h \times w \times c$:
+
+- **squeeze** each $2 \times 2 \times c$ patch into a single pixel with $4c$ channels, giving
+  $\tfrac{h}{2} \times \tfrac{w}{2} \times 4c$. The squeeze only rearranges numbers, so its log-determinant is 0;
+- apply $K$ steps of flow;
+- **split** off half of the channels as a block of the latent code $\zvec$ and pass the other half to the next level.
+
+The last level keeps all its channels. The split halves the cost of every later level, and the blocks set aside early
+model fine detail at high resolution while later levels model coarse structure. Glow used $K = 32$ steps and $L = 3$
+levels for 32 by 32 images and $L = 6$ for 256 by 256 faces <Cite id="kingma2018" />.
+
+### Training and sampling
+
+The model is trained by maximising the exact log-likelihood of dequantised images, reported in bits per dimension. To
+sample, a latent $\zvec$ is drawn from the base and the whole network is run backwards: coupling layers invert in one
+pass, the $1 \times 1$ convolutions apply $\Wmat^{-1}$ and ActNorm undoes its scale and shift. Glow drew samples at a
+**temperature** $T < 1$, from $\Gauss(\zeros, T^2 \Imat)$, and found $T = 0.7$ a good balance between sample quality and
+diversity. Because every image has an exact latent code, two images can be interpolated in latent space, and moving
+along the mean difference between the codes of two groups of faces, such as smiling and not smiling, edits that
+attribute <Cite id="kingma2018" />.
 
 ## Worked example
 
+The $1 \times 1$ convolution of one Glow step mixes $c = 3$ channels with
+
+$$
+\Wmat = \begin{pmatrix} 2 & 1 & -1 \\ 1 & 0 & 2.5 \\ -2 & -1.125 & 3.25 \end{pmatrix}.
+$$
+
+1. **LU factors.** Gaussian elimination with no row exchange gives $\Pmat = \Imat$,
+   $\Lmat = \begin{pmatrix} 1 & 0 & 0 \\ 0.5 & 1 & 0 \\ -1 & 0.25 & 1 \end{pmatrix}$ and upper factor
+   $\begin{pmatrix} 2 & 1 & -1 \\ 0 & -0.5 & 3 \\ 0 & 0 & 1.5 \end{pmatrix}$, whose diagonal is
+   $\svec = (2, -0.5, 1.5)$. Multiplying the factors back gives $\Wmat$: for example, row 3 of $\Lmat$ times the upper
+   factor is $(-2, -1 - 0.125, 1 + 0.75 + 1.5) = (-2, -1.125, 3.25)$.
+2. **Log-determinant from the diagonal.**
+   $\log\abs{\det \Wmat} = \log 2 + \log 0.5 + \log 1.5 = 0.693 - 0.693 + 0.405 = 0.405$.
+3. **Check by cofactors.** Expanding along the first row,
+   $\det \Wmat = 2(0 \times 3.25 + 2.5 \times 1.125) - 1(3.25 + 2.5 \times 2) - 1(-1.125)$, which is
+   $5.625 - 8.25 + 1.125 = -1.5$, and $\log 1.5 = 0.405$. The sign comes from $s_2 < 0$ and is fixed during training.
+4. **One pixel.** The channel vector $(1, 0, 2)$ maps to $\Wmat (1, 0, 2)\transpose = (0, 6, 4.5)$.
+5. **The whole feature map.** On a $32 \times 32$ map the layer adds $1024 \times 0.405 = 415.2$ nats to the
+   log-likelihood of each image, through three numbers. For $c = 512$ channels the direct determinant needs about
+   $512^3 \approx 1.3 \times 10^8$ operations per step and the LU form needs 512.
+
 ## Assumptions
 
+- **Continuous data.** Pixel values are integers, so Glow adds uniform noise to them (dequantisation) and models the
+  result as a continuous density; likelihoods are then reported in bits per dimension of the discrete image
+  <Cite id="papamakarios2021" />.
+- **Dimension is preserved.** The latent code has as many numbers as the image, $hwc$ in total, split over the levels. A
+  flow cannot compress, unlike an <NoteLink to="autoencoder">autoencoder</NoteLink>.
+- **Invertibility is maintained by parameterisation.** With the LU form, $\Wmat$ is invertible as long as no $s_k$
+  reaches zero, which the log-parameterisation guarantees. With a free matrix, nothing stops training from approaching a
+  singular $\Wmat$.
+
 ## Pitfalls
+
+- **Memory.** A Glow model on 256 by 256 images has hundreds of layers at full resolution. Kingma and Dhariwal trained
+  it with one image per accelerator and <NoteLink to="gradient-checkpointing">gradient checkpointing</NoteLink>, and
+  ActNorm is what made such small batches workable <Cite id="kingma2018" />.
+- **Temperature trades likelihood for looks.** Samples at $T = 0.7$ look better than at $T = 1$, but they are no longer
+  samples from the model whose likelihood was reported.
+- **Likelihood is not a test of familiarity.** Glow and other flows trained on one image dataset can assign a higher
+  likelihood to images of a different dataset, such as house numbers under a model of <Gloss name="cifar-10" />, than to
+  their own test images <Cite id="nalisnick2019" />. A flow's density is a poor
+  <Gloss name="ood">out-of-distribution</Gloss> detector on its own.
+- **Topology and sample quality.** A Glow is a continuous bijection, so it shares every flow's difficulty with separated
+  modes, and its samples were less sharp than those of <Gloss name="gan" plural /> of the time. Spline couplings improve
+  the per-layer flexibility at a fraction of Glow's parameter count <Cite id="durkan2019" />, and transformer-based
+  <NoteLink to="autoregressive-flows">autoregressive flows</NoteLink> have since closed much of the quality gap
+  <Cite id="zhai2025tarflow" />.

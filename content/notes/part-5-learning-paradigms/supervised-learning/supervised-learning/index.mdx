@@ -1,29 +1,37 @@
 ---
 title: 'Supervised learning'
 kind: overview
-summary: 'Learning a map from inputs to labelled outputs: regression and classification, generalised linear and additive models, generative classifiers, nearest neighbours, kernel machines, Gaussian processes, tree ensembles, and structured and ordinal outputs.'
+summary: 'Learning a map from inputs to labelled outputs: linear, robust and quantile regression, classifiers, generalised linear and additive models, kernel machines, Gaussian processes, nearest neighbours and tree ensembles, with multilabel, structured, ordinal and censored outputs.'
 tags: [supervised-learning, regression, classification]
 aliases: []
 requires: [empirical-risk-minimisation]
-related: [unsupervised-learning, weak-supervision, learning-paradigms]
-references: [hastie2009, bishop2006, murphy2022]
+related: [unsupervised-learning, weak-supervision, learning-paradigms, inductive-bias]
+references: [hastie2009, bishop2006, murphy2022, rasmussen2006, ng2002, grinsztajn2022]
 status: draft
-updated: 2026-10-12
+updated: 2026-12-12
 ---
 
+import { ModelFamilies } from './ModelFamilies'
+
 <Definition>
-**Supervised learning** learns a function $f$ that maps an input $\xvec$ to an output $y$ from training pairs
-$(\xvec_1, y_1), \dots, (\xvec_n, y_n)$ drawn from an unknown distribution. The goal is low expected loss on new pairs
-from the same distribution, not on the training pairs. The output may be a number (regression), a class
-(classification), an ordered category, or a structured object such as a label sequence <Cite id="hastie2009" />.
+**Supervised learning** learns a function $f$ that maps an input $\xvec \in \Xcal$ to an output $y \in \Ycal$ from $n$
+training pairs $(\xvec_1, y_1), \dots, (\xvec_n, y_n)$ drawn independently from an unknown distribution $p(\xvec, y)$.
+The goal is low expected loss $\expect[\ell(f(\xvec), y)]$ on new pairs from the same distribution, where the loss
+$\ell$ scores a prediction against the true output, rather than low loss on the training pairs. The output may be a
+number (regression), a class (classification), a set of labels, an ordered category, a structured object such as a
+label sequence, or the time until an event, observed for some training subjects only as a lower bound
+<Cite id="hastie2009" />.
 </Definition>
 
 ## What it is for
 
 Most deployed machine learning is supervised: predicting prices, demand and risk, classifying images, documents and
 transactions, ranking search results, and tagging every word of a sentence. Whenever examples of the right answer can
-be collected, supervised learning turns them into a predictor. The topics in this chapter are the model families that
-do so, from linear models fitted in closed form to ensembles of thousands of trees.
+be collected, supervised learning turns them into a predictor. The answers come in several shapes. A news article
+carries several topics at once. A delivery time is wanted as the time met 90% of the time, not as a mean. A patient's
+time to relapse is known, for patients still well at the end of follow-up, only to exceed that follow-up. The chapters
+of this topic are the model families that make predictors, from linear models fitted in closed form to ensembles of
+thousands of trees, and the variants of the task that change what is predicted.
 
 ## Main ideas
 
@@ -32,32 +40,79 @@ small, and limits the class or penalises complexity so that the fit generalises.
 parameters, tree depth and the number of neighbours are all forms of this control, and
 <NoteLink to="cross-validation">cross-validation</NoteLink> usually sets it.
 
-**Probabilistic and non-probabilistic models.** Some models give a full predictive distribution: generalised linear
-models, generative classifiers and Gaussian processes. Others give a score or a decision, such as the support vector
-machine. A probability supports decisions under any costs and can be checked for calibration.
+**The loss chooses what is estimated.** Over all functions, the squared error is minimised by the conditional mean
+$\expect[y \mid \xvec]$, the absolute error by the conditional median, the pinball loss
+$\rho_\tau(r) = r(\tau - \indicator[r < 0])$ of the residual $r = y - f(\xvec)$ by the conditional $\tau$-quantile for
+$\tau \in (0, 1)$, and the log loss by the conditional class probabilities. A model kept fixed and fitted under a
+different loss therefore answers a different question. <NoteLink to="robust-and-quantile-regression" /> uses this:
+losses that grow slowly bound the pull of outliers, and the pinball loss gives quantile bands without a noise model.
+<NoteLink to="regression-losses">Regression losses</NoteLink> sets out the losses themselves.
 
-**Parametric, nonparametric and kernel models.** A <NoteLink to="linear-models">linear model</NoteLink> has a fixed
-number of parameters. <NoteLink to="nearest-neighbours" />, <NoteLink to="gaussian-processes" /> and
-<NoteLink to="kernel-methods-and-support-vector-machines">kernel machines</NoteLink> let complexity grow with the data,
-through the training points themselves or a kernel between them.
-<NoteLink to="trees-and-ensembles">Tree ensembles</NoteLink> grow complexity adaptively by splitting where the data
-demand it.
+**Probabilistic and non-probabilistic models.** Some models give a full predictive distribution: generalised linear
+models, generative classifiers and Gaussian processes. Others give a score or a decision, such as the
+<Gloss name="svm" />. A probability supports decisions under any costs and can be checked for calibration.
 
 **Generative and discriminative models.** <NoteLink to="generative-classifiers" /> model how inputs arise within each
 class and classify by Bayes' theorem. Discriminative models such as <NoteLink to="logistic-regression">logistic
-regression</NoteLink> model the label given the input directly. The first need fewer examples; the second reach lower
-error with many.
+regression</NoteLink> model the label given the input directly. For naive Bayes against logistic regression, the
+generative model approaches its own best error with fewer examples, and the discriminative model reaches lower error
+once examples are plentiful <Cite id="ng2002" />.
 
-**Outputs with structure.** When the output is a sequence or a ranking of categories, independent predictions waste
-information. <NoteLink to="structured-prediction" /> predicts many dependent outputs jointly, and
-<NoteLink to="ordinal-regression">ordinal regression</NoteLink> respects the order of categories whose spacing is
-unknown.
+**Outputs with structure.** When one input has several outputs, independent predictions can waste information or
+optimise the wrong target. For a set of labels, one model per label suffices to minimise the Hamming loss, the fraction
+of wrong label decisions, while getting the whole set right needs the joint distribution of the labels
+(<NoteLink to="multilabel-and-multioutput-prediction" />). <NoteLink to="structured-prediction" /> predicts a sequence
+of dependent labels jointly, and <NoteLink to="ordinal-regression">ordinal regression</NoteLink> respects the order of
+categories whose spacing is unknown. In <NoteLink to="survival-and-time-to-event-learning" /> the training times of
+subjects without an event are censored: the loss uses each such subject only for the time it was observed.
+
+## Model families
+
+Four families cover most of the chapter. They differ in what is learnt from the data, in how the complexity of the fit
+grows with the sample size $n$, and in how far the influence of one training point reaches across the input space.
+
+| Family | What is learnt | Complexity | Reach of one training point | Members | Typical failure |
+| --- | --- | --- | --- | --- | --- |
+| Parametric | a fixed number $p$ of weights, as in $f(\xvec) = \betavec\transpose\phivec(\xvec)$ for fixed features $\phivec(\xvec) \in \reals^p$ | fixed by $p$; penalties shrink it | global: every weight depends on every point | <NoteLink to="linear-regression" />, <NoteLink to="logistic-regression" />, <NoteLink to="generalised-linear-model" />, <NoteLink to="generalised-additive-model" />, <NoteLink to="quantile-regression" /> | bias when the true function lies outside the span of the features |
+| Kernel and instance-based | one weight per training point, $f(\xvec) = \sum_{i=1}^n \alpha_i \kappa(\xvec_i, \xvec)$ for a kernel $\kappa$, or the labels of the $k$ nearest points | grows with $n$; set by the kernel width, the penalty or $k$ | local: within a few kernel widths, or among the $k$ nearest points | <NoteLink to="kernel-ridge-regression" />, <NoteLink to="support-vector-machine" />, <NoteLink to="support-vector-regression" />, <NoteLink to="k-nearest-neighbours" /> | $O(n^2)$ memory and $O(n^3)$ time for exact kernel solves; distances lose contrast as the dimension grows |
+| Tree | a partition of the input space into boxes with a constant in each, or a sum or average of many such trees | grows where the data support splits; set by depth, leaf size and the number of trees | the leaf that holds the point, unless the point moves a split | <NoteLink to="decision-tree" />, <NoteLink to="random-forest" />, <NoteLink to="gradient-boosting" />, <NoteLink to="random-survival-forests" /> | piecewise-constant fits that cannot extrapolate; a single tree changes a lot with the sample |
+| Probabilistic | a distribution $p(y \mid \xvec)$, or $p(\xvec \mid y)$ and $P(y)$, often with a prior on its parameters | set by the prior, with hyperparameters chosen by the marginal likelihood | that of the underlying model; hyperparameters fitted by marginal likelihood respond to every point | <NoteLink to="gaussian-process" />, <NoteLink to="bayesian-linear-regression" />, <NoteLink to="bayesian-logistic-regression" />, <NoteLink to="naive-bayes" />, <NoteLink to="linear-discriminant-analysis" /> | exact inference is costly; a misspecified model is confidently wrong |
+
+The families overlap. A generalised linear model is parametric and probabilistic. A Gaussian process is a kernel model
+read probabilistically: its posterior mean equals the kernel ridge regression prediction when the ridge penalty equals
+the noise variance <Cite id="rasmussen2006" />. A neural network of Part VI is a parametric model whose features
+$\phivec(\xvec)$ are learnt rather than fixed.
+
+<ModelFamilies />
+
+The figure fits one sample of 30 noisy points from $\sin(2\pi x)$ with one model from each family and lets one extra
+point be dragged. With the point 2 above the curve at $x = 0.75$, the degree-5 polynomial moves by up to 0.83 at inputs
+more than 0.25 away from it, the kernel ridge fit by 0.03 and the regression tree by nothing. The Gaussian process mean
+moves by 0.10 there. The process also raises its fitted noise standard deviation from 0.23 to 0.45, so its predictive
+band widens over the whole range: it attributes the outlier to noise rather than to the function.
+
+**Choosing a family in practice.** On tabular data of medium size, about $10^4$ rows, tree ensembles outperformed deep
+networks across a benchmark of real datasets <Cite id="grinsztajn2022" />, and gradient-boosted trees are the usual
+default there. <NoteLink to="tabular-foundation-models" /> now match tuned boosting on small tables. Kernel methods and
+Gaussian processes suit smooth problems with up to about $10^4$ points, beyond which an exact $O(n^3)$ solve is too
+slow, and Gaussian processes add error bars.
+Linear and generalised linear models are the baseline, and the choice when coefficients must be read, tested or
+constrained, or when the number of features approaches $n$. Neural networks take over for images, text, audio and other
+inputs whose useful features must be learnt. No family wins on every problem
+(<NoteLink to="no-free-lunch-theorem" />), so the comparison is made by
+<NoteLink to="cross-validation">cross-validation</NoteLink> on the data at hand.
 
 ## How the notes fit together
 
 - Start with <NoteLink to="regression">regression</NoteLink> and
   <NoteLink to="classification">classification</NoteLink>. They introduce least squares, logistic regression and the
   penalties that the later topics reuse.
+- Regression has three chapters. <NoteLink to="linear-models" /> covers least squares, ridge, the lasso and Bayesian
+  linear regression; <NoteLink to="nonlinear-regression" /> fits curves by bases, splines and local weighting; and
+  <NoteLink to="robust-and-quantile-regression" /> keeps the model and changes the loss, to resist outliers or to
+  estimate quantiles. The last needs only linear regression and regression losses.
+- Classification has two chapters: <NoteLink to="class-imbalance" /> for rare classes and
+  <NoteLink to="multiclass-classification" /> for more than two classes.
 - <NoteLink to="generalised-linear-model">Generalised linear models</NoteLink> unify linear and logistic regression
   under exponential-family responses, and <NoteLink to="generalised-additive-model">generalised additive
   models</NoteLink> replace each linear term with a smooth function.
@@ -66,19 +121,27 @@ unknown.
 - <NoteLink to="kernel-methods-and-support-vector-machines" /> and <NoteLink to="gaussian-processes" /> share their
   kernels and are best read together.
 - <NoteLink to="trees-and-ensembles" /> stands apart and is the practical default for tabular data.
-- <NoteLink to="structured-prediction" /> and <NoteLink to="ordinal-regression">ordinal regression</NoteLink> build on
-  logistic regression and the <Gloss name="svm">support vector machine</Gloss>.
+- Four chapters change the output. <NoteLink to="multilabel-and-multioutput-prediction" /> predicts sets of labels and
+  vectors of real targets, and builds on logistic regression and multiclass classification.
+  <NoteLink to="structured-prediction" /> and <NoteLink to="ordinal-regression">ordinal regression</NoteLink> build on
+  logistic regression and the <Gloss name="svm" />. <NoteLink to="survival-and-time-to-event-learning" /> needs Part I's
+  survival analysis and then reuses the families above under a censored loss: penalised Cox regression is parametric,
+  random survival forests and boosted survival models are tree-based, and neural survival models replace the linear
+  predictor with a network.
 
 ## Prerequisites and next steps
 
 The chapter assumes <NoteLink to="linear-algebra">linear algebra</NoteLink>, probability, and the principles of Part IV:
 <NoteLink to="empirical-risk-minimisation" />, the <NoteLink to="bias-variance-decomposition">bias–variance
 decomposition</NoteLink>, <NoteLink to="loss-functions">loss functions</NoteLink>, <NoteLink to="model-selection">model
-selection</NoteLink> and <NoteLink to="evaluation-metrics">evaluation metrics</NoteLink>.
+selection</NoteLink> and <NoteLink to="evaluation-metrics">evaluation metrics</NoteLink>. The survival chapter also
+assumes <NoteLink to="survival-analysis">survival analysis</NoteLink> and <NoteLink to="censoring">censoring</NoteLink>
+from Part I.
 
 Supervised learning is the base for the other paradigms in this Part. <NoteLink to="weak-supervision" /> and
 semi-supervised methods such as <NoteLink to="self-training">self-training</NoteLink> relax the labels it needs,
 <NoteLink to="transfer-learning">transfer learning</NoteLink> reuses its models across domains, and
-<NoteLink to="online-learning">online learning</NoteLink> trains them one example at a time. Neural networks, in
-<NoteLink to="feedforward-networks">feedforward networks</NoteLink> and the rest of Part VI, are supervised models whose
-features are learnt.
+<NoteLink to="online-learning">online learning</NoteLink> trains them one example at a time.
+<NoteLink to="conformal-prediction">Conformal prediction</NoteLink> wraps any of its models in prediction sets with
+guaranteed coverage. Neural networks, in <NoteLink to="feedforward-networks">feedforward networks</NoteLink> and the
+rest of Part VI, are supervised models whose features are learnt.

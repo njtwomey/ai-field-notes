@@ -1,19 +1,11 @@
-import { useMemo } from 'react'
-import {
-  Curve,
-  Figure,
-  formatNumber,
-  Handle,
-  Plot,
-  Readout,
-  type Segment,
-  Segments,
-  slider,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { DraggableLine, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { trapezoid } from 'omai-engine/numerics/quadrature'
+import { item, linspace, toFlat } from 'omai-engine/tensor'
 import { rocExample } from '../../_shared/rocExample'
-import { linspace, toFlat } from 'aifn-compute/foundation/tensor'
 
 const PC = toFlat(linspace(0, 1, 201))
 
@@ -23,52 +15,83 @@ const PC = toFlat(linspace(0, 1, 201))
  * curve, and corresponds to the ROC convex hull.
  */
 export function CostCurvePlot() {
-  const state = useFigureState({
-    pc: slider(0, 1, 0.5, { step: 0.005, label: 'probability cost PC(+)' }),
-  })
+  const { values, set } = useParams({ pc: 0.5 })
+  const pc = values.pc
   const data = useMemo(() => rocExample(), [])
 
-  const lines = data.curve.map(([fpr, tpr]) => ({ fpr, fnr: 1 - tpr }))
-  const segments: Segment[] = lines.map((l) => ({ from: [0, l.fpr], to: [1, l.fnr] }))
-  const envelope = useMemo(() => PC.map((x) => Math.min(...lines.map((l) => l.fnr * x + l.fpr * (1 - x)))), [lines])
-  const auc = useMemo(
-    () => envelope.reduce((acc, v, i) => (i ? acc + ((v + envelope[i - 1]) / 2) * (PC[i] - PC[i - 1]) : 0), 0),
-    [envelope],
+  const ops = useMemo(() => data.curve.map(([fpr, tpr]) => ({ fpr, fnr: 1 - tpr })), [data])
+  // One thin line per threshold, joined into one curve with NaN breaks.
+  const segments = useMemo(
+    () => ({ x: ops.flatMap(() => [0, 1, Number.NaN]), y: ops.flatMap((l) => [l.fpr, l.fnr, Number.NaN]) }),
+    [ops],
+  )
+  const envelope = useMemo(() => PC.map((x) => Math.min(...ops.map((l) => l.fnr * x + l.fpr * (1 - x)))), [ops])
+  const auc = useMemo(() => item(trapezoid(envelope, { x: PC })), [envelope])
+
+  const best = ops.reduce((a, b) => (b.fnr * pc + b.fpr * (1 - pc) < a.fnr * pc + a.fpr * (1 - pc) ? b : a))
+  const cost = best.fnr * pc + best.fpr * (1 - pc)
+
+  const t = useTokens()
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'always negative', x: [0, 1], y: [0, 1], colour: t.muted, width: 1, opacity: 0.7, dash: 'dashed' },
+            { name: 'always positive', x: [0, 1], y: [1, 0], colour: t.muted, width: 1, opacity: 0.7, dash: 'dashed' },
+            { name: 'best threshold here', x: [0, 1], y: [best.fpr, best.fnr], colour: t.tab1, width: 2 },
+            { name: 'lower envelope', x: PC, y: envelope, colour: t.fg, width: 2 },
+            { x: segments.x, y: segments.y, colour: t.muted, width: 1, opacity: 0.7 },
+          ]),
+        ],
+        {
+          figure: fig,
+          x: { label: 'probability cost PC(+)', limits: [0, 1] },
+          y: { label: 'normalised expected cost', limits: [0, 1] },
+        },
+      ),
+    [best, envelope, segments, t],
   )
 
-  const best = lines.reduce((a, b) =>
-    b.fnr * state.pc + b.fpr * (1 - state.pc) < a.fnr * state.pc + a.fpr * (1 - state.pc) ? b : a,
-  )
-  const cost = best.fnr * state.pc + best.fpr * (1 - state.pc)
-
-  const xAxis = useAxis({ label: 'probability cost PC(+)', range: [0, 1] })
-  const yAxis = useAxis({ label: 'normalised expected cost', range: [0, 1] })
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Cost curves of one scoring classifier"
-      state={state}
       caption="Each thin line is one threshold of the classifier from the ROC convex hull figure: its normalised expected cost as the probability cost PC(+) runs from 0 to 1. The thick line is their lower envelope, the best achievable cost at each operating point; it is the dual of the ROC convex hull. The dashed lines are the trivial classifiers. Drag the vertical line to an operating point to read off the best threshold and its cost."
-
-      readouts={
-        <>
-          <Readout
-            label="best threshold (FPR, TPR)"
-            value={`(${formatNumber(best.fpr)}, ${formatNumber(1 - best.fnr)})`}
-          />
-          <Readout label="normalised expected cost" value={formatNumber(cost)} />
-          <Readout label="trivial classifier" value={formatNumber(Math.min(state.pc, 1 - state.pc))} />
-          <Readout label="area under the envelope" value={formatNumber(auc)} />
-        </>
+      controls={
+        <NumberField
+          label="probability cost PC(+)"
+          value={pc}
+          onChange={(v) => set({ pc: v })}
+          min={0}
+          max={1}
+          step={0.005}
+        />
       }
+      readouts={[
+        { label: 'best threshold (FPR, TPR)', value: `(${formatNumber(best.fpr)}, ${formatNumber(1 - best.fnr)})` },
+        { label: 'normalised expected cost', value: formatNumber(cost) },
+        { label: 'trivial classifier', value: formatNumber(Math.min(pc, 1 - pc)) },
+        { label: 'area under the envelope', value: formatNumber(auc) },
+      ]}
     >
-      <Plot x={xAxis} y={yAxis} height={340}>
-        <Curve name="always negative" x={[0, 1]} y={[0, 1]} dashed muted />
-        <Curve name="always positive" x={[0, 1]} y={[1, 0]} dashed muted />
-        <Curve name="best threshold here" x={[0, 1]} y={[best.fpr, best.fnr]} slot={1} />
-        <Curve name="lower envelope" x={PC} y={envelope} emphasis />
-        <Segments segments={segments} />
-        <Handle {...state.handle('pc', { label: 'operating point PC(+)' })} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart
+        aspect={720 / 340}
+        narrowAspect={1.4}
+        build={build}
+        overlay={
+          <DraggableLine
+            axis="x"
+            value={pc}
+            onChange={(v) => set({ pc: v })}
+            min={0}
+            max={1}
+            step={0.005}
+            label="operating point PC(+)"
+          />
+        }
+      />
+    </FigureFrame>
   )
 }

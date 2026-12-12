@@ -1,34 +1,34 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, int, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
-import { normal, stream } from 'aifn-compute/foundation/random'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { huber, linearModel } from 'omai-engine/linear'
+import { Generator, keyFromPath } from 'omai-engine/random'
+import { item } from 'omai-engine/tensor'
 
 const SAMPLE_SIZE = 60
 
+type Treatment = 'none' | 'remove' | 'winsorize' | 'huber'
+
+const TREATMENT_OPTIONS: { value: Treatment; label: string }[] = [
+  { value: 'none', label: 'unadjusted OLS (keep raw outliers)' },
+  { value: 'remove', label: 'trimming (remove points > threshold)' },
+  { value: 'winsorize', label: 'winsorising (clip to 95th percentile)' },
+  { value: 'huber', label: 'robust Huber M-estimator' },
+]
+
 export function OutlierTreatmentExplorer() {
-  const state = useFigureState({
-    treatment: choice<'none' | 'remove' | 'winsorize' | 'huber'>(
-      [
-        { value: 'none', label: 'unadjusted OLS (keep raw outliers)' },
-        { value: 'remove', label: 'trimming (remove points > threshold)' },
-        { value: 'winsorize', label: 'winsorising (clip to 95th percentile)' },
-        { value: 'huber', label: 'robust Huber M-estimator' },
-      ],
-      'none',
-      { label: 'outlier treatment' },
-    ),
-    outlierOffset: slider(3.0, 10.0, 6.0, { step: 0.5, label: 'outlier error magnitude' }),
-    seed: int(3, { min: 1, max: 20, label: 'random seed' }),
-  })
+  const { values, set } = useParams({ treatment: 'none' as Treatment, outlierOffset: 6.0, seed: 3 })
 
   const results = useMemo(() => {
-    const rng = stream(state.seed)
+    const rng = new Generator(keyFromPath(0, values.seed))
     const rawX: number[] = []
     const rawY: number[] = []
 
     // 55 clean points following Y = 1.0 * X + noise, X in [-2.5, 2.5]
     for (let i = 0; i < SAMPLE_SIZE - 5; i++) {
       const x = -2.5 + (5.0 * i) / (SAMPLE_SIZE - 6)
-      const eps = normal(rng, 0, 0.4)
+      const eps = item(rng.normal([], 0, 0.4))
       const y = 1.0 * x + eps
       rawX.push(x)
       rawY.push(y)
@@ -37,7 +37,7 @@ export function OutlierTreatmentExplorer() {
     // 5 gross errors / high-leverage outliers placed at extreme X with opposite Y
     for (let i = 0; i < 5; i++) {
       const x = 1.8 + i * 0.15
-      const y = -state.outlierOffset + normal(rng, 0, 0.2)
+      const y = -values.outlierOffset + item(rng.normal([], 0, 0.2))
       rawX.push(x)
       rawY.push(y)
     }
@@ -54,12 +54,12 @@ export function OutlierTreatmentExplorer() {
     const fitY: number[] = []
 
     for (let i = 0; i < SAMPLE_SIZE; i++) {
-      if (state.treatment === 'remove') {
+      if (values.treatment === 'remove') {
         if (!isOutlier[i]) {
           fitX.push(rawX[i])
           fitY.push(rawY[i])
         }
-      } else if (state.treatment === 'winsorize') {
+      } else if (values.treatment === 'winsorize') {
         fitX.push(rawX[i])
         // Clip Y to lower cutoff
         fitY.push(Math.max(lowerCut, rawY[i]))
@@ -69,58 +69,15 @@ export function OutlierTreatmentExplorer() {
       }
     }
 
-    // Fit linear model based on treatment
+    // Fit linear model based on treatment: the robust Huber M-estimator (epsilon 1.345) or ordinary least squares
     const n = fitX.length
-    let meanX = 0
-    let meanY = 0
-    for (let i = 0; i < n; i++) {
-      meanX += fitX[i]
-      meanY += fitY[i]
-    }
-    meanX /= n
-    meanY /= n
-
-    let slope = 1.0
-    let intercept = 0.0
-
-    if (state.treatment === 'huber') {
-      // Robust Huber M-estimator: iteratively reweighted least squares (IRLS)
-      slope = 0.95
-      intercept = 0.0
-      const delta = 1.345 * 0.4
-      for (let iter = 0; iter < 10; iter++) {
-        let sumW = 0
-        let sumWX = 0
-        let sumWY = 0
-        let sumWXX = 0
-        let sumWXY = 0
-        for (let i = 0; i < n; i++) {
-          const res = fitY[i] - (intercept + slope * fitX[i])
-          const absRes = Math.abs(res)
-          const w = absRes <= delta ? 1 : delta / Math.max(1e-5, absRes)
-          sumW += w
-          sumWX += w * fitX[i]
-          sumWY += w * fitY[i]
-          sumWXX += w * fitX[i] * fitX[i]
-          sumWXY += w * fitX[i] * fitY[i]
-        }
-        const denom = sumW * sumWXX - sumWX * sumWX
-        if (Math.abs(denom) > 1e-6) {
-          slope = (sumW * sumWXY - sumWX * sumWY) / denom
-          intercept = (sumWY - slope * sumWX) / sumW
-        }
-      }
-    } else {
-      // Standard OLS on fitX, fitY
-      let sxx = 0
-      let sxy = 0
-      for (let i = 0; i < n; i++) {
-        sxx += (fitX[i] - meanX) * (fitX[i] - meanX)
-        sxy += (fitX[i] - meanX) * (fitY[i] - meanY)
-      }
-      slope = sxx > 1e-6 ? sxy / sxx : 1.0
-      intercept = meanY - slope * meanX
-    }
+    const design = { x: fitX.map((x) => [x]), y: fitY }
+    const fit =
+      values.treatment === 'huber'
+        ? huber({ epsilon: 1.345, alpha: 0 }).fit(design)
+        : linearModel({ alpha: 0 }).fit(design)
+    const slope = fit.params.coef[0] ?? 1.0
+    const intercept = fit.params.intercept
 
     const curveX = [-2.5, -1.5, 0, 1.5, 2.5]
     const trueLine = curveX.map((x) => 1.0 * x)
@@ -129,7 +86,7 @@ export function OutlierTreatmentExplorer() {
     const cleanX = rawX.slice(0, SAMPLE_SIZE - 5)
     const cleanY = rawY.slice(0, SAMPLE_SIZE - 5)
     const outX = rawX.slice(SAMPLE_SIZE - 5)
-    const outY = state.treatment === 'winsorize' ? fitY.slice(SAMPLE_SIZE - 5) : rawY.slice(SAMPLE_SIZE - 5)
+    const outY = values.treatment === 'winsorize' ? fitY.slice(SAMPLE_SIZE - 5) : rawY.slice(SAMPLE_SIZE - 5)
 
     return {
       cleanX,
@@ -143,48 +100,88 @@ export function OutlierTreatmentExplorer() {
       trueLine,
       fitLine,
     }
-  }, [state.treatment, state.outlierOffset, state.seed])
+  }, [values.treatment, values.outlierOffset, values.seed])
 
-  const xAxis = useAxis({ label: 'predictor feature X', range: [-2.5, 2.5] })
-  const yAxis = useAxis({ label: 'target Y', range: [-11, 4] })
+  const t = useTokens()
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          points([
+            { name: 'inlier / regular observations', x: results.cleanX, y: results.cleanY, colour: t.tab0, size: 5 },
+            { name: 'gross errors / outliers', x: results.outX, y: results.outY, colour: t.tab1, size: 6 },
+          ]),
+          lines([
+            {
+              name: 'true uncorrupted relationship (β = 1.0)',
+              x: results.curveX,
+              y: results.trueLine,
+              colour: t.tab2,
+              dash: 'dashed',
+              width: 1.5,
+            },
+            {
+              name: 'fitted estimator line',
+              x: results.curveX,
+              y: results.fitLine,
+              colour: values.treatment === 'none' ? t.tab1 : t.tab0,
+              width: 2.5,
+            },
+          ]),
+        ],
+        {
+          figure: fig,
+          title: 'Regression response under outlier treatments',
+          x: { label: 'predictor feature X', limits: [-2.5, 2.5] },
+          y: { label: 'target Y', limits: [-11, 4] },
+        },
+      ),
+    [results, values.treatment, t],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Impact of outlier treatments on linear regression geometry"
-      state={state}
-      hoverReadout={false}
       caption="Comparing model sensitivity to gross errors and high-leverage outliers. Under unadjusted OLS, squared error loss penalizes large residuals quadratically, allowing five corrupted points to drag the slope from +1.0 down into negative territory. Trimming restores the clean slope by deleting suspect rows. Winsorising caps extreme residuals, limiting influence while keeping sample size intact. The Huber M-estimator employs linear residual penalties to achieve robustness without data deletion."
-      readouts={
+      controls={
         <>
-          <Readout label="fitted slope β̂" value={results.slope.toFixed(3)} />
-          <Readout label="slope error |β̂ − 1.0|" value={results.slopeError.toFixed(3)} />
-          <Readout label="retained sample N" value={`${results.retainedCount} / ${SAMPLE_SIZE}`} />
-          <Readout
-            label="treatment status"
-            value={state.treatment === 'none' ? 'compromised (high leverage)' : 'stabilized'}
+          <Select
+            label="outlier treatment"
+            value={values.treatment}
+            options={TREATMENT_OPTIONS}
+            onChange={(v) => set({ treatment: v })}
+          />
+          <NumberField
+            label="outlier error magnitude"
+            value={values.outlierOffset}
+            onChange={(v) => set({ outlierOffset: v })}
+            min={3.0}
+            max={10.0}
+            step={0.5}
+          />
+          <NumberField
+            label="random seed"
+            value={values.seed}
+            onChange={(v) => set({ seed: v })}
+            min={1}
+            max={20}
+            integer
           />
         </>
       }
+      readouts={[
+        { label: 'fitted slope β̂', value: results.slope.toFixed(3) },
+        { label: 'slope error |β̂ − 1.0|', value: results.slopeError.toFixed(3) },
+        { label: 'retained sample N', value: `${results.retainedCount} / ${SAMPLE_SIZE}` },
+        {
+          label: 'treatment status',
+          value: values.treatment === 'none' ? 'compromised (high leverage)' : 'stabilized',
+        },
+      ]}
     >
-      <Plot x={xAxis} y={yAxis} title="Regression response under outlier treatments">
-        <Points name="inlier / regular observations" x={results.cleanX} y={results.cleanY} slot={0} size={5} />
-        <Points name="gross errors / outliers" x={results.outX} y={results.outY} slot={1} size={6} />
-        <Curve
-          name="true uncorrupted relationship (β = 1.0)"
-          x={results.curveX}
-          y={results.trueLine}
-          slot={2}
-          dashed
-          width={1.5}
-        />
-        <Curve
-          name="fitted estimator line"
-          x={results.curveX}
-          y={results.fitLine}
-          slot={state.treatment === 'none' ? 1 : 0}
-          width={2.5}
-        />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

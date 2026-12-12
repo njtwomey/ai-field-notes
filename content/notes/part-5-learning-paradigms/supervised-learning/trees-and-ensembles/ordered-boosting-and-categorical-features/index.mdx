@@ -2,27 +2,194 @@
 title: 'Ordered boosting and target statistics'
 kind: technique
 summary: 'Encoding a category by the mean target of its rows leaks each row''s own label into its feature. CatBoost computes that statistic, and the residuals each tree is fitted to, only from rows earlier in a random permutation, which removes the leak and the prediction shift it causes.'
-tags: [boosting, trees, categorical-features]
+tags: [boosting, trees, categorical-features, worked-example]
 aliases: ['ordered boosting', 'ordered target statistics', 'CatBoost target encoding', 'prediction shift']
 requires: [gradient-boosting, mean-target-encoding]
-related: [data-leakage, missing-values-and-categorical-splits-in-trees, xgboost-lightgbm-catboost]
-references: []
-status: stub
-updated: 2026-10-17
+related: [data-leakage, missing-values-and-categorical-splits-in-trees, xgboost-lightgbm-catboost, cross-validation, categorical-encoding]
+references: [prokhorenkova2018, micci2001, catboostparams, friedman2002]
+status: draft
+updated: 2026-12-05
 ---
 
+import { TargetStatistics } from './TargetStatistics'
+
 <Definition>
-To be written.
+A **target statistic** replaces a categorical feature's level by an estimate of the expected target given that level,
+usually the level's mean target shrunk towards a prior. An **ordered target statistic** computes each training row's
+value only from the rows that come before it in a random permutation of the training set, so the row's own label never
+enters its feature. **Ordered boosting** applies the same rule to the residuals: each row's residual comes from a model
+fitted only on the rows before it. Both are the core of <NoteLink to="xgboost-lightgbm-catboost">CatBoost</NoteLink>
+<Cite id="prokhorenkova2018" />.
 </Definition>
 
 ## Problem
 
+Trees need numbers to split on. A categorical feature with many levels, such as a postcode, a merchant or a user
+identifier, cannot be one-hot encoded into a few useful columns, and a search over subsets of its levels is too large
+and overfits (see <NoteLink to="missing-values-and-categorical-splits-in-trees">missing values and categorical splits
+in trees</NoteLink>). <NoteLink to="mean-target-encoding">Mean target encoding</NoteLink> solves the size problem: it
+maps each level to one number that orders the levels by their average target <Cite id="micci2001" />.
+
+Computed on the rows it encodes, the mean leaks the label. Write $x_k$ for the level of the categorical feature in
+training row $k$ ($k = 1, \dots, n$), $y_k$ for its target, $p$ for a prior (usually the overall mean target) and
+$a > 0$ for the prior's weight. The **greedy** target statistic is
+
+$$
+\hat x_k = \frac{\sum_{j=1}^{n} \indicator[x_j = x_k]\, y_j + a\,p}{\sum_{j=1}^{n} \indicator[x_j = x_k] + a}.
+$$
+
+The sum includes $j = k$. For a level seen once, $\hat x_k = (y_k + a p)/(1 + a)$, which is a function of $y_k$ alone. A
+single split at the threshold $(0.5 + a p)/(1 + a)$ then classifies every such training row correctly. At test time
+the same level has no training rows to leak from, its statistic is the prior or a full-data mean, and the split is
+useless. Prokhorenkova et al. take every level unique, with $P(y = 1 \mid \text{level}) = 0.5$: the greedy statistic
+gives perfect training accuracy and test accuracy 0.5 <Cite id="prokhorenkova2018" />. In their terms, the statistic's
+distribution given the label differs between training and test rows: $\expect(\hat x_k \mid y_k)$ on a training row
+is not $\expect(\hat x \mid y)$ on a test row. That is a form of <NoteLink to="data-leakage">target leakage</NoteLink>.
+
+<NoteLink to="gradient-boosting">Gradient boosting</NoteLink> has the same leak in a second place, even with no
+categorical features. The residual $y_k - F_{t-1}(\xvec_k)$ that the next tree fits is computed with a model $F_{t-1}$
+that was itself fitted on row $k$. On training rows those residuals are smaller and differently distributed than on
+fresh rows. Prokhorenkova et al. call the resulting difference between $F_{t-1}(\xvec_k) \mid \xvec_k$ on training rows
+and $F_{t-1}(\xvec) \mid \xvec$ on test rows the **prediction shift** <Cite id="prokhorenkova2018" />.
+
 ## Mechanism
+
+### Fixes that do not work
+
+The leak is removed by computing row $k$'s statistic on a set $\Dcal_k$ of rows that excludes row $k$,
+
+$$
+\hat x_k = \frac{\sum_{j \in \Dcal_k} \indicator[x_j = x_k]\, y_j + a\,p}{\sum_{j \in \Dcal_k} \indicator[x_j = x_k] + a}.
+$$
+
+The choice of $\Dcal_k$ matters.
+
+- **Hold-out.** Split the training set in two, compute statistics on one part and train on the other. No row sees its
+  own label, but each part is half the data.
+- **Leave-one-out**, $\Dcal_k = \set{1, \dots, n} \setminus \set{k}$. This still leaks. For a level shared by all $n$
+  rows, $n^+$ of them positive, the statistic is $(n^+ - y_k + a p)/(n - 1 + a)$: positive rows get a lower value than
+  negative rows, and a threshold between the two values separates the classes perfectly.
+- **Out-of-fold.** Split the rows into $K$ folds and encode each fold with statistics from the other $K - 1$, as in
+  <NoteLink to="cross-validation">cross-validation</NoteLink>. Each row's value excludes its own label and the
+  statistics use most of the data. This is the default in scikit-learn's target encoder and omai's `targetEncoder`.
+
+### Ordered target statistics
+
+CatBoost borrows the idea of <NoteLink to="online-learning">online learning</NoteLink>, where each example is predicted
+from the history before it. It draws a random permutation $\sigma$ of the training rows and sets
+$\Dcal_k = \set{j : \sigma(j) < \sigma(k)}$, the rows before $k$ in the permutation. Test rows use all training rows.
+The first rows of each level get values near the prior $p$ and the later rows get values close to the level's mean. Each
+row's value depends only on labels other than its own, so the conditional
+shift is gone, and every row is used both to compute statistics and to train <Cite id="prokhorenkova2018" />.
+
+A single permutation gives the early rows high-variance statistics. CatBoost therefore keeps several permutations and
+draws one of them for each tree, so the variance averages out over the ensemble. It also builds combinations of
+categorical features greedily, during tree construction: each split's candidate features include the concatenation of
+the categorical features already used in the current tree with every other categorical feature, encoded the same way.
+
+### Ordered boosting
+
+The same principle removes the prediction shift. Suppose, for one permutation $\sigma$, there were $n$ supporting
+models $M_1, \dots, M_n$, with $M_i$ trained only on the first $i$ rows in the permutation. The residual of row $k$
+is then taken from the model that has not seen it,
+
+$$
+r_k = y_k - M_{\sigma(k) - 1}(\xvec_k),
+$$
+
+and each tree is fitted to these unshifted residuals <Cite id="prokhorenkova2018" />. For ordered boosting with
+categorical features, the permutation used for the target statistics and the one used for the residuals must be the
+same, so that row $k$'s label enters neither its features nor its residual.
+
+Training $n$ models is impractical. CatBoost keeps, per permutation, predictions only for prefixes of length
+$1, 2, 4, \dots, 2^{\lceil\log_2 n\rceil}$, which cuts the number of stored predictions from $O(n^2)$ to $O(n)$ per
+permutation. All supporting models share each new tree's structure and differ only in its leaf values, which each
+computes from its own prefix. The final model's leaf values are computed by ordinary boosting with a separate
+permutation <Cite id="prokhorenkova2018" />.
+
+<Derivation title="Prediction shift in a two-feature example">
+Prokhorenkova et al. analyse squared loss with two independent fair binary features $x^1, x^2$ and the target
+$y = c_1 x^1 + c_2 x^2$, fitted by two boosting steps with stumps and step size 1: the first stump splits on $x^1$, the
+second on $x^2$. If the two stumps are fitted on independent samples of size $n$, the expected model equals the target
+function up to a term of order $2^{-n}$. If both are fitted on the same sample, the expected model is
+
+$$
+\expect F^2(\xvec) = c_1 x^1 + c_2 x^2 - \frac{1}{n - 1}\,c_2\paren{x^2 - \tfrac{1}{2}} + O(2^{-n}).
+$$
+
+The first stump's leaf means are computed from the same rows whose residuals the second stump then fits. On a training
+row those residuals are pulled towards zero, so the second stump underestimates the $x^2$ effect by a factor
+$1 - 1/(n - 1)$. With $n = 11$ and $c_2 = 1$ the bias is $+0.05$ at $x^2 = 0$ and $-0.05$ at $x^2 = 1$. The bias shrinks
+as $1/n$, which is why ordered boosting matters most on small data <Cite id="prokhorenkova2018" />.
+</Derivation>
 
 ## Worked example
 
+Five training rows have a categorical feature with two levels, A and B, and binary labels. Take the prior $p = 0.5$ and
+weight $a = 1$. A random permutation puts the rows in the order shown.
+
+| position in $\sigma$ | level | label | greedy | leave-one-out | ordered |
+| --------------------- | ----- | ----- | ------ | ------------- | ------- |
+| 1                     | A     | 1     | 0.625  | 0.500         | 0.500   |
+| 2                     | B     | 0     | 0.167  | 0.250         | 0.500   |
+| 3                     | A     | 0     | 0.625  | 0.833         | 0.750   |
+| 4                     | A     | 1     | 0.625  | 0.500         | 0.500   |
+| 5                     | B     | 0     | 0.167  | 0.250         | 0.250   |
+
+- **Greedy.** Level A has labels 1, 0, 1, so its statistic is $(2 + 0.5)/(3 + 1) = 0.625$ for all three rows. Level B
+  has labels 0, 0, giving $(0 + 0.5)/(2 + 1) = 0.167$.
+- **Leave-one-out.** A row of A with label 1 sees the other two labels, one 1 and one 0:
+  $(1 + 0.5)/(2 + 1) = 0.5$. The row of A with label 0 sees two 1s: $(2 + 0.5)/3 = 0.833$. Within level A the label-0
+  row now has the highest value, so a split between 0.5 and 0.833 separates the labels of A perfectly. Each row of B
+  sees one 0: $(0 + 0.5)/2 = 0.25$.
+- **Ordered.** The first A row has no history: $0.5/1 = 0.5$. The second A row sees one 1: $(1 + 0.5)/2 = 0.75$. The
+  third sees 1 and 0: $(1 + 0.5)/3 = 0.5$. The first B row has no history, $0.5$, and the second sees one 0:
+  $(0 + 0.5)/2 = 0.25$. The values are noisier than the greedy ones, but no value is a function of its own row's label.
+
+A test row of level A gets $(2 + 0.5)/4 = 0.625$ and a test row of level B gets $0.167$, from all five training rows,
+under every scheme.
+
+The figure runs the same comparison at scale. 600 training rows have a label that depends on one numeric feature and one
+eight-level categorical feature, and a third, categorical feature is pure noise with $K$ equally likely levels. With
+seed 1 and 60 depth-3 boosting rounds, the model without the noise feature reaches a test log loss of 0.583 at
+$K = 1000$. With the greedy statistic of the noise feature, training log loss falls to 0.101 and test log loss rises to
+1.273; the noise feature takes 53% of the impurity importance. Out-of-fold statistics give a test log loss of 0.590 and
+ordered statistics 0.580, both within 0.01 of the model without the noise feature. At $K = 2$ every level has about 300
+rows and the three schemes agree to within 0.01.
+
+<TargetStatistics />
+
 ## Cost
+
+Ordered target statistics cost one pass over the rows per permutation, with a running sum and count per level.
+CatBoost keeps $s$ permutations, so computing gradients, updating the supporting models and computing statistics cost
+$s$ times as much as with one encoding; its paper reports the ordered mode about 1.7 times slower than the plain mode
+<Cite id="prokhorenkova2018" />. Out-of-fold encoding costs $K$ passes over the data, once, before
+training. Prediction is unaffected: test rows use one table of full-data statistics.
 
 ## Trade-offs
 
+- **Ordered against out-of-fold statistics.** Both remove the leak. Out-of-fold statistics are computed once and fed to
+  any model. Ordered statistics need a model that redraws the permutation per tree, as CatBoost does; with a single
+  fixed permutation the early rows' noisy values can mislead the trees, and in the figure they let the trees find
+  small spurious splits on the noise feature at small $K$, with no loss on test data.
+- **Plain against ordered boosting.** Prokhorenkova et al. found the ordered mode most useful on their smaller datasets,
+  under 40,000 training rows, where the $1/n$ prediction shift is largest <Cite id="prokhorenkova2018" />. CatBoost's
+  documentation recommends it for small datasets; on the <Gloss name="cpu" /> the default is the plain mode, which keeps
+  ordered target statistics but computes residuals the usual way <Cite id="catboostparams" />.
+- **Other routes around the prediction shift.** Row subsampling per round, as in stochastic gradient boosting, and
+  out-of-bag residual estimates reduce the shift but do not remove it <Cite id="prokhorenkova2018" />
+  <Cite id="friedman2002" />.
+- **One-hot for few levels.** For a level count at or below CatBoost's `one_hot_max_size` (default 2 on the CPU), the
+  feature is one-hot encoded instead, which has no leak at all <Cite id="catboostparams" />.
+
 ## Pitfalls
+
+- **Fitting the encoder before the split.** Computing any target statistic on all rows before a train-test split, or
+  outside the cross-validation loop, leaks test labels into the training features and inflates validation scores.
+- **Time order.** When rows have a natural order in time, the permutation should be that order (CatBoost's
+  `has_time`), so that each row's statistic uses only the past, as it will in deployment.
+- **Unseen and rare levels at test time.** A level with no training rows gets the prior. A level with few training rows
+  gets a value close to the prior with weight $a$; too small an $a$ makes these values noisy.
+- **Reading importance.** A leaking statistic can rank first in feature importance while carrying no information about
+  test labels, as the noise feature does under the greedy statistic in the figure.

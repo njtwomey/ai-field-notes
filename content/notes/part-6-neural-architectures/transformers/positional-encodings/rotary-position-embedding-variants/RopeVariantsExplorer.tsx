@@ -1,33 +1,31 @@
-import { useMemo, useState } from 'react'
-import {
-  Area,
-  ControlRow,
-  Curve,
-  Figure,
-  Plot,
-  Plots,
-  Raster,
-  Readout,
-  Select,
-  Slider,
-  formatNumber,
-  useAxis,
-} from 'aifn-render'
+import { useCallback, useMemo, useState } from 'react'
+import palette from '@design/palette.json'
+import { band, cartesian, heatmap, lines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { ControlPanel, FigureFrame, NumberField, ResponsiveChart, Select, useTokens } from 'omai-render/react'
+import { formatNumber, type Tokens } from 'omai-render/theme'
+
+/** Thin and muted curve styles. */
+const thin = { width: 1, opacity: 0.45 }
+const mutedOf = (t: Tokens) => ({ colour: t.muted, width: 1, opacity: 0.7 })
 
 const fmt = (v: number, digits = 3) => (Number.isFinite(v) ? formatNumber(Number(v.toPrecision(digits))) : '—')
 
-const VIEW_OPTIONS = [
+type View = 'xpos' | '2d'
+type Scheme2d = 'axial' | 'mixed'
+const VIEW_OPTIONS: { value: View; label: string }[] = [
   { value: 'xpos', label: '1D: xPos exponential decay vs standard RoPE' },
   { value: '2d', label: '2D: Axial vs Mixed RoPE spatial kernels' },
 ]
 
-const SCHEME_OPTIONS = [
+const SCHEME_OPTIONS: { value: Scheme2d; label: string }[] = [
   { value: 'axial', label: 'Axial 2D RoPE (separable x and y channels)' },
   { value: 'mixed', label: 'Mixed 2D RoPE (directional orientation vectors)' },
 ]
 
 export function RopeVariantsExplorer() {
-  const [view, setView] = useState<'xpos' | '2d'>('xpos')
+  const tk = useTokens()
+  const [view, setView] = useState<View>('xpos')
 
   // xPos parameters
   const [base, setBase] = useState(10000)
@@ -37,7 +35,7 @@ export function RopeVariantsExplorer() {
   const [maxDist, setMaxDist] = useState(512)
 
   // 2D RoPE parameters
-  const [scheme2d, setScheme2d] = useState<'axial' | 'mixed'>('axial')
+  const [scheme2d, setScheme2d] = useState<Scheme2d>('axial')
   const [gridSize, setGridSize] = useState(15) // grid from -gridSize to +gridSize
   const [base2d, setBase2d] = useState(100)
 
@@ -168,169 +166,256 @@ export function RopeVariantsExplorer() {
     return { rs, onAxis, diagonal }
   }, [gridSize, scheme2d, numPairs2D, freqs2D, angles2D])
 
-  // Axes
-  const distAxis = useAxis({ label: 'relative token distance d = |m − n|', range: [0, maxDist], key: maxDist })
-  const singleScoreAxis = useAxis({ label: 'pair contribution', range: [-1.05, 1.05] })
-  const aggScoreAxis = useAxis({ label: 'mean dot-product kernel K(d)', range: [-0.3, 1.05] })
+  // Charts: coloured curves take palette slots in order; muted and emphasis curves take none.
+  const pairChart = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          band([
+            {
+              name: 'xPos decay envelope',
+              x: xposCurves.xs,
+              lower: xposCurves.envLower,
+              upper: xposCurves.envUpper,
+              colour: tk.tab0,
+              opacity: 0.1,
+            },
+          ]),
+          lines([
+            { name: 'RoPE cos(d·θ_i)', x: xposCurves.xs, y: xposCurves.ropeSingle, ...mutedOf(tk) },
+            { name: 'xPos ζ^d cos(d·θ_i)', x: xposCurves.xs, y: xposCurves.xposSingle, colour: tk.fg, width: 2 },
+            {
+              name: '+ζ^d upper bound',
+              x: xposCurves.xs,
+              y: xposCurves.envUpper,
+              colour: tk.tab1,
+              dash: 'dashed',
+              ...thin,
+            },
+            {
+              name: '−ζ^d lower bound',
+              x: xposCurves.xs,
+              y: xposCurves.envLower,
+              colour: tk.tab2,
+              dash: 'dashed',
+              ...thin,
+            },
+          ]),
+        ],
+        {
+          figure: fig,
+          title: `pair #${safePairIdx}: rotation & decay envelope`,
+          x: { label: 'relative token distance d = |m − n|', limits: [0, maxDist] },
+          y: { label: 'pair contribution', limits: [-1.05, 1.05] },
+        },
+      ),
+    [xposCurves, safePairIdx, maxDist, tk],
+  )
+  const kernelChart = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'zero level', x: [0, maxDist], y: [0, 0], dash: 'dashed', ...mutedOf(tk), width: 1, opacity: 0.45 },
+            { name: 'RoPE mean kernel', x: xposCurves.xs, y: xposCurves.ropeAgg, ...mutedOf(tk) },
+            { name: 'xPos mean kernel', x: xposCurves.xs, y: xposCurves.xposAgg, colour: tk.fg, width: 2 },
+          ]),
+        ],
+        {
+          figure: fig,
+          title: 'aggregate attention kernel K(d) over all pairs',
+          x: { label: 'relative token distance d = |m − n|', limits: [0, maxDist] },
+          y: { label: 'mean dot-product kernel K(d)', limits: [-0.3, 1.05] },
+        },
+      ),
+    [xposCurves, maxDist, tk],
+  )
+  const spatialChart = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          heatmap(rasterData, {
+            x: gridCoords,
+            y: gridCoords,
+            ramp: [...palette.diverging.negative, palette.diverging.midpoint[tk.mode], ...palette.diverging.positive],
+            range: [-0.4, 1.0],
+            centre: 0,
+            label: 'kernel K(Δx, Δy)',
+          }),
+        ],
+        {
+          figure: fig,
+          title: `${scheme2d === 'axial' ? 'Axial' : 'Mixed'} 2D spatial attention kernel`,
+          x: { label: 'horizontal displacement Δx (patches)', limits: [-gridSize, gridSize] },
+          y: { label: 'vertical displacement Δy (patches)', limits: [-gridSize, gridSize] },
+        },
+      ),
+    [rasterData, gridCoords, scheme2d, gridSize, tk],
+  )
+  const sectionChart = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name: 'zero response',
+              x: [0, gridSize],
+              y: [0, 0],
+              dash: 'dashed',
+              ...mutedOf(tk),
+              width: 1,
+              opacity: 0.45,
+            },
+            {
+              name: 'on-axis response (Δy = 0)',
+              x: crossSections.rs,
+              y: crossSections.onAxis,
+              colour: tk.fg,
+              width: 2,
+            },
+            {
+              name: 'diagonal response (Δx = Δy)',
+              x: crossSections.rs,
+              y: crossSections.diagonal,
+              colour: tk.tab0,
+              dash: 'dashed',
+            },
+          ]),
+        ],
+        {
+          figure: fig,
+          title: 'directional cross-sections: on-axis vs diagonal',
+          x: { label: 'radial displacement r (patches)', limits: [0, gridSize] },
+          y: { label: 'kernel response K(r)', limits: [-0.4, 1.05] },
+        },
+      ),
+    [crossSections, gridSize, tk],
+  )
 
-  const spatialXAxis = useAxis({ label: 'horizontal displacement Δx (patches)', range: [-gridSize, gridSize] })
-  const spatialYAxis = useAxis({ label: 'vertical displacement Δy (patches)', range: [-gridSize, gridSize] })
-  const radDistAxis = useAxis({ label: 'radial displacement r (patches)', range: [0, gridSize] })
-  const radScoreAxis = useAxis({ label: 'kernel response K(r)', range: [-0.4, 1.05] })
+  const at5 = Math.min(5, gridSize)
+  const readouts =
+    view === 'xpos'
+      ? [
+          { label: `focal pair #${safePairIdx} (of ${numPairs}): frequency θ_i`, value: fmt(thetaFocal, 4) },
+          { label: 'wavelength λ', value: `${fmt((2 * Math.PI) / thetaFocal, 1)} tokens` },
+          { label: 'xPos scale ζ_i', value: fmt(zetaFocal, 4) },
+          { label: 'half-life (50% decay)', value: `${fmt(Math.log(0.5) / Math.log(zetaFocal), 1)} tokens` },
+          {
+            label: 'RoPE tail variance',
+            value: safePairIdx < numPairs / 3 ? 'high (undamped ripples)' : 'low (slow drift)',
+          },
+          { label: `xPos envelope at d=${maxDist}`, value: fmt(zetaFocal ** maxDist, 5) },
+        ]
+      : [
+          { label: 'scheme', value: scheme2d === 'axial' ? 'Axial (separable)' : 'Mixed (omnidirectional)' },
+          { label: 'on-axis response at r=5', value: fmt(crossSections.onAxis[at5]) },
+          { label: 'diagonal response at r=5', value: fmt(crossSections.diagonal[at5]) },
+          {
+            label: 'diagonal-to-axial ratio',
+            value: `${fmt((100 * crossSections.diagonal[at5]) / Math.max(1e-4, crossSections.onAxis[at5]))}%`,
+          },
+        ]
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Rotary position embedding variants: xPos and 2D spatial RoPE"
       purpose="Visualizes how rotary positional variants overcome standard RoPE limitations: xPos multiplies rotation by an exponential envelope to damp long-range oscillations and enable length extrapolation, while 2D Mixed RoPE eliminates the directional cross-artifacts of 2D Axial RoPE."
       controls={
-        <>
-          <ControlRow label="Explorer perspective">
-            <Select
-              label="Variant family"
-              value={view}
-              onChange={(v) => setView(v as 'xpos' | '2d')}
-              options={VIEW_OPTIONS}
-            />
+        <div className="flex w-full flex-col gap-3">
+          <ControlPanel title="Explorer perspective" columns={2} collapsible={false}>
+            <Select label="Variant family" value={view} onChange={setView} options={VIEW_OPTIONS} />
             {view === 'xpos' ? (
               <Select
                 label="Head dimension"
-                value={String(headDim)}
-                onChange={(v) => setHeadDim(Number(v))}
+                value={headDim}
+                onChange={setHeadDim}
                 options={[
-                  { value: '32', label: 'd_head = 32 (16 pairs)' },
-                  { value: '64', label: 'd_head = 64 (32 pairs)' },
-                  { value: '128', label: 'd_head = 128 (64 pairs)' },
+                  { value: 32, label: 'd_head = 32 (16 pairs)' },
+                  { value: 64, label: 'd_head = 64 (32 pairs)' },
+                  { value: 128, label: 'd_head = 128 (64 pairs)' },
                 ]}
               />
             ) : (
-              <Select
-                label="2D RoPE formulation"
-                value={scheme2d}
-                onChange={(v) => setScheme2d(v as 'axial' | 'mixed')}
-                options={SCHEME_OPTIONS}
-              />
+              <Select label="2D RoPE formulation" value={scheme2d} onChange={setScheme2d} options={SCHEME_OPTIONS} />
             )}
-          </ControlRow>
+          </ControlPanel>
           {view === 'xpos' ? (
-            <ControlRow label="xPos tuning">
-              <Slider
+            <ControlPanel title="xPos tuning" columns={4} collapsible={false}>
+              <NumberField
                 label="Focal pair index i"
                 value={safePairIdx}
                 onChange={setPairIdx}
                 min={0}
                 max={numPairs - 1}
                 step={1}
+                integer
               />
-              <Slider label="Decay constant γ" value={gamma} onChange={setGamma} min={0.1} max={1.5} step={0.05} />
-              <Slider label="Base frequency b" value={base} onChange={setBase} min={1000} max={50000} step={1000} />
-              <Slider label="Sequence horizon" value={maxDist} onChange={setMaxDist} min={128} max={1024} step={64} />
-            </ControlRow>
+              <NumberField label="Decay constant γ" value={gamma} onChange={setGamma} min={0.1} max={1.5} step={0.05} />
+              <NumberField
+                label="Base frequency b"
+                value={base}
+                onChange={setBase}
+                min={1000}
+                max={50000}
+                step={1000}
+                integer
+              />
+              <NumberField
+                label="Sequence horizon"
+                value={maxDist}
+                onChange={setMaxDist}
+                min={128}
+                max={1024}
+                step={64}
+                integer
+              />
+            </ControlPanel>
           ) : (
-            <ControlRow label="2D grid geometry">
-              <Slider label="Patch radius" value={gridSize} onChange={setGridSize} min={8} max={25} step={1} />
-              <Slider label="2D frequency base" value={base2d} onChange={setBase2d} min={20} max={500} step={20} />
-            </ControlRow>
+            <ControlPanel title="2D grid geometry" columns={2} collapsible={false}>
+              <NumberField
+                label="Patch radius"
+                value={gridSize}
+                onChange={setGridSize}
+                min={8}
+                max={25}
+                step={1}
+                integer
+              />
+              <NumberField
+                label="2D frequency base"
+                value={base2d}
+                onChange={setBase2d}
+                min={20}
+                max={500}
+                step={20}
+                integer
+              />
+            </ControlPanel>
           )}
-        </>
+        </div>
       }
-      readouts={
-        view === 'xpos'
-          ? {
-              [`focal pair #${safePairIdx} (of ${numPairs})`]: (
-                <>
-                  <Readout label="frequency θ_i" value={fmt(thetaFocal, 4)} />
-                  <Readout label="wavelength λ" value={`${fmt((2 * Math.PI) / thetaFocal, 1)} tokens`} />
-                  <Readout label="xPos scale ζ_i" value={fmt(zetaFocal, 4)} />
-                  <Readout
-                    label="half-life (50% decay)"
-                    value={`${fmt(Math.log(0.5) / Math.log(zetaFocal), 1)} tokens`}
-                  />
-                </>
-              ),
-              extrapolation: (
-                <>
-                  <Readout
-                    label="RoPE tail variance"
-                    value={safePairIdx < numPairs / 3 ? 'high (undamped ripples)' : 'low (slow drift)'}
-                  />
-                  <Readout label={`xPos envelope at d=${maxDist}`} value={fmt(zetaFocal ** maxDist, 5)} />
-                </>
-              ),
-            }
-          : {
-              'receptive field comparison': (
-                <>
-                  <Readout
-                    label="scheme"
-                    value={scheme2d === 'axial' ? 'Axial (separable)' : 'Mixed (omnidirectional)'}
-                  />
-                  <Readout label="on-axis response at r=5" value={fmt(crossSections.onAxis[Math.min(5, gridSize)])} />
-                  <Readout
-                    label="diagonal response at r=5"
-                    value={fmt(crossSections.diagonal[Math.min(5, gridSize)])}
-                  />
-                  <Readout
-                    label="diagonal-to-axial ratio"
-                    value={`${fmt(
-                      (100 * crossSections.diagonal[Math.min(5, gridSize)]) /
-                        Math.max(1e-4, crossSections.onAxis[Math.min(5, gridSize)]),
-                    )}%`}
-                  />
-                </>
-              ),
-            }
-      }
+      readouts={readouts}
       caption={
         view === 'xpos'
           ? `xPos dampens high-frequency positional oscillations. Left: Pair #${safePairIdx} contribution. Standard RoPE (blue curve) oscillates endlessly with unit amplitude; xPos (red curve) is bound by the exponential envelope ±ζ_i^d (shaded region), where high-frequency pairs decay in tens of tokens while slow pairs persist over hundreds. Right: Expected dot-product kernel averaged over all ${numPairs} pairs. RoPE retains volatile pseudo-random fluctuations at large token separations, causing out-of-distribution attention collapse; xPos smoothly decays to 0, providing length extrapolation.`
           : `2D RoPE comparison for vision and multimodal tokens. Left: 2D spatial attention response K(Δx, Δy). Axial RoPE creates pronounced horizontal and vertical cross-artifacts because x and y coordinates rotate independent coordinate halves, penalizing diagonal neighbours. Mixed RoPE rotates channels along diverse radial vectors, yielding an isotropic receptive field. Right: Cross-section response comparing on-axis displacement (Δx=r, Δy=0) against diagonal displacement (Δx=Δy=r/√2).`
       }
     >
-      {view === 'xpos' ? (
-        <Plots cols={2}>
-          <Plot x={distAxis} y={singleScoreAxis} title={`pair #${safePairIdx}: rotation & decay envelope`}>
-            <Area
-              name="xPos decay envelope"
-              x={xposCurves.xs}
-              y={xposCurves.envUpper}
-              base={xposCurves.envLower}
-              opacity={0.1}
-              line={false}
-            />
-            <Curve name="RoPE cos(d·θ_i)" x={xposCurves.xs} y={xposCurves.ropeSingle} muted thin />
-            <Curve name="xPos ζ^d cos(d·θ_i)" x={xposCurves.xs} y={xposCurves.xposSingle} emphasis />
-            <Curve name="+ζ^d upper bound" x={xposCurves.xs} y={xposCurves.envUpper} dashed thin />
-            <Curve name="−ζ^d lower bound" x={xposCurves.xs} y={xposCurves.envLower} dashed thin />
-          </Plot>
-          <Plot x={distAxis} y={aggScoreAxis} title="aggregate attention kernel K(d) over all pairs">
-            <Curve name="zero level" x={[0, maxDist]} y={[0, 0]} muted dashed thin />
-            <Curve name="RoPE mean kernel" x={xposCurves.xs} y={xposCurves.ropeAgg} muted />
-            <Curve name="xPos mean kernel" x={xposCurves.xs} y={xposCurves.xposAgg} emphasis />
-          </Plot>
-        </Plots>
-      ) : (
-        <Plots cols={2}>
-          <Plot
-            x={spatialXAxis}
-            y={spatialYAxis}
-            title={`${scheme2d === 'axial' ? 'Axial' : 'Mixed'} 2D spatial attention kernel`}
-          >
-            <Raster
-              x={gridCoords}
-              y={gridCoords}
-              z={rasterData}
-              scale="diverging"
-              range={[-0.4, 1.0]}
-              valueLabel="kernel K(Δx, Δy)"
-            />
-          </Plot>
-          <Plot x={radDistAxis} y={radScoreAxis} title="directional cross-sections: on-axis vs diagonal">
-            <Curve name="zero response" x={[0, gridSize]} y={[0, 0]} muted dashed thin />
-            <Curve name="on-axis response (Δy = 0)" x={crossSections.rs} y={crossSections.onAxis} emphasis />
-            <Curve name="diagonal response (Δx = Δy)" x={crossSections.rs} y={crossSections.diagonal} dashed />
-          </Plot>
-        </Plots>
-      )}
-    </Figure>
+      <div className="grid gap-4 lg:grid-cols-2">
+        {view === 'xpos' ? (
+          <>
+            <ResponsiveChart className="min-w-0" aspect={1.25} build={pairChart} />
+            <ResponsiveChart className="min-w-0" aspect={1.25} build={kernelChart} />
+          </>
+        ) : (
+          <>
+            <ResponsiveChart className="min-w-0" aspect={1.25} build={spatialChart} />
+            <ResponsiveChart className="min-w-0" aspect={1.25} build={sectionChart} />
+          </>
+        )}
+      </div>
+    </FigureFrame>
   )
 }

@@ -1,24 +1,107 @@
 ---
 title: 'Theory of representation learning'
 kind: overview
-summary: 'Results that explain when learnt representations work: what mutual-information bounds measure, why contrastive losses bound downstream error, how embeddings collapse, and when latent factors are identifiable or disentangled.'
+summary: 'Mutual-information bounds such as InfoNCE and what they miss, bounds on downstream error from contrastive losses, dimensional collapse of embeddings, and when latent factors are identifiable: nonlinear ICA, disentanglement and causal representation learning.'
 tags: [representation-learning, learning-theory]
 aliases: []
 requires: [self-supervised-learning]
-related: [statistical-learning-theory, representation-learning]
-references: []
-status: stub
-updated: 2026-10-17
+related: [statistical-learning-theory, representation-learning, what-makes-a-good-representation, self-supervised-learning, causal-discovery]
+references: [tschannen2020, hyvarinen2023, bengio2013]
+status: draft
+updated: 2026-12-05
 ---
 
 <Definition>
-To be written.
+The theory of <NoteLink to="representation-learning">representation learning</NoteLink> studies what a learnt encoder
+guarantees. It relates the training objective of an encoder, usually a
+<NoteLink to="self-supervised-learning">self-supervised</NoteLink> one, to the error of a predictor that reads the
+encoder's output, the code. It describes the degenerate solutions that an objective admits. It states when the code
+recovers the variables that generated the data, and up to which transformations.
 </Definition>
 
 ## What it is for
 
+A self-supervised encoder is trained on one objective and used for another: pretraining minimises a contrastive or
+predictive loss, and a linear probe, a <NoteLink to="nearest-neighbour-search">nearest-neighbour search</NoteLink> or a
+fine-tuned head is then evaluated on a labelled task. The theory explains when a lower pretraining loss gives a better
+probe and when it does not. It also fixes which claims a learnt code supports. A single coordinate can be read as one
+factor of variation only when the model is identifiable up to permutation and per-coordinate maps. A code that is
+identifiable only up to an invertible linear map supports linear probes but not the reading of single coordinates.
+
 ## Main ideas
+
+**Mutual information underdetermines the encoder.** The InfoMax principle chooses the encoder that maximises the
+<NoteLink to="mutual-information">mutual information</NoteLink> between input and code, or between two views.
+<Gloss name="infonce" /> and MINE bound it from below, and InfoNCE cannot exceed $\log N$ for $N$ candidates. Mutual
+information is unchanged by invertible maps, so every invertible encoder maximises it. In experiments, tighter bounds
+gave worse features than looser ones, and the quality of the features came from the critic, the architecture and the
+bias of the estimator <Cite id="tschannen2020" />. <NoteLink to="mutual-information-maximisation">Mutual information
+maximisation</NoteLink> develops the bounds and this failure.
+
+**Contrastive losses bound downstream error under assumptions about the data.** If the inputs fall into latent classes
+and the positive pairs share a class, the contrastive loss bounds the loss of a mean classifier, with a slack term for
+negatives that share the anchor's class. The augmentation-graph analysis replaces the latent classes with a graph that
+joins inputs augmentation can produce from the same source, and shows that the spectral contrastive loss clusters that
+graph. Guarantees that use only the loss and the augmentations can be vacuous, because the minimisers of the loss
+include encoders that fail downstream. The class of encoders decides which minimiser is found. The
+<NoteLink to="theory-of-contrastive-learning">theory of contrastive learning</NoteLink> covers both analyses.
+
+**Embeddings lose dimensions without collapsing to a point.** Negatives, stop-gradients and variance penalties stop an
+embedding from mapping every input to one point. The embedding can still vary only within a subspace of far lower
+dimension than its width. Strong augmentation and the implicit bias of deep encoders cause this
+<NoteLink to="dimensional-collapse">dimensional collapse</NoteLink>. The eigenvalue spectrum of the embedding
+covariance, summarised as an <NoteLink to="effective-rank-and-representation-geometry">effective rank</NoteLink>,
+diagnoses it, and decorrelation or whitening of the embeddings prevents it.
+
+**Identifiability decides what a code means.** A latent-variable model is identifiable up to a set of transformations if
+any two models that fit the same data distribution have latents related by one of them. A linear mixing of independent
+non-Gaussian latents is identifiable up to permutation and scaling, the basis of
+<NoteLink to="independent-component-analysis">independent component analysis</NoteLink>. A nonlinear mixing is not
+identifiable from <Gloss name="iid" /> data. Identifiability returns with added structure: an auxiliary variable that
+modulates the latents, pairs of observations that share some factors, a contrastive objective matched to the generative
+process, or the inner-product form of discriminative models <Cite id="hyvarinen2023" />.
+<NoteLink to="identifiability-of-representations">Identifiability of representations</NoteLink> states the definition
+and the routes, and <NoteLink to="nonlinear-independent-component-analysis">nonlinear ICA</NoteLink> develops the
+auxiliary-variable route.
+
+**Disentanglement needs <NoteLink to="inductive-bias">inductive bias</NoteLink> or supervision.** A disentangled code
+has one coordinate per generative factor, and Bengio et al. proposed separating the factors of variation as a goal of
+representation learning <Cite id="bengio2013" />. The β-VAE and its relatives favour independent coordinates. Without
+inductive biases, unsupervised disentanglement is impossible, and in a large-scale study random seeds and
+hyperparameters changed the scores more than the choice of method. <NoteLink to="weak-supervision">Weak
+supervision</NoteLink>, such as pairs of observations that differ in a few factors, restores identifiability.
+<NoteLink to="disentangled-representations">Disentangled representations</NoteLink> covers the objectives and the
+impossibility result. The scores in <NoteLink to="disentanglement-metrics">disentanglement metrics</NoteLink> need the
+true factors and can disagree on one code.
+
+**Causal variables are found through change.** When the generative factors cause one another, an objective that rewards
+independent coordinates returns mixtures of them. <NoteLink to="causal-representation-learning">Causal representation
+learning</NoteLink> recovers dependent latents and the graph among them from data with more structure: interventions on
+single latents, pairs before and after an intervention, <NoteLink to="time-series">time series</NoteLink> or labels. An
+intervention changes one mechanism of the distribution in the causal variables and several in any mixture of them.
 
 ## How the notes fit together
 
+- Start with <NoteLink to="mutual-information-maximisation">mutual information maximisation</NoteLink>, the oldest
+  criterion and the clearest case of an objective with too many optima.
+- The <NoteLink to="theory-of-contrastive-learning">theory of contrastive learning</NoteLink> gives bounds on downstream
+  error. <NoteLink to="dimensional-collapse">Dimensional collapse</NoteLink> covers a failure those bounds do not
+  exclude.
+- <NoteLink to="identifiability-of-representations">Identifiability of representations</NoteLink> turns from useful
+  features to unique ones. Nonlinear ICA applies it to independent latents, disentangled representations to factors
+  learnt by variational autoencoders, and causal representation learning to latents linked by a graph.
+
+The notes on useful features and the notes on unique ones share one finding: an objective has many optima, and the
+structure of the data, the architecture and the optimiser choose among them.
+
 ## Prerequisites and next steps
+
+Read <NoteLink to="self-supervised-learning">self-supervised learning</NoteLink> first. The notes on identifiability
+also use <NoteLink to="independent-component-analysis">independent component analysis</NoteLink> and the
+<NoteLink to="variational-autoencoder">variational autoencoder</NoteLink>.
+<NoteLink to="what-makes-a-good-representation">What makes a good representation</NoteLink> sets out the properties a
+representation should have; the <NoteLink to="information-bottleneck">information bottleneck</NoteLink> gives the
+compression view. The downstream bounds use the tools of <NoteLink to="statistical-learning-theory">statistical learning
+theory</NoteLink>. <NoteLink to="embedding-evaluation">Embedding evaluation</NoteLink> and
+<NoteLink to="probing-classifiers">probing classifiers</NoteLink> measure learnt codes in practice. Causal
+representation learning leads on to <NoteLink to="causal-discovery">causal discovery</NoteLink>.

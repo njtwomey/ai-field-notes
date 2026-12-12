@@ -1,17 +1,16 @@
-import { useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
+import { cartesian, type Curve, lines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  choice,
-  Curve,
-  Figure,
-  float,
-  formatNumber,
-  Handle,
-  int,
-  Plot,
-  Readout,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
+  DraggableLine,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  Select,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
 
 const D = 200
 type Signal = 'spread' | 'decaying'
@@ -37,73 +36,110 @@ function risk(p: number, n: number, sigma2: number, cum: number[]) {
   return { test: NaN, train }
 }
 
+const SIGNALS: { value: Signal; label: string }[] = [
+  { value: 'spread', label: 'spread evenly' },
+  { value: 'decaying', label: 'decaying, βⱼ ∝ 1/j' },
+]
+
 /** Test error of least squares against the number of features used, across the interpolation threshold p = n. */
 export function DoubleDescent() {
-  const state = useFigureState({
-    p: int(120, { min: 1, max: D, step: 1, label: 'features used p', format: (v) => String(v) }),
-    n: int(40, { min: 10, max: 100, step: 5, label: 'training points n', format: (v) => String(v) }),
-    sigma: float(0.3, { min: 0, max: 1, step: 0.05, label: 'noise σ' }),
-    signal: choice<Signal>(
-      [
-        { value: 'spread', label: 'spread evenly' },
-        { value: 'decaying', label: 'decaying, βⱼ ∝ 1/j' },
-      ],
-      'spread',
-      { label: 'true coefficients' },
-    ),
-  })
+  const t = useTokens()
+  const { values, set } = useParams({ p: 120, n: 40, sigma: 0.3, signal: 'spread' as Signal })
 
   const cum = useMemo(() => {
-    const beta = coefficients(state.signal)
+    const beta = coefficients(values.signal)
     const out = [0]
     beta.forEach((b, j) => out.push(out[j] + b * b))
     return out
-  }, [state.signal])
-  const s2 = state.sigma ** 2
+  }, [values.signal])
+  const s2 = values.sigma ** 2
 
-  const series = useMemo(() => {
+  const series = useMemo((): Curve[] => {
     const ps = Array.from({ length: D }, (_, i) => i + 1)
-    const tests = ps.map((q) => risk(q, state.n, s2, cum).test)
-    const trains = ps.map((q) => risk(q, state.n, s2, cum).train)
+    const tests = ps.map((q) => risk(q, values.n, s2, cum).test)
+    const trains = ps.map((q) => risk(q, values.n, s2, cum).train)
     const null0 = cum[D] + s2
     return [
       {
         name: 'test error',
         x: ps,
-        y: tests.map((t) => (Number.isFinite(t) ? Math.min(t, 1e3) : NaN)),
-        slot: 0,
+        y: tests.map((v) => (Number.isFinite(v) ? Math.min(v, 1e3) : NaN)),
+        colour: t.tab0,
+        width: 2,
       },
-      { name: 'training error', x: ps, y: trains.map((t) => Math.max(t, 0.01)), slot: 1 },
-      { name: 'predict zero', x: [1, D], y: [null0, null0], muted: true, dashed: true },
-      { name: 'p = n', x: [state.n, state.n], y: [0.01, 100], emphasis: true, dashed: true },
-    ] as const
-  }, [state.n, s2, cum])
+      { name: 'training error', x: ps, y: trains.map((v) => Math.max(v, 0.01)), colour: t.tab1, width: 2 },
+      { name: 'predict zero', x: [1, D], y: [null0, null0], colour: t.muted, width: 1, opacity: 0.7, dash: 'dashed' },
+      { name: 'p = n', x: [values.n, values.n], y: [0.01, 100], colour: t.fg, width: 2, dash: 'dashed' },
+    ]
+  }, [values.n, s2, cum, t])
 
-  const at = risk(state.p, state.n, s2, cum)
+  const at = risk(values.p, values.n, s2, cum)
 
-  const xAxis = useAxis({ label: 'number of features p', range: [1, D] })
-  const yAxis = useAxis({ label: 'mean squared error', range: [0.01, 100], log: true })
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian([lines(series)], {
+        figure: fig,
+        x: { label: 'number of features p', limits: [1, D] },
+        y: { label: 'mean squared error', limits: [0.01, 100], scale: 'log' },
+      }),
+    [series],
+  )
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Test error across the interpolation threshold"
-      state={state}
       caption="Least squares on the first p of 200 independent Gaussian features, from n training points; the true model uses all 200 features. Below p = n the fit is ordinary least squares; above it, the fit is the minimum-norm interpolant and the training error is zero. The curves are exact expectations. The test error peaks where the model first interpolates, then falls again. With the signal spread over all features, the largest model beats every small one; with a decaying signal it does not. Drag the p line or use the sliders."
-
-      readouts={
+      controls={
         <>
-          <Readout label="p / n" value={formatNumber(state.p / state.n)} />
-          <Readout label="expected test error" value={Number.isFinite(at.test) ? formatNumber(at.test) : '∞'} />
-          <Readout label="expected training error" value={formatNumber(at.train)} />
+          <NumberField
+            label="features used p"
+            value={values.p}
+            onChange={(v) => set({ p: v })}
+            min={1}
+            max={D}
+            step={1}
+            integer
+          />
+          <NumberField
+            label="training points n"
+            value={values.n}
+            onChange={(v) => set({ n: v })}
+            min={10}
+            max={100}
+            step={5}
+            integer
+          />
+          <NumberField
+            label="noise σ"
+            value={values.sigma}
+            onChange={(v) => set({ sigma: v })}
+            min={0}
+            max={1}
+            step={0.05}
+          />
+          <Select
+            label="true coefficients"
+            value={values.signal}
+            options={SIGNALS}
+            onChange={(v) => set({ signal: v })}
+          />
         </>
       }
+      readouts={[
+        { label: 'p / n', value: formatNumber(values.p / values.n) },
+        { label: 'expected test error', value: Number.isFinite(at.test) ? formatNumber(at.test) : '∞' },
+        { label: 'expected training error', value: formatNumber(at.train) },
+      ]}
     >
-      <Plot x={xAxis} y={yAxis} height={340}>
-        <Curve {...series[0]} />
-        <Curve {...series[1]} />
-        <Curve {...series[2]} />
-        <Curve {...series[3]} />
-        <Handle {...state.handle('p', { label: 'p' })} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart
+        aspect={720 / 340}
+        narrowAspect={1.2}
+        build={build}
+        overlay={
+          <DraggableLine axis="x" value={values.p} onChange={(v) => set({ p: v })} min={1} max={D} step={1} label="p" />
+        }
+      />
+    </FigureFrame>
   )
 }

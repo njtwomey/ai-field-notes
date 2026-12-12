@@ -2,16 +2,17 @@
 title: Smoothing splines
 kind: concept
 summary: 'A smoothing spline minimises $\sum_i (y_i - f(x_i))^2 + \lambda\int f''''(x)^2\,dx$ over all twice-differentiable $f$. The minimiser is a natural cubic spline with a knot at each distinct $x_i$; the fit is linear in $\yvec$, and its effective degrees of freedom fall from $n$ to 2 as $\lambda$ grows.'
-tags: [regression, nonlinear-regression, splines, smoothing, regularisation]
+tags: [regression, nonlinear-regression, splines, smoothing, regularisation, worked-example]
 aliases: [cubic smoothing spline, roughness penalty, penalised regression spline, smoother matrix, Reinsch algorithm]
 requires: [regression-splines, ridge-regression]
-related: [gaussian-process, additive-model-smoothing-parameter-selection, local-regression]
+related: [gaussian-process, additive-model-smoothing-parameter-selection, local-regression, kernel-regression, smoothing-and-penalised-splines, generalised-cross-validation]
 references: [reinsch1967, green1994, wahba1990, craven1979, silverman1984, kimeldorf1971]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-11
 ---
 
 import { SplineExplorer } from '../_shared/SplineExplorer'
+import { LambdaSweep } from './LambdaSweep'
 
 <Definition>
 Given data $(x_i, y_i)$, $i = 1, \dots, n$, with $x_i$ in an interval $[a, b]$, the **cubic smoothing spline** with
@@ -81,17 +82,61 @@ $\Smat_\lambda$ does not depend on $\yvec$, so the smoothing spline is a **linea
 <NoteLink to="orthogonal-projection">hat matrix</NoteLink>, it is not a projection: $\Smat_\lambda^2 \ne \Smat_\lambda$
 for $\lambda > 0$.
 
+## The Reinsch form
+
+A natural cubic spline with knots $t_1 < \dots < t_n$ is fixed by its values $g_i = f(t_i)$, so the criterion can be
+written in terms of the vector $\gvec$ of fitted values alone <Cite id="green1994" />. Let $h_i = t_{i+1} - t_i$ be the
+knot spacings. Define two banded matrices.
+
+- $\Qmat$ is $n \times (n - 2)$. Column $j$, for $j = 2, \dots, n - 1$, has entries $1/h_{j-1}$, $-1/h_{j-1} - 1/h_j$
+  and $1/h_j$ in rows $j - 1$, $j$ and $j + 1$, and zeros elsewhere. $\Qmat\transpose\gvec$ is the vector of second
+  divided differences of $\gvec$.
+- $\Rmat$ is $(n - 2) \times (n - 2)$ and tridiagonal, with $R_{jj} = (h_{j-1} + h_j)/3$ and
+  $R_{j,j+1} = R_{j+1,j} = h_j/6$.
+
+The second derivatives $\gammavec = (f''(t_2), \dots, f''(t_{n-1}))$ of the spline at the interior knots satisfy
+$\Qmat\transpose\gvec = \Rmat\gammavec$, the continuity condition on the first derivative. On each interval $f''$ is
+linear between its knot values, which gives $\int f''^2 = \gammavec\transpose\Rmat\gammavec$. Substituting
+$\gammavec = \Rmat^{-1}\Qmat\transpose\gvec$,
+
+$$
+\int f''(x)^2\,dx = \gvec\transpose\Kmat\gvec, \qquad \Kmat = \Qmat\Rmat^{-1}\Qmat\transpose.
+$$
+
+The criterion becomes $\norm{\yvec - \gvec}^2 + \lambda\gvec\transpose\Kmat\gvec$, a ridge problem with the identity as
+its design matrix. Its minimiser is $\hat\gvec = (\eye + \lambda\Kmat)^{-1}\yvec$, so
+
+$$
+\Smat_\lambda = (\eye + \lambda\Kmat)^{-1}.
+$$
+
+This is the **Reinsch form** of the smoother matrix. It needs no <NoteLink to="basis-expansions">basis
+functions</NoteLink> at all.
+
+**Reinsch's algorithm.** Inverting $\eye + \lambda\Kmat$ directly costs $O(n^3)$. Multiply the equation
+$(\eye + \lambda\Kmat)\hat\gvec = \yvec$ out as $\hat\gvec = \yvec - \lambda\Qmat\gammavec$ with
+$\gammavec = \Rmat^{-1}\Qmat\transpose\hat\gvec$. Apply $\Qmat\transpose$ to the first equation and use
+$\Qmat\transpose\hat\gvec = \Rmat\gammavec$:
+
+$$
+\paren{\Rmat + \lambda\Qmat\transpose\Qmat}\gammavec = \Qmat\transpose\yvec, \qquad \hat\gvec = \yvec - \lambda\Qmat\gammavec.
+$$
+
+The matrix on the left is symmetric, positive definite and pentadiagonal, so a banded Cholesky factorisation solves it
+in $O(n)$ operations <Cite id="reinsch1967" />. The diagonal of $\Smat_\lambda$, needed for cross-validation, also
+comes in $O(n)$ from the band of the inverse.
+
 ## Effective degrees of freedom
 
 For a projection, the trace equals the number of fitted parameters. By analogy, the
 **<NoteLink to="effective-degrees-of-freedom">effective degrees of freedom</NoteLink>** of a linear smoother is
 $\operatorname{df}_\lambda = \trace\Smat_\lambda$.
 
-Suppose the $x_i$ are distinct, so $\Nmat$ is square and invertible. Then $\Smat_\lambda = (\eye + \lambda\Kmat)^{-1}$
-with $\Kmat = \Nmat^{-\top}\Omegamat\Nmat^{-1}$ (the **Reinsch form**). $\Kmat$ is symmetric
-<Gloss name="positive-semi-definite">positive semi-definite</Gloss> with eigenvalues $d_1 \le d_2 \le \dots \le d_n$.
-The two smallest are zero, because linear functions have no curvature. The eigenvalues of $\Smat_\lambda$ are
-$1/(1 + \lambda d_k)$, so
+Suppose the $x_i$ are distinct. Then $\Smat_\lambda = (\eye + \lambda\Kmat)^{-1}$ in the Reinsch form above; in the
+natural-spline basis, $\Nmat$ is square and invertible and $\Kmat = \Nmat^{-\top}\Omegamat\Nmat^{-1}$. $\Kmat$ is
+symmetric <Gloss name="positive-semi-definite">positive semi-definite</Gloss> with eigenvalues
+$d_1 \le d_2 \le \dots \le d_n$. The two smallest are zero, because linear functions have no curvature. The eigenvalues
+of $\Smat_\lambda$ are $1/(1 + \lambda d_k)$, so
 
 $$
 \operatorname{df}_\lambda = \sum_{k=1}^n \frac{1}{1 + \lambda d_k} = 2 + \sum_{k=3}^n \frac{1}{1 + \lambda d_k}.
@@ -104,6 +149,59 @@ interpretable way to set the amount of smoothing than $\lambda$ itself, whose sc
 
 The eigenvectors of $\Kmat$ behave like sinusoids of increasing frequency. The smoother leaves low-frequency components
 almost untouched and shrinks high-frequency components strongly <Cite id="hastie2009" />.
+
+## Worked example
+
+Five equally spaced points $x = 0, 1, 2, 3, 4$ (so every $h_i = 1$) with $\yvec = (0, 1, 0, 1, 0)$ and $\lambda = 1$.
+
+1. **Build $\Qmat$ and $\Rmat$.** The three columns of $\Qmat$ are $(1, -2, 1, 0, 0)$, $(0, 1, -2, 1, 0)$ and
+   $(0, 0, 1, -2, 1)$. $\Rmat$ has $\tfrac23$ on the diagonal and $\tfrac16$ beside it.
+2. **Form the right-hand side.** $\Qmat\transpose\yvec = (-2, 2, -2)$: each entry is a second difference of the data,
+   large because the data zigzag.
+3. **Form the band matrix.** $\Qmat\transpose\Qmat$ has rows $(6, -4, 1)$, $(-4, 6, -4)$ and $(1, -4, 6)$. Adding
+   $\Rmat$ gives rows $(6.667, -3.833, 1)$, $(-3.833, 6.667, -3.833)$ and $(1, -3.833, 6.667)$.
+4. **Solve for the second derivatives.** $\gammavec = (-0.261, 0, -0.261)$.
+5. **Recover the fit.** $\hat\gvec = \yvec - \Qmat\gammavec = (0.261, 0.478, 0.522, 0.478, 0.261)$.
+
+The fit keeps the mean of the data, $0.4$, and the overall arch, and shrinks the zigzag almost to nothing. The
+eigenvalues of $\Kmat = \Qmat\Rmat^{-1}\Qmat\transpose$ are $0, 0, 0.911, 7.50$ and $28.2$. The two zeros belong to
+constant and linear vectors. The effective degrees of freedom are
+$2 + \tfrac{1}{1.911} + \tfrac{1}{8.50} + \tfrac{1}{29.2} = 2.675$, of a possible 5.
+
+## The equivalent kernel
+
+Row $i$ of $\Smat_\lambda$ holds the weights with which the fitted value at $x_i$ combines the responses. Plotted
+against the $x_j$, a row looks like a kernel centred at $x_i$: the smoothing spline acts like a
+<NoteLink to="kernel-regression">kernel smoother</NoteLink> whose kernel it chooses itself. Silverman made this precise
+<Cite id="silverman1984" />. Away from the ends of the data, for large $n$ and small $\lambda$, the weight of $y_j$ in
+the fit at $x$ is approximately
+
+$$
+\frac{1}{n\,p(x)\,h(x)}\,K\paren{\frac{x - x_j}{h(x)}},
+$$
+
+with the kernel
+
+$$
+K(u) = \tfrac12 e^{-\abs{u}/\sqrt2}\sin\paren{\frac{\abs{u}}{\sqrt2} + \frac{\pi}{4}},
+$$
+
+where $p$ is the design density and the bandwidth is $h(x) = \paren{\lambda / (n\,p(x))}^{1/4}$ for the criterion
+above. Three consequences follow.
+
+- **The bandwidth scales as $\lambda^{1/4}$.** Multiplying $\lambda$ by $10^4$ widens the kernel tenfold.
+- **The bandwidth adapts to the design.** It shrinks as $p(x)^{-1/4}$ where data are dense. That lies between a
+  fixed-bandwidth kernel smoother (exponent 0) and a nearest-neighbour smoother (exponent $-1$).
+- **The kernel has negative side lobes.** $K$ becomes negative beyond $\abs{u} = 3\pi/(2\sqrt2) \approx 3.33$, and
+  $\int u^2K(u)\,du = 0$. It is a fourth-order kernel, so the leading bias term of a second-order kernel, the one
+  proportional to $f''$, cancels in the interior.
+
+The figure computes each row exactly, by fitting the spline to the unit response $\evec_j$ and evaluating it at the
+target. At the <Gloss name="gcv" /> choice, $\lambda \approx 10^{-3}$ with 60 points, $h \approx 0.064$, and the
+interior weights peak at $0.088$ against $0.092$ for Silverman's kernel. At $x = 0$ the weights are one-sided and peak
+at $0.16$, about 1.8 times the interior peak: the spline, like a local linear smoother, leans on the points it has.
+
+<LambdaSweep />
 
 <SplineExplorer initialKnots={20} draggable={false} initialLogLambda={-5} />
 
@@ -132,11 +230,9 @@ REML, which treats the penalty as a Gaussian prior, is a common alternative; see
 
 ## Computation and other views
 
-The Reinsch algorithm computes the fit in $O(n)$ operations, using the banded structure of the natural spline
-equations <Cite id="reinsch1967" />. B-spline bases give the same banded structure.
+Reinsch's algorithm computes the fit in $O(n)$ operations. A B-spline basis with knots at the data gives the same banded
+structure, and a basis with fewer knots, as in the second figure, costs $O(nk^2)$ for $k$ basis functions.
 
-- **Equivalent kernel.** Away from the boundaries, a smoothing spline behaves like a kernel smoother with a kernel whose
-  bandwidth varies as $\lambda^{1/4}$ times a power of the local design density <Cite id="silverman1984" />.
 - **Bayesian view.** The smoothing spline is the posterior mean of $f$ under a Gaussian-process prior (an integrated
   <NoteLink to="brownian-motion">Wiener process</NoteLink>) with a flat prior on linear functions
   <Cite id="kimeldorf1971" /> <Cite id="wahba1990" />. See <NoteLink to="gaussian-process">Gaussian process</NoteLink>.

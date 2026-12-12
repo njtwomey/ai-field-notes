@@ -1,28 +1,22 @@
-import { useMemo, useState } from 'react'
-import {
-  Figure,
-  ControlGroup,
-  NumberSelector,
-  Plot,
-  Points,
-  Curve,
-  Vectors,
-  Handle,
-  Readout,
-  useAxis,
-  type Vec2,
-  type Vector,
-} from 'aifn-render'
-import { dataset } from 'aifn-compute/learning/estimators'
-import { gaussians } from 'aifn-methods/data/synthetic'
-import { pca } from 'aifn-methods/unsupervised/embedding/linear'
-import { stream } from 'aifn-compute/foundation/random'
-import { fromData, toFlat, toRows } from 'aifn-compute/foundation/tensor'
+import { useCallback, useMemo, useState } from 'react'
+import { cartesian, lines, points, vectorField } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { DraggablePoints, FigureFrame, inBox, NumberField, ResponsiveChart, useTokens } from 'omai-render/react'
+import { pca } from 'omai-engine/decomposition'
+import { multivariateNormal } from 'omai-engine/dists'
+import { keyFromPath } from 'omai-engine/random'
+import { toArray, toFlat } from 'omai-engine/tensor'
+import { slotColour } from '../../_shared/charts'
+
+type Vec2 = [number, number]
+const LIMIT = 6
+const inPlot = inBox([-LIMIT, LIMIT], [-LIMIT, LIMIT])
 
 export function PcaProjectionExplorer() {
   const [angle, setAngle] = useState(0.5)
   const [ratio, setRatio] = useState(0.3)
   const [query, setQuery] = useState<Vec2>([2, -1])
+  const tk = useTokens()
 
   const data = useMemo(() => {
     // Gaussian cloud with standard deviations 2 and 2*ratio along axes rotated by `angle`
@@ -33,89 +27,135 @@ export function PcaProjectionExplorer() {
       [a * c * c + b * s * s, (a - b) * c * s],
       [(a - b) * c * s, a * s * s + b * c * c],
     ]
-    return gaussians(stream('pca/2d/cloud'), {
-      means: [[1, 0.5]],
-      covariances: [cov],
-      n: 200,
-    })
+    // One key for every shape, so the cloud deforms smoothly as the sliders move (x = mean + L ε with fixed ε).
+    const x = toArray(multivariateNormal([1, 0.5], { covariance: cov }).sample(keyFromPath(0, 'pca/2d/cloud'), [200]))
+    return { x: x as number[][] }
   }, [angle, ratio])
 
-  const full = useMemo(() => pca().fit(dataset(data.x)), [data])
-  const one = useMemo(() => pca({ components: 1 }).fit(dataset(data.x)), [data])
+  const full = useMemo(() => pca.with({ nComponents: 2 }).fit({ x: data.x }), [data])
+  const one = useMemo(() => pca.with({ nComponents: 1 }).fit({ x: data.x }), [data])
 
-  const mean = toFlat(full.mean) as Vec2
-  const comps = toRows(full.components)
-  const sd = toFlat(full.explainedVariance).map(Math.sqrt)
+  const mean = full.params.mean as Vec2
+  const comps = full.params.components
+  const sd = full.params.explainedVariance.map(Math.sqrt)
+  const tips = comps.map((c, j): Vec2 => [mean[0] + 2 * sd[j] * c[0], mean[1] + 2 * sd[j] * c[1]])
 
-  const vectors: Vector[] = comps.map((c, j) => ({
-    from: mean,
-    to: [mean[0] + 2 * sd[j] * c[0], mean[1] + 2 * sd[j] * c[1]],
-    slot: j + 2,
-    label: `PC${j + 1}`,
-  }))
-
-  const q = fromData(Float64Array.from(query), [1, 2])
+  const q = [query]
   const score = toFlat(one.transform(q))[0]
   const back = toFlat(one.inverseTransform(one.transform(q))) as Vec2
 
   const cloud = useMemo(() => {
-    const rows = toRows(data.x)
+    const rows = data.x
     return { x: rows.map((r) => r[0]), y: rows.map((r) => r[1]) }
   }, [data])
 
-  const x0 = useAxis({ label: 'x₀', range: [-6, 6] })
-  const x1 = useAxis({ label: 'x₁', range: [-6, 6], equal: x0 })
-
   const reconstructionError = Math.hypot(query[0] - back[0], query[1] - back[1])
 
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          points([{ name: 'data points', ...cloud, colour: tk.muted, opacity: 0.7 }]),
+          ...tips.map((tip, j) =>
+            vectorField([{ from: mean, to: tip, magnitude: 1 }], { colour: slotColour(tk, j + 2), head: 10, width: 2 }),
+          ),
+          points([
+            {
+              x: tips.map((p) => p[0]),
+              y: tips.map((p) => p[1]),
+              labels: tips.map((_, j) => `PC${j + 1}`),
+              symbol: 'none',
+              labelOffset: [6, -10],
+            },
+          ]),
+          lines([
+            {
+              name: 'projection residual',
+              x: [query[0], back[0]],
+              y: [query[1], back[1]],
+              colour: tk.tab1,
+              dash: 'dashed',
+              width: 2,
+            },
+          ]),
+          points([
+            { name: 'reconstruction', x: [back[0]], y: [back[1]], colour: tk.tab1, symbol: 'diamond', size: 14 },
+            {
+              x: [query[0]],
+              y: [query[1]],
+              labels: ['query q'],
+              symbol: 'none',
+              labelOffset: [8, -12],
+              labelColour: tk.fg,
+            },
+          ]),
+        ],
+        {
+          figure: fig,
+          aspect: 'equal',
+          x: { label: 'x₀', limits: [-LIMIT, LIMIT] },
+          y: { label: 'x₁', limits: [-LIMIT, LIMIT] },
+        },
+      ),
+    [cloud, tips, mean, query, back, tk],
+  )
+
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="PCA axes and orthogonal projection of a 2D cloud"
       purpose="The principal axes are the eigenvectors of the sample covariance matrix, scaled by standard deviation; orthogonal projection onto PC1 retains maximal variance while minimising squared residual error."
-      defaultSize="L"
       controls={
-        <ControlGroup title="Distribution shape & orientation">
-          <NumberSelector
+        <>
+          <NumberField
             label="orientation (rad)"
             value={angle}
             onChange={(v) => setAngle(Math.max(-1.5, Math.min(1.5, v)))}
             min={-1.5}
             max={1.5}
             step={0.1}
-            suggestions={[-1.0, -0.5, 0, 0.5, 1.0]}
+            ladder={[-1.0, -0.5, 0, 0.5, 1.0]}
           />
-          <NumberSelector
+          <NumberField
             label="minor / major spread"
             value={ratio}
             onChange={(v) => setRatio(Math.max(0.05, Math.min(1.0, v)))}
             min={0.05}
             max={1.0}
             step={0.05}
-            suggestions={[0.1, 0.2, 0.3, 0.5, 0.8, 1.0]}
+            ladder={[0.1, 0.2, 0.3, 0.5, 0.8, 1.0]}
           />
-        </ControlGroup>
-      }
-      readouts={
-        <>
-          <Readout
-            label="explained variance ratio (PC1, PC2)"
-            value={toFlat(full.explainedVarianceRatio)
-              .map((v) => v.toFixed(3))
-              .join(', ')}
-          />
-          <Readout label="PC1 score of query q" value={score.toFixed(3)} />
-          <Readout label="reconstruction error ‖q - q̂‖₂" value={reconstructionError.toFixed(3)} />
         </>
       }
+      readouts={[
+        {
+          label: 'explained variance ratio (PC1, PC2)',
+          value: full.params.explainedVarianceRatio.map((v) => v.toFixed(3)).join(', '),
+        },
+        { label: 'PC1 score of query q', value: score.toFixed(3) },
+        { label: 'reconstruction error ‖q - q̂‖₂', value: reconstructionError.toFixed(3) },
+      ]}
       caption="Principal component arrows run two standard deviations (2σ) along each eigenvector starting from the empirical center. Drag the query point q: its orthogonal projection onto PC1 (the 1-component reconstruction q̂) connects back to q via the dashed residual line. Notice that as the spread ratio approaches 1 (isotropic circular data), the variance ratio approaches 0.5 and the axes lose any preferred direction."
     >
-      <Plot x={x0} y={x1}>
-        <Points name="data points" x={cloud.x} y={cloud.y} muted />
-        <Vectors vectors={vectors} />
-        <Curve name="projection residual" x={[query[0], back[0]]} y={[query[1], back[1]]} dashed slot={1} />
-        <Points name="reconstruction" x={[back[0]]} y={[back[1]]} slot={1} emphasis />
-        <Handle kind="point" at={query} label="query q" onDrag={setQuery} />
-      </Plot>
-    </Figure>
+      <div className="mx-auto w-full max-w-lg">
+        <ResponsiveChart
+          square
+          build={build}
+          overlay={
+            <DraggablePoints
+              points={[query]}
+              constrain={inPlot}
+              colour={tk.fg}
+              labels={['query q']}
+              onChange={(pts) => {
+                const p = pts[0]
+                if (p) setQuery([p[0], p[1]])
+              }}
+            />
+          }
+        />
+      </div>
+    </FigureFrame>
   )
 }

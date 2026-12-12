@@ -2,25 +2,187 @@
 title: 'Multioutput regression'
 kind: concept
 summary: 'Multioutput regression predicts a vector $\yvec \in \reals^q$ from $\xvec$. Separate fits ignore correlation between outputs; reduced-rank regression constrains the $p \times q$ coefficient matrix to low rank, and regressor chains and multi-output Gaussian processes share strength.'
-tags: [regression, linear-models]
+tags: [regression, linear-models, worked-example]
 aliases: ['multi-target regression', 'reduced-rank regression', 'multivariate multiple regression']
 requires: [linear-regression, multilabel-and-multioutput-prediction]
-related: [multi-output-gaussian-processes, principal-component-and-partial-least-squares-regression, multi-task-learning, canonical-correlation-analysis]
-references: []
-status: stub
-updated: 2026-10-17
+partOf: [multilabel-and-multioutput-prediction]
+related: [multi-output-gaussian-processes, principal-component-and-partial-least-squares-regression, multi-task-learning, canonical-correlation-analysis, singular-value-decomposition, group-lasso-and-structured-sparsity]
+references: [izenman1975reduced, breiman1997predicting, borchani2015survey, spyromitros2016multitarget, hastie2009]
+status: draft
+updated: 2026-12-05
 ---
 
+import { RankSweep } from './RankSweep'
+
 <Definition>
-To be written.
+**Multioutput regression** predicts $q$ real-valued targets $\yvec \in \reals^q$ from one input $\xvec \in \reals^p$. In
+the linear case the $n$ training targets form a matrix $\Ymat \in \reals^{n \times q}$ and the model is
+$\Ymat \approx \Xmat\Bmat$ with a coefficient matrix $\Bmat \in \reals^{p \times q}$, one column per output. **Separate
+fits** estimate each column by its own least squares. **Reduced-rank regression** minimises the same squared error
+subject to $\rank(\Bmat) \le r$, so that all outputs are driven by $r$ shared linear combinations of the inputs
+<Cite id="izenman1975reduced" />.
 </Definition>
 
 ## Intuition
 
+Many prediction problems have several numeric targets for each input: the concentrations of several chemicals from one
+spectrum, the demand for several products from the same calendar features, the joint angles of a robot arm. The outputs
+usually move together because they share causes. If six product demands all depend on one "season" signal and one "price
+level" signal, a model with six independent sets of coefficients estimates the same two signals six times, each time
+from noisy data.
+
+Correlated outputs alone do not help a linear model. When every output uses the same inputs, the least-squares estimate
+of $\Bmat$ is the same column by column whatever the correlation of the noise across outputs: the multivariate Gaussian
+maximum-likelihood estimate equals the separate fits <Cite id="hastie2009" />. Strength is shared only when the model
+restricts $\Bmat$. Reduced-rank regression restricts its rank. Other methods shrink it towards shared directions, share
+a sparsity pattern across columns, or put a joint prior on the outputs.
+
 ## Details
+
+**Separate fits.** The least-squares estimate is
+$\hat\Bmat_{\text{OLS}} = (\Xmat\transpose\Xmat)^{-1}\Xmat\transpose\Ymat$, which is
+<NoteLink to="linear-regression">linear regression</NoteLink> applied to each column of $\Ymat$. It has $pq$ free
+coefficients.
+
+**Reduced-rank regression.** The problem is
+
+$$
+\hat\Bmat_r = \argmin_{\rank(\Bmat) \le r} \norm{\Ymat - \Xmat\Bmat}_F^2,
+$$
+
+where $\norm{\cdot}_F$ is the Frobenius norm, the square root of the sum of squared entries. The solution follows in
+three steps.
+
+1. **Split the error.** Let $\hat\Ymat = \Xmat\hat\Bmat_{\text{OLS}}$ be the least-squares fitted values. The residual
+   $\Ymat - \hat\Ymat$ is orthogonal to every column of $\Xmat$, and $\hat\Ymat - \Xmat\Bmat$ lies in the column space
+   of $\Xmat$. By Pythagoras,
+   $\norm{\Ymat - \Xmat\Bmat}_F^2 = \norm{\Ymat - \hat\Ymat}_F^2 + \norm{\hat\Ymat - \Xmat\Bmat}_F^2$. The first term
+   does not depend on $\Bmat$, so the problem is to approximate $\hat\Ymat$ by $\Xmat\Bmat$ with $\rank(\Bmat) \le r$.
+2. **Best low-rank approximation.** Write the <NoteLink to="singular-value-decomposition">singular value
+   decomposition</NoteLink> $\hat\Ymat = \Umat\Sigmamat\Vmat\transpose$ with singular values
+   $\sigma_1 \ge \sigma_2 \ge \dots$. By the Eckart–Young theorem the best approximation of $\hat\Ymat$ of rank $r$ in
+   Frobenius norm keeps the first $r$ singular directions: $\hat\Ymat\Vmat_r\Vmat_r\transpose$, where
+   $\Vmat_r \in \reals^{q \times r}$ holds the first $r$ right singular vectors. Its error is $\sum_{k > r} \sigma_k^2$.
+3. **It is reachable.** $\hat\Ymat\Vmat_r\Vmat_r\transpose = \Xmat\,(\hat\Bmat_{\text{OLS}}\Vmat_r\Vmat_r\transpose)$,
+   so the bound is attained by
+   $\hat\Bmat_r = \hat\Bmat_{\text{OLS}}\Vmat_r\Vmat_r\transpose$, which has rank at most $r$.
+
+Reduced-rank regression is therefore least squares followed by a projection of the fitted values onto their $r$ leading
+output directions. It costs one least-squares fit and one SVD of an $n \times q$ matrix. The training error grows by
+exactly the discarded $\sum_{k > r}\sigma_k^2$. The fitted coefficient matrix factorises as $\Amat\Cmat\transpose$ with
+$\Amat = \hat\Bmat_{\text{OLS}}\Vmat_r \in \reals^{p \times r}$ and $\Cmat = \Vmat_r$: $r$ input combinations, the
+latent factors, each loaded onto all outputs. A $p \times q$ matrix of rank $r$ has $r(p + q - r)$ free parameters
+instead of $pq$. With $r = q$ the constraint is inactive and the fit is ordinary least squares.
+
+**Weighting the outputs.** The squared error adds outputs in their own units, so an output with large variance dominates
+the leading directions. Standardise the outputs first, or weight them by the inverse of their covariance; the weighted
+version makes the latent factors the canonical variates of <NoteLink to="canonical-correlation-analysis">canonical
+correlation analysis</NoteLink> between $\xvec$ and $\yvec$ <Cite id="izenman1975reduced" />.
+
+**Other ways to share strength.**
+
+- **Shrinking towards canonical directions.** Breiman and Friedman's curds and whey method regresses each output on all
+  the separate least-squares predictions, with shrinkage in the canonical coordinates, and reports large gains over
+  separate fits when outputs are correlated <Cite id="breiman1997predicting" />.
+- **Partial least squares with several outputs** (PLS2) builds latent components that maximise covariance between inputs
+  and all outputs at once; see
+  <NoteLink to="principal-component-and-partial-least-squares-regression">principal-component and partial least squares
+  regression</NoteLink>.
+- **Shared sparsity.** The multi-task lasso puts a group penalty on each row of $\Bmat$,
+  so an input is used by all outputs or by none (see <NoteLink to="group-lasso-and-structured-sparsity">group lasso and
+  structured sparsity</NoteLink>).
+- **Joint priors.** <NoteLink to="multi-output-gaussian-processes">Multi-output Gaussian processes</NoteLink> give the
+  outputs a joint covariance, so an output observed at few inputs borrows from the others.
+- **Shared representations.** A neural network with one hidden representation and $q$ output units shares its features
+  across outputs, the basic form of <NoteLink to="multi-task-learning">multi-task learning</NoteLink>.
+- **Chains and <NoteLink to="stacking">stacking</NoteLink>.** A regressor chain fits the outputs in an order, each with
+  the earlier outputs as extra inputs; stacked single-target regression feeds all first-stage predictions to a second
+  stage <Cite id="spyromitros2016multitarget" />. Both help only with nonlinear or regularised base models, as the
+  derivation below shows.
+
+<Derivation title="A chain of least-squares fits equals the separate fits">
+Take two outputs and the order $1 \to 2$. Link 1 is the least-squares fit $\hat\yvec_1 = \Xmat\avec$, and its residual
+$\evec_1 = \yvec_1 - \Xmat\avec$ is orthogonal to the columns of $\Xmat$. Link 2 regresses $\yvec_2$ on the columns
+$[\Xmat, \yvec_1]$, which span the same space as $[\Xmat, \evec_1]$. In the second basis the two blocks are orthogonal,
+so the coefficient on $\Xmat$ is the separate fit $\gvec = (\Xmat\transpose\Xmat)^{-1}\Xmat\transpose\yvec_2$, and the
+coefficient on $\evec_1$ is some number $c$. Back in the first basis,
+$\Xmat\gvec + c\,\evec_1 = \Xmat(\gvec - c\,\avec) + c\,\yvec_1$, so link 2 has coefficients $\bvec = \gvec - c\,\avec$
+on $\Xmat$ and $c$ on $\yvec_1$.
+
+At prediction time the chain feeds $\hat\yvec_1 = \Xmat\avec$ in place of $\yvec_1$, giving
+$\Xmat\bvec + c\,\Xmat\avec = \Xmat\gvec$: the separate fit for output 2. Induction over the links extends this to any
+number of outputs. The figure confirms it numerically: the chain's held-out predictions differ from the separate fits
+only by rounding.
+</Derivation>
 
 ## Worked example
 
+Two inputs, two outputs and four rows with an orthogonal design,
+
+$$
+\Xmat = \begin{pmatrix} 1 & 1 \\ 1 & -1 \\ -1 & 1 \\ -1 & -1 \end{pmatrix}, \qquad
+\hat\Bmat_{\text{OLS}} = \begin{pmatrix} 2.0 & 1.8 \\ 0.1 & 0.3 \end{pmatrix},
+$$
+
+with $\Ymat = \Xmat\hat\Bmat_{\text{OLS}}$ exactly, so the separate fits recover $\hat\Bmat_{\text{OLS}}$ with zero
+error. Both outputs respond mainly to the first input, in nearly the same proportion: the columns of
+$\hat\Bmat_{\text{OLS}}$ are almost parallel.
+
+1. **Output directions.** Since $\Xmat\transpose\Xmat = 4\eye$, the right singular vectors of $\hat\Ymat$ are the
+   eigenvectors of
+   $\hat\Bmat_{\text{OLS}}\transpose\hat\Bmat_{\text{OLS}} = \begin{pmatrix} 4.01 & 3.63 \\ 3.63 & 3.33 \end{pmatrix}$.
+   Its trace is 7.34 and its determinant $4.01 \times 3.33 - 3.63^2 = 0.1764$, so its eigenvalues are
+   $\lambda = \paren{7.34 \pm \sqrt{7.34^2 - 4 \times 0.1764}}/2$, that is $7.316$ and $0.024$.
+2. **Leading direction.** The eigenvector for 7.316 is proportional to $(3.63,\ 7.316 - 4.01) = (3.63,\ 3.306)$, which
+   normalises to $\vvec_1 = (0.739,\ 0.673)$.
+3. **Rank-one coefficients.** $\hat\Bmat_{\text{OLS}}\vvec_1 = (2.691,\ 0.276)$, with entries
+   $2.0 \times 0.739 + 1.8 \times 0.673$ and $0.1 \times 0.739 + 0.3 \times 0.673$, and the rank-one estimate is
+   $\hat\Bmat_1 = \hat\Bmat_{\text{OLS}}\vvec_1\vvec_1\transpose$, written out below.
+4. **Cost of the constraint.** The singular values of $\hat\Ymat$ are $\sqrt{4 \times 7.316} = 5.410$ and
+   $\sqrt{4 \times 0.024} = 0.311$. The rank-one fit adds $0.311^2 = 0.096$ to the training sum of squares, spread over
+   8 entries of $\Ymat$.
+
+The rank-one coefficient matrix from step 3 is
+
+$$
+\hat\Bmat_1 = \begin{pmatrix} 2.691 \\ 0.276 \end{pmatrix} \begin{pmatrix} 0.739 & 0.673 \end{pmatrix}
+= \begin{pmatrix} 1.989 & 1.812 \\ 0.204 & 0.186 \end{pmatrix}.
+$$
+
+The rank-one model has one latent factor, $z = 2.691\,x_1 + 0.276\,x_2$, and predicts the two outputs as $0.739\,z$ and
+$0.673\,z$. It describes the data with $r(p + q - r) = 3$ free numbers instead of 4. When the small second direction is
+noise, discarding it lowers the test error; when it is signal, it raises the bias. Omai's `reducedRankRegression`
+reproduces these numbers to three decimals.
+
+## Interactive: rank against training size
+
+<RankSweep />
+
+With a true rank of 2, noise standard deviation 1 and 30 training rows, separate fits have held-out error 1.48 against a
+noise floor of 1, and the rank-2 fit 1.25; rank 1 is lower still, 1.13, because at this sample size the variance saved
+outweighs the bias of dropping a real direction. With 400 rows the rank-2 fit reaches 1.003 and the separate fits 1.016,
+while rank 1 stays at 1.022: the bias of too low a rank no longer pays. The regressor chain's line lies on the separate
+fits', as the derivation above predicts.
+
 ## Assumptions
 
+- **Shared low-dimensional structure.** Reduced-rank regression helps when the outputs depend on the inputs through a
+  few common directions. If each output depends on different inputs, the true $\Bmat$ has full rank and a low-rank fit
+  is biased.
+- **Same inputs for every output.** The separate-fits identity assumes one design matrix. When outputs have different
+  inputs, seemingly unrelated regressions use the error correlation and do improve on separate fits.
+- **Comparable output scales,** or explicit weights, as discussed above.
+
 ## Pitfalls
+
+- **Choosing the rank on the training error.** The training error falls monotonically with $r$. Choose $r$ by
+  cross-validation, or by the held-out curve as in the figure.
+- **Reading the noise correlation as shared signal.** Correlated residuals across outputs do not by themselves justify a
+  joint model of $\Bmat$. Look for shared structure in the
+  coefficients, for example the singular values of $\hat\Bmat_{\text{OLS}}$ or of $\hat\Ymat$.
+- **Expecting chains to help <NoteLink to="linear-models">linear models</NoteLink>.** A chain of unregularised
+  least-squares fits reproduces the separate fits exactly. Chains and stacking pay off with nonlinear base learners such
+  as trees or kernel methods.
+- **Evaluating with one averaged score.** An average $R^2$ over outputs hides outputs that are predicted badly. Report
+  per-output errors as well; the survey by Borchani et al. lists the usual multi-output measures
+  <Cite id="borchani2015survey" />.

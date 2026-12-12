@@ -1,26 +1,164 @@
 ---
 title: 'Nonlinear independent component analysis'
 kind: concept
-summary: 'Nonlinear ICA recovers independent sources from an unknown invertible nonlinear mixture. It is identifiable when an observed auxiliary variable, such as a time segment, modulates the sources; time-contrastive learning and the identifiable VAE use this.'
-tags: [representation-learning, learning-theory]
-aliases: ['nonlinear ICA', 'time-contrastive learning', 'identifiable variational autoencoder', 'iVAE']
+summary: 'Nonlinear ICA recovers independent sources from an unknown invertible nonlinear mixture. It is identifiable when an observed auxiliary variable, such as a time segment, modulates the sources; time-contrastive learning and the identifiable VAE rely on this.'
+tags: [representation-learning, learning-theory, worked-example]
+aliases: ['nonlinear ICA', 'time-contrastive learning', 'TCL', 'permutation-contrastive learning', 'generalised contrastive learning', 'identifiable variational autoencoder', 'iVAE']
 requires: [independent-component-analysis, identifiability-of-representations]
-related: [variational-autoencoder, contrastive-learning]
-references: []
-status: stub
-updated: 2026-10-17
+related: [variational-autoencoder, contrastive-learning, noise-contrastive-estimation, multinomial-logistic-regression, exponential-family, disentangled-representations, causal-representation-learning]
+references: [hyvarinen1999nonlinear, hyvarinen2016, hyvarinen2017, hyvarinen2019, khemakhem2020, hyvarinen2023, gutmann2010, comon1994]
+status: draft
+updated: 2026-12-05
 ---
 
+import { NonlinearIca } from './NonlinearIca'
+
 <Definition>
-To be written.
+**Nonlinear independent component analysis** assumes that observations $\xvec \in \reals^n$ are an unknown invertible
+smooth function of independent sources, $\xvec = g(\svec)$ with $p(\svec) = \prod_i p_i(s_i)$, and seeks an encoder
+whose outputs are the sources up to permutation and an invertible function of each coordinate. For <Gloss name="iid" />
+observations the problem has infinitely many solutions <Cite id="hyvarinen1999nonlinear" />. It becomes identifiable
+when the sources are independent given an observed **auxiliary variable** $\uvec$, such as a time segment, a time lag or
+a class label, and their distribution changes enough with $\uvec$ <Cite id="hyvarinen2019" />. Time-contrastive learning
+<Cite id="hyvarinen2016" /> and the identifiable variational autoencoder <Cite id="khemakhem2020" /> are the two main
+estimators.
 </Definition>
 
 ## Intuition
 
-## Details
+Linear <Gloss name="ica" /> recovers sources from $\xvec = \Amat\svec$ because a mixture of independent non-Gaussian
+variables looks more Gaussian than the variables themselves. A nonlinear mixing has no such fingerprint: there are
+invertible maps that keep every factorised distribution factorised while mixing its coordinates, as the
+<NoteLink to="identifiability-of-representations">identifiability</NoteLink> note derives. From one i.i.d. sample of
+$\xvec$, the true sources and a twisted version of them explain the data equally well.
+
+Many signals carry more than an i.i.d. sample. Brain recordings, video and financial series are nonstationary: the
+variance of each underlying source rises and falls over time. Hyvärinen and Morioka turned this into identifiability
+<Cite id="hyvarinen2016" />. If each source changes its distribution between time segments independently of the
+others, the only way to explain all the changes with independent coordinates is the true one. The changes give the
+problem many "views", one per segment, and a twist that preserves one segment's distribution does not preserve the
+others.
+
+The estimator is a classifier. Train a network to tell from which segment each observation came. To do this well, it
+must compute the quantities whose distribution changes between segments, which are functions of the individual
+sources.
+
+## Time-contrastive learning
+
+**The model.** Divide the data into $T$ segments $\tau = 1, \dots, T$. Within segment $\tau$ the sources are
+independent with log densities from a modulated <NoteLink to="exponential-family">exponential family</NoteLink>,
+
+$$
+\log p_\tau(s_i) = q_{i,0}(s_i) + \lambda_i(\tau)\, q_i(s_i) - \log Z_i(\tau),
+$$
+
+where $q_i$ is a fixed <NoteLink to="sufficient-statistic">sufficient statistic</NoteLink>, $\lambda_i(\tau)$ its weight
+in segment $\tau$ and $Z_i(\tau)$ the normaliser. A Laplace source whose scale $b_\tau$ changes between segments has
+$q_i(s) = -\abs{s}$ and $\lambda_i(\tau) = 1/b_\tau$. The mixing $g$ is the same in every segment.
+
+**The classifier.** Time-contrastive learning (TCL) trains a feature network $h : \reals^n \to \reals^n$ followed by
+<NoteLink to="multinomial-logistic-regression">multinomial logistic regression</NoteLink> to predict the segment label
+of each observation, $p(\tau \mid \xvec) \propto \exp\paren{\wvec_\tau\transpose h(\xvec) + b_\tau}$
+<Cite id="hyvarinen2016" />.
+
+**Why the features recover the sources.** With equal-sized segments, the Bayes-optimal classifier's log-odds of segment
+$\tau$ against segment 1 is the log <NoteLink to="density-ratio-estimation">density ratio</NoteLink>
+$\log p_\tau(\xvec) - \log p_1(\xvec)$. The <NoteLink to="change-of-variables">change of variables</NoteLink> gives
+$p_\tau(\xvec) = p_\tau(\svec)\,\abs{\det \Jmat_{g^{-1}}(\xvec)}$ with $\svec = g^{-1}(\xvec)$. The Jacobian factor is
+the same in every segment, so it cancels in the ratio:
+
+$$
+\log p_\tau(\xvec) - \log p_1(\xvec) = \sum_i \paren{\lambda_i(\tau) - \lambda_i(1)}\, q_i(s_i) + c_\tau,
+$$
+
+with $c_\tau$ collecting the normalisers. A classifier with enough capacity reaches this optimum, where its own
+log-odds are $(\wvec_\tau - \wvec_1)\transpose h(\xvec) + b_\tau - b_1$. Equating the two for $\tau = 2, \dots, T$ and
+stacking the rows gives
+
+$$
+\bar{\Wmat}\, h(\xvec) = \bar{\Lmat}\, \qvec(\svec) + \dvec,
+$$
+
+where row $\tau - 1$ of $\bar{\Wmat}$ is $(\wvec_\tau - \wvec_1)\transpose$, row $\tau - 1$ of $\bar{\Lmat}$ holds
+$\lambda_i(\tau) - \lambda_i(1)$ for each source, $\qvec(\svec) = (q_1(s_1), \dots, q_n(s_n))$, and $\dvec$ is a
+constant. If the sources are modulated diversely enough that $\bar{\Lmat}$ has full column rank, which needs at least
+$n + 1$ segments, then $\qvec(\svec) = \Amat h(\xvec) + \cvec$ for an invertible matrix $\Amat$ and a constant
+$\cvec$ <Cite id="hyvarinen2016" />. The nonlinear part of the problem is solved: the features are a linear mixture
+of the sufficient statistics of the sources.
+
+**Finishing with linear ICA.** The statistics $q_i(s_i)$ are independent across $i$ and, being bounded above,
+non-Gaussian. Linear ICA of $h(\xvec)$ therefore recovers each $q_i(s_i)$ up to permutation and scaling
+<Cite id="hyvarinen2016" /> <Cite id="comon1994" />. For a Laplace source this gives $\abs{s_i}$; the sign can be
+recovered afterwards because $g$ is invertible.
+
+## Beyond segments
+
+- **Permutation-contrastive learning** (PCL) uses temporal dependence instead of nonstationarity. A classifier tells
+  real pairs $(\xvec_t, \xvec_{t-1})$ from pairs with the time order shuffled. For stationary sources whose dependence
+  on their own past is strong enough and not Gaussian, the features again recover the sources
+  <Cite id="hyvarinen2017" />.
+- **Generalised contrastive learning** replaces the segment label with any observed auxiliary variable $\uvec$. The
+  classifier tells real pairs $(\xvec, \uvec)$ from pairs in which $\uvec$ is drawn at random, and its regression
+  function has the form $\sum_i \psi_i(h_i(\xvec), \uvec)$. TCL is the case where $\uvec$ is the segment label,
+  and PCL the case $\uvec = \xvec_{t-1}$ <Cite id="hyvarinen2019" />.
+- **The identifiable VAE** (iVAE) puts the same assumption in a generative model: a
+  <NoteLink to="variational-autoencoder">variational autoencoder</NoteLink> whose prior $p(\zvec \mid \uvec)$ is a
+  conditionally factorised exponential family. When $\uvec$ takes enough distinct values, the learnt sufficient
+  statistics match the true ones up to an invertible linear map, and under further conditions up to permutation
+  <Cite id="khemakhem2020" />.
+
+All the contrastive variants are instances of <NoteLink to="noise-contrastive-estimation">noise-contrastive
+estimation</NoteLink>: <NoteLink to="logistic-regression">logistic regression</NoteLink> between real data and data with
+some structure destroyed <Cite id="gutmann2010" />. What the classifier must detect to win is what it ends up
+representing.
+
+<NonlinearIca />
 
 ## Worked example
 
+Take one Laplace source and two equally likely segments. In segment 1 the scale is 1, $p_1(s) = \tfrac12
+e^{-\abs{s}}$. In segment 2 it is 2, $p_2(s) = \tfrac14 e^{-\abs{s}/2}$.
+
+1. **Log-odds in source space.** $\log p_1(s) - \log p_2(s) = \log 2 - \abs{s} + \tfrac12\abs{s} = \log 2 -
+   \tfrac12\abs{s}$. The log-odds is linear in $q(s) = \abs{s}$.
+2. **At $s = 1$.** The log-odds is $0.693 - 0.5 = 0.193$, so $p(\text{segment } 1 \mid s) = 1 / (1 + e^{-0.193}) =
+   0.548$.
+3. **At $s = 3$.** The log-odds is $0.693 - 1.5 = -0.807$, so $p(\text{segment } 1 \mid s) = 0.309$. Large values
+   point to the wider segment.
+4. **Through a nonlinear mixing.** Observe $x = s^3$ instead. The Jacobian $\abs{ds/dx}$ is the same in both segments
+   and cancels, so the log-odds is $\log 2 - \tfrac12 \abs{x}^{1/3}$. At $x = 27$ it is $-0.807$, as at $s = 3$.
+5. **What the classifier learns.** A logistic regression on a feature $h(x)$ reaches the optimum only if $h(x)$ is an
+   affine function of $\abs{x}^{1/3} = \abs{s}$. Training the feature network to classify segments therefore teaches
+   it to undo the cube and recover $\abs{s}$, without ever seeing $s$.
+
+## In practice
+
+Hyvärinen and Morioka motivated TCL by nonstationary variances in brain recordings (EEG and MEG), video and financial
+volatility <Cite id="hyvarinen2016" />. On <NoteLink to="synthetic-data">synthetic data</NoteLink>, methods are compared
+by the mean correlation coefficient between recovered and true sources after matching, and auxiliary-variable methods
+reach values near 1 where a <Gloss name="vae" /> or β-VAE without the auxiliary variable does not
+<Cite id="khemakhem2020" />. The theory is asymptotic: it assumes the classifier reaches the Bayes optimum. With finite
+data and a finite network the recovery is approximate. In the figure's default run, 16 segments of 128 points give
+correlations above 0.98 with two, three or four mixing layers, and some other seeds fall well short at the same
+settings. The framework is a starting point for <NoteLink to="causal-representation-learning">causal representation
+learning</NoteLink>, which adds dependencies among the latents <Cite id="hyvarinen2023" />.
+
 ## Assumptions
 
+- The mixing is invertible and the number of sources equals the observed dimension, or the data lie on an
+  $n$-dimensional manifold that the method can find.
+- The sources are independent given $\uvec$, and $\uvec$ changes their distributions in linearly independent ways. A
+  source whose distribution never changes is not recovered.
+- The segment label or auxiliary variable is observed and is not itself a function of the mixing.
+- The classifier is trained close to its optimum; the theorem says nothing about a classifier that is far from it.
+
 ## Pitfalls
+
+- **Using too few segments.** Full column rank of $\bar{\Lmat}$ needs at least $n + 1$ segments, and in practice many
+  more.
+- **Shuffling away the structure.** If the labels carry no information about the source distributions, the classifier
+  sits at chance and the features are arbitrary; the figure's toggle shows it.
+- **Expecting the sources themselves.** TCL with linear ICA returns the sufficient statistics, such as $\abs{s_i}$.
+  Recovering $s_i$ needs a further step.
+- **Treating identifiability as robustness.** The guarantee is about the population optimum. Small misspecifications
+  of the model, such as dependence between sources within a segment, are not covered.

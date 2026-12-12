@@ -1,8 +1,12 @@
 /**
  * A fully connected Boltzmann machine small enough to enumerate: V binary visible units and H binary hidden units,
  * every pair connected. Learning follows the exact log-likelihood gradient, or a version whose negative phase comes
- * from persistent Gibbs chains, as in the original algorithm.
+ * from persistent Gibbs chains, as in the original algorithm. It stands in for a missing engine Boltzmann machine
+ * (OMAI_ENGINE_GAPS.md, feedforward-networks-1); the KL divergence is the engine's.
  */
+
+import { klDivergence } from 'omai-engine/losses'
+import { item } from 'omai-engine/tensor'
 
 export type Uniform = () => number
 
@@ -46,11 +50,9 @@ export function visibleMarginal(m: Machine, T = 1): Float64Array {
   return out
 }
 
-export function kl(p: ArrayLike<number>, q: ArrayLike<number>): number {
-  let d = 0
-  for (let i = 0; i < p.length; i++) if (p[i] > 0) d += p[i] * Math.log(p[i] / Math.max(q[i], 1e-300))
-  return d
-}
+/** KL(p ‖ q) between two distributions over the visible configurations (the engine's `klDivergence`). */
+export const kl = (p: ArrayLike<number>, q: ArrayLike<number>): number =>
+  item(klDivergence(Array.from(p), Array.from(q)))
 
 /** Pair statistics ⟨s_i s_j⟩ (i < j, stored at i·n + j) and unit means ⟨s_i⟩ (stored at i·n + i). */
 function statistics(n: number, weights: Iterable<[number, number]>): Float64Array {

@@ -1,7 +1,10 @@
-import { useMemo } from 'react'
-import { Bars, choice, Figure, formatNumber, int, Plot, Readout, slider, useAxis, useFigureState } from 'aifn-render'
-import { toFlat } from 'aifn-compute/foundation/tensor'
-import { getWindow } from 'aifn-compute/signal/windows'
+import { useCallback, useMemo } from 'react'
+import { cartesian, histogram } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { getWindow } from 'omai-engine/signal'
+import { toFlat } from 'omai-engine/tensor'
 import { magnitudeSpectrum } from '../_shared/audio'
 
 const FS = 16000
@@ -16,38 +19,35 @@ const CHORDS = {
   single: [60],
 } as const
 type Chord = keyof typeof CHORDS
+const CHORD_OPTIONS: { value: Chord; label: string }[] = [
+  { value: 'single', label: 'single C' },
+  { value: 'cmaj', label: 'C major' },
+  { value: 'amin', label: 'A minor' },
+  { value: 'g7', label: 'G7' },
+]
 
 const midiToHz = (m: number) => 440 * 2 ** ((m - 69) / 12)
+
+/** Bars of width 0.8 centred on whole numbers: one bin around each, with empty gaps between them. */
+const barBins = (ks: readonly number[]): number[] => ks.flatMap((k) => [k - 0.4, k + 0.4])
 
 /**
  * A chroma vector: each FFT bin's power is added to the pitch class of its nearest equal-tempered pitch, over a
  * frequency range, and the 12 values are normalised to a maximum of 1.
  */
 export function ChromaChord() {
-  const state = useFigureState({
-    chord: choice<Chord>(
-      [
-        { value: 'single', label: 'single C' },
-        { value: 'cmaj', label: 'C major' },
-        { value: 'amin', label: 'A minor' },
-        { value: 'g7', label: 'G7' },
-      ],
-      'cmaj',
-      { label: 'chord' },
-    ),
-    harmonics: int(6, { min: 1, max: 12, step: 1, label: 'harmonics per note' }),
-    decay: slider(0.2, 1, 0.6, { step: 0.05, label: 'harmonic amplitude ratio' }),
-  })
+  const tk = useTokens()
+  const { values, set } = useParams({ chord: 'cmaj' as Chord, harmonics: 6, decay: 0.6 })
 
   const r = useMemo(() => {
-    const w = toFlat(getWindow('hann', N, { periodic: true }))
+    const w = toFlat(getWindow('hann', N))
     const x = Array.from(
       { length: N },
       (_, n) =>
-        CHORDS[state.chord].reduce((s, m) => {
+        CHORDS[values.chord].reduce((s, m) => {
           let v = 0
-          for (let h = 1; h <= state.harmonics; h++)
-            v += state.decay ** (h - 1) * Math.cos((2 * Math.PI * h * midiToHz(m) * n) / FS)
+          for (let h = 1; h <= values.harmonics; h++)
+            v += values.decay ** (h - 1) * Math.cos((2 * Math.PI * h * midiToHz(m) * n) / FS)
           return s + v
         }, 0) * w[n],
     )
@@ -61,48 +61,83 @@ export function ChromaChord() {
     }
     const top = Math.max(...chroma)
     return chroma.map((v) => v / top)
-  }, [state.chord, state.harmonics, state.decay])
+  }, [values.chord, values.harmonics, values.decay])
 
-  const inChord = new Set(CHORDS[state.chord].map((m) => m % 12))
-  const series = [
-    { name: 'chord tones', x: [...inChord], y: [...inChord].map((c) => r[c]), slot: 0 },
-    {
-      name: 'other pitch classes',
-      x: NAMES.map((_, c) => c).filter((c) => !inChord.has(c)),
-      y: NAMES.map((_, c) => c)
-        .filter((c) => !inChord.has(c))
-        .map((c) => r[c]),
-      muted: true,
-    },
-  ] as const
+  const inChord = new Set(CHORDS[values.chord].map((m) => m % 12))
   const strongest = r.indexOf(Math.max(...r))
 
-  const xAxis = useAxis({ label: 'pitch class (C = 0 … B = 11)', hold: 'union' })
-  const yAxis = useAxis({ label: 'normalised energy', range: [0, 1.05] })
-  return (
-    <Figure
-      title="The chroma vector of a chord"
-      state={state}
-      caption="Notes with decaying harmonics, analysed with one 4096-point FFT; each bin's power is folded onto the nearest of the 12 pitch classes, C = 0 to B = 11, regardless of octave. The chord tones dominate. Harmonics leak into other classes: the 3rd harmonic of each note is its fifth an octave up and the 5th harmonic its major third two octaves up, so a single C gains G and E. Brighter tones, with more and stronger harmonics, spread the chroma further."
+  const build = useCallback(
+    (fig: Figure) => {
+      const tones = [...new Set(CHORDS[values.chord].map((m) => m % 12))].sort((a, b) => a - b)
+      const others = NAMES.map((_, c) => c).filter((c) => !tones.includes(c))
+      return cartesian(
+        [
+          histogram(tones, {
+            bins: barBins(tones),
+            weights: tones.map((c) => r[c]),
+            name: 'chord tones',
+            colour: tk.tab0,
+            opacity: 1,
+          }),
+          histogram(others, {
+            bins: barBins(others),
+            weights: others.map((c) => r[c]),
+            name: 'other pitch classes',
+            colour: tk.muted,
+            opacity: 1,
+          }),
+        ],
+        {
+          figure: fig,
+          x: { label: 'pitch class (C = 0 … B = 11)', limits: [-0.5, 11.5] },
+          y: { label: 'normalised energy', limits: [0, 1.05] },
+        },
+      )
+    },
+    [r, values.chord, tk],
+  )
 
-      readouts={
+  return (
+    <FigureFrame
+      width="fill"
+      height="auto"
+      title="The chroma vector of a chord"
+      caption="Notes with decaying harmonics, analysed with one 4096-point FFT; each bin's power is folded onto the nearest of the 12 pitch classes, C = 0 to B = 11, regardless of octave. The chord tones dominate. Harmonics leak into other classes: the 3rd harmonic of each note is its fifth an octave up and the 5th harmonic its major third two octaves up, so a single C gains G and E. Brighter tones, with more and stronger harmonics, spread the chroma further."
+      controls={
         <>
-          <Readout
-            label="notes"
-            value={CHORDS[state.chord].map((m) => `${NAMES[m % 12]}${Math.floor(m / 12) - 1}`).join(' ')}
+          <Select label="chord" value={values.chord} options={CHORD_OPTIONS} onChange={(v) => set({ chord: v })} />
+          <NumberField
+            label="harmonics per note"
+            value={values.harmonics}
+            onChange={(v) => set({ harmonics: v })}
+            min={1}
+            max={12}
+            step={1}
+            integer
           />
-          <Readout label="strongest class" value={NAMES[strongest]} />
-          <Readout
-            label="largest non-chord class"
-            value={formatNumber(Math.max(...NAMES.map((_, c) => (inChord.has(c) ? 0 : r[c]))))}
+          <NumberField
+            label="harmonic amplitude ratio"
+            value={values.decay}
+            onChange={(v) => set({ decay: v })}
+            min={0.2}
+            max={1}
+            step={0.05}
           />
         </>
       }
+      readouts={[
+        {
+          label: 'notes',
+          value: CHORDS[values.chord].map((m) => `${NAMES[m % 12]}${Math.floor(m / 12) - 1}`).join(' '),
+        },
+        { label: 'strongest class', value: NAMES[strongest] },
+        {
+          label: 'largest non-chord class',
+          value: formatNumber(Math.max(...NAMES.map((_, c) => (inChord.has(c) ? 0 : r[c])))),
+        },
+      ]}
     >
-      <Plot x={xAxis} y={yAxis} height={300}>
-        <Bars {...series[0]} />
-        <Bars {...series[1]} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={720 / 300} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

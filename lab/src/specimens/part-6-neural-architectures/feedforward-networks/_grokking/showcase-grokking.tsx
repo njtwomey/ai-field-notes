@@ -1,391 +1,530 @@
-import { useMemo, useState } from 'react'
-import { stream } from 'aifn-compute/foundation/random'
-import { toFlat, unwrap, type Tensor } from 'aifn-compute/foundation/tensor'
-import { recordActivations } from 'aifn-compute/nn/training'
-import { modularArithmetic, type ModularOperation } from 'aifn-methods/data/synthetic'
-import { ModularMlp, pairsOf, type GrokkingSnapshot, type ModularMlpParams } from 'aifn-methods/neural/grokking'
-import { Button, Player, Slider } from 'aifn-render/controls'
-import { ControlRow, Figure } from 'aifn-render/layout'
-import { call, choice, float, int, row, slider, useFigureState, type Task } from 'aifn-render/state'
-import { formatValue, optimiserField, TrainControls, useTrainedRun } from '@lab/views'
-import { Bars, Curve, Handle, Plot, Plots, Points, Raster, Readout, useAxis } from 'aifn-render/viz'
+/**
+ * Grokking modular arithmetic: a network trained in the page's worker (`grokking-run.ts`, composed from omai-engine's
+ * `modularArithmetic`, `Sequential` layers, `adamw` and `lbfgsAlgorithm`) fits its training pairs early and generalises
+ * much later; a second figure looks inside the network at each checkpoint (the embedding's Fourier spectrum by `rfft`,
+ * the residues in the plane of the strongest frequency, one hidden unit over the table).
+ */
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { cartesian, heatmap, histogram, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import {
+  ControlPanel,
+  DraggableLine,
+  FigureFrame,
+  NumberField,
+  Player,
+  ResponsiveChart,
+  Select,
+  useParams,
+  usePlayback,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import type { ModularOperation } from 'omai-engine/datasets'
+import type { Params } from 'omai-engine/nn'
+import { rfft } from 'omai-engine/numerics/fourier'
+import { qr } from 'omai-engine/numerics/linalg'
+import {
+  add,
+  argmax,
+  imag,
+  item,
+  matmul,
+  neg,
+  ravel,
+  real,
+  reshape,
+  sliceAxis,
+  square,
+  stack,
+  sum,
+  tensor,
+  toArray,
+  toFlat,
+  type Value,
+} from 'omai-engine/tensor'
+import { TrainBar, useWorkerRun } from '../../_shared/worker-run'
+import { grokkingModel, type GrokkingInput, type GrokkingMethod, type GrokkingRun } from './grokking-run'
 
-const f3 = (v: number) => (Number.isFinite(v) ? formatValue(Number(v.toPrecision(3))) : '—')
-const pct = (v: number) => `${Math.round(100 * v)}%`
+type Tok = ReturnType<typeof useTokens>
+const tab = (t: Tok, k: number) => [t.tab0, t.tab1, t.tab2, t.tab3, t.tab4, t.tab5, t.tab6, t.tab7][k % 8]
+const f3 = (v: number | undefined) =>
+  v !== undefined && Number.isFinite(v) ? formatNumber(Number(v.toPrecision(3))) : '—'
+const pct = (v: number | undefined) => (v !== undefined && Number.isFinite(v) ? `${Math.round(100 * v)}%` : '—')
 
-const OPERATIONS = [
+const createWorker = () => new Worker(new URL('./grokking.worker.ts', import.meta.url), { type: 'module' })
+
+const OPERATIONS: readonly { value: ModularOperation; label: string }[] = [
   { value: '+', label: 'a + b' },
   { value: '-', label: 'a − b' },
   { value: '*', label: 'a × b' },
   { value: '/', label: 'a ÷ b' },
-] as const
+]
+const MODULI = [23, 31, 37, 43].map((v) => ({ value: v, label: String(v) }))
+const METHODS: readonly { value: GrokkingMethod; label: string }[] = [
+  { value: 'adamw', label: 'AdamW (decoupled decay)' },
+  { value: 'lbfgs', label: 'L-BFGS' },
+]
 
-type Settings = {
-  p: number
-  op: ModularOperation
-  fraction: number
-  weightDecay: number
-  width: number
-  steps: number
-  stepSize: number
-  /** AdamW (default) or full-batch L-BFGS on the cross-entropy plus (λ/2)‖θ‖². */
-  method: 'adamw' | 'lbfgs'
-  memory: number
-  seed: number
+/** A layer's parameter by layer index and name, from a Sequential's parameter tree. */
+const weightOf = (q: Params, layer: number, name: string) => (q[String(layer)] as Params)[name] as Value
+
+/** The share of the embedding's power at each frequency k = 0 … ⌊p/2⌋ (folded over ±k), from `rfft` along the residues. */
+function spectrumOf(embedding: Value, p: number): number[] {
+  const F = rfft(embedding, undefined, 0)
+  const power = toFlat(sum(add(square(real(F)), square(imag(F))), 1))
+  // Parseval: the full spectrum's power is p times the embedding's sum of squares.
+  const total = p * item(sum(square(embedding))) || 1
+  return power.map((v, k) => ((k === 0 ? 1 : 2) * v) / total)
 }
 
-const knobsOf = (s: Settings) => ({ p: s.p, op: s.op, fraction: s.fraction })
-const seedOf = (s: Settings) => `grokking-data-${s.seed}`
-
-function grokkingTask(s: Settings): Task<GrokkingSnapshot> {
-  return call<GrokkingSnapshot>(
-    'neural/grokking/grokkingRun',
-    call('data/synthetic/modularArithmetic', call('foundation/random/stream', seedOf(s)), knobsOf(s)),
-    {
-      width: s.width,
-      embed: 32,
-      steps: s.steps,
-      stepSize: s.stepSize,
-      weightDecay: s.weightDecay,
-      method: s.method,
-      memory: s.memory,
-      recordEvery: 10,
-      checkpointEvery: Math.max(10, Math.round(s.steps / 30 / 10) * 10),
-      seed: s.seed,
-    },
-  )
-}
-
-/** Coordinates of every residue's embedding in the plane of one frequency's cosine and sine components. */
-function circleOf(embedding: Tensor, basis: Tensor, p: number, k: number): { x: number[]; y: number[] } {
-  const E = toFlat(embedding)
-  const B = toFlat(basis)
-  const d = embedding.shape[1]
-  // c = Σ_a B[a, cos k] E[a], s likewise: the embedding's two coefficient vectors at frequency k.
-  const coef = (col: number) => {
-    const v = new Float64Array(d)
-    for (let a = 0; a < p; a++) for (let j = 0; j < d; j++) v[j] += B[a * p + col] * E[a * d + j]
-    return v
-  }
-  const c = coef(2 * k - 1)
-  const s = 2 * k < p ? coef(2 * k) : new Float64Array(d)
-  // An orthonormal basis of span(c, s) by Gram–Schmidt, then each residue's projection onto it.
-  const dot = (u: Float64Array, v: Float64Array) => u.reduce((acc, x, j) => acc + x * v[j], 0)
-  const nc = Math.sqrt(dot(c, c)) || 1
-  const u1 = c.map((x) => x / nc)
-  const r = s.map((x, j) => x - dot(s, u1) * u1[j])
-  const nr = Math.sqrt(dot(r, r)) || 1
-  const u2 = r.map((x) => x / nr)
-  const x: number[] = []
-  const y: number[] = []
-  for (let a = 0; a < p; a++) {
-    const row = Float64Array.from({ length: d }, (_, j) => E[a * d + j])
-    x.push(dot(row, u1))
-    y.push(dot(row, u2))
-  }
-  return { x, y }
+/** Every residue's embedding in the plane of frequency k's cosine and sine components (orthonormalised by `qr`). */
+function circleOf(embedding: Value, k: number): { x: number[]; y: number[] } {
+  const F = rfft(embedding, undefined, 0)
+  // c_j = Σ_a cos(2πka/p) E[a, j] and s_j = Σ_a sin(2πka/p) E[a, j]: the real part and minus the imaginary part.
+  const E = embedding.shape[1] ?? 1
+  const row = (v: Value) => reshape(sliceAxis(v, 0, k, k + 1), [E])
+  const { q } = qr(stack([row(real(F)), neg(row(imag(F)))], 1))
+  const xy = toArray(matmul(embedding, q)) as number[][]
+  return { x: xy.map((r) => r[0] ?? 0), y: xy.map((r) => r[1] ?? 0) }
 }
 
 export function GrokkingShowcase() {
-  const state = useFigureState({
-    task: row('1 · task', {
-      op: choice(OPERATIONS, '+', { label: 'operation' }),
-      p: choice([23, 31, 37, 43], 31, { label: 'modulus p' }),
-      fraction: slider(0.3, 0.8, 0.5, { label: 'training fraction', step: 0.05 }),
-    }),
-    model: row('2 · model and optimiser', {
-      width: int(128, { ge: 8, le: 512, suggestions: [64, 128, 256], label: 'hidden units' }),
-      weightDecay: float(2, { ge: 0, step: 0.5, suggestions: [0, 0.5, 1, 2, 4], label: 'weight decay λ' }),
-    }),
-    optimiser: optimiserField({
-      label: '3 · optimiser (full batch)',
-      adamLabel: 'AdamW (decoupled decay)',
-      stepSize: 0.01,
-      suggestions: [0.003, 0.01, 0.02],
-    }),
-    run: row('4 · training run', {
-      steps: int(1500, { ge: 1, suggestions: [1000, 1500, 2000, 3000], label: 'full-batch steps' }),
-      seed: int(0, { label: 'seed', ge: 0, le: 9999 }),
-    }),
+  const t = useTokens()
+  const { values, set } = useParams({
+    op: '+' as ModularOperation,
+    p: 31,
+    fraction: 0.5,
+    width: 128,
+    weightDecay: 2,
+    method: 'adamw' as GrokkingMethod,
+    stepSize: 0.01,
+    memory: 10,
+    steps: 1500,
+    seed: 0,
   })
-  const settings: Settings = {
-    p: Number(state.task.p),
-    op: state.task.op as ModularOperation,
-    fraction: state.task.fraction,
-    weightDecay: Number(state.model.weightDecay),
-    width: Number(state.model.width),
-    steps: Number(state.run.steps),
-    stepSize: Number(state.optimiser.values.stepSize ?? 0.01),
-    method: state.optimiser.key === 'lbfgs' ? 'lbfgs' : 'adamw',
-    memory: Number(state.optimiser.values.memory ?? 10),
-    seed: state.run.seed,
-  }
-  const trained = useTrainedRun(settings, grokkingTask)
-  const result = trained.run.value
-  const shown = trained.trained ?? settings
-  const { p: shownP, op: shownOp, fraction: shownFraction, seed: shownSeed } = shown
-  const data = useMemo(
-    () =>
-      modularArithmetic(stream(seedOf({ seed: shownSeed } as Settings)), {
-        p: shownP,
-        op: shownOp,
-        fraction: shownFraction,
-      }),
-    [shownP, shownOp, shownFraction, shownSeed],
-  )
-  const p = data.p
+  const settings: GrokkingInput = { ...values }
+  const trained = useWorkerRun<GrokkingInput, GrokkingRun>(settings, (s) => s, createWorker)
+  const result = trained.shown?.result ?? null
+  const shown = result?.input ?? settings
+  const p = shown.p
+  const width = shown.width
   const shots = useMemo(() => result?.checkpoints ?? [], [result])
-
-  const [picked, setPicked] = useState<{ run: Settings | null; index: number } | null>(null)
-  const index = Math.min(picked && picked.run === trained.trained ? picked.index : 0, Math.max(0, shots.length - 1))
+  const playback = usePlayback(Math.max(1, shots.length), { fps: 60 })
+  const { pause, seek } = playback
+  useEffect(() => {
+    pause()
+    seek(0)
+  }, [result, pause, seek])
+  const index = Math.min(playback.frame, Math.max(0, shots.length - 1))
   const shot = shots[index]
-  const pick = (i: number) => setPicked({ run: trained.trained, index: i })
   const pickStep = (step: number) => {
     let best = 0
     shots.forEach((c, i) => {
-      if (Math.abs(c.step - step) < Math.abs(shots[best].step - step)) best = i
+      if (Math.abs(c.step - step) < Math.abs((shots[best]?.step ?? 0) - step)) best = i
     })
-    pick(best)
+    pause()
+    seek(best)
   }
 
-  // The embedding's Fourier spectrum at every checkpoint (core rfft, through the truth's `spectrum`).
+  // The network of the shown run, rebuilt from each checkpoint's flat parameters.
+  const nets = useMemo(() => grokkingModel(p, width), [p, width])
+  const unravel = useMemo(() => ravel(nets.model.params).unravel, [nets])
+  const treeAt = useCallback((flat: readonly number[]) => unravel([...flat]) as Params, [unravel])
+  const params = useMemo(() => (shot ? treeAt(shot.params) : null), [shot, treeAt])
+
+  // The embedding's spectrum at every checkpoint.
   const spectra = useMemo(
-    () => shots.map((c) => Array.from(data.truth.spectrum((c.params as ModularMlpParams).embedding))),
-    [shots, data],
+    () => shots.map((c) => spectrumOf(weightOf(treeAt(c.params), 0, 'weight'), p)),
+    [shots, treeAt, p],
   )
   const spectrum = spectra[index]
   const half = Math.floor(p / 2)
   const frequencies = useMemo(() => Array.from({ length: half }, (_, k) => k + 1), [half])
-  // The heatmap: frequency (rows, 1 … ⌊p/2⌋; the constant is left out) by checkpoint.
-  const field = useMemo(() => frequencies.map((k) => spectra.map((s) => s[k])), [frequencies, spectra])
-  const top = useMemo(() => {
-    if (!spectrum) return [] as number[]
-    return frequencies
-      .slice()
-      .sort((a, b) => spectrum[b] - spectrum[a])
-      .slice(0, 5)
-  }, [spectrum, frequencies])
-  const topShare = spectrum ? top.reduce((a, k) => a + spectrum[k], 0) : 0
-
-  // The residues in the plane of the strongest frequency at this checkpoint.
-  const circle = useMemo(
+  const top = useMemo(
     () =>
-      shot && top.length
-        ? circleOf((shot.params as ModularMlpParams).embedding, data.truth.fourierBasis, p, top[0])
-        : null,
-    [shot, top, data, p],
+      spectrum
+        ? frequencies
+            .slice()
+            .sort((a, b) => (spectrum[b] ?? 0) - (spectrum[a] ?? 0))
+            .slice(0, 5)
+        : [],
+    [spectrum, frequencies],
+  )
+  const topShare = spectrum ? top.reduce((a, k) => a + (spectrum[k] ?? 0), 0) : 0
+  const strongestK = top[0]
+  const circle = useMemo(
+    () => (params && strongestK !== undefined ? circleOf(weightOf(params, 0, 'weight'), strongestK) : null),
+    [params, strongestK],
   )
 
-  // One hidden unit over the whole table.
-  const config = result?.config
-  const model = useMemo(() => (config ? ModularMlp(config) : null), [config])
-  const tablePairs = useMemo(() => pairsOf(data.table), [data])
-  const hidden = useMemo(() => {
-    if (!model || !shot) return null
-    const rec = recordActivations((ctx) => model.apply(shot.params as ModularMlpParams, tablePairs, ctx))
-    return rec.activations.hidden as Tensor
-  }, [model, shot, tablePairs])
-  const [neuronPick, setNeuron] = useState<number | null>(null)
-  // By default the unit with the largest outgoing weights at this checkpoint.
-  const strongest = useMemo(() => {
-    if (!shot) return 0
-    const out = (shot.params as ModularMlpParams).out
-    const W = toFlat(unwrap(out) as Tensor)
-    const [h, q] = out.shape
-    let best = 0
-    let bestNorm = -1
-    for (let j = 0; j < h; j++) {
-      let n = 0
-      for (let k = 0; k < q; k++) n += W[j * q + k] ** 2
-      if (n > bestNorm) [best, bestNorm] = [j, n]
-    }
-    return best
-  }, [shot])
-  const width = result?.config.width ?? shown.width
-  const neuron = Math.min(neuronPick ?? strongest, width - 1)
-  const neuronGrid = useMemo(() => {
+  // One hidden unit over the whole table: the first four layers on every pair (a, b).
+  const everyPair = useMemo(() => tensor(Array.from({ length: p * p }, (_, i) => [i % p, Math.floor(i / p)])), [p])
+  const hidden = useMemo(
+    () => (params ? (toArray(nets.hidden.apply(params, everyPair)) as number[][]) : null),
+    [params, nets, everyPair],
+  )
+  // By default the unit with the largest outgoing weights at this checkpoint (columns of the output layer's weight).
+  const strongest = useMemo(() => (params ? item(argmax(sum(square(weightOf(params, 4, 'weight')), 0))) : 0), [params])
+  const [unitPick, setUnit] = useState<number | null>(null)
+  const unit = Math.min(unitPick ?? strongest, width - 1)
+  const unitGrid = useMemo(() => {
     if (!hidden) return null
-    const v = toFlat(hidden)
-    const h = hidden.shape[1]
-    const x = toFlat(data.table.x)
-    const grid = Array.from({ length: p }, () => new Array<number>(p).fill(NaN))
-    for (let i = 0; i < v.length / h; i++) grid[x[2 * i + 1]][x[2 * i]] = v[i * h + neuron]
-    return grid
-  }, [hidden, neuron, data, p])
+    // Rows are b, columns a; division leaves b = 0 out of the table.
+    return Array.from({ length: p }, (_, b) =>
+      Array.from({ length: p }, (_, a) =>
+        shown.op === '/' && b === 0 ? Number.NaN : (hidden[b * p + a]?.[unit] ?? Number.NaN),
+      ),
+    )
+  }, [hidden, unit, p, shown.op])
 
   const c = result?.curves
-  const stepAxis = useAxis({ label: 'step', range: [0, result?.steps ?? shown.steps], key: result?.steps })
-  const accAxis = useAxis({ label: 'accuracy', range: [0, 1] })
-  const lossAxis = useAxis({ label: 'cross-entropy (nats)', log: true, hold: 'union', key: trained.trained })
-  const normAxis = useAxis({ label: 'weight norm ‖θ‖₂', hold: 'union', key: trained.trained })
-  const freqAxis = useAxis({ label: 'frequency k', range: [0.5, half + 0.5], nice: false, integer: true })
-  const shareAxis = useAxis({ label: 'share of embedding power', range: [0, 1] })
-  const ckAxis = useAxis({
-    label: 'step',
-    range: [-0.5 * (shots[1]?.step ?? 1), (shots.at(-1)?.step ?? 1) + 0.5 * (shots[1]?.step ?? 1)],
-    nice: false,
-    key: shots.length,
-  })
-  const cx = useAxis({ label: `cos component (k = ${top[0] ?? '—'})` })
-  const cy = useAxis({ label: 'sin component', equal: cx })
-  const ax = useAxis({ label: 'a', range: [-0.5, p - 0.5], nice: false, integer: true })
-  const bx = useAxis({ label: 'b', range: [-0.5, p - 0.5], nice: false, integer: true, equal: ax })
-  const residues = useMemo(() => Array.from({ length: p }, (_, a) => a), [p])
-  const marker = shot ? <Handle kind="x" at={shot.step} onDrag={pickStep} label={`step ${shot.step}`} /> : null
   const recordIndex = c
     ? Math.max(
         0,
         c.steps.findIndex((s) => s >= (shot?.step ?? 0)),
       )
     : 0
-  const done = result?.step ?? 0
-  const total = trained.trained?.steps ?? settings.steps
-  const player =
-    shots.length > 0 ? (
-      <ControlRow label="4 · checkpoint">
-        <Player
-          label="checkpoint"
-          value={index}
-          onChange={pick}
-          count={shots.length}
-          format={(k) => `step ${shots[k]?.step ?? 0}`}
-        />
-      </ControlRow>
-    ) : null
-  const waiting = (
-    <div className="py-6 text-center text-sm text-muted-foreground">
-      Press Train: this panel follows the checkpoint.
-    </div>
+  const steps = shown.steps
+  const blank = useCallback(
+    (fig: Figure, title: string, x: string, y: string, xMax: number) =>
+      cartesian([lines([{ x: [0, xMax], y: [0, 0], colour: t.grid, width: 0.5 }])], {
+        figure: fig,
+        title,
+        x: { label: x, limits: [0, xMax] },
+        y: { label: y },
+      }),
+    [t],
+  )
+  const title = !result ? (trained.running ? 'training…' : 'press Train to start') : undefined
+  const buildAccuracy = useCallback(
+    (fig: Figure) =>
+      c
+        ? cartesian(
+            [
+              lines([
+                { name: 'train', x: c.steps, y: c.trainAccuracy, colour: tab(t, 0) },
+                { name: 'test', x: c.steps, y: c.testAccuracy, colour: tab(t, 1) },
+              ]),
+            ],
+            {
+              figure: fig,
+              title: 'accuracy',
+              x: { label: 'step', limits: [0, steps] },
+              y: { label: 'accuracy', limits: [0, 1] },
+            },
+          )
+        : blank(fig, title ?? 'accuracy', 'step', 'accuracy', steps),
+    [c, steps, title, blank, t],
+  )
+  const buildLoss = useCallback(
+    (fig: Figure) =>
+      c
+        ? cartesian(
+            [
+              lines([
+                { name: 'train', x: c.steps, y: c.trainLoss.map((v) => Math.max(1e-6, v)), colour: tab(t, 0) },
+                { name: 'test', x: c.steps, y: c.testLoss.map((v) => Math.max(1e-6, v)), colour: tab(t, 1) },
+              ]),
+            ],
+            {
+              figure: fig,
+              title: 'loss',
+              x: { label: 'step', limits: [0, steps] },
+              y: { label: 'cross-entropy (nats)', scale: 'log' },
+            },
+          )
+        : blank(fig, title ?? 'loss', 'step', 'cross-entropy (nats)', steps),
+    [c, steps, title, blank, t],
+  )
+  const buildNorm = useCallback(
+    (fig: Figure) =>
+      c
+        ? cartesian([lines([{ name: '‖θ‖₂', x: c.steps, y: c.weightNorm, colour: tab(t, 2) }])], {
+            figure: fig,
+            title: 'weight norm',
+            legend: false,
+            x: { label: 'step', limits: [0, steps] },
+            y: { label: 'weight norm ‖θ‖₂' },
+          })
+        : blank(fig, title ?? 'weight norm', 'step', 'weight norm ‖θ‖₂', steps),
+    [c, steps, title, blank, t],
   )
 
+  // The spectrum by checkpoint: frequency rows k = 1 … ⌊p/2⌋ (the constant left out), one column per checkpoint.
+  const buildSpectra = useCallback(
+    (fig: Figure) => {
+      if (spectra.length === 0)
+        return blank(fig, title ?? 'embedding spectrum over training', 'step', 'frequency k', steps)
+      const z = frequencies.map((k) => spectra.map((s) => s[k] ?? 0))
+      const hi = Math.max(0.05, ...z.flat())
+      const xs = shots.map((s) => s.step)
+      const gap = (xs[1] ?? 1) - (xs[0] ?? 0)
+      return cartesian(
+        [heatmap(z, { x: xs, y: frequencies, smooth: 'cells', ramp: 'blues', range: [0, hi], label: 'share' })],
+        {
+          figure: fig,
+          title: 'embedding spectrum over training',
+          x: { label: 'step', limits: [(xs[0] ?? 0) - gap / 2, (xs.at(-1) ?? 1) + gap / 2] },
+          y: { label: 'frequency k', limits: [0.5, half + 0.5] },
+        },
+      )
+    },
+    [spectra, frequencies, shots, half, steps, title, blank],
+  )
+  const buildSpectrum = useCallback(
+    (fig: Figure) =>
+      spectrum
+        ? cartesian(
+            [
+              histogram(frequencies, {
+                bins: frequencies.flatMap((k) => [k - 0.4, k + 0.4]),
+                weights: frequencies.map((k) => spectrum[k] ?? 0),
+                name: 'share',
+                colour: tab(t, 0),
+                opacity: 1,
+              }),
+            ],
+            {
+              figure: fig,
+              title: `spectrum at step ${shot?.step ?? 0}`,
+              legend: false,
+              x: { label: 'frequency k', limits: [0.5, half + 0.5] },
+              y: { label: 'share of embedding power', limits: [0, 1] },
+            },
+          )
+        : blank(fig, title ?? 'spectrum at the checkpoint', 'frequency k', 'share of embedding power', half),
+    [spectrum, frequencies, half, shot, title, blank, t],
+  )
+  const buildCircle = useCallback(
+    (fig: Figure) =>
+      circle
+        ? cartesian(
+            [
+              lines([
+                {
+                  name: '0 → p − 1',
+                  x: [...circle.x, circle.x[0] ?? 0],
+                  y: [...circle.y, circle.y[0] ?? 0],
+                  colour: t.muted,
+                  width: 1,
+                },
+              ]),
+              points([{ name: 'residue', x: circle.x, y: circle.y, colour: tab(t, 0), size: 5 }]),
+            ],
+            {
+              figure: fig,
+              aspect: 'equal',
+              legend: false,
+              title: "residues in the top frequency's plane",
+              x: { label: `cos component (k = ${strongestK ?? '—'})` },
+              y: { label: 'sin component' },
+            },
+          )
+        : blank(fig, title ?? "residues in the top frequency's plane", 'cos component', 'sin component', 1),
+    [circle, strongestK, title, blank, t],
+  )
+  const residues = useMemo(() => Array.from({ length: p }, (_, a) => a), [p])
+  const buildUnit = useCallback(
+    (fig: Figure) =>
+      unitGrid
+        ? cartesian(
+            [heatmap(unitGrid, { x: residues, y: residues, smooth: 'cells', ramp: 'blues', label: 'activation' })],
+            {
+              figure: fig,
+              aspect: 'equal',
+              title: `hidden unit ${unit} over the table`,
+              x: { label: 'a', limits: [-0.5, p - 0.5] },
+              y: { label: 'b', limits: [-0.5, p - 0.5] },
+            },
+          )
+        : blank(fig, title ?? 'hidden unit over the table', 'a', 'b', p),
+    [unitGrid, residues, unit, p, title, blank],
+  )
+
+  const marker =
+    shot && result ? (
+      <DraggableLine
+        axis="x"
+        value={shot.step}
+        onChange={pickStep}
+        min={0}
+        max={result.input.steps}
+        label={`step ${shot.step}`}
+      />
+    ) : undefined
+  const status = trained.running
+    ? `${Math.round(trained.progress * values.steps)} / ${values.steps} steps`
+    : result
+      ? `${result.steps} steps trained${result.steps < result.input.steps ? ' (L-BFGS stopped: converged)' : ''}`
+      : ''
+  const player = (
+    <Player
+      controller={playback}
+      stamp={(i) => `checkpoint: step ${shots[Math.min(i, shots.length - 1)]?.step ?? 0}`}
+    />
+  )
+  const opLabel =
+    OPERATIONS.find((o) => o.value === shown.op)
+      ?.label.replace(/a |b/g, '')
+      .trim() ?? shown.op
+
   return (
-    <>
-      <Figure
+    <div className="flex w-full flex-col gap-4">
+      <FigureFrame
+        width="fill"
+        height="auto"
         title="Grokking modular arithmetic"
         purpose="A network fits its training pairs of a ∘ b mod p within a few hundred steps, but only generalises to the held-out pairs much later: weight decay keeps pushing it from memorising towards a solution built from a few Fourier frequencies."
-        state={state}
-        defaultSize="XL"
+        playback={playback}
         controls={
-          <>
-            <TrainControls run={trained as never} progress={done / total} progressText={`${done} / ${total} steps`} />
+          <div className="flex w-full flex-col gap-3">
+            <ControlPanel title="1 · task" columns={3}>
+              <Select label="operation" value={values.op} options={OPERATIONS} onChange={(v) => set({ op: v })} />
+              <Select label="modulus p" value={values.p} options={MODULI} onChange={(v) => set({ p: v })} />
+              <NumberField
+                label="training fraction"
+                value={values.fraction}
+                onChange={(v) => set({ fraction: v })}
+                min={0.3}
+                max={0.8}
+                step={0.05}
+              />
+            </ControlPanel>
+            <ControlPanel title="2 · model" columns={2}>
+              <NumberField
+                label="hidden units"
+                value={values.width}
+                onChange={(v) => set({ width: v })}
+                min={8}
+                max={512}
+                step={1}
+                integer
+                ladder={[64, 128, 256]}
+              />
+              <NumberField
+                label="weight decay λ"
+                value={values.weightDecay}
+                onChange={(v) => set({ weightDecay: v })}
+                min={0}
+                max={10}
+                step={0.001}
+                ladder={[0, 0.001, 0.01, 0.5, 1, 2, 4]}
+              />
+            </ControlPanel>
+            <ControlPanel title="3 · optimiser (full batch)" columns={2}>
+              <Select label="method" value={values.method} options={METHODS} onChange={(v) => set({ method: v })} />
+              {values.method === 'adamw' ? (
+                <NumberField
+                  label="step size"
+                  value={values.stepSize}
+                  onChange={(v) => set({ stepSize: v })}
+                  min={1e-4}
+                  max={0.1}
+                  step={1e-4}
+                  log
+                  ladder={[0.003, 0.01, 0.02]}
+                />
+              ) : (
+                <NumberField
+                  label="memory"
+                  value={values.memory}
+                  onChange={(v) => set({ memory: v })}
+                  min={1}
+                  max={50}
+                  step={1}
+                  integer
+                  ladder={[5, 10, 20]}
+                />
+              )}
+            </ControlPanel>
+            <ControlPanel title="4 · training run" columns={2}>
+              <NumberField
+                label="full-batch steps"
+                value={values.steps}
+                onChange={(v) => set({ steps: v })}
+                min={1}
+                max={10000}
+                step={1}
+                integer
+                ladder={[300, 1000, 1500, 2000, 3000]}
+              />
+              <NumberField
+                label="seed"
+                value={values.seed}
+                onChange={(v) => set({ seed: v })}
+                min={0}
+                max={9999}
+                step={1}
+                integer
+              />
+            </ControlPanel>
+            <TrainBar run={trained} status={status} />
             {player}
-          </>
+          </div>
         }
-        readouts={
-          <>
-            <Readout label="step" value={shot ? shot.step : '—'} />
-            <Readout label="train accuracy" value={c ? pct(c.trainAccuracy[recordIndex]) : '—'} />
-            <Readout label="test accuracy" value={c ? pct(c.testAccuracy[recordIndex]) : '—'} />
-            <Readout label="weight norm" value={c ? f3(c.weightNorm[recordIndex]) : '—'} />
-            <Readout label="train / test pairs" value={`${data.train.x.shape[0]} / ${data.test.x.shape[0]}`} />
-          </>
-        }
-        caption={
-          <>
-            aifn-methods <code>modularArithmetic</code> splits the table of a {shown.op} b mod {p} into a training share
-            of {shown.fraction} and a test rest; <code>grokkingRun</code> trains an MLP (a shared 32-dimensional
-            embedding of the residues, [E_a, E_b] → {width} ReLU units → {p} logits) in the worker by full-batch AdamW
-            (β₂ = 0.98) with decoupled weight decay λ, or by full-batch L-BFGS on the cross-entropy plus (λ/2)‖θ‖²,
-            which heads straight for the regularised minimum instead of drifting to it. The published runs (Power et
-            al., 2022; Nanda et al., 2023) use a 1-layer transformer, p = 97 or 113 and 10⁴–10⁵ steps; this MLP on p =
-            31 with step size 0.01 and λ = 2 is the fastest setting found to grok reliably in a browser: train accuracy
-            reaches 100% by about step 50, test accuracy stays near 0 until about step 300 and then climbs past 80% by
-            step 1500 (about 45 s; 2000 or 3000 steps finish the climb). With λ = 0 the test accuracy stays low for the
-            whole run; a smaller training fraction delays it or prevents it. Drag the step marker or play the
-            checkpoints; the figure below follows.
-          </>
-        }
+        readouts={[
+          { label: 'step', value: shot ? String(shot.step) : '—' },
+          { label: 'train accuracy', value: c ? pct(c.trainAccuracy[recordIndex]) : '—' },
+          { label: 'test accuracy', value: c ? pct(c.testAccuracy[recordIndex]) : '—' },
+          { label: 'weight norm', value: c ? f3(c.weightNorm[recordIndex]) : '—' },
+          { label: 'train / test pairs', value: result ? `${result.train} / ${result.test}` : '—' },
+        ]}
+        caption={`omai-engine's modularArithmetic gives the whole table of a ${opLabel} b mod ${p}, shuffled; a share of ${shown.fraction} trains and the rest tests. The network (a shared ${32}-dimensional embedding of the residues, [E_a, E_b] → ${width} ReLU units → ${p} logits) trains in the page's worker by full-batch AdamW (β₂ = 0.98) with decoupled weight decay λ, or by full-batch L-BFGS on the cross-entropy plus (λ/2)‖θ‖². The published runs (Power et al., 2022; Nanda et al., 2023) use a 1-layer transformer, p = 97 or 113 and 10⁴–10⁵ steps; this MLP on p = 31 with AdamW at 0.01 and λ = 2 groks in a browser: with seed 0, train accuracy reaches 100% by step 50, test accuracy stays near 0 until about step 300, reaches 38% by step 600 and 96% by step 1500 (about 45 s). With λ = 0 the test accuracy stays low; a smaller training fraction delays it or prevents it. For L-BFGS λ is the L2 coefficient itself: λ = 2 collapses the weights to 0 within a few iterations, while λ = 0.001 reaches 98% test accuracy in 300 iterations (about 10 s). Drag the step marker or play the checkpoints; the figure below follows.`}
       >
-        <Plots cols={3} scale={0.6}>
-          <Plot x={stepAxis} y={accAxis} title="accuracy">
-            {c && <Curve name="train" x={c.steps} y={c.trainAccuracy} slot={0} />}
-            {c && <Curve name="test" x={c.steps} y={c.testAccuracy} slot={1} />}
-            {marker}
-          </Plot>
-          <Plot x={stepAxis} y={lossAxis} title="loss">
-            {c && <Curve name="train" x={c.steps} y={c.trainLoss} slot={0} />}
-            {c && <Curve name="test" x={c.steps} y={c.testLoss} slot={1} />}
-            {marker}
-          </Plot>
-          <Plot x={stepAxis} y={normAxis} title="weight norm" legend={false}>
-            {c && <Curve name="‖θ‖₂" x={c.steps} y={c.weightNorm} slot={2} />}
-            {marker}
-          </Plot>
-        </Plots>
-      </Figure>
-      <Figure
+        <div className="grid grid-cols-1 gap-2 md:grid-cols-3">
+          <ResponsiveChart aspect={1.2} build={buildAccuracy} overlay={marker} />
+          <ResponsiveChart aspect={1.2} build={buildLoss} overlay={marker} />
+          <ResponsiveChart aspect={1.2} build={buildNorm} overlay={marker} />
+        </div>
+      </FigureFrame>
+      <FigureFrame
+        width="fill"
+        height="auto"
         title="Inside the network: Fourier features and neurons"
         purpose="Generalisation arrives with structure: the embedding's power concentrates on a few frequencies of ℤ_p, the residues line up on circles in those frequencies' planes, and hidden units become periodic in a and b."
-        defaultSize="XL"
-        hoverReadout={false}
         controls={
-          <>
+          <div className="flex w-full flex-col gap-3">
             {player}
-            <ControlRow label="5 · hidden unit">
-              <div className="flex flex-wrap items-center gap-2">
-                <Slider label="unit" value={neuron} onChange={setNeuron} min={0} max={width - 1} step={1} />
-                {neuronPick !== null && (
-                  <Button size="sm" variant="outline" onClick={() => setNeuron(null)}>
-                    strongest unit
-                  </Button>
-                )}
-              </div>
-            </ControlRow>
-          </>
-        }
-        readouts={
-          <>
-            <Readout label="step" value={shot ? shot.step : '—'} />
-            <Readout label="top frequencies" value={spectrum ? top.slice(0, 3).join(', ') : '—'} />
-            <Readout label="power in the top 5" value={spectrum ? pct(topShare) : '—'} />
-            <Readout label="hidden unit" value={neuronPick === null ? `${neuron} (strongest)` : neuron} />
-          </>
-        }
-        caption={
-          <>
-            Top left: the share of the embedding&apos;s power at each frequency k = 1 … {half} (the constant left out),
-            by checkpoint, from the truth&apos;s <code>spectrum</code>: |DFT|² of each embedding column along the
-            residues (aifn <code>rfft</code>), folded over ±k and summed. Top middle: that spectrum at the checkpoint.
-            Top right: every residue&apos;s embedding projected on the cosine and sine components of the strongest
-            frequency k, joined in the order 0, 1, …, p − 1; when the frequency is used the points lie on an ellipse at
-            angles 2πka/p. Bottom: one hidden unit&apos;s activation over every pair (a, b), recorded by{' '}
-            <code>recordActivations</code> (by default the unit with the largest outgoing weights at this checkpoint).
-            For addition a generalising unit depends on a + b through periodic stripes.
-          </>
-        }
-      >
-        <Plots cols={3} scale={0.55}>
-          <Plot x={ckAxis} y={freqAxis} title="embedding spectrum over training">
-            {spectra.length > 0 && (
-              <Raster
-                x={shots.map((s) => s.step)}
-                y={frequencies}
-                z={field}
-                scale="sequential"
-                range={[0, Math.max(0.05, ...field.flat())]}
-                valueLabel="share"
+            <ControlPanel title="5 · hidden unit" columns={2}>
+              <NumberField
+                label="unit"
+                value={unit}
+                onChange={(v) => setUnit(v)}
+                min={0}
+                max={Math.max(0, width - 1)}
+                step={1}
+                integer
               />
-            )}
-            {marker}
-          </Plot>
-          <Plot x={freqAxis} y={shareAxis} title={`spectrum at step ${shot?.step ?? 0}`} legend={false}>
-            {spectrum && <Bars name="share" x={frequencies} y={frequencies.map((k) => spectrum[k])} slot={0} />}
-          </Plot>
-          <Plot x={cx} y={cy} title="residues in the top frequency's plane" legend={false}>
-            {circle && (
-              <Curve name="0 → p − 1" x={[...circle.x, circle.x[0]]} y={[...circle.y, circle.y[0]]} muted thin />
-            )}
-            {circle && <Points name="residue" x={circle.x} y={circle.y} slot={0} />}
-          </Plot>
-        </Plots>
-        {neuronGrid ? (
-          <Plot x={ax} y={bx} title={`hidden unit ${neuron} over the table`} scale={0.6}>
-            <Raster x={residues} y={residues} z={neuronGrid} scale="sequential" valueLabel="activation" />
-          </Plot>
-        ) : (
-          waiting
-        )}
-      </Figure>
-    </>
+              {unitPick !== null && (
+                <button
+                  type="button"
+                  className="self-end rounded-md border border-input px-2 py-1 text-sm hover:bg-muted"
+                  onClick={() => setUnit(null)}
+                >
+                  strongest unit
+                </button>
+              )}
+            </ControlPanel>
+          </div>
+        }
+        readouts={[
+          { label: 'step', value: shot ? String(shot.step) : '—' },
+          { label: 'top frequencies', value: spectrum ? top.slice(0, 3).join(', ') : '—' },
+          { label: 'power in the top 5', value: spectrum ? pct(topShare) : '—' },
+          { label: 'hidden unit', value: unitPick === null ? `${unit} (strongest)` : String(unit) },
+        ]}
+        caption={`Top left: the share of the embedding's power at each frequency k = 1 … ${half} (the constant left out), by checkpoint: |DFT|² of each embedding column along the residues (omai rfft), folded over ±k, summed over columns and divided by the total power. Top middle: that spectrum at the checkpoint. Top right: every residue's embedding projected on the orthonormalised (qr) cosine and sine components of the strongest frequency k, joined in the order 0, 1, …, p − 1; when the frequency is used the points lie on an ellipse at angles 2πka/p. Bottom: one hidden unit's activation over every pair (a, b), from the first four layers of the network (by default the unit with the largest outgoing weights at this checkpoint). For addition a generalising unit depends on a + b through periodic stripes.`}
+      >
+        <div className="grid grid-cols-1 gap-2 md:grid-cols-3">
+          <ResponsiveChart aspect={1.1} build={buildSpectra} overlay={marker} />
+          <ResponsiveChart aspect={1.1} build={buildSpectrum} />
+          <ResponsiveChart aspect={1.1} build={buildCircle} />
+        </div>
+        <div className="mx-auto w-full max-w-md">
+          <ResponsiveChart aspect={1} build={buildUnit} />
+        </div>
+      </FigureFrame>
+    </div>
   )
 }

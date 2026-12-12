@@ -1,15 +1,25 @@
 ---
-title: Normalising flow
+title: Normalising flows
 kind: concept
 summary: A normalising flow models data as an invertible, differentiable transformation of simple noise, $\xvec = f(\zvec)$. The change-of-variables formula gives the exact log-likelihood, and coupling layers make both the inverse and the Jacobian determinant cheap to compute.
 tags: [deep-learning, generative-models, normalising-flows, density-estimation, jacobian, worked-example]
-aliases: [normalizing flow, flow-based generative model, RealNVP, real NVP, affine coupling layer, additive coupling layer, NICE, Glow, invertible neural network]
+aliases: [Normalising flow, normalizing flow, flow-based generative model, RealNVP, real NVP, affine coupling layer, additive coupling layer, NICE, invertible neural network]
 requires: [change-of-variables, jacobian, determinant]
 partOf: [deep-generative-models]
-related: [autoregressive-generative-models, score-based-generative-models, variational-autoencoder, maximum-entropy-distributions]
-references: [dinh2015, dinh2017, kingma2018, rezende2015, papamakarios2021]
+related:
+  [
+    autoregressive-flows,
+    neural-spline-flows,
+    glow-and-invertible-convolutions,
+    continuous-normalising-flows,
+    autoregressive-generative-models,
+    score-based-generative-models,
+    variational-autoencoder,
+    maximum-entropy-distributions,
+  ]
+references: [dinh2015, dinh2017, kingma2018, rezende2015, papamakarios2021, papamakarios2017maf, kingma2016iaf, durkan2019, chen2018, grathwohl2019, lipman2023, zhai2025tarflow]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-05
 ---
 
 import { NormalisingFlowExplorer } from './NormalisingFlowExplorer'
@@ -17,8 +27,8 @@ import { NormalisingFlowExplorer } from './NormalisingFlowExplorer'
 <Definition>
 A **normalising flow** defines a density on $\reals^d$ by transforming a base distribution $p_{\zvec}$, usually
 $\Gauss(\zeros, \Imat)$, through an invertible, differentiable map $f_{\thetavec} : \reals^d \to \reals^d$:
-$\xvec = f_{\thetavec}(\zvec)$ <Cite id="papamakarios2021" />. The map is a composition $f = f_K \circ \dots \circ
-f_1$ of simple invertible layers. With $\zvec = f^{-1}(\xvec)$ and intermediate values $\hvec_k$, the log-density is
+$\xvec = f_{\thetavec}(\zvec)$ <Cite id="papamakarios2021" />. The map is a composition $f = f_K \circ \dots \circ f_1$
+of simple invertible layers. With $\zvec = f^{-1}(\xvec)$ and intermediate values $\hvec_k$, the log-density is
 
 $$
 \log p_{\xvec}(\xvec) = \log p_{\zvec}\paren{f^{-1}(\xvec)} + \sum_{k=1}^K \log\abs{\det
@@ -30,11 +40,11 @@ and the flow is trained by maximising the exact log-likelihood of the data.
 
 ## Intuition
 
-Start with a Gaussian cloud and deform space until the cloud has the shape of the data. Where the deformation
-compresses volume, probability density rises; where it expands volume, density falls. Invertibility means no
-probability mass is created or lost, so the density of any data point can be computed by mapping it back to the base
-space and correcting for the change in volume along the way. "Normalising" refers to the reverse direction: the flow
-turns the data distribution into a normal one.
+Start with a Gaussian cloud and deform space until the cloud has the shape of the data. Where the deformation compresses
+volume, probability density rises; where it expands volume, density falls. Invertibility means no probability mass is
+created or lost, so the density of any data point can be computed by mapping it back to the base space and correcting
+for the change in volume along the way. "Normalising" refers to the reverse direction: the flow turns the data
+distribution into a normal one.
 
 ## Exact likelihood by change of variables
 
@@ -61,8 +71,8 @@ Flow architectures are designed around these two constraints.
 
 ## Coupling layers
 
-A **coupling layer** splits the input into two parts, $\xvec = (\xvec_A, \xvec_B)$, passes $\xvec_A$ through
-unchanged, and transforms $\xvec_B$ with parameters computed from $\xvec_A$. RealNVP uses an **affine coupling**
+A **coupling layer** splits the input into two parts, $\xvec = (\xvec_A, \xvec_B)$, passes $\xvec_A$ through unchanged,
+and transforms $\xvec_B$ with parameters computed from $\xvec_A$. RealNVP uses an **affine coupling**
 <Cite id="dinh2017" />:
 
 $$
@@ -97,33 +107,50 @@ The off-diagonal block, which contains the derivatives of the networks, never en
 **Mixing the coordinates.** One coupling layer leaves $\xvec_A$ unchanged, so successive layers alternate which part is
 transformed. RealNVP uses checkerboard and channel-wise masks for images, with a multi-scale architecture that factors
 out half of the dimensions at intervals <Cite id="dinh2017" />. NICE, the predecessor, used additive coupling
-($\svec = \zeros$), which preserves volume <Cite id="dinh2015" />. Glow adds learned invertible $1 \times 1$
-convolutions between couplings, a learned permutation of channels whose log-determinant costs $O(c^3)$ for $c$
-channels per layer <Cite id="kingma2018" />.
+($\svec = \zeros$), which preserves volume <Cite id="dinh2015" />.
+<NoteLink to="glow-and-invertible-convolutions">Glow</NoteLink> replaces the fixed permutations between couplings by
+learned invertible $1 \times 1$ convolutions <Cite id="kingma2018" />.
 
 <NormalisingFlowExplorer />
 
 ## Worked example
 
-A two-dimensional flow maps data to base space by one affine coupling: $z_1 = x_1$ and $z_2 = x_2\, e^{s(x_1)} +
-t(x_1)$. Suppose the networks output $s(1) = 0.5$ and $t(1) = -1$. For $\xvec = (1, 2)$:
+A two-dimensional flow maps data to base space by one affine coupling: $z_1 = x_1$ and
+$z_2 = x_2\, e^{s(x_1)} + t(x_1)$. Suppose the networks output $s(1) = 0.5$ and $t(1) = -1$. For $\xvec = (1, 2)$:
 
 - Base point: $z_1 = 1$ and $z_2 = 2e^{0.5} - 1 = 2 \times 1.649 - 1 = 2.297$.
 - Log-determinant of the map from $\xvec$ to $\zvec$: $s(x_1) = 0.5$.
 - Log-density: $\log \Gauss(1; 0, 1) + \log \Gauss(2.297; 0, 1) + 0.5 = -1.419 - 3.557 + 0.5 = -4.477$.
 - Inverse check: $x_2 = (2.297 - (-1))\, e^{-0.5} = 3.297 \times 0.607 = 2.000$.
 
-## Other flow families
+## Flow families
 
-- **Autoregressive flows** transform coordinate $j$ with a scale and shift that depend on coordinates $1, \dots, j - 1$.
-  Their Jacobian is triangular too. They are exact <NoteLink to="autoregressive-generative-models">autoregressive
-  models</NoteLink> with Gaussian conditionals, and one direction (density or sampling) is sequential
-  <Cite id="papamakarios2021" />.
-- **Flows for variational inference** transform the approximate posterior of a <Gloss name="vae" /> to make it more
-  flexible than a diagonal Gaussian <Cite id="rezende2015" />.
-- **Continuous flows** define $f$ as the solution of an <Gloss name="ode" />. The
+Coupling layers are one answer to the two constraints of a cheap inverse and a cheap log-determinant. The other notes of
+this chapter give the other answers, and each keeps the change-of-variables likelihood above.
+
+- **<NoteLink to="autoregressive-flows">Autoregressive flows</NoteLink>** transform coordinate $j$ with a scale and
+  shift computed from all of $x_1, \dots, x_{j-1}$ by a masked network, so one layer conditions $d - 1$ coordinates
+  instead of half of them. The Jacobian is still triangular. One direction becomes sequential: the masked autoregressive
+  flow (MAF) evaluates densities in one pass and samples one coordinate at a time, and the inverse autoregressive flow
+  (IAF) does the reverse <Cite id="papamakarios2017maf" /> <Cite id="kingma2016iaf" />. A coupling layer is the special
+  case that conditions on a fixed half.
+- **<NoteLink to="neural-spline-flows">Neural spline flows</NoteLink>** keep the coupling or autoregressive structure
+  and replace the affine map of each coordinate by a monotone rational-quadratic spline whose knots the network outputs.
+  One layer can then make a unimodal conditional multimodal, and the inverse is still exact, by solving a quadratic
+  <Cite id="durkan2019" />.
+- **<NoteLink to="glow-and-invertible-convolutions">Glow</NoteLink>** is the coupling flow for images: steps of
+  activation normalisation, an invertible $1 \times 1$ convolution that learns how to mix channels, and an affine
+  coupling, in a multi-scale architecture. An <Gloss name="lu" /> parameterisation makes the log-determinant of the
+  convolution cost $O(c)$ for $c$ channels <Cite id="kingma2018" />.
+- **<NoteLink to="continuous-normalising-flows">Continuous normalising flows</NoteLink>** define $f$ as the solution of
+  an <Gloss name="ode" /> with a learned velocity field. The log-determinant becomes the integral of the trace of the
+  field's Jacobian, so the field needs no special structure <Cite id="chen2018" /> <Cite id="grathwohl2019" />. Flow
+  matching trains such a field without solving the ODE <Cite id="lipman2023" />, and the
   <NoteLink to="probability-flow-ode">probability flow ODE</NoteLink> of a
   <NoteLink to="score-based-generative-models">score-based diffusion model</NoteLink> is one.
+- **Flows for variational inference** transform the approximate posterior of a <Gloss name="vae" /> to make it more
+  flexible than a diagonal Gaussian. Planar and radial flows were the first <Cite id="rezende2015" />; IAF scales the
+  idea to high-dimensional latent spaces <Cite id="kingma2016iaf" />.
 
 ## Pitfalls
 
@@ -131,7 +158,8 @@ t(x_1)$. Suppose the networks output $s(1) = 0.5$ and $t(1) = -1$. For $\xvec = 
   $\xvec$, so the latent space is as large as the data and is not a compressed code.
 - **Topology is preserved.** A continuous bijection cannot turn one connected Gaussian blob into several disconnected
   clusters. Flows approximate separated modes with thin bridges of low density.
-- **Discrete data need dequantisation.** Pixel values are integers. A continuous density on them can grow without
-  bound, so uniform noise is added to each value before training <Cite id="papamakarios2021" />.
+- **Discrete data need dequantisation.** Pixel values are integers. A continuous density on them can grow without bound,
+  so uniform noise is added to each value before training <Cite id="papamakarios2021" />.
 - **Sample quality lags.** Flows give exact likelihoods, but their samples have generally been less sharp than those of
-  <Gloss name="gan" plural /> and <Gloss name="diffusion-model">diffusion models</Gloss> of similar size.
+  <Gloss name="gan" plural /> and <Gloss name="diffusion-model">diffusion models</Gloss> of similar size. Large
+  autoregressive flows built from transformers have narrowed the gap <Cite id="zhai2025tarflow" />.

@@ -1,22 +1,21 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  Figure,
-  formatNumber,
-  Handle,
-  int,
-  Plot,
-  Readout,
-  type Segment,
-  Segments,
-  seriesLayers,
-  type SeriesSpec,
-  setting,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
+  DraggablePoints,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  Toggle,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
 import { dist2, kmeans1d, nearest1d, type P } from './geometry'
-import { normal, stream, uniform } from 'aifn-compute/foundation/random'
-import { eigh2 } from 'aifn-compute/numerics/linalg'
+import { orthogonalProcrustes } from 'omai-engine/numerics/geometry'
+import { eigh } from 'omai-engine/numerics/linalg'
+import { Generator } from 'omai-engine/random'
+import { div, matmul, toArray, transpose } from 'omai-engine/tensor'
 
 const N = 400
 const RANGE: [number, number] = [-5, 5]
@@ -28,14 +27,17 @@ const rotate = ([x, y]: P, phi: number): P => [
 
 /** Four elongated clusters strung along a line at 35 degrees. */
 function makeData(): P[] {
-  const g = stream(11)
+  const g = new Generator(11)
   const a = (35 * Math.PI) / 180
   const u: P = [Math.cos(a), Math.sin(a)]
   const v: P = [-u[1], u[0]]
   const offsets = [-2.7, -0.9, 0.9, 2.7]
-  return Array.from({ length: N }, (): P => {
-    const t = offsets[Math.floor(uniform(g) * 4)] + 0.3 * normal(g)
-    const s = 0.8 * normal(g)
+  const cluster = g.uniform([N]).data
+  const along = g.normal([N], 0, 0.3).data
+  const across = g.normal([N], 0, 0.8).data
+  return Array.from({ length: N }, (_, i): P => {
+    const t = offsets[Math.floor(cluster[i] * 4)] + along[i]
+    const s = across[i]
     return [t * u[0] + s * v[0], t * u[1] + s * v[1]]
   })
 }
@@ -59,49 +61,37 @@ function pq(data: P[], k: number, phi: number) {
 
 /** OPQ in the plane: start from the principal axes, then alternate PQ codebooks and the best rotation. */
 function learnRotation(data: P[], k: number): number {
-  const n = data.length
-  const sxx = data.reduce((s, p) => s + p[0] * p[0], 0) / n
-  const sxy = data.reduce((s, p) => s + p[0] * p[1], 0) / n
-  const syy = data.reduce((s, p) => s + p[1] * p[1], 0) / n
-  const [e] = eigh2([
-    [sxx, sxy],
-    [sxy, syy],
-  ]).vectors
-  let phi = Math.atan2(e[1], e[0])
+  // The second-moment matrix XᵀX / n of the (nearly centred) data; omai's eigh is ascending with eigenvectors as
+  // columns, so the principal axis is the second column.
+  const V = toArray(eigh(div(matmul(transpose(data), data), data.length)).eigenvectors) as number[][]
+  let phi = Math.atan2(V[1][1], V[0][1])
   for (let it = 0; it < 15; it++) {
     const { zhat } = pq(data, k, phi)
-    // Orthogonal Procrustes in 2-D: the rotation taking the codewords zhat closest to the data.
-    let dot = 0
-    let cross = 0
-    data.forEach((x, i) => {
-      dot += x[0] * zhat[i][0] + x[1] * zhat[i][1]
-      cross += x[1] * zhat[i][0] - x[0] * zhat[i][1]
-    })
-    phi = Math.atan2(cross, dot)
+    // Orthogonal Procrustes: the R minimising ‖ẑ R − X‖ is R(φ)ᵀ for the rotation taking the codewords closest to the data.
+    const R = toArray(orthogonalProcrustes(zhat, data).rotation) as number[][]
+    phi = Math.atan2(R[0][1], R[0][0])
   }
   return phi
 }
 
 /** Product quantisation in the plane, with an optional learned rotation (OPQ), and asymmetric distances to a query. */
 export function PqPlane({ rotateByDefault = false }: { rotateByDefault?: boolean }) {
-  const state = useFigureState({
-    kParam: int(4, { min: 2, max: 8, step: 1, label: 'codewords per sub-quantiser k', format: (v) => String(v) }),
-    learn: setting(rotateByDefault, 'learned rotation (OPQ)'),
-  })
-  const k = state.kParam
+  const t = useTokens()
+  const { values, set } = useParams({ kParam: 4, learn: rotateByDefault as boolean })
+  const k = values.kParam
   const [query, setQuery] = useState<P>([1.2, -1.6])
   const data = useMemo(() => makeData(), [])
 
   const model = useMemo(() => {
-    const phi = state.learn ? learnRotation(data, k) : 0
+    const phi = values.learn ? learnRotation(data, k) : 0
     const q = pq(data, k, phi)
     const mse = q.recon.reduce((s, r, i) => s + dist2(r, data[i]), 0) / N
-    const baseline = state.learn ? pq(data, k, 0) : q
+    const baseline = values.learn ? pq(data, k, 0) : q
     const mse0 = baseline.recon.reduce((s, r, i) => s + dist2(r, data[i]), 0) / N
     const grid = q.books[0].flatMap((a) => q.books[1].map((b) => rotate([a, b], phi)))
     const used = new Set(q.codes.map(([i, j]) => i * k + j)).size
     return { phi, ...q, mse, mse0, grid, used }
-  }, [data, k, state.learn])
+  }, [data, k, values.learn])
 
   // Asymmetric distance: the exact query against each point's reconstruction.
   const adc = model.recon.map((r) => dist2(r, query))
@@ -110,51 +100,86 @@ export function PqPlane({ rotateByDefault = false }: { rotateByDefault?: boolean
   const trueNn = argmin(exact)
   const adcNn = argmin(adc)
   const truthRank = adc.filter((d) => d < adc[trueNn]).length + 1
-
-  const series = useMemo(
-    (): SeriesSpec[] => [
-      { name: 'data', type: 'scatter', x: data.map((p) => p[0]), y: data.map((p) => p[1]), slot: 0 },
-      {
-        name: `codewords (${k} × ${k})`,
-        type: 'scatter',
-        x: model.grid.map((p) => p[0]),
-        y: model.grid.map((p) => p[1]),
-        emphasis: true,
-      },
-    ],
-    [data, model, k],
-  )
-  const marks: SeriesSpec[] = [
-    { name: 'true nearest', type: 'scatter', x: [data[trueNn][0]], y: [data[trueNn][1]], slot: 1 },
-    { name: 'nearest by ADC', type: 'scatter', x: [data[adcNn][0]], y: [data[adcNn][1]], slot: 2 },
-  ]
-  const segments = useMemo((): Segment[] => data.map((p, i) => ({ from: p, to: model.recon[i] })), [data, model])
   const bits = 2 * Math.log2(k)
 
-  const xAxis = useAxis({ label: 'x₁', range: RANGE })
-  const yAxis = useAxis({ label: 'x₂', range: RANGE, equal: xAxis })
-  return (
-    <Figure
-      title={state.learn ? 'Optimised product quantisation in the plane' : 'Product quantisation in the plane'}
-      state={state}
-      caption={`Each 2-D point is split into two 1-D sub-vectors, and each sub-vector is replaced by the nearest of k values learnt by k-means on that coordinate. The k × k codewords (diamonds) form a grid; thin lines join each point to its reconstruction. The clusters lie along a diagonal, so an axis-aligned grid wastes most codewords on empty space. Switch on the learned rotation to align the grid with the data (OPQ). Drag the query: the asymmetric distance compares the exact query with each reconstruction, and its nearest point can differ from the true nearest.`}
+  const build = useCallback(
+    (fig: Figure) => {
+      // A thin segment from each point to its reconstruction, as one curve broken by NaN.
+      const sx = data.flatMap((p, i) => [p[0], model.recon[i][0], NaN])
+      const sy = data.flatMap((p, i) => [p[1], model.recon[i][1], NaN])
+      return cartesian(
+        [
+          lines([{ name: 'point to reconstruction', x: sx, y: sy, colour: t.muted, width: 1, opacity: 0.7 }]),
+          points([
+            { name: 'data', x: data.map((p) => p[0]), y: data.map((p) => p[1]), colour: t.tab0, size: 5 },
+            {
+              name: `codewords (${k} × ${k})`,
+              x: model.grid.map((p) => p[0]),
+              y: model.grid.map((p) => p[1]),
+              colour: t.fg,
+              symbol: 'diamond',
+              size: 12,
+            },
+            { name: 'true nearest', x: [data[trueNn][0]], y: [data[trueNn][1]], colour: t.tab1, size: 10 },
+            { name: 'nearest by ADC', x: [data[adcNn][0]], y: [data[adcNn][1]], colour: t.tab2, size: 10 },
+          ]),
+        ],
+        { figure: fig, aspect: 'equal', x: { label: 'x₁', limits: RANGE }, y: { label: 'x₂', limits: RANGE } },
+      )
+    },
+    [data, model, k, trueNn, adcNn, t],
+  )
 
-      readouts={
+  return (
+    <FigureFrame
+      width="fill"
+      height="auto"
+      title={values.learn ? 'Optimised product quantisation in the plane' : 'Product quantisation in the plane'}
+      caption={`Each 2-D point is split into two 1-D sub-vectors, and each sub-vector is replaced by the nearest of k values learnt by k-means on that coordinate. The k × k codewords (diamonds) form a grid; thin lines join each point to its reconstruction. The clusters lie along a diagonal, so an axis-aligned grid wastes most codewords on empty space. Switch on the learned rotation to align the grid with the data (OPQ). Drag the query: the asymmetric distance compares the exact query with each reconstruction, and its nearest point can differ from the true nearest.`}
+      controls={
         <>
-          <Readout label="code size" value={`${formatNumber(bits)} bits`} />
-          <Readout label="mean squared error" value={formatNumber(model.mse)} />
-          {state.learn && <Readout label="without rotation" value={formatNumber(model.mse0)} />}
-          {state.learn && <Readout label="rotation" value={`${formatNumber((model.phi * 180) / Math.PI)}°`} />}
-          <Readout label="codewords used" value={`${model.used} of ${k * k}`} />
-          <Readout label="ADC rank of true nearest" value={String(truthRank)} />
+          <NumberField
+            label="codewords per sub-quantiser k"
+            value={k}
+            onChange={(v) => set({ kParam: v })}
+            min={2}
+            max={8}
+            step={1}
+            integer
+          />
+          <Toggle label="learned rotation (OPQ)" value={values.learn} onChange={(v) => set({ learn: v })} />
         </>
       }
+      readouts={[
+        { label: 'code size', value: `${formatNumber(bits)} bits` },
+        { label: 'mean squared error', value: formatNumber(model.mse) },
+        ...(values.learn
+          ? [
+              { label: 'without rotation', value: formatNumber(model.mse0) },
+              { label: 'rotation', value: `${formatNumber((model.phi * 180) / Math.PI)}°` },
+            ]
+          : []),
+        { label: 'codewords used', value: `${model.used} of ${k * k}` },
+        { label: 'ADC rank of true nearest', value: String(truthRank) },
+      ]}
     >
-      <Plot x={xAxis} y={yAxis}>
-        {seriesLayers([...series, ...marks])}
-        <Segments segments={segments} />
-        <Handle kind="point" at={query} label="query" onDrag={(p) => setQuery(p)} />
-      </Plot>
-    </Figure>
+      <div className="mx-auto w-full max-w-lg">
+        <ResponsiveChart
+          square
+          build={build}
+          overlay={
+            <DraggablePoints
+              points={[query]}
+              colour={t.fg}
+              labels={['query']}
+              onChange={(moved) => {
+                const q = moved[0]
+                if (q) setQuery([q[0], q[1]])
+              }}
+            />
+          }
+        />
+      </div>
+    </FigureFrame>
   )
 }

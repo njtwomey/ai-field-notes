@@ -1,26 +1,21 @@
-import { useContext, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo } from 'react'
+import { cartesian, histogram, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  Bars,
-  choice,
-  Curve,
-  Figure,
-  float,
-  formatNumber,
-  FrameContext,
-  int,
+  FigureFrame,
+  NumberField,
   Player,
-  Plot,
-  Points,
-  Raster,
-  Readout,
-  useAxis,
-  useComputed,
-  useFigureState,
-} from 'aifn-render'
-import { pinwheel } from 'aifn-methods/data/synthetic'
-import { child, integers, standardNormals, stream } from 'aifn-compute/foundation/random'
-import { toFlat } from 'aifn-compute/foundation/tensor'
-import { assignNearest, kmeansPlusPlus, lloydUpdate } from 'aifn-compute/numerics/neighbours'
+  ResponsiveChart,
+  Select,
+  useParams,
+  usePlayback,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { nearestCentres } from 'omai-engine/cluster'
+import { codebookCollapseTrace, type CollapseInit } from '../_shared/codebook-study'
+import { codeCellLayers } from '../_shared/codeCells'
+import { pointCloud } from '../_shared/data'
 
 type P = [number, number]
 
@@ -30,179 +25,222 @@ const PANEL = 300
 const GRID = Array.from({ length: 61 }, (_, i) => -SPAN + (2 * SPAN * i) / 60)
 const GRID_ROWS = GRID.flatMap((y) => GRID.map((x) => [x, y]))
 
-/** Plots inside a Figure take the frame's height; this gives the plots inside it a fixed height instead. */
-function FixedHeight({ height, children }: { height: number; children: ReactNode }) {
-  const frame = useContext(FrameContext)
-  return <FrameContext.Provider value={{ ...frame, height }}>{children}</FrameContext.Provider>
-}
-
 /** Fixed encoder outputs: the encoder is frozen, so only the codebook learns. */
-const OUTPUTS: P[] = (() => {
-  const x = toFlat(pinwheel(stream('vq-vae/collapse'), { n: N, arms: 4, noise: 0.05 }).x)
-  return Array.from({ length: N }, (_, i) => [x[2 * i], x[2 * i + 1]])
-})()
+const OUTPUTS: P[] = pointCloud({ kind: 'pinwheel', n: N, arms: 4, noise: 0.05, path: 'vq-vae/collapse' }).x.map(
+  (r): P => [r[0] ?? 0, r[1] ?? 0],
+)
 
-type Step = { codes: P[]; sizes: Float64Array; error: number; reset: number[] }
-
-/**
- * Codebook learning with the encoder frozen. Each step assigns every encoder output to its nearest code and moves each
- * code a fraction `rate` of the way to the mean of its outputs, which is a gradient step on the codebook loss. A code
- * with no outputs has zero gradient and stays put. With resets, every `every` steps each such code is moved onto a
- * randomly chosen encoder output.
- */
-function trace(o: {
-  k: number
-  init: string
-  spread: number
-  rate: number
-  every: number
-  steps: number
-  seed: number
-}) {
-  const s = stream(`vq-vae/collapse/${o.seed}`)
-  let codes: P[]
-  if (o.init === 'kmeans++') {
-    const c = toFlat(kmeansPlusPlus(child(s, 'init'), OUTPUTS, o.k).centroids)
-    codes = Array.from({ length: o.k }, (_, j) => [c[2 * j], c[2 * j + 1]])
-  } else {
-    const z = standardNormals(child(s, 'init'), 2 * o.k)
-    codes = Array.from({ length: o.k }, (_, j) => [o.spread * z[2 * j], o.spread * z[2 * j + 1]])
-  }
-  const out: Step[] = []
-  let reset: number[] = []
-  for (let t = 0; t <= o.steps; t++) {
-    const a = assignNearest(OUTPUTS, codes)
-    const sizes = Float64Array.from(toFlat(a.sizes))
-    out.push({ codes, sizes, error: a.inertia / N, reset })
-    if (t === o.steps) break
-    const means = toFlat(lloydUpdate(OUTPUTS, a.labels, codes).centroids)
-    codes = codes.map((e, j) => [e[0] + o.rate * (means[2 * j] - e[0]), e[1] + o.rate * (means[2 * j + 1] - e[1])])
-    reset = []
-    if (o.every > 0 && (t + 1) % o.every === 0) {
-      codes = codes.map((e, j) => {
-        if (sizes[j] > 0) return e
-        reset.push(j)
-        return OUTPUTS[integers(child(s, 'reset', t, j), N)]
-      })
-    }
-  }
-  return out
-}
+const INITS: { value: CollapseInit; label: string }[] = [
+  { value: 'random', label: 'random normal' },
+  { value: 'kmeans++', label: 'k-means++ on the encoder outputs' },
+]
+const SIZES: { value: number; label: string }[] = [8, 16, 32].map((k) => ({ value: k, label: String(k) }))
 
 export function CodebookCollapse() {
-  const state = useFigureState({
-    k: choice([8, 16, 32], 16, { label: 'codebook size K' }),
-    init: choice(
-      [
-        { value: 'random', label: 'random normal' },
-        { value: 'kmeans++', label: 'k-means++ on the encoder outputs' },
-      ],
-      'random',
-      { label: 'initial codebook' },
-    ),
-    spread: float(3, { ge: 0.05, le: 6, suggestions: [0.1, 1, 3], label: 'random spread (standard deviation)' }),
-    every: int(0, { ge: 0, le: 50, suggestions: [0, 5, 20], label: 'reset unused codes every (0: never)' }),
-    rate: float(0.3, { ge: 0.05, le: 1, suggestions: [0.1, 0.3, 1], label: 'step size' }),
-    steps: int(40, { ge: 5, le: 200, suggestions: [40, 100], label: 'steps' }),
-    seed: int(1, { ge: 1, le: 999, label: 'seed' }),
+  const tokens = useTokens()
+  const { values, set } = useParams({
+    k: 16,
+    init: 'random' as CollapseInit,
+    spread: 3,
+    every: 0,
+    rate: 0.3,
+    steps: 40,
+    seed: 325,
   })
-  const { k, init, spread, every, rate, steps, seed } = state
+  const { k, init, spread, every, rate, steps, seed } = values
 
-  const run = useComputed(
-    () => trace({ k, init, spread, rate, every, steps, seed }),
+  const path = useMemo(
+    () => codebookCollapseTrace(OUTPUTS, { k, init, spread, rate, every, steps, seed }),
     [k, init, spread, rate, every, steps, seed],
   )
-  const path = run.value
-  const key = `${k}|${init}|${spread}|${every}|${rate}|${steps}|${seed}`
-  const [pos, setPos] = useState({ key, step: 0 })
-  const step = pos.key === key ? Math.min(pos.step, path.length - 1) : 0
+  const playback = usePlayback(path.length, { fps: 60 })
+  const { pause, seek } = playback
+  useEffect(() => {
+    pause()
+    seek(0)
+  }, [path, pause, seek])
+  const step = Math.min(playback.frame, path.length - 1)
   const now = path[step]
 
-  const cells = useMemo(() => {
-    const labels = toFlat(assignNearest(GRID_ROWS, now.codes).labels)
-    return GRID.map((_, r) => labels.slice(r * GRID.length, (r + 1) * GRID.length))
-  }, [now.codes])
+  const palette = useMemo(
+    () => [tokens.tab0, tokens.tab1, tokens.tab2, tokens.tab3, tokens.tab4, tokens.tab5, tokens.tab6, tokens.tab7],
+    [tokens],
+  )
+  const cells = useMemo(
+    () =>
+      codeCellLayers(nearestCentres(GRID_ROWS, now.codes).labels, GRID, k, palette, { opacity: 0.12, edge: tokens.fg }),
+    [now.codes, k, palette, tokens],
+  )
   const outputs = useMemo(() => ({ x: OUTPUTS.map((p) => p[0]), y: OUTPUTS.map((p) => p[1]) }), [])
   const split = useMemo(() => {
     const live = { x: [] as number[], y: [] as number[] }
     const dead = { x: [] as number[], y: [] as number[] }
     now.codes.forEach((e, j) => {
-      const into = now.sizes[j] > 0 ? live : dead
+      const into = (now.usage[j] ?? 0) > 0 ? live : dead
       into.x.push(e[0])
       into.y.push(e[1])
     })
     return { live, dead }
   }, [now])
-  const used = now.sizes.filter((c) => c > 0).length
-  const perplexity = useMemo(() => {
-    let h = 0
-    for (const c of now.sizes) if (c > 0) h -= (c / N) * Math.log(c / N)
-    return Math.exp(h)
-  }, [now.sizes])
+  const used = now.used
   const usage = useMemo(() => {
-    const order = Array.from(now.sizes, (c, j) => ({ c, j })).sort((a, b) => b.c - a.c)
-    return { x: order.map((_, i) => i + 1), y: order.map((o) => o.c / N) }
-  }, [now.sizes])
-  const usedCurve = useMemo(
-    () => ({ x: path.map((_, t) => t), y: path.map((p) => p.sizes.filter((c) => c > 0).length) }),
-    [path],
+    const order = [...now.usage].sort((a, b) => b - a)
+    return { x: order.map((_, i) => i + 1), y: order }
+  }, [now.usage])
+  const usedCurve = useMemo(() => ({ x: path.map((_, t) => t), y: path.map((p) => p.used) }), [path])
+
+  const buildLatent = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          ...cells,
+          points([{ name: 'encoder outputs', ...outputs, colour: tokens.muted, size: 3, opacity: 0.7 }]),
+          points([{ name: 'codes in use', ...split.live, colour: tokens.fg, size: 9 }]),
+          points([{ name: 'dead codes', ...split.dead, colour: tokens.tab7, size: 9 }]),
+        ],
+        {
+          figure: fig,
+          aspect: 'equal',
+          x: { label: 'latent z₁', limits: [-SPAN, SPAN] },
+          y: { label: 'latent z₂', limits: [-SPAN, SPAN] },
+        },
+      ),
+    [cells, outputs, split, tokens],
+  )
+  const buildUsage = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          histogram(usage.x, {
+            bins: usage.x.flatMap((i) => [i - 0.4, i + 0.4]),
+            weights: usage.y,
+            name: 'share',
+            colour: tokens.tab0,
+            opacity: 1,
+          }),
+          lines([
+            {
+              name: 'uniform 1/K',
+              x: [0.5, k + 0.5],
+              y: [1 / k, 1 / k],
+              colour: tokens.muted,
+              dash: 'dashed',
+              width: 1,
+              opacity: 0.7,
+            },
+          ]),
+        ],
+        {
+          figure: fig,
+          x: { label: 'code, most used first', limits: [0.5, k + 0.5] },
+          y: { label: 'share of encoder outputs', limits: [0, 0.5] },
+        },
+      ),
+    [usage, k, tokens],
+  )
+  const buildUsed = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([{ name: 'codes in use', ...usedCurve, colour: tokens.tab0 }]),
+          points([{ name: 'step played', x: [step], y: [used], colour: tokens.fg, size: 7 }]),
+        ],
+        {
+          figure: fig,
+          x: { label: 'step', limits: [0, steps] },
+          y: { label: 'codes in use', limits: [0, k] },
+        },
+      ),
+    [usedCurve, step, used, steps, k, tokens],
   )
 
-  const x = useAxis({ label: 'latent z₁', range: [-SPAN, SPAN] })
-  const y = useAxis({ label: 'latent z₂', range: [-SPAN, SPAN], equal: x })
-  const bx = useAxis({ label: 'code, most used first', range: [0.5, k + 0.5] })
-  const by = useAxis({ label: 'share of encoder outputs', range: [0, 0.5] })
-  const ux = useAxis({ label: 'step', range: [0, steps] })
-  const uy = useAxis({ label: 'codes in use', range: [0, k] })
-
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Dead codes and resets"
-      state={state}
-      defaultSize="L"
-      caption={`Codebook learning with the encoder frozen: ${N} fixed encoder outputs (grey) and K codes, with the latent space shaded by the nearest code. Each step assigns every encoder output to its nearest code and moves each code a fraction of the way (the step size) to the mean of its outputs, which is a gradient step on the codebook loss. Black dots are codes in use; red dots are dead codes, which no encoder output chooses. A dead code's codebook loss is zero, so it never moves. Started from a wide random normal (standard deviation 3), many codes fall outside the data and stay dead: with K = 16 and seed 1, 10 codes are in use at the start and still 10 after 40 steps (6 to 10, depending on the seed). Resetting every unused code onto a random encoder output every 5 steps brings all 16 into use at the first reset and lowers the mean quantisation error ‖z_e − z_q‖² from 0.25 to 0.09. Starting from k-means++ on the encoder outputs uses every code from the first step and ends at 0.07. Top right: the share of encoder outputs per code, most used first. Bottom right: the number of codes in use over the steps.`}
+      playback={playback}
+      caption={`Codebook learning with the encoder frozen: ${N} fixed encoder outputs (grey) and K codes, with the latent space shaded by the nearest code. Each step assigns every encoder output to its nearest code and moves each code a fraction of the way (the step size) to the mean of its outputs, a damped k-means update that a step on the codebook loss approximates. Black dots are codes in use; red dots are dead codes, which no encoder output chooses. A dead code's codebook loss is zero, so it never moves. Started from a wide random normal (standard deviation 3), many codes fall outside the data and stay dead: with K = 16 and the default seed, 10 codes are in use at the start and still 10 after 40 steps (3 to 10 at the start over seeds 1 to 7). Restarting every unused code on a random encoder output every 5 steps brings all 16 into use at the first restart, and after 40 steps the mean quantisation error ‖z_e − z_q‖² is 0.11 instead of 0.24. Starting from k-means++ on the encoder outputs uses every code from the first step and ends at 0.06. Top right: the share of encoder outputs per code, most used first. Bottom right: the number of codes in use over the steps.`}
       controls={
-        <Player
-          value={step}
-          onChange={(s) => setPos({ key, step: s })}
-          count={path.length}
-          label="step"
-          format={(s) => `step ${s} of ${path.length - 1}`}
-        />
+        <div className="flex w-full flex-col gap-3">
+          <div className="flex flex-wrap gap-3">
+            <Select label="codebook size K" value={k} options={SIZES} onChange={(v) => set({ k: v })} />
+            <Select label="initial codebook" value={init} options={INITS} onChange={(v) => set({ init: v })} />
+            <NumberField
+              label="random spread (standard deviation)"
+              value={spread}
+              onChange={(v) => set({ spread: v })}
+              min={0.05}
+              max={6}
+              ladder={[0.1, 1, 3]}
+              slider={false}
+            />
+            <NumberField
+              label="restart unused codes every (0: never)"
+              value={every}
+              onChange={(v) => set({ every: v })}
+              min={0}
+              max={50}
+              integer
+              ladder={[0, 5, 20]}
+              slider={false}
+            />
+            <NumberField
+              label="step size"
+              value={rate}
+              onChange={(v) => set({ rate: v })}
+              min={0.05}
+              max={1}
+              ladder={[0.1, 0.3, 1]}
+              slider={false}
+            />
+            <NumberField
+              label="steps"
+              value={steps}
+              onChange={(v) => set({ steps: v })}
+              min={5}
+              max={200}
+              integer
+              ladder={[40, 100]}
+              slider={false}
+            />
+            <NumberField
+              label="seed"
+              value={seed}
+              onChange={(v) => set({ seed: v })}
+              min={1}
+              max={999}
+              integer
+              slider={false}
+            />
+          </div>
+          <Player controller={playback} stamp={(s) => `step ${s} of ${path.length - 1}`} />
+        </div>
       }
-      readouts={
-        <>
-          <Readout label="codes in use" value={`${used} of ${k}`} />
-          <Readout label="perplexity of code use" value={formatNumber(perplexity)} />
-          <Readout label="mean ‖z_e − z_q‖²" value={formatNumber(now.error)} />
-          <Readout label="codes reset at this step" value={String(now.reset.length)} />
-        </>
-      }
+      readouts={[
+        { label: 'codes in use', value: `${used} of ${k}` },
+        { label: 'perplexity of code use', value: formatNumber(now.perplexity) },
+        { label: 'mean ‖z_e − z_q‖²', value: formatNumber(now.error) },
+        { label: 'codes restarted at this step', value: String(now.restarted.length) },
+      ]}
     >
       <div className="grid grid-cols-1 gap-4 md:grid-cols-[3fr_2fr]">
-        <FixedHeight height={PANEL}>
-          <Plot x={x} y={y}>
-            <Raster name="code cells" x={GRID} y={GRID} z={cells} scale="categorical" fillOpacity={0.12} boundary />
-            <Points name="encoder outputs" x={outputs.x} y={outputs.y} muted dense />
-            <Points name="codes in use" x={split.live.x} y={split.live.y} emphasis size={9} live />
-            <Points name="dead codes" x={split.dead.x} y={split.dead.y} tone="destructive" size={9} live />
-          </Plot>
-        </FixedHeight>
-        <div className="grid grid-rows-2 gap-2">
-          <FixedHeight height={PANEL / 2 - 4}>
-            <Plot x={bx} y={by}>
-              <Bars name="share" x={usage.x} y={usage.y} slot={0} />
-              <Curve name="uniform 1/K" x={[0.5, k + 0.5]} y={[1 / k, 1 / k]} muted dashed />
-            </Plot>
-          </FixedHeight>
-          <FixedHeight height={PANEL / 2 - 4}>
-            <Plot x={ux} y={uy}>
-              <Curve name="codes in use" x={usedCurve.x} y={usedCurve.y} slot={0} />
-              <Points name="step played" x={[step]} y={[used]} emphasis size={7} live />
-            </Plot>
-          </FixedHeight>
+        <ResponsiveChart className="min-w-0" aspect={430 / PANEL} narrowAspect={350 / PANEL} build={buildLatent} />
+        <div className="grid min-w-0 grid-rows-2 gap-2">
+          <ResponsiveChart
+            className="min-w-0"
+            aspect={290 / (PANEL / 2 - 4)}
+            narrowAspect={350 / 146}
+            build={buildUsage}
+          />
+          <ResponsiveChart
+            className="min-w-0"
+            aspect={290 / (PANEL / 2 - 4)}
+            narrowAspect={350 / 146}
+            build={buildUsed}
+          />
         </div>
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

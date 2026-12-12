@@ -1,26 +1,189 @@
 ---
-title: 'Diffusion for discrete data'
+title: 'Discrete diffusion'
 kind: concept
-summary: 'Discrete diffusion corrupts tokens by a Markov chain, most often by masking each token with growing probability, and trains a network to predict the originals. Sampling unmasks several tokens per step, a parallel alternative to left-to-right language models.'
-tags: [generative-models, diffusion-models, language-models]
-aliases: ['masked diffusion', 'absorbing-state diffusion', 'D3PM', 'diffusion language model']
-requires: [denoising-diffusion-probabilistic-models, masked-language-modelling]
-related: [masked-generative-image-transformers, autoregressive-transformer-language-model]
-references: []
-status: stub
-updated: 2026-10-17
+summary: 'Discrete diffusion corrupts sequences of tokens by a Markov chain over the vocabulary, usually by replacing tokens with a mask, and trains a network to undo it. Masked diffusion''s loss is a weighted masked-token cross-entropy; sampling unmasks many tokens per step in any order.'
+tags: [deep-learning, generative-models, diffusion-models, language-models, worked-example]
+aliases: ['masked diffusion', 'masked diffusion language model', 'D3PM', 'MDLM', 'absorbing-state diffusion', 'diffusion language model', 'LLaDA', 'SEDD']
+requires: [denoising-diffusion-probabilistic-models, masked-language-modelling, markov-chain]
+related: [masked-generative-image-transformers, autoregressive-transformer-language-model, evidence-lower-bound, cross-entropy-and-perplexity, speculative-decoding, diffusion-design-space, encoder-only-transformers]
+references: [austin2021d3pm, sahoo2024mdlm, shi2024md4, lou2024sedd, nie2025llada, chang2022maskgit, kingma2021vdm]
+status: draft
+updated: 2026-12-05
 ---
 
+import { UnmaskingSampler } from './UnmaskingSampler'
+
 <Definition>
-To be written.
+**Discrete diffusion** is diffusion on data made of tokens from a finite vocabulary of $V$ symbols, such as text or
+quantised images <Cite id="austin2021d3pm" />. The forward process corrupts each token of a sequence
+$\xvec = (x^1, \dots, x^L)$ by a continuous-time <NoteLink to="markov-chain">Markov chain</NoteLink> over the
+vocabulary, until at $t = 1$ the sequence carries no information about the data. A network learns the reverse process.
+In **masked** (or **absorbing-state**) diffusion, the most used form, the vocabulary gains one extra mask symbol
+$\mathtt{m}$: at time $t \in [0, 1]$ each token has independently been replaced by $\mathtt{m}$ with probability $m(t)$,
+where $m(0) = 0$, $m(1) = 1$, and a masked token stays masked. The network predicts the original token at every masked
+position, and sampling starts from a fully masked sequence and reveals tokens over a chosen number of steps.
 </Definition>
 
 ## Intuition
 
+Gaussian diffusion corrupts by adding noise and generates by removing it a little at a time. Tokens have no "little
+noise": a word is either right or replaced. Discrete diffusion corrupts by replacement instead. In masked diffusion the
+corruption at time $t$ hides a fraction $m(t)$ of the tokens, and generation runs the corruption backwards: a fully
+masked sequence gains tokens step by step, each step filling in some of the masks given everything already revealed.
+
+The denoiser is a bidirectional transformer that sees the partly masked sequence and outputs a distribution over the
+vocabulary at each masked position. That is the task of <NoteLink to="masked-language-modelling">masked language
+modelling</NoteLink>, with two differences: the masking rate is drawn anew for each training sequence, anywhere from
+nearly 0 to 1, and the loss at each rate has a weight that makes the total an evidence lower bound on the
+log-likelihood. With a likelihood bound, a masked diffusion model is a generative model of whole sequences, not only a
+feature extractor.
+
+Generation differs from an <NoteLink to="autoregressive-transformer-language-model">autoregressive language
+model</NoteLink> in two ways. Tokens can appear in any order, so the model can fill in the middle of a text or revise a
+plan from both sides. Several tokens are revealed per step, so a sequence of $L$ tokens can take fewer than $L$ network
+evaluations. The price is that tokens revealed in the same step are drawn independently given the rest.
+
 ## Details
+
+### Forward processes
+
+For one token, write a state as a one-hot vector $\evec_x$, a row of length $V$. Austin et al. define the forward
+process by transition matrices: $q(x_t \mid x_{t-1}) = \mathrm{Cat}(\evec_{x_{t-1}}\Qmat_t)$, where row $i$ of $\Qmat_t$
+gives the probabilities of moving from symbol $i$ to every symbol <Cite id="austin2021d3pm" />. Two choices dominate.
+
+- **Uniform.** $\Qmat_t = (1 - \beta_t)\Imat + \beta_t \ones\ones\transpose / V$: with probability $\beta_t$ the token
+  is resampled uniformly from the vocabulary. The end state is uniform noise.
+- **Absorbing.** $\Qmat_t = (1 - \beta_t)\Imat + \beta_t \ones\evec_{\mathtt{m}}\transpose$: with probability $\beta_t$
+  the token becomes $\mathtt{m}$, and $\mathtt{m}$ maps to itself. The end state is all masks.
+
+Austin et al. found the absorbing process best for text, and noted that its loss contains BERT's masked-token objective
+as a special case <Cite id="austin2021d3pm" />. Composing the absorbing steps gives the closed form used below: at time
+$t$, a token is still $x$ with probability $1 - m(t)$ and is $\mathtt{m}$ with probability $m(t)$, where $m$ is the
+**masking schedule**.
+
+### The masked-diffusion loss
+
+The reverse step from time $t$ to an earlier time $s < t$ has a simple exact posterior. Given the data token $x$ and the
+state $z_t$:
+
+- if $z_t \ne \mathtt{m}$, then $z_t = x$ and $z_s = x$ with certainty, since unmasked tokens were never masked at the
+  earlier time;
+- if $z_t = \mathtt{m}$, then $z_s = x$ with probability $\frac{m(t) - m(s)}{m(t)}$ (the token was masked between $s$
+  and $t$) and $z_s = \mathtt{m}$ with probability $\frac{m(s)}{m(t)}$.
+
+The model replaces the unknown $x$ by its prediction. A network $f_{\thetavec}(\zvec_t)$ outputs at each masked position
+$i$ a distribution $p_{\thetavec}(\cdot \mid \zvec_t, i)$ over the $V$ real symbols, and the model's reverse step
+reveals position $i$ with probability $\frac{m(t) - m(s)}{m(t)}$ and then draws its symbol from that distribution. The
+two steps agree on the probability of staying masked, so the <NoteLink to="kullback-leibler-divergence">KL
+divergence</NoteLink> between them at a masked position has only one term. Write $a = \frac{m(t) - m(s)}{m(t)}$. The
+exact posterior puts mass $a$ on $x$ and $1 - a$ on $\mathtt{m}$; the model puts $a\,p_{\thetavec}(v \mid \zvec_t, i)$
+on each symbol $v$ and $1 - a$ on $\mathtt{m}$. Hence
+
+$$
+\begin{aligned}
+\mathrm{KL} &= a \log\frac{a}{a\,p_{\thetavec}(x \mid \zvec_t, i)} + (1 - a)\log\frac{1 - a}{1 - a} \\
+&= -a\log p_{\thetavec}(x \mid \zvec_t, i).
+\end{aligned}
+$$
+
+The diffusion <NoteLink to="evidence-lower-bound">evidence lower bound</NoteLink> sums these terms over the reverse
+steps. As the steps shrink, $a \approx m'(t)\,dt / m(t)$, and the sum becomes an integral <Cite id="sahoo2024mdlm" />
+<Cite id="shi2024md4" />:
+
+$$
+\begin{aligned}
+-\log p_{\thetavec}(\xvec) &\le \int_0^1 \frac{m'(t)}{m(t)}\, \ell(t)\, dt, \\
+\ell(t) &= \expect_{\zvec_t \sim q(\cdot \mid \xvec)}\brack{\sum_{i:\, z_t^i = \mathtt{m}} -\log p_{\thetavec}(x^i \mid \zvec_t, i)},
+\end{aligned}
+$$
+
+Here $\ell(t)$ is the expected cross-entropy summed over the masked positions at time $t$. The training loss is a Monte
+Carlo estimate of the right-hand side. Draw $t$ uniformly, mask each token with probability $m(t)$, compute the
+cross-entropy at the masked positions only, and weight it by $m'(t)/m(t)$. For the linear schedule $m(t) = t$ the weight
+is $1/t$. Lightly masked sequences, with few masked tokens and an easy prediction task, get a large weight per token;
+heavily masked ones get weight near 1.
+
+Two properties follow. The bound does not depend on the shape of the schedule: substituting $u = m(t)$ turns it into
+$\int_0^1 u^{-1}\, \expect_u[\cdot]\, du$, so the schedule only changes the variance of the estimate, as for continuous
+diffusion <Cite id="kingma2021vdm" /> <Cite id="shi2024md4" />. And the network never needs a time input: the fraction
+of masks in $\zvec_t$ already says how far the corruption has gone.
+
+### Sampling
+
+The sampler starts from $L$ masks at $t = 1$ and runs $K$ steps down a grid $1 = t_0 > t_1 > \dots > t_K = 0$. At each
+step every masked position is revealed with probability $\frac{m(t_{k-1}) - m(t_k)}{m(t_{k-1})}$, its symbol drawn from
+the network's prediction, and revealed tokens are never changed. Each step reveals $L\,(m(t_{k-1}) - m(t_k))$ tokens in
+expectation. A cosine schedule $m(t) = \sin(\pi t / 2)$ reveals few tokens early, when nothing is known, and many late.
+
+<UnmaskingSampler />
+
+Practical samplers often depart from the random order.
+<NoteLink to="masked-generative-image-transformers">MaskGIT</NoteLink>, a masked generative image transformer over
+quantised image tokens, predicts every masked position at each step and keeps the predictions it is most confident
+about, masking the rest again <Cite id="chang2022maskgit" />. LLaDA uses the same low-confidence remasking for text
+<Cite id="nie2025llada" />. Confidence ordering tends to fill easy, predictable tokens first and leaves hard choices
+until more context is in place.
+
+### Other discrete diffusions
+
+Uniform-noise processes let the model change a token after it has been revealed, which masked diffusion cannot. Score
+entropy discrete diffusion (SEDD) learns, instead of a denoising distribution, the ratios $p_t(\yvec)/p_t(\xvec)$
+between the probabilities of sequences that differ in one token, the discrete analogue of the score
+<Cite id="lou2024sedd" />. On text, masked diffusion with the simple loss above matched or beat it: on OpenWebText, MDLM
+reached a perplexity bound of 23.21 against SEDD's 24.10 and an autoregressive transformer's 17.54
+<Cite id="sahoo2024mdlm" />.
+
+### Scale
+
+LLaDA is a masked diffusion <Gloss name="language-model">language model</Gloss> with 8 billion parameters, trained on
+2.3 trillion tokens with the $1/t$-weighted loss <Cite id="nie2025llada" />. Nie et al. report that it is competitive
+with an autoregressive model of the same size (LLaMA3 8B) on standard benchmarks. Because it
+sees the text from both sides, it completes a reversed task (generating the line before a given line of a poem) better
+than GPT-4o did in their test, while doing worse on the forward task <Cite id="nie2025llada" />.
 
 ## Worked example
 
+Take the six-token sentence "the cat sat on the mat" ($L = 6$) and the linear schedule $m(t) = t$.
+
+1. **Corruption.** At $t = 0.25$, each token is masked with probability 0.25: on average 1.5 tokens are masked and each
+   masked token's loss is weighted by $1/t = 4$. At $t = 0.5$, 3 tokens are masked on average, with weight 2. At
+   $t = 1$, all 6 are masked, with weight 1.
+2. **One training term.** Draw $t = 0.5$ and suppose the corruption gives "the $\mathtt{m}$ sat $\mathtt{m}$ the
+   $\mathtt{m}$". The network gives the true tokens the probabilities 0.4 ("cat"), 0.8 ("on") and 0.5 ("mat"). The
+   cross-entropies are $-\ln 0.4 = 0.916$, $-\ln 0.8 = 0.223$ and $-\ln 0.5 = 0.693$, which sum to 1.832 nats. The loss
+   term is $2 \times 1.832 = 3.665$ nats.
+3. **Why the weight.** Every value of $t$ counts each token once on average: $m(t) \times L$ tokens are masked and each
+   is weighted by $1/m(t)$, so the expected weighted count is $L = 6$ at every $t$. The weighting keeps lightly masked
+   sequences, which have little loss, from being drowned out.
+4. **Sampling budget.** With $K = 3$ equal steps of the linear schedule, the first step from $t = 1$ to $2/3$ reveals
+   each of the 6 masks with probability $(1 - 2/3)/1 = 1/3$, so 2 tokens on average. The second, from $2/3$ to $1/3$,
+   reveals each of the remaining masks with probability $(2/3 - 1/3)/(2/3) = 1/2$, again 2 on average. The last step
+   reveals everything left. The sentence costs 3 network evaluations instead of the 6 an autoregressive model needs.
+5. **The independence error.** A two-token name follows "from" in a masked sequence. Given the context, the model gives
+   position 1 the words "New" and "Los" probability 0.5 each, and position 2 the words "York" and "Angeles" probability
+   0.5 each, consistent with "New York" or "Los Angeles". Revealing both positions in the same step draws them
+   independently, so the mismatched pairs "New Angeles" and "Los York" together have probability
+   $0.5 \times 0.5 + 0.5 \times 0.5 = 0.5$. Revealing them in different steps conditions the second word on the first
+   and avoids the error.
+
 ## Assumptions
 
+- **Tokens are independent given the state within a step.** The reverse step factorises over positions. The bound
+  accounts for this exactly in the limit of small steps; with few steps, samples lose the dependencies between tokens
+  revealed together.
+- **Masked tokens stay masked until revealed, and revealed tokens are final.** The absorbing process has no way to
+  correct a revealed token. Remasking strategies and uniform-noise processes relax this.
+- **A fixed sequence length.** The sequence length $L$ is chosen before sampling; variable-length outputs are padded
+  with end-of-sequence tokens that the model must learn to place.
+
 ## Pitfalls
+
+- **Comparing perplexities.** A masked diffusion model reports an upper bound on perplexity, an autoregressive model the
+  exact value; the gap between them is partly the bound's looseness.
+- **No <Gloss name="kv-cache">key-value cache</Gloss>.** A bidirectional network recomputes every position at every
+  step, so a step costs a full forward pass over $L$ tokens. Fewer steps than tokens do not guarantee a faster sampler
+  than an autoregressive model with caching.
+- **Too few steps.** Revealing many tokens per step produces repeated or incoherent words, by the independence error of
+  step 5. Quality falls as the number of tokens per step rises.
+- **Confusing the losses.** BERT masks a fixed 15% of tokens with no weight; it is one fixed-rate term of the
+  masked-diffusion objective and does not bound a likelihood.

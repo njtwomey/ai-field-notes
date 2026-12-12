@@ -1,14 +1,14 @@
 ---
 title: 'Kernel methods and support vector machines'
 kind: overview
-summary: 'Linear models in a feature space reached through a kernel $k(\xvec, \xvec'')$: the maximum-margin support vector machine, its dual and SMO solver, kernel SVMs, reproducing kernel Hilbert spaces, the representer theorem and kernel ridge regression.'
+summary: 'Linear models in a kernel feature space: the support vector machine and its SMO solver, support vector and kernel ridge regression, reproducing kernel Hilbert spaces and the representer theorem, Nyström and random-feature approximations, and string and graph kernels.'
 tags: [kernel-methods, support-vector-machines, classification, regression]
 aliases: []
 requires: [kernel-trick, dot-product]
 related: [gaussian-processes, classification, regression]
 references: [scholkopf2002, hofmann2008, cortes1995]
 status: draft
-updated: 2026-10-12
+updated: 2026-12-05
 ---
 
 <Definition>
@@ -23,10 +23,10 @@ maximises the margin between classes.
 
 Kernel methods give nonlinear classifiers and regressors whose training is a convex optimisation problem with a unique
 optimum. SVMs were the leading general-purpose classifiers from the late 1990s until deep learning, and remain strong on
-small and medium tabular, text and biological data. Kernels also define distances between distributions, tests of
-independence and <NoteLink to="covariance-functions">covariance functions</NoteLink> for
-<NoteLink to="gaussian-processes" />, and kernels on strings, graphs and sets let the same algorithms work on structured
-data.
+small and medium tabular, text and biological data <Cite id="scholkopf2002" />. The same kernels define
+<NoteLink to="covariance-functions">covariance functions</NoteLink> for <NoteLink to="gaussian-processes" />, distances
+between distributions, and similarities between strings, graphs and other objects that are not vectors
+<Cite id="hofmann2008" />.
 
 ## Main ideas
 
@@ -37,37 +37,55 @@ vectors.
 
 **Solve the dual.** The SVM is a quadratic programme. Its Lagrangian dual depends on the data only through inner
 products $\xvec_i^\top\xvec_j$, and the <NoteLink to="karush-kuhn-tucker-conditions" /> say which points are support
-vectors. <NoteLink to="solving-support-vector-machines" /> solves a six-point problem by hand, and
-<NoteLink to="sequential-minimal-optimisation">sequential minimal optimisation (SMO)</NoteLink> solves the dual two
-multipliers at a time, analytically.
+vectors. <NoteLink to="solving-support-vector-machines" /> solves a six-point problem by hand, once by guessing the
+active set and once by <Gloss name="smo">sequential minimal optimisation</Gloss>, which updates two multipliers at a
+time in closed form and chooses the pair by first- or second-order working-set selection.
 
 **Replace inner products with a kernel.** Because the dual uses only inner products, substituting $k(\xvec_i, \xvec_j)$
 fits a maximum-margin hyperplane in the kernel's feature space: the <NoteLink to="kernel-support-vector-machine">kernel
-support vector machine</NoteLink>. The same substitution turns ridge regression into
-<NoteLink to="kernel-ridge-regression">kernel ridge regression</NoteLink>, whose predictions equal the posterior mean of
-a Gaussian process.
+support vector machine</NoteLink>, tuned over the penalty $C$ and the kernel width together. The same substitution turns
+<NoteLink to="ridge-regression">ridge regression</NoteLink> into <NoteLink to="kernel-ridge-regression">kernel ridge
+regression</NoteLink>, whose predictions equal the posterior mean of a <Gloss name="gp">Gaussian process</Gloss> and
+whose leave-one-out error costs one fit.
+
+**Ignore small errors.** <NoteLink to="support-vector-regression">Support vector regression</NoteLink> carries the
+margin to regression. Residuals inside a tube of half-width $\epsilon$ cost nothing and larger ones cost linearly, so
+only points on or outside the tube are support vectors. Its dual is the kernel ridge dual with an $\ell_1$ penalty on
+the coefficients in place of a squared one.
 
 **The function-space view.** Each positive semi-definite kernel defines a
 <NoteLink to="reproducing-kernel-hilbert-space">reproducing kernel Hilbert space</NoteLink> (RKHS) of functions, whose
 norm measures roughness. The <NoteLink to="representer-theorem">representer theorem</NoteLink> shows that a regularised
 fit over that space is a weighted sum of kernels centred on the $N$ training points. This explains why kernel methods
-reduce infinite-dimensional problems to $N$ coefficients, and why they cost at least $O(N^2)$ in memory.
+reduce infinite-dimensional problems to $N$ coefficients, and why they cost $O(N^2)$ memory and up to $O(N^3)$ time.
 
-**Kernel choice matters.** A radial kernel's width sets how far each training point's influence reaches. The
+**Approximate the kernel at scale.** <NoteLink to="kernel-approximation">Kernel approximation</NoteLink> replaces the
+$N \times N$ Gram matrix by a rank-$m$ factor, from $m$ Nyström landmarks or $m$ random Fourier features, and turns any
+kernel method into a linear one on $m$ features.
+
+**Choose the kernel.** A radial kernel's width sets how far each training point's influence reaches. The
 <NoteLink to="median-heuristic">median heuristic for kernel width</NoteLink> sets it from typical pairwise distances, a
-default that cross-validation then refines.
+default that cross-validation then refines. <NoteLink to="kernels-for-structured-data">Kernels for structured
+data</NoteLink> count shared substrings, subtrees or relabelled neighbourhoods, so that the same machines apply to
+sequences, parse trees and molecules.
 
 ## How the notes fit together
 
-- Start with <NoteLink to="support-vector-machine">support vector machine</NoteLink>, then work through
-  <NoteLink to="solving-support-vector-machines">solving a support vector machine by hand</NoteLink> for the mechanics
-  of the dual.
-- <NoteLink to="kernel-support-vector-machine" /> and <NoteLink to="sequential-minimal-optimisation">sequential minimal
-  optimisation (SMO)</NoteLink> build on the linear SVM.
-- <NoteLink to="reproducing-kernel-hilbert-space" /> and <NoteLink to="representer-theorem">representer
-  theorem</NoteLink> give the theory, in that order. <NoteLink to="kernel-ridge-regression" /> needs only ridge
-  regression and the kernel trick.
-- <NoteLink to="median-heuristic" /> is practical and stands alone.
+1. <NoteLink to="support-vector-machine">Support vector machine</NoteLink>: the margin, the soft margin and the dual.
+2. <NoteLink to="solving-support-vector-machines">Solving a support vector machine by hand</NoteLink>: the dual as a
+   quadratic programme, SMO step by step, and working-set selection on larger problems.
+3. <NoteLink to="kernel-support-vector-machine">Kernel support vector machine</NoteLink>: the kernelised dual, the
+   choice of kernel, and the $(C, \gamma)$ grid.
+4. <NoteLink to="reproducing-kernel-hilbert-space">Reproducing kernel Hilbert space</NoteLink> and the
+   <NoteLink to="representer-theorem">representer theorem</NoteLink>: the theory, in that order.
+5. <NoteLink to="kernel-ridge-regression">Kernel ridge regression</NoteLink>: needs only ridge regression and the
+   kernel trick; it is the regression baseline for the rest.
+6. <NoteLink to="support-vector-regression">Support vector regression</NoteLink>: needs the SVM and kernel ridge
+   regression.
+7. <NoteLink to="kernel-approximation">Kernel approximation</NoteLink>: needs kernel ridge regression and
+   <NoteLink to="random-fourier-features">random Fourier features</NoteLink>.
+8. <NoteLink to="kernels-for-structured-data">Kernels for structured data</NoteLink> and the
+   <NoteLink to="median-heuristic">median heuristic</NoteLink>: kernel design, readable after the kernel SVM.
 
 ## Prerequisites and next steps
 
@@ -75,10 +93,10 @@ The notes assume the <NoteLink to="kernel-trick">kernel trick</NoteLink>, <NoteL
 <NoteLink to="quadratic-programming">quadratic programming</NoteLink>. The RKHS note also needs
 <NoteLink to="positive-definite-matrices">positive definite matrices</NoteLink>.
 
-Kernels reach well beyond this topic. <NoteLink to="gaussian-processes" /> use the same kernels as prior covariances.
-<NoteLink to="multiclass-support-vector-machines" /> extend the margin to $K$ classes, and
-<NoteLink to="one-class-support-vector-machine">one-class SVMs</NoteLink> detect anomalies.
-<NoteLink to="kernel-principal-component-analysis" /> applies the kernel trick to <Gloss name="pca" />, and
-<NoteLink to="maximum-mean-discrepancy">maximum mean discrepancy</NoteLink> compares distributions through kernel mean
-embeddings. <NoteLink to="random-fourier-features" /> approximate a kernel with explicit features, which removes the
-$O(N^2)$ cost.
+Kernels reach well beyond this topic. <NoteLink to="gaussian-processes" /> use the same kernels as prior covariances
+and add predictive uncertainty. <NoteLink to="multiclass-support-vector-machines" /> extend the margin to $K$ classes.
+The <NoteLink to="one-class-support-vector-machine">one-class SVM</NoteLink> drops the labels and separates the data
+from the origin of feature space to detect anomalies. <NoteLink to="kernel-principal-component-analysis" /> applies the
+kernel trick to <Gloss name="pca" />. A distribution maps to the mean of its features in the RKHS, its kernel mean
+embedding, and the distance between two embeddings is the
+<NoteLink to="maximum-mean-discrepancy">maximum mean discrepancy</NoteLink> used in two-sample tests.

@@ -1,28 +1,169 @@
 ---
 title: 'Symbolic regression'
 kind: technique
-summary: 'Symbolic regression searches over expression trees built from operators and constants for a formula that fits the data, by genetic programming (PySR), physics-guided decomposition (AI Feynman) or neural sequence models, trading accuracy against expression size.'
-tags: [scientific-machine-learning, regression]
-aliases: ['equation search', 'genetic programming for formulas', 'PySR', 'AI Feynman']
+summary: 'Symbolic regression searches over expression trees built from variables, constants and operators for a formula that fits the data, by genetic programming (PySR), physics-guided decomposition (AI Feynman) or neural sequence models, trading accuracy against expression size.'
+tags: [scientific-machine-learning, regression, worked-example]
+aliases: ['equation search', 'genetic programming for formulas', 'PySR', 'AI Feynman', 'expression search']
 requires: [sparse-identification-of-nonlinear-dynamics]
-related: [kolmogorov-arnold-network]
-references: []
-status: stub
-updated: 2026-10-17
+related:
+  [
+    kolmogorov-arnold-network,
+    universal-differential-equations,
+    neuro-symbolic-learning,
+    minimum-description-length,
+    evolution-strategies-and-covariance-matrix-adaptation,
+  ]
+references:
+  [
+    schmidt2009distilling,
+    virgolin2022nphard,
+    cranmer2023pysr,
+    udrescu2020aifeynman,
+    petersen2021dsr,
+    kamienny2022e2esr,
+    cranmer2020symbolic,
+    lacava2021srbench,
+  ]
+status: draft
+updated: 2026-12-05
 ---
 
+import { SymbolicSearch } from './SymbolicSearch'
+
 <Definition>
-To be written.
+**Symbolic regression** finds a mathematical expression $\hat f$, built from input variables, numeric constants and a
+chosen set of operators such as $+$, $\times$, $\div$, $\sqrt{\cdot}$ and $\exp$, that fits data
+$\{(\xvec_i, y_i)\}_{i=1}^N$ well while staying short. Both the structure of the expression and its constants are
+searched for, and the result is usually a set of formulas that trade error against complexity
+<Cite id="schmidt2009distilling" />.
 </Definition>
 
 ## Problem
 
+<NoteLink to="sparse-identification-of-nonlinear-dynamics">SINDy</NoteLink> fits a linear combination of terms from a
+fixed library. That works when the right terms can be listed in advance, and fails when the law nests operations, as in
+$\sin(\omega t + \phi)$, $e^{-E/kT}$ or $\sqrt{a^3}$. A neural network fits such laws but hides them in its weights.
+Symbolic regression searches the space of formulas itself, so that the answer is an equation that a scientist can read,
+check against dimensions and extrapolate.
+
+That space is enormous. The number of distinct trees with $s$ nodes grows exponentially in $s$, constants are
+continuous, and many trees compute the same function. Finding the best expression of bounded size is NP-hard
+<Cite id="virgolin2022nphard" />, so every practical method is a heuristic search.
+
 ## Mechanism
 
-## Worked example
+**Expressions as trees.** An expression is a tree whose leaves are variables or constants and whose internal nodes are
+operators. $T = a\sqrt{a}$ is a multiplication node with children $a$ and $\sqrt{a}$, four nodes in all. The
+**complexity** of an expression is usually its number of nodes, sometimes with a higher cost for rarer operators.
+
+**Genetic programming.** The classical search evolves a population of trees. Each generation:
+
+1. Scores every tree by its error on the data plus a penalty per node, the **parsimony** pressure. The penalty stops
+   trees from growing without improving the fit, a failure called bloat.
+2. Selects parents, for example by tournaments: draw a few trees at random and keep the fittest.
+3. Breeds children by **crossover**, which swaps a random subtree of one parent for a random subtree of another, and by
+   **mutation**, which replaces a random subtree by a new random one.
+
+Schmidt and Lipson used this search, with a fitness built on predicted derivatives of measured motions, to recover
+conservation laws and equations of motion of physical systems from data <Cite id="schmidt2009distilling" />. PySR, the
+most used open-source tool, runs many such populations in parallel, simplifies the trees algebraically, and optimises
+their constants numerically inside the loop, which plain genetic programming does poorly <Cite id="cranmer2023pysr" />.
+
+**The Pareto front.** One number cannot judge a formula, because more nodes nearly always buy a smaller error. Symbolic
+regression therefore reports the **Pareto front**: for each complexity, the most accurate expression found, kept only if
+it beats every simpler one. A sharp drop in error between two neighbouring sizes, the knee of the front, usually marks
+the true law. A common rule picks the member with the largest drop in log error per added node.
+
+**Other searches.**
+
+- **AI Feynman** fits a neural network to the data first, then uses it to test for simplifying properties: units that
+  must balance, symmetries, and separability into a sum or product of functions of fewer variables. Each property splits
+  the problem into smaller ones. It recovered all 100 equations of a benchmark drawn from the Feynman Lectures, against
+  71 for earlier public software <Cite id="udrescu2020aifeynman" />.
+- **Deep symbolic regression** trains a recurrent network that writes expressions token by token, rewarded by the fit of
+  the expressions it writes, with a policy gradient that optimises the best cases <Cite id="petersen2021dsr" />.
+- **Pretrained transformers** read a data set and output an expression with its constants in one pass, after training on
+  millions of synthetic formulas, and are refined by a numerical fit of the constants afterwards. They approach the
+  accuracy of the best genetic programming at inference several orders of magnitude faster
+  <Cite id="kamienny2022e2esr" />.
+- **Distilling a network.** A neural network with the right structure is trained first, and symbolic regression is
+  applied to its internal functions. Cranmer and colleagues trained a graph network on particle simulations and
+  recovered force laws from its messages <Cite id="cranmer2020symbolic" />. The same idea applied to the network of a
+  <NoteLink to="universal-differential-equations">universal differential equation</NoteLink> turns a learned missing
+  term into a formula.
+
+<SymbolicSearch />
+
+With the default seed, the best tree of generation 0 is a tangle of 27 nodes with error 106. By generation 2 the search
+finds $(1 + a)\sqrt{a}$, six nodes with error 8.6, and at generation 5 it finds $a\sqrt{a}$, four nodes with error
+0.0014. The front then stays at $a$ (size 1), $2a$ (size 3) and $a\sqrt{a}$ (size 4). With the parsimony penalty set to
+zero, the best tree after 40 generations has 27 nodes and error 0.00024, a sixfold smaller error bought by fitting the
+rounding of the data. Without the square root, the best tree of at most 15 nodes has error 88.
+
+## Worked example: Kepler's third law
+
+The data are the eight planets' semi-major axes $a$, in astronomical units, and orbital periods $T$, in years, from
+Mercury ($a = 0.387$, $T = 0.241$) to Neptune ($a = 30.07$, $T = 164.8$). Four candidate formulas are scored by their
+<Gloss name="mse">mean squared error</Gloss> over the eight planets:
+
+| formula | size | $T$ at Jupiter ($a = 5.203$) | $T$ at Neptune ($a = 30.07$) | mean squared error |
+| --- | --- | --- | --- | --- |
+| $a$ | 1 | 5.20 | 30.1 | 2849 |
+| $2a$ | 3 | 10.41 | 60.1 | 1644 |
+| $a^2$ | 3 | 27.07 | 904 | 78941 |
+| $a\sqrt{a}$ | 4 | 11.87 | 164.9 | 0.0014 |
+
+The observed periods are 11.86 for Jupiter and 164.8 for Neptune.
+
+**Step 1, the errors.** The error is dominated by the outer planets. The formula $T = a$ misses Neptune by
+$164.8 - 30.1 = 134.7$, and $134.7^2 / 8 = 2269$ of its 2849 comes from Neptune alone. The formula $a^2$ overshoots
+Neptune by 739, which gives the worst error of all.
+
+**Step 2, the fitness.** With a parsimony penalty of 0.01 per node, the fitness $-\text{MSE} - 0.01 \times \text{size}$
+is $-2849.40$ for $a$, $-1643.66$ for $2a$, $-78941.14$ for $a^2$ and $-0.0014 - 0.04 = -0.0414$ for $a\sqrt{a}$.
+Tournament selection keeps the trees with the higher fitness, so $a\sqrt{a}$ beats every other tree of comparable size.
+
+**Step 3, the front.** The Pareto front is $a$ at size 1, then $2a$ at size 3, which improves on $a$, then $a\sqrt{a}$
+at size 4. The tree $a^2$ is not on the front, because $2a$ has the same size and a smaller error. Going from size 3 to
+size 4 divides the error by more than $10^6$, a knee that marks $T = a^{3/2}$, Kepler's third law $T^2 = a^3$ in these
+units.
+
+**Step 4, what the search did not need.** A person would plot $\log T$ against $\log a$, see a line of slope $3/2$ and
+read off the law. Genetic programming had no logarithms and no idea of a power law. It found the law because
+$a \times \sqrt{a}$ is a small tree that its crossover and mutation can reach.
 
 ## Cost
 
+Each fitness evaluation runs a tree on every data point, so a run costs about population $\times$ generations $\times$
+$N$ tree evaluations, times the tree size. The figure's default run is $200 \times 40 \times 8 = 64{,}000$ tree
+evaluations and takes about 0.2 s in JavaScript. Real problems with thousands of points and several variables run for
+minutes to hours on many cores. PySR compiles candidate expressions into fast vectorised kernels for this reason
+<Cite id="cranmer2023pysr" />. The cost grows with the number of input variables and operators, because the search space
+grows exponentially with them.
+
 ## Trade-offs
 
+- **Operator set.** A larger set can express more laws and makes the search space larger and the search slower. The
+  operators should be the ones the domain suggests.
+- **Parsimony.** A strong penalty returns short formulas that may underfit. A weak one lets trees bloat into expressions
+  that fit noise. The Pareto front avoids choosing one penalty, at the price of a choice among its members.
+- **Constants.** Genetic programming builds constants from leaves and arithmetic, slowly. Optimising constants
+  numerically for each tree, as PySR does, finds them precisely at extra cost per evaluation.
+- **Methods.** A benchmark of 14 symbolic regression methods and 7 machine learning methods on 252 problems found that
+  the most accurate methods on real-world data combine genetic algorithms with numerical fitting of constants or with
+  semantic search, and that deep learning and genetic methods recover exact equations from noisy data about equally
+  often <Cite id="lacava2021srbench" />.
+
 ## Pitfalls
+
+- **Bloat.** Without parsimony, trees grow to fit noise and rounding, as the 27-node tree in the figure shows.
+- **The missing operator.** The search cannot find a law that the operators cannot write compactly. Without the square
+  root, $a^{3/2}$ has no small tree, and the front in the figure has no knee.
+- **Protected operators.** Division by zero and square roots of negative numbers are usually replaced by safe versions,
+  such as a division that returns 1 or $\sqrt{\abs{x}}$. A formula that relies on these replacements fits the data but
+  is not the intended function.
+- **Equivalent forms.** $a\sqrt{a}$, $\sqrt{a}\,\sqrt{a}\,\sqrt{a}$ and $\sqrt{a^3}$ are the same function. Without
+  algebraic simplification, the population wastes effort on duplicates and the front lists the same law at several
+  sizes.
+- **Few or narrow data.** With few points, many formulas fit equally well and the front's knee is a guess. A formula
+  that fits a narrow range of inputs can be badly wrong outside it.

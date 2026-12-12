@@ -1,63 +1,62 @@
-import {
-  knnScore,
-  localOutlierFactor,
-  localOutlierScore,
-  type LocalOutlierFactor,
-} from 'aifn-methods/unsupervised/anomaly'
-import { fromData } from 'aifn-compute/foundation/tensor'
-import { stream, normal } from 'aifn-compute/foundation/random'
+import { knnDetector, localOutlierFactor, type FittedKnnDetector, type FittedLof } from 'omai-engine/anomaly'
+import { makeBlobs } from 'omai-engine/datasets'
+import { keyFromPath } from 'omai-engine/random'
+import { toFlat } from 'omai-engine/tensor'
 
 export type Pt = [number, number]
+export type Score = 'knn' | 'knnMean' | 'lof'
 
 export type DensityModel = {
   points: Pt[]
   k: number
-  kdist: number[]
-  lrd: number[]
-  knn: number[]
-  lof: number[]
-  _model: LocalOutlierFactor
-}
-
-export function fitDensity(points: Pt[], k: number): DensityModel {
-  const flat = Float64Array.from(points.flat())
-  const x = fromData(flat, [points.length, 2])
-  const model = localOutlierFactor(x, { k })
-  const kdist = Array.from(model.kDistance)
-  const lrd = Array.from(model.density)
-  const lof = Array.from(model.factor)
-  return {
-    points,
-    k,
-    kdist,
-    lrd,
-    knn: kdist,
-    lof,
-    _model: model,
-  }
-}
-
-/** Scores of a new point q against the fitted set, backed by aifn-methods. */
-export function scorePoint(m: DensityModel, q: Pt): { knn: number; lof: number } {
-  const qTensor = fromData(Float64Array.from(q), [1, 2])
-  const knn = knnScore(m._model.train, qTensor, { k: m.k })[0]
-  const lof = localOutlierScore(m._model, qTensor)[0]
-  return { knn, lof }
+  /** Training scores, each point left out of its own neighbourhood. */
+  train: Record<Score, number[]>
+  score: (q: Pt[]) => Record<Score, number[]>
 }
 
 /**
- * A tight cluster, a diffuse cluster and three planted outliers: two just outside the tight cluster (local outliers)
- * and one far from both (a global outlier).
+ * The three neighbour scores of omai-engine on one data set: the distance to the k-th neighbour and the mean distance
+ * to the k neighbours (knnDetector), and the local outlier factor (localOutlierFactor). New points are scored against
+ * the fitted set (novelty mode).
  */
-export function twoDensityData(seed = 7): { points: Pt[]; planted: number[] } {
-  const s = stream(`local-density/${seed}`)
-  const points: Pt[] = []
-  for (let i = 0; i < 80; i++) points.push([0.35 * normal(s), 0.35 * normal(s)])
-  for (let i = 0; i < 60; i++) points.push([5 + 1.4 * normal(s), 3 + 1.4 * normal(s)])
-  const planted: Pt[] = [
-    [1.5, -0.9],
-    [-1.3, 1.2],
-    [8.5, -2],
-  ]
-  return { points: [...points, ...planted], planted: planted.map((_, j) => points.length + j) }
+export function fitDensity(points: Pt[], k: number): DensityModel {
+  const largest: FittedKnnDetector = knnDetector({ nNeighbors: k }).fit({ x: points })
+  const mean: FittedKnnDetector = knnDetector({ nNeighbors: k, aggregation: 'mean' }).fit({ x: points })
+  const lof: FittedLof = localOutlierFactor({ nNeighbors: k }).fit({ x: points })
+  return {
+    points,
+    k,
+    train: { knn: [...largest.params.scores], knnMean: [...mean.params.scores], lof: [...lof.params.scores] },
+    score: (q) => ({
+      knn: Array.from(toFlat(largest.scoreSamples(q))),
+      knnMean: Array.from(toFlat(mean.scoreSamples(q))),
+      lof: Array.from(toFlat(lof.scoreSamples(q))),
+    }),
+  }
+}
+
+/** The planted points: two just outside the tight cluster (local outliers) and one far from both (a global outlier). */
+export const PLANTED: Pt[] = [
+  [1.5, -0.9],
+  [-1.3, 1.2],
+  [8.5, -2],
+]
+
+/**
+ * A tight cluster (80 points, spread 0.35, at the origin) and a diffuse cluster (60 points, spread 1.4, at (5, 3)) from
+ * omai's makeBlobs, then the three planted outliers.
+ */
+export function twoDensityData(seed = 0): { points: Pt[]; planted: number[] } {
+  const { data } = makeBlobs(keyFromPath(seed, 0), {
+    centers: [
+      [0, 0],
+      [5, 3],
+    ],
+    counts: [80, 60],
+    sd: [0.35, 1.4],
+    shuffle: false,
+  })
+  const flat = toFlat(data.x)
+  const points = Array.from({ length: flat.length / 2 }, (_, i): Pt => [flat[2 * i], flat[2 * i + 1]])
+  return { points: [...points, ...PLANTED], planted: PLANTED.map((_, j) => points.length + j) }
 }

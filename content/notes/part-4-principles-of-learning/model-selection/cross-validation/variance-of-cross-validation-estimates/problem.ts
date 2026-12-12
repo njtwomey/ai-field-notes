@@ -1,22 +1,36 @@
 /** The regression problem of both figures of this note, so that they draw the same data sets. */
-import { child, normals, type Stream } from 'aifn-compute/foundation/random'
-import { fromData, toFlat } from 'aifn-compute/foundation/tensor'
-import { dataset } from 'aifn-compute/learning/estimators'
+import { Generator, keyFromPath } from 'omai-engine/random'
+import { fromStorage, type Tensor } from 'omai-engine/tensor'
 
 /** Rows of the fresh sample on which the conditional error of a fitted model is measured. */
 export const TEST = 5000
-/** The stream both figures draw their data sets and fresh sample from. */
+/** The root of the key paths both figures draw their data sets and fresh sample from. */
 export const ROOT = 'naive-cv-intervals'
 export const LEARNERS = ['least squares', '10-nearest neighbours'] as const
 
-/** n rows of p standard-normal inputs with y = x₁ + … + x₅ + unit noise. */
-export function draw(s: Stream, rows: number, p: number) {
-  const x = Float64Array.from(toFlat(normals(child(s, 'x'), [rows, p])))
-  const e = toFlat(normals(child(s, 'e'), [rows]))
-  const y = Float64Array.from({ length: rows }, (_, i) => {
+/** A data set: the inputs row-major as plain arrays (`rows` × `p`) and as omai tensors. */
+export interface Drawn {
+  readonly rows: number
+  readonly p: number
+  /** The inputs, row-major, `rows` × `p`. */
+  readonly xs: Float64Array
+  /** The targets, `rows` values. */
+  readonly ys: Float64Array
+  readonly x: Tensor
+  readonly y: Tensor
+}
+
+/**
+ * n rows of p standard-normal inputs with y = x₁ + … + x₅ + unit noise, drawn from the keys `[ROOT, ...path, 'x']` and
+ * `[ROOT, ...path, 'e']`.
+ */
+export function draw(path: readonly (string | number)[], rows: number, p: number): Drawn {
+  const xs = Float64Array.from(new Generator(keyFromPath(0, ROOT, ...path, 'x')).normal([rows, p]).data)
+  const e = new Generator(keyFromPath(0, ROOT, ...path, 'e')).normal([rows]).data
+  const ys = Float64Array.from({ length: rows }, (_, i) => {
     let v = e[i]
-    for (let j = 0; j < Math.min(5, p); j++) v += x[i * p + j]
+    for (let j = 0; j < Math.min(5, p); j++) v += xs[i * p + j]
     return v
   })
-  return dataset(fromData(x, [rows, p]), fromData(y))
+  return { rows, p, xs, ys, x: fromStorage(xs, [rows, p], 'float64'), y: fromStorage(ys, [rows], 'float64') }
 }

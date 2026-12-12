@@ -2,25 +2,252 @@
 title: 'Neural program synthesis'
 kind: concept
 summary: 'Neural program synthesis uses a learnt model to generate programs, or guide the search for them, from examples or descriptions. DeepCoder predicts which functions a program uses to prune enumeration; language models sample programs filtered by tests.'
-tags: [logic, neuro-symbolic, deep-learning, program-synthesis]
-aliases: ['DeepCoder', 'neural-guided program search']
+tags: [logic, neuro-symbolic, deep-learning, program-synthesis, worked-example]
+aliases: ['DeepCoder', 'neural-guided program search', 'RobustFill', 'learning to search for programs']
 requires: [program-synthesis-from-examples]
-related: [neuro-symbolic-learning]
-references: []
-status: stub
-updated: 2026-10-17
+related:
+  [
+    neuro-symbolic-learning,
+    multilayer-perceptron,
+    deep-sets,
+    sequence-to-sequence,
+    beam-search,
+    language-model-evaluation,
+    reinforcement-learning-with-verifiable-rewards,
+    test-time-compute-scaling,
+  ]
+references:
+  [
+    balog2017deepcoder,
+    devlin2017robustfill,
+    kalyan2018ngds,
+    wang2018executionguided,
+    chen2021b,
+    austin2021mbpp,
+    li2022alphacode,
+    romeraparedes2024funsearch,
+    ellis2021dreamcoder,
+    chollet2019arc,
+    li2024inductiontransduction,
+  ]
+status: draft
+updated: 2026-12-05
 ---
 
+import { GuidedSearch } from './GuidedSearch'
+
 <Definition>
-To be written.
+**Neural program synthesis** uses a trained model to propose programs, or to order the search for them, from a
+specification: input-output examples or a description in natural language. The model is trained on many pairs of a
+specification and a program, usually made by sampling programs from the language and running them on random inputs.
+Every candidate is checked by running it, so a returned program satisfies the given examples whatever the model's
+errors. The model decides how fast a consistent program is found and which one is found first.
 </Definition>
 
 ## Intuition
 
+<NoteLink to="program-synthesis-from-examples">Program synthesis from examples</NoteLink> enumerates the programs of a
+<Gloss name="dsl" /> in order of size until one maps every example input to its output. The number of programs grows
+exponentially with their length, so enumeration in a fixed order spends most of its time on programs that the examples
+already rule out at a glance. A sorted output suggests a sort. Outputs shorter than their inputs suggest a filter.
+Outputs that are all even suggest a doubling. A person reads these clues before searching; a network can learn them from
+examples whose programs are known.
+
+The learnt model plays one of two roles. As a **guide**, it scores the choices of a symbolic search, which then explores
+the likely choices first: DeepCoder predicts which functions appear in the program and enumerates programs built from
+those functions first <Cite id="balog2017deepcoder" />. As a **generator**, it writes a program token by token, and a
+checker keeps the candidates that pass the examples: RobustFill decodes string programs with a recurrent network
+<Cite id="devlin2017robustfill" />, and <Gloss name="llm">large language models</Gloss> write code from descriptions and
+are filtered by unit tests <Cite id="chen2021b" />. In both roles the interpreter is the judge. The method keeps the
+language, the examples and the consistency check of symbolic synthesis and replaces the fixed search order by a learnt
+one, which makes it a <NoteLink to="neuro-symbolic-learning">neuro-symbolic</NoteLink> method: a network proposes and
+symbolic execution verifies.
+
 ## Details
+
+### Training data from the language
+
+A synthesiser for a language needs no human-labelled data. A generator samples a program $p$, samples inputs
+$x_1, \dots, x_m$, runs $p$ to get the outputs $y_i = p(x_i)$, and records the specification
+$E = \set{(x_1, y_1), \dots, (x_m, y_m)}$ with its program. Generators discard degenerate tasks, such as programs whose
+outputs are all empty or that are equivalent on the examples to a shorter program. The distribution of the sampled
+programs and inputs is the model's prior over tasks, and a model trained on it is only as useful as that distribution is
+close to the tasks it meets.
+
+### Guiding enumeration by predicted attributes
+
+DeepCoder frames guided search as learning inductive program synthesis: an **attribute** $\avec(p) \in \set{0, 1}^C$ of
+a program records, for each of the $C$ functions of the language, whether the program uses it. A network predicts
+$q_f = \pr(a_f = 1 \mid E)$, the probability that function $f$ appears, from the examples, and search visits programs in
+order of the predicted probability of their attributes <Cite id="balog2017deepcoder" />. DeepCoder's encoder pads each
+input and output list to a fixed length, embeds each integer, passes each example through three hidden layers of 256
+sigmoid units, and averages the encodings over the examples of a task, so the prediction does not depend on the order of
+the examples (a <NoteLink to="deep-sets">permutation-invariant</NoteLink> pooling). A linear layer gives one logit per
+function ($C = 34$ in its language), and training minimises the <Gloss name="bce">binary cross-entropy</Gloss> of each
+attribute.
+
+The network treats the attributes as independent given $E$. The log probability of a program's attribute vector is then
+
+$$
+\begin{aligned}
+\log \pr(\avec(p) \mid E) &= \sum_{f=1}^{C} \big[ a_f \log q_f + (1 - a_f) \log (1 - q_f) \big] \\
+&= \sum_{f :\, a_f = 1} \operatorname{logit} q_f + \sum_{f=1}^{C} \log (1 - q_f),
+\end{aligned}
+$$
+
+where $\operatorname{logit} q = \log \frac{q}{1 - q}$. The second sum is the same for every program. Ordering programs
+by the probability of their attributes is therefore ordering them by the sum of the logits of the functions they use. A
+function with $q_f > 0.5$ raises a program's rank and one with $q_f < 0.5$ lowers it. Programs that use the same set of
+functions tie, and a search breaks the tie by length.
+
+The gain comes from shrinking the effective language. A language of $C$ functions has
+
+$$
+N(C, T) = \sum_{t=1}^{T} C^t
+$$
+
+straight-line programs of one to $T$ functions. Enumeration by size checks all $N(C, T - 1)$ shorter programs before it
+reaches a target of length $T$, and on average about half of the $C^T$ programs of that length. If the target's
+functions are among the $k$ functions with the highest $q_f$, a search over those $k$ functions alone checks at most
+$N(k, T)$ programs. With $C = 12$, $T = 3$ and $k = 3$, the counts are $N(12, 3) = 1884$ and $N(3, 3) = 39$.
+
+DeepCoder's **sort and add** search uses this directly. It keeps an active set of the most probable functions, runs a
+depth-first search over programs built from the active set alone, and adds the next most probable function whenever
+the search fails <Cite id="balog2017deepcoder" />. On programs of three functions, guided sort and add reached each
+fraction of solved test tasks about 30 to 60 times faster than sort and add with fixed function probabilities, and
+guided depth-first search 3 to 15 times faster than unguided depth-first search.
+
+<Derivation title="Cost of sort and add">
+Let the active set start with one function and grow by one function at each failure. Suppose the target uses only
+functions among the $k$ most probable. The search fails with active sets of sizes $1, \dots, k - 1$ and succeeds with
+size $k$ at the latest. A run with $j$ active functions checks at most $N(j, T)$ programs, so the total is at most
+
+$$
+\sum_{j=1}^{k} N(j, T) \le k \, N(k, T).
+$$
+
+For $T = 3$ and $k = 3$ the sum is $3 + 14 + 39 = 56$ programs, against the 1884 programs of the full language of twelve
+functions. The restarts re-check the programs of the smaller active sets, which costs at most the factor $k$.
+</Derivation>
+
+Neural guidance also applies to deductive search. Neural-guided deductive search runs a FlashMeta-style top-down
+synthesiser, in which each operator splits a specification into specifications for its arguments, and a network
+predicts the score of the best program reachable through each branch. The search expands branches in that order and
+prunes branches predicted to be poor, with speed-ups of up to 12 times over the unguided synthesiser and programs that
+still satisfy the examples by construction <Cite id="kalyan2018ngds" />.
+
+### Generating programs directly
+
+A generator replaces the search by a model of $\pr(p \mid E)$. RobustFill encodes each example pair with
+<NoteLink to="recurrent-networks">recurrent networks</NoteLink> with attention, pools over the examples at each decoding
+step, and decodes a program in a FlashFill-like string language one token at a time, a
+<NoteLink to="sequence-to-sequence">sequence-to-sequence model</NoteLink> from examples to code
+<Cite id="devlin2017robustfill" />. <NoteLink to="beam-search">Beam search</NoteLink> returns several candidates, and
+the first that reproduces every example is kept. The best model returned a correct program for 92% of a real-world test
+set, and it tolerated typos in the examples that made a rule-based synthesiser fail.
+
+A generator can use execution during decoding as well as after it. **Execution-guided decoding** runs each partial
+program as it is generated and drops candidates that fail to execute or produce wrong partial results, so the beam
+holds only candidates that still run. It was introduced for translating questions into SQL queries
+<Cite id="wang2018executionguided" />.
+
+### Sampling and filtering with language models
+
+A <Gloss name="language-model">language model</Gloss> trained on public code is a generator for a general-purpose
+language. The specification is a description with a function signature, and unit tests play the part of the examples.
+Codex, a <Gloss name="gpt" /> model fine-tuned on code, solved 28.8% of the HumanEval problems with one sample and 70.2%
+when 100 samples per problem were drawn and any sample passing the tests counted <Cite id="chen2021b" />. The gap is
+search: each sample is a draw from the model's distribution over programs, and the tests filter the draws. The metric
+for this regime is <Gloss name="pass-at-k" />, the probability that at least one of $k$ samples passes, whose estimation
+is covered in <NoteLink to="language-model-evaluation">language model evaluation</NoteLink>. Program synthesis from
+short descriptions with a few test cases, as in MBPP, is the same task at a smaller scale <Cite id="austin2021mbpp" />.
+
+AlphaCode turns sampling into a full search for competitive programming. It samples very many programs per problem,
+discards those that fail the example tests of the problem statement, groups the survivors by their outputs on new
+generated inputs, and submits a few programs from the largest groups <Cite id="li2022alphacode" />. FunSearch closes
+the loop. A language model proposes programs, an evaluator scores them, and the best programs are put back into the
+prompt as parents of the next proposals, an evolutionary search whose mutation operator is the model. It found larger
+cap sets in extremal combinatorics than the best known constructions, and online bin-packing heuristics that beat
+widely used baselines
+<Cite id="romeraparedes2024funsearch" />.
+
+### Practice
+
+The split between guide and generator persists. Spreadsheet and data-wrangling synthesisers keep a small DSL with
+symbolic search, which answers in milliseconds and returns only consistent programs, and use learnt models to rank
+branches and programs. General-purpose code is written by sampling from language models and checking with tests. The
+same tests serve as a reward for training the model:
+<NoteLink to="reinforcement-learning-with-verifiable-rewards">reinforcement learning with verifiable rewards</NoteLink>
+updates a code model on whether its programs pass, and drawing more samples per problem trades compute for accuracy as
+in <NoteLink to="test-time-compute-scaling">test-time compute scaling</NoteLink>. DreamCoder combines both lines: a
+recognition network guides enumeration, as in DeepCoder, while the library of functions grows from the solutions
+<Cite id="ellis2021dreamcoder" />.
+
+On the Abstraction and Reasoning Corpus, whose tasks are grid puzzles with a few input-output pairs
+<Cite id="chollet2019arc" />, Li et al. trained one model to write a Python program that maps the inputs to the
+outputs (induction) and another to predict the test output directly (transduction). Induction solved more of the tasks
+that need exact computation and the composition of several concepts, transduction more of the perceptual ones, and an
+ensemble of the two came close to human performance <Cite id="li2024inductiontransduction" />.
 
 ## Worked example
 
+A language has four functions on integer lists, in a fixed order: `sort`, `reverse`, `map (+1)` and `filter (>0)`.
+Programs apply one or two of them from left to right, so there are $N(4, 2) = 4 + 16 = 20$ programs. The task has two
+examples: `[3, -1, 2]` maps to `[4, 3]` and `[0, 5, -2]` maps to `[6]`.
+
+1. **Enumeration by size.** The four one-function programs fail: `map (+1)` gives `[4, 0, 3]` and `filter (>0)`
+   gives `[3, 2]` on the first example. The two-function programs come in lexicographic order of the function order.
+   `filter (>0) → map (+1)` is the 15th of the 16, so enumeration checks 19 programs.
+2. **A trap on the way.** The 12th two-function program, `map (+1) → filter (>0)`, maps `[3, -1, 2]` to
+   `[4, 0, 3]` and then to `[4, 3]`, which matches the first example. On `[0, 5, -2]` it gives `[1, 6, -1]` and then
+   `[1, 6]`, not `[6]`. The input 0 is what separates the two orders of the same functions: adding one first turns 0
+   into 1, which the filter keeps.
+3. **The predictions.** Suppose a trained network reads the examples and predicts $q = (0.30, 0.15, 0.80, 0.60)$ for
+   `sort`, `reverse`, `map (+1)` and `filter (>0)`. The logits are $\log(0.3 / 0.7) = -0.847$, $-1.735$, $1.386$
+   and $0.405$.
+4. **Scores.** A program scores the sum of the logits of the distinct functions it uses. The set of `map (+1)` and
+   `filter (>0)` scores $1.386 + 0.405 = 1.792$, the highest of any set. Next come `map (+1)` alone ($1.386$),
+   `sort` with `map (+1)` ($0.539$) and `filter (>0)` alone ($0.405$). Sets with `sort` or `reverse` and nothing
+   else score below zero.
+5. **Guided search.** The two programs of the top set tie, and the tie goes to the earlier one in size order:
+   `map (+1) → filter (>0)` is checked first and fails on the second example. `filter (>0) → map (+1)` is checked
+   second and passes both. Guided search checks 2 programs against 19.
+6. **What the examples settle.** With only the first example, the guided search would have returned
+   `map (+1) → filter (>0)`, a program that differs from the intended one on every input that contains 0. The prior
+   decides how fast a consistent program is found; only the examples decide which programs count as consistent.
+
+The figure runs the same procedure at a larger scale: twelve functions, programs of up to three, and a network trained
+in the browser on random tasks. At the defaults, the learnt prior cuts the median number of programs checked on 100
+test tasks from 633 to 131. Of the 100 programs found with the prior, 46 are the program that generated the task, and 97
+agree with it on 300 fresh random inputs: most of the others reorder filters and maps in ways that compute the same
+function.
+
+<GuidedSearch />
+
 ## Assumptions
 
+- **The target is in the language.** A guide reorders the programs of a DSL and cannot find a program outside it. A
+  generator for a general-purpose language has no such limit, but its prior over programs decides what it samples.
+- **The training tasks resemble the test tasks.** The network learns from programs and inputs drawn by a generator. Its
+  predictions are calibrated for that distribution of lengths, value ranges and functions.
+- **The attributes are informative and predictable.** DeepCoder's attributes say which functions appear, not where. Its
+  authors attribute the smaller gains of depth-first search, compared with sort and add, to this mismatch: depth-first
+  search pays most for a wrong first function, which the attributes do not predict <Cite id="balog2017deepcoder" />.
+- **The examples or tests express the intent.** Every method returns a program that passes the specification it was
+  given. A program that passes weak tests can still be wrong.
+
 ## Pitfalls
+
+- **Ranking is not correctness.** A learnt prior changes the order of the search, so a guided synthesiser returns a
+  program that passes the examples, but not necessarily the intended one. Equivalent programs on the examples, such as
+  the two orders in the worked example, are told apart only by more examples.
+- **<NoteLink to="dataset-shift">Distribution shift</NoteLink> in the <NoteLink to="synthetic-data">synthetic
+  data</NoteLink>.** Real tasks have longer lists, other value ranges or idioms the generator never produces. A prior
+  trained on the wrong distribution ranks the right functions late, and guided search can then be slower than
+  enumeration by size, which at least has a fixed worst case.
+- **Counting samples, not problems.** Results from sampling methods depend on the number of samples drawn per problem.
+  Comparing pass rates at different sample counts, or with tests visible to the model, mixes search effort with model
+  quality.
+- **Filtering with the same tests that define success.** When the examples used to filter candidates are also the only
+  tests of correctness, a program that overfits them is counted as a success. Held-out tests, or grouping candidates by
+  their behaviour on new inputs as AlphaCode does, measure generalisation.

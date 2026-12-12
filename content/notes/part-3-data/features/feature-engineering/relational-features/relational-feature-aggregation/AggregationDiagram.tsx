@@ -1,5 +1,6 @@
-import { Diagram, Figure } from 'aifn-render'
-import type { DiagramSpec } from 'aifn-render'
+import { FigureFrame } from 'omai-render/react'
+import { Diagram } from '@/components/diagram/Diagram'
+import type { DiagramSpec } from '@/components/diagram/types'
 
 const spec: DiagramSpec = {
   unit: 40,
@@ -39,15 +40,17 @@ const spec: DiagramSpec = {
 /** How aggregates over a child table become features of the parent entity at a cutoff time. */
 export function AggregationDiagram() {
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
+      exportFormats={[]}
       title="From a child table to features of an entity"
-      hoverReadout={false}
       caption="Each training row is a customer at a cutoff time t₀, the moment the prediction is made. Only the customer's orders from before t₀, and within a window of length w, are kept. They are grouped by customer and summarised by aggregation functions, and the result is joined back to the customer as one row of features. Repeating this for several windows and functions gives a block of features per related table."
     >
       <Diagram
         spec={spec}
         ariaLabel="Customers and a cutoff time per training row select the customer's orders inside a window before the cutoff; the orders are grouped by customer and aggregated into counts, sums, means and the latest value; the aggregates are joined back to the customer as one feature row"
       />
-    </Figure>
+    </FigureFrame>
   )
 }

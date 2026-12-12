@@ -2,27 +2,184 @@
 title: 'Nearest-neighbour regression and condensing'
 kind: technique
 summary: 'k-nearest-neighbour regression predicts the mean, or distance-weighted mean, of the $k$ nearest targets. Condensed nearest neighbour keeps only the training points needed to classify the rest correctly; edited nearest neighbour removes points that their neighbours misclassify.'
-tags: [nearest-neighbours, regression, nonparametric]
+tags: [nearest-neighbours, regression, nonparametric, worked-example]
 aliases: ['kNN regression', 'condensed nearest neighbour', 'edited nearest neighbour rule', 'Hart''s condensing', 'Wilson editing', 'prototype selection']
 requires: [k-nearest-neighbours]
-related: [kernel-regression, random-over-and-undersampling]
-references: []
-status: stub
-updated: 2026-10-17
+related: [kernel-regression, local-regression, random-over-and-undersampling, class-imbalance, nearest-neighbour-search, curse-of-dimensionality-for-neighbours]
+references: [hart1968, wilson1972, tomek1976, garcia2012, dudani1976, gyorfi2002, kpotufe2011]
+status: draft
+updated: 2026-12-11
 ---
 
+import { KnnRegressionFit } from './KnnRegressionFit'
+import { CondensingWalk } from './CondensingWalk'
+
 <Definition>
-To be written.
+**$k$-nearest-neighbour regression** predicts a continuous target at a query $\xvec$ as the mean, or a distance-weighted
+mean, of the targets of the $k$ training points nearest to $\xvec$. **Condensed nearest neighbour** (Hart's rule) keeps
+a subset of the training set on which the 1-nearest-neighbour rule still classifies every training point correctly.
+**Edited nearest neighbour** (Wilson's rule) removes each training point whose own $k$
+nearest neighbours outvote its label. Condensing and editing are the two
+classic forms of **prototype selection**.
 </Definition>
 
 ## Problem
 
+The <NoteLink to="k-nearest-neighbours">$k$-nearest-neighbour</NoteLink> rule leaves three problems open. A vote
+does not apply to a continuous target, which needs an average instead. The rule stores all $n$ training points and
+measures the distance to each of them at every query. And it copies noisy labels: a single mislabelled point owns a
+small region of the input space under the 1-nearest-neighbour rule.
+
+Regression keeps the neighbourhood and replaces the vote by an average. Prototype selection keeps the rule and
+shrinks the training set. Condensing removes points that the decision does not need, which saves memory and query
+time. Editing removes points that harm the decision, which cleans labels and smooths the class boundary.
+
 ## Mechanism
+
+### Regression by local averaging
+
+For a query $\xvec$ with neighbour set $N_k(\xvec)$ and neighbour distances $d_i = d(\xvec, \xvec_i)$, the prediction
+is the weighted mean
+
+$$
+\hat f(\xvec) = \frac{\sum_{i \in N_k(\xvec)} w_i\,y_i}{\sum_{i \in N_k(\xvec)} w_i},
+$$
+
+with $w_i = 1$ for the plain mean and $w_i = 1/d_i$ for the inverse-distance mean <Cite id="dudani1976" />. The
+prediction is a convex combination of observed targets, so it never leaves their range. With uniform weights it is a
+step function of $\xvec$: it changes only where the set of $k$ nearest points changes.
+
+The <NoteLink to="k-nearest-neighbours">bias-variance decomposition</NoteLink> of the plain mean gives a variance of
+$\sigma^2/k$ for targets with noise variance $\sigma^2$, and a squared bias that grows as $k$ draws in points from
+further away. Weights change the variance to $\sigma^2\sum_i w_i^2/(\sum_i w_i)^2$, which is at least $\sigma^2/k$ by
+the Cauchy–Schwarz inequality, with equality only for equal weights. Distance weighting can lower the bias at the
+price of variance: at a fixed $k$ it trusts the closest targets more.
+
+$k$-NN regression is a kernel smoother with an adaptive bandwidth. The <NoteLink to="kernel-regression">Nadaraya–Watson
+estimator</NoteLink> averages with weights $K(d_i/h)$ over a fixed bandwidth $h$. The $k$-NN
+rule sets $h$ at each query to the distance of the $k$-th
+neighbour, so the window widens where data are sparse and narrows where they are dense. The rule is consistent for
+regression under the same conditions as for classification, $k \to \infty$ and $k/n \to 0$ <Cite id="gyorfi2002" />. Its
+convergence rate depends on the intrinsic dimension of the data near
+the query rather than on the ambient dimension <Cite id="kpotufe2011" />.
+
+<KnnRegressionFit />
+
+### Condensing: Hart's rule
+
+A subset $S$ of the training set $T$ is **consistent** when the 1-NN rule on $S$ classifies every point of $T$
+correctly. Hart's condensed nearest neighbour builds one <Cite id="hart1968" />:
+
+1. Put the first training point, in a fixed order, into the store $S$.
+2. Pass through the training points in that order. Classify each point outside $S$ with the 1-NN rule on the current
+   $S$, and add it to $S$ if the rule gets it wrong.
+3. Repeat the passes until one adds no point.
+
+The loop ends because $S$ only grows and holds at most $n$ points. The final $S$ is consistent: the last pass found
+every point outside $S$ correctly classified, and each point in $S$ is its own nearest neighbour. A point deep inside
+its class is classified correctly by any stored point of its class nearby, so it is rarely added. The store therefore
+fills with points near the class boundary, plus the starting point.
+
+The store is not the smallest consistent subset, and a different order gives a different store. Consistency also
+holds only at the training points: the boundary of 1-NN on $S$ separates the training points as the full rule does,
+but between them it can move.
+
+### Editing: Wilson's rule
+
+Wilson's edited nearest neighbour classifies each training point with the $k$-NN rule on all the other training
+points, usually with $k = 3$, and marks the point when the rule disagrees with its label <Cite id="wilson1972" />.
+All marked points are removed at once, after every point has been judged on the original set. The rule removes
+isolated mislabelled points and points that sit inside the other class. Wilson analysed the asymptotic error of the
+1-NN rule on edited data and found it close to the Bayes error, below the Cover–Hart limit of the unedited rule.
+
+Editing and condensing have opposite effects on the boundary. Editing removes points near the boundary and inside
+the other class, so it smooths the boundary and leaves clean, separated classes. Condensing keeps exactly the points
+near the boundary. They are run in that order: edit to remove noise, then condense the cleaned set. Condensing a
+noisy set keeps every noisy point, because the clean points around a mislabelled point always misclassify it.
+
+Later rules refine both ideas. A **Tomek link** is a pair of points of different classes that are each other's
+nearest neighbour; removing such pairs, or only their majority-class member, cleans the boundary
+<Cite id="tomek1976" />. Repeated editing applies Wilson's rule until nothing changes. Garcia and co-authors
+classify dozens of prototype selection methods by whether they condense, edit or do both, and compare them on the
+same benchmarks <Cite id="garcia2012" />.
+
+<CondensingWalk />
 
 ## Worked example
 
+**Regression.** Six training points have inputs $1, 2, 3, 4, 5, 6$ and targets $0.8, 1.0, 2.0, 3.5, 3.9, 4.4$. The
+query is $x = 3.4$ and $k = 3$.
+
+1. The nearest inputs are 3 (distance 0.4), 4 (distance 0.6) and 2 (distance 1.4).
+2. The plain mean of their targets is $(2.0 + 3.5 + 1.0)/3 = 2.17$.
+3. The inverse distances are $2.5$, $1.67$ and $0.71$, which sum to $4.88$.
+4. The weighted mean is $(2.5 \cdot 2.0 + 1.67 \cdot 3.5 + 0.71 \cdot 1.0)/4.88 = 11.55/4.88 = 2.37$.
+
+The weighted mean moves towards 3.5, the target of the input 4, and away from 1.0, the target of the input 2, which is
+more than twice as far from the query.
+
+**Condensing and editing.** Nine points on a line belong to class A at $0, 1.1, 2.3, 3.2$ and class B at
+$4.4, 5.5, 6.4, 7.4$, plus one mislabelled point of class B at $0.5$. Hart's rule runs in the order of the inputs.
+
+| pass | examined | nearest stored point | verdict | store after |
+| --- | --- | --- | --- | --- |
+| 1 | 0 (A) | | start | 0 |
+| 1 | 0.5 (B) | 0 (A) | wrong, add | 0, 0.5 |
+| 1 | 1.1 (A) | 0.5 (B) | wrong, add | 0, 0.5, 1.1 |
+| 1 | 2.3, 3.2 (A) | 1.1 (A) | right | unchanged |
+| 1 | 4.4 (B) | 1.1 (A) | wrong, add | 0, 0.5, 1.1, 4.4 |
+| 1 | 5.5, 6.4, 7.4 (B) | 4.4 (B) | right | unchanged |
+| 2 | 2.3 (A) | 1.1 (A) | right | unchanged |
+| 2 | 3.2 (A) | 4.4 (B) | wrong, add | 0, 0.5, 1.1, 4.4, 3.2 |
+| 2 | 5.5, 6.4, 7.4 (B) | 4.4 (B) | right | unchanged |
+| 3 | all | | right | final: 5 of 9 |
+
+The noisy point at 0.5 forced both itself and its neighbour 1.1 into the store. Wilson's rule with $k = 3$ removes it
+first: its three nearest neighbours, 0, 1.1 and 2.3, are all in class A. Every other point keeps a majority of its own
+class among its three neighbours. Hart's rule on the eight edited points stores 0 and then 4.4 in the first pass, and
+2.3 in the second, because 2.3 lies nearer 4.4 than 0. The third pass adds nothing, so 3 of the 8 points remain.
+
+The 1-NN boundary of the edited set lies midway between 3.2 and 4.4, at 3.8. The boundary of the store
+$\set{0, 2.3, 4.4}$ lies midway between 2.3 and 4.4, at 3.35. Both boundaries put every training point on the correct
+side, which is all that consistency promises, but a query at 3.5 is classified A by the full rule and B by the store.
+
 ## Cost
+
+A regression query costs what a $k$-NN query costs: $O(nd)$ by brute force over $n$ points in $d$ dimensions, less
+with an index (<NoteLink to="nearest-neighbour-search" />). Hart's rule makes one 1-NN query against the store per
+examined point, so a pass costs $O(n\,\abs{S}\,d)$. The number of passes is small in practice, two to four in the
+figure, though nothing bounds it below $n$. Wilson's rule makes one $k$-NN query per training point against all the
+others, $O(n^2 d)$ by brute force. After condensing, each query costs $O(\abs{S}\,d)$: on the 200 points of the figure
+the store holds 26, so a query computes about eight times fewer distances.
 
 ## Trade-offs
 
+- **$k$ and the weights in regression.** Small $k$ follows the noise; large $k$ flattens the function. On 40 noisy
+  sine points the test error is smallest near $k = 3$ for the plain mean. Inverse-distance weights keep the error low
+  over a wider range of $k$, so the choice of $k$ matters less.
+- **Size against accuracy.** On two moons with noise 0.2, Hart's store keeps 26 of 200 points and the test accuracy
+  of 1-NN falls from 0.946 to 0.933. Editing first leaves 190 points, condensing then keeps 14, and the accuracy rises
+  to 0.954, because the removed points were mostly noise.
+- **Prototype selection against an index.** Condensing cuts query time by storing fewer points; a
+  <NoteLink to="approximate-nearest-neighbour-search">search index</NoteLink> cuts it while keeping them all. With fast
+  vector indexes and cheap memory, condensing is now used less for speed. Editing and Tomek links survive as
+  undersampling and cleaning steps for <NoteLink to="class-imbalance">imbalanced classes</NoteLink>, where they remove
+  majority points near the minority class (see <NoteLink to="random-over-and-undersampling" />).
+- **Selection against generation.** Prototype generation replaces the training points by new ones, such as the
+  centroids of a <NoteLink to="k-means">k-means</NoteLink> run per class. Generated prototypes can be fewer, but they
+  are no longer real examples.
+
 ## Pitfalls
+
+- **Order dependence.** Hart's store depends on the order of the passes and on the starting point. Report its size
+  over several orders, not one.
+- **Condensing noise.** Condensing keeps mislabelled points and their neighbours. Edit first.
+- **Eroding small regions.** Editing removes genuine points in small regions of one class surrounded by another, and
+  with imbalanced classes it erodes the minority. Imbalanced-learning libraries therefore edit only the majority
+  classes by default.
+- **Boundary bias in regression.** Near the edge of the data all neighbours lie on one side of the query, so the
+  average is pulled towards the interior and flattens a sloping function. <NoteLink to="local-regression">Local linear
+  regression</NoteLink> fits a line in the neighbourhood instead and removes this bias to first order.
+- **No extrapolation.** Outside the range of the inputs the prediction is the average of the targets at the edge.
+- **Scaling.** Regression, condensing and editing all depend on the distance, so features need the same scaling as
+  for $k$-NN classification.

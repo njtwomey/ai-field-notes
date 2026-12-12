@@ -1,20 +1,12 @@
-import { useMemo } from 'react'
-import {
-  choice,
-  Curve,
-  Figure,
-  float,
-  formatNumber,
-  int,
-  Plot,
-  Readout,
-  seriesLayers,
-  type SeriesSpec,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
-import { normal, stream } from 'aifn-compute/foundation/random'
-import { normalQuantile } from 'aifn-compute/numerics/special'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { Choice, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { Generator, keyFromPath } from 'omai-engine/random'
+import { ndtri } from 'omai-engine/numerics/special'
+import { item } from 'omai-engine/tensor'
+import { fitRange, THIN, useHeldRange } from '../../_shared/figure-helpers'
 
 const N = 2000
 const STREAMS = 200
@@ -23,7 +15,8 @@ const Y = 1.2
 const MAX_DRAWN = 50
 /** Drawn points of each running mean: every observation up to 20, then every fifth. */
 const DRAWN_IDX = Array.from({ length: N }, (_, i) => i).filter((i) => i < 20 || (i + 1) % 5 === 0)
-const ALPHAS = [
+type Alpha = '0.01' | '0.05' | '0.1'
+const ALPHAS: { value: Alpha; label: string }[] = [
   { value: '0.01', label: '0.01' },
   { value: '0.05', label: '0.05' },
   { value: '0.1', label: '0.10' },
@@ -41,20 +34,17 @@ function csHalfWidth(n: number, rho: number, alpha: number): number {
  * the true mean at least once so far.
  */
 export function ConfidenceSequence() {
-  const state = useFigureState({
-    rho: float(0.5, { min: 0.05, max: 2, step: 0.05, label: 'mixing scale ρ' }),
-    alpha: choice(ALPHAS, '0.05', { label: 'α' }),
-    drawn: int(10, { min: 1, max: MAX_DRAWN, step: 1, label: 'paths', format: (v) => String(v) }),
-    seed: int(1, { min: 1, max: 20, step: 1, label: 'seed' }),
-  })
+  const t = useTokens()
+  const { values, set } = useParams({ rho: 0.5, alpha: '0.05' as Alpha, drawn: 10, seed: 1 })
+  const { rho, alpha, drawn, seed } = values
 
   const r = useMemo(() => {
-    const a = Number(state.alpha)
-    const z = normalQuantile(1 - a / 2)
+    const a = Number(alpha)
+    const z = item(ndtri(1 - a / 2))
     const ns = Array.from({ length: N }, (_, i) => i + 1)
     const ci = ns.map((n) => z / Math.sqrt(n))
-    const cs = ns.map((n) => csHalfWidth(n, state.rho, a))
-    const g = stream(state.seed * 104729)
+    const cs = ns.map((n) => csHalfWidth(n, rho, a))
+    const g = new Generator(keyFromPath(0, seed * 104729))
     const firstMissCi = new Array<number>(N).fill(0)
     const firstMissCs = new Array<number>(N).fill(0)
     // The first MAX_DRAWN of the 200 streams are recorded for drawing, so the paths slider never reruns the simulation.
@@ -66,7 +56,7 @@ export function ConfidenceSequence() {
       const record = s < MAX_DRAWN
       const means: number[] = []
       for (let i = 0; i < N; i++) {
-        sum += normal(g)
+        sum += item(g.normal([]))
         const m = sum / (i + 1)
         if (record) means.push(m)
         if (!missedCi && Math.abs(m) >= ci[i]) {
@@ -84,77 +74,113 @@ export function ConfidenceSequence() {
       let c = 0
       return first.map((f) => (c += f) / STREAMS)
     }
-    const band = (w: number[], sign: number) => w.map((v) => sign * Math.min(v, Y * 2))
-    const path: SeriesSpec[] = [
-      {
-        name: 'pointwise interval',
-        type: 'line',
-        x: [...ns, NaN, ...ns],
-        y: [...band(ci, 1), NaN, ...band(ci, -1)],
-        slot: 1,
-        dashed: true,
-      },
-      {
-        name: 'confidence sequence',
-        type: 'line',
-        x: [...ns, NaN, ...ns],
-        y: [...band(cs, 1), NaN, ...band(cs, -1)],
-        slot: 2,
-      },
-      { name: 'true mean', type: 'line', x: [1, N], y: [0, 0], emphasis: true, dashed: true },
-    ]
+    const edge = (w: number[], sign: number) => w.map((v) => sign * Math.min(v, Y * 2))
     const missCi = cumulative(firstMissCi)
     const missCs = cumulative(firstMissCs)
-    const miss = [
-      { name: 'pointwise interval', x: ns, y: missCi, slot: 1 },
-      { name: 'confidence sequence', x: ns, y: missCs, slot: 2 },
-      { name: 'α', x: [1, N], y: [a, a], emphasis: true, dashed: true },
-    ] as const
-    return { shown, path, miss, finalCi: missCi[N - 1], finalCs: missCs[N - 1], ratio: cs[N - 1] / ci[N - 1] }
-  }, [state.rho, state.alpha, state.seed])
+    return {
+      a,
+      ns,
+      shown,
+      ciBand: [...edge(ci, 1), NaN, ...edge(ci, -1)],
+      csBand: [...edge(cs, 1), NaN, ...edge(cs, -1)],
+      missCi,
+      missCs,
+      finalCi: missCi[N - 1],
+      finalCs: missCs[N - 1],
+      ratio: cs[N - 1] / ci[N - 1],
+    }
+  }, [rho, alpha, seed])
 
-  const pathSeries = useMemo((): SeriesSpec[] => {
-    const many = state.drawn > 1
-    const x = DRAWN_IDX.map((i) => i + 1)
-    const means = r.shown.slice(0, state.drawn).map((y): SeriesSpec => ({
-      name: many ? 'running means' : 'running mean',
-      type: 'line',
-      x,
-      y,
-      slot: 0,
-      thin: many,
-    }))
-    return [...means, ...r.path]
-  }, [r, state.drawn])
+  const buildPaths = useCallback(
+    (fig: Figure) => {
+      const many = drawn > 1
+      // Every drawn running mean in one curve, separated by NaN breaks, so the legend lists them once.
+      const x = DRAWN_IDX.map((i) => i + 1)
+      const paths = r.shown.slice(0, drawn)
+      const xs = paths.flatMap(() => [...x, NaN])
+      const ys = paths.flatMap((y) => [...y, NaN])
+      const twice = [...r.ns, NaN, ...r.ns]
+      return cartesian(
+        [
+          lines([
+            {
+              name: many ? 'running means' : 'running mean',
+              x: xs,
+              y: ys,
+              colour: t.tab0,
+              ...(many ? THIN : { width: 2 }),
+            },
+            { name: 'pointwise interval', x: twice, y: r.ciBand, colour: t.tab1, dash: 'dashed', width: 2 },
+            { name: 'confidence sequence', x: twice, y: r.csBand, colour: t.tab2, width: 2 },
+            { name: 'true mean', x: [1, N], y: [0, 0], colour: t.fg, dash: 'dashed', width: 2 },
+          ]),
+        ],
+        { figure: fig, x: { label: 'observations n', limits: [1, N] }, y: { label: 'mean', limits: [-Y, Y] } },
+      )
+    },
+    [r, drawn, t],
+  )
 
-  const xAxis = useAxis({ label: 'observations n', range: [1, N] })
-  const yAxis = useAxis({ label: 'mean', range: [-Y, Y] })
-  const xAxis2 = useAxis({ label: 'observations n', range: [1, N] })
-  const yAxis2 = useAxis({ label: 'P(interval has missed by n)', range: [0, undefined], hold: 'union' })
+  const missY = useHeldRange(fitRange([...r.missCi, ...r.missCs, r.a], { zero: true }))
+  const buildMiss = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'pointwise interval', x: r.ns, y: r.missCi, colour: t.tab1, width: 2 },
+            { name: 'confidence sequence', x: r.ns, y: r.missCs, colour: t.tab2, width: 2 },
+            { name: 'α', x: [1, N], y: [r.a, r.a], colour: t.fg, dash: 'dashed', width: 2 },
+          ]),
+        ],
+        {
+          figure: fig,
+          x: { label: 'observations n', limits: [1, N] },
+          y: { label: 'P(interval has missed by n)', limits: missY },
+        },
+      ),
+    [r, missY, t],
+  )
+
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Pointwise intervals against a confidence sequence"
-      state={state}
       caption="Left: running means of streams of standard normal observations with true mean 0, one light line per stream; the paths slider sets how many of the 200 simulated streams are drawn. After each observation, the pointwise interval x̄ ± z₁₋α/₂/√n has coverage 1 − α at that n; the confidence sequence is wider, and covers the true mean at every n simultaneously with probability at least 1 − α. Right: over 200 streams, the share whose interval has excluded the true mean at least once by observation n. For pointwise intervals it keeps rising, as with peeking; for the confidence sequence it stays below α. The mixing scale ρ sets the sample size at which the sequence is tightest."
-
-      readouts={
+      controls={
         <>
-          <Readout label={`pointwise: ever missed by n = ${N}`} value={formatNumber(r.finalCi)} />
-          <Readout label="sequence: ever missed" value={formatNumber(r.finalCs)} />
-          <Readout label={`width ratio at n = ${N}`} value={formatNumber(r.ratio)} />
+          <NumberField
+            label="mixing scale ρ"
+            value={rho}
+            onChange={(v) => set({ rho: v })}
+            min={0.05}
+            max={2}
+            step={0.05}
+          />
+          <Choice label="α" value={alpha} options={ALPHAS} onChange={(v) => set({ alpha: v })} />
+          <NumberField
+            label="paths"
+            value={drawn}
+            onChange={(v) => set({ drawn: v })}
+            min={1}
+            max={MAX_DRAWN}
+            step={1}
+            integer
+            format={(v) => String(v)}
+          />
+          <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={1} max={20} step={1} integer />
         </>
       }
+      readouts={[
+        { label: `pointwise: ever missed by n = ${N}`, value: formatNumber(r.finalCi) },
+        { label: 'sequence: ever missed', value: formatNumber(r.finalCs) },
+        { label: `width ratio at n = ${N}`, value: formatNumber(r.ratio) },
+      ]}
     >
       <div className="grid gap-4 md:grid-cols-2">
-        <Plot x={xAxis} y={yAxis} height={320}>
-          {seriesLayers(pathSeries)}
-        </Plot>
-        <Plot x={xAxis2} y={yAxis2} height={320}>
-          <Curve {...r.miss[0]} />
-          <Curve {...r.miss[1]} />
-          <Curve {...r.miss[2]} />
-        </Plot>
+        <ResponsiveChart aspect={360 / 320} build={buildPaths} />
+        <ResponsiveChart aspect={360 / 320} build={buildMiss} />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

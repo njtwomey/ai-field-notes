@@ -1,21 +1,14 @@
-import { useMemo } from 'react'
-import {
-  Curve,
-  Figure,
-  formatNumber,
-  int,
-  Plot,
-  Readout,
-  slider,
-  useAxis,
-  useComputed,
-  useFigureState,
-} from 'aifn-render'
-import { child, stream } from 'aifn-compute/foundation/random'
-import { stratifiedKFold } from 'aifn-compute/learning/validate'
-import { standardDeviation } from 'aifn-compute/probability/stats'
-import { expectedGaussianMaximum } from 'aifn-methods/theory/adaptive-holdout'
-import { featurePairs, pairSearch, trueAccuracy } from '../_shared/featurePairs'
+import { useCallback, useMemo } from 'react'
+import { cartesian, type Curve, lines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, useJob, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { std } from 'omai-engine/stats'
+import { contentStage } from '@/workers/stage'
+import { useLastResult } from '../../_shared/figureHooks'
+import type { BestOfJInput, BestOfJRun } from '../_shared/selection-studies.stage'
+
+type Study = { candidates: number; runs: BestOfJRun[]; eMax: number[] }
 
 const TEST_ROWS = 4000
 
@@ -25,94 +18,164 @@ const TEST_ROWS = 4000
  * true accuracy of that best candidate comes from refitting it on all rows and scoring it on a large fresh sample.
  */
 export function BestOfJScores() {
-  const state = useFigureState({
-    n: int(50, { ge: 20, le: 400, suggestions: [30, 50, 100, 200], label: 'rows n' }),
-    candidates: int(100, { ge: 2, le: 200, suggestions: [10, 50, 100, 200], label: 'candidates J' }),
-    separation: slider(0, 2, 0, { step: 0.1, label: 'signal in pair 0 (separation)' }),
-    replicates: int(8, { ge: 1, le: 20, suggestions: [4, 8, 16], label: 'replicate data sets' }),
-    seed: int(1, { ge: 1, le: 999, label: 'seed' }),
-  })
+  const { values: state, set } = useParams({ n: 50, candidates: 100, separation: 0, replicates: 8, seed: 5 })
+  const tk = useTokens()
   const { n, candidates, separation, replicates, seed } = state
-  const computed = useComputed(
-    () => {
-      const search = pairSearch(candidates)
-      return Array.from({ length: replicates }, (_, r) => {
-        const s = child(stream(`best-of-j-scores/${seed}`), 'replicate', r)
-        const train = featurePairs(child(s, 'train'), { n, pairs: candidates, separation })
-        const test = featurePairs(child(s, 'test'), { n: TEST_ROWS, pairs: candidates, separation })
-        const result = search.run(train as never, stratifiedKFold({ k: 5, shuffle: true }), child(s, 'cv'))
-        const scores = result.rows.map((row) => row.mean)
-        // The best of the first J scores, and which candidate it is, for J = 1, 2, …
-        const best: number[] = []
-        const winner: number[] = []
-        scores.forEach((v, j) => {
-          const better = j === 0 || v > best[j - 1]
-          best.push(better ? v : best[j - 1])
-          winner.push(better ? j : winner[j - 1])
-        })
-        // The true accuracy of each distinct winner, refitted on all rows.
-        const truth = new Map<number, number>()
-        for (const j of new Set(winner)) truth.set(j, trueAccuracy(j, train, test))
-        return { scores, best, truthOfWinner: winner.map((j) => truth.get(j) ?? NaN) }
-      })
-    },
+  // Scoring every candidate on every replicate takes seconds: the study runs in the stage worker.
+  const stages = useMemo(
+    () => [
+      contentStage<undefined, { runs: BestOfJRun[]; eMax: number[] }>({
+        name: 'cross-validating',
+        module: 'selection-bias-and-nested-cross-validation/_shared/selection-studies',
+        fn: 'bestOfJ',
+        input: (): BestOfJInput => ({ n, candidates, separation, replicates, seed, testRows: TEST_ROWS }),
+      }),
+      {
+        name: 'done',
+        weight: 0,
+        run: (r: { runs: BestOfJRun[]; eMax: number[] }): Study => ({ candidates, ...r }),
+      },
+    ],
     [n, candidates, separation, replicates, seed],
-    { mode: 'release' },
   )
-  const runs = computed.value
+  const job = useJob<Study>({ stages, inputs: [stages] })
+  const study = useLastResult(job.phase === 'done' ? job.result : undefined)
+  const stale = job.phase === 'running'
   const view = useMemo(() => {
-    const js = Array.from({ length: candidates }, (_, j) => j + 1)
-    const average = (pick: (r: (typeof runs)[number]) => number[]) =>
+    if (!study) return undefined
+    const runs = study.runs
+    const js = Array.from({ length: study.candidates }, (_, j) => j + 1)
+    const average = (pick: (r: BestOfJRun) => number[]) =>
       js.map((_, j) => runs.reduce((a, r) => a + pick(r)[j], 0) / runs.length)
     // The average single candidate: the mean of all scores over candidates and replicates.
     const all = runs.flatMap((r) => r.scores)
     const typical = all.reduce((a, b) => a + b, 0) / all.length
     // σ̂: the spread of a single candidate's score over candidates and replicates, the noise of one estimate when
     // every candidate has the same true accuracy.
-    const sigma = all.length > 1 ? standardDeviation(all, { sample: true }) : NaN
+    const sigma = all.length > 1 ? std(all, { ddof: 1 }) : Number.NaN
     return {
+      runs,
       js,
       best: average((r) => r.best),
       truth: average((r) => r.truthOfWinner),
       typical,
       sigma,
-      gaussian: js.map((J) => typical + sigma * expectedGaussianMaximum(J)),
+      gaussian: js.map((_, j) => typical + sigma * study.eMax[j]),
       bound: js.map((J) => typical + sigma * Math.sqrt(2 * Math.log(J))),
     }
-  }, [runs, candidates])
-  const last = candidates - 1
-  const xAxis = useAxis({ label: 'number of candidates J', log: true })
-  const yAxis = useAxis({ label: 'accuracy', range: [0.35, 1] })
+  }, [study])
+  const build = useCallback(
+    (fig: Figure) => {
+      const opacity = stale ? 0.4 : 1
+      const J = view?.js.length ?? candidates
+      const curves: Curve[] = view
+        ? [
+            ...view.runs.map((r) => ({
+              name: 'best CV accuracy, one data set',
+              x: view.js,
+              y: r.best,
+              colour: tk.tab1,
+              width: 1,
+              opacity: 0.35 * opacity,
+            })),
+            { name: 'best CV accuracy, average', x: view.js, y: view.best, colour: tk.tab1, opacity },
+            { name: "winner's true accuracy, average", x: view.js, y: view.truth, colour: tk.fg, opacity },
+            { name: 'chance', x: [1, J], y: [0.5, 0.5], colour: tk.muted, dash: 'dashed' },
+            {
+              name: 'mean + σ̂√(2 ln J), the maximal-inequality bound',
+              x: view.js,
+              y: view.bound,
+              colour: tk.tab0,
+              dash: 'dashed',
+            },
+            { name: 'mean + σ̂ · E max of J normals', x: view.js, y: view.gaussian, colour: tk.tab2, dash: 'dashed' },
+          ]
+        : [{ name: 'chance', x: [1, J], y: [0.5, 0.5], colour: tk.muted, dash: 'dashed' }]
+      return cartesian([lines(curves)], {
+        figure: fig,
+        x: { label: 'number of candidates J', scale: 'log' },
+        y: { label: 'accuracy', limits: [0.35, 1] },
+      })
+    },
+    [view, candidates, stale, tk],
+  )
+  const shownJ = view?.js.length ?? candidates
+  const last = shownJ - 1
+  const value = (v: number | undefined) => (view && v !== undefined ? formatNumber(v) : '—')
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="The best of J cross-validation scores"
-      state={state}
-      caption="J candidate classifiers, each a 5-nearest-neighbour rule on its own pair of features, scored by stratified 5-fold cross-validation on n rows. Only pair 0 can carry signal; at separation 0 the labels are pure noise and every candidate's true accuracy is 0.5. Thin lines: the best cross-validation accuracy among the first J candidates, one line per replicate data set. Thick orange: their average. The line in the text colour: the average true accuracy of the candidate that won, measured on 4,000 fresh rows. The gap between the two is the optimism of the reported score. It grows with J and shrinks as n grows. Dashed: the average single score plus σ̂√(2 ln J), the maximal-inequality bound, and plus σ̂ times the expected maximum of J independent standard normals, where σ̂ is the standard deviation of one candidate's score over candidates and data sets. At separation 0 the average best score follows the Gaussian curve closely and stays below the bound. Raise the separation to give pair 0 real signal: the winner is then usually pair 0, the overlays no longer apply, and the gap narrows but does not close."
-      readouts={
+      controls={
         <>
-          <Readout label="average single candidate, CV" value={formatNumber(view.typical)} />
-          <Readout label={`best of ${candidates}, CV`} value={formatNumber(view.best[last])} />
-          <Readout label="winner's true accuracy" value={formatNumber(view.truth[last])} />
-          <Readout label="optimism" value={formatNumber(view.best[last] - view.truth[last])} />
-          <Readout label="σ̂, spread of one score" value={formatNumber(view.sigma)} />
-          <Readout
-            label={`equal independent candidates, σ̂ · E max of ${candidates} normals`}
-            value={formatNumber(view.gaussian[last] - view.typical)}
+          <NumberField
+            label="rows n"
+            value={state.n}
+            onChange={(v) => set({ n: v })}
+            min={20}
+            max={400}
+            integer
+            ladder={[30, 50, 100, 200]}
+            slider={false}
           />
-          <Readout label={`bound σ̂√(2 ln ${candidates})`} value={formatNumber(view.bound[last] - view.typical)} />
+          <NumberField
+            label="candidates J"
+            value={state.candidates}
+            onChange={(v) => set({ candidates: v })}
+            min={2}
+            max={200}
+            integer
+            ladder={[10, 50, 100, 200]}
+            slider={false}
+          />
+          <NumberField
+            label="signal in pair 0 (separation)"
+            value={state.separation}
+            onChange={(v) => set({ separation: v })}
+            min={0}
+            max={2}
+            step={0.1}
+          />
+          <NumberField
+            label="replicate data sets"
+            value={state.replicates}
+            onChange={(v) => set({ replicates: v })}
+            min={1}
+            max={20}
+            integer
+            ladder={[4, 8, 16]}
+            slider={false}
+          />
+          <NumberField
+            label="seed"
+            value={state.seed}
+            onChange={(v) => set({ seed: v })}
+            min={1}
+            max={999}
+            integer
+            slider={false}
+          />
         </>
       }
+      caption="J candidate classifiers, each a 5-nearest-neighbour rule on its own pair of features, scored by stratified 5-fold cross-validation on n rows. Only pair 0 can carry signal; at separation 0 the labels are pure noise and every candidate's true accuracy is 0.5. Thin lines: the best cross-validation accuracy among the first J candidates, one line per replicate data set. Thick orange: their average. The line in the text colour: the average true accuracy of the candidate that won, measured on 4,000 fresh rows. The gap between the two is the optimism of the reported score. It grows with J and shrinks as n grows. Dashed: the average single score plus σ̂√(2 ln J), the maximal-inequality bound, and plus σ̂ times the expected maximum of J independent standard normals, where σ̂ is the standard deviation of one candidate's score over candidates and data sets. At separation 0 the average best score follows the Gaussian curve closely and stays below the bound. Raise the separation to give pair 0 real signal: the winner is then usually pair 0, the overlays no longer apply, and the gap narrows but does not close."
+      readouts={[
+        {
+          label: 'average single candidate, CV',
+          value: view ? formatNumber(view.typical) : `computing… ${Math.round(job.progress * 100)}%`,
+        },
+        { label: `best of ${shownJ}, CV`, value: value(view?.best[last]) },
+        { label: "winner's true accuracy", value: value(view?.truth[last]) },
+        { label: 'optimism', value: value(view ? view.best[last] - view.truth[last] : undefined) },
+        { label: 'σ̂, spread of one score', value: value(view?.sigma) },
+        {
+          label: `equal independent candidates, σ̂ · E max of ${shownJ} normals`,
+          value: value(view ? view.gaussian[last] - view.typical : undefined),
+        },
+        { label: `bound σ̂√(2 ln ${shownJ})`, value: value(view ? view.bound[last] - view.typical : undefined) },
+      ]}
     >
-      <Plot x={xAxis} y={yAxis}>
-        {runs.map((r, i) => (
-          <Curve key={i} name="best CV accuracy, one data set" x={view.js} y={r.best} slot={1} thin silent />
-        ))}
-        <Curve name="best CV accuracy, average" x={view.js} y={view.best} slot={1} stale={computed.stale} />
-        <Curve name="winner's true accuracy, average" x={view.js} y={view.truth} emphasis stale={computed.stale} />
-        <Curve name="chance" x={[1, candidates]} y={[0.5, 0.5]} muted dashed />
-        <Curve name="mean + σ̂√(2 ln J), the maximal-inequality bound" x={view.js} y={view.bound} slot={0} dashed />
-        <Curve name="mean + σ̂ · E max of J normals" x={view.js} y={view.gaussian} slot={2} dashed />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={720 / 280} build={build} />
+    </FigureFrame>
   )
 }

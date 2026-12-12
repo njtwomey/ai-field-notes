@@ -1,14 +1,14 @@
 ---
 title: 'Streaming and incremental learning'
 kind: overview
-summary: 'Updating a model one example at a time in bounded memory: sequential Bayesian updating, recursive least squares and the perceptron, reservoir sampling, count-min sketches and Hoeffding trees, and adapting to concept drift by forgetting or change detection.'
+summary: 'Updating a model one example at a time in bounded memory: sequential Bayesian updating, recursive least squares, budgeted kernel learners, sketches and Hoeffding trees, Poisson-resampled ensembles, adapting to concept drift, and prequential evaluation.'
 tags: [online-learning, streaming, concept-drift]
 aliases: []
 requires: [online-learning]
 related: [prediction-with-expert-advice, online-convex-optimisation, continual-learning]
-references: [gama2014, cesabianchi2006]
+references: [gama2014, cesabianchi2006, gama2013]
 status: draft
-updated: 2026-10-12
+updated: 2026-12-05
 ---
 
 <Definition>
@@ -20,8 +20,8 @@ sketch, and fold each new example into it. When the data distribution changes ov
 
 ## What it is for
 
-Streams arise wherever data arrive continuously: clicks, sensor readings, transactions, network traffic and log
-events. Storing the whole stream and retraining from scratch is too slow or impossible, and the model must be current.
+Streams arise wherever data arrive continuously: clicks, sensor readings, transactions, network traffic and log events.
+Storing the whole stream and retraining from scratch is too slow or impossible, and the model must be current.
 Incremental methods also train on data sets too large for memory, by making a single pass over them.
 
 ## Main ideas
@@ -37,23 +37,43 @@ tractable family by matching moments.
 $O(d)$ with the <NoteLink to="perceptron">perceptron</NoteLink> and passive-aggressive rules, which correct only the
 latest mistake or margin violation.
 
-**Sketches and samples in fixed memory.** <NoteLink to="streaming-algorithms-for-learning" /> covers reservoir
-sampling, which keeps a uniform sample of any stream, the count-min sketch, which estimates counts within a fixed
-error, and Hoeffding trees, which split a leaf once a concentration bound says enough examples have been seen to choose
-the split.
+**Nonlinear models on a budget.** <NoteLink to="online-kernel-learning" /> runs gradient descent in a reproducing kernel
+Hilbert space, where each update adds a kernel centre, so memory grows with the stream unless it is bounded. Truncation
+drops old centres, the Forgetron and the Projectron choose which centres to keep, kernel recursive least squares adds a
+centre only when it is not close to the span of the others, and random Fourier features replace the kernel by a fixed
+finite feature map.
+
+**Sketches and samples in fixed memory.** <NoteLink to="streaming-algorithms-for-learning" /> covers reservoir sampling,
+which keeps a uniform sample of any stream, the count-min sketch, which estimates counts within a fixed error, and
+Hoeffding trees, which split a leaf once a concentration bound says enough examples have been seen to choose the split.
+
+**Ensembles without stored data.** <NoteLink to="online-bagging-and-boosting" /> replaces the bootstrap by giving each
+example a $\Poisson(1)$ count in each member, the limit of the bootstrap's binomial counts as the stream grows. Online
+boosting raises the weight of an example each time a member misclassifies it. Ensembles of Hoeffding trees with a change
+detector per member, such as ADWIN bagging and the adaptive random forest, are standard learners for drifting streams.
 
 **Drift needs forgetting.** <NoteLink to="concept-drift-adaptation" /> treats the distribution $p_t(\xvec, y)$ as
-changing over time. Learners forget old data with a sliding window or a decay factor, detect change and reset, as
-ADWIN does, or reweight an ensemble of models of different ages <Cite id="gama2014" />.
+changing over time. Learners forget old data with a sliding window or a decay factor, detect change and reset, as ADWIN
+does, or reweight an ensemble of models of different ages <Cite id="gama2014" />.
+
+**Test, then train.** <NoteLink to="evaluating-learners-on-data-streams" /> scores each example before the learner
+trains on it. The prequential error, averaged over a sliding window or with a fading factor, tracks the current model's
+error under drift, where a fixed holdout set goes stale <Cite id="gama2013" />. The kappa-temporal statistic compares
+accuracy with the classifier that repeats the previous label, the right baseline when labels come in runs.
 
 ## How the notes fit together
 
 - <NoteLink to="sequential-bayesian-updating" /> and <NoteLink to="online-learning-for-linear-models">online learning
   for linear models</NoteLink> are the two starting points, probabilistic and algorithmic. Either can come first.
+- <NoteLink to="online-kernel-learning" /> extends the linear learners to kernels and needs the
+  <NoteLink to="reproducing-kernel-hilbert-space">reproducing kernel Hilbert space</NoteLink>.
 - <NoteLink to="streaming-algorithms-for-learning" /> needs <NoteLink to="hoeffdings-inequality" /> and the
-  <NoteLink to="decision-tree">decision tree</NoteLink>.
-- <NoteLink to="concept-drift-adaptation" /> comes last and uses the linear-model and concentration ideas of the
-  others.
+  <NoteLink to="decision-tree">decision tree</NoteLink>. <NoteLink to="online-bagging-and-boosting" /> builds ensembles
+  of its Hoeffding trees and needs <NoteLink to="bagging" />.
+- <NoteLink to="concept-drift-adaptation" /> uses the linear-model and concentration ideas of the others, and its ADWIN
+  detector reappears in the drift-aware ensembles.
+- <NoteLink to="evaluating-learners-on-data-streams" /> comes last: it is how every learner in the topic is compared,
+  and its figure compares the estimates on a drifting stream.
 
 ## Prerequisites and next steps
 
@@ -61,8 +81,8 @@ The notes assume the vocabulary of <NoteLink to="online-learning">online learnin
 <NoteLink to="bayes-theorem" /> and <NoteLink to="conjugate-priors">conjugate priors</NoteLink>,
 <NoteLink to="linear-regression">linear regression</NoteLink>, and <NoteLink to="hoeffdings-inequality" />.
 
-Sequential updating meets several other topics. The <NoteLink to="kalman-filter" /> is sequential Bayesian updating
-for a linear Gaussian state that drifts. <NoteLink to="online-gradient-descent" /> gives the regret view of
-incremental gradient updates. <NoteLink to="continual-learning" /> studies a stream of whole tasks rather than of
-examples, where forgetting is a failure rather than a remedy. <NoteLink to="dataset-shift" /> classifies the kinds of
-change that drift detectors look for.
+Sequential updating meets several other topics. The <NoteLink to="kalman-filter" /> is sequential Bayesian updating for
+a linear Gaussian state that drifts. <NoteLink to="online-gradient-descent" /> gives the regret view of incremental
+gradient updates. <NoteLink to="continual-learning" /> studies a stream of whole tasks rather than of examples, where
+forgetting is a failure rather than a remedy. <NoteLink to="dataset-shift" /> classifies the kinds of change that drift
+detectors look for.

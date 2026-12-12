@@ -2,27 +2,209 @@
 title: 'Self-supervised learning on graphs'
 kind: technique
 summary: 'Self-supervised graph methods pretrain a graph encoder without labels. Deep Graph Infomax contrasts node embeddings with a graph summary against a corrupted graph; GraphCL contrasts two augmented views of a graph; GraphMAE reconstructs masked node features.'
-tags: [representation-learning, graphs, embeddings, self-supervised-learning, graph-neural-networks]
-aliases: ['graph self-supervised learning', 'graph contrastive learning', 'Deep Graph Infomax', 'GraphCL', 'GraphMAE']
+tags: [representation-learning, graphs, embeddings, self-supervised-learning, graph-neural-networks, worked-example]
+aliases:
+  [
+    'graph self-supervised learning',
+    'graph contrastive learning',
+    'Deep Graph Infomax',
+    'GraphCL',
+    'GRACE',
+    'GraphMAE',
+    'BGRL',
+    'graph pre-training',
+  ]
 requires: [graph-convolutional-network, contrastive-learning]
-related: [graph-augmentation, node-embeddings, semi-supervised-node-classification]
-references: []
-status: stub
-updated: 2026-10-17
+related:
+  [
+    graph-augmentation,
+    node-embeddings,
+    semi-supervised-node-classification,
+    self-supervised-learning,
+    non-contrastive-learning,
+    mutual-information-maximisation,
+    masked-image-modelling,
+    link-prediction-with-graph-neural-networks,
+    untrained-graph-propagation,
+    graph-neural-networks-under-heterophily,
+    probing-classifiers,
+  ]
+references:
+  [
+    velickovic2019dgi,
+    hjelm2019,
+    zhu2020grace,
+    you2020graphcl,
+    hassani2020mvgrl,
+    thakoor2022bgrl,
+    hou2022graphmae,
+    kipf2016vgae,
+    kipf2017,
+    oord2018,
+    liu2022graphssl,
+  ]
+status: draft
+updated: 2026-12-05
 ---
 
+import { GraphPretraining } from './GraphPretraining'
+
 <Definition>
-To be written.
+**Self-supervised learning on graphs** trains a graph encoder $f_\theta$, usually a <Gloss name="gnn" />, that maps a
+graph with adjacency matrix $\Amat$ and node features $\Xmat \in \reals^{n \times F}$ to
+<NoteLink to="node-embeddings">node embeddings</NoteLink> $\Hmat = f_\theta(\Xmat, \Amat) \in \reals^{n \times d}$,
+using an objective built from the graph alone. The objective contrasts views of the graph, maximises
+<NoteLink to="mutual-information">mutual information</NoteLink> between local and global summaries, or reconstructs
+hidden parts of the input. The trained encoder then serves downstream tasks with few labels
+<Cite id="liu2022graphssl" />.
 </Definition>
 
 ## Problem
 
+Graph labels are expensive. A molecule's toxicity needs an assay, a fraud label needs an investigation, and a paper's
+topic needs a reader. The graphs themselves and their node attributes are plentiful. A
+<NoteLink to="graph-convolutional-network">graph convolutional network</NoteLink> trained on a few labels fits them
+from little signal, and <NoteLink to="random-walk-embeddings">random-walk embeddings</NoteLink> use the structure
+without labels but ignore node attributes and cannot embed new nodes.
+
+Self-supervised pre-training combines the two. The encoder is a GNN, so it uses attributes and transfers to new nodes
+and graphs. Its training signal comes from the graph: two noisy views of a node should agree, a node should be
+recognisable as part of its graph, and hidden attributes should be predictable from the neighbourhood. A linear
+classifier on the frozen embeddings, trained on the few labels, measures what the encoder has learned
+(<NoteLink to="probing-classifiers">probing</NoteLink>).
+
 ## Mechanism
+
+All the methods below share a GCN-style encoder, for example one layer
+$\Hmat = \operatorname{ReLU}(\hat\Amat \Xmat \Wmat)$ with the normalised adjacency $\hat\Amat$
+<Cite id="kipf2017" />, and differ in the objective.
+
+### Deep Graph Infomax
+
+Deep Graph Infomax (DGI) maximises the mutual information between each node's embedding $\hvec_i$ and a summary of
+the whole graph, $\svec = \sigma\paren{\frac{1}{n} \sum_i \hvec_i}$ <Cite id="velickovic2019dgi" />. A bilinear
+discriminator $D(\hvec, \svec) = \sigma(\hvec\transpose \Wmat_D \svec)$ learns to tell real pairs from pairs built on a
+corrupted graph. The corruption shuffles the rows of $\Xmat$ among the nodes and keeps $\Amat$, giving embeddings
+$\tilde\hvec_i$. The loss is a <Gloss name="bce">binary cross-entropy</Gloss>:
+
+$$
+\Lcal_{\mathrm{DGI}} = -\frac{1}{2n} \sum_{i=1}^{n} \brack{\log D(\hvec_i, \svec) + \log\paren{1 - D(\tilde\hvec_i,
+\svec)}} .
+$$
+
+To win, the encoder must make each embedding reflect the pairing of features with structure that the corruption
+destroys. The idea comes from Deep InfoMax for images <Cite id="hjelm2019" />
+(<NoteLink to="mutual-information-maximisation">mutual information maximisation</NoteLink>).
+
+### Two-view contrast: GRACE and GraphCL
+
+Contrastive methods draw two random augmentations of the graph, encode both, and train each node's two embeddings to
+match while differing from other nodes'. GRACE drops a share of the edges and masks a share of the feature columns in
+each view, passes the embeddings through a small projection head $g$, and applies InfoNCE with temperature $\tau$ to
+$\zvec_i = g(\hvec_i)$ and $\zvec'_i$ <Cite id="zhu2020grace, oord2018" />:
+
+$$
+\ell_i = -\log \frac{\exp\paren{s(\zvec_i, \zvec'_i) / \tau}}{\sum_{k=1}^{n} \exp\paren{s(\zvec_i, \zvec'_k) / \tau}},
+$$
+
+with $s$ the cosine similarity; GRACE also counts the other nodes of the same view as negatives. GraphCL applies the
+same recipe to whole graphs for graph classification, with node dropping, edge perturbation, attribute masking and
+subgraph sampling <Cite id="you2020graphcl" />. MVGRL contrasts the adjacency view with a graph-diffusion view
+<Cite id="hassani2020mvgrl" />. <NoteLink to="graph-augmentation">Graph augmentation</NoteLink> covers the
+augmentations and <NoteLink to="contrastive-learning">contrastive learning</NoteLink> the loss.
+
+### Without negatives: BGRL
+
+InfoNCE over all node pairs costs $O(n^2 d)$ per step. BGRL drops the negatives: an online encoder with a predictor
+regresses the embeddings that a target encoder produces for the other view, and the target's weights are an
+<Gloss name="ema">exponential moving average</Gloss> of the online weights, as in BYOL <Cite id="thakoor2022bgrl" />.
+The cost is linear in the number of nodes, which let BGRL pre-train on graphs with millions of nodes
+(<NoteLink to="non-contrastive-learning">non-contrastive learning</NoteLink>).
+
+### Masked feature reconstruction: GraphMAE
+
+GraphMAE hides the features of a random share of the nodes, replaces them with a learned mask token, and trains the
+encoder and a GNN decoder to reconstruct them <Cite id="hou2022graphmae" />. Two details matter. The embeddings of
+masked nodes are masked again before the decoder, so the decoder must reconstruct a node from its neighbours'
+embeddings. And the loss is the scaled cosine error over the masked set $\tilde\Vcal$,
+
+$$
+\Lcal_{\mathrm{SCE}} = \frac{1}{\abs{\tilde\Vcal}} \sum_{i \in \tilde\Vcal} \paren{1 - \frac{\xvec_i\transpose
+\hat\xvec_i}{\norm{\xvec_i} \norm{\hat\xvec_i}}}^{\gamma}, \qquad \gamma \ge 1,
+$$
+
+which ignores the scale of the reconstruction and, with $\gamma > 1$, down-weights nodes already reconstructed well.
+Earlier graph autoencoders reconstructed edges instead <Cite id="kipf2016vgae" />
+(<NoteLink to="link-prediction-with-graph-neural-networks">link prediction</NoteLink>), which Hou et al. argue favours
+link prediction over node classification <Cite id="hou2022graphmae" />. GraphMAE carries the masked-modelling idea of
+<NoteLink to="masked-image-modelling">masked image modelling</NoteLink> to graphs.
+
+### Evaluation
+
+The standard protocol freezes the encoder, computes $\Hmat$ for every node and trains a
+<NoteLink to="logistic-regression">logistic regression</NoteLink> on the labelled ones. Fine-tuning the whole encoder on
+the labels is the alternative, and graph-level tasks pool node embeddings first.
 
 ## Worked example
 
+**InfoNCE for one node.** Node 1's projection in view 1 has cosine similarities $0.9$ with its own projection in view
+2 and $0.2$ and $-0.1$ with nodes 2 and 3 in view 2. With $\tau = 0.5$, the exponentials are $e^{1.8} = 6.050$,
+$e^{0.4} = 1.492$ and $e^{-0.2} = 0.819$, which sum to $8.360$. The softmax gives the true pair probability
+$6.050 / 8.360 = 0.724$, and the loss is $-\log 0.724 = 0.324$. With $\tau = 1$ the same similarities give
+probability $0.536$ and loss $0.623$. With $\tau = 0.1$ they give $0.999$ and $0.001$. A lower temperature makes the
+loss care only about the hardest negatives. If node 2 belongs to node 1's community, its similarity of 0.2 is pushed
+down all the same: InfoNCE treats every other node as a negative.
+
+**DGI for two nodes.** Let the embeddings be $\hvec_1 = (1, 0.5)$ and $\hvec_2 = (0.5, 1)$, the discriminator weight
+$\Wmat_D = \I$, and the corrupted embeddings $\tilde\hvec_1 = (-1, 0.2)$ and $\tilde\hvec_2 = (0.2, -1)$. The summary is
+$\svec = \sigma((0.75, 0.75)) = (0.679, 0.679)$. Each real node scores $\hvec_i\transpose \svec = 1.019$ and
+$D = \sigma(1.019) = 0.735$. Each corrupted node scores $-0.543$ and $D = 0.367$. The loss per node is
+$-\log 0.735 - \log(1 - 0.367) = 0.308 + 0.457 = 0.765$, halved by the $\frac{1}{2n}$ normalisation to 0.383.
+
+**Scaled cosine error.** A masked node has features $\xvec = (1, 0, 1)$ and the decoder outputs
+$\hat\xvec = (0.8, 0.2, 0.6)$. The cosine is $1.4 / (\sqrt 2 \times 1.020) = 0.971$, and with $\gamma = 2$ the error is
+$(1 - 0.971)^2 = 0.00086$. The <Gloss name="mse">mean squared error</Gloss> is $0.080$. A decoder output of $2 \xvec$
+has cosine 1 and error 0, where the mean squared error would be $0.667$: the scaled cosine error asks for the right
+direction, not the right size.
+
+The figure pre-trains a one-layer encoder with each objective on a graph with two communities and noisy features.
+
+<GraphPretraining />
+
 ## Cost
+
+- **Encoder passes.** Each step costs one GNN forward and backward pass per view: $O(\abs{\Ecal} d + n F d)$ for one
+  layer. DGI and the contrastive methods use two passes, GraphMAE one encoder pass and one decoder pass.
+- **The loss.** DGI's discriminator and GraphMAE's error are $O(n d)$. InfoNCE over all nodes is $O(n^2 d)$, which
+  limits full-graph contrast to graphs of tens of thousands of nodes unless the negatives are subsampled. BGRL is
+  $O(n d)$.
+- **Memory.** Full-graph training holds every node's embedding. Large graphs need neighbour sampling or subgraph
+  batches, which change what a negative is.
 
 ## Trade-offs
 
+- **Contrastive or masked.** Contrastive objectives depend on the choice of augmentations, which must preserve what
+  downstream tasks need; dropping a bond changes a molecule. Masked reconstruction needs no augmentations but depends
+  on node features being informative.
+- **Negatives or none.** InfoNCE's negatives prevent collapse at quadratic cost. BGRL avoids both the cost and
+  false negatives but relies on the target network's
+  asymmetry to avoid a constant solution.
+- **Pre-training or propagation alone.** An untrained GNN already smooths features over the graph, and on homophilous
+  graphs its embeddings are a strong baseline (<NoteLink to="untrained-graph-propagation">untrained graph
+  propagation</NoteLink>). In the figure's defaults the untrained encoder lifts the probe from 0.57 on raw features to
+  0.72, and pre-training adds another 0.08 to 0.12.
+- **Homophily.** Every objective above assumes that neighbours share what matters. When the graph's edges cross
+  communities as often as they stay inside, propagation mixes the classes and the gains vanish
+  (<NoteLink to="graph-neural-networks-under-heterophily">heterophily</NoteLink>).
+
 ## Pitfalls
+
+- **No untrained baseline.** A pre-trained encoder must beat the same architecture with random weights and the raw
+  features, both probed in the same way. Without them the gain cannot be attributed to the objective.
+- **Probe protocol.** Results change with the number of labelled nodes, the split and the probe's regularisation.
+  Comparisons need the same splits, averaged over several draws.
+- **Transductive leakage.** Pre-training on the full graph uses the features and edges of the test nodes. That is the
+  standard transductive setting, but it is not the same as embedding unseen nodes, and the two must not be mixed in one
+  comparison.
+- **Augmentations that destroy the label.** Edge dropping and feature masking at high rates can remove the evidence for
+  a node's class from both views. The contrastive loss then rewards invariance to the label itself.

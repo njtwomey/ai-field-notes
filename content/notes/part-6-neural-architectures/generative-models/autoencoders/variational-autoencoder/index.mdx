@@ -3,13 +3,13 @@ title: Variational autoencoder
 kind: concept
 summary: A variational autoencoder is a latent-variable model $p_{\thetavec}(\xvec \mid \zvec)\,p(\zvec)$ trained jointly with an encoder $q_{\phivec}(\zvec \mid \xvec)$ by maximising the evidence lower bound, a reconstruction term minus $\KL(q_{\phivec}(\zvec \mid \xvec) \,\|\, p(\zvec))$, with gradients from the reparameterisation trick.
 tags: [deep-learning, generative-models, variational-inference, latent-variable-models, representation-learning, worked-example]
-aliases: [VAE, variational auto-encoder, auto-encoding variational Bayes, AEVB, amortised variational inference, inference network, posterior collapse]
+aliases: [VAE, variational auto-encoder, auto-encoding variational Bayes, AEVB, amortised variational inference, inference network]
 requires: [evidence-lower-bound, reparameterisation-trick, kullback-leibler-divergence]
 partOf: [deep-generative-models]
-related: [autoencoder, mean-field-variational-inference, score-function-estimator, multivariate-normal-distribution, expectation-maximisation-as-variational-inference]
+related: [autoencoder, posterior-collapse, hierarchical-variational-autoencoders, importance-weighted-autoencoder, mean-field-variational-inference, score-function-estimator, multivariate-normal-distribution, expectation-maximisation-as-variational-inference]
 references: [kingma2014, rezende2014, kingma2019, bowman2016, murphy2022]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-05
 ---
 
 import { LatentPosteriors } from '../_shared/LatentPosteriors'
@@ -200,6 +200,8 @@ the encoder distribution $q(z \mid x) = \Gauss(0.471, 1/17)$, with $\sigma^2 = 0
 
 - **A factorised Gaussian posterior.** The diagonal covariance cannot represent correlations between latent
   coordinates in the true posterior. The shortfall is part of the KL gap.
+  <NoteLink to="hierarchical-variational-autoencoders">Hierarchical VAEs</NoteLink> stack latent layers so that the
+  posterior over the lower layers depends on the layers above.
 - **One encoder for all inputs.** The amortised encoder may fit individual posteriors worse than per-point optimisation
   would. This extra loss is called the amortisation gap.
 - **A simple decoder distribution.** A factorised Gaussian or Bernoulli decoder treats pixels as independent given
@@ -212,9 +214,13 @@ the encoder distribution $q(z \mid x) = \Gauss(0.471, 1/17)$, with $\sigma^2 = 0
 - **Posterior collapse.** With an expressive autoregressive decoder, the model can ignore $\zvec$: the encoder outputs
   the prior for every input, the KL term is zero, and the decoder models $\xvec$ alone. Bowman et al. observed this in
   text VAEs and reduced it by increasing the KL weight from 0 to 1 during training <Cite id="bowman2016" />.
+  Free bits and weaker decoders also prevent it, and the threshold at which a latent dimension collapses is derived
+  under <NoteLink to="posterior-collapse">posterior collapse</NoteLink>.
 - **The ELBO is not the likelihood.** Comparing models by the ELBO mixes model quality with the quality of the encoder.
   Estimate $\log p(\xvec)$ with <NoteLink to="importance-sampling">importance sampling</NoteLink>, using $q_{\phivec}$
-  as the proposal, to compare models.
+  as the proposal, to compare models. The
+  <NoteLink to="importance-weighted-autoencoder">importance-weighted autoencoder</NoteLink> trains on the same
+  estimator.
 - **Summing versus averaging.** The reconstruction term is a sum over $d$ pixels and the KL term a sum over $k$
   latents. Averaging the reconstruction over pixels, as some library losses do by default, silently changes their
   relative weight.

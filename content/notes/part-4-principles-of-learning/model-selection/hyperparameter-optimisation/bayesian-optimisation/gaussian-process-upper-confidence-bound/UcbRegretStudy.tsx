@@ -1,18 +1,11 @@
-import {
-  call,
-  Curve,
-  Figure,
-  formatNumber,
-  int,
-  Plot,
-  Readout,
-  setting,
-  useAxis,
-  useComputed,
-  useFigureState,
-} from 'aifn-render'
-import { type BayesianOptimisationStudy } from 'aifn-methods/optimisation/bayesian'
-import { toFlat } from 'aifn-compute/foundation/tensor'
+import { useCallback, useMemo, useState } from 'react'
+import { cartesian, lines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Toggle, useJob, useParams, useTokens } from 'omai-render/react'
+import { formatNumber, type Tokens } from 'omai-render/theme'
+import { contentStage } from '@/workers/stage'
+import type { UcbStudy, UcbStudyInput } from '../_shared/bo-study.stage'
+import { useHeldRange } from '../_shared/held'
 
 /** The arms: three fixed exploration weights and the Srinivas schedule with δ = 0.1. */
 const ARMS = [
@@ -23,115 +16,129 @@ const ARMS = [
 ]
 /** A run whose best value stays above this never found the global well (the local minimum is −0.986). */
 const STUCK = -1
+/** Evaluations in each run's initial design. */
+const INIT = 3
+const slotColour = (t: Tokens, k: number): string => [t.tab0, t.tab1, t.tab2, t.tab3][k] ?? t.fg
 
-type Curves = {
-  /** Cumulative regret after the design, arm by seed by evaluation after the design. */
-  regret: number[][][]
-  /** Its mean over the seeds, arm by evaluation. */
-  mean: number[][]
-  /** Runs per arm whose best value found stays above STUCK. */
-  stuck: number[]
-}
-
-/** Regret counted from the first evaluation after the initial design, as in the note's table. */
-function afterDesign(study: BayesianOptimisationStudy): Curves {
-  const [A, S, N] = study.cumulativeRegret.shape
-  const cr = toFlat(study.cumulativeRegret)
-  const best = toFlat(study.bestSoFar)
-  const n0 = study.initial
-  const regret = Array.from({ length: A }, (_, a) =>
-    Array.from({ length: S }, (_, s) => {
-      const row = (a * S + s) * N
-      return Array.from({ length: N - n0 }, (_, i) => cr[row + n0 + i] - cr[row + n0 - 1])
-    }),
-  )
-  const mean = regret.map((runs) => runs[0].map((_, i) => runs.reduce((sum, r) => sum + r[i], 0) / S))
-  const stuck = regret.map(
-    (_, a) => Array.from({ length: S }, (_, s) => best[(a * S + s) * N + N - 1]).filter((v) => v > STUCK).length,
-  )
-  return { regret, mean, stuck }
+/** The last finished result, kept while a new one runs (faded), and `initial` before the first. */
+function useLastResult<R>(result: R | undefined, initial: R): R {
+  const [held, setHeld] = useState(initial)
+  if (result !== undefined && result !== held) setHeld(result)
+  return result ?? held
 }
 
 /**
  * GP-UCB on the Forrester function from several seeds, for three fixed exploration weights and the theoretical
  * schedule: the cumulative regret of the evaluations after the initial design, per seed and averaged. Run in the
- * compute worker by the engine's study.
+ * stage worker.
  */
 export function UcbRegretStudy() {
-  const state = useFigureState({
-    seeds: int(5, { label: 'seeds (1 to S)', min: 1, max: 30, suggestions: [5, 10, 20] }),
-    iterations: int(20, { label: 'evaluations after the design', min: 2, max: 60, suggestions: [20, 40, 60] }),
-    each: setting(true, { label: 'show each seed' }),
-  })
-  const { seeds, iterations, each } = state
+  const tk = useTokens()
+  const { values, set } = useParams({ seeds: 5, iterations: 20, each: true as boolean })
+  const { seeds, iterations, each } = values
 
-  const study = useComputed(
-    () =>
-      call<BayesianOptimisationStudy>('optimisation/bayesian/bayesianOptimisationStudy', {
-        objective: 'forrester',
-        seeds: Array.from({ length: seeds }, (_, i) => i + 1),
-        iterations,
-        acquisition: 'ucb',
-        arms: ARMS,
+  const stages = useMemo(
+    () => [
+      contentStage<undefined, UcbStudy>({
+        name: 'optimising',
+        module: 'bayesian-optimisation/_shared/bo-study',
+        fn: 'ucbRegretStudy',
+        input: (): UcbStudyInput => ({ seeds, iterations, init: INIT, betas: ARMS.map((a) => a.beta), stuck: STUCK }),
       }),
+    ],
     [seeds, iterations],
-    { mode: 'worker', initial: null as Curves | null, then: afterDesign },
   )
-  const curves = study.value
-  const steps = curves ? curves.mean[0].map((_, i) => i + 1) : []
-  const thin = (a: number) => {
-    const x: number[] = []
-    const y: number[] = []
-    curves?.regret[a].forEach((r) => {
-      x.push(...steps, NaN)
-      y.push(...r, NaN)
-    })
-    return { x, y }
-  }
+  const job = useJob<UcbStudy>({ stages, inputs: [seeds, iterations] })
+  const curves = useLastResult<UcbStudy | null>(job.phase === 'done' ? (job.result ?? null) : undefined, null)
+  const stale = job.phase === 'running'
+  const steps = useMemo(() => (curves ? curves.mean[0].map((_, i) => i + 1) : []), [curves])
+  const rRange = useHeldRange(curves ? [0, ...curves.regret.flat(2)] : [0, 1], `${seeds}|${iterations}`)
 
-  const tAxis = useAxis({ label: 'evaluations after the design', range: [1, iterations], integer: true })
-  const rAxis = useAxis({ label: 'cumulative regret', hold: 'union', key: `${seeds}|${iterations}` })
+  const build = useCallback(
+    (fig: Figure) => {
+      const opacity = stale ? 0.4 : 1
+      return cartesian(
+        curves
+          ? [
+              lines([
+                ...ARMS.map((arm, a) => ({
+                  name: arm.label,
+                  x: steps,
+                  y: curves.mean[a],
+                  colour: slotColour(tk, a),
+                  width: 2.5,
+                  opacity,
+                })),
+                ...(each
+                  ? ARMS.map((_, a) => ({
+                      x: curves.regret[a].flatMap(() => [...steps, NaN]),
+                      y: curves.regret[a].flatMap((r) => [...r, NaN]),
+                      colour: slotColour(tk, a),
+                      width: 1,
+                      opacity: 0.45,
+                    }))
+                  : []),
+              ]),
+            ]
+          : [],
+        {
+          figure: fig,
+          x: {
+            label: 'evaluations after the design',
+            limits: [1, iterations],
+            format: (v) => (Number.isInteger(v) ? String(v) : ''),
+          },
+          y: { label: 'cumulative regret', limits: rRange },
+        },
+      )
+    },
+    [curves, steps, each, iterations, rRange, stale, tk],
+  )
+
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Cumulative regret of GP-UCB over seeds"
-      state={state}
-      caption="The confidence bound on the Forrester function from seeds 1 to S, each run starting from a 3-point Latin hypercube and making the given number of evaluations; the curves are the cumulative regret of those evaluations, Σ (f(λₜ) − min f), with each seed thin and the mean over seeds thick. With the 5 default seeds, β = 0 and β = 1 each leave one run in the shallow local minimum near λ = 0.14, whose regret grows by about 5 per evaluation and passes 100. β = 4 never gets stuck and has the lowest mean. The Srinivas schedule never gets stuck either, but its regret grows steadily because it keeps evaluating the ends of the interval. Computed in the background by the engine's study."
-      readouts={
-        curves && (
-          <>
-            {ARMS.map((arm, a) => (
-              <Readout
-                key={arm.label}
-                label={`${arm.label}: mean regret, stuck runs`}
-                value={`${formatNumber(curves.mean[a][curves.mean[a].length - 1])}, ${curves.stuck[a]} of ${seeds}`}
-              />
-            ))}
-          </>
-        )
+      caption="The confidence bound on the Forrester function from seeds 1 to S, each run starting from a 3-point scrambled Sobol' design and making the given number of evaluations; the curves are the cumulative regret of those evaluations, Σ (f(λₜ) − min f), with each seed thin and the mean over seeds thick. With the 5 default seeds, β = 0 and β = 1 each leave one run in the shallow local minimum near λ = 0.14, whose regret grows by about 5 per evaluation and passes 100. β = 4 never gets stuck and has the lowest mean. The Srinivas schedule never gets stuck either, but its regret grows steadily because it keeps evaluating the ends of the interval. Computed in the background."
+      controls={
+        <>
+          <NumberField
+            label="seeds (1 to S)"
+            value={seeds}
+            onChange={(v) => set({ seeds: v })}
+            min={1}
+            max={30}
+            integer
+            slider={false}
+            ladder={[5, 10, 20]}
+          />
+          <NumberField
+            label="evaluations after the design"
+            value={iterations}
+            onChange={(v) => set({ iterations: v })}
+            min={2}
+            max={60}
+            integer
+            slider={false}
+            ladder={[20, 40, 60]}
+          />
+          <Toggle label="show each seed" value={each} onChange={(v) => set({ each: v })} />
+        </>
       }
+      readouts={[
+        ...(curves
+          ? ARMS.map((arm, a) => ({
+              label: `${arm.label}: mean regret, stuck runs`,
+              value: `${formatNumber(curves.mean[a][curves.mean[a].length - 1])}, ${curves.stuck[a]} of ${seeds}`,
+            }))
+          : []),
+        ...(job.phase === 'running'
+          ? [{ label: job.stageName ?? 'optimising', value: `${Math.round(100 * job.progress)}%` }]
+          : []),
+      ]}
     >
-      <Plot x={tAxis} y={rAxis} height={380}>
-        {curves &&
-          ARMS.map((arm, a) => (
-            <Curve
-              key={arm.label}
-              name={arm.label}
-              x={steps}
-              y={curves.mean[a]}
-              slot={a}
-              width={2.5}
-              stale={study.stale}
-            />
-          ))}
-        {curves &&
-          each &&
-          ARMS.map((arm, a) => {
-            const t = thin(a)
-            return (
-              <Curve key={`${arm.label}-seeds`} name={`${arm.label}, each seed`} x={t.x} y={t.y} slot={a} thin silent />
-            )
-          })}
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={720 / 380} narrowAspect={1.2} build={build} />
+    </FigureFrame>
   )
 }

@@ -1,28 +1,171 @@
 ---
 title: 'Search over reasoning steps'
 kind: technique
-summary: 'A reasoning trace is a path in a tree of steps, and search finds a good one: beam search keeps the best partial traces under a process reward, tree-of-thoughts expands and backtracks, and Monte Carlo tree search balances trying new steps against refining good ones.'
-tags: [large-language-models, reasoning, search]
-aliases: ['tree of thoughts', 'reasoning tree search', 'step-level beam search']
-requires: [process-reward-models, beam-search]
-related: [test-time-compute-scaling, monte-carlo-tree-search, multi-armed-bandit]
-references: []
-status: stub
-updated: 2026-10-17
+summary: 'Search over reasoning steps grows partial solutions one step at a time and keeps the ones a scorer rates best, so compute goes to promising prefixes rather than whole traces. Beam search with a process reward model, tree of thoughts and Monte Carlo tree search are the main forms.'
+tags: [large-language-models, reasoning, search, worked-example]
+aliases: ['step-level beam search', 'tree of thoughts', 'reasoning tree search', 'guided decoding with a process reward model']
+requires: [process-reward-models, test-time-compute-scaling, beam-search]
+related: [best-of-n-and-majority-voting, monte-carlo-tree-search, chain-of-thought, decoding-strategies, training-reasoning-models]
+references: [yao2023tot, xie2023selfeval, hao2023rap, snell2024testtime, wu2024inferencescaling, kocsis2006, browne2012, deepseek2025r1, kimi2025k15]
+status: draft
+updated: 2026-12-05
 ---
 
+import { SearchCompute } from './SearchCompute'
+
 <Definition>
-To be written.
+**Search over reasoning steps** treats a reasoning trace as a path in a tree. The root is the problem $x$, each node is
+a prefix $s_{\le t} = (s_1, \dots, s_t)$ of steps, and the children of a node are candidate next steps sampled from a
+<Gloss name="language-model">language model</Gloss>. A scorer $v(x, s_{\le t})$, usually a
+<NoteLink to="process-reward-models">process reward model</NoteLink> or the language model's own judgement, rates each
+prefix. A search procedure decides which prefixes to extend, which to discard and when to stop.
+Beam search, breadth-first and depth-first search with backtracking, and
+Monte Carlo tree search are the common procedures.
 </Definition>
 
 ## Problem
 
+<NoteLink to="best-of-n-and-majority-voting">Best-of-N</NoteLink> draws $N$ whole traces and picks one at the end. A
+trace that goes wrong at its first step still runs to completion, and every later step it generates is wasted. With $T$
+steps and a step accuracy of $q$, a whole trace is correct with probability $q^T$: at $q = 0.7$ and $T = 5$ that is
+$0.7^5 = 0.17$, so more than four in five traces are wasted.
+
+A scorer that can judge a partial solution lets the generator stop extending bad prefixes and branch from good ones. The
+compute that best-of-N spends finishing doomed traces goes instead to alternatives at the step where a trace is still
+promising. The price is dependence on the scorer: a search keeps what the scorer rates highly, including its mistakes.
+
 ## Mechanism
+
+### Step-level beam search
+
+Beam search keeps a fixed number $B$ of prefixes, the beam, and extends them one step at a time. The version used for
+reasoning with a process reward model runs as follows <Cite id="snell2024testtime" />:
+
+1. Sample $N$ candidate first steps from the model and score each prefix with the process reward model.
+2. Keep the $B = N/M$ highest-scoring prefixes, where $M$ is the branching factor.
+3. From each kept prefix, sample $M$ candidate next steps, which gives $N$ candidates in all. Score them and keep the
+   best $B$ again.
+4. Repeat until the kept prefixes end in a final answer, or a step limit is reached. Return the best finished trace, or
+   vote over the finished traces.
+
+Each round generates $N$ steps, the same as best-of-N with $N$ traces. A step is usually one line or one paragraph of
+the solution, ended by a delimiter the model was trained to write. This is the <NoteLink to="beam-search">beam
+search</NoteLink> of decoding with two changes: the unit is a step rather than a token, and the ranking comes from a
+learned value estimate rather than the model's own sequence probability. Xie et al. ran a stochastic version in which
+the model scores its own steps, and surpassed Codex-based few-shot baselines on GSM8K by 6.34%
+<Cite id="xie2023selfeval" />.
+
+### Tree of thoughts
+
+Tree of thoughts lets the same language model propose candidate steps, called thoughts, and evaluate the states they
+reach, for instance by rating each as "sure", "maybe" or "impossible" to lead to a solution <Cite id="yao2023tot" />.
+Breadth-first search keeps the best few states at each depth; depth-first search follows the best state until the
+evaluation rules it out and then backtracks. On the Game of 24, where four numbers must be combined into 24 with
+arithmetic, GPT-4 with <Gloss name="cot">chain-of-thought prompting</Gloss> solved 4% of games and with tree of thoughts
+74% <Cite id="yao2023tot" />. The method needs no trained scorer, but each evaluation is a call to the model.
+
+### Monte Carlo tree search
+
+<NoteLink to="monte-carlo-tree-search">Monte Carlo tree search</NoteLink> grows the tree unevenly. Each iteration walks
+from the root by a selection rule, expands one node, estimates its value by a rollout or a value model, and backs the
+value up the path. The usual rule, UCT, picks the child $c$ that maximises
+
+$$
+\bar Q(c) + \kappa\sqrt{\frac{\ln n(\text{parent})}{n(c)}},
+$$
+
+where $\bar Q(c)$ is the mean value backed up through $c$, $n(\cdot)$ counts visits and $\kappa > 0$ trades exploiting
+high values against exploring rarely visited steps <Cite id="kocsis2006" /> <Cite id="browne2012" />. Reasoning via
+Planning (RAP) used the language model both as the policy that proposes steps and as a world model that predicts the
+state after each step, with search over these states by MCTS. On plan generation in Blocksworld, LLaMA-33B with RAP
+exceeded GPT-4 with chain of thought by 33% relative <Cite id="hao2023rap" />.
+
+### What the search optimises
+
+Every procedure here maximises the scorer, not correctness. If the scorer misses an error, the wrong prefix keeps its
+high score, and a wider search finds more such prefixes. Wide beams therefore select the scorer's mistakes, the same
+effect that makes <NoteLink to="best-of-n-and-majority-voting">best-of-N</NoteLink> fall at large $N$. Snell et al.
+found step-level beam search beating best-of-N on harder problems at low budgets, and getting worse than best-of-N on
+the easiest problems as the budget grew, which they attributed to the search exploiting the process reward model
+<Cite id="snell2024testtime" />.
+
+<SearchCompute />
+
+The figure simulates 400 problems of five steps each, with a mean step accuracy of 0.7 and a process reward model that
+misses a new error with probability 0.1. Beam search raises accuracy from 0.20 with one sample per step to 0.79 with
+eight, then falls to 0.66 by 128 as the wider beam finds more prefixes the <NoteLink to="reward-models">reward
+model</NoteLink> has misjudged. Best-of-N rises more slowly to 0.65 at $N = 32$ and 64. The vote stays near 0.3, because
+on most problems the correct answer is less likely than some wrong one. Coverage reaches 1.00. With a blind spot of 0,
+the same beam search reaches 1.00 by $N = 32$. With easier problems, step accuracy 0.85 and blind spot 0.2, the vote
+reaches 0.85 at $N = 128$ and beats beam search at 0.80.
 
 ## Worked example
 
+A problem takes three steps. A process reward model scores each prefix between 0 and 1. The branching factor is $M = 3$.
+Greedy search keeps one prefix per step, $B = 1$; beam search keeps two, $B = 2$.
+
+**Step 1.** Three candidate first steps from the question: $a$ scores 0.82 and is correct, $b$ scores 0.74 and is
+correct, $c$ scores 0.30 and is wrong.
+
+- Greedy keeps $a$.
+- The beam keeps $a$ and $b$.
+
+**Step 2.** The children of $a$ score 0.61 (wrong, an error the reward model underrates), 0.58 (correct) and 0.20
+(wrong). The children of $b$ score 0.88 (correct), 0.47 (correct) and 0.15 (wrong).
+
+- Greedy sees only the children of $a$ and keeps the 0.61 prefix, which is wrong. Every continuation of it is wrong.
+- The beam ranks all six candidates and keeps the two best, 0.88 (from $b$, correct) and 0.61 (from $a$, wrong).
+
+**Step 3.** The children of the 0.88 prefix score 0.91 (correct), 0.70 (correct) and 0.33 (wrong). The children of the
+0.61 prefix score 0.52, 0.40 and 0.12, all wrong.
+
+- Greedy finishes the wrong trace.
+- The beam keeps 0.91 and 0.70, both correct, and returns the 0.91 trace.
+
+**Cost.** Greedy generated $3 + 3 + 3 = 9$ steps. The beam generated $3 + 6 + 6 = 15$ steps. Fifteen steps buy five
+whole traces for best-of-N. If each whole trace is correct with probability $0.7^3 = 0.343$, at least one of five is
+correct with probability $1 - 0.657^5 = 0.877$, and best-of-N still depends on the reward model ranking the finished
+traces correctly. The beam reached the correct answer because the reward model ranked $b$'s child above $a$'s at step 2:
+the step where greedy search committed to a bad path.
+
 ## Cost
+
+A search is charged for the steps it generates and the scorer calls it makes. Step-level beam search with $N$ candidates
+per step and $T$ steps generates $NT$ steps and makes $NT$ scorer calls, the same generation as best-of-N with $N$
+traces of $T$ steps, and $T$ times as many scorer calls when best-of-N scores only finished traces. Beam search is
+sequential across steps: each round waits for the previous scores, so its latency grows with $T$ while the $N$
+candidates of a round run in parallel. MCTS is more sequential still, one expansion per iteration unless several walks
+run at once. Prefixes share their attention caches, so candidates from one parent reuse the parent's computation.
+
+Wu et al. compared inference strategies at matched <Gloss name="flop" plural /> on MATH and found Llemma-7B with tree
+search beating Llemma-34B, so a smaller model with search was the cheaper route to a given accuracy
+<Cite id="wu2024inferencescaling" />.
 
 ## Trade-offs
 
+- **Scorer quality sets the ceiling.** A process reward model with blind spots caps the search, and wider searches can
+  make it worse. Best-of-N with the same scorer degrades more slowly, because it compares whole traces drawn without the
+  scorer's influence.
+- **Difficulty decides the method.** Snell et al. found step-level search most useful on harder problems and sequential
+  revision or best-of-N better on easier ones, and chose the method per problem from an estimate of its difficulty
+  <Cite id="snell2024testtime" />.
+- **Explicit search against learned search.** <NoteLink to="reasoning-and-test-time-compute">Reasoning models</NoteLink>
+  trained by <Gloss name="rl">reinforcement learning</Gloss> backtrack and check inside one long trace, which moves the
+  search into the model. The DeepSeek-R1 authors tried MCTS during training and gave it up: token generation has a far
+  larger search space than board games, and a fine-grained value model was hard to train <Cite id="deepseek2025r1" />.
+  Kimi k1.5 also trained without MCTS, <Gloss name="value-function">value functions</Gloss> or process reward models
+  <Cite id="kimi2025k15" />.
+- **Step boundaries.** Search needs a definition of a step. Maths written one line per step fits. Free-form text does
+  not split cleanly.
+
 ## Pitfalls
+
+- **Widening the beam without checking the scorer.** Accuracy can fall as the beam grows. Plot accuracy against budget
+  and stop where it peaks.
+- **Comparing at unmatched compute.** Count generated steps and scorer calls for every method. A search that generates
+  $NT$ steps should be compared with best-of-N at $N$ traces, not one.
+- **Collapsed beams.** Prefixes kept from one parent are near copies. A beam of eight such prefixes explores less than
+  eight independent samples. Cap the children kept per parent, or sample at a higher temperature.
+- **Scoring with the generator's own probability.** Sequence probability favours short, generic steps. A learned value
+  estimate, or the model's explicit evaluation of the state, ranks reasoning prefixes better
+  <Cite id="xie2023selfeval" /> <Cite id="yao2023tot" />.

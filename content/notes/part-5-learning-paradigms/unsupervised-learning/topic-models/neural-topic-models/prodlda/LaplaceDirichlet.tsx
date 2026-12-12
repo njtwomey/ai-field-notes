@@ -1,22 +1,18 @@
-import { useMemo } from 'react'
-import {
-  choice,
-  Curve,
-  Figure,
-  formatNumber,
-  MathText,
-  Plot,
-  Raster,
-  Readout,
-  setting,
-  slider,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
-import { linspace as linspaceTensor, toFlat } from 'aifn-compute/foundation/tensor'
-import { logGamma } from 'aifn-compute/numerics/special'
+import { useCallback, useMemo } from 'react'
+import palette from '@design/palette.json'
+import { cartesian, heatmap, lines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { Choice, FigureFrame, NumberField, ResponsiveChart, Toggle, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { dirichlet, logisticNormal, multivariateNormal } from 'omai-engine/dists'
+import { linspace as linspaceTensor, logSoftmax, softmax, sum, tensor, toFlat } from 'omai-engine/tensor'
+import { MathText } from '@/components/content/MathText'
 
 type View = 'simplex' | 'softmax'
+const VIEWS: { value: View; label: string }[] = [
+  { value: 'simplex', label: 'simplex θ' },
+  { value: 'softmax', label: 'softmax basis h' },
+]
 
 const linspace = (a: number, b: number, n: number) => toFlat(linspaceTensor(a, b, n))
 const N = 64
@@ -25,8 +21,26 @@ const SOFTMAX_AXIS = linspace(-6, 6, N)
 // Integration grid for the total variation distance, in the softmax basis where both densities are smooth.
 const TV_AXIS = linspace(-20, 20, 201)
 const TV_CELL = (TV_AXIS[1] - TV_AXIS[0]) ** 2
+const SIMPLEX_LIMITS: [number, number] = [0, 1]
+const SOFTMAX_LIMITS: [number, number] = [-6, 6]
 const EDGE_X = [0, 1]
 const EDGE_Y = [1, 0]
+
+/**
+ * A grid in the softmax basis, rows y₂ and columns y₁: the points y = (h₁ − h₃, h₂ − h₃), their simplex images
+ * θ = softmax(y₁, y₂, 0) and the log Jacobian Σ log θᵢ that turns a density over θ into one over y.
+ */
+function softmaxGrid(axis: number[]) {
+  const ys = axis.flatMap((y2) => axis.map((y1) => [y1, y2]))
+  const lifted = tensor(ys.map(([y1, y2]) => [y1, y2, 0]))
+  return { ys, theta: softmax(lifted, -1), logJacobian: sum(logSoftmax(lifted, -1), -1) }
+}
+const SOFTMAX_GRID = softmaxGrid(SOFTMAX_AXIS)
+const TV_GRID = softmaxGrid(TV_AXIS)
+// Simplex cells (θ₁, θ₂, 1 − θ₁ − θ₂), rows θ₂ and columns θ₁; cells beyond the edge have θ₃ ≤ 0.
+const SIMPLEX_CELLS = SIMPLEX_AXIS.flatMap((t2) => SIMPLEX_AXIS.map((t1) => [t1, t2, 1 - t1 - t2]))
+const INSIDE = SIMPLEX_CELLS.map((c) => c[2] > 0)
+const SIMPLEX_POINTS = tensor(SIMPLEX_CELLS.filter((_, i) => INSIDE[i]))
 
 type Gauss2 = { m: [number, number]; c11: number; c12: number; c22: number }
 
@@ -56,123 +70,121 @@ function laplace(alpha: number[], diagonal: boolean) {
   return { mu, diag: [0, 1, 2].map((i) => S(i, i)), g }
 }
 
-function gaussLogPdf(g: Gauss2, y1: number, y2: number): number {
-  const det = g.c11 * g.c22 - g.c12 * g.c12
-  const d1 = y1 - g.m[0]
-  const d2 = y2 - g.m[1]
-  const q = (g.c22 * d1 * d1 - 2 * g.c12 * d1 * d2 + g.c11 * d2 * d2) / det
-  return -Math.log(2 * Math.PI) - 0.5 * Math.log(det) - 0.5 * q
-}
-
-/** log θ for the softmax of (y₁, y₂, 0). */
-function logSoftmax(y1: number, y2: number): [number, number, number] {
-  const m = Math.max(y1, y2, 0)
-  const lse = m + Math.log(Math.exp(y1 - m) + Math.exp(y2 - m) + Math.exp(-m))
-  return [y1 - lse, y2 - lse, -lse]
-}
+/** Rows of a flat row-major grid of side n. */
+const rowsOf = (flat: ArrayLike<number>, n: number): number[][] =>
+  Array.from({ length: n }, (_, r) => Array.from({ length: n }, (_, c) => flat[r * n + c]))
 
 /** Laplace approximation of a three-topic Dirichlet by a logistic normal, on the simplex or in the softmax basis. */
 export function LaplaceDirichlet() {
-  const state = useFigureState({
-    a1: slider(0.3, 10, 2, { step: 0.1, label: 'α₁' }),
-    a2: slider(0.3, 10, 1, { step: 0.1, label: 'α₂' }),
-    a3: slider(0.3, 10, 1, { step: 0.1, label: 'α₃' }),
-    view: choice<View>(
-      [
-        { value: 'simplex', label: 'simplex θ' },
-        { value: 'softmax', label: 'softmax basis h' },
-      ],
-      'simplex',
-      { label: 'coordinates' },
-    ),
-    diagonal: setting(true, 'diagonal covariance (ProdLDA)'),
-  })
-  const { a1, a2, a3, view, diagonal } = state
+  const t = useTokens()
+  const { values, set } = useParams({ a1: 2, a2: 1, a3: 1, view: 'simplex' as View, diagonal: true as boolean })
+  const { a1, a2, a3, view, diagonal } = values
 
-  const { dirichlet, normal, range, tv, mu, diag } = useMemo(() => {
+  const { dirichletZ, normalZ, range, tv, mu, diag } = useMemo(() => {
     const alpha = [a1, a2, a3]
-    const logNorm = logGamma(a1 + a2 + a3) - logGamma(a1) - logGamma(a2) - logGamma(a3)
     const { mu, diag, g } = laplace(alpha, diagonal)
-    // Densities in the softmax basis: the Dirichlet picks up the Jacobian θ₁θ₂θ₃, so its exponents are α, not α − 1.
-    const dirY = (y1: number, y2: number) => {
-      const l = logSoftmax(y1, y2)
-      return Math.exp(logNorm + a1 * l[0] + a2 * l[1] + a3 * l[2])
+    const covariance = {
+      covariance: [
+        [g.c11, g.c12],
+        [g.c12, g.c22],
+      ],
     }
-    const lnY = (y1: number, y2: number) => Math.exp(gaussLogPdf(g, y1, y2))
-    let dirichlet: number[][]
-    let normal: number[][]
+    const dir = dirichlet(alpha)
+    const gauss = multivariateNormal(g.m, covariance)
+    // Densities in the softmax basis: the Dirichlet picks up the Jacobian θ₁θ₂θ₃, so its exponents are α, not α − 1.
+    const inSoftmaxBasis = (grid: ReturnType<typeof softmaxGrid>) => {
+      const logDir = toFlat(dir.logProb(grid.theta))
+      const logJac = toFlat(grid.logJacobian)
+      const logGauss = toFlat(gauss.logProb(grid.ys))
+      return { dir: logDir.map((l, i) => Math.exp(l + logJac[i])), normal: logGauss.map(Math.exp) }
+    }
+    let dirichletZ: number[][]
+    let normalZ: number[][]
     if (view === 'softmax') {
-      dirichlet = SOFTMAX_AXIS.map((y2) => SOFTMAX_AXIS.map((y1) => dirY(y1, y2)))
-      normal = SOFTMAX_AXIS.map((y2) => SOFTMAX_AXIS.map((y1) => lnY(y1, y2)))
+      const d = inSoftmaxBasis(SOFTMAX_GRID)
+      dirichletZ = rowsOf(d.dir, N)
+      normalZ = rowsOf(d.normal, N)
     } else {
-      // Densities over (θ₁, θ₂); the logistic normal divides by the Jacobian θ₁θ₂θ₃ of y = log(θ₁:₂ / θ₃).
-      const cell = (t1: number, t2: number, f: (t3: number) => number) => {
-        const t3 = 1 - t1 - t2
-        return t3 <= 0 ? 0 : f(t3)
+      // Densities over (θ₁, θ₂): the logistic normal is the Gaussian of y = log(θ₁:₂ / θ₃) pushed onto the simplex.
+      const logDir = toFlat(dir.logProb(SIMPLEX_POINTS))
+      const logLn = toFlat(logisticNormal(g.m, covariance).logProb(SIMPLEX_POINTS))
+      const fill = (inside: number[]) => {
+        let k = 0
+        return INSIDE.map((ok) => (ok ? Math.exp(inside[k++]) : 0))
       }
-      dirichlet = SIMPLEX_AXIS.map((t2) =>
-        SIMPLEX_AXIS.map((t1) =>
-          cell(t1, t2, (t3) =>
-            Math.exp(logNorm + (a1 - 1) * Math.log(t1) + (a2 - 1) * Math.log(t2) + (a3 - 1) * Math.log(t3)),
-          ),
-        ),
-      )
-      normal = SIMPLEX_AXIS.map((t2) =>
-        SIMPLEX_AXIS.map((t1) =>
-          cell(t1, t2, (t3) => Math.exp(gaussLogPdf(g, Math.log(t1 / t3), Math.log(t2 / t3))) / (t1 * t2 * t3)),
-        ),
-      )
+      dirichletZ = rowsOf(fill(logDir), N)
+      normalZ = rowsOf(fill(logLn), N)
     }
     // Share one colour scale, capped at the 98th percentile: Dirichlet densities with α < 1 are infinite at the corners.
-    const values = [...dirichlet.flat(), ...normal.flat()].filter((v) => v > 0).sort((p, q) => p - q)
+    const values = [...dirichletZ.flat(), ...normalZ.flat()].filter((v) => v > 0).sort((p, q) => p - q)
     const hi = values[Math.floor(0.98 * (values.length - 1))] ?? 1
+    const both = inSoftmaxBasis(TV_GRID)
     let tv = 0
-    for (const y2 of TV_AXIS) for (const y1 of TV_AXIS) tv += Math.abs(dirY(y1, y2) - lnY(y1, y2))
-    return { dirichlet, normal, range: [0, hi] as [number, number], tv: 0.5 * tv * TV_CELL, mu, diag }
+    for (let i = 0; i < both.dir.length; i++) tv += Math.abs(both.dir[i] - both.normal[i])
+    return { dirichletZ, normalZ, range: [0, hi] as [number, number], tv: 0.5 * tv * TV_CELL, mu, diag }
   }, [a1, a2, a3, view, diagonal])
 
   const axis = view === 'simplex' ? SIMPLEX_AXIS : SOFTMAX_AXIS
+  const limits = view === 'simplex' ? SIMPLEX_LIMITS : SOFTMAX_LIMITS
   const xLabel = view === 'simplex' ? 'θ₁' : 'h₁ − h₃'
   const yLabel = view === 'simplex' ? 'θ₂' : 'h₂ − h₃'
   const fmt = (xs: number[]) => `(${xs.map((x) => formatNumber(x)).join(', ')})`
 
-  const xAxis = useAxis({ label: xLabel, key: view })
-  const yAxis = useAxis({ label: yLabel, key: view, equal: xAxis })
-  const xAxis2 = useAxis({ label: xLabel, key: view })
-  const yAxis2 = useAxis({ label: yLabel, key: view, equal: xAxis2 })
-  const edge = view === 'simplex' && <Curve name="simplex edge" x={EDGE_X} y={EDGE_Y} emphasis live />
+  const dirichletLayer = useMemo(
+    () => heatmap(dirichletZ, { x: axis, y: axis, ramp: palette.sequential, range, label: 'density' }),
+    [dirichletZ, axis, range],
+  )
+  const normalLayer = useMemo(
+    () => heatmap(normalZ, { x: axis, y: axis, ramp: palette.sequential, range, label: 'density' }),
+    [normalZ, axis, range],
+  )
+  const panel = useCallback(
+    (surface: ReturnType<typeof heatmap>) => (fig: Figure) =>
+      cartesian(
+        [
+          surface,
+          ...(view === 'simplex' ? [lines([{ name: 'simplex edge', x: EDGE_X, y: EDGE_Y, colour: t.fg }])] : []),
+        ],
+        { figure: fig, aspect: 'equal', x: { label: xLabel, limits }, y: { label: yLabel, limits } },
+      ),
+    [view, t, xLabel, yLabel, limits],
+  )
+  const buildDirichlet = useMemo(() => panel(dirichletLayer), [panel, dirichletLayer])
+  const buildNormal = useMemo(() => panel(normalLayer), [panel, normalLayer])
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="The Laplace approximation of a Dirichlet"
-      state={state}
+      controls={
+        <>
+          <NumberField label="α₁" value={a1} onChange={(v) => set({ a1: v })} min={0.3} max={10} step={0.1} />
+          <NumberField label="α₂" value={a2} onChange={(v) => set({ a2: v })} min={0.3} max={10} step={0.1} />
+          <NumberField label="α₃" value={a3} onChange={(v) => set({ a3: v })} min={0.3} max={10} step={0.1} />
+          <Choice label="coordinates" value={view} options={VIEWS} onChange={(v) => set({ view: v })} />
+          <Toggle label="diagonal covariance (ProdLDA)" value={diagonal} onChange={(v) => set({ diagonal: v })} />
+        </>
+      }
       caption={
         <MathText text="Left: the density of $\Dir(\alphavec)$ for three topics. Right: its Laplace approximation, a logistic normal whose Gaussian lives in the softmax basis $\thetavec = \operatorname{softmax}(\hvec)$. On the simplex, $\theta_3 = 1 - \theta_1 - \theta_2$ and the blank triangle beyond the edge is outside the simplex. In the softmax basis the Dirichlet is always unimodal, which is why the approximation is taken there. With the diagonal switched off, the covariance is the full $\Pmat\,\diag(1/\alphavec)\,\Pmat$; ProdLDA keeps only its diagonal. Colours share one scale, capped at the 98th percentile." />
       }
-      readouts={
-        <>
-          <Readout label="μ₀" value={fmt(mu)} />
-          <Readout label="diag Σ₀" value={fmt(diag)} />
-          <Readout label="total variation distance" value={formatNumber(tv)} />
-        </>
-      }
+      readouts={[
+        { label: 'μ₀', value: fmt(mu) },
+        { label: 'diag Σ₀', value: fmt(diag) },
+        { label: 'total variation distance', value: formatNumber(tv) },
+      ]}
     >
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <div>
+        <div className="min-w-0">
           <p className="mb-1 text-center text-xs text-muted-foreground">Dirichlet</p>
-          <Plot x={xAxis} y={yAxis} height={300} ariaLabel="Dirichlet density">
-            <Raster x={axis} y={axis} z={dirichlet} range={range} valueLabel="density" />
-            {edge}
-          </Plot>
+          <ResponsiveChart square build={buildDirichlet} />
         </div>
-        <div>
+        <div className="min-w-0">
           <p className="mb-1 text-center text-xs text-muted-foreground">Laplace approximation (logistic normal)</p>
-          <Plot x={xAxis2} y={yAxis2} height={300} ariaLabel="Logistic-normal density of the Laplace approximation">
-            <Raster x={axis} y={axis} z={normal} range={range} valueLabel="density" />
-            {edge}
-          </Plot>
+          <ResponsiveChart square build={buildNormal} />
         </div>
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

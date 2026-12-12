@@ -7,19 +7,20 @@ aliases: [uniform manifold approximation and projection, fuzzy simplicial set]
 requires: [t-distributed-stochastic-neighbour-embedding, k-nearest-neighbours]
 partOf: [dimensionality-reduction]
 related: [spectral-clustering, isomap, locally-linear-embedding, cross-entropy-and-perplexity, laplacian-eigenmaps, pacmap-trimap-and-largevis, parametric-and-neural-embeddings]
-references: [mcinnes2018, kobak2021, belkin2003]
+references: [mcinnes2018, kobak2021, belkin2003, damrich2021]
 status: draft
-updated: 2026-10-03
+updated: 2026-12-05
 ---
 
+import { FuzzyMembership } from './FuzzyMembership'
 import { UmapExplorer } from './UmapExplorer'
 
 <Definition>
 **Uniform manifold approximation and projection** (UMAP) embeds points $\xvec_1, \dots, \xvec_n$ as
 $\yvec_1, \dots, \yvec_n \in \reals^m$ <Cite id="mcinnes2018" />. It builds a symmetric weighted graph on the data, with
-weights $w_{ij} \in [0, 1]$ from each point's $k$ nearest neighbours, and a weighted graph on the embedding, with
-weights $v_{ij} = \paren{1 + a\norm{\yvec_i - \yvec_j}^{2b}}^{-1}$. It chooses the $\yvec_i$ to minimise the
-cross-entropy between the two sets of weights:
+weights $w_{ij} \in [0, 1]$ from each point's $k$ <NoteLink to="nearest-neighbours">nearest neighbours</NoteLink>, and a
+weighted graph on the embedding, with weights $v_{ij} = \paren{1 + a\norm{\yvec_i - \yvec_j}^{2b}}^{-1}$. It chooses the
+$\yvec_i$ to minimise the cross-entropy between the two sets of weights:
 
 $$
 C = \sum_{i \ne j}\LB w_{ij}\log\frac{w_{ij}}{v_{ij}} + (1 - w_{ij})\log\frac{1 - w_{ij}}{1 - v_{ij}}\RB.
@@ -28,12 +29,13 @@ $$
 
 ## The data graph
 
-UMAP starts from the $k$ nearest neighbours of each point, with $k$ the `n_neighbors` parameter, typically 15. For point
-$i$ with neighbour distances $d_{i1} \le \dots \le d_{ik}$:
+UMAP starts from the $k$ nearest neighbours of each point, with $k$ the `n_neighbors` parameter, typically 15. The
+count includes the point itself, so each point has $k - 1$ neighbours besides itself. For point $i$ with distances
+$d_{i1} \le \dots \le d_{i,k-1}$ to those neighbours:
 
 1. $\rho_i = d_{i1}$ is the distance to the nearest neighbour.
 2. $\sigma_i$ is chosen by binary search so that
-   $\sum_{j=1}^k\exp\paren{-(d_{ij} - \rho_i)/\sigma_i} = \log_2 k$.
+   $\sum_{j=1}^{k-1}\exp\paren{-(d_{ij} - \rho_i)/\sigma_i} = \log_2 k$.
 3. The directed weight from $i$ to its neighbour $j$ is $w_{j \mid i} = \exp\paren{-(d_{ij} - \rho_i)/\sigma_i}$.
 
 Subtracting $\rho_i$ gives every point a weight of exactly 1 to its nearest neighbour, so no point is isolated, however
@@ -47,13 +49,39 @@ $$
 
 ## The fuzzy simplicial set view
 
-McInnes, Healy and Melville justify these choices geometrically <Cite id="mcinnes2018" />. Assume the data lie uniformly
-on a manifold. If they do, then around each point there is a local metric in which the $k$ nearest neighbours lie within
-a <NoteLink to="vector-norms">unit ball</NoteLink>. Each point therefore defines its own rescaled distances, which is
-what $\rho_i$ and $\sigma_i$ do. The local views disagree, so each is represented as a fuzzy set of edges, a fuzzy
-simplicial set restricted to its 1-skeleton, with membership strengths $w_{j \mid i}$. The fuzzy union merges these
-local views into a single weighted graph. The embedding is a second fuzzy set of edges, and the cross-entropy between
-fuzzy sets is the loss. In practice the theory reduces to the weighted $k$-nearest-neighbour graph and the loss above.
+A **simplicial complex** describes a shape by its vertices (0-simplices), the edges between them (1-simplices), the
+triangles they fill (2-simplices) and so on. A **fuzzy set** gives each element a membership strength in $[0, 1]$
+instead of a yes-or-no membership. A **fuzzy simplicial set** combines the two: every edge, triangle and higher simplex
+has a strength. UMAP uses only the vertices and edges, the 1-skeleton, so in practice its fuzzy simplicial set is a
+graph whose edges carry strengths in $[0, 1]$ <Cite id="mcinnes2018" />.
+
+The construction starts from an assumption. If the data were spread uniformly over the manifold, then the ball that
+holds each point's $k - 1$ nearest neighbours would have the same size everywhere when measured along the manifold.
+Real data are not uniform, so UMAP reverses the reasoning: it gives each point its own unit of distance, chosen so that
+its neighbourhood has a fixed size in that unit. That unit is $\sigma_i$, and the offset $\rho_i$ makes the nearest
+neighbour sit at distance zero. In point $i$'s local metric, neighbour $j$ sits at $(d_{ij} - \rho_i)/\sigma_i$, and its
+membership is $e$ to the minus that distance.
+
+**One point's memberships.** Take $k = 5$: a point with four other neighbours at distances 1, 1.5, 2 and 3.
+
+- $\rho = 1$, and the target is $\log_2 5 = 2.322$.
+- Bisection gives $\sigma = 1.250$. In local units, the neighbours sit at $0$, $0.40$, $0.80$ and $1.60$.
+- Their memberships are $e^{0} = 1$, $e^{-0.40} = 0.670$, $e^{-0.80} = 0.450$ and $e^{-1.60} = 0.202$. They sum to
+  $2.322$, the target.
+- The second neighbour has its own local metric. If, in its view, this point gets membership $0.3$, the two views
+  disagree. The fuzzy union merges them into $0.670 + 0.3 - 0.670 \times 0.3 = 0.769$: the edge is present if either
+  view says so.
+
+Every point's memberships sum to $\log_2 k$ before the union, wherever the point sits: about $\log_2 k$ effective
+neighbours, as $2^{\text{entropy}}$ neighbours are for t-SNE. The figure lets one point be dragged through a dense and a
+sparse group. Its $\rho_i$ and $\sigma_i$ shrink in the dense group and grow in the sparse one, and the memberships it
+gives its neighbours keep their sum.
+
+<FuzzyMembership />
+
+The embedding is described the same way, as a second fuzzy set of edges with strengths $v_{ij}$. Comparing two fuzzy
+sets edge by edge with the cross-entropy gives the loss of the definition: each edge is a Bernoulli variable that is
+present with probability $w_{ij}$ in the data and $v_{ij}$ in the embedding.
 
 ## The embedding graph and the loss
 
@@ -75,8 +103,13 @@ diverges as $d \to 0$, so implementations add a small constant to $d^2$.
 
 Almost all pairs have $w_{ij} = 0$ and contribute only repulsion. UMAP never sums over them. It runs
 <Gloss name="sgd">stochastic gradient descent</Gloss> over the edges of the graph, sampling each edge in proportion to
-$w_{ij}$, and for each sampled edge it pushes $\yvec_i$ away from a few randomly chosen points. This **negative
-sampling** makes each epoch linear in the number of edges, $O(nk)$.
+$w_{ij}$, and for each sampled edge it pushes $\yvec_i$ away from a few randomly chosen points. This
+**<NoteLink to="word-embeddings">negative sampling</NoteLink>** makes each epoch linear in the number of edges, $O(nk)$.
+
+Negative sampling changes what is optimised. Damrich and Hamprecht showed that the sampled updates do not descend the
+cross-entropy of the definition: the repulsion they apply is much weaker than its gradient, and the effective loss
+depends on the number of negative samples and on $n$ <Cite id="damrich2021" />. Without that weakening, the full
+cross-entropy would push almost every pair apart, and the embedding would lose its clusters.
 
 ## Comparison with t-SNE
 
@@ -102,22 +135,14 @@ Laplacian eigenmaps preserves global structure about as well as UMAP, and UMAP i
 
 <UmapExplorer />
 
-## Worked example
-
-A point has $k = 4$ nearest neighbours at distances 1, 1.5, 2 and 3.
-
-- $\rho = 1$. The target sum is $\log_2 4 = 2$.
-- The binary search gives $\sigma = 0.889$. The weights are $e^{0} = 1$, $e^{-0.5/0.889} = 0.570$,
-  $e^{-1/0.889} = 0.325$ and $e^{-2/0.889} = 0.105$, which sum to 2.
-- If the second neighbour in turn gives this point a weight of 0.3, the symmetric weight is
-  $0.570 + 0.3 - 0.570 \times 0.3 = 0.699$.
-
 ## Hyperparameters
 
 - **n_neighbors.** Small values emphasise local structure and can fragment the data; large values connect more of the
   manifold and show broader structure.
 - **min_dist.** The minimum spacing of points in the embedding. It changes how tightly clusters are drawn, not which
   points are neighbours.
+- **Defaults.** `n_neighbors` 15, `min_dist` 0.1, spectral initialisation, 200 epochs for large data and 500 for
+  small, often after PCA to 50 dimensions.
 - **metric.** Any distance can define the $k$-nearest-neighbour graph, for example <NoteLink to="dot-product">cosine
   distance</NoteLink> for text embeddings.
 

@@ -1,27 +1,32 @@
-import { useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
+import { cartesian, histogram, lines, MARKERS, points, type PointSet } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  Bars,
-  choice,
-  Curve,
-  Figure,
-  float,
-  formatNumber,
-  Handle,
-  int,
-  Plot,
-  Points,
-  Readout,
-  toggle,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
-import { permutation, stream } from 'aifn-compute/foundation/random'
-import { toFlat } from 'aifn-compute/foundation/tensor'
-import { CLOUD_SHAPES } from 'aifn-methods/data/synthetic'
-import { FixedHeight, useSlicedRun } from '../_shared/figure-helpers'
-import { cloudModel, exampleCloud, pointNetRun, TEST, TRAIN, WIDTH, type Checkpoint, type Setup } from './pointnet-run'
+  DraggableLine,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  Select,
+  Toggle,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { Generator, keyFromPath } from 'omai-engine/random'
+import { toFlat } from 'omai-engine/tensor'
+import { useSlicedRun } from '../_shared/figure-helpers'
+import {
+  CLOUD_SHAPES,
+  cloudModel,
+  exampleCloud,
+  pointNetRun,
+  TEST,
+  TRAIN,
+  WIDTH,
+  type Checkpoint,
+  type Setup,
+} from './pointnet-run'
 
-const PANEL = 260
 /** Points in the inspected cloud: twice the training clouds' 32, to show the network runs on any number of points. */
 const SHOWN = 64
 const COUNTS = Array.from({ length: SHOWN + 1 }, (_, k) => k)
@@ -29,7 +34,7 @@ type Order = 'others' | 'random' | 'critical'
 
 /** The order in which points are removed: non-critical first, a random order, or critical first. */
 function removalOrder(order: Order, critical: readonly number[], seed: number): number[] {
-  const random = Array.from(toFlat(permutation(stream(`pointnet/removal/${seed}`), SHOWN)))
+  const random = Array.from(toFlat(new Generator(keyFromPath(0, 'pointnet/removal', seed)).permutation(SHOWN)))
   if (order === 'random') return random
   const isCritical = new Set(critical)
   const crit = random.filter((i) => isCritical.has(i))
@@ -37,26 +42,26 @@ function removalOrder(order: Order, critical: readonly number[], seed: number): 
   return order === 'others' ? [...rest, ...crit] : [...crit, ...rest]
 }
 
+const CLASSES = [0, 1, 2]
+const ORDERS: { value: Order; label: string }[] = [
+  { value: 'others', label: 'non-critical points first' },
+  { value: 'random', label: 'random order' },
+  { value: 'critical', label: 'critical points first' },
+]
+
 /** A PointNet trained on 2-D outlines; its critical points, and what happens to its output as points are removed. */
 export function PointNetCriticalPoints() {
-  const state = useFigureState({
-    rotate: toggle(false, { label: 'shapes at random angles' }),
-    steps: int(100, { ge: 20, le: 2000, suggestions: [50, 100, 400], label: 'Adam steps' }),
-    rate: float(0.01, { gt: 0, le: 0.2, suggestions: [0.003, 0.01, 0.03], label: 'learning rate' }),
-    seed: int(1, { ge: 1, le: 999, label: 'seed' }),
-    example: int(0, { ge: 0, le: 99, label: 'test cloud (shape cycles)' }),
-    order: choice(
-      [
-        { value: 'others', label: 'non-critical points first' },
-        { value: 'random', label: 'random order' },
-        { value: 'critical', label: 'critical points first' },
-      ] as const,
-      'others',
-      { label: 'removal order' },
-    ),
-    removed: int(0, { ge: 0, le: SHOWN - 1, label: 'points removed' }),
+  const { values: state, set } = useParams({
+    rotate: false as boolean,
+    steps: 100,
+    rate: 0.01,
+    seed: 1,
+    example: 0,
+    order: 'others' as Order,
+    removed: 0,
   })
   const { rotate, steps, rate, seed, example, order, removed } = state
+  const t = useTokens()
   const setup = useMemo<Setup>(() => ({ rotate, steps, rate, seed }), [rotate, steps, rate, seed])
   const run = useSlicedRun(setup, pointNetRun)
   const last: Checkpoint | undefined = run.checkpoints.at(-1)
@@ -84,72 +89,177 @@ export function PointNetCriticalPoints() {
       criticalGone: model.critical.filter((i) => !kept.includes(i)).length,
     }
   }, [last, cloud, label, order, example, removed])
-
-  const pick = (keep: (i: number) => boolean) => cloud.map((_, i) => i).filter(keep)
-  const keptOrdinary = view ? pick((i) => view.kept.has(i) && !view.critical.has(i)) : []
-  const keptCritical = view ? pick((i) => view.kept.has(i) && view.critical.has(i)) : []
-  const gone = view ? pick((i) => !view.kept.has(i)) : []
-  const layer = (idx: number[]) => ({ x: idx.map((i) => cloud[i][0]), y: idx.map((i) => cloud[i][1]) })
-
-  const cx = useAxis({ label: '', range: [-1.45, 1.45], nice: false, zoom: false })
-  const cy = useAxis({ label: '', range: [-1.45, 1.45], nice: false, zoom: false, equal: cx })
-  const kx = useAxis({ label: 'points removed', range: [0, SHOWN], nice: false, integer: true })
-  const py = useAxis({ label: `P(${CLOUD_SHAPES[label]})`, range: [0, 1.02], nice: false })
-  const bx = useAxis({ label: '', categories: [...CLOUD_SHAPES] })
-  const by = useAxis({ label: 'probability', range: [0, 1.02], nice: false })
   const predicted = view ? view.now.indexOf(Math.max(...view.now)) : -1
 
+  const buildCloud = useCallback(
+    (fig: Figure) => {
+      const pick = (keep: (i: number) => boolean) => cloud.map((_, i) => i).filter(keep)
+      const layer = (idx: number[]) => ({ x: idx.map((i) => cloud[i][0]), y: idx.map((i) => cloud[i][1]) })
+      const sets: (PointSet & { x: number[] })[] = view
+        ? [
+            { name: 'removed', ...layer(pick((i) => !view.kept.has(i))), colour: t.muted, symbol: MARKERS[3], size: 6 },
+            {
+              name: 'point',
+              ...layer(pick((i) => view.kept.has(i) && !view.critical.has(i))),
+              colour: t.tab0,
+              size: 7,
+            },
+            {
+              name: 'critical point',
+              ...layer(pick((i) => view.kept.has(i) && view.critical.has(i))),
+              colour: t.fg,
+              size: 11,
+            },
+          ]
+        : [{ name: 'point', ...layer(pick(() => true)), colour: t.tab0, size: 7 }]
+      return cartesian([points(sets.filter((s) => s.x.length > 0))], {
+        figure: fig,
+        title: `${CLOUD_SHAPES[label]}, ${SHOWN - removed} points left`,
+        aspect: 'equal',
+        legend: false,
+        x: { show: false, splitLine: false, limits: [-1.45, 1.45] },
+        y: { show: false, splitLine: false, limits: [-1.45, 1.45] },
+      })
+    },
+    [cloud, view, label, removed, t],
+  )
+  const buildCurve = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        view
+          ? [lines([{ name: `P(${CLOUD_SHAPES[label]})`, x: COUNTS.slice(0, SHOWN), y: view.curve, colour: t.tab0 }])]
+          : [],
+        {
+          figure: fig,
+          title: 'true-class probability',
+          legend: false,
+          x: { label: 'points removed', limits: [0, SHOWN] },
+          y: { label: `P(${CLOUD_SHAPES[label]})`, limits: [0, 1.02] },
+        },
+      ),
+    [view, label, t],
+  )
+  const buildBars = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        view
+          ? [
+              // Bars at the class positions 0, 1, 2 on a numeric axis, so the full-cloud dots sit on them.
+              histogram(CLASSES, {
+                name: 'reduced cloud',
+                bins: CLASSES.flatMap((k) => [k - 0.3, k + 0.3]),
+                weights: view.now,
+                colour: t.tab0,
+                opacity: 1,
+              }),
+              points([{ name: 'full cloud', x: CLASSES, y: view.full, colour: t.fg, symbol: 'diamond', size: 12 }]),
+            ]
+          : [],
+        {
+          figure: fig,
+          title: 'class probabilities',
+          x: {
+            limits: [-0.5, 2.5],
+            ticks: { interval: 1 },
+            format: (v: number) => (Number.isInteger(v) ? (CLOUD_SHAPES[v] ?? '') : ''),
+          },
+          y: { label: 'probability', limits: [0, 1.02] },
+        },
+      ),
+    [view, t],
+  )
+
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="The critical points decide a max-pooled output"
-      state={state}
-      defaultSize="L"
-      hoverReadout={false}
+      controls={
+        <>
+          <Toggle label="shapes at random angles" value={rotate} onChange={(v) => set({ rotate: v })} />
+          <NumberField
+            label="Adam steps"
+            value={steps}
+            onChange={(v) => set({ steps: v })}
+            min={20}
+            max={2000}
+            step={1}
+            integer
+            ladder={[50, 100, 400]}
+          />
+          <NumberField
+            label="learning rate"
+            value={rate}
+            onChange={(v) => set({ rate: v })}
+            min={1e-4}
+            max={0.2}
+            log
+            ladder={[0.003, 0.01, 0.03]}
+          />
+          <NumberField
+            label="seed"
+            value={seed}
+            onChange={(v) => set({ seed: v })}
+            min={1}
+            max={999}
+            step={1}
+            integer
+          />
+          <NumberField
+            label="test cloud (shape cycles)"
+            value={example}
+            onChange={(v) => set({ example: v })}
+            min={0}
+            max={99}
+            step={1}
+            integer
+          />
+          <Select label="removal order" value={order} options={ORDERS} onChange={(v) => set({ order: v })} />
+          <NumberField
+            label="points removed"
+            value={removed}
+            onChange={(v) => set({ removed: v })}
+            min={0}
+            max={SHOWN - 1}
+            step={1}
+            integer
+          />
+        </>
+      }
+      readouts={[
+        { label: 'train accuracy', value: last ? `${Math.round(100 * last.train)}%` : '…' },
+        { label: 'test accuracy', value: last ? `${Math.round(100 * last.test)}%` : '…' },
+        { label: 'step', value: last ? `${last.step}${run.done ? '' : ', training…'}` : '…' },
+        { label: 'critical points', value: view ? `${view.critical.size} of ${SHOWN}` : '…' },
+        { label: 'critical points removed', value: view ? String(view.criticalGone) : '…' },
+        { label: 'max change in pooled feature', value: view ? formatNumber(view.change) : '…' },
+        {
+          label: 'prediction',
+          value: view ? `${CLOUD_SHAPES[predicted]} (${formatNumber(view.now[predicted])})` : '…',
+        },
+      ]}
       caption={`A PointNet with a shared per-point network of width ${WIDTH}, a max pool and a classifier is trained by full-batch Adam on ${TRAIN} noisy outlines of 32 points (circles, squares and triangles) and tested on ${TEST} more. It is then applied to a fresh cloud of ${SHOWN} points. Left: the cloud. Large black points are the critical points, the points that win the maximum in at least one of the ${WIDTH} pooled features; there are at most ${WIDTH} of them. Small grey marks are removed points. Middle: the probability of the true shape as points are removed in the chosen order; drag the vertical handle to set how many are removed. Right: class probabilities of the reduced cloud (bars) and of the full cloud (dots). Removing non-critical points leaves the pooled feature, and so the output, exactly unchanged until the first critical point goes. Removing critical points first changes the output at once. Turn on random angles to train on rotated shapes: with ${TRAIN} training clouds the network does not learn rotation invariance and test accuracy falls.`}
-      readouts={{
-        training: (
-          <>
-            <Readout label="train accuracy" value={last ? `${Math.round(100 * last.train)}%` : '…'} />
-            <Readout label="test accuracy" value={last ? `${Math.round(100 * last.test)}%` : '…'} />
-            <Readout label="step" value={last ? `${last.step}${run.done ? '' : ', training…'}` : '…'} />
-          </>
-        ),
-        'this cloud': (
-          <>
-            <Readout label="critical points" value={view ? `${view.critical.size} of ${SHOWN}` : '…'} />
-            <Readout label="critical points removed" value={view ? String(view.criticalGone) : '…'} />
-            <Readout label="max change in pooled feature" value={view ? formatNumber(view.change) : '…'} />
-            <Readout
-              label="prediction"
-              value={view ? `${CLOUD_SHAPES[predicted]} (${formatNumber(view.now[predicted])})` : '…'}
-            />
-          </>
-        ),
-      }}
     >
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-        <FixedHeight height={PANEL}>
-          <Plot x={cx} y={cy} bare title={`${CLOUD_SHAPES[label]}, ${SHOWN - removed} points left`}>
-            {gone.length > 0 && <Points id="gone" name="removed" {...layer(gone)} muted shape={3} size={6} />}
-            {keptOrdinary.length > 0 && <Points id="kept" name="point" {...layer(keptOrdinary)} slot={0} size={7} />}
-            {keptCritical.length > 0 && (
-              <Points id="critical" name="critical point" {...layer(keptCritical)} emphasis size={11} />
-            )}
-          </Plot>
-        </FixedHeight>
-        <FixedHeight height={PANEL}>
-          <Plot x={kx} y={py} title="true-class probability">
-            {view && <Curve name={`P(${CLOUD_SHAPES[label]})`} x={COUNTS.slice(0, SHOWN)} y={view.curve} slot={0} />}
-            <Handle {...state.handle('removed', { label: `${removed} removed` })} />
-          </Plot>
-        </FixedHeight>
-        <FixedHeight height={PANEL}>
-          <Plot x={bx} y={by} title="class probabilities">
-            {view && <Bars name="reduced cloud" x={[0, 1, 2]} y={view.now} slot={0} />}
-            {view && <Points name="full cloud" x={[0, 1, 2]} y={view.full} emphasis size={8} />}
-          </Plot>
-        </FixedHeight>
+        <ResponsiveChart className="min-w-0" aspect={240 / 260} build={buildCloud} />
+        <ResponsiveChart
+          className="min-w-0"
+          aspect={240 / 260}
+          build={buildCurve}
+          overlay={
+            <DraggableLine
+              axis="x"
+              value={removed}
+              onChange={(v) => set({ removed: Math.min(SHOWN - 1, Math.max(0, Math.round(v))) })}
+              min={0}
+              max={SHOWN - 1}
+              step={1}
+              label={`${removed} removed`}
+            />
+          }
+        />
+        <ResponsiveChart className="min-w-0" aspect={240 / 260} build={buildBars} />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

@@ -1,26 +1,216 @@
 ---
 title: 'Robustness and calibration of pretrained representations'
 kind: concept
-summary: 'Pretraining changes how models fail under distribution shift. Self-supervised pretraining improves robustness to corruptions, calibration and out-of-distribution detection; full fine-tuning can distort pretrained features, so a linear probe keeps more shifted accuracy.'
-tags: [representation-learning, transfer-learning, robustness, calibration]
-aliases: ['feature distortion']
+summary: 'Pretraining changes how models fail under distribution shift. Pretrained models are more robust, better calibrated and better at detecting out-of-distribution inputs; full fine-tuning distorts features and loses part of this, which probing first or weight averaging keeps.'
+tags: [representation-learning, transfer-learning, robustness, calibration, worked-example]
+aliases: ['feature distortion', 'effective robustness', 'WiSE-FT', 'robust fine-tuning']
 requires: [foundation-models, transfer-learning-and-fine-tuning]
-related: [robustness-to-distribution-shift, classifier-calibration, dataset-shift]
-references: []
-status: stub
-updated: 2026-10-17
+related:
+  [
+    robustness-to-distribution-shift,
+    classifier-calibration,
+    dataset-shift,
+    out-of-distribution-detection,
+    calibration-error,
+    distribution-shift-datasets,
+    model-merging,
+  ]
+references:
+  [
+    taori2020,
+    miller2021,
+    hendrycks2019pretraining,
+    hendrycks2019c,
+    radford2021,
+    fang2022,
+    andreassen2021,
+    kumar2022,
+    wortsman2022wiseft,
+    goyal2023flyp,
+    lee2023surgical,
+    guo2017,
+    minderer2021,
+    desai2020,
+    ovadia2019,
+    openai2023gpt4,
+    hendrycks2017baseline,
+    fort2021,
+  ]
+status: draft
+updated: 2026-12-05
 ---
 
+import { ShiftedAccuracy } from './ShiftedAccuracy'
+
 <Definition>
-To be written.
+A model is **robust** to a <NoteLink to="dataset-shift">distribution shift</NoteLink> when its accuracy on the shifted
+test distribution stays close to its accuracy on the training distribution. It is **calibrated** when the probability it
+gives a prediction matches how often such predictions are right (<NoteLink to="classifier-calibration">classifier
+calibration</NoteLink>). The robustness and calibration of a pretrained representation are those of the models adapted
+from it, so they depend on the pretraining and on the adaptation route
+(<NoteLink to="transfer-learning-and-fine-tuning">fine-tuning</NoteLink>). Across most models, out-of-distribution
+accuracy rises with in-distribution accuracy. Robustness is therefore measured as **effective robustness**: the
+out-of-distribution accuracy above the value that the model's in-distribution accuracy predicts <Cite id="taori2020" />.
 </Definition>
 
 ## Intuition
 
+Two effects combine. Pretraining on broad data gives features that already represent variation absent from a small
+target training set, such as other lighting, styles or sources. Adaptation then keeps or loses that coverage. A
+<NoteLink to="embedding-evaluation">linear probe</NoteLink> leaves the encoder as pretraining made it. Fine-tuning
+changes the features only along the directions that the target training inputs span, and fits the head to the changed
+features. A shifted input with components outside that span meets unchanged features and a head fitted to changed ones
+(feature distortion, derived in <NoteLink to="transfer-learning-and-fine-tuning">transfer learning and
+fine-tuning</NoteLink>).
+
+The same mismatch affects confidence. Fine-tuning fits the training data with large logits, so its outputs are
+confident. On shifted inputs the logits stay large while accuracy falls, and calibration error grows.
+
 ## Details
+
+### Accuracy on the line
+
+Taori et al. evaluated 204 <Gloss name="imagenet" /> models on natural distribution shifts, such as new
+<NoteLink to="test-sets">test sets</NoteLink> collected in the same way as the original and photos of the same classes
+from other sources. Out-of-distribution accuracy followed a nearly linear function of ImageNet accuracy after a logit
+transform of both axes. Interventions aimed at synthetic shifts, such as image corruptions or adversarial training, gave
+little or no robustness to the natural shifts. Training on more diverse data was the exception <Cite id="taori2020" />.
+Miller et al. found the same strong linear trend, after a probit transform, across architectures, hyperparameters,
+training set sizes and training lengths on variants of <Gloss name="cifar-10" /> and ImageNet and on two WILDS datasets.
+The correlation was weaker for some synthetic corruptions and for tissue images from different hospitals
+<Cite id="miller2021" />.
+
+The fitted line is the baseline. Write $\beta$ for the map it defines from in-distribution accuracy to predicted
+out-of-distribution accuracy. The effective robustness of a model $f$ is
+
+$$
+\rho(f) = \mathrm{acc}_{\text{OOD}}(f) - \beta\big(\mathrm{acc}_{\text{ID}}(f)\big) ,
+$$
+
+where $\mathrm{acc}_{\text{ID}}$ and $\mathrm{acc}_{\text{OOD}}$ are accuracies in and out of distribution, between 0
+and 1. A model on the line has $\rho = 0$, whatever its accuracy.
+
+### What pretraining adds
+
+Hendrycks et al. compared networks pretrained on ImageNet and then fine-tuned with the same networks trained from
+scratch. On CIFAR-100 the pretrained networks had a root-mean-square calibration error of 3.6% against 13.3%, and
+detected out-of-distribution inputs with an <Gloss name="auroc" /> of 83.1% against 69.4%. They were also more robust to
+corrupted training labels and to <NoteLink to="adversarial-examples">adversarial examples</NoteLink>
+<Cite id="hendrycks2019pretraining" />. A self-supervised auxiliary task gave similar gains in robustness to
+corruptions, <NoteLink to="label-noise">label noise</NoteLink> and adversarial examples, and in out-of-distribution
+detection <Cite id="hendrycks2019c" />.
+
+Zero-shot <Gloss name="clip" /> classifiers, which use no ImageNet training images, reduced the gap between ImageNet
+accuracy and accuracy on natural shifts of ImageNet by up to 75%. Adapting CLIP to ImageNet with a
+<NoteLink to="logistic-regression">logistic-regression</NoteLink> probe raised ImageNet accuracy by 9.2 points, to
+85.4%, while average accuracy on the shifted datasets fell
+slightly <Cite id="radford2021" />. Fang et al. traced CLIP's effective robustness to the diversity of its training
+distribution. Dataset size, language supervision and the <NoteLink to="contrastive-learning">contrastive loss</NoteLink>
+contributed little or nothing <Cite id="fang2022" />. The robustness can vanish during adaptation. Andreassen et al.
+found that pretrained models have effective robustness early in fine-tuning that disappears by the time fine-tuning
+converges <Cite id="andreassen2021" />.
+
+### Adaptation that keeps robustness
+
+Kumar et al. found that full fine-tuning was on average 2% more accurate than a linear probe in distribution and 7% less
+accurate out of distribution. <Gloss name="lp-ft" /> was 1% more accurate than full fine-tuning in distribution and 10%
+more accurate out of distribution <Cite id="kumar2022" />. The figure reproduces the effect on a toy. It uses the
+pretrained encoder and target of the figure in <NoteLink to="transfer-learning-and-fine-tuning">transfer learning and
+fine-tuning</NoteLink>: 4 linear features of inputs in $\reals^{40}$, and a target direction at angle $\gamma$ to the
+pretrained features, partly along a direction that pretraining missed. Here the labelled training inputs fill a
+20-dimensional subspace $\Scal$ that contains the missed direction, and a test input at shift $s$ adds $s$ times a
+Gaussian vector in the 20 directions orthogonal to $\Scal$. The change of the encoder outside $\Scal$ is zero up to
+rounding, as the derivation predicts.
+
+<ShiftedAccuracy />
+
+Three further methods limit what adaptation changes:
+
+- **Weight averaging.** <Gloss name="wise-ft" /> interpolates the parameters of the pretrained model used without
+  training, $\thetavec_0$, and of the fine-tuned model, $\thetavec_1$, as
+  $\thetavec_\alpha = (1 - \alpha) \thetavec_0 + \alpha \thetavec_1$ with $\alpha \in [0, 1]$. Wortsman et al. recommend
+  $\alpha = 0.5$. On ImageNet and five shifts derived from it, WiSE-FT improved accuracy under shift by 4 to 6 points
+  over earlier methods and raised ImageNet accuracy by 1.6 points <Cite id="wortsman2022wiseft" />. Averaging works when
+  the loss stays low along the straight path between the two weight vectors (<NoteLink to="model-merging">model
+  merging</NoteLink>).
+- **Fine-tuning with the pretraining loss.** FLYP (finetune like you pretrain) fine-tunes CLIP with its contrastive
+  image-text loss, turning class labels into text prompts. It beat standard fine-tuning in and out of distribution on
+  the benchmarks tested <Cite id="goyal2023flyp" />.
+- **Surgical fine-tuning.** Training a chosen subset of layers can match or beat training all of them. The best subset
+  depends on the shift. For image corruptions, tuning only the first few layers worked best
+  <Cite id="lee2023surgical" />.
+
+### Calibration
+
+Modern deep networks trained from scratch tend to be overconfident <Cite id="guo2017" />. Pretrained models are often
+better. Among recent image classifiers, the models without convolutions were among the best calibrated, and model size
+and amount of pretraining did not explain the differences, which points to architecture <Cite id="minderer2021" />.
+Pretrained <Gloss name="bert" /> and <Gloss name="roberta" /> were well calibrated in domain without any correction. Out
+of domain their calibration error was up to 3.5 times lower than that of models without pretraining. Temperature scaling
+reduced the error further in domain, and label smoothing helped out of domain <Cite id="desai2020" />.
+
+Two cautions apply. Calibration fitted on in-distribution validation data does not survive shift. Ovadia et al. found
+that every method's calibration degraded as the shift grew, and that post-hoc calibration such as
+<NoteLink to="temperature-scaling">temperature scaling</NoteLink> did poorly under shift <Cite id="ovadia2019" />.
+Adaptation can also undo calibration. The pretrained GPT-4 model was highly calibrated, and post-training reduced its
+calibration <Cite id="openai2023gpt4" />. In the figure, the <Gloss name="ece" /> of the fine-tuned model rises with the
+shift while the probe's stays low.
+
+### Out-of-distribution detection
+
+A pretrained representation also separates inputs from outside the training distribution. The baseline detector scores
+an input by its maximum softmax probability <Cite id="hendrycks2017baseline" />. Pretraining raises its
+<Gloss name="auroc" />, as above. On the hard pair of CIFAR-100 as in-distribution and CIFAR-10 as outliers, a
+<Gloss name="vit" /> pretrained on ImageNet-21k raised the AUROC from about 85% to more than 96% <Cite id="fort2021" />.
+Other detectors are described in <NoteLink to="out-of-distribution-detection">out-of-distribution detection</NoteLink>.
 
 ## Worked example
 
+Effective robustness separates a model's gain from its position on the line. Suppose the models trained from scratch on
+a task fit the line
+
+$$
+\operatorname{logit}(\mathrm{acc}_{\text{OOD}}) = 1.2 \, \operatorname{logit}(\mathrm{acc}_{\text{ID}}) - 1.5 ,
+$$
+
+where $\operatorname{logit}(p) = \ln \big( p / (1 - p) \big)$. Two pretrained models are compared. The fine-tuned model
+scores 0.85 in distribution and 0.70 out of distribution. The linear probe scores 0.80 and 0.66.
+
+**Step 1: transform the in-distribution accuracy.** For the fine-tuned model,
+$\operatorname{logit}(0.85) = \ln(0.85 / 0.15) = 1.7346$.
+
+**Step 2: apply the line.** The predicted logit is $1.2 \times 1.7346 - 1.5 = 0.5815$.
+
+**Step 3: transform back.** The predicted out-of-distribution accuracy is $1 / (1 + e^{-0.5815}) = 0.6414$.
+
+**Step 4: subtract.** The effective robustness is $0.70 - 0.6414 = 0.059$.
+
+**The probe.** $\operatorname{logit}(0.80) = \ln 4 = 1.3863$, the line gives $1.2 \times 1.3863 - 1.5 = 0.1636$, and the
+prediction is $1 / (1 + e^{-0.1636}) = 0.5408$. The effective robustness is $0.66 - 0.5408 = 0.119$.
+
+The fine-tuned model has the higher out-of-distribution accuracy, 0.70 against 0.66. Most of that lead is what its
+higher in-distribution accuracy predicts. The probe's effective robustness is twice as large, so the probe keeps more of
+what pretraining gave beyond the baseline.
+
 ## Assumptions
 
+- Effective robustness assumes that the baseline models define a line for the shift in question. The line is fitted per
+  shift, and it moves with the set of baseline models and with the choice of logit or probit transform.
+- The advantage of the probe under shift assumes the pretrained features are good for the target. When the target needs
+  much that pretraining did not learn (large $\gamma$ in the figure), fine-tuning stays ahead at every shift.
+- "Out of distribution" is relative to the target training set, not to the pretraining data. A web-scale pretraining
+  corpus can contain images or text like the shifted test set (<NoteLink to="benchmark-contamination">benchmark
+  contamination</NoteLink>).
+- The calibration results depend on the metric. Expected calibration error depends on the number and placement of bins
+  (<NoteLink to="calibration-error">calibration error</NoteLink>).
+
 ## Pitfalls
+
+- **Comparing out-of-distribution accuracy alone.** A model can gain shifted accuracy only by gaining in-distribution
+  accuracy. Report both, or the effective robustness.
+- **Trusting validation calibration under shift.** Temperature scaling fitted in distribution does not hold for shifted
+  inputs.
+- **Reading robustness off early checkpoints.** Effective robustness measured partway through fine-tuning can disappear
+  by convergence <Cite id="andreassen2021" />.
+- **Synthetic shifts as a proxy.** Robustness to corruptions or adversarial perturbations does not imply robustness to
+  natural shifts <Cite id="taori2020" />.

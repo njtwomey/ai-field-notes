@@ -1,38 +1,30 @@
-import { useMemo } from 'react'
-import {
-  choice,
-  Figure,
-  float,
-  formatNumber,
-  Handle,
-  MathText,
-  Plot,
-  Readout,
-  seriesLayers,
-  type SeriesSpec,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { Choice, DraggableLine, FigureFrame, NumberField, ResponsiveChart, useParams } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { MathText } from '@/components/content/MathText'
 import { useClassColors } from '../_shared/classColor'
-import { adjacentProbs, continuationProbs, cumulativeProbs } from '../_shared/ordinal'
-import { linspace, toFlat } from 'aifn-compute/foundation/tensor'
-import { sigmoid } from 'aifn-compute/numerics/special'
+import { adjacentCategoryProbabilities } from '../_shared/adjacentCategory'
+import { ordinalProbabilities } from 'omai-engine/linear'
+import { linspace, toFlat } from 'omai-engine/tensor'
 
 type Family = 'cumulative' | 'continuation' | 'adjacent'
-const FAMILIES = [
-  { value: 'cumulative' as const, label: 'cumulative' },
-  { value: 'continuation' as const, label: 'continuation ratio' },
-  { value: 'adjacent' as const, label: 'adjacent category' },
+const FAMILIES: { value: Family; label: string }[] = [
+  { value: 'cumulative', label: 'cumulative' },
+  { value: 'continuation', label: 'continuation ratio' },
+  { value: 'adjacent', label: 'adjacent category' },
 ]
 const ETA = toFlat(linspace(-6, 6, 241))
 const THETA = [-2, 0, 1.5]
 
-const probsOf = (family: Family, eta: number) =>
-  family === 'cumulative'
-    ? cumulativeProbs((v: number) => sigmoid(v), eta, THETA)
-    : family === 'continuation'
-      ? continuationProbs(eta, THETA)
-      : adjacentProbs(eta, THETA)
+/** Class probabilities `[n, K]` (row-major) at linear predictors η: the engine's cumulative and sequential modes, and the adjacent-category stand-in. */
+const probabilities = (family: Family, eta: number[]) =>
+  family === 'adjacent'
+    ? adjacentCategoryProbabilities(eta, THETA)
+    : ordinalProbabilities(eta, THETA, 'logit', family === 'cumulative' ? 'cumulative' : 'sequential')
+
+const probsOf = (family: Family, eta: number) => Array.from(probabilities(family, [eta]))
 
 /** The binary logits each family sets equal to θ_k − η (or η − θ_k), evaluated at one η. */
 function logits(family: Family, eta: number): { label: string; value: number }[] {
@@ -54,43 +46,68 @@ function logits(family: Family, eta: number): { label: string; value: number }[]
  * predictor. Each family is logistic regression on a different set of binary comparisons.
  */
 export function LinkFamilies() {
-  const state = useFigureState({
-    family: choice<Family>(FAMILIES, 'continuation', { label: 'family' }),
-    eta: float(0, { min: -6, max: 6, step: 0.05, label: 'linear predictor η' }),
-  })
+  const { values: state, set } = useParams({ family: 'continuation' as Family, eta: 0 })
   const colors = useClassColors(4)
 
-  const series = useMemo<SeriesSpec[]>(() => {
-    const table = ETA.map((e) => probsOf(state.family, e))
+  const curves = useMemo(() => {
+    const flat = probabilities(state.family, ETA)
+    const K = THETA.length + 1
     return [0, 1, 2, 3].map((k) => ({
       name: `P(y = ${k + 1})`,
-      type: 'line',
       x: ETA,
-      y: table.map((p) => p[k]),
-      color: colors[k],
+      y: ETA.map((_, i) => flat[i * K + k]),
+      colour: colors[k],
     }))
   }, [state.family, colors])
 
   const here = logits(state.family, state.eta)
+  const setEta = (v: number) =>
+    set({ eta: Number((Math.round(Math.min(6, Math.max(-6, v)) / 0.05) * 0.05).toFixed(2)) })
 
-  const xAxis = useAxis({ label: 'linear predictor η', range: [-6, 6] })
-  const yAxis = useAxis({ label: 'class probability', range: [0, 1] })
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian([lines(curves)], {
+        figure: fig,
+        x: { label: 'linear predictor η', limits: [-6, 6] },
+        y: { label: 'class probability', limits: [0, 1] },
+      }),
+    [curves],
+  )
+
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Three ways to split an ordered outcome into binary comparisons"
-      state={state}
       caption={
         <MathText text="Four classes, thresholds $\theta = (-2, 0, 1.5)$ and one linear predictor $\eta$. The cumulative family compares $y \le k$ with $y > k$; the continuation ratio compares $y = k$ with $y > k$ among outcomes that reached $k$; the adjacent-category family compares $y = k + 1$ with $y = k$. The readouts show each family's three binary logits at the cursor: each is $\pm(\eta - \theta_k)$ by construction. Drag the cursor along $\eta$." />
       }
-
-      readouts={here.map((l) => (
-        <Readout key={l.label} label={l.label} value={formatNumber(l.value)} />
-      ))}
+      controls={
+        <>
+          <Choice label="family" value={state.family} options={FAMILIES} onChange={(v) => set({ family: v })} />
+          <NumberField
+            label="linear predictor η"
+            value={state.eta}
+            onChange={(v) => set({ eta: v })}
+            min={-6}
+            max={6}
+            step={0.05}
+            slider={false}
+          />
+        </>
+      }
+      readouts={here.map((l) => ({ label: l.label, value: formatNumber(l.value) }))}
     >
-      <Plot x={xAxis} y={yAxis} height={300} ariaLabel={'Class probability curves for the chosen ordinal family'}>
-        {seriesLayers(series)}
-        <Handle {...state.handle('eta', { label: 'η' })} />
-      </Plot>
-    </Figure>
+      <div role="img" aria-label="Class probability curves for the chosen ordinal family">
+        <ResponsiveChart
+          aspect={720 / 300}
+          narrowAspect={1.4}
+          build={build}
+          overlay={
+            <DraggableLine axis="x" value={state.eta} onChange={setEta} min={-6} max={6} step={0.05} label="η" />
+          }
+        />
+      </div>
+    </FigureFrame>
   )
 }

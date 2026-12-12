@@ -1,5 +1,6 @@
-import { Diagram, Figure } from 'aifn-render'
-import type { DiagramSpec } from 'aifn-render'
+import { FigureFrame } from 'omai-render/react'
+import { Diagram } from '@/components/diagram/Diagram'
+import type { DiagramSpec } from '@/components/diagram/types'
 
 const spec: DiagramSpec = {
   unit: 40,
@@ -53,15 +54,17 @@ const spec: DiagramSpec = {
 /** The layers of a Fourier neural operator. */
 export function FnoDiagram() {
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
+      exportFormats={[]}
       title="Inside a Fourier neural operator"
-      hoverReadout={false}
       caption="A Fourier neural operator lifts the input function and its coordinate to a vector of channels at every grid point, applies L Fourier layers, and projects the channels back to the output at every point. A Fourier layer has two paths. The spectral path (top) transforms each channel by the FFT, keeps the lowest frequencies, multiplies the channel vector at each kept frequency k by a learned complex matrix R_k and transforms back. The pointwise path (bottom) multiplies the channel vector at each grid point by one matrix W. The sum passes through an activation. Every learned weight is indexed by a frequency or a channel, never by a grid point."
     >
       <Diagram
         spec={spec}
         ariaLabel="The input and its coordinate are lifted pointwise; each Fourier layer adds a spectral path (FFT, truncation and multiplication by learned weights, inverse FFT) to a pointwise linear path and applies an activation; after L layers a pointwise projection gives the output"
       />
-    </Figure>
+    </FigureFrame>
   )
 }

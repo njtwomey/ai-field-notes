@@ -1,24 +1,18 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+
+type AnalysisMode = 'run_to_failure' | 'sensor_drift'
+
+const ANALYSIS_MODE_OPTIONS: { value: AnalysisMode; label: string }[] = [
+  { value: 'run_to_failure', label: 'Run-to-Failure Degradation (NASA C-MAPSS benchmark: Saxena et al. 2008)' },
+  { value: 'sensor_drift', label: 'Sensor Calibration Step Jump (Recalibration baseline shift vs mechanical wear)' },
+]
 
 export function IndustrialMaintenanceVisualizer() {
-  const state = useFigureState({
-    analysisMode: choice<'run_to_failure' | 'sensor_drift'>(
-      [
-        { value: 'run_to_failure', label: 'Run-to-Failure Degradation (NASA C-MAPSS benchmark: Saxena et al. 2008)' },
-        {
-          value: 'sensor_drift',
-          label: 'Sensor Calibration Step Jump (Recalibration baseline shift vs mechanical wear)',
-        },
-      ],
-      'run_to_failure',
-      { label: 'prognostic data regime' },
-    ),
-    cycleCount: slider(10, 250, 160, {
-      step: 10,
-      label: 'operating lifetime cycles elapsed t',
-    }),
-  })
+  const tokens = useTokens()
+  const { values, set } = useParams({ analysisMode: 'run_to_failure' as AnalysisMode, cycleCount: 160 })
 
   const results = useMemo(() => {
     // Failure threshold occurs at cycle 220
@@ -32,7 +26,7 @@ export function IndustrialMaintenanceVisualizer() {
       tGrid.push(t)
       let sensorVal = 0
 
-      if (state.analysisMode === 'run_to_failure') {
+      if (values.analysisMode === 'run_to_failure') {
         // Flat baseline early, followed by exponential damage accumulation after inflection
         if (t <= inflectionCycle) {
           sensorVal = 642.0 + 0.5 * Math.sin(t / 5)
@@ -48,12 +42,12 @@ export function IndustrialMaintenanceVisualizer() {
       sensorGrid.push(sensorVal)
     }
 
-    const t = state.cycleCount
+    const t = values.cycleCount
     let currentSensor = 0
     let trueRul = 0
     let healthStatus = ''
 
-    if (state.analysisMode === 'run_to_failure') {
+    if (values.analysisMode === 'run_to_failure') {
       if (t <= inflectionCycle) {
         currentSensor = 642.0 + 0.5 * Math.sin(t / 5)
       } else {
@@ -85,47 +79,78 @@ export function IndustrialMaintenanceVisualizer() {
       trueRul,
       healthStatus,
     }
-  }, [state.analysisMode, state.cycleCount])
+  }, [values.analysisMode, values.cycleCount])
 
-  const axisX = useAxis({
-    label: 'operating cycles / runtime hours',
-    range: [10, 250],
-  })
-  const axisY = useAxis({
-    label: 'sensor telemetry measurement (temperature T24 °R / vibration g)',
-    range: [638, 672],
-  })
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name: 'sensor telemetry trajectory',
+              x: results.tGrid,
+              y: results.sensorGrid,
+              colour: results.trueRul < 30 ? tokens.tab1 : tokens.tab0,
+              width: 2.5,
+            },
+          ]),
+          points([
+            {
+              name: 'current operating inspection point',
+              x: [results.currentT],
+              y: [results.currentSensor],
+              colour: results.trueRul < 30 ? tokens.tab1 : tokens.tab0,
+              size: 6,
+            },
+          ]),
+        ],
+        {
+          figure: fig,
+          title: 'Telemetry degradation trajectory vs operating cycles',
+          x: {
+            label: 'operating cycles / runtime hours',
+            limits: [10, 250],
+          },
+          y: {
+            label: 'sensor telemetry measurement (temperature T24 °R / vibration g)',
+            limits: [638, 672],
+          },
+        },
+      ),
+    [results, tokens],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Industrial sensor and maintenance data: run-to-failure trajectories and sensor drift"
-      state={state}
-      hoverReadout={false}
       caption="Evaluating prognostic health management (PHM) and Remaining Useful Life (RUL) estimation (Saxena et al. 2008, Jardine et al. 2006). In run-to-failure records (e.g. NASA C-MAPSS turbofans), machinery operates normally until an inflection threshold, after which wear accelerates exponentially. Training algorithms clip target RUL (piecewise linear target) during healthy operation. Sensor replacements introduce discrete step-function baseline jumps that must be differentiated from mechanical wear."
-      readouts={
+      controls={
         <>
-          <Readout label="remaining useful life (RUL)" value={`${results.trueRul} cycles`} />
-          <Readout label="telemetry measurement" value={`${results.currentSensor.toFixed(1)}`} />
-          <Readout label="machinery health state" value={results.healthStatus} />
+          <Select
+            label="prognostic data regime"
+            value={values.analysisMode}
+            onChange={(v) => set({ analysisMode: v })}
+            options={ANALYSIS_MODE_OPTIONS}
+          />
+          <NumberField
+            label="operating lifetime cycles elapsed t"
+            value={values.cycleCount}
+            onChange={(v) => set({ cycleCount: v })}
+            min={10}
+            max={250}
+            step={10}
+          />
         </>
       }
+      readouts={[
+        { label: 'remaining useful life (RUL)', value: `${results.trueRul} cycles` },
+        { label: 'telemetry measurement', value: `${results.currentSensor.toFixed(1)}` },
+        { label: 'machinery health state', value: results.healthStatus },
+      ]}
     >
-      <Plot x={axisX} y={axisY} title="Telemetry degradation trajectory vs operating cycles">
-        <Curve
-          name="sensor telemetry trajectory"
-          x={results.tGrid}
-          y={results.sensorGrid}
-          slot={results.trueRul < 30 ? 1 : 0}
-          width={2.5}
-        />
-        <Points
-          name="current operating inspection point"
-          x={[results.currentT]}
-          y={[results.currentSensor]}
-          slot={results.trueRul < 30 ? 1 : 0}
-          size={6}
-        />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

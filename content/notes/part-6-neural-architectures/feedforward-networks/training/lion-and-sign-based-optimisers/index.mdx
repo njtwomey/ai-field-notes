@@ -2,27 +2,165 @@
 title: 'Lion and sign-based optimisers'
 kind: technique
 summary: 'signSGD and Lion step by the sign of a gradient or momentum, so every coordinate moves by the same size whatever the gradient''s scale. Lion takes the sign of an interpolation of momentum and gradient and keeps one state vector, half of Adam''s.'
-tags: [training, optimisation]
+tags: [training, optimisation, worked-example]
 aliases: ['Lion', 'Lion optimiser', 'signSGD', 'signum', 'sign descent']
 requires: [adam]
-related: [momentum-and-nesterov, decoupled-weight-decay]
-references: []
-status: stub
-updated: 2026-10-17
+related:
+  [
+    momentum-and-nesterov,
+    decoupled-weight-decay,
+    transformer-optimisers-and-learning-rate-schedules,
+    shampoo-and-muon,
+    learning-rate-schedules,
+    data-parallelism,
+  ]
+references: [bernstein2018signsgd, chen2023lion, balles2018, kunstner2023, kingma2015, loshchilov2019]
+status: draft
+updated: 2026-12-05
 ---
 
+import { SignDescent } from './SignDescent'
+
 <Definition>
-To be written.
+A **sign-based optimiser** updates each parameter by a fixed step size in the direction given by the sign of a gradient
+estimate. For parameters $\thetavec \in \reals^d$, gradient $\gvec_t = \nabla L(\thetavec_t)$ and step size $\eta > 0$,
+**signSGD** steps $\thetavec_{t+1} = \thetavec_t - \eta\,\sgn(\gvec_t)$, with $\sgn$ applied to each coordinate
+<Cite id="bernstein2018signsgd" />. **Signum** takes the sign of a momentum
+$\mvec_t = \beta\mvec_{t-1} + (1 - \beta)\gvec_t$ instead. **Lion** (evolved sign momentum) takes the sign of an
+interpolation between the momentum and the current gradient, adds decoupled weight decay $\lambda$, and updates the
+momentum afterwards with a second rate <Cite id="chen2023lion" />:
+
+$$
+\cvec_t = \sgn\paren{\beta_1\mvec_{t-1} + (1 - \beta_1)\gvec_t}, \qquad
+\thetavec_{t+1} = \thetavec_t - \eta\paren{\cvec_t + \lambda\thetavec_t}, \qquad
+\mvec_t = \beta_2\mvec_{t-1} + (1 - \beta_2)\gvec_t .
+$$
 </Definition>
 
 ## Problem
 
+<NoteLink to="adam">Adam</NoteLink> divides a momentum by the square root of a running mean of squared gradients. It
+stores two vectors the size of the model, and its step on each coordinate has a size close to $\eta$ whenever the
+gradient's sign is consistent, whatever the gradient's magnitude <Cite id="kingma2015" />. Balles and Hennig read Adam
+as two parts: a direction set by the signs of the gradients, and a per-coordinate magnitude set by an estimate of their
+relative variance <Cite id="balles2018" />. If the sign carries most of the benefit, an optimiser can keep the sign and
+drop the second-moment estimate, saving memory and computation.
+
+A second motivation is communication. In <NoteLink to="data-parallelism" />, every worker sends its gradient to be
+averaged at every step. A sign needs one bit per coordinate, against 32 for a single-precision number. Bernstein et al.
+proposed signSGD with a majority vote over the workers' signs, which compresses the messages in both directions
+<Cite id="bernstein2018signsgd" />.
+
 ## Mechanism
+
+### Steepest descent in the max norm
+
+Gradient descent is the steepest-descent step under the Euclidean norm: among steps of length $\eta$, it picks the one
+that lowers the first-order model $L(\thetavec) + \gvec\transpose\Delta\thetavec$ the most. Changing the norm changes
+the step. Under the max norm $\norm{\Delta\thetavec}_\infty = \max_i \abs{\Delta\theta_i}$, the problem
+
+$$
+\min_{\Delta\thetavec}\; \gvec\transpose\Delta\thetavec
+\quad \text{subject to} \quad \norm{\Delta\thetavec}_\infty \le \eta
+$$
+
+separates into one problem per coordinate: minimise $g_i\,\Delta\theta_i$ over $\abs{\Delta\theta_i} \le \eta$. Each is
+solved by $\Delta\theta_i = -\eta\,\sgn(g_i)$, so the whole step is $-\eta\,\sgn(\gvec)$. The predicted decrease is
+$\eta\sum_i\abs{g_i} = \eta\norm{\gvec}_1$. Sign descent is therefore steepest descent for a loss whose curvature is
+measured coordinate by coordinate, and it moves every coordinate by the full step whether its gradient is large or small
+<Cite id="bernstein2018signsgd" />.
+
+### Adam as sign descent
+
+Set Adam's decay rates to $\beta_1 = \beta_2 = 0$ and its $\epsilon$ to 0. The momentum is then $\gvec_t$ and the second
+moment $\gvec_t^2$, so Adam's step $\eta\,\gvec_t/\sqrt{\gvec_t^2} = \eta\,\sgn(\gvec_t)$ is exactly signSGD. With the
+usual rates, Adam's step on a coordinate whose gradient keeps its sign has size close to $\eta$, and Adam's step shrinks
+only where the gradient's sign flips from step to step. Kunstner et al. found that the gap between Adam and SGD on
+transformers grows as the batch size grows and the noise falls, and that Adam with large batches behaves much like sign
+descent with momentum <Cite id="kunstner2023" />.
+
+### Why momentum comes before the sign
+
+The sign of one noisy gradient is wrong on coordinates whose true gradient is small compared with the noise. signSGD
+then takes a full step in the wrong direction on those coordinates. Averaging gradients into a momentum before taking
+the sign lowers the noise and makes the signs right more often. This is signum, and Bernstein et al. found it matched
+Adam on ImageNet models <Cite id="bernstein2018signsgd" />.
+
+### Lion's two rates
+
+Lion was found by an automated search over programs that update parameters, followed by simplification by hand
+<Cite id="chen2023lion" />. It differs from signum in when the momentum is updated. The step's sign uses
+$\beta_1\mvec_{t-1} + (1 - \beta_1)\gvec_t$ with $\beta_1 = 0.9$, so the current gradient has weight 0.1. The stored
+momentum uses $\beta_2 = 0.99$, a longer memory of about 100 steps. The step therefore reacts to the latest gradient
+faster than the momentum it keeps. The defaults are $\beta_1 = 0.9$ and $\beta_2 = 0.99$; Chen et al. used $0.95$ and
+$0.98$ for language modelling <Cite id="chen2023lion" />.
+
+Every coordinate of $\cvec_t$ is $\pm 1$, so the update has norm $\eta\sqrt d$, larger than Adam's at the same $\eta$,
+whose coordinates are often below 1 in size. Chen et al. recommend a step size 3 to 10 times smaller than AdamW's and a
+weight decay $\lambda$ 3 to 10 times larger, which keeps the decay applied per step, $\eta\lambda$, about the same
+<Cite id="chen2023lion" />. The weight decay is decoupled, as in <NoteLink to="decoupled-weight-decay">AdamW</NoteLink>
+<Cite id="loshchilov2019" />.
 
 ## Worked example
 
+Take $L(x, y) = x^2 + 10y^2$, start at $(x, y) = (1, 0.05)$, and run Lion with $\eta = 0.1$, $\beta_1 = 0.9$,
+$\beta_2 = 0.99$ and no <Gloss name="weight-decay">weight decay</Gloss>. The momentum starts at $\mvec_0 = (0, 0)$. The
+gradient is $\gvec = (2x, 20y)$.
+
+1. **Step 1.** $\gvec_1 = (2, 1)$. The interpolation is $0.9\,\mvec_0 + 0.1\,\gvec_1 = (0.2, 0.1)$, whose sign is
+   $(+1, +1)$. The parameters move to $(1 - 0.1,\, 0.05 - 0.1) = (0.9, -0.05)$. The momentum becomes
+   $0.99\,\mvec_0 + 0.01\,\gvec_1 = (0.02, 0.01)$.
+2. **The step ignores the scale.** The gradient on $x$ was twice the gradient on $y$, and the curvature on $y$ is 10
+   times larger, but both coordinates moved by exactly $0.1$. The $y$ coordinate was only 0.05 from its minimum and
+   overshot to the other side.
+3. **Step 2.** $\gvec_2 = (1.8, -1)$. The interpolation is $0.9\,(0.02, 0.01) + 0.1\,(1.8, -1) = (0.198, -0.091)$, sign
+   $(+1, -1)$. The parameters move to $(0.8, 0.05)$, and the momentum to
+   $0.99\,(0.02, 0.01) + 0.01\,(1.8, -1) = (0.0378, -0.0001)$.
+4. **Step 3.** $\gvec_3 = (1.6, 1)$ and the interpolation is $(0.194, 0.100)$, sign $(+1, +1)$: the parameters move to
+   $(0.7, -0.05)$.
+5. **The pattern.** $x$ falls by 0.1 per step towards 0. $y$ alternates between $+0.05$ and $-0.05$ and never settles:
+   with a constant step size, a sign method ends in an oscillation of amplitude about $\eta$ around the minimum. The
+   loss from $y$ alone stays at $10 \times 0.05^2 = 0.025$. A step size that decays to zero removes the oscillation.
+
+The figure runs <NoteLink to="momentum-and-nesterov">SGD with momentum</NoteLink>, Adam, signum and Lion, all from the
+engine's optimisers, on three surfaces from the <NoteLink to="adam" /> note.
+
+<SignDescent />
+
+On the valley $L = \tfrac12(x^2 + 25y^2)$ with 150 steps, sign step size 0.1 and a cosine decay of every step size, Lion
+ends at a loss of $7 \times 10^{-7}$ and signum at $2 \times 10^{-5}$. With the decay switched off, the two stall at
+$5 \times 10^{-3}$ and $5 \times 10^{-2}$, in the oscillation of step 5 of the example. On the valley rotated by 45°,
+Adam with its default step size ends at 0.17 while Lion reaches $2 \times 10^{-7}$: the rotated valley's axes of
+curvature lie on the diagonals, the directions a sign step takes.
+
 ## Cost
+
+- **Memory.** Lion and signum store one vector the size of the model, the momentum; Adam stores two. For $P$ parameters
+  with single-precision state, Lion needs $4P$ bytes of optimiser state and Adam $8P$ bytes.
+- **Computation.** A sign and two multiply-adds per coordinate, with no square root or division.
+- **Communication.** signSGD with majority vote sends one bit per coordinate from each worker and one bit back
+  <Cite id="bernstein2018signsgd" />. Lion is usually run with ordinary full-precision gradient averaging.
 
 ## Trade-offs
 
+- **Where Lion helps.** Chen et al. reported gains over AdamW on <NoteLink to="image-classification">image
+  classification</NoteLink> with <Gloss name="vit">vision transformers</Gloss> and on
+  <NoteLink to="diffusion-models">diffusion models</NoteLink>, and similar or better results in language modelling and
+  fine-tuning <Cite id="chen2023lion" />. The gain grew with the batch size and was smaller with batches below about 64
+  or with strong data augmentation.
+- **Basis dependence.** A sign step depends on the coordinate system: rotating the parameters changes which directions
+  it can take. Adam shares this dependence, while SGD with momentum does not.
+- **Robustness to gradient scale.** A gradient spike changes a sign step by at most its fixed size, which works like
+  per-coordinate <NoteLink to="gradient-clipping" />. The same property discards magnitude information that
+  <Gloss name="sgd" /> uses to take short steps where the loss is nearly flat.
+
 ## Pitfalls
+
+- **Reusing AdamW's settings.** With AdamW's step size, Lion's updates are several times larger and training can
+  diverge. Lower $\eta$ and raise $\lambda$ together <Cite id="chen2023lion" />.
+- **Constant step sizes.** A sign method cannot shrink its steps near a minimum, so without a decaying schedule the loss
+  stalls at a level set by $\eta$ (see <NoteLink to="learning-rate-schedules" />).
+- **Small, noisy batches.** The sign of a noisy gradient is often wrong on coordinates with small true gradients. Plain
+  signSGD then takes full-size steps in wrong directions; momentum before the sign is needed, and larger batches help.
+- **Exact zeros.** $\sgn(0) = 0$, so a coordinate with zero gradient and zero momentum does not move. Parameters frozen
+  by masks or unused embeddings stay put under the sign but still shrink under the weight decay.

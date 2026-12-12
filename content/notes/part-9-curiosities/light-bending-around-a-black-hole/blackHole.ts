@@ -4,28 +4,19 @@
  *
  * - A ray in its orbital plane obeys the orbit equation u'' = 3u² − u in u = 1/r, with the azimuth φ as the
  *   independent variable and state (u, w = du/dφ). The first integral w² = 1/b² − u² + 2u³ fixes the impact
- *   parameter b. The engine integrates (`rungeKutta`, `dormandPrince`) and locates the escape (u = 0), the horizon
- *   (u = 1/2) and the closest approach (w = 0) with `withEvents`.
+ *   parameter b. The engine integrates (`solveIvp` with fixed-step RK4 or the Dormand–Prince pair RK45) and locates
+ *   the escape (u = 0), the horizon (u = 1/2) and the closest approach (w = 0) as events.
  * - The lensed sky: a table of the azimuth Φ(b) a ray sweeps from an observer at r = R_OBS to infinity, splined in
  *   ln(b − b_c) with the engine's `cubicSpline`, so each pixel is one lookup.
  * - The thin disc: a table of u(φ) per b on a uniform φ grid (RK4 steps), so each pixel's crossing radius with the
  *   equatorial plane is a table lookup. Brightness from the Page–Thorne flux and the redshift factor of circular
  *   Keplerian emitters, both as given by Luminet (1979), eqs. (15) and (19).
  */
-import {
-  dormandPrince,
-  rungeKutta,
-  withEvents,
-  type EventState,
-  type OdeEvent,
-  type OdeState,
-  type Rhs,
-} from 'aifn-compute/dynamics/ode'
-import { child, stream, uniform } from 'aifn-compute/foundation/random'
-import { tensor, toFlat } from 'aifn-compute/foundation/tensor'
-import { run, trace } from 'aifn-compute/foundation/trace'
-import { cubicSpline, evaluatePiecewise, type PiecewisePolynomial } from 'aifn-compute/numerics/interpolate'
-import { findRoot } from 'aifn-compute/numerics/roots'
+import { event, solveIvp, type OdeSolution, type OdeVectorField } from 'omai-engine/dynamics/ode'
+import { cubicSpline, type PPoly } from 'omai-engine/numerics/interpolate'
+import { brentq } from 'omai-engine/numerics/roots'
+import { Generator, keyFromPath } from 'omai-engine/random'
+import { tensor, toFlat } from 'omai-engine/tensor'
 
 /** The event horizon, r = 2M. */
 export const HORIZON = 2
@@ -39,9 +30,9 @@ export const B_CRIT = 3 * Math.sqrt(3)
 export const STRONG_FIELD_SCALE = 3.4823
 
 /** The orbit equation as a first-order system in φ: (u, w)' = (w, 3u² − u). */
-export const orbitRhs: Rhs = (_phi, x) => {
+export const orbitRhs: OdeVectorField = (_phi, x) => {
   const [u, w] = toFlat(x)
-  return [w, 3 * u * u - u]
+  return tensor([w, 3 * u * u - u])
 }
 
 /** The first integral's residual w² − (1/b² − u² + 2u³); zero along an exact ray. */
@@ -53,9 +44,12 @@ export const weakDeflection = (b: number) => 4 / b
 /** The strong-field deflection ln(3.4823 / (b − b_c)) for b just above b_c (Luminet 1979, eq. 7). */
 export const strongDeflection = (b: number) => (b > B_CRIT ? Math.log(STRONG_FIELD_SCALE / (b - B_CRIT)) : NaN)
 
-const ESCAPE: OdeEvent = { name: 'escape', g: (_t, x) => toFlat(x)[0], direction: -1, terminal: true }
-const CAPTURE: OdeEvent = { name: 'horizon', g: (_t, x) => toFlat(x)[0] - 1 / HORIZON, direction: 1, terminal: true }
-const PERIAPSIS: OdeEvent = { name: 'periapsis', g: (_t, x) => toFlat(x)[1], direction: -1 }
+const ESCAPE = event((_t, x) => toFlat(x)[0], { name: 'escape', direction: -1, terminal: true })
+const CAPTURE = event((_t, x) => toFlat(x)[0] - 1 / HORIZON, { name: 'horizon', direction: 1, terminal: true })
+const PERIAPSIS = event((_t, x) => toFlat(x)[1], { name: 'periapsis', direction: -1 })
+/** The events in the order the solutions list them: escape, horizon, then periapsis where it is watched. */
+const RAY_EVENTS = [ESCAPE, CAPTURE, PERIAPSIS]
+const END_EVENTS = [ESCAPE, CAPTURE]
 
 export type Fate = 'escapes' | 'falls in' | 'still orbiting'
 
@@ -75,44 +69,51 @@ export type Ray = {
   residual: number
 }
 
-function fateOf(events: { name: string }[]): Fate {
-  if (events.some((e) => e.name === 'escape')) return 'escapes'
-  if (events.some((e) => e.name === 'horizon')) return 'falls in'
+function fateOf(sol: OdeSolution): Fate {
+  if ((sol.tEvents[0]?.length ?? 0) > 0) return 'escapes'
+  if ((sol.tEvents[1]?.length ?? 0) > 0) return 'falls in'
   return 'still orbiting'
 }
+
+/** The closest approach 1/u at the first periapsis event (NaN when there is none). */
+function closestOf(sol: OdeSolution): number {
+  const peri = sol.yEvents[2]?.[0]
+  return peri === undefined ? NaN : 1 / toFlat(peri)[0]
+}
+
+/** A ray from (u, w) = x0 at φ = 0 by fixed-step RK4 of `step` up to `phiMax`, stopping at an escape or capture. */
+const rk4Ray = (x0: number[], step: number, phiMax: number, events = RAY_EVENTS) =>
+  solveIvp(orbitRhs, [0, phiMax], x0, { method: 'RK4', dt: step, events, maxSteps: Math.ceil(phiMax / step) + 2 })
+
+/** A ray by Dormand–Prince to rtol 10⁻¹⁰, atol 10⁻¹² up to `phiMax`, stopping at an escape or capture. */
+const preciseRay = (x0: number[], phiMax: number, events = RAY_EVENTS) =>
+  solveIvp(orbitRhs, [0, phiMax], x0, { method: 'RK45', rtol: 1e-10, atol: 1e-12, events, maxSteps: 20000 })
 
 /**
  * A ray from infinity with impact parameter b > 0, integrated with RK4 at a fixed step in φ up to `phiMax` or until
  * it escapes or crosses the horizon.
  */
 export function rayFromInfinity(b: number, step = 0.01, phiMax = 6 * Math.PI): Ray {
-  const alg = withEvents(rungeKutta(orbitRhs, 'rk4', { stepSize: step, tEnd: phiMax }), orbitRhs, [
-    ESCAPE,
-    CAPTURE,
-    PERIAPSIS,
-  ])
-  const tr = trace(alg, { x0: [0, 1 / b] }, Math.ceil(phiMax / step) + 2)
-  const steps = tr.steps as EventState<OdeState>[]
-  const final = steps[steps.length - 1]
+  const sol = rk4Ray([0, 1 / b], step, phiMax)
   const phi: number[] = []
   const u: number[] = []
   let residual = 0
-  for (const s of steps) {
-    const [us, ws] = toFlat(s.x)
-    phi.push(s.time)
+  sol.ys.forEach((y, i) => {
+    const [us, ws] = toFlat(y)
+    phi.push(sol.t[i])
     u.push(us)
     residual = Math.max(residual, Math.abs(firstIntegralResidual(us, ws, b)) * b * b)
-  }
-  const fate = fateOf(final.events)
-  const peri = final.events.find((e) => e.name === 'periapsis')
+  })
+  const fate = fateOf(sol)
+  const end = sol.t[sol.t.length - 1]
   return {
     b,
     phi,
     u,
     fate,
-    phiEnd: final.time,
-    deflection: fate === 'escapes' ? final.time - Math.PI : NaN,
-    closest: peri ? 1 / toFlat(peri.x)[0] : NaN,
+    phiEnd: end,
+    deflection: fate === 'escapes' ? end - Math.PI : NaN,
+    closest: closestOf(sol),
     residual,
   }
 }
@@ -132,19 +133,14 @@ export function rayPoints(ray: Ray, rMax: number, sign = 1) {
 
 /** The deflection of a ray from infinity by Dormand–Prince to a tight tolerance, with its fate and closest approach. */
 export function deflection(b: number): { alpha: number; fate: Fate; closest: number; turns: number } {
-  const alg = withEvents(dormandPrince(orbitRhs, { tEnd: 40, rtol: 1e-10, atol: 1e-12 }), orbitRhs, [
-    ESCAPE,
-    CAPTURE,
-    PERIAPSIS,
-  ])
-  const s = run(alg, { x0: [0, 1 / b] }, 20000)
-  const fate = fateOf(s.events)
-  const peri = s.events.find((e) => e.name === 'periapsis')
+  const sol = preciseRay([0, 1 / b], 40)
+  const fate = fateOf(sol)
+  const end = sol.t[sol.t.length - 1]
   return {
-    alpha: fate === 'escapes' ? s.time - Math.PI : NaN,
+    alpha: fate === 'escapes' ? end - Math.PI : NaN,
     fate,
-    closest: peri ? 1 / toFlat(peri.x)[0] : NaN,
-    turns: s.time / (2 * Math.PI),
+    closest: closestOf(sol),
+    turns: end / (2 * Math.PI),
   }
 }
 
@@ -163,13 +159,12 @@ export function sweepFromObserver(b: number, rObs = R_OBS): number {
   const u0 = 1 / rObs
   const w2 = 1 / (b * b) - u0 * u0 + 2 * u0 ** 3
   if (!(w2 >= 0)) return NaN
-  const alg = withEvents(dormandPrince(orbitRhs, { tEnd: 60, rtol: 1e-10, atol: 1e-12 }), orbitRhs, [ESCAPE, CAPTURE])
-  const s = run(alg, { x0: [u0, Math.sqrt(w2)] }, 20000)
-  return fateOf(s.events) === 'escapes' ? s.time : NaN
+  const sol = preciseRay([u0, Math.sqrt(w2)], 60, END_EVENTS)
+  return fateOf(sol) === 'escapes' ? sol.t[sol.t.length - 1] : NaN
 }
 
 export type SweepTable = {
-  spline: PiecewisePolynomial
+  spline: PPoly
   rObs: number
   bMax: number
   /** The impact parameter of the Einstein ring of a source exactly behind the hole: Φ(b_E) = π. */
@@ -185,9 +180,9 @@ export function sweepTable(rObs = R_OBS, bMax = 50, nodes = 240): SweepTable {
   const sMax = Math.log(bMax - B_CRIT)
   const s = Array.from({ length: nodes }, (_, i) => sMin + ((sMax - sMin) * i) / (nodes - 1))
   const sweep = s.map((si) => sweepFromObserver(B_CRIT + Math.exp(si), rObs))
-  const spline = cubicSpline(tensor(s), tensor(sweep))
-  const root = findRoot((b) => sweepFromObserver(b, rObs) - Math.PI, [B_CRIT + 0.5, bMax])
-  return { spline, rObs, bMax, einsteinB: root.x, ms: performance.now() - t0 }
+  const spline = cubicSpline(s, sweep)
+  const root = brentq((b) => sweepFromObserver(b, rObs) - Math.PI, B_CRIT + 0.5, bMax)
+  return { spline, rObs, bMax, einsteinB: root.root, ms: performance.now() - t0 }
 }
 
 /** The pixel coordinate (r tan θ) at which a ray of impact parameter b leaves the observer. */
@@ -229,10 +224,9 @@ export const BRIGHT_WIDTH = 0.01
  * view direction (0, 0, −1), the target for the Einstein ring.
  */
 export function starField(seed: number, count: number): StarField {
-  const root = stream(seed)
-  const cz = toFlat(uniform(child(root, 'z'), -1, 1, { shape: [count] }))
-  const az = toFlat(uniform(child(root, 'azimuth'), 0, 2 * Math.PI, { shape: [count] }))
-  const lu = toFlat(uniform(child(root, 'light'), 0, 1, { shape: [count] }))
+  const cz = new Generator(keyFromPath(0, seed, 'z')).uniform([count], -1, 1).data
+  const az = new Generator(keyFromPath(0, seed, 'azimuth')).uniform([count], 0, 2 * Math.PI).data
+  const lu = new Generator(keyFromPath(0, seed, 'light')).uniform([count], 0, 1).data
   const n = count + 1
   const x = new Float64Array(n)
   const y = new Float64Array(n)
@@ -345,7 +339,7 @@ export function lensedSky(
       ;[ex[p], ey[p], ez[p]] = [Px / sn, Py / sn, Pz / sn]
       s[p] = Math.log(Math.min(b, table.bMax) - B_CRIT)
     }
-  const sweep = toFlat(evaluatePiecewise(table.spline, tensor(s)))
+  const sweep = toFlat(table.spline.evaluate(s))
   const z: number[][] = []
   for (let i = 0; i < n; i++) {
     const row: number[] = []
@@ -402,16 +396,13 @@ export function rayTable({ rows = 360, step = 0.02, bMin = 0.2, bMax = 36, phiMa
   const u = new Float32Array(rows * cols)
   for (let j = 0; j < rows; j++) {
     const b = B_CRIT + scale * Math.sinh(s0 + j * ds)
-    const alg = withEvents(rungeKutta(orbitRhs, 'rk4', { stepSize: step, tEnd: phiMax }), orbitRhs, [ESCAPE, CAPTURE])
-    const tr = trace(alg, { x0: [0, 1 / b] }, cols + 2)
-    const steps = tr.steps as EventState<OdeState>[]
-    const final = steps[steps.length - 1]
-    const fate = fateOf(final.events)
+    const sol = rk4Ray([0, 1 / b], step, phiMax, END_EVENTS)
+    const fate = fateOf(sol)
     let k = 0
-    for (const st of steps) {
+    for (let i = 0; i < sol.t.length; i++) {
       if (k >= cols) break
-      if (Math.abs(st.time - k * step) > 1e-9) break
-      u[j * cols + k] = toFlat(st.x)[0]
+      if (Math.abs(sol.t[i] - k * step) > 1e-9) break
+      u[j * cols + k] = toFlat(sol.ys[i])[0]
       k++
     }
     const fill = fate === 'falls in' ? FELL : ESCAPED

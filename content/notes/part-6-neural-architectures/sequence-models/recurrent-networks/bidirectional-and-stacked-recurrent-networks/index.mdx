@@ -2,25 +2,142 @@
 title: 'Bidirectional and stacked recurrent networks'
 kind: concept
 summary: 'A bidirectional recurrent network runs one RNN forward and one backward and concatenates their states, so each output sees the whole sequence; it suits tagging, not online prediction. Stacking feeds each layer''s states to the next, adding depth at every time step.'
-tags: [sequence-models, recurrent-networks]
+tags: [sequence-models, recurrent-networks, deep-learning, worked-example]
 aliases: ['bidirectional RNN', 'BiRNN', 'BiLSTM', 'stacked LSTM', 'deep recurrent network']
 requires: [long-short-term-memory]
-related: [bidirectional-lstm-conditional-random-field, encoder-only-transformers, sequence-labelling]
-references: []
-status: stub
-updated: 2026-10-17
+related: [bidirectional-lstm-conditional-random-field, encoder-only-transformers, sequence-labelling, recurrent-neural-network, named-entity-recognition, sequence-to-sequence, connectionist-temporal-classification]
+references: [schuster1997, graves2013speech, pascanu2014deep, wu2016, huang2015, lample2016]
+status: draft
+updated: 2026-12-06
 ---
 
+import { ContextWindow } from './ContextWindow'
+
 <Definition>
-To be written.
+A **bidirectional recurrent network** runs two <NoteLink to="recurrent-networks">recurrent networks</NoteLink> over the
+same sequence $\xvec_1, \dots, \xvec_T$: a forward network reads it from $\xvec_1$ to $\xvec_T$ and a backward network
+from $\xvec_T$ to $\xvec_1$. The representation at step $t$ is the concatenation of the two states at $t$, so it depends
+on the whole sequence <Cite id="schuster1997" />. A **stacked** or deep recurrent network feeds the sequence of states
+of one recurrent layer as the input sequence of the next. The two combine: in a deep bidirectional network every layer
+reads both directions of the layer below <Cite id="graves2013speech" />.
 </Definition>
 
 ## Intuition
 
+A <NoteLink to="recurrent-neural-network">recurrent network</NoteLink> reading left to right has state $\hvec_t$ that
+depends on $\xvec_1, \dots, \xvec_t$ and on nothing later. For predicting the next element that is exactly right. For
+labelling each element of a sequence that is already complete it throws information away. In "she sat on the bank of the
+river", the tag of "bank" depends on "river", four words later. A second network reading right to left has, at "bank",
+already read "of the river". Concatenating the two states gives every position a summary of its left context and of its
+right context.
+
+Depth is a separate axis. A single recurrent layer maps $(\hvec_{t-1}, \xvec_t)$ to $\hvec_t$ through one affine map and
+one nonlinearity, so the path from the input at step $t$ to the output at step $t$ is shallow. Stacking layers makes
+that path deeper, as stacking layers does in a <NoteLink to="multilayer-perceptron">multilayer perceptron</NoteLink>.
+The lower layers can then track short-range, local patterns while higher layers combine them
+<Cite id="pascanu2014deep" />.
+
 ## Details
+
+**Bidirectional layer.** Let $\xvec_t \in \reals^m$. The forward and backward networks have their own weights and hidden
+size $n$:
+
+$
+\begin{aligned}
+\overrightarrow{\hvec}_t &= f\paren{\overrightarrow{\hvec}_{t-1}, \xvec_t}, & \overrightarrow{\hvec}_0 &= \zeros, \\
+\overleftarrow{\hvec}_t &= f'\paren{\overleftarrow{\hvec}_{t+1}, \xvec_t}, & \overleftarrow{\hvec}_{T+1} &= \zeros.
+\end{aligned}
+$
+
+The cells $f$ and $f'$ are usually <NoteLink to="long-short-term-memory">LSTM</NoteLink> or
+<NoteLink to="gated-recurrent-unit">GRU</NoteLink> cells. The output of the layer at step $t$ is
+$\hvec_t = [\overrightarrow{\hvec}_t; \overleftarrow{\hvec}_t] \in \reals^{2n}$. An output is read from it, for a tag
+$\hat\yvec_t = \operatorname{softmax}(\Vmat \hvec_t + \cvec)$ with $\Vmat \in \reals^{K \times 2n}$ for $K$ tags. To
+classify the whole sequence, the usual summary is $[\overrightarrow{\hvec}_T; \overleftarrow{\hvec}_1]$, the final state
+of each direction.
+
+**Stacked layers.** Write $\hvec^{(0)}_t = \xvec_t$. Layer $\ell = 1, \dots, L$ is a recurrent network over the outputs
+of layer $\ell - 1$:
+
+$$
+\hvec^{(\ell)}_t = f^{(\ell)}\paren{\hvec^{(\ell)}_{t-1}, \hvec^{(\ell-1)}_t}.
+$$
+
+In a deep bidirectional network, $\hvec^{(\ell)}_t$ is the concatenation of both directions of layer $\ell$, and both
+directions of layer $\ell + 1$ read it. From layer 2 upward, every state has therefore seen the whole sequence,
+whichever direction it runs. <NoteLink to="dropout">Dropout</NoteLink> is usually applied to the outputs between layers.
+
+**Parameters.** An LSTM direction with input size $m$ and hidden size $n$ has $4n(m + n)$ weights and $4n$ biases
+(PyTorch and omai keep two bias vectors, $8n$). A bidirectional layer doubles this, and a layer above a bidirectional
+layer has input size $2n$. For $m = 100$, $n = 128$ and two bidirectional layers, the two-bias count is $235{,}520$ for
+the first layer and $395{,}264$ for the second, $630{,}784$ in total. The same two layers run in one direction have
+$249{,}856$.
+
+**Computation.** The two directions of a layer are independent and run in parallel. Layer $\ell + 1$ of a bidirectional
+stack cannot start until layer $\ell$ has finished in both directions, because its first step needs the backward state
+of layer $\ell$ at step 1, which is computed last. A unidirectional stack can run as a wavefront: layer $\ell + 1$
+processes step $t$ while layer $\ell$ processes step $t + 1$.
+
+<ContextWindow />
 
 ## Worked example
 
+Take $T = 5$, scalar inputs $\xvec = (1, 0, 0, 0, 2)$ and scalar cells $h_t = \tanh(0.5\, h_{\text{prev}} + x_t)$ in
+both directions, so both directions share the weights $w = 0.5$ and $u = 1$. Which inputs does the output at step 3 see?
+
+**Forward direction.** From $\overrightarrow{h}_0 = 0$:
+$\overrightarrow{h}_1 = \tanh(1) = 0.762$, $\overrightarrow{h}_2 = \tanh(0.381) = 0.363$,
+$\overrightarrow{h}_3 = \tanh(0.182) = 0.180$. The forward state at step 3 carries the input at step 1, shrunk by about
+half per step. It has not read $x_4$ or $x_5$, so changing them leaves it unchanged.
+
+**Backward direction.** From $\overleftarrow{h}_6 = 0$:
+$\overleftarrow{h}_5 = \tanh(2) = 0.964$, $\overleftarrow{h}_4 = \tanh(0.482) = 0.448$,
+$\overleftarrow{h}_3 = \tanh(0.224) = 0.220$. The backward state at step 3 carries the input at step 5. It has not read
+$x_1$ or $x_2$.
+
+**Output at step 3.** A unidirectional network outputs from $\overrightarrow{h}_3 = 0.180$: it reflects $x_1, x_2, x_3$
+only. The bidirectional network outputs from $[\overrightarrow{h}_3; \overleftarrow{h}_3] = [0.180; 0.220]$, which
+reflects all five inputs. Setting $x_5 = 0$ instead of 2 leaves $0.180$ unchanged and turns $0.220$ into $0$.
+
+**Latency.** The unidirectional output at step 3 is available once $x_3$ has arrived. The bidirectional output at step 3
+needs $\overleftarrow{h}_3$, which needs $x_5$, so no output is available before the whole sequence has arrived.
+
 ## Assumptions
 
+- **The whole input is available before any output is needed.** Bidirectional networks fit offline tasks: tagging parts
+  of speech or named entities in a finished sentence (<NoteLink to="sequence-labelling">sequence labelling</NoteLink>),
+  the encoder of a <NoteLink to="sequence-to-sequence">sequence-to-sequence model</NoteLink>, acoustic models for
+  transcribing recorded audio with <NoteLink to="connectionist-temporal-classification">CTC</NoteLink>. They do not fit
+  next-step prediction, language modelling or streaming recognition.
+- **Context on both sides matters about equally.** The two directions are symmetric. Tasks where the past matters more
+  still pay for the backward direction in parameters and compute.
+- **Depth helps the per-step map.** Stacking assumes that a deeper map from inputs to outputs at each step is worth the
+  extra parameters and the harder optimisation.
+
 ## Pitfalls
+
+- **Leaking the future.** A bidirectional network trained to predict $\xvec_{t+1}$ from the state at $t$ can read
+  $\xvec_{t+1}$ through its backward direction. The training loss falls to almost zero and the model is useless for
+  generation. <Gloss name="language-model">Language models</Gloss> and forecasters are unidirectional, or bidirectional
+  only over a prefix that excludes the target.
+- **Padding in the backward direction.** In a batch padded to a common length, the backward direction of a shorter
+  sequence must start at that sequence's own last element. Starting it at the padding fills the backward state with
+  padding before it reaches the data. Frameworks handle this when given the sequence lengths (packed sequences).
+- **Deep stacks without help.** Stacks deeper than a few layers train poorly without
+  <NoteLink to="residual-connections">residual connections</NoteLink> between layers. Google's 8-layer LSTM translation
+  system used residual connections and made only the bottom encoder layer bidirectional, so that the upper layers could
+  run as a wavefront on parallel hardware <Cite id="wu2016" />.
+- **Final states of padded sequences.** For sequence classification, $\overrightarrow{\hvec}_T$ must be taken at each
+  sequence's own length, not at the padded length.
+
+## Practice
+
+Until about 2018 the bidirectional LSTM was the standard encoder for tagging and speech. A deep bidirectional LSTM
+trained end to end reached a 17.7% phoneme error rate on the TIMIT benchmark, the best reported at the time
+<Cite id="graves2013speech" />. A BiLSTM with a <Gloss name="crf" /> output layer was the standard named-entity tagger
+<Cite id="huang2015" /> <Cite id="lample2016" />, a design covered in
+<NoteLink to="bidirectional-lstm-conditional-random-field" />. Since then
+<NoteLink to="encoder-only-transformers">encoder-only transformers</NoteLink> have taken this role: unmasked
+self-attention gives every position both left and right context in one layer, without the sequential pass. BiLSTMs
+remain in use for small models, on-device tagging and as encoders in speech systems where the input length makes
+attention expensive.

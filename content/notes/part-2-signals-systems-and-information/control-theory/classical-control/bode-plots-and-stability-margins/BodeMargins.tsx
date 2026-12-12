@@ -1,16 +1,8 @@
-import { useMemo } from 'react'
-import {
-  Curve,
-  Figure,
-  float,
-  formatNumber,
-  Plot,
-  Readout,
-  seriesLayers,
-  type SeriesSpec,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
 import { bode, feedbackStep, logspace } from '../../_shared/control'
 
 const LOG_W: [number, number] = [-2, 2]
@@ -42,22 +34,12 @@ const at = (f: number[], lw: number) => {
 }
 
 export function BodeMargins() {
-  const state = useFigureState({
-    logK: float(0, {
-      min: -1,
-      max: 1.2,
-      step: 0.01,
-      label: 'gain K',
-      points_per_decade: 2,
-      logTransform: 'value-is-log',
-      format: (v) => formatNumber(10 ** v),
-    }),
-    delay: float(0, { min: 0, max: 1.5, step: 0.05, label: 'delay τ (s)' }),
-  })
-  const k = 10 ** state.logK
+  const tokens = useTokens()
+  const { values, set } = useParams({ logK: 0, delay: 0 })
+  const k = 10 ** values.logK
 
   const view = useMemo(() => {
-    const tf = { num: [k], den: DEN, delay: state.delay }
+    const tf = { num: [k], den: DEN, delay: values.delay }
     const { mag, phase } = bode(tf, W)
     const lc = crossing(mag, 0)
     const l180 = crossing(phase, -180)
@@ -65,77 +47,126 @@ export function BodeMargins() {
     const gm = l180 === null ? null : -at(mag, l180)
     const step = feedbackStep(tf, 1, 30, 0.01)
     return { mag, phase, lc, l180, pm, gm, step }
-  }, [k, state.delay])
+  }, [k, values.delay])
 
-  const guide = (name: string, lw: number | null, y: [number, number], slot: number): SeriesSpec[] =>
-    lw === null ? [] : [{ name, type: 'line', x: [lw, lw], y, slot, dashed: true }]
-  const magSeries: SeriesSpec[] = [
-    { name: '|L(iω)| (dB)', type: 'line', x: LW, y: view.mag, slot: 0 },
-    { name: '0 dB', type: 'line', x: LOG_W, y: [0, 0], muted: true },
-    ...guide('gain crossover ωc', view.lc, [-80, 60], 1),
-    ...guide('phase crossover ω180', view.l180, [-80, 60], 2),
-    ...(view.l180 !== null && view.gm !== null
-      ? [{ name: 'gain margin', type: 'line' as const, x: [view.l180, view.l180], y: [-view.gm, 0], emphasis: true }]
-      : []),
-  ]
-  const phaseSeries: SeriesSpec[] = [
-    { name: '∠L(iω) (degrees)', type: 'line', x: LW, y: view.phase, slot: 0 },
-    { name: '−180°', type: 'line', x: LOG_W, y: [-180, -180], muted: true },
-    ...guide('gain crossover ωc', view.lc, [-360, -45], 1),
-    ...guide('phase crossover ω180', view.l180, [-360, -45], 2),
-    ...(view.lc !== null && view.pm !== null
-      ? [
-          {
-            name: 'phase margin',
-            type: 'line' as const,
-            x: [view.lc, view.lc],
-            y: [-180, view.pm - 180],
-            emphasis: true,
-          },
-        ]
-      : []),
-  ]
   const stable = view.pm !== null && view.pm > 0 && (view.gm === null || view.gm > 0)
-  const stepSeries = [
-    { name: 'reference', x: [0, 30], y: [1, 1], muted: true },
-    { name: 'closed-loop output', x: view.step.t, y: view.step.y, slot: 0 },
-  ] as const
   const fmtW = (lw: number | null) => (lw === null ? '—' : `${formatNumber(10 ** lw)} rad/s`)
 
-  const xAxis = useAxis({ label: 'log₁₀ ω', range: LOG_W })
-  const yAxis = useAxis({ label: 'magnitude (dB)', range: [-80, 60] })
-  const xAxis2 = useAxis({ label: 'log₁₀ ω', range: LOG_W })
-  const yAxis2 = useAxis({ label: 'phase (degrees)', range: [-360, -45] })
-  const xAxis3 = useAxis({ label: 'time t (s)', range: [0, 30] })
-  const yAxis3 = useAxis({ label: 'output y', range: [-0.5, 2.5] })
-  return (
-    <Figure
-      title="Gain and phase margins"
-      state={state}
-      caption="Bode plot of L(s) = K e^(−sτ) / (s(s+1)(0.2s+1)) and the closed-loop step response. The gain margin (bar on the magnitude plot) is how far |L| is below 0 dB where the phase reaches −180°. The phase margin (bar on the phase plot) is how far the phase is above −180° where |L| crosses 0 dB. Raising K lifts the magnitude curve without changing the phase, so the gain crossover moves right, towards the phase crossover, and both margins shrink; at K = 6 they vanish. A delay leaves the magnitude alone and subtracts ωτ from the phase, eating phase margin. Smaller margins show up as more overshoot and ringing."
+  const buildMag = useCallback(
+    (fig: Figure) => {
+      const guide = (name: string, lw: number | null, colour: string) =>
+        lw === null ? [] : [{ name, x: [lw, lw], y: [-80, 60], colour, dash: 'dashed' as const }]
+      return cartesian(
+        [
+          lines([
+            { name: '|L(iω)| (dB)', x: LW, y: view.mag, colour: tokens.tab0 },
+            { name: '0 dB', x: LOG_W, y: [0, 0], colour: tokens.muted },
+            ...guide('gain crossover ωc', view.lc, tokens.tab1),
+            ...guide('phase crossover ω180', view.l180, tokens.tab2),
+            ...(view.l180 !== null && view.gm !== null
+              ? [{ name: 'gain margin', x: [view.l180, view.l180], y: [-view.gm, 0], colour: tokens.fg, width: 3 }]
+              : []),
+          ]),
+        ],
+        {
+          figure: fig,
+          x: { label: 'log₁₀ ω', limits: LOG_W },
+          y: { label: 'magnitude (dB)', limits: [-80, 60] },
+        },
+      )
+    },
+    [view, tokens],
+  )
+  const buildPhase = useCallback(
+    (fig: Figure) => {
+      const guide = (name: string, lw: number | null, colour: string) =>
+        lw === null ? [] : [{ name, x: [lw, lw], y: [-360, -45], colour, dash: 'dashed' as const }]
+      return cartesian(
+        [
+          lines([
+            { name: '∠L(iω) (degrees)', x: LW, y: view.phase, colour: tokens.tab0 },
+            { name: '−180°', x: LOG_W, y: [-180, -180], colour: tokens.muted },
+            ...guide('gain crossover ωc', view.lc, tokens.tab1),
+            ...guide('phase crossover ω180', view.l180, tokens.tab2),
+            ...(view.lc !== null && view.pm !== null
+              ? [
+                  {
+                    name: 'phase margin',
+                    x: [view.lc, view.lc],
+                    y: [-180, view.pm - 180],
+                    colour: tokens.fg,
+                    width: 3,
+                  },
+                ]
+              : []),
+          ]),
+        ],
+        {
+          figure: fig,
+          x: { label: 'log₁₀ ω', limits: LOG_W },
+          y: { label: 'phase (degrees)', limits: [-360, -45] },
+        },
+      )
+    },
+    [view, tokens],
+  )
+  const buildStep = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'reference', x: [0, 30], y: [1, 1], colour: tokens.muted },
+            { name: 'closed-loop output', x: view.step.t, y: view.step.y, colour: tokens.tab0 },
+          ]),
+        ],
+        {
+          figure: fig,
+          x: { label: 'time t (s)', limits: [0, 30] },
+          y: { label: 'output y', limits: [-0.5, 2.5] },
+        },
+      ),
+    [view, tokens],
+  )
 
-      readouts={
+  return (
+    <FigureFrame
+      width="fill"
+      height="auto"
+      title="Gain and phase margins"
+      caption="Bode plot of L(s) = K e^(−sτ) / (s(s+1)(0.2s+1)) and the closed-loop step response. The gain margin (bar on the magnitude plot) is how far |L| is below 0 dB where the phase reaches −180°. The phase margin (bar on the phase plot) is how far the phase is above −180° where |L| crosses 0 dB. Raising K lifts the magnitude curve without changing the phase, so the gain crossover moves right, towards the phase crossover, and both margins shrink; at K = 6 they vanish. A delay leaves the magnitude alone and subtracts ωτ from the phase, eating phase margin. Smaller margins show up as more overshoot and ringing."
+      controls={
         <>
-          <Readout label="gain crossover ωc" value={fmtW(view.lc)} />
-          <Readout label="phase margin" value={view.pm === null ? '—' : `${formatNumber(view.pm)}°`} />
-          <Readout label="phase crossover ω180" value={fmtW(view.l180)} />
-          <Readout label="gain margin" value={view.gm === null ? '∞' : `${formatNumber(view.gm)} dB`} />
-          <Readout label="closed loop" value={stable ? 'stable' : 'unstable'} />
+          <NumberField
+            label="gain K"
+            value={k}
+            onChange={(v) => set({ logK: Math.min(1.2, Math.max(-1, Math.log10(v))) })}
+            min={0.1}
+            max={10 ** 1.2}
+            log
+          />
+          <NumberField
+            label="delay τ (s)"
+            value={values.delay}
+            onChange={(v) => set({ delay: v })}
+            min={0}
+            max={1.5}
+            step={0.05}
+          />
         </>
       }
+      readouts={[
+        { label: 'gain crossover ωc', value: fmtW(view.lc) },
+        { label: 'phase margin', value: view.pm === null ? '—' : `${formatNumber(view.pm)}°` },
+        { label: 'phase crossover ω180', value: fmtW(view.l180) },
+        { label: 'gain margin', value: view.gm === null ? '∞' : `${formatNumber(view.gm)} dB` },
+        { label: 'closed loop', value: stable ? 'stable' : 'unstable' },
+      ]}
     >
-      <div className="space-y-2">
-        <Plot x={xAxis} y={yAxis} height={220}>
-          {seriesLayers(magSeries)}
-        </Plot>
-        <Plot x={xAxis2} y={yAxis2} height={220}>
-          {seriesLayers(phaseSeries)}
-        </Plot>
-        <Plot x={xAxis3} y={yAxis3} height={200}>
-          <Curve {...stepSeries[0]} />
-          <Curve {...stepSeries[1]} />
-        </Plot>
+      <div className="flex flex-col gap-2">
+        <ResponsiveChart aspect={720 / 220} narrowAspect={1.8} build={buildMag} />
+        <ResponsiveChart aspect={720 / 220} narrowAspect={1.8} build={buildPhase} />
+        <ResponsiveChart aspect={720 / 200} narrowAspect={2} build={buildStep} />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

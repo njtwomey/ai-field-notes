@@ -1,56 +1,105 @@
-import { useMemo } from 'react'
-import { Curve, Figure, float, formatNumber, Handle, int, Plot, Readout, useAxis, useFigureState } from 'aifn-render'
-import { linspace, toFlat } from 'aifn-compute/foundation/tensor'
-import { normalCdf, normalQuantile } from 'aifn-compute/numerics/special'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { DraggableLine, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { ndtr, ndtri } from 'omai-engine/numerics/special'
+import { item, linspace, toFlat } from 'omai-engine/tensor'
 
 /** Power of the one-sided (H₁: μ > μ₀) and two-sided z-tests as functions of the true standardised effect δ. */
 export function SidedPower() {
-  const state = useFigureState({
-    effect: float(0.3, { min: -1, max: 1, step: 0.01, label: 'true effect δ (standard deviations)' }),
-    n: int(25, { min: 5, max: 200, step: 1, label: 'observations n' }),
-    alpha: float(0.05, { min: 0.01, max: 0.2, step: 0.01, label: 'significance level α' }),
-  })
+  const tokens = useTokens()
+  const { values, set } = useParams({ effect: 0.3, n: 25, alpha: 0.05 })
 
   const result = useMemo(() => {
-    const one = normalQuantile(1 - state.alpha)
-    const two = normalQuantile(1 - state.alpha / 2)
-    const oneSided = (d: number) => 1 - normalCdf(one - d * Math.sqrt(state.n))
+    const one = item(ndtri(1 - values.alpha))
+    const two = item(ndtri(1 - values.alpha / 2))
+    const oneSided = (d: number) => 1 - item(ndtr(one - d * Math.sqrt(values.n)))
     const twoSided = (d: number) => {
-      const s = d * Math.sqrt(state.n)
-      return 1 - normalCdf(two - s) + normalCdf(-two - s)
+      const s = d * Math.sqrt(values.n)
+      return 1 - item(ndtr(two - s)) + item(ndtr(-two - s))
     }
     const ds = toFlat(linspace(-1, 1, 201))
-    const series = [
-      { name: 'one-sided, H₁: μ > μ₀', x: ds, y: ds.map(oneSided), slot: 0 },
-      { name: 'two-sided, H₁: μ ≠ μ₀', x: ds, y: ds.map(twoSided), slot: 1 },
-      { name: 'α', x: [-1, 1], y: [state.alpha, state.alpha], slot: 2, dashed: true },
-    ] as const
-    return { series, one, two, oneSided, twoSided }
-  }, [state.n, state.alpha])
+    return { ds, ones: ds.map(oneSided), twos: ds.map(twoSided), one, two, oneSided, twoSided }
+  }, [values.n, values.alpha])
 
-  const xAxis = useAxis({ label: 'true effect δ', range: [-1, 1] })
-  const yAxis = useAxis({ label: 'P(reject H₀)', range: [0, 1] })
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'one-sided, H₁: μ > μ₀', x: result.ds, y: result.ones, colour: tokens.tab0 },
+            { name: 'two-sided, H₁: μ ≠ μ₀', x: result.ds, y: result.twos, colour: tokens.tab1 },
+            { name: 'α', x: [-1, 1], y: [values.alpha, values.alpha], colour: tokens.tab2, dash: 'dashed' },
+          ]),
+        ],
+        {
+          figure: fig,
+          x: { label: 'true effect δ', limits: [-1, 1] },
+          y: { label: 'P(reject H₀)', limits: [0, 1] },
+        },
+      ),
+    [result, values.alpha, tokens],
+  )
+
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Where each test spends its α"
-      state={state}
       caption="Power of a z-test against a true standardised effect δ. The one-sided test is more powerful for δ > 0 and has almost no power for δ < 0. The two-sided test is symmetric. Both reject a true null (δ = 0) with probability α. Drag the line labelled δ, or use its slider, to read both powers."
-
-      readouts={
+      controls={
         <>
-          <Readout label="critical z, one-sided" value={formatNumber(result.one)} />
-          <Readout label="critical |z|, two-sided" value={formatNumber(result.two)} />
-          <Readout label="power, one-sided" value={formatNumber(result.oneSided(state.effect))} />
-          <Readout label="power, two-sided" value={formatNumber(result.twoSided(state.effect))} />
+          <NumberField
+            label="true effect δ (standard deviations)"
+            value={values.effect}
+            onChange={(v) => set({ effect: v })}
+            min={-1}
+            max={1}
+            step={0.01}
+          />
+          <NumberField
+            label="observations n"
+            value={values.n}
+            onChange={(v) => set({ n: v })}
+            min={5}
+            max={200}
+            step={1}
+            integer
+          />
+          <NumberField
+            label="significance level α"
+            value={values.alpha}
+            onChange={(v) => set({ alpha: v })}
+            min={0.01}
+            max={0.2}
+            step={0.01}
+          />
         </>
       }
+      readouts={[
+        { label: 'critical z, one-sided', value: formatNumber(result.one) },
+        { label: 'critical |z|, two-sided', value: formatNumber(result.two) },
+        { label: 'power, one-sided', value: formatNumber(result.oneSided(values.effect)) },
+        { label: 'power, two-sided', value: formatNumber(result.twoSided(values.effect)) },
+      ]}
     >
-      <Plot x={xAxis} y={yAxis} height={300}>
-        <Curve {...result.series[0]} />
-        <Curve {...result.series[1]} />
-        <Curve {...result.series[2]} />
-        <Handle {...state.handle('effect', { label: 'δ' })} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart
+        aspect={720 / 300}
+        narrowAspect={1.4}
+        build={build}
+        overlay={
+          <DraggableLine
+            axis="x"
+            value={values.effect}
+            onChange={(v) => set({ effect: Math.min(1, Math.max(-1, v)) })}
+            min={-1}
+            max={1}
+            step={0.01}
+            label="δ"
+          />
+        }
+      />
+    </FigureFrame>
   )
 }

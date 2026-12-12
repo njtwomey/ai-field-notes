@@ -3,13 +3,13 @@ title: Reward models
 kind: concept
 summary: 'A reward model $r_\phi(x, y)$ scores a response $y$ to a prompt $x$ with one number. It is usually a language model with a scalar head, fitted to human comparisons by the Bradley–Terry loss $-\log\sigma(r_\phi(x, y_w) - r_\phi(x, y_l))$. It is a proxy: optimised too hard, it rewards errors.'
 tags: [language-models, alignment, preference-learning, reinforcement-learning, evaluation, worked-example]
-aliases: [reward model, RM, preference model, scalar reward model, outcome reward model, process reward model, generative reward model, RewardTrainer]
+aliases: [reward model, RM, preference model, scalar reward model, outcome reward model, generative reward model, RewardTrainer]
 requires: [logistic-regression, autoregressive-transformer-language-model, kullback-leibler-divergence]
 partOf: [adapting-pretrained-language-models]
-related: [reinforcement-learning-from-human-feedback, paired-comparison-models, language-model-as-a-judge, language-model-evaluation]
+related: [reinforcement-learning-from-human-feedback, reward-model-overoptimisation, process-reward-models, paired-comparison-models, language-model-as-a-judge, language-model-evaluation]
 references: [stiennon2020, ouyang2022, touvron2023, bradley1952, gao2023overoptimisation, beirami2025, singhal2024, sharma2024sycophancy, eisenstein2024, coste2024, lambert2024rewardbench, malik2025rewardbench2, cobbe2021, uesato2022, lightman2023, wang2024mathshepherd, zheng2023judge, panickssery2024, zhang2025genrm, mahan2024, hf2026trlreward]
 status: draft
-updated: 2026-10-07
+updated: 2026-12-05
 ---
 
 import { Overoptimisation } from './Overoptimisation'
@@ -147,7 +147,8 @@ train a 175-billion-parameter policy. Its 175-billion-parameter reward models tr
 Optimising a policy against a reward model moves its outputs into regions the reward model never saw. The proxy score
 keeps rising there, while the quality the proxy was meant to measure first rises and then falls. This is
 <Gloss name="reward-hacking">reward overoptimisation</Gloss>, an instance of Goodhart's law
-<Cite id="gao2023overoptimisation" />.
+<Cite id="gao2023overoptimisation" />. <NoteLink to="reward-model-overoptimisation">Reward model
+over-optimisation</NoteLink> treats the effect on its own, with its causes, a worked example and a figure on ensembles.
 
 Gao, Schulman and Hilton measured the effect without human raters. A 6-billion-parameter "gold" reward model played
 the human: it labelled 100,000 pairs of samples, on which proxy reward models from 3 million to 3 billion parameters
@@ -291,7 +292,8 @@ the rate of flawed reasoning among solutions with a correct final answer from 14
 
 Step labels are expensive. Math-Shepherd labels them automatically: from each step, a model completes the solution
 several times, and the step is labelled good if a completion reaches the correct final answer
-<Cite id="wang2024mathshepherd" />.
+<Cite id="wang2024mathshepherd" />. <NoteLink to="process-reward-models">Process reward models</NoteLink> covers
+step-level reward models, how their labels are made and how they guide search.
 
 ## Generative reward models and judges
 
@@ -312,7 +314,7 @@ this kind, choosing among GSM8K solutions sampled from another model, raised the
 to 93.4% <Cite id="zhang2025genrm" />. Mahan et al. found
 that prompting a language model as a judge without training trailed Bradley–Terry reward models in distribution by
 9–36%. Training it on its own reasoning about preferences matched Bradley–Terry models in distribution and beat them
-out of distribution by 10–45% <Cite id="mahan2024" />.
+<Gloss name="ood">out of distribution</Gloss> by 10–45% <Cite id="mahan2024" />.
 
 ## Rewards that are computed
 

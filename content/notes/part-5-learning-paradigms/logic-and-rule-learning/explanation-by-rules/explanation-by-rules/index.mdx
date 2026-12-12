@@ -2,25 +2,218 @@
 title: 'Explanation by rules'
 kind: concept
 summary: 'A rule explanation describes a black-box model with if-then rules: a global surrogate rule set fitted to its predictions, or local rules that hold near one input, such as anchors. Fidelity, agreement with the model, trades against rule count and length.'
-tags: [logic, rule-learning, interpretability]
+tags: [logic, rule-learning, interpretability, worked-example]
 aliases: ['rule-based explanations', 'surrogate rule model', 'global surrogate rules']
 requires: [decision-lists-and-rule-sets, interpretability]
-related: [anchors, feature-attribution-methods, intrinsically-interpretable-models, evaluating-explanations]
-references: []
-status: stub
-updated: 2026-10-17
+related:
+  [
+    anchors,
+    feature-attribution-methods,
+    intrinsically-interpretable-models,
+    evaluating-explanations,
+    knowledge-distillation,
+    rule-ensembles-and-rulefit,
+  ]
+references:
+  [
+    craven1996trepan,
+    guidotti2018survey,
+    ribeiro2018anchors,
+    lakkaraju2019faithful,
+    rudin2019,
+    molnar2022,
+    jacovi2020,
+  ]
+status: draft
+updated: 2026-12-05
 ---
 
+import { SurrogateFidelity } from './SurrogateFidelity'
+
 <Definition>
-To be written.
+An **explanation by rules** describes a trained model $f$ with if-then rules on its inputs. A **global** rule
+explanation is a rule set, rule list or tree $R$ fitted to the model's predictions, so that $R(\xvec) = f(\xvec)$ for
+most inputs: a **surrogate** of the model. A **local** rule explanation is a single conjunction of conditions that holds
+for one input $\xvec_0$ and under which the model almost always gives the prediction $f(\xvec_0)$, such as an **anchor**
+<Cite id="ribeiro2018anchors" />. A rule explanation is judged by its **fidelity**, the share of inputs on which it
+agrees with the model, and by its size: the number of rules and conditions.
 </Definition>
 
 ## Intuition
 
+A model that predicts well can still be impossible to read. A <Gloss name="mlp" /> with thousands of weights, or a
+forest of hundreds of trees, gives no condition a person can check. Rules are the oldest readable form of a classifier:
+"if income is below 20 000 and debt above 5 000, refuse". A rule explanation keeps the model as it is and writes down,
+as rules, what it does.
+
+The rules are learned the way any rule model is learned, with one change: the target is the model's prediction, not the
+true label. A <NoteLink to="decision-lists-and-rule-sets">rule learner</NoteLink> fitted to pairs $(\xvec, f(\xvec))$
+describes $f$. A rule learner fitted to pairs $(\xvec, y)$ describes the data. The two coincide only where the model is
+right. An explanation that reproduced the true labels where the model is wrong would misreport what the model does.
+
+Rules cut the input space into axis-aligned boxes. A model with a curved decision boundary needs many boxes to follow it
+closely, so fidelity rises with the number of rules and the rules become harder to read. Every rule explanation sits
+somewhere on that trade-off between fidelity and size.
+
 ## Details
+
+### Fidelity
+
+Fidelity is accuracy measured against the model instead of the labels. For inputs $\xvec_1, \dots, \xvec_m$ drawn from
+the distribution the explanation should cover,
+
+$$
+\text{fid}(R, f) = \frac{1}{m} \sum_{i=1}^{m} \indicator[R(\xvec_i) = f(\xvec_i)].
+$$
+
+The inputs should be held out from those used to fit $R$, as for any accuracy estimate. For a regression model the
+analogue is the $R^2$ of $R$ as a predictor of $f(\xvec)$ <Cite id="molnar2022" />.
+
+High fidelity bounds the gap between the accuracy of the rules and the accuracy of the model. Write
+$\text{acc}(R) = \prob(R(\xvec) = y)$ and likewise for $f$. Where $R$ and $f$ agree, both are right or both are wrong,
+so the two accuracies differ only through inputs on which they disagree:
+
+$$
+\text{acc}(R) - \text{acc}(f) = \prob(R = y,\ f \ne y) - \prob(f = y,\ R \ne y).
+$$
+
+Both events on the right lie inside the event $R \ne f$, whose probability is $1 - \text{fid}(R, f)$. Each term is
+therefore between 0 and $1 - \text{fid}$, and
+
+$$
+\abs{\text{acc}(R) - \text{acc}(f)} \le 1 - \text{fid}(R, f).
+$$
+
+A surrogate with fidelity 0.97 has an accuracy within 3 points of the model's. The converse fails: equal accuracies say
+nothing about fidelity, since the rules and the model can be wrong on different inputs.
+
+### Size
+
+The size of a rule explanation is its number of rules and its total number of conditions. An ordered **rule list** fires
+its first matching rule, so a rule late in the list applies only when every rule above it fails, and reading it alone
+misstates it. An unordered **rule set** reads one rule at a time but needs a policy for overlaps. Lakkaraju and
+coauthors fit two-level rule sets that maximise fidelity while penalising rule count, rule length and overlap in one
+objective <Cite id="lakkaraju2019faithful" />.
+
+### Global surrogates
+
+A global surrogate needs a sample of inputs labelled by the model, then any rule learner. A
+<NoteLink to="decision-tree">CART</NoteLink> tree read leaf by leaf, <Gloss name="ripper" /> and <Gloss name="cn2" />
+all apply. The sample can be the training inputs, fresh draws from the same distribution, or synthetic queries.
+Synthetic queries are the main tool when the training set is small, as in TREPAN, which grows a tree from network
+queries drawn under each node's constraints <Cite id="craven1996trepan" />. A model whose structure already consists of
+rules, such as a tree ensemble, lets the extractor read candidate rules directly from its trees instead of querying it.
+
+### Local rules and anchors
+
+A local rule answers a narrower question: under which conditions does the model's prediction for this input stay the
+same? An **anchor** for the input $\xvec_0$ is a conjunction $A$ of conditions that $\xvec_0$ satisfies, with two
+measures over a perturbation distribution $\Dcal$ of inputs $\zvec$ near $\xvec_0$:
+
+$$
+\begin{aligned}
+\text{prec}(A) &= \expect_{\zvec \sim \Dcal(\cdot \mid A)}\big[\indicator[f(\zvec) = f(\xvec_0)]\big], \\
+\text{cov}(A) &= \prob_{\zvec \sim \Dcal}\big(A(\zvec)\big).
+\end{aligned}
+$$
+
+Precision is local fidelity: the share of inputs satisfying the anchor on which the model agrees with its prediction for
+$\xvec_0$. Coverage is the share of inputs the anchor applies to. The anchor method maximises coverage subject to a
+precision of at least $\tau$, typically $\tau = 0.95$. It grows conditions by beam search and estimates precision with a
+bandit algorithm that samples only as many perturbations as it needs <Cite id="ribeiro2018anchors" />. The
+<NoteLink to="anchors">anchors</NoteLink> note develops the method. <Gloss name="lime" /> answers the same local
+question with feature weights instead of conditions.
+
+### Explanation or replacement
+
+Every explanation with fidelity below 1 is wrong about the model on some inputs. Rudin argues that for high-stakes
+decisions an <NoteLink to="intrinsically-interpretable-models">interpretable model</NoteLink> should replace the black
+box rather than explain it, because the interpretable model's rules are the model and are never unfaithful
+<Cite id="rudin2019" />. A rule surrogate that matches the model's accuracy is evidence for that view: it could be
+deployed in the model's place. Faithfulness, the requirement that an explanation reflect the model's actual reasoning,
+is a separate and stricter criterion than agreement on outputs <Cite id="jacovi2020" />.
 
 ## Worked example
 
+A model $f$ classifies ten inputs with two features; $y$ is the true class:
+
+| Row | $x_1$ | $x_2$ | $f$ | $y$ |
+| --- | ----- | ----- | --- | --- |
+| 1   | 0.10  | 0.30  | 0   | 0   |
+| 2   | 0.20  | 0.80  | 0   | 0   |
+| 3   | 0.35  | 0.60  | 1   | 1   |
+| 4   | 0.40  | 0.20  | 0   | 0   |
+| 5   | 0.55  | 0.70  | 1   | 1   |
+| 6   | 0.60  | 0.10  | 0   | 1   |
+| 7   | 0.70  | 0.50  | 1   | 1   |
+| 8   | 0.80  | 0.90  | 1   | 1   |
+| 9   | 0.90  | 0.20  | 1   | 0   |
+| 10  | 0.95  | 0.60  | 1   | 1   |
+
+The model is wrong on rows 6 and 9, so its accuracy is 0.8.
+
+**Surrogate A** is the single rule "if $x_1 > 0.5$ then 1, else 0". It predicts 1 on rows 5 to 10. It disagrees with $f$
+on row 3 (A says 0, $f$ says 1) and on row 6 (A says 1, $f$ says 0), so its fidelity is $8/10 = 0.8$. Against $y$ it is
+wrong on rows 3 and 9, so its accuracy is also 0.8. The bound holds: $\abs{0.8 - 0.8} \le 1 - 0.8$.
+
+**Surrogate B** is the list "if $x_1 > 0.5 \wedge x_2 > 0.15$ then 1; else if $x_2 > 0.5 \wedge x_1 > 0.3$ then 1; else
+0". The first rule fires on rows 5, 7, 8, 9 and 10; row 6 fails it because $x_2 = 0.1$. The second rule fires on row 3.
+Every other row gets 0. B agrees with $f$ on all ten rows, so its fidelity is 1. Its accuracy is 0.8, the model's,
+because it reproduces the model's two errors.
+
+A and B have the same accuracy, and only B describes the model. A is right on row 6 where the model is wrong and wrong
+on row 3 where the model is right. Its accuracy matches the model's by coincidence.
+
+**A local rule for row 7** ($x_1 = 0.7$, $x_2 = 0.5$, $f = 1$), with the ten rows standing in for the perturbation
+distribution. The condition $x_1 > 0.5$ holds for row 7 and covers rows 5 to 10. The model predicts 1 on five of those
+six rows, so the precision is $5/6 \approx 0.83$ and the coverage $6/10$. Adding $x_2 > 0.15$, which row 7 also
+satisfies, removes row 6. The remaining rows 5, 7, 8, 9 and 10 are all predicted 1, so the precision is 1 and the
+coverage $5/10$. With $\tau = 0.95$, the anchor is $x_1 > 0.5 \wedge x_2 > 0.15$. It trades one tenth of the coverage
+for full precision.
+
+## Surrogate rules for a network
+
+The figure fits rule surrogates of growing size to a network trained on two moons. The network labels 1000 fresh inputs,
+and CART trees with 2 to 30 leaves, RIPPER and CN2 learn from those labels.
+
+<SurrogateFidelity />
+
+With the defaults, the network's accuracy on held-out inputs is about 0.94. A tree with 2 leaves agrees with it on 83%
+of held-out inputs, 4 leaves on 92%, 10 leaves on 96%, and 14 leaves on about 97.5%, after which more leaves add almost
+nothing. The tree's accuracy climbs to the network's 0.94 and stops there, as the bound predicts. RIPPER's list of 7
+rules with 15 conditions reaches 97% fidelity, and CN2 needs 17 rules for the same. The disagreements left lie along the
+network's curved boundary, where the boxes form a staircase.
+
 ## Assumptions
 
+- **The sample stands for the inputs of interest.** Fidelity is an average over a distribution. Rules fitted and scored
+  on one distribution say nothing about inputs from another.
+- **The features mean something to the reader.** A rule on raw pixels or on embedding coordinates is short and still
+  unreadable. Rule explanations suit tabular inputs with named features.
+- **The model is fixed.** A surrogate describes one trained model. Retraining, even on the same data with a new seed,
+  can change the model and invalidate the rules.
+- **Boxes can follow the boundary.** Axis-aligned conditions approximate an oblique or curved boundary by a staircase.
+  The more the boundary turns, the more rules the same fidelity costs.
+
 ## Pitfalls
+
+- **Fidelity on the fitting sample.** A surrogate scored on the inputs it was fitted to looks more faithful than it is.
+  Fidelity needs held-out inputs.
+- **Accuracy reported as fidelity.** A surrogate's accuracy against the labels says how well it predicts, not how well
+  it describes the model. Surrogate A in the worked example matches the model's accuracy with fidelity 0.8.
+- **One explanation among many.** Several rule sets of the same size and fidelity can describe the same model with
+  different features <Cite id="guidotti2018survey" />. Quoting one as "the" explanation overstates what is known.
+- **Local rules read as global.** An anchor holds near one input under one perturbation distribution. Applied to inputs
+  outside its neighbourhood, its precision is unknown.
+- **High average fidelity, low local fidelity.** A surrogate with 97% fidelity can disagree with the model on most
+  inputs of a small subgroup. Fidelity per rule or per subgroup shows where the explanation fails.
+
+## How the notes fit together
+
+This note sets out what a rule explanation is and how fidelity and size measure it. Two notes extract global rules from
+particular model classes. <NoteLink to="rule-extraction-from-neural-networks">Rule extraction from neural
+networks</NoteLink> covers decompositional methods, which read rules from units' weights, and pedagogical methods such
+as TREPAN, which query the network. <NoteLink to="rule-extraction-from-tree-ensembles">Rule extraction from tree
+ensembles</NoteLink> covers inTrees, node harvest and defragTrees, which select a few rules from the thousands of node
+paths in a forest. Local rule explanations are developed in <NoteLink to="anchors">anchors</NoteLink>, and the methods
+for judging any explanation in <NoteLink to="evaluating-explanations">evaluating explanations</NoteLink>.

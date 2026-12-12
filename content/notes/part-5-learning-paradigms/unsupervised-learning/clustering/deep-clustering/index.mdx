@@ -2,27 +2,185 @@
 title: 'Deep clustering'
 kind: concept
 summary: 'Deep clustering learns an embedding and cluster assignments together. DEC sharpens soft assignments into a target distribution and trains the encoder toward it; SCAN makes neighbours in a self-supervised embedding agree. Balance terms prevent collapse to one cluster.'
-tags: [clustering, deep-learning, representation-learning]
+tags: [clustering, deep-learning, representation-learning, worked-example]
 aliases: ['deep embedded clustering', 'DEC', 'IDEC', 'SCAN', 'clustering with learned representations']
 requires: [k-means, autoencoder]
-related: [clustering-based-self-supervision, contrastive-learning, parametric-and-neural-embeddings]
-references: []
-status: stub
-updated: 2026-10-17
+related: [clustering-based-self-supervision, contrastive-learning, parametric-and-neural-embeddings, kullback-leibler-divergence, self-training]
+references: [xie2016dec, guo2017idec, caron2018, vangansbeke2020, caron2020]
+status: draft
+updated: 2026-12-05
 ---
 
+import { DecTraining } from './DecTraining'
+
 <Definition>
-To be written.
+Deep clustering trains a neural encoder $f_{\thetavec}$ together with a clustering of its codes
+$\zvec_i = f_{\thetavec}(\xvec_i) \in \reals^p$. The loss depends on both the encoder parameters $\thetavec$ and the
+cluster parameters, such as centres $\muvec_1, \dots, \muvec_k$ or a classification head, so the representation is
+shaped by the clustering rather than fixed before it.
 </Definition>
 
 ## Intuition
 
+<NoteLink to="k-means">k-means</NoteLink> clusters by Euclidean distance in whatever space it is given. On raw inputs
+such as pixels, that distance reflects brightness and position more than content: two images of the digit 3 written
+with different stroke widths can be farther apart than a 3 and an 8. Clustering a learned representation, such as the
+code of an <NoteLink to="autoencoder" />, helps when the representation places similar inputs near each other.
+
+A representation learned for another purpose is not shaped for clustering. An autoencoder keeps whatever helps
+reconstruction, including variation that separates no cluster. Deep clustering adds a loss that rewards compact,
+separated clusters and backpropagates it into the encoder. The targets of that loss come from the model's own current
+assignments, so the method is a form of <NoteLink to="self-training" />: confident assignments are made more
+confident, and the codes move to agree with them.
+
+Self-training has a trivial optimum. Putting every point in one cluster makes every assignment certain. Every deep
+clustering method therefore carries a term that keeps the clusters balanced.
+
 ## Joint embedding and assignment
+
+### DEC: sharpen the soft assignments
+
+Deep embedded clustering (DEC) has three parts <Cite id="xie2016dec" />.
+
+1. **Initialise.** Pretrain an autoencoder on reconstruction, discard the decoder, and run k-means on the codes to get
+   $k$ centres $\muvec_j$.
+2. **Soft assignments.** Compare each code with each centre through a Student-t kernel with one degree of freedom:
+
+$$
+q_{ij} = \frac{\paren{1 + \norm{\zvec_i - \muvec_j}^2}^{-1}}{\sum_{l=1}^{k}\paren{1 + \norm{\zvec_i - \muvec_l}^2}^{-1}}.
+$$
+
+3. **Target and loss.** Sharpen $Q$ into a target $P$ by squaring each assignment and dividing by the cluster's
+   soft frequency $f_j = \sum_i q_{ij}$:
+
+$$
+p_{ij} = \frac{q_{ij}^2 / f_j}{\sum_{l} q_{il}^2 / f_l},
+\qquad
+L = \KL(P \,\|\, Q) = \sum_{i}\sum_{j} p_{ij}\log\frac{p_{ij}}{q_{ij}}.
+$$
+
+The <NoteLink to="kullback-leibler-divergence" /> is minimised over the encoder and the centres with $P$ held fixed.
+$P$ is recomputed from the current $Q$ every few iterations, and training stops when fewer than a small fraction of
+the hard labels $\argmax_j q_{ij}$ change between recomputations.
+
+Squaring moves each row of $P$ towards its largest entry, so minimising $L$ pulls each code towards the centre it
+already favours. With $\nu = 1$ degree of freedom the gradient with respect to a code is
+
+$$
+\frac{\partial L}{\partial \zvec_i} = 2\sum_{j=1}^{k}\paren{1 + \norm{\zvec_i - \muvec_j}^2}^{-1}(p_{ij} - q_{ij})(\zvec_i - \muvec_j).
+$$
+
+A centre $j$ with $p_{ij} > q_{ij}$ attracts code $i$ and a centre with $p_{ij} < q_{ij}$ repels it, each weighted by
+the kernel, so nearby centres act most strongly.
+
+<Derivation title="The gradient of the DEC loss">
+Write $s_{ij} = \paren{1 + d_{ij}^2}^{-1}$ with $d_{ij} = \norm{\zvec_i - \muvec_j}$, so
+$q_{ij} = s_{ij}/\sum_l s_{il}$. With $P$ fixed, $L = \text{const} - \sum_{i,j} p_{ij}\log q_{ij}$ and
+$\log q_{ij} = \log s_{ij} - \log\sum_l s_{il}$. Since
+$\partial \log s_{ij}/\partial \zvec_i = -2 s_{ij}(\zvec_i - \muvec_j)$,
+
+$$
+\frac{\partial L}{\partial \zvec_i} = -\sum_j p_{ij}\big(-2 s_{ij}(\zvec_i - \muvec_j)\big) + \sum_j p_{ij}\sum_l q_{il}\big(-2 s_{il}(\zvec_i - \muvec_l)\big).
+$$
+
+The rows of $P$ sum to 1, so the second sum is $-2\sum_l q_{il} s_{il}(\zvec_i - \muvec_l)$, and the two terms
+combine into $2\sum_j s_{ij}(p_{ij} - q_{ij})(\zvec_i - \muvec_j)$.
+</Derivation>
+
+**IDEC** keeps the decoder and adds its reconstruction error, $L_{\text{IDEC}} = L_{\text{rec}} + \gamma L$ with
+$\gamma = 0.1$ <Cite id="guo2017idec" />. Without it, the clustering loss can distort the code space freely; the
+reconstruction term keeps the codes faithful to the inputs.
+
+### SCAN: make neighbours agree
+
+SCAN (semantic clustering by adopting <NoteLink to="nearest-neighbours">nearest neighbours</NoteLink>) separates
+<NoteLink to="representation-learning">representation learning</NoteLink> from clustering <Cite id="vangansbeke2020" />.
+It first trains an encoder by <NoteLink to="contrastive-learning" />, so that two augmented views of an image get nearby
+codes. It then mines the $K$ nearest neighbours $\Ncal_{\xvec}$ of each image in that code space. A clustering head
+$\Phi$ maps an image to a probability vector over $C$ clusters, and is trained to give an image and its neighbours the
+same cluster:
+
+$$
+L_{\text{SCAN}} = -\frac{1}{\abs{\Dcal}}\sum_{\xvec \in \Dcal}\sum_{\xvec' \in \Ncal_{\xvec}}
+\log\big(\Phi(\xvec)\transpose\Phi(\xvec')\big) + \lambda\sum_{c=1}^{C}\bar\Phi_c\log\bar\Phi_c,
+$$
+
+where $\bar\Phi_c$ is the mean probability of cluster $c$ over the data set $\Dcal$. A final self-labelling stage
+trains on the images whose assignment is already confident. The neighbours carry the semantic information: images that
+the contrastive encoder placed together are assumed to share a class.
+
+### Alternating pseudo-labels
+
+DeepCluster alternates k-means on the current features with training the network to predict the k-means labels as
+classes <Cite id="caron2018" />. It is used mainly to learn features rather than to output a clustering, and the
+<NoteLink to="clustering-based-self-supervision" /> note covers it with SwAV and
+<NoteLink to="self-distillation-and-dino">DINO</NoteLink>.
+
+<DecTraining />
 
 ## Avoiding collapse
 
+A self-training loss can be minimised by a degenerate solution. If all codes sit on one centre, $q_{i1} = 1$ for every
+point, $P = Q$ and the DEC loss is zero. Each method breaks this optimum differently.
+
+- **Frequency normalisation (DEC).** Dividing by $f_j$ lowers the target of large clusters and raises that of small
+  ones, so a cluster that absorbs points loses pull.
+- **Entropy of the mean assignment (SCAN).** The term $\sum_c \bar\Phi_c\log\bar\Phi_c$ is the negative entropy of
+  the average prediction. It is smallest when the clusters are used equally, and $\lambda$ sets its strength.
+- **Equal partitions.** SwAV computes its targets under the constraint that every cluster receives the same share of
+  each batch, solved with Sinkhorn iterations <Cite id="caron2020" />.
+- **Reassigning empty clusters.** DeepCluster moves the centre of an empty cluster next to a large one and samples
+  training images uniformly over clusters <Cite id="caron2018" />.
+- **Reconstruction (IDEC).** The decoder term penalises codes that lose the information needed to rebuild the input,
+  which also forbids collapsing all codes to one point.
+
+In the figure, the largest starting cluster on the digits holds 85 of the 300 images. With frequency normalisation it
+shrinks to 60, close to the 60 images per class, and the <NoteLink to="rand-index-and-adjusted-rand-index">adjusted Rand
+index</NoteLink> reaches 0.86. Without it the cluster keeps 79 images and the index stops at 0.75.
+
 ## Worked example
+
+Take three one-dimensional codes $z = 0.5, 1.5, 3$ and two centres $\mu_1 = 0$, $\mu_2 = 4$.
+
+1. **Kernels.** $(1 + d^2)^{-1}$ gives $(0.800, 0.076)$ for $z = 0.5$, $(0.308, 0.138)$ for $z = 1.5$ and
+   $(0.100, 0.500)$ for $z = 3$.
+2. **Soft assignments.** Normalising each row: $q = (0.914, 0.086)$, $(0.690, 0.310)$ and $(0.167, 0.833)$.
+3. **Frequencies.** $f_1 = 0.914 + 0.690 + 0.167 = 1.771$ and $f_2 = 1.229$. Cluster 1 is the larger.
+4. **Target.** For $z = 1.5$: $q^2/f = (0.477/1.771, 0.096/1.229) = (0.269, 0.078)$, normalised to
+   $p = (0.776, 0.224)$. The other rows become $(0.987, 0.013)$ and $(0.027, 0.973)$. Each row is sharper than its row
+   of $Q$. Without the division by $f$ the middle row would be $(0.833, 0.167)$: the balance term takes back part of
+   the larger cluster's gain.
+5. **Loss.** $\KL(P \| Q) = 0.052 + 0.018 + 0.102 = 0.172$.
+6. **Gradient.** By the formula above, $\partial L/\partial z = 0.098$, $0.137$ and $-0.223$. A gradient step lowers the
+   first two codes, towards $\mu_1$, and raises the third, towards $\mu_2$. The centres move towards their codes:
+   $\partial L/\partial \mu_1 = -0.054$ raises $\mu_1$ and $\partial L/\partial \mu_2 = 0.042$ lowers $\mu_2$.
+
+The middle code, the least certain, receives the largest pull towards the centre it already favours. That is the
+mechanism, and also the risk: had $\mu_2$ been nearer, the same update would push $z = 1.5$ into cluster 2.
 
 ## Assumptions
 
+- **The number of clusters is known.** DEC, SCAN and DeepCluster all take $k$ as given.
+- **The starting representation is close.** DEC only sharpens the clusters that k-means finds in the pretrained codes;
+  SCAN assumes that nearest neighbours in the contrastive code share a class. Methods since 2020 start from a
+  self-supervised encoder rather than an autoencoder, because its neighbours are more often of the same class
+  <Cite id="vangansbeke2020" />.
+- **Clusters are what the augmentations preserve.** A contrastive encoder is invariant to its augmentations, so the
+  clusters it supports are classes that survive cropping and colour changes, not necessarily the classes a user has in
+  mind.
+
 ## Pitfalls
+
+- **Sharpening a wrong start.** On the two moons in the figure, k-means on the codes cuts across both moons and DEC
+  makes that cut more confident: the mean largest assignment rises from 0.72 to 0.91 while the adjusted Rand index stays
+  near 0.1. Confidence is not accuracy.
+- **Variance across seeds.** On the digits, six pretraining seeds gave final adjusted Rand indices from 0.66 to 0.86.
+  A single run can merge two classes and split another. Report several seeds.
+- **Evaluation needs labels.** Published results are scored against class labels, by accuracy after the best matching
+  of clusters to classes or by the adjusted Rand index. Without labels there is no check that the clusters mean
+  anything; internal indices computed on the learned codes reward the compactness the loss itself created.
+- **Collapse without a balance term.** Removing frequency normalisation, entropy terms or equal-partition constraints
+  lets large clusters grow, and in the limit one cluster takes everything.
+- **Hyperparameters.** The sharpening power, the update interval of $P$, $\gamma$ and the
+  <Gloss name="learning-rate">learning rate</Gloss> all change the result, and there is no validation set to tune them
+  on.

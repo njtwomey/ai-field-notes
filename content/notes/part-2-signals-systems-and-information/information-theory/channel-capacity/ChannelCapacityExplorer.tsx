@@ -1,23 +1,15 @@
-import { useMemo, useState } from 'react'
-import { blahutArimotoCapacity } from 'aifn-methods/information/channels'
-import { binaryEntropy } from 'aifn-compute/numerics/special'
-import { toFlat } from 'aifn-compute/foundation/tensor'
-import { trace } from 'aifn-compute/foundation/trace'
-import {
-  Bars,
-  ControlRow,
-  Curve,
-  Figure,
-  formatNumber,
-  Plot,
-  Plots,
-  Readout,
-  Select,
-  Slider,
-  useAxis,
-} from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { binaryEntropy, blahutArimotoAlgorithm, channelMutualInformation } from 'omai-engine/information'
+import { item } from 'omai-engine/tensor'
+import { iterate } from 'omai-engine/trace'
+import { cartesian, histogram, lines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
 
-const h2 = (p: number) => binaryEntropy(p, 2)
+const h2 = (p: number) => item(binaryEntropy(p, { base: 2 }))
+// The old trace's stop words, so the status readout reads as before.
+const STOPPED: Record<string, string> = { converged: 'done', completed: 'limit' }
 
 type ChannelName = 'binary symmetric' | 'binary erasure' | 'Z channel' | 'noisy typewriter (5)' | 'asymmetric 3 × 3'
 
@@ -64,94 +56,123 @@ function channelOf(name: ChannelName, e: number): { W: number[][]; exact?: numbe
   }
 }
 
+const CHANNELS: { value: ChannelName; label: string }[] = [
+  { value: 'binary symmetric', label: 'Binary Symmetric Channel (BSC)' },
+  { value: 'binary erasure', label: 'Binary Erasure Channel (BEC)' },
+  { value: 'Z channel', label: 'Z Channel' },
+  { value: 'noisy typewriter (5)', label: 'Noisy Typewriter (K=5)' },
+  { value: 'asymmetric 3 × 3', label: 'Asymmetric 3×3 Channel' },
+]
+
 export function ChannelCapacityExplorer() {
-  const [channelType, setChannelType] = useState<ChannelName>('Z channel')
-  const [noise, setNoise] = useState(0.3)
+  const { values, set } = useParams({ channel: 'Z channel' as ChannelName, noise: 0.3 })
+  const tokens = useTokens()
+  const { channel: channelType, noise } = values
 
   const { W, exact } = useMemo(() => channelOf(channelType, noise), [channelType, noise])
 
-  const run = useMemo(
-    () =>
-      trace(blahutArimotoCapacity(W, { tolerance: 1e-12 }), {}, 200, {
-        record: {
-          lower: (s) => s.lower / Math.LN2,
-          upper: (s) => s.upper / Math.LN2,
-          information: (s) => s.information / Math.LN2,
-        },
-      }),
-    [W],
-  )
+  // Every state of the run from the uniform start (step 0), at most 200 reweightings.
+  const run = useMemo(() => Array.from(iterate(blahutArimotoAlgorithm(W, { tol: 1e-12 }), { maxSteps: 200 })), [W])
 
-  const last = run.steps[run.steps.length - 1]
+  const last = run[run.length - 1]
   const bounds = useMemo(
     () => ({
-      x: Array.from(run.index),
-      upper: toFlat(run.series.upper),
-      lower: toFlat(run.series.lower),
-      information: toFlat(run.series.information),
+      x: run.map((s) => s.t),
+      upper: run.map((s) => s.state.upper / Math.LN2),
+      lower: run.map((s) => s.state.lower / Math.LN2),
+      information: run.map((s) => item(channelMutualInformation(s.state.input, W, { base: 2 }))),
     }),
-    [run],
+    [run, W],
   )
 
   const inputDist = useMemo(
     () => ({
       x: W.map((_, i) => i),
-      y: toFlat(last.input),
+      y: Array.from(last.state.input),
     }),
     [W, last],
   )
 
-  const itAxis = useAxis({ label: 'iteration k' })
-  const bitsAxis = useAxis({ label: 'information (bits)', key: channelType })
-  const symAxis = useAxis({
-    label: 'input symbol x',
-    categories: W.map((_, i) => String(i)),
-    range: [-0.5, W.length - 0.5],
-  })
-  const pxAxis = useAxis({ label: 'p*(x)', range: [0, 1] })
+  const capacityBits = last.state.lower / Math.LN2
+  const stopped = last.status ?? 'completed'
 
-  const capacityBits = last.lower / Math.LN2
+  const buildBounds = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'Upper bound max_x D', x: bounds.x, y: bounds.upper, colour: tokens.tab0 },
+            { name: 'Lower bound log Σ p exp(D)', x: bounds.x, y: bounds.lower, colour: tokens.tab1 },
+            { name: 'I(p; W) current', x: bounds.x, y: bounds.information, colour: tokens.tab2, dash: 'dashed' },
+          ]),
+        ],
+        {
+          figure: fig,
+          title: 'Upper & lower bounds on capacity',
+          x: { label: 'iteration k' },
+          y: { label: 'information (bits)' },
+        },
+      ),
+    [bounds, tokens],
+  )
+  const buildInput = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          histogram(inputDist.x, {
+            bins: inputDist.x.flatMap((k) => [k - 0.4, k + 0.4]),
+            weights: inputDist.y,
+            name: 'p*(x)',
+            colour: tokens.tab0,
+            opacity: 1,
+          }),
+        ],
+        {
+          figure: fig,
+          title: 'Capacity-achieving input distribution p*(x)',
+          x: { label: 'input symbol x', limits: [-0.5, W.length - 0.5], ticks: { interval: 1 } },
+          y: { label: 'p*(x)', limits: [0, 1] },
+        },
+      ),
+    [inputDist, W.length, tokens],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Blahut–Arimoto algorithm: channel capacity"
       purpose="Visualize iterative convergence of Blahut–Arimoto bounds towards channel capacity and the capacity-achieving input distribution across canonical noisy discrete channels."
       caption="Top: lower bound log Σ p exp(D(W(·|x) ‖ q)) and upper bound max_x D(W(·|x) ‖ q) squeezing the capacity C = max_p I(X; Y) until meeting at the optimal mutual information. Bottom: the optimal capacity-achieving input distribution p*(x)."
+      controls={
+        <>
+          <Select
+            label="Discrete channel"
+            value={channelType}
+            onChange={(v) => set({ channel: v })}
+            options={CHANNELS}
+          />
+          <NumberField
+            label="Noise transition error e"
+            value={noise}
+            onChange={(v) => set({ noise: v })}
+            min={0.01}
+            max={0.99}
+            step={0.01}
+          />
+        </>
+      }
+      readouts={[
+        { label: 'capacity (bits)', value: formatNumber(capacityBits) },
+        ...(exact !== undefined ? [{ label: 'analytical closed form', value: formatNumber(exact) }] : []),
+        { label: 'iterations', value: last.t },
+        { label: 'status', value: STOPPED[stopped] ?? stopped },
+      ]}
     >
-      <ControlRow>
-        <Select
-          label="Discrete channel"
-          value={channelType}
-          onChange={(v) => setChannelType(v as ChannelName)}
-          options={[
-            { value: 'binary symmetric', label: 'Binary Symmetric Channel (BSC)' },
-            { value: 'binary erasure', label: 'Binary Erasure Channel (BEC)' },
-            { value: 'Z channel', label: 'Z Channel' },
-            { value: 'noisy typewriter (5)', label: 'Noisy Typewriter (K=5)' },
-            { value: 'asymmetric 3 × 3', label: 'Asymmetric 3×3 Channel' },
-          ]}
-        />
-        <Slider label="Noise transition error e" value={noise} min={0.01} max={0.99} step={0.01} onChange={setNoise} />
-      </ControlRow>
-
-      <div className="my-2 flex flex-wrap gap-4 font-mono text-xs text-muted-foreground">
-        <Readout label="capacity (bits)" value={formatNumber(capacityBits)} />
-        {exact !== undefined && <Readout label="analytical closed form" value={formatNumber(exact)} />}
-        <Readout label="iterations" value={last.t} />
-        <Readout label="status" value={run.meta.stopped} />
+      <div className="grid gap-4 md:grid-cols-2">
+        <ResponsiveChart aspect={1.2} narrowAspect={1.5} build={buildBounds} />
+        <ResponsiveChart aspect={1.2} narrowAspect={1.5} build={buildInput} />
       </div>
-
-      <Plots cols={2}>
-        <Plot x={itAxis} y={bitsAxis} title="Upper & lower bounds on capacity">
-          <Curve name="Upper bound max_x D" x={bounds.x} y={bounds.upper} slot={0} />
-          <Curve name="Lower bound log Σ p exp(D)" x={bounds.x} y={bounds.lower} slot={1} />
-          <Curve name="I(p; W) current" x={bounds.x} y={bounds.information} slot={2} dashed />
-        </Plot>
-
-        <Plot x={symAxis} y={pxAxis} title="Capacity-achieving input distribution p*(x)">
-          <Bars name="p*(x)" x={inputDist.x} y={inputDist.y} slot={0} />
-        </Plot>
-      </Plots>
-    </Figure>
+    </FigureFrame>
   )
 }

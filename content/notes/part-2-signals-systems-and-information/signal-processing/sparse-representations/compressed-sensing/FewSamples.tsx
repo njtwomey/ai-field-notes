@@ -1,46 +1,49 @@
-import { useMemo } from 'react'
-import { basisPursuit, iterativeHardThresholding, orthogonalMatchingPursuit } from 'aifn-compute/signal/sparse'
-import { dctMatrix } from 'aifn-compute/foundation/fourier'
-import { child, permutation, stream, uniform } from 'aifn-compute/foundation/random'
-import { toArray, toFlat } from 'aifn-compute/foundation/tensor'
-import {
-  Bars,
-  choice,
-  Curve,
-  Figure,
-  formatNumber,
-  int,
-  Plot,
-  Points,
-  Readout,
-  useAxis,
-  useComputed,
-  useFigureState,
-} from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { iterativeHardThresholding, linprogInteriorPoint, orthogonalMatchingPursuit } from 'omai-engine/optim'
+import { dct } from 'omai-engine/numerics/fourier'
+import { Generator, keyFromPath } from 'omai-engine/random'
+import { div, eye, maximum, norm, toArray, toFlat } from 'omai-engine/tensor'
+import { cartesian, histogram, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { Choice, FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
 
 const N = 128
 /** The cosines are drawn from DCT indices 1 to this; most lie above the Nyquist rate of a few dozen even samples. */
 const BAND = 100
-const C = toArray(dctMatrix(N)) as number[][]
+/** The orthonormal DCT-II matrix, one cosine per row: the DCT of every column of the identity. */
+const C = toArray(dct(eye(N), 2, { norm: 'ortho', axis: 0 })) as number[][]
 const TIME = Array.from({ length: N }, (_, i) => i)
 
 type Method = 'bp' | 'omp' | 'iht' | 'l2'
+type Sampling = 'random' | 'even'
+
+const SAMPLINGS: { value: Sampling; label: string }[] = [
+  { value: 'random', label: 'random times' },
+  { value: 'even', label: 'evenly spaced' },
+]
+const METHODS: { value: Method; label: string }[] = [
+  { value: 'bp', label: 'basis pursuit (least ℓ1)' },
+  { value: 'omp', label: 'orthogonal matching pursuit' },
+  { value: 'iht', label: 'iterative hard thresholding (knows s)' },
+  { value: 'l2', label: 'least energy (least ℓ2)' },
+]
 
 /** An s-sparse DCT spectrum and m sample times, random or evenly spaced, from one seed. */
-function problem(s: number, m: number, seed: number, sampling: 'random' | 'even') {
-  const r = stream(seed)
-  const freqs = toFlat(permutation(child(r, 'freqs'), BAND))
+function problem(s: number, m: number, seed: number, sampling: Sampling) {
+  const freqs = toFlat(new Generator(keyFromPath(0, seed, 'freqs')).permutation(BAND))
     .slice(0, s)
     .map((f) => f + 1)
-  const amps = child(r, 'amps')
+  // Two uniforms per cosine: one for the sign, one for the size.
+  const u = toFlat(new Generator(keyFromPath(0, seed, 'amps')).uniform([2 * s]))
   const c = new Array<number>(N).fill(0)
-  for (const f of freqs) c[f] = (uniform(amps) < 0.5 ? -1 : 1) * (0.6 + uniform(amps))
+  freqs.forEach((f, i) => (c[f] = (u[2 * i] < 0.5 ? -1 : 1) * (0.6 + u[2 * i + 1])))
   // x = Cᵀc: the signal is the inverse DCT of its spectrum.
   const x = TIME.map((i) => C.reduce((acc, row, k) => acc + row[i] * c[k], 0))
   const times =
     sampling === 'even'
       ? Array.from({ length: m }, (_, j) => Math.floor((j * N) / m))
-      : toFlat(permutation(child(r, 'times'), N))
+      : toFlat(new Generator(keyFromPath(0, seed, 'times')).permutation(N))
           .slice(0, m)
           .sort((a, b) => a - b)
   // Row r of A is the inverse DCT evaluated at time t_r: y = A c holds the samples.
@@ -55,42 +58,35 @@ function recover(method: Method, A: number[][], y: number[], s: number): number[
     A.forEach((row, r) => row.forEach((v, k) => (c[k] += v * y[r])))
     return c
   }
-  const res =
-    method === 'bp'
-      ? basisPursuit(A, y, { method: 'interior-point' })
-      : method === 'omp'
-        ? orthogonalMatchingPursuit(A, y, { tolerance: 1e-6 })
-        : iterativeHardThresholding(A, y, { sparsity: s, maxSteps: 2000 })
-  return toFlat(res.x).map((v) => (Number.isFinite(v) ? v : 0))
+  if (method === 'bp') {
+    // Basis pursuit as a linear program: c = u − v with u, v ≥ 0, minimising 1ᵀ(u + v) subject to A(u − v) = y.
+    const eq = A.map((row) => [...row, ...row.map((v) => -v)])
+    const uv = toFlat(linprogInteriorPoint({ c: Array.from({ length: 2 * N }, () => 1), aEq: eq, bEq: y }).x)
+    return Array.from({ length: N }, (_, k) => (Number.isFinite(uv[k] - uv[N + k]) ? uv[k] - uv[N + k] : 0))
+  }
+  if (method === 'omp') {
+    // Atoms scaled to unit norm (a zero atom left as it is), so each step picks by normalised correlation; the
+    // coefficients are scaled back. The tolerance is |r| ≤ 10⁻⁶ |y|, as a squared norm.
+    const scale = maximum(norm(A, 2, 0), 1e-300)
+    const tol = (1e-6 * Math.hypot(...y)) ** 2
+    return toFlat(div(orthogonalMatchingPursuit(div(A, scale), y, { tol }).coef, scale))
+  }
+  // A fixed unit step: the rows of A are orthonormal, so σmax(A) = 1.
+  return toFlat(iterativeHardThresholding(A, y, s, { normalized: false, stepSize: 1, maxIterations: 2000 }).coef)
 }
 
 export function FewSamples() {
-  const state = useFigureState({
-    m: int(32, { min: 4, max: N, label: 'samples m', suggestions: [16, 24, 32, 48, 64] }),
-    s: int(5, { min: 1, max: 30, label: 'cosines s', suggestions: [2, 5, 10, 15] }),
-    sampling: choice(
-      [
-        { value: 'random', label: 'random times' },
-        { value: 'even', label: 'evenly spaced' },
-      ],
-      'random',
-      { label: 'sampling' },
-    ),
-    method: choice(
-      [
-        { value: 'bp', label: 'basis pursuit (least ℓ1)' },
-        { value: 'omp', label: 'orthogonal matching pursuit' },
-        { value: 'iht', label: 'iterative hard thresholding (knows s)' },
-        { value: 'l2', label: 'least energy (least ℓ2)' },
-      ],
-      'bp',
-      { label: 'recovery' },
-    ),
-    seed: int(1, { min: 1, max: 9999, label: 'seed' }),
+  const tk = useTokens()
+  const { values, set } = useParams({
+    m: 32,
+    s: 5,
+    sampling: 'random' as Sampling,
+    method: 'bp' as Method,
+    seed: 1,
   })
-  const { m, s, sampling, method, seed } = state
+  const { m, s, sampling, method, seed } = values
   const p = useMemo(() => problem(s, m, seed, sampling), [s, m, seed, sampling])
-  const ch = useComputed(() => recover(method, p.A, p.y, s), [method, p, s]).value
+  const ch = useMemo(() => recover(method, p.A, p.y, s), [method, p, s])
   const xh = useMemo(() => TIME.map((i) => C.reduce((acc, row, k) => acc + row[i] * ch[k], 0)), [ch])
 
   const err = Math.sqrt(p.c.reduce((a, v, k) => a + (v - ch[k]) ** 2, 0) / p.c.reduce((a, v) => a + v * v, 0))
@@ -99,36 +95,79 @@ export function FewSamples() {
   const top = Math.max(...p.c.map(Math.abs), ...ch.map(Math.abs)) * 1.1
   const lim = Math.max(...p.x.map(Math.abs), ...xh.map(Math.abs)) * 1.1
 
-  const tx = useAxis({ label: 'time sample i', range: [-1, N] })
-  const ty = useAxis({ label: 'signal', range: [-lim, lim], key: `${seed}|${s}|${method}` })
-  const kx = useAxis({ label: 'DCT index k', range: [-1, N] })
-  const ky = useAxis({ label: 'coefficient', range: [-top, top], key: `${seed}|${s}|${method}` })
+  const buildSignal = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'true signal', x: TIME, y: p.x, colour: tk.muted },
+            { name: 'reconstruction', x: TIME, y: xh, colour: tk.tab0 },
+          ]),
+          points([{ name: 'samples', x: p.times, y: p.y, colour: tk.fg, size: 8 }]),
+        ],
+        { figure: fig, x: { label: 'time sample i', limits: [-1, N] }, y: { label: 'signal', limits: [-lim, lim] } },
+      ),
+    [p, xh, lim, tk],
+  )
+  const buildCoefficients = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          histogram(TIME, {
+            bins: TIME.flatMap((k) => [k - 0.4, k + 0.4]),
+            weights: ch,
+            name: 'recovered',
+            colour: tk.tab0,
+            opacity: 0.85,
+          }),
+          points([{ name: 'true', x: truthK, y: truthK.map((k) => p.c[k]), colour: tk.fg, size: 7 }]),
+        ],
+        { figure: fig, x: { label: 'DCT index k', limits: [-1, N] }, y: { label: 'coefficient', limits: [-top, top] } },
+      ),
+    [ch, truthK, p, top, tk],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="A whole signal from a few samples"
-      state={state}
-      defaultSize="L"
       caption="A signal of 128 samples made of s cosines (its DCT has s non-zero coefficients) is observed only at the m dots. Top: the true signal (grey) and the reconstruction (blue). Bottom: the true DCT coefficients (dots) and the recovered ones (bars). Basis pursuit and orthogonal matching pursuit recover the signal exactly once m is a few times s, even though most cosines oscillate faster than the dots could follow if they were evenly spaced. The least-energy solution never does: it is zero at every unobserved time. Switch to evenly spaced samples and raise the seed to see the regular pattern fail more often."
-      readouts={
+      controls={
         <>
-          <Readout label="m / n" value={formatNumber(m / N)} />
-          <Readout label="relative error" value={err < 1e-6 ? '< 10⁻⁶' : formatNumber(err)} />
-          <Readout label="non-zero coefficients" value={`${nonzero} (true ${s})`} />
+          <NumberField
+            label="samples m"
+            value={m}
+            onChange={(v) => set({ m: v })}
+            min={4}
+            max={N}
+            integer
+            ladder={[16, 24, 32, 48, 64]}
+          />
+          <NumberField
+            label="cosines s"
+            value={s}
+            onChange={(v) => set({ s: v })}
+            min={1}
+            max={30}
+            integer
+            ladder={[2, 5, 10, 15]}
+          />
+          <Choice label="sampling" value={sampling} onChange={(v) => set({ sampling: v })} options={SAMPLINGS} />
+          <Select label="recovery" value={method} onChange={(v) => set({ method: v })} options={METHODS} />
+          <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={1} max={9999} integer />
         </>
       }
+      readouts={[
+        { label: 'm / n', value: formatNumber(m / N) },
+        { label: 'relative error', value: err < 1e-6 ? '< 10⁻⁶' : formatNumber(err) },
+        { label: 'non-zero coefficients', value: `${nonzero} (true ${s})` },
+      ]}
     >
       <div className="flex flex-col gap-2">
-        <Plot x={tx} y={ty} height={230}>
-          <Curve name="true signal" x={TIME} y={p.x} muted />
-          <Curve name="reconstruction" x={TIME} y={xh} slot={0} />
-          <Points name="samples" x={p.times} y={p.y} emphasis size={8} />
-        </Plot>
-        <Plot x={kx} y={ky} height={200}>
-          <Bars name="recovered" x={TIME} y={ch} slot={0} width={0.8} />
-          <Points name="true" x={truthK} y={truthK.map((k) => p.c[k])} emphasis size={7} />
-        </Plot>
+        <ResponsiveChart aspect={720 / 230} narrowAspect={1.6} build={buildSignal} />
+        <ResponsiveChart aspect={720 / 200} narrowAspect={1.8} build={buildCoefficients} />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

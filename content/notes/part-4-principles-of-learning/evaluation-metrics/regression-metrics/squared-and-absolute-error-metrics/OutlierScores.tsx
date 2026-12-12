@@ -1,17 +1,24 @@
-import { useMemo, useState } from 'react'
-import { Button, Curve, Figure, formatNumber, Handle, Plot, Points, Readout, useAxis } from 'aifn-render'
+import { useCallback, useMemo, useState } from 'react'
+import { Generator } from 'omai-engine/random'
+import { item } from 'omai-engine/tensor'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { DraggablePoints, FigureFrame, inBox, ResponsiveChart, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { Button } from '@/components/ui/button'
 import { concordance, mae, mse, pearson, r2, spearman } from './scores'
-import { normal, stream } from 'aifn-compute/foundation/random'
 
 const RANGE: [number, number] = [0, 12]
 // Fourteen well-predicted points: predictions scatter around the truth with standard deviation 0.5.
 const BASE = (() => {
-  const g = stream(11)
+  const g = new Generator(11)
   return Array.from({ length: 14 }, (_, i) => {
     const truth = 1 + (8 * i) / 13
-    return { truth, pred: truth + 0.5 * normal(g) }
+    return { truth, pred: truth + 0.5 * item(g.normal([])) }
   })
 })()
+const BASE_X = BASE.map((b) => b.truth)
+const BASE_Y = BASE.map((b) => b.pred)
 
 const PRESETS: { label: string; at: [number, number] }[] = [
   { label: 'On the line', at: [5, 5] },
@@ -25,6 +32,7 @@ const PRESETS: { label: string; at: [number, number] }[] = [
  * leaves the line; MAE grows only linearly; Spearman's ρ changes only when the point's rank order changes.
  */
 export function OutlierScores() {
+  const tk = useTokens()
   const [point, setPoint] = useState<[number, number]>([3, 10])
 
   const r = useMemo(() => {
@@ -36,21 +44,42 @@ export function OutlierScores() {
       spearman: spearman(y, p),
       ccc: concordance(y, p),
     })
-    const y0 = BASE.map((b) => b.truth)
-    const p0 = BASE.map((b) => b.pred)
-    return { without: score(y0, p0), with: score([...y0, point[0]], [...p0, point[1]]) }
+    return { without: score(BASE_X, BASE_Y), with: score([...BASE_X, point[0]], [...BASE_Y, point[1]]) }
   }, [point])
 
-  const series = [
-    { name: 'perfect prediction', x: RANGE, y: RANGE, dashed: true, muted: true },
-    { name: 'predictions', x: BASE.map((b) => b.truth), y: BASE.map((b) => b.pred), slot: 0 },
-  ] as const
   const pair = (key: keyof typeof r.with) => `${formatNumber(r.with[key])} (${formatNumber(r.without[key])})`
 
-  const xAxis = useAxis({ label: 'true value y', range: RANGE })
-  const yAxis = useAxis({ label: 'prediction ŷ', range: RANGE, equal: xAxis })
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name: 'perfect prediction',
+              x: RANGE,
+              y: RANGE,
+              colour: tk.muted,
+              dash: 'dashed',
+              width: 1,
+              opacity: 0.7,
+            },
+          ]),
+          points([{ name: 'predictions', x: BASE_X, y: BASE_Y, colour: tk.tab0 }]),
+        ],
+        {
+          figure: fig,
+          aspect: 'equal',
+          x: { label: 'true value y', limits: RANGE },
+          y: { label: 'prediction ŷ', limits: RANGE },
+        },
+      ),
+    [tk],
+  )
+
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="One prediction, six scores"
       caption="Each point is a prediction plotted against the true value; the dashed line is perfect prediction. Drag the white point. Mean squared error, R², Pearson's r and the concordance coefficient all react sharply when it leaves the line, because they square the miss. Mean absolute error grows only in proportion. Spearman's ρ changes only when the point's rank among the predictions changes. Values in brackets are the scores without the movable point."
       controls={
@@ -62,33 +91,37 @@ export function OutlierScores() {
           ))}
         </div>
       }
-      readouts={
-        <>
-          <Readout label="MSE" value={pair('mse')} />
-          <Readout
-            label="RMSE"
-            value={`${formatNumber(Math.sqrt(r.with.mse))} (${formatNumber(Math.sqrt(r.without.mse))})`}
-          />
-          <Readout label="MAE" value={pair('mae')} />
-          <Readout label="R²" value={pair('r2')} />
-          <Readout label="Pearson r" value={pair('pearson')} />
-          <Readout label="Spearman ρ" value={pair('spearman')} />
-          <Readout label="concordance" value={pair('ccc')} />
-        </>
-      }
+      readouts={[
+        { label: 'MSE', value: pair('mse') },
+        {
+          label: 'RMSE',
+          value: `${formatNumber(Math.sqrt(r.with.mse))} (${formatNumber(Math.sqrt(r.without.mse))})`,
+        },
+        { label: 'MAE', value: pair('mae') },
+        { label: 'R²', value: pair('r2') },
+        { label: 'Pearson r', value: pair('pearson') },
+        { label: 'Spearman ρ', value: pair('spearman') },
+        { label: 'concordance', value: pair('ccc') },
+      ]}
     >
       <div className="mx-auto w-full max-w-lg">
-        <Plot x={xAxis} y={yAxis}>
-          <Curve {...series[0]} />
-          <Points {...series[1]} />
-          <Handle
-            kind="point"
-            at={point}
-            label="movable prediction"
-            onDrag={([x, y]) => setPoint([Math.min(12, Math.max(0, x)), Math.min(12, Math.max(0, y))])}
-          />
-        </Plot>
+        <ResponsiveChart
+          square
+          build={build}
+          overlay={
+            <DraggablePoints
+              points={[point]}
+              constrain={inBox(RANGE, RANGE)}
+              onChange={(pts) => {
+                const p = pts[0]
+                if (p) setPoint([p[0], p[1]])
+              }}
+              colour={tk.bg}
+              labels={['movable prediction']}
+            />
+          }
+        />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

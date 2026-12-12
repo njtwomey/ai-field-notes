@@ -1,26 +1,152 @@
 ---
 title: 'Oblique and soft decision trees'
 kind: concept
-summary: 'Oblique trees split on a linear combination $\wvec^\top \xvec \le t$ rather than one feature, so they follow rotated boundaries with fewer nodes. Soft trees send each input left with probability $\sigma(\wvec^\top \xvec)$, which makes the tree differentiable and trainable by gradient descent.'
-tags: [trees, classification]
-aliases: ['oblique decision tree', 'soft decision tree', 'differentiable decision tree', 'OC1']
+summary: 'Oblique trees split on a linear combination $\wvec\transpose\xvec \le t$ rather than one feature, so they follow rotated boundaries with fewer nodes. Soft trees send each input right with probability $\sigma((\wvec\transpose\xvec - t)/T)$, which makes the tree differentiable and trainable by gradient descent.'
+tags: [trees, classification, worked-example]
+aliases: ['oblique decision tree', 'soft decision tree', 'differentiable decision tree', 'OC1', 'multivariate decision tree']
 requires: [decision-tree, logistic-regression]
-related: [mixture-of-experts, multilayer-perceptron]
-references: []
-status: stub
-updated: 2026-10-17
+related: [mixture-of-experts, multilayer-perceptron, gradient-descent, random-forest]
+references: [breiman1984, murthy1994, jordan1994, frosst2017, hazimeh2020]
+status: draft
+updated: 2026-12-11
 ---
 
+import { ObliqueSoftTrees } from './ObliqueSoftTrees'
+
 <Definition>
-To be written.
+An **oblique decision tree** is a binary tree whose internal node $k$ tests a linear combination of the features,
+$\wvec_k\transpose\xvec \le t_k$, with a direction $\wvec_k \in \reals^d$ and a threshold $t_k \in \reals$, instead of a
+single feature $x_j \le t$. A **soft decision tree** replaces each test by a probability: node $k$ sends an input right
+with probability $r_k(\xvec) = \sigma\big((\wvec_k\transpose\xvec - t_k)/T\big)$, where $\sigma$ is the logistic
+function and $T > 0$ a temperature. Its prediction is the average of the leaf values $\mu_\ell$ weighted by the
+probability $\pi_\ell(\xvec)$ of reaching each leaf, $\hat y(\xvec) = \sum_\ell \pi_\ell(\xvec)\,\mu_\ell$. As $T \to 0$
+the soft tree becomes the hard oblique tree with the same parameters.
 </Definition>
 
 ## Intuition
 
+A <NoteLink to="decision-tree">decision tree</NoteLink> with tests $x_j \le t$ divides the input space into boxes whose
+sides are parallel to the axes. When the true boundary between two classes is a tilted line, such a tree approximates
+it by a staircase. Each step costs a split, and a finer staircase needs more splits, more leaves and more data per
+leaf. A single test $\wvec\transpose\xvec \le t$ with $\wvec$ perpendicular to the line reproduces it exactly.
+
+The price of oblique splits is the search. An axis-aligned split has $d$ features and at most $n - 1$ useful thresholds
+per feature, so exhaustive search is cheap. An oblique split has a continuous direction $\wvec$ to choose as well, and
+the training error of a split is a step function of $\wvec$, with zero gradient almost everywhere. Oblique tree
+algorithms therefore search heuristically: CART's linear-combination splits adjust one coefficient at a time
+<Cite id="breiman1984" />, OC1 combines such coordinate moves with random perturbations to escape local optima
+<Cite id="murthy1994" />, and a simple recipe fits a linear classifier, such as a
+<NoteLink to="logistic-regression">logistic regression</NoteLink>, to the points at a node and splits on its boundary.
+
+Soft trees remove the step function. With a probability of going right that varies smoothly with $\wvec$ and $t$, the
+training loss becomes a differentiable function of every split and every leaf, and
+<NoteLink to="gradient-descent">gradient descent</NoteLink> fits all of them together. A greedy tree chooses each split
+for its own impurity decrease and never revisits it; a soft tree of fixed shape optimises every split for the loss of
+the whole tree.
+
 ## Details
+
+### Reaching a leaf
+
+In a soft tree of depth $D$, a leaf $\ell$ is reached by one path of $D$ left or right turns. The probability of
+reaching it is the product of the turn probabilities on its path: $r_k(\xvec)$ for a right turn at node $k$ and
+$1 - r_k(\xvec)$ for a left turn. At every node the two turn probabilities sum to one, so the $2^D$ reach
+probabilities $\pi_\ell(\xvec)$ sum to one, and $\hat y(\xvec)$ is a weighted average of the leaf values. For binary
+classification, a leaf holds a logit $\phi_\ell$ and the prediction is $\hat p(\xvec) = \sum_\ell \pi_\ell(\xvec)\,
+\sigma(\phi_\ell)$, fitted by minimising the log loss.
+
+The temperature sets the width of each soft boundary. With $\wvec_k$ kept at unit length, $\wvec_k\transpose\xvec - t_k$
+is the signed distance from $\xvec$ to node $k$'s hyperplane, and $r_k$ moves from $0.12$ to $0.88$ as that distance
+goes from $-2T$ to $2T$. Points farther than a few $T$ from every hyperplane follow one path almost surely, as in a hard
+tree. Points near a hyperplane are shared between its two subtrees.
+
+### The gradient of a soft split
+
+Take a soft stump: one node with direction $\wvec$ and threshold $t$, and two leaves with values $\mu_L$ and
+$\mu_R$. Write $z = \wvec\transpose\xvec - t$ and $r = \sigma(z/T)$. The prediction is
+$\hat y = (1 - r)\mu_L + r\mu_R$, so
+
+$$
+\frac{\partial \hat y}{\partial \wvec} = (\mu_R - \mu_L)\,\frac{\partial r}{\partial \wvec}
+= (\mu_R - \mu_L)\,\frac{r(1 - r)}{T}\,\xvec,
+$$
+
+using $\sigma'(u) = \sigma(u)(1 - \sigma(u))$. The derivative with respect to $t$ is the same with $-1$ in place of
+$\xvec$. The factor $r(1 - r)/T$ is largest, $1/(4T)$, for a point on the hyperplane and decays like $e^{-\abs{z}/T}$
+away from it. Points near the boundary therefore steer the split, and points deep inside a region barely affect it.
+A hard split is the limit $T \to 0$, where this factor is zero for every point not exactly on the hyperplane: the
+gradient carries no information, which is why hard trees are grown by search rather than by gradient descent.
+
+### Relations to other models
+
+A soft tree whose leaves hold constants is a **hierarchical mixture of experts**: the logistic gates route an input
+softly through a tree, and each leaf is an expert. Jordan and Jacobs fitted such models with linear experts at the
+leaves by <Gloss name="em-algorithm">expectation-maximisation</Gloss> <Cite id="jordan1994" />, and the
+<NoteLink to="mixture-of-experts">mixture-of-experts</NoteLink> layers of large networks keep the gate and drop the
+hierarchy. A soft tree of depth $D$ is also a small neural network: each layer of the tree computes logistic units of a
+linear map of the input, and the output multiplies and sums them. Frosst and Hinton trained soft trees to mimic a neural
+network's predictions, to obtain a model whose decisions follow a readable sequence of tests
+<Cite id="frosst2017" />. Hazimeh et al. replaced the logistic gate by a smooth step that is exactly 0 or 1 outside a
+band, so most inputs reach only a few leaves and a layer of such trees can sit inside a network trained by
+backpropagation <Cite id="hazimeh2020" />.
 
 ## Worked example
 
+Nine points lie on the grid $\set{0, 1, 2}^2$, labelled 1 when $x_1 + x_2 \ge 2$ and 0 otherwise. Class 0 holds
+$(0, 0)$, $(1, 0)$ and $(0, 1)$; class 1 holds the other six.
+
+**Axis-aligned tree.** Every leaf of an axis-aligned tree is a box, and a pure leaf may contain points of one class
+only. A box containing $(1, 0)$ and $(0, 1)$ also contains $(1, 1)$, of class 1, so class 0 needs at least two leaves.
+Any box containing two of $(0, 2)$, $(1, 1)$ and $(2, 0)$ contains a class-0 point, so class 1 needs at least three
+leaves. A tree that classifies the grid perfectly has at least five leaves and four splits. The tree with root
+$x_1 \le 0.5$, then $x_2 \le 1.5$ on the left and $x_2 \le 0.5$ followed by $x_1 \le 1.5$ on the right achieves this.
+On a $k \times k$ grid with the same rule, the same argument gives at least $2k - 1$ leaves.
+
+**Oblique tree.** One split with $\wvec = (1, 1)/\sqrt 2$ and $t = 1.5/\sqrt 2 = 1.061$ sends $x_1 + x_2 \le 1.5$ left
+and classifies every point correctly, on any grid size.
+
+**Soft stump.** Keep that split, set $T = 0.5$ and give the leaves values $\mu_L = 0.1$ and $\mu_R = 0.9$.
+
+| point    | $z = \wvec\transpose\xvec - t$ | $r = \sigma(z/T)$ | $\hat p = 0.1(1 - r) + 0.9r$ | $r(1 - r)/T$ |
+| -------- | ------------------------------- | ---------------- | ---------------------------- | ------------ |
+| $(0, 0)$ | $-1.061$                        | $0.107$          | $0.186$                      | $0.191$      |
+| $(1, 1)$ | $0.354$                         | $0.670$          | $0.636$                      | $0.442$      |
+| $(2, 2)$ | $1.768$                         | $0.972$          | $0.877$                      | $0.055$      |
+
+The point $(1, 1)$ lies $0.354$ from the hyperplane, the closest of the three, and its prediction $0.636$ is the least
+confident. Its gradient weight $0.442$ is more than twice that of $(0, 0)$ and eight times that of $(2, 2)$, so a step
+of gradient descent on the log loss moves the hyperplane mostly to classify $(1, 1)$ with more confidence. Halving $T$
+to $0.25$ gives $(1, 1)$ the probability $\sigma(1.414) = 0.805$ of going right: a smaller temperature makes the routing
+harder.
+
+The figure fits three trees of depth 2 to 200 points from two Gaussian classes whose Bayes boundary is a line at a
+draggable angle. At the default angle of 46°, the axis-aligned tree's test accuracy is $0.897$, and an axis-aligned tree
+of depth 6, with 13 leaves, reaches $0.934$. The oblique tree, with a logistic regression at each node, reaches $0.964$,
+the Bayes accuracy. The soft tree, started from the oblique tree and refined by <Gloss name="l-bfgs" /> at $T = 0.3$,
+reaches $0.967$. Turning the angle to 0° or 90° lets the axis-aligned tree match the others.
+
+<ObliqueSoftTrees />
+
 ## Assumptions
 
+- **Linear structure in the boundary.** Oblique splits pay off when the classes are separated by hyperplanes that are
+  not parallel to the axes, as when two correlated measurements jointly decide the label. When the important structure
+  is in single features, axis-aligned splits are as good and simpler.
+- **Comparable feature scales.** An oblique split adds features with weights, so its search and its regularisation
+  depend on the units of the features. Standardise them first. Axis-aligned trees are unaffected by any increasing
+  transformation of a feature; oblique trees are not.
+- **Numeric features.** A linear combination needs numbers. Categorical features need an encoding first, which
+  axis-aligned trees can avoid.
+
 ## Pitfalls
+
+- **Readability.** A test $0.64x_1 + 0.77x_2 \le 0.1$ is harder to explain than $x_1 \le 0.3$, and with $d$ features
+  each node carries $d$ weights. Sparse directions, with most weights zero, keep oblique splits readable.
+- **Local optima.** The training loss of a soft tree is not convex in its parameters. Starting from a greedy hard tree,
+  as in the figure, or from several random starts, avoids poor solutions.
+- **Vanishing gradients at low temperature.** At small $T$ the gate factor $r(1 - r)/T$ is zero for almost every point,
+  and gradient descent stalls; in the figure the soft tree at $T = 0.05$ scores below the oblique tree it started
+  from. Training usually starts at a moderate temperature and lowers it, or fixes it and lets $\norm{\wvec}$ grow.
+- **Every leaf is evaluated.** A soft tree computes all $2^D$ reach probabilities for every input, against $D$ tests
+  for a hard tree. Hardening the trained tree ($T \to 0$) restores fast prediction but changes its predictions near the
+  boundaries.

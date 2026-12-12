@@ -1,28 +1,199 @@
 ---
 title: 'Semantic loss'
 kind: technique
-summary: 'The semantic loss of a constraint on a network''s Boolean outputs is the negative log probability that independent samples from the output probabilities satisfy it, computed by weighted model counting. For an exactly-one constraint it is $-\log \sum_i p_i \prod_{j \ne i} (1 - p_j)$ (Xu et al.).'
-tags: [logic, neuro-symbolic, deep-learning]
+summary: 'The semantic loss of a constraint on a network''s Boolean outputs is minus the log probability that independent draws from the output probabilities satisfy it, a weighted model count. For exactly one true output it is $-\log \sum_i p_i \prod_{j \ne i} (1 - p_j)$.'
+tags: [logic, neuro-symbolic, deep-learning, semi-supervised-learning, worked-example]
 aliases: ['semantic loss function']
 requires: [neuro-symbolic-learning, cross-entropy-and-perplexity]
-related: [entropy-minimisation, logic-tensor-networks]
-references: []
-status: stub
-updated: 2026-10-17
+related:
+  [
+    entropy-minimisation,
+    logic-tensor-networks,
+    fuzzy-logic-relaxations,
+    deepproblog,
+    semi-supervised-learning,
+    structured-prediction,
+    probabilistic-logic-programming,
+  ]
+references: [xu2018semanticloss, darwiche2002, chavira2008, ahmed2022spl, giunchiglia2022constraints, hu2016harnessing]
+status: draft
+updated: 2026-12-05
 ---
 
+import { SemanticLossSurface } from './SemanticLossSurface'
+
 <Definition>
-To be written.
+Let a network output probabilities $\pvec = (p_1, \dots, p_n)$ for Boolean variables $X_1, \dots, X_n$, and let
+$\alpha$ be a propositional sentence over those variables. The **semantic loss** of $\alpha$ is
+
+$$
+L_s(\alpha, \pvec) = -\log \sum_{\xvec \models \alpha} \; \prod_{i : x_i = 1} p_i \prod_{i : x_i = 0} (1 - p_i),
+$$
+
+where the sum runs over the states $\xvec \in \set{0, 1}^n$ that satisfy $\alpha$ <Cite id="xu2018semanticloss" />.
+The sum is the **weighted model count** of $\alpha$: the probability that a state drawn with each $X_i$ independently
+true with probability $p_i$ satisfies the sentence. The semantic loss is minus the log of that probability.
 </Definition>
 
 ## Problem
 
+A classifier trained with a loss per output treats its outputs as unrelated. Many output spaces are structured. A
+multi-class label sets exactly one indicator to 1. A predicted path through a graph must be connected. A predicted
+ranking must order every pair of items consistently. Knowledge of this kind constrains the outputs whatever the label
+is, so it applies to unlabelled inputs as well as labelled ones.
+
+Using a constraint during training needs a differentiable measure of how far the outputs are from satisfying it. A
+<NoteLink to="fuzzy-logic-relaxations">fuzzy-logic relaxation</NoteLink> provides one, but its value depends on how the
+constraint is written: two logically equivalent sentences give different losses and different gradients. The semantic
+loss measures the probability that the constraint holds, which depends only on the set of states that satisfy it.
+
 ## Mechanism
+
+### Probability of satisfaction
+
+Read the outputs as independent Bernoulli variables, $X_i \sim \Bern(p_i)$, as a network with sigmoid outputs and a
+binary <NoteLink to="cross-entropy-and-perplexity">cross-entropy</NoteLink> loss per output already does. The
+probability of one state $\xvec$ is $\prod_i p_i^{x_i} (1 - p_i)^{1 - x_i}$, and the probability of $\alpha$ is the
+sum over its models. The semantic loss is that probability's negative log, so it is 0 exactly when every state with
+positive probability satisfies $\alpha$.
+
+Three properties follow from the definition <Cite id="xu2018semanticloss" />:
+
+- Two logically equivalent sentences have the same models and so the same semantic loss.
+- For a single literal, $L_s(X_i, \pvec) = -\log p_i$ and $L_s(\neg X_i, \pvec) = -\log (1 - p_i)$: the semantic loss
+  of a label is the cross-entropy of that label.
+- If $\alpha \models \beta$, every model of $\alpha$ is a model of $\beta$, so
+  $L_s(\alpha, \pvec) \ge L_s(\beta, \pvec)$: a stricter constraint never costs less.
+
+Xu et al. state a set of axioms of this kind and prove that the semantic loss is the only function that satisfies all
+of them, up to a constant factor <Cite id="xu2018semanticloss" />.
+
+### Exactly one output true
+
+The constraint that exactly one of $n$ indicators is true has $n$ models, the one-hot states. Its weighted model count
+has a closed form:
+
+$$
+L_s(\text{exactly one}, \pvec) = -\log \sum_{i=1}^{n} p_i \prod_{j \ne i} (1 - p_j).
+$$
+
+The loss is small when one output is near 1 and the rest are near 0, and large when several outputs are high or all
+are low.
+
+### The gradient
+
+The weighted model count $P(\alpha)$ is linear in each $p_i$ separately, because each state's probability contains
+either $p_i$ or $1 - p_i$ once. Splitting the sum by the value of $X_i$ gives
+
+$$
+\frac{\partial P(\alpha)}{\partial p_i} = P(\alpha \mid X_i = 1) - P(\alpha \mid X_i = 0),
+\qquad
+\frac{\partial L_s}{\partial p_i} = -\frac{P(\alpha \mid X_i = 1) - P(\alpha \mid X_i = 0)}{P(\alpha)}.
+$$
+
+Descent raises $p_i$ when the constraint is more probable with $X_i$ true and lowers it otherwise. Each output moves
+towards the value it takes in the satisfying states that are already most probable. Under the exactly-one constraint,
+the leading output is pushed up and the others down.
+
+### Use as a regulariser
+
+Semantic loss is added to an existing loss with a weight $w$: the objective is the supervised loss on labelled examples
+plus $w$ times the semantic loss on all examples. On unlabelled examples the exactly-one constraint asks for a confident
+and consistent prediction, the same goal as <NoteLink to="entropy-minimisation">entropy minimisation</NoteLink> in
+<NoteLink to="semi-supervised-learning">semi-supervised learning</NoteLink>. Entropy minimisation pushes each output
+towards 0 or 1 independently. Semantic loss pushes the outputs together towards a one-hot state. With exactly-one
+semantic loss on unlabelled data, Xu et al. reached results near the best semi-supervised methods of the time on
+<Gloss name="mnist" />, FASHION and <Gloss name="cifar-10" /> <Cite id="xu2018semanticloss" />. The same loss applies to
+constraints for which no entropy analogue exists, such as valid paths in a grid graph or total rankings of items.
+
+### Computing the weighted model count
+
+Summing over all $2^n$ states is exact and exponential. Weighted model counting is #P-hard in general, so no method is
+fast for every constraint <Cite id="chavira2008" />. Knowledge compilation moves the cost offline: the sentence is
+compiled once into a Boolean circuit that is **decomposable** (the inputs of every AND gate share no variable) and
+**deterministic** (the inputs of every OR gate are mutually exclusive), such as a d-DNNF or a sentential decision
+diagram <Cite id="darwiche2002" />. Replacing AND by multiplication, OR by addition and each literal by $p_i$ or
+$1 - p_i$ turns the circuit into an arithmetic circuit whose value is the weighted model count. One upward pass computes
+it and one downward pass computes all $n$ <NoteLink to="partial-derivatives">partial derivatives</NoteLink>, both in
+time linear in the circuit's size <Cite id="chavira2008" />. Compilation can still produce exponentially large circuits
+for some constraints, but the circuit is built once and reused for every example.
+
+Semantic probabilistic layers take the idea further <Cite id="ahmed2022spl" />. Instead of penalising outputs that
+violate the constraint, the network outputs the parameters of a probabilistic circuit whose support contains only
+satisfying states, so every prediction satisfies the constraint by construction.
 
 ## Worked example
 
+Take three outputs with probabilities $\pvec = (0.6, 0.3, 0.2)$ and the exactly-one constraint.
+
+1. Models. The constraint has three models: $(1, 0, 0)$, $(0, 1, 0)$ and $(0, 0, 1)$.
+2. Weights. Their probabilities are $0.6 \times 0.7 \times 0.8 = 0.336$, $0.4 \times 0.3 \times 0.8 = 0.096$ and
+   $0.4 \times 0.7 \times 0.2 = 0.056$.
+3. Count and loss. The weighted model count is $0.336 + 0.096 + 0.056 = 0.488$, so the semantic loss is
+   $-\log 0.488 = 0.717$.
+4. Gradient of the count. For $p_1$, the constraint holds with probability $0.7 \times 0.8 = 0.56$ when $X_1$ is true
+   and $0.3 \times 0.8 + 0.7 \times 0.2 = 0.38$ when it is false, so $\partial P / \partial p_1 = 0.18$. The same
+   computation gives $-0.24$ for $p_2$ and $-0.26$ for $p_3$.
+5. Gradient of the loss. Dividing by $-P = -0.488$ gives $\partial L_s / \partial \pvec = (-0.369, 0.492, 0.533)$.
+   Descent raises $p_1$ and lowers $p_2$ and $p_3$, towards the most probable model $(1, 0, 0)$.
+
+The fuzzy relaxation with the product t-norm gives other numbers, and which numbers depends on the encoding. In
+conjunctive normal form, the constraint is $(x_1 \lor x_2 \lor x_3)$ and the three clauses $\neg x_i \lor \neg x_j$. The
+clauses have truth values $1 - 0.4 \times 0.7 \times 0.8 = 0.776$, $1 - 0.18 = 0.82$, $1 - 0.12 = 0.88$ and
+$1 - 0.06 = 0.94$, and their product is $0.526$. In <Gloss name="dnf">disjunctive normal form</Gloss>, the constraint is
+the disjunction of the three one-hot states, with truth values $0.336$, $0.096$ and $0.056$; their probabilistic sum is
+$1 - 0.664 \times 0.904 \times 0.944 = 0.433$. The two equivalent sentences receive $0.526$ and $0.433$, and neither
+equals the probability $0.488$.
+
+Entropy minimisation separates from semantic loss at a less confident start. At $\pvec = (0.4, 0.3, 0.2)$ the
+weighted model count is $0.452$, and its derivative for $p_1$ is still $0.56 - 0.38 = 0.18$, so semantic loss raises
+$p_1$. The summed binary entropy has derivative $\log((1 - p_1) / p_1) = \log 1.5 = 0.405$ for $p_1$, so entropy
+minimisation lowers it. Run to convergence on the logits, semantic loss ends near $(1, 0, 0)$ and entropy minimisation
+ends near $(0, 0, 0)$, a confident state that violates the constraint. The figure shows both runs and the two fuzzy
+encodings.
+
+<SemanticLossSurface />
+
 ## Cost
+
+The closed form for exactly one costs $O(n)$ per example once the products $\prod_j (1 - p_j)$ are shared. A general
+constraint costs one pass over its compiled circuit per example, forward and backward, in time linear in the circuit's
+size. The compilation itself is done once per constraint and can take exponential time and space. Constraints of
+bounded treewidth compile efficiently, and for some constraints exact compilation is hard in theory, so practical
+systems rely on compilers that work well on the constraints met in practice <Cite id="xu2018semanticloss" />.
+
+Enumerating models is exact and simple for small $n$: the figure enumerates the three models of a three-variable
+constraint. The number of states to check doubles with each added variable.
 
 ## Trade-offs
 
+Against <NoteLink to="fuzzy-logic-relaxations">fuzzy relaxations</NoteLink> such as those of
+<NoteLink to="logic-tensor-networks">Logic Tensor Networks</NoteLink>, semantic loss is independent of syntax and has
+a probabilistic meaning, the probability that the constraint holds. Fuzzy relaxations cost one pass over the formula,
+handle first-order quantifiers by aggregation and need no compilation. Semantic loss is propositional: a first-order
+constraint must be grounded over a finite domain first, and the grounded sentence can be large.
+
+Against <NoteLink to="entropy-minimisation">entropy minimisation</NoteLink>, semantic loss for exactly one encodes the
+same preference for confident predictions while keeping them consistent, and it generalises to any constraint.
+Against posterior regularisation and teacher-student distillation of rules <Cite id="hu2016harnessing" />, it is a
+plain additive loss with no extra optimisation loop, but it constrains only the marginals of independent outputs.
+
+The independence reading is itself a limit. Semantic loss scores the product distribution defined by the marginals
+$p_i$, not the network's joint belief. A network whose outputs are correlated in its own representation is still
+judged as if they were independent. Semantic probabilistic layers remove this limit at the cost of a more complex
+output layer <Cite id="ahmed2022spl" />.
+
 ## Pitfalls
+
+- A semantic loss of 0 requires a crisp satisfying state, so the loss keeps pushing outputs towards 0 and 1. With a
+  large weight it acts as a strong confidence penalty and can harden wrong predictions on unlabelled data.
+- Softmax outputs already sum to 1. The semantic loss of exactly one still treats the softmax entries as independent
+  Bernoulli probabilities, so on a softmax it penalises spread-out distributions: it acts as a confidence penalty, not
+  as a consistency check.
+- A constraint violated by every state with positive probability gives $P(\alpha) = 0$ and an infinite loss. Clip the
+  count away from 0 or compute in log space.
+- Exact enumeration grows as $2^n$. Beyond a few dozen variables the constraint must be compiled, and some constraints
+  have no small circuit.
+- The constraint can be satisfied with the wrong labels. Semantic loss on unlabelled data says that some class is
+  predicted confidently, not which one, so it helps only alongside labelled data that fixes the classes
+  <Cite id="giunchiglia2022constraints" />.

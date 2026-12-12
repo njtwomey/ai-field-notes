@@ -1,14 +1,14 @@
 ---
 title: 'Generative classifiers'
 kind: overview
-summary: 'Classifiers that model each class''s feature distribution and apply Bayes'' theorem: LDA and QDA for Gaussian classes, naive Bayes with its TAN and AODE extensions, and the trade-off against discriminative models.'
+summary: 'Classifiers that model each class''s feature distribution and apply Bayes'' theorem: LDA and QDA for Gaussian classes with their regularised and mixture extensions, naive Bayes with its TAN and AODE extensions, and the trade-off against discriminative models.'
 tags: [classification, generative-models, bayesian]
 aliases: []
 requires: [bayes-theorem, multivariate-normal-distribution]
 related: [classification, generalised-linear-model]
-references: [hastie2009, ng2002, friedman1997]
+references: [hastie2009, ng2002, friedman1997, friedman1989, hastie1996]
 status: draft
-updated: 2026-10-12
+updated: 2026-12-11
 ---
 
 <Definition>
@@ -33,6 +33,13 @@ terms cancel and the boundary between two classes is a hyperplane: <NoteLink to=
 <NoteLink to="quadratic-discriminant-analysis" /> (QDA). QDA needs a covariance matrix per class, which costs
 $d(d+1)/2$ parameters each for $d$ features.
 
+**Regularisation and mixtures fill the gaps between them.** <NoteLink to="regularised-discriminant-analysis" /> (RDA)
+blends each class covariance with the pooled one and with a scaled identity, by two weights chosen by cross-validation,
+so that LDA, QDA and the nearest-mean classifier are corners of one family <Cite id="friedman1989" />.
+<NoteLink to="mixture-discriminant-analysis" /> (MDA) goes the other way and makes the density more flexible: each class
+is a mixture of Gaussian subclasses with a shared covariance, fitted by expectation-maximisation, which gives curved and
+disconnected decision regions <Cite id="hastie1996" />.
+
 **Independence assumptions buy data efficiency.** <NoteLink to="naive-bayes" /> assumes the features are conditionally
 independent given the class, so $p(\xvec \mid y) = \prod_j p(x_j \mid y)$. Each factor is estimated separately, from
 counts or one-dimensional densities. The assumption is usually false. Naive Bayes still ranks and classifies well, but
@@ -49,11 +56,37 @@ directly. <NoteLink to="generative-vs-discriminative" /> compares the pair naive
 share the same form of posterior: the discriminative model has lower asymptotic error, and the generative model
 approaches its own limit with far fewer examples <Cite id="ng2002" />.
 
+## A map of class-conditional models
+
+Every classifier in this topic is fixed by its model of $p(\xvec \mid y = k)$. The table lists the choices, from the
+most constrained to the most flexible within each family, with the number of free parameters per class for $d$
+real-valued features, or $d$ discrete features with $v$ values each. Sharing a parameter across classes divides its
+cost among them.
+
+| Model of $p(\xvec \mid y = k)$ | Classifier | Parameters per class | Decision boundary |
+| --- | --- | --- | --- |
+| Gaussian, one spherical covariance shared by all classes | Nearest mean | $d$, plus 1 shared | Linear, perpendicular bisectors |
+| Gaussian, one full covariance shared by all classes | <NoteLink to="linear-discriminant-analysis">LDA</NoteLink> | $d$, plus $d(d+1)/2$ shared | Linear |
+| Gaussian, diagonal covariance per class | <NoteLink to="naive-bayes">Gaussian naive Bayes</NoteLink> | $2d$ | Quadratic, axis-aligned |
+| Gaussian, full covariance per class | <NoteLink to="quadratic-discriminant-analysis">QDA</NoteLink> | $d + d(d+1)/2$ | Quadratic |
+| Gaussian, class covariance shrunk towards pooled and identity | <NoteLink to="regularised-discriminant-analysis">RDA</NoteLink> | As QDA, constrained by 2 shared weights | Between linear and quadratic |
+| Mixture of $R$ Gaussians, one covariance shared by all | <NoteLink to="mixture-discriminant-analysis">MDA</NoteLink> | $R d + R - 1$, plus $d(d+1)/2$ shared | Curved, possibly disconnected |
+| Product of independent discrete factors | <NoteLink to="naive-bayes">Naive Bayes</NoteLink> (categorical, multinomial, Bernoulli) | $d(v - 1)$ | Linear in one-hot or count features |
+| Each feature depends on the class and one other feature (a tree) | <NoteLink to="tree-augmented-naive-bayes">TAN</NoteLink> | about $d\,v(v - 1)$ | Linear in pairs of one-hot features |
+| Average of models in which one feature is every other's parent | <NoteLink to="averaged-one-dependence-estimators">AODE</NoteLink> | about $d^2 v^2$ counts | Not linear in any fixed feature set |
+| Any <Gloss name="dag">directed acyclic graph</Gloss> over the features | <NoteLink to="bayesian-network">Bayesian network</NoteLink> classifier | Depends on the graph | Depends on the graph |
+
+Moving down a family buys flexibility with parameters. The extra parameters pay off only when there are enough
+points per class to estimate them, which is why the regularised and shared-parameter versions exist.
+
 ## How the notes fit together
 
 - Read <NoteLink to="linear-discriminant-analysis">linear discriminant analysis</NoteLink> before
   <NoteLink to="quadratic-discriminant-analysis">quadratic discriminant analysis</NoteLink>. The QDA note compares the
-  two.
+  two. <NoteLink to="regularised-discriminant-analysis">Regularised discriminant analysis</NoteLink> needs both;
+  <NoteLink to="mixture-discriminant-analysis">mixture discriminant analysis</NoteLink> needs
+  LDA and the <NoteLink to="gaussian-mixture-model">Gaussian mixture
+  model</NoteLink>.
 - Read <NoteLink to="naive-bayes">naive Bayes</NoteLink>, then <NoteLink to="tree-augmented-naive-bayes">tree-augmented
   naive Bayes</NoteLink>, then <NoteLink to="averaged-one-dependence-estimators">averaged one-dependence
   estimators</NoteLink>. The two pairs are independent of each other.
@@ -67,7 +100,8 @@ normal distribution</NoteLink>. TAN uses <NoteLink to="mutual-information">mutua
 trees.
 
 Generative classifiers connect to several other topics. A <NoteLink to="gaussian-mixture-model" /> is QDA with the
-labels unobserved. The posterior of LDA has the same form as <NoteLink to="logistic-regression">logistic
-regression</NoteLink> and, for $K$ classes, <NoteLink to="multinomial-logistic-regression">multinomial logistic
-regression</NoteLink>. <NoteLink to="hidden-markov-model">Hidden Markov models</NoteLink> in
-<NoteLink to="structured-prediction">structured prediction</NoteLink> are generative classifiers for sequences.
+labels unobserved, and MDA is a Gaussian mixture per class with the class labels observed. The posterior of LDA has the
+same form as <NoteLink to="logistic-regression">logistic regression</NoteLink> and, for $K$ classes,
+<NoteLink to="multinomial-logistic-regression">multinomial logistic regression</NoteLink>.
+<NoteLink to="hidden-markov-model">Hidden Markov models</NoteLink> in <NoteLink to="structured-prediction">structured
+prediction</NoteLink> are generative classifiers for sequences.

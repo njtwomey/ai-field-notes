@@ -1,26 +1,170 @@
 ---
 title: 'Lottery ticket hypothesis'
 kind: concept
-summary: 'A dense network contains sparse subnetworks that, reset to their original initial weights, train to the dense network''s accuracy. Iterative magnitude pruning finds them; in larger networks the weights must be rewound to an early iteration instead of initialisation.'
-tags: [training, sparsity, initialisation]
+summary: 'The hypothesis that a randomly initialised dense network contains sparse subnetworks which, trained alone from their original initial weights, match its accuracy. Iterative magnitude pruning finds them; larger networks need the weights rewound to early in training instead.'
+tags: [training, sparsity, initialisation, worked-example]
 aliases: ['lottery ticket', 'winning ticket', 'iterative magnitude pruning', 'weight rewinding']
 requires: [pruning-and-sparsity, weight-initialisation]
-related: [depth-versus-width]
-references: []
-status: stub
-updated: 2026-10-17
+related: [depth-versus-width, loss-landscape-and-mode-connectivity, knowledge-distillation]
+references: [frankle2019, frankle2020lmc, liu2019rethinking, zhou2019supermask, malach2020, lee2019snip, frankle2021missing, han2015]
+status: draft
+updated: 2026-12-05
 ---
 
+import { LotteryTickets } from './LotteryTickets'
+
 <Definition>
-To be written.
+A **subnetwork** of a network with parameters $\thetavec \in \reals^{d}$ is given by a mask $\mvec \in \{0, 1\}^{d}$: it
+uses the parameters $\mvec \odot \thetavec$ and trains only the entries where $m_i = 1$. The **lottery ticket
+hypothesis** states that a randomly initialised dense network, with initial parameters $\thetavec_0$, contains a
+subnetwork $\mvec$ with far fewer parameters which, trained in isolation from $\mvec \odot \thetavec_0$, reaches the
+test accuracy of the dense network in at most as many steps <Cite id="frankle2019" />. Such a subnetwork is a **winning
+ticket**. **Iterative magnitude pruning** is the procedure that finds them.
 </Definition>
 
 ## Intuition
 
+<NoteLink to="pruning-and-sparsity">Pruning</NoteLink> removes most of the weights of a trained network with little
+loss of accuracy. The pruned architecture is small, yet training it from a fresh random initialisation usually gives a
+worse network than pruning the large one. Frankle and Carbin found that the same sparse architecture trains well if it
+starts from the initial values its surviving weights had in the dense network. The initial draw, not only the
+architecture, decided which subnetwork would learn.
+
+The name comes from a lottery. A dense network with $d$ weights contains about $2^{d}$ subnetworks, each with its own
+random initial weights. Training the dense network is like buying all those tickets at once: some subnetwork happens to
+have an initialisation that suits the task, and <NoteLink to="gradient-descent">gradient descent</NoteLink> amplifies
+it. Magnitude pruning after training reads off which weights grew large, and so identifies the ticket.
+
 ## Details
+
+### Iterative magnitude pruning
+
+Let $p \in (0, 1)$ be the fraction of surviving weights pruned per round and $R$ the number of rounds.
+
+1. Draw the initial parameters $\thetavec_0$ and set the mask $\mvec = \ones$.
+2. Train the masked network from $\mvec \odot \thetavec_0$ for $T$ steps, giving $\thetavec_T$.
+3. Among the weights with $m_i = 1$, set $m_i = 0$ for the fraction $p$ with the smallest $\abs{\theta_{T,i}}$. Biases
+   and normalisation parameters are usually never pruned.
+4. Reset the surviving weights to their initial values: the next round starts from $\mvec \odot \thetavec_0$.
+5. Repeat steps 2 to 4 for $R$ rounds; the last mask with $\mvec \odot \thetavec_0$ is the ticket.
+
+After $r$ rounds a fraction $(1 - p)^r$ of the weights remains. Pruning gradually matters: Frankle and Carbin found that
+iterative pruning finds smaller winning tickets than removing the same fraction in one round
+<Cite id="frankle2019" />. The ranking can be global, across all layers at once, so that layers lose different
+fractions, or layerwise, with the same fraction per layer. The cost is $R$ full training runs.
+
+### Controls
+
+A ticket's accuracy means little alone. Two controls separate what the mask carries from what the initial weights
+carry.
+
+- **Random reinitialisation.** Train the same mask from a fresh draw $\mvec \odot \thetavec_0'$. If this does as well,
+  the architecture found by pruning, not the initial values, explains the result.
+- **Random pruning.** Train a random mask with the same number of weights per layer from $\thetavec_0$. If this does as
+  well, neither the mask nor the initialisation matters at that sparsity.
+
+On <Gloss name="mlp">fully connected networks</Gloss> for <Gloss name="mnist" /> and
+<NoteLink to="convolutional-networks">convolutional networks</NoteLink> for <Gloss name="cifar-10" />, Frankle and
+Carbin found winning tickets of 10% to 20% of the original size or less, which trained faster than the dense network and
+reached higher test accuracy. Reinitialised tickets learned more slowly and lost accuracy sooner as sparsity grew
+<Cite id="frankle2019" />.
+
+### Rewinding
+
+For deeper networks, such as <Gloss name="resnet">residual networks</Gloss> on <Gloss name="imagenet" />, resetting to
+$\thetavec_0$ does not find matching subnetworks at useful sparsities. Resetting instead to $\thetavec_k$, the weights
+after $k$ steps of training the dense network, does. The working values of $k$ coincide with the point at which the
+network becomes stable to the noise of stochastic gradients: two copies trained from $\thetavec_k$ with different
+minibatch orders end in minima joined by a straight path of low loss <Cite id="frankle2020lmc" />. This is linear mode
+connectivity; see <NoteLink to="loss-landscape-and-mode-connectivity">loss landscape and mode connectivity</NoteLink>.
+The ticket is then a subnetwork that, from early in training, follows the dense network into the same basin.
+
+### What the mask carries
+
+Later work found that the mask carries much of the effect. Masks found by pruning, applied to an untrained network with
+the original initial values, already classify far above chance: about 86% on MNIST and 41% on CIFAR-10 with no training
+of the weights. Keeping only the signs of the initial weights, with magnitudes redrawn, preserves most of a ticket's
+trainability <Cite id="zhou2019supermask" />. Liu et al. found that, with the larger
+<Gloss name="learning-rate">learning rates</Gloss> standard for convolutional networks, a ticket's original initial
+values give no advantage over a random reinitialisation <Cite id="liu2019rethinking" />.
+
+Theory gives an existence result. A randomly initialised network sufficiently wider than a target network contains,
+with high probability, a subnetwork that approximates the target without any training. This **strong lottery ticket
+hypothesis** is proved for fully connected <Gloss name="relu" /> networks <Cite id="malach2020" />.
+
+Finding tickets without training first would make the idea useful for compression. Methods that prune at
+initialisation, such as SNIP, which scores each weight by $\abs{w_i\,\partial\Lcal/\partial w_i}$ on one batch
+<Cite id="lee2019snip" />, beat random pruning but fall short of magnitude pruning after training. Shuffling the
+surviving weights within each layer does not hurt them, so what they find is mainly a fraction to keep per layer
+<Cite id="frankle2021missing" />.
 
 ## Worked example
 
+**One round by hand.** A layer has five weights. Their initial values and their values after training are
+
+| Weight $i$                 | 1      | 2       | 3      | 4       | 5      |
+| -------------------------- | ------ | ------- | ------ | ------- | ------ |
+| initial $\theta_{0,i}$     | $0.5$  | $-0.3$  | $0.8$  | $-0.1$  | $0.2$  |
+| trained $\theta_{T,i}$     | $1.2$  | $-0.05$ | $0.9$  | $-0.6$  | $0.1$  |
+| $\abs{\theta_{T,i}}$ rank  | 1      | 5       | 2      | 3       | 4      |
+
+Pruning $p = 0.4$ removes the two smallest trained magnitudes, weights 2 ($0.05$) and 5 ($0.1$), so
+$\mvec = (1, 0, 1, 1, 0)$. The ranking uses the trained values: weight 4 started smallest, at $0.1$ in magnitude, and
+survives because training grew it to $0.6$. Rewinding gives the starting point of the next round,
+$\mvec \odot \thetavec_0 = (0.5, 0, 0.8, -0.1, 0)$. The random reinitialisation control would instead start from
+$\mvec \odot \thetavec_0'$ for a fresh draw $\thetavec_0'$.
+
+**Rounds and cost.** With $p = 0.2$, the rate Frankle and Carbin used for fully connected layers, 10 rounds leave
+$0.8^{10} = 10.7\%$ of the weights, and reaching $5\%$ takes $\lceil \ln 0.05/\ln 0.8 \rceil = 14$ rounds, so
+14 trainings of the network.
+
+**A network on two spirals.** The figure runs the procedure with the engine's `iterativeMagnitudePruning` on a network
+with two hidden layers of 32 ReLU units, 1152 weights, trained by full-batch <NoteLink to="adam">Adam</NoteLink> for 150
+steps per round on 200 points of two spirals. Each round prunes 40% of the surviving weights globally; the controls use
+the engine's `rewind` for the reinitialisation and a random mask with each layer's count for random pruning.
+
+<LotteryTickets />
+
+With the defaults:
+
+| Weights remaining              | 100%  | 60%   | 36%   | 21.6% | 13.0% | 7.8%  | 4.7%  |
+| ------------------------------ | ----- | ----- | ----- | ----- | ----- | ----- | ----- |
+| winning ticket                 | 0.928 | 0.923 | 0.928 | 0.844 | 0.838 | 0.868 | 0.700 |
+| same mask, fresh weights       |       | 0.948 | 0.933 | 0.924 | 0.685 | 0.555 | 0.568 |
+| random mask, original weights  |       | 0.925 | 0.899 | 0.670 | 0.653 | 0.500 | 0.500 |
+
+1. **Down to 60%.** All three match the dense network's $0.93$. This network has more weights than two spirals need.
+2. **The random mask fails first.** At $36\%$ it scores $0.90$, and with $21.6\%$ of the weights it falls to $0.67$,
+   while both pruned masks still score above $0.92$. The mask found by magnitude pruning carries information about
+   which connections matter.
+3. **The initial values matter next.** The same masks trained from fresh weights fall to $0.69$ at $13\%$ and to
+   $0.56$ at $7.8\%$. The winning tickets stay between $0.84$ and $0.87$ down to $7.8\%$ and score $0.70$ at $4.7\%$.
+   The pruned architecture alone is not enough; the surviving weights must start from their original values.
+4. **Where the weights go.** At $4.7\%$ the final mask keeps 54 weights: 17% of the input layer, 3% of the
+   hidden-to-hidden layer and 23% of the output layer. Global ranking prunes the large middle layer hardest.
+
+Seeds 2 to 4 give the same order. In all three the ticket beats the reinitialised mask at every sparsity of $21.6\%$
+and below, by $0.05$ to $0.23$, and the random mask is the worst from $21.6\%$ down. This agrees with Frankle and
+Carbin's results on small networks <Cite id="frankle2019" />.
+
 ## Assumptions
 
+- **A fixed training procedure.** A ticket is a ticket for one optimiser, learning rate, schedule and number of steps.
+  The same mask and initialisation can lose under a larger learning rate <Cite id="liu2019rethinking" />.
+- **Magnitude is a proxy for importance.** Pruning by $\abs{\theta_{T,i}}$ assumes that small trained weights matter
+  least. This holds well enough for weights in layers of similar scale, which is why layerwise and global ranking can
+  give different tickets when layers differ in scale.
+- **Matching is measured at a sparsity.** The hypothesis claims that a matching ticket exists, not that one exists at
+  every sparsity: below some size every method fails.
+
 ## Pitfalls
+
+- **Confusing the hypothesis with a compression method.** Iterative magnitude pruning trains the network $R$ times to
+  find one ticket, so it costs more than training the dense network. Its value is scientific: it shows how much of a
+  dense network's capacity training uses. Practical sparse models come from pruning with fine-tuning instead.
+- **Unstructured sparsity is not speed.** A ticket's zeros are scattered, and general hardware multiplies dense
+  blocks; see <NoteLink to="pruning-and-sparsity">pruning and sparsity</NoteLink> for structured and 2:4 patterns.
+- **Skipping the controls.** Without the random-reinitialisation and random-pruning controls, a sparse network that
+  trains well says nothing about initialisation.
+- **Resetting to step 0 in large networks.** For deep networks resetting to $\thetavec_0$ fails at moderate sparsity;
+  rewinding to an early step is required <Cite id="frankle2020lmc" />.

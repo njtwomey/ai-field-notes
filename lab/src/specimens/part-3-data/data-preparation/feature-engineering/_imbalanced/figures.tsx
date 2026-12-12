@@ -1,29 +1,47 @@
 /**
- * Resampling for imbalanced classes: two overlapping Gaussian classes with a rare positive class, resampled by random
- * over- or under-sampling, SMOTE, borderline-SMOTE, ADASYN or Tomek-link cleaning (`aifn-methods/learning/preprocessing`),
- * then a logistic regression fitted to the original and to the resampled data, scored on a large held-out sample
- * with the same imbalance (`aifn/learning/metrics`).
+ * Resampling for imbalanced classes: two overlapping Gaussian classes with a rare positive class (omai `makeBlobs`),
+ * resampled by random over- or under-sampling, SMOTE, borderline-SMOTE, ADASYN or Tomek-link cleaning
+ * (`omai-engine/learn/preprocessing`), then a logistic regression (`linearModel`, binomial) fitted to the original
+ * and to the resampled data, scored on a large held-out sample with the same imbalance (`omai-engine/metrics`).
  */
-import { useMemo } from 'react'
-import { gaussians } from 'aifn-methods/data/synthetic'
-import { logisticRegression } from 'aifn-methods/learning/generalised/glm'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { makeBlobs } from 'omai-engine/datasets'
 import {
   adasyn,
+  borderlineSamples,
   borderlineSmote,
-  borderStatus,
-  randomOverSample,
-  randomUnderSample,
-  removeTomekLinks,
+  randomOverSampler,
+  randomUnderSampler,
   smote,
+  tomekLinks,
   type Resampled,
-} from 'aifn-methods/learning/preprocessing'
-import { child, stream } from 'aifn-compute/foundation/random'
-import { fromData, toFlat, type Tensor } from 'aifn-compute/foundation/tensor'
-import { dataset } from 'aifn-compute/learning/estimators'
-import { auroc, averagePrecision, balancedAccuracy, precision, recall } from 'aifn-compute/learning/metrics'
-import { Figure } from 'aifn-render/layout'
-import { choice, float, int, row, setting, slider, useComputed, useFigureState } from 'aifn-render/state'
-import { Contours, formatNumber, Plot, Plots, Points, Raster, Readout, Segments, useAxis } from 'aifn-render/viz'
+} from 'omai-engine/learn/preprocessing'
+import { linearModel } from 'omai-engine/linear'
+import {
+  averagePrecisionScore,
+  balancedAccuracyScore,
+  precisionScore,
+  recallScore,
+  rocAucScore,
+} from 'omai-engine/metrics'
+import { kNearest } from 'omai-engine/numerics/spatial'
+import { keyFromPath } from 'omai-engine/random'
+import { toArray, toFlat } from 'omai-engine/tensor'
+import { cartesian, contours, heatmap, lines, points, type PointSet } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { formatNumber } from 'omai-render/theme'
+import {
+  ControlPanel,
+  FigureFrame,
+  NumberField,
+  Readouts,
+  ResponsiveChart,
+  Select,
+  Toggle,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { slot } from '@lab/kit/plot/data'
 
 const fmt = (v: number, digits = 3) => (Number.isFinite(v) ? formatNumber(Number(v.toPrecision(digits))) : '—')
 
@@ -41,188 +59,297 @@ type Method = (typeof METHODS)[number]['value']
 const BOX = 4.5
 const G = 60
 const GRID_X = Array.from({ length: G }, (_, i) => -BOX + (2 * BOX * i) / (G - 1))
-const GRID = fromData(
-  Float64Array.from({ length: G * G * 2 }, (_, k) => {
-    const cell = k >> 1
-    return k % 2 === 0 ? GRID_X[cell % G] : GRID_X[Math.floor(cell / G)]
-  }),
-  [G * G, 2],
-)
+/** Grid rows: cell i·G + j is (GRID_X[j], GRID_X[i]). */
+const GRID = Array.from({ length: G * G }, (_, cell) => [GRID_X[cell % G], GRID_X[Math.floor(cell / G)]])
 
-function resample(method: Method, s: ReturnType<typeof stream>, x: Tensor, y: Tensor, k: number): Resampled | null {
+type Rows = number[][]
+interface Data {
+  readonly x: Rows
+  readonly y: number[]
+}
+
+/** Two unit-variance Gaussian classes d′ apart along x₁ (aifn's gaussians: means (∓d′/2, 0)). */
+function classes(path: string, counts: [number, number], separation: number): Data {
+  const d = makeBlobs(keyFromPath(0, path), {
+    centers: [
+      [-separation / 2, 0],
+      [separation / 2, 0],
+    ],
+    counts,
+    sd: 1,
+  }).data
+  return { x: toArray(d.x) as Rows, y: toFlat(d.y) }
+}
+
+function resample(method: Method, data: Data, k: number, seed: number): Resampled | null {
+  const key = keyFromPath(0, `lab/imbalance/resample/${seed}`)
   switch (method) {
     case 'none':
       return null
     case 'over':
-      return randomOverSample(s, x, y)
+      return randomOverSampler().fitResample(data, { key })
     case 'under':
-      return randomUnderSample(s, x, y)
+      return randomUnderSampler().fitResample(data, { key })
     case 'smote':
-      return smote(s, x, y, { k })
+      return smote({ kNeighbors: k }).fitResample(data, { key })
     case 'borderline':
-      return borderlineSmote(s, x, y, { k })
+      return borderlineSmote({ kNeighbors: k }).fitResample(data, { key })
     case 'adasyn':
-      return adasyn(s, x, y, { k })
+      return adasyn({ kNeighbors: k }).fitResample(data, { key })
     case 'tomek':
-      return removeTomekLinks(x, y)
+      return tomekLinks().fitResample(data, { key })
   }
 }
 
-/** Points of a row-major [n × 2] tensor at the given rows, as columns. */
-const pick = (x: Float64Array, rows: readonly number[]) => ({
-  x: rows.map((i) => x[2 * i]),
-  y: rows.map((i) => x[2 * i + 1]),
-})
+/** The value after it has stopped changing for `ms` (aifn useComputed mode 'release'). */
+function useSettled<T>(value: T, ms = 150): T {
+  const [settled, setSettled] = useState(value)
+  useEffect(() => {
+    const id = setTimeout(() => setSettled(value), ms)
+    return () => clearTimeout(id)
+  }, [value, ms])
+  return settled
+}
+
+const pick = (x: Rows, rows: readonly number[]) => ({ x: rows.map((i) => x[i][0]), y: rows.map((i) => x[i][1]) })
 
 export function ResamplingSpecimen() {
-  const state = useFigureState({
-    data: row('1 · data', {
-      majority: int(400, { ge: 10, le: 5000, suggestions: [200, 400, 1000], label: 'majority points' }),
-      minority: int(25, { ge: 2, le: 2000, suggestions: [10, 25, 50, 100], label: 'minority points' }),
-      separation: slider(0.5, 5, 2, { step: 0.1, label: 'class separation d′' }),
-      seed: int(1, { ge: 0, le: 9999, label: 'seed' }),
-    }),
-    method: row('2 · resampling', {
-      method: choice(METHODS, 'smote', { label: 'method' }),
-      k: int(5, { ge: 1, le: 30, suggestions: [1, 3, 5, 10], label: 'neighbours k (SMOTE family)' }),
-      l2: float(1, { ge: 0, suggestions: [0, 0.1, 1, 10], label: 'logistic L2 penalty' }),
-    }),
-    show: row('3 · show', {
-      parents: setting(true, 'segments to the parents'),
-      border: setting(false, 'borderline status'),
-    }),
+  const t = useTokens()
+  const { values, set } = useParams({
+    majority: 400,
+    minority: 25,
+    separation: 2,
+    seed: 1,
+    method: 'smote' as Method,
+    k: 5,
+    l2: 1,
+    parents: true as boolean,
+    border: false as boolean,
   })
-  const { majority, minority, separation, seed } = state.data
-  const { method, k, l2 } = state.method
-  const data = useMemo(() => {
-    const train = gaussians(stream(`imbalance/${seed}`), { n: [majority, minority], separation })
-    const test = gaussians(child(stream(`imbalance/${seed}`), 'test'), {
-      n: [20 * majority, 20 * minority],
-      separation,
-    })
-    return { train, test }
-  }, [majority, minority, separation, seed])
-  const result = useComputed(
-    () => {
-      const { x, y } = data.train
-      const r = resample(method as Method, stream(`resample/${seed}`), x, y as Tensor, k)
-      const fitOn = (xs: Tensor, ys: Tensor) => logisticRegression({ l2 }).fit(dataset(xs, ys))
-      const base = fitOn(x, y as Tensor)
-      const model = r ? fitOn(r.x, r.y) : base
-      const yTest = Array.from(toFlat(data.test.y as Tensor))
-      const score = (m: typeof base) => {
-        const p = toFlat(m.expect(data.test.x))
-        const decided = Array.from(p, (v) => (v > 0.5 ? 1 : 0))
-        return {
-          recall: recall(yTest, decided, { positive: 1, zeroDivision: 0 }),
-          precision: precision(yTest, decided, { positive: 1, zeroDivision: 0 }),
-          balanced: balancedAccuracy(yTest, decided),
-          auroc: auroc(yTest, Array.from(p)),
-          ap: averagePrecision(yTest, Array.from(p)),
-        }
-      }
-      const field = (m: typeof base) => {
-        const p = toFlat(m.expect(GRID))
-        return Array.from({ length: G }, (_, i): number[] => Array.from(p.slice(i * G, (i + 1) * G)) as number[])
-      }
-      return { r, before: score(base), after: score(model), field: field(model), baseField: field(base) }
-    },
-    [data, method, k, l2, seed],
-    { mode: 'release' },
+  const { majority, minority, separation, seed, method, k, l2 } = values
+  const data = useMemo(
+    () => ({
+      train: classes(`lab/imbalance/${seed}`, [majority, minority], separation),
+      test: classes(`lab/imbalance/${seed}/test`, [20 * majority, 20 * minority], separation),
+    }),
+    [majority, minority, separation, seed],
   )
-  const { r, before, after, field, baseField } = result.value
-  const X = useMemo(() => Float64Array.from(toFlat(data.train.x)), [data])
-  const Y = useMemo(() => Array.from(toFlat(data.train.y as Tensor)), [data])
+  const inputs = useMemo(() => ({ data, method, k, l2, seed }), [data, method, k, l2, seed])
+  const settled = useSettled(inputs)
+  const result = useMemo(() => {
+    const { data: d, method: m, k: kk, l2: penalty, seed: s } = settled
+    const r = resample(m, d.train, kk, s)
+    const fitOn = (x: Rows, y: number[]) => linearModel({ family: 'binomial', alpha: penalty }).fit({ x, y })
+    const base = fitOn(d.train.x, d.train.y)
+    const model = r ? fitOn(toArray(r.x) as Rows, toFlat(r.y)) : base
+    const yTest = d.test.y
+    const proba = (fitted: typeof base, x: Rows) => {
+      const predict = fitted.predictProba
+      if (predict === undefined) throw new Error('the binomial linear model has no predictProba')
+      return (toArray(predict(x)) as Rows).map((row) => row[1])
+    }
+    const score = (fitted: typeof base) => {
+      const p = proba(fitted, d.test.x)
+      const decided = p.map((v) => (v > 0.5 ? 1 : 0))
+      return {
+        recall: recallScore(yTest, decided, { zeroDivision: 0 }).estimate.value,
+        precision: precisionScore(yTest, decided, { zeroDivision: 0 }).estimate.value,
+        balanced: balancedAccuracyScore(yTest, decided).estimate.value,
+        auroc: rocAucScore(yTest, p).estimate.value,
+        ap: averagePrecisionScore(yTest, p).estimate.value,
+      }
+    }
+    const field = (fitted: typeof base) => {
+      const p = proba(fitted, GRID)
+      return Array.from({ length: G }, (_, i) => p.slice(i * G, (i + 1) * G))
+    }
+    return { r, before: score(base), after: score(model), field: field(model), baseField: field(base), train: d.train }
+  }, [settled])
+  const { r, before, after, field, baseField, train } = result
+  const stale = settled !== inputs
+  const X = train.x
+  const Y = train.y
+  const kept = useMemo(() => (r ? new Set(Array.from(r.indices).filter((i) => i >= 0)) : null), [r])
   const rowsOf = (c: number) => Y.flatMap((v, i) => (v === c ? [i] : []))
-  const kept = useMemo(() => (r ? new Set(Array.from(r.origin).filter((i) => i >= 0)) : null), [r])
   const majorityRows = rowsOf(0)
   const minorityRows = rowsOf(1)
   const removed = kept ? Y.flatMap((_, i) => (kept.has(i) ? [] : [i])) : []
   const synthetic = useMemo(() => {
-    if (!r) return null
-    const RX = toFlat(r.x)
-    const n0 = r.origin.length - r.synthetic.base.length
+    if (!r?.synthetic) return null
+    const RX = toArray(r.x) as Rows
+    const { base, neighbour } = r.synthetic
+    const n0 = RX.length - base.length
     const pts = { x: [] as number[], y: [] as number[] }
-    const segs: { from: readonly [number, number]; to: readonly [number, number] }[] = []
-    for (let s = 0; s < r.synthetic.base.length; s++) {
-      pts.x.push(RX[2 * (n0 + s)])
-      pts.y.push(RX[2 * (n0 + s) + 1])
+    const seg = { x: [] as number[], y: [] as number[] }
+    for (let s = 0; s < base.length; s++) {
+      pts.x.push(RX[n0 + s][0])
+      pts.y.push(RX[n0 + s][1])
       if (s < 150) {
-        const b = r.synthetic.base[s]
-        const nb = r.synthetic.neighbour[s]
-        segs.push({ from: [X[2 * b], X[2 * b + 1]], to: [X[2 * nb], X[2 * nb + 1]] })
+        const b = X[base[s]]
+        const nb = X[neighbour[s]]
+        seg.x.push(b[0], nb[0], Number.NaN)
+        seg.y.push(b[1], nb[1], Number.NaN)
       }
     }
-    return { pts, segs }
+    return { pts, seg }
   }, [r, X])
   const border = useMemo(() => {
-    if (!state.show.border) return null
-    const b = borderStatus(data.train.x, data.train.y as Tensor, 1, 10)
-    const of = (s: string) => Array.from(b.rows).filter((_, i) => b.status[i] === s)
-    return { danger: of('danger'), noise: of('noise') }
-  }, [data, state.show.border])
-  const x1 = useAxis({ label: 'x₁', range: [-BOX, BOX] })
-  const x2 = useAxis({ label: 'x₂', range: [-BOX, BOX], equal: x1 })
-  const counts = r ? [0, 1].map((c) => Array.from(toFlat(r.y)).filter((v) => v === c).length) : [majority, minority]
+    if (!values.border) return null
+    const m = 10
+    const danger = borderlineSamples(X, Y, 1, m)
+    // Noise: minority points all of whose m nearest neighbours are in the other class.
+    const nb = toArray(kNearest(X, undefined, m, { excludeSelf: true }).indices) as Rows
+    const noise = minorityRows.filter((i) => nb[i].every((j) => Y[j] !== 1))
+    return { danger, noise }
+  }, [X, Y, minorityRows, values.border])
+  const counts = r
+    ? [0, 1].map((c) => toFlat(r.y).filter((v) => v === c).length)
+    : [train.y.length - minorityRows.length, minorityRows.length]
   const minorityShown = pick(X, kept ? minorityRows.filter((i) => kept.has(i)) : minorityRows)
   const majorityShown = pick(X, kept ? majorityRows.filter((i) => kept.has(i)) : majorityRows)
-  const metric = (label: string, key: keyof typeof before) => (
-    <Readout label={label} value={`${fmt(before[key])} → ${fmt(after[key])}`} />
+  const axes = { x: { label: 'x₁', limits: [-BOX, BOX] as const }, y: { label: 'x₂', limits: [-BOX, BOX] as const } }
+  const buildData = useCallback(
+    (fig: Figure) => {
+      const sets: PointSet[] = [
+        { name: 'majority', ...majorityShown, colour: slot(t, 0), size: 4, opacity: 0.7 },
+        { name: 'minority', ...minorityShown, colour: slot(t, 1), size: 6 },
+      ]
+      if (removed.length)
+        sets.push({ name: 'removed', ...pick(X, removed), colour: t.muted, symbol: 'diamond', size: 7 })
+      if (synthetic && synthetic.pts.x.length)
+        sets.push({ name: 'synthetic', ...synthetic.pts, colour: slot(t, 1), symbol: 'triangle', size: 5 })
+      if (border?.danger.length)
+        sets.push({ name: 'danger', ...pick(X, border.danger), colour: t.fg, symbol: 'rect', size: 9 })
+      if (border?.noise.length)
+        sets.push({ name: 'noise', ...pick(X, border.noise), colour: t.fg, symbol: 'triangle', size: 9 })
+      return cartesian(
+        [
+          ...(synthetic && values.parents && synthetic.seg.x.length
+            ? [lines([{ name: 'parents', ...synthetic.seg, colour: t.muted, width: 0.6 }])]
+            : []),
+          points(sets),
+        ],
+        { figure: fig, aspect: 'equal', title: 'training data after resampling', ...axes },
+      )
+    },
+    [majorityShown, minorityShown, removed, synthetic, border, values.parents, X, t],
   )
+  const surface = useMemo(
+    () => heatmap(field, { x: GRID_X, y: GRID_X, ramp: 'blues', range: [0, 1], label: 'P(minority)', opacity: 0.75 }),
+    [field],
+  )
+  const buildField = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          surface,
+          contours(field, { x: GRID_X, y: GRID_X, levels: [0.5], colour: t.fg, labels: false }),
+          contours(baseField, { x: GRID_X, y: GRID_X, levels: [0.5], colour: slot(t, 2), labels: false }),
+          points([{ name: 'minority', ...minorityShown, colour: slot(t, 1), size: 4 }]),
+        ],
+        { figure: fig, aspect: 'equal', title: 'P(minority | x): resampled fit and the original boundary', ...axes },
+      ),
+    [surface, field, baseField, minorityShown, t],
+  )
+  const metric = (label: string, key: keyof typeof before) => ({
+    label,
+    value: `${fmt(before[key])} → ${fmt(after[key])}`,
+  })
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Resampling a rare class"
       purpose="Over-sampling and SMOTE add minority points and under-sampling removes majority ones, which moves a classifier's boundary towards the majority class: recall of the rare class rises and precision falls, while the ranking measures (AUROC, average precision) barely move, because resampling mostly shifts the threshold."
-      state={state}
-      defaultSize="L"
-      readouts={{
-        'training counts (majority / minority)': (
-          <>
-            <Readout label="before" value={`${majority} / ${minority}`} />
-            <Readout label="after" value={`${counts[0]} / ${counts[1]}`} />
-            <Readout label="synthetic" value={r ? r.synthetic.base.length : 0} />
-            <Readout label="removed" value={removed.length} />
-          </>
-        ),
-        'held-out, original → resampled fit': (
-          <>
-            {metric('minority recall', 'recall')}
-            {metric('precision', 'precision')}
-            {metric('balanced accuracy', 'balanced')}
-            {metric('AUROC', 'auroc')}
-            {metric('average precision', 'ap')}
-          </>
-        ),
-      }}
-      caption="aifn gaussians draws two Gaussian classes d′ apart; the resampler of the method row is applied to the training set and logisticRegression is fitted to it. Left: the training data after resampling, majority (slot 0) and minority (slot 1) points, synthetic points (their own marker) with segments to their two parents (the first 150), removed points in grey, and optionally the borderline status of minority points (danger and noise, ink markers). Right: P(minority | x) of the resampled fit with its ½ contour (ink) and the original fit's ½ contour (coloured line). Scores are on a held-out sample twenty times larger with the same imbalance, at threshold ½."
+      controls={
+        <div className="flex w-full flex-col gap-3">
+          <ControlPanel title="1 · data" columns={4}>
+            <NumberField
+              label="majority points"
+              value={majority}
+              onChange={(v) => set({ majority: v })}
+              min={10}
+              max={5000}
+              integer
+              ladder={[200, 400, 1000]}
+            />
+            <NumberField
+              label="minority points"
+              value={minority}
+              onChange={(v) => set({ minority: v })}
+              min={2}
+              max={2000}
+              integer
+              ladder={[10, 25, 50, 100]}
+            />
+            <NumberField
+              label="class separation d′"
+              value={separation}
+              onChange={(v) => set({ separation: v })}
+              min={0.5}
+              max={5}
+              step={0.1}
+            />
+            <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={0} max={9999} integer />
+          </ControlPanel>
+          <ControlPanel title="2 · resampling" columns={3}>
+            <Select label="method" value={method} options={METHODS} onChange={(m) => set({ method: m })} />
+            <NumberField
+              label="neighbours k (SMOTE family)"
+              value={k}
+              onChange={(v) => set({ k: v })}
+              min={1}
+              max={30}
+              integer
+              ladder={[1, 3, 5, 10]}
+            />
+            <NumberField
+              label="logistic L2 penalty"
+              value={l2}
+              onChange={(v) => set({ l2: v })}
+              min={0}
+              ladder={[0, 0.1, 1, 10]}
+            />
+          </ControlPanel>
+          <ControlPanel title="3 · show" columns={2}>
+            <Toggle label="segments to the parents" value={values.parents} onChange={(v) => set({ parents: v })} />
+            <Toggle label="borderline status" value={values.border} onChange={(v) => set({ border: v })} />
+          </ControlPanel>
+        </div>
+      }
+      caption="Two unit-variance Gaussian classes d′ apart (omai makeBlobs); the resampler of the method row is applied to the training set and a binomial linearModel is fitted to it. Left: the training data after resampling, majority (slot 0) and minority (slot 1) points, synthetic points (their own marker) with segments to their two parents (the first 150), removed points in grey, and optionally the borderline status of minority points (danger and noise, ink markers). Right: P(minority | x) of the resampled fit with its ½ contour (ink) and the original fit's ½ contour (coloured line). Scores are on a held-out sample twenty times larger with the same imbalance, at threshold ½."
     >
-      <Plots cols={2}>
-        <Plot x={x1} y={x2} title="training data after resampling">
-          <Points name="majority" x={majorityShown.x} y={majorityShown.y} slot={0} thin />
-          <Points name="minority" x={minorityShown.x} y={minorityShown.y} slot={1} size={6} />
-          {removed.length > 0 && <Points name="removed" {...pick(X, removed)} muted shape={4} size={7} />}
-          {synthetic && state.show.parents && <Segments segments={synthetic.segs} width={0.6} />}
-          {synthetic && synthetic.pts.x.length > 0 && (
-            <Points name="synthetic" x={synthetic.pts.x} y={synthetic.pts.y} slot={1} shape={3} size={5} />
-          )}
-          {border && <Points name="danger" {...pick(X, border.danger)} emphasis shape={1} size={9} />}
-          {border && <Points name="noise" {...pick(X, border.noise)} emphasis shape={2} size={9} />}
-        </Plot>
-        <Plot x={x1} y={x2} title="P(minority | x): resampled fit and the original boundary">
-          <Raster
-            x={GRID_X}
-            y={GRID_X}
-            z={field}
-            scale="sequential"
-            range={[0, 1]}
-            valueLabel="P(minority)"
-            fillOpacity={0.75}
-            boundary={0.5}
-          />
-          <Contours x={GRID_X} y={GRID_X} z={baseField} levels={[0.5]} labels={false} slot={2} />
-          <Points name="minority" x={minorityShown.x} y={minorityShown.y} slot={1} size={4} />
-        </Plot>
-      </Plots>
-    </Figure>
+      <div className="flex flex-col gap-3" style={{ opacity: stale ? 0.6 : 1, transition: 'opacity 150ms' }}>
+        <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
+          <ResponsiveChart square build={buildData} />
+          <ResponsiveChart square build={buildField} />
+        </div>
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+          <div>
+            <div className="mb-1 text-xs font-medium text-muted-foreground">training counts (majority / minority)</div>
+            <Readouts
+              items={[
+                { label: 'before', value: `${train.y.length - minorityRows.length} / ${minorityRows.length}` },
+                { label: 'after', value: `${counts[0]} / ${counts[1]}` },
+                { label: 'synthetic', value: String(r?.synthetic?.base.length ?? 0) },
+                { label: 'removed', value: String(removed.length) },
+              ]}
+            />
+          </div>
+          <div>
+            <div className="mb-1 text-xs font-medium text-muted-foreground">held-out, original → resampled fit</div>
+            <Readouts
+              items={[
+                metric('minority recall', 'recall'),
+                metric('precision', 'precision'),
+                metric('balanced accuracy', 'balanced'),
+                metric('AUROC', 'auroc'),
+                metric('average precision', 'ap'),
+              ]}
+            />
+          </div>
+        </div>
+      </div>
+    </FigureFrame>
   )
 }

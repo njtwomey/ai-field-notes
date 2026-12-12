@@ -1,28 +1,20 @@
-import { useMemo } from 'react'
-import { choice, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+
+type MethodOption = 'pca' | 'tsne' | 'umap'
+
+const METHOD_OPTIONS: { value: MethodOption; label: string }[] = [
+  { value: 'pca', label: 'PCA (Linear Variance Preservation)' },
+  { value: 'tsne', label: 't-SNE (Local Neighborhoods & Island Clustering)' },
+  { value: 'umap', label: 'UMAP (Local Topology + Global Distance Memory)' },
+]
 
 export function ProjectionForExplorationVisualizer() {
-  const state = useFigureState({
-    method: choice<'pca' | 'tsne' | 'umap'>(
-      [
-        { value: 'pca', label: 'PCA (Linear Variance Preservation)' },
-        { value: 'tsne', label: 't-SNE (Local Neighborhoods & Island Clustering)' },
-        { value: 'umap', label: 'UMAP (Local Topology + Global Distance Memory)' },
-      ],
-      'tsne',
-      { label: 'projection algorithm' },
-    ),
-    perplexity: slider(5, 80, 30, {
-      step: 5,
-      label: 'perplexity / n_neighbors parameter',
-    }),
-    clusterSeparation: slider(0.5, 3.0, 1.8, {
-      step: 0.25,
-      label: 'ground-truth cluster separation distance',
-    }),
-  })
+  const { values, set } = useParams({ method: 'tsne' as MethodOption, perplexity: 30, clusterSeparation: 1.8 })
 
-  const { method, perplexity, clusterSeparation } = state
+  const { method, perplexity, clusterSeparation } = values
 
   const results = useMemo(() => {
     // 3 ground-truth clusters in high-dimensional space:
@@ -92,55 +84,98 @@ export function ProjectionForExplorationVisualizer() {
     }
   }, [method, perplexity, clusterSeparation])
 
-  const axisX = useAxis({
-    label: method === 'pca' ? 'Principal Component 1 (PC1)' : `${method.toUpperCase()} Dimension 1`,
-    range: [-8, 8],
-  })
-
-  const axisY = useAxis({
-    label: method === 'pca' ? 'Principal Component 2 (PC2)' : `${method.toUpperCase()} Dimension 2`,
-    range: [-8, 8],
-  })
+  const t = useTokens()
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          points([
+            { name: 'Projected High-Dimensional Observations', x: results.x, y: results.y, colour: t.tab0, size: 7 },
+          ]),
+        ],
+        {
+          figure: fig,
+          title: '2D Projection Space',
+          x: {
+            label: method === 'pca' ? 'Principal Component 1 (PC1)' : `${method.toUpperCase()} Dimension 1`,
+            limits: [-8, 8] as [number, number],
+          },
+          y: {
+            label: method === 'pca' ? 'Principal Component 2 (PC2)' : `${method.toUpperCase()} Dimension 2`,
+            limits: [-8, 8] as [number, number],
+          },
+        },
+      ),
+    [results, method, t],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="High-Dimensional Projection & Manifold Embedding Explorer"
-      state={state}
-      hoverReadout={false}
       caption="Evaluating PCA, t-SNE, and UMAP projections on 3 high-dimensional clusters. Each method introduces distinct geometric distortions: PCA collapses non-linear bounds, while t-SNE distorts cluster scale and inter-cluster distances."
-      readouts={
+      controls={
         <>
-          <Readout label="Projection Mechanism" value={results.diagnostic} />
-          {method === 'tsne' && (
-            <Readout
-              label="Perplexity Caveat"
-              value={
-                perplexity < 15
-                  ? 'Perplexity too low: False sub-clusters generated'
-                  : perplexity > 50
-                    ? 'Perplexity high: Inter-cluster separation reduced'
-                    : 'Perplexity well-calibrated (30-50)'
-              }
-            />
-          )}
-          {method === 'pca' && (
-            <Readout
-              label="Explained Variance"
-              value="Preserves global metric distances; unable to unfold non-linear manifolds"
-            />
-          )}
-          {method === 'umap' && (
-            <Readout
-              label="Topological Preservation"
-              value="Faster scaling than t-SNE; retains broader continuum between clusters"
-            />
-          )}
+          <Select
+            label="projection algorithm"
+            value={method}
+            options={METHOD_OPTIONS}
+            onChange={(v) => set({ method: v })}
+          />
+          <NumberField
+            label="perplexity / n_neighbors parameter"
+            value={perplexity}
+            onChange={(v) => set({ perplexity: v })}
+            min={5}
+            max={80}
+            step={5}
+            integer
+          />
+          <NumberField
+            label="ground-truth cluster separation distance"
+            value={clusterSeparation}
+            onChange={(v) => set({ clusterSeparation: v })}
+            min={0.5}
+            max={3.0}
+            step={0.25}
+          />
         </>
       }
+      readouts={[
+        { label: 'Projection Mechanism', value: results.diagnostic },
+        ...(method === 'tsne'
+          ? [
+              {
+                label: 'Perplexity Caveat',
+                value:
+                  perplexity < 15
+                    ? 'Perplexity too low: False sub-clusters generated'
+                    : perplexity > 50
+                      ? 'Perplexity high: Inter-cluster separation reduced'
+                      : 'Perplexity well-calibrated (30-50)',
+              },
+            ]
+          : []),
+        ...(method === 'pca'
+          ? [
+              {
+                label: 'Explained Variance',
+                value: 'Preserves global metric distances; unable to unfold non-linear manifolds',
+              },
+            ]
+          : []),
+        ...(method === 'umap'
+          ? [
+              {
+                label: 'Topological Preservation',
+                value: 'Faster scaling than t-SNE; retains broader continuum between clusters',
+              },
+            ]
+          : []),
+      ]}
     >
-      <Plot x={axisX} y={axisY} title="2D Projection Space">
-        <Points name="Projected High-Dimensional Observations" x={results.x} y={results.y} slot={0} size={7} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

@@ -1,36 +1,52 @@
-import { Diagram, Figure, op } from 'aifn-render'
-import type { DiagramSpec } from 'aifn-render'
+import { FigureFrame } from 'omai-render/react'
+import { Diagram } from '@/components/diagram/Diagram'
+import type { DiagramSpec } from '@/components/diagram/types'
 
 const spec: DiagramSpec = {
   nodes: [
-    { id: 'docs', x: 0, y: 1, shape: 'stack', w: 2.6, h: 0.9, label: 'document collection', tone: 'neutral' },
-    { id: 'denc', x: 3.8, y: 1, w: 2.8, h: 0.9, label: 'passage encoder $\\dvec(z)$', tone: 0 },
-    { id: 'index', x: 7.4, y: 1, shape: 'stack', w: 2.6, h: 0.9, label: 'vector index', tone: 'neutral' },
-    { id: 'x', x: 0, y: 3.6, w: 1.6, h: 0.8, label: 'input $x$', tone: 'neutral' },
-    { id: 'qenc', x: 3.8, y: 3.6, w: 2.8, h: 0.9, label: 'query encoder $\\qvec(x)$', tone: 0 },
-    { id: 'topk', x: 7.4, y: 3.6, w: 2.6, h: 1, label: 'top $k$ by\n$\\dvec(z)\\transpose \\qvec(x)$', tone: 0 },
-    { id: 'gen', x: 11.8, y: 3.6, w: 3, h: 1, label: 'generator\n$p_\\theta(y \\mid x, z)$', tone: 1 },
-    op('sum', 14.4, 3.6, '$\\Sigma$'),
-    { id: 'y', x: 15.5, y: 3.6, shape: 'text', w: 0.6, label: '$y$' },
-    { id: 'suml', x: 14.4, y: 4.4, shape: 'text', small: true, label: 'sum over $z$' },
+    { id: 'docs', x: 0, y: 1, shape: 'stack', w: 2.6, h: 0.9, label: 'documents', tone: 'neutral' },
+    { id: 'chunk', x: 3.6, y: 1, w: 2.6, h: 0.9, label: 'split into chunks', tone: 0 },
+    { id: 'index', x: 7.4, y: 1, shape: 'stack', w: 3, h: 0.9, label: 'lexical and vector\nindexes', tone: 'neutral' },
+    { id: 'q', x: 0, y: 3.6, w: 2, h: 0.8, label: 'question $x$', tone: 'neutral' },
+    { id: 'ret', x: 7.4, y: 3.6, w: 3, h: 1, label: 'retrieve candidates\n(BM25 and dense)', tone: 0 },
+    { id: 'rerank', x: 11.2, y: 3.6, w: 2.8, h: 1, label: 'fuse and rerank,\nkeep top $k$', tone: 0 },
+    {
+      id: 'prompt',
+      x: 15,
+      y: 3.6,
+      w: 3,
+      h: 1.2,
+      label: 'prompt: instructions,\n$k$ chunks, question',
+      tone: 'neutral',
+    },
+    {
+      id: 'lm',
+      x: 18.8,
+      y: 3.6,
+      w: 2.6,
+      h: 1,
+      label: 'language model\n$p_{\\thetavec}(y \\mid \\text{prompt})$',
+      tone: 1,
+    },
+    { id: 'y', x: 21.6, y: 3.6, shape: 'text', w: 2, label: 'answer $y$\nwith citations' },
   ],
   edges: [
-    { from: 'docs', to: 'denc' },
-    { from: 'denc', to: 'index' },
-    { from: 'x', to: 'qenc' },
-    { from: 'qenc', to: 'topk' },
-    { from: 'index', to: 'topk', label: 'search', labelRotate: false, labelSide: 'right' },
-    { from: 'topk', to: 'gen', label: '$z$, $p_\\eta(z \\mid x)$' },
-    { from: 'gen', to: 'sum' },
-    { from: 'sum', to: 'y' },
+    { from: 'docs', to: 'chunk' },
+    { from: 'chunk', to: 'index' },
+    { from: 'q', to: 'ret', label: 'query (possibly rewritten)' },
+    { from: 'index', to: 'ret', label: 'search', labelRotate: false, labelSide: 'right' },
+    { from: 'ret', to: 'rerank' },
+    { from: 'rerank', to: 'prompt' },
+    { from: 'prompt', to: 'lm' },
+    { from: 'lm', to: 'y' },
     {
-      from: 'x:s',
-      to: 'gen:s',
+      from: 'q:s',
+      to: 'prompt:s',
       via: [
-        [0, 5.2],
-        [11.8, 5.2],
+        [0, 5.3],
+        [15, 5.3],
       ],
-      label: 'the input itself',
+      label: 'the question itself',
       labelSide: 'right',
     },
   ],
@@ -43,21 +59,24 @@ const spec: DiagramSpec = {
       around: ['docs', 'index'],
       pad: 0.35,
     },
-    { id: 'ret', label: 'retriever', tone: 0, around: ['qenc', 'topk'], pad: 0.3, labelAt: 'bottom-left' },
+    { id: 'retr', label: 'retriever', tone: 0, around: ['ret', 'rerank'], pad: 0.3, labelAt: 'bottom-left' },
   ],
 }
 
-/** Retrieval then generation: the passages are fetched by embedding similarity and marginalised out of the output. */
+/** Retrieve-then-read: chunks are indexed offline; per question, candidates are retrieved, reranked and read in the prompt. */
 export function RagDiagram() {
   return (
-    <Figure
-      title="Retrieval-augmented generation"
-      caption="Offline, every passage is embedded and stored in a vector index. Per request, the query encoder embeds the input and the index returns the k passages with the largest inner products. The generator reads the input together with each passage, and the output probability is summed over the passages, weighted by the retriever."
+    <FigureFrame
+      width="fill"
+      height="auto"
+      exportFormats={[]}
+      title="Retrieve, then read"
+      caption="Offline, the documents are split into chunks and every chunk is indexed twice: by its words for lexical search and by an embedding for nearest-neighbour search. Per question, the retriever gathers candidates from both indexes, fuses and reranks them, and keeps the best k. The prompt puts instructions, the k chunks and the question together, and the language model generates an answer that cites the chunks it used. The generator is not trained with the retriever; either can be replaced on its own."
     >
       <Diagram
         spec={spec}
-        ariaLabel="RAG pipeline: documents encoded offline into a vector index; the input is encoded, top-k passages retrieved, and a generator conditioned on input and passage produces y, marginalised over passages"
+        ariaLabel="Retrieval-augmented generation: documents are chunked and indexed offline; a question retrieves candidates from lexical and vector indexes, which are fused and reranked; the top k chunks, instructions and the question form the prompt; a language model writes the answer with citations"
       />
-    </Figure>
+    </FigureFrame>
   )
 }

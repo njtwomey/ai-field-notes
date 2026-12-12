@@ -1,4 +1,5 @@
-import { normal, stream, uniform } from 'aifn-compute/foundation/random'
+import { Generator, keyFromPath } from 'omai-engine/random'
+import { item } from 'omai-engine/tensor'
 /**
  * Seam carving on small colour images. An image is row-major RGB in [0, 1]: channel k of pixel (r, c) is
  * `rgb[3 * (r * width + c) + k]`. Every image here has H rows; widths vary as seams are removed or inserted.
@@ -26,13 +27,13 @@ type Rgb3 = [number, number, number]
 const mix = (a: Rgb3, b: Rgb3, t: number): Rgb3 => [0, 1, 2].map((k) => a[k] + (b[k] - a[k]) * t) as Rgb3
 
 function paint(f: (r: number, c: number) => Rgb3, noise = 0.008, seed = 3): Float32Array {
-  const g = stream(seed)
+  const g = new Generator(keyFromPath(0, seed))
   const out = new Float32Array(H * W * 3)
   for (let r = 0; r < H; r++)
     for (let c = 0; c < W; c++) {
       const v = f(r, c)
       // A little seeded noise breaks exact ties between equal-cost seams in flat regions.
-      for (let k = 0; k < 3; k++) out[3 * (r * W + c) + k] = Math.min(1, Math.max(0, v[k] + noise * normal(g)))
+      for (let k = 0; k < 3; k++) out[3 * (r * W + c) + k] = Math.min(1, Math.max(0, v[k] + noise * item(g.normal([]))))
     }
   return out
 }
@@ -77,17 +78,26 @@ function checkerboard(): Float32Array {
 
 /** Lines of glyph-like marks: no column is free of strokes, so every seam cuts letters. */
 function text(): Float32Array {
-  const g = stream(11)
+  const g = new Generator(11)
   const ink = new Uint8Array(H * W)
   for (let line = 0; line < 7; line++) {
     const top = 6 + line * 13
-    let c = 4 + Math.floor(uniform(g) * 6)
+    let c = 4 + Math.floor(item(g.uniform([])) * 6)
     while (c < W - 8) {
-      const letters = 2 + Math.floor(uniform(g) * 5)
+      const letters = 2 + Math.floor(item(g.uniform([])) * 5)
       for (let l = 0; l < letters && c < W - 6; l++) {
         // A 5 × 8 glyph: one or two vertical strokes and up to three horizontal bars.
-        const strokes = [uniform(g) < 0.8 ? 0 : -1, uniform(g) < 0.5 ? 4 : -1, uniform(g) < 0.2 ? 2 : -1]
-        const bars = [uniform(g) < 0.5 ? 0 : -1, uniform(g) < 0.5 ? 4 : -1, uniform(g) < 0.5 ? 7 : -1]
+        // A 5 × 8 glyph: one or two vertical strokes and up to three horizontal bars.
+        const strokes = [
+          item(g.uniform([])) < 0.8 ? 0 : -1,
+          item(g.uniform([])) < 0.5 ? 4 : -1,
+          item(g.uniform([])) < 0.2 ? 2 : -1,
+        ]
+        const bars = [
+          item(g.uniform([])) < 0.5 ? 0 : -1,
+          item(g.uniform([])) < 0.5 ? 4 : -1,
+          item(g.uniform([])) < 0.5 ? 7 : -1,
+        ]
         for (let dr = 0; dr < 8; dr++)
           for (let dc = 0; dc < 5; dc++) if (strokes.includes(dc) || bars.includes(dr)) ink[(top + dr) * W + c + dc] = 1
         c += 7
@@ -100,9 +110,10 @@ function text(): Float32Array {
 
 /** A straight dark line across a smooth background, with a patch of texture that seams avoid. */
 function line(): Float32Array {
-  const g = stream(17)
-  const texture = Float32Array.from({ length: H * W }, () => uniform(g))
+  const g = new Generator(17)
+  const texture = Float32Array.from({ length: H * W }, () => item(g.uniform([])))
   return paint((r, c) => {
+    // Distance from the line through (0, 18) and (95, 110).
     // Distance from the line through (0, 18) and (95, 110).
     const d = Math.abs((110 - 18) * r - 95 * (c - 18)) / Math.hypot(92, 95)
     if (d <= 1.6) return [0.1, 0.1, 0.14]
@@ -156,6 +167,7 @@ function graph(rgb: Float32Array, mask: Float32Array, w: number, mode: Energy): 
       const right = r * w + Math.min(c + 1, w - 1)
       const m = MASK_WEIGHT * mask[p]
       if (!edge) {
+        // |∂x I| + |∂y I| by central differences, summed over channels.
         // |∂x I| + |∂y I| by central differences, summed over channels.
         const e = diff(rgb, right, left) / 2 + diff(rgb, down * w + c, up * w + c) / 2
         node[p] = e + m

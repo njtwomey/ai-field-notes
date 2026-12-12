@@ -1,4 +1,5 @@
-import { normalCdf } from 'aifn-compute/numerics/special'
+import { ndtr } from 'omai-engine/numerics/special'
+import { item } from 'omai-engine/tensor'
 /**
  * The binormal model used by the classification-metric figures: negative scores ~ N(0, 1), positive scores ~ N(d, 1),
  * a fraction π of the population positive, and "predict positive" when the score exceeds a threshold t. Everything is
@@ -9,7 +10,7 @@ export type Counts = { tp: number; fn: number; fp: number; tn: number }
 
 /** True- and false-positive rates at threshold t for separation d. */
 export function rates(t: number, d: number): { tpr: number; fpr: number } {
-  return { tpr: 1 - normalCdf(t - d), fpr: 1 - normalCdf(t) }
+  return { tpr: 1 - item(ndtr(t - d)), fpr: 1 - item(ndtr(t)) }
 }
 
 /** Expected confusion-matrix counts for n cases at prevalence π. */
@@ -69,7 +70,7 @@ export const METRIC_LABELS: Record<MetricKey, string> = {
 }
 
 /** AUROC of the binormal model: Φ(d/√2), the probability a positive outscores a negative. */
-export const binormalAuc = (d: number) => normalCdf(d / Math.SQRT2)
+export const binormalAuc = (d: number) => item(ndtr(d / Math.SQRT2))
 
 /** The ROC and precision-recall curves on a threshold grid, from high threshold (strict) to low (lenient). */
 export function curves(d: number, pi: number, count = 400) {
@@ -98,7 +99,7 @@ export function averagePrecision(d: number, pi: number): number {
 }
 
 /** Equal error rate of the binormal model: where FPR = FNR, at t = d/2, EER = Φ(−d/2). */
-export const binormalEer = (d: number) => normalCdf(-d / 2)
+export const binormalEer = (d: number) => item(ndtr(-d / 2))
 
 /** The curve index nearest a point (fpr, tpr) in ROC space, for dragging an operating point along the curve. */
 export function nearestIndex(xs: number[], ys: number[], [x, y]: [number, number]): number {

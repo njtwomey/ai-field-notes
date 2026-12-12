@@ -1,17 +1,18 @@
-import { useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  Figure,
-  float,
-  formatNumber,
-  Handle,
-  Plot,
-  Readout,
-  seriesLayers,
-  type SeriesSpec,
-  useAxis,
-  useFigureState,
-  variants,
-} from 'aifn-render'
+  DraggablePoints,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  Select,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { brentq } from 'omai-engine/numerics/roots'
+import { rootLocus, tf } from 'omai-engine/systems'
 import { formatComplex, polyAdd, roots, type Complex, type Vec } from '../../_shared/control'
 
 type Plant = {
@@ -70,108 +71,49 @@ const closedLoop = (p: Plant, k: number) =>
 const LOG_K: [number, number] = [-3, 3]
 const maxRe = (zs: Complex[]) => Math.max(...zs.map((z) => z.re))
 
-export function RootLocus() {
-  // One gain per plant (a variants case each), so switching plant restores that plant's own gain.
-  const gain = (p: PlantKey) => ({
-    label: PLANTS[p].label,
-    params: {
-      logK: float(PLANTS[p].initial, {
-        min: LOG_K[0],
-        max: LOG_K[1],
-        step: 0.01,
-        label: 'gain K',
-        points_per_decade: 2,
-        logTransform: 'value-is-log',
-        format: (v) => formatNumber(10 ** v),
-      }),
-    },
-  })
-  const cases = Object.fromEntries((Object.keys(PLANTS) as PlantKey[]).map((p) => [p, gain(p)])) as Record<
-    PlantKey,
-    ReturnType<typeof gain>
-  >
-  const state = useFigureState({
-    plant: variants(cases, { choiceLabel: 'open loop', initial: 'three' }),
-  })
-  const plant: Plant = PLANTS[state.plant.key]
+const PLANT_OPTIONS = (Object.keys(PLANTS) as PlantKey[]).map((value) => ({ value, label: PLANTS[value].label }))
 
-  // The locus: roots for a dense sweep of K, each warm-started from the previous so branches stay continuous.
+export function RootLocus() {
+  // One log10 gain per plant, so switching plant restores that plant's own gain.
+  const { values, set } = useParams({
+    plant: 'three' as PlantKey,
+    three: PLANTS.three.initial,
+    unstable: PLANTS.unstable.initial,
+    lead: PLANTS.lead.initial,
+  })
+  const tokens = useTokens()
+  const key = values.plant
+  const plant: Plant = PLANTS[key]
+  const setLogK = (v: number) =>
+    set(key === 'three' ? { three: v } : key === 'unstable' ? { unstable: v } : { lead: v })
+
+  // The locus: roots for a dense sweep of K, ordered along the gains so branches stay continuous.
   const locus = useMemo(() => {
     const n = 500
-    const ks: number[] = []
-    const rows: Complex[][] = []
-    let prev: Complex[] | undefined
-    for (let i = 0; i <= n; i++) {
-      const k = 10 ** (LOG_K[0] + ((LOG_K[1] - LOG_K[0]) * i) / n)
-      prev = roots(closedLoop(plant, k), prev)
-      ks.push(k)
-      rows.push(prev)
-    }
-    // Gain at which the loop changes stability, refined by bisection between grid points.
+    const ks = Array.from({ length: n + 1 }, (_, i) => 10 ** (LOG_K[0] + ((LOG_K[1] - LOG_K[0]) * i) / n))
+    const rows: Complex[][] = rootLocus(tf(plant.num, plant.den), ks).roots.map((r) =>
+      r.re.map((re, j) => ({ re, im: r.im[j] ?? 0 })),
+    )
+    // Gain at which the loop changes stability: Brent's method on log10 K between the grid points that bracket it.
     const crossings: number[] = []
+    const largestReal = (logK: number) => maxRe(roots(closedLoop(plant, 10 ** logK)))
     for (let i = 1; i <= n; i++) {
       const a = maxRe(rows[i - 1])
       const b = maxRe(rows[i])
-      if (Math.sign(a) !== Math.sign(b)) {
-        let lo = ks[i - 1]
-        let hi = ks[i]
-        for (let it = 0; it < 50; it++) {
-          const mid = Math.sqrt(lo * hi)
-          if (Math.sign(maxRe(roots(closedLoop(plant, mid)))) === Math.sign(a)) lo = mid
-          else hi = mid
-        }
-        crossings.push(Math.sqrt(lo * hi))
-      }
+      if (Math.sign(a) !== Math.sign(b))
+        crossings.push(10 ** brentq(largestReal, Math.log10(ks[i - 1]), Math.log10(ks[i])).root)
     }
     return { ks, rows, crossings }
   }, [plant])
 
-  const k = 10 ** state.plant.values.logK
+  const k = 10 ** values[key]
   const now = useMemo(() => roots(closedLoop(plant, k)), [plant, k])
   const stable = maxRe(now) < 0
   // The handle is the closed-loop pole with the largest real part (upper one of a pair).
   const handlePole = [...now].sort((a, b) => b.re - a.re || b.im - a.im)[0]
 
-  const series = useMemo<SeriesSpec[]>(() => {
-    const branches = locus.rows[0].map((_, j) => ({
-      name: 'root locus',
-      type: 'line' as const,
-      x: locus.rows.map((r) => r[j].re),
-      y: locus.rows.map((r) => r[j].im),
-      slot: 0,
-    }))
-    return [
-      ...branches,
-      {
-        name: 'open-loop poles',
-        type: 'scatter',
-        x: plant.poles.map((z) => z.re),
-        y: plant.poles.map((z) => z.im),
-        slot: 1,
-      },
-      ...(plant.zeros.length
-        ? [
-            {
-              name: 'open-loop zeros',
-              type: 'scatter' as const,
-              x: plant.zeros.map((z) => z.re),
-              y: plant.zeros.map((z) => z.im),
-              slot: 2,
-            },
-          ]
-        : []),
-      {
-        name: 'closed-loop poles at K',
-        type: 'scatter',
-        x: now.map((z) => z.re),
-        y: now.map((z) => z.im),
-        emphasis: true,
-      },
-    ]
-  }, [locus, plant, now])
-
   // Dragging a closed-loop pole: find the nearest point on the locus and adopt its gain.
-  const dragTo = ([x, y]: [number, number]) => {
+  const dragTo = ([x, y]: readonly [number, number]) => {
     let best = Infinity
     let bestK = k
     locus.rows.forEach((r, i) =>
@@ -183,40 +125,114 @@ export function RootLocus() {
         }
       }),
     )
-    state.set('plant.logK', Math.log10(bestK))
+    setLogK(Math.log10(bestK))
   }
 
   const uniquePoles = now.filter((z) => z.im >= -1e-9)
-  const xAxis = useAxis({ label: 'real part', range: plant.x })
-  const yAxis = useAxis({ label: 'imaginary part', range: plant.y, equal: xAxis })
+
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines(
+            locus.rows[0].map((_, j) => ({
+              name: 'root locus',
+              x: locus.rows.map((r) => r[j].re),
+              y: locus.rows.map((r) => r[j].im),
+              colour: tokens.tab0,
+            })),
+          ),
+          points([
+            {
+              name: 'open-loop poles',
+              x: plant.poles.map((z) => z.re),
+              y: plant.poles.map((z) => z.im),
+              colour: tokens.tab1,
+            },
+            ...(plant.zeros.length
+              ? [
+                  {
+                    name: 'open-loop zeros',
+                    x: plant.zeros.map((z) => z.re),
+                    y: plant.zeros.map((z) => z.im),
+                    colour: tokens.tab2,
+                  },
+                ]
+              : []),
+            {
+              name: 'closed-loop poles at K',
+              x: now.map((z) => z.re),
+              y: now.map((z) => z.im),
+              colour: tokens.fg,
+              size: 10,
+            },
+          ]),
+        ],
+        {
+          figure: fig,
+          aspect: 'equal',
+          x: { label: 'real part', limits: plant.x },
+          y: { label: 'imaginary part', limits: plant.y },
+        },
+      ),
+    [locus, plant, now, tokens],
+  )
+
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Closed-loop poles as the gain grows"
-      state={state}
       caption="The closed-loop poles of 1 + K·G(s) = 0 for every K > 0 (lines). They start at the open-loop poles when K is small and end at the open-loop zeros, or run off to infinity along asymptotes. The large dots are the poles at the current gain; drag one along the locus, or use the slider, to change K. The loop is stable while every pole is left of the imaginary axis. The second plant is unstable on its own and needs K > 1; the third shows a zero pulling two poles off the imaginary axis."
-      readouts={
+      controls={
         <>
-          <Readout label="K" value={formatNumber(k)} />
-          <Readout
-            label="closed-loop poles"
-            value={uniquePoles
-              .map((z) => (Math.abs(z.im) > 1e-6 ? `${formatComplex(z)} (pair)` : formatComplex(z)))
-              .join(', ')}
-          />
-          <Readout label="closed loop" value={stable ? 'stable' : 'unstable'} />
-          <Readout
-            label="stability changes at K"
-            value={locus.crossings.length ? locus.crossings.map((c) => formatNumber(c)).join(', ') : 'never'}
+          <Select label="open loop" value={key} options={PLANT_OPTIONS} onChange={(v) => set({ plant: v })} />
+          <NumberField
+            label="gain K"
+            value={k}
+            onChange={(v) => setLogK(Math.log10(v))}
+            min={10 ** LOG_K[0]}
+            max={10 ** LOG_K[1]}
+            log
+            ladder={GAIN_LADDER}
           />
         </>
       }
+      readouts={[
+        { label: 'K', value: formatNumber(k) },
+        {
+          label: 'closed-loop poles',
+          value: uniquePoles
+            .map((z) => (Math.abs(z.im) > 1e-6 ? `${formatComplex(z)} (pair)` : formatComplex(z)))
+            .join(', '),
+        },
+        { label: 'closed loop', value: stable ? 'stable' : 'unstable' },
+        {
+          label: 'stability changes at K',
+          value: locus.crossings.length ? locus.crossings.map((c) => formatNumber(c)).join(', ') : 'never',
+        },
+      ]}
     >
       <div className="mx-auto w-full max-w-xl">
-        <Plot x={xAxis} y={yAxis}>
-          {seriesLayers(series)}
-          <Handle kind="point" at={[handlePole.re, handlePole.im]} onDrag={dragTo} label="closed-loop pole" />
-        </Plot>
+        <ResponsiveChart
+          square
+          build={build}
+          overlay={
+            <DraggablePoints
+              points={[[handlePole.re, handlePole.im]]}
+              labels={['closed-loop pole']}
+              colour={tokens.fg}
+              onChange={(pts) => {
+                const p = pts[0]
+                if (p !== undefined) dragTo(p)
+              }}
+            />
+          }
+        />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }
+
+/** Half-decade suggestions for the gain. */
+const GAIN_LADDER = [0.001, 0.003, 0.01, 0.03, 0.1, 0.3, 1, 3, 10, 30, 100, 300, 1000]

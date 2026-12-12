@@ -2,25 +2,165 @@
 title: 'Surrogate models and emulators'
 kind: concept
 summary: 'A surrogate replaces an expensive simulator by a learned map from inputs to outputs, a Gaussian process for few runs or a network or neural operator for many. Space-filling designs, error estimates and active selection of new runs control its accuracy.'
-tags: [scientific-machine-learning, regression]
-aliases: ['emulator', 'surrogate model', 'simulator emulation', 'computer experiment']
+tags: [scientific-machine-learning, regression, gaussian-process, worked-example]
+aliases: ['emulator', 'surrogate model', 'simulator emulation', 'computer experiment', 'design and analysis of computer experiments', 'Gaussian process emulator']
 requires: [operator-learning, gaussian-process]
-related: [bayesian-optimisation, bayesian-active-learning, multi-fidelity-bayesian-optimisation]
-references: []
-status: stub
-updated: 2026-10-17
+related: [bayesian-optimisation, expected-improvement, bayesian-active-learning, multi-fidelity-bayesian-optimisation, gaussian-process-hyperparameter-learning, automatic-relevance-determination, deeponet, fourier-neural-operator, machine-learning-weather-forecasting, uncertainty-quantification, cross-validation, quasi-random-search]
+references: [sacks1989, gramacy2020, mckay1979, loeppky2009, jones1998, kennedy2000, kennedy2001, rasmussen2006, forrester2008, azizzadenesheli2024neuraloperators]
+status: draft
+updated: 2026-12-05
 ---
 
+import { ActiveEmulator } from './ActiveEmulator'
+
 <Definition>
-To be written.
+A **simulator** is a computer program $f : \Xcal \to \reals^m$ that maps input settings
+$\xvec \in \Xcal \subset \reals^d$ (parameters, initial or boundary conditions) to outputs, at a cost of minutes to
+weeks per run. A **surrogate model**, called an **emulator** when it also reports its uncertainty, is a cheap function
+$\hat f$ fitted to $n$ runs ${\set{(\xvec_i, f(\xvec_i))}}_{i=1}^n$ and used in place of $f$ <Cite id="sacks1989" />.
+The inputs $\xvec_i$ are chosen by a **design**. With tens to hundreds of runs the usual emulator is a
+<NoteLink to="gaussian-process">Gaussian process</NoteLink>; with thousands of runs, or outputs that are whole fields,
+it is a neural network or a <NoteLink to="operator-learning">neural operator</NoteLink>.
 </Definition>
 
 ## Intuition
 
+Many scientific questions need a simulator to be run far more often than anyone can afford. Propagating uncertainty in
+ten inputs through a climate model needs thousands of runs; optimising a wing shape needs hundreds of flow solves per
+design iteration; calibrating a model to data needs the output at every parameter value a sampler proposes. A surrogate
+is fitted once, from the runs that can be afforded, and then answers each further query in microseconds.
+
+Emulating a simulator differs from ordinary regression in four ways.
+
+1. **The output is deterministic.** Running the simulator twice at the same input gives the same output, so the emulator
+   should pass through the runs, not average noise around them.
+2. **The inputs are chosen.** There is no fixed data set; the analyst decides where to run, before or during the
+   fitting.
+3. **Data are scarce.** Each run is expensive, so a few runs per input dimension is common.
+4. **The error matters as much as the prediction.** A downstream analysis must know where the surrogate can be trusted,
+   so the surrogate must estimate its own error or be checked against runs it did not see.
+
+The Gaussian process answers all four: it interpolates, its posterior variance says where a new run would be most
+informative, it works with few points, and its error estimate comes with the fit.
+
 ## Details
+
+**The Gaussian process emulator.** Model the unknown simulator output as a Gaussian process with constant mean $\mu_0$
+and covariance $k(\xvec, \xvec')$, and observe it without noise at the design points. Write $\Kmat$ for the $n \times n$
+matrix with entries $k(\xvec_i, \xvec_j)$, $\kvec(\xvec)$ for the vector with entries $k(\xvec, \xvec_i)$ and $\yvec$
+for the run outputs. The posterior at a new input is Gaussian with mean and variance
+
+$$
+\begin{aligned}
+\hat f(\xvec) &= \mu_0 + \kvec(\xvec)^{\tr} \Kmat^{-1}(\yvec - \mu_0\ones), \\
+s^2(\xvec) &= k(\xvec, \xvec) - \kvec(\xvec)^{\tr} \Kmat^{-1}\kvec(\xvec).
+\end{aligned}
+$$
+
+At a design point, $\kvec(\xvec_i)$ is the $i$th column of $\Kmat$, so $\hat f(\xvec_i) = y_i$ and $s(\xvec_i) = 0$: the
+emulator interpolates. Between design points $s(\xvec)$ grows towards the prior standard deviation. A small nugget
+$\alpha$ added to the diagonal of $\Kmat$ keeps the <NoteLink to="linear-algebra">linear algebra</NoteLink> stable when
+runs are close together. The kernel's variance and length-scales are fitted by maximising the marginal likelihood
+(<NoteLink to="gaussian-process-hyperparameter-learning">Gaussian process hyperparameter learning</NoteLink>). With one
+length-scale per input, the fitted values rank the inputs by how quickly the output changes along them
+(<NoteLink to="automatic-relevance-determination">automatic relevance determination</NoteLink>).
+
+**Space-filling designs.** Before anything is known about $f$, the runs
+should cover the input space evenly. A Latin hypercube design of $n$ runs splits each input's range into $n$ equal
+intervals and places exactly one run in each interval of each input, with the intervals of different inputs paired at
+random <Cite id="mckay1979" />. Every one-dimensional projection is then evenly covered, which a uniform random sample
+is not. Maximin designs push the closest pair of runs as far apart as possible, and quasi-random sequences such as Sobol
+points add runs one at a time without clustering. A common starting budget is $n = 10d$ runs for $d$ inputs
+<Cite id="loeppky2009" />.
+
+**Sequential design.** After the first runs, the emulator itself says where to run next. Uncertainty sampling picks the
+input with the largest posterior standard deviation, $\xvec_{n+1} = \argmax_{\xvec} s(\xvec)$. For a Gaussian process
+with fixed hyperparameters, $s(\xvec)$ depends on where the runs are but not on their outputs, so uncertainty sampling
+builds a space-filling design one point at a time. It adapts to the function only through the refitted hyperparameters.
+Criteria that use the outputs target a purpose: <Gloss name="ei">expected improvement</Gloss> places runs where the
+minimum might be (<NoteLink to="bayesian-optimisation">Bayesian optimisation</NoteLink>, <Cite id="jones1998" />), and
+integrated variance reduction places them where they most reduce the error
+averaged over the input space.
+
+**Checking the emulator.** <Gloss name="loo">Leave-one-out cross-validation</Gloss> is cheap for a Gaussian process: the
+prediction at $\xvec_i$ from the other $n - 1$ runs has a closed form. The standardised residuals
+$(y_i - \hat f_{-i}(\xvec_i))/s_{-i}(\xvec_i)$ should look like draws from a standard normal. Residuals much larger than
+2 mean that the emulator's error estimates are too small, usually because the kernel is too smooth for the simulator.
+
+**Several fidelities and calibration.** A simulator often runs at several resolutions. Kennedy and O'Hagan model the
+fine output as a scaled coarse output plus a Gaussian process correction, so many cheap runs and a few expensive ones
+combine in one emulator <Cite id="kennedy2000" /> (<NoteLink to="multi-fidelity-bayesian-optimisation">multi-fidelity
+Bayesian optimisation</NoteLink>). For calibration, the observed data are modelled as the simulator at unknown true
+parameters, plus a model discrepancy function, plus measurement noise, with emulators for both the simulator and the
+discrepancy <Cite id="kennedy2001" />.
+
+**Neural surrogates.** A Gaussian process costs $O(n^3)$ to fit and gives a scalar output per kernel. With thousands of
+runs, or with outputs that are fields on a mesh, the surrogate is a neural network trained on the runs. When the input
+and output are both functions, such as a geometry and the flow around it, the surrogate is a neural operator:
+<NoteLink to="deeponet">DeepONet</NoteLink>, the <NoteLink to="fourier-neural-operator">Fourier neural
+operator</NoteLink> or a mesh operator <Cite id="azizzadenesheli2024neuraloperators" />. These surrogates have no
+built-in error bars; ensembles of networks, or a hold-out set of runs, supply them. Learned weather models are
+surrogates of this kind for the forecast step of a weather model
+(<NoteLink to="machine-learning-weather-forecasting">machine-learning weather forecasting</NoteLink>).
 
 ## Worked example
 
+The simulator returns the steady-state amplitude of a driven, damped oscillator,
+$A(\omega) = 1/\sqrt{(1 - \omega^2)^2 + (2\zeta\omega)^2}$, where $\omega$ is the driving frequency in units of the
+natural frequency and $\zeta = 0.5$ is the damping ratio. Two runs are available, at $\omega = 0.5$ and $\omega = 1.5$.
+The emulator is a Gaussian process with prior mean $\mu_0 = 0.8$ and squared-exponential covariance
+$k(\omega, \omega') = 0.25 \exp\paren{-(\omega - \omega')^2/(2 \cdot 0.5^2)}$: prior standard deviation 0.5 and
+length-scale 0.5.
+
+1. **Runs.** $A(0.5) = 1/\sqrt{0.5625 + 0.25} = 1.109$ and $A(1.5) = 1/\sqrt{1.5625 + 2.25} = 0.512$. The residuals from
+   the prior mean are $\yvec - \mu_0\ones = (0.309, -0.288)$.
+2. **Covariance matrix.** The diagonal is $0.25$. The runs are 1 apart, so the off-diagonal entry is
+   $0.25\,e^{-1/0.5} = 0.25\,e^{-2} = 0.0338$. The determinant is $0.25^2 - 0.0338^2 = 0.0614$, and $\Kmat^{-1}$ has
+   diagonal $4.075$ and off-diagonal $-0.551$.
+3. **Weights.**
+   $\Kmat^{-1}(\yvec - \mu_0\ones) = (4.075 \cdot 0.309 + 0.551 \cdot 0.288,\ -0.551 \cdot 0.309 - 4.075 \cdot 0.288) = (1.419, -1.344)$.
+4. **Prediction at $\omega = 1$.** Both runs are 0.5 away, so
+   $\kvec = (0.25\,e^{-0.5}, 0.25\,e^{-0.5}) = (0.152, 0.152)$. The mean is $0.8 + 0.152 \cdot (1.419 - 1.344) = 0.811$.
+   The variance is $0.25 - \kvec^{\tr}\Kmat^{-1}\kvec = 0.25 - 2 \cdot 0.152^2 \cdot (4.075 - 0.551) = 0.088$, a
+   standard deviation of $0.297$.
+5. **Compare with the simulator.** The true value is $A(1) = 1/(2\zeta) = 1.000$. The error, $0.19$, is within one
+   posterior standard deviation.
+6. **Where to run next.** At $\omega = 3$ both kernel values are below 0.003, so the posterior is the prior: mean 0.80,
+   standard deviation 0.50. Uncertainty sampling runs there next. The simulator returns $A(3) = 0.117$, far from the
+   prior mean, which is why the end of the range must be explored.
+
+The figure fits the same kind of emulator with fitted hyperparameters to a sharper resonance, $\zeta = 0.2$, whose peak
+of height 2.55 sits at $\omega = 0.96$.
+
+<ActiveEmulator />
+
+In the default draw the five random runs miss the peak. The fitted length-scale is 0.52, too long for the peak, and
+three runs added by uncertainty sampling fill the gaps at the ends and in the middle. After them the largest posterior
+standard deviation is 0.04, while the largest actual error is 1.15: the emulator is confident and wrong. The ninth run
+lands near the peak, the length-scale drops to 0.34, and the posterior standard deviation rises again, now honestly. A
+Latin hypercube start covers the range evenly from the first runs and finds the peak sooner.
+
 ## Assumptions
 
+- The simulator is deterministic, or its noise is small and modelled with a nugget.
+- The output varies smoothly enough for the kernel: a stationary kernel assumes that the output changes on the same
+  length-scale everywhere in the input space.
+- The input space is low-dimensional. Gaussian process emulators work well up to a few tens of inputs; beyond that, runs
+  cannot cover the space and inputs must be screened or reduced first.
+- The simulator represents the system of interest. An emulator reproduces the simulator, including its biases;
+  calibration with a discrepancy term is needed to learn about reality.
+
 ## Pitfalls
+
+- **Overconfident error bars.** The posterior standard deviation is correct only if the kernel is right. A simulator
+  with a sharp feature between the runs, such as a resonance, a shock or a bifurcation, can sit far outside the band, as
+  in the figure. Leave-one-out residuals and a few held-out runs catch this.
+- **Extrapolation.** Outside the hull of the design the emulator reverts to its prior mean. Queries there, for example
+  from an optimiser that runs off the edge, return the prior, not the simulator.
+- **Space-filling in the wrong space.** A design uniform in a parameter whose effect is logarithmic, such as a rate
+  constant over three orders of magnitude, wastes most runs. Design in the units in which the output varies evenly.
+- **Ignoring the cost of the runs.** A neural surrogate trained on 10,000 runs pays off only if it then answers many
+  more than 10,000 queries, or answers them where the simulator cannot be run, such as inside a real-time controller.
+- **Non-stationary outputs.** A simulator with regimes, such as laminar and turbulent flow, defeats a single stationary
+  kernel. Treed or <NoteLink to="deep-gaussian-processes">deep Gaussian processes</NoteLink>, or a
+  classifier of regimes followed by one emulator per regime, are used instead <Cite id="gramacy2020" />.

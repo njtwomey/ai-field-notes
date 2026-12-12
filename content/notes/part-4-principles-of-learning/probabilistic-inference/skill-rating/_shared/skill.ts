@@ -1,5 +1,6 @@
-import { normal, stream, uniform } from 'aifn-compute/foundation/random'
-import { normalQuantile } from 'aifn-compute/numerics/special'
+import { Generator, keyFromPath } from 'omai-engine/random'
+import { ndtri } from 'omai-engine/numerics/special'
+import { item } from 'omai-engine/tensor'
 /**
  * Skill-rating arithmetic shared by the skill-rating notes: Gaussian tails with good relative accuracy, the TrueSkill
  * v and w functions, a two-player TrueSkill update, Elo, Bradley–Terry by Zermelo's MM iteration, and simulated
@@ -76,7 +77,7 @@ export const TS_DEFAULTS = { mu: 25, sigma: 25 / 3, beta: 25 / 6, tau: 25 / 300,
 /** Draw margin ε for a draw probability between two equally skilled players with no skill uncertainty. */
 export function drawMargin(pDraw: number, beta: number, players = 2): number {
   if (pDraw <= 0) return 0
-  return normalQuantile((pDraw + 1) / 2) * Math.sqrt(players) * beta
+  return item(ndtri((pDraw + 1) / 2)) * Math.sqrt(players) * beta
 }
 
 export type TrueSkillStep = {
@@ -155,15 +156,15 @@ export type Game = { i: number; j: number; /** 1 if i won, 0 if j won. */ y: num
 
 /** A stream of games between random pairs, with outcomes drawn from the Thurstone model with performance noise β. */
 export function simulateGames(skills: number[], n: number, beta: number, seed: number): Game[] {
-  const r = stream(seed)
+  const r = new Generator(keyFromPath(0, seed))
   const games: Game[] = []
   const m = skills.length
   for (let g = 0; g < n; g++) {
-    const i = Math.floor(uniform(r) * m)
-    let j = Math.floor(uniform(r) * (m - 1))
+    const i = Math.floor(item(r.uniform([])) * m)
+    let j = Math.floor(item(r.uniform([])) * (m - 1))
     if (j >= i) j += 1
-    const pi = skills[i] + beta * normal(r)
-    const pj = skills[j] + beta * normal(r)
+    const pi = skills[i] + beta * item(r.normal([]))
+    const pj = skills[j] + beta * item(r.normal([]))
     games.push({ i, j, y: pi > pj ? 1 : 0 })
   }
   return games

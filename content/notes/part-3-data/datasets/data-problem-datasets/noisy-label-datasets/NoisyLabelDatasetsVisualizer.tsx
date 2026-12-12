@@ -1,34 +1,30 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+
+type BenchmarkOption = 'synthetic_vs_real' | 'noise_rate_sweep' | 'confident_learning'
+
+const BENCHMARK_OPTIONS: { value: BenchmarkOption; label: string }[] = [
+  {
+    value: 'noise_rate_sweep',
+    label: 'Synthetic Noise Sweep: Standard ERM vs Forward Correction vs Co-Teaching',
+  },
+  {
+    value: 'synthetic_vs_real',
+    label: 'Real-World Noisy Benchmarks: CIFAR-10N, Clothing1M, WebVision',
+  },
+  {
+    value: 'confident_learning',
+    label: 'Confident Learning: Noise Filter Pruning Threshold vs Precision-Recall',
+  },
+]
 
 export function NoisyLabelDatasetsVisualizer() {
-  const state = useFigureState({
-    benchmark: choice<'synthetic_vs_real' | 'noise_rate_sweep' | 'confident_learning'>(
-      [
-        {
-          value: 'noise_rate_sweep',
-          label: 'Synthetic Noise Sweep: Standard ERM vs Forward Correction vs Co-Teaching',
-        },
-        {
-          value: 'synthetic_vs_real',
-          label: 'Real-World Noisy Benchmarks: CIFAR-10N, Clothing1M, WebVision',
-        },
-        {
-          value: 'confident_learning',
-          label: 'Confident Learning: Noise Filter Pruning Threshold vs Precision-Recall',
-        },
-      ],
-      'noise_rate_sweep',
-      { label: 'evaluation mode' },
-    ),
-    noiseLevel: slider(10, 80, 40, {
-      step: 5,
-      label: 'corruption rate / noise ratio η (%)',
-    }),
-    filterThreshold: slider(0.1, 0.9, 0.5, {
-      step: 0.05,
-      label: 'confident learning threshold / selection percentile',
-    }),
+  const { values: state, set } = useParams({
+    benchmark: 'noise_rate_sweep' as BenchmarkOption,
+    noiseLevel: 40,
+    filterThreshold: 0.5,
   })
 
   const { benchmark, noiseLevel, filterThreshold } = state
@@ -124,54 +120,103 @@ export function NoisyLabelDatasetsVisualizer() {
     }
   }, [benchmark, noiseLevel, filterThreshold])
 
-  const axisX = useAxis({ label: results.axisXLabel, range: results.xRange })
-  const axisY = useAxis({ label: results.axisYLabel, range: results.yRange })
+  const t = useTokens()
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name:
+                benchmark === 'confident_learning'
+                  ? 'Error Detection Precision (%)'
+                  : 'Standard ERM / Baseline Test Accuracy (%)',
+              x: results.x,
+              y: results.y1,
+              colour: t.tab0,
+              width: 2.5,
+            },
+          ]),
+          lines([
+            {
+              name:
+                benchmark === 'confident_learning'
+                  ? 'Error Detection Recall (%)'
+                  : benchmark === 'noise_rate_sweep'
+                    ? 'Co-Teaching Test Accuracy (%)'
+                    : 'Robust Algorithmic Accuracy (%)',
+              x: results.x,
+              y: results.y2,
+              colour: t.tab1,
+              width: 2.2,
+              dash: 'dashed',
+            },
+          ]),
+          ...(benchmark === 'noise_rate_sweep' && results.y3
+            ? [
+                lines([
+                  {
+                    name: 'Forward Loss Correction Accuracy (%)',
+                    x: results.x,
+                    y: results.y3,
+                    colour: t.tab2,
+                    width: 1.8,
+                  },
+                ]),
+              ]
+            : []),
+          points([{ name: 'Evaluated Configurations', x: results.x, y: results.y1, colour: t.tab0, size: 7 }]),
+        ],
+        {
+          figure: fig,
+          title: 'Learning Dynamics and Robustness Across Label Noise Regimes',
+          x: { label: results.axisXLabel, limits: results.xRange },
+          y: { label: results.axisYLabel, limits: results.yRange },
+        },
+      ),
+    [benchmark, results, t],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Noisy-Label Datasets: Memorization Collapse, Transition Estimation, and Robust Training"
-      state={state}
-      hoverReadout={false}
-      readouts={
+      controls={
         <>
-          <Readout label="Regime" value={results.stat1} />
-          <Readout label="Baseline / Precision" value={results.stat2} />
-          <Readout label="Robust / Recall" value={results.stat3} />
-          <Readout label="Methodology" value={results.insight} />
+          <Select
+            label="evaluation mode"
+            value={state.benchmark}
+            options={BENCHMARK_OPTIONS}
+            onChange={(v) => set({ benchmark: v })}
+          />
+          <NumberField
+            label="corruption rate / noise ratio η (%)"
+            value={state.noiseLevel}
+            onChange={(v) => set({ noiseLevel: v })}
+            min={10}
+            max={80}
+            step={5}
+            integer
+          />
+          <NumberField
+            label="confident learning threshold / selection percentile"
+            value={state.filterThreshold}
+            onChange={(v) => set({ filterThreshold: v })}
+            min={0.1}
+            max={0.9}
+            step={0.05}
+          />
         </>
       }
+      readouts={[
+        { label: 'Regime', value: results.stat1 },
+        { label: 'Baseline / Precision', value: results.stat2 },
+        { label: 'Robust / Recall', value: results.stat3 },
+        { label: 'Methodology', value: results.insight },
+      ]}
     >
-      <Plot x={axisX} y={axisY} title="Learning Dynamics and Robustness Across Label Noise Regimes">
-        <Curve
-          name={
-            benchmark === 'confident_learning'
-              ? 'Error Detection Precision (%)'
-              : 'Standard ERM / Baseline Test Accuracy (%)'
-          }
-          x={results.x}
-          y={results.y1}
-          slot={0}
-          width={2.5}
-        />
-        <Curve
-          name={
-            benchmark === 'confident_learning'
-              ? 'Error Detection Recall (%)'
-              : benchmark === 'noise_rate_sweep'
-                ? 'Co-Teaching Test Accuracy (%)'
-                : 'Robust Algorithmic Accuracy (%)'
-          }
-          x={results.x}
-          y={results.y2}
-          slot={1}
-          dashed
-          width={2.2}
-        />
-        {benchmark === 'noise_rate_sweep' && results.y3 && (
-          <Curve name="Forward Loss Correction Accuracy (%)" x={results.x} y={results.y3} slot={2} width={1.8} />
-        )}
-        <Points name="Evaluated Configurations" x={results.x} y={results.y1} slot={0} size={7} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

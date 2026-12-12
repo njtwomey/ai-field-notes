@@ -1,14 +1,14 @@
 ---
 title: 'Domain adaptation'
 kind: overview
-summary: 'Training on a labelled source distribution for use on a different target one: covariate, label and concept shift, the target-error bound, importance weighting, feature alignment by MMD, CORAL and adversarial training, optimal transport, and domain generalisation.'
+summary: 'Training on a labelled source distribution for use on a different target: covariate, label and concept shift, the target-error bound, importance weighting, instance transfer, feature alignment by MMD, CORAL and adversarial training, optimal transport, and domain generalisation.'
 tags: [domain-adaptation, transfer-learning, dataset-shift]
 aliases: []
 requires: [dataset-shift, transfer-learning]
-related: [transfer-learning, density-ratio-estimation, robustness-to-distribution-shift]
+related: [transfer-learning, density-ratio-estimation, robustness-to-distribution-shift, comparing-domain-adaptation-methods]
 references: [quinonero2009, bendavid2010]
 status: draft
-updated: 2026-10-12
+updated: 2026-12-05
 ---
 
 <Definition>
@@ -42,7 +42,9 @@ resembles the target, or map both domains into a space where the divergence is s
 source risk unbiased for the target risk. <NoteLink to="importance-weighting-for-covariate-shift" /> estimates the
 weights directly and shows that their variance limits the <Gloss name="ess">effective sample size</Gloss>.
 <NoteLink to="label-shift-and-target-shift" /> estimates new class proportions from unlabelled target inputs and
-reweights by class.
+reweights by class. When a few target examples are labelled, <NoteLink to="instance-transfer-and-tradaboost" />
+reweights each source example by whether its label agrees with what the target labels teach, through boosting, and so
+needs no covariate-shift assumption.
 
 **Align the features.** <NoteLink to="feature-alignment-methods" /> learn a representation in which the source and
 target distributions match, by kernel mean embeddings, covariances (CORAL) or an MMD loss.
@@ -50,6 +52,11 @@ target distributions match, by kernel mean embeddings, covariances (CORAL) or an
 <NoteLink to="density-ratio-by-classification">domain classifier</NoteLink>, with a gradient reversal layer.
 <NoteLink to="optimal-transport-for-domain-adaptation" /> moves source samples onto the target distribution along an
 optimal transport plan.
+
+**Different label sets.** The methods above assume that both domains have the same classes.
+<NoteLink to="open-set-and-partial-domain-adaptation" /> covers targets with fewer classes than the source, where
+aligning whole distributions pulls target examples towards absent classes, and targets with classes the source never
+saw, which must be rejected as unknown.
 
 **No target data at all.** <NoteLink to="domain-generalisation" /> trains on several source domains so that a predictor
 works on an unseen one. Invariance across sources is the main tool, and pooled training is a strong baseline under fair
@@ -61,6 +68,11 @@ works on an unseen one. Invariance across sources is the main tool, and pooled t
   adaptation theory</NoteLink>.
 - Importance weighting and label shift form the reweighting branch. Feature alignment, adversarial training and optimal
   transport form the alignment branch. Read feature alignment before the other two.
+- <NoteLink to="instance-transfer-and-tradaboost" /> belongs to the reweighting branch and needs a few target labels.
+- <NoteLink to="open-set-and-partial-domain-adaptation" /> relaxes the shared label set, and assumes the alignment
+  branch.
+- <NoteLink to="comparing-domain-adaptation-methods" /> trains source-only, importance-weighted, CORAL, MMD and
+  domain-adversarial networks on one problem, and is best read after both branches.
 - <NoteLink to="domain-generalisation" /> comes last. It removes the target data that every other note assumes.
 
 ## Prerequisites and next steps

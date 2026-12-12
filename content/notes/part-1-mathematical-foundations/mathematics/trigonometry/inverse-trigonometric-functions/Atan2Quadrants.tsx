@@ -1,19 +1,17 @@
-import { useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points, vectorField } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  Annotation,
-  Curve,
-  Figure,
-  formatNumber,
-  Handle,
-  Plot,
-  Readout,
-  Segments,
-  slider,
-  useAxis,
-  useFigureState,
-  Vectors,
-  type Vector,
-} from 'aifn-render'
+  chain,
+  DraggablePoints,
+  FigureFrame,
+  inBox,
+  onGrid,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
 import { arc, toDegrees } from '../_shared/geometry'
 
 const R = 3
@@ -24,6 +22,7 @@ const LABELS = [
   { at: [2, -2] as const, text: 'IV' },
 ]
 const deg = (a: number) => (Number.isFinite(a) ? `${formatNumber(toDegrees(a))}°` : 'undefined')
+const POINT_RULE = chain(onGrid(0.05), inBox([-R, R], [-R, R]))
 
 /** The quadrant of (x, y), or the axis it lies on. */
 function quadrant(x: number, y: number): string {
@@ -39,52 +38,93 @@ function quadrant(x: number, y: number): string {
  * atan2(y, x) uses both signs and returns the direction of the point in (−π, π].
  */
 export function Atan2Quadrants() {
-  const state = useFigureState({
-    x: slider(-R, R, -2, { step: 0.05, onChart: true }),
-    y: slider(-R, R, 1.5, { step: 0.05, onChart: true }),
-  })
-  const { x, y } = state
+  const { values, set } = useParams({ x: -2, y: 1.5 })
+  const { x, y } = values
+  const tokens = useTokens()
 
   const g = useMemo(() => {
     const a2 = Math.atan2(y, x)
     const a1 = x !== 0 ? Math.atan(y / x) : NaN
     const r = Math.hypot(x, y)
     const sweep = arc(0.6, 0, a2, 64)
-    const ray = Number.isFinite(a1)
-      ? [{ from: [0, 0] as const, to: [2.6 * Math.cos(a1), 2.6 * Math.sin(a1)] as const }]
-      : []
-    const arrow: Vector[] = [{ from: [0, 0], to: [x, y] }]
-    return { a1, a2, r, sweep, ray, arrow }
+    return { a1, a2, r, sweep }
   }, [x, y])
 
-  const xa = useAxis({ label: 'x', range: [-R, R] })
-  const ya = useAxis({ label: 'y', range: [-R, R], equal: xa })
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          points([
+            {
+              x: LABELS.map((q) => q.at[0]),
+              y: LABELS.map((q) => q.at[1]),
+              labels: LABELS.map((q) => q.text),
+              labelPosition: 'inside',
+              labelColour: tokens.muted,
+              symbol: 'none',
+            },
+          ]),
+          lines([
+            { name: 'atan2(y, x)', x: g.sweep.x, y: g.sweep.y, colour: tokens.tab0, width: 3 },
+            ...(Number.isFinite(g.a1)
+              ? [
+                  {
+                    name: 'arctan(y/x)',
+                    x: [0, 2.6 * Math.cos(g.a1)],
+                    y: [0, 2.6 * Math.sin(g.a1)],
+                    colour: tokens.tab1,
+                    dash: 'dashed' as const,
+                  },
+                ]
+              : []),
+          ]),
+          ...(x === 0 && y === 0
+            ? []
+            : [vectorField([{ from: [0, 0], to: [x, y], magnitude: 1 }], { colour: tokens.fg, width: 2, head: 10 })]),
+        ],
+        {
+          figure: fig,
+          aspect: 'equal',
+          legend: false,
+          x: { label: 'x', limits: [-R, R] },
+          y: { label: 'y', limits: [-R, R] },
+        },
+      ),
+    [g, x, y, tokens],
+  )
+
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Why atan2 needs both coordinates"
-      state={state}
       caption="Drag the point (x, y). The black arrow points to it and the blue arc sweeps its angle atan2(y, x), measured from the positive x-axis, anticlockwise positive, in (−180°, 180°]. The dashed orange ray is the direction arctan(y/x). In quadrants I and IV the two agree. In quadrants II and III the ratio y/x is the same as for the opposite point (−x, −y), and arctan returns the direction of that opposite point, off by 180°. On the y-axis the ratio is undefined, but atan2 returns ±90°."
-      readouts={
-        <>
-          <Readout label="quadrant" value={quadrant(x, y)} />
-          <Readout label="r = √(x² + y²)" value={formatNumber(g.r)} />
-          <Readout label="y / x" value={x !== 0 ? formatNumber(y / x) : 'undefined'} />
-          <Readout label="arctan(y/x)" value={deg(g.a1)} />
-          <Readout label="atan2(y, x)" value={x === 0 && y === 0 ? '0° by convention' : deg(g.a2)} />
-        </>
-      }
+      readouts={[
+        { label: 'quadrant', value: quadrant(x, y) },
+        { label: 'r = √(x² + y²)', value: formatNumber(g.r) },
+        { label: 'y / x', value: x !== 0 ? formatNumber(y / x) : 'undefined' },
+        { label: 'arctan(y/x)', value: deg(g.a1) },
+        { label: 'atan2(y, x)', value: x === 0 && y === 0 ? '0° by convention' : deg(g.a2) },
+      ]}
     >
       <div className="mx-auto w-full max-w-lg">
-        <Plot x={xa} y={ya} fitHeight legend={false}>
-          {LABELS.map((q) => (
-            <Annotation key={q.text} at={q.at} text={q.text} muted />
-          ))}
-          <Curve name="atan2(y, x)" x={g.sweep.x} y={g.sweep.y} slot={0} width={3} silent />
-          <Segments name="arctan(y/x)" segments={g.ray} slot={1} dashed width={2} />
-          <Vectors vectors={g.arrow} />
-          <Handle {...state.handle(['x', 'y'], { label: '(x, y)' })} />
-        </Plot>
+        <ResponsiveChart
+          square
+          build={build}
+          overlay={
+            <DraggablePoints
+              points={[[x, y]]}
+              labels={['(x, y)']}
+              colour={tokens.fg}
+              constrain={POINT_RULE}
+              onChange={(pts) => {
+                const q = pts[0]
+                if (q !== undefined) set({ x: Number(q[0].toFixed(2)), y: Number(q[1].toFixed(2)) })
+              }}
+            />
+          }
+        />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

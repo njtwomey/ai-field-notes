@@ -1,50 +1,44 @@
-import { type ReactNode, useContext, useMemo } from 'react'
-import { drawTrainingSet } from 'aifn-methods/theory'
-import { linearSgdSteps } from 'aifn-methods/learning/linear'
-import { stream } from 'aifn-compute/foundation/random'
-import { tensor, toFlat } from 'aifn-compute/foundation/tensor'
-import { trace } from 'aifn-compute/foundation/trace'
+import { useCallback, useMemo, useState } from 'react'
+import { Generator, keyFromPath } from 'omai-engine/random'
+import { add, mul, sin, toFlat } from 'omai-engine/tensor'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  Curve,
-  Figure,
-  float,
-  formatNumber,
-  FrameContext,
-  Handle,
-  int,
-  Plot,
-  Points,
-  Readout,
-  slider,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
+  chain,
+  DraggablePoints,
+  FigureFrame,
+  inBox,
+  NumberField,
+  onGrid,
+  ResponsiveChart,
+  useJob,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { contentStage } from '@/workers/stage'
+import type { CoupledInput, SgdPath } from '../_shared/coupled-sgd.stage'
 
 const NOISE = 0.3
 const PANEL = 320
-const fmt = (v: number) => formatNumber(Number(v.toPrecision(3)))
+const HANDLE = chain(onGrid(0.01), inBox([-1, 1], [-2, 2]))
+const fmt = (v: number) => (Number.isFinite(v) ? formatNumber(Number(v.toPrecision(3))) : '—')
 
-/** Plots inside a Figure take the frame's height; this gives the plots inside it a fixed height instead. */
-function FixedHeight({ height, children }: { height: number; children: ReactNode }) {
-  const frame = useContext(FrameContext)
-  return <FrameContext.Provider value={{ ...frame, height }}>{children}</FrameContext.Provider>
+/** m pairs with x uniform on [−1, 1] and y = sin(πx) + ε, ε ~ N(0, noise²), as plain arrays. */
+function drawTrainingSet(seed: number, m: number, noise: number) {
+  const g = new Generator(keyFromPath(0, 'sgd-stability/data', seed))
+  const x = g.uniform([m], -1, 1)
+  const y = add(sin(mul(x, Math.PI)), g.normal([m], 0, noise))
+  return { x: Float64Array.from(x.data), y: Float64Array.from(toFlat(y)) }
 }
 
-/** One SGD run on a 1-d least-squares problem, epoch by epoch, from the given root stream. */
-function run(x: Float64Array, y: Float64Array, eta: number, alpha: number, epochs: number, seed: string) {
-  const problem = {
-    x: tensor(Array.from(x, (v) => [v])),
-    y: tensor(Array.from(y)),
-    alpha,
-    schedule: 'constant' as const,
-    eta0: eta,
-  }
-  const tr = trace(linearSgdSteps(problem), {}, epochs, { stream: stream(seed), keep: 'all' })
-  const states = tr.steps
-  return {
-    slope: states.map((s) => toFlat(s.weights)[0]),
-    intercept: states.map((s) => s.intercept),
-  }
+const NONE: { a: SgdPath; b: SgdPath } = { a: { slope: [], intercept: [] }, b: { slope: [], intercept: [] } }
+
+/** The last finished result, kept while a new one runs (faded), and `initial` before the first. */
+function useLastResult<R>(result: R | undefined, initial: R): R {
+  const [held, setHeld] = useState(initial)
+  if (result !== undefined && result !== held) setHeld(result)
+  return result ?? held
 }
 
 /**
@@ -52,75 +46,197 @@ function run(x: Float64Array, y: Float64Array, eta: number, alpha: number, epoch
  * examples in the same order. Their parameters separate only when the differing example is visited.
  */
 export function CoupledSgdRuns() {
-  const state = useFigureState({
-    m: int(20, { ge: 5, le: 200, suggestions: [10, 20, 50, 200], label: 'training points m' }),
-    epochs: int(50, { ge: 1, le: 200, suggestions: [1, 5, 20, 50, 200], label: 'epochs' }),
-    eta: float(0.02, { gt: 0, le: 1, scale: 'log10', suggestions: [0.01, 0.02, 0.1, 0.3], label: 'step size η' }),
-    alpha: float(0, { ge: 0, le: 10, suggestions: [0, 0.1, 1], label: 'penalty λ on (λ/2)w²' }),
-    zx: slider(-1, 1, 0.8, { step: 0.01, onChart: true }),
-    zy: slider(-2, 2, -1.8, { step: 0.01, onChart: true }),
-    seed: int(2, { ge: 0, le: 999, label: 'seed' }),
-  })
-  const { m, epochs, eta, alpha, zx, zy, seed } = state
-  const data = useMemo(() => drawTrainingSet(stream(`sgd-stability/data/${seed}`), 'sine', m, NOISE), [m, seed])
-  const runs = useMemo(() => {
-    const x2 = Float64Array.from(data.x)
-    const y2 = Float64Array.from(data.y)
-    x2[0] = zx
-    y2[0] = zy
-    // The same root stream gives both runs the same order of examples in every epoch.
-    const order = `sgd-stability/order/${seed}`
-    return { a: run(data.x, data.y, eta, alpha, epochs, order), b: run(x2, y2, eta, alpha, epochs, order) }
-  }, [data, zx, zy, eta, alpha, epochs, seed])
+  const tk = useTokens()
+  const { values, set } = useParams({ m: 20, epochs: 50, eta: 0.02, alpha: 0, zx: 0.8, zy: -1.8, seed: 2 })
+  const { m, epochs, eta, alpha, zx, zy, seed } = values
+  const data = useMemo(() => drawTrainingSet(seed, m, NOISE), [m, seed])
+  // Both runs train in the stage worker; the last pair stays drawn (faded) while a new pair trains.
+  const stages = useMemo(
+    () => [
+      contentStage<undefined, { a: SgdPath; b: SgdPath }>({
+        name: 'training',
+        module: 'algorithm-dependent-bounds/_shared/coupled-sgd',
+        fn: 'coupledSgd',
+        input: (): CoupledInput => ({ x: Array.from(data.x), y: Array.from(data.y), zx, zy, eta, alpha, epochs, seed }),
+      }),
+    ],
+    [data, zx, zy, eta, alpha, epochs, seed],
+  )
+  const job = useJob<{ a: SgdPath; b: SgdPath }>({ stages, inputs: [data, zx, zy, eta, alpha, epochs, seed] })
+  const runs = useLastResult(job.phase === 'done' ? job.result : undefined, NONE)
+  const opacity = job.phase === 'running' ? 0.4 : 1
   const last = runs.a.slope.length - 1
-  const line = (r: { slope: number[]; intercept: number[] }) => [
-    r.intercept[last] - r.slope[last],
-    r.intercept[last] + r.slope[last],
-  ]
-  const distance = Math.hypot(runs.a.slope[last] - runs.b.slope[last], runs.a.intercept[last] - runs.b.intercept[last])
+  const distance =
+    last < 0
+      ? NaN
+      : Math.hypot(runs.a.slope[last] - runs.b.slope[last], runs.a.intercept[last] - runs.b.intercept[last])
 
-  const dataX = useAxis({ label: 'x', range: [-1, 1] })
-  const dataY = useAxis({ label: 'y', range: [-2, 2] })
-  const bAxis = useAxis({ label: 'intercept b' })
-  const wAxis = useAxis({ label: 'slope w', equal: bAxis })
+  const buildData = useCallback(
+    (fig: Figure) => {
+      const line = (r: { slope: number[]; intercept: number[] }) => [
+        r.intercept[last] - r.slope[last],
+        r.intercept[last] + r.slope[last],
+      ]
+      return cartesian(
+        [
+          ...(last < 0
+            ? []
+            : [
+                lines([
+                  {
+                    name: 'final fit on S',
+                    x: [-1, 1],
+                    y: line(runs.a),
+                    colour: tk.muted,
+                    width: 1,
+                    opacity: 0.7 * opacity,
+                    dash: 'dashed',
+                  },
+                  { name: 'final fit on S⁽¹⁾', x: [-1, 1], y: line(runs.b), colour: tk.tab0, width: 2, opacity },
+                ]),
+              ]),
+          points([
+            { name: 'shared training points', x: data.x.subarray(1), y: data.y.subarray(1), colour: tk.tab1, size: 5 },
+            { name: 'replaced point z₁', x: [data.x[0]], y: [data.y[0]], colour: tk.muted, size: 8 },
+            { name: 'replacement z₁′', x: [zx], y: [zy], colour: tk.fg, size: 9, symbol: 'diamond' },
+          ]),
+        ],
+        { figure: fig, x: { label: 'x', limits: [-1, 1] }, y: { label: 'y', limits: [-2, 2] } },
+      )
+    },
+    [runs, last, opacity, data, zx, zy, tk],
+  )
+  const buildParams = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        last < 0
+          ? []
+          : [
+              lines([
+                {
+                  name: 'run on S',
+                  x: runs.a.intercept,
+                  y: runs.a.slope,
+                  colour: tk.muted,
+                  width: 1,
+                  opacity: 0.7,
+                  dash: 'dashed',
+                  markers: true,
+                },
+                {
+                  name: 'run on S⁽¹⁾',
+                  x: runs.b.intercept,
+                  y: runs.b.slope,
+                  colour: tk.tab0,
+                  width: 2,
+                  markers: true,
+                  opacity,
+                },
+              ]),
+              points([
+                {
+                  name: 'final parameters',
+                  x: [runs.a.intercept[last], runs.b.intercept[last]],
+                  y: [runs.a.slope[last], runs.b.slope[last]],
+                  colour: tk.fg,
+                  size: 8,
+                  symbol: 'diamond',
+                },
+              ]),
+            ],
+        {
+          figure: fig,
+          aspect: 'equal',
+          x: { label: 'intercept b', ...(last < 0 ? { limits: [-1, 1] as [number, number] } : {}) },
+          y: { label: 'slope w', ...(last < 0 ? { limits: [-1, 1] as [number, number] } : {}) },
+        },
+      ),
+    [runs, last, opacity, tk],
+  )
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Two SGD runs that differ in one example"
-      state={state}
-      defaultSize="L"
-      readouts={
+      controls={
         <>
-          <Readout label="distance between final parameters" value={fmt(distance)} />
-          <Readout label="examples visited per run" value={formatNumber(epochs * m)} />
+          <NumberField
+            label="training points m"
+            value={m}
+            onChange={(v) => set({ m: v })}
+            min={5}
+            max={200}
+            integer
+            ladder={[10, 20, 50, 200]}
+            slider={false}
+          />
+          <NumberField
+            label="epochs"
+            value={epochs}
+            onChange={(v) => set({ epochs: v })}
+            min={1}
+            max={200}
+            integer
+            ladder={[1, 5, 20, 50, 200]}
+            slider={false}
+          />
+          <NumberField
+            label="step size η"
+            value={eta}
+            onChange={(v) => set({ eta: v })}
+            min={0.001}
+            max={1}
+            log
+            ladder={[0.01, 0.02, 0.1, 0.3]}
+            slider={false}
+          />
+          <NumberField
+            label="penalty λ on (λ/2)w²"
+            value={alpha}
+            onChange={(v) => set({ alpha: v })}
+            min={0}
+            max={10}
+            ladder={[0, 0.1, 1]}
+            slider={false}
+          />
+          <NumberField
+            label="seed"
+            value={seed}
+            onChange={(v) => set({ seed: v })}
+            min={0}
+            max={999}
+            integer
+            slider={false}
+          />
         </>
       }
+      readouts={[
+        { label: 'distance between final parameters', value: fmt(distance) },
+        { label: 'examples visited per run', value: formatNumber(epochs * m) },
+      ]}
       caption={`Stochastic gradient descent fits a line y = wx + b by least squares (loss ½(y − wx − b)² plus (λ/2)w²) with a constant step size η, starting from w = b = 0. Left: the training points, drawn from y = sin(πx) + ε with noise standard deviation ${NOISE}. The grey point is the first example z₁; drag the large point to choose its replacement z₁′. Right: the parameters (b, w) after each epoch for the run on S (dashed) and the run on S⁽¹⁾ (solid). Both runs visit the examples in the same random order, as in the coupling argument of the stability proof, so they take identical steps except when the replaced example is visited. With the opening small step size the gap between the runs grows steadily with the number of epochs, as the bound 2L²ηT/m predicts, until it nears the distance between the two least-squares solutions. A larger η separates the runs within the first epoch, after which they jitter around those solutions. A penalty λ > 0 pulls both runs towards w = 0 and shrinks the gap. More training points make each visit to the replaced example a smaller share of the steps, so the runs stay closer.`}
     >
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <FixedHeight height={PANEL}>
-          <Plot x={dataX} y={dataY}>
-            <Curve name="final fit on S" x={[-1, 1]} y={line(runs.a)} muted dashed />
-            <Curve name="final fit on S⁽¹⁾" x={[-1, 1]} y={line(runs.b)} slot={0} />
-            <Points name="shared training points" x={data.x.subarray(1)} y={data.y.subarray(1)} slot={1} size={5} />
-            <Points name="replaced point z₁" x={[data.x[0]]} y={[data.y[0]]} muted size={8} />
-            <Points name="replacement z₁′" x={[zx]} y={[zy]} emphasis size={9} />
-            <Handle {...state.handle(['zx', 'zy'], { label: 'z₁′' })} />
-          </Plot>
-        </FixedHeight>
-        <FixedHeight height={PANEL}>
-          <Plot x={bAxis} y={wAxis}>
-            <Curve name="run on S" x={runs.a.intercept} y={runs.a.slope} muted dashed showPoints />
-            <Curve name="run on S⁽¹⁾" x={runs.b.intercept} y={runs.b.slope} slot={0} showPoints />
-            <Points
-              name="final parameters"
-              x={[runs.a.intercept[last], runs.b.intercept[last]]}
-              y={[runs.a.slope[last], runs.b.slope[last]]}
-              emphasis
-              size={8}
+        <ResponsiveChart
+          className="min-w-0"
+          aspect={720 / PANEL}
+          narrowAspect={350 / PANEL}
+          build={buildData}
+          overlay={
+            <DraggablePoints
+              points={[[zx, zy]]}
+              constrain={HANDLE}
+              colour={tk.fg}
+              labels={['z₁′']}
+              onChange={(p) => {
+                const q = p[0]
+                if (q) set({ zx: q[0], zy: q[1] })
+              }}
             />
-          </Plot>
-        </FixedHeight>
+          }
+        />
+        <ResponsiveChart className="min-w-0" aspect={720 / PANEL} narrowAspect={350 / PANEL} build={buildParams} />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

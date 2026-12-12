@@ -2,27 +2,209 @@
 title: 'DeepProbLog'
 kind: technique
 summary: 'DeepProbLog lets a ProbLog program call neural networks as predicates whose outputs are fact probabilities, such as which digit an image shows. Gradients of query probabilities reach the networks, so a digit classifier learns from sums of digit pairs alone.'
-tags: [logic, neuro-symbolic, deep-learning]
-aliases: ['neural predicates', 'MNIST addition']
+tags: [logic, neuro-symbolic, deep-learning, weak-supervision, worked-example]
+aliases: ['neural predicates', 'MNIST addition', 'neural annotated disjunction']
 requires: [probabilistic-logic-programming, neuro-symbolic-learning]
-related: [semantic-loss]
-references: []
-status: stub
-updated: 2026-10-17
+related:
+  [
+    semantic-loss,
+    logic-tensor-networks,
+    expectation-maximisation,
+    weak-supervision,
+    partial-label-learning,
+    learning-from-label-proportions,
+    statistical-relational-learning,
+  ]
+references:
+  [
+    manhaeve2018deepproblog,
+    manhaeve2021deepproblog,
+    deraedt2007problog,
+    fierens2015,
+    marconato2023shortcuts,
+    vankrieken2023anesi,
+    winters2022deepstochlog,
+    marra2024survey,
+  ]
+status: draft
+updated: 2026-12-05
 ---
 
+import { DigitAddition } from './DigitAddition'
+
 <Definition>
-To be written.
+**DeepProbLog** extends the probabilistic logic programming language ProbLog with **neural predicates**: predicates
+whose ground facts take their probabilities from a neural network applied to the facts' arguments
+<Cite id="manhaeve2018deepproblog" />. A neural predicate $\text{digit}(I, N)$ gives each candidate value $N$ of an
+image $I$ the probability the network's softmax assigns to it. The program's rules combine these facts, and ProbLog's
+inference turns them into the probability of a query. The query probability is differentiable in the network outputs,
+so the networks are trained end to end from labels on queries, without labels for the facts they predict.
 </Definition>
 
 ## Problem
 
+Some supervision arrives only after reasoning. A dataset may label pairs of handwritten digits with their sum but
+never with the digits themselves. A network that maps the two images to the sum must learn addition from the data,
+which needs many examples for each of the 100 digit pairs. A digit classifier would need only the 10 digits, and the
+addition is known in advance. The question is how to train the classifier when the labels sit on the far side of a
+known program.
+
+<NoteLink to="probabilistic-logic-programming">Probabilistic logic programming</NoteLink> answers the reasoning half: it
+computes the probability of a query from uncertain facts and certain rules. DeepProbLog lets those uncertain facts come
+from networks and passes the gradient of the query's log-probability back through the inference into the networks.
+
 ## Mechanism
+
+### ProbLog in brief
+
+A ProbLog program has **probabilistic facts** $p :: f$, each true with probability $p$ independently of the others,
+and ordinary definite rules <Cite id="deraedt2007problog" />. Each subset of the probabilistic facts defines a possible
+world, whose probability is the product of $p$ for the facts it contains and $1 - p$ for the facts it omits. The
+**success probability** of a query is the total probability of the worlds whose least model contains the query. This
+is the distribution semantics.
+
+An **annotated disjunction** $p_1 :: h_1; \dots; p_n :: h_n$, with $\sum_i p_i = 1$, makes exactly one of the heads
+true, the $i$-th with probability $p_i$. It models a categorical choice, such as the digit an image shows.
+
+### Neural annotated disjunctions
+
+DeepProbLog writes a neural predicate as an annotated disjunction whose probabilities come from a network $m$.
+In the notation of the original paper, the digit-addition program is <Cite id="manhaeve2018deepproblog" />:
+
+```prolog
+nn(m_digit, X, [0, ..., 9]) :: digit(X, 0); ...; digit(X, 9).
+addition(X, Y, Z) :- digit(X, N1), digit(Y, N2), Z is N1 + N2.
+```
+
+For an image $x$, the first line stands for the annotated disjunction
+$\pi_0 :: \text{digit}(x, 0); \dots; \pi_9 :: \text{digit}(x, 9)$, where $\pivec = m(x)$ is the network's softmax
+output. The second line is an ordinary rule. Every other part of the program is plain ProbLog.
+
+### Inference
+
+To answer a query such as $\text{addition}(x_1, x_2, 8)$, DeepProbLog grounds the program, collects the proofs of the
+query and compiles them into a circuit that computes the success probability, a weighted model count
+<Cite id="fierens2015" />. The networks are evaluated on the images in the query, and their outputs are the weights.
+For the addition program, each proof chooses one digit for each image, and two proofs that choose different digits
+cannot both hold. The success probability is therefore a sum over the digit pairs that add up to the target:
+
+$$
+P(\text{addition}(x_1, x_2, s)) = \sum_{i + j = s} \pi^{(1)}_i \pi^{(2)}_j,
+$$
+
+where $\pivec^{(1)} = m(x_1)$ and $\pivec^{(2)} = m(x_2)$.
+
+### Learning
+
+A training example is a query with its truth value, here a pair of images and their sum. The loss is the negative log
+success probability of the true query, $L = -\log P(q)$. DeepProbLog differentiates the compiled circuit with respect
+to each fact probability, using the gradient semiring of algebraic ProbLog, and passes the result into each network by
+backpropagation <Cite id="manhaeve2018deepproblog" />. The rules' own probabilistic facts, if any, are learned by the
+same gradient.
+
+The gradient has a clear meaning. Write $\pi_k$ for the softmax output of the first image for digit $k$, $z_k$ for its
+logit and $c_k = \pi^{(2)}_{s - k}$ for the probability that the second image completes the sum. Then
+$P = \sum_k \pi_k c_k$, and the softmax derivative gives
+
+$$
+\frac{\partial L}{\partial z_k} = \pi_k - q_k, \qquad q_k = \frac{\pi_k c_k}{P},
+$$
+
+where $q_k$ is the posterior probability that the first image shows $k$ given the observed sum. Training pulls the
+network's prediction towards its own posterior under the program, the same target as the E-step of
+<NoteLink to="expectation-maximisation">expectation-maximisation</NoteLink> with the digit as the latent variable.
+
+<Derivation title="The logit gradient of a query probability">
+
+Let $\pivec = \operatorname{softmax}(\zvec)$, so $\partial \pi_i / \partial z_k = \pi_i (\delta_{ik} - \pi_k)$. With
+$P = \sum_i \pi_i c_i$ and $c_i$ independent of $\zvec$,
+
+$$
+\frac{\partial P}{\partial z_k} = \sum_i c_i \pi_i (\delta_{ik} - \pi_k) = \pi_k c_k - \pi_k P.
+$$
+
+Dividing by $-P$ gives $\partial(-\log P) / \partial z_k = \pi_k - \pi_k c_k / P = \pi_k - q_k$. The same argument
+holds for any query whose probability is linear in the network's output, which is the case whenever the network's
+annotated disjunction is used once in each proof.
+
+</Derivation>
+
+### Why sums identify digits
+
+Sums alone fix the digits because some sums have a single proof. A sum of 0 proves that both images show 0, and a sum
+of 18 that both show 9. Once the network recognises some digits, other sums narrow the posterior for their partners,
+and the labels spread through the training set. The program does not have to name the digits: the rule
+$Z \text{ is } N_1 + N_2$ ties the network's ten output units to the ten integers.
 
 ## Worked example
 
+Take digits restricted to 0, 1 and 2. The network gives the first image $\pivec^{(1)} = (0.5, 0.3, 0.2)$ and
+the second $\pivec^{(2)} = (0.1, 0.6, 0.3)$. The label says the sum is 2.
+
+1. Proofs. Three digit pairs add up to 2: $(0, 2)$, $(1, 1)$ and $(2, 0)$.
+2. Proof probabilities. They are $0.5 \times 0.3 = 0.15$, $0.3 \times 0.6 = 0.18$ and $0.2 \times 0.1 = 0.02$.
+3. Query probability. The proofs are mutually exclusive, so $P = 0.15 + 0.18 + 0.02 = 0.35$, and the loss is
+   $-\log 0.35 = 1.050$.
+4. Posterior. Dividing each proof's probability by $P$ gives $(0.429, 0.514, 0.057)$ for the three pairs. The first
+   image shows 0 with posterior probability $0.429$, 1 with $0.514$ and 2 with $0.057$.
+5. Gradient for the first image. The difference $\pivec^{(1)} - \qvec^{(1)}$ is
+   $(0.5 - 0.429, 0.3 - 0.514, 0.2 - 0.057) = (0.071, -0.214, 0.143)$. Descent raises the logit for 1 and lowers those
+   for 0 and 2.
+6. Gradient for the second image. Its posterior is $(0.057, 0.514, 0.429)$ for digits 0, 1 and 2, so
+   $\pivec^{(2)} - \qvec^{(2)} = (0.043, 0.086, -0.129)$. Descent raises the logit for 2 and lowers the others.
+
+The two images receive opposite advice for digit 2 because each image's posterior depends on the prediction for the
+other. The first image is unlikely to be a 2, because the second would then have to be a 0, which the network doubts.
+The same network reads both images, so the two gradients add up in its weights.
+
+The figure trains the full model on pairs of 8×8 digit images labelled only with their sum.
+
+<DigitAddition />
+
 ## Cost
+
+<NoteLink to="exact-inference">Exact inference</NoteLink> in ProbLog is weighted model counting, which is #P-hard in
+general. DeepProbLog compiles the proofs of each query into a sentential decision diagram and evaluates it once per
+example <Cite id="fierens2015" />. The cost of compilation depends on the program and the query, not on the networks.
+For the addition of two digits, the query has at most 10 proofs and the cost is small.
+
+The cost grows quickly with the number of choices a query combines. In the multi-digit version of the task, each
+number is a list of digit images, and the number of digit assignments that give one sum grows exponentially with the
+number of digits <Cite id="manhaeve2021deepproblog" />. Exact inference then becomes the bottleneck. Approximate
+methods trade exactness for speed: searching for the most probable proofs only, replacing possible worlds by
+derivations of a stochastic grammar whose probabilities need no model counting, as DeepStochLog does
+<Cite id="winters2022deepstochlog" />, or training a second network to approximate the inference itself, as A-NeSI
+does <Cite id="vankrieken2023anesi" />.
 
 ## Trade-offs
 
+Against a network that predicts the query's answer directly, DeepProbLog needs the program and gains data efficiency
+and generalisation: the digit classifier learned through the addition rule serves any arithmetic program, while a
+network that maps image pairs to sums has learned only that mapping.
+
+Against the <NoteLink to="semantic-loss">semantic loss</NoteLink>, which shares the weighted model count, DeepProbLog
+uses the logic as the model of the label rather than as a regulariser. The semantic loss constrains outputs that are
+also supervised directly. DeepProbLog supervises only the program's conclusions, and the logic is the only path from
+the labels to the networks.
+
+Against <NoteLink to="logic-tensor-networks">Logic Tensor Networks</NoteLink> and other fuzzy relaxations, DeepProbLog
+keeps a probabilistic semantics: the query probability is the probability of the query under independent facts, and
+equivalent programs give equal probabilities. The price is exact inference, which fuzzy relaxations avoid by
+evaluating the formula once.
+
 ## Pitfalls
+
+- Reasoning shortcuts. A network can satisfy the program with the wrong meaning for its outputs. If the label were
+  only whether two images show the same digit, any relabelling of the ten classes would satisfy every example equally
+  well, and the classifier would learn ten clusters with arbitrary names. Addition avoids this because the sums 0 and
+  18 have single proofs, but many programs do not. Marconato et al. characterise when such shortcuts exist and how to
+  rule them out <Cite id="marconato2023shortcuts" />.
+- Independence of facts. ProbLog treats the network's outputs for different images as independent. Two near-identical
+  images in one query are scored as if their digits were drawn separately.
+- Exact inference does not scale with the number of choices. A program that is cheap for two digits can be
+  intractable for twenty.
+- The program must be right. A wrong rule gives the networks a wrong target, and the posterior $q_k$ they are pulled
+  towards is computed under that rule. No amount of data corrects the rule, because the rule is not learned.
+- Cold start. With a uniform digit classifier, most sums spread the posterior evenly across many digit pairs, and the
+  gradient is weak until the rare decisive sums have taught a few digits. Training curves often show a plateau before
+  the accuracy rises.

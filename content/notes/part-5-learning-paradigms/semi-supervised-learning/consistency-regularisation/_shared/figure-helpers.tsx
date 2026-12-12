@@ -1,14 +1,8 @@
-import { useContext, useEffect, useState, type ReactNode } from 'react'
-import { FrameContext } from 'aifn-render'
+import { useEffect, useState } from 'react'
+import { usePlayback, type PlaybackController } from 'omai-render/react'
 
-// Copied from operator-learning/_shared/figure-helpers.tsx (useSlicedRun, usePlayerPosition, FixedHeight), so that
-// this chapter does not import from another chapter's folder.
-
-/** Plots inside a Figure take the frame's height; this gives the plots inside it a fixed height instead. */
-export function FixedHeight({ height, children }: { height: number; children: ReactNode }) {
-  const frame = useContext(FrameContext)
-  return <FrameContext.Provider value={{ ...frame, height }}>{children}</FrameContext.Provider>
-}
+// Copied from operator-learning/_shared/figure-helpers.tsx (useSlicedRun), so that this chapter does not import from
+// another chapter's folder.
 
 /** Milliseconds of work per slice, so the page stays responsive while a run fills in. */
 const SLICE = 25
@@ -47,8 +41,16 @@ export function useSlicedRun<S, C>(setup: S, run: (setup: S) => Generator<C>) {
   return state.setup === setup ? state : { setup, checkpoints: [] as C[], done: false }
 }
 
-/** A player's position, back at 0 whenever the setup changes. */
-export function usePlayerPosition<S>(setup: S): [number, (at: number) => void] {
-  const [pos, setPos] = useState({ setup, at: 0 })
-  return [pos.setup === setup ? pos.at : 0, (at: number) => setPos({ setup, at })]
+/**
+ * A player over a run's checkpoints, back at checkpoint 0 (and paused) whenever the setup changes; `at` is the
+ * checkpoint shown, clamped to those computed so far.
+ */
+export function useCheckpointPlayer<S>(setup: S, count: number): { playback: PlaybackController; at: number } {
+  const playback = usePlayback(Math.max(1, count))
+  const { pause, seek } = playback
+  useEffect(() => {
+    pause()
+    seek(0)
+  }, [setup, pause, seek])
+  return { playback, at: Math.min(playback.frame, Math.max(0, count - 1)) }
 }

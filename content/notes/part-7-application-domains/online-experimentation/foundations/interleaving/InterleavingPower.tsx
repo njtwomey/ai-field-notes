@@ -1,7 +1,11 @@
-import { useMemo } from 'react'
-import { Curve, Figure, float, formatNumber, int, Plot, Readout, useAxis, useFigureState } from 'aifn-render'
-import { normal, stream, uniform } from 'aifn-compute/foundation/random'
-import { normalCdf } from 'aifn-compute/numerics/special'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { gamma, keyFromPath } from 'omai-engine/random'
+import { ndtr } from 'omai-engine/numerics/special'
+import { item, toFlat } from 'omai-engine/tensor'
 
 const DOCS = 10
 /** Click probability given examination for each document; document 0 is the best. */
@@ -43,29 +47,11 @@ function teamDraftOutcomes(a: number[], b: number[]): { list: number[]; team: nu
 
 type Stats = { muA: number; muB: number; varA: number; varB: number; pA: number; pB: number }
 
-/** Draws of a Gamma activity factor with mean 1 and coefficient of variation cv (Marsaglia–Tsang), fixed seed. */
+/** Draws of a Gamma activity factor with mean 1 and coefficient of variation cv, from a fixed key. */
 function activities(cv: number, n: number): number[] {
-  if (cv < 1e-3) return new Array(n).fill(1)
-  const r = stream(17)
+  if (cv < 1e-3) return new Array<number>(n).fill(1)
   const shape = 1 / (cv * cv)
-  const boost = shape < 1
-  const k = boost ? shape + 1 : shape
-  const d = k - 1 / 3
-  const c = 1 / Math.sqrt(9 * d)
-  return Array.from({ length: n }, () => {
-    let x = 0
-    for (;;) {
-      const z = normal(r)
-      const v = (1 + c * z) ** 3
-      if (v <= 0) continue
-      if (Math.log(uniform(r)) < 0.5 * z * z + d - d * v + d * Math.log(v)) {
-        x = d * v
-        break
-      }
-    }
-    if (boost) x *= uniform(r) ** (1 / shape)
-    return x / shape
-  })
+  return Array.from(toFlat(gamma(keyFromPath(0, 17), [n], shape)), (x) => x / shape)
 }
 
 /**
@@ -131,60 +117,99 @@ function compute(m: number, cv: number, eta: number): Stats {
 }
 
 /** Two-sided power of a z-test with standardised effect `effect` per unit and n units. */
-const power = (effect: number, n: number) => normalCdf(Math.abs(effect) * Math.sqrt(n) - Z)
+const power = (effect: number, n: number) => item(ndtr(Math.abs(effect) * Math.sqrt(n) - Z))
 
 /** Power of an A/B test on clicks per session against team-draft interleaving, as the number of users grows. */
 export function InterleavingPower() {
-  const state = useFigureState({
-    swap: int(3, { min: 2, max: 10, step: 1, label: 'top documents reversed by B', format: (v) => String(v) }),
-    cv: float(1, { min: 0, max: 2, step: 0.1, label: 'user heterogeneity (CV)' }),
-    eta: float(1, { min: 0.2, max: 2, step: 0.1, label: 'position bias η' }),
-  })
-  const s = useMemo(() => compute(state.swap, state.cv, state.eta), [state.swap, state.cv, state.eta])
+  const t = useTokens()
+  const { values, set } = useParams({ swap: 3, cv: 1, eta: 1 })
+  const { swap, cv, eta } = values
+  const s = useMemo(() => compute(swap, cv, eta), [swap, cv, eta])
 
   // A/B: N users split evenly; the difference of means has variance (varA + varB)/(N/2).
   const abEffect = (s.muA - s.muB) / Math.sqrt(2 * (s.varA + s.varB))
   // Interleaving: every user is one session; the per-session preference is +1, −1 or 0.
   const m = s.pA - s.pB
   const ilEffect = m / Math.sqrt(Math.max(s.pA + s.pB - m * m, 1e-9))
-  const series = [
-    {
-      name: 'A/B test on clicks per session',
-      x: LOGN,
-      y: LOGN.map((l) => power(abEffect, 10 ** l)),
-      slot: 0,
-    },
-    { name: 'team-draft interleaving', x: LOGN, y: LOGN.map((l) => power(ilEffect, 10 ** l)), slot: 1 },
-  ] as const
   const needed = (effect: number) => (effect === 0 ? Infinity : ((Z + 0.841621) / effect) ** 2)
   const nAb = needed(abEffect)
   const nIl = needed(ilEffect)
 
-  const xAxis = useAxis({ label: 'log₁₀ total users', range: [LOGN[0], LOGN[LOGN.length - 1]] })
-  const yAxis = useAxis({ label: 'power', range: [0, 1] })
-  return (
-    <Figure
-      title="How much traffic each design needs"
-      state={state}
-      caption="Ranker A orders ten documents by quality; ranker B shows the same documents but reverses the order of the top few. Users differ in how much they click (a Gamma activity factor with the given coefficient of variation) and examine rank k with probability k^(−η). The A/B test compares clicks per session between two groups of users; interleaving shows every user one team-draft list and counts whose documents got more clicks. Quantities are computed exactly for a fixed sample of 400 users, and the chart shows each design's power at the 5% level against the total number of users. Heterogeneous users inflate the A/B test's noise, and weak position bias makes clicks per session almost blind to order; interleaving is largely immune to both because each user compares the two rankers directly."
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name: 'A/B test on clicks per session',
+              x: LOGN,
+              y: LOGN.map((l) => power(abEffect, 10 ** l)),
+              colour: t.tab0,
+              width: 2,
+            },
+            {
+              name: 'team-draft interleaving',
+              x: LOGN,
+              y: LOGN.map((l) => power(ilEffect, 10 ** l)),
+              colour: t.tab1,
+              width: 2,
+            },
+          ]),
+        ],
+        {
+          figure: fig,
+          x: { label: 'log₁₀ total users', limits: [LOGN[0], LOGN[LOGN.length - 1]] },
+          y: { label: 'power', limits: [0, 1] },
+        },
+      ),
+    [abEffect, ilEffect, t],
+  )
 
-      readouts={
+  return (
+    <FigureFrame
+      width="fill"
+      height="auto"
+      title="How much traffic each design needs"
+      caption="Ranker A orders ten documents by quality; ranker B shows the same documents but reverses the order of the top few. Users differ in how much they click (a Gamma activity factor with the given coefficient of variation) and examine rank k with probability k^(−η). The A/B test compares clicks per session between two groups of users; interleaving shows every user one team-draft list and counts whose documents got more clicks. Quantities are computed exactly for a fixed sample of 400 users, and the chart shows each design's power at the 5% level against the total number of users. Heterogeneous users inflate the A/B test's noise, and weak position bias makes clicks per session almost blind to order; interleaving is largely immune to both because each user compares the two rankers directly."
+      controls={
         <>
-          <Readout label="clicks per session A / B" value={`${formatNumber(s.muA)} / ${formatNumber(s.muB)}`} />
-          <Readout label="interleaving wins A / B" value={`${formatNumber(s.pA)} / ${formatNumber(s.pB)}`} />
-          <Readout
-            label="users for 80% power, A/B"
-            value={Number.isFinite(nAb) ? Math.round(nAb).toLocaleString() : '∞'}
+          <NumberField
+            label="top documents reversed by B"
+            value={swap}
+            onChange={(v) => set({ swap: v })}
+            min={2}
+            max={10}
+            step={1}
+            integer
+            format={(v) => String(v)}
           />
-          <Readout label="interleaving" value={Number.isFinite(nIl) ? Math.round(nIl).toLocaleString() : '∞'} />
-          <Readout label="ratio" value={Number.isFinite(nAb / nIl) ? `${formatNumber(nAb / nIl)}×` : '–'} />
+          <NumberField
+            label="user heterogeneity (CV)"
+            value={cv}
+            onChange={(v) => set({ cv: v })}
+            min={0}
+            max={2}
+            step={0.1}
+          />
+          <NumberField
+            label="position bias η"
+            value={eta}
+            onChange={(v) => set({ eta: v })}
+            min={0.2}
+            max={2}
+            step={0.1}
+          />
         </>
       }
+      readouts={[
+        { label: 'clicks per session A / B', value: `${formatNumber(s.muA)} / ${formatNumber(s.muB)}` },
+        { label: 'interleaving wins A / B', value: `${formatNumber(s.pA)} / ${formatNumber(s.pB)}` },
+        { label: 'users for 80% power, A/B', value: Number.isFinite(nAb) ? Math.round(nAb).toLocaleString() : '∞' },
+        { label: 'interleaving', value: Number.isFinite(nIl) ? Math.round(nIl).toLocaleString() : '∞' },
+        { label: 'ratio', value: Number.isFinite(nAb / nIl) ? `${formatNumber(nAb / nIl)}×` : '–' },
+      ]}
     >
-      <Plot x={xAxis} y={yAxis}>
-        <Curve {...series[0]} />
-        <Curve {...series[1]} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={720 / 280} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

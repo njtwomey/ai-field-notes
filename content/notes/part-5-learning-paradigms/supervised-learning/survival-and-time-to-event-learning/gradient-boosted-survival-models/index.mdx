@@ -2,27 +2,156 @@
 title: 'Gradient-boosted survival models'
 kind: technique
 summary: 'Boosting the negative Cox partial log-likelihood gives a nonlinear risk score $f(\xvec)$ in place of $\xvec^\top \betavec$; boosting an accelerated failure time loss on log survival time predicts times directly. Both are objectives in XGBoost and scikit-survival.'
-tags: [survival-analysis, boosting, trees]
-aliases: ['boosted Cox model', 'CoxBoost', 'XGBoost AFT', 'gradient-boosted accelerated failure time model']
+tags: [survival-analysis, boosting, trees, worked-example]
+aliases: ['boosted Cox model', 'CoxBoost', 'XGBoost AFT', 'gradient-boosted accelerated failure time model', 'survival:cox']
 requires: [gradient-boosting, cox-proportional-hazards, parametric-survival-models]
-related: [random-survival-forests, penalised-cox-regression]
-references: []
-status: stub
-updated: 2026-10-17
+related: [random-survival-forests, penalised-cox-regression, survival-model-evaluation, neural-survival-models, early-stopping]
+references: [ridgeway1999, buhlmann2007, binder2008, chen2016b, barnwal2022, friedman2001, polsterl2020]
+status: draft
+updated: 2026-12-05
 ---
 
+import { BoostedRisk } from './BoostedRisk'
+
 <Definition>
-To be written.
+A **gradient-boosted survival model** fits an additive model
+$f(\xvec) = \sum_{m=1}^M \nu\,g_m(\xvec)$ of small <NoteLink to="decision-tree">regression trees</NoteLink> (or other
+base learners) $g_m$ with <Gloss name="learning-rate">learning rate</Gloss> $\nu \in (0, 1]$ by
+<NoteLink to="gradient-boosting">gradient boosting</NoteLink> on a survival loss for right-censored data
+$(t_i, \delta_i, \xvec_i)$. With the negative Cox partial log-likelihood as the loss, $f$ replaces the linear predictor
+of the <NoteLink to="cox-proportional-hazards">Cox model</NoteLink>, so $h(t \mid \xvec) = h_0(t)\exp(f(\xvec))$
+<Cite id="ridgeway1999" />. With the censored negative log-likelihood of an
+<NoteLink to="parametric-survival-models">accelerated failure time model</NoteLink> as the loss, $f$ is the predicted
+location of $\log T$ <Cite id="barnwal2022" />.
 </Definition>
 
 ## Problem
 
+The Cox model's linear predictor $\betavec^\top\xvec$ assumes each feature acts on the log hazard along a straight line
+and that features add. A risk that is high at both extremes of a feature, such as body-mass index, or an effect that
+exists only in one subgroup, needs splines and interaction terms chosen by the analyst. With dozens of features,
+choosing them is guesswork.
+
+Boosted trees learn such shapes from data in regression and classification. Their loss there is a sum over observations,
+and each round fits a tree to the per-observation negative gradients. Survival data has no per-observation target: a
+censored time is only a lower bound, and the partial likelihood of one subject depends on everyone in its risk sets. The
+question is which loss to boost and what its gradient is.
+
 ## Mechanism
+
+**Boosting any differentiable loss.** Let $L(\etavec)$ be a loss of the vector of scores $\eta_i = f(\xvec_i)$. Starting
+from $f_0 = 0$, round $m$ computes the negative gradient $r_i = -\partial L/\partial\eta_i$ at the current scores, fits
+a regression tree $g_m$ to the pairs $(\xvec_i, r_i)$ by least squares, and
+updates $f_m = f_{m-1} + \nu g_m$ <Cite id="friedman2001" />. Only the gradient has to be computable; the loss need not
+decompose over subjects.
+
+**The Cox loss.** Take $L(\etavec) = -\ell(\etavec)$, the negative partial log-likelihood with scores $\eta_i$ in place
+of $\betavec^\top\xvec_i$:
+
+$$
+L(\etavec) = -\sum_{j:\,\delta_j = 1}\brack{\eta_j - \log\sum_{k \in R_j}e^{\eta_k}},
+$$
+
+where $R_j$ is the risk set at event time $t_j$. Differentiating, subject $i$ appears in its own event term if
+$\delta_i = 1$ and in the denominator of every event term whose risk set contains it:
+
+$$
+r_i = -\frac{\partial L}{\partial\eta_i} = \delta_i - \sum_{j:\,\delta_j = 1,\ t_j \le t_i}\frac{e^{\eta_i}}{\sum_{k \in R_j}e^{\eta_k}}.
+$$
+
+The second term is $\hat H(t_i)e^{\eta_i}$, with $\hat H$ the Breslow cumulative baseline hazard, the expected number of
+events of subject $i$ by its observed time under the current model. The negative gradient is therefore the **martingale
+residual**, observed minus expected events. A subject who failed earlier than the model expected has a positive
+residual, and the next tree raises its risk; a subject who survived long has a negative one. Censored subjects have
+$\delta_i = 0$ and always a negative residual, which is how their survival enters the fit <Cite id="ridgeway1999" />.
+
+**<NoteLink to="second-order-boosting">Newton boosting</NoteLink>.** <Gloss name="xgboost" /> and LightGBM fit each tree
+to a second-order expansion of the loss, using the gradient and the diagonal of the Hessian,
+$w_i = \sum_{j:\,\delta_j = 1,\ t_j \le t_i}\paren{p_{ij} - p_{ij}^2}$ with
+$p_{ij} = e^{\eta_i}/\sum_{k \in R_j}e^{\eta_k}$. A leaf containing the subjects $I$ gets the value
+$\sum_{i \in I}r_i / \paren{\sum_{i \in I}w_i + \lambda}$, with $\lambda$ a ridge penalty on leaf values
+<Cite id="chen2016b" />. The same gradient and weights drive the <Gloss name="irls" /> fit of
+<NoteLink to="penalised-cox-regression">penalised Cox regression</NoteLink>.
+
+**From scores to curves.** The boosted model predicts relative risk. A survival curve needs the baseline: the Breslow
+estimator on the final training scores gives
+$\hat H_0(t) = \sum_{t_j \le t,\,\delta_j = 1}1/\sum_{k \in R_j}e^{f(\xvec_k)}$, and
+$\hat S(t \mid \xvec) = \exp\paren{-\hat H_0(t)e^{f(\xvec)}}$.
+
+**The AFT loss.** An accelerated failure time model writes $\log T = f(\xvec) + \sigma Z$ with $Z$ standard normal,
+logistic or extreme-value. An event at $t_i$ contributes the log density of $\log t_i$; a subject censored at $t_i$
+contributes $\log\prob(Z > (\log t_i - f(\xvec_i))/\sigma)$, the log probability of surviving past $t_i$. The loss is a
+sum over subjects, so its gradient is per subject, and interval-censored observations fit the same way with the
+probability of the interval. XGBoost's `survival:aft` objective boosts this loss with $\sigma$ fixed; its output is a
+predicted time, not a risk <Cite id="barnwal2022" />.
+
+scikit-survival implements both the Cox loss and the AFT loss for tree boosting <Cite id="polsterl2020" />.
+
+**Componentwise boosting.** Instead of trees, each round can update one coefficient of a linear model, the one whose
+feature best fits the gradient. After $M$ small steps most coefficients are still zero, so the number of rounds acts
+like the <NoteLink to="lasso">lasso</NoteLink> penalty. CoxBoost and the `mboost` family use this for high-dimensional
+data, with mandatory features such as treatment left unpenalised <Cite id="buhlmann2007" /> <Cite id="binder2008" />.
+
+<BoostedRisk />
 
 ## Worked example
 
+Four subjects have times $1, 2, 3, 4$, event flags $1, 1, 0, 1$ (the subject at 3 censored) and one feature
+$x = 0.2, 1.4, 0.9, 0.5$. Boosting starts from $\eta = 0$, where all risks are equal.
+
+1. **Loss at zero.** The risk sets of the events at 1, 2 and 4 hold 4, 3 and 1 subjects, so
+   $L = \log 4 + \log 3 + \log 1 = 2.485$, or $0.828$ per event.
+2. **Residuals.** Subject 1 failed at 1 with probability share $1/4$ in the only risk set it is in:
+   $r_1 = 1 - 1/4 = 0.75$. Subject 2 failed at 2 and is in the risk sets at 1 and 2: $r_2 = 1 - (1/4 + 1/3) = 0.417$.
+   Subject 3 was censored at 3 and is in the same two risk sets: $r_3 = 0 - 0.583 = -0.583$. Subject 4 failed at 4 and
+   is in all three risk sets: $r_4 = 1 - (1/4 + 1/3 + 1) = -0.583$. The residuals sum to 0.
+3. **The first tree.** A stump on $x$ chooses the threshold that minimises squared error against the residuals.
+   Splitting at $x \le 0.35$ separates subject 1 (mean 0.75) from subjects 2, 3 and 4 (mean $-0.25$). The other
+   thresholds leave more error.
+4. **The update.** With $\nu = 0.1$ the scores become $\eta = 0.075, -0.025, -0.025, -0.025$. The partial likelihood has
+   risen: the loss per event falls from 0.828 to 0.804. A full step, $\nu = 1$, would drop it to 0.614 on these four
+   subjects, and later rounds would overfit them.
+
+Subject 4 failed last despite a low $x$, so its residual equals the censored subject's, and splitting between them gains
+nothing. On more data, averaging over many subjects in each leaf turns such residuals into the shape of the risk.
+
+The figure boosts depth-2 trees on 400 simulated subjects whose log hazard is $1.5x_1^2 + 0.5x_2$, a U in $x_1$. A
+linear Cox model can only tilt a line through the U, and on the default seed its test concordance is 0.56. The boosted
+model recovers the U and reaches 0.74, close to the 0.75 of the true risk. Its test loss is lowest at about round 75
+with learning rate 0.1 and rises after it while the training loss keeps falling.
+
 ## Cost
+
+- **One round.** Sorting the subjects by time once lets cumulative sums over the risk sets give all gradients and
+  Hessian weights in $O(n)$. Growing a tree of depth $d$ on $p$ features with histogram binning costs about $O(np)$, as
+  in regression boosting.
+- **The whole fit.** $M$ rounds cost $O(Mnp)$; $M$ is typically hundreds with $\nu$ around 0.05 to 0.1.
+- **Prediction.** $M$ tree lookups per subject for the score, plus the Breslow baseline on a time grid for curves.
 
 ## Trade-offs
 
+- **Cox loss against AFT loss.** The Cox loss keeps the baseline free and assumes proportional hazards in $f$; it
+  predicts risk, not time. The AFT loss assumes a distribution for the noise around $\log T$ and predicts times
+  directly, which suits applications that need an expected duration.
+- **Against random survival forests.** A <NoteLink to="random-survival-forests">random survival forest</NoteLink>
+  predicts curves of any shape and works at its defaults. Boosting the Cox loss keeps proportional hazards in $f$, so
+  curves cannot cross, but it usually ranks better after tuning.
+- **Against penalised Cox.** With linear effects and many features, <NoteLink to="penalised-cox-regression">penalised
+  Cox regression</NoteLink> is as accurate, faster and gives coefficients. Trees pay off when effects are nonlinear or
+  interact.
+- **Depth.** Depth 1 trees give an additive model, one shape function per feature; depth $d$ allows interactions of up
+  to $d$ features.
+
 ## Pitfalls
+
+- **Overfitting by rounds.** The training partial likelihood keeps rising with $M$. Choose $M$ by
+  <NoteLink to="early-stopping">early stopping</NoteLink> on held-out partial likelihood or concordance, with folds
+  split by subject.
+- **Reading the output as a probability.** XGBoost's `survival:cox` returns $e^{f(\xvec)}$, a hazard ratio relative to
+  an unspecified baseline. Survival probabilities need the Breslow baseline, which the library does not fit.
+- **The sign of the AFT output.** An AFT model predicts time, so a larger output means lower risk; negate it before
+  computing a <Gloss name="c-index">concordance index</Gloss> for risks.
+- **Many tied times.** The gradient above uses Breslow's handling of ties; with heavily grouped times the Efron
+  correction or a <NoteLink to="discrete-time-hazard-models">discrete-time hazard model</NoteLink> fits better.
+- **Proportional hazards in $f$.** A nonlinear score does not make the hazard ratio vary with time. Crossing curves need
+  a time-dependent model such as a forest or a discrete-time classifier with time as a feature.

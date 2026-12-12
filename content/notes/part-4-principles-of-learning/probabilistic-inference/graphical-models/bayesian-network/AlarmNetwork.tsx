@@ -1,4 +1,6 @@
-import { Diagram, Figure, link, Readout, setting, useFigureState, variable } from 'aifn-render'
+import { FigureFrame, Toggle, useParams } from 'omai-render/react'
+import { link, variable } from '@/components/diagram/components'
+import { Diagram } from '@/components/diagram/Diagram'
 
 // The worked example's numbers: p(B = 1), p(E = 1) and p(A = 1 | B, E).
 const P_B = 0.001
@@ -22,19 +24,21 @@ function posteriorBurglary(alarm: boolean, quake: boolean): number {
 
 /** The burglary–earthquake–alarm collider, with the posterior of a burglary under each choice of evidence. */
 export function AlarmNetwork() {
-  const state = useFigureState({
-    alarm: setting(true, 'observe A = 1'),
-    quake: setting(false, 'observe E = 1'),
-  })
+  const { values: state, set } = useParams({ alarm: true as boolean, quake: false as boolean })
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
+      exportFormats={[]}
       title="Explaining away in the alarm network"
-      state={state}
-      caption="Burglary B and earthquake E are independent causes of the alarm A. A shaded node is observed. Observing A raises the probability of a burglary; observing E as well explains the alarm away. Observing E without A leaves B at its prior."
-
-      readouts={
-        <Readout label="p(B = 1 | evidence)" value={posteriorBurglary(state.alarm, state.quake).toPrecision(3)} />
+      controls={
+        <>
+          <Toggle label="observe A = 1" value={state.alarm} onChange={(v) => set({ alarm: v })} />
+          <Toggle label="observe E = 1" value={state.quake} onChange={(v) => set({ quake: v })} />
+        </>
       }
+      caption="Burglary B and earthquake E are independent causes of the alarm A. A shaded node is observed. Observing A raises the probability of a burglary; observing E as well explains the alarm away. Observing E without A leaves B at its prior."
+      readouts={[{ label: 'p(B = 1 | evidence)', value: posteriorBurglary(state.alarm, state.quake).toPrecision(3) }]}
     >
       <Diagram
         spec={{
@@ -48,6 +52,6 @@ export function AlarmNetwork() {
         }}
         ariaLabel="Burglary and earthquake both point into alarm"
       />
-    </Figure>
+    </FigureFrame>
   )
 }

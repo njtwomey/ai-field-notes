@@ -1,34 +1,30 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+
+type Mode = 'forced_alignment' | 'text_normalization' | 'diarization_collar'
+
+const MODES: { value: Mode; label: string }[] = [
+  {
+    value: 'forced_alignment',
+    label: 'Forced Alignment: Viterbi Trellis Frame-to-Phoneme Path (McAuliffe 2017)',
+  },
+  { value: 'text_normalization', label: 'Text Normalization: Written vs Spoken Verbalization Mismatch' },
+  {
+    value: 'diarization_collar',
+    label: 'Speaker Diarization: Boundary Collar Tolerance vs Diarization Error Rate',
+  },
+]
 
 export function SpeechTranscriptsAndAlignmentVisualizer() {
-  const state = useFigureState({
-    visualizerMode: choice<'forced_alignment' | 'text_normalization' | 'diarization_collar'>(
-      [
-        {
-          value: 'forced_alignment',
-          label: 'Forced Alignment: Viterbi Trellis Frame-to-Phoneme Path (McAuliffe 2017)',
-        },
-        { value: 'text_normalization', label: 'Text Normalization: Written vs Spoken Verbalization Mismatch' },
-        {
-          value: 'diarization_collar',
-          label: 'Speaker Diarization: Boundary Collar Tolerance vs Diarization Error Rate',
-        },
-      ],
-      'forced_alignment',
-      { label: 'speech-text alignment perspective' },
-    ),
-    utteranceSeconds: slider(2, 10, 4, {
-      step: 1,
-      label: 'audio utterance duration (seconds)',
-    }),
-    collarToleranceMs: slider(50, 500, 250, {
-      step: 50,
-      label: 'diarization evaluation collar (ms)',
-    }),
+  const { values, set } = useParams({
+    visualizerMode: 'forced_alignment' as Mode,
+    utteranceSeconds: 4,
+    collarToleranceMs: 250,
   })
 
-  const { visualizerMode, utteranceSeconds, collarToleranceMs } = state
+  const { visualizerMode, utteranceSeconds, collarToleranceMs } = values
 
   const results = useMemo(() => {
     if (visualizerMode === 'forced_alignment') {
@@ -107,71 +103,116 @@ export function SpeechTranscriptsAndAlignmentVisualizer() {
     }
   }, [visualizerMode, utteranceSeconds, collarToleranceMs])
 
-  const axisX = useAxis({
-    label: results.axisXLabel,
-    range: results.xRange,
-  })
-
-  const axisY = useAxis({
-    label: results.axisYLabel,
-    range: results.yRange,
-  })
+  const t = useTokens()
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name:
+                visualizerMode === 'forced_alignment'
+                  ? 'Linear Proportional Reference Timeline'
+                  : visualizerMode === 'text_normalization'
+                    ? 'Raw Written Representation Length'
+                    : '15% Baseline Acceptable DER Threshold',
+              x: results.x,
+              y: results.baseline,
+              colour: t.tab2,
+              width: 1.8,
+              dash: 'dashed',
+            },
+            {
+              name:
+                visualizerMode === 'forced_alignment'
+                  ? 'Viterbi Trellis Optimal Frame Boundaries'
+                  : visualizerMode === 'text_normalization'
+                    ? 'Verbalized Spoken Expansion Length'
+                    : 'Evaluated Diarization Error Rate (DER)',
+              x: results.x,
+              y: results.y,
+              colour: t.tab0,
+              width: 2.5,
+            },
+          ]),
+          points([{ name: 'Lattice Coordinates', x: results.x, y: results.y, colour: t.tab0, size: 7 }]),
+        ],
+        {
+          figure: fig,
+          title: 'Speech-Text Alignment Dynamics',
+          x: { label: results.axisXLabel, limits: results.xRange },
+          y: { label: results.axisYLabel, limits: results.yRange },
+        },
+      ),
+    [results, visualizerMode, t],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Speech Transcripts & Alignment: Forced Alignment Trellis, Verbalization, and Diarization Collars"
-      state={state}
-      hoverReadout={false}
       caption="Coupling acoustics to textual annotations: Frame-to-phoneme Viterbi forced alignment, the written-to-spoken verbalization gap, and speaker diarization collar evaluation dynamics."
-      readouts={
+      controls={
         <>
-          <Readout label="Alignment Task" value={results.stat1} />
-          <Readout label="Annotation Scale" value={results.stat2} />
-          <Readout
-            label={
-              visualizerMode === 'forced_alignment'
+          <Select
+            label="speech-text alignment perspective"
+            value={visualizerMode}
+            options={MODES}
+            onChange={(v) => set({ visualizerMode: v })}
+          />
+          <NumberField
+            label="audio utterance duration (seconds)"
+            value={utteranceSeconds}
+            onChange={(v) => set({ utteranceSeconds: v })}
+            min={2}
+            max={10}
+            step={1}
+            integer
+          />
+          <NumberField
+            label="diarization evaluation collar (ms)"
+            value={collarToleranceMs}
+            onChange={(v) => set({ collarToleranceMs: v })}
+            min={50}
+            max={500}
+            step={50}
+            integer
+          />
+        </>
+      }
+      readouts={[
+        { label: 'Alignment Task', value: results.stat1 },
+        { label: 'Annotation Scale', value: results.stat2 },
+        {
+          label: (
+            <>
+              <span
+                aria-hidden
+                className="mr-1.5 inline-block size-2 rounded-full"
+                style={{ background: visualizerMode === 'text_normalization' ? t.tab3 : t.tab0 }}
+              />
+              {visualizerMode === 'forced_alignment'
                 ? 'Mean Duration'
                 : visualizerMode === 'text_normalization'
                   ? 'Alignment Status'
-                  : 'Collar Standard'
-            }
-            value={results.stat3}
-            color={visualizerMode === 'text_normalization' ? 'var(--amber-600)' : 'var(--blue-600)'}
-          />
-          <Readout label="ASR Practice Directive" value={results.warning} color="var(--red-600)" />
-        </>
-      }
+                  : 'Collar Standard'}
+            </>
+          ),
+          value: results.stat3,
+        },
+        {
+          label: (
+            <>
+              <span aria-hidden className="mr-1.5 inline-block size-2 rounded-full" style={{ background: t.tab7 }} />
+              ASR Practice Directive
+            </>
+          ),
+          value: results.warning,
+        },
+      ]}
     >
-      <Plot x={axisX} y={axisY} title="Speech-Text Alignment Dynamics">
-        <Curve
-          name={
-            visualizerMode === 'forced_alignment'
-              ? 'Linear Proportional Reference Timeline'
-              : visualizerMode === 'text_normalization'
-                ? 'Raw Written Representation Length'
-                : '15% Baseline Acceptable DER Threshold'
-          }
-          x={results.x}
-          y={results.baseline}
-          slot={2}
-          dashed
-          width={1.8}
-        />
-        <Curve
-          name={
-            visualizerMode === 'forced_alignment'
-              ? 'Viterbi Trellis Optimal Frame Boundaries'
-              : visualizerMode === 'text_normalization'
-                ? 'Verbalized Spoken Expansion Length'
-                : 'Evaluated Diarization Error Rate (DER)'
-          }
-          x={results.x}
-          y={results.y}
-          slot={0}
-          width={2.5}
-        />
-        <Points name="Lattice Coordinates" x={results.x} y={results.y} slot={0} size={7} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

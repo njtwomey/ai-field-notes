@@ -1,38 +1,34 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+
+type EdaModeOption = 'anscombe' | 'kde' | 'heteroscedastic'
+
+const EDA_MODE_OPTIONS: { value: EdaModeOption; label: string }[] = [
+  { value: 'anscombe', label: 'Anscombe’s Quartet (Identical Stats, Different Shapes)' },
+  { value: 'kde', label: 'Univariate KDE (Under- vs Over-Smoothing Bandwidth)' },
+  { value: 'heteroscedastic', label: 'Bivariate Geometry (Heteroscedasticity & Fan Shapes)' },
+]
+
+type AnscombeSetOption = 'I' | 'II' | 'III' | 'IV'
+
+const ANSCOMBE_SET_OPTIONS: { value: AnscombeSetOption; label: string }[] = [
+  { value: 'I', label: 'Dataset I (Linear with Noise)' },
+  { value: 'II', label: 'Dataset II (Non-Linear Quadratic Curve)' },
+  { value: 'III', label: 'Dataset III (Linear with Extreme Outlier)' },
+  { value: 'IV', label: 'Dataset IV (Single High-Leverage Point)' },
+]
 
 export function ExploratoryDataAnalysisVisualizer() {
-  const state = useFigureState({
-    edaMode: choice<'anscombe' | 'kde' | 'heteroscedastic'>(
-      [
-        { value: 'anscombe', label: 'Anscombe’s Quartet (Identical Stats, Different Shapes)' },
-        { value: 'kde', label: 'Univariate KDE (Under- vs Over-Smoothing Bandwidth)' },
-        { value: 'heteroscedastic', label: 'Bivariate Geometry (Heteroscedasticity & Fan Shapes)' },
-      ],
-      'anscombe',
-      { label: 'exploratory diagnostic lens' },
-    ),
-    anscombeSet: choice<'I' | 'II' | 'III' | 'IV'>(
-      [
-        { value: 'I', label: 'Dataset I (Linear with Noise)' },
-        { value: 'II', label: 'Dataset II (Non-Linear Quadratic Curve)' },
-        { value: 'III', label: 'Dataset III (Linear with Extreme Outlier)' },
-        { value: 'IV', label: 'Dataset IV (Single High-Leverage Point)' },
-      ],
-      'I',
-      { label: 'Anscombe quartet dataset' },
-    ),
-    kdeSmoothing: slider(0.3, 2.5, 1.0, {
-      step: 0.1,
-      label: 'KDE bandwidth factor (h / h_silverman)',
-    }),
-    heteroSpread: slider(0.5, 3.5, 2.0, {
-      step: 0.5,
-      label: 'heteroscedastic variance fan severity',
-    }),
+  const { values, set } = useParams({
+    edaMode: 'anscombe' as EdaModeOption,
+    anscombeSet: 'I' as AnscombeSetOption,
+    kdeSmoothing: 1.0,
+    heteroSpread: 2.0,
   })
 
-  const { edaMode, anscombeSet, kdeSmoothing, heteroSpread } = state
+  const { edaMode, anscombeSet, kdeSmoothing, heteroSpread } = values
 
   const results = useMemo(() => {
     if (edaMode === 'anscombe') {
@@ -113,71 +109,120 @@ export function ExploratoryDataAnalysisVisualizer() {
     }
   }, [edaMode, anscombeSet, kdeSmoothing, heteroSpread])
 
-  const axisX = useAxis({
-    label:
-      edaMode === 'anscombe'
-        ? 'Anscombe Feature X'
-        : edaMode === 'kde'
-          ? 'Continuous Value Scale'
-          : 'Predictor X (Variance Expands with X)',
-    range: edaMode === 'anscombe' ? [2, 20] : edaMode === 'kde' ? [0, 10.5] : [1, 17],
-  })
-
-  const axisY = useAxis({
-    label: edaMode === 'kde' ? 'Estimated Kernel Density (%)' : 'Outcome / Feature Y',
-    range: edaMode === 'kde' ? [0, 45] : [2, 14],
-  })
+  const t = useTokens()
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          ...(edaMode !== 'kde'
+            ? [
+                lines([
+                  {
+                    name: 'Fitted OLS Regression Line',
+                    x: results.lineX,
+                    y: results.lineY,
+                    colour: t.tab2,
+                    width: 1.8,
+                    dash: 'dashed',
+                  },
+                ]),
+              ]
+            : []),
+          ...(edaMode === 'kde'
+            ? [lines([{ name: 'Estimated Density Profile', x: results.x, y: results.y, colour: t.tab0, width: 2.5 }])]
+            : [points([{ name: 'Observed Samples', x: results.x, y: results.y, colour: t.tab0, size: 8 }])]),
+        ],
+        {
+          figure: fig,
+          title: 'Exploratory Data Geometry',
+          x: {
+            label:
+              edaMode === 'anscombe'
+                ? 'Anscombe Feature X'
+                : edaMode === 'kde'
+                  ? 'Continuous Value Scale'
+                  : 'Predictor X (Variance Expands with X)',
+            limits: (edaMode === 'anscombe' ? [2, 20] : edaMode === 'kde' ? [0, 10.5] : [1, 17]) as [number, number],
+          },
+          y: {
+            label: edaMode === 'kde' ? 'Estimated Kernel Density (%)' : 'Outcome / Feature Y',
+            limits: (edaMode === 'kde' ? [0, 45] : [2, 14]) as [number, number],
+          },
+        },
+      ),
+    [edaMode, results, t],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Exploratory Data Analysis: Geometry Beyond Summary Statistics"
-      state={state}
-      hoverReadout={false}
       caption="EDA reveals geometric realities that summary statistics conceal—demonstrated by Anscombe's quartet, KDE bandwidth smoothing sensitivity, and heteroscedastic fan shapes."
-      readouts={
+      controls={
         <>
-          {edaMode === 'anscombe' && (
-            <>
-              <Readout label="Linear Fit Metrics" value={results.statSummary} />
-              <Readout
-                label="Visual Diagnostic"
-                value={
+          <Select
+            label="exploratory diagnostic lens"
+            value={edaMode}
+            options={EDA_MODE_OPTIONS}
+            onChange={(v) => set({ edaMode: v })}
+          />
+          <Select
+            label="Anscombe quartet dataset"
+            value={anscombeSet}
+            options={ANSCOMBE_SET_OPTIONS}
+            onChange={(v) => set({ anscombeSet: v })}
+          />
+          <NumberField
+            label="KDE bandwidth factor (h / h_silverman)"
+            value={kdeSmoothing}
+            onChange={(v) => set({ kdeSmoothing: v })}
+            min={0.3}
+            max={2.5}
+            step={0.1}
+          />
+          <NumberField
+            label="heteroscedastic variance fan severity"
+            value={heteroSpread}
+            onChange={(v) => set({ heteroSpread: v })}
+            min={0.5}
+            max={3.5}
+            step={0.5}
+          />
+        </>
+      }
+      readouts={[
+        ...(edaMode === 'anscombe'
+          ? [
+              { label: 'Linear Fit Metrics', value: results.statSummary },
+              {
+                label: 'Visual Diagnostic',
+                value:
                   anscombeSet === 'I'
                     ? 'Legitimate noisy linear relationship'
                     : anscombeSet === 'II'
                       ? 'Severe non-linearity (requires polynomial/spline)'
                       : anscombeSet === 'III'
                         ? 'Single outlier severely distorts slope'
-                        : 'Single high-leverage point creates artificial correlation'
-                }
-              />
-            </>
-          )}
-          {edaMode === 'kde' && (
-            <>
-              <Readout label="Smoothing Status" value={results.statSummary} />
-              <Readout label="Bandwidth Setting" value={`h = ${(0.8 * kdeSmoothing).toFixed(2)}`} />
-            </>
-          )}
-          {edaMode === 'heteroscedastic' && (
-            <>
-              <Readout label="Residual Diagnostic" value="Non-constant variance across X domain" />
-              <Readout label="Modeling Impact" value="OLS standard errors biased; requires WLS or quantile loss" />
-            </>
-          )}
-        </>
-      }
+                        : 'Single high-leverage point creates artificial correlation',
+              },
+            ]
+          : []),
+        ...(edaMode === 'kde'
+          ? [
+              { label: 'Smoothing Status', value: results.statSummary },
+              { label: 'Bandwidth Setting', value: `h = ${(0.8 * kdeSmoothing).toFixed(2)}` },
+            ]
+          : []),
+        ...(edaMode === 'heteroscedastic'
+          ? [
+              { label: 'Residual Diagnostic', value: 'Non-constant variance across X domain' },
+              { label: 'Modeling Impact', value: 'OLS standard errors biased; requires WLS or quantile loss' },
+            ]
+          : []),
+      ]}
     >
-      <Plot x={axisX} y={axisY} title="Exploratory Data Geometry">
-        {edaMode !== 'kde' && (
-          <Curve name="Fitted OLS Regression Line" x={results.lineX} y={results.lineY} slot={2} dashed width={1.8} />
-        )}
-        {edaMode === 'kde' ? (
-          <Curve name="Estimated Density Profile" x={results.x} y={results.y} slot={0} width={2.5} />
-        ) : (
-          <Points name="Observed Samples" x={results.x} y={results.y} slot={0} size={8} />
-        )}
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

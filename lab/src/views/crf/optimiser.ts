@@ -1,100 +1,138 @@
 /**
- * The optimiser of a template CRF as one figure field: L-BFGS with CRF++'s `-c` (L2), OWL-QN with c₁ and c₂ (L1 + L2,
- * elastic net), SGD and Adam with `-c` and a step size; and the training options it gives (`crfTrainingOptions`).
+ * The optimiser of a template CRF: L-BFGS with CRF++'s `-c` (L2), OWL-QN with c₁ and c₂ (L1 + L2, elastic net), SGD
+ * and Adam with `-c`, a step size and a minibatch size; the controls' plain values, the number fields each optimiser
+ * shows (drawn by `CrfOptimiserControls`), the training options they give (`crfTrainingOptions`) and the
+ * hyperparameters of omai-engine's `crf` estimator (`crfHyper`).
  */
-import type { CrfOptimizer } from 'aifn-methods/inference/sequence-models'
-import { choice, float, variants } from 'aifn-render/state'
+import type { CrfHyper } from 'omai-engine/pgm'
 
-/** The `variants` field of a CRF's optimiser and its regularisation. */
+/** The optimisers offered. */
+export type CrfOptimiser = 'lbfgs' | 'owlqn' | 'sgd' | 'adam'
+
+export const CRF_OPTIMISERS: readonly { value: CrfOptimiser; label: string }[] = [
+  { value: 'lbfgs', label: 'L-BFGS (L2)' },
+  { value: 'owlqn', label: 'OWL-QN (L1 + L2)' },
+  { value: 'sgd', label: 'SGD (L2)' },
+  { value: 'adam', label: 'Adam (L2)' },
+]
+
 /** Minibatch sizes of SGD and Adam; 0 is the full batch (every sequence in one step). */
-const BATCHES = [1, 4, 16, 64, 256, 0] as const
+export const CRF_BATCHES = [1, 4, 16, 64, 256, 0] as const
 
-/**
- * `unit` names what a sequence is on the page (sentences, words) in the batch-size label. SGD and Adam carry a batch
- * size, so the control shows only for them.
- */
-export function crfOptimiserField(
-  label = 'optimiser',
-  defaults: { C?: number; c1?: number; c2?: number; batchSize?: number } = {},
-  unit = 'sequences',
-) {
-  const C = defaults.C ?? 1
-  const batch = () =>
-    choice(
-      BATCHES.map((b) => ({ value: b, label: b === 0 ? `full (all ${unit})` : String(b) })),
-      (defaults.batchSize ?? 16) as (typeof BATCHES)[number],
-      { label: `batch size (${unit})` },
-    )
-  return variants(
-    {
-      lbfgs: {
-        label: 'L-BFGS (L2)',
-        params: {
-          C: float(C, { label: '-c C (L2: c₂ = 1/2C)', gt: 0, scale: 'log10', suggestions: [0.1, 1, 10, 100] }),
-        },
-      },
-      owlqn: {
-        label: 'OWL-QN (L1 + L2)',
-        params: {
-          c1: float(defaults.c1 ?? 0.5, {
-            label: 'c₁ (L1)',
-            ge: 0,
-            scale: 'log10',
-            suggestions: [0.05, 0.2, 0.5, 1, 2],
-          }),
-          c2: float(defaults.c2 ?? 0.01, { label: 'c₂ (L2)', ge: 0, step: 0.01, suggestions: [0, 0.01, 0.1, 0.5] }),
-        },
-      },
-      sgd: {
-        label: 'SGD (L2)',
-        params: {
-          C: float(C, { label: '-c C (L2)', gt: 0, scale: 'log10', suggestions: [0.1, 1, 10, 100] }),
-          stepSize: float(0.1, { label: 'step size', gt: 0, scale: 'log10', suggestions: [0.01, 0.05, 0.1, 0.3] }),
-          batchSize: batch(),
-        },
-      },
-      adam: {
-        label: 'Adam (L2)',
-        params: {
-          C: float(C, { label: '-c C (L2)', gt: 0, scale: 'log10', suggestions: [0.1, 1, 10, 100] }),
-          stepSize: float(0.05, { label: 'step size', gt: 0, scale: 'log10', suggestions: [0.01, 0.05, 0.1] }),
-          batchSize: batch(),
-        },
-      },
-    },
-    { label, choiceLabel: 'optimiser' },
-  )
-}
-
-/** The plain training options of a chosen optimiser case (CRF++'s C as c₂ = 1/(2C)). */
-export function crfTrainingOptions(v: { key: string; values: Record<string, unknown> }): {
-  optimizer: CrfOptimizer
+/** The values of the optimiser controls; each optimiser reads the ones it uses. */
+export type CrfOptimiserValue = {
+  optimiser: CrfOptimiser
+  /** CRF++'s `-c`: the L2 strength is c₂ = 1/(2C) (L-BFGS, SGD, Adam). */
+  C: number
+  /** OWL-QN's L1 and L2 coefficients. */
   c1: number
   c2: number
-  stepSize?: number
-  batchSize?: number
-} {
-  const n = (k: string) => Number(v.values[k])
-  switch (v.key) {
-    case 'owlqn':
-      return { optimizer: 'owlqn', c1: n('c1'), c2: n('c2') }
-    case 'sgd':
-    case 'adam':
-      return { optimizer: v.key, c1: 0, c2: 1 / (2 * n('C')), stepSize: n('stepSize'), batchSize: n('batchSize') }
-    default:
-      return { optimizer: 'lbfgs', c1: 0, c2: 1 / (2 * n('C')) }
+  /** SGD and Adam: the step size and the sequences per step (0: all of them). */
+  stepSize: number
+  batchSize: number
+}
+
+/** The controls' values at first. */
+export function crfOptimiserDefaults(
+  defaults: Partial<Omit<CrfOptimiserValue, 'stepSize'>> & { stepSize?: number } = {},
+): CrfOptimiserValue {
+  const optimiser = defaults.optimiser ?? 'lbfgs'
+  return {
+    optimiser,
+    C: defaults.C ?? 1,
+    c1: defaults.c1 ?? 0.5,
+    c2: defaults.c2 ?? 0.01,
+    stepSize: defaults.stepSize ?? (optimiser === 'adam' ? 0.05 : 0.1),
+    batchSize: defaults.batchSize ?? 16,
   }
 }
 
-/** A short description of the regularisation of a training run, e.g. "L-BFGS, -c 1 (c₂ = 0.5)". */
-export function describeOptimiser(o: {
-  optimizer: CrfOptimizer
+/** A number field of an optimiser: its key in the values, label, bounds and suggested values. */
+export type CrfOptimiserField = {
+  key: 'C' | 'c1' | 'c2' | 'stepSize'
+  label: string
+  min: number
+  log?: boolean
+  ladder: readonly number[]
+}
+
+const C_FIELD = (l2: string): CrfOptimiserField => ({
+  key: 'C',
+  label: `-c C (${l2})`,
+  min: 1e-4,
+  log: true,
+  ladder: [0.1, 1, 10, 100],
+})
+
+/** The number fields an optimiser shows (SGD and Adam also show the batch size). */
+export function crfOptimiserFields(o: CrfOptimiser): readonly CrfOptimiserField[] {
+  switch (o) {
+    case 'owlqn':
+      return [
+        { key: 'c1', label: 'c₁ (L1)', min: 0, log: true, ladder: [0.05, 0.2, 0.5, 1, 2] },
+        { key: 'c2', label: 'c₂ (L2)', min: 0, ladder: [0, 0.01, 0.1, 0.5] },
+      ]
+    case 'sgd':
+      return [
+        C_FIELD('L2'),
+        { key: 'stepSize', label: 'step size', min: 1e-5, log: true, ladder: [0.01, 0.05, 0.1, 0.3] },
+      ]
+    case 'adam':
+      return [C_FIELD('L2'), { key: 'stepSize', label: 'step size', min: 1e-5, log: true, ladder: [0.01, 0.05, 0.1] }]
+    default:
+      return [C_FIELD('L2: c₂ = 1/2C')]
+  }
+}
+
+/** Whether an optimiser takes minibatches. */
+export const usesBatches = (o: CrfOptimiser) => o === 'sgd' || o === 'adam'
+
+/** The plain training options of the chosen optimiser (CRF++'s C as c₂ = 1/(2C)). */
+export type CrfTraining = {
+  optimizer: CrfOptimiser
   c1: number
   c2: number
   stepSize?: number
   batchSize?: number
-}): string {
-  const C = o.c2 > 0 ? 1 / (2 * o.c2) : Infinity
+}
+
+/** The training options of the controls' values. */
+export function crfTrainingOptions(v: CrfOptimiserValue): CrfTraining {
+  switch (v.optimiser) {
+    case 'owlqn':
+      return { optimizer: 'owlqn', c1: v.c1, c2: v.c2 }
+    case 'sgd':
+    case 'adam':
+      return { optimizer: v.optimiser, c1: 0, c2: 1 / (2 * v.C), stepSize: v.stepSize, batchSize: v.batchSize }
+    default:
+      return { optimizer: 'lbfgs', c1: 0, c2: 1 / (2 * v.C) }
+  }
+}
+
+/**
+ * The hyperparameters of omai-engine's `crf` estimator for a training: `lbfgs` (OWL-QN when c₁ > 0), or the
+ * `gradient` solver of `crfEstimatorSolvers` with the SGD or Adam optimiser, its learning rate and batch (0: every
+ * sequence).
+ */
+export function crfHyper(o: CrfTraining): Pick<CrfHyper, 'algorithm' | 'c1' | 'c2' | 'solver'> {
+  if (o.optimizer === 'sgd' || o.optimizer === 'adam')
+    return {
+      algorithm: 'gradient',
+      c1: 0,
+      c2: o.c2,
+      solver: {
+        kind: 'gradient',
+        optimiser: { kind: o.optimizer },
+        learningRate: o.stepSize ?? 0.1,
+        batch: o.batchSize ?? 16,
+      },
+    }
+  return { algorithm: 'lbfgs', c1: o.optimizer === 'owlqn' ? o.c1 : 0, c2: o.c2 }
+}
+
+/** A short description of the regularisation of a training run, e.g. "L-BFGS, -c 1 (c₂ = 0.5)". */
+export function describeOptimiser(o: CrfTraining): string {
+  const C = o.c2 > 0 ? 1 / (2 * o.c2) : Number.POSITIVE_INFINITY
   const c = Number.isFinite(C) ? `-c ${Number(C.toPrecision(3))}` : 'no L2'
   switch (o.optimizer) {
     case 'owlqn':
@@ -108,4 +146,5 @@ export function describeOptimiser(o: {
   }
 }
 
-const batchName = (b: number | undefined) => (b === 0 ? 'full' : String(b ?? 16))
+/** A batch size in words: 0 is the full batch. */
+export const batchName = (b: number | undefined) => (b === 0 ? 'full' : String(b ?? 16))

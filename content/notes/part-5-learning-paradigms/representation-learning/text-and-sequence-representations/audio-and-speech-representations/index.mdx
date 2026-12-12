@@ -1,26 +1,174 @@
 ---
 title: 'Audio and speech representations'
 kind: concept
-summary: 'Self-supervised speech encoders learn from unlabelled audio. wav2vec 2.0 masks latent frames and picks the true quantised latent among distractors; HuBERT predicts cluster ids of masked frames; CLAP aligns audio clips with text captions contrastively.'
-tags: [representation-learning, embeddings, audio, speech, self-supervised-learning]
-aliases: ['wav2vec 2.0', 'HuBERT', 'CLAP', 'speech representation learning']
+summary: 'Self-supervised speech encoders learn from unlabelled audio. wav2vec 2.0 masks latent frames and picks the true quantised latent among distractors; HuBERT predicts k-means units of masked frames; CLAP aligns audio clips with text captions contrastively.'
+tags: [representation-learning, embeddings, audio, speech, self-supervised-learning, worked-example]
+aliases: ['wav2vec 2.0', 'HuBERT', 'CLAP', 'speech representation learning', 'WavLM', 'acoustic units']
 requires: [contrastive-predictive-coding, masked-language-modelling]
-related: [audio-and-speech-data, mel-spectrogram, clip, vector-quantised-variational-autoencoder]
-references: []
-status: stub
-updated: 2026-10-17
+related: [audio-and-speech-data, mel-spectrogram, mel-frequency-cepstral-coefficients, k-means, clip, vector-quantised-variational-autoencoder, speech-and-audio-language-models]
+references: [oord2018, baevski2020, hsu2021hubert, chen2022wavlm, yang2021superb, elizalde2023, wu2023clap, radford2023]
+status: draft
+updated: 2026-12-05
 ---
 
+import { AcousticUnits } from './AcousticUnits'
+
 <Definition>
-To be written.
+An audio representation maps a waveform, a sequence of samples at a rate such as 16,000 per second, to a sequence of
+frame vectors, typically one every 20 ms, or to one vector per clip. Self-supervised speech encoders learn the map from
+unlabelled audio by predicting hidden parts of the signal: the frames under a mask, given the frames around them.
+Contrastive audio-text encoders learn it from clips paired with captions. A small model trained on the vectors then
+recognises words, speakers, emotions or sound events with few labels.
 </Definition>
 
 ## Intuition
 
+A second of speech at 16 kHz is 16,000 numbers, and most of their variation is not about what was said. The same word
+differs between speakers, microphones, rooms and repetitions. Hand-built features such as the
+<NoteLink to="mel-spectrogram">mel spectrogram</NoteLink> and <Gloss name="mfcc" /> remove the phase and fine pitch
+detail, but keep the speaker's voice, the channel and the noise.
+
+Transcribed speech is expensive to produce, and most of the world's languages have little of it. Untranscribed audio is
+plentiful. A model that has to fill in masked stretches of speech from their context must learn what is predictable from
+context: the sounds of the language, how they follow each other, and how they look in the signal. Its frame vectors then
+hold the content of speech in a form a small labelled set can read.
+
 ## Details
+
+### From waveform to frames
+
+The encoders below share a front end. A stack of strided one-dimensional convolutions turns the waveform into latent
+frames. In wav2vec 2.0, seven convolutional blocks with total stride 320 give one frame every 20 ms, 49 per second, each
+seeing 400 samples, 25 ms of audio <Cite id="baevski2020" />. A transformer then mixes the frames into context vectors
+$\cvec_t$, one per frame $t$, each depending on the whole utterance.
+
+### Contrastive prediction
+
+<NoteLink to="contrastive-predictive-coding">Contrastive predictive coding</NoteLink> trained an
+autoregressive model to identify future latent frames among negatives from other times, with
+the <NoteLink to="contrastive-learning">InfoNCE loss</NoteLink> <Cite id="oord2018" />.
+<Gloss name="wav2vec" form="short" /> replaces prediction of the future by prediction of masked frames
+<Cite id="baevski2020" />:
+
+1. **Masking.** A share $p = 0.065$ of frames are chosen as starts, and the $M = 10$ frames from each start are replaced
+   by a learned mask vector before the transformer. About 49% of frames end up masked.
+2. **Targets.** Each unmasked latent frame is also quantised, through a Gumbel softmax, by choosing one entry from each
+   of $G = 2$ codebooks of $V = 320$ entries and concatenating them. The quantised frame $\qvec_t$ is the target. The
+   $320^2 = 102{,}400$ possible codewords give a discrete inventory learned from the data.
+3. **Loss.** For each masked frame $t$, the context vector $\cvec_t$ must pick $\qvec_t$ out of a set $\Qcal_t$ that
+   also holds $K = 100$ distractors, the quantised frames of other masked steps of the same utterance. A diversity term
+   pushes the model to use all codebook entries equally often.
+
+The loss of masked frame $t$ is
+
+$$
+\Lcal_t = -\log \frac{\exp\paren{s(\cvec_t, \qvec_t) / \kappa}}
+{\sum_{\tilde\qvec \in \Qcal_t} \exp\paren{s(\cvec_t, \tilde\qvec) / \kappa}},
+$$
+
+where $s$ is cosine similarity and $\kappa = 0.1$ is a temperature.
+
+Fine-tuned on transcripts with a character output layer, the encoder recognised speech from as little as ten minutes of
+labelled audio after pre-training on 53,000 hours of unlabelled audio <Cite id="baevski2020" />.
+
+### Masked prediction of discrete units
+
+<Gloss name="hubert" /> keeps the masking but moves the targets out of the model <Cite id="hsu2021hubert" />. An offline
+step clusters frames with <NoteLink to="k-means">k-means</NoteLink>, and each frame's cluster number, its unit, becomes
+a label. The transformer predicts the unit of every masked frame with a cross-entropy loss, as <Gloss name="bert" />
+predicts masked words, and the loss counts masked frames only. The first iteration clusters 39-dimensional MFCC frames
+(13 coefficients and their first and second differences) into 100 units. The second clusters the sixth transformer layer
+of the first model into 500 units, which match phones better. Starting from these crude targets, HuBERT matched or
+improved on wav2vec 2.0 across fine-tuning sets from ten minutes to 960 hours of labelled speech
+<Cite id="hsu2021hubert" />.
+
+The labels need not be phones. HuBERT's authors argue that what matters is that the clustering is consistent: equal
+sounds get equal units, so predicting them from context requires modelling the sounds and their order.
+
+### Beyond words
+
+The content of speech is one of several things in it. WavLM mixes other utterances and noise into the input and still
+predicts the HuBERT-style units of the original speech in the masked regions, so the model learns to denoise as well as
+predict <Cite id="chen2022wavlm" />. The SUPERB benchmark measures how far one frozen encoder serves many tasks: a light
+head per task is trained on a weighted sum of the encoder's layers, for phone and word recognition, speaker
+identification and verification, emotion, intent and more <Cite id="yang2021superb" />. Different layers serve different
+tasks: the top layers help speech recognition most, and the bottom layers help speaker verification most
+<Cite id="chen2022wavlm" />.
+
+Whisper takes the supervised route instead: an encoder-decoder transformer trained on 680,000 hours of audio paired with
+transcripts collected from the web <Cite id="radford2023" />.
+
+### Audio and text
+
+CLAP applies the recipe of <NoteLink to="clip">CLIP</NoteLink> to sound: an audio encoder and a text encoder map clips
+and their captions into one space, trained with a symmetric cross-entropy loss over the batch's similarity matrix on
+128,000 pairs. A clip is classified with no labelled examples by embedding a prompt for each class, such as "This is a
+sound of dog barking", and picking the class whose prompt lies nearest <Cite id="elizalde2023" />. LAION-CLAP scaled the
+training set to 633,526 pairs <Cite id="wu2023clap" />.
+
+## Units from clustered frames
+
+The figure builds HuBERT's first-iteration targets on synthetic speech. Eight speakers each say short utterances of five
+vowels, a hiss and silence. A vowel is a series of harmonics of the speaker's pitch, shaped by three formant resonances,
+the frequencies that set vowels apart. Each speaker scales the formants by a vocal-tract factor and has a pitch and a
+loudness of its own. Every 10 ms frame becomes 13 MFCCs, and k-means with 25 centres is fitted on the training frames.
+Each frame of three held-out utterances per speaker gets the unit of its nearest centre and is scored against its true
+phone.
+
+<AcousticUnits />
+
+HuBERT scores units with three numbers <Cite id="hsu2021hubert" />. **Phone purity** is the share of frames whose phone
+is their unit's commonest phone. **Cluster purity** is the share of frames whose unit is their phone's commonest unit.
+**Phone-normalised mutual information** (PNMI) is $I(y; z) / H(y)$, the share of the uncertainty about the phone $y$
+that the unit $z$ removes. The figure adds the same ratio for the speaker.
+
+At the defaults the units reach phone purity 0.92, cluster purity 0.44 and PNMI 0.88, and they remove 0.43 of the
+uncertainty about the speaker. With identical speakers (variation 0) the PNMI is 0.93 and the speaker information 0.04:
+the units split only by phone. At variation 0.3 the PNMI falls to 0.77 and the speaker information rises to 0.58,
+because k-means spends its centres on speakers. Subtracting each utterance's mean MFCC, which removes loudness and some
+of the voice, halves the speaker information at variation 0.15 to 0.22 and leaves the PNMI at 0.87. More units raise
+phone purity and lower cluster purity: 7 units give 0.88 and 0.88, and 100 units give 0.95 and 0.19.
 
 ## Worked example
 
+Three calculations: the frame rate, the share of masked frames, and the scores of a small table of units.
+
+1. **Frame rate.** At 16,000 samples per second, a total stride of 320 samples gives $16{,}000 / 320 = 50$ frames per
+   second, one per 20 ms. A 10-second utterance becomes about 500 frames.
+2. **Masked share.** Each frame starts a span with probability $p = 0.065$, and a span covers its start and the next 9
+   frames. A frame stays unmasked only if none of the 10 frames ending at it is a start, with probability
+   $(1 - 0.065)^{10} = 0.935^{10} = 0.511$. So about 49% of frames are masked, as Baevski et al. report.
+3. **A table of units.** Ten frames hold two phones, a and i, five frames each. Unit 1 holds 4 frames of a; unit 2 holds
+   1 frame of a and 1 of i; unit 3 holds 4 frames of i. The phone entropy is $H(y) = 1$ bit. Units 1 and 3 are pure;
+   unit 2, with weight $2/10$, leaves 1 bit of uncertainty. So $H(y \mid z) = 0.2 \times 1 = 0.2$ bits and
+   $\text{PNMI} = 1 - 0.2 / 1 = 0.8$.
+4. **Purities.** Phone purity counts each unit's commonest phone: $(4 + 1 + 4) / 10 = 0.9$. Cluster purity counts each
+   phone's commonest unit: $(4 + 4) / 10 = 0.8$.
+5. **Splitting by speaker.** Suppose unit 1 splits into two units of 2 frames of a each, one per speaker. Every unit is
+   as pure as before, so phone purity stays 0.9 and PNMI stays 0.8. Phone a's commonest unit now holds 2 frames, so
+   cluster purity falls to $(2 + 4) / 10 = 0.6$. Phone purity and PNMI do not penalise units that split a phone, which
+   is why they rise with the number of units; cluster purity does.
+
 ## Assumptions
 
+- **Context predicts content.** Masked prediction assumes that the hidden frames can be inferred from their neighbours.
+  It holds for speech, where sounds follow the patterns of a language, and less for sounds such as a door slam that are
+  not predictable from what came before.
+- **Consistent targets.** HuBERT assumes that its clustering gives the same unit to the same sound. Features that vary
+  with the speaker or channel, as in the figure, break this and spend units on the speaker.
+- **Matching pre-training audio.** An encoder pre-trained on read English audiobooks transfers less well to noisy calls,
+  children's speech or other languages than to audio like its training set.
+
 ## Pitfalls
+
+- **Reading one layer.** Information is spread over the layers: speech recognition draws on the top layers and speaker
+  verification on the bottom ones <Cite id="chen2022wavlm" />. A probe on the last layer alone can understate what the
+  model holds, which is why SUPERB learns a weighted sum of layers <Cite id="yang2021superb" />.
+- **Units that encode the speaker.** Clustering raw features gives units that also separate speakers and channels, as
+  the figure shows. Units meant for speech content need speaker-robust features or normalisation.
+- **Comparing PNMI across unit counts.** PNMI and phone purity rise with the number of units even when the units split
+  phones by speaker, as step 5 of the worked example shows. Compare unit sets of equal size, or report cluster purity as
+  well.
+- **Quoting recognition results without the setup.** <Gloss name="wer">Word error rates</Gloss> depend on the
+  fine-tuning set, the <Gloss name="language-model">language model</Gloss> used in decoding and the test subset, so
+  numbers from different papers are comparable only with all three fixed.

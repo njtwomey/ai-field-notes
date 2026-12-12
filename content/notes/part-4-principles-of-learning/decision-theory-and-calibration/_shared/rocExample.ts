@@ -1,5 +1,6 @@
 import { rocHull, rocPoints, type Point } from './calibration'
-import { normal, stream } from 'aifn-compute/foundation/random'
+import { Generator, keyFromPath } from 'omai-engine/random'
+import { item } from 'omai-engine/tensor'
 
 /**
  * A small scored test set shared by the ROC-analysis figures: 25 negatives with scores N(0, 1) and 25 positives with
@@ -7,15 +8,15 @@ import { normal, stream } from 'aifn-compute/foundation/random'
  * so its convex hull differs from it.
  */
 export function rocExample(seed = 11) {
-  const g = stream(seed)
+  const g = new Generator(keyFromPath(0, seed))
   const scores: number[] = []
   const labels: boolean[] = []
   for (let i = 0; i < 25; i++) {
-    scores.push(normal(g))
+    scores.push(item(g.normal([])))
     labels.push(false)
   }
   for (let i = 0; i < 25; i++) {
-    scores.push(1.4 + normal(g))
+    scores.push(1.4 + item(g.normal([])))
     labels.push(true)
   }
   const curve = rocPoints(scores, labels)

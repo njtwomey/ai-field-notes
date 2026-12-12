@@ -2,25 +2,182 @@
 title: 'Looped and universal transformers'
 kind: concept
 summary: 'A universal transformer applies one shared block $T$ times, so depth no longer adds parameters, and adaptive computation time lets each position halt after its own number of steps. Looped language models reuse the idea to trade inference compute for parameters.'
-tags: [transformer, deep-learning]
-aliases: ['universal transformer', 'looped transformer', 'adaptive computation time', 'weight-tied depth']
+tags: [transformer, deep-learning, worked-example]
+aliases: ['universal transformer', 'looped transformer', 'adaptive computation time', 'weight-tied depth', 'recurrent depth']
 requires: [transformer-layer-by-layer]
-related: [expressivity-of-transformers, test-time-compute-scaling]
-references: []
-status: stub
-updated: 2026-10-17
+related: [expressivity-of-transformers, test-time-compute-scaling, recurrent-neural-network, chain-of-thought, perceiver-and-latent-bottlenecks, transformer-parameter-and-flop-accounting, encoder-only-transformers]
+references: [dehghani2019universal, graves2016act, lan2020albert, banino2021pondernet, giannou2023looped, yang2024looped, saunshi2025looped, geiping2025recurrent, vaswani2017]
+status: draft
+updated: 2026-12-05
 ---
 
+import { TiedDepth } from './TiedDepth'
+import { HaltingSteps } from './HaltingSteps'
+
 <Definition>
-To be written.
+A **looped transformer** applies one <NoteLink to="transformer">transformer block</NoteLink> $f_{\thetavec}$, with one
+set of parameters $\thetavec$, $T$ times to the same sequence of states:
+$\Hmat^{(t)} = f_{\thetavec}\paren{\Hmat^{(t-1)}}$ for $t = 1, \dots, T$, with $\Hmat^{(0)}$ the embedded input. The
+**universal transformer** is a looped transformer that adds a timestep embedding at every step and can stop each
+position separately with **adaptive computation time** (ACT): position $i$ halts once its summed halting probabilities
+reach $1 - \varepsilon$, and its output is the weighted mean of its states <Cite id="dehghani2019universal" />
+<Cite id="graves2016act" />.
 </Definition>
 
 ## Intuition
 
+A standard transformer stacks $L$ blocks, each with its own weights. Depth then costs parameters: a model of width
+$d$ holds about $12d^2$ parameters per block (see
+<NoteLink to="transformer-parameter-and-flop-accounting" />), so doubling the depth doubles the weights to store and to
+train.
+
+Many computations repeat one step: carrying a digit through an addition, following a chain of references, refining an
+estimate. A block that can perform the step once can perform it again if it is applied again. Looping the block buys
+depth with compute alone. The model becomes a <NoteLink to="recurrent-neural-network">recurrent network</NoteLink>
+whose recurrence runs over depth instead of over positions: every position is updated in parallel at each step, and
+the steps share their weights <Cite id="dehghani2019universal" />.
+
+Different positions need different amounts of work. In "the cat that the dog chased ran away", resolving who ran
+takes more steps than reading "the". Adaptive computation time lets each position stop when its halting unit is
+confident, so the number of steps adapts to the input.
+
+<TiedDepth />
+
 ## Details
+
+### The recurrence
+
+The universal transformer updates all $n$ positions in parallel. With $\Hmat^{(t)} \in \reals^{n \times d}$ the states
+after step $t$,
+
+$$
+\begin{aligned}
+\Amat^{(t)} &= \operatorname{LN}\paren{\Hmat^{(t-1)} + \Pmat^{(t)} + \operatorname{MHA}\paren{\Hmat^{(t-1)} + \Pmat^{(t)}}}, \\
+\Hmat^{(t)} &= \operatorname{LN}\paren{\Amat^{(t)} + \operatorname{Transition}\paren{\Amat^{(t)}}},
+\end{aligned}
+$$
+
+where $\operatorname{MHA}$ is <NoteLink to="multi-head-attention">multi-head self-attention</NoteLink>,
+$\operatorname{LN}$ is <NoteLink to="layer-normalisation">layer normalisation</NoteLink>, the transition is a
+feed-forward layer or a convolution shared across positions and steps, and $\Pmat^{(t)} \in \reals^{n \times d}$ is a
+coordinate embedding: the sinusoidal encoding of each position plus that of the step $t$
+<Cite id="dehghani2019universal" />. The timestep embedding tells the shared block which step it is performing. The
+same $\operatorname{MHA}$ and transition weights serve every step.
+
+**Parameters and compute.** A looped model of depth $T$ holds the parameters of one block and computes as much per
+token as an untied stack of $T$ blocks. Looping does not save arithmetic; it saves weights. Its depth can also change
+after training: more steps at test time cost more compute and need no new parameters.
+
+### Adaptive computation time
+
+Graves introduced the halting rule for <NoteLink to="recurrent-networks">recurrent networks</NoteLink>
+<Cite id="graves2016act" />, and the universal transformer applies it per position. At step $n$, position $i$ has state
+$\svec_i^n$ and a halting unit gives
+
+$$
+h_i^n = \sigma\paren{\wvec_h \cdot \svec_i^n + b_h} \in (0, 1),
+$$
+
+with $\sigma$ the logistic function and $\wvec_h$, $b_h$ learned. The position takes $N_i$ steps, the first $n$ at which
+the running sum reaches $1 - \varepsilon$:
+
+$$
+N_i = \min\set{n' : \sum_{n=1}^{n'} h_i^n \ge 1 - \varepsilon},
+\qquad R_i = 1 - \sum_{n=1}^{N_i - 1} h_i^n .
+$$
+
+The remainder $R_i$ is what is left of a total weight of 1 for the last step. The step weights are $p_i^n = h_i^n$ for
+$n < N_i$ and $p_i^{N_i} = R_i$, they sum to 1, and the position's output is the mean state
+$\svec_i = \sum_{n=1}^{N_i} p_i^n \svec_i^n$. Graves used $\varepsilon = 0.01$, which lets a position stop after one
+step when $h_i^1 \ge 0.99$. A cap $M$ on the steps bounds the work.
+
+$N_i$ is an integer, so it has no gradient. ACT adds a **ponder cost** $\rho_i = N_i + R_i$ to the loss, scaled by a
+time penalty $\tau$: $\hat\Lcal = \Lcal + \tau \sum_i \rho_i$. Between the points where $N_i$ jumps, $\rho_i$ is linear
+in the $h$'s, and the gradient of $R_i$ pushes the halting probabilities up, so positions stop sooner unless stopping
+later lowers $\Lcal$ by more <Cite id="graves2016act" />.
+
+In the universal transformer, a halted position's state is copied unchanged through the later steps, so positions that
+are still working can attend to it. The whole sequence stops when every position has halted or the cap is reached
+<Cite id="dehghani2019universal" />. PonderNet treats the halting step as a <NoteLink to="random-variable">random
+variable</NoteLink>, trains on the expected loss over it and regularises it towards a geometric prior, which removes the
+discontinuity of the ponder cost <Cite id="banino2021pondernet" />.
+
+<HaltingSteps />
+
+### What looping buys
+
+- **Generalisation on algorithmic tasks.** On the bAbI <Gloss name="qa">question-answering</Gloss> tasks, trained on
+  10,000 examples per task, a standard transformer failed 12 of 20 tasks while the universal transformer failed none. On
+  LAMBADA, where the last word of a passage must be predicted from the whole passage, its accuracy was 0.56 against 0.40
+  for a transformer, and the dynamic model used $8.2 \pm 2.1$ steps per position on average
+  <Cite id="dehghani2019universal" />.
+- **Translation.** On WMT14 English–German the universal transformer base reached 28.9 <Gloss name="bleu" /> against
+  28.0 for the transformer base <Cite id="dehghani2019universal" />.
+- **Parameter sharing in encoders.** ALBERT shares all parameters across the layers of a
+  <NoteLink to="encoder-only-transformers">BERT-style encoder</NoteLink> and factorises its embedding. ALBERT-large,
+  with 24 layers of width 1024, has 18 million parameters against BERT-large's 334 million <Cite id="lan2020albert" />.
+- **Programs and algorithms.** A looped 13-layer transformer with hand-set weights emulates a small instruction-set
+  computer whose program is written into the input <Cite id="giannou2023looped" />. Trained looped transformers match
+  standard ones on in-context data-fitting problems with less than 10% of the parameters <Cite id="yang2024looped" />.
+- **Reasoning at a fixed parameter count.** A $k$-layer block looped $L$ times nearly matches a $kL$-layer model on
+  addition, multi-hop induction and maths problems, and $T$ loops can simulate $T$ steps of
+  <NoteLink to="chain-of-thought" /> in the hidden states instead of in written tokens <Cite id="saunshi2025looped" />.
+  A 3.5-billion-parameter <Gloss name="language-model">language model</Gloss> with a recurrent block, trained on 800
+  billion tokens, improves on reasoning benchmarks as it is looped more at test time, up to a compute load equivalent to
+  a 50-billion-parameter model <Cite id="geiping2025recurrent" />. This is a form of
+  <NoteLink to="test-time-compute-scaling" /> that adds steps inside the network instead of tokens outside it.
+
+The <NoteLink to="expressivity-of-transformers" /> note explains why depth that grows with the input matters: a
+transformer of fixed depth lies in a constant-depth circuit class, and every extra step adds one more layer of serial
+computation.
 
 ## Worked example
 
+**Twelve untied blocks against one block looped twelve times.** Take width $d = 512$, eight heads of width 64 and a
+plain feed-forward layer of width $4d = 2048$, without biases.
+
+1. One block holds $4d^2 = 1{,}048{,}576$ attention parameters, $8d^2 = 2{,}097{,}152$ feed-forward parameters and
+   $2d = 1{,}024$ normalisation gains: $3{,}146{,}752$ in all, about 3.1 million.
+2. Twelve untied blocks hold $12 \times 3{,}146{,}752 = 37{,}761{,}024$, about 37.8 million. The looped model holds 3.1
+   million, 12 times fewer.
+3. Per token, each of the 12 steps multiplies the token's vector by every weight of the block once, at two
+   <Gloss name="flop" plural /> per weight: $2 \times 12 \times 3{,}145{,}728 = 75.5$ million FLOPs for both models.
+   Attention over 512 keys adds $4 \times 512 \times 512 = 1.05$ million FLOPs per step, 12.6 million over 12 steps,
+   again for both.
+4. An embedding of 32,000 tokens adds $32{,}000 \times 512 = 16.4$ million parameters to each model. With it, the
+   untied model has 54.1 million parameters and the looped one 19.5 million.
+
+**Adaptive computation time by hand.** Take $\varepsilon = 0.01$ and a cap of 5 steps.
+
+1. Position A gives $h^1 = 0.1$, $h^2 = 0.3$, $h^3 = 0.5$, $h^4 = 0.4$. The running sums are 0.1, 0.4, 0.9 and 1.3.
+   The first to reach 0.99 is at step 4, so $N = 4$.
+2. Its remainder is $R = 1 - (0.1 + 0.3 + 0.5) = 0.1$, and its step weights are $(0.1, 0.3, 0.5, 0.1)$, which sum to 1.
+   Its output is $0.1\,\svec^1 + 0.3\,\svec^2 + 0.5\,\svec^3 + 0.1\,\svec^4$, and its ponder cost is
+   $\rho = 4 + 0.1 = 4.1$.
+3. Position B gives $h^1 = 0.995 \ge 0.99$, so it halts at once: $N = 1$, $R = 1$, its output is $\svec^1$ and
+   $\rho = 2$. From step 2 on, its state is copied unchanged while A keeps working.
+4. The gradient of the ponder cost with respect to A's earlier halting probabilities is $-1$ each, through
+   $R = 1 - h^1 - h^2 - h^3$. A time penalty $\tau$ therefore pushes A to halt sooner, against whatever the task loss
+   gains from its fourth step.
+
 ## Assumptions
 
+- The task's computation is a repeated step of the same kind, so one set of weights can perform every step.
+- Inference compute is cheaper than parameters: memory for weights, or data to train them, is the binding constraint.
+- For ACT, the halting unit can read from a position's state whether more work would help.
+
 ## Pitfalls
+
+- **Expecting a looped model to be cheaper to run.** It has fewer parameters but the same FLOPs per token as the untied
+  stack of the same depth, and its <Gloss name="kv-cache" />, when it decodes, holds keys and values for every step.
+- **Matching parameters instead of compute.** A looped model compared with an untied model of the same parameter count
+  is deeper and does more arithmetic. ALBERT-xxlarge, with width 4096, has fewer parameters than BERT-large but more
+  compute per token <Cite id="lan2020albert" />.
+- **Training through many steps.** Backpropagation through $T$ applications of one block multiplies $T$ Jacobians of the
+  same map. Gradients can vanish or explode as in other recurrent networks, so long loops are trained with
+  normalisation, a random number of steps, or gradients truncated to the last few steps
+  <Cite id="geiping2025recurrent" />.
+- **The ponder cost's discontinuity.** $\rho$ jumps when $N$ changes, and ACT's gradient ignores the jumps. The time
+  penalty $\tau$ needs tuning, and too large a value makes every position halt after one step.
+- **Running more steps than in training.** Looping beyond the trained depth helps only when the block has learned a
+  step that remains valid when repeated. Otherwise the states drift and quality falls.

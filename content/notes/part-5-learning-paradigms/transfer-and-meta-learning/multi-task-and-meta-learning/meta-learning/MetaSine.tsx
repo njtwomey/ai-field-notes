@@ -1,194 +1,244 @@
-import { useMemo } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  Figure,
-  float,
-  formatNumber,
-  Handle,
-  int,
-  Plot,
-  Readout,
-  seriesLayers,
-  type SeriesSpec,
-  slider,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
-import { linspace, toFlat } from 'aifn-compute/foundation/tensor'
-import { normal, stream, uniform } from 'aifn-compute/foundation/random'
+  DraggableLine,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  Select,
+  useJob,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { foldIn, keyFromPath } from 'omai-engine/random'
+import { contentStage } from '@/workers/stage'
+import {
+  adaptationPath,
+  fromPlain,
+  initialParams,
+  METHOD_LABELS,
+  type Method,
+  taskPoints,
+  X_GRID,
+} from '../_shared/sine-meta'
 
-// Sine-wave regression tasks as in Finn et al. (2017): y = A sin(x − φ), A ∈ [0.1, 5], φ ∈ [0, π], x ∈ [−5, 5].
-// The model is a network with one tanh hidden layer. Three initialisations are adapted to a new task by the same
-// full-batch gradient steps on K support points.
-const HIDDEN = 20
-const INNER_LR = 0.01
 const MAX_STEPS = 10
-const X_GRID = toFlat(linspace(-5, 5, 101))
+const STEPS = Array.from({ length: MAX_STEPS + 1 }, (_, i) => i)
+type Inits = { meta: unknown; pretrained: unknown }
+const META_METHODS: { value: Method; label: string }[] = (['maml', 'fomaml', 'reptile'] as const).map((m) => ({
+  value: m,
+  label: METHOD_LABELS[m],
+}))
 
-type Net = { w1: Float64Array; b1: Float64Array; w2: Float64Array; b2: number }
-
-const clone = (p: Net): Net => ({ w1: p.w1.slice(), b1: p.b1.slice(), w2: p.w2.slice(), b2: p.b2 })
-
-function initNet(seed: number): Net {
-  const r = stream(seed)
-  const w1 = Float64Array.from({ length: HIDDEN }, () => normal(r))
-  const w2 = Float64Array.from({ length: HIDDEN }, () => normal(r) / Math.sqrt(HIDDEN))
-  return { w1, b1: new Float64Array(HIDDEN), w2, b2: 0 }
-}
-
-function predict(p: Net, x: number) {
-  let out = p.b2
-  for (let j = 0; j < HIDDEN; j++) out += p.w2[j] * Math.tanh(p.w1[j] * x + p.b1[j])
-  return out
-}
-
-/** One full-batch gradient step on the mean squared error over (xs, ys), in place. */
-function step(p: Net, xs: number[], ys: number[], lr: number) {
-  const g1 = new Float64Array(HIDDEN)
-  const gb1 = new Float64Array(HIDDEN)
-  const g2 = new Float64Array(HIDDEN)
-  let gb2 = 0
-  const z = new Float64Array(HIDDEN)
-  for (let i = 0; i < xs.length; i++) {
-    let out = p.b2
-    for (let j = 0; j < HIDDEN; j++) {
-      z[j] = Math.tanh(p.w1[j] * xs[i] + p.b1[j])
-      out += p.w2[j] * z[j]
-    }
-    const e = (2 * (out - ys[i])) / xs.length
-    gb2 += e
-    for (let j = 0; j < HIDDEN; j++) {
-      g2[j] += e * z[j]
-      const dz = e * p.w2[j] * (1 - z[j] * z[j])
-      g1[j] += dz * xs[i]
-      gb1[j] += dz
-    }
-  }
-  for (let j = 0; j < HIDDEN; j++) {
-    p.w1[j] -= lr * g1[j]
-    p.b1[j] -= lr * gb1[j]
-    p.w2[j] -= lr * g2[j]
-  }
-  p.b2 -= lr * gb2
+/** The last defined value, kept on screen while the next one is computed. */
+function useLast<R>(value: R | undefined): R | undefined {
+  const [held, setHeld] = useState(value)
+  useEffect(() => {
+    if (value !== undefined) setHeld(value)
+  }, [value])
+  return value ?? held
 }
 
 /**
- * Reptile (Nichol et al., 2018): adapt a copy with `inner` steps on a sampled task, then move the initialisation a
- * fraction ε of the way towards the adapted weights. With one inner step and ε = 1 this is plain SGD on the pooled
- * tasks, i.e. ordinary pretraining.
+ * Sine-wave regression (Finn et al., 2017): a new task is fitted by the same gradient steps from a meta-learned, a
+ * pretrained and a random initialisation. Meta-training runs in the stage worker (sine-meta.stage.ts); adaptation is
+ * cheap and runs on the page.
  */
-function metaTrain(inner: number, epsilon: number, iterations: number, seed: number): Net {
-  const r = stream(seed)
-  const p = initNet(seed + 1)
-  for (let it = 0; it < iterations; it++) {
-    const A = 0.1 + 4.9 * uniform(r)
-    const phase = Math.PI * uniform(r)
-    const xs = Array.from({ length: 10 }, () => -5 + 10 * uniform(r))
-    const ys = xs.map((x) => A * Math.sin(x - phase))
-    const q = clone(p)
-    for (let s = 0; s < inner; s++) step(q, xs, ys, INNER_LR)
-    const eps = epsilon * (1 - it / iterations)
-    for (let j = 0; j < HIDDEN; j++) {
-      p.w1[j] += eps * (q.w1[j] - p.w1[j])
-      p.b1[j] += eps * (q.b1[j] - p.b1[j])
-      p.w2[j] += eps * (q.w2[j] - p.w2[j])
-    }
-    p.b2 += eps * (q.b2 - p.b2)
-  }
-  return p
-}
-
-let cache: { meta: Net; pretrained: Net; scratch: Net } | null = null
-function initialisations() {
-  cache ??= {
-    meta: metaTrain(10, 0.5, 6000, 11),
-    pretrained: metaTrain(1, 1, 6000, 11),
-    scratch: initNet(7),
-  }
-  return cache
-}
-
-const NAMES = ['meta-learned (Reptile)', 'pretrained on pooled tasks', 'random initialisation'] as const
-
 export function MetaSine() {
-  const state = useFigureState({
-    amplitude: float(3, { min: 0.1, max: 5, step: 0.1, label: 'task amplitude A' }),
-    phase: slider(0, 3.1, 1, { step: 0.05, label: 'task phase φ' }),
-    k: int(10, { min: 2, max: 20, step: 1, label: 'support points K' }),
-    steps: int(1, { min: 0, max: MAX_STEPS, step: 1, label: 'gradient steps', format: (v) => String(v) }),
-    draw: int(0, { ge: 0, label: 'seed' }),
+  const t = useTokens()
+  const { values, set } = useParams({
+    method: 'maml' as Method,
+    iterations: 1000,
+    amplitude: 3,
+    phase: 1,
+    k: 10,
+    steps: 1,
+    draw: 0,
   })
+  const { method, iterations, amplitude, phase, k, draw } = values
+  const s = values.steps
 
-  const support = useMemo(() => {
-    const r = stream(100 + state.draw)
-    const xs = Array.from({ length: state.k }, () => -5 + 10 * uniform(r))
-    return { xs, ys: xs.map((x) => state.amplitude * Math.sin(x - state.phase)) }
-  }, [state.k, state.draw, state.amplitude, state.phase])
-
-  // Adapt each initialisation for MAX_STEPS steps once; the step slider only chooses which snapshot to show.
-  const paths = useMemo(() => {
-    const inits = initialisations()
-    const truth = X_GRID.map((x) => state.amplitude * Math.sin(x - state.phase))
-    return [inits.meta, inits.pretrained, inits.scratch].map((p0) => {
-      const p = clone(p0)
-      const curves: number[][] = []
-      const mse: number[] = []
-      for (let s = 0; s <= MAX_STEPS; s++) {
-        const curve = X_GRID.map((x) => predict(p, x))
-        curves.push(curve)
-        mse.push(curve.reduce((a, v, i) => a + (v - truth[i]) ** 2, 0) / X_GRID.length)
-        step(p, support.xs, support.ys, INNER_LR)
-      }
-      return { curves, mse }
-    })
-  }, [support, state.amplitude, state.phase])
-
-  const s = state.steps
-  const fitSeries = useMemo<SeriesSpec[]>(
+  const stages = useMemo(
     () => [
-      {
-        name: 'task',
-        type: 'line',
-        x: X_GRID,
-        y: X_GRID.map((x) => state.amplitude * Math.sin(x - state.phase)),
-        emphasis: true,
-      },
-      ...paths.map((p, i) => ({ name: NAMES[i], type: 'line' as const, x: X_GRID, y: p.curves[s], slot: i })),
-      { name: `${state.k} support points`, type: 'scatter', x: support.xs, y: support.ys, emphasis: true },
+      contentStage<undefined, Inits>({
+        name: 'meta-training',
+        module: 'multi-task-and-meta-learning/_shared/sine-meta',
+        fn: 'trainInitialisations',
+        input: () => ({ method, iterations, seed: 1 }),
+      }),
     ],
-    [paths, s, state.amplitude, state.phase, support, state.k],
+    [method, iterations],
   )
-  const lossSeries = useMemo<SeriesSpec[]>(() => {
-    const t = Array.from({ length: MAX_STEPS + 1 }, (_, i) => i)
-    return paths.map((p, i) => ({ name: NAMES[i], type: 'line' as const, x: t, y: p.mse, slot: i }))
-  }, [paths])
+  const job = useJob<Inits>({ stages, inputs: [stages] })
+  const inits = useLast(job.phase === 'done' ? job.result : undefined)
 
-  const xAxis = useAxis({ label: 'x', range: [-5, 5] })
-  const yAxis = useAxis({ label: 'y', range: [-6, 6] })
-  const xAxis2 = useAxis({ label: 'gradient steps', range: [0, MAX_STEPS] })
-  const yAxis2 = useAxis({ label: 'mean squared error', range: [0, undefined], hold: 'union' })
+  const task = useMemo(() => ({ amplitude, phase }), [amplitude, phase])
+  const support = useMemo(() => {
+    // A fresh draw of x positions for the chosen task (engine `curve` with no noise).
+    return taskPoints(task, foldIn(keyFromPath(100, draw), k), k)
+  }, [task, draw, k])
+
+  // Adapt each initialisation for MAX_STEPS steps once; the step field only chooses which snapshot to show.
+  const paths = useMemo(() => {
+    const starts = [
+      inits ? fromPlain(inits.meta) : undefined,
+      inits ? fromPlain(inits.pretrained) : undefined,
+      initialParams(7),
+    ]
+    return starts.map((p) => (p ? adaptationPath(p, task, support, MAX_STEPS) : undefined))
+  }, [inits, task, support])
+
+  const names = [`meta-learned (${METHOD_LABELS[method]})`, 'pretrained on pooled tasks', 'random initialisation']
+  const colours = [t.tab0, t.tab1, t.tab2]
+  const truthCurve = X_GRID.map((x) => amplitude * Math.sin(x - phase))
+
+  const buildFit = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'task', x: X_GRID, y: truthCurve, colour: t.fg, width: 2 },
+            ...paths.map((p, i) => ({
+              name: names[i] ?? '',
+              x: p ? X_GRID : [],
+              y: p ? (p.curves[s] ?? []) : [],
+              colour: colours[i] ?? t.fg,
+              width: 2,
+            })),
+          ]),
+          points([
+            { name: `${k} support points`, x: support.x, y: support.y, colour: t.fg, symbol: 'diamond', size: 10 },
+          ]),
+        ],
+        { figure: fig, x: { label: 'x', limits: [-5, 5] }, y: { label: 'y', limits: [-6, 6] } },
+      ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [paths, s, truthCurve, support, k, t, method],
+  )
+
+  const top = Math.max(1, ...paths.flatMap((p) => p?.mse ?? []))
+  const buildLoss = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines(
+            paths.map((p, i) => ({
+              name: names[i] ?? '',
+              x: p ? STEPS : [],
+              y: p ? p.mse : [],
+              colour: colours[i] ?? t.fg,
+              width: 2,
+            })),
+          ),
+        ],
+        {
+          figure: fig,
+          x: { label: 'gradient steps', limits: [0, MAX_STEPS] },
+          y: { label: 'mean squared error', limits: [0, top * 1.05] },
+        },
+      ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [paths, top, t, method],
+  )
+
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Adapting to a new sine wave from three initialisations"
-      state={state}
-      caption="Each initialisation takes the same gradient steps (learning rate 0.01) on the support points of a new task. The meta-learned initialisation was trained by Reptile, a first-order relative of MAML, over 6000 random sine tasks; the pretrained one by plain SGD on the same tasks, which learns their average and adapts slowly. Step through the updates with the arrows or drag the line on the loss chart."
-
-      readouts={
+      caption="A network with two hidden layers of 40 ReLU units is adapted to a new task by the same gradient steps (learning rate 0.01) on its K support points, from three starting points. The meta-learned one was trained on a stream of random sine tasks (amplitude 0.1 to 5, phase 0 to π) by the chosen method; the pretrained one by Adam on the pooled points of the same tasks, which learns their average, close to the zero function. Training runs in the background when the method or its length changes. Drag the line on the loss chart to step through the updates."
+      controls={
         <>
-          {paths.map((p, i) => (
-            <Readout key={NAMES[i]} label={`MSE, ${NAMES[i]}`} value={formatNumber(p.mse[s])} />
-          ))}
+          <Select
+            label="meta-learning method"
+            value={method}
+            options={META_METHODS}
+            onChange={(v) => set({ method: v as Method })}
+          />
+          <NumberField
+            label="meta-training iterations"
+            value={iterations}
+            onChange={(v) => set({ iterations: v })}
+            min={100}
+            max={5000}
+            step={100}
+            integer
+            ladder={[500, 1000, 2000]}
+          />
+          <NumberField
+            label="task amplitude A"
+            value={amplitude}
+            onChange={(v) => set({ amplitude: v })}
+            min={0.1}
+            max={5}
+            step={0.1}
+          />
+          <NumberField
+            label="task phase φ"
+            value={phase}
+            onChange={(v) => set({ phase: v })}
+            min={0}
+            max={3.1}
+            step={0.05}
+          />
+          <NumberField
+            label="support points K"
+            value={k}
+            onChange={(v) => set({ k: v })}
+            min={2}
+            max={20}
+            step={1}
+            integer
+          />
+          <NumberField
+            label="gradient steps"
+            value={s}
+            onChange={(v) => set({ steps: v })}
+            min={0}
+            max={MAX_STEPS}
+            step={1}
+            integer
+          />
+          <NumberField
+            label="seed"
+            value={draw}
+            onChange={(v) => set({ draw: v })}
+            min={0}
+            step={1}
+            integer
+            slider={false}
+          />
         </>
       }
+      readouts={[
+        ...paths.map((p, i) => ({
+          label: `MSE, ${names[i] ?? ''}`,
+          value: p ? formatNumber(p.mse[s] ?? NaN) : job.phase === 'running' ? 'training…' : '—',
+        })),
+      ]}
     >
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <Plot x={xAxis} y={yAxis} height={300}>
-          {seriesLayers(fitSeries)}
-        </Plot>
-        <Plot x={xAxis2} y={yAxis2} height={300}>
-          {seriesLayers(lossSeries)}
-          <Handle kind="x" at={s} label="step" onDrag={(v: number) => state.set('steps', v)} />
-        </Plot>
+        <ResponsiveChart className="min-w-0" aspect={360 / 300} narrowAspect={1.2} build={buildFit} />
+        <ResponsiveChart
+          className="min-w-0"
+          aspect={360 / 300}
+          narrowAspect={1.2}
+          build={buildLoss}
+          overlay={
+            <DraggableLine
+              axis="x"
+              value={s}
+              onChange={(v) => set({ steps: Math.round(v) })}
+              min={0}
+              max={MAX_STEPS}
+              step={1}
+              label="step"
+            />
+          }
+        />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

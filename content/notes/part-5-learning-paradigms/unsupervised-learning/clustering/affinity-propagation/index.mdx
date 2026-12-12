@@ -2,27 +2,192 @@
 title: 'Affinity propagation'
 kind: technique
 summary: 'Affinity propagation elects exemplars by passing two messages between data points: responsibility, how well a candidate suits a point, and availability, how much support the candidate has. The self-similarity, called the preference, sets how many exemplars emerge.'
-tags: [clustering, unsupervised, message-passing]
+tags: [clustering, unsupervised, message-passing, worked-example]
 aliases: ['exemplar-based clustering', 'responsibility and availability messages']
 requires: [pairwise-distances-and-cosine-similarity]
-related: [k-medoids, loopy-belief-propagation]
-references: []
-status: stub
-updated: 2026-10-17
+related: [k-medoids, loopy-belief-propagation, belief-propagation, k-means]
+references: [frey2007, kaufman1990]
+status: draft
+updated: 2026-12-11
 ---
 
+import { ApMessages } from './ApMessages'
+
 <Definition>
-To be written.
+Affinity propagation clusters $n$ points given a similarity $s(i, k)$ for every pair, the suitability of point $k$
+as the representative, or **exemplar**, of point $i$. It chooses a set of exemplars among the points and assigns every
+point to one, so as to maximise the summed similarity of the points to their exemplars. It does so by passing two
+real-valued messages between every pair of points until the exemplar set stops changing. The self-similarity
+$s(k, k)$, called the **preference**, is the reward for making $k$ an exemplar, and sets how many clusters appear
+<Cite id="frey2007" />.
 </Definition>
 
 ## Problem
 
+<NoteLink to="k-medoids" /> also represents each cluster by one of the points, but it needs the number of clusters $k$
+in advance and searches from a starting set of medoids, so a poor start leads to a poor local optimum. Affinity
+propagation treats every point as a candidate exemplar at once. Its input is a matrix of similarities, which need not
+be symmetric or satisfy the triangle inequality, and the number of clusters follows from the preferences instead of
+being fixed. Frey and Dueck introduced it in 2007 and applied it to images of faces, to detecting genes in microarray
+data, to choosing representative sentences of a manuscript and to choosing cities that are easily reached by air
+<Cite id="frey2007" />.
+
 ## Mechanism
+
+### The objective
+
+Let $c_i \in \set{1, \dots, n}$ be the exemplar of point $i$. A choice of all $c_i$ is valid when every point that
+serves as an exemplar is its own exemplar: if $c_i = k$ for some $i$, then $c_k = k$. Affinity propagation seeks the
+valid choice that maximises the **net similarity**
+
+$$
+S(c_1, \dots, c_n) = \sum_{i=1}^{n} s(i, c_i),
+$$
+
+in which an exemplar $k$ contributes its preference $s(k, k)$ and every other point its similarity to its exemplar.
+The usual similarity is $s(i, k) = -\norm{\xvec_i - \xvec_k}^2$. With a common preference $p$ for every point, the net
+similarity is $p$ times the number of exemplars minus the summed squared distances to them, so each extra cluster must
+save more than $\abs{p}$ in squared distance. Finding the maximum is NP-hard, as for k-medoids.
+
+### Two messages
+
+Each pair of points $(i, k)$ carries two numbers.
+
+- The **responsibility** $r(i, k)$, sent from $i$ to the candidate $k$, says how well suited $k$ is to be $i$'s
+  exemplar compared with $i$'s best alternative.
+- The **availability** $a(i, k)$, sent from $k$ to $i$, says how appropriate it would be for $i$ to choose $k$, given
+  the support $k$ has from the other points.
+
+All availabilities start at 0. Each round updates the responsibilities, then the availabilities:
+
+$$
+r(i, k) \leftarrow s(i, k) - \max_{k' \ne k}\LB a(i, k') + s(i, k')\RB,
+$$
+
+$$
+a(i, k) \leftarrow \min\paren{0,\; r(k, k) + \sum_{i' \notin \set{i, k}} \max\paren{0, r(i', k)}} \quad (i \ne k),
+$$
+
+$$
+a(k, k) \leftarrow \sum_{i' \ne k} \max\paren{0, r(i', k)}.
+$$
+
+The responsibility subtracts the best competing offer, so it is positive only for the candidate $i$ prefers most. The
+availability collects the positive responsibilities that $k$ receives from other points: evidence that $k$ is a good
+exemplar for them. It is capped at 0 for $i \ne k$, so no amount of support can make a point prefer a candidate it
+finds dissimilar. The self-responsibility $r(k, k)$ starts as $s(k, k)$ minus $k$'s best other option, so a low
+preference makes every point reluctant to be an exemplar.
+
+After any round, point $k$ is an exemplar when $r(k, k) + a(k, k) > 0$, and every other point joins the exemplar most
+similar to it. The algorithm stops when the exemplar set has not changed for a number of rounds (15 in common
+implementations) or after a cap on rounds.
+
+**Damping.** Updated in full, the messages often oscillate between two states. Each new message is therefore mixed
+with the old one, $r \leftarrow \lambda r_{\text{old}} + (1 - \lambda) r_{\text{new}}$, and likewise for $a$, with a
+damping factor $\lambda$ between 0 and 1. Frey and Dueck use $\lambda = 0.5$ <Cite id="frey2007" />, and
+scikit-learn requires $\lambda \ge 0.5$. Higher damping converges more reliably and more slowly.
+
+<Derivation title="Where the messages come from">
+The messages are max-sum <NoteLink to="belief-propagation" /> on a <NoteLink to="factor-graph">factor graph</NoteLink>
+with one variable $c_i$ per point, the factors $s(i, c_i)$, and one constraint factor $\delta_k$ per candidate that is
+$-\infty$ when some $c_i = k$ while $c_k \ne k$ and 0 otherwise. A message from $c_i$ to $\delta_k$ is a function of
+$c_i$; only its value at $c_i = k$ relative to its best value elsewhere matters to $\delta_k$, and that difference is
+the responsibility.
+
+The availability is the message from $\delta_k$ to $c_i$, again as a difference: the best total the other points can
+reach given $c_i = k$, minus the best given $c_i \ne k$. Each other point $i'$ contributes $\max(0, r(i', k))$ when
+it is free to choose $k$ or not, since it picks $k$ only if that helps.
+
+- If $c_i = k$ with $i \ne k$, then $k$ must be an exemplar: the total is
+  $r(k, k) + \sum_{i' \notin \set{i, k}}\max(0, r(i', k))$.
+- If $c_i \ne k$, either $k$ is an exemplar anyway, with the same total, or it is not and no point may choose it,
+  with total 0. The best is the larger of the two.
+
+Their difference is $T - \max(0, T)$ with $T$ the first total, which is $\min(0, T)$: the formula for $a(i, k)$. For
+$i = k$, choosing $c_k = k$ gives $\sum_{i' \ne k}\max(0, r(i', k))$ and $c_k \ne k$ forbids every other point
+from choosing $k$, which gives 0, so $a(k, k)$ is the sum itself. The graph has cycles, so these messages are
+<NoteLink to="loopy-belief-propagation" /> and come with no guarantee of convergence or optimality.
+</Derivation>
 
 ## Worked example
 
+Four points on a line, A at 0, B at 1, C at 2 and D at 6, with $s(i, k) = -(x_i - x_k)^2$ and preference $-4$ for
+every point. The similarity matrix, rows $i$ and columns $k$ in the order A, B, C, D, is
+
+$$
+\Smat = \begin{pmatrix} -4 & -1 & -4 & -36 \\ -1 & -4 & -1 & -25 \\ -4 & -1 & -4 & -16 \\ -36 & -25 & -16 & -4
+\end{pmatrix}.
+$$
+
+**Round 1, responsibilities.** The availabilities are all 0, so $r(i, k)$ is $s(i, k)$ minus the largest other entry
+of row $i$. Row A has its largest entry, $-1$, at B and its second largest, $-4$, at A and C. So
+$r(\text{A}, \text{B}) = -1 - (-4) = 3$, and every other entry of the row is its similarity minus $-1$:
+$r(\text{A}, \text{A}) = -3$, $r(\text{A}, \text{C}) = -3$, $r(\text{A}, \text{D}) = -35$. Working through the
+rows the same way,
+
+$$
+\Rmat = \begin{pmatrix} -3 & 3 & -3 & -35 \\ 0 & -3 & 0 & -24 \\ -3 & 3 & -3 & -15 \\ -32 & -21 & -12 & 12
+\end{pmatrix}.
+$$
+
+A and C both send their only positive responsibility, 3, to B. D sends 12 to itself: its preference $-4$ beats its
+best alternative, $-16$ for C, by 12.
+
+**Round 1, availabilities.** B receives the positive responsibilities 3 from A and 3 from C, so
+$a(\text{B}, \text{B}) = 3 + 3 = 6$. The availability of B to A adds B's self-responsibility to the support from
+the points other than A and B: $a(\text{A}, \text{B}) = \min(0, -3 + 3) = 0$. The candidate A receives no positive
+responsibility from C or D, so its availability to B is
+$a(\text{B}, \text{A}) = \min(0, r(\text{A}, \text{A})) = -3$: B learns that A is a poor exemplar, since A itself
+prefers B.
+
+**Decision.** The sums $r(k, k) + a(k, k)$ are $-3$ for A, $-3 + 6 = 3$ for B, $-3$ for C and $12 + 0 = 12$ for D.
+B and D are exemplars after one round, with clusters $\set{\text{A}, \text{B}, \text{C}}$ and $\set{\text{D}}$. With
+damping 0.5 the messages settle after 16 rounds on the same exemplars. The net similarity is $-1 - 4 - 1$ for the
+first cluster plus $-4$ for the second, $-10$. Making C the single exemplar of all four points would give
+$-4 - 1 - 4 - 16 = -25$. Making A or C an exemplar of its own replaces a similarity of $-1$ by the preference $-4$, so
+no third cluster pays.
+
+The figure runs the same updates on ten points in the plane.
+
+<ApMessages />
+
+## Choosing the preference
+
+The preference plays the role that $k$ plays in k-means. Raising it towards 0 rewards every exemplar more and produces
+more clusters; lowering it produces fewer. Frey and Dueck suggest the median of the similarities for a moderate number
+of clusters and their minimum for a small number <Cite id="frey2007" />. The number of clusters is a step function of
+the preference, and the long flat steps in the figure mark the numbers of clusters that are stable over a wide range of
+preferences. Different preferences for different points encode prior beliefs about which points should be exemplars.
+
 ## Cost
+
+One round updates $n^2$ responsibilities and $n^2$ availabilities. The maximum over $k' \ne k$ in the responsibility
+needs only the largest and second-largest values of each row, and the sum in the availability only the column sums of
+the positive parts, so a round costs $O(n^2)$ time. Memory is $O(n^2)$ for $s$, $r$ and $a$. The number of rounds is
+usually tens to a few hundred. With a sparse similarity matrix, such as one that keeps only each point's
+<NoteLink to="nearest-neighbours">nearest neighbours</NoteLink>, messages are sent only along the stored pairs and a
+round costs time proportional to their number <Cite id="frey2007" />. The quadratic memory of the dense form limits it
+to some tens of thousands of points.
 
 ## Trade-offs
 
+- **Against k-medoids.** Both choose exemplars among the points and accept any similarity <Cite id="kaufman1990" />.
+  Affinity propagation needs no starting medoids and no $k$, and its result does not depend on a random start (apart
+  from tie-breaking noise). It needs a preference instead, and it carries no guarantee: a k-medoids search with several
+  restarts at the $k$ that affinity propagation found can reach a higher net similarity.
+- **Against k-means.** Exemplars are actual points, so the method works with similarities that have no mean, such as
+  edit distances between strings or alignment scores between sequences. The price is quadratic time and memory against
+  the linear cost of k-means.
+- **Asymmetric similarities.** Nothing in the updates assumes $s(i, k) = s(k, i)$, so directed similarities, such as
+  how well a sentence summarises another, are handled as they are.
+
 ## Pitfalls
+
+- **Oscillation.** Without damping, or on symmetric configurations where two candidates are equally good, the
+  messages can cycle. Implementations damp and add tiny random noise to the similarities to break ties.
+  scikit-learn's default damping is 0.5, and raising it towards 0.9 is the first remedy when a run does not converge.
+- **Units of the preference.** The preference is in the units of the similarities. Rescaling the data changes every
+  similarity and leaves the preference behind, so the same value gives a different number of clusters.
+- **Degenerate preferences.** With the preference at or above the largest similarity, every point becomes its own
+  exemplar; far below the smallest, the messages may settle on one exemplar after many rounds, or fail to converge.
+- **Quadratic memory.** Storing three $n \times n$ matrices is the practical limit, not the time per round.

@@ -1,17 +1,17 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
+import palette from '@design/palette.json'
+import { cartesian, heatmap, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  Curve,
-  Figure,
-  float,
-  formatNumber,
-  Handle,
-  Plot,
-  Points,
-  Raster,
-  Readout,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
+  DraggablePoints,
+  FigureFrame,
+  inBox,
+  NumberField,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
 import { grid } from '../_shared/gaussian'
 import { epBpm, maxMarginDirection, posteriorGrid, type Labelled, type Vec2 } from '../_shared/bpm'
 
@@ -39,88 +39,140 @@ const boundary = (w: Vec2, r = 3): { x: number[]; y: number[] } => {
 
 /** Data space and weight space side by side: the Bayes point against the maximum-margin direction. */
 export function VersionSpace() {
+  const t = useTokens()
   const [data, setData] = useState(START)
-  const state = useFigureState({
-    beta: float(0.2, { min: 0.05, max: 1.5, step: 0.05, label: 'label noise β', format: (v) => v.toFixed(2) }),
-  })
+  const { values, set } = useParams({ beta: 0.2 })
 
   const { ep, exact, svm, z } = useMemo(() => {
-    const g = posteriorGrid(data, state.beta, WS)
-    return { ep: epBpm(data, state.beta, 30), exact: g.mean, svm: maxMarginDirection(data), z: g.z }
-  }, [data, state.beta])
+    const g = posteriorGrid(data, values.beta, WS)
+    return { ep: epBpm(data, values.beta, 30), exact: g.mean, svm: maxMarginDirection(data), z: g.z }
+  }, [data, values.beta])
 
-  const dataSeries = useMemo(() => {
-    const bp = boundary(ep.mean)
-    const sv = boundary(svm.w)
-    return [
-      {
-        name: 'points',
-        x: data.map((d) => d.x[0]),
-        y: data.map((d) => d.x[1]),
-        group: data.map((d) => (d.y > 0 ? 0 : 1)),
-        groupNames: ['class +1', 'class −1'],
-      },
-      { name: 'Bayes point boundary (EP)', x: bp.x, y: bp.y, emphasis: true },
-      { name: 'maximum-margin boundary', x: sv.x, y: sv.y, slot: 2, dashed: true },
-    ] as const
-  }, [data, ep, svm])
-
-  const handles = useMemo(
-    (): Handle[] =>
-      data.map((d, i) => ({
-        kind: 'point',
-        at: d.x,
-        label: `point ${i + 1}`,
-        onDrag: (p: Vec2) =>
-          setData((old) => old.map((o, j) => (j === i ? { ...o, x: [clamp(p[0]), clamp(p[1])] as Vec2 } : o))),
-      })),
-    [data],
+  const surface = useMemo(
+    () => heatmap(z, { x: WS, y: WS, ramp: palette.sequential, label: 'posterior density (unnormalised)' }),
+    [z],
   )
 
-  const overlay = useMemo(() => {
-    const n = Math.hypot(ep.mean[0], ep.mean[1]) || 1
-    return [
-      { name: 'EP mean (Bayes point)', x: [ep.mean[0]], y: [ep.mean[1]], emphasis: true },
-      { name: 'exact posterior mean', x: [exact[0]], y: [exact[1]], slot: 1 },
-      { name: 'maximum-margin direction', x: [0, svm.w[0] * n], y: [0, svm.w[1] * n], slot: 2 },
-    ] as const
-  }, [ep, exact, svm])
+  const buildData = useCallback(
+    (fig: Figure) => {
+      const bp = boundary(ep.mean)
+      const sv = boundary(svm.w)
+      const pos = data.filter((d) => d.y > 0)
+      const neg = data.filter((d) => d.y <= 0)
+      return cartesian(
+        [
+          lines([
+            { name: 'Bayes point boundary (EP)', x: bp.x, y: bp.y, colour: t.fg, width: 2 },
+            { name: 'maximum-margin boundary', x: sv.x, y: sv.y, colour: t.tab2, width: 2, dash: 'dashed' },
+          ]),
+          points([
+            ...(pos.length > 0
+              ? [{ name: 'class +1', x: pos.map((d) => d.x[0]), y: pos.map((d) => d.x[1]), colour: t.tab0 }]
+              : []),
+            ...(neg.length > 0
+              ? [
+                  {
+                    name: 'class −1',
+                    x: neg.map((d) => d.x[0]),
+                    y: neg.map((d) => d.x[1]),
+                    colour: t.tab1,
+                    symbol: 'rect',
+                  },
+                ]
+              : []),
+          ]),
+        ],
+        {
+          figure: fig,
+          aspect: 'equal',
+          x: { label: 'x₁', limits: [-3, 3] },
+          y: { label: 'x₂', limits: [-3, 3] },
+        },
+      )
+    },
+    [data, ep, svm, t],
+  )
 
-  const xAxis = useAxis({ label: 'x₁', range: [-3, 3] })
-  const yAxis = useAxis({ label: 'x₂', range: [-3, 3], equal: xAxis })
-  const xAxis2 = useAxis({ label: 'w₁' })
-  const yAxis2 = useAxis({ label: 'w₂' })
+  const buildWeights = useCallback(
+    (fig: Figure) => {
+      const n = Math.hypot(ep.mean[0], ep.mean[1]) || 1
+      return cartesian(
+        [
+          surface,
+          lines([
+            { name: 'maximum-margin direction', x: [0, svm.w[0] * n], y: [0, svm.w[1] * n], colour: t.tab2, width: 2 },
+          ]),
+          points([
+            {
+              name: 'EP mean (Bayes point)',
+              x: [ep.mean[0]],
+              y: [ep.mean[1]],
+              colour: t.fg,
+              symbol: 'diamond',
+              size: 12,
+            },
+            { name: 'exact posterior mean', x: [exact[0]], y: [exact[1]], colour: t.tab1, size: 8 },
+          ]),
+        ],
+        {
+          figure: fig,
+          aspect: 'equal',
+          x: { label: 'w₁', limits: [-3, 3] },
+          y: { label: 'w₂', limits: [-3, 3] },
+        },
+      )
+    },
+    [surface, ep, exact, svm, t],
+  )
+
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="The Bayes point and the maximum-margin classifier"
-      state={state}
       caption="Left: six labelled points and two linear boundaries through the origin. Drag any point. Right: the posterior over the weight vector w = (w₁, w₂) under a N(0, I) prior and probit likelihoods with noise β; it is concentrated on the version space, the wedge of weights that classify every point correctly. The Bayes point is the posterior mean, found here by expectation propagation (diamond) and checked against the exact mean on the grid (circle). The dashed line is the boundary with the largest distance to the nearest point, found by a search over directions; it depends only on the points nearest the boundary, while the Bayes point averages over the whole wedge, so the two differ when the wedge is lopsided. A negative margin means no boundary through the origin separates the points."
-
-      readouts={
-        <>
-          <Readout label="EP vs exact mean, angle" value={`${formatNumber(angle(ep.mean, exact))}°`} />
-          <Readout label="Bayes point vs max margin, angle" value={`${formatNumber(angle(ep.mean, svm.w))}°`} />
-          <Readout label="margin" value={formatNumber(svm.margin)} />
-        </>
+      controls={
+        <NumberField
+          label="label noise β"
+          value={values.beta}
+          onChange={(v) => set({ beta: v })}
+          min={0.05}
+          max={1.5}
+          step={0.05}
+          format={(v) => v.toFixed(2)}
+        />
       }
+      readouts={[
+        { label: 'EP vs exact mean, angle', value: `${formatNumber(angle(ep.mean, exact))}°` },
+        { label: 'Bayes point vs max margin, angle', value: `${formatNumber(angle(ep.mean, svm.w))}°` },
+        { label: 'margin', value: formatNumber(svm.margin) },
+      ]}
     >
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <Plot x={xAxis} y={yAxis}>
-          <Points {...dataSeries[0]} />
-          <Curve {...dataSeries[1]} />
-          <Curve {...dataSeries[2]} />
-          {(handles ?? []).map((h, i) => (
-            <Handle key={i} {...h} />
-          ))}
-        </Plot>
-        <Plot x={xAxis2} y={yAxis2} height={360}>
-          <Raster x={WS} y={WS} z={z} valueLabel={'posterior density (unnormalised)'} />
-          <Points {...overlay[0]} live />
-          <Points {...overlay[1]} live />
-          <Curve {...overlay[2]} live />
-        </Plot>
+        <ResponsiveChart
+          className="min-w-0"
+          square
+          build={buildData}
+          overlay={
+            <DraggablePoints
+              points={data.map((d) => d.x)}
+              constrain={inBox([-2.9, 2.9], [-2.9, 2.9])}
+              onChange={(pts) =>
+                setData((old) =>
+                  old.map((o, j) => {
+                    const p = pts[j]
+                    return p ? { ...o, x: [clamp(p[0]), clamp(p[1])] as Vec2 } : o
+                  }),
+                )
+              }
+              colour={(i) => ((data[i]?.y ?? 1) > 0 ? t.tab0 : t.tab1)}
+              labels={data.map((_, i) => `point ${i + 1}`)}
+            />
+          }
+        />
+        <ResponsiveChart className="min-w-0" square build={buildWeights} />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }
 

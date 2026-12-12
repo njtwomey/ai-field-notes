@@ -1,5 +1,6 @@
-import { Diagram, Figure } from 'aifn-render'
-import type { DiagramSpec } from 'aifn-render'
+import { FigureFrame } from 'omai-render/react'
+import { Diagram } from '@/components/diagram/Diagram'
+import type { DiagramSpec } from '@/components/diagram/types'
 
 const spec: DiagramSpec = {
   unit: 40,
@@ -43,7 +44,10 @@ const spec: DiagramSpec = {
 /** The path of one request through a decision model. */
 export function DecisionFlow() {
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
+      exportFormats={[]}
       title="One request through a decision model"
       caption="The model reads the instructions, the state and the schema of every question once and keeps that internal state. Each question's short ending runs against it in one batch; the network's scores for the answer codes at the last position give a probability for every allowed answer. Nothing is generated, so latency depends on the input length alone."
     >
@@ -51,6 +55,6 @@ export function DecisionFlow() {
         spec={spec}
         ariaLabel="A request is read once; per-question endings branch from the cached read; each ending gives code logits; a softmax over the codes gives typed answers"
       />
-    </Figure>
+    </FigureFrame>
   )
 }

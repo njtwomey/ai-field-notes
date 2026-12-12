@@ -1,24 +1,140 @@
 ---
 title: 'Logic and rule learning'
 kind: overview
-summary: 'Learning hypotheses written in logic: rule sets and decision lists over attributes, first-order clauses from inductive logic programming, probabilistic logics such as Markov logic and ProbLog, neuro-symbolic models trained by gradients, and rule explanations.'
+summary: 'Learning models written as logical rules: decision lists and rule sets over attributes, first-order logic programs from inductive logic programming, weighted logics such as Markov logic and ProbLog, networks trained through logic, and rules that explain black-box models.'
 tags: [logic, rule-learning, interpretability]
 aliases: []
 requires: [decision-tree]
-related: [pattern-mining, intrinsically-interpretable-models, probabilistic-programming]
-references: []
-status: stub
-updated: 2026-10-17
+related:
+  [
+    foundations-of-logic-and-rule-learning,
+    rule-induction,
+    inductive-logic-programming,
+    statistical-relational-learning,
+    neuro-symbolic-learning,
+    explanation-by-rules,
+    pattern-mining,
+    intrinsically-interpretable-models,
+    probabilistic-programming,
+  ]
+references: [deraedt2008, furnkranz2012, cropper2022ilp30, marra2024survey, rudin2019]
+status: draft
+updated: 2026-12-11
 ---
 
 <Definition>
-To be written.
+**Logic and rule learning** learns models written as logical rules, such as "if sex is female and class is not third,
+predict survival" or $\text{grandparent}(X, Y) \leftarrow \text{parent}(X, Z) \land \text{parent}(Z, Y)$. A learner
+takes labelled examples, and often background knowledge stated as facts and rules, and searches a language of rules for
+a hypothesis that covers the positive examples and as few negative examples as possible. The topic runs from rules over
+attribute-value tables, through first-order programs over relations, to rules with weights or probabilities and rules
+combined with neural networks <Cite id="deraedt2008" />.
 </Definition>
 
 ## What it is for
 
+A rule model can be read, checked and changed by a person. A list of five rules can be applied by hand, audited line by
+line, and corrected by an expert who disagrees with one condition. Rule models are used where the model itself has to be
+inspected: clinical scores, credit and parole decisions, and operating procedures. For tabular data, short rule models
+are often about as accurate as much larger ones <Cite id="rudin2019" />.
+
+First-order rules express what a fixed vector of features cannot. A clause with variables describes examples that
+involve any number of related objects, chains relations through a shared variable, and can call itself. One clause
+defines grandparent for every family, and two clauses define ancestor for chains of any length. The background knowledge
+supplies the predicates a hypothesis may use, so an expert's definitions enter the learner directly, and a handful of
+examples often fixes the hypothesis <Cite id="cropper2022ilp30" />.
+
+Plain logical rules have three limits, which the later chapters address. A crisp rule is either true or false, so one
+mislabelled example can veto a correct rule. The number of candidate rules grows exponentially with their length, and
+the usual generality test between two clauses, θ-subsumption, is NP-complete. Rules over named predicates cannot read
+raw inputs such as images.
+
 ## Main ideas
+
+**Hypothesis languages.** Propositional rules test attributes of one example, as a row of a table. First-order clauses
+add variables, relations between objects and recursion. The richer language describes more and costs more search.
+<NoteLink to="propositional-and-first-order-logic-for-learning">Propositional and first-order logic for
+learning</NoteLink> and <NoteLink to="horn-clauses-and-logic-programs">Horn clauses and logic programs</NoteLink> define
+both languages, and <NoteLink to="decision-lists-and-rule-sets">decision lists and rule sets</NoteLink> define how
+propositional rules combine into one classifier.
+<NoteLink to="propositionalisation-and-relational-learning">Propositionalisation</NoteLink> crosses between the two: it
+turns relational data into feature vectors so that an attribute-value learner applies.
+
+**Coverage and generality.** A hypothesis covers an example when the example follows from the hypothesis and the
+background knowledge. For logic programs this test is a proof by <NoteLink to="unification-and-resolution">SLD
+resolution</NoteLink>. Hypotheses are ordered by generality, and coverage is monotone in that order: if a rule covers a
+negative example, so does every more general rule, and the learner prunes them all at once.
+<NoteLink to="generality-ordering-and-refinement">Generality ordering and refinement operators</NoteLink> develops the
+order for attribute tests, and <NoteLink to="theta-subsumption">θ-subsumption</NoteLink> and the
+<NoteLink to="least-general-generalisation">least general generalisation</NoteLink> develop it for clauses.
+
+**Search.** Most learners grow one rule at a time, remove the examples it covers and repeat. This is
+<NoteLink to="sequential-covering">sequential covering</NoteLink> over attributes (CN2,
+<NoteLink to="ripper">RIPPER</NoteLink>) and <NoteLink to="foil">FOIL</NoteLink> over relations, with candidate rules
+compared by <NoteLink to="rule-quality-measures">rule quality measures</NoteLink>. Other learners search differently.
+<NoteLink to="inverse-entailment-and-progol">Progol</NoteLink> bounds the search by the most specific clause that
+explains one example. <NoteLink to="meta-interpretive-learning">Meta-interpretive learning</NoteLink> fills in rule
+templates while proving the examples, and so invents new predicates. <NoteLink to="learning-from-failures">Learning from
+failures</NoteLink> turns each failed program into constraints that prune the rest. Exact methods optimise the whole
+model: <NoteLink to="bayesian-rule-lists">Bayesian rule lists</NoteLink> sample from a posterior,
+<NoteLink to="certifiably-optimal-rule-lists">CORELS</NoteLink> proves optimality by branch and bound, and
+<NoteLink to="boolean-rule-learning">Boolean rule learning</NoteLink> solves an integer program.
+
+**Weights and probabilities.** A crisp rule cannot say "usually". Statistical relational learning attaches numbers to
+logic: weights to first-order formulas in <NoteLink to="markov-logic-networks">Markov logic networks</NoteLink>,
+probabilities to facts in <NoteLink to="probabilistic-logic-programming">ProbLog</NoteLink>, truth values in $[0, 1]$ in
+<NoteLink to="probabilistic-soft-logic">probabilistic soft logic</NoteLink>, and conditional distributions to a database
+schema in <NoteLink to="probabilistic-relational-models">probabilistic relational models</NoteLink>. Grounded over a set
+of objects, each model becomes an ordinary graphical model, so one set of templates serves databases of any size.
+
+**Gradients through logic.** Logic becomes differentiable in two ways. Fuzzy semantics replaces conjunction by a t-norm
+(<NoteLink to="fuzzy-logic-relaxations">fuzzy logic relaxations</NoteLink>, used by
+<NoteLink to="logic-tensor-networks">logic tensor networks</NoteLink> and
+<NoteLink to="differentiable-inductive-logic-programming">differentiable ILP</NoteLink>). Probabilistic semantics
+computes the probability that independent outputs satisfy a formula, a weighted model count
+(<NoteLink to="semantic-loss">semantic loss</NoteLink>, <NoteLink to="deepproblog">DeepProbLog</NoteLink>). Either way,
+a network trains on a loss that a rule defines, and a rule can be learned by gradient descent. Marra and coauthors
+organise these methods along the same dimensions as statistical relational learning <Cite id="marra2024survey" />.
+
+**Rules as explanations.** A rule learner fitted to a trained model's predictions, instead of the true labels, describes
+the model. Such a surrogate is judged by its fidelity, the share of inputs on which it agrees with the model, against
+its size. <NoteLink to="explanation-by-rules">Explanation by rules</NoteLink> defines both measures and the bound that
+fidelity places on the accuracy gap.
 
 ## How the notes fit together
 
+- <NoteLink to="foundations-of-logic-and-rule-learning">Foundations of logic and rule learning</NoteLink> comes first.
+  It supplies the languages, the coverage test and the generality order that every other chapter uses without
+  redefining.
+- <NoteLink to="rule-induction">Rule induction</NoteLink> learns rules over attribute-value data. It needs a decision
+  tree and the first foundations note; most of its notes share one Titanic table, so their rule lists compare directly.
+- <NoteLink to="inductive-logic-programming">Inductive logic programming</NoteLink> learns first-order logic programs.
+  It needs Horn clauses and resolution, and carries covering and the generality order over to clauses.
+- <NoteLink to="statistical-relational-learning">Statistical relational learning</NoteLink> adds weights and
+  probabilities to first-order rules. It needs <Gloss name="mrf">Markov random fields</Gloss> and
+  <NoteLink to="bayesian-network">Bayesian networks</NoteLink> as well as the logic.
+- <NoteLink to="neuro-symbolic-learning">Neuro-symbolic learning</NoteLink> trains networks and logic together. Its
+  DeepProbLog note builds on ProbLog, and its rule learners build on inductive logic programming.
+- <NoteLink to="explanation-by-rules">Explanation by rules</NoteLink> applies the rule learners of rule induction to the
+  predictions of networks and tree ensembles.
+
 ## Prerequisites and next steps
+
+The foundations chapter assumes no logic, and rule induction assumes only a
+<NoteLink to="decision-tree">decision tree</NoteLink>. Statistical relational learning needs
+<NoteLink to="graphical-models">graphical models</NoteLink>, and neuro-symbolic learning a
+<NoteLink to="multilayer-perceptron">multilayer perceptron</NoteLink> trained by
+<NoteLink to="gradient-descent">gradient descent</NoteLink>. The learning-theory side of rule learning is in
+<NoteLink to="inductive-bias">inductive bias</NoteLink> and
+<NoteLink to="probably-approximately-correct-learning">PAC learning</NoteLink>.
+
+The topic connects to other Parts. <NoteLink to="pattern-mining">Frequent itemsets and association rules</NoteLink> in
+Part III mine the conjunctions that associative classifiers and rule lists choose from.
+<NoteLink to="intrinsically-interpretable-models">Intrinsically interpretable models</NoteLink> and
+<NoteLink to="anchors">anchors</NoteLink> in Part VIII compare rule models with sparse linear and additive models and
+give local rule explanations. <NoteLink to="probabilistic-programming">Probabilistic programming</NoteLink> extends
+ProbLog's idea of a program that defines a distribution to general-purpose programs with continuous variables.
+<NoteLink to="knowledge-graph-embeddings">Knowledge-graph embeddings</NoteLink> predict missing links with learned
+vectors where <NoteLink to="knowledge-graph-rule-mining">knowledge-graph rule mining</NoteLink> uses explicit rules, and
+<NoteLink to="constrained-decoding">constrained decoding</NoteLink> imposes logical constraints on a
+<Gloss name="language-model">language model</Gloss> at generation time.

@@ -1,49 +1,47 @@
-import { useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  Figure,
-  float,
-  formatNumber,
-  Handle,
-  int,
-  Plot,
-  Readout,
-  seriesLayers,
-  type SeriesSpec,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
+  alongAxis,
+  chain,
+  DraggablePoints,
+  FigureFrame,
+  inBox,
+  NumberField,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
 import { joinPaths } from '../_shared/sde'
-import { linspace, toFlat } from 'aifn-compute/foundation/tensor'
-import { normal, stream } from 'aifn-compute/foundation/random'
+import { Generator, keyFromPath } from 'omai-engine/random'
+import { item, linspace, toFlat } from 'omai-engine/tensor'
 
 const STEPS = 200
 const T = 4
 const TIMES = toFlat(linspace(0, T, STEPS + 1))
+const snap = (v: number, step: number) => Number((Math.round(v / step) * step).toFixed(2))
 
 /**
  * Ornstein–Uhlenbeck paths dX = −θX dt + σ dW, simulated with the exact Gaussian transition, against the exact mean
  * x₀e^{−θt} and the ±2 sd band, which widens to the stationary ±2σ/√(2θ).
  */
 export function OrnsteinUhlenbeckPaths() {
-  const state = useFigureState({
-    theta: float(1, { min: 0.1, max: 4, step: 0.05, label: 'pull θ' }),
-    sigma: float(1, { min: 0, max: 2, step: 0.05, label: 'noise σ' }),
-    x0: float(3, { min: -4, max: 4, step: 0.1, label: 'start x₀' }),
-    count: int(20, { min: 1, max: 50, step: 1, label: 'paths', format: (v) => String(v) }),
-  })
+  const tk = useTokens()
+  const { values: state, set } = useParams({ theta: 1, sigma: 1, x0: 3, count: 20 })
 
   // Fixed standard normals, one stream per path: changing a parameter moves every path smoothly instead of redrawing
   // the noise, and raising the count adds paths without changing the existing ones.
   const z = useMemo(
     () =>
       Array.from({ length: state.count }, (_, k) => {
-        const rs = stream(9 * 1000 + k)
-        return Float64Array.from({ length: STEPS }, () => normal(rs))
+        const rs = new Generator(keyFromPath(0, 9 * 1000 + k))
+        return Float64Array.from({ length: STEPS }, () => item(rs.normal([])))
       }),
     [state.count],
   )
 
-  const series = useMemo<SeriesSpec[]>(() => {
+  const curves = useMemo(() => {
     const th = state.theta
     const sg = state.sigma
     const h = T / STEPS
@@ -60,50 +58,92 @@ export function OrnsteinUhlenbeckPaths() {
     const sd = TIMES.map((t) => Math.sqrt(((sg * sg) / (2 * th)) * (1 - Math.exp(-2 * th * t))))
     const stat = sg / Math.sqrt(2 * th)
     return [
-      { name: 'sample paths', type: 'line', ...paths, slot: 2, thin: z.length > 1 },
-      { name: 'mean x₀e^{−θt}', type: 'line', x: TIMES, y: mean, slot: 0 },
+      { name: 'sample paths', ...paths, colour: tk.tab2, ...(z.length > 1 ? { width: 1, opacity: 0.45 } : {}) },
+      { name: 'mean x₀e^{−θt}', x: TIMES, y: mean, colour: tk.tab0 },
       {
         name: 'mean ± 2 sd',
-        type: 'line',
         ...joinPaths([1, -1].map((s) => ({ x: TIMES, y: mean.map((m, k) => m + 2 * s * sd[k]) }))),
-        slot: 1,
+        colour: tk.tab1,
       },
       {
         name: 'stationary ± 2σ/√(2θ)',
-        type: 'line',
         ...joinPaths([1, -1].map((s) => ({ x: [0, T], y: [2 * s * stat, 2 * s * stat] }))),
-        dashed: true,
-        emphasis: true,
+        dash: 'dashed' as const,
+        colour: tk.fg,
       },
     ]
-  }, [z, state.x0, state.theta, state.sigma])
+  }, [z, state.x0, state.theta, state.sigma, tk])
+
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [lines(curves), points([{ x: [0], y: [state.x0], symbol: 'none', labels: ['x₀'], labelOffset: [8, -10] }])],
+        { figure: fig, x: { label: 't', limits: [0, T] }, y: { label: 'X_t', limits: [-5, 5] } },
+      ),
+    [curves, state.x0],
+  )
 
   const th = state.theta
   const sg = state.sigma
-  const xAxis = useAxis({ label: 't', range: [0, T] })
-  const yAxis = useAxis({ label: 'X_t', range: [-5, 5] })
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Ornstein–Uhlenbeck paths and their Gaussian band"
-      state={state}
-      caption="Sample paths of dX = −θX dt + σ dW started at x₀, drawn as light lines; the paths slider sets how many. The mean decays to 0 at rate θ and the band of ±2 standard deviations widens from zero to the stationary ±2σ/√(2θ) (dashed). Large θ forgets the start quickly and holds the paths in a narrow band; large σ widens the band. With θ = ½ and σ = 1 the stationary law is N(0, 1): this is the forward process of a variance-preserving diffusion model. Drag the start point at t = 0."
-
-      readouts={
+      caption="Sample paths of dX = −θX dt + σ dW started at x₀, drawn as light lines; the paths field sets how many. The mean decays to 0 at rate θ and the band of ±2 standard deviations widens from zero to the stationary ±2σ/√(2θ) (dashed). Large θ forgets the start quickly and holds the paths in a narrow band; large σ widens the band. With θ = ½ and σ = 1 the stationary law is N(0, 1): this is the forward process of a variance-preserving diffusion model. Drag the start point at t = 0."
+      controls={
         <>
-          <Readout label="half-life ln 2 / θ" value={formatNumber(Math.log(2) / th)} />
-          <Readout label="stationary sd σ/√(2θ)" value={formatNumber(sg / Math.sqrt(2 * th))} />
-          <Readout label="mean at t = 1" value={formatNumber(state.x0 * Math.exp(-th))} />
-          <Readout
-            label="sd at t = 1"
-            value={formatNumber(Math.sqrt(((sg * sg) / (2 * th)) * (1 - Math.exp(-2 * th))))}
+          <NumberField
+            label="pull θ"
+            value={state.theta}
+            onChange={(v) => set({ theta: v })}
+            min={0.1}
+            max={4}
+            step={0.05}
+          />
+          <NumberField
+            label="noise σ"
+            value={state.sigma}
+            onChange={(v) => set({ sigma: v })}
+            min={0}
+            max={2}
+            step={0.05}
+          />
+          <NumberField label="start x₀" value={state.x0} onChange={(v) => set({ x0: v })} min={-4} max={4} step={0.1} />
+          <NumberField
+            label="paths"
+            value={state.count}
+            onChange={(v) => set({ count: v })}
+            min={1}
+            max={50}
+            step={1}
+            integer
           />
         </>
       }
+      readouts={[
+        { label: 'half-life ln 2 / θ', value: formatNumber(Math.log(2) / th) },
+        { label: 'stationary sd σ/√(2θ)', value: formatNumber(sg / Math.sqrt(2 * th)) },
+        { label: 'mean at t = 1', value: formatNumber(state.x0 * Math.exp(-th)) },
+        { label: 'sd at t = 1', value: formatNumber(Math.sqrt(((sg * sg) / (2 * th)) * (1 - Math.exp(-2 * th)))) },
+      ]}
     >
-      <Plot x={xAxis} y={yAxis} height={320}>
-        {seriesLayers(series)}
-        <Handle kind="point" at={[0, state.x0]} label="x₀" onDrag={([, y]) => state.set('x0', y)} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart
+        aspect={720 / 320}
+        narrowAspect={1.4}
+        build={build}
+        overlay={
+          <DraggablePoints
+            points={[[0, state.x0]]}
+            labels={['x₀']}
+            constrain={chain(alongAxis('y', 0), inBox([0, 0], [-4, 4]))}
+            onChange={(pts) => {
+              const p = pts[0]
+              if (p) set({ x0: snap(p[1], 0.1) })
+            }}
+          />
+        }
+      />
+    </FigureFrame>
   )
 }

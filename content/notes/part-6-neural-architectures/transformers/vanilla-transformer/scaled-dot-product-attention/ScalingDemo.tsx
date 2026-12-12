@@ -1,18 +1,10 @@
-import { useMemo } from 'react'
-import {
-  Bars,
-  Curve,
-  Figure,
-  formatNumber,
-  Handle,
-  int,
-  Plot,
-  Points,
-  Readout,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
-import { normal, stream } from 'aifn-compute/foundation/random'
+import { useCallback, useMemo } from 'react'
+import { cartesian, histogram, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { DraggableLine, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { Generator, keyFromPath } from 'omai-engine/random'
+import { cumsum, div, expandDims, mul, softmax, std, take, toArray, toFlat } from 'omai-engine/tensor'
 
 /** Rows of Q and K: n queries attend over n keys. */
 const N = 16
@@ -27,109 +19,117 @@ const KEY_INDEX = Array.from({ length: N }, (_, j) => j + 1)
 type Draw = {
   /** Standard deviation of the n × n entries of QKᵀ, at each d in DIMS. */
   rawSd: number[]
-  /** Logits QKᵀ at each d in DIMS, keyed by d. Row 0 feeds the softmax panels. */
-  logits: Map<number, Float64Array>
-}
-
-function sd(xs: ArrayLike<number>) {
-  let mean = 0
-  for (let i = 0; i < xs.length; i++) mean += xs[i]
-  mean /= xs.length
-  let v = 0
-  for (let i = 0; i < xs.length; i++) v += (xs[i] - mean) ** 2
-  return Math.sqrt(v / xs.length)
-}
-
-function softmax(xs: number[]) {
-  const m = Math.max(...xs)
-  const e = xs.map((x) => Math.exp(x - m))
-  const z = e.reduce((a, b) => a + b, 0)
-  return e.map((x) => x / z)
+  /** The first row of logits QKᵀ at each d in DIMS, keyed by d; it feeds the softmax panels. */
+  firstRow: Map<number, number[]>
 }
 
 /**
  * Q, K ∈ ℝ^{n × 1024} with independent N(0, 1) entries. The logits for dimension d use the first d columns, so the
- * running sum over columns gives QKᵀ for every d in one pass (n² · 1024 multiplications).
+ * running sum over columns of the products q_ic k_jc gives QKᵀ for every d at once.
  */
 function draw(seed: number): Draw {
-  const r = stream(seed)
-  const q = Array.from({ length: N }, () => Float64Array.from({ length: MAX_D }, () => normal(r)))
-  const k = Array.from({ length: N }, () => Float64Array.from({ length: MAX_D }, () => normal(r)))
-  const acc = new Float64Array(N * N)
-  const wanted = new Set(DIMS)
-  const logits = new Map<number, Float64Array>()
-  for (let c = 0; c < MAX_D; c++) {
-    for (let i = 0; i < N; i++) {
-      const qi = q[i][c]
-      for (let j = 0; j < N; j++) acc[i * N + j] += qi * k[j][c]
-    }
-    if (wanted.has(c + 1)) logits.set(c + 1, acc.slice())
-  }
-  return { rawSd: DIMS.map((d) => sd(logits.get(d)!)), logits }
+  const r = new Generator(keyFromPath(0, seed))
+  const q = r.normal([N, MAX_D])
+  const k = r.normal([N, MAX_D])
+  // [N, N, MAX_D] running sums, then the columns d − 1 for each plotted d: [N, N, DIMS].
+  const logits = take(
+    cumsum(mul(expandDims(q, 1), expandDims(k, 0)), 2),
+    DIMS.map((d) => d - 1),
+    2,
+  )
+  const rawSd = toFlat(std(logits, [0, 1]))
+  const rows = toArray(logits) as number[][][]
+  return { rawSd, firstRow: new Map(DIMS.map((d, c) => [d, rows[0].map((pair) => pair[c])])) }
 }
-
 const SQRT_CURVE_X = Array.from({ length: 257 }, (_, i) => (i * MAX_D) / 256)
 const SQRT_CURVE_Y = SQRT_CURVE_X.map(Math.sqrt)
 
 /** Spread of the logits QKᵀ against the head dimension, raw and divided by √d, and the softmax of one row. */
 export function ScalingDemo() {
-  const state = useFigureState({
-    logD: int(6, { min: 0, max: MAX_LOG_D, step: 1, label: 'dimension d', format: (v) => String(2 ** v) }),
-    seed: int(1, { ge: 0, label: 'seed' }),
-  })
-  const sample = useMemo(() => draw(state.seed), [state.seed])
-  const d = 2 ** state.logD
+  const tk = useTokens()
+  const { values, set } = useParams({ logD: 6, seed: 1 })
+  const sample = useMemo(() => draw(values.seed), [values.seed])
+  const d = 2 ** values.logD
 
   const scaledSd = useMemo(() => sample.rawSd.map((s, i) => s / Math.sqrt(DIMS[i])), [sample])
 
   const row = useMemo(() => {
-    const s = Array.from(sample.logits.get(d)!.subarray(0, N))
-    const raw = softmax(s)
-    const scaled = softmax(s.map((x) => x / Math.sqrt(d)))
+    const s = sample.firstRow.get(d) ?? []
+    const raw = toFlat(softmax(s))
+    const scaled = toFlat(softmax(div(s, Math.sqrt(d))))
     const i = DIMS.indexOf(d)
     return { raw, scaled, rawSd: sample.rawSd[i], scaledSd: scaledSd[i] }
   }, [sample, scaledSd, d])
 
-  const { set } = state
-  const handles = useMemo(
-    () => [{ kind: 'x' as const, at: d, label: 'd', onDrag: (x: number) => set('logD', Math.log2(Math.max(x, 1))) }],
-    [d, set],
+  const onDrag = useCallback(
+    (x: number) => set({ logD: Math.min(MAX_LOG_D, Math.max(0, Math.round(Math.log2(Math.max(x, 1))))) }),
+    [set],
   )
+  const dLine = <DraggableLine axis="x" value={d} onChange={onDrag} min={1} max={MAX_D} label="d" colour={tk.fg} />
 
-  const rawSeries = useMemo(
-    () =>
-      [
-        { name: '√d', x: SQRT_CURVE_X, y: SQRT_CURVE_Y, muted: true, dashed: true },
-        { name: 'std of QKᵀ', x: DIMS, y: sample.rawSd, slot: 0 },
-        { name: `d = ${d}`, x: [d], y: [row.rawSd], emphasis: true },
-      ] as const,
-    [sample, row, d],
+  const rawChart = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: '√d', x: SQRT_CURVE_X, y: SQRT_CURVE_Y, colour: tk.muted, width: 1, opacity: 0.7, dash: 'dashed' },
+          ]),
+          points([
+            { name: 'std of QKᵀ', x: DIMS, y: sample.rawSd, colour: tk.tab0 },
+            { name: `d = ${d}`, x: [d], y: [row.rawSd], colour: tk.fg, size: 10 },
+          ]),
+        ],
+        { figure: fig, x: { label: 'd', limits: [0, MAX_D] }, y: { label: 'std of logits', limits: [0, 40] } },
+      ),
+    [sample, row, d, tk],
   )
-  const scaledSeries = useMemo(
-    () =>
-      [
-        { name: '1', x: [0, MAX_D], y: [1, 1], muted: true, dashed: true },
-        { name: 'std of QKᵀ/√d', x: DIMS, y: scaledSd, slot: 1 },
-        { name: `d = ${d}`, x: [d], y: [row.scaledSd], emphasis: true },
-      ] as const,
-    [scaledSd, row, d],
+  const scaledChart = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([{ name: '1', x: [0, MAX_D], y: [1, 1], colour: tk.muted, width: 1, opacity: 0.7, dash: 'dashed' }]),
+          points([
+            { name: 'std of QKᵀ/√d', x: DIMS, y: scaledSd, colour: tk.tab1 },
+            { name: `d = ${d}`, x: [d], y: [row.scaledSd], colour: tk.fg, size: 10 },
+          ]),
+        ],
+        { figure: fig, x: { label: 'd', limits: [0, MAX_D] }, y: { label: 'std of logits', limits: [0, 2] } },
+      ),
+    [scaledSd, row, d, tk],
   )
-  const rawBars = useMemo(() => [{ name: 'weight, raw', x: KEY_INDEX, y: row.raw, slot: 0 }] as const, [row])
-  const scaledBars = useMemo(() => [{ name: 'weight, scaled', x: KEY_INDEX, y: row.scaled, slot: 1 }] as const, [row])
+  const barChart = useCallback(
+    (fig: Figure, name: string, weights: number[], colour: string) =>
+      cartesian(
+        [
+          histogram(KEY_INDEX, {
+            bins: KEY_INDEX.flatMap((j) => [j - 0.4, j + 0.4]),
+            weights,
+            name,
+            colour,
+            opacity: 1,
+          }),
+        ],
+        {
+          figure: fig,
+          legend: false,
+          x: { label: 'key', limits: [0.5, N + 0.5] },
+          y: { label: 'weight', limits: [0, 1] },
+        },
+      ),
+    [],
+  )
+  const rawBars = useCallback((fig: Figure) => barChart(fig, 'weight, raw', row.raw, tk.tab0), [barChart, row, tk])
+  const scaledBars = useCallback(
+    (fig: Figure) => barChart(fig, 'weight, scaled', row.scaled, tk.tab1),
+    [barChart, row, tk],
+  )
 
   const panel = 'text-center text-xs text-muted-foreground'
-  const xAxis = useAxis({ label: 'd', range: [0, MAX_D] })
-  const yAxis = useAxis({ label: 'std of logits', range: [0, 40] })
-  const xAxis2 = useAxis({ label: 'd', range: [0, MAX_D] })
-  const yAxis2 = useAxis({ label: 'std of logits', range: [0, 2] })
-  const xAxis3 = useAxis({ label: 'key', range: [0.5, N + 0.5] })
-  const yAxis3 = useAxis({ label: 'weight', range: [0, 1] })
-  const xAxis4 = useAxis({ label: 'key', range: [0.5, N + 0.5] })
-  const yAxis4 = useAxis({ label: 'weight', range: [0, 1] })
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Why divide by √d"
-      state={state}
       caption={
         <>
           Q and K are 16 × d matrices with independent standard normal entries. Top: the standard deviation of the 256
@@ -138,52 +138,46 @@ export function ScalingDemo() {
           in either top chart; draw new matrices to see the scatter across seeds.
         </>
       }
-
-      readouts={
+      controls={
         <>
-          <Readout label="std of logits, raw" value={formatNumber(row.rawSd)} />
-          <Readout label="std of logits, scaled" value={formatNumber(row.scaledSd)} />
-          <Readout label="largest weight, raw" value={formatNumber(Math.max(...row.raw))} />
-          <Readout label="largest weight, scaled" value={formatNumber(Math.max(...row.scaled))} />
+          <NumberField
+            label="dimension d"
+            value={values.logD}
+            onChange={(v) => set({ logD: v })}
+            min={0}
+            max={MAX_LOG_D}
+            step={1}
+            integer
+            format={(v) => String(2 ** v)}
+          />
+          <NumberField label="seed" value={values.seed} onChange={(v) => set({ seed: v })} min={0} step={1} integer />
         </>
       }
+      readouts={[
+        { label: 'std of logits, raw', value: formatNumber(row.rawSd) },
+        { label: 'std of logits, scaled', value: formatNumber(row.scaledSd) },
+        { label: 'largest weight, raw', value: formatNumber(Math.max(...row.raw)) },
+        { label: 'largest weight, scaled', value: formatNumber(Math.max(...row.scaled)) },
+      ]}
     >
       <div className="grid grid-cols-1 gap-x-4 gap-y-2 sm:grid-cols-2">
-        <div>
+        <div className="min-w-0">
           <p className={panel}>Raw logits QKᵀ</p>
-          <Plot x={xAxis} y={yAxis} height={230}>
-            <Curve {...rawSeries[0]} />
-            <Points {...rawSeries[1]} />
-            <Points {...rawSeries[2]} />
-            {(handles ?? []).map((h, i) => (
-              <Handle key={i} {...h} />
-            ))}
-          </Plot>
+          <ResponsiveChart aspect={350 / 230} build={rawChart} overlay={dLine} />
         </div>
-        <div>
+        <div className="min-w-0">
           <p className={panel}>Scaled logits QKᵀ/√d</p>
-          <Plot x={xAxis2} y={yAxis2} height={230}>
-            <Curve {...scaledSeries[0]} />
-            <Points {...scaledSeries[1]} />
-            <Points {...scaledSeries[2]} />
-            {(handles ?? []).map((h, i) => (
-              <Handle key={i} {...h} />
-            ))}
-          </Plot>
+          <ResponsiveChart aspect={350 / 230} build={scaledChart} overlay={dLine} />
         </div>
-        <div>
+        <div className="min-w-0">
           <p className={panel}>Softmax of row 1, raw</p>
-          <Plot x={xAxis3} y={yAxis3} height={200}>
-            <Bars {...rawBars[0]} />
-          </Plot>
+          <ResponsiveChart aspect={350 / 200} build={rawBars} />
         </div>
-        <div>
+        <div className="min-w-0">
           <p className={panel}>Softmax of row 1, scaled</p>
-          <Plot x={xAxis4} y={yAxis4} height={200}>
-            <Bars {...scaledBars[0]} />
-          </Plot>
+          <ResponsiveChart aspect={350 / 200} build={scaledBars} />
         </div>
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

@@ -1,20 +1,23 @@
-import { useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points, vectorField } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  Curve,
-  Figure,
-  formatNumber,
-  Handle,
-  Plot,
-  Readout,
-  slider,
-  useAxis,
-  useFigureState,
-  Vectors,
-} from 'aifn-render'
+  chain,
+  DraggablePoints,
+  FigureFrame,
+  inBox,
+  NumberField,
+  onGrid,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
 
 type Vec = [number, number]
 const R = 3
-const entry = (initial: number, label: string) => slider(-2.5, 2.5, initial, { step: 0.05, label })
+const ENTRY = { min: -2.5, max: 2.5, step: 0.05 }
+const keep = chain(onGrid(0.05), inBox([-2.5, 2.5], [-2.5, 2.5]))
 
 /** An asymmetric letter F inside the unit square, so that a reflection shows as a mirrored letter. */
 const F: Vec[] = [
@@ -33,12 +36,8 @@ const F: Vec[] = [
 
 /** The unit square under a 2 × 2 matrix: its area scales by |det A| and its orientation flips when det A < 0. */
 export function SignedArea() {
-  const state = useFigureState({
-    a: entry(1.5, 'a'),
-    b: entry(0.5, 'b'),
-    c: entry(0.25, 'c'),
-    d: entry(1.25, 'd'),
-  })
+  const { values: state, set } = useParams({ a: 1.5, b: 0.5, c: 0.25, d: 1.25 })
+  const tk = useTokens()
   const [a, b, c, d] = [state.a, state.b, state.c, state.d]
 
   const r = useMemo(() => {
@@ -52,54 +51,81 @@ export function SignedArea() {
     ]
     const image = square.map(map)
     const letter = F.map(map)
-    const series = [
+    const curves = [
       {
         name: 'unit square',
         x: square.map((p) => p[0]),
         y: square.map((p) => p[1]),
-        slot: 0,
-        dashed: true,
+        colour: tk.tab0,
+        dash: 'dashed' as const,
       },
-      { name: 'image of the square', x: image.map((p) => p[0]), y: image.map((p) => p[1]), slot: 1 },
-      { name: 'image of the letter F', x: letter.map((p) => p[0]), y: letter.map((p) => p[1]), slot: 2 },
-    ] as const
-    return { det: a * d - b * c, series }
-  }, [a, b, c, d])
+      { name: 'image of the square', x: image.map((p) => p[0]), y: image.map((p) => p[1]), colour: tk.tab1 },
+      { name: 'image of the letter F', x: letter.map((p) => p[0]), y: letter.map((p) => p[1]), colour: tk.tab2 },
+    ]
+    return { det: a * d - b * c, curves }
+  }, [a, b, c, d, tk])
 
   // The columns of A are the images of e₁ and e₂, the two sides of the parallelogram.
   const orientation = Math.abs(r.det) < 1e-9 ? 'collapsed' : r.det > 0 ? 'kept' : 'reversed'
 
-  const xAxis = useAxis({ label: 'x₁', range: [-R, R] })
-  const yAxis = useAxis({ label: 'x₂', range: [-R, R], equal: xAxis })
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines(r.curves),
+          vectorField(
+            [
+              { from: [0, 0], to: [a, c], magnitude: 1 },
+              { from: [0, 0], to: [b, d], magnitude: 1 },
+            ],
+            { colour: tk.fg, head: 10, width: 2 },
+          ),
+          points([{ x: [a, b], y: [c, d], labels: ['A e₁', 'A e₂'], symbol: 'none', labelOffset: [6, -10] }]),
+        ],
+        { figure: fig, aspect: 'equal', x: { label: 'x₁', limits: [-R, R] }, y: { label: 'x₂', limits: [-R, R] } },
+      ),
+    [r, a, b, c, d, tk],
+  )
+
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Area and orientation"
       caption="The matrix A = [[a, b], [c, d]] sends the dashed unit square to the solid parallelogram, whose sides are the columns A e₁ and A e₂. Drag their tips. The area of the parallelogram is |det A|. Swing A e₂ past the line through A e₁ and the determinant changes sign: the letter F comes out mirrored. With the two columns on one line the square collapses to a segment and det A = 0."
-      state={state}
-      readouts={
+      controls={
         <>
-          <Readout label="det A = ad − bc" value={formatNumber(r.det)} />
-          <Readout label="area" value={formatNumber(Math.abs(r.det))} />
-          <Readout label="orientation" value={orientation} />
+          <NumberField label="a" value={a} onChange={(v) => set({ a: v })} {...ENTRY} />
+          <NumberField label="b" value={b} onChange={(v) => set({ b: v })} {...ENTRY} />
+          <NumberField label="c" value={c} onChange={(v) => set({ c: v })} {...ENTRY} />
+          <NumberField label="d" value={d} onChange={(v) => set({ d: v })} {...ENTRY} />
         </>
       }
+      readouts={[
+        { label: 'det A = ad − bc', value: formatNumber(r.det) },
+        { label: 'area', value: formatNumber(Math.abs(r.det)) },
+        { label: 'orientation', value: orientation },
+      ]}
     >
       {/* Equal-aspect charts take their height from their width; keep square plots a readable size. */}
       <div className="mx-auto w-full max-w-lg">
-        <Plot x={xAxis} y={yAxis}>
-          <Curve {...r.series[0]} />
-          <Curve {...r.series[1]} />
-          <Curve {...r.series[2]} />
-          <Vectors
-            vectors={[
-              { from: [0, 0], to: [a, c] },
-              { from: [0, 0], to: [b, d] },
-            ]}
-          />
-          <Handle {...state.handle(['a', 'c'], { label: 'A e₁' })} />
-          <Handle {...state.handle(['b', 'd'], { label: 'A e₂' })} />
-        </Plot>
+        <ResponsiveChart
+          square
+          build={build}
+          overlay={
+            <DraggablePoints
+              points={[
+                [a, c],
+                [b, d],
+              ]}
+              onChange={([e1, e2]) => set({ a: e1[0], c: e1[1], b: e2[0], d: e2[1] })}
+              constrain={keep}
+              colour={tk.fg}
+              labels={['A e₁', 'A e₂']}
+            />
+          }
+        />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

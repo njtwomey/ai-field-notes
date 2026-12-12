@@ -1,18 +1,7 @@
-import { useMemo } from 'react'
-import {
-  Curve,
-  Figure,
-  float,
-  formatNumber,
-  Plot,
-  Points,
-  Readout,
-  type Segment,
-  useAxis,
-  useFigureState,
-  variants,
-  Vectors,
-} from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, type FieldArrow, lines, points, vectorField } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
 import { carg, freqResponse, logspace, polyAdd, roots, type TF } from '../../_shared/control'
 
 type Loop = { label: string; tf: TF; openLoopRhpPoles: number; initial: number }
@@ -31,30 +20,25 @@ type LoopKey = keyof typeof LOOPS
 // Frequencies for ω > 0; the curve for ω < 0 is its mirror image in the real axis.
 const W = logspace(-3, 3, 1200)
 
+const LOOP_OPTIONS = (Object.keys(LOOPS) as LoopKey[]).map((value) => ({ value, label: LOOPS[value].label }))
+/** Half-decade suggestions for the gain. */
+const GAIN_LADDER = [0.1, 0.3, 1, 3, 10, 30]
+
 export function NyquistPlot() {
-  // One gain per loop (a variants case each), so switching loop restores that loop's own gain.
-  const gain = (l: LoopKey) => ({
-    label: LOOPS[l].label,
-    params: {
-      logK: float(LOOPS[l].initial, {
-        min: -1,
-        max: 1.5,
-        step: 0.01,
-        label: 'gain K',
-        points_per_decade: 2,
-        logTransform: 'value-is-log',
-        format: (v) => formatNumber(10 ** v),
-      }),
-    },
+  // One log10 gain per loop, so switching loop restores that loop's own gain.
+  const { values, set } = useParams({
+    loop: 'lag' as LoopKey,
+    lag: LOOPS.lag.initial,
+    unstable: LOOPS.unstable.initial,
   })
-  const state = useFigureState({
-    loop: variants({ lag: gain('lag'), unstable: gain('unstable') }, { choiceLabel: 'loop' }),
-  })
-  const loop: Loop = LOOPS[state.loop.key]
-  const k = 10 ** state.loop.values.logK
+  const tokens = useTokens()
+  const key = values.loop
+  const loop: Loop = LOOPS[key]
+  const k = 10 ** values[key]
+  const setLogK = (v: number) => set(key === 'lag' ? { lag: v } : { unstable: v })
 
   const view = useMemo(() => {
-    const pos = W.map((w) => freqResponse(loop.tf, w))
+    const pos = freqResponse(loop.tf, W)
     const re = pos.map((z) => k * z.re)
     const im = pos.map((z) => k * z.im)
     // Winding of 1 + L around the origin as ω runs from −∞ to +∞ (the large semicircle maps to L = 0).
@@ -81,19 +65,15 @@ export function NyquistPlot() {
     const cx = (Math.min(...xs) + Math.max(...xs)) / 2
     const cy = 0
     const half = 1.15 * Math.max((Math.max(...xs) - Math.min(...xs)) / 2, Math.max(...ys.map(Math.abs)), 0.6)
-    const series = [
-      { name: 'L(iω), ω > 0', x: re, y: im, slot: 0 },
-      { name: 'L(iω), ω < 0', x: re, y: im.map((v) => -v), slot: 0, dashed: true },
-      { name: 'critical point −1', x: [-1], y: [0], emphasis: true },
-    ] as const
     // Arrows showing the direction of travel for increasing ω, on both halves.
-    const arrows: Segment[] = []
+    const arrows: FieldArrow[] = []
     for (const i of [Math.floor(W.length * 0.5), Math.floor(W.length * 0.58)]) {
-      arrows.push({ from: [re[i], im[i]], to: [re[i + 8], im[i + 8]] })
-      arrows.push({ from: [re[i + 8], -im[i + 8]], to: [re[i], -im[i]] })
+      arrows.push({ from: [re[i], im[i]], to: [re[i + 8], im[i + 8]], magnitude: 1 })
+      arrows.push({ from: [re[i + 8], -im[i + 8]], to: [re[i], -im[i]], magnitude: 1 })
     }
     return {
-      series,
+      re,
+      im,
       arrows,
       clockwise,
       rhp,
@@ -103,30 +83,53 @@ export function NyquistPlot() {
   }, [loop, k])
 
   const P = loop.openLoopRhpPoles
-  const xAxis = useAxis({ label: 'Re L', range: view.x })
-  const yAxis = useAxis({ label: 'Im L', range: view.y, equal: xAxis })
+
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'L(iω), ω > 0', x: view.re, y: view.im, colour: tokens.tab0 },
+            { name: 'L(iω), ω < 0', x: view.re, y: view.im.map((v) => -v), colour: tokens.tab0, dash: 'dashed' },
+          ]),
+          points([{ name: 'critical point −1', x: [-1], y: [0], colour: tokens.fg }]),
+          vectorField(view.arrows, { colour: tokens.fg, head: 10, width: 2 }),
+        ],
+        { figure: fig, aspect: 'equal', x: { label: 'Re L', limits: view.x }, y: { label: 'Im L', limits: view.y } },
+      ),
+    [view, tokens],
+  )
+
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Counting encirclements of −1"
-      state={state}
       caption="The Nyquist plot of the loop transfer function L(s) = K·G(s): the image of the imaginary axis, solid for positive frequencies and dashed for negative ones (a mirror image). Arrows show increasing ω. The closed loop has Z = N + P poles in the right half-plane, where N counts clockwise encirclements of −1 and P counts open-loop poles in the right half-plane. For K/(s+1)³ the curve crosses the negative real axis at −K/8, so K > 8 gives two clockwise encirclements. For K/((s−1)(s+2)), which is unstable on its own, the loop needs one anticlockwise encirclement, which happens once K > 2."
-      readouts={
+      controls={
         <>
-          <Readout label="open-loop RHP poles P" value={P} />
-          <Readout label="clockwise encirclements N" value={view.clockwise} />
-          <Readout label="closed-loop RHP poles Z = N + P" value={view.clockwise + P} />
-          <Readout label="check: roots of 1 + L in RHP" value={view.rhp} />
+          <Select label="loop" value={key} options={LOOP_OPTIONS} onChange={(v) => set({ loop: v })} />
+          <NumberField
+            label="gain K"
+            value={k}
+            onChange={(v) => setLogK(Math.log10(v))}
+            min={0.1}
+            max={10 ** 1.5}
+            log
+            ladder={GAIN_LADDER}
+          />
         </>
       }
+      readouts={[
+        { label: 'open-loop RHP poles P', value: P },
+        { label: 'clockwise encirclements N', value: view.clockwise },
+        { label: 'closed-loop RHP poles Z = N + P', value: view.clockwise + P },
+        { label: 'check: roots of 1 + L in RHP', value: view.rhp },
+      ]}
     >
       <div className="mx-auto w-full max-w-lg">
-        <Plot x={xAxis} y={yAxis}>
-          <Curve {...view.series[0]} />
-          <Curve {...view.series[1]} />
-          <Points {...view.series[2]} />
-          <Vectors vectors={view.arrows} />
-        </Plot>
+        <ResponsiveChart square build={build} />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

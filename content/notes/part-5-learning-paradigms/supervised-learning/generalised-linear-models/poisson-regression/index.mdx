@@ -5,11 +5,13 @@ summary: 'Poisson regression models a count as Poisson with mean $\mu = t\exp(\x
 tags: [generalised-linear-models, regression, count-data, worked-example]
 aliases: [log-linear regression, Poisson GLM, rate regression, exposure offset, rate ratio]
 requires: [generalised-linear-model, poisson-distribution]
-related: [negative-binomial-and-overdispersion, deviance-and-generalised-linear-model-diagnostics]
-references: [mccullagh1989, cameron2013]
+related: [negative-binomial-and-overdispersion, deviance-and-generalised-linear-model-diagnostics, zero-inflated-and-hurdle-models, gamma-and-tweedie-regression, regularised-generalised-linear-models]
+references: [mccullagh1989, cameron2013, dunn2018]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-05
 ---
+
+import { ExposureOffset } from './ExposureOffset'
 
 <Definition>
 **Poisson regression** is the <NoteLink to="generalised-linear-model">generalised linear model</NoteLink> with a
@@ -34,6 +36,25 @@ person-years for disease incidence, page views for clicks. Without the offset, a
 the expected count, which the model reads as twice the rate. Putting $\log t_i$ in as a feature with a free coefficient
 instead tests whether counts really scale in proportion to exposure: the coefficient should be near 1.
 
+**The offset as a weighted rate regression.** Divide each count by its exposure, $r_i = y_i/t_i$, and write
+$\lambda_i = \exp(\xvec_i^\top\betavec)$ for the rate. The Poisson log-likelihood with the offset is, up to terms free
+of $\betavec$,
+
+$$
+\sum_{i=1}^n \brack{y_i\log\lambda_i - t_i\lambda_i} = \sum_{i=1}^n t_i\brack{r_i\log\lambda_i - \lambda_i}.
+$$
+
+The right-hand side is the Poisson log-likelihood of the rates $r_i$ with prior weights $t_i$. So software without an
+offset argument fits the same model, with the same standard errors, by regressing $y_i/t_i$ on $\xvec_i$ with weights
+$t_i$; the figure below fits it that way.
+
+**What goes wrong without it.** If exposure is unrelated to the features, omitting it only adds noise. If exposure
+varies with a feature, the feature absorbs the effect of exposure. In the figure's default setting, exposure rises with
+the rating factor $x$; the true rate ratio per unit of $x$ is 2, the model with the offset estimates about 2.1, and the
+model without exposure estimates about 7.6, because policies with large $x$ are also observed for longer.
+
+<ExposureOffset />
+
 ## Fitting
 
 The log link is the canonical link of the Poisson family. The log-likelihood is
@@ -51,8 +72,8 @@ $$
 
 The <NoteLink to="hessian">Hessian</NoteLink> is $-\Xmat^\top\diag(\muvec)\Xmat$, negative definite when $\Xmat$ has
 full column rank, so the maximum is unique when it exists.
-<NoteLink to="iteratively-reweighted-least-squares">Iteratively reweighted least squares</NoteLink> (IRLS) with weights $w_i =
-\mu_i$ finds it. The estimated covariance of $\hat\betavec$ is $(\Xmat^\top\diag(\hat\muvec)\Xmat)^{-1}$.
+<NoteLink to="iteratively-reweighted-least-squares">Iteratively reweighted least squares</NoteLink> (IRLS) with weights
+$w_i = \mu_i$ finds it. The estimated covariance of $\hat\betavec$ is $(\Xmat^\top\diag(\hat\muvec)\Xmat)^{-1}$.
 
 With an intercept, the first score equation is $\sum_i y_i = \sum_i\hat\mu_i$: the model reproduces the total count.
 With an indicator for a group, it reproduces that group's total.
@@ -79,8 +100,31 @@ $$
 
 The lower-right entry of its inverse is $(\hat\mu_A + \hat\mu_B)/(\hat\mu_A\hat\mu_B) = 1/60 + 1/108$, so
 $\operatorname{se}(\hat\beta_1) = \sqrt{1/60 + 1/108} = 0.161$. The Wald statistic is $z = 0.405/0.161 = 2.52$, with
-two-sided <NoteLink to="p-value">p-value</NoteLink> 0.012. The 95% interval for the rate ratio is
-$\exp(0.405 \pm 1.96 \times 0.161) = [1.09, 2.06]$.
+two-sided <NoteLink to="p-value">p-value</NoteLink> 0.012.
+
+**Rate-ratio interval.** The interval is built on the coefficient scale, where the estimate is close to normal, and then
+exponentiated. The 95% interval for $\beta_1$ is $0.405 \pm 1.96 \times 0.161 = [0.090, 0.721]$, so the interval for the
+rate ratio is $[e^{0.090}, e^{0.721}] = [1.09, 2.06]$. It is not symmetric about 1.5, because the exponential stretches
+the upper end.
+
+**Likelihood-ratio check.** The model with one common rate has fitted totals $1000 \times 168/2200 = 76.4$ for A and
+$1200 \times 168/2200 = 91.6$ for B. Its deviance against the two-rate model is
+$2\brack{60\log(60/76.4) + 108\log(108/91.6)} = 6.55$ on 1 degree of freedom, p-value 0.010. The Wald statistic
+$z^2 = 2.52^2 = 6.34$ is close, as expected with counts this large.
+
+## Goodness of fit
+
+Two statistics measure how far the counts lie from the fitted means. The **deviance**
+$D = 2\sum_i \brack{y_i\log(y_i/\hat\mu_i) - (y_i - \hat\mu_i)}$ and the **Pearson statistic**
+$X^2 = \sum_i (y_i - \hat\mu_i)^2/\hat\mu_i$ are both approximately $\ChiSq_{n - p}$ for a correct model when every
+fitted mean is large, say above 5 <Cite id="mccullagh1989" />. The two-group claims model is saturated: it has as many
+coefficients as groups, so $D = X^2 = 0$ and there is nothing left to test.
+
+For individual policies the means are small, often below 0.5. Then $D$ is far below $n - p$ even for a correct
+model, and its $\ChiSq_{n - p}$ p-value is close to 1 whatever the data. In the figure, 2000 policies with means around
+0.1 give a deviance near 1170 on 1998 degrees of freedom. The Pearson statistic stays near its degrees of freedom and
+is the better check of the variance, through the dispersion estimate $X^2/(n - p)$ described below. Deviance
+differences between nested models remain valid for small means, because the saturated term cancels.
 
 ## Overdispersion
 
@@ -108,8 +152,9 @@ regression</NoteLink> <Cite id="cameron2013" />.
 ## Pitfalls
 
 - **Excess zeros.** Data with more zeros than the fitted Poisson predicts, for example because many units can never
-  have an event, need a zero-inflated or hurdle model.
-- **Least squares on log counts.** Regressing $\log(y + 1)$ on $\xvec$ discards the Poisson variance structure and
-  biases the coefficients, and the added 1 is arbitrary.
+  have an event, need a <NoteLink to="zero-inflated-and-hurdle-models">zero-inflated or hurdle model</NoteLink>.
+  Compare the observed share of zeros with $\frac{1}{n}\sum_i e^{-\hat\mu_i}$, the share the fit predicts.
+- **<NoteLink to="linear-regression">Least squares</NoteLink> on log counts.** Regressing $\log(y + 1)$ on $\xvec$
+  discards the Poisson variance structure and biases the coefficients, and the added 1 is arbitrary.
 - **Omitting the offset.** Without exposure, coefficients mix the effect of a feature on the rate with its association
   with observation time.

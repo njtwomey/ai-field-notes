@@ -1,16 +1,14 @@
-import { useMemo } from 'react'
-import { Curve, Figure, int, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
 
 export function DeletionMethodsExplorer() {
-  const state = useFigureState({
-    missingRate: slider(0.01, 0.2, 0.05, { step: 0.01, label: 'missing per feature p' }),
-    numFeatures: int(20, { min: 2, max: 60, label: 'feature count D' }),
-    totalRows: int(1000, { min: 100, max: 5000, label: 'sample size N' }),
-  })
+  const { values, set } = useParams({ missingRate: 0.05, numFeatures: 20, totalRows: 1000 })
 
-  const p = state.missingRate
-  const D = state.numFeatures
-  const N = state.totalRows
+  const p = values.missingRate
+  const D = values.numFeatures
+  const N = values.totalRows
 
   // Analytical retention: P(complete) = (1 - p)^D under independent missingness
   const retentionFraction = Math.pow(1 - p, D)
@@ -36,43 +34,90 @@ export function DeletionMethodsExplorer() {
     return dRange.map((d) => Math.pow(1 - 0.1, d) * 100)
   }, [dRange])
 
-  // Single point marker for current selection
-  const markerX = [D]
-  const markerY = [retentionFraction * 100]
-
-  const xAxis = useAxis({ label: 'feature dimension D', range: [1, 60] })
-  const yAxis = useAxis({ label: 'complete rows retained (%)', range: [0, 100] })
+  const t = useTokens()
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name: 'benchmark p = 2% per column',
+              x: dRange,
+              y: benchmarkCurve2,
+              colour: t.tab1,
+              dash: 'dashed',
+              width: 1.5,
+            },
+            {
+              name: `current rate p = ${(p * 100).toFixed(0)}% per column`,
+              x: dRange,
+              y: currentCurveY,
+              colour: t.tab0,
+              width: 2.5,
+            },
+            {
+              name: 'benchmark p = 10% per column',
+              x: dRange,
+              y: benchmarkCurve10,
+              colour: t.tab2,
+              dash: 'dashed',
+              width: 1.5,
+            },
+          ]),
+          points([{ name: 'current configuration', x: [D], y: [retentionFraction * 100], colour: t.tab0, size: 7 }]),
+        ],
+        {
+          figure: fig,
+          title: 'Complete-case retention vs feature dimensionality',
+          x: { label: 'feature dimension D', limits: [1, 60] },
+          y: { label: 'complete rows retained (%)', limits: [0, 100] },
+        },
+      ),
+    [dRange, benchmarkCurve2, currentCurveY, benchmarkCurve10, p, D, retentionFraction, t],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Exponential row loss in complete-case analysis"
-      state={state}
-      hoverReadout={false}
       caption="Under independent missingness across features with per-column rate p, the probability of retaining a complete row decays exponentially as (1 − p)^D. Even with a modest 5% missingness rate, scaling to D = 40 features discards over 87% of observations. Pairwise deletion preserves (1 − p)^2 ≈ 90% of records for each bivariate cell, but risks producing non-positive semi-definite covariance matrices."
-      readouts={
+      controls={
         <>
-          <Readout label="complete cases N_cc" value={`${retainedRows} (${(retentionFraction * 100).toFixed(1)}%)`} />
-          <Readout label="discarded rows" value={`${N - retainedRows} (${(lostFraction * 100).toFixed(1)}%)`} />
-          <Readout label="pairwise cell N_jk" value={`${pairwiseRows} (${(pairwiseFraction * 100).toFixed(1)}%)`} />
-          <Readout
-            label="relative efficiency N_cc / N_jk"
-            value={`${(retentionFraction / pairwiseFraction).toFixed(3)}`}
+          <NumberField
+            label="missing per feature p"
+            value={values.missingRate}
+            onChange={(v) => set({ missingRate: v })}
+            min={0.01}
+            max={0.2}
+            step={0.01}
+          />
+          <NumberField
+            label="feature count D"
+            value={values.numFeatures}
+            onChange={(v) => set({ numFeatures: v })}
+            min={2}
+            max={60}
+            integer
+          />
+          <NumberField
+            label="sample size N"
+            value={values.totalRows}
+            onChange={(v) => set({ totalRows: v })}
+            min={100}
+            max={5000}
+            integer
           />
         </>
       }
+      readouts={[
+        { label: 'complete cases N_cc', value: `${retainedRows} (${(retentionFraction * 100).toFixed(1)}%)` },
+        { label: 'discarded rows', value: `${N - retainedRows} (${(lostFraction * 100).toFixed(1)}%)` },
+        { label: 'pairwise cell N_jk', value: `${pairwiseRows} (${(pairwiseFraction * 100).toFixed(1)}%)` },
+        { label: 'relative efficiency N_cc / N_jk', value: `${(retentionFraction / pairwiseFraction).toFixed(3)}` },
+      ]}
     >
-      <Plot x={xAxis} y={yAxis} title="Complete-case retention vs feature dimensionality">
-        <Curve name="benchmark p = 2% per column" x={dRange} y={benchmarkCurve2} slot={1} dashed width={1.5} />
-        <Curve
-          name={`current rate p = ${(p * 100).toFixed(0)}% per column`}
-          x={dRange}
-          y={currentCurveY}
-          slot={0}
-          width={2.5}
-        />
-        <Curve name="benchmark p = 10% per column" x={dRange} y={benchmarkCurve10} slot={2} dashed width={1.5} />
-        <Points name="current configuration" x={markerX} y={markerY} slot={0} size={7} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

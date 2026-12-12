@@ -1,25 +1,35 @@
-import { useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  choice,
-  Curve,
-  Figure,
-  float,
-  formatNumber,
-  Handle,
-  int,
-  Plot,
-  Plots,
-  Readout,
-  slider,
-  useAxis,
-  useComputed,
-  useFigureState,
-} from 'aifn-render'
-import { linearRegressionData } from 'aifn-methods/data/synthetic'
-import { elasticNetPath, ridgePath } from 'aifn-methods/learning/linear'
-import { child, stream } from 'aifn-compute/foundation/random'
-import { matmul, toRows, transpose, type Tensor } from 'aifn-compute/foundation/tensor'
-import { meanSquaredError } from 'aifn-compute/learning/metrics'
+  Choice,
+  DraggableLine,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { asGenerated, withCorrelatedFeatures, xy } from 'omai-engine/data'
+import { ridgeDegreesOfFreedom } from 'omai-engine/learn'
+import { enetPath, ridgePath } from 'omai-engine/linear'
+import { svd } from 'omai-engine/numerics/linalg'
+import { Generator, keyFromPath, type Key } from 'omai-engine/random'
+import {
+  add,
+  matmul,
+  mean,
+  reshape,
+  square,
+  sub,
+  tensor,
+  toFlat,
+  transpose,
+  zeros,
+  type Value,
+} from 'omai-engine/tensor'
+import { useSettled } from '../../_shared/figureHooks'
 
 /** True coefficients: three large, three small, six null. */
 const WEIGHTS = [3, -2, 1.5, 0.5, -0.5, 0.5, 0, 0, 0, 0, 0, 0]
@@ -35,113 +45,219 @@ const LAMBDAS = LOG_LAMBDAS.map((l) => 10 ** l)
 
 const fmt = (v: number) => formatNumber(Number(v.toPrecision(3)))
 
-/** Mean squared error of the fit at each grid point: predictions Xw + b for every column of the path. */
-function errors(x: Tensor, y: Tensor, coef: Tensor, intercept: readonly number[]) {
-  const preds = toRows(transpose(matmul(x, coef))) as number[][]
-  return preds.map((row, k) =>
-    meanSquaredError(
-      y,
-      row.map((v) => v + intercept[k]),
-    ),
-  )
+/**
+ * n rows of d standard-normal features, AR(1)-correlated along the feature index (corr(x_j, x_k) = ρ^|j − k|, by
+ * `withCorrelatedFeatures`), and targets y = Xw + σε with ε ~ N(0, 1).
+ */
+function linearRegressionData(key: Key, n: number, weights: readonly number[], noise: number, correlation: number) {
+  const g = new Generator(key)
+  const raw = g.normal([n, weights.length])
+  const x = withCorrelatedFeatures(asGenerated(xy(raw, zeros([n]))), { rho: correlation }).data.x
+  const y = add(matmul(x, tensor(weights)), g.normal([n], 0, noise))
+  return { x, y }
 }
+
+/** Mean squared error of the fit at each grid point: predictions Xw + b for every fit of the path, one column each. */
+function errors(x: Value, y: Value, coefs: readonly (readonly number[])[], intercepts: readonly number[]) {
+  const n = x.shape[0] ?? 0
+  const predictions = add(matmul(x, transpose(tensor(coefs))), reshape(tensor(intercepts), [1, intercepts.length]))
+  return Array.from(toFlat(mean(square(sub(reshape(y, [n, 1]), predictions)), 0)))
+}
+
+/** One row per coefficient, one column per penalty, from one row per penalty. */
+const byCoefficient = (coefs: readonly (readonly number[])[]) => WEIGHTS.map((_, j) => coefs.map((w) => w[j]))
+
+const PENALTIES: { value: 'lasso' | 'ridge'; label: string }[] = [
+  { value: 'lasso', label: 'lasso' },
+  { value: 'ridge', label: 'ridge' },
+]
 
 /**
  * Ridge and lasso paths on one simulated regression, against the training error and the true error of each fit. The
  * handle marks a penalty; the readouts give its degrees of freedom and errors.
  */
 export function PathAgainstError() {
-  const state = useFigureState({
-    penalty: choice(['lasso', 'ridge'] as const, 'lasso', { label: 'penalty' }),
-    logLambda: float(1.5, { min: LOG_MIN, max: LOG_MAX, step: STEP, label: 'log₁₀ λ', format: (v) => v.toFixed(2) }),
-    n: int(50, { ge: 20, le: 400, suggestions: [20, 50, 100, 400], label: 'training rows n' }),
-    correlation: slider(0, 0.9, 0.5, { step: 0.1, label: 'neighbour correlation ρ' }),
-    seed: int(1, { ge: 1, le: 999, suggestions: [1, 2, 3], label: 'data set (seed)' }),
+  const { values: state, set } = useParams({
+    penalty: 'lasso' as 'lasso' | 'ridge',
+    logLambda: 1.5,
+    n: 50,
+    correlation: 0.5,
+    seed: 1,
   })
   const { penalty, n, correlation, seed } = state
 
-  const computed = useComputed(
-    () => {
-      const options = { weights: WEIGHTS, noise: NOISE, correlation }
-      const train = linearRegressionData(child(stream(`regularisation-paths/${seed}`), 'train'), { n, ...options })
-      const test = linearRegressionData(child(stream('regularisation-paths'), 'test'), { n: TEST, ...options })
-      if (penalty === 'ridge') {
-        const path = ridgePath(train.x, train.y!, LAMBDAS)
-        return {
-          coef: toRows(path.coef) as number[][],
-          dof: [...path.dof],
-          train: errors(train.x, train.y!, path.coef, path.intercept),
-          truth: errors(test.x, test.y!, path.coef, path.intercept),
-          sweeps: null,
-        }
-      }
-      const path = elasticNetPath(train.x, train.y!, { l1Ratio: 1, alphas: LAMBDAS.map((l) => l / n) })
+  // The path reruns once the controls come to rest.
+  const inputs = useMemo(() => ({ penalty, n, correlation, seed }), [penalty, n, correlation, seed])
+  const settled = useSettled(inputs)
+  const r = useMemo(() => {
+    const train = linearRegressionData(
+      keyFromPath(0, 'regularisation-paths', settled.seed, 'train'),
+      settled.n,
+      WEIGHTS,
+      NOISE,
+      settled.correlation,
+    )
+    const test = linearRegressionData(
+      keyFromPath(0, 'regularisation-paths', 'test'),
+      TEST,
+      WEIGHTS,
+      NOISE,
+      settled.correlation,
+    )
+    if (settled.penalty === 'ridge') {
+      // ‖y − Xw − b‖² + λ‖w‖², the intercept by centring: b = ȳ − x̄ᵀw.
+      const coefs = ridgePath(train, LAMBDAS).coefs
+      const xMean = mean(train.x, 0)
+      const intercepts = Array.from(toFlat(sub(mean(train.y), matmul(tensor(coefs), xMean))))
+      // Σ d²/(d² + λ) over the singular values d of the centred design.
+      const singular = svd(sub(train.x, xMean)).s
       return {
-        coef: toRows(path.coef) as number[][],
-        dof: [...path.nonzero],
-        train: errors(train.x, train.y!, path.coef, path.intercept),
-        truth: errors(test.x, test.y!, path.coef, path.intercept),
-        sweeps: path.steps.reduce((a, b) => a + b, 0),
+        penalty: settled.penalty,
+        coef: byCoefficient(coefs),
+        dof: LAMBDAS.map((lambda) => ridgeDegreesOfFreedom(singular, lambda, true)),
+        train: errors(train.x, train.y, coefs, intercepts),
+        truth: errors(test.x, test.y, coefs, intercepts),
+        sweeps: null,
       }
-    },
-    [penalty, n, correlation, seed],
-    { mode: 'release' },
-  )
-  const r = computed.value
+    }
+    // The lasso in the scaling (1/2n)‖y − Xw − b‖² + α‖w‖₁, so α = λ/n; the tolerance 1e-10 keeps its sweeps.
+    const path = enetPath(train, { l1Ratio: 1, alphas: LAMBDAS.map((l) => l / settled.n), tol: 1e-10, maxIter: 10000 })
+    return {
+      penalty: settled.penalty,
+      coef: byCoefficient(path.coefs),
+      dof: path.coefs.map((w) => w.filter((v) => v !== 0).length),
+      train: errors(train.x, train.y, path.coefs, path.intercepts),
+      truth: errors(test.x, test.y, path.coefs, path.intercepts),
+      sweeps: path.iterations.reduce((a, b) => a + b, 0),
+    }
+  }, [settled])
+  const stale = settled !== inputs
   const at = Math.max(0, Math.min(LOG_LAMBDAS.length - 1, Math.round((LOG_MAX - state.logLambda) / STEP)))
   const best = useMemo(() => r.truth.reduce((b, v, i) => (v < r.truth[b] ? i : b), 0), [r])
 
-  const lx = useAxis({ label: 'log₁₀ λ (more regularised →)', range: [LOG_MIN, LOG_MAX] })
-  const cy = useAxis({ label: 'coefficient' })
-  const ey = useAxis({ label: 'mean squared error' })
-  const slotOf = { large: 0, small: 1 } as const
+  const t = useTokens()
+  const opacity = stale ? 0.4 : 1
+  const buildPath = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines(
+            r.coef.map((row, j) =>
+              KIND[j] === 'null'
+                ? { name: 'null predictors', x: LOG_LAMBDAS, y: row, colour: t.muted, width: 1, opacity: 0.7 * opacity }
+                : {
+                    name: `${KIND[j]} true coefficients`,
+                    x: LOG_LAMBDAS,
+                    y: row,
+                    colour: KIND[j] === 'large' ? t.tab0 : t.tab1,
+                    width: 2,
+                    opacity,
+                  },
+            ),
+          ),
+        ],
+        {
+          figure: fig,
+          x: { label: 'log₁₀ λ (more regularised →)', limits: [LOG_MIN, LOG_MAX] },
+          y: { label: 'coefficient' },
+        },
+      ),
+    [r, opacity, t],
+  )
+  const buildError = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'training error', x: LOG_LAMBDAS, y: r.train, colour: t.tab2, width: 2, opacity },
+            { name: 'true error', x: LOG_LAMBDAS, y: r.truth, colour: t.fg, width: 2, opacity },
+          ]),
+        ],
+        {
+          figure: fig,
+          x: { label: 'log₁₀ λ (more regularised →)', limits: [LOG_MIN, LOG_MAX] },
+          y: { label: 'mean squared error' },
+        },
+      ),
+    [r, opacity, t],
+  )
+  const snap = (v: number) =>
+    Number(Math.max(LOG_MIN, Math.min(LOG_MAX, LOG_MIN + Math.round((v - LOG_MIN) / STEP) * STEP)).toFixed(4))
+  const handle = (
+    <DraggableLine
+      axis="x"
+      value={state.logLambda}
+      onChange={(v) => set({ logLambda: snap(v) })}
+      min={LOG_MIN}
+      max={LOG_MAX}
+      step={STEP}
+      label="λ"
+    />
+  )
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="A regularisation path and the error along it"
-      state={state}
       caption={`Ridge or lasso fits to n rows of 12 standard-normal predictors, neighbours correlated ρ (an AR(1) design), with true coefficients (3, −2, 1.5) (large), (0.5, −0.5, 0.5) (small) and six zeros (grey), and noise of standard deviation ${NOISE}. Top: the coefficient path against log₁₀ λ, in the scaling ½‖y − Xw‖² + λΩ(w). Bottom: the training error and the true error of each fit, measured on ${TEST} fresh rows. Drag the λ handle. The lasso zeroes the null predictors one by one as λ grows and keeps the large ones longest; ridge shrinks all twelve together and zeroes none. The degrees of freedom are Σ d²/(d² + λ) for ridge and the number of nonzero coefficients for the lasso.`}
-      readouts={
+      controls={
         <>
-          <Readout label="λ" value={fmt(LAMBDAS[at])} />
-          <Readout
-            label={penalty === 'ridge' ? 'degrees of freedom' : 'nonzero coefficients (df estimate)'}
-            value={fmt(r.dof[at])}
+          <Choice label="penalty" value={state.penalty} options={PENALTIES} onChange={(v) => set({ penalty: v })} />
+          <NumberField
+            label="log₁₀ λ"
+            value={state.logLambda}
+            onChange={(v) => set({ logLambda: v })}
+            min={LOG_MIN}
+            max={LOG_MAX}
+            step={STEP}
+            format={(v) => v.toFixed(2)}
           />
-          <Readout label="training error at λ" value={fmt(r.train[at])} />
-          <Readout label="true error at λ" value={fmt(r.truth[at])} />
-          <Readout
-            label="λ with the smallest true error"
-            value={`${fmt(LAMBDAS[best])} (error ${fmt(r.truth[best])})`}
+          <NumberField
+            label="training rows n"
+            value={state.n}
+            onChange={(v) => set({ n: v })}
+            min={20}
+            max={400}
+            integer
+            ladder={[20, 50, 100, 400]}
+            slider={false}
           />
-          {r.sweeps !== null && <Readout label="coordinate sweeps for the whole path" value={String(r.sweeps)} />}
+          <NumberField
+            label="neighbour correlation ρ"
+            value={state.correlation}
+            onChange={(v) => set({ correlation: v })}
+            min={0}
+            max={0.9}
+            step={0.1}
+          />
+          <NumberField
+            label="data set (seed)"
+            value={state.seed}
+            onChange={(v) => set({ seed: v })}
+            min={1}
+            max={999}
+            integer
+            ladder={[1, 2, 3]}
+            slider={false}
+          />
         </>
       }
+      readouts={[
+        { label: 'λ', value: fmt(LAMBDAS[at]) },
+        {
+          label: r.penalty === 'ridge' ? 'degrees of freedom' : 'nonzero coefficients (df estimate)',
+          value: fmt(r.dof[at]),
+        },
+        { label: 'training error at λ', value: fmt(r.train[at]) },
+        { label: 'true error at λ', value: fmt(r.truth[at]) },
+        { label: 'λ with the smallest true error', value: `${fmt(LAMBDAS[best])} (error ${fmt(r.truth[best])})` },
+        ...(r.sweeps !== null ? [{ label: 'coordinate sweeps for the whole path', value: String(r.sweeps) }] : []),
+      ]}
     >
-      <Plots rows={2} cols={1} heights={[1, 1]}>
-        <Plot x={lx} y={cy}>
-          {r.coef.map((row, j) =>
-            KIND[j] === 'null' ? (
-              <Curve key={j} id={`c${j}`} name="null predictors" x={LOG_LAMBDAS} y={row} muted stale={computed.stale} />
-            ) : (
-              <Curve
-                key={j}
-                id={`c${j}`}
-                name={`${KIND[j]} true coefficients`}
-                x={LOG_LAMBDAS}
-                y={row}
-                slot={slotOf[KIND[j] as 'large' | 'small']}
-                stale={computed.stale}
-              />
-            ),
-          )}
-          <Handle {...state.handle('logLambda', { label: 'λ' })} />
-        </Plot>
-        <Plot x={lx} y={ey}>
-          <Curve name="training error" x={LOG_LAMBDAS} y={r.train} slot={2} stale={computed.stale} />
-          <Curve name="true error" x={LOG_LAMBDAS} y={r.truth} emphasis stale={computed.stale} />
-          <Handle {...state.handle('logLambda', { label: 'λ' })} />
-        </Plot>
-      </Plots>
-    </Figure>
+      <div className="flex flex-col gap-2">
+        <ResponsiveChart aspect={720 / 240} narrowAspect={1.6} build={buildPath} overlay={handle} />
+        <ResponsiveChart aspect={720 / 240} narrowAspect={1.6} build={buildError} overlay={handle} />
+      </div>
+    </FigureFrame>
   )
 }

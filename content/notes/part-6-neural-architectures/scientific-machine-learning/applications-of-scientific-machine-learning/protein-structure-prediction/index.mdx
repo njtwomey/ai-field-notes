@@ -2,25 +2,196 @@
 title: 'Protein structure prediction'
 kind: case-study
 summary: 'AlphaFold 2 predicts a protein''s 3-D structure from its sequence and aligned homologues: an Evoformer mixes pair and alignment representations, and a structure module with invariant point attention places residue frames. AlphaFold 3 generates atoms by diffusion.'
-tags: [scientific-machine-learning, attention, case-study]
-aliases: ['AlphaFold', 'AlphaFold 2', 'AlphaFold 3', 'Evoformer', 'invariant point attention', 'protein folding']
+tags: [scientific-machine-learning, attention, case-study, worked-example]
+aliases: ['AlphaFold', 'AlphaFold 2', 'AlphaFold 3', 'Evoformer', 'invariant point attention', 'protein folding', 'frame aligned point error']
 requires: [multi-head-attention, symmetry-and-equivariance]
-related: [protein-and-genomics-datasets, biological-sequence-data, se3-equivariant-networks]
-references: []
-status: stub
-updated: 2026-10-17
+related: [protein-and-genomics-datasets, biological-sequence-data, se3-equivariant-networks, euclidean-equivariant-graph-network, diffusion-models, masked-language-modelling, self-training, machine-learned-interatomic-potentials]
+references: [jumper2021, abramson2024alphafold3, senior2020alphafold, baek2021rosettafold, lin2023esmfold, anfinsen1973, mariani2013lddt, varadi2022afdb, berman2000pdb]
+status: draft
+updated: 2026-12-05
 ---
 
+import { AlphaFoldOverview, EvoformerBlock } from './AlphaFoldDiagram'
+
 <Definition>
-To be written.
+**Protein structure prediction** maps the amino-acid sequence of a protein, a string of $N_{\mathrm{res}}$ letters from
+an alphabet of 20, to the 3-D coordinates of its atoms in the folded state. **AlphaFold 2** reads the sequence together
+with a <Gloss name="msa" /> of related sequences <Cite id="jumper2021" />. A trunk of 48 **Evoformer** blocks updates
+two arrays: an alignment representation with one vector per aligned sequence and residue, and a pair representation with
+one vector per pair of residues. A **structure module** turns them into a rigid frame (a rotation and a translation) per
+residue with **invariant point attention**, and places the remaining atoms from predicted torsion angles. **AlphaFold
+3** replaces the structure module by a diffusion model that generates the coordinates of every atom, and extends
+prediction to complexes with nucleic acids, small molecules and ions <Cite id="abramson2024alphafold3" />.
 </Definition>
 
 ## At a glance
 
+<SpecTable
+  columns={['AlphaFold 2', 'RoseTTAFold', 'ESMFold', 'AlphaFold 3']}
+  rows={{
+    'Published': ['2021', '2021', '2023', '2024'],
+    'Evolutionary input': ['alignment and templates', 'alignment and templates', 'a protein language model, no alignment', 'a small alignment module and templates'],
+    'Trunk': ['48 Evoformer blocks', 'three tracks: sequence, pairs, 3-D coordinates', 'language model, then a folding trunk', '48 Pairformer blocks'],
+    'Coordinates from': ['residue frames by invariant point attention', 'the 3-D track, SE(3)-equivariant', 'an AlphaFold-2-style structure module', 'diffusion over all atoms'],
+    'Molecules': ['single protein chains', 'proteins and protein complexes', 'single protein chains', 'proteins, nucleic acids, ligands, ions'],
+  }}
+/>
+
+## The problem
+
+A protein folds into the structure that its sequence determines: Anfinsen showed that an unfolded protein returns to its
+native fold without help <Cite id="anfinsen1973" />. The structure decides the protein's function, but measuring it by
+crystallography or cryo-electron microscopy takes months. About 100,000 unique protein structures have been determined,
+against billions of known sequences <Cite id="jumper2021" />. Simulating folding with the equations of motion of every
+atom is possible only for small, fast-folding proteins.
+
+The evolutionary record carries information about structure. Two residues in contact constrain each other: when one
+mutates, the other often mutates to compensate. In an alignment of hundreds of related sequences, columns that vary
+together therefore point to residues that are close in space. Statistical models of these co-variations predicted
+contact maps for several years before deep learning. AlphaFold 1 trained a convolutional network to predict a
+distribution over the distance of every residue pair from the alignment, and folded the protein by
+<NoteLink to="gradient-descent">gradient descent</NoteLink> on the resulting potential
+<Cite id="senior2020alphafold" />. AlphaFold 2 keeps the alignment as input and makes the whole path from alignment to
+coordinates one network trained end to end.
+
+**What is predicted.** Each residue has a backbone of three atoms, N, C$_{\alpha}$ and C, whose geometry is nearly
+fixed. AlphaFold 2 represents residue $i$ as a rigid frame $T_i = (\Rmat_i, \tvec_i)$, with $\Rmat_i$ a $3 \times 3$
+rotation matrix and $\tvec_i \in \reals^3$ the position of C$_{\alpha}$ in ångströms. A point $\xvec$ given in the
+residue's local coordinates sits at $T_i \circ \xvec = \Rmat_i\xvec + \tvec_i$ in the global frame. The side chains
+follow from up to four torsion angles per residue.
+
 ## Architecture
+
+<AlphaFoldOverview />
+
+**Inputs.** The alignment representation $\mvec_{si} \in \reals^{256}$ has one vector for each aligned sequence
+$s = 1, \dots, N_{\mathrm{seq}}$ and residue $i$; the first row belongs to the query sequence. The pair representation
+$\zvec_{ij} \in \reals^{128}$ has one vector for each ordered pair of residues, initialised from the two residues' types
+and their separation $i - j$ along the chain, and from templates: known structures of related proteins.
+
+<EvoformerBlock />
+
+**The Evoformer block.** Each block updates both arrays with residual operations <Cite id="jumper2021" />.
+
+1. *Row attention with pair bias.* Within each aligned sequence $s$, residue $i$ attends to residue $j$ with
+   <NoteLink to="multi-head-attention">multi-head attention</NoteLink> whose logits are
+   $\qvec_{si}^{\tr}\kvec_{sj}/\sqrt{c} + b_{ij}$, where $b_{ij}$ is a linear function of $\zvec_{ij}$ and $c$ is the
+   head dimension. The pair representation tells the alignment which residues to compare.
+2. *Column attention.* Within each residue position $i$, the aligned sequences attend to each other.
+3. *Outer product mean.* For each pair $(i, j)$, two linear projections $\avec_{si}$ and $\bvec_{sj}$ of the alignment
+   vectors are multiplied as an outer product and averaged over sequences,
+   $\frac{1}{N_{\mathrm{seq}}}\sum_s \avec_{si}\bvec_{sj}^{\tr}$; a linear map of the flattened result is added to
+   $\zvec_{ij}$. Columns that vary together produce a large average product: this is the learned form of co-variation
+   analysis.
+4. *Triangle updates.* The edge $(i, j)$ is updated from the two other edges of every triangle $(i, j, k)$. The outgoing
+   multiplicative update adds $\sum_k \avec_{ik} \odot \bvec_{jk}$ (projected and gated), the incoming one
+   $\sum_k \avec_{ki} \odot \bvec_{kj}$, and two triangle attentions let edge $(i, j)$ attend over the edges $(i, k)$ or
+   $(k, j)$ with a bias from the third edge.
+5. *Transitions.* A two-layer network applied to every vector separately.
+
+The triangle updates exist because the pair representation must describe distances in three dimensions, and distances
+obey the triangle inequality. Adjacent residues have C$_{\alpha}$ atoms 3.8 Å apart. If residue 2 is 3.8 Å from residues
+1 and 3, then residues 1 and 3 are at most 7.6 Å apart, whatever the pair representation says about them alone. An
+update of edge $(1, 3)$ that reads edges $(1, 2)$ and $(2, 3)$ can enforce this; attention along rows or columns of the
+pair array cannot, because it never sees two sides of a triangle together.
+
+**The structure module.** Eight layers with shared weights read the single representation $\svec_i$, the first row of
+the alignment representation, and the pair representation. All frames start at the identity: every residue at the origin
+with the same orientation. Each layer applies invariant point attention, then predicts an update $\Delta T_i$ in each
+residue's local frame and composes it, $T_i \leftarrow T_i \circ \Delta T_i$.
+
+Invariant point attention adds a geometric term to the attention logits. Each residue produces query points
+$\qvec_{ip} \in \reals^3$ and key points $\kvec_{jp} \in \reals^3$ in its own local frame, $p = 1, \dots, P$. The logit
+between $i$ and $j$ is the usual query-key product plus a pair bias minus
+
+$$
+\frac{\gamma}{2}\sum_{p=1}^{P}{\norm{T_i \circ \qvec_{ip} - T_j \circ \kvec_{jp}}}^2 ,
+$$
+
+with a learned weight $\gamma > 0$. A rigid motion $G$ of the whole protein replaces every frame $T_i$ by $G \circ T_i$.
+Both points in the norm move by the same $G$, and a rigid motion preserves distances, so the logit does not change. The
+attention output is invariant to global rotations and translations, and the frame updates, made in local frames, turn
+with the protein <Cite id="jumper2021" />.
+
+**A check with numbers.** Take $T_1 = (\Imat, \zeros)$ and $T_2 = (\Rmat_{90}, (3.8, 0, 0))$, where $\Rmat_{90}$ turns
+by 90° about the $z$ axis, and local points $\qvec_1 = \kvec_2 = (1, 0, 0)$. In the global frame the query point is
+$(1, 0, 0)$ and the key point is $\Rmat_{90}(1, 0, 0) + (3.8, 0, 0) = (3.8, 1, 0)$, so the squared distance is
+$2.8^2 + 1^2 = 8.84$. Now move the protein by $G = (\Rmat_{90}, (0, 0, 5))$. The frames become $(\Rmat_{90}, (0, 0, 5))$
+and $(\Rmat_{180}, (0, 3.8, 5))$, the points become $(0, 1, 5)$ and $(-1, 3.8, 5)$, and the squared distance is
+$1^2 + 2.8^2 + 0^2 = 8.84$ again.
+
+**Recycling.** The whole network runs four times. Each pass after the first receives the previous pass's pair and single
+representations and its predicted distances as extra inputs, which refines the structure at little extra cost in
+parameters.
 
 ## Training
 
+**Data.** AlphaFold 2 trains on structures from the Protein Data Bank <Cite id="berman2000pdb" /> released before a
+cut-off date. It then predicts structures for about 350,000 sequences that have no known structure, keeps the confident
+predictions and adds them to the training set. This is <NoteLink to="self-training">self-training</NoteLink>, which the
+authors call self-distillation <Cite id="jumper2021" />.
+
+**Frame aligned point error.** The main loss compares predicted and true atoms in the local frame of every residue. For
+frame $k$ and atom $j$, the error is the distance between $T_k^{-1} \circ \xvec_j$ and
+$T_k^{\mathrm{true}\,-1} \circ \xvec_j^{\mathrm{true}}$, clamped at 10 Å and averaged over all frames and atoms. A rigid
+motion of the prediction changes $T_k$ and $\xvec_j$ together and leaves the loss unchanged, so no superposition step is
+needed. A mirror image of the true structure has the same distances but a high loss, because reflections are not rigid
+motions; proteins are chiral, and the loss keeps their handedness.
+
+**Auxiliary losses.** A distogram head predicts, from $\zvec_{ij}$, a distribution over the distance between residues
+$i$ and $j$ in 64 bins. A masked-alignment loss asks the network to restore hidden letters of the alignment, as in
+<NoteLink to="masked-language-modelling">masked language modelling</NoteLink>. A confidence head predicts each residue's
+lDDT, the fraction of its local inter-atomic distances that the prediction reproduces within thresholds
+<Cite id="mariani2013lddt" />; the predicted value is reported as pLDDT on a 0 to 100 scale. Fine-tuning adds penalties
+for bond lengths, angles and atom clashes that violate chemistry.
+
+**AlphaFold 3.** The Pairformer trunk keeps the pair representation and the triangle updates and reduces the alignment
+processing to a small module of four blocks <Cite id="abramson2024alphafold3" />. A
+<NoteLink to="diffusion-models">diffusion model</NoteLink> generates the coordinates of every atom: training adds
+Gaussian noise to the true coordinates and trains a denoiser, conditioned on the trunk's output, to remove it. The
+denoiser has no frames and no built-in equivariance; random rotations and translations of the training structures teach
+it the symmetry. To stop the generator from inventing compact structure in disordered regions, the training set includes
+AlphaFold 2 predictions, in which such regions appear as extended loops.
+
 ## What is distinctive
 
+**Pairs as the working representation.** Most of the computation updates an $N_{\mathrm{res}} \times N_{\mathrm{res}}$
+array of pair features. Coordinates appear only at the end. Distances and contacts are pair quantities, so the network
+reasons about geometry before it commits to a 3-D embedding. The cost is quadratic memory in sequence length and a cubic
+cost for the triangle updates, which limits a single run to a few thousand residues.
+
+**Symmetry by frames, then by data.** AlphaFold 2 handles rotations and translations by construction: its trunk sees
+only pair features, its structure module is invariant, and its loss is invariant. AlphaFold 3 drops the construction and
+learns the symmetry from augmented data. The same move away from <NoteLink to="se3-equivariant-networks">equivariant
+layers</NoteLink> towards plain networks with augmentation appears in other scientific models when data are plentiful.
+
+**Calibrated confidence.** pLDDT and the predicted aligned error tell a user which parts of a prediction to trust.
+Regions with pLDDT below about 50 are often disordered in reality, not just badly predicted. The AlphaFold Protein
+Structure Database distributes predictions with these confidences for whole proteomes <Cite id="varadi2022afdb" />.
+
+**Limits.** A shallow alignment, with few related sequences, gives much worse predictions; proteins without relatives
+are the hardest cases. The models predict one static structure, not the motions or the alternative states that a protein
+adopts. They are not reliable for the effect of a single mutation on stability, which changes the structure only
+slightly.
+
 ## Comparison
+
+**CASP14.** The Critical Assessment of protein Structure Prediction is a blind test: groups predict structures that have
+been solved but not yet released. In the 14th round, in 2020, AlphaFold 2 had a median backbone error of 0.96 Å (the
+root-mean-square deviation of C$_{\alpha}$ atoms over the best 95% of residues), against 2.8 Å for the next best method
+<Cite id="jumper2021" />. The width of a carbon atom is about 1.4 Å, so the median prediction was close to experimental
+accuracy.
+
+**RoseTTAFold** processes three tracks in parallel: the sequence and alignment, the pair features, and 3-D coordinates,
+with information exchanged between them in every block <Cite id="baek2021rosettafold" />. It was somewhat less accurate
+than AlphaFold 2, and the same paper applied it to complexes of several protein chains.
+
+**ESMFold** replaces the alignment by the internal representations of ESM-2, a transformer
+<Gloss name="language-model">language model</Gloss> trained on millions of
+<NoteLink to="biological-sequence-data">protein sequences</NoteLink> <Cite id="lin2023esmfold" />. It skips the database
+search, which dominates AlphaFold 2's running time, and is much faster. It is less accurate on average, most of all for
+proteins whose sequences the language model represents poorly.
+
+**AlphaFold 3** is more accurate than specialised docking tools at placing small molecules in protein pockets, and
+handles complexes of proteins with DNA and RNA <Cite id="abramson2024alphafold3" />. Its diffusion module gives several
+samples per input, so a user can see how much the predicted structures vary.

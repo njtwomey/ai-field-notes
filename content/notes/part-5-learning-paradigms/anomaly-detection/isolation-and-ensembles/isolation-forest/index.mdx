@@ -7,11 +7,12 @@ aliases: [iForest, isolation tree, iTree, path length anomaly score, extended is
 requires: [decision-tree]
 partOf: [anomaly-detection]
 related: [random-forest, extremely-randomised-trees, anomaly-detector-ensembles, local-outlier-factor]
-references: [liu2008, liu2012, hariri2021]
+references: [liu2008, liu2012, hariri2021, hariri2018eif]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-12
 ---
 
+import { ExtendedIsolationFigure } from './ExtendedIsolationFigure'
 import { IsolationForestFigure } from './IsolationForestFigure'
 
 <Definition>
@@ -118,23 +119,115 @@ the full data <Cite id="liu2008" />.
 - **Masking.** A dense group of anomalies needs many cuts to isolate each member, so the group looks normal.
 
 A small subsample thins out both the clusters and the groups of anomalies, which makes anomalies easier to isolate.
-In the figure, lowering $\psi$ from 256 to 32 changes the score map little.
+In the first figure, lowering $\psi$ from 256 to 32 changes the score map little.
 
 Small subsamples make the forest cheap: training costs $O(t\,\psi\log\psi)$ and scoring $n$ points costs
 $O(n\,t\log\psi)$, independent of the size of the training data beyond the sampling.
+
+## Extended isolation forest
+
+### Axis-parallel artefacts
+
+Draw 500 points from a standard Gaussian $\Gauss(\zeros, \Imat)$ in two dimensions. The density depends only on the
+distance from the origin, so a good anomaly score should too. The isolation forest's score does not. Its score map has
+a cross of low scores along the lines $x_1 = 0$ and $x_2 = 0$, which Hariri, Kind and Brunner call artefacts of the
+branching rule <Cite id="hariri2021" />.
+
+The cause is visible in a single tree. Follow the test point $\xvec = (4, 0)$ down an iTree.
+
+- A split on $x_1$ at value $v$ sends $\xvec$ to the right, together with the training points whose $x_1 \ge v$. Few
+  training points lie that far right, so these splits shrink the node of $\xvec$ quickly.
+- A split on $x_2$ sends $\xvec$ to the side that contains $x_2 = 0$, together with about half the node's points. A
+  point at the centre of the blob is treated the same way.
+
+Half the splits therefore do not shorten the path of $\xvec$. The point $(2.83, 2.83)$ is at the same distance from
+the origin, 4, but lies beyond most of the data on both coordinates. Splits on either feature cut it off. Along an axis,
+the score grows slowly with distance; along a diagonal, it grows fast.
+
+**Worked example.** Averaged over 20 forests with $t = 100$ and $\psi = 256$, each fitted to its own sample of 500
+points, the isolation forest gives these scores:
+
+| test point     | distance from the origin | score $s$ |
+| -------------- | ------------------------ | --------- |
+| $(3, 0)$       | 3                        | 0.64      |
+| $(2.12, 2.12)$ | 3                        | 0.66      |
+| $(4, 0)$       | 4                        | 0.65      |
+| $(2.83, 2.83)$ | 4                        | 0.74      |
+
+Moving the test point from distance 3 to distance 4 raises its score by 0.01 along the axis and by 0.08 along the
+diagonal. A threshold of 0.7 on the score flags the diagonal point at distance 4 and passes the axis point at the same
+distance. The extended isolation forest below scores each pair of points at equal distance to within about 0.01.
+
+The same mechanism produces other artefacts <Cite id="hariri2021" />. With two blobs on a diagonal, the bands of low
+score through each blob cross in the two empty corners, which the score map shows as "ghost" clusters. An anomaly that
+lands in a ghost cluster is scored as normal. Points along a sine curve are scored as one wide rectangular band that
+covers the empty space between the curve's peaks and troughs.
+
+### Hyperplane cuts
+
+Hariri, Kind and Brunner replace the axis-parallel split by a split on a random hyperplane <Cite id="hariri2021" />. At
+a node, in $d$ dimensions:
+
+1. Draw a normal vector $\nvec \in \reals^d$ with independent $\Gauss(0, 1)$ components. Its direction is uniform on
+   the unit sphere.
+2. Draw an intercept point $\pvec \in \reals^d$ uniformly in the node's bounding box: each coordinate $p_j$ is
+   uniform between the minimum and maximum of feature $j$ over the node's points.
+3. Send a point $\xvec$ left when $(\xvec - \pvec)\transpose \nvec < 0$ and right otherwise.
+
+Everything else stays: the subsample of $\psi$ points, the depth limit $\lceil \log_2 \psi \rceil$, the path length
+$h(\xvec)$ with its correction $c(m)$ at a leaf of $m$ points, and the score $s = 2^{-\expect[h(\xvec)]/c(\psi)}$.
+
+For example, take $\nvec = (0.6, -0.8)$ and $\pvec = (1, 2)$. The point $(3, 1)$ has
+$(3 - 1)(0.6) + (1 - 2)(-0.8) = 1.2 + 0.8 = 2.0 \ge 0$ and goes right. The point $(0, 3)$ has
+$(0 - 1)(0.6) + (3 - 2)(-0.8) = -1.4 < 0$ and goes left. The cut is the line $0.6\,x_1 - 0.8\,x_2 = -1$ through
+$\pvec$.
+
+The isolation forest is the special case in which $\nvec$ is a coordinate vector $\evec_q$. Then
+$(\xvec - \pvec)\transpose \evec_q = x_q - p_q$, and $p_q$ is uniform between the node's minimum and maximum of feature
+$q$: the original rule. Hariri and colleagues interpolate between the two with an extension level $\ell$ from $0$ to
+$d - 1$: keep $\ell + 1$ randomly chosen components of $\nvec$ and set the rest to zero. Level $0$ is the isolation
+forest; level $d - 1$ is the fully extended forest.
+
+A random hyperplane through a random point of the bounding box can miss every point of the node, because the corners
+of the box are often empty. The reference implementation keeps such a split: the empty side becomes a leaf of size 0,
+and a test point that falls there ends its path at that depth <Cite id="hariri2018eif" />. These splits separate test
+points far outside the data early.
+
+No direction is special for hyperplane cuts. The test point $(4, 0)$ is cut off by hyperplanes of almost every
+orientation; only lines nearly parallel to the $x_1$ axis pass through the blob and the test point alike. Its expected
+path length is close to that of any other point at distance 4, so the score map follows the circular level sets of the
+density. The intercept is still drawn from an axis-aligned box, so the symmetry is approximate.
+
+<ExtendedIsolationFigure />
+
+Hariri and colleagues also tried a second fix: rotate each tree's subsample in the plane by a random angle before
+growing the tree, and rotate each test point the same way before scoring it <Cite id="hariri2021" />. The artefacts of
+the trees point in different directions and average out in the ensemble. Each tree still has axis-parallel cuts in its
+own frame, every tree has to store its rotation, and a random rotation has no single natural form in more than two
+dimensions. The authors prefer hyperplane cuts for these reasons.
+
+### Cost and use
+
+A hyperplane split costs an inner product over $d$ features at every node, for training and for scoring. Scoring $n$
+points then costs $O(n\,t\,d\log\psi)$, against $O(n\,t\log\psi)$ for axis-parallel splits. A fully extended cut
+mixes every feature into each split. Hariri and colleagues recommend a lower extension level when the features have
+very different ranges: for data spread along a line in three dimensions, the standard forest is the best choice
+<Cite id="hariri2021" />. Scikit-learn's `IsolationForest` uses axis-parallel cuts; H2O and the isotree library
+offer hyperplane cuts, isotree through a parameter that sets how many features each cut combines.
 
 ## Assumptions
 
 - **Anomalies are few and different.** A large fraction of anomalies, or anomalies that are not separated from normal
   data by the range of any feature, are not isolated early.
-- **Axis-aligned structure is enough.** Cuts are parallel to the axes. Normal data concentrated along a diagonal leave
-  empty corners that axis-aligned cuts do not reach early, which produces artefacts in the score.
+- **Axis-aligned structure is enough.** Cuts of the standard forest are parallel to the axes. Normal data concentrated
+  along a diagonal leave empty corners that axis-aligned cuts do not reach early, which produces artefacts in the
+  score. The extended isolation forest drops this assumption.
 
 ## Pitfalls
 
 - **Axis-parallel artefacts.** The score map shows bands of low scores along the axes of dense clusters, where cuts
-  pass through the cluster's range. The extended isolation forest of Hariri, Kind and Brunner uses cuts with random
-  slopes to remove them <Cite id="hariri2021" />.
+  pass through the cluster's range. A point far out along such a band is ranked as more normal than it is. Hyperplane
+  cuts of the extended isolation forest remove the bands <Cite id="hariri2021" />.
 - **Irrelevant features.** A cut on a feature that carries no anomaly signal wastes a level of the tree. With many such
   features, anomalies need longer paths and scores lose contrast.
 - **Setting the contamination.** Libraries often threshold the score at a quantile implied by a `contamination`

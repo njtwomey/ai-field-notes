@@ -2,25 +2,237 @@
 title: 'Bayesian logistic regression'
 kind: concept
 summary: 'A Gaussian prior on logistic-regression weights gives a posterior with no closed form. The Laplace approximation fits a Gaussian at its mode; averaging the sigmoid over that Gaussian gives predictive probabilities that move towards 0.5 away from the data.'
-tags: [classification, bayesian, logistic-regression]
+tags: [classification, bayesian, logistic-regression, worked-example]
 aliases: ['Laplace logistic regression', 'moderated output', 'probit approximation to the logistic']
 requires: [logistic-regression, laplace-approximation, bayesian-linear-regression]
-related: [gaussian-process-classification, expectation-propagation-probit-regression, adpredictor, variational-inference]
-references: []
-status: stub
-updated: 2026-10-17
+related: [gaussian-process-classification, expectation-propagation-probit-regression, adpredictor, variational-inference, bayes-point-machine, binomial-and-probit-regression, thompson-sampling, marginal-likelihood-and-bayesian-occams-razor, classifier-calibration]
+references: [mackay1992c, bishop2006, murphy2012, jaakkola2000, polson2013, chapelle2011]
+status: draft
+updated: 2026-12-11
 ---
 
+import { LaplacePredictive } from './LaplacePredictive'
+
 <Definition>
-To be written.
+**Bayesian logistic regression** places a prior on the weights of <NoteLink to="logistic-regression" />, usually
+$\wvec \sim \Gauss(\zeros, \alpha^{-1}\eye)$, and predicts with the posterior predictive probability
+$P(y = 1 \mid \xvec, \Dcal) = \int \sigma(\wvec\transpose\xvec)\, p(\wvec \mid \Dcal)\, d\wvec$ rather than the
+probability at one weight vector. The posterior has no closed form. The <NoteLink to="laplace-approximation">Laplace
+approximation</NoteLink> replaces it by a Gaussian at the posterior mode, and the predictive integral then reduces to a
+one-dimensional Gaussian average of the logistic function <Cite id="mackay1992c" />.
 </Definition>
 
 ## Intuition
 
-## Details
+Logistic regression with an L2 penalty returns one weight vector $\hat\wvec$ and predicts the plug-in probability
+$\sigma(\hat\wvec\transpose\xvec)$. The plug-in probability depends on $\xvec$ only through its score. A point far from
+every training example gets the same probability as a point inside the data with the same score.
+
+Many weight vectors fit a finite training set almost equally well. Their boundaries agree near the data and fan out
+away from it. A point far from the data, along the direction of the boundary, gets a positive score from some plausible
+weight vectors and a negative score from others.
+
+The Bayesian prediction asks every weight vector for its probability and averages the answers, each weighted by its
+posterior probability. Where the plausible weight vectors agree, the average equals the plug-in probability. Where they
+disagree, probabilities near 0 and near 1 average to something in between. The predictive probability is therefore
+less extreme than the plug-in one wherever the weights are uncertain, as the error bars of
+<NoteLink to="bayesian-linear-regression" /> widen away from the data.
+
+The approximation derived below leaves the boundary at probability $1/2$ where it is. It changes the probabilities on
+either side of it. Those matter whenever the output is used as a probability: a decision threshold set by unequal
+costs, a ranking of uncertain cases for labelling, or an expected payoff in a bandit.
+
+## The posterior
+
+The training set holds $n$ pairs $(\xvec_i, y_i)$ with $y_i \in \set{0, 1}$. As in
+<NoteLink to="logistic-regression" />, each $\xvec_i \in \reals^d$ starts with a constant 1, so the first weight is the
+bias. The $n \times d$ design matrix $\Xmat$ has rows $\xvec_i\transpose$, the score is $z_i = \wvec\transpose\xvec_i$
+and the probability is $p_i = \sigma(z_i)$. The prior is $\Gauss(\zeros, \alpha^{-1}\eye)$ with precision $\alpha > 0$.
+
+By <NoteLink to="bayes-theorem">Bayes' theorem</NoteLink>, the log posterior is the log-likelihood plus the log prior,
+up to a constant. Its negative is
+
+$$
+E(\wvec) = -\sum_{i=1}^{n}\big[y_i\log p_i + (1 - y_i)\log(1 - p_i)\big] + \frac{\alpha}{2}\norm{\wvec}^2,
+$$
+
+and the posterior is $p(\wvec \mid \Dcal) \propto e^{-E(\wvec)}$.
+
+In Bayesian linear regression both factors of the posterior are exponentials of quadratics in $\wvec$, so the
+posterior is Gaussian. Here the likelihood is a product of logistic functions of linear scores. Its logarithm is not
+quadratic in $\wvec$, the posterior belongs to no standard family, and its normalising constant
+$p(\Dcal) = \int e^{-E(\wvec)}\,d\wvec$ has no closed form <Cite id="bishop2006" />.
+
+**The mode.** The first sum in $E$ is $n$ times the mean cross-entropy $L(\wvec)$ of logistic regression. Minimising
+$E$ is therefore L2-penalised logistic regression with the penalty on every weight, the bias included. The logistic
+regression note writes the penalty as $\frac{\lambda}{2}\norm{\wvec}^2$ on the mean loss, so $\alpha = n\lambda$. The
+gradient and Hessian of $E$ follow from that note's:
+
+$$
+\nabla E(\wvec) = \Xmat\transpose(\pvec - \yvec) + \alpha\wvec, \qquad \nabla^2 E(\wvec) = \Xmat\transpose\Smat\Xmat + \alpha\eye,
+$$
+
+with $\Smat = \diag(s_1, \dots, s_n)$ and $s_i = p_i(1 - p_i)$. The Hessian is at least $\alpha\eye$ everywhere, so $E$
+is strictly convex. Its minimiser $\hat\wvec$, the <Gloss name="map-estimate">maximum a posteriori</Gloss> estimate,
+exists and is unique for every $\alpha > 0$, even on separable data where the maximum-likelihood estimate does not
+exist. <NoteLink to="newtons-method">Newton's method</NoteLink> (<Gloss name="irls" />) finds it in a few steps.
+
+**The Gaussian.** Expand $E$ to second order about $\hat\wvec$. The gradient vanishes there, so
+
+$$
+E(\wvec) \approx E(\hat\wvec) + \tfrac{1}{2}(\wvec - \hat\wvec)\transpose\Amat(\wvec - \hat\wvec), \qquad
+\Amat = \Xmat\transpose\hat\Smat\Xmat + \alpha\eye,
+$$
+
+where $\hat\Smat$ holds $\hat s_i = \hat p_i(1 - \hat p_i)$ at the mode. Exponentiating gives an unnormalised Gaussian
+density, so
+
+$$
+p(\wvec \mid \Dcal) \approx q(\wvec) = \Gauss(\wvec;\ \hat\wvec,\ \Sigmamat), \qquad \Sigmamat = \Amat^{-1}.
+$$
+
+The posterior precision has the form of Bayesian linear regression's, $\alpha\eye + \beta\Phimat\transpose\Phimat$, with
+the noise precision $\beta$ of every observation replaced by the Bernoulli variance $\hat s_i$ of each example. An
+example with $\hat p_i$ near 0 or 1 adds almost nothing to the precision. It behaves like a very noisy observation,
+because it says little about where the boundary lies. With $\alpha = 0$, $\Sigmamat$ is the inverse
+<Gloss name="fisher-information">Fisher information</Gloss> that statistical software reports as the covariance of the
+maximum-likelihood estimate.
+
+## The predictive probability
+
+The predictive probability at a new input $\xvec_*$ is approximately
+$\int \sigma(\wvec\transpose\xvec_*)\,q(\wvec)\,d\wvec$. The integrand depends on $\wvec$ only through the latent score
+$a = \wvec\transpose\xvec_*$. Under $q$, $a$ is a linear function of a Gaussian vector, so it is Gaussian:
+
+$$
+a \sim \Gauss(\mu_a, s_a^2), \qquad \mu_a = \hat\wvec\transpose\xvec_*, \qquad s_a^2 = \xvec_*\transpose\Sigmamat\xvec_*.
+$$
+
+The $d$-dimensional integral becomes the one-dimensional average $\int \sigma(a)\,\Gauss(a; \mu_a, s_a^2)\,da$.
+
+The average has no closed form for the logistic function. It has one for the standard normal distribution function
+$\Phi$: for $a \sim \Gauss(\mu, s^2)$ and a scale $\lambda > 0$,
+
+$$
+\expect\brack{\Phi(\lambda a)} = \Phi\paren{\frac{\lambda\mu}{\sqrt{1 + \lambda^2 s^2}}}.
+$$
+
+<Derivation title="The Gaussian average of the probit">
+Let $u \sim \Gauss(0, 1)$ be independent of $a$. Then $\Phi(\lambda a) = P(u \le \lambda a \mid a)$, and averaging over
+$a$ gives $\expect[\Phi(\lambda a)] = P(u - \lambda a \le 0)$. The difference $u - \lambda a$ is a sum of independent
+Gaussians, with mean $-\lambda\mu$ and variance $1 + \lambda^2 s^2$. Standardising,
+$P(u - \lambda a \le 0) = \Phi\paren{\lambda\mu / \sqrt{1 + \lambda^2 s^2}}$.
+</Derivation>
+
+The logistic function is close to a rescaled probit, $\sigma(a) \approx \Phi(\lambda a)$. Matching the slopes at 0,
+$\sigma'(0) = 1/4$ and $\lambda\Phi'(0) = \lambda/\sqrt{2\pi}$, gives $\lambda^2 = \pi/8$. The two curves then differ by
+less than 0.018 everywhere. Substituting $\Phi(\lambda a)$ for $\sigma(a)$, applying the identity and converting back
+gives MacKay's **moderated output** <Cite id="mackay1992c" />:
+
+$$
+P(y_* = 1 \mid \xvec_*, \Dcal) \approx \sigma\big(\kappa(s_a^2)\,\mu_a\big), \qquad
+\kappa(s^2) = \paren{1 + \frac{\pi s^2}{8}}^{-1/2}.
+$$
+
+The factor $\kappa \in (0, 1]$ shrinks the latent score towards 0 by an amount set by its variance. Over means
+$\abs{\mu} \le 8$ and standard deviations $s \le 10$, the formula is within 0.016 of the exact Gaussian average.
+
+Three properties follow.
+
+- **The boundary does not move.** $\kappa\mu_a$ has the sign of $\mu_a$, so the contour at probability $1/2$ is the
+  MAP boundary. A rule that predicts the class with probability above $1/2$ makes the same decisions with or without
+  moderation. A threshold other than $1/2$, chosen by the <NoteLink to="bayes-decision-rule" /> from unequal costs,
+  sits on a contour that does move.
+- **Confidence is bounded away from the data.** Along a ray from the data, $\mu_a$ and $s_a$ both grow linearly, so
+  $\kappa\mu_a$ tends to a finite limit and the probability stays away from 0 and 1. The plug-in probability tends to 0
+  or 1 along every ray that is not parallel to the boundary. Along a ray parallel to the boundary, $\mu_a$ stays fixed
+  while $s_a$ grows, and the predictive probability tends to $1/2$.
+- **Data remove the difference.** As $n$ grows, $\Amat$ grows linearly in $n$, $s_a^2$ shrinks like $1/n$, $\kappa$
+  tends to 1, and the Bayesian and plug-in probabilities agree.
+
+A Monte Carlo average is the other common way to evaluate the integral. Draw $\wvec^{(1)}, \dots, \wvec^{(S)}$ from $q$
+and average $\sigma\paren{\xvec_*\transpose\wvec^{(s)}}$. It converges to the exact Gaussian average as $S$ grows, and
+the same draws give the spread of boundaries shown in the figure.
+
+<LaplacePredictive />
 
 ## Worked example
 
+Take one feature and no bias, four training points $x = (-2, -1, 1, 2)$ with labels $y = (0, 0, 1, 1)$, and the prior
+$w \sim \Gauss(0, 1)$, so $\alpha = 1$. The threshold 0 separates the classes, so the maximum-likelihood weight is
+infinite. The prior keeps the posterior mode finite.
+
+1. **Gradient and curvature.** With one weight, $E'(w) = \sum_i (\sigma(wx_i) - y_i)x_i + w$ and
+   $E''(w) = \sum_i s_i x_i^2 + 1$.
+2. **Newton's method from $w = 0$.** There every $p_i = 1/2$ and $s_i = 1/4$. The gradient is
+   $\frac{1}{2}(-2) + \frac{1}{2}(-1) - \frac{1}{2}(1) - \frac{1}{2}(2) = -3$ and the curvature is
+   $\frac{1}{4}(4 + 1 + 1 + 4) + 1 = 3.5$. The first step goes to $w = 3/3.5 = 0.857$. The next steps give 0.9995,
+   1.00658 and 1.006594, so $\hat w = 1.0066$.
+3. **The curvature at the mode.** The fitted probabilities are $\hat p = (0.118, 0.268, 0.732, 0.882)$ and the
+   variances $\hat s = (0.104, 0.196, 0.196, 0.104)$. The outer points have the smaller variance, but their $x_i^2 = 4$
+   outweighs it: $A = 2(4 \times 0.104 + 1 \times 0.196) + 1 = 2.224$. The Laplace posterior is $\Gauss(1.007, 0.450)$,
+   with standard deviation 0.671.
+4. **The latent score at a test input.** At $x_* = 1$, $\mu_a = 1.007$ and $s_a^2 = 0.450$, so $\kappa = 0.922$. At
+   $x_* = 3$, $\mu_a = 3.020$ and $s_a^2 = 9 \times 0.450 = 4.048$, so $\kappa = 0.621$.
+5. **The probabilities.** The table compares the plug-in probability, the moderated output, the exact average over the
+   Laplace Gaussian and the exact posterior predictive. The last two are numerical integrals over a fine grid.
+
+| Test input | Plug-in $\sigma(\mu_a)$ | Moderated $\sigma(\kappa\mu_a)$ | Laplace, exact average | Exact posterior |
+| --- | --- | --- | --- | --- |
+| $x_* = 1$ | 0.732 | 0.717 | 0.715 | 0.736 |
+| $x_* = 3$ | 0.954 | 0.867 | 0.871 | 0.898 |
+
+The moderated output is within 0.004 of the exact Laplace average in both rows. At $x_* = 3$, three times as far from
+the origin, the latent variance is nine times larger and moderation lowers the probability by 0.087. The exact
+posterior agrees that the plug-in value 0.954 is too confident, but it sits at 0.898, above the Laplace value.
+
+The gap comes from the shape of the posterior. Integrating $e^{-E(w)}$ on a grid gives the exact posterior mean 1.132
+and standard deviation 0.690. On separable data the likelihood rises towards a plateau as $w$ grows, and only the prior
+pulls the posterior back, so the posterior is skewed towards large $w$. The Laplace Gaussian sits at the mode 1.007,
+below the mean, and its predictive probabilities are too moderate. At $x_* = 1$ the exact predictive 0.736 is even
+above the plug-in value.
+
+## In practice
+
+- **Other approximations.** A variational bound replaces the log-likelihood of each example by a quadratic lower bound
+  and gives a Gaussian posterior by closed-form iterations <Cite id="jaakkola2000" />.
+  <NoteLink to="expectation-propagation-probit-regression">Expectation propagation</NoteLink> matches moments site by
+  site and is accurate for the probit link. <Gloss name="mcmc">Markov chain Monte Carlo</Gloss> samples the exact
+  posterior, by <NoteLink to="hamiltonian-monte-carlo" /> or by a Gibbs sampler on Pólya–Gamma auxiliary variables that
+  makes each conditional Gaussian <Cite id="polson2013" />.
+- **Function space.** <NoteLink to="gaussian-process-classification" /> with the linear kernel
+  $k(\xvec, \xvec') = \alpha^{-1}\xvec\transpose\xvec'$ is the same model written in terms of the latent scores of the
+  training points. The Laplace approximations in the two parameterisations give the same predictions.
+- **Choosing the prior.** The Laplace approximation also approximates the evidence,
+  $\log p(\Dcal \mid \alpha) \approx -E(\hat\wvec) + \frac{d}{2}\log\alpha - \frac{1}{2}\log\abs{\Amat}$, which can be
+  maximised over $\alpha$ instead of cross-validating the penalty <Cite id="mackay1992c" />. See
+  <NoteLink to="marginal-likelihood-and-bayesian-occams-razor" />.
+- **Sequential decisions.** A Gaussian posterior is what <NoteLink to="thompson-sampling" /> needs: draw a weight
+  vector, act greedily on it, refit. In display advertising a Laplace posterior with a diagonal covariance, updated in
+  batches, serves exactly this purpose <Cite id="chapelle2011" />. <NoteLink to="adpredictor" /> runs the probit version
+  online.
+
 ## Assumptions
 
+- **The logistic model holds.** The log-odds are linear in the given features. Averaging over the weights accounts for
+  uncertainty in $\wvec$, not for a wrong form of the model.
+- **The prior is sensible.** An isotropic Gaussian treats every feature alike, which is reasonable only when the
+  features are on comparable scales. Standardising the features first is the usual practice.
+- **The posterior is close to Gaussian.** The Laplace approximation is accurate when $n$ is large compared with $d$ and
+  the classes overlap, so that the likelihood is sharply peaked about a single interior mode
+  <Cite id="murphy2012" />.
+
 ## Pitfalls
+
+- **Separable and small data.** As the worked example shows, the posterior is skewed when the data are separable or
+  nearly so. The Laplace Gaussian then sits at the mode, too close to the origin, and its predictions are too moderate
+  in the confident direction. Sampling or expectation propagation corrects this.
+- **The bias in the prior.** A Gaussian prior on the bias pulls the overall rate of positives towards $1/2$, and its
+  effect depends on where the features are centred. Centre the features, or give the bias a much wider prior; a flat
+  prior on the bias matches the unpenalised bias of ordinary logistic regression.
+- **Cost in many dimensions.** $\Amat$ is $d \times d$. Forming it costs $O(nd^2)$, inverting it $O(d^3)$, and storing
+  it $O(d^2)$. With many features, practitioners keep only its diagonal, $\sum_i \hat s_i x_{ij}^2 + \alpha$, which
+  ignores correlations between weights and understates the variance of each weight when the weights are correlated.
+- **Accuracy does not improve.** With a threshold of $1/2$ the predicted classes are those of the MAP estimate, so
+  accuracy is unchanged. The gain shows only in measures of the probabilities, such as the log loss and
+  <NoteLink to="classifier-calibration">calibration</NoteLink>, and in decisions taken at other thresholds.

@@ -2,25 +2,169 @@
 title: 'Evaluating learners on data streams'
 kind: concept
 summary: 'A stream learner is evaluated prequentially: each example is predicted first and then trained on, and errors accumulate with a fading factor or a sliding window. Under drift a fixed holdout set goes stale; the kappa-temporal statistic corrects accuracy for serial dependence.'
-tags: [online-learning, evaluation, streaming]
-aliases: ['prequential evaluation', 'interleaved test-then-train', 'fading factor', 'kappa-temporal statistic']
+tags: [online-learning, evaluation, streaming, concept-drift, worked-example]
+aliases: ['prequential evaluation', 'interleaved test-then-train', 'fading factor', 'kappa-temporal statistic', 'prequential error', 'persistent classifier']
 requires: [streaming-and-incremental-learning, concept-drift-adaptation]
-related: [online-to-batch-conversion, evaluating-continual-learners]
-references: []
-status: stub
-updated: 2026-10-17
+partOf: [online-learning]
+related: [online-to-batch-conversion, evaluating-continual-learners, cohens-kappa, mcnemars-test, comparing-online-learners, time-series-cross-validation, drift-detection, minimum-description-length, online-bagging-and-boosting]
+references: [dawid1984, gama2013, zliobaite2015, bifet2015, gama2014]
+status: draft
+updated: 2026-12-05
 ---
 
+import { PrequentialEstimates } from './PrequentialEstimates'
+
 <Definition>
-To be written.
+**Prequential evaluation**, also called interleaved test-then-train, scores a stream learner on each example before
+training on it: at round $t$ the learner predicts $\hat y_t$ from $\xvec_t$, the loss $L_t = \ell(\hat y_t, y_t)$ is
+recorded, and only then does the learner update with $(\xvec_t, y_t)$ <Cite id="dawid1984" />. The **prequential error**
+at round $t$ is an average of $L_1, \dots, L_t$: over all rounds, over a sliding window of the last $W$, or with a
+**fading factor** $\alpha \in (0, 1)$ that weights the loss $j$ rounds back by $\alpha^j$ <Cite id="gama2013" />. The
+**kappa-temporal statistic** $\kappa_{\mathrm{per}} = (p - p_{\mathrm{per}})/(1 - p_{\mathrm{per}})$ compares the
+prequential accuracy $p$ with the accuracy $p_{\mathrm{per}}$ of the classifier that predicts the previous label
+<Cite id="zliobaite2015" />.
 </Definition>
 
 ## Intuition
 
+A batch model is scored once, on a test set it never saw. A stream learner changes after every example, the data may
+change under it, and the stream is never complete. The question is no longer the error of one model but the error of the
+current model on the examples now arriving, as a curve over time.
+
+Prequential evaluation answers it with no data set aside. Every example is a test example for the model of its moment
+and then a training example for the next model. No example is wasted, the estimate is available at every round, and the
+test examples always come from the current distribution. The only choice is how much of the past the average should
+remember. The average over all rounds remembers everything, including the learner's first, untrained predictions and
+every concept the stream has left behind. A window or a fading factor forgets, so the estimate follows the current
+error.
+
 ## Details
+
+### Holdout against prequential estimates
+
+The **holdout** estimate scores the current model on a separate labelled test set. On a stationary stream a large
+holdout set gives an unbiased estimate of the current model's error, at the cost of labels never used for training.
+Under drift a holdout set drawn at the start measures error on a distribution that no longer exists. A holdout set must
+therefore be refreshed from recent data, which needs recent labels set aside at a fixed rate.
+
+The **prequential** estimate uses every label for both purposes. On a stationary stream, for a learner whose error
+converges, the holdout error, the cumulative prequential error and the prequential errors over a sliding window or with
+a fading factor all converge to the same limit, the Bayes error when the learner is consistent <Cite id="gama2013" />.
+They differ in how they get there. The cumulative prequential error is pessimistic for a long time, because it keeps the
+losses the learner made while it knew little. The forgetful versions drop those early losses and track the current
+model.
+
+### Sliding windows and fading factors
+
+The windowed error at round $t$ is the mean of $L_{t-W+1}, \dots, L_t$, which needs the last $W$ losses in memory. The
+fading factor needs two numbers <Cite id="gama2013" />:
+
+$$
+S_t = L_t + \alpha S_{t-1}, \qquad N_t = 1 + \alpha N_{t-1}, \qquad E_t = \frac{S_t}{N_t},
+$$
+
+with $S_0 = N_0 = 0$. Expanding the recursions, $S_t = \sum_{j=0}^{t-1}\alpha^jL_{t-j}$ and
+$N_t = \sum_{j=0}^{t-1}\alpha^j$, so $E_t$ is a weighted mean of the losses with weights $\alpha^j/N_t$ that sum to 1.
+As $t$ grows, $N_t \to 1/(1 - \alpha)$, the effective number of examples behind the estimate. The fading average is the
+exponential forgetting of <NoteLink to="concept-drift-adaptation" /> applied to the loss stream, so the same trade-off
+holds: a long memory ($\alpha \to 1$, $W$ large) gives a low-variance estimate that lags after a change, and a short one
+follows changes but is noisy. Matching the lag, $W \approx 1/(1 - \alpha)$; matching the variance,
+$W \approx (1 + \alpha)/(1 - \alpha)$. A fading factor of $0.99$ thus behaves like a window of 100 to 200 examples.
+
+The figure shows the three prequential estimates and a stale holdout estimate beside the true error, which the
+generator's known concepts make computable.
+
+<PrequentialEstimates />
+
+### Comparing two learners
+
+Two learners evaluated on the same stream make paired predictions. The <NoteLink to="mcnemars-test" /> uses only the
+rounds where exactly one is right: $n_{01}$, where the first errs and the second does not, and $n_{10}$, the reverse.
+Its statistic $(n_{01} - n_{10})^2/(n_{01} + n_{10})$ is approximately $\chi^2_1$ under the hypothesis that both have
+the same error rate. Computing $n_{01}$ and $n_{10}$ over a sliding window or with a fading factor turns the test into a
+monitor of which learner is currently better, and both forgetting schemes give similar results <Cite id="gama2013" />.
+
+A single prequential run gives one learner and one curve, so it gives no estimate of the run-to-run spread. Distributed
+$k$-fold schemes keep $k$ copies of the learner. In **$k$-fold distributed cross-validation**, each arriving example
+tests one randomly chosen copy and trains the other $k - 1$; in **split-validation** it trains one copy and tests the
+others. The $k$ estimates support significance tests in real time <Cite id="bifet2015" />.
+
+### Accuracy, kappa and serial dependence
+
+Accuracy alone hides the class balance. <NoteLink to="cohens-kappa">Cohen's kappa</NoteLink>
+$\kappa = (p - p_e)/(1 - p_e)$ compares the accuracy $p$ with the accuracy $p_e$ of a classifier that predicts at random
+with the observed class frequencies.
+
+Many streams also have serial dependence: the label at round $t$ tends to equal the label at round $t - 1$, as in sensor
+states, activity recognition or market direction. On such a stream the **persistent classifier**, which predicts
+$\hat y_t = y_{t-1}$, is accurate without looking at $\xvec_t$ at all, and $\kappa$ can be high for a model that has
+learnt nothing but the persistence. The kappa-temporal statistic replaces the chance baseline with the persistent one
+<Cite id="zliobaite2015" />:
+
+$$
+\kappa_{\mathrm{per}} = \frac{p - p_{\mathrm{per}}}{1 - p_{\mathrm{per}}},
+$$
+
+where $p_{\mathrm{per}}$ is the persistent classifier's accuracy on the same rounds. It is 1 for a perfect classifier, 0
+for one exactly as accurate as persistence, and negative for one that is worse. It has no lower bound. Žliobaitė et al.
+recommend reporting it beside accuracy and $\kappa$ whenever labels may be serially dependent.
 
 ## Worked example
 
+**Three error estimates.** A classifier makes the 0/1 errors $L_1, \dots, L_8 = 1, 0, 0, 0, 0, 1, 1, 1$: it errs once
+while learning, is right for four rounds, and then a drift makes it wrong three times in a row. At $t = 8$:
+
+1. The cumulative prequential error is $4/8 = 0.50$.
+2. The error over a window of $W = 3$ is $(1 + 1 + 1)/3 = 1.00$.
+3. With $\alpha = 0.8$, $S_8 = 1 + 0.8 + 0.8^2 + 0.8^7 = 2.650$, because the losses at $t = 8, 7, 6$ and $1$ are 1, with
+   weights $\alpha^0, \alpha^1, \alpha^2$ and $\alpha^7$. The normaliser is
+   $N_8 = \sum_{j=0}^{7}0.8^j = (1 - 0.8^8)/0.2 = 4.161$. The fading error is $E_8 = 2.650/4.161 = 0.64$.
+
+Before the drift, at $t = 5$, the same three estimates are $1/5 = 0.20$, $0$ and $0.8^4/3.362 = 0.12$. The window jumps
+from 0 to 1 within three rounds, the fading estimate from 0.12 to 0.64, and the cumulative estimate from 0.20 to 0.50.
+The cumulative estimate would take the longest to approach the classifier's new error rate.
+
+**Kappa against kappa-temporal.** A two-class stream has the labels
+$y_1, \dots, y_{11} = 1, 1, 1, 1, 0, 0, 0, 0, 1, 1, 1$, in runs. Score rounds 2 to 11, where the persistent classifier
+has a previous label to copy.
+
+1. The persistent classifier is wrong only at the two changes, rounds 5 and 9, so $p_{\mathrm{per}} = 8/10 = 0.8$.
+2. A classifier predicts $1, 0, 1, 0, 1, 0, 0, 1, 1, 0$ on rounds 2 to 11, against the labels
+   $1, 1, 1, 0, 0, 0, 0, 1, 1, 1$. It is right 7 times, so $p = 0.7$.
+3. The labels on these rounds are 1 six times and 0 four times, and the predictions are 1 five times and 0 five times.
+   Chance agreement is $p_e = 0.6 \times 0.5 + 0.4 \times 0.5 = 0.5$, so $\kappa = (0.7 - 0.5)/(1 - 0.5) = 0.4$.
+4. The kappa-temporal statistic is $\kappa_{\mathrm{per}} = (0.7 - 0.8)/(1 - 0.8) = -0.5$.
+
+Kappa reports a classifier well above chance. Kappa-temporal reports that predicting the previous label would have been
+better.
+
 ## Assumptions
 
+- **Labels arrive before the next prediction.** Test-then-train needs $y_t$ soon after $\hat y_t$. With delayed labels,
+  the prediction is scored when its label arrives, and the model being scored is the one that made the prediction, not
+  the current one.
+- **Losses are bounded and roughly independent given the model.** The forgetting estimates are averages of $W$ or about
+  $1/(1 - \alpha)$ losses, so their <NoteLink to="standard-error">standard error</NoteLink> is about
+  $\sqrt{\bar L(1 - \bar L)/W}$ for 0/1 losses. Serially dependent errors make the estimates noisier than this suggests.
+- **The order of the stream is the real order.** Prequential evaluation measures performance on the stream as it
+  arrived; shuffling destroys the drift and the serial dependence it is meant to measure.
+
 ## Pitfalls
+
+- **A random split of a stream.** Shuffling the stream and holding out a random test set lets the model train on the
+  future of every test example. It hides drift and overstates accuracy on serially dependent data. Use prequential
+  evaluation, or a <NoteLink to="time-series-cross-validation">time-ordered split</NoteLink>.
+- **Reporting only the cumulative error.** It mixes the learning phase and every past concept into one number. Report a
+  forgetting estimate as a curve, and the cumulative value only as a summary.
+- **A stale holdout set.** A holdout set drawn once from the early stream scores the model on the old concept after a
+  drift. In the figure it stays low while the true error jumps.
+- **Accuracy without a persistence baseline.** On serially dependent labels, a high accuracy and a high $\kappa$ can
+  come from a model no better than copying the previous label. Report $\kappa_{\mathrm{per}}$.
+- **Evaluating a drift detector by accuracy alone.** On serially dependent data, a detector that resets the model often
+  makes the model copy recent labels, which raises accuracy without detecting anything <Cite id="zliobaite2015" />.
+
+Prequential evaluation also underlies the <NoteLink to="minimum-description-length">prequential code length</NoteLink>,
+the sum of $-\log$ predictive probabilities of each label before it is learnt, and the
+<NoteLink to="online-to-batch-conversion" />, which bounds the risk of an averaged online learner by its average
+prequential loss. <NoteLink to="evaluating-continual-learners" /> applies the same test-before-train idea to a stream of
+tasks rather than examples.

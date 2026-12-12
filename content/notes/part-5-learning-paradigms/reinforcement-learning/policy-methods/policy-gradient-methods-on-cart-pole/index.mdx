@@ -1,26 +1,133 @@
 ---
 title: 'Policy-gradient methods on cart-pole'
 kind: example
-summary: 'REINFORCE, REINFORCE with a baseline, A2C and PPO train the same small network on cart-pole over five seeds. The learning curves show the baseline cutting variance, the critic speeding learning, and PPO''s repeated epochs reusing each batch.'
+summary: 'REINFORCE, REINFORCE with a baseline, A2C and PPO train the same small network on cart-pole over several seeds. The learning curves show the baseline cutting variance, A2C''s small bootstrapped updates varying most between seeds, and PPO''s repeated epochs reusing each batch.'
 tags: [reinforcement-learning, policy-methods, worked-example]
 aliases: ['cart-pole policy gradient comparison']
 requires: [policy-gradient-theorem, actor-critic, proximal-policy-optimisation]
-related: [classic-control-environments]
-references: []
-status: stub
-updated: 2026-10-17
+related: [classic-control-environments, generalised-advantage-estimation, deep-q-network, continuous-control-on-a-pendulum]
+references: [barto1983, towers2024gymnasium, williams1992, mnih2016, schulman2017, schulman2016, sutton2018, henderson2018, agarwal2021, raffin2021sb3, andrychowicz2021]
+status: draft
+updated: 2026-12-05
 ---
 
+import { CartPoleComparison } from './CartPoleComparison'
+
 <Definition>
-To be written.
+A pole is hinged to a cart that moves along a track. The state is the cart's position $x$ and velocity $\dot x$ and the
+pole's angle $\theta$ from upright and angular velocity $\dot\theta$. Every 0.02 s the agent pushes the cart left or
+right with a fixed force and earns a reward of 1. The episode ends when $|\theta|$ exceeds 12 degrees or $|x|$ exceeds
+2.4, or after 500 steps, so the return of an episode is its length, at most 500 <Cite id="barto1983" />
+<Cite id="towers2024gymnasium" />. Four policy-gradient methods train the same stochastic policy network on this task
+for a fixed budget of environment steps, over several seeds: which reaches a return of 500, how fast, and how reliably?
 </Definition>
 
 ## Setup
 
+The environment is CartPole-v1 of Gymnasium, the task Barto, Sutton and Anderson used to demonstrate the actor-critic
+architecture in 1983 <Cite id="barto1983" />. The policy $\pi_{\thetavec}(a \mid s)$ is a network with one hidden layer
+of 32 tanh units that maps the 4-dimensional state to the probabilities of the two actions. The discount is
+$\gamma = 0.99$. Each method has its own <Gloss name="learning-rate">learning rate</Gloss>, chosen at the scale its
+usual implementations use; nothing else is tuned.
+
+- **<Gloss name="reinforce" />** <Cite id="williams1992" /> plays one episode, then takes one Adam step at learning rate
+  0.01 along $\sum_t G_t\,\nabla\log\pi_{\thetavec}(a_t \mid s_t)$, where $G_t = \sum_{k \ge t}\gamma^{k-t}r_{k+1}$ is
+  the discounted reward-to-go.
+- **REINFORCE with a baseline** replaces $G_t$ by $G_t - V_{\wvec}(s_t)$. The value network $V_{\wvec}$, of the same
+  shape as the policy, is regressed on the returns with five Adam steps per episode.
+- **A2C** <Cite id="mnih2016" /> takes an RMSprop step at learning rate 0.007 every 5 environment steps. Its advantages
+  are 5-step returns bootstrapped from a value head, as in
+  <NoteLink to="actor-critic">advantage actor-critic</NoteLink>, and its loss adds the value regression.
+- **PPO** <Cite id="schulman2017" /> collects 256 steps, computes
+  <NoteLink to="generalised-advantage-estimation">GAE</NoteLink> advantages with $\lambda = 0.95$, and then runs 10
+  epochs over minibatches of 64 with Adam at learning rate 0.003, maximising the clipped surrogate with clip range 0.2.
+
+All four come from the same library and share the network, the environment and the seeds, so the curves differ only in
+the gradient estimator and the update schedule <Cite id="raffin2021sb3" />.
+
 ## Solution
+
+The four methods estimate the same gradient, given by the <NoteLink to="policy-gradient-theorem">policy gradient
+theorem</NoteLink>, and differ in what multiplies the score $\nabla\log\pi_{\thetavec}(a_t \mid s_t)$ and in how often
+they step.
+
+| method | weight of the score | data per update | gradient steps per batch |
+| --- | --- | --- | --- |
+| REINFORCE | $G_t$ | one episode | 1 |
+| with baseline | $G_t - V(s_t)$ | one episode | 1 |
+| A2C | $\sum_{l<5}\gamma^l r_{t+l+1} + \gamma^5 V(s_{t+5}) - V(s_t)$ | 5 steps | 1 |
+| PPO | GAE, $\lambda = 0.95$, clipped ratio | 256 steps | 40 (10 epochs of 4 minibatches) |
+
+**Why the baseline matters here.** Every reward in cart-pole is $+1$, so every $G_t$ is positive. Without a baseline,
+each update makes every action it sampled more likely, in proportion to how many steps were left in its episode.
+Take two episodes from the same start, one that lasts 20 steps and one that lasts 30. The reward-to-go at the first step
+is
+
+$$
+G_0 = \sum_{k=0}^{T-1}0.99^k = \frac{1 - 0.99^T}{0.01},
+$$
+
+which is $18.21$ for $T = 20$ and $26.03$ for $T = 30$. Both first actions are pushed up, the second a bit more. A
+baseline equal to the average of the two, $V(s_0) = 22.12$, turns the weights into $-3.91$ and $+3.91$. Now the first
+action of the short episode is made less likely and that of the long episode more likely, which is the signal that
+matters. The expected gradient is the same in both cases, because $\expect[\nabla\log\pi(a \mid s)] = 0$ for any
+state; the variance is far smaller with the baseline <Cite id="sutton2018" />.
+
+**Why PPO reuses data.** REINFORCE and A2C take one step per batch, then discard it, because the gradient is valid only
+for the policy that collected the data. PPO's clipped surrogate stays valid near the old policy, so it takes 40
+minibatch steps on each batch of 256 steps <Cite id="schulman2017" />. On a fixed budget of environment steps, it makes
+many more parameter updates from the same experience.
 
 ## Simulation
 
+<CartPoleComparison />
+
+With the defaults, seeds 1 to 3 and 15,000 steps per run, the mean returns at about 2,500, 5,000, 7,500, 10,000, 12,500
+and 15,000 steps were:
+
+| method | 2.5k | 5k | 7.5k | 10k | 12.5k | 15k |
+| --- | --- | --- | --- | --- | --- | --- |
+| REINFORCE | 71 | 142 | 232 | 210 | 179 | 136 |
+| with baseline | 114 | 279 | 493 | 402 | 345 | 457 |
+| A2C | 15 | 61 | 27 | 41 | 211 | 189 |
+| PPO | 60 | 157 | 393 | 363 | 452 | 500 |
+
+At the end, PPO returns 500 on all three seeds. REINFORCE with a baseline returns 500 on two and 370 on the third.
+REINFORCE without a baseline rises to about 230 and falls back. A2C returns 500 on one seed and about 35 on the other
+two. Raise the steps to 60,000 or the seeds to 10 to see how the picture changes; training then takes correspondingly
+longer.
+
 ## What it illustrates
 
+- **Variance, not bias, separates the first two curves.** REINFORCE and REINFORCE with a baseline follow the same
+  expected gradient. The baseline only removes the common positive part of the weights, and that suffices to turn an
+  unstable learner into one that solves the task in most runs. The
+  <NoteLink to="policy-gradient-theorem">policy gradient theorem</NoteLink> note derives why a state-dependent baseline
+  leaves the gradient unbiased.
+- **A critic trades variance for bias and for many small steps.** A2C's bootstrapped advantages use five rewards and a
+  value estimate. Early on the value estimate is wrong, and each RMSprop step uses only 5 transitions, so its curves
+  depend strongly on the seed. With several parallel environments per update, as in its original form, the batches are
+  larger and the steps less noisy <Cite id="mnih2016" />. The bias-variance dial between these extremes is the
+  $\lambda$ of <NoteLink to="generalised-advantage-estimation">generalised advantage estimation</NoteLink>.
+- **Data reuse.** <NoteLink to="proximal-policy-optimisation">PPO</NoteLink> extracts several gradient steps from each
+  batch, and clipping keeps those steps from moving the policy too far. That reuse makes it the most sample-efficient
+  of the four here.
+- **Seeds are part of the result.** Curves from three seeds can disagree by hundreds of points. A comparison of
+  <Gloss name="rl">reinforcement-learning</Gloss> algorithms needs several seeds and an interval, as the band shows, and
+  a single run proves little <Cite id="henderson2018" /> <Cite id="agarwal2021" />.
+
 ## Variations
+
+- **A longer budget.** The ranking at 15,000 steps is not the ranking at convergence. With 40,000 steps, A2C ends at
+  500 on all three default seeds, while REINFORCE without a baseline is still swinging between about 300 and 480.
+- **Learning rates.** Each method's rate here is a common default, not a tuned value. Policy-gradient methods are
+  sensitive to it; a fair comparison tunes each method separately on held-out seeds <Cite id="andrychowicz2021" />.
+- **A value-based method.** A <NoteLink to="deep-q-network">deep Q-network</NoteLink> also solves cart-pole, learning
+  from a replay buffer instead of fresh on-policy batches.
+- **Continuous actions.** With a continuous force instead of two pushes, the policy becomes a Gaussian, and
+  <NoteLink to="deterministic-policy-gradients">deterministic policy gradients</NoteLink> and
+  <NoteLink to="soft-actor-critic">soft actor-critic</NoteLink> become applicable; the
+  <NoteLink to="continuous-control-on-a-pendulum">pendulum example</NoteLink> compares them.
+- **Classical control.** The task has a known solution: linearised about
+  upright, it is a linear system that a <NoteLink to="linear-quadratic-regulator">linear-quadratic regulator</NoteLink>
+  balances indefinitely from small angles, without any learning.

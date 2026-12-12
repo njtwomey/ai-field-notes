@@ -1,41 +1,38 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+
+type Mode = 'spurious_background' | 'site_scanner' | 'framing_pose' | 'subgroup_disparity'
+
+const MODES: { value: Mode; label: string }[] = [
+  {
+    value: 'spurious_background',
+    label: 'Spurious Background: In-Distribution vs Worst-Group Accuracy (Beery 2018)',
+  },
+  {
+    value: 'site_scanner',
+    label: 'Site & Scanner Bias: Multi-Hospital Radiography Generalization Gap (Zech 2018)',
+  },
+  {
+    value: 'framing_pose',
+    label: 'Capture Signatures: Canonical Framing Bias vs Viewpoint Variation',
+  },
+  {
+    value: 'subgroup_disparity',
+    label: 'Subgroup Representation: Fitzpatrick Phototype Disparity (Buolamwini 2018)',
+  },
+]
 
 export function ImageDatasetBiasVisualizer() {
-  const state = useFigureState({
-    biasMode: choice<'spurious_background' | 'site_scanner' | 'framing_pose' | 'subgroup_disparity'>(
-      [
-        {
-          value: 'spurious_background',
-          label: 'Spurious Background: In-Distribution vs Worst-Group Accuracy (Beery 2018)',
-        },
-        {
-          value: 'site_scanner',
-          label: 'Site & Scanner Bias: Multi-Hospital Radiography Generalization Gap (Zech 2018)',
-        },
-        {
-          value: 'framing_pose',
-          label: 'Capture Signatures: Canonical Framing Bias vs Viewpoint Variation',
-        },
-        {
-          value: 'subgroup_disparity',
-          label: 'Subgroup Representation: Fitzpatrick Phototype Disparity (Buolamwini 2018)',
-        },
-      ],
-      'spurious_background',
-      { label: 'dataset bias mechanism' },
-    ),
-    spuriousStrength: slider(50, 99, 90, {
-      step: 5,
-      label: 'spurious correlation / confounder strength rho (%)',
-    }),
-    regularizationLevel: slider(0, 10, 2, {
-      step: 1,
-      label: 'robustness / group-DRO weight parameter',
-    }),
+  const tk = useTokens()
+  const { values, set } = useParams({
+    biasMode: 'spurious_background' as Mode,
+    spuriousStrength: 90,
+    regularizationLevel: 2,
   })
 
-  const { biasMode, spuriousStrength, regularizationLevel } = state
+  const { biasMode, spuriousStrength, regularizationLevel } = values
 
   const results = useMemo(() => {
     if (biasMode === 'spurious_background') {
@@ -168,50 +165,87 @@ export function ImageDatasetBiasVisualizer() {
     }
   }, [biasMode, spuriousStrength, regularizationLevel])
 
-  const axisX = useAxis({ label: results.axisXLabel, range: results.xRange })
-  const axisY = useAxis({ label: results.axisYLabel, range: results.yRange })
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name:
+                biasMode === 'subgroup_disparity'
+                  ? 'Majority Subgroup Reference Error (%)'
+                  : 'In-Distribution / Canonical Baseline (%)',
+              x: results.x,
+              y: results.baseline,
+              colour: tk.tab2,
+              dash: 'dashed',
+              width: 1.8,
+            },
+          ]),
+          lines([
+            {
+              name:
+                biasMode === 'subgroup_disparity'
+                  ? 'Empirical Subgroup Error Rate (%)'
+                  : 'Out-of-Distribution / Worst-Group Performance (%)',
+              x: results.x,
+              y: results.y,
+              colour: tk.tab0,
+              width: 2.5,
+            },
+          ]),
+          points([{ name: 'Cohort Data Points', x: results.x, y: results.y, colour: tk.tab0, size: 7 }]),
+        ],
+        {
+          figure: fig,
+          title: 'Performance Degradation under Confounded Visual Distributions',
+          x: { label: results.axisXLabel, limits: results.xRange },
+          y: { label: results.axisYLabel, limits: results.yRange },
+        },
+      ),
+    [results, tk, biasMode],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Image Dataset Bias: Confounders, Shortcuts, and Generalization Breakdown"
-      state={state}
-      hoverReadout={false}
-      readouts={
+      controls={
         <>
-          <Readout label="Target Subgroup / Metric" value={results.stat1} />
-          <Readout label="Counterfactual / External Metric" value={results.stat2} />
-          <Readout label="Disparity / Generalization Gap" value={results.stat3} />
-          <Readout label="Bias Diagnostic" value={results.warning} />
+          <Select
+            label="dataset bias mechanism"
+            value={biasMode}
+            options={MODES}
+            onChange={(v) => set({ biasMode: v })}
+          />
+          <NumberField
+            label="spurious correlation / confounder strength rho (%)"
+            value={spuriousStrength}
+            onChange={(v) => set({ spuriousStrength: v })}
+            min={50}
+            max={99}
+            step={5}
+          />
+          <NumberField
+            label="robustness / group-DRO weight parameter"
+            value={regularizationLevel}
+            onChange={(v) => set({ regularizationLevel: v })}
+            min={0}
+            max={10}
+            step={1}
+          />
         </>
       }
+      readouts={[
+        { label: 'Target Subgroup / Metric', value: results.stat1 },
+        { label: 'Counterfactual / External Metric', value: results.stat2 },
+        { label: 'Disparity / Generalization Gap', value: results.stat3 },
+        { label: 'Bias Diagnostic', value: results.warning },
+      ]}
     >
-      <Plot x={axisX} y={axisY} title="Performance Degradation under Confounded Visual Distributions">
-        <Curve
-          name={
-            biasMode === 'subgroup_disparity'
-              ? 'Majority Subgroup Reference Error (%)'
-              : 'In-Distribution / Canonical Baseline (%)'
-          }
-          x={results.x}
-          y={results.baseline}
-          slot={2}
-          dashed
-          width={1.8}
-        />
-        <Curve
-          name={
-            biasMode === 'subgroup_disparity'
-              ? 'Empirical Subgroup Error Rate (%)'
-              : 'Out-of-Distribution / Worst-Group Performance (%)'
-          }
-          x={results.x}
-          y={results.y}
-          slot={0}
-          width={2.5}
-        />
-        <Points name="Cohort Data Points" x={results.x} y={results.y} slot={0} size={7} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={720 / 280} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }
 

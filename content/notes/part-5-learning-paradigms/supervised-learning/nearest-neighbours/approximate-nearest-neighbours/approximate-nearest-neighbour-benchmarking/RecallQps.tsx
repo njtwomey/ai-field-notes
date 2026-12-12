@@ -1,17 +1,16 @@
-import { useMemo } from 'react'
+import { useCallback } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  choice,
-  Figure,
-  float,
-  formatNumber,
-  Handle,
-  Plot,
-  Readout,
-  seriesLayers,
-  type SeriesSpec,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
+  DraggableLine,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  Select,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
 
 /**
  * Measured with faiss-cpu 1.15.1 on one thread of an Apple M1 Pro: 10^5 vectors and 1000 queries in 64 dimensions from
@@ -77,57 +76,86 @@ const METRICS = [
 ] as const
 type Metric = (typeof METRICS)[number]['value']
 const X_RANGE: [number, number] = [0.45, 1.005]
-const Y_RANGE: [number | undefined, number | undefined] = [1000, 200000]
+const Y_RANGE: [number, number] = [1000, 200000]
 
 /** Recall against throughput for four FAISS indexes, with a draggable recall target. */
 export function RecallQps() {
-  const state = useFigureState({
-    metric: choice<Metric>([...METRICS], 'r10', { label: 'recall measure' }),
-    target: float(0.95, { min: 0.5, max: 1, step: 0.005, label: 'recall target' }),
-  })
-  const col = state.metric === 'r10' ? 0 : 1
+  const t = useTokens()
+  const { values, set } = useParams({ metric: 'r10' as Metric, target: 0.95 })
+  const col = values.metric === 'r10' ? 0 : 1
 
-  const series = useMemo(
-    (): SeriesSpec[] => [
-      ...RUNS.map((r, i): SeriesSpec => ({
-        name: r.name,
-        type: 'line',
-        x: r.rows.map((row) => row[col]),
-        y: r.rows.map((row) => row[2]),
-        slot: i,
-      })),
-      { name: 'exact (Flat)', type: 'scatter', x: [1], y: [FLAT_QPS], emphasis: true },
-    ],
-    [col],
+  const build = useCallback(
+    (fig: Figure) => {
+      const colours = [t.tab0, t.tab1, t.tab2, t.tab3]
+      return cartesian(
+        [
+          lines(
+            RUNS.map((r, i) => ({
+              name: r.name,
+              x: r.rows.map((row) => row[col]),
+              y: r.rows.map((row) => row[2]),
+              colour: colours[i],
+              width: 2,
+            })),
+          ),
+          points([{ name: 'exact (Flat)', x: [1], y: [FLAT_QPS], colour: t.fg, symbol: 'diamond', size: 14 }]),
+        ],
+        {
+          figure: fig,
+          x: { label: values.metric === 'r10' ? '10-recall@10' : '1-recall@1', limits: X_RANGE },
+          y: { label: 'queries per second', scale: 'log', limits: Y_RANGE },
+        },
+      )
+    },
+    [col, values.metric, t],
   )
   const best = RUNS.map((r) => {
-    const ok = r.rows.filter((row) => row[col] >= state.target)
+    const ok = r.rows.filter((row) => row[col] >= values.target)
     if (!ok.length) return { name: r.name, text: 'never reaches it' }
     const top = ok.reduce((a, b) => (b[2] > a[2] ? b : a))
     return { name: r.name, text: `${formatNumber(top[2])} QPS (${r.knob} ${top[3]})` }
   })
 
-  const xAxis = useAxis({ label: state.metric === 'r10' ? '10-recall@10' : '1-recall@1', range: X_RANGE })
-  const yAxis = useAxis({ label: 'queries per second', range: Y_RANGE, log: true })
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Recall against queries per second"
-      state={state}
       caption="Each curve sweeps one search-time parameter of one index; up and to the right is better, and the upper-right envelope is the Pareto frontier. Measured with FAISS on 100 000 synthetic vectors of dimension 64, one thread. Drag the recall target to read off the fastest setting of each index that reaches it. Plain IVF-PQ saturates below 0.77: its 16-byte codes cannot resolve the nearest neighbours however many lists it scans, and re-ranking with the exact vectors (RFlat) removes that ceiling."
-
-      readouts={
+      controls={
         <>
-          {best.map((b) => (
-            <Readout key={b.name} label={b.name} value={b.text} />
-          ))}
-          <Readout label="exact scan" value={`${FLAT_QPS} QPS`} />
+          <Select label="recall measure" value={values.metric} options={METRICS} onChange={(v) => set({ metric: v })} />
+          <NumberField
+            label="recall target"
+            value={values.target}
+            onChange={(v) => set({ target: v })}
+            min={0.5}
+            max={1}
+            step={0.005}
+          />
         </>
       }
+      readouts={[
+        ...best.map((b) => ({ label: b.name, value: b.text })),
+        { label: 'exact scan', value: `${FLAT_QPS} QPS` },
+      ]}
     >
-      <Plot x={xAxis} y={yAxis} height={380}>
-        {seriesLayers(series)}
-        <Handle {...state.handle('target', { label: 'recall target' })} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart
+        aspect={720 / 380}
+        narrowAspect={1.2}
+        build={build}
+        overlay={
+          <DraggableLine
+            axis="x"
+            value={values.target}
+            onChange={(v) => set({ target: v })}
+            min={0.5}
+            max={1}
+            step={0.005}
+            label="recall target"
+          />
+        }
+      />
+    </FigureFrame>
   )
 }

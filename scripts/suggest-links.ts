@@ -130,20 +130,20 @@ function matchers(names: { text: string; form: Matcher['form'] }[]): Matcher[] {
     const t = text.trim()
     if (t.length < 2 || seen.has(t.toLowerCase() + form)) continue
     seen.add(t.toLowerCase() + form)
-    if (acronymLike(t)) out.push({ re: new RegExp(`(?<![\\w\\\\-])${escape(t)}s?(?![\\w-])`, 'g'), form })
+    if (acronymLike(t)) out.push({ re: new RegExp(`(?<![\\w\\\\-])${escape(t)}s?(?![\\w-]|\\.\\d)`, 'g'), form })
     else if (form !== 'long' && /^[A-Z][-–]/.test(t))
       // A single capital joined by a hyphen (A-distance, H-divergence) is a symbol: matched exactly.
-      out.push({ re: new RegExp(`(?<![\\w\\\\-])${escape(t)}s?(?![\\w-])`, 'g'), form })
+      out.push({ re: new RegExp(`(?<![\\w\\\\-])${escape(t)}s?(?![\\w-]|\\.\\d)`, 'g'), form })
     else if (form !== 'long' && caseMatters(t)) {
       // Capitals beyond the first letter are part of the name (A-distance, Kullback–Leibler); only the first letter may
       // change case, at the start of a sentence.
       const first = t[0]
       const rest = phrasePattern(t).slice(escape(first).length)
       out.push({
-        re: new RegExp(`(?<![\\w\\\\-])[${first.toUpperCase()}${first.toLowerCase()}]${rest}(?![\\w-])`, 'g'),
+        re: new RegExp(`(?<![\\w\\\\-])[${first.toUpperCase()}${first.toLowerCase()}]${rest}(?![\\w-]|\\.\\d)`, 'g'),
         form,
       })
-    } else out.push({ re: new RegExp(`(?<![\\w\\\\-])${phrasePattern(t)}(?![\\w-])`, 'gi'), form })
+    } else out.push({ re: new RegExp(`(?<![\\w\\\\-])${phrasePattern(t)}(?![\\w-]|\\.\\d)`, 'gi'), form })
   }
   return out
 }
@@ -177,6 +177,58 @@ const WEAK_ALIASES = new Set(
     'step size',
     'hidden state',
     'forward pass',
+    'target network',
+    'replay buffer',
+    'all pairs',
+    'number of clusters',
+    'text representation',
+    'skip connections',
+    'over training',
+    'word problems',
+    'dense network',
+    'dense block',
+    'causal training',
+    'size of the weights',
+    'length normalisation',
+    'token-level losses',
+    'decoder layer',
+    'decoder masks',
+    'hidden layer',
+    'shortcut connections',
+    'channel groups',
+    'tabular benchmarks',
+    'case studies',
+    'case study',
+    'joint maximum likelihood',
+    'fit quantiles',
+    'two-part model',
+    'joint model',
+    'least squares',
+    'additive model',
+    'smoothing parameter',
+    'rate ratio',
+    'conditional shift',
+    'breakdown point',
+    'sparse linear algebra',
+    'average accuracy',
+    'weight decays',
+  'success probability',
+  'intrinsic dimension',
+  'rule sets',
+  'labelling budget',
+  'ratio of densities',
+  'border points',
+  'adaptive step size',
+  'weight sharing',
+  'neighbourhood graphs',
+    'additive smoothing',
+    'embedding methods',
+    'label trees',
+    'standardised residuals',
+    'receptive fields',
+    'mixture of gaussians',
+    'feature map',
+    'image processing',
     'order of integration',
     'sum rule',
     'sampling distribution',
@@ -214,9 +266,58 @@ const WEAK_ALIASES = new Set(
  * trigger the ambiguity check: ROC is the region of convergence in signal processing and control, and CORAL is
  * correlation alignment outside ordinal regression.
  */
+/** WEAK_ALIASES normalised as matches are (lower case, dashes as spaces, no plural s), so either form can be listed. */
+const WEAK_NORM = new Set([...WEAK_ALIASES].map((w) => w.toLowerCase().replace(/[\s\-–—]+/g, ' ').replace(/s$/, '')))
+
 const BLOCKED_IN_TOPIC: Record<string, (category: string) => boolean> = {
   roc: (c) => /^(signal-processing|control-theory)(\/|$)/.test(c),
   'consistent-rank-logits': (c) => !c.startsWith('supervised-learning/ordinal-regression'),
+  // AR(p), the time-series model; elsewhere "autoregressive model" means a sequence model (language, images, CPC).
+  ar: (c) => !/(^|\/)(time-series|signal-processing|forecasting)(\/|$)/.test(c),
+  // Contrastive learning's "false/true negatives" are sampled pairs, not classifier outcomes.
+  fn: (c) => /representation|self-supervis|embedding|multimodal|contrastive|augmentation-principles/.test(c),
+  fp: (c) => /representation|self-supervis|embedding|multimodal|contrastive|augmentation-principles/.test(c),
+  // Click position bias of rankers; elsewhere (LLM judges, attention) it means something else.
+  // "encoder-decoder" in image and generative chapters means a convolutional U-Net, not seq2seq.
+  seq2seq: (c) => /generative-models|convolution|vision|autoencoder|image/.test(c),
+  'var-model': (c) => !/(^|\/)(time-series|signal-processing|forecasting|econometric)/.test(c),
+  // LMS = least mean squares filter; in robust regression it means least median of squares.
+  lms: (c) => /robust|regression/.test(c),
+  // MCP = Model Context Protocol; in sparse regression it is the minimax concave penalty.
+  mcp: (c) => /regression|linear|sparse|regularis/.test(c),
+  // PAM = partitioning around medoids; DP = Dirichlet process in clustering and Bayesian nonparametrics.
+  'pachinko-allocation-model': (c) => /clustering/.test(c),
+  // Inside its own chapter "nearest neighbours" means the points, not the overview.
+  'nearest-neighbours': (c) => /nearest-neighbours/.test(c),
+  // "case studies" is generic prose outside the Part VIII case-studies chapter.
+  'case-studies': (c) => !/case-studies/.test(c),
+  // Experience replay in continual learning is rehearsal, not the DQN buffer.
+  'deep-q-network': (c) => /continual-learning/.test(c),
+  // Diffusion: ancestral sampling is the reverse sampler; oversmoothing is a GNN term.
+  'decoding-strategies': (c) => /diffusion|generative-models/.test(c),
+  oversmoothing: (c) => !/graph/.test(c),
+  'label-definition': (c) => /weak-supervision|annotation|labelling/.test(c),
+  // In boosting the "learning rate" is the shrinkage factor, not a gradient step size.
+  'learning-rate': (c) => /trees-and-ensembles|boosting/.test(c),
+  // LDA = linear discriminant analysis in classification and dimensionality reduction.
+  'latent-dirichlet-allocation': (c) => /supervised-learning|generative-classifiers|discriminant|dimensionality-reduction|multiclass|metric-learning/.test(c),
+  'data-programming': (c) => /clustering|nonparametric|mixture|bayesian/.test(c),
+  'contrastive-divergence': (c) => /clustering/.test(c),
+  // The linear-models note is the regression overview; in classification it means linear classifiers.
+  'linear-models': (c) => /classification|multiclass|structured-prediction|weak-supervision/.test(c),
+  'uniform-convergence': (c) => !/learning-theory/.test(c),
+  'masked-autoencoder': (c) => /graph/.test(c),
+  'grid-search': (c) => /inference|quantis/.test(c),
+  'tracking-the-best-expert': (c) => !/online-learning|expert-advice/.test(c),
+  // "perceptron" there is part of "multilayer/structured perceptron".
+  perceptron: (c) => /structured-prediction|feedforward-networks\/foundations/.test(c),
+  // BP = belief propagation; in clustering (pvclust) it is bootstrap probability.
+  // Gaussian kernel in density estimation is the smoothing kernel, not the RBF similarity.
+  'rbf-kernel': (c) => /density-estimation|anomaly|kernel-density|nonlinear-regression/.test(c),
+  vat: (c) => /clustering/.test(c),
+  bp: (c) => /clustering/.test(c),
+  'position-bias': (c) => !/recommend|ranking|retrieval|search/.test(c),
+  tn: (c) => /representation|self-supervis|embedding|multimodal|contrastive/.test(c),
 }
 
 /** Subjects every other topic draws on: an alias may link into them from anywhere. */
@@ -401,7 +502,7 @@ for (const n of notes) {
       skip('part of a longer bold term')
       continue
     }
-    if (h.m.form === 'alias' && WEAK_ALIASES.has(norm.replace(/s$/, ''))) {
+    if (h.m.form === 'alias' && WEAK_NORM.has(norm.replace(/s$/, ''))) {
       skip('weak alias: names other things as often')
       continue
     }
@@ -457,6 +558,10 @@ for (const n of notes) {
       const t = h.t.note!
       if (linked.has(t.slug)) {
         skip('already linked in this note')
+        continue
+      }
+      if (BLOCKED_IN_TOPIC[t.slug]?.(n.category)) {
+        skip(`${t.slug} means something else in this topic`)
         continue
       }
       // A topic overview named by one ordinary word ("Data", "Wavelets") names its subject in passing everywhere.

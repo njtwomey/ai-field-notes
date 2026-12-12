@@ -1,28 +1,28 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo } from 'react'
+import { cartesian, heatmap, histogram, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  choice,
-  Curve,
-  Figure,
-  float,
-  formatNumber,
-  Handle,
-  int,
-  Bars,
+  DraggableLine,
+  FigureFrame,
+  NumberField,
   Player,
-  Plot,
-  Points,
-  Raster,
-  Readout,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
-import { stream, uniform } from 'aifn-compute/foundation/random'
+  ResponsiveChart,
+  Select,
+  usePlayback,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import palette from '@design/palette.json'
+import { Generator, keyFromPath } from 'omai-engine/random'
+import { item } from 'omai-engine/tensor'
+import { barBins, useHeldRange } from '../../../_shared/axis-helpers'
 import { train, visibleMarginal, type Negative } from './bm'
 
 /** Seeded uniform draws. */
 function draws(seed: number) {
-  const g = stream(seed)
-  return () => uniform(g)
+  const g = new Generator(keyFromPath(0, seed))
+  return () => item(g.uniform([]))
 }
 
 const V = 4
@@ -37,6 +37,10 @@ const DATASETS: { value: Dataset; label: string }[] = [
   { value: 'bars', label: 'bars on a 2 × 2 grid' },
   { value: 'parity', label: 'even parity' },
 ]
+const NEGATIVES: { value: Negative; label: string }[] = [
+  { value: 'exact', label: 'exact' },
+  { value: 'gibbs', label: 'Gibbs chains' },
+]
 
 function distribution(name: Dataset): Float64Array {
   const p = new Float64Array(1 << V)
@@ -49,66 +53,55 @@ function distribution(name: Dataset): Float64Array {
   return p
 }
 
+/** [0, the largest value] padded by 5%, for axes that start at zero. */
+const fromZero = (values: Iterable<number>): [number, number] => {
+  let top = 0
+  for (const v of values) if (Number.isFinite(v)) top = Math.max(top, v)
+  return [0, (top || 1) * 1.05]
+}
+
 /**
  * A Boltzmann machine with four visible and up to four hidden units, every pair connected, trained by gradient ascent on
  * the exact log-likelihood of a distribution over the 16 visible vectors. Every state is enumerated, so the model's
  * distribution and the KL divergence to the data are exact at every epoch.
  */
 export function BoltzmannLearning() {
-  const state = useFigureState({
-    dataset: choice<Dataset>(DATASETS, 'parity', { label: 'data' }),
-    H: int(2, { min: 0, max: 4, step: 1, label: 'hidden units' }),
-    negative: choice<Negative>(
-      [
-        { value: 'exact', label: 'exact' },
-        { value: 'gibbs', label: 'Gibbs chains' },
-      ],
-      'exact',
-      { label: 'model averages' },
-    ),
-    rate: float(0.5, { gt: 0, max: 1, scale: 'log10', suggestions: [0.05, 0.1, 0.25, 0.5, 1], label: 'learning rate' }),
-    temperature: float(1, { min: 0.25, max: 3, step: 0.05, label: 'display temperature T' }),
-    seed: int(1, { ge: 0, label: 'seed' }),
+  const tk = useTokens()
+  const { values: p, set } = useParams({
+    dataset: 'parity' as Dataset,
+    H: 2,
+    negative: 'exact' as Negative,
+    rate: 0.5,
+    temperature: 1,
+    seed: 1,
   })
+  const { dataset, H, negative, rate, temperature, seed } = p
 
-  const data = useMemo(() => distribution(state.dataset), [state.dataset])
+  const data = useMemo(() => distribution(dataset), [dataset])
   const snapshots = useMemo(
-    () =>
-      train(data, V, state.H, {
-        epochs: EPOCHS,
-        rate: state.rate,
-        negative: state.negative,
-        uniform: draws(state.seed),
-        init: 2,
-        chains: 50,
-      }),
-    [data, state.H, state.rate, state.negative, state.seed],
+    () => train(data, V, H, { epochs: EPOCHS, rate, negative, uniform: draws(seed), init: 2, chains: 50 }),
+    [data, H, rate, negative, seed],
   )
   // The walk through the epochs restarts at 0 for a new training run.
-  const [position, setPosition] = useState({ snapshots, epoch: 0 })
-  const epoch = position.snapshots === snapshots ? position.epoch : 0
-  const go = (v: number) => setPosition({ snapshots, epoch: Math.max(0, Math.min(EPOCHS, Math.round(v))) })
+  const pb = usePlayback(EPOCHS + 1, { fps: 60 })
+  const { pause, seek } = pb
+  useEffect(() => {
+    pause()
+    seek(0)
+  }, [snapshots, pause, seek])
+  const epoch = Math.min(pb.frame, EPOCHS)
+  const go = (v: number) => seek(Math.max(0, Math.min(EPOCHS, Math.round(v))))
   const snap = snapshots[epoch]
-  const n = V + state.H
+  const n = V + H
   const marginal = useMemo(
-    () =>
-      state.temperature === 1
-        ? snap.marginal
-        : visibleMarginal({ V, H: state.H, w: snap.w, b: snap.b }, state.temperature),
-    [snap, state.H, state.temperature],
+    () => (temperature === 1 ? snap.marginal : visibleMarginal({ V, H, w: snap.w, b: snap.b }, temperature)),
+    [snap, H, temperature],
   )
 
   const modelBars = useMemo(() => Array.from(marginal), [marginal])
   const dataPoints = useMemo(() => Array.from(data), [data])
   const epochs = useMemo(() => snapshots.map((_, e) => e), [snapshots])
-  const trace = useMemo(
-    () =>
-      [
-        { name: 'KL(data ‖ model)', x: epochs, y: snapshots.map((s) => s.kl), slot: 0 },
-        { name: 'now', x: [epoch], y: [snap.kl], emphasis: true },
-      ] as const,
-    [epochs, snapshots, epoch, snap],
-  )
+  const kls = useMemo(() => snapshots.map((s) => s.kl), [snapshots])
   const units = useMemo(() => Array.from({ length: n }, (_, i) => i + 1), [n])
   // Symmetric weights with the biases on the diagonal.
   const weights = useMemo(
@@ -119,16 +112,62 @@ export function BoltzmannLearning() {
   const bound = useMemo(() => Math.max(1, ...weights.flat().map(Math.abs)), [weights])
   const top = [...STATES].sort((a, b) => marginal[b] - marginal[a]).slice(0, 4)
 
-  const xAxis = useAxis({ label: 'unit (1–4 visible)' })
-  const yAxis = useAxis({ label: 'unit' })
-  const xAxis2 = useAxis({ label: 'epoch', hold: 'union' })
-  const yAxis2 = useAxis({ label: 'KL (nats)', range: [0, undefined], hold: 'union' })
-  const xAxis3 = useAxis({ label: 'visible state index', range: [-0.5, 15.5], integer: true, nice: false })
-  const yAxis3 = useAxis({ label: 'probability', range: [0, undefined], hold: 'union' })
+  // Axes that only grow while the data set stays the same.
+  const probRange = useHeldRange(fromZero([...modelBars, ...dataPoints]), dataset)
+  const klRange = useHeldRange(fromZero(kls), dataset)
+
+  const buildBars = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          histogram(STATES, {
+            ...barBins(STATES, modelBars),
+            name: 'model p(v), T = ' + formatNumber(temperature),
+            colour: tk.tab0,
+            opacity: 1,
+          }),
+          points([{ name: 'data', x: STATES, y: dataPoints, colour: tk.fg, size: 8 }]),
+        ],
+        {
+          figure: fig,
+          x: { label: 'visible state index', limits: [-0.5, 15.5], ticks: { interval: 1 } },
+          y: { label: 'probability', limits: probRange },
+        },
+      ),
+    [modelBars, dataPoints, temperature, probRange, tk],
+  )
+  const surface = useMemo(() => {
+    const ramp = [...palette.diverging.negative, palette.diverging.midpoint[tk.mode], ...palette.diverging.positive]
+    return heatmap(weights, { x: units, y: units, smooth: 'cells', ramp, centre: 0, range: [-bound, bound], label: 'w' })
+  }, [weights, units, bound, tk.mode])
+  const buildWeights = useCallback(
+    (fig: Figure) =>
+      cartesian([surface], {
+        figure: fig,
+        aspect: 'equal',
+        x: { label: 'unit (1–4 visible)', limits: [0.5, n + 0.5], ticks: { interval: 1 } },
+        y: { label: 'unit', limits: [0.5, n + 0.5], ticks: { interval: 1 } },
+      }),
+    [surface, n],
+  )
+  const buildTrace = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([{ name: 'KL(data ‖ model)', x: epochs, y: kls, colour: tk.tab0 }]),
+          points([{ name: 'now', x: [epoch], y: [snap.kl], colour: tk.fg, size: 9 }]),
+        ],
+        { figure: fig, x: { label: 'epoch', limits: [0, EPOCHS] }, y: { label: 'KL (nats)', limits: klRange } },
+      ),
+    [epochs, kls, epoch, snap, klRange, tk],
+  )
+
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="A Boltzmann machine learns a distribution"
-      state={state}
+      playback={pb}
       caption={
         <>
           The data are a distribution over the 16 binary vectors v = (v1, v2, v3, v4); the state index on the x-axis is
@@ -141,32 +180,64 @@ export function BoltzmannLearning() {
           trained model is displayed, as p(v) at temperature T. Drag the epoch line on the trace.
         </>
       }
-      controls={<Player value={epoch} onChange={go} count={EPOCHS + 1} label="epoch" format={(v) => `epoch ${v}`} />}
-      readouts={
+      controls={
         <>
-          <Readout label="epoch" value={epoch} />
-          <Readout label="KL(data ‖ model)" value={formatNumber(snap.kl)} />
-          <Readout
-            label="most probable v"
-            value={top.map((c) => `${bits(c)} ${formatNumber(marginal[c])}`).join(', ')}
+          <Select label="data" value={dataset} options={DATASETS} onChange={(v) => set({ dataset: v })} />
+          <NumberField label="hidden units" value={H} onChange={(v) => set({ H: v })} min={0} max={4} step={1} integer />
+          <Select label="model averages" value={negative} options={NEGATIVES} onChange={(v) => set({ negative: v })} />
+          <NumberField
+            label="learning rate"
+            value={rate}
+            onChange={(v) => set({ rate: v })}
+            min={0.001}
+            max={1}
+            log
+            ladder={[0.05, 0.1, 0.25, 0.5, 1]}
+            slider={false}
           />
+          <NumberField
+            label="display temperature T"
+            value={temperature}
+            onChange={(v) => set({ temperature: v })}
+            min={0.25}
+            max={3}
+            step={0.05}
+          />
+          <NumberField
+            label="seed"
+            value={seed}
+            onChange={(v) => set({ seed: v })}
+            min={0}
+            step={1}
+            integer
+            slider={false}
+          />
+          <Player controller={pb} stamp={(k) => 'epoch ' + k} />
         </>
       }
+      readouts={[
+        { label: 'epoch', value: String(epoch) },
+        { label: 'KL(data ‖ model)', value: formatNumber(snap.kl) },
+        { label: 'most probable v', value: top.map((c) => bits(c) + ' ' + formatNumber(marginal[c])).join(', ') },
+      ]}
     >
       <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
-        <Plot x={xAxis3} y={yAxis3} height={260} ariaLabel="Model and data probabilities of the 16 visible vectors">
-          <Bars name={`model p(v), T = ${formatNumber(state.temperature)}`} x={STATES} y={modelBars} slot={0} />
-          <Points name="data" x={STATES} y={dataPoints} emphasis />
-        </Plot>
-        <Plot x={xAxis} y={yAxis} height={260} ariaLabel={'Weights between units, with biases on the diagonal'}>
-          <Raster x={units} y={units} z={weights} scale={'diverging'} range={[-bound, bound]} valueLabel={'w'} />
-        </Plot>
+        <div role="img" aria-label="Model and data probabilities of the 16 visible vectors" className="min-w-0">
+          <ResponsiveChart className="min-w-0" aspect={1.7} build={buildBars} />
+        </div>
+        <div role="img" aria-label="Weights between units, with biases on the diagonal" className="min-w-0">
+          <ResponsiveChart className="min-w-0" aspect={1.15} build={buildWeights} />
+        </div>
       </div>
-      <Plot x={xAxis2} y={yAxis2} height={200} ariaLabel={'KL divergence from the data to the model over training'}>
-        <Curve {...trace[0]} />
-        <Points {...trace[1]} />
-        <Handle kind="x" at={epoch} label="epoch" onDrag={go} />
-      </Plot>
-    </Figure>
+      <div role="img" aria-label="KL divergence from the data to the model over training" className="mt-3">
+        <ResponsiveChart
+          className="min-w-0"
+          aspect={4}
+          narrowAspect={2}
+          build={buildTrace}
+          overlay={<DraggableLine axis="x" value={epoch} onChange={go} min={0} max={EPOCHS} step={1} label="epoch" />}
+        />
+      </div>
+    </FigureFrame>
   )
 }

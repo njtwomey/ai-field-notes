@@ -5,20 +5,20 @@ summary: A score-based model learns the score $\nabla_{\xvec} \log p(\xvec)$ of 
 tags: [deep-learning, generative-models, diffusion-models, score-matching, stochastic-differential-equations, worked-example]
 aliases: [score matching, denoising score matching, score function of a density, Stein score, noise-conditional score network, NCSN, annealed Langevin dynamics]
 requires: [denoising-diffusion-probabilistic-models, gradient]
-related: [regularised-autoencoders, denoising-diffusion-implicit-models, integration-by-parts, change-of-variables, score-function-estimator]
-references: [hyvarinen2005, vincent2011, song2019, song2021, anderson1982, karras2022]
+related: [regularised-autoencoders, denoising-diffusion-implicit-models, probability-flow-ode, diffusion-design-space, flow-matching, stochastic-interpolants, integration-by-parts, change-of-variables, score-function-estimator]
+references: [hyvarinen2005, vincent2011, song2019, song2021, anderson1982, karras2022, lipman2023, albergo2023unifying]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-11
 ---
 
 import { NoisedMixture } from '../_shared/NoisedMixture'
 import { ScoreBasedExplorer } from './ScoreBasedExplorer'
 
 <Definition>
-The **score** of a density $p$ on $\reals^d$ is the <NoteLink to="gradient">gradient</NoteLink> of its logarithm, $\svec(\xvec) = \nabla_{\xvec} \log
-p(\xvec)$, a vector field on $\reals^d$. A **score-based generative model** trains a network
-$\svec_{\thetavec}(\xvec, \sigma)$ to approximate the score of the data distribution convolved with Gaussian noise of
-scale $\sigma$, for a range of scales, and generates samples by moving noise along the learned score field
+The **score** of a density $p$ on $\reals^d$ is the <NoteLink to="gradient">gradient</NoteLink> of its logarithm,
+$\svec(\xvec) = \nabla_{\xvec} \log p(\xvec)$, a vector field on $\reals^d$. A **score-based generative model** trains a
+network $\svec_{\thetavec}(\xvec, \sigma)$ to approximate the score of the data distribution convolved with Gaussian
+noise of scale $\sigma$, for a range of scales, and generates samples by moving noise along the learned score field
 <Cite id="song2019" /> <Cite id="song2021" />. The score here is a gradient with respect to the data $\xvec$. It is not
 the gradient with respect to parameters used by the <NoteLink to="score-function-estimator">score-function
 estimator</NoteLink>.
@@ -49,8 +49,8 @@ how the step size biases the chain.
 
 ## Score matching
 
-The obvious objective, $\tfrac12\expect_p\norm{\svec_{\thetavec}(\xvec) - \nabla \log p(\xvec)}^2$, contains the
-unknown score of the data. Hyvärinen showed that it equals, up to a constant that does not depend on $\thetavec$,
+The obvious objective, $\tfrac12\expect_p\norm{\svec_{\thetavec}(\xvec) - \nabla \log p(\xvec)}^2$, contains the unknown
+score of the data. Hyvärinen showed that it equals, up to a constant that does not depend on $\thetavec$,
 
 $$
 J(\thetavec) = \expect_{p}\brack{\tfrac12\norm{\svec_{\thetavec}(\xvec)}^2 + \trace\paren{\nabla_{\xvec}
@@ -58,8 +58,9 @@ J(\thetavec) = \expect_{p}\brack{\tfrac12\norm{\svec_{\thetavec}(\xvec)}^2 + \tr
 $$
 
 which needs only samples from $p$ <Cite id="hyvarinen2005" />. The proof in one dimension: expanding the square gives
-$\tfrac12 s_{\thetavec}^2$, a term free of $\thetavec$, and the cross term $-\expect_p\brack{s_{\thetavec}(x)\,(\log
-p)'(x)}$. Since $p\,(\log p)' = p'$, <NoteLink to="integration-by-parts">integration by parts</NoteLink> moves the
+$\tfrac12 s_{\thetavec}^2$, a term free of $\thetavec$, and the cross term
+$-\expect_p\brack{s_{\thetavec}(x)\,(\log p)'(x)}$. Since $p\,(\log p)' = p'$,
+<NoteLink to="integration-by-parts">integration by parts</NoteLink> moves the
 <NoteLink to="derivative">derivative</NoteLink> onto $s_{\thetavec}$:
 
 $$
@@ -86,14 +87,14 @@ $$
 
 Everything in this loss is computable. The network learns to point from a noisy sample back towards the clean one,
 scaled by $1/\sigma$, which is the task of a <NoteLink to="regularised-autoencoders">denoising autoencoder</NoteLink>.
-Because the optimum is $\svec_{\thetavec} = \nabla
-\log q_\sigma$, the learned field is the score of the smoothed density, not of $p$ itself; the two agree as
-$\sigma \to 0$.
+Because the optimum is $\svec_{\thetavec} = \nabla \log q_\sigma$, the learned field is the score of the smoothed
+density, not of $p$ itself; the two agree as $\sigma \to 0$.
 
 <Derivation title="Why denoising score matching targets the smoothed score">
-Expand $\tfrac12\expect_{q_\sigma}\norm{\svec_{\thetavec}(\tilde{\xvec}) - \nabla \log q_\sigma(\tilde{\xvec})}^2$.
-The only term that couples $\thetavec$ and the unknown score is $-\expect_{q_\sigma}\brack{\svec_{\thetavec}^\top
-\nabla \log q_\sigma}$. Using $q_\sigma \nabla \log q_\sigma = \nabla q_\sigma$ and differentiating under the integral,
+Expand $\tfrac12\expect_{q_\sigma}\norm{\svec_{\thetavec}(\tilde{\xvec}) - \nabla \log q_\sigma(\tilde{\xvec})}^2$. The
+only term that couples $\thetavec$ and the unknown score is
+$-\expect_{q_\sigma}\brack{\svec_{\thetavec}^\top \nabla \log q_\sigma}$. Using
+$q_\sigma \nabla \log q_\sigma = \nabla q_\sigma$ and differentiating under the integral,
 
 $$
 \int \svec_{\thetavec}(\tilde{\xvec})^\top \nabla q_\sigma(\tilde{\xvec})\, d\tilde{\xvec} = \iint
@@ -103,8 +104,8 @@ $$
 
 The right side is the cross term of $J_{\text{DSM}}$. The squared-norm terms in $\svec_{\thetavec}$ are identical in
 both objectives, and the remaining terms do not depend on $\thetavec$. So the two objectives differ by a constant. The
-kernel score is $\nabla_{\tilde{\xvec}} \log \Gauss(\tilde{\xvec}; \xvec, \sigma^2\Imat) = -(\tilde{\xvec} -
-\xvec)/\sigma^2 = -\epsilonvec/\sigma$.
+kernel score is
+$\nabla_{\tilde{\xvec}} \log \Gauss(\tilde{\xvec}; \xvec, \sigma^2\Imat) = -(\tilde{\xvec} - \xvec)/\sigma^2 = -\epsilonvec/\sigma$.
 </Derivation>
 
 ## Many noise levels and annealed Langevin dynamics
@@ -115,15 +116,15 @@ exactly where a chain started from noise begins. And Langevin dynamics mixes slo
 recovers their relative weights badly.
 
 Large noise fills the space and connects the modes, but blurs the data. The noise-conditional score network (NCSN)
-therefore trains one network $\svec_{\thetavec}(\xvec, \sigma)$ on a geometric sequence $\sigma_1 > \sigma_2 > \dots
-> \sigma_L$, with the denoising loss at level $\sigma$ weighted by $\sigma^2$ so that all levels contribute similarly.
-**Annealed Langevin dynamics** samples by running a few Langevin steps at $\sigma_1$, using the result to start the
-chain at $\sigma_2$, and so on down to $\sigma_L$ <Cite id="song2019" />.
+therefore trains one network $\svec_{\thetavec}(\xvec, \sigma)$ on a geometric sequence
+$\sigma_1 > \sigma_2 > \dots > \sigma_L$, with the denoising loss at level $\sigma$ weighted by $\sigma^2$ so that all
+levels contribute similarly. **Annealed Langevin dynamics** samples by running a few Langevin steps at $\sigma_1$, using
+the result to start the chain at $\sigma_2$, and so on down to $\sigma_L$ <Cite id="song2019" />.
 
 <NoisedMixture initialView="score" />
 
-In the figure's score view, the field at small $t$ has steep, separate basins around each mode and is nearly flat in
-the gaps between them. At large $t$ it is close to the straight line $-x$, the score of $\Gauss(0, 1)$, and a sampler
+In the figure's score view, the field at small $t$ has steep, separate basins around each mode and is nearly flat in the
+gaps between them. At large $t$ it is close to the straight line $-x$, the score of $\Gauss(0, 1)$, and a sampler
 started anywhere is pulled towards the centre.
 
 ## The stochastic differential equation view
@@ -158,8 +159,8 @@ Two families of forward SDEs recover the earlier models:
   noise scale grows without a shrinking drift.
 
 In the VP case the <NoteLink to="denoising-diffusion-probabilistic-models">DDPM</NoteLink> noise predictor and the score
-are the same network up to scale: $\svec_{\thetavec}(\xvec_t, t) = -\epsilonvec_{\thetavec}(\xvec_t, t) / \sqrt{1 -
-\bar\alpha_t}$.
+are the same network up to scale:
+$\svec_{\thetavec}(\xvec_t, t) = -\epsilonvec_{\thetavec}(\xvec_t, t) / \sqrt{1 - \bar\alpha_t}$.
 
 **<NoteLink to="probability-flow-ode">Probability flow ODE</NoteLink>.** The deterministic <Gloss name="ode" />
 
@@ -193,32 +194,51 @@ This is the <NoteLink to="transport-and-continuity-equations">continuity equatio
 $d\xvec/dt = \fvec - \tfrac12 g^2 \nabla \log p_t$, which proves the probability flow claim. For the reverse SDE, write
 the same equation as
 $\partial_t p_t = -\nabla \cdot \brack{\paren{\fvec - g^2 \nabla \log p_t}\, p_t} - \tfrac12 g^2 \Delta p_t$. In the
-reversed time $\tau = T - t$ this reads $\partial_\tau p = -\nabla \cdot \brack{-\paren{\fvec - g^2\nabla \log p}\, p} +
-\tfrac12 g^2 \Delta p$, the Fokker–Planck equation of an SDE with drift $-(\fvec - g^2 \nabla \log p)$ and diffusion $g$
-in $\tau$. Converting back to $t$ gives the reverse SDE. Anderson's result is stronger: it matches whole paths, not only
-marginals <Cite id="anderson1982" />.
+reversed time $\tau = T - t$ this reads
+$\partial_\tau p = -\nabla \cdot \brack{-\paren{\fvec - g^2\nabla \log p}\, p} + \tfrac12 g^2 \Delta p$, the
+Fokker–Planck equation of an SDE with drift $-(\fvec - g^2 \nabla \log p)$ and diffusion $g$ in $\tau$. Converting back
+to $t$ gives the reverse SDE. Anderson's result is stronger: it matches whole paths, not only marginals
+<Cite id="anderson1982" />.
 </Derivation>
+
+## Scores, velocities and flow matching
+
+The probability flow ODE moves each point with the velocity
+$\vvec(\xvec, t) = \fvec(\xvec, t) - \tfrac12 g(t)^2 \nabla_{\xvec} \log p_t(\xvec)$. The drift $\fvec$ and the
+diffusion coefficient $g$ are fixed by the forward SDE, so a learned score gives a learned velocity and the reverse is
+also true. <NoteLink to="flow-matching" /> trains the velocity directly, by regression onto the velocity of a chosen
+path from noise to each data point, most often a straight line <Cite id="lipman2023" />. With a Gaussian path, flow
+matching and score matching learn the same family of models in different parameterisations, with different weights on
+the noise levels. <NoteLink to="stochastic-interpolants" /> write both as choices of the coefficients of one interpolant
+between noise and data, learn its velocity and its score by regression, and sample it by an ODE or by a family of SDEs
+with the same marginals <Cite id="albergo2023unifying" />.
+
+Which noise levels a model is trained on, how the network's output is parameterised, how the loss weights the levels and
+which solver samples it are separate choices. <NoteLink to="diffusion-design-space" /> sets them out one at a time,
+following Karras et al. <Cite id="karras2022" />.
 
 ## Worked example
 
-For a Gaussian $p = \Gauss(\mu, \sigma^2)$ in one dimension the score is $s(x) = -(x - \mu)/\sigma^2$: it points
-towards the mean with strength proportional to the distance.
+For a Gaussian $p = \Gauss(\mu, \sigma^2)$ in one dimension the score is $s(x) = -(x - \mu)/\sigma^2$: it points towards
+the mean with strength proportional to the distance.
 
-- **Langevin step.** For $p = \Gauss(0, 1)$, start at $x = 2$ with $\eta = 0.1$ and noise draw $z = 0.5$. The update
-  is $x = 2 + 0.05 \times (-2) + \sqrt{0.1} \times 0.5 = 2 - 0.1 + 0.158 = 2.058$. The drift moves the sample towards
-  the mode; this noise draw happens to push it further out.
+- **Langevin step.** For $p = \Gauss(0, 1)$, start at $x = 2$ with $\eta = 0.1$ and noise draw $z = 0.5$. The update is
+  $x = 2 + 0.05 \times (-2) + \sqrt{0.1} \times 0.5 = 2 - 0.1 + 0.158 = 2.058$. The drift moves the sample towards the
+  mode; this noise draw happens to push it further out.
 - **Denoising target.** With $\sigma = 0.5$, a clean point $x = 1$ and $\epsilon = 0.4$, the noisy input is
   $\tilde{x} = 1.2$ and the regression target is $-\epsilon/\sigma = -0.8$.
-- **Score of the smoothed density.** If the data are $\Gauss(0, 1)$, the perturbed density is $\Gauss(0, 1 + \sigma^2)
-  = \Gauss(0, 1.25)$ and its score at $\tilde{x} = 1.2$ is $-1.2/1.25 = -0.96$. The single-sample target $-0.8$
-  differs from it; the average of the target over all clean points consistent with $\tilde{x} = 1.2$ equals $-0.96$.
+- **Score of the smoothed density.** If the data are $\Gauss(0, 1)$, the perturbed density is
+  $\Gauss(0, 1 + \sigma^2) = \Gauss(0, 1.25)$ and its score at $\tilde{x} = 1.2$ is $-1.2/1.25 = -0.96$. The
+  single-sample target $-0.8$ differs from it; the average of the target over all clean points consistent with
+  $\tilde{x} = 1.2$ equals $-0.96$.
 
 ## Pitfalls
 
 - **The trace term does not scale.** Exact score matching needs the Jacobian trace; use denoising or sliced score
   matching for high-dimensional data.
 - **Noise-level design matters.** The largest $\sigma$ must be comparable to the largest distance between data points,
-  or chains stay trapped. Karras et al. showed that noise schedules, loss weights and samplers can be chosen
-  separately, and tuned them jointly for large gains in quality per network evaluation <Cite id="karras2022" />.
+  or chains stay trapped. Karras et al. showed that noise schedules, loss weights and samplers can be chosen separately,
+  and tuned them jointly for large gains in quality per network evaluation <Cite id="karras2022" />. The choices are set
+  out in <NoteLink to="diffusion-design-space" />.
 - **Learned scores are not conservative.** A network output need not be the gradient of any function. Sampling works
   regardless, but the energy interpretation is only approximate.

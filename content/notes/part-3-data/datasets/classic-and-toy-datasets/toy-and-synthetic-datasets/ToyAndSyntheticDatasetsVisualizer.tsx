@@ -1,35 +1,27 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+
+type Mode = 'two_moons' | 'concentric_circles' | 'swiss_roll_unfolding'
+
+const MODE_OPTIONS: { value: Mode; label: string }[] = [
+  {
+    value: 'two_moons',
+    label: 'Two Moons: Interlocking Non-Convex Manifolds vs Noise Level σ',
+  },
+  {
+    value: 'concentric_circles',
+    label: 'Concentric Circles: Planar Non-Separability vs Radial Basis Transform',
+  },
+  {
+    value: 'swiss_roll_unfolding',
+    label: 'Swiss Roll: Geodesic Manifold Distance vs Euclidean Shortcut (Tenenbaum 2000)',
+  },
+]
 
 export function ToyAndSyntheticDatasetsVisualizer() {
-  const state = useFigureState({
-    mode: choice<'two_moons' | 'concentric_circles' | 'swiss_roll_unfolding'>(
-      [
-        {
-          value: 'two_moons',
-          label: 'Two Moons: Interlocking Non-Convex Manifolds vs Noise Level σ',
-        },
-        {
-          value: 'concentric_circles',
-          label: 'Concentric Circles: Planar Non-Separability vs Radial Basis Transform',
-        },
-        {
-          value: 'swiss_roll_unfolding',
-          label: 'Swiss Roll: Geodesic Manifold Distance vs Euclidean Shortcut (Tenenbaum 2000)',
-        },
-      ],
-      'two_moons',
-      { label: 'synthetic dataset generator' },
-    ),
-    param1: slider(5, 40, 15, {
-      step: 5,
-      label: 'noise level sigma (x0.01) / inner radius r1 / roll turns (tau)',
-    }),
-    param2: slider(1, 5, 3, {
-      step: 1,
-      label: 'sample density N (x100) / separation margin / geodesic neighborhood k',
-    }),
-  })
+  const { values: state, set } = useParams({ mode: 'two_moons' as Mode, param1: 15, param2: 3 })
 
   const { mode, param1, param2 } = state
 
@@ -139,31 +131,78 @@ export function ToyAndSyntheticDatasetsVisualizer() {
     }
   }, [mode, param1, param2])
 
-  const axisX = useAxis({ label: results.axisXLabel, range: results.xRange })
-  const axisY = useAxis({ label: results.axisYLabel, range: results.yRange })
+  const t = useTokens()
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          points([{ name: 'Class 0 / Layer 1', x: results.x1, y: results.y1, colour: t.tab0, size: 8 }]),
+          ...(mode === 'swiss_roll_unfolding'
+            ? [
+                lines([
+                  {
+                    name: 'Geodesic Manifold Distance',
+                    x: results.x2,
+                    y: results.y2,
+                    colour: t.tab1,
+                    width: 2.0,
+                    dash: 'dashed',
+                  },
+                ]),
+              ]
+            : [points([{ name: 'Class 1 / Outer Layer', x: results.x2, y: results.y2, colour: t.tab1, size: 8 }])]),
+        ],
+        {
+          figure: fig,
+          title: 'Geometric Manifold Configuration and Class Separation',
+          x: { label: results.axisXLabel, limits: results.xRange },
+          y: { label: results.axisYLabel, limits: results.yRange },
+        },
+      ),
+    [mode, results, t],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Toy and Synthetic Datasets: Manifold Geometry, Noise Margins, and Dimensionality"
-      state={state}
-      hoverReadout={false}
-      readouts={
+      controls={
         <>
-          <Readout label="Synthetic Setup" value={results.stat1} />
-          <Readout label="Boundary Characteristic" value={results.stat2} />
-          <Readout label="Linear Separability" value={results.stat3} />
-          <Readout label="Manifold Insight" value={results.insight} />
+          <Select
+            label="synthetic dataset generator"
+            value={state.mode}
+            options={MODE_OPTIONS}
+            onChange={(v) => set({ mode: v })}
+          />
+          <NumberField
+            label="noise level sigma (x0.01) / inner radius r1 / roll turns (tau)"
+            value={state.param1}
+            onChange={(v) => set({ param1: v })}
+            min={5}
+            max={40}
+            step={5}
+            integer
+          />
+          <NumberField
+            label="sample density N (x100) / separation margin / geodesic neighborhood k"
+            value={state.param2}
+            onChange={(v) => set({ param2: v })}
+            min={1}
+            max={5}
+            step={1}
+            integer
+          />
         </>
       }
+      readouts={[
+        { label: 'Synthetic Setup', value: results.stat1 },
+        { label: 'Boundary Characteristic', value: results.stat2 },
+        { label: 'Linear Separability', value: results.stat3 },
+        { label: 'Manifold Insight', value: results.insight },
+      ]}
     >
-      <Plot x={axisX} y={axisY} title="Geometric Manifold Configuration and Class Separation">
-        <Points name="Class 0 / Layer 1" x={results.x1} y={results.y1} slot={0} size={8} />
-        {mode === 'swiss_roll_unfolding' ? (
-          <Curve name="Geodesic Manifold Distance" x={results.x2} y={results.y2} slot={1} dashed width={2.0} />
-        ) : (
-          <Points name="Class 1 / Outer Layer" x={results.x2} y={results.y2} slot={1} size={8} />
-        )}
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

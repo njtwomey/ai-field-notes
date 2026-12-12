@@ -2,27 +2,154 @@
 title: 'Tuning gradient boosting'
 kind: technique
 summary: 'The learning rate, number of trees, depth or leaf count, row and column subsampling and leaf penalties interact. Early stopping on validation loss fixes the number of trees for a given learning rate; depth and penalties are searched next, and the rate is lowered last.'
-tags: [boosting, model-selection, hyperparameters]
+tags: [boosting, model-selection, hyperparameters, worked-example]
 aliases: ['boosting hyperparameters', 'early stopping for boosting']
 requires: [gradient-boosting, cross-validation]
-related: [second-order-boosting, histogram-gradient-boosting, hyperparameter-search, early-stopping]
-references: []
-status: stub
-updated: 2026-10-17
+related: [second-order-boosting, histogram-gradient-boosting, hyperparameter-search, early-stopping, random-search, bayesian-optimisation, multi-fidelity-hyperparameter-optimisation]
+references: [friedman2001, friedman2002, hastie2009, zhang2005boosting, probst2019tunability, xgboostparams, lightgbmtuning, sklearnhgb]
+status: draft
+updated: 2026-12-11
 ---
 
+import { TuningCurves } from './TuningCurves'
+
 <Definition>
-To be written.
+**Tuning gradient boosting** chooses the settings of a boosted tree ensemble that the training loss does not fix: the
+<Gloss name="learning-rate">learning rate</Gloss> $\nu$, the number of rounds $M$, the size of each tree, the fractions
+of rows and columns each tree sees, and the penalties on leaves. The standard recipe fixes a moderate $\nu$, lets
+<NoteLink to="early-stopping">early stopping</NoteLink> on a validation loss choose $M$, searches the tree size,
+sampling fractions and penalties with $M$ chosen that way inside each trial, and finally lowers $\nu$ and raises $M$ for
+the model that is kept.
 </Definition>
 
 ## Problem
 
+<NoteLink to="gradient-boosting">Gradient boosting</NoteLink> drives the training loss towards zero as rounds
+accumulate, so the training loss cannot choose any of its own capacity settings. A boosted model has between five and
+ten settings that matter, they interact, and one fit can take minutes. A full grid over seven settings with four values
+each is 16,384 fits; most of them are wasted on combinations that a little understanding rules out. The settings fall
+into four groups with distinct roles, and the order in which they are tuned can exploit that.
+
 ## Mechanism
+
+### The settings and what they control
+
+**Learning rate and number of rounds.** Each round adds $\nu$ times a tree. To first order the fit depends on the
+product $\nu M$: halving $\nu$ roughly doubles the rounds needed to reach the same training loss. Smaller steps give a
+smoother path through the space of models. Friedman found that $\nu \le 0.1$ gave lower test error at the best $M$ than
+larger rates <Cite id="friedman2001" />. In a benchmark over many data sets, Probst and colleagues found the learning
+rate one of the two most tunable settings of <Gloss name="xgboost" />, and the number of rounds and the learning rate to
+gain little from joint tuning, because they substitute for each other <Cite id="probst2019tunability" />.
+
+**Tree size.** A tree of depth $D$, or with $J$ leaves, can represent interactions among at most $D$, or $J - 1$,
+features. Depth 1 gives an <NoteLink to="generalised-additive-model">additive model</NoteLink>. Depths 4 to 8, or 8 to
+64 leaves, suit most problems <Cite id="hastie2009" />. Depth-wise libraries (XGBoost, `max_depth` 6 by default) and
+leaf-wise ones (LightGBM and scikit-learn's histogram booster, 31 leaves) expose different knobs for the same idea. The
+minimum leaf size, or minimum Hessian per leaf, bounds how few rows a leaf can describe.
+
+**Randomisation.** Fitting each tree on a fraction of the rows, drawn without replacement, is stochastic gradient
+boosting; Friedman found fractions near $0.5$ improved accuracy and halved the cost of each tree
+<Cite id="friedman2002" />. Sampling a fraction of the columns per tree or per split decorrelates trees, as in a
+<NoteLink to="random-forest">random forest</NoteLink>, and helps when many features are redundant.
+
+**Penalties.** The L2 penalty $\lambda$ on leaf values, the L1 penalty $\alpha$ and the minimum gain per split
+$\gamma$ of <NoteLink to="second-order-boosting">second-order boosting</NoteLink> shrink or remove leaves that the
+data support weakly. They matter most with small data and deep trees.
+
+### Early stopping chooses the rounds
+
+For a fixed setting of everything else, the validation loss as a function of $M$ falls, flattens and then rises slowly.
+**Early stopping** trains with a large maximum $M$, evaluates the validation loss after every round, and stops once it
+has not improved on its best value for $p$ consecutive rounds, the **patience**. The model kept is the one at the best
+round. Fitting one model with early stopping costs one fit, against one fit per candidate $M$ in a grid; the curve for
+every $M$ comes free because the model at round $m$ is a prefix of the model at round $M$. Zhang and Yu show that
+boosting stopped at a suitable data-dependent round is consistent, which makes the number of rounds a regulariser of
+the same standing as a penalty <Cite id="zhang2005boosting" />.
+
+The validation rows can be a single held-out split, which scikit-learn's histogram booster uses by default above 10,000
+rows <Cite id="sklearnhgb" />, or the folds of <NoteLink to="cross-validation">cross-validation</NoteLink>: each fold's
+curve is recorded, the curves are averaged, and $M$ is the minimiser of the average.
+
+### A search order
+
+The groups are close to separable once $M$ is chosen by early stopping inside every trial, so a sequential search works:
+
+1. Fix $\nu = 0.1$ and a generous maximum $M$ with early stopping (patience 20 to 50 rounds, or about a tenth of the
+   expected $M$).
+2. Search tree size (depth 3 to 10, or 15 to 255 leaves) together with the minimum leaf size.
+3. Search row and column fractions (0.5 to 1) and the penalties ($\lambda$ on a log scale from $10^{-3}$ to 10,
+   $\gamma$ from 0 upwards in units of the loss).
+4. Lower $\nu$ to between $0.01$ and $0.05$, retrain with early stopping, and keep that model.
+
+Steps 2 and 3 are better done jointly by <NoteLink to="random-search">random search</NoteLink> or
+<NoteLink to="bayesian-optimisation">Bayesian optimisation</NoteLink> than by a grid, because only a few of the settings
+matter on any one data set <Cite id="probst2019tunability" />. <NoteLink to="successive-halving">Successive
+halving</NoteLink> and other <NoteLink to="multi-fidelity-hyperparameter-optimisation">multi-fidelity methods</NoteLink>
+fit boosting well: the number of rounds is a natural fidelity.
+
+<TuningCurves />
 
 ## Worked example
 
+The data are Friedman's first problem: ten uniform features, $y = 10\sin(\pi x_1 x_2) + 20(x_3 - 0.5)^2 + 10x_4 + 5x_5$
+plus Gaussian noise of variance 1, with 500 training rows, 500 validation rows and 2000 test rows. The models are
+squared-loss gradient boosting with patience 50 and up to 1200 rounds.
+
+| $\nu$ | depth | best round | validation <Gloss name="mse" /> | test MSE at that round |
+| --- | --- | --- | --- | --- |
+| 0.1 | 2 | 330 | 2.56 | 2.41 |
+| 0.1 | 4 | 374 | 2.54 | 2.57 |
+| 0.03 | 2 | 1176 | 2.46 | 2.36 |
+| 0.03 | 4 | 1045 | 2.62 | 2.62 |
+
+Four things follow from the table.
+
+- **Rounds scale with the rate.** Dividing $\nu$ by $3.3$ moved the best round of the depth-2 model from 330 to 1176,
+  a factor of $3.6$.
+- **The smaller rate is slightly better.** At its best round the $\nu = 0.03$ model has test MSE $2.36$ against
+  $2.41$, a 2% improvement for 3.6 times the training cost.
+- **Depth beyond the interactions is wasted.** The target has one two-way interaction, $\sin(\pi x_1 x_2)$. Depth 2
+  can represent it; depth 4 adds capacity the target does not use and does worse at both rates.
+- **Patience matters.** With patience 50, the $\nu = 0.1$, depth-4 run stopped at round 129 (test MSE $2.59$) after a
+  plateau, although its validation error later fell to its minimum at round 374 (test MSE $2.57$). A noisy, flat
+  validation curve needs a longer patience or a smoother estimate from cross-validation.
+
+The test MSE stays well above the noise variance of 1 because 500 rows are not enough to pin down the sine
+interaction.
+
 ## Cost
+
+A fit with early stopping costs about $M^\star$ trees, where $M^\star$ is the best round plus the patience. Since
+$M^\star$ scales like $1/\nu$, the learning rate sets the cost of every trial in a search. Tuning at $\nu = 0.1$ and
+lowering it once at the end keeps the search cheap: a search of 50 trials at $\nu = 0.1$ followed by one fit at
+$\nu = 0.02$, five times as long, costs as much as 55 trials at $\nu = 0.1$, against 250 if the whole search ran at
+$\nu = 0.02$. Cross-validation multiplies every trial by the number of folds. Histogram boosters (see
+<NoteLink to="histogram-gradient-boosting">histogram-based gradient boosting</NoteLink>) lower the cost of each round,
+which is what makes searches of hundreds of trials affordable on large data.
 
 ## Trade-offs
 
+- **Lower learning rate against compute.** The gain from lowering $\nu$ below $0.05$ is usually a few per cent of the
+  loss and costs proportionally more rounds at training and prediction time.
+- **Single split against cross-validation.** A single validation split is cheap but gives a noisy curve on small data,
+  which makes the stopping round, and the comparison between trials, noisy. Cross-validated curves cost $K$ fits.
+- **Library defaults against tuning.** The defaults (XGBoost: $\nu = 0.3$, depth 6, $\lambda = 1$; LightGBM:
+  $\nu = 0.1$, 31 leaves, at least 20 rows per leaf) are reasonable starting points <Cite id="xgboostparams" />
+  <Cite id="lightgbmtuning" />. Tuning gains most where the data differ from what the defaults assume: very small or
+  very large data, many irrelevant features, strong <NoteLink to="class-imbalance">class imbalance</NoteLink>.
+
 ## Pitfalls
+
+- **Stopping on the test set.** The rows that choose $M$ are validation rows. Reporting their error, or stopping on the
+  test set, gives an optimistic estimate. Keep a test set the tuning never sees, or use
+  <NoteLink to="nested-cross-validation">nested cross-validation</NoteLink>.
+- **Refitting on more data with the same $M$.** A model refitted on training plus validation rows has more data per
+  round and its best round moves later. A common correction scales $M$ by the ratio of the sizes; averaging the fold
+  models of cross-validation avoids the refit altogether.
+- **Stopping on the wrong metric.** Early stopping watches one number. Stopping on the log loss when the model is
+  judged by ranking quality (AUC), or the other way round, picks a different $M$. Stop on the metric that is reported,
+  or on a proper loss when probabilities are used downstream.
+- **Penalties on the wrong scale.** $\gamma$ and the minimum Hessian per leaf are in units of the summed loss and its
+  curvature, so their useful range changes with the loss, the row weights and the number of rows.
+- **Tuning on a resampled imbalanced set.** Over- or under-sampling for training changes the base rate the trees see;
+  the validation set must keep the true class proportions.

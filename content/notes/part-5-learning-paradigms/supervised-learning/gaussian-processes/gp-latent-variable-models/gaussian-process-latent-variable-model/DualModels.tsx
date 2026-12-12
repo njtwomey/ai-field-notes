@@ -1,5 +1,6 @@
-import { Diagram, Figure } from 'aifn-render'
-import type { DiagramSpec } from 'aifn-render'
+import { FigureFrame } from 'omai-render/react'
+import { Diagram } from '@/components/diagram/Diagram'
+import type { DiagramSpec } from '@/components/diagram/types'
 
 const spec: DiagramSpec = {
   nodes: [
@@ -56,11 +57,14 @@ const spec: DiagramSpec = {
 /** Probabilistic PCA and the GP-LVM as graphical models: which variable is integrated out and which is optimised. */
 export function DualModels() {
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
+      exportFormats={[]}
       title="Two ways to make PCA probabilistic"
       caption="Shaded nodes are observed. Dashed nodes are integrated out; highlighted nodes are optimised. Probabilistic PCA integrates out the latent point of each observation and optimises the shared linear map. The GP-LVM does the opposite: it integrates out the map, under a Gaussian process prior with hyperparameters θ, and optimises one latent point per observation. With a linear kernel both give the principal subspace."
     >
       <Diagram spec={spec} ariaLabel="Graphical models of probabilistic PCA and of the GP-LVM" />
-    </Figure>
+    </FigureFrame>
   )
 }

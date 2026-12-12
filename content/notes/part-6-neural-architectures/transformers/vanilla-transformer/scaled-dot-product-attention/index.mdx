@@ -6,10 +6,10 @@ tags: [deep-learning, transformer, attention, worked-example]
 aliases: [dot-product attention, self-attention, query key value, QKV attention, softmax attention, attention temperature]
 requires: [dot-product, softmax-and-log-sum-exp]
 partOf: [multi-head-attention]
-related: [bahdanau-attention, encoder-decoder-cross-attention, transformer-layer-by-layer, query-key-normalisation-and-logit-soft-capping, positional-encoding]
+related: [attention-as-kernel-smoothing-and-associative-memory, bahdanau-attention, encoder-decoder-cross-attention, transformer-layer-by-layer, query-key-normalisation-and-logit-soft-capping, positional-encoding]
 references: [vaswani2017, luong2015]
 status: draft
-updated: 2026-09-29
+updated: 2026-12-06
 ---
 
 import { ScalingDemo } from './ScalingDemo'
@@ -33,6 +33,15 @@ all be learned. With the keys as stored patterns, the same computation is one up
 <NoteLink to="modern-hopfield-network">modern Hopfield network</NoteLink>, an
 <Gloss name="associative-memory">associative memory</Gloss> with inverse temperature $1/\sqrt{d_k}$.
 
+Read as statistics, attention is <NoteLink to="kernel-regression">kernel regression</NoteLink>. The keys are the inputs,
+the values are the targets, and $\exp(\qvec^\tr\kvec_j / \sqrt{d_k})$ is the kernel, so each output is the
+Nadaraya–Watson estimate of a value at the query: an average of the values with positive weights that sum to 1. Writing
+$\qvec^\tr\kvec = \tfrac{1}{2}\paren{\norm{\qvec}^2 + \norm{\kvec}^2 - \norm{\qvec - \kvec}^2}$ shows that, for keys of
+equal norm, the kernel is a Gaussian in the distance $\norm{\qvec - \kvec}$ with squared bandwidth $\sqrt{d_k}$. Keys of
+different norm carry an extra weight $\exp(\norm{\kvec_j}^2 / 2\sqrt{d_k})$ that favours long keys.
+<NoteLink to="attention-as-kernel-smoothing-and-associative-memory">Attention as kernel smoothing and associative
+memory</NoteLink> works through both readings with numbers.
+
 The <NoteLink to="dot-product">dot product</NoteLink> measures the match. It is large when $\qvec$ and $\kvec_j$ point
 the same way and are long. Row $i$ of the output is
 
@@ -44,7 +53,7 @@ $$
 In **self-attention**, queries, keys and values are all linear projections of the same sequence $\Xmat$:
 $\Qmat = \Xmat \Wmat_Q$, $\Kmat = \Xmat \Wmat_K$, $\Vmat = \Xmat \Wmat_V$. Every position reads from every other
 position. In <NoteLink to="encoder-decoder-cross-attention">cross-attention</NoteLink>, queries come from one sequence
-and keys and values from another, as in the decoder of the encoder–decoder
+and keys and values from another, as in the decoder of the <Gloss name="seq2seq">encoder–decoder</Gloss>
 <NoteLink to="transformer">transformer</NoteLink>.
 
 ## Scaling by the square root of the key dimension

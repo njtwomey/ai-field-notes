@@ -1,28 +1,24 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+
+type VisualizerMode = 'model_collapse' | 'tstr_utility' | 'privacy_tradeoff'
+
+const VISUALIZER_MODES: { value: VisualizerMode; label: string }[] = [
+  { value: 'model_collapse', label: 'Recursive Model Collapse & Tail Erasure (Shumailov 2024)' },
+  { value: 'tstr_utility', label: 'Train on Synthetic, Test on Real (TSTR) Frontier' },
+  { value: 'privacy_tradeoff', label: 'Differential Privacy Epsilon vs Synthetic Utility (Dwork 2014)' },
+]
 
 export function SyntheticDataVisualizer() {
-  const state = useFigureState({
-    visualizerMode: choice<'model_collapse' | 'tstr_utility' | 'privacy_tradeoff'>(
-      [
-        { value: 'model_collapse', label: 'Recursive Model Collapse & Tail Erasure (Shumailov 2024)' },
-        { value: 'tstr_utility', label: 'Train on Synthetic, Test on Real (TSTR) Frontier' },
-        { value: 'privacy_tradeoff', label: 'Differential Privacy Epsilon vs Synthetic Utility (Dwork 2014)' },
-      ],
-      'model_collapse',
-      { label: 'synthesis perspective' },
-    ),
-    recursiveGen: slider(0, 8, 2, {
-      step: 1,
-      label: 'recursive synthetic training generation g (0: Real Data)',
-    }),
-    dpEpsilon: slider(0.5, 10.0, 3.0, {
-      step: 0.5,
-      label: 'differential privacy epsilon budget',
-    }),
+  const { values, set } = useParams({
+    visualizerMode: 'model_collapse' as VisualizerMode,
+    recursiveGen: 2,
+    dpEpsilon: 3.0,
   })
 
-  const { visualizerMode, recursiveGen, dpEpsilon } = state
+  const { visualizerMode, recursiveGen, dpEpsilon } = values
 
   const results = useMemo(() => {
     if (visualizerMode === 'model_collapse') {
@@ -120,70 +116,111 @@ export function SyntheticDataVisualizer() {
     }
   }, [visualizerMode, recursiveGen, dpEpsilon])
 
-  const axisX = useAxis({
-    label: results.axisXLabel,
-    range: results.xRange,
-  })
-
-  const axisY = useAxis({
-    label: results.axisYLabel,
-    range: results.yRange,
-  })
+  const t = useTokens()
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name:
+                visualizerMode === 'model_collapse'
+                  ? 'Original Real Ground Truth (Gen 0)'
+                  : visualizerMode === 'tstr_utility'
+                    ? 'Uncalibrated Generator Baseline'
+                    : 'Membership Inference Re-ID Risk',
+              x: results.x,
+              y: results.baseline,
+              colour: t.tab2,
+              dash: 'dashed',
+              width: 1.8,
+            },
+            {
+              name:
+                visualizerMode === 'model_collapse'
+                  ? 'Recursive Generation Density p_g(x)'
+                  : visualizerMode === 'tstr_utility'
+                    ? 'Calibrated Generator TSTR Accuracy'
+                    : 'Statistical Downstream Utility',
+              x: results.x,
+              y: results.y,
+              colour: t.tab0,
+              width: 2.5,
+            },
+          ]),
+          points([{ name: 'Operating States', x: results.x, y: results.y, colour: t.tab0, size: 7 }]),
+        ],
+        {
+          figure: fig,
+          title: 'Synthesis Characteristic Curve',
+          x: { label: results.axisXLabel, limits: results.xRange },
+          y: { label: results.axisYLabel, limits: results.yRange },
+        },
+      ),
+    [results, visualizerMode, t],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Synthetic Data Dynamics, Model Collapse & Privacy Inspector"
-      state={state}
-      hoverReadout={false}
-      caption="Evaluating synthetic data generation mechanics: Autophagous recursive model collapse and tail event erasure across generations, Train on Synthetic Test on Real (TSTR) utility frontiers, and Differential Privacy trade-offs."
-      readouts={
+      caption={
+        'Evaluating synthetic data generation mechanics: Autophagous recursive model collapse and tail event erasure across generations, Train on Synthetic Test on Real (TSTR) utility frontiers, and Differential Privacy trade-offs.'
+      }
+      controls={
         <>
-          <Readout label="Generation / Setting" value={results.stat1} />
-          <Readout label="Preservation State" value={results.stat2} />
-          <Readout label="Integrity Metric" value={results.stat3} />
-          <Readout
-            label="Methodological Directive"
-            value={results.warning}
-            color={
-              (visualizerMode === 'model_collapse' && recursiveGen >= 5) ||
-              (visualizerMode === 'privacy_tradeoff' && dpEpsilon > 6.0)
-                ? 'var(--red-600)'
-                : 'var(--emerald-600)'
-            }
+          <Select
+            label="synthesis perspective"
+            value={visualizerMode}
+            options={VISUALIZER_MODES}
+            onChange={(v) => set({ visualizerMode: v })}
+          />
+          <NumberField
+            label="recursive synthetic training generation g (0: Real Data)"
+            value={recursiveGen}
+            onChange={(v) => set({ recursiveGen: v })}
+            min={0}
+            max={8}
+            step={1}
+            integer
+          />
+          <NumberField
+            label="differential privacy epsilon budget"
+            value={dpEpsilon}
+            onChange={(v) => set({ dpEpsilon: v })}
+            min={0.5}
+            max={10.0}
+            step={0.5}
           />
         </>
       }
+      readouts={[
+        { label: 'Generation / Setting', value: results.stat1 },
+        { label: 'Preservation State', value: results.stat2 },
+        { label: 'Integrity Metric', value: results.stat3 },
+        {
+          label: (
+            <>
+              <span
+                aria-hidden
+                className="mr-1.5 inline-block size-2 rounded-full"
+                style={{
+                  background:
+                    (visualizerMode === 'model_collapse' && recursiveGen >= 5) ||
+                    (visualizerMode === 'privacy_tradeoff' && dpEpsilon > 6.0)
+                      ? t.tab7
+                      : t.tab2,
+                }}
+              />
+              Methodological Directive
+            </>
+          ),
+          value: results.warning,
+        },
+      ]}
     >
-      <Plot x={axisX} y={axisY} title="Synthesis Characteristic Curve">
-        <Curve
-          name={
-            visualizerMode === 'model_collapse'
-              ? 'Original Real Ground Truth (Gen 0)'
-              : visualizerMode === 'tstr_utility'
-                ? 'Uncalibrated Generator Baseline'
-                : 'Membership Inference Re-ID Risk'
-          }
-          x={results.x}
-          y={results.baseline}
-          slot={2}
-          dashed
-          width={1.8}
-        />
-        <Curve
-          name={
-            visualizerMode === 'model_collapse'
-              ? 'Recursive Generation Density p_g(x)'
-              : visualizerMode === 'tstr_utility'
-                ? 'Calibrated Generator TSTR Accuracy'
-                : 'Statistical Downstream Utility'
-          }
-          x={results.x}
-          y={results.y}
-          slot={0}
-          width={2.5}
-        />
-        <Points name="Operating States" x={results.x} y={results.y} slot={0} size={7} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

@@ -1,14 +1,24 @@
 ---
 title: Anomaly detection
 kind: overview
-summary: 'Anomaly detection finds observations that do not fit the pattern of the rest. A detector assigns each point a score $s(\xvec)$, higher for less typical points, and flags points whose score exceeds a threshold $\tau$ chosen for an acceptable false-alarm rate.'
+summary: 'Anomaly detection scores each observation by how atypical it is and flags scores above a threshold set for a false-alarm rate. Scores come from statistical tests, neighbour distances and densities, isolation forests, one-class boundaries, reconstruction error and deep features.'
 tags: [anomaly-detection, unsupervised]
 aliases: [outlier detection, novelty detection, anomaly score, outlier]
-related: [change-point-detection, matrix-profile, class-imbalance]
-references: [chandola2009, hawkins1980, aggarwal2017, grubbs1969]
+related:
+  [
+    change-point-detection,
+    matrix-profile,
+    class-imbalance,
+    density-estimation,
+    robust-covariance-estimation,
+    anomaly-detection-datasets,
+  ]
+references: [chandola2009, hawkins1980, aggarwal2017, grubbs1969, campos2016, han2022adbench, ruff2021]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-12
 ---
+
+import { ScoreThreshold } from './ScoreThreshold'
 
 <Definition>
 An anomaly (outlier) is an observation that deviates so much from the other observations as to arouse suspicion that it
@@ -26,9 +36,9 @@ Chandola, Banerjee and Kumar sort anomalies into three kinds <Cite id="chandola2
 - **Contextual anomaly.** An observation is unusual in its context but would be normal in another. The context is
   given by contextual attributes such as time or location. A temperature of 25 °C is normal in July in Dublin and
   anomalous in January.
-- **Collective anomaly.** A group of observations is unusual together, although each member may be normal on its own.
-  A flat stretch in an electrocardiogram contains only normal voltage values, but a flat stretch lasting two seconds
-  is anomalous.
+- **Collective anomaly.** A group of observations is unusual together, although each member may be normal on its own. A
+  flat stretch in an <Gloss name="ecg">electrocardiogram</Gloss> contains only normal voltage values, but a flat stretch
+  lasting two seconds is anomalous.
 
 Contextual and collective anomalies are most common in sequences. The note
 <NoteLink to="time-series-anomaly-types" /> treats them for time series.
@@ -45,11 +55,15 @@ The labels available at training time decide which methods apply.
   and <NoteLink to="support-vector-data-description" /> were designed for this setting.
 - **Unsupervised detection (outlier detection).** Training data are unlabelled and contain an unknown fraction of
   anomalies, the contamination. The detector must be robust to the anomalies it is trying to find. Robust statistics
-  such as the median absolute deviation and the minimum covariance determinant were designed for this setting.
+  such as the median absolute deviation and the
+  <NoteLink to="robust-covariance-estimation">minimum covariance determinant</NoteLink> were designed for this setting.
+- **Out-of-distribution detection.** A classifier has been trained on labelled examples of $K$ classes. The detector
+  flags test inputs that belong to none of the $K$ classes, using the classifier's logits or features as the score.
+  <NoteLink to="out-of-distribution-detection" /> covers the scores in use.
 
-Most detectors can be used in either of the last two settings. The difference matters for fitting: an estimate of
-normality fitted to contaminated data is pulled toward the anomalies, which lowers their scores. This effect is called
-masking.
+Most detectors can be used for both novelty detection and outlier detection. The difference matters for fitting: an
+estimate of normality fitted to contaminated data is pulled toward the anomalies, which lowers their scores. This effect
+is called masking.
 
 ## Score, then threshold
 
@@ -63,34 +77,55 @@ The threshold sets the operating point. Three rules are common.
 
 1. **A probability model of the score.** If the score of a normal observation has a known distribution, $\tau$ is its
    $(1 - \alpha)$ quantile and the false-alarm rate is $\alpha$. A squared Mahalanobis distance of a Gaussian
-   observation in $p$ dimensions has a $\ChiSq(p)$ distribution, for example.
+   observation in $p$ dimensions has a $\ChiSq(p)$ distribution, for example
+   (<NoteLink to="mahalanobis-distance-outliers" />). <NoteLink to="grubbs-test" /> applies the same rule to the most
+   extreme value of a Gaussian sample.
 2. **An assumed contamination.** If a fraction $\nu$ of the data is expected to be anomalous, $\tau$ is the empirical
    $(1 - \nu)$ quantile of the training scores. The one-class SVM builds $\nu$ into its training objective.
-3. **A model of the score's tail.** Extreme value theory fits a generalised Pareto distribution to the largest scores
-   and extrapolates to quantiles beyond the observed data.
+3. **A model of the score's tail.** <NoteLink to="extreme-value-theory-for-anomalies">Extreme value theory</NoteLink>
+   fits a generalised Pareto distribution to the largest scores and extrapolates to quantiles beyond the observed data.
 
 The false-alarm rate is set per observation. A detector with a false-alarm rate of $10^{-3}$ that scores one million
 events per day raises about 1,000 false alarms per day. When anomalies are rarer than false alarms, most alarms are
 false.
+
+The share of alarms that are anomalies, the precision, follows from three numbers: the anomaly rate $\pi$, the
+detection rate $r$ (the share of anomalies above $\tau$) and the false-alarm rate $\alpha$. Among $N$ events,
+$N \pi r$ alarms are true and $N (1 - \pi) \alpha$ are false, so the precision is
+$\pi r / (\pi r + (1 - \pi) \alpha)$.
+
+<ScoreThreshold />
+
+In the figure, the k-nearest-neighbour distance with $\tau$ at the 95th percentile of the training scores flags
+$\alpha = 5.0\,\%$ of held-out normal points and detects $r = 68\,\%$ of the anomalies. At $\pi = 0.01$, one
+million events contain 10,000 anomalies. The detector raises $10^6 \times 0.01 \times 0.68 = 6{,}800$ true alarms and
+$10^6 \times 0.99 \times 0.050 = 49{,}500$ false ones, a precision of 12 %. At $\pi = 0.001$ the precision falls to
+1.3 %. Moving $\tau$ up lowers $\alpha$ and $r$ together; how fast each falls depends on how far apart the two score
+distributions lie, which is what the detector controls.
 
 ## Families of detectors
 
 | Family                                                                        | Score                                               | Assumes                                  | Good at                                     | Weak at                                     |
 | ----------------------------------------------------------------------------- | --------------------------------------------------- | ---------------------------------------- | ------------------------------------------- | ------------------------------------------- |
 | <NoteLink to="z-score-and-robust-outlier-detection">Robust z-score</NoteLink> | $\abs{x - \operatorname{med}} / (1.4826\,\text{MAD})$ | one variable, symmetric bulk             | univariate data, fast screening             | multivariate structure                      |
-| <NoteLink to="mahalanobis-distance-outliers">Mahalanobis distance</NoteLink>   | $(\xvec - \muvec)^\top \Sigmamat^{-1} (\xvec - \muvec)$ | elliptical, unimodal bulk             | correlated variables                        | several clusters, $p$ near $n$              |
+| <NoteLink to="mahalanobis-distance-outliers">Mahalanobis distance</NoteLink>   | $(\xvec - \muvec)\transpose \Sigmamat^{-1} (\xvec - \muvec)$ | elliptical, unimodal bulk             | correlated variables                        | several clusters, $p$ near $n$              |
+| <NoteLink to="histogram-based-and-copula-outlier-scores">HBOS, COPOD and ECOD</NoteLink> | sum over features of $-\log$ a histogram density or a tail probability | features are independent | many features, no tuning, linear cost | anomalies visible only in combinations of features |
 | <NoteLink to="k-nearest-neighbour-anomaly-score">k-NN distance</NoteLink>      | distance to the $k$-th nearest neighbour            | anomalies are isolated                   | any shape of normal data                    | clusters of different density               |
 | <NoteLink to="local-outlier-factor" />                                        | neighbours' density over own density                | density varies smoothly within a cluster | clusters of different density               | high dimensions, cost $O(n^2)$              |
+| <NoteLink to="density-model-anomaly-detection">Density model</NoteLink> | $-\log \hat{p}(\xvec)$ under a kernel estimate, mixture or flow | the model family fits normal data | probabilistic thresholds, model comparison by likelihood | deep likelihoods that favour simple unseen inputs |
 | <NoteLink to="isolation-forest" />                                            | mean depth at which random cuts isolate the point   | anomalies are few and different          | large $n$, many features, speed             | anomalies hidden between axis-aligned cuts  |
 | <NoteLink to="one-class-support-vector-machine">One-class SVM</NoteLink>                         | signed distance to a kernel boundary                | normal data fill a region                | novelty detection, smooth boundaries        | kernel width choice, large $n$              |
 | <NoteLink to="principal-component-reconstruction-error">PCA residual</NoteLink>               | squared distance to the principal subspace          | normal data lie near a linear subspace   | process monitoring, many correlated sensors | nonlinear structure                         |
 | <NoteLink to="autoencoder-anomaly-detection">Autoencoder</NoteLink>           | reconstruction error                                | normal data lie near a learned manifold  | images, spectra, high-dimensional signals   | anomalies that reconstruct well             |
 | <NoteLink to="deep-anomaly-detection">Deep one-class and pretrained features</NoteLink> | distance to a centre or to normal data in a learned feature space | a network can learn or borrow features that separate normal data | images, defects, high-dimensional signals | feature collapse, domains unlike the pretraining data |
-| <NoteLink to="forecast-residual-anomaly-detection">Forecast residual</NoteLink> | standardised one-step forecast error               | a forecasting model fits normal behaviour | time series with trend and seasonality      | anomalies the model adapts to               |
+| <NoteLink to="out-of-distribution-detection">Out-of-distribution score</NoteLink> | low maximum softmax probability, high energy of the logits, or feature distance | a trained classifier's outputs separate known classes from the rest | inputs to a deployed classifier | inputs the classifier is confidently wrong about |
+| <NoteLink to="forecast-residual-anomaly-detection">Forecast residual</NoteLink> | standardised one-step forecast error               | a forecasting model fits normal behaviour | <NoteLink to="time-series">time series</NoteLink> with trend and seasonality      | anomalies the model adapts to               |
 
 No family dominates. Benchmark studies find that the ranking of detectors changes from data set to data set
-<Cite id="campos2016" />. Ensembles that combine several detectors reduce the risk of choosing a poor one
-(<NoteLink to="anomaly-detector-ensembles" />).
+<Cite id="campos2016" /> <Cite id="han2022adbench" />. A detector does well when its notion of normality matches the
+kind of anomaly in the data: <NoteLink to="comparing-anomaly-detectors" /> runs eight detectors on local, global,
+dependency and clustered anomalies and finds a different winner for each kind. Ensembles that combine several detectors
+reduce the risk of choosing a poor one (<NoteLink to="anomaly-detector-ensembles" />).
 
 ## Evaluation
 
@@ -98,6 +133,7 @@ Detectors are evaluated with labelled benchmark data. Because anomalies are rare
 and the <Gloss name="auprc">area under the precision-recall curve</Gloss> carry more information than accuracy or the
 <Gloss name="auroc">area under the ROC curve</Gloss>. Time-series benchmarks add problems of their own, such as
 point-adjusted scoring and mislabelled segments. The note <NoteLink to="evaluating-anomaly-detectors" /> covers these.
+Public benchmark collections are listed in <NoteLink to="anomaly-detection-datasets" />.
 
 ## Pitfalls
 
@@ -110,3 +146,41 @@ point-adjusted scoring and mislabelled segments. The note <NoteLink to="evaluati
   the anomalies look normal.
 - **Features decide what can be found.** An anomaly in the timing of events cannot be found from a feature set that
   records only their amounts.
+
+## How the notes fit together
+
+The chapter has eight parts. Each one develops one family of scores, or the evaluation that compares them.
+
+- <NoteLink to="statistical-outlier-detection" /> is the place to start. It fits a distribution and flags improbable
+  values: z-scores and robust z-scores, Grubbs' test, Mahalanobis distances with robust covariance, per-feature
+  histogram and tail scores, and extreme value theory for thresholds.
+- <NoteLink to="density-and-distance-anomaly-scores" /> drops the parametric distribution. It scores a point by the
+  sparsity of the data around it: the distance to the $k$-th neighbour, the local outlier factor and the negative
+  log-likelihood of a fitted density model.
+- <NoteLink to="isolation-forest" /> scores a point by how few random cuts separate it from the rest, without distances
+  or densities. <NoteLink to="anomaly-detector-ensembles" /> combines the scores of several detectors.
+- <NoteLink to="one-class-support-vector-machine" /> and <NoteLink to="support-vector-data-description" /> learn a
+  boundary around the normal data in a kernel feature space rather than a density.
+- <NoteLink to="principal-component-reconstruction-error" /> and <NoteLink to="autoencoder-anomaly-detection" /> score a
+  point by how badly a model of normal data reconstructs it.
+- <NoteLink to="deep-anomaly-detection" /> moves the boundary, distance and density ideas into feature spaces that a
+  network learns or borrows from pretraining. It includes <NoteLink to="out-of-distribution-detection" /> for the inputs
+  of a trained classifier.
+- <NoteLink to="time-series-anomaly-types" /> and <NoteLink to="forecast-residual-anomaly-detection" /> treat ordered
+  data, where the context of a value is its time.
+- <NoteLink to="evaluating-anomaly-detectors" /> sets out the metrics, and <NoteLink to="comparing-anomaly-detectors" />
+  applies them to detectors from every family on the same data.
+
+A review by Ruff and co-authors treats shallow and deep detectors together in three groups: probabilistic models,
+one-class classification and reconstruction models <Cite id="ruff2021" />. The statistical and density parts, the
+one-class part and the reconstruction part above match those groups; distance scores and isolation forests sit beside
+them.
+
+## Prerequisites and next steps
+
+The chapter assumes probability distributions and their quantiles, and the
+<NoteLink to="k-nearest-neighbours">nearest-neighbour</NoteLink> and
+<NoteLink to="density-estimation">density estimation</NoteLink> ideas the distance scores build on.
+Anomaly detection in sequences continues in <NoteLink to="change-point-detection" />, which finds lasting changes rather
+than single unusual values, and in the <NoteLink to="matrix-profile" />, which finds unusual subsequences. When some
+anomalies are labelled, the problem becomes classification under <NoteLink to="class-imbalance" />.

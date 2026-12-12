@@ -1,28 +1,168 @@
 ---
 title: 'Probabilistic soft logic'
 kind: technique
-summary: 'Probabilistic soft logic gives atoms truth values in $[0, 1]$ and relaxes weighted rules with Łukasiewicz logic, so each rule becomes a hinge loss on its distance to satisfaction. The resulting hinge-loss Markov random field has convex MAP inference (Bach et al.).'
-tags: [logic, statistical-relational-learning, graphical-models]
-aliases: ['PSL', 'hinge-loss Markov random field']
+summary: 'Probabilistic soft logic gives atoms truth values in $[0, 1]$ and relaxes weighted rules with Łukasiewicz logic, so each ground rule becomes a hinge loss on its distance to satisfaction. The resulting hinge-loss Markov random field has convex MAP inference.'
+tags: [logic, statistical-relational-learning, graphical-models, worked-example]
+aliases: ['PSL', 'hinge-loss Markov random field', 'HL-MRF', 'distance to satisfaction']
 requires: [markov-logic-networks]
-related: [fuzzy-logic-relaxations, convex-sets-and-functions]
-references: []
-status: stub
-updated: 2026-10-17
+related: [fuzzy-logic-relaxations, convex-sets-and-functions, logic-tensor-networks, markov-random-field, statistical-relational-learning, constrained-optimisation]
+references: [bach2017hlmrf, pryor2023neupsl, richardson2006mln, deraedt2016starai]
+status: draft
+updated: 2026-12-05
 ---
 
+import { SoftLogicMap } from './SoftLogicMap'
+
 <Definition>
-To be written.
+
+A **probabilistic soft logic** program is a set of weighted first-order rules
+$w_r : B_1 \land \dots \land B_k \rightarrow H_1 \lor \dots \lor H_l$ whose ground atoms take **soft truth values** in
+$[0, 1]$ <Cite id="bach2017hlmrf" />. Each ground rule $r$ has a **distance to satisfaction** under the Łukasiewicz
+connectives,
+
+$$
+d_r(\yvec) = \max\paren{0, \; \sum_{i=1}^{k} y_{B_i} - (k - 1) - \sum_{j=1}^{l} y_{H_j}},
+$$
+
+where $y_a$ is the truth value of atom $a$. Over unknown truth values $\yvec \in [0, 1]^n$ given observed ones $\xvec$,
+the rules define a **hinge-loss Markov random field**
+
+$$
+p(\yvec \mid \xvec) = \frac{1}{Z(\xvec)} \exp\paren{-\sum_r w_r \, d_r(\yvec)^{\rho_r}}, \qquad \rho_r \in \set{1, 2},
+$$
+
+whose MAP state minimises a convex function of $\yvec$.
+
 </Definition>
 
 ## Problem
 
+A <NoteLink to="markov-logic-networks">Markov logic network</NoteLink> answers its most common query, the most probable
+world, by weighted maximum satisfiability. That problem is NP-hard, and the networks of interest are large: a social
+network of $10^4$ people grounds a rule over pairs into $10^8$ ground formulas. Collective classification, link
+prediction and entity resolution over such networks need an inference step that is exact, fast and parallel.
+
+Probabilistic soft logic keeps the weighted first-order rules of Markov logic and changes what an atom's value is. A
+truth value in $[0, 1]$ in place of a Boolean turns the search over $2^n$ worlds into an optimisation over a cube. The
+<NoteLink to="fuzzy-logic-relaxations">Łukasiewicz relaxation</NoteLink> of each rule is a hinge, a convex function of
+the truth values, so the sum over all ground rules is convex and its minimum is found in polynomial time.
+
 ## Mechanism
+
+### From rules to hinges
+
+The Łukasiewicz connectives are $a \land b = \max(0, a + b - 1)$, $a \lor b = \min(1, a + b)$ and $\neg a = 1 - a$. A
+conjunction of $k$ atoms is therefore $\max(0, \sum_i y_{B_i} - (k - 1))$, and a disjunction $\min(1, \sum_j y_{H_j})$.
+The implication $B \rightarrow H$ is satisfied when $I(H) \ge I(B)$, and its distance to satisfaction is
+$\max(0, I(B) - I(H))$. When the body's inner sum is negative, the body has truth $0$ and the distance is $0$, and when
+the head's sum exceeds 1 the distance is $0$ as well. So the formula in the definition, with the inner terms linear and
+one outer $\max$, gives the same value. Every ground rule becomes $\max(0, \ell_r(\yvec))$ with $\ell_r$ linear: a
+hinge.
+
+A rule weighted $w_r$ contributes $w_r d_r(\yvec)$ to the energy, or $w_r d_r(\yvec)^2$ when it is squared. A negated
+atom $\neg a$ enters as $1 - y_a$. A rule with an empty body and a negated head, such as $w : \neg \text{votes}(B, P)$,
+contributes $w \, y_{\text{votes}(B, P)}$, a prior that pulls truth values towards $0$. Hard constraints, such as "each
+person votes for exactly one party", $\sum_P y_{\text{votes}(A, P)} = 1$, are linear equalities on $\yvec$.
+
+### MAP inference is convex
+
+The MAP state is
+
+$$
+\hat\yvec = \argmin_{\yvec \in [0, 1]^n} \; \sum_r w_r \max\paren{0, \ell_r(\yvec)}^{\rho_r}
+$$
+
+subject to the linear constraints. A maximum of linear functions is convex, a non-negative convex function squared stays
+convex, and a non-negative sum of convex functions is convex (<NoteLink to="convex-sets-and-functions">convex sets and
+functions</NoteLink>). The feasible set is a polytope. Introducing one slack $s_r \ge \max(0, \ell_r(\yvec))$ per ground
+rule turns the problem into a linear program when every $\rho_r = 1$, and a <NoteLink to="quadratic-programming">convex
+quadratic program</NoteLink> otherwise. For rules written as clauses, the linear MAP problem coincides with two older
+relaxations of weighted maximum satisfiability: the linear program behind randomised rounding algorithms, and the
+local-consistency relaxation of the Markov logic MAP problem <Cite id="bach2017hlmrf" />. Soft logic is in that sense
+the relaxation that a Markov logic solver would make anyway, stated as the model.
+
+At scale, Bach et al. solve the MAP problem by consensus <Gloss name="admm" />: every ground potential gets a private
+copy of the variables it touches, each copy is updated in closed form, and a consensus step averages the copies
+<Cite id="bach2017hlmrf" />. Every potential is updated independently, so the iteration is parallel and its cost per
+pass is linear in the number of ground potentials.
+
+### Learning
+
+The weights are fitted to observed truth values. The exact likelihood needs $Z(\xvec)$, an integral over the cube, so
+the gradient's expectation is approximated by the energy at the MAP state, as in the structured
+<NoteLink to="perceptron">perceptron</NoteLink>, or by pseudo-likelihood or a large-margin criterion
+<Cite id="bach2017hlmrf" />. NeuPSL lets neural networks supply the truth values of some atoms and trains them through
+the MAP energy <Cite id="pryor2023neupsl" />.
 
 ## Worked example
 
+Three people: anna's vote for a party is observed with truth $0.9$, and bob's and chris's are unknown, $y_b$ and $y_c$.
+Anna and bob are friends with truth $1$, bob and chris with truth $0.6$. Two rules have weights $w_1 = 1$ and
+$w_2 = 0.4$:
+
+$$
+\begin{aligned}
+w_1 &: \; \text{friends}(A, B) \land \text{votes}(A) \rightarrow \text{votes}(B), \\
+w_2 &: \; \neg \text{votes}(B).
+\end{aligned}
+$$
+
+1. **Ground the friendship rule.** Both directions of each friendship give four ground rules with distances
+   $\max(0, 1 + 0.9 - 1 - y_b) = \max(0, 0.9 - y_b)$, $\max(0, 0.6 + y_b - 1 - y_c) = \max(0, y_b - 0.4 - y_c)$,
+   $\max(0, y_b - 0.9)$ and $\max(0, y_c - 0.4 - y_b)$.
+2. **Ground the prior.** Two ground rules with distances $y_b$ and $y_c$.
+3. **Linear hinges: chris.** For fixed $y_b$, raising $y_c$ by a small $\delta$ costs $0.4\delta$ in the prior and saves
+   $1 \cdot \delta$ in the second hinge, while $y_c < y_b - 0.4$. So $y_c = y_b - 0.4$ at the optimum, when
+   $y_b \ge 0.4$.
+4. **Linear hinges: bob.** Raising $y_b$ and $y_c$ together by $\delta$ saves $\delta$ in the first hinge and costs
+   $0.4\delta + 0.4\delta = 0.8\delta$ in the priors. The trade pays up to $y_b = 0.9$, where the third hinge starts to
+   grow. The MAP state is $(y_b, y_c) = (0.9, 0.5)$, with energy $0.4 \times 1.4 = 0.56$, and every friendship rule is
+   satisfied.
+5. **Squared hinges.** With $\rho = 2$ for every rule, the energy near the optimum is
+   $(0.9 - y_b)^2 + (y_b - 0.4 - y_c)^2 + 0.4 y_b^2 + 0.4 y_c^2$. Setting both
+   <NoteLink to="partial-derivatives">partial derivatives</NoteLink> to zero gives $2.8 y_c = 2 y_b - 0.8$ and
+   $4.8 y_b - 2 y_c = 2.6$, so $y_b = 0.602$ and $y_c = 0.144$, with energy $0.245$.
+
+The linear solution sits at a vertex: bob copies anna's vote exactly and chris takes the least value the rule allows.
+The squared solution leaves every ground rule partly violated and shares the disagreement among them. The figure extends
+the chain to five people with observed votes at both ends and sweeps the prior's weight.
+
+<SoftLogicMap />
+
 ## Cost
+
+- **Grounding** is the same as in Markov logic: a rule with $v$ variables over $c$ constants has up to $c^v$ groundings.
+  Implementations ground rules by database queries and skip groundings whose distance is $0$ for every value of the
+  unknowns, such as rules whose body contains an observed atom with truth $0$.
+- **MAP inference** is a convex program. Linear programs and quadratic programs are solved in polynomial time by
+  interior-point methods, and consensus ADMM costs one pass over the ground potentials per iteration and parallelises
+  across them.
+- **Weight learning** repeats MAP inference once per gradient step. It costs a small multiple of inference, not the
+  repeated sampling of Markov logic.
 
 ## Trade-offs
 
+- **Against Markov logic.** MAP inference is convex and scales to millions of ground rules; the price is the semantics.
+  A truth value of $0.6$ is a degree on a continuous scale, not a probability, and the model has no discrete worlds to
+  count.
+- **Linear against squared hinges.** Linear hinges tolerate a few large violations and give vertex solutions with values
+  pinned at $0$, $1$ or an observation. Squared hinges penalise large violations more and spread a conflict over many
+  rules, which suits smooth quantities such as similarities or ratings.
+- **Against other fuzzy relaxations.** <NoteLink to="logic-tensor-networks">Logic tensor networks</NoteLink> use t-norms
+  as differentiable training losses for neural predicates. Probabilistic soft
+  logic fixes the Łukasiewicz t-norm because it is the one whose rules are hinges, which makes inference convex.
+
 ## Pitfalls
+
+- **Truth values are not probabilities.** The MAP value of an atom is the point that minimises the energy, not the
+  probability that the atom is true. In the worked example, bob's truth $0.9$ with linear hinges and $0.602$ with
+  squared ones come from the same rules and data.
+- **Long bodies rarely fire.** A body of $k$ atoms has positive truth only when the truth values sum to more than
+  $k - 1$. Three atoms at $0.6$ each give a body of truth $\max(0, 1.8 - 2) = 0$, so the rule exerts no pull.
+- **Linear MAP states can be non-unique.** A linear program can have a face of optimal solutions, and the solver returns
+  one vertex. The figure's linear curves jump between vertices as the prior's weight crosses a tie, where several
+  solutions cost the same.
+- **Rules are directional.** $\text{friends}(A, B) \land \text{votes}(A) \rightarrow \text{votes}(B)$ only pushes $y_B$
+  up. A rule that should also push down needs its contrapositive or a second rule with the negations.
+- **Groundings add up.** A person with many friends receives one hinge per friendship, so well-connected atoms are
+  dominated by the friendship rule unless the weights or the rule account for the degree.

@@ -1,4 +1,4 @@
-import type { LffBias, LffProblem } from 'aifn-compute/logic/induction'
+import type { LffBias, LffProblem } from '../_shared/failures'
 import { PARENT_TEXT } from '../_shared/family'
 
 /** A learning-from-failures task: the problem, the bounds of the space and a label. */

@@ -1,19 +1,12 @@
-import { useMemo } from 'react'
-import {
-  choice,
-  Figure,
-  float,
-  formatNumber,
-  Plot,
-  Readout,
-  seriesLayers,
-  type SeriesSpec,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
+import { useCallback, useMemo, useState } from 'react'
+import { cartesian, type Curve, lines, points } from 'omai-render/charts'
+import { extentOf, type Figure, niceRange, padRange, type Range, unionRange } from 'omai-render/figure'
+import { Choice, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
 import { gram, makeKernel, samples } from '../../_shared/gp'
 import { anomalyScore, classModel } from '../_shared/hgp'
-import { normal as drawNormal, stream } from 'aifn-compute/foundation/random'
+import { Generator } from 'omai-engine/random'
+import { item } from 'omai-engine/tensor'
 
 const T = 40
 const PHASE = Array.from({ length: T }, (_, i) => i / T)
@@ -48,14 +41,14 @@ const KF = makeKernel('matern32', { ell: ELL_F, sf: SF })
 
 /** Each star's own smooth deviation from its class template and its noise, fixed once so only the anomaly moves. */
 const DEVIATIONS: number[][][] = (() => {
-  const r = stream(3)
+  const r = new Generator(3)
   const cov = gram(KF, PHASE, PHASE)
   return CLASSES.map(() =>
     samples(
       PHASE.map(() => 0),
       cov,
-      Array.from({ length: PER_CLASS }, () => PHASE.map(() => drawNormal(r))),
-    ).map((h) => h.map((v) => v + SN * drawNormal(r))),
+      Array.from({ length: PER_CLASS }, () => PHASE.map(() => item(r.normal([])))),
+    ).map((h) => h.map((v) => v + SN * item(r.normal([])))),
   )
 })()
 
@@ -81,15 +74,22 @@ function anomaly(kind: Kind, d: number): number[] {
   })
 }
 
+/** A range that covers every range shown so far and never shrinks, so the axes hold still while the controls move. */
+function useHeld(values: readonly number[]): Range {
+  const fit = niceRange(padRange(extentOf(values) ?? [0, 1], 0.04))
+  const [held, setHeld] = useState<Range>(fit)
+  const next = unionRange([held, fit]) ?? fit
+  if (next[0] !== held[0] || next[1] !== held[1]) setHeld(next)
+  return next
+}
+
 /**
  * Synthetic phase-folded light curves from three classes. Each star is scored by the negative log predictive density
  * of its whole curve under a hierarchical GP fitted to the other stars of its class.
  */
 export function StarAnomaly() {
-  const state = useFigureState({
-    kind: choice<Kind>(KIND_OPTIONS, 'blend', { label: 'distortion' }),
-    d: float(0.5, { min: 0, max: 1, step: 0.01, label: 'distortion amount d' }),
-  })
+  const t = useTokens()
+  const { values: state, set } = useParams({ kind: 'blend' as Kind, d: 0.5 })
 
   const r = useMemo(() => {
     const curves = CLASSES.map((_, c) =>
@@ -121,67 +121,89 @@ export function StarAnomaly() {
   const normal = r.scores.flatMap((s, c) => (c === 0 ? s.slice(0, PER_CLASS - 1) : s))
   const rank = 1 + normal.filter((s) => s > anomalyScoreValue).length
 
-  const curveSeries: SeriesSpec[] = [
-    ...r.curves[0]
-      .slice(0, PER_CLASS - 1)
-      .map((y, i): SeriesSpec => ({ name: `Cepheid-like star ${i + 1}`, type: 'line', x: PHASE, y, muted: true })),
-    { name: 'class model mean', type: 'line', x: PHASE, y: r.held.mean, emphasis: true },
-    {
-      name: 'class model ± 2 sd',
-      type: 'line',
-      x: PHASE,
-      y: r.held.mean.map((m, i) => m + 2 * r.sd[i]),
-      emphasis: true,
-      dashed: true,
-    },
-    {
-      name: 'class model − 2 sd',
-      type: 'line',
-      x: PHASE,
-      y: r.held.mean.map((m, i) => m - 2 * r.sd[i]),
-      emphasis: true,
-      dashed: true,
-    },
-    { name: 'distorted star', type: 'line', x: PHASE, y: r.curves[0][PER_CLASS - 1], slot: 3 },
-  ]
+  const curves = useMemo((): Curve[] => {
+    const upper = r.held.mean.map((m, i) => m + 2 * r.sd[i])
+    const lower = r.held.mean.map((m, i) => m - 2 * r.sd[i])
+    return [
+      ...r.curves[0]
+        .slice(0, PER_CLASS - 1)
+        .map((y, i): Curve => ({ name: `Cepheid-like star ${i + 1}`, x: PHASE, y, colour: t.muted })),
+      { name: 'class model mean', x: PHASE, y: r.held.mean, colour: t.fg },
+      { name: 'class model ± 2 sd', x: PHASE, y: upper, colour: t.fg, dash: 'dashed' },
+      { name: 'class model − 2 sd', x: PHASE, y: lower, colour: t.fg, dash: 'dashed' },
+      { name: 'distorted star', x: PHASE, y: r.curves[0][PER_CLASS - 1], colour: t.tab3 },
+    ]
+  }, [r, t])
+  const brightness = useHeld([
+    ...r.curves[0].flat(),
+    ...r.held.mean.map((m, i) => m + 2 * r.sd[i]),
+    ...r.held.mean.map((m, i) => m - 2 * r.sd[i]),
+  ])
+  const scoreRange = useHeld(r.scores.flat())
 
-  const scoreSeries: SeriesSpec[] = [
-    ...CLASSES.map((name, c): SeriesSpec => ({
-      name,
-      type: 'scatter',
-      x: r.scores[c].map((_, i) => c * PER_CLASS + i + 1).filter((_, i) => c !== 0 || i < PER_CLASS - 1),
-      y: r.scores[c].filter((_, i) => c !== 0 || i < PER_CLASS - 1),
-      slot: c,
-    })),
-    { name: 'distorted star', type: 'scatter', x: [PER_CLASS], y: [anomalyScoreValue], slot: 3 },
-  ]
+  const buildCurves = useCallback(
+    (fig: Figure) =>
+      cartesian([lines(curves)], {
+        figure: fig,
+        x: { label: 'phase φ', limits: PHASE_RANGE },
+        y: { label: 'brightness', limits: brightness },
+      }),
+    [curves, brightness],
+  )
+  const buildScores = useCallback(
+    (fig: Figure) => {
+      const slots = [t.tab0, t.tab1, t.tab2]
+      return cartesian(
+        [
+          points([
+            ...CLASSES.map((name, c) => ({
+              name,
+              x: r.scores[c].map((_, i) => c * PER_CLASS + i + 1).filter((_, i) => c !== 0 || i < PER_CLASS - 1),
+              y: r.scores[c].filter((_, i) => c !== 0 || i < PER_CLASS - 1),
+              colour: slots[c],
+            })),
+            { name: 'distorted star', x: [PER_CLASS], y: [anomalyScoreValue], colour: t.tab3 },
+          ]),
+        ],
+        {
+          figure: fig,
+          x: { label: 'star', limits: STAR_RANGE },
+          y: { label: 'anomaly score S', limits: scoreRange },
+        },
+      )
+    },
+    [r, anomalyScoreValue, scoreRange, t],
+  )
 
-  const xAxis = useAxis({ label: 'phase φ', range: PHASE_RANGE })
-  const yAxis = useAxis({ label: 'brightness', hold: 'union' })
-  const xAxis2 = useAxis({ label: 'star', range: STAR_RANGE })
-  const yAxis2 = useAxis({ label: 'anomaly score S', hold: 'union' })
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Scoring phase-folded light curves with a class HGP"
-      state={state}
       caption="Eighteen synthetic stars, six per class, each on 40 phase points. Left: the five undistorted Cepheid-like stars (grey), the predictive mean and ±2 sd band of a new replicate under the HGP fitted to them (ink), and the sixth star distorted by the slider. Right: every star's anomaly score S(y) = −ln p(y | other stars of its class), computed leave-one-out. Both kernels are Matérn 3/2 and the hyperparameters are the generating values. The phase-shift distortion moves the curve by d/2 of a cycle; a small shift is flagged more strongly than a large change of shape, because the model compares curves point by point in phase."
-
-      readouts={
+      controls={
         <>
-          <Readout label="score of distorted star" value={formatNumber(anomalyScoreValue)} />
-          <Readout label="highest score among the other 17" value={formatNumber(Math.max(...normal))} />
-          <Readout label="rank of distorted star" value={`${rank} of 18`} />
+          <Choice label="distortion" value={state.kind} options={KIND_OPTIONS} onChange={(kind) => set({ kind })} />
+          <NumberField
+            label="distortion amount d"
+            value={state.d}
+            onChange={(d) => set({ d })}
+            min={0}
+            max={1}
+            step={0.01}
+          />
         </>
       }
+      readouts={[
+        { label: 'score of distorted star', value: formatNumber(anomalyScoreValue) },
+        { label: 'highest score among the other 17', value: formatNumber(Math.max(...normal)) },
+        { label: 'rank of distorted star', value: `${rank} of 18` },
+      ]}
     >
       <div className="grid gap-4 md:grid-cols-2">
-        <Plot x={xAxis} y={yAxis} height={320}>
-          {seriesLayers(curveSeries)}
-        </Plot>
-        <Plot x={xAxis2} y={yAxis2} height={320}>
-          {seriesLayers(scoreSeries)}
-        </Plot>
+        <ResponsiveChart className="min-w-0" aspect={360 / 320} build={buildCurves} />
+        <ResponsiveChart className="min-w-0" aspect={360 / 320} build={buildScores} />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

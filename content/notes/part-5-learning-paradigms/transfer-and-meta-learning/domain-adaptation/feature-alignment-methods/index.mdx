@@ -5,18 +5,20 @@ summary: 'Feature alignment maps source and target inputs into a space where the
 tags: [transfer-learning, domain-adaptation, kernel-methods, deep-learning]
 aliases: [correlation alignment, CORAL, Deep CORAL, transfer component analysis, TCA, deep adaptation network, DAN, deep domain confusion, MMD-based domain adaptation]
 requires: [domain-adaptation-theory, reproducing-kernel-hilbert-space, variance-and-covariance]
-related: [domain-adversarial-training, importance-weighting-for-covariate-shift, kernel-inception-distance, eigendecomposition, kernel-principal-component-analysis]
+related: [domain-adversarial-training, importance-weighting-for-covariate-shift, comparing-domain-adaptation-methods, kernel-inception-distance, eigendecomposition, kernel-principal-component-analysis]
 references: [gretton2012, pan2011tca, sun2016coral, sun2016deepcoral, tzeng2014ddc, long2015dan, bendavid2010, zhao2019invariant]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-05
 ---
+
+import { AlignmentFeatures } from './AlignmentFeatures'
 
 <Definition>
 **Feature alignment** learns a map $\phivec : \Xcal \to \Zcal$ under which the distribution of mapped source inputs is
 close to that of mapped target inputs, and trains a classifier on the mapped labelled source data. Closeness is measured
 by a statistic computable from unlabelled samples: the difference of kernel mean embeddings (<Gloss name="mmd">maximum
 mean discrepancy</Gloss>), the difference of covariance matrices (correlation alignment, CORAL), or the error of a
-domain classifier (<NoteLink
+<NoteLink to="density-ratio-by-classification">domain classifier</NoteLink> (<NoteLink
 to="domain-adversarial-training" />).
 </Definition>
 
@@ -112,6 +114,37 @@ $\Cmat_T^{1/2}$, and train any classifier on the result. Target features are use
 CORAL needs no hyperparameters beyond the regulariser and no target labels. It aligns only the first two moments and
 only linearly.
 
+### Worked example
+
+Take $d = 2$ features with source covariance $\Cmat_S = \operatorname{diag}(4, 1)$ and target covariance
+$$
+\Cmat_T = \begin{pmatrix} 2 & 1 \\ 1 & 2 \end{pmatrix},
+$$
+and skip the identity regulariser to keep the numbers small.
+
+1. **Whiten.** $\Cmat_S^{-1/2} = \operatorname{diag}(1/2, 1)$, because the inverse square root of a diagonal matrix
+   takes the inverse square root of each entry.
+2. **Square-root the target.** $\Cmat_T$ has eigenvalues $3$ and $1$ with eigenvectors $(1, 1)/\sqrt{2}$ and
+   $(1, -1)/\sqrt{2}$. Taking the square root of each eigenvalue and recombining gives
+   $$
+   \Cmat_T^{1/2} = \frac{1}{2}\begin{pmatrix} \sqrt{3} + 1 & \sqrt{3} - 1 \\ \sqrt{3} - 1 & \sqrt{3} + 1 \end{pmatrix}
+   \approx \begin{pmatrix} 1.366 & 0.366 \\ 0.366 & 1.366 \end{pmatrix}.
+   $$
+   Squaring it returns $\Cmat_T$: the diagonal entry is $1.366^2 + 0.366^2 = 2.000$ and the off-diagonal entry is
+   $2 \times 1.366 \times 0.366 = 1.000$.
+3. **Combine.** Multiplying the first row of $\Cmat_T^{1/2}$ by $1/2$ and the second by $1$ gives
+   $$
+   \Amat = \Cmat_S^{-1/2} \Cmat_T^{1/2} \approx \begin{pmatrix} 0.683 & 0.183 \\ 0.366 & 1.366 \end{pmatrix}.
+   $$
+4. **Map a source point.** The source feature row $\xvec\transpose = (2, 1)$ whitens to $(1, 1)$ and maps to
+   $\xvec\transpose \Amat \approx (1.732, 1.732)$, which is $(1, 1)\, \Cmat_T^{1/2} = (\sqrt{3}, \sqrt{3})$. The
+   whitened point lies one standard deviation out on each source axis; after re-colouring it lies along the target's
+   long axis $(1, 1)$, where the target has standard deviation $\sqrt{3}$.
+
+The difference $\Cmat_S - \Cmat_T$ has entries $2$, $-1$, $-1$ and $-1$, so before the map the Deep CORAL loss of the
+next section is $\frac{1}{4d^2}\norm{\Cmat_S - \Cmat_T}_F^2 = \frac{1}{16}(4 + 1 + 1 + 1) = 0.4375$. After it, the
+transformed source has covariance $\Amat\transpose \Cmat_S \Amat = \Cmat_T$ and the loss is $0$.
+
 ## Deep alignment losses
 
 In a network, the alignment term becomes a loss on the activations of one or more layers, computed on each minibatch of
@@ -119,8 +152,8 @@ source and target inputs and added to the classification loss on the source.
 
 - **Deep domain confusion** adds the squared MMD with a linear kernel at one adaptation layer
   <Cite id="tzeng2014ddc" />.
-- **Deep adaptation networks** add a multi-kernel MMD, a combination of Gaussian kernels of several bandwidths, at
-  several task-specific layers <Cite id="long2015dan" />.
+- **Deep adaptation networks** add a multi-kernel MMD, a combination of <Gloss name="rbf-kernel">Gaussian
+  kernels</Gloss> of several bandwidths, at several task-specific layers <Cite id="long2015dan" />.
 - **Deep CORAL** adds $\ell_{\text{CORAL}} = \frac{1}{4d^2} \norm{\Cmat_S - \Cmat_T}_F^2$ on the last layer's
   activations, where $\Cmat_S$ and $\Cmat_T$ are minibatch covariances of $d$-dimensional features
   <Cite id="sun2016deepcoral" />. The loss is differentiable in the features and is trained jointly with the source
@@ -128,6 +161,24 @@ source and target inputs and added to the classification loss on the source.
 
 The MMD and CORAL losses are fixed statistics. A domain classifier is a learnt statistic that looks for whatever
 difference remains; see <NoteLink to="domain-adversarial-training" />.
+
+## Alignment in a trained network
+
+The figure trains one network three times on labelled two moons and an unlabelled copy rotated by $30$ degrees: on the
+source cross-entropy alone, with a Deep CORAL term of weight 100, and with a multi-kernel MMD term of weight 1 (Gaussian
+kernels of bandwidths 0.5, 1 and 2). The losses are the engine's `coral` and `mmd`. Each panel projects the 16 learnt
+features of every point on the first two principal axes of the pooled features.
+
+<AlignmentFeatures />
+
+At the defaults, the source-only network leaves a squared MMD of 0.12 (Gaussian kernel, bandwidth 1) and a CORAL loss
+of $1.0 \times 10^{-2}$ between the domains' features. The CORAL term lowers the CORAL loss to
+$6 \times 10^{-5}$ and the squared MMD to 0.04. The MMD term lowers the squared MMD to 0.006. Target accuracy does not
+follow: it is 0.80 for the source-only network, 0.76 with CORAL and 0.75 with MMD. The panels show why. The aligned
+target cloud covers the source cloud, but target points of one class sit on source points of the other. Matching the
+marginal distribution of the features does not match the class-conditional distributions, which the next section
+explains. <NoteLink to="comparing-domain-adaptation-methods" /> runs the same problem across angles and against
+adversarial training.
 
 ## Trade-offs
 

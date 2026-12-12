@@ -1,28 +1,203 @@
 ---
 title: 'Random-walk node embeddings'
 kind: technique
-summary: 'DeepWalk samples truncated random walks, treats them as sentences and fits skip-gram, so nodes that co-occur on walks get similar vectors. node2vec biases the walk with a return parameter $p$ and an in-out parameter $q$ to trade community structure against structural roles.'
-tags: [representation-learning, graphs, embeddings]
-aliases: ['DeepWalk', 'node2vec', 'LINE embedding']
+summary: 'DeepWalk samples truncated random walks, treats them as sentences and fits skip-gram, so nodes that co-occur on walks get similar vectors. node2vec biases each step with a return parameter $p$ and an in-out parameter $q$ to explore closer to or further from the previous node.'
+tags: [representation-learning, graphs, embeddings, worked-example]
+aliases: ['DeepWalk', 'node2vec', 'LINE embedding', 'random walk embeddings', 'skip-gram on graphs']
 requires: [node-embeddings, word-embeddings]
-related: [graph-embedding-as-matrix-factorisation, pixie-random-walk, random-walk]
-references: []
-status: stub
-updated: 2026-10-17
+related:
+  [
+    graph-embedding-as-matrix-factorisation,
+    random-walk,
+    sampled-softmax-and-negative-sampling,
+    pixie-random-walk,
+    link-prediction-with-graph-neural-networks,
+    graphsage,
+    self-supervised-learning-on-graphs,
+    knowledge-graph-embeddings,
+  ]
+references:
+  [
+    perozzi2014deepwalk,
+    grover2016node2vec,
+    tang2015line,
+    mikolov2013b,
+    levy2014,
+    qiu2018netmf,
+    ribeiro2017struc2vec,
+    hamilton2017graphsage,
+  ]
+status: draft
+updated: 2026-12-05
 ---
 
+import { WalkEmbedding } from './WalkEmbedding'
+
 <Definition>
-To be written.
+A **random-walk node embedding** learns a vector $\zvec_v \in \reals^d$ for every node $v$ of a graph by sampling short
+random walks, reading each walk as a sentence whose words are nodes, and fitting the skip-gram model of word2vec to
+the walks, so that nodes that often appear within $T$ steps of each other get vectors with a large dot product.
+**DeepWalk** uses uniform walks <Cite id="perozzi2014deepwalk" />. **node2vec** biases each step by where the walk
+came from, through a return parameter $p$ and an in-out parameter $q$ <Cite id="grover2016node2vec" />.
 </Definition>
 
 ## Problem
 
+A graph with $n$ nodes and no node attributes still says which nodes belong together: nodes a few hops apart, with
+many short paths between them, usually share a community. A <NoteLink to="node-embeddings">node embedding</NoteLink>
+turns that into vectors. The similarity to reproduce should count multi-hop paths, not just edges, because two members
+of a community are often not adjacent. The exact multi-hop similarity, a sum of powers of the transition matrix, is a
+dense $n \times n$ matrix even for a sparse graph, which is $8 \times 10^{12}$ bytes for $n = 10^6$ nodes in double
+precision.
+
+Random walks sample that similarity instead of storing it. A walk of $L$ steps visits nodes in proportion to how
+reachable they are from its start, and two nodes that fall within $T$ steps on many walks are close in the multi-hop
+sense. Text has the same structure: words that fall within a few positions of each other in sentences are related, and
+<NoteLink to="word-embeddings">word2vec</NoteLink> already turns such co-occurrences into vectors. Perozzi, Al-Rfou
+and Skiena observed that node frequencies in short walks on social graphs follow a power law, as word frequencies do,
+and fitted skip-gram to the walks as if they were sentences <Cite id="perozzi2014deepwalk" />.
+
 ## Mechanism
+
+### Walks
+
+DeepWalk starts $r$ walks at every node. Each walk takes $L$ steps, and each step moves from the current node $v$ to a
+neighbour $x$ chosen uniformly, with probability $A_{vx} / d_v$, where $\Amat$ is the adjacency matrix and $d_v$ the
+degree of $v$. The walk is a first-order <NoteLink to="random-walk">random walk</NoteLink>: the next step depends only
+on the current node.
+
+node2vec makes the walk second order. Suppose the walk has just moved from $t$ to $v$. Each neighbour $x$ of $v$ gets
+the unnormalised weight
+
+$$
+\alpha_{pq}(t, x) = \begin{cases} 1/p & \text{if } x = t, \\ 1 & \text{if } x \text{ is a neighbour of } t, \\ 1/q &
+\text{otherwise,} \end{cases}
+$$
+
+and the step goes to $x$ with probability $\alpha_{pq}(t, x) / \sum_{x'} \alpha_{pq}(t, x')$, summed over the
+neighbours $x'$ of $v$. The three cases are the three possible distances from $t$ to $x$: 0, 1 and 2. A large $p$
+makes the walk rarely step back. A small $q$ pushes it outward, away from $t$, so it covers ground as a depth-first
+search does. A large $q$ keeps it near $t$, as a breadth-first search does. $p = q = 1$ is DeepWalk's uniform walk.
+Grover and Leskovec argued that outward walks capture communities and local walks capture structural roles such as
+"hub" or "bridge" <Cite id="grover2016node2vec" />.
+
+### From walks to pairs
+
+Each walk $(v_0, v_1, \dots, v_L)$ yields the pairs $(v_i, v_j)$ with $1 \le \abs{i - j} \le T$, where the window $T$
+is typically 5 to 10. The first node of a pair is the **node**, the second the **context**. The multiset of pairs over
+all walks is the corpus $\Dcal$, with $\#(u, x)$ the number of times the pair $(u, x)$ occurs, $\#(u)$ the number of
+pairs with node $u$ and $\#(x)$ the number with context $x$.
+
+### Skip-gram with negative sampling
+
+Every node $u$ has a node vector $\zvec_u$ and a context vector $\cvec_u$, both in $\reals^d$. For each pair
+$(u, x) \in \Dcal$, skip-gram with negative sampling draws $b$ noise nodes $y_1, \dots, y_b$ from a distribution
+$P_N$ and maximises
+
+$$
+\log \sigma\paren{\zvec_u\transpose \cvec_x} + \sum_{j=1}^{b} \log \sigma\paren{-\zvec_u\transpose \cvec_{y_j}},
+$$
+
+where $\sigma$ is the logistic function <Cite id="mikolov2013b" />. DeepWalk used the
+<NoteLink to="hierarchical-softmax">hierarchical softmax</NoteLink> instead; node2vec and most later implementations use
+negative sampling. The first term pulls the vectors of co-occurring nodes together. The second pushes the node away from
+random contexts. word2vec draws noise in proportion to $\#(y)^{3/4}$, which samples rare nodes more often than their
+frequency would. Training runs stochastic gradient ascent over the pairs, and the node vectors $\zvec_u$ are the
+embedding; the context vectors are discarded. <NoteLink to="sampled-softmax-and-negative-sampling">Negative
+sampling</NoteLink> replaces a softmax over all $n$ contexts, which would cost $O(n d)$ per pair.
+
+### What the optimum is
+
+Levy and Goldberg showed that when $d$ is large enough for every dot product to be set freely, each pair's optimum is
+the shifted <Gloss name="pmi" /> <Cite id="levy2014" />:
+
+$$
+\zvec_u\transpose \cvec_x = \log \frac{\#(u, x)\, \abs{\Dcal}}{\#(u)\, \#(x)} - \log b .
+$$
+
+A pair scores high when it co-occurs more often than the two nodes' frequencies predict. A hub appears in many pairs, so
+its co-occurrence with any one node counts for less. For walks on a connected, non-bipartite graph, the counts converge
+as walks lengthen to a closed form in the transition matrix, and DeepWalk turns out to factorise the logarithm of a
+window-averaged sum of its powers <Cite id="qiu2018netmf" />.
+<NoteLink to="graph-embedding-as-matrix-factorisation">Graph embedding as matrix factorisation</NoteLink> derives it.
+
+### LINE
+
+LINE skips the walks and fits the same kind of objective to the edges themselves <Cite id="tang2015line" />. Its
+first-order variant scores an edge by $\sigma(\zvec_u\transpose \zvec_x)$ with a single table. Its second-order
+variant uses context vectors, as skip-gram does, so nodes with the same neighbours get similar vectors. In expectation,
+LINE's second-order objective is skip-gram on walks with window $T = 1$ <Cite id="qiu2018netmf" />.
 
 ## Worked example
 
+Take four nodes: a triangle $1, 2, 3$ and a leaf $4$ attached to node 2. Use $p = 2$ and $q = 0.5$, a walk that
+avoids stepping back and prefers to move outward.
+
+**One biased step.** The walk has moved from $t = 1$ to $v = 2$. Node 2 has three neighbours:
+
+- node 1 is $t$ itself, distance 0, weight $1/p = 0.5$;
+- node 3 is a neighbour of $t$, distance 1, weight $1$;
+- node 4 is not a neighbour of $t$, distance 2, weight $1/q = 2$.
+
+The weights sum to 3.5, so the next step goes back to node 1 with probability $0.5 / 3.5 = 0.143$, to node 3 with
+probability $0.286$ and out to the leaf with probability $0.571$. A uniform walk would give each $1/3$.
+
+**The rest of the walk.** From the leaf 4 the only move is back to node 2. At node 2, now with $t = 4$, node 4 has
+weight $0.5$ and nodes 1 and 3, neither adjacent to 4, have weight $2$ each, so the walk goes on to node 1 or node 3
+with probability $2 / 4.5 = 0.444$ each. Say it reaches node 3. The walk is $(1, 2, 4, 2, 3)$.
+
+**Pairs.** With window $T = 2$, positions one apart give the node pairs 1–2, 2–4, 4–2 and 2–3, and positions two apart
+give 1–4, 2–2 and 4–3. Each counts in both directions, so
+$\abs{\Dcal} = 14$. Node 2 is in 6 pairs as a node and in 6 as a context, node 4 in 4 and nodes 1 and 3 in 2 each.
+
+**Targets.** Take $b = 1$. The adjacent pair $(1, 2)$ occurs once, and its target is
+$\log(1 \times 14 / (2 \times 6)) = \log 1.167 = 0.154$. The pair $(1, 4)$, which is not an edge, also occurs once,
+but node 4 is rarer than node 2, so its target is $\log(1 \times 14 / (2 \times 4)) = \log 1.75 = 0.560$. The pair
+$(2, 2)$ occurs twice but node 2 is common, and its target is $\log(2 \times 14 / (6 \times 6)) = -0.251$. With
+$b = 5$ negatives every target drops by $\log 5 = 1.609$. A real corpus has millions of pairs, and the counts settle to
+the multi-hop structure of the graph rather than one walk's accidents.
+
+The figure runs the same pipeline on a graph with two communities and planted roles.
+
+<WalkEmbedding />
+
 ## Cost
+
+- **Walks.** $r$ walks of $L$ steps from each of $n$ nodes is $n r L$ steps. A uniform step costs $O(1)$ with a
+  neighbour list. node2vec's original implementation precomputes an alias table for every directed edge $(t, v)$, of
+  size $d_v$, for $O\paren{\sum_v d_v^2}$ memory in total, which is large on graphs with high-degree hubs.
+- **Pairs.** Each walk gives about $2 T L$ pairs, so $\abs{\Dcal} \approx 2 n r L T$. The node2vec defaults
+  $r = 10$, $L = 80$, $T = 10$ and $d = 128$ give $16{,}000$ pairs per node <Cite id="grover2016node2vec" />.
+- **Training.** Each pair costs $O((b + 1) d)$, so an epoch costs $O(n r L T b d)$. The model has $2 n d$
+  parameters, $2.6 \times 10^8$ for a million nodes at $d = 128$.
 
 ## Trade-offs
 
+- **DeepWalk or node2vec.** node2vec adds two hyperparameters and the second-order sampler. Grover and Leskovec report
+  gains over DeepWalk in node classification and <NoteLink to="link-prediction-with-graph-neural-networks">link
+  prediction</NoteLink> with $p$ and $q$ chosen by a <NoteLink to="grid-search">grid search</NoteLink> on validation
+  data <Cite id="grover2016node2vec" />.
+- **Walks or explicit factorisation.** NetMF computes the matrix that walks estimate and factorises it with an
+  <Gloss name="svd" />, which is exact but needs the dense $n \times n$ matrix. Walks keep memory linear in the number
+  of edges.
+- **Shallow or inductive.** A shallow table cannot embed a node added after training and ignores node attributes. An
+  inductive encoder such as <NoteLink to="graphsage">GraphSAGE</NoteLink> computes vectors from attributes and
+  neighbourhoods, and can be trained with the same walk co-occurrence objective <Cite id="hamilton2017graphsage" />.
+- **Proximity or role.** Walk co-occurrence measures proximity. Two hubs in different communities share no walks, so
+  no setting of $p$ and $q$ makes their vectors similar, as the figure's role agreement shows. struc2vec builds a new
+  graph whose edges join nodes with similar degree sequences in their neighbourhoods, and walks on that graph instead
+  <Cite id="ribeiro2017struc2vec" />.
+
 ## Pitfalls
+
+- **Leakage in link prediction.** Test edges must be removed before the walks are sampled. A walk that crosses a test
+  edge puts its two ends in the same window. node2vec scores a candidate edge with a classifier on a combination of the
+  two node vectors, such as their elementwise product.
+- **Unstable coordinates.** Two runs with different seeds give embeddings that differ by more than a rotation, because
+  sampling noise moves individual vectors. A model trained on one run's vectors cannot read another's.
+- **Hyperparameters tuned on test data.** $p$, $q$, $T$, $r$, $L$ and $d$ all change downstream accuracy. They must be
+  chosen on validation data, and two walk schemes compare fairly only with the same tuning budget.
+- **Directed and weighted graphs.** A walk on a directed graph stops at a node without out-edges. Weighted edges
+  multiply into the transition probabilities, so one heavy edge can trap walks.
+- **Degree effects.** High-degree nodes dominate the corpus. The $3/4$-power noise distribution and word2vec's
+  subsampling of frequent tokens both change how strongly hubs are pulled, and they are rarely reported.

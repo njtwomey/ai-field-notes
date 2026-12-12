@@ -1,89 +1,125 @@
-import { useMemo, useState } from 'react'
-import { wasserstein1d } from 'aifn-compute/transport'
-import { normals, stream } from 'aifn-compute/foundation/random'
-import { toFlat } from 'aifn-compute/foundation/tensor'
-import {
-  Area,
-  ControlRow,
-  Curve,
-  Figure,
-  formatNumber,
-  Plot,
-  Plots,
-  Points,
-  Readout,
-  Select,
-  Slider,
-  useAxis,
-} from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { wasserstein1d } from 'omai-engine/optim'
+import { Generator, keyFromPath } from 'omai-engine/random'
+import { item, toFlat } from 'omai-engine/tensor'
+import { band, cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+
+const SIZES: { value: number; label: string }[] = [
+  { value: 100, label: '100 samples' },
+  { value: 200, label: '200 samples' },
+  { value: 400, label: '400 samples' },
+]
 
 export function WassersteinExplorer() {
-  const [shift, setShift] = useState(1.0)
-  const [scale, setScale] = useState(1.5)
-  const [sampleSize, setSampleSize] = useState(200)
+  const tokens = useTokens()
+  const { values: state, set } = useParams({ shift: 1.0, scale: 1.5, sampleSize: 200 })
+  const { shift, scale } = state
+  const n = state.sampleSize
 
-  const n = sampleSize
   const levels = useMemo(() => Array.from({ length: n }, (_, i) => (i + 0.5) / n), [n])
 
-  const u = useMemo(() => toFlat(normals(stream('w1-u-explorer'), n)).sort((a, b) => a - b), [n])
+  const u = useMemo(() => toFlat(new Generator(keyFromPath(0, 'w1-u-explorer')).normal([n])).sort((a, b) => a - b), [n])
   const v = useMemo(
     () =>
-      toFlat(normals(stream('w1-v-explorer'), n))
+      toFlat(new Generator(keyFromPath(0, 'w1-v-explorer')).normal([n]))
         .map((z) => shift + scale * z)
         .sort((a, b) => a - b),
     [n, shift, scale],
   )
 
-  const w1 = useMemo(() => wasserstein1d(u, v), [u, v])
-  const w2 = useMemo(() => wasserstein1d(u, v, { p: 2 }), [u, v])
+  const w1 = useMemo(() => item(wasserstein1d(u, v)), [u, v])
+  const w2 = useMemo(() => item(wasserstein1d(u, v, { p: 2 })), [u, v])
   const w2Gaussian = Math.sqrt(shift ** 2 + (scale - 1) ** 2)
 
-  const qAxis = useAxis({ label: 'quantile level q ∈ [0, 1]', range: [0, 1] })
-  const valAxis = useAxis({ label: 'value x' })
-  const uAxis = useAxis({ label: 'source sample u_(i)' })
-  const vAxis = useAxis({ label: 'matched target v_(i)' })
+  const buildQuantiles = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          band([
+            {
+              name: '|F_u⁻¹ − F_v⁻¹| (W₁ area)',
+              x: levels,
+              lower: u.map((ui, i) => Math.min(ui, v[i])),
+              upper: u.map((ui, i) => Math.max(ui, v[i])),
+              colour: tokens.muted,
+              opacity: 0.2,
+            },
+          ]),
+          lines([
+            { name: 'F_u⁻¹(q) (Source N(0, 1))', x: levels, y: u, colour: tokens.tab0 },
+            { name: 'F_v⁻¹(q) (Target N(μ, σ²))', x: levels, y: v, colour: tokens.tab1 },
+          ]),
+        ],
+        {
+          figure: fig,
+          title: 'Quantile functions F⁻¹(q) & W₁ area',
+          x: { label: 'quantile level q ∈ [0, 1]', limits: [0, 1] },
+          y: { label: 'value x' },
+        },
+      ),
+    [levels, u, v, tokens],
+  )
+
+  const buildMap = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([{ name: 'Monotone assignment', x: u, y: v, colour: tokens.tab1 }]),
+          points([{ name: 'Coupled pairs (u_i, v_i)', x: u, y: v, colour: tokens.tab0, size: 5 }]),
+        ],
+        {
+          figure: fig,
+          title: 'Optimal Monotone Transport Map T(u)',
+          x: { label: 'source sample u_(i)' },
+          y: { label: 'matched target v_(i)' },
+        },
+      ),
+    [u, v, tokens],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="1D Wasserstein distance & quantile matching"
       purpose="Visualize the 1D optimal transport problem where the optimal plan is the monotone quantile map and W₁ equals the integrated area between inverse CDFs."
       caption="On the real line, the optimal transport plan is uniquely given by the monotone coupling matching quantiles. Left: quantile functions F⁻¹(q) for source and target distributions; W₁ is exactly the shaded area between the two curves: ∫₀¹ |F_u⁻¹(q) - F_v⁻¹(q)| dq. Right: optimal transport map pairing each sorted source point u_(i) directly with v_(i)."
+      controls={
+        <>
+          <NumberField
+            label="Target mean shift"
+            value={shift}
+            onChange={(v) => set({ shift: v })}
+            min={-2.5}
+            max={2.5}
+            step={0.1}
+          />
+          <NumberField
+            label="Target scale σ"
+            value={scale}
+            onChange={(v) => set({ scale: v })}
+            min={0.3}
+            max={2.5}
+            step={0.1}
+          />
+          <Select label="Sample size N" value={n} options={SIZES} onChange={(v) => set({ sampleSize: v })} />
+        </>
+      }
+      readouts={[
+        { label: 'W₁ (area)', value: formatNumber(w1) },
+        { label: 'W₂ (empirical)', value: formatNumber(w2) },
+        { label: 'W₂ (Gaussian truth)', value: formatNumber(w2Gaussian) },
+        { label: 'Δμ', value: formatNumber(shift) },
+        { label: 'ratio σ/σ₀', value: formatNumber(scale) },
+      ]}
     >
-      <ControlRow>
-        <Slider label="Target mean shift" value={shift} min={-2.5} max={2.5} step={0.1} onChange={setShift} />
-        <Slider label="Target scale σ" value={scale} min={0.3} max={2.5} step={0.1} onChange={setScale} />
-        <Select
-          label="Sample size N"
-          value={String(sampleSize)}
-          onChange={(val) => setSampleSize(Number(val))}
-          options={[
-            { value: '100', label: '100 samples' },
-            { value: '200', label: '200 samples' },
-            { value: '400', label: '400 samples' },
-          ]}
-        />
-      </ControlRow>
-
-      <div className="my-2 flex flex-wrap gap-4 font-mono text-xs text-muted-foreground">
-        <Readout label="W₁ (area)" value={formatNumber(w1)} />
-        <Readout label="W₂ (empirical)" value={formatNumber(w2)} />
-        <Readout label="W₂ (Gaussian truth)" value={formatNumber(w2Gaussian)} />
-        <Readout label="Δμ" value={formatNumber(shift)} />
-        <Readout label="ratio σ/σ₀" value={formatNumber(scale)} />
+      <div className="grid gap-4 md:grid-cols-2">
+        <ResponsiveChart aspect={1.2} build={buildQuantiles} />
+        <ResponsiveChart aspect={1.2} build={buildMap} />
       </div>
-
-      <Plots cols={2}>
-        <Plot x={qAxis} y={valAxis} title="Quantile functions F⁻¹(q) & W₁ area">
-          <Area name="|F_u⁻¹ − F_v⁻¹| (W₁ area)" x={levels} y={v} base={u} line={false} opacity={0.2} />
-          <Curve name="F_u⁻¹(q) (Source N(0, 1))" x={levels} y={u} slot={0} />
-          <Curve name="F_v⁻¹(q) (Target N(μ, σ²))" x={levels} y={v} slot={1} />
-        </Plot>
-
-        <Plot x={uAxis} y={vAxis} title="Optimal Monotone Transport Map T(u)">
-          <Curve name="Monotone assignment" x={u} y={v} slot={1} />
-          <Points name="Coupled pairs (u_i, v_i)" x={u} y={v} slot={0} size={5} />
-        </Plot>
-      </Plots>
-    </Figure>
+    </FigureFrame>
   )
 }

@@ -1,10 +1,21 @@
-import { useMemo } from 'react'
-import { choice, Figure, formatNumber, Plot, Raster, Readout, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import palette from '@design/palette.json'
+import { cartesian, heatmap } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { Choice, FigureFrame, ResponsiveChart, useColourMode, useParams } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
 import { analytic, chirp, db, spectrogram, wignerVille } from '../_shared/tf'
 
 type SignalName = 'chirp' | 'tones' | 'both'
 
+const SIGNALS: { value: SignalName; label: string }[] = [
+  { value: 'chirp', label: 'linear chirp' },
+  { value: 'tones', label: 'two tones' },
+  { value: 'both', label: 'chirp + tone' },
+]
+
 const N = 128
+const AXES = { x: { label: 'time (samples)' }, y: { label: 'frequency (cycles/sample)' } }
 const WINDOW = 32
 const FLOOR = 50
 
@@ -26,20 +37,11 @@ function makeSignal(name: SignalName): Float64Array {
  * smears it over the window's bandwidth. With two components it adds oscillating cross-terms midway between them.
  */
 export function WvdVsSpectrogram() {
-  const state = useFigureState({
-    signal: choice<SignalName>(
-      [
-        { value: 'chirp', label: 'linear chirp' },
-        { value: 'tones', label: 'two tones' },
-        { value: 'both', label: 'chirp + tone' },
-      ],
-      'chirp',
-      { label: 'signal' },
-    ),
-  })
+  const mode = useColourMode()
+  const { values, set } = useParams({ signal: 'chirp' as SignalName })
 
   const r = useMemo(() => {
-    const x = makeSignal(state.signal)
+    const x = makeSignal(values.signal)
     // Wigner–Ville of the analytic signal: rows are time, columns frequency k/(2N) cycles per sample.
     const wvd = wignerVille(analytic(x))
     const maxAbs = Math.max(...wvd.map((row) => Math.max(...row.map(Math.abs))))
@@ -54,33 +56,58 @@ export function WvdVsSpectrogram() {
     const sFreqs = Array.from({ length: frames[0].length }, (_, k) => k / 256)
     const zS = sFreqs.map((_, k) => frames.map((f) => db(f[k] / peak, -FLOOR)))
     return { zW, freqs, times, zS, sFreqs, sTimes: centres, minW }
-  }, [state.signal])
+  }, [values.signal])
 
-  const xAxis = useAxis({ label: 'time (samples)' })
-  const yAxis = useAxis({ label: 'frequency (cycles/sample)' })
-  const xAxis2 = useAxis({ label: 'time (samples)' })
-  const yAxis2 = useAxis({ label: 'frequency (cycles/sample)' })
+  const spectrogramLayer = useMemo(
+    () =>
+      heatmap(r.zS, {
+        x: r.sTimes,
+        y: r.sFreqs,
+        range: [-FLOOR, 0],
+        smooth: 'cells',
+        ramp: palette.sequential,
+        label: 'dB',
+      }),
+    [r],
+  )
+  const wvdLayer = useMemo(
+    () =>
+      heatmap(r.zW, {
+        x: r.times,
+        y: r.freqs,
+        range: [-1, 1],
+        centre: 0,
+        smooth: 'cells',
+        ramp: [...palette.diverging.negative, palette.diverging.midpoint[mode], ...palette.diverging.positive],
+        label: 'W / max|W|',
+      }),
+    [r, mode],
+  )
+  const buildSpectrogram = useCallback(
+    (fig: Figure) => cartesian([spectrogramLayer], { figure: fig, ...AXES }),
+    [spectrogramLayer],
+  )
+  const buildWvd = useCallback((fig: Figure) => cartesian([wvdLayer], { figure: fig, ...AXES }), [wvdLayer])
+
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Sharper than a spectrogram, with cross-terms"
       caption="Left: the spectrogram with a 32-sample Hann window, in dB. Right: the Wigner–Ville distribution of the analytic signal, on a diverging scale because it takes negative values. For a single linear chirp the Wigner–Ville distribution lies on the chirp's instantaneous frequency, while the spectrogram spreads it over the window's bandwidth. With two tones it adds a third, oscillating ridge midway between them that belongs to neither: an interference term, positive and negative in alternation."
-      state={state}
-      readouts={<Readout label="most negative Wigner–Ville value (relative)" value={formatNumber(r.minW)} />}
+      controls={<Choice label="signal" value={values.signal} onChange={(v) => set({ signal: v })} options={SIGNALS} />}
+      readouts={[{ label: 'most negative Wigner–Ville value (relative)', value: formatNumber(r.minW) }]}
     >
       <div className="grid gap-4 md:grid-cols-2">
         <div className="min-w-0 space-y-1">
           <div className="text-center text-xs text-muted-foreground">spectrogram (dB)</div>
-          <Plot x={xAxis} y={yAxis} height={320}>
-            <Raster x={r.sTimes} y={r.sFreqs} z={r.zS} range={[-FLOOR, 0]} valueLabel={'dB'} />
-          </Plot>
+          <ResponsiveChart aspect={1.1} build={buildSpectrogram} />
         </div>
         <div className="min-w-0 space-y-1">
           <div className="text-center text-xs text-muted-foreground">Wigner–Ville distribution</div>
-          <Plot x={xAxis2} y={yAxis2} height={320}>
-            <Raster x={r.times} y={r.freqs} z={r.zW} scale={'diverging'} range={[-1, 1]} valueLabel={'W / max|W|'} />
-          </Plot>
+          <ResponsiveChart aspect={1.1} build={buildWvd} />
         </div>
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

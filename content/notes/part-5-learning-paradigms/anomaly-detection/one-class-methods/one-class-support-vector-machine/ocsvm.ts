@@ -1,10 +1,11 @@
-import { oneClassSvm, oneClassScore, type OneClassModel } from 'aifn-methods/unsupervised/anomaly'
-import { fromData, toRows } from 'aifn-compute/foundation/tensor'
+import { contourLines } from 'omai-engine/numerics/geometry'
+import { oneClassSvm, type NoveltyParams, type NoveltyVerbs } from 'omai-engine/svm'
+import { toFlat } from 'omai-engine/tensor'
 
 export type Point = [number, number]
 
-export const rbf = (gamma: number) => (a: Point, b: Point) =>
-  Math.exp(-gamma * ((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2))
+/** The fitted one-class SVM of omai-engine: libsvm's scale, with the dual weights summing to νn. */
+type OneClassModel = NoveltyVerbs & { params: NoveltyParams }
 
 export type OcSvmFit = {
   /** Dual variables, one per training point, in [0, C] and summing to 1. */
@@ -15,43 +16,36 @@ export type OcSvmFit = {
   rho: number
   /** f at each training point. */
   f: number[]
-  iterations: number
+  /** νn, the factor between libsvm's scale (omai's) and this one. */
+  _scale: number
   _model: OneClassModel
 }
 
-/** Train one-class SVM, backed by aifn-methods. */
+/**
+ * Train a one-class SVM with the Gaussian kernel exp(−γ‖x − y‖²), backed by omai-engine's SMO. omai (as libsvm and
+ * scikit-learn) scales the dual weights and ρ by νn; they are divided back so the weights sum to 1 and lie in [0, C].
+ */
 export function trainOcSvm(x: Point[], nu: number, gamma: number): OcSvmFit {
   const n = x.length
-  const flat = Float64Array.from(x.flat())
-  const X = fromData(flat, [n, 2])
-  const model = oneClassSvm(X, { nu, gamma })
-  const C = 1 / (nu * n)
-  // Anomaly score is -f(x), so f(x) = -score
-  const scores = oneClassScore(model, X)
-  const f = Array.from(scores, (s) => -s)
-  // The model keeps only the support points and their weights; give every training point its weight (0 off the
-  // support) by matching the support points back to the training points they are copies of.
-  const index = new Map(x.map((p, i) => [`${p[0]},${p[1]}`, i]))
+  const scale = nu * n
+  const model = oneClassSvm.with({ nu, gamma, tol: 1e-8 }).fit({ x })
   const alpha = new Array<number>(n).fill(0)
-  ;(toRows(model.support) as number[][]).forEach((p, j) => {
-    const i = index.get(`${p[0]},${p[1]}`)
-    if (i !== undefined) alpha[i] = model.alpha[j]
+  model.params.supportIndex.forEach((i, j) => {
+    alpha[i] = model.params.coef[j] / scale
   })
   return {
     alpha,
-    C,
-    rho: model.offset,
-    f,
-    iterations: 1,
+    C: 1 / scale,
+    rho: model.params.rho / scale,
+    f: toFlat(model.decisionFunction(x)).map((v) => v / scale),
+    _scale: scale,
     _model: model,
   }
 }
 
-/** Evaluate decision function f(at), backed by aifn-methods. */
+/** Evaluate the decision function f(at), backed by omai-engine. */
 export function decision(fit: OcSvmFit, _x: Point[], _gamma: number, at: Point): number {
-  const atTensor = fromData(Float64Array.from(at), [1, 2])
-  const score = oneClassScore(fit._model, atTensor)[0]
-  return -score
+  return toFlat(fit._model.decisionFunction([at]))[0] / fit._scale
 }
 
 export type Shape = 'blob' | 'blobs' | 'ring' | 'banana'
@@ -84,39 +78,19 @@ export function makeData(shape: Shape, g: Rng): Point[] {
 }
 
 /**
- * The zero level set of a grid by marching squares, as one polyline whose pieces are separated by NaN points, which
- * a line series draws as gaps. z[r][c] is the value at (xs[c], ys[r]).
+ * The zero level set of a grid by marching squares (omai-engine's contourLines), as one polyline whose pieces are
+ * separated by NaN points, which a line series draws as gaps. z[r][c] is the value at (xs[c], ys[r]).
  */
 export function zeroContour(xs: number[], ys: number[], z: number[][]): { x: number[]; y: number[] } {
   const ox: number[] = []
   const oy: number[] = []
-  const cross = (x0: number, y0: number, v0: number, x1: number, y1: number, v1: number): Point => {
-    const t = v0 / (v0 - v1)
-    return [x0 + t * (x1 - x0), y0 + t * (y1 - y0)]
-  }
-  for (let r = 0; r + 1 < ys.length; r++) {
-    for (let c = 0; c + 1 < xs.length; c++) {
-      const [xa, xb, ya, yb] = [xs[c], xs[c + 1], ys[r], ys[r + 1]]
-      // Corners counter-clockwise from bottom-left, and the edges between consecutive corners.
-      const v = [z[r][c], z[r][c + 1], z[r + 1][c + 1], z[r + 1][c]]
-      const p: Point[] = [
-        [xa, ya],
-        [xb, ya],
-        [xb, yb],
-        [xa, yb],
-      ]
-      const hits: Point[] = []
-      for (let e = 0; e < 4; e++) {
-        const a = v[e]
-        const b = v[(e + 1) % 4]
-        if (a >= 0 !== b >= 0) hits.push(cross(p[e][0], p[e][1], a, p[(e + 1) % 4][0], p[(e + 1) % 4][1], b))
-      }
-      // Two crossings give one segment; four (a saddle) give two, paired by the order around the cell.
-      for (let h = 0; h + 1 < hits.length; h += 2) {
-        ox.push(hits[h][0], hits[h + 1][0], NaN)
-        oy.push(hits[h][1], hits[h + 1][1], NaN)
-      }
+  for (const path of contourLines(z, 0, { x: xs, y: ys })) {
+    for (const [px, py] of path) {
+      ox.push(px)
+      oy.push(py)
     }
+    ox.push(NaN)
+    oy.push(NaN)
   }
   return { x: ox, y: oy }
 }

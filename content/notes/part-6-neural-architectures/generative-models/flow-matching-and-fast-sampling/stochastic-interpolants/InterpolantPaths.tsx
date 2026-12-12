@@ -1,0 +1,187 @@
+import { useCallback, useMemo } from 'react'
+import palette from '@design/palette.json'
+import { cartesian, type Curve, heatmap, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import {
+  DraggableLine,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  Select,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { keyFromPath, normal } from 'omai-engine/random'
+import { toFlat } from 'omai-engine/tensor'
+import { interpolantCoefficients, interpolantDensity, type InterpolantPath, MIXTURE_1D } from '../_shared/exact-flows'
+
+const TIMES = Array.from({ length: 101 }, (_, i) => i / 100)
+const XS = Array.from({ length: 141 }, (_, i) => -3.5 + (7 * i) / 140)
+const PATHS = 12
+/** Fixed endpoints of the drawn paths: noise x₀, data x₁ and the latent z. */
+const X0 = Array.from(toFlat(normal(keyFromPath(0, 91), [PATHS])))
+const X1 = Array.from(toFlat(MIXTURE_1D.sample(keyFromPath(0, 92), PATHS).x))
+const Z = Array.from(toFlat(normal(keyFromPath(0, 93), [PATHS])))
+const NOISE_DENSITY = XS.map((x) => Math.exp(-0.5 * x * x) / Math.sqrt(2 * Math.PI))
+
+const PATH_OPTIONS: { value: InterpolantPath; label: string }[] = [
+  { value: 'linear', label: 'linear: α = 1 − t, β = t' },
+  { value: 'trigonometric', label: 'trigonometric: α = cos πt/2, β = sin πt/2' },
+  { value: 'vp', label: 'variance-preserving diffusion' },
+]
+
+/** The interpolant x_t = α_t x₀ + β_t x₁ + γ_t z between noise and a 1-D mixture: its coefficients and its density. */
+export function InterpolantPaths() {
+  const t = useTokens()
+  const { values, set } = useParams({ path: 'linear' as InterpolantPath, a: 0, time: 0.5 })
+  const { path, a } = values
+  const time = Math.min(Math.max(values.time, 0), 1)
+
+  const coefficients = useMemo(() => TIMES.map((s) => interpolantCoefficients(path, a, s)), [path, a])
+  const field = useMemo(() => {
+    const columns = TIMES.map((s) => interpolantDensity(MIXTURE_1D, path, a, s, XS))
+    // Row r is x = XS[r] (row 0 at the bottom), column c is t = TIMES[c].
+    return XS.map((_, r) => columns.map((col) => col[r] ?? 0))
+  }, [path, a])
+  const top = useMemo(() => Math.max(...field.flat()), [field])
+  const dataDensity = useMemo(() => interpolantDensity(MIXTURE_1D, 'linear', 0, 1, XS), [])
+  const here = useMemo(() => interpolantDensity(MIXTURE_1D, path, a, time, XS), [path, a, time])
+  const now = interpolantCoefficients(path, a, time)
+
+  const buildField = useCallback(
+    (fig: Figure) => {
+      const curves = X0.map((x0, i): Curve => ({
+        name: 'interpolant paths',
+        x: TIMES,
+        y: coefficients.map((c) => c.alpha * x0 + c.beta * (X1[i] ?? 0) + c.gamma * (Z[i] ?? 0)),
+        colour: t.fg,
+        width: 0.9,
+        opacity: 0.7,
+      }))
+      return cartesian(
+        [
+          heatmap(field, { x: TIMES, y: XS, ramp: palette.sequential, range: [0, top], label: 'density p_t(x)' }),
+          lines(curves),
+        ],
+        {
+          figure: fig,
+          title: 'Density of x_t',
+          legend: false,
+          x: { label: 'time t (noise at 0, data at 1)', limits: [0, 1] },
+          y: { label: 'x', limits: [-3.5, 3.5] },
+        },
+      )
+    },
+    [field, top, coefficients, t],
+  )
+
+  const buildCoefficients = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'α_t (noise)', x: TIMES, y: coefficients.map((c) => c.alpha), colour: t.tab0, width: 2 },
+            { name: 'β_t (data)', x: TIMES, y: coefficients.map((c) => c.beta), colour: t.tab1, width: 2 },
+            { name: 'γ_t (latent noise)', x: TIMES, y: coefficients.map((c) => c.gamma), colour: t.tab2, width: 2 },
+          ]),
+          points([
+            {
+              name: 'at t',
+              x: [time, time, time],
+              y: [now.alpha, now.beta, now.gamma],
+              colour: t.fg,
+              symbol: 'diamond',
+              size: 9,
+            },
+          ]),
+        ],
+        {
+          figure: fig,
+          title: 'Coefficients',
+          x: { label: 'time t', limits: [0, 1] },
+          y: { label: 'coefficient', limits: [0, 1.1] },
+        },
+      ),
+    [coefficients, now, time, t],
+  )
+
+  const buildDensity = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'noise p₀', x: XS, y: NOISE_DENSITY, colour: t.muted, width: 1.5, dash: 'dashed' },
+            { name: 'data p₁', x: XS, y: dataDensity, colour: t.muted, width: 1.5 },
+            { name: 'p_t at the chosen t', x: XS, y: here, colour: t.fg, width: 2.5 },
+          ]),
+        ],
+        {
+          figure: fig,
+          title: `Density at t = ${formatNumber(time)}`,
+          x: { label: 'x', limits: [-3.5, 3.5] },
+          y: { label: 'density', limits: { kind: 'auto', includeZero: true } },
+        },
+      ),
+    [dataDensity, here, time, t],
+  )
+
+  return (
+    <FigureFrame
+      width="fill"
+      height="auto"
+      title="Stochastic interpolants: one family of paths from noise to data"
+      controls={
+        <>
+          <Select label="Path" value={values.path} options={PATH_OPTIONS} onChange={(v) => set({ path: v })} />
+          <NumberField
+            label="Latent noise a"
+            value={values.a}
+            onChange={(v) => set({ a: v })}
+            min={0}
+            max={4}
+            step={0.1}
+            ladder={[0, 0.5, 1, 2]}
+          />
+          <NumberField
+            label="Time t"
+            value={values.time}
+            onChange={(v) => set({ time: v })}
+            min={0}
+            max={1}
+            step={0.01}
+            ladder={[0, 0.25, 0.5, 0.75, 1]}
+          />
+        </>
+      }
+      readouts={[
+        { label: 'α_t', value: formatNumber(now.alpha) },
+        { label: 'β_t', value: formatNumber(now.beta) },
+        { label: 'γ_t', value: formatNumber(now.gamma) },
+        { label: 'noise variance α_t² + γ_t²', value: formatNumber(now.alpha ** 2 + now.gamma ** 2) },
+      ]}
+      caption="An interpolant joins a standard Gaussian draw x₀ (t = 0) to a draw x₁ from a two-mode mixture (t = 1) by x_t = α_t x₀ + β_t x₁ + γ_t z, with z a second standard Gaussian draw and γ_t = √(a t (1 − t)). Left: the exact density of x_t over time and x, with twelve paths for fixed draws of x₀, x₁ and z; drag the vertical line to choose t. Middle: the coefficients of the chosen path. Right: the density at the chosen t between the noise and the data. With a = 0 every path is deterministic given its endpoints; a > 0 adds noise that vanishes at both ends, spreading the middle densities and the paths. The variance-preserving path keeps the data's coefficient β_t small until late in time, so its density changes fastest near t = 1."
+    >
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+        <ResponsiveChart
+          className="min-w-0"
+          aspect={1}
+          build={buildField}
+          overlay={
+            <DraggableLine
+              axis="x"
+              value={time}
+              onChange={(v) => set({ time: v })}
+              min={0}
+              max={1}
+              step={0.01}
+              label="t"
+            />
+          }
+        />
+        <ResponsiveChart className="min-w-0" aspect={1} build={buildCoefficients} />
+        <ResponsiveChart className="min-w-0" aspect={1} build={buildDensity} />
+      </div>
+    </FigureFrame>
+  )
+}

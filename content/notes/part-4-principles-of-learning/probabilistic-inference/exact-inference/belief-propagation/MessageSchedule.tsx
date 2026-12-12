@@ -1,6 +1,8 @@
 import { useMemo } from 'react'
-import { Diagram, Figure, int, MathText, Readout, useFigureState } from 'aifn-render'
-import type { DiagramEdge, DiagramNode, DiagramSpec } from 'aifn-render'
+import { FigureFrame, NumberField, useParams } from 'omai-render/react'
+import { MathText } from '@/components/content/MathText'
+import { Diagram } from '@/components/diagram/Diagram'
+import type { DiagramEdge, DiagramNode, DiagramSpec } from '@/components/diagram/types'
 
 /** A tree-shaped factor graph: variables x1..x4, pairwise factors a, b, c and unary factors on x1 and x3. */
 const VARS: Record<string, [number, number]> = { x1: [0, 0], x2: [3.2, 0], x3: [6.4, 0], x4: [3.2, 3] }
@@ -89,31 +91,39 @@ function spec(step: number): DiagramSpec {
 
 /** Step through the two sweeps of the sum-product algorithm on a small tree. */
 export function MessageSchedule() {
-  const state = useFigureState({
-    step: int(3, { min: 0, max: LAST, step: 1, label: 'step' }),
-  })
+  const { values: state, set } = useParams({ step: 3 })
   const diagram = useMemo(() => spec(state.step), [state.step])
   const now = MESSAGES.filter(([s]) => s === state.step)
     .map(([, from, to]) => `$\\mu_{${texName(from)} \\to ${texName(to)}}$`)
     .join(', ')
   const marginals = Object.keys(VARS).filter((v) => hasMarginal(v, state.step))
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
+      exportFormats={[]}
       title="The two sweeps of the sum-product algorithm"
-      state={state}
-      caption="The root is x₂ (outlined). Each step sends every message whose sender has heard from all its other neighbours; the step's messages are solid, earlier ones dashed. The inward sweep (blue) ends when x₂ has heard from every factor, so its marginal is ready. The outward sweep (orange) sends messages back to the leaves. A variable is shaded once its marginal is available; after six steps every edge has carried one message each way."
-
-      readouts={
-        <>
-          <Readout label="messages this step" value={state.step === 0 ? 'none' : <MathText text={now} />} />
-          <Readout
-            label="marginals ready"
-            value={marginals.length ? <MathText text={marginals.map((v) => `$${texName(v)}$`).join(', ')} /> : 'none'}
-          />
-        </>
+      controls={
+        <NumberField
+          label="step"
+          value={state.step}
+          onChange={(v) => set({ step: v })}
+          min={0}
+          max={LAST}
+          step={1}
+          integer
+        />
       }
+      caption="The root is x₂ (outlined). Each step sends every message whose sender has heard from all its other neighbours; the step's messages are solid, earlier ones dashed. The inward sweep (blue) ends when x₂ has heard from every factor, so its marginal is ready. The outward sweep (orange) sends messages back to the leaves. A variable is shaded once its marginal is available; after six steps every edge has carried one message each way."
+      readouts={[
+        { label: 'messages this step', value: state.step === 0 ? 'none' : <MathText text={now} /> },
+        {
+          label: 'marginals ready',
+          value: marginals.length ? <MathText text={marginals.map((v) => `$${texName(v)}$`).join(', ')} /> : 'none',
+        },
+      ]}
     >
       <Diagram spec={diagram} ariaLabel="A tree factor graph with messages drawn as curved arrows along its edges" />
-    </Figure>
+    </FigureFrame>
   )
 }

@@ -1,26 +1,127 @@
 ---
 title: 'Comparing domain adaptation methods'
 kind: example
-summary: 'Source-only training, importance weighting, CORAL, MMD alignment and domain-adversarial training are fit to rotated two moons without target labels. Target accuracy against the angle shows alignment helping under moderate shift and failing when label proportions also change.'
+summary: 'Source-only training, importance weighting, CORAL, MMD alignment and domain-adversarial training fit one network to labelled two moons and a rotated, unlabelled copy. Adversarial training holds up best as the angle grows; added label shift hurts the alignment losses.'
 tags: [transfer-learning, domain-adaptation, worked-example]
 aliases: ['domain adaptation comparison']
 requires: [importance-weighting-for-covariate-shift, feature-alignment-methods, domain-adversarial-training]
-related: [label-shift-and-target-shift, distribution-shift-datasets]
-references: []
-status: stub
-updated: 2026-10-17
+related: [label-shift-and-target-shift, distribution-shift-datasets, domain-adaptation-theory, open-set-and-partial-domain-adaptation, model-selection]
+references: [ganin2016, sun2016deepcoral, long2015dan, shimodaira2000, zhao2019invariant, gulrajani2021]
+status: draft
+updated: 2026-12-05
 ---
 
+import { MethodComparison } from './MethodComparison'
+
 <Definition>
-To be written.
+A labelled source sample of 120 points is drawn from two interleaving half circles, the two moons, with Gaussian noise
+of standard deviation 0.1. An unlabelled target sample of 120 points is a fresh draw of the same moons rotated by an
+angle $\alpha$ about their centre $(0.5, 0.25)$. One network is trained five ways: on the source alone, with importance
+weights, with a CORAL loss, with an <Gloss name="mmd" /> loss and with a domain-adversarial loss. The question is how
+accurate each network is on the target as $\alpha$ grows from $0$ to $60$ degrees, and what happens when the target also
+has a different share of each class. Ganin et al. introduced this toy problem with $\alpha = 35$ degrees
+<Cite id="ganin2016" />.
 </Definition>
 
 ## Setup
 
+The source sample is $\set{(\xvec_i, y_i)}_{i=1}^{n}$ with inputs $\xvec_i \in \reals^2$ and labels
+$y_i \in \set{0, 1}$, $n = 120$, half of each class. The target sample is $\set{\xvec'_j}_{j=1}^{n'}$ with $n' = 120$.
+Each target point is a moons point $\uvec$ rotated about the centre $\cvec = (0.5, 0.25)$:
+$$
+\xvec' = \cvec + \Rmat_\alpha (\uvec - \cvec), \qquad
+\Rmat_\alpha = \begin{pmatrix} \cos\alpha & -\sin\alpha \\ \sin\alpha & \cos\alpha \end{pmatrix} .
+$$
+The target labels are kept aside and used only to score. The rotation moves the inputs and the labelling rule together,
+so the target's conditional $p_T(y \mid \xvec)$ differs from the source's. The shift is therefore not
+<NoteLink to="dataset-shift">covariate shift</NoteLink>. What stays the same is a structure: the target is the source
+seen through a rigid motion, so a representation that undoes the motion exists.
+
+Every method trains the same network. A feature extractor $G_f$ maps $\xvec$ to $\zvec = G_f(\xvec) \in (-1, 1)^{16}$
+through two layers of 16 tanh units. A linear label head $G_y$ maps $\zvec$ to two class logits. Training runs for 250
+full-batch steps of Adam with <Gloss name="learning-rate">learning rate</Gloss> 0.01 on
+$$
+E(\thetavec) = \frac{1}{\sum_i w_i} \sum_{i=1}^{n} w_i\, \ell\paren{G_y(G_f(\xvec_i)), y_i} + \lambda\, \Omega(\thetavec),
+$$
+where $\thetavec$ holds all the weights, $\ell$ is the cross-entropy, $w_i > 0$ are example weights and $\Omega$ is an
+alignment term on the features of both domains with weight $\lambda \ge 0$.
+
 ## Solution
+
+Each method is one choice of $w_i$ and $\Omega$.
+
+1. **Source only:** $w_i = 1$ and $\lambda = 0$. The network fits the source and ignores the target.
+2. **Importance weighting:** $w_i = \hat p_T(\xvec_i) / \hat p_S(\xvec_i)$ and $\lambda = 0$. A logistic domain
+   classifier on the quadratic features $(x_1, x_2, x_1^2, x_2^2, x_1 x_2)$ separates source from target inputs, and its
+   odds give the ratio (<NoteLink to="density-ratio-by-classification" />). The weights correct covariate shift
+   <Cite id="shimodaira2000" />, which this problem does not have.
+3. **CORAL:** $w_i = 1$ and $\Omega = \frac{1}{4d^2} \norm{\Cmat_S - \Cmat_T}_F^2$, the
+   <NoteLink to="feature-alignment-methods">Deep CORAL</NoteLink> loss between the $d \times d$ covariance matrices of
+   source and target features, $d = 16$, with $\lambda = 100$ <Cite id="sun2016deepcoral" />. Each step computes it on
+   32 random rows of each domain.
+4. **MMD:** $w_i = 1$ and $\Omega$ is the squared maximum mean discrepancy between the source and target features, with
+   the sum of <Gloss name="rbf-kernel">Gaussian kernels</Gloss> of bandwidths 0.5, 1 and 2 (a multi-kernel MMD) and
+   $\lambda = 1$ <Cite id="long2015dan" />, on the same minibatches.
+5. **Domain-adversarial training (DANN):** $w_i = 1$ and $\Omega$ is the logistic loss of a domain classifier (one
+   hidden layer of 16 tanh units) on the features of all $n + n'$ inputs, reached through a gradient reversal layer.
+   The weight rises from $0$ to $\lambda = 1$ as $\lambda_p = \lambda\paren{2 / (1 + e^{-10p}) - 1}$ over the training
+   progress $p \in [0, 1]$ <Cite id="ganin2016" />.
+
+The weights $\lambda$ were chosen once and held fixed across angles. No target labels were used to choose them; the
+selection problem this leaves is discussed under Variations.
+
+Averaged over five seeds, target accuracy at four angles is:
+
+| method               | 0°   | 20°  | 40°  | 60°  |
+| -------------------- | ---- | ---- | ---- | ---- |
+| source only          | 1.00 | 0.89 | 0.54 | 0.31 |
+| importance weighting | 1.00 | 0.91 | 0.56 | 0.31 |
+| CORAL                | 1.00 | 0.87 | 0.51 | 0.37 |
+| MMD                  | 1.00 | 0.88 | 0.53 | 0.38 |
+| DANN                 | 1.00 | 0.93 | 0.82 | 0.50 |
+
+With the target's share of class 1 lowered from 0.5 to 0.1, and the source left balanced, the 20° column becomes 0.90
+(source only), 0.93 (importance weighting), 0.78 (CORAL), 0.76 (MMD) and 0.87 (DANN).
 
 ## Simulation
 
+<MethodComparison />
+
+The panels show one draw at a time; the table above averages five. At 30° the default draw gives target accuracies of
+0.80 (source only), 0.82 (importance weighting), 0.76 (CORAL), 0.75 (MMD) and 0.86 (DANN).
+
 ## What it illustrates
 
+- **Importance weighting needs covariate shift.** The weighted network is never more than 0.03 better than the source
+  network. Reweighting changes only which source points matter. After a rotation the target's labelling rule differs,
+  and every source point near the boundary carries the wrong label for the target, whatever its weight.
+  <NoteLink to="importance-weighting-for-covariate-shift" /> states the assumption.
+- **A learnt statistic finds more than a fixed one.** CORAL and MMD compare fixed summaries of the features:
+  covariances, or kernel mean embeddings at three bandwidths. The domain classifier of DANN learns whatever difference
+  remains, and the features are trained to remove it (<NoteLink to="domain-adversarial-training" />). At 40° DANN keeps
+  0.82 accuracy against 0.51 to 0.56 for the other methods.
+- **Alignment has a limit.** At 60° every method is at or below one half. A rotation that large carries each arc onto
+  ground that the other class held in the source. Marginal alignment then has two near-equal matches, one of which swaps
+  the classes. The bound of <NoteLink to="domain-adaptation-theory" /> expresses this through its term $\lambda$, the
+  error of the best joint hypothesis on the aligned features.
+- **Label shift breaks marginal alignment.** With 10% of the target in
+  class 1, matching the marginal feature distributions forces some class 0 target points onto features that the source
+  assigns to class 1. CORAL and MMD lose 10 and 13 points of accuracy at 20° relative to the balanced target, DANN loses
+  6, and source-only training loses none <Cite id="zhao2019invariant" />. <NoteLink to="label-shift-and-target-shift" />
+  covers the correction by <NoteLink to="class-weights">class weights</NoteLink>, and
+  <NoteLink to="open-set-and-partial-domain-adaptation" /> the case of a class missing from the target.
+
 ## Variations
+
+- **Choosing $\lambda$ without target labels.** The table uses weights fixed in advance. With target labels available
+  for selection, each method could be tuned per angle, and the reported gaps would change. Selecting on target labels is
+  the bias that Gulrajani and Lopez-Paz found in <NoteLink to="domain-generalisation">domain generalisation</NoteLink>
+  benchmarks <Cite id="gulrajani2021" />. Proxies that need no target labels are a held-out source split, the domain
+  classifier's error on held-out features, and reverse validation, which trains a second model on target pseudo-labels
+  and scores it on the source.
+- **Larger alignment weights.** Raising $\lambda$ to 1000 for CORAL or to 5 for MMD improves the 60° accuracy by up to
+  0.15 in the same setting. The price is paid at small angles: MMD at $\lambda = 5$ falls to about 0.88 on an unrotated
+  target, because the alignment term distorts features that needed no change.
+- **Real data.** <NoteLink to="distribution-shift-datasets" /> lists benchmarks (Office-31, VisDA, DomainNet, WILDS)
+  where the same comparison is run with pretrained image encoders. The ordering of methods there depends on the dataset
+  and on the selection rule.

@@ -2,27 +2,182 @@
 title: 'Beam search'
 kind: technique
 summary: 'Beam search keeps the $B$ highest-scoring partial sequences at each step and extends each by every token. It finds outputs of higher likelihood than greedy decoding, needs a length penalty against short outputs, and degrades open-ended text towards repetition.'
-tags: [language-models, decoding, sequence-models]
+tags: [language-models, decoding, sequence-models, worked-example]
 aliases: ['beam decoding', 'beam width', 'length penalty', 'length normalisation']
 requires: [decoding-strategies]
-related: [sequence-to-sequence, machine-translation, search-over-reasoning-steps, connectionist-temporal-classification]
-references: []
-status: stub
-updated: 2026-10-17
+related: [sequence-to-sequence, machine-translation, search-over-reasoning-steps, connectionist-temporal-classification, constrained-decoding, key-value-cache, gumbel-max-trick]
+references: [wu2016, koehn2017, stahlberg2019, meister2020, holtzman2020, vijayakumar2016, kool2019stochastic, radford2023]
+status: draft
+updated: 2026-12-05
 ---
 
+import { BeamTree } from './BeamTree'
+
 <Definition>
-To be written.
+**<Gloss name="beam-search">Beam search</Gloss>** is an approximate search for the most probable output of an
+autoregressive model. It keeps a set of $B$ partial sequences, the beam. At each step it
+extends every sequence in the beam by every token of the vocabulary, scores each extension by its total log-probability,
+and keeps the $B$ best. A sequence that emits the end token leaves the beam as a finished hypothesis. The search returns
+the finished hypothesis with the highest score, usually after dividing its log-probability by a length penalty
+<Cite id="wu2016" />.
 </Definition>
 
 ## Problem
 
+A sequence model defines $p(\yvec \mid \xvec) = \prod_{t=1}^{T} p(y_t \mid \yvec_{<t}, \xvec)$ for an output
+$\yvec = (y_1, \dots, y_T)$ given an input $\xvec$, such as a source sentence or a prompt. Tasks with one correct
+output, such as translation or transcription, want the most probable output, $\argmax_{\yvec} p(\yvec \mid \xvec)$.
+With a vocabulary of $V$ tokens there are $V^T$ outputs of length $T$, so exact search is out of reach for any
+realistic $V$ and $T$.
+
+**Greedy decoding** (see <NoteLink to="decoding-strategies" />) takes the most probable token at every step. It never
+revisits a choice. A token with a high probability now can lead to a continuation where every token has a low
+probability, and greedy decoding cannot recover. Beam search keeps $B$ alternatives alive, so a prefix that starts
+behind can overtake the greedy one later. Beam width $B = 1$ is greedy decoding, and an unbounded beam is exhaustive
+breadth-first search.
+
+Beam search was the standard decoder of neural <NoteLink to="sequence-to-sequence">sequence-to-sequence</NoteLink>
+models from their start <Cite id="wu2016" />. It remains the default for <NoteLink to="machine-translation" />
+and speech recognition. It is rarely used for open-ended text, where it produces dull, repetitive output
+<Cite id="holtzman2020" />.
+
 ## Mechanism
+
+Write the score of a partial sequence as its log-probability,
+
+$$
+s(\yvec_{\le t}) = \sum_{i=1}^{t} \log p(y_i \mid \yvec_{<i}, \xvec),
+$$
+
+which is a sum of negative terms. One step of beam search does the following.
+
+1. **Expand.** Each of the $B$ live hypotheses $\yvec_{\le t}$ is extended by every token $v$, giving $B V$
+   candidates with scores $s(\yvec_{\le t}) + \log p(v \mid \yvec_{\le t}, \xvec)$. The new score needs only the
+   last token's log-probability, because the score is a running sum.
+2. **Prune.** The candidates are ranked by score and taken in order. A candidate that ends with the end token is
+   retired to the list of finished hypotheses. The others fill the next beam until it holds $B$ hypotheses, and every
+   candidate below the last one taken is pruned.
+3. **Stop.** With raw log-probabilities, extending a hypothesis can only lower its score. Once the best finished
+   hypothesis scores higher than every live one, no live hypothesis can overtake it and the search ends. A length
+   limit, such as twice the source length in translation, also stops it.
+
+The search is greedy at the level of sets: it keeps the $B$ best prefixes at every step, not the $B$ best complete
+outputs. A prefix that ranks $B+1$ at some step is discarded even if its completions would have been the best. Beam
+search is therefore not exact for any finite $B$, and a larger $B$ does not always find a more probable output, because
+a different set of prefixes survives each step.
+
+### Length normalisation
+
+Every token adds a negative term to the score, so a shorter output has fewer terms and tends to score higher. Without a
+correction, beam search prefers to stop early. The effect is extreme under exact search: for a Transformer translation
+model on English to German news text, the single most probable output was the empty translation for more than half of
+the sentences <Cite id="stahlberg2019" />.
+
+The usual correction divides the log-probability of a finished hypothesis of length $|\yvec|$ by a length penalty. Wu et
+al. first divided by $|\yvec|^{\alpha}$ with $0 < \alpha < 1$, and found $\alpha$ between 0.6 and 0.7 best on their
+development data. Their final system used
+
+$$
+\begin{aligned}
+\operatorname{lp}(\yvec) &= \Big(\frac{5 + |\yvec|}{6}\Big)^{\alpha}, \\
+\operatorname{score}(\yvec) &= \frac{\log p(\yvec \mid \xvec)}{\operatorname{lp}(\yvec)},
+\end{aligned}
+$$
+
+so that $\operatorname{lp} = 1$ for a one-token output and $\alpha = 0$ recovers the raw log-probability
+<Cite id="wu2016" />. With $\alpha > 0$ the stopping rule above no longer holds exactly, because a longer hypothesis
+divides by a larger penalty. Implementations then run until a length limit or until a fixed number of hypotheses has
+finished.
+
+<BeamTree />
 
 ## Worked example
 
+Take three tokens A, B, C and an end token ⟨end⟩ that also starts every sequence, as GPT-2's end-of-text token does.
+The model is a bigram: the next token depends only on the last one. Row $i$ of the table is $p(\cdot \mid i)$.
+
+| after | A | B | C | ⟨end⟩ |
+| --- | --- | --- | --- | --- |
+| start | 0.5 | 0.4 | 0.1 | 0 |
+| A | 0.1 | 0.35 | 0.3 | 0.25 |
+| B | 0.05 | 0.05 | 0.8 | 0.1 |
+| C | 0.2 | 0.1 | 0.1 | 0.6 |
+
+Run beam search with $B = 2$ and no length penalty. Scores are natural logarithms.
+
+1. **Step 1.** From the start: A scores $\log 0.5 = -0.693$, B scores $\log 0.4 = -0.916$ and C scores $-2.303$. The
+   beam keeps A and B.
+2. **Step 2.** The eight extensions are AB $= -0.693 + \log 0.35 = -1.743$, AC $= -1.897$, A⟨end⟩ $= -2.079$, AA
+   $= -2.996$, and BC $= -0.916 + \log 0.8 = -1.139$, B⟨end⟩ $= -3.219$, BA $=$ BB $= -3.912$. The beam keeps BC and
+   AB. The finished candidate A⟨end⟩ ranks fourth and is pruned.
+3. **Step 3.** From BC: BC⟨end⟩ $= -1.139 + \log 0.6 = -1.650$ and BCA $= -2.749$. From AB: ABC
+   $= -1.743 + \log 0.8 = -1.966$ and AB⟨end⟩ $= -4.046$. BC⟨end⟩ has the highest score and is finished. The live
+   beam becomes ABC and BCA.
+
+The best live hypothesis, ABC at $-1.966$, already scores below the finished BC⟨end⟩ at $-1.650$. Its score can only
+fall, so the search stops and returns B C ⟨end⟩ with probability $e^{-1.650} = 0.4 \times 0.8 \times 0.6 = 0.192$.
+
+Greedy decoding takes A (0.5), then B (0.35), then C (0.8), then ⟨end⟩ (0.6). Its output A B C ⟨end⟩ has probability
+0.084, less than half of beam search's. Greedy decoding committed to A because 0.5 beats 0.4, but every continuation
+of A is uncertain, while B is followed by C with probability 0.8.
+
+**Length penalty.** With $B = 4$, the pruned A⟨end⟩ survives and finishes with log-probability $\log 0.125 = -2.079$. It
+outranks A B C ⟨end⟩ at $-2.477$ only because it is shorter. With $\alpha = 1$, $\operatorname{lp} = 7/6$ for length
+2 and $9/6$ for length 4, so the scores become $-2.079 / 1.167 = -1.782$ and $-2.477 / 1.5 = -1.651$, and the longer
+output ranks first. B C ⟨end⟩ scores $-1.650 / 1.333 = -1.238$ and stays the best.
+
 ## Cost
+
+Each step scores $B V$ candidates and runs the model on $B$ prefixes, so a search of $T$ steps costs $B T$ token
+evaluations against $T$ for greedy decoding. The $B$ prefixes form one batch. Selecting the best $B$ candidates takes
+the top $B$ tokens of each hypothesis, then the top $B$ of those $B^2$, so the vocabulary is scanned once per
+hypothesis.
+
+On a transformer each live hypothesis needs its own <NoteLink to="key-value-cache">key-value cache</NoteLink>, so
+memory for the cache grows by a factor of $B$. Hypotheses that share a prefix can share the cache blocks of that
+prefix. When one request is decoded alone, generation is limited by reading the weights from memory rather than by
+arithmetic (see <NoteLink to="transformer-parameter-and-flop-accounting" />). A beam of 4 or 5 then adds less wall-clock
+time than its factor of $B$ in arithmetic, because all hypotheses share each read of the weights.
 
 ## Trade-offs
 
+**Search error against model error.** A larger beam finds outputs of higher probability, but those outputs are not
+always better. Translation quality improves only for narrow beams and deteriorates as the beam grows
+<Cite id="koehn2017" />. Exact search shows why: the model's most probable output is often short or empty, so the
+model, not the search, is wrong <Cite id="stahlberg2019" />. Meister et al. argue that beam search works because it is
+inexact. Its pruning favours outputs that spread information evenly across tokens, a property of human text that the
+objective $\argmax p(\yvec \mid \xvec)$ does not encode <Cite id="meister2020" />.
+
+**Tasks with one answer against open-ended text.** Translation and transcription systems decode with a few beams and
+a length penalty. Wu et al. kept 8 to 12 hypotheses and found 2 or 4 only slightly worse <Cite id="wu2016" />.
+Whisper's long-form transcription uses 5 beams ranked by log-probability, because greedy decoding falls into
+repetition loops more often <Cite id="radford2023" />. For open-ended generation the opposite holds: maximising
+probability produces generic, repetitive text, and human text is not the most probable text
+<Cite id="holtzman2020" />. Chat models therefore sample (see <NoteLink to="decoding-strategies" />).
+
+**Variants.**
+- **Diverse beam search** splits the beam into groups and penalises each group for repeating the tokens of earlier
+  groups, so the $B$ outputs differ by more than a word or two <Cite id="vijayakumar2016" />.
+- **Stochastic beam search** perturbs the log-probabilities with Gumbel noise, as in the
+  <NoteLink to="gumbel-max-trick" />, and keeps the top $B$. The result is an exact sample of $B$ sequences without
+  replacement <Cite id="kool2019stochastic" />.
+- **Constrained beam search** removes the tokens that would break a grammar or a required phrase before the prune step
+  (see <NoteLink to="constrained-decoding" />).
+- **Prefix beam search** for <NoteLink to="connectionist-temporal-classification" /> merges hypotheses that collapse
+  to the same label sequence.
+- **Step-level beam search** scores whole reasoning steps with a <Gloss name="prm">process reward model</Gloss> instead
+  of single tokens (see <NoteLink to="search-over-reasoning-steps" />).
+
 ## Pitfalls
+
+- **No length penalty.** Raw log-probability favours short outputs, and a wider beam finds more of them. A wider beam
+  with $\alpha = 0$ can lower the quality of translation.
+- **Near-duplicate beams.** The $B$ outputs usually share most of their tokens, so an $n$-best list from beam search is
+  a poor sample of the alternatives. Use diverse or stochastic beam search when several distinct outputs are needed.
+- **Repetition.** A repeated phrase raises its own probability, and beam search finds such loops. Implementations block
+  repeated $n$-grams by setting their log-probability to $-\infty$, which also blocks legitimate repetition such as a
+  name used twice.
+- **Stopping too early.** Stopping when $B$ hypotheses have finished, a common shortcut, can return a hypothesis that a
+  live one would have beaten after the length penalty.
+- **Scores are not comparable across models.** Log-probabilities depend on the tokeniser, so the beam score of one
+  model says nothing about the quality of another model's output.

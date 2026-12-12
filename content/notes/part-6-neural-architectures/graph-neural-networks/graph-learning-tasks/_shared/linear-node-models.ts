@@ -9,14 +9,16 @@
  *   linear graph convolution with self-loops (SGC with one hop, mean normalisation);
  * - `ego-neighbour`: the concatenation $[\xvec_v, \frac{1}{d_v}\sum_{u \in \Ncal(v)} \xvec_u]$, which keeps the node's
  *   own features apart from its neighbours' (H2GCN's first design).
+ *
+ * The graph itself is the engine's contextual block model (`makeContextualSbm`: given p_in and p_out, blocks in
+ * order, class means signal · e_y along the axes).
  */
-import { child, permutation, stream, type Stream } from 'aifn-compute/foundation/random'
-import { concat, tensor, toFlat, type Tensor } from 'aifn-compute/foundation/tensor'
-import { propagate } from 'aifn-compute/graph/propagation'
-import { dataset, takeRows } from 'aifn-compute/learning/estimators'
-import { logisticRegression } from 'aifn-methods/learning/generalised/glm'
-import { normalCdf } from 'aifn-compute/numerics/special'
-import { blockModelProbabilities, contextualBlockModel, type BlockModelDataset } from 'aifn-methods/data/synthetic'
+import { blockModelProbabilities, makeContextualSbm } from 'omai-engine/datasets'
+import { graph, propagate, type Graph } from 'omai-engine/graph'
+import { linearModel } from 'omai-engine/linear'
+import { ndtr } from 'omai-engine/numerics/special'
+import { Generator, type Key, keyFromPath } from 'omai-engine/random'
+import { concat, take, toArray, toFlat, type Tensor, type Value } from 'omai-engine/tensor'
 
 export const VIEWS = ['features', 'gcn', 'ego-neighbour'] as const
 export type View = (typeof VIEWS)[number]
@@ -26,19 +28,30 @@ export const VIEW_NAMES: Record<View, string> = {
   'ego-neighbour': 'ego and neighbours apart (H2GCN)',
 }
 
+/** One drawn graph: the undirected graph, the node-by-feature matrix and the class of every node. */
+export type BlockModel = { graph: Graph; x: Tensor; y: number[] }
+
+/** The mean of each node's neighbours' features (a zero row for a node without neighbours). */
+export function neighbourMean(d: BlockModel): Value {
+  return propagate(d.graph, d.x, { kind: 'rw', selfLoops: false })
+}
+
 /** The three feature views of a graph's nodes, each a node-by-feature matrix. */
-export function views(d: BlockModelDataset): Record<View, Tensor> {
-  const mean = propagate(d.graph, d.x, { aggregate: 'mean' }) as Tensor
+export function views(d: BlockModel): Record<View, Value> {
   return {
     features: d.x,
-    gcn: propagate(d.graph, d.x, { aggregate: 'mean', selfLoops: true }) as Tensor,
-    'ego-neighbour': concat([d.x, mean], 1) as Tensor,
+    gcn: propagate(d.graph, d.x, { kind: 'rw', selfLoops: true }),
+    'ego-neighbour': concat([d.x, neighbourMean(d)], 1),
   }
 }
 
 /** `perClass` labelled nodes of each class, drawn at random, and the rest as test nodes. */
-export function labelledSplit(s: Stream, y: readonly number[], perClass: number): { train: number[]; test: number[] } {
-  const order = toFlat(permutation(s, y.length))
+export function labelledSplit(
+  s: Generator,
+  y: readonly number[],
+  perClass: number,
+): { train: number[]; test: number[] } {
+  const order = toFlat(s.permutation(y.length))
   const seen = new Map<number, number>()
   const train: number[] = []
   const test: number[] = []
@@ -53,28 +66,43 @@ export function labelledSplit(s: Stream, y: readonly number[], perClass: number)
 }
 
 /** Test accuracy of a lightly penalised logistic regression fitted on the training rows of a view. */
-export function linearAccuracy(x: Tensor, y: readonly number[], split: { train: number[]; test: number[] }): number {
-  const model = logisticRegression({ l2: 1e-3 }).fit(
-    dataset(takeRows(x, split.train), tensor(split.train.map((i) => y[i]))),
-  )
-  const predicted = toFlat(model.decide(takeRows(x, split.test)))
-  return predicted.filter((p, j) => p === y[split.test[j]]).length / split.test.length
+export function linearAccuracy(x: Value, y: readonly number[], split: { train: number[]; test: number[] }): number {
+  // A penalty of 1e-3 on the summed log loss is alpha = 1e-3 / n on the engine's per-sample deviance.
+  const model = linearModel({ family: 'binomial', alpha: 1e-3 / split.train.length }).fit({
+    x: take(x, split.train, 0),
+    y: split.train.map((i) => y[i]),
+  })
+  const p = toFlat(model.predict(take(x, split.test, 0)))
+  return p.filter((q, j) => (q > 0.5 ? 1 : 0) === y[split.test[j]]).length / split.test.length
 }
 
 /** The settings of one graph: two blocks, an expected degree, an edge homophily and a feature signal. */
 export type BlockSetting = { blockSize: number; degree: number; homophily: number; signal: number }
 
 /** Draw the two-block contextual model of a setting, with two-dimensional features. */
-export function drawBlockModel(s: Stream, b: BlockSetting): BlockModelDataset {
+export function drawBlockModel(key: Key, b: BlockSetting): BlockModel {
   const { pIn, pOut } = blockModelProbabilities({ classes: 2, ...b })
-  return contextualBlockModel(s, { sizes: [b.blockSize, b.blockSize], pIn, pOut, features: 2, signal: b.signal })
+  const g = makeContextualSbm(key, {
+    sizes: [b.blockSize, b.blockSize],
+    pIn,
+    pOut,
+    order: 'blocks',
+    features: 2,
+    mu: b.signal,
+    meanDirection: 'axis',
+  }).data.graphs[0]
+  if (!g?.nodeFeatures || !g.nodeLabels) throw new Error('drawBlockModel: the block model has no features or labels')
+  return {
+    graph: graph(toArray(g.edges) as [number, number][], { nodes: g.nNodes }),
+    x: g.nodeFeatures,
+    y: toFlat(g.nodeLabels),
+  }
 }
 
 /** Test accuracy of every view on one drawn graph and one labelled split. */
-export function viewAccuracies(d: BlockModelDataset, split: { train: number[]; test: number[] }): Record<View, number> {
-  const y = toFlat(d.y)
+export function viewAccuracies(d: BlockModel, split: { train: number[]; test: number[] }): Record<View, number> {
   const v = views(d)
-  return Object.fromEntries(VIEWS.map((k) => [k, linearAccuracy(v[k], y, split)])) as Record<View, number>
+  return Object.fromEntries(VIEWS.map((k) => [k, linearAccuracy(v[k], d.y, split)])) as Record<View, number>
 }
 
 /** The accuracy of each view against homophily, averaged over a few seeds. */
@@ -88,9 +116,11 @@ export function homophilySweep(options: {
   for (const h of options.homophilies) {
     const total = Object.fromEntries(VIEWS.map((k) => [k, 0])) as Record<View, number>
     for (let seed = 0; seed < options.seeds; seed++) {
-      const s = stream(`heterophily/${seed}`)
-      const d = drawBlockModel(child(s, 'graph', h), { ...options.setting, homophily: h })
-      const split = labelledSplit(child(s, 'split'), toFlat(d.y), options.perClass)
+      const d = drawBlockModel(keyFromPath(0, 'heterophily', seed, 'graph', `h=${h}`), {
+        ...options.setting,
+        homophily: h,
+      })
+      const split = labelledSplit(new Generator(keyFromPath(0, 'heterophily', seed, 'split')), d.y, options.perClass)
       const acc = viewAccuracies(d, split)
       for (const k of VIEWS) total[k] += acc[k] / options.seeds
     }
@@ -103,17 +133,23 @@ export function homophilySweep(options: {
  * The accuracy each view would reach with every node of degree exactly $d$, Gaussian noise and the best linear rule:
  * $\Phi$ of the separation in noise units. Along the class-difference direction the two-dimensional features are a
  * scalar $\mu s_v + \varepsilon_v$ with $s_v = \pm 1$, $\mu$ the signal over $\sqrt 2$ and $\varepsilon_v$ standard
- * normal; the neighbour mean has mean $\mu (2h - 1) s_v$ and variance $1/d$.
+ * normal; the neighbour mean has mean $\mu (2h - 1) s_v$ and variance $1/d$. One value per homophily in
+ * `homophilies`, as one vector call.
  */
-export function idealAccuracy(view: View, b: Omit<BlockSetting, 'blockSize'>): number {
+export function idealAccuracies(
+  view: View,
+  homophilies: readonly number[],
+  b: Omit<BlockSetting, 'blockSize' | 'homophily'>,
+): number[] {
   const mu = b.signal / Math.SQRT2
-  const r = 2 * b.homophily - 1
   const d = b.degree
-  const separation =
-    view === 'features'
+  const separations = homophilies.map((h) => {
+    const r = 2 * h - 1
+    return view === 'features'
       ? mu
       : view === 'gcn'
         ? (mu * Math.abs(1 + d * r)) / Math.sqrt(d + 1)
         : mu * Math.sqrt(1 + d * r * r)
-  return Number(normalCdf(separation))
+  })
+  return toFlat(ndtr(separations))
 }

@@ -1,20 +1,20 @@
-import { useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  Curve,
-  Figure,
-  float,
-  formatNumber,
-  Handle,
-  Plot,
-  Points,
-  Readout,
-  slider,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
-import { linspace, toFlat } from 'aifn-compute/foundation/tensor'
-import { normal, stream } from 'aifn-compute/foundation/random'
-import { normalQuantile, regularisedBeta } from 'aifn-compute/numerics/special'
+  DraggablePoints,
+  FigureFrame,
+  inBox,
+  NumberField,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { certifiedRadius } from 'omai-engine/nn'
+import { tests } from 'omai-engine/stats'
+import { Generator } from 'omai-engine/random'
+import { linspace, toFlat } from 'omai-engine/tensor'
 
 const R = 3
 const N = 2000
@@ -35,22 +35,18 @@ const HOLE_LINE = {
 
 // Fixed standard normal draws: the same noise for every input, so the estimate moves smoothly under a drag.
 const NOISE = (() => {
-  const g = stream(7)
-  return Array.from({ length: N }, () => [normal(g), normal(g)] as const)
+  const z = toFlat(new Generator(7).normal([N, 2]))
+  return Array.from({ length: N }, (_, i) => [z[2 * i], z[2 * i + 1]] as const)
 })()
 
-/** One-sided Clopper–Pearson lower bound: the α quantile of Beta(k, n − k + 1). */
+/** One-sided Clopper–Pearson lower bound at confidence 1 − α: the α quantile of Beta(k, n − k + 1). */
 function lowerBound(k: number, n: number, alpha: number) {
-  if (k === 0) return 0
-  let lo = 0
-  let hi = 1
-  for (let i = 0; i < 50; i++) {
-    const mid = (lo + hi) / 2
-    if (regularisedBeta(k, n - k + 1, mid) < alpha) lo = mid
-    else hi = mid
-  }
-  return lo
+  return (
+    tests.proportionConfint(k, n, { method: 'clopper-pearson', alternative: 'greater', level: 1 - alpha })
+      .interval?.[0] ?? 0
+  )
 }
+const snap = (v: number) => Number((Math.round(Math.min(R, Math.max(-R, v)) / 0.01) * 0.01).toFixed(2))
 
 /** Distance from (x, y) to the nearest point of the base classifier's decision boundary. */
 function boundaryDistance(x: number, y: number) {
@@ -60,21 +56,19 @@ function boundaryDistance(x: number, y: number) {
 }
 
 export function SmoothingCertificate() {
-  const state = useFigureState({
-    sigma: float(0.5, { min: 0.1, max: 1.2, step: 0.01, label: 'noise σ' }),
-    px: slider(-R, R, 0.35, { step: 0.01, onChart: true }),
-    py: slider(-R, R, 0.1, { step: 0.01, onChart: true }),
-  })
+  const tk = useTokens()
+  const { values, set } = useParams({ sigma: 0.5, px: 0.35, py: 0.1 })
+  const { sigma, px, py } = values
 
   const est = useMemo(() => {
-    const s = state.sigma
+    const s = sigma
     const zx: number[] = []
     const zy: number[] = []
     const cls: number[] = []
     let countA = 0
     NOISE.forEach(([a, b], i) => {
-      const x = state.px + s * a
-      const y = state.py + s * b
+      const x = px + s * a
+      const y = py + s * b
       const isA = inA(x, y)
       if (isA) countA++
       if (i < SHOWN) {
@@ -86,69 +80,87 @@ export function SmoothingCertificate() {
     const topIsA = countA >= N - countA
     const k = topIsA ? countA : N - countA
     const pLower = lowerBound(k, N, ALPHA)
-    const radius = pLower > 0.5 ? s * normalQuantile(pLower) : 0
+    const radius = certifiedRadius(pLower, s)
     return { zx, zy, cls, topIsA, pHat: k / N, pLower, radius }
-  }, [state.sigma, state.px, state.py])
+  }, [sigma, px, py])
 
-  const circle = {
-    x: ANGLES.map((t) => state.px + est.radius * Math.cos(t)),
-    y: ANGLES.map((t) => state.py + est.radius * Math.sin(t)),
-  }
-  const series = [
-    {
-      name: 'noisy copies',
-      x: est.zx,
-      y: est.zy,
-      group: est.cls,
-      groupNames: ['f = A', 'f = B'],
+  const build = useCallback(
+    (fig: Figure) => {
+      const copies = (c: number) => ({
+        x: est.zx.filter((_, i) => est.cls[i] === c),
+        y: est.zy.filter((_, i) => est.cls[i] === c),
+      })
+      return cartesian(
+        [
+          points([
+            { name: 'f = A', ...copies(0), colour: tk.tab0, size: 5 },
+            { name: 'f = B', ...copies(1), colour: tk.tab1, size: 5 },
+          ]),
+          lines([
+            { name: 'base boundary', x: BLOB.x, y: BLOB.y, colour: tk.fg },
+            { name: 'pocket of class B', x: HOLE_LINE.x, y: HOLE_LINE.y, colour: tk.fg },
+            {
+              name: 'certified radius',
+              x: ANGLES.map((t) => px + est.radius * Math.cos(t)),
+              y: ANGLES.map((t) => py + est.radius * Math.sin(t)),
+              colour: tk.tab2,
+            },
+          ]),
+        ],
+        {
+          figure: fig,
+          aspect: 'equal',
+          x: { label: 'x₁', limits: [-R, R] },
+          y: { label: 'x₂', limits: [-R, R] },
+        },
+      )
     },
-    { name: 'base boundary', x: BLOB.x, y: BLOB.y, emphasis: true },
-    { name: 'pocket of class B', x: HOLE_LINE.x, y: HOLE_LINE.y, emphasis: true },
-    { name: 'certified radius', x: circle.x, y: circle.y, slot: 2 },
-  ] as const
+    [est, px, py, tk],
+  )
 
-  const xAxis = useAxis({ label: 'x₁', range: [-R, R] })
-  const yAxis = useAxis({ label: 'x₂', range: [-R, R], equal: xAxis })
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Randomised smoothing certificate"
       purpose="Drag the input and change the noise σ to see the certified radius that randomised smoothing gives at that point."
-      state={state}
       caption={`The base classifier f says A inside the three-lobed curve, except in the small circular pocket, and B elsewhere. Drag the input. The smoothed classifier g votes over ${N} copies of the input with Gaussian noise of standard deviation σ (${SHOWN} shown, shaped by f's label). The circle is the certified ℓ₂ radius σΦ⁻¹(p_A), with p_A the one-sided Clopper–Pearson lower bound at α = ${ALPHA}. Near the pocket f can be flipped by a tiny perturbation, but g cannot: its certificate covers the pocket when σ is large enough. Larger σ certifies larger radii far from the boundary and loses accuracy near it.`}
-
-      readouts={
-        <>
-          <Readout label="smoothed prediction" value={est.pLower > 0.5 ? (est.topIsA ? 'A' : 'B') : 'abstain'} />
-          <Readout label="vote share of top class" value={formatNumber(est.pHat)} />
-          <Readout label="lower bound p_A" value={formatNumber(est.pLower)} />
-          <Readout label="certified radius" value={formatNumber(est.radius)} />
-          <Readout label="distance to f's boundary" value={formatNumber(boundaryDistance(state.px, state.py))} />
-        </>
+      controls={
+        <NumberField
+          label="noise σ"
+          value={sigma}
+          onChange={(v) => set({ sigma: v })}
+          min={0.1}
+          max={1.2}
+          step={0.01}
+        />
       }
+      readouts={[
+        { label: 'smoothed prediction', value: est.pLower > 0.5 ? (est.topIsA ? 'A' : 'B') : 'abstain' },
+        { label: 'vote share of top class', value: formatNumber(est.pHat) },
+        { label: 'lower bound p_A', value: formatNumber(est.pLower) },
+        { label: 'certified radius', value: formatNumber(est.radius) },
+        { label: "distance to f's boundary", value: formatNumber(boundaryDistance(px, py)) },
+      ]}
     >
       <div className="mx-auto w-full max-w-md">
-        <Plot
-          x={xAxis}
-          y={yAxis}
-          ariaLabel={
-            "A base classifier's regions, Gaussian noise samples around an input and the certified radius of the smoothed classifier"
+        <ResponsiveChart
+          square
+          build={build}
+          overlay={
+            <DraggablePoints
+              points={[[px, py]]}
+              constrain={inBox([-R, R], [-R, R])}
+              onChange={(pts) => {
+                const p = pts[0]
+                if (p) set({ px: snap(p[0]), py: snap(p[1]) })
+              }}
+              colour={tk.fg}
+              labels={['input']}
+            />
           }
-        >
-          <Points {...series[0]} />
-          <Curve {...series[1]} />
-          <Curve {...series[2]} />
-          <Curve {...series[3]} />
-          <Handle
-            kind="point"
-            at={[state.px, state.py]}
-            label="input"
-            onDrag={([x, y]) => {
-              state.set('px', x)
-              state.set('py', y)
-            }}
-          />
-        </Plot>
+        />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

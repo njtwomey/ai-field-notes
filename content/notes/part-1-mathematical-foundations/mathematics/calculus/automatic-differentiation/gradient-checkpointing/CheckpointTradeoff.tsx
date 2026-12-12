@@ -1,5 +1,7 @@
-import { useMemo } from 'react'
-import { Curve, Figure, Handle, int, Plot, Readout, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { DraggableLine, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
 
 /**
  * Peak memory of reverse mode on a chain of n layers when a checkpoint is stored every s layers: ⌈n/s⌉ checkpoints plus
@@ -7,48 +9,80 @@ import { Curve, Figure, Handle, int, Plot, Readout, useAxis, useFigureState } fr
  * both cost n; the minimum, about 2√n, is at s ≈ √n.
  */
 export function CheckpointTradeoff() {
-  const state = useFigureState({
-    n: int(100, { min: 10, max: 400, step: 10, label: 'layers n' }),
-    s: int(10, { min: 1, max: 400, step: 1, label: 'segment length s' }),
-  })
-  const segment = Math.min(state.s, state.n)
+  const tokens = useTokens()
+  const { values, set } = useParams({ n: 100, s: 10 })
+  const { n } = values
+  const segment = Math.min(values.s, n)
 
-  const memory = (k: number) => Math.ceil(state.n / k) + k
-  const series = useMemo(() => {
-    const xs = Array.from({ length: state.n }, (_, i) => i + 1)
-    return [
-      { name: 'peak memory (activations stored)', x: xs, y: xs.map(memory), slot: 0 },
-      { name: 'store everything', x: [1, state.n], y: [state.n, state.n], slot: 1, dashed: true },
-    ] as const
-    // memory depends only on n
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state.n])
+  const memory = (k: number) => Math.ceil(n / k) + k
+  const curve = useMemo(() => {
+    const xs = Array.from({ length: n }, (_, i) => i + 1)
+    return { x: xs, y: xs.map((k) => Math.ceil(n / k) + k) }
+  }, [n])
 
   // The segment length is a position on the x-axis, so it is dragged directly.
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'peak memory (activations stored)', ...curve, colour: tokens.tab0 },
+            { name: 'store everything', x: [1, n], y: [n, n], colour: tokens.tab1, dash: 'dashed' },
+          ]),
+        ],
+        {
+          figure: fig,
+          x: { label: 'segment length s (layers between checkpoints)', limits: [1, n] },
+          y: { label: 'activations held at once', limits: [0, n + 2] },
+        },
+      ),
+    [curve, n, tokens],
+  )
 
-  const xAxis = useAxis({ label: 'segment length s (layers between checkpoints)', range: [1, state.n] })
-  const yAxis = useAxis({ label: 'activations held at once', range: [0, state.n + 2] })
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Memory against recomputation"
-      state={state}
       caption="A chain of n layers, with a checkpoint every s layers. The backward pass recomputes one segment at a time from its checkpoint, so peak memory is the ⌈n/s⌉ checkpoints plus the s activations of one segment. Drag s: storing every activation (s = 1) costs n, and so does checkpointing only the input (s = n). The minimum, about 2√n, is at s ≈ √n, for the price of one extra forward pass."
-
-      readouts={
+      controls={
         <>
-          <Readout label="checkpoints ⌈n/s⌉" value={Math.ceil(state.n / segment)} />
-          <Readout label="peak memory" value={memory(segment)} />
-          <Readout label="store everything" value={state.n} />
-          <Readout label="2√n" value={(2 * Math.sqrt(state.n)).toFixed(1)} />
-          <Readout label="extra forward passes" value={segment === 1 ? 0 : 1} />
+          <NumberField
+            label="layers n"
+            value={n}
+            onChange={(v) => set({ n: v })}
+            min={10}
+            max={400}
+            step={10}
+            integer
+          />
+          <NumberField
+            label="segment length s"
+            value={values.s}
+            onChange={(v) => set({ s: v })}
+            min={1}
+            max={400}
+            step={1}
+            integer
+          />
         </>
       }
+      readouts={[
+        { label: 'checkpoints ⌈n/s⌉', value: Math.ceil(n / segment) },
+        { label: 'peak memory', value: memory(segment) },
+        { label: 'store everything', value: n },
+        { label: '2√n', value: (2 * Math.sqrt(n)).toFixed(1) },
+        { label: 'extra forward passes', value: segment === 1 ? 0 : 1 },
+      ]}
     >
-      <Plot x={xAxis} y={yAxis} height={320}>
-        <Curve {...series[0]} />
-        <Curve {...series[1]} />
-        <Handle kind="x" at={segment} label="s" onDrag={(x) => state.set('s', Math.round(x))} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart
+        aspect={2.25}
+        narrowAspect={1.4}
+        build={build}
+        overlay={
+          <DraggableLine axis="x" value={segment} onChange={(x) => set({ s: x })} min={1} max={n} step={1} label="s" />
+        }
+      />
+    </FigureFrame>
   )
 }

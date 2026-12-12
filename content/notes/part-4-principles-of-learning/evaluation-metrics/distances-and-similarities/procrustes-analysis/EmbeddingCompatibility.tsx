@@ -1,33 +1,31 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
+import { cdist, orthogonalProcrustes } from 'omai-engine/numerics/geometry'
+import { Generator } from 'omai-engine/random'
+import { argmin, item, matmul, mean, norm, sub, toArray, toFlat } from 'omai-engine/tensor'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  Button,
-  Figure,
-  float,
-  formatNumber,
-  Handle,
-  Plot,
-  Points,
-  Readout,
-  type Segment,
-  Segments,
-  setting,
-  slider,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
-import { normal, stream } from 'aifn-compute/foundation/random'
-import { apply2, svd2, type Mat2, type Vec2 } from 'aifn-compute/numerics/linalg'
+  DraggablePoints,
+  FigureFrame,
+  inBox,
+  NumberField,
+  ResponsiveChart,
+  Toggle,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { Button } from '@/components/ui/button'
+
+type Vec2 = [number, number]
 
 const N = 10
 const RANGE = 3
 
 /** N points from a seeded standard normal, centred so translation plays no part in the alignment. */
 function seedPoints(seed: number, scale: number): Vec2[] {
-  const draw = stream(seed)
-  const pts: Vec2[] = Array.from({ length: N }, () => [normal(draw) * scale, normal(draw) * scale])
-  const mx = pts.reduce((s, p) => s + p[0], 0) / N
-  const my = pts.reduce((s, p) => s + p[1], 0) / N
-  return pts.map(([x, y]) => [x - mx, y - my])
+  const pts = new Generator(seed).normal([N, 2], 0, scale)
+  return toArray(sub(pts, mean(pts, 0))) as Vec2[]
 }
 
 // Fixed once at module load: the "old" embedding and a set of unit-scale noise directions for the "new" one.
@@ -40,47 +38,19 @@ const rotate = ([x, y]: Vec2, deg: number): Vec2 => {
   return [c * x - s * y, s * x + c * y]
 }
 const add = ([ax, ay]: Vec2, [bx, by]: Vec2, k = 1): Vec2 => [ax + k * bx, ay + k * by]
-const dist = (a: Vec2, b: Vec2) => Math.hypot(a[0] - b[0], a[1] - b[1])
 
-/** Orthogonal Procrustes rotation R = V Uᵀ mapping `newPts` onto `oldPts`, from the 2×2 SVD of Σᵢ newᵢ oldᵢᵀ. */
-function fitRotation(newPts: Vec2[], oldPts: Vec2[]): Mat2 {
-  let a = 0
-  let b = 0
-  let c = 0
-  let d = 0
-  newPts.forEach(([nx, ny], i) => {
-    const [ox, oy] = oldPts[i]
-    a += nx * ox
-    b += nx * oy
-    c += ny * ox
-    d += ny * oy
-  })
-  const { u, v } = svd2([
-    [a, b],
-    [c, d],
-  ])
-  return [
-    [v[0][0] * u[0][0] + v[1][0] * u[1][0], v[0][0] * u[0][1] + v[1][0] * u[1][1]],
-    [v[0][1] * u[0][0] + v[1][1] * u[1][0], v[0][1] * u[0][1] + v[1][1] * u[1][1]],
-  ]
+/**
+ * Orthogonal Procrustes: the orthogonal R minimising ‖new · R − old‖ over the rows (points), from the SVD of newᵀ old.
+ * Row points map as p ↦ p R, which is the column form Rᵀ p = V Uᵀ p.
+ */
+function fitRotation(newPts: Vec2[], oldPts: Vec2[]) {
+  return orthogonalProcrustes(newPts, oldPts).rotation
 }
 
-/** Nearest old-space index to each shown point, and the fraction that lands back on the same item. */
+/** The fraction of shown points whose nearest old-space point is the same item. */
 function agreement(shown: Vec2[], oldPts: Vec2[]): number {
-  let hits = 0
-  shown.forEach((p, i) => {
-    let best = 0
-    let bestD = Infinity
-    oldPts.forEach((q, j) => {
-      const dd = dist(p, q)
-      if (dd < bestD) {
-        bestD = dd
-        best = j
-      }
-    })
-    if (best === i) hits++
-  })
-  return hits / shown.length
+  const nearest = toFlat(argmin(cdist(shown, oldPts), 1))
+  return nearest.filter((j, i) => j === i).length / shown.length
 }
 
 /**
@@ -89,75 +59,118 @@ function agreement(shown: Vec2[], oldPts: Vec2[]): number {
  * item (with alignment off) gives it real drift instead, which alignment cannot remove.
  */
 export function EmbeddingCompatibility() {
-  const state = useFigureState({
-    theta: slider(0, 360, 130, { step: 1, label: 'rotation of the new space', format: (v) => `${Math.round(v)}°` }),
-    noise: float(0.12, { min: 0, max: 0.6, step: 0.01, label: 'ordinary noise' }),
-    aligned: setting(false, 'align to the old space'),
-  })
+  const tk = useTokens()
+  const { values, set } = useParams({ theta: 130, noise: 0.12, aligned: false as boolean })
+  const { theta, noise, aligned } = values
   const [drift, setDrift] = useState<Vec2 | null>(null)
 
   const newRaw = useMemo<Vec2[]>(
     () =>
       OLD_POINTS.map((p, i) => {
         if (i === 0 && drift) return drift
-        return add(rotate(p, state.theta), BASE_NOISE[i], state.noise)
+        return add(rotate(p, theta), BASE_NOISE[i], noise)
       }),
-    [state.theta, state.noise, drift],
+    [theta, noise, drift],
   )
 
   const rotation = useMemo(() => fitRotation(newRaw, OLD_POINTS), [newRaw])
   const shown = useMemo(
-    () => (state.aligned ? newRaw.map((p) => apply2(rotation, p)) : newRaw),
-    [state.aligned, newRaw, rotation],
+    () => (aligned ? (toArray(matmul(newRaw, rotation)) as Vec2[]) : newRaw),
+    [aligned, newRaw, rotation],
   )
   const nnAgreement = useMemo(() => agreement(shown, OLD_POINTS), [shown])
-  const meanGap = useMemo(() => shown.reduce((s, p, i) => s + dist(p, OLD_POINTS[i]), 0) / N, [shown])
+  const meanGap = useMemo(() => item(mean(norm(sub(shown, OLD_POINTS), 2, 1))), [shown])
 
-  const series = [
-    { name: 'old model', x: OLD_POINTS.map((p) => p[0]), y: OLD_POINTS.map((p) => p[1]), slot: 0 },
-    {
-      name: state.aligned ? 'new model, aligned' : 'new model, raw',
-      x: shown.map((p) => p[0]),
-      y: shown.map((p) => p[1]),
-      slot: 1,
-    },
-  ] as const
-  const segments: Segment[] = OLD_POINTS.map((p, i) => ({ from: p, to: shown[i] }))
-  const handles: Handle[] = state.aligned
-    ? []
-    : [{ kind: 'point', at: newRaw[0], label: 'drifted item', onDrag: (p) => setDrift(p) }]
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          points([
+            { name: 'old model', x: OLD_POINTS.map((p) => p[0]), y: OLD_POINTS.map((p) => p[1]), colour: tk.tab0 },
+            {
+              name: aligned ? 'new model, aligned' : 'new model, raw',
+              x: shown.map((p) => p[0]),
+              y: shown.map((p) => p[1]),
+              colour: tk.tab1,
+            },
+          ]),
+          // aifn Segments: thin muted lines from each old point to its new position, one NaN-broken curve.
+          lines([
+            {
+              x: OLD_POINTS.flatMap((p, i) => [p[0], shown[i][0], Number.NaN]),
+              y: OLD_POINTS.flatMap((p, i) => [p[1], shown[i][1], Number.NaN]),
+              colour: tk.muted,
+              width: 1,
+            },
+          ]),
+        ],
+        {
+          figure: fig,
+          aspect: 'equal',
+          x: { limits: [-RANGE, RANGE], show: false, splitLine: false },
+          y: { limits: [-RANGE, RANGE], show: false, splitLine: false },
+        },
+      ),
+    [aligned, shown, tk],
+  )
 
-  const xAxis = useAxis({ range: [-RANGE, RANGE] })
-  const yAxis = useAxis({ range: [-RANGE, RANGE], equal: xAxis })
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Realigning a retrained embedding"
-      state={state}
       caption="Ten shared items in an old embedding (one colour) and a newly retrained one (the other), related by an unknown rotation plus small per-item noise. Toggle alignment to fit R from all ten and watch it snap into place. With alignment off, drag the highlighted item to give it real drift instead of noise: alignment still realigns everything else, but that item's gap does not close."
       controls={
         <>
+          <NumberField
+            label="rotation of the new space"
+            value={theta}
+            onChange={(v) => set({ theta: v })}
+            min={0}
+            max={360}
+            step={1}
+            format={(v) => `${Math.round(v)}°`}
+          />
+          <NumberField
+            label="ordinary noise"
+            value={noise}
+            onChange={(v) => set({ noise: v })}
+            min={0}
+            max={0.6}
+            step={0.01}
+            slider={false}
+          />
+          <Toggle label="align to the old space" value={aligned} onChange={(v) => set({ aligned: v })} />
           <Button variant="outline" size="sm" onClick={() => setDrift(null)} disabled={!drift}>
             Undrift item
           </Button>
         </>
       }
-      readouts={
-        <>
-          <Readout label="nearest-neighbour agreement" value={`${Math.round(nnAgreement * 100)}%`} />
-          <Readout label="mean gap to old position" value={formatNumber(meanGap)} />
-        </>
-      }
+      readouts={[
+        { label: 'nearest-neighbour agreement', value: `${Math.round(nnAgreement * 100)}%` },
+        { label: 'mean gap to old position', value: formatNumber(meanGap) },
+      ]}
     >
       <div className="mx-auto w-full max-w-lg">
-        <Plot x={xAxis} y={yAxis} bare>
-          <Points {...series[0]} />
-          <Points {...series[1]} />
-          <Segments segments={segments} />
-          {(handles ?? []).map((h, i) => (
-            <Handle key={i} {...h} />
-          ))}
-        </Plot>
+        <ResponsiveChart
+          square
+          build={build}
+          overlay={
+            aligned ? undefined : (
+              <DraggablePoints
+                points={[newRaw[0]]}
+                constrain={inBox([-RANGE, RANGE], [-RANGE, RANGE])}
+                onChange={(pts) => {
+                  const p = pts[0]
+                  if (p) setDrift([p[0], p[1]])
+                }}
+                colour={tk.fg}
+                labels={['drifted item']}
+              />
+            )
+          }
+        />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

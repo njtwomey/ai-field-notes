@@ -6,9 +6,8 @@
  * stopping rule. `eemd`, `ceemdan` and `vmd` follow Wu & Huang (2009), PyEMD's CEEMDAN (the local-mean form of
  * Colominas et al. 2014) and Dragomiretskiy & Zosso (2014, vmdpy). Checked against PyEMD and vmdpy.
  */
-import { normal, stream } from 'aifn-compute/foundation/random'
-import { fftParts } from './tf'
-import { isPowerOfTwo } from 'aifn-compute/foundation/fourier'
+import { Generator, keyFromPath } from 'omai-engine/random'
+import { fftParts, isPowerOfTwo } from './tf'
 
 export type Extrema = {
   /** Indices of local maxima and minima. */
@@ -376,8 +375,8 @@ export function emd(x: ArrayLike<number>, { maxImfs = -1, rule = { kind: 'pyemd'
 
 /** White Gaussian noise realisations, one per trial, from a seeded generator. */
 export function whiteNoise(trials: number, n: number, seed: number): Float64Array[] {
-  const g = stream(seed)
-  return Array.from({ length: trials }, () => Float64Array.from({ length: n }, () => normal(g)))
+  const g = new Generator(keyFromPath(0, seed))
+  return Array.from({ length: trials }, () => Float64Array.from(g.normal([n]).data))
 }
 
 const std = (x: ArrayLike<number>) => {

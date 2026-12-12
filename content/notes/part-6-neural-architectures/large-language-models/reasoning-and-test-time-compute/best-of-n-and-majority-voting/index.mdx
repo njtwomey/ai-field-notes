@@ -1,28 +1,166 @@
 ---
 title: 'Best-of-N and majority voting'
 kind: technique
-summary: 'Sample $N$ answers and return either the most common final answer (self-consistency) or the one a reward model scores highest (best-of-N). Voting needs no verifier but plateaus; best-of-N follows the verifier and over-optimises it as $N$ grows.'
-tags: [large-language-models, reasoning, sampling]
-aliases: ['self-consistency', 'majority voting', 'best-of-N sampling', 'majority voting over reasoning paths']
+summary: 'Sample $N$ answers and return the most common final answer (majority voting, or self-consistency) or the one a reward model scores highest (best-of-N). Voting needs no verifier and converges to the most likely answer; best-of-N follows the reward model, errors included.'
+tags: [large-language-models, reasoning, sampling, worked-example]
+aliases: ['self-consistency', 'majority voting', 'best-of-N sampling', 'weighted majority voting', 'rejection sampling at inference']
 requires: [test-time-compute-scaling, reward-models]
-related: [reward-model-overoptimisation, chain-of-thought]
-references: []
-status: stub
-updated: 2026-10-17
+related: [reward-model-overoptimisation, chain-of-thought, process-reward-models, search-over-reasoning-steps, language-model-evaluation]
+references: [wang2023, cobbe2021, lightman2023, gao2023overoptimisation, beirami2025, brown2024monkeys, chen2024morecalls, openai2024learningtoreason, snell2024testtime, zhang2025genrm]
+status: draft
+updated: 2026-12-05
 ---
 
+import { BestOfNVersusVoting } from './BestOfNVersusVoting'
+
 <Definition>
-To be written.
+Both methods draw $N$ responses $y_1, \dots, y_N$ independently from a <Gloss name="language-model">language
+model</Gloss> for one prompt $x$ and return one of them. **Majority voting** extracts the final answer $a_i$ of each
+response and returns the answer that occurs most often; applied to chains of thought it is called **self-consistency**
+<Cite id="wang2023" />. **Best-of-N** scores each response with a <NoteLink to="reward-models">reward model</NoteLink>
+or verifier $r(x, y)$ and returns $\argmax_i r(x, y_i)$ <Cite id="cobbe2021" />. **Weighted majority voting** adds up
+the scores of the responses that share an answer and returns the answer with the largest total.
 </Definition>
 
 ## Problem
 
+A model that solves a problem with probability $p$ on one sample leaves $1 - p$ of its accuracy on the table. Drawing
+more samples raises the chance that some sample is correct to $1 - (1 - p)^N$, the coverage of
+<NoteLink to="test-time-compute-scaling">test-time compute scaling</NoteLink>. Coverage is only useful when something
+picks the correct sample out. A user wants one answer, and a benchmark scores one answer.
+
+Two kinds of information can do the picking. The samples themselves carry information: an answer reached by many
+independent reasoning paths is more likely to be right than one reached once. A separate scorer carries information the
+samples lack: a unit test, an answer checker, or a learned reward model that has seen labelled solutions. Majority
+voting uses the first, best-of-N the second, and weighted voting both.
+
 ## Mechanism
+
+### Majority voting
+
+Let $\hat p(a) = \frac{1}{N}\sum_{i=1}^N \indicator[a_i = a]$ be the share of samples with final answer $a$. Majority
+voting returns $\argmax_a \hat p(a)$, breaking ties at random. The share $\hat p(a)$ is an unbiased estimate of the
+model's marginal probability of the answer, summed over every reasoning path that reaches it, so the vote estimates the
+mode of the model's answer distribution <Cite id="wang2023" />. By the <Gloss name="lln">law of large numbers</Gloss>
+the vote converges, as $N$ grows, to the answer the model gives most often. That answer is the correct one when the
+correct answer's probability $p$ exceeds every wrong answer's probability. With $m$ equally likely wrong answers the
+condition is $p > (1 - p)/m$, which for $m = 4$ holds for any $p > 0.2$. The exact accuracy at finite $N$ is derived in
+<NoteLink to="chain-of-thought">chain-of-thought prompting</NoteLink>.
+
+Voting requires answers that can be compared: a number, a multiple-choice letter, a canonical expression. Free-form
+answers must first be normalised, or grouped by a test of equivalence. It also needs no model beyond the generator.
+
+### Best-of-N
+
+Best-of-N returns the sample with the highest score. Cobbe et al. introduced it for grade-school maths: at test time a
+verifier trained to predict whether a solution is correct ranked many sampled solutions and the top one was returned,
+and verification scaled better with more training data than fine-tuning the generator did <Cite id="cobbe2021" />.
+Best-of-N is also a way to optimise a response against a reward model without training the policy, which is why Gao et
+al. used it beside <Gloss name="rl">reinforcement learning</Gloss> to study over-optimisation
+<Cite id="gao2023overoptimisation" />. With a perfect verifier, best-of-N reaches the coverage. With a learned scorer
+its accuracy follows the scorer's errors.
+
+**Why best-of-N can get worse with more samples.** The pick is the maximum of $N$ scores, and as $N$ grows the maximum
+moves into the far upper tail of the score distribution. Whatever kind of response dominates that tail is what best-of-N
+returns. Suppose a correct response's score has density $f_+(s)$ and a wrong response's score has density $f_-(s)$. A
+sample with score $s$ is correct with probability
+
+$$
+\pr(\text{correct} \mid s) = \frac{p f_+(s)}{p f_+(s) + (1 - p) f_-(s)}.
+$$
+
+Take $f_+$ to be $\Gauss(d, 1)$, with $d > 0$ the reward model's separation, and $f_-$ to be $\Gauss(0, \sigma^2)$,
+where $\sigma$ is the spread of the scores it gives wrong answers. The log of the density ratio is
+
+$$
+\log\frac{f_+(s)}{f_-(s)} = \log\sigma - \frac{(s - d)^2}{2} + \frac{s^2}{2\sigma^2}.
+$$
+
+For $\sigma \le 1$ and $d > 0$ the ratio grows without bound as $s \to \infty$, so the top-scored sample is eventually
+correct and best-of-N accuracy tends to 1. For $\sigma > 1$ the $s^2/(2\sigma^2)$ term loses to $-s^2/2$, the ratio
+tends to zero, and the top-scored sample is eventually wrong. The accuracy then rises while correct answers dominate the
+scores the maximum reaches, peaks, and falls towards zero. The reward model's mean score of the pick keeps rising
+throughout. A spread above 1 is the model of a reward model that rates some wrong answers very highly: a confident,
+well-formatted wrong solution, or an answer that exploits a bias such as length.
+
+This is reward over-optimisation at inference. Gao et al. measured it with a gold reward model standing in for people:
+the gold score of best-of-N against a learned proxy first rose and then fell as $N$ grew
+<Cite id="gao2023overoptimisation" />. The best-of-N distribution moves away from the sampling policy slowly: its
+<Gloss name="kl" /> divergence from the policy is at most $\log N - (N - 1)/N$ nats <Cite id="beirami2025" />, derived
+in <NoteLink to="reward-models">reward models</NoteLink>.
+
+### Weighted voting
+
+Weighted majority voting returns $\argmax_a \sum_{i: a_i = a} r(x, y_i)$. It keeps the vote's pooling of reasoning paths
+and uses the scorer to discount answers whose supporting responses look poor. A single highly scored wrong response
+cannot win against several moderately scored correct ones. Wang et al. also weighted votes by each response's sequence
+probability and found unweighted voting about as good <Cite id="wang2023" />. Snell et al. used verifier-weighted
+voting, under the name "best-of-N weighted", in place of plain best-of-N <Cite id="snell2024testtime" />.
+
+<BestOfNVersusVoting />
 
 ## Worked example
 
+A model answers one arithmetic problem eight times. The correct answer is 42. A reward model scores each response
+between 0 and 1.
+
+| Sample | 1    | 2    | 3    | 4    | 5    | 6    | 7    | 8    |
+| ------ | ---- | ---- | ---- | ---- | ---- | ---- | ---- | ---- |
+| Answer | 42   | 38   | 42   | 40   | 42   | 38   | 36   | 42   |
+| Score  | 0.61 | 0.85 | 0.72 | 0.40 | 0.55 | 0.91 | 0.30 | 0.66 |
+
+1. **Majority vote.** The counts are 42: 4, 38: 2, 40: 1 and 36: 1. The vote returns 42, which is correct.
+2. **Best-of-N.** The highest score is 0.91, on sample 6, so best-of-8 returns 38, which is wrong. The reward model
+   rated a wrong solution above every correct one.
+3. **Weighted vote.** The score totals are 42: $0.61 + 0.72 + 0.55 + 0.66 = 2.54$; 38: $0.85 + 0.91 = 1.76$; 40: 0.40;
+   36: 0.30. The weighted vote returns 42.
+4. **Distance from the policy.** Best-of-8 shifts the sampling distribution by at most
+   $\log 8 - 7/8 = 2.079 - 0.875 = 1.204$ nats of KL divergence. A best-of-64 pick may move up to
+   $\log 64 - 63/64 = 3.17$ nats.
+
+In the figure's default setting, with $p = 0.3$, separation $d = 2$ and wrong-answer spread $\sigma = 1.5$, best-of-N
+accuracy rises from 0.30 at $N = 1$ to 0.69 at $N = 8$, peaks at 0.74 near $N = 32$, and falls to 0.62 at $N = 1{,}024$.
+The vote over $m = 4$ wrong answers reaches 0.42 at $N = 8$, 0.81 at $N = 64$ and 0.99 at $N = 256$. With $\sigma = 1$,
+best-of-N instead reaches 0.99 by $N = 64$.
+
 ## Cost
+
+Both methods generate $N$ responses. The responses share the prompt, so its attention cache is computed once and the $N$
+continuations decode as one batch. Voting adds only answer extraction and counting. Best-of-N and weighted voting add
+$N$ forward passes of the scorer over prompt and response. A scalar reward model reads a response in one parallel pass,
+which costs much less than generating it. A generative verifier that writes its own chain of thought before its verdict
+costs as much as another generation per sample <Cite id="zhang2025genrm" />. Memory grows with $N$ unless the samples
+are generated in rounds.
 
 ## Trade-offs
 
+- **Information.** Voting uses only agreement among samples. Best-of-N uses the scorer, and it is only as good as the
+  scorer far into the tail of scores it sees.
+- **Answer types.** Voting needs comparable final answers. Best-of-N works for any response a scorer can read, including
+  code and prose.
+- **Scaling with $N$.** Voting converges to the model's most likely answer and gains nothing past that point. On a
+  benchmark, its accuracy levels off at the share of problems whose most likely answer is correct, and it can fall when
+  hard problems are locked into a wrong majority <Cite id="chen2024morecalls" />. Brown et al. found both voting and
+  reward-model selection levelling off beyond several hundred samples while coverage kept rising
+  <Cite id="brown2024monkeys" />. Best-of-N with an exact verifier keeps improving up to the coverage; with a learned
+  scorer it can peak and fall.
+- **Process against outcome scores.** A <NoteLink to="process-reward-models">process reward model</NoteLink> scores
+  every step. On MATH problems with 1,860 samples, selecting by a process reward model solved 78.2% of problems, an
+  <Gloss name="orm">outcome reward model</Gloss> 72.4% and majority voting 69.6% <Cite id="lightman2023" />.
+- **Practice.** Maths and code benchmarks report maj@$k$, the accuracy of a $k$-sample vote, beside pass@1. OpenAI
+  reported o1 at 74% on AIME 2024 with one sample, 83% with a 64-sample consensus and 93% when a learned scoring
+  function re-ranked 1,000 samples <Cite id="openai2024learningtoreason" />.
+
 ## Pitfalls
+
+- **Trusting the scorer in its tail.** A reward model's held-out accuracy says little about its ranking of the best of
+  1,000 samples. Check the top-scored responses by hand, or with a separate judge, as $N$ grows.
+- **Correlated samples.** Samples at low temperature repeat each other, which makes a vote of $N$ worth far fewer
+  independent votes. Sample at a temperature near 1, or with <Gloss name="nucleus-sampling">nucleus sampling</Gloss>,
+  for voting.
+- **Unnormalised answers.** "0.5", "1/2" and "$\tfrac{1}{2}$" split one answer's votes three ways. Normalise before
+  counting.
+- **Length and style bias.** A reward model that prefers longer responses turns best-of-N into longest-of-N. Weighted
+  voting inherits the same bias in its totals.
+- **Reporting at one $N$.** Best-of-N accuracy is not monotone in $N$ under an imperfect scorer. Report a curve over
+  $N$, with coverage beside it.

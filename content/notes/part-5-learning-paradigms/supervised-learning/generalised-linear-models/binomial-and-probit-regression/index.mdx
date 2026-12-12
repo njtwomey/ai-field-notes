@@ -5,22 +5,179 @@ summary: 'Binomial GLMs model a success probability with the logit, probit or co
 tags: [generalised-linear-models, classification, worked-example]
 aliases: ['probit regression', 'probit model', 'complementary log-log model', 'binomial GLM', 'grouped binary data']
 requires: [generalised-linear-model, logistic-regression]
-related: [cumulative-link-model, expectation-propagation-probit-regression, iteratively-reweighted-least-squares]
-references: []
-status: stub
-updated: 2026-10-17
+related: [cumulative-link-model, expectation-propagation-probit-regression, iteratively-reweighted-least-squares, discrete-time-hazard-models, deviance-and-generalised-linear-model-diagnostics, multinomial-logistic-regression, bayesian-logistic-regression]
+references: [bliss1934, bliss1935, mccullagh1989, dunn2018]
+status: draft
+updated: 2026-12-11
 ---
 
+import { DoseResponse } from './DoseResponse'
+import { MatchedLinks } from './MatchedLinks'
+
 <Definition>
-To be written.
+A **binomial regression** models $y_i$ successes out of $m_i$ independent trials, with features $\xvec_i \in \reals^p$,
+as $y_i \sim \Binom(m_i, \pi_i)$ with $g(\pi_i) = \xvec_i^\top\betavec$. It is the <Gloss name="glm" /> of the binomial
+family. The link $g$ maps a probability in $(0, 1)$ to the real line; the three common choices are the logit
+$\log\frac{\pi}{1 - \pi}$, the **probit** $\Phi^{-1}(\pi)$, with $\Phi$ the standard normal distribution function, and
+the **complementary log-log** $\log(-\log(1 - \pi))$. Binary data are the case $m_i = 1$.
 </Definition>
 
 ## Intuition
 
+A toxicologist exposes batches of insects to a poison at several doses and counts the dead in each batch. The share
+killed rises with dose along an S-shaped curve. A binomial regression fits that curve: the linear predictor
+$\eta = \beta_0 + \beta_1 x$ moves along the dose axis, and the inverse link $\pi = g^{-1}(\eta)$ bends it into a
+probability.
+
+Every common inverse link is the distribution function $F$ of a continuous <NoteLink to="random-variable">random
+variable</NoteLink>: the logistic for the logit, the standard normal for the probit and the minimum Gumbel for the
+complementary log-log. The choice of $F$ fixes the shape of the S. After matching their centres and slopes, the three
+curves are close for probabilities between about 0.2 and 0.8 and differ in the tails, where the logistic tail decays
+exponentially, the normal tail faster than exponentially, and the complementary log-log asymmetrically.
+
+<MatchedLinks />
+
 ## Details
+
+### The grouped binomial likelihood
+
+With $\pi_i = F(\eta_i)$ and $F = g^{-1}$, the log-likelihood is
+
+$$
+\ell(\betavec) = \sum_{i=1}^n \brack{y_i\log\pi_i + (m_i - y_i)\log(1 - \pi_i)} + \text{const}.
+$$
+
+It equals the log-likelihood of the proportions $\bar y_i = y_i/m_i$ under the Bernoulli family with prior weights
+$m_i$, which is how GLM software fits grouped data. With $f = F'$, the
+<NoteLink to="generalised-linear-model">GLM score equations</NoteLink> become
+
+$$
+\sum_{i=1}^n m_i\,\frac{(\bar y_i - \pi_i)\,f(\eta_i)}{\pi_i(1 - \pi_i)}\,\xvec_i = \zeros,
+$$
+
+and <NoteLink to="iteratively-reweighted-least-squares">IRLS</NoteLink> uses the working weights
+$w_i = m_i f(\eta_i)^2/(\pi_i(1 - \pi_i))$. For the logit, $f(\eta) = \pi(1 - \pi)$, the weight reduces to
+$m_i\pi_i(1 - \pi_i)$ and the score to $\Xmat^\top(\yvec - \mvec\odot\pivec)$, the canonical-link form. For the probit
+and the complementary log-log the link is not canonical, so the observed and expected information differ and IRLS is
+Fisher scoring.
+
+Grouped data allow a goodness-of-fit test that binary data do not. The residual
+<NoteLink to="deviance-and-generalised-linear-model-diagnostics">deviance</NoteLink>
+
+$$
+D = 2\sum_{i=1}^n \brack{y_i\log\frac{y_i}{m_i\hat\pi_i} + (m_i - y_i)\log\frac{m_i - y_i}{m_i(1 - \hat\pi_i)}}
+$$
+
+is approximately $\ChiSq_{n-p}$ when the model holds and every $m_i$ is large, with $0\log 0 = 0$. With $m_i = 1$ the
+deviance has no $\ChiSq$ approximation however large $n$ is; for the logit it depends on the data only through
+$\hat\pivec$ and carries no information about fit.
+
+### Probit: a latent threshold
+
+Let each unit have a latent score $y^* = \xvec^\top\betavec + \epsilon$ with $\epsilon \sim \Gauss(0, 1)$, and record
+$y = 1$ when $y^* > 0$. Then
+
+$$
+P(y = 1 \mid \xvec) = P(\epsilon > -\xvec^\top\betavec) = \Phi(\xvec^\top\betavec),
+$$
+
+which is the probit model. The variance of $\epsilon$ is fixed at 1 because it is not identified: multiplying
+$\betavec$ and the standard deviation of $\epsilon$ by the same constant leaves every $y$ unchanged. A logistic
+$\epsilon$ gives the logit model instead. The standard logistic distribution has standard deviation
+$\pi/\sqrt3 \approx 1.81$, and its density at the median is $\frac14$ against $1/\sqrt{2\pi} \approx 0.399$ for the
+normal, so logit coefficients are about 1.6 to 1.8 times the probit coefficients of the same data.
+
+In bioassay the latent variable has a physical reading, the **tolerance**: each insect dies when the log dose exceeds
+its own threshold, and thresholds vary across the population. If thresholds are $\Gauss(\mu, \sigma^2)$, the share
+killed at log dose $x$ is $\Phi((x - \mu)/\sigma)$, a probit model with $\beta_1 = 1/\sigma$ and
+$\beta_0 = -\mu/\sigma$. Bliss introduced the probit for this purpose <Cite id="bliss1934" />. The same latent form
+extends to ordered outcomes, the ordered probit of the <NoteLink to="cumulative-link-model">cumulative link
+model</NoteLink>, and makes the probit convenient in <NoteLink to="bayesian-inference">Bayesian inference</NoteLink>,
+where the Gaussian latent variable gives closed-form updates in <NoteLink to="gibbs-sampling">Gibbs sampling</NoteLink>
+and in <NoteLink to="expectation-propagation-probit-regression">expectation propagation</NoteLink>.
+
+### Complementary log-log: a count of hazards
+
+Let a unit be struck by a Poisson number $N$ of damaging events with mean $\lambda = e^{\xvec^\top\betavec}$, and let
+$y = 1$ when $N \ge 1$. Then
+
+$$
+\pi = P(N \ge 1) = 1 - e^{-\lambda} = 1 - \exp\paren{-e^{\xvec^\top\betavec}}, \qquad
+\log(-\log(1 - \pi)) = \xvec^\top\betavec,
+$$
+
+which is the complementary log-log model. Its coefficients are log rate ratios of the underlying events: a unit
+increase in $x_j$ multiplies $\lambda$ by $e^{\beta_j}$. If units are observed for different times $t_i$, the mean is
+$t_i e^{\xvec_i^\top\betavec}$, and $\log t_i$ enters the linear predictor as an offset. The same model arises when a
+proportional-hazards survival time is only known to fall before or after a check, which makes the complementary
+log-log the link of <NoteLink to="discrete-time-hazard-models">discrete-time hazard models</NoteLink>
+<Cite id="mccullagh1989" />.
+
+The curve is asymmetric. For large negative $\eta$, $\pi \approx e^\eta$, the same exponential tail as the logistic.
+For large positive $\eta$, $1 - \pi = \exp(-e^\eta)$ collapses double-exponentially, so the probability approaches 1
+much faster than it leaves 0. Applying the model to $1 - y$ gives the log-log link, the mirror image.
+
+| Link | $g(\pi)$ | Latent $\epsilon$ | Tails of $\pi = F(\eta)$ | $e^{\beta_j}$ is |
+| --- | --- | --- | --- | --- |
+| logit | $\log\frac{\pi}{1 - \pi}$ | logistic | symmetric, exponential | an odds ratio |
+| probit | $\Phi^{-1}(\pi)$ | standard normal | symmetric, Gaussian | no simple ratio |
+| complementary log-log | $\log(-\log(1 - \pi))$ | minimum Gumbel | exponential below, double-exponential above | a rate (hazard) ratio |
 
 ## Worked example
 
+Bliss exposed flour beetles for five hours to carbon disulphide gas at eight concentrations and counted the dead
+<Cite id="bliss1935" />. The dose $x$ is the base-10 logarithm of the concentration in mg/l.
+
+| dose $x$ | 1.6907 | 1.7242 | 1.7552 | 1.7842 | 1.8113 | 1.8369 | 1.8610 | 1.8839 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| exposed $m_i$ | 59 | 60 | 62 | 56 | 63 | 59 | 62 | 60 |
+| killed $y_i$ | 6 | 13 | 18 | 28 | 52 | 53 | 61 | 60 |
+
+Each model $g(\pi_i) = \beta_0 + \beta_1 x_i$ is fitted with the proportions $y_i/m_i$ as responses and $m_i$
+as weights, by maximum likelihood.
+
+1. **Logit.** $\hat\betavec = (-60.72, 34.27)$, with <NoteLink to="standard-error">standard errors</NoteLink>
+   $(5.18, 2.91)$. The residual deviance is $D = 11.23$ on $8 - 2 = 6$ degrees of freedom, and
+   $P(\ChiSq_6 > 11.23) = 0.081$.
+2. **Probit.** $\hat\betavec = (-34.94, 19.73)$ and $D = 10.12$, with p-value 0.120. The ratio of the slopes is
+   $34.27/19.73 = 1.74$, inside the range the latent-variable argument predicts.
+3. **Complementary log-log.** $\hat\betavec = (-39.57, 22.04)$ and $D = 3.45$, with p-value 0.751.
+4. **Where the fits differ.** At the lowest dose 6 beetles died; the three models expect 3.5, 3.4 and 5.6. At the
+   highest dose all 60 died; the models expect 58.7, 59.2 and 59.9. Mortality rises slowly from low doses and reaches
+   100% abruptly, which is the asymmetry of the complementary log-log curve. The two symmetric links miss both ends.
+5. **Lethal doses.** The dose that kills half, $\mathrm{LD}_{50} = (g(0.5) - \hat\beta_0)/\hat\beta_1$, is 1.772, 1.771
+   and 1.779 under the three links. The dose that kills 10% is 1.708, 1.706 and 1.693. The links agree in the middle
+   of the curve and disagree in the tail, where extrapolated doses are usually wanted.
+6. **Reading the coefficients.** Under the probit, the log tolerance of a beetle has mean $34.94/19.73 = 1.771$ and
+   standard deviation $1/19.73 = 0.051$ on the $\log_{10}$ scale. Under the complementary log-log, raising the log dose
+   by 0.01 multiplies the rate of fatal events by $e^{0.2204} = 1.25$.
+
+All three models have two parameters, so their deviances compare directly: the complementary log-log has a likelihood
+$e^{(11.23 - 3.45)/2} \approx 49$ times that of the logit model.
+
+<DoseResponse />
+
 ## Assumptions
 
+- The $m_i$ trials in a group are independent with a common probability $\pi_i$. Clustered trials, such as pups of
+  one litter, violate this.
+- The link is correct: $g(\pi)$ is linear in the features.
+- The $\ChiSq$ approximation of the deviance needs large $m_i$ in every group. With small groups, compare models by
+  likelihood-ratio tests between nested fits instead.
+
 ## Pitfalls
+
+- **Overdispersion.** Correlated trials give a variance above $m_i\pi_i(1 - \pi_i)$, and a deviance well above its
+  degrees of freedom. A quasi-binomial fit scales the standard errors by $\sqrt{\hat\phi}$, and a beta-binomial model
+  adds a variance parameter, as the <NoteLink to="negative-binomial-and-overdispersion">negative binomial</NoteLink>
+  does for counts <Cite id="dunn2018" />. A wrong link also inflates the deviance: in the worked example, the logit
+  deviance per degree of freedom is 1.87, and the cure is the right link, not a dispersion factor.
+- **Choosing the link from the data.** The links differ only in the tails, so telling them apart takes many trials
+  where $\pi$ is near 0 or 1. With 60 subjects per dose a wrong symmetric link often fits as well as the true one.
+  The mechanism is usually a better guide: thresholds suggest the probit, accumulating hazards the complementary
+  log-log, and the need to report odds ratios the logit.
+- **Comparing coefficients across links.** The scale of $\betavec$ depends on the link, so a logit coefficient and a
+  probit coefficient for the same feature are not comparable. Compare fitted probabilities, marginal effects or lethal
+  doses.
+- **Separation.** If a dose threshold separates all-dead from all-alive groups, the slope estimate diverges under
+  every link, as in <NoteLink to="logistic-regression">logistic regression</NoteLink>.

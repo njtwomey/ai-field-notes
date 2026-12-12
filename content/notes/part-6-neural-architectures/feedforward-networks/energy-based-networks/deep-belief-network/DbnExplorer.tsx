@@ -1,21 +1,23 @@
-import { useMemo, useState } from 'react'
-import { digits } from 'aifn-methods/data/synthetic'
-import { dbnRun, type DbnRun } from 'aifn-methods/generative/boltzmann'
-import { stream } from 'aifn-compute/foundation/random'
+import { type ReactNode, useCallback, useEffect, useMemo, useState } from 'react'
+import { cartesian, heatmap, lines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  ControlRow,
-  Curve,
-  Figure,
-  NumberSelector,
+  ControlPanel,
+  FigureFrame,
+  NumberField,
   Player,
-  Plot,
-  Plots,
-  Raster,
-  Readout,
+  ResponsiveChart,
   Select,
-  formatNumber,
-  useAxis,
-} from 'aifn-render'
+  useJob,
+  usePlayback,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import palette from '@design/palette.json'
+import { contentStage } from '@/workers/stage'
+import { fitRange, slotColour, useHeldRange } from '../../../_shared/axis-helpers'
+import type { DbnInput, DbnRun } from './dbn.stage'
 
 const fmt = (v: number, digits = 3) => (Number.isFinite(v) ? formatNumber(Number(v.toPrecision(digits))) : '—')
 
@@ -43,38 +45,76 @@ const ARCHITECTURES = [
   { value: '24', label: '24 (single RBM)', layers: [24] },
 ]
 
-export function DbnExplorer() {
-  const [arch, setArch] = useState('24-12')
-  const [epochs, setEpochs] = useState(30)
-  const [flip, setFlip] = useState(0.1)
-  const [labelsPerClass, setLabelsPerClass] = useState(2)
-  const [picked, setPicked] = useState(0)
+function useSettled<T>(value: T, ms = 250): T {
+  const [settled, setSettled] = useState(value)
+  useEffect(() => {
+    const id = setTimeout(() => setSettled(value), ms)
+    return () => clearTimeout(id)
+  }, [value, ms])
+  return settled
+}
 
+function useLastResult<R>(result: R | undefined): R | undefined {
+  const [held, setHeld] = useState<R | undefined>(result)
+  if (result !== undefined && result !== held) setHeld(result)
+  return result ?? held
+}
+
+/** An image panel: a bare heatmap with square pixels. */
+function imageChart(fig: Figure, layer: ReturnType<typeof heatmap>, width: number, height: number) {
+  return cartesian([layer], {
+    figure: fig,
+    aspect: 'equal',
+    legend: false,
+    x: { show: false, splitLine: false, limits: [-0.5, width - 0.5] },
+    y: { show: false, splitLine: false, limits: [-0.5, height - 0.5] },
+  })
+}
+
+function Panel({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div className="flex min-w-0 flex-col gap-1">
+      <span className="text-xs text-muted-foreground">{title}</span>
+      {children}
+    </div>
+  )
+}
+
+export function DbnExplorer() {
+  const tk = useTokens()
+  const { values: p, set } = useParams({ arch: '24-12', epochs: 30, flip: 0.1, labelsPerClass: 2 })
+  const { arch, epochs, flip, labelsPerClass } = p
   const selectedArch = ARCHITECTURES.find((a) => a.value === arch) ?? ARCHITECTURES[0]
 
-  const run: DbnRun = useMemo(() => {
-    const d = digits(stream('dbn/data'), { perClass: 15, flip })
-    let last: DbnRun | null = null
-    for (const step of dbnRun(d, {
-      layers: selectedArch.layers,
-      epochs,
-      learningRate: 0.1,
-      k: 1,
-      labelsPerClass,
-      fineTuneEpochs: 30,
-      sampleSteps: 30,
-      samples: 8,
-      seed: 1,
-    })) {
-      last = step
-    }
-    return last!
-  }, [selectedArch, epochs, flip, labelsPerClass])
+  const latest = useMemo<DbnInput>(
+    () => ({ layers: selectedArch.layers, epochs, flip, labelsPerClass }),
+    [selectedArch, epochs, flip, labelsPerClass],
+  )
+  const settled = useSettled(latest)
+  const stages = useMemo(
+    () => [
+      contentStage<undefined, DbnRun>({
+        name: 'training',
+        module: 'deep-belief-network/dbn',
+        fn: 'dbnRun',
+        input: () => settled,
+      }),
+    ],
+    [settled],
+  )
+  const job = useJob<DbnRun>({ stages, inputs: [settled] })
+  const run = useLastResult(job.phase === 'done' ? job.result : undefined)
+  const shots = run?.checkpoints ?? []
 
-  const shots = run.checkpoints ?? []
-  const index = Math.min(picked, Math.max(0, shots.length - 1))
+  const pb = usePlayback(Math.max(1, shots.length), { fps: 60 })
+  const { pause, seek } = pb
+  useEffect(() => {
+    pause()
+    seek(0)
+  }, [run, pause, seek])
+  const index = Math.min(pb.frame, Math.max(0, shots.length - 1))
   const shot = shots[index]
-  const sizes = run.sizes ?? selectedArch.layers
+  const sizes = run?.sizes ?? selectedArch.layers
   const H1 = sizes[0]
 
   const fields = useMemo(() => {
@@ -87,118 +127,194 @@ export function DbnExplorer() {
     }
     return tiles(img, H1, 7, 5, Math.min(8, H1))
   }, [shot, H1])
-
-  const wMax = useMemo(() => (shot ? Math.max(...Array.from(shot.weights, Math.abs)) || 1 : 1), [shot])
+  const wMax = useMemo(() => (shot ? Math.max(...shot.weights.map(Math.abs)) || 1 : 1), [shot])
   const samples = useMemo(() => (shot ? tiles(shot.samples, shot.samples.length / 35, 7, 5, 8) : null), [shot])
 
-  const errAxis = useAxis({ label: 'CD epoch of layer', range: [0, epochs] })
-  const eAxis = useAxis({ label: 'squared reconstruction error', hold: 'union', key: `${arch}/${epochs}` })
-  const fx = useAxis({ label: '', range: [-0.5, (fields?.x.length ?? 1) - 0.5], key: fields?.x.length })
-  const fy = useAxis({ label: '', range: [-0.5, (fields?.y.length ?? 1) - 0.5], key: fields?.y.length, equal: fx })
-  const sx = useAxis({ label: '', range: [-0.5, (samples?.x.length ?? 1) - 0.5], key: samples?.x.length })
-  const sy = useAxis({ label: '', range: [-0.5, (samples?.y.length ?? 1) - 0.5], key: samples?.y.length, equal: sx })
-  const tAxis = useAxis({ label: 'fine-tune epoch', range: [0, 30] })
-  const accAxis = useAxis({ label: 'test accuracy', range: [0, 1] })
+  const fieldLayer = useMemo(() => {
+    if (!fields) return null
+    const ramp = [...palette.diverging.negative, palette.diverging.midpoint[tk.mode], ...palette.diverging.positive]
+    return heatmap(fields.z, {
+      x: fields.x,
+      y: fields.y,
+      smooth: 'cells',
+      ramp,
+      centre: 0,
+      range: [-wMax, wMax],
+      label: 'weight',
+      colourBar: false,
+    })
+  }, [fields, wMax, tk.mode])
+  const sampleLayer = useMemo(
+    () =>
+      samples
+        ? heatmap(samples.z, {
+            x: samples.x,
+            y: samples.y,
+            smooth: 'cells',
+            ramp: palette.sequential,
+            range: [0, 1],
+            label: 'pixel',
+            colourBar: false,
+          })
+        : null,
+    [samples],
+  )
 
-  const ft = run.fineTune ?? null
+  // The error axis only grows while the stack and the epochs stay the same.
+  const errRange = useHeldRange(fitRange((run?.reconstructionError ?? []).flat(), [0, 1]), arch + '/' + epochs)
+  const buildError = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines(
+            (run?.reconstructionError ?? []).map((e, l) => ({
+              name: 'layer ' + (l + 1),
+              x: e.map((_, i) => i).slice(1),
+              y: e.slice(1),
+              colour: slotColour(tk, l),
+            })),
+          ),
+        ],
+        {
+          figure: fig,
+          x: { label: 'CD epoch of layer', limits: [0, epochs] },
+          y: { label: 'squared reconstruction error', limits: errRange },
+        },
+      ),
+    [run, epochs, errRange, tk],
+  )
+  const buildFields = useCallback(
+    (fig: Figure) =>
+      fieldLayer && fields ? imageChart(fig, fieldLayer, fields.x.length, fields.y.length) : cartesian([], { figure: fig }),
+    [fieldLayer, fields],
+  )
+  const buildSamples = useCallback(
+    (fig: Figure) =>
+      sampleLayer && samples
+        ? imageChart(fig, sampleLayer, samples.x.length, samples.y.length)
+        : cartesian([], { figure: fig }),
+    [sampleLayer, samples],
+  )
+  const ft = run?.fineTune ?? null
+  const buildTune = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        ft
+          ? [
+              lines([
+                {
+                  name: 'DBN pre-trained weights',
+                  x: ft.pretrained.map((_, i) => i),
+                  y: ft.pretrained,
+                  colour: tk.tab0,
+                },
+                { name: 'Random initialization', x: ft.random.map((_, i) => i), y: ft.random, colour: tk.tab1 },
+              ]),
+            ]
+          : [],
+        {
+          figure: fig,
+          x: { label: 'fine-tune epoch', limits: [0, 30] },
+          y: { label: 'test accuracy', limits: [0, 1] },
+        },
+      ),
+    [ft, tk],
+  )
+
+  const training = job.phase === 'running' ? 'training… ' + Math.round(100 * job.progress) + '%' : null
+  const fieldsAspect = fields ? fields.x.length / fields.y.length : 2
+  const samplesAspect = samples ? samples.x.length / samples.y.length : 3
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="A deep belief network, stacked one RBM at a time"
       purpose="Greedy layer-wise training fits an RBM to the data, then another RBM to the hidden activities of the first. The stack generates by Gibbs sampling in the top layer and one ancestral pass down, providing pre-trained feature weights that allow a classifier to learn from few labels."
+      playback={pb}
       controls={
-        <>
-          <ControlRow label="Architecture & data">
+        <div className="flex w-full flex-col gap-3">
+          <ControlPanel title="Architecture & data" columns={3} collapsible={false}>
             <Select
               label="Stack shape"
               value={arch}
-              onChange={setArch}
+              onChange={(v) => set({ arch: v })}
               options={ARCHITECTURES.map((a) => ({ value: a.value, label: a.label }))}
             />
-            <NumberSelector
+            <NumberField
               label="CD epochs per layer"
               value={epochs}
-              onChange={setEpochs}
+              onChange={(v) => set({ epochs: v })}
               min={10}
               max={60}
               step={10}
-              suggestions={[20, 30, 50]}
+              integer
+              ladder={[20, 30, 50]}
+              slider={false}
             />
-            <NumberSelector
+            <NumberField
               label="Pixel flip noise"
               value={flip}
-              onChange={setFlip}
+              onChange={(v) => set({ flip: v })}
               min={0}
               max={0.25}
               step={0.05}
-              suggestions={[0, 0.1, 0.2]}
+              ladder={[0, 0.1, 0.2]}
+              slider={false}
             />
-          </ControlRow>
-          <ControlRow label="Fine-tune & inspection">
-            <NumberSelector
+          </ControlPanel>
+          <ControlPanel title="Fine-tune & inspection" columns={2} collapsible={false}>
+            <NumberField
               label="Labels per digit"
               value={labelsPerClass}
-              onChange={setLabelsPerClass}
+              onChange={(v) => set({ labelsPerClass: v })}
               min={1}
               max={5}
               step={1}
-              suggestions={[1, 2, 5]}
+              integer
+              ladder={[1, 2, 5]}
+              slider={false}
             />
             <Player
-              value={index}
-              onChange={setPicked}
-              count={Math.max(1, shots.length)}
-              label="Checkpoint"
-              format={(i) => (shots[i] ? `L${shots[i].layer + 1} ep ${shots[i].epoch}` : 'L1 ep 0')}
+              controller={pb}
+              stamp={(i) =>
+                training ?? (shots[i] ? 'L' + (shots[i].layer + 1) + ' ep ' + shots[i].epoch : 'L1 ep 0')
+              }
             />
-          </ControlRow>
-        </>
+          </ControlPanel>
+        </div>
       }
-      readouts={{
-        checkpoint: (
-          <>
-            <Readout
-              label="Checkpoint"
-              value={shot ? `Layer ${shot.layer + 1} of ${sizes.length}, epoch ${shot.epoch}` : '—'}
-            />
-            <Readout
-              label="Test accuracy (DBN init · Random init)"
-              value={ft ? `${fmt(ft.pretrained.at(-1) ?? NaN)} · ${fmt(ft.random.at(-1) ?? NaN)}` : '—'}
-            />
-            <Readout label="Labelled · test images" value={ft ? `${ft.labelled} · ${ft.test}` : '—'} />
-          </>
-        ),
-      }}
+      readouts={[
+        {
+          label: 'Checkpoint',
+          value: training ?? (shot ? 'Layer ' + (shot.layer + 1) + ' of ' + sizes.length + ', epoch ' + shot.epoch : '—'),
+        },
+        {
+          label: 'Test accuracy (DBN init · Random init)',
+          value: ft ? fmt(ft.pretrained.at(-1) ?? NaN) + ' · ' + fmt(ft.random.at(-1) ?? NaN) : '—',
+        },
+        { label: 'Labelled · test images', value: ft ? ft.labelled + ' · ' + ft.test : '—' },
+      ]}
       caption="Synthetic 5 × 7 digit glyphs with noise train each layer greedily with contrastive divergence (CD-1) on the hidden representation of the layer below. Top left: reconstruction error per layer. Top right: layer 1 receptive fields. Bottom left: ancestral samples from top-level Gibbs sampling down the stack. Bottom right: supervised fine-tuning comparing pre-trained DBN weights against random initialization."
     >
-      <Plots cols={2}>
-        <Plot x={errAxis} y={eAxis} title="Layer reconstruction error">
-          {run.reconstructionError.map((e, l) => (
-            <Curve key={l} name={`layer ${l + 1}`} slot={l} x={e.map((_, i) => i).slice(1)} y={e.slice(1)} />
-          ))}
-        </Plot>
-        <Plot x={fx} y={fy} title="Layer 1 receptive fields">
-          {fields && (
-            <Raster
-              x={fields.x}
-              y={fields.y}
-              z={fields.z}
-              scale="diverging"
-              range={[-wMax, wMax]}
-              valueLabel="weight"
-            />
-          )}
-        </Plot>
-        <Plot x={sx} y={sy} title="Samples (ancestral top-down)">
-          {samples && (
-            <Raster x={samples.x} y={samples.y} z={samples.z} scale="sequential" range={[0, 1]} valueLabel="pixel" />
-          )}
-        </Plot>
-        <Plot x={tAxis} y={accAxis} title="Fine-tune from few labels">
-          {ft && <Curve name="DBN pre-trained weights" slot={0} x={ft.pretrained.map((_, i) => i)} y={ft.pretrained} />}
-          {ft && <Curve name="Random initialization" slot={1} x={ft.random.map((_, i) => i)} y={ft.random} />}
-        </Plot>
-      </Plots>
-    </Figure>
+      <div className="grid gap-4 md:grid-cols-2">
+        <Panel title="Layer reconstruction error">
+          <ResponsiveChart className="min-w-0" aspect={1.5} build={buildError} />
+        </Panel>
+        <Panel title="Layer 1 receptive fields">
+          <div role="img" aria-label="Weights of each layer-1 hidden unit as 5 by 7 images" className="flex min-h-0 flex-1 items-center">
+            <ResponsiveChart className="w-full min-w-0" aspect={fieldsAspect} build={buildFields} />
+          </div>
+        </Panel>
+        <Panel title="Samples (ancestral top-down)">
+          <div role="img" aria-label="Samples drawn from the stack, as 5 by 7 images">
+            <ResponsiveChart className="min-w-0" aspect={samplesAspect} build={buildSamples} />
+          </div>
+        </Panel>
+        <Panel title="Fine-tune from few labels">
+          <ResponsiveChart className="min-w-0" aspect={1.5} build={buildTune} />
+        </Panel>
+      </div>
+    </FigureFrame>
   )
 }

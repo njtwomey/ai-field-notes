@@ -3,26 +3,199 @@ title: 'Robust covariance estimation'
 kind: technique
 summary: 'A few outliers can rotate and inflate the sample covariance. The minimum covariance determinant uses the $h$ points whose covariance has the smallest determinant; M-estimators and Tyler''s estimator downweight distant points. The breakdown point is the contamination each survives.'
 tags: [covariance-estimation, robust-statistics, anomaly-detection, worked-example]
-aliases: ['minimum covariance determinant', 'MCD', 'FAST-MCD', 'M-estimator of scatter', 'Tyler''s estimator', 'breakdown point', 'robust scatter matrix']
+aliases: ['M-estimator of scatter', 'Tyler''s estimator', 'Tyler''s M-estimator', 'breakdown point of a covariance estimator', 'robust scatter matrix', 'reweighted MCD', 'minimum covariance determinant', 'MCD', 'FAST-MCD', 'robust covariance']
 requires: [variance-and-covariance, mahalanobis-distance-outliers]
-related: [z-score-and-robust-outlier-detection, robust-principal-component-analysis]
-references: []
-status: stub
-updated: 2026-10-17
+related: [z-score-and-robust-outlier-detection, robust-principal-component-analysis, sample-covariance-in-high-dimensions, shrinkage-covariance-estimation, k-medoids]
+references: [rousseeuw1984, rousseeuw1999, hubert2018, maronna1976, tyler1987]
+status: draft
+updated: 2026-12-05
 ---
 
+import { ContaminatedCloud } from './ContaminatedCloud'
+
 <Definition>
-To be written.
+A **robust covariance estimator** returns a location $\hat\muvec \in \reals^p$ and a scatter matrix
+$\hat\Sigmamat \in \reals^{p \times p}$ that stay close to those of the bulk of the data when a fraction of the
+observations is replaced by arbitrary values. Its **breakdown
+point** $\varepsilon^*$ is the smallest such fraction that can drive an eigenvalue of $\hat\Sigmamat$ to $0$
+or $\infty$, or $\hat\muvec$ to infinity. The sample covariance has breakdown point $1/n$; the minimum covariance
+determinant reaches about $1/2$ <Cite id="rousseeuw1984" />.
 </Definition>
 
 ## Problem
 
+The sample mean and sample covariance give every observation the same weight, and the covariance weights each point by
+its squared distance from the mean. A point far from the bulk therefore dominates. One observation moved far enough
+can rotate the principal axes, change the sign of a correlation, or make every other point look ordinary.
+
+The damage propagates. <NoteLink to="mahalanobis-distance-outliers">Mahalanobis distances</NoteLink> computed from a
+contaminated covariance stop flagging the outliers that contaminated it, which is called masking.
+<Gloss name="pca">Principal components</Gloss>, <NoteLink to="linear-discriminant-analysis">linear discriminant
+analysis</NoteLink>, portfolio weights and <NoteLink to="graphical-lasso">Gaussian graphical models</NoteLink> inherit
+the distortion. A robust estimate of location and scatter fixes the input to all of them.
+
+Robust <NoteLink to="covariance-estimation">covariance estimation</NoteLink> keeps the target of the sample covariance,
+the covariance of the bulk of the data. It changes the weights: each method decides from the data which observations
+belong to the bulk and lets the others count little or not at all.
+
 ## Mechanism
+
+### Breakdown point
+
+The breakdown point counts how many observations an adversary must control to make the estimate useless. For a
+covariance, useless means an eigenvalue that explodes to infinity or collapses to zero, since either destroys every
+<NoteLink to="mahalanobis-distance">Mahalanobis distance</NoteLink>. Replacing one observation $\xvec_1$ by $t\vvec$
+with $t \to \infty$ makes the sample covariance's largest eigenvalue grow like $t^2/n$. So the sample covariance breaks
+down with one point out of $n$.
+
+No affine-equivariant estimator can exceed $\lfloor(n - p + 1)/2\rfloor/n$, about one half <Cite id="hubert2018" />.
+Above one half the contamination is the bulk.
+
+### Minimum covariance determinant
+
+The **minimum covariance determinant** (MCD) of Rousseeuw searches for the most concentrated subset of the data
+<Cite id="rousseeuw1984" />. Fix a subset size $h$ with $n/2 \le h < n$. Among all subsets $H$ of $h$ observations, find
+the one whose sample covariance $\Smat_H$ has the smallest determinant:
+
+$$
+\hat H = \argmin_{\abs{H} = h} \det \Smat_H, \qquad \hat\muvec = \bar\xvec_{\hat H}, \qquad
+\hat\Sigmamat_{\text{raw}} = c_h \, \Smat_{\hat H}.
+$$
+
+The determinant is the squared volume of the covariance ellipsoid, up to a constant, so the MCD subset is the tightest
+elliptical core of the data. The factor $c_h$ comes from the $\ChiSq(p)$ distribution and makes the estimate consistent
+for Gaussian data. The estimate is affine equivariant: transforming the data by $\xvec \mapsto \Amat\xvec + \bvec$
+transforms $\hat\Sigmamat$ to $\Amat\hat\Sigmamat\Amat^\top$.
+
+Up to $n - h$ observations can be moved anywhere without breaking the estimate, because a subset of $h$ clean points
+always has a bounded determinant and a subset that includes a far point does not. The breakdown point is
+$(n - h + 1)/n$. The default $h = \lceil(n + p + 1)/2\rceil$ gives the maximal value, close to 50%.
+
+The subset alone is inefficient: it discards almost half of the clean data. The **reweighted MCD** computes every
+point's squared Mahalanobis distance $d_i^2$ under $(\hat\muvec, \hat\Sigmamat_{\text{raw}})$, keeps the points with
+$d_i^2 \le \chi^2_{p,\,0.975}$, and returns their mean and consistency-corrected covariance. Reweighting keeps the
+breakdown point and recovers most of the efficiency lost by the subset.
+
+The exact MCD needs all $\binom{n}{h}$ subsets. **FastMCD** replaces the search by concentration steps
+<Cite id="rousseeuw1999" />: from a subset, compute the distances of all $n$ points and keep the $h$ nearest. Each step
+cannot increase the determinant, a proof the <NoteLink to="mahalanobis-distance-outliers">Mahalanobis distance
+note</NoteLink> gives. FastMCD runs a few steps from many random small subsets and refines the best.
+
+### M-estimators of scatter
+
+An **M-estimator** of scatter reweights instead of selecting <Cite id="maronna1976" />. It solves the fixed-point
+equations
+
+$$
+\hat\muvec = \frac{\sum_i u_1(d_i)\,\xvec_i}{\sum_i u_1(d_i)}, \qquad
+\hat\Sigmamat = \frac1n\sum_{i=1}^n u_2(d_i^2)\,(\xvec_i - \hat\muvec)(\xvec_i - \hat\muvec)^\top,
+$$
+
+where $d_i^2 = (\xvec_i - \hat\muvec)^\top\hat\Sigmamat^{-1}(\xvec_i - \hat\muvec)$ and the weight functions
+$u_1, u_2$ decrease. A distant point gets a small weight, so it cannot dominate. The choice
+$u_2(d^2) = (\nu + p)/(\nu + d^2)$ is the maximum-likelihood estimate of a multivariate Student-$t$ distribution with
+$\nu$ degrees of freedom. The sample covariance is the case $u_2 \equiv 1$. The equations are solved by iterating them:
+compute distances, compute weights, refit.
+
+M-estimators are cheap and smooth, but their breakdown point is at most $1/(p + 1)$ <Cite id="maronna1976" />. They
+protect against scattered outliers in low dimension and fail against a concentrated cluster or in high dimension.
+
+### Tyler's estimator
+
+**Tyler's estimator** is the limiting M-estimator with $u_2(d^2) = p/d^2$ about a known location $\muvec$
+<Cite id="tyler1987" />:
+
+$$
+\hat\Vmat = \frac{p}{n}\sum_{i=1}^n \frac{(\xvec_i - \muvec)(\xvec_i - \muvec)^\top}{(\xvec_i - \muvec)^\top
+\hat\Vmat^{-1}(\xvec_i - \muvec)}.
+$$
+
+Each term is the outer product of the unit direction of $\xvec_i - \muvec$ in the metric of $\hat\Vmat$. The length of
+an observation cancels, so a point ten times further out has the same influence as a near one. The equation fixes
+$\hat\Vmat$ only up to a scale, which is set by a normalisation such as $\trace\hat\Vmat = p$.
+
+Tyler showed that the estimator's sampling distribution is the same for every elliptical distribution with the same
+shape, Gaussian, Student-$t$ or Cauchy. That makes it the standard shape estimator for heavy-tailed data, such as asset
+returns and radar clutter. The figure fixes its scale so that the median squared distance equals the median of
+$\ChiSq(p)$, which is correct for Gaussian data.
+
+<ContaminatedCloud />
 
 ## Worked example
 
+Take eight points in the plane. Seven are clean:
+
+$$
+(-2, -1),\; (-1, -1),\; (0, 0),\; (1, 1),\; (2, 1),\; (0, 1),\; (0, -1).
+$$
+
+Their mean is $(0, 0)$ and their sample covariance (divisor $n - 1 = 6$) is
+$\begin{pmatrix} 1.667 & 1 \\ 1 & 1 \end{pmatrix}$, with correlation $1/\sqrt{1.667} = 0.77$. The eighth point is
+$(3, -3)$, across the short axis of the clean cloud.
+
+1. **Classical estimate.** With all eight points (divisor $n = 8$) the mean moves to $(0.375, -0.375)$ and the
+   covariance becomes $\begin{pmatrix} 2.234 & -0.234 \\ -0.234 & 1.734 \end{pmatrix}$. The correlation is $-0.12$.
+   One point in eight has reversed its sign.
+2. **Masking.** The outlier's squared Mahalanobis distance under the classical estimate is $6.31$. The 97.5% cut-off
+   of $\ChiSq(2)$ is $7.38$, so the outlier is not flagged.
+3. **Subset size.** With $n = 8$ and $p = 2$, $h = \lceil 11/2 \rceil = 6$. There are $\binom86 = 28$ subsets of six
+   points.
+4. **Determinants.** Every subset that contains $(3, -3)$ has a covariance determinant of at least $2.16$ (divisor
+   $h$). The smallest determinant, $0.343$, belongs to subsets of clean points only. One of them is the first six
+   points, with mean $(0, 0.167)$ and covariance $\begin{pmatrix} 1.667 & 1 \\ 1 & 0.806 \end{pmatrix}$:
+   $1.667 \times 0.806 - 1^2 = 0.343$.
+5. **Distances under the raw MCD.** The seven clean points have squared distances between $0.14$ and $6.62$, all below
+   $7.38$. The outlier has squared distance $125$.
+6. **Reweighting.** The reweighted estimate uses the seven clean points. Its correlation is $0.77$, that of the clean
+   data, and the outlier is flagged.
+
+omai's `minCovDet` returns the same subset, flags only the eighth point and reproduces the clean correlation.
+
+**The figure.** At its defaults, 24 of 120 points (20%) form a tight cluster at $(2, -2.5)$; the clean cloud has
+correlation $0.85$ and major axis at $33.7°$. The classical estimate has correlation $0.17$ and major axis at $39.9°$.
+The MCD has correlation $0.84$ and major axis at $33.7°$, and flags all 24 planted points and no clean one. Tyler's
+estimator about the coordinate-wise median gives correlation $0.30$: the cluster carries a fifth of the directions, and
+Tyler's estimator counts directions. At $\varepsilon = 0.3$ the classical major axis turns to $89°$ and Tyler's to
+$-74°$, while the MCD stays at $34°$.
+
 ## Cost
+
+- **Sample covariance:** $O(np^2)$.
+- **M-estimators and Tyler:** $O(np^2 + p^3)$ per iteration, with tens of iterations to converge.
+- **FastMCD:** $O(np^2 + p^3)$ per concentration step, times the number of random starts (hundreds for large data)
+  and a few steps each. For large $n$ it works on subsamples and merges. It is practical up to a few hundred variables.
+- **Exact MCD:** combinatorial in $n$, so never used beyond toy sizes.
+
+The MCD needs $h > p$, so it cannot be computed when $p$ is close to $n$. Regularised variants add a shrinkage target to
+$\Smat_H$ so that the determinant stays defined.
 
 ## Trade-offs
 
+- **Breakdown against efficiency.** The MCD with $h \approx n/2$ survives almost 50% contamination but uses half the
+  data; larger $h$ is more efficient and less robust. Reweighting recovers efficiency at no cost in breakdown.
+- **Selection against weighting.** The MCD makes a hard in-or-out decision. M-estimators give smooth weights, are
+  faster and more stable for small contamination, and break down earlier.
+- **Shape against size.** Tyler's estimator is exact for the shape of any elliptical distribution but says nothing
+  about scale. It suits heavy-tailed data without gross outliers.
+- **Rank-based alternatives.** Spearman or Kendall correlations, mapped to <NoteLink to="pearson-correlation">Pearson
+  correlations</NoteLink>, are robust to monotone transformations and marginal outliers and cost $O(n \log n)$ per pair.
+  They are not affine equivariant.
+
+The MCD with reweighting is the default in practice: it is `MinCovDet` and `EllipticEnvelope` in scikit-learn,
+`covMcd` in R's robustbase, and `minCovDet` in omai <Cite id="hubert2018" />.
+
 ## Pitfalls
+
+- **A tight cluster below 50%.** The breakdown point bounds the estimate; it does not guarantee the right one. In the
+  figure, a cluster of 40% of the points with spread $0.3$ has a smaller determinant than any subset of the clean
+  cloud, and the MCD fits the cluster. Contamination that is more concentrated than the bulk wins the determinant
+  criterion.
+- **Swamping.** The $\ChiSq(p)$ cut-off flags about 2.5% of clean Gaussian points, and more for heavy-tailed clean
+  data. Not every flagged point is an error.
+- **Non-elliptical data.** All these estimators assume the bulk is one ellipsoid. Several clusters, curved structure
+  or skewed marginals need a transformation or a local method first.
+- **High dimension.** With $p$ comparable to $n$ the sample covariance's own
+  <NoteLink to="sample-covariance-in-high-dimensions">eigenvalue spreading</NoteLink> adds to the contamination problem.
+  Robust estimators need $n$ well above $p$ or an added shrinkage term.
+- **Tyler's estimator and the location.** Tyler's fixed point assumes the centre is known. A poor centre, such as a
+  coordinate-wise median pulled by a cluster, biases the shape.

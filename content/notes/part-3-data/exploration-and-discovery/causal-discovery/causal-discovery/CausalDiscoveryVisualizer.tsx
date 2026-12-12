@@ -1,29 +1,28 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+
+type DiscoveryLens = 'v_structure' | 'lingam' | 'notears'
+
+const DISCOVERY_LENS_OPTIONS: { value: DiscoveryLens; label: string }[] = [
+  { value: 'v_structure', label: 'PC Algorithm: Collider (v-Structure) Conditioning' },
+  { value: 'lingam', label: 'LiNGAM: Non-Gaussian Residual Asymmetry (X → Y vs Y → X)' },
+  { value: 'notears', label: 'NOTEARS: Continuous Acyclicity & Sparsity Pruning' },
+]
+
+type ColliderConditioned = 'unconditioned' | 'conditioned'
+
+const COLLIDER_CONDITIONED_OPTIONS: { value: ColliderConditioned; label: string }[] = [
+  { value: 'unconditioned', label: 'Unconditioned: P(X1, X2) (Marginally Independent)' },
+  { value: 'conditioned', label: 'Conditioned on Z: P(X1, X2 | Z = z) (Induced Collider Bias)' },
+]
 
 export function CausalDiscoveryVisualizer() {
-  const state = useFigureState({
-    discoveryLens: choice<'v_structure' | 'lingam' | 'notears'>(
-      [
-        { value: 'v_structure', label: 'PC Algorithm: Collider (v-Structure) Conditioning' },
-        { value: 'lingam', label: 'LiNGAM: Non-Gaussian Residual Asymmetry (X → Y vs Y → X)' },
-        { value: 'notears', label: 'NOTEARS: Continuous Acyclicity & Sparsity Pruning' },
-      ],
-      'v_structure',
-      { label: 'causal discovery mechanism' },
-    ),
-    colliderConditioned: choice<'unconditioned' | 'conditioned'>(
-      [
-        { value: 'unconditioned', label: 'Unconditioned: P(X1, X2) (Marginally Independent)' },
-        { value: 'conditioned', label: 'Conditioned on Z: P(X1, X2 | Z = z) (Induced Collider Bias)' },
-      ],
-      'unconditioned',
-      { label: 'conditioning state on collider Z' },
-    ),
-    sparsityWeight: slider(0.05, 0.8, 0.35, {
-      step: 0.05,
-      label: 'L1 regularisation penalty lambda',
-    }),
+  const { values: state, set } = useParams({
+    discoveryLens: 'v_structure' as DiscoveryLens,
+    colliderConditioned: 'unconditioned' as ColliderConditioned,
+    sparsityWeight: 0.35,
   })
 
   const { discoveryLens, colliderConditioned, sparsityWeight } = state
@@ -115,56 +114,93 @@ export function CausalDiscoveryVisualizer() {
     }
   }, [discoveryLens, colliderConditioned, sparsityWeight])
 
-  const axisX = useAxis({
-    label:
-      discoveryLens === 'v_structure'
-        ? 'Variable X1'
-        : discoveryLens === 'lingam'
-          ? 'Target Variable Y (Reverse Predictor)'
-          : 'L1 Regularisation Penalty (λ)',
-    range: discoveryLens === 'notears' ? [0, 0.85] : [-3.0, 3.0],
-  })
-
-  const axisY = useAxis({
-    label:
-      discoveryLens === 'v_structure'
-        ? 'Variable X2'
-        : discoveryLens === 'lingam'
-          ? 'Reverse Residual ε_X (Conditioned on Y)'
-          : 'Learned Adjacency Matrix Weight (W_ij)',
-    range: discoveryLens === 'notears' ? [0, 1.6] : [-3.0, 3.0],
-  })
+  const t = useTokens()
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          points([
+            { name: 'Observed Instances / Adjacency Points', x: results.x, y: results.y, colour: t.tab0, size: 7 },
+          ]),
+          lines([
+            {
+              name: 'Theoretical Reference / True Weight Path',
+              x: results.lineX,
+              y: results.lineY,
+              colour: t.tab2,
+              width: 1.8,
+              dash: 'dashed',
+            },
+          ]),
+        ],
+        {
+          figure: fig,
+          title: 'Causal Discovery Geometry',
+          x: {
+            label:
+              discoveryLens === 'v_structure'
+                ? 'Variable X1'
+                : discoveryLens === 'lingam'
+                  ? 'Target Variable Y (Reverse Predictor)'
+                  : 'L1 Regularisation Penalty (λ)',
+            limits: discoveryLens === 'notears' ? [0, 0.85] : [-3.0, 3.0],
+          },
+          y: {
+            label:
+              discoveryLens === 'v_structure'
+                ? 'Variable X2'
+                : discoveryLens === 'lingam'
+                  ? 'Reverse Residual ε_X (Conditioned on Y)'
+                  : 'Learned Adjacency Matrix Weight (W_ij)',
+            limits: discoveryLens === 'notears' ? [0, 1.6] : [-3.0, 3.0],
+          },
+        },
+      ),
+    [discoveryLens, results, t],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Algorithmic Causal Discovery Explorer"
-      state={state}
-      hoverReadout={false}
       caption="Evaluating causal structure estimation: PC algorithm collider orientation via conditioning, LiNGAM non-Gaussian residual independence testing, and NOTEARS continuous acyclic optimization."
-      readouts={
+      controls={
         <>
-          <Readout label="Discovery Principle" value={results.status} />
-          {discoveryLens === 'v_structure' && <Readout label="Sample Correlation" value={`r = ${results.corr}`} />}
-          {discoveryLens === 'lingam' && (
-            <Readout label="Noise Asymmetry" value="Non-Gaussian residuals identify unique causal direction" />
-          )}
-          {discoveryLens === 'notears' && (
-            <Readout label="Acyclicity Constraint" value="h(W) = Tr(exp(W ∘ W)) - D = 0 strictly enforced" />
-          )}
+          <Select
+            label="causal discovery mechanism"
+            value={state.discoveryLens}
+            options={DISCOVERY_LENS_OPTIONS}
+            onChange={(v) => set({ discoveryLens: v })}
+          />
+          <Select
+            label="conditioning state on collider Z"
+            value={state.colliderConditioned}
+            options={COLLIDER_CONDITIONED_OPTIONS}
+            onChange={(v) => set({ colliderConditioned: v })}
+          />
+          <NumberField
+            label="L1 regularisation penalty lambda"
+            value={state.sparsityWeight}
+            onChange={(v) => set({ sparsityWeight: v })}
+            min={0.05}
+            max={0.8}
+            step={0.05}
+          />
         </>
       }
+      readouts={[
+        { label: 'Discovery Principle', value: results.status },
+        ...(discoveryLens === 'v_structure' ? [{ label: 'Sample Correlation', value: `r = ${results.corr}` }] : []),
+        ...(discoveryLens === 'lingam'
+          ? [{ label: 'Noise Asymmetry', value: 'Non-Gaussian residuals identify unique causal direction' }]
+          : []),
+        ...(discoveryLens === 'notears'
+          ? [{ label: 'Acyclicity Constraint', value: 'h(W) = Tr(exp(W ∘ W)) - D = 0 strictly enforced' }]
+          : []),
+      ]}
     >
-      <Plot x={axisX} y={axisY} title="Causal Discovery Geometry">
-        <Points name="Observed Instances / Adjacency Points" x={results.x} y={results.y} slot={0} size={7} />
-        <Curve
-          name="Theoretical Reference / True Weight Path"
-          x={results.lineX}
-          y={results.lineY}
-          slot={2}
-          dashed
-          width={1.8}
-        />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

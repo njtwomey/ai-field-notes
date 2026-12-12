@@ -1,26 +1,215 @@
 ---
 title: 'Distant supervision'
 kind: concept
-summary: 'Distant supervision labels data by aligning it with a knowledge base: each sentence mentioning two entities linked by a relation gets that relation as its label. The labels are noisy, since a sentence need not express the relation; multi-instance models over sentence bags help.'
-tags: [weak-supervision, nlp, knowledge-graphs]
-aliases: ['distantly supervised relation extraction']
+summary: 'Distant supervision labels data by aligning it with an existing source of facts: every sentence that mentions two entities related in a knowledge base gets that relation as its label. Sentences that mention a pair without expressing its relation make the labels noisy.'
+tags: [weak-supervision, nlp, knowledge-graphs, worked-example]
+aliases: ['distantly supervised relation extraction', 'distant supervision assumption', 'expressed-at-least-once assumption']
 requires: [weak-supervision, knowledge-graph-data]
-related: [multiple-instance-learning, programmatic-weak-supervision, learning-with-noisy-labels]
-references: []
-status: stub
-updated: 2026-10-17
+related: [multiple-instance-learning, programmatic-weak-supervision, data-programming, learning-with-noisy-labels, attention-based-multiple-instance-learning, labelling-with-language-models, named-entity-recognition]
+references: [mintz2009, riedel2010, andrews2003, craven1999, go2009, hoffmann2011, surdeanu2012, zeng2015pcnn, lin2016attention, takamatsu2012, yao2019docred, smirnova2018]
+status: draft
+updated: 2026-12-11
 ---
 
+import { DistantLabels } from './DistantLabels'
+
 <Definition>
-To be written.
+**Distant supervision** creates labelled training data by aligning unlabelled data with an existing source of facts. In
+relation extraction the source is a knowledge base $\Kcal$ of triples $(e_1, r, e_2)$: every sentence that mentions both
+$e_1$ and $e_2$ is labelled with $r$, and a sentence whose entity pair has no triple is labelled "no relation"
+<Cite id="mintz2009" />. The **distant supervision assumption**, that every such sentence expresses the relation, is
+often false, so the labels are noisy. Multiple-instance learners weaken it to the **expressed-at-least-once assumption**
+over the bag of sentences that mention each pair <Cite id="riedel2010" />.
 </Definition>
 
 ## Intuition
 
+A relation extractor reads a sentence that mentions two entities and predicts the relation between them, such as *born
+in* or *founded*. Training one by ordinary supervision needs sentences annotated with relations, and a large knowledge
+base has thousands of relation types. Freebase alone held 116 million instances of 7,300 relations between 9 million
+entities <Cite id="mintz2009" />. The facts are already recorded; only the sentences that state them are unlabelled.
+
+Distant supervision uses the knowledge base as the annotator. The base never reads the sentence: it supervises from a
+distance, through the entity pair alone. Mintz, Bills, Snow and Jurafsky named the idea and trained an extractor for 102
+Freebase relations on Wikipedia text this way. It extracted 10,000 new relation instances at a precision of 67.6%
+<Cite id="mintz2009" />. Craven and Kumlien had earlier matched facts from a curated biological database against
+sentences of biomedical abstracts and called the result "weakly labelled" training data <Cite id="craven1999" />.
+
+The pattern is not tied to relations. Go, Bhayani and Huang labelled tweets positive or negative by the emoticons they
+contained, removed the emoticons, and trained sentiment classifiers that exceeded 80% accuracy <Cite id="go2009" />. Any
+external signal that correlates with the label can supervise at a distance. The price is the same in every case: the
+signal is correlated with the label, not equal to it.
+
+In the vocabulary of <NoteLink to="programmatic-weak-supervision" />, a distant supervision rule is a single
+<Gloss name="labelling-function" /> that looks the pair up in a knowledge base. <NoteLink to="data-programming" />
+combines such lookups with other labelling functions and estimates their accuracies; distant supervision on its own
+trusts one lookup completely.
+
 ## Details
+
+### The labelling rule and its errors
+
+Each sentence $s$ mentions an entity pair $(e_1, e_2)$, found by <NoteLink to="named-entity-recognition" /> and linked
+to the knowledge base. The distant label is
+
+$$
+\tilde{y}(s) = \begin{cases} r & \text{if } (e_1, r, e_2) \in \Kcal, \\ \varnothing & \text{otherwise,} \end{cases}
+$$
+
+where $\varnothing$ means "no relation". The true label $y(s)$ is the relation that the sentence expresses, or
+$\varnothing$. Distant labels err in three ways.
+
+- **Wrong positives.** The sentence mentions a related pair without expressing the relation: "Mira Osei opened a gallery
+  in Accra" for a pair linked by *born in*. Riedel, Yao and McCallum inspected aligned sentences by hand and found the
+  distant supervision assumption violated for about 13% of them when Freebase was aligned to Wikipedia, and for 31% when
+  it was aligned to the New York Times corpus <Cite id="riedel2010" />. An encyclopedia article about a person states
+  that person's facts; a news story mentions a person and a place for many reasons.
+- **Wrong negatives.** The sentence expresses a relation that the knowledge base does not record. A knowledge base is
+  incomplete, and a missing triple means unknown rather than false (see <NoteLink to="knowledge-graph-data" />).
+  Labelling unlinked pairs as "no relation" treats the base as complete.
+- **Overlapping relations.** One pair can hold several relations, such as a person who both founded and runs a company,
+  while each sentence expresses at most one of them. Hoffmann et al. built their MultiR model to allow overlapping
+  relations <Cite id="hoffmann2011" />.
+
+The precision of the distant labels for relation $r$ equals the **expression rate** $\pi_r$: the share of mentions of
+$r$-linked pairs that express $r$. The recall of the distant labels for $r$ is about 1 minus the share of $r$ facts
+missing from $\Kcal$.
+
+### Sentence-level training
+
+The simplest learner takes every distant label at face value and fits a classifier $f$ that gives each sentence a
+probability $p_i = \pr(y = r \mid s_i)$. Mintz et al. instead pooled the features of all sentences of a pair into one
+vector and fitted multiclass <NoteLink to="logistic-regression" /> <Cite id="mintz2009" />, which averages over the
+pair's sentences but still counts each one as evidence. For a sentence labelled $r$, the log-likelihood term $\log p_i$
+has derivative
+
+$$
+\frac{\partial \log p_i}{\partial p_i} = \frac{1}{p_i},
+$$
+
+which is largest for the sentences the model finds least likely to express $r$. A non-expressing mention of a linked
+pair is exactly such a sentence, so the training signal pushes hardest on the wrong labels. When non-expressing mentions
+of linked pairs outnumber clean negatives that look like them, the classifier learns to call mere co-mention a relation.
+
+### Bag-level training
+
+A **bag** $B_{(e_1, e_2)}$ is the set of all sentences that mention one pair. The expressed-at-least-once assumption
+reads: if $(e_1, r, e_2) \in \Kcal$, at least one sentence in the bag expresses $r$ <Cite id="riedel2010" />. This is
+the standard assumption of <NoteLink to="multiple-instance-learning" />, with sentences as instances and entity pairs as
+bags. A bag of an unlinked pair is a negative bag: none of its sentences is taken to express $r$.
+
+If sentence labels are independent given the sentences, the bag expresses $r$ unless every sentence fails to, so
+
+$$
+\pr(B \text{ expresses } r) = 1 - \prod_{i \in B}(1 - p_i).
+$$
+
+The derivative of the bag's log-likelihood with respect to one sentence's probability is
+
+$$
+\frac{\partial}{\partial p_i}\log\LP1 - \prod_{k \in B}(1 - p_k)\RP = \frac{\prod_{k \ne i}(1 - p_k)}{1 - \prod_{k \in B}(1 - p_k)}.
+$$
+
+When another sentence $j$ of the bag already has $p_j$ near 1, the factor $1 - p_j$ in the numerator drives the
+derivative towards 0. Once one sentence explains the bag, the others feel little pressure to look like the relation. The
+sentence-level derivative $1/p_i$ has no such factor.
+
+Bag-level learners differ in how they pick or weight the sentences that explain a bag.
+
+- **Latent sentence labels.** Riedel et al. model the relation of the pair and whether each sentence expresses it as
+  variables of an <Gloss name="mrf">undirected graphical model</Gloss>, and report a 31% error reduction over the
+  sentence-pooling extractor of Mintz et al. on New York Times text <Cite id="riedel2010" />. MultiR gives every
+  sentence a latent relation and makes each pair-level relation the logical OR of its sentences' relations
+  <Cite id="hoffmann2011" />. MIML-RE learns one classifier for sentence relations and one per relation for the pair's
+  labels, by <NoteLink to="expectation-maximisation" /> over the latent sentence labels <Cite id="surdeanu2012" />.
+- **At least one.** Zeng et al. encode sentences with a piecewise convolutional network and, at each step, train on the
+  single highest-scoring sentence of each bag <Cite id="zeng2015pcnn" />.
+- **Selective attention.** Lin et al. represent a bag by a weighted sum $\sum_{i \in B}\alpha_i\xvec_i$ of its sentence
+  representations $\xvec_i$, with weights $\alpha_i \propto \exp(e_i)$ from a score $e_i$ of how well sentence $i$
+  matches relation $r$. Every sentence contributes, and the attention weights decide how much
+  <Cite id="lin2016attention" />. The same pooling appears in
+  <NoteLink to="attention-based-multiple-instance-learning" />.
+
+<DistantLabels />
+
+The figure trains a sentence-level and a bag-level learner on the same distant labels, using the multiple-instance
+<Gloss name="svm" /> of Andrews et al. over a logistic base as the bag-level learner <Cite id="andrews2003" />. At the
+defaults, half of the sentences of linked pairs express the relation, so the distant labels have precision 0.50. The
+sentence-level learner keeps almost every distant positive: its labels of the training sentences have precision 0.53 and
+recall 1.00. The bag-level learner reaches precision 0.97 at recall 0.85, and labels a fresh corpus with accuracy 0.89
+against 0.74 for the sentence-level learner. With few unrelated pairs and a low expression rate, the mi-SVM variant can
+stall with every sentence positive, while the MI-SVM variant, which keeps one witness per bag, still recovers.
 
 ## Worked example
 
+A toy knowledge base holds two facts: (Mira Osei, *born in*, Accra) and (Tomas Berg, *born in*, Oslo). The people and
+places are invented. A corpus has six sentences that mention a person and a city.
+
+| Sentence | Pair | Distant label | Expresses *born in* |
+| --- | --- | --- | --- |
+| $s_1$: Mira Osei was born in Accra in 1984. | Osei, Accra | *born in* | yes |
+| $s_2$: Mira Osei opened her first gallery in Accra. | Osei, Accra | *born in* | no |
+| $s_3$: Osei returned to Accra to film a documentary. | Osei, Accra | *born in* | no |
+| $s_4$: Tomas Berg, born in Oslo, studied physics. | Berg, Oslo | *born in* | yes |
+| $s_5$: Berg spoke at a conference in Oslo. | Berg, Oslo | *born in* | no |
+| $s_6$: Mira Osei performed in Oslo last spring. | Osei, Oslo | no relation | no |
+
+**Step 1: label quality.** Five sentences receive the label *born in*, and two of them express it, so the distant labels
+have precision $2/5 = 0.4$. Both expressing sentences are labelled, so recall is 1. Three of the six labels are right.
+
+**Step 2: a sentence classifier's view.** Suppose a classifier assigns $p = (0.9, 0.3, 0.4, 0.8, 0.2, 0.1)$ to
+$s_1, \dots, s_6$. Sentence-level training pushes on $s_2$ with derivative $1/0.3 = 3.33$ and on $s_3$ with
+$1/0.4 = 2.5$, more than on the correct $s_1$, at $1/0.9 = 1.11$.
+
+**Step 3: bag probabilities.** For the Osei–Accra bag, $\prod(1 - p_i) = 0.1 \times 0.7 \times 0.6 = 0.042$, so the bag
+expresses *born in* with probability $0.958$. The Berg–Oslo bag gives $1 - 0.2 \times 0.8 = 0.84$. The negative
+Osei–Oslo bag gives $1 - 0.9 = 0.1$.
+
+**Step 4: bag-level gradients.** In the Osei–Accra bag the derivative for $s_2$ is $(0.1 \times 0.6)/0.958 = 0.063$, for
+$s_3$ it is $(0.1 \times 0.7)/0.958 = 0.073$, and for $s_1$ it is $(0.7 \times 0.6)/0.958 = 0.438$. The push on the two
+wrong labels falls by a factor of 34 to 53 relative to sentence-level training, and $s_1$ now receives the largest push.
+
+**Step 5: selection and attention.** The at-least-one rule trains on $s_1$ and $s_4$ only, the top sentence of each
+linked bag, and on this corpus its positives are all correct. Selective attention with scores equal to the log-odds
+$\log(p_i/(1 - p_i))$ weights $s_1, s_2, s_3$ in proportion to $9 : 0.43 : 0.67$, that is $\alpha = (0.89, 0.04, 0.07)$.
+
+**Step 6: a missing fact.** If the knowledge base lacked (Tomas Berg, *born in*, Oslo), $s_4$ and $s_5$ would be
+labelled "no relation" and their bag would be negative. The expressing sentence $s_4$ would then be a confident wrong
+negative that no bag-level objective can detect.
+
 ## Assumptions
 
+- **Entities are found and linked correctly.** A mention linked to the wrong entity inherits that entity's facts.
+- **The knowledge base is accurate and relevant to the corpus.** Its facts must be true, and the corpus must state some
+  of them.
+- **At least one mention expresses each fact.** The assumption fails for facts that the corpus mentions only in passing,
+  and then a bag-level learner selects the least wrong sentence as a witness.
+- **Unlinked pairs are negatives.** This closed-world reading is false for an incomplete base, and wrong negatives are
+  not corrected by bag-level learning.
+- **Expressing sentences share cues.** A classifier learns the relation only if the sentences that express it resemble
+  each other more than they resemble mere co-mentions.
+
 ## Pitfalls
+
+- **Evaluating against the knowledge base.** Held-out evaluation checks extracted facts against triples withheld from
+  the base. It counts every correct new fact as an error; Mintz et al. note that held-out evaluation suffers from
+  <Gloss name="fn">false negatives</Gloss> and add a human evaluation <Cite id="mintz2009" />.
+- **Systematic co-mentions.** A pair that recurs in one kind of context, such as a person and the city of their club,
+  gives the classifier a consistent wrong cue. More data repeats the same error, and the bag-level learner only removes
+  it when negative bags contain the same kind of sentence.
+- **Recall lost by selection.** A learner that keeps one witness per bag discards the other expressing sentences, which
+  Lin et al. give as the reason for attention over all sentences <Cite id="lin2016attention" />. The figure's bag-level
+  learner shows the same trade: high precision, lower recall.
+- **Popular entities dominate.** Famous pairs have large bags and many facts, and rare relations have few pairs.
+  Per-relation evaluation exposes what a corpus-wide average hides.
+- **Wrong labels can be modelled directly.** Takamatsu et al. model which syntactic patterns express a relation and drop
+  distant labels whose pattern does not <Cite id="takamatsu2012" />. A labelling function that reads the sentence, such
+  as a prompted <Gloss name="language-model">language model</Gloss> (see
+  <NoteLink to="labelling-with-language-models" />), can be combined with the knowledge-base lookup by a label model in
+  the same spirit.
+
+Distant supervision remains a standard source of large relation-extraction training sets. DocRED, a benchmark for
+relation extraction across whole documents, pairs human-annotated documents with a larger distantly supervised set
+<Cite id="yao2019docred" />. The same alignment labels entity mentions with a dictionary of names, which gives distantly
+supervised named-entity recognition with the same two errors: a name used in another sense, and an entity missing from
+the dictionary. Smirnova and Cudré-Mauroux survey the relation-extraction methods <Cite id="smirnova2018" />.

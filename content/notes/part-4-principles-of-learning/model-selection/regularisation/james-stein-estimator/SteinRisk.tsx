@@ -1,28 +1,28 @@
-import { useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  choice,
-  Curve,
-  Figure,
-  float,
-  formatNumber,
-  Handle,
-  int,
-  Plot,
-  Points,
-  Readout,
-  toggle,
-  useAxis,
-  useComputed,
-  useFigureState,
-} from 'aifn-render'
-import { normals, stream } from 'aifn-compute/foundation/random'
-import { toFlat } from 'aifn-compute/foundation/tensor'
-import { jamesStein, jamesSteinExactRisk, jamesSteinRisk } from 'aifn-methods/theory/shrinkage'
+  DraggableLine,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  Select,
+  Toggle,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { Generator, keyFromPath } from 'omai-engine/random'
+import { jamesStein } from 'omai-engine/stats'
+import { toFlat } from 'omai-engine/tensor'
+import { fitRange, useHeldRange, useSettled } from '../../_shared/figureHooks'
+import { jamesSteinExactRisk, jamesSteinRisk } from '../_shared/shrinkage'
 
 const TARGETS = [
   { value: 'zero', label: 'the origin (d − 2)' },
   { value: 'mean', label: 'the grand mean (d − 3)' },
 ] as const
+type Target = (typeof TARGETS)[number]['value']
 const MAX_DISTANCE = 8
 const NORMS = Array.from({ length: 33 }, (_, i) => (i * MAX_DISTANCE) / 32)
 const fmt = (v: number) => (Number.isFinite(v) ? formatNumber(Number(v.toPrecision(3))) : '—')
@@ -39,98 +39,163 @@ const direction = (d: number) => {
  * its positive part against the distance of the means from the target, and one draw at a chosen distance.
  */
 export function SteinRisk() {
-  const state = useFigureState({
-    d: int(10, { ge: 4, le: 100, suggestions: [4, 10, 50], label: 'dimension d' }),
-    target: choice(TARGETS, 'zero', { label: 'shrink towards' }),
-    positive: toggle(true, { label: 'positive part in the draw' }),
-    seed: int(1, { ge: 1, le: 999, label: 'draw' }),
-    distance: float(2, { min: 0, max: MAX_DISTANCE, step: 0.25, label: 'distance ‖θ − target‖ / σ' }),
+  const { values: state, set } = useParams({
+    d: 10,
+    target: 'zero' as Target,
+    positive: true as boolean,
+    seed: 1,
+    distance: 2,
   })
   const { d, target, positive, seed, distance } = state
-  const risk = useComputed(
-    () => jamesSteinRisk(stream('stein-risk'), { p: d, norms: NORMS, repeats: 2000, target }),
-    [d, target],
-    { mode: 'release' },
+  // The simulation of 2,000 draws per distance reruns once the controls come to rest.
+  const inputs = useMemo(() => ({ d, target }), [d, target])
+  const settled = useSettled(inputs)
+  const r = useMemo(
+    () =>
+      jamesSteinRisk(keyFromPath(0, 'stein-risk'), {
+        p: settled.d,
+        norms: NORMS,
+        repeats: 2000,
+        target: settled.target,
+      }),
+    [settled],
   )
-  const r = risk.value
+  const stale = settled !== inputs
   const draw = useMemo(() => {
     const v = direction(d)
     const theta = v.map((u) => distance * u)
-    const noise = toFlat(normals(stream(`stein-draw/${seed}`), [d]))
+    const noise = new Generator(keyFromPath(0, 'stein-draw', seed)).normal([d]).data
     const x = theta.map((t, j) => t + noise[j])
-    const js = jamesStein(x, { target, positivePart: positive })
+    const fit = jamesStein(x, { target: target === 'mean' ? 'grand-mean' : 'zero', positivePart: positive })
+    // The factor applied to x − target: 1 − kσ²/‖x − target‖², clipped at 0 for the positive part.
+    const js = { estimate: toFlat(fit.estimates), target: toFlat(fit.target), factor: fit.multiplier }
     const loss = (e: ArrayLike<number>) => theta.reduce((a, t, j) => a + (e[j] - t) ** 2, 0)
     return { theta, x, js, lossX: loss(x), lossJs: loss(js.estimate) }
   }, [d, distance, seed, target, positive])
-  const exact = jamesSteinExactRisk(d, distance, { target: target === 'mean' ? 'mean' : 'fixed' })
+  const exact = jamesSteinExactRisk(d, distance, target)
   const index = Array.from({ length: d }, (_, j) => j + 1)
 
-  const rx = useAxis({
-    label: 'distance of the means from the target ‖θ − t‖ / σ',
-    range: [0, MAX_DISTANCE],
-    nice: false,
-  })
-  const ry = useAxis({ label: 'risk E‖θ̂ − θ‖² / σ²', hold: 'union', key: `${d}/${target}` })
-  const jx = useAxis({ label: 'coordinate j', range: [0, d + 1], nice: false })
-  const jy = useAxis({ label: 'value', hold: 'union', key: `${d}/${seed}` })
+  const riskRange = useHeldRange(
+    fitRange([...r.mle, ...r.jamesStein, ...r.exact, ...r.positivePart], [0, 1]),
+    `${d}/${target}`,
+  )
+  const drawRange = useHeldRange(
+    fitRange([...draw.x, ...draw.js.estimate, ...draw.theta, ...draw.js.target]),
+    `${d}/${seed}`,
+  )
+  const t = useTokens()
+  const opacity = stale ? 0.4 : 1
+  const buildRisk = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([{ name: 'observations x', x: r.norms, y: r.mle, colour: t.tab0, width: 2, opacity }]),
+          points([{ name: 'James–Stein, simulated', x: r.norms, y: r.jamesStein, colour: t.tab1, opacity }]),
+          lines([
+            { name: 'James–Stein, exact', x: r.norms, y: r.exact, colour: t.fg, width: 2, dash: 'dashed', opacity },
+            { name: 'positive part, simulated', x: r.norms, y: r.positivePart, colour: t.tab2, width: 2, opacity },
+          ]),
+        ],
+        {
+          figure: fig,
+          title: 'risk against the distance',
+          x: { label: 'distance of the means from the target ‖θ − t‖ / σ', limits: [0, MAX_DISTANCE] },
+          y: { label: 'risk E‖θ̂ − θ‖² / σ²', limits: riskRange },
+        },
+      ),
+    [r, opacity, riskRange, t],
+  )
+  const buildDraw = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          points([
+            { name: 'observation x_j', x: index, y: draw.x, colour: t.tab0 },
+            { name: 'James–Stein estimate', x: index, y: Array.from(draw.js.estimate), colour: t.tab1 },
+          ]),
+          lines([
+            { name: 'true mean θ_j', x: index, y: draw.theta, colour: t.fg, width: 2, dash: 'dashed', markers: true },
+            { name: 'target', x: index, y: Array.from(draw.js.target), colour: t.muted, width: 1, opacity: 0.7 },
+          ]),
+        ],
+        {
+          figure: fig,
+          title: 'one draw at the marked distance',
+          x: { label: 'coordinate j', limits: [0, d + 1] },
+          y: { label: 'value', limits: drawRange },
+        },
+      ),
+    [draw, index, d, drawRange, t],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="The James–Stein estimator beats the observations"
-      state={state}
-      hoverReadout={false}
       caption="Left: the risk, in units of σ², of three estimators of d Gaussian means observed once each, against the distance of the means from the shrinkage target. The observations x have risk d at every distance. The James–Stein estimator's exact risk (dashed), from the noncentral chi-squared formula, starts at 2 (3 towards the grand mean) and rises towards d without reaching it; the dots are a simulation of 2,000 draws per distance with common noise, and the positive-part estimator lies below both. Right: one draw at the distance marked on the left. Each coordinate's true mean, its observation and its James–Stein estimate. The estimate pulls every observation towards the target by the same factor; the total squared error falls, while some single coordinates get worse. Drag the vertical line to move the distance."
-      readouts={
+      controls={
         <>
-          <Readout label="exact risk at this distance (observations: d)" value={`${fmt(exact)} (${d})`} />
-          <Readout label="shrinkage factor of the draw" value={fmt(draw.js.factor)} />
-          <Readout label="squared error of x / of James–Stein" value={`${fmt(draw.lossX)} / ${fmt(draw.lossJs)}`} />
-          <Readout
-            label="coordinates made worse"
-            value={`${draw.theta.filter((t, j) => (draw.js.estimate[j] - t) ** 2 > (draw.x[j] - t) ** 2).length} of ${d}`}
+          <NumberField
+            label="dimension d"
+            value={d}
+            onChange={(v) => set({ d: v })}
+            min={4}
+            max={100}
+            integer
+            ladder={[4, 10, 50]}
+            slider={false}
+          />
+          <Select label="shrink towards" value={target} options={TARGETS} onChange={(v) => set({ target: v })} />
+          <Toggle label="positive part in the draw" value={positive} onChange={(v) => set({ positive: v })} />
+          <NumberField
+            label="draw"
+            value={seed}
+            onChange={(v) => set({ seed: v })}
+            min={1}
+            max={999}
+            integer
+            slider={false}
+          />
+          <NumberField
+            label="distance ‖θ − target‖ / σ"
+            value={distance}
+            onChange={(v) => set({ distance: v })}
+            min={0}
+            max={MAX_DISTANCE}
+            step={0.25}
           />
         </>
       }
+      readouts={[
+        { label: 'exact risk at this distance (observations: d)', value: `${fmt(exact)} (${d})` },
+        { label: 'shrinkage factor of the draw', value: fmt(draw.js.factor) },
+        { label: 'squared error of x / of James–Stein', value: `${fmt(draw.lossX)} / ${fmt(draw.lossJs)}` },
+        {
+          label: 'coordinates made worse',
+          value: `${draw.theta.filter((th, j) => (draw.js.estimate[j] - th) ** 2 > (draw.x[j] - th) ** 2).length} of ${d}`,
+        },
+      ]}
     >
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <Plot x={rx} y={ry} title="risk against the distance">
-          <Curve name="observations x" x={Array.from(r.norms)} y={Array.from(r.mle)} slot={0} stale={risk.stale} />
-          <Points
-            name="James–Stein, simulated"
-            x={Array.from(r.norms)}
-            y={Array.from(r.jamesStein)}
-            slot={1}
-            stale={risk.stale}
-          />
-          <Curve
-            name="James–Stein, exact"
-            x={Array.from(r.norms)}
-            y={Array.from(r.exact)}
-            emphasis
-            dashed
-            stale={risk.stale}
-          />
-          <Curve
-            name="positive part, simulated"
-            x={Array.from(r.norms)}
-            y={Array.from(r.positivePart)}
-            slot={2}
-            stale={risk.stale}
-          />
-          <Handle
-            kind="x"
-            at={distance}
-            label="draw"
-            onDrag={(x) => state.set('distance', Math.max(0, Math.min(MAX_DISTANCE, Math.round(x * 4) / 4)))}
-          />
-        </Plot>
-        <Plot x={jx} y={jy} title="one draw at the marked distance">
-          <Points name="observation x_j" x={index} y={draw.x} slot={0} />
-          <Points name="James–Stein estimate" x={index} y={Array.from(draw.js.estimate)} slot={1} />
-          <Curve name="true mean θ_j" x={index} y={draw.theta} emphasis dashed showPoints />
-          <Curve name="target" x={index} y={Array.from(draw.js.target)} muted />
-        </Plot>
+        <ResponsiveChart
+          className="min-w-0"
+          aspect={360 / 280}
+          build={buildRisk}
+          overlay={
+            <DraggableLine
+              axis="x"
+              value={distance}
+              onChange={(x) => set({ distance: Math.max(0, Math.min(MAX_DISTANCE, Math.round(x * 4) / 4)) })}
+              min={0}
+              max={MAX_DISTANCE}
+              step={0.25}
+              label="draw"
+            />
+          }
+        />
+        <ResponsiveChart className="min-w-0" aspect={360 / 280} build={buildDraw} />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

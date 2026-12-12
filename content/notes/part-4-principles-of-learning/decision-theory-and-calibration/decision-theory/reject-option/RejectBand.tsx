@@ -1,19 +1,19 @@
-import { useMemo } from 'react'
-import {
-  Area,
-  Curve,
-  Figure,
-  float,
-  formatNumber,
-  Handle,
-  Plot,
-  Points,
-  Readout,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
-import { normalCdf } from 'aifn-compute/numerics/special'
-import { linspace, toFlat } from 'aifn-compute/foundation/tensor'
+import { useCallback, useMemo, useState } from 'react'
+import { band, cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { DraggableLine, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { ndtr } from 'omai-engine/numerics/special'
+import { item, linspace, toFlat } from 'omai-engine/tensor'
+
+/** The largest value seen so far (an axis top that only grows, so dragging does not rescale the chart). */
+function useHeldTop(peak: number): number {
+  const [held, setHeld] = useState(peak)
+  if (peak > held) setHeld(peak)
+  return Math.max(held, peak)
+}
+
+const snapD = (v: number) => Math.min(0.5, Math.max(0.01, Number((Math.round(v / 0.005) * 0.005).toFixed(3))))
 
 const X = toFlat(linspace(-3, 5, 241))
 const D_GRID = toFlat(linspace(0.005, 0.5, 100))
@@ -25,21 +25,18 @@ const logit = (p: number) => Math.log(p / (1 - p))
  * posterior with the reject band; the right chart is the error-reject curve traced by varying d.
  */
 export function RejectBand() {
-  const state = useFigureState({
-    d: float(0.2, { min: 0.01, max: 0.5, step: 0.005, label: 'rejection cost d' }),
-    sep: float(2, { min: 0.5, max: 4, step: 0.1, label: 'class separation' }),
-  })
+  const { values: state, set } = useParams({ d: 0.2, sep: 2 })
 
   // Scores where the posterior equals d and 1 − d.
-  const band = (dd: number, s: number) => {
+  const rejectBand = (dd: number, s: number) => {
     const lo = (logit(dd) + (s * s) / 2) / s
     const hi = (logit(1 - dd) + (s * s) / 2) / s
     return { lo, hi }
   }
   const rates = (dd: number, s: number) => {
-    const { lo, hi } = band(dd, s)
-    const error = 0.5 * (1 - normalCdf(hi)) + 0.5 * normalCdf(lo - s)
-    const reject = 0.5 * (normalCdf(hi) - normalCdf(lo)) + 0.5 * (normalCdf(hi - s) - normalCdf(lo - s))
+    const { lo, hi } = rejectBand(dd, s)
+    const error = 0.5 * (1 - item(ndtr(hi))) + 0.5 * item(ndtr(lo - s))
+    const reject = 0.5 * (item(ndtr(hi)) - item(ndtr(lo))) + 0.5 * (item(ndtr(hi - s)) - item(ndtr(lo - s)))
     return { error, reject, lo, hi }
   }
 
@@ -53,37 +50,100 @@ export function RejectBand() {
   }, [state.sep])
   const at = rates(state.d, state.sep)
 
-  const xAxis = useAxis({ label: 'score x', range: [-3, 5] })
-  const yAxis = useAxis({ label: 'P(y = 1 | x)', range: [0, 1] })
-  const xAxis2 = useAxis({ label: 'reject rate', range: [0, 1] })
-  const yAxis2 = useAxis({ label: 'error rate', range: [0, undefined], hold: 'union' })
-  return (
-    <Figure
-      title="Rejecting the least certain cases"
-      state={state}
-      caption="Left: the posterior P(y = 1 | x) for two unit-variance Gaussian classes with equal priors. Cases whose larger class probability is below 1 − d fall in the shaded band and are rejected. Drag the horizontal line at 1 − d, or use the slider. Right: the error rate against the reject rate as d varies from 0.5 (no rejection) towards 0. The marked point is the current d; the curve's slope there equals −d."
+  const errorTop = useHeldTop(Math.max(...curve.error))
+  // The band is clipped to the plotted range of x.
+  const bandLo = Math.max(-3, Math.min(5, at.lo))
+  const bandHi = Math.max(-3, Math.min(5, at.hi))
 
-      readouts={
+  const t = useTokens()
+  const buildPosterior = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([{ name: 'posterior', x: X, y: post, colour: t.tab0, width: 2 }]),
+          band([{ name: 'reject band', x: [bandLo, bandHi], lower: [0, 0], upper: [1, 1], colour: t.tab2 }]),
+          lines([
+            { name: 'd', x: [-3, 5], y: [state.d, state.d], colour: t.muted, width: 1, opacity: 0.7, dash: 'dashed' },
+          ]),
+        ],
+        {
+          figure: fig,
+          x: { label: 'score x', limits: [-3, 5] },
+          y: { label: 'P(y = 1 | x)', limits: [0, 1] },
+        },
+      ),
+    [post, bandLo, bandHi, state.d, t],
+  )
+  const buildCurve = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([{ name: 'error-reject curve', x: curve.reject, y: curve.error, colour: t.tab1, width: 2 }]),
+          points([{ name: 'current d', x: [at.reject], y: [at.error], colour: t.fg }]),
+        ],
+        {
+          figure: fig,
+          x: { label: 'reject rate', limits: [0, 1] },
+          y: { label: 'error rate', limits: [0, errorTop * 1.05] },
+        },
+      ),
+    [curve, at.reject, at.error, errorTop, t],
+  )
+
+  return (
+    <FigureFrame
+      width="fill"
+      height="auto"
+      title="Rejecting the least certain cases"
+      caption="Left: the posterior P(y = 1 | x) for two unit-variance Gaussian classes with equal priors. Cases whose larger class probability is below 1 − d fall in the shaded band and are rejected. Drag the horizontal line at 1 − d, or use the slider. Right: the error rate against the reject rate as d varies from 0.5 (no rejection) towards 0. The marked point is the current d; the curve's slope there equals −d."
+      controls={
         <>
-          <Readout label="reject band on x" value={`[${formatNumber(at.lo)}, ${formatNumber(at.hi)}]`} />
-          <Readout label="error rate" value={formatNumber(at.error)} />
-          <Readout label="reject rate" value={formatNumber(at.reject)} />
-          <Readout label="expected loss" value={formatNumber(at.error + state.d * at.reject)} />
+          <NumberField
+            label="rejection cost d"
+            value={state.d}
+            onChange={(v) => set({ d: v })}
+            min={0.01}
+            max={0.5}
+            step={0.005}
+            slider={false}
+          />
+          <NumberField
+            label="class separation"
+            value={state.sep}
+            onChange={(v) => set({ sep: v })}
+            min={0.5}
+            max={4}
+            step={0.1}
+            slider={false}
+          />
         </>
       }
+      readouts={[
+        { label: 'reject band on x', value: `[${formatNumber(at.lo)}, ${formatNumber(at.hi)}]` },
+        { label: 'error rate', value: formatNumber(at.error) },
+        { label: 'reject rate', value: formatNumber(at.reject) },
+        { label: 'expected loss', value: formatNumber(at.error + state.d * at.reject) },
+      ]}
     >
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <Plot x={xAxis} y={yAxis} height={280}>
-          <Curve name="posterior" x={X} y={post} slot={0} />
-          <Area name="reject band" x={[at.lo, at.lo, at.hi, at.hi]} y={[0, 1, 1, 0]} slot={2} />
-          <Curve name="d" x={[-3, 5]} y={[state.d, state.d]} dashed muted />
-          <Handle kind="y" at={1 - state.d} label="accept above 1 − d" onDrag={(y) => state.set('d', 1 - y)} />
-        </Plot>
-        <Plot x={xAxis2} y={yAxis2} height={280}>
-          <Curve name="error-reject curve" x={curve.reject} y={curve.error} slot={1} />
-          <Points name="current d" x={[at.reject]} y={[at.error]} emphasis />
-        </Plot>
+        <ResponsiveChart
+          className="min-w-0"
+          aspect={720 / 280}
+          narrowAspect={350 / 280}
+          build={buildPosterior}
+          overlay={
+            <DraggableLine
+              axis="y"
+              value={1 - state.d}
+              onChange={(y) => set({ d: snapD(1 - y) })}
+              min={0.5}
+              max={0.99}
+              label="accept above 1 − d"
+            />
+          }
+        />
+        <ResponsiveChart className="min-w-0" aspect={720 / 280} narrowAspect={350 / 280} build={buildCurve} />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

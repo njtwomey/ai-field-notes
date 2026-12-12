@@ -1,6 +1,6 @@
-import { dctMatrix } from 'aifn-compute/foundation/fourier'
-import { child, normals, shuffle, stream, uniform } from 'aifn-compute/foundation/random'
-import { toFlat, type Tensor } from 'aifn-compute/foundation/tensor'
+import { dct } from 'omai-engine/numerics/fourier'
+import { Generator, keyFromPath, shuffle } from 'omai-engine/random'
+import { eye, toFlat } from 'omai-engine/tensor'
 
 /** Signal length. */
 export const M = 64
@@ -10,7 +10,7 @@ export type DictId = 'spikes' | 'cosines' | 'both'
 
 /** Atoms as columns: the cosines of the orthonormal DCT, and the spikes (the identity). */
 export const COS: number[][] = (() => {
-  const C = toFlat(dctMatrix(M))
+  const C = toFlat(dct(eye(M), 2, { norm: 'ortho', axis: 0 }))
   return I.map((i) => I.map((k) => C[k * M + i]))
 })()
 export const SPK: number[][] = I.map((i) => I.map((j) => (i === j ? 1 : 0)))
@@ -36,20 +36,22 @@ export const cosineSignal = (cos: number[]) => I.map((i) => COS[i].reduce((acc, 
 
 /** A signal that is a few low-frequency cosines plus a few spikes, with random positions, signs and amplitudes. */
 export function makeTruth(cosines: number, spikes: number, seed: number) {
-  const s = stream(`sparse-approximation/mixture/${seed}`)
+  const path = (part: string) => keyFromPath(0, `sparse-approximation/mixture/${seed}`, part)
   // Frequencies 1 to 20 keep the cosine part smooth enough to see; any frequency works for the maths.
-  const freqs = shuffle(
-    child(s, 'freq'),
-    Array.from({ length: 20 }, (_, k) => k + 1),
+  const freqs = toFlat(
+    shuffle(
+      path('freq'),
+      Array.from({ length: 20 }, (_, k) => k + 1),
+    ),
   ).slice(0, cosines)
-  const where = shuffle(child(s, 'where'), [...I]).slice(0, spikes)
+  const where = toFlat(shuffle(path('where'), I)).slice(0, spikes)
   const amp = (u: number, sign: number) => (sign < 0.5 ? -1 : 1) * (2 + 4 * u)
-  const ua = toFlat(uniform(child(s, 'amp'), 0, 1, { shape: [2 * (cosines + spikes)] }) as Tensor)
+  const ua = toFlat(new Generator(path('amp')).uniform([2 * (cosines + spikes)], 0, 1))
   const cos = new Array<number>(M).fill(0)
   const spk = new Array<number>(M).fill(0)
   freqs.forEach((k, a) => (cos[k] = amp(ua[2 * a], ua[2 * a + 1])))
   where.forEach((i, a) => (spk[i] = 0.4 * amp(ua[2 * (cosines + a)], ua[2 * (cosines + a) + 1])))
   const smooth = cosineSignal(cos)
   const clean = I.map((i) => smooth[i] + spk[i])
-  return { cos, spk, smooth, clean, noise: toFlat(normals(child(s, 'noise'), M)) }
+  return { cos, spk, smooth, clean, noise: toFlat(new Generator(path('noise')).normal([M])) }
 }

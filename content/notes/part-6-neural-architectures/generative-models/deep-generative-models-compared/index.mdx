@@ -1,26 +1,192 @@
 ---
 title: 'Deep generative models compared'
 kind: example
-summary: 'The same two-dimensional data fitted by a VAE, a normalising flow, a GAN, an energy-based model, a diffusion model and a flow-matching model, with samples, exact or bounded likelihood, sampling steps and training time side by side.'
+summary: 'Six deep generative models (a VAE, a normalising flow, a GAN, an energy-based model, a diffusion model and flow matching) fitted to the same 2-D data and scored side by side on held-out likelihood, sampling cost, precision and mode coverage.'
 tags: [generative-models, deep-learning, worked-example]
-aliases: ['comparison of generative models']
+aliases: ['comparison of generative models', 'generative model families compared']
 requires: [deep-generative-models, variational-autoencoder, normalising-flow, generative-adversarial-network, denoising-diffusion-probabilistic-models]
-related: [energy-based-models, flow-matching, image-generators-on-imagenet, precision-and-recall-for-generative-models]
-references: []
-status: stub
-updated: 2026-10-17
+related: [energy-based-models, flow-matching, precision-and-recall-for-generative-models, generative-model-metrics, cross-entropy-and-perplexity, image-generators-on-imagenet]
+references: [theis2016, bondtaylor2022, srivastava2017, metz2017, kingma2014, dinh2017, goodfellow2014, du2019, ho2020, lipman2023, grathwohl2019]
+status: draft
+updated: 2026-12-05
 ---
 
+import { FamilyComparison } from './FamilyComparison'
+
 <Definition>
-To be written.
+The data distribution $p$ on $\reals^2$ is an equal mixture of eight Gaussians,
+$p(\xvec) = \frac{1}{8}\sum_{k=1}^{8} \Gauss(\xvec; \muvec_k, \sigma^2\Imat)$, with centres
+$\muvec_k = 2\,(\cos(2\pi k/8), \sin(2\pi k/8))$ on a circle of radius 2 and standard deviation $\sigma = 0.15$. Six
+models are trained on 512 draws from $p$: a <Gloss name="vae" />, a normalising flow, a <Gloss name="gan" />, an
+<Gloss name="energy-based-model" />, a <Gloss name="diffusion-model">diffusion model</Gloss> and a flow-matching model.
+Each model $q$ is scored on 512 further draws from $p$ by three numbers: its held-out negative log-likelihood (NLL) in
+nats per point, where the model can give one; its precision, the share of its samples that land where $p$ is high; and
+its coverage, the number of the eight modes that receive their share of those samples. Before any training, compute the
+three scores by hand for three reference models: $p$ itself, a blurred copy of $p$ with $\sigma$ doubled to 0.3, and a
+copy with the exact shape of $p$ that puts 99% of its mass on four of the eight modes.
 </Definition>
 
 ## Setup
 
+The families of <NoteLink to="deep-generative-models" /> differ in what they can report about themselves. A normalising
+flow and a flow-matching model give the exact log-likelihood $\log q(\xvec)$ of any point. A VAE and a diffusion model
+give a lower bound on it. An energy-based model gives $\log q(\xvec)$ only up to an unknown constant. A GAN gives no
+density at all. On images, the families are therefore compared by sample metrics such as the
+<NoteLink to="frechet-inception-distance">Fréchet inception distance</NoteLink>. On two-dimensional data with a known
+density, every score can be computed exactly and checked against the truth. That is the purpose of this example
+<Cite id="bondtaylor2022" />.
+
+**Held-out NLL.** For held-out points $\xvec_1, \dots, \xvec_m$ from $p$, with $m = 512$,
+
+$$
+\begin{aligned}
+\widehat{\mathrm{NLL}}(q) &= -\frac{1}{m}\sum_{i=1}^{m} \log q(\xvec_i) \\
+&\approx -\expect_{p}\brack{\log q(\xvec)} = H(p) + \KL(p \,\|\, q).
+\end{aligned}
+$$
+
+The right-hand side is the <NoteLink to="cross-entropy-and-perplexity">cross-entropy</NoteLink> of $q$ relative to $p$.
+It is smallest, equal to the entropy $H(p)$, when $q = p$. The excess over $H(p)$ is the
+<NoteLink to="kullback-leibler-divergence" /> $\KL(p \,\|\, q)$. A model that reports a bound reports a number at least
+as large as its own NLL.
+
+**Precision.** The high-density region of $p$ is $A = \{\xvec : \log p(\xvec) \ge \tau\}$, where the threshold $\tau$ is
+the 1% quantile of $\log p$ over the held-out points, so $A$ holds 99% of the mass of $p$. The precision of $q$ is the
+share of $n = 400$ samples from $q$ that fall in $A$. It measures fidelity, as
+<NoteLink to="precision-and-recall-for-generative-models" /> do on images.
+
+**Coverage.** Each sample in $A$ is assigned to the mode $k$ with the highest posterior probability under $p$. Mode $k$
+counts as covered when it receives at least $0.2 \times n/8$ samples, a fifth of its fair share. This is the mode count
+of the GAN literature, where the eight-Gaussian ring is the standard test of mode collapse
+<Cite id="metz2017" /> <Cite id="srivastava2017" />.
+
 ## Solution
+
+**Step 1: the best possible NLL.** The best model is $q = p$, with NLL equal to $H(p)$. Neighbouring centres are
+$2 \times 2\sin(\pi/8) = 1.53$ apart, about ten standard deviations. A point drawn from mode $k$ therefore has density
+$p(\xvec) \approx \frac{1}{8}\Gauss(\xvec; \muvec_k, \sigma^2\Imat)$, and the other seven terms are negligible. For a
+two-dimensional Gaussian, $-\log \Gauss(\xvec; \muvec, s^2\Imat) = \log(2\pi s^2) + \norm{\xvec - \muvec}^2/(2s^2)$, and
+$\expect\norm{\xvec - \muvec}^2 = 2\sigma^2$ when $\xvec$ comes from a mode with standard deviation $\sigma$. With
+$s = \sigma$,
+
+$$
+H(p) = \log 8 + \log(2\pi\sigma^2) + 1 = 2.079 - 1.956 + 1 = 1.123 \text{ nats}.
+$$
+
+A Monte Carlo average over 200,000 draws gives 1.122. The 512 held-out points of the figure give 1.08, the sampling
+error of a finite test set.
+
+**Step 2: the high-density region.** Near mode $k$, $\log p(\xvec) \ge \tau$ holds inside a disc of radius $r^\ast$
+around $\muvec_k$. The squared distance $\norm{\xvec - \muvec_k}^2/\sigma^2$ has a chi-squared distribution with two
+degrees of freedom, whose upper tail is $\Pr(\norm{\xvec - \muvec_k}^2 > c\,\sigma^2) = e^{-c/2}$. Setting the tail to
+0.01 gives $c = 2\ln 100 = 9.21$ and $r^\ast = \sigma\sqrt{9.21} = 3.03\,\sigma = 0.455$. So $A$ is the union of eight
+discs of radius 0.455.
+
+**Step 3: the blurred model.** The blurred model $q_{\text{blur}}$ keeps the eight centres and the equal weights, with
+standard deviation $s = 0.3$. Its cross-entropy follows from the Gaussian expression of step 1 with $s \neq \sigma$:
+
+$$
+\begin{aligned}
+\mathrm{NLL}(q_{\text{blur}}) &= \log 8 + \log(2\pi s^2) + \frac{2\sigma^2}{2s^2} \\
+&= 2.079 - 0.570 + 0.250 = 1.759 \text{ nats}.
+\end{aligned}
+$$
+
+A sample from mode $k$ of $q_{\text{blur}}$ lands in the disc of radius $r^\ast$ with probability
+$1 - \exp(-r^{\ast 2}/(2s^2)) = 1 - e^{-1.150} = 0.684$. The precision is 0.68. Every mode receives an eighth of the
+samples, so the coverage is 8 of 8.
+
+**Step 4: the mode-dropping model.** The model $q_{\text{drop}}$ has standard deviation $\sigma$ and weights
+$0.99/4 = 0.2475$ on modes 1, 3, 5 and 7 and $0.01/4 = 0.0025$ on modes 2, 4, 6 and 8. Half of the held-out points come
+from kept modes and pay $-\log 0.2475 = 1.396$ for the weight. The other half come from dropped modes and pay
+$-\log 0.0025 = 5.991$. The Gaussian part costs $\log(2\pi\sigma^2) + 1 = -0.956$ as in step 1. The NLL is
+
+$$
+\mathrm{NLL}(q_{\text{drop}}) = \tfrac{1}{2}(1.396 + 5.991) - 0.956 = 2.737 \text{ nats}.
+$$
+
+Every sample of $q_{\text{drop}}$ comes from a mode of $p$, so 99% of them fall in $A$, and the precision is 0.99. The
+dropped modes receive $0.0025\,n$ samples each, below the threshold of $0.025\,n$. The coverage is 4 of 8.
+
+| Reference model | Held-out NLL (nats) | Precision | Coverage |
+| --- | --- | --- | --- |
+| $p$ itself | 1.12 | 0.99 | 8 / 8 |
+| Blurred, $s = 0.3$ | 1.76 | 0.68 | 8 / 8 |
+| Four modes kept | 2.74 | 0.99 | 4 / 8 |
+
+The two scores rank the imperfect models in opposite orders. The NLL prefers the blurred model, because the
+cross-entropy charges $-\log q$ at every data point and a data point where $q$ is nearly zero costs several nats. The
+precision prefers the mode dropper, because it checks only where the samples land and never asks which parts of $p$ the
+samples miss. Likelihood and sample quality are different properties of a model, and one can be good while the other is
+poor <Cite id="theis2016" />.
 
 ## Simulation
 
+The figure trains the six models on the same data and fills in the scores of the table above for each. All networks
+have two hidden layers, all training uses minibatches of 128 and Adam, and every model gets the same number of updates.
+
+- **VAE** <Cite id="kingma2014" />: encoder and decoder of width 32, a 2-D latent, a Gaussian decoder with a learned
+  noise scale per coordinate. The score is the negative <Gloss name="elbo" /> averaged over eight latent draws, an upper
+  bound on the NLL. One decoder pass per sample.
+- **Normalising flow** <Cite id="dinh2017" />: six affine coupling layers with conditioners of width 32, trained by
+  maximum likelihood. The NLL is exact. One pass through the inverse per sample.
+- **GAN** <Cite id="goodfellow2014" />: generator and discriminator of width 32 with the non-saturating loss. No NLL.
+  One generator pass per sample.
+- **Energy-based model** <Cite id="du2019" />: an energy network of width 32, trained by persistent contrastive
+  divergence with 128 chains that take 5 unadjusted Langevin steps of size 0.01 per update. A sample takes 100 Langevin
+  steps from uniform noise, each a gradient of the energy. The normalising constant is a sum of $e^{-E(\xvec)}$ over an
+  80 by 80 grid, which is feasible only because the data are two-dimensional.
+- **Diffusion model** <Cite id="ho2020" />: a noise-prediction network of width 64 with $T = 50$ steps and
+  $\beta_t$ rising linearly from 0.002 to 0.4, sampled by 50 ancestral steps. The score is the variational bound of the
+  same network with reverse variance $\beta_t$, an upper bound on the NLL. Fifty network passes per sample.
+- **Flow matching** <Cite id="lipman2023" />: a velocity network of width 64 trained on straight paths from noise to
+  data. A sample takes 20 Euler steps. The NLL is exact up to the error of the ODE solver: the instantaneous change of
+  variables integrates the trace of the velocity's Jacobian from data to noise <Cite id="grathwohl2019" />.
+
+<FamilyComparison />
+
+With the defaults (eight Gaussians, 1000 updates, seed 0), the exact NLLs are about 1.76 for the flow and 2.02 for flow
+matching, against 1.08 for the true density. The grid-normalised energy-based model scores about 2.21. The bounds are
+about 2.38 for the diffusion model and 2.80 for the VAE. The GAN has the second-highest precision, about 0.66 against
+0.68 for the flow, and the VAE the lowest, about 0.37. All six models cover the eight modes after 1000 updates. With 500
+updates the GAN covers between two and eight modes depending on the seed, while the other five cover seven or eight.
+
 ## What it illustrates
 
+- **Training objective predicts the failure.** Maximum likelihood minimises $\KL(p \,\|\, q)$, which charges every data
+  point that $q$ neglects. The <NoteLink to="variational-autoencoder" />, the <NoteLink to="normalising-flow" />, the
+  diffusion model and flow matching are trained on this objective or a bound on it, and their typical failure is the
+  blurred reference: mass spread between the modes. The <NoteLink to="generative-adversarial-network" /> is trained
+  against a discriminator, which never asks whether every mode was produced, and its typical failure is the
+  mode-dropping reference.
+- **Exact, bounded and missing likelihoods are not comparable.** A bound sits above the model's own NLL by an unknown
+  gap. The VAE's bound and the diffusion model's bound can therefore rank behind a flow's exact NLL even when the
+  underlying densities fit equally well. Comparing an ELBO with an exact likelihood compares two different quantities.
+- **Normalising constants are the price of free-form energies.** The <NoteLink to="energy-based-models">energy-based
+  model</NoteLink> lets any network define the density, and the cost appears twice: every training update runs Langevin
+  chains, and its likelihood needs $Z$, which here takes a grid of 6,400 network evaluations and in high dimension is
+  out of reach.
+- **Sampling cost spans two orders of magnitude.** The VAE, the flow and the GAN use one network pass per sample, flow
+  matching 20, the diffusion model 50 and the energy-based model 100. The
+  <Gloss name="nfe" /> is the cost that <NoteLink to="flow-matching-and-fast-sampling" /> reduces.
+- **Sample metrics see only one side.** Precision and coverage need no density and apply to every family, which is why
+  image benchmarks rely on them and on the <NoteLink to="frechet-inception-distance" />. The worked solution shows that
+  a model can score well on one of them and badly on likelihood, as surveyed in
+  <NoteLink to="generative-model-metrics" />.
+
 ## Variations
+
+- **Two moons.** The second dataset has no separated modes, so coverage counts only the two moons. With 1000 updates the
+  flow's precision is about 0.98 and its NLL about 0.99 nats against 0.75 for the true density; the energy-based model's
+  Langevin samples are the most diffuse, with a precision of about 0.37.
+- **Fewer updates.** With 250 or 500 updates the GAN often covers only a few modes and spreads to the rest later, while
+  the likelihood-trained models improve steadily.
+- **More updates.** At 2000 updates the exact NLLs fall to about 1.67 for the flow and 1.88 for flow matching, and the
+  VAE's bound to about 2.36. A bound does not show how much of its excess over 1.08 is the gap of the bound and how much
+  is misfit.
+- **Higher dimension.** On images the grid normalisation of the energy-based model becomes impossible, exact NLLs are
+  reported in bits per dimension, and families are compared by sample metrics. Large-scale results on one benchmark are
+  in <NoteLink to="image-generators-on-imagenet" />.
+- **Faster samplers.** Distillation and consistency training cut the diffusion model's 50 evaluations to one or a few,
+  as in <NoteLink to="consistency-models" /> and <NoteLink to="diffusion-distillation" />. A higher-order solver lowers
+  the 20 Euler steps of flow matching at equal accuracy (<NoteLink to="higher-order-diffusion-samplers" />).

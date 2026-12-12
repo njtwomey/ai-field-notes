@@ -2,25 +2,171 @@
 title: 'High-breakdown regression'
 kind: concept
 summary: 'The breakdown point is the fraction of corrupted points an estimator tolerates before its fit can be moved arbitrarily far. Least median of squares and least trimmed squares reach 50% by fitting the best half of the data; S- and MM-estimators add efficiency.'
-tags: [regression, robust-statistics]
-aliases: ['least trimmed squares', 'LTS regression', 'least median of squares', 'MM-estimator', 'S-estimator', 'breakdown point']
+tags: [regression, robust-statistics, worked-example]
+aliases: ['least trimmed squares', 'LTS regression', 'least median of squares', 'MM-estimator', 'S-estimator', 'breakdown point', 'FAST-LTS']
 requires: [m-estimators-and-huber-regression]
-related: [random-sample-consensus-and-theil-sen-regression, least-absolute-deviation-regression]
-references: []
-status: stub
-updated: 2026-10-17
+related: [random-sample-consensus-and-theil-sen-regression, least-absolute-deviation-regression, z-score-and-robust-outlier-detection]
+references: [rousseeuw1984, rousseeuw1987robust, rousseeuw2006lts, rousseeuw1984sestimators, yohai1987, maronna2019]
+status: draft
+updated: 2026-12-11
 ---
 
+import { BreakdownRace } from './BreakdownRace'
+
 <Definition>
-To be written.
+Let $\hat\betavec$ be a regression estimator and $Z$ a sample of $n$ points $(\xvec_i, y_i)$. Replace any $m$ of the
+points by arbitrary values to get a sample $Z'$. The **finite-sample breakdown point** is the smallest fraction $m/n$
+for which $\sup_{Z'}\norm{\hat\betavec(Z') - \hat\betavec(Z)}$ is infinite: the fraction of bad points that can carry
+the fit anywhere. A **high-breakdown** estimator has a breakdown point near $1/2$, the largest possible for a
+regression-equivariant estimator. **Least trimmed squares** (LTS) attains it by minimising the sum of
+the $h$ smallest squared residuals, with $h \approx n/2$ <Cite id="rousseeuw1984" />.
 </Definition>
 
 ## Intuition
 
+<NoteLink to="linear-regression">Least squares</NoteLink>, <NoteLink to="m-estimators-and-huber-regression">Huber
+regression</NoteLink> and <NoteLink to="least-absolute-deviation-regression">least absolute deviations</NoteLink> all
+account for every point. A bounded loss limits how hard a point with a large residual can pull, but a **leverage
+point**, one with an extreme $\xvec$, can tilt the line until its residual is small, and then the bound gives no
+protection. One such point moved far enough carries any of these fits with it. Their breakdown point is $1/n$.
+
+A high-breakdown estimator asks a different question: which line fits about half of the data best? It ignores the other
+half completely. If more than half the points are clean, the clean majority always offers a good fit, and the corrupted
+minority cannot pull the answer arbitrarily far away: any candidate line must pass close to $h$ points, at least $h - m$
+of which are clean. Above 50% contamination no method can tell which group is the structure and which the contamination,
+so $1/2$ is the ceiling.
+
 ## Details
+
+### Breakdown points of familiar estimators
+
+| estimator | breakdown point |
+| --- | --- |
+| least squares, Huber, least absolute deviations | $1/n$ |
+| <NoteLink to="random-sample-consensus-and-theil-sen-regression">Theil–Sen</NoteLink> (one feature) | about 29% |
+| least median of squares, least trimmed squares, S, MM | about 50% |
+
+For least trimmed squares and least median of squares with $p$ coefficients and $h = \lfloor (n + p + 1)/2 \rfloor$, the
+breakdown point is $(\lfloor (n - p)/2 \rfloor + 1)/n$, which is the largest any regression-equivariant estimator can
+reach <Cite id="rousseeuw1987robust" />. With $n = 50$ and $p = 2$ that is $h = 26$: the fit survives 24 bad points and
+can break at 25.
+
+### Least median of squares and least trimmed squares
+
+**Least median of squares** (LMS) minimises the median of the squared residuals
+<Cite id="rousseeuw1984" />. For a line it finds the narrowest strip that contains half the points and returns its
+centre line. Its estimates converge at the slow rate $n^{-1/3}$, so it is inefficient.
+
+**Least trimmed squares** minimises
+
+$$
+Q(\betavec) = \sum_{i=1}^h r_{(i)}^2(\betavec), \qquad r_{(1)}^2 \le r_{(2)}^2 \le \dots \le r_{(n)}^2,
+$$
+
+the sum of the $h$ smallest squared residuals. Equivalently it chooses the subset $H$ of $h$ points whose least-squares
+fit has the smallest residual sum of squares. It converges at the usual rate $n^{-1/2}$, but with $h \approx n/2$ its
+efficiency at Gaussian errors is only about 7% <Cite id="rousseeuw1987robust" />. Larger $h$ trades breakdown for
+efficiency: $h = 0.75n$ gives a 25% breakdown point and a higher efficiency.
+
+### Computing least trimmed squares: concentration steps
+
+Exact LTS searches all $\binom{n}{h}$ subsets. **FAST-LTS** replaces the search by many short local searches
+<Cite id="rousseeuw2006lts" />. Each starts from an **elemental fit**, the exact fit through $p$ randomly chosen points,
+and improves it by **concentration steps** (C-steps):
+
+1. Compute the squared residuals $r_i^2(\betavec_{\text{old}})$ of the current fit.
+2. Let $H_{\text{new}}$ be the $h$ points with the smallest of them.
+3. Fit least squares to $H_{\text{new}}$ to get $\betavec_{\text{new}}$.
+
+A C-step never increases the trimmed objective. Let $H_{\text{old}}$ be the subset that produced $\betavec_{\text{old}}$
+and $Q_{\text{old}} = \sum_{i \in H_{\text{old}}} r_i^2(\betavec_{\text{old}})$. Step 2 picks the $h$ smallest squared
+residuals of $\betavec_{\text{old}}$, so their sum is at most the sum over any other $h$ points:
+
+$$
+\sum_{i \in H_{\text{new}}} r_i^2(\betavec_{\text{old}}) \le \sum_{i \in H_{\text{old}}} r_i^2(\betavec_{\text{old}}) = Q_{\text{old}}.
+$$
+
+Step 3 minimises the sum of squares over $H_{\text{new}}$, so $\betavec_{\text{new}}$ does at least as well there as
+$\betavec_{\text{old}}$:
+
+$$
+Q_{\text{new}} = \sum_{i \in H_{\text{new}}} r_i^2(\betavec_{\text{new}}) \le \sum_{i \in H_{\text{new}}} r_i^2(\betavec_{\text{old}}) \le Q_{\text{old}}.
+$$
+
+There are finitely many subsets and the objective cannot increase, so the C-steps reach, in a few iterations, a subset
+that reproduces itself. That subset is a local optimum. FAST-LTS runs a few C-steps from hundreds of starts, continues
+the best ten to convergence, and keeps the best.
+
+### Reweighting, S- and MM-estimators
+
+The low efficiency of LTS is repaired in two common ways. **Reweighted LTS** computes a robust scale $s$ from the LTS
+residuals and refits least squares to the points with $\abs{r_i}/s \le 2.5$. The breakdown point is kept and, with clean
+Gaussian data, almost no points are dropped.
+
+An **S-estimator** chooses $\betavec$ to minimise a robust scale of the residuals: the value $s(\betavec)$ that solves
+$\frac1n\sum_i \rho\paren{r_i/s} = \frac12$ for a bounded $\rho$ with maximum 1, such as Tukey's biweight with
+$c = 1.547$ <Cite id="rousseeuw1984sestimators" />. That choice gives a 50% breakdown point and about 29% Gaussian
+efficiency.
+
+The **MM-estimator** combines the two strengths <Cite id="yohai1987" />. It computes an S-estimate, fixes the scale
+$\hat s$ at the S-scale, and then runs the redescending biweight M-estimation of
+<NoteLink to="m-estimators-and-huber-regression">M-estimators</NoteLink>, with $c = 4.685$, from the S fit by
+<Gloss name="irls">iteratively reweighted least squares</Gloss>. The start puts IRLS in the basin of the clean fit, and
+the M-step raises the efficiency. The result has a 50% breakdown point and 95% Gaussian efficiency, and it is the
+default robust linear model in R's `robustbase::lmrob` <Cite id="maronna2019" />.
 
 ## Worked example
 
+Five good points lie near $y = x$, and two bad leverage points lie far to the right:
+
+| $i$ | 1 | 2 | 3 | 4 | 5 | 6 | 7 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| $x_i$ | 0 | 1 | 2 | 3 | 4 | 9 | 10 |
+| $y_i$ | 0.1 | 0.9 | 2.2 | 2.9 | 4.1 | 1 | 0.5 |
+
+With $n = 7$ and $p = 2$, $h = \lfloor 10/2 \rfloor = 5$, so LTS tolerates $7 - 5 = 2$ bad points.
+
+**Least squares and least absolute deviations.** Least squares gives $1.86 - 0.05x$, almost flat. Least absolute
+deviations gives $2.54 - 0.17x$, the line through points 3 and 6. Two points out of seven have destroyed both slopes.
+
+**Exhaustive LTS.** There are $\binom{7}{5} = 21$ subsets of five points. The best is $\set{1, 2, 3, 4, 5}$: its
+least-squares line is $0.04 + 1.00x$ with residual sum of squares $0.072$. The runner-up, $\set{1, 2, 3, 6, 7}$, has
+$2.47$. LTS recovers the clean line.
+
+**C-steps from a bad start.** Start from the least-squares line $1.86 - 0.05x$. Its five smallest squared residuals
+belong to points 2, 3, 4, 6 and 7, which sum to $3.44$. Least squares on those five gives $2.18 - 0.14x$ with sum
+$2.77$. The next C-step selects the same five points, so the search stops at a local optimum that keeps both bad points.
+
+**C-steps from an elemental start.** Start from the line through points 1 and 2, $0.1 + 0.8x$. Its five smallest squared
+residuals are those of points 1 to 5, summing to $1.05$. Least squares on them gives $0.04 + 1.00x$ with sum $0.072$,
+the global optimum, and the next C-step confirms it. Random elemental starts find the clean subset because some of them
+are built from clean points only.
+
+**Reweighting.** The LTS residuals are $0.06, -0.14, 0.16, -0.14, 0.06, -8.04, -9.54$. The median absolute residual is
+0.14, so the normalised scale is $s = 1.4826 \times 0.14 = 0.21$. Points 6 and 7 lie about 40 scales away and get weight
+0; the other five lie within 1 scale. The reweighted fit is the same line, $0.04 + 1.00x$.
+
+<BreakdownRace />
+
 ## Assumptions
 
+- **A clean majority.** More than $h$ points follow the model. If the contamination forms the larger coherent group, a
+  high-breakdown method fits it instead.
+- **Few coefficients relative to $n$.** Random elemental starts must include starts made only of clean points. The
+  chance that $p$ random points are all clean is $(1 - \varepsilon)^p$ at contamination fraction $\varepsilon$. With
+  $\varepsilon = 0.5$ and $p = 10$ that is $1/1024$, and about 4700 starts are needed for a 99% chance of one clean
+  start.
+
 ## Pitfalls
+
+- **A breakdown point is a worst-case bound, not a promise of the right answer.** A tight cluster of bad points can have
+  a smaller trimmed sum of squares than the best half of a noisier clean majority. In the figure, 21 cluster points out
+  of 50, below the 25 that the bound allows, already capture the LTS fit.
+- **Instability.** The LTS fit jumps between subsets as the data change slightly. Two nearly equal subsets mean that the
+  data support two lines; report both.
+- **Random results.** FAST-LTS depends on its random starts. Fix the seed, and increase the number of starts when the
+  fit changes with it.
+- **Raw LTS and LMS are inefficient.** Use reweighted LTS or an MM-estimator for the final coefficients and their
+  <NoteLink to="standard-error">standard errors</NoteLink>.
+- **Tooling.** Scikit-learn has Huber, Theil–Sen and <Gloss name="ransac" /> regressors but no LTS or MM-estimator. R's
+  `robustbase` provides `ltsReg` and `lmrob`.

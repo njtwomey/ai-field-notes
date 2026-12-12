@@ -2,27 +2,182 @@
 title: 'Activation patching'
 kind: technique
 summary: 'Activation patching runs a model on a clean and a corrupted input, copies one activation from one run into the other, and measures how much of the output difference it restores. Sweeping layers, positions and heads locates where a behaviour is computed.'
-tags: [transformer, interpretability, causal-inference]
+tags: [transformer, interpretability, causal-inference, worked-example]
 aliases: ['causal tracing', 'interchange intervention', 'path patching']
 requires: [residual-stream-view]
-related: [probing-classifiers, induction-heads-and-circuits, attention-head-analysis]
-references: []
-status: stub
-updated: 2026-10-17
+related: [probing-classifiers, induction-heads-and-circuits, attention-head-analysis, sparse-autoencoders-for-interpretability]
+references: [vig2020, meng2022, wang2022ioi, zhang2024patching, heimersheim2024, conmy2023, makelov2023]
+status: draft
+updated: 2026-12-05
 ---
 
+import { PatchingMap } from './PatchingMap'
+
 <Definition>
-To be written.
+**Activation patching** is an intervention on a model's internal activations. The model is run on a **clean** input, on
+which it shows a behaviour, and on a **corrupted** input that differs in the detail the behaviour depends on. One
+activation, such as the output of one <NoteLink to="multi-head-attention">attention head</NoteLink> at one position, is
+then copied from one run into the other while everything else is recomputed, and a metric of the output records how much
+of the clean-corrupted difference the copy carries <Cite id="vig2020" /> <Cite id="meng2022" />. Repeating this over
+layers, positions and components gives a map of where the information that decides the behaviour flows.
 </Definition>
 
 ## Problem
 
+Observational tools say what an activation correlates with. A <NoteLink to="probing-classifiers">probe</NoteLink> can
+decode a property from a layer that the model never uses, and an attention pattern can point at a position whose
+contribution is small. To say that a component computes part of a behaviour, one needs an intervention: change the
+component and watch the output change.
+
+Simple interventions damage too much. Setting an activation to zero puts the model in a state it never saw in training,
+and the output change mixes the component's role with the shock of the ablation. Activation patching replaces an
+activation with the value it takes on another real input. The model stays on its usual distribution of activations, and
+the only change is the information that the two inputs disagree on.
+
 ## Mechanism
+
+### Three runs
+
+Let $\xvec^{\text{c}}$ be the clean input, $\xvec^{\text{r}}$ the corrupted one, and $m$ a scalar metric of the output,
+such as the difference between the logits of the correct and an alternative next token. Write $m_{\text{c}}$ and
+$m_{\text{r}}$ for the metric on the two unmodified runs. For a site $s$ (a component at a position), let
+$m_{\text{r} \leftarrow \text{c}}(s)$ be the metric of the corrupted run with the activation at $s$ replaced by its
+clean value, and $m_{\text{c} \leftarrow \text{r}}(s)$ the metric of the clean run with the activation at $s$ replaced
+by its corrupted value. Activations downstream of $s$ are recomputed in both cases.
+
+**Denoising** asks how much of the clean behaviour one clean activation restores:
+
+$$
+\text{restored}(s) = \frac{m_{\text{r} \leftarrow \text{c}}(s) - m_{\text{r}}}{m_{\text{c}} - m_{\text{r}}}.
+$$
+
+**Noising** asks how much of the clean behaviour one corrupted activation destroys:
+
+$$
+\text{destroyed}(s) = \frac{m_{\text{c}} - m_{\text{c} \leftarrow \text{r}}(s)}{m_{\text{c}} - m_{\text{r}}}.
+$$
+
+Both are 0 when the site carries none of the difference and 1 when it carries all of it. Values outside $[0, 1]$ occur
+and are informative: a negative value marks a component that pushes against the behaviour.
+
+Denoising tests whether a site is **sufficient** to restore the behaviour given the corrupted rest of the model. Noising
+tests whether it is **necessary** to keep the behaviour given the clean rest. The two are not mirror images of each
+other and neither implies the other <Cite id="heimersheim2024" />.
+
+### Choosing the corruption
+
+The corruption decides which question is asked. Causal tracing adds Gaussian noise to the embeddings of the subject
+tokens of a factual prompt and restores hidden states one at a time; it located factual recall in middle-layer
+feed-forward modules at the subject tokens <Cite id="meng2022" />. **Symmetric token replacement** instead swaps the key
+tokens for others of the same type, such as one name for another, so that the corrupted input is an ordinary input with
+a different answer <Cite id="vig2020" /> <Cite id="wang2022ioi" />. Zhang and Nanda advocate symmetric replacement,
+because noise can push activations off their usual distribution and change how the model behaves
+<Cite id="zhang2024patching" />.
+
+### Choosing the metric
+
+The logit difference between the correct and the alternative answer is linear in the final
+<NoteLink to="residual-connections">residual stream</NoteLink> and does not saturate. Probabilities saturate near 0 and
+1, and a metric on the probability of the correct token alone can hide components that act through the alternative.
+Zhang and Nanda recommend the logit difference, which also reveals components with negative effects
+<Cite id="zhang2024patching" />.
+
+### Finer interventions
+
+**Path patching** patches the effect of a sender component on one receiver only, leaving the sender's effect on
+everything else at its clean value. It separates the routes by which one head influences the output
+<Cite id="wang2022ioi" />.
+
+**Attribution patching** replaces the sweep with a first-order Taylor expansion around the corrupted run,
+
+$$
+m_{\text{r} \leftarrow \text{c}}(s) - m_{\text{r}} \approx \paren{\avec_s^{\text{c}} - \avec_s^{\text{r}}}\transpose \nabla_{\avec_s} m\,\big|_{\xvec^{\text{r}}},
+$$
+
+where $\avec_s^{\text{c}}$ and $\avec_s^{\text{r}}$ are the activations at $s$ on the two inputs. Two
+forward passes and one backward pass estimate the effect of every site
+at once. The estimate is poor where the model is far from linear, such as at a saturated softmax.
+
+**Automatic circuit discovery** repeats patching over the edges between components and removes every edge whose patch
+changes the metric by less than a threshold <Cite id="conmy2023" />.
 
 ## Worked example
 
+The figure below patches the hand-built two-layer model of the
+<NoteLink to="induction-heads-and-circuits">induction-head note</NoteLink>, whose circuit is known. Its stream has
+subspaces for the current token, the previous token and the predicted token. Layer 0 head 0 copies each token into the
+next position's previous-token subspace, and layer 1 head 0 attends to the position whose recorded predecessor matches
+the current token and copies that position's token.
+
+1. **Inputs.** The clean prompt is BOS B E H F D G B E H F, at positions 0 to 10, where BOS is a beginning-of-sequence
+   token. The last F matches the F at position 4, which was followed by D, so the model predicts D. The corrupted prompt
+   changes position 4 from F to A. Now no earlier position follows an F, the induction head rests on BOS, and the model
+   guesses uniformly.
+2. **Metric.** $m$ is the logit of D minus the logit of A at position 10. The clean run gives $m_{\text{c}} = 8.48$ and
+   the corrupted run gives $m_{\text{r}} = 0.00$, so the gap is $8.48$.
+3. **Denoise the embedding at position 4.** Restoring the embedding of F gives the corrupted run back its F, every later
+   computation proceeds as in the clean run, and $m_{\text{r} \leftarrow \text{c}} = 8.48$. The share restored is
+   $(8.48 - 0)/8.48 = 1$.
+4. **Denoise layer 0 head 0 at position 5.** In the corrupted run this head wrote "previous = A" at position 5. Its
+   clean output writes "previous = F". The induction head's key at position 5 then matches the query F at position 10,
+   and the share restored is 1. The same head at any other position restores 0, because its output there is the same in
+   both runs.
+5. **Denoise layer 1 head 0 at position 10.** Its clean output already contains D in the predicted-token subspace, so
+   the share is 1. The second head of each layer writes nothing and restores 0 everywhere.
+
+The three cells with share 1 trace the path embedding at 4, previous-token head at 5, induction head at 10, which is the
+circuit. The figure also corrupts the answer D itself instead, which moves the effect to the embedding at position 5 and
+the induction head at position 10, and shows the noising map.
+
+The difference between denoising and noising shows up when components are redundant. Suppose two components
+$a, b \in \{0, 1\}$ feed a metric $m = 4\max(a, b)$, an OR, and the clean run has $a = b = 1$ ($m_{\text{c}} = 4$) while
+the corrupted run has $a = b = 0$ ($m_{\text{r}} = 0$).
+
+- Denoising $a$ alone gives $m = 4\max(1, 0) = 4$, a share of 1. Denoising $b$ alone also gives 1. Each component is
+  sufficient.
+- Noising $a$ alone gives $m = 4\max(0, 1) = 4$, a share destroyed of 0. Noising $b$ alone also gives 0. Neither
+  component is necessary.
+
+With an AND, $m = 4\min(a, b)$, the shares swap: each component restores 0 when denoised alone and destroys 1 when
+noised alone. A single map can therefore miss redundant components or understate necessary ones, and both directions are
+needed to tell an OR from an AND <Cite id="heimersheim2024" />.
+
+<PatchingMap />
+
 ## Cost
+
+A full sweep needs one forward pass per site. With $L$ layers, $H$ heads per layer and $T$ positions, patching every
+head at every position costs $L H T$ forward passes, and patching residual-stream states costs $(L + 1) T$. For a model
+with 32 layers of 32 heads and a 20-token prompt, the head sweep is about 20,000 forward passes per prompt pair.
+Averages over many prompt pairs multiply this. Attribution patching costs two forward and one backward pass in total,
+and is used to choose which sites to patch exactly. Path patching multiplies the count by the number of receivers.
 
 ## Trade-offs
 
+- **Denoising against noising.** Denoising finds components that suffice, which suits small circuits that are spread
+  across a large model. Noising finds components that are needed, which suits confirming a proposed circuit. Redundant
+  components show up only in denoising.
+- **Granularity.** Patching whole residual-stream states shows where information is, layer by layer and position by
+  position. Patching heads, feed-forward outputs, neurons or <NoteLink to="sparse-autoencoders-for-interpretability">SAE
+  latents</NoteLink> shows which component moved it, at a cost of more runs.
+- **Corruption.** Symmetric token replacement keeps inputs realistic but needs a matching alternative for each prompt.
+  Noise needs no alternative but can change the behaviour in ways unrelated to the information removed.
+- **Exact against approximate.** Exact patching is reliable and expensive. Attribution patching is cheap and can be
+  wrong by a large factor at saturated attention or nonlinearities.
+
 ## Pitfalls
+
+- **Self-repair.** When one component is patched, later components can partly compensate. In the indirect-object
+  circuit, backup heads took over part of the role of the main heads when those were ablated <Cite id="wang2022ioi" />.
+  A small noising effect can hide an important component.
+- **Patching subspaces.** Patching only the projection of an activation onto a direction can change the output through a
+  route that is unrelated to the hypothesised feature: the patch can activate a dormant pathway in another subspace. A
+  significant effect of a subspace patch is not, alone, evidence that the model uses that subspace
+  <Cite id="makelov2023" />.
+- **Saturated metrics.** If the clean model is already certain, restoring half of a logit difference can move the
+  probability by almost nothing. The choice between logit difference, probability and loss can reverse which sites look
+  important <Cite id="zhang2024patching" />.
+- **One prompt pair.** A map from one pair can reflect a coincidence of that pair. Results are averaged over many pairs
+  built from the same template.
+- **Reading positions as components.** A residual-stream patch at one layer and position moves everything written there
+  so far. It says where information sits, not which component put it there.

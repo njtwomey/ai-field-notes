@@ -1,26 +1,203 @@
 ---
 title: 'Kernel regression'
 kind: concept
-summary: 'The Nadaraya–Watson estimator predicts $\hat f(x) = \sum_i K_h(x - x_i)\, y_i / \sum_i K_h(x - x_i)$, a kernel-weighted average of the targets. The bandwidth $h$ sets the bias-variance trade-off; bias at the edges of the data motivates local linear fits.'
-tags: [regression, nonparametric, smoothing, nonlinear-regression]
+summary: 'The Nadaraya–Watson estimator predicts $\hat m(x) = \sum_i K_h(x - x_i)\, y_i / \sum_i K_h(x - x_i)$, a kernel-weighted average of the targets. The bandwidth $h$ sets the bias-variance trade-off; bias at the edges of the data motivates local linear fits.'
+tags: [regression, nonparametric, smoothing, nonlinear-regression, worked-example]
 aliases: ['Nadaraya–Watson estimator', 'Nadaraya-Watson regression', 'kernel smoother', 'local constant regression']
 requires: [kernel-density-estimation]
-related: [local-regression, k-nearest-neighbours, kernel-ridge-regression, nearest-neighbour-regression-and-condensing]
-references: []
-status: stub
-updated: 2026-10-17
+related: [local-regression, k-nearest-neighbours, kernel-ridge-regression, nearest-neighbour-regression-and-condensing, smoothing-splines, attention-as-kernel-smoothing-and-associative-memory, bandwidth-selection]
+references: [nadaraya1964, watson1964, fan1992, fan1996, wand1995, wasserman2006, hastie2009]
+status: draft
+updated: 2026-12-11
 ---
 
+import { KernelRegressionExplorer } from './KernelRegressionExplorer'
+
 <Definition>
-To be written.
+Given pairs $(x_i, y_i)$, $i = 1, \dots, n$, with inputs $x_i \in \reals$ and responses $y_i \in \reals$, the
+**Nadaraya–Watson estimator** of the regression function $m(x) = \expect[Y \mid X = x]$ is
+
+$$
+\hat m_h(x) = \frac{\sum_{i=1}^n K_h(x - x_i)\,y_i}{\sum_{i=1}^n K_h(x - x_i)},
+$$
+
+where $K$ is a kernel (a symmetric probability density), $h > 0$ is the bandwidth and $K_h(u) = K(u/h)/h$
+<Cite id="nadaraya1964" /> <Cite id="watson1964" />. The estimate at $x$ is a weighted average of the responses, with
+weights that fall off with the distance from $x$ to each $x_i$.
 </Definition>
 
 ## Intuition
 
+A regression function is the mean of $Y$ among the cases with input $x$. With a continuous input, almost no case has
+exactly that input, so the estimator averages the responses of cases whose inputs are close to $x$. The kernel decides
+what close means. A Gaussian kernel gives every point some weight, decaying with
+distance. A box kernel of half-width $h$ averages the points within $h$ of $x$ with equal weight, a moving average.
+<NoteLink to="k-nearest-neighbours">$k$-nearest-neighbour regression</NoteLink> is the box kernel with a bandwidth that
+grows until the window holds $k$ points.
+
+The bandwidth sets the trade-off. A small $h$ averages few points: the estimate follows the noise and has high
+variance. A large $h$ averages points whose own means differ from $m(x)$: the estimate flattens peaks and troughs and
+has high bias. The kernel's shape matters much less than $h$, as in
+<NoteLink to="kernel-density-estimation">kernel density estimation</NoteLink>.
+
+The estimator is a weighted average, so its weights $l_i(x) = K_h(x - x_i) / \sum_j K_h(x - x_j)$ are non-negative and
+sum to 1. That property makes it stable: the estimate never leaves the range of the responses. The same property
+causes its main defect. At the edge of the data every neighbour lies on one side of $x$, and an average of points on
+one side of a sloped curve is biased towards that side.
+
+<KernelRegressionExplorer />
+
 ## Details
+
+**From density estimates.** Write $m(x) = \int y\,p(x, y)\,dy / p(x)$ with $p$ the joint density of $(X, Y)$.
+Estimate the joint density with a product of kernels, $\hat p(x, y) = \frac1n\sum_i K_h(x - x_i)K_g(y - y_i)$. A
+symmetric kernel in $y$ has mean $y_i$, so $\int y\,\hat p(x, y)\,dy = \frac1n\sum_i K_h(x - x_i)\,y_i$, whatever
+the bandwidth $g$. The denominator is the density estimate $\hat p(x) = \frac1n\sum_i K_h(x - x_i)$. Their ratio is
+$\hat m_h(x)$.
+
+**As a local constant fit.** The estimate also solves a weighted
+least-squares problem at each target point:
+
+$$
+\hat m_h(x) = \argmin_{c \in \reals} \sum_{i=1}^n K_h(x - x_i)\,(y_i - c)^2.
+$$
+
+Setting the derivative in $c$ to zero gives $\sum_i K_h(x - x_i)(y_i - c) = 0$, which is the definition. Fitting a line
+$c_0 + c_1(x_i - x)$ instead of a constant, and keeping $c_0$, gives the **local linear** estimator.
+<NoteLink to="local-regression">Local regression</NoteLink> develops that family; Nadaraya–Watson is its degree-zero
+member.
+
+**A linear smoother.** The weights depend on the inputs and not on the responses, so the fitted values are
+$\hat\yvec = \Lmat\yvec$ with $L_{ij} = l_j(x_i)$. The trace of $\Lmat$ is the
+<NoteLink to="effective-degrees-of-freedom">effective degrees of freedom</NoteLink>. Its diagonal entries are
+$L_{ii} = K_h(0)/\sum_j K_h(x_i - x_j) \approx K(0)/(nh\,p(x_i))$, so for small $h$ the trace is about $K(0)$ times
+the range of the inputs divided by $h$.
+
+**Bias and variance.** Let the inputs be drawn from a design density $p$, let the noise have variance $\sigma^2$, and
+let $\mu_2 = \int u^2K(u)\,du$ and $R(K) = \int K(u)^2\,du$. At an interior point, as $h \to 0$ and $nh \to \infty$
+<Cite id="fan1992" /> <Cite id="wand1995" />,
+
+$$
+\begin{aligned}
+\operatorname{bias}\LB\hat m_h(x)\RB &\approx h^2\mu_2\paren{\tfrac12 m''(x) + \frac{m'(x)\,p'(x)}{p(x)}}, \\
+\var\LB\hat m_h(x)\RB &\approx \frac{\sigma^2 R(K)}{nh\,p(x)}.
+\end{aligned}
+$$
+
+The variance is that of an average of about $nh\,p(x)$ points. The first bias term comes from curvature, as in kernel
+density estimation. The second is the **design bias**: where the design density slopes, more neighbours lie on one side
+of $x$, and the average leans towards their side wherever $m$ slopes too. Balancing squared bias against variance
+gives $h \propto n^{-1/5}$ and a <Gloss name="mse">mean squared error</Gloss> of order $n^{-4/5}$.
+
+The local linear estimator has the same variance and the bias $\tfrac12 h^2\mu_2 m''(x)$, without the design term
+<Cite id="fan1992" />. Its weights satisfy $\sum_i l_i(x)(x_i - x) = 0$, so a sloped $m$ no longer pulls the estimate.
+
+<Derivation title="Where the design bias comes from">
+Write the estimator as $\hat m_h(x) = \hat r(x) / \hat p(x)$ with $\hat r(x) = \frac1n\sum_i K_h(x - x_i)\,y_i$. Taking
+expectations over the design and the noise, with $y_i = m(x_i) + \varepsilon_i$,
+
+$$
+\begin{aligned}
+\expect\LB\hat r(x)\RB &= \int K(u)\,m(x - hu)\,p(x - hu)\,du, \\
+\expect\LB\hat p(x)\RB &= \int K(u)\,p(x - hu)\,du.
+\end{aligned}
+$$
+
+Expand both products to second order in $h$. The odd terms vanish because $K$ is symmetric. With $q = mp$,
+
+$$
+\begin{aligned}
+\expect\LB\hat r(x)\RB &\approx q(x) + \tfrac12h^2\mu_2 q''(x), \\
+\expect\LB\hat p(x)\RB &\approx p(x) + \tfrac12h^2\mu_2 p''(x).
+\end{aligned}
+$$
+
+The ratio of the expectations, to order $h^2$, is
+
+$$
+m(x) + \frac{h^2\mu_2}{2p(x)}\paren{q''(x) - m(x)\,p''(x)}.
+$$
+
+Since $q'' = m''p + 2m'p' + mp''$, the bracket is $m''p + 2m'p'$, and the bias is
+$h^2\mu_2\paren{\tfrac12 m'' + m'p'/p}$. The ratio of expectations matches the expectation of the ratio to this
+order because $\hat p(x)$ concentrates around $\expect[\hat p(x)]$ when $nh \to \infty$.
+</Derivation>
+
+**Boundary bias.** At the left end of the data, the kernel sees points only to its right. The weighted mean offset
+$\sum_i l_i(x)(x_i - x)$ is then of order $h$ rather than $h^2$, and the bias is about $m'(x)$ times that offset. For a
+Gaussian kernel at a boundary with data on one side, the offset is $h\sqrt{2/\pi} \approx 0.8h$ when the design is
+uniform. In the figure at its defaults, $h = 0.08$ and $x = 1$, where $m(1) = 0$ and $m'(1) = 2\pi$. The weights' mean
+offset is $-0.050$, which predicts a bias of $2\pi \times (-0.050) \approx -0.32$. The Nadaraya–Watson estimate is
+$-0.24$, and the local linear estimate is $0.12$; the remaining differences are noise, with a standard deviation of
+about $0.09$ for this window.
+
+**Choosing the bandwidth.** <Gloss name="loo">Leave-one-out cross-validation</Gloss> has a closed form for this
+smoother. Removing point $i$ removes its own term from both sums, so the left-out prediction is
+$(\hat m_h(x_i) - l_i(x_i)\,y_i) / (1 - l_i(x_i))$ and
+
+$$
+\operatorname{CV}(h) = \frac1n\sum_{i=1}^n\paren{\frac{y_i - \hat m_h(x_i)}{1 - l_i(x_i)}}^2.
+$$
+
+Minimising $\operatorname{CV}(h)$ over a grid of bandwidths costs one smoother matrix per grid point. Rules of thumb
+from <NoteLink to="density-estimation">density estimation</NoteLink>, such as Silverman's $1.06\,\hat\sigma_x n^{-1/5}$,
+describe the spread of the inputs and ignore how fast $m$ changes. For the figure's sample they give $h \approx 0.13$.
+Both estimators then have six to eight times the mean squared error they reach at their best bandwidths, $h = 0.03$ for
+Nadaraya–Watson and $h = 0.04$ for local linear.
 
 ## Worked example
 
+Five points at $x = 0, 1, 2, 3, 4$ with $\yvec = (1.0, 2.6, 3.4, 6.5, 8.2)$ lie close to a line of slope 1.8. Use a
+Gaussian kernel with $h = 1$, so the unnormalised weight of point $i$ at target $x$ is $e^{-(x - x_i)^2/2}$.
+
+**At the boundary, $x = 0$.**
+
+1. The kernel values are $1, 0.6065, 0.1353, 0.0111, 0.0003$, which sum to $1.7533$.
+2. Dividing by the sum gives the weights $l_i(0) = 0.5703, 0.3459, 0.0772, 0.0063, 0.0002$.
+3. The estimate is $\sum_i l_i(0)\,y_i = 0.570 + 0.899 + 0.262 + 0.041 + 0.002 = 1.775$.
+4. The weighted mean of the inputs is $\sum_i l_i(0)\,x_i = 0.52$. The estimate is an average of points centred at
+   $0.52$, not at $0$. The least-squares line through the five points is $0.68 + 1.83x$, so the estimate overshoots the
+   line's value at 0 by about $1.83 \times 0.52 = 0.95$.
+
+**Local linear at the same point.** The local linear weights are
+$l_i(x) = K_i(S_2 - d_iS_1)/(S_0S_2 - S_1^2)$, with $K_i$ the kernel values, $d_i = x_i - x$ and
+$S_k = \sum_i K_i d_i^k$. Here $S_0 = 1.7533$, $S_1 = 0.9119$ and $S_2 = 1.2532$, so the weights are
+$0.9176, 0.1516, -0.0565, -0.0121, -0.0006$. They sum to 1 and their weighted mean of $d_i$ is exactly 0. The
+estimate is $1.036$: the negative weights on the far points cancel the pull towards the interior.
+
+**In the interior, $x = 2$.** The design is symmetric about 2, so $S_1 = 0$, the two sets of weights coincide, and
+both estimators give $4.092$. At the other boundary, $x = 4$, Nadaraya–Watson gives $7.20$ and local linear $8.29$,
+against a value of $8.0$ on the fitted line.
+
 ## Assumptions
 
+- The regression function $m$ has two continuous derivatives near the target. The bias formulas, and the $n^{-4/5}$
+  rate, rest on this.
+- The inputs have a design density that is positive at the target. Where the density is near zero, few points fall in
+  the window and the variance grows as $1/(nh\,p(x))$.
+- The errors are independent with finite variance. Constant variance is not needed for consistency, but
+  cross-validation and the effective degrees of freedom assume independence.
+
 ## Pitfalls
+
+- **Boundary and design bias.** Both come from a one-sided neighbourhood. Local linear regression removes their
+  first-order terms at no cost in variance, so it is the default in current practice; the R package `np` and
+  statsmodels' `KernelReg` both offer it <Cite id="fan1996" />.
+- **Compact kernels in sparse regions.** With an Epanechnikov, tricube or box kernel, a target with no point within
+  $h$ has no estimate. A variable bandwidth that holds a fixed number of neighbours, as in LOESS, avoids the gaps.
+- **Several inputs.** A product kernel in $d$ dimensions has a variance of order $1/(nh^d)$, and the best mean squared
+  error is of order $n^{-4/(4 + d)}$ <Cite id="wasserman2006" />. Beyond three or four inputs the windows must be so
+  wide that the estimate is close to a global mean; additive models and tree ensembles are the usual alternatives.
+- **Extrapolation.** Far from the data, every weight goes to the nearest few points, so the estimate flattens to their
+  mean. A local linear fit extrapolates the local slope instead, which can be worse.
+
+## Related estimators
+
+Several familiar methods are kernel regression with a particular kernel. Softmax attention in a transformer computes a
+Nadaraya–Watson estimate with the exponential kernel $\exp(\qvec\transpose\kvec)$ over the keys (<NoteLink
+to="attention-as-kernel-smoothing-and-associative-memory" />). A random forest's prediction is a weighted average of
+training responses with weights set by shared leaves, an adaptive kernel. <NoteLink to="kernel-ridge-regression" /> and
+<NoteLink to="gaussian-process">Gaussian process</NoteLink> regression are also linear smoothers, but their weights come
+from solving a linear system, are not constrained to be positive, and reproduce smooth functions better at the edges. A
+<NoteLink to="smoothing-splines">smoothing spline</NoteLink> behaves like a kernel smoother with a bandwidth that adapts
+to the local design density <Cite id="hastie2009" />.

@@ -2,25 +2,248 @@
 title: 'Routing variants for mixture of experts'
 kind: concept
 summary: 'Alternatives to top-$k$ token-choice routing: expert choice, where each expert picks its tokens; fine-grained and always-on shared experts; soft mixtures that route weighted averages of tokens; and hash routing. They differ in load balance, dropped tokens and causality.'
-tags: [transformer, mixture-of-experts, deep-learning]
-aliases: ['expert-choice routing', 'soft mixture of experts', 'Soft MoE', 'shared experts', 'fine-grained experts', 'hash routing']
+tags: [transformer, mixture-of-experts, deep-learning, worked-example]
+aliases:
+  [
+    'expert-choice routing',
+    'soft mixture of experts',
+    'Soft MoE',
+    'shared experts',
+    'fine-grained experts',
+    'hash routing',
+    'hash layers',
+    'BASE layers',
+  ]
 requires: [mixture-of-experts]
-related: [model-parallelism, gated-feed-forward-layers, gpt-2-vs-deepseek-v3]
-references: []
-status: stub
-updated: 2026-10-17
+related:
+  [
+    model-parallelism,
+    gated-feed-forward-layers,
+    gpt-2-vs-deepseek-v3,
+    transformer-parameter-and-flop-accounting,
+    causal-masking,
+  ]
+references:
+  [
+    zhou2022expertchoice,
+    puigcerver2024,
+    roller2021,
+    lewis2021base,
+    dai2024,
+    deepseek2024,
+    wang2024auxfree,
+    fedus2022,
+    jiang2024mixtral,
+  ]
+status: draft
+updated: 2026-12-05
 ---
 
+import { RoutingVariants } from './RoutingVariants'
+
 <Definition>
-To be written.
+A mixture-of-experts layer with $N$ experts receives $T$ tokens $\xvec_1, \dots, \xvec_T \in \reals^d$ and scores every
+token against every expert, giving an affinity matrix $\Smat \in \reals^{T \times N}$. A **routing rule** turns $\Smat$
+into the set of (token, expert) pairs that are computed and the weights that combine their outputs. **Token choice**
+lets each token pick its top $k$ experts. **Expert choice** lets each expert pick its top $C$ tokens. A **soft mixture**
+feeds each expert a weighted average of all tokens. **Hash routing** sends each token to an expert fixed in advance by
+its token id. **Fine-grained** and **shared** experts change what the experts are and combine with any rule.
 </Definition>
 
 ## Intuition
 
+Read the affinity matrix $\Smat$ with one row per token and one column per expert. A routing rule settles two counts:
+how many experts each token uses (the row totals of the assignment) and how many tokens each expert processes (the
+column totals). Hardware wants equal column totals, because each expert runs a fixed-size batch on its own device.
+Quality wants each token to reach the experts that suit it.
+
+Token choice, the rule described in <NoteLink to="mixture-of-experts">mixture of experts</NoteLink>, fixes the row
+totals at $k$ and leaves the column totals to the router. Popular experts overflow their capacity and drop tokens, while
+unpopular ones run partly empty. Expert choice transposes the decision. It fixes the column totals at $C$ and leaves the
+row totals free, so every expert is exactly full but a token may receive no expert or several. A soft mixture fixes
+neither count in the discrete sense: every token contributes a little to every expert's input, and no token is dropped.
+Hash routing ignores $\Smat$ and fixes the assignment before training.
+
+Each rule pays somewhere else. Expert choice and soft mixtures decide a token's routing from the other tokens of the
+batch, including tokens later in the sequence, which an autoregressive decoder cannot see while it generates. Token
+choice and hash routing decide each token on its own and are therefore causal.
+
+<RoutingVariants />
+
 ## Details
+
+### Token choice with capacity
+
+In token choice each token $t$ takes the $k$ largest entries of its row of $\Smat$ <Cite id="fedus2022" />. With $T$
+tokens per batch each expert has room for
+
+$$
+C = c\,\frac{kT}{N}
+$$
+
+tokens, where the capacity factor $c \ge 1$ leaves slack for imbalance. Requests beyond $C$ are dropped: the token skips
+that expert and passes on through the residual connection. Balance comes from an auxiliary loss or from a per-expert
+bias on the scores, both treated in <NoteLink to="mixture-of-experts">mixture of experts</NoteLink>. Mixtral routes each
+token to 2 of 8 experts in every layer, so of its 47 billion parameters 13 billion are active for a token
+<Cite id="jiang2024mixtral" />.
+
+### Expert choice
+
+Zhou et al. compute the affinities $\Smat = \operatorname{softmax}(\Xmat\Wmat_g)$ with the softmax over experts, where
+$\Xmat \in \reals^{T \times d}$ stacks the tokens and $\Wmat_g \in \reals^{d \times N}$ holds one embedding per expert
+<Cite id="zhou2022expertchoice" />. Each expert then takes the $C$ tokens with the largest affinity in its column:
+
+$$
+\Gmat, \Imat = \operatorname{TopK}\paren{\Smat^\tr, C}, \qquad C = \frac{T c}{N}.
+$$
+
+Row $i$ of $\Imat$ lists the tokens that expert $i$ processes and row $i$ of $\Gmat \in \reals^{N \times C}$ their
+weights. The capacity factor $c$ is now the average number of experts per token. Every expert processes exactly $C$
+tokens, so no balancing loss is needed and no capacity is wasted. The number of experts per token varies from 0 to $N$.
+A token that every expert ranks low gets none and passes through the residual connection; a token that many experts rank
+high gets several. With $c = 2$, the compute of top-2 token choice, Zhou et al. report training convergence more than
+twice as fast as top-1 and top-2 token choice <Cite id="zhou2022expertchoice" />.
+
+The selection runs over all $T$ tokens of the batch, so the routing of one token depends on tokens after it. The authors
+note that the method does not apply directly to autoregressive text generation for this reason
+<Cite id="zhou2022expertchoice" />.
+
+**Balanced assignment.** BASE layers reach the same exact balance by solving a linear assignment problem: tokens go to
+experts so that the total affinity is largest subject to every expert receiving $T/N$ tokens. No balancing loss or
+routing heuristic is needed <Cite id="lewis2021base" />.
+
+### Fine-grained experts
+
+DeepSeekMoE splits each expert's <NoteLink to="multilayer-perceptron">hidden layer</NoteLink> of width $d_{ff}$ into $m$
+experts of width $d_{ff}/m$, so there are $mN$ experts, and routes each token to $mk$ of them <Cite id="dai2024" />.
+Each expert is a <NoteLink to="gated-feed-forward-layers">gated feed-forward layer</NoteLink>, whose parameters and
+<Gloss name="flop" plural /> are proportional to its hidden width, so the total parameters and the computation per token
+stay the same. The number of distinct combinations of experts a token can use grows. With $N = 16$ and $k = 2$ there are
+$\binom{16}{2} = 120$ combinations; splitting each expert into $m = 4$ gives $\binom{64}{8} = 4{,}426{,}165{,}368$
+<Cite id="dai2024" />. The design rests on the idea that smaller experts each specialise on a narrower kind of token
+while a token combines several of them.
+
+### Shared experts
+
+A shared expert processes every token, outside the router. With $K_s$ shared experts $E_1, \dots, E_{K_s}$ and top-$k$
+routing over the routed experts, the layer output for token $\xvec$ is
+
+$$
+\yvec = \sum_{i=1}^{K_s} E_i(\xvec) + \sum_{i \in \operatorname{TopK}(\xvec)} g_i(\xvec)\, E_i(\xvec).
+$$
+
+The shared experts hold what every token needs, so the routed experts need not each learn a copy of it. DeepSeekMoE
+lowers the number of routed experts per token by $K_s$ to keep the compute constant <Cite id="dai2024" />. DeepSeek-V3
+has 1 shared and 256 routed experts per layer and sends each token to 8 routed experts, so 9 experts run per token
+<Cite id="deepseek2024" />. It chooses the top 8 with a per-expert bias added to the scores, the auxiliary-loss-free
+balancing of Wang et al.: after each batch, expert $i$'s bias rises by a fixed step $u$ if it received fewer tokens than
+the average and falls by $u$ if it received more <Cite id="wang2024auxfree" />.
+
+### Soft mixtures
+
+Soft MoE removes the discrete choice <Cite id="puigcerver2024" />. Each expert has $p$ slots, and each slot $j$ has a
+parameter vector in $\reals^d$; together they form $\Phimat \in \reals^{d \times Np}$. The logits
+$\Xmat\Phimat \in \reals^{T \times Np}$ are normalised in two directions. The **dispatch weights** $\Dmat$ are a softmax
+over tokens, down each column, and each input slot is a weighted average of all tokens:
+
+$$
+D_{tj} = \frac{\exp\paren{(\Xmat\Phimat)_{tj}}}{\sum_{t'=1}^{T} \exp\paren{(\Xmat\Phimat)_{t'j}}}, \qquad \tilde\Xmat = \Dmat^\tr\Xmat.
+$$
+
+Row $j$ of $\tilde\Xmat \in \reals^{Np \times d}$ goes through the expert that owns slot $j$, giving row $j$ of
+$\tilde\Ymat$. The **combine weights** $\Cmat$ are a softmax over slots, along each row, and each output token is a
+weighted average of all output slots:
+
+$$
+C_{tj} = \frac{\exp\paren{(\Xmat\Phimat)_{tj}}}{\sum_{j'=1}^{Np} \exp\paren{(\Xmat\Phimat)_{tj'}}}, \qquad \Ymat = \Cmat\tilde\Ymat.
+$$
+
+Every token reaches every expert through the averages, so no token is dropped and the layer is differentiable
+everywhere. The cost is set by the number of slots $Np$, not by $T$: each expert runs on $p$ vectors whatever the length
+of the input. Puigcerver et al. found one slot per expert to be the best choice and used Soft MoE in
+<Gloss name="vit">vision transformers</Gloss>. Each slot mixes the whole input, which breaks causality, and the authors
+leave its use in autoregressive decoders to future work <Cite id="puigcerver2024" />.
+
+### Hash routing
+
+Hash layers send token $t$ to expert $h(w_t)$, where $w_t$ is the token's id in the vocabulary and $h$ is a lookup table
+fixed before training <Cite id="roller2021" />. The router has no parameters and needs no balancing loss. A random table
+sends each vocabulary item to a uniformly chosen expert. A balanced table is built from token frequencies in the
+training data: tokens are placed in order of frequency, most frequent first, each in the expert with the smallest total
+frequency so far. Neither table balances exactly, because word frequencies follow a Zipf law and one frequent token can
+exceed a fraction $1/N$ of all tokens by itself. Roller et al. found random and balanced tables about equally good and
+better than tables learned by clustering. Hash layers outperformed or matched Switch and BASE layers in their
+language-modelling and dialogue experiments <Cite id="roller2021" />. Hash routing uses only the current token and is
+causal.
+
+### Comparison
+
+| Rule | Who chooses | Tokens per expert | Experts per token | Dropped tokens | Causal |
+| --- | --- | --- | --- | --- | --- |
+| Token choice, top-$k$ | each token | varies, at most $C$ | $k$, fewer when dropped | yes | yes |
+| Expert choice | each expert | exactly $C$ | 0 to $N$ | tokens no expert picks | no |
+| Balanced assignment | an assignment solver | exactly $T/N$ | 1 | no | no |
+| Soft mixture | none: weighted averages | $p$ slots | all, with weights | no | no |
+| Hash | a fixed table | set by token frequencies | 1 | yes, with a capacity | yes |
+
+Fine-grained and shared experts sit across this table: DeepSeek-V3 combines both with biased token choice. Open
+<NoteLink to="autoregressive-transformer-language-model">decoder-only language models</NoteLink> with experts, such as
+Mixtral and DeepSeek-V3, route by token choice, because generation produces one token at a time and needs a causal rule.
+Expert choice and soft mixtures suit models that see their whole input at once, such as encoders and vision
+transformers.
 
 ## Worked example
 
+Take $T = 6$ tokens of the sentence "the cat sat on the mat", $N = 3$ experts and these router logits, with the
+affinities $\Smat$ from a softmax over each row:
+
+| Token | Logits $(E_1, E_2, E_3)$ | Affinities $\Smat$ |
+| --- | --- | --- |
+| 1, the | $(2.0, 1.0, 0.0)$ | $(0.665, 0.245, 0.090)$ |
+| 2, cat | $(1.5, 0.5, 0.0)$ | $(0.629, 0.231, 0.140)$ |
+| 3, sat | $(1.0, 0.0, 0.5)$ | $(0.506, 0.186, 0.307)$ |
+| 4, on | $(0.0, 2.0, 0.5)$ | $(0.100, 0.736, 0.164)$ |
+| 5, the | $(1.2, 0.2, 1.0)$ | $(0.457, 0.168, 0.374)$ |
+| 6, mat | $(0.5, 0.0, 1.5)$ | $(0.231, 0.140, 0.629)$ |
+
+**Token choice, top-1, $c = 1$.** The capacity is $C = 1 \times 1 \times 6/3 = 2$. Tokens 1, 2, 3 and 5 prefer $E_1$,
+token 4 prefers $E_2$ and token 6 prefers $E_3$. $E_1$ keeps the first two requests, tokens 1 and 2, and drops tokens 3
+and 5. $E_2$ and $E_3$ process one token each and leave one place empty. Four of the six tokens are processed.
+
+**Expert choice, $c = 1$.** The capacity is $C = 6 \times 1/3 = 2$. $E_1$ takes the two largest entries of its column,
+tokens 1 ($0.665$) and 2 ($0.629$). $E_2$ takes tokens 4 ($0.736$) and 1 ($0.245$). $E_3$ takes tokens 6 ($0.629$) and 5
+($0.374$). All six places are used. Token 1 gets two experts, and token 3 gets none: it ranks third in both $E_1$ and
+$E_3$.
+
+**Soft mixture, one slot per expert.** Let the slot logits equal the router logits. The dispatch weights of slot 1 are
+the softmax of column 1, $(2.0, 1.5, 1.0, 0.0, 1.2, 0.5)$, which is $(0.359, 0.218, 0.132, 0.049, 0.162, 0.080)$. The
+input of expert 1 is $0.359\,\xvec_1 + 0.218\,\xvec_2 + \dots + 0.080\,\xvec_6$. The combine weights of token 3 are its
+row of $\Smat$, so its output is $0.506\,\tilde\yvec_1 + 0.186\,\tilde\yvec_2 + 0.307\,\tilde\yvec_3$. The layer runs
+three expert evaluations in all, half the six of top-1 token choice. The output of token 3 depends on $\xvec_6$ through
+the slot averages, so the layer is not causal.
+
+**Hash routing.** Take the table the $\to E_2$, cat $\to E_1$, sat $\to E_3$, on $\to E_2$, mat $\to E_1$. The loads are
+2 for $E_1$ (cat, mat), 3 for $E_2$ (the, on, the) and 1 for $E_3$ (sat). With $C = 2$, $E_2$ drops token 5, the second
+"the". Both copies of "the" go to the same expert whatever their context.
+
 ## Assumptions
 
+- The router is a linear map of each token's hidden state, and the quoted comparisons hold the computation per token
+  fixed.
+- Capacities count the tokens of one batch, or of one group of tokens routed together.
+- A rule that ranks tokens against each other (expert choice, balanced assignment, soft mixtures) sees the whole group
+  at once.
+
 ## Pitfalls
+
+- **Future tokens in a decoder.** Training a decoder with expert choice or a soft mixture lets a token's output depend
+  on later tokens, through which tokens filled an expert or through the slot averages. The model can then read its own
+  targets.
+- **Routing that depends on the batch.** Under expert choice and balanced assignment a token's experts depend on the
+  other tokens in its group, so the same token can be routed differently in training and in serving.
+- **Order of dropping.** A first-come capacity rule drops the later tokens of a batch more often than the earlier ones.
+- **Zipf in hash routing.** One frequent token overloads its expert, and no table can fix that.
+- **Fine-grained overheads.** More experts per token send each token to more devices in the all-to-all exchange of
+  expert parallelism and make each matrix product smaller and less efficient. DeepSeek-V3 limits each token to experts
+  on at most 4 nodes <Cite id="deepseek2024" />.
+- **Counting active parameters.** Shared experts run for every token and belong in the active parameter count.

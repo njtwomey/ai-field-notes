@@ -3,9 +3,15 @@
  * sampling, the density, and the exact error of a two-Gaussian decision rule. Used to show semi-supervised EM with a
  * correct and a misspecified model (when-semi-supervised-learning-fails).
  */
-import { child, normals, uniform, type Stream } from 'aifn-compute/foundation/random'
-import { toFlat } from 'aifn-compute/foundation/tensor'
-import { normalCdf } from 'aifn-compute/numerics/special'
+import { normal } from 'omai-engine/dists'
+import { ndtr } from 'omai-engine/numerics/special'
+import { Generator, keyFromPath } from 'omai-engine/random'
+import { toFlat } from 'omai-engine/tensor'
+
+/** A key path below seed 0: every draw of a sample comes from `keyFromPath(0, ...path, name)`. */
+export type DrawPath = readonly (string | number)[]
+
+const draws = (path: DrawPath, ...name: (string | number)[]) => new Generator(keyFromPath(0, ...path, ...name))
 
 /** One mixture component: weight, mean, standard deviation. */
 export type Component = readonly [weight: number, mean: number, sd: number]
@@ -15,7 +21,17 @@ export interface LineMixtureProblem {
   readonly classes: readonly [readonly Component[], readonly Component[]]
 }
 
-/** The density of a mixture at x. */
+/** The density of a mixture at each of the points xs, one vector call per component. */
+export function mixtureDensities(cs: readonly Component[], xs: readonly number[]): number[] {
+  const p = new Array<number>(xs.length).fill(0)
+  for (const [w, m, s] of cs) {
+    const d = toFlat(normal(m, s).prob(xs))
+    for (let i = 0; i < p.length; i++) p[i] += w * d[i]
+  }
+  return p
+}
+
+/** The density of a mixture at x (a scalar formula, for callers that evaluate point by point). */
 export function mixtureDensity(cs: readonly Component[], x: number): number {
   let p = 0
   for (const [w, m, s] of cs) p += (w * Math.exp(-0.5 * ((x - m) / s) ** 2)) / (s * Math.sqrt(2 * Math.PI))
@@ -24,16 +40,15 @@ export function mixtureDensity(cs: readonly Component[], x: number): number {
 
 /** The mass of a mixture on the interval (a, b). */
 function mixtureMass(cs: readonly Component[], a: number, b: number): number {
-  let p = 0
-  for (const [w, m, s] of cs) p += w * (normalCdf((b - m) / s) - normalCdf((a - m) / s))
-  return p
+  const c = toFlat(ndtr(cs.flatMap(([, m, s]) => [(b - m) / s, (a - m) / s])))
+  return cs.reduce((p, [w], j) => p + w * (c[2 * j] - c[2 * j + 1]), 0)
 }
 
-/** n draws from a mixture. */
-export function drawMixture(cs: readonly Component[], s: Stream, n: number): number[] {
+/** n draws from a mixture, from the keys at `path`. */
+export function drawMixture(cs: readonly Component[], path: DrawPath, n: number): number[] {
   if (n === 0) return []
-  const u = toFlat(uniform(child(s, 'component'), 0, 1, { shape: [n] }))
-  const z = toFlat(normals(child(s, 'value'), n))
+  const u = toFlat(draws(path, 'component').uniform([n]))
+  const z = toFlat(draws(path, 'value').normal([n]))
   return u.map((v, i) => {
     let acc = 0
     for (const [w, m, sd] of cs) {
@@ -45,20 +60,20 @@ export function drawMixture(cs: readonly Component[], s: Stream, n: number): num
   })
 }
 
-/** A sample: m labelled points per class and u unlabelled points with equal class priors. */
+/** A sample: m labelled points per class and u unlabelled points with equal class priors, from the keys at `path`. */
 export function drawLineSample(
   problem: LineMixtureProblem,
-  s: Stream,
+  path: DrawPath,
   perClass: number,
   u: number,
 ): { x: number[]; labels: number[]; truth: number[] } {
-  const l0 = drawMixture(problem.classes[0], child(s, 'labelled', 0), perClass)
-  const l1 = drawMixture(problem.classes[1], child(s, 'labelled', 1), perClass)
-  const c = toFlat(uniform(child(s, 'class'), 0, 1, { shape: [Math.max(u, 1)] }))
+  const l0 = drawMixture(problem.classes[0], [...path, 'labelled', 0], perClass)
+  const l1 = drawMixture(problem.classes[1], [...path, 'labelled', 1], perClass)
+  const c = toFlat(draws(path, 'class').uniform([Math.max(u, 1)]))
     .slice(0, u)
     .map((v) => (v < 0.5 ? 0 : 1))
-  const u0 = drawMixture(problem.classes[0], child(s, 'unlabelled', 0), u)
-  const u1 = drawMixture(problem.classes[1], child(s, 'unlabelled', 1), u)
+  const u0 = drawMixture(problem.classes[0], [...path, 'unlabelled', 0], u)
+  const u1 = drawMixture(problem.classes[1], [...path, 'unlabelled', 1], u)
   const xu = c.map((k, i) => (k === 0 ? u0[i] : u1[i]))
   return {
     x: [...l0, ...l1, ...xu],
@@ -136,10 +151,10 @@ export function ruleError(problem: LineMixtureProblem, rule: TwoGaussianRule): n
 export function bayesError(problem: LineMixtureProblem, range: readonly [number, number] = [-12, 12]): number {
   const n = 6000
   const dx = (range[1] - range[0]) / n
+  const xs = Array.from({ length: n }, (_, i) => range[0] + (i + 0.5) * dx)
+  const p0 = mixtureDensities(problem.classes[0], xs)
+  const p1 = mixtureDensities(problem.classes[1], xs)
   let e = 0
-  for (let i = 0; i < n; i++) {
-    const x = range[0] + (i + 0.5) * dx
-    e += 0.5 * Math.min(mixtureDensity(problem.classes[0], x), mixtureDensity(problem.classes[1], x)) * dx
-  }
+  for (let i = 0; i < n; i++) e += 0.5 * Math.min(p0[i], p1[i]) * dx
   return e
 }

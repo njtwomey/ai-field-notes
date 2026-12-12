@@ -1,26 +1,203 @@
 ---
 title: 'Density-model anomaly detection'
 kind: concept
-summary: 'A density model fit to normal data scores a point by its negative log-likelihood under a kernel estimate, a Gaussian mixture or a normalising flow. Deep likelihoods can rank unseen kinds of image above the training data; typicality tests and likelihood ratios correct this.'
-tags: [anomaly-detection, density-estimation, novelty-detection]
+summary: 'A density model fitted to normal data scores a point by its negative log-likelihood under a kernel estimate, a Gaussian mixture or a normalising flow. Deep likelihoods can rank unseen kinds of image above the training data; typicality tests and likelihood ratios correct this.'
+tags: [anomaly-detection, density-estimation, novelty-detection, worked-example]
 aliases: ['likelihood-based anomaly detection', 'negative log-likelihood anomaly score', 'likelihood ratio for out-of-distribution detection', 'typicality test']
 requires: [gaussian-mixture-model, kernel-density-estimation]
-related: [normalising-flow, k-nearest-neighbour-anomaly-score, out-of-distribution-detection]
-references: []
-status: stub
-updated: 2026-10-17
+partOf: [anomaly-detection]
+related: [normalising-flow, k-nearest-neighbour-anomaly-score, local-outlier-factor, mahalanobis-distance-outliers, out-of-distribution-detection, pretrained-features-for-anomaly-detection, k-nearest-neighbour-density-estimation]
+references: [bishop1994novelty, nalisnick2019, choi2018waic, nalisnick2019typicality, ren2019likelihoodratios, serra2020inputcomplexity, kirichenko2020flows, cover2006, silverman1986]
+status: draft
+updated: 2026-12-11
 ---
 
+import { LikelihoodThreshold } from './LikelihoodThreshold'
+import { TypicalSet } from './TypicalSet'
+
 <Definition>
-To be written.
+A density model $p_{\thetavec}$ with parameters $\thetavec$ is fitted to data $\xvec_1, \dots, \xvec_n \in \reals^d$
+that are mostly or entirely normal. The <NoteLink to="anomaly-detection">anomaly score</NoteLink> of a point $\xvec$ is
+its negative log-likelihood $s(\xvec) = -\log p_{\thetavec}(\xvec)$. A point is flagged when $s(\xvec) > \tau$, where
+the threshold $\tau$ is usually the $(1 - \nu)$ quantile of the training scores for an assumed anomaly fraction $\nu$.
+The model can be a <NoteLink to="kernel-density-estimation">kernel density estimate</NoteLink>, a
+<NoteLink to="gaussian-mixture-model">Gaussian mixture</NoteLink> or a deep model with a tractable likelihood such as a
+<NoteLink to="normalising-flow" />.
 </Definition>
 
 ## Intuition
 
+An anomaly is a point that the process generating normal data rarely produces. A density model makes "rarely" precise:
+$p_{\thetavec}(\xvec)$ is high where normal points crowd together and low where they seldom fall. Ranking points by
+$-\log p_{\thetavec}(\xvec)$ ranks them from most to least typical under the model. The logarithm only changes the
+scale: it turns products of small densities into sums and keeps the ordering.
+
+The score inherits every assumption of the model. A single Gaussian says that normal data form one elliptical cloud,
+and its score is then half the squared <NoteLink to="mahalanobis-distance-outliers">Mahalanobis distance</NoteLink> plus
+a constant. A mixture of Gaussians allows several clouds. A kernel estimate allows any shape that the bandwidth can
+resolve. A normalising flow allows a learned shape in hundreds or thousands of dimensions. Each step adds flexibility
+and adds ways to fail.
+
+Distance-based scores are density estimates in disguise. The
+<NoteLink to="k-nearest-neighbour-anomaly-score">k-nearest-neighbour score</NoteLink> is a decreasing function of the
+<NoteLink to="k-nearest-neighbour-density-estimation">k-nearest-neighbour density estimate</NoteLink>. A density model
+states the estimate explicitly, so it can be normalised, compared across models by held-out likelihood and thresholded
+by a probability.
+
 ## Details
+
+### Fitting
+
+The parameters are fitted by maximum likelihood on the training data. A Gaussian mixture is fitted by
+<Gloss name="em-algorithm">expectation-maximisation</Gloss>, and its number of components $K$ is chosen by the
+<Gloss name="bic">Bayesian information criterion</Gloss> or by held-out likelihood. A kernel estimate needs only a
+bandwidth $h$, chosen by a rule of thumb or by cross-validated likelihood. A flow is trained by
+<Gloss name="sgd">stochastic gradient descent</Gloss> on the negative log-likelihood.
+
+Bishop used this recipe for novelty detection in 1994. A Parzen (kernel) density fitted to normal measurements of
+multiphase oil flow in pipelines flagged inputs in low-density regions, where a neural network trained on the same data
+could not be trusted <Cite id="bishop1994novelty" />.
+
+### Thresholds
+
+The score has no fixed scale: $-\log p$ depends on the units of $\xvec$ and on $d$. Three rules turn it into decisions.
+
+1. **Contamination quantile.** With an assumed anomaly fraction $\nu$, $\tau$ is the $(1 - \nu)$ quantile of the
+   training scores. This is the default in most libraries.
+2. **Model quantile.** Under the fitted model the score of a normal point has a distribution. Its $(1 - \alpha)$
+   quantile gives a false-alarm rate $\alpha$ if the model is right. For a single Gaussian it is a scaled $\ChiSq(d)$
+   quantile; for a mixture it is found by sampling from the model.
+3. **Highest-density region.** Flagging $s(\xvec) > \tau$ is the same as flagging points outside the region
+   $\set{\xvec : p_{\thetavec}(\xvec) \ge e^{-\tau}}$. When $\tau$ is set by rule 2, this region is the smallest region
+   that holds probability $1 - \alpha$ under the model.
+
+### Novelty and outlier settings
+
+In novelty detection the training data are clean, and the fitted density describes normal data only. In outlier
+detection the anomalies are in the training data. A flexible model then spends capacity on them: a kernel estimate puts
+a bump on every anomaly, and a mixture with spare components can give a component to a small group of anomalies. Both
+raise the density at the anomalies and lower their scores.
 
 ## Worked example
 
+Take normal data from an equal mixture of two unit-variance Gaussians at $0$ and $5$,
+
+$$
+p(x) = \tfrac12 \Gauss(x \mid 0, 1) + \tfrac12 \Gauss(x \mid 5, 1),
+$$
+
+and compare it with the single Gaussian of the same mean and variance. The mean is $2.5$. The variance is the
+within-component variance $1$ plus the between-component variance $2.5^2 = 6.25$, so $\sigma^2 = 7.25$ and
+$\sigma = 2.693$.
+
+**Step 1: score three points.** The negative log densities are
+
+| $x$ | mixture $p(x)$ | mixture $-\log p$ | single Gaussian $p(x)$ | single Gaussian $-\log p$ |
+| --- | --- | --- | --- | --- |
+| $0$ | $0.1995$ | $1.61$ | $0.0963$ | $2.34$ |
+| $2.5$ | $0.0175$ | $4.04$ | $0.1482$ | $1.91$ |
+| $8$ | $0.0022$ | $6.11$ | $0.0184$ | $4.00$ |
+
+The point $2.5$ lies in the gap between the two modes. The mixture gives it a density about 11 times lower than at a
+mode. The single Gaussian puts its mean there, so $2.5$ is the most typical point it knows.
+
+**Step 2: set a threshold for a 5% false-alarm rate.** Solving $\int_{\set{p < c}} p(x)\,dx = 0.05$ numerically gives
+$c = 0.0308$ for the mixture, so $\tau = -\log 0.0308 = 3.48$. The flagged set is $x < -1.93$, $1.97 < x < 3.03$ and
+$x > 6.93$. For the single Gaussian, $\tau = 3.83$ and the flagged set is $\abs{x - 2.5} > 1.96\,\sigma$, that is
+$x < -2.78$ or $x > 7.78$.
+
+**Step 3: decide.** The mixture flags $2.5$ ($4.04 > 3.48$) and $8$ ($6.11 > 3.48$). The single Gaussian flags $8$
+($4.00 > 3.83$) and accepts $2.5$. The flagged region of the mixture includes a band in the middle of the data, which no
+score built on distance from one centre can produce.
+
+The figure repeats this in two dimensions. Three clusters sit at the corners of a triangle, and one planted anomaly sits
+in the empty middle.
+
+<LikelihoodThreshold />
+
+With one component the middle anomaly gets the lowest score of all 248 points. With three components, one per cluster,
+it is sixth highest and is flagged at a contamination of 5%. With six components, the extra components reshape the
+density and its rank falls to 24. The kernel estimate scores each training point leave-one-out, without its own kernel.
+It flags all eight planted points at bandwidth factors from 0.05 to 0.6. At a factor of 1 the kernels blur the three
+clusters into one hump, and the middle anomaly falls to rank 163.
+
+## Deep density models and the likelihood paradox
+
+A normalising flow, an autoregressive model or a <Gloss name="vae">variational autoencoder</Gloss> gives a likelihood
+for an image, so the recipe applies unchanged. It fails in a reproducible way. Nalisnick and colleagues trained flows,
+autoregressive models and variational autoencoders on <Gloss name="cifar-10" /> photographs of objects. Every model gave
+higher likelihood to SVHN images of house numbers, which it had never seen <Cite id="nalisnick2019" />. Models trained
+on FashionMNIST likewise preferred <Gloss name="mnist" /> digits.
+
+Two facts explain much of this.
+
+**High density is not typical.** In high dimension, the region of highest density holds almost no probability mass.
+Draws from a standard Gaussian in $d$ dimensions have squared norm $\norm{\xvec}^2 \sim \ChiSq(d)$, with mean $d$ and
+variance $2d$. Their negative log density is
+
+$$
+-\log p(\xvec) = \frac{d}{2}\log 2\pi + \frac{\norm{\xvec}^2}{2},
+$$
+
+with mean $\frac{d}{2}\log 2\pi e$ and standard deviation $\sqrt{d/2}$. The mode, $\xvec = \zeros$, has the smallest
+score, $\frac{d}{2}\log 2\pi$. At $d = 100$ the mode scores $91.9$ and typical draws score $141.9 \pm 7.1$: the mode's
+score lies $7.1$ standard deviations below the mean score. Draws concentrate in a thin shell, the typical set, whose
+points all have nearly the same density <Cite id="cover2006" />. A threshold on $-\log p$ that flags only low
+densities accepts every point inside the shell, including points far more probable than anything the model generates.
+
+<TypicalSet />
+
+**Likelihood measures complexity as well as membership.** Most of an image's log-likelihood comes from low-level pixel
+statistics: smooth regions and local correlations are cheap to encode. SVHN digits on flat backgrounds are simpler than
+CIFAR-10 photographs, so any model of natural images assigns them more density. Serrà and colleagues found that the
+compressed length of an image under a generic compressor such as PNG has a correlation below $-0.9$ with the
+log-likelihood of models trained on CIFAR-10 <Cite id="serra2020inputcomplexity" />. Kirichenko, Izmailov and Wilson
+showed that flows learn local pixel correlations and generic transformations rather than the semantics of the training
+images <Cite id="kirichenko2020flows" />.
+
+### Corrections
+
+- **Typicality test.** Score a batch of $M$ inputs by $\abs{-\frac{1}{M}\sum_{m} \log p_{\thetavec}(\xvec_m) - \hat H}$,
+  where $\hat H$ is the mean negative log-likelihood of held-out training data. The batch is flagged when it is far from
+  the typical set in either direction, too likely as well as too unlikely <Cite id="nalisnick2019typicality" />. The
+  test is built for batches; with a single input its power is low.
+- **Likelihood ratio.** Ren and colleagues fit a second, background model $p_{\thetavec_0}$ to inputs corrupted by
+  random perturbations, so that it learns only the generic statistics. The score
+  $\log p_{\thetavec}(\xvec) - \log p_{\thetavec_0}(\xvec)$ cancels the shared complexity term
+  <Cite id="ren2019likelihoodratios" />.
+- **Complexity correction.** The score of Serrà and colleagues subtracts the compressed length of the input, in bits
+  per dimension, from its negative log-likelihood in bits per dimension. This is a likelihood ratio against the
+  compressor as a universal model <Cite id="serra2020inputcomplexity" />.
+- **Ensembles.** Choi, Jang and Alemi score by the <Gloss name="waic" /> of an ensemble of generative models, the mean
+  log-likelihood minus its variance across ensemble members, which penalises inputs on which the members disagree
+  <Cite id="choi2018waic" />.
+
+In practice (2024–2026), density scores on raw pixels are rarely used for image anomaly detection. Detectors fit a
+simple density, often a Gaussian or a nearest-neighbour estimate, to features from a pretrained network instead
+(<NoteLink to="pretrained-features-for-anomaly-detection" />). Gaussian mixtures and kernel estimates remain common
+baselines for tabular data with few features.
+
 ## Assumptions
 
+- **The model family can describe normal data.** A single Gaussian misses multimodal data, as the worked example shows.
+  The score is then low in empty regions between the modes.
+- **Low density means anomalous.** The score assumes that anomalies fall where normal data are rare. Anomalies that
+  sit inside a dense region, or a dense group of anomalies, score as normal.
+- **Clean or nearly clean training data.** A flexible model fitted to contaminated data learns the anomalies.
+- **Enough data for the dimension.** A kernel estimate needs a number of points that grows exponentially with $d$.
+  For a fixed accuracy at the mode of a standard Gaussian, Silverman's table gives 4 points in one dimension and about
+  842,000 in ten <Cite id="silverman1986" />. In more dimensions, a mixture with restricted covariances or a fit to
+  learned features is needed.
+
 ## Pitfalls
+
+- **Scoring training points with their own kernel.** A kernel estimate evaluated at a training point includes that
+  point's own kernel, which puts a floor of $1/(n h^d (2\pi)^{d/2})$ under its density. An isolated training point then
+  looks less anomalous than a new point at the same place. Leave-one-out scores remove the bias.
+- **Comparing scores across models or dimensions.** Negative log densities shift with the units and grow with $d$.
+  Only rankings within one model are comparable.
+- **Too many components.** Spare mixture components cover small groups of anomalies. Choose $K$ on held-out data
+  that are known to be clean.
+- **Likelihood is not semantics.** A deep model can rank unseen kinds of input above its training data. Check a deep
+  density detector on near and far out-of-distribution sets before trusting it
+  (<NoteLink to="out-of-distribution-detection" />).

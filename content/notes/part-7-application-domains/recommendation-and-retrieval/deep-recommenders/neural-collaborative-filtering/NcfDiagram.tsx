@@ -1,5 +1,6 @@
-import { Diagram, Figure } from 'aifn-render'
-import type { DiagramSpec } from 'aifn-render'
+import { FigureFrame } from 'omai-render/react'
+import { Diagram } from '@/components/diagram/Diagram'
+import type { DiagramSpec } from '@/components/diagram/types'
 
 const spec: DiagramSpec = {
   unit: 36,
@@ -45,7 +46,10 @@ const spec: DiagramSpec = {
 /** NeuMF: a GMF branch (element-wise product) and an MLP branch on separate embeddings, fused by a final layer. */
 export function NcfDiagram() {
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
+      exportFormats={[]}
       title="Neural matrix factorisation (NeuMF)"
       caption="The GMF branch multiplies a user and an item embedding element-wise; the MLP branch concatenates a second pair of embeddings and passes them through hidden layers. The last layers of both branches are concatenated and mapped to a probability. With the MLP branch removed and the output weights fixed to 1, the model is matrix factorisation."
     >
@@ -53,6 +57,6 @@ export function NcfDiagram() {
         spec={spec}
         ariaLabel="NeuMF: separate GMF and MLP embeddings for user and item, an element-wise product and an MLP, fused by a sigmoid layer"
       />
-    </Figure>
+    </FigureFrame>
   )
 }

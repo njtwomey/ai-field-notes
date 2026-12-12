@@ -1,11 +1,19 @@
 import { useState } from 'react'
-import { choice, Diagram, Figure, link, MathText, Readout, useFigureState, variable } from 'aifn-render'
+import { Choice, FigureFrame, useParams } from 'omai-render/react'
+import { MathText } from '@/components/content/MathText'
+import { link, variable } from '@/components/diagram/components'
+import { Diagram } from '@/components/diagram/Diagram'
 
 type Vertex = { id: string; label: string; x: number; y: number }
+type Which = 'chain' | 'grid'
+const WHICH: { value: Which; label: string }[] = [
+  { value: 'chain', label: 'Ising chain' },
+  { value: 'grid', label: '3 × 3 grid' },
+]
 type Graph = { nodes: Vertex[]; edges: [string, string][]; a: string; b: string; separator: string[] }
 
 // A chain of five spins, and a 3 × 3 grid numbered row by row.
-const GRAPHS: Record<'chain' | 'grid', Graph> = {
+const GRAPHS: Record<Which, Graph> = {
   chain: {
     nodes: [1, 2, 3, 4, 5].map((i) => ({ id: `${i}`, label: `x_${i}`, x: 1.5 * i, y: 0 })),
     edges: [1, 2, 3, 4].map((i): [string, string] => [`${i}`, `${i + 1}`]),
@@ -49,16 +57,7 @@ function reachable(g: Graph, start: string, blocked: Set<string>): Set<string> {
 
 /** Toggle the observed set S by clicking; the nodes reachable from A without passing through S are coloured. */
 export function Separation() {
-  const state = useFigureState({
-    which: choice<'chain' | 'grid'>(
-      [
-        { value: 'chain', label: 'Ising chain' },
-        { value: 'grid', label: '3 × 3 grid' },
-      ],
-      'chain',
-      { label: 'graph' },
-    ),
-  })
+  const { values: state, set } = useParams({ which: 'chain' as Which })
   const [observed, setObserved] = useState<Record<string, string[]>>({})
   const g = GRAPHS[state.which]
   const s = new Set(observed[state.which] ?? g.separator)
@@ -72,27 +71,24 @@ export function Separation() {
     setObserved({ ...observed, [state.which]: [...next] })
   }
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
+      exportFormats={[]}
       title="Separation in a Markov random field"
-      state={state}
+      controls={<Choice label="graph" value={state.which} options={WHICH} onChange={(v) => set({ which: v })} />}
       caption={
         <MathText
           text={`Click a node to add it to the observed set $S$ (shaded) or remove it. The coloured nodes are those reachable from ${label(g.a)} without passing through $S$. $S$ separates ${label(g.a)} from ${label(g.b)} exactly when ${label(g.b)} is not coloured, and then the two are conditionally independent given $S$.`}
         />
       }
-
-      readouts={
-        <>
-          <Readout
-            label={<MathText text="$S$" />}
-            value={<MathText text={[...s].map(label).join(', ') || 'empty'} />}
-          />
-          <Readout
-            label={<MathText text={`$S$ separates ${label(g.a)} from ${label(g.b)}`} />}
-            value={reach.has(g.b) ? 'no' : 'yes'}
-          />
-        </>
-      }
+      readouts={[
+        { label: <MathText text="$S$" />, value: <MathText text={[...s].map(label).join(', ') || 'empty'} /> },
+        {
+          label: <MathText text={`$S$ separates ${label(g.a)} from ${label(g.b)}`} />,
+          value: reach.has(g.b) ? 'no' : 'yes',
+        },
+      ]}
     >
       <Diagram
         spec={{
@@ -105,6 +101,6 @@ export function Separation() {
         onNodeClick={toggle}
         ariaLabel={`Undirected ${state.which} with an observed set`}
       />
-    </Figure>
+    </FigureFrame>
   )
 }

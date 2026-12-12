@@ -2,27 +2,206 @@
 title: 'Shampoo and Muon'
 kind: technique
 summary: 'Shampoo preconditions a matrix parameter''s gradient $\Gmat$ by $\Lmat^{-1/4}\Gmat\Rmat^{-1/4}$ with Kronecker-factored second moments. Muon replaces the momentum matrix by its nearest semi-orthogonal matrix, found by a few Newton-Schulz iterations, so every singular direction moves by the same step.'
-tags: [training, optimisation, linear-algebra]
-aliases: ['Shampoo', 'Muon', 'matrix-preconditioned optimiser', 'Newton-Schulz orthogonalisation', 'Kronecker-factored preconditioning']
+tags: [training, optimisation, linear-algebra, worked-example]
+aliases: ['Shampoo', 'Muon', 'matrix-preconditioned optimiser', 'Newton-Schulz orthogonalisation', 'Kronecker-factored preconditioning', 'SOAP']
 requires: [adam, singular-value-decomposition]
-related: [adagrad-and-rmsprop, second-order-methods]
-references: []
-status: stub
-updated: 2026-10-17
+related:
+  [
+    adagrad-and-rmsprop,
+    second-order-methods,
+    lion-and-sign-based-optimisers,
+    transformer-optimisers-and-learning-rate-schedules,
+    matrix-norms,
+    newtons-method,
+  ]
+references:
+  [
+    gupta2018shampoo,
+    anil2020shampoo,
+    vyas2024soap,
+    jordan2024muon,
+    liu2025muon,
+    bernstein2024anthology,
+    kasimbeg2025algoperf,
+  ]
+status: draft
+updated: 2026-12-05
 ---
 
+import { MatrixOptimisers } from './MatrixOptimisers'
+import { NewtonSchulz } from './NewtonSchulz'
+
 <Definition>
-To be written.
+**Shampoo** and **Muon** are optimisers for a parameter that is a matrix $\Wmat \in \reals^{m \times n}$, such as the
+weights of a linear layer, with gradient $\Gmat_t \in \reals^{m \times n}$ at step $t$. Shampoo accumulates a left
+statistic $\Lmat_t = \Lmat_{t-1} + \Gmat_t\Gmat_t\transpose$ ($m \times m$) and a right statistic
+$\Rmat_t = \Rmat_{t-1} + \Gmat_t\transpose\Gmat_t$ ($n \times n$) and steps
+
+$$
+\Wmat_{t+1} = \Wmat_t - \eta\,\Lmat_t^{-1/4}\,\Gmat_t\,\Rmat_t^{-1/4}
+$$
+
+<Cite id="gupta2018shampoo" />. Muon keeps a momentum $\Mmat_t = \beta\Mmat_{t-1} + \Gmat_t$ and steps along its
+orthogonal factor: if $\Mmat_t = \Umat\Sigmab\Vmat\transpose$ is its thin
+<NoteLink to="singular-value-decomposition" />, then $\Wmat_{t+1} = \Wmat_t - \eta\,\Umat\Vmat\transpose$, with
+$\Umat\Vmat\transpose$ approximated by a few Newton-Schulz iterations instead of a decomposition
+<Cite id="jordan2024muon" />.
 </Definition>
 
 ## Problem
 
+<NoteLink to="adam">Adam</NoteLink> and <NoteLink to="adagrad-and-rmsprop">AdaGrad</NoteLink> rescale each parameter
+separately. They correct for gradients that differ in scale from one coordinate to another, but not for directions that
+mix coordinates. A weight matrix of a neural network has structure that a per-coordinate method ignores: its rows belong
+to output units and its columns to input features, and the gradient of a linear layer is a sum of outer products
+$\Gmat = \sum_i \deltavec_i\xvec_i\transpose$ of backpropagated errors and inputs. Such gradients are close
+to low rank: a few singular directions carry most of the norm. Gradient descent then moves almost entirely along those
+few directions and learns the others slowly.
+
+Full-matrix AdaGrad would correct for every direction, but its preconditioner for $mn$ parameters is an $mn \times mn$
+matrix: $10^{12}$ entries for a $1000 \times 1000$ layer. Shampoo and Muon use the matrix shape to precondition at a
+cost of $m \times m$ and $n \times n$ matrices, or of a few matrix products.
+
 ## Mechanism
+
+### Shampoo: a Kronecker-factored preconditioner
+
+Full-matrix AdaGrad steps by $\paren{\sum_t \gvec_t\gvec_t\transpose}^{-1/2}\gvec_t$ for the flattened gradient
+$\gvec_t = \operatorname{vec}(\Gmat_t)$. Shampoo replaces the $mn \times mn$ matrix $\sum_t \gvec_t\gvec_t\transpose$
+by a Kronecker product of the two small statistics, $\Rmat_t^{1/2} \otimes \Lmat_t^{1/2}$, which Gupta et al. showed
+bounds it from above up to a factor <Cite id="gupta2018shampoo" />. The inverse square root of a Kronecker product is
+the Kronecker product of the inverse square roots, and
+$(\Rmat^{-1/4} \otimes \Lmat^{-1/4})\operatorname{vec}(\Gmat) = \operatorname{vec}(\Lmat^{-1/4}\Gmat\Rmat^{-1/4})$. That
+is why each side gets the power $-1/4$: the two quarters make the $-1/2$ of AdaGrad. For a tensor with $k$ dimensions
+Shampoo keeps one statistic per dimension and applies each with the power $-1/(2k)$.
+
+The statistics capture correlations between rows and between columns. When the loss's curvature is itself a Kronecker
+product, as for a least-squares loss $\tfrac12\norm{\Amat\Wmat\Bmat - \Ymat}_F^2$, the factored preconditioner has the
+right shape to undo it, which a diagonal one does not.
+
+### Muon: orthogonalising the update
+
+Remove the accumulation from Shampoo and use only the current gradient, $\Lmat = \Gmat\Gmat\transpose$ and
+$\Rmat = \Gmat\transpose\Gmat$. With $\Gmat = \Umat\Sigmab\Vmat\transpose$ these are $\Umat\Sigmab^2\Umat\transpose$
+and $\Vmat\Sigmab^2\Vmat\transpose$, so
+
+$$
+\Lmat^{-1/4}\Gmat\Rmat^{-1/4}
+= \Umat\Sigmab^{-1/2}\Umat\transpose\,\Umat\Sigmab\Vmat\transpose\,\Vmat\Sigmab^{-1/2}\Vmat\transpose
+= \Umat\Vmat\transpose ,
+$$
+
+using $\Umat\transpose\Umat = \Vmat\transpose\Vmat = \I$ (powers taken on the non-zero singular values). The singular
+values are all set to 1 and the singular vectors are kept. $\Umat\Vmat\transpose$ is the polar factor of $\Gmat$, the
+semi-orthogonal matrix nearest to it in Frobenius norm. Muon applies this map to the momentum
+<Cite id="bernstein2024anthology" /> <Cite id="jordan2024muon" />.
+
+The same step is steepest descent under the spectral norm $\norm{\Delta\Wmat}_2$, the largest singular value (see
+<NoteLink to="matrix-norms" />). Among steps with $\norm{\Delta\Wmat}_2 \le \eta$, the first-order change in the loss is
+$\trace(\Gmat\transpose\Delta\Wmat) = \sum_i \sigma_i\,\uvec_i\transpose\Delta\Wmat\,\vvec_i$. Each term
+$\uvec_i\transpose\Delta\Wmat\,\vvec_i$ is at least $-\eta$, so the change is at least $-\eta\sum_i \sigma_i$, and
+$\Delta\Wmat = -\eta\,\Umat\Vmat\transpose$ attains it. Bernstein and Newhouse point out the parallel: sign descent is
+steepest descent in the max norm over coordinates (see <NoteLink to="lion-and-sign-based-optimisers" />), and Muon is
+steepest descent in the spectral norm over a layer's input-output map <Cite id="bernstein2024anthology" />.
+
+### The Newton-Schulz iteration
+
+A singular value decomposition every step is slow on accelerators. Muon instead normalises the momentum by its Frobenius
+norm, so every singular value lies in $(0, 1]$, and applies
+
+$$
+\Xmat \leftarrow a\Xmat + b\,(\Xmat\Xmat\transpose)\Xmat + c\,(\Xmat\Xmat\transpose)^2\Xmat
+$$
+
+a few times. With $\Xmat = \Umat\Sigmab\Vmat\transpose$,
+$(\Xmat\Xmat\transpose)\Xmat = \Umat\Sigmab^3\Vmat\transpose$ and
+$(\Xmat\Xmat\transpose)^2\Xmat = \Umat\Sigmab^5\Vmat\transpose$. Each iteration therefore keeps $\Umat$ and $\Vmat$
+and maps every singular value through the odd polynomial $p(\sigma) = a\sigma + b\sigma^3 + c\sigma^5$. Only matrix
+products are needed, which run well in low precision.
+
+- **The classical cubic** $p(\sigma) = \tfrac32\sigma - \tfrac12\sigma^3$ has a fixed point at 1 with zero slope, so it
+  converges to exactly 1, but a small $\sigma$ grows only by a factor $1.5$ per iteration.
+- **Jordan's quintic** $(a, b, c) = (3.4445, -4.7750, 2.0315)$ has slope $3.4$ at 0. It lifts small singular values fast
+  and, after five iterations, leaves all of them in about $[0.7, 1.2]$ instead of at exactly 1. Jordan et al. found that
+  this inexactness does not hurt training <Cite id="jordan2024muon" />.
+
+<NewtonSchulz />
 
 ## Worked example
 
+Take the gradient
+
+$$
+\Gmat = \begin{pmatrix} 1 & 3 \\ 3 & 1 \end{pmatrix}.
+$$
+
+1. **Decomposition.** $\Gmat$ has eigenvalues 4, along $(1, 1)/\sqrt2$, and $-2$, along $(1, -1)/\sqrt2$. Its singular
+   values are 4 and 2, with $\uvec_1 = \vvec_1 = (1, 1)/\sqrt2$, $\uvec_2 = (1, -1)/\sqrt2$ and $\vvec_2 = -\uvec_2$
+   (the sign absorbs the negative eigenvalue).
+2. **Polar factor.** $\Umat\Vmat\transpose = \uvec_1\vvec_1\transpose + \uvec_2\vvec_2\transpose$. The first outer
+   product has every entry $\tfrac12$; the second is $-\tfrac12\begin{pmatrix} 1 & -1 \\ -1 & 1\end{pmatrix}$. Their sum
+   is $\begin{pmatrix} 0 & 1 \\ 1 & 0\end{pmatrix}$. The gradient moved twice as far along the first singular direction
+   as along the second; the orthogonalised step moves equally along both.
+3. **Shampoo after one step.** $\Lmat = \Gmat\Gmat\transpose = \begin{pmatrix} 10 & 6 \\ 6 & 10 \end{pmatrix}$ has
+   eigenvalues 16 and 4, so $\Lmat^{-1/4}$ scales the two singular directions by $1/2$ and $1/\sqrt2$, and
+   $\Rmat = \Lmat$ here. The product $\Lmat^{-1/4}\Gmat\Rmat^{-1/4}$ scales them by
+   $4 \times \tfrac12 \times \tfrac12 = 1$ and $2 \times \tfrac1{\sqrt2} \times \tfrac1{\sqrt2} = 1$: the polar factor
+   again.
+4. **Normalising.** $\norm{\Gmat}_F = \sqrt{1 + 9 + 9 + 1} = \sqrt{20} = 4.472$, so $\Xmat_0 = \Gmat/4.472$ has singular
+   values $0.894$ and $0.447$.
+5. **One quintic iteration.** $p(0.894) = 3.4445(0.894) - 4.775(0.894)^3 + 2.0315(0.894)^5 = 0.827$ and
+   $p(0.447) = 1.150$. The smaller value has passed 1.
+6. **Five iterations.** The quintic leaves singular values $0.689$ and $1.114$, and $\Xmat_5$ has entries
+   $-0.213, 0.901, 0.901, -0.213$: close to the polar factor, not equal to it. Five cubic iterations give $1.000$ and
+   $1.000$ to three decimals.
+
+The second figure compares the four optimisers on a least-squares loss whose curvature is a Kronecker product with
+<NoteLink to="condition-number">condition number</NoteLink> $\kappa$.
+
+<MatrixOptimisers />
+
+At $\kappa = 10^4$ after 200 steps with the default step sizes, <NoteLink to="momentum-and-nesterov">SGD with
+momentum</NoteLink> ends at a loss of $3 \times 10^{-4}$ and Adam at $2 \times 10^{-4}$, from $1.7$ at the start.
+Shampoo reaches $7 \times 10^{-6}$ and Muon $3 \times 10^{-7}$. Muon with zero Newton-Schulz iterations steps along the
+normalised momentum and ends at $8 \times 10^{-5}$; one iteration already gives $10^{-6}$. At $\kappa = 100$ all four
+reach below $10^{-6}$ and momentum is among the best: matrix preconditioning pays when the conditioning is poor.
+
 ## Cost
+
+- **Shampoo.** Memory for $\Lmat$ and $\Rmat$, $m^2 + n^2$ numbers per layer, against $2mn$ for Adam. Each update needs
+  inverse fourth roots of both, an eigendecomposition costing $O(m^3 + n^3)$. Anil et al. recompute them only every few
+  hundred steps, in double precision on the host <Gloss name="cpu" plural /> while the accelerators keep training, and
+  split large layers into blocks <Cite id="anil2020shampoo" />.
+- **Muon.** One momentum matrix, $mn$ numbers, half of Adam's state. Five Newton-Schulz iterations cost about 15 matrix
+  products of size $m \times n$ or smaller, a few percent of a forward and backward pass for large batches
+  <Cite id="jordan2024muon" />.
 
 ## Trade-offs
 
+- **Evidence at scale.** A Shampoo variant won the external-tuning track of the AlgoPerf training-speed benchmark
+  <Cite id="kasimbeg2025algoperf" />. SOAP runs Adam in the slowly changing eigenbasis of Shampoo's preconditioner and
+  reported 35% less wall-clock time than <Gloss name="adamw" /> in
+  <NoteLink to="language-model-pretraining">language-model pretraining</NoteLink> <Cite id="vyas2024soap" />. Liu et al.
+  scaled Muon to a 16-billion-parameter <Gloss name="moe">mixture-of-experts</Gloss> model and reported about twice the
+  compute efficiency of AdamW <Cite id="liu2025muon" />.
+- **Which parameters.** Muon applies only to matrices. Embeddings, the output layer, biases and normalisation gains are
+  trained with AdamW, so a Muon run tunes two optimisers <Cite id="jordan2024muon" />.
+- **Step size across shapes.** The orthogonal factor of an $m \times n$ matrix has Frobenius norm $\sqrt{\min(m, n)}$,
+  so the update's size per entry depends on the shape. Liu et al. scale each update by $0.2\sqrt{\max(m, n)}$ to match
+  AdamW's typical update size and reuse its step sizes, and add <Gloss name="weight-decay">weight decay</Gloss>, which
+  they found necessary at scale <Cite id="liu2025muon" />.
+- **Robustness to scale.** Muon's step ignores the size of the momentum. Like sign descent it is insensitive to gradient
+  spikes, and like sign descent it needs a decaying step size to settle.
+
 ## Pitfalls
+
+- **Unregularised roots.** $\Lmat_t$ and $\Rmat_t$ start singular. Shampoo adds $\epsilon\I$ before taking roots; a tiny
+  $\epsilon$ in low precision gives huge steps along unvisited directions.
+- **Stale preconditioners.** Recomputing roots rarely saves time but lets the preconditioner lag a fast-changing loss.
+  Early in training the lag matters most, so implementations start from an Adam-like step and switch over, or borrow
+  each layer's step size from AdaGrad or Adam, which Anil et al. call grafting <Cite id="anil2020shampoo" />.
+- **Treating convolutions as matrices.** A $c_{\mathrm{out}} \times c_{\mathrm{in}} \times k \times k$ kernel must be
+  reshaped before Muon applies, and the choice of reshape changes the update. Shampoo keeps a statistic for each of its
+  four dimensions instead.
+- **Expecting an exact polar factor.** The quintic iteration leaves singular values between about 0.7 and 1.2. Analyses
+  that assume $\Umat\Vmat\transpose$ exactly describe the cubic iteration run to convergence, not the iteration in use.

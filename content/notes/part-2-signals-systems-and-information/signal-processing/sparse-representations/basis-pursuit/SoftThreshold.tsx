@@ -1,35 +1,25 @@
-import { useMemo } from 'react'
-import { proxL1 } from 'aifn-compute/optim/proximal'
-import { linspace, tensor, toFlat } from 'aifn-compute/foundation/tensor'
-import {
-  Curve,
-  Figure,
-  formatNumber,
-  Handle,
-  Plot,
-  Points,
-  Readout,
-  slider,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { proxL1 } from 'omai-engine/optim'
+import { linspace, toFlat } from 'omai-engine/tensor'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { DraggableLine, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
 
 const R = 3
 const XS = toFlat(linspace(-R, R, 601))
 
-/** Soft thresholding of each value at level λ, by the proximal operator of λ‖·‖₁ with unit step. */
-const soft = (values: readonly number[], lambda: number) => toFlat(proxL1(lambda).prox(tensor(values), 1))
+/** Soft thresholding of each value at level λ, the proximal operator of λ‖·‖₁. */
+const soft = (values: readonly number[], lambda: number) => toFlat(proxL1(values, lambda))
 
 /**
  * The one-coordinate problem min_x ½(x − v)² + λ|x|: a parabola centred on v plus a V. Its minimiser is the soft
  * threshold of v, which is zero while |v| ≤ λ.
  */
 export function SoftThreshold() {
-  const state = useFigureState({
-    v: slider(-R, R, 1.8, { step: 0.02, label: 'input v', onChart: true }),
-    lambda: slider(0, 2, 0.8, { step: 0.02, label: 'λ' }),
-  })
-  const { v, lambda } = state
+  const tk = useTokens()
+  const { values, set } = useParams({ v: 1.8, lambda: 0.8 })
+  const { v, lambda } = values
 
   const d = useMemo(() => {
     const quad = XS.map((x) => 0.5 * (x - v) ** 2)
@@ -42,38 +32,62 @@ export function SoftThreshold() {
     return { quad, pen, total, xStar, fStar: 0.5 * (xStar - v) ** 2 + lambda * Math.abs(xStar), softMap, hard }
   }, [v, lambda])
 
-  const ax = useAxis({ label: 'x', range: [-R, R] })
-  const ay = useAxis({ label: 'objective', range: [0, 6] })
-  const bx = useAxis({ label: 'input v', range: [-R, R] })
-  const by = useAxis({ label: 'output', range: [-R, R] })
+  const buildObjective = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: '½(x − v)²', x: XS, y: d.quad, colour: tk.muted, dash: 'dashed' },
+            { name: 'λ|x|', x: XS, y: d.pen, colour: tk.muted, dash: 'dashed' },
+            { name: '½(x − v)² + λ|x|', x: XS, y: d.total, colour: tk.tab0 },
+          ]),
+          points([{ name: 'minimiser', x: [d.xStar], y: [d.fStar], colour: tk.fg, size: 10 }]),
+        ],
+        { figure: fig, x: { label: 'x', limits: [-R, R] }, y: { label: 'objective', limits: [0, 6] } },
+      ),
+    [d, tk],
+  )
+  const buildMap = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'identity', x: [-R, R], y: [-R, R], colour: tk.muted, dash: 'dashed' },
+            { name: 'soft thresholding S_λ(v)', x: XS, y: d.softMap, colour: tk.tab0 },
+            { name: 'hard thresholding at λ', x: d.hard.x, y: d.hard.y, colour: tk.tab1, dash: 'dashed' },
+          ]),
+          points([{ name: 'this input', x: [v], y: [d.xStar], colour: tk.fg, size: 10 }]),
+        ],
+        { figure: fig, x: { label: 'input v', limits: [-R, R] }, y: { label: 'output', limits: [-R, R] } },
+      ),
+    [d, v, tk],
+  )
+
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Soft thresholding is the proximal step of the ℓ1 penalty"
-      state={state}
       caption="Left: the one-coordinate problem ½(x − v)² + λ|x| (solid) is a parabola centred on the input v (drag the guide) plus a V of slope λ (both dashed). Its minimiser (the dot) is v moved towards zero by λ, and it is exactly zero while |v| ≤ λ, because the V's kink at zero is steeper than the parabola's slope there. Right: the map from v to the minimiser, soft thresholding, beside hard thresholding at the same level, which keeps a large input unchanged and zeroes a small one."
-      readouts={
-        <>
-          <Readout label="minimiser S_λ(v)" value={formatNumber(d.xStar)} />
-          <Readout label="shrinkage v − S_λ(v)" value={formatNumber(v - d.xStar)} />
-          <Readout label="zero?" value={Math.abs(v) <= lambda ? 'yes: |v| ≤ λ' : 'no: |v| > λ'} />
-        </>
+      controls={
+        <NumberField label="λ" value={lambda} onChange={(x) => set({ lambda: x })} min={0} max={2} step={0.02} />
       }
+      readouts={[
+        { label: 'minimiser S_λ(v)', value: formatNumber(d.xStar) },
+        { label: 'shrinkage v − S_λ(v)', value: formatNumber(v - d.xStar) },
+        { label: 'zero?', value: Math.abs(v) <= lambda ? 'yes: |v| ≤ λ' : 'no: |v| > λ' },
+      ]}
     >
       <div className="grid gap-4 md:grid-cols-2">
-        <Plot x={ax} y={ay} height={300}>
-          <Curve name="½(x − v)²" x={XS} y={d.quad} muted dashed />
-          <Curve name="λ|x|" x={XS} y={d.pen} muted dashed />
-          <Curve name="½(x − v)² + λ|x|" x={XS} y={d.total} slot={0} />
-          <Points name="minimiser" x={[d.xStar]} y={[d.fStar]} emphasis size={10} live />
-          <Handle {...state.handle('v', { label: 'v' })} />
-        </Plot>
-        <Plot x={bx} y={by} height={300}>
-          <Curve name="identity" x={[-R, R]} y={[-R, R]} muted dashed />
-          <Curve name="soft thresholding S_λ(v)" x={XS} y={d.softMap} slot={0} />
-          <Curve name="hard thresholding at λ" x={d.hard.x} y={d.hard.y} slot={1} dashed />
-          <Points name="this input" x={[v]} y={[d.xStar]} emphasis size={10} live />
-        </Plot>
+        <ResponsiveChart
+          aspect={1.2}
+          build={buildObjective}
+          overlay={
+            <DraggableLine axis="x" value={v} onChange={(x) => set({ v: x })} min={-R} max={R} step={0.02} label="v" />
+          }
+        />
+        <ResponsiveChart aspect={1.2} build={buildMap} />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

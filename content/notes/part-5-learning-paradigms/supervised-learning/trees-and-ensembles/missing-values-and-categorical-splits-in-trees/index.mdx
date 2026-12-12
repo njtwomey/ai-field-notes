@@ -3,26 +3,214 @@ title: 'Missing values and categorical splits in trees'
 kind: technique
 summary: 'Trees handle missing inputs by surrogate splits (CART) or by a default branch learned at each split (XGBoost, LightGBM). A categorical feature with $K$ levels has $2^{K-1} - 1$ binary splits; ordering levels by mean target finds the best one exactly for squared and binary losses.'
 tags: [trees, missing-data, worked-example]
-aliases: ['surrogate splits', 'default direction split', 'sparsity-aware split finding', 'categorical splits']
+aliases: ['surrogate splits', 'default direction split', 'sparsity-aware split finding', 'categorical splits', 'missing incorporated in attributes']
 requires: [decision-tree]
-related: [missing-values-at-prediction-time, missing-data-and-imputation, mean-target-encoding, ordered-boosting-and-categorical-features]
-references: []
-status: stub
-updated: 2026-10-17
+related: [missing-values-at-prediction-time, missing-data-and-imputation, missingness-mechanisms, encoding-missingness, categorical-encoding, mean-target-encoding, ordered-boosting-and-categorical-features, histogram-gradient-boosting, second-order-boosting]
+references: [breiman1984, quinlan1993, twala2008, josse2019, chen2016b, fisher1958, lightgbmfeatures, lightgbmparams, sklearnhgb]
+status: draft
+updated: 2026-12-11
 ---
 
+import { CategoricalSplits } from './CategoricalSplits'
+import { MissingSplits } from './MissingSplits'
+
 <Definition>
-To be written.
+A **split with missing values** is a node test $x_j \le t$ together with a rule for the rows whose $x_j$ is missing.
+CART's rule is a **surrogate split**: a split on another feature that sends rows the same way as the primary split as
+often as possible. The **default direction** rule of <Gloss name="xgboost" />, LightGBM and scikit-learn's histogram
+boosting sends every missing row to the child chosen during training as the one that improves the split more. A
+**categorical split** sends a subset $S$ of a feature's levels left and the rest right; with $K$ levels there are
+$2^{K-1} - 1$ such splits, and for two classes or squared error the best one is found among the $K - 1$ splits of the
+levels sorted by mean target.
 </Definition>
 
 ## Problem
 
+A <NoteLink to="decision-tree">decision tree</NoteLink> routes each row by comparing one feature with a threshold. Two
+kinds of feature break that step.
+
+**Missing values.** A row whose $x_j$ is missing cannot be compared with $t$, during training or at prediction time.
+Dropping incomplete rows wastes data and, when values are missing for a reason, biases the tree. Imputing a value
+before training hides the fact of missingness, which is itself informative when values are missing for reasons tied to
+the target (see <NoteLink to="missingness-mechanisms">missingness mechanisms</NoteLink>).
+
+**Categorical features.** A feature whose values are unordered labels, such as country or product category, has no
+threshold. Coding the levels as integers imposes an arbitrary order; splitting one level from the rest, which is what
+one-hot columns allow, can need many splits to group levels that behave alike. The natural split, any subset of levels
+against the rest, has a number of candidates that grows exponentially in the number of levels.
+
 ## Mechanism
+
+### Surrogate splits
+
+CART chooses the primary split at a node using only the rows where $x_j$ is present, then ranks splits on the other
+features by how well they mimic it <Cite id="breiman1984" />. For a candidate split $s'$ on feature $k$, its agreement
+is the fraction of rows with both features present that $s'$ sends the same way as the primary split; a split may
+also be used reversed, with its left and right exchanged. The best few surrogates are stored, in order. At prediction,
+a row missing $x_j$ follows the first surrogate whose feature it has. A surrogate is kept only if it agrees more often
+than the rule that sends every row to the primary split's larger child; when no surrogate qualifies, or the row lacks
+all of their features, it goes to the larger child.
+
+Surrogates work when other features carry the information of the missing one, as correlated measurements often do.
+They use no information about why the value is missing: a row whose value was withheld because it was extreme is
+routed as if its value were typical of rows with the same surrogate value.
+
+### Default direction
+
+XGBoost's **sparsity-aware split finding** scores each candidate threshold twice, once with all rows missing $x_j$ in
+the left child and once in the right, and keeps the better direction with the split <Cite id="chen2016b" />. Only the
+rows with $x_j$ present are sorted and scanned, so the cost is proportional to the number of present values, which makes
+the method fast on sparse data. LightGBM and scikit-learn's <NoteLink to="histogram-gradient-boosting">histogram
+gradient boosting</NoteLink> do the same, with the missing rows held in one extra histogram bin
+<Cite id="lightgbmfeatures" /> <Cite id="sklearnhgb" />. At prediction a missing value follows the stored direction. If
+a feature had no missing values in training at some node, libraries pick a fixed side; scikit-learn sends such rows to
+the child that had more training rows <Cite id="sklearnhgb" />.
+
+A split may also separate the missing rows from all present ones, $\set{x_j \text{ missing}}$ against
+$\set{x_j \text{ present}}$. Allowing that split together with the two directions at every threshold is **missing
+incorporated in attributes** (MIA) <Cite id="twala2008" />. It can be implemented by adding, for every feature, a
+missingness indicator and two copies of the feature with the missing values coded below and above every present value.
+Under MIA the tree treats missingness as a value that can be grouped with low values, with high values or alone, so it
+can use missingness that is informative about the target. Josse and colleagues show that constant imputation followed
+by a flexible learner is consistent when the missingness is not informative, and recommend MIA for trees because it
+also handles informative missingness <Cite id="josse2019" />.
+
+### Fractional rows
+
+C4.5 sends a row with a missing value down every branch, with weights equal to the fractions of training rows that went
+each way, and combines the leaf predictions with those weights <Cite id="quinlan1993" />. The prediction is an average
+over the branches the row could have taken. The method costs a pass down several branches per missing value and, like
+surrogates, ignores why the value is missing.
+
+<MissingSplits />
+
+### Categorical splits
+
+A feature with levels $1, \dots, K$ splits by a subset $S$: rows with level in $S$ go left, the rest right. A subset and
+its complement give the same split, and $S$ must be neither empty nor everything, so there are
+$(2^K - 2)/2 = 2^{K-1} - 1$ distinct splits: 7 for $K = 4$, 511 for $K = 10$, over $5 \times 10^8$ for $K = 30$.
+
+The search collapses for two problems. For a binary target with Gini impurity or entropy, and for a numeric target with
+squared error, sort the levels by their mean target $\bar y_1 \le \bar y_2 \le \dots \le \bar y_K$. The best split is
+one of the $K - 1$ splits that send the first $k$ sorted levels left <Cite id="breiman1984" />. Fisher proved the
+squared-error case in 1958, for grouping ordered values into homogeneous classes <Cite id="fisher1958" />. The result
+turns a categorical feature into an ordered one at each node, with the order recomputed from the node's rows. The
+search costs $O(K \log K)$ for the sort after one pass to accumulate per-level counts.
+
+Multiclass targets have no such ordering, and exhaustive search is used for few levels.
+<NoteLink to="gradient-boosting">Gradient boosting</NoteLink> applies the idea per tree: LightGBM sorts the levels by
+the ratio of summed gradient to summed Hessian, $\sum g / \sum h$, which is each level's Newton leaf value up to sign
+(see <NoteLink to="second-order-boosting">second-order boosting</NoteLink>), and scans the prefixes of that order
+<Cite id="lightgbmfeatures" />. Without a leaf penalty the second-order gain is a weighted squared error with targets
+$-g_i/h_i$ and weights $h_i$, so the order is exact; with a penalty, or for multiclass objectives, it is a heuristic.
+
+### Regularising categorical splits
+
+The mean-target order is computed from the node's own rows, so a level with few rows gets a noisy mean, and a split that
+groups rare levels by their noisy means fits noise. High-cardinality features such as postcodes therefore win splits
+easily, the same bias that inflates their impurity importance. LightGBM limits it with a minimum number of rows per
+level (`min_data_per_group`, default 100), a smoothing constant that damps the order statistic of levels with few rows
+(`cat_smooth`, default 10) and a cap on the number of split points considered (`max_cat_threshold`, default 32); for at
+most `max_cat_to_onehot` levels (default 4) it tries one level against the rest instead <Cite id="lightgbmparams" />.
+CatBoost replaces each level by a target statistic computed only from earlier rows in a random order (see
+<NoteLink to="ordered-boosting-and-categorical-features">ordered boosting</NoteLink>), and
+<NoteLink to="mean-target-encoding">mean target encoding</NoteLink> does the same with cross-fitting outside the tree.
+
+<CategoricalSplits />
 
 ## Worked example
 
+### A missing value at a node
+
+A node holds ten rows with a binary class $y$. Feature $x$ is present on eight of them and missing on two. A second
+feature $z$ is present on all ten.
+
+| row | 1   | 2   | 3   | 4   | 5   | 6   | 7   | 8   | 9   | 10  |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| $x$ | 1   | 2   | 3   | 4   | 5   | 6   | 7   | 8   | –   | –   |
+| $z$ | 2   | 1   | 3   | 6   | 4   | 7   | 8   | 9   | 10  | 5   |
+| $y$ | 0   | 0   | 0   | 1   | 0   | 1   | 1   | 1   | 1   | 1   |
+
+1. **Node impurity.** Six of the ten rows (rows 4 and 6–10) are class 1, so the Gini impurity is
+   $Q = 2 \cdot 0.6 \cdot 0.4 = 0.48$. A split's decrease is $\Delta = Q - \frac{n_L}{n} Q_L - \frac{n_R}{n} Q_R$.
+2. **Split $x \le 5.5$, missing rows left.** The left child holds rows 1–5, 9 and 10: three of seven are class 1, Gini
+   $2 \cdot \frac37 \cdot \frac47 = 0.490$. The right child holds rows 6–8, all class 1, Gini 0. The decrease is
+   $0.48 - \frac{7}{10} \cdot 0.490 = 0.137$.
+3. **Missing rows right.** The left child holds rows 1–5 (one of five class 1, Gini $0.32$); the right child holds rows
+   6–10, all class 1. The decrease is $0.48 - \frac{5}{10} \cdot 0.32 = 0.320$. The default-direction rule keeps this
+   direction. Over all thresholds with both directions, $0.320$ is also the best decrease, so the node splits at
+   $x \le 5.5$ with missing rows to the right.
+4. **Surrogate on $z$.** On rows 1–8 the primary split sends rows 1–5 left. The split $z \le 6.5$ sends rows with
+   $z \in \set{2, 1, 3, 6, 4}$, which are rows 1–5, left, and rows 6–8 right: agreement $8/8 = 1$. Row 9 has $z = 10$
+   and goes right; row 10 has $z = 5$ and goes left. The left child is then rows 1–5 and 10, two of six class 1, Gini
+   $0.444$; the right child is rows 6–9, all class 1. The decrease is $0.48 - \frac{6}{10} \cdot 0.444 = 0.213$.
+5. **Reading the result.** Both missing rows are class 1, so missingness predicts the class at this node. The default
+   direction uses that and scores $0.320$. The surrogate routes row 10 by its low $z$ as if its $x$ were low, which is
+   right if the value was lost at random and wrong here.
+
+### A categorical feature with four levels
+
+A feature has levels A, B, C, D with five rows each, twenty rows in all. The numbers of class-1 rows are 2, 4, 1 and 3,
+so the levels' class-1 fractions are $0.4, 0.8, 0.2, 0.6$, and the node's impurity is
+$2 \cdot 0.5 \cdot 0.5 = 0.5$.
+
+1. **All seven splits.** For each subset against the rest, the weighted Gini decrease is:
+
+   | left | right | decrease |
+   | ---- | ----- | -------- |
+   | A    | BCD   | 0.0067   |
+   | B    | ACD   | 0.0600   |
+   | C    | ABD   | 0.0600   |
+   | AB   | CD    | 0.0200   |
+   | AC   | BD    | 0.0800   |
+   | BC   | AD    | 0.0000   |
+   | ABC  | D     | 0.0067   |
+
+2. **Sorted prefixes.** Sorted by class-1 fraction the levels are C (0.2), A (0.4), D (0.6), B (0.8). The three prefix
+   splits are C | ADB with $0.060$, CA | DB with $0.080$ and CAD | B with $0.060$. The best prefix, $\set{A, C}$ against
+   $\set{B, D}$, is the best of all seven splits.
+3. **Other encodings.** Coded as integers A = 1, …, D = 4, a threshold can only make A | BCD, AB | CD or ABC | D, and
+   the best decrease is $0.020$. One-hot columns allow one level against the rest, best $0.060$ for B or C alone.
+   Neither reaches $0.080$ in one split.
+
 ## Cost
+
+| method                     | split search at a node                         | prediction             |
+| -------------------------- | ---------------------------------------------- | ---------------------- |
+| surrogates                 | primary search, then one search per feature    | a few extra tests      |
+| default direction          | one scan of present values, two scores each    | one stored bit         |
+| fractional rows (C4.5)     | as complete data, with weights                 | several branches       |
+| categorical, sorted prefix | one pass for level counts, sort $K$ levels     | a set lookup per level |
+| categorical, exhaustive    | $2^{K-1} - 1$ candidates                       | a set lookup per level |
+
+Surrogates store several splits per node and are what makes CART's prediction routine slower; the default direction
+costs one bit per node. Histogram-based libraries add one bin for missing values and one bin per level.
 
 ## Trade-offs
 
+- **Surrogates against default direction.** Surrogates exploit correlated features and treat missingness as
+  uninformative. The default direction treats missingness as a value and needs no other feature, but it sends every
+  missing row of a node the same way, whatever the row's other features.
+- **Native handling against imputation.** Imputing before training lets any model run and is consistent when values
+  are missing at random, but a single imputed value hides informative missingness unless an indicator column is added
+  (see <NoteLink to="encoding-missingness">encoding missingness</NoteLink>). Native handling learns from missingness
+  inside the tree.
+- **Native categorical splits against encodings.** Subset splits group levels in one split and keep trees shallow;
+  they overfit high-cardinality features unless regularised. One-hot columns need several splits to group levels.
+  Target encodings compress each level to a number and need cross-fitting to avoid leaking the target (see
+  <NoteLink to="categorical-encoding">categorical encoding</NoteLink>).
+
 ## Pitfalls
+
+- **Missing at prediction but never in training.** A tree trained on complete data has no learnt direction or
+  surrogate fitted for the case, and libraries fall back to a fixed side. Check what the library does and whether the
+  test data have missing values the training data lacked (see
+  <NoteLink to="missing-values-at-prediction-time">missing values at prediction time</NoteLink>).
+- **Unseen levels.** A level absent from training has no place in any subset; LightGBM treats it as missing. Map rare
+  and unseen levels to an explicit "other" level when the behaviour matters.
+- **Codes read as numbers.** Passing integer codes without declaring the feature categorical makes the tree split on
+  their arbitrary order.
+- **Missingness that changes between training and use.** A default direction learnt where missing meant "not
+  measured because normal" is wrong after a process change that makes values missing at random.
+- **High-cardinality levels.** Many levels with few rows each give noisy level means and spurious subset splits; raise
+  the minimum rows per level, smooth, or encode with cross-fitting.

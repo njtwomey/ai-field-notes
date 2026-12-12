@@ -1,23 +1,19 @@
-import { useMemo } from 'react'
-import { choice, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+
+type GeometryOption = 'linear' | 'parabolic' | 'circular' | 'sinusoidal'
+
+const GEOMETRY_OPTIONS: { value: GeometryOption; label: string }[] = [
+  { value: 'linear', label: 'Linear Monotone (Y = X)' },
+  { value: 'parabolic', label: 'Parabolic Symmetry (Y = X^2, Pearson = 0)' },
+  { value: 'circular', label: 'Circular Manifold (X^2 + Y^2 = 1)' },
+  { value: 'sinusoidal', label: 'Sinusoidal Wave (Y = sin(2πX))' },
+]
 
 export function DependenceMeasuresVisualizer() {
-  const state = useFigureState({
-    geometry: choice<'linear' | 'parabolic' | 'circular' | 'sinusoidal'>(
-      [
-        { value: 'linear', label: 'Linear Monotone (Y = X)' },
-        { value: 'parabolic', label: 'Parabolic Symmetry (Y = X^2, Pearson = 0)' },
-        { value: 'circular', label: 'Circular Manifold (X^2 + Y^2 = 1)' },
-        { value: 'sinusoidal', label: 'Sinusoidal Wave (Y = sin(2πX))' },
-      ],
-      'parabolic',
-      { label: 'bivariate relationship geometry' },
-    ),
-    noise: slider(0.05, 0.8, 0.2, {
-      step: 0.05,
-      label: 'stochastic noise magnitude',
-    }),
-  })
+  const { values: state, set } = useParams({ geometry: 'parabolic' as GeometryOption, noise: 0.2 })
 
   const { geometry, noise } = state
 
@@ -97,38 +93,62 @@ export function DependenceMeasuresVisualizer() {
     }
   }, [geometry, noise])
 
-  const axisX = useAxis({
-    label: 'Feature Variable X',
-    range: [-3.0, 3.0],
-  })
-
-  const axisY = useAxis({
-    label: 'Feature Variable Y',
-    range: [-3.0, 3.0],
-  })
+  const t = useTokens()
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian([points([{ name: 'Bivariate Observations', x: results.x, y: results.y, colour: t.tab0, size: 7 }])], {
+        figure: fig,
+        title: 'Joint Distribution Geometry',
+        x: { label: 'Feature Variable X', limits: [-3.0, 3.0] },
+        y: { label: 'Feature Variable Y', limits: [-3.0, 3.0] },
+      }),
+    [results, t],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Bivariate Dependence Measures: Linear vs Non-Linear Sensitivity"
-      state={state}
-      hoverReadout={false}
       caption="Evaluating classical correlation versus non-linear dependence metrics. Pearson and Spearman correlations collapse to ~0.00 on symmetric, circular, or periodic manifolds, while Distance Correlation and Mutual Information reliably quantify statistical association."
-      readouts={
+      controls={
         <>
-          <Readout label="Pearson Correlation (r)" value={results.pearson} />
-          <Readout label="Spearman Rank (ρ)" value={results.spearman} />
-          <Readout
-            label="Distance Correlation (dCor)"
-            value={results.dcor}
-            color={Number(results.dcor) > 0.3 ? 'var(--blue-600)' : 'var(--amber-600)'}
+          <Select
+            label="bivariate relationship geometry"
+            value={state.geometry}
+            options={GEOMETRY_OPTIONS}
+            onChange={(v) => set({ geometry: v })}
           />
-          <Readout label="Mutual Information (MI)" value={`${results.miNats} nats`} />
+          <NumberField
+            label="stochastic noise magnitude"
+            value={state.noise}
+            onChange={(v) => set({ noise: v })}
+            min={0.05}
+            max={0.8}
+            step={0.05}
+          />
         </>
       }
+      readouts={[
+        { label: 'Pearson Correlation (r)', value: results.pearson },
+        { label: 'Spearman Rank (ρ)', value: results.spearman },
+        {
+          label: (
+            <span className="inline-flex items-center gap-1.5">
+              <span
+                aria-hidden
+                className="size-2 shrink-0 rounded-full"
+                style={{ background: Number(results.dcor) > 0.3 ? t.tab0 : t.tab3 }}
+              />
+              Distance Correlation (dCor)
+            </span>
+          ),
+          value: results.dcor,
+        },
+        { label: 'Mutual Information (MI)', value: `${results.miNats} nats` },
+      ]}
     >
-      <Plot x={axisX} y={axisY} title="Joint Distribution Geometry">
-        <Points name="Bivariate Observations" x={results.x} y={results.y} slot={0} size={7} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

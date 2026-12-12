@@ -1,32 +1,25 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+
+type CorpusModeOption = 'length' | 'zipf' | 'heaps'
+
+const CORPUS_MODE_OPTIONS: { value: CorpusModeOption; label: string }[] = [
+  { value: 'length', label: 'Document Length & Context Truncation' },
+  { value: 'zipf', label: 'Zipf’s Law (Term Frequency vs Rank)' },
+  { value: 'heaps', label: 'Heaps’ Law (Vocabulary Growth Scaling)' },
+]
 
 export function CorpusStatisticsVisualizer() {
-  const state = useFigureState({
-    corpusMode: choice<'length' | 'zipf' | 'heaps'>(
-      [
-        { value: 'length', label: 'Document Length & Context Truncation' },
-        { value: 'zipf', label: 'Zipf’s Law (Term Frequency vs Rank)' },
-        { value: 'heaps', label: 'Heaps’ Law (Vocabulary Growth Scaling)' },
-      ],
-      'length',
-      { label: 'corpus profiling metric' },
-    ),
-    contextLimit: slider(256, 4096, 1024, {
-      step: 256,
-      label: 'transformer context limit (L_max)',
-    }),
-    zipfSlope: slider(0.7, 1.4, 1.0, {
-      step: 0.05,
-      label: 'Zipf power-law exponent (s)',
-    }),
-    heapsExponent: slider(0.35, 0.7, 0.52, {
-      step: 0.02,
-      label: 'Heaps law exponent (beta)',
-    }),
+  const { values, set } = useParams({
+    corpusMode: 'length' as CorpusModeOption,
+    contextLimit: 1024,
+    zipfSlope: 1.0,
+    heapsExponent: 0.52,
   })
 
-  const { corpusMode, contextLimit, zipfSlope, heapsExponent } = state
+  const { corpusMode, contextLimit, zipfSlope, heapsExponent } = values
 
   const results = useMemo(() => {
     if (corpusMode === 'length') {
@@ -87,79 +80,152 @@ export function CorpusStatisticsVisualizer() {
     }
   }, [corpusMode, contextLimit, zipfSlope, heapsExponent])
 
-  const axisX = useAxis({
-    label:
-      corpusMode === 'length'
-        ? 'Document Sequence Length (Tokens)'
-        : corpusMode === 'zipf'
-          ? 'Log10 Term Rank (1 to 1,000)'
-          : 'Log10 Total Token Volume (1k to 1M Tokens)',
-    range: corpusMode === 'length' ? [0, 5200] : corpusMode === 'zipf' ? [0, 3.2] : [3.0, 6.2],
-  })
-
-  const axisY = useAxis({
-    label:
-      corpusMode === 'length'
-        ? 'Relative Token Frequency / Density'
-        : corpusMode === 'zipf'
-          ? 'Log10 Empirical Frequency'
-          : 'Log10 Unique Vocabulary Size (Types)',
-    range: corpusMode === 'length' ? [0, 80] : corpusMode === 'zipf' ? [1.0, 5.5] : [2.0, 5.5],
-  })
+  const t = useTokens()
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'Empirical Distribution / Fitted Curve', x: results.x, y: results.y, colour: t.tab0, width: 2.5 },
+          ]),
+          points([
+            {
+              name: 'Measurement Points',
+              x: results.x,
+              y: results.y,
+              colour: corpusMode === 'length' && results.truncatedPct > 20 ? t.tab1 : t.tab0,
+              size: 7,
+            },
+          ]),
+          ...(corpusMode !== 'length'
+            ? [
+                lines([
+                  {
+                    name: 'Theoretical Reference Slope',
+                    x: results.x,
+                    y: results.baseline,
+                    colour: t.tab2,
+                    width: 1.8,
+                    dash: 'dashed',
+                  },
+                ]),
+              ]
+            : []),
+        ],
+        {
+          figure: fig,
+          title: 'Corpus Statistical Profile',
+          x: {
+            label:
+              corpusMode === 'length'
+                ? 'Document Sequence Length (Tokens)'
+                : corpusMode === 'zipf'
+                  ? 'Log10 Term Rank (1 to 1,000)'
+                  : 'Log10 Total Token Volume (1k to 1M Tokens)',
+            limits: (corpusMode === 'length' ? [0, 5200] : corpusMode === 'zipf' ? [0, 3.2] : [3.0, 6.2]) as [
+              number,
+              number,
+            ],
+          },
+          y: {
+            label:
+              corpusMode === 'length'
+                ? 'Relative Token Frequency / Density'
+                : corpusMode === 'zipf'
+                  ? 'Log10 Empirical Frequency'
+                  : 'Log10 Unique Vocabulary Size (Types)',
+            limits: (corpusMode === 'length' ? [0, 80] : corpusMode === 'zipf' ? [1.0, 5.5] : [2.0, 5.5]) as [
+              number,
+              number,
+            ],
+          },
+        },
+      ),
+    [results, corpusMode, t],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Corpus Statistics & Lexical Scaling Explorer"
-      state={state}
-      hoverReadout={false}
       caption="Profiling textual corpora tracks sequence length distributions, context window truncation loss, Zipfian word frequency dropoff, and Heaps law sublinear vocabulary growth."
-      readouts={
+      controls={
         <>
-          {corpusMode === 'length' && (
-            <>
-              <Readout label="Context Cutoff" value={`${contextLimit} tokens`} />
-              <Readout
-                label="Truncated Tail Loss"
-                value={`${results.truncatedPct.toFixed(1)}% of docs clipped`}
-                color={results.truncatedPct > 20 ? 'var(--red-600)' : 'var(--blue-600)'}
-              />
-              <Readout
-                label="Padding Efficiency"
-                value={contextLimit > 2048 ? 'High padding overhead on short texts' : 'Balanced context'}
-              />
-            </>
-          )}
-          {corpusMode === 'zipf' && (
-            <>
-              <Readout label="Power-Law Exponent (s)" value={`${zipfSlope.toFixed(2)}`} />
-              <Readout label="Hapax Legomena Mass" value="~50% of distinct words appear exactly once" />
-            </>
-          )}
-          {corpusMode === 'heaps' && (
-            <>
-              <Readout label="Heaps Growth Exponent" value={`${heapsExponent.toFixed(2)}`} />
-              <Readout
-                label="Vocab at 1M Tokens"
-                value={`~${Math.round(Math.pow(10, results.y[results.y.length - 1])).toLocaleString()} subword types`}
-              />
-            </>
-          )}
+          <Select
+            label="corpus profiling metric"
+            value={corpusMode}
+            options={CORPUS_MODE_OPTIONS}
+            onChange={(v) => set({ corpusMode: v })}
+          />
+          <NumberField
+            label="transformer context limit (L_max)"
+            value={contextLimit}
+            onChange={(v) => set({ contextLimit: v })}
+            min={256}
+            max={4096}
+            step={256}
+            integer
+          />
+          <NumberField
+            label="Zipf power-law exponent (s)"
+            value={zipfSlope}
+            onChange={(v) => set({ zipfSlope: v })}
+            min={0.7}
+            max={1.4}
+            step={0.05}
+          />
+          <NumberField
+            label="Heaps law exponent (beta)"
+            value={heapsExponent}
+            onChange={(v) => set({ heapsExponent: v })}
+            min={0.35}
+            max={0.7}
+            step={0.02}
+          />
         </>
       }
+      readouts={[
+        ...(corpusMode === 'length'
+          ? [
+              { label: 'Context Cutoff', value: `${contextLimit} tokens` },
+              {
+                label: (
+                  <span className="inline-flex items-center gap-1.5">
+                    <span
+                      aria-hidden
+                      className="size-2 shrink-0 rounded-full"
+                      style={{ background: results.truncatedPct > 20 ? t.tab7 : t.tab0 }}
+                    />
+                    {'Truncated Tail Loss'}
+                  </span>
+                ),
+                value: `${results.truncatedPct.toFixed(1)}% of docs clipped`,
+              },
+              {
+                label: 'Padding Efficiency',
+                value: contextLimit > 2048 ? 'High padding overhead on short texts' : 'Balanced context',
+              },
+            ]
+          : []),
+        ...(corpusMode === 'zipf'
+          ? [
+              { label: 'Power-Law Exponent (s)', value: `${zipfSlope.toFixed(2)}` },
+              { label: 'Hapax Legomena Mass', value: '~50% of distinct words appear exactly once' },
+            ]
+          : []),
+        ...(corpusMode === 'heaps'
+          ? [
+              { label: 'Heaps Growth Exponent', value: `${heapsExponent.toFixed(2)}` },
+              {
+                label: 'Vocab at 1M Tokens',
+                value: `~${Math.round(Math.pow(10, results.y[results.y.length - 1])).toLocaleString()} subword types`,
+              },
+            ]
+          : []),
+      ]}
     >
-      <Plot x={axisX} y={axisY} title="Corpus Statistical Profile">
-        <Curve name="Empirical Distribution / Fitted Curve" x={results.x} y={results.y} slot={0} width={2.5} />
-        <Points
-          name="Measurement Points"
-          x={results.x}
-          y={results.y}
-          slot={corpusMode === 'length' && results.truncatedPct > 20 ? 1 : 0}
-          size={7}
-        />
-        {corpusMode !== 'length' && (
-          <Curve name="Theoretical Reference Slope" x={results.x} y={results.baseline} slot={2} dashed width={1.8} />
-        )}
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

@@ -1,28 +1,174 @@
 ---
 title: 'Labelling with language models'
 kind: technique
-summary: 'A prompted language model can act as a labelling function whose answer about each unlabelled item is a noisy label. A label model combines several prompts or models by estimating their accuracies and correlations, and the result trains a smaller end model.'
-tags: [weak-supervision, large-language-models]
-aliases: ['language-model labelling functions', 'LLM annotation']
+summary: 'A prompted language model acts as a labelling function: its answer about each unlabelled item, mapped to a class or an abstention, is a noisy vote. A label model weighs several prompts or models by their estimated accuracies, and its labels train a small end model.'
+tags: [weak-supervision, large-language-models, programmatic-weak-supervision, worked-example]
+aliases: ['language-model labelling functions', 'LLM annotation', 'prompted labelling functions', 'LLM labelling']
 requires: [programmatic-weak-supervision, prompting]
-related: [label-model-estimation, data-programming]
-references: []
-status: stub
-updated: 2026-10-17
+related: [data-programming, label-model-estimation, weak-supervision-in-production, knowledge-distillation, pseudo-labelling, weak-to-strong-generalisation, constrained-decoding, classifier-calibration, distant-supervision]
+references: [smith2022, arora2022, wang2021gpt3labels, gilardi2023, pangakis2023, ratner2016, zhang2021wrench, sclar2024]
+status: draft
+updated: 2026-12-11
 ---
 
+import { PromptLabellers } from './PromptLabellers'
+
 <Definition>
-To be written.
+**Labelling with language models** uses a prompted <Gloss name="llm" /> as an annotator of unlabelled training data. A
+prompt, together with a rule that maps the model's answer to a class or to an abstention, is a
+<Gloss name="labelling-function" />. Several prompts or several models give several noisy votes per item. A label model
+estimates how accurate each one is from their agreements, and its probabilistic labels train a smaller end model
+<Cite id="smith2022" />.
 </Definition>
 
 ## Problem
 
+Training a classifier needs labelled examples, and hand labelling costs time and expert attention. Hand-written
+labelling functions in <NoteLink to="data-programming" /> cut the cost, but each one is code, and keyword rules cover
+few items. A large language model can label from a description of the task in plain language, with a few solved examples
+at most (see <NoteLink to="prompting" />).
+
+Wang et al. found that matching the performance of human labels with labels from <Gloss name="gpt-3" /> cost 50% to 96%
+less across a range of language understanding and generation tasks <Cite id="wang2021gpt3labels" />. Gilardi, Alizadeh
+and Kubli found that zero-shot ChatGPT was more accurate than crowd workers on four of five annotation tasks over 2,382
+tweets, at under USD 0.003 per annotation, about twenty times cheaper than the crowd <Cite id="gilardi2023" />.
+
+Three problems remain. A language model's labels are noisy, and their accuracy differs by task and is unknown without
+some ground truth <Cite id="pangakis2023" />. Different wordings of one prompt give different answers
+<Cite id="sclar2024" />. Calling a large model for every prediction in production is slow and expensive.
+<NoteLink to="programmatic-weak-supervision">Programmatic weak supervision</NoteLink> addresses all three: it treats
+each prompt as one noisy voter among several, estimates the voters' accuracies from their agreements, and distils the
+result into a small model.
+
 ## Mechanism
+
+**Prompted labelling functions.** Labeller $j$ is a template $c_j$, a model, and a verbaliser $v_j$ that maps the
+model's answer to a vote. With $a_j(\xvec)$ the model's answer to the prompt $c_j(\xvec)$ and $K$ classes,
+
+$$
+\lambda_j(\xvec) = v_j\LP a_j(\xvec)\RP \in \set{1, \dots, K} \cup \set{\text{abstain}}.
+$$
+
+The template holds the instruction, optional demonstrations and the item $\xvec$. The verbaliser maps "yes" to one class
+and "no" to the other, and "unsure", an answer outside the allowed set, or a top answer whose probability is below a
+threshold $\tau$ to an abstention. <NoteLink to="constrained-decoding" /> or a structured output format keeps the answer
+inside the allowed set. Smith et al. ask the model several distinct questions about each example, one per labelling
+function, and map each answer to a vote or an abstention <Cite id="smith2022" />.
+
+**Several labellers.** The labellers can be rephrasings of one prompt, prompts that ask different questions, different
+models, or prompted labellers beside ordinary keyword rules and knowledge-base lookups. Their votes on $n$ items form
+the label matrix of <NoteLink to="data-programming" />, $n$ rows and one column per labeller.
+
+**The label model.** The label model treats each labeller as a voter that, when it votes, is right with an unknown
+accuracy $\alpha_j \in (0, 1)$. Under conditional independence given the true label, the agreement rate of two labellers
+on the items both vote on depends only on their accuracies, so the accuracies follow from the agreements of three or
+more labellers without ground truth <Cite id="ratner2016" />. For a binary task with balanced classes and votes
+$\lambda_j \in \set{-1, +1}$, the posterior log-odds of an item is a weighted vote:
+
+$$
+\log\frac{\pr(y = +1 \mid \lambdavec)}{\pr(y = -1 \mid \lambdavec)} = \sum_{j:\, \lambda_j \ne \text{abstain}} \lambda_j \log\frac{\alpha_j}{1 - \alpha_j}.
+$$
+
+A labeller with accuracy 0.95 gets weight $\log 19 = 2.94$; one with accuracy 0.6 gets $\log 1.5 = 0.41$. Two prompts to
+one model share errors beyond what the true label explains, which breaks conditional independence. Declaring such a pair
+dependent removes it from the agreement equations the accuracies are fitted to; <NoteLink to="label-model-estimation" />
+covers learning the dependencies instead.
+
+**The end model.** The label model's posterior gives each item a soft label. A small classifier, such as a fine-tuned
+encoder, is trained on the items and their soft labels with a noise-aware loss. The end model reads the item's features,
+so it labels items on which every labeller abstained, and it costs a fraction of the language model at prediction time.
+The step is a form of <NoteLink to="knowledge-distillation" /> with several weak teachers.
+
+**A gold set.** A few hundred hand-labelled items measure each labeller's accuracy, the accuracy of the aggregated
+labels, and the end model's accuracy. They are not training data: they check the parts of the pipeline that agreements
+cannot <Cite id="pangakis2023" />.
+
+<PromptLabellers />
+
+The figure simulates two prompts to one model, a second model and a keyword rule. With the prompts independent
+($\rho = 0$), majority vote and both label models label 89% to 90% of items correctly, against 81% for one prompt alone.
+At $\rho = 0.6$ the label model that assumes independence estimates both prompts at 0.92 accuracy, against realised
+accuracies of 0.81 and 0.79, and its labels drop to 84%. Told that the prompts are dependent, the label model estimates
+them at 0.79 and labels 86% correctly. At $\rho = 1$ the second prompt is a copy, and the undeclared label model reduces
+to prompt 1 alone.
 
 ## Worked example
 
+A shop labels 100,000 customer messages as complaint ($+1$) or not ($-1$). Three labellers vote: prompt A to a language
+model (accuracy 0.85, votes on every message), prompt B, a rephrasing of A (accuracy 0.80, votes on every message), and
+a keyword rule that fires on "refund" (accuracy 0.95, votes on 20% of messages). The accuracies are taken as already
+estimated.
+
+**Step 1: weights.** The log-odds weights are $\log(0.85/0.15) = 1.735$ for A, $\log(0.80/0.20) = 1.386$ for B and
+$\log(0.95/0.05) = 2.944$ for the keyword rule.
+
+**Step 2: a split vote.** On a message where A votes $+1$, B votes $-1$ and the rule abstains, the log-odds are
+$1.735 - 1.386 = 0.349$, so $\pr(\text{complaint}) = 1/(1 + e^{-0.349}) = 0.586$.
+
+**Step 3: agreement.** Where A and B both vote $+1$ and the rule abstains, the log-odds are $1.735 + 1.386 = 3.121$ and
+$\pr(\text{complaint}) = 0.958$.
+
+**Step 4: the rule against the prompts.** Where A and B vote $-1$ and the rule votes $+1$, the log-odds are
+$-3.121 + 2.944 = -0.177$ and $\pr(\text{complaint}) = 0.456$: the message is labelled not a complaint, narrowly.
+
+**Step 5: dependent prompts.** Suppose B almost always repeats A, so B carries no evidence beyond A. The correct
+posterior then counts A alone. In step 3 it is $0.85$, not $0.958$: the independent model is overconfident. In step 4 it
+is $1/(1 + e^{-(2.944 - 1.735)}) = 0.770$, and the label flips to complaint. Counting one opinion twice changes
+decisions, not only confidences.
+
+**Step 6: checking an accuracy.** A gold set of $n = 300$ hand-labelled messages estimates A's accuracy of 0.85 with
+<NoteLink to="standard-error">standard error</NoteLink> $\sqrt{0.85 \times 0.15 / 300} = 0.021$, so the 95% interval is
+about $0.85 \pm 0.04$.
+
 ## Cost
+
+The cost is dominated by tokens processed once per labelling run. With a prompt of about 400 tokens (instruction, three
+demonstrations and the message) and a five-token answer, two prompts over 100,000 messages read 80 million input tokens.
+At an assumed price of USD 0.50 per million input tokens, that is USD 40; the price changes by provider and year, and
+the token count is what scales. Hand labelling the same messages at 20 seconds each takes 556 hours. The 300-message
+gold set takes under two hours.
+
+Every change to a prompt, the model version or the label definition repeats
+the run. The end model's cost per prediction is that of a small classifier, independent of the language model. The label
+model fits in seconds on the label matrix.
 
 ## Trade-offs
 
+- **Distilled end model or direct prompting.** Prompting the language model at prediction time avoids training, needs no
+  labelling run, and adapts to new label definitions by editing the prompt. A distilled end model is cheaper, faster and
+  fixed, and it can exceed the language model on the task because it learns from many labelled items and from features
+  no prompt mentions. Smith et al. report that prompted labelling functions combined by a label model reduced errors by
+  19.5% on average relative to zero-shot prompting on the <NoteLink to="weak-supervision-benchmarks">WRENCH</NoteLink>
+  benchmark <Cite id="smith2022" />.
+- **Label model or majority vote.** Majority vote needs no fitting and is a strong baseline on WRENCH
+  <Cite id="zhang2021wrench" />. A label model gains when accuracies differ a lot, as between a cautious keyword rule
+  and a model that answers everything, and loses when undeclared dependencies mislead it.
+- **More prompts or more models.** Rephrasings of one prompt to one model share most of their errors. Different
+  questions, different model families and non-language-model labellers add more independent evidence per call.
+- **Language model labels or human labels.** Wang et al. found that combining GPT-3 labels with human labels did better
+  than either alone under a limited labelling budget
+  <Cite id="wang2021gpt3labels" />. Humans label the gold set and the cases the labellers disagree on most.
+
 ## Pitfalls
+
+- **Shared errors look like accuracy.** Labellers that err together agree more than independence allows, and the label
+  model rates them too highly (figure). Prompts to one model, and models trained on overlapping data, share errors on
+  hard or ambiguous items.
+- **Errors common to every labeller are invisible.** If every labeller misreads the same kind of item, agreements say
+  nothing about it, and the label model is confidently wrong. Only the gold set reveals such errors
+  <Cite id="pangakis2023" />.
+- **The label definition drifts.** A prompt encodes the annotator's guidelines in prose. A model that reads "complaint"
+  more broadly than the guidelines intend is consistently wrong in one direction, which no aggregation corrects.
+- **Stated confidence is not a probability.** A verbalised confidence or an answer-token probability needs
+  <NoteLink to="classifier-calibration" /> on the gold set before it is used as a threshold for abstaining.
+- **Contaminated evaluation.** A model may have seen a public benchmark's labels in pretraining, which inflates its
+  labelling accuracy on that benchmark (see <NoteLink to="benchmark-contamination" />). Accuracy on private data is the
+  relevant number.
+- **Unpinned models.** A hosted model updated between runs changes its labels. Recording the model version, the prompts
+  and the raw answers makes a labelling run reproducible.
+
+Labelling with language models is one of several ways to use a strong model's outputs as training labels.
+<NoteLink to="pseudo-labelling" /> uses a model's own predictions on unlabelled data, and
+<NoteLink to="weak-to-strong-generalisation" /> studies a strong model trained on a weaker model's labels.
+<NoteLink to="weak-supervision-in-production" /> describes Ask Me Anything, which applies the same aggregation to many
+prompts at prediction time <Cite id="arora2022" />.

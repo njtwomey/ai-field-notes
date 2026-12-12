@@ -33,8 +33,10 @@ references:
     rifkin2004defense,
   ]
 status: draft
-updated: 2026-09-30
+updated: 2026-12-11
 ---
+
+import { PairwiseVoting } from './PairwiseVoting'
 
 <Definition>
 For $K$ classes, **one-versus-one** trains a binary classifier $f_{ij}$ for every pair $i < j$, using only the training
@@ -97,9 +99,12 @@ answer there is arbitrary, and the classifier is called **incompetent** for that
 them only while every competent classifier, one that involves $y$, is right. One wrong competent classifier leaves $y$
 with $K - 2$ votes, and the incompetent votes decide whether another class reaches $K - 2$ or more.
 
-**Ties.** Several classes can share the maximum vote, most often when the pairwise answers form a cycle ($i$ beats
-$j$, $j$ beats $k$, $k$ beats $i$). Common tie-breaks are the class prior, the sum of the pairwise scores
-$\sum_{j \ne i} r_{ij}$, or the coupled probabilities below.
+**Ties.** Several classes can share the maximum vote, most often when the pairwise answers form a cycle ($i$ beats $j$,
+$j$ beats $k$, $k$ beats $i$). Common tie-breaks are the class prior, the sum of the pairwise scores
+$\sum_{j \ne i} r_{ij}$, or the coupled probabilities below. For $K \le 4$ an untied winner has always won all $K - 1$
+of its contests. The votes sum to $K(K-1)/2$, and a unique maximum $v$ with every other class at $v - 1$ or less needs
+$v + (K - 1)(v - 1) \ge K(K-1)/2$. For $K = 4$ this reads $4v \ge 9$, so $v = 3$; for $K = 3$ it reads $3v \ge 5$, so
+$v = 2$. With three or four classes, max-wins therefore either finds a class that beat every other class or ties.
 
 ### Pairwise coupling
 
@@ -164,9 +169,10 @@ $$
 $$
 
 with $b = \pvec^\tr\Qmat\pvec$ the optimal value. Wu, Lin and Weng showed that its solution is non-negative, so the
-dropped constraints hold. One $K \times K$ solve replaces an iteration. LIBSVM applies it to pairwise probabilities
-obtained by fitting a <NoteLink to="platt-scaling">Platt sigmoid</NoteLink> to each pairwise <Gloss name="svm" />'s
-decision values <Cite id="chang2011" />.
+dropped constraints hold. One $K \times K$ solve replaces an iteration. LIBSVM reaches the same point by a fixed-point
+iteration that stops at a tolerance of $0.005/K$, so its output can differ from the exact solution in the third decimal
+place. LIBSVM applies it to pairwise probabilities obtained by fitting a <NoteLink to="platt-scaling">Platt
+sigmoid</NoteLink> to each pairwise <Gloss name="svm" />'s decision values <Cite id="chang2011" />.
 
 <Derivation title="The quadratic form of the Wu–Lin–Weng criterion">
 Each unordered pair $\set{i, j}$ appears twice in the double sum, as $(r_{ji}p_i - r_{ij}p_j)^2$ and as
@@ -251,6 +257,31 @@ by about $0.01$ in each probability.
 **Decision DAG.** With the list $(1, 2, 3, 4)$: $f_{14}$ gives $0.90$, so 4 leaves; $f_{13}$ gives $0.45$, so 1 leaves;
 $f_{23}$ gives $0.70$, so the DAG predicts class 2 after three tests. Over all $24$ orderings of the list, classes 1, 2
 and 3 each win $8$ times. The DAG resolves the tie by the order of the list, not by the evidence.
+
+## Interactive: where the votes tie
+
+<PairwiseVoting />
+
+The figure runs one-versus-one with a ridge-penalised <NoteLink to="logistic-regression">logistic regression</NoteLink>
+as the binary learner, on four Gaussian classes of 20 points each with standard deviation 1.2. Each dashed line is the
+boundary of one pairwise classifier, the set where $r_{ij} = \frac12$. Each line was fitted to separate its own two
+classes and is extended across the whole plane.
+
+With four classes the votes tie exactly where no class wins all three of its contests, and that happens only where the
+answers of three pairwise classifiers form a cycle. The linear boundaries of classes $i$, $j$ and $k$, in general
+position, cut the plane into seven regions, one for each pattern of three answers but one. When the triangle the lines
+enclose carries a cyclic pattern, the cycle is confined to that triangle. Otherwise two of the six outer regions carry
+the two cyclic patterns, and these regions widen with distance from the triangle. Exact pairwise probabilities produce
+no cycle at all, because their answers order the classes by $p_k$. At the default settings the votes tie on 2.4% of the
+plotted plane, and the four rules disagree on 3.0% of it; everywhere else they predict the same class. The largest tied
+region lies below class 2, far from all training data, where the classifiers for classes 1, 2 and 3 extrapolate. At the
+diamond there, $r_{12} = 0.14$, $r_{13} = 0.72$ and $r_{23} = 0.36$: class 2 beats class 1, class 1 beats class 3, and
+class 3 beats class 2. The votes are $(2, 2, 2, 0)$. The DAG with the list $(1, 2, 3, 4)$ tests the pairs 1–4, 1–3 and
+1–2 and predicts class 2. Coupling gives $\pvec = (0.23, 0.42, 0.33, 0.02)$ and also predicts class 2.
+
+The training accuracies of the four rules lie between 75.0% and 77.5%, a difference of two of the 80 training points.
+Highlighting a pair shows that the boundary of classes 1 and 3 runs through the clusters of classes 2 and 4, where that
+classifier is incompetent: it splits each of those clusters between classes 1 and 3.
 
 ## Cost
 

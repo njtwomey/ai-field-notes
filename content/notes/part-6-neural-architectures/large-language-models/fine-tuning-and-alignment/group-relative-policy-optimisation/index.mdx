@@ -3,13 +3,13 @@ title: Group relative policy optimisation
 kind: technique
 summary: 'GRPO is PPO without a value network. It samples $G$ responses per prompt, gives every token of response $i$ the advantage $(r_i - \bar r)/s_r$, its reward standardised within the group, and maximises a clipped importance-ratio objective, optionally with a KL penalty to a reference.'
 tags: [reinforcement-learning, policy-methods, language-models, large-language-models, fine-tuning, reasoning, worked-example]
-aliases: [GRPO, group relative policy optimization, group-relative advantage, critic-free policy optimisation, Dr. GRPO, DAPO, clip-higher, dynamic sampling, token-level loss, overlong reward shaping, RLOO, REINFORCE leave-one-out, global advantage normalisation, k3 estimator, GRPOTrainer]
+aliases: [GRPO, group relative policy optimization, group-relative advantage, critic-free policy optimisation, Dr. GRPO, DAPO, clip-higher, dynamic sampling, token-level loss, overlong reward shaping, RLOO, REINFORCE leave-one-out, global advantage normalisation, k3 estimator]
 requires: [trust-region-and-proximal-policy-optimisation, policy-gradient-theorem]
 partOf: [adapting-pretrained-language-models]
-related: [actor-critic, score-function-estimator, kullback-leibler-divergence, reinforcement-learning-from-human-feedback, direct-preference-optimisation]
-references: [shao2024grpo, deepseek2025r1, liu2025drgrpo, yu2025dapo, ahmadian2024, kool2019, hu2025reinforcepp, hu2025orz, schulman2020kl, tang2025kl, cui2025, hf2026trlgrpo, sheng2025, hu2024openrlhf, kwon2023]
+related: [actor-critic, score-function-estimator, kullback-leibler-divergence, reinforcement-learning-from-human-feedback, direct-preference-optimisation, training-reasoning-models]
+references: [shao2024grpo, deepseek2025r1, liu2025drgrpo, yu2025dapo, ahmadian2024, kool2019, hu2025reinforcepp, hu2025orz, schulman2020kl, tang2025kl, cui2025, hf2026trlgrpo, kwon2023]
 status: draft
-updated: 2026-10-07
+updated: 2026-12-06
 ---
 
 <Definition>
@@ -41,7 +41,9 @@ makes that prediction harder still <Cite id="deepseek2025r1" />.
 
 With a programmatic reward, as in <NoteLink to="reinforcement-learning-with-verifiable-rewards">reinforcement learning
 with verifiable rewards</NoteLink>, the reward model is not needed either. GRPO removes the critic. Only the policy is
-trained, and the reference is kept only if the KL term is used.
+trained, and the reference is kept only if the KL term is used. GRPO against answer checkers was the reinforcement
+learning stage of DeepSeek-R1 <Cite id="deepseek2025r1" />, and
+<NoteLink to="training-reasoning-models">training reasoning models</NoteLink> covers the whole recipe of such models.
 
 ## Mechanism
 
@@ -94,7 +96,7 @@ model, which scores each reasoning step, gives each token the sum of the standar
 ### The clipped objective
 
 Sampling $G$ long responses per prompt is the expensive part of a step. The clipped ratio of
-<NoteLink to="trust-region-and-proximal-policy-optimisation">PPO</NoteLink> lets one batch of samples support several
+<NoteLink to="proximal-policy-optimisation">PPO</NoteLink> lets one batch of samples support several
 gradient steps: once a token's probability has moved by a factor $1 \pm \varepsilon$ in the direction its advantage
 favours, the clip stops that token from pushing further. On the first gradient step after sampling,
 $\pi_{\thetavec} = \pi_{\text{old}}$, every $\rho_{i,t} = 1$, the clip is inactive, and the gradient of $J$ is the
@@ -290,42 +292,8 @@ TRL logs each of these under the name in brackets <Cite id="hf2026trlgrpo" />.
 
 ## Tools
 
-- **TRL** provides `GRPOTrainer`. A reward function receives the completions and any dataset columns as keyword
-  arguments and returns one float per completion. Options select the loss aggregation (`loss_type`: `"grpo"`,
-  `"dr_grpo"`, `"dapo"` and others), the reward scaling (`scale_rewards`: per group, per batch or none), the upper clip
-  (`epsilon_high`) and generation with vLLM (`use_vllm`, in the training process or as a separate server)
-  <Cite id="hf2026trlgrpo" />.
-- **verl** is the open-source implementation of HybridFlow, a framework for reinforcement learning on language models
-  <Cite id="sheng2025" />. It implements PPO, GRPO, DAPO, RLOO, <Gloss name="reinforce" />++ and Dr. GRPO, with vLLM or
-  SGLang for rollouts. DAPO was built on it <Cite id="yu2025dapo" />.
-- **OpenRLHF** schedules the policy, reference, reward and critic models across <Gloss name="gpu" plural /> with Ray and
-  generates with vLLM. It implements PPO, REINFORCE++, RLOO, GRPO and Dr. GRPO <Cite id="hu2024openrlhf" />.
-
-A minimal TRL run with a verifier reward, Dr. GRPO's loss and DAPO's upper clip, in the API documented at the time of
-writing:
-
-```python
-from datasets import load_dataset
-from trl import GRPOConfig, GRPOTrainer
-
-def correct(completions, answer, **kwargs):
-    # 1.0 when the text after the last "Answer:" equals the reference answer, else 0.0.
-    return [1.0 if c.rsplit("Answer:", 1)[-1].strip() == a else 0.0 for c, a in zip(completions, answer)]
-
-dataset = load_dataset("json", data_files="train.jsonl", split="train")  # columns: prompt, answer
-config = GRPOConfig(
-    output_dir="grpo-run",
-    num_generations=8,         # G
-    beta=0.0,                  # no KL term, no reference model
-    loss_type="dr_grpo",
-    scale_rewards=False,       # advantage r_i - mean(r)
-    epsilon_high=0.28,
-    max_completion_length=1024,
-    use_vllm=True,
-)
-trainer = GRPOTrainer(model="Qwen/Qwen2.5-0.5B-Instruct", reward_funcs=correct, args=config, train_dataset=dataset)
-trainer.train()
-```
+The libraries that implement GRPO and its variants, with rollouts generated by an inference engine, are listed in
+<NoteLink to="adapting-pretrained-language-models">adapting pretrained language models</NoteLink>.
 
 ## Cost
 

@@ -5,20 +5,75 @@ summary: 'Learning values from sampled experience without a model: Monte Carlo a
 tags: [reinforcement-learning, temporal-difference, monte-carlo]
 aliases: []
 requires: [bellman-equations, markov-decision-process]
-related: [value-based-methods, markov-decision-processes-and-dynamic-programming]
-references: []
-status: stub
-updated: 2026-10-17
+partOf: [reinforcement-learning]
+related: [value-based-methods, markov-decision-processes-and-dynamic-programming, policy-methods]
+references: [sutton2018, sutton1988]
+status: draft
+updated: 2026-12-05
 ---
 
 <Definition>
-To be written.
+Monte Carlo and temporal-difference (TD) learning estimate the <Gloss name="value-function">value function</Gloss> of a
+policy from sampled episodes, without a model of the environment. Monte Carlo methods average the complete returns that
+follow each state. TD methods move each estimate towards a target built from observed rewards and the current estimate
+of a later state, which is called bootstrapping <Cite id="sutton1988" />. The methods between the two, and their
+behaviour when values are approximated by features, make up the core of model-free prediction <Cite id="sutton2018" />.
 </Definition>
 
 ## What it is for
 
+<NoteLink to="markov-decision-processes-and-dynamic-programming">Dynamic programming</NoteLink> computes value functions
+exactly, but it needs the transition probabilities and rewards of the Markov decision process and a sweep over every
+state. Most problems supply neither: an agent can only act and observe. The methods of this topic learn the same values
+from that experience alone. They are the evaluation step of every model-free control algorithm.
+<NoteLink to="sarsa">Sarsa</NoteLink> and <NoteLink to="q-learning">Q-learning</NoteLink> are TD control, the critics of
+<NoteLink to="actor-critic">actor-critic</NoteLink> methods are TD predictors, and the advantage estimates of
+<Gloss name="ppo" /> are $\lambda$-weighted sums of TD errors.
+
 ## Main ideas
+
+**Averaging returns.** The value $v_\pi(s)$ is the expected return from $s$, and an average of observed returns
+estimates it without bias. <NoteLink to="monte-carlo-prediction-and-control">Monte Carlo prediction and
+control</NoteLink> develops first-visit and every-visit averaging, control with exploring starts or $\varepsilon$-soft
+policies, and <Gloss name="ope">off-policy evaluation</Gloss> by <NoteLink to="importance-sampling">importance
+sampling</NoteLink>. Monte Carlo needs complete episodes and suffers the variance of the whole return.
+
+**Bootstrapping.** <NoteLink to="temporal-difference-learning">Temporal-difference learning</NoteLink> replaces the
+return by one reward plus the discounted estimate of the next state, $R_{t+1} + \gamma V(S_{t+1})$. The target is biased
+by the current estimates but has far lower variance, and it is available after every step. TD(0) is stochastic
+approximation of the Bellman equation. On a fixed batch of data it finds the values of the maximum-likelihood Markov
+model, where Monte Carlo finds the sample averages.
+
+**A spectrum of targets.** <NoteLink to="n-step-bootstrapping">$n$-step returns</NoteLink> use $n$ rewards before
+bootstrapping, and $n$ moves the target from TD(0) to Monte Carlo. The
+<NoteLink to="eligibility-traces">$\lambda$-return</NoteLink> averages all $n$-step returns with geometric weights, and
+eligibility traces compute its update online with one trace per state or weight. An intermediate $n$ or $\lambda$
+usually learns fastest. <NoteLink to="random-walk-prediction">Prediction on a random walk</NoteLink> compares the whole
+family on one task with known values.
+
+**Approximation and its limits.** With features in place of a table, semi-gradient TD still converges on-policy, to a
+fixed point whose error is bounded by a multiple of the best fit's. Combining function approximation, bootstrapping and
+off-policy data can diverge. <NoteLink to="function-approximation-and-the-deadly-triad">Function approximation and the
+deadly triad</NoteLink> derives the fixed point, shows Baird's counterexample and describes gradient-TD and emphatic
+remedies.
 
 ## How the notes fit together
 
+Start with Monte Carlo prediction, the method with the fewest assumptions, then temporal-difference learning, which
+introduces bootstrapping and the bias-variance trade-off. The $n$-step note follows, and eligibility traces build on it.
+The random-walk example needs all three. The function-approximation note needs only TD learning and
+<NoteLink to="linear-regression">linear regression</NoteLink>, and it is the bridge to deep value-based methods.
+
 ## Prerequisites and next steps
+
+The notes assume the <NoteLink to="markov-decision-process">Markov decision process</NoteLink> and the
+<NoteLink to="bellman-equations">Bellman equations</NoteLink>, and some familiarity with
+<NoteLink to="monte-carlo-integration">Monte Carlo integration</NoteLink> and
+<NoteLink to="stochastic-gradient-descent-for-linear-models">stochastic gradient descent</NoteLink>.
+
+The topic leads in three directions. <NoteLink to="value-based-methods">Value-based methods</NoteLink> turn TD
+prediction into control and scale it with neural networks, starting from <NoteLink to="deep-q-network">deep
+Q-networks</NoteLink>, whose target networks and replay answer the deadly triad. <NoteLink to="policy-methods">Policy
+methods</NoteLink> use TD critics and <NoteLink to="generalised-advantage-estimation">generalised advantage
+estimation</NoteLink>. <NoteLink to="off-policy-evaluation-in-reinforcement-learning">Off-policy evaluation</NoteLink>
+extends the importance-sampling estimators of Monte Carlo to logged data.

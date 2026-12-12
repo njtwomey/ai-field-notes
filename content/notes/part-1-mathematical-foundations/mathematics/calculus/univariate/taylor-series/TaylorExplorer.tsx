@@ -1,20 +1,18 @@
-import { useMemo } from 'react'
+import { useCallback, useMemo, useState } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  Curve,
-  Figure,
-  formatNumber,
-  Handle,
-  int,
-  Plot,
-  Points,
-  Readout,
-  slider,
-  useAxis,
-  useFigureState,
-  variants,
-} from 'aifn-render'
-import { linspace, toFlat } from 'aifn-compute/foundation/tensor'
-import { logFactorial } from 'aifn-compute/numerics/special'
+  DraggableLine,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  Select,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { lfactorial } from 'omai-engine/numerics/special'
+import { linspace, toFlat } from 'omai-engine/tensor'
 
 type Fn = {
   label: string
@@ -26,6 +24,10 @@ type Fn = {
 }
 
 type FnId = 'sin' | 'exp' | 'log' | 'geometric'
+
+const MAX_ORDER = 15
+/** k! for k = 0, …, MAX_ORDER + 1, from one vector call of log k!. */
+const FACTORIAL = toFlat(lfactorial(Array.from({ length: MAX_ORDER + 2 }, (_, k) => k))).map(Math.exp)
 
 const FUNCTIONS: Record<FnId, Fn> = {
   sin: {
@@ -40,7 +42,7 @@ const FUNCTIONS: Record<FnId, Fn> = {
     label: 'log(1 + x)',
     f: (x) => (x > -1 ? Math.log1p(x) : NaN),
     // d^k/dx^k log(1 + x) = (−1)^{k−1} (k − 1)! / (1 + x)^k for k ≥ 1.
-    derivative: (k, a) => (k === 0 ? Math.log1p(a) : ((-1) ** (k - 1) * Math.exp(logFactorial(k - 1))) / (1 + a) ** k),
+    derivative: (k, a) => (k === 0 ? Math.log1p(a) : ((-1) ** (k - 1) * FACTORIAL[k - 1]) / (1 + a) ** k),
     domain: [-0.99, 3],
     a: [-0.5, 1.5],
   },
@@ -48,32 +50,26 @@ const FUNCTIONS: Record<FnId, Fn> = {
     label: '1 / (1 − x)',
     f: (x) => 1 / (1 - x),
     // d^k/dx^k (1 − x)^{−1} = k! / (1 − x)^{k+1}.
-    derivative: (k, a) => Math.exp(logFactorial(k)) / (1 - a) ** (k + 1),
+    derivative: (k, a) => FACTORIAL[k] / (1 - a) ** (k + 1),
     domain: [-2.5, 0.95],
     a: [-1.5, 0.5],
   },
 }
 
+const FN_IDS = Object.keys(FUNCTIONS) as FnId[]
+
 /** A function and its Taylor polynomial of order n about a. */
 export function TaylorExplorer() {
-  const state = useFigureState({
-    name: variants(
-      Object.fromEntries(
-        (Object.keys(FUNCTIONS) as FnId[]).map((k) => {
-          const f = FUNCTIONS[k]
-          const a = slider(f.a[0], f.a[1], 0, { step: 0.05, label: 'expansion point a' })
-          return [k, { label: f.label, params: { a } }]
-        }),
-      ) as Record<FnId, { label: string; params: { a: ReturnType<typeof slider> } }>,
-      { choiceLabel: 'function' },
-    ),
-    order: int(3, { min: 0, max: 15, step: 1, label: 'order n', format: (v) => String(v) }),
-  })
-  const fn = FUNCTIONS[state.name.key]
-  const centre = state.name.values.a
+  const tokens = useTokens()
+  const { values, set } = useParams({ name: 'sin' as FnId, order: 3 })
+  // Each function keeps its own expansion point, on its own range.
+  const [centres, setCentres] = useState<Record<FnId, number>>({ sin: 0, exp: 0, log: 0, geometric: 0 })
+  const fn = FUNCTIONS[values.name]
+  const centre = centres[values.name]
+  const setCentre = (v: number) => setCentres((c) => ({ ...c, [values.name]: v }))
 
   const r = useMemo(() => {
-    const coef = Array.from({ length: state.order + 1 }, (_, k) => fn.derivative(k, centre) / Math.exp(logFactorial(k)))
+    const coef = Array.from({ length: values.order + 1 }, (_, k) => fn.derivative(k, centre) / FACTORIAL[k])
     const taylor = (x: number) => coef.reduce((s, c, k) => s + c * (x - centre) ** k, 0)
     const xs = toFlat(linspace(fn.domain[0], fn.domain[1], 400))
     const fy = xs.map(fn.f)
@@ -81,39 +77,83 @@ export function TaylorExplorer() {
     const lo = Math.min(...finite)
     const hi = Math.max(...finite)
     const pad = 0.3 * (hi - lo || 1)
-    const series = [
-      { name: fn.label, x: xs, y: fy, slot: 0 },
-      { name: `order ${state.order} Taylor polynomial`, x: xs, y: xs.map(taylor), slot: 1, dashed: true },
-      { name: 'expansion point', x: [centre], y: [fn.f(centre)], emphasis: true },
-    ] as const
     const at = centre + 0.5
     return {
-      series,
+      xs,
+      fy,
+      ty: xs.map(taylor),
       yRange: [lo - pad, hi + pad] as [number, number],
       errorAt: at,
       error: Math.abs(fn.f(at) - taylor(at)),
     }
-  }, [fn, state.order, centre])
+  }, [fn, values.order, centre])
 
-  const xAxis = useAxis({ label: 'x', range: fn.domain })
-  const yAxis = useAxis({ label: 'y', range: r.yRange })
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: fn.label, x: r.xs, y: r.fy, colour: tokens.tab0 },
+            { name: `order ${values.order} Taylor polynomial`, x: r.xs, y: r.ty, colour: tokens.tab1, dash: 'dashed' },
+          ]),
+          points([{ name: 'expansion point', x: [centre], y: [fn.f(centre)], colour: tokens.fg }]),
+        ],
+        { figure: fig, x: { label: 'x', limits: fn.domain }, y: { label: 'y', limits: r.yRange } },
+      ),
+    [fn, r, values.order, centre, tokens],
+  )
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Polynomials that hug a function"
-      state={state}
       caption="The dashed curve matches the function's value and first n derivatives at the expansion point. Raise the order and the match extends further. For log(1 + x) and 1/(1 − x) it never extends past the nearest singularity, however high the order. Drag the vertical line labelled a, or use the slider, to move the expansion point."
-      readouts={
+      controls={
         <>
-          <Readout label={`error at a + 0.5 = ${formatNumber(r.errorAt)}`} value={formatNumber(r.error)} />
+          <Select
+            label="function"
+            value={values.name}
+            onChange={(v) => set({ name: v })}
+            options={FN_IDS.map((k) => ({ value: k, label: FUNCTIONS[k].label }))}
+          />
+          <NumberField
+            label="expansion point a"
+            value={centre}
+            onChange={setCentre}
+            min={fn.a[0]}
+            max={fn.a[1]}
+            step={0.05}
+          />
+          <NumberField
+            label="order n"
+            value={values.order}
+            onChange={(v) => set({ order: v })}
+            min={0}
+            max={MAX_ORDER}
+            step={1}
+            integer
+            format={(v) => String(v)}
+          />
         </>
       }
+      readouts={[{ label: `error at a + 0.5 = ${formatNumber(r.errorAt)}`, value: formatNumber(r.error) }]}
     >
-      <Plot x={xAxis} y={yAxis} height={320}>
-        <Curve {...r.series[0]} />
-        <Curve {...r.series[1]} />
-        <Points {...r.series[2]} />
-        <Handle {...state.handle('name.a', { label: 'a' })} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart
+        aspect={2.25}
+        narrowAspect={1.4}
+        build={build}
+        overlay={
+          <DraggableLine
+            axis="x"
+            value={centre}
+            onChange={setCentre}
+            min={fn.a[0]}
+            max={fn.a[1]}
+            step={0.05}
+            label="a"
+          />
+        }
+      />
+    </FigureFrame>
   )
 }

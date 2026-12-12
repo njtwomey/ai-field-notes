@@ -1,147 +1,200 @@
-import { useMemo, useState } from 'react'
-import { cmaEs, type CmaEsState } from 'aifn-compute/optim/derivative-free'
-import { rastrigin, type TestFunction } from 'aifn-methods/data/objectives'
-import { stream } from 'aifn-compute/foundation/random'
-import { tensor, toFlat, type Tensor } from 'aifn-compute/foundation/tensor'
-import { trace } from 'aifn-compute/foundation/trace'
-import {
-  ControlRow,
-  Curve,
-  Figure,
-  formatNumber,
-  Player,
-  Plot,
-  Plots,
-  Points,
-  Raster,
-  Readout,
-  Slider,
-  useAxis,
-} from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import palette from '@design/palette.json'
+import { rastrigin, type TestFunction } from 'omai-engine/datasets'
+import { cmaesAlgorithm } from 'omai-engine/optim'
+import { add, log10, tensor, toFlat, type Value } from 'omai-engine/tensor'
+import { iterate } from 'omai-engine/trace'
+import { cartesian, heatmap, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, Player, ResponsiveChart, useParams, usePlayback, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
 
 type Surface = { x: number[]; y: number[]; z: number[][] }
+type Vec = [number, number]
 
+/** log₁₀(1 + f) on an n × n grid over the function's search box, from one batched call of the test function. */
 function surfaceOf(fn: TestFunction, n = 90): Surface {
-  const [x0, y0] = toFlat(fn.lo)
-  const [x1, y1] = toFlat(fn.hi)
+  const [[x0, x1], [y0, y1]] = fn.bounds
   const x = Array.from({ length: n }, (_, i) => x0 + ((x1 - x0) * i) / (n - 1))
   const y = Array.from({ length: n }, (_, i) => y0 + ((y1 - y0) * i) / (n - 1))
-  const z = y.map((yi) => x.map((xj) => Math.log10(1 + fn.value(tensor([xj, yi])))))
+  const points = y.flatMap((yi) => x.map((xj) => [xj, yi]))
+  const values = toFlat(log10(add(1, fn.f(tensor(points)))))
+  const z = y.map((_, i) => values.slice(i * n, (i + 1) * n))
   return { x, y, z }
 }
 
-function pathOf(series: Tensor): { xs: number[]; ys: number[] } {
-  const data = toFlat(series)
-  const kept = series.shape[0]
-  return {
-    xs: Array.from({ length: kept }, (_, k) => data[2 * k]),
-    ys: Array.from({ length: kept }, (_, k) => data[2 * k + 1]),
-  }
-}
+const clip = (v: number, [lo, hi]: Vec) => Math.min(Math.max(v, lo), hi)
+const ends = (axis: number[]): Vec => [axis[0], axis[axis.length - 1]]
 
 const RASTRIGIN = rastrigin()
+const GENERATIONS = 120
+const FLOOR = 1e-12
+
+type Generation = { mean: Vec; best: number; sigma: number; population: Vec[] }
+
+/**
+ * The engine's CMA-ES from (3, 3) with 12 offspring per generation. Its state keeps the mean, the step size and the
+ * best value but not the offspring, so the objective records every point it is asked to evaluate: the points evaluated
+ * while the run moves from one state to the next are that generation's population (the first state's one evaluation
+ * is the start itself).
+ */
+function runCmaEs(sigma: number, seed: number): Generation[] {
+  const evaluated: Vec[] = []
+  const f = (x: Value) => {
+    const [a, b] = toFlat(x)
+    evaluated.push([a, b])
+    return RASTRIGIN.f(x)
+  }
+  const alg = cmaesAlgorithm((x) => f(x as Value), [3, 3], { sigma0: sigma, popSize: 12 })
+  const out: Generation[] = []
+  let seen = 0
+  for (const { t, state } of iterate(alg, { maxSteps: GENERATIONS, seed })) {
+    out.push({
+      mean: [state.mean[0], state.mean[1]],
+      best: state.value,
+      sigma: state.sigma,
+      population: t === 0 ? [] : evaluated.slice(seen),
+    })
+    seen = evaluated.length
+  }
+  return out
+}
 
 export function CmaEsExplorer() {
-  const [sigma, setSigma] = useState(2.0)
-  const [seed, setSeed] = useState(1)
-  const [step, setStep] = useState(0)
+  const tokens = useTokens()
+  const { values: state, set } = useParams({ sigma: 2.0, seed: 1 })
 
-  const surface = useMemo(() => surfaceOf(RASTRIGIN, 100), [])
-
-  const t = useMemo(
-    () =>
-      trace(cmaEs(RASTRIGIN.value, { sigma, populationSize: 12 }), { x0: [3, 3] }, 120, {
-        record: {
-          'f(mean)': (s) => s.value,
-          'best f': (s) => s.bestValue,
-          'step size σ': (s) => s.sigma,
-          x: (s) => s.x,
-        },
-        stream: stream(`cmaes-${seed}`),
-      }),
-    [sigma, seed],
-  )
-
-  const totalSteps = t.steps.length
-  const currentStep = Math.min(step, totalSteps - 1)
-  const currentState = t.steps[currentStep] as CmaEsState
-
-  const path = useMemo(() => pathOf(t.series.x), [t])
-  const clip = (v: number, a: readonly number[]) => Math.min(Math.max(v, a[0]), a[a.length - 1])
-
-  const soFar = useMemo(
-    () => ({
-      x: path.xs.slice(0, currentStep + 1).map((v) => clip(v, surface.x)),
-      y: path.ys.slice(0, currentStep + 1).map((v) => clip(v, surface.y)),
-    }),
-    [path, currentStep, surface],
-  )
-
-  const popXY = useMemo(() => {
-    if (!currentState.population) return { x: [], y: [] }
-    const p = toFlat(currentState.population)
-    const px: number[] = []
-    const py: number[] = []
-    for (let i = 0; i < p.length; i += 2) {
-      px.push(clip(p[i], surface.x))
-      py.push(clip(p[i + 1], surface.y))
+  const landscape = useMemo(() => {
+    const s = surfaceOf(RASTRIGIN, 100)
+    return {
+      xBox: ends(s.x),
+      yBox: ends(s.y),
+      layer: heatmap(s.z, { x: s.x, y: s.y, ramp: palette.sequential, label: 'log₁₀(1 + f)' }),
     }
-    return { x: px, y: py }
-  }, [currentState, surface])
+  }, [])
+  const run = useMemo(() => runCmaEs(state.sigma, state.seed), [state.sigma, state.seed])
 
-  const bestSeries = useMemo(() => toFlat(t.series['best f']), [t])
-  const iterIndices = useMemo(() => Array.from(t.index), [t])
+  const totalSteps = run.length
+  const playback = usePlayback(totalSteps)
+  const currentStep = Math.min(playback.frame, totalSteps - 1)
+  const current = run[currentStep]
 
-  const xPlot = useAxis({ label: 'x₀', range: [surface.x[0], surface.x[surface.x.length - 1]] })
-  const yPlot = useAxis({ label: 'x₁', equal: xPlot, range: [surface.y[0], surface.y[surface.y.length - 1]] })
-  const xGen = useAxis({ label: 'generation' })
-  const yMetric = useAxis({ label: 'best f(x) (log scale)', log: true, range: [1e-12, 1e2] })
+  const { xBox, yBox } = landscape
+
+  const buildSearch = useCallback(
+    (fig: Figure) => {
+      const soFar = run.slice(0, currentStep + 1)
+      return cartesian(
+        [
+          landscape.layer,
+          points([{ name: 'global minimum (0, 0)', x: [0], y: [0], colour: tokens.fg, size: 8 }]),
+          lines([
+            {
+              name: 'mean path',
+              x: soFar.map((g) => clip(g.mean[0], xBox)),
+              y: soFar.map((g) => clip(g.mean[1], yBox)),
+              colour: tokens.tab1,
+              markers: true,
+            },
+          ]),
+          points([
+            {
+              name: 'population samples',
+              x: current.population.map((p) => clip(p[0], xBox)),
+              y: current.population.map((p) => clip(p[1], yBox)),
+              colour: tokens.tab2,
+              size: 6,
+            },
+            {
+              name: 'current mean',
+              x: [clip(current.mean[0], xBox)],
+              y: [clip(current.mean[1], yBox)],
+              colour: tokens.tab1,
+              size: 9,
+            },
+          ]),
+        ],
+        {
+          figure: fig,
+          title: 'Search distribution & population',
+          aspect: 'equal',
+          x: { label: 'x₀', limits: xBox },
+          y: { label: 'x₁', limits: yBox },
+        },
+      )
+    },
+    [landscape, run, current, currentStep, tokens],
+  )
+
+  const buildBest = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name: 'best f(x)',
+              x: run.map((_, k) => k),
+              y: run.map((g) => Math.max(g.best, FLOOR)),
+              colour: tokens.tab0,
+            },
+          ]),
+          points([
+            { name: 'current', x: [currentStep], y: [Math.max(current.best, FLOOR)], colour: tokens.fg, size: 7 },
+          ]),
+        ],
+        {
+          figure: fig,
+          title: 'Best f(x) over generations',
+          x: { label: 'generation', limits: [0, Math.max(1, totalSteps - 1)] },
+          y: { label: 'best f(x) (log scale)', scale: 'log', limits: [FLOOR, 1e2] },
+        },
+      ),
+    [run, current, currentStep, totalSteps, tokens],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="CMA-ES on the multimodal Rastrigin function"
       purpose="Simulate covariance matrix adaptation evolution strategies on a multimodal landscape with adaptive search distributions."
       caption="Left: the Rastrigin landscape with its lattice of local minima. CMA-ES samples candidate populations (blue dots) from N(m, σ²C), moves the mean along successful steps, and adapts the covariance C and step size σ. Right: best objective value found over generations. With large initial σ (e.g. 2.0–3.0), the search steps over local basins to reach the global minimum (0,0); with small initial σ (e.g. 0.3), it is trapped in the nearest local minimum."
-    >
-      <ControlRow>
-        <Slider label="Initial step size σ" value={sigma} min={0.2} max={3.5} step={0.1} onChange={setSigma} />
-        <Slider label="Seed" value={seed} min={1} max={20} step={1} onChange={setSeed} />
-      </ControlRow>
-
-      <ControlRow>
-        <Player label="Generation" value={currentStep} count={totalSteps} onChange={setStep} />
-      </ControlRow>
-
-      <div className="my-2 flex flex-wrap gap-4 font-mono text-xs text-muted-foreground">
-        <Readout label="generation" value={`${currentStep} / ${totalSteps - 1}`} />
-        <Readout label="best f" value={formatNumber(currentState.bestValue)} />
-        <Readout label="current σ" value={formatNumber(currentState.sigma)} />
-        <Readout
-          label="mean position"
-          value={`(${formatNumber(path.xs[currentStep])}, ${formatNumber(path.ys[currentStep])})`}
-        />
-      </div>
-
-      <Plots cols={2}>
-        <Plot x={xPlot} y={yPlot} title="Search distribution & population">
-          <Raster x={surface.x} y={surface.y} z={surface.z} valueLabel="log₁₀(1 + f)" />
-          <Points name="global minimum (0, 0)" x={[0]} y={[0]} emphasis size={8} />
-          <Curve name="mean path" x={soFar.x} y={soFar.y} slot={1} showPoints />
-          <Points name="population samples" x={popXY.x} y={popXY.y} slot={2} size={6} />
-          <Points
-            name="current mean"
-            x={[clip(path.xs[currentStep], surface.x)]}
-            y={[clip(path.ys[currentStep], surface.y)]}
-            slot={1}
-            size={9}
+      playback={playback}
+      controls={
+        <>
+          <NumberField
+            label="Initial step size σ"
+            value={state.sigma}
+            onChange={(sigma) => set({ sigma })}
+            min={0.2}
+            max={3.5}
+            step={0.1}
           />
-        </Plot>
-
-        <Plot x={xGen} y={yMetric} title="Best f(x) over generations">
-          <Curve name="best f(x)" x={iterIndices} y={bestSeries.map((v) => Math.max(v, 1e-12))} slot={0} />
-          <Points name="current" x={[currentStep]} y={[Math.max(currentState.bestValue, 1e-12)]} emphasis size={7} />
-        </Plot>
-      </Plots>
-    </Figure>
+          <NumberField
+            label="Seed"
+            value={state.seed}
+            onChange={(seed) => set({ seed })}
+            min={1}
+            max={20}
+            step={1}
+            integer
+          />
+          <div className="w-full">
+            <Player controller={playback} stamp={(f) => `generation ${f}`} />
+          </div>
+        </>
+      }
+      readouts={[
+        { label: 'generation', value: `${currentStep} / ${totalSteps - 1}` },
+        { label: 'best f', value: formatNumber(current.best) },
+        { label: 'current σ', value: formatNumber(current.sigma) },
+        { label: 'mean position', value: `(${formatNumber(current.mean[0])}, ${formatNumber(current.mean[1])})` },
+      ]}
+    >
+      <div className="grid gap-4 md:grid-cols-2">
+        <ResponsiveChart aspect={1} build={buildSearch} />
+        <ResponsiveChart aspect={1} build={buildBest} />
+      </div>
+    </FigureFrame>
   )
 }

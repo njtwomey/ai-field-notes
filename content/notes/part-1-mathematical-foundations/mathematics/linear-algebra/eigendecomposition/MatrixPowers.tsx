@@ -1,34 +1,59 @@
-import { useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
+import type { Point2 } from 'omai-engine/numerics/geometry'
+import { eig, eigh } from 'omai-engine/numerics/linalg'
+import { matmul, toArray, toFlat } from 'omai-engine/tensor'
+import { cartesian, type Curve, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  Figure,
-  formatNumber,
-  Handle,
-  int,
-  Plot,
-  Readout,
-  seriesLayers,
-  type SeriesSpec,
-  slider,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
-import { apply2, eig2, type Mat2, type Vec2 } from 'aifn-compute/numerics/linalg'
+  chain,
+  DraggablePoints,
+  FigureFrame,
+  inBox,
+  NumberField,
+  onGrid,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+
+type Vec2 = [number, number]
+type Mat2 = [Vec2, Vec2]
+type Eigen2 = { kind: 'real'; values: Vec2; vectors: [Vec2, Vec2] } | { kind: 'complex'; re: number; im: number }
+
+/**
+ * The eigenvalues of a 2 × 2 matrix, the larger first, with unit eigenvectors when they are real, or the complex pair
+ * re ± i·im. A symmetric matrix goes through `eigh`, whose eigenvectors stay orthogonal at a repeated eigenvalue (a
+ * multiple of the identity keeps the coordinate axes); a general one through `eig`.
+ */
+function eigen2(m: Mat2): Eigen2 {
+  let re: number[]
+  let v: number[][]
+  if (m[0][1] === m[1][0]) {
+    const { eigenvalues, eigenvectors } = eigh(m)
+    re = toFlat(eigenvalues)
+    v = toArray(eigenvectors) as number[][]
+  } else {
+    const { values, vectors } = eig(m)
+    re = toFlat(values.re)
+    const im = toFlat(values.im)
+    if (im[0] !== 0 || im[1] !== 0) return { kind: 'complex', re: re[0], im: Math.abs(im[0]) }
+    v = toArray(vectors.re) as number[][]
+  }
+  // Larger eigenvalue first; the sort is stable, so equal eigenvalues keep the engine's column order.
+  const pairs = [0, 1].map((j) => ({ value: re[j], vector: [v[0][j], v[1][j]] as Vec2 }))
+  pairs.sort((p, q) => q.value - p.value)
+  return { kind: 'real', values: [pairs[0].value, pairs[1].value], vectors: [pairs[0].vector, pairs[1].vector] }
+}
 
 const R = 4
-const entry = (initial: number, label: string) => slider(-1.5, 1.5, initial, { step: 0.05, label })
-const start = (initial: number) => slider(-R, R, initial, { step: 0.1, onChart: true })
+const ENTRY = { min: -1.5, max: 1.5, step: 0.05 }
+const keep = chain(onGrid(0.1), inBox([-R, R], [-R, R]))
 
 /** Repeated multiplication x, Ax, A²x, … drifts toward the eigenvector with the largest |λ|. */
 export function MatrixPowers() {
-  const state = useFigureState({
-    a: entry(1.1, 'a'),
-    b: entry(0.3, 'b'),
-    c: entry(0.2, 'c'),
-    d: entry(0.6, 'd'),
-    k: int(8, { min: 1, max: 20, step: 1, label: 'power k' }),
-    x1: start(-1.5),
-    x2: start(2.5),
-  })
+  const { values: state, set } = useParams({ a: 1.1, b: 0.3, c: 0.2, d: 0.6, k: 8, x1: -1.5, x2: 2.5 })
+  const t = useTokens()
   const x: Vec2 = useMemo(() => [state.x1, state.x2], [state.x1, state.x2])
 
   const A: Mat2 = useMemo(
@@ -41,28 +66,23 @@ export function MatrixPowers() {
 
   const r = useMemo(() => {
     const path: Vec2[] = [x]
-    for (let i = 0; i < state.k; i++) path.push(apply2(A, path[path.length - 1]))
-    const eig = eig2(A)
-    const series: SeriesSpec[] = []
+    for (let i = 0; i < state.k; i++) path.push(toFlat(matmul(A, path[path.length - 1])) as Vec2)
+    const eig = eigen2(A)
+    const curves: Curve[] = []
     if (eig.kind === 'real') {
       eig.vectors.forEach((v, i) =>
-        series.push({
+        curves.push({
           name: `eigenvector ${i + 1} direction`,
-          type: 'line',
           x: [-2 * R * v[0], 2 * R * v[0]],
           y: [-2 * R * v[1], 2 * R * v[1]],
-          slot: i,
-          dashed: true,
+          colour: [t.tab0, t.tab1][i],
+          dash: 'dashed',
         }),
       )
     }
-    series.push(
-      { name: 'x, Ax, A²x, …', type: 'line', x: path.map((p) => p[0]), y: path.map((p) => p[1]), slot: 2 },
-      { name: 'iterates', type: 'scatter', x: path.map((p) => p[0]), y: path.map((p) => p[1]), slot: 2 },
-    )
-    series.push({ name: 'Aᵏx', type: 'scatter', x: [path[state.k][0]], y: [path[state.k][1]], emphasis: true })
-    return { path, eig, series }
-  }, [A, x, state.k])
+    curves.push({ name: 'x, Ax, A²x, …', x: path.map((p) => p[0]), y: path.map((p) => p[1]), colour: t.tab2 })
+    return { path, eig, curves }
+  }, [A, x, state.k, t])
 
   const last = r.path[state.k]
   const eigText =
@@ -70,27 +90,57 @@ export function MatrixPowers() {
       ? `${formatNumber(r.eig.values[0])}, ${formatNumber(r.eig.values[1])}`
       : `${formatNumber(r.eig.re)} ± ${formatNumber(r.eig.im)}i`
 
-  const xAxis = useAxis({ label: 'x₁', range: [-R, R] })
-  const yAxis = useAxis({ label: 'x₂', range: [-R, R], equal: xAxis })
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines(r.curves),
+          points([
+            { name: 'iterates', x: r.path.map((p) => p[0]), y: r.path.map((p) => p[1]), colour: t.tab2 },
+            { name: 'Aᵏx', x: [last[0]], y: [last[1]], colour: t.fg, size: 11 },
+          ]),
+        ],
+        { figure: fig, aspect: 'equal', x: { label: 'x₁', limits: [-R, R] }, y: { label: 'x₂', limits: [-R, R] } },
+      ),
+    [r, last, t],
+  )
+
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Powers of a matrix follow its eigenvectors"
-      state={state}
-      caption="Set the entries of A = [[a, b], [c, d]] and drag the starting point x. The path joins x, Ax, A²x, … up to Aᵏx. Write x in the eigenbasis: each application multiplies the coordinate along eigenvector i by λᵢ, so the component with the largest |λ| takes over and the path turns towards that direction. Eigenvalues above 1 in size push the path out; below 1 pull it in. Complex eigenvalues have no real eigen-directions, and the path spirals."
-      readouts={
+      controls={
         <>
-          <Readout label="eigenvalues" value={eigText} />
-          <Readout label="Aᵏx" value={`(${formatNumber(last[0])}, ${formatNumber(last[1])})`} />
-          <Readout label="‖Aᵏx‖" value={formatNumber(Math.hypot(...last))} />
+          <NumberField label="a" value={state.a} onChange={(a) => set({ a })} {...ENTRY} />
+          <NumberField label="b" value={state.b} onChange={(b) => set({ b })} {...ENTRY} />
+          <NumberField label="c" value={state.c} onChange={(c) => set({ c })} {...ENTRY} />
+          <NumberField label="d" value={state.d} onChange={(d) => set({ d })} {...ENTRY} />
+          <NumberField label="power k" value={state.k} onChange={(k) => set({ k })} min={1} max={20} step={1} integer />
         </>
       }
+      caption="Set the entries of A = [[a, b], [c, d]] and drag the starting point x. The path joins x, Ax, A²x, … up to Aᵏx. Write x in the eigenbasis: each application multiplies the coordinate along eigenvector i by λᵢ, so the component with the largest |λ| takes over and the path turns towards that direction. Eigenvalues above 1 in size push the path out; below 1 pull it in. Complex eigenvalues have no real eigen-directions, and the path spirals."
+      readouts={[
+        { label: 'eigenvalues', value: eigText },
+        { label: 'Aᵏx', value: `(${formatNumber(last[0])}, ${formatNumber(last[1])})` },
+        { label: '‖Aᵏx‖', value: formatNumber(Math.hypot(...last)) },
+      ]}
     >
       <div className="mx-auto w-full max-w-lg">
-        <Plot x={xAxis} y={yAxis}>
-          {seriesLayers(r.series)}
-          <Handle {...state.handle(['x1', 'x2'], { label: 'x' })} />
-        </Plot>
+        <ResponsiveChart
+          square
+          build={build}
+          overlay={
+            <DraggablePoints
+              points={[x as Point2]}
+              onChange={([p]) => set({ x1: p[0], x2: p[1] })}
+              constrain={keep}
+              colour={t.tab2}
+              labels={['x']}
+            />
+          }
+        />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

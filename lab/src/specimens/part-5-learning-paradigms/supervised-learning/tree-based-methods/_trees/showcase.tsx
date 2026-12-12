@@ -1,800 +1,1035 @@
 /**
- * Showcase: decision trees, grown, inspected and pruned. Everything drawn is read from what aifn's fitter records: the
- * growth trace (`decisionTree().fit(…).training`, one node per step), each node's rows, class totals, split search
- * (each feature's best) and stop reason, the cost-complexity path with the node cut at each step, and the pure
- * readers `nodeRegion`, `decisionPath`, `keptNodes`, `decideTree` and `splitCurve` (the fitter's own split search, re-run
- * for one feature's full curve). The lab computes no tree maths.
+ * Showcase: decision trees, grown, inspected and pruned, on omai-engine's tree internals. The growth is
+ * `growTree` (the stepped `growTreeAlgorithm` run to the end): its final state numbers nodes in the order they
+ * were decided, so step k shows the nodes decided before it, and the record (`treeRecordOf`) keeps every node's rows,
+ * class counts, impurity and every candidate split it evaluated. Pruning steps `weakestLinkAlgorithm` (the
+ * cost-complexity path, one weakest link per step); predictions are `predictTree` of `collapseTree`; regions are
+ * `nodeRegions`; a query's path is `decisionPath`; the drawn tree is `treeToStructure`.
  */
-import { blobs, circles, moons, withLabelNoise, xor } from 'aifn-methods/data/synthetic'
-import type { Dataset } from 'aifn-methods/data'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { makeFromRecipe, type Dataset } from 'omai-engine/data'
+import { blobs, circles, moons, xor } from 'omai-engine/datasets'
+import { accuracyScore } from 'omai-engine/metrics'
+import { iterate } from 'omai-engine/trace'
+import { structure, type Paint, type Structure, type StructureEdge, type StructureNode } from 'omai-engine/scene'
+import { toFlat } from 'omai-engine/tensor'
 import {
-  costComplexityPath,
-  decideTree,
+  collapseTree,
   decisionPath,
-  decisionTree,
-  keptNodes,
-  nodePrediction,
-  nodeRegion,
-  splitCurve,
-  type DecisionPath,
-  type DecisionTree,
-  type GrowthOrder,
-  type LeafReason,
-} from 'aifn-methods/learning/trees-and-ensembles'
-import { stream, type Stream } from 'aifn-compute/foundation/random'
-import { fromData, toFlat, type Tensor } from 'aifn-compute/foundation/tensor'
-import { dataset as toDataset } from 'aifn-compute/learning/estimators'
-import { errorRate } from 'aifn-compute/learning/metrics'
-import { useMemo, useState, type ReactNode } from 'react'
-import { Player } from 'aifn-render/controls'
-import { MathText } from 'aifn-render/diagram'
-import { Dashboard, DashboardCell, DashboardRow, Figure } from 'aifn-render/layout'
-import { choice, row, slider, toggle, useFigureState, usePinned, type FigureState } from 'aifn-render/state'
+  growTree,
+  nodeRegions,
+  predictTree,
+  treeData,
+  treeToStructure,
+  weakestLinkAlgorithm,
+  type FittedTree,
+  type GrowOptions,
+  type Growth,
+} from 'omai-engine/trees'
+import { cartesian, histogram, lines, points, polygons, type Polygon } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  Annotation,
-  Bars,
-  Curve,
-  Handle,
-  Plot,
-  Points,
-  Raster,
-  Readout,
-  Segments,
-  useAxis,
-  type AxisModel,
-} from 'aifn-render/viz'
-import { formatValue, TreeView } from '@lab/views'
+  Choice,
+  ControlPanel,
+  DraggableLine,
+  DraggablePoints,
+  FigureFrame,
+  NumberField,
+  Player,
+  ResponsiveChart,
+  Select,
+  StructureView,
+  Toggle,
+  usePlayback,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import type { Tokens } from 'omai-render/theme'
+import { slot } from '@lab/kit/plot/data'
 
 // ── Data: noisy, so a fully grown tree overfits ──────────────────────────────────────────────────────────────────
 
-const SETS = {
-  moons: { label: 'two moons', make: (s: Stream) => moons(s, { n: 240, noise: 0.3 }) },
-  circles: { label: 'two circles', make: (s: Stream) => circles(s, { n: 240, noise: 0.15, factor: 0.55 }) },
-  xor: { label: 'XOR', make: (s: Stream) => xor(s, { n: 240, kind: 'gaussian', sd: 0.6 }) },
-  blobs: {
-    label: 'three blobs',
-    make: (s: Stream) =>
-      blobs(s, {
-        n: 240,
-        centers: [
-          [-1.6, -1],
-          [1.6, -1],
-          [0, 1.6],
-        ],
-        sd: 1.1,
-      }),
-  },
-} as const
-type SetName = keyof typeof SETS
+type SetName = 'moons' | 'circles' | 'xor' | 'blobs'
+const SETS: Record<SetName, { label: string; knobs: Record<string, number> }> = {
+  moons: { label: 'two moons', knobs: { n: 240, noise: 0.3 } },
+  circles: { label: 'two circles', knobs: { n: 240, noise: 0.15, factor: 0.55 } },
+  xor: { label: 'XOR', knobs: { n: 240, noise: 0.6 } },
+  blobs: { label: 'three blobs', knobs: { n: 240, centers: 3, clusterStd: 1.1 } },
+}
 const SET_OPTIONS = (Object.keys(SETS) as SetName[]).map((value) => ({ value, label: SETS[value].label }))
-const NOISE_OPTIONS = [
-  { value: 0, label: 'none' },
-  { value: 0.05, label: '5%' },
-  { value: 0.1, label: '10%' },
-  { value: 0.2, label: '20%' },
-]
-const GRID = 72
+const GENERATORS = { moons, circles, xor, blobs }
+const FEATURES = ['x₀', 'x₁']
 
-type Data = {
-  train: Dataset
-  valid: Dataset
-  x: Tensor
-  y: Tensor
-  /** Training columns and labels. */
-  x0: number[]
-  x1: number[]
-  labels: number[]
-  names: readonly string[]
-  lower: [number, number]
-  upper: [number, number]
-  field: { x: number[]; y: number[]; points: Tensor }
+interface Data {
+  readonly x: number[][]
+  readonly labels: number[]
+  readonly vx: number[][]
+  readonly vy: number[]
+  readonly names: string[]
+  readonly lower: [number, number]
+  readonly upper: [number, number]
 }
 
+/** Training (seed 0) and validation (seed 1) draws of one generator, with label noise from the recipe modifier. */
 function makeData(name: SetName, noise: number): Data {
-  const draw = (part: string) => {
-    const d = SETS[name].make(stream(`showcase-trees/${name}/${part}`))
-    return noise > 0 ? withLabelNoise(stream(`showcase-trees/${name}/${part}/noise`), d, { rate: noise }) : d
+  const draw = (seed: number) => {
+    const made = makeFromRecipe(
+      {
+        generator: name,
+        knobs: SETS[name].knobs,
+        seed,
+        modifiers: noise > 0 ? [{ name: 'labelNoise', knobs: { rate: noise } }] : [],
+      },
+      { generators: GENERATORS },
+    )
+    const data = classificationOf(made.data)
+    const f = toFlat(data.x)
+    const y = toFlat(data.y)
+    return { x: y.map((_, i) => [f[2 * i], f[2 * i + 1]]), y }
   }
-  const train = draw('train')
-  const valid = draw('valid')
-  const xs = toFlat(train.x as Tensor)
-  const vs = toFlat(valid.x as Tensor)
-  const all = [...xs, ...vs]
-  const col = (f: number) => all.filter((_, i) => i % 2 === f)
+  const train = draw(0)
+  const valid = draw(1)
+  const all = [...train.x, ...valid.x]
   const pad = (v: number[]): [number, number] => {
     const lo = Math.min(...v)
     const hi = Math.max(...v)
     return [lo - 0.08 * (hi - lo), hi + 0.08 * (hi - lo)]
   }
-  const [a, b] = [pad(col(0)), pad(col(1))]
-  const gx = Array.from({ length: GRID }, (_, j) => a[0] + ((j + 0.5) * (a[1] - a[0])) / GRID)
-  const gy = Array.from({ length: GRID }, (_, i) => b[0] + ((i + 0.5) * (b[1] - b[0])) / GRID)
-  const points = fromData(Float64Array.from(gy.flatMap((y) => gx.flatMap((x) => [x, y]))), [GRID * GRID, 2])
+  const a = pad(all.map((r) => r[0]))
+  const b = pad(all.map((r) => r[1]))
+  const k = 1 + Math.max(...train.y, ...valid.y)
   return {
-    train,
-    valid,
-    x: train.x as Tensor,
-    y: train.y as Tensor,
-    x0: xs.filter((_, i) => i % 2 === 0),
-    x1: xs.filter((_, i) => i % 2 === 1),
-    labels: toFlat(train.y as Tensor),
-    names: train.meta.labelNames ?? ['class 0', 'class 1'],
+    x: train.x,
+    labels: train.y,
+    vx: valid.x,
+    vy: valid.y,
+    names: Array.from({ length: k }, (_, c) => `class ${c}`),
     lower: [a[0], b[0]],
     upper: [a[1], b[1]],
-    field: { x: gx, y: gy, points },
   }
 }
 
-// ── Shared state: the data and the tree, and the reader's selection ─────────────────────────────────────────────
+// ── The tree and how to read it ──────────────────────────────────────────────────────────────────────────────────
 
-const ORDER_OPTIONS = [
-  { value: 'depth-first', label: 'depth-first' },
-  { value: 'breadth-first', label: 'breadth-first' },
-  { value: 'best-first', label: 'best-first' },
-] as const
-const LEAF_BUDGETS = [
-  { value: 0, label: 'none' },
-  { value: 4, label: '4' },
-  { value: 8, label: '8' },
-  { value: 16, label: '16' },
-  { value: 32, label: '32' },
+type Grown = ReturnType<typeof growTree>
+type RecordNode = Grown['nodes'][number]
+type Criterion = 'gini' | 'entropy'
+interface Hyper {
+  readonly criterion: Criterion
+  readonly growth: Growth
+  readonly maxDepth: number
+  readonly minSamplesLeaf: number
+  readonly maxLeaves: number
+}
+
+function grow(data: Data, h: Hyper) {
+  const options: GrowOptions = {
+    criterion: h.criterion,
+    splitter: 'best',
+    growth: h.growth,
+    maxDepth: h.maxDepth,
+    minSamplesSplit: 2,
+    minSamplesLeaf: h.minSamplesLeaf,
+    minWeightFractionLeaf: 0,
+    maxFeatures: 'all',
+    minImpurityDecrease: 0,
+    ...(h.maxLeaves > 0 ? { maxLeafNodes: h.maxLeaves } : {}),
+  }
+  const g = growTree(treeData({ x: data.x, y: data.labels }, true, 'lab trees'), options)
+  return { ...g, decided: g.state.decided }
+}
+
+const f3 = (v: number) => (Number.isFinite(v) ? Number(v.toPrecision(3)).toString() : '—')
+const argmax = (v: readonly number[]) => v.reduce((b, x, i) => (x > (v[b] ?? -Infinity) ? i : b), 0)
+const share = (v: readonly number[], c: number) =>
+  (v[c] ?? 0) /
+  Math.max(
+    1e-12,
+    v.reduce((a, b) => a + b, 0),
+  )
+const isInternal = (tree: FittedTree, v: number) => (tree.left[v] ?? -1) >= 0
+
+/** Why a leaf stopped, read from its record and the growth limits (the grower records the split, not the reason). */
+function stopReason(n: RecordNode, h: Hyper, waiting: boolean): string {
+  if (n.impurity <= 1e-12) return 'it is pure'
+  if (waiting) return 'the leaf budget is spent'
+  if (n.depth >= h.maxDepth) return 'it is at the maximum depth'
+  if (n.samples < Math.max(2, 2 * h.minSamplesLeaf)) return 'it has too few rows to split'
+  if (n.candidates.length === 0) return 'no threshold leaves enough rows on both sides'
+  return 'no split decreases impurity'
+}
+
+/** One sentence explaining the decision recorded at a node. */
+function explainNode(nodes: readonly RecordNode[], id: number, names: readonly string[], why: string | null): string {
+  const n = nodes[id]
+  const c = argmax(n.value)
+  if (!n.split)
+    return `node ${id} is a leaf: ${why ?? 'it stops'}. It holds ${n.samples} rows and predicts ${names[c] ?? c} (share ${f3(share(n.value, c))}).`
+  const chosen = n.split.feature
+  const parts = bestPerFeature(n)
+    .filter((b) => b.decrease > -Infinity)
+    .sort((a, b) => b.decrease - a.decrease)
+    .map((b) =>
+      b.feature === chosen
+        ? `best on ${FEATURES[b.feature]} gives Δ = ${f3(b.decrease)}`
+        : `best on ${FEATURES[b.feature]} (at ${f3(b.threshold)}) gives ${f3(b.decrease)}`,
+    )
+  return `split node ${id} on ${FEATURES[chosen]} ≤ ${f3(n.split.threshold)}: ${parts.join(' · ')} → ${FEATURES[chosen]} chosen.`
+}
+
+/** Each feature's best candidate split at a node. */
+function bestPerFeature(n: RecordNode) {
+  return FEATURES.map((_, f) =>
+    n.candidates
+      .filter((c) => c.feature === f)
+      .reduce((b, c) => (c.decrease > b.decrease ? { feature: f, threshold: c.threshold, decrease: c.decrease } : b), {
+        feature: f,
+        threshold: Number.NaN,
+        decrease: -Infinity,
+      }),
+  )
+}
+
+/** The view of a tree at one moment: the nodes shown, which of them are leaves now, and the leaves' boxes. */
+interface Moment {
+  /** Nodes drawn (decided or waiting), by final id. */
+  readonly shown: (v: number) => boolean
+  /** Per node: 1 when it is a leaf of the tree at this moment. */
+  readonly leafNow: number[]
+}
+
+/** A query point's path through the tree at a moment, stopping at the first leaf of that moment. */
+function pathAt(tree: FittedTree, m: Moment, q: readonly [number, number]): number[] {
+  const full = decisionPath(tree, [[q[0], q[1]]])[0] ?? [0]
+  const stop = full.findIndex((v) => m.leafNow[v] === 1)
+  return stop < 0 ? full : full.slice(0, stop + 1)
+}
+
+// ── Drawing ─────────────────────────────────────────────────────────────────────────────────────────────────────
+
+const box = (lo: readonly number[], hi: readonly number[], d: Data): [[number, number], [number, number]] => [
+  [Math.max(lo[0], d.lower[0]), Math.max(lo[1], d.lower[1])],
+  [Math.min(hi[0], d.upper[0]), Math.min(hi[1], d.upper[1])],
+]
+const corners = ([[x0, y0], [x1, y1]]: [[number, number], [number, number]]): [number, number][] => [
+  [x0, y0],
+  [x1, y0],
+  [x1, y1],
+  [x0, y1],
 ]
 
-/** The selection: nothing, a node (by id) or a query point, held in the figure state and so in the URL. */
-const selection = (lower: readonly number[], upper: readonly number[]) => ({
-  pick: choice(['none', 'node', 'point'], 'none', { onChart: true }),
-  node: slider(0, 4000, 0, { step: 1, onChart: true }),
-  qx: slider(lower[0], upper[0], (lower[0] + upper[0]) / 2, { step: 0.01, onChart: true }),
-  qy: slider(lower[1], upper[1], (lower[1] + upper[1]) / 2, { step: 0.01, onChart: true }),
-  boundary: toggle(true, 'decision boundaries'),
-})
-type SelectionState = FigureState<ReturnType<typeof selection>>
+/** A resolved theme colour (#rrggbb) as a scene paint. */
+const hex = (c: string): Paint => c as `#${string}`
 
-const CRITERION_TEX = {
-  gini: String.raw`\Delta\mathrm{Gini}`,
-  entropy: String.raw`\Delta H`,
-  squared: String.raw`\Delta\mathrm{MSE}`,
-}
-const f3 = (v: number) => (Number.isFinite(v) ? Number(v.toPrecision(3)).toString() : '—')
-const xName = (f: number) => `x_${f}`
-
-const STOP_TEXT: Record<LeafReason, string> = {
-  pure: 'it is pure',
-  'max-depth': 'it is at the maximum depth',
-  'min-samples': 'it has too few rows to split',
-  'no-split': 'no threshold leaves enough rows on both sides',
-  'min-decrease': 'no split decreases impurity enough',
-  'max-leaves': 'the leaf budget is spent',
-  pruned: 'pruning cut its subtree',
+/** The classification data a recipe makes. */
+function classificationOf(d: Dataset): Extract<Dataset, { kind: 'classification' }> {
+  if (d.kind !== 'classification') throw new Error(`the recipe made ${d.kind} data, not classification`)
+  return d
 }
 
-/** One sentence (with `$…$` maths) explaining the decision recorded at a node. */
-function explainNode(tree: DecisionTree, id: number, names: readonly string[]): string {
-  const node = tree.nodes[id]
-  const d = CRITERION_TEX[tree.criterion]
-  if (node.stop !== null) {
-    const c = nodePrediction(tree, id)
-    return `node ${id} is a leaf: ${STOP_TEXT[node.stop]}. It holds ${node.count} rows and predicts ${names[c] ?? `class ${c}`} (share ${f3(node.value[c])}).`
-  }
-  const ranked = [...node.splits].sort((a, b) => b.decrease - a.decrease)
-  const parts = ranked.map((s) =>
-    s.feature === node.feature
-      ? `best on $${xName(s.feature)}$ gives $${d} = ${f3(s.decrease)}$`
-      : `best on $${xName(s.feature)}$ (at ${f3(s.threshold)}) gives ${f3(s.decrease)}`,
-  )
-  return `split node ${id} on $${xName(node.feature)} \\le ${f3(node.threshold)}$: ${parts.join(' · ')} → $${xName(node.feature)}$ chosen.`
+/** The tree as a diagram: nodes not yet shown left out, waiting or cut nodes dashed, the selection outlined. */
+function treeStructure(
+  t: Tokens,
+  tree: FittedTree,
+  names: readonly string[],
+  m: Moment,
+  marks: { active: ReadonlySet<number>; selected: number | null; path: readonly number[] },
+): Structure {
+  const base = treeToStructure(tree, FEATURES, names)
+  const nodes: StructureNode[] = base.nodes
+    .filter((n) => m.shown(Number(n.id)))
+    .map((n) => {
+      const v = Number(n.id)
+      const cutHere = m.leafNow[v] === 1 && isInternal(tree, v)
+      const c = argmax(tree.value[v] ?? [])
+      return {
+        ...n,
+        label: cutHere ? `${names[c] ?? c} (cut)` : n.label,
+        role: m.leafNow[v] === 1 ? ('leaf' as const) : n.role,
+        look: {
+          ...(m.leafNow[v] === 1 ? { fill: hex(slot(t, c)), fillOpacity: 0.25 } : {}),
+          ...(cutHere ? { dash: [4, 3] } : {}),
+          ...(marks.active.has(v) ? { stroke: hex(t.accent), strokeWidth: 2.5 } : {}),
+          ...(marks.selected === v || marks.path.includes(v)
+            ? { stroke: hex(t.fg), strokeWidth: 2.5, fontWeight: 'bold' as const }
+            : {}),
+        },
+      }
+    })
+  const ids = new Set(nodes.map((n) => n.id))
+  const onPath = (e: StructureEdge) => marks.path.includes(Number(e.from)) && marks.path.includes(Number(e.to))
+  const edges: StructureEdge[] = base.edges
+    .filter((e) => ids.has(e.from) && ids.has(e.to) && m.leafNow[Number(e.from)] !== 1)
+    .map((e) => ({
+      ...e,
+      label: e.label === 'true' ? 'yes' : 'no',
+      ...(onPath(e) ? { look: { stroke: hex(t.fg), strokeWidth: 2.5 } } : {}),
+    }))
+  return structure('decision-tree', nodes, edges, { direction: 'down' })
 }
 
-/** A point's decision path as text: each test and its outcome, then the leaf. */
-function explainPath(tree: DecisionTree, path: DecisionPath, names: readonly string[]): string {
-  const tests = path.tests.map(
-    (t) => `$${xName(t.feature)} = ${f3(t.value)} \\le ${f3(t.threshold)}$? ${t.left ? 'yes → left' : 'no → right'}`,
-  )
-  const c = nodePrediction(tree, path.leaf)
-  return `${tests.length ? tests.join(' · ') + ' · ' : ''}leaf ${path.leaf}: ${names[c] ?? `class ${c}`} (share ${f3(tree.nodes[path.leaf].value[c])})`
+type PickMode = 'none' | 'node' | 'point'
+const PICKS: { value: PickMode; label: string }[] = [
+  { value: 'none', label: 'none' },
+  { value: 'node', label: 'node (click the tree)' },
+  { value: 'point', label: 'query point (click the scatter)' },
+]
+
+interface Selection {
+  readonly pick: PickMode
+  readonly node: number
+  readonly qx: number
+  readonly qy: number
 }
 
-function Band({ children }: { children: string }) {
-  return (
-    <div className="font-prose text-[15px] leading-snug">
-      <MathText text={children} />
-    </div>
-  )
-}
-
-/** What the selection points at in `tree`, among the nodes `within` allows. */
-function useFocus(
-  tree: DecisionTree,
-  figure: SelectionState,
-  within: (id: number) => boolean,
-  fallback: number | null,
+/** The scatter: the leaves' regions, the selected node's region and its ancestors' boxes, the points and the query. */
+function scatterChart(
+  t: Tokens,
+  fig: Figure,
+  d: Data,
+  tree: FittedTree,
+  m: Moment,
+  focus: number | null,
+  chain: readonly number[],
+  wrong: readonly number[],
+  outlines: boolean,
+  focusRows: readonly number[] | null,
 ) {
-  const { pick, node, qx, qy } = figure
-  const path = useMemo(
-    () => (pick === 'point' ? decisionPath(tree, [qx, qy], { within }) : null),
-    [pick, qx, qy, tree, within],
+  const regions = nodeRegions(tree)
+  const leaves: Polygon[] = tree.feature
+    .map((_, v) => v)
+    .filter((v) => m.shown(v) && m.leafNow[v] === 1)
+    .map((v) => ({
+      points: corners(box(regions[v].lower, regions[v].upper, d)),
+      colour: slot(t, argmax(tree.value[v] ?? [])),
+      opacity: 0.2,
+      edges: outlines,
+    }))
+  const layers = [polygons(leaves)]
+  if (focus !== null) {
+    const b = box(regions[focus].lower, regions[focus].upper, d)
+    layers.push(
+      polygons([{ points: corners(b), colour: slot(t, argmax(tree.value[focus] ?? [])), opacity: 0.25, edges: false }]),
+    )
+    // The focus node's own split, dashed across its box.
+    if (m.leafNow[focus] !== 1 && isInternal(tree, focus)) {
+      const f = tree.feature[focus]
+      const th = tree.threshold[focus]
+      layers.push(
+        lines([
+          f === 0
+            ? { name: 'split', x: [th, th], y: [b[0][1], b[1][1]], colour: t.fg, dash: 'dashed', width: 2 }
+            : { name: 'split', x: [b[0][0], b[1][0]], y: [th, th], colour: t.fg, dash: 'dashed', width: 2 },
+        ]),
+      )
+    }
+  }
+  // Every region on the way to the selected node, from the root's child down, thicker the deeper.
+  layers.push(
+    lines(
+      chain.slice(1).map((v, k, all) => {
+        const c = corners(box(regions[v].lower, regions[v].upper, d))
+        const ring = [...c, c[0]]
+        return {
+          name: `region of node ${v}`,
+          x: ring.map((p) => p[0]),
+          y: ring.map((p) => p[1]),
+          colour: t.fg,
+          width: 1 + (2.5 * (k + 1)) / all.length,
+          dash: k === all.length - 1 ? ('solid' as const) : ('dashed' as const),
+        }
+      }),
+    ),
   )
-  const chosen = pick === 'node' && node < tree.nodes.length && within(node) ? node : null
-  const focus = path ? path.leaf : (chosen ?? fallback)
+  // Points keep their true class's colour; circles are classified correctly at this moment, squares wrongly.
+  const inside = focusRows === null ? null : new Set(focusRows)
+  const sets = d.names.flatMap((name, c) =>
+    [0, 1].map((w) => {
+      const idx = d.labels.flatMap((y, i) => (y === c && wrong[i] === w ? [i] : []))
+      return {
+        name: `${name}${w ? ' (wrong)' : ''}`,
+        x: idx.map((i) => d.x[i][0]),
+        y: idx.map((i) => d.x[i][1]),
+        colour: slot(t, c),
+        symbol: w ? 'rect' : 'circle',
+        size: 6,
+        opacity: 1,
+        idx,
+      }
+    }),
+  )
+  const shown = sets
+    .flatMap((s) => {
+      if (!inside) return [s]
+      const inIdx = s.idx.filter((i) => inside.has(i))
+      const outIdx = s.idx.filter((i) => !inside.has(i))
+      return [
+        { ...s, idx: inIdx, x: inIdx.map((i) => d.x[i][0]), y: inIdx.map((i) => d.x[i][1]) },
+        {
+          ...s,
+          name: `${s.name}, elsewhere`,
+          idx: outIdx,
+          x: outIdx.map((i) => d.x[i][0]),
+          y: outIdx.map((i) => d.x[i][1]),
+          size: 4,
+          opacity: 0.35,
+        },
+      ]
+    })
+    .filter((s) => s.x.length > 0)
+    .map(({ name, x, y, colour, symbol, size, opacity }) => ({ name, x, y, colour, symbol, size, opacity }))
+  layers.push(points(shown))
+  return cartesian(layers, {
+    figure: fig,
+    aspect: 'equal',
+    legend: false,
+    x: { label: 'x₀', limits: [d.lower[0], d.upper[0]] },
+    y: { label: 'x₁', limits: [d.lower[1], d.upper[1]] },
+  })
+}
+
+/** The split criterion at the focus node: its curve over the chosen feature, and every feature's best. */
+function SplitPanel({
+  nodes,
+  focus,
+  leaf,
+  names,
+}: {
+  nodes: readonly RecordNode[]
+  focus: number | null
+  leaf: boolean
+  names: readonly string[]
+}) {
+  const t = useTokens()
+  const node = focus === null ? null : nodes[focus]
+  const split = node && !leaf && node.split ? node.split : null
+  const curve = useMemo(() => {
+    if (!node || !split) return null
+    const c = node.candidates.filter((k) => k.feature === split.feature).sort((a, b) => a.threshold - b.threshold)
+    return { x: c.map((k) => k.threshold), y: c.map((k) => k.decrease) }
+  }, [node, split])
+  const best = useMemo(() => (node ? bestPerFeature(node) : []), [node])
+  const buildCurve = useCallback(
+    (fig: Figure) => {
+      if (!curve || !split) return cartesian([], { figure: fig })
+      const top = Math.max(...curve.y, 1e-9)
+      const chosen = best[split.feature]?.decrease ?? 0
+      return cartesian(
+        [
+          lines([
+            { name: `decrease on ${FEATURES[split.feature]}`, x: curve.x, y: curve.y, colour: slot(t, 0) },
+            {
+              name: 'threshold',
+              x: [split.threshold, split.threshold],
+              y: [0, top * 1.05],
+              colour: t.fg,
+              dash: 'dashed',
+            },
+          ]),
+          points([
+            {
+              name: 'chosen',
+              x: [split.threshold],
+              y: [chosen],
+              colour: t.fg,
+              size: 9,
+              labels: [`t = ${f3(split.threshold)}`],
+              labelPosition: 'top',
+            },
+          ]),
+        ],
+        {
+          figure: fig,
+          legend: false,
+          x: { label: `threshold on ${FEATURES[split.feature]}` },
+          y: { label: 'impurity decrease', limits: [0, top * 1.1] },
+        },
+      )
+    },
+    [curve, split, best, t],
+  )
+  const buildBest = useCallback(
+    (fig: Figure) => {
+      if (!split) return cartesian([], { figure: fig })
+      const valid = best.filter((b) => Number.isFinite(b.decrease))
+      const bar = (b: (typeof best)[number]) => [b.feature - 0.3, b.feature + 0.3]
+      const chosen = valid.filter((b) => b.feature === split.feature)
+      const others = valid.filter((b) => b.feature !== split.feature)
+      return cartesian(
+        [
+          histogram(
+            chosen.map((b) => b.feature),
+            {
+              name: 'chosen',
+              bins: chosen.flatMap(bar),
+              weights: chosen.map((b) => b.decrease),
+              colour: slot(t, 0),
+              opacity: 0.9,
+            },
+          ),
+          ...(others.length
+            ? [
+                histogram(
+                  others.map((b) => b.feature),
+                  {
+                    name: 'best of the others',
+                    bins: others.flatMap(bar),
+                    weights: others.map((b) => b.decrease),
+                    colour: t.muted,
+                    opacity: 0.7,
+                  },
+                ),
+              ]
+            : []),
+        ],
+        {
+          figure: fig,
+          legend: false,
+          x: {
+            label: 'feature',
+            limits: [-0.6, 1.6],
+            ticks: { interval: 1 },
+            format: (v: number) => FEATURES[Math.round(v)] ?? '',
+          },
+          y: { label: 'best decrease', limits: [0, Math.max(1e-9, ...valid.map((b) => b.decrease)) * 1.15] },
+        },
+      )
+    },
+    [best, split, t],
+  )
+  const buildCounts = useCallback(
+    (fig: Figure) => {
+      if (!node) return cartesian([], { figure: fig })
+      return cartesian(
+        node.value.map((v, c) =>
+          histogram([c], {
+            name: names[c] ?? `class ${c}`,
+            bins: [c - 0.35, c + 0.35],
+            weights: [v],
+            colour: slot(t, c),
+            opacity: 0.85,
+          }),
+        ),
+        {
+          figure: fig,
+          legend: false,
+          x: {
+            label: 'class',
+            limits: [-0.6, node.value.length - 0.4],
+            ticks: { interval: 1 },
+            format: (v: number) => names[Math.round(v)] ?? '',
+          },
+          y: { label: 'rows', limits: [0, Math.max(1, ...node.value) * 1.15] },
+        },
+      )
+    },
+    [node, names, t],
+  )
+  if (!node)
+    return (
+      <div className="flex h-full items-center justify-center text-sm opacity-70">Pick a node or a query point.</div>
+    )
+  if (split)
+    return (
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-[2.2fr_1fr]">
+        <ResponsiveChart aspect={1.4} build={buildCurve} />
+        <ResponsiveChart aspect={0.8} build={buildBest} />
+      </div>
+    )
+  return <ResponsiveChart aspect={1.4} build={buildCounts} />
+}
+
+function nodeReadouts(
+  nodes: readonly RecordNode[],
+  tree: FittedTree,
+  focus: number | null,
+  leaf: boolean,
+  path: boolean,
+  criterion: string,
+  names: readonly string[],
+) {
+  if (focus === null) return []
+  const n = nodes[focus]
+  const c = argmax(n.value)
+  return [
+    { label: 'node', value: `${focus} (depth ${n.depth})` },
+    { label: 'rows', value: String(n.samples) },
+    { label: 'class counts', value: n.value.map((v) => f3(v)).join(' / ') },
+    { label: `impurity (${criterion})`, value: f3(n.impurity) },
+    {
+      label: 'rule',
+      value:
+        !leaf && isInternal(tree, focus) ? `${FEATURES[tree.feature[focus]]} ≤ ${f3(tree.threshold[focus])}` : 'leaf',
+    },
+    ...(path ? [{ label: 'prediction', value: `${names[c] ?? c} (${f3(share(n.value, c))})` }] : []),
+  ]
+}
+
+/** The selection's focus: a query point's leaf, a picked node, or the fallback (the step's node). */
+function focusOf(tree: FittedTree, m: Moment, sel: Selection, fallback: number | null) {
+  const path = sel.pick === 'point' ? pathAt(tree, m, [sel.qx, sel.qy]) : null
+  const chosen = sel.pick === 'node' && sel.node < tree.feature.length && m.shown(sel.node) ? sel.node : null
+  const focus = path ? path[path.length - 1] : (chosen ?? fallback)
   return { path, chosen, focus }
 }
 
-/** Click a node to pin it, again or Escape to unpin: the shared hover-and-pin helper over the figure's pick. */
-function useNodePin(figure: SelectionState) {
-  const pins = usePinned(figure.pick === 'node' ? figure.node : -1, (v) => {
-    if (v < 0) figure.set('pick', 'none')
-    else {
-      figure.set('node', v)
-      figure.set('pick', 'node')
-    }
+function chainTo(nodes: readonly RecordNode[], v: number | null): number[] {
+  const out: number[] = []
+  for (let u: number | null = v; u !== null && u >= 0; u = nodes[u]?.parent ?? null) out.unshift(u)
+  return out
+}
+
+/** The chart grid shared by both figures: the scatter (with the query handle) and the split panel. */
+function useSelection(lower: readonly number[], upper: readonly number[]) {
+  const [sel, setSel] = useState<Selection>({
+    pick: 'none',
+    node: 0,
+    qx: (lower[0] + upper[0]) / 2,
+    qy: (lower[1] + upper[1]) / 2,
   })
-  return pins.toggle
+  const pickNode = useCallback(
+    (v: number) =>
+      setSel((s) => (s.pick === 'node' && s.node === v ? { ...s, pick: 'none' } : { ...s, pick: 'node', node: v })),
+    [],
+  )
+  return { sel, setSel, pickNode }
 }
 
-// ── The scatter: decision regions, the focus node's region, the query point ─────────────────────────────────────
-
-function Scatter({
-  data,
-  tree,
-  within,
-  focus,
-  path,
-  figure,
-  ax0,
-  ax1,
-  guide,
+function SelectionControls({
+  sel,
+  setSel,
+  outlines,
+  setOutlines,
 }: {
-  data: Data
-  tree: DecisionTree
-  within: (id: number) => boolean
-  focus: number | null
-  path: DecisionPath | null
-  figure: SelectionState
-  ax0: AxisModel
-  ax1: AxisModel
-  /** A candidate split hovered on the criterion chart: drawn across the focus node's box along its feature. */
-  guide?: { feature: number; threshold: number } | null
+  sel: Selection
+  setSel: (s: Selection) => void
+  outlines: boolean
+  setOutlines: (v: boolean) => void
 }) {
-  const regions = useMemo(() => {
-    const labels = toFlat(decideTree(tree, data.field.points, { within }))
-    return Array.from({ length: GRID }, (_, i) => labels.slice(i * GRID, (i + 1) * GRID))
-  }, [tree, data, within])
-  const box = (id: number) => nodeRegion(tree, id, { lower: data.lower, upper: data.upper })
-  // Points keep their true class's colour; the shape says whether the tree at this step classifies them correctly
-  // (circle, shape 0) or not (square, shape 1).
-  const wrong = useMemo(() => {
-    const predicted = toFlat(decideTree(tree, data.x, { within }))
-    return Array.from(data.labels, (y, i) => (predicted[i] === y ? 0 : 1))
-  }, [tree, data, within])
-  const inside = useMemo(() => {
-    if (focus === null) return null
-    const rows = tree.nodes[focus].rows
-    return {
-      x: Array.from(rows, (i) => data.x0[i]),
-      y: Array.from(rows, (i) => data.x1[i]),
-      group: Array.from(rows, (i) => data.labels[i]),
-      shape: Array.from(rows, (i) => wrong[i]),
-    }
-  }, [focus, tree, data, wrong])
-  const focusBox = focus === null ? null : box(focus)
-  const rect = (b: { lower: number[]; upper: number[] }) => {
-    const [x0, y0] = b.lower
-    const [x1, y1] = b.upper
-    return [
-      { from: [x0, y0], to: [x1, y0] },
-      { from: [x1, y0], to: [x1, y1] },
-      { from: [x1, y1], to: [x0, y1] },
-      { from: [x0, y1], to: [x0, y0] },
-    ] as const
-  }
-  // Every region on the way to the selected node (a query point's leaf, or a clicked node), from the root's child down:
-  // each ancestor's box is outlined, thicker the deeper it is, so the nested half-spaces that decided the point read as
-  // layers, the selected node's own box the thickest.
-  const chain = useMemo(() => {
-    const target = path ? path.leaf : focus
-    if (target === null) return []
-    const out: number[] = []
-    for (let v: number | null = target; v !== null; v = tree.nodes[v].parent) out.unshift(v)
-    return out.slice(1) // the root's box is the whole plot
-  }, [path, focus, tree])
-  const layers = chain.map((v, k) => ({
-    id: v,
-    width: 1 + (2.5 * (k + 1)) / chain.length,
-    last: k === chain.length - 1,
-  }))
-  const select = (p: [number, number]) => {
-    figure.set('qx', p[0])
-    figure.set('qy', p[1])
-    figure.set('pick', 'point')
-  }
   return (
-    <Plot x={ax0} y={ax1} onPlotClick={figure.pick === 'point' ? undefined : select}>
-      <Raster
-        x={data.field.x}
-        y={data.field.y}
-        z={regions}
-        scale="categorical"
-        fillOpacity={0.22}
-        categoryNames={data.names}
-        boundary={figure.boundary}
-      />
-      {focusBox && (
-        <Bars
-          name="selected region"
-          x={[(focusBox.lower[0] + focusBox.upper[0]) / 2]}
-          y={[focusBox.upper[1]]}
-          edges={[focusBox.lower[0], focusBox.upper[0]]}
-          base={focusBox.lower[1]}
-          slot={nodePrediction(tree, focus!)}
-          opacity={0.22}
-        />
-      )}
-      {guide && focusBox && (
-        <Segments
-          segments={[
-            guide.feature === 0
-              ? { from: [guide.threshold, focusBox.lower[1]], to: [guide.threshold, focusBox.upper[1]] }
-              : { from: [focusBox.lower[0], guide.threshold], to: [focusBox.upper[0], guide.threshold] },
-          ]}
-          emphasis
-          width={2}
-          dashed
-          live
-        />
-      )}
-      {layers.map((l) => (
-        <Segments key={l.id} segments={rect(box(l.id))} emphasis={l.last} width={l.width} dashed={!l.last} />
-      ))}
-      {inside ? (
-        <>
-          {/* Outside the selected node: still in their class colours, smaller and lighter. */}
-          <Points name="elsewhere" x={data.x0} y={data.x1} group={data.labels} shape={wrong} thin />
-          <Points name="rows" {...inside} groupNames={data.names} />
-        </>
-      ) : (
-        <Points name="rows" x={data.x0} y={data.x1} group={data.labels} shape={wrong} groupNames={data.names} />
-      )}
-      {figure.pick === 'point' && <Handle {...figure.handle(['qx', 'qy'], { label: 'query' })} />}
-    </Plot>
+    <ControlPanel title="3 · select" columns={2}>
+      <Select label="selection" value={sel.pick} options={PICKS} onChange={(p) => setSel({ ...sel, pick: p })} />
+      <Toggle label="leaf outlines" value={outlines} onChange={setOutlines} />
+    </ControlPanel>
   )
 }
 
-// ── The split criterion at the focus node ────────────────────────────────────────────────────────────────────────
-
-function SplitPanel({
-  data,
-  tree,
-  focus,
-  axes,
-  onHover,
-}: {
-  data: Data
-  tree: DecisionTree
-  focus: number | null
-  /** The threshold under the pointer on the criterion chart (null when it leaves), for the scatter's guide line. */
-  onHover?: (t: { feature: number; threshold: number } | null) => void
-  axes: {
-    threshold: AxisModel
-    decrease: AxisModel
-    feature: AxisModel
-    best: AxisModel
-    cls: AxisModel
-    count: AxisModel
-  }
-}) {
-  const node = focus === null ? null : tree.nodes[focus]
-  const split = node && node.stop === null ? node : null
-  const curve = useMemo(
-    () => (split ? splitCurve(tree, split.id, split.feature, { x: data.x, y: data.y }) : null),
-    [split, tree, data],
-  )
-  if (!node) return <Empty>Click a node, or a point on the scatter.</Empty>
-  if (split && curve) {
-    const chosen = split.splits.find((s) => s.feature === split.feature)!
-    const others = split.splits.filter((s) => s.feature !== split.feature && Number.isFinite(s.decrease))
-    return (
-      <Dashboard>
-        <DashboardRow>
-          <DashboardCell ratio={2.2}>
-            <Plot
-              x={axes.threshold}
-              y={axes.decrease}
-              legend={false}
-              onPointer={(e) => onHover?.(e.type === 'move' ? { feature: split.feature, threshold: e.point[0] } : null)}
-            >
-              <Curve
-                name={`decrease on x${'₀₁'[split.feature]}`}
-                x={toFlat(curve.thresholds)}
-                y={toFlat(curve.decreases)}
-                emphasis
-              />
-              <Annotation x={split.threshold} text={`t = ${f3(split.threshold)}`} dashed />
-              <Points name="chosen" x={[split.threshold]} y={[chosen.decrease]} emphasis />
-            </Plot>
-          </DashboardCell>
-          <DashboardCell>
-            <Plot x={axes.feature} y={axes.best} legend={false}>
-              <Bars name="chosen" x={[chosen.feature]} y={[chosen.decrease]} emphasis />
-              {others.length > 0 && (
-                <Bars
-                  name="best of the others"
-                  x={others.map((s) => s.feature)}
-                  y={others.map((s) => s.decrease)}
-                  muted
-                />
-              )}
-            </Plot>
-          </DashboardCell>
-        </DashboardRow>
-      </Dashboard>
-    )
-  }
-  const counts = node.counts
+function QueryOverlay({ sel, setSel }: { sel: Selection; setSel: (s: Selection) => void }) {
   return (
-    <Plot x={axes.cls} y={axes.count}>
-      {counts.map((c, k) => (
-        <Bars key={k} name={data.names[k] ?? `class ${k}`} x={[k]} y={[c]} slot={k} />
-      ))}
-    </Plot>
+    <DraggablePoints
+      points={sel.pick === 'point' ? [[sel.qx, sel.qy]] : []}
+      place
+      max={1}
+      labels={['query']}
+      onChange={(p) => {
+        const q = p[0]
+        if (q) setSel({ ...sel, pick: 'point', qx: q[0], qy: q[1] })
+      }}
+    />
   )
 }
 
-function Empty({ children }: { children: ReactNode }) {
-  return <div className="flex h-full items-center justify-center text-sm text-muted-foreground">{children}</div>
-}
-
-function useSplitAxes(key: unknown, classes: readonly string[]) {
-  return {
-    threshold: useAxis({ label: 'threshold' }),
-    decrease: useAxis({ label: 'impurity decrease' }),
-    feature: useAxis({ label: 'feature', categories: ['x₀', 'x₁'] }),
-    best: useAxis({ label: 'best decrease', range: [0, undefined] }),
-    cls: useAxis({ label: 'class', categories: classes, key }),
-    count: useAxis({ label: 'rows', range: [0, undefined] }),
-  }
-}
-
-function NodeReadouts({
-  tree,
-  focus,
-  path,
-  names,
-}: {
-  tree: DecisionTree
-  focus: number | null
-  path: DecisionPath | null
-  names: readonly string[]
-}) {
-  if (focus === null) return null
-  const node = tree.nodes[focus]
-  const c = nodePrediction(tree, focus)
-  return (
-    <>
-      <Readout label="node" value={`${focus} (depth ${node.depth})`} />
-      <Readout label="rows" value={node.count} />
-      <Readout label="class counts" value={node.counts.map((v) => formatValue(v)).join(' / ')} />
-      <Readout label={`impurity (${tree.criterion})`} value={formatValue(node.impurity)} />
-      <Readout
-        label="rule"
-        value={node.stop === null ? `x${'₀₁'[node.feature]} ≤ ${f3(node.threshold)}` : `leaf: ${node.stop}`}
-      />
-      {path && <Readout label="prediction" value={`${names[c] ?? c} (${f3(node.value[c])})`} />}
-    </>
-  )
-}
-
-/** Edge labels on a decision path: yes (≤, left) or no (>, right). */
-const pathLabels = (tree: DecisionTree, path: DecisionPath | null) => (child: number) => {
-  if (!path || !path.nodes.includes(child)) return undefined
-  return tree.nodes[child].slot === 0 ? 'yes' : 'no'
-}
+const errorOf = (y: readonly number[], pred: ArrayLike<number>) =>
+  1 - accuracyScore([...y], Array.from(pred)).estimate.value
 
 // ── Figure 1: grow and inspect ───────────────────────────────────────────────────────────────────────────────────
 
+const ORDERS: { value: Growth; label: string }[] = [
+  { value: 'depth', label: 'depth-first' },
+  { value: 'breadth', label: 'breadth-first' },
+  { value: 'best', label: 'best-first' },
+]
+const CRITERIA: { value: Criterion; label: string }[] = [
+  { value: 'gini', label: 'Gini' },
+  { value: 'entropy', label: 'entropy' },
+]
+
 function GrowFigure() {
-  const [guide, setGuideState] = useState<{ feature: number; threshold: number } | null>(null)
-  // Only a changed guide re-renders: pointer moves at the same place, or repeated leaves, are ignored.
-  const setGuide = (g: { feature: number; threshold: number } | null) =>
-    setGuideState((old) => (old?.feature === g?.feature && old?.threshold === g?.threshold ? old : g))
-  const [step, setStep] = useState(0)
-  const base = useFigureState({
-    data: row('1 · data', {
-      dataset: choice(SET_OPTIONS, 'moons', { label: 'dataset' }),
-      noise: choice(NOISE_OPTIONS, 0.1, { label: 'label noise' }),
-    }),
-    tree: row('2 · tree', {
-      criterion: choice(['gini', 'entropy'], 'gini', { label: 'impurity' }),
-      order: choice(ORDER_OPTIONS, 'depth-first', { label: 'expansion order' }),
-      depth: slider(1, 12, 6, { label: 'maximum depth', step: 1 }),
-      minLeaf: slider(1, 20, 3, { label: 'min samples per leaf', step: 1 }),
-      maxLeaves: choice(LEAF_BUDGETS, 0, { label: 'leaf budget' }),
-    }),
-    ...selection([-6, -6], [6, 6]),
+  const t = useTokens()
+  const { values, set } = useParams({
+    dataset: 'moons' as SetName,
+    noise: 0.1,
+    criterion: 'gini' as Criterion,
+    order: 'depth' as Growth,
+    depth: 6,
+    minLeaf: 3,
+    maxLeaves: 0,
+    outlines: true as boolean,
   })
-  const figure = base as unknown as typeof base & SelectionState
-  const name = figure.data.dataset as SetName
-  const data = useMemo(() => makeData(name, figure.data.noise as number), [name, figure.data.noise])
-  const { criterion, order, depth, minLeaf, maxLeaves } = figure.tree
-  const model = useMemo(
-    () =>
-      decisionTree({
-        criterion: criterion as 'gini' | 'entropy',
-        order: order as GrowthOrder,
-        maxDepth: depth,
-        minSamplesLeaf: minLeaf,
-        ...(maxLeaves ? { maxLeaves: maxLeaves as number } : {}),
-      }).fit(toDataset(data.x, data.y)),
-    [data, criterion, order, depth, minLeaf, maxLeaves],
+  const { dataset, noise, criterion, order, depth, minLeaf, maxLeaves, outlines } = values
+  const data = useMemo(() => makeData(dataset, noise), [dataset, noise])
+  const hyper: Hyper = useMemo(
+    () => ({ criterion, growth: order, maxDepth: depth, minSamplesLeaf: minLeaf, maxLeaves }),
+    [criterion, order, depth, minLeaf, maxLeaves],
   )
-  const tree = model.tree
-  const steps = model.training.steps
-  const k = Math.min(step, steps.length - 2)
-  const state = steps[k + 1]
-  const created = state.tree.nodes.length
-  const within = useMemo(() => (v: number) => v < created, [created])
-  const { path, chosen, focus } = useFocus(tree, figure, within, state.current)
-  const ax0 = useAxis({ label: 'x₀', hold: 'initial', key: name })
-  const ax1 = useAxis({ label: 'x₁', hold: 'initial', key: name, equal: ax0 })
-  const axes = useSplitAxes(name, data.names)
-  const select = useNodePin(figure)
+  const grown = useMemo(() => grow(data, hyper), [data, hyper])
+  const { tree, nodes, decided } = grown
+  const pb = usePlayback(decided, { fps: 4 })
+  const { pause, seek } = pb
+  useEffect(() => {
+    pause()
+    seek(0)
+  }, [grown, pause, seek])
+  // Step k has decided nodes 0 … k − 1 (final ids are the order of decision); node k − 1 is this step's.
+  const k = Math.min(pb.frame, decided - 1) + 1
+  const current = k - 1
+  const moment: Moment = useMemo(() => {
+    const parent = (v: number) => nodes[v]?.parent ?? null
+    const shown = (v: number) => v === 0 || v < k || (parent(v) ?? Infinity) < k
+    return { shown, leafNow: tree.feature.map((_, v) => (v < k && isInternal(tree, v) ? 0 : 1)) }
+  }, [tree, nodes, k])
+  const { sel, setSel, pickNode } = useSelection(data.lower, data.upper)
+  const { path, chosen, focus } = focusOf(tree, moment, sel, current)
+  const chain = useMemo(() => chainTo(nodes, path ? path[path.length - 1] : focus), [nodes, path, focus])
+  const wrong = useMemo(() => {
+    const pred = toFlat(predictTree(collapseTree(tree, moment.leafNow), data.x))
+    return data.labels.map((y, i) => (pred[i] === y ? 0 : 1))
+  }, [tree, moment, data])
+  const why = (v: number) => (moment.leafNow[v] === 1 ? stopReason(nodes[v], hyper, v >= decided) : null)
   const band =
     path !== null
-      ? explainPath(tree, path, data.names)
+      ? pathText(tree, nodes, path, data.names)
       : chosen !== null
-        ? explainNode(tree, chosen, data.names)
-        : `step ${k + 1}: ${explainNode(state.tree, state.current, data.names)}`
-  return (
-    <Figure
-      title="Growing a tree, and reading it"
-      purpose="Each step creates one node: the fitter searches every threshold of every feature, splits on the largest impurity decrease, or records why the node stops."
-      state={figure}
-      defaultSize="XL"
-      controls={
-        <Player value={k} onChange={setStep} count={steps.length - 1} label="node" format={(p) => String(p + 1)} />
-      }
-      equation={<Band>{band}</Band>}
-      readouts={{
-        tree: (
-          <>
-            <Readout label="nodes" value={`${created} of ${tree.nodes.length}`} />
-            <Readout label="leaves (final)" value={tree.nodes.filter((n) => !n.children.length).length} />
-            <Readout label="order" value={order} />
-          </>
-        ),
-        [focus === state.current && chosen === null && !path ? 'this step' : 'selected']: (
-          <NodeReadouts tree={tree} focus={focus} path={path} names={data.names} />
-        ),
-      }}
-      caption={
-        <>
-          Points keep their true class&apos;s colour; with decision boundaries on, ink lines separate the predicted
-          classes; circles are classified correctly by the tree at this step and squares wrongly. Play the growth one
-          node at a time. The band explains the step: every feature&apos;s best threshold and its decrease, the largest
-          taken, or why a node stops. Click a node (or use Tab and the arrow keys) to see its region, the intersection
-          of its ancestors&apos; half-spaces, and its split criterion; click it again or press Escape to unpin. Click
-          the scatter to drop a query point (then drag it) and follow its decision path. Without a leaf budget every
-          expansion order ends in the same tree, since each split depends only on its own node&apos;s rows; with a
-          budget, best-first spends it on the splits that decrease impurity most.
-        </>
-      }
-    >
-      <Dashboard>
-        <DashboardRow fit="width" minHeight={260}>
-          <DashboardCell>
-            <TreeView
-              tree={tree}
-              ariaLabel="The tree being grown"
-              hidden={(v) => v >= created}
-              nodeState={(v) => (v === state.current && chosen === null && !path ? 'active' : undefined)}
-              shape={(v) => (tree.nodes[v].children.length && v < created ? 'box' : 'pill')}
-              selected={chosen ?? (path ? path.leaf : null)}
-              onSelect={select}
-              path={path?.nodes}
-              edgeLabels={pathLabels(tree, path)}
-            />
-          </DashboardCell>
-        </DashboardRow>
-        <DashboardRow minHeight={240}>
-          <DashboardCell ratio={1.2}>
-            <Scatter
-              data={data}
-              tree={tree}
-              within={within}
-              focus={focus}
-              path={path}
-              figure={figure}
-              ax0={ax0}
-              ax1={ax1}
-              guide={guide}
-            />
-          </DashboardCell>
-          <DashboardCell ratio={1.4}>
-            <SplitPanel data={data} tree={tree} focus={focus} axes={axes} onHover={setGuide} />
-          </DashboardCell>
-        </DashboardRow>
-      </Dashboard>
-    </Figure>
+        ? explainNode(nodes, chosen, data.names, why(chosen))
+        : `step ${k}: ${explainNode(nodes, current, data.names, isInternal(tree, current) ? null : stopReason(nodes[current], hyper, false))}`
+  const view = useMemo(
+    () =>
+      treeStructure(t, tree, data.names, moment, {
+        active: new Set(chosen === null && !path ? [current] : []),
+        selected: chosen,
+        path: path ?? [],
+      }),
+    [t, tree, data.names, moment, chosen, path, current],
   )
+  const focusLeaf = focus !== null && moment.leafNow[focus] === 1
+  const build = useCallback(
+    (fig: Figure) =>
+      scatterChart(
+        t,
+        fig,
+        data,
+        tree,
+        moment,
+        focus,
+        chain,
+        wrong,
+        outlines,
+        focus === null ? null : (nodes[focus].rows ?? null),
+      ),
+    [t, data, tree, moment, focus, chain, wrong, outlines, nodes],
+  )
+  const leavesFinal = tree.left.filter((l) => l < 0).length
+  return (
+    <FigureFrame
+      width="fill"
+      height="auto"
+      title="Growing a tree, and reading it"
+      purpose="Each step decides one node: the grower searches every threshold of every feature and splits on the largest impurity decrease, or the node stops as a leaf."
+      playback={pb}
+      controls={
+        <div className="flex w-full flex-col gap-3">
+          <ControlPanel title="1 · data" columns={2}>
+            <Select label="dataset" value={dataset} options={SET_OPTIONS} onChange={(v) => set({ dataset: v })} />
+            <NumberField
+              label="label noise"
+              value={noise}
+              onChange={(v) => set({ noise: v })}
+              min={0}
+              max={0.4}
+              step={0.01}
+              ladder={[0, 0.05, 0.1, 0.2]}
+            />
+          </ControlPanel>
+          <ControlPanel title="2 · tree" columns={5}>
+            <Choice label="impurity" value={criterion} options={CRITERIA} onChange={(v) => set({ criterion: v })} />
+            <Select label="expansion order" value={order} options={ORDERS} onChange={(v) => set({ order: v })} />
+            <NumberField
+              label="maximum depth"
+              value={depth}
+              onChange={(v) => set({ depth: v })}
+              min={1}
+              max={12}
+              integer
+            />
+            <NumberField
+              label="min samples per leaf"
+              value={minLeaf}
+              onChange={(v) => set({ minLeaf: v })}
+              min={1}
+              max={20}
+              integer
+            />
+            <NumberField
+              label="leaf budget (0 = none)"
+              value={maxLeaves}
+              onChange={(v) => set({ maxLeaves: v })}
+              min={0}
+              max={64}
+              integer
+              ladder={[0, 4, 8, 16, 32]}
+            />
+          </ControlPanel>
+          <SelectionControls sel={sel} setSel={setSel} outlines={outlines} setOutlines={(v) => set({ outlines: v })} />
+          <Player controller={pb} stamp={(f) => `node ${Math.min(f, decided - 1) + 1} of ${decided}`} />
+        </div>
+      }
+      readouts={[
+        { label: 'nodes decided', value: `${k} of ${decided}` },
+        { label: 'leaves (final)', value: String(leavesFinal) },
+        ...nodeReadouts(nodes, tree, focus, focusLeaf, path !== null, criterion, data.names),
+      ]}
+      caption="Play the growth one node at a time; the line above the charts explains the step: every feature's best threshold and its decrease, the largest taken, or why a node stops. Points keep their true class's colour: circles are classified correctly by the tree at this step and squares wrongly. Click a node of the tree to see its region (the intersection of its ancestors' half-spaces, outlined) and its split criterion; click it again to unpin. Click the scatter to drop a query point, then drag it to follow its decision path. Without a leaf budget every expansion order ends in the same tree, since each split depends only on its own node's rows; with a budget the grower runs best-first, spending it on the splits that decrease impurity most."
+    >
+      <div className="flex flex-col gap-3">
+        <p className="text-[15px] leading-snug">{band}</p>
+        <StructureView
+          structure={view}
+          layout="tree"
+          frame={false}
+          zoomControls={false}
+          onNodeClick={(n) => pickNode(Number(n.id))}
+        />
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-[1.2fr_1.4fr]">
+          <ResponsiveChart aspect={1} build={build} overlay={<QueryOverlay sel={sel} setSel={setSel} />} />
+          <SplitPanel nodes={nodes} focus={focus} leaf={focusLeaf} names={data.names} />
+        </div>
+      </div>
+    </FigureFrame>
+  )
+}
+
+/** A query point's decision path as text: each test and its outcome, then the leaf. */
+function pathText(
+  tree: FittedTree,
+  nodes: readonly RecordNode[],
+  path: readonly number[],
+  names: readonly string[],
+): string {
+  const tests = path.slice(0, -1).map((v, i) => {
+    const left = path[i + 1] === tree.left[v]
+    return `${FEATURES[tree.feature[v]]} ≤ ${f3(tree.threshold[v])}? ${left ? 'yes → left' : 'no → right'}`
+  })
+  const leaf = path[path.length - 1]
+  const c = argmax(nodes[leaf].value)
+  return `${tests.length ? tests.join(' · ') + ' · ' : ''}leaf ${leaf}: ${names[c] ?? c} (share ${f3(share(nodes[leaf].value, c))})`
 }
 
 // ── Figure 2: prune ──────────────────────────────────────────────────────────────────────────────────────────────
 
 function PruneFigure() {
-  const [guide, setGuideState] = useState<{ feature: number; threshold: number } | null>(null)
-  // Only a changed guide re-renders: pointer moves at the same place, or repeated leaves, are ignored.
-  const setGuide = (g: { feature: number; threshold: number } | null) =>
-    setGuideState((old) => (old?.feature === g?.feature && old?.threshold === g?.threshold ? old : g))
-  const [step, setStep] = useState(0)
-  const base = useFigureState({
-    data: row('1 · data', {
-      dataset: choice(SET_OPTIONS, 'moons', { label: 'dataset' }),
-      noise: choice(NOISE_OPTIONS, 0.1, { label: 'label noise' }),
-      criterion: choice(['gini', 'entropy'], 'gini', { label: 'impurity' }),
-    }),
-    ...selection([-6, -6], [6, 6]),
+  const t = useTokens()
+  const { values, set } = useParams({
+    dataset: 'moons' as SetName,
+    noise: 0.1,
+    criterion: 'gini' as Criterion,
+    outlines: true as boolean,
   })
-  const figure = base as unknown as typeof base & SelectionState
-  const name = figure.data.dataset as SetName
-  const data = useMemo(() => makeData(name, figure.data.noise as number), [name, figure.data.noise])
-  const criterion = figure.data.criterion as 'gini' | 'entropy'
-  const tree = useMemo(() => decisionTree({ criterion }).fit(toDataset(data.x, data.y)).tree, [data, criterion])
-  const ccp = useMemo(() => {
-    const p = costComplexityPath(tree)
-    return { alphas: toFlat(p.alphas), leaves: toFlat(p.leaves), cuts: toFlat(p.cuts) }
-  }, [tree])
-  const last = ccp.cuts.length
-  const k = Math.min(step, last)
-  // Train and validation error of the tree after each cut, read in place in the full tree's ids.
+  const { dataset, noise, criterion, outlines } = values
+  const data = useMemo(() => makeData(dataset, noise), [dataset, noise])
+  const hyper: Hyper = useMemo(
+    () => ({ criterion, growth: 'depth', maxDepth: 1000, minSamplesLeaf: 1, maxLeaves: 0 }),
+    [criterion],
+  )
+  const grown = useMemo(() => grow(data, hyper), [data, hyper])
+  const { tree, nodes } = grown
+  // The cost-complexity path one weakest link at a time: step s has cut s links.
+  const steps = useMemo(
+    () => Array.from(iterate(weakestLinkAlgorithm(tree), { maxSteps: tree.feature.length + 1 }), (s) => s.state),
+    [tree],
+  )
+  const last = steps.length - 1
+  const path = steps[last]
   const errors = useMemo(() => {
     const train: number[] = []
     const valid: number[] = []
-    for (let s = 0; s <= last; s++) {
-      const kept = keptNodes(tree, ccp.cuts.slice(0, s))
-      const within = (v: number) => kept[v] === 1
-      train.push(errorRate(data.y, decideTree(tree, data.x, { within })))
-      valid.push(errorRate(data.valid.y as Tensor, decideTree(tree, data.valid.x as Tensor, { within })))
+    for (const s of steps) {
+      const pruned = collapseTree(tree, s.leaf)
+      train.push(errorOf(data.labels, toFlat(predictTree(pruned, data.x))))
+      valid.push(errorOf(data.vy, toFlat(predictTree(pruned, data.vx))))
     }
     let best = 0
     valid.forEach((e, s) => {
       if (e < valid[best] - 1e-12) best = s
     })
     return { train, valid, best }
-  }, [tree, ccp, last, data])
-  const cut = useMemo(() => ccp.cuts.slice(0, k), [ccp, k])
-  const kept = useMemo(() => keptNodes(tree, cut), [tree, cut])
-  const next = k < last ? ccp.cuts[k] : null
-  const within = useMemo(() => (v: number) => kept[v] === 1, [kept])
+  }, [steps, tree, data])
+  const pb = usePlayback(last + 1, { fps: 3 })
+  const { pause, seek } = pb
+  useEffect(() => {
+    pause()
+    seek(0)
+  }, [steps, pause, seek])
+  const k = Math.min(pb.frame, last)
+  const state = steps[k]
+  const next = k < last ? steps[k + 1].pruned : null
+  const moment: Moment = useMemo(
+    () => ({
+      shown: (v: number) => state.inSubtree[v] === 1,
+      leafNow: tree.feature.map((_, v) => (state.leaf[v] ? 1 : 0)),
+    }),
+    [state, tree],
+  )
   const nextSubtree = useMemo(() => {
-    if (next === null) return new Set<number>()
     const out = new Set<number>()
+    if (next === null) return out
     const stack = [next]
     while (stack.length) {
-      const v = stack.pop()!
+      const v = stack.pop() ?? 0
       out.add(v)
-      if (within(v)) stack.push(...tree.nodes[v].children.filter(within))
+      if (moment.leafNow[v] !== 1 && isInternal(tree, v)) stack.push(tree.left[v], tree.right[v])
     }
     return out
-  }, [next, tree, within])
-  const { path, chosen, focus } = useFocus(tree, figure, within, next)
-  const ax0 = useAxis({ label: 'x₀', hold: 'initial', key: name })
-  const ax1 = useAxis({ label: 'x₁', hold: 'initial', key: name, equal: ax0 })
-  const axes = useSplitAxes(name, data.names)
-  // The last cut (to the root) sits far right of the rest; the axis ends at the cut before it.
-  const top = (ccp.alphas[Math.max(last - 1, 1)] || ccp.alphas[last]) * 1.15 || 0.1
-  const alphaAxis = useAxis({ label: 'α', range: [0, top], key: `${name}/${criterion}` })
-  const errAxis = useAxis({ label: 'error rate', range: [0, undefined], hold: 'initial', key: `${name}/${criterion}` })
-  // Error is constant between breakpoints: each value holds from its α to the next.
+  }, [next, tree, moment])
+  const { sel, setSel, pickNode } = useSelection(data.lower, data.upper)
+  const { path: qpath, chosen, focus } = focusOf(tree, moment, sel, next)
+  const chain = useMemo(() => chainTo(nodes, qpath ? qpath[qpath.length - 1] : focus), [nodes, qpath, focus])
+  const wrong = useMemo(() => {
+    const pred = toFlat(predictTree(collapseTree(tree, moment.leafNow), data.x))
+    return data.labels.map((y, i) => (pred[i] === y ? 0 : 1))
+  }, [tree, moment, data])
+  const alphas = path.alphas
+  const top = (alphas[Math.max(last - 1, 1)] || alphas[last] || 0.1) * 1.15
   const curves = useMemo(() => {
-    const x = ccp.alphas.flatMap((a, s) => [a, s < last ? ccp.alphas[s + 1] : top])
+    const x = alphas.flatMap((a, s) => [a, s < last ? alphas[s + 1] : top])
     const hold = (ys: number[]) => ys.flatMap((e) => [e, e])
     return { x, train: hold(errors.train), valid: hold(errors.valid) }
-  }, [ccp, last, top, errors])
-  const alpha = ccp.alphas[k]
-  const select = useNodePin(figure)
+  }, [alphas, last, top, errors])
+  const alpha = alphas[k] ?? 0
   const onAlpha = (a: number) =>
-    setStep(
+    seek(
       Math.max(
         0,
-        ccp.alphas.findLastIndex((b) => b <= a + 1e-12),
+        alphas.findLastIndex((b) => b <= a + 1e-12),
       ),
     )
+  const view = useMemo(
+    () =>
+      treeStructure(t, tree, data.names, moment, {
+        active: chosen === null && !qpath ? nextSubtree : new Set<number>(),
+        selected: chosen,
+        path: qpath ?? [],
+      }),
+    [t, tree, data.names, moment, chosen, qpath, nextSubtree],
+  )
+  const focusLeaf = focus !== null && moment.leafNow[focus] === 1
+  const leavesIn = (v: number) =>
+    [...nextSubtree].filter((u) => u !== v && (moment.leafNow[u] === 1 || !isInternal(tree, u))).length
   const band =
-    path !== null
-      ? explainPath(tree, path, data.names)
+    qpath !== null
+      ? pathText(tree, nodes, qpath, data.names)
       : chosen !== null
-        ? explainNode(tree, chosen, data.names)
+        ? explainNode(
+            nodes,
+            chosen,
+            data.names,
+            focusLeaf ? 'pruning cut its subtree, or it was a leaf of the full tree' : null,
+          )
         : next !== null
-          ? `step ${k}: next, at $\\alpha = ${f3(ccp.alphas[k + 1])}$, the weakest link is node ${next}: collapsing its ${
-              [...nextSubtree].filter((v) => !tree.nodes[v].children.some(within)).length
-            } leaves into one costs the least training impurity per leaf removed.`
+          ? `step ${k}: next, at α = ${f3(alphas[k + 1])}, the weakest link is node ${next}: collapsing its ${leavesIn(next)} leaves into one costs the least training impurity per leaf removed.`
           : `step ${k}: the tree is pruned to its root.`
+  const build = useCallback(
+    (fig: Figure) =>
+      scatterChart(
+        t,
+        fig,
+        data,
+        tree,
+        moment,
+        focus,
+        chain,
+        wrong,
+        outlines,
+        focus === null ? null : (nodes[focus].rows ?? null),
+      ),
+    [t, data, tree, moment, focus, chain, wrong, outlines, nodes],
+  )
+  const buildErrors = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'training error', x: curves.x, y: curves.train, colour: t.muted },
+            { name: 'validation error', x: curves.x, y: curves.valid, colour: slot(t, 0), width: 2.5 },
+          ]),
+          points([
+            {
+              name: 'best',
+              x: [alphas[errors.best]],
+              y: [errors.valid[errors.best]],
+              colour: slot(t, 0),
+              size: 9,
+              labels: ['best'],
+              labelPosition: 'top',
+            },
+          ]),
+        ],
+        {
+          figure: fig,
+          x: { label: 'α', limits: [0, top] },
+          y: { label: 'error rate', limits: [0, Math.max(...errors.valid, ...errors.train, 0.05) * 1.15] },
+        },
+      ),
+    [curves, alphas, errors, top, t],
+  )
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Pruning it back"
       purpose="Cost-complexity pruning cuts the weakest link at each step (the subtree that buys least impurity per leaf), and validation error says where to stop."
-      state={figure}
-      defaultSize="XL"
+      playback={pb}
       controls={
-        <Player
-          value={k}
-          onChange={setStep}
-          count={last + 1}
-          label="cut"
-          format={(p) => `${p} (α ${f3(ccp.alphas[p])})`}
-        />
-      }
-      equation={<Band>{band}</Band>}
-      readouts={{
-        pruning: (
-          <>
-            <Readout label="α" value={f3(alpha)} />
-            <Readout label="leaves" value={ccp.leaves[k]} />
-            <Readout label="full tree leaves" value={ccp.leaves[0]} />
-            <Readout label="training error" value={f3(errors.train[k])} />
-            <Readout label="validation error" value={f3(errors.valid[k])} />
-            <Readout
-              label="best α (validation)"
-              value={`${f3(ccp.alphas[errors.best])} (${ccp.leaves[errors.best]} leaves)`}
+        <div className="flex w-full flex-col gap-3">
+          <ControlPanel title="1 · data" columns={3}>
+            <Select label="dataset" value={dataset} options={SET_OPTIONS} onChange={(v) => set({ dataset: v })} />
+            <NumberField
+              label="label noise"
+              value={noise}
+              onChange={(v) => set({ noise: v })}
+              min={0}
+              max={0.4}
+              step={0.01}
+              ladder={[0, 0.05, 0.1, 0.2]}
             />
-          </>
-        ),
-        selected: <NodeReadouts tree={tree} focus={focus} path={path} names={data.names} />,
-      }}
-      caption={
-        <>
-          Step 0 is the fully grown tree, which fits the noisy labels: training error 0. Each step collapses the
-          emphasised subtree (its region outlined on the scatter) into a leaf; the α line moves to that breakpoint and
-          can be dragged. Training error rises with every cut, while validation error first falls: the marked α is the
-          best on held-out data. Circles and squares mark the training points the pruned tree gets right and wrong.
-          Click a node or the scatter, as above.
-        </>
+            <Choice label="impurity" value={criterion} options={CRITERIA} onChange={(v) => set({ criterion: v })} />
+          </ControlPanel>
+          <SelectionControls sel={sel} setSel={setSel} outlines={outlines} setOutlines={(v) => set({ outlines: v })} />
+          <Player controller={pb} stamp={(f) => `cut ${Math.min(f, last)} (α ${f3(alphas[Math.min(f, last)] ?? 0)})`} />
+        </div>
       }
+      readouts={[
+        { label: 'α', value: f3(alpha) },
+        { label: 'leaves', value: String(path.leaves[k] ?? '—') },
+        { label: 'full tree leaves', value: String(path.leaves[0] ?? '—') },
+        { label: 'training error', value: f3(errors.train[k]) },
+        { label: 'validation error', value: f3(errors.valid[k]) },
+        { label: 'best α (validation)', value: `${f3(alphas[errors.best])} (${path.leaves[errors.best]} leaves)` },
+        ...nodeReadouts(nodes, tree, focus, focusLeaf, qpath !== null, criterion, data.names),
+      ]}
+      caption="Step 0 is the fully grown tree, which fits the noisy labels: training error 0. Each step collapses the highlighted subtree into a leaf (dashed, marked cut); drag the α line or play. Training error rises with every cut, while validation error (a second draw of the same generator) first falls: the marked α is the best on held-out data. Circles and squares mark the training points the pruned tree gets right and wrong. Pick a node or a query point as above."
     >
-      <Dashboard>
-        <DashboardRow fit="width" minHeight={260}>
-          <DashboardCell>
-            <TreeView
-              tree={tree}
-              ariaLabel="The tree being pruned"
-              cut={cut}
-              nodeState={(v) => (nextSubtree.has(v) && chosen === null && !path ? 'active' : undefined)}
-              edgeState={(c) => (nextSubtree.has(c) && c !== next && chosen === null && !path ? 'active' : undefined)}
-              shape={(v) => (tree.nodes[v].children.length && !cut.includes(v) ? 'box' : 'pill')}
-              selected={chosen ?? (path ? path.leaf : null)}
-              onSelect={select}
-              path={path?.nodes}
-              edgeLabels={pathLabels(tree, path)}
-            />
-          </DashboardCell>
-        </DashboardRow>
-        <DashboardRow minHeight={240}>
-          <DashboardCell>
-            <Scatter
-              data={data}
-              tree={tree}
-              within={within}
-              focus={focus}
-              path={path}
-              figure={figure}
-              ax0={ax0}
-              ax1={ax1}
-              guide={guide}
-            />
-          </DashboardCell>
-          <DashboardCell>
-            <Plot x={alphaAxis} y={errAxis}>
-              <Curve name="training error" x={curves.x} y={curves.train} muted />
-              <Curve name="validation error" x={curves.x} y={curves.valid} emphasis />
-              <Annotation at={[ccp.alphas[errors.best], errors.valid[errors.best]]} text="best" />
-              <Handle kind="x" at={alpha} onDrag={onAlpha} label={`α = ${f3(alpha)}`} />
-            </Plot>
-          </DashboardCell>
-          <DashboardCell>
-            <SplitPanel data={data} tree={tree} focus={focus} axes={axes} onHover={setGuide} />
-          </DashboardCell>
-        </DashboardRow>
-      </Dashboard>
-    </Figure>
+      <div className="flex flex-col gap-3">
+        <p className="text-[15px] leading-snug">{band}</p>
+        <StructureView
+          structure={view}
+          layout="tree"
+          frame={false}
+          zoomControls={false}
+          onNodeClick={(n) => pickNode(Number(n.id))}
+        />
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+          <ResponsiveChart aspect={1} build={build} overlay={<QueryOverlay sel={sel} setSel={setSel} />} />
+          <ResponsiveChart
+            aspect={1}
+            build={buildErrors}
+            overlay={
+              <DraggableLine axis="x" value={alpha} onChange={onAlpha} min={0} max={top} label={`α = ${f3(alpha)}`} />
+            }
+          />
+          <SplitPanel nodes={nodes} focus={focus} leaf={focusLeaf} names={data.names} />
+        </div>
+      </div>
+    </FigureFrame>
   )
 }
 

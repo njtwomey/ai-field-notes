@@ -1,14 +1,14 @@
 ---
 title: 'Clustering'
 kind: overview
-summary: 'Grouping unlabelled points so that points in a group are similar: k-means and Gaussian mixtures, hierarchical clustering and dendrograms, density-based DBSCAN and OPTICS, spectral clustering on a similarity graph, and choosing the number of clusters.'
+summary: 'Grouping unlabelled points so that points in a group are similar: centre methods (k-means, k-medoids, fuzzy c-means), Gaussian mixtures, hierarchical clustering, density methods (DBSCAN, OPTICS, mean shift), spectral clustering, and checking and choosing the result.'
 tags: [clustering, unsupervised]
 aliases: []
 requires: [k-means]
-related: [topic-models, manifold-learning, clustering-metrics]
+related: [topic-models, manifold-learning, clustering-metrics, semi-supervised-clustering, clustering-based-self-supervision]
 references: [jain2010, hastie2009, vonluxburg2007]
 status: draft
-updated: 2026-10-12
+updated: 2026-12-05
 ---
 
 <Definition>
@@ -29,49 +29,75 @@ mixture models, and the cell structure of <Gloss name="ivf">inverted-file indexe
 
 ## Main ideas
 
-**Centres and squared distance.** <NoteLink to="k-means" /> chooses $k$ centres to minimise the summed squared distance
-from each point to its nearest centre. Lloyd's algorithm alternates assigning points and recomputing means, and
-reaches a local minimum. It finds compact, roughly spherical clusters of similar size.
+**Centres.** <NoteLink to="k-means" /> chooses $k$ centres to minimise the summed squared distance from each point to
+its nearest centre, and finds compact, roughly spherical clusters of similar size.
+<NoteLink to="k-means-initialisation-and-variants" /> covers k-means++ seeding and the mini-batch, bisecting and
+accelerated versions. <NoteLink to="k-medoids" /> restricts the centres to data points and accepts any dissimilarity,
+<NoteLink to="fuzzy-c-means" /> gives each point graded memberships, <NoteLink to="kernel-k-means" /> runs the same
+objective in a feature space, and <NoteLink to="k-modes-and-k-prototypes" /> handle categorical attributes.
 
-**Soft assignments from a probability model.** A <NoteLink to="gaussian-mixture-model" /> treats each cluster as a
-Gaussian component and gives every point a probability of belonging to each. Expectation-maximisation fits it, and
-$k$-means is its limit when all components share an isotropic variance that shrinks to zero. The likelihood makes model
-selection by BIC possible.
+**Probability models.** A <NoteLink to="gaussian-mixture-model" /> treats each cluster as a Gaussian component with its
+own covariance and gives every point a probability of belonging to each. $k$-means is its limit when all components
+share an isotropic variance that shrinks to zero. <NoteLink to="bayesian-and-dirichlet-process-mixtures" /> put a prior
+on the number of components.
 
-**A hierarchy instead of one partition.** <NoteLink to="hierarchical-clustering" /> merges the two closest clusters
-repeatedly, from single points up to one cluster. The linkage, single, complete, average or Ward, defines closeness
-between clusters. The merges form a dendrogram, and cutting it at a height gives a flat clustering.
+**Hierarchies.** <NoteLink to="hierarchical-clustering" /> merges the two closest clusters repeatedly, and the linkage
+(single, complete, average or Ward) defines closeness between clusters. The merges form a dendrogram, and cutting it
+gives a flat clustering. <NoteLink to="birch-and-large-scale-clustering" /> summarises large data sets in a tree of
+cluster features first.
 
-**Clusters as dense regions.** <NoteLink to="density-based-spatial-clustering">DBSCAN</NoteLink> grows clusters from
-points with many neighbours within a radius $\varepsilon$, finds clusters of any shape, and labels isolated points as
-noise. <NoteLink to="optics" /> removes the single global radius by ordering points by reachability.
+**Density.** <NoteLink to="density-based-spatial-clustering">DBSCAN</NoteLink> grows clusters from points with many
+neighbours within a radius $\varepsilon$, finds clusters of any shape, and labels isolated points as noise.
+<NoteLink to="optics" /> removes the single global radius. <NoteLink to="mean-shift" /> moves every point uphill on a
+kernel density estimate, and the modes it reaches are the clusters.
 
-**Clusters as graph components.** <NoteLink to="spectral-clustering" /> builds a similarity graph and clusters the
-bottom eigenvectors of its normalised Laplacian, a relaxation of the normalised cut <Cite id="vonluxburg2007" />. It
-separates connected, non-convex clusters that $k$-means splits.
+**Graphs and messages.** <NoteLink to="spectral-clustering" /> clusters the bottom eigenvectors of the Laplacian of a
+similarity graph, a relaxation of the normalised cut <Cite id="vonluxburg2007" />. It separates connected, non-convex
+clusters that $k$-means splits. <NoteLink to="affinity-propagation" /> chooses exemplars by passing messages between
+points.
 
-**Choosing $k$.** A clustering objective always improves as $k$ grows.
-<NoteLink to="choosing-the-number-of-clusters" /> covers the elbow method, the silhouette, the gap statistic, BIC and
-the eigengap, each of which adds a penalty or a reference distribution so that a best $k$ exists.
+**Is there structure, and how many clusters.** Every method returns clusters, even on structureless data.
+<NoteLink to="clustering-tendency-and-cluster-stability" /> tests for structure before clustering and checks afterwards
+that the clusters survive resampling. <NoteLink to="choosing-the-number-of-clusters" /> covers the elbow, the
+silhouette, the gap statistic, BIC and the eigengap. <NoteLink to="clustering-metrics" /> score a clustering against
+labels or by internal indices.
+
+## The methods compared
+
+| Method | Cluster shape assumed | Needs $k$ | Cost (time) | Deterministic |
+| --- | --- | --- | --- | --- |
+| k-means | convex, round, similar spread | yes | $O(nkd)$ per round | no: random seeds |
+| k-medoids | convex around a data point | yes | $O(k(n - k)^2)$ per swap round | depends on the start |
+| fuzzy c-means | as k-means, soft memberships | yes | $O(nkd)$ per round | no: random start |
+| Gaussian mixture | ellipsoids | yes, or by BIC | $O(nkd^2)$ per EM round | no: random start |
+| hierarchical | Ward compact; single linkage chains | no: cut the tree | $O(n^2)$ memory, $O(n^2)$ to $O(n^3)$ time | yes |
+| DBSCAN, OPTICS | dense connected regions | no: radius and count | $O(n \log n)$ with an index, $O(n^2)$ worst | yes, up to border points |
+| mean shift | basins of density modes | no: bandwidth | $O(n^2 d)$ per round | yes |
+| spectral | connected in a similarity graph | yes | $O(n^3)$ dense, less on sparse graphs | no: k-means on the embedding |
+
+<NoteLink to="comparing-clustering-algorithms" /> runs eight of these methods on blobs, sheared blobs, unequal spreads,
+moons and rings, and shows each failing where its assumed shape breaks.
 
 ## How the notes fit together
 
-- Start with <NoteLink to="k-means" />, then <NoteLink to="gaussian-mixture-model" />, which generalises it.
-- <NoteLink to="hierarchical-clustering" />, <NoteLink to="density-based-spatial-clustering">DBSCAN</NoteLink> and
-  <NoteLink to="spectral-clustering">spectral clustering</NoteLink> are independent alternatives.
-  <NoteLink to="optics" /> follows DBSCAN.
-- <NoteLink to="choosing-the-number-of-clusters" /> comes last, since it compares criteria from several of these
-  models.
+- Start with <NoteLink to="k-means" />, then its variants and the <NoteLink to="gaussian-mixture-model" />, which
+  generalises it.
+- Hierarchical, density-based and spectral clustering are independent alternatives; <NoteLink to="optics" /> follows
+  DBSCAN, and mean shift reads best after <NoteLink to="kernel-density-estimation" />.
+- <NoteLink to="clustering-tendency-and-cluster-stability" /> and
+  <NoteLink to="choosing-the-number-of-clusters" /> apply to every method, and the comparison comes last.
+- <NoteLink to="clustering-in-high-dimensions" />, <NoteLink to="subspace-clustering-and-co-clustering" />,
+  <NoteLink to="consensus-clustering" /> and <NoteLink to="deep-clustering" /> extend the core methods.
 
 ## Prerequisites and next steps
 
 The notes assume distances, <NoteLink to="expectation-maximisation">expectation–maximisation</NoteLink> for mixtures,
-and <NoteLink to="eigendecomposition">eigendecomposition</NoteLink> for spectral clustering.
-<NoteLink to="clustering-metrics" /> evaluate the results, with external measures such as the
-<NoteLink to="rand-index-and-adjusted-rand-index">adjusted Rand index</NoteLink> when labels exist and internal indices
-when they do not.
+and <NoteLink to="eigendecomposition">eigendecomposition</NoteLink> for spectral clustering. External measures such as
+the <NoteLink to="rand-index-and-adjusted-rand-index">adjusted Rand index</NoteLink> compare a clustering with labels
+when labels exist.
 
-Clustering connects to the rest of <NoteLink to="unsupervised-learning">unsupervised learning</NoteLink>.
+<NoteLink to="semi-supervised-clustering" /> adds a few labels or must-link and cannot-link constraints to a clustering
+objective. <NoteLink to="clustering-based-self-supervision" /> trains a network to predict its own cluster assignments.
 <NoteLink to="topic-models" /> are soft clusterings in which each document belongs to several topics.
 <NoteLink to="manifold-learning" /> embeddings, such as those from <Gloss name="umap" />, are often clustered, and
 spectral clustering shares its eigenvectors with <NoteLink to="laplacian-eigenmaps">Laplacian eigenmaps</NoteLink>. A

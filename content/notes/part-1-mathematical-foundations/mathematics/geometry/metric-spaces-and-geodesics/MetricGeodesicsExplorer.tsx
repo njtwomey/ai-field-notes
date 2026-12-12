@@ -1,24 +1,33 @@
 import { useCallback, useMemo, useState } from 'react'
+import { cartesian, heatmap, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import palette from '@design/palette.json'
 import {
-  ControlRow,
-  Curve,
-  Figure,
-  Handle,
-  Plot,
-  Plots,
-  Points,
-  Raster,
-  Readout,
+  DraggablePoints,
+  FigureFrame,
+  inBox,
+  NumberField,
+  Readouts,
+  ResponsiveChart,
   Select,
-  Slider,
-  formatNumber,
-  useAxis,
-} from 'aifn-render'
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
 
 const fmt = (v: number, digits = 3) => (Number.isFinite(v) ? formatNumber(Number(v.toPrecision(digits))) : '—')
 
+type MetricKind = 'euclidean' | 'manhattan' | 'chebyshev' | 'conformal'
+const METRICS: { value: MetricKind; label: string }[] = [
+  { value: 'conformal', label: 'Conformal Riemannian metric g(x) = c(x) I' },
+  { value: 'euclidean', label: 'Flat Euclidean metric L₂' },
+  { value: 'manhattan', label: 'Taxicab / Manhattan metric L₁' },
+  { value: 'chebyshev', label: 'Chebyshev metric L_∞' },
+]
+const PLANE: [number, number] = [-2.2, 2.2]
+
 export function MetricGeodesicsExplorer() {
-  const [metricKind, setMetricKind] = useState<'euclidean' | 'manhattan' | 'chebyshev' | 'conformal'>('conformal')
+  const tk = useTokens()
+  const [metricKind, setMetricKind] = useState<MetricKind>('conformal')
   const [pointA, setPointA] = useState<[number, number]>([-1.4, -0.8])
   const [pointB, setPointB] = useState<[number, number]>([1.4, 0.9])
   const [pointC, setPointC] = useState<[number, number]>([0.0, 1.2]) // third point for triangle inequality
@@ -142,31 +151,97 @@ export function MetricGeodesicsExplorer() {
   const dCB = distanceBetween(pointC, pointB)
   const euclideanStraight = Math.sqrt((pointB[0] - pointA[0]) ** 2 + (pointB[1] - pointA[1]) ** 2)
 
-  // Axes
-  const planeXAxis = useAxis({ label: 'x₁', range: [-2.2, 2.2] })
-  const planeYAxis = useAxis({ label: 'x₂', range: [-2.2, 2.2] })
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          ...(metricKind === 'conformal'
+            ? [
+                heatmap(costRaster, {
+                  x: Array.from(gridCoords),
+                  y: Array.from(gridCoords),
+                  ramp: palette.sequential,
+                  range: [1.0, 1.0 + obstacleHeight],
+                  opacity: 0.25,
+                  label: 'metric cost factor c(x)',
+                }),
+              ]
+            : []),
+          lines([
+            {
+              name: 'straight Euclidean line (flat)',
+              x: [pointA[0], pointB[0]],
+              y: [pointA[1], pointB[1]],
+              colour: tk.muted,
+              dash: 'dashed',
+              width: 1,
+            },
+            { name: 'minimal geodesic path γ(t)', x: geodesicPath.xs, y: geodesicPath.ys, colour: tk.fg },
+            {
+              name: 'triangle detour A → C → B',
+              x: [pointA[0], pointC[0], pointB[0]],
+              y: [pointA[1], pointC[1], pointB[1]],
+              colour: tk.muted,
+              width: 1,
+            },
+          ]),
+          points([
+            { name: 'test point C', x: [pointC[0]], y: [pointC[1]], colour: tk.muted, size: 7 },
+            {
+              x: [pointA[0], pointB[0], pointC[0]],
+              y: [pointA[1], pointB[1], pointC[1]],
+              symbol: 'none',
+              labels: ['A', 'B', 'C'],
+              labelOffset: [6, -10],
+            },
+          ]),
+        ],
+        {
+          figure: fig,
+          title: `geodesic trajectory under ${metricKind} metric`,
+          aspect: 'equal',
+          x: { label: 'x₁', limits: PLANE },
+          y: { label: 'x₂', limits: PLANE },
+        },
+      ),
+    [metricKind, costRaster, gridCoords, obstacleHeight, pointA, pointB, pointC, geodesicPath, tk],
+  )
+
+  const setters = [setPointA, setPointB, setPointC]
+  const groups = [
+    {
+      title: 'geodesic path measurements',
+      items: [
+        { label: 'intrinsic geodesic distance d(A, B)', value: fmt(dAB, 3) },
+        { label: 'Euclidean straight-line distance', value: fmt(euclideanStraight, 3) },
+        { label: 'excess length ratio', value: `${fmt((dAB / Math.max(1e-4, euclideanStraight) - 1) * 100, 1)}%` },
+      ],
+    },
+    {
+      title: 'metric axioms check',
+      items: [
+        { label: 'symmetry d(A, B) = d(B, A)', value: 'exact (symmetric metric tensor)' },
+        {
+          label: 'triangle inequality: d(A, B) ≤ d(A, C) + d(C, B)',
+          value: `${fmt(dAB, 3)} ≤ ${fmt(dAC + dCB, 3)} (holds)`,
+        },
+      ],
+    },
+  ]
 
   return (
-    <Figure
+    <FigureFrame
       title="Metric spaces and geodesics: straight paths in curved and normed spaces"
       purpose="Visualizes how geodesics generalize straight lines to spaces equipped with general norms or metric tensors, demonstrating how paths bend around high-cost metric regions (Fermat's principle) while strictly satisfying metric axioms."
+      width="fill"
+      height="auto"
       controls={
-        <>
-          <ControlRow label="Metric geometry">
-            <Select
-              label="Metric formulation"
-              value={metricKind}
-              onChange={(v) => setMetricKind(v as typeof metricKind)}
-              options={[
-                { value: 'conformal', label: 'Conformal Riemannian metric g(x) = c(x) I' },
-                { value: 'euclidean', label: 'Flat Euclidean metric L₂' },
-                { value: 'manhattan', label: 'Taxicab / Manhattan metric L₁' },
-                { value: 'chebyshev', label: 'Chebyshev metric L_∞' },
-              ]}
-            />
+        <div className="flex w-full flex-col gap-3">
+          <div className="flex flex-wrap items-end gap-3">
+            <Select label="Metric formulation" value={metricKind} onChange={setMetricKind} options={METRICS} />
             {metricKind === 'conformal' && (
               <>
-                <Slider
+                <NumberField
                   label="Central metric obstacle height"
                   value={obstacleHeight}
                   onChange={setObstacleHeight}
@@ -174,7 +249,7 @@ export function MetricGeodesicsExplorer() {
                   max={6.0}
                   step={0.5}
                 />
-                <Slider
+                <NumberField
                   label="Obstacle width σ"
                   value={obstacleSigma}
                   onChange={setObstacleSigma}
@@ -184,90 +259,47 @@ export function MetricGeodesicsExplorer() {
                 />
               </>
             )}
-          </ControlRow>
-          <ControlRow label="Endpoint manipulation">
-            <span className="col-span-full text-xs text-muted-foreground">
-              Drag point A (start) or point B (target) across the plane to observe geodesic path bending.
-            </span>
-          </ControlRow>
-        </>
+          </div>
+          <span className="text-xs text-muted-foreground">
+            Drag point A (start) or point B (target) across the plane to observe geodesic path bending.
+          </span>
+        </div>
       }
-      readouts={{
-        'geodesic path measurements': (
-          <>
-            <Readout label="intrinsic geodesic distance d(A, B)" value={fmt(dAB, 3)} />
-            <Readout label="Euclidean straight-line distance" value={fmt(euclideanStraight, 3)} />
-            <Readout
-              label="excess length ratio"
-              value={`${fmt((dAB / Math.max(1e-4, euclideanStraight) - 1) * 100, 1)}%`}
-            />
-          </>
-        ),
-        'metric axioms check': (
-          <>
-            <Readout label="symmetry d(A, B) = d(B, A)" value="exact (symmetric metric tensor)" />
-            <Readout
-              label="triangle inequality: d(A, B) ≤ d(A, C) + d(C, B)"
-              value={`${fmt(dAB, 3)} ≤ ${fmt(dAC + dCB, 3)} (holds)`}
-            />
-          </>
-        ),
-      }}
       caption="Geodesic path finding in metric spaces. In flat Euclidean space (L₂), the shortest path is the familiar straight line. Under a Riemannian conformal metric g(x) = c(x) I (where the background heatmap denotes local metric cost c(x)), the geodesic curve balances distance against local metric cost, sweeping around the high-cost central peak (Fermat's principle of least action). Drag endpoints A and B to observe how geodesics smoothly bend into optimal curved trajectories."
     >
-      <Plots cols={1}>
-        <Plot x={planeXAxis} y={planeYAxis} title={`geodesic trajectory under ${metricKind} metric`}>
-          {metricKind === 'conformal' && (
-            <Raster
-              x={gridCoords}
-              y={gridCoords}
-              z={costRaster}
-              scale="sequential"
-              range={[1.0, 1.0 + obstacleHeight]}
-              fillOpacity={0.25}
-              valueLabel="metric cost factor c(x)"
+      <div className="mx-auto w-full max-w-xl">
+        <ResponsiveChart
+          square
+          build={build}
+          overlay={
+            <DraggablePoints
+              points={[pointA, pointB, pointC]}
+              onChange={(next) =>
+                next.forEach((p, i) => {
+                  const old = [pointA, pointB, pointC][i]
+                  if (p !== undefined && old !== undefined && (p[0] !== old[0] || p[1] !== old[1]))
+                    setters[i]?.([p[0], p[1]])
+                })
+              }
+              constrain={inBox([-2, 2], [-2, 2])}
+              colour="var(--wb-fg, #0a0a0a)"
+              labels={[
+                `start A: (${fmt(pointA[0], 2)}, ${fmt(pointA[1], 2)})`,
+                `target B: (${fmt(pointB[0], 2)}, ${fmt(pointB[1], 2)})`,
+                `detour C: (${fmt(pointC[0], 2)}, ${fmt(pointC[1], 2)})`,
+              ]}
             />
-          )}
-          {/* Euclidean straight reference line */}
-          <Curve
-            name="straight Euclidean line (flat)"
-            x={[pointA[0], pointB[0]]}
-            y={[pointA[1], pointB[1]]}
-            muted
-            dashed
-            thin
-          />
-          {/* Minimal geodesic curve */}
-          <Curve name="minimal geodesic path γ(t)" x={geodesicPath.xs} y={geodesicPath.ys} emphasis />
-          {/* Triangle test point C */}
-          <Points name="test point C" x={[pointC[0]]} y={[pointC[1]]} size={7} muted />
-          <Curve
-            name="triangle detour A → C → B"
-            x={[pointA[0], pointC[0], pointB[0]]}
-            y={[pointA[1], pointC[1], pointB[1]]}
-            muted
-            thin
-          />
-          <Handle
-            kind="point"
-            at={pointA}
-            onDrag={([x, y]) => setPointA([Math.max(-2.0, Math.min(2.0, x)), Math.max(-2.0, Math.min(2.0, y))])}
-            label={`start A: (${fmt(pointA[0], 2)}, ${fmt(pointA[1], 2)})`}
-          />
-          <Handle
-            kind="point"
-            at={pointB}
-            onDrag={([x, y]) => setPointB([Math.max(-2.0, Math.min(2.0, x)), Math.max(-2.0, Math.min(2.0, y))])}
-            label={`target B: (${fmt(pointB[0], 2)}, ${fmt(pointB[1], 2)})`}
-          />
-          <Handle
-            kind="point"
-            at={pointC}
-            onDrag={([x, y]) => setPointC([Math.max(-2.0, Math.min(2.0, x)), Math.max(-2.0, Math.min(2.0, y))])}
-            label={`detour C: (${fmt(pointC[0], 2)}, ${fmt(pointC[1], 2)})`}
-          />
-        </Plot>
-      </Plots>
-    </Figure>
+          }
+        />
+      </div>
+      <div className="mt-3 flex flex-col gap-3">
+        {groups.map((g) => (
+          <div key={g.title} className="flex flex-col gap-1">
+            <span className="text-xs font-medium text-muted-foreground">{g.title}</span>
+            <Readouts items={g.items} />
+          </div>
+        ))}
+      </div>
+    </FigureFrame>
   )
 }

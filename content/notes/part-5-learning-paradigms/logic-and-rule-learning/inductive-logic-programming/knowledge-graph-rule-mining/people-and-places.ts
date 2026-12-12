@@ -1,4 +1,4 @@
-import type { Triple } from 'aifn-compute/logic/induction'
+import type { Triple } from '../_shared/rule-mining'
 
 /**
  * A small knowledge graph of eight people, four cities and two countries. It is incomplete on purpose: Fay has no

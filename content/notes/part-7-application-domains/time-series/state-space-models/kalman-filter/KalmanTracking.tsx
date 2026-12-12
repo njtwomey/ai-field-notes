@@ -1,39 +1,27 @@
-import { constantVelocityModel } from 'aifn-methods/timeseries'
+import { chi2 } from 'omai-engine/dists'
+import { kalmanFilter, nees as neesOf, rtsSmoother, simulateStateSpace } from 'omai-engine/dynamics/filtering'
+import { covarianceEllipse } from 'omai-engine/numerics/geometry'
+import { keyFromPath } from 'omai-engine/random'
+import { matmul, reshape, toFlat, type TensorLike, type Value } from 'omai-engine/tensor'
+import { useCallback, useMemo, useState } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  kalmanFilter,
-  kalmanFilterSteps,
-  normalisedEstimationErrorSquared,
-  normalisedInnovationSquared,
-  rtsSmoother,
-  rtsSmootherSteps,
-  simulateStateSpace,
-} from 'aifn-compute/inference/filtering'
-import { trace } from 'aifn-compute/foundation/trace'
-import { stream } from 'aifn-compute/foundation/random'
-import { toFlat, type Tensor } from 'aifn-compute/foundation/tensor'
-import { covarianceEllipse } from 'aifn-compute/numerics/geometry'
-import { ChiSquare } from 'aifn-compute/probability/distributions'
-import { useMemo, useState } from 'react'
-import {
-  Curve,
-  Dashboard,
-  DashboardCell,
-  DashboardRow,
-  Figure,
-  Handle,
+  ControlPanel,
+  DraggablePoints,
+  FigureFrame,
+  NumberField,
   Player,
-  Plot,
-  Plots,
-  Points,
-  Readout,
-  formatNumber,
-  row,
-  slider,
-  toggle,
-  useAxis,
-  useComputed,
-  useFigureState,
-} from 'aifn-render'
+  Readouts,
+  type ReadoutItem,
+  ResponsiveChart,
+  Toggle,
+  useParams,
+  usePlayback,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { constantVelocityModel } from '../_shared/constant-velocity'
 
 const f3 = (v: number) => (Number.isFinite(v) ? formatNumber(Number(v.toPrecision(3))) : '—')
 type P2 = [number, number]
@@ -44,16 +32,30 @@ const TRUE_Q = 0.05
 const TRUE_SD = 1.5
 const INITIAL = [0, 0, 1, 0.6]
 
+/** The nearly-constant-velocity model in the plane, and the prior's flat mean and covariance. */
+function velocityModel(q: number, sd: number, positionStd: number, velocityStd: number) {
+  const model = constantVelocityModel({
+    processNoise: q,
+    measurementStd: sd,
+    initialMean: INITIAL,
+    initialPositionStd: positionStd,
+    initialVelocityStd: velocityStd,
+  })
+  return { model, x0: INITIAL, P0: (model.P0 as number[][]).flat() }
+}
+
+/** x ↦ A x on a single state, the form omai's simulator takes for the dynamics and the observation. */
+const linear = (A: TensorLike) => (x: Value) => reshape(matmul(A, reshape(x, [-1, 1])), [-1])
+
 /** The true track and its measurements, simulated once from the true model. */
 const TRUTH = (() => {
-  const model = constantVelocityModel({
-    processNoise: TRUE_Q,
-    measurementStd: TRUE_SD,
-    initialMean: INITIAL,
-    initialPositionStd: 0.01,
-    initialVelocityStd: 0.01,
-  })
-  const sim = simulateStateSpace(stream('showcase-kalman'), model, T)
+  const { model } = velocityModel(TRUE_Q, TRUE_SD, 0.01, 0.01)
+  // Path index 12: a track that runs left to right across a wide box, as the figure was drawn for.
+  const sim = simulateStateSpace(
+    { f: linear(model.F), h: linear(model.H), Q: model.Q, R: model.R, x0: model.x0, P0: model.P0 },
+    T,
+    keyFromPath(0, 'showcase-kalman', 12),
+  )
   const z = toFlat(sim.states)
   const y = toFlat(sim.observations)
   return {
@@ -75,10 +77,10 @@ const BOX = (() => {
   }
 })()
 
-/** Position mean and 2×2 position covariance of a 4-vector mean and a 4 × 4 covariance. */
-function position(mean: Tensor, cov: Tensor) {
-  const m = toFlat(mean)
-  const P = toFlat(cov)
+/** Position mean and 2×2 position covariance at step t of stacked flat 4-vector means and 4 × 4 covariances. */
+function position(mean: readonly number[], cov: readonly number[], t = 0) {
+  const m = mean.slice(4 * t, 4 * t + 2)
+  const P = cov.slice(16 * t, 16 * t + 6)
   return {
     mean: [m[0], m[1]] as P2,
     cov: [
@@ -88,29 +90,40 @@ function position(mean: Tensor, cov: Tensor) {
   }
 }
 
+/** The 95% ellipse as a closed outline (the first point repeated at the end). */
 function ellipse(mean: P2, cov: number[][]) {
-  const e = covarianceEllipse(mean, cov, { mass: 0.95, points: 60 })
-  const p = toFlat(e.points)
-  return { x: p.filter((_, i) => i % 2 === 0), y: p.filter((_, i) => i % 2 === 1) }
+  const p = toFlat(covarianceEllipse(mean, cov, { confidence: 0.95, points: 60 }).points)
+  const x = p.filter((_, i) => i % 2 === 0)
+  const y = p.filter((_, i) => i % 2 === 1)
+  return { x: [...x, x[0]], y: [...y, y[0]] }
 }
-
-const EMPTY = { x: [] as number[], y: [] as number[] }
 
 const xy = (pts: readonly P2[]) => ({ x: pts.map((p) => p[0]), y: pts.map((p) => p[1]) })
 const TIMES = Array.from({ length: T }, (_, i) => i + 1)
+const NIS_BAND = toFlat(chi2(2).ppf([0.025, 0.975]))
+
+/** Readouts in titled groups, drawn under the charts. */
+function ReadoutGroups({ groups }: { groups: { title: string; items: readonly ReadoutItem[] }[] }) {
+  return (
+    <div className="flex flex-wrap gap-x-8 gap-y-2">
+      {groups.map((g) => (
+        <div key={g.title} className="min-w-0">
+          <div className="text-xs text-muted-foreground">{g.title}</div>
+          <Readouts items={g.items} />
+        </div>
+      ))}
+    </div>
+  )
+}
 
 export function KalmanTracking() {
-  const state = useFigureState({
-    data: row('1 · data', { dropouts: toggle(true, 'dropouts (steps 16–25 missing)') }),
-    model: row("2 · filter's model", {
-      q: slider(0.001, 2, TRUE_Q, { label: 'process noise q', step: 0.001 }),
-      sd: slider(0.1, 6, TRUE_SD, { label: 'measurement sd σ', step: 0.05 }),
-    }),
-  })
-  const { dropouts } = state.data
-  const { q, sd } = state.model
+  const tk = useTokens()
+  const { values, set } = useParams({ dropouts: true as boolean, q: TRUE_Q, sd: TRUE_SD })
+  const { dropouts, q, sd } = values
   const [moved, setMoved] = useState<Record<number, P2>>({})
-  const [pos, setPos] = useState(0)
+  // Frames: 0 is before any data; 1 … T run the filter forward to step t; T + 1 … 2T run the smoother back to step s.
+  const playback = usePlayback(2 * T + 1, { fps: 60 })
+  const pos = playback.frame
 
   // The measurements as drawn: a dragged one moves on the pointer event.
   const measured = useMemo(
@@ -120,61 +133,54 @@ export function KalmanTracking() {
       ),
     [dropouts, moved],
   )
-  // Frames: 0 is before any data; 1 … T run the filter forward to step t; T + 1 … 2T run the smoother back to step s.
   const smoothing = pos > T
-  const model = useMemo(
-    () =>
-      constantVelocityModel({
-        processNoise: q,
-        measurementStd: sd,
-        initialMean: INITIAL,
-        initialPositionStd: 3,
-        initialVelocityStd: 1,
-      }),
-    [q, sd],
-  )
+  const { model, x0, P0 } = useMemo(() => velocityModel(q, sd, 3, 1), [q, sd])
   const y = useMemo(() => measured.map((p) => [p[0], p[1]]), [measured])
-  // The forward filter, its NIS and NEES. Dragging a measurement reruns it in the same render: 40 steps take about a
-  // millisecond, less than the second render a scheduled (useComputed) run would add.
+  // The forward filter, its NIS and NEES. Dragging a measurement reruns it in the same render (a few milliseconds).
   const filtered = useMemo(() => {
-    // The step-through filter: played frame t is its state after step t.
-    const run = trace(kalmanFilterSteps(model, y), undefined, T)
-    const steps = Array.from({ length: T }, (_, t) => {
-      const st = run.steps[t + 1].step!
-      return { predicted: position(st.predictedMean, st.predictedCov), filtered: position(st.mean, st.cov) }
-    })
-    const prior = position(run.steps[0].mean, run.steps[0].cov)
-    // NIS and NEES over the whole run, from the packed result.
+    // Played frame t shows the prediction and update of step t, read from the stacked moments.
     const filter = kalmanFilter(model, y)
-    const nis = toFlat(normalisedInnovationSquared(filter))
-    const neesFilter = toFlat(normalisedEstimationErrorSquared(filter.mean, filter.cov, TRUTH.states))
-    return { steps, prior, nis, neesFilter, logLikelihood: filter.logLikelihood }
-  }, [model, y])
-  // The backward smoother pass, only once the player reaches it, by the scheduler (a drag of q or σ while smoothing
-  // reruns both passes).
-  const smoothed = useComputed(() => {
+    const means = toFlat(filter.means)
+    const covs = toFlat(filter.covariances)
+    const predictedMeans = toFlat(filter.predictedMeans)
+    const predictedCovs = toFlat(filter.predictedCovariances)
+    const steps = Array.from({ length: T }, (_, t) => ({
+      predicted: position(predictedMeans, predictedCovs, t),
+      filtered: position(means, covs, t),
+    }))
+    const prior = position(x0, P0)
+    // NIS (NaN at a missing step) and NEES over the whole run.
+    return {
+      steps,
+      prior,
+      nis: filter.nis,
+      neesFilter: neesOf(filter, TRUTH.states),
+      logLikelihood: toFlat(filter.logLikelihood)[0],
+    }
+  }, [model, x0, P0, y])
+  // The backward smoother pass, only once the player reaches it (a drag of q or σ while smoothing reruns both passes).
+  const smoothed = useMemo(() => {
     if (!smoothing) return null
-    // The step-through smoother: its step k smooths index T − 1 − k.
-    const run = trace(rtsSmootherSteps(model, y), undefined, T)
-    const steps = Array.from({ length: T }, (_, t) => position(run.steps[T - 1 - t].mean, run.steps[T - 1 - t].cov))
-    const smoother = rtsSmoother(model, y)
-    const nees = toFlat(normalisedEstimationErrorSquared(smoother.mean, smoother.cov, TRUTH.states))
-    return { steps, nees }
-    // Inputs only while smoothing: a measurement dragged during the forward pass must not schedule a (null) rerun.
-  }, [smoothing && model, smoothing && y])
+    const smoother = rtsSmoother(model, kalmanFilter(model, y))
+    const means = toFlat(smoother.means)
+    const covs = toFlat(smoother.covariances)
+    return {
+      steps: Array.from({ length: T }, (_, t) => position(means, covs, t)),
+      nees: neesOf(smoother, TRUTH.states),
+    }
+  }, [smoothing, model, y])
   const result = useMemo(
     () => ({
       ...filtered,
-      steps: filtered.steps.map((st, t) => ({ ...st, smoothed: smoothed.value?.steps[t] ?? st.filtered })),
-      neesSmoother: smoothed.value?.nees ?? [],
+      steps: filtered.steps.map((st, t) => ({ ...st, smoothed: smoothed?.steps[t] ?? st.filtered })),
+      neesSmoother: smoothed?.nees ?? [],
     }),
-    [filtered, smoothed.value],
+    [filtered, smoothed],
   )
-  const computed = { stale: smoothed.stale }
 
   const t = smoothing ? T - 1 : pos - 1 // the filter's last processed step (0-based), −1 before any
   const s = smoothing ? 2 * T - pos : T // the smoother's current step (0-based)
-  const observed = (i: number) => !Number.isNaN(measured[i][0])
+  const observed = useCallback((i: number) => !Number.isNaN(measured[i][0]), [measured])
 
   const tracks = useMemo(
     () => ({
@@ -199,26 +205,15 @@ export function KalmanTracking() {
     }
     const st = result.steps[s]
     return { filter: ellipse(st.filtered.mean, st.filtered.cov), smoother: ellipse(st.smoothed.mean, st.smoothed.cov) }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- observed reads measured
-  }, [result, measured, t, s, smoothing])
+  }, [result, observed, t, s, smoothing])
 
-  const sdOf = (c: number[][]) => Math.sqrt(c[0][0] + c[1][1])
-  // The covariances do not depend on the measured values, only on the model and which steps are missing: dragging a
-  // measurement leaves this panel untouched.
-  const covKey = `${q}|${sd}|${dropouts}|${smoothed.value ? 1 : 0}`
   const spread = useMemo(() => {
-    const filterSd = result.steps.map((st) => sdOf(st.filtered.cov))
+    const sdOf = (c: number[][]) => Math.sqrt(c[0][0] + c[1][1])
     return {
-      filter: { x: TIMES.slice(0, t + 1), y: filterSd.slice(0, t + 1) },
+      filter: { x: TIMES.slice(0, t + 1), y: result.steps.slice(0, t + 1).map((st) => sdOf(st.filtered.cov)) },
       smoother: smoothing ? { x: TIMES.slice(s), y: result.steps.slice(s).map((st) => sdOf(st.smoothed.cov)) } : null,
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed by covKey: the covariances only
-  }, [covKey, t, s, smoothing])
-
-  const nisBand = useMemo(() => {
-    const X = ChiSquare(2)
-    return [X.quantile(0.025) as number, X.quantile(0.975) as number]
-  }, [])
+  }, [result, t, s, smoothing])
   const nisNow = useMemo(() => ({ x: TIMES.slice(0, t + 1), y: result.nis.slice(0, t + 1) }), [result, t])
 
   // Average NIS over the observed steps so far, against the χ²_{2n}/n band; average NEES against χ²_{4n}/n.
@@ -226,96 +221,165 @@ export function KalmanTracking() {
   const avgNis = seen.length ? seen.reduce((a, b) => a + b, 0) / seen.length : NaN
   const band = (df: number, n: number) => {
     if (n === 0) return '—'
-    const X = ChiSquare(df * n)
-    return `[${f3((X.quantile(0.025) as number) / n)}, ${f3((X.quantile(0.975) as number) / n)}]`
+    const [lo, hi] = toFlat(chi2(df * n).ppf([0.025, 0.975]))
+    return `[${f3(lo / n)}, ${f3(hi / n)}]`
   }
   const avg = (v: readonly number[]) => v.reduce((a, b) => a + b, 0) / v.length
   const nees = smoothing ? avg(result.neesSmoother) : t >= 0 ? avg(result.neesFilter.slice(0, t + 1)) : NaN
 
   const current = !smoothing && t >= 0 && observed(t) ? measured[t] : null
-  const px = useAxis({ label: 'x', range: BOX.x, zoom: false })
-  const py = useAxis({ label: 'y', range: BOX.y, equal: px, zoom: false })
-  const time = useAxis({ label: 't', range: [0, T + 1] })
-  const sdAxis = useAxis({ label: 'position sd', range: [0, 10] })
-  const nisAxis = useAxis({ label: 'NIS', range: [0, 15] })
+
+  const buildPlane = useCallback(
+    (fig: Figure) => {
+      const curves = [
+        { name: 'truth', ...tracks.truth, colour: tk.muted, dash: 'dashed' as const },
+        { name: 'filter', ...tracks.filter, colour: tk.tab1, ...(smoothing ? { width: 1 } : {}) },
+        ...(ellipses.prior ? [{ name: 'prior 95%', ...ellipses.prior, colour: tk.tab1, dash: 'dashed' as const }] : []),
+        ...(ellipses.predict
+          ? [{ name: 'predict 95%', ...ellipses.predict, colour: tk.tab1, dash: 'dashed' as const }]
+          : []),
+        ...(ellipses.update ? [{ name: 'update 95%', ...ellipses.update, colour: tk.tab1 }] : []),
+        ...(tracks.smoother ? [{ name: 'smoother', ...tracks.smoother, colour: tk.tab2 }] : []),
+        ...(ellipses.filter
+          ? [{ name: 'filter 95%', ...ellipses.filter, colour: tk.tab1, dash: 'dashed' as const }]
+          : []),
+        ...(ellipses.smoother ? [{ name: 'smoother 95%', ...ellipses.smoother, colour: tk.tab2 }] : []),
+      ]
+      return cartesian(
+        [
+          lines(curves),
+          points([
+            { name: 'measurements', ...tracks.seen, colour: tk.tab0 },
+            ...(tracks.ahead.x.length > 0 ? [{ name: 'to come', ...tracks.ahead, colour: tk.muted }] : []),
+            ...(current
+              ? [
+                  {
+                    x: [current[0]],
+                    y: [current[1]],
+                    symbol: 'none',
+                    labels: [`y_${t + 1}`],
+                    labelOffset: [8, -12] as const,
+                  },
+                ]
+              : []),
+          ]),
+        ],
+        { figure: fig, aspect: 'equal', x: { label: 'x', limits: BOX.x }, y: { label: 'y', limits: BOX.y } },
+      )
+    },
+    [tracks, ellipses, current, smoothing, t, tk],
+  )
+  const buildSpread = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'filter', ...spread.filter, colour: tk.tab1 },
+            ...(spread.smoother ? [{ name: 'smoother', ...spread.smoother, colour: tk.tab2 }] : []),
+          ]),
+        ],
+        { figure: fig, x: { label: 't', limits: [0, T + 1] }, y: { label: 'position sd', limits: [0, 10] } },
+      ),
+    [spread, tk],
+  )
+  const buildNis = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          points([{ name: 'NIS', ...nisNow, colour: tk.tab0 }]),
+          lines([
+            { name: 'χ²₂ 97.5%', x: [1, T], y: [NIS_BAND[1], NIS_BAND[1]], colour: tk.muted, dash: 'dashed' },
+            { name: 'χ²₂ 2.5%', x: [1, T], y: [NIS_BAND[0], NIS_BAND[0]], colour: tk.muted, dash: 'dashed' },
+          ]),
+        ],
+        { figure: fig, x: { label: 't', limits: [0, T + 1] }, y: { label: 'NIS', limits: [0, 15] } },
+      ),
+    [nisNow, tk],
+  )
+
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Kalman filter and RTS smoother tracking a target in the plane"
       purpose="Each step the filter predicts (the ellipse grows by the process noise) and then updates on the measurement (it shrinks); through a dropout it only predicts, and the backward smoother pass then pulls every estimate towards the later data and shrinks the ellipses most where the filter was least sure."
-      defaultSize="L"
-      state={state}
+      playback={playback}
       controls={
-        <Player
-          label="3 · play"
-          value={pos}
-          onChange={setPos}
-          count={2 * T + 1}
-          format={(p) => (p === 0 ? 'prior' : p <= T ? `filter, t = ${p}` : `smoother, t = ${2 * T - p + 1}`)}
-        />
-      }
-      readouts={{
-        consistency: (
-          <>
-            <Readout label="average NIS (observed steps)" value={Number.isFinite(avgNis) ? f3(avgNis) : '—'} />
-            <Readout label="its 95% band" value={band(2, seen.length)} />
-            <Readout
-              label={smoothing ? 'average NEES (smoother)' : 'average NEES (filter)'}
-              value={Number.isFinite(nees) ? f3(nees) : '—'}
+        <div className="flex w-full flex-col gap-3">
+          <ControlPanel title="1 · data">
+            <Toggle label="dropouts (steps 16–25 missing)" value={dropouts} onChange={(v) => set({ dropouts: v })} />
+          </ControlPanel>
+          <ControlPanel title="2 · filter's model" columns={2}>
+            <NumberField
+              label="process noise q"
+              value={q}
+              onChange={(v) => set({ q: v })}
+              min={0.001}
+              max={2}
+              step={0.001}
             />
-            <Readout label="its 95% band" value={band(4, smoothing ? T : Math.max(t + 1, 0))} />
-          </>
-        ),
-        fit: <Readout label="log-likelihood" value={f3(result.logLikelihood)} />,
-      }}
+            <NumberField
+              label="measurement sd σ"
+              value={sd}
+              onChange={(v) => set({ sd: v })}
+              min={0.1}
+              max={6}
+              step={0.05}
+            />
+          </ControlPanel>
+          <ControlPanel title="3 · play">
+            <Player
+              controller={playback}
+              stamp={(p) => (p === 0 ? 'prior' : p <= T ? `filter, t = ${p}` : `smoother, t = ${2 * T - p + 1}`)}
+            />
+          </ControlPanel>
+        </div>
+      }
       caption={`The target moves at nearly constant velocity (true q = ${TRUE_Q}, true σ = ${TRUE_SD}); the sliders set the filter's own model. Left: the true track (dashed), the measurements (faint until the filter reaches them), the prior position ellipse at the start, the filter mean, and at the played step the predicted (dashed) and updated (solid) 95% position ellipses. Drag the current measurement to see the update follow it. After step ${T} the player runs the RTS smoother backwards: the smoothed track and, at its current step, the filtered (dashed) and smoothed (solid) ellipses. Top right: the position uncertainty √(P_xx + P_yy) of the filter and the smoother; it grows through the dropout (steps 16–25). Bottom right: the normalised innovation squared at each step with the χ²₂ 95% band. With the true noise the average NIS and NEES sit in or near their bands (one simulated track); shrink q and they climb out of them (the filter is overconfident and lags), raise σ and they fall below (underconfident).`}
     >
-      <Dashboard>
-        <DashboardRow minHeight={420}>
-          <DashboardCell ratio={1.3}>
-            <Plot x={px} y={py} renderer="canvas">
-              <Curve name="truth" x={tracks.truth.x} y={tracks.truth.y} muted dashed />
-              <Points name="measurements" x={tracks.seen.x} y={tracks.seen.y} slot={0} live />
-              <Curve name="filter" x={tracks.filter.x} y={tracks.filter.y} slot={1} thin={smoothing} live />
-              {tracks.ahead.x.length > 0 && <Points name="to come" x={tracks.ahead.x} y={tracks.ahead.y} muted />}
-              {ellipses.prior && <Curve name="prior 95%" {...ellipses.prior} slot={1} dashed />}
-              {ellipses.predict && (
-                <Curve name="predict 95%" {...ellipses.predict} slot={1} dashed stale={computed.stale} />
-              )}
-              {/* Named (so in the legend) only while there is an update to show. */}
-              <Curve
-                name={!smoothing && t >= 0 ? 'update 95%' : undefined}
-                {...(ellipses.update ?? EMPTY)}
-                slot={1}
-                live
-              />
-              {tracks.smoother && <Curve name="smoother" {...tracks.smoother} slot={2} stale={computed.stale} />}
-              {ellipses.filter && <Curve name="filter 95%" {...ellipses.filter} slot={1} dashed />}
-              {ellipses.smoother && <Curve name="smoother 95%" {...ellipses.smoother} slot={2} />}
-              {current && (
-                <Handle
-                  kind="point"
-                  at={current}
-                  label={`y_${t + 1}`}
-                  onDrag={(p) => setMoved((m) => ({ ...m, [t]: [p[0], p[1]] }))}
+      <div className="space-y-4">
+        <div className="grid gap-4 md:grid-cols-[1.3fr_1fr]">
+          <ResponsiveChart
+            className="min-w-0"
+            aspect={1}
+            build={buildPlane}
+            overlay={
+              current ? (
+                <DraggablePoints
+                  points={[current]}
+                  labels={[`y_${t + 1}`]}
+                  colour={tk.tab0}
+                  onChange={(pts) => {
+                    const p = pts[0]
+                    if (p) setMoved((m) => ({ ...m, [t]: [p[0], p[1]] }))
+                  }}
                 />
-              )}
-            </Plot>
-          </DashboardCell>
-          <DashboardCell>
-            <Plots rows={2}>
-              <Plot x={time} y={sdAxis} renderer="canvas">
-                <Curve name="filter" {...spread.filter} slot={1} />
-                {spread.smoother && <Curve name="smoother" {...spread.smoother} slot={2} />}
-              </Plot>
-              <Plot x={time} y={nisAxis} renderer="canvas">
-                <Points name="NIS" x={nisNow.x} y={nisNow.y} slot={0} live />
-                <Curve name="χ²₂ 97.5%" x={[1, T]} y={[nisBand[1], nisBand[1]]} muted dashed />
-                <Curve name="χ²₂ 2.5%" x={[1, T]} y={[nisBand[0], nisBand[0]]} muted dashed />
-              </Plot>
-            </Plots>
-          </DashboardCell>
-        </DashboardRow>
-      </Dashboard>
-    </Figure>
+              ) : undefined
+            }
+          />
+          <div className="flex min-w-0 flex-col gap-2">
+            <ResponsiveChart aspect={1.6} build={buildSpread} />
+            <ResponsiveChart aspect={1.6} build={buildNis} />
+          </div>
+        </div>
+        <ReadoutGroups
+          groups={[
+            {
+              title: 'consistency',
+              items: [
+                { label: 'average NIS (observed steps)', value: Number.isFinite(avgNis) ? f3(avgNis) : '—' },
+                { label: 'its 95% band', value: band(2, seen.length) },
+                {
+                  label: smoothing ? 'average NEES (smoother)' : 'average NEES (filter)',
+                  value: Number.isFinite(nees) ? f3(nees) : '—',
+                },
+                { label: 'its 95% band', value: band(4, smoothing ? T : Math.max(t + 1, 0)) },
+              ],
+            },
+            { title: 'fit', items: [{ label: 'log-likelihood', value: f3(result.logLikelihood) }] },
+          ]}
+        />
+      </div>
+    </FigureFrame>
   )
 }

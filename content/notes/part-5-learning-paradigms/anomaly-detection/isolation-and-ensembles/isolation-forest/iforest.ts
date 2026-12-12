@@ -1,94 +1,141 @@
-import { averagePathLength } from 'aifn-methods/unsupervised/anomaly'
-import { stream, uniform as drawUniform } from 'aifn-compute/foundation/random'
+import {
+  averagePathLength,
+  isolationForest,
+  pathLength,
+  type FittedIsolationForest,
+  type IsolationTree,
+} from 'omai-engine/anomaly'
+import { makeBlobs } from 'omai-engine/datasets'
+import { Generator, keyFromPath } from 'omai-engine/random'
+import { item, toArray, toFlat, type Value } from 'omai-engine/tensor'
 
 export type Pt = [number, number]
-export type Box = { x0: number; x1: number; y0: number; y1: number }
-export type Segment = { from: [number, number]; to: [number, number] }
+export type Segment = { from: Pt; to: Pt }
 
-type Node = { size: number } | { dim: 0 | 1; split: number; left: Node; right: Node }
-
-/** Average leaf depth of a random binary tree with n leaves, delegated to aifn-methods. */
+/** Average leaf depth of a random binary tree with n leaves, c(n), from omai-engine. */
 export const avgPathLength = averagePathLength
 
+/** The rows of an engine data matrix [n, 2] as points. */
+const rows = (x: Value): Pt[] => (toArray(x) as number[][]).map((r) => [r[0] ?? 0, r[1] ?? 0])
+
+/** Two Gaussian clusters of different spread (makeBlobs) and a dozen points scattered uniformly over the plane. */
+export function clusteredData(): Pt[] {
+  const { data } = makeBlobs(keyFromPath(11, 0), {
+    centers: [
+      [0, 0],
+      [4, 3],
+    ],
+    counts: [150, 130],
+    sd: [0.6, 1],
+    shuffle: false,
+  })
+  const g = new Generator(keyFromPath(11, 1))
+  const scatter = Array.from({ length: 12 }, (): Pt => [-3 + 11 * item(g.uniform([])), -3 + 10 * item(g.uniform([]))])
+  return [...rows(data.x), ...scatter]
+}
+
+export type Shape = 'blob' | 'blobs' | 'sine'
+
 /**
- * Grow one isolation tree on `idx`. A split picks a coordinate at random and a value uniformly between the node's
- * minimum and maximum on it. When `cuts` is given, each split is recorded as a segment across the node's region.
+ * The three data sets of Hariri, Kind and Brunner's comparison, 500 points each inside [−4, 4]²: one standard Gaussian
+ * blob at the origin, two blobs of standard deviation 0.6 on the diagonal, and a noisy sine curve.
  */
-function grow(
-  pts: Pt[],
-  idx: number[],
-  depth: number,
-  limit: number,
-  uniform: () => number,
-  region: Box,
-  cuts?: Segment[],
-): Node {
-  if (idx.length <= 1 || depth >= limit) return { size: idx.length }
-  const lo = [Infinity, Infinity]
-  const hi = [-Infinity, -Infinity]
-  for (const i of idx) {
-    for (const d of [0, 1]) {
-      lo[d] = Math.min(lo[d], pts[i][d])
-      hi[d] = Math.max(hi[d], pts[i][d])
+export function shapeData(shape: Shape, seed: number): Pt[] {
+  const key = keyFromPath(seed, 1)
+  if (shape === 'blob') return rows(makeBlobs(key, { centers: [[0, 0]], counts: [500], sd: 1 }).data.x)
+  if (shape === 'blobs') {
+    const centers = [
+      [-1.8, -1.8],
+      [1.8, 1.8],
+    ]
+    return rows(makeBlobs(key, { centers, counts: [250, 250], sd: 0.6 }).data.x)
+  }
+  const g = new Generator(key)
+  return Array.from({ length: 500 }, (): Pt => {
+    const u = -3.5 + 7 * item(g.uniform([]))
+    return [u, 1.6 * Math.sin(1.5 * u) + 0.25 * item(g.normal([]))]
+  })
+}
+
+export type Forest = {
+  fitted: FittedIsolationForest
+  trees: IsolationTree[]
+  /** The subsample size actually used, min(ψ, n). */
+  psi: number
+}
+
+/**
+ * An isolation forest fitted by omai-engine: `nTrees` trees, each on its own subsample of `psi` rows and stopped at
+ * depth ⌈log₂ ψ⌉, with axis-parallel cuts or, when `extended`, cuts on random hyperplanes (Hariri et al.).
+ */
+export function fitForest(x: Pt[], o: { nTrees: number; psi: number; seed: number; extended: boolean }): Forest {
+  const model = isolationForest({ nEstimators: o.nTrees, maxSamples: o.psi, extended: o.extended })
+  const fitted = model.fit({ x }, { explain: false, key: keyFromPath(o.seed, 0) })
+  return { fitted, trees: fitted.params.trees, psi: fitted.params.maxSamples }
+}
+
+/** The anomaly score s = 2^(−E[h]/c(ψ)) on a grid, one row per y value (row 0 at the bottom, as heatmap expects). */
+export function scoreGrid(f: Forest, gx: readonly number[], gy: readonly number[]): number[][] {
+  const s = toFlat(f.fitted.scoreSamples(gy.flatMap((y) => gx.map((x) => [x, y]))))
+  return gy.map((_, j) => s.slice(j * gx.length, (j + 1) * gx.length))
+}
+
+/** A point's mean path length over the trees and its anomaly score. */
+export function probeScore(f: Forest, p: Pt): { meanPath: number; score: number } {
+  const meanPath = f.trees.reduce((s, t) => s + pathLength(t, p), 0) / Math.max(1, f.trees.length)
+  return { meanPath, score: toFlat(f.fitted.scoreSamples([p]))[0] ?? 0.5 }
+}
+
+/** Split a convex polygon by the line n·x = τ into the parts n·x < τ and n·x ≥ τ, with the chord between them. */
+function splitPolygon(poly: Pt[], n: readonly number[], tau: number): { left: Pt[]; right: Pt[]; cut: Pt[] } {
+  const n0 = n[0] ?? 0
+  const n1 = n[1] ?? 0
+  const side = (p: Pt) => n0 * p[0] + n1 * p[1] - tau
+  const left: Pt[] = []
+  const right: Pt[] = []
+  const cut: Pt[] = []
+  poly.forEach((a, i) => {
+    const b = poly[(i + 1) % poly.length] ?? a
+    const fa = side(a)
+    const fb = side(b)
+    if (fa < 0) left.push(a)
+    else right.push(a)
+    if (fa < 0 !== fb < 0) {
+      const t = fa / (fa - fb)
+      const p: Pt = [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])]
+      left.push(p)
+      right.push(p)
+      cut.push(p)
     }
+  })
+  return { left, right, cut }
+}
+
+/**
+ * The splits of an isolation tree as chords across the regions they cut, from the root down. The root covers the
+ * convex polygon `region`; an axis-parallel split on x₁ draws a vertical chord, on x₂ a horizontal one, and a hyperplane
+ * split a chord of any slope.
+ */
+export function treeCuts(tree: IsolationTree, region: Pt[]): Segment[] {
+  const cuts: Segment[] = []
+  const visit = (id: number, poly: Pt[]) => {
+    const node = tree[id]
+    if (node === undefined || node.leaf || poly.length < 3) return
+    const normal = node.normal ?? (node.feature === 0 ? [1, 0] : [0, 1])
+    const { left, right, cut } = splitPolygon(poly, normal, node.threshold)
+    const [a, b] = cut
+    if (a !== undefined && b !== undefined) cuts.push({ from: a, to: b })
+    visit(node.left, left)
+    visit(node.right, right)
   }
-  const dims = ([0, 1] as const).filter((d) => hi[d] > lo[d])
-  if (dims.length === 0) return { size: idx.length }
-  const dim = dims[Math.floor(uniform() * dims.length)]
-  const split = lo[dim] + uniform() * (hi[dim] - lo[dim])
-  const left = idx.filter((i) => pts[i][dim] < split)
-  const right = idx.filter((i) => pts[i][dim] >= split)
-  let leftRegion = region
-  let rightRegion = region
-  if (dim === 0) {
-    cuts?.push({ from: [split, region.y0], to: [split, region.y1] })
-    leftRegion = { ...region, x1: split }
-    rightRegion = { ...region, x0: split }
-  } else {
-    cuts?.push({ from: [region.x0, split], to: [region.x1, split] })
-    leftRegion = { ...region, y1: split }
-    rightRegion = { ...region, y0: split }
-  }
+  visit(0, region)
+  return cuts
+}
+
+/** Segments as one polyline with NaN breaks, for a single `lines` layer. */
+export function cutPolyline(cuts: Segment[]): { x: number[]; y: number[] } {
   return {
-    dim,
-    split,
-    left: grow(pts, left, depth + 1, limit, uniform, leftRegion, cuts),
-    right: grow(pts, right, depth + 1, limit, uniform, rightRegion, cuts),
+    x: cuts.flatMap((s) => [s.from[0], s.to[0], Number.NaN]),
+    y: cuts.flatMap((s) => [s.from[1], s.to[1], Number.NaN]),
   }
-}
-
-/** Path length h(x): edges to the leaf, plus c(size) for the points a depth-limited leaf still holds. */
-function pathLength(node: Node, x: Pt, depth = 0): number {
-  if ('size' in node) return depth + avgPathLength(node.size)
-  return pathLength(x[node.dim] < node.split ? node.left : node.right, x, depth + 1)
-}
-
-export type Forest = { trees: Node[]; psi: number; firstSample: number[]; firstCuts: Segment[] }
-
-export function buildForest(pts: Pt[], nTrees: number, psi: number, seed: number, region: Box): Forest {
-  const s = stream(`iforest/${seed}`)
-  const uniform = () => drawUniform(s)
-  const size = Math.min(psi, pts.length)
-  const limit = Math.ceil(Math.log2(Math.max(size, 2)))
-  const trees: Node[] = []
-  let firstSample: number[] = []
-  const firstCuts: Segment[] = []
-  for (let t = 0; t < nTrees; t++) {
-    // Partial Fisher–Yates shuffle: a subsample of `size` indices without replacement.
-    const all = pts.map((_, i) => i)
-    for (let i = 0; i < size; i++) {
-      const j = i + Math.floor(uniform() * (all.length - i))
-      ;[all[i], all[j]] = [all[j], all[i]]
-    }
-    const sample = all.slice(0, size)
-    if (t === 0) firstSample = sample
-    trees.push(grow(pts, sample, 0, limit, uniform, region, t === 0 ? firstCuts : undefined))
-  }
-  return { trees, psi: size, firstSample, firstCuts }
-}
-
-/** Mean path length over the trees and the anomaly score s = 2^(−E[h] / c(ψ)). */
-export function isolationScore(f: Forest, x: Pt): { meanPath: number; score: number } {
-  const meanPath = f.trees.reduce((s, t) => s + pathLength(t, x), 0) / f.trees.length
-  return { meanPath, score: Math.pow(2, -meanPath / avgPathLength(f.psi)) }
 }

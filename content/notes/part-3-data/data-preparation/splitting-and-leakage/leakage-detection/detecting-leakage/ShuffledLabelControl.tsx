@@ -1,127 +1,188 @@
-import { useMemo } from 'react'
-import {
-  Bars,
-  Curve,
-  Figure,
-  formatNumber,
-  int,
-  Plot,
-  Readout,
-  slider,
-  useAxis,
-  useComputed,
-  useFigureState,
-} from 'aifn-render'
-import { child, integers, normals, shuffle, stream } from 'aifn-compute/foundation/random'
-import { fromData, toFlat } from 'aifn-compute/foundation/tensor'
-import { pipeline } from 'aifn-compute/learning/compose'
-import { dataset } from 'aifn-compute/learning/estimators'
-import { auroc } from 'aifn-compute/learning/metrics'
-import { crossValidate, stratifiedKFold } from 'aifn-compute/learning/validate'
-import { logisticRegression } from 'aifn-methods/learning/generalised/glm'
-import { targetEncoder } from 'aifn-methods/learning/preprocessing'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { cartesian, lines, polygons, type Polygon } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { makeScorer, pipeline } from 'omai-engine/learn'
+import { crossValidate, stratifiedKFold } from 'omai-engine/learn/model-selection'
+import { targetEncoder } from 'omai-engine/learn/preprocessing'
+import { linearModel } from 'omai-engine/linear'
+import { rocAucScore } from 'omai-engine/metrics'
+import { Generator, keyFromPath } from 'omai-engine/random'
 
 const PROCEDURES = ['encoder fitted on all rows', 'encoder fitted inside each fold']
 const WIDTH = 0.34
+const BASE = 0.3
+const POSITIONS = [0, 1]
 const SHUFFLES = 5
+/** The AUC of the fitted probability of the positive class (the model's mean response). */
+const AUROC = makeScorer(rocAucScore, { name: 'auroc', response: 'predict' })
 
 /**
  * `rows` rows with one categorical feature of `categories` levels. Each level has an effect drawn from a normal
  * distribution with standard deviation `signal`; a row is positive when its level's effect plus unit noise is above 0.
  */
 function categoricalData(seed: number, rows: number, categories: number, signal: number) {
-  const s = stream(`shuffled-label-control/${seed}`)
-  const level = toFlat(integers(child(s, 'level'), categories, { shape: [rows] }))
-  const effect = toFlat(normals(child(s, 'effect'), [categories]))
-  const noise = toFlat(normals(child(s, 'noise'), [rows]))
-  const x = Array.from(level, (c) => `level ${c}`)
-  const y = Float64Array.from(level, (c, i) => (signal * effect[c] + noise[i] > 0 ? 1 : 0))
+  const s = `shuffled-label-control/${seed}`
+  const level = Array.from(new Generator(keyFromPath(0, s, 'level')).integers(0, categories, [rows]).data)
+  const effect = new Generator(keyFromPath(0, s, 'effect')).normal([categories]).data
+  const noise = new Generator(keyFromPath(0, s, 'noise')).normal([rows]).data
+  // The category's index is its code: one column of category codes.
+  const x = level.map((c) => [c])
+  const y = level.map((c, i) => (signal * effect[c] + noise[i] > 0 ? 1 : 0))
   // Five independent shuffles of the labels, for the control.
-  const shuffled = Array.from({ length: SHUFFLES }, (_, r) => {
-    const order = shuffle(
-      child(s, 'shuffle', r),
-      Array.from({ length: rows }, (_, i) => i),
-    )
-    return Float64Array.from(order, (j) => y[j])
-  })
+  const shuffled = Array.from({ length: SHUFFLES }, (_, r) =>
+    Array.from(new Generator(keyFromPath(0, s, 'shuffle', r)).permutation(rows).data, (j) => y[j]),
+  )
   return { x, y, shuffled, s }
+}
+
+/** The value, once it has stopped changing for `ms` milliseconds (the scores run on release, not on every drag step). */
+function useSettled<T>(value: T, ms = 200): T {
+  const [settled, setSettled] = useState(value)
+  useEffect(() => {
+    const id = setTimeout(() => setSettled(value), ms)
+    return () => clearTimeout(id)
+  }, [value, ms])
+  return settled
+}
+
+/** Bars from BASE to each height, centred on the positions, as filled rectangles in data units. */
+function barShapes(xs: readonly number[], heights: readonly number[], name: string, colour: string): Polygon[] {
+  return xs.map((x, i) => {
+    const h = heights[i] ?? BASE
+    return {
+      name,
+      colour,
+      opacity: 1,
+      edges: false,
+      points: [
+        [x - WIDTH / 2, BASE],
+        [x + WIDTH / 2, BASE],
+        [x + WIDTH / 2, h],
+        [x - WIDTH / 2, h],
+      ],
+    }
+  })
 }
 
 /** Cross-validated AUC of target encoding plus logistic regression, with true and with shuffled labels. */
 export function ShuffledLabelControl() {
-  const state = useFigureState({
-    rows: int(400, { ge: 100, le: 2000, suggestions: [200, 400, 1000], label: 'rows' }),
-    categories: int(100, { ge: 5, le: 500, suggestions: [10, 100, 300], label: 'categories' }),
-    signal: slider(0, 2, 1, { step: 0.1, label: 'signal in the category' }),
-    seed: int(1, { ge: 1, le: 999, label: 'seed' }),
-  })
-  const { rows, categories, signal, seed } = state
-  const computed = useComputed(
-    () => {
-      const { x, y, shuffled, s } = categoricalData(seed, rows, categories, signal)
-      const splitter = stratifiedKFold({ k: 5, shuffle: true })
-      const score = (labels: Float64Array, inside: boolean) => {
-        if (inside) {
-          // The pipeline fits the encoder on each training fold. Its type does not yet state that a pipeline ending in a
-          // classifier serves scores, or that categorical inputs are features, hence the casts.
-          const model = pipeline(targetEncoder({ smooth: 1 }), logisticRegression())
-          const data = dataset(x as never, fromData(labels))
-          return crossValidate(model as never, data, splitter, [auroc], { stream: child(s, 'cv') }).mean.auroc
-        }
-        // The leak: every row's encoding is the mean label of its category over all rows, test rows included.
-        const encoded = targetEncoder({ smooth: 1 })
-          .fit({ x, y: fromData(labels) })
-          .transform(x)
-        return crossValidate(logisticRegression(), dataset(encoded, fromData(labels)), splitter, [auroc], {
-          stream: child(s, 'cv'),
-        }).mean.auroc
-      }
-      return {
-        real: [score(y, false), score(y, true)],
-        control: [false, true].map((inside) => shuffled.reduce((a, l) => a + score(l, inside), 0) / SHUFFLES),
-      }
-    },
-    [rows, categories, signal, seed],
-    { mode: 'release' },
+  const { values, set } = useParams({ rows: 400, categories: 100, signal: 1, seed: 1 })
+  const latest = useMemo(
+    () => ({ rows: values.rows, categories: values.categories, signal: values.signal, seed: values.seed }),
+    [values.rows, values.categories, values.signal, values.seed],
   )
-  const view = computed.value
-  const px = useAxis({ categories: PROCEDURES })
-  const py = useAxis({ label: 'cross-validated AUC', range: [0.3, 1] })
-  const positions = useMemo(() => [0, 1], [])
+  const settled = useSettled(latest)
+  const view = useMemo(() => {
+    const { rows, categories, signal, seed } = settled
+    const { x, y, shuffled, s } = categoricalData(seed, rows, categories, signal)
+    const options = {
+      cv: stratifiedKFold(5, { shuffle: true }),
+      scoring: AUROC,
+      key: keyFromPath(0, s, 'cv'),
+    }
+    // Logistic regression with scikit-learn's C = 1: omai's alpha scales the per-sample loss, so it is 1 over the
+    // training rows of a fold (four fifths of the rows).
+    const logistic = () => linearModel({ family: 'binomial', alpha: 1 / (0.8 * rows) })
+    const score = (labels: number[], inside: boolean) => {
+      if (inside) {
+        // The pipeline fits the encoder on each training fold.
+        const model = pipeline([
+          ['encode', targetEncoder({ smooth: 1 })],
+          ['classify', logistic()],
+        ])
+        return crossValidate(model, { x, y: labels }, options).mean.auroc
+      }
+      // The leak: every row's encoding is the mean label of its category over all rows, test rows included.
+      const encoded = targetEncoder({ smooth: 1 }).fit({ x, y: labels }).transform(x)
+      return crossValidate(logistic(), { x: encoded, y: labels }, options).mean.auroc
+    }
+    return {
+      real: [score(y, false), score(y, true)],
+      control: [false, true].map((inside) => shuffled.reduce((a, l) => a + score(l, inside), 0) / SHUFFLES),
+    }
+  }, [settled])
+  const t = useTokens()
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'chance', x: [-0.5, 1.5], y: [0.5, 0.5], colour: t.muted, width: 1, opacity: 0.7, dash: 'dashed' },
+          ]),
+          polygons([
+            ...barShapes(
+              POSITIONS.map((p) => p - WIDTH / 2),
+              view.real,
+              'true labels',
+              t.tab0,
+            ),
+            ...barShapes(
+              POSITIONS.map((p) => p + WIDTH / 2),
+              view.control,
+              'shuffled labels (mean of 5)',
+              t.tab1,
+            ),
+          ]),
+        ],
+        {
+          figure: fig,
+          x: {
+            limits: [-0.5, 1.5],
+            ticks: { interval: 1 },
+            format: (v) => (Number.isInteger(v) ? (PROCEDURES[v] ?? '') : ''),
+          },
+          y: { label: 'cross-validated AUC', limits: [0.3, 1] },
+        },
+      ),
+    [view, t],
+  )
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="A shuffled-label control exposes a leak"
-      state={state}
-      hoverReadout={false}
       caption="One categorical feature, its levels each carrying some signal about a binary label. Each level is replaced by the mean label of its rows (target encoding), and a logistic regression is scored by 5-fold cross-validated AUC. Blue: true labels. Orange: the same pipeline after the labels are shuffled, which destroys any real relation, averaged over five shuffles. Fitted on all rows, the encoder writes each test row's own label into its feature, and the shuffled-label control still scores far above 0.5: the pipeline leaks. Fitted inside each training fold, the encoder sees no test labels, and the control falls to about 0.5. More categories with fewer rows each make the leak larger."
-      readouts={
+      controls={
         <>
-          <Readout label="all rows, true labels" value={formatNumber(view.real[0])} />
-          <Readout label="all rows, shuffled" value={formatNumber(view.control[0])} />
-          <Readout label="inside folds, true labels" value={formatNumber(view.real[1])} />
-          <Readout label="inside folds, shuffled" value={formatNumber(view.control[1])} />
+          <NumberField
+            label="rows"
+            value={values.rows}
+            onChange={(v) => set({ rows: v })}
+            min={100}
+            max={2000}
+            integer
+            ladder={[200, 400, 1000]}
+          />
+          <NumberField
+            label="categories"
+            value={values.categories}
+            onChange={(v) => set({ categories: v })}
+            min={5}
+            max={500}
+            integer
+            ladder={[10, 100, 300]}
+          />
+          <NumberField
+            label="signal in the category"
+            value={values.signal}
+            onChange={(v) => set({ signal: v })}
+            min={0}
+            max={2}
+            step={0.1}
+          />
+          <NumberField label="seed" value={values.seed} onChange={(v) => set({ seed: v })} min={1} max={999} integer />
         </>
       }
+      readouts={[
+        { label: 'all rows, true labels', value: formatNumber(view.real[0]) },
+        { label: 'all rows, shuffled', value: formatNumber(view.control[0]) },
+        { label: 'inside folds, true labels', value: formatNumber(view.real[1]) },
+        { label: 'inside folds, shuffled', value: formatNumber(view.control[1]) },
+      ]}
     >
-      <Plot x={px} y={py}>
-        <Curve name="chance" x={[-0.5, 1.5]} y={[0.5, 0.5]} muted dashed />
-        <Bars
-          name="true labels"
-          x={positions.map((p) => p - WIDTH / 2)}
-          y={view.real}
-          width={WIDTH}
-          base={0.3}
-          slot={0}
-        />
-        <Bars
-          name="shuffled labels (mean of 5)"
-          x={positions.map((p) => p + WIDTH / 2)}
-          y={view.control}
-          width={WIDTH}
-          base={0.3}
-          slot={1}
-        />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

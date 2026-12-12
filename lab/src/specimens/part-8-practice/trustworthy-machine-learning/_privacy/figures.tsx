@@ -1,391 +1,580 @@
 /**
- * Differential privacy (`aifn/probability/privacy`): the error of a private mean against ε for the Laplace and
- * analytic Gaussian mechanisms and for randomised response; the total ε of many Gaussian releases under sequential,
- * advanced, Rényi and zero-concentrated accounting, with subsampling; and DP-SGD training a small MLP across noise
- * multipliers in the worker (`aifn-methods/neural/privacy`), test accuracy against the ε spent.
+ * Differential privacy (omai-engine/learn): the error of a private share against ε for the Laplace and analytic
+ * Gaussian mechanisms and for randomised response; the total ε of many Gaussian releases under sequential, advanced
+ * and Rényi accounting, with subsampling; and DP-SGD training a small MLP across noise multipliers, test accuracy
+ * against the ε spent. The heavy work runs in `privacy.worker.ts` (`privacy-study.ts`).
  */
-import { useMemo, useState } from 'react'
-import type { PrivateStudySnapshot } from 'aifn-methods/neural/privacy'
-import { child, stream } from 'aifn-compute/foundation/random'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { analyticGaussianScale } from 'omai-engine/learn'
+import { cartesian, histogram, lines, points, referenceLines, type Curve } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { workerStage } from 'omai-render/producer'
 import {
-  advancedComposition,
-  analyticGaussianSigma,
-  gaussianEpsilon,
-  gaussianMechanism,
-  gaussianZcdp,
-  laplaceMechanism,
-  randomisedResponse,
-  randomisedResponseEstimate,
-  rdpSubsampledGaussian,
-  rdpToEpsilon,
-  zcdpToEpsilon,
-} from 'aifn-compute/probability/privacy'
-import { Player, StatusText } from 'aifn-render/controls'
-import { ControlRow, Figure } from 'aifn-render/layout'
-import { call, float, int, row, slider, useComputed, useFigureState, useStreamed, type Task } from 'aifn-render/state'
-import { Button } from 'aifn-render/ui/button'
-import { Annotation, Curve, formatNumber, Histogram, Plot, Plots, Points, Readout, useAxis } from 'aifn-render/viz'
+  ControlPanel,
+  FigureFrame,
+  NumberField,
+  Player,
+  ResponsiveChart,
+  useJob,
+  useParams,
+  usePlayback,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { slot, useHeldRange } from '@lab/kit/plot/data'
+import {
+  MECHANISMS,
+  type CompositionCurves,
+  type CompositionInput,
+  type DpInput,
+  type DpRun,
+  type DpSetup,
+  type DrawsInput,
+  type SweepInput,
+} from './privacy-study'
 
 const fmt = (v: number, digits = 3) => (Number.isFinite(v) ? formatNumber(Number(v.toPrecision(digits))) : '∞')
 const logGrid = (a: number, b: number, m: number) => Array.from({ length: m }, (_, i) => a * (b / a) ** (i / (m - 1)))
+const createWorker = () => new Worker(new URL('./privacy.worker.ts', import.meta.url), { type: 'module' })
+
+/** Keep the last finished value while a new one runs. */
+function useLastResult<R>(result: R | undefined, initial: R): R {
+  const [held, setHeld] = useState(initial)
+  if (result !== undefined && result !== held) setHeld(result)
+  return result ?? held
+}
+
+/** A worker job of one stage: rerun whenever its inputs change, the last result held while a new one runs. */
+function useWorkerJob<I, R>(name: string, input: I | null, inputs: readonly unknown[], initial: R) {
+  const stages = useMemo(
+    () => [workerStage<unknown, R>({ name, createWorker, input: () => input })],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the job's identity is its inputs
+    inputs,
+  )
+  const job = useJob<R>({ stages, inputs, active: input !== null })
+  const value = useLastResult(job.phase === 'done' ? job.result : undefined, initial)
+  return { value, stale: job.phase === 'running', job }
+}
+
+const pos = (xs: readonly number[]) => xs.filter((x) => Number.isFinite(x) && x > 0)
+const logRange = (xs: readonly number[]): [number, number] => {
+  const p = pos(xs)
+  if (p.length === 0) return [1e-3, 1]
+  return [Math.min(...p) / 1.5, Math.max(...p) * 1.5]
+}
 
 // ── 1 · ε against utility ────────────────────────────────────────────────────────────────────────────────────────────
 
-const MECHANISMS = ['Laplace (central)', 'analytic Gaussian (central)', 'randomised response (local)'] as const
+const EPS = logGrid(0.05, 10, 16)
+const NO_SWEEP: number[][] = MECHANISMS.map(() => [])
 
 export function UtilitySpecimen() {
-  const state = useFigureState({
-    data: row('1 · survey', {
-      n: int(1000, { ge: 10, le: 100000, suggestions: [100, 1000, 10000], label: 'people n' }),
-      share: slider(0.05, 0.95, 0.3, { step: 0.01, label: 'true share of yes' }),
-    }),
-    privacy: row('2 · privacy', {
-      epsilon: float(1, { gt: 0, scale: 'log10', suggestions: [0.1, 0.5, 1, 2, 5], label: 'ε shown below' }),
-      delta: float(1e-5, { gt: 0, lt: 1, scale: 'log10', suggestions: [1e-3, 1e-5, 1e-7], label: 'δ (Gaussian)' }),
-      releases: int(300, { ge: 20, le: 5000, suggestions: [100, 300, 1000], label: 'releases per ε' }),
-    }),
-  })
-  const { n, share } = state.data
-  const { epsilon, delta, releases } = state.privacy
-  const eps = useMemo(() => logGrid(0.05, 10, 16), [])
-  const bits = useMemo(() => {
-    const ones = Math.round(share * n)
-    return Float64Array.from({ length: n }, (_, i) => (i < ones ? 1 : 0))
-  }, [n, share])
-  const truth = bits.reduce((a, b) => a + b, 0) / n
-  // Each mechanism releases the share of yes answers; the mean query has sensitivity 1/n.
-  const release = (m: number, e: number, s: ReturnType<typeof stream>) => {
-    if (m === 0) return laplaceMechanism([truth], 1 / n, e, s)[0]
-    if (m === 1) return gaussianMechanism([truth], analyticGaussianSigma(1 / n, e, delta), s)[0]
-    return randomisedResponseEstimate(randomisedResponse(bits, e, s), e)
-  }
-  const sweep = useComputed(
-    () =>
-      MECHANISMS.map((_, m) =>
-        eps.map((e, k) => {
-          const root = stream(`dp-utility-${m}-${k}`)
-          let se = 0
-          for (let r = 0; r < releases; r++) se += (release(m, e, child(root, r)) - truth) ** 2
-          return Math.sqrt(se / releases)
-        }),
-      ),
-    [n, share, delta, releases, eps],
-    { mode: 'release' },
+  const tk = useTokens()
+  const { values: v, set } = useParams({ n: 1000, share: 0.3, epsilon: 1, delta: 1e-5, releases: 300 })
+  const n = Math.max(10, Math.round(v.n))
+  const releases = Math.max(20, Math.round(v.releases))
+  const { share, epsilon, delta } = v
+  const survey = { n, share, delta, releases }
+  const sweep = useWorkerJob<SweepInput, number[][]>(
+    'releasing at every ε',
+    { kind: 'sweep', ...survey, eps: EPS },
+    [n, share, delta, releases],
+    NO_SWEEP,
   )
-  const draws = useComputed(
-    () =>
-      MECHANISMS.map((_, m) => {
-        const root = stream(`dp-draws-${m}`)
-        return Array.from({ length: releases }, (_, r) => release(m, epsilon, child(root, r)))
-      }),
+  const draws = useWorkerJob<DrawsInput, number[][]>(
+    'releasing at the chosen ε',
+    { kind: 'draws', ...survey, epsilon },
     [n, share, delta, releases, epsilon],
+    NO_SWEEP,
   )
-  const laplaceSd = eps.map((e) => Math.SQRT2 / n / e)
-  const gaussSd = eps.map((e) => analyticGaussianSigma(1 / n, e, delta))
-  const eAxis = useAxis({ label: 'privacy budget ε', log: true, range: [0.01, 10] })
-  const rAxis = useAxis({ label: 'RMSE of the released share', log: true, hold: 'union', key: `${n}-${delta}` })
-  const vAxis = useAxis({
-    label: `released share at ε = ${fmt(epsilon)}`,
-    hold: 'union',
-    key: `${n}-${share}-${epsilon}-${delta}`,
-  })
-  const cAxis = useAxis({ label: 'density', hold: 'union', key: `${n}-${share}-${epsilon}-${delta}` })
+  const truth = Math.round(share * n) / n
+  const laplaceSd = useMemo(() => EPS.map((e) => Math.SQRT2 / n / e), [n])
+  const gaussSd = useMemo(
+    () => EPS.map((e) => analyticGaussianScale({ sensitivity: 1 / n, epsilon: e, delta })),
+    [n, delta],
+  )
+  const rmseRange = useHeldRange(logRange([...sweep.value.flat(), ...laplaceSd, ...gaussSd]), `${n}-${delta}`)
+  const buildRmse = useCallback(
+    (fig: Figure) => {
+      const curves: Curve[] = [
+        ...MECHANISMS.map((name, m): Curve => ({
+          name,
+          x: EPS,
+          y: sweep.value[m] ?? [],
+          colour: slot(tk, m),
+          markers: true,
+          opacity: sweep.stale ? 0.4 : 1,
+        })),
+        { name: 'Laplace sd √2/(nε)', x: EPS, y: laplaceSd, colour: slot(tk, 0), dash: 'dashed', width: 1 },
+        { name: 'Gaussian σ', x: EPS, y: gaussSd, colour: slot(tk, 1), dash: 'dashed', width: 1 },
+      ]
+      return cartesian([lines(curves), referenceLines({ x: [{ value: epsilon, label: 'ε' }] }, { dash: 'dashed' })], {
+        figure: fig,
+        x: { label: 'privacy budget ε', scale: 'log', limits: [0.01, 10] },
+        y: { label: 'RMSE of the released share', scale: 'log', limits: rmseRange },
+      })
+    },
+    [sweep.value, sweep.stale, laplaceSd, gaussSd, epsilon, rmseRange, tk],
+  )
+  const drawsAll = draws.value.flat()
+  const valueRange = useHeldRange(
+    drawsAll.length ? [Math.min(truth, ...drawsAll), Math.max(truth, ...drawsAll)] : [0, 1],
+    `${n}-${share}-${epsilon}-${delta}`,
+  )
+  const buildDraws = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          ...MECHANISMS.flatMap((name, m) => {
+            const vals = draws.value[m] ?? []
+            return vals.length
+              ? [
+                  histogram(vals, {
+                    bins: 30,
+                    range: valueRange,
+                    density: true,
+                    name,
+                    colour: slot(tk, m),
+                    opacity: draws.stale ? 0.25 : 0.5,
+                  }),
+                ]
+              : []
+          }),
+          referenceLines({ x: [{ value: truth, label: 'truth' }] }, { colour: tk.fg, dash: 'solid' }),
+        ],
+        {
+          figure: fig,
+          x: { label: `released share at ε = ${fmt(epsilon)}`, limits: valueRange },
+          y: { label: 'density' },
+        },
+      ),
+    [draws.value, draws.stale, truth, valueRange, epsilon, tk],
+  )
   const rmseAt = (m: number) => {
-    const v = draws.value[m]
-    return Math.sqrt(v.reduce((a, x) => a + (x - truth) ** 2, 0) / v.length)
+    const d = draws.value[m] ?? []
+    return d.length ? Math.sqrt(d.reduce((a, x) => a + (x - truth) ** 2, 0) / d.length) : Number.NaN
   }
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Privacy costs accuracy: error against ε"
       purpose="Each mechanism adds noise scaled to how much one person can change the answer divided by ε, so halving ε doubles the error; a central curator adding noise once to the mean beats randomised response, where every person randomises their own answer, by a factor of order √n."
-      state={state}
-      defaultSize="L"
-      readouts={{
-        [`at ε = ${fmt(epsilon)}`]: (
-          <>
-            {MECHANISMS.map((name, m) => (
-              <Readout key={name} label={`${name} RMSE`} value={fmt(rmseAt(m))} />
-            ))}
-            <Readout label="analytic Gaussian σ" value={fmt(analyticGaussianSigma(1 / n, epsilon, delta))} />
-          </>
-        ),
-      }}
-      caption={`A survey of ${n} yes/no answers with true share ${fmt(truth)}. Laplace and analytic Gaussian (at δ = ${delta}) release the share once with noise calibrated to its sensitivity 1/n; randomised response flips each answer with probability 1/(1 + e^ε) and debiases the average. Left: the RMSE over ${releases} seeded releases at each ε (lines) and the noise standard deviation the calibration predicts (dashed, central mechanisms). Right: the released values at the ε chosen above, with the truth (ink). Recomputed on release.`}
+      controls={
+        <div className="flex w-full flex-col gap-3">
+          <ControlPanel title="1 · survey" columns={2}>
+            <NumberField
+              label="people n"
+              value={n}
+              onChange={(x) => set({ n: x })}
+              min={10}
+              max={100000}
+              step={10}
+              integer
+            />
+            <NumberField
+              label="true share of yes"
+              value={share}
+              onChange={(x) => set({ share: x })}
+              min={0.05}
+              max={0.95}
+              step={0.01}
+            />
+          </ControlPanel>
+          <ControlPanel title="2 · privacy" columns={3}>
+            <NumberField
+              label="ε shown below"
+              value={epsilon}
+              onChange={(x) => set({ epsilon: x })}
+              min={0.01}
+              max={10}
+              step={0.05}
+            />
+            <NumberField
+              label="δ (Gaussian)"
+              value={delta}
+              onChange={(x) => set({ delta: x })}
+              min={1e-9}
+              max={0.1}
+              step={1e-6}
+            />
+            <NumberField
+              label="releases per ε"
+              value={releases}
+              onChange={(x) => set({ releases: x })}
+              min={20}
+              max={5000}
+              step={10}
+              integer
+            />
+          </ControlPanel>
+        </div>
+      }
+      readouts={[
+        ...MECHANISMS.map((name, m) => ({ label: `${name} RMSE at ε = ${fmt(epsilon)}`, value: fmt(rmseAt(m)) })),
+        { label: 'analytic Gaussian σ', value: fmt(analyticGaussianScale({ sensitivity: 1 / n, epsilon, delta })) },
+      ]}
+      caption={`A survey of ${n} yes/no answers with true share ${fmt(truth)}. Laplace and analytic Gaussian (at δ = ${delta}) release the share once with noise calibrated to its sensitivity 1/n; randomised response flips each answer with probability 1/(1 + e^ε) and debiases the average. Left: the RMSE over ${releases} seeded releases at each ε (lines) and the noise standard deviation the calibration predicts (dashed, central mechanisms). Right: the released values at the ε chosen above, with the truth (ink). Both run in a worker; the previous result stays faint until the new one lands.`}
     >
-      <Plots cols={2} widths={[55, 45]}>
-        <Plot x={eAxis} y={rAxis}>
-          {MECHANISMS.map((name, m) => (
-            <Curve key={name} name={name} x={eps} y={sweep.value[m]} slot={m} showPoints stale={sweep.stale} />
-          ))}
-          <Curve name="Laplace sd √2/(nε)" x={eps} y={laplaceSd} slot={0} dashed width={1} silent />
-          <Curve name="Gaussian σ" x={eps} y={gaussSd} slot={1} dashed width={1} silent />
-          <Annotation x={epsilon} dashed text="ε" />
-        </Plot>
-        <Plot x={vAxis} y={cAxis}>
-          {MECHANISMS.map((name, m) => (
-            <Histogram key={name} name={name} values={draws.value[m]} slot={m} stale={draws.stale} />
-          ))}
-          <Annotation x={truth} text="truth" />
-        </Plot>
-      </Plots>
-    </Figure>
+      <div className="grid w-full grid-cols-1 gap-3 md:grid-cols-[55fr_45fr]">
+        <ResponsiveChart className="min-w-0" aspect={1.3} build={buildRmse} />
+        <ResponsiveChart className="min-w-0" aspect={1.06} build={buildDraws} />
+      </div>
+    </FigureFrame>
   )
 }
 
 // ── 2 · Composition ──────────────────────────────────────────────────────────────────────────────────────────────────
 
+const KS = logGrid(1, 10000, 25).map(Math.round)
+const NO_CURVES: CompositionCurves = { sequential: [], advanced: [], rdpFull: [], rdp: [] }
+
 export function CompositionSpecimen() {
-  const state = useFigureState({
-    mechanism: row('1 · each release', {
-      sigma: slider(0.5, 50, 10, { step: 0.1, label: 'noise multiplier σ (Δ = 1)' }),
-      q: float(0.01, { gt: 0, le: 1, scale: 'log10', suggestions: [0.001, 0.01, 0.1, 1], label: 'sampling rate q' }),
-    }),
-    target: row('2 · target', {
-      delta: float(1e-5, { gt: 0, lt: 1, scale: 'log10', suggestions: [1e-3, 1e-5, 1e-7], label: 'total δ' }),
-    }),
-  })
-  const { sigma, q } = state.mechanism
-  const { delta } = state.target
-  const ks = useMemo(() => logGrid(1, 10000, 25).map(Math.round), [])
-  const curves = useComputed(() => {
-    const perStep = rdpSubsampledGaussian(q, sigma, 1)
-    const rdp = ks.map(
-      (k) =>
-        rdpToEpsilon(
-          perStep.map((r) => r * k),
-          delta,
-        ).epsilon,
-    )
-    // Full-batch accounting (q = 1) for the classical theorems: each release (ε₀, δ₀)-DP at its exact profile.
-    const sequential = ks.map((k) => k * gaussianEpsilon(1, sigma, delta / k))
-    const advanced = ks.map(
-      (k) => advancedComposition(gaussianEpsilon(1, sigma, delta / (2 * k)), delta / (2 * k), k, delta / 2).epsilon,
-    )
-    const zcdp = ks.map((k) => zcdpToEpsilon(k * gaussianZcdp(1, sigma), delta))
-    const full = rdpSubsampledGaussian(1, sigma, 1)
-    const rdpFull = ks.map(
-      (k) =>
-        rdpToEpsilon(
-          full.map((r) => r * k),
-          delta,
-        ).epsilon,
-    )
-    return { rdp, sequential, advanced, zcdp, rdpFull }
-  }, [sigma, q, delta, ks])
+  const tk = useTokens()
+  const { values: v, set } = useParams({ sigma: 10, q: 0.01, delta: 1e-5 })
+  const { sigma, q, delta } = v
+  const curves = useWorkerJob<CompositionInput, CompositionCurves>(
+    'accounting',
+    { kind: 'composition', sigma, q, delta, ks: KS },
+    [sigma, q, delta],
+    NO_CURVES,
+  )
   const c = curves.value
-  const kAxis = useAxis({ label: 'releases k', log: true, range: [1, 10000] })
-  const epsAxis = useAxis({ label: `total ε at δ = ${delta}`, log: true, hold: 'union', key: `${sigma}-${q}-${delta}` })
-  const at = (v: number[], k: number) => v[ks.indexOf(k)]
+  const series: { key: keyof CompositionCurves; name: string; slot: number; width?: number }[] = [
+    { key: 'sequential', name: 'sequential k·ε₀', slot: 0 },
+    { key: 'advanced', name: 'advanced composition', slot: 1 },
+    { key: 'rdpFull', name: 'Rényi DP (full data)', slot: 3 },
+    { key: 'rdp', name: `Rényi DP, subsampled q = ${q}`, slot: 4, width: 3 },
+  ]
+  const epsRange = useHeldRange(
+    logRange([...c.sequential, ...c.advanced, ...c.rdpFull, ...c.rdp]),
+    `${sigma}-${q}-${delta}`,
+  )
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines(
+            series.map((s) => ({
+              name: s.name,
+              x: KS,
+              y: c[s.key],
+              colour: slot(tk, s.slot),
+              width: s.width ?? 2,
+              opacity: curves.stale ? 0.4 : 1,
+            })),
+          ),
+        ],
+        {
+          figure: fig,
+          x: { label: 'releases k', scale: 'log', limits: [1, 10000] },
+          y: { label: `total ε at δ = ${delta}`, scale: 'log', limits: epsRange },
+        },
+      ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- series is made of q
+    [c, curves.stale, epsRange, delta, q, tk],
+  )
+  const at = (xs: readonly number[], k: number) => xs[KS.indexOf(k)] ?? Number.NaN
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Composition: how ε grows with the number of releases"
-      purpose="Privacy losses add up over releases, but the plain sum k·ε₀ is pessimistic: advanced composition trades a √k term against a kε₀² one, so it helps only for many cheap releases; Rényi and zero-concentrated accounting of the Gaussian mechanism are tighter at every k; releasing on a random q-sample of the data shrinks each step's cost further (amplification by subsampling)."
-      state={state}
-      defaultSize="L"
-      readouts={{
-        'after 100 releases': (
-          <>
-            <Readout label="sequential k·ε₀" value={fmt(at(c.sequential, 100))} />
-            <Readout label="advanced" value={fmt(at(c.advanced, 100))} />
-            <Readout label="zCDP" value={fmt(at(c.zcdp, 100))} />
-            <Readout label="RDP, full data" value={fmt(at(c.rdpFull, 100))} />
-            <Readout label={`RDP, subsampled q = ${q}`} value={fmt(at(c.rdp, 100))} />
-          </>
-        ),
-      }}
-      caption={`Each release adds N(0, σ²) noise to a query of sensitivity 1; the total δ is fixed. Sequential composition charges every release its own ε₀ at δ/k (from the Gaussian mechanism's exact privacy profile); advanced composition (Dwork, Rothblum and Vadhan) at δ/2k each plus slack δ/2; zCDP adds ρ = 1/(2σ²) per release and converts once; Rényi DP adds each order's divergence and converts at the best order, as Opacus does. The last curve is RDP for the Poisson-subsampled Gaussian at rate q, the accounting behind DP-SGD; at q = 1 it equals the full-data curve. With little noise (σ near 1, ε₀ above 1) the kε₀(e^ε₀ − 1) term makes advanced composition worse than the plain sum. The subsampled curve's floor at small k is the conversion's limit at the largest order used (63), not the privacy loss itself.`}
+      purpose="Privacy losses add up over releases, but the plain sum k·ε₀ is pessimistic: advanced composition trades a √k term against a kε₀² one, so it helps only for many cheap releases; Rényi accounting of the Gaussian mechanism is tighter at every k; releasing on a random q-sample of the data shrinks each step's cost further (amplification by subsampling)."
+      controls={
+        <div className="flex w-full flex-col gap-3">
+          <ControlPanel title="1 · each release" columns={2}>
+            <NumberField
+              label="noise multiplier σ (Δ = 1)"
+              value={sigma}
+              onChange={(x) => set({ sigma: x })}
+              min={0.5}
+              max={50}
+              step={0.1}
+            />
+            <NumberField
+              label="sampling rate q"
+              value={q}
+              onChange={(x) => set({ q: x })}
+              min={0.0001}
+              max={1}
+              step={0.001}
+            />
+          </ControlPanel>
+          <ControlPanel title="2 · target">
+            <NumberField
+              label="total δ"
+              value={delta}
+              onChange={(x) => set({ delta: x })}
+              min={1e-9}
+              max={0.1}
+              step={1e-6}
+            />
+          </ControlPanel>
+        </div>
+      }
+      readouts={[
+        { label: 'after 100 releases: sequential k·ε₀', value: fmt(at(c.sequential, 100)) },
+        { label: 'advanced', value: fmt(at(c.advanced, 100)) },
+        { label: 'RDP, full data', value: fmt(at(c.rdpFull, 100)) },
+        { label: `RDP, subsampled q = ${q}`, value: fmt(at(c.rdp, 100)) },
+      ]}
+      caption={`Each release adds N(0, σ²) noise to a query of sensitivity 1; the total δ is fixed. Sequential composition charges every release its own ε₀ at δ/k (from the Gaussian mechanism's exact privacy profile: the ε at which omai's analytic Gaussian calibration needs exactly σ); advanced composition (Dwork, Rothblum and Vadhan) at δ/2k each plus slack δ/2; Rényi DP adds each order's divergence and converts at the best order, as Opacus does. The last curve is RDP for the Poisson-subsampled Gaussian at rate q, the accounting behind DP-SGD; at q = 1 it equals the full-data curve. With little noise (σ near 1, ε₀ above 1) the kε₀(e^ε₀ − 1) term makes advanced composition worse than the plain sum. The subsampled curve's floor at small k is the conversion's limit at the largest order used (63), not the privacy loss itself.`}
     >
-      <Plot x={kAxis} y={epsAxis}>
-        <Curve name="sequential k·ε₀" x={ks} y={c.sequential} slot={0} stale={curves.stale} />
-        <Curve name="advanced composition" x={ks} y={c.advanced} slot={1} stale={curves.stale} />
-        <Curve name="zCDP" x={ks} y={c.zcdp} slot={2} stale={curves.stale} />
-        <Curve name="Rényi DP (full data)" x={ks} y={c.rdpFull} slot={3} stale={curves.stale} />
-        <Curve name={`Rényi DP, subsampled q = ${q}`} x={ks} y={c.rdp} slot={4} width={3} stale={curves.stale} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={720 / 320} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }
 
 // ── 3 · DP-SGD ───────────────────────────────────────────────────────────────────────────────────────────────────────
 
-type DpSetup = { n: number; noise: number; sigmas: string; steps: number; batch: number; clip: number; seed: number }
+const SIGMAS = [0, 0.6, 1, 2, 4]
+const NO_RUNS: DpRun[] = []
+
+/** Each loss averaged over a trailing window of about 1/60 of the run. */
+const smooth = (v: readonly number[]) => {
+  const w = Math.max(1, Math.round(v.length / 60))
+  return v.map((_, i) => {
+    const part = v.slice(Math.max(0, i - w), i + 1).filter(Number.isFinite)
+    return part.reduce((a, b) => a + b, 0) / Math.max(1, part.length)
+  })
+}
 
 export function DpSgdSpecimen() {
-  const state = useFigureState({
-    data: row('1 · data', {
-      n: int(500, { ge: 50, le: 5000, suggestions: [200, 500, 2000], label: 'training rows n' }),
-      noise: slider(0, 0.5, 0.2, { step: 0.01, label: 'moons noise' }),
-      seed: slider(0, 20, 0, { step: 1, label: 'seed' }),
-    }),
-    training: row('2 · DP-SGD', {
-      steps: int(300, { ge: 1, le: 5000, suggestions: [100, 300, 1000], label: 'steps' }),
-      batch: int(50, { ge: 1, le: 1000, suggestions: [10, 50, 200], label: 'expected batch qn' }),
-      clip: float(1, { gt: 0, scale: 'log10', suggestions: [0.1, 1, 10], label: 'clipping norm C' }),
-    }),
-  })
+  const tk = useTokens()
+  const { values: v, set } = useParams({ n: 500, noise: 0.2, seed: 0, steps: 300, batch: 50, clip: 1 })
   const current: DpSetup = {
-    n: state.data.n,
-    noise: state.data.noise,
-    seed: state.data.seed,
-    sigmas: '0,0.6,1,2,4',
-    steps: state.training.steps,
-    batch: state.training.batch,
-    clip: state.training.clip,
+    n: Math.max(50, Math.round(v.n)),
+    noise: v.noise,
+    seed: Math.round(v.seed),
+    sigmas: SIGMAS,
+    steps: Math.max(1, Math.round(v.steps)),
+    batch: Math.max(1, Math.round(v.batch)),
+    clip: v.clip,
   }
   const [trained, setTrained] = useState<DpSetup | null>(null)
+  const [stopped, setStopped] = useState<DpSetup | null>(null)
   const stale = trained !== null && JSON.stringify(trained) !== JSON.stringify(current)
   const shown = trained ?? current
-  const sigmas = shown.sigmas.split(',').map(Number)
-  const task = useMemo((): Task<PrivateStudySnapshot> | null => {
-    if (!trained) return null
-    const data = (name: string, n: number) =>
-      call('data/synthetic/moons', call('foundation/random/stream', `${name}-${trained.seed}`), {
-        n,
-        noise: trained.noise,
-      })
-    return call<PrivateStudySnapshot>(
-      'applied/neural/privacy/privateTrainingStudy',
-      data('dp-train', trained.n),
-      data('dp-test', 1000),
-      {
-        noiseMultipliers: sigmas,
-        hidden: 16,
-        steps: trained.steps,
-        batchSize: trained.batch,
-        clipNorm: trained.clip,
-        stepSize: 0.05,
-        delta: 1 / (10 * trained.n),
-        checkpoints: 30,
-        seed: trained.seed,
-      },
-    )
-  }, [trained]) // eslint-disable-line react-hooks/exhaustive-deps
-  const run = useStreamed(task)
-  const snap = run.value
-  const [picked, setPicked] = useState<{ task: typeof task; index: number } | null>(null)
-  const count = snap?.runs[0]?.at.length ?? 0
-  const index = Math.min(picked?.task === task ? picked.index : 0, Math.max(0, count - 1))
-  const progress = snap ? snap.done / Math.max(1, snap.total) : 0
-  const eAxis = useAxis({ label: 'ε spent (δ = 1/10n)', log: true, range: [0.01, 1000] })
-  const aAxis = useAxis({ label: 'test accuracy', range: [0.4, 1] })
-  const sAxis = useAxis({ label: 'step', range: [0, shown.steps], key: shown.steps, integer: true })
-  const lAxis = useAxis({ label: 'minibatch loss', hold: 'union', key: task })
-  const baseline = snap?.runs.find((r) => r.noiseMultiplier === 0)
-  const smooth = (v: number[]) => {
-    const w = Math.max(1, Math.round(v.length / 60))
-    return v.map((_, i) => {
-      const part = v.slice(Math.max(0, i - w), i + 1).filter(Number.isFinite)
-      return part.reduce((a, b) => a + b, 0) / Math.max(1, part.length)
-    })
-  }
+  const running = trained !== null && stopped !== trained
+  const study = useWorkerJob<DpInput, DpRun[]>(
+    'training',
+    running && trained ? { kind: 'train', ...trained } : null,
+    [trained, running],
+    NO_RUNS,
+  )
+  const runs = study.value
+  const isRunning = study.job.phase === 'running'
+  const count = runs[0]?.at.length ?? 0
+  const pb = usePlayback(Math.max(1, count), { fps: 10 })
+  const { pause, seek } = pb
+  useEffect(() => {
+    pause()
+    seek(0)
+  }, [runs, pause, seek])
+  const index = Math.min(pb.frame, Math.max(0, count - 1))
+  const step = runs[0]?.at[index] ?? 0
+  const baseline = runs.find((r) => r.noiseMultiplier === 0)
+  const noisy = runs.filter((r) => r.noiseMultiplier > 0)
+  const slotOf = (sigma: number) => SIGMAS.indexOf(sigma)
+
+  const buildAccuracy = useCallback(
+    (fig: Figure) => {
+      const marked = noisy.filter((r) => (r.epsilon[index] ?? 0) > 0)
+      return cartesian(
+        [
+          lines(
+            noisy.map((r) => ({
+              name: `σ = ${r.noiseMultiplier}`,
+              x: r.epsilon.slice(1),
+              y: r.accuracy.slice(1),
+              colour: slot(tk, slotOf(r.noiseMultiplier)),
+              markers: true,
+            })),
+          ),
+          ...(baseline
+            ? [
+                referenceLines(
+                  { y: [{ value: baseline.accuracy[index] ?? Number.NaN, label: 'σ = 0 (no privacy)' }] },
+                  { dash: 'dashed' },
+                ),
+              ]
+            : []),
+          ...(marked.length
+            ? [
+                points([
+                  {
+                    name: 'checkpoint',
+                    x: marked.map((r) => r.epsilon[index] ?? 0),
+                    y: marked.map((r) => r.accuracy[index] ?? 0),
+                    colour: tk.fg,
+                    size: 10,
+                    symbol: 'diamond',
+                  },
+                ]),
+              ]
+            : []),
+        ],
+        {
+          figure: fig,
+          x: { label: 'ε spent (δ = 1/10n)', scale: 'log', limits: [0.01, 1000] },
+          y: { label: 'test accuracy', limits: [0.4, 1] },
+        },
+      )
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- noisy, baseline and slotOf are made of runs
+    [runs, index, tk],
+  )
+  const lossRange = useHeldRange(
+    (() => {
+      const all = runs.flatMap((r) => smooth(r.loss)).filter(Number.isFinite)
+      return all.length ? ([Math.min(...all), Math.max(...all)] as [number, number]) : ([0, 1] as [number, number])
+    })(),
+    String(runs.length ? runs : 'none'),
+  )
+  const buildLoss = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines(
+            runs.map((r) => ({
+              name: `σ = ${r.noiseMultiplier}`,
+              x: r.loss.map((_, t) => t + 1),
+              y: smooth(r.loss),
+              colour: slot(tk, slotOf(r.noiseMultiplier)),
+              width: 1.5,
+            })),
+          ),
+          ...(runs.length ? [referenceLines({ x: [step] }, { dash: 'dashed' })] : []),
+        ],
+        {
+          figure: fig,
+          x: { label: 'step', limits: [0, shown.steps] },
+          y: { label: 'minibatch loss', limits: lossRange },
+        },
+      ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- slotOf is constant
+    [runs, step, shown.steps, lossRange, tk],
+  )
+  const status = !trained
+    ? 'Not trained yet: press Train to train one network per noise multiplier.'
+    : study.job.error !== undefined
+      ? `failed: ${String(study.job.error)}`
+      : isRunning
+        ? `training… ${Math.round(100 * study.job.progress)}%`
+        : stopped === trained
+          ? 'stopped before the end: press Retrain.'
+          : stale
+            ? 'Settings changed since this run: press Retrain.'
+            : `${shown.steps} steps over ${SIGMAS.length} runs`
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="DP-SGD: accuracy against the privacy spent"
       purpose="DP-SGD clips each example's gradient to norm C and adds Gaussian noise σC to the sum, so one person's influence on every step is bounded and hidden; more noise buys a smaller ε at the price of accuracy, and ε grows with every step trained."
-      state={state}
-      defaultSize="L"
+      playback={pb}
       controls={
-        <ControlRow label="3 · train">
-          <div className="flex flex-wrap items-center gap-3">
-            {run.running ? (
-              <Button size="sm" variant="destructive" aria-label="Stop" onClick={run.stop}>
-                Stop
-              </Button>
-            ) : (
-              <Button
-                size="sm"
-                variant={!trained || stale ? 'default' : 'outline'}
-                aria-label="Train"
-                onClick={() => setTrained({ ...current })}
-              >
-                {trained ? 'Retrain' : 'Train'}
-              </Button>
-            )}
-            <div className="h-1.5 w-40 overflow-hidden rounded bg-muted" aria-busy={run.running}>
-              <div className="h-full bg-primary" style={{ width: `${100 * Math.min(1, progress)}%` }} />
-            </div>
-            <StatusText tone={trained && run.error ? 'error' : !trained || stale ? 'attention' : 'muted'}>
-              {!trained
-                ? 'Not trained yet: press Train to train one network per noise multiplier.'
-                : run.error
-                  ? `failed: ${run.error}`
-                  : stale
-                    ? 'Settings changed since this run: press Retrain.'
-                    : run.stopped
-                      ? `stopped after ${snap?.done ?? 0} steps`
-                      : `${snap?.done ?? 0} / ${snap?.total ?? 0} steps over ${sigmas.length} runs${run.running ? '…' : ''}`}
-            </StatusText>
-          </div>
-          <Player
-            label="checkpoint"
-            value={index}
-            onChange={(i) => setPicked({ task, index: i })}
-            count={Math.max(1, count)}
-            format={(p) => `step ${snap?.runs[0]?.at[p] ?? 0}`}
-          />
-        </ControlRow>
-      }
-      readouts={{
-        [`at step ${snap?.runs[0]?.at[index] ?? 0}`]: (
-          <>
-            {snap?.runs.map((r) => (
-              <Readout
-                key={r.noiseMultiplier}
-                label={`σ = ${r.noiseMultiplier}`}
-                value={
-                  r.accuracy[index] === undefined ? '—' : `acc ${fmt(r.accuracy[index])}, ε ${fmt(r.epsilon[index])}`
+        <div className="flex w-full flex-col gap-3">
+          <ControlPanel title="1 · data" columns={3}>
+            <NumberField
+              label="training rows n"
+              value={current.n}
+              onChange={(x) => set({ n: x })}
+              min={50}
+              max={5000}
+              step={50}
+              integer
+            />
+            <NumberField
+              label="moons noise"
+              value={v.noise}
+              onChange={(x) => set({ noise: x })}
+              min={0}
+              max={0.5}
+              step={0.01}
+            />
+            <NumberField
+              label="seed"
+              value={current.seed}
+              onChange={(x) => set({ seed: x })}
+              min={0}
+              max={20}
+              step={1}
+              integer
+            />
+          </ControlPanel>
+          <ControlPanel title="2 · DP-SGD" columns={3}>
+            <NumberField
+              label="steps"
+              value={current.steps}
+              onChange={(x) => set({ steps: x })}
+              min={1}
+              max={5000}
+              step={50}
+              integer
+            />
+            <NumberField
+              label="expected batch qn"
+              value={current.batch}
+              onChange={(x) => set({ batch: x })}
+              min={1}
+              max={1000}
+              step={10}
+              integer
+            />
+            <NumberField
+              label="clipping norm C"
+              value={v.clip}
+              onChange={(x) => set({ clip: x })}
+              min={0.01}
+              max={100}
+              step={0.1}
+            />
+          </ControlPanel>
+          <div className="flex w-full flex-col gap-2 text-xs">
+            <span className="font-medium text-muted-foreground">3 · train</span>
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                className={
+                  'rounded-md border px-3 py-1 font-medium ' +
+                  (isRunning
+                    ? 'border-destructive text-destructive hover:bg-destructive/10'
+                    : !trained || stale
+                      ? 'border-primary bg-primary text-primary-foreground hover:bg-primary/90'
+                      : 'border-input hover:bg-muted')
                 }
-              />
-            )) ?? <Readout label="runs" value="—" />}
-          </>
-        ),
-      }}
-      caption={`Data: aifn moons (seeded), ${shown.n} training and 1000 test points. One 2 → 16 → 1 tanh MLP, from the same initial weights, is trained by aifn privateTraining (Poisson sampling with q = ${shown.batch}/${shown.n}, per-example gradients by vmap(grad), clipping at C = ${shown.clip}, Adam) once per noise multiplier σ ∈ {${sigmas.join(', ')}}; σ = 0 clips without noise and has no privacy (ε = ∞, the dashed line). Left: each run's test accuracy against the ε its steps have spent (Rényi-DP accounting at δ = 1/10n), one point per checkpoint, the player's checkpoint marked. Right: the minibatch loss (smoothed). Press Train; the player opens at the untrained network.`}
+                onClick={() => (isRunning ? setStopped(trained) : setTrained({ ...current }))}
+              >
+                {isRunning ? 'Stop' : trained ? 'Retrain' : 'Train'}
+              </button>
+              {isRunning && <progress className="h-1.5 w-40" value={study.job.progress} max={1} />}
+              <span className={!trained || stale ? 'text-amber-600 dark:text-amber-400' : 'text-muted-foreground'}>
+                {status}
+              </span>
+            </div>
+            {count > 0 && <Player controller={pb} stamp={(p) => `checkpoint: step ${runs[0]?.at[p] ?? 0}`} />}
+          </div>
+        </div>
+      }
+      readouts={
+        runs.length
+          ? runs.map((r) => ({
+              label: `σ = ${r.noiseMultiplier} at step ${step}`,
+              value:
+                r.accuracy[index] === undefined
+                  ? '—'
+                  : `acc ${fmt(r.accuracy[index] ?? 0)}, ε ${fmt(r.epsilon[index] ?? 0)}`,
+            }))
+          : [{ label: 'runs', value: '—' }]
+      }
+      caption={`Data: omai-engine's moons (seeded), ${shown.n} training and 1000 test points. One 2 → 16 → 1 tanh MLP, from the same initial weights, is trained by omai-engine's dpSgdAlgorithm (Poisson sampling with q = ${shown.batch}/${shown.n}, per-example gradients, clipping at C = ${shown.clip}, Adam at rate 0.05) once per noise multiplier σ ∈ {${SIGMAS.join(', ')}}; σ = 0 clips without noise and has no privacy (ε = ∞, the dashed line). Left: each run's test accuracy against the ε its steps have spent (Rényi-DP accounting at δ = 1/10n), one point per checkpoint, the player's checkpoint marked. Right: the minibatch loss (smoothed). Press Train; the player opens at the untrained network.`}
     >
-      <Plots cols={2}>
-        <Plot x={eAxis} y={aAxis}>
-          {snap?.runs
-            .filter((r) => r.noiseMultiplier > 0)
-            .map((r) => (
-              <Curve
-                key={r.noiseMultiplier}
-                name={`σ = ${r.noiseMultiplier}`}
-                x={r.epsilon.slice(1)}
-                y={r.accuracy.slice(1)}
-                slot={sigmas.indexOf(r.noiseMultiplier)}
-                showPoints
-              />
-            ))}
-          {baseline && (
-            <Annotation
-              y={baseline.accuracy[Math.min(index, baseline.accuracy.length - 1)]}
-              dashed
-              text="σ = 0 (no privacy)"
-            />
-          )}
-          {snap && (
-            <Points
-              name="checkpoint"
-              x={snap.runs.filter((r) => r.noiseMultiplier > 0 && r.epsilon[index] > 0).map((r) => r.epsilon[index])}
-              y={snap.runs.filter((r) => r.noiseMultiplier > 0 && r.epsilon[index] > 0).map((r) => r.accuracy[index])}
-              emphasis
-              live
-            />
-          )}
-        </Plot>
-        <Plot x={sAxis} y={lAxis}>
-          {snap?.runs.map((r) => (
-            <Curve
-              key={r.noiseMultiplier}
-              name={`σ = ${r.noiseMultiplier}`}
-              x={r.loss.map((_, t) => t + 1)}
-              y={smooth(r.loss)}
-              slot={sigmas.indexOf(r.noiseMultiplier)}
-            />
-          ))}
-          {snap && <Annotation x={snap.runs[0].at[index]} dashed />}
-        </Plot>
-      </Plots>
-    </Figure>
+      <div className="grid w-full grid-cols-1 gap-3 md:grid-cols-2">
+        <ResponsiveChart className="min-w-0" aspect={1.3} build={buildAccuracy} />
+        <ResponsiveChart className="min-w-0" aspect={1.3} build={buildLoss} />
+      </div>
+    </FigureFrame>
   )
 }

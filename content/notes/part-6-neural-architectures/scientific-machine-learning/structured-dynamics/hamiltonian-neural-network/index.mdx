@@ -1,26 +1,238 @@
 ---
 title: 'Hamiltonian neural network'
 kind: concept
-summary: 'A Hamiltonian neural network learns a scalar energy $H_\theta(q,p)$ and defines the flow $\dot q=\partial H/\partial p$, $\dot p=-\partial H/\partial q$, so the learned dynamics conserve $H_\theta$ exactly. A symplectic integrator keeps the energy error bounded over long rollouts.'
+summary: 'A Hamiltonian neural network learns a scalar energy $H_{\thetavec}(q, p)$ and defines the flow $\dot q = \partial H_{\thetavec}/\partial p$, $\dot p = -\partial H_{\thetavec}/\partial q$, so the learned dynamics conserve $H_{\thetavec}$ exactly. A symplectic integrator keeps the energy error bounded over long rollouts.'
 tags: [scientific-machine-learning, differential-equations, worked-example]
-aliases: ['HNN', 'Hamiltonian network', 'symplectic neural network', 'energy-conserving network']
+aliases: ['HNN', 'Hamiltonian network', 'energy-conserving network', 'symplectic recurrent neural network']
 requires: [neural-ordinary-differential-equations]
-related: [lagrangian-neural-network, numerical-ode-solvers, hamiltonian-monte-carlo]
-references: []
-status: stub
-updated: 2026-10-17
+related:
+  [
+    lagrangian-neural-network,
+    symplectic-integrators-and-energy-drift,
+    numerical-ode-solvers,
+    vector-fields-and-flows,
+    hamiltonian-monte-carlo,
+    universal-differential-equations,
+  ]
+references: [greydanus2019hnn, hairer2006, chen2020srnn, finzi2020constraints, gruver2022hnn]
+status: draft
+updated: 2026-12-05
 ---
 
+import { PendulumRollouts } from './PendulumRollouts'
+
 <Definition>
-To be written.
+A **Hamiltonian neural network** models a conservative system with positions $\qvec \in \reals^d$ and momenta
+$\pvec \in \reals^d$ by a network $H_{\thetavec} : \reals^{2d} \to \reals$ with parameters $\thetavec$, read as the
+system's energy. Its vector field is Hamilton's equations applied to that network,
+
+$$
+\dot{\qvec} = \frac{\partial H_{\thetavec}}{\partial \pvec}, \qquad \dot{\pvec} = -\frac{\partial H_{\thetavec}}{\partial \qvec},
+$$
+
+with both gradients computed by <NoteLink to="automatic-differentiation">automatic differentiation</NoteLink>. Training
+fits this field to observed time derivatives, and prediction integrates it from a starting state
+<Cite id="greydanus2019hnn" />.
 </Definition>
 
 ## Intuition
 
-## Details
+A <NoteLink to="neural-ordinary-differential-equations">neural ODE</NoteLink> learns a vector field
+$\fvec_{\thetavec}(\qvec, \pvec)$ directly, one output per coordinate. Nothing ties those outputs together. A
+frictionless pendulum keeps its energy for ever, but a fitted field that errs slightly towards growth or decay at each
+state makes the simulated pendulum spiral outwards or inwards. The error per step is tiny. It accumulates in one
+direction over thousands of steps.
 
-## Worked example
+A Hamiltonian network learns one number per state instead of $2d$. The field is the gradient of that number turned by a
+quarter turn, so the flow runs along the level curves of $H_{\thetavec}$ and never across them. Whatever $H_{\thetavec}$
+training finds, the model's trajectories conserve it. The network can still misjudge the shape of the energy landscape,
+but it cannot invent friction or a source of energy. The structure removes a whole class of errors that a plain network
+can only avoid by fitting well everywhere.
+
+## Hamilton's equations and what they conserve
+
+A pendulum of unit mass and length under unit gravity has angle $q$ (radians) and angular momentum $p$. Its energy is
+kinetic plus potential, $H(q, p) = \tfrac12 p^2 + 1 - \cos q$, which ranges from 0 at rest at the bottom to 2 at rest at
+the top. Hamilton's equations give $\dot q = \partial H/\partial p = p$ and $\dot p = -\partial H/\partial q = -\sin q$:
+the angle changes at the rate of the momentum, and gravity pushes the momentum towards the bottom. In general $\qvec$
+and $\pvec$ are **canonical coordinates**, and $H$ is the **Hamiltonian**. Writing the state as
+$\xvec = (\qvec, \pvec) \in \reals^{2d}$, Hamilton's equations are $\dot{\xvec} = \Jmat\nabla H(\xvec)$ with the
+$2d \times 2d$ matrix $\Jmat = \begin{pmatrix} \zeros & \eye \\ -\eye & \zeros \end{pmatrix}$.
+
+**The energy is constant along every solution.** By the chain rule,
+
+$$
+\begin{aligned}
+\frac{dH}{dt}
+&= \paren{\frac{\partial H}{\partial \qvec}}\transpose\dot{\qvec} +
+\paren{\frac{\partial H}{\partial \pvec}}\transpose\dot{\pvec} \\
+&= \paren{\frac{\partial H}{\partial \qvec}}\transpose\frac{\partial H}{\partial \pvec}
+- \paren{\frac{\partial H}{\partial \pvec}}\transpose\frac{\partial H}{\partial \qvec} = 0.
+\end{aligned}
+$$
+
+The two terms cancel for every differentiable $H$. Nothing in the argument uses the form of the true energy, so it holds
+for $H_{\thetavec}$ with any parameters.
+
+**The flow preserves area.** The divergence of the field is
+$\sum_i \paren{\partial^2 H/\partial q_i \partial p_i - \partial^2 H/\partial p_i \partial q_i} = 0$. By Liouville's
+formula (see <NoteLink to="vector-fields-and-flows">vector fields and flows</NoteLink>), a divergence-free flow
+preserves phase-space volume, which is area when $d = 1$. A field with positive divergence pushes neighbouring
+trajectories apart, and a field with negative divergence pulls them onto an attractor. A Hamiltonian field does neither,
+so its orbits cannot spiral.
+
+## Training
+
+The data are states $\xvec_i = (\qvec_i, \pvec_i)$ with their time derivatives $\dot{\xvec}_i$, for $i = 1, \dots, N$.
+The derivatives are measured, or estimated from sampled trajectories by <Gloss name="finite-difference">finite
+differences</Gloss>. Training minimises the squared error of the model's field,
+
+$ \begin{aligned} \Lcal(\thetavec) = \frac1N \sum_{i=1}^N \Bigg( &\norm{\frac{\partial H_{\thetavec}}{\partial \pvec}(\xvec_i) - \dot{\qvec}_i}^2 \\ &+ \norm{\frac{\partial H_{\thetavec}}{\partial \qvec}(\xvec_i) + \dot{\pvec}_i}^2\Bigg). \end{aligned} $
+
+The loss contains the network's gradient with respect to its input, so its gradient with respect to $\thetavec$ is a
+mixed second derivative. Reverse-mode differentiation is applied twice: once inside the loss for the field, and once
+over the loss for the update. In the figure below one training step of the Hamiltonian network takes about 1.7 times as
+long as a step of the plain network of the same width. The activation must be smooth. A <Gloss name="relu" /> network
+has a piecewise-constant gradient, so its field is piecewise constant and the second derivative that training needs is
+zero almost everywhere. Hamiltonian networks use $\tanh$ or softplus.
+
+When the data are trajectories without derivatives, the loss can compare a rollout of the model with the next observed
+state, with gradients taken through the solver as for any neural ODE. Symplectic <Gloss name="rnn">recurrent neural
+networks</Gloss> train this way through a leapfrog integrator, over
+several steps, and also optimise the initial state of each trajectory, which makes them reliable on noisy data
+<Cite id="chen2020srnn" />.
+
+## The solver decides what is conserved
+
+The exact flow of $\Jmat\nabla H_{\thetavec}$ conserves $H_{\thetavec}$. A numerical solver approximates that flow and
+in general does not. Explicit Euler applied to a harmonic oscillator with angular frequency $\omega$ multiplies the
+energy by exactly $1 + \omega^2h^2$ at every step of size $h$, so the energy grows geometrically however well the
+network was trained. Classical Runge–Kutta methods drift far more slowly but still in one direction.
+
+<Derivation title="Euler multiplies the oscillator's energy by $1 + \omega^2h^2$ per step">
+Take $H = \tfrac12(p^2 + \omega^2q^2)$, so $\dot q = p$ and $\dot p = -\omega^2 q$. One Euler step gives $q' = q + hp$
+and $p' = p - h\omega^2 q$. Then
+
+$$
+\begin{aligned}
+2H(q', p') &= (p - h\omega^2q)^2 + \omega^2(q + hp)^2 \\
+&= p^2 + h^2\omega^4q^2 + \omega^2q^2 + \omega^2h^2p^2 \\
+&= (1 + \omega^2h^2)\paren{p^2 + \omega^2q^2},
+\end{aligned}
+$$
+
+because the cross terms $-2h\omega^2qp$ and $+2h\omega^2qp$ cancel. So $H(q', p') = (1 + \omega^2h^2)H(q, p)$.
+</Derivation>
+
+A **symplectic** integrator preserves area exactly at every step. It conserves a nearby "shadow" energy
+$\tilde H = H_{\thetavec} + O(h^r)$ for an order-$r$ method over exponentially long times, so the error in
+$H_{\thetavec}$ stays in a band whose width depends on $h$ and not on the length of the run <Cite id="hairer2006" />.
+Leapfrog is explicit but needs a separable energy $H(\qvec, \pvec) = T(\pvec) + V(\qvec)$, which a general network is
+not. The implicit midpoint rule,
+
+$$
+\xvec_{k+1} = \xvec_k + h\,\Jmat\nabla H_{\thetavec}\paren{\tfrac12(\xvec_k + \xvec_{k+1})},
+$$
+
+is symplectic for every $H$ and conserves any quadratic energy exactly. Each of its steps solves a small nonlinear
+equation by Newton's method. Some models make the network separable,
+$H_{\thetavec} = T_{\thetavec}(\pvec) + V_{\thetavec}(\qvec)$, so that leapfrog applies.
+<NoteLink to="symplectic-integrators-and-energy-drift">Symplectic integrators and energy drift</NoteLink> derives the
+shadow energy for a Kepler orbit.
+
+<PendulumRollouts />
+
+At the figure's defaults (noise $\sigma = 0.1$, 300 <NoteLink to="adam">Adam</NoteLink> steps, <Gloss name="rk4" /> with
+$h = 0.1$, start $(q_0, p_0) = (1.2, 0)$), the two models reach almost the same training error, 0.0146 for the neural
+ODE and 0.0141 for the Hamiltonian network. The true energy of the start is 0.638. After $T = 40$ time units the neural
+ODE's rollout has energy 1.10, 72% more than it started with, while the Hamiltonian network's rollout has energy 0.61
+and its own energy $H_{\thetavec}$ is still 0.638 to three digits. The true energy along the Hamiltonian network's orbit
+oscillates between 0.59 and 0.64, which is the network's error in the shape of the landscape, and the oscillation does
+not grow with time. With explicit Euler both models gain energy, the Hamiltonian network included: the solver, not the
+model, breaks conservation. At $h = 0.2$ over $T = 80$, RK4's error in the learned energy is smaller than the implicit
+midpoint rule's, but it grows: at most $5.7 \times 10^{-5}$ in the first 40 time units and $1.1 \times 10^{-4}$ in the
+second. The implicit midpoint rule's error stays within $6.2 \times 10^{-4}$ in both halves. Over long enough runs the
+bounded error wins.
+
+## Worked example: two observations of a spring
+
+A unit mass on a spring of stiffness 4 has $H = \tfrac12p^2 + 2q^2$, angular frequency $\omega = 2$, and field
+$(\dot q, \dot p) = (p, -4q)$. Two noisy observations are given:
+
+| state $(q, p)$ | observed $(\dot q, \dot p)$ | true $(\dot q, \dot p)$ |
+| --- | --- | --- |
+| $(1, 0)$ | $(0.1, -4)$ | $(0, -4)$ |
+| $(0, 2)$ | $(2, 0)$ | $(2, 0)$ |
+
+The first $\dot q$ carries an error of 0.1.
+
+**A plain linear model.** Fit $\dot{\xvec} = \Wmat\xvec$ with a $2 \times 2$ matrix $\Wmat$. Its first column is the
+derivative at $(1, 0)$, and half the derivative at $(0, 2)$ gives its second column, so
+
+$$
+\Wmat = \begin{pmatrix} 0.1 & 1 \\ -4 & 0 \end{pmatrix}.
+$$
+
+The fit is exact: the training error is 0. The trace of $\Wmat$ is 0.1, which is the field's divergence. The eigenvalues
+solve $\lambda^2 - 0.1\lambda + 4 = 0$, giving $\lambda = 0.05 \pm 2.00i$. The solutions rotate at frequency 2 and grow
+like $e^{0.05t}$. After $t = 20$ the amplitude has grown by $e^{1} = 2.72$ and the energy by $e^{2} = 7.39$.
+
+**A quadratic Hamiltonian model.** Take $H_{\thetavec} = \tfrac12ap^2 + cqp + \tfrac12bq^2$ with
+$\thetavec = (a, b, c)$. Its field is $\dot q = \partial H_{\thetavec}/\partial p = ap + cq$ and
+$\dot p = -\partial H_{\thetavec}/\partial q = -(cp + bq)$. At the two observations the predictions and targets give the
+squared error
+
+$$
+\Lcal = (c - 0.1)^2 + (b - 4)^2 + (2a - 2)^2 + (2c)^2.
+$$
+
+Setting each derivative to zero gives $a = 1$ and $b = 4$, and $2(c - 0.1) + 8c = 0$ gives $c = 0.02$. The training
+error is $0.08^2 + 0.04^2 = 0.008$, larger than the plain model's 0. The field matrix is
+
+$$
+\begin{pmatrix} c & a \\ -b & -c \end{pmatrix} = \begin{pmatrix} 0.02 & 1 \\ -4 & -0.02 \end{pmatrix},
+$$
+
+whose trace is 0 for every $(a, b, c)$. The noise has nowhere to go but into the tilt $c$ of the ellipses. The
+eigenvalues are $\pm i\sqrt{4 - 0.02^2} = \pm 1.9999i$: pure rotation, no growth. The learned energy
+$\tfrac12p^2 + 0.02qp + 2q^2$ is conserved exactly, and the true energy oscillates in a narrow band around its start.
+The model with the larger training error is the one that stays right for all time.
+
+## In practice
+
+- **Coordinates.** Hamilton's equations hold in canonical coordinates only. When a system is observed as positions and
+  velocities, and the momenta are unknown functions of them, a <NoteLink to="lagrangian-neural-network">Lagrangian
+  neural network</NoteLink> learns from the velocities directly. Writing a system in Cartesian coordinates and enforcing
+  its constraints with <NoteLink to="lagrange-multipliers">Lagrange multipliers</NoteLink> makes the energy much simpler
+  to learn than in angles; Finzi, Wang and Wilson report about 100 times better accuracy and data efficiency on chaotic
+  and extended-body systems such as chains of pendulums <Cite id="finzi2020constraints" />.
+- **Where the gain comes from.** Gruver and colleagues find that the better generalisation of Hamiltonian networks comes
+  mainly from predicting accelerations with the second-order structure $\dot{\qvec} = $ velocity built in, and from
+  simple coordinates, not from symplectic structure or energy conservation. Relaxing the energy constraint keeps the
+  accuracy on conservative systems and improves it on systems with friction and contact <Cite id="gruver2022hnn" />.
+- **From images.** The original paper trains an <NoteLink to="autoencoder">autoencoder</NoteLink> whose latent
+  coordinates play the roles of $q$ and $p$ for a pendulum seen as pixels, with the Hamiltonian loss on the latent
+  trajectory <Cite id="greydanus2019hnn" />.
 
 ## Assumptions
 
+- The system conserves energy: no friction, no driving force, no contact losses. A known damping term can be added
+  outside the network, at the price of exact conservation.
+- The coordinates are canonical, and the full state $(\qvec, \pvec)$ is observed.
+- Time derivatives are available or can be estimated, or trajectories are dense enough to train through a solver.
+- $H_{\thetavec}$ is smooth, so the field and its training gradient exist.
+
 ## Pitfalls
+
+- **Conserving the wrong energy.** The model conserves $H_{\thetavec}$, not $H$. Its trajectories stay on the learned
+  level curves, so an error in their shape gives an orbit that is closed but wrong, with a wrong period.
+- **The solver undoes the structure.** Explicit Euler, and over long horizons any non-symplectic method, adds or removes
+  energy whatever the model. Long rollouts need a symplectic method.
+- **Noisy derivatives.** Finite differences of noisy positions amplify the noise by $1/h$. The structure protects the
+  rollout against drift, not the fit against bad targets.
+- **Cost.** Every training step differentiates twice, and rollouts with the implicit midpoint rule need a Jacobian of
+  the field, which is the Hessian of $H_{\thetavec}$.
+- **Extrapolation.** Outside the range of training energies the learned landscape is a guess. In the figure the largest
+  training energy is 1.4. From $(q_0, p_0) = (0, 1.9)$, energy 1.81, the Hamiltonian network's orbit still closes, but
+  the true energy along it swings between 1.71 and 2.70, so the orbit has the wrong shape. The neural ODE's energy
+  reaches 13 by $T = 40$.

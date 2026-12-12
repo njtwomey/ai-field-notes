@@ -1,10 +1,15 @@
-import { useMemo } from 'react'
-import { Area, Curve, Figure, float, formatNumber, Handle, Plot, Readout, useAxis, useFigureState } from 'aifn-render'
-import { linspace, toFlat } from 'aifn-compute/foundation/tensor'
-import { logGamma, regularisedBeta } from 'aifn-compute/numerics/special'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { DraggableLine, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { beta } from 'omai-engine/dists'
+import { betaincinv } from 'omai-engine/numerics/special'
+import { linspace, toFlat } from 'omai-engine/tensor'
 
 const THETA = toFlat(linspace(0.005, 0.995, 100))
-const P_GRID = toFlat(linspace(0.0025, 0.9975, 200))
+const P_GRID_T = linspace(0.0025, 0.9975, 200)
+const P_GRID = toFlat(P_GRID_T)
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
 
 /** α and β of the response distribution Beta(α, β) at ability θ. */
@@ -12,18 +17,6 @@ const shape = (t: number, d: number, a: number) => ({
   al: Math.pow(t / d, a),
   be: Math.pow((1 - t) / (1 - d), a),
 })
-
-/** The q-quantile of Beta(α, β) by bisection on the regularised incomplete beta function. */
-function betaQuantile(q: number, al: number, be: number): number {
-  let lo = 0
-  let hi = 1
-  for (let k = 0; k < 40; k++) {
-    const mid = (lo + hi) / 2
-    if (regularisedBeta(al, be, mid) < q) lo = mid
-    else hi = mid
-  }
-  return (lo + hi) / 2
-}
 
 function shapeName(a: number): string {
   if (Math.abs(a) < 0.025) return 'flat: responses ignore ability'
@@ -34,82 +27,129 @@ function shapeName(a: number): string {
 }
 
 export function BetaIccExplorer() {
-  const state = useFigureState({
-    delta: float(0.5, { min: 0.05, max: 0.95, step: 0.01, label: 'difficulty δ' }),
-    a: float(2, { min: -3, max: 4, step: 0.05, label: 'discrimination a' }),
-    theta0: float(0.7, { min: 0.02, max: 0.98, step: 0.01, label: 'ability θ' }),
-  })
+  const t = useTokens()
+  const { values: state, set } = useParams({ delta: 0.5, a: 2, theta0: 0.7 })
 
   const curves = useMemo(() => {
-    const mean = THETA.map((t) => {
-      const { al, be } = shape(t, state.delta, state.a)
-      return al / (al + be)
-    })
-    const q10 = THETA.map((t) => {
-      const { al, be } = shape(t, state.delta, state.a)
-      return betaQuantile(0.1, al, be)
-    })
-    const q90 = THETA.map((t) => {
-      const { al, be } = shape(t, state.delta, state.a)
-      return betaQuantile(0.9, al, be)
-    })
-    return [
-      { name: 'mean response (ICC)', x: THETA, y: mean, emphasis: true },
-      { name: '10% quantile', x: THETA, y: q10, dashed: true, slot: 0 },
-      { name: '90% quantile', x: THETA, y: q90, dashed: true, slot: 0 },
-    ] as const
+    const shapes = THETA.map((th) => shape(th, state.delta, state.a))
+    const als = shapes.map((s) => s.al)
+    const bes = shapes.map((s) => s.be)
+    const mean = shapes.map(({ al, be }) => al / (al + be))
+    // The 10% and 90% quantiles of Beta(α, β) at every θ, by the inverse regularised incomplete beta function.
+    const q10 = toFlat(betaincinv(als, bes, 0.1))
+    const q90 = toFlat(betaincinv(als, bes, 0.9))
+    return { mean, q10, q90 }
   }, [state.delta, state.a])
 
   const { al, be } = shape(state.theta0, state.delta, state.a)
-  const density = useMemo(() => {
-    const logB = logGamma(al) + logGamma(be) - logGamma(al + be)
-    const y = P_GRID.map((p) => Math.exp((al - 1) * Math.log(p) + (be - 1) * Math.log(1 - p) - logB))
-    return [{ name: `response density at θ = ${formatNumber(state.theta0)}`, x: P_GRID, y, slot: 1 }] as const
-  }, [al, be, state.theta0])
-  const yTop = Math.min(8, Math.max(...density[0].y) * 1.05)
+  const density = useMemo(() => toFlat(beta(al, be).prob(P_GRID_T)), [al, be])
+  const yTop = Math.min(8, Math.max(...density) * 1.05)
 
-  const xAxis = useAxis({ label: 'ability θ', range: [0, 1] })
-  const yAxis = useAxis({ label: 'response p', range: [0, 1] })
-  const xAxis2 = useAxis({ label: 'response p', range: [0, 1] })
-  const yAxis2 = useAxis({ label: 'density', range: [0, yTop] })
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'mean response (ICC)', x: THETA, y: curves.mean, colour: t.fg, width: 2 },
+            { name: '10% quantile', x: THETA, y: curves.q10, colour: t.tab0, dash: 'dashed' },
+            { name: '90% quantile', x: THETA, y: curves.q90, colour: t.tab0, dash: 'dashed' },
+          ]),
+        ],
+        { figure: fig, x: { label: 'ability θ', limits: [0, 1] }, y: { label: 'response p', limits: [0, 1] } },
+      ),
+    [curves, t],
+  )
+
+  const build2 = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name: `response density at θ = ${formatNumber(state.theta0)}`,
+              x: P_GRID,
+              y: density,
+              colour: t.tab1,
+              area: true,
+            },
+          ]),
+        ],
+        { figure: fig, x: { label: 'response p', limits: [0, 1] }, y: { label: 'density', limits: [0, yTop] } },
+      ),
+    [density, state.theta0, yTop, t],
+  )
+
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="β³ item characteristic curves and response distributions"
-      state={state}
       caption="The top chart shows the mean response of one item against ability (solid) and the 10% and 90% quantiles of the Beta response distribution (dashed). Drag the line marked δ to move the difficulty and the line marked θ to pick an ability; the bottom chart shows the response density at that ability. Discrimination above 1 gives a sigmoid, between 0 and 1 an anti-sigmoid that is steep near θ = 0 and θ = 1, and a negative value reverses the curve. At θ = δ the response is uniform on (0, 1) whatever the discrimination."
-
-      readouts={
+      controls={
         <>
-          <Readout label="shape:" value={shapeName(state.a)} />
-          <Readout label="α" value={formatNumber(al)} />
-          <Readout label="β" value={formatNumber(be)} />
-          <Readout label="mean response" value={formatNumber(al / (al + be))} />
-          <Readout label="slope at θ = δ" value={formatNumber(state.a / (4 * state.delta * (1 - state.delta)))} />
+          <NumberField
+            label="difficulty δ"
+            value={state.delta}
+            onChange={(v) => set({ delta: v })}
+            min={0.05}
+            max={0.95}
+            step={0.01}
+          />
+          <NumberField
+            label="discrimination a"
+            value={state.a}
+            onChange={(v) => set({ a: v })}
+            min={-3}
+            max={4}
+            step={0.05}
+          />
+          <NumberField
+            label="ability θ"
+            value={state.theta0}
+            onChange={(v) => set({ theta0: v })}
+            min={0.02}
+            max={0.98}
+            step={0.01}
+          />
         </>
       }
+      readouts={[
+        { label: 'shape:', value: shapeName(state.a) },
+        { label: 'α', value: formatNumber(al) },
+        { label: 'β', value: formatNumber(be) },
+        { label: 'mean response', value: formatNumber(al / (al + be)) },
+        { label: 'slope at θ = δ', value: formatNumber(state.a / (4 * state.delta * (1 - state.delta))) },
+      ]}
     >
       <div className="space-y-2">
-        <Plot x={xAxis} y={yAxis} height={280}>
-          <Curve {...curves[0]} />
-          <Curve {...curves[1]} />
-          <Curve {...curves[2]} />
-          <Handle
-            kind="x"
-            at={state.delta}
-            label="δ"
-            onDrag={(x) => state.set('delta', Math.round(clamp(x, 0.05, 0.95) * 100) / 100)}
-          />
-          <Handle
-            kind="x"
-            at={state.theta0}
-            label="θ"
-            onDrag={(x) => state.set('theta0', Math.round(clamp(x, 0.02, 0.98) * 100) / 100)}
-          />
-        </Plot>
-        <Plot x={xAxis2} y={yAxis2} height={200}>
-          <Area {...density[0]} />
-        </Plot>
+        <ResponsiveChart
+          aspect={720 / 280}
+          build={build}
+          overlay={
+            <>
+              <DraggableLine
+                axis="x"
+                value={state.delta}
+                label="δ"
+                min={0.05}
+                max={0.95}
+                step={0.01}
+                onChange={(x) => set({ delta: Math.round(clamp(x, 0.05, 0.95) * 100) / 100 })}
+              />
+              <DraggableLine
+                axis="x"
+                value={state.theta0}
+                label="θ"
+                min={0.02}
+                max={0.98}
+                step={0.01}
+                onChange={(x) => set({ theta0: Math.round(clamp(x, 0.02, 0.98) * 100) / 100 })}
+              />
+            </>
+          }
+        />
+        <ResponsiveChart aspect={720 / 200} build={build2} />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

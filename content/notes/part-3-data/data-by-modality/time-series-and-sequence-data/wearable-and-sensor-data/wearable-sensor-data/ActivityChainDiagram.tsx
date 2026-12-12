@@ -1,5 +1,6 @@
-import { Diagram, Figure } from 'aifn-render'
-import type { DiagramSpec } from 'aifn-render'
+import { FigureFrame } from 'omai-render/react'
+import { Diagram } from '@/components/diagram/Diagram'
+import type { DiagramSpec } from '@/components/diagram/types'
 
 const W = 3
 const H = 1.2
@@ -43,15 +44,17 @@ const spec: DiagramSpec = {
 /** The usual chain from raw wearable or ambient sensor streams to a sequence of recognised activities. */
 export function ActivityChainDiagram() {
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
+      exportFormats={[]}
       title="The activity-recognition chain"
-      hoverReadout={false}
       caption="The steps from raw sensor streams to recognised activities. The first row prepares the signals: calibration, orientation and gravity handling, filtering, and alignment of every sensor onto one timeline. The second row represents them: windows, features or a learned encoder, a classifier per window, and smoothing of the window predictions over time. Errors made early, such as a wrong clock offset or a gravity component left in, propagate through every later step."
     >
       <Diagram
         spec={spec}
         ariaLabel="Raw sensor streams are calibrated, corrected for orientation and gravity, filtered, then resampled and synchronised; the result is segmented into windows, turned into features, classified per window, and smoothed over time into an activity sequence"
       />
-    </Figure>
+    </FigureFrame>
   )
 }

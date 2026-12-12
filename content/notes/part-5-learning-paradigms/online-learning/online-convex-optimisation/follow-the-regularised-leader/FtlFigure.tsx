@@ -1,6 +1,10 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, float, formatNumber, int, Plot, Readout, useAxis, useFigureState } from 'aifn-render'
-import { stream, uniform } from 'aifn-compute/foundation/random'
+import { useCallback, useMemo, useState } from 'react'
+import { cartesian, lines } from 'omai-render/charts'
+import { extentOf, type Figure, niceRange, padRange, type Range, unionRange } from 'omai-render/figure'
+import { Choice, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { Generator, keyFromPath } from 'omai-engine/random'
+import { item } from 'omai-engine/tensor'
 
 const T = 100
 type Sequence = 'alternating' | 'random'
@@ -8,8 +12,8 @@ type Sequence = 'alternating' | 'random'
 /** Gradients z_t of the linear losses f_t(w) = z_t w on [-1, 1]. */
 function gradients(sequence: Sequence, seed: number): number[] {
   if (sequence === 'alternating') return Array.from({ length: T }, (_, t) => (t === 0 ? 0.5 : t % 2 === 1 ? -1 : 1))
-  const r = stream(seed)
-  return Array.from({ length: T }, () => (uniform(r) < 0.5 ? -1 : 1))
+  const r = new Generator(keyFromPath(0, seed))
+  return Array.from({ length: T }, () => (item(r.uniform([])) < 0.5 ? -1 : 1))
 }
 
 /** FTL and FTRL with ψ(w) = w²/2 on [-1, 1]: both are functions of the cumulative gradient S_t alone. */
@@ -39,84 +43,106 @@ function play(z: number[], eta: number) {
 
 const ROUNDS = Array.from({ length: T }, (_, t) => t + 1)
 
+/** A y range that only grows (aifn's `hold: 'union'`). */
+function useHeldRange(fit: Range): Range {
+  const [held, setHeld] = useState<Range>(fit)
+  const next = unionRange([held, fit]) ?? fit
+  if (next[0] !== held[0] || next[1] !== held[1]) setHeld(next)
+  return next
+}
+
+const SEQUENCES: { value: Sequence; label: string }[] = [
+  { value: 'alternating', label: 'alternating' },
+  { value: 'random', label: 'random ±1' },
+]
+
 /** Follow the leader against follow the regularised leader on one-dimensional linear losses. */
 export function FtlFigure() {
-  const state = useFigureState({
-    sequence: choice<Sequence>(
-      [
-        { value: 'alternating', label: 'alternating' },
-        { value: 'random', label: 'random ±1' },
-      ],
-      'alternating',
-      { label: 'gradients z_t' },
-    ),
-    logEta: float(Math.log10(1 / Math.sqrt(2 * T)), {
-      min: -3,
-      max: 1,
-      step: 0.05,
-      label: 'learning rate η',
-      points_per_decade: 2,
-      logTransform: 'value-is-log',
-      format: (v) => formatNumber(10 ** v),
-    }),
-    seed: int(1, {
-      min: 1,
-      max: 20,
-      step: 1,
-      label: 'seed',
-      format: (v) => String(v),
-      when: (v) => v.sequence === 'random',
-    }),
-  })
-  const eta = 10 ** state.logEta
-  const z = useMemo(() => gradients(state.sequence, state.seed), [state.sequence, state.seed])
+  const tokens = useTokens()
+  const { values, set } = useParams({ sequence: 'alternating' as Sequence, eta: 1 / Math.sqrt(2 * T), seed: 1 })
+  const eta = values.eta
+  const z = useMemo(() => gradients(values.sequence, values.seed), [values.sequence, values.seed])
   const result = useMemo(() => play(z, eta), [z, eta])
+  const bound = useMemo(() => ROUNDS.map((t) => 1 / (2 * eta) + eta * t), [eta])
 
-  const decisions = [
-    { name: 'FTL', x: ROUNDS, y: result.ftl, slot: 1 },
-    { name: 'FTRL', x: ROUNDS, y: result.ftrl, slot: 0 },
-  ] as const
-  const regret = [
-    { name: 'FTL', x: ROUNDS, y: result.regretFtl, slot: 1 },
-    { name: 'FTRL', x: ROUNDS, y: result.regretFtrl, slot: 0 },
-    {
-      name: 'FTRL bound 1/(2η) + ηt',
-      x: ROUNDS,
-      y: ROUNDS.map((t) => 1 / (2 * eta) + eta * t),
-      emphasis: true,
-      dashed: true,
-    },
-  ] as const
+  const regretRange = useHeldRange(
+    niceRange(padRange(extentOf([...result.regretFtl, ...result.regretFtrl, ...bound]) ?? [0, 1], 0.04)),
+  )
 
-  const xAxis = useAxis({ label: 'round t', range: [1, T] })
-  const yAxis = useAxis({ label: 'decision w_t', range: [-1.05, 1.05] })
-  const xAxis2 = useAxis({ label: 'round t', range: [1, T] })
-  const yAxis2 = useAxis({ label: 'regret against best fixed w', hold: 'union' })
+  const buildDecisions = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'FTL', x: ROUNDS, y: result.ftl, colour: tokens.tab1 },
+            { name: 'FTRL', x: ROUNDS, y: result.ftrl, colour: tokens.tab0 },
+          ]),
+        ],
+        {
+          figure: fig,
+          x: { label: 'round t', limits: [1, T] },
+          y: { label: 'decision w_t', limits: [-1.05, 1.05] },
+        },
+      ),
+    [result, tokens],
+  )
+  const buildRegret = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'FTL', x: ROUNDS, y: result.regretFtl, colour: tokens.tab1 },
+            { name: 'FTRL', x: ROUNDS, y: result.regretFtrl, colour: tokens.tab0 },
+            { name: 'FTRL bound 1/(2η) + ηt', x: ROUNDS, y: bound, colour: tokens.fg, dash: 'dashed' },
+          ]),
+        ],
+        {
+          figure: fig,
+          x: { label: 'round t', limits: [1, T] },
+          y: { label: 'regret against best fixed w', limits: regretRange },
+        },
+      ),
+    [result, bound, regretRange, tokens],
+  )
+
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Following the leader, with and without a regulariser"
-      state={state}
       caption="Linear losses f_t(w) = z_t w on the interval [−1, 1]. With alternating gradients (z₁ = ½, then −1, +1, …) the leader flips every round to the end that the next loss punishes, and FTL's regret grows by 1 per round. FTRL with ψ(w) = w²/2 plays −ηS_t, a damped version of the same decision, and its regret stays under the bound 1/(2η) + ηt. A large η makes FTRL behave like FTL; a tiny η makes it sit at 0. On random signs the leader rarely switches and FTL does well."
-
-      readouts={
+      controls={
         <>
-          <Readout label="FTL regret" value={formatNumber(result.regretFtl[T - 1])} />
-          <Readout label="FTRL regret" value={formatNumber(result.regretFtrl[T - 1])} />
-          <Readout label="bound at T = 100" value={formatNumber(1 / (2 * eta) + eta * T)} />
+          <Choice
+            label="gradients z_t"
+            value={values.sequence}
+            options={SEQUENCES}
+            onChange={(v) => set({ sequence: v })}
+          />
+          <NumberField label="learning rate η" value={eta} onChange={(v) => set({ eta: v })} min={0.001} max={10} log />
+          {values.sequence === 'random' && (
+            <NumberField
+              label="seed"
+              value={values.seed}
+              onChange={(v) => set({ seed: v })}
+              min={1}
+              max={20}
+              step={1}
+              integer
+            />
+          )}
         </>
       }
+      readouts={[
+        { label: 'FTL regret', value: formatNumber(result.regretFtl[T - 1]) },
+        { label: 'FTRL regret', value: formatNumber(result.regretFtrl[T - 1]) },
+        { label: 'bound at T = 100', value: formatNumber(1 / (2 * eta) + eta * T) },
+      ]}
     >
       <div className="grid gap-4 md:grid-cols-2">
-        <Plot x={xAxis} y={yAxis}>
-          <Curve {...decisions[0]} />
-          <Curve {...decisions[1]} />
-        </Plot>
-        <Plot x={xAxis2} y={yAxis2}>
-          <Curve {...regret[0]} />
-          <Curve {...regret[1]} />
-          <Curve {...regret[2]} />
-        </Plot>
+        <ResponsiveChart className="min-w-0" aspect={720 / 280} narrowAspect={350 / 280} build={buildDecisions} />
+        <ResponsiveChart className="min-w-0" aspect={720 / 280} narrowAspect={350 / 280} build={buildRegret} />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

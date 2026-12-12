@@ -1,19 +1,9 @@
-import { useMemo, useState } from 'react'
-import {
-  Figure,
-  float,
-  formatNumber,
-  Handle,
-  int,
-  Plot,
-  Raster,
-  Readout,
-  seriesLayers,
-  type SeriesSpec,
-  useAxis,
-  useComputed,
-  useFigureState,
-} from 'aifn-render'
+import { useCallback, useMemo, useState } from 'react'
+import palette from '@design/palette.json'
+import { cartesian, heatmap, lines, points } from 'omai-render/charts'
+import { extentOf, type Figure, type Range, unionRange } from 'omai-render/figure'
+import { DraggablePoints, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
 import { descend, excess, inGrid } from './optim'
 import { logisticSurface, type Vec } from './surfaces'
 
@@ -23,26 +13,29 @@ function stepsTo(excessLoss: number[], tol: number): number | undefined {
   return i === -1 ? undefined : i
 }
 
+/** A range that covers every range shown so far and never shrinks, so the axes hold still while the controls move. */
+function useHeld(fit: Range): Range {
+  const [held, setHeld] = useState<Range>(fit)
+  const next = unionRange([held, fit]) ?? fit
+  if (next[0] !== held[0] || next[1] !== held[1]) setHeld(next)
+  return next
+}
+
+/** The whole decades around the positive values, for a log axis. */
+function decades(values: readonly number[]): Range {
+  const [lo, hi] = extentOf(values.filter((v) => v > 0)) ?? [0.1, 1]
+  return [10 ** Math.floor(Math.log10(lo)), 10 ** Math.ceil(Math.log10(hi))]
+}
+
 export function MomentumExplorer() {
+  const tokens = useTokens()
   // The data, the loss surface and the optimum are fixed: computed once, on the engine.
-  const { value: surface } = useComputed(() => logisticSurface(), [], { mode: 'release' })
-  const state = useFigureState({
-    logLr: float(-1, {
-      min: -2.5,
-      max: 0,
-      step: 0.01,
-      label: 'step size η',
-      points_per_decade: 2,
-      logTransform: 'value-is-log',
-      format: (v) => formatNumber(10 ** v),
-    }),
-    beta: float(0.9, { min: 0, max: 0.99, step: 0.01, label: 'momentum β' }),
-    steps: int(200, { min: 10, max: 400, step: 5, label: 'steps' }),
-  })
+  const surface = useMemo(() => logisticSurface(), [])
+  const { values: state, set } = useParams({ logLr: -1, beta: 0.9, steps: 200 })
   const [start, setStart] = useState<Vec>([4, 0])
 
   const lr = 10 ** state.logLr
-  const { value: runs } = useComputed(
+  const runs = useMemo(
     () => ({
       plain: descend(surface.f, start, lr, state.steps),
       heavy: descend(surface.f, start, lr, state.steps, state.beta),
@@ -50,82 +43,128 @@ export function MomentumExplorer() {
     [surface, start, lr, state.steps, state.beta],
   )
 
-  const overlay = useMemo((): SeriesSpec[] => {
-    const line = (name: string, path: Vec[], slot: number): SeriesSpec => ({
-      name,
-      type: 'line',
-      x: path.map((p) => p[0]),
-      y: path.map((p) => p[1]),
-      slot,
-    })
-    return [
-      line('plain', runs.plain.path, 1),
-      line('momentum', runs.heavy.path, 2),
-      { name: 'minimum', type: 'scatter', x: [surface.optimum[0]], y: [surface.optimum[1]], emphasis: true },
-    ]
-  }, [runs, surface])
-
-  const curves = useMemo(() => {
-    const plain = excess(runs.plain.losses, surface.optimumLoss)
-    const heavy = excess(runs.heavy.losses, surface.optimumLoss)
-    return {
-      plain,
-      heavy,
-      series: [
-        { name: 'plain', type: 'line' as const, x: plain.map((_, i) => i), y: plain, slot: 1 },
+  const loss = useMemo(
+    () => heatmap(surface.z, { x: surface.w, y: surface.b, ramp: palette.sequential, label: 'log₁₀ cross-entropy' }),
+    [surface],
+  )
+  const buildSurface = useCallback(
+    (fig: Figure) => {
+      const path = (name: string, p: Vec[], colour: string) => ({
+        name,
+        x: p.map((q) => q[0]),
+        y: p.map((q) => q[1]),
+        colour,
+      })
+      return cartesian(
+        [
+          loss,
+          lines([path('plain', runs.plain.path, tokens.tab1), path('momentum', runs.heavy.path, tokens.tab2)]),
+          points([{ name: 'minimum', x: [surface.optimum[0]], y: [surface.optimum[1]], colour: tokens.fg }]),
+        ],
         {
-          name: `momentum β = ${formatNumber(state.beta)}`,
-          type: 'line' as const,
-          x: heavy.map((_, i) => i),
-          y: heavy,
-          slot: 2,
+          figure: fig,
+          x: { label: 'w', limits: [surface.w[0], surface.w[surface.w.length - 1]] },
+          y: { label: 'b', limits: [surface.b[0], surface.b[surface.b.length - 1]] },
         },
-      ],
-    }
-  }, [runs, surface, state.beta])
+      )
+    },
+    [loss, runs, surface, tokens],
+  )
 
-  const startHandle: Handle = {
-    kind: 'point',
-    at: start,
-    label: 'start',
-    onDrag: ([w, b]) => setStart([inGrid(w, surface.w), inGrid(b, surface.b)]),
-  }
-
-  const xAxis = useAxis({ label: 'w' })
-  const yAxis = useAxis({ label: 'b' })
-  const xAxis2 = useAxis({ label: 'step', hold: 'union' })
-  const yAxis2 = useAxis({ label: 'L − L*', hold: 'union', log: true })
+  const curves = useMemo(
+    () => ({
+      plain: excess(runs.plain.losses, surface.optimumLoss),
+      heavy: excess(runs.heavy.losses, surface.optimumLoss),
+    }),
+    [runs, surface],
+  )
+  const xRange = useHeld([0, Math.max(1, curves.plain.length - 1, curves.heavy.length - 1)])
+  const yRange = useHeld(decades([...curves.plain, ...curves.heavy]))
+  const buildLoss = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'plain', x: curves.plain.map((_, i) => i), y: curves.plain, colour: tokens.tab1 },
+            {
+              name: `momentum β = ${formatNumber(state.beta)}`,
+              x: curves.heavy.map((_, i) => i),
+              y: curves.heavy,
+              colour: tokens.tab2,
+            },
+          ]),
+        ],
+        {
+          figure: fig,
+          x: { label: 'step', limits: xRange },
+          y: { label: 'L − L*', scale: 'log', limits: yRange },
+        },
+      ),
+    [curves, state.beta, xRange, yRange, tokens],
+  )
 
   const fmtSteps = (n: number | undefined) => (n === undefined ? `> ${state.steps}` : String(n))
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Momentum in a narrow valley"
-      state={state}
       caption="Left: log₁₀ cross-entropy of a 1-D logistic regression over weight w and bias b. The feature is not centred, so the valley is long and thin. Both optimisers use the same step size and start; drag the dot to move the start. Plain gradient descent reaches the valley floor quickly, then crawls along it. Momentum keeps its speed along the floor. With β near 1 it overshoots, and its loss rises and falls."
-
-      readouts={
+      controls={
         <>
-          <Readout label="plain excess loss" value={runs.plain.diverged ? '∞' : formatNumber(curves.plain.at(-1)!)} />
-          <Readout
-            label="momentum excess loss"
-            value={runs.heavy.diverged ? '∞' : formatNumber(curves.heavy.at(-1)!)}
+          <NumberField
+            label="step size η"
+            value={lr}
+            onChange={(v) => set({ logLr: Math.round(Math.log10(v) * 100) / 100 })}
+            min={10 ** -2.5}
+            max={1}
+            log
           />
-          <Readout label="steps to 10⁻², plain" value={fmtSteps(stepsTo(curves.plain, 1e-2))} />
-          <Readout label="steps to 10⁻², momentum" value={fmtSteps(stepsTo(curves.heavy, 1e-2))} />
+          <NumberField
+            label="momentum β"
+            value={state.beta}
+            onChange={(beta) => set({ beta })}
+            min={0}
+            max={0.99}
+            step={0.01}
+          />
+          <NumberField
+            label="steps"
+            value={state.steps}
+            onChange={(steps) => set({ steps })}
+            min={10}
+            max={400}
+            step={5}
+            integer
+          />
         </>
       }
+      readouts={[
+        { label: 'plain excess loss', value: runs.plain.diverged ? '∞' : formatNumber(curves.plain.at(-1) ?? NaN) },
+        { label: 'momentum excess loss', value: runs.heavy.diverged ? '∞' : formatNumber(curves.heavy.at(-1) ?? NaN) },
+        { label: 'steps to 10⁻², plain', value: fmtSteps(stepsTo(curves.plain, 1e-2)) },
+        { label: 'steps to 10⁻², momentum', value: fmtSteps(stepsTo(curves.heavy, 1e-2)) },
+      ]}
     >
       <div className="grid gap-4 md:grid-cols-2">
-        <Plot x={xAxis} y={yAxis} height={340}>
-          <Raster x={surface.w} y={surface.b} z={surface.z} valueLabel={'log₁₀ cross-entropy'} />
-          {seriesLayers(overlay, { live: true })}
-          <Handle {...startHandle} />
-        </Plot>
-        <Plot x={xAxis2} y={yAxis2} height={340}>
-          {seriesLayers(curves.series)}
-        </Plot>
+        <ResponsiveChart
+          aspect={1.05}
+          build={buildSurface}
+          overlay={
+            <DraggablePoints
+              points={[start]}
+              onChange={(pts) => {
+                const p = pts[0]
+                if (p) setStart([inGrid(p[0], surface.w), inGrid(p[1], surface.b)])
+              }}
+              colour={tokens.fg}
+              labels={['start']}
+            />
+          }
+        />
+        <ResponsiveChart aspect={1.05} build={buildLoss} />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

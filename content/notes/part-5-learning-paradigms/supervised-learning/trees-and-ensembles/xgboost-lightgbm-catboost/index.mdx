@@ -1,13 +1,13 @@
 ---
 title: XGBoost, LightGBM and CatBoost
 kind: case-study
-summary: 'XGBoost, LightGBM and CatBoost are gradient-boosted tree libraries. XGBoost adds a regularised second-order split gain; LightGBM speeds up split search with histograms, GOSS and feature bundling; CatBoost removes target leakage with ordered target statistics and boosting.'
+summary: 'XGBoost, LightGBM and CatBoost are the three main gradient-boosted tree libraries. All fit trees with a regularised second-order split gain; they differ in tree shape, split search, sampling and the handling of missing and categorical values.'
 tags: [boosting, trees, ensembles, software, worked-example]
-aliases: [XGBoost, LightGBM, CatBoost, GOSS, gradient-based one-side sampling, exclusive feature bundling, EFB, ordered boosting, ordered target statistics, oblivious trees, histogram-based gradient boosting]
-related: [gradient-boosting, decision-tree, tree-pruning, random-forest]
-references: [chen2016b, ke2017, prokhorenkova2018, friedman2001, grinsztajn2022]
+aliases: [XGBoost, LightGBM, CatBoost, oblivious trees]
+related: [gradient-boosting, second-order-boosting, histogram-gradient-boosting, ordered-boosting-and-categorical-features, decision-tree, tree-pruning, random-forest, tabular-foundation-models]
+references: [chen2016b, ke2017, prokhorenkova2018, friedman2001, grinsztajn2022, xgboostparams, lightgbmparams, lightgbmtuning, catboostparams]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-05
 ---
 
 ## At a glance
@@ -28,162 +28,118 @@ updated: 2026-09-27
 />
 
 The first three rows describe the published algorithms <Cite id="chen2016b" /> <Cite id="ke2017" />
-<Cite id="prokhorenkova2018" />. All three libraries have since borrowed from each other: XGBoost has a histogram
-method and a leaf-wise option, and LightGBM and XGBoost both support categorical splits.
+<Cite id="prokhorenkova2018" />. All three libraries have since borrowed from each other: XGBoost has a histogram method
+and a leaf-wise option, and LightGBM and XGBoost both support
+<NoteLink to="missing-values-and-categorical-splits-in-trees">categorical splits</NoteLink>.
 
-## Shared base: second-order gradient boosting
+## Shared base
 
 All three fit an <NoteLink to="generalised-additive-model">additive model</NoteLink> of
 <NoteLink to="decision-tree">regression trees</NoteLink> by <NoteLink to="gradient-boosting">gradient
 boosting</NoteLink>. They differ from Friedman's original algorithm <Cite id="friedman2001" /> in using the second
-<NoteLink to="derivative">derivative</NoteLink> of the loss to choose splits, not only to set leaf values. The XGBoost
-paper derives this objective.
-
-### The XGBoost objective
-
-At stage $t$ the model adds a tree $f_t$ to the current predictions $\hat y_i^{(t-1)}$. The objective is the loss plus
-a penalty on the tree's complexity,
+<NoteLink to="derivative">derivative</NoteLink> of the loss to choose splits, not only to set leaf values.
+<NoteLink to="second-order-boosting">Second-order boosting</NoteLink> derives the objective, introduced by the XGBoost
+paper <Cite id="chen2016b" />. With $g_i$ and $h_i$ the first and second derivatives of the loss at row $i$'s current
+prediction, and $G$, $H$ their sums over the rows of a node, the best value of a leaf and the gain of a split are
 
 $$
-\Lcal^{(t)} = \sum_{i=1}^n l\big(y_i, \hat y_i^{(t-1)} + f_t(\xvec_i)\big) + \gamma T + \frac{\lambda}{2}\sum_{j=1}^T w_j^2,
+w^* = -\frac{G}{H + \lambda}, \qquad
+\text{Gain} = \frac{1}{2}\brack{\frac{G_L^2}{H_L + \lambda} + \frac{G_R^2}{H_R + \lambda} - \frac{(G_L + G_R)^2}{H_L + H_R + \lambda}} - \gamma,
 $$
 
-where $T$ is the number of leaves and $w_j$ is the value of leaf $j$ <Cite id="chen2016b" />. Expand each loss term to
-second order in $f_t(\xvec_i)$ with the <NoteLink to="taylor-series">Taylor series</NoteLink> around
-$\hat y_i^{(t-1)}$. Write $g_i$ and $h_i$ for the first and second derivatives of $l(y_i, \cdot)$ at
-$\hat y_i^{(t-1)}$. Dropping the constant $l(y_i, \hat y_i^{(t-1)})$,
-
-$$
-\Lcal^{(t)} \approx \sum_{i=1}^n \Big[g_i f_t(\xvec_i) + \frac{1}{2}h_i f_t(\xvec_i)^2\Big] + \gamma T + \frac{\lambda}{2}\sum_{j=1}^T w_j^2.
-$$
-
-A tree predicts $w_j$ for every point in leaf $j$. Let $I_j$ be the set of those points, and write
-$G_j = \sum_{i \in I_j} g_i$ and $H_j = \sum_{i \in I_j} h_i$. Grouping the sum by leaf,
-
-$$
-\Lcal^{(t)} \approx \sum_{j=1}^T \Big[G_j w_j + \frac{1}{2}(H_j + \lambda) w_j^2\Big] + \gamma T.
-$$
-
-Each bracket is a quadratic in its own $w_j$. When the loss is convex, $H_j \ge 0$ and the quadratic has its minimum
-where the derivative $G_j + (H_j + \lambda) w_j$ is zero:
-
-$$
-w_j^* = -\frac{G_j}{H_j + \lambda}, \qquad
-\Lcal^{(t)}(\text{tree}) = -\frac{1}{2}\sum_{j=1}^T \frac{G_j^2}{H_j + \lambda} + \gamma T.
-$$
-
-The second expression scores any tree structure without fitting it. Splitting a leaf with sums $(G, H)$ into children
-with sums $(G_L, H_L)$ and $(G_R, H_R)$ changes the score by the **gain**
-
-$$
-\text{Gain} = \frac{1}{2}\brack{\frac{G_L^2}{H_L + \lambda} + \frac{G_R^2}{H_R + \lambda} - \frac{(G_L + G_R)^2}{H_L + H_R + \lambda}} - \gamma.
-$$
-
-A split is worth making only if the gain is positive. The penalty $\gamma$ is a minimum gain per extra leaf, the same
-role $\alpha$ plays in <NoteLink to="tree-pruning">cost-complexity pruning</NoteLink>. The penalty $\lambda$ shrinks
-leaf values towards zero, most strongly in leaves with small $H_j$. For squared loss $l = \frac{1}{2}(y - \hat y)^2$,
-$g_i = \hat y_i - y_i$ and $h_i = 1$, so $H_j$ is the leaf's count and $w_j^*$ is the mean residual shrunk by
-$n_j/(n_j + \lambda)$. For <NoteLink to="cross-entropy-and-perplexity">log loss</NoteLink>, $h_i = p_i(1 - p_i)$ and
-$w_j^*$ is the penalised Newton step.
-
-### Worked example: split gain
-
-A node holds four points with current predictions 0 and targets $2, 1, -1, -2$, under squared loss. The
-<NoteLink to="gradient">gradients</NoteLink> are $g = (-2, -1, 1, 2)$ and every $h_i = 1$. Take $\lambda = 1$ and
-$\gamma = 0$.
-
-- Parent: $G = 0$, $H = 4$, score term $0^2/5 = 0$.
-- Split into the first two and last two points: $G_L = -3$, $H_L = 2$, $G_R = 3$, $H_R = 2$. Each child contributes
-  $9/3 = 3$, so the gain is $\frac{1}{2}(3 + 3 - 0) = 3$.
-- Leaf values: $w_L^* = 3/3 = 1$ and $w_R^* = -1$. The unpenalised values, the mean residuals, are $\pm 1.5$;
-  $\lambda = 1$ shrinks them by $2/3$.
-
-With $\gamma = 4$ the gain is $3 - 4 = -1$, and the node stays a leaf.
+where $\lambda \ge 0$ penalises squared leaf values and $\gamma \ge 0$ is the minimum gain for one more leaf. All three
+libraries now search splits on <NoteLink to="histogram-gradient-boosting">histograms</NoteLink> of $g_i$ and $h_i$
+over pre-binned features. The libraries differ in what they add to this base.
 
 ## XGBoost
 
-Beyond the regularised objective, the XGBoost paper contributes systems techniques for scale <Cite id="chen2016b" />.
+XGBoost introduced the regularised objective and the systems needed to run it at scale <Cite id="chen2016b" />.
 
-- **Sparsity-aware split finding.** At each split, points with a missing value for the split feature go in a
-  **default direction**, learnt by trying both sides and keeping the one with the larger gain. The search visits only
-  non-missing entries, so its cost is linear in the number of non-missing values.
-- **Weighted quantile sketch.** On large data, candidate thresholds are quantiles of each feature. The quantiles are
-  weighted by $h_i$, because the approximate objective is a squared error weighted by $h_i$: in
-  $\sum_i \frac{1}{2}h_i(f_t(\xvec_i) + g_i/h_i)^2$, each point counts in proportion to its $h_i$.
+- **Sparsity-aware split finding.** At each split, rows with a missing value for the split feature go in a **default
+  direction**, learnt by trying both sides and keeping the one with the larger gain. The search visits only non-missing
+  entries, so its cost is linear in the number of non-missing values (see
+  <NoteLink to="missing-values-and-categorical-splits-in-trees">missing values and categorical splits in
+  trees</NoteLink>).
+- **Weighted quantile sketch.** On large data, candidate thresholds are quantiles of each feature, weighted by $h_i$,
+  because the second-order objective is a squared error in which each row counts in proportion to its $h_i$.
 - **Column blocks and cache-aware access** store features pre-sorted in compressed blocks, reused across all stages.
-- Shrinkage and column (feature) subsampling, as in <NoteLink to="random-forest">random forests</NoteLink>.
+- **Shrinkage and column subsampling**, as in <NoteLink to="random-forest">random forests</NoteLink>.
+
+Its trees grow level-wise to a maximum depth by default. Current versions default to the histogram method
+<Cite id="xgboostparams" />.
 
 ## LightGBM
 
-LightGBM targets the cost of split search on large, high-dimensional data <Cite id="ke2017" />.
-
-- **Histograms.** Each feature is quantised once into at most a few hundred bins. Split search accumulates $g_i$ and
-  $h_i$ per bin in $O(n)$, then scans the bins in $O(\#\text{bins})$ instead of sorting. A child's histogram equals
-  its parent's minus its sibling's, so only the smaller child needs a pass over data.
-- **Leaf-wise growth.** Instead of splitting every node at a depth, LightGBM splits the leaf with the largest gain
-  anywhere in the tree. For the same number of leaves this reduces the loss more, and it produces deeper, unbalanced
-  trees that can overfit small data; the number of leaves is the main control.
-- **Gradient-based one-side sampling (GOSS).** Points with small $\abs{g_i}$ are already fitted well and contribute
-  little to the gain. GOSS keeps the top fraction $a$ of points by $\abs{g_i}$, samples from the rest a number of points
-  equal to a fraction $b$ of the whole data set, and multiplies the sampled small-gradient points' gradients and
-  <NoteLink to="hessian">Hessians</NoteLink> by $(1 - a)/b$. The factor makes the sampled points' sums estimate the sums
-  over all small-gradient points, so the estimated gain stays close to the full-data gain while training uses a fraction
-  $a + b$ of the points.
-- **Exclusive feature bundling (EFB).** In sparse data many features are rarely non-zero at the same time, such as
-  one-hot columns. EFB merges such mutually exclusive features into one feature, offsetting their bin ranges so their
-  values stay distinguishable. Finding the best bundling is NP-hard (it is graph colouring), so a greedy algorithm
-  bundles features whose conflicts, rows where both are non-zero, are rare.
+LightGBM targets the cost of training on large, high-dimensional data <Cite id="ke2017" />. It bins each feature into
+at most 255 bins by default and accumulates gradient histograms, computing one child's histogram as its parent's minus
+its sibling's. It grows trees **leaf-wise**: it splits the leaf with the largest gain anywhere in the tree, which
+reduces the loss more per leaf and gives deeper, unbalanced trees. Gradient-based one-side sampling keeps the rows with
+the largest $\abs{g_i}$ and samples the rest with reweighting; exclusive feature bundling merges sparse features that
+are rarely non-zero together. <NoteLink to="histogram-gradient-boosting">Histogram gradient boosting</NoteLink> covers
+all four with a worked example.
 
 ## CatBoost
 
-CatBoost addresses a statistical problem, not a speed problem: **target leakage** in gradient boosting
-<Cite id="prokhorenkova2018" />.
-
-### Ordered target statistics
-
-A common way to use a categorical feature is to replace each category by the mean target of the training points in
-that category. Computed on the same points it encodes, this leaks the target. A category seen once has its own label
-as its encoding, so the tree splits on it perfectly in training and learns nothing that transfers.
-
-CatBoost draws a random permutation $\sigma$ of the training points. Point $i$'s encoding uses only the points before
-it in the permutation:
-
-$$
-\hat x_i = \frac{\sum_{j:\, \sigma(j) < \sigma(i)} \indicator[x_j = x_i]\, y_j + a\,p}{\sum_{j:\, \sigma(j) < \sigma(i)} \indicator[x_j = x_i] + a},
-$$
-
-with a prior $p$, usually the global mean of $y$, and a prior weight $a > 0$. The encoding of point $i$ never uses
-$y_i$. For example, three points of category A appear in permutation order with labels 1, 0, 1. With $p = 0.5$ and
-$a = 1$ their encodings are $0.5/1 = 0.5$, then $(1 + 0.5)/2 = 0.75$, then $(1 + 0 + 0.5)/3 = 0.5$. The leave-in
-mean would give all three $(2 + 0.5)/4 = 0.625$, which uses each point's own label.
-
-CatBoost also builds combinations of categorical features greedily during tree construction and encodes them the same
-way.
-
-### Ordered boosting
-
-The same leakage affects the gradients themselves. The pseudo-residual of point $i$ at stage $t$ uses the model
-$F_{t-1}$, which was fitted on point $i$. The residual is therefore smaller in magnitude than a residual on a fresh
-point, and the distribution of $F_{t-1}(\xvec_i)$ on training points differs from that on test points. Prokhorenkova
-et al. call this **prediction shift** <Cite id="prokhorenkova2018" />. Ordered boosting computes point $i$'s
-residual from a model trained only on the points before $i$ in a random permutation. A naive implementation needs $n$
-models; CatBoost maintains models for a logarithmic set of prefix lengths and shares tree structures across them.
+CatBoost targets a statistical problem, not a speed problem: **target leakage** in gradient boosting
+<Cite id="prokhorenkova2018" />. A categorical feature replaced by the mean target of its level, computed on the same
+rows, contains each row's own label; residuals computed with a model fitted on the same rows are biased towards zero.
+CatBoost computes both from the rows before each row in a random permutation: **ordered target statistics** for the
+categorical features and **ordered boosting** for the residuals.
+<NoteLink to="ordered-boosting-and-categorical-features">Ordered boosting and target statistics</NoteLink> derives the
+leak, the prediction shift and the fix, with a worked example.
 
 ### Oblivious trees
 
-CatBoost's trees are **oblivious**: every node at the same depth uses the same split. A depth-$D$ tree is then a
-lookup table of $2^D$ leaves indexed by $D$ binary tests, which evaluates very fast and acts as a regulariser.
+CatBoost's trees are **oblivious** (symmetric): every node at the same depth uses the same split. A depth-$D$ tree is
+then $D$ binary tests and a table of $2^D$ leaf values. A row's leaf index is the binary number formed by its test
+outcomes, so prediction is $D$ comparisons and one table lookup, with no branching on the path.
+
+As an example, take a depth-2 oblivious tree with tests $x_1 > 3$ (bit 1) and $x_2 > 0.5$ (bit 0) and the leaf table
+$(-0.4, 0.1, 0.2, 0.9)$. The row $\xvec = (5, 0.2)$ passes the first test and fails the second, giving the binary index
+$10_2 = 2$ and the value $0.2$. The row $(1, 0.7)$ gives $01_2 = 1$ and $0.1$.
+
+At each level the split is chosen to maximise the summed gain over all nodes of that level, which is a stronger
+constraint than choosing per node. The constraint acts as a regulariser: a depth-$D$ oblivious tree has $D$ split
+choices against up to $2^D - 1$ in an ordinary tree. CatBoost's default tree is oblivious with depth 6
+<Cite id="catboostparams" />.
 
 ## Comparison
 
-- **Accuracy.** On typical tabular benchmarks the three libraries are close after tuning, and the gap between them is
-  usually smaller than the effect of tuning. Tree ensembles of this kind remain strong baselines on medium-sized
-  tabular data, often ahead of deep networks <Cite id="grinsztajn2022" />.
-- **Speed.** LightGBM's histogram methods and GOSS make it the fastest to train on large data in its paper's
-  experiments <Cite id="ke2017" />. XGBoost's own histogram method narrows the gap. CatBoost's oblivious trees make
-  prediction fast.
-- **Categorical data.** CatBoost handles <NoteLink to="categorical-encoding">high-cardinality categorical
-  features</NoteLink> without manual encoding and without leakage. With the others, target encoding must be done
-  out-of-fold by hand.
-- **Small data.** Leaf-wise growth overfits more easily. CatBoost's ordered boosting targets exactly the small-data
-  regime where prediction shift is largest.
+- **Accuracy.** On typical <NoteLink to="tabular-benchmark-datasets">tabular benchmarks</NoteLink> the three libraries
+  are close after tuning, and the gap between them is usually smaller than the effect of tuning. Tree ensembles of this
+  kind remain strong baselines on medium-sized tabular data, often ahead of deep networks <Cite id="grinsztajn2022" />.
+  On small tables, <NoteLink to="tabular-foundation-models">tabular foundation models</NoteLink> now compete with them
+  without tuning.
+- **Speed.** LightGBM's histograms, leaf-wise growth and sampling made it the fastest to train on large data in its
+  paper's experiments <Cite id="ke2017" />. XGBoost's histogram method narrows the gap. CatBoost's oblivious trees make
+  prediction fast; its ordered mode trains slower than its plain mode.
+- **Categorical data.** CatBoost encodes <NoteLink to="categorical-encoding">high-cardinality categorical
+  features</NoteLink> without manual work and without leakage. LightGBM and XGBoost search partitions of the levels
+  directly; with them, target encoding must be done out-of-fold by hand.
+- **Small data.** Leaf-wise growth overfits more easily. CatBoost's ordered boosting targets the small-data regime,
+  where prediction shift is largest.
+
+## In practice
+
+The libraries expose the same few controls under different names and defaults.
+
+| Control               | XGBoost                      | LightGBM               | CatBoost                                  |
+| --------------------- | ---------------------------- | ---------------------- | ----------------------------------------- |
+| <Gloss name="learning-rate">Learning rate</Gloss> $\nu$   | `eta`, 0.3                   | `learning_rate`, 0.1   | `learning_rate`, set from the round count |
+| Rounds                | `num_boost_round`, 10        | `num_iterations`, 100  | `iterations`, 1000                        |
+| Tree size             | `max_depth`, 6               | `num_leaves`, 31       | `depth`, 6                                |
+| L2 penalty $\lambda$  | `lambda`, 1                  | `lambda_l2`, 0         | `l2_leaf_reg`, 3                          |
+| Minimum gain $\gamma$ | `gamma`, 0                   | `min_gain_to_split`, 0 | none                                      |
+| Minimum leaf size     | `min_child_weight` (Hessian) | `min_data_in_leaf`, 20 | none for symmetric trees                  |
+
+Defaults are from each library's documentation <Cite id="xgboostparams" /> <Cite id="lightgbmparams" />
+<Cite id="catboostparams" />.
+
+- **Rounds and learning rate.** Fix a small learning rate and choose the number of rounds by
+  <NoteLink to="early-stopping">early stopping</NoteLink> on a validation set; halving the rate roughly doubles the
+  rounds needed.
+- **Tree size.** For LightGBM, `num_leaves` is the main control. Its documentation advises keeping it below
+  $2^{\text{max\_depth}}$ when both are set, and raising `min_data_in_leaf` against overfitting
+  <Cite id="lightgbmtuning" />.
+- **Sampling.** Row and column subsampling below one reduce variance and training time in all three.
+- **Categorical features.** Pass them as categorical to CatBoost or LightGBM rather than one-hot encoding many levels.

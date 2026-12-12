@@ -1,0 +1,246 @@
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import {
+  Choice,
+  DraggablePoints,
+  FigureFrame,
+  inBox,
+  NumberField,
+  ResponsiveChart,
+  useJob,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { contentStage } from '@/workers/stage'
+import { learnerColour, regretChart, regretRange, roundsOf, useHeldRange, useLastResult } from '../_shared/figure'
+import type { OgdInput, OgdResult } from './ogd.stage'
+
+/** Diameter of the unit disc and the gradient bound of distance losses. */
+const D = 2
+const G = 1
+
+type Scenario = 'one' | 'switching'
+
+const SCENARIOS: { value: Scenario; label: string }[] = [
+  { value: 'one', label: 'one cloud' },
+  { value: 'switching', label: 'cloud moves halfway' },
+]
+
+const CIRCLE = Array.from({ length: 121 }, (_, k) => (2 * Math.PI * k) / 120)
+const BOX: [number, number] = [-0.6, 0.6]
+const snap = (v: number) => Math.round(Math.min(BOX[1], Math.max(BOX[0], v)) * 20) / 20
+
+/**
+ * Online gradient descent on the distance losses f_t(w) = |w - z_t| over the unit disc: the plays of a constant step
+ * and of the anytime steps 2 / sqrt(t), and their regret against the geometric median of the targets, beside the
+ * bounds D^2 / (2 eta) + eta G^2 t / 2 and (3/2) D G sqrt(t).
+ */
+export function OgdRegret() {
+  const t = useTokens()
+  const { values, set } = useParams({
+    eta: 0.06,
+    rounds: 500,
+    scenario: 'one' as Scenario,
+    ax: 0.4,
+    ay: 0.2,
+    bx: -0.4,
+    by: -0.3,
+    seed: 1,
+  })
+  const { eta, rounds, scenario, ax, ay, bx, by, seed } = values
+  const centres = useMemo(
+    (): [number, number][] =>
+      scenario === 'one'
+        ? [[ax, ay]]
+        : [
+            [ax, ay],
+            [bx, by],
+          ],
+    [scenario, ax, ay, bx, by],
+  )
+  const stages = useMemo(
+    () => [
+      contentStage<undefined, OgdResult>({
+        name: 'running',
+        module: 'online-gradient-descent/ogd',
+        fn: 'ogdStudy',
+        input: (): OgdInput => ({ eta, anytimeScale: D / G, rounds, centres, spread: 0.3, seed }),
+      }),
+    ],
+    [eta, rounds, centres, seed],
+  )
+  const job = useJob<OgdResult>({ stages, inputs: [stages] })
+  const run = useLastResult<OgdResult | null>(job.phase === 'done' ? job.result : undefined, null)
+  const stale = job.phase === 'running'
+
+  const bounds = useMemo(() => {
+    const ts = roundsOf(run?.constantRegret.length ?? 0)
+    return {
+      constant: ts.map((k) => (D * D) / (2 * eta) + (eta * G * G * k) / 2),
+      anytime: ts.map((k) => 1.5 * D * G * Math.sqrt(k)),
+    }
+  }, [run, eta])
+
+  const yLimits = useHeldRange(
+    regretRange(run ? [run.constantRegret, run.anytimeRegret] : []),
+    `${rounds}-${scenario}-${seed}`,
+  )
+
+  const buildDisc = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'unit disc', x: CIRCLE.map(Math.cos), y: CIRCLE.map(Math.sin), colour: t.muted, width: 1 },
+            ...(run
+              ? [
+                  {
+                    name: 'anytime steps',
+                    x: run.anytimePlays.map((p) => p[0] ?? 0),
+                    y: run.anytimePlays.map((p) => p[1] ?? 0),
+                    colour: t.tab1,
+                    width: 1.2,
+                    opacity: stale ? 0.4 : 0.9,
+                  },
+                  {
+                    name: 'constant step',
+                    x: run.constantPlays.map((p) => p[0] ?? 0),
+                    y: run.constantPlays.map((p) => p[1] ?? 0),
+                    colour: learnerColour(t, 'ogd'),
+                    width: 1.5,
+                    opacity: stale ? 0.4 : 1,
+                  },
+                ]
+              : []),
+          ]),
+          ...(run
+            ? [
+                points([
+                  {
+                    name: 'targets z_t',
+                    x: run.targets.map((z) => z[0] ?? 0),
+                    y: run.targets.map((z) => z[1] ?? 0),
+                    colour: t.muted,
+                    size: 3,
+                    opacity: 0.35,
+                  },
+                  {
+                    name: 'best fixed point',
+                    x: [run.comparator[0] ?? 0],
+                    y: [run.comparator[1] ?? 0],
+                    colour: t.fg,
+                    symbol: 'diamond',
+                    size: 12,
+                  },
+                ]),
+              ]
+            : []),
+        ],
+        {
+          figure: fig,
+          aspect: 'equal',
+          x: { label: 'w₁', limits: [-1.6, 1.6] },
+          y: { label: 'w₂', limits: [-1.6, 1.6] },
+        },
+      ),
+    [run, stale, t],
+  )
+
+  const buildRegret = useCallback(
+    (fig: Figure) =>
+      regretChart(
+        fig,
+        run
+          ? [
+              { name: 'constant step', regret: run.constantRegret, colour: learnerColour(t, 'ogd') },
+              { name: 'anytime steps 2/√t', regret: run.anytimeRegret, colour: t.tab1 },
+              {
+                name: 'bound D²/(2η) + ηG²t/2',
+                regret: bounds.constant,
+                colour: learnerColour(t, 'ogd'),
+                dash: 'dashed',
+              },
+              { name: 'bound (3/2)DG√t', regret: bounds.anytime, colour: t.tab1, dash: 'dashed' },
+            ]
+          : [],
+        { yLimits },
+      ),
+    [run, bounds, yLimits, t],
+  )
+
+  const handles: [number, number][] =
+    scenario === 'one'
+      ? [[ax, ay]]
+      : [
+          [ax, ay],
+          [bx, by],
+        ]
+  const last = (xs: readonly number[] | undefined) => (xs && xs.length > 0 ? formatNumber(xs[xs.length - 1] ?? 0) : '…')
+
+  return (
+    <FigureFrame
+      width="fill"
+      height="auto"
+      title="Online gradient descent on the unit disc"
+      caption="Each round a target z_t arrives from a cloud of standard deviation 0.3 and the loss is the distance f_t(w) = |w − z_t|, convex with gradients of norm G = 1 on the unit disc (diameter D = 2). Left: the plays of a constant step η (blue) and of the anytime steps η_t = D/(G√t) (orange); the diamond is the geometric median of all targets, the best fixed point in hindsight. Drag the cloud centres. Right: regret against that point, with each rule's bound dashed. A tiny η crawls towards the median and pays D²/(2η) on the way; a large η keeps jumping after each target and pays ηG²/2 per round. When the cloud moves halfway, the learner follows it while the fixed comparator sits between the clouds, and the regret turns negative."
+      controls={
+        <>
+          <NumberField
+            label="step size η"
+            value={eta}
+            onChange={(v) => set({ eta: v })}
+            min={0.001}
+            max={5}
+            log
+            ladder={[0.005, 0.02, 0.06, 0.2, 1]}
+          />
+          <NumberField
+            label="rounds T"
+            value={rounds}
+            onChange={(v) => set({ rounds: v })}
+            min={50}
+            max={2000}
+            step={10}
+            integer
+            ladder={[100, 500, 2000]}
+          />
+          <Choice label="targets" value={scenario} options={SCENARIOS} onChange={(v) => set({ scenario: v })} />
+          <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={1} max={99} step={1} integer />
+        </>
+      }
+      readouts={[
+        { label: 'regret, constant η', value: last(run?.constantRegret) },
+        { label: 'bound D²/(2η) + ηG²T/2', value: formatNumber((D * D) / (2 * eta) + (eta * G * G * rounds) / 2) },
+        { label: 'regret, anytime steps', value: last(run?.anytimeRegret) },
+        { label: 'tuned constant η = D/(G√T)', value: formatNumber(D / (G * Math.sqrt(rounds))) },
+      ]}
+    >
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-[2fr_3fr]">
+        <ResponsiveChart
+          className="min-w-0"
+          square
+          build={buildDisc}
+          overlay={
+            <DraggablePoints
+              points={handles}
+              constrain={inBox(BOX, BOX)}
+              onChange={(pts) => {
+                const a = pts[0]
+                const b = pts[1]
+                set({
+                  ...(a ? { ax: snap(a[0]), ay: snap(a[1]) } : {}),
+                  ...(b ? { bx: snap(b[0]), by: snap(b[1]) } : {}),
+                })
+              }}
+              colour={t.fg}
+              labels={scenario === 'one' ? ['cloud centre'] : ['first cloud centre', 'second cloud centre']}
+            />
+          }
+        />
+        <ResponsiveChart className="min-w-0" aspect={480 / 340} build={buildRegret} />
+      </div>
+    </FigureFrame>
+  )
+}

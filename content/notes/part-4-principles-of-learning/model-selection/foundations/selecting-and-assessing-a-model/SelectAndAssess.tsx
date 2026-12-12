@@ -1,29 +1,20 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points, referenceLines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, Player, ResponsiveChart, useParams, usePlayback, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { gridSearchCV, kFold, nestedCrossValidation, oneStandardErrorRule } from 'omai-engine/learn/model-selection'
+import { meanSquaredError } from 'omai-engine/metrics'
+import { keyFromPath } from 'omai-engine/random'
+import { fromStorage, item, mean, square, std, sub, toFlat } from 'omai-engine/tensor'
+import { segmentCurve, useSettled } from '../../cross-validation/_shared/figure'
 import {
-  Annotation,
-  Curve,
-  Figure,
-  formatNumber,
-  int,
-  Player,
-  Plot,
-  Plots,
-  Points,
-  Readout,
-  Segments,
-  useAxis,
-  useComputed,
-  useFigureState,
-} from 'aifn-render'
-import { oneOf, space } from 'aifn-compute/foundation/space'
-import { child, stream } from 'aifn-compute/foundation/random'
-import { fromData, square, sub, toFlat } from 'aifn-compute/foundation/tensor'
-import { dataset } from 'aifn-compute/learning/estimators'
-import { meanSquaredError } from 'aifn-compute/learning/metrics'
-import { oneStandardError } from 'aifn-compute/learning/selection'
-import { gridSearch, kFold, nested } from 'aifn-compute/learning/validate'
-import { standardDeviation } from 'aifn-compute/probability/stats'
-import { freshSample, psplineLearner, sineData, testError } from '../../cross-validation/_shared/problems'
+  freshSineSample,
+  psplineEstimator,
+  psplineFit,
+  sineSample,
+  type SineSample,
+} from '../../cross-validation/_shared/problems'
 
 /** Rows drawn: the first 75 are the development set, the last 25 the test set. */
 const ROWS = 100
@@ -34,7 +25,8 @@ const FOLDS = 10
 const FRESH = 5000
 /** 25 penalties, log-spaced from 10⁻⁴ to 10⁴. */
 const LAMBDAS = Array.from({ length: 25 }, (_, i) => Number((10 ** (-4 + (i * 8) / 24)).toPrecision(3)))
-const PENALTIES = space({ lambda: oneOf(LAMBDAS) })
+const PENALTIES = { lambda: LAMBDAS }
+const SCORE = 'neg_mean_squared_error'
 const ENDS = [LAMBDAS[0], LAMBDAS[LAMBDAS.length - 1]]
 const STEPS = [
   'validation curve',
@@ -47,7 +39,60 @@ const STEPS = [
 const ESTIMATES = ['training error', 'best CV score', 'nested CV', 'test set']
 
 const fmt = (v: number) => (Number.isFinite(v) ? formatNumber(Number(v.toPrecision(3))) : '—')
-const column = (v: ArrayLike<number>) => fromData(Float64Array.from(v), [v.length, 1])
+const mse = (y: Float64Array, predicted: Float64Array) => meanSquaredError(y, predicted).estimate.value
+
+/** The whole procedure on one data set: the curves of steps 1–4, the nested estimate and the test-set estimate. */
+function study(seed: number, fresh: SineSample) {
+  const path = ['selecting-and-assessing', seed] as const
+  const all = sineSample([...path, 'data'], ROWS, NOISE)
+  const devX = all.x.slice(0, DEV)
+  const devY = all.y.slice(0, DEV)
+  const testX = all.x.slice(DEV)
+  const testY = all.y.slice(DEV)
+  const dev = { x: fromStorage(devX, [DEV, 1], 'float64'), y: fromStorage(devY, [DEV], 'float64') }
+  const learner = psplineEstimator(LAMBDAS[0])
+  // The search on all 75 development rows: the 10-fold curve of steps 2–4.
+  const cv = gridSearchCV(learner, PENALTIES, dev, {
+    cv: kFold(FOLDS, { shuffle: true }),
+    scoring: SCORE,
+    refit: false,
+    key: keyFromPath(0, ...path, 'cv', 'unnested'),
+  })
+  const foldErrors = (cv.splitTestScores[SCORE] ?? []).map((f) => f.map((v) => -v))
+  const cvMean = foldErrors.map((f) => item(mean(f)))
+  // Each candidate's standard error: the sample standard deviation over folds over √K.
+  const se = foldErrors.map((f) => item(std(f, undefined, { ddof: 1 })) / Math.sqrt(FOLDS))
+  const best = cv.bestIndex
+  const chosen = oneStandardErrorRule(
+    cvMean.map((v) => -v),
+    se,
+    { complexity: LAMBDAS.map((l) => -l) },
+  )
+  const nest = nestedCrossValidation(learner, PENALTIES, dev, {
+    outerCv: kFold(FOLDS, { shuffle: true }),
+    innerCv: kFold(FOLDS, { shuffle: true }),
+    scoring: SCORE,
+    key: keyFromPath(0, ...path, 'cv', 'nested'),
+  })
+  const fits = LAMBDAS.map((lambda) => psplineFit(devX, devY, lambda))
+  const final = fits[best].predict(testX)
+  const squared = toFlat(square(sub(testY, final)))
+  return {
+    train: fits.map((m) => mse(devY, m.predict(devX))),
+    truth: fits.map((m) => mse(fresh.y, m.predict(fresh.x))),
+    edf: fits.map((m) => m.edf),
+    cv: cvMean,
+    se,
+    best,
+    chosen,
+    threshold: cvMean[best] + se[best],
+    nestedScore: -nest.mean,
+    nestedSe: item(std(nest.scores, undefined, { ddof: 1 })) / Math.sqrt(FOLDS),
+    perFold: nest.chosen.map((c) => Number(c.lambda)),
+    test: mse(testY, final),
+    testSe: item(std(Float64Array.from(squared), undefined, { ddof: 1 })) / Math.sqrt(TEST),
+  }
+}
 
 /**
  * One regression problem taken through selection and assessment: a validation curve, 10-fold cross-validation with
@@ -55,163 +100,198 @@ const column = (v: ArrayLike<number>) => fromData(Float64Array.from(v), [v.lengt
  * cross-validation and a held-out test set. Every number comes from engine calls; a Player walks the six steps.
  */
 export function SelectAndAssess() {
-  const state = useFigureState({
-    seed: int(56, { ge: 1, le: 999, suggestions: [56, 1, 2, 3], label: 'data set (seed)' }),
-  })
-  const { seed } = state
-  const [step, setStep] = useState(0)
-  const fresh = useMemo(() => freshSample(stream('selecting-and-assessing'), NOISE, FRESH), [])
-  const computed = useComputed(
-    () => {
-      const s = stream(`selecting-and-assessing/${seed}`)
-      const all = sineData(child(s, 'data'), ROWS, NOISE)
-      const dev = dataset(column(all.x.slice(0, DEV)), fromData(Float64Array.from(all.y.slice(0, DEV))))
-      const test = { x: column(all.x.slice(DEV)), y: fromData(Float64Array.from(all.y.slice(DEV))) }
-      const search = gridSearch((p) => psplineLearner(p.lambda), PENALTIES, {
-        metrics: [meanSquaredError],
-        refit: true,
-      })
-      // The search on all 75 development rows is nested's `unnested` run: the 10-fold curve of steps 2–4.
-      const nest = nested(kFold({ k: FOLDS, shuffle: true }), kFold({ k: FOLDS, shuffle: true }), search, dev, {
-        stream: child(s, 'cv'),
-      })
-      const cv = nest.unnested
-      const rule = oneStandardError(cv, { simplicity: (i) => -LAMBDAS[i] })
-      const fits = LAMBDAS.map((lambda) => psplineLearner(lambda).fit(dev))
-      const final = fits[rule.best]
-      const squared = toFlat(square(sub(test.y, final.decide(test.x))))
-      return {
-        train: fits.map((m) => testError(m, dev)),
-        truth: fits.map((m) => testError(m, fresh)),
-        edf: fits.map((m) => m.fit.edf),
-        cv: cv.rows.map((r) => r.mean),
-        se: Array.from(toFlat(rule.se)),
-        best: rule.best,
-        chosen: rule.chosen,
-        threshold: rule.threshold,
-        nestedScore: nest.nestedScore,
-        nestedSe: nest.nestedStd / Math.sqrt(FOLDS),
-        perFold: nest.perFold.map((f) => (f.params as { lambda: number }).lambda),
-        test: testError(final, test),
-        testSe: standardDeviation(squared, { sample: true }) / Math.sqrt(TEST),
-      }
-    },
-    [seed, fresh],
-    { mode: 'release' },
-  )
-  const r = computed.value
+  const t = useTokens()
+  const { values, set } = useParams({ seed: 56 })
+  const { seed } = values
+  const playback = usePlayback(STEPS.length, { fps: 1 })
+  const step = playback.frame
+  const fresh = useMemo(() => freshSineSample(['selecting-and-assessing'], NOISE, FRESH), [])
+  const settled = useSettled(seed)
+  const stale = settled !== seed
+  const r = useMemo(() => study(settled, fresh), [settled, fresh])
   const view = useMemo(() => {
-    const bars = LAMBDAS.map((l, i) => ({ from: [l, r.cv[i] - r.se[i]] as const, to: [l, r.cv[i] + r.se[i]] as const }))
+    const bars = segmentCurve(LAMBDAS.map((l, i) => ({ from: [l, r.cv[i] - r.se[i]], to: [l, r.cv[i] + r.se[i]] })))
     return { bars, lambdaCv: LAMBDAS[r.best], lambda1se: LAMBDAS[r.chosen], errFinal: r.truth[r.best] }
   }, [r])
-
-  const lx = useAxis({ label: 'penalty λ (more regularised →)', log: true })
-  const ey = useAxis({ label: 'mean squared error', log: true, range: [0.05, 0.35] })
-  const cx = useAxis({ label: 'estimate of the final model’s error', categories: ESTIMATES })
-  const cy = useAxis({ label: 'mean squared error', range: [0.04, 0.16] })
-  const at = (k: number) => [k]
+  const opacity = stale ? 0.4 : 1
+  const buildCurves = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            ...(step >= 1 ? [{ name: '±1 SE', ...view.bars, colour: t.tab0, opacity }] : []),
+            { name: 'training error', x: LAMBDAS, y: r.train, colour: t.tab1, opacity },
+            { name: `${FOLDS}-fold CV`, x: LAMBDAS, y: r.cv, colour: t.tab0, markers: true, opacity },
+            ...(step >= 2
+              ? [
+                  {
+                    name: 'min + 1 SE',
+                    x: ENDS,
+                    y: [r.threshold, r.threshold],
+                    colour: t.tab0,
+                    dash: 'dashed' as const,
+                  },
+                ]
+              : []),
+            ...(step >= 3
+              ? [{ name: 'true error', x: LAMBDAS, y: r.truth, colour: t.fg, dash: 'dashed' as const, opacity }]
+              : []),
+          ]),
+          ...(step >= 1
+            ? [referenceLines({ x: [{ value: view.lambdaCv, label: 'CV min' }] }, { colour: t.tab0, dash: 'dashed' })]
+            : []),
+          ...(step >= 2
+            ? [
+                points([
+                  {
+                    x: [view.lambda1se],
+                    y: [r.cv[r.chosen]],
+                    labels: ['1-SE choice'],
+                    labelPosition: 'top',
+                    colour: t.fg,
+                    size: 8,
+                  },
+                ]),
+              ]
+            : []),
+        ],
+        {
+          figure: fig,
+          title: STEPS[step],
+          x: { label: 'penalty λ (more regularised →)', scale: 'log' },
+          y: { label: 'mean squared error', scale: 'log', limits: [0.05, 0.35] },
+        },
+      ),
+    [r, view, step, t, opacity],
+  )
+  const buildFinal = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          ...(step >= 3
+            ? [
+                lines([
+                  {
+                    name: 'true error',
+                    x: [-0.5, ESTIMATES.length - 0.5],
+                    y: [view.errFinal, view.errFinal],
+                    colour: t.fg,
+                    dash: 'dashed',
+                  },
+                ]),
+              ]
+            : []),
+          ...(step >= 1
+            ? [
+                points([{ name: 'training error', x: [0], y: [r.train[r.best]], colour: t.tab1, opacity }]),
+                points([{ name: 'best CV score', x: [1], y: [r.cv[r.best]], colour: t.tab0, opacity }]),
+              ]
+            : []),
+          ...(step >= 4
+            ? [
+                lines([
+                  {
+                    name: 'nested ± 1 SE',
+                    x: [2, 2],
+                    y: [r.nestedScore - r.nestedSe, r.nestedScore + r.nestedSe],
+                    colour: t.tab2,
+                  },
+                ]),
+                points([{ name: 'nested CV', x: [2], y: [r.nestedScore], colour: t.tab2, opacity }]),
+              ]
+            : []),
+          ...(step >= 5
+            ? [
+                lines([{ name: 'test ± 1 SE', x: [3, 3], y: [r.test - r.testSe, r.test + r.testSe], colour: t.tab2 }]),
+                points([{ name: 'test set', x: [3], y: [r.test], colour: t.tab2, opacity }]),
+              ]
+            : []),
+        ],
+        {
+          figure: fig,
+          title: 'the final model',
+          x: {
+            label: 'estimate of the final model’s error',
+            limits: [-0.5, ESTIMATES.length - 0.5],
+            ticks: { interval: 1 },
+            format: (x) => (Number.isInteger(x) ? (ESTIMATES[x] ?? '') : ''),
+          },
+          y: { label: 'mean squared error', limits: [0.04, 0.16] },
+        },
+      ),
+    [r, view, step, t, opacity],
+  )
+  const readouts = [
+    ...(step === 0
+      ? [
+          { label: 'training error at λ = 10⁻⁴', value: `${fmt(r.train[0])}, df ${fmt(r.edf[0])}` },
+          {
+            label: 'training error at λ = 10⁴',
+            value: `${fmt(r.train[LAMBDAS.length - 1])}, df ${fmt(r.edf[LAMBDAS.length - 1])}`,
+          },
+        ]
+      : []),
+    ...(step >= 1
+      ? [
+          {
+            label: 'CV minimum',
+            value: `λ = ${fmt(view.lambdaCv)}: ${fmt(r.cv[r.best])} ± ${fmt(r.se[r.best])}, df ${fmt(r.edf[r.best])}`,
+          },
+        ]
+      : []),
+    ...(step >= 2
+      ? [
+          {
+            label: 'one-standard-error choice',
+            value: `λ = ${fmt(view.lambda1se)}: ${fmt(r.cv[r.chosen])} ≤ ${fmt(r.threshold)}, df ${fmt(r.edf[r.chosen])}`,
+          },
+        ]
+      : []),
+    ...(step >= 3
+      ? [
+          { label: 'true error at the CV minimum', value: fmt(view.errFinal) },
+          { label: 'true error at the 1-SE choice', value: fmt(r.truth[r.chosen]) },
+          { label: 'best CV score minus true error', value: fmt(r.cv[r.best] - view.errFinal) },
+        ]
+      : []),
+    ...(step >= 4
+      ? [
+          { label: 'nested estimate', value: `${fmt(r.nestedScore)} ± ${fmt(r.nestedSe)}` },
+          { label: 'λ chosen in each outer fold', value: r.perFold.map((v) => fmt(v)).join(', ') },
+        ]
+      : []),
+    ...(step >= 5 ? [{ label: 'test error (25 rows)', value: `${fmt(r.test)} ± ${fmt(r.testSe)}` }] : []),
+  ]
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Selecting and assessing a P-spline penalty"
-      state={state}
-      caption={`${ROWS} points of y = sin(πx) + ${NOISE}ε with x uniform on [−1, 1]; the first ${DEV} are the development set and the last ${TEST} the test set. The learner is a P-spline (cubic B-splines on 15 intervals, second-difference penalty λ) at 25 penalties from 10⁻⁴ to 10⁴. Step through with the player. Left: the training error and the ${FOLDS}-fold cross-validation error on the development set (step 1), ±1 standard error bars (step 2), the one-standard-error threshold and the choice it gives (step 3), and the true error of each fit, measured on ${FRESH} fresh points (step 4). Right: estimates of the error of the final model, the fit at the cross-validation minimum refitted on all ${DEV} development rows, beside its true error (dashed): its training error and the best cross-validation score (step 2), nested 10 × 10-fold cross-validation (step 5) and the ${TEST}-row test set (step 6), with ±1 standard error. Change the seed to draw another data set and watch the estimates scatter about the truth.`}
+      playback={playback}
       controls={
-        <Player
-          value={step}
-          onChange={setStep}
-          count={STEPS.length}
-          label="step"
-          format={(v) => `${v + 1}. ${STEPS[v]}`}
-        />
-      }
-      readouts={
         <>
-          {step === 0 && (
-            <>
-              <Readout label="training error at λ = 10⁻⁴" value={`${fmt(r.train[0])}, df ${fmt(r.edf[0])}`} />
-              <Readout
-                label="training error at λ = 10⁴"
-                value={`${fmt(r.train[LAMBDAS.length - 1])}, df ${fmt(r.edf[LAMBDAS.length - 1])}`}
-              />
-            </>
-          )}
-          {step >= 1 && (
-            <Readout
-              label="CV minimum"
-              value={`λ = ${fmt(view.lambdaCv)}: ${fmt(r.cv[r.best])} ± ${fmt(r.se[r.best])}, df ${fmt(r.edf[r.best])}`}
-            />
-          )}
-          {step >= 2 && (
-            <Readout
-              label="one-standard-error choice"
-              value={`λ = ${fmt(view.lambda1se)}: ${fmt(r.cv[r.chosen])} ≤ ${fmt(r.threshold)}, df ${fmt(r.edf[r.chosen])}`}
-            />
-          )}
-          {step >= 3 && (
-            <>
-              <Readout label="true error at the CV minimum" value={fmt(view.errFinal)} />
-              <Readout label="true error at the 1-SE choice" value={fmt(r.truth[r.chosen])} />
-              <Readout label="best CV score minus true error" value={fmt(r.cv[r.best] - view.errFinal)} />
-            </>
-          )}
-          {step >= 4 && (
-            <>
-              <Readout label="nested estimate" value={`${fmt(r.nestedScore)} ± ${fmt(r.nestedSe)}`} />
-              <Readout label="λ chosen in each outer fold" value={r.perFold.map(fmt).join(', ')} />
-            </>
-          )}
-          {step >= 5 && <Readout label="test error (25 rows)" value={`${fmt(r.test)} ± ${fmt(r.testSe)}`} />}
+          <NumberField
+            label="data set (seed)"
+            value={seed}
+            onChange={(x) => set({ seed: x })}
+            min={1}
+            max={999}
+            integer
+            ladder={[56, 1, 2, 3]}
+            slider={false}
+          />
+          <div className="w-full">
+            <Player controller={playback} stamp={(k) => `${k + 1}. ${STEPS[k]}`} />
+          </div>
         </>
       }
+      readouts={readouts}
+      caption={`${ROWS} points of y = sin(πx) + ${NOISE}ε with x uniform on [−1, 1]; the first ${DEV} are the development set and the last ${TEST} the test set. The learner is a P-spline (cubic B-splines on 15 intervals, second-difference penalty λ) at 25 penalties from 10⁻⁴ to 10⁴. Step through with the player. Left: the training error and the ${FOLDS}-fold cross-validation error on the development set (step 1), ±1 standard error bars (step 2), the one-standard-error threshold and the choice it gives (step 3), and the true error of each fit, measured on ${FRESH} fresh points (step 4). Right: estimates of the error of the final model, the fit at the cross-validation minimum refitted on all ${DEV} development rows, beside its true error (dashed): its training error and the best cross-validation score (step 2), nested 10 × 10-fold cross-validation (step 5) and the ${TEST}-row test set (step 6), with ±1 standard error. Change the seed to draw another data set and watch the estimates scatter about the truth.`}
     >
-      <Plots cols={2}>
-        <Plot x={lx} y={ey} title={`${STEPS[step]}`}>
-          {step >= 1 && <Segments name="±1 SE" segments={view.bars} slot={0} />}
-          <Curve name="training error" x={LAMBDAS} y={r.train} slot={1} stale={computed.stale} />
-          <Curve name={`${FOLDS}-fold CV`} x={LAMBDAS} y={r.cv} slot={0} showPoints stale={computed.stale} />
-          {step >= 2 && <Curve name="min + 1 SE" x={ENDS} y={[r.threshold, r.threshold]} slot={0} dashed />}
-          {step >= 3 && <Curve name="true error" x={LAMBDAS} y={r.truth} emphasis dashed stale={computed.stale} />}
-          {step >= 1 && <Annotation x={view.lambdaCv} text="CV min" dashed slot={0} />}
-          {step >= 2 && <Annotation at={[view.lambda1se, r.cv[r.chosen]]} text="1-SE choice" />}
-        </Plot>
-        <Plot x={cx} y={cy} title="the final model">
-          {step >= 3 && (
-            <Curve
-              name="true error"
-              x={[-0.5, ESTIMATES.length - 0.5]}
-              y={[view.errFinal, view.errFinal]}
-              emphasis
-              dashed
-            />
-          )}
-          {step >= 1 && (
-            <>
-              <Points name="training error" x={at(0)} y={[r.train[r.best]]} slot={1} stale={computed.stale} />
-              <Points name="best CV score" x={at(1)} y={[r.cv[r.best]]} slot={0} stale={computed.stale} />
-            </>
-          )}
-          {step >= 4 && (
-            <>
-              <Segments
-                name="nested ± 1 SE"
-                segments={[{ from: [2, r.nestedScore - r.nestedSe], to: [2, r.nestedScore + r.nestedSe] }]}
-                slot={2}
-              />
-              <Points name="nested CV" x={at(2)} y={[r.nestedScore]} slot={2} stale={computed.stale} />
-            </>
-          )}
-          {step >= 5 && (
-            <>
-              <Segments
-                name="test ± 1 SE"
-                segments={[{ from: [3, r.test - r.testSe], to: [3, r.test + r.testSe] }]}
-                slot={2}
-              />
-              <Points name="test set" x={at(3)} y={[r.test]} slot={2} stale={computed.stale} />
-            </>
-          )}
-        </Plot>
-      </Plots>
-    </Figure>
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <ResponsiveChart className="min-w-0" aspect={720 / 280} narrowAspect={360 / 280} build={buildCurves} />
+        <ResponsiveChart className="min-w-0" aspect={720 / 280} narrowAspect={360 / 280} build={buildFinal} />
+      </div>
+    </FigureFrame>
   )
 }

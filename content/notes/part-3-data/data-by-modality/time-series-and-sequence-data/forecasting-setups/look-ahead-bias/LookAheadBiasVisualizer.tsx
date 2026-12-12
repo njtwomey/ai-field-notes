@@ -1,34 +1,30 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+
+type VisualizerMode = 'centred_window' | 'vintage_revisions' | 'survivorship_bias'
+
+const VISUALIZER_MODES: { value: VisualizerMode; label: string }[] = [
+  { value: 'centred_window', label: 'Filter Leakage: Causal Trailing vs Centred Bilateral Window' },
+  {
+    value: 'vintage_revisions',
+    label: 'Data Vintages: Preliminary Real-Time vs Revised Restatements (Croushore 2001)',
+  },
+  {
+    value: 'survivorship_bias',
+    label: 'Survivorship Bias: Point-in-Time Universe vs Current Survivors (López de Prado 2018)',
+  },
+]
 
 export function LookAheadBiasVisualizer() {
-  const state = useFigureState({
-    visualizerMode: choice<'centred_window' | 'vintage_revisions' | 'survivorship_bias'>(
-      [
-        { value: 'centred_window', label: 'Filter Leakage: Causal Trailing vs Centred Bilateral Window' },
-        {
-          value: 'vintage_revisions',
-          label: 'Data Vintages: Preliminary Real-Time vs Revised Restatements (Croushore 2001)',
-        },
-        {
-          value: 'survivorship_bias',
-          label: 'Survivorship Bias: Point-in-Time Universe vs Current Survivors (López de Prado 2018)',
-        },
-      ],
-      'centred_window',
-      { label: 'leakage mechanism' },
-    ),
-    windowSize: slider(3, 21, 9, {
-      step: 2,
-      label: 'smoothing filter window W',
-    }),
-    horizonSteps: slider(1, 12, 4, {
-      step: 1,
-      label: 'forecasting step horizon H',
-    }),
+  const { values, set } = useParams({
+    visualizerMode: 'centred_window' as VisualizerMode,
+    windowSize: 9,
+    horizonSteps: 4,
   })
 
-  const { visualizerMode, windowSize, horizonSteps } = state
+  const { visualizerMode, windowSize, horizonSteps } = values
 
   const results = useMemo(() => {
     if (visualizerMode === 'centred_window') {
@@ -121,71 +117,114 @@ export function LookAheadBiasVisualizer() {
     }
   }, [visualizerMode, windowSize, horizonSteps])
 
-  const axisX = useAxis({
-    label: results.axisXLabel,
-    range: results.xRange,
-  })
-
-  const axisY = useAxis({
-    label: results.axisYLabel,
-    range: results.yRange,
-  })
+  const t = useTokens()
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name:
+                visualizerMode === 'centred_window'
+                  ? 'Strict Causal Trailing Filter (Point-in-Time Legal)'
+                  : visualizerMode === 'vintage_revisions'
+                    ? 'Real-Time Preliminary Release (What Was Actually Known)'
+                    : 'True Point-in-Time Universe (Includes Failed Units)',
+              x: results.x,
+              y: results.baseline,
+              colour: t.tab2,
+              dash: 'dashed',
+              width: 1.8,
+            },
+            {
+              name:
+                visualizerMode === 'centred_window'
+                  ? 'Centred Bilateral Filter (Peeks into Future Drop)'
+                  : visualizerMode === 'vintage_revisions'
+                    ? 'Revised Restated Data (Subsequent Post-Hoc Revisions)'
+                    : 'Retrospective Survivor-Only Universe (Severely Biased)',
+              x: results.x,
+              y: results.y,
+              colour: t.tab0,
+              width: 2.5,
+            },
+          ]),
+          points([{ name: 'Measurement Coordinates', x: results.x, y: results.y, colour: t.tab0, size: 7 }]),
+        ],
+        {
+          figure: fig,
+          title: 'Temporal Causality Evaluation Profile',
+          x: { label: results.axisXLabel, limits: results.xRange },
+          y: { label: results.axisYLabel, limits: results.yRange },
+        },
+      ),
+    [results, visualizerMode, t],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Look-Ahead Bias: Centred Window Leakage, Data Vintages, and Survivorship Distortion"
-      state={state}
-      hoverReadout={false}
-      caption="Anatomy of look-ahead leakage in time series: Future peeking in bilateral centred filters, macro revision discrepancy between preliminary vintages and restatements, and retrospective survivorship bias."
-      readouts={
+      caption={
+        'Anatomy of look-ahead leakage in time series: Future peeking in bilateral centred filters, macro revision discrepancy between preliminary vintages and restatements, and retrospective survivorship bias.'
+      }
+      controls={
         <>
-          <Readout label="Temporal Setup" value={results.stat1} />
-          <Readout label="Discrepancy Scale" value={results.stat2} />
-          <Readout
-            label={
-              visualizerMode === 'centred_window'
+          <Select
+            label="leakage mechanism"
+            value={visualizerMode}
+            options={VISUALIZER_MODES}
+            onChange={(v) => set({ visualizerMode: v })}
+          />
+          <NumberField
+            label="smoothing filter window W"
+            value={windowSize}
+            onChange={(v) => set({ windowSize: v })}
+            min={3}
+            max={21}
+            step={2}
+            integer
+          />
+          <NumberField
+            label="forecasting step horizon H"
+            value={horizonSteps}
+            onChange={(v) => set({ horizonSteps: v })}
+            min={1}
+            max={12}
+            step={1}
+            integer
+          />
+        </>
+      }
+      readouts={[
+        { label: 'Temporal Setup', value: results.stat1 },
+        { label: 'Discrepancy Scale', value: results.stat2 },
+        {
+          label: (
+            <>
+              <span aria-hidden className="mr-1.5 inline-block size-2 rounded-full" style={{ background: t.tab7 }} />
+              {visualizerMode === 'centred_window'
                 ? 'Integrity Flag'
                 : visualizerMode === 'vintage_revisions'
                   ? 'Status'
-                  : 'Defunct Units'
-            }
-            value={results.stat3}
-            color="var(--red-600)"
-          />
-          <Readout label="Methodological Directive" value={results.warning} color="var(--amber-600)" />
-        </>
-      }
+                  : 'Defunct Units'}
+            </>
+          ),
+          value: results.stat3,
+        },
+        {
+          label: (
+            <>
+              <span aria-hidden className="mr-1.5 inline-block size-2 rounded-full" style={{ background: t.tab3 }} />
+              Methodological Directive
+            </>
+          ),
+          value: results.warning,
+        },
+      ]}
     >
-      <Plot x={axisX} y={axisY} title="Temporal Causality Evaluation Profile">
-        <Curve
-          name={
-            visualizerMode === 'centred_window'
-              ? 'Strict Causal Trailing Filter (Point-in-Time Legal)'
-              : visualizerMode === 'vintage_revisions'
-                ? 'Real-Time Preliminary Release (What Was Actually Known)'
-                : 'True Point-in-Time Universe (Includes Failed Units)'
-          }
-          x={results.x}
-          y={results.baseline}
-          slot={2}
-          dashed
-          width={1.8}
-        />
-        <Curve
-          name={
-            visualizerMode === 'centred_window'
-              ? 'Centred Bilateral Filter (Peeks into Future Drop)'
-              : visualizerMode === 'vintage_revisions'
-                ? 'Revised Restated Data (Subsequent Post-Hoc Revisions)'
-                : 'Retrospective Survivor-Only Universe (Severely Biased)'
-          }
-          x={results.x}
-          y={results.y}
-          slot={0}
-          width={2.5}
-        />
-        <Points name="Measurement Coordinates" x={results.x} y={results.y} slot={0} size={7} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

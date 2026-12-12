@@ -2,59 +2,58 @@
  * Exceptional model mining: the same refinement search, but a subgroup scores by how much a model fitted on its rows
  * differs from the model fitted on the rest. The reader picks the model class (correlation, regression slope, logistic
  * classifier, association) and its measure, plays the search, pins a subgroup, sees its fitted model against the
- * complement's, and refines it by hand. The fits come from `aifn/learning/subgroups`' model classes.
+ * complement's, and refines it by hand. The fits are composed from omai-engine (./measures); the 2-sd ellipses are
+ * omai-engine's `covarianceEllipse`; the figure draws with omai-render.
  */
-import type { AssociationFit, BivariateFit, Description, LogisticFit, ModelFits } from 'aifn-compute/learning/subgroups'
-import { bitsetHas, formatDescription, selectorLanguage } from 'aifn-compute/learning/subgroups'
-import { useMemo, useState } from 'react'
-import { Player } from 'aifn-render/controls'
-import { MathText } from 'aifn-render/diagram'
-import { Dashboard, DashboardCell, DashboardRow, Figure } from 'aifn-render/layout'
-import { choice, pinField, row, useFigureState, usePinned } from 'aifn-render/state'
-import { Bars, Curve, Plot, Points, Readout, useAxis } from 'aifn-render/viz'
-import { Empty, PlantedReadouts, ProgressPlot, RefinePanel, ResultsTable, SearchTreePlot } from './panels'
-import { f3, useRun } from './run'
+import { covarianceEllipse } from 'omai-engine/numerics/geometry'
+import { add, mul, sigmoid, toFlat } from 'omai-engine/tensor'
+import { cartesian, lines, points, type Curve, type Layer } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  emmData,
-  emmMeasure,
-  LANGUAGE_ROW,
-  SEARCH_ROW,
+  ControlPanel,
+  FigureFrame,
+  Player,
+  ResponsiveChart,
+  Select,
+  Tex,
+  useParams,
+  usePlayback,
+  useTokens,
+  type ReadoutItem,
+} from 'omai-render/react'
+import { useCallback, useMemo, useState } from 'react'
+import { formatDescription, selectorLanguage, type Description } from './language'
+import type { BivariateFit, LogisticFit } from './measures'
+import {
+  CATEGORY_AXIS,
+  categoryBars,
+  Empty,
+  LanguageControls,
+  plantedItems,
+  ProgressPlot,
+  ReadoutGroups,
+  RefinePanel,
+  ResultsTable,
+  SearchControls,
+  SearchTreePlot,
+  usePins,
+} from './panels'
+import {
   EMM_MEASURES,
   EMM_MODELS,
   EMM_TARGETS,
+  emmData,
+  emmMeasure,
+  LANGUAGE_DEFAULTS,
+  SEARCH_DEFAULTS,
   type AnyModel,
+  type AssociationMeasure,
+  type ClassificationMeasure,
+  type CorrelationMeasure,
   type EmmModelKey,
+  type RegressionMeasure,
 } from './problems'
-
-const SCHEMA = {
-  model: row('1 · model class and measure', {
-    model: choice(EMM_MODELS, 'correlation', { label: 'model class' }),
-    correlation: choice(EMM_MEASURES.correlation, 'fisher-z', {
-      label: 'measure',
-      when: (v) => v.model === 'correlation',
-    }),
-    regression: choice(EMM_MEASURES.regression, 'slope-difference', {
-      label: 'measure',
-      when: (v) => v.model === 'regression',
-    }),
-    classification: choice(EMM_MEASURES.classification, 'wald', {
-      label: 'measure',
-      when: (v) => v.model === 'classification',
-    }),
-    association: choice(EMM_MEASURES.association, 'entropy', {
-      label: 'measure',
-      when: (v) => v.model === 'association',
-    }),
-  }),
-  language: row('2 · description language', { ...LANGUAGE_ROW, bins: { ...LANGUAGE_ROW.bins, initial: 2 } }),
-  search: row('3 · search', {
-    ...SEARCH_ROW,
-    strategy: { ...SEARCH_ROW.strategy, initial: 'beam' as const },
-    beamWidth: { ...SEARCH_ROW.beamWidth, initial: 6 },
-    depth: { ...SEARCH_ROW.depth, initial: 2 },
-  }),
-  pin: pinField(),
-}
+import { f3, useRun, type Strategy } from './run'
 
 const TEX: Record<EmmModelKey, string> = {
   correlation: String.raw`\varphi = \frac{|\operatorname{atanh}\rho_G - \operatorname{atanh}\rho_{\bar G}|}{\sqrt{1/(n-3) + 1/(N-n-3)}}`,
@@ -63,218 +62,236 @@ const TEX: Record<EmmModelKey, string> = {
   association: String.raw`\varphi = H(n/N)\,|Q_G - Q_{\bar G}|,\ \ Q = \frac{n_{11}n_{00} - n_{10}n_{01}}{n_{11}n_{00} + n_{10}n_{01}}`,
 }
 
-/** Points of the 2-sd ellipse of a bivariate fit. */
-function ellipse(f: BivariateFit) {
-  const a = f.varX
-  const b = f.cov
-  const c = f.varY
-  const tr = (a + c) / 2
-  const det = Math.sqrt(Math.max(0, ((a - c) / 2) ** 2 + b * b))
-  const l1 = tr + det
-  const l2 = Math.max(0, tr - det)
-  const theta = Math.atan2(l1 - a, b || 1e-12)
-  const xs: number[] = []
-  const ys: number[] = []
-  for (let i = 0; i <= 64; i++) {
-    const s = (2 * Math.PI * i) / 64
-    const u = 2 * Math.sqrt(l1) * Math.cos(s)
-    const w = 2 * Math.sqrt(l2) * Math.sin(s)
-    xs.push(f.meanX + u * Math.cos(theta) - w * Math.sin(theta))
-    ys.push(f.meanY + u * Math.sin(theta) + w * Math.cos(theta))
-  }
-  return { x: xs, y: ys }
+/** Points of the 2-sd ellipse of a bivariate fit (omai-engine's `covarianceEllipse`), closed. */
+function ellipse(f: BivariateFit): { x: number[]; y: number[] } {
+  if (!(f.n >= 2 && f.varX > 0 && f.varY > 0)) return { x: [], y: [] }
+  const xy = toFlat(
+    covarianceEllipse(
+      [f.meanX, f.meanY],
+      [
+        [f.varX, f.cov],
+        [f.cov, f.varY],
+      ],
+      { nStd: 2, points: 64 },
+    ).points,
+  )
+  const x = xy.filter((_, i) => i % 2 === 0)
+  const y = xy.filter((_, i) => i % 2 === 1)
+  return { x: [...x, x[0] ?? 0], y: [...y, y[0] ?? 0] }
 }
 
-function ModelPanel({
-  model,
-  measure,
-  description,
-}: {
-  model: EmmModelKey
-  measure: AnyModel
-  description: Description
-}) {
-  const data = emmData()
-  const lang = useMemo(() => selectorLanguage(data.table, { exclude: data.targets }), [data])
-  const cover = lang.cover(description)
-  const [tx, ty] = EMM_TARGETS[model]
-  const xs = data.table[tx] as number[]
-  const ys = data.table[ty] as number[]
-  const fits = measure.fit(cover) as ModelFits<unknown>
-  const x = useAxis({ label: tx, hold: 'initial', key: model })
-  const y = useAxis({ label: ty, hold: 'initial', key: model })
-  const cats = useAxis({ label: '', categories: ['inside', 'rest', 'all'] })
-  const qAxis = useAxis({ label: 'Yule’s Q', range: [-1, 1] })
-  const split = (inside: boolean, jitter = 0) => {
-    const idx = xs.map((_, i) => i).filter((i) => bitsetHas(cover, i) === inside)
-    return {
-      x: idx.map((i) => xs[i] + (jitter ? jitter * ((((i * 0.754877666) % 1) - 0.5) * 2) : 0)),
-      y: idx.map((i) => ys[i] + (jitter ? jitter * ((((i * 0.569840291) % 1) - 0.5) * 2) : 0)),
-    }
-  }
-  if (model === 'association') {
-    const f = fits as ModelFits<AssociationFit>
-    return (
-      <Plot x={cats} y={qAxis} legend={false} ariaLabel="Association inside and outside">
-        <Bars name="subgroup" x={[0]} y={[f.inside.q]} slot={0} />
-        <Bars name="complement" x={[1]} y={[f.outside.q]} muted />
-        <Bars name="all" x={[2]} y={[f.all.q]} emphasis />
-      </Plot>
-    )
-  }
-  const lo = Math.min(...xs)
-  const hi = Math.max(...xs)
-  const grid = Array.from({ length: 61 }, (_, i) => lo + ((hi - lo) * i) / 60)
-  if (model === 'classification') {
-    const f = fits as ModelFits<LogisticFit>
-    const curve = (g: LogisticFit) => grid.map((v) => 1 / (1 + Math.exp(-(g.intercept + g.slope * v))))
-    return (
-      <Plot x={x} y={y} ariaLabel="Logistic fits inside and outside">
-        <Points name="complement" {...split(false, 0.04)} muted thin dense />
-        <Points name="subgroup" {...split(true, 0.04)} slot={0} />
-        <Curve name="P(label = 1 | x), subgroup" x={grid} y={curve(f.inside)} slot={0} />
-        <Curve name="P(label = 1 | x), complement" x={grid} y={curve(f.outside)} emphasis dashed />
-      </Plot>
-    )
-  }
-  const f = fits as ModelFits<BivariateFit>
-  const line = (g: BivariateFit) => grid.map((v) => g.intercept + g.slope * v)
-  return (
-    <Plot x={x} y={y} ariaLabel="Fits inside and outside">
-      <Points name="complement" {...split(false)} muted thin dense />
-      <Points name="subgroup" {...split(true)} slot={0} />
-      {model === 'correlation' ? (
-        <>
-          <Curve name="2-sd ellipse, subgroup" {...ellipse(f.inside)} slot={0} />
-          <Curve name="2-sd ellipse, complement" {...ellipse(f.outside)} emphasis dashed />
-        </>
-      ) : (
-        <>
-          <Curve name="fit, subgroup" x={grid} y={line(f.inside)} slot={0} />
-          <Curve name="fit, complement" x={grid} y={line(f.outside)} emphasis dashed />
-          <Curve name="fit, all rows" x={grid} y={line(f.all)} muted />
-        </>
-      )}
-    </Plot>
-  )
+/** A data extent with a margin, held while subgroups change. */
+const extent = (v: readonly number[]): [number, number] => {
+  const lo = Math.min(...v)
+  const hi = Math.max(...v)
+  const pad = 0.06 * (hi - lo || 1)
+  return [lo - pad, hi + pad]
 }
 
-function ModelReadouts({
-  model,
-  measure,
-  description,
-}: {
-  model: EmmModelKey
-  measure: AnyModel
-  description: Description
-}) {
+function ModelPanel({ measure, description }: { measure: AnyModel; description: Description }) {
+  const t = useTokens()
   const data = emmData()
   const lang = useMemo(() => selectorLanguage(data.table, { exclude: data.targets }), [data])
-  const fits = measure.fit(lang.cover(description))
-  if (model === 'association') {
-    const f = fits as ModelFits<AssociationFit>
-    return (
-      <>
-        <Readout label="Q subgroup" value={f3(f.inside.q)} />
-        <Readout label="Q complement" value={f3(f.outside.q)} />
-      </>
-    )
-  }
-  if (model === 'classification') {
-    const f = fits as ModelFits<LogisticFit>
-    return (
-      <>
-        <Readout label="slope subgroup" value={f3(f.inside.slope)} />
-        <Readout label="slope complement" value={f3(f.outside.slope)} />
-      </>
-    )
-  }
-  const f = fits as ModelFits<BivariateFit>
-  return (
-    <>
-      <Readout label="ρ subgroup" value={f3(f.inside.rho)} />
-      <Readout label="ρ complement" value={f3(f.outside.rho)} />
-      <Readout label="slope subgroup" value={f3(f.inside.slope)} />
-      <Readout label="slope complement" value={f3(f.outside.slope)} />
-    </>
+  const build = useCallback(
+    (fig: Figure) => {
+      const model = measure.model
+      const cover = lang.cover(description)
+      const [tx, ty] = EMM_TARGETS[model]
+      const xs = (data.table[tx] ?? []).map(Number)
+      const ys = (data.table[ty] ?? []).map(Number)
+      if (measure.model === 'association') {
+        const f = measure.fit(cover)
+        return cartesian(
+          [
+            categoryBars([
+              { name: 'subgroup', value: f.inside.q, colour: t.tab0 },
+              { name: 'complement', value: f.outside.q, colour: t.muted },
+              { name: 'all', value: f.all.q, colour: t.fg },
+            ]),
+          ],
+          { figure: fig, legend: false, x: CATEGORY_AXIS, y: { label: 'Yule’s Q', limits: [-1, 1] } },
+        )
+      }
+      const jitter = model === 'classification' ? 0.04 : 0
+      const split = (inside: boolean) => {
+        const idx = xs.map((_, i) => i).filter((i) => (cover[i] === 1) === inside)
+        return {
+          x: idx.map((i) => (xs[i] ?? 0) + (jitter ? jitter * ((((i * 0.754877666) % 1) - 0.5) * 2) : 0)),
+          y: idx.map((i) => (ys[i] ?? 0) + (jitter ? jitter * ((((i * 0.569840291) % 1) - 0.5) * 2) : 0)),
+        }
+      }
+      const outside = split(false)
+      const inside = split(true)
+      const scatter: Layer[] = [
+        ...(outside.x.length
+          ? [points([{ ...outside, name: 'complement', colour: t.muted, opacity: 0.5, size: 4 }])]
+          : []),
+        ...(inside.x.length ? [points([{ ...inside, name: 'subgroup', colour: t.tab0, size: 6 }])] : []),
+      ]
+      const [lo, hi] = extent(xs)
+      const grid = Array.from({ length: 61 }, (_, i) => lo + ((hi - lo) * i) / 60)
+      let curves: Curve[]
+      if (measure.model === 'classification') {
+        const f = measure.fit(cover)
+        const curve = (g: LogisticFit) =>
+          Number.isFinite(g.slope) ? toFlat(sigmoid(add(mul(grid, g.slope), g.intercept))) : grid.map(() => Number.NaN)
+        curves = [
+          { x: grid, y: curve(f.inside), name: 'P(label = 1 | x), subgroup', colour: t.tab0, width: 2 },
+          {
+            x: grid,
+            y: curve(f.outside),
+            name: 'P(label = 1 | x), complement',
+            colour: t.fg,
+            dash: 'dashed',
+            width: 2,
+          },
+        ]
+      } else {
+        const f = measure.fit(cover)
+        const line = (g: BivariateFit) => grid.map((v) => g.intercept + g.slope * v)
+        curves =
+          measure.model === 'correlation'
+            ? [
+                { ...ellipse(f.inside), name: '2-sd ellipse, subgroup', colour: t.tab0, width: 2 },
+                { ...ellipse(f.outside), name: '2-sd ellipse, complement', colour: t.fg, dash: 'dashed', width: 2 },
+              ]
+            : [
+                { x: grid, y: line(f.inside), name: 'fit, subgroup', colour: t.tab0, width: 2 },
+                { x: grid, y: line(f.outside), name: 'fit, complement', colour: t.fg, dash: 'dashed', width: 2 },
+                { x: grid, y: line(f.all), name: 'fit, all rows', colour: t.muted, width: 1.5 },
+              ]
+      }
+      return cartesian([...scatter, lines(curves.filter((c) => (c.x as number[]).length))], {
+        figure: fig,
+        x: { label: tx, limits: [lo, hi] },
+        y: { label: ty, limits: model === 'classification' ? [-0.1, 1.1] : extent(ys) },
+      })
+    },
+    [measure, lang, description, data, t],
   )
+  return <ResponsiveChart className="min-w-0" aspect={1.6} build={build} label="Fits inside and outside" />
+}
+
+function modelItems(measure: AnyModel, description: Description, cover: (d: Description) => Uint8Array): ReadoutItem[] {
+  const c = cover(description)
+  if (measure.model === 'association') {
+    const f = measure.fit(c)
+    return [
+      { label: 'Q subgroup', value: f3(f.inside.q) },
+      { label: 'Q complement', value: f3(f.outside.q) },
+    ]
+  }
+  if (measure.model === 'classification') {
+    const f = measure.fit(c)
+    return [
+      { label: 'slope subgroup', value: f3(f.inside.slope) },
+      { label: 'slope complement', value: f3(f.outside.slope) },
+    ]
+  }
+  const f = measure.fit(c)
+  return [
+    { label: 'ρ subgroup', value: f3(f.inside.rho) },
+    { label: 'ρ complement', value: f3(f.outside.rho) },
+    { label: 'slope subgroup', value: f3(f.inside.slope) },
+    { label: 'slope complement', value: f3(f.outside.slope) },
+  ]
 }
 
 export function ExceptionalModelFigure() {
-  const figure = useFigureState(SCHEMA)
-  const model = figure.model.model as EmmModelKey
-  const measureKey = figure.model[model] as string
-  const { discretisation, bins, negations, minSupport } = figure.language
-  const { strategy, beamWidth, depth, k, prune, redundancy } = figure.search
+  const { values, set } = useParams({
+    model: 'correlation' as EmmModelKey,
+    correlation: 'fisher-z' as CorrelationMeasure,
+    regression: 'slope-difference' as RegressionMeasure,
+    classification: 'wald' as ClassificationMeasure,
+    association: 'entropy' as AssociationMeasure,
+    ...LANGUAGE_DEFAULTS,
+    bins: 2,
+    ...SEARCH_DEFAULTS,
+    strategy: 'beam' as Strategy,
+    beamWidth: 6,
+    depth: 2,
+  })
+  const { model, discretisation, bins, negations, minSupport, strategy, beamWidth, depth, k, prune, redundancy } =
+    values
   const data = emmData()
-  const planted = data.planted.filter((p) => EMM_TARGETS[model].every((t) => p.targets.includes(t)))
+  const planted = data.planted.filter((p) => EMM_TARGETS[model].every((x) => p.targets.includes(x)))
   const lang = useMemo(
-    () =>
-      selectorLanguage(data.table, {
-        exclude: data.targets,
-        discretisation: discretisation as 'equal-frequency' | 'equal-width' | 'on-the-fly',
-        bins,
-        negations,
-      }),
+    () => selectorLanguage(data.table, { exclude: data.targets, discretisation, bins, negations }),
     [data, discretisation, bins, negations],
   )
-  const measure = useMemo(() => emmMeasure(model, measureKey), [model, measureKey])
-  const run = useRun(lang, measure, {
-    strategy: strategy as 'beam',
-    beamWidth,
-    maxDepth: depth,
-    k,
-    minSupport,
-    prune,
-    redundancy: redundancy === 'cover' ? { kind: 'cover', threshold: 0.5 } : { kind: redundancy as 'none' },
-  })
-  const [step, setStep] = useState(0)
+  const { correlation, regression, classification, association } = values
+  const measure = useMemo(
+    () => emmMeasure(model, { correlation, regression, classification, association }),
+    [model, correlation, regression, classification, association],
+  )
+  const run = useRun(lang, measure, { strategy, beamWidth, maxDepth: depth, k, minSupport, prune, redundancy })
+  const playback = usePlayback(run.steps.length, { fps: 60 })
   const last = run.steps.length - 1
-  const t = Math.min(step, last)
-  const state = run.steps[t]
-  const v = run.history.visits
-  const pins = usePinned(figure.pin, (p) => figure.set('pin', p), { valid: (id) => id < v.length })
-  const pinnedDescription = pins.pinned !== null ? v[pins.pinned].node : null
+  const t = Math.min(playback.frame, last)
+  const state = run.steps[t] ?? run.steps[0]
+  const v = run.visits
+  const pins = usePins((id) => id < v.length)
+  const pinnedDescription = pins.pinned !== null ? (v[pins.pinned]?.node ?? null) : null
   const [edits, setEdits] = useState<{ base: string; d: Description } | null>(null)
   const baseKey = pinnedDescription ? JSON.stringify(pinnedDescription) : ''
   const edited = edits && edits.base === baseKey ? edits.d : pinnedDescription
   const shown =
-    edited ?? (pins.focus !== null ? v[pins.focus].node : (state.results[0]?.node ?? planted[0]?.description ?? null))
-  const ax = {
-    depth: useAxis({ label: 'selectors (depth)', range: [-0.5, depth + 0.5], integer: true, key: depth }),
-    q: useAxis({ label: 'quality', range: run.qualityRange, key: run }),
-    step: useAxis({ label: 'step', key: run }),
-    best: useAxis({ label: 'quality', key: run }),
-  }
+    edited ??
+    (pins.focus !== null ? (v[pins.focus]?.node ?? null) : (state?.results[0]?.node ?? planted[0]?.description ?? null))
+  const expanded = state?.expanded ?? []
   const band =
     t === 0
       ? 'step 0: every row is one group; no model class here has an optimistic estimate, so the beam (or the depth limit) bounds the search.'
-      : `step ${t}: refined ${state.expanded.length === 1 ? formatDescription(state.expanded[0].node) : `${state.expanded.length} descriptions`}; best ${f3(state.best)}.`
+      : `step ${t}: refined ${expanded.length === 1 && expanded[0] ? formatDescription(expanded[0].node) : `${expanded.length} descriptions`}; best ${f3(state?.best ?? Number.NaN)}.`
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Exceptional model mining"
       purpose="The same search, but a subgroup is interesting when a model fitted on its rows differs from the model fitted on the rest: a flipped correlation, a different slope, a reversed classifier."
-      state={figure}
-      defaultSize="XL"
-      controls={<Player value={t} onChange={setStep} count={run.steps.length} label="step" format={(p) => String(p)} />}
-      equation={
-        <div className="font-prose text-[15px] leading-snug">
-          <MathText text={`$${TEX[model]}$ · ${band}`} />
+      playback={playback}
+      controls={
+        <div className="flex w-full flex-col gap-3">
+          <ControlPanel title="1 · model class and measure" columns={2}>
+            <Select label="model class" value={model} options={EMM_MODELS} onChange={(m) => set({ model: m })} />
+            {model === 'correlation' && (
+              <Select
+                label="measure"
+                value={correlation}
+                options={EMM_MEASURES.correlation}
+                onChange={(m) => set({ correlation: m })}
+              />
+            )}
+            {model === 'regression' && (
+              <Select
+                label="measure"
+                value={regression}
+                options={EMM_MEASURES.regression}
+                onChange={(m) => set({ regression: m })}
+              />
+            )}
+            {model === 'classification' && (
+              <Select
+                label="measure"
+                value={classification}
+                options={EMM_MEASURES.classification}
+                onChange={(m) => set({ classification: m })}
+              />
+            )}
+            {model === 'association' && (
+              <Select
+                label="measure"
+                value={association}
+                options={EMM_MEASURES.association}
+                onChange={(m) => set({ association: m })}
+              />
+            )}
+          </ControlPanel>
+          <LanguageControls value={values} onChange={set} />
+          <SearchControls value={values} onChange={set} />
+          <Player controller={playback} stamp={(f) => String(f)} />
         </div>
       }
-      readouts={{
-        search: (
-          <>
-            <Readout label="evaluated" value={state.evaluated} />
-            <Readout label="best" value={f3(state.best)} />
-            <Readout label="k-th best" value={f3(state.threshold)} />
-          </>
-        ),
-        [pinnedDescription ? 'pinned' : 'shown']: shown ? (
-          <ModelReadouts model={model} measure={measure} description={shown} />
-        ) : null,
-        planted: <PlantedReadouts lang={lang} measure={measure} planted={planted} results={state.results} />,
-      }}
       caption={
         <>
           The table has four attributes and planted flips: x and y correlate at +0.7 except inside group = b ∧ level ≥ 5
@@ -286,59 +303,64 @@ export function ExceptionalModelFigure() {
         </>
       }
     >
-      <Dashboard>
-        <DashboardRow minHeight={240} ratio={1.3}>
-          <DashboardCell ratio={1.3}>
-            <SearchTreePlot
-              run={run}
-              k={t}
-              pinned={pins.pinned}
-              onPin={(id) => (id === null ? pins.clear() : pins.toggle(id))}
-              x={ax.depth}
-              y={ax.q}
-            />
-          </DashboardCell>
-          <DashboardCell ratio={0.8}>
-            <ProgressPlot run={run} k={t} x={ax.step} y={ax.best} />
-          </DashboardCell>
-          <DashboardCell ratio={1.2}>
-            {shown ? (
-              <ModelPanel model={model} measure={measure} description={shown} />
-            ) : (
-              <Empty>Pin a subgroup.</Empty>
-            )}
-          </DashboardCell>
-        </DashboardRow>
-        <DashboardRow minHeight={220}>
-          <DashboardCell ratio={1.3}>
-            <ResultsTable
+      <div className="flex flex-col gap-3">
+        <div className="font-prose text-[15px] leading-snug">
+          <Tex>{TEX[model]}</Tex> · {band}
+        </div>
+        <div className="grid grid-cols-1 gap-3 lg:grid-cols-[1.3fr_0.8fr_1.2fr]">
+          <SearchTreePlot
+            run={run}
+            k={t}
+            pinned={pins.pinned}
+            onPin={(id) => (id === null ? pins.clear() : pins.toggle(id))}
+            aspect={1.6}
+          />
+          <ProgressPlot run={run} k={t} aspect={1.0} />
+          {shown ? <ModelPanel measure={measure} description={shown} /> : <Empty>Pin a subgroup.</Empty>}
+        </div>
+        <div className="grid grid-cols-1 gap-3 lg:grid-cols-[1.3fr_1fr]">
+          <ResultsTable
+            lang={lang}
+            results={state?.results ?? []}
+            planted={planted}
+            focus={pins.focus}
+            pinned={pins.pinned}
+            onHover={pins.hover}
+            onPin={pins.toggle}
+            quality={measure.name}
+          />
+          {pinnedDescription && edited ? (
+            <RefinePanel
               lang={lang}
-              results={state.results}
-              planted={planted}
-              focus={pins.focus}
-              pinned={pins.pinned}
-              onHover={pins.hover}
-              onPin={pins.toggle}
-              quality={measure.name}
+              measure={measure}
+              base={pinnedDescription}
+              table={data.table}
+              results={run.steps[last]?.results ?? []}
+              edited={edited}
+              onChange={(d) => setEdits({ base: baseKey, d })}
             />
-          </DashboardCell>
-          <DashboardCell>
-            {pinnedDescription && edited ? (
-              <RefinePanel
-                lang={lang}
-                measure={measure}
-                base={pinnedDescription}
-                table={data.table}
-                results={run.steps[last].results}
-                edited={edited}
-                onChange={(d) => setEdits({ base: baseKey, d })}
-              />
-            ) : (
-              <Empty>Pin a subgroup from the ranked list to refine it by hand.</Empty>
-            )}
-          </DashboardCell>
-        </DashboardRow>
-      </Dashboard>
-    </Figure>
+          ) : (
+            <Empty>Pin a subgroup from the ranked list to refine it by hand.</Empty>
+          )}
+        </div>
+        <ReadoutGroups
+          groups={[
+            {
+              title: 'search',
+              items: [
+                { label: 'evaluated', value: state?.evaluated ?? 0 },
+                { label: 'best', value: f3(state?.best ?? Number.NaN) },
+                { label: 'k-th best', value: f3(state?.threshold ?? Number.NaN) },
+              ],
+            },
+            {
+              title: pinnedDescription ? 'pinned' : 'shown',
+              items: shown ? modelItems(measure, shown, lang.cover) : [],
+            },
+            { title: 'planted', items: plantedItems(lang, measure, planted, state?.results ?? []) },
+          ]}
+        />
+      </div>
+    </FigureFrame>
   )
 }

@@ -1,37 +1,33 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+
+type Mode = 'cer_wer_cascade' | 'layout_embeddings' | 'key_value_binding'
+
+const MODES: { value: Mode; label: string }[] = [
+  {
+    value: 'cer_wer_cascade',
+    label: 'Error Cascade: Character Error (CER) vs Word Error (WER) & Subword Explosion',
+  },
+  {
+    value: 'layout_embeddings',
+    label: '2D Layout Positional Encodings: Spatial Normalization [0, 1000] (Xu 2020)',
+  },
+  {
+    value: 'key_value_binding',
+    label: 'Form Key-Value Association: Spatial Proximity vs LayoutLMv3 (Jaume 2019)',
+  },
+]
 
 export function OcrAndLayoutVisualizer() {
-  const state = useFigureState({
-    ocrMode: choice<'cer_wer_cascade' | 'layout_embeddings' | 'key_value_binding'>(
-      [
-        {
-          value: 'cer_wer_cascade',
-          label: 'Error Cascade: Character Error (CER) vs Word Error (WER) & Subword Explosion',
-        },
-        {
-          value: 'layout_embeddings',
-          label: '2D Layout Positional Encodings: Spatial Normalization [0, 1000] (Xu 2020)',
-        },
-        {
-          value: 'key_value_binding',
-          label: 'Form Key-Value Association: Spatial Proximity vs LayoutLMv3 (Jaume 2019)',
-        },
-      ],
-      'cer_wer_cascade',
-      { label: 'ocr layout dimension' },
-    ),
-    param1: slider(1, 20, 5, {
-      step: 1,
-      label: 'CER error rate (%) / field width / spatial distance',
-    }),
-    param2: slider(3, 10, 5, {
-      step: 1,
-      label: 'average word length / box height / attention strength',
-    }),
+  const { values, set } = useParams({
+    ocrMode: 'cer_wer_cascade' as Mode,
+    param1: 5,
+    param2: 5,
   })
 
-  const { ocrMode, param1, param2 } = state
+  const { ocrMode, param1, param2 } = values
 
   const results = useMemo(() => {
     if (ocrMode === 'cer_wer_cascade') {
@@ -126,53 +122,86 @@ export function OcrAndLayoutVisualizer() {
     }
   }, [ocrMode, param1, param2])
 
-  const axisX = useAxis({ label: results.axisXLabel, range: results.xRange })
-  const axisY = useAxis({ label: results.axisYLabel, range: results.yRange })
+  const t = useTokens()
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name:
+                ocrMode === 'cer_wer_cascade'
+                  ? 'Subword Token Expansion (x20)'
+                  : ocrMode === 'layout_embeddings'
+                    ? '1D Sequential Reading Order Baseline'
+                    : 'Naive Geometric Proximity F1 (%)',
+              x: results.x,
+              y: results.baseline,
+              colour: t.tab2,
+              width: 1.8,
+              dash: 'dashed',
+            },
+            {
+              name:
+                ocrMode === 'cer_wer_cascade'
+                  ? 'Cascaded Word Error Rate WER (%)'
+                  : ocrMode === 'layout_embeddings'
+                    ? '2D Spatial Proximity Attention Affinity (%)'
+                    : 'LayoutLMv3 Multimodal Relation Linking F1 (%)',
+              x: results.x,
+              y: results.y,
+              colour: t.tab0,
+              width: 2.5,
+            },
+          ]),
+          points([{ name: 'Observed Configurations', x: results.x, y: results.y, colour: t.tab0, size: 7 }]),
+        ],
+        {
+          figure: fig,
+          title: 'OCR Noise Cascade and Spatial Entity Alignment',
+          x: { label: results.axisXLabel, limits: results.xRange },
+          y: { label: results.axisYLabel, limits: results.yRange },
+        },
+      ),
+    [results, ocrMode, t],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="OCR and Layout: Recognition Errors, 2D Positional Embeddings, and Form Linking"
-      state={state}
-      hoverReadout={false}
-      readouts={
+      controls={
         <>
-          <Readout label="Input Configuration" value={results.stat1} />
-          <Readout label="Primary Metric" value={results.stat2} />
-          <Readout label="Downstream Impact" value={results.stat3} />
-          <Readout label="Architectural Diagnostic" value={results.warning} />
+          <Select label="ocr layout dimension" value={ocrMode} options={MODES} onChange={(v) => set({ ocrMode: v })} />
+          <NumberField
+            label="CER error rate (%) / field width / spatial distance"
+            value={param1}
+            onChange={(v) => set({ param1: v })}
+            min={1}
+            max={20}
+            step={1}
+            integer
+          />
+          <NumberField
+            label="average word length / box height / attention strength"
+            value={param2}
+            onChange={(v) => set({ param2: v })}
+            min={3}
+            max={10}
+            step={1}
+            integer
+          />
         </>
       }
+      readouts={[
+        { label: 'Input Configuration', value: results.stat1 },
+        { label: 'Primary Metric', value: results.stat2 },
+        { label: 'Downstream Impact', value: results.stat3 },
+        { label: 'Architectural Diagnostic', value: results.warning },
+      ]}
     >
-      <Plot x={axisX} y={axisY} title="OCR Noise Cascade and Spatial Entity Alignment">
-        <Curve
-          name={
-            ocrMode === 'cer_wer_cascade'
-              ? 'Subword Token Expansion (x20)'
-              : ocrMode === 'layout_embeddings'
-                ? '1D Sequential Reading Order Baseline'
-                : 'Naive Geometric Proximity F1 (%)'
-          }
-          x={results.x}
-          y={results.baseline}
-          slot={2}
-          dashed
-          width={1.8}
-        />
-        <Curve
-          name={
-            ocrMode === 'cer_wer_cascade'
-              ? 'Cascaded Word Error Rate WER (%)'
-              : ocrMode === 'layout_embeddings'
-                ? '2D Spatial Proximity Attention Affinity (%)'
-                : 'LayoutLMv3 Multimodal Relation Linking F1 (%)'
-          }
-          x={results.x}
-          y={results.y}
-          slot={0}
-          width={2.5}
-        />
-        <Points name="Observed Configurations" x={results.x} y={results.y} slot={0} size={7} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

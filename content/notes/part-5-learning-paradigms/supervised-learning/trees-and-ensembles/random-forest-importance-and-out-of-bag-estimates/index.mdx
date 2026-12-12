@@ -2,27 +2,201 @@
 title: 'Out-of-bag estimates and forest feature importance'
 kind: technique
 summary: 'Each bootstrap sample omits about 37% of the rows, so every row can be predicted by the trees that never saw it: the out-of-bag error, with no held-out set. Permutation importance measures that error after shuffling one feature; impurity importance favours many-valued features.'
-tags: [trees, ensembles, interpretability, model-selection]
+tags: [trees, ensembles, interpretability, model-selection, worked-example]
 aliases: ['out-of-bag estimate', 'out-of-bag prediction', 'conditional permutation importance']
 requires: [random-forest, bagging]
-related: [feature-importance-measures, shapley-additive-explanations-for-trees, cross-validation]
-references: []
-status: stub
-updated: 2026-10-17
+related: [feature-importance-measures, shapley-additive-explanations-for-trees, cross-validation, bootstrap, extremely-randomised-trees]
+references: [breiman2001, strobl2007, strobl2008, hooker2021]
+status: draft
+updated: 2026-12-11
 ---
 
+import { OutOfBagImportance } from './OutOfBagImportance'
+
 <Definition>
-To be written.
+The **out-of-bag prediction** for a training row of a bagged ensemble averages only the trees whose
+<NoteLink to="bootstrap">bootstrap</NoteLink> sample did not contain that row. The **<NoteLink to="bagging">out-of-bag
+error</NoteLink>** is the loss of these predictions over the training rows, an estimate of test error that needs no
+held-out data and no refitting. **Impurity importance** (mean decrease in impurity, MDI) of a feature is the total
+impurity decrease of the splits on that feature, averaged over trees. **Permutation importance** of a feature is the
+rise in the error on out-of-bag or held-out rows when that feature's column is randomly shuffled.
 </Definition>
 
 ## Problem
 
+A <NoteLink to="random-forest">random forest</NoteLink> raises two questions that the training loss cannot answer. How
+accurate is the forest on new data, and is the number of trees $B$, the number of candidate features per split $m$ or
+the minimum leaf size good enough? Which features does the forest rely on? The training error answers neither: deep
+trees fit their training rows almost exactly, so the forest's training error is far below its test error, and features
+that the trees used only to fit noise look as useful as features that carry signal.
+
+<NoteLink to="cross-validation">Cross-validation</NoteLink> answers the first question by refitting the forest $K$
+times. Bagging makes the refits unnecessary, because every tree already leaves rows out.
+
 ## Mechanism
+
+### Which rows each tree misses
+
+Tree $b$ is grown on a bootstrap sample: $n$ draws with replacement from the $n$ training rows. A given row is missed
+by one draw with probability $1 - 1/n$ and by all $n$ draws with probability
+
+$$
+\paren{1 - \frac1n}^n \to e^{-1} \approx 0.368 \quad (n \to \infty).
+$$
+
+At $n = 5$ the probability is $0.8^5 = 0.328$; at $n = 100$ it is $0.366$. Each tree therefore misses about 37% of the
+rows, its **out-of-bag** rows, and each row is out of bag for about $0.368\,B$ of the $B$ trees. A row is in every
+bootstrap sample with probability $0.632^B$, which is $0.010$ at $B = 10$ and below $10^{-4}$ at $B = 25$, so beyond a
+few dozen trees every row has an out-of-bag prediction.
+
+### Out-of-bag error
+
+Let $O_i$ be the set of trees whose bootstrap sample does not contain row $i$, and $\hat f^{*b}$ the prediction of tree
+$b$. The out-of-bag prediction and error are
+
+$$
+\hat f_{\text{oob}}(\xvec_i) = \frac{1}{\abs{O_i}} \sum_{b \in O_i} \hat f^{*b}(\xvec_i), \qquad
+\text{Err}_{\text{oob}} = \frac1n \sum_{i=1}^n L\big(y_i, \hat f_{\text{oob}}(\xvec_i)\big),
+$$
+
+with $L$ the squared error for regression or the 0-1 loss on the majority vote for classification. No tree that
+contributes to $\hat f_{\text{oob}}(\xvec_i)$ has seen row $i$, so each term is an honest prediction of a row the
+model did not train on, as in <NoteLink to="leave-one-out-cross-validation">leave-one-out cross-validation</NoteLink>.
+Breiman reports the estimate to be as accurate as a test set of the same size as the training set
+<Cite id="breiman2001" />.
+
+The estimate is slightly pessimistic. Each out-of-bag prediction averages about $0.37\,B$ trees, not $B$, so it
+describes a smaller forest. The gap is largest for small $B$ and shrinks as trees are added, since a forest's error
+levels off in $B$. The out-of-bag error is also computed as the forest grows, at no extra cost, which makes it the
+standard check that $B$ is large enough and the cheap criterion for choosing $m$ and the leaf size.
+
+### Impurity importance
+
+Every split of a tree decreases the impurity of its node. For a split at node $t$ with $n_t$ rows and impurity $Q_t$
+into children $t_L$ and $t_R$, the weighted decrease is $\Delta_t = n_t Q_t - n_{t_L} Q_{t_L} - n_{t_R} Q_{t_R}$, with
+$Q$ the <NoteLink to="decision-tree">Gini impurity</NoteLink> or entropy for classification and the variance for
+regression. The impurity importance of feature $j$ sums the decreases of the splits on $j$, averages over trees and
+normalises to sum to one:
+
+$$
+\text{MDI}_j \propto \frac1B \sum_{b=1}^B \sum_{t \in b:\ j_t = j} \Delta_t .
+$$
+
+It costs nothing beyond training, since every $\Delta_t$ is computed during the split search. It has two biases. It is
+computed on the in-bag training rows, so splits that fit noise earn credit. And the best split of a feature is
+chosen among its distinct values: a feature with many values offers many thresholds, and the largest of many chance
+impurity decreases is larger than the largest of a few. A continuous or high-cardinality feature that is unrelated to
+the target therefore receives more impurity importance than a binary one that is equally unrelated. Strobl and
+colleagues trace the bias to this selection and to sampling with replacement, and remove it with conditional inference
+trees grown on subsamples drawn without replacement <Cite id="strobl2007" />.
+
+### Permutation importance
+
+Shuffling column $j$ of a data set breaks its relation to the target and to every other feature while keeping its
+marginal distribution. If the model relies on feature $j$, its error rises; if not, the error stays the same.
+Breiman's version works per tree on that tree's out-of-bag rows: for each tree, record the out-of-bag error, permute
+$x_j$ among the out-of-bag rows, record the error again, and average the increase over trees
+<Cite id="breiman2001" />. The model-agnostic version used by most libraries computes the error of the whole fitted
+model on a held-out set, before and after shuffling column $j$, and repeats the shuffle a few times to average out its
+randomness. Both versions measure the error on rows the trees did not train on, so features used only to fit noise get
+importance near zero, with chance fluctuations of either sign.
+
+### Correlated features and conditional permutation
+
+Permuting a feature that is correlated with others creates rows that do not occur in the data: a shuffled height
+paired with an unshuffled weight. The forest's predictions on such rows are extrapolations, and the importance then
+measures how the trees behave off the data rather than how much the target depends on the feature
+<Cite id="hooker2021" />. Correlated features also share credit: when two features carry the same signal, the trees
+split on either, and both importances understate the signal's value.
+
+**Conditional permutation importance** permutes feature $j$ only within groups of rows that agree on the features
+correlated with it, so the shuffled rows stay close to the data. Strobl and colleagues form the groups from the
+tree's own split points on those features <Cite id="strobl2008" />. The conditional importance answers a narrower
+question: how much feature $j$ adds given the features correlated with it. Hooker, Mentch and Zhou recommend the
+alternatives that avoid extrapolation: refitting without the feature, or permuting conditionally on the others
+<Cite id="hooker2021" />.
+
+<OutOfBagImportance />
 
 ## Worked example
 
+Five features unrelated to a binary target show the impurity bias. Draw $n = 1000$ training rows and 1000 test rows
+with a binary feature $x_1$, features $x_2$, $x_3$, $x_4$ with 4, 10 and 20 equally likely values, a standard normal
+$x_5$, and a target $y$ that is a fair coin flip independent of all of them. omai grows a random forest of 300
+classification trees with the default settings, and computes permutation importance on the test rows as the drop in
+accuracy over five shuffles per feature.
+
+1. **The forest has learnt nothing.** Its out-of-bag accuracy is $0.518$ and its test accuracy $0.498$, both at the
+   chance level of $0.5$. The out-of-bag estimate agrees with the test set to within the noise of 1000 rows, about
+   $\pm 0.016$.
+2. **Impurity importance ranks the features by their number of values.** The normalised importances are:
+
+   | feature | values | impurity importance | permutation importance |
+   | ------- | ------ | ------------------- | ---------------------- |
+   | $x_1$   | 2      | 0.041               | −0.006                 |
+   | $x_2$   | 4      | 0.092               | −0.004                 |
+   | $x_3$   | 10     | 0.176               | −0.000                 |
+   | $x_4$   | 20     | 0.250               | −0.002                 |
+   | $x_5$   | 1000   | 0.441               | −0.000                 |
+
+   Every feature is equally useless, yet the continuous feature gets more than ten times the impurity importance of
+   the binary one. Deep trees split every node until it is pure, so every feature is used; the features with more
+   thresholds win more of the splits, and their chance impurity decreases are larger.
+3. **Permutation importance is zero within noise.** The standard deviations over the five shuffles are between
+   $0.006$ and $0.015$, larger than every mean. Shuffling a feature the forest used only to memorise training rows
+   changes test accuracy by chance alone.
+4. **Reading the result.** Impurity importances of this size would be taken as signal in a real problem. They sum to
+   one by construction, so they never show that no feature is useful. Permutation importance on held-out rows does.
+
+The figure repeats the comparison with signal present. On Friedman's first problem the five features that enter the
+target get both kinds of importance; the five noise features and an independent ID-like feature get about a sixth of
+the impurity importance between them and no permutation importance.
+
 ## Cost
+
+| quantity                  | extra work after training                                    |
+| ------------------------- | ------------------------------------------------------------ |
+| out-of-bag error          | one prediction per tree for its ~37% out-of-bag rows         |
+| impurity importance       | none; the decreases are summed during training               |
+| permutation importance    | $p \times R$ predictions of the evaluation set, $R$ shuffles |
+| conditional permutation   | as above, plus forming the groups for each feature           |
+| $K$-fold cross-validation | $K$ refits of the whole forest                               |
+
+Out-of-bag prediction needs each tree's bootstrap counts, which libraries keep only when asked (scikit-learn's
+`oob_score=True`).
 
 ## Trade-offs
 
+- **Out-of-bag error against cross-validation.** The out-of-bag error is free and uses every row once as test data. It
+  applies only to models trained on resamples, and it estimates the error of a forest with about $0.37\,B$ trees.
+  Cross-validation applies to any model and to whole pipelines, such as <NoteLink to="feature-selection">feature
+  selection</NoteLink> followed by a forest, at the cost of $K$ refits.
+- **Impurity against permutation importance.** Impurity importance is free and stable, but biased towards
+  many-valued features and computed on training rows. Permutation importance is unbiased in that sense and measures
+  what the model's predictions depend on, but it is noisy, needs held-out or out-of-bag rows, and extrapolates when
+  features are correlated.
+- **Marginal against conditional importance.** Marginal permutation asks how much the model's error depends on a
+  feature's values; conditional permutation asks what the feature adds beyond the features correlated with it. The two
+  disagree most when features are strongly correlated, and the question decides which to report.
+- **Importance against explanations of single predictions.** Both importances summarise the whole data set. SHAP
+  values for trees split each prediction among the features and average to a global importance as well (see
+  <NoteLink to="shapley-additive-explanations-for-trees">SHAP for trees</NoteLink>); the broader family is in
+  <NoteLink to="feature-importance-measures">feature importance measures</NoteLink>.
+
 ## Pitfalls
+
+- **Ranking features by impurity importance.** Its bias towards continuous and many-valued features can put an ID
+  column or a timestamp near the top. Check with permutation importance on held-out rows.
+- **Out-of-bag error after selecting on it.** Once $m$, the leaf size or a feature subset is chosen to minimise the
+  out-of-bag error, the minimum is an optimistic estimate of the chosen forest's error. Hold out a test set for the
+  final number, as after any <NoteLink to="cross-validation">cross-validation</NoteLink> search.
+- **Out-of-bag error with too few trees.** With $B$ below a few dozen some rows have few or no out-of-bag trees, and
+  the estimate is noisy and pessimistic.
+- **Duplicated or grouped rows.** When rows come in groups, such as several visits of one patient, a row's group
+  partners are in the bootstrap sample of the trees that predict it, and the out-of-bag error is optimistic. Use
+  <NoteLink to="grouped-cross-validation">grouped cross-validation</NoteLink> instead.
+- **Importance as a causal effect.** Both importances describe the fitted model. A feature that a correlated proxy can
+  replace may get low importance although the target depends on it, and a proxy may get high importance although it
+  has no effect.
+- **Negative permutation importances.** A small negative value is noise; it means the feature is not used. Report the
+  spread over shuffles with the mean.

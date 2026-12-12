@@ -1,57 +1,55 @@
-import { useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
+import palette from '@design/palette.json'
+import { Button } from '@/components/ui/button'
+import { cartesian, heatmap, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  Button,
-  Curve,
-  Figure,
-  formatNumber,
-  Handle,
-  int,
-  Plot,
-  Points,
-  Raster,
-  Readout,
-  slider,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
+  DraggablePoints,
+  FigureFrame,
+  inBox,
+  NumberField,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
 import { addDiagonal, cholesky, gram, logMarginal, makeKernel, posterior, gridMaximum } from '../_shared/gp'
-import { linspace, toFlat } from 'aifn-compute/foundation/tensor'
-import { normal, stream, uniform } from 'aifn-compute/foundation/random'
+import { Generator, keyFromPath } from 'omai-engine/random'
+import { item, linspace, toFlat } from 'omai-engine/tensor'
 
 const N = 20
 const TRUE_ELL = 1
 const TRUE_NOISE = 0.25
-const LOG_ELL = toFlat(linspace(-1, 1.3, 40))
-const LOG_NOISE = toFlat(linspace(-2, 0.2, 40))
+const ELL_RANGE: [number, number] = [-1, 1.3]
+const NOISE_RANGE: [number, number] = [-2, 0.2]
+const LOG_ELL = toFlat(linspace(ELL_RANGE[0], ELL_RANGE[1], 40))
+const LOG_NOISE = toFlat(linspace(NOISE_RANGE[0], NOISE_RANGE[1], 40))
 const GRID = toFlat(linspace(-5, 5, 121))
 const X_RANGE: [number, number] = [-5, 5]
-const Y_RANGE: [number | undefined, number | undefined] = [-3, 3]
+const Y_RANGE: [number, number] = [-3, 3]
 /** Colour only the top 30 nats, so the ridge and its maxima stand out from the steep walls. */
 const DEPTH = 30
 
+/** Rounds a log₁₀ value to the slider step of 0.01 and keeps it in its range. */
+const snap = (v: number, [lo, hi]: [number, number]) => Math.min(hi, Math.max(lo, Math.round(v * 100) / 100))
+
 /** A draw from a GP with squared exponential covariance, σ_f = 1 and ℓ = 1, observed with noise sd 0.25. */
 function makeData(seed: number) {
-  const g = stream(seed)
-  const x = Array.from({ length: N }, () => -4.5 + 9 * uniform(g)).sort((a, b) => a - b)
+  const g = new Generator(keyFromPath(0, seed))
+  const x = Array.from({ length: N }, () => -4.5 + 9 * item(g.uniform([]))).sort((a, b) => a - b)
   const k = makeKernel('se', { ell: TRUE_ELL, sf: 1 })
   const L = cholesky(addDiagonal(gram(k, x, x), 1e-8))
-  const z = x.map(() => normal(g))
-  const y = x.map((_, i) => L[i].reduce((s, v, j) => s + v * z[j], 0) + TRUE_NOISE * normal(g))
+  const z = x.map(() => item(g.normal([])))
+  const y = x.map((_, i) => L[i].reduce((s, v, j) => s + v * z[j], 0) + TRUE_NOISE * item(g.normal([])))
   return { x, y }
 }
 
 /** The log marginal likelihood over length-scale and noise level, with the fit at the chosen point. */
 export function MarginalLikelihood() {
+  const t = useTokens()
   const fmtPow = (v: number) => formatNumber(10 ** v)
-  const state = useFigureState({
-    logEll: slider(-1, 1.3, -0.6, { step: 0.01, label: 'length-scale ℓ', format: fmtPow }),
-    logNoise: slider(-2, 0.2, -1.5, { step: 0.01, label: 'noise sd σ_n', format: fmtPow }),
-    seed: int(4, { min: 1, max: 20, label: 'data seed' }),
-  })
-  const seed = { value: state.seed }
-  const logEll = { value: state.logEll, set: (v: number) => state.set('logEll', v) }
-  const logNoise = { value: state.logNoise, set: (v: number) => state.set('logNoise', v) }
-  const data = useMemo(() => makeData(seed.value), [seed.value])
+  const { values: state, set } = useParams({ logEll: -0.6, logNoise: -1.5, seed: 4 })
+  const data = useMemo(() => makeData(state.seed), [state.seed])
 
   const surface = useMemo(() => {
     const z = LOG_NOISE.map((ln) =>
@@ -65,83 +63,132 @@ export function MarginalLikelihood() {
   }, [data])
 
   const fit = useMemo(() => {
-    const k = makeKernel('se', { ell: 10 ** logEll.value, sf: 1 })
-    const noiseVar = 10 ** (2 * logNoise.value)
+    const k = makeKernel('se', { ell: 10 ** state.logEll, sf: 1 })
+    const noiseVar = 10 ** (2 * state.logNoise)
     const post = posterior(k, data.x, data.y, noiseVar, GRID)
     return { post, lml: logMarginal(k, data.x, data.y, noiseVar) }
-  }, [data, logEll.value, logNoise.value])
+  }, [data, state.logEll, state.logNoise])
 
-  const sd = fit.post.variance.map(Math.sqrt)
-  const series = [
-    {
-      name: 'mean + 2 sd',
-      x: GRID,
-      y: fit.post.mean.map((m, i) => m + 2 * sd[i]),
-      slot: 0,
-      dashed: true,
-    },
-    {
-      name: 'mean − 2 sd',
-      x: GRID,
-      y: fit.post.mean.map((m, i) => m - 2 * sd[i]),
-      slot: 0,
-      dashed: true,
-    },
-    { name: 'posterior mean', x: GRID, y: fit.post.mean, slot: 0 },
-    { name: 'data', x: data.x, y: data.y, slot: 1 },
-  ] as const
-  const toBest = () => {
-    logEll.set(LOG_ELL[surface.best.j])
-    logNoise.set(LOG_NOISE[surface.best.i])
-  }
+  const toBest = () => set({ logEll: LOG_ELL[surface.best.j], logNoise: LOG_NOISE[surface.best.i] })
 
-  const xAxis = useAxis({ label: 'log₁₀ ℓ', hold: 'union' })
-  const yAxis = useAxis({ label: 'log₁₀ σ_n', hold: 'union' })
-  const xAxis2 = useAxis({ label: 'x', range: X_RANGE })
-  const yAxis2 = useAxis({ label: 'y', range: Y_RANGE })
+  const raster = useMemo(
+    () =>
+      heatmap(surface.z, {
+        x: LOG_ELL,
+        y: LOG_NOISE,
+        ramp: palette.sequential,
+        range: surface.range,
+        label: 'ln p(y | θ)',
+      }),
+    [surface],
+  )
+  const buildSurface = useCallback(
+    (fig: Figure) =>
+      cartesian([raster], {
+        figure: fig,
+        x: { label: 'log₁₀ ℓ', limits: ELL_RANGE },
+        y: { label: 'log₁₀ σ_n', limits: NOISE_RANGE },
+      }),
+    [raster],
+  )
+
+  const buildFit = useCallback(
+    (fig: Figure) => {
+      const sd = fit.post.variance.map(Math.sqrt)
+      return cartesian(
+        [
+          lines([
+            {
+              name: 'mean + 2 sd',
+              x: GRID,
+              y: fit.post.mean.map((m, i) => m + 2 * sd[i]),
+              colour: t.tab0,
+              dash: 'dashed',
+            },
+            {
+              name: 'mean − 2 sd',
+              x: GRID,
+              y: fit.post.mean.map((m, i) => m - 2 * sd[i]),
+              colour: t.tab0,
+              dash: 'dashed',
+            },
+            { name: 'posterior mean', x: GRID, y: fit.post.mean, colour: t.tab0 },
+          ]),
+          points([{ name: 'data', x: data.x, y: data.y, colour: t.tab1 }]),
+        ],
+        { figure: fig, x: { label: 'x', limits: X_RANGE }, y: { label: 'y', limits: Y_RANGE } },
+      )
+    },
+    [fit, data, t],
+  )
+
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="The marginal likelihood as a function of length-scale and noise"
-      state={state}
       caption="Left: ln p(y | ℓ, σ_n) for 20 points drawn from a GP with ℓ = 1 and noise sd 0.25, over log₁₀ ℓ (horizontal) and log₁₀ σ_n (vertical), with σ_f = 1. Drag the point to choose the hyperparameters; the right panel shows the resulting posterior. The bottom left explains the data as a rapidly varying function with no noise; the right side explains it as a flat function with large noise. The marginal likelihood prefers the setting in between, where the data-fit and complexity terms balance. Some seeds give two local maxima, one for each explanation."
       controls={
         <>
+          <NumberField
+            label="length-scale ℓ"
+            value={10 ** state.logEll}
+            onChange={(v) => set({ logEll: snap(Math.log10(v), ELL_RANGE) })}
+            min={10 ** ELL_RANGE[0]}
+            max={10 ** ELL_RANGE[1]}
+            log
+          />
+          <NumberField
+            label="noise sd σ_n"
+            value={10 ** state.logNoise}
+            onChange={(v) => set({ logNoise: snap(Math.log10(v), NOISE_RANGE) })}
+            min={10 ** NOISE_RANGE[0]}
+            max={10 ** NOISE_RANGE[1]}
+            log
+          />
+          <NumberField
+            label="data seed"
+            value={state.seed}
+            onChange={(seed) => set({ seed })}
+            min={1}
+            max={20}
+            step={1}
+            integer
+          />
           <Button variant="outline" size="sm" onClick={toBest}>
             Go to the maximum
           </Button>
         </>
       }
-      readouts={
-        <>
-          <Readout label="ln p(y | θ)" value={formatNumber(fit.lml.value)} />
-          <Readout label="data fit −½yᵀK⁻¹y" value={formatNumber(fit.lml.dataFit)} />
-          <Readout label="complexity −½ln|K|" value={formatNumber(fit.lml.complexity)} />
-          <Readout
-            label="grid maximum at ℓ, σ_n"
-            value={`${fmtPow(LOG_ELL[surface.best.j])}, ${fmtPow(LOG_NOISE[surface.best.i])}`}
-          />
-        </>
-      }
+      readouts={[
+        { label: 'ln p(y | θ)', value: formatNumber(fit.lml.value) },
+        { label: 'data fit −½yᵀK⁻¹y', value: formatNumber(fit.lml.dataFit) },
+        { label: 'complexity −½ln|K|', value: formatNumber(fit.lml.complexity) },
+        {
+          label: 'grid maximum at ℓ, σ_n',
+          value: `${fmtPow(LOG_ELL[surface.best.j])}, ${fmtPow(LOG_NOISE[surface.best.i])}`,
+        },
+      ]}
     >
       <div className="grid gap-4 md:grid-cols-2">
-        <Plot x={xAxis} y={yAxis} height={340}>
-          <Raster
-            x={LOG_ELL}
-            y={LOG_NOISE}
-            z={surface.z}
-            scale={'sequential'}
-            range={surface.range}
-            valueLabel={'ln p(y | θ)'}
-          />
-          <Handle {...state.handle(['logEll', 'logNoise'], { label: '(ℓ, σ_n)' })} />
-        </Plot>
-        <Plot x={xAxis2} y={yAxis2} height={340}>
-          <Curve {...series[0]} />
-          <Curve {...series[1]} />
-          <Curve {...series[2]} />
-          <Points {...series[3]} />
-        </Plot>
+        <ResponsiveChart
+          aspect={1.05}
+          build={buildSurface}
+          overlay={
+            <DraggablePoints
+              points={[[state.logEll, state.logNoise]]}
+              constrain={inBox(ELL_RANGE, NOISE_RANGE)}
+              onChange={(pts) => {
+                const p = pts[0]
+                if (p) set({ logEll: snap(p[0], ELL_RANGE), logNoise: snap(p[1], NOISE_RANGE) })
+              }}
+              colour={t.fg}
+              labels={['(ℓ, σ_n)']}
+            />
+          }
+        />
+        <ResponsiveChart aspect={1.05} build={buildFit} />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

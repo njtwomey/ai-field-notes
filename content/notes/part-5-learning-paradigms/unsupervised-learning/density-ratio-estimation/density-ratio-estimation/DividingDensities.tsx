@@ -1,18 +1,17 @@
-import { useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, rug } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  Curve,
-  Figure,
-  float,
-  formatNumber,
-  Handle,
-  int,
-  Plot,
-  Readout,
-  Rug,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
-import { linspace, toFlat } from 'aifn-compute/foundation/tensor'
+  DraggablePoints,
+  FigureFrame,
+  NumberField,
+  onGraph,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { linspace, toFlat } from 'omai-engine/tensor'
 import { drawSamples, kdeLogDensity, kdeLogRatio, logP, logQ, logRatio, type Shift } from '../_shared/ratio'
 
 const LO = -4
@@ -32,21 +31,19 @@ function joined(lines: readonly number[][]) {
   return { x, y }
 }
 
+/** Snap to the old slider's step of 0.05 and keep the mean in [−2, 3]. */
+const snapMean = (x: number) => Number((Math.round(Math.min(3, Math.max(-2, x)) / 0.05) * 0.05).toFixed(2))
+
 /**
  * The plug-in estimate log p̂ − log q̂ from two kernel density estimates, over repeated draws of both samples, against
  * the true log ratio. Inside the bulk of q the quotient is close; where either sample runs out, the two estimated tails
  * divide into a ratio set by the bandwidth and the last few points, not by p and q.
  */
 export function DividingDensities() {
-  const state = useFigureState({
-    mean: float(1, { min: -2, max: 3, step: 0.05, label: 'mean of p', onChart: true }),
-    sd: float(0.6, { min: 0.3, max: 1.6, step: 0.05, label: 'standard deviation of p' }),
-    n: int(200, { min: 20, max: 2000, label: 'points in each sample', suggestions: [50, 200, 2000] }),
-    scale: float(1, { min: 0.25, max: 3, step: 0.05, label: "bandwidth (× Scott's rule)" }),
-    draws: int(8, { min: 1, max: 40, label: 'repeated draws', suggestions: [1, 8, 40] }),
-    seed: int(1, { min: 0, max: 999, label: 'seed' }),
-  })
-  const shift: Shift = useMemo(() => ({ mean: state.mean, sd: state.sd }), [state.mean, state.sd])
+  const t = useTokens()
+  const { values, set } = useParams({ mean: 1, sd: 0.6, n: 200, scale: 1, draws: 8, seed: 1 })
+  const { mean, sd, n, scale, draws, seed } = values
+  const shift: Shift = useMemo(() => ({ mean, sd }), [mean, sd])
 
   const truth = useMemo(
     () => ({
@@ -60,19 +57,19 @@ export function DividingDensities() {
   // One pair of samples per draw; the first is also shown as rugs and as its two density estimates.
   const runs = useMemo(
     () =>
-      Array.from({ length: state.draws }, (_, k) => {
-        const { xp, xq } = drawSamples(state.seed * 1000 + k, state.n, state.n, shift)
-        return { xp, xq, logR: kdeLogRatio(xp, xq, X, state.scale) }
+      Array.from({ length: draws }, (_, k) => {
+        const { xp, xq } = drawSamples(seed * 1000 + k, n, n, shift)
+        return { xp, xq, logR: kdeLogRatio(xp, xq, X, scale) }
       }),
-    [state.draws, state.seed, state.n, state.scale, shift],
+    [draws, seed, n, scale, shift],
   )
   const first = runs[0]
   const estimates = useMemo(
-    () => ({ logP: kdeLogDensity(first.xp, X, state.scale), logQ: kdeLogDensity(first.xq, X, state.scale) }),
-    [first, state.scale],
+    () => ({ logP: kdeLogDensity(first.xp, X, scale), logQ: kdeLogDensity(first.xq, X, scale) }),
+    [first, scale],
   )
 
-  const lines = useMemo(() => joined(runs.map((r) => r.logR)), [runs])
+  const joinedLines = useMemo(() => joined(runs.map((r) => r.logR)), [runs])
 
   // Mean absolute error of log r̂, inside the central 95% of q (|x| ≤ 1.96) and outside it, over the draws.
   const errors = useMemo(() => {
@@ -94,43 +91,128 @@ export function DividingDensities() {
     return { inner: inner / ni, outer: outer / no }
   }, [runs, truth])
 
-  const xa = useAxis({ label: 'x', range: [LO, HI] })
-  const ya = useAxis({ label: 'log density', range: [-12, 1] })
-  const xb = useAxis({ label: 'x', range: [LO, HI] })
-  const yb = useAxis({ label: 'log r(x)', range: Y_RANGE })
-  const peak = logRatio(state.mean, shift)
+  // The marker sits on the true log ratio at x = mean of p, which moves with the mean: log r(m) = m²/2 − log s.
+  const peakAt = useCallback((x: number) => logRatio(x, { mean: x, sd }), [sd])
+  const peak = peakAt(mean)
+
+  const buildDensities = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'log q(x)', x: X, y: truth.logQ, colour: t.tab0, width: 2, dash: 'dashed' },
+            { name: 'log p(x)', x: X, y: truth.logP, colour: t.tab1, width: 2, dash: 'dashed' },
+            { name: 'log q̂(x)', x: X, y: estimates.logQ, colour: t.tab0, width: 2 },
+            { name: 'log p̂(x)', x: X, y: estimates.logP, colour: t.tab1, width: 2 },
+          ]),
+          rug(first.xq, { name: 'q sample', colour: t.tab0 }),
+          rug(first.xp, { name: 'p sample', colour: t.tab1 }),
+        ],
+        { figure: fig, x: { label: 'x', limits: [LO, HI] }, y: { label: 'log density', limits: [-12, 1] } },
+      ),
+    [truth, estimates, first, t],
+  )
+
+  const buildRatios = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name: 'log p̂ − log q̂, one per draw',
+              x: joinedLines.x,
+              y: joinedLines.y,
+              colour: t.tab2,
+              width: 1,
+              opacity: 0.45,
+            },
+            { name: 'log r(x)', x: X, y: truth.logR, colour: t.fg, width: 2 },
+          ]),
+        ],
+        { figure: fig, x: { label: 'x', limits: [LO, HI] }, y: { label: 'log r(x)', limits: Y_RANGE } },
+      ),
+    [joinedLines, truth, t],
+  )
+
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Dividing two density estimates"
-      state={state}
       caption="Left: for one draw, the kernel density estimates of p and q on a log scale, with the true log densities dashed. Each estimate follows its density near its sample and falls off as a Gaussian of the bandwidth beyond it. Right: the log of their quotient for each repeated draw (thin lines) against the true log ratio. Drag the marker on the true curve to move p. In the bulk of q the quotient is close; in the tails it is the ratio of two kernel tails, set by the bandwidth and the last few points of each sample, and it swings by orders of magnitude from draw to draw."
-      readouts={
+      controls={
         <>
-          <Readout label="mean |error| of log r̂, |x| ≤ 1.96" value={formatNumber(errors.inner)} />
-          <Readout label="mean |error| of log r̂, |x| > 1.96" value={formatNumber(errors.outer)} />
+          <NumberField
+            label="standard deviation of p"
+            value={sd}
+            onChange={(v) => set({ sd: v })}
+            min={0.3}
+            max={1.6}
+            step={0.05}
+          />
+          <NumberField
+            label="points in each sample"
+            value={n}
+            onChange={(v) => set({ n: v })}
+            min={20}
+            max={2000}
+            integer
+            ladder={[50, 200, 2000]}
+          />
+          <NumberField
+            label="bandwidth (× Scott's rule)"
+            value={scale}
+            onChange={(v) => set({ scale: v })}
+            min={0.25}
+            max={3}
+            step={0.05}
+          />
+          <NumberField
+            label="repeated draws"
+            value={draws}
+            onChange={(v) => set({ draws: v })}
+            min={1}
+            max={40}
+            integer
+            ladder={[1, 8, 40]}
+          />
+          <NumberField
+            label="seed"
+            value={seed}
+            onChange={(v) => set({ seed: v })}
+            min={0}
+            max={999}
+            integer
+            slider={false}
+          />
         </>
       }
+      readouts={[
+        { label: 'mean |error| of log r̂, |x| ≤ 1.96', value: formatNumber(errors.inner) },
+        { label: 'mean |error| of log r̂, |x| > 1.96', value: formatNumber(errors.outer) },
+      ]}
     >
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <Plot x={xa} y={ya} height={300}>
-          <Curve name="log q(x)" x={X} y={truth.logQ} slot={0} dashed />
-          <Curve name="log p(x)" x={X} y={truth.logP} slot={1} dashed />
-          <Curve name="log q̂(x)" x={X} y={estimates.logQ} slot={0} />
-          <Curve name="log p̂(x)" x={X} y={estimates.logP} slot={1} />
-          <Rug name="q sample" values={first.xq} slot={0} />
-          <Rug name="p sample" values={first.xp} slot={1} />
-        </Plot>
-        <Plot x={xb} y={yb} height={300}>
-          <Curve name="log p̂ − log q̂, one per draw" x={lines.x} y={lines.y} slot={2} thin silent />
-          <Curve name="log r(x)" x={X} y={truth.logR} emphasis />
-          <Handle
-            kind="point"
-            at={[state.mean, peak]}
-            label="p"
-            onDrag={([x]) => state.set('mean', Math.min(3, Math.max(-2, x)))}
-          />
-        </Plot>
+        <ResponsiveChart className="min-w-0" aspect={720 / 300} narrowAspect={350 / 300} build={buildDensities} />
+        <ResponsiveChart
+          className="min-w-0"
+          aspect={720 / 300}
+          narrowAspect={350 / 300}
+          build={buildRatios}
+          overlay={
+            <DraggablePoints
+              points={[[mean, peak]]}
+              colour={t.fg}
+              labels={['p']}
+              constrain={onGraph(peakAt, [-2, 3])}
+              onChange={(pts) => {
+                const p = pts[0]
+                if (p) set({ mean: snapMean(p[0]) })
+              }}
+            />
+          }
+        />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

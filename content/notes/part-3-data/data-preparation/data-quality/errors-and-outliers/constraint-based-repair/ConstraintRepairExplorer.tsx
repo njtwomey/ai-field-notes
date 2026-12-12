@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { choice, Figure, Readout, useFigureState } from 'aifn-render'
+import { FigureFrame, Select, useParams } from 'omai-render/react'
 
 interface EmployeeTuple {
   id: number
@@ -22,24 +22,22 @@ const BASELINE_DATA: EmployeeTuple[] = [
   { id: 6, name: 'Frank', role: 'Data Scientist', department: 'Analytics', salary: -80000, managerId: 1 },
 ]
 
+type RepairMethod = 'raw' | 'min_cardinality' | 'probabilistic'
+
+const REPAIR_METHOD_OPTIONS: { value: RepairMethod; label: string }[] = [
+  { value: 'raw', label: 'unrepaired database (active violations)' },
+  { value: 'min_cardinality', label: 'minimal cardinality repair (ILP)' },
+  { value: 'probabilistic', label: 'probabilistic repair (HoloClean PGM)' },
+]
+
 export function ConstraintRepairExplorer() {
-  const state = useFigureState({
-    repairMethod: choice<'raw' | 'min_cardinality' | 'probabilistic'>(
-      [
-        { value: 'raw', label: 'unrepaired database (active violations)' },
-        { value: 'min_cardinality', label: 'minimal cardinality repair (ILP)' },
-        { value: 'probabilistic', label: 'probabilistic repair (HoloClean PGM)' },
-      ],
-      'raw',
-      { label: 'repair policy' },
-    ),
-  })
+  const { values, set } = useParams({ repairMethod: 'raw' as RepairMethod })
 
   const repaired = useMemo(() => {
     const rows = BASELINE_DATA.map((r) => ({ ...r }))
     let cellsChanged = 0
 
-    if (state.repairMethod === 'raw') {
+    if (values.repairMethod === 'raw') {
       return {
         rows,
         cellsChanged: 0,
@@ -49,7 +47,7 @@ export function ConstraintRepairExplorer() {
       }
     }
 
-    if (state.repairMethod === 'min_cardinality') {
+    if (values.repairMethod === 'min_cardinality') {
       // Minimal cell updates:
       // 1. Dana.department -> 'Analytics' (1 cell to fix FD)
       rows[3].department = 'Analytics'
@@ -94,22 +92,31 @@ export function ConstraintRepairExplorer() {
       dcViolations: 0,
       isConsistent: true,
     }
-  }, [state.repairMethod])
+  }, [values.repairMethod])
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Integrity constraints, conflict hypergraphs, and holistic repair"
-      state={state}
-      hoverReadout={false}
       caption="Evaluating relational repair under Functional Dependencies (Role → Department) and Denial Constraints (Salary > 0 and Salary ≤ Manager.Salary). The raw database has three conflicting cells. Minimum cardinality repair alters the fewest cells to restore logical consistency, but sets Frank's salary to $1 (unrealistic). Probabilistic repair (HoloClean) couples logical constraint satisfiability with learned feature priors, restoring realistic statistical distributions."
-      readouts={
+      exportFormats={[]}
+      controls={
         <>
-          <Readout label="database consistency" value={repaired.isConsistent ? 'Consistent (Σ ⊨ I)' : 'Violated'} />
-          <Readout label="FD violations" value={`${repaired.fdViolations}`} />
-          <Readout label="denial constraint violations" value={`${repaired.dcViolations}`} />
-          <Readout label="cells modified" value={`${repaired.cellsChanged} cells`} />
+          <Select
+            label="repair policy"
+            value={values.repairMethod}
+            options={REPAIR_METHOD_OPTIONS}
+            onChange={(v) => set({ repairMethod: v })}
+          />
         </>
       }
+      readouts={[
+        { label: 'database consistency', value: repaired.isConsistent ? 'Consistent (Σ ⊨ I)' : 'Violated' },
+        { label: 'FD violations', value: `${repaired.fdViolations}` },
+        { label: 'denial constraint violations', value: `${repaired.dcViolations}` },
+        { label: 'cells modified', value: `${repaired.cellsChanged} cells` },
+      ]}
     >
       <div style={{ padding: '12px 16px', overflowX: 'auto', fontSize: '13px', lineHeight: 1.5 }}>
         <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
@@ -129,13 +136,13 @@ export function ConstraintRepairExplorer() {
               const isEvanSal = row.id === 5
               const isFrankSal = row.id === 6
 
-              const isDeptModified = isDanaDept && state.repairMethod !== 'raw'
-              const isEvanSalModified = isEvanSal && state.repairMethod !== 'raw'
-              const isFrankSalModified = isFrankSal && state.repairMethod !== 'raw'
+              const isDeptModified = isDanaDept && values.repairMethod !== 'raw'
+              const isEvanSalModified = isEvanSal && values.repairMethod !== 'raw'
+              const isFrankSalModified = isFrankSal && values.repairMethod !== 'raw'
 
-              const isDeptViolating = isDanaDept && state.repairMethod === 'raw'
-              const isEvanViolating = isEvanSal && state.repairMethod === 'raw'
-              const isFrankViolating = isFrankSal && state.repairMethod === 'raw'
+              const isDeptViolating = isDanaDept && values.repairMethod === 'raw'
+              const isEvanViolating = isEvanSal && values.repairMethod === 'raw'
+              const isFrankViolating = isFrankSal && values.repairMethod === 'raw'
 
               return (
                 <tr key={row.id} style={{ borderBottom: '1px solid rgba(128,128,128,0.15)' }}>
@@ -186,6 +193,6 @@ export function ConstraintRepairExplorer() {
           </tbody>
         </table>
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

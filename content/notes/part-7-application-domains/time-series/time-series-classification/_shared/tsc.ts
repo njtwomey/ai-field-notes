@@ -1,4 +1,5 @@
-import { normalQuantile } from 'aifn-compute/numerics/special'
+import { ndtri } from 'omai-engine/numerics/special'
+import { item } from 'omai-engine/tensor'
 /**
  * Small time-series classification helpers shared by the shapelet, DTW and SAX notes: z-normalisation, subsequence
  * distance, information gain of a split, DTW with a Sakoe–Chiba window and its warping path, the LB_Keogh envelope,
@@ -151,7 +152,7 @@ export function paaDistance(p: number[], q: number[], n: number): number {
 
 /** SAX breakpoints: the a−1 standard-normal quantiles that split the line into a equiprobable regions. */
 export const saxBreakpoints = (alphabet: number) =>
-  Array.from({ length: alphabet - 1 }, (_, i) => normalQuantile((i + 1) / alphabet))
+  Array.from({ length: alphabet - 1 }, (_, i) => item(ndtri((i + 1) / alphabet)))
 
 /** SAX word (as symbol indices 0..a−1) of a z-normalised series. */
 export function sax(x: number[], w: number, alphabet: number): { paa: number[]; symbols: number[] } {

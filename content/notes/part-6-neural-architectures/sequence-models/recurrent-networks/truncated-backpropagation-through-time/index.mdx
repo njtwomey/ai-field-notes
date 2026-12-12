@@ -2,27 +2,165 @@
 title: 'Truncated backpropagation through time'
 kind: technique
 summary: 'Truncated BPTT runs a recurrent network forward over a long sequence but backpropagates only $k_2$ steps every $k_1$ steps, carrying the hidden state across chunks. Memory and cost per update stop growing with sequence length; dependencies longer than $k_2$ get no gradient.'
-tags: [sequence-models, recurrent-networks, training]
+tags: [sequence-models, recurrent-networks, training, gradients, worked-example]
 aliases: ['truncated BPTT', 'TBPTT']
 requires: [backpropagation-through-time]
-related: [gradient-clipping, long-short-term-memory]
-references: []
-status: stub
-updated: 2026-10-17
+related: [gradient-clipping, long-short-term-memory, recurrent-neural-network, gradient-checkpointing, online-learning, vanishing-and-exploding-gradients]
+references: [williams1990tbptt, williams1989teacher, tallec2018, pascanu2013, goodfellow2016]
+status: draft
+updated: 2026-12-06
 ---
 
+import { TruncationWindow } from './TruncationWindow'
+
 <Definition>
-To be written.
+Truncated backpropagation through time, written TBPTT$(k_1, k_2)$, trains a recurrent network on a long or unbounded
+sequence. The network runs forward without interruption and carries its hidden state from step to step. Every $k_1$
+steps it backpropagates the losses of those $k_1$ steps through the last $k_2$ states only, treating the state $k_2$
+steps back as a constant, and takes a gradient step <Cite id="williams1990tbptt" />. The result is an approximate
+gradient that ignores every dependency longer than $k_2 - 1$ steps.
 </Definition>
 
 ## Problem
 
+<NoteLink to="backpropagation-through-time">Backpropagation through time</NoteLink> (<Gloss name="bptt" />) computes the
+exact gradient of a sequence loss by unrolling the network over the whole sequence. It stores all $T$ hidden states for
+the backward pass and makes one parameter update per sequence. Both costs grow with $T$.
+
+Many sequences are too long for that. A <Gloss name="language-model">language model</Gloss> trained on a corpus reads
+one stream of millions of characters. A model of sensor data or of a control loop reads a stream that never ends. Full
+BPTT over such a stream needs memory proportional to the stream and gives a single update at its end.
+
+The simplest fix cuts the stream into independent chunks of $K$ steps and resets the hidden state to zero at the start
+of each chunk. That bounds memory, but the network never sees a state that carries information from before the chunk, so
+at test time, when it runs over the whole stream, it meets states it was never trained on. Truncated BPTT keeps the
+forward pass of the whole stream and cuts only the backward pass.
+
 ## Mechanism
+
+Take a <NoteLink to="recurrent-neural-network">recurrent network</NoteLink> with hidden state
+$\hvec_t = f_{\thetavec}(\hvec_{t-1}, \xvec_t) \in \reals^n$, parameters $\thetavec$, and a loss $\Lcal_t$ at every step
+$t = 1, \dots, T$. Write $\Jmat_t = \partial \hvec_t / \partial \hvec_{t-1}$ for the one-step
+<NoteLink to="jacobian">Jacobian</NoteLink> and $\partial^{+} \hvec_k / \partial \thetavec$ for the derivative of step
+$k$ with respect to $\thetavec$ with $\hvec_{k-1}$ held fixed. The full gradient of the loss at step $t$ sums one term
+per earlier step $k$:
+
+$$
+\frac{\partial \Lcal_t}{\partial \thetavec}
+= \sum_{k=1}^{t} \frac{\partial \Lcal_t}{\partial \hvec_t}\, \Jmat_t \Jmat_{t-1} \cdots \Jmat_{k+1}\, \frac{\partial^{+} \hvec_k}{\partial \thetavec}.
+$$
+
+The term with index $k$ is the lag-$(t - k)$ term: it is how a change of the parameters at step $k$ affects the loss
+$t - k$ steps later. A dependency of $\Lcal_t$ on the input at step $k$ can only be learned through the terms with that
+lag or longer.
+
+TBPTT$(k_1, k_2)$ runs as follows.
+
+1. **Forward.** Run the recurrence step by step from the state carried over, storing the last $k_2$ states.
+2. **Update every $k_1$ steps.** At an update step $\tau$ (a multiple of $k_1$), collect the losses $\Lcal_t$ for
+   $\tau - k_1 < t \le \tau$.
+3. **Truncated backward pass.** Backpropagate those losses through steps $\tau, \tau - 1, \dots, \tau - k_2 + 1$ and
+   stop there. The state $\hvec_{\tau - k_2}$ is treated as a constant.
+4. **Step.** Apply the gradient, usually after <NoteLink to="gradient-clipping">gradient clipping</NoteLink>, and
+   continue the forward pass from $\hvec_\tau$ with the new parameters.
+
+The update at $\tau$ therefore uses
+
+$$
+\gvec_\tau = \sum_{t = \tau - k_1 + 1}^{\tau} \; \sum_{k = \tau - k_2 + 1}^{t} \frac{\partial \Lcal_t}{\partial \hvec_t}\, \Jmat_t \cdots \Jmat_{k+1}\, \frac{\partial^{+} \hvec_k}{\partial \thetavec}.
+$$
+
+The inner sum is the full sum with every term $k \le \tau - k_2$ removed. A loss at step $t$ keeps lags $0$ to
+$t - (\tau - k_2 + 1)$. The last loss before the update, $t = \tau$, keeps $k_2$ lags; the first, $t = \tau - k_1 + 1$,
+keeps only $k_2 - k_1 + 1$. With $k_2 < k_1$ the first $k_1 - k_2$ losses of each block fall outside the window and
+contribute nothing, so $k_2 \ge k_1$ in practice.
+
+Two settings are common.
+
+- **$k_1 = k_2 = K$.** Split the stream into consecutive chunks of $K$ steps, backpropagate within each chunk, and carry
+  the state across the boundary with its gradient cut. This is what frameworks do when the carried state is detached
+  (`h.detach()` in PyTorch, `stop_gradient` in JAX). The loss at position $j$ of a chunk sees $j - 1$ lags, so the
+  average loss sees only about $K/2$ steps back.
+- **$k_1 = 1$.** Update after every step, backpropagating $k_2$ steps. Every loss sees exactly $k_2$ lags, but each step
+  costs a backward pass of length $k_2$. Taking $k_2 = 2k_1$ in between gives every loss at least $k_1 + 1$ lags at
+  about twice the backward cost of the chunked form.
+
+Implementing truncation needs no new derivative code. The forward pass inserts a stop-gradient on the state at each
+window start, and <NoteLink to="automatic-differentiation">automatic differentiation</NoteLink> of the truncated graph
+produces $\gvec_\tau$.
+
+<TruncationWindow />
 
 ## Worked example
 
+Take the scalar network of the recurrent-network note, $h_t = \tanh(w h_{t-1} + u x_t)$ with $w = 0.5$, $u = 1$ and
+$h_0 = 0$. Feed $x = (1, 0, 0, 0)$ and put one loss at the last step, $\Lcal = \tfrac{1}{2}(h_4 - 1)^2$: the network
+should still remember at step 4 that something arrived at step 1.
+
+**Forward pass.** The states are $h_1 = \tanh(1) = 0.762$, $h_2 = \tanh(0.381) = 0.363$, $h_3 = \tanh(0.182) = 0.180$
+and $h_4 = \tanh(0.090) = 0.090$.
+
+**Local derivatives.** Each Jacobian is $J_t = w(1 - h_t^2)$, so $J_2 = 0.434$, $J_3 = 0.484$ and $J_4 = 0.496$. The
+loss gradient at the end is $\partial \Lcal / \partial h_4 = h_4 - 1 = -0.910$.
+
+**Gradient for $u$.** The input weight $u$ enters step $k$ through $(1 - h_k^2)\, x_k$, and only $x_1$ is non-zero. Its
+single term has lag 3:
+
+$$
+\frac{\partial \Lcal}{\partial u} = (h_4 - 1)\, J_4 J_3 J_2\, (1 - h_1^2)\, x_1 = -0.910 \times 0.104 \times 0.420 = -0.040.
+$$
+
+**Truncated with $k_2 = 2$.** The backward pass stops after steps 4 and 3, so the lag-3 term is dropped and
+$\partial \Lcal / \partial u = 0$. The network gets no signal that $u$ should grow to keep the pulse alive, however long
+it trains.
+
+**Gradient for $w$.** The recurrent weight enters step $k$ through $(1 - h_k^2)\, h_{k-1}$. The full gradient sums the
+lags 0, 1 and 2 (the lag-3 term vanishes because $h_0 = 0$): $-0.162 - 0.159 - 0.144 = -0.466$. With $k_2 = 2$ only the
+lags 0 and 1 remain, $-0.321$. The truncated gradient points in the same direction here but is 31% shorter, and the
+missing part is exactly the part that links the loss to the distant input.
+
+**A long stream.** For a stream of $T = 1000$ steps with $k_1 = k_2 = 50$, TBPTT makes 20 updates instead of 1, stores
+50 states instead of 1000 during each backward pass, and never propagates a gradient further than 49 steps.
+
 ## Cost
+
+Each update stores $k_2$ states and backpropagates through $k_2$ steps, so memory is $O(k_2 n)$ for a state of size $n$
+and the backward cost per update is $O(k_2 n^2)$ for a dense recurrent matrix. Over a stream of $T$ steps there are
+$T / k_1$ updates, so the total backward cost is $O((T / k_1)\, k_2 n^2)$. The chunked form $k_1 = k_2$ costs the same
+as one full BPTT pass over the stream, with memory bounded by the chunk. Updating every step, $k_1 = 1$, costs $k_2$
+times more.
+
+Exact alternatives keep all lags without storing the past. Real-time recurrent learning carries the full sensitivity
+$\partial \hvec_t / \partial \thetavec$ forward in time <Cite id="williams1989teacher" />. It gives the exact online
+gradient, but that sensitivity has $n$ rows and one column per parameter, about $n^3$ numbers for a
+dense network, so it is used only for small networks or in approximate
+forms. <NoteLink to="gradient-checkpointing">Gradient checkpointing</NoteLink> reduces the memory of full BPTT by
+recomputing states, but it keeps one update per sequence.
 
 ## Trade-offs
 
+- **Truncation length against memory span.** A dependency longer than $k_2$ steps receives no gradient. Information from
+  further back can still reach a loss through the carried state, and the readout can learn to use whatever the state
+  happens to hold, but no gradient trains the network to store it there.
+- **Bias.** The truncated gradient is biased: its expectation over the data is not the gradient of the loss, so
+  <Gloss name="sgd">stochastic gradient descent</Gloss> does not converge to a stationary point of the true objective.
+  The bias is small when the Jacobian products have already decayed to near zero at lag $k_2$, that is, when the
+  network's memory is shorter than the window. Randomising the truncation length and reweighting the terms removes the
+  bias at the cost of more variance <Cite id="tallec2018" />.
+- **Stale states.** The state carried into a window was produced by older parameters. With small
+  <Gloss name="learning-rate">learning rates</Gloss> the difference is negligible.
+- **Gated cells.** In a vanilla network the lag terms decay geometrically, so long windows add little signal. An
+  <NoteLink to="long-short-term-memory">LSTM</NoteLink> keeps lag terms alive for hundreds of steps, so for gated
+  networks $k_2$, not the gradient decay, is often the binding limit on what can be learned.
+
 ## Pitfalls
+
+- **Breaking the stream.** TBPTT assumes that consecutive windows come from the same stream. A batch of $B$ streams must
+  be split so that row $i$ of batch $j + 1$ continues row $i$ of batch $j$. Shuffling windows destroys the carried
+  state, and the model is trained on states it never sees at test time.
+- **Forgetting the stop-gradient.** Carrying the state without detaching it keeps the whole history in the computational
+  graph. Memory then grows with every update until it runs out, and the backward pass of each update reaches back to the
+  start of the stream.
+- **Exploding gradients inside the window.** Truncation bounds the length of the Jacobian products, not their size. A
+  window of 100 steps can still multiply 100 Jacobians with norm above 1, so clipping is still needed
+  <Cite id="pascanu2013" />.

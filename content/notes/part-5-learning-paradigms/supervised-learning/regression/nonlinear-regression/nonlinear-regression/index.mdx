@@ -1,21 +1,22 @@
 ---
 title: 'Nonlinear regression'
 kind: overview
-summary: 'Fitting curved functions of an input: basis expansions and regression splines with fixed knots, smoothing splines with a curvature penalty, LOESS by locally weighted least squares, and isotonic regression for any non-decreasing fit.'
+summary: 'Fitting curved functions of an input: basis expansions and regression splines with fixed knots, smoothing splines with a curvature penalty, Nadaraya–Watson kernel regression and LOESS by local weighting, and isotonic regression for any non-decreasing fit.'
 tags: [regression, splines, smoothing, nonparametric]
 aliases: []
 requires: [linear-regression, ridge-regression]
-related: [linear-models, generalised-additive-model, gaussian-process]
-references: [hastie2009, green1994]
+related: [linear-models, generalised-additive-model, gaussian-process, trees-and-ensembles, kernel-density-estimation]
+references: [hastie2009, green1994, wasserman2006]
 status: draft
-updated: 2026-10-12
+updated: 2026-12-11
 ---
 
 <Definition>
 **Nonlinear regression** fits a function $f$ with $y \approx f(x)$ when the relationship between an input $x$ and a
 continuous target $y$ is not a straight line. The methods in this topic make $f$ flexible while keeping the fit cheap:
-most stay linear in their parameters, so the machinery of least squares still applies. They differ in how they control
-flexibility, by the number of basis functions, by a roughness penalty, by a window width, or by a shape constraint.
+most are linear in their parameters or in the responses, so the machinery of least squares still applies. They differ
+in how they control flexibility: by the number of basis functions, by a roughness penalty, by a window width, or by a
+shape constraint.
 </Definition>
 
 ## What it is for
@@ -28,9 +29,9 @@ input. <NoteLink to="isotonic-regression" /> is also a standard way to calibrate
 ## Main ideas
 
 **Linear in the weights, nonlinear in the input.** A <NoteLink to="basis-expansions">basis expansion</NoteLink> writes
-$f(x) = \sum_m \beta_m h_m(x)$ for fixed functions $h_m$, such as powers of $x$ or piecewise polynomials. The weights
-$\beta_m$ enter linearly, so least squares, ridge penalties and <Gloss name="glm">generalised-linear-model</Gloss>
-fitting apply unchanged.
+$f(x) = \sum_m \beta_m h_m(x)$ for fixed functions $h_m$, such as powers of $x$, Fourier terms, radial bumps or
+wavelets. The weights $\beta_m$ enter linearly, so least squares, ridge penalties and
+<Gloss name="glm">generalised-linear-model</Gloss> fitting apply unchanged.
 
 **Piecewise polynomials beat global ones.** A single high-degree polynomial oscillates wildly near the ends of the
 data. <NoteLink to="regression-splines">Regression splines</NoteLink> join low-degree polynomials smoothly at chosen
@@ -42,24 +43,56 @@ knot at every data point and add a penalty $\lambda\int f''(x)^2\,dx$ on curvatu
 sets the flexibility, measured by the <NoteLink to="effective-degrees-of-freedom">effective degrees of
 freedom</NoteLink>, and is chosen by cross-validation or <Gloss name="gcv">generalised cross-validation</Gloss>.
 
-**Fit locally.** <NoteLink to="local-regression">Local regression</NoteLink> (LOESS) estimates $f(x_0)$ from a
-weighted least-squares line or quadratic through the points near $x_0$. The window width plays the role of $\lambda$.
-Smoothing splines, regression splines and LOESS are all linear smoothers: the fitted values are a matrix times
-$\yvec$.
+**Average locally.** <NoteLink to="kernel-regression">Kernel regression</NoteLink> estimates $f(x_0)$ as a weighted
+average of the responses, with weights from a kernel of bandwidth $h$ centred at $x_0$. It is biased where the
+neighbours lie on one side of $x_0$. <NoteLink to="local-regression">Local regression</NoteLink> (LOESS) fits a
+weighted line or quadratic instead of a constant, which removes that bias, and sets the window to hold a fixed fraction
+of the data. Smoothing splines, regression splines, kernel regression and LOESS are all linear smoothers: the fitted
+values are a matrix times $\yvec$, and a smoothing spline behaves like a kernel smoother with a bandwidth of its own.
 
 **Constrain the shape instead of the smoothness.** <NoteLink to="isotonic-regression">Isotonic regression</NoteLink>
 assumes only that $f$ is non-decreasing. Its solution is a step function, computed in linear time after sorting by the
 pool-adjacent-violators algorithm.
 
-## How the notes fit together
+## Reading order
 
-- Start with <NoteLink to="basis-expansions">basis expansions</NoteLink>. It turns nonlinear regression into linear
-  regression on new features.
-- <NoteLink to="regression-splines" /> specialise the basis to piecewise polynomials, and
-  <NoteLink to="smoothing-splines">smoothing splines</NoteLink> replace knot selection with a penalty. Read them in that
-  order.
-- <NoteLink to="local-regression" /> and <NoteLink to="isotonic-regression">isotonic regression</NoteLink> stand alone
-  and need only linear regression.
+1. <NoteLink to="basis-expansions" /> turns nonlinear regression into linear regression on new features and compares
+   polynomial, Fourier, radial and wavelet bases.
+2. <NoteLink to="regression-splines" /> specialise the basis to piecewise polynomials and derive the B-spline basis.
+3. <NoteLink to="smoothing-splines" /> replace knot selection with a penalty and introduce the smoother matrix, its
+   degrees of freedom and its equivalent kernel.
+4. <NoteLink to="kernel-regression" /> starts the local route with the Nadaraya–Watson weighted average. It needs
+   <NoteLink to="kernel-density-estimation" /> rather than the spline notes.
+5. <NoteLink to="local-regression" /> generalises it to local lines and quadratics, and covers span choice and
+   robustness.
+6. <NoteLink to="isotonic-regression" /> stands alone and needs only linear regression.
+
+## Choosing a method
+
+The methods differ in what sets their flexibility and in where they fail. The table includes the two main
+alternatives from other chapters, trees and Gaussian processes, which also fit curved functions.
+
+| Method | Flexibility set by | Suits | Fails on |
+| --- | --- | --- | --- |
+| Regression spline | number and place of knots | a fixed, small basis inside a larger model | sharp local features between knots |
+| Smoothing or penalised spline | penalty $\lambda$, by GCV or REML | one smooth input, with standard errors | functions smooth in one region and sharp in another |
+| Kernel regression | bandwidth $h$ | a quick, stable smoother on any input with a kernel | edges of the data and skewed designs |
+| LOESS | span $\alpha$ and degree | exploratory scatterplots, uneven designs, outliers | prediction away from the data, more than three inputs |
+| Isotonic regression | the order constraint only | known monotone effects, calibration maps | small samples, where its steps follow the noise |
+| Trees and boosting | depth and number of trees | many inputs, interactions, jumps | smooth curves, extrapolation |
+| Gaussian process | kernel hyperparameters | smooth curves with calibrated uncertainty | more than about $10^4$ points without approximation |
+
+Some rules follow from the table.
+
+- **One input, smooth curve, inference wanted:** a penalised spline with $\lambda$ chosen by REML or GCV. It is the
+  default smooth in <NoteLink to="generalised-additive-model">generalised additive models</NoteLink>.
+- **A first look at a scatterplot:** LOESS with a local line and robustness iterations.
+- **A known direction:** isotonic regression, or a <NoteLink to="shape-constrained-additive-models">shape-constrained
+  spline</NoteLink> when a smooth monotone curve is wanted.
+- **Several inputs:** additive smooths when the effects add; <NoteLink to="trees-and-ensembles">gradient-boosted
+  trees</NoteLink> when they interact; a <NoteLink to="gaussian-process" /> when the data are few and the uncertainty
+  matters. Kernel and local methods degrade quickly with the number of inputs <Cite id="wasserman2006" />.
+- **Local features of very different scales:** wavelet bases with shrinkage, or splines with adaptive knots.
 
 ## Prerequisites and next steps
 
@@ -68,8 +101,6 @@ The notes assume <NoteLink to="linear-regression">linear regression</NoteLink> a
 <NoteLink to="cross-validation" /> chooses the smoothing parameters.
 
 The topic leads to <NoteLink to="generalised-additive-model">generalised additive models</NoteLink>, which combine
-smooths of several inputs with non-Gaussian responses. <NoteLink to="kernel-ridge-regression" /> and
-<NoteLink to="gaussian-process">Gaussian processes</NoteLink> reach the same kind of smooth fit through a kernel; a
-smoothing spline is the posterior mean under a particular Gaussian process prior.
-<NoteLink to="trees-and-ensembles">Decision trees and boosting</NoteLink> give a different, piecewise-constant route to
-nonlinear fits.
+smooths of several inputs with non-Gaussian responses <Cite id="hastie2009" />. <NoteLink to="kernel-ridge-regression"
+/> and <NoteLink to="gaussian-process">Gaussian processes</NoteLink> reach the same kind of smooth fit through a kernel;
+a smoothing spline is the posterior mean under a particular Gaussian process prior <Cite id="green1994" />.

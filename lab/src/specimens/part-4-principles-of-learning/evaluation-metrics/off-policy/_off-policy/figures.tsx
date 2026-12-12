@@ -1,337 +1,630 @@
 /**
- * Off-policy evaluation: logged contextual-bandit feedback from `aifn-methods/data` (`banditProblem`, `logBandit`),
- * whose target policy has a known true value, evaluated by IPS, clipped IPS, SNIPS, the direct method and doubly
- * robust from `aifn/learning/off-policy`. Logs are redrawn from seeded child streams, so the spread of each estimator
- * across logs is its sampling distribution. The page computes summaries of estimates only.
+ * Off-policy evaluation: logged contextual-bandit feedback from a simulator with known truth (`bandit.ts`, composed
+ * from omai-engine's random keys), evaluated by IPS, clipped IPS, SNIPS, the direct method and doubly robust from
+ * omai-engine/rl. Logs are redrawn from seeded keys, so the spread of each estimator across logs is its sampling
+ * distribution. The page computes summaries of estimates only.
  */
-import { useMemo } from 'react'
-import { banditProblem, logBandit, type BanditProblem } from 'aifn-methods/data/synthetic'
-import { child, stream } from 'aifn-compute/foundation/random'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { band, cartesian, histogram, lines, points, type Layer } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import {
+  ControlPanel,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  Select,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { keyFromPath } from 'omai-engine/random'
 import {
   clippedIps,
   directMethod,
   doublyRobust,
+  importanceWeights,
   ips,
   snips,
-  switchDoublyRobust,
-  type BanditLog,
-  type OffPolicyEstimate,
-} from 'aifn-compute/learning/off-policy'
-import { mean, std, tensor, toFlat } from 'aifn-compute/foundation/tensor'
-import { Figure } from 'aifn-render/layout'
-import { choice, float, int, row, slider, useComputed, useFigureState, type AnyValues } from 'aifn-render/state'
-import {
-  Annotation,
-  Area,
-  Curve,
-  formatNumber,
-  Histogram,
-  Plot,
-  Plots,
-  Points,
-  Readout,
-  Segments,
-  useAxis,
-} from 'aifn-render/viz'
+  type LoggedBandit,
+} from 'omai-engine/rl'
+import { importanceEss } from 'omai-engine/sampling'
+import type { Estimate } from 'omai-engine/base'
+import { banditProblem, logBandit, policiesOf, switchDoublyRobust, type BanditProblem } from './bandit'
 
+type Tok = ReturnType<typeof useTokens>
+const tab = (t: Tok, k: number) => [t.tab0, t.tab1, t.tab2, t.tab3, t.tab4, t.tab5, t.tab6, t.tab7][k % 8]
 const fmt = (v: number, digits = 3) => (Number.isFinite(v) ? formatNumber(Number(v.toPrecision(digits))) : '—')
 
 const ESTIMATORS = ['IPS', 'clipped IPS', 'SNIPS', 'DM', 'DR'] as const
 type Name = (typeof ESTIMATORS)[number]
 
 /** Every estimator on one log; the reward model and target come from the problem. */
-function estimateAll(log: BanditLog, p: BanditProblem, clip: number): Record<Name, OffPolicyEstimate> {
+function estimateAll(log: LoggedBandit<number>, p: BanditProblem, clip: number): Record<Name, Estimate> {
+  const { target, model } = policiesOf(p)
   return {
-    IPS: ips(log, p.target),
-    'clipped IPS': clippedIps(log, p.target, { clip }),
-    SNIPS: snips(log, p.target),
-    DM: directMethod(log, p.target, p.rewardModel),
-    DR: doublyRobust(log, p.target, p.rewardModel),
+    IPS: ips(log, target),
+    'clipped IPS': clippedIps(log, target, { maxWeight: clip }),
+    SNIPS: snips(log, target),
+    DM: directMethod(log, target, model),
+    DR: doublyRobust(log, target, model),
   }
 }
 
-const meanOf = (v: number[]) => mean(tensor(v)) as number
-const sdOf = (v: number[]) => (v.length > 1 ? (std(tensor(v), null, false, 1) as number) : 0)
+const meanOf = (v: readonly number[]) => v.reduce((a, b) => a + b, 0) / Math.max(1, v.length)
+const sdOf = (v: readonly number[]) => {
+  if (v.length < 2) return 0
+  const m = meanOf(v)
+  return Math.sqrt(v.reduce((a, b) => a + (b - m) ** 2, 0) / (v.length - 1))
+}
+
+/** The value once it has stopped changing for `ms` (a heavy sweep recomputes on release, not on every step). */
+function useSettled<T>(value: T, ms = 250): T {
+  const [settled, setSettled] = useState(value)
+  useEffect(() => {
+    const id = setTimeout(() => setSettled(value), ms)
+    return () => clearTimeout(id)
+  }, [value, ms])
+  return settled
+}
+
+/** A dashed horizontal or vertical reference line with a label at its end. */
+function reference(t: Tok, at: number, axis: 'x' | 'y', span: readonly [number, number], text: string): Layer[] {
+  const [a, b] = span
+  return [
+    lines([
+      {
+        x: axis === 'y' ? [a, b] : [at, at],
+        y: axis === 'y' ? [at, at] : [a, b],
+        colour: t.fg,
+        dash: 'dashed',
+        width: 1.5,
+      },
+    ]),
+    points([
+      {
+        x: [axis === 'y' ? b : at],
+        y: [axis === 'y' ? at : b],
+        symbol: 'none',
+        labels: [text],
+        labelPosition: axis === 'y' ? 'left' : 'right',
+        labelOffset: axis === 'y' ? [0, -10] : [0, 10],
+      },
+    ]),
+  ]
+}
 
 // ── 1 · Bias and variance as the logging policy sharpens ─────────────────────────────────────────────────────────────
 
+const SHARPNESS = [0, 0.5, 1, 1.5, 2, 3, 4, 5, 6]
+
 export function OffPolicySweepSpecimen() {
-  const state = useFigureState({
-    data: row('1 · logs', {
-      n: int(400, { ge: 20, le: 20000, suggestions: [100, 400, 2000], label: 'rounds per log n' }),
-      logs: int(60, { ge: 5, le: 1000, suggestions: [30, 60, 200], label: 'logs drawn' }),
-      modelError: slider(0, 2, 0.6, { step: 0.05, label: 'reward model error' }),
-      modelBias: slider(-1.5, 1.5, 0.5, { step: 0.05, label: 'reward model bias (logit shift)' }),
-      seed: slider(0, 20, 0, { step: 1, label: 'seed' }),
-    }),
-    estimators: row('2 · estimators', {
-      clip: float(5, { gt: 0, scale: 'log10', suggestions: [2, 5, 20, 100], label: 'clip M' }),
-    }),
-  })
-  const { n, logs, modelError, modelBias, seed } = state.data
-  const { clip } = state.estimators
-  const sweep = useComputed(
-    () => {
-      const sharpness = [0, 0.5, 1, 1.5, 2, 3, 4, 5, 6]
-      const out: Record<Name, { mean: number[]; sd: number[]; rmse: number[] }> = Object.fromEntries(
-        ESTIMATORS.map((e) => [e, { mean: [], sd: [], rmse: [] }]),
-      ) as never
-      const truth: number[] = []
-      for (const beta of sharpness) {
-        const p = banditProblem(stream(`ope/problem/${seed}`), {
-          n,
-          loggingSharpness: beta,
-          exploration: 0.02,
-          modelError,
-          modelBias,
-        })
-        truth.push(p.trueValue)
-        const values: Record<Name, number[]> = Object.fromEntries(ESTIMATORS.map((e) => [e, []])) as never
-        for (let r = 0; r < logs; r++) {
-          const log = logBandit(child(stream(`ope/logs/${seed}`), 'log', r), p)
-          const est = estimateAll(log, p, clip)
-          for (const e of ESTIMATORS) values[e].push(est[e].value)
-        }
-        for (const e of ESTIMATORS) {
-          const m = meanOf(values[e])
-          const sd = sdOf(values[e])
-          out[e].mean.push(m)
-          out[e].sd.push(sd)
-          out[e].rmse.push(Math.sqrt((m - p.trueValue) ** 2 + sd * sd))
-        }
+  const t = useTokens()
+  const { values, set } = useParams({ n: 400, logs: 60, modelError: 0.6, modelBias: 0.5, seed: 0, clip: 5 })
+  const inputs = useMemo(() => ({ ...values }), [values])
+  const settled = useSettled(inputs)
+  const stale = settled !== inputs
+  const sweep = useMemo(() => {
+    const { n, logs, modelError, modelBias, seed, clip } = settled
+    const out = Object.fromEntries(
+      ESTIMATORS.map((e) => [e, { mean: [] as number[], sd: [] as number[], rmse: [] as number[] }]),
+    ) as Record<Name, { mean: number[]; sd: number[]; rmse: number[] }>
+    const truth: number[] = []
+    for (const beta of SHARPNESS) {
+      const p = banditProblem(keyFromPath(seed, 'lab', 'ope', 'problem'), {
+        n,
+        loggingSharpness: beta,
+        exploration: 0.02,
+        modelError,
+        modelBias,
+      })
+      truth.push(p.trueValue)
+      const draws = Object.fromEntries(ESTIMATORS.map((e) => [e, [] as number[]])) as Record<Name, number[]>
+      for (let r = 0; r < logs; r++) {
+        const est = estimateAll(logBandit(keyFromPath(seed, 'lab', 'ope', 'logs', r), p), p, clip)
+        for (const e of ESTIMATORS) draws[e].push(est[e].value)
       }
-      return { sharpness, truth, out }
+      for (const e of ESTIMATORS) {
+        const m = meanOf(draws[e])
+        const sd = sdOf(draws[e])
+        out[e].mean.push(m)
+        out[e].sd.push(sd)
+        out[e].rmse.push(Math.sqrt((m - p.trueValue) ** 2 + sd * sd))
+      }
+    }
+    return { truth, out }
+  }, [settled])
+  const { truth, out } = sweep
+  const fade = stale ? 0.45 : 1
+  const buildValue = useCallback(
+    (fig: Figure) => {
+      const top = Math.max(...ESTIMATORS.flatMap((e) => out[e].mean.map((m, i) => m + out[e].sd[i])), ...truth)
+      const low = Math.min(...ESTIMATORS.flatMap((e) => out[e].mean.map((m, i) => m - out[e].sd[i])), ...truth)
+      return cartesian(
+        [
+          band(
+            ESTIMATORS.map((e, k) => ({
+              x: SHARPNESS,
+              lower: out[e].mean.map((m, i) => m - out[e].sd[i]),
+              upper: out[e].mean.map((m, i) => m + out[e].sd[i]),
+              colour: tab(t, k),
+              opacity: 0.12 * fade,
+            })),
+          ),
+          lines([
+            ...ESTIMATORS.map((e, k) => ({ name: e, x: SHARPNESS, y: out[e].mean, colour: tab(t, k), opacity: fade })),
+            { name: 'true V(π)', x: SHARPNESS, y: truth, colour: t.fg, width: 2.5 },
+          ]),
+        ],
+        {
+          figure: fig,
+          x: { label: 'logging sharpness β₀ (0 = uniform)', limits: [0, 6] },
+          y: { label: 'estimate of V(π)', limits: [low, top] },
+        },
+      )
     },
-    [n, logs, modelError, modelBias, seed, clip],
-    { mode: 'release' },
+    [out, truth, t, fade],
   )
-  const { sharpness, truth, out } = sweep.value
-  const top = Math.max(...ESTIMATORS.flatMap((e) => out[e].mean.map((m, i) => m + out[e].sd[i])), ...truth)
-  const low = Math.min(...ESTIMATORS.flatMap((e) => out[e].mean.map((m, i) => m - out[e].sd[i])), ...truth)
-  const betaAxis = useAxis({ label: 'logging sharpness β₀ (0 = uniform)', range: [0, 6] })
-  const valueAxis = useAxis({ label: 'estimate of V(π)', range: [low, top] })
-  const rmseAxis = useAxis({ label: 'RMSE', range: [0, Math.max(...ESTIMATORS.flatMap((e) => out[e].rmse))] })
-  const last = sharpness.length - 1
+  const buildRmse = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines(
+            ESTIMATORS.map((e, k) => ({
+              name: e,
+              x: SHARPNESS,
+              y: out[e].rmse,
+              colour: tab(t, k),
+              markers: true,
+              opacity: fade,
+            })),
+          ),
+        ],
+        {
+          figure: fig,
+          x: { label: 'logging sharpness β₀ (0 = uniform)', limits: [0, 6] },
+          y: { label: 'RMSE', limits: [0, Math.max(1e-9, ...ESTIMATORS.flatMap((e) => out[e].rmse))] },
+        },
+      ),
+    [out, t, fade],
+  )
+  const last = SHARPNESS.length - 1
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Extreme propensities make IPS noisy; a model makes it biased"
       purpose="IPS is unbiased for any logging policy that covers the target's actions, but its variance grows with the importance weights; the direct method has little variance and the model's bias; doubly robust keeps IPS's unbiasedness at much lower variance."
-      state={state}
-      defaultSize="L"
-      readouts={{
-        [`at β₀ = ${sharpness[last]}`]: (
-          <>
-            <Readout label="true V(π)" value={fmt(truth[last])} />
-            {ESTIMATORS.map((e) => (
-              <Readout
-                key={e}
-                label={`${e} mean ± sd`}
-                value={`${fmt(out[e].mean[last])} ± ${fmt(Math.abs(out[e].sd[last]) < 1e-12 ? 0 : out[e].sd[last], 2)}`}
-              />
-            ))}
-          </>
-        ),
-      }}
-      caption="Each estimator is run on the given number of logs drawn from the same contexts; the band is its mean ± one standard deviation across logs, the ink curve the target's true value. As the logging policy β₀ sharpens, the actions the target prefers become rare in the logs, their importance weights grow, and IPS spreads. Clipping at M cuts the spread but pulls the estimate down; SNIPS is stable but slightly biased; the direct method is as wrong as its reward model (change the model bias); doubly robust stays centred on the truth. Recomputed on release."
-    >
-      <Plots rows={2} heights={[60, 40]} hoverGroup>
-        <Plot x={betaAxis} y={valueAxis}>
-          {ESTIMATORS.map((e, k) => (
-            <Area
-              key={`${e}-band`}
-              name={e}
-              x={sharpness}
-              y={out[e].mean.map((m, i) => m + out[e].sd[i])}
-              base={out[e].mean.map((m, i) => m - out[e].sd[i])}
-              slot={k}
-              opacity={0.12}
-              line={false}
-              stale={sweep.stale}
+      controls={
+        <div className="flex w-full flex-col gap-3">
+          <ControlPanel title="1 · logs" columns={3}>
+            <NumberField
+              label="rounds per log n"
+              value={values.n}
+              onChange={(v) => set({ n: v })}
+              min={20}
+              max={20000}
+              step={1}
+              integer
+              ladder={[100, 400, 2000]}
             />
-          ))}
-          {ESTIMATORS.map((e, k) => (
-            <Curve key={e} name={e} x={sharpness} y={out[e].mean} slot={k} stale={sweep.stale} />
-          ))}
-          <Curve name="true V(π)" x={sharpness} y={truth} emphasis width={2.5} />
-        </Plot>
-        <Plot x={betaAxis} y={rmseAxis}>
-          {ESTIMATORS.map((e, k) => (
-            <Curve key={e} name={e} x={sharpness} y={out[e].rmse} slot={k} showPoints stale={sweep.stale} />
-          ))}
-        </Plot>
-      </Plots>
-    </Figure>
+            <NumberField
+              label="logs drawn"
+              value={values.logs}
+              onChange={(v) => set({ logs: v })}
+              min={5}
+              max={1000}
+              step={1}
+              integer
+              ladder={[30, 60, 200]}
+            />
+            <NumberField
+              label="reward model error"
+              value={values.modelError}
+              onChange={(v) => set({ modelError: v })}
+              min={0}
+              max={2}
+              step={0.05}
+            />
+            <NumberField
+              label="reward model bias (logit shift)"
+              value={values.modelBias}
+              onChange={(v) => set({ modelBias: v })}
+              min={-1.5}
+              max={1.5}
+              step={0.05}
+            />
+            <NumberField
+              label="seed"
+              value={values.seed}
+              onChange={(v) => set({ seed: v })}
+              min={0}
+              max={20}
+              step={1}
+              integer
+            />
+          </ControlPanel>
+          <ControlPanel title="2 · estimators" columns={3}>
+            <NumberField
+              label="clip M"
+              value={values.clip}
+              onChange={(v) => set({ clip: v })}
+              min={0.01}
+              max={1000}
+              step={0.01}
+              log
+              ladder={[2, 5, 20, 100]}
+            />
+          </ControlPanel>
+        </div>
+      }
+      readouts={[
+        { label: `true V(π) at β₀ = ${SHARPNESS[last]}`, value: fmt(truth[last]) },
+        ...ESTIMATORS.map((e) => ({
+          label: `${e} mean ± sd`,
+          value: `${fmt(out[e].mean[last])} ± ${fmt(Math.abs(out[e].sd[last]) < 1e-12 ? 0 : out[e].sd[last], 2)}`,
+        })),
+      ]}
+      caption="Each estimator (omai-engine/rl) is run on the given number of logs drawn from the same contexts; the band is its mean ± one standard deviation across logs, the ink curve the target's true value. As the logging policy β₀ sharpens, the actions the target prefers become rare in the logs, their importance weights grow, and IPS spreads. Clipping at M cuts the spread but pulls the estimate down; SNIPS is stable but slightly biased; the direct method is as wrong as its reward model (change the model bias); doubly robust stays centred on the truth. Recomputed when the controls settle."
+    >
+      <div className="flex flex-col gap-1">
+        <ResponsiveChart aspect={720 / 300} build={buildValue} />
+        <ResponsiveChart aspect={720 / 200} build={buildRmse} />
+      </div>
+    </FigureFrame>
   )
 }
 
 // ── 2 · The clipping trade-off ───────────────────────────────────────────────────────────────────────────────────────
 
-const methodOf = (v: AnyValues) => String(v.method)
+type Method = 'clip' | 'switch'
+const METHODS: readonly { value: Method; label: string }[] = [
+  { value: 'clip', label: 'clipped IPS: weights capped at M' },
+  { value: 'switch', label: 'switch-DR: the model above τ' },
+]
+const CAPS = Array.from({ length: 25 }, (_, i) => 10 ** (-0.5 + (3.5 * i) / 24))
+const CAP_RANGE: [number, number] = [CAPS[0], CAPS[CAPS.length - 1]]
 
-export function ClippingSpecimen() {
-  const state = useFigureState({
-    data: row('1 · logs', {
-      sharpness: slider(0, 6, 4, { step: 0.1, label: 'logging sharpness β₀' }),
-      n: int(400, { ge: 20, le: 20000, suggestions: [100, 400, 2000], label: 'rounds per log n' }),
-      logs: int(60, { ge: 5, le: 1000, suggestions: [30, 60, 200], label: 'logs drawn' }),
-      seed: slider(0, 20, 0, { step: 1, label: 'seed' }),
-    }),
-    method: row('2 · estimator', {
-      method: choice(
-        [
-          { value: 'clip', label: 'clipped IPS: weights capped at M' },
-          { value: 'switch', label: 'switch-DR: the model above τ' },
-        ],
-        'clip',
-        { label: 'estimator' },
-      ),
-      modelError: slider(0, 2, 0.6, { step: 0.05, label: 'reward model error', when: (v) => methodOf(v) === 'switch' }),
-      modelBias: slider(-1.5, 1.5, 0.5, {
-        step: 0.05,
-        label: 'reward model bias (logit shift)',
-        when: (v) => methodOf(v) === 'switch',
-      }),
-    }),
-  })
-  const { sharpness, n, logs, seed } = state.data
-  const { method, modelError, modelBias } = state.method
-  const sweep = useComputed(
-    () => {
-      const p = banditProblem(stream(`ope/problem/${seed}`), {
-        n,
-        loggingSharpness: sharpness,
-        exploration: 0.02,
-        modelError,
-        modelBias,
-      })
-      const draws = Array.from({ length: logs }, (_, r) => logBandit(child(stream(`ope/logs/${seed}`), 'log', r), p))
-      const caps = Array.from({ length: 25 }, (_, i) => 10 ** (-0.5 + (3.5 * i) / 24))
-      const bias2: number[] = []
-      const variance: number[] = []
-      const mse: number[] = []
-      for (const M of caps) {
-        const v = draws.map((L) =>
-          method === 'clip'
-            ? clippedIps(L, p.target, { clip: M }).value
-            : switchDoublyRobust(L, p.target, p.rewardModel, { tau: M }).value,
-        )
-        const m = meanOf(v)
-        const s = sdOf(v)
-        bias2.push((m - p.trueValue) ** 2)
-        variance.push(s * s)
-        mse.push((m - p.trueValue) ** 2 + s * s)
-      }
-      const plain = draws.map(
-        (L) => (method === 'clip' ? ips(L, p.target) : doublyRobust(L, p.target, p.rewardModel)).value,
-      )
-      const plainMse = (meanOf(plain) - p.trueValue) ** 2 + sdOf(plain) ** 2
-      const maxWeight = Math.max(...draws.flatMap((L) => Array.from(toFlat(ips(L, p.target).weights))))
-      return { caps, bias2, variance, mse, plainMse, maxWeight }
-    },
-    [sharpness, n, logs, seed, method, modelError, modelBias],
-    { mode: 'release' },
-  )
-  const { caps, bias2, variance, mse, plainMse, maxWeight } = sweep.value
-  const best = mse.indexOf(Math.min(...mse))
-  const capAxis = useAxis({
-    label: method === 'clip' ? 'clip M' : 'threshold τ',
-    log: true,
-    range: [caps[0], caps[caps.length - 1]],
-  })
-  const errAxis = useAxis({ label: 'squared error', log: true, hold: 'union', key: `${method}/${sharpness}/${n}` })
-  const plainName = method === 'clip' ? 'IPS (M = ∞)' : 'DR (τ = ∞)'
-  return (
-    <Figure
-      title="Clipping trades variance for bias"
-      purpose="Capping the importance weights at M removes the variance of the rare, heavily weighted rounds and adds a bias that grows as M falls; the mean squared error is least in between."
-      state={state}
-      readouts={
-        <>
-          <Readout label="best M" value={fmt(caps[best])} />
-          <Readout label="MSE at best M" value={fmt(mse[best])} />
-          <Readout label={`MSE of ${plainName}`} value={fmt(plainMse)} />
-          <Readout label="largest weight seen" value={fmt(maxWeight)} />
-        </>
-      }
-      caption="Squared bias, variance and their sum, the mean squared error, of the estimate over the drawn logs, for each cap (log axes). Above the largest weight nothing is clipped and the curves meet the unclipped estimator's error (dashed). With switch-DR, rounds whose weight exceeds τ fall back on the reward model, so its bias is the model's error on those actions: lower the model error to see the best τ fall. Recomputed on release."
-    >
-      <Plot x={capAxis} y={errAxis}>
-        <Curve name="bias²" x={caps} y={bias2} slot={0} stale={sweep.stale} />
-        <Curve name="variance" x={caps} y={variance} slot={1} stale={sweep.stale} />
-        <Curve name="MSE" x={caps} y={mse} emphasis showPoints stale={sweep.stale} />
-        <Annotation y={plainMse} text={plainName} dashed />
-        <Points name="least MSE" x={[caps[best]]} y={[mse[best]]} slot={2} size={10} />
-      </Plot>
-    </Figure>
-  )
+/** A log axis range that only grows while its key is unchanged. */
+function useHeldLog(lo: number, hi: number, key: string): readonly [number, number] {
+  const [held, setHeld] = useState({ key, lo, hi })
+  const next = held.key === key ? { key, lo: Math.min(held.lo, lo), hi: Math.max(held.hi, hi) } : { key, lo, hi }
+  if (next.key !== held.key || next.lo !== held.lo || next.hi !== held.hi) setHeld(next)
+  return [next.lo, next.hi]
 }
 
-// ── 3 · One log ──────────────────────────────────────────────────────────────────────────────────────────────────────
-
-export function OneLogSpecimen() {
-  const state = useFigureState({
-    data: row('1 · log', {
-      sharpness: slider(0, 6, 3, { step: 0.1, label: 'logging sharpness β₀' }),
-      n: int(1000, { ge: 20, le: 50000, suggestions: [200, 1000, 5000], label: 'rounds n' }),
-      modelError: slider(0, 2, 0.6, { step: 0.05, label: 'reward model error' }),
-      modelBias: slider(-1.5, 1.5, 0.5, { step: 0.05, label: 'reward model bias (logit shift)' }),
-      seed: slider(0, 50, 0, { step: 1, label: 'log seed' }),
-    }),
+export function ClippingSpecimen() {
+  const t = useTokens()
+  const { values, set } = useParams({
+    sharpness: 4,
+    n: 400,
+    logs: 60,
+    seed: 0,
+    method: 'clip' as Method,
+    modelError: 0.6,
+    modelBias: 0.5,
   })
-  const { sharpness, n, modelError, modelBias, seed } = state.data
-  const { p, est } = useMemo(() => {
-    const p = banditProblem(stream('ope/one/problem'), {
+  const inputs = useMemo(() => ({ ...values }), [values])
+  const settled = useSettled(inputs)
+  const stale = settled !== inputs
+  const sweep = useMemo(() => {
+    const { sharpness, n, logs, seed, method, modelError, modelBias } = settled
+    const p = banditProblem(keyFromPath(seed, 'lab', 'ope', 'problem'), {
       n,
       loggingSharpness: sharpness,
       exploration: 0.02,
       modelError,
       modelBias,
     })
-    const log = logBandit(child(stream('ope/one/logs'), 'log', seed), p)
-    return { p, est: estimateAll(log, p, 5) }
-  }, [n, sharpness, modelError, modelBias, seed])
-  const weights = Array.from(toFlat(est.IPS.weights))
-  const logW = weights.map((w) => Math.log10(Math.max(w, 1e-3)))
-  const wAxis = useAxis({ label: 'log₁₀ importance weight', range: [-3, 2.5] })
-  const countAxis = useAxis({ label: 'rounds', hold: 'union', key: n })
-  const estAxis = useAxis({ label: 'estimator', categories: [...ESTIMATORS] })
-  const vAxis = useAxis({ label: 'V̂(π) with 95% interval', hold: 'union', key: `${n}/${sharpness}/${modelError}` })
+    const { target, model } = policiesOf(p)
+    const draws = Array.from({ length: logs }, (_, r) => logBandit(keyFromPath(seed, 'lab', 'ope', 'logs', r), p))
+    const bias2: number[] = []
+    const variance: number[] = []
+    const mse: number[] = []
+    for (const M of CAPS) {
+      const v = draws.map((L) =>
+        method === 'clip' ? clippedIps(L, target, { maxWeight: M }).value : switchDoublyRobust(L, target, model, M),
+      )
+      const m = meanOf(v)
+      const s = sdOf(v)
+      bias2.push((m - p.trueValue) ** 2)
+      variance.push(s * s)
+      mse.push((m - p.trueValue) ** 2 + s * s)
+    }
+    const plain = draws.map((L) => (method === 'clip' ? ips(L, target) : doublyRobust(L, target, model)).value)
+    const plainMse = (meanOf(plain) - p.trueValue) ** 2 + sdOf(plain) ** 2
+    const maxWeight = Math.max(...draws.flatMap((L) => importanceWeights(L, target)))
+    return { method, bias2, variance, mse, plainMse, maxWeight }
+  }, [settled])
+  const { bias2, variance, mse, plainMse, maxWeight } = sweep
+  const best = mse.indexOf(Math.min(...mse))
+  const positive = [...bias2, ...variance, ...mse, plainMse].filter((v) => v > 0)
+  const errRange = useHeldLog(
+    Math.min(...positive) / 1.5,
+    Math.max(...positive) * 1.5,
+    `${values.method}/${values.sharpness}/${values.n}`,
+  )
+  const plainName = sweep.method === 'clip' ? 'IPS (M = ∞)' : 'DR (τ = ∞)'
+  const fade = stale ? 0.45 : 1
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'bias²', x: CAPS, y: bias2.map((v) => (v > 0 ? v : Number.NaN)), colour: t.tab0, opacity: fade },
+            {
+              name: 'variance',
+              x: CAPS,
+              y: variance.map((v) => (v > 0 ? v : Number.NaN)),
+              colour: t.tab1,
+              opacity: fade,
+            },
+            {
+              name: 'MSE',
+              x: CAPS,
+              y: mse.map((v) => (v > 0 ? v : Number.NaN)),
+              colour: t.fg,
+              markers: true,
+              opacity: fade,
+            },
+          ]),
+          ...reference(t, plainMse, 'y', CAP_RANGE, plainName),
+          points([{ name: 'least MSE', x: [CAPS[best]], y: [mse[best]], colour: t.tab2, size: 10 }]),
+        ],
+        {
+          figure: fig,
+          x: { label: values.method === 'clip' ? 'clip M' : 'threshold τ', scale: 'log', limits: CAP_RANGE },
+          y: { label: 'squared error', scale: 'log', limits: errRange },
+        },
+      ),
+    [bias2, variance, mse, plainMse, best, plainName, errRange, values.method, t, fade],
+  )
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
+      title="Clipping trades variance for bias"
+      purpose="Capping the importance weights at M removes the variance of the rare, heavily weighted rounds and adds a bias that grows as M falls; the mean squared error is least in between."
+      controls={
+        <div className="flex w-full flex-col gap-3">
+          <ControlPanel title="1 · logs" columns={4}>
+            <NumberField
+              label="logging sharpness β₀"
+              value={values.sharpness}
+              onChange={(v) => set({ sharpness: v })}
+              min={0}
+              max={6}
+              step={0.1}
+            />
+            <NumberField
+              label="rounds per log n"
+              value={values.n}
+              onChange={(v) => set({ n: v })}
+              min={20}
+              max={20000}
+              step={1}
+              integer
+              ladder={[100, 400, 2000]}
+            />
+            <NumberField
+              label="logs drawn"
+              value={values.logs}
+              onChange={(v) => set({ logs: v })}
+              min={5}
+              max={1000}
+              step={1}
+              integer
+              ladder={[30, 60, 200]}
+            />
+            <NumberField
+              label="seed"
+              value={values.seed}
+              onChange={(v) => set({ seed: v })}
+              min={0}
+              max={20}
+              step={1}
+              integer
+            />
+          </ControlPanel>
+          <ControlPanel title="2 · estimator" columns={3}>
+            <Select label="estimator" value={values.method} options={METHODS} onChange={(v) => set({ method: v })} />
+            {values.method === 'switch' && (
+              <NumberField
+                label="reward model error"
+                value={values.modelError}
+                onChange={(v) => set({ modelError: v })}
+                min={0}
+                max={2}
+                step={0.05}
+              />
+            )}
+            {values.method === 'switch' && (
+              <NumberField
+                label="reward model bias (logit shift)"
+                value={values.modelBias}
+                onChange={(v) => set({ modelBias: v })}
+                min={-1.5}
+                max={1.5}
+                step={0.05}
+              />
+            )}
+          </ControlPanel>
+        </div>
+      }
+      readouts={[
+        { label: 'best M', value: fmt(CAPS[best]) },
+        { label: 'MSE at best M', value: fmt(mse[best]) },
+        { label: `MSE of ${plainName}`, value: fmt(plainMse) },
+        { label: 'largest weight seen', value: fmt(maxWeight) },
+      ]}
+      caption="Squared bias, variance and their sum, the mean squared error, of the estimate over the drawn logs, for each cap (log axes). Above the largest weight nothing is clipped and the curves meet the unclipped estimator's error (dashed). With switch-DR (composed from omai-engine's doublyRobust and directMethod), rounds whose weight exceeds τ fall back on the reward model, so its bias is the model's error on those actions: lower the model error to see the best τ fall. Recomputed when the controls settle."
+    >
+      <ResponsiveChart aspect={720 / 300} build={build} />
+    </FigureFrame>
+  )
+}
+
+// ── 3 · One log ──────────────────────────────────────────────────────────────────────────────────────────────────────
+
+/** A count axis that only grows while its key is unchanged. */
+function useHeldTop(top: number, key: string): number {
+  const [held, setHeld] = useState({ key, top })
+  const next = held.key === key ? Math.max(held.top, top) : top
+  if (held.key !== key || next !== held.top) setHeld({ key, top: next })
+  return next
+}
+
+export function OneLogSpecimen() {
+  const t = useTokens()
+  const { values, set } = useParams({ sharpness: 3, n: 1000, modelError: 0.6, modelBias: 0.5, seed: 0 })
+  const { sharpness, n, modelError, modelBias, seed } = values
+  const problem = useMemo(
+    () =>
+      banditProblem(keyFromPath(0, 'lab', 'ope', 'one', 'problem'), {
+        n,
+        loggingSharpness: sharpness,
+        exploration: 0.02,
+        modelError,
+        modelBias,
+      }),
+    [n, sharpness, modelError, modelBias],
+  )
+  const { est, weights } = useMemo(() => {
+    const log = logBandit(keyFromPath(0, 'lab', 'ope', 'one', 'logs', seed), problem)
+    return { est: estimateAll(log, problem, 5), weights: importanceWeights(log, policiesOf(problem).target) }
+  }, [problem, seed])
+  const logW = useMemo(() => weights.map((w) => Math.log10(Math.max(w, 1e-3))), [weights])
+  const ess = useMemo(() => importanceEss(weights.map((w) => Math.log(w))), [weights])
+  const counts = useMemo(() => {
+    const c = new Array<number>(40).fill(0)
+    for (const v of logW) c[Math.min(39, Math.max(0, Math.floor(((v + 3) / 5.5) * 40)))] += 1
+    return Math.max(...c)
+  }, [logW])
+  const top = useHeldTop(counts * 1.1, String(n))
+  const intervals = ESTIMATORS.map((e) => est[e].interval ?? [est[e].value, est[e].value])
+  const vLow = Math.min(problem.trueValue, ...intervals.map((i) => i[0]))
+  const vHigh = Math.max(problem.trueValue, ...intervals.map((i) => i[1]))
+  const pad = 0.05 * (vHigh - vLow || 1)
+  const vRange = useHeldTop(vHigh + pad, `${n}/${sharpness}/${modelError}/hi`)
+  const vBottom = -useHeldTop(-(vLow - pad), `${n}/${sharpness}/${modelError}/lo`)
+  const buildWeights = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          histogram(logW, { bins: 40, range: [-3, 2.5], name: 'weights', colour: t.tab0, opacity: 0.8 }),
+          ...reference(t, 0, 'x', [0, top], 'w = 1'),
+        ],
+        {
+          figure: fig,
+          legend: false,
+          x: { label: 'log₁₀ importance weight', limits: [-3, 2.5] },
+          y: { label: 'rounds', limits: [0, top] },
+        },
+      ),
+    [logW, top, t],
+  )
+  const buildEstimates = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name: '95% interval',
+              x: ESTIMATORS.flatMap((_, k) => [k, k, Number.NaN]),
+              y: intervals.flatMap(([lo, hi]) => [lo, hi, Number.NaN]),
+              colour: t.tab0,
+              width: 3,
+            },
+          ]),
+          points([
+            {
+              name: 'estimate',
+              x: ESTIMATORS.map((_, k) => k),
+              y: ESTIMATORS.map((e) => est[e].value),
+              colour: t.fg,
+              size: 9,
+            },
+          ]),
+          ...reference(t, problem.trueValue, 'y', [-0.5, ESTIMATORS.length - 0.5], 'true V(π)'),
+        ],
+        {
+          figure: fig,
+          legend: false,
+          x: {
+            label: 'estimator',
+            limits: [-0.5, ESTIMATORS.length - 0.5],
+            ticks: { interval: 1 },
+            format: (v) => (Number.isInteger(v) ? (ESTIMATORS[v] ?? '') : ''),
+          },
+          y: { label: 'V̂(π) with 95% interval', limits: [vBottom, vRange] },
+        },
+      ),
+    [est, intervals, problem, vBottom, vRange, t],
+  )
+  return (
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="One log: its importance weights and five estimates"
       purpose="A log's importance weights π/π₀ show how much of it the target policy can use: a heavy right tail and a small effective sample size mean a few rounds decide the IPS estimate."
-      state={state}
-      readouts={
-        <>
-          <Readout label="true V(π)" value={fmt(p.trueValue)} />
-          <Readout label="logging policy's value" value={fmt(p.loggingValue)} />
-          <Readout label="effective sample size" value={`${fmt(est.IPS.effectiveSampleSize)} of ${n}`} />
-          <Readout label="largest weight" value={fmt(Math.max(...weights))} />
-        </>
+      controls={
+        <ControlPanel title="1 · log" columns={3}>
+          <NumberField
+            label="logging sharpness β₀"
+            value={sharpness}
+            onChange={(v) => set({ sharpness: v })}
+            min={0}
+            max={6}
+            step={0.1}
+          />
+          <NumberField
+            label="rounds n"
+            value={n}
+            onChange={(v) => set({ n: v })}
+            min={20}
+            max={50000}
+            step={1}
+            integer
+            ladder={[200, 1000, 5000]}
+          />
+          <NumberField
+            label="reward model error"
+            value={modelError}
+            onChange={(v) => set({ modelError: v })}
+            min={0}
+            max={2}
+            step={0.05}
+          />
+          <NumberField
+            label="reward model bias (logit shift)"
+            value={modelBias}
+            onChange={(v) => set({ modelBias: v })}
+            min={-1.5}
+            max={1.5}
+            step={0.05}
+          />
+          <NumberField
+            label="log seed"
+            value={seed}
+            onChange={(v) => set({ seed: v })}
+            min={0}
+            max={50}
+            step={1}
+            integer
+          />
+        </ControlPanel>
       }
-      caption="Left: the importance weights of the logged actions (log scale; weights below 10⁻³ are drawn at −3). Right: each estimator's value on this log with its 95% normal interval, against the true value (dashed). Change the log seed to see a fresh log from the same policies: the IPS interval is wide and moves the most."
+      readouts={[
+        { label: 'true V(π)', value: fmt(problem.trueValue) },
+        { label: "logging policy's value", value: fmt(problem.loggingValue) },
+        { label: 'effective sample size', value: `${fmt(ess)} of ${n}` },
+        { label: 'largest weight', value: fmt(Math.max(...weights)) },
+      ]}
+      caption="Left: the importance weights of the logged actions (log scale; weights below 10⁻³ are drawn at −3). Right: each estimator's value on this log with its 95% normal interval, against the true value (dashed). The effective sample size is Kish's (Σw)²/Σw² (omai-engine importanceEss). Change the log seed to see a fresh log from the same policies: the IPS interval is wide and moves the most."
     >
-      <Plots cols={2} widths={[50, 50]}>
-        <Plot x={wAxis} y={countAxis}>
-          <Histogram name="weights" values={logW} bins={40} range={[-3, 2.5]} normalize="count" slot={0} />
-          <Annotation x={0} text="w = 1" dashed />
-        </Plot>
-        <Plot x={estAxis} y={vAxis}>
-          <Segments
-            name="95% interval"
-            segments={ESTIMATORS.map((e, k) => ({ from: [k, est[e].lower] as const, to: [k, est[e].upper] as const }))}
-            width={3}
-          />
-          <Points
-            name="estimate"
-            x={ESTIMATORS.map((_, k) => k)}
-            y={ESTIMATORS.map((e) => est[e].value)}
-            emphasis
-            size={9}
-          />
-          <Annotation y={p.trueValue} text="true V(π)" dashed />
-        </Plot>
-      </Plots>
-    </Figure>
+      <div className="grid grid-cols-2 gap-2">
+        <ResponsiveChart aspect={1.3} build={buildWeights} />
+        <ResponsiveChart aspect={1.3} build={buildEstimates} />
+      </div>
+    </FigureFrame>
   )
 }

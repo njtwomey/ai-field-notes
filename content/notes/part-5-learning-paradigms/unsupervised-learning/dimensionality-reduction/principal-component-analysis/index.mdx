@@ -3,13 +3,13 @@ title: Principal component analysis
 kind: concept
 summary: 'PCA finds orthonormal directions $\uvec_1, \uvec_2, \dots$ of decreasing variance in centred data: the eigenvectors of the sample covariance, or the right singular vectors of the data matrix. Projecting onto the first $k$ maximises retained variance and minimises squared reconstruction error.'
 tags: [dimensionality-reduction, unsupervised, linear-algebra, worked-example]
-aliases: [PCA, principal components, principal axes, Karhunen–Loève transform, Hotelling transform, scree plot, explained variance ratio, principal component scores, loadings]
+aliases: [PCA, principal components, principal axes, Karhunen–Loève transform, Hotelling transform, scree plot, explained variance ratio, principal component scores, loadings, parallel analysis]
 requires: [eigendecomposition, variance-and-covariance, orthogonal-projection]
 partOf: [dimensionality-reduction]
-related: [singular-value-decomposition, spectral-theorem, multidimensional-scaling, latent-semantic-analysis, kernel-principal-component-analysis, random-projections]
-references: [pearson1901, hotelling1933, jolliffe2002, jolliffe2016, eckart1936]
+related: [singular-value-decomposition, spectral-theorem, multidimensional-scaling, latent-semantic-analysis, kernel-principal-component-analysis, random-projections, whitening-and-decorrelation, randomised-and-incremental-principal-component-analysis, sparse-principal-component-analysis, robust-principal-component-analysis]
+references: [pearson1901, hotelling1933, jolliffe2002, jolliffe2016, eckart1936, horn1965]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-11
 ---
 
 import { PcaProjectionExplorer } from './PcaProjectionExplorer'
@@ -129,8 +129,29 @@ $\Xmat_k = \Qmat_k\Sigmamat_k\Vmat_k^\top$, the rank-$k$ matrix closest to $\Xma
 reconstruction-error view restated for the whole data matrix.
 
 The SVD route never forms $\Xmat^\top\Xmat$, whose condition number is the square of that of $\Xmat$, so it is more
-accurate. It costs $O(nd\min(n, d))$. Randomised and iterative methods compute only the top $k$ components, in about
-$O(ndk)$.
+accurate. It costs $O(nd\min(n, d))$.
+
+## Variants of PCA
+
+**Randomised and incremental PCA.** When only the top $k$ components are needed, a randomised SVD multiplies $\Xmat$
+by a random $d \times (k + p)$ matrix, orthonormalises the product, and takes an exact SVD of the small projected
+matrix, in about $O(ndk)$. Incremental PCA updates the components one batch of rows at a time, for data that does not
+fit in memory or arrives as a stream. See
+<NoteLink to="randomised-and-incremental-principal-component-analysis">randomised and incremental PCA</NoteLink>.
+
+**Sparse PCA.** Each principal direction combines all $d$ features. Sparse PCA adds an $\ell_1$ penalty or a
+cardinality constraint on the loadings, so each component uses a few features and can be read as a named group, at
+the cost of variance explained and of orthogonality. See
+<NoteLink to="sparse-principal-component-analysis">sparse PCA</NoteLink>.
+
+**Robust PCA.** Squared error lets a few large corruptions rotate the components. Robust PCA splits the data matrix
+into the sum of a low-rank part and a sparse part, by minimising the nuclear norm of the low-rank part plus a multiple
+of the $\ell_1$ norm of the sparse part. Gross errors in a few entries land in the sparse part instead of bending the
+subspace. See <NoteLink to="robust-principal-component-analysis">robust PCA</NoteLink>.
+
+**Whitening.** Dividing each score by $\sqrt{\lambda_j}$ gives uncorrelated features with unit variance. This PCA
+whitening, and its rotated form ZCA, are covered in
+<NoteLink to="whitening-and-decorrelation">whitening and decorrelation</NoteLink>.
 
 ## Choosing the number of components
 
@@ -140,6 +161,11 @@ $O(ndk)$.
   "scree" of noise.
 - **Kaiser's rule.** On standardised data, keep components with $\lambda_j > 1$: those that explain more than one
   original feature does. It often keeps too many <Cite id="jolliffe2002" />.
+- **Parallel analysis.** Shuffle each feature's values independently across the rows, which keeps every feature's
+  variance and destroys the correlations, and compute the eigenvalues of the shuffled data. Keep the components whose
+  eigenvalue exceeds the average shuffled eigenvalue of the same rank <Cite id="horn1965" />. The shuffled spectrum is
+  what $n$ samples of uncorrelated features give by chance, so parallel analysis corrects Kaiser's rule for sampling
+  noise.
 - **Downstream performance.** When PCA feeds a model, choose $k$ by cross-validating the model.
 
 <ScreePlot />
@@ -195,6 +221,8 @@ $$
 - **Variance is not relevance.** The high-variance directions need not be the ones that predict a target or separate
   classes. <NoteLink to="linear-discriminant-analysis">Linear discriminant analysis</NoteLink> uses the labels instead.
 - **Outliers.** Squared error lets a few extreme points rotate the components toward them.
+  <NoteLink to="robust-principal-component-analysis">Robust PCA</NoteLink> and
+  <NoteLink to="robust-covariance-estimation">robust covariance estimates</NoteLink> limit their influence.
 - **Linear only.** PCA finds a flat subspace. Data on a curved manifold needs a nonlinear method such as
   <NoteLink to="isomap">Isomap</NoteLink> or
   <NoteLink to="t-distributed-stochastic-neighbour-embedding">t-SNE</NoteLink>.

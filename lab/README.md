@@ -1,8 +1,8 @@
-# aifn lab
+# omai lab
 
-A standalone app for exploring the aifn engine: every module's specimens, each a page of figures. It imports the released
-packages `aifn-compute`, `aifn-methods` and `aifn-render` by name, its own folder through `@lab/*`, and third-party
-packages only (`make lab-check` enforces the boundary). Where it needs an engine internal that the packages do not
+A standalone app for exploring the omai engine: every module's specimens, each a page of figures. It imports the released
+packages `omai-engine` and `omai-render` by name, its own folder through `@lab/*`, and third-party packages only
+(`make lab-check` enforces the boundary). Where it needs an engine internal that the packages do not
 export, it keeps a small local copy in `src/drawing/` until the engine exports it.
 
 | Command          | What it does                                                                            |

@@ -1,17 +1,9 @@
-import { useMemo } from 'react'
-import {
-  Curve,
-  Figure,
-  float,
-  formatNumber,
-  Handle,
-  int,
-  Plot,
-  Readout,
-  slider,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { DraggableLine, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { fitRange, useHeldRange } from '../../_shared/figure-helpers'
 
 const MAX_DAYS = 56
 
@@ -25,57 +17,108 @@ function averageEffect(t0: number, tInf: number, lambda: number, T: number): num
  * after T days is the average of the daily effect over those days.
  */
 export function NoveltyDecay() {
-  const state = useFigureState({
-    days: int(14, { min: 1, max: MAX_DAYS, step: 1, label: 'experiment length T (days)' }),
-    t0: float(5, { min: -5, max: 10, step: 0.5, label: 'initial effect τ₀ (%)' }),
-    tInf: float(1, { min: -5, max: 5, step: 0.5, label: 'long-run effect τ∞ (%)' }),
-    lambda: slider(0.5, 14, 3, { step: 0.5, label: 'time constant λ (days)' }),
-  })
+  const t = useTokens()
+  const { values, set } = useParams({ days: 14, t0: 5, tInf: 1, lambda: 3 })
+  const { days, t0, tInf, lambda } = values
 
-  const series = useMemo(() => {
+  const curves = useMemo(() => {
     const ts = Array.from({ length: MAX_DAYS * 4 + 1 }, (_, i) => i / 4)
-    const later = ts.filter((t) => t > 0)
-    return [
-      {
-        name: 'effect on day t',
-        x: ts,
-        y: ts.map((t) => state.tInf + (state.t0 - state.tInf) * Math.exp(-t / state.lambda)),
-        slot: 0,
-      },
-      {
-        name: 'estimate from days 0 to t',
-        x: later,
-        y: later.map((t) => averageEffect(state.t0, state.tInf, state.lambda, t)),
-        slot: 1,
-      },
-      { name: 'long-run effect', x: [0, MAX_DAYS], y: [state.tInf, state.tInf], emphasis: true, dashed: true },
-    ] as const
-  }, [state.t0, state.tInf, state.lambda])
+    const later = ts.filter((v) => v > 0)
+    return {
+      ts,
+      effect: ts.map((v) => tInf + (t0 - tInf) * Math.exp(-v / lambda)),
+      later,
+      estimate: later.map((v) => averageEffect(t0, tInf, lambda, v)),
+    }
+  }, [t0, tInf, lambda])
 
-  const estimate = averageEffect(state.t0, state.tInf, state.lambda, state.days)
+  const estimate = averageEffect(t0, tInf, lambda, days)
 
-  const xAxis = useAxis({ label: 'days since first exposure', range: [0, MAX_DAYS] })
-  const yAxis = useAxis({ label: 'treatment effect (%)', hold: 'union' })
+  const yRange = useHeldRange(fitRange([...curves.effect, ...curves.estimate, tInf]))
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'effect on day t', x: curves.ts, y: curves.effect, colour: t.tab0, width: 2 },
+            { name: 'estimate from days 0 to t', x: curves.later, y: curves.estimate, colour: t.tab1, width: 2 },
+            { name: 'long-run effect', x: [0, MAX_DAYS], y: [tInf, tInf], colour: t.fg, dash: 'dashed', width: 2 },
+          ]),
+        ],
+        {
+          figure: fig,
+          x: { label: 'days since first exposure', limits: [0, MAX_DAYS] },
+          y: { label: 'treatment effect (%)', limits: yRange },
+        },
+      ),
+    [curves, tInf, yRange, t],
+  )
+
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="A decaying effect and the estimate it produces"
-      state={state}
       caption="The treatment effect on a user t days after first exposure moves from τ₀ to the long-run value τ∞ with time constant λ. With τ₀ above τ∞ it is a novelty effect; below, a primacy effect. An experiment that runs for T days and averages over them reports the second curve, which approaches τ∞ only slowly, as λ/T. Drag the line labelled T, or use its slider, to change the experiment's length."
-
-      readouts={
+      controls={
         <>
-          <Readout label="estimate after T days (%)" value={formatNumber(estimate)} />
-          <Readout label="long-run effect (%)" value={formatNumber(state.tInf)} />
-          <Readout label="bias (points)" value={formatNumber(estimate - state.tInf)} />
+          <NumberField
+            label="experiment length T (days)"
+            value={days}
+            onChange={(v) => set({ days: v })}
+            min={1}
+            max={MAX_DAYS}
+            step={1}
+            integer
+          />
+          <NumberField
+            label="initial effect τ₀ (%)"
+            value={t0}
+            onChange={(v) => set({ t0: v })}
+            min={-5}
+            max={10}
+            step={0.5}
+          />
+          <NumberField
+            label="long-run effect τ∞ (%)"
+            value={tInf}
+            onChange={(v) => set({ tInf: v })}
+            min={-5}
+            max={5}
+            step={0.5}
+          />
+          <NumberField
+            label="time constant λ (days)"
+            value={lambda}
+            onChange={(v) => set({ lambda: v })}
+            min={0.5}
+            max={14}
+            step={0.5}
+          />
         </>
       }
+      readouts={[
+        { label: 'estimate after T days (%)', value: formatNumber(estimate) },
+        { label: 'long-run effect (%)', value: formatNumber(tInf) },
+        { label: 'bias (points)', value: formatNumber(estimate - tInf) },
+      ]}
     >
-      <Plot x={xAxis} y={yAxis} height={300}>
-        <Curve {...series[0]} />
-        <Curve {...series[1]} />
-        <Curve {...series[2]} />
-        <Handle kind="x" at={state.days} label="T" onDrag={(x) => state.set('days', Math.round(x))} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart
+        aspect={720 / 300}
+        narrowAspect={1.4}
+        build={build}
+        overlay={
+          <DraggableLine
+            axis="x"
+            value={days}
+            onChange={(x) => set({ days: Math.min(MAX_DAYS, Math.max(1, Math.round(x))) })}
+            min={1}
+            max={MAX_DAYS}
+            step={1}
+            label="T"
+          />
+        }
+      />
+    </FigureFrame>
   )
 }

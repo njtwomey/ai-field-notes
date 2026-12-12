@@ -2,27 +2,135 @@
 title: 'Conformalised quantile regression'
 kind: technique
 summary: 'Conformalised quantile regression fits lower and upper quantile models, measures on a held-out calibration set how far targets fall outside that band, and widens or narrows the band by the corresponding quantile, so coverage is at least $1 - \alpha$ in finite samples.'
-tags: [regression, quantile-regression, uncertainty, conformal-prediction]
+tags: [regression, quantile-regression, uncertainty, conformal-prediction, worked-example]
 aliases: ['CQR']
 requires: [quantile-regression, conformal-prediction]
-related: [quantile-regression-forests-and-gradient-boosting, heteroscedastic-regression]
-references: []
-status: stub
-updated: 2026-10-17
+related: [quantile-regression-forests-and-gradient-boosting, heteroscedastic-regression, prediction-intervals, quantile-calibration]
+references: [romano2019, angelopoulos2021, lei2018]
+status: draft
+updated: 2026-12-11
 ---
 
+import { CqrCoverage } from './CqrCoverage'
+
 <Definition>
-To be written.
+**Conformalised quantile regression** (<Gloss name="cqr" />) turns a pair of quantile regressors $\hat q_{\text{lo}}$
+and $\hat q_{\text{hi}}$, fitted at levels $\alpha/2$ and $1 - \alpha/2$, into a prediction interval with finite-sample
+coverage. On $m$ calibration points not used for fitting it computes the scores
+$E_i = \max\paren{\hat q_{\text{lo}}(\xvec_i) - y_i,\ y_i - \hat q_{\text{hi}}(\xvec_i)}$, takes $\hat Q$, the
+$\lceil (m + 1)(1 - \alpha) \rceil$-th smallest score, and predicts
+$C(\xvec) = \brack{\hat q_{\text{lo}}(\xvec) - \hat Q,\ \hat q_{\text{hi}}(\xvec) + \hat Q}$. If the calibration points
+and the test point are exchangeable, $\prob\paren{y \in C(\xvec)} \ge 1 - \alpha$ <Cite id="romano2019" />.
 </Definition>
 
 ## Problem
 
+A <NoteLink to="quantile-regression">quantile regression</NoteLink> band adapts to the data: it is wide where the noise
+is large and narrow where it is small. But nothing guarantees its coverage. The two quantile models are fitted to the
+training points and judged against new ones, so with few points or a flexible model they hug the training data and cover
+new points less often than advertised. A misspecified model, such as a straight line through a curved quantile, can miss
+in either direction.
+
+<NoteLink to="conformal-prediction">Split conformal prediction</NoteLink> with the absolute-residual score
+$\abs{y - \hat\mu(\xvec)}$ has the opposite profile. It guarantees coverage of at least $1 - \alpha$ for any model and
+any distribution, given exchangeable data, but its interval $\hat\mu(\xvec) \pm \hat q$ has the same width everywhere
+<Cite id="lei2018" />. Where the noise grows with $\xvec$, it over-covers in the quiet region and under-covers in the
+noisy one. CQR keeps the adaptive shape of the quantile band and adds the conformal guarantee.
+
 ## Mechanism
+
+1. **Split.** Divide the labelled data into a proper training set and a calibration set of $m$ points.
+2. **Fit.** Fit $\hat q_{\text{lo}}$ and $\hat q_{\text{hi}}$ on the training set at levels $\alpha/2$ and
+   $1 - \alpha/2$, with any quantile method: linear quantile regression,
+   <NoteLink to="quantile-regression-forests-and-gradient-boosting">quantile forests or quantile boosting</NoteLink>, or
+   a neural network with pinball losses.
+3. **Score.** For each calibration point compute
+   $E_i = \max\paren{\hat q_{\text{lo}}(\xvec_i) - y_i,\ y_i - \hat q_{\text{hi}}(\xvec_i)}$. A point inside the band
+   gets a negative score, minus its distance to the nearer edge. A point outside gets a positive score, its distance
+   beyond the edge it crossed.
+4. **Calibrate.** Let $\hat Q$ be the $k$-th smallest score, with $k = \lceil (m + 1)(1 - \alpha) \rceil$.
+5. **Predict.** Return $C(\xvec) = \brack{\hat q_{\text{lo}}(\xvec) - \hat Q,\ \hat q_{\text{hi}}(\xvec) + \hat Q}$.
+
+**Why it covers.** A test pair $(\xvec, y)$ lies in $C(\xvec)$ exactly when $y \ge \hat q_{\text{lo}}(\xvec) - \hat Q$
+and $y \le \hat q_{\text{hi}}(\xvec) + \hat Q$, which is when its own score
+$E = \max\paren{\hat q_{\text{lo}}(\xvec) - y,\ y - \hat q_{\text{hi}}(\xvec)}$ is at most $\hat Q$. The quantile models
+were fitted without the calibration and test points, so the $m + 1$ scores are exchangeable, and the rank of the test
+score among them is uniform on $\set{1, \dots, m + 1}$ when there are no ties. The test score is at most the $k$-th
+smallest calibration score with probability $k/(m + 1) \ge 1 - \alpha$. With continuous scores the coverage is also
+below $1 - \alpha + 1/(m + 1)$ <Cite id="romano2019" />. The <NoteLink to="conformal-prediction">conformal
+prediction</NoteLink> note gives the rank argument in full.
+
+**The correction can have either sign.** If the quantile band under-covers the calibration points, more than $\alpha m$
+scores are positive and $\hat Q > 0$ widens the band. If it over-covers, $\hat Q < 0$ narrows it. The same constant
+moves both edges at every $\xvec$, so the band keeps the shape the quantile models gave it.
+
+**Asymmetric version.** Scoring the two edges separately, $E^{\text{lo}}_i = \hat q_{\text{lo}}(\xvec_i) - y_i$ and
+$E^{\text{hi}}_i = y_i - \hat q_{\text{hi}}(\xvec_i)$, and calibrating each at level $\alpha/2$ controls the miss rate
+below and above the band separately. Each tail then has miss probability at most $\alpha/2$, and the band covers with
+probability at least $1 - \alpha$ <Cite id="romano2019" />. It is useful when the noise is skewed and the two edges err
+by different amounts.
 
 ## Worked example
 
+Take $\alpha = 0.2$ and $m = 9$ calibration points. Then $k = \lceil 10 \times 0.8 \rceil = 8$. The fitted quantile
+models give these edges:
+
+| $i$ | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| $\hat q_{\text{lo}}(\xvec_i)$ | 1.0 | 1.2 | 0.8 | 1.5 | 2.0 | 1.1 | 2.2 | 0.9 | 1.7 |
+| $\hat q_{\text{hi}}(\xvec_i)$ | 2.0 | 2.4 | 1.8 | 2.5 | 3.2 | 2.1 | 3.0 | 2.3 | 2.9 |
+| $y_i$ | 1.4 | 2.6 | 0.5 | 2.0 | 3.7 | 1.9 | 1.1 | 1.6 | 2.9 |
+| $E_i$ | $-0.4$ | $0.2$ | $0.3$ | $-0.5$ | $0.5$ | $-0.2$ | $1.1$ | $-0.7$ | $0.0$ |
+
+**Scores.** For point 2, $\hat q_{\text{lo}} - y = -1.4$ and $y - \hat q_{\text{hi}} = 0.2$, so $E_2 = 0.2$: the target
+is 0.2 above the band. For point 4 both differences are $-0.5$: the target sits in the middle of the band, 0.5 from each
+edge. Point 9 lies exactly on the upper edge and scores 0.
+
+**Raw coverage.** The raw band contains the points with $E_i \le 0$: points 1, 4, 6, 8 and 9, five of nine. An 80% band
+that covers 56% of the calibration points is too narrow.
+
+**Correction.** The sorted scores are $-0.7, -0.5, -0.4, -0.2, 0.0, 0.2, 0.3, 0.5, 1.1$. The eighth is $\hat Q = 0.5$.
+Widening both edges by 0.5 brings in every calibration point except point 7, which lies 1.1 below its band.
+
+**Prediction.** A new input with $\hat q_{\text{lo}}(\xvec) = 1.4$ and $\hat q_{\text{hi}}(\xvec) = 2.6$ gets the
+interval $[0.9, 3.1]$. Over random draws of the calibration set and the test point, such intervals cover at least 80%
+and, with continuous scores, less than 90% of test targets.
+
+<CqrCoverage />
+
 ## Cost
+
+The fit costs what the quantile models cost. Calibration scores $m$ points, two predictions each, and selects one order
+statistic, $O(m \log m)$. Prediction adds a constant to each edge. The real cost is data: the $m$ calibration points are
+not used for fitting. With a few hundred calibration points the coverage of a single calibration set varies by about
+$\sqrt{\alpha(1 - \alpha)/m}$, which is 0.03 for $\alpha = 0.1$ and $m = 100$ <Cite id="angelopoulos2021" />.
+Cross-conformal and jackknife+ variants reuse every point for both roles at the price of refitting the models once per
+fold. MAPIE and omai's `conformalizedQuantileRegressor` implement the split version.
 
 ## Trade-offs
 
+- **Against raw quantile regression.** CQR guarantees marginal coverage and costs the calibration split. When the
+  quantile model is already well calibrated, $\hat Q$ is near zero and CQR changes little.
+- **Against the absolute-residual score.** Both cover at least $1 - \alpha$. CQR's band adapts its width to $\xvec$
+  through the quantile models, which gives shorter intervals and more even coverage across $\xvec$ when the noise is
+  heteroscedastic. With constant noise the two are similar.
+- **Against a normalised residual score.** The score $\abs{y - \hat\mu(\xvec)}/\hat\sigma(\xvec)$, with a
+  <NoteLink to="heteroscedastic-regression">variance model</NoteLink> $\hat\sigma$, also adapts. It needs a mean and a
+  scale model instead of two quantile models, and its band is symmetric about $\hat\mu$, while CQR's can be skewed.
+- **Symmetric or asymmetric scores.** The asymmetric version controls each tail but calibrates each edge on half the
+  miss budget, so it gives slightly wider bands for the same $m$.
+
 ## Pitfalls
+
+- **Exchangeability.** <NoteLink to="time-series">Time series</NoteLink>, data with drift and a test population that
+  differs from the calibration population break the guarantee. Calibrate on recent data or use weighted conformal
+  methods.
+- **Marginal, not conditional, coverage.** The guarantee averages over $\xvec$. Some regions can still be under-covered
+  when the quantile models fit them badly; CQR only spreads one constant correction over all of them.
+- **Reusing the calibration set.** Choosing the model, the quantile levels or $\alpha$ by looking at calibration
+  coverage makes the scores depend on the calibration data, and the guarantee no longer holds. Make those choices on the
+  training split.
+- **Crossing edges.** If $\hat q_{\text{lo}}(\xvec) > \hat q_{\text{hi}}(\xvec)$ somewhere, a negative $\hat Q$ can
+  produce an empty interval there. Sort the two edges before calibrating.
+- **Small calibration sets.** When $k > m$, which happens for $\alpha < 1/(m + 1)$, the interval must be the whole line.
+  With $m = 9$ the smallest usable $\alpha$ is $0.1$.

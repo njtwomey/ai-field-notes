@@ -1,196 +1,204 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo } from 'react'
+import { cartesian, heatmap, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  ControlRow,
-  Curve,
-  Figure,
+  FigureFrame,
+  NumberField,
   Player,
-  Plot,
-  Plots,
-  Points,
-  Raster,
-  Readout,
+  ResponsiveChart,
   Select,
-  formatNumber,
-  useAxis,
-} from 'aifn-render'
-import { normals, stream } from 'aifn-compute/foundation/random'
-import { mul, toFlat } from 'aifn-compute/foundation/tensor'
+  useParams,
+  usePlayback,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import palette from '@design/palette.json'
+import { odeint, rk4 } from 'omai-engine/dynamics/ode'
+import { foldIn, Generator, keyFromPath } from 'omai-engine/random'
 import {
   ddimSampler,
-  gaussianMixtureData,
-  linearSchedule,
-  mixtureLogDensity,
-  mixtureNoisePredictor,
-  probabilityFlowSampler,
-  reverseSdeSampler,
+  discreteSchedule,
+  gaussianMixtureTruth,
+  linearBetas,
+  probabilityFlow,
+  reverseSde,
+  sdeint,
   vpSde,
   type SamplerState,
-} from 'aifn-methods/generative/diffusion'
+} from 'omai-engine/stochastic'
+import { exp, linspace, toArray, toFlat, type Value } from 'omai-engine/tensor'
+import { nullTracer, startRun, stepContext } from 'omai-engine/trace'
 
-const MIXTURE = gaussianMixtureData(
-  [0.35, 0.35, 0.3],
-  [
+/** Three isotropic components (standard deviations 0.25, 0.25 and 0.3); the truth gives the exact noised score. */
+const MIXTURE = gaussianMixtureTruth({
+  weights: [0.35, 0.35, 0.3],
+  means: [
     [-1.2, -1.0],
     [1.2, -0.8],
     [0.0, 1.4],
   ],
-  [0.25, 0.25, 0.3],
-)
+  stds: [0.25, 0.25, 0.3],
+})
 
 const G = 32
 const GX = Array.from({ length: G }, (_, i) => -3 + (6 * (i + 0.5)) / G)
+const GRID_ROWS = GX.flatMap((y) => GX.map((x) => [x, y]))
 
 const SDE = vpSde()
+const VP = SDE.schedule
+const score = (t: number, y: Value) => MIXTURE.score(y, VP, t)
 const T = 100
-const SCHEDULE = linearSchedule(T, { betaStart: 0.1 / T, betaEnd: 20 / T })
+/** DDPM's discrete schedule of T steps (betas 0.1 / T to 20 / T), step k at time k / T. */
+const SCHEDULE = discreteSchedule(linearBetas(T, { start: 0.1 / T, end: 20 / T }))
+const STEPS = 30
+/** The continuous samplers run from t = 1 to t = END (the score is singular at t = 0) in STEPS equal steps. */
+const END = 1e-3
+const TIMES = toFlat(linspace(1, END, STEPS + 1))
+/** DDIM's levels: STEPS evenly spaced whole steps from T down to 1, then 0, as times on the schedule's axis. */
+const DDIM_TIMES = [...Array.from({ length: STEPS }, (_, i) => Math.round(T - (i * (T - 1)) / (STEPS - 1)) / T), 0]
+const STEP_KEY = keyFromPath(0, 'sampler-stepping')
+
+type Sampler = 'ode' | 'sde' | 'ddim'
+const SAMPLERS: { value: Sampler; label: string }[] = [
+  { value: 'ode', label: 'probability flow ODE (RK4)' },
+  { value: 'sde', label: 'reverse VP SDE (Euler–Maruyama)' },
+  { value: 'ddim', label: 'DDIM (η = 0)' },
+]
 
 export function ScoreBasedExplorer() {
-  const [samplerChoice, setSamplerChoice] = useState<'ode' | 'sde' | 'ddim'>('ode')
-  const [numParticles, setNumParticles] = useState(40)
-  const [stepIndex, setStepIndex] = useState(0)
+  const tokens = useTokens()
+  const { values, set } = useParams({ sampler: 'ode' as Sampler, particles: 40 })
+  const samplerChoice = values.sampler
+  const numParticles = values.particles
 
   // Pre-generate reverse trajectories from noise t=1 down to t=0
-  const trajectories = useMemo(() => {
-    const s = stream('score-particles')
-    const points = mul(normals(s, [numParticles, 2]), 1.0)
-    const predictor = mixtureNoisePredictor(MIXTURE)
+  // Every sampler starts from the same draw from N(0, I); each entry is the particles [n][2] after a step.
+  const trajectories = useMemo((): number[][][] => {
+    const points = new Generator(keyFromPath(0, 'score-particles')).normal([numParticles, 2])
 
-    let sampler
     if (samplerChoice === 'ode') {
-      sampler = probabilityFlowSampler(predictor, SDE, { steps: 30, method: 'rk4' })
-    } else if (samplerChoice === 'sde') {
-      sampler = reverseSdeSampler(predictor, SDE, { steps: 30 })
-    } else {
-      sampler = ddimSampler(predictor, SCHEDULE, { steps: 30, eta: 0 })
+      // The probability-flow ODE by classical RK4 in equal steps of time.
+      const ys = odeint(probabilityFlow(SDE, score), points, TIMES, { method: rk4({ dt: (1 - END) / STEPS }) })
+      return toArray(ys) as number[][][]
     }
-
-    const runnerStream = stream('sampler-stepping')
-    let state = sampler.init({ x: points }, runnerStream)
-    const states: SamplerState[] = [state]
-    const isDone = sampler.done ?? ((st: SamplerState) => st.t >= 30)
-    while (!isDone(state)) {
-      state = sampler.step(state, { stream: runnerStream, t: state.t })
-      states.push(state)
+    if (samplerChoice === 'sde') {
+      // The reverse-time SDE by Euler-Maruyama, in the time s = 1 - t.
+      const paths = sdeint(
+        STEP_KEY,
+        reverseSde(SDE, score, 1),
+        points,
+        TIMES.map((t) => 1 - t),
+        { method: 'euler' },
+      )
+      const values = toArray(paths.values) as number[][][]
+      return TIMES.map((_, k) => values.map((path) => path[k]))
+    }
+    // DDIM (eta = 0) on the discrete schedule, stepped by hand from the shared start.
+    const sampler = ddimSampler({
+      schedule: SCHEDULE,
+      model: MIXTURE.model(SCHEDULE, 'epsilon'),
+      shape: [numParticles, 2],
+      steps: STEPS,
+      times: DDIM_TIMES,
+    })
+    const run = startRun(nullTracer, { name: sampler.name, seed: null, config: sampler.config })
+    let state: SamplerState = { ...sampler.init(STEP_KEY), x: points, x0Hat: points }
+    const states = [toArray(state.x) as number[][]]
+    for (let t = 0; t < STEPS; t++) {
+      state = sampler.step(state, stepContext(t, foldIn(STEP_KEY, t), run))
+      states.push(toArray(state.x) as number[][])
     }
     return states
   }, [samplerChoice, numParticles])
 
   const numSteps = trajectories.length
-  const currentStep = Math.min(stepIndex, Math.max(0, numSteps - 1))
+  const playback = usePlayback(Math.max(1, numSteps), { fps: 60 })
+  const { pause, seek } = playback
+  useEffect(() => {
+    pause()
+    seek(0)
+  }, [trajectories, pause, seek])
+  const currentStep = Math.min(playback.frame, Math.max(0, numSteps - 1))
   const currentT = numSteps > 1 ? 1 - currentStep / (numSteps - 1) : 0
 
-  // Points at the current step
-  const currentPoints = useMemo(() => {
-    if (!trajectories[currentStep]) return { x: [], y: [] }
-    const flat = toFlat(trajectories[currentStep].x)
-    const n = flat.length / 2
-    const xs: number[] = []
-    const ys: number[] = []
-    for (let i = 0; i < n; i++) {
-      xs.push(flat[2 * i])
-      ys.push(flat[2 * i + 1])
-    }
-    return { x: xs, y: ys }
-  }, [trajectories, currentStep])
-
   // Continuous smoothed density raster p_t(x)
-  const densityRaster = useMemo(() => {
-    const meanS = SDE.meanScale(currentT)
-    const stdS = SDE.std(currentT)
-    const gridPoints: number[] = []
-    for (let i = 0; i < G; i++) {
-      for (let j = 0; j < G; j++) {
-        gridPoints.push(GX[j], GX[i])
-      }
-    }
-    const gridTensor = mul(normals(stream(1), [G * G, 2]), 0) // allocate shape
-    const dataFlat = toFlat(gridTensor)
-    for (let k = 0; k < gridPoints.length; k++) dataFlat[k] = gridPoints[k]
-
-    const logp = toFlat(mixtureLogDensity(MIXTURE, gridTensor, meanS, stdS))
-
-    const m: number[][] = []
-    for (let i = 0; i < G; i++) {
-      const row: number[] = []
-      for (let j = 0; j < G; j++) {
-        row.push(Math.exp(logp[i * G + j]))
-      }
-      m.push(row)
-    }
-    return m
+  const densityLayer = useMemo(() => {
+    const p = toFlat(exp(MIXTURE.logDensity(GRID_ROWS, VP, currentT)))
+    const z = GX.map((_, i) => p.slice(i * G, (i + 1) * G))
+    return heatmap(z, { x: GX, y: GX, ramp: palette.sequential, label: 'p_t(x)' })
   }, [currentT])
 
-  // Particle path history for trace lines
-  const pathLines = useMemo(() => {
-    const lines: { x: number[]; y: number[] }[] = []
+  // Particle path history for trace lines, as one curve broken by NaN
+  const paths = useMemo(() => {
+    const x: number[] = []
+    const y: number[] = []
     const P = Math.min(15, numParticles)
     for (let p = 0; p < P; p++) {
-      const px: number[] = []
-      const py: number[] = []
       for (let s = 0; s <= currentStep; s++) {
-        const flat = toFlat(trajectories[s].x)
-        px.push(flat[2 * p])
-        py.push(flat[2 * p + 1])
+        x.push(trajectories[s][p][0])
+        y.push(trajectories[s][p][1])
       }
-      lines.push({ x: px, y: py })
+      x.push(NaN)
+      y.push(NaN)
     }
-    return lines
+    return { x, y }
   }, [trajectories, currentStep, numParticles])
 
-  const plotX = useAxis({ label: 'x₁', range: [-3, 3] })
-  const plotY = useAxis({ label: 'x₂', range: [-3, 3] })
+  const build = useCallback(
+    (fig: Figure) => {
+      const rows = trajectories[currentStep] ?? []
+      return cartesian(
+        [
+          densityLayer,
+          lines([{ ...paths, colour: tokens.tab0, width: 1, opacity: 0.45 }]),
+          ...(rows.length > 0
+            ? [points([{ x: rows.map((p) => p[0]), y: rows.map((p) => p[1]), colour: tokens.tab1, size: 6 }])]
+            : []),
+        ],
+        {
+          figure: fig,
+          x: { label: 'x₁', limits: [-3, 3] },
+          y: { label: 'x₂', limits: [-3, 3] },
+        },
+      )
+    },
+    [densityLayer, paths, trajectories, currentStep, tokens],
+  )
 
   return (
-    <Figure
-      title="Score-Based Generative Diffusion & Probability Flow ODE"
-      purpose="Visualise continuous-time reverse SDE sampling, Probability Flow ODE determinism, and exact time-dependent density evolution."
-      caption={
-        'Interactive score-based reverse diffusion (Song et al., 2021). As time reverses from t = 1 (pure isotropic Gaussian noise) to t = 0 (data manifold), particles flow towards high-density mixture modes under the exact score field ∇log p_t(x). The Probability Flow ODE integrates deterministically along smooth trajectories, while reverse SDE injects Brownian noise at each Euler–Maruyama step.'
+    <FigureFrame
+      width="fill"
+      height="auto"
+      title="Reverse-time sampling with the exact score: SDE, probability flow ODE and DDIM"
+      purpose="All three samplers carry the same Gaussian noise to the three-component mixture by following its score; the SDE adds fresh noise at every step, the ODE and DDIM do not."
+      caption={`Particles drawn once from N(0, I) at t = 1 are carried to t ≈ 0 by the chosen sampler in ${STEPS} steps, using the exact score of a three-component Gaussian mixture under the variance-preserving SDE (β from 0.1 to 20), so no network is trained. Background: the noised density p_t at the played time. The probability flow ODE (classical RK4, four score evaluations a step) and DDIM (η = 0, on a 100-step discrete schedule) are deterministic and travel smooth paths; the reverse SDE (Euler–Maruyama) injects fresh noise at every step, so its paths jitter. Paths are drawn for up to 15 particles.`}
+      playback={playback}
+      controls={
+        <div className="flex w-full flex-col gap-3">
+          <div className="flex flex-wrap gap-3">
+            <Select label="sampler" value={samplerChoice} options={SAMPLERS} onChange={(v) => set({ sampler: v })} />
+            <NumberField
+              label="particles"
+              value={numParticles}
+              onChange={(v) => set({ particles: v })}
+              min={5}
+              max={120}
+              step={1}
+              integer
+              ladder={[20, 40, 80]}
+            />
+          </div>
+          <Player controller={playback} stamp={(f) => `step ${f} / ${Math.max(1, numSteps - 1)}`} />
+        </div>
       }
+      readouts={[
+        { label: 'time t', value: formatNumber(Number(currentT.toFixed(2))) },
+        { label: 'noise scale σ(t)', value: formatNumber(Number(VP.sigma(currentT).toFixed(3))) },
+        { label: 'signal scale α(t)', value: formatNumber(Number(VP.alpha(currentT).toFixed(3))) },
+        { label: 'step', value: `${currentStep} / ${Math.max(1, numSteps - 1)}` },
+      ]}
     >
-      <ControlRow label="Diffusion setup">
-        <Select
-          label="Reverse trajectory integrator"
-          value={samplerChoice}
-          options={[
-            { value: 'ode', label: 'Probability Flow ODE (deterministic RK4)' },
-            { value: 'sde', label: 'Continuous Reverse VP SDE (Euler–Maruyama)' },
-            { value: 'ddim', label: 'DDIM (deterministic η = 0)' },
-          ]}
-          onChange={(v) => setSamplerChoice(v as 'ode' | 'sde' | 'ddim')}
-        />
-        <Select
-          label="Particle count"
-          value={String(numParticles)}
-          options={[
-            { value: '20', label: '20 particles' },
-            { value: '40', label: '40 particles' },
-            { value: '80', label: '80 particles' },
-          ]}
-          onChange={(v) => setNumParticles(Number(v))}
-        />
-      </ControlRow>
-
-      <ControlRow label="Reverse time progression">
-        <Player count={Math.max(1, numSteps)} value={currentStep} onChange={setStepIndex} />
-      </ControlRow>
-
-      <Plots>
-        <Plot x={plotX} y={plotY} title="State space: evolving smoothed density p_t(x) & particle flows">
-          <Raster x={GX} y={GX} z={densityRaster} scale="sequential" />
-          {pathLines.map((line, idx) => (
-            <Curve key={idx} x={line.x} y={line.y} slot={0} thin={true} />
-          ))}
-          <Points x={currentPoints.x} y={currentPoints.y} slot={1} size={6} />
-        </Plot>
-      </Plots>
-
-      <ControlRow label="Diffusion time state">
-        <Readout label="Continuous time t" value={formatNumber(Number(currentT.toFixed(2)))} />
-        <Readout label="Noise std σ(t)" value={formatNumber(Number(SDE.std(currentT).toFixed(3)))} />
-        <Readout label="Signal scale s(t)" value={formatNumber(Number(SDE.meanScale(currentT).toFixed(3)))} />
-        <Readout label="Step" value={`${currentStep} / ${Math.max(1, numSteps - 1)}`} />
-      </ControlRow>
-    </Figure>
+      <ResponsiveChart aspect={720 / 280} narrowAspect={1.1} build={build} />
+    </FigureFrame>
   )
 }

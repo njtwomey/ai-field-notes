@@ -1,6 +1,10 @@
 import type { ReactNode } from 'react'
-import { MathText } from 'aifn-render/diagram'
-import { Tex } from 'aifn-render/layout'
+import { Tex } from 'omai-render/react'
+
+/** Text with inline `$…$` maths: the odd pieces of a split on `$` are TeX. */
+function MathText({ text }: { text: string }) {
+  return <>{text.split('$').map((piece, i) => (i % 2 === 1 ? <Tex key={i}>{piece}</Tex> : piece))}</>
+}
 
 /** A paragraph with inline `$…$` maths, optionally opening with a bold lead. */
 function P({ children, lead }: { children: string; lead?: string }) {

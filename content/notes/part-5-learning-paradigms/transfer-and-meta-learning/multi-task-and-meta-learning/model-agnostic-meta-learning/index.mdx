@@ -2,27 +2,206 @@
 title: 'Model-agnostic meta-learning'
 kind: technique
 summary: 'MAML learns an initialisation $\thetavec$ from which a few gradient steps on a new task''s support set give low loss on its query set. The outer gradient passes through the inner steps and contains Hessian-vector products; first-order MAML drops them, and iMAML obtains them implicitly.'
-tags: [meta-learning, few-shot-learning, worked-example]
-aliases: ['MAML', 'first-order MAML', 'FOMAML', 'iMAML', 'implicit MAML', 'ANIL']
+tags: [meta-learning, few-shot-learning, optimisation, worked-example]
+aliases: ['MAML', 'first-order MAML', 'FOMAML', 'iMAML', 'implicit MAML', 'ANIL', 'MAML++']
 requires: [meta-learning, backpropagation, hessian]
-related: [reptile, few-shot-learning-evaluation]
-references: []
-status: stub
-updated: 2026-10-17
+related: [reptile, few-shot-learning-evaluation, comparing-few-shot-learning-methods, metric-based-few-shot-learning, hierarchical-bayesian-transfer, bayesian-meta-learning, jacobian-vector-products-and-higher-order-derivatives]
+references: [finn2017maml, nichol2018reptile, rajeswaran2019imaml, raghu2020anil, antoniou2019maml, grant2018, hospedales2021]
+status: draft
+updated: 2026-12-11
 ---
 
+import { MamlLandscape } from './MamlLandscape'
+import { MamlLoopDiagram } from './MamlLoopDiagram'
+
 <Definition>
-To be written.
+**Model-agnostic meta-learning** (MAML) learns an initialisation $\thetavec \in \reals^P$ of a model's $P$ parameters
+such that $k$ steps of <NoteLink to="gradient-descent">gradient descent</NoteLink> of size $\alpha$ on the support set
+$\Dcal_i^{\text{tr}}$ of a new task $\Tcal_i$ reach parameters $\phivec_i$ with low loss on the task's query set
+$\Dcal_i^{\text{val}}$ <Cite id="finn2017maml" />. Meta-training minimises the query loss after adaptation, averaged
+over tasks, by gradient descent on $\thetavec$ through the $k$ inner steps. Any model trained by gradient descent can be
+used, which is what *model-agnostic* means.
 </Definition>
 
 ## Problem
 
+A network trained from a random initialisation needs thousands of examples. A network pretrained on many related tasks
+and then fine-tuned needs fewer, but pretraining optimises the wrong thing for few-shot use: it minimises the loss of
+one set of parameters on all tasks at once. When the tasks disagree, as sine waves of different phases do, that
+minimiser is a compromise that fits no task, and a few gradient steps from it do not reach any task's solution.
+
+MAML changes the objective, not the model. It asks for parameters from which *adaptation* works: the quantity scored is
+the loss after the inner steps, and the gradient that trains $\thetavec$ accounts for how the inner steps move. It is
+the optimisation-based family of <NoteLink to="meta-learning" /> in its plainest form, and the starting point of
+<NoteLink to="reptile" />, iMAML and ANIL, which keep its objective and change how its gradient is computed.
+
 ## Mechanism
+
+### Inner and outer loops
+
+Write $L_i^{\text{tr}}(\phivec)$ for the loss of parameters $\phivec$ on task $i$'s support set and
+$L_i^{\text{val}}(\phivec)$ for the loss on its query set. The **inner loop** adapts the initialisation to task $i$ by
+$k$ steps of gradient descent on the support loss,
+$$
+\phivec_i^{(0)} = \thetavec, \qquad
+\phivec_i^{(j+1)} = \phivec_i^{(j)} - \alpha \nabla L_i^{\text{tr}}\paren{\phivec_i^{(j)}}, \qquad
+\phivec_i = \phivec_i^{(k)} .
+$$
+The **outer loop** samples a batch of $B$ tasks and takes a step of size $\beta$ on the summed query loss after
+adaptation,
+$$
+\thetavec \leftarrow \thetavec - \beta \nabla_{\thetavec} \sum_{i=1}^{B} L_i^{\text{val}}\paren{\phivec_i(\thetavec)} .
+$$
+Finn et al. use $k = 1$ to $5$ inner steps in training and Adam for the outer step <Cite id="finn2017maml" />. At
+meta-test time the same inner loop, with the same $\alpha$ and the same or a larger $k$, adapts to a new task from its
+support set alone.
+
+<MamlLoopDiagram />
+
+### The meta-gradient
+
+The query loss depends on $\thetavec$ only through $\phivec_i$. By the chain rule,
+$$
+\nabla_{\thetavec} L_i^{\text{val}}(\phivec_i) = \paren{\frac{\partial \phivec_i}{\partial \thetavec}}\transpose
+\nabla L_i^{\text{val}}(\phivec_i) .
+$$
+One inner step maps $\phivec^{(j)}$ to $\phivec^{(j)} - \alpha \nabla L_i^{\text{tr}}(\phivec^{(j)})$. Its Jacobian is
+the identity minus $\alpha$ times the Jacobian of the gradient, which is the <NoteLink to="hessian" />
+$\Hmat_i^{(j)} = \nabla^2 L_i^{\text{tr}}(\phivec^{(j)})$:
+$$
+\frac{\partial \phivec^{(j+1)}}{\partial \phivec^{(j)}} = \eye - \alpha \Hmat_i^{(j)} .
+$$
+The Jacobian of $k$ steps is the product of the per-step Jacobians, and each factor is symmetric, so
+$$
+\nabla_{\thetavec} L_i^{\text{val}}(\phivec_i) =
+\paren{\eye - \alpha \Hmat_i^{(0)}} \paren{\eye - \alpha \Hmat_i^{(1)}} \cdots \paren{\eye - \alpha \Hmat_i^{(k-1)}}
+\nabla L_i^{\text{val}}(\phivec_i) .
+$$
+The query gradient is taken at the adapted parameters, then passed back through the inner steps. Each factor
+$\eye - \alpha \Hmat$ shrinks the components along directions of high support-loss curvature. Along such a direction the
+inner step already moves the parameters most of the way to the task's minimum, wherever it starts, so moving the
+initialisation there changes little after adaptation. The meta-gradient puts its weight on the directions the inner loop
+cannot fix.
+
+<NoteLink to="backpropagation" /> through the unrolled inner loop computes this product without forming any Hessian:
+each factor is applied to a vector as a Hessian-vector product, one extra backward pass per inner step (see
+<NoteLink to="jacobian-vector-products-and-higher-order-derivatives" />).
+
+### First-order MAML
+
+**First-order MAML** (FOMAML) replaces every $\eye - \alpha \Hmat_i^{(j)}$ by $\eye$ and uses the query gradient at the
+adapted parameters, $\nabla L_i^{\text{val}}(\phivec_i)$, as the update direction for $\thetavec$
+<Cite id="finn2017maml" />. The inner loop then needs no graph and no second derivatives. Finn et al. report that it
+came close to full MAML on their image benchmarks and suggest that ReLU networks are nearly piecewise linear, so their
+Hessians are small. The approximation is exact only when $\alpha \Hmat \approx \zeros$; the worked example below shows a
+case where it moves the fixed point.
+
+### Implicit MAML
+
+iMAML defines adaptation as a regularised minimisation rather than a fixed number of steps <Cite
+id="rajeswaran2019imaml" />:
+$$
+\phivec_i(\thetavec) = \argmin_{\phivec} \; L_i^{\text{tr}}(\phivec) + \frac{\lambda}{2} \norm{\phivec - \thetavec}^2 ,
+$$
+where $\lambda > 0$ sets how far the task parameters may move from the initialisation. At the minimiser the gradient
+vanishes, $\nabla L_i^{\text{tr}}(\phivec_i) + \lambda (\phivec_i - \thetavec) = \zeros$. Differentiating this identity
+in $\thetavec$ gives $\paren{\Hmat_i + \lambda \eye} \partial \phivec_i / \partial \thetavec = \lambda \eye$ with
+$\Hmat_i$ the Hessian at $\phivec_i$, so
+$$
+\nabla_{\thetavec} L_i^{\text{val}}(\phivec_i) = \paren{\eye + \tfrac{1}{\lambda} \Hmat_i}^{-1} \nabla L_i^{\text{val}}(\phivec_i) .
+$$
+The meta-gradient depends only on the solution, not on the path that reached it. Rajeswaran et al. solve the linear
+system approximately by conjugate gradients with Hessian-vector products, so memory stays constant in the number of
+inner steps <Cite id="rajeswaran2019imaml" />.
+
+### ANIL
+
+Raghu et al. found that the representations of a MAML-trained network on standard few-shot image benchmarks barely
+change in the inner loop. Adapting only the final linear layer in the inner loop, **almost no inner loop** (ANIL),
+matched MAML at a fraction of the cost <Cite id="raghu2020anil" />. On those benchmarks MAML mostly learns reusable
+features, and the inner loop fits a linear head on them, close to what
+<NoteLink to="metric-based-few-shot-learning" /> does with prototypes.
 
 ## Worked example
 
+Take two one-dimensional tasks with quadratic losses $L_i(\theta) = \frac{1}{2} a_i (\theta - c_i)^2$, with the same
+loss on support and query sets. Task 1 is stiff, $a_1 = 1.6$ with optimum $c_1 = 2$; task 2 is flat, $a_2 = 0.4$ with
+$c_2 = -2$. Adaptation is one step, $k = 1$, of size $\alpha = 0.5$.
+
+1. **One inner step.** $\phi_i = \theta - \alpha a_i(\theta - c_i)$, so $\phi_i - c_i = (1 - \alpha a_i)(\theta - c_i)$.
+   The step removes a fraction $\alpha a_i$ of the error: $0.8$ for task 1 and $0.2$ for task 2.
+2. **Loss after adaptation.** $L_i(\phi_i) = \frac{1}{2} a_i (1 - \alpha a_i)^2 (\theta - c_i)^2$. The MAML objective is
+   a quadratic in $\theta$ whose task weights are $a_i(1 - \alpha a_i)^2$: $1.6 \times 0.04 = 0.064$ for task 1 and
+   $0.4 \times 0.64 = 0.256$ for task 2.
+3. **Minimisers.** Pooled training minimises $\sum_i L_i(\theta)$, with weights $a_i$, and its minimiser is
+   $(1.6 \times 2 + 0.4 \times (-2)) / 2 = 1.2$, near the stiff task. MAML's minimiser is
+   $(0.064 \times 2 + 0.256 \times (-2)) / 0.32 = -1.2$, near the flat task.
+4. **Before and after adapting.** From the pooled point the summed loss is $2.56$ before adaptation and $1.33$ after one
+   step. From the MAML point it is $8.32$ before and $0.41$ after. MAML's initialisation is worse as a model and better
+   as a starting point.
+5. **The meta-gradient at $\theta = 0$.** The adapted parameters are $\phi_1 = 1.6$ and $\phi_2 = -0.4$. The query
+   gradients there are $1.6(1.6 - 2) = -0.64$ and $0.4(-0.4 + 2) = 0.64$. First-order MAML adds them and gets $0$, so
+   $\theta = 0$ is its fixed point. Full MAML multiplies each by the step's Jacobian $1 - \alpha a_i$, $0.2$ and $0.8$,
+   and gets $-0.128 + 0.512 = 0.384$, so it keeps moving $\theta$ down towards the flat task.
+
+In general each method's fixed point on these tasks is a weighted mean $\sum_i w_i c_i / \sum_i w_i$, with $w_i = a_i$
+for pooled training, $a_i (1 - \alpha a_i)^{2k}$ for MAML and $a_i (1 - \alpha a_i)^{k}$ for first-order MAML. The
+figure shows the same calculation in two dimensions, with three tasks and the meta-gradients computed by automatic
+differentiation through the inner steps.
+
+<MamlLandscape />
+
+On a neural network the same effect appears on sine-wave regression, the toy problem of Finn et al.: the figure in
+<NoteLink to="meta-learning" /> adapts a MAML initialisation, a pretrained one and a random one to a new sine wave, and
+<NoteLink to="comparing-few-shot-learning-methods" /> measures the methods against each other.
+
 ## Cost
+
+For a model with $P$ parameters, a batch of $B$ tasks and $k$ inner steps, one outer step of MAML costs about $B(k + 1)$
+forward and backward passes for the inner loop and the query loss, plus $B k$ Hessian-vector products for the backward
+pass through the inner loop, each about the cost of one more backward pass. Memory grows linearly in $k$, because every
+inner iterate and its activations are kept for the second-order backward pass.
+
+| Variant | Extra compute per task | Memory in $k$ |
+| --- | --- | --- |
+| MAML | $k$ Hessian-vector products | $O(kP)$ plus activations |
+| First-order MAML | none | $O(P)$ |
+| iMAML | a few conjugate-gradient iterations of Hessian-vector products | $O(P)$ |
+| ANIL | second-order terms for the head only | $O(P)$ for the body |
 
 ## Trade-offs
 
+- **Exact against first-order gradients.** First-order MAML and <NoteLink to="reptile" /> are cheaper and often close in
+  accuracy. They give a different weighting of tasks, which matters when the support-loss curvature is large compared
+  with $1 / \alpha$, as in the worked example.
+- **More inner steps.** Larger $k$ lets the inner loop fit harder tasks but costs memory linear in $k$ and makes the
+  product of Jacobians prone to vanishing or exploding. iMAML removes the dependence on the path.
+- **Training recipe.** Antoniou et al. list the failure modes of plain MAML (unstable outer loss, sensitivity to
+  architecture) and stabilise it with a loss after every inner step, a learned inner step size per layer and step, and
+  batch-normalisation statistics per inner step, the set called MAML++ <Cite id="antoniou2019maml" />.
+- **Against pretraining.** On standard few-shot image benchmarks a network pretrained by ordinary classification and
+  then fitted with a linear head matches MAML (see <NoteLink to="few-shot-learning-evaluation" />). MAML's objective
+  helps most when tasks disagree so strongly that the pooled solution is useless, as on sine waves and in fast
+  adaptation of robot policies.
+- **Bayesian reading.** A few steps of gradient descent from $\thetavec$ with early stopping approximate the posterior
+  mode under a Gaussian prior centred at $\thetavec$, so MAML is empirical Bayes for a
+  <NoteLink to="hierarchical-bayesian-transfer">hierarchical model</NoteLink> whose prior mean it learns <Cite
+  id="grant2018" />. <NoteLink to="bayesian-meta-learning" /> builds on that reading.
+
+Today MAML is used where adaptation must happen in the weights of a small model from few examples, such as per-user
+personalisation and fast adaptation in <Gloss name="rl">reinforcement learning</Gloss>. For vision and language, a large
+pretrained model adapted by fine-tuning, a parameter-efficient method or <NoteLink to="in-context-learning" /> has
+replaced it in most applications.
+
 ## Pitfalls
+
+- **Mismatched inner loop.** The initialisation is tuned to the inner step size and number of steps used in
+  meta-training. Changing $\alpha$ at test time, or adapting with a different optimiser, can lose the benefit.
+- **Transductive <NoteLink to="batch-normalisation">batch normalisation</NoteLink>.** Batch statistics computed over a
+  task's query set share information between query examples. MAML's original results were transductive in this sense,
+  and they are not comparable with inductive ones <Cite id="nichol2018reptile" />.
+- **Overfitting the task distribution.** A meta-learned initialisation specialises to the meta-training tasks. It can
+  adapt worse than a generic one to a task unlike any seen <Cite id="hospedales2021" />.
+- **Second-order instability.** Backpropagating through many inner steps makes the outer gradient vanish or explode.
+  Fewer steps, first-order variants, <NoteLink to="gradient-clipping">gradient clipping</NoteLink> and per-step learning
+  rates are the usual remedies <Cite id="antoniou2019maml" />.

@@ -7,9 +7,9 @@ import { engineDeps } from '../plugins/engine-deps.ts'
 const src = path.join(import.meta.dirname, 'src')
 
 /**
- * The aifn lab: a standalone app for exploring the aifn engine. It imports the released packages by name
- * (aifn-compute, aifn-methods, aifn-render, from node_modules), its own folder through `@lab/*`, and third-party
- * packages; nothing is imported from the site.
+ * The omai lab: a standalone app for exploring the omai engine. It imports the released packages by name
+ * (omai-engine and omai-render, from node_modules), its own folder through `@lab/*`, and third-party packages; nothing
+ * is imported from the site.
  */
 export default defineConfig({
   root: import.meta.dirname,

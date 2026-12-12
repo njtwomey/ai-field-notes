@@ -1,26 +1,280 @@
 ---
 title: 'Kernels for structured data'
 kind: concept
-summary: 'String, tree and graph kernels define positive definite similarities on objects that are not vectors, by counting shared substrings, subtrees or relabelled neighbourhoods (Weisfeiler–Lehman). Any kernel method then applies to sequences, parse trees and molecules.'
-tags: [kernels, kernel-methods]
-aliases: ['string kernel', 'subsequence string kernel', 'graph kernel', 'Weisfeiler–Lehman graph kernel', 'tree kernel']
+summary: 'String, tree and graph kernels are positive semi-definite similarities between sequences, parse trees and graphs, computed by counting the substrings, subtrees or Weisfeiler-Lehman colours two objects share. Any kernel method then learns on such objects without feature vectors.'
+tags: [kernels, kernel-methods, graphs, text, worked-example]
+aliases:
+  [
+    'string kernel',
+    'subsequence string kernel',
+    'spectrum kernel',
+    'k-spectrum kernel',
+    'graph kernel',
+    'Weisfeiler–Lehman graph kernel',
+    'Weisfeiler-Lehman subtree kernel',
+    'Weisfeiler-Lehman kernel',
+    'tree kernel',
+    'subset tree kernel',
+    'convolution kernel',
+    'R-convolution kernel',
+    'random walk graph kernel',
+    'shortest-path graph kernel',
+  ]
 requires: [reproducing-kernel-hilbert-space, kernel-trick]
-related: [support-vector-machine, kernel-support-vector-machine]
-references: []
-status: stub
-updated: 2026-10-17
+related:
+  [
+    support-vector-machine,
+    kernel-support-vector-machine,
+    kernel-ridge-regression,
+    weisfeiler-leman-test,
+    kernel-approximation,
+    maximum-mean-discrepancy,
+    graph-neural-networks,
+    feature-hashing,
+  ]
+references:
+  [
+    haussler1999convolution,
+    lodhi2002,
+    leslie2002,
+    collins2001convolution,
+    gartner2003graph,
+    vishwanathan2010,
+    borgwardt2005,
+    shervashidze2011,
+    kriege2020,
+    morris2020tudataset,
+    xu2019,
+    morris2019weisfeiler,
+    moss2020boss,
+    scholkopf2002,
+  ]
+status: draft
+updated: 2026-12-11
 ---
 
+import { StringKernelGram } from './StringKernelGram'
+import { WlSubtreeKernel } from './WlSubtreeKernel'
+
 <Definition>
-To be written.
+A kernel for structured data is a symmetric function $k : \Xcal \times \Xcal \to \reals$ on a set $\Xcal$ of discrete
+objects, such as strings over an alphabet, labelled trees or labelled graphs, whose Gram matrices are all
+<Gloss name="positive-semi-definite" />. Most are inner products $k(x, x') = \inner{\phivec(x)}{\phivec(x')}$ of
+feature vectors $\phivec(x)$ that count the substructures of $x$: substrings, subsequences, subtrees or neighbourhood
+colours. The count vectors have a coordinate for every possible substructure, so they are never written out; the kernel
+is computed directly from the two objects.
 </Definition>
 
 ## Intuition
 
+A <NoteLink to="kernel-trick">kernel method</NoteLink> touches its data only through $k$. A
+<Gloss name="svm" />, <NoteLink to="kernel-ridge-regression">kernel ridge regression</NoteLink> or a
+<Gloss name="gp">Gaussian process</Gloss> needs the Gram matrix $\Kmat_{ij} = k(x_i, x_j)$ of the training objects and
+the kernel values between a new object and the training objects, and nothing else. Proteins of different lengths, parse
+trees and molecules have no natural fixed-length vector, but two of them can still be compared. A kernel that counts
+what they share turns every kernel method into a method for these objects.
+
+Counting substructures gives positive semi-definiteness for free. If $\phi_u(x)$ is the number of times substructure $u$
+occurs in $x$, then $k(x, x') = \sum_u \phi_u(x)\phi_u(x')$ is an inner product, and every Gram matrix of an inner
+product is positive semi-definite. The <Gloss name="rkhs" /> of $k$ is then a space of weighted counts: a function
+$f = \sum_i \alpha_i k(x_i, \cdot)$ scores an object by how many of each substructure it contains.
+
+The feature space is enormous. The substrings of length $5$ over the 20 amino acids number $20^5 = 3.2$ million, and
+the subtrees of a parse tree are exponentially many. The kernel stays cheap because a pair of objects shares few of
+them, and dynamic programming or sorting finds the shared ones in time polynomial in the sizes of the two objects.
+
+Haussler's convolution kernels give the common form <Cite id="haussler1999convolution" />. Decompose each object into
+parts, and sum a base kernel $\kappa$ over all pairs of parts:
+
+$$
+k(x, x') = \sum_{p \in \mathrm{parts}(x)}\ \sum_{p' \in \mathrm{parts}(x')} \kappa(p, p').
+$$
+
+If $\kappa$ is positive semi-definite, so is $k$. Every kernel below is an instance, with parts that are substrings,
+subsequences, subtrees, walks, paths or rooted neighbourhoods and $\kappa$ an indicator that two parts are equal.
+
 ## Details
+
+### String kernels
+
+Let $\Sigma$ be a finite alphabet and $s, t$ strings over it, of lengths $\abs{s}$ and $\abs{t}$.
+
+**The $k$-spectrum kernel** counts shared substrings of length $k$ ($k$-mers) <Cite id="leslie2002" />. With
+$\phi_u(s)$ the number of occurrences of $u \in \Sigma^k$ in $s$,
+
+$$
+k_{\mathrm{spec}}(s, t) = \sum_{u \in \Sigma^k} \phi_u(s)\, \phi_u(t).
+$$
+
+Sorting or hashing the $k$-mers of both strings computes it in $O(k(\abs{s} + \abs{t}))$ time. Leslie, Eskin and
+Noble used it with an <Gloss name="svm" /> to classify proteins into structural families.
+
+**The gap-weighted subsequence kernel** counts shared subsequences of length $n$, which need not be contiguous
+<Cite id="lodhi2002" />. An index vector $\ivec = (i_1, \dots, i_n)$ with $1 \le i_1 < \dots < i_n \le \abs{s}$
+picks the subsequence $s[\ivec] = s_{i_1} \cdots s_{i_n}$, which spans $\ell(\ivec) = i_n - i_1 + 1$ characters of
+$s$. A decay $\lambda \in (0, 1]$ discounts long spans:
+
+$$
+\phi_u(s) = \sum_{\ivec : s[\ivec] = u} \lambda^{\ell(\ivec)}, \qquad k_n(s, t) = \sum_{u \in \Sigma^n} \phi_u(s)\, \phi_u(t).
+$$
+
+A contiguous match of length $n$ contributes $\lambda^{2n}$, and every gap multiplies its contribution by a further
+$\lambda$. As $\lambda \to 0$ only contiguous matches survive, and the kernel behaves like the spectrum kernel. At
+$\lambda = 1$ every common subsequence counts once per pair of occurrences. A dynamic programme over prefixes of $s$ and
+$t$ computes $k_n$ in $O(n\abs{s}\abs{t})$ time.
+
+Both kernels grow with the lengths of the strings. The normalised kernel
+
+$$
+\hat k(s, t) = \frac{k(s, t)}{\sqrt{k(s, s)\, k(t, t)}}
+$$
+
+is the inner product of the unit vectors $\phivec(s)/\norm{\phivec(s)}$, so it is positive semi-definite, equals $1$
+on the diagonal and lies in $[0, 1]$ for count features. It is the default in practice.
+
+### Tree kernels
+
+Collins and Duffy's subset tree kernel compares two parse trees $T_1, T_2$ by their common fragments: connected
+subgraphs that contain either all or none of the children of each node <Cite id="collins2001convolution" />. Let
+$C(n_1, n_2)$ be the weighted number of common fragments rooted at node $n_1 \in T_1$ and node $n_2 \in T_2$. It
+satisfies a recursion over the children $\mathrm{ch}_j(n)$:
+
+- $C(n_1, n_2) = 0$ if the grammar rules (productions) at $n_1$ and $n_2$ differ;
+- $C(n_1, n_2) = \lambda$ if the productions are equal and both nodes are pre-terminals (parents of words);
+- otherwise $C(n_1, n_2) = \lambda\prod_{j} \paren{1 + C(\mathrm{ch}_j(n_1), \mathrm{ch}_j(n_2))}$.
+
+The kernel $k(T_1, T_2) = \sum_{n_1 \in T_1}\sum_{n_2 \in T_2} C(n_1, n_2)$ costs $O(\abs{T_1}\abs{T_2})$. The
+decay $\lambda \in (0, 1]$ shrinks the weight of large fragments, which otherwise dominate the count.
+
+### Graph kernels
+
+A kernel that separated every pair of non-isomorphic graphs would decide graph isomorphism, and the kernel that counts
+all common subgraphs is NP-hard to compute <Cite id="gartner2003graph" />. Practical graph kernels therefore count a
+tractable family of substructures.
+
+- **Random walk kernels** count pairs of equally labelled walks in the two graphs. Walks in both graphs at once are
+  walks in their direct product graph, whose adjacency matrix is the Kronecker product
+  $\Amat_\times = \Amat \otimes \Amat'$ of the adjacency matrices $\Amat$ and $\Amat'$. Weighting walks of length $\ell$
+  by $\gamma^\ell$, with $\gamma$ small enough for the series to converge, sums them to
+  $\ones\transpose(\eye - \gamma\Amat_\times)^{-1}\ones$, computable in $O(n^3)$ time for graphs of $n$ nodes
+  <Cite id="vishwanathan2010" />.
+- **Shortest-path kernels** replace each graph by the lengths of the shortest paths between all pairs of its nodes and
+  compare every path of one graph with every path of the other by length and end-point labels, in $O(n^4)$ time
+  <Cite id="borgwardt2005" />.
+- **The Weisfeiler-Lehman subtree kernel** counts rooted neighbourhoods <Cite id="shervashidze2011" />.
+
+The Weisfeiler-Lehman kernel is the default. Each node $v$ starts with a discrete label $c_0(v)$, such as its atom type.
+Round $j$ gives $v$ a new colour
+
+$$
+c_j(v) = \mathrm{relabel}\paren{c_{j-1}(v),\ \set{c_{j-1}(u) : u \in \Ncal(v)}},
+$$
+
+where $\Ncal(v)$ is the set of neighbours of $v$, the braces denote the sorted multiset of their colours, and
+$\mathrm{relabel}$ maps each distinct pair to a new colour, the same map for every graph. This is the colour refinement
+of the <NoteLink to="weisfeiler-leman-test">Weisfeiler-Leman test</NoteLink>. The colour $c_j(v)$ identifies the
+depth-$j$ tree obtained by unrolling the graph from $v$. With $\phi_{j,c}(G)$ the number of nodes of $G$ that have
+colour $c$ after round $j$, the kernel with $h$ rounds is
+
+$$
+k_h(G, G') = \sum_{j=0}^{h}\sum_{c} \phi_{j,c}(G)\, \phi_{j,c}(G').
+$$
+
+A round costs $O(m)$ for a graph of $m$ edges, so the features of $N$ graphs cost $O(Nhm)$ and their Gram matrix
+$O(Nhm + N^2hn)$. Shervashidze and coauthors choose $h$ by cross-validation; small values such as $h \le 5$ are usual.
+
+Kernels between the nodes of one graph, such as the diffusion kernel $\exp(-\beta\Lmat)$ of a graph Laplacian
+$\Lmat$, are a different family: they compare nodes for learning on a single graph, not whole graphs.
+
+### Practice
+
+<NoteLink to="graph-neural-networks">Graph neural networks</NoteLink> share the refinement step: a message-passing layer
+updates a node from its own state and the multiset of its neighbours' states, and no such network separates more graphs
+than the 1-WL test <Cite id="xu2019" /> <Cite id="morris2019weisfeiler" />. The Weisfeiler-Lehman kernel with a support
+vector machine remains the standard baseline for graph classification on the small benchmark collections of TUDataset
+<Cite id="morris2020tudataset" />. Kriege, Johansson and Morris survey the graph kernels and compare them
+<Cite id="kriege2020" />.
+
+Protein <Gloss name="language-model">language models</Gloss> and transformer text encoders have replaced string kernels
+where large labelled or unlabelled sets exist. String kernels remain in use for small labelled sets and inside
+<NoteLink to="gaussian-process">Gaussian-process</NoteLink> surrogates for optimising sequences
+<Cite id="moss2020boss" />.
 
 ## Worked example
 
+### Two strings
+
+Take $s = \mathtt{GATTACA}$ and $t = \mathtt{TACAGT}$ with the 2-spectrum kernel. The 2-mers of $s$ are GA, AT, TT,
+TA, AC and CA, each once. The 2-mers of $t$ are TA, AC, CA, AG and GT. They share TA, AC and CA, so
+$k(s, t) = 3$. The self-similarities are $k(s, s) = 6$ and $k(t, t) = 5$, and the normalised kernel is
+$3/\sqrt{30} = 0.548$.
+
+For the subsequence kernel with $n = 2$, take $\mathtt{cat}$ and $\mathtt{car}$ <Cite id="lodhi2002" />. The
+subsequences of length 2 of $\mathtt{cat}$ are ca with span 2, ct with span 3 and at with span 2, so
+$\phi_{\mathrm{ca}} = \lambda^2$, $\phi_{\mathrm{ct}} = \lambda^3$ and $\phi_{\mathrm{at}} = \lambda^2$. Those
+of $\mathtt{car}$ are ca, cr and ar with the same spans. The only shared subsequence is ca, so
+$k_2(\mathtt{cat}, \mathtt{car}) = \lambda^2 \cdot \lambda^2 = \lambda^4$. Each string with itself gives
+$2\lambda^4 + \lambda^6$, so the normalised kernel is $\lambda^4/(2\lambda^4 + \lambda^6) = 1/(2 + \lambda^2)$, which
+is $0.444$ at $\lambda = 0.5$.
+
+### Two molecules
+
+Compare propan-1-ol and propan-2-ol by their heavy atoms, with hydrogens dropped and the atom symbol as the starting
+label. Propan-1-ol is a chain $\mathrm{C}_1\!-\!\mathrm{C}_2\!-\!\mathrm{C}_3\!-\!\mathrm{O}$. Propan-2-ol has a
+central carbon bonded to two carbons and the oxygen.
+
+1. **Round 0.** Both molecules have three C and one O. This round contributes $3 \times 3 + 1 \times 1 = 10$.
+2. **Round 1 colours.** Write each new colour as the old label and the sorted labels of the neighbours. Propan-1-ol has
+   (C; C) at $\mathrm{C}_1$, (C; C C) at $\mathrm{C}_2$, (C; C O) at $\mathrm{C}_3$ and (O; C) at the oxygen.
+   Propan-2-ol has (C; C C O) at the centre, (C; C) at both outer carbons and (O; C) at the oxygen.
+3. **Round 1 contribution.** Two colours occur in both: (C; C), once and twice, and (O; C), once in each. The round
+   contributes $1 \times 2 + 1 \times 1 = 3$, so $k_1 = 10 + 3 = 13$.
+4. **Normalisation.** Propan-1-ol's four round-1 colours each occur once, so $k_1$ of the molecule with itself is
+   $10 + 4 = 14$. Propan-2-ol has $10 + 1 + 2^2 + 1 = 16$. The normalised kernel is $13/\sqrt{14 \times 16} = 0.869$.
+5. **Round 2.** The outer carbons of the two molecules now differ: in propan-1-ol $\mathrm{C}_1$ sees (C; C C), in
+   propan-2-ol each outer carbon sees (C; C C O). No round-2 colour is shared, so $k_2$ stays $13$ while the
+   self-similarities grow to $18$ and $22$, and the normalised kernel falls to $13/\sqrt{18 \times 22} = 0.653$.
+
+More rounds compare larger neighbourhoods, which are rarer to share. The second figure runs the refinement with the
+engine and draws the count vectors.
+
+<WlSubtreeKernel />
+
+### A classifier on strings alone
+
+The first figure applies the two string kernels to eight strings in two families: four variants of GATTACA and four
+GC-rich strings. With the subsequence kernel at $n = 2$ and $\lambda = 0.5$, the mean normalised similarity is $0.81$
+within families and $0.09$ between them. A kernel ridge classifier with targets $\pm 1$ and ridge $0.1$, fitted on the
+Gram matrix alone, predicts the family of each string correctly with that string left out, by the exact
+<NoteLink to="leave-one-out-cross-validation">leave-one-out</NoteLink> shortcut of kernel ridge regression.
+
+<StringKernelGram />
+
 ## Assumptions
 
+- **Discrete parts.** The kernels above test parts for equality, so labels must be discrete. Continuous node attributes
+  or real-valued sequences need a base kernel $\kappa$ on the parts, such as an <Gloss name="rbf-kernel" /> on attribute
+  vectors, inside the convolution sum.
+- **Positive semi-definiteness comes from the construction.** Counts and convolution kernels with a positive
+  semi-definite base kernel are safe. A similarity built from an alignment score or an edit distance need not be: its
+  Gram matrices can have negative eigenvalues, and the support vector machine's dual problem is then not convex.
+- **The substructures are chosen in advance.** The kernel decides which patterns matter. A property that depends on a
+  pattern the kernel does not count, such as the sizes of rings, which Weisfeiler-Lehman colours do not determine,
+  cannot be learned from it.
+
 ## Pitfalls
+
+- **Diagonal dominance.** Long substrings or many Weisfeiler-Lehman rounds make most patterns unique to one object.
+  The Gram matrix then approaches the identity and the learner memorises. On the eight strings, the 5-spectrum kernel
+  drops the mean within-family similarity to $0.17$ and the leave-one-out classifier to 5 of 8. Shorter patterns, a
+  decay $\lambda < 1$ and fewer rounds counter it.
+- **Length and size bias.** Unnormalised counts grow with the size of the object, so large objects look similar to
+  everything. Normalise.
+- **Distinct objects, equal features.** The 2-spectrum kernel ignores the order of the $k$-mers: CCGGCCG and CCGCCGG
+  contain CC and CG twice and GG and GC once each, so their normalised kernel is $1$. The
+  Weisfeiler-Lehman kernel inherits the blind spots of 1-WL: decalin and bicyclopentyl, two different 10-carbon ring
+  systems, have equal colour counts in every round, and the kernel scores them as identical.
+- **Quadratic Gram matrices.** $N$ objects need $N^2$ kernel evaluations and $O(N^3)$ time to solve. The spectrum and
+  Weisfeiler-Lehman features are explicit sparse vectors, so for large $N$ a linear model on those features, or on
+  their <NoteLink to="feature-hashing">hashed</NoteLink> version, replaces the Gram matrix. The
+  <NoteLink to="kernel-approximation">kernel approximation</NoteLink> note covers the general case.

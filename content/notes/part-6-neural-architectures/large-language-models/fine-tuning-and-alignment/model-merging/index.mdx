@@ -1,28 +1,305 @@
 ---
 title: 'Model merging'
 kind: technique
-summary: 'Fine-tuned models that share a pretrained parent can be combined by arithmetic on their weights: averaging (model soups), adding task vectors, resolving sign conflicts between them (TIES), or interpolating on a sphere (SLERP), without further training.'
-tags: [large-language-models, fine-tuning]
-aliases: ['model soups', 'task arithmetic', 'task vectors', 'TIES merging']
+summary: 'Model merging combines fine-tuned models that share a pretrained parent by arithmetic on their weights: averaging them (model soups), adding their task vectors, or TIES, which trims small changes and drops conflicting signs. It needs no training and costs one model at inference.'
+tags: [large-language-models, fine-tuning, worked-example]
+aliases:
+  [
+    'model soups',
+    'model soup',
+    'greedy soup',
+    'task arithmetic',
+    'task vectors',
+    'task vector',
+    'TIES merging',
+    'TIES-Merging',
+    'DARE merging',
+    'drop and rescale',
+    'SLERP merging',
+    'Fisher merging',
+    'mergekit',
+  ]
 requires: [supervised-fine-tuning]
-related: [low-rank-adaptation, loss-landscape-and-mode-connectivity, transfer-learning]
-references: []
-status: stub
-updated: 2026-10-17
+partOf: [adapting-pretrained-language-models]
+related:
+  [
+    low-rank-adaptation,
+    loss-landscape-and-mode-connectivity,
+    transfer-learning,
+    robustness-and-calibration-of-pretrained-representations,
+    reward-model-overoptimisation,
+    language-model-distillation,
+  ]
+references:
+  [
+    wortsman2022soups,
+    ilharco2023taskarithmetic,
+    yadav2023ties,
+    yu2024dare,
+    matena2022fisher,
+    neyshabur2020transfer,
+    frankle2020lmc,
+    ainsworth2023rebasin,
+    ortizjimenez2023tangent,
+    shoemake1985,
+    goddard2024mergekit,
+    akiba2025evolutionary,
+    wortsman2022wiseft,
+    izmailov2018swa,
+    grattafiori2024,
+    rame2024warm,
+  ]
+status: draft
+updated: 2026-12-06
 ---
 
+import { MergeLandscape } from './MergeLandscape'
+import { TiesSteps } from './TiesSteps'
+
 <Definition>
-To be written.
+**Model merging** builds one model from several models of the same architecture by arithmetic on their weights, with
+no further training. The models are fine-tuned from one pretrained model, the **base**, with weights
+$\thetavec_0 \in \reals^d$. Fine-tuning on task $t$ gives weights $\thetavec_t$ and the **task vector**
+$\tauvec_t = \thetavec_t - \thetavec_0$, the change that fine-tuning made. Merging methods differ in how they combine
+the task vectors: average them, add them with a scale, or first remove small entries and entries whose sign disagrees
+with the others (TIES).
 </Definition>
 
 ## Problem
 
+<NoteLink to="supervised-fine-tuning">Fine-tuning</NoteLink> one pretrained model on $T$ tasks gives $T$ models. Serving
+them costs $T$ copies of the weights, or a router over <NoteLink to="low-rank-adaptation">adapters</NoteLink>. Training
+one model on all the tasks needs all their data at once, and a new run whenever a task is added. An ensemble, which
+averages the outputs of the $T$ models, runs every model on every input.
+
+A merged model has the shape of one model. It costs one model at inference, needs no gradient steps, and needs only the
+weights of the models it combines, not their training data. Merging is used in four ways.
+
+- **Soups of one task.** A hyperparameter sweep produces many fine-tuned models of one task. Averaging their weights,
+  instead of keeping the best one, is a **model soup** <Cite id="wortsman2022soups" />.
+- **Combining skills.** Models fine-tuned on different tasks are merged into one model that does all of them
+  <Cite id="ilharco2023taskarithmetic" />.
+- **Post-training pipelines.** Llama 3 averaged the models obtained with different data or hyperparameters at each
+  reward-model, supervised and preference stage <Cite id="grattafiori2024" />. Averaging several reward models makes
+  the reward harder to exploit, which <NoteLink to="reward-model-overoptimisation">reward model
+  overoptimisation</NoteLink> covers <Cite id="rame2024warm" />.
+- **Open models.** The community has built thousands of merges of open <Gloss name="language-model">language
+  models</Gloss> with the mergekit library, and some of them were among the most capable open checkpoints on the Open
+  LLM Leaderboard <Cite id="goddard2024mergekit" />.
+
+Merging extends older forms of weight averaging. Stochastic weight averaging averages the weights at several points of
+one training run and reaches flatter solutions than the last point alone <Cite id="izmailov2018swa" />.
+<Gloss name="wise-ft" /> interpolates between a pretrained model and its fine-tuned copy,
+$(1 - \alpha)\thetavec_0 + \alpha\thetavec_1$, to keep accuracy under distribution shift
+<Cite id="wortsman2022wiseft" />. Merging applies the same arithmetic to separate fine-tuning runs from a shared parent.
+
+## Why averaging weights can work
+
+The loss of a neural network is not convex in its weights. The average of two unrelated networks is usually a poor
+network, for two reasons. The two may sit in different basins of the loss, with high loss between them. And a network
+has symmetries: permuting the hidden units of a layer, together with the matching rows and columns of the weight
+matrices on either side, leaves its function unchanged. Two networks that compute similar functions can therefore store
+them with units in different orders, and averaging them mixes unrelated units.
+
+A shared pretrained parent removes both obstacles in practice. Models fine-tuned from the same pretrained weights stay
+in one basin of the loss and stay close in parameter space <Cite id="neyshabur2020transfer" />. The loss along the
+straight line between two such solutions $\thetavec_a$ and $\thetavec_b$ then has no **barrier**. With
+$\thetavec(s) = (1 - s)\thetavec_a + s\thetavec_b$ for $s \in [0, 1]$, the barrier of a loss $L$ is
+
+$$
+\max_{s \in [0, 1]} \Big[ L\big(\thetavec(s)\big) - \big((1 - s) L(\thetavec_a) + s L(\thetavec_b)\big) \Big].
+$$
+
+A zero barrier is called **linear mode connectivity** <Cite id="frankle2020lmc" />. With no barrier the average
+$\thetavec(\tfrac12)$ has a loss no higher than the mean of the two end losses. Independently trained networks usually
+have a barrier, and Git Re-Basin removes much of it by permuting the units of one network to match the other before
+averaging <Cite id="ainsworth2023rebasin" />. <NoteLink to="loss-landscape-and-mode-connectivity">Loss landscape and
+mode connectivity</NoteLink> covers barriers in general.
+
+**Which average is best.** Near the fine-tuned solutions, approximate the loss of each task $t$ by a quadratic,
+
+$$
+L_t(\thetavec) \approx L_t(\thetavec_t) + \tfrac12 (\thetavec - \thetavec_t)\transpose \Hmat_t (\thetavec - \thetavec_t),
+$$
+
+with $\Hmat_t \in \reals^{d \times d}$ the Hessian of $L_t$ at $\thetavec_t$,
+<Gloss name="positive-semi-definite">positive semi-definite</Gloss> at a minimum. The gradient of the summed loss
+$\sum_t L_t$ is $\sum_t \Hmat_t (\thetavec - \thetavec_t)$. Setting it to zero gives the merge that minimises the summed
+quadratic losses, when $\sum_t \Hmat_t$ is invertible:
+
+$$
+\thetavec^\star = \Big(\sum_{t=1}^T \Hmat_t\Big)^{-1} \sum_{t=1}^T \Hmat_t \thetavec_t .
+$$
+
+When every task has the same curvature, $\Hmat_t = \Hmat$, the Hessians cancel and $\thetavec^\star$ is the uniform
+average $\frac1T \sum_t \thetavec_t$. When the curvatures differ, each parameter is pulled towards the models whose loss
+is steep in it. **Fisher merging** uses the diagonal of each model's <Gloss name="fisher-information">Fisher
+information</Gloss> as $\Hmat_t$, which approximates the curvature of the log-likelihood <Cite id="matena2022fisher" />.
+
+The same quadratic explains when adding whole task vectors works. The model
+$\thetavec_0 + \lambda \sum_s \tauvec_s$ differs from $\thetavec_t$ by
+$\deltavec_t = (\lambda - 1)\tauvec_t + \lambda \sum_{s \ne t} \tauvec_s$, so task $t$ pays an extra loss of about
+$\tfrac12 \deltavec_t\transpose \Hmat_t \deltavec_t$. At $\lambda = 1$ the first term vanishes. If every other task
+vector lies along directions in which task $t$'s loss is flat, $\Hmat_t \tauvec_s \approx \zeros$, the second term
+costs nothing either, and the sum keeps every task's full change. This is the weight-space picture of **weight
+disentanglement**, the property that each task vector changes the model's outputs only on its own task's inputs.
+Ortiz-Jiménez et al. found weight
+disentanglement to be the property that makes task arithmetic work, and found that it arises during pretraining
+<Cite id="ortizjimenez2023tangent" />. When instead all tasks
+share one round curvature, $\Hmat_t = \eye$, the sum adds the full length of every other task vector as error, and the
+average is better.
+
+<MergeLandscape />
+
 ## Mechanism
+
+**Uniform and greedy soups.** The uniform soup is the average $\frac1T \sum_t \thetavec_t$ of all the fine-tuned models.
+The greedy soup sorts the models by held-out accuracy and adds them to the soup one at a time, keeping a model only if
+the soup's held-out accuracy improves. The greedy soup can therefore be no worse than the best single model on the
+held-out set. It also leaves out models that landed in another basin, for example after fine-tuning with a high
+<Gloss name="learning-rate">learning rate</Gloss>. A greedy soup of ViT-G/14 models fine-tuned on
+<Gloss name="imagenet" /> reached 90.94% top-1 accuracy, against 90.78% for the best single model of the sweep
+<Cite id="wortsman2022soups" />.
+
+**Task arithmetic.** The merged model is
+
+$$
+\thetavec = \thetavec_0 + \lambda \sum_{t=1}^T \tauvec_t ,
+$$
+
+with the scale $\lambda > 0$ chosen on validation data. For two models, $\lambda = \tfrac12$ is their average.
+Subtracting a task vector, $\thetavec_0 - \lambda \tauvec$, removes a behaviour. Negating a task vector learned from
+toxic text cut the share of toxic generations of <Gloss name="gpt-2" /> Large from 4.8% to 0.8%, while its perplexity on
+other text stayed within 0.5 of the base model's. Adding the task vectors of eight <Gloss name="clip" /> models
+fine-tuned on eight <NoteLink to="image-classification">image classification</NoteLink> tasks gave one model with 91.2%
+of their accuracy, averaged over the tasks <Cite id="ilharco2023taskarithmetic" />.
+
+**TIES.** Task arithmetic suffers interference between task vectors in two ways. Small entries, changes fine-tuning made
+that matter little to their task, add noise to the merge. Entries of opposite sign in different task vectors cancel.
+TIES (trim, elect sign, merge) removes both before adding <Cite id="yadav2023ties" />.
+
+1. **Trim.** In each task vector, keep the $k\%$ of entries with the largest magnitude and set the others to 0, giving
+   $\hat{\tauvec}_t$.
+2. **Elect.** For each parameter $p$, elect the sign with the larger total magnitude,
+   $\gamma_p = \sgn\big(\sum_t \hat\tau_{t,p}\big)$.
+3. **Disjoint merge.** Average only the surviving entries that agree with the elected sign. With
+   $\Acal_p = \{ t : \hat\tau_{t,p} \ne 0, \ \sgn(\hat\tau_{t,p}) = \gamma_p \}$, the merged entry is
+   $\tau_{m,p} = \frac{1}{|\Acal_p|} \sum_{t \in \Acal_p} \hat\tau_{t,p}$, or 0 when $\Acal_p$ is empty.
+
+The merged model is $\thetavec_0 + \lambda \tauvec_m$. Without validation data, the authors recommend keeping the top
+20% of entries with $\lambda = 1$ <Cite id="yadav2023ties" />. The disjoint mean treats two cases differently. A change
+made by one task enters at full size, where the average would divide it by $T$. A change made by several tasks in the
+same direction enters at their mean, where the sum would add them up. Sign conflicts become more frequent as more
+models are merged <Cite id="yadav2023ties" />.
+
+**DARE.** DARE (drop and rescale) sparsifies a task vector at random: each entry is set to 0 with probability $p$, and
+the survivors are multiplied by $1 / (1 - p)$, which leaves the expected task vector unchanged. Task vectors from
+supervised fine-tuning of language models have small entries, mostly within 0.002, and are redundant enough that 90%
+or even 99% of the entries can be dropped while the fine-tuned abilities are kept <Cite id="yu2024dare" />. DARE is a
+preprocessing step: the sparse task vectors are then combined by task arithmetic or TIES, with fewer overlaps between
+them.
+
+**SLERP.** Spherical linear interpolation merges two models, $\thetavec_a$ and $\thetavec_b$, along the arc between them
+instead of the chord. With $\Omega$ the angle between the two weight vectors,
+$\cos\Omega = \thetavec_a\transpose\thetavec_b / (\norm{\thetavec_a} \norm{\thetavec_b})$, the merge at
+$t \in [0, 1]$ is
+
+$$
+\thetavec(t) = \frac{\sin\big((1 - t)\Omega\big)}{\sin\Omega} \thetavec_a + \frac{\sin(t\Omega)}{\sin\Omega} \thetavec_b .
+$$
+
+Shoemake introduced the formula to interpolate rotations stored as unit quaternions <Cite id="shoemake1985" />. For two
+vectors of equal norm the arc keeps the norm, while the chord shortens it. At $t = \tfrac12$ the linear average has norm
+$\cos(\Omega/2)$ times the norm of either vector: 0.71 times for orthogonal vectors. mergekit applies the formula
+separately to each output row of each weight tensor, and falls back to linear interpolation where two rows are almost
+parallel, with $\lvert\cos\Omega\rvert > 0.9995$ <Cite id="goddard2024mergekit" />. SLERP combines exactly two models.
 
 ## Worked example
 
+Three task vectors over four parameters, from a base at $\thetavec_0 = \zeros$, are merged by TIES keeping
+$k = 50\%$ of the entries of each, with $\lambda = 1$.
+
+| Parameter | $\tauvec_A$ | $\tauvec_B$ | $\tauvec_C$ |
+| --------- | ----------- | ----------- | ----------- |
+| $p_1$     | 0.8         | 0.3         | −0.2        |
+| $p_2$     | −0.1        | 0.6         | 0.5         |
+| $p_3$     | 0.4         | −0.5        | 0.2         |
+| $p_4$     | 0.05        | 0.1         | −0.7        |
+
+**Trim.** Each task vector keeps its two largest-magnitude entries. $\tauvec_A$ keeps 0.8 and 0.4,
+$\tauvec_B$ keeps 0.6 and −0.5, and $\tauvec_C$ keeps 0.5 and −0.7:
+$\hat{\tauvec}_A = (0.8, 0, 0.4, 0)$, $\hat{\tauvec}_B = (0, 0.6, -0.5, 0)$, $\hat{\tauvec}_C = (0, 0.5, 0, -0.7)$.
+
+**Elect.** The column sums of the trimmed vectors are $0.8$, $1.1$, $-0.1$ and $-0.7$, so the elected signs are
+$(+, +, -, -)$. Parameter $p_3$ is the one sign conflict: $\tauvec_A$ raised it by 0.4 and $\tauvec_B$ lowered it by
+0.5, and the larger magnitude wins.
+
+**Disjoint merge.** For $p_1$ only $\tauvec_A$ survives, so the merged entry is 0.8. For $p_2$ two entries agree, and
+their mean is $(0.6 + 0.5)/2 = 0.55$. For $p_3$ only $\tauvec_B$'s entry has the elected sign, giving $-0.5$. For $p_4$
+only $\tauvec_C$ survives, giving $-0.7$. The merged task vector is $\tauvec_m = (0.8, 0.55, -0.5, -0.7)$.
+
+| Rule                    | $p_1$ | $p_2$ | $p_3$ | $p_4$ |
+| ----------------------- | ----- | ----- | ----- | ----- |
+| Average of the $\tauvec$ | 0.30  | 0.33  | 0.03  | −0.18 |
+| Sum of the $\tauvec$     | 0.90  | 1.00  | 0.10  | −0.55 |
+| TIES                    | 0.80  | 0.55  | −0.50 | −0.70 |
+
+The average shrinks task A's change to $p_1$ from 0.8 to 0.3 and task C's change to $p_4$ from −0.7 to −0.18. The sum
+keeps those changes but moves $p_2$ by 1.0, about twice what task B or task C wanted. The sum also leaves $p_3$ near
+zero, where neither task A nor task B put it. TIES keeps each change at the size its task made it and averages shared
+changes. The conflict on $p_3$ has no answer that suits both tasks: TIES gives it to task B, and task A loses its
+change there.
+
+<TiesSteps />
+
 ## Cost
+
+A merge is one pass over the weights: $\Ocal(Td)$ arithmetic for $T$ models of $d$ parameters, with no gradients. The
+models need not fit in memory together, since every method above works tensor by tensor. mergekit loads tensors
+lazily, one at a time, and can run a merge entirely on a <Gloss name="cpu" /> without a <Gloss name="gpu" />
+<Cite id="goddard2024mergekit" />. Fisher merging also needs the diagonal Fisher
+information of each model, one forward and backward pass over a sample of each task's data, and $d$ extra numbers per
+model.
+
+The expensive part is choosing the hyperparameters. The scale $\lambda$, the trim fraction $k$ and per-model weights
+are tuned on held-out data for every task, and each candidate merge costs a full evaluation. A greedy soup of $T$
+models costs $T$ evaluations. An evolutionary search over merge recipes evaluates many candidate merges, and it can
+also rearrange which layers of which model process the input. It produced a Japanese model that reasons about
+mathematics from models that had not been trained for that combination <Cite id="akiba2025evolutionary" />. The merged
+model then costs exactly one model at inference.
 
 ## Trade-offs
 
+- **Merging against training on all the data.** Multitask training on the union of the tasks' data is the reference
+  for merges of different tasks. The gap between a merged model and a multitask-trained one widens as more models are
+  merged <Cite id="yadav2023ties" />. Merging is the choice when the data are unavailable, private, or too costly to
+  train on again.
+- **Merging against ensembles.** An ensemble keeps each model intact and costs $T$ forward passes. For fine-tuned
+  models from one parent, the accuracy of the model made by adding two task vectors closely followed the accuracy of
+  the ensemble of the two fine-tuned models <Cite id="ilharco2023taskarithmetic" />.
+- **Merging against serving adapters.** Unmerged <NoteLink to="low-rank-adaptation">LoRA</NoteLink> adapters on one
+  base keep every task exact, at a small cost per token and a router that picks the adapter. A merge needs no router,
+  because one set of weights handles every task.
+- **Which rule.** Runs of the same task are averaged, as soups. Different tasks are combined by task arithmetic. As the
+  number of models grows, sign conflicts grow, and TIES or DARE before task arithmetic keeps more of each task. SLERP
+  suits a blend of exactly two models.
+
 ## Pitfalls
+
+- **No shared parent.** Models fine-tuned from different base checkpoints, or the same architecture trained from
+  different random starts, sit in different basins or in permuted copies of one, and their average crosses a barrier.
+  The figure's swap toggle shows the effect. Models with different tokenisers cannot be merged at all, since their
+  embedding rows mean different tokens.
+- **Leaving the basin.** Fine-tuning with a high learning rate or for long can carry a model out of the parent's basin.
+  A greedy soup leaves such models out; a uniform soup lets one of them spoil the average
+  <Cite id="wortsman2022soups" />.
+- **Averaging LoRA factors.** A <Gloss name="lora" /> update is a product $\Bmat\Amat$, and the average of two products
+  is not the product of averaged factors. With scalar factors $B_1 = A_1 = 1$ and $B_2 = A_2 = -1$, both updates are 1
+  and their average is 1, but $\tfrac{B_1 + B_2}{2} \cdot \tfrac{A_1 + A_2}{2} = 0$. Merge the updates
+  $\Delta\Wmat = \Bmat\Amat$, or concatenate the factors, never average $\Bmat$ and $\Amat$ separately.
+- **An untuned scale.** Task arithmetic at the wrong $\lambda$ either loses part of each task or overshoots. Without
+  validation data, a fixed recipe such as TIES at $k = 20\%$ and $\lambda = 1$ is the fallback
+  <Cite id="yadav2023ties" />.
+- **Choosing merges by benchmark score.** A merge recipe selected by its score on a public benchmark is selected on
+  test data, so that score overstates the merge. Score the chosen merge on held-out evaluations of each task, including
+  the safety evaluations of every parent model.

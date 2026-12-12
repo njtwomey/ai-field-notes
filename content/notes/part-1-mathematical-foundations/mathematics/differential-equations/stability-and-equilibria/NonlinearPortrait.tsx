@@ -1,19 +1,17 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
+import { cartesian, lines, points, vectorField } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  choice,
-  Curve,
-  Figure,
-  float,
-  formatNumber,
-  Handle,
-  Plot,
-  Points,
-  Readout,
-  Segments,
-  useAxis,
-  useFigureState,
-  when,
-} from 'aifn-render'
+  Choice,
+  DraggablePoints,
+  FigureFrame,
+  inBox,
+  NumberField,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
 import { classify2, directionField, formatEig, integrate, type Mat2 } from '../_shared/ode'
 
 type System = 'pendulum' | 'double-well' | 'predator-prey'
@@ -86,12 +84,10 @@ const SYSTEMS: { value: System; label: string }[] = [
 ]
 
 export function NonlinearPortrait() {
-  const state = useFigureState({
-    system: choice<System>(SYSTEMS, 'pendulum', { label: 'system' }),
-    gamma: float(0.5, { min: 0, max: 1.5, step: 0.05, label: 'damping γ', when: when('system', 'pendulum') }),
-  })
-  const system = state.system
-  const s = useMemo(() => spec(system, state.gamma), [system, state.gamma])
+  const tk = useTokens()
+  const { values, set } = useParams({ system: 'pendulum' as System, gamma: 0.5 })
+  const { system, gamma } = values
+  const s = useMemo(() => spec(system, gamma), [system, gamma])
   // A dragged start belongs to the system it was dragged in; another system opens at its own default start.
   const [picked, setPicked] = useState<{ system: System; start: [number, number] } | null>(null)
   const start = picked?.system === system ? picked.start : s.start
@@ -103,41 +99,36 @@ export function NonlinearPortrait() {
   )
   const kinds = useMemo(() => s.fixed.map(([x, y]) => classify2(s.jac(x, y))), [s])
 
-  const series = useMemo(
-    () =>
-      [
-        { name: 'trajectory', x: path.xs.map((p) => p[0]), y: path.xs.map((p) => p[1]), slot: 0 },
+  const build = useCallback(
+    (fig: Figure) => {
+      const stable = s.fixed.filter((_, i) => isStable(kinds[i].kind))
+      const other = s.fixed.filter((_, i) => !isStable(kinds[i].kind))
+      return cartesian(
+        [
+          lines([{ name: 'trajectory', x: path.xs.map((p) => p[0]), y: path.xs.map((p) => p[1]), colour: tk.tab0 }]),
+          points([
+            { name: 'stable equilibria', x: stable.map((p) => p[0]), y: stable.map((p) => p[1]), colour: tk.tab1 },
+            {
+              name: 'unstable or neutral equilibria',
+              x: other.map((p) => p[0]),
+              y: other.map((p) => p[1]),
+              colour: tk.tab2,
+            },
+            { name: 'start', x: [start[0]], y: [start[1]], colour: tk.fg },
+          ]),
+          vectorField(field, { colour: tk.muted, head: 5, width: 1 }),
+        ],
         {
-          name: 'stable equilibria',
-          x: s.fixed.filter((_, i) => isStable(kinds[i].kind)).map((p) => p[0]),
-          y: s.fixed.filter((_, i) => isStable(kinds[i].kind)).map((p) => p[1]),
-          slot: 1,
+          figure: fig,
+          x: { label: system === 'pendulum' ? 'angle θ' : system === 'predator-prey' ? 'prey x' : 'x', limits: s.x },
+          y: {
+            label: system === 'pendulum' ? 'velocity ω' : system === 'predator-prey' ? 'predators y' : 'y',
+            limits: s.y,
+          },
         },
-        {
-          name: 'unstable or neutral equilibria',
-          x: s.fixed.filter((_, i) => !isStable(kinds[i].kind)).map((p) => p[0]),
-          y: s.fixed.filter((_, i) => !isStable(kinds[i].kind)).map((p) => p[1]),
-          slot: 2,
-        },
-        { name: 'start', x: [start[0]], y: [start[1]], emphasis: true },
-      ] as const,
-    [path, s, kinds, start],
-  )
-
-  const handles = useMemo<Handle[]>(
-    () => [
-      {
-        kind: 'point',
-        at: start,
-        label: 'start',
-        onDrag: ([x, y]) =>
-          setPicked({
-            system,
-            start: [Math.min(s.x[1], Math.max(s.x[0], x)), Math.min(s.y[1], Math.max(s.y[0], y))],
-          }),
-      },
-    ],
-    [start, s, system],
+      )
+    },
+    [path, s, kinds, start, field, system, tk],
   )
 
   // Show each distinct equilibrium type once; the pendulum repeats its two types every 2π.
@@ -145,38 +136,50 @@ export function NonlinearPortrait() {
     .map((p, i) => ({ p, k: kinds[i] }))
     .filter(({ p }) => system !== 'pendulum' || (p[0] >= 0 && p[0] <= Math.PI))
 
-  const xAxis = useAxis({
-    label: system === 'pendulum' ? 'angle θ' : system === 'predator-prey' ? 'prey x' : 'x',
-    range: s.x,
-  })
-  const yAxis = useAxis({
-    label: system === 'pendulum' ? 'velocity ω' : system === 'predator-prey' ? 'predators y' : 'y',
-    range: s.y,
-  })
   return (
-    <Figure
+    <FigureFrame
       title="Equilibria of nonlinear systems"
-      state={state}
+      width="fill"
+      height="auto"
+      controls={
+        <>
+          <Choice label="system" value={system} options={SYSTEMS} onChange={(v) => set({ system: v })} />
+          {system === 'pendulum' && (
+            <NumberField
+              label="damping γ"
+              value={gamma}
+              onChange={(v) => set({ gamma: v })}
+              min={0}
+              max={1.5}
+              step={0.05}
+            />
+          )}
+        </>
+      }
+      readouts={shown.map(({ p, k }) => ({
+        label: `(${formatNumber(p[0])}, ${formatNumber(p[1])})`,
+        value: `${k.kind}; λ = ${formatEig(k.values[0], formatNumber)}, ${formatEig(k.values[1], formatNumber)}`,
+      }))}
       caption="Arrows show the vector field. Drag the black start point to launch a trajectory. Equilibria are marked on the plot and listed below, each classified by the eigenvalues of the Jacobian there. In the pendulum, lower the damping to zero and the stable spirals become centres; in the double well, starts on either side of the y-axis fall into different minima."
-      readouts={shown.map(({ p, k }, i) => (
-        <Readout
-          key={i}
-          label={`(${formatNumber(p[0])}, ${formatNumber(p[1])})`}
-          value={`${k.kind}; λ = ${formatEig(k.values[0], formatNumber)}, ${formatEig(k.values[1], formatNumber)}`}
-        />
-      ))}
     >
-      <Plot x={xAxis} y={yAxis} height={340}>
-        <Curve {...series[0]} />
-        <Points {...series[1]} />
-        <Points {...series[2]} />
-        <Points {...series[3]} />
-        <Segments segments={field} />
-        {(handles ?? []).map((h, i) => (
-          <Handle key={i} {...h} />
-        ))}
-      </Plot>
-    </Figure>
+      <ResponsiveChart
+        aspect={1.9}
+        narrowAspect={1.2}
+        build={build}
+        overlay={
+          <DraggablePoints
+            points={[start]}
+            onChange={(next) => {
+              const p = next[0]
+              if (p !== undefined) setPicked({ system, start: [p[0], p[1]] })
+            }}
+            constrain={inBox(s.x, s.y)}
+            colour="var(--wb-fg, #0a0a0a)"
+            labels={['start']}
+          />
+        }
+      />
+    </FigureFrame>
   )
 }
 

@@ -1,6 +1,8 @@
-import { useMemo } from 'react'
-import { choice, Figure, float, Plot, Raster, Readout, slider, useAxis, useFigureState } from 'aifn-render'
-import { AXIS, SIZE, gradients, testImage, type Image } from '../_shared/image'
+import { useCallback, useMemo } from 'react'
+import type { Figure } from 'omai-render/figure'
+import { Choice, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { SIZE, gradients, testImage, type Image } from '../_shared/image'
+import { IMAGE_ASPECT, imageChart, imageLayer } from '../_shared/image-chart'
 
 type Stage = 'magnitude' | 'nms' | 'edges'
 
@@ -67,65 +69,89 @@ function hysteresis(thin: Image, low: number, high: number): Image {
 
 const count = (img: Image) => img.reduce((a, row) => a + row.filter((v) => v > 0).length, 0)
 
+const STAGES: { value: Stage; label: string }[] = [
+  { value: 'magnitude', label: '1. gradient' },
+  { value: 'nms', label: '2. suppression' },
+  { value: 'edges', label: '3. hysteresis' },
+]
+
 /** The stages of the Canny detector on a noisy test image. */
 export function CannyExplorer() {
-  const state = useFigureState({
-    stage: choice<Stage>(
-      [
-        { value: 'magnitude', label: '1. gradient' },
-        { value: 'nms', label: '2. suppression' },
-        { value: 'edges', label: '3. hysteresis' },
-      ],
-      'edges',
-      { label: 'stage' },
-    ),
-    sigma: float(1.2, { min: 0, max: 3, step: 0.1, label: 'smoothing σ (pixels)', format: (v) => v.toFixed(1) }),
-    high: slider(0.02, 0.3, 0.1, { step: 0.01, label: 'high threshold', format: (v) => v.toFixed(2) }),
-    ratio: float(0.4, { min: 0.1, max: 1, step: 0.05, label: 'low / high', format: (v) => v.toFixed(2) }),
-  })
-  const low = state.high * state.ratio
+  const tk = useTokens()
+  const { values, set } = useParams({ stage: 'edges' as Stage, sigma: 1.2, high: 0.1, ratio: 0.4 })
+  const low = values.high * values.ratio
 
-  const { mag, dir } = useMemo(() => magnitudeAndDirection(state.sigma), [state.sigma])
+  const { mag, dir } = useMemo(() => magnitudeAndDirection(values.sigma), [values.sigma])
   const thin = useMemo(() => nonMaxSuppress(mag, dir), [mag, dir])
-  const edges = useMemo(() => hysteresis(thin, low, state.high), [thin, low, state.high])
+  const edges = useMemo(() => hysteresis(thin, low, values.high), [thin, low, values.high])
   const strongOnly = useMemo(
-    () => count(thin.map((row) => row.map((m) => (m >= state.high ? 1 : 0)))),
-    [thin, state.high],
+    () => count(thin.map((row) => row.map((m) => (m >= values.high ? 1 : 0)))),
+    [thin, values.high],
   )
-  const shown = state.stage === 'magnitude' ? mag : state.stage === 'nms' ? thin : edges
+  const shown = values.stage === 'magnitude' ? mag : values.stage === 'nms' ? thin : edges
+  const isEdges = values.stage === 'edges'
 
-  const xAxis = useAxis({ label: 'column' })
-  const yAxis = useAxis({ label: 'row' })
-  const xAxis2 = useAxis({ label: 'column' })
-  const yAxis2 = useAxis({ label: 'row' })
+  const inputLayer = useMemo(() => imageLayer(INPUT, { range: [0, 1], label: 'intensity', mode: tk.mode }), [tk.mode])
+  const stageLayer = useMemo(
+    () =>
+      imageLayer(shown, {
+        range: isEdges ? [0, 1] : [0, 0.4],
+        label: isEdges ? 'edge' : 'gradient magnitude',
+        mode: tk.mode,
+      }),
+    [shown, isEdges, tk.mode],
+  )
+  const left = useCallback((fig: Figure) => imageChart(fig, [inputLayer]), [inputLayer])
+  const right = useCallback((fig: Figure) => imageChart(fig, [stageLayer]), [stageLayer])
+
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="The stages of the Canny edge detector"
-      state={state}
       caption="Left: a test image with Gaussian noise of standard deviation 0.06. Right: one stage of the detector. The gradient magnitude marks edges as ridges several pixels wide. Non-maximum suppression thins each ridge to one pixel. Hysteresis keeps a pixel above the low threshold only if it connects to a pixel above the high threshold. A small σ lets noise through; a large σ rounds corners and merges nearby edges."
-
-      readouts={
+      controls={
         <>
-          <Readout label="low threshold" value={low.toFixed(3)} />
-          <Readout label="pixels above high" value={String(strongOnly)} />
-          <Readout label="edge pixels after hysteresis" value={String(count(edges))} />
+          <Choice label="stage" value={values.stage} options={STAGES} onChange={(v) => set({ stage: v })} />
+          <NumberField
+            label="smoothing σ (pixels)"
+            value={values.sigma}
+            onChange={(v) => set({ sigma: v })}
+            min={0}
+            max={3}
+            step={0.1}
+            format={(v) => v.toFixed(1)}
+          />
+          <NumberField
+            label="high threshold"
+            value={values.high}
+            onChange={(v) => set({ high: v })}
+            min={0.02}
+            max={0.3}
+            step={0.01}
+            format={(v) => v.toFixed(2)}
+          />
+          <NumberField
+            label="low / high"
+            value={values.ratio}
+            onChange={(v) => set({ ratio: v })}
+            min={0.1}
+            max={1}
+            step={0.05}
+            format={(v) => v.toFixed(2)}
+          />
         </>
       }
+      readouts={[
+        { label: 'low threshold', value: low.toFixed(3) },
+        { label: 'pixels above high', value: String(strongOnly) },
+        { label: 'edge pixels after hysteresis', value: String(count(edges)) },
+      ]}
     >
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <Plot x={xAxis} y={yAxis} height={320} ariaLabel={'Noisy input image'}>
-          <Raster x={AXIS} y={AXIS} z={INPUT} range={[0, 1]} valueLabel={'intensity'} />
-        </Plot>
-        <Plot x={xAxis2} y={yAxis2} height={320} ariaLabel={'Canny detector stage'}>
-          <Raster
-            x={AXIS}
-            y={AXIS}
-            z={shown}
-            range={state.stage === 'edges' ? [0, 1] : [0, 0.4]}
-            valueLabel={state.stage === 'edges' ? 'edge' : 'gradient magnitude'}
-          />
-        </Plot>
+        <ResponsiveChart className="min-w-0" aspect={IMAGE_ASPECT} label="Noisy input image" build={left} />
+        <ResponsiveChart className="min-w-0" aspect={IMAGE_ASPECT} label="Canny detector stage" build={right} />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

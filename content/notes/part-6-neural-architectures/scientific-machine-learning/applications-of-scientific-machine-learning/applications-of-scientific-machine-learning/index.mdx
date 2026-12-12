@@ -1,24 +1,94 @@
 ---
 title: 'Applications of scientific machine learning'
 kind: overview
-summary: 'Where learned models now replace or assist physical simulation: global weather forecasting from reanalysis data, protein structure prediction, machine-learned interatomic potentials for molecular dynamics, and surrogate models of expensive simulators.'
+summary: 'Learned models that replace or assist physical simulation: global weather forecasting from reanalysis, protein structure prediction from sequence and alignments, interatomic potentials for molecular dynamics, and surrogates that emulate expensive simulators.'
 tags: [scientific-machine-learning, overview]
 aliases: []
 requires: [scientific-machine-learning]
-related: [scientific-data]
-references: []
-status: stub
-updated: 2026-10-17
+related: [scientific-data, operator-learning, geometric-deep-learning, physics-informed-neural-networks]
+references: [lam2023graphcast, jumper2021, unke2021mlff]
+status: draft
+updated: 2026-12-05
 ---
 
 <Definition>
-To be written.
+The applications of scientific machine learning are the problems in the natural sciences where a trained network now
+does work that physical simulation or experiment used to do. Four are mature enough to have standard methods:
+forecasting the global atmosphere, predicting the folded structure of proteins, computing the forces between atoms, and
+emulating any simulator that is too expensive to run often. Each combines a known symmetry or structure of the problem
+with large amounts of data produced by measurement or by simulation.
 </Definition>
 
 ## What it is for
 
+Simulation answers scientific questions by solving equations: the equations of fluid dynamics for the weather, quantum
+mechanics for the forces between atoms, the physics of a wing or a reactor for engineering design. The equations are
+known, but solving them is slow, and some questions need the answer thousands or millions of times. Other problems, such
+as protein folding, have equations that are too expensive to solve at all for most cases of interest.
+
+The notes in this topic describe where learned models have taken over part of that work, and what they keep from the
+physics. A weather model trained on 40 years of reanalysis produces a 10-day global forecast in under a minute
+<Cite id="lam2023graphcast" />. AlphaFold 2 predicts protein structures with a median backbone error below 1 Å in a
+blind test <Cite id="jumper2021" />. Machine-learned potentials give forces close to quantum-mechanical accuracy at a
+cost that grows linearly with the number of atoms <Cite id="unke2021mlff" />.
+
 ## Main ideas
+
+**Learn the step, keep the loop.** A learned model usually replaces one expensive component, not the whole method.
+<NoteLink to="machine-learning-weather-forecasting">Machine-learning weather forecasting</NoteLink> replaces the time
+stepper and keeps the analysis from data assimilation.
+<NoteLink to="machine-learned-interatomic-potentials">Machine-learned interatomic potentials</NoteLink> replace the
+quantum calculation of forces and keep the molecular dynamics integrator. In both, the learned map is applied many times
+in a loop, so its errors compound, and stability over long rollouts is tested separately from one-step accuracy.
+
+**Build the symmetry in, or learn it from data.** Physical systems have symmetries: the energy of a molecule does not
+change when it is rotated, and the weather equations are the same at every longitude. Interatomic potentials and
+AlphaFold 2 build invariance to rotations and translations into the architecture
+(<NoteLink to="geometric-deep-learning">geometric deep learning</NoteLink>). AlphaFold 3 and the weather models rely
+more on data and augmentation and use the geometry of the sphere or the molecule through their mesh, positional biases
+or inputs.
+
+**Derive what physics derives.** Where a quantity follows from another by a law, the model predicts the first and
+computes the second. Interatomic potentials predict an energy and take forces as its negative gradient, so forces are
+conservative and simulations conserve energy. The same idea, a learned scalar from which dynamics follow, runs through
+the <NoteLink to="hamiltonian-neural-network">Hamiltonian neural network</NoteLink>.
+
+**Point forecasts blur; distributions do not.** A model trained with squared error learns the conditional mean, which is
+smooth where the future is uncertain. Probabilistic models, such as the diffusion ensemble GenCast in weather and the
+diffusion module of AlphaFold 3, sample instead, and are scored with <NoteLink to="proper-scoring-rule">proper scoring
+rules</NoteLink>.
+
+**Know where the model is wrong.** A learned model has no step size or residual that bounds its error.
+<NoteLink to="surrogate-models-and-emulators">Surrogate models and emulators</NoteLink> treat this as the central
+problem: Gaussian process emulators report a posterior variance, designs place runs to cover the inputs, and sequential
+design adds runs where the emulator is least certain. AlphaFold's predicted confidence and committee disagreement
+between interatomic potentials serve the same purpose.
 
 ## How the notes fit together
 
+- Start with <NoteLink to="surrogate-models-and-emulators">surrogate models and emulators</NoteLink>, the general case:
+  any simulator, few runs, a Gaussian process or a neural operator as the replacement.
+- <NoteLink to="machine-learning-weather-forecasting">Machine-learning weather forecasting</NoteLink> is the largest
+  surrogate in use: a neural operator for one time step of the atmosphere, compared across four architectures.
+- <NoteLink to="protein-structure-prediction">Protein structure prediction</NoteLink> learns a map no simulator computes
+  in practice, from sequence and evolutionary alignment to coordinates, with attention over residue pairs and invariant
+  geometry.
+- <NoteLink to="machine-learned-interatomic-potentials">Machine-learned interatomic potentials</NoteLink> apply
+  equivariant message passing to atoms and show how a conservation law shapes the output of a network.
+
+The four notes can be read in any order after the prerequisites; the weather and potential notes share the theme of long
+rollouts, and the protein and potential notes share the theme of 3-D symmetry.
+
 ## Prerequisites and next steps
+
+The topic assumes the <NoteLink to="scientific-machine-learning">scientific machine learning</NoteLink> overview,
+<NoteLink to="operator-learning">operator learning</NoteLink> for the weather models and surrogates,
+<NoteLink to="message-passing-neural-network">message passing</NoteLink> and
+<NoteLink to="euclidean-equivariant-graph-network">equivariant graph networks</NoteLink> for the potentials,
+<NoteLink to="multi-head-attention">multi-head attention</NoteLink> for the protein models, and the
+<NoteLink to="gaussian-process">Gaussian process</NoteLink> for emulators. The data these models learn from are
+described in <NoteLink to="weather-and-climate-datasets">weather and climate datasets</NoteLink>,
+<NoteLink to="protein-and-genomics-datasets">protein and genomics datasets</NoteLink> and
+<NoteLink to="chemistry-and-materials-datasets">chemistry and materials datasets</NoteLink>. Equation-constrained
+alternatives, which need few or no solved examples, are in
+<NoteLink to="physics-informed-neural-networks">physics-informed neural networks</NoteLink>.

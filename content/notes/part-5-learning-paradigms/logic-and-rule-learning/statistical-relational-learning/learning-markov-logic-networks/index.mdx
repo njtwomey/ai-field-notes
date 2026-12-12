@@ -1,28 +1,200 @@
 ---
 title: 'Learning Markov logic networks'
 kind: technique
-summary: 'Markov logic weights are learnt by maximising the pseudo-likelihood, since the likelihood needs the partition function, or discriminatively, as by a voted perceptron with MAP inference. Structure learning searches for formulas by refining clauses or finding paths in the data.'
-tags: [logic, statistical-relational-learning, graphical-models]
-aliases: ['MLN weight learning', 'MLN structure learning']
+summary: 'Markov logic weights are learnt by maximising the pseudo-likelihood, which needs no partition function, or the conditional likelihood of query atoms, as by the voted perceptron. Structure learning searches for formulas by refining clauses or lifting paths in the data.'
+tags: [logic, statistical-relational-learning, graphical-models, worked-example]
+aliases: ['MLN weight learning', 'MLN structure learning', 'pseudo-likelihood for Markov logic', 'voted perceptron for Markov logic']
 requires: [markov-logic-networks]
-related: [gibbs-sampling]
-references: []
-status: stub
-updated: 2026-10-17
+related: [gibbs-sampling, logistic-regression, conditional-random-field, perceptron, inductive-logic-programming, exponential-family, markov-random-field]
+references: [richardson2006mln, besag1975, collins2002, singla2005discriminative, lowd2007weights, kok2005mlnstructure, kok2009hypergraph, khot2011boosting, domingos2009markovlogic, koller2009]
+status: draft
+updated: 2026-12-05
 ---
 
+import { WeightRecovery } from './WeightRecovery'
+
 <Definition>
-To be written.
+
+Learning a <NoteLink to="markov-logic-networks">Markov logic network</NoteLink> means choosing the weights $\wvec$ of
+its formulas (**weight learning**) and, optionally, the formulas themselves (**structure learning**) from one or more
+observed worlds. Generative weight learning maximises the **pseudo-likelihood**
+$\sum_l \log p_{\wvec}(x_l \mid \xvec_{-l})$, a sum of logistic conditionals that needs no
+<NoteLink to="markov-random-field">partition function</NoteLink>. Discriminative weight learning maximises the
+conditional likelihood of chosen query atoms given the evidence atoms. Structure learning searches the space of clauses
+with a likelihood-based score.
+
 </Definition>
 
 ## Problem
 
+A <NoteLink to="markov-logic-networks">Markov logic network</NoteLink> defines
+$p_{\wvec}(\xvec) = \exp(\sum_i w_i n_i(\xvec)) / Z(\wvec)$, where $n_i(\xvec)$ counts the true groundings of formula
+$F_i$ in world $\xvec$. Hand-set weights rarely match data: a weight is a log odds with everything else held fixed, and
+formulas that share atoms interact. The training data is usually a relational database, read as one world or a few:
+every ground atom listed as true is true and, under the closed-world assumption, every other atom is false.
+
+Maximum likelihood is the natural objective, and it is expensive. Its gradient for weight $w_i$ is
+
+$$
+\frac{\partial}{\partial w_i} \log p_{\wvec}(\xvec) = n_i(\xvec) - \expect_{\wvec}\LB n_i \RB,
+$$
+
+the observed count of true groundings minus its expectation under the current weights. The first term follows from the
+numerator, and the second from
+$\partial \log Z / \partial w_i = \sum_{\xvec'} n_i(\xvec') \, p_{\wvec}(\xvec') = \expect_{\wvec}[n_i]$. The
+log-likelihood is concave, so gradient ascent reaches the maximum, but each step needs expected counts over $2^N$
+worlds. That is the inference problem of the network itself, #P-hard in general, and a
+<NoteLink to="markov-chain">Markov chain</NoteLink> estimate inside every step is slow and noisy. Learning methods
+differ in what they put in place of the expectation.
+
 ## Mechanism
+
+### Pseudo-likelihood
+
+Besag's **pseudo-likelihood** replaces the joint probability of the world by the product of each atom's probability
+given all the others <Cite id="besag1975" />:
+
+$$
+\mathrm{PL}(\wvec) = \sum_{l=1}^{N} \log p_{\wvec}(x_l \mid \xvec_{-l}).
+$$
+
+Each conditional is the Gibbs conditional of <NoteLink to="markov-logic-networks">Markov logic networks</NoteLink>. Let
+$\Delta_{il} = n_i(\xvec_{[l \leftarrow 1]}) - n_i(\xvec_{[l \leftarrow 0]})$ be the change in the true-grounding count
+of $F_i$ when atom $l$ flips from false to true, and $\dvec_l = (\Delta_{1l}, \dots, \Delta_{Fl})$ its vector over the
+$F$ formulas. Then
+
+$$
+p_{\wvec}(x_l = 1 \mid \xvec_{-l}) = \sigma(\wvec\transpose \dvec_l),
+$$
+
+because $Z$ cancels between the two worlds that differ in $x_l$. The pseudo-likelihood is therefore the log-likelihood
+of a <NoteLink to="logistic-regression">logistic regression</NoteLink> with one example per ground atom, label $x_l$,
+feature vector $\dvec_l$ and no intercept. Its gradient is
+
+$$
+\frac{\partial\, \mathrm{PL}}{\partial w_i} = \sum_{l=1}^{N} \Delta_{il} \paren{x_l - \sigma(\wvec\transpose \dvec_l)},
+$$
+
+and it is concave in $\wvec$. The counts $\Delta_{il}$ depend only on the data, so they are computed once by visiting
+each atom's ground formulas, and every later evaluation costs time linear in their number. Richardson and Domingos
+fitted Markov logic weights this way, with <Gloss name="l-bfgs" /> and a Gaussian prior on the weights
+<Cite id="richardson2006mln" />. As the number of independent worlds grows, the maximiser converges to the true weights:
+the pseudo-likelihood is a consistent estimator.
+
+The approximation has a known weakness. Every conditional is computed with all other atoms at their true values, so the
+weights are trained for predicting one atom from a complete neighbourhood. At test time many neighbours are unknown, and
+a query may depend on evidence several ground formulas away. Pseudo-likelihood weights can then be poor at exactly the
+long chains of inference that relational models are used for <Cite id="singla2005discriminative" />.
+
+### Discriminative learning
+
+Often the predicates split in advance into **evidence** atoms $\xvec$, always observed, and **query** atoms $\yvec$, to
+be predicted. Discriminative learning maximises the conditional log-likelihood $\log p_{\wvec}(\yvec \mid \xvec)$, a
+<NoteLink to="conditional-random-field">conditional random field</NoteLink> over the query atoms. Its gradient has the
+same form as before,
+
+$$
+\frac{\partial}{\partial w_i} \log p_{\wvec}(\yvec \mid \xvec) = n_i(\xvec, \yvec) - \expect_{\yvec' \sim p_{\wvec}(\cdot \mid \xvec)}\LB n_i(\xvec, \yvec') \RB,
+$$
+
+with the expectation taken over the query atoms only. The evidence is clamped, which removes most of the uncertainty and
+makes the expectation cheaper and better conditioned.
+
+Singla and Domingos's **voted perceptron** replaces the expectation by the counts in the most probable query assignment,
+found by weighted satisfiability <Cite id="singla2005discriminative" />. Each pass updates
+$w_i \leftarrow w_i + \eta\,(n_i(\xvec, \yvec) - n_i(\xvec, \hat\yvec))$, with $\hat\yvec$ the MAP assignment, and the
+returned weights are the average over passes, as in Collins's <NoteLink to="perceptron">perceptron</NoteLink> for
+sequence models <Cite id="collins2002" />. Later work replaced MAP counts by
+MC-SAT samples and scaled the gradient per weight by an estimate of the count variance, a diagonal Newton step, because
+the counts of different formulas can differ by orders of magnitude <Cite id="lowd2007weights" />.
+
+### Structure learning
+
+Structure learning searches for the formulas. Kok and Domingos's
+<NoteLink to="generality-ordering-and-refinement">top-down search</NoteLink> starts from unit clauses and the
+hand-written formulas, and refines clauses by adding, removing or negating literals, scoring each candidate by the
+weighted pseudo-likelihood after relearning the weights <Cite id="kok2005mlnstructure" />. The refinement step is the
+clause search of <NoteLink to="inductive-logic-programming">inductive logic programming</NoteLink>, with a probabilistic
+score in place of coverage. Bottom-up methods start from the data: learning via hypergraph lifting finds paths of true
+ground atoms that connect constants, clusters constants that occur in similar paths, and turns the lifted paths into
+candidate clauses <Cite id="kok2009hypergraph" />. Functional <NoteLink to="gradient-boosting">gradient
+boosting</NoteLink> learns each predicate's conditional as a sum of relational <NoteLink to="decision-tree">regression
+trees</NoteLink> and converts the trees into weighted clauses, which learns structure and weights in one procedure
+<Cite id="khot2011boosting" />.
 
 ## Worked example
 
+One world over five people, a to e, has one formula, $\text{smokes}(X) \rightarrow \text{cancer}(X)$ with weight $w$.
+The smokers are a, b and c, and a, b and d have cancer. The grounding for c is false (a smoker without cancer), and the
+other four are true, so $n(\xvec) = 4$.
+
+1. **Exact likelihood.** Each person's pair (smokes, cancer) has four values, and three of them satisfy the grounding,
+   so $Z(w) = (3e^w + 1)^5$. The log-likelihood is $4w - 5 \log(3e^w + 1)$. Setting its derivative
+   $4 - 5 \cdot 3e^w / (3e^w + 1)$ to zero gives $3e^w = 4$, so $\hat w_{\mathrm{ML}} = \log(4/3) = 0.288$. The expected
+   number of true groundings at this weight is $5 \cdot 0.8 = 4$, the observed count.
+2. **Conditionals.** The atom $\text{cancer}(x)$ of a smoker is true with probability $\sigma(w)$, because flipping it
+   changes $n$ by $+1$. For a non-smoker the grounding holds either way, so the probability is $\tfrac12$ and does not
+   depend on $w$. The atom $\text{smokes}(x)$ of a person without cancer is true with probability $\sigma(-w)$, and of a
+   person with cancer with probability $\tfrac12$.
+3. **Pseudo-likelihood.** The terms that depend on $w$ are $\log \sigma(w)$ for the cancer atoms of a and b,
+   $\log \sigma(-w)$ for the cancer atom of c, $\log \sigma(-w)$ for the smokes atom of c, and
+   $\log(1 - \sigma(-w)) = \log \sigma(w)$ for the smokes atom of e. So
+   $\mathrm{PL}(w) = 3 \log \sigma(w) + 2 \log \sigma(-w) + \text{const}$. Its derivative
+   $3(1 - \sigma(w)) - 2\sigma(w)$ vanishes at $\sigma(w) = 3/5$, so $\hat w_{\mathrm{PL}} = \log(3/2) = 0.405$.
+4. **Conditional likelihood.** With cancer as the query and smokes as the evidence, only the three smokers' cancer atoms
+   depend on $w$: two true, one false. The conditional log-likelihood $2 \log \sigma(w) + \log \sigma(-w)$ is maximised
+   at $\sigma(w) = 2/3$, so $\hat w_{\mathrm{CL}} = \log 2 = 0.693$: two of the three smokers have cancer.
+5. **Voted perceptron.** For any $w > 0$ the MAP assignment of the query gives every smoker cancer, so the MAP count is
+   5 against the observed 4, and the update lowers $w$. For $w < 0$ the MAP assignment gives no smoker cancer, the MAP
+   count is 2, and the update raises $w$. The weight oscillates around 0 with amplitude $\eta$, and the averaged weight
+   is about 0. The MAP world cannot express that two thirds of smokers have cancer.
+
+The three likelihood estimates answer three questions on the same data. Exact maximum likelihood matches the expected
+number of true groundings to the observed 4 of 5. Pseudo-likelihood fits each atom's conditional given the others. The
+conditional likelihood fits only the query given the evidence. All three are consistent for their own objective, and on
+five people they differ by a factor of more than 2. The figure repeats the comparison of pseudo-likelihood and exact
+likelihood on many worlds sampled from a three-formula network with known weights.
+
+<WeightRecovery />
+
 ## Cost
+
+- **Exact likelihood:** each gradient needs $\expect_{\wvec}[n_i]$, a sum over $2^N$ worlds. The figure enumerates
+  $2^{15} = 32{,}768$ worlds for each evaluation, which is about the limit of the method.
+- **Pseudo-likelihood:** computing all $\Delta_{il}$ costs one pass over the ground formulas, after which each objective
+  evaluation is a logistic-regression pass over the $N$ ground atoms. Ground clauses with two or more true literals
+  cannot change truth value when one atom flips, so they contribute nothing and are skipped; they are often the great
+  majority <Cite id="richardson2006mln" />. Kok and Domingos weight each predicate's atoms by the inverse of its number
+  of groundings, so that predicates with many groundings do not dominate the sum <Cite id="kok2005mlnstructure" />.
+- **Voted perceptron:** one weighted MaxSAT solve per training world per pass. MAP inference is NP-hard, and the local
+  search used in practice returns an approximate MAP world.
+- **Structure learning:** every candidate clause needs its weights relearnt and its score recomputed, so the search
+  costs many weight-learning runs. Bottom-up and boosted methods cut the candidates by looking at the data first.
 
 ## Trade-offs
 
+- **Pseudo-likelihood against conditional likelihood.** Pseudo-likelihood is fast and needs no inference, and it fits
+  the joint distribution. Conditional likelihood fits the question that will be asked and copes with long chains of
+  inference, at the cost of inference inside every step and of fixing the query predicates in advance
+  <Cite id="singla2005discriminative" />.
+- **MAP counts against expected counts.** MAP counts are cheap and work when the query atoms are nearly determined by
+  the evidence. Step 5 of the worked example shows their failure when a query atom is genuinely uncertain. Sampled
+  counts by MC-SAT estimate the expectation and cost more per step <Cite id="lowd2007weights" />.
+- **Generative against discriminative structure.** A structure scored by pseudo-likelihood models every predicate. A
+  boosted discriminative learner builds clauses only for the target predicate and is usually more accurate for it
+  <Cite id="khot2011boosting" />.
+
 ## Pitfalls
+
+- **Separable data drive weights to infinity.** When no grounding of a formula is violated in the training worlds, every
+  likelihood keeps increasing as its weight grows. The figure shows estimates running off the chart with 3 or 10 worlds.
+  A Gaussian prior, the ridge penalty in the figure, keeps them finite.
+- **Weights learnt on one domain size behave differently on another.** A formula over pairs, such as the friends
+  formula, has a number of groundings per person that grows with the domain, so the same weight has a stronger effect on
+  a larger database.
+- **The closed world in the training data.** Unlisted atoms are read as false. A database that records only some
+  friendships teaches the network that the missing pairs are not friends, and the friends formula's weight absorbs the
+  error.
+- **Pseudo-likelihood and missing data.** Pseudo-likelihood needs every atom of the <Gloss name="markov-blanket">Markov
+  blanket</Gloss> observed. Worlds with unknown atoms need <Gloss name="em-algorithm">expectation-maximisation</Gloss>
+  over the missing atoms or a conditional likelihood that marginalises them.

@@ -1,28 +1,194 @@
 ---
 title: 'Learning from similar and unlabelled pairs'
 kind: technique
-summary: 'Similar-unlabelled (SU) learning trains a binary classifier from pairs known to share a class and from unlabelled points, with no class labels at all. An unbiased estimate of the classification risk is written in terms of these two samples and the class prior (Bao et al.).'
-tags: [weak-supervision]
-aliases: ['SU learning', 'similar-unlabelled learning', 'pairwise similarity supervision']
-requires: [positive-unlabelled-learning]
-related: [complementary-labels]
-references: []
-status: stub
-updated: 2026-10-17
+summary: 'Similar-unlabelled (SU) learning trains a binary classifier from pairs known to share a class and from unlabelled points, with no class labels. Given the class prior, the classification risk is rewritten as an unbiased combination of expectations over the two samples.'
+tags: [weak-supervision, risk-estimation, classification, worked-example]
+aliases: ['SU learning', 'SU classification', 'similar-unlabelled learning', 'pairwise similarity supervision']
+requires: [positive-unlabelled-learning, empirical-risk-minimisation]
+related: [non-negative-positive-unlabelled-learning, complementary-labels, semi-supervised-clustering, metric-learning]
+references: [bao2018, shimada2021, hsu2019, duplessis2015]
+status: draft
+updated: 2026-12-11
 ---
 
+import { SimilarUnlabelled } from './SimilarUnlabelled'
+
 <Definition>
-To be written.
+**Similar-unlabelled (SU) learning** trains a binary classifier $f : \Xcal \to \reals$ from two samples: $n_S$ pairs
+$(\xvec, \xvec')$ known to belong to the same class, with the class itself unknown, and $n_U$ unlabelled points from the
+marginal $p(\xvec)$. No point carries a class label. With the class prior $\pi_{+} = \pr(y = +1)$ known and different
+from $1/2$, the classification risk equals a fixed combination of expectations over the two samples, so it can be
+estimated without bias and minimised as in ordinary
+<NoteLink to="empirical-risk-minimisation">empirical risk minimisation</NoteLink> <Cite id="bao2018" />.
 </Definition>
 
 ## Problem
 
+Some labels are easier to give as comparisons than as classes. A survey respondent may refuse to state a political or
+religious view but agree to name someone who holds the same view as them. An annotator who cannot name a bird species
+can often say that two photographs show the same species. Each answer is a **similar pair**: two inputs with the same
+hidden class. Bao, Niu and Sugiyama call this setting SU classification and motivate it by privacy and labelling cost
+<Cite id="bao2018" />.
+
+Pairwise constraints of this kind are the input of <NoteLink to="semi-supervised-clustering" />, which partitions the
+data at hand into groups that respect must-link constraints. Clustering gives no classifier for new points and no
+guarantee on the classification risk. SU learning keeps the pairs and the unlabelled points but treats the problem as
+supervised learning: it rewrites the risk on unseen labels as a risk on observed data, the device of
+<NoteLink to="non-negative-positive-unlabelled-learning">unbiased positive-unlabelled (PU) learning</NoteLink>, and
+returns an inductive classifier with an estimation error bound <Cite id="bao2018" />.
+
 ## Mechanism
+
+**The two samples.** Write $\pi_{-} = 1 - \pi_{+}$, $p_{+}(\xvec) = p(\xvec \mid y = +1)$ and
+$p_{-}(\xvec) = p(\xvec \mid y = -1)$. A similar pair is two independent draws from the joint distribution, kept only
+when the labels agree, so the pair density is
+
+$$
+p_S(\xvec, \xvec') = \frac{\pi_{+}^2\,p_{+}(\xvec)\,p_{+}(\xvec') + \pi_{-}^2\,p_{-}(\xvec)\,p_{-}(\xvec')}{\pi_S},
+\qquad \pi_S = \pi_{+}^2 + \pi_{-}^2.
+$$
+
+The constant $\pi_S$ is the probability that two random points share a class. Each point of a similar pair, taken on its
+own, follows the marginal
+
+$$
+\tilde{p}_S(\xvec) = \frac{\pi_{+}^2\,p_{+}(\xvec) + \pi_{-}^2\,p_{-}(\xvec)}{\pi_S},
+$$
+
+so the $n_S$ pairs can be split into $2n_S$ points from $\tilde{p}_S$ <Cite id="bao2018" />. The unlabelled points
+follow $p(\xvec) = \pi_{+}\,p_{+}(\xvec) + \pi_{-}\,p_{-}(\xvec)$.
+
+**Why the pairs carry information.** The two marginals mix the same two classes in different proportions. The share of
+positives is $\pi_{+}$ among unlabelled points and $\pi_{+}^2/\pi_S$ among points of similar pairs. With
+$\pi_{+} = 0.7$, $\pi_S = 0.49 + 0.09 = 0.58$, and 84.5% of similar-pair points are positive against 70% of
+unlabelled points. Squaring the priors enriches the larger class. The difference between the two samples locates that
+class, as the difference between labelled positives and unlabelled data does in
+<NoteLink to="positive-unlabelled-learning" />. At $\pi_{+} = 1/2$ the two shares are equal, $\tilde{p}_S = p$, and the
+pairs say nothing about which region belongs to which class.
+
+**Solving for the class densities.** Multiply the unlabelled marginal by $\pi_{-}$ and subtract it from
+$\pi_S\,\tilde{p}_S$:
+
+$$
+\pi_S\,\tilde{p}_S - \pi_{-}\,p = (\pi_{+}^2 - \pi_{+}\pi_{-})\,p_{+} = \pi_{+}(2\pi_{+} - 1)\,p_{+}.
+$$
+
+The same step with the roles swapped gives $\pi_{+}\,p - \pi_S\,\tilde{p}_S = \pi_{-}(2\pi_{+} - 1)\,p_{-}$. When
+$\pi_{+} \ne 1/2$, both class-weighted densities are combinations of the two observable ones:
+
+$$
+\pi_{+}\,p_{+} = \frac{\pi_S\,\tilde{p}_S - \pi_{-}\,p}{2\pi_{+} - 1},
+\qquad
+\pi_{-}\,p_{-} = \frac{\pi_{+}\,p - \pi_S\,\tilde{p}_S}{2\pi_{+} - 1}.
+$$
+
+**The risk.** Let $\ell(z)$ be a margin loss: the loss of score $z$ on a positive point, so that $\ell(-z)$ is its loss
+on a negative point. The classification risk is
+$R(f) = \int \LB \pi_{+}\,p_{+}(\xvec)\,\ell(f(\xvec)) + \pi_{-}\,p_{-}(\xvec)\,\ell(-f(\xvec)) \RB d\xvec$.
+Substituting the two expressions and collecting the terms under $\tilde{p}_S$ and under $p$ gives Theorem 1 of Bao et
+al. <Cite id="bao2018" />:
+
+$$
+R(f) = \pi_S\,\expect_{\tilde{p}_S}\LB \mathcal{L}_S(f(\xvec)) \RB + \expect_{p}\LB \mathcal{L}_U(f(\xvec)) \RB,
+$$
+
+$$
+\mathcal{L}_S(z) = \frac{\ell(z) - \ell(-z)}{2\pi_{+} - 1},
+\qquad
+\mathcal{L}_U(z) = \frac{-\pi_{-}\,\ell(z) + \pi_{+}\,\ell(-z)}{2\pi_{+} - 1}.
+$$
+
+Replacing each expectation by a sample mean, over the $2n_S$ pair points and the $n_U$ unlabelled points, gives the
+unbiased estimator $\hat{R}_{SU}(f)$. Weighting the two points of every pair equally gives the smallest variance among
+estimators of this form <Cite id="bao2018" />.
+
+**Convex surrogates.** If the loss satisfies $\ell(z) - \ell(-z) = -z$, then $\mathcal{L}_S(z) = -z/(2\pi_{+} - 1)$ is
+linear. The logistic loss $\log(1 + e^{-z})$, the squared loss $(z - 1)^2/4$ and the double hinge loss satisfy the
+condition, the same one that makes the unbiased PU risk convex <Cite id="duplessis2015" />. Substituting
+$\ell(-z) = \ell(z) + z$ into $\mathcal{L}_U$ gives
+
+$$
+\mathcal{L}_U(z) = \ell(z) + \frac{\pi_{+}}{2\pi_{+} - 1}\,z.
+$$
+
+Both parts are then convex in the score, so for a model linear in its parameters $\hat{R}_{SU}$ is convex; with the
+squared loss the minimiser has a closed form <Cite id="bao2018" />. The estimator reads as a plain recipe. The term
+$\ell(f)$ on the unlabelled sample treats every unlabelled point as a positive. The linear part,
+$\LB \pi_{+}\,\expect_{p}[f] - \pi_S\,\expect_{\tilde{p}_S}[f] \RB / (2\pi_{+} - 1)$, rewards high scores on pair
+points and penalises high scores on unlabelled points.
+
+**The class prior.** The estimator needs $\pi_{+}$. Bao et al. estimate $\pi_S$ by mixture proportion estimation,
+since $p$ is a mixture of $\tilde{p}_S$ and the marginal of dissimilar pairs with weight $\pi_S$. From
+$2\pi_S - 1 = (\pi_{+} - \pi_{-})^2$ and the convention $\pi_{+} > \pi_{-}$,
+
+$$
+\pi_{+} = \frac{1 + \sqrt{2\pi_S - 1}}{2}.
+$$
+
+The square root fixes only the size of the imbalance. Without knowing which class is larger, SU learning separates the
+classes but cannot name them, and the convention names the larger class positive <Cite id="bao2018" />.
+
+<SimilarUnlabelled />
 
 ## Worked example
 
+A discrete input shows the identity exactly, with no sampling noise. Let $x \in \set{1, 2, 3}$, $\pi_{+} = 0.7$,
+$p_{+} = (0.1, 0.3, 0.6)$ and $p_{-} = (0.6, 0.3, 0.1)$ over the three values. A classifier scores them
+$f = (-1, 0, 2)$, and the loss is logistic.
+
+1. **The observable distributions.** The unlabelled marginal is
+   $p = 0.7\,p_{+} + 0.3\,p_{-} = (0.25, 0.30, 0.45)$. The pair-point marginal, times $\pi_S = 0.58$, is
+   $\pi_S\,\tilde{p}_S = 0.49\,p_{+} + 0.09\,p_{-} = (0.103, 0.174, 0.303)$.
+2. **The similar-pair term.** The logistic loss gives $\mathcal{L}_S(z) = -z/0.4 = -2.5z$, so the term is $-2.5$ times
+   the sum of $\pi_S\,\tilde{p}_S(x)\,f(x)$ over the three values. That sum is
+   $0.103 \times (-1) + 0.174 \times 0 + 0.303 \times 2 = 0.503$, and the term is $-2.5 \times 0.503 = -1.2575$.
+3. **The unlabelled term.** Here $\mathcal{L}_U(z) = \ell(z) + 1.75z$, with $\ell(-1) = 1.3133$, $\ell(0) = 0.6931$ and
+   $\ell(2) = 0.1269$. The three values of $\mathcal{L}_U$ are $-0.4367$, $0.6931$ and $3.6269$, and their mean under
+   $p$ is $0.25 \times (-0.4367) + 0.30 \times 0.6931 + 0.45 \times 3.6269 = 1.7309$.
+4. **The SU risk.** The sum is $1.7309 - 1.2575 = 0.4734$.
+5. **The check.** The supervised risk sums $0.7\,p_{+}(x)\,\ell(f(x)) + 0.3\,p_{-}(x)\,\ell(-f(x))$ over the three
+   values: $0.1483 + 0.2079 + 0.1171 = 0.4734$. The two agree.
+
+The reversed classifier $-f$ has risk $1.3634$ by either formula, so the SU risk ranks the two classifiers correctly.
+The constant classifier $f = 0$ gets $\log 2 = 0.6931$, because both $\mathcal{L}_S(0) = 0$ and
+$\mathcal{L}_U(0) = \ell(0)$.
+
 ## Cost
+
+One evaluation of $\hat{R}_{SU}$ costs one forward pass over $2n_S + n_U$ points, the same as ordinary training on that
+many labelled points. The pair structure is used only to draw the data; the estimator treats the $2n_S$ pair points as
+single points. A linear-in-parameter model with the squared loss is fitted by solving one linear system whose size is
+the number of basis functions <Cite id="bao2018" />.
 
 ## Trade-offs
 
+- **Imbalance helps.** The estimation error of the empirical risk minimiser is of order
+  $1/\sqrt{n_S} + 1/\sqrt{n_U}$, the optimal parametric rate, with a constant proportional to $1/\abs{2\pi_{+} - 1}$
+  <Cite id="bao2018" />. Balanced classes make the bound blow up: SU learning needs the classes to differ in size.
+- **What the prior buys.** With $\pi_{+}$ known, SU learning separates the classes and names them. With $\pi_S$
+  estimated from data, it separates them and names the larger class positive. With only the sign of
+  $\pi_{+} - \pi_{-}$ known, it again names them <Cite id="bao2018" />.
+- **More pair types.** Dissimilar pairs, which share no class, add a third sample. Shimada et al. combine similar,
+  dissimilar and unlabelled data in one unbiased risk estimator <Cite id="shimada2021" />.
+- **More classes.** For $K > 2$ classes, Hsu et al. train a $K$-way network so that the inner product of the predicted
+  class distributions of two inputs predicts whether they are similar <Cite id="hsu2019" />. The network becomes a
+  classifier whose classes are known up to a renaming. Its objective is a likelihood of the similarity answers, not a
+  rewritten classification risk.
+- **Relation to metric learning.** <NoteLink to="metric-learning" /> also uses similar pairs, to learn a distance. SU
+  learning uses them to learn a decision function and its risk.
+
 ## Pitfalls
+
+- **A mis-set prior.** Every term is scaled by $1/(2\hat{\pi}_{+} - 1)$. An assumed prior on the wrong side of $1/2$
+  flips the sign of the scale and names the wrong class positive: the figure's accuracy curve is mirrored about $1/2$.
+  An assumed prior close to $1/2$ magnifies estimation noise.
+- **Negative empirical risk.** $\mathcal{L}_S$ is unbounded below, so the empirical risk can fall below zero, and a
+  flexible model can drive it there by pushing scores up on the pair points. The fix is the one used for
+  <NoteLink to="non-negative-positive-unlabelled-learning">non-negative PU risk</NoteLink>. The risk splits into a
+  positive-class part, the integral of $\pi_{+}\,p_{+}\,\ell(f)$, and a negative-class part, the integral of
+  $\pi_{-}\,p_{-}\,\ell(-f)$. Each is a combination of the two samples and non-negative in the population, so the
+  estimate of either can be stopped from going negative. A penalty on the model's size also helps. Even the linear fits
+  of the figure show it: with the default sizes, seed 3 ends at a fitted risk of $-0.22$.
+- **How the pairs were made.** The derivation assumes pairs drawn independently from $p_S$. Pairs chosen by an
+  annotator who picks easy, typical examples are not samples from $p_S$, and the estimator is biased, as selection bias
+  breaks the SCAR assumption of PU learning.

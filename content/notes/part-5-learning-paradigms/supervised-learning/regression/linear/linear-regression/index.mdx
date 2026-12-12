@@ -1,104 +1,248 @@
 ---
 title: Linear regression
 kind: concept
-summary: Linear regression models a continuous target as a weighted sum of input features plus a constant. Least squares picks the weights that minimise the mean squared error.
-tags: [regression, least-squares, linear-models]
-aliases: [ordinary least squares, OLS]
-requires: [gradient-descent]
-related: [logistic-regression, ridge-regression, lasso, elastic-net, least-angle-regression, stochastic-gradient-descent-for-linear-models]
+summary: Linear regression predicts a continuous target as a weighted sum of input features plus a constant. Least squares picks the weights that minimise the squared error; the fitted values are the orthogonal projection of the targets onto the span of the features.
+tags: [regression, least-squares, linear-models, worked-example]
+aliases: [ordinary least squares, OLS, least squares, normal equations, Gauss–Markov theorem]
+requires: [gradient-descent, orthogonal-projection]
+related: [ordinary-least-squares-inference, qr-decomposition, pseudoinverse, logistic-regression, ridge-regression, lasso, elastic-net, least-angle-regression, stochastic-gradient-descent-for-linear-models, leverage-and-influence]
 code: linear-regression
-references: [bishop2006]
+references: [hastie2009, seber2003, golub2013, trefethen1997, higham2002, bishop2006]
 status: draft
-updated: 2026-09-26
+updated: 2026-12-11
 ---
 
 import { FitExplorer } from './FitExplorer'
+import { SolverAccuracy } from './SolverAccuracy'
 
 <Definition>
 Linear regression predicts a real-valued target $y$ from a feature vector $\xvec \in \reals^d$ with
-$\hat{y} = \wvec^\top \xvec + b$. The weights $\wvec$ and bias $b$ are fitted to data. Ordinary least
-squares (OLS) chooses them to minimise the <Gloss name="mse">mean squared error</Gloss>.
+$\hat{y} = \wvec^\top \xvec + b$. The weights $\wvec \in \reals^d$ and the bias $b$ are fitted to $n$ training pairs.
+Ordinary least squares (<Gloss name="ols" />) chooses them to minimise the sum of squared residuals
+$\sum_i (y_i - \hat y_i)^2$. The minimiser solves the normal equations $\Xmat^\top\Xmat\wvec = \Xmat^\top\yvec$.
 </Definition>
 
 ## Model
 
-The model is linear in its parameters. It is not required to be linear in the raw inputs. Features can be
-transformed first, for example into polynomials, and the model stays linear.
+The model is linear in its parameters. It need not be linear in the raw inputs. Features can be transformed first, for
+example into polynomials $1, x, x^2, \dots$, and the model stays linear in $\wvec$.
 
-Given $n$ samples, stack the features into a design matrix $X \in \reals^{n \times d}$ and the targets into
-$\yvec \in \reals^n$. Absorb the bias by adding a column of ones to $X$.
+Stack the $n$ feature vectors as the rows of a design matrix $\Xmat \in \reals^{n \times p}$ and the targets into
+$\yvec \in \reals^n$. The bias is absorbed by adding a column of ones to $\Xmat$, so $p = d + 1$ and the bias becomes
+one more weight. The predictions for all rows are $\hat\yvec = \Xmat\wvec$ and the residuals are
+$\rvec = \yvec - \Xmat\wvec$.
 
 ## Objective
 
-OLS minimises the mean squared error (MSE):
+OLS minimises the residual sum of squares
 
 $$
-L(\wvec) = \frac{1}{n} \norm{X\wvec - \yvec}^2
+\operatorname{RSS}(\wvec) = \norm{\yvec - \Xmat\wvec}^2 = \sum_{i=1}^n \paren{y_i - \xvec_i^\top\wvec}^2.
 $$
 
-MSE penalises large errors more than small ones. A single outlier can therefore move the fit a long way.
+Dividing by $n$ gives the <Gloss name="mse">mean squared error</Gloss>, which has the same minimiser. Squaring
+penalises large residuals more than small ones, so a single outlier can move the fit a long way.
 
 <FitExplorer />
 
-## Closed-form solution
+## The normal equations
 
-Setting the <NoteLink to="gradient">gradient</NoteLink> of $L$ to zero gives the normal equations:
+Expand the objective:
+$\operatorname{RSS}(\wvec) = \wvec^\top\Xmat^\top\Xmat\wvec - 2\wvec^\top\Xmat^\top\yvec + \yvec^\top\yvec$. It is a
+quadratic in $\wvec$ with <NoteLink to="gradient">gradient</NoteLink>
+$\nabla\operatorname{RSS} = 2\Xmat^\top\Xmat\wvec - 2\Xmat^\top\yvec$ and <NoteLink to="hessian">Hessian</NoteLink>
+$2\Xmat^\top\Xmat$. Setting the gradient to zero gives the **normal equations**
 
 $$
-X^\top X \, \wvec = X^\top \yvec
+\Xmat^\top\Xmat\,\hat\wvec = \Xmat^\top\yvec.
 $$
 
-If $X^\top X$ is invertible, the solution is unique: $\wvec^* = (X^\top X)^{-1} X^\top \yvec$
-<Cite id="hastie2009" />. In code, solve the system with a least-squares routine. Do not form the inverse. The
-inverse is slower and less numerically stable.
+The Hessian is <Gloss name="positive-semi-definite">positive semi-definite</Gloss>, because
+$\vvec^\top\Xmat^\top\Xmat\vvec = \norm{\Xmat\vvec}^2 \ge 0$ for every $\vvec$. The objective is therefore convex, and
+every solution of the normal equations is a global minimum. When the columns of $\Xmat$ are
+<NoteLink to="span-and-linear-independence">linearly independent</NoteLink>, $\norm{\Xmat\vvec}^2 > 0$ for every
+$\vvec \neq \zeros$, so $\Xmat^\top\Xmat$ is positive definite and invertible. The minimiser is then unique:
 
-<Derivation title="Deriving the normal equations">
-Expand the loss: $nL = \wvec^\top X^\top X \wvec - 2\wvec^\top X^\top \yvec + \yvec^\top\yvec$.
+$$
+\hat\wvec = (\Xmat^\top\Xmat)^{-1}\Xmat^\top\yvec.
+$$
 
-The gradient is $\nabla_\wvec(nL) = 2X^\top X\wvec - 2X^\top\yvec$.
+The formula defines $\hat\wvec$. It is not how to compute it: forming the inverse is slower and less accurate than the
+factorisations below.
 
-Setting it to zero gives $X^\top X\wvec = X^\top\yvec$. The <NoteLink to="hessian">Hessian</NoteLink> $2X^\top X$ is
-<Gloss name="positive-semi-definite">positive semi-definite</Gloss>, so this stationary point is a minimum.
+## Geometry: least squares is a projection
+
+The predictions $\Xmat\wvec$ range over the column space of $\Xmat$, a subspace of $\reals^n$ of dimension $p$.
+Minimising $\norm{\yvec - \Xmat\wvec}$ picks the point of that subspace closest to $\yvec$. That point is the
+<NoteLink to="orthogonal-projection">orthogonal projection</NoteLink> of $\yvec$ onto the subspace.
+
+The normal equations say the same thing. Rewritten as $\Xmat^\top(\yvec - \Xmat\hat\wvec) = \zeros$, they state that the
+residual vector is orthogonal to every column of $\Xmat$. Two facts follow. When $\Xmat$ has a column of ones, the
+residuals sum to zero. The residuals are uncorrelated with every feature in the training data.
+
+The fitted values are $\hat\yvec = \Hmat\yvec$ with the **hat matrix**
+
+$$
+\Hmat = \Xmat(\Xmat^\top\Xmat)^{-1}\Xmat^\top \in \reals^{n \times n}.
+$$
+
+$\Hmat$ is the projection matrix onto the column space. It is symmetric and idempotent ($\Hmat^2 = \Hmat$): projecting
+twice changes nothing. Its trace is $p$, the number of fitted parameters, which
+<NoteLink to="effective-degrees-of-freedom">effective degrees of freedom</NoteLink> generalise to penalised fits. Its
+diagonal entries $h_{ii} \in [0, 1]$ are the <NoteLink to="leverage-and-influence">leverages</NoteLink>: how strongly
+$y_i$ pulls its own fitted value. The residual vector $(\eye - \Hmat)\yvec$ is the projection onto the orthogonal
+complement, of dimension $n - p$.
+
+## Worked example
+
+Fit a line to four points $(x_i, y_i)$: $(0, 1)$, $(1, 2)$, $(2, 2)$, $(3, 4)$. The design matrix has a column of ones
+and a column of $x$, so $\wvec = (b, w)$ holds the intercept and the slope.
+
+1. Form the two products. $\Xmat^\top\Xmat = \begin{pmatrix} 4 & 6 \\ 6 & 14 \end{pmatrix}$: the entries are $n = 4$,
+   $\sum x_i = 6$ and $\sum x_i^2 = 14$. $\Xmat^\top\yvec = (9, 18)$: the entries are $\sum y_i = 9$ and
+   $\sum x_i y_i = 0 + 2 + 4 + 12 = 18$.
+2. Solve. The determinant is $4 \cdot 14 - 6 \cdot 6 = 20$, so
+   $(\Xmat^\top\Xmat)^{-1} = \frac{1}{20}\begin{pmatrix} 14 & -6 \\ -6 & 4 \end{pmatrix}$ and
+   $\hat\wvec = \frac{1}{20}(14 \cdot 9 - 6 \cdot 18,\ -6 \cdot 9 + 4 \cdot 18) = (0.9, 0.9)$. The fitted line is
+   $\hat y = 0.9 + 0.9x$.
+3. Check orthogonality. The fitted values are $(0.9, 1.8, 2.7, 3.6)$ and the residuals $(0.1, 0.2, -0.7, 0.4)$. They
+   sum to zero, and $\sum x_i r_i = 0 + 0.2 - 1.4 + 1.2 = 0$.
+4. Measure the fit. $\operatorname{RSS} = 0.01 + 0.04 + 0.49 + 0.16 = 0.70$. The total sum of squares about
+   $\bar y = 2.25$ is 4.75, so $R^2 = 1 - 0.70/4.75 = 0.853$.
+5. Read the leverages. For a straight line $h_{ii} = 1/n + (x_i - \bar x)^2 / \sum_j (x_j - \bar x)^2$, which gives
+   $(0.7, 0.3, 0.3, 0.7)$. They sum to $p = 2$, and the two end points pull hardest on the line.
+
+## Gauss–Markov theorem
+
+Suppose the data come from $\yvec = \Xmat\betavec + \epsilonvec$ with $\Xmat$ fixed and of full column rank. Suppose the
+errors have mean zero, a common variance $\sigma^2$ and no correlation: $\expect[\epsilonvec] = \zeros$ and
+$\cov(\epsilonvec) = \sigma^2\eye$. Then $\hat\wvec$ is unbiased, $\expect[\hat\wvec] = \betavec$, with covariance
+$\cov(\hat\wvec) = \sigma^2(\Xmat^\top\Xmat)^{-1}$.
+
+The **Gauss–Markov theorem** states that, under these assumptions, OLS has the smallest covariance among all estimators
+that are linear in $\yvec$ and unbiased <Cite id="seber2003" />. For any other such estimator $\tilde\wvec$,
+$\cov(\tilde\wvec) - \cov(\hat\wvec)$ is positive semi-definite, so every linear combination $\avec^\top\hat\wvec$ has
+the smallest variance. OLS is the best linear unbiased estimator (BLUE). The theorem needs no Gaussian assumption.
+
+<Derivation title="Proof of the Gauss–Markov theorem">
+Write any linear estimator as $\tilde\wvec = \Cmat\yvec$ and split $\Cmat = (\Xmat^\top\Xmat)^{-1}\Xmat^\top + \Dmat$.
+Then $\expect[\tilde\wvec] = \Cmat\Xmat\betavec = \betavec + \Dmat\Xmat\betavec$. Unbiasedness for every $\betavec$
+forces $\Dmat\Xmat = \zeros$.
+
+The covariance is
+
+$$
+\begin{aligned}
+\cov(\tilde\wvec) = \sigma^2\Cmat\Cmat^\top = \sigma^2\big[&(\Xmat^\top\Xmat)^{-1} + (\Xmat^\top\Xmat)^{-1}\Xmat^\top\Dmat^\top \\
+&+ \Dmat\Xmat(\Xmat^\top\Xmat)^{-1} + \Dmat\Dmat^\top\big].
+\end{aligned}
+$$
+
+The two middle terms vanish because $\Dmat\Xmat = \zeros$. So
+$\cov(\tilde\wvec) - \cov(\hat\wvec) = \sigma^2\Dmat\Dmat^\top$, which is positive semi-definite, with equality only
+when $\Dmat = \zeros$.
 </Derivation>
+
+The theorem has two limits. It compares only unbiased estimators: a biased estimator such as
+<NoteLink to="ridge-regression">ridge regression</NoteLink> or the <NoteLink to="james-stein-estimator" /> can have a
+smaller mean squared error. It needs $\cov(\epsilonvec) = \sigma^2\eye$: with unequal or correlated error variances,
+weighted or generalised least squares is the best linear unbiased estimator instead.
+
+## Probabilistic view and inference
+
+Assume further that the errors are Gaussian, $\epsilonvec \sim \Gauss(\zeros, \sigma^2\eye)$. The log-likelihood of
+$\betavec$ is $-\frac{1}{2\sigma^2}\norm{\yvec - \Xmat\betavec}^2$ plus terms free of $\betavec$, so the
+maximum-likelihood estimate is the OLS solution <Cite id="bishop2006" />. The estimate is then exactly Gaussian,
+$\hat\wvec \sim \Gauss(\betavec, \sigma^2(\Xmat^\top\Xmat)^{-1})$, and
+$\hat\sigma^2 = \operatorname{RSS}/(n - p)$ is an unbiased estimate of $\sigma^2$.
+
+In the worked example, $\hat\sigma^2 = 0.70/2 = 0.35$. The standard error of the slope is
+$\sqrt{0.35 \cdot 4/20} = 0.26$ and that of the intercept $\sqrt{0.35 \cdot 14/20} = 0.49$. These standard errors give
+t tests, confidence intervals and F tests for nested models, which
+<NoteLink to="ordinary-least-squares-inference">inference for least-squares coefficients</NoteLink> develops.
+
+## Numerical solution
+
+Three exact methods solve least squares. They differ in cost and in how much accuracy they lose to rounding. The loss is
+governed by the <NoteLink to="condition-number">condition number</NoteLink>
+$\kappa(\Xmat) = \sigma_{\max}/\sigma_{\min}$, the ratio of the largest to the smallest singular value of $\Xmat$.
+
+- **Normal equations.** Form $\Xmat^\top\Xmat$ and solve by a Cholesky factorisation, at about $np^2 + p^3/3$
+  <Gloss name="flop">floating-point operations</Gloss>. Forming the product squares the condition number:
+  $\kappa(\Xmat^\top\Xmat) = \kappa(\Xmat)^2$. With unit roundoff $\varepsilon \approx 1.1 \times 10^{-16}$, a design
+  with $\kappa(\Xmat) = 10^8$ leaves no correct digits.
+- **QR.** Factor $\Xmat = \Qmat\Rmat$ with $\Qmat \in \reals^{n \times p}$ having orthonormal columns and
+  $\Rmat \in \reals^{p \times p}$ upper triangular (<NoteLink to="qr-decomposition" />). Then
+  $\norm{\yvec - \Xmat\wvec} = \norm{\Qmat^\top\yvec - \Rmat\wvec}$ plus a term free of $\wvec$, and $\hat\wvec$ solves
+  the triangular system $\Rmat\hat\wvec = \Qmat^\top\yvec$ by back substitution. Householder QR costs about
+  $2np^2 - 2p^3/3$ operations and loses accuracy in proportion to $\kappa(\Xmat)$, not its square
+  <Cite id="golub2013" />. It is the default of statistical software.
+- **SVD.** Factor $\Xmat = \Umat\Dmat\Vmat^\top$ (<NoteLink to="singular-value-decomposition" />). Then
+  $\hat\wvec = \Vmat\Dmat^{-1}\Umat^\top\yvec = \sum_j (\uvec_j^\top\yvec / d_j)\,\vvec_j$. It costs several times more
+  than QR. It also handles a rank-deficient $\Xmat$: dropping the zero singular values gives the
+  <NoteLink to="pseudoinverse" /> solution, which is the least-squares solution of smallest norm
+  <Cite id="trefethen1997" />.
+
+In the worked example, QR gives $\Rmat = \begin{pmatrix} 2 & 3 \\ 0 & \sqrt5 \end{pmatrix}$ and
+$\Qmat^\top\yvec = (4.5,\ 4.5/\sqrt5)$, up to the signs of the columns. Back substitution gives
+$w = (4.5/\sqrt5)/\sqrt5 = 0.9$, then $b = (4.5 - 3 \cdot 0.9)/2 = 0.9$, as before.
+
+<SolverAccuracy />
+
+Polynomial features show the difference. The monomials $1, t, t^2, \dots$ on $[0, 1]$ become nearly parallel as the
+degree grows, and $\kappa(\Xmat)$ grows by a factor of about 5.5 per degree. With 50 points and degree 10,
+$\kappa(\Xmat) \approx 2 \times 10^7$: the normal equations return coefficients with error $4 \times 10^{-3}$, while
+QR and the SVD keep an error of $3 \times 10^{-9}$ <Cite id="higham2002" />.
 
 ## Gradient descent
 
 The same minimum can be reached iteratively with <NoteLink to="gradient-descent">gradient descent</NoteLink>. The
-update is $\wvec \leftarrow \wvec - \eta \tfrac{2}{n} X^\top (X\wvec - \yvec)$. Iteration is
-preferred when $d$ is large, because the closed form costs $O(nd^2 + d^3)$.
+update is $\wvec \leftarrow \wvec - \eta \tfrac{2}{n} \Xmat^\top (\Xmat\wvec - \yvec)$ with step size $\eta > 0$. Each
+step costs $O(np)$, against $O(np^2)$ for a factorisation, so iteration pays when $p$ is large or $\Xmat$ is sparse. The
+number of steps to a given accuracy grows with $\kappa(\Xmat)^2$, the condition number of the Hessian.
+<NoteLink to="stochastic-gradient-descent-for-linear-models">Stochastic gradient descent</NoteLink> uses one row or a
+mini-batch per step and fits data too large for memory.
 
-## Probabilistic view
+## Regularised and reduced variants
 
-Assume $y = \wvec^\top\xvec + \varepsilon$ with Gaussian noise $\varepsilon \sim \Gauss(0, \sigma^2)$.
-The maximum-likelihood estimate of $\wvec$ is then exactly the OLS solution <Cite id="bishop2006" />. This
-view explains when MSE is the right loss: when errors are Gaussian and have constant variance.
-
-## Regularised variants
-
-OLS is unbiased but can have high variance: with correlated features, or with more features than samples, its
-coefficients are unstable or not unique. Adding a penalty on the coefficients trades a little bias for much less
-variance.
+OLS is unbiased, but its variance can be large. With correlated features the variance along the direction of the
+smallest singular value $d_p$ is $\sigma^2/d_p^2$, and with more features than samples the solution is not unique.
+Penalties and reductions trade a little bias for less variance <Cite id="hastie2009" />.
 
 - <NoteLink to="ridge-regression">Ridge regression</NoteLink> adds $\lambda\norm{\wvec}^2$. It shrinks every
   coefficient and always has a unique solution, but sets none to zero.
 - The <NoteLink to="lasso">lasso</NoteLink> adds $\alpha\norm{\wvec}_1$. It sets some coefficients exactly to zero,
-  selecting features as it fits.
-- The <NoteLink to="elastic-net">elastic net</NoteLink> mixes the two, keeping the lasso's zeros while sharing weight
-  among correlated features.
-- <NoteLink to="least-angle-regression">Least-angle regression</NoteLink> computes the lasso's whole solution path
-  exactly, one feature at a time.
-- <NoteLink to="stochastic-gradient-descent-for-linear-models">Stochastic gradient descent</NoteLink> fits all of these
-  approximately, one sample at a time, for data too large for the exact solvers.
+  selecting features as it fits. The <NoteLink to="elastic-net">elastic net</NoteLink> mixes the two penalties, and
+  <NoteLink to="least-angle-regression">least-angle regression</NoteLink> computes the lasso's whole path.
+- The <NoteLink to="group-lasso-and-structured-sparsity">group lasso</NoteLink> selects whole blocks of coefficients,
+  and the <NoteLink to="adaptive-lasso-and-sparse-recovery">adaptive lasso</NoteLink> and nonconvex penalties reduce the
+  lasso's bias.
+- <NoteLink to="principal-component-and-partial-least-squares-regression">Principal-component and partial least
+  squares regression</NoteLink> regress on a few derived directions instead of all $p$ features.
+- <NoteLink to="bayesian-linear-regression">Bayesian linear regression</NoteLink> keeps a posterior over $\wvec$, and
+  <NoteLink to="sparse-bayesian-priors">sparse priors</NoteLink> give it the lasso's preference for zeros.
 
 ## Assumptions
 
 - The relationship between features and target is linear in the parameters.
-- Errors have zero mean and constant variance.
-- Errors are independent of each other.
-- No feature is an exact <NoteLink to="span-and-linear-independence">linear combination</NoteLink> of the others.
-  Otherwise $X^\top X$ is singular.
+- Errors have zero mean and constant variance, and are uncorrelated with each other. Gauss–Markov needs exactly these.
+- No feature is an exact linear combination of the others; otherwise $\Xmat^\top\Xmat$ is singular and the minimiser is
+  not unique. Near-dependence is <NoteLink to="multicollinearity" />: the fit is unique but unstable.
+- Gaussian errors are needed only for exact t and F inference. For large $n$ the central limit theorem makes that
+  inference approximately valid without them.
+
+## Pitfalls
+
+- **Inverting $\Xmat^\top\Xmat$.** Explicit inversion and the normal equations square the condition number. Use QR or a
+  least-squares routine.
+- **Outliers and high leverage.** One point with a large residual or leverage can move the fit a long way. Check
+  residuals and leverages (<NoteLink to="residual-diagnostics" />), or use
+  <NoteLink to="m-estimators-and-huber-regression">a robust loss</NoteLink>.
+- **Extrapolation.** The fit is checked only where data lie. A line that fits on $[0, 3]$ says nothing reliable at
+  $x = 30$.
 
 <Callout variant="warning">
-$R^2$ measures the fraction of target variance the model explains. A high $R^2$ does not show that the model is
-correct. A curved relationship can still produce a high $R^2$ with a straight line.
+$R^2$ measures the fraction of target variance the model explains on the training data. A high $R^2$ does not show that
+the model is correct: a curved relationship can still give a high $R^2$ with a straight line, and adding any feature
+never lowers it.
 </Callout>

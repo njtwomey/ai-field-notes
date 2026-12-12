@@ -3,26 +3,171 @@ title: 'Goal-conditioned reinforcement learning'
 kind: technique
 summary: 'A goal-conditioned agent learns one value function $Q(s, a, g)$ and one policy for many goals $g$. Hindsight experience replay relabels a failed episode with the state it actually reached as its goal, turning a sparse reward into a steady supply of successes.'
 tags: [reinforcement-learning, hierarchical-rl, worked-example]
-aliases: ['universal value function approximator', 'UVFA', 'hindsight experience replay', 'HER', 'multi-goal reinforcement learning', 'goal relabelling']
+aliases: ['universal value function approximator', 'UVFA', 'hindsight experience replay', 'HER', 'multi-goal reinforcement learning', 'goal relabelling', 'goal-conditioned supervised learning']
 requires: [q-learning, deep-q-network]
-related: [hierarchical-reinforcement-learning, successor-representation]
-references: []
-status: stub
-updated: 2026-10-17
+partOf: [reinforcement-learning]
+related: [hierarchical-reinforcement-learning, successor-representation, offline-reinforcement-learning, reward-design-and-shaping, exploration-in-reinforcement-learning, contrastive-learning]
+references: [kaelbling1993goals, schaul2015uvfa, andrychowicz2017her, ghosh2021gcsl, eysenbach2022contrastive, wang2023qrl, liu2022gcrl, park2024ogbench]
+status: draft
+updated: 2026-12-05
 ---
 
+import { HindsightBitFlip } from './HindsightBitFlip'
+
 <Definition>
-To be written.
+**Goal-conditioned reinforcement learning** trains one policy $\pi(a \mid s, g)$ and one
+<Gloss name="value-function">value function</Gloss> $Q(s, a, g)$ for a whole set of goals $g \in \Gcal$. The reward
+depends on the goal, typically $r(s', g) = 0$ when the next state achieves $g$ and $-1$ otherwise. **Hindsight
+experience replay** (<Gloss name="her" />) adds, for every stored episode, copies of its transitions in which the goal
+is replaced by a state the episode actually reached, with the rewards recomputed for that goal
+<Cite id="andrychowicz2017her" />.
 </Definition>
 
 ## Problem
 
+Many tasks are naturally families of tasks. A robot arm should push a block to any position, a navigation agent should
+reach any room, a game agent should match any target configuration. Training a separate agent per goal wastes data:
+every episode teaches one agent and nothing to the others. A goal-conditioned agent takes the goal as an input, so
+experience gathered for one goal also shapes the values for similar goals.
+
+Goal-reaching rewards are sparse. The agent receives $-1$ on every step until it reaches the goal. If exploration rarely
+reaches the goal, every observed reward is $-1$, every action looks equally bad, and the value function carries no
+information about which action helps. Shaping the reward with a distance to the goal helps when a good distance exists,
+but it can create local optima (see <NoteLink to="reward-design-and-shaping">reward design and shaping</NoteLink>).
+Hindsight replay keeps the sparse reward and changes the data instead. A failed episode for goal $g$ is a successful
+episode for the goal it actually reached.
+
 ## Mechanism
+
+**Goal-conditioned <Gloss name="mdp" />.** Take an MDP with states $\Scal$ and add a goal space $\Gcal$ and a map
+$\phi: \Scal \to \Gcal$ that reads the achieved goal off a state, such as the position of the block. A goal $g$ is
+drawn at the start of each episode and stays fixed. The reward is
+
+$$
+r(s', g) = \begin{cases} 0 & \text{if } d(\phi(s'), g) \le \varepsilon, \\ -1 & \text{otherwise,} \end{cases}
+$$
+
+for a distance $d$ and a tolerance $\varepsilon \ge 0$, and reaching the goal ends the episode. The transition
+probabilities $p(s' \mid s, a)$ do not depend on $g$. Each goal defines its own MDP, and all of them share the dynamics.
+
+**Universal value functions.** A **universal value function approximator** (<Gloss name="uvfa" />) is a single network
+$Q_{\thetavec}(s, a, g)$ that takes the goal as an input <Cite id="schaul2015uvfa" />. The simplest form concatenates
+$s$ and $g$. Schaul and colleagues also studied a two-stream form $V(s, g) = \inner{f(s)}{h(g)}$ with learnt embeddings
+$f$ of states and $h$ of goals, and showed that it generalises to goals held out of training. It is trained by ordinary
+<NoteLink to="q-learning">Q-learning</NoteLink> or a <NoteLink to="deep-q-network">deep Q-network</NoteLink> on
+transitions $(s, a, s', g)$ with the target
+
+$$
+y = r(s', g) + \gamma\,[\text{not done}]\max_{a'}Q_{\bar{\thetavec}}(s', a', g),
+$$
+
+where $\bar{\thetavec}$ are target-network weights and $\gamma \in [0, 1)$ is the discount.
+
+**Relabelling is valid.** Take a stored transition $(s, a, s')$ collected while pursuing goal $g$. For any other goal
+$g'$, the tuple $(s, a, s', g')$ with reward $r(s', g')$ is a correct sample from the MDP of goal $g'$:
+
+1. $s'$ was drawn from $p(\cdot \mid s, a)$, which is the same for every goal.
+2. The reward $r(s', g')$ is a known function, so it can be recomputed for any goal.
+3. The action $a$ was chosen by $\pi(\cdot \mid s, g)$, not by a policy for $g'$. Q-learning is off-policy: its target
+   uses $\max_{a'}$ and does not depend on how $a$ was chosen, so the behaviour policy does not matter.
+
+The argument needs all three. It fails for on-policy methods, which assume the actions came from the policy being
+evaluated, and it fails when the reward cannot be computed from the stored data.
+
+**Hindsight experience replay.** After an episode $s_0, a_0, s_1, \dots, s_T$ for goal $g$, HER stores every transition
+with $g$ and, in addition, with $k$ substitute goals per step <Cite id="andrychowicz2017her" />. The substitute goals
+come from the same episode:
+
+- **final**: the goal achieved at the end, $\phi(s_T)$;
+- **future**: $k$ goals $\phi(s_j)$ with $j$ drawn uniformly from the steps after $t$;
+- **episode**: $k$ goals achieved anywhere in the episode.
+
+Every relabelled sequence ends in a success for its substitute goal. The relabelled transitions therefore contain
+rewards of 0 and terminal states, from which values propagate backwards by bootstrapping. A network that generalises
+across goals then carries what it learnt about reached goals to the goals it was asked to reach. Kaelbling's earlier
+**all-goals updating** is the tabular form of the same idea: every observed transition updates the table of every goal
+at once <Cite id="kaelbling1993goals" />.
+
+**Goal-conditioned <NoteLink to="supervised-learning">supervised learning</NoteLink>.** Relabelled data can also train a
+policy without values. If an episode reached $s_{t+h}$ from $s_t$, its action $a_t$ is a reasonable action for the goal
+$\phi(s_{t+h})$. GCSL fits $\pi(a_t \mid s_t, \phi(s_{t+h}))$ by maximum likelihood on such pairs and iterates: collect
+episodes with the current policy, relabel, refit <Cite id="ghosh2021gcsl" />. It has no bootstrapping and no target
+network. It is <NoteLink to="behavioural-cloning">behavioural cloning</NoteLink> on the agent's own relabelled
+experience.
+
+**Goals as future states.** With the reward "1 when the next state is $g$", the value $Q(s, a, g)$ is proportional to
+the discounted probability of being at $g$ in the future, which is the
+<NoteLink to="successor-representation">successor representation</NoteLink> evaluated at $g$. Contrastive RL learns
+this quantity as a <NoteLink to="contrastive-learning">contrastive</NoteLink> classifier that tells future states of
+$(s, a)$ from random states, with no reward at all <Cite id="eysenbach2022contrastive" />. Quasimetric RL learns a
+distance $d(s, g)$ constrained to satisfy the triangle inequality and reads the optimal cost-to-go from it
+<Cite id="wang2023qrl" />. OGBench, a benchmark of offline goal-conditioned tasks learnt from logged trajectories with
+no new interaction, ships reference implementations of six such algorithms <Cite id="park2024ogbench" />.
 
 ## Worked example
 
+**Bit flipping by hand.** The state is $n = 3$ bits and the goal $g = 111$. An action flips one bit; every step pays
+$-1$ until the bits equal the goal; episodes last at most 3 steps. The table $Q(s, a, g)$ starts at 0, with step size
+$\alpha = 0.5$ and discount $\gamma = 0.9$. One episode from $s_0 = 000$ flips bit 0, bit 0 again and then bit 1:
+
+$$
+000 \xrightarrow{\text{flip } 0} 100 \xrightarrow{\text{flip } 0} 000 \xrightarrow{\text{flip } 1} 010.
+$$
+
+1. **The original goal.** No state equals 111, so all three rewards are $-1$. Each update moves a value from 0 to
+   $0 + 0.5\,(-1 + 0.9 \cdot 0 - 0) = -0.5$. The values of "flip 0" and "flip 1" in state 000 for goal 111 are both
+   $-0.5$. The episode has told the agent nothing about which flip helps.
+2. **Relabel with the final state.** The substitute goal is $g' = 010$. The first two transitions still pay $-1$,
+   because 100 and 000 differ from 010. The third reaches 010, so it pays 0 and is terminal.
+3. **Update on the relabelled data.** $Q(000, \text{flip } 0, 010) = -0.5$ and $Q(100, \text{flip } 0, 010) = -0.5$.
+   The last transition has target $0 + 0 = 0$, so $Q(000, \text{flip } 1, 010)$ stays at 0.
+4. **Read the result.** For goal 010 in state 000, flipping bit 1 is now worth 0 and flipping bit 0 is worth $-0.5$. The
+   greedy action is the right one after a single failed episode.
+
+A table cannot pass this lesson from goal 010 to goal 111. A function approximator can, if its features express "the
+bit I flip differs from the goal". The figure uses exactly such a linear model: one weight per action for each of the
+four combinations of the action's bit and the same bit of the goal.
+
+<HindsightBitFlip />
+
+At $n = 10$, the agent without relabelling reaches about 1% of its goals throughout 1000 episodes. With relabelling
+by the final state it reaches more than 90% by the last 100 episodes, and with four future states per step it gets
+there in about 250 episodes. At $n = 5$ the agent without relabelling also succeeds eventually, because random flips
+reach a 5-bit goal often enough to seed learning. Andrychowicz and colleagues report the same pattern with a deep
+Q-network: without HER it solved bit flipping only for $n \le 13$, and with HER it solved it up to $n = 50$
+<Cite id="andrychowicz2017her" />.
+
 ## Cost
+
+- **Replay volume.** Each stored transition is replayed with $k + 1$ goals, so updates per environment step grow by a
+  factor of $k + 1$ for the same number of passes.
+- **Reward recomputation.** Each relabelled transition needs $r(s', g')$, one call of the goal-distance function.
+- **Input size.** The network takes $(s, g)$, so its input roughly doubles when goals are states. Goal embeddings and
+  the factorised UVFA reduce this.
+- **No extra environment interaction.** All the gain comes from reusing data the agent already collected.
 
 ## Trade-offs
 
+- **Which goals to relabel with.** In the original ablations the future strategy gave the most useful data, and the
+  policy deployed on a real robot used it with $k = 4$. Values of $k$ above 8 degraded performance, because transitions
+  with the real goals became too small a fraction of the replay buffer <Cite id="andrychowicz2017her" />.
+- **Value-based or supervised.** HER with Q-learning or an actor-critic optimises the return. GCSL is simpler and has
+  no bootstrapping to diverge, but it imitates whatever reached the goal: in a stochastic environment it copies actions
+  that succeeded by luck, and it does not prefer short routes over long ones.
+- **Dense or sparse reward.** Relabelling works with any reward computable from the achieved goal. On the robot tasks
+  of the original paper, simple shaped rewards such as the negative distance between object and goal failed with and
+  without HER, while the sparse reward with HER succeeded <Cite id="andrychowicz2017her" />.
+
 ## Pitfalls
+
+- **Hindsight bias in stochastic environments.** A relabelled goal was reached by construction. When transitions are
+  random, the relabelled data over-represent the lucky outcomes, and the learnt values overestimate how reliably a goal
+  can be reached.
+- **Goal spaces that are too large or too literal.** Goals as raw images make "reached" almost never exact; use an
+  embedding or a tolerance $\varepsilon$, and check that the reward computed on relabelled data matches the reward the
+  environment would give.
+- **Unreachable test goals.** Relabelled goals are all reachable. If test goals are drawn from a different distribution,
+  such as goals behind obstacles, the agent may never have trained on anything like them.
+- **Features that cannot express goal relations.** Relabelling only helps when the function class can transfer from
+  achieved goals to desired ones. A table indexed by goal learns each goal separately, and hindsight then fills in goals
+  the agent is never asked for.

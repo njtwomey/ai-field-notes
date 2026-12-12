@@ -1,20 +1,12 @@
-import { useMemo } from 'react'
-import {
-  Bars,
-  Curve,
-  Figure,
-  formatNumber,
-  int,
-  Plot,
-  Readout,
-  seriesLayers,
-  type SeriesSpec,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
-import { histogram, joinPaths } from '../_shared/sde'
-import { linspace, toFlat } from 'aifn-compute/foundation/tensor'
-import { normal, stream } from 'aifn-compute/foundation/random'
+import { useCallback, useMemo } from 'react'
+import { cartesian, histogram, lines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { joinPaths } from '../_shared/sde'
+import { logNormal } from 'omai-engine/dists'
+import { Generator } from 'omai-engine/random'
+import { item, linspace, toFlat } from 'omai-engine/tensor'
 
 /** Geometric Brownian motion dX = μX dt + σX dW on [0, 1] from X₀ = 1; exact solution exp((μ − σ²/2)t + σW_t). */
 const MU = 1
@@ -23,23 +15,19 @@ const PATHS = 2000
 const FINE = 256
 const XS = toFlat(linspace(0.02, 8, 200))
 
-const lognormalPdf = (x: number) => {
-  const m = MU - SIGMA ** 2 / 2
-  return Math.exp(-((Math.log(x) - m) ** 2) / (2 * SIGMA ** 2)) / (x * SIGMA * Math.sqrt(2 * Math.PI))
-}
+/** The exact law of X₁: log-normal with log-mean μ − σ²/2 and log-sd σ. */
+const LOGNORMAL_DENSITY = toFlat(logNormal(MU - SIGMA ** 2 / 2, SIGMA).prob(XS))
 
 export function EulerMaruyamaConvergence() {
-  const state = useFigureState({
-    k: int(2, { min: 0, max: 8, step: 1, label: 'k (2ᵏ steps)' }),
-    shown: int(4, { min: 1, max: 50, step: 1, label: 'paths', format: (v) => String(v) }),
-  })
+  const tk = useTokens()
+  const { values: state, set } = useParams({ k: 2, shown: 4 })
   const n = 2 ** state.k
 
   // One set of fine Brownian increments per path; coarser grids sum them, so every step size sees the same noise.
   const dW = useMemo(() => {
-    const rs = stream(17)
+    const rs = new Generator(17)
     const sd = Math.sqrt(1 / FINE)
-    return Array.from({ length: PATHS }, () => Float64Array.from({ length: FINE }, () => sd * normal(rs)))
+    return Array.from({ length: PATHS }, () => Float64Array.from({ length: FINE }, () => sd * item(rs.normal([]))))
   }, [])
 
   const exactPaths = useMemo(
@@ -98,53 +86,98 @@ export function EulerMaruyamaConvergence() {
     })
   }, [dW, n, state.shown])
 
-  const pathSeries = useMemo<SeriesSpec[]>(
-    () => [
-      { name: 'exact paths', type: 'line', ...joinPaths(exactPaths), muted: true, thin: exactPaths.length > 1 },
+  const pathCurves = useMemo(() => {
+    const thin = (n: number) => (n > 1 ? { width: 1, opacity: 0.45 } : {})
+    return [
+      {
+        name: 'exact paths',
+        ...joinPaths(exactPaths),
+        colour: tk.muted,
+        width: 1,
+        opacity: exactPaths.length > 1 ? 0.45 : 0.7,
+      },
       {
         name: `Euler–Maruyama, ${n} step${n > 1 ? 's' : ''}`,
-        type: 'line',
         ...joinPaths(eulerPaths),
-        slot: 0,
-        thin: eulerPaths.length > 1,
+        colour: tk.tab0,
+        ...thin(eulerPaths.length),
       },
-    ],
-    [exactPaths, eulerPaths, n],
+    ]
+  }, [exactPaths, eulerPaths, n, tk])
+
+  const histLayers = useMemo(() => {
+    const finals = Array.from(result.finals)
+    // Scaled by all the paths, so values of X₁ beyond 8 still count in the total.
+    const weight = 40 / (finals.length * 8)
+    return [
+      histogram(finals, {
+        bins: 40,
+        range: [0, 8],
+        weights: finals.map(() => weight),
+        name: 'Euler–Maruyama X₁',
+        colour: tk.tab0,
+      }),
+      lines([{ name: 'exact log-normal law', x: XS, y: LOGNORMAL_DENSITY, colour: tk.fg }]),
+    ]
+  }, [result, tk])
+
+  const buildPaths = useCallback(
+    (fig: Figure) =>
+      cartesian([lines(pathCurves)], {
+        figure: fig,
+        x: { label: 't', limits: [0, 1] },
+        y: { label: 'X_t', limits: [0, 8] },
+      }),
+    [pathCurves],
+  )
+  const buildHist = useCallback(
+    (fig: Figure) =>
+      cartesian(histLayers, {
+        figure: fig,
+        x: { label: 'X₁', limits: [0, 8] },
+        y: { label: 'density', limits: [0, 0.6] },
+      }),
+    [histLayers],
   )
 
-  const histSeries = useMemo(() => {
-    const hist = histogram(result.finals, 0, 8, 40)
-    return [
-      { name: 'Euler–Maruyama X₁', x: hist.x, y: hist.y, slot: 0 },
-      { name: 'exact log-normal law', x: XS, y: XS.map(lognormalPdf), emphasis: true },
-    ] as const
-  }, [result])
-
-  const xAxis = useAxis({ label: 't', range: [0, 1] })
-  const yAxis = useAxis({ label: 'X_t', range: [0, 8] })
-  const xAxis2 = useAxis({ label: 'X₁', range: [0, 8] })
-  const yAxis2 = useAxis({ label: 'density', range: [0, 0.6] })
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Euler–Maruyama converges as the step shrinks"
-      state={state}
-      caption="Geometric Brownian motion dX = X dt + 0.8 X dW from X₀ = 1, simulated with 2ᵏ Euler–Maruyama steps on [0, 1]. Every step size uses the same Brownian paths, so the simulated and exact paths can be compared one by one (top; the paths slider sets how many pairs are drawn, as light lines when there are several). The histogram and the strong error always use all 2,000 simulated paths; the histogram of X₁ approaches the exact log-normal law (bottom). The path error halves only every two halvings of the step (strong order ½); the error in the mean halves with every halving (weak order 1)."
-
-      readouts={
+      caption="Geometric Brownian motion dX = X dt + 0.8 X dW from X₀ = 1, simulated with 2ᵏ Euler–Maruyama steps on [0, 1]. Every step size uses the same Brownian paths, so the simulated and exact paths can be compared one by one (top; the paths field sets how many pairs are drawn, as light lines when there are several). The histogram and the strong error always use all 2,000 simulated paths; the histogram of X₁ approaches the exact log-normal law (bottom). The path error halves only every two halvings of the step (strong order ½); the error in the mean halves with every halving (weak order 1)."
+      controls={
         <>
-          <Readout label="step h" value={formatNumber(1 / n)} />
-          <Readout label="strong error E|X̂₁ − X₁|" value={formatNumber(result.strong)} />
-          <Readout label="weak error |E X̂₁ − E X₁|" value={formatNumber(result.weak)} />
+          <NumberField
+            label="k (2ᵏ steps)"
+            value={state.k}
+            onChange={(v) => set({ k: v })}
+            min={0}
+            max={8}
+            step={1}
+            integer
+          />
+          <NumberField
+            label="paths"
+            value={state.shown}
+            onChange={(v) => set({ shown: v })}
+            min={1}
+            max={50}
+            step={1}
+            integer
+          />
         </>
       }
+      readouts={[
+        { label: 'step h', value: formatNumber(1 / n) },
+        { label: 'strong error E|X̂₁ − X₁|', value: formatNumber(result.strong) },
+        { label: 'weak error |E X̂₁ − E X₁|', value: formatNumber(result.weak) },
+      ]}
     >
-      <Plot x={xAxis} y={yAxis} height={240}>
-        {seriesLayers(pathSeries)}
-      </Plot>
-      <Plot x={xAxis2} y={yAxis2} height={220}>
-        <Bars {...histSeries[0]} />
-        <Curve {...histSeries[1]} />
-      </Plot>
-    </Figure>
+      <div className="flex flex-col gap-2">
+        <ResponsiveChart aspect={720 / 240} narrowAspect={1.8} build={buildPaths} />
+        <ResponsiveChart aspect={720 / 220} narrowAspect={2} build={buildHist} />
+      </div>
+    </FigureFrame>
   )
 }

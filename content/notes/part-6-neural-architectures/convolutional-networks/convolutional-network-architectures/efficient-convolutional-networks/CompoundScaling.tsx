@@ -1,7 +1,18 @@
-import { useMemo } from 'react'
-import { Curve, Figure, float, formatNumber, Handle, Plot, Points, Readout, useAxis, useFigureState } from 'aifn-render'
-import { networkCost } from 'aifn-compute/nn/functional'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import {
+  DraggablePoints,
+  FigureFrame,
+  NumberField,
+  Readouts,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
 import { efficientnet, EFFICIENTNET_SCALES } from '../_shared/architectures.ts'
+import { networkCost } from '../_shared/network-cost.ts'
 
 const PHI_MAX = 6
 const STEP = 0.25
@@ -45,19 +56,15 @@ const ys = (path: Point[]) => path.map((p) => p.params)
  * dimension alone, each network counted layer by layer.
  */
 export function CompoundScaling() {
-  const state = useFigureState({
-    alpha: float(1.2, { min: 1, max: 2, step: 0.01, label: 'depth base α' }),
-    beta: float(1.1, { min: 1, max: 1.6, step: 0.01, label: 'width base β' }),
-    gamma: float(1.15, { min: 1, max: 1.6, step: 0.01, label: 'resolution base γ' }),
-    phi: float(3, { min: 0, max: PHI_MAX, step: STEP, label: 'compound coefficient φ', onChart: true }),
-  })
-  const { alpha, beta, gamma } = state
+  const t = useTokens()
+  const { values, set } = useParams({ alpha: 1.2, beta: 1.1, gamma: 1.15, phi: 3 })
+  const { alpha, beta, gamma } = values
   const compound = useMemo(() => PHIS.map((p) => scaled(alpha ** p, beta ** p, gamma ** p, p)), [alpha, beta, gamma])
-  const index = Math.min(PHIS.length - 1, Math.max(0, Math.round(state.phi / STEP)))
-  const at = compound[index]
+  const index = Math.min(PHIS.length - 1, Math.max(0, Math.round(values.phi / STEP)))
+  const at = compound[index] ?? compound[0]
   const product = alpha * beta ** 2 * gamma ** 2
 
-  const nearest = ([mx, py]: [number, number]) => {
+  const nearest = (mx: number, py: number) => {
     let best = 0
     let bestD = Infinity
     compound.forEach((p, i) => {
@@ -67,58 +74,98 @@ export function CompoundScaling() {
         best = i
       }
     })
-    return PHIS[best]
+    return PHIS[best] ?? 0
   }
 
-  const x = useAxis({ label: 'multiply-adds per image (billions)', log: true })
-  const y = useAxis({ label: 'parameters (millions)', log: true })
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'deeper only', x: xs(SINGLE.depth), y: ys(SINGLE.depth), colour: t.tab0 },
+            { name: 'wider only', x: xs(SINGLE.width), y: ys(SINGLE.width), colour: t.tab1 },
+            { name: 'higher resolution only', x: xs(SINGLE.resolution), y: ys(SINGLE.resolution), colour: t.tab2 },
+            { name: 'compound', x: xs(compound), y: ys(compound), colour: t.fg, markers: true },
+          ]),
+          points([
+            {
+              name: 'EfficientNet B0-B7',
+              x: OFFICIAL.map((o) => o.macs),
+              y: OFFICIAL.map((o) => o.params),
+              labels: OFFICIAL.map((o) => o.name),
+              colour: t.muted,
+            },
+          ]),
+        ],
+        {
+          figure: fig,
+          x: { label: 'multiply-adds per image (billions)', scale: 'log' },
+          y: { label: 'parameters (millions)', scale: 'log' },
+        },
+      ),
+    [compound, t],
+  )
+  const base = (key: 'alpha' | 'beta' | 'gamma', label: string, max: number) => (
+    <NumberField label={label} value={values[key]} onChange={(v) => set({ [key]: v })} min={1} max={max} step={0.01} />
+  )
+  if (at === undefined) return null
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Compound scaling from EfficientNet-B0"
-      state={state}
-      defaultSize="L"
       caption="Each curve starts at EfficientNet-B0 and scales it, network by network, from φ = 0 to 6: deeper only (repeats × 2^φ), wider only (channels × 2^(φ/2)), higher resolution only (input side × 2^(φ/2)), and the compound rule (α^φ, β^φ, γ^φ), every point counted layer by layer. The single-dimension paths double the multiply-adds per unit of φ and spend them differently: resolution adds no parameters, while depth and width add parameters about in proportion to the cost. The compound path sits between them, because part of its budget goes to resolution. Grey points are the published B0 to B7. Drag the ink point along the compound curve to set φ; change α, β and γ to move the curve, and watch α·β²·γ², the factor by which each unit of φ multiplies the cost."
-      readouts={{
-        [`at φ = ${formatNumber(at.phi)}`]: (
-          <>
-            <Readout label="depth × α^φ" value={formatNumber(at.depth)} />
-            <Readout label="width × β^φ" value={formatNumber(at.width)} />
-            <Readout label="input side" value={`${at.resolution} px`} />
-            <Readout label="weight layers" value={at.layers} />
-            <Readout label="parameters" value={`${formatNumber(at.params)} M`} />
-            <Readout label="multiply-adds" value={`${formatNumber(at.macs)} G`} />
-          </>
-        ),
-        rule: (
-          <>
-            <Readout label="α·β²·γ²" value={formatNumber(product)} />
-            <Readout
-              label="predicted cost, B0 × (α·β²·γ²)^φ"
-              value={`${formatNumber(compound[0].macs * product ** at.phi)} G`}
-            />
-          </>
-        ),
-      }}
+      controls={
+        <>
+          {base('alpha', 'depth base α', 2)}
+          {base('beta', 'width base β', 1.6)}
+          {base('gamma', 'resolution base γ', 1.6)}
+        </>
+      }
     >
-      <Plot x={x} y={y} height={340}>
-        <Curve name="deeper only" x={xs(SINGLE.depth)} y={ys(SINGLE.depth)} slot={0} />
-        <Curve name="wider only" x={xs(SINGLE.width)} y={ys(SINGLE.width)} slot={1} />
-        <Curve name="higher resolution only" x={xs(SINGLE.resolution)} y={ys(SINGLE.resolution)} slot={2} />
-        <Curve name="compound" x={xs(compound)} y={ys(compound)} emphasis showPoints />
-        <Points
-          name="EfficientNet B0-B7"
-          x={OFFICIAL.map((o) => o.macs)}
-          y={OFFICIAL.map((o) => o.params)}
-          labels={OFFICIAL.map((o) => o.name)}
-          muted
-        />
-        <Handle
-          kind="point"
-          at={[at.macs, at.params]}
-          label={`φ = ${formatNumber(at.phi)}`}
-          onDrag={(p) => state.set('phi', nearest(p))}
-        />
-      </Plot>
-    </Figure>
+      <ResponsiveChart
+        aspect={720 / 340}
+        narrowAspect={350 / 340}
+        build={build}
+        overlay={
+          <DraggablePoints
+            points={[[at.macs, at.params]]}
+            labels={[`φ = ${formatNumber(at.phi)}`]}
+            colour={t.fg}
+            onChange={(pts) => {
+              const p = pts[0]
+              if (p && p[0] > 0 && p[1] > 0) set({ phi: nearest(p[0], p[1]) })
+            }}
+          />
+        }
+      />
+      <div className="mt-3 grid gap-4 md:grid-cols-2">
+        <div>
+          <div className="mb-1 text-xs font-medium text-muted-foreground">{`at φ = ${formatNumber(at.phi)}`}</div>
+          <Readouts
+            items={[
+              { label: 'depth × α^φ', value: formatNumber(at.depth) },
+              { label: 'width × β^φ', value: formatNumber(at.width) },
+              { label: 'input side', value: `${at.resolution} px` },
+              { label: 'weight layers', value: at.layers },
+              { label: 'parameters', value: `${formatNumber(at.params)} M` },
+              { label: 'multiply-adds', value: `${formatNumber(at.macs)} G` },
+            ]}
+          />
+        </div>
+        <div>
+          <div className="mb-1 text-xs font-medium text-muted-foreground">rule</div>
+          <Readouts
+            items={[
+              { label: 'α·β²·γ²', value: formatNumber(product) },
+              {
+                label: 'predicted cost, B0 × (α·β²·γ²)^φ',
+                value: `${formatNumber((compound[0]?.macs ?? 0) * product ** at.phi)} G`,
+              },
+            ]}
+          />
+        </div>
+      </div>
+    </FigureFrame>
   )
 }

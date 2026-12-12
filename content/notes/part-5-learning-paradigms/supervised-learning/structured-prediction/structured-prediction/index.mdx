@@ -1,23 +1,28 @@
 ---
 title: Structured prediction
 kind: overview
-summary: 'Structured prediction predicts several dependent outputs at once, such as a label for every position of a sequence. HMMs, MEMMs, CRFs and structural SVMs share one chain structure and dynamic programme, and differ in being generative or not, in normalisation, and in their loss.'
+summary: 'Predicting several dependent outputs at once, such as a label for every position of a sequence. HMMs, MEMMs, CRFs and structural SVMs share one chain of node and edge scores and one dynamic programme; they differ in being generative or not, in normalisation and in their loss.'
 tags: [structured-prediction, sequence-models]
 aliases: [structured output prediction, sequence prediction]
-related: [logistic-regression]
-references: [sutton2012, ng2002, twomey2016]
+requires: [logistic-regression, conditional-probability, markov-chain]
+related: [multilabel-and-multioutput-prediction, multiclass-classification, ordinal-regression, graphical-models, sequence-labelling]
+references: [sutton2012, ng2002, twomey2016, tsochantaridis2005]
 status: draft
-updated: 2026-09-26
+updated: 2026-12-11
 ---
 
+import { StructuredPredictionMap } from './StructuredPredictionMap'
+
+
 <Definition>
-Structured prediction is supervised learning where the output is a collection of dependent variables rather than a
-single label: a label sequence $\yvec \in \Ycal^{N}$ for an observation sequence $\xvec$, a parse tree for a sentence,
-or a label for every pixel of an image. The dependencies between output variables are modelled directly, so the
-prediction for one position can use the predictions for its neighbours <Cite id="sutton2012" />.
+Structured prediction is <NoteLink to="supervised-learning">supervised learning</NoteLink> where the output is a
+collection of dependent variables rather than a single label: a label sequence $\yvec \in \Ycal^{N}$ for an observation
+sequence $\xvec$, a parse tree for a sentence, or a label for every pixel of an image. The dependencies between output
+variables are modelled directly, so the prediction for one position can use the predictions for its neighbours
+<Cite id="sutton2012" />.
 </Definition>
 
-## The setting
+## What it is for
 
 The notation follows Twomey, Diethe and Flach <Cite id="twomey2016" />. A dataset
 $\Dcal = \set{(\xvec_m, \yvec_m)}_{m=1}^{M}$ holds $M$ sequences. Sequence $m$ has length $N_m$, its observations form
@@ -34,7 +39,21 @@ usually continues. Predicting each position independently discards this informat
 practice depends on the data, which <NoteLink to="when-is-structure-needed">when is structure needed</NoteLink>
 analyses.
 
-## The family
+Other outputs have other shapes. A dependency parse is a tree over the words of a sentence, and a
+<NoteLink to="semantic-segmentation">segmentation</NoteLink> labels every pixel of an image, with neighbouring pixels on
+a grid. The notes of this chapter work on chains, the case where <NoteLink to="exact-inference">exact
+inference</NoteLink> is cheapest; the same ideas carry over to trees and grids with the inference methods of
+<NoteLink to="graphical-models">graphical models</NoteLink>.
+
+Structured prediction starts where <NoteLink to="multilabel-and-multioutput-prediction">multilabel and multioutput
+prediction</NoteLink> starts: one input, several outputs. The two differ in the shape of the output. A multilabel
+problem has a fixed set of $L$ labels for every input, and modelling their dependence is optional. A structured problem
+has as many outputs as its input has parts, $N_m$ labels for a sequence of length $N_m$, and a graph over the outputs
+says which of them interact directly. That graph is what makes the $\abs{\Ycal}^{N_m}$ possible outputs searchable.
+
+## Main ideas
+
+### The family
 
 | model | models | normalisation | trained by | note |
 | --- | --- | --- | --- | --- |
@@ -58,7 +77,7 @@ Three distinctions organise the table.
 - **Likelihood or margin.** CRFs maximise the conditional likelihood. Structural SVMs instead require the true
   labelling to beat every other labelling by a margin that grows with how wrong the other labelling is.
 
-## Shared machinery
+### Shared machinery
 
 On a chain, every model in the family scores a labelling by a sum of terms that each involve at most two neighbouring
 labels: node terms and edge terms, or in multiplicative form, node potentials $\psivec_n$ and edge potentials
@@ -71,7 +90,7 @@ $\Psimat_n$. That shape is what makes exact inference tractable.
   cycles, such as image grids, need approximations such as <NoteLink to="loopy-belief-propagation">loopy belief
   propagation</NoteLink>, mean field, or graph cuts.
 
-## Generative–discriminative pairs
+### Generative–discriminative pairs
 
 Each generative model has a discriminative twin with the same graph. <NoteLink to="naive-bayes">Naive Bayes</NoteLink>
 and logistic regression are one pair: fitting a logistic regression to the same features gives the conditional
@@ -84,6 +103,50 @@ error with enough data, because it spends no parameters modelling $\xvec$ <Cite 
 Logistic regression is itself the special case of a linear-chain CRF with no features that link neighbouring labels,
 which is the starting point for asking when the structure is needed at all <Cite id="twomey2016" />.
 
-## Components
+### Losses over whole outputs
 
+Every loss in the family compares the true output with other whole outputs, and each needs only the recursions above.
+The CRF's log loss sums over all outputs through the partition function, by sum-product. The hinge loss of the
+<NoteLink to="structural-support-vector-machine">structural SVM</NoteLink> takes the best output with the task loss
+added, by max-product with the loss folded into the node potentials <Cite id="tsochantaridis2005" />. The structured
+perceptron takes the plain best output. The model and the loss are therefore separate choices: one chain of potentials
+can be trained with any of the three.
 
+## How the notes fit together
+
+The <NoteLink to="hidden-markov-model">hidden Markov model</NoteLink> comes first. It introduces the chain in potential
+form, forward–backward and Viterbi, which every later note reuses. The
+<NoteLink to="factorial-hidden-markov-model">factorial HMM</NoteLink> explains each observation with several chains at
+once, and shows where exact inference stops being affordable. The
+<NoteLink to="maximum-entropy-markov-model">maximum-entropy Markov model</NoteLink> is the first discriminative model: a
+chain of logistic regressions, and the label-bias problem that local normalisation causes.
+
+The <NoteLink to="conditional-random-field">conditional random field</NoteLink> is the centre of the chapter. It
+requires only logistic regression, and the remaining notes build on it. <NoteLink to="when-is-structure-needed">When is
+structure needed?</NoteLink> asks when its label-to-label edges beat a per-position classifier with context features.
+<NoteLink to="conditional-random-field-variants">Variants of the CRF</NoteLink> change its factors: longer label
+histories, segments, distant links, hidden states and neural node potentials. The
+<NoteLink to="structural-support-vector-machine">structural SVM</NoteLink> trains the same model with a margin instead
+of a likelihood. The <NoteLink to="two-stage-support-vector-machine-conditional-random-field">two-stage
+SVM/CRF</NoteLink> feeds per-position SVM scores into a CRF.
+<NoteLink to="conditional-random-field-as-recurrent-neural-network">CRFs as recurrent neural networks</NoteLink> unroll
+mean-field inference on a dense image CRF into network layers.
+
+<StructuredPredictionMap />
+
+## Prerequisites and next steps
+
+The chapter assumes <NoteLink to="logistic-regression">logistic regression</NoteLink>,
+<NoteLink to="conditional-probability">conditional probability</NoteLink> with
+<NoteLink to="bayes-theorem">Bayes' theorem</NoteLink>, and <NoteLink to="markov-chain">Markov chains</NoteLink>. The
+<NoteLink to="graphical-models">graphical models</NoteLink> of Part IV give the general view of the chain as a
+<NoteLink to="markov-random-field">Markov random field</NoteLink>, with
+<NoteLink to="belief-propagation">belief propagation</NoteLink> as the general form of forward–backward.
+
+The models reappear in applications. <NoteLink to="sequence-labelling">Sequence labelling</NoteLink> in Part VII uses
+CRF output layers over neural encoders for tagging and <NoteLink to="named-entity-recognition">named-entity
+recognition</NoteLink>. <NoteLink to="sequence-models">Neural sequence models</NoteLink> that emit outputs of a
+different length from their input replace the chain with
+<NoteLink to="connectionist-temporal-classification">connectionist temporal classification</NoteLink> or autoregressive
+decoding with <NoteLink to="beam-search">beam search</NoteLink>. Outputs with an order but no sequence structure are the
+subject of <NoteLink to="ordinal-regression">ordinal regression</NoteLink>.

@@ -1,15 +1,17 @@
 ---
 title: Summarisation
 kind: concept
-summary: 'Summarisation shortens a text but keeps its main content. Extractive methods select source sentences. Abstractive methods generate new text; the pointer-generator mixes generating from a vocabulary with copying source words. Faithfulness to the source is a separate requirement.'
+summary: 'Summarisation shortens a text but keeps its main content. Extractive methods score source sentences and select a non-redundant subset; abstractive methods generate new text with a sequence-to-sequence or language model. Faithfulness to the source is a separate requirement.'
 tags: [nlp, sequence-to-sequence, text-generation, worked-example]
-aliases: [text summarisation, text summarization, automatic summarisation, extractive summarisation, abstractive summarisation, pointer-generator network, copy mechanism, coverage mechanism]
-requires: [sequence-to-sequence, bahdanau-attention]
-related: [rouge, bertscore, hallucination-and-faithfulness, natural-language-inference, machine-translation, transformer, prompting]
-references: [see2017, maynez2020, lin2004, raffel2020, radford2019, jurafsky2025]
+aliases: [text summarisation, text summarization, automatic summarisation, extractive summarisation, abstractive summarisation, coverage mechanism, lead-3 baseline, TextRank]
+requires: [sequence-to-sequence, term-frequency-inverse-document-frequency]
+related: [pointer-networks-and-copying, diversified-re-ranking, rouge, bertscore, hallucination-and-faithfulness, natural-language-inference, machine-translation, bahdanau-attention, pairwise-distances-and-cosine-similarity, transformer, prompting, long-context-methods]
+references: [see2017, maynez2020, lin2004, raffel2020, radford2019, jurafsky2025, luhn1958, carbonell1998mmr, mihalcea2004textrank, nallapati2017summarunner, liu2019bertsum, lewis2020bart, goyal2022gpt3news]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-05
 ---
+
+import { ExtractiveSummary } from './ExtractiveSummary'
 
 <Definition>
 Summarisation maps a source document $x = (x_1, \dots, x_n)$ of $n$ tokens to a summary $y$ that is much shorter and
@@ -20,68 +22,136 @@ in $x$ <Cite id="jurafsky2025" />.
 
 ## Intuition
 
-Extraction is safe but rigid: every sentence it outputs is true to the source, but it cannot compress, merge or
+Extraction is safe but rigid. Every sentence it outputs is true to the source, but it cannot compress, merge or
 paraphrase. Generation can write a concise summary in its own words, but it can also write things the source does not
 say. Most of the history of summarisation is a trade between those two properties.
 
+An extractive summary must solve two problems at once. Each chosen sentence should carry central content, and the
+chosen sentences together should not repeat one another. A news article often states its main fact in the first
+sentence and again near the end, so a scorer that ranks sentences one at a time picks both copies and wastes half of
+the budget.
+
 ## Extractive summarisation
 
-An extractive system scores each source sentence and selects a subset that fits a length budget. Scores can come from
-position, word frequency, similarity to the document centroid, or a trained classifier that labels each sentence as in
-or out of the summary. Selection penalises redundancy, so that two near-identical sentences are not both chosen. On
-news, where writers put the key facts first, taking the first three sentences (the **lead-3** baseline) is hard to beat.
+An extractive system splits the document into $m$ sentences $s_1, \dots, s_m$, gives each a relevance score, and
+selects a subset that fits a length budget of $k$ sentences or a number of words. The selected sentences are output in
+document order.
+
+### Scoring sentences
+
+Four scorers cover most unsupervised systems.
+
+- **Position.** On news, writers put the key facts first, so the score falls with the sentence index. Taking the first
+  three sentences, the **lead-3** baseline, is hard to beat on news and useless on documents whose key content comes
+  late.
+- **Word frequency.** Luhn scored a sentence by the clusters of frequent content words it contains, on the view that a
+  document repeats the words of its subject <Cite id="luhn1958" />.
+- **Centroid.** Each sentence becomes a <NoteLink to="term-frequency-inverse-document-frequency">TF-IDF</NoteLink>
+  vector $\vvec_i \in \reals^V$ over a vocabulary of $V$ words, with each sentence treated as a document. The centroid
+  $\cvec = \frac{1}{m}\sum_{i=1}^m \vvec_i$ is the average sentence, and the relevance of $s_i$ is its
+  <NoteLink to="pairwise-distances-and-cosine-similarity">cosine similarity</NoteLink> to the centroid,
+  $\mathrm{rel}_i = \cos(\vvec_i, \cvec) \in [0, 1]$.
+- **Graph centrality.** TextRank builds a graph whose nodes are the sentences and whose edge weights
+  $w_{ij} = \mathrm{sim}(s_i, s_j)$ are sentence similarities, then ranks the nodes by PageRank
+  <Cite id="mihalcea2004textrank" />. The score $r_i$ solves
+  $r_i = \frac{1 - d}{m} + d \sum_j \frac{w_{ji}}{\sum_l w_{jl}}\, r_j$ with damping $d = 0.85$. A sentence scores high
+  when it is similar to many sentences that are themselves central. TextRank measured similarity by the words two
+  sentences share, divided by the sum of the logarithms of their lengths; the figure below uses the TF-IDF cosine.
+
+Trained extractors replace the hand-made score by a classifier that labels each sentence as in or out of the summary.
+Datasets supply abstractive reference summaries, not sentence labels, so the labels are made by a greedy oracle: add one
+sentence at a time, each time the one that most raises ROUGE against the reference, and stop when no sentence raises it
+<Cite id="nallapati2017summarunner" />. A pretrained encoder such as <Gloss name="bert" />, with a few transformer
+layers across the sentence representations, made a strong extractive classifier <Cite id="liu2019bertsum" />.
+
+### Selecting without repetition
+
+Ranking by relevance alone picks near-duplicates, because two sentences that say the same central thing both score
+high. **Maximal marginal relevance** (MMR) selects greedily and charges each candidate for its similarity to what is
+already chosen <Cite id="carbonell1998mmr" />. With $S$ the set selected so far and $\lambda \in [0, 1]$ the weight
+on relevance, the next sentence is
+
+$$
+i^\star = \argmax_{i \notin S} \Big[ \lambda\, \mathrm{rel}_i - (1 - \lambda) \max_{j \in S} \mathrm{sim}(s_i, s_j) \Big],
+$$
+
+with the maximum over an empty $S$ taken as 0. At $\lambda = 1$ MMR is ranking by relevance. At $\lambda = 0$ it ignores
+relevance and picks whatever is least like the selection so far. Values between trade the two, and the useful range
+depends on the scale of the similarities. In the figure's article, every TF-IDF cosine between two different sentences
+is below 0.5, so the penalty changes the selection only well below $\lambda = 1$. The same rule re-ranks search results
+and recommendations; see <NoteLink to="diversified-re-ranking">diversified re-ranking</NoteLink>.
+
+<ExtractiveSummary />
+
+### Worked example
+
+The figure's article has $m = 8$ sentences, and the reference summary has 26 words. Sentence 1 announces that the
+bridge closes for six weeks from 3 March to replace cracked bearings, sentence 3 gives the traffic of 40,000 vehicles a
+day and the expected delays, and sentence 8 repeats sentence 1. The centroid scorer, with scores divided by the largest
+so that the top sentence scores 1, gives sentence 1 a relevance of 1.000, sentence 8 0.928, sentence 5 0.756, sentence
+3 0.674 and sentence 2 0.654. The TF-IDF cosine similarities to sentence 1 are 0.458 for sentence 8, 0.180 for sentence
+2, 0.175 for sentence 5 and 0.045 for sentence 3. Select $k = 2$ sentences with $\lambda = 0.5$.
+
+1. **First pick.** The selection is empty, so each score is $0.5\,\mathrm{rel}_i$, and sentence 1 wins with 0.500.
+2. **Second pick.** Each candidate pays half its similarity to sentence 1:
+   - sentence 3: $0.5 \times 0.674 - 0.5 \times 0.045 = 0.315$;
+   - sentence 5: $0.5 \times 0.756 - 0.5 \times 0.175 = 0.290$;
+   - sentence 2: $0.5 \times 0.654 - 0.5 \times 0.180 = 0.237$;
+   - sentence 8: $0.5 \times 0.928 - 0.5 \times 0.458 = 0.235$.
+
+   Sentence 3 wins. Sentence 8 has the second-highest relevance and the lowest MMR score of the four.
+3. **Without the penalty.** At $\lambda = 1$ the second pick is the most relevant remaining sentence, sentence 8 with
+   0.928.
+4. **Coverage of the reference.** <NoteLink to="rouge">ROUGE-1</NoteLink> recall counts the reference's words that the
+   summary contains, each at most as often as it occurs in the summary <Cite id="lin2004" />. With stemming, sentence 1
+   alone matches 14 of the 26 reference words, a recall of 0.538. Adding sentence 8 matches no new word, so the recall
+   stays at 0.538. Adding sentence 3 matches "40", "000" and "delays", raising the recall to $17/26 = 0.654$.
+
+Ranking by relevance spent the second sentence on content already covered. MMR spent it on new content.
 
 ## Abstractive summarisation
 
 Abstractive summarisation is a <NoteLink to="sequence-to-sequence">sequence-to-sequence</NoteLink> problem. An encoder
-reads $x$ and an attentional decoder generates $y$ with $p(y \mid x) = \prod_t p(y_t \mid y_{<t}, x)$. Two failure modes
-of the plain attentional model motivated the pointer-generator network <Cite id="see2017" />. The plain attentional
-model reproduced rare source words, such as names and numbers, inaccurately, because they are out of its vocabulary or
-have poorly trained embeddings. It also repeated itself.
-
-### The pointer-generator
-
-At decoder step $t$, <NoteLink to="bahdanau-attention">attention</NoteLink> gives weights $a^t_i \ge 0$ over source
-positions $i$, with $\sum_i a^t_i = 1$, and a vocabulary distribution $P_{\text{vocab}}(w)$. The model also computes a
-**generation probability** $p_{\text{gen}} \in [0, 1]$ from the context vector, the decoder state and the decoder input,
-through a sigmoid. It treats the next word as coming from one of two sources: generate from the vocabulary with
-probability $p_{\text{gen}}$, or copy the word at a source position drawn from the attention distribution with
-probability $1 - p_{\text{gen}}$. Marginalising over the two sources and over copy positions gives
-
-$$
-P(w) = p_{\text{gen}}\, P_{\text{vocab}}(w) + (1 - p_{\text{gen}}) \sum_{i \,:\, x_i = w} a^t_i.
-$$
-
-The distribution is over the union of the fixed vocabulary and the words of this source document. A source word
-outside the vocabulary has $P_{\text{vocab}}(w) = 0$ and can still be produced by copying <Cite id="see2017" />.
-
-**Coverage.** The coverage vector $c^t_i = \sum_{t' < t} a^{t'}_i$ records how much attention each source position has
-received so far. It is fed into the attention computation, and a coverage loss $\sum_i \min(a^t_i, c^t_i)$ penalises
-attending again to positions already covered. The loss is bounded by 1 at each step and discourages repetition
-<Cite id="see2017" />.
-
-### Worked example
-
-At one decoder step $p_{\text{gen}} = 0.6$. The source mentions the surname "Okonkwo" at two positions, which receive
-attention 0.3 and 0.1. "Okonkwo" is not in the vocabulary, so its probability is
-$P = 0.6 \times 0 + 0.4 \times (0.3 + 0.1) = 0.16$. The word "said" does not appear in the source and has
-$P_{\text{vocab}} = 0.05$, so $P = 0.6 \times 0.05 = 0.03$.
+reads $x$ and an attentional decoder generates $y$ with $p(y \mid x) = \prod_t p(y_t \mid y_{<t}, x)$. The plain
+attentional model of the mid-2010s reproduced rare source words, such as names and numbers, inaccurately, because they
+were outside its vocabulary or had poorly trained embeddings, and it repeated itself <Cite id="see2017" />. The
+pointer-generator network fixed both. A learned gate mixes, at each step, generating a word from the vocabulary with
+copying a source word through the <NoteLink to="bahdanau-attention">attention</NoteLink> distribution, and a coverage
+mechanism penalises attending again to source positions that have already received attention <Cite id="see2017" />.
+The gate, the copy distribution and a worked step are in
+<NoteLink to="pointer-networks-and-copying">pointer networks and copying</NoteLink>.
 
 ### Pretrained models and prompting
 
 Pretrained <NoteLink to="transformer">transformer</NoteLink> encoder-decoders fine-tuned on summarisation pairs replaced
-task-specific architectures. <Gloss name="t5" /> casts every task as text to text and summarises when its input is
-prefixed with "summarize:" <Cite id="raffel2020" />. Large
+task-specific architectures. <Gloss name="bart" /> is pretrained to reconstruct corrupted text, which matches the
+shape of summarisation, and is a common starting point for fine-tuning <Cite id="lewis2020bart" />.
+<Gloss name="t5" /> casts every task as text to text and summarises when its input is prefixed with "summarize:"
+<Cite id="raffel2020" />. Large
 <NoteLink to="autoregressive-transformer-language-model">decoder-only language models</NoteLink> summarise from an
 instruction, with no summarisation-specific training. <Gloss name="gpt-2" /> produced summaries when the text "TL;DR:"
-was appended to an article <Cite id="radford2019" />. See <NoteLink to="prompting">prompting</NoteLink>.
+was appended to an article <Cite id="radford2019" />. Human raters strongly preferred news summaries written by GPT-3,
+prompted with only a task description, over those of models fine-tuned on news summarisation datasets
+<Cite id="goyal2022gpt3news" />. In current practice, most summarisation is done by instructing a large language
+model; see <NoteLink to="prompting">prompting</NoteLink>.
+
+### Long documents
+
+A model reads at most a fixed number of tokens, and content cut off by truncation cannot appear in the summary. Three
+strategies extend summarisation to longer inputs. Extract-then-abstract selects the most relevant sentences with an
+extractive method and summarises only those. Hierarchical summarisation splits the document into chunks, summarises
+each chunk, and summarises the concatenated chunk summaries. Long-context models read the whole document at once; see
+<NoteLink to="long-context-methods">long-context methods</NoteLink>. Each chunk summary is written without the rest of
+the document, so the hierarchical strategy can drop a point whose importance is visible only across chunks.
 
 ## Evaluation
 
 <NoteLink to="rouge">ROUGE</NoteLink> measures $n$-gram and longest-common-subsequence overlap between a system summary
 and reference summaries, with recall as the primary quantity <Cite id="lin2004" />. ROUGE rewards content selection but
 does not check whether the summary's claims are supported by the source. <NoteLink to="bertscore">BERTScore</NoteLink>
-matches tokens by contextual embeddings, which tolerates paraphrase but also does not check support.
+matches tokens by contextual embeddings, which tolerates paraphrase but also does not check support. For summaries from
+prompted language models, neither reference-based nor reference-free automatic metrics tracked human judgments reliably
+<Cite id="goyal2022gpt3news" />, so human ratings and model-based judges are common in current evaluation.
 
 ## Faithfulness
 
@@ -99,10 +169,20 @@ A cause lies in the training data. XSum's reference summaries are single sentenc
 often contain information that is not in the article body. A model trained to reproduce such references learns to
 add unsupported content <Cite id="maynez2020" />.
 
+## Assumptions
+
+- Extractive methods assume that source sentences stand on their own. A selected sentence that begins "He said" or
+  "This change" refers to something the summary may have left out.
+- Bag-of-words similarity assumes that redundant sentences share words. Two sentences that state one fact in different
+  words have a low TF-IDF cosine, so MMR does not penalise the pair.
+- Reference-based evaluation assumes that the reference is a good summary and that a good summary resembles it.
+
 ## Pitfalls
 
 - **Reference summaries are one of many good summaries.** Low ROUGE does not imply a bad summary, and a high score does
   not imply a faithful one.
+- **Recall rewards length.** ROUGE recall rises with every added sentence. Compare systems at one length budget, or
+  report the F-score, which also counts the summary's unmatched words.
 - **<Gloss name="position-bias">Position bias</Gloss>.** On news, models learn to summarise the lead. The same model on
   documents whose key content comes late, such as scientific papers or meeting transcripts, misses it.
 - **Long inputs.** Transformer attention cost grows quadratically with length, so long documents are truncated or split,

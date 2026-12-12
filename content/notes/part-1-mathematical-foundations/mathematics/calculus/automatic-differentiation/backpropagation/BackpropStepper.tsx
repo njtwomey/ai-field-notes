@@ -1,18 +1,7 @@
-import { useMemo, useState } from 'react'
-import {
-  Figure,
-  float,
-  formatNumber,
-  Player,
-  Readout,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-  useFigureState,
-} from 'aifn-render'
+import { useMemo } from 'react'
+import { FigureFrame, NumberField, Player, useParams, usePlayback } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { cn } from '@/lib/utils'
 
 type Node = { name: string; expr: string; value: number; local: string; adjoint: number; adjointExpr: string }
@@ -46,11 +35,9 @@ const BACKWARD = [5, 4, 3, 2, 1, 0]
 const STEPS = FORWARD.length + BACKWARD.length
 
 export function BackpropStepper() {
-  const state = useFigureState({
-    x: float(1.5, { min: -3, max: 3, step: 0.1, label: 'input x' }),
-    y: float(-0.5, { min: -3, max: 3, step: 0.1, label: 'input y' }),
-  })
-  const [step, setStep] = useState(0)
+  const { values: state, set } = useParams({ x: 1.5, y: -0.5 })
+  const playback = usePlayback(STEPS + 1)
+  const step = playback.frame
   const nodes = useMemo(() => trace(state.x, state.y), [state.x, state.y])
 
   const valueShown = new Set(FORWARD.slice(0, Math.min(step, FORWARD.length)))
@@ -66,20 +53,26 @@ export function BackpropStepper() {
   ]
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Backpropagation, one node at a time"
-      state={state}
       caption="For f(x, y) = (xy + sin x)², the forward pass fills in each node's value from the inputs. The backward pass then fills in each node's adjoint, ∂f/∂node, starting from f̄ = 1 and multiplying by one local derivative per edge. The adjoints of x and y are the gradient."
+      exportFormats={[]}
       controls={
-        <Player value={step} onChange={setStep} count={STEPS + 1} label="step" format={(k) => `${k} of ${STEPS}`} />
-      }
-      readouts={
         <>
-          <Readout label="step" value={`${step} of ${STEPS} (${phase})`} />
-          <Readout label="∂f/∂x, finite difference" value={formatNumber(numeric[0])} />
-          <Readout label="∂f/∂y, finite difference" value={formatNumber(numeric[1])} />
+          <NumberField label="input x" value={state.x} onChange={(v) => set({ x: v })} min={-3} max={3} step={0.1} />
+          <NumberField label="input y" value={state.y} onChange={(v) => set({ y: v })} min={-3} max={3} step={0.1} />
+          <div className="w-full">
+            <Player controller={playback} stamp={(k) => `${k} of ${STEPS}`} />
+          </div>
         </>
       }
+      readouts={[
+        { label: 'step', value: `${step} of ${STEPS} (${phase})` },
+        { label: '∂f/∂x, finite difference', value: formatNumber(numeric[0]) },
+        { label: '∂f/∂y, finite difference', value: formatNumber(numeric[1]) },
+      ]}
     >
       <div className="overflow-x-auto rounded-lg border">
         <Table>
@@ -111,6 +104,6 @@ export function BackpropStepper() {
           </TableBody>
         </Table>
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

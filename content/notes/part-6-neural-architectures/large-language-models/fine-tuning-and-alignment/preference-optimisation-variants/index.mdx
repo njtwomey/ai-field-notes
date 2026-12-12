@@ -1,26 +1,284 @@
 ---
 title: 'Preference optimisation variants'
 kind: concept
-summary: 'Variants of the DPO loss: IPO bounds the preference margin, KTO learns from unpaired good and bad answers, SimPO and ORPO drop the reference model, and online DPO samples new pairs from the current policy. Each targets a failure such as likelihood displacement.'
-tags: [large-language-models, alignment, fine-tuning]
-aliases: ['IPO', 'KTO', 'SimPO', 'ORPO', 'online DPO', 'iterative DPO']
+summary: 'Variants of the DPO loss each change one assumption: IPO, conservative DPO and SLiC bound the preference margin, KTO learns from unpaired good and bad answers, SimPO, ORPO and CPO drop the reference model, and online DPO trains on fresh pairs sampled from the current policy.'
+tags: [large-language-models, alignment, fine-tuning, preference-learning, worked-example]
+aliases: ['IPO', 'KTO', 'SimPO', 'ORPO', 'online DPO', 'iterative DPO', 'conservative DPO', 'cDPO', 'SLiC-HF', 'CPO', 'R-DPO', 'generalised preference optimisation']
 requires: [direct-preference-optimisation]
-related: [reward-models, reward-model-overoptimisation]
-references: []
-status: stub
-updated: 2026-10-17
+related: [reward-models, reward-model-overoptimisation, reinforcement-learning-from-human-feedback, constitutional-ai-and-ai-feedback, group-relative-policy-optimisation]
+references: [rafailov2023, tang2024gpo, azar2024, mitchell2023cdpo, chowdhury2024robustdpo, zhao2023slic, ethayarajh2024, hf2026trlkto, meng2024simpo, hong2024orpo, xu2024cpo, park2024rdpo, pal2024smaug, pang2024irpo, guo2024oaif, xiong2024iterative, yuan2024selfrewarding, tajwar2024, ivison2024, hf2026trldpo, vonwerra2020]
+status: draft
+updated: 2026-12-05
 ---
 
+import { PreferenceLosses } from './PreferenceLosses'
+
 <Definition>
-To be written.
+**Preference optimisation variants** are losses that train a <Gloss name="language-model">language-model</Gloss> policy
+$\pi_{\thetavec}(y \mid x)$ directly on preference data, as <NoteLink to="direct-preference-optimisation">direct
+preference optimisation</NoteLink> (<Gloss name="dpo" />) does, but change one of its assumptions. The loss can change
+shape (<Gloss name="ipo" />, conservative DPO, SLiC), the data can be single responses labelled good or bad
+(<Gloss name="kto" />), the reference model can be dropped (<Gloss name="simpo" />, <Gloss name="orpo" />, CPO), and the
+pairs can be sampled from the current policy during training (online and iterative DPO). Each targets a failure of DPO:
+margins that grow without bound, noisy labels, the cost of pairs and of a reference model, length exploitation, or the
+mismatch between offline data and the policy.
 </Definition>
 
 ## Intuition
 
+DPO is logistic regression on a fixed dataset of pairs $(x, y_w, y_l)$, in which response $y_w$ was preferred to $y_l$
+for prompt $x$. Its input is the difference of log-ratios to a frozen reference policy $\pi_{\text{ref}}$,
+
+$$
+h_{\thetavec} = \log\frac{\pi_{\thetavec}(y_w \mid x)}{\pi_{\text{ref}}(y_w \mid x)} - \log\frac{\pi_{\thetavec}(y_l \mid x)}{\pi_{\text{ref}}(y_l \mid x)},
+$$
+
+measured in nats, and its loss is $-\log\sigma(\beta h_{\thetavec})$ with $\sigma$ the logistic function and $\beta > 0$
+the regularisation strength <Cite id="rafailov2023" />. Four choices are built into that one line, and each variant
+replaces one of them:
+
+| Choice in DPO | What can go wrong | Variants |
+| --- | --- | --- |
+| the logistic loss | a separable pair is pushed for ever; noisy labels are fitted | IPO, conservative DPO, robust DPO, SLiC |
+| paired data | pairs are expensive; thumbs-up data are not pairs | KTO |
+| the reference log-ratio as reward | a second model in memory; the summed reward favours length | SimPO, ORPO, CPO, R-DPO |
+| a fixed offline dataset | the policy drifts away from the responses being compared | online and iterative DPO |
+
+A fifth problem is shared by every pairwise loss: the gradient fixes only the difference between the two
+log-probabilities, so the probability of the chosen response can fall. This is <Gloss name="likelihood-displacement" />,
+treated in the DPO note. Variants that add a likelihood term on the chosen response, such as ORPO, CPO and DPO with a
+negative log-likelihood term, keep it up.
+
 ## Details
+
+### One family of margin losses
+
+Tang et al. wrote DPO, IPO and SLiC as one family, generalised preference optimisation (GPO): minimise
+$\expect\brack{f(\beta h_{\thetavec})}$ for a convex function $f$ of the margin $z = \beta h_{\thetavec}$
+<Cite id="tang2024gpo" />. DPO uses the logistic loss $f(z) = \log(1 + e^{-z})$, SLiC the hinge loss
+$f(z) = \max(0, 1 - z)$ and IPO the squared loss $f(z) = (z - 1)^2$. Each is a convex surrogate for the 0–1 loss of
+classifying the pair's order, the same family that gives logistic regression, the support vector machine and
+least-squares classification.
+
+The gradient of the loss with respect to $\thetavec$ is $\beta f'(z)\,\nabla_{\thetavec} h_{\thetavec}$. Every member
+therefore pushes the parameters in the same direction, $\nabla_{\thetavec} h_{\thetavec}$, and differs only in the
+weight $-f'(z)$ it gives each pair. The weight decides where training of a pair stops:
+
+- **Logistic (DPO).** $-f'(z) = \sigma(-z)$ is positive for every $z$, so a pair whose order is already right is still
+  pushed, more and more weakly, for ever.
+- **Hinge (SLiC).** The weight is 1 while $z < 1$ and 0 after, so a pair stops once its margin reaches 1.
+- **Squared (IPO).** $-f'(z) = 2(1 - z)$ is negative past $z = 1$, so a pair that overshoots its target is pulled back.
+
+The figure below draws these losses and weights and trains a toy policy under several of them.
+
+### Bounded margins: IPO, conservative and robust DPO
+
+**IPO.** Under the <Gloss name="bradley-terry">Bradley–Terry model</Gloss>, a response preferred with probability $p$
+has a reward advantage of $\log(p/(1 - p))$ over the other, which is infinite when $p = 1$. A pair labelled once is a
+pair preferred every time it was labelled, so DPO's optimum sends $\pi(y_l \mid x)$ to zero whatever $\beta$ is, and the
+<Gloss name="kl" /> regularisation has no effect <Cite id="azar2024" />. Identity preference optimisation regresses the
+difference of log-ratios onto a finite target instead,
+
+$$
+L_{\text{IPO}}(\thetavec) = \expect\brack{\paren{h_{\thetavec} - \frac{1}{2\tau}}^2},
+$$
+
+with $\tau > 0$ the regularisation strength <Cite id="azar2024" />. With $\beta = 2\tau$ this is $(z - 1)^2/\beta^2$,
+the squared member of the family. In TRL, the argument
+`beta` plays the part of $\tau$ when `loss_type="ipo"` <Cite id="hf2026trldpo" />.
+
+**Conservative DPO.** If each label is flipped with probability $\epsilon < 1/2$, the honest target for the probability
+that $y_w$ wins is $1 - \epsilon$, not 1. The cross-entropy with that target is
+
+$$
+L_{\epsilon}(\thetavec) = -(1 - \epsilon)\log\sigma(z) - \epsilon\log\sigma(-z),
+$$
+
+which is DPO with label smoothing <Cite id="mitchell2023cdpo" />. Its derivative vanishes where
+$\sigma(z) = 1 - \epsilon$, so each pair settles at the finite margin $z^\star = \log((1 - \epsilon)/\epsilon)$, 2.20
+for $\epsilon = 0.1$. Like IPO, it stops pushing a pair once the pair is fitted. **Robust DPO** instead corrects the
+loss so that its expectation under randomly flipped labels equals the DPO loss on clean labels. It needs the flip rate
+$\epsilon$, and its guarantee on the learned policy degrades in proportion to $1/(1 - 2\epsilon)$ as $\epsilon$
+approaches one half <Cite id="chowdhury2024robustdpo" />.
+
+**SLiC-HF.** Zhao et al. calibrated sequence likelihoods with a hinge on raw log-probabilities and a supervised term on
+a target sequence $y_{\text{ref}}$, such as the <Gloss name="sft">supervised fine-tuning</Gloss> target:
+
+$$
+\begin{aligned}
+L_{\text{SLiC}}(\thetavec) = {} & \max\paren{0,\ \delta - \log\pi_{\thetavec}(y_w \mid x) + \log\pi_{\thetavec}(y_l \mid x)} \\
+& - \lambda\log\pi_{\thetavec}(y_{\text{ref}} \mid x),
+\end{aligned}
+$$
+
+with margin $\delta$ and weight $\lambda$ <Cite id="zhao2023slic" />. The supervised term does the work of DPO's
+reference model: it keeps the policy near the supervised model.
+
+### Unpaired labels: KTO
+
+Pairs are expensive, and many deployments collect a thumbs-up or thumbs-down on single responses. Kahneman–Tversky
+optimisation learns from such labels. With
+$r_{\thetavec}(x, y) = \log(\pi_{\thetavec}(y \mid x)/\pi_{\text{ref}}(y \mid x))$ and a reference point $z_0$, an
+estimate of $\KL(\pi_{\thetavec} \,\|\, \pi_{\text{ref}})$ that is not differentiated, it defines a value per response,
+
+$$
+v(x, y) = \begin{cases}\lambda_D\,\sigma\paren{\beta\,(r_{\thetavec}(x, y) - z_0)} & y \text{ desirable,} \\ \lambda_U\,\sigma\paren{\beta\,(z_0 - r_{\thetavec}(x, y))} & y \text{ undesirable,}\end{cases}
+$$
+
+and minimises $\expect\brack{\lambda_y - v(x, y)}$, where $\lambda_y$ is $\lambda_D$ or $\lambda_U$ according to the
+label <Cite id="ethayarajh2024" />. The sigmoid is a value function after prospect
+theory: gains and losses are measured from a reference point, and they saturate. A desirable response is pushed up until
+its log-ratio is well above the policy's average divergence, and an undesirable one down until it is well below. Because
+the two kinds of response have separate terms, the chosen response receives its own upward push, which a pairwise loss
+does not give it.
+
+KTO matched or exceeded DPO at scales from 1 to 30 billion parameters, and matched it with up to 90% fewer desirable
+examples <Cite id="ethayarajh2024" />. TRL's guidance is to set the weights so that $\lambda_D n_D/(\lambda_U n_U)$ lies
+between 1 and 4/3, with $n_D$ desirable and $n_U$ undesirable examples, to use at least 4 examples per device step so
+that $z_0$ can be estimated, and for $\beta = 0.1$ to keep the <Gloss name="learning-rate">learning rate</Gloss> at or
+below $10^{-6}$ <Cite id="hf2026trlkto" />.
+
+### Without a reference model: SimPO, ORPO and CPO
+
+DPO keeps a frozen copy of the starting model, or its precomputed log-probabilities, and its implicit reward is a sum of
+per-token log-ratios that grows with length.
+
+**SimPO** uses the policy's mean per-token log-probability as the reward and asks for a target margin $\gamma > 0$
+<Cite id="meng2024simpo" />:
+
+$$
+L_{\text{SimPO}}(\thetavec) = -\expect\brack{\log\sigma\paren{\frac{\beta}{\abs{y_w}}\log\pi_{\thetavec}(y_w \mid x) - \frac{\beta}{\abs{y_l}}\log\pi_{\thetavec}(y_l \mid x) - \gamma}},
+$$
+
+where $\abs{y}$ is the number of tokens of $y$. The reward now matches what generation favours, a high average
+log-probability per token. The authors recommend $\beta$ between 2.0 and 2.5 and $\gamma$ between 0.5 and 1.5, and found
+that without the length normalisation the model drifted towards long, low-quality
+responses. SimPO outperformed DPO by up to 6.4 points on AlpacaEval 2 and 7.5 points on Arena-Hard
+<Cite id="meng2024simpo" />.
+
+**ORPO** starts from an observation about supervised fine-tuning: training on chosen responses also raises the
+probability of similar rejected ones, which Hong et al. saw reach higher log-probabilities than the chosen responses.
+ORPO adds an odds-ratio penalty on the rejected response to the supervised loss on the chosen one, in one stage from the
+pretrained model. With $P_{\thetavec}(y \mid x)$ the geometric-mean token probability and
+$\operatorname{odds}(y) = P_{\thetavec}(y \mid x)/(1 - P_{\thetavec}(y \mid x))$,
+
+$$
+L_{\text{ORPO}}(\thetavec) = \expect\brack{L_{\text{SFT}}(x, y_w) - \lambda\log\sigma\paren{\log\frac{\operatorname{odds}(y_w)}{\operatorname{odds}(y_l)}}},
+$$
+
+where $L_{\text{SFT}}$ is the mean negative log-likelihood per token of $y_w$ and $\lambda$ is between 0.1 and 0.25 in
+the paper's experiments <Cite id="hong2024orpo" />.
+
+**CPO** is DPO with a uniform reference, so that only $\log\pi_{\thetavec}$ appears, plus the negative log-likelihood of
+the chosen response <Cite id="xu2024cpo" />. It was introduced for <Gloss name="machine-translation">machine
+translation</Gloss>, to teach a model to reject translations that are adequate but not the best.
+
+### Length
+
+The summed log-ratio rewards long responses: a 400-token response gains as much implicit reward from a log-ratio of 0.01
+nats per token as a 40-token response from 0.1. Park et al. subtract $\alpha\abs{y}$ from the reward in the
+KL-regularised objective. The same derivation as DPO's then adds $\alpha(\abs{y_w} - \abs{y_l})$ to the margin inside
+the sigmoid, so a longer chosen response satisfies the loss with a smaller log-ratio difference and length is learned
+less. On summarisation and dialogue, win rates controlled for length improved by up to 20% <Cite id="park2024rdpo" />.
+SimPO's normalisation by $\abs{y}$ addresses the same bias.
+
+### Keeping the chosen response likely
+
+A pairwise loss can be satisfied by lowering both responses, the rejected one faster. Adding the negative log-likelihood
+of $y_w$, weighted by a coefficient, puts a direct upward pressure on the chosen response. Pang et al. ran iterations of
+DPO with this term on pairs of correct and incorrect chains of thought and raised Llama-2-70B-Chat's GSM8K accuracy from
+55.6% to 81.6%; without the term, accuracy was lower <Cite id="pang2024irpo" />. DPO-Positive penalises only a fall of
+$\log\pi_{\thetavec}(y_w \mid x)$ below its reference value <Cite id="pal2024smaug" />. ORPO and CPO contain such a term
+by construction.
+
+### Online and iterative DPO
+
+Offline pairs are usually sampled from other models, and the policy moves away from them as it trains, so the data are
+off-policy from the first step <Cite id="guo2024oaif" />. Online DPO samples two or more responses per prompt from the
+current policy, labels them with a <NoteLink to="reward-models">reward model</NoteLink> or a language-model judge, and
+takes a DPO step on the fresh pairs. Guo et al. asked a language model which of two current samples was better at every
+step, and in human evaluation the result beat offline direct alignment and <Gloss name="rlhf" />
+<Cite id="guo2024oaif" />. Iterative DPO alternates rounds of sampling and offline DPO; Xiong et al. analysed the
+KL-regularised problem and gave finite-sample guarantees for this scheme <Cite id="xiong2024iterative" />. Yuan et al.
+let the model judge its own samples, in three iterations from Llama 2 70B, which is self-rewarding training
+<Cite id="yuan2024selfrewarding" />; <NoteLink to="constitutional-ai-and-ai-feedback">AI feedback</NoteLink> covers
+judges in general. Across tasks, Tajwar et al. found that methods that sample from the current policy, or that push down
+the likelihood of specific responses as DPO does, outperform offline maximum-likelihood objectives
+<Cite id="tajwar2024" />.
+
+Online sampling moves the method towards <Gloss name="rl">reinforcement learning</Gloss>, and with it towards
+<NoteLink to="reward-model-overoptimisation">over-optimisation</NoteLink> of the judge that labels the pairs.
+
+### In TRL
+
+The Hugging Face TRL library implements most of these losses <Cite id="vonwerra2020" />.
+
+| Method | Data | Reference model | TRL |
+| --- | --- | --- | --- |
+| DPO, IPO, conservative DPO, hinge | pairs | yes | `DPOTrainer` with `loss_type` `"sigmoid"`, `"ipo"` or `"hinge"`; `label_smoothing` for conservative DPO |
+| KTO | single responses labelled good or bad | yes | `KTOTrainer` |
+| ORPO | pairs | no | `trl.experimental.orpo` |
+| CPO, SimPO | pairs | no | `trl.experimental.cpo`, `loss_type="simpo"` for SimPO |
+| Online DPO | prompts and a judge | yes | `trl.experimental.online_dpo` |
 
 ## Worked example
 
+Take one pair whose log-ratios to the reference are 0.5 nats for the chosen response and $-0.2$ nats for the rejected
+one, so $h = 0.7$. Take $\beta = 1$ to keep the arithmetic visible, so $z = 0.7$; practical DPO runs use $\beta$ near
+0.1, which scales $z$ down tenfold.
+
+**DPO.** The loss is $-\log\sigma(0.7) = 0.403$ and the weight is $\sigma(-0.7) = 0.332$.
+
+**Conservative DPO, $\epsilon = 0.1$.** The loss is
+$0.9 \times 0.403 + 0.1 \times (-\log\sigma(-0.7)) = 0.363 + 0.110 = 0.473$. The weight is
+$0.9\,\sigma(-0.7) - 0.1\,\sigma(0.7) = 0.299 - 0.067 = 0.232$, smaller than DPO's because the smoothed target already
+doubts the label. The weight would reach zero at $z = 2.20$.
+
+**IPO in the family's scaling.** The loss is $(0.7 - 1)^2 = 0.09$ and the weight is $2(1 - 0.7) = 0.6$, larger than
+DPO's: the squared loss still wants 0.3 more margin and pushes in proportion.
+
+**Hinge.** The loss is $1 - 0.7 = 0.3$ and the weight is 1, until the margin reaches 1.
+
+**KTO, $\beta = 1$, $z_0 = 0$.** The chosen response counts as desirable with $r = 0.5$: its loss is
+$1 - \sigma(0.5) = 0.378$ and the derivative of its value is $\sigma(0.5)\,\sigma(-0.5) = 0.235$. The rejected response
+counts as undesirable with $r = -0.2$: its loss is $1 - \sigma(0.2) = 0.450$ and its derivative is $0.248$. Each
+response is pushed on its own, not only their difference.
+
+**SimPO and ORPO** need token-level numbers. Let $y_w$ have 10 tokens with $\log\pi_{\thetavec}(y_w \mid x) = -8$ and
+$y_l$ have 14 tokens with $\log\pi_{\thetavec}(y_l \mid x) = -14$, so the mean log-probabilities per token are $-0.8$
+and $-1.0$.
+
+- SimPO with $\beta = 2$ and $\gamma = 0.5$: the argument is $2 \times (-0.8) - 2 \times (-1.0) - 0.5 = -0.1$ and the
+  loss is $-\log\sigma(-0.1) = 0.744$. The chosen response is ahead on average log-probability, but not yet by the
+  target margin.
+- ORPO with $\lambda = 0.1$: $P(y_w) = e^{-0.8} = 0.449$ and $P(y_l) = e^{-1} = 0.368$, with odds 0.816 and 0.582. The
+  log odds ratio is 0.338, the odds-ratio term is $-\log\sigma(0.338) = 0.538$, and the loss is
+  $0.8 + 0.1 \times 0.538 = 0.854$. The supervised term dominates.
+
+<PreferenceLosses />
+
 ## Assumptions
 
+- **Preferences come from one reward through a link function.** DPO, IPO and SLiC differ in the link and the loss, not
+  in this assumption. Preferences that differ between raters are averaged into one.
+- **A meaningful reference.** Methods with a reference model assume the pairs were drawn from, or near,
+  $\pi_{\text{ref}}$. Reference-free methods assume a small learning rate and the supervised or likelihood term keep the
+  policy near its start, since no KL term does.
+- **Known noise.** Conservative and robust DPO assume a flip rate $\epsilon$ that is known or tuned. Labels whose errors
+  depend on the responses, such as a preference for length, are not random flips.
+- **Desirability is absolute.** KTO assumes a single response can be labelled good or bad without a comparison, and that
+  the batch estimate $z_0$ tracks the policy's divergence.
+
 ## Pitfalls
+
+- **Comparing $\beta$ across methods.** $\beta$ is a KL strength in DPO and KTO, a target margin's inverse in IPO (as
+  $\tau$), a reward scale in SimPO, and TRL passes ORPO's $\lambda$ as `beta`. Retune it when switching.
+- **Taking a bounded margin for a cure of displacement.** On one pair, IPO and the hinge still lower the chosen
+  response's probability while they approach their target; only a likelihood term keeps it up, as the figure shows for
+  IPO.
+- **Ignoring the data.** Ivison et al. found that better preference data gave larger gains than the choice of algorithm
+  <Cite id="ivison2024" />.
+- **Unbalanced KTO data.** Without reweighting, a dataset with many more undesirable than desirable examples mostly
+  teaches the model what not to say <Cite id="hf2026trlkto" />.
+- **Online labels from the trained model.** A judge that is the policy itself, or shares its biases, rewards those
+  biases, and iterating amplifies them.

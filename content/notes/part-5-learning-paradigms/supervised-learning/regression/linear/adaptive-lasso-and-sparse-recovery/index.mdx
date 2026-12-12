@@ -2,25 +2,179 @@
 title: 'Adaptive lasso and sparse recovery'
 kind: concept
 summary: 'The lasso shrinks large coefficients and can select the wrong variables when predictors correlate. Adaptive weights, the relaxed lasso and the nonconvex SCAD and MCP penalties reduce the bias; the irrepresentable condition says when the true support is recovered.'
-tags: [regression, regularisation, sparsity, linear-models]
-aliases: ['adaptive lasso', 'relaxed lasso', 'SCAD penalty', 'minimax concave penalty', 'irrepresentable condition']
+tags: [regression, regularisation, sparsity, linear-models, feature-selection, worked-example]
+aliases: ['adaptive lasso', 'relaxed lasso', 'SCAD penalty', 'minimax concave penalty', 'irrepresentable condition', 'oracle property', 'support recovery']
 requires: [lasso]
-related: [least-angle-regression, best-subset-and-stepwise-selection, sparse-bayesian-priors]
-references: []
-status: stub
-updated: 2026-10-17
+related: [least-angle-regression, best-subset-and-stepwise-selection, sparse-bayesian-priors, group-lasso-and-structured-sparsity, compressed-sensing, stability-of-feature-selection]
+references: [zou2006, zhao2006, meinshausen2006, meinshausen2007, fan2001, zhang2010, breheny2011, hastie2015sparsity, wainwright2019]
+status: draft
+updated: 2026-12-11
 ---
 
+import { SupportRecovery } from './SupportRecovery'
+import { Thresholding } from './Thresholding'
+
 <Definition>
-To be written.
+**Sparse recovery** asks whether a penalised fit selects exactly the features with nonzero true coefficients, the
+**support** $S = \set{j : \beta_j \neq 0}$. The <NoteLink to="lasso">lasso</NoteLink> recovers $S$ only under the
+**irrepresentable condition**, a limit on how strongly the irrelevant features correlate with the relevant ones. The
+**adaptive lasso** penalises $\alpha\sum_j \abs{w_j}/\abs{\tilde w_j}^\nu$ with weights from an initial estimate
+$\tilde\wvec$ and exponent $\nu > 0$. It and the nonconvex penalties SCAD and MCP shrink large
+coefficients less and recover the support under weaker conditions.
 </Definition>
 
 ## Intuition
 
+The lasso does two jobs with one parameter. Its penalty $\alpha\norm{\wvec}_1$ selects features, by setting
+coefficients exactly to zero, and it shrinks every selected coefficient towards zero by the same amount. The two jobs
+pull against each other. A large $\alpha$ removes the noise features but biases the large coefficients down. A small
+$\alpha$ keeps the large coefficients nearly unbiased but lets noise features in. Cross-validation, which chooses
+$\alpha$ for prediction, usually picks the small end and selects too many features
+<Cite id="meinshausen2006" />.
+
+Correlation adds a second failure. A feature with no effect of its own can correlate with the response more than any
+true feature does, because it correlates with several of them at once. The lasso then selects it first, and no value
+of $\alpha$ removes it while keeping the true features.
+
+The remedies change how hard each coefficient is penalised. A coefficient that looks large should be penalised
+little, and one that looks small should be penalised a lot. The adaptive lasso does this with data-dependent weights;
+SCAD and MCP do it with a penalty whose slope falls to zero for large coefficients.
+
 ## Details
+
+### The irrepresentable condition
+
+Write $\Cmat = \Xmat^\top\Xmat/n$ for the feature correlation matrix, with blocks $\Cmat_{SS}$ among the true features
+and $\Cmat_{S^cS}$ between the irrelevant and the true ones. The lasso can recover the support and the signs of
+$\betavec$ only if
+
+$$
+\norm{\Cmat_{S^cS}\,\Cmat_{SS}^{-1}\sgn(\betavec_S)}_\infty < 1.
+$$
+
+The vector $\Cmat_{S^cS}\Cmat_{SS}^{-1}\sgn(\betavec_S)$ holds, for each irrelevant feature, its correlation with the
+signed sum of the true features after accounting for their correlations with each other. Zhao and Yu showed that a
+strong form of the condition is sufficient for consistent selection, and that the condition is necessary
+<Cite id="zhao2006" />.
+
+The condition comes from the lasso's optimality conditions. On the event that the lasso selects exactly $S$ with the
+right signs, the active coefficients satisfy $\Cmat_{SS}\hat\wvec_S = \Cmat_{SS}\betavec_S - \alpha\sgn(\betavec_S)$
+plus noise. Each inactive feature $j$ then has correlation with the residual equal to $\alpha$ times entry $j$ of
+$\Cmat_{S^cS}\Cmat_{SS}^{-1}\sgn(\betavec_S)$, plus noise. The lasso's condition for keeping $j$ out is that this
+correlation stays within $[-\alpha, \alpha]$. Without noise that is the inequality above.
+
+### The adaptive lasso
+
+Zou's adaptive lasso fits
+
+$$
+\hat\wvec = \argmin_{\wvec}\ \frac{1}{2n}\norm{\yvec - \Xmat\wvec}^2 + \alpha\sum_{j=1}^p \frac{\abs{w_j}}{\abs{\tilde w_j}^\nu},
+$$
+
+where $\tilde\wvec$ is a consistent initial estimate, usually <NoteLink to="linear-regression">least squares</NoteLink>
+when $n > p$ or ridge otherwise <Cite id="zou2006" />. A feature with a large initial coefficient gets a small penalty,
+so its estimate is nearly unbiased. A feature with a small initial coefficient gets a large penalty and is removed.
+Under conditions on how $\alpha$ shrinks with $n$, the adaptive lasso has the **oracle property**: it selects the true
+support with probability tending to one, and estimates the selected coefficients as well as least squares told the
+support in advance. It needs no irrepresentable condition.
+
+The adaptive lasso is a lasso on rescaled columns. Substituting $w_j = \abs{\tilde w_j}^\nu v_j$ turns the weighted
+penalty into $\alpha\norm{\vvec}_1$ and the column $\xvec_j$ into $\abs{\tilde w_j}^\nu\xvec_j$. Any lasso solver,
+including <NoteLink to="least-angle-regression" />, computes it.
+
+### The relaxed lasso
+
+The relaxed lasso separates the two jobs. It uses the lasso at $\alpha$ to select a support $\hat S_\alpha$, then refits
+on $\hat S_\alpha$ alone with a smaller penalty $\phi\alpha$, $\phi \in [0, 1]$ <Cite id="meinshausen2007" />. The case
+$\phi = 0$ is least squares on the selected features. Both $\alpha$ and $\phi$ are chosen by cross-validation. The
+relaxed lasso removes the shrinkage of the selected coefficients but keeps the lasso's selection, so it does not fix
+the irrepresentable failure.
+
+### Nonconvex penalties: SCAD and MCP
+
+The smoothly clipped absolute deviation (<Gloss name="scad" />) penalty of Fan and Li has slope $\lambda$ near zero, a
+slope that falls linearly to zero between $\lambda$ and $a\lambda$, and is constant beyond $a\lambda$ ($a > 2$;
+$a = 3.7$ is the usual default) <Cite id="fan2001" />. The minimax concave penalty (MCP) of Zhang has slope
+$\lambda - \abs{w}/\gamma$, which reaches zero at $\abs{w} = \gamma\lambda$ ($\gamma > 1$) <Cite id="zhang2010" />:
+
+$$
+P_{\mathrm{MCP}}(w) =
+\begin{cases} \lambda\abs{w} - w^2/(2\gamma) & \abs{w} \le \gamma\lambda, \\ \gamma\lambda^2/2 & \abs{w} > \gamma\lambda. \end{cases}
+$$
+
+Both penalties act like the lasso on small coefficients and leave large ones alone. Both have the oracle property under
+conditions like the adaptive lasso's. Both are nonconvex, so the objective can have several local minima; coordinate
+descent with the closed-form one-coefficient updates below is the standard solver, run along a path from large
+$\lambda$ with warm starts <Cite id="breheny2011" />.
+
+### One coefficient at a time
+
+With orthonormal columns ($\Xmat^\top\Xmat = n\eye$), each penalised estimate is a function of the least-squares value
+$z$ of its own coefficient. These functions are the thresholding rules, and they show every penalty's behaviour at a
+glance. For $z > 0$ and penalty $\lambda$:
+
+- **Lasso:** $\hat w = (z - \lambda)_+$. Every survivor loses $\lambda$.
+- **Hard thresholding** (best subset): $\hat w = z$ if $z > \lambda$, else 0. No bias, but the estimate jumps.
+- **Adaptive lasso** with $\tilde w = z$: $\hat w = (z - \lambda/z^\nu)_+$. The loss $\lambda/z^\nu$ vanishes as $z$
+  grows.
+- **SCAD:** $(z - \lambda)_+$ up to $2\lambda$, then $\paren{(a - 1)z - a\lambda}/(a - 2)$ up to $a\lambda$, then $z$.
+- **MCP:** $\gamma(z - \lambda)_+/(\gamma - 1)$ up to $\gamma\lambda$, then $z$.
+
+SCAD and MCP are continuous, unlike hard thresholding, and unbiased for large $z$, unlike the lasso.
+
+<Thresholding />
 
 ## Worked example
 
+**Thresholds at λ = 1.** Take least-squares values $z = 0.5, 1.5, 3, 5$, with $a = 3.7$, $\gamma = 3$ and $\nu = 1$.
+
+| $z$ | lasso | hard | adaptive | SCAD | MCP |
+| --- | --- | --- | --- | --- | --- |
+| 0.5 | 0 | 0 | 0 | 0 | 0 |
+| 1.5 | 0.5 | 1.5 | 0.83 | 0.5 | 0.75 |
+| 3 | 2 | 3 | 2.67 | 2.59 | 3 |
+| 5 | 4 | 5 | 4.8 | 5 | 5 |
+
+1. At $z = 0.5$ all five rules return 0. The adaptive threshold $\lambda/z = 2$ exceeds $z$.
+2. At $z = 1.5$ the lasso and SCAD agree, because SCAD equals the lasso below $2\lambda$. MCP returns
+   $3(1.5 - 1)/2 = 0.75$; the adaptive lasso returns $1.5 - 1/1.5 = 0.83$.
+3. At $z = 3$ SCAD is in its middle piece: $(2.7 \cdot 3 - 3.7)/1.7 = 2.59$. MCP has reached $\gamma\lambda = 3$ and
+   returns $z$.
+4. At $z = 5$ only the lasso is still biased, by the full $\lambda = 1$.
+
+**A decoy feature.** Let $y = x_1 + x_2 + \varepsilon$ with independent standard normal $x_1$, $x_2$ and noise. Add five
+independent noise features and a decoy $x_3$ with correlation $\rho$ with each of $x_1$ and $x_2$. The true support is
+$S = \set{1, 2}$ with $\Cmat_{SS} = \eye$ and positive signs, so the irrepresentable quantity for the decoy is
+$\rho + \rho = 2\rho$, and the condition fails at $\rho = 0.5$. The decoy's covariance with $y$ is $2\rho$, against 1
+for each true feature, so beyond $\rho = 0.5$ the decoy enters the lasso path first.
+
+With $n = 100$ rows and 50 draws per value of $\rho$, the full LARS–lasso path contains the exact support $\set{1, 2}$
+in every draw up to $\rho = 0.25$, in 64% of draws at $\rho = 0.5$, in 34% at $\rho = 0.6$ and in none at $\rho = 0.7$.
+The adaptive lasso with least-squares weights recovers the support in every draw up to $\rho = 0.6$ and in 68% at
+$\rho = 0.7$, where the decoy is almost an exact combination of $x_1$ and $x_2$ and the initial estimate is noisy.
+
+<SupportRecovery />
+
 ## Assumptions
 
+- **A sparse truth.** Support recovery presumes that few coefficients are nonzero. When many coefficients are small but
+  nonzero, no method recovers a support, and the question becomes prediction.
+- **A beta-min condition.** The smallest true coefficient must exceed the noise level by a margin that grows like
+  $\sigma\sqrt{\log p / n}$. Smaller effects are indistinguishable from zero <Cite id="wainwright2019" />.
+- **A usable initial estimate.** The adaptive lasso inherits the errors of $\tilde\wvec$. With $p > n$, least squares is
+  not available, and a ridge or lasso initial fit is used instead.
+
 ## Pitfalls
+
+- **Tuning for prediction selects too much.** The $\alpha$ that minimises cross-validated error typically keeps noise
+  features. For selection, use a larger $\alpha$ (the one-standard-error rule), the adaptive lasso or a nonconvex
+  penalty, and check how stable the selected set is under resampling
+  (<NoteLink to="stability-of-feature-selection" />).
+- **Local minima.** SCAD and MCP objectives are nonconvex. Different starting points or solvers can return different
+  supports; follow the path from large $\lambda$ with warm starts.
+- **Correlated groups.** When the truth includes several highly correlated features, any sparse method picks among
+  them somewhat arbitrarily. The <NoteLink to="elastic-net" /> or the
+  <NoteLink to="group-lasso-and-structured-sparsity">group lasso</NoteLink> states the goal more honestly.
+- **Selection is not inference.** p-values computed after selection, as if the support had been fixed in advance, are
+  too small. Sparse Bayesian alternatives give each coefficient a posterior probability of inclusion instead
+  (<NoteLink to="sparse-bayesian-priors" />).

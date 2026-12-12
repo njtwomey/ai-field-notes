@@ -1,26 +1,33 @@
-import { useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  choice,
-  Figure,
-  float,
-  formatNumber,
-  Handle,
-  int,
-  Plot,
-  Readout,
-  seriesLayers,
-  type SeriesSpec,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
-import { stream } from 'aifn-compute/foundation/random'
+  DraggableLine,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  Select,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { Generator, keyFromPath } from 'omai-engine/random'
 import { BEST_VALUE, bestPolicy, estimate, logData, type Estimates, type RewardModel } from '../_shared/ope'
+import { decadeRange, fitRange, useHeldRange } from '../../_shared/held'
 
 const EPS_GRID = [0.02, 0.03, 0.05, 0.07, 0.1, 0.15, 0.2, 0.3, 0.45, 0.6, 0.8, 1]
 const REPS = 120
 const SIZES = ['200', '1000', '5000'] as const
 type Size = (typeof SIZES)[number]
 type Key = 'ips' | 'snips' | 'dm' | 'dr'
+const SIZE_OPTIONS: { value: Size; label: string }[] = SIZES.map((v) => ({
+  value: v,
+  label: Number(v).toLocaleString(),
+}))
+const MODELS: { value: RewardModel; label: string }[] = [
+  { value: 'constant', label: 'constant per arm (wrong)' },
+  { value: 'linear', label: 'linear in x (right)' },
+]
 const ESTIMATORS: { key: Key; label: string; slot: number }[] = [
   { key: 'ips', label: 'IPS', slot: 0 },
   { key: 'snips', label: 'SNIPS', slot: 1 },
@@ -31,7 +38,7 @@ const ESTIMATORS: { key: Key; label: string; slot: number }[] = [
 /** REPS independent logs of size n at exploration rate ε, each reduced to the four estimates. */
 function replicate(n: number, eps: number, model: RewardModel, seed: number): Estimates[] {
   return Array.from({ length: REPS }, (_, j) =>
-    estimate(logData(n, eps, stream(seed * 7919 + j * 31 + 1)), bestPolicy, model),
+    estimate(logData(n, eps, new Generator(keyFromPath(0, seed * 7919 + j * 31 + 1))), bestPolicy, model),
   )
 }
 
@@ -43,22 +50,12 @@ const meanOf = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length
  * the logging policy's overlap with the target shrinks.
  */
 export function OpeVariance() {
-  const state = useFigureState({
-    eps: float(0.1, { min: 0.02, max: 1, step: 0.01, label: 'logging exploration ε' }),
-    size: choice<Size>(
-      SIZES.map((v) => ({ value: v, label: Number(v).toLocaleString() })),
-      '1000',
-      { label: 'logged rows n' },
-    ),
-    model: choice<RewardModel>(
-      [
-        { value: 'constant', label: 'constant per arm (wrong)' },
-        { value: 'linear', label: 'linear in x (right)' },
-      ],
-      'constant',
-      { label: 'reward model (DM, DR)' },
-    ),
-    seed: int(1, { min: 1, max: 30, step: 1, label: 'seed', format: (v) => String(v) }),
+  const tk = useTokens()
+  const { values: state, set } = useParams({
+    eps: 0.1,
+    size: '1000' as Size,
+    model: 'constant' as RewardModel,
+    seed: 1,
   })
   const n = Number(state.size)
 
@@ -78,65 +75,131 @@ export function OpeVariance() {
     [n, state.eps, state.model, state.seed],
   )
 
-  const rmseSeries: SeriesSpec[] = ESTIMATORS.map(({ key, label, slot }) => ({
-    name: label,
-    type: 'line',
-    x: EPS_GRID,
-    y: curves.map((c) => c[key]),
-    slot,
-  }))
+  const rmseRange = useHeldRange(decadeRange(curves.flatMap((c) => ESTIMATORS.map(({ key }) => c[key]))))
+  const stripRange = useHeldRange(fitRange([BEST_VALUE, ...reps.flatMap((r) => ESTIMATORS.map(({ key }) => r[key]))]))
+
+  const buildRmse = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines(
+            ESTIMATORS.map(({ key, label, slot }) => ({
+              name: label,
+              x: EPS_GRID,
+              y: curves.map((c) => c[key]),
+              colour: [tk.tab0, tk.tab1, tk.tab2, tk.tab3][slot],
+              width: 2,
+            })),
+          ),
+        ],
+        {
+          figure: fig,
+          x: { label: 'logging exploration ε', limits: [0, 1] },
+          y: { label: 'RMSE', scale: 'log', limits: rmseRange },
+        },
+      ),
+    [curves, rmseRange, tk],
+  )
   // Strip plot: each replicate's estimate, spread horizontally around its estimator's position.
-  const strip: SeriesSpec[] = [
-    ...ESTIMATORS.map(({ key, label, slot }, i): SeriesSpec => ({
-      name: label,
-      type: 'scatter',
-      x: reps.map((_, j) => i + 1 + 0.6 * (((j * 0.618034) % 1) - 0.5)),
-      y: reps.map((r) => r[key]),
-      slot,
-    })),
-    { name: 'true value V(π)', type: 'line', x: [0.5, 4.5], y: [BEST_VALUE, BEST_VALUE], emphasis: true, dashed: true },
-  ]
+  const buildStrip = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          points(
+            ESTIMATORS.map(({ key, label, slot }, i) => ({
+              name: label,
+              x: reps.map((_, j) => i + 1 + 0.6 * (((j * 0.618034) % 1) - 0.5)),
+              y: reps.map((r) => r[key]),
+              colour: [tk.tab0, tk.tab1, tk.tab2, tk.tab3][slot],
+            })),
+          ),
+          lines([
+            {
+              name: 'true value V(π)',
+              x: [0.5, 4.5],
+              y: [BEST_VALUE, BEST_VALUE],
+              colour: tk.fg,
+              width: 2,
+              dash: 'dashed',
+            },
+          ]),
+        ],
+        {
+          figure: fig,
+          x: { label: 'estimator', limits: [0.5, 4.5] },
+          y: { label: 'estimate of V(π)', limits: stripRange },
+        },
+      ),
+    [reps, stripRange, tk],
+  )
   const ess = meanOf(reps.map((r) => r.ess))
 
-  const xAxis = useAxis({ label: 'logging exploration ε', range: [0, 1] })
-  const yAxis = useAxis({ label: 'RMSE', hold: 'union', log: true })
-  const xAxis2 = useAxis({ label: 'estimator', range: [0.5, 4.5] })
-  const yAxis2 = useAxis({ label: 'estimate of V(π)', hold: 'union' })
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Estimator error and overlap"
-      state={state}
       caption="A target policy (the best policy for three arms whose mean reward is linear in a context x) is evaluated from logs of a policy that plays a poor arm with probability 1 − ε and a uniformly random arm otherwise. With small ε the target's actions are rarely logged, so importance weights reach 3/ε. Left: root-mean-squared error of each estimator over 120 simulated logs, on a log scale; drag the guide to set ε. Right: the 120 estimates at that ε against the true value. IPS is unbiased but its spread explodes as overlap shrinks, and it can exceed 1. SNIPS trades a small bias for much less spread. The direct method with a constant-per-arm model is stable but biased whatever ε; with the correct linear model it is nearly exact. Doubly robust corrects the model's bias with weighted residuals, so it inherits IPS's variance only in proportion to the residuals."
-
-      readouts={
+      controls={
         <>
-          <Readout label="true value V(π)" value={formatNumber(BEST_VALUE)} />
-          {ESTIMATORS.map(({ key, label }) => {
-            const xs = reps.map((r) => r[key])
-            const m = meanOf(xs)
-            const sd = Math.sqrt(meanOf(xs.map((v) => (v - m) ** 2)))
-            return (
-              <Readout
-                key={key}
-                label={`${label}: bias, sd`}
-                value={`${formatNumber(m - BEST_VALUE)}, ${formatNumber(sd)}`}
-              />
-            )
-          })}
-          <Readout label="effective sample size (mean)" value={`${formatNumber(ess)} of ${n}`} />
-          <Readout label="largest weight 3/ε" value={formatNumber(3 / state.eps)} />
+          <NumberField
+            label="logging exploration ε"
+            value={state.eps}
+            onChange={(v) => set({ eps: v })}
+            min={0.02}
+            max={1}
+            step={0.01}
+          />
+          <Select label="logged rows n" value={state.size} options={SIZE_OPTIONS} onChange={(v) => set({ size: v })} />
+          <Select
+            label="reward model (DM, DR)"
+            value={state.model}
+            options={MODELS}
+            onChange={(v) => set({ model: v })}
+          />
+          <NumberField
+            label="seed"
+            value={state.seed}
+            onChange={(v) => set({ seed: v })}
+            min={1}
+            max={30}
+            step={1}
+            integer
+          />
         </>
       }
+      readouts={[
+        { label: 'true value V(π)', value: formatNumber(BEST_VALUE) },
+        ...ESTIMATORS.map(({ key, label }) => {
+          const xs = reps.map((r) => r[key])
+          const m = meanOf(xs)
+          const sd = Math.sqrt(meanOf(xs.map((v) => (v - m) ** 2)))
+          return { label: `${label}: bias, sd`, value: `${formatNumber(m - BEST_VALUE)}, ${formatNumber(sd)}` }
+        }),
+        { label: 'effective sample size (mean)', value: `${formatNumber(ess)} of ${n}` },
+        { label: 'largest weight 3/ε', value: formatNumber(3 / state.eps) },
+      ]}
     >
       <div className="grid gap-4 md:grid-cols-2">
-        <Plot x={xAxis} y={yAxis}>
-          {seriesLayers(rmseSeries)}
-          <Handle {...state.handle('eps', { label: 'ε' })} />
-        </Plot>
-        <Plot x={xAxis2} y={yAxis2}>
-          {seriesLayers(strip)}
-        </Plot>
+        <ResponsiveChart
+          className="min-w-0"
+          aspect={720 / 280}
+          narrowAspect={350 / 280}
+          build={buildRmse}
+          overlay={
+            <DraggableLine
+              axis="x"
+              value={state.eps}
+              onChange={(v) => set({ eps: v })}
+              min={0.02}
+              max={1}
+              step={0.01}
+              label="ε"
+            />
+          }
+        />
+        <ResponsiveChart className="min-w-0" aspect={720 / 280} narrowAspect={350 / 280} build={buildStrip} />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

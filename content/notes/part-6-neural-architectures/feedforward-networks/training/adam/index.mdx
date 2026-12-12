@@ -3,15 +3,16 @@ title: Adam
 kind: technique
 summary: 'Adam keeps exponential moving averages of the gradient, $\mvec_t$, and of its elementwise square, $\vvec_t$, corrects both for their zero initialisation by dividing by $1 - \beta^t$, and steps $\thetavec \leftarrow \thetavec - \alpha\,\hat\mvec_t/(\sqrt{\hat\vvec_t} + \epsilon)$. Each coordinate moves by about $\alpha$, whatever its gradient scale.'
 tags: [optimisation, deep-learning, training, adaptive-learning-rate, worked-example]
-aliases: [Adam optimiser, adaptive moment estimation, bias correction, AMSGrad]
+aliases: [Adam optimiser, adaptive moment estimation, bias correction, AMSGrad, NAdam, RAdam, AdaMax, Adafactor]
 requires: [gradient-descent, adagrad-and-rmsprop, momentum-and-nesterov]
-related: [decoupled-weight-decay, learning-rate-schedules]
-references: [kingma2015, tieleman2012, reddi2018, loshchilov2019, liu2020, wilson2017, goodfellow2016]
+related: [decoupled-weight-decay, learning-rate-schedules, lion-and-sign-based-optimisers, shampoo-and-muon, gradient-clipping, mixed-precision-training]
+references: [kingma2015, tieleman2012, reddi2018, dozat2016nadam, liu2020, shazeer2018adafactor, dettmers2022optim, loshchilov2019, brown2020, touvron2023b, wortsman2023, kunstner2023, zhang2024whyadam, wilson2017, goodfellow2016]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-11
 ---
 
 import { OptimiserComparison } from '../_shared/OptimiserComparison'
+import { BiasCorrection } from './BiasCorrection'
 
 <Definition>
 **Adam** updates parameters $\thetavec$ from <NoteLink to="gradient">gradients</NoteLink>
@@ -37,8 +38,8 @@ $\beta_1 = 0.9$ and $\beta_2 = 0.999$, and $\epsilon = 10^{-8}$.
 Momentum averages gradients over time, which cancels oscillation and accumulates consistent progress; see
 <NoteLink to="momentum-and-nesterov">momentum</NoteLink>. RMSProp divides each coordinate by a running root mean square
 of its gradient, which equalises step sizes across parameters with very different gradient scales; see
-<NoteLink to="adagrad-and-rmsprop">AdaGrad and RMSProp</NoteLink>. Adam combines the two. It also fixes a bias that
-both moving averages have at the start of training because they are initialised at zero.
+<NoteLink to="adagrad-and-rmsprop">AdaGrad and RMSProp</NoteLink>. Adam combines the two. It also fixes a bias that both
+moving averages have at the start of training because they are initialised at zero.
 
 ## Mechanism
 
@@ -77,6 +78,19 @@ uncorrected ratio would be $0.1/0.0316 = 3.16$ times the sign of the gradient. W
 $\hat\mvec_1 = \gvec_1$ and $\sqrt{\hat\vvec_1} = \abs{\gvec_1}$, and the first step is exactly $-\alpha\,\sgn(\gvec_1)$
 for $\epsilon \to 0$.
 
+The figure feeds one coordinate the noisy gradient $g_t = \mu + \sigma\varepsilon_t$, with $\varepsilon_t$ standard
+normal, and plots the step $\hat m_t/\sqrt{\hat v_t}$ with and without the correction. The two moving averages are the
+engine's <Gloss name="ema">exponential-moving-average</Gloss> transformation, with and without the division by
+$1 - \beta^t$.
+
+<BiasCorrection />
+
+With $\mu = \sigma = 1$ and the default decay rates, the uncorrected step starts at $3.16\alpha$ and reaches $5.9\alpha$
+at step 19. The corrected step starts at $\alpha$ and averages $0.71\alpha$ over steps 1001 to 2000. That value is the
+gradient's signal-to-noise ratio: with $\expect[g] = \mu$ and $\expect[g^2] = \mu^2 + \sigma^2$, the ratio
+$\hat m/\sqrt{\hat v}$ settles near $\mu/\sqrt{\mu^2 + \sigma^2} = 1/\sqrt 2 = 0.71$. Setting $\mu = 0$ leaves pure
+noise, and the step shrinks to about $0.18\alpha$ in size, with a sign that keeps changing.
+
 ### Bounded steps
 
 Kingma and Ba bound the step in each coordinate. If $(1 - \beta_1) > \sqrt{1 - \beta_2}$ then
@@ -97,7 +111,10 @@ coordinate axes and does nothing for curvature along combinations of coordinates
 gradient descent, Nesterov momentum and RMSProp on a valley $L = \tfrac12(x^2 + 25y^2)$ with
 <NoteLink to="condition-number">condition number</NoteLink> 25, and on the same valley rotated by $45°$.
 
-<OptimiserComparison initial={['sgd', 'nesterov', 'rmsprop', 'adam']} />
+<OptimiserComparison
+  initial={['sgd', 'nesterov', 'rmsprop', 'adam']}
+  offered={['sgd', 'momentum', 'nesterov', 'adagrad', 'rmsprop', 'adam', 'amsgrad', 'nadam']}
+/>
 
 With the default step sizes, $0.03$ for the gradient-descent family and $\alpha = 0.1$ for the adaptive methods, the
 loss falls below $10^{-3}$ after:
@@ -105,17 +122,57 @@ loss falls below $10^{-3}$ after:
 | Method           | Valley, axis-aligned | Valley, rotated 45° |
 | ---------------- | -------------------- | ------------------- |
 | gradient descent | 133                  | 133                 |
-| Nesterov         | 30                   | 30                  |
+| Nesterov         | 29                   | 29                  |
 | Adam             | 31                   | 132                 |
 
 Gradient descent and Nesterov momentum are unchanged by the rotation, because rotating the parameters rotates their
 gradients and their updates with them. Adam, on the rotated valley, is no faster than plain gradient descent. With
 $\alpha$ tuned separately for each valley over a grid, Adam needs 31 steps on the axis-aligned valley and 45 on the
-rotated one; tuned Nesterov momentum needs 10 on both. The Rosenbrock surface in the figure has a curved valley, whose
+rotated one; tuned Nesterov momentum needs 8 on both. The Rosenbrock surface in the figure has a curved valley, whose
 direction changes along its length, so no fixed coordinate system aligns with it.
 
 Neural-network losses have a partly axis-aligned structure: different layers, and different embeddings, have gradients
-of very different scales. That is where Adam's per-coordinate scaling pays off.
+of very different scales. That is where Adam's per-coordinate scaling pays off. In transformers the Hessian is close to
+block-diagonal, with blocks (the query, key, value and feed-forward matrices of each layer, the embeddings) whose
+curvatures differ by orders of magnitude. Gradient descent with one step size must suit the sharpest block; Adam's
+per-coordinate steps adapt to each <Cite id="zhang2024whyadam" />. Kunstner et al. found that the gap between gradient
+descent and Adam on transformers persists with full-batch gradients, so it does not come from gradient noise, and that
+sign descent with momentum closes most of it <Cite id="kunstner2023" />. Sign descent is the limit of Adam's update when
+$\hat\vvec$ is computed from the current gradient alone; see <NoteLink to="lion-and-sign-based-optimisers">Lion and
+sign-based optimisers</NoteLink>.
+
+## Variants
+
+Adam has many descendants. Each changes one part of the update.
+
+- **AdamW** applies weight decay directly to the parameters instead of adding its gradient before the division by
+  $\sqrt{\hat\vvec}$ <Cite id="loshchilov2019" />. It is the default form of Adam; see
+  <NoteLink to="decoupled-weight-decay">decoupled weight decay</NoteLink>.
+- **AMSGrad** divides by the running maximum $\max_{i \le t}\hat v_{i,k}$ instead of $\hat v_{t,k}$, so a coordinate's
+  step size never grows <Cite id="reddi2018" />. On the surfaces of the figure its step counts are within two of Adam's.
+- **NAdam** applies Nesterov's look-ahead to the first moment: in its simplest form the step uses
+  $\beta_1\hat\mvec_t + (1 - \beta_1)\gvec_t/(1 - \beta_1^t)$ in place of $\hat\mvec_t$, the momentum term one step
+  ahead <Cite id="dozat2016nadam" />. In the figure at $\alpha = 0.1$ it needs 46 steps on the axis-aligned valley
+  against Adam's 31, and with $\alpha$ tuned over the figure's range for each valley, 17 and 19 steps against 31 and 45
+  for Adam.
+- **RAdam** switches the division by $\sqrt{\hat\vvec_t}$ off for the first few steps, while $\hat\vvec_t$ rests on too
+  few gradients to be trusted, and then scales it by a factor that corrects the variance of the
+  adaptive step size <Cite id="liu2020" />. It replaces a learning-rate
+  warmup; see <NoteLink to="learning-rate-schedules">learning-rate schedules</NoteLink>.
+- **AdaMax** replaces the root of the second moment by an exponentially weighted infinity norm,
+  $u_{t,k} = \max(\beta_2u_{t-1,k}, \abs{g_{t,k}})$, a denominator that needs no bias correction
+  <Cite id="kingma2015" />.
+- **Adafactor** stores, for an $n \times m$ weight matrix, the row means and column means of $\gvec \odot \gvec$ instead
+  of the full matrix of second moments, and rebuilds $\vvec$ as their outer product divided by the overall mean. The
+  state takes $n + m$ numbers instead of $nm$. It also drops the first moment by default
+  <Cite id="shazeer2018adafactor" />.
+- **8-bit Adam** stores $\mvec$ and $\vvec$ quantised to 8 bits in blocks of 2048 entries, each block with its own
+  scale, which cuts the optimiser state by a factor of four <Cite id="dettmers2022optim" />.
+- **Lion** keeps one moving average and steps by its sign, so every coordinate moves by exactly the step size; see
+  <NoteLink to="lion-and-sign-based-optimisers">Lion and sign-based optimisers</NoteLink>.
+- **Shampoo and Muon** precondition each weight matrix by a full matrix on each side rather than coordinate by
+  coordinate, so they can correct curvature that is not aligned with the axes; see
+  <NoteLink to="shampoo-and-muon">Shampoo and Muon</NoteLink>.
 
 ## Worked example: bias correction under a constant gradient
 
@@ -137,7 +194,26 @@ correction makes the step exactly $\alpha$ from the first step on.
 
 Two extra vectors of the size of the parameters, so the optimiser state is twice the size of the model. For a model with
 $10^9$ parameters in 32-bit floating point, the state takes 8 GB in addition to the 4 GB of weights and 4 GB of
-gradients.
+gradients. In <NoteLink to="mixed-precision-training">mixed-precision training</NoteLink> the weights and gradients are
+16-bit and a 32-bit master copy of the weights is kept beside the two 32-bit moments, so the moments take 8 of the 16
+bytes per parameter. Adafactor and 8-bit Adam shrink that share.
+
+## In practice
+
+<Gloss name="llm">Large language models</Gloss> are trained with AdamW, warmup, a cosine or linear decay of the step
+size and <NoteLink to="gradient-clipping">gradient clipping</NoteLink>. <Gloss name="gpt-3" /> used $\beta_1 = 0.9$,
+$\beta_2 = 0.95$ and $\epsilon = 10^{-8}$ <Cite id="brown2020" />. <Gloss name="llama" /> used the same decay rates with
+weight decay 0.1, clipping at norm 1 and 2000 warmup steps <Cite id="touvron2023b" />. The smaller $\beta_2 = 0.95$
+averages $\vvec$ over about 20 steps rather than 1000, so the denominator follows a sudden change in gradient scale
+quickly instead of letting the step grow for hundreds of steps.
+
+The default $\epsilon = 10^{-8}$ is not always negligible. Wortsman et al. found that the root mean square of the
+gradient falls as models grow, until at their largest scale it was about the size of $\epsilon$. Lowering $\epsilon$ to
+$10^{-15}$ improved the loss, and raising it to $10^{-6}$ made training unstable <Cite id="wortsman2023" />.
+
+For <NoteLink to="convolutional-networks">convolutional networks</NoteLink> on <NoteLink to="image-classification">image
+classification</NoteLink>, SGD with momentum remains common, because it often generalises at least as well when tuned
+<Cite id="wilson2017" />.
 
 ## Trade-offs
 
@@ -153,6 +229,8 @@ gradients.
   the denominator and restores a convergence guarantee <Cite id="reddi2018" />.
 - **Generalisation.** On some image-classification benchmarks, well-tuned SGD with momentum reaches better test accuracy
   than Adam <Cite id="wilson2017" />. For transformers Adam, in its decoupled form AdamW, is the default.
+- **Rotation.** The diagonal preconditioner helps only where curvature lies along the coordinate axes, as the rotated
+  valley shows. Matrix preconditioners such as Shampoo and Muon address the rest.
 - **The $\epsilon$ hyperparameter.** $\epsilon$ is added to $\sqrt{\hat\vvec}$, which has the units of the gradient.
   When gradients are tiny, $\epsilon$ dominates the denominator and Adam becomes gradient descent with step size
   $\alpha/\epsilon$.

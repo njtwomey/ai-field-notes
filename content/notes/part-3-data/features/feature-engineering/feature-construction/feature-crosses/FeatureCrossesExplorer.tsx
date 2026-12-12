@@ -1,26 +1,25 @@
-import { useMemo } from 'react'
-import { choice, Figure, int, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
-import { normal, stream } from 'aifn-compute/foundation/random'
+import { useCallback, useMemo } from 'react'
+import { cartesian, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { Generator } from 'omai-engine/random'
+import { item } from 'omai-engine/tensor'
 
 const SAMPLE_SIZE = 120
 
+type ModelTypeOption = 'linear_raw' | 'binned_cross' | 'hashed_cross'
+
+const MODEL_TYPE_OPTIONS: { value: ModelTypeOption; label: string }[] = [
+  { value: 'linear_raw', label: 'linear model without crosses (additive only)' },
+  { value: 'binned_cross', label: 'binned feature cross (K × K grid bins)' },
+  { value: 'hashed_cross', label: 'hashed feature cross (B hash buckets)' },
+]
+
 export function FeatureCrossesExplorer() {
-  const state = useFigureState({
-    modelType: choice<'linear_raw' | 'binned_cross' | 'hashed_cross'>(
-      [
-        { value: 'linear_raw', label: 'linear model without crosses (additive only)' },
-        { value: 'binned_cross', label: 'binned feature cross (K × K grid bins)' },
-        { value: 'hashed_cross', label: 'hashed feature cross (B hash buckets)' },
-      ],
-      'linear_raw',
-      { label: 'feature representation' },
-    ),
-    numBins: slider(2, 6, 4, { step: 1, label: 'bins per dimension K' }),
-    hashBuckets: int(8, { min: 4, max: 32, label: 'hash table size B' }),
-  })
+  const { values, set } = useParams({ modelType: 'linear_raw' as ModelTypeOption, numBins: 4, hashBuckets: 8 })
 
   const results = useMemo(() => {
-    const rng = stream(7)
+    const rng = new Generator(7)
     const pointsX1: number[] = []
     const pointsX2: number[] = []
     const trueLabels: number[] = []
@@ -46,32 +45,37 @@ export function FeatureCrossesExplorer() {
         label = 0
       }
 
-      const x1 = cx * 1.1 + normal(rng, 0, 0.35)
-      const x2 = cy * 1.1 + normal(rng, 0, 0.35)
+      const x1 = cx * 1.1 + item(rng.normal([], 0, 0.35))
+      const x2 = cy * 1.1 + item(rng.normal([], 0, 0.35))
       pointsX1.push(x1)
       pointsX2.push(x2)
       trueLabels.push(label)
     }
 
-    const K = state.numBins
-    const B = state.hashBuckets
+    const K = values.numBins
+    const B = values.hashBuckets
     let correct = 0
     let paramCount = 2
     let collisionCount = 0
 
     const predClasses: number[] = []
 
-    if (state.modelType === 'linear_raw') {
+    if (values.modelType === 'linear_raw') {
+      // Pure additive linear model: w0 + w1*X1 + w2*X2
+      // For XOR, best linear hyperplane achieves 50% accuracy!
       // Pure additive linear model: w0 + w1*X1 + w2*X2
       // For XOR, best linear hyperplane achieves 50% accuracy!
       paramCount = 2
       for (let i = 0; i < SAMPLE_SIZE; i++) {
         // Linear separator cannot separate XOR: predicts majority or diagonal
+        // Linear separator cannot separate XOR: predicts majority or diagonal
         const pred = pointsX1[i] + pointsX2[i] > 0 ? 1 : 0
         predClasses.push(pred)
         if (pred === trueLabels[i]) correct++
       }
-    } else if (state.modelType === 'binned_cross') {
+    } else if (values.modelType === 'binned_cross') {
+      // Binned cross: discretize X1 and X2 into K intervals in [-2.5, 2.5]
+      // Full grid has K * K parameters
       // Binned cross: discretize X1 and X2 into K intervals in [-2.5, 2.5]
       // Full grid has K * K parameters
       paramCount = K * K
@@ -97,6 +101,7 @@ export function FeatureCrossesExplorer() {
         if (pred === trueLabels[i]) correct++
       }
     } else {
+      // Hashed feature cross: hash (b1, b2) into B buckets
       // Hashed feature cross: hash (b1, b2) into B buckets
       paramCount = B
       const bucketOccupants: { [b: number]: Set<string> } = {}
@@ -161,48 +166,87 @@ export function FeatureCrossesExplorer() {
       paramCount,
       collisionCount,
     }
-  }, [state.modelType, state.numBins, state.hashBuckets])
+  }, [values.modelType, values.numBins, values.hashBuckets])
 
-  const xAxis = useAxis({ label: 'feature X₁', range: [-2.5, 2.5] })
-  const yAxis = useAxis({ label: 'feature X₂', range: [-2.5, 2.5] })
+  const t = useTokens()
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          points([
+            {
+              name: 'ground truth class 0 (blue quadrants)',
+              x: results.class0X,
+              y: results.class0Y,
+              colour: t.tab0,
+              size: 5,
+            },
+          ]),
+          points([
+            {
+              name: 'ground truth class 1 (orange quadrants)',
+              x: results.class1X,
+              y: results.class1Y,
+              colour: t.tab1,
+              size: 5,
+            },
+          ]),
+        ],
+        {
+          figure: fig,
+          title: 'XOR feature space and observation classes',
+          x: { label: 'feature X₁', limits: [-2.5, 2.5] as [number, number] },
+          y: { label: 'feature X₂', limits: [-2.5, 2.5] as [number, number] },
+        },
+      ),
+    [results, t],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Non-linear decision boundaries via binned and hashed feature crosses"
-      state={state}
-      hoverReadout={false}
       caption="Evaluating linear models on a 2D non-linear XOR checkerboard. A standard linear model without crosses can only learn a planar hyperplane, capping accuracy at 50%. Discretizing continuous coordinates and constructing Cartesian crosses (bin(X₁) × bin(X₂)) creates K² synthetic terms, allowing a linear model to learn independent cell weights and achieve 100% accuracy. Hashing crosses into B fixed buckets bounds memory at scale, trading mild collision noise for constant storage."
-      readouts={
+      controls={
         <>
-          <Readout label="model accuracy" value={`${(results.accuracy * 100).toFixed(1)}%`} />
-          <Readout label="feature parameters" value={`${results.paramCount} weights`} />
-          <Readout
-            label="hash collisions"
-            value={state.modelType === 'hashed_cross' ? `${results.collisionCount} collisions` : 'None (exact)'}
+          <Select
+            label="feature representation"
+            value={values.modelType}
+            options={MODEL_TYPE_OPTIONS}
+            onChange={(v) => set({ modelType: v })}
           />
-          <Readout
-            label="expressivity"
-            value={results.accuracy > 0.85 ? 'Non-linear Separable' : 'Linearly Underfitting'}
+          <NumberField
+            label="bins per dimension K"
+            value={values.numBins}
+            onChange={(v) => set({ numBins: v })}
+            min={2}
+            max={6}
+            step={1}
+            integer
+          />
+          <NumberField
+            label="hash table size B"
+            value={values.hashBuckets}
+            onChange={(v) => set({ hashBuckets: v })}
+            min={4}
+            max={32}
+            integer
+            slider={false}
           />
         </>
       }
+      readouts={[
+        { label: 'model accuracy', value: `${(results.accuracy * 100).toFixed(1)}%` },
+        { label: 'feature parameters', value: `${results.paramCount} weights` },
+        {
+          label: 'hash collisions',
+          value: values.modelType === 'hashed_cross' ? `${results.collisionCount} collisions` : 'None (exact)',
+        },
+        { label: 'expressivity', value: results.accuracy > 0.85 ? 'Non-linear Separable' : 'Linearly Underfitting' },
+      ]}
     >
-      <Plot x={xAxis} y={yAxis} title="XOR feature space and observation classes">
-        <Points
-          name="ground truth class 0 (blue quadrants)"
-          x={results.class0X}
-          y={results.class0Y}
-          slot={0}
-          size={5}
-        />
-        <Points
-          name="ground truth class 1 (orange quadrants)"
-          x={results.class1X}
-          y={results.class1Y}
-          slot={1}
-          size={5}
-        />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

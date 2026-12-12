@@ -14,11 +14,21 @@ aliases:
     no-op attention,
   ]
 requires: [multi-head-attention]
-related: [residual-stream-view, encoder-only-transformers, in-context-learning, attention-sinks]
+related:
+  [
+    residual-stream-view,
+    induction-heads-and-circuits,
+    activation-patching,
+    encoder-only-transformers,
+    in-context-learning,
+    attention-sinks,
+  ]
 references: [clark2019bert, voita2019, michel2019, jain2019, wiegreffe2019, kobayashi2020, elhage2021]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-05
 ---
+
+import { HeadPatterns } from './HeadPatterns'
 
 <Definition>
   **Attention head analysis** examines the attention weights $\alpha_{ij}$ of each head in a trained
@@ -68,11 +78,12 @@ as well. They also do not say that a pruned head did nothing: other heads may co
 
 ### The case against
 
-Jain and Wallace examined recurrent (BiLSTM) encoders with attention on <NoteLink to="text-classification">text
-classification</NoteLink>. Attention weights correlated only weakly with gradient-based and leave-one-out measures of
-feature importance. For many inputs they could construct very different attention distributions, including adversarial
-ones, that left the prediction almost unchanged. If other weightings give the same output, the observed weighting cannot
-be taken as the reason for the output <Cite id="jain2019" />.
+Jain and Wallace examined recurrent (<NoteLink to="bidirectional-and-stacked-recurrent-networks">BiLSTM</NoteLink>)
+encoders with attention on <NoteLink to="text-classification">text classification</NoteLink>. Attention weights
+correlated only weakly with gradient-based and leave-one-out measures of feature importance. For many inputs they could
+construct very different attention distributions, including adversarial ones, that left the prediction almost unchanged.
+If other weightings give the same output, the observed weighting cannot be taken as the reason for the output
+<Cite id="jain2019" />.
 
 ### The case for a narrower claim
 
@@ -82,7 +93,8 @@ too much freedom: it chose a new distribution for each input without a model tha
 is needed at all; compare with the variance across random seeds; transfer the learned weights to a model without
 attention; and train an adversarial model end to end. Adversarial distributions that fooled one prediction at a time did
 not transfer as useful weights, so prior work did not show that attention is useless as explanation
-<Cite id="wiegreffe2019" />. Both papers studied recurrent models with a single attention layer.
+<Cite id="wiegreffe2019" />. Both papers studied <NoteLink to="recurrent-networks">recurrent models</NoteLink> with a
+single attention layer.
 
 ### What a head actually writes
 
@@ -100,6 +112,27 @@ to special tokens" <Cite id="kobayashi2020" />. This fits the no-op reading of a
 weight on a position whose value it has learned to make small. A head's output is then added to the stream, mixed by
 later layers, and combined with every other head's, so even the norm-weighted contribution describes one step of a
 longer computation.
+
+## Heads in a trained model
+
+The figure below trains a one-layer transformer with two heads on a task that needs two different heads. The input is a
+sequence of ten symbols drawn uniformly from six, and the target at each position from the third on is the pair formed
+by the previous symbol and the one before it, one of 36 classes. Neither head is told which offset to read. After about
+100 steps of <NoteLink to="adam">Adam</NoteLink>, one head attends one position back and the other two positions back,
+with most rows of each pattern close to a single 1. Which head takes which offset depends on the seed. The second view
+of the figure multiplies each weight by the norm of what the head writes from that key, as in the previous section.
+
+Knocking out either head, by replacing its output with zeros, raises the held-out loss from near 0 to about 3 nats. Here
+the patterns are a fair description, because the task forces a clean division of labour and the knock-outs confirm it.
+In a large model the same reading needs the same confirmation: a knock-out or
+<NoteLink to="activation-patching">activation patching</NoteLink> tests whether the model uses what a head attends to.
+Heads in trained <Gloss name="language-model">language models</Gloss> also compose across layers. The best-understood
+case pairs a previous-token head, like one of the heads in the figure, with an
+<NoteLink to="induction-heads-and-circuits">induction head</NoteLink> in a later layer that uses its output to find
+earlier copies of the current token.
+
+<HeadPatterns />
+
 
 ## Worked example
 
@@ -120,5 +153,5 @@ times as much to the output as the key with 90%. A heat map of $\alpha$ would po
 - **Reading pruning as uselessness.** Redundancy means another head can take over, not that the function is absent.
 - **Generalising from one model.** Results for BERT-base, translation encoders or BiLSTM classifiers do not transfer
   automatically to large decoders, whose heads include mechanisms such as
-  <NoteLink to="in-context-learning">induction heads</NoteLink> and
+  <NoteLink to="induction-heads-and-circuits">induction heads</NoteLink> and
   <NoteLink to="attention-sinks">attention sinks</NoteLink>.

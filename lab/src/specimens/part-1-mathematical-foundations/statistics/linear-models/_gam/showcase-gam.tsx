@@ -1,78 +1,92 @@
-import { additiveData, type AdditiveFamily } from 'aifn-methods/data/synthetic'
-import type { AdditiveTruth } from 'aifn-methods/data'
+/**
+ * The GAM showcase on omai: additive data from a Gaussian, binomial, Poisson or gamma model with known effects
+ * (`additiveData`), a term per feature (P-spline with an optional shape constraint, cyclic P-spline, thin plate,
+ * linear or off), λ by REML, GCV/UBRE or fixed, and six fitters of the same penalised objective at that λ, iteration by
+ * iteration: P-IRLS, backfitting, gradient descent, SGD, Adam and L-BFGS. The fits run in a worker
+ * (`showcase.worker.ts`); the page rebuilds the model at the played iteration from the run's design (`contextAt`,
+ * `effectBand`) and draws each term with its band, a basis weighted by its coefficients, the penalty, a slice of the mean,
+ * the training traces and the smoothing criterion against λ.
+ */
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { assemblePenalty } from 'omai-engine/gam'
+import { item, toFlat } from 'omai-engine/tensor'
+import { band, cartesian, heatmap, lines, points } from 'omai-render/charts'
+import { extentOf, type Figure, padRange, type Range } from 'omai-render/figure'
+import { live, tex } from 'omai-render/maths'
+import { workerStage } from 'omai-render/producer'
 import {
-  cyclic,
-  gamModel,
-  gamProblem,
-  linearTerm,
-  s,
-  thinPlate,
-  type GamFitMethod,
-  type GamFitState,
-  type GamModel,
-  type GamProblemChoices,
-  type GamRunRequest,
-  type GamSpec,
-  type GamTrainingRun,
-  type ShapeConstraint,
-  type SmoothingMethod,
-  type TermSpec,
-} from 'aifn-methods/learning/generalised/gam'
-import { stream } from 'aifn-compute/foundation/random'
-import { fromData, linspace, toFlat, toRows, type Tensor } from 'aifn-compute/foundation/tensor'
-import { family as familyByName, type LinkName } from 'aifn-compute/probability/likelihoods'
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import { Player } from 'aifn-render/controls'
-import { Dashboard, DashboardCell, DashboardRow, Equation, Figure, live, tex } from 'aifn-render/layout'
-import { call, choice, row, setting, slider, useComputed, useFigureState, variants, when, int } from 'aifn-render/state'
-import { Annotation, Area, Curve, Handle, Plot, Plots, Points, Raster, Readout, useAxis } from 'aifn-render/viz'
-import { formatValue } from '@lab/views'
+  Choice,
+  ControlPanel,
+  DraggableLine,
+  Equation,
+  FigureFrame,
+  NumberField,
+  Player,
+  ResponsiveChart,
+  Select,
+  Toggle,
+  useJob,
+  usePlayback,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { slot, useHeldRange } from '@lab/kit/plot/data'
+import { formatValue } from '@lab/views/format'
+import { type AdditiveData, additiveData, FAMILY_LINKS, type FamilyName, type LinkName } from './showcase-data'
+import {
+  columnsOf,
+  contextAt,
+  CRITERION_NAME,
+  criterionOf,
+  effectBand,
+  type FitMethod,
+  type GamRunInput,
+  type GamRunResult,
+  type ModelSpec,
+  partialResiduals,
+  type ProfileInput,
+  type ProfileResult,
+  problemFromLayout,
+  rowsTimes,
+  type RunRequest,
+  type SmoothingChoice,
+  type TermChoice,
+  weightedColumns,
+} from './showcase-fit'
 
 const f3 = (v: number) =>
   !Number.isFinite(v) ? '—' : v !== 0 && Math.abs(v) < 1e-3 ? v.toExponential(2) : formatValue(Number(v.toPrecision(3)))
-const GRID = linspace(0, 1, 101)
-const GRID_X = toFlat(GRID)
-/**
- * A value outside React props: the fixed λ, written by the figure and read by the criterion panel alone, so a λ drag
- * re-renders that panel and not every chart.
- */
-type Store<T> = { get: () => T; set: (v: T) => void; subscribe: (f: () => void) => () => void }
-function createStore<T>(initial: T): Store<T> {
-  let value = initial
-  const listeners = new Set<() => void>()
-  return {
-    get: () => value,
-    set: (v) => {
-      if (Object.is(v, value)) return
-      value = v
-      listeners.forEach((f) => f())
-    },
-    subscribe: (f) => {
-      listeners.add(f)
-      return () => listeners.delete(f)
-    },
-  }
-}
-
-/** The columns of an [m, c] tensor as c arrays. */
-const columnsOf = (t: Tensor) => {
-  const rows = toRows(t) as number[][]
-  return rows[0].map((_, c) => rows.map((r) => r[c]))
-}
+const GRID_X = Array.from({ length: 101 }, (_, i) => i / 100)
 const FEATURES = [0, 1, 2] as const
 const FEATURE_LABELS = ['x₁', 'x₂', 'x₃']
 const SHAPE_NAMES = ['periodic', 'monotone', 'wiggly']
-const GAM = 'applied/learning/generalised/gam'
+/** Rows along feature j with the others at ½: the partial effects and the response slice are drawn at them. */
+const gridRows = (j: number) => GRID_X.map((x) => FEATURES.map((c) => (c === j ? x : 0.5)))
+const GRIDS = FEATURES.map(gridRows)
 
-// Every family the data generator draws from, each with the links aifn says it takes (its default first).
-const FAMILY_LIST: AdditiveFamily[] = ['gaussian', 'binomial', 'poisson', 'gamma']
-const linksOf = (f: AdditiveFamily): LinkName[] => {
-  const fam = familyByName(f)
-  return [fam.defaultLink, ...fam.links.filter((l) => l !== fam.defaultLink)]
-}
-const LINKS = Object.fromEntries(FAMILY_LIST.map((f) => [f, linksOf(f)])) as Record<AdditiveFamily, LinkName[]>
+const FAMILIES: { value: FamilyName; label: string }[] = [
+  { value: 'gaussian', label: 'Gaussian' },
+  { value: 'binomial', label: 'binomial' },
+  { value: 'poisson', label: 'Poisson' },
+  { value: 'gamma', label: 'gamma' },
+]
 
-const METHODS: { value: GamFitMethod; label: string }[] = [
+type Basis = TermChoice['basis'] | 'off'
+type Shape = NonNullable<TermChoice['shape']> | 'none'
+const BASES: { value: Basis; label: string }[] = [
+  { value: 'ps', label: 'P-spline' },
+  { value: 'cc', label: 'cyclic P-spline' },
+  { value: 'tp', label: 'thin plate' },
+  { value: 'linear', label: 'linear' },
+  { value: 'off', label: 'off' },
+]
+const SHAPES: Shape[] = ['none', 'increasing', 'decreasing', 'convex', 'concave']
+// Degree and penalty order in one choice, so each term's controls fit one line.
+const SPLINES = [1, 2, 3, 4].flatMap((d) =>
+  [1, 2, 3].map((o) => ({ value: `${d}-${o}`, label: `degree ${d}, order ${o}` })),
+)
+
+const METHODS: { value: FitMethod; label: string }[] = [
   { value: 'p-irls', label: 'P-IRLS' },
   { value: 'backfitting', label: 'backfitting' },
   { value: 'gradient-descent', label: 'gradient descent' },
@@ -80,9 +94,9 @@ const METHODS: { value: GamFitMethod; label: string }[] = [
   { value: 'adam', label: 'Adam' },
   { value: 'lbfgs', label: 'L-BFGS' },
 ]
-const METHOD_LABEL = Object.fromEntries(METHODS.map((m) => [m.value, m.label])) as Record<GamFitMethod, string>
+const METHOD_LABEL = Object.fromEntries(METHODS.map((m) => [m.value, m.label])) as Record<FitMethod, string>
 // Palette slot per method (an entity), fixed so a method keeps its colour when it is the compared one.
-const METHOD_SLOT: Record<GamFitMethod, number> = {
+const METHOD_SLOT: Record<FitMethod, number> = {
   'p-irls': 0,
   backfitting: 1,
   'gradient-descent': 2,
@@ -90,782 +104,811 @@ const METHOD_SLOT: Record<GamFitMethod, number> = {
   adam: 4,
   lbfgs: 5,
 }
-// The REML/GCV profile over a common log₁₀ λ.
-const PROFILE_LOG10 = toFlat(linspace(-4, 6, 41))
+const SMOOTHING: { value: SmoothingChoice; label: string }[] = [
+  { value: 'reml', label: 'REML' },
+  { value: 'gcv', label: 'GCV / UBRE' },
+  { value: 'fixed', label: 'fixed λ' },
+]
+// The criterion profile over a common log₁₀ λ.
+const PROFILE_LOG10 = Array.from({ length: 41 }, (_, i) => -4 + i / 4)
 const PROFILE_LN = PROFILE_LOG10.map((v) => v * Math.LN10)
+const STEP_LADDER = [20, 50, 100, 200, 500, 1000, 2000]
 
-const k = (initial: number) => slider(4, 30, initial, { label: 'basis size k', step: 1 })
-// Degree and penalty order in one choice, so each term's controls fit one line.
-const SPLINE_OPTIONS = [1, 2, 3, 4].flatMap((d) =>
-  [1, 2, 3].map((o) => ({ value: `${d}-${o}`, label: `degree ${d}, order ${o}` })),
-)
-const spline = choice(SPLINE_OPTIONS, '3-2', { label: 'degree, penalty order' })
-const termCases = (k0: number, initial: 'pspline' | 'cyclic') =>
-  variants(
-    {
-      pspline: {
-        label: 'P-spline',
-        params: {
-          k: k(k0),
-          spline,
-          shape: choice(['none', 'increasing', 'decreasing', 'convex', 'concave'], 'none', { label: 'shape' }),
-        },
-      },
-      cyclic: { label: 'cyclic P-spline', params: { k: k(k0), spline } },
-      thinplate: { label: 'thin plate', params: { k: k(k0) } },
-      linear: { label: 'linear', params: {} },
-      off: { label: 'off', params: {} },
-    },
-    { initial, choiceLabel: 'basis' },
-  )
+const createWorker = () => new Worker(new URL('./showcase.worker.ts', import.meta.url), { type: 'module' })
 
-type TermChoice = { key: string; values: Record<string, unknown> }
-
-/** The term spec for feature j from its row, or null when the feature is off. */
-function termOf(j: number, t: TermChoice): TermSpec | null {
-  const raw = t.values as { k?: number; spline?: string; shape?: string }
-  const [degree, order] = (raw.spline ?? '3-2').split('-').map(Number)
-  const v = { ...raw, degree, order }
-  switch (t.key) {
-    case 'pspline':
-      return s(j, {
-        k: v.k,
-        degree: v.degree,
-        order: v.order,
-        constraint: v.shape === 'none' ? undefined : (v.shape as ShapeConstraint),
-      })
-    case 'cyclic':
-      return cyclic(j, { range: [0, 1], k: v.k, degree: v.degree, order: v.order })
-    case 'thinplate':
-      return thinPlate(j, { k: v.k })
-    case 'linear':
-      return linearTerm(j)
-    default:
-      return null
-  }
+/** Keep the last finished value while a new one runs. */
+function useLastResult<R>(result: R | undefined, initial: R): R {
+  const [held, setHeld] = useState(initial)
+  if (result !== undefined && result !== held) setHeld(result)
+  return result ?? held
 }
 
-/** A run as it landed: the training result with the spec and data it was computed for. */
-type Landed = { run: GamTrainingRun; spec: GamSpec; data: { x: Tensor; y: Tensor }; key: string; specKey: string }
+/** One feature's panel: the true effect, and the fitted effect with its band and partial residuals when it is on. */
+type Effect = {
+  on: boolean
+  truth: number[]
+  fit: { fit: number[]; lower: number[]; upper: number[] } | null
+  residuals: number[] | null
+  xs: number[] | null
+}
 
-/** The figure's controls, declared once (a stable schema lets the figure skip its rows when only results change). */
-const SCHEMA = {
-  data: variants(
-    {
-      gaussian: {
-        label: 'Gaussian',
-        params: { link: choice(LINKS.gaussian), noise: slider(0.05, 1.5, 0.4, { label: 'noise sd' }) },
-      },
-      binomial: { label: 'binomial', params: { link: choice(LINKS.binomial) } },
-      poisson: { label: 'Poisson', params: { link: choice(LINKS.poisson) } },
-      gamma: {
-        label: 'gamma',
-        params: { link: choice(LINKS.gamma), noise: slider(0.05, 1, 0.3, { label: 'coefficient of variation' }) },
-      },
-    },
-    {
-      label: '1 · data',
-      choiceLabel: 'family',
-      shared: {
-        n: slider(50, 1000, 300, { label: 'n', step: 10 }),
-        seed: slider(1, 20, 1, { label: 'seed', step: 1 }),
-      },
-    },
-  ),
-  x1: { ...termCases(10, 'cyclic'), label: '2 · x₁ (periodic)' },
-  x2: { ...termCases(10, 'pspline'), label: '2 · x₂ (monotone)' },
-  x3: { ...termCases(20, 'pspline'), label: '2 · x₃ (wiggly)' },
-  smoothing: row('3 · smoothing', {
-    method: choice(
-      [
-        { value: 'reml', label: 'REML' },
-        { value: 'gcv', label: 'GCV / UBRE' },
-        { value: 'fixed', label: 'fixed λ' },
-      ],
-      'reml',
-      { label: 'λ chosen by' },
-    ),
-    logLambda: slider(-4, 6, 0, { label: 'log₁₀ λ (every smooth)', step: 0.1, when: when('method', 'fixed') }),
-  }),
-  training: variants(
-    {
-      'p-irls': { label: 'P-IRLS', params: {} },
-      backfitting: { label: 'backfitting', params: {} },
-      'gradient-descent': {
-        label: 'gradient descent',
-        params: { scale: slider(0.1, 2.4, 1, { label: 'step size × L', step: 0.05 }) },
-      },
-      sgd: {
-        label: 'SGD',
-        params: {
-          batch: int(32, { ge: 1, suggestions: [8, 16, 32, 64, 128], label: 'batch size' }),
-          scale: slider(0.05, 2.4, 0.5, { label: 'step size × L', step: 0.05 }),
-        },
-      },
-      adam: { label: 'Adam', params: { logRate: slider(-3, 0, -1.3, { label: 'log₁₀ learning rate', step: 0.05 }) } },
-      lbfgs: {
-        label: 'L-BFGS',
-        params: { memory: int(10, { ge: 1, le: 50, suggestions: [3, 5, 10, 20], label: 'memory m' }) },
-      },
-    },
-    {
-      label: '4 · training',
-      choiceLabel: 'method',
-      initial: 'adam',
-      shared: {
-        steps: int(500, { ge: 1, suggestions: [20, 50, 100, 200, 500, 1000, 2000], label: 'max iterations' }),
-        compare: choice([{ value: 'none', label: 'none' }, ...METHODS], 'p-irls', { label: 'compare with' }),
-      },
-    },
-  ),
-  view: row('5 · view', {
-    term: choice(
-      FEATURES.map((j) => ({ value: j, label: FEATURE_LABELS[j] })),
-      2,
-      { label: 'basis and slice of' },
-    ),
-    trace: choice(
-      [
-        { value: 'gap', label: 'J − J*' },
-        { value: 'grad', label: '‖∇J‖' },
-      ],
-      'gap',
-      { label: 'trace' },
-    ),
-    residuals: setting(true, 'partial residuals'),
-  }),
+/** A run as it landed: the worker's result with the data and spec it was computed for. */
+type Landed = { run: GamRunResult; data: AdditiveData; spec: ModelSpec; constrained: boolean }
+/** A criterion profile as it landed, with the criterion and data it is of. */
+type ProfileLanded = { profile: ProfileResult; criterion: string; dataKey: string }
+
+/** A patch of one parameter, for keys chosen at run time (a term row's fields). */
+function patchOf<K extends keyof typeof DEFAULTS>(key: K, value: (typeof DEFAULTS)[K]): Partial<typeof DEFAULTS> {
+  const patch: Partial<typeof DEFAULTS> = {}
+  patch[key] = value
+  return patch
+}
+
+/** The term of feature j from its controls, or null when the feature is off. */
+function choiceOf(j: number, basis: Basis, k: number, spline: string, shape: Shape): TermChoice | null {
+  if (basis === 'off') return null
+  if (basis !== 'ps') return { feature: j, basis, k }
+  const [degree, order] = spline.split('-').map(Number)
+  return { feature: j, basis, k, degree, order, ...(shape === 'none' ? {} : { shape }) }
+}
+
+const DEFAULTS = {
+  family: 'gaussian' as FamilyName,
+  link: 'identity' as LinkName,
+  noise: 0.4,
+  cv: 0.3,
+  n: 300,
+  seed: 1,
+  basis1: 'cc' as Basis,
+  k1: 10,
+  spline1: '3-2',
+  shape1: 'none' as Shape,
+  basis2: 'ps' as Basis,
+  k2: 10,
+  spline2: '3-2',
+  shape2: 'none' as Shape,
+  basis3: 'ps' as Basis,
+  k3: 20,
+  spline3: '3-2',
+  shape3: 'none' as Shape,
+  smoothing: 'reml' as SmoothingChoice,
+  logLambda: 0,
+  method: 'adam' as FitMethod,
+  steps: 500,
+  gdScale: 1,
+  sgdScale: 0.5,
+  batch: 32,
+  logRate: -1.3,
+  memory: 10,
+  compare: 'p-irls' as FitMethod | 'none',
+  term: 2,
+  trace: 'gap' as 'gap' | 'grad',
+  residuals: true as boolean,
 }
 
 export function GamShowcase() {
-  const state = useFigureState(SCHEMA)
+  const t = useTokens()
+  const { values: v, set } = useParams(DEFAULTS)
 
   // ── Data: drawn on the page (cheap); its truth gives the true effects. ───────────────────────────────────────────
-  const family = state.data.key as AdditiveFamily
-  const { link } = state.data.values as { link: LinkName }
-  const noise = (state.data.values as { noise?: number }).noise
-  const { n, seed } = state.data.values
-  const dataKey = `${family}|${link}|${n}|${noise ?? ''}|${seed}`
-  const dataset = useMemo(
-    () => additiveData(stream(`gam-showcase-${seed}`), { family, link, n, noise }),
+  const { family, link, n, seed } = v
+  const noise = family === 'gamma' ? v.cv : v.noise
+  const dataKey = `${family}|${link}|${n}|${noise}|${seed}`
+  const data = useMemo(
+    () => additiveData(seed, { family, link, n, noise }),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed by value
     [dataKey],
   )
-  const data = useMemo(() => ({ x: dataset.x as Tensor, y: dataset.y as Tensor }), [dataset])
-  const truth = dataset.meta!.truth as AdditiveTruth
 
-  // ── The model specification. ─────────────────────────────────────────────────────────────────────────────────────
-  const termChoices = [state.x1, state.x2, state.x3] as TermChoice[]
-  const termSpecs = termChoices.map((t, j) => termOf(j, t))
-  const smoothingMethod = state.smoothing.method as SmoothingMethod
-  const lambda = 10 ** state.smoothing.logLambda
-  const specKey = JSON.stringify({
-    dataKey,
-    termSpecs,
-    smoothingMethod,
-    lambda: smoothingMethod === 'fixed' ? lambda : 0,
-  })
+  // ── The model: one term per feature that is on. ──────────────────────────────────────────────────────────────────
+  const choices = [
+    choiceOf(0, v.basis1, v.k1, v.spline1, v.shape1),
+    choiceOf(1, v.basis2, v.k2, v.spline2, v.shape2),
+    choiceOf(2, v.basis3, v.k3, v.spline3, v.shape3),
+  ]
+  const termsKey = JSON.stringify(choices)
+  const terms = useMemo(
+    () => choices.filter((c): c is TermChoice => c !== null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed by value
+    [termsKey],
+  )
+  const constrained = terms.some((c) => c.shape !== undefined)
+  const fixed = v.smoothing === 'fixed'
+  const lambda = 10 ** v.logLambda
   const spec = useMemo(
-    (): GamSpec => ({
-      terms: termSpecs.filter((t): t is TermSpec => t !== null),
-      family,
-      link,
-      method: smoothingMethod,
-      lambda,
-    }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed by value
-    [specKey],
+    (): ModelSpec => ({ rows: data.rows, y: data.y, terms, family, link, smoothing: v.smoothing, lambda }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- λ matters only when fixed
+    [data, terms, v.smoothing, fixed ? lambda : 0],
   )
-  const termsKey = termSpecs.map((t) => (t ? 1 : 0)).join('')
-  const featureOfTerm = useMemo(() => termsKey.split('').flatMap((on, j) => (on === '1' ? [j] : [])), [termsKey])
 
-  // ── Training: the problem (λ by REML/GCV) and every fitter's states, in a Web Worker. ────────────────────────────
-  const method = state.training.key as GamFitMethod
-  const tv = state.training.values as {
-    steps: number
-    compare: string
-    scale?: number
-    batch?: number
-    logRate?: number
-    memory?: number
-  }
-  const compare = tv.compare === 'none' || tv.compare === method ? null : (tv.compare as GamFitMethod)
-  const requests = useMemo((): GamRunRequest[] => {
-    const options =
+  // ── Training requests: the chosen method and the compared one (P-IRLS alone under a shape constraint). ─────────
+  const method: FitMethod = constrained ? 'p-irls' : v.method
+  const compare = constrained || v.compare === 'none' || v.compare === method ? null : v.compare
+  const requests = useMemo((): RunRequest[] => {
+    const main: RunRequest =
       method === 'gradient-descent'
-        ? { stepScale: tv.scale }
+        ? { method, steps: v.steps, stepScale: v.gdScale }
         : method === 'sgd'
-          ? { stepScale: tv.scale, batchSize: tv.batch }
+          ? { method, steps: v.steps, stepScale: v.sgdScale, batch: v.batch }
           : method === 'adam'
-            ? { stepSize: 10 ** tv.logRate! }
+            ? { method, steps: v.steps, learningRate: 10 ** v.logRate }
             : method === 'lbfgs'
-              ? { memory: tv.memory }
-              : {}
-    const main: GamRunRequest = { method, options, steps: tv.steps, seed: 'gam-showcase' }
-    return compare ? [main, { method: compare, steps: tv.steps, seed: 'gam-showcase' }] : [main]
-  }, [method, compare, tv.steps, tv.scale, tv.batch, tv.logRate, tv.memory])
-  // λ found for a spec is reused when only the training changes, so switching method skips the REML search.
-  const choicesFor = useRef(new Map<string, GamProblemChoices>())
-  const training = useComputed(
-    () => {
-      const known = choicesFor.current.get(specKey)
-      return call<GamTrainingRun>(`${GAM}/gamTrainingRun`, known ? { ...spec, ...known } : spec, data, requests)
-    },
-    [spec, data, requests, specKey],
-    {
-      mode: 'worker',
-      initial: null as Landed | null,
-      then: (run): Landed => ({ run, spec, data, key: `${specKey}|${JSON.stringify(requests)}`, specKey }),
-      cancelAfter: 400,
-    },
-  )
-  const landed = training.value
-  useEffect(() => {
-    if (landed) choicesFor.current.set(landed.specKey, landed.run.choices)
-  }, [landed])
+              ? { method, steps: v.steps, memory: v.memory }
+              : { method, steps: v.steps }
+    return compare ? [main, { method: compare, steps: v.steps }] : [main]
+  }, [method, compare, v.steps, v.gdScale, v.sgdScale, v.batch, v.logRate, v.memory])
 
-  // The criterion over a common λ (independent of the training and of λ itself), also in a worker.
-  const criterion: 'reml' | 'gcv' = smoothingMethod === 'gcv' ? 'gcv' : 'reml'
-  const profileKey = JSON.stringify({ dataKey, termSpecs, criterion })
-  const profile = useComputed(
-    () =>
-      call<number[]>(
-        `${GAM}/smoothingProfile`,
-        call(`${GAM}/gamProblem`, { ...spec, method: 'fixed' }, data),
-        PROFILE_LN,
-        criterion,
-      ),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed by value
-    [profileKey],
-    { mode: 'worker', initial: null as number[] | null },
+  // ── The run, in a worker: λ by the criterion, then every requested fitter at that λ. ─────────────────────────────
+  const runStages = useMemo(
+    () => [
+      workerStage<unknown, GamRunResult>({
+        name: 'fitting',
+        createWorker,
+        input: (): GamRunInput => ({ kind: 'gam', spec, requests, grids: GRIDS }),
+      }),
+      { name: 'landing', run: (run: GamRunResult): Landed => ({ run, data, spec, constrained }) },
+    ],
+    [spec, requests, data, constrained],
   )
+  const runJob = useJob<Landed>({ stages: runStages, inputs: [runStages] })
+  const landed = useLastResult<Landed | null>(runJob.phase === 'done' ? runJob.result : undefined, null)
 
-  // ── The played step. ─────────────────────────────────────────────────────────────────────────────────────────────
-  const states = landed?.run.runs[0].states ?? []
-  const [step, setStep] = useState(0)
-  const last = Math.max(0, states.length - 1)
-  // A new run keeps the step; one at the end of the old run moves to the end of the new one.
+  // The criterion against one common λ, also in the worker (independent of λ and of the training).
+  const criterion = criterionOf(v.smoothing, family)
+  const profileStages = useMemo(
+    () => [
+      workerStage<unknown, ProfileResult>({
+        name: 'profiling',
+        createWorker,
+        input: (): ProfileInput => ({
+          kind: 'profile',
+          spec: { ...spec, smoothing: criterion === 'reml' ? 'reml' : 'gcv' },
+          logLambdas: PROFILE_LN,
+        }),
+      }),
+      { name: 'landing', run: (profile: ProfileResult): ProfileLanded => ({ profile, criterion, dataKey }) },
+    ],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the profile ignores λ and the training
+    [data, terms, criterion],
+  )
+  const profileJob = useJob<ProfileLanded>({ stages: profileStages, inputs: [profileStages] })
+  const profile = useLastResult<ProfileLanded | null>(profileJob.phase === 'done' ? profileJob.result : undefined, null)
+
+  // ── The played iteration: opens at 0; a new run that lands while the last one sat at its end opens at its end. ──
+  const main = landed?.run.runs[0]
+  const count = Math.max(1, main?.betas.length ?? 1)
+  const playback = usePlayback(count, { fps: 60 })
+  const { pause, seek } = playback
   const atEnd = useRef(false)
-  const shown = Math.min(step, last)
+  atEnd.current = landed !== null && playback.frame >= count - 1 && count > 1
+  const lastLanded = useRef<Landed | null>(null)
   useEffect(() => {
-    if (atEnd.current && step !== last) setStep(last)
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when a new run lands
+    if (landed === lastLanded.current) return
+    const keepEnd = atEnd.current && lastLanded.current !== null
+    lastLanded.current = landed
+    pause()
+    seek(keepEnd ? count - 1 : 0)
+  }, [landed, count, pause, seek])
+  const k = Math.min(playback.frame, count - 1)
+
+  // ── The model at the played iteration, rebuilt from the run's design. ────────────────────────────────────────────
+  const model = useMemo(() => {
+    if (!landed) return null
+    const { layout } = landed.run
+    const problem = problemFromLayout(layout, landed.data.y, landed.spec.family, landed.spec.link)
+    const logLambda = landed.run.lambdas.map(Math.log)
+    const S = assemblePenalty(layout.structure, logLambda)
+    return { problem, layout, logLambda, S }
   }, [landed])
-  useEffect(() => {
-    atEnd.current = states.length > 0 && shown === last
-  })
+  const beta = main?.betas[k]
+  const ctx = useMemo(() => {
+    if (!model || !landed || !beta) return null
+    try {
+      return contextAt(model.problem, beta, model.logLambda, landed.run.scale)
+    } catch {
+      return null
+    }
+  }, [model, landed, beta])
 
-  return (
-    <GamFigure
-      state={state}
-      landed={landed}
-      stale={training.stale}
-      error={training.error}
-      truth={truth}
-      dataset={dataset}
-      featureOfTerm={featureOfTerm}
-      profile={profile.value}
-      profileStale={profile.stale}
-      step={shown}
-      setStep={setStep}
-      count={states.length}
-    />
-  )
-}
-
-type FigureProps = {
-  // oxlint-disable-next-line typescript/no-explicit-any -- the figure reads the typed values it needs
-  state: any
-  landed: Landed | null
-  stale: boolean
-  error?: string
-  truth: AdditiveTruth
-  dataset: ReturnType<typeof additiveData>
-  featureOfTerm: number[]
-  profile: number[] | null
-  profileStale: boolean
-  step: number
-  setStep: (s: number) => void
-  count: number
-}
-
-function GamFigureImpl(props: FigureProps) {
-  const { state, landed, stale, error, truth, dataset, featureOfTerm, profile, profileStale, step, setStep, count } =
-    props
-  const view = state.view as {
-    term: number
-    trace: 'gap' | 'grad'
-    residuals: boolean
-  }
-  const family = state.data.key as AdditiveFamily
-  const dataKey = `${family}|${state.data.values.link}|${state.data.values.n}|${state.data.values.seed}`
-  const smoothingMethod = state.smoothing.method as SmoothingMethod
-  const method = state.training.key as GamFitMethod
-
-  // The problem rebuilt on the page from the landed run's choices (no search), for the model at each step.
-  const problem = useMemo(
-    () => (landed ? gamProblem({ ...landed.spec, ...landed.run.choices }, landed.data) : null),
-    [landed],
-  )
-  const states = landed?.run.runs[0].states
-  const current: GamFitState | null = states ? states[Math.min(step, states.length - 1)] : null
-  const model = useMemo(
-    (): GamModel | null => (problem && current ? gamModel(problem, toFlat(current.coefficients)) : null),
-    [problem, current],
-  )
-
-  // Columns of the data, for residuals and the response slice.
-  const columns = useMemo(() => {
-    const rows = toRows(dataset.x as Tensor) as number[][]
-    return FEATURES.map((j) =>
-      fromData(
-        Float64Array.from(rows, (r) => r[j]),
-        [rows.length],
-      ),
-    )
-  }, [dataset])
-  const y = useMemo(() => toFlat(dataset.y as Tensor), [dataset])
-
-  // Per feature: the fitted effect at this step with ± 2 se, partial residuals, and the true effect centred as the fit is.
-  const trueEffects = useMemo(() => FEATURES.map((j) => toFlat(truth.partial(j, GRID, columns[j]))), [truth, columns])
-  const featureXs = useMemo(() => FEATURES.map((j) => toFlat(columns[j])), [columns])
+  // Per feature: the fitted effect with ± 2 se, partial residuals, and the true effect centred as the fit is.
+  const shown = landed?.data ?? data
   const effects = useMemo(
     () =>
-      FEATURES.map((j) => {
-        const t = featureOfTerm.indexOf(j)
-        if (!model || t < 0) return { term: t, truth: trueEffects[j], fit: null }
-        const p = model.partial(t, GRID)
-        const f = toFlat(p.fit)
-        const se = toFlat(p.se)
+      FEATURES.map((j): Effect => {
+        const truth = shown.truth.partial(j, GRID_X)
+        const at = model ? model.layout.terms.findIndex((term) => term.feature === j) : -1
+        const term = model?.layout.terms[at]
+        const grid = model?.layout.grids[j]
+        if (!ctx || !term || !grid) return { on: at >= 0, truth, fit: null, residuals: null, xs: null }
+        const cols = columnsOf(term)
         return {
-          term: t,
-          truth: trueEffects[j],
-          fit: f,
-          upper: f.map((v, i) => v + 2 * se[i]),
-          lower: f.map((v, i) => v - 2 * se[i]),
-          residuals: toFlat(model.partialResiduals(t)),
-          xs: featureXs[j],
+          on: true,
+          truth,
+          fit: effectBand(ctx, grid, cols),
+          residuals: partialResiduals(ctx, cols),
+          xs: shown.rows.map((r) => r[j] ?? 0),
         }
       }),
-    [model, featureOfTerm, trueEffects, featureXs],
+    [ctx, model, shown],
   )
 
-  // The chosen feature's basis (raw, constrained, or weighted by the coefficients) and its penalty matrix.
-  const j = view.term
-  const basisTerm = featureOfTerm.indexOf(j)
-  // The raw and constrained columns and the penalty depend on the term and the data only, not on λ or the step: they
-  // are kept while a λ drag or the player changes the coefficients, so those charts are not redrawn.
-  const termChoice = [state.x1, state.x2, state.x3][j] as TermChoice
-  const termKey = `${dataKey}|${j}|${termChoice.key}|${JSON.stringify(termChoice.values)}|${basisTerm}`
-  const modelRef = useRef(model)
-  modelRef.current = model
-  const hasModel = model !== null
-  const basisFixed = useMemo(() => {
-    const m = modelRef.current
-    if (!m || basisTerm < 0 || m.terms[basisTerm].spec.kind !== 'smooth') return null
-    const b = m.basis(basisTerm, GRID)
-    const S = toRows(b.rawPenalties[0]) as number[][]
-    return {
-      raw: columnsOf(b.raw),
-      constrained: columnsOf(b.constrained),
-      penalty: S,
-      index: S.map((_, i) => i + 1),
-      rawSize: b.raw.shape[1],
-      size: b.constrained.shape[1],
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed by the term and data, not by the coefficients
-  }, [termKey, hasModel])
-  const basisWeighted = useMemo(() => {
-    if (!model || !basisFixed) return null
-    const b = model.basis(basisTerm, GRID)
-    return { lines: columnsOf(b.weighted), sum: toFlat(b.sum) }
-  }, [model, basisFixed, basisTerm])
-  const basis = useMemo(
-    () =>
-      basisFixed && {
-        ...basisFixed,
-        // Always the columns weighted by the played iteration's coefficients, and their sum: the term itself.
-        lines: basisWeighted?.lines ?? [],
-        sum: basisWeighted?.sum ?? null,
-      },
-    [basisFixed, basisWeighted],
-  )
+  // The chosen feature's basis columns weighted by β, their sum, and its penalty block.
+  const j = v.term
+  const basis = useMemo(() => {
+    if (!model || !beta) return null
+    const at = model.layout.terms.findIndex((term) => term.feature === j)
+    const term = model.layout.terms[at]
+    const grid = model.layout.grids[j]
+    if (!term || !grid || !term.smooth) return null
+    const cols = columnsOf(term)
+    const weighted = weightedColumns(grid, model.layout.p, cols, beta)
+    const sum = GRID_X.map((_, i) => weighted.reduce((a, c) => a + (c[i] ?? 0), 0))
+    const block = model.layout.structure.blocks.find((b) => b.term === at)
+    const size = block?.size ?? 0
+    const penalty = Array.from({ length: size }, (_, r) =>
+      Array.from({ length: size }, (_, c) => block?.matrix[r * size + c] ?? 0),
+    )
+    return { weighted, sum, penalty, size }
+  }, [model, beta, j])
 
-  // The response scale along feature j, the other features at ½: the fit at this step and the truth.
-  const sliceRows = useMemo(
-    () =>
-      fromData(Float64Array.from(GRID_X.flatMap((v) => FEATURES.map((q) => (q === j ? v : 0.5)))), [GRID_X.length, 3]),
-    [j],
-  )
-  const sliceFixed = useMemo(
-    () => ({ truth: toFlat(truth.mean(sliceRows)), xs: toFlat(columns[j]) }),
-    [truth, sliceRows, columns, j],
-  )
-  const sliceFit = useMemo(() => (model ? toFlat(model.expect(sliceRows)) : null), [model, sliceRows])
-  const slice = useMemo(() => ({ ...sliceFixed, fit: sliceFit }), [sliceFixed, sliceFit])
+  // The response scale along feature j, the others at ½: the fit at this iteration and the truth.
+  const sliceTruth = useMemo(() => shown.truth.mean(GRIDS[j] ?? []), [shown, j])
+  const sliceFit = useMemo(() => {
+    const grid = model?.layout.grids[j]
+    if (!model || !beta || !grid) return null
+    return Array.from(toFlat(model.problem.link.inverse(rowsTimes(grid, beta))))
+  }, [model, beta, j])
 
-  // The training traces: J − J* (floored at 1e-16) or ‖∇J‖ against the iteration.
+  // The training traces: J − J* (floored at 10⁻¹⁶) or ‖∇J‖ against the iteration.
   const traces = useMemo(() => {
     if (!landed) return []
     const best = landed.run.optimum.objective
-    return landed.run.runs.map((r) => ({
-      method: r.method,
-      x: r.states.map((st) => st.t),
-      y: r.states.map((st) =>
-        view.trace === 'gap' ? Math.max(st.objective - best, 1e-16) : Math.max(st.gradNorm, 1e-16),
-      ),
-    }))
-  }, [landed, view.trace])
-  const marker = useMemo(
-    () => (traces[0] ? { x: [traces[0].x[step]], y: [traces[0].y[step]] } : { x: [], y: [] }),
-    [traces, step],
-  )
+    return landed.run.runs
+      .filter((r) => r.betas.length > 0)
+      .map((r) => ({
+        method: r.method,
+        x: r.objective.map((_, i) => i),
+        y:
+          v.trace === 'gap'
+            ? r.objective.map((o) => Math.max(o - best, 1e-16))
+            : r.gradNorm.map((g) => Math.max(g, 1e-16)),
+      }))
+  }, [landed, v.trace])
 
-  const [lambdaStore] = useState(() => createStore<number | null>(null))
-  const fixed = smoothingMethod === 'fixed'
-  const fixedLogLambda = fixed ? (state.smoothing.logLambda as number) : null
-  useLayoutEffect(() => lambdaStore.set(fixedLogLambda), [lambdaStore, fixedLogLambda])
-  const setLogLambda = useCallback(
-    (x: number) => state.set('smoothing.logLambda', Math.max(-4, Math.min(6, x))),
-    [state.set], // eslint-disable-line react-hooks/exhaustive-deps -- the setter is stable
-  )
-  // Each penalty's λ, labelled by the feature of the term it belongs to.
-  const logLambdas = useMemo(
+  // ── Numbers at the played iteration. ─────────────────────────────────────────────────────────────────────────────
+  const J = main?.objective[k] ?? Number.NaN
+  const best = landed?.run.optimum.objective ?? Number.NaN
+  const deviance = ctx?.deviance ?? Number.NaN
+  const penalty = useMemo(() => {
+    if (!model || !beta) return Number.NaN
+    const p = model.layout.p
+    let q = 0
+    for (let a = 0; a < p; a++)
+      for (let b = 0; b < p; b++) q += (beta[a] ?? 0) * (model.S[a * p + b] ?? 0) * (beta[b] ?? 0)
+    return q
+  }, [model, beta])
+  const termEdf = useMemo(
     () =>
-      landed && problem
-        ? landed.run.choices.lambdas.map((l, q) => ({
-            at: Math.log10(l),
-            label: `λ${featureOfTerm[problem.design.penalties[q].term] + 1}`,
-          }))
-        : [],
-    [landed, problem, featureOfTerm],
+      model && ctx ? model.layout.terms.map((term) => columnsOf(term).reduce((a, c) => a + (ctx.edf[c] ?? 0), 0)) : [],
+    [model, ctx],
   )
+  const aic = useMemo(() => {
+    if (!ctx || !landed) return Number.NaN
+    const ll = item(ctx.problem.family.logLikelihood(ctx.problem.y, ctx.mu, ctx.scale, ctx.problem.prior))
+    return -2 * ll + 2 * (ctx.edfTotal + (ctx.scaleEstimated ? 1 : 0))
+  }, [ctx, landed])
+  const nObs = landed?.data.y.length ?? n
+  const intercept = beta?.[0] ?? 0
+  const etaTex = model?.layout.terms.length
+    ? model.layout.terms.map((term) => `f_${term.feature + 1}(x_${term.feature + 1})`).join(' + ')
+    : '0'
+  const firstConverged = main?.converged ?? -1
+  const status =
+    main?.diverged && k === count - 1 ? 'diverged' : firstConverged >= 0 && k >= firstConverged ? 'yes' : 'no'
+  const running = runJob.phase === 'running' || profileJob.phase === 'running'
+  const errorOf = (e: unknown) => (e instanceof Error ? e.message : String(e))
+  const error =
+    runJob.phase === 'error' ? errorOf(runJob.error) : profileJob.phase === 'error' ? errorOf(profileJob.error) : null
 
-  // ── Equation and readouts. ───────────────────────────────────────────────────────────────────────────────────────
-  const nObs = state.data.values.n as number
-  const termNames = featureOfTerm.map((q) => `f_${q + 1}(x_${q + 1})`)
-  const etaTex = termNames.length ? termNames.join(' + ') : '0'
-  const pens = model?.termPenalties ?? []
-  // KaTeX is rendered only when a value in the band changes (not on every control move).
-  const intercept = model ? model.intercept : 0
-  const devianceNow = model ? model.deviance : NaN
-  const penaltyNow = pens.reduce((a, b) => a + b, 0)
-  const objectiveNow = current?.objective ?? NaN
-  const equation = useMemo(
-    () => (
-      <Equation>
-        {tex`\begin{aligned} g(\mu) &= ${live(intercept, { digits: 3 })} + ${etaTex}, \qquad f_j = B_j\beta_j \\ J(\beta) &= \tfrac{1}{2n}\Big[D(\beta) + \textstyle\sum_j \lambda_j\,\beta_j^\top S_j\beta_j\Big] = \tfrac{1}{${2 * nObs}}\big[${live(devianceNow, { digits: 4 })} + ${live(penaltyNow, { digits: 3 })}\big] = ${live(objectiveNow, { digits: 5, strong: true })} \end{aligned}`}
-      </Equation>
+  // ── Charts. ──────────────────────────────────────────────────────────────────────────────────────────────────────
+  const effectRange = useHeldRange(
+    padRange(
+      extentOf(effects.flatMap((e) => [...e.truth, ...(e.fit ? [...e.fit.lower, ...e.fit.upper] : [])])) ?? [-1, 1],
+      0.08,
     ),
-    [intercept, etaTex, nObs, devianceNow, penaltyNow, objectiveNow],
+    dataKey,
   )
-  const run = landed?.run
-  const converged = current?.converged ? 'yes' : current?.diverged ? 'diverged' : 'no'
-  const firstConverged = states?.findIndex((st) => st.converged) ?? -1
+  const buildEffect = (q: number) => (fig: Figure) => {
+    const e = effects[q]
+    const colour = slot(t, q)
+    return cartesian(
+      e
+        ? [
+            ...(e.fit && v.residuals && e.residuals && e.xs
+              ? [
+                  points([
+                    { name: 'partial residuals', x: e.xs, y: e.residuals, colour: t.muted, size: 3, opacity: 0.45 },
+                  ]),
+                ]
+              : []),
+            ...(e.fit
+              ? [band([{ name: '± 2 se', x: GRID_X, lower: e.fit.lower, upper: e.fit.upper, colour, opacity: 0.2 }])]
+              : []),
+            lines([
+              { name: 'true effect', x: GRID_X, y: e.truth, colour: t.fg, dash: 'dashed' as const },
+              ...(e.fit
+                ? [{ name: 'fitted effect', x: GRID_X, y: e.fit.fit, colour, opacity: running ? 0.5 : 1 }]
+                : []),
+            ]),
+          ]
+        : [],
+      {
+        figure: fig,
+        legend: q === 0,
+        title: `${FEATURE_LABELS[q]}: ${SHAPE_NAMES[q]}${e?.on ? '' : ' (off)'}`,
+        x: { label: FEATURE_LABELS[q] ?? '', limits: [0, 1] },
+        y: { label: 'fⱼ (link scale)', limits: effectRange },
+      },
+    )
+  }
 
+  const basisRange = useHeldRange(
+    padRange(extentOf([...(basis?.weighted.flat() ?? []), ...(basis?.sum ?? [])]) ?? [-1, 1], 0.06),
+    `${dataKey}|${j}|${termsKey}`,
+  )
+  const buildBasis = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        basis
+          ? [
+              lines([
+                ...basis.weighted.map((c, i) => ({
+                  name: `column ${i + 1}`,
+                  x: GRID_X,
+                  y: c,
+                  colour: slot(t, j),
+                  width: 1,
+                  opacity: 0.7,
+                })),
+                { name: 'sum: fⱼ', x: GRID_X, y: basis.sum, colour: t.fg, width: 2.5 },
+              ]),
+            ]
+          : [],
+        {
+          figure: fig,
+          legend: false,
+          title: basis
+            ? `${FEATURE_LABELS[j]}: basis columns × β at iteration ${k}${k === 0 ? ' (flat start: press play)' : ''}`
+            : `basis of ${FEATURE_LABELS[j]}: not a smooth`,
+          x: { label: FEATURE_LABELS[j] ?? '', limits: [0, 1] },
+          y: { label: 'basis value', limits: basisRange },
+        },
+      ),
+    [basis, basisRange, j, k, t],
+  )
+
+  const buildPenalty = useCallback(
+    (fig: Figure) => {
+      if (!basis || basis.size === 0) return cartesian([], { figure: fig, title: 'penalty S' })
+      const index = Array.from({ length: basis.size }, (_, i) => i + 1)
+      const top = Math.max(...basis.penalty.flat().map(Math.abs), 1e-12)
+      return cartesian(
+        [heatmap(basis.penalty, { x: index, y: index, centre: 0, range: [-top, top], smooth: 'cells', label: 'S' })],
+        {
+          figure: fig,
+          title: `penalty S of ${FEATURE_LABELS[j]} (centred basis)`,
+          x: { label: 'column' },
+          y: { label: 'row' },
+        },
+      )
+    },
+    [basis, j],
+  )
+
+  const sliceRange = useHeldRange(
+    padRange(extentOf([...shown.y, ...sliceTruth, ...(sliceFit ?? [])].filter(Number.isFinite)) ?? [0, 1], 0.05),
+    `${dataKey}|${j}`,
+  )
+  const buildSlice = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          points([
+            { name: 'data', x: shown.rows.map((r) => r[j] ?? 0), y: shown.y, colour: t.muted, size: 3, opacity: 0.5 },
+          ]),
+          lines([
+            { name: 'true mean', x: GRID_X, y: sliceTruth, colour: t.fg, dash: 'dashed' as const },
+            ...(sliceFit
+              ? [{ name: 'fitted mean', x: GRID_X, y: sliceFit, colour: slot(t, j), opacity: running ? 0.5 : 1 }]
+              : []),
+          ]),
+        ],
+        {
+          figure: fig,
+          legend: false,
+          title: 'response scale',
+          x: { label: `${FEATURE_LABELS[j]} (others at ½)`, limits: [0, 1] },
+          y: { label: 'y and μ', limits: sliceRange },
+        },
+      ),
+    [shown, j, sliceTruth, sliceFit, sliceRange, running, t],
+  )
+
+  const traceTop = Math.max(100, ...traces.flatMap((tr) => tr.y).filter(Number.isFinite))
+  const traceRange: Range = [v.trace === 'gap' ? 1e-16 : 1e-12, 10 ** Math.ceil(Math.log10(traceTop))]
+  const buildTrace = useCallback(
+    (fig: Figure) => {
+      const first = traces[0]
+      const at = first ? Math.min(k, first.y.length - 1) : -1
+      return cartesian(
+        [
+          ...(traces.length
+            ? [
+                lines(
+                  traces.map((tr) => ({
+                    name: METHOD_LABEL[tr.method],
+                    x: tr.x,
+                    y: tr.y,
+                    colour: slot(t, METHOD_SLOT[tr.method]),
+                    markers: tr.x.length <= 60,
+                    opacity: running ? 0.5 : 1,
+                  })),
+                ),
+              ]
+            : []),
+          ...(first && at >= 0
+            ? [
+                points([
+                  {
+                    name: 'this iteration',
+                    x: [at],
+                    y: [first.y[at] ?? Number.NaN],
+                    colour: t.fg,
+                    symbol: 'diamond',
+                    size: 10,
+                  },
+                ]),
+              ]
+            : []),
+        ],
+        {
+          figure: fig,
+          title: 'training trace',
+          x: { label: 'iteration', limits: [0, Math.max(1, count - 1, ...traces.map((tr) => tr.x.length - 1))] },
+          y: { label: v.trace === 'gap' ? 'J − J*' : '‖∇J‖', scale: 'log', limits: traceRange },
+        },
+      )
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- traceRange follows traces
+    [traces, k, count, v.trace, running, t, traceRange[1]],
+  )
+
+  // The criterion against a common λ, with the fixed λ's handle or each selected λ marked.
+  const profileFresh = profile && profile.dataKey === dataKey ? profile : null
+  const critValues = profileFresh?.profile.criterion ?? []
+  const critRange = useHeldRange(
+    padRange(extentOf(critValues.filter(Number.isFinite)) ?? [0, 1], 0.08),
+    `${dataKey}|${termsKey}|${criterion}`,
+  )
+  const lambdaMarks = useMemo(
+    () =>
+      landed && model && !fixed
+        ? landed.run.lambdas.map((l, q) => {
+            const block = model.layout.structure.blocks[q]
+            const term = block ? model.layout.terms[block.term] : undefined
+            return { at: Math.log10(l), label: `λ${(term?.feature ?? q) + 1}` }
+          })
+        : [],
+    [landed, model, fixed],
+  )
+  const buildCriterion = useCallback(
+    (fig: Figure) => {
+      const inside = lambdaMarks.filter((m) => m.at >= -4 && m.at <= 6)
+      return cartesian(
+        [
+          ...(critValues.length
+            ? [lines([{ name: CRITERION_NAME[criterion], x: PROFILE_LOG10, y: critValues, colour: t.tab6 }])]
+            : []),
+          ...(inside.length
+            ? [
+                lines(
+                  inside.map((m) => ({
+                    name: m.label,
+                    x: [m.at, m.at],
+                    y: [critRange[0], critRange[1]],
+                    colour: t.muted,
+                    dash: 'dashed' as const,
+                  })),
+                ),
+                points([
+                  {
+                    name: 'selected λ',
+                    x: inside.map((m) => m.at),
+                    y: inside.map(() => critRange[1]),
+                    labels: inside.map((m) => m.label),
+                    labelPosition: 'bottom' as const,
+                    symbol: 'none',
+                  },
+                ]),
+              ]
+            : []),
+        ],
+        {
+          figure: fig,
+          legend: false,
+          title: `${CRITERION_NAME[criterion]} against a common λ`,
+          x: { label: 'log₁₀ λ (every smooth)', limits: [-4, 6] },
+          y: { label: CRITERION_NAME[criterion], limits: critRange },
+        },
+      )
+    },
+    [critValues, criterion, critRange, lambdaMarks, t],
+  )
+
+  // ── Controls, equation, readouts. ────────────────────────────────────────────────────────────────────────────────
+  const termRow = (q: 0 | 1 | 2) => {
+    const keys = [
+      { basis: 'basis1', k: 'k1', spline: 'spline1', shape: 'shape1' },
+      { basis: 'basis2', k: 'k2', spline: 'spline2', shape: 'shape2' },
+      { basis: 'basis3', k: 'k3', spline: 'spline3', shape: 'shape3' },
+    ] as const
+    const key = keys[q]
+    const b = v[key.basis]
+    return (
+      <ControlPanel key={q} title={`2 · ${FEATURE_LABELS[q]} (${SHAPE_NAMES[q]})`} columns={4}>
+        <Select label="basis" value={b} options={BASES} onChange={(x) => set(patchOf(key.basis, x))} />
+        {b !== 'off' && b !== 'linear' && (
+          <NumberField
+            label="basis size k"
+            value={v[key.k]}
+            onChange={(x) => set(patchOf(key.k, x))}
+            min={4}
+            max={30}
+            integer
+          />
+        )}
+        {b === 'ps' && (
+          <Select
+            label="degree, penalty order"
+            value={v[key.spline]}
+            options={SPLINES}
+            onChange={(x) => set(patchOf(key.spline, x))}
+          />
+        )}
+        {b === 'ps' && (
+          <Select label="shape" value={v[key.shape]} options={SHAPES} onChange={(x) => set(patchOf(key.shape, x))} />
+        )}
+      </ControlPanel>
+    )
+  }
+
+  const lambdaText = landed ? landed.run.lambdas.map((l) => f3(l)).join(', ') : '—'
+  const run = landed?.run
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="An interactive GAM: terms, links and training methods"
       purpose="Every fitter minimises the same penalised deviance at the same λ, so they reach one model; the basis, the penalty and the link fix what that model is, and the method only fixes how fast it is reached."
-      state={state}
-      defaultSize="XL"
-      equation={equation}
+      playback={playback}
       controls={
-        <Player
-          value={step}
-          onChange={setStep}
-          count={Math.max(1, count)}
-          label="iteration"
-          format={(p) => `iteration ${p}`}
-        />
-      }
-      readouts={{
-        [`at iteration ${current?.t ?? 0}`]: (
-          <>
-            <Readout label="J" value={f3(current?.objective ?? NaN)} />
-            <Readout label="J − J*" value={run && current ? f3(current.objective - run.optimum.objective) : '—'} />
-            <Readout label="‖∇J‖" value={f3(current?.gradNorm ?? NaN)} />
-            <Readout
-              label="deviance explained"
-              value={model ? `${(100 * model.devianceExplained).toFixed(1)}%` : '—'}
+        <div className="flex w-full flex-col gap-3">
+          <ControlPanel title="1 · data" columns={4}>
+            <Select
+              label="family"
+              value={family}
+              options={FAMILIES}
+              onChange={(f) => set({ family: f, link: FAMILY_LINKS[f][0] ?? 'identity' })}
             />
-            <Readout label="EDF" value={model ? model.termEdf.map((e) => f3(e)).join(', ') : '—'} />
-            {current?.stepSize !== undefined && Number.isFinite(current.stepSize) && (
-              <Readout label="step size" value={f3(current.stepSize)} />
-            )}
-          </>
-        ),
-        smoothing: (
-          <>
-            <Readout label="λ per term" value={run ? run.choices.lambdas.map((l) => f3(l)).join(', ') : '—'} />
-            {run && smoothingMethod !== 'fixed' && (
-              <Readout
-                label={smoothingMethod === 'reml' ? 'REML score' : 'GCV / UBRE'}
-                value={f3(run.choices.smoothing.value)}
+            <Select label="link" value={link} options={[...FAMILY_LINKS[family]]} onChange={(l) => set({ link: l })} />
+            {family === 'gaussian' && (
+              <NumberField
+                label="noise sd"
+                value={v.noise}
+                onChange={(x) => set({ noise: x })}
+                min={0.05}
+                max={1.5}
+                step={0.05}
               />
             )}
-            <Readout label="AIC" value={model ? f3(model.aic) : '—'} />
-            <Readout label="curvature L" value={run ? f3(run.curvature) : '—'} />
-          </>
-        ),
-        run: (
-          <>
-            <Readout label={METHOD_LABEL[method]} value={`${Math.max(0, count - 1)} iterations`} />
-            <Readout label="converged" value={converged} />
-            {firstConverged >= 0 && <Readout label="converged at" value={firstConverged} />}
-            {(stale || profileStale || !landed) && (
-              <Readout label="computing" value={<span aria-busy="true">in a worker…</span>} />
+            {family === 'gamma' && (
+              <NumberField
+                label="coefficient of variation"
+                value={v.cv}
+                onChange={(x) => set({ cv: x })}
+                min={0.05}
+                max={1}
+                step={0.05}
+              />
             )}
-            {error && <Readout label="error" value={error} />}
-          </>
-        ),
-      }}
-      caption={`${dataset.meta!.description} Top: each term's partial effect at the played iteration with ± 2 se (from H = XᵀWX + S_λ at that β), the partial residuals, and the true effect (ink, dashed) centred on the data as the fit is. Middle: the chosen feature's basis columns weighted by their coefficients at the played iteration (thin), whose sum is the term (bold), its penalty matrix, and the response scale along that feature with the others at ½. Bottom: the training trace for the chosen method and the compared one (each at its default settings), and the ${smoothingMethod === 'gcv' ? 'GCV/UBRE' : 'REML'} criterion for one common λ; with “fixed λ” drag the λ line on it. Gradient descent and SGD take steps in units of 1/L for the curvature L of J at the optimum: above 2 they diverge.`}
+            <NumberField label="n" value={n} onChange={(x) => set({ n: x })} min={50} max={1000} step={10} integer />
+            <NumberField label="seed" value={seed} onChange={(x) => set({ seed: x })} min={1} max={20} integer />
+          </ControlPanel>
+          {termRow(0)}
+          {termRow(1)}
+          {termRow(2)}
+          <ControlPanel title="3 · smoothing" columns={2}>
+            <Choice
+              label="λ chosen by"
+              value={v.smoothing}
+              options={SMOOTHING}
+              onChange={(x) => set({ smoothing: x })}
+            />
+            {fixed && (
+              <NumberField
+                label="log₁₀ λ (every smooth)"
+                value={v.logLambda}
+                onChange={(x) => set({ logLambda: x })}
+                min={-4}
+                max={6}
+                step={0.1}
+              />
+            )}
+          </ControlPanel>
+          <ControlPanel title="4 · training" columns={4}>
+            <Select
+              label="method"
+              value={v.method}
+              options={METHODS}
+              onChange={(x) => set({ method: x })}
+              disabled={constrained}
+            />
+            <NumberField
+              label="max iterations"
+              value={v.steps}
+              onChange={(x) => set({ steps: x })}
+              min={1}
+              max={5000}
+              integer
+              ladder={STEP_LADDER}
+            />
+            {method === 'gradient-descent' && (
+              <NumberField
+                label="step size × L"
+                value={v.gdScale}
+                onChange={(x) => set({ gdScale: x })}
+                min={0.1}
+                max={2.4}
+                step={0.05}
+              />
+            )}
+            {method === 'sgd' && (
+              <NumberField
+                label="batch size"
+                value={v.batch}
+                onChange={(x) => set({ batch: x })}
+                min={1}
+                max={1000}
+                integer
+                ladder={[8, 16, 32, 64, 128]}
+              />
+            )}
+            {method === 'sgd' && (
+              <NumberField
+                label="step size × L"
+                value={v.sgdScale}
+                onChange={(x) => set({ sgdScale: x })}
+                min={0.05}
+                max={2.4}
+                step={0.05}
+              />
+            )}
+            {method === 'adam' && (
+              <NumberField
+                label="log₁₀ learning rate"
+                value={v.logRate}
+                onChange={(x) => set({ logRate: x })}
+                min={-3}
+                max={0}
+                step={0.05}
+              />
+            )}
+            {method === 'lbfgs' && (
+              <NumberField
+                label="memory m"
+                value={v.memory}
+                onChange={(x) => set({ memory: x })}
+                min={1}
+                max={50}
+                integer
+                ladder={[3, 5, 10, 20]}
+              />
+            )}
+            <Select
+              label="compare with"
+              value={v.compare}
+              options={[{ value: 'none' as const, label: 'none' }, ...METHODS]}
+              onChange={(x) => set({ compare: x })}
+              disabled={constrained}
+            />
+          </ControlPanel>
+          <ControlPanel title="5 · view" columns={3}>
+            <Select
+              label="basis and slice of"
+              value={v.term}
+              options={FEATURES.map((q) => ({ value: q, label: FEATURE_LABELS[q] ?? '' }))}
+              onChange={(x) => set({ term: x })}
+            />
+            <Choice
+              label="trace"
+              value={v.trace}
+              options={[
+                { value: 'gap', label: 'J − J*' },
+                { value: 'grad', label: '‖∇J‖' },
+              ]}
+              onChange={(x) => set({ trace: x })}
+            />
+            <Toggle label="partial residuals" value={v.residuals} onChange={(x) => set({ residuals: x })} />
+          </ControlPanel>
+          <ControlPanel title="iterations" columns={1}>
+            <Player controller={playback} stamp={(f) => `iteration ${f}`} />
+          </ControlPanel>
+        </div>
+      }
+      readouts={[
+        { label: 'J', value: f3(J) },
+        { label: 'J − J*', value: f3(J - best) },
+        { label: '‖∇J‖', value: f3(main?.gradNorm[k] ?? Number.NaN) },
+        {
+          label: 'deviance explained',
+          value: run && ctx ? `${(100 * (1 - deviance / run.nullDeviance)).toFixed(1)}%` : '—',
+        },
+        { label: 'EDF per term', value: termEdf.length ? termEdf.map((e) => f3(e)).join(', ') : '—' },
+        ...(main && Number.isFinite(main.stepSize[k] ?? Number.NaN)
+          ? [{ label: 'step size', value: f3(main.stepSize[k] ?? Number.NaN) }]
+          : []),
+        { label: 'λ per smooth', value: lambdaText },
+        ...(run && !fixed ? [{ label: CRITERION_NAME[criterion], value: f3(run.criterion) }] : []),
+        { label: 'AIC (conditional)', value: f3(aic) },
+        { label: 'curvature L', value: run ? f3(run.curvature) : '—' },
+        { label: 'condition number L/μ', value: run ? f3(run.condition) : '—' },
+        { label: METHOD_LABEL[method], value: `${Math.max(0, count - 1)} iterations` },
+        { label: 'converged', value: status },
+        ...(firstConverged >= 0 ? [{ label: 'converged at', value: String(firstConverged) }] : []),
+        ...(constrained ? [{ label: 'methods', value: 'P-IRLS only (shape constraint)' }] : []),
+        ...(running ? [{ label: 'computing', value: 'in a worker…' }] : []),
+        ...(error ? [{ label: 'error', value: error }] : []),
+      ]}
+      caption={`${data.description} Top: each term's partial effect at the played iteration with ± 2 se (the Bayesian covariance scale·(XᵀWX + S_λ)⁻¹ at that β, from omai-engine's fitContext), the partial residuals, and the true effect (ink, dashed) centred on the data as the fit is. Middle: the chosen feature's basis columns weighted by their coefficients at the played iteration (thin), whose sum is the term (ink), its penalty matrix on the centred basis, and the response scale along that feature with the others at ½. Bottom: the training trace of the chosen method and the compared one (at its default settings), and the ${CRITERION_NAME[criterion]} criterion for one common λ; with “fixed λ” drag the λ line on it. Every method starts from the flat start (the intercept at g(ȳ), every other coefficient 0) and minimises J at the same λ: P-IRLS and backfitting solve penalised least-squares problems exactly (gamAlgorithm, backfittingAlgorithm), the rest are omai-engine's gradient descent, SGD, Adam and L-BFGS on J by autodiff. Gradient descent and SGD step in units of 1/L for the curvature L of J at the optimum: above 2 they diverge, and when a λ is large J is badly conditioned (the condition number readout), so they crawl along the flat directions. A shape constraint is solved as a quadratic program inside P-IRLS, so it leaves P-IRLS as the only method. A thin-plate basis costs O(n³) to build.`}
     >
-      <GamCharts
-        effects={effects}
-        basis={basis}
-        j={j}
-        step={current?.t ?? 0}
-        residuals={view.residuals}
-        slice={slice}
-        y={y}
-        traces={traces}
-        marker={marker}
-        traceKind={view.trace}
-        runKey={landed?.key}
-        count={count}
-        profile={profile}
-        profileStale={profileStale}
-        stale={stale}
-        dataKey={dataKey}
-        smoothingMethod={smoothingMethod}
-        logLambda={lambdaStore}
-        setLogLambda={setLogLambda}
-        logLambdas={logLambdas}
-      />
-    </Figure>
-  )
-}
-
-const GamFigure = memo(GamFigureImpl)
-
-type ChartsProps = {
-  effects: {
-    term: number
-    truth: number[]
-    fit: number[] | null
-    upper?: number[]
-    lower?: number[]
-    residuals?: number[]
-    xs?: number[]
-  }[]
-  basis: {
-    lines: number[][]
-    /** The raw B-spline columns, drawn faintly under the weighted ones. */
-    raw: number[][]
-    sum: number[] | null
-    penalty: number[][]
-    index: number[]
-    rawSize: number
-    size: number
-  } | null
-  j: number
-  /** The played iteration (the weighted basis is that iteration's). */
-  step: number
-  residuals: boolean
-  slice: { truth: number[]; fit: number[] | null; xs: number[] }
-  y: number[]
-  traces: { method: GamFitMethod; x: number[]; y: number[] }[]
-  marker: { x: number[]; y: number[] }
-  traceKind: 'gap' | 'grad'
-  runKey: string | undefined
-  count: number
-  profile: number[] | null
-  profileStale: boolean
-  stale: boolean
-  dataKey: string
-  smoothingMethod: SmoothingMethod
-  /** The fixed log₁₀ λ (dragged on the criterion curve), or null when λ is selected. */
-  /** The fixed log₁₀ λ (null when λ is selected), in a store the criterion panel subscribes to. */
-  logLambda: Store<number | null>
-  setLogLambda: (x: number) => void
-  logLambdas: { at: number; label: string }[]
-}
-
-/**
- * The charts, apart from the figure's controls and readouts: memoised on their data, so a control that changes none
- * of it (or a λ drag, which changes only the criterion panel) does not rebuild them.
- */
-const GamCharts = memo(function GamCharts(props: ChartsProps) {
-  const { effects, basis, j, residuals, slice, y, traces, marker, count, stale, dataKey, smoothingMethod } = props
-  const view = { trace: props.traceKind }
-  // ── Axes: held per data and family; refit when the entity changes, not when a parameter moves. ───────────────────
-  const effectAxis = useAxis({ label: 'fⱼ (link scale)', hold: 'initial', key: dataKey })
-  const xAxes = [
-    useAxis({ label: 'x₁', range: [0, 1] }),
-    useAxis({ label: 'x₂', range: [0, 1] }),
-    useAxis({ label: 'x₃', range: [0, 1] }),
-  ]
-  const basisX = useAxis({ label: FEATURE_LABELS[j], range: [0, 1] })
-  // The columns are live layers, which an axis does not fit to, so the range comes from the curves shown: the
-  // weighted columns and their sum reach far beyond the raw basis's [0, 1]. Held as a union while the fit plays.
-  const basisRange = useMemo<[number, number]>(() => {
-    const all = [...(basis?.lines.flat() ?? []), ...(basis?.sum ?? [])]
-    if (!all.length) return [0, 1]
-    const [lo, hi] = [Math.min(...all), Math.max(...all)]
-    const pad = 0.06 * (hi - lo || 1)
-    return [lo - pad, hi + pad]
-  }, [basis])
-  const basisY = useAxis({
-    label: 'basis value',
-    range: basisRange,
-    hold: 'union',
-    key: `${dataKey}|${j}`,
-  })
-  const penaltyX = useAxis({ label: '', nice: false, key: `${j}|${basis?.rawSize}` })
-  const penaltyY = useAxis({ label: '', nice: false, key: `${j}|${basis?.rawSize}` })
-  const responseX = useAxis({ label: `${FEATURE_LABELS[j]} (others at ½)`, range: [0, 1] })
-  const responseY = useAxis({ label: 'y and μ', hold: 'initial', key: `${dataKey}|${j}` })
-  const iterAxis = useAxis({ label: 'iteration', range: [0, Math.max(1, count - 1)] })
-  // Fixed decades, so the traces patch in place (live) as runs land during a drag.
-  const traceY = useAxis({
-    label: view.trace === 'gap' ? 'J − J*' : '‖∇J‖',
-    log: true,
-    range: view.trace === 'gap' ? [1e-16, 100] : [1e-12, 100],
-    key: view.trace,
-  })
-
-  return (
-    <Dashboard>
-      <DashboardRow ratio={1.1} minHeight={210}>
-        <DashboardCell>
-          <Plots cols={3}>
-            {effects.map((e, q) => (
-              <Plot
-                key={q}
-                x={xAxes[q]}
-                y={effectAxis}
-                legend={q === 0}
-                title={`${FEATURE_LABELS[q]}: ${SHAPE_NAMES[q]}${e.term < 0 ? ' (off)' : ''}`}
-              >
-                {e.fit && residuals && (
-                  <Points name="partial residuals" x={e.xs!} y={e.residuals!} muted size={3} live />
-                )}
-                {e.fit && (
-                  <Area
-                    name="± 2 se"
-                    x={GRID_X}
-                    y={e.upper!}
-                    base={e.lower!}
-                    slot={q}
-                    opacity={0.2}
-                    line={false}
-                    stale={stale}
-                    live
-                  />
-                )}
-                <Curve name="true effect" x={GRID_X} y={e.truth} emphasis dashed />
-                {e.fit && <Curve name="fitted effect" x={GRID_X} y={e.fit} slot={q} stale={stale} live />}
-              </Plot>
-            ))}
-          </Plots>
-        </DashboardCell>
-      </DashboardRow>
-      <DashboardRow ratio={1} minHeight={200}>
-        <DashboardCell ratio={1.5}>
-          <Plot
-            x={basisX}
-            y={basisY}
-            title={
-              !basis
-                ? `basis of ${FEATURE_LABELS[j]}: not a smooth`
-                : `${FEATURE_LABELS[j]}: basis columns × β at iteration ${props.step}${props.step === 0 ? ' (β = 0: press play)' : ''}`
+      <div className="flex flex-col gap-2">
+        <Equation>
+          {tex`\begin{aligned} g(\mu) &= ${live(intercept, { digits: 3 })} + ${etaTex}, \qquad f_j = B_j\beta_j \\ J(\beta) &= \tfrac{1}{2n}\Big[D(\beta) + \textstyle\sum_j \lambda_j\,\beta_j^\top S_j\beta_j\Big] = \tfrac{1}{${2 * nObs}}\big[${live(deviance, { digits: 4 })} + ${live(penalty, { digits: 3 })}\big] = ${live(J, { digits: 5, strong: true })} \end{aligned}`}
+        </Equation>
+        <div className="grid gap-2 md:grid-cols-3">
+          {FEATURES.map((q) => (
+            <div key={q} className="min-w-0">
+              <ResponsiveChart aspect={240 / 210} build={buildEffect(q)} group="gam-showcase-effects" />
+            </div>
+          ))}
+        </div>
+        <div className="grid gap-2 md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1.2fr)]">
+          <ResponsiveChart aspect={1.5} build={buildBasis} />
+          <ResponsiveChart aspect={1} build={buildPenalty} />
+          <ResponsiveChart aspect={1.2} build={buildSlice} />
+        </div>
+        <div className="grid gap-2 md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+          <ResponsiveChart aspect={2.4} narrowAspect={1.6} build={buildTrace} />
+          <ResponsiveChart
+            aspect={1.5}
+            narrowAspect={1.4}
+            build={buildCriterion}
+            overlay={
+              fixed ? (
+                <DraggableLine
+                  axis="x"
+                  value={v.logLambda}
+                  onChange={(x) => set({ logLambda: Math.max(-4, Math.min(6, Math.round(x * 20) / 20)) })}
+                  min={-4}
+                  max={6}
+                  step={0.05}
+                  label="λ"
+                />
+              ) : undefined
             }
-            legend={false}
-          >
-            {basis?.lines.map((c, i) => (
-              <Curve key={i} name={`column ${i + 1}`} x={GRID_X} y={c} slot={j} thin live />
-            ))}
-            {basis?.sum && <Curve name="sum: fⱼ" x={GRID_X} y={basis.sum} emphasis live />}
-          </Plot>
-        </DashboardCell>
-        <DashboardCell aspect="square">
-          {basis ? (
-            <Plot x={penaltyX} y={penaltyY} title="penalty S (raw)">
-              <Raster x={basis.index} y={basis.index} z={basis.penalty} scale="diverging" valueLabel="S" />
-            </Plot>
-          ) : (
-            <div />
-          )}
-        </DashboardCell>
-        <DashboardCell ratio={1.2}>
-          <Plot x={responseX} y={responseY} title="response scale">
-            <Points name="data" x={slice.xs} y={y} muted size={3} />
-            <Curve name="true mean" x={GRID_X} y={slice.truth} emphasis dashed />
-            {slice.fit && <Curve name="fitted mean" x={GRID_X} y={slice.fit} slot={j} stale={stale} live />}
-          </Plot>
-        </DashboardCell>
-      </DashboardRow>
-      <DashboardRow ratio={0.9} minHeight={180}>
-        <DashboardCell ratio={1.6}>
-          <Plot x={iterAxis} y={traceY} title="training trace">
-            {traces.map((t) => (
-              <Curve
-                key={t.method}
-                name={METHOD_LABEL[t.method]}
-                x={t.x}
-                y={t.y}
-                slot={METHOD_SLOT[t.method]}
-                showPoints={t.x.length <= 60}
-                stale={stale}
-                live
-              />
-            ))}
-            <Points name="this iteration" x={marker.x} y={marker.y} emphasis live />
-          </Plot>
-        </DashboardCell>
-        <DashboardCell>
-          <CriterionPlot
-            profile={props.profile}
-            profileStale={props.profileStale}
-            smoothingMethod={smoothingMethod}
-            dataKey={dataKey}
-            logLambda={props.logLambda}
-            setLogLambda={props.setLogLambda}
-            logLambdas={props.logLambdas}
           />
-        </DashboardCell>
-      </DashboardRow>
-    </Dashboard>
+        </div>
+      </div>
+    </FigureFrame>
   )
-})
-
-const CriterionPlot = memo(function CriterionPlot({
-  profile,
-  profileStale,
-  smoothingMethod,
-  dataKey,
-  logLambda,
-  setLogLambda,
-  logLambdas,
-}: Pick<
-  ChartsProps,
-  'profile' | 'profileStale' | 'smoothingMethod' | 'dataKey' | 'logLambda' | 'setLogLambda' | 'logLambdas'
->) {
-  const at = useSyncExternalStore(logLambda.subscribe, logLambda.get, logLambda.get)
-  const lamAxis = useAxis({ label: 'log₁₀ λ (every smooth)', range: [-4, 6] })
-  const critAxis = useAxis({
-    label: smoothingMethod === 'gcv' ? 'GCV / UBRE' : 'REML criterion',
-    key: `${dataKey}|${smoothingMethod === 'gcv'}`,
-  })
-  return (
-    <Plot x={lamAxis} y={critAxis} title={`${smoothingMethod === 'gcv' ? 'GCV / UBRE' : 'REML'} against a common λ`}>
-      {profile && <Curve name="criterion" x={PROFILE_LOG10} y={profile} slot={6} stale={profileStale} />}
-      {at !== null ? (
-        <Handle kind="x" at={at} label="λ" onDrag={setLogLambda} />
-      ) : (
-        logLambdas.map((l, q) => <Annotation key={q} x={l.at} text={l.label} dashed />)
-      )}
-    </Plot>
-  )
-})
+}

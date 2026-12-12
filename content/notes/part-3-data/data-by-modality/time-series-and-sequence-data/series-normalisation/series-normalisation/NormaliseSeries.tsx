@@ -1,12 +1,14 @@
-import { useMemo } from 'react'
-import { Annotation, choice, Curve, Figure, int, Plot, Readout, useAxis, useFigureState } from 'aifn-render'
-import { stream } from 'aifn-compute/foundation/random'
-import { tensor, toFlat } from 'aifn-compute/foundation/tensor'
-import { seasonalSeries } from 'aifn-methods/data/synthetic'
-import { standardScaler } from 'aifn-methods/learning/preprocessing'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, referenceLines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { standardScaler } from 'omai-engine/learn/preprocessing'
+import { Generator, keyFromPath } from 'omai-engine/random'
+import { tensor, toFlat } from 'omai-engine/tensor'
 
 const N = 120
 const TRAIN = 84
+const PERIOD = 12
 const SERIES = [
   { name: 'large store', level: 1000, amplitude: 200, trend: 4, noise: 40 },
   { name: 'medium store', level: 120, amplitude: 30, trend: -0.3, noise: 8 },
@@ -31,30 +33,21 @@ function scaled(fit: number[], apply: number[]) {
   )
 }
 
+/**
+ * Monthly sales y_t = level + trend · t + amplitude · sin(2πt / 12) + noise · z_t, with z_t standard normal draws seeded
+ * by the seed and the store.
+ */
+function sales(seed: number, k: number): number[] {
+  const { level, amplitude, trend, noise } = SERIES[k]
+  const z = toFlat(new Generator(keyFromPath(0, 'normalise', seed, k)).normal([N]))
+  return z.map((e, t) => level + trend * t + amplitude * Math.sin((2 * Math.PI * t) / PERIOD) + noise * e)
+}
+
 /** Three series of very different size, put on one scale in four ways. */
 export function NormaliseSeries() {
-  const state = useFigureState({
-    mode: choice(MODES, 'raw', { label: 'normalisation' }),
-    window: int(24, { ge: 4, le: 60, suggestions: [12, 24, 48], label: 'window length L (per window)' }),
-    seed: int(1, { ge: 1, le: 999, label: 'seed' }),
-  })
-  const { mode, window, seed } = state
-  const raw = useMemo(
-    () =>
-      SERIES.map(({ level, amplitude, trend, noise }, k) =>
-        toFlat(
-          seasonalSeries(stream(`normalise/${seed}/${k}`), {
-            n: N,
-            period: 12,
-            level,
-            amplitudes: [amplitude],
-            trend,
-            noise,
-          }).y,
-        ),
-      ),
-    [seed],
-  )
+  const { values, set } = useParams({ mode: 'raw' as Mode, window: 24, seed: 1 })
+  const { mode, window, seed } = values
+  const raw = useMemo(() => SERIES.map((_, k) => sales(seed, k)), [seed])
   const view = useMemo(() => {
     const t = Array.from({ length: N }, (_, i) => i)
     const transform: Record<Mode, () => number[][]> = {
@@ -83,32 +76,60 @@ export function NormaliseSeries() {
     })
     return { t, ys, beyond }
   }, [raw, mode, window])
-  const tAxis = useAxis({ label: 'month t', range: [0, N] })
-  const yAxis = useAxis({ label: mode === 'raw' ? 'sales' : 'normalised value', key: mode })
+  const tk = useTokens()
+  const build = useCallback(
+    (fig: Figure) => {
+      const slots = [tk.tab0, tk.tab1, tk.tab2]
+      return cartesian(
+        [
+          lines(SERIES.map((s, k) => ({ name: s.name, x: view.t, y: view.ys[k], colour: slots[k] }))),
+          referenceLines({ x: [{ value: TRAIN, label: 'training | test' }] }, { colour: tk.muted, dash: 'dashed' }),
+        ],
+        {
+          figure: fig,
+          x: { label: 'month t', limits: [0, N] },
+          y: { label: mode === 'raw' ? 'sales' : 'normalised value' },
+        },
+      )
+    },
+    [view, mode, tk],
+  )
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Putting series of different sizes on one scale"
-      state={state}
-      hoverReadout={false}
       caption={`Monthly sales of three stores that differ in size by a factor of about a hundred, each with a yearly season and its own trend. The first ${TRAIN} months are the training stretch and the rest the test stretch. Raw, the small stores are flat lines at the bottom. A global standardisation uses one mean and scale for all three and leaves them as different as before. Per-series standardisation, fitted on each series' training stretch, puts all three on one scale; the two stores whose trend keeps rising then leave their training range in the test stretch. Per-window standardisation rescales every window by its own mean and standard deviation, so each window starts from the same scale and level whatever the trend has done; the level and scale it removes must be restored to the forecasts.`}
-      readouts={
+      controls={
         <>
-          {SERIES.map((s, k) => (
-            <Readout
-              key={s.name}
-              label={`${s.name}: test months outside the training range`}
-              value={`${Math.round(100 * view.beyond[k])}%`}
-            />
-          ))}
+          <Select label="normalisation" value={mode} options={MODES} onChange={(v) => set({ mode: v })} />
+          <NumberField
+            label="window length L (per window)"
+            value={window}
+            onChange={(v) => set({ window: v })}
+            min={4}
+            max={60}
+            integer
+            ladder={[12, 24, 48]}
+            slider={false}
+          />
+          <NumberField
+            label="seed"
+            value={seed}
+            onChange={(v) => set({ seed: v })}
+            min={1}
+            max={999}
+            integer
+            slider={false}
+          />
         </>
       }
+      readouts={SERIES.map((s, k) => ({
+        label: `${s.name}: test months outside the training range`,
+        value: `${Math.round(100 * view.beyond[k])}%`,
+      }))}
     >
-      <Plot x={tAxis} y={yAxis}>
-        {SERIES.map((s, k) => (
-          <Curve key={s.name} name={s.name} x={view.t} y={view.ys[k]} slot={k} />
-        ))}
-        <Annotation x={TRAIN} text="training | test" dashed />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

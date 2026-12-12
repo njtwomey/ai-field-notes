@@ -1,28 +1,178 @@
 ---
 title: 'Regularised generalised linear models'
 kind: technique
-summary: 'Ridge, lasso and elastic-net penalties added to a GLM log-likelihood handle many or correlated inputs. Penalised IRLS fits ridge; coordinate descent on the IRLS quadratic approximation traces the lasso path, with $\lambda$ chosen by cross-validated deviance.'
-tags: [generalised-linear-models, regularisation, sparsity]
-aliases: ['penalised GLM', 'glmnet', 'L1-regularised logistic regression', 'sparse logistic regression']
+summary: 'A regularised GLM maximises the log-likelihood minus a ridge, lasso or elastic-net penalty on the coefficients. Each IRLS step becomes a penalised weighted least-squares problem solved by coordinate descent, traced along a path of penalties and tuned by cross-validated deviance.'
+tags: [generalised-linear-models, regularisation, sparsity, worked-example]
+aliases: ['penalised GLM', 'glmnet', 'L1-regularised logistic regression', 'sparse logistic regression', 'penalised logistic regression', 'lasso logistic regression']
 requires: [generalised-linear-model, iteratively-reweighted-least-squares, elastic-net]
-related: [penalised-cox-regression, lasso, coordinate-descent, cross-validation, group-lasso-and-structured-sparsity]
-references: []
-status: stub
-updated: 2026-10-17
+related: [lasso, ridge-regression, coordinate-descent, cross-validation, one-standard-error-rule, penalised-cox-regression, group-lasso-and-structured-sparsity, bayesian-logistic-regression, proximal-gradient-methods]
+references: [friedman2010, tibshirani1996, zou2005, hastie2015sparsity, mccullagh1989]
+status: draft
+updated: 2026-12-05
 ---
 
+import { GlmLassoPath } from './GlmLassoPath'
+
 <Definition>
-To be written.
+A **regularised generalised linear model** estimates the coefficients $\betavec \in \reals^p$ of a
+<NoteLink to="generalised-linear-model">generalised linear model</NoteLink> by minimising the average negative
+log-likelihood plus a penalty on $\betavec$. The elastic-net penalty
+$\lambda\brack{\alpha\norm{\betavec}_1 + \tfrac{1 - \alpha}{2}\norm{\betavec}_2^2}$ has strength $\lambda \ge 0$ and L1
+share $\alpha \in [0, 1]$: $\alpha = 0$ is ridge, $\alpha = 1$ the lasso. The fit runs
+<NoteLink to="iteratively-reweighted-least-squares">IRLS</NoteLink> with <NoteLink to="coordinate-descent">coordinate
+descent</NoteLink> inside each step <Cite id="friedman2010" />.
 </Definition>
 
 ## Problem
 
+Maximum likelihood for a <Gloss name="glm" /> has three failure modes that a penalty repairs.
+
+- **Variance.** With many features or correlated features, $\hat\betavec$ is unbiased only asymptotically and its
+  variance $\phi(\Xmat^\top\Wmat\Xmat)^{-1}$ is large when $\Xmat^\top\Wmat\Xmat$ is nearly singular. Here $\Xmat$ is
+  the $n \times p$ design matrix and $\Wmat$ the diagonal matrix of IRLS weights at the fit.
+- **Non-existence.** For binary data that a hyperplane separates, the log-likelihood increases without bound as
+  $\norm{\betavec}_2 \to \infty$, so no maximum exists. With more features than observations, separation is almost
+  certain.
+- **No selection.** Every coefficient of the maximum-likelihood fit is non-zero, so the model does not say which
+  features matter.
+
+The same three problems arise in <NoteLink to="linear-regression">least squares</NoteLink>, where
+<NoteLink to="ridge-regression">ridge regression</NoteLink>, the <NoteLink to="lasso">lasso</NoteLink> and the
+<NoteLink to="elastic-net">elastic net</NoteLink> address them. A regularised GLM keeps those penalties and replaces the
+squared-error loss by the family's deviance.
+
 ## Mechanism
 
-## Worked example
+**Objective.** For responses $y_1, \dots, y_n$ with means $\mu_i = g^{-1}(\beta_0 + \xvec_i^\top\betavec)$, minimise
+
+$$
+\frac{1}{2n} D(\beta_0, \betavec) + \lambda\brack{\alpha\norm{\betavec}_1 + \frac{1 - \alpha}{2}\norm{\betavec}_2^2},
+$$
+
+where $D$ is the <NoteLink to="deviance-and-generalised-linear-model-diagnostics">deviance</NoteLink>. For a family
+with dispersion $\phi = 1$, $D/2$ equals the negative log-likelihood up to a constant, so this is the penalised
+average negative log-likelihood. The intercept $\beta_0$ is not penalised: penalising it would pull the fitted mean
+away from the observed mean. The features are standardised to mean 0 and variance 1 before fitting, because the
+penalty treats a unit change of every coefficient alike.
+
+**Ridge by <NoteLink to="penalised-iteratively-reweighted-least-squares">penalised IRLS</NoteLink>.** With $\alpha = 0$
+the objective is smooth. Each IRLS step replaces the negative log-likelihood by its quadratic approximation at the
+current coefficients, which is a <NoteLink to="heteroscedastic-regression">weighted least-squares</NoteLink> loss in the
+working response $z_i = \eta_i + (y_i - \mu_i)\,d\eta_i/d\mu_i$ with weights $w_i = (d\mu_i/d\eta_i)^2/V(\mu_i)$. Adding
+the ridge term gives the update
+
+$$
+\betavec^{(t+1)} = \paren{\Xmat^\top\Wmat\Xmat + n\lambda\,\eye}^{-1}\Xmat^\top\Wmat\zvec
+$$
+
+for centred features, the IRLS update with $n\lambda$ added to the diagonal. The added diagonal makes the system
+solvable for any data, separable or not.
+
+**Lasso and elastic net by coordinate descent.** With $\alpha > 0$ the penalty is not differentiable at 0, so the
+penalised weighted least-squares problem has no closed form. It is solved one coordinate at a time. Write
+$r_i^{(j)} = z_i - \beta_0 - \sum_{k \ne j} x_{ik}\beta_k$ for the partial residual without feature $j$. Minimising over
+$\beta_j$ alone gives
+
+$$
+\beta_j \leftarrow \frac{S\paren{\frac{1}{n}\sum_i w_i x_{ij} r_i^{(j)},\ \lambda\alpha}}{\frac{1}{n}\sum_i w_i x_{ij}^2 +
+\lambda(1 - \alpha)},
+\qquad S(u, \gamma) = \sgn(u)\max(\abs{u} - \gamma, 0).
+$$
+
+$S$ is the <NoteLink to="proximal-gradient-methods">soft-thresholding operator</NoteLink>: a coordinate whose weighted
+correlation with the partial residual is at most $\lambda\alpha$ in absolute value is set exactly to zero. Sweeps over
+$j = 1, \dots, p$ repeat until the coefficients stop changing; then the weights and working response are recomputed, and
+the outer IRLS loop continues. This is a proximal Newton method: the inner problem is the exact minimiser of the
+quadratic model plus the penalty <Cite id="friedman2010" />.
+
+**The largest useful penalty.** At $\betavec = \zeros$ the intercept-only fit has $\mu_i = \bar y$. For a canonical link
+the gradient of $D/(2n)$ with respect to $\beta_j$ there is $-\frac{1}{n}\sum_i x_{ij}(y_i - \bar y)$. The optimality
+condition of the lasso at $\betavec = \zeros$ is that every such gradient lies in $[-\lambda\alpha, \lambda\alpha]$, so
+all coefficients are zero exactly when $\lambda$ is at least
+
+$$
+\lambda_{\max} = \frac{1}{\alpha}\max_j \abs{\frac{1}{n}\sum_{i=1}^n x_{ij}(y_i - \bar y)}.
+$$
+
+**Path and tuning.** The fit is computed on a decreasing grid of about 100 values from $\lambda_{\max}$ to
+$10^{-3}\lambda_{\max}$, each started from the previous solution. Neighbouring solutions are close, so a warm start
+needs few iterations and the whole path costs a few times one fit <Cite id="friedman2010" />. $\lambda$ is chosen by
+<NoteLink to="cross-validation">$K$-fold cross-validation</NoteLink> with the held-out deviance per observation as the
+loss. Two choices are common: the $\lambda$ with the smallest mean deviance, and the largest $\lambda$ whose mean is
+within one <NoteLink to="standard-error">standard error</NoteLink> of that minimum (the
+<NoteLink to="one-standard-error-rule">one-standard-error rule</NoteLink>), which gives a sparser model whose estimated
+deviance is statistically indistinguishable from the minimum's.
+
+<GlmLassoPath />
+
+## Worked example: one coordinate step and the path
+
+Six binary outcomes with two centred features:
+
+| $i$ | 1 | 2 | 3 | 4 | 5 | 6 |
+| --- | --- | --- | --- | --- | --- | --- |
+| $x_{i1}$ | $-2$ | $-1$ | 0 | 0 | 1 | 2 |
+| $x_{i2}$ | 1 | $-1$ | 1 | $-1$ | 1 | $-1$ |
+| $y_i$ | 0 | 0 | 1 | 0 | 1 | 1 |
+
+Fit a lasso <NoteLink to="logistic-regression">logistic regression</NoteLink> ($\alpha = 1$).
+
+1. **Largest penalty.** $\bar y = 0.5$. The correlations are
+   $\frac{1}{6}\sum_i x_{i1}(y_i - 0.5) = \frac{1}{6}(1 + 0.5 + 0 + 0 + 0.5 + 1) = 0.5$ and
+   $\frac{1}{6}\sum_i x_{i2}(y_i - 0.5) = \frac{1}{6}(1.0) = 0.167$. So $\lambda_{\max} = 0.5$, and $x_1$ enters the
+   model first as $\lambda$ falls.
+2. **First IRLS step at $\lambda = 0.25$.** Start from $\betavec = \zeros$ and
+   $\beta_0 = \operatorname{logit}(0.5) = 0$. Every $\mu_i = 0.5$, so every weight is $w_i = \mu_i(1 - \mu_i) = 0.25$
+   and the working response is $z_i = (y_i - 0.5)/0.25 = \pm 2$.
+3. **Coordinate 1.** The numerator is $S(\frac{1}{6}\sum_i 0.25\, x_{i1} z_i,\ 0.25) = S(0.5, 0.25) = 0.25$. The
+   denominator is $\frac{1}{6}\sum_i 0.25\, x_{i1}^2 = 0.25 \times 10/6 = 0.417$. So $\beta_1 = 0.25/0.417 = 0.60$.
+4. **Coordinate 2.** The partial residual removes $0.60\, x_{i1}$. Since $\frac{1}{6}\sum_i x_{i1}x_{i2} = -1/3$, the
+   numerator's argument is $0.167 - 0.60 \times 0.25 \times (-1/3) = 0.217$. That is below $\lambda = 0.25$, so
+   $\beta_2 = S(0.217, 0.25) = 0$.
+5. **Convergence.** Further IRLS steps reweight the observations; the engine's fit converges to $\hat\beta_1 = 0.674$,
+   $\hat\beta_2 = 0$. At $\lambda = 0.1$ both features are active, $\hat\betavec = (1.479, 0.798)$, and at
+   $\lambda = 0.05$ they grow to $(2.105, 1.485)$.
+
+The data are separable: $2x_1 + 1.4x_2$ is positive for every $y = 1$ and negative for every $y = 0$. The
+unpenalised estimate does not exist, and the coefficients grow without bound as $\lambda \to 0$. Every $\lambda > 0$
+gives a finite fit.
 
 ## Cost
 
+One coordinate sweep costs $O(np)$ for $n$ observations and $p$ features, or $O(p^2)$ per sweep after forming the
+weighted Gram matrix once per IRLS step when $n \gg p$. Coordinates that are zero and stay zero cost almost nothing
+after the first check, so sparse solutions are cheap. A path of 100 penalties with warm starts typically costs a small
+multiple of one unpenalised fit, and $K$-fold cross-validation multiplies that by $K + 1$. Ridge alone can use the
+direct solve, $O(np^2 + p^3)$ per IRLS step, or an <Gloss name="svd" /> of the weighted design.
+
 ## Trade-offs
 
+- **Lasso, ridge or elastic net.** The lasso selects features but picks one of a group of strongly correlated ones
+  somewhat arbitrarily. Ridge keeps all of them and shrinks them together. The elastic net with $\alpha$ between 0.1 and
+  0.9 selects groups of correlated features together <Cite id="zou2005" />.
+- **Bias.** The penalty shrinks the selected coefficients towards zero. Refitting the selected features without a
+  penalty, or with a smaller one (the <NoteLink to="adaptive-lasso-and-sparse-recovery">relaxed lasso</NoteLink>),
+  reduces the bias at the cost of variance.
+- **Bayesian reading.** The penalised estimate is the posterior mode under a prior on $\betavec$: Gaussian for ridge,
+  Laplace for the lasso <Cite id="tibshirani1996" />. A full posterior, as in
+  <NoteLink to="bayesian-logistic-regression">Bayesian logistic regression</NoteLink>, also gives uncertainty.
+- **Other penalties.** The same IRLS outer loop takes group penalties
+  (<NoteLink to="group-lasso-and-structured-sparsity">group lasso</NoteLink>), and the same coordinate scheme fits
+  <NoteLink to="penalised-cox-regression">penalised Cox regression</NoteLink> and penalised multinomial models
+  <Cite id="hastie2015sparsity" />.
+- **Practice.** glmnet implements this path algorithm. scikit-learn's `LogisticRegression`
+  minimises $C\sum_i \text{loss}_i + \frac12\norm{\betavec}_2^2$, so its $C$ corresponds to $1/(n\lambda)$.
+
 ## Pitfalls
+
+- **Unstandardised features.** A feature measured in larger units gets a smaller coefficient and so a smaller
+  penalty. Standardise, and report coefficients on the original scale afterwards.
+- **Inference after selection.** Wald standard errors and p-values computed on the selected features as if they had
+  been chosen in advance are too small. The selection used the same data.
+- **Selection is unstable.** Under correlated features, small changes in the data change which features enter. The
+  lasso's selection is a prediction device, not evidence that the omitted features have no effect.
+- **The deviance curve is flat near its minimum.** Cross-validated deviance changes little over a range of $\lambda$,
+  and the minimiser varies from one fold assignment to another. The one-standard-error rule trades a negligible increase
+  in estimated deviance for a smaller model.
+- **Exposure and offsets.** A count model with exposure needs the offset $\log t_i$ inside the linear predictor, not as
+  a penalised feature; see <NoteLink to="poisson-regression">Poisson regression</NoteLink>.

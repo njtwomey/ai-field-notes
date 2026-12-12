@@ -1,23 +1,25 @@
-import { useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
+import palette from '@design/palette.json'
+import { cartesian, heatmap, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  choice,
-  Figure,
-  float,
-  formatNumber,
-  Handle,
-  int,
-  Plot,
-  Raster,
-  Readout,
-  seriesLayers,
-  type SeriesSpec,
-  slider,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
+  chain,
+  Choice,
+  DraggablePoints,
+  FigureFrame,
+  inBox,
+  NumberField,
+  onGrid,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { keyFromPath, Generator } from 'omai-engine/random'
+import { numericTarget, randomWalkMetropolis, sampleChain } from 'omai-engine/sampling'
+import { item, linspace, toFlat } from 'omai-engine/tensor'
+import { useHeldRange } from '../../_shared/figure'
 import { effectiveSampleSize, splitRhat } from '../../_shared/mcmc'
-import { linspace, toFlat } from 'aifn-compute/foundation/tensor'
-import { normal, stream, uniform } from 'aifn-compute/foundation/random'
 
 type Target = 'banana' | 'bimodal'
 type Starts = 'same' | 'spread'
@@ -42,85 +44,76 @@ const logDensity: Record<Target, (x: number, y: number) => number> = {
 
 const TRUE_MEAN: Record<Target, [number, number]> = { banana: [0, 0], bimodal: [0, 1.5] }
 
+/** One random-walk Metropolis chain of `n` draws from `start`, with Gaussian proposals of standard deviation `scale`. */
 function runChain(target: Target, start: [number, number], scale: number, n: number, seed: number) {
   const lp = logDensity[target]
-  const g = stream(seed)
-  let [x, y] = start
-  let cur = lp(x, y)
+  const kernel = randomWalkMetropolis(
+    numericTarget((p) => lp(p[0] ?? 0, p[1] ?? 0), 2),
+    { scale },
+  )
+  const r = sampleChain(kernel, start, { key: keyFromPath(0, seed), numDraws: n })
   const xs: number[] = []
   const ys: number[] = []
-  let accepted = 0
-  for (let t = 0; t < n; t++) {
-    const px = x + scale * normal(g)
-    const py = y + scale * normal(g)
-    const prop = lp(px, py)
-    // Symmetric proposal, so the Hastings ratio is the ratio of target densities.
-    if (Math.log(Math.max(uniform(g), 1e-300)) < prop - cur) {
-      x = px
-      y = py
-      cur = prop
-      accepted++
-    }
-    xs.push(x)
-    ys.push(y)
+  for (let i = 0; i < n; i++) {
+    xs.push(r.draws[2 * i] ?? NaN)
+    ys.push(r.draws[2 * i + 1] ?? NaN)
   }
-  return { xs, ys, rate: accepted / n }
+  const accepted = r.stats.accepted
+  return { xs, ys, rate: accepted ? accepted.reduce((a, b) => a + b, 0) / n : 0 }
 }
 
 /** Spread-out starts: seeded points across the plotted box, the same for every seed of the chains themselves. */
 function spreadStarts(n: number): [number, number][] {
-  const g = stream(97)
-  return Array.from({ length: n }, () => [-4.5 + 9 * uniform(g), -2.5 + 8 * uniform(g)])
+  const g = new Generator(97)
+  return Array.from({ length: n }, () => [-4.5 + 9 * item(g.uniform([])), -2.5 + 8 * item(g.uniform([]))])
 }
 
+const TARGETS: { value: Target; label: string }[] = [
+  { value: 'banana', label: 'banana' },
+  { value: 'bimodal', label: 'two modes' },
+]
+const STARTS: { value: Starts; label: string }[] = [
+  { value: 'same', label: 'one shared start' },
+  { value: 'spread', label: 'spread across the plot' },
+]
+
 export function MetropolisExplorer() {
-  const state = useFigureState({
-    target: choice<Target>(
-      [
-        { value: 'banana', label: 'banana' },
-        { value: 'bimodal', label: 'two modes' },
-      ],
-      'banana',
-      { label: 'target' },
-    ),
-    scale: float(1, { min: 0.05, max: 5, step: 0.05, label: 'proposal scale σ' }),
-    chains: int(4, { min: 1, max: 20, step: 1, label: 'chains', format: (v) => String(v) }),
-    starts: choice<Starts>(
-      [
-        { value: 'same', label: 'one shared start' },
-        { value: 'spread', label: 'spread across the plot' },
-      ],
-      'same',
-      { label: 'starting points' },
-    ),
-    iterations: int(3000, { min: 500, max: 6000, step: 500, label: 'iterations', format: (v) => String(v) }),
-    seed: int(1, { min: 1, max: 30, step: 1, label: 'random seed' }),
-    sx: slider(-5, 5, 3.5, { step: 0.05, onChart: true }),
-    sy: slider(-3, 6, -2, { step: 0.05, onChart: true }),
+  const t = useTokens()
+  const { values, set } = useParams({
+    target: 'banana' as Target,
+    scale: 1,
+    chains: 4,
+    starts: 'same' as Starts,
+    iterations: 3000,
+    seed: 1,
+    sx: 3.5,
+    sy: -2,
   })
 
-  const z = useMemo(() => {
-    const lp = logDensity[state.target]
+  const surface = useMemo(() => {
+    const lp = logDensity[values.target]
     const raw = GY.map((y) => GX.map((x) => lp(x, y)))
     const top = Math.max(...raw.flat())
-    return raw.map((row) => row.map((v) => Math.exp(v - top)))
-  }, [state.target])
+    const z = raw.map((row) => row.map((v) => Math.exp(v - top)))
+    return heatmap(z, { x: GX, y: GY, ramp: palette.sequential, label: 'density (peak = 1)' })
+  }, [values.target])
 
   // Each chain has its own seed; with spread starts each also has its own starting point.
   const runs = useMemo(() => {
     const origins: [number, number][] =
-      state.starts === 'same'
-        ? Array.from({ length: state.chains }, () => [state.sx, state.sy])
-        : spreadStarts(state.chains)
+      values.starts === 'same'
+        ? Array.from({ length: values.chains }, () => [values.sx, values.sy])
+        : spreadStarts(values.chains)
     return origins.map((o, k) => ({
       start: o,
-      ...runChain(state.target, o, state.scale, state.iterations, state.seed * 1000 + k),
+      ...runChain(values.target, o, values.scale, values.iterations, values.seed * 1000 + k),
     }))
-  }, [state.target, state.starts, state.chains, state.sx, state.sy, state.scale, state.iterations, state.seed])
+  }, [values.target, values.starts, values.chains, values.sx, values.sy, values.scale, values.iterations, values.seed])
 
   const stats = useMemo(() => {
     // Diagnostics on the second half of every chain, after a burn-in of half the run.
-    const half = Math.floor(state.iterations / 2)
+    // Diagnostics on the second half of every chain, after a burn-in of half the run.
+    const half = Math.floor(values.iterations / 2)
     const bx = runs.map((r) => r.xs.slice(half))
     const by = runs.map((r) => r.ys.slice(half))
     const pooled = (v: number[][]) => v.flat().reduce((a, b) => a + b, 0) / (v.length * v[0].length)
@@ -134,97 +127,153 @@ export function MetropolisExplorer() {
       rhat: Math.max(splitRhat(bx), splitRhat(by)),
       rate: runs.reduce((a, r) => a + r.rate, 0) / runs.length,
     }
-  }, [runs, state.iterations])
+  }, [runs, values.iterations])
 
   const many = runs.length > 1
-  const overlay: SeriesSpec[] = useMemo(() => {
-    const perChain = Math.max(1, Math.floor(SHOWN / runs.length))
-    const stride = Math.max(1, Math.ceil(state.iterations / perChain))
-    const px: number[] = []
-    const py: number[] = []
-    for (const r of runs)
-      for (let i = 0; i < r.xs.length; i += stride) {
-        px.push(r.xs[i])
-        py.push(r.ys[i])
-      }
-    return [
-      { name: 'samples', type: 'scatter', x: px, y: py, slot: 1 },
-      ...runs.map((r): SeriesSpec => ({
-        name: many ? `first ${PATH} steps of each chain` : `first ${PATH} steps`,
-        type: 'line',
-        x: [r.start[0], ...r.xs.slice(0, PATH)],
-        y: [r.start[1], ...r.ys.slice(0, PATH)],
-        slot: 3,
-        thin: many,
-      })),
-    ]
-  }, [runs, state.iterations, many])
-
-  const trace: SeriesSpec[] = useMemo(() => {
-    const stride = Math.max(1, Math.ceil(state.iterations / TRACE_POINTS))
-    return runs.map((r) => {
-      const idx = r.xs.map((_, i) => i).filter((i) => i % stride === 0)
-      return {
-        name: many ? 'x₁ of each chain' : 'x₁',
-        type: 'line',
-        x: idx.map((i) => i + 1),
-        y: idx.map((i) => r.xs[i]),
-        slot: 0,
-        thin: many,
-      }
-    })
-  }, [runs, state.iterations, many])
-
-  const handles: Handle[] | undefined =
-    state.starts === 'spread'
-      ? undefined
-      : [
-          {
-            kind: 'point',
-            at: [state.sx, state.sy],
-            label: 'start',
-            onDrag: ([x, y]) => {
-              state.set('sx', x)
-              state.set('sy', y)
+  const buildDensity = useCallback(
+    (fig: Figure) => {
+      const perChain = Math.max(1, Math.floor(SHOWN / runs.length))
+      const stride = Math.max(1, Math.ceil(values.iterations / perChain))
+      const px: number[] = []
+      const py: number[] = []
+      for (const r of runs)
+        for (let i = 0; i < r.xs.length; i += stride) {
+          px.push(r.xs[i])
+          py.push(r.ys[i])
+        }
+      return cartesian(
+        [
+          surface,
+          points([{ name: 'samples', x: px, y: py, colour: t.tab1, size: 4 }]),
+          lines([
+            {
+              // Every chain's first steps as one curve, broken between chains, so the legend lists it once.
+              name: many ? `first ${PATH} steps of each chain` : `first ${PATH} steps`,
+              x: runs.flatMap((r) => [r.start[0], ...r.xs.slice(0, PATH), NaN]),
+              y: runs.flatMap((r) => [r.start[1], ...r.ys.slice(0, PATH), NaN]),
+              colour: t.tab3,
+              ...(many ? { width: 1, opacity: 0.45 } : { width: 2 }),
             },
-          },
-        ]
-  const [tx, ty] = TRUE_MEAN[state.target]
+          ]),
+        ],
+        { figure: fig, x: { label: 'x₁', limits: [-5, 5] }, y: { label: 'x₂', limits: [-3, 6] } },
+      )
+    },
+    [surface, runs, values.iterations, many, t],
+  )
 
-  const xAxis = useAxis({ label: 'x₁' })
-  const yAxis = useAxis({ label: 'x₂' })
-  const xAxis2 = useAxis({ label: 'iteration', hold: 'union' })
-  const yAxis2 = useAxis({ label: 'x₁', range: [-5, 5] })
+  const xRange = useHeldRange([1, values.iterations])
+  const buildTrace = useCallback(
+    (fig: Figure) => {
+      const stride = Math.max(1, Math.ceil(values.iterations / TRACE_POINTS))
+      const xs: number[] = []
+      const ys: number[] = []
+      for (const r of runs) {
+        for (let i = 0; i < r.xs.length; i += stride) {
+          xs.push(i + 1)
+          ys.push(r.xs[i])
+        }
+        xs.push(NaN)
+        ys.push(NaN)
+      }
+      return cartesian(
+        [
+          lines([
+            {
+              name: many ? 'x₁ of each chain' : 'x₁',
+              x: xs,
+              y: ys,
+              colour: t.tab0,
+              ...(many ? { width: 1, opacity: 0.45 } : { width: 2 }),
+            },
+          ]),
+        ],
+        { figure: fig, x: { label: 'iteration', limits: xRange }, y: { label: 'x₁', limits: [-5, 5] } },
+      )
+    },
+    [runs, values.iterations, many, xRange, t],
+  )
+
+  const [tx, ty] = TRUE_MEAN[values.target]
+
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Random-walk Metropolis on a two-dimensional target"
-      state={state}
       caption={`Each step proposes a Gaussian move of standard deviation σ in both coordinates and accepts it with probability min(1, π(proposal)/π(current)). Several chains run at once, each with its own random stream, drawn as light lines: their first ${PATH} steps on the density, and their traces of x₁ below. Drag the common start point, or spread the starts across the plot. With a small σ almost every move is accepted but the chains crawl; with a large σ most proposals are rejected and the traces are flat for long stretches. Both give a small effective sample size (summed over chains, on the second half of each run). Split R̂ compares the chains: near 1 they agree, above about 1.01 they have not mixed. On the bimodal target with a small σ, chains from one start all stay in one mode and R̂ looks fine; spread starts reveal the second mode and R̂ climbs. True means: (${tx}, ${ty}).`}
-
-      readouts={
+      controls={
         <>
-          <Readout label="acceptance rate" value={formatNumber(stats.rate)} />
-          <Readout label="split R̂ (worse coordinate)" value={formatNumber(stats.rhat)} />
-          <Readout label="ESS of x₁" value={formatNumber(stats.essX)} />
-          <Readout label="ESS of x₂" value={formatNumber(stats.essY)} />
-          <Readout label="kept draws" value={stats.kept} />
-          <Readout label="mean of x₁" value={formatNumber(stats.mx)} />
-          <Readout label="mean of x₂" value={formatNumber(stats.my)} />
+          <Choice label="target" value={values.target} options={TARGETS} onChange={(v) => set({ target: v })} />
+          <NumberField
+            label="proposal scale σ"
+            value={values.scale}
+            onChange={(v) => set({ scale: v })}
+            min={0.05}
+            max={5}
+            step={0.05}
+          />
+          <NumberField
+            label="chains"
+            value={values.chains}
+            onChange={(v) => set({ chains: v })}
+            min={1}
+            max={20}
+            step={1}
+            integer
+          />
+          <Choice label="starting points" value={values.starts} options={STARTS} onChange={(v) => set({ starts: v })} />
+          <NumberField
+            label="iterations"
+            value={values.iterations}
+            onChange={(v) => set({ iterations: v })}
+            min={500}
+            max={6000}
+            step={500}
+            integer
+          />
+          <NumberField
+            label="random seed"
+            value={values.seed}
+            onChange={(v) => set({ seed: v })}
+            min={1}
+            max={30}
+            step={1}
+            integer
+          />
         </>
       }
+      readouts={[
+        { label: 'acceptance rate', value: formatNumber(stats.rate) },
+        { label: 'split R̂ (worse coordinate)', value: formatNumber(stats.rhat) },
+        { label: 'ESS of x₁', value: formatNumber(stats.essX) },
+        { label: 'ESS of x₂', value: formatNumber(stats.essY) },
+        { label: 'kept draws', value: String(stats.kept) },
+        { label: 'mean of x₁', value: formatNumber(stats.mx) },
+        { label: 'mean of x₂', value: formatNumber(stats.my) },
+      ]}
     >
       <div className="flex flex-col gap-2">
-        <Plot x={xAxis} y={yAxis} height={380}>
-          <Raster x={GX} y={GY} z={z} valueLabel={'density (peak = 1)'} />
-          {seriesLayers(overlay, { live: true })}
-          {(handles ?? []).map((h, i) => (
-            <Handle key={i} {...h} />
-          ))}
-        </Plot>
-        <Plot x={xAxis2} y={yAxis2} height={180}>
-          {seriesLayers(trace)}
-        </Plot>
+        <ResponsiveChart
+          aspect={720 / 380}
+          build={buildDensity}
+          overlay={
+            values.starts === 'same' ? (
+              <DraggablePoints
+                points={[[values.sx, values.sy]]}
+                constrain={chain(onGrid(0.05), inBox([-5, 5], [-3, 6]))}
+                onChange={(pts) => {
+                  const p = pts[0]
+                  if (p) set({ sx: p[0], sy: p[1] })
+                }}
+                colour={t.tab3}
+                labels={['start']}
+              />
+            ) : undefined
+          }
+        />
+        <ResponsiveChart aspect={720 / 180} build={buildTrace} />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

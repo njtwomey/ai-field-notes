@@ -9,12 +9,12 @@
  * with r₁ and r₂ its distances to m₁ and m₂ (Murray and Dermott, 1999, chapter 3). The Jacobi
  * constant C = 2Ω − (ẋ² + ẏ²) is conserved.
  *
- * Plain physics, no React. Root-finding is the engine's (`findRoot`, Brent's method).
+ * Plain physics, no React. Root-finding is the engine's (`brentq`, Brent's method), and so is the integration
+ * (`rk45`, the Dormand–Prince 5(4) pair).
  */
-import { findRoot } from 'aifn-compute/numerics/roots'
-import { toFlat } from 'aifn-compute/foundation/tensor'
-import { live } from 'aifn-compute/foundation/trace'
-import { dormandPrince, type Rhs } from 'aifn-compute/dynamics/ode'
+import { brentq } from 'omai-engine/numerics/roots'
+import { tensor, toFlat } from 'omai-engine/tensor'
+import { rk45, type OdeVectorField } from 'omai-engine/dynamics/ode'
 
 /** Ω(x, y), the effective potential of the rotating frame (positive; 2Ω is the zero-velocity value of C). */
 export function effectivePotential(x: number, y: number, mu: number): number {
@@ -40,11 +40,11 @@ export function jacobiConstant(x: number, y: number, vx: number, vy: number, mu:
 }
 
 /** The right-hand side for a state (x, y, ẋ, ẏ): the Coriolis terms ±2ẏ, ∓2ẋ plus the gradient of Ω. */
-export function restrictedRhs(mu: number): Rhs {
+export function restrictedRhs(mu: number): OdeVectorField {
   return (_t, s) => {
     const [x, y, vx, vy] = toFlat(s)
     const [gx, gy] = effectiveGradient(x, y, mu)
-    return [vx, vy, 2 * vy + gx, -2 * vx + gy]
+    return tensor([vx, vy, 2 * vy + gx, -2 * vx + gy])
   }
 }
 
@@ -69,7 +69,7 @@ export function lagrangePoints(mu: number): LagrangePoint[] {
     ['L3', [-2, -mu - eps]],
   ]
   const collinear = brackets.map(([name, b]) => {
-    const x = findRoot(f, b, { xtol: 1e-14 }).x
+    const x = brentq(f, b[0], b[1], { xtol: 1e-14 }).root
     return { name, x, y: 0, C: 2 * effectivePotential(x, 0, mu) }
   })
   const xt = 0.5 - mu
@@ -119,18 +119,20 @@ export function runParticle(
 ): ParticleRun {
   const jacobi = jacobiConstant(x0, y0, vx0, vy0, mu)
   const run: ParticleRun = { time: [], x: [], y: [], jacobi, jacobiDrift: 0, failure: null }
-  const solver = dormandPrince(restrictedRhs(mu), { tEnd, rtol, atol: rtol / 100 })
+  const solver = rk45({ rtol, atol: rtol / 100 })
+  let state = solver.init(restrictedRhs(mu), 0, tensor([x0, y0, vx0, vy0]), tEnd)
   let steps = 0
-  for (const { state } of live(solver, { x0: [x0, y0, vx0, vy0] })) {
-    const [x, y, vx, vy] = toFlat(state.x)
-    run.time.push(state.time)
+  for (;;) {
+    const [x, y, vx, vy] = toFlat(state.y)
+    run.time.push(state.t)
     run.x.push(x)
     run.y.push(y)
     run.jacobiDrift = Math.max(run.jacobiDrift, Math.abs(jacobiConstant(x, y, vx, vy, mu) - jacobi))
-    if (state.diverged) {
-      run.failure = state.failure
+    if (state.status === 'failed') {
+      run.failure = state.message
       break
     }
+    if (state.status === 'finished') break
     if (Math.hypot(x + mu, y) < 1e-3 || Math.hypot(x - 1 + mu, y) < 1e-3) {
       run.failure = 'hit a mass'
       break
@@ -139,6 +141,7 @@ export function runParticle(
       run.failure = `stopped after ${maxSteps} steps`
       break
     }
+    state = solver.step(state)
   }
   return run
 }

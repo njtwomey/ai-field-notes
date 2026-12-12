@@ -1,147 +1,248 @@
 ---
 title: 'Self-supervised data design'
 kind: concept
-summary: 'In self-supervised learning, the data design is the supervision: pretext tasks, augmentation pairs, and corpus composition mathematically define the learned representation.'
-tags: [data, representation-learning, contrastive-learning, self-supervised]
-aliases: [self-supervised data design, pretext tasks, InfoNCE, SimCLR, MAE]
-requires: [augmentation-principles, baseline-probes]
-related: [coresets-and-data-pruning, synthetic-data]
-references: [chen2020, he2022, caron2021, devlin2019, oord2018]
+summary: 'In self-supervised learning the data is the supervision: the pretext task, the views it compares and the unlabelled corpus decide what an encoder learns. The loss weights each concept by its corpus share, so curation balances concepts and removes duplicates before pretraining.'
+tags: [data, data-centric-learning, representation-learning, self-supervised-learning, worked-example]
+aliases: [self-supervised pretraining data, data curation for self-supervised learning]
+requires: [self-supervised-learning, augmentation-principles]
+related:
+  [
+    data-augmentation-for-self-supervision,
+    pretext-tasks,
+    contrastive-learning,
+    masked-image-modelling,
+    clustering-based-self-supervision,
+    long-tailed-recognition,
+    near-duplicate-detection,
+    benchmark-contamination,
+    coresets-and-data-pruning,
+    paired-data-curation,
+    synthetic-data,
+  ]
+references:
+  [
+    oquab2024,
+    simeoni2025,
+    vo2024,
+    assran2022uniform,
+    cole2022,
+    goyal2021seer,
+    chen2020,
+    he2022,
+    devlin2019,
+    caron2020,
+    lee2022dedup,
+    abbas2023,
+  ]
 status: draft
-updated: 2026-10-12
+updated: 2026-12-11
 ---
 
-import { SelfSupervisedDataDesignVisualizer } from './SelfSupervisedDataDesignVisualizer'
+import { CorpusCuration } from './CorpusCuration'
 
 <Definition>
-**Self-supervised data design** is the intentional engineering of training signals from unlabelled data. In
-self-supervised learning (SSL), explicit human labels are absent; instead, the mathematical formulation of the **pretext
-task** (e.g. masked reconstruction or contrastive prediction), the choice of **augmentation transformations** defining
-view invariance, and the curation of the **pre-training corpus** collectively dictate what semantic abstractions the
-representation captures and what nuisance variations it discards.
+**Self-supervised data design** is the set of choices about unlabelled data that fix what a self-supervised encoder
+learns: the pretext task that turns an input into a prediction target, the views or masks that the task compares, and
+the corpus that the inputs are drawn from. With no labels, these choices are the only supervision. The pretext task and
+the views decide which information the encoder must keep and which it may discard. The corpus decides how much of the
+loss each kind of content receives.
 </Definition>
 
-In supervised learning, task objectives are explicitly specified by human ground truth. In self-supervised pre-training,
-however, the model learns solely by solving puzzle-like pretext tasks constructed directly from raw data. If the data
-design permits a trivial statistical shortcut—such as matching background color histograms or sensor noise patterns—the
-neural network will ruthlessly exploit it, producing representations that fail completely on downstream transfer tasks.
-Crafting self-supervised datasets is an exercise in designing mathematical invariances
-<Cite id="chen2020, he2022, caron2021" />.
+## Intuition
 
-<SelfSupervisedDataDesignVisualizer />
+A supervised model learns what its labels ask for. A <NoteLink to="self-supervised-learning">self-supervised</NoteLink>
+model learns whatever solves its pretext task on its corpus. Three choices define that problem. The pretext task fixes
+the target: a hidden patch, a hidden word, or the other view of the same image. The views fix what counts as the same
+input: an encoder trained to match two crops of a photograph learns to ignore position, and one trained to match
+colour-jittered views learns to ignore hue. The corpus fixes which inputs the task is posed on, and how often each kind
+of input appears.
 
-## Pretext tasks
+<NoteLink to="pretext-tasks">Pretext tasks</NoteLink> and <NoteLink to="data-augmentation-for-self-supervision">data
+augmentation for self-supervised learning</NoteLink> treat the first two choices in full. Method papers usually leave
+the third choice, the corpus, implicit. An image corpus collected from the web is long-tailed: a few concepts, such as
+product photos and screenshots, fill most of it, and most concepts appear rarely. A web corpus also repeats itself: one
+image or sentence can appear thousands of times. The pretraining loss is an average over the corpus, so the encoder
+spends its capacity where the corpus puts its mass. Curating the corpus, by balancing concepts and removing duplicates,
+moves that mass to where downstream tasks need it <Cite id="oquab2024, vo2024" />.
 
-The pretext task defines the objective function that forces an unlabelled neural network to learn meaningful
-representations:
+## Details
 
-### 1. Masked autoencoding and generative reconstruction
+### The pretext task is a transformation of the data
 
-In masked modeling, a fraction of the input tokens or visual patches is corrupted, masked, or withheld, and the network
-must reconstruct the missing content conditioned on visible context:
-- **Masked Language Modeling (BERT)**: Jacob Devlin et al. established the $15\%$ masking protocol: $80\%$ replaced with
-  a special `[MASK]` token, $10\%$ replaced with a random token, and $10\%$ left uncorrupted <Cite id="devlin2019" />.
-  This distribution prevents the encoder from ignoring tokens that are not explicitly masked.
-- **Masked Autoencoders (MAE)**: Kaiming He et al. discovered that vision requires a radically different data design
-  than language <Cite id="he2022" />. Because images contain high spatial redundancy (neighboring pixels are nearly
-  identical), low masking ratios ($15\text{--}30\%$) allow the model to reconstruct pixels via trivial linear
-  interpolation. An aggressive **$75\%$ masking ratio** strips away local redundancy, forcing the ViT encoder to learn
-  global semantic scene structure while cutting pre-training compute by $4\times$.
+Every self-supervised objective comes from a rule that splits an input into a visible part and a target.
+<Gloss name="mlm">Masked language modelling</Gloss> in <Gloss name="bert" /> hides 15% of the tokens
+<Cite id="devlin2019" />. The <Gloss name="masked-autoencoder" /> hides 75% of the patches of an image, because
+neighbouring pixels are redundant and a low masking ratio lets interpolation from visible neighbours solve the task
+<Cite id="he2022" />. The right ratio is a property of the data's redundancy, not of the network. A pretext task teaches
+a feature only if no cheaper cue in the data solves it. <NoteLink to="pretext-tasks">Pretext tasks</NoteLink> catalogues
+the tasks and their shortcuts, and <NoteLink to="masked-image-modelling">masked image modelling</NoteLink> treats the
+masking ratio.
 
-| Modality & Pretext Framework | Optimal Masking Ratio | Information Density Dynamics | Optimization & Computational Impact |
-| :--- | :--- | :--- | :--- |
-| **Language (BERT)** <Cite id="devlin2019" /> | $\approx 15\%$ tokens | High semantic entropy; discrete symbolic vocabulary | Retains sufficient syntactic context for cloze reconstruction; aggressive masking destroys grammar |
-| **Vision (MAE)** <Cite id="he2022" /> | $\approx 75\%$ patches | Low semantic entropy per pixel; high spatial redundancy | Aggressive masking prevents trivial nearest-neighbor interpolation; encoder processes only $25\%$ of patches ($4\times$ speedup) |
+### The views define the invariances
 
-### 2. Joint-embedding and contrastive prediction
+Joint-embedding methods compare two views $t(\xvec)$ and $t'(\xvec)$ of one input $\xvec$, made by augmentations $t, t'$
+drawn from a distribution $\Tcal$. The encoder becomes invariant to whatever $\Tcal$ changes and must keep what $\Tcal$
+preserves. Random crops alone leave the colour histogram shared by both views, and <Gloss name="simclr" /> needed colour
+distortion to close that shortcut <Cite id="chen2020" />. <NoteLink to="data-augmentation-for-self-supervision">Data
+augmentation for self-supervised learning</NoteLink> gives the standard recipe and how much invariance a downstream task
+tolerates. Choosing $\Tcal$ is a data decision for the same reason that choosing a label set is: it states which
+differences between inputs matter.
 
-Rather than predicting missing pixels, joint-embedding methods map multiple augmented views of the same instance into
-close proximity in latent space while separating distinct instances <Cite id="oord2018, chen2020" />.
+### The corpus weights the objective
 
-Under the **InfoNCE** objective (van den Oord et al.), a batch of $K$ samples generates representation pairs
-$(\mathbf{z}_i, \mathbf{z}_j)$:
+Model the corpus as a mixture of $K$ concepts. Concept $k$ has share $\pi_k \ge 0$ of the inputs, with
+$\sum_{k=1}^{K} \pi_k = 1$, and its inputs follow a distribution $\Dcal_k$. Let $\ell(\xvec; \thetavec)$ be the pretext
+loss of one input for an encoder with parameters $\thetavec$. The corpus is the mixture $\Dcal = \sum_k \pi_k \Dcal_k$,
+and the pretraining objective is its average loss
 
-$$
-\mathcal{L}_{\text{InfoNCE}} = -\log \frac{\exp(\operatorname{sim}(\mathbf{z}_i, \mathbf{z}_j) / \tau)}{\sum_{k=1}^K \exp(\operatorname{sim}(\mathbf{z}_i, \mathbf{z}_k) / \tau)}
-$$
+$
+\begin{aligned}
+L(\thetavec) &= \expect_{\xvec \sim \Dcal}\left[\ell(\xvec; \thetavec)\right] = \sum_{k=1}^{K} \pi_k L_k(\thetavec), \\
+L_k(\thetavec) &= \expect_{\xvec \sim \Dcal_k}\left[\ell(\xvec; \thetavec)\right],
+\end{aligned}
+$
 
-where
-$\operatorname{sim}(\mathbf{u}, \mathbf{v}) = \frac{\mathbf{u}^\top \mathbf{v}}{\|\mathbf{u}\|_2 \|\mathbf{v}\|_2}$ is
-cosine similarity, and $\tau > 0$ is a temperature hyperparameter. Optimizing InfoNCE maximizes a lower bound on the
-mutual information between augmented views:
+The gradient is the same mixture of per-concept gradients, $\nabla L = \sum_k \pi_k \nabla L_k$. A concept with
+$\pi_k = 0.002$ supplies 0.2% of the expected gradient at every step. An encoder of finite capacity trades its fit to
+one concept against its fit to another, and the objective sets the exchange rate at $\pi$. Head concepts get features of
+their own; tail concepts get what is left.
 
-$$
-\mathcal{I}(\mathbf{x}_1; \mathbf{x}_2) \ge \log K - \mathcal{L}_{\text{InfoNCE}}
-$$
+Curation replaces $\pi$ by a target share $\pi'$, usually closer to uniform. Two mechanisms do this. Reweighting
+multiplies the loss of each input of concept $k$ by $w_k = \pi'_k / \pi_k$. Resampling draws a subset in which concept
+$k$ has share $\pi'_k$. Both give the objective $\sum_k \pi'_k L_k$ in expectation. Pretraining pipelines resample,
+because a reweighted batch still spends most of its forward passes on the head concept and then shrinks their gradients.
+Neither mechanism needs labels when the concepts are found by clustering embeddings.
 
-### 3. Non-contrastive self-distillation (DINO, BYOL)
+### The uniform-cluster prior
 
-To eliminate the memory burden of large contrastive negative queues, non-contrastive methods train a student network
-$g_{\boldsymbol{\theta}}$ to predict the output of an exponentially moving average (EMA) momentum teacher network
-$g_{\boldsymbol{\theta}'}$ <Cite id="caron2021" />. Mathilde Caron et al. demonstrated in DINO that combining
-**centering** (subtracting a running mean from teacher logits) and **sharpening** (applying a low temperature $\tau_t$
-to teacher softmax outputs) prevents representation collapse, causing Vision Transformers to autonomously learn explicit
-semantic segmentation masks without any human supervision.
+Many joint-embedding objectives prefer features that split a batch into clusters of equal size.
+<NoteLink to="clustering-based-self-supervision">SwAV</NoteLink> assigns a batch to prototypes under an equal-partition
+constraint <Cite id="caron2020" />. Assran et al. show that SimCLR, VICReg, SwAV and MSN all correspond to variants of
+<Gloss name="k-means" />, whose objective favours clusters of similar size <Cite id="assran2022uniform" />. On a
+long-tailed corpus such a prior splits the head concept into several clusters and merges rare concepts into one. In
+their test, each mini-batch was drawn from only 8 <Gloss name="imagenet" /> classes for SimCLR and 2 for VICReg and MSN,
+with every image keeping the same overall probability of being drawn. ImageNet classification accuracy fell by 11.2
+points for SimCLR and by 17.7 points for MSN and VICReg. MAE and data2vec, whose objectives carry no such prior, changed
+by less than one point <Cite id="assran2022uniform" />.
 
-## Augmentation pairs as invariance
+### Curation pipelines
 
-In contrastive learning, **what the model cannot predict across augmentation views is what it learns to ignore**. The
-mathematical definition of positive view generation $\mathbf{x}_1 = T_1(\mathbf{x}), \, \mathbf{x}_2 = T_2(\mathbf{x})$
-directly programs the network's inductive biases.
+Large self-supervised vision models since 2023 pretrain on curated pools. The pipelines have three steps, each run on
+embeddings from an existing encoder.
 
-### The SimCLR discovery: augmentation synergy
+1. **Deduplicate.** DINOv2 collected 1.2 billion unique web images and removed near-duplicates with a copy-detection
+   model <Cite id="oquab2024" />. SemDeDup clusters embeddings and, within each cluster, drops all but one of every
+   group of items whose cosine similarity exceeds a threshold <Cite id="abbas2023" />. Text needs the same step: one
+   61-word sentence appeared over 60,000 times in the C4 corpus, and models trained on deduplicated text emitted
+   memorised text ten times less often <Cite id="lee2022dedup" />.
+   <NoteLink to="near-duplicate-detection">Near-duplicate detection</NoteLink> covers the hashing and embedding methods.
+2. **Rebalance or retrieve.** DINOv2 built its 142-million-image corpus by retrieval: for each image of a set of curated
+   seed datasets, it kept the <NoteLink to="nearest-neighbours">nearest neighbours</NoteLink> in the deduplicated pool,
+   typically 4 <Cite id="oquab2024" />. Retrieval inherits the coverage of the seeds. Vo et al. need no seeds: they
+   cluster the pool with hierarchical k-means and sample evenly across clusters <Cite id="vo2024" />. DINOv3 combined
+   both, drawing its 1.689-billion-image clustered set from a pool of about 17 billion images with five levels of
+   hierarchical k-means <Cite id="simeoni2025" />.
+3. **Decontaminate.** DINOv2 also removed near-duplicates of the test and validation images of every benchmark it
+   reported <Cite id="oquab2024" />. Without this step a linear probe measures recall of the test set, not transfer; see
+   <NoteLink to="benchmark-contamination">benchmark contamination</NoteLink>.
 
-Ting Chen et al. conducted exhaustive ablation studies on ImageNet that unmasked how networks exploit data shortcuts in
-contrastive learning <Cite id="chen2020" />:
+Hierarchical k-means exists because one level of k-means does not balance. With many centroids in $d$ dimensions, the
+density of k-means centroids approaches $p^{d/(d+2)}$ for a data density $p$, so centroids crowd the dense regions
+<Cite id="vo2024" />. Sampling evenly per cluster then still favours the head. Running k-means again on the centroids
+flattens the density once more. Each further level moves the top-level centroids closer to a uniform distribution over
+the support of the data. Vo et al.'s main run used four levels with 10 million, 500,000, 50,000 and 10,000 clusters on a
+pool of 743 million images <Cite id="vo2024" />.
 
-```
- SimCLR Augmentation Ablation on ImageNet (Top-1 Linear Probe):
- Augmentation Composition                       Linear Probe Acc    Underlying Mechanism
- ---------------------------------------------------------------------------------------------------
- Random Crop Alone                                   32.4%          CHEATS: Matches global color histograms
- Color Jitter Alone                                  14.2%          Inadequate spatial perturbation
- Random Crop + Color Jitter                          56.3%          CRITICAL SYNERGY: Breaks color cheat!
- Random Crop + Color Jitter + Gaussian Blur          64.8%          Removes high-frequency pixel shortcuts
- Full Pipeline (+ Solarization)                      69.3%          Optimal geometric & photometric invariance
-```
+Curation pays in practice. In DINOv2's ablation, a ViT-g trained on the curated corpus beat the same model trained on
+142 million uncurated images from the same source on most benchmarks <Cite id="oquab2024" />. Uncurated data still works
+at scale: SEER, a RegNetY with 1.3 billion parameters trained on 1 billion random Instagram images, reached 84.2% top-1
+accuracy on ImageNet <Cite id="goyal2021seer" />.
 
-When images were perturbed using random cropping alone, the network completely bypassed object understanding: it simply
-computed the global distribution of colors in Crop A and matched it to Crop B. Adding aggressive color jittering
-destroyed color as a reliable identifier, forcing the network to identify shared object contours and semantic shapes.
+### Domain and quantity
 
-### Task-specific invariance trade-offs
+The corpus should resemble the data of the downstream task. Cole et al. pretrained SimCLR on four large image datasets
+and varied the quantity, domain and quality of the pretraining images <Cite id="cole2022" />. Beyond about 500,000
+images, more pretraining images gave modest gains. Adding images from another domain did not make the representation
+more general. Contrastive pretraining fell well short of supervised pretraining on fine-grained classification. A model
+for medical or satellite images therefore gains more from in-domain unlabelled images than from a larger generic pool.
 
-Every augmentation choice represents an implicit assumption about downstream tasks:
-- **Color jittering**: Enforces color invariance. Highly beneficial for general object categorization; destructive for
-  medical dermatology (where lesion erythema defines malignancy) or traffic sign recognition.
-- **Random rotation ($360^\circ$)**: Enforces rotational invariance. Essential for overhead satellite remote sensing or
-  pathology histology slides; destructive for optical character recognition (OCR) or upright natural driving imagery.
+## Worked example
 
-## The pretraining corpus
+A pool holds three concepts of two-dimensional points, each an isotropic Gaussian with standard deviation $\sigma = 1$:
+concept A with 900 points, B with 30 and C with 20. The centres of B and C are $d = 6$ apart, and A lies far from both.
+A prototype layer with 3 prototypes is fitted by k-means, which minimises the sum of squared distances from each point
+to its nearest prototype. Two layouts compete.
 
-The composition and quality of the unlabelled pre-training corpus set the fundamental ceiling on representation quality:
+1. **One prototype per concept.** Each concept costs its own spread, $2\sigma^2$ per point in two dimensions.
+2. **Two prototypes on A, one shared by B and C.** Splitting a two-dimensional Gaussian through its centre lowers its
+   cost by $2\sigma^2/\pi = 0.637$ per point. Merging two groups of sizes $n_B$ and $n_C$ whose centres are $d$ apart
+   raises the cost by $\frac{n_B n_C}{n_B + n_C} d^2$.
+3. **The full pool.** Splitting A saves $0.637 \times 900 = 573$. Merging B and C costs
+   $\frac{30 \times 20}{50} \times 36 = 432$. The second layout is cheaper by 141, so k-means spends two prototypes on A
+   and gives the two rare concepts one between them.
+4. **A random subset of 60 points.** In expectation it holds $60 \times 900/950 = 56.8$ points of A, 1.9 of B and 1.3 of
+   C. Every group shrinks by the same factor $60/950 = 0.0632$, and so do both terms: the split saves
+   $573 \times 0.0632 = 36.2$ and the merge costs $432 \times 0.0632 = 27.3$. The merge still wins, because subsampling
+   at random keeps the corpus's shares and with them the trade.
+5. **A balanced subset of 60 points,** 20 from each concept. Splitting A saves $0.637 \times 20 = 12.7$. Merging B and C
+   costs $\frac{20 \times 20}{40} \times 36 = 360$. Each concept now gets its own prototype.
 
-1. **Curated vs uncurated scaling**: Pre-training on uncurated billion-scale web crawls (e.g., CommonPool or Instagram
-   streams) provides vast long-tail visual concepts but suffers from severe power-law concentration around
-   low-information meme templates and boilerplate text. Filtering corpora for aesthetic quality, text clarity, and
-   deduplication consistently outperforms $10\times$ larger uncurated pools.
-2. **Near-duplicate false negatives**: In massive contrastive batches (e.g. batch size $4096$), randomly drawn negative
-   samples frequently contain near-duplicate instances of the same object or web page. Penalizing these pairs via
-   InfoNCE forcibly repels semantically identical instances. Applying MinHash LSH deduplication prior to pre-training
-   prevents false-negative collision pathology.
+The prototype layer is the same in all three cases, and so is its objective. Only the shares $\pi$ changed. A
+clustering-based curation rule reaches the balanced subset without labels, provided the embedding separates B from C.
+
+<Derivation title="Split gain and merge cost under k-means">
+**Merge cost.** Let groups B and C have $n_B$ and $n_C$ points with means $\muvec_B$ and $\muvec_C$. Their merged mean
+is $\muvec = (n_B \muvec_B + n_C \muvec_C)/(n_B + n_C)$. For any point set with mean $\bar{\xvec}$ and any point
+$\avec$,
+$\sum_i {\norm{\xvec_i - \avec}}^2 = \sum_i {\norm{\xvec_i - \bar{\xvec}}}^2 + n {\norm{\bar{\xvec} - \avec}}^2$.
+Applying this to each group with $\avec = \muvec$ gives an increase of
+$n_B {\norm{\muvec_B - \muvec}}^2 + n_C {\norm{\muvec_C - \muvec}}^2$. Substituting
+$\muvec_B - \muvec = n_C(\muvec_B - \muvec_C)/(n_B + n_C)$ and the matching expression for C gives
+$\frac{n_B n_C}{n_B + n_C} {\norm{\muvec_B - \muvec_C}}^2$.
+
+**Split gain.** Cut a two-dimensional Gaussian with covariance $\sigma^2 \I$ by a line through its centre. Each half has
+its mean at distance $\sigma\sqrt{2/\pi}$ from the centre, the mean of a half-normal variable. By the same identity,
+moving each half's prototype from the centre to that half's mean lowers the cost by
+$(\sigma\sqrt{2/\pi})^2 = 2\sigma^2/\pi$ per point. For a Gaussian, this cut through the centre is the best split into
+two clusters.
+</Derivation>
+
+<CorpusCuration />
+
+The figure runs the same trade at a larger scale, with a curation rule in front of the prototype layer. Its pool has ten
+concepts on a ring with power-law sizes, from 600 points down to 19 at the default exponent $\alpha = 1.5$, and the
+subset budget is 200 points. A random subset spends half its budget on concept 0 and holds 5.0 effective concepts, the
+exponential of the entropy of its concept shares. Over ten runs a prototype layer of 10 prototypes trained on it reaches
+a balanced probe accuracy of 0.76, with a mean recall of 0.62 on the five tail concepts. One level of k-means with even
+sampling raises the effective concepts to 8.1 and the balanced accuracy to 0.79. Two levels raise them to 8.8 and 0.83,
+with tail recall 0.77. Sampling evenly by the true concept, which needs labels, gives 0.92. The duplicate burst adds 300
+near-copies of one point to concept 7; a random subset then draws about 41 of its 200 points from concept 7, and the
+clustering rules draw 13 to 16.
+
+## Assumptions
+
+- **The curation embedding separates concepts.** Curation clusters in the feature space of an existing encoder. Concepts
+  that this encoder confuses fall in one cluster and cannot be balanced against each other.
+- **Downstream tasks need the tail.** Balancing gives the head concept fewer rows. A task that lives entirely in the
+  head concept loses from it.
+- **Clusters stand in for concepts.** Even sampling per cluster balances clusters, and the balance of concepts is only
+  as good as the match between the two.
+- **The pretext task and views suit the modality.** Curating the corpus does not repair a pretext task that a shortcut
+  solves.
 
 ## Pitfalls
 
-1. **High-frequency shortcut leakage**: Failing to blur or downsample images; deep convolutional networks easily match
-   subtle camera sensor noise patterns or JPEG compression artifacts across crops, completely ignoring semantic content.
-2. **Masking ratio domain mismatch**: Blindly transferring a $15\%$ BERT masking ratio to visual patches (enabling
-   trivial pixel interpolation) or transferring a $75\%$ visual masking ratio to natural language (destroying
-   grammatical coherence).
-3. **Contrastive false-negative repulsion**: Sampling negative batches from small, dense domain corpora without
-   multi-instance clustering; contrastive loss repeatedly forces legitimate intra-class neighbors apart.
-4. **Dimensional collapse in self-distillation**: In student-teacher frameworks (DINO/BYOL), improper learning rate
-   scheduling or poorly calibrated teacher centering causes all representations to collapse onto a single static
-   dimensional subspace.
-5. **Evaluating SSL encoders with inappropriate probe heads**: Using non-linear deep MLP probe heads to evaluate
-   representations; a non-linear probe can learn downstream tasks from poorly structured representations, masking the
-   fact that the underlying self-supervised encoder failed to linearize class manifolds.
+- **Curating towards the benchmark.** Retrieval around seed datasets that resemble the evaluation sets inflates the
+  evaluation, and near-duplicates of test images turn a probe into a memory test. Remove near-duplicates of every
+  evaluation set before pretraining.
+- **Keeping duplicates.** A repeated template takes a share of the budget proportional to its copies, as the burst in
+  the figure shows. In a contrastive batch, two copies of one image drawn as different instances also become
+  false negatives that the loss pushes apart (<NoteLink to="contrastive-learning">contrastive
+  learning</NoteLink>).
+- **Balancing junk.** Even sampling takes a small cluster whole. A small cluster of corrupt or off-topic images gains
+  weight in the same way as a rare concept, so filtering comes before rebalancing.
+- **Transferring ratios across modalities.** A 15% masking ratio on image patches leaves a task that interpolation
+  solves, and a 75% ratio on text leaves too little context to predict from <Cite id="he2022" />.
+- **Judging the data by one probe.** A curation rule tuned on one benchmark's linear probe is fitted to that benchmark.
+  Compare corpora on several held-out tasks, as in <NoteLink to="evaluating-representations">evaluating
+  representations</NoteLink>.

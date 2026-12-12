@@ -25,10 +25,12 @@ related:
     relative-position-representations,
     attention-head-analysis,
   ]
-references: [devlin2019, liu2019, clark2020electra, he2021deberta, vaswani2017]
+references: [devlin2019, liu2019, clark2020electra, he2021deberta, vaswani2017, warner2024modernbert]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-05
 ---
+
+import { MaskedFill } from './MaskedFill'
 
 <Definition>
   An encoder-only transformer is the encoder half of the <NoteLink to="transformer">transformer</NoteLink>: a stack of
@@ -43,6 +45,18 @@ Understanding a word often needs the words after it: in "the bank of the river",
 A left-to-right model builds the vector for "bank" before it has read "river". An encoder builds every vector from the
 whole sentence at once. The price is that it has no left-to-right factorisation of the text, so it cannot generate text
 one token at a time.
+
+The difference shows most clearly when a word is hidden and must be filled in. In "Mary had a little `[MASK]`, its
+fleece was white", the left context fits many words; the right context, "its fleece", picks out "lamb". The figure
+trains two small transformers on the words of 16 nursery rhymes with the same
+<NoteLink to="masked-language-modelling">masked-language-modelling</NoteLink> objective. One has unmasked attention,
+as an encoder does. The other has the <NoteLink to="causal-masking">causal mask</NoteLink> of a decoder, so the hidden
+position reads only the words to its left. Everything else, the data, the masks, the size and the training, is the
+same. With the default settings the encoder fills in about half of the hidden words in random windows of the rhymes and
+the causal model about a third. The encoder finds words such as "lamb", "its", "hill" and "such", where the right
+context decides, and the causal model misses them.
+
+<MaskedFill />
 
 ## Why an encoder cannot generate
 
@@ -154,6 +168,10 @@ distances.
   the query.
 - **Comparison with decoders.** <NoteLink to="bert-vs-gpt">BERT and GPT</NoteLink> compares the first encoder and the
   first decoder of the pre-training era at the same size.
+- **Current encoders.** Encoders remain the usual choice for retrieval and classification at small sizes. ModernBERT
+  carries over the components of current decoders, such as rotary positions and
+  <NoteLink to="gated-feed-forward-layers">gated feed-forward layers</NoteLink>, to an encoder trained on 2 trillion
+  tokens with a native context of 8,192 tokens <Cite id="warner2024modernbert" />.
 
 ## Assumptions
 

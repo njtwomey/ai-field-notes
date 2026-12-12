@@ -1,28 +1,172 @@
 ---
-title: 'Parameter-free online learning'
+title: Parameter-free online learning
 kind: concept
-summary: 'Parameter-free methods reach regret $\tilde O(\norm{\uvec}\sqrt{T})$ against every comparator $\uvec$ without a tuned step size. Coin betting casts learning as wagering a fraction of accumulated wealth on each negative gradient, with the Krichevsky–Trofimov bettor choosing the fraction.'
-tags: [online-learning, regret]
-aliases: ['coin betting', 'Krichevsky–Trofimov bettor', 'KT bettor', 'comparator-adaptive online learning']
+summary: 'Parameter-free online learners reach regret $O(\norm{\uvec}\sqrt{T\log(1 + \norm{\uvec}T)})$ against every comparator $\uvec$ on an unbounded domain without a tuned step size. Coin betting casts learning as wagering a fraction of accumulated wealth on each negative gradient.'
+tags: [online-learning, regret, optimisation, worked-example]
+aliases: [coin betting, Krichevsky–Trofimov bettor, KT bettor, comparator-adaptive online learning, learning-rate-free online learning]
 requires: [online-gradient-descent]
-related: [adaptive-online-methods, follow-the-regularised-leader]
-references: []
-status: stub
-updated: 2026-10-17
+partOf: [online-learning]
+related: [adaptive-online-methods, follow-the-regularised-leader, online-convex-optimisation, online-mirror-descent]
+references: [orabona2016, orabona2019, cutkosky2018, defazio2023, ivgi2023]
+status: draft
+updated: 2026-12-11
 ---
 
+import { CoinBetting } from './CoinBetting'
+
 <Definition>
-To be written.
+An online learner on an unbounded domain $\Wcal = \reals^d$, facing gradients with $\norm{\gvec_t} \le 1$, is
+**parameter-free** if for every comparator $\uvec$ and every $T$ its regret is at most $\norm{\uvec}\sqrt{T}$ times a
+factor logarithmic in $\norm{\uvec}$ and $T$, with no step size chosen in advance. **Coin betting** achieves this: the
+learner starts with wealth $\epsilon > 0$, treats each negative gradient $\cvec_t = -\gvec_t$ as the outcome of a coin,
+and plays a bet $\wvec_t$, a fraction of its current wealth <Cite id="orabona2016" />.
 </Definition>
 
 ## Intuition
 
+<NoteLink to="online-gradient-descent" /> (OGD) with a constant step $\eta$, started at $\wvec_1 = \zeros$ on
+$\reals^d$, has regret
+
+$$
+R_T(\uvec) \le \frac{\norm{\uvec}^2}{2\eta} + \frac{\eta G^2T}{2}
+$$
+
+against any comparator $\uvec$, where $G$ bounds the gradient norms. This is the bound of the OGD note with the diameter
+$D$ replaced by the distance $\norm{\uvec - \wvec_1}$. The step $\eta = \norm{\uvec}/(G\sqrt{T})$ makes it
+$\norm{\uvec}G\sqrt{T}$, the **oracle rate**. The learner does not know $\norm{\uvec}$. Any fixed $\eta$ makes the bound
+quadratic in $\norm{\uvec}$: a step tuned for $\norm{\uvec} = 1$ pays $\norm{\uvec}^2/(2\eta)$, a hundred times the
+oracle rate, when $\norm{\uvec} = 100$. A step tuned for $\norm{\uvec} = 100$ pays $\eta G^2T/2$, a hundred times the
+oracle rate, when $\norm{\uvec} = 1$.
+
+On a bounded domain the diameter $D$ is a safe stand-in for $\norm{\uvec}$. On $\reals^d$, as for the weights of an
+unregularised linear model, there is no such bound. A grid of learners with step sizes $2^k$ combined by an experts
+algorithm recovers the oracle rate up to logarithmic factors, at the cost of running many learners. Parameter-free
+methods get the same guarantee from one learner.
+
+The price of not knowing $\norm{\uvec}$ is a logarithmic factor, and it cannot be avoided: no algorithm has regret
+$O(\norm{\uvec}\sqrt{T})$ for every $\uvec$ at once, and $\norm{\uvec}\sqrt{T\log\norm{\uvec}}$ is the best possible
+order <Cite id="orabona2019" />.
+
 ## Coin betting
+
+A gambler starts with wealth $\text{Wealth}_0 = \epsilon$. In round $t$ it bets a signed amount $w_t$ on a coin with
+outcome $c_t \in [-1, 1]$, and its wealth changes by $c_tw_t$:
+
+$$
+\text{Wealth}_t = \text{Wealth}_{t-1} + c_tw_t = \epsilon + \sum_{s=1}^{t}c_sw_s.
+$$
+
+To never go into debt, the gambler bets a **betting fraction** $\beta_t \in [-1, 1]$ of its current wealth,
+$w_t = \beta_t\,\text{Wealth}_{t-1}$. Then $\text{Wealth}_t = \text{Wealth}_{t-1}(1 + \beta_tc_t) \ge 0$.
+
+For a coin with fixed mean $\mu$ and outcomes $\pm1$, the fraction that maximises the growth rate of wealth is
+$\beta = \mu$, the Kelly fraction. The **Krichevsky–Trofimov (KT) bettor** estimates the mean from the outcomes so far,
+with a prior worth one round:
+
+$$
+\beta_t = \frac{1}{t}\sum_{s=1}^{t-1}c_s, \qquad w_t = \beta_t\,\text{Wealth}_{t-1}.
+$$
+
+For outcomes $\pm1$, $\beta_t = 2\hat p_t - 1$ where $\hat p_t = (\#\text{heads} + \tfrac12)/t$ is the
+Krichevsky–Trofimov estimate of the probability of heads. The KT bettor's wealth satisfies, for every sequence of
+outcomes in $[-1, 1]$ <Cite id="orabona2016" />,
+
+$$
+\text{Wealth}_T \ge \frac{\epsilon}{e\sqrt{\pi T}}\exp\paren{\frac{S_T^2}{2T}}, \qquad S_T = \sum_{t=1}^{T}c_t.
+$$
+
+The best constant fraction in hindsight, $\beta^* = S_T/T$, would earn about $\epsilon\exp(S_T^2/(2T))$. The KT bettor
+loses only the factor $e\sqrt{\pi T}$ to it, without knowing $\beta^*$.
+
+**Coins from gradients.** For online linear optimisation in one dimension, the coin is the negative gradient,
+$c_t = -g_t$, and the bet is the play, $w_t$. The gambler's wealth gain $c_tw_t = -g_tw_t$ is the learner's negative
+loss. A run of gradients with the same sign is a run of heads: $\beta_t$ approaches $\pm1$ and the plays grow
+geometrically, which is how the learner reaches a distant comparator in $O(\log\norm{\uvec})$ rounds. Gradients that
+alternate keep $\beta_t$ near zero and the plays small. In $d$ dimensions the same rule runs on vectors,
+$\wvec_t = \text{Wealth}_{t-1}\,(1/t)\sum_{s<t}\cvec_s$ with
+$\text{Wealth}_t = \text{Wealth}_{t-1} + \inner{\cvec_t}{\wvec_t}$ <Cite id="orabona2016" />.
 
 ## From betting to regret
 
+The regret against a comparator $u$ (one dimension, linear losses $g_tw$) is
+
+$$
+R_T(u) = \sum_{t=1}^{T}g_t(w_t - u) = uS_T - \sum_{t=1}^{T}c_tw_t = uS_T - \paren{\text{Wealth}_T - \epsilon}.
+$$
+
+A wealth guarantee $\text{Wealth}_T \ge F(S_T)$ therefore gives
+
+$$
+R_T(u) \le uS_T - F(S_T) + \epsilon \le \sup_{x}\paren{ux - F(x)} + \epsilon = F^*(u) + \epsilon,
+$$
+
+where $F^*$ is the <NoteLink to="conjugate-functions">convex conjugate</NoteLink> of $F$. The adversary controls $S_T$,
+but whatever value it picks, the regret is at most the conjugate at $u$. The faster the wealth grows in $\abs{S_T}$, the
+smaller the conjugate.
+
+For the KT potential $F(x) = \tfrac{\epsilon}{e\sqrt{\pi T}}e^{x^2/(2T)}$, the supremum sits where the slope of $F$
+equals $u$. There $x$ is about $\sqrt{2T\ln(\abs{u}\sqrt{T}/\epsilon)}$, and the conjugate is about $\abs{u}$ times
+that. Orabona and Pál bound it in closed form <Cite id="orabona2016" />:
+
+$$
+R_T(\uvec) \le \norm{\uvec}\sqrt{T\ln\paren{1 + \frac{24T^2\norm{\uvec}^2}{\epsilon^2}}} + \epsilon,
+$$
+
+for every $\uvec$ and every $T$, in any dimension. The initial wealth $\epsilon$ is the regret against $\uvec = \zeros$;
+it is the only constant, and the bound depends on it only inside the logarithm. The learner needs no $T$, no
+$\norm{\uvec}$ and no step size.
+
+By the linearisation argument of <NoteLink to="online-convex-optimisation" />, the same bound holds for convex losses
+with $\norm{\gvec_t} \le 1$ when the coin is $-\gvec_t$ for a subgradient $\gvec_t$ at the play.
+
 ## Worked example
+
+Take one dimension, $\epsilon = 1$, and absolute losses $f_t(w) = \abs{w - 10}$, so the comparator $u = 10$ has loss
+$0$. While the play is below $10$ the gradient is $-1$ and the coin is $+1$.
+
+| Round $t$ | $\beta_t$ | $\text{Wealth}_{t-1}$ | Play $w_t$ | Coin $c_t$ |
+| --- | --- | --- | --- | --- |
+| 1 | $0$ | $1$ | $0$ | $+1$ |
+| 2 | $1/2$ | $1$ | $0.5$ | $+1$ |
+| 3 | $2/3$ | $1.5$ | $1$ | $+1$ |
+| 4 | $3/4$ | $2.5$ | $1.875$ | $+1$ |
+| 5 | $4/5$ | $4.375$ | $3.5$ | $+1$ |
+| 6 | $5/6$ | $7.875$ | $6.563$ | $+1$ |
+| 7 | $6/7$ | $14.438$ | $12.375$ | $-1$ |
+
+Each round the fraction moves towards $1$ and the wealth grows by the factor $1 + \beta_t$, so the play nearly doubles.
+In round 7 the play passes $10$ and the coin turns. The bettor had staked $86\%$ of its wealth and loses it:
+$\text{Wealth}_7 = 14.438 - 12.375 = 2.063$. In round 8 the fraction is $(6 - 1)/8 = 0.625$ and the play falls to
+$1.289$. The climb then restarts from the smaller wealth and overshoots again in round 12. After 12 rounds the total
+loss, which is the regret, is $76.9$.
+
+OGD with $\eta = 0.1$ moves $0.1$ per round and has reached only $1.1$ after 12 rounds, with total loss $113.4$. With
+$\eta = 1$ it reaches $10$ in round 11 and pays $55$. With $\eta = 5$ it reaches $10$ in round 3 and pays $15$, but the
+same step would make it jump $\pm5$ around a comparator at $0.3$ forever. The bettor reaches the right scale in about
+$\log_2 10$ rounds whatever the scale is, and pays for the overshoots that geometric growth causes.
+
+<CoinBetting />
 
 ## Assumptions
 
+- **Bounded gradients with a known bound.** The coin must lie in $[-1, 1]$, so gradients are divided by a known $G$.
+  Methods that are also scale-free, adapting to an unknown $G$, exist but are more involved; with an underestimated $G$
+  the wealth can go negative and the guarantee is lost.
+- **Unconstrained domain.** Coin betting plays on $\reals^d$. A constrained set $\Wcal$ is handled by a reduction that
+  runs the unconstrained learner on modified gradients and projects its plays <Cite id="cutkosky2018" />.
+- **A fixed comparator.** Like other static-regret methods, the guarantee is against one $\uvec$ for the whole run.
+
 ## Pitfalls
+
+- **Overshooting.** Geometric growth of the bets means the first crossing of the comparator overshoots, and a wrong turn
+  of the coin wipes out much of the wealth, as in the example. The regret bound already pays for this; the plays
+  themselves can be erratic early on.
+- **Not free of every constant.** The initial wealth $\epsilon$ and the gradient bound $G$ remain. Their effect is
+  logarithmic ($\epsilon$) or must be known ($G$), but neither is zero.
+- **A log factor against a well-tuned step.** When $\norm{\uvec}$ is known, tuned OGD beats coin betting by the factor
+  $\sqrt{\ln(1 + 24T^2\norm{\uvec}^2/\epsilon^2)}$, about $4$ at $T = 1000$ and $\norm{\uvec} = 3$. The figure shows the
+  bettor a few times above the best fixed step, and far below the worst.
+- **Deep learning is not the setting of the theory.** Learning-rate-free optimisers for neural networks, such as
+  D-Adaptation <Cite id="defazio2023" /> and DoG <Cite id="ivgi2023" />, estimate the distance from the initial weights
+  to a solution online, the quantity that a parameter-free method avoids needing. Their guarantees are for convex
+  problems; on non-convex training they are heuristics that match tuned schedules on many tasks.

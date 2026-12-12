@@ -1,28 +1,24 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+
+type VisualizerMode = 'valuation_distribution' | 'loo_vs_shapley' | 'influence_test'
+
+const VISUALIZER_MODES: { value: VisualizerMode; label: string }[] = [
+  { value: 'valuation_distribution', label: 'Data Shapley Distribution & Noise Identification (Ghorbani 2019)' },
+  { value: 'loo_vs_shapley', label: 'Leave-One-Out (LOO) Failure on Redundant Duplicates' },
+  { value: 'influence_test', label: 'Influence Function Attribution to Test Point (Koh 2017)' },
+]
 
 export function DataValuationVisualizer() {
-  const state = useFigureState({
-    visualizerMode: choice<'valuation_distribution' | 'loo_vs_shapley' | 'influence_test'>(
-      [
-        { value: 'valuation_distribution', label: 'Data Shapley Distribution & Noise Identification (Ghorbani 2019)' },
-        { value: 'loo_vs_shapley', label: 'Leave-One-Out (LOO) Failure on Redundant Duplicates' },
-        { value: 'influence_test', label: 'Influence Function Attribution to Test Point (Koh 2017)' },
-      ],
-      'valuation_distribution',
-      { label: 'valuation framework' },
-    ),
-    noisePercentage: slider(5, 30, 15, {
-      step: 5,
-      label: 'synthetic label noise rate in corpus (%)',
-    }),
-    duplicateCount: slider(1, 5, 2, {
-      step: 1,
-      label: 'identical duplicate exemplar copies k',
-    }),
+  const { values, set } = useParams({
+    visualizerMode: 'valuation_distribution' as VisualizerMode,
+    noisePercentage: 15,
+    duplicateCount: 2,
   })
 
-  const { visualizerMode, noisePercentage, duplicateCount } = state
+  const { visualizerMode, noisePercentage, duplicateCount } = values
 
   const results = useMemo(() => {
     if (visualizerMode === 'valuation_distribution') {
@@ -114,65 +110,108 @@ export function DataValuationVisualizer() {
     }
   }, [visualizerMode, noisePercentage, duplicateCount])
 
-  const axisX = useAxis({
-    label: results.axisXLabel,
-    range: results.xRange,
-  })
-
-  const axisY = useAxis({
-    label: results.axisYLabel,
-    range: results.yRange,
-  })
+  const t = useTokens()
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name:
+                visualizerMode === 'valuation_distribution'
+                  ? 'Zero Value Threshold'
+                  : visualizerMode === 'loo_vs_shapley'
+                    ? 'Leave-One-Out (LOO) Assigned Value'
+                    : 'Neutral Influence Baseline',
+              x: results.x,
+              y: results.baseline,
+              colour: t.tab2,
+              dash: 'dashed',
+              width: 1.8,
+            },
+            {
+              name:
+                visualizerMode === 'valuation_distribution'
+                  ? 'Data Shapley Value Curve'
+                  : visualizerMode === 'loo_vs_shapley'
+                    ? 'Data Shapley Fair Value'
+                    : 'Per-Sample Test Influence',
+              x: results.x,
+              y: results.y,
+              colour: t.tab0,
+              width: 2.5,
+            },
+          ]),
+          points([{ name: 'Evaluated Points', x: results.x, y: results.y, colour: t.tab0, size: 7 }]),
+        ],
+        {
+          figure: fig,
+          title: 'Valuation Trajectory',
+          x: { label: results.axisXLabel, limits: results.xRange },
+          y: { label: results.axisYLabel, limits: results.yRange },
+        },
+      ),
+    [results, visualizerMode, t],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Data Valuation, Shapley Values & Influence Function Explorer"
-      state={state}
-      hoverReadout={false}
-      caption="Evaluating data valuation mechanics: Data Shapley distributions separating high-value anchors from label noise, the redundancy failure mode of Leave-One-Out (LOO), and test-point influence attribution."
-      readouts={
+      caption={
+        'Evaluating data valuation mechanics: Data Shapley distributions separating high-value anchors from label noise, the redundancy failure mode of Leave-One-Out (LOO), and test-point influence attribution.'
+      }
+      controls={
         <>
-          <Readout label="Valuation Mode" value={results.stat1} />
-          <Readout label="Primary Metric" value={results.stat2} />
-          <Readout label="Comparative Leverage" value={results.stat3} />
-          <Readout
-            label="Methodological Warning"
-            value={results.warning}
-            color={visualizerMode === 'loo_vs_shapley' && duplicateCount > 1 ? 'var(--red-600)' : 'var(--blue-600)'}
+          <Select
+            label="valuation framework"
+            value={visualizerMode}
+            options={VISUALIZER_MODES}
+            onChange={(v) => set({ visualizerMode: v })}
+          />
+          <NumberField
+            label="synthetic label noise rate in corpus (%)"
+            value={noisePercentage}
+            onChange={(v) => set({ noisePercentage: v })}
+            min={5}
+            max={30}
+            step={5}
+            integer
+          />
+          <NumberField
+            label="identical duplicate exemplar copies k"
+            value={duplicateCount}
+            onChange={(v) => set({ duplicateCount: v })}
+            min={1}
+            max={5}
+            step={1}
+            integer
           />
         </>
       }
+      readouts={[
+        { label: 'Valuation Mode', value: results.stat1 },
+        { label: 'Primary Metric', value: results.stat2 },
+        { label: 'Comparative Leverage', value: results.stat3 },
+        {
+          label: (
+            <>
+              <span
+                aria-hidden
+                className="mr-1.5 inline-block size-2 rounded-full"
+                style={{
+                  background: visualizerMode === 'loo_vs_shapley' && duplicateCount > 1 ? t.tab7 : t.tab0,
+                }}
+              />
+              Methodological Warning
+            </>
+          ),
+          value: results.warning,
+        },
+      ]}
     >
-      <Plot x={axisX} y={axisY} title="Valuation Trajectory">
-        <Curve
-          name={
-            visualizerMode === 'valuation_distribution'
-              ? 'Zero Value Threshold'
-              : visualizerMode === 'loo_vs_shapley'
-                ? 'Leave-One-Out (LOO) Assigned Value'
-                : 'Neutral Influence Baseline'
-          }
-          x={results.x}
-          y={results.baseline}
-          slot={2}
-          dashed
-          width={1.8}
-        />
-        <Curve
-          name={
-            visualizerMode === 'valuation_distribution'
-              ? 'Data Shapley Value Curve'
-              : visualizerMode === 'loo_vs_shapley'
-                ? 'Data Shapley Fair Value'
-                : 'Per-Sample Test Influence'
-          }
-          x={results.x}
-          y={results.y}
-          slot={0}
-          width={2.5}
-        />
-        <Points name="Evaluated Points" x={results.x} y={results.y} slot={0} size={7} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

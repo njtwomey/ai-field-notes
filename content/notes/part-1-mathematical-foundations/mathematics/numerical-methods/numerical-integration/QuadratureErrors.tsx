@@ -1,15 +1,10 @@
-import { useMemo } from 'react'
-import {
-  choice,
-  Figure,
-  formatNumber,
-  Plot,
-  Readout,
-  seriesLayers,
-  type SeriesSpec,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { simpson as simpsonRule, trapezoid as trapezoidRule } from 'omai-engine/numerics/quadrature'
+import { item } from 'omai-engine/tensor'
+import { cartesian, type Curve, lines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
 
 type FnId = 'exp' | 'sqrt' | 'periodic' | 'runge'
 
@@ -33,7 +28,10 @@ const INTEGRANDS: Record<FnId, Integrand> = {
 const KS = Array.from({ length: 10 }, (_, i) => i + 1)
 const FLOOR = 1e-17
 
-/** Gauss–Legendre nodes and weights on [−1, 1], by Newton's method on the Legendre polynomial P_n. */
+/**
+ * Gauss–Legendre nodes and weights on [−1, 1], by Newton's method on the Legendre polynomial P_n. Kept here because the
+ * engine's `gaussLegendre` (Golub–Welsch on a dense Jacobi matrix) takes over a minute at n = 1025; this costs O(n²).
+ */
 function gaussLegendre(n: number): { x: number[]; w: number[] } {
   const x: number[] = []
   const w: number[] = []
@@ -56,18 +54,21 @@ function gaussLegendre(n: number): { x: number[]; w: number[] } {
   return { x, w }
 }
 
-function trapezoid(g: Integrand, m: number): number {
-  const h = (g.b - g.a) / m
-  let s = 0.5 * (g.f(g.a) + g.f(g.b))
-  for (let j = 1; j < m; j++) s += g.f(g.a + j * h)
-  return h * s
+/** The m + 1 equally spaced samples of f on [a, b], and their spacing. */
+function samples(g: Integrand, m: number): { y: number[]; dx: number } {
+  const dx = (g.b - g.a) / m
+  return { y: Array.from({ length: m + 1 }, (_, j) => g.f(g.a + j * dx)), dx }
 }
 
+function trapezoid(g: Integrand, m: number): number {
+  const { y, dx } = samples(g, m)
+  return item(trapezoidRule(y, { dx }))
+}
+
+/** Composite Simpson on m panels; m is even here, so the engine applies the classical rule to every pair. */
 function simpson(g: Integrand, m: number): number {
-  const h = (g.b - g.a) / m
-  let s = g.f(g.a) + g.f(g.b)
-  for (let j = 1; j < m; j++) s += (j % 2 ? 4 : 2) * g.f(g.a + j * h)
-  return (h / 3) * s
+  const { y, dx } = samples(g, m)
+  return item(simpsonRule(y, { dx }))
 }
 
 function gauss(g: Integrand, rule: { x: number[]; w: number[] }): number {
@@ -78,49 +79,56 @@ function gauss(g: Integrand, rule: { x: number[]; w: number[] }): number {
 
 /** Error against the number of function evaluations for the trapezoid rule, Simpson's rule and Gauss–Legendre. */
 export function QuadratureErrors() {
-  const state = useFigureState({
-    id: choice<FnId>(
-      (Object.keys(INTEGRANDS) as FnId[]).map((k) => ({ value: k, label: INTEGRANDS[k].label })),
-      'exp',
-      { label: 'integrand' },
-    ),
-  })
+  const tk = useTokens()
+  const { values: state, set } = useParams({ id: 'exp' as FnId })
   const rules = useMemo(() => KS.map((k) => gaussLegendre(2 ** k + 1)), [])
   const g = INTEGRANDS[state.id]
 
-  const { series, errs } = useMemo(() => {
+  const { curves, errs } = useMemo(() => {
     const err = (v: number) => Math.max(FLOOR, Math.abs(v - g.exact))
     const t = KS.map((k) => err(trapezoid(g, 2 ** k)))
     const s = KS.map((k) => err(simpson(g, 2 ** k)))
     const q = KS.map((_, i) => err(gauss(g, rules[i])))
-    const out: SeriesSpec[] = [
-      { name: 'trapezoid', type: 'line', x: KS, y: t, slot: 0 },
-      { name: 'Simpson', type: 'line', x: KS, y: s, slot: 1 },
-      { name: 'Gauss–Legendre', type: 'line', x: KS, y: q, slot: 2 },
+    const out: Curve[] = [
+      { name: 'trapezoid', x: KS, y: t, colour: tk.tab0 },
+      { name: 'Simpson', x: KS, y: s, colour: tk.tab1 },
+      { name: 'Gauss–Legendre', x: KS, y: q, colour: tk.tab2 },
     ]
-    return { series: out, errs: { t: t[2], s: s[2], q: q[2] } }
-  }, [g, rules])
+    return { curves: out, errs: { t: t[2], s: s[2], q: q[2] } }
+  }, [g, rules, tk])
 
-  const xAxis = useAxis({ label: 'k (2ᵏ + 1 evaluations)', range: [1, 10] })
-  const yAxis = useAxis({ label: 'absolute error', range: [FLOOR, 1], log: true })
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian([lines(curves)], {
+        figure: fig,
+        x: { label: 'k (2ᵏ + 1 evaluations)', limits: [1, 10] },
+        y: { label: 'absolute error', scale: 'log', limits: [FLOOR, 1] },
+      }),
+    [curves],
+  )
+
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Quadrature error against the number of evaluations"
-      state={state}
-      caption="Each rule uses 2ᵏ + 1 evaluations of f. On a log scale, the trapezoid error falls by 4 per doubling (slope h²) and Simpson's by 16 (h⁴) for smooth integrands; Gauss–Legendre falls faster than any power. √x has an infinite derivative at 0, which slows every rule. For a smooth periodic integrand over a full period the plain trapezoid rule is the best of the three."
-
-      readouts={
-        <>
-          <Readout label="exact" value={g.exact.toPrecision(12)} />
-          <Readout label="errors with 9 evaluations: trapezoid" value={formatNumber(errs.t)} />
-          <Readout label="Simpson" value={formatNumber(errs.s)} />
-          <Readout label="Gauss" value={formatNumber(errs.q)} />
-        </>
+      controls={
+        <Select
+          label="integrand"
+          value={state.id}
+          options={(Object.keys(INTEGRANDS) as FnId[]).map((k) => ({ value: k, label: INTEGRANDS[k].label }))}
+          onChange={(id) => set({ id })}
+        />
       }
+      caption="Each rule uses 2ᵏ + 1 evaluations of f. On a log scale, the trapezoid error falls by 4 per doubling (slope h²) and Simpson's by 16 (h⁴) for smooth integrands; Gauss–Legendre falls faster than any power. √x has an infinite derivative at 0, which slows every rule. For a smooth periodic integrand over a full period the plain trapezoid rule is the best of the three."
+      readouts={[
+        { label: 'exact', value: g.exact.toPrecision(12) },
+        { label: 'errors with 9 evaluations: trapezoid', value: formatNumber(errs.t) },
+        { label: 'Simpson', value: formatNumber(errs.s) },
+        { label: 'Gauss', value: formatNumber(errs.q) },
+      ]}
     >
-      <Plot x={xAxis} y={yAxis} height={320}>
-        {seriesLayers(series)}
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2.2} narrowAspect={1.3} build={build} />
+    </FigureFrame>
   )
 }

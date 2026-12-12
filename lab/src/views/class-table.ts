@@ -1,16 +1,35 @@
 import { useMemo } from 'react'
-import { split } from 'aifn-methods/data/synthetic'
-import { type Dataset } from 'aifn-methods/data'
-import { stream } from 'aifn-compute/foundation/random'
-import { fromData, toFlat, type Tensor } from 'aifn-compute/foundation/tensor'
+import {
+  stratifiedSplit,
+  trainTestSplit,
+  xy,
+  xyClasses,
+  type ClassificationData,
+  type RegressionData,
+} from 'omai-engine/data'
+import { keyFromPath } from 'omai-engine/random'
+import { isTensor, toFlat, type Tensor } from 'omai-engine/tensor'
+
+/** The tabular datasets the multi-feature data views read: class labels colour the rows; regression rows are one class. */
+export type TabularData = ClassificationData | RegressionData
+
+/** Whether an object is an omai-engine classification or regression dataset (the views' kind `dataset`). */
+export const isTabularData = (o: unknown): o is TabularData =>
+  typeof o === 'object' &&
+  o !== null &&
+  'kind' in o &&
+  (o.kind === 'classification' || o.kind === 'regression') &&
+  'x' in o &&
+  isTensor(o.x) &&
+  'meta' in o
 
 /**
- * The input of the multi-feature data views: a dataset (`aifn-methods/data`), or a plain matrix with optional labels.
- * Integer labels colour the rows by class; without them every row is one class.
+ * The input of the multi-feature data views: an omai-engine dataset (`xyClasses`, a generator of `omai-engine/data`),
+ * or a plain matrix with optional labels. Integer labels colour the rows by class; without them every row is one class.
  */
 export type ClassTableInput = {
-  /** A dataset: `x` [n, d], integer labels `y`, feature and label names from `meta`. */
-  data?: Dataset
+  /** A dataset: features `x` [n, d]; a classification dataset's labels `y` and `classes` colour the rows. */
+  data?: TabularData
   /** In place of `data`: a matrix [n, d] (a tensor or rows). */
   x?: Tensor | readonly (readonly number[])[]
   /** Class labels 0…K−1, one per row. */
@@ -38,46 +57,51 @@ export type ClassTable = {
   labelled: boolean
 }
 
-function toDataset({ data, x, y, featureNames, labelNames }: ClassTableInput): Dataset {
+function toDataset({ data, x, y, featureNames, labelNames }: ClassTableInput): TabularData {
   if (data) return data
   if (!x) throw new Error('a data view needs `data` or `x`')
-  const t = 'shape' in x ? x : fromData(Float64Array.from(x.flat()), [x.length, x[0]?.length ?? 0])
-  const d = t.shape[1]
-  return {
-    kind: 'dataset',
-    x: t,
-    y: y === undefined ? undefined : fromData(Int32Array.from('shape' in y ? toFlat(y) : Array.from(y))),
-    meta: {
-      name: 'data',
-      description: '',
-      task: 'classification',
-      featureNames: featureNames ? [...featureNames] : Array.from({ length: d }, (_, j) => `x${j + 1}`),
-      labelNames: labelNames ? [...labelNames] : undefined,
-    },
+  const rows = isTensor(x) ? x : x.map((r) => [...r])
+  const n = isTensor(x) ? (x.shape[0] ?? 0) : x.length
+  const d = isTensor(x) ? (x.shape[1] ?? 1) : (x[0]?.length ?? 0)
+  const meta = {
+    name: 'data',
+    featureNames: featureNames ? [...featureNames] : Array.from({ length: d }, (_, j) => `x${j + 1}`),
   }
+  if (y === undefined) return xy(rows, new Float64Array(n), meta)
+  const labels = isTensor(y) ? Int32Array.from(toFlat(y)) : Int32Array.from(Array.from(y))
+  return xyClasses(rows, labels, { ...meta, ...(labelNames ? { classes: [...labelNames] } : {}) })
 }
 
 /**
- * The input as columns and labels. Above `maxRows` rows, a class-stratified sample of `maxRows` (aifn/datasets `split`,
- * seeded) is drawn instead, so every class keeps its share and a rare class is not lost in the sample.
+ * The input as columns and labels. Above `maxRows` rows, a sample of `maxRows` is drawn instead (omai-engine
+ * `stratifiedSplit` by class when labelled, else `trainTestSplit`, with a fixed key), so every class keeps its share
+ * and a rare class is not lost in the sample.
  */
 export function useClassTable(input: ClassTableInput, maxRows: number): ClassTable {
   const { data, x, y, featureNames, labelNames } = input
   return useMemo(() => {
     const full = toDataset({ data, x, y, featureNames, labelNames })
-    const total = full.x.shape[0]
-    const drawn = total > maxRows ? split(stream('lab/data-view'), full, { test: maxRows / total }).test : full
-    const [n, d] = drawn.x.shape
+    const total = full.x.shape[0] ?? 0
+    const key = keyFromPath(0, 'lab/data-view')
+    const drawn: TabularData =
+      total > maxRows
+        ? full.kind === 'classification'
+          ? stratifiedSplit(full, { testSize: maxRows, key }).test
+          : trainTestSplit(full, { testSize: maxRows, key }).test
+        : full
+    const n = drawn.x.shape[0] ?? 0
+    const d = drawn.x.shape[1] ?? 1
     const flat = toFlat(drawn.x)
-    const columns = Array.from({ length: d }, (_, j) => Float64Array.from({ length: n }, (_, i) => flat[i * d + j]))
-    const labelled = drawn.y !== undefined && drawn.y.dtype === 'int32'
-    const labels = labelled ? Int32Array.from(toFlat(drawn.y!)) : new Int32Array(n)
+    const columns = Array.from({ length: d }, (_, j) =>
+      Float64Array.from({ length: n }, (_, i) => flat[i * d + j] ?? 0),
+    )
+    const labelled = drawn.kind === 'classification'
+    const labels = labelled ? Int32Array.from(toFlat(drawn.y)) : new Int32Array(n)
     let top = -1
     for (const c of labels) top = Math.max(top, c)
-    const K = labelled ? Math.max(drawn.meta.labelNames?.length ?? 0, top + 1, 1) : 1
-    const names = labelled
-      ? Array.from({ length: K }, (_, c) => drawn.meta.labelNames?.[c] ?? `class ${c}`)
-      : [drawn.meta.name]
+    const classes = drawn.kind === 'classification' ? drawn.classes : []
+    const K = labelled ? Math.max(classes.length, top + 1, 1) : 1
+    const names = labelled ? Array.from({ length: K }, (_, c) => classes[c] ?? `class ${c}`) : [drawn.meta.name]
     return {
       n,
       total,
@@ -85,7 +109,7 @@ export function useClassTable(input: ClassTableInput, maxRows: number): ClassTab
       columns,
       labels,
       k: names.length,
-      featureNames: drawn.meta.featureNames.slice(0, d),
+      featureNames: drawn.featureNames.slice(0, d),
       labelNames: names,
       labelled,
     }

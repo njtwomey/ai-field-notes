@@ -6,10 +6,12 @@ tags: [deep-learning, transformer, attention, inference, long-context, worked-ex
 aliases: [attention sink, StreamingLLM, sink token, softmax off by one, softmax1, register tokens, vision transformer registers]
 requires: [scaled-dot-product-attention, causal-masking, key-value-cache]
 related: [sliding-window-and-sparse-attention, nope-and-implicit-position, differential-and-other-attention-variants, vision-transformer]
-references: [xiao2024, gu2025sink, sun2024massive, miller2023, darcet2024]
+references: [xiao2024, gu2025sink, sun2024massive, miller2023, darcet2024, openai2025gptoss]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-05
 ---
+
+import { SinkEmergence } from './SinkEmergence'
 
 <Definition>
 An attention sink is a key position that receives a large fraction of the attention weight in many heads and layers, for
@@ -52,12 +54,32 @@ $$
 
 lets the weights sum to less than 1 <Cite id="miller2023" />. This is exactly ordinary softmax over one extra key with
 score 0 and value $\zeros$: that key's term $e^0 = 1$ enters the denominator, and its contribution to the output is
-$\frac{1}{1 + \sum_l e^{s_l}} \cdot \zeros = \zeros$. The weight not given to real tokens goes to nothing.
+$\frac{1}{1 + \sum_l e^{s_l}} \cdot \zeros = \zeros$. The weight not given to real tokens goes to nothing. The gpt-oss
+models give each head a learned bias in the softmax denominator, a sink whose score is learned rather than fixed at 0,
+so that a head can pay no attention to any token <Cite id="openai2025gptoss" />.
 
 **<Gloss name="vit">Vision transformers</Gloss>.** Darcet et al. found high-norm tokens in low-information background
 patches of supervised and self-supervised vision transformers, repurposed for internal computation. Adding a few extra
 learnable **register** tokens to the input moved those computations onto the registers and removed the artefacts from
 the attention maps <Cite id="darcet2024" />.
+
+## A sink in a toy model
+
+A sink appears whenever a head regularly has nothing to retrieve and every real token's value carries content. The
+figure trains a two-layer transformer on such a task. Inputs are letters, each position replaced with probability 0.12
+by a marker. The target at each position is the letter that followed the most recent marker. One head in the second
+layer learns to find that letter. Before the first marker it has nothing to find, and attending to any letter would
+copy that letter's identity into its output.
+
+With a beginning-of-sequence token at position 0, which is never a target and whose value the model can learn freely,
+the retrieval head parks an idle query's weight there. At the default settings it gives position 0 a mean weight of
+0.82 from query position 1, 0.41 from position 8 and 0.21 from position 15, against $1/(i + 1)$, that is 0.50, 0.11 and
+0.06, for uniform causal attention. Once a marker has been followed by a letter, the same head gives position 0 a mean
+weight of 0.03. Without the beginning token, position 0 holds an ordinary letter, and idle queries spread their weight
+close to uniformly over the letters seen so far. The model still solves the task, but no single position serves as the
+sink.
+
+<SinkEmergence />
 
 ## Streaming with sinks
 

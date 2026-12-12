@@ -1,28 +1,183 @@
 ---
 title: 'Probabilistic logic programming'
 kind: technique
-summary: 'ProbLog attaches a probability to each fact of a logic program. Each subset of facts is a possible world, and a query''s probability is the total probability of the worlds that prove it (distribution semantics); exact inference compiles proofs and counts weighted models.'
-tags: [logic, statistical-relational-learning, graphical-models]
-aliases: ['ProbLog', 'distribution semantics', 'probabilistic Prolog']
+summary: 'ProbLog attaches a probability to each fact of a logic program. Each subset of the facts is a possible world, and a query''s probability is the total probability of the worlds that prove it (the distribution semantics); exact inference counts weighted models of the proofs.'
+tags: [logic, statistical-relational-learning, graphical-models, worked-example]
+aliases: ['ProbLog', 'distribution semantics', 'probabilistic Prolog', 'success probability', 'annotated disjunction']
 requires: [horn-clauses-and-logic-programs, statistical-relational-learning]
-related: [probabilistic-programming, deepproblog]
-references: []
-status: stub
-updated: 2026-10-17
+related: [deepproblog, markov-logic-networks, probabilistic-programming, semantic-loss, bayesian-network, unification-and-resolution, inductive-logic-programming]
+references: [sato1995distribution, deraedt2007problog, kimmig2011problog, fierens2015, gutmann2011lfi, darwiche2002, deraedt2016starai]
+status: draft
+updated: 2026-12-05
 ---
 
+import { PathQuery } from './PathQuery'
+
 <Definition>
-To be written.
+
+A **probabilistic logic program** in ProbLog is a set of **probabilistic facts** $p_j :: f_j$, ground atoms each true
+with probability $p_j \in [0, 1]$ independently of the others, together with a definite logic program $R$ of certain
+rules <Cite id="deraedt2007problog" />. Each subset $W$ of the $m$ probabilistic facts is a **possible world** with
+probability $P(W) = \prod_{f_j \in W} p_j \prod_{f_j \notin W} (1 - p_j)$. The **success probability** of a ground query
+$q$ is the total probability of the worlds whose <NoteLink to="horn-clauses-and-logic-programs">least Herbrand
+model</NoteLink>, with $R$, contains $q$:
+
+$$
+P(q) = \sum_{W \subseteq F : \; W \cup R \models q} P(W).
+$$
+
+This is Sato's **distribution semantics** <Cite id="sato1995distribution" />.
+
 </Definition>
 
 ## Problem
 
+A logic program derives facts with certainty. Data about links, interactions or sensor events are uncertain: an edge in
+a biological network is confirmed with some probability, and a sensor fires with some reliability. A probabilistic model
+of the same data, such as a <NoteLink to="bayesian-network">Bayesian network</NoteLink>, has a fixed set of variables
+and cannot state "a path is an edge followed by a path" once for every pair of nodes, or define reachability by
+recursion.
+
+ProbLog keeps a logic program's rules and its least-model meaning, and puts all the uncertainty in independent facts.
+Every quantity is then a probability of a set of worlds, each of which is an ordinary logic program. Recursion, shared
+sub-derivations and unbounded chains of rules carry over unchanged from Prolog <Cite id="deraedt2007problog" />. It is
+the logic-programming member of <NoteLink to="statistical-relational-learning">statistical relational
+learning</NoteLink>: where a <NoteLink to="markov-logic-networks">Markov logic network</NoteLink> softens constraints
+between atoms, ProbLog samples facts and derives everything else.
+
 ## Mechanism
+
+### Programs and worlds
+
+The probabilistic graph in the figure is a ProbLog program of seven facts and two rules:
+
+```prolog
+0.8::edge(a, b).   0.5::edge(a, c).   0.6::edge(b, c).   0.4::edge(b, d).
+0.7::edge(c, d).   0.3::edge(c, e).   0.9::edge(d, e).
+path(X, Y) :- edge(X, Y).
+path(X, Y) :- edge(X, Z), path(Z, Y).
+```
+
+A world keeps each edge with its probability and drops it otherwise, so the program defines $2^7 = 128$ graphs. In each
+graph the rules compute reachability exactly. $P(\text{path}(a, d))$ is the probability that a random graph drawn this
+way has a path from $a$ to $d$.
+
+A rule with a probabilistic head is shorthand for a rule with an extra private fact:
+$0.9 :: \text{alarm} \leftarrow \text{burglary}$ means $\text{alarm} \leftarrow \text{burglary} \land u$ with a new fact
+$0.9 :: u$. An **annotated disjunction** $p_1 :: h_1; \dots; p_k :: h_k \leftarrow \text{body}$ with $\sum_i p_i \le 1$
+makes at most one head true when the body holds, the $i$-th with probability $p_i$. It models a categorical choice, such
+as the value of a die or the class of an image in <NoteLink to="deepproblog">DeepProbLog</NoteLink>.
+
+### Proofs and the disjunction
+
+A **proof** of $q$ is a minimal set of probabilistic facts that, with $R$, entails $q$. Write $E_1, \dots, E_r$ for the
+proofs. A world entails $q$ exactly when it contains all the facts of at least one proof, so
+
+$$
+P(q) = P\paren{\bigvee_{k=1}^{r} \bigwedge_{f \in E_k} f}.
+$$
+
+The proofs are found by SLD resolution with tabling (<NoteLink to="unification-and-resolution">unification and
+resolution</NoteLink>), which also terminates on cyclic graphs. The probability of one proof is the product of its
+facts' probabilities, by independence. The probability of the disjunction is not the sum of the proofs' probabilities,
+because proofs share facts and several can hold in one world. In the figure, the three proofs of $\text{path}(a, d)$
+have probabilities $0.320$, $0.350$ and $0.336$, which sum to $1.006$, while $P(\text{path}(a, d)) = 0.659$.
+
+### Exact inference by weighted model counting
+
+The disjunction of proofs is a propositional formula over the facts, and its probability is a **weighted model count**:
+the sum, over the assignments to the facts that satisfy the formula, of the product of $p_j$ for true facts and
+$1 - p_j$ for false ones. Counting is #P-hard in general. It becomes linear in the size of the formula once the formula
+is compiled into a form where conjunctions split into independent parts and disjunctions into mutually exclusive ones,
+such as a reduced ordered binary decision diagram or a deterministic decomposable negation normal form
+<Cite id="darwiche2002" />. The original ProbLog built binary decision diagrams from the proofs
+<Cite id="kimmig2011problog" />. ProbLog 2 grounds the relevant part of the program, converts it to a weighted Boolean
+formula and compiles that <Cite id="fierens2015" />.
+
+The step that makes compilation work is **Shannon expansion** on one fact $f$:
+
+$$
+P(\varphi) = p_f \, P(\varphi \mid f = 1) + (1 - p_f) \, P(\varphi \mid f = 0).
+$$
+
+Each branch simplifies the formula, and repeated sub-formulas are computed once. The expansion also shows that $P(q)$ is
+linear in each $p_f$ with the others fixed, a multilinear polynomial in the fact probabilities. Its slope in $p_f$ is
+$P(q \mid f = 1) - P(q \mid f = 0)$, which the chart in the figure draws as a straight line.
+
+### Evidence, approximation and learning
+
+Conditional queries divide two such counts: $P(q \mid \evec) = P(q \land \evec) / P(\evec)$, where the evidence $\evec$
+is a set of atoms observed true or false. When exact compilation is too large, the $k$ most probable proofs give a lower
+bound on $P(q)$, and sampling worlds gives an unbiased estimate <Cite id="kimmig2011problog" />. The fact probabilities
+can be learnt from **interpretations**, observed truth values of some atoms in each example, by
+<Gloss name="em-algorithm">expectation-maximisation</Gloss>: the E-step computes each fact's posterior given an
+interpretation by the same counting, and the M-step averages the posteriors <Cite id="gutmann2011lfi" />.
 
 ## Worked example
 
+Take three facts: $0.8 :: \text{edge}(a, b)$, $0.6 :: \text{edge}(b, c)$ and $0.3 :: \text{edge}(a, c)$, with the two
+path rules. The query is $\text{path}(a, c)$.
+
+1. **Worlds.** Three facts give 8 worlds. A world entails the query when it contains $\text{edge}(a, c)$, or both
+   $\text{edge}(a, b)$ and $\text{edge}(b, c)$.
+2. **Proofs.** $E_1 = \set{\text{edge}(a, c)}$ with probability $0.3$, and
+   $E_2 = \set{\text{edge}(a, b), \text{edge}(b, c)}$ with probability $0.8 \times 0.6 = 0.48$.
+3. **Naive sum.** $0.3 + 0.48 = 0.78$ counts twice the worlds that contain all three edges, whose probability is
+   $0.3 \times 0.48 = 0.144$.
+4. **Inclusion and exclusion.** $P = 0.3 + 0.48 - 0.144 = 0.636$.
+5. **Shannon expansion on $\text{edge}(a, c)$.** With the edge, the query holds: probability $0.3 \times 1$. Without it,
+   the query needs $E_2$: probability $0.7 \times 0.48 = 0.336$. The total is $0.636$, with no subtraction, because the
+   two branches are mutually exclusive.
+6. **Conditioning.** Given that $\text{path}(a, c)$ holds, the direct edge is present with probability
+   $P(\text{edge}(a, c) \land \text{path}(a, c)) / P(\text{path}(a, c)) = 0.3 / 0.636 = 0.472$, up from its prior $0.3$.
+
+Two proofs of one atom combine like a noisy-or: each proof is an independent cause, and the query fails only when every
+cause fails. In this example the causes share no fact, so $1 - (1 - 0.3)(1 - 0.48) = 0.636$ gives the same answer.
+Shared facts break that shortcut, which is why the general method counts models. The figure has seven edges and proofs
+that share edges.
+
+<PathQuery />
+
 ## Cost
+
+- **Grounding and proof finding.** Proof search touches only the part of the program connected to the query. The number
+  of proofs can grow exponentially: on a grid of $n \times n$ nodes the number of paths between opposite corners grows
+  exponentially in $n$.
+- **Compilation.** Compiling the disjunction of proofs is exponential in the worst case, since weighted model counting
+  is #P-hard. Its size depends on how the proofs overlap and on the variable order. When the compiled form is too large,
+  inference falls back on the bound from the $k$ most probable proofs or on sampling <Cite id="kimmig2011problog" />.
+- **Evaluation.** Once compiled, the circuit gives $P(q)$, and all derivatives with respect to the $p_j$, in time linear
+  in its size. Learning and <NoteLink to="deepproblog">DeepProbLog</NoteLink>'s gradients reuse one compilation for many
+  evaluations <Cite id="fierens2015" />.
 
 ## Trade-offs
 
+- **Against Markov logic.** ProbLog's parameters are probabilities of facts, readable on their own, and $P(q)$ needs no
+  partition function. A <NoteLink to="markov-logic-networks">Markov logic network</NoteLink> states symmetric soft
+  constraints between atoms, such as "friends smoke alike", which ProbLog expresses only through shared causes or
+  evidence.
+- **Against Bayesian networks.** Any discrete <NoteLink to="bayesian-network">Bayesian network</NoteLink> is a ProbLog
+  program with one annotated disjunction per row of each conditional probability table. ProbLog adds recursion and
+  relations, and the same rules apply to any set of constants.
+- **Against general probabilistic programming.** <NoteLink to="probabilistic-programming">Probabilistic
+  programming</NoteLink> languages allow continuous variables and arbitrary control flow and infer by sampling or
+  variational methods. ProbLog stays discrete and finite, and in return gets exact probabilities by knowledge
+  compilation.
+- **Neural predicates.** <NoteLink to="deepproblog">DeepProbLog</NoteLink> lets a network supply the probabilities of
+  some facts and trains it through the compiled circuit, and the <NoteLink to="semantic-loss">semantic loss</NoteLink>
+  uses the same weighted model count as a training penalty for constraints.
+
 ## Pitfalls
+
+- **Independence is an assumption.** The facts are independent by definition. Two edges that fail together, such as two
+  cables in one trench, need a shared cause in the program: a fact $\text{trench\_ok}$ that both edges depend on.
+- **Proof probabilities do not add.** Summing them overcounts, and in the figure the sum exceeds 1. The most probable
+  proof alone undercounts. Only the probability of the disjunction is correct.
+- **Recursion needs tabling.** Plain depth-first Prolog loops on a cyclic graph with the left-recursive rule
+  $\text{path}(X, Y) \leftarrow \text{path}(X, Z) \land \text{edge}(Z, Y)$. ProbLog's inference handles cycles, but a
+  program written for plain Prolog may not terminate under it.
+- **Negation needs a well-defined world semantics.** Negated body atoms are allowed when every world has a unique
+  well-founded model, as for stratified programs. A program whose worlds have no unique model has no distribution
+  semantics.
+- **The closed world.** An atom that no world derives has probability 0. A missing edge in the data is a fact with
+  probability 0, not an unknown, unless the program gives it a probability.

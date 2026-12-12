@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
-import { formatNumber, Readout, slider, useFigureState } from 'aifn-render'
+import { NumberField, useParams } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
 import { ConstrainedExplorer, type ConstrainedProblem } from './ConstrainedExplorer'
-import { tField } from './t-field'
 
 /**
  * Minimise the variance wᵀΣw of a two-asset portfolio subject to w₁ + w₂ = 1, with Σ built from the two volatilities
@@ -30,18 +30,31 @@ function solution(s1: number, s2: number, rho: number) {
   return { w1, w2: 1 - w1, variance }
 }
 
+const VOLATILITY = { min: 0.05, max: 0.4, step: 0.01 }
+
 export function MinimumVariancePortfolio() {
-  const state = useFigureState({
-    t: tField([-0.5, 1.5], 0.2, 0.005, 'weight w₁ in asset 1'),
-    s1: slider(0.05, 0.4, 0.2, { step: 0.01, label: 'volatility σ₁' }),
-    s2: slider(0.05, 0.4, 0.3, { step: 0.01, label: 'volatility σ₂' }),
-    rho: slider(-0.95, 0.95, 0.2, { step: 0.05, label: 'correlation ρ' }),
-  })
+  const { values: state, set } = useParams({ t: 0.2, s1: 0.2, s2: 0.3, rho: 0.2 })
   const p = useMemo(() => problem(state.s1, state.s2, state.rho), [state.s1, state.s2, state.rho])
   const sol = solution(state.s1, state.s2, state.rho)
   return (
     <ConstrainedExplorer
-      state={state}
+      t={state.t}
+      onT={(t) => set({ t })}
+      tStep={0.005}
+      controls={
+        <>
+          <NumberField label="volatility σ₁" value={state.s1} onChange={(s1) => set({ s1 })} {...VOLATILITY} />
+          <NumberField label="volatility σ₂" value={state.s2} onChange={(s2) => set({ s2 })} {...VOLATILITY} />
+          <NumberField
+            label="correlation ρ"
+            value={state.rho}
+            onChange={(rho) => set({ rho })}
+            min={-0.95}
+            max={0.95}
+            step={0.05}
+          />
+        </>
+      }
       problem={p}
       title="The minimum-variance portfolio of two assets"
       caption="Left: contours of the portfolio variance wᵀΣw over the weights (grey), the budget line w₁ + w₂ = 1, and the arrow of ∇f = 2Σw against the line's normal (1, 1). Drag the point along the line; weights outside [0, 1] are short positions. Set the two volatilities and their correlation with the sliders. Right: the variance along the line against w₁."
@@ -50,14 +63,12 @@ export function MinimumVariancePortfolio() {
       tLabel="weight w₁ in asset 1"
       tSymbol="w₁"
       fLabel="variance"
-      readout={({ value }) => (
-        <>
-          <Readout label="portfolio volatility" value={formatNumber(Math.sqrt(value))} />
-          <Readout label="w* = Σ⁻¹1 / 1ᵀΣ⁻¹1" value={`(${formatNumber(sol.w1)}, ${formatNumber(sol.w2)})`} />
-          <Readout label="σ* = (1ᵀΣ⁻¹1)^(−1/2)" value={formatNumber(Math.sqrt(sol.variance))} />
-          <Readout label="λ* = 2σ*²" value={formatNumber(2 * sol.variance)} />
-        </>
-      )}
+      readout={({ value }) => [
+        { label: 'portfolio volatility', value: formatNumber(Math.sqrt(value)) },
+        { label: 'w* = Σ⁻¹1 / 1ᵀΣ⁻¹1', value: `(${formatNumber(sol.w1)}, ${formatNumber(sol.w2)})` },
+        { label: 'σ* = (1ᵀΣ⁻¹1)^(−1/2)', value: formatNumber(Math.sqrt(sol.variance)) },
+        { label: 'λ* = 2σ*²', value: formatNumber(2 * sol.variance) },
+      ]}
     />
   )
 }

@@ -1,16 +1,16 @@
-import { effectiveSampleSize, monteCarloStandardError, splitRhat } from 'aifn-compute/inference/stochastic'
-import { autocorrelation, histogram, quantile, runningMean } from 'aifn-compute/probability/stats'
-import { linspace, toFlat, type Tensor } from 'aifn-compute/foundation/tensor'
-import { useMemo, useState } from 'react'
-import { Select } from 'aifn-render/controls'
-import { PanelSlot } from 'aifn-render/layout'
-import { Bars, Curve, Plot, Plots, Readout, useAxis } from 'aifn-render/viz'
+import { useCallback, useMemo, useState } from 'react'
+import { autocorrelation, ess, mcse, rhat } from 'omai-engine/sampling'
+import { quantile } from 'omai-engine/stats'
+import { cumsum, div, linspace, tensor, toFlat, type Tensor } from 'omai-engine/tensor'
+import { cartesian, histogram, lines, referenceLines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { Controls, Readouts, ResponsiveChart, Select, useTokens } from 'omai-render/react'
+import { classColour } from './ClassLegend'
 import { formatValue } from './format'
-import { histogramBars } from './histogram'
 import { registerView } from './registry'
 
 export type ChainPanelProps = {
-  /** MCMC draws: m chains × n draws × d parameters (as `sampleChains` returns), or m × n for one parameter. */
+  /** MCMC draws: m chains × n draws × d parameters, or m × n for one parameter. */
   draws: Tensor
   /** Parameter names (default x₀, x₁, …). */
   names?: readonly string[]
@@ -28,22 +28,31 @@ export type ChainPanelProps = {
 
 const CHAIN_TITLE = 'Chains, their histogram, autocorrelation and running means'
 
+/** Each of the four panels is half the figure wide, at aifn's default plot height (280 px). */
+const ASPECT = 360 / 280
+
 const f3 = (v: number) => formatValue(Number(v.toPrecision(3)))
 
 /**
- * MCMC output for one parameter at a time: trace plots of every chain, a histogram of the pooled draws (against the
- * target's marginal when given), each chain's autocorrelation function, and each chain's running mean. Readouts give
- * the bulk and tail ESS, the rank-normalised split R̂ and the MCSE of the mean, all from `aifn/inference/stochastic`.
+ * MCMC output for one parameter at a time: trace plots of every chain, a histogram of the pooled draws (a density over
+ * every draw, against the target's marginal when given), each chain's autocorrelation function, and each chain's
+ * running (cumulative) mean. Readouts give the bulk and tail ESS, the rank-normalised split R̂ and the MCSE of the
+ * mean, all from omai-engine's `sampling` diagnostics.
  */
 export function ChainPanel({ draws, names, steps, density, means, maxLag, maxChains = 8 }: ChainPanelProps) {
-  const [m, n, d = 1] = draws.shape
+  const t = useTokens()
+  const m = draws.shape[0] ?? 1
+  const n = draws.shape[1] ?? 0
+  const d = draws.shape[2] ?? 1
   const [k, setK] = useState(0)
   const param = Math.min(k, d - 1)
   const label = names?.[param] ?? `x${param}`
 
   const chains = useMemo(() => {
     const flat = toFlat(draws)
-    return Array.from({ length: m }, (_, j) => Array.from({ length: n }, (_, i) => flat[(j * n + i) * d + param]))
+    return Array.from({ length: m }, (_, j) =>
+      Array.from({ length: n }, (_, i) => flat[(j * n + i) * d + param] ?? Number.NaN),
+    )
   }, [draws, m, n, d, param])
 
   const view = useMemo(() => {
@@ -52,79 +61,139 @@ export function ChainPanel({ draws, names, steps, density, means, maxLag, maxCha
     const pooled = chains.flat()
     const lo = quantile(pooled, 0.002)
     const hi = quantile(pooled, 0.998)
-    const h = histogram(pooled, { bins: 50, range: [lo, hi] })
-    const bars = histogramBars(h)
-    const scale = (pooled.length - h.dropped) / pooled.length
     const grid = density ? toFlat(linspace(lo, hi, 201)) : null
     const lags = Math.min(maxLag ?? 60, n - 1)
-    const lagX = Array.from({ length: lags + 1 }, (_, i) => i)
-    const diag = {
-      bulk: effectiveSampleSize(chains),
-      tail: effectiveSampleSize(chains, { method: 'tail' }),
-      rhat: splitRhat(chains),
-      mcse: monteCarloStandardError(chains),
-    }
+    const counts = tensor(Array.from({ length: n }, (_, i) => i + 1))
     return {
       xs,
       shown,
-      bars: { edges: bars.edges, x: bars.x, y: bars.density.map((v) => v * scale) },
-      target: grid ? { x: grid, y: grid.map((x) => density!(x, param)) } : null,
-      acf: shown.map((c) => ({ x: lagX, y: toFlat(autocorrelation(c, { maxLag: lags })) })),
-      running: shown.map((c) => toFlat(runningMean(c))),
-      diag,
+      pooled,
+      range: [lo, hi] as [number, number],
+      // Each draw weighs 1 / (N × bin width), so the bars are a density over every draw (the tails beyond the
+      // 0.2% and 99.8% quantiles fall outside the bins and still count in N).
+      weight: 1 / (pooled.length * ((hi - lo) / 50 || 1)),
+      target: grid && density ? { x: grid, y: grid.map((x) => density(x, param)) } : null,
+      acf: shown.map((c) => toFlat(autocorrelation(c)).slice(0, lags + 1)),
+      running: shown.map((c) => toFlat(div(cumsum(tensor(c)), counts))),
+      diag: {
+        bulk: ess(chains),
+        tail: ess(chains, { method: 'tail' }),
+        rhat: rhat(chains),
+        mcse: mcse(chains),
+      },
     }
   }, [chains, steps, n, maxChains, density, param, maxLag])
 
-  const thin = m > 1
-  const stepAxis = useAxis({ label: 'step' })
-  const valueAxis = useAxis({ label })
-  const densityValue = useAxis({ label })
-  const densityAxis = useAxis({ label: 'density' })
-  const lagAxis = useAxis({ label: 'lag' })
-  const acfAxis = useAxis({ label: 'autocorrelation' })
-  const runStepAxis = useAxis({ label: 'step' })
-  const runAxis = useAxis({ label: `running mean of ${label}` })
-  const ends = [view.xs[0], view.xs[view.xs.length - 1]]
+  const width = m > 1 ? 1 : 1.5
+  const opacity = m > 1 ? 0.8 : 1
   const trueMean = means?.[param]
+  const buildTrace = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines(
+            view.shown.map((c, j) => ({
+              name: `chain ${j}`,
+              x: view.xs,
+              y: c,
+              colour: classColour(t, j),
+              width,
+              opacity,
+            })),
+          ),
+        ],
+        { figure: fig, legend: false, x: { label: 'step' }, y: { label } },
+      ),
+    [view, t, label, width, opacity],
+  )
+  const buildHist = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          histogram(view.pooled, {
+            bins: 50,
+            range: view.range,
+            weights: view.pooled.map(() => view.weight),
+            name: 'draws',
+            colour: t.tab0,
+            opacity: 0.6,
+          }),
+          ...(view.target ? [lines([{ name: 'target', x: view.target.x, y: view.target.y, colour: t.fg }])] : []),
+        ],
+        { figure: fig, legend: view.target !== null, x: { label }, y: { label: 'density' } },
+      ),
+    [view, t, label],
+  )
+  const buildAcf = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines(
+            view.acf.map((y, j) => ({
+              name: `chain ${j}`,
+              x: y.map((_, i) => i),
+              y,
+              colour: classColour(t, j),
+              width,
+              opacity,
+            })),
+          ),
+          referenceLines({ y: [0] }, { colour: t.muted }),
+        ],
+        { figure: fig, legend: false, x: { label: 'lag' }, y: { label: 'autocorrelation' } },
+      ),
+    [view, t, width, opacity],
+  )
+  const buildRunning = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines(
+            view.running.map((y, j) => ({
+              name: `chain ${j}`,
+              x: view.xs,
+              y,
+              colour: classColour(t, j),
+              width,
+              opacity,
+            })),
+          ),
+          ...(trueMean === undefined
+            ? []
+            : [
+                referenceLines(
+                  { y: [{ value: trueMean, label: 'true mean' }] },
+                  { colour: t.fg, dash: 'dashed' as const },
+                ),
+              ]),
+        ],
+        { figure: fig, legend: false, x: { label: 'step' }, y: { label: `running mean of ${label}` } },
+      ),
+    [view, t, label, trueMean, width, opacity],
+  )
   const options = Array.from({ length: d }, (_, i) => ({ value: String(i), label: names?.[i] ?? `x${i}` }))
   return (
-    <>
+    <div className="flex min-w-0 flex-col gap-3">
       {d > 1 && (
-        <PanelSlot slot="controls">
+        <Controls>
           <Select label="parameter" value={String(param)} onChange={(v) => setK(Number(v))} options={options} />
-        </PanelSlot>
+        </Controls>
       )}
-      <PanelSlot slot="readouts">
-        <>
-          <Readout label={`${m} × ${n} draws; bulk ESS`} value={f3(view.diag.bulk)} />
-          <Readout label="tail ESS" value={f3(view.diag.tail)} />
-          <Readout label="R̂ (rank-normalised split)" value={f3(view.diag.rhat)} />
-          <Readout label="MCSE of the mean" value={f3(view.diag.mcse)} />
-        </>
-      </PanelSlot>
-      <Plots rows={2} cols={2}>
-        <Plot x={stepAxis} y={valueAxis} legend={false}>
-          {view.shown.map((c, j) => (
-            <Curve key={j} name={`chain ${j}`} x={view.xs} y={c} slot={j} thin={thin} />
-          ))}
-        </Plot>
-        <Plot x={densityValue} y={densityAxis}>
-          <Bars name="draws" x={view.bars.x} y={view.bars.y} edges={view.bars.edges} />
-          {view.target && <Curve name="target" x={view.target.x} y={view.target.y} />}
-        </Plot>
-        <Plot x={lagAxis} y={acfAxis} legend={false}>
-          {view.acf.map((c, j) => (
-            <Curve key={j} name={`chain ${j}`} x={c.x} y={c.y} slot={j} thin={thin} />
-          ))}
-        </Plot>
-        <Plot x={runStepAxis} y={runAxis} legend={false}>
-          {view.running.map((y, j) => (
-            <Curve key={j} name={`chain ${j}`} x={view.xs} y={y} slot={j} thin={thin} />
-          ))}
-          {trueMean !== undefined && <Curve name="true mean" x={ends} y={[trueMean, trueMean]} emphasis dashed />}
-        </Plot>
-      </Plots>
-    </>
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+        <ResponsiveChart aspect={ASPECT} build={buildTrace} group="chain-panel" />
+        <ResponsiveChart aspect={ASPECT} build={buildHist} />
+        <ResponsiveChart aspect={ASPECT} build={buildAcf} />
+        <ResponsiveChart aspect={ASPECT} build={buildRunning} group="chain-panel" />
+      </div>
+      <Readouts
+        items={[
+          { label: `${m} × ${n} draws; bulk ESS`, value: f3(view.diag.bulk) },
+          { label: 'tail ESS', value: f3(view.diag.tail) },
+          { label: 'R̂ (rank-normalised split)', value: f3(view.diag.rhat) },
+          { label: 'MCSE of the mean', value: f3(view.diag.mcse) },
+        ]}
+      />
+    </div>
   )
 }
 

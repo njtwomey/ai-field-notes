@@ -1,14 +1,18 @@
-import { useMemo } from 'react'
-import { choice, Figure, int, Plot, Raster, Readout, useAxis, useFigureState } from 'aifn-render'
-import { AXIS, SIZE, type Image } from '../_shared/image'
-import { stream, uniform } from 'aifn-compute/foundation/random'
+import { useCallback, useMemo } from 'react'
+import type { Figure } from 'omai-render/figure'
+import { Choice, FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { image } from 'omai-engine/signal'
+import { Generator } from 'omai-engine/random'
+import { toArray, toFlat } from 'omai-engine/tensor'
+import { SIZE, type Image } from '../_shared/image'
+import { IMAGE_ASPECT, imageChart, imageLayer } from '../_shared/image-chart'
 
 type Op = 'erode' | 'dilate' | 'open' | 'close' | 'open-close' | 'gradient'
 type Shape = 'square' | 'disk'
 
 /** Binary shapes with a one-pixel line, a narrow gap and salt-and-pepper noise (2% of pixels flipped). */
 const INPUT: Image = (() => {
-  const g = stream(11)
+  const flips = toFlat(new Generator(11).uniform([SIZE, SIZE]))
   return Array.from({ length: SIZE }, (_, r) =>
     Array.from({ length: SIZE }, (_, c) => {
       let v = 0
@@ -19,39 +23,26 @@ const INPUT: Image = (() => {
       if (r >= 40 && r <= 52 && c >= 38 && c <= 58) v = 1
       // A one-pixel line.
       if (r === 20 && c >= 32 && c <= 58) v = 1
-      return uniform(g) < 0.02 ? 1 - v : v
+      return flips[r * SIZE + c] < 0.02 ? 1 - v : v
     }),
   )
 })()
 
-function offsets(shape: Shape, radius: number): [number, number][] {
-  const out: [number, number][] = []
-  for (let dr = -radius; dr <= radius; dr++)
-    for (let dc = -radius; dc <= radius; dc++)
-      if (shape === 'square' || dr * dr + dc * dc <= radius * radius + 0.5) out.push([dr, dc])
-  return out
-}
-
-/** Minimum (erosion) or maximum (dilation) over the structuring element; outside pixels are ignored. */
-function rank(img: Image, se: [number, number][], useMax: boolean): Image {
-  return img.map((row, r) =>
-    row.map((_, c) => {
-      let best = useMax ? 0 : 1
-      for (const [dr, dc] of se) {
-        const rr = r + dr
-        const cc = c + dc
-        if (rr < 0 || rr >= SIZE || cc < 0 || cc >= SIZE) continue
-        const v = img[rr][cc]
-        best = useMax ? Math.max(best, v) : Math.min(best, v)
-      }
-      return best
+/** The structuring element: a (2r + 1) square, or the disk of pixels within r + ½ of the centre. */
+function footprint(shape: Shape, radius: number): number[][] {
+  return Array.from({ length: 2 * radius + 1 }, (_, i) =>
+    Array.from({ length: 2 * radius + 1 }, (_, j) => {
+      const dr = i - radius
+      const dc = j - radius
+      return shape === 'square' || dr * dr + dc * dc <= radius * radius + 0.5 ? 1 : 0
     }),
   )
 }
 
-function apply(op: Op, se: [number, number][]): Image {
-  const erode = (x: Image) => rank(x, se, false)
-  const dilate = (x: Image) => rank(x, se, true)
+function apply(op: Op, se: number[][]): Image {
+  // Pixels outside the image are ignored: they count as foreground for erosion and background for dilation.
+  const erode = (x: Image) => toArray(image.greyErosion(x, { footprint: se, mode: 'constant', cval: 1 })) as Image
+  const dilate = (x: Image) => toArray(image.greyDilation(x, { footprint: se, mode: 'constant', cval: 0 })) as Image
   switch (op) {
     case 'erode':
       return erode(INPUT)
@@ -73,60 +64,75 @@ function apply(op: Op, se: [number, number][]): Image {
 
 const area = (img: Image) => img.reduce((a, row) => a + row.reduce((s, v) => s + v, 0), 0)
 
+const OPS: { value: Op; label: string }[] = [
+  { value: 'erode', label: 'erode' },
+  { value: 'dilate', label: 'dilate' },
+  { value: 'open', label: 'open' },
+  { value: 'close', label: 'close' },
+  { value: 'open-close', label: 'open, close' },
+  { value: 'gradient', label: 'gradient' },
+]
+const SHAPES: { value: Shape; label: string }[] = [
+  { value: 'square', label: 'square' },
+  { value: 'disk', label: 'disk' },
+]
+
 /** Binary erosion, dilation, opening and closing of a noisy image with a square or disk structuring element. */
 export function MorphologyExplorer() {
-  const state = useFigureState({
-    op: choice<Op>(
-      [
-        { value: 'erode', label: 'erode' },
-        { value: 'dilate', label: 'dilate' },
-        { value: 'open', label: 'open' },
-        { value: 'close', label: 'close' },
-        { value: 'open-close', label: 'open, close' },
-        { value: 'gradient', label: 'gradient' },
-      ],
-      'open',
-      { label: 'operation' },
-    ),
-    shape: choice<Shape>(
-      [
-        { value: 'square', label: 'square' },
-        { value: 'disk', label: 'disk' },
-      ],
-      'square',
-      { label: 'structuring element' },
-    ),
-    radius: int(1, { min: 1, max: 3, step: 1, label: 'radius', format: (v) => `${v} (${2 * v + 1} × ${2 * v + 1})` }),
-  })
-  const se = useMemo(() => offsets(state.shape, state.radius), [state.shape, state.radius])
-  const out = useMemo(() => apply(state.op, se), [state.op, se])
+  const tk = useTokens()
+  const { values, set } = useParams({ op: 'open' as Op, shape: 'square' as Shape, radius: 1 })
+  const se = useMemo(() => footprint(values.shape, values.radius), [values.shape, values.radius])
+  const out = useMemo(() => apply(values.op, se), [values.op, se])
+  const elementSize = se.flat().filter((v) => v > 0).length
 
-  const xAxis = useAxis({ label: 'column' })
-  const yAxis = useAxis({ label: 'row' })
-  const xAxis2 = useAxis({ label: 'column' })
-  const yAxis2 = useAxis({ label: 'row' })
+  const inputLayer = useMemo(() => imageLayer(INPUT, { range: [0, 1], label: 'pixel', mode: tk.mode }), [tk.mode])
+  const outputLayer = useMemo(() => imageLayer(out, { range: [0, 1], label: 'pixel', mode: tk.mode }), [out, tk.mode])
+  const left = useCallback((fig: Figure) => imageChart(fig, [inputLayer]), [inputLayer])
+  const right = useCallback((fig: Figure) => imageChart(fig, [outputLayer]), [outputLayer])
+
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Erosion, dilation, opening and closing"
-      state={state}
       caption="Left: a binary image with a one-pixel line, a two-pixel gap and salt-and-pepper noise. Right: the result. Erosion shrinks shapes and deletes anything thinner than the structuring element; dilation grows them and fills small holes. Opening (erode, then dilate) removes specks and thin lines but restores the shapes that survive. Closing (dilate, then erode) fills holes and gaps. The gradient, dilation minus erosion, outlines the shapes."
-
-      readouts={
+      controls={
         <>
-          <Readout label="element size" value={`${se.length} pixels`} />
-          <Readout label="foreground before" value={String(area(INPUT))} />
-          <Readout label="foreground after" value={String(area(out))} />
+          <Select label="operation" value={values.op} options={OPS} onChange={(v) => set({ op: v })} />
+          <Choice
+            label="structuring element"
+            value={values.shape}
+            options={SHAPES}
+            onChange={(v) => set({ shape: v })}
+          />
+          <NumberField
+            label="radius"
+            value={values.radius}
+            onChange={(v) => set({ radius: v })}
+            min={1}
+            max={3}
+            step={1}
+            integer
+            format={(v) => `${v} (${2 * v + 1} × ${2 * v + 1})`}
+            draftText={(v) => String(v)}
+          />
         </>
       }
+      readouts={[
+        { label: 'element size', value: `${elementSize} pixels` },
+        { label: 'foreground before', value: String(area(INPUT)) },
+        { label: 'foreground after', value: String(area(out)) },
+      ]}
     >
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <Plot x={xAxis} y={yAxis} height={320} ariaLabel={'Binary input image'}>
-          <Raster x={AXIS} y={AXIS} z={INPUT} range={[0, 1]} valueLabel={'pixel'} />
-        </Plot>
-        <Plot x={xAxis2} y={yAxis2} height={320} ariaLabel={'Result of the morphological operation'}>
-          <Raster x={AXIS} y={AXIS} z={out} range={[0, 1]} valueLabel={'pixel'} />
-        </Plot>
+        <ResponsiveChart className="min-w-0" aspect={IMAGE_ASPECT} label="Binary input image" build={left} />
+        <ResponsiveChart
+          className="min-w-0"
+          aspect={IMAGE_ASPECT}
+          label="Result of the morphological operation"
+          build={right}
+        />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

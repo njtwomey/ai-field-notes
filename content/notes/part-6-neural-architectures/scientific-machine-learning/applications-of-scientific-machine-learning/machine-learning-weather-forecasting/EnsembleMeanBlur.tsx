@@ -1,0 +1,157 @@
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { DraggableLine, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { lorenzEnsemble } from '../_shared/lorenz-ensemble'
+
+const HORIZON = 8
+
+/** The members as one curve with breaks, so the legend has one entry for them. */
+function joined(times: number[], series: number[][]): { x: number[]; y: number[] } {
+  const x: number[] = []
+  const y: number[] = []
+  series.forEach((s, k) => {
+    if (k > 0) {
+      x.push(NaN)
+      y.push(NaN)
+    }
+    x.push(...times)
+    y.push(...s)
+  })
+  return { x, y }
+}
+
+/** An ensemble of Lorenz forecasts: the ensemble mean minimises squared error and loses the structure of a real state. */
+export function EnsembleMeanBlur() {
+  const t = useTokens()
+  const { values: p, set } = useParams({ members: 24, spread: 0.1, seed: 0, lead: 5 })
+  const run = useMemo(
+    () => lorenzEnsemble({ members: p.members, spread: p.spread, seed: p.seed, horizon: HORIZON }),
+    [p.members, p.spread, p.seed],
+  )
+  const i = Math.min(run.times.length - 1, Math.max(0, Math.round(p.lead / 0.05)))
+  const members = useMemo(() => joined(run.times, run.x.slice(1)), [run])
+
+  const buildPaths = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'other members', ...members, colour: t.tab0, width: 1, opacity: 0.35 },
+            { name: 'one member (the truth)', x: run.times, y: run.x[0] ?? [], colour: t.fg, width: 2 },
+            { name: 'ensemble mean', x: run.times, y: run.meanX, colour: t.tab1, width: 2.5 },
+          ]),
+        ],
+        { figure: fig, x: { label: 'lead time', limits: [0, HORIZON] }, y: { label: 'x(t)', limits: [-22, 22] } },
+      ),
+    [members, run, t],
+  )
+
+  const buildErrors = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'error of one member', x: run.times, y: run.memberError, colour: t.tab0 },
+            { name: 'error of the ensemble mean', x: run.times, y: run.meanError, colour: t.tab1, width: 2.5 },
+          ]),
+        ],
+        {
+          figure: fig,
+          x: { label: 'lead time', limits: [0, HORIZON] },
+          y: { label: 'RMSE over x, y, z', limits: [0, 18] },
+        },
+      ),
+    [run, t],
+  )
+
+  const memberAmplitude = run.x.reduce((s, xs) => s + Math.abs(xs[i] ?? 0), 0) / run.x.length
+
+  return (
+    <FigureFrame
+      width="fill"
+      height="auto"
+      title="Why a squared-error forecast blurs"
+      caption="Each member integrates the Lorenz equations (σ = 10, ρ = 28, β = 8/3) from the same analysis state plus Gaussian errors of the chosen size; one member plays the truth and the others are forecasts. Every member stays on the attractor and swings between x ≈ ±15. Their mean is the forecast with the smallest expected squared error, and a network trained with a squared-error loss learns to output it. Once the members have spread out (lead time about 3 with the default error), the mean has less error than any single member, by a factor near √2, but it collapses towards x = 0, a state the system never visits. The error curves average over every choice of truth. Drag the vertical line to read the values at a lead time."
+      controls={
+        <>
+          <NumberField
+            label="members"
+            value={p.members}
+            onChange={(members) => set({ members })}
+            min={4}
+            max={48}
+            step={1}
+            integer
+            ladder={[8, 24, 48]}
+          />
+          <NumberField
+            label="initial error sd"
+            value={p.spread}
+            onChange={(spread) => set({ spread })}
+            min={0.001}
+            max={2}
+            log
+            ladder={[0.001, 0.01, 0.1, 1]}
+          />
+          <NumberField
+            label="seed"
+            value={p.seed}
+            onChange={(seed) => set({ seed })}
+            min={0}
+            max={99}
+            step={1}
+            integer
+          />
+          <NumberField
+            label="lead time"
+            value={p.lead}
+            onChange={(lead) => set({ lead })}
+            min={0}
+            max={HORIZON}
+            step={0.05}
+          />
+        </>
+      }
+      readouts={[
+        { label: 'error of the ensemble mean', value: (run.meanError[i] ?? 0).toFixed(2) },
+        { label: 'error of one member', value: (run.memberError[i] ?? 0).toFixed(2) },
+        { label: 'mean |x| of the members', value: memberAmplitude.toFixed(1) },
+        { label: '|x| of the ensemble mean', value: Math.abs(run.meanX[i] ?? 0).toFixed(1) },
+      ]}
+    >
+      <ResponsiveChart
+        aspect={720 / 260}
+        narrowAspect={1.3}
+        build={buildPaths}
+        overlay={
+          <DraggableLine
+            axis="x"
+            value={p.lead}
+            onChange={(lead) => set({ lead })}
+            min={0}
+            max={HORIZON}
+            step={0.05}
+            label="lead"
+          />
+        }
+      />
+      <ResponsiveChart
+        aspect={720 / 200}
+        narrowAspect={1.5}
+        build={buildErrors}
+        overlay={
+          <DraggableLine
+            axis="x"
+            value={p.lead}
+            onChange={(lead) => set({ lead })}
+            min={0}
+            max={HORIZON}
+            step={0.05}
+            label="lead"
+          />
+        }
+      />
+    </FigureFrame>
+  )
+}

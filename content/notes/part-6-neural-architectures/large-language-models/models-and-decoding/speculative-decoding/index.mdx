@@ -5,10 +5,10 @@ summary: 'Speculative decoding drafts $\gamma$ tokens with a small model $q$ and
 tags: [nlp, language-models, inference, sampling, worked-example]
 aliases: [speculative sampling, draft model, draft-and-verify decoding, assisted generation]
 requires: [autoregressive-transformer-language-model, rejection-sampling]
-related: [decoding-strategies, key-value-cache, causal-masking]
-references: [leviathan2023, chen2023b]
+related: [decoding-strategies, multi-token-prediction, beam-search, key-value-cache, causal-masking]
+references: [leviathan2023, chen2023b, cai2024medusa, li2024eagle, li2024eagle2, li2025eagle3, saxena2023promptlookup]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-11
 ---
 
 import { DraftAcceptance } from './DraftAcceptance'
@@ -132,6 +132,9 @@ Let the target and draft distributions over three tokens be $p = (0.5, 0.3, 0.2)
   $P(\text{emit token 3}) = 0.2$, which is $p$. A simulation with 200,000 draws gives $(0.501, 0.301, 0.198)$.
 - **Throughput.** With $\gamma = 4$, the expected number of tokens per target call is $(1 - 0.8^5)/(1 - 0.8) = 3.36$.
   If a draft call costs $c = 0.05$ of a target call, the speed-up is $3.36 / 1.2 = 2.8$.
+- **Choosing $\gamma$.** The speed-up rises slowly up to $\gamma = 8$, where it is $4.33 / 1.4 = 3.09$, and falls after.
+  Each extra draft costs $c$, while the chance that it is reached, $0.8^\gamma$, shrinks. A draft four times as costly,
+  $c = 0.2$, peaks at $\gamma = 4$ with a speed-up of 1.87.
 
 ## Trade-offs
 
@@ -143,3 +146,36 @@ Let the target and draft distributions over three tokens be $p = (0.5, 0.3, 0.2)
   limited by arithmetic, and scoring $\gamma + 1$ positions per sequence is no longer nearly free.
 - **Gains depend on the text.** Predictable text, such as code and boilerplate, gives high $\alpha$; creative text at
   high temperature gives low $\alpha$.
+
+**Where the drafts come from.** A separate draft model has to be trained, stored and served beside the target, so later
+methods draft from the target itself. Medusa adds $k$ feed-forward heads to the target's last hidden state, where head
+$i$ predicts the token $i + 1$ places ahead, and trains them on a frozen target or jointly with it
+<Cite id="cai2024medusa" />. Medusa combines the top candidates of each head into a tree of continuations and verifies
+every branch in one pass with a tree-shaped attention mask, keeping the longest accepted branch. EAGLE drafts one token
+at a time with a single small transformer layer that reads, at each position, the target's second-to-top-layer feature
+and the embedding of the token sampled from it, and reuses the target's output head. EAGLE reported 2.7 to 3.5 times
+lower latency for LLaMA2-Chat 70B with the output distribution unchanged <Cite id="li2024eagle" />. EAGLE-2 grows the
+draft tree where the draft model is confident, because its confidence tracks the acceptance rate
+<Cite id="li2024eagle2" />, and EAGLE-3 predicts tokens directly from features fused across several target layers
+<Cite id="li2025eagle3" />. <NoteLink to="multi-token-prediction" /> trains the extra heads during pretraining, so the
+model ships with its own draft. Text that copies its input needs no draft model at all: prompt lookup proposes the
+tokens that followed the latest match of the last few generated tokens in the prompt
+<Cite id="saxena2023promptlookup" />. Every one of these methods keeps the verification pass. With the accept-reject
+rule, extended to several candidates per position when the drafts form a tree, the output is still distributed as $p$.
+
+## Pitfalls
+
+- **Lossy acceptance rules.** Accepting any draft to which the target gives high probability, as Medusa's typical
+  acceptance does, raises the acceptance rate but changes the output distribution <Cite id="cai2024medusa" />. Only
+  the rule $\min(1, p/q)$ with resampling from the residual, or exact matching under greedy decoding, keeps it equal
+  to $p$.
+- **Processed and unprocessed distributions.** $q$ must be the distribution the draft tokens were actually sampled
+  from, and $p$ the distribution the output should follow, both after temperature, top-$k$ and top-$p$ processing.
+  Comparing the target's raw distribution with the draft's processed one gives output that follows neither the raw nor
+  the processed target distribution.
+- **Exact in distribution, not bit for bit.** Scoring $\gamma + 1$ positions in one pass uses different kernels from
+  scoring one at a time, so the logits can differ in the last bits. A near-tie in greedy decoding can then resolve
+  differently from plain decoding.
+- **Acceptance rate is not speed.** A larger draft model raises $\alpha$ and also raises $c$, so a higher acceptance
+  rate can come with a lower speed-up. Wall-clock tokens per second at the serving batch size measures the gain
+  directly.

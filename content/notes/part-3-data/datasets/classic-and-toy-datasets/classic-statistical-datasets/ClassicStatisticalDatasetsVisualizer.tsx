@@ -1,35 +1,27 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+
+type Mode = 'anscombe_quartet' | 'old_faithful' | 'iris_separation'
+
+const MODE_OPTIONS: { value: Mode; label: string }[] = [
+  {
+    value: 'anscombe_quartet',
+    label: "Anscombe's Quartet: Identical Summary Stats vs Distinct Distributions (Anscombe 1973)",
+  },
+  {
+    value: 'old_faithful',
+    label: 'Old Faithful Geyser: Bimodal Duration vs Waiting Time Clustering',
+  },
+  {
+    value: 'iris_separation',
+    label: "Fisher's Iris: Linear Separability of Setosa vs Versicolor/Virginica (Fisher 1936)",
+  },
+]
 
 export function ClassicStatisticalDatasetsVisualizer() {
-  const state = useFigureState({
-    mode: choice<'anscombe_quartet' | 'old_faithful' | 'iris_separation'>(
-      [
-        {
-          value: 'anscombe_quartet',
-          label: "Anscombe's Quartet: Identical Summary Stats vs Distinct Distributions (Anscombe 1973)",
-        },
-        {
-          value: 'old_faithful',
-          label: 'Old Faithful Geyser: Bimodal Duration vs Waiting Time Clustering',
-        },
-        {
-          value: 'iris_separation',
-          label: "Fisher's Iris: Linear Separability of Setosa vs Versicolor/Virginica (Fisher 1936)",
-        },
-      ],
-      'anscombe_quartet',
-      { label: 'benchmark dataset selection' },
-    ),
-    param1: slider(1, 4, 1, {
-      step: 1,
-      label: 'Anscombe quartet dataset (I, II, III, IV) / cluster variance / feature pair',
-    }),
-    param2: slider(1, 5, 3, {
-      step: 1,
-      label: 'regression line overlay / waiting time threshold / species boundary',
-    }),
-  })
+  const { values: state, set } = useParams({ mode: 'anscombe_quartet' as Mode, param1: 1, param2: 3 })
 
   const { mode, param1, param2 } = state
 
@@ -168,27 +160,74 @@ export function ClassicStatisticalDatasetsVisualizer() {
     }
   }, [mode, param1, param2])
 
-  const axisX = useAxis({ label: results.axisXLabel, range: results.xRange })
-  const axisY = useAxis({ label: results.axisYLabel, range: results.yRange })
+  const t = useTokens()
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          points([{ name: 'Benchmark Observations', x: results.x, y: results.y, colour: t.tab0, size: 8 }]),
+          lines([
+            {
+              name: 'Fitted Linear Model / Trajectory',
+              x: results.regX,
+              y: results.regY,
+              colour: t.tab1,
+              width: 2.0,
+              dash: 'dashed',
+            },
+          ]),
+        ],
+        {
+          figure: fig,
+          title: 'Observation Scatter and Statistical Structure',
+          x: { label: results.axisXLabel, limits: results.xRange },
+          y: { label: results.axisYLabel, limits: results.yRange },
+        },
+      ),
+    [results, t],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Classic Statistical Datasets: Distributions, Modality, and Model Assumptions"
-      state={state}
-      hoverReadout={false}
-      readouts={
+      controls={
         <>
-          <Readout label="Active Benchmark" value={results.stat1} />
-          <Readout label="Statistical Summary" value={results.stat2} />
-          <Readout label="Model Property" value={results.stat3} />
-          <Readout label="Diagnostic Insight" value={results.insight} />
+          <Select
+            label="benchmark dataset selection"
+            value={state.mode}
+            options={MODE_OPTIONS}
+            onChange={(v) => set({ mode: v })}
+          />
+          <NumberField
+            label="Anscombe quartet dataset (I, II, III, IV) / cluster variance / feature pair"
+            value={state.param1}
+            onChange={(v) => set({ param1: v })}
+            min={1}
+            max={4}
+            step={1}
+            integer
+          />
+          <NumberField
+            label="regression line overlay / waiting time threshold / species boundary"
+            value={state.param2}
+            onChange={(v) => set({ param2: v })}
+            min={1}
+            max={5}
+            step={1}
+            integer
+          />
         </>
       }
+      readouts={[
+        { label: 'Active Benchmark', value: results.stat1 },
+        { label: 'Statistical Summary', value: results.stat2 },
+        { label: 'Model Property', value: results.stat3 },
+        { label: 'Diagnostic Insight', value: results.insight },
+      ]}
     >
-      <Plot x={axisX} y={axisY} title="Observation Scatter and Statistical Structure">
-        <Points name="Benchmark Observations" x={results.x} y={results.y} slot={0} size={8} />
-        <Curve name="Fitted Linear Model / Trajectory" x={results.regX} y={results.regY} slot={1} dashed width={2.0} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

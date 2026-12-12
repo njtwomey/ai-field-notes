@@ -1,5 +1,6 @@
-import { Diagram, Figure } from 'aifn-render'
-import type { DiagramSpec } from 'aifn-render'
+import { FigureFrame } from 'omai-render/react'
+import { Diagram } from '@/components/diagram/Diagram'
+import type { DiagramSpec } from '@/components/diagram/types'
 
 const spec: DiagramSpec = {
   nodes: [
@@ -37,7 +38,10 @@ const spec: DiagramSpec = {
 /** The adaptive-filter loop that LMS runs once per sample. */
 export function LmsDiagram() {
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
+      exportFormats={[]}
       title="The LMS adaptive filter"
       caption="An FIR filter with weights w[n] maps the last M input samples x[n] to the output y[n]. The error e[n] = d[n] − y[n] against the desired signal, multiplied by the input vector and the step size μ, updates the weights before the next sample arrives."
     >
@@ -45,6 +49,6 @@ export function LmsDiagram() {
         spec={spec}
         ariaLabel="The input x passes through an FIR filter to give y; y is subtracted from the desired signal d to give the error e; the error and the input drive the LMS update, which sets the filter's weights"
       />
-    </Figure>
+    </FigureFrame>
   )
 }

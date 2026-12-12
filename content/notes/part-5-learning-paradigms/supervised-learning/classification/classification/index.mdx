@@ -1,21 +1,21 @@
 ---
 title: 'Classification'
 kind: overview
-summary: 'Predicting a discrete label: logistic regression, learning when one class is rare (class weights, resampling, threshold moving, calibration), and multiclass problems solved directly or by one-versus-rest, one-versus-one and output codes.'
+summary: 'Predicting a discrete label: the Bayes classifier under 0–1 loss, logistic regression and its Bayesian treatment, linear classifiers compared, learning when one class is rare, and multiclass problems solved directly or by one-versus-rest, one-versus-one and output codes.'
 tags: [classification, supervised-learning]
 aliases: []
-requires: [logistic-regression]
-related: [regression, generative-classifiers, multiclass-classification]
-references: [hastie2009, bishop2006]
+requires: [supervised-learning, bayes-decision-rule]
+related: [regression, generative-classifiers, multiclass-classification, multilabel-and-multioutput-prediction, class-imbalance]
+references: [hastie2009, bishop2006, bartlett2006]
 status: draft
-updated: 2026-10-12
+updated: 2026-12-11
 ---
 
 <Definition>
 **Classification** is <NoteLink to="supervised-learning">supervised learning</NoteLink> with a discrete target. Given
-training pairs $(\xvec_i, y_i)$ with $y_i \in \set{1, \dots, K}$, a classifier assigns a class to each new input. Under
-0–1 loss the best possible rule picks the class with the largest posterior probability, $\argmax_k P(y = k \mid \xvec)$,
-so many classifiers estimate those probabilities and then decide.
+training pairs $(\xvec_i, y_i)$ with $y_i \in \set{1, \dots, K}$, a classifier $h$ assigns a class $h(\xvec)$ to each
+new input. Under 0–1 loss the best possible rule picks the class with the largest posterior probability,
+$\argmax_k P(y = k \mid \xvec)$, so many classifiers estimate those probabilities and then decide.
 </Definition>
 
 ## What it is for
@@ -27,14 +27,33 @@ either by one model with $K$ outputs or by combining binary classifiers.
 
 ## Main ideas
 
-**Score, then threshold.** Most classifiers compute a score or a probability and compare it with a threshold. The
-<NoteLink to="bayes-decision-rule" /> sets the threshold from the costs of each error, and the same model serves
-different costs by moving it. <NoteLink to="logistic-regression" /> is the reference model: a linear score passed
-through the logistic function, fitted by minimising the cross-entropy, a convex loss.
+**The Bayes classifier sets the target.** The 0–1 loss charges 1 for a wrong class and 0 for the right one. At an input
+$\xvec$, a rule that predicts class $k$ is wrong with probability $1 - P(y = k \mid \xvec)$. The rule that minimises
+this at every $\xvec$ is the **Bayes classifier** $h^\star(\xvec) = \argmax_k P(y = k \mid \xvec)$, and its expected
+loss, the **Bayes error** $R^\star = \expect\brack{1 - \max_k P(y = k \mid \xvec)}$, is the lowest error any rule can
+reach on that distribution <Cite id="hastie2009" />. The Bayes error is above 0 whenever classes overlap. Unequal error
+costs change the rule into a threshold on the posterior set by the costs: the <NoteLink to="bayes-decision-rule" /> and
+<NoteLink to="cost-sensitive-learning" /> give it.
+
+**Three ways to approach it.** A classifier can model how each class generates its inputs, $p(\xvec \mid y)$ and
+$P(y)$, and apply Bayes' theorem. These are the <NoteLink to="generative-classifiers" />: linear and quadratic
+discriminant analysis and naive Bayes. It can model the posterior $P(y \mid \xvec)$ directly, as
+<NoteLink to="logistic-regression" /> does with a linear score passed through the logistic function. Or it can learn
+the boundary alone, as the <NoteLink to="support-vector-machine" /> and the <NoteLink to="perceptron" /> do, with
+scores that are not probabilities <Cite id="bishop2006" />. <NoteLink to="generative-vs-discriminative" /> compares
+the first two.
+
+**Convex losses stand in for 0–1 loss.** The training error is a step function of the parameters and cannot be
+minimised by gradient methods. Logistic regression, the SVM and boosting minimise convex
+<NoteLink to="surrogate-losses" /> of the margin instead. A classification-calibrated surrogate has the Bayes classifier
+as its minimiser over all functions <Cite id="bartlett2006" />. <NoteLink to="linear-classifiers-compared" /> fits four
+linear classifiers with four different losses to one dataset, and shows where their boundaries part.
 
 **Probabilities need care.** A classifier's scores are useful as probabilities only when they are calibrated. Training
 choices such as class weights, resampling and focal loss change the learnt probabilities in known ways, and
 <NoteLink to="classifier-calibration">classifier calibration</NoteLink> repairs them after training.
+<NoteLink to="bayesian-logistic-regression" /> averages over the uncertainty in the weights, which makes the
+probabilities less extreme far from the training data.
 
 **Rare classes change evaluation more than learning.** <NoteLink to="class-imbalance" /> shows that a small class prior
 does not bias a well-specified probabilistic model. It leaves few minority examples, makes accuracy and the $0.5$
@@ -42,31 +61,50 @@ threshold misleading, and invites remedies such as SMOTE that distort probabilit
 once the threshold is tuned.
 
 **Many classes, directly or by reduction.** <NoteLink to="multiclass-classification" /> contrasts models with $K$
-outputs, such as multinomial logistic regression and the multiclass SVM, with reductions to binary problems:
-one-versus-rest, one-versus-one, error-correcting output codes and nested dichotomies. A reduction is decoded through a
-code matrix, and codewords far apart in Hamming distance correct errors of individual binary classifiers.
+outputs, such as <NoteLink to="multinomial-logistic-regression" /> and the multiclass SVM, with reductions to binary
+problems: one-versus-rest, one-versus-one, error-correcting output codes and nested dichotomies. When each example can
+carry several labels at once, the problem is multilabel, and
+<NoteLink to="multilabel-and-multioutput-prediction" /> takes it up.
+
+## A map of classifiers
+
+| Model | Boundary | What it estimates | Where |
+| --- | --- | --- | --- |
+| Logistic regression | linear | $P(y \mid \xvec)$ | <NoteLink to="logistic-regression" /> |
+| Bayesian logistic regression | linear | the posterior predictive $P(y \mid \xvec, \Dcal)$ | <NoteLink to="bayesian-logistic-regression" /> |
+| Multinomial logistic regression | linear between each pair of classes | $P(y \mid \xvec)$ for $K$ classes | <NoteLink to="multinomial-logistic-regression" /> |
+| Linear and quadratic discriminant analysis | linear, quadratic | Gaussian $p(\xvec \mid y)$ and $P(y)$ | <NoteLink to="linear-discriminant-analysis" />, <NoteLink to="quadratic-discriminant-analysis" /> |
+| Naive Bayes | set by the per-feature models | $p(\xvec \mid y)$ as a product over features | <NoteLink to="naive-bayes" /> |
+| Perceptron | linear | a separating hyperplane | <NoteLink to="perceptron" /> |
+| Support vector machine | linear in a kernel feature space | a maximum-margin boundary | <NoteLink to="support-vector-machine" />, <NoteLink to="kernel-support-vector-machine" /> |
+| k-nearest neighbours | piecewise linear | local class frequencies | <NoteLink to="k-nearest-neighbours" /> |
+| Trees and tree ensembles | axis-aligned pieces | class frequencies in leaves, or additive scores | <NoteLink to="decision-tree" />, <NoteLink to="random-forest" />, <NoteLink to="gradient-boosting" /> |
+| Gaussian process classification | smooth, nonlinear | $P(y \mid \xvec)$ with uncertainty | <NoteLink to="gaussian-process-classification" /> |
+| Multilayer perceptron | learnt, nonlinear | $P(y \mid \xvec)$ through a softmax output | <NoteLink to="multilayer-perceptron" /> |
 
 ## How the notes fit together
 
-- Start with <NoteLink to="logistic-regression">logistic regression</NoteLink>. The other chapters use it as their
-  running example.
+- Start with <NoteLink to="logistic-regression" />. The other chapters use it as their running example.
+- <NoteLink to="bayesian-logistic-regression" /> needs logistic regression and the Laplace approximation.
+  <NoteLink to="linear-classifiers-compared" /> needs logistic regression, the SVM and LDA, and serves as a summary of
+  the linear family.
 - <NoteLink to="class-imbalance" /> and <NoteLink to="multiclass-classification">multiclass classification</NoteLink>
-  are independent of each other. A one-versus-rest reduction creates imbalanced binary problems, so the imbalance
-  chapter is useful background for it.
+  are independent of each other. A <Gloss name="ovr">one-versus-rest</Gloss> reduction creates imbalanced binary
+  problems, so the imbalance chapter is useful background for it.
 
-Most classification models live in neighbouring topics, organised by how they model the data.
-<NoteLink to="generative-classifiers" /> model $p(\xvec \mid y)$. <NoteLink to="k-nearest-neighbours" /> votes among
-neighbours. <NoteLink to="support-vector-machine">Support vector machines</NoteLink> maximise a margin.
-<NoteLink to="trees-and-ensembles" /> split the feature space. <NoteLink to="gaussian-process-classification" /> puts a
-Gaussian-process prior on a latent score. <NoteLink to="structured-prediction" /> predicts many interdependent labels at
-once, and <NoteLink to="ordinal-regression">ordinal regression</NoteLink> predicts ordered ones.
+Most classification models live in neighbouring topics, organised by how they model the data:
+<NoteLink to="generative-classifiers" />, <NoteLink to="nearest-neighbours" />,
+<NoteLink to="kernel-methods-and-support-vector-machines" />, <NoteLink to="trees-and-ensembles" /> and
+<NoteLink to="gaussian-processes" />. <NoteLink to="structured-prediction" /> predicts many interdependent labels at
+once, and <NoteLink to="ordinal-regression">ordinal regression</NoteLink> predicts ordered ones. The neural classifiers,
+from the <NoteLink to="perceptron" /> to deep networks with a softmax output, are in Part VI's
+<NoteLink to="feedforward-networks" />.
 
 ## Prerequisites and next steps
 
 The notes assume <NoteLink to="gradient-descent">gradient descent</NoteLink> and basic probability, including
-<NoteLink to="bayes-theorem" />. <NoteLink to="surrogate-losses" /> explains why convex losses such as the cross-entropy
-and the hinge stand in for the 0–1 loss. <NoteLink to="classification-metrics" />, the
-<NoteLink to="confusion-matrix">confusion matrix</NoteLink> and
-<NoteLink to="receiver-operating-characteristic-and-precision-recall-curves">ROC and precision–recall curves</NoteLink>
-evaluate the results, and <NoteLink to="cost-sensitive-learning">cost-sensitive learning</NoteLink> treats unequal error
-costs in general.
+<NoteLink to="bayes-theorem" />. <NoteLink to="empirical-risk-minimisation" /> and
+<NoteLink to="consistency-of-learning-algorithms" /> state when a classifier's error approaches the Bayes error as the
+sample grows. <NoteLink to="classification-metrics" />, the <NoteLink to="confusion-matrix">confusion matrix</NoteLink>
+and <NoteLink to="receiver-operating-characteristic-and-precision-recall-curves">ROC and precision–recall
+curves</NoteLink> evaluate the results.

@@ -1,14 +1,10 @@
 import { ChevronRight, FlaskConical, Search, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
-import { Button } from 'aifn-render/ui/button'
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from 'aifn-render/ui/collapsible'
-import { Input } from 'aifn-render/ui/input'
-import { Kbd } from 'aifn-render/ui/kbd'
-import { cn } from 'aifn-render/lib/utils'
+import { Collapsible } from '@base-ui/react/collapsible'
 import type { Specimen } from '../specimen'
 import { FAMILIES, LAB_FAMILY, OTHER_FAMILY, TAXONOMY, unmappedModules } from './families'
 import { hrefOf } from './paths'
-import { ThemeToggle } from 'aifn-render/controls'
+import { ICON_BUTTON, ThemeToggle } from './theme'
 
 export type PlaceholderPage = {
   key: string
@@ -311,7 +307,7 @@ function warnUnmapped(entries: readonly Entry[]) {
   warned = true
   const missing = unmappedModules(entries.filter((e) => e.module).map((e) => e.module))
   if (missing.length)
-    console.warn(`aifn lab: modules missing from layout/families.ts, listed under Other: ${missing.join(', ')}`)
+    console.warn(`omai lab: modules missing from layout/families.ts, listed under Other: ${missing.join(', ')}`)
 }
 
 function highlight(text: string, words: readonly string[]): ReactNode {
@@ -458,17 +454,17 @@ export function Sidebar({
     <div className="flex h-full flex-col">
       <div className="flex items-center gap-2 px-4 pt-4 pb-3">
         <FlaskConical className="size-4 text-muted-foreground" />
-        <span className="text-sm font-semibold">aifn lab</span>
+        <span className="text-sm font-semibold">omai lab</span>
         <div className="ml-auto flex items-center gap-1">
           <ThemeToggle />
-          <Button variant="ghost" size="icon-sm" aria-label="Close index" className="md:hidden" onClick={onClose}>
+          <button type="button" aria-label="Close index" className={`${ICON_BUTTON} md:hidden`} onClick={onClose}>
             <X />
-          </Button>
+          </button>
         </div>
       </div>
       <div className="relative px-4 pb-3">
         <Search className="pointer-events-none absolute top-2 left-6 size-4 text-muted-foreground" />
-        <Input
+        <input
           ref={search}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
@@ -480,10 +476,12 @@ export function Sidebar({
             }
           }}
           placeholder="Search taxonomy and specimens"
-          className="h-8 pr-8 pl-8 text-sm"
+          className="h-8 w-full min-w-0 rounded-lg border border-input bg-transparent py-1 pr-8 pl-8 text-sm transition-colors outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
           aria-label="Search"
         />
-        <Kbd className="pointer-events-none absolute top-1.5 right-6">/</Kbd>
+        <kbd className="pointer-events-none absolute top-1.5 right-6 inline-flex h-5 min-w-5 items-center justify-center rounded-sm bg-muted px-1 font-sans text-xs font-medium text-muted-foreground select-none">
+          /
+        </kbd>
       </div>
       <nav
         ref={nav}
@@ -540,25 +538,24 @@ function TreeNodeRow({
 
   return (
     <li>
-      <Collapsible open={open} onOpenChange={() => onToggle(node.id)}>
-        <CollapsibleTrigger
+      <Collapsible.Root open={open} onOpenChange={() => onToggle(node.id)}>
+        <Collapsible.Trigger
           data-row={`b:${node.id}`}
           data-parent={parentId}
           data-branch=""
-          className={cn(
-            'group/row flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring',
+          className={`group/row flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring ${
             depth === 0
               ? 'text-[13px] font-medium text-sidebar-foreground'
               : depth === 1
                 ? 'text-[12.5px] font-medium text-sidebar-foreground/90'
-                : 'text-[12px] font-normal text-sidebar-foreground/75',
-          )}
+                : 'text-[12px] font-normal text-sidebar-foreground/75'
+          }`}
         >
           <ChevronRight className="size-3.5 shrink-0 text-muted-foreground transition-transform group-aria-expanded/row:rotate-90" />
           {Icon && <Icon className="size-4 shrink-0 text-muted-foreground" />}
           <span className="truncate">{highlight(node.label, words)}</span>
           <Count n={node.count} isPlaceholder={node.isPlaceholder} />
-        </CollapsibleTrigger>
+        </Collapsible.Trigger>
         <Panel>
           <ul className="ml-[13px] flex flex-col gap-0.5 border-l border-sidebar-border py-0.5 pl-1.5">
             {node.children?.map((child) => (
@@ -576,7 +573,7 @@ function TreeNodeRow({
             ))}
           </ul>
         </Panel>
-      </Collapsible>
+      </Collapsible.Root>
     </li>
   )
 }
@@ -590,12 +587,12 @@ function Count({ n, isPlaceholder }: { n: number; isPlaceholder?: boolean }) {
 
 function Panel({ children }: { children: ReactNode }) {
   return (
-    <CollapsibleContent
+    <Collapsible.Panel
       keepMounted
       className="h-(--collapsible-panel-height) overflow-hidden transition-[height] duration-150 ease-out data-ending-style:h-0 data-starting-style:h-0"
     >
       {children}
-    </CollapsibleContent>
+    </Collapsible.Panel>
   )
 }
 
@@ -628,11 +625,17 @@ function Leaf({
         onSelect(entry.key)
       }}
       aria-current={selected ? 'page' : undefined}
-      className={cn(
+      className={[
         'flex w-full items-center justify-between truncate rounded-md px-2 py-1 text-left text-[12.5px] outline-none hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring',
-        selected ? 'bg-sidebar-accent font-medium text-sidebar-accent-foreground' : 'text-sidebar-foreground/75',
-        isPlaceholder && 'text-muted-foreground/75 italic',
-      )}
+        selected && 'bg-sidebar-accent font-medium',
+        isPlaceholder
+          ? 'text-muted-foreground/75 italic'
+          : selected
+            ? 'text-sidebar-accent-foreground'
+            : 'text-sidebar-foreground/75',
+      ]
+        .filter(Boolean)
+        .join(' ')}
     >
       <span className="truncate">{highlight(entry.title, words)}</span>
       {isPlaceholder && (

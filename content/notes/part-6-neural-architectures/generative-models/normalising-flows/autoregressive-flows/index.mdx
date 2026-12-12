@@ -2,27 +2,210 @@
 title: 'Autoregressive flows'
 kind: technique
 summary: 'An autoregressive flow transforms each dimension by an affine map whose parameters depend on the earlier dimensions through a masked network (MADE). MAF evaluates densities in one pass but samples one dimension at a time; IAF does the reverse.'
-tags: [generative-models, normalising-flows, density-estimation]
-aliases: ['masked autoregressive flow', 'MAF', 'inverse autoregressive flow', 'IAF']
+tags: [generative-models, normalising-flows, density-estimation, variational-inference, worked-example]
+aliases: ['masked autoregressive flow', 'MAF', 'inverse autoregressive flow', 'IAF', 'neural autoregressive flow']
 requires: [normalising-flow, neural-autoregressive-density-estimators]
-related: [neural-spline-flows, variational-autoencoder]
-references: []
-status: stub
-updated: 2026-10-17
+related:
+  [
+    neural-spline-flows,
+    variational-autoencoder,
+    variational-inference,
+    autoregressive-generative-models,
+    kullback-leibler-divergence,
+  ]
+references: [papamakarios2017maf, kingma2016iaf, germain2015, dinh2017, papamakarios2021, huang2018naf, oord2017parallel, zhai2025tarflow]
+status: draft
+updated: 2026-12-05
 ---
 
+import { AutoregressiveFlowFit } from './AutoregressiveFlowFit'
+
 <Definition>
-To be written.
+An **autoregressive flow** is a <NoteLink to="normalising-flow">normalising flow</NoteLink> whose layers transform
+coordinate $i$ of a vector in $\reals^d$ by an invertible one-dimensional map whose parameters depend only on the
+coordinates before $i$. With an affine map, a layer from base noise $\zvec$ to data $\xvec$ is
+
+$$
+x_i = z_i \exp(\alpha_i) + \mu_i, \qquad i = 1, \dots, d,
+$$
+
+where the shift $\mu_i$ and log-scale $\alpha_i$ are outputs of a masked network such as a <Gloss name="made" />. The
+**masked autoregressive flow** (<Gloss name="maf" />) computes them from the data prefix,
+$(\mu_i, \alpha_i) = c_i(x_{<i})$ <Cite id="papamakarios2017maf" />. The **inverse autoregressive flow**
+(<Gloss name="iaf" />) computes them from the noise prefix, $(\mu_i, \alpha_i) = c_i(z_{<i})$
+<Cite id="kingma2016iaf" />. The Jacobian of either layer is triangular, so its log-determinant is $\sum_i \alpha_i$.
 </Definition>
 
 ## Problem
 
+A flow needs layers that are invertible, have a cheap Jacobian determinant and can still bend space a great deal. The
+affine coupling layer of RealNVP meets the first two needs by splitting the coordinates into two halves and leaving one
+half unchanged <Cite id="dinh2017" />. That choice is wasteful: each transformed coordinate sees only the fixed half,
+and the fixed half is not transformed at all. Several layers with alternating halves are needed before every coordinate
+depends on every other.
+
+An <NoteLink to="autoregressive-generative-models">autoregressive model</NoteLink> already has the most general
+dependence structure that keeps a triangular Jacobian: by the chain rule, $p(\xvec) = \prod_i p(x_i \mid x_{<i})$, and
+each conditional can depend on the whole prefix. An autoregressive flow is that model written as an invertible map.
+Coordinate $i$ is transformed with parameters computed from all of $x_1, \dots, x_{i-1}$, so one layer has $d - 1$
+coordinates conditioned instead of the $d/2$ of a coupling layer. The price is that one of the two directions of the map
+becomes sequential.
+
 ## Mechanism
+
+### One layer is a Gaussian autoregressive model
+
+Take the affine layer of the definition with the MAF conditioner. Given a data point $\xvec$, every $(\mu_i, \alpha_i)$
+is a function of known numbers, so the whole inverse is one parallel computation:
+
+$$
+z_i = \paren{x_i - \mu_i(x_{<i})} \exp\paren{-\alpha_i(x_{<i})}.
+$$
+
+Read as a density, this layer with a standard normal base says
+$x_i \mid x_{<i} \sim \Gauss\paren{\mu_i(x_{<i}), \exp(2\alpha_i(x_{<i}))}$. A single MAF layer is therefore a Gaussian
+autoregressive model, the <NoteLink to="neural-autoregressive-density-estimators">MADE</NoteLink> with Gaussian
+conditionals. MAF stacks $K$ such layers. Layer $k + 1$ models the noise $\zvec$ that layer $k$ produced, so the
+conditionals of the stack are no longer Gaussian <Cite id="papamakarios2017maf" />.
+
+### The Jacobian is triangular
+
+$z_i$ depends on $x_i$ and on $x_{<i}$, never on $x_{>i}$. The Jacobian $\partial \zvec / \partial \xvec$ is therefore
+lower triangular, and its diagonal entries are $\partial z_i / \partial x_i = \exp(-\alpha_i)$. The determinant of a
+triangular matrix is the product of its diagonal, so
+
+$$
+\log p(\xvec) = \log p_{\zvec}(\zvec) - \sum_{i=1}^d \alpha_i(x_{<i}).
+$$
+
+The off-diagonal entries hold the derivatives of the conditioner and never enter. This is the same argument that makes
+coupling layers cheap, applied to a full triangle instead of a block.
+
+### MADE computes every conditioner in one pass
+
+The $d$ conditioners $c_1, \dots, c_d$ must each read a different prefix. A
+<NoteLink to="neural-autoregressive-density-estimators">MADE</NoteLink> network provides all of them at once: its weight
+matrices are multiplied by binary masks so that output $i$ is a function of inputs $1, \dots, i - 1$ only
+<Cite id="germain2015" />. One MADE pass with $2d$ outputs gives every $\mu_i$ and $\alpha_i$. The first coordinate has
+an empty prefix, so $\mu_1$ and $\alpha_1$ are learned constants.
+
+### The two directions cost differently
+
+In MAF the conditioner reads $\xvec$. Density evaluation knows $\xvec$, so it is one pass. Sampling knows only $\zvec$:
+$x_1 = \mu_1 + z_1 e^{\alpha_1}$ comes first, then $c_2(x_1)$ gives $x_2$, and so on. Each step needs the outputs of the
+previous ones, so sampling takes $d$ sequential passes of the network.
+
+IAF moves the conditioner to the other side. Its parameters are functions of $\zvec$, so sampling, which starts from a
+known $\zvec$, is one pass:
+
+$$
+x_i = z_i \exp\paren{\alpha_i(z_{<i})} + \mu_i(z_{<i}).
+$$
+
+Evaluating the density of an external point $\xvec$ needs $\zvec$, which has to be recovered one coordinate at a time:
+$d$ sequential passes. The density of a point that IAF itself sampled is cheap, because the $\zvec$ that produced it is
+already known: $\log q(\xvec) = \log p_{\zvec}(\zvec) - \sum_i \alpha_i(z_{<i})$. MAF and IAF are the same family of
+maps, each the inverse of the other; they differ in which direction gets the single pass
+<Cite id="papamakarios2017maf" />.
+
+### Which direction to make fast follows from the training objective
+
+Maximum-likelihood training on data evaluates $\log p(\xvec)$ at observed points, so it needs the density direction. MAF
+fits this case, and is a density estimator.
+
+<NoteLink to="variational-inference">Variational inference</NoteLink> fits a distribution $q$ to a target $p$ known only
+through an unnormalised density, by minimising the reverse <NoteLink to="kullback-leibler-divergence">Kullback-Leibler
+divergence</NoteLink> $\KL(q \,\|\, p) = \expect_{q}[\log q(\xvec) - \log p(\xvec)]$, estimated on samples of $q$. That
+needs fast samples and the density of those same samples, which is exactly what IAF provides. Kingma et al. introduced
+IAF to make the approximate posterior of a <Gloss name="vae" /> more flexible than a diagonal Gaussian
+<Cite id="kingma2016iaf" />. Parallel <NoteLink to="wavenet-and-causal-convolution">WaveNet</NoteLink> used the same
+property for speech: an IAF student generates a waveform in one pass and is trained by the reverse KL against a slow
+autoregressive WaveNet teacher, whose density is cheap <Cite id="oord2017parallel" />.
+
+### Coupling layers are a special case
+
+Set $\mu_i$ and $\alpha_i$ to zero for the first $d'$ coordinates, and let the conditioners of the remaining coordinates
+read only $x_1, \dots, x_{d'}$. The layer becomes an affine coupling layer, which is both MAF and IAF at once, and both
+directions take one pass <Cite id="papamakarios2017maf" />. Coupling trades conditioning for speed in both directions;
+autoregressive layers make the opposite trade.
+
+The figure fits the same architecture both ways to one target. MAF is trained by maximum likelihood on samples; IAF is
+trained by the reverse KL against the exact log density.
+
+<AutoregressiveFlowFit />
 
 ## Worked example
 
+One MAF layer on $d = 2$ maps a data point to base space. Suppose the conditioner has learned $\mu_1 = 1$ and
+$\alpha_1 = \log 2$ (constants, since $x_1$ has no prefix), and $\mu_2(x_1) = x_1^2$ and $\alpha_2(x_1) = 0.5\, x_1$.
+Take $\xvec = (3, 10)$.
+
+1. **First coordinate.** $z_1 = (3 - 1)\, e^{-\log 2} = 2 / 2 = 1$.
+2. **Conditioner for the second coordinate.** It reads $x_1 = 3$: $\mu_2 = 9$ and $\alpha_2 = 1.5$.
+3. **Second coordinate.** $z_2 = (10 - 9)\, e^{-1.5} = 0.2231$. Steps 1 to 3 use only the known $\xvec$, so a MADE
+   computes them in one pass.
+4. **Jacobian.** $\partial z_1 / \partial x_1 = 1/2$ and $\partial z_1 / \partial x_2 = 0$. In the second row,
+   $\partial z_2 / \partial x_2 = e^{-1.5} = 0.2231$ and
+   $\partial z_2 / \partial x_1 = -2 x_1 e^{-\alpha_2} - 0.5\, z_2 = -1.339 - 0.112 = -1.450$. The matrix
+   $\begin{pmatrix} 0.5 & 0 \\ -1.450 & 0.2231 \end{pmatrix}$ is lower triangular.
+5. **Log-determinant.** $\log(0.5 \times 0.2231) = -\alpha_1 - \alpha_2 = -0.693 - 1.5 = -2.193$. The entry $-1.450$
+   plays no part.
+6. **Log-density.**
+   $\log p(\xvec) = \log \Gauss(1; 0, 1) + \log \Gauss(0.2231; 0, 1) - 2.193 = -1.419 - 0.944 - 2.193 = -4.556$.
+7. **Sampling back.** From $\zvec = (1, 0.2231)$, the first step gives $x_1 = 1 + 2 \times 1 = 3$. Only now can the
+   conditioner compute $\mu_2(3) = 9$ and $e^{\alpha_2(3)} = 4.482$, giving $x_2 = 9 + 4.482 \times 0.2231 = 10.00$. The
+   second coordinate waited for the first: that wait is the sequential sampling pass.
+
+Read as an IAF layer, the same conditioner would take $z_1$ in place of $x_1$. Sampling would compute both coordinates
+from $\zvec$ at once, and the density of a given $\xvec$ would need the two-step recovery instead.
+
 ## Cost
+
+For a stack of $K$ layers over $d$ dimensions, with one conditioner pass costing $C$:
+
+| | Density of a given $\xvec$ | Sampling |
+| --- | --- | --- |
+| MAF | $K$ passes, $O(KC)$ | $Kd$ sequential passes, $O(KdC)$ |
+| IAF | $Kd$ sequential passes, $O(KdC)$ | $K$ passes, $O(KC)$ |
+| Affine coupling | $K$ passes | $K$ passes |
+
+A MADE pass with one hidden layer of width $H$ costs $O(dH)$, the cost of the unmasked network of the same shape. The
+masks zero connections but the dense matrix products remain, so on parallel hardware a masked pass takes as long as an
+unmasked one. For a 32 by 32 colour image, $d = 3072$, so a MAF sample needs $3072 K$ sequential network evaluations.
 
 ## Trade-offs
 
+- **Expressiveness against speed.** Per layer, an autoregressive flow conditions $d - 1$ coordinates and a coupling flow
+  about $d / 2$. Papamakarios et al. found MAF more accurate than RealNVP of similar size as a density estimator on
+  tabular data <Cite id="papamakarios2017maf" />. Coupling flows win wherever both directions must be fast, such as
+  generating images.
+- **Affine is a limited transformer.** Each layer applies a monotone affine map to each coordinate. Replacing it by a
+  more flexible monotone function makes the flow universal: an autoregressive flow with monotone transformers can
+  represent the triangular map that carries any continuous density onto the base <Cite id="papamakarios2021" />. Neural
+  autoregressive flows use a small monotone network as the transformer <Cite id="huang2018naf" />, and
+  <NoteLink to="neural-spline-flows">neural spline flows</NoteLink> use a rational-quadratic spline, which has a
+  closed-form inverse.
+- **Practice today.** Masked autoregressive and spline autoregressive flows remain standard conditional density
+  estimators for tabular data and for simulation-based inference, where a few dozen dimensions make sequential sampling
+  affordable. For images, TarFlow replaces MADE by a causal transformer over image patches and alternates the
+  autoregression direction between layers; a large autoregressive flow trained by maximum likelihood generates images
+  whose quality and diversity are comparable to those of <NoteLink to="diffusion-models">diffusion models</NoteLink>
+  <Cite id="zhai2025tarflow" />.
+
 ## Pitfalls
+
+- **One ordering per layer is a bias.** A single layer models $x_1$ with a constant Gaussian and conditions $x_d$ on
+  everything. Stacked layers reverse or randomly permute the coordinates between layers, as the figure does, so that no
+  coordinate is always first.
+- **Reverse KL seeks modes.** Fitted by $\KL(q \,\|\, p)$, an IAF is penalised heavily for putting mass where the target
+  has none and only mildly for missing target mass. On a multimodal target it can settle on a few modes, as on the eight
+  Gaussians in the figure. MAF fitted by maximum likelihood minimises $\KL(p \,\|\, q)$ instead and spreads over every
+  mode, at the cost of some mass between them.
+- **Unbounded log-scales.** Large $\alpha_i$ make $\exp(\alpha_i)$ overflow and the log-determinant dominate the loss.
+  Implementations clip the gradient norm, squash the log-scale with $\tanh$, or start the last layer of the conditioner
+  at zero so that each layer begins as the identity.
+- **Sampling from a trained MAF is slow by design.** A MAF chosen for its density accuracy cannot be used where many
+  fast samples are needed. Distilling it into an IAF, as Parallel WaveNet did with an autoregressive WaveNet, fixes the
+  cost but needs a second training run <Cite id="oord2017parallel" />.
+- **Errors in the inverse accumulate.** The sequential direction feeds each recovered coordinate into the next
+  conditioner, so a numerical error in $x_1$ propagates to every later coordinate.

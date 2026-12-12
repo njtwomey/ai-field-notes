@@ -1,21 +1,24 @@
 ---
 title: 'Learning paradigms'
 kind: overview
-summary: 'Supervised, semi- and weakly supervised, unsupervised and representation learning, anomaly detection, online and transfer learning, and reinforcement learning: settings that differ in the feedback the data carry, from full labels to none to rewards.'
+summary: 'Settings for learning that differ in the feedback the data carry: labels for every input, for a few or only weakly, none, a stream, a related task or rewards for actions. Supervised, semi- and weakly supervised, unsupervised, online, transfer, reinforcement and rule learning.'
 tags: [supervised-learning, unsupervised, reinforcement-learning, foundations]
 aliases: [Part V, machine learning paradigms]
 requires: [empirical-risk-minimisation, bayes-theorem]
-related: [principles-of-learning, supervised-learning, unsupervised-learning, reinforcement-learning]
-references: [hastie2009, murphy2022, sutton2018]
+related: [principles-of-learning, supervised-learning, unsupervised-learning, reinforcement-learning, semi-supervised-learning, weak-supervision, logic-and-rule-learning]
+references: [hastie2009, murphy2022, sutton2018, chapelle2006, zhou2018weak, bengio2013, chandola2009, cesabianchi2006, pan2010survey, furnkranz2012, elkan2008]
 status: draft
-updated: 2026-10-12
+updated: 2026-12-12
 ---
+
+import { FeedbackSettings } from './FeedbackSettings'
 
 <Definition>
 A **learning paradigm** is a setting for learning, defined by what the learner observes and what it must produce. The
 paradigms differ in the feedback the data carry: a correct output for every input, outputs for only some inputs or only
 approximately, no outputs at all, a stream that must be predicted as it arrives, data from a related but different
-task, or a reward for actions taken. This Part covers each paradigm and the main methods within it.
+task, or a reward for actions taken. This Part covers each paradigm and the main methods within it, and one further
+axis: models written as logical rules.
 </Definition>
 
 ## What it is for
@@ -31,30 +34,122 @@ Part IV supplies the principles that every paradigm shares; this Part supplies t
 **Labels are the main axis.** <NoteLink to="supervised-learning" /> has a correct output for every training input and
 covers <NoteLink to="regression">regression</NoteLink>, <NoteLink to="classification">classification</NoteLink>, kernel
 machines, <Gloss name="gp">Gaussian processes</Gloss>, tree ensembles and structured outputs <Cite id="hastie2009" />.
-Semi-supervised methods such as <NoteLink to="self-training">self-training</NoteLink> and
-<NoteLink to="label-propagation">label propagation</NoteLink> add many unlabelled inputs to a few labelled ones.
-<NoteLink to="weak-supervision" /> learns from labels that are incomplete, inexact or inaccurate: labels on bags,
-proportions, candidate sets, crowds or programs. <NoteLink to="unsupervised-learning" /> has no labels and finds
-clusters, low-dimensional coordinates, topics, densities and covariances.
+<NoteLink to="semi-supervised-learning" /> adds many unlabelled inputs to a few labelled ones, through methods such as
+<NoteLink to="self-training">self-training</NoteLink> and <NoteLink to="label-propagation">label propagation</NoteLink>.
+The unlabelled inputs help only under an assumption that ties the input density to the labels
+(<NoteLink to="semi-supervised-assumptions" />) <Cite id="chapelle2006" />. <NoteLink to="weak-supervision" /> learns
+from labels that are incomplete, inexact or inaccurate: labels on bags, proportions, candidate sets, crowds or programs
+<Cite id="zhou2018weak" />. <NoteLink to="unsupervised-learning" /> has no labels and finds clusters, low-dimensional
+coordinates, topics, densities and covariances.
 
 **Representations can be learnt without labels.** <NoteLink to="representation-learning" /> trains encoders on pretext
 tasks built from unlabelled data, contrastive or masked, and reuses the features for many downstream tasks with few
-labels. This is how large pretrained models are built and adapted.
+labels <Cite id="bengio2013" />. Large pretrained models are built this way and adapted by
+<NoteLink to="foundation-models">probing, fine-tuning or prompting</NoteLink>.
 
 **The unusual case as the target.** <NoteLink to="anomaly-detection" /> finds the points that do not fit the rest, with
 <NoteLink to="statistical-tests">statistical tests</NoteLink>, densities and distances, isolation, one-class boundaries,
-reconstruction error and deep features. It is usually unsupervised, and its evaluation must handle very rare positives.
+reconstruction error and deep features <Cite id="chandola2009" />. It is usually unsupervised, and its evaluation must
+handle very rare positives.
 
 **Data that arrive over time or from elsewhere.** <NoteLink to="online-learning" /> predicts a sequence one round at a
-time and bounds regret against the best fixed predictor on every sequence, including adversarial ones.
-<NoteLink to="transfer-learning" /> reuses knowledge from a source domain or task, through
-<NoteLink to="domain-adaptation">domain adaptation</NoteLink>, <NoteLink to="multi-task-and-meta-learning">multi-task
-and meta-learning</NoteLink>, and active and online transfer.
+time and bounds regret against the best fixed predictor on every sequence, including adversarial ones
+<Cite id="cesabianchi2006" />. <NoteLink to="transfer-learning" /> reuses knowledge from a source domain or task
+<Cite id="pan2010survey" />, through <NoteLink to="domain-adaptation">domain adaptation</NoteLink>,
+<NoteLink to="multi-task-and-meta-learning">multi-task and meta-learning</NoteLink>, and active and online transfer.
 
 **Learning to act.** <NoteLink to="reinforcement-learning" /> learns a policy that maximises long-run reward in a
 <Gloss name="mdp">Markov decision process</Gloss>, from interaction rather than labelled examples
 <Cite id="sutton2018" />. Its methods learn values, policies or models of the environment, and its offline variant
 learns from logged experience.
+
+**Rules as the model.** <NoteLink to="logic-and-rule-learning" /> fixes the form of the model rather than the
+feedback. It learns if-then rules over attributes, and first-order logic programs from examples and background
+knowledge, and so produces models a person can read, check and edit <Cite id="furnkranz2012" />.
+
+## The paradigms compared
+
+The table sets the paradigms side by side. The feedback column is what the training data provide. The objective column
+is what training minimises or maximises. The evaluation column is how the result is judged, which differs from the
+objective whenever the objective uses a surrogate or unlabelled data.
+
+| Paradigm | Feedback in the training data | Objective | Typical methods | Evaluation |
+| --- | --- | --- | --- | --- |
+| <NoteLink to="supervised-learning">Supervised</NoteLink> | a correct output $y$ for every input $\xvec$ | expected loss $\expect[\ell(f(\xvec), y)]$, estimated on the training pairs and regularised | linear and <NoteLink to="logistic-regression">logistic regression</NoteLink>, kernel machines, Gaussian processes, tree ensembles, neural networks | held-out loss, accuracy and calibration; <NoteLink to="cross-validation">cross-validation</NoteLink> |
+| <NoteLink to="semi-supervised-learning">Semi-supervised</NoteLink> | outputs for a few inputs, many inputs without | the supervised loss on the labelled inputs plus a term on the unlabelled ones: entropy, consistency under perturbation, or smoothness over a graph | <NoteLink to="self-training" />, <NoteLink to="label-propagation" />, consistency regularisation, generative mixtures | test error against a supervised baseline tuned on the same labels (<NoteLink to="evaluating-semi-supervised-learning" />) |
+| <NoteLink to="weak-supervision">Weakly supervised</NoteLink> | labels that are incomplete, coarse or noisy: positives only, labels on bags or proportions, crowd votes, <Gloss name="labelling-function">labelling functions</Gloss> | a loss corrected for how the observed label relates to the true one | <NoteLink to="positive-unlabelled-learning" />, <NoteLink to="multiple-instance-learning" />, <NoteLink to="dawid-skene-model" />, label models | test error on a small set with clean labels |
+| <NoteLink to="unsupervised-learning">Unsupervised</NoteLink> | inputs only | likelihood of $p(\xvec)$, within-cluster sum of squares, or reconstruction error | <NoteLink to="k-means" />, mixtures, <Gloss name="pca" />, t-SNE and UMAP maps, topic models | held-out likelihood, stability under resampling, agreement with labels kept aside |
+| <NoteLink to="representation-learning">Representation learning</NoteLink> | inputs only, and later a few labels per downstream task | a pretext loss: contrastive, masked prediction or distillation | <NoteLink to="contrastive-learning" />, masked autoencoders, self-distillation | accuracy of a linear probe or a fine-tuned model on downstream tasks (<NoteLink to="evaluating-representations" />) |
+| <NoteLink to="anomaly-detection">Anomaly detection</NoteLink> | inputs, mostly normal; sometimes a few labelled anomalies | a score of atypicality: low density, large distance, large reconstruction error | <NoteLink to="isolation-forest" />, local outlier factor, one-class boundaries, autoencoders | precision and recall at a false-alarm rate, area under the precision–recall curve (<NoteLink to="evaluating-anomaly-detectors" />) |
+| <NoteLink to="online-learning">Online learning</NoteLink> | one example or loss per round, after each prediction | cumulative loss $\sum_t f_t(\wvec_t)$ | <NoteLink to="online-gradient-descent" />, exponential weights over experts, recursive least squares, Hoeffding trees | regret against the best fixed predictor; prequential (test-then-train) error |
+| <NoteLink to="transfer-learning">Transfer learning</NoteLink> | labelled source data, and target data with few or no labels | the target loss, plus a source loss or a penalty on the distance between domains | fine-tuning, <NoteLink to="importance-weighting-for-covariate-shift">importance weighting</NoteLink>, feature alignment, <NoteLink to="meta-learning">meta-learning</NoteLink> | target-domain error, compared with training on the target alone |
+| <NoteLink to="reinforcement-learning">Reinforcement learning</NoteLink> | a state, the action taken and a scalar reward, from interaction or logs | expected discounted return $\expect[\sum_t \gamma^t r_t]$, maximised | <NoteLink to="q-learning" />, policy gradients, actor-critic methods, model-based planning | return of the learnt policy, and the interaction it needed; off-policy estimates from logs |
+| <NoteLink to="logic-and-rule-learning">Logic and rule learning</NoteLink> | labelled examples, and for <NoteLink to="horn-clauses-and-logic-programs">logic programs</NoteLink> background knowledge as facts and rules | coverage of the positive examples and exclusion of the negative ones, penalised by rule length | <NoteLink to="rule-induction">sequential covering</NoteLink>, <NoteLink to="inductive-logic-programming" />, Markov logic | accuracy together with the number and length of the rules |
+
+The rows are not exclusive. An online learner can be supervised, an anomaly detector can be trained on a few labelled
+anomalies, and a reinforcement learner can be pretrained by imitation. Settings combine feedback types: a model can be
+pretrained by self-supervision, adapted by transfer and corrected by human rewards.
+
+## One sample, four kinds of feedback
+
+The figure keeps the inputs fixed and changes only the labels the learner sees. It draws 200 points from two
+interleaving half circles, the two moons, with noise standard deviation 0.1, and scores each learner on 1000 new points.
+
+<FeedbackSettings />
+
+With every label, a 15-nearest-neighbour classifier reaches accuracy 0.993. With 3 labels per class, the nearest
+labelled point alone reaches 0.882. Label propagation over a graph of all 200 inputs reaches 0.997, because the
+unlabelled points trace out each moon and the labels spread along them. The gain depends on that structure. At noise
+standard deviation 0.3 the moons touch and the graph links them, so the gain shrinks: propagation reaches 0.883
+against 0.848 for the labelled points alone and 0.906 with every label.
+
+In the positive-unlabelled panel the lower moon is the positive class. Each of its points keeps its label with
+probability $c = 0.3$, and 27 of its 100 points do. Every other point is unlabelled. A classifier $g(\xvec)$ of labelled
+against unlabelled estimates $\pr(s = 1 \mid \xvec)$, where $s = 1$ marks a labelled point. Only positives are labelled,
+and they are labelled independently of $\xvec$, so $\pr(s = 1 \mid \xvec) = c \, \pr(y = 1 \mid \xvec) \le c$. Cut at
+one half, $g$ therefore calls every point negative and scores 0.500. Dividing $g$ by an estimate of $c$ recovers the
+class probability <Cite id="elkan2008" />. Here $c$ is estimated as 0.27 from the mean of $g$ on labelled points held
+out from its fit, and the corrected classifier scores 0.982.
+
+With no labels at all, spectral clustering on a 10-nearest-neighbour graph splits the sample into the two moons and
+agrees with the hidden classes on 0.991 of new points, once its two clusters are named. The clusters carry no names:
+the naming used here needs the labels that clustering never saw. k-means, which assumes compact round clusters, cuts
+across both moons and agrees on 0.762. In every panel the method succeeds when its assumption about how the inputs
+relate to the labels holds.
+
+## Choosing a paradigm
+
+The conditions below, checked in order, place most problems. Each names the chapter to start from.
+
+1. **The learner's actions change what it sees next.** The problem is then
+   <NoteLink to="reinforcement-learning">reinforcement learning</NoteLink>. If an action changes the reward of the
+   current round but not later states, as in choosing which advert to show, it is a
+   <NoteLink to="contextual-bandit">contextual bandit</NoteLink>. If only logged decisions are available, use the
+   <NoteLink to="offline-reinforcement-learning">offline</NoteLink> methods and <Gloss name="ope">off-policy
+   evaluation</Gloss>.
+2. **Each prediction is due before its label arrives, on data that drift or may be chosen against the learner.** The
+   chapter is <NoteLink to="online-learning" />: regret bounds for adversarial sequences,
+   <NoteLink to="streaming-and-incremental-learning">streaming learners</NoteLink> for bounded memory and drift, and
+   <NoteLink to="continual-learning" /> for a sequence of tasks.
+3. **Every training input has a trustworthy label from the deployment distribution.** The problem is then
+   <NoteLink to="supervised-learning">supervised</NoteLink>. Each way the labels can fall short has its own chapter:
+   - few labels and many unlabelled inputs: <NoteLink to="semi-supervised-learning">semi-supervised learning</NoteLink>,
+     or self-supervised pretraining followed by fine-tuning;
+   - labels that can be bought one at a time: <Gloss name="active-learning">active learning</Gloss>, in
+     <NoteLink to="bayesian-active-learning" /> and <NoteLink to="stream-based-active-learning" />;
+   - labels that are noisy, coarse, on bags or only on positives: <NoteLink to="weak-supervision" />;
+   - labels from a different population or task: <NoteLink to="transfer-learning" /> and
+     <NoteLink to="domain-adaptation" />.
+4. **There are no labels.** The use of the output decides the chapter. Structure to inspect, such as groups, coordinates
+   or a density, is <NoteLink to="unsupervised-learning" />. Features for later tasks are
+   <NoteLink to="representation-learning" />. A flag on rare cases is <NoteLink to="anomaly-detection" />.
+5. **The model must be read and checked as rules, or must use relational background knowledge.** The chapter is
+   <NoteLink to="logic-and-rule-learning" />, with any of the feedback types above.
+
+Two checks apply to every answer. A paradigm that uses unlabelled or weak data must beat a supervised baseline trained
+on the clean labels alone, tuned as carefully. The evaluation must match the deployment: a held-out set from the
+deployment distribution for prediction, regret or prequential error for a stream, and the return of the policy for
+control.
 
 ## How the notes fit together
 
@@ -62,15 +157,23 @@ learns from logged experience.
   other paradigm, and it is the largest chapter.
 - <NoteLink to="unsupervised-learning" /> can be read in parallel. <Gloss name="pca">Principal component
   analysis</Gloss> and <NoteLink to="clustering">clustering</NoteLink> are its entry points.
-- <NoteLink to="weak-supervision" /> and the semi-supervised notes build on supervised classification.
-  <NoteLink to="anomaly-detection" /> builds on the density, distance and reconstruction ideas of unsupervised
+- <NoteLink to="semi-supervised-learning" /> and <NoteLink to="weak-supervision" /> build on supervised
+  classification. The semi-supervised chapter opens with the assumptions that make unlabelled data useful; the weak
+  supervision chapter treats each kind of weak label in turn.
+- <NoteLink to="anomaly-detection" /> builds on the density, distance and reconstruction ideas of unsupervised
   learning.
-- <NoteLink to="representation-learning" /> needs neural networks from Part VI and connects to transfer
-  learning.
+- <NoteLink to="representation-learning" /> needs neural networks from Part VI and connects to transfer learning
+  through <NoteLink to="foundation-models">foundation models</NoteLink>.
 - <NoteLink to="online-learning" />, <NoteLink to="transfer-learning">transfer learning</NoteLink> and
   <NoteLink to="reinforcement-learning">reinforcement learning</NoteLink> each have their own foundations and can be
-  read independently, after supervised learning.
-- The topic on logic and rule learning, covering inductive logic programming and rule induction, has no notes yet.
+  read independently, after supervised learning. Reinforcement learning starts from
+  <NoteLink to="markov-decision-process">Markov decision processes</NoteLink>.
+- <NoteLink to="logic-and-rule-learning">Logic and rule learning</NoteLink> covers <NoteLink to="rule-induction">rule
+  induction</NoteLink>, <Gloss name="ilp">inductive logic programming</Gloss>,
+  <NoteLink to="statistical-relational-learning">weighted logics</NoteLink>,
+  <NoteLink to="neuro-symbolic-learning">neuro-symbolic learning</NoteLink> and
+  <NoteLink to="explanation-by-rules">rules that explain other models</NoteLink>, and can be read after supervised
+  learning.
 
 ## Prerequisites and next steps
 
@@ -84,5 +187,6 @@ Part VI builds the neural architectures that implement most of these paradigms a
 <NoteLink to="feedforward-networks">feedforward networks</NoteLink> to <Gloss name="llm">large language models</Gloss>,
 whose pretraining is representation learning and whose alignment uses
 <NoteLink to="reinforcement-learning-from-human-feedback">reinforcement learning from human feedback</NoteLink>. Part
-VII applies the paradigms in domains such as recommendation, vision and language, and Part VIII covers deploying,
-monitoring and auditing the resulting models.
+VII applies the paradigms in domains such as recommendation, vision and language, and runs bandits and online
+experiments. Part VIII covers deploying, monitoring and auditing the resulting models, including
+<NoteLink to="label-noise">label noise</NoteLink> in practice.

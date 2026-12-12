@@ -2,27 +2,210 @@
 title: 'Conditioning and control of diffusion models'
 kind: technique
 summary: 'A diffusion model takes a condition through class embeddings, through text features by cross-attention, or as extra spatial inputs. Adapters such as ControlNet and IP-Adapter add control to a frozen model; inpainting and editing condition on part of the image.'
-tags: [generative-models, diffusion-models, conditional-generation]
-aliases: ['ControlNet', 'IP-Adapter', 'text conditioning of diffusion', 'diffusion inpainting']
+tags: [deep-learning, generative-models, diffusion-models, conditional-generation, text-to-image, worked-example]
+aliases: ['ControlNet', 'IP-Adapter', 'text conditioning of diffusion', 'diffusion inpainting', 'cross-attention conditioning', 'SDEdit', 'zero convolution']
 requires: [diffusion-guidance, latent-diffusion]
-related: [clip, encoder-decoder-cross-attention, conditional-generative-adversarial-network]
-references: []
-status: stub
-updated: 2026-10-17
+related: [clip, encoder-decoder-cross-attention, conditional-generative-adversarial-network, diffusion-transformers, parameter-efficient-fine-tuning, low-rank-adaptation, denoising-diffusion-implicit-models, conditional-variational-autoencoder]
+references: [rombach2022, saharia2022imagen, radford2021, peebles2023dit, esser2024sd3, zhang2023controlnet, ye2023ipadapter, lugmayr2022repaint, meng2022sdedit, ho2022]
+status: draft
+updated: 2026-12-05
 ---
 
+import { ControlNetDiagram } from './ControlNetDiagram'
+import { ReplacementInpainting } from './ReplacementInpainting'
+
 <Definition>
-To be written.
+**Conditioning** a diffusion model means making its denoiser $\epsilonvec_{\thetavec}(\xvec_t, t, \cvec)$ depend on a
+condition $\cvec$, so that sampling draws from $p(\xvec \mid \cvec)$ instead of $p(\xvec)$. The condition enters the
+network by one of three routes: added to the timestep embedding (a class label), read by cross-attention (a sequence
+such as text), or concatenated to the input (an image-shaped condition). **Control** methods add a new kind of condition
+to a trained model without retraining it: ControlNet trains a copy of part of the network that injects spatial structure
+through zero-initialised convolutions, and IP-Adapter adds cross-attention to image features. **Inpainting** and
+**editing** condition on part of an image, either with a model trained for the task or by constraining an unconditional
+sampler.
 </Definition>
 
 ## Problem
 
+An unconditional diffusion model samples any image the data distribution allows. A user wants an image of a stated
+class, a picture matching a prompt, a scene with a given layout, or the same photograph with one region changed. Each
+wish is a condition, and each has a different shape: a label is one integer, a prompt a sequence of tokens, a pose
+skeleton or depth map an image aligned with the output, a reference photograph an image that is not aligned. The
+conditioning route must match the shape. A second problem is cost: training a text-to-image model takes very large
+datasets, so new kinds of control are added to a frozen model with a small trainable part rather than by training from
+scratch.
+
 ## Mechanism
+
+### Three routes into the denoiser
+
+**Embedding addition.** The denoiser already receives the timestep $t$ as an embedding vector added to, or modulating,
+the features of every block. A class label gets a learned embedding vector that is added to the timestep embedding.
+<NoteLink to="diffusion-transformers">Diffusion transformers</NoteLink> use the summed embedding to set the scale and
+shift of their <NoteLink to="layer-normalisation">layer normalisations</NoteLink> <Cite id="peebles2023dit" />. The
+route suits conditions that are one vector: a class, a noise level, an image size or a pooled text embedding.
+
+**Cross-attention.** A condition that is a sequence, such as the $M$ token vectors
+$\tau(\yvec) \in \reals^{M \times d_{\tau}}$ of a text encoder, is read by
+<NoteLink to="encoder-decoder-cross-attention">cross-attention</NoteLink> layers inserted after the self-attention
+layers of the denoiser. At each of the $N$ spatial positions, the features $\varphi(\zvec_t) \in \reals^{N \times d}$
+supply the queries and the condition supplies the keys and values:
+
+$$
+\begin{aligned}
+&\mathrm{softmax}\paren{\frac{\Qmat\Kmat\transpose}{\sqrt{d}}}\Vmat, \\
+&\Qmat = \varphi(\zvec_t)\Wmat_Q,\; \Kmat = \tau(\yvec)\Wmat_K,\; \Vmat = \tau(\yvec)\Wmat_V.
+\end{aligned}
+$$
+
+Each position thus mixes the token vectors in proportion to how well they match its features <Cite id="rombach2022" />.
+The text encoder is usually pretrained and frozen: the text tower of <NoteLink to="clip">CLIP</NoteLink>
+<Cite id="radford2021" />, a <Gloss name="t5" /> <Gloss name="language-model">language model</Gloss>, or both. Saharia
+et al. found that a larger frozen text encoder improved fidelity and image-text alignment more than a larger diffusion
+network <Cite id="saharia2022imagen" />. Multimodal diffusion transformers replace cross-attention by joint attention
+over the concatenated text and image tokens, with separate weights for each modality, so the
+text representation is also updated by the image
+<Cite id="esser2024sd3" />.
+
+**Concatenation.** A condition with the same spatial layout as the output, such as a low-resolution image for
+super-resolution or a masked image for inpainting, is stacked with $\xvec_t$ along the channel axis, and the first layer
+is widened to take the extra channels <Cite id="rombach2022" />. Concatenation gives the network pixel-aligned access to
+the condition, but it changes the input layer, so the model is trained or fine-tuned with that condition.
+
+All three routes are compatible with <NoteLink to="diffusion-guidance">classifier-free guidance</NoteLink>
+<Cite id="ho2022" />: the condition is dropped at random during training, and the guidance weight sets how strongly
+samples follow it.
+
+### Control without retraining: ControlNet and adapters
+
+<ControlNetDiagram />
+
+**ControlNet.** Zhang et al. add spatial conditions such as edge maps, depth maps or human poses to a frozen
+text-to-image model <Cite id="zhang2023controlnet" />. They copy the encoder blocks and middle block of the
+<Gloss name="u-net" /> and train only the copy. A small convolutional encoder maps the condition image
+$\cvec_{\mathrm{f}}$ to the latent resolution. For a frozen block $F(\cdot\,; \Thetamat)$ with input $\xvec$, the
+controlled block is
+
+$$
+\begin{aligned}
+\yvec_{\mathrm{c}} &= F(\xvec; \Thetamat) \\
+&\quad + Z\paren{F\paren{\xvec + Z(\cvec_{\mathrm{f}}; \Thetamat_{z1});\, \Thetamat_{\mathrm{c}}};\, \Thetamat_{z2}},
+\end{aligned}
+$$
+
+where $\Thetamat_{\mathrm{c}}$ are the trainable copy's parameters, initialised from $\Thetamat$, and $Z$ is a
+$1 \times 1$ convolution whose weights and bias start at zero. At initialisation both $Z$ terms output zero, so
+$\yvec_{\mathrm{c}} = F(\xvec; \Thetamat)$ and the model is exactly the pretrained one. Training still starts: the
+gradient of a zero convolution's output with respect to its own weights is its input, which is not zero, so the first
+update makes the weights non-zero, and gradients then reach the copy. The outputs of the copy are added to the
+skip connections and the middle block of the frozen U-Net. Because the copy
+starts as a working encoder, it does not inject random features into the frozen network early in training, and it can be
+trained on datasets far smaller than the original <Cite id="zhang2023controlnet" />.
+
+**IP-Adapter.** An image prompt, such as a reference photograph whose style or subject should carry over, is not aligned
+with the output, so ControlNet's addition does not suit it. Ye et al. encode the reference with a frozen CLIP image
+encoder, project its embedding to four token vectors, and add a second cross-attention beside each existing text
+cross-attention <Cite id="ye2023ipadapter" />:
+
+$$
+\begin{aligned}
+\Zmat^{\text{new}} &= \mathrm{softmax}\paren{\frac{\Qmat\Kmat\transpose}{\sqrt{d}}}\Vmat \\
+&\quad + \mathrm{softmax}\paren{\frac{\Qmat{\Kmat'}\transpose}{\sqrt{d}}}\Vmat'.
+\end{aligned}
+$$
+
+Both terms share the query $\Qmat$; only the image keys and values $\Kmat' = \cvec_i\Wmat'_K$ and
+$\Vmat' = \cvec_i\Wmat'_V$ are new. The adapter has about 22 million trainable parameters, and the diffusion model stays
+frozen <Cite id="ye2023ipadapter" />. Fine-tuning methods such as <NoteLink to="low-rank-adaptation">low-rank
+adaptation</NoteLink> are the other common way to add a subject or a style to a frozen model.
+
+### Inpainting and editing
+
+**Inpainting with a trained model.** A model fine-tuned for inpainting receives the mask and the masked image as extra
+channels by concatenation, and learns to fill the hole consistently with the surroundings.
+
+**Inpainting by replacement.** An unconditional model can inpaint without training. Let $\mvec \in \set{0, 1}^d$ mark
+the known pixels, with values $\xvec^{\text{known}}$. After each reverse step to time $s$, the known pixels are
+overwritten by a forward-noised copy of their true values,
+
+$$
+\begin{aligned}
+\xvec_s &\leftarrow \mvec \odot \paren{\alpha_s\xvec^{\text{known}} + \sigma_s\epsilonvec} + (\ones - \mvec) \odot \xvec_s, \\
+\epsilonvec &\sim \Gauss(\zeros, \Imat),
+\end{aligned}
+$$
+
+where $\odot$ is the elementwise product, and $\alpha_s$ and $\sigma_s$ are the signal and noise scales of the forward
+process at time $s$. The generated region only sees the known region through the denoiser's next prediction, so it can
+commit to content that does not match. RePaint corrects this by resampling: it noises the result of a step back up by
+one step and repeats the step several times, letting the two regions harmonise <Cite id="lugmayr2022repaint" />.
+
+<ReplacementInpainting />
+
+The figure isolates the failure on a two-dimensional mixture whose exact score is known. The first coordinate plays the
+known pixels, the second the hole. At $c = 0$ only the lower blob agrees with the known value, yet plain replacement
+puts about 40% of the generated values in the upper half. Each extra resampling round moves the histogram towards the
+exact conditional and costs one more network evaluation per step.
+
+**Editing.** SDEdit edits an image by adding noise to it up to an intermediate time $t_0$ and running the reverse
+process from there, possibly with a new condition <Cite id="meng2022sdedit" />. A small $t_0$ keeps the layout and
+colours of the input, and a large $t_0$ keeps less and follows the condition more. A stroke painting becomes a realistic
+image this way. Editing methods built on <NoteLink to="denoising-diffusion-implicit-models">deterministic DDIM
+inversion</NoteLink> instead recover the noise that regenerates the input exactly, then regenerate it with a changed
+prompt.
 
 ## Worked example
 
+**Cross-attention at one position.** One spatial position has the query $\qvec = (1, 0)$, and a two-token prompt has
+keys $\kvec_1 = (1, 1)$ and $\kvec_2 = (-1, 0.5)$ with values $\vvec_1 = (2, 0)$ and $\vvec_2 = (0, 1)$, all with
+$d = 2$.
+
+1. Scores: $\qvec\transpose\kvec_1/\sqrt{2} = 1/1.414 = 0.707$ and $\qvec\transpose\kvec_2/\sqrt{2} = -0.707$.
+2. Weights: $e^{0.707} = 2.028$ and $e^{-0.707} = 0.493$, which normalise to $0.804$ and $0.196$.
+3. Output: $0.804\,(2, 0) + 0.196\,(0, 1) = (1.609, 0.196)$. The position takes mostly the first token's value because
+   its features match that token's key.
+
+**One replacement step.** In a two-pixel image the first pixel is known, $x_1^{\text{known}} = 0$, and the second is
+generated. A reverse step to time $s$, where $\alpha_s = 0.8$ and $\sigma_s = 0.6$, returns $(0.25, -0.4)$. With the
+fresh noise draw $\epsilon = 0.5$, the known pixel is overwritten by $0.8 \times 0 + 0.6 \times 0.5 = 0.3$, and the
+state passed to the next step is $(0.3, -0.4)$. The generated pixel keeps $-0.4$; it learns about the known pixel only
+when the denoiser next reads both.
+
+**ControlNet at initialisation.** A frozen block maps its input to $F(x) = 1.7$. The zero convolutions output 0 whatever
+their input, so the controlled block outputs $1.7 + 0 = 1.7$. If the input feature of the outer zero convolution is
+$h = 0.9$ and the loss gradient at its output is $g = -0.3$, the gradient on its weight is $g h = -0.27$, so one step of
+<NoteLink to="gradient-descent">gradient descent</NoteLink> with <Gloss name="learning-rate">learning rate</Gloss>
+$10^{-2}$ moves the weight from 0 to $0.0027$.
+
 ## Cost
+
+- **Embedding addition** adds one vector per block: negligible.
+- **Cross-attention** costs $O(NMd)$ per layer for $N$ positions and $M$ condition tokens, plus one pass of the text
+  encoder per sample, shared by all sampling steps.
+- **Concatenation** adds a few input channels: negligible at inference, but the model must be trained or fine-tuned.
+- **ControlNet** adds a forward pass of the encoder and middle blocks at every sampling step, and stores their copy;
+  training updates only the copy.
+- **IP-Adapter** adds one cross-attention per existing cross-attention layer and about 22 million parameters.
+- **Replacement inpainting** is free per step; RePaint's $r$ resampling rounds multiply the number of network
+  evaluations by $r$.
 
 ## Trade-offs
 
+- **Fidelity against flexibility.** Training on a condition (concatenation, fine-tuned inpainting models) gives the most
+  faithful results but fixes the condition type. Adapters and training-free methods work with any frozen model but
+  follow the condition less exactly.
+- **Strength of control.** ControlNet and IP-Adapter outputs are usually multiplied by a user-set strength. High
+  strength follows the edge map or reference closely and can override the prompt; low strength lets the prompt dominate.
+- **Editing strength.** In SDEdit, the time $t_0$ trades faithfulness to the input against realism and agreement with
+  the new prompt <Cite id="meng2022sdedit" />.
+
 ## Pitfalls
+
+- **Conditions the network cannot see.** A condition added only through guidance or a pooled embedding cannot place
+  objects precisely; spatial structure needs a spatial route.
+- **Prompt length.** A text encoder has a fixed maximum length, 77 tokens for CLIP <Cite id="radford2021" />; words
+  beyond it are truncated and have no effect.
+- **Leaking the condition.** Concatenated inpainting inputs must hide the masked region in the input image, or the model
+  learns to copy it.
+- **Incoherent inpainting.** Plain replacement treats the known region as noise-free information that the generated
+  region never reacts to; the seams and wrong content that result need resampling or a trained inpainting model.

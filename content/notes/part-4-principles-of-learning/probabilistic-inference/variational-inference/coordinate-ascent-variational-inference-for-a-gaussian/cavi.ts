@@ -1,4 +1,5 @@
-import { logGamma } from 'aifn-compute/numerics/special'
+import { lgamma } from 'omai-engine/numerics/special'
+import { item } from 'omai-engine/tensor'
 /**
  * Coordinate ascent variational inference for xᵢ ~ N(μ, τ⁻¹) with the conjugate prior μ | τ ~ N(μ₀, (λ₀τ)⁻¹),
  * τ ~ Gamma(a₀, b₀) (shape, rate), following Bishop (2006, §10.1.3). The exact Normal-Gamma posterior is included for
@@ -51,9 +52,9 @@ export function elbo(q: Factors, s: Stats, p: Prior): number {
   const likelihood = (s.n / 2) * (eLogTau - LOG_2PI) - (eTau / 2) * (s.sumSq(q.mu) + s.n / q.lambda)
   const priorMu =
     0.5 * (Math.log(p.lambda0) + eLogTau - LOG_2PI) - (p.lambda0 * eTau * ((q.mu - p.mu0) ** 2 + 1 / q.lambda)) / 2
-  const priorTau = p.a0 * Math.log(p.b0) - logGamma(p.a0) + (p.a0 - 1) * eLogTau - p.b0 * eTau
+  const priorTau = p.a0 * Math.log(p.b0) - item(lgamma(p.a0)) + (p.a0 - 1) * eLogTau - p.b0 * eTau
   const entropyMu = 0.5 * (LOG_2PI + 1 - Math.log(q.lambda))
-  const entropyTau = q.a - Math.log(q.b) + logGamma(q.a) + (1 - q.a) * digamma(q.a)
+  const entropyTau = q.a - Math.log(q.b) + item(lgamma(q.a)) + (1 - q.a) * digamma(q.a)
   return likelihood + priorMu + priorTau + entropyMu + entropyTau
 }
 
@@ -71,8 +72,8 @@ export function exactPosterior(s: Stats, p: Prior): NormalGamma {
 export function logEvidence(s: Stats, p: Prior): number {
   const post = exactPosterior(s, p)
   return (
-    logGamma(post.a) -
-    logGamma(p.a0) +
+    item(lgamma(post.a)) -
+    item(lgamma(p.a0)) +
     p.a0 * Math.log(p.b0) -
     post.a * Math.log(post.b) +
     0.5 * Math.log(p.lambda0 / post.lambda) -

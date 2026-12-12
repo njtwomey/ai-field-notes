@@ -1,18 +1,18 @@
-import { useMemo } from 'react'
-import { Figure, int, Plot, Points, Readout, Segments, slider, useAxis, useFigureState } from 'aifn-render'
-import { normal, stream } from 'aifn-compute/foundation/random'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { mean, variance } from 'omai-engine/stats'
+import { Generator, keyFromPath } from 'omai-engine/random'
+import { item } from 'omai-engine/tensor'
 
 export function MultipleImputationExplorer() {
-  const state = useFigureState({
-    M: int(5, { min: 2, max: 15, label: 'imputations M' }),
-    missingRate: slider(0.1, 0.6, 0.35, { step: 0.05, label: 'missingness fraction' }),
-    seed: int(3, { min: 1, max: 20, label: 'random seed' }),
-  })
+  const { values, set } = useParams({ M: 5, missingRate: 0.35, seed: 3 })
 
   const results = useMemo(() => {
-    const rng = stream(state.seed)
-    const M = state.M
-    const p = state.missingRate
+    const rng = new Generator(keyFromPath(0, values.seed))
+    const M = values.M
+    const p = values.missingRate
 
     const TRUE_Q = 2.0
     // Within-imputation sampling variance scales with sample size and missing rate
@@ -26,22 +26,18 @@ export function MultipleImputationExplorer() {
 
     for (let m = 0; m < M; m++) {
       // Each imputation samples from posterior distribution of missing data
-      const q_m = TRUE_Q + normal(rng, 0, betweenStd) + normal(rng, 0, Math.sqrt(baseU) * 0.4)
-      const u_m = Math.max(0.01, baseU + normal(rng, 0, 0.005))
+      // Each imputation samples from posterior distribution of missing data
+      const q_m = TRUE_Q + item(rng.normal([], 0, betweenStd)) + item(rng.normal([], 0, Math.sqrt(baseU) * 0.4))
+      const u_m = Math.max(0.01, baseU + item(rng.normal([], 0, 0.005)))
       qEstimates.push(q_m)
       uEstimates.push(u_m)
     }
 
     // Rubin's rules
-    const qBar = qEstimates.reduce((a, b) => a + b, 0) / M
-    const uBar = uEstimates.reduce((a, b) => a + b, 0) / M
+    const qBar = mean(qEstimates)
+    const uBar = mean(uEstimates)
 
-    let ssq = 0
-    for (let m = 0; m < M; m++) {
-      const diff = qEstimates[m] - qBar
-      ssq += diff * diff
-    }
-    const B = M > 1 ? ssq / (M - 1) : 0
+    const B = M > 1 ? variance(qEstimates, { ddof: 1 }) : 0
     const totalT = uBar + (1 + 1 / M) * B
     const seTotal = Math.sqrt(totalT)
     const seWithin = Math.sqrt(uBar)
@@ -96,41 +92,87 @@ export function MultipleImputationExplorer() {
       pooledSegments,
       maxX: M + 2.5,
     }
-  }, [state.M, state.missingRate, state.seed])
+  }, [values.M, values.missingRate, values.seed])
 
-  const xAxis = useAxis({
-    label: 'imputation dataset m (1..M) and pooled estimate',
-    range: [0.5, results.maxX],
-  })
-  const yAxis = useAxis({ label: 'parameter estimate Q̂ (with 95% CI)', range: [1.0, 3.0] })
+  const t = useTokens()
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name: 'individual within-imputation 95% CIs',
+              x: results.impSegments.flatMap((s) => [s.from[0], s.to[0], NaN]),
+              y: results.impSegments.flatMap((s) => [s.from[1], s.to[1], NaN]),
+              colour: t.tab1,
+              width: 2,
+            },
+            {
+              name: 'Rubin pooled 95% CI (incorporating between-imputation variance B)',
+              x: results.pooledSegments.flatMap((s) => [s.from[0], s.to[0], NaN]),
+              y: results.pooledSegments.flatMap((s) => [s.from[1], s.to[1], NaN]),
+              colour: t.tab0,
+              width: 3.5,
+            },
+          ]),
+          points([
+            { name: 'imputation point estimates Q̂^(m)', x: results.impX, y: results.impY, colour: t.tab1, size: 5 },
+            { name: 'pooled point estimate Q̄', x: results.pooledX, y: results.pooledY, colour: t.tab0, size: 7 },
+          ]),
+        ],
+        {
+          figure: fig,
+          title: 'Individual imputation estimates vs Rubin pooled inference',
+          x: { label: 'imputation dataset m (1..M) and pooled estimate', limits: [0.5, results.maxX] },
+          y: { label: 'parameter estimate Q̂ (with 95% CI)', limits: [1.0, 3.0] },
+        },
+      ),
+    [results, t],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Rubin's pooling rules and total variance decomposition"
-      state={state}
-      hoverReadout={false}
       caption="Across M completed datasets, substantive estimates Q̂^(m) fluctuate around the pooled mean. Each individual imputation reports an overly optimistic confidence interval based strictly on within-imputation variance Ū. Rubin's rules expand the pooled confidence interval by adding between-imputation variance (1 + 1/M)B, faithfully propagating missing-data uncertainty into the final inference."
-      readouts={
+      controls={
         <>
-          <Readout label="pooled estimate Q̄" value={results.qBar.toFixed(3)} />
-          <Readout label="total SE √T" value={results.seTotal.toFixed(3)} />
-          <Readout label="within SE √Ū" value={results.seWithin.toFixed(3)} />
-          <Readout label="between SE √((1+1/M)B)" value={results.seBetween.toFixed(3)} />
-          <Readout label="missing info (FMI)" value={`${(results.fmi * 100).toFixed(1)}%`} />
+          <NumberField
+            label="imputations M"
+            value={values.M}
+            onChange={(v) => set({ M: v })}
+            min={2}
+            max={15}
+            integer
+          />
+          <NumberField
+            label="missingness fraction"
+            value={values.missingRate}
+            onChange={(v) => set({ missingRate: v })}
+            min={0.1}
+            max={0.6}
+            step={0.05}
+          />
+          <NumberField
+            label="random seed"
+            value={values.seed}
+            onChange={(v) => set({ seed: v })}
+            min={1}
+            max={20}
+            integer
+          />
         </>
       }
+      readouts={[
+        { label: 'pooled estimate Q̄', value: results.qBar.toFixed(3) },
+        { label: 'total SE √T', value: results.seTotal.toFixed(3) },
+        { label: 'within SE √Ū', value: results.seWithin.toFixed(3) },
+        { label: 'between SE √((1+1/M)B)', value: results.seBetween.toFixed(3) },
+        { label: 'missing info (FMI)', value: `${(results.fmi * 100).toFixed(1)}%` },
+      ]}
     >
-      <Plot x={xAxis} y={yAxis} title="Individual imputation estimates vs Rubin pooled inference">
-        <Segments name="individual within-imputation 95% CIs" segments={results.impSegments} slot={1} width={2} />
-        <Points name="imputation point estimates Q̂^(m)" x={results.impX} y={results.impY} slot={1} size={5} />
-        <Segments
-          name="Rubin pooled 95% CI (incorporating between-imputation variance B)"
-          segments={results.pooledSegments}
-          slot={0}
-          width={3.5}
-        />
-        <Points name="pooled point estimate Q̄" x={results.pooledX} y={results.pooledY} slot={0} size={7} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

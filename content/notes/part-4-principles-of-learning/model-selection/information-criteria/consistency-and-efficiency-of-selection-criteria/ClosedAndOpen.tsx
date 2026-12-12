@@ -1,4 +1,8 @@
-import { Curve, Figure, int, Plot, Plots, Readout, slider, useAxis, useComputed, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { useSettled } from '../../_shared/figureHooks'
 import { MAX_DEGREE, N_GRID, selectionStudy, type SelectionSummary } from '../_shared/polynomialSelection'
 
 const TRUE_DEGREE = 2
@@ -12,91 +16,137 @@ const last = (rows: SelectionSummary[]) => rows[rows.length - 1]
  * degree each criterion picks beside the mean degree of the best fit on each sample.
  */
 export function ClosedAndOpen() {
-  const state = useFigureState({
-    noise: slider(0.2, 1.5, 0.8, { step: 0.05, label: 'noise σ' }),
-    replicates: int(20, { min: 10, max: 400, suggestions: [20, 50, 100, 200], label: 'samples per n' }),
-  })
-  const closed = useComputed(
-    () => selectionStudy('closed-and-open', 'quadratic', state.noise, state.replicates),
-    [state.noise, state.replicates],
-    { mode: 'release' },
+  const { values: state, set } = useParams({ noise: 0.8, replicates: 20 })
+  // Both studies rerun once the controls come to rest.
+  const inputs = useMemo(() => ({ noise: state.noise, replicates: state.replicates }), [state.noise, state.replicates])
+  const settled = useSettled(inputs)
+  const closed = useMemo(
+    () => selectionStudy('closed-and-open', 'quadratic', settled.noise, settled.replicates),
+    [settled],
   )
-  const open = useComputed(
-    () => selectionStudy('closed-and-open', 'sine', state.noise, state.replicates),
-    [state.noise, state.replicates],
-    { mode: 'release' },
-  )
+  const open = useMemo(() => selectionStudy('closed-and-open', 'sine', settled.noise, settled.replicates), [settled])
+  const stale = settled !== inputs
 
-  const nAxis = useAxis({ label: 'observations n', range: N_RANGE, log: true })
-  const pAxis = useAxis({ label: 'fraction choosing the true degree', range: [0, 1] })
-  const n2Axis = useAxis({ label: 'observations n', range: N_RANGE, log: true })
-  const dAxis = useAxis({ label: 'mean chosen degree', range: [0, MAX_DEGREE] })
+  const t = useTokens()
+  const opacity = stale ? 0.4 : 1
+  const buildClosed = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name: 'AIC',
+              x: N_GRID,
+              y: closed.map((r) => r.frequency.aic[TRUE_DEGREE]),
+              colour: t.tab0,
+              width: 2,
+              markers: true,
+              opacity,
+            },
+            {
+              name: 'BIC',
+              x: N_GRID,
+              y: closed.map((r) => r.frequency.bic[TRUE_DEGREE]),
+              colour: t.tab1,
+              width: 2,
+              markers: true,
+              opacity,
+            },
+          ]),
+        ],
+        {
+          figure: fig,
+          title: 'a candidate is true',
+          x: { label: 'observations n', scale: 'log', limits: N_RANGE },
+          y: { label: 'fraction choosing the true degree', limits: [0, 1] },
+        },
+      ),
+    [closed, opacity, t],
+  )
+  const buildOpen = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name: 'best degree (oracle)',
+              x: N_GRID,
+              y: open.map((r) => r.bestDegree),
+              colour: t.fg,
+              width: 2,
+              dash: 'dashed',
+              opacity,
+            },
+            {
+              name: 'AIC',
+              x: N_GRID,
+              y: open.map((r) => r.meanDegree.aic),
+              colour: t.tab0,
+              width: 2,
+              markers: true,
+              opacity,
+            },
+            {
+              name: 'BIC',
+              x: N_GRID,
+              y: open.map((r) => r.meanDegree.bic),
+              colour: t.tab1,
+              width: 2,
+              markers: true,
+              opacity,
+            },
+          ]),
+        ],
+        {
+          figure: fig,
+          title: 'no candidate is true',
+          x: { label: 'observations n', scale: 'log', limits: N_RANGE },
+          y: { label: 'mean chosen degree', limits: [0, MAX_DEGREE] },
+        },
+      ),
+    [open, opacity, t],
+  )
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Consistency when a candidate is true, efficiency when none is"
-      state={state}
       caption={`Polynomials of degree 0 to ${MAX_DEGREE} fitted by maximum likelihood to n points with x uniform on [−1, 1] and Gaussian noise σ; AIC and BIC each pick a degree. Left: the truth is x² − 0.3, which the degree-${TRUE_DEGREE} candidate contains. The fraction of samples in which BIC picks degree ${TRUE_DEGREE} rises towards one as n grows: BIC is consistent. AIC's stays below one, because it keeps spurious terms with a probability that does not shrink. Right: the truth is sin(πx), which no polynomial contains. The dashed curve is the mean degree of the best fit on each sample, the oracle's choice, measured by squared distance from the true function over [−1, 1]; it rises with n, because more data pay for more terms. AIC follows it. BIC's heavier penalty keeps it a step or two behind, so at large n its fits are too smooth: the readouts give the excess error of each criterion's choice divided by the oracle's at the largest n. At small n the lag can help BIC, which shows that efficiency is a large-sample property. Each point averages the samples per n.`}
-      readouts={
+      controls={
         <>
-          <Readout
-            label={`closed, n = ${last(closed.value).n}: AIC picks degree ${TRUE_DEGREE}`}
-            value={fmt(last(closed.value).frequency.aic[TRUE_DEGREE])}
+          <NumberField
+            label="noise σ"
+            value={state.noise}
+            onChange={(v) => set({ noise: v })}
+            min={0.2}
+            max={1.5}
+            step={0.05}
           />
-          <Readout label="BIC picks it" value={fmt(last(closed.value).frequency.bic[TRUE_DEGREE])} />
-          <Readout
-            label={`open, n = ${last(open.value).n}: AIC excess error ÷ oracle's`}
-            value={fmt(last(open.value).lossRatio.aic)}
+          <NumberField
+            label="samples per n"
+            value={state.replicates}
+            onChange={(v) => set({ replicates: v })}
+            min={10}
+            max={400}
+            integer
+            ladder={[20, 50, 100, 200]}
           />
-          <Readout label="BIC excess error ÷ oracle's" value={fmt(last(open.value).lossRatio.bic)} />
         </>
       }
+      readouts={[
+        {
+          label: `closed, n = ${last(closed).n}: AIC picks degree ${TRUE_DEGREE}`,
+          value: fmt(last(closed).frequency.aic[TRUE_DEGREE]),
+        },
+        { label: 'BIC picks it', value: fmt(last(closed).frequency.bic[TRUE_DEGREE]) },
+        { label: `open, n = ${last(open).n}: AIC excess error ÷ oracle's`, value: fmt(last(open).lossRatio.aic) },
+        { label: "BIC excess error ÷ oracle's", value: fmt(last(open).lossRatio.bic) },
+      ]}
     >
-      <Plots cols={2}>
-        <Plot x={nAxis} y={pAxis} title="a candidate is true">
-          <Curve
-            name="AIC"
-            slot={0}
-            x={N_GRID}
-            y={closed.value.map((r) => r.frequency.aic[TRUE_DEGREE])}
-            showPoints
-            stale={closed.stale}
-          />
-          <Curve
-            name="BIC"
-            slot={1}
-            x={N_GRID}
-            y={closed.value.map((r) => r.frequency.bic[TRUE_DEGREE])}
-            showPoints
-            stale={closed.stale}
-          />
-        </Plot>
-        <Plot x={n2Axis} y={dAxis} title="no candidate is true">
-          <Curve
-            name="best degree (oracle)"
-            emphasis
-            dashed
-            x={N_GRID}
-            y={open.value.map((r) => r.bestDegree)}
-            stale={open.stale}
-          />
-          <Curve
-            name="AIC"
-            slot={0}
-            x={N_GRID}
-            y={open.value.map((r) => r.meanDegree.aic)}
-            showPoints
-            stale={open.stale}
-          />
-          <Curve
-            name="BIC"
-            slot={1}
-            x={N_GRID}
-            y={open.value.map((r) => r.meanDegree.bic)}
-            showPoints
-            stale={open.stale}
-          />
-        </Plot>
-      </Plots>
-    </Figure>
+      <div className="grid gap-4 md:grid-cols-2">
+        <ResponsiveChart className="min-w-0" aspect={360 / 280} build={buildClosed} />
+        <ResponsiveChart className="min-w-0" aspect={360 / 280} build={buildOpen} />
+      </div>
+    </FigureFrame>
   )
 }

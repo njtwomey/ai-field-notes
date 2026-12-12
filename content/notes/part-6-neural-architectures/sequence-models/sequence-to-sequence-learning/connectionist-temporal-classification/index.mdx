@@ -2,27 +2,251 @@
 title: 'Connectionist temporal classification'
 kind: technique
 summary: 'CTC trains a network to emit a label sequence shorter than its input without an alignment: it adds a blank symbol, sums by a forward recursion the probability of every frame-level path that collapses to the labels, and decodes greedily or by beam search.'
-tags: [sequence-models, speech, dynamic-programming]
+tags: [sequence-models, speech, dynamic-programming, worked-example]
 aliases: ['CTC', 'CTC loss', 'CTC blank token']
 requires: [recurrent-neural-network, hidden-markov-model]
-related: [speech-transcripts-and-alignment, dynamic-time-warping, beam-search, speech-and-audio-language-models]
-references: []
-status: stub
-updated: 2026-10-17
+related: [speech-transcripts-and-alignment, dynamic-time-warping, beam-search, speech-and-audio-language-models, sequence-to-sequence, bahdanau-attention]
+references: [graves2006, hannun2017ctc, graves2012transducer, amodei2016deepspeech2, baevski2020, watanabe2017hybrid, radford2023, zeyer2021peaky]
+status: draft
+updated: 2026-12-05
 ---
 
+import { CtcLattice } from './CtcLattice'
+
 <Definition>
-To be written.
+Connectionist temporal classification (CTC) is a loss for a network that reads $T$ input frames and must output a label
+sequence $\yvec = (y_1, \dots, y_S)$ with $S \le T$, when the training data do not say which frames carry which label
+<Cite id="graves2006" />. The network outputs, at every frame, a distribution over the labels plus a blank symbol
+$\varnothing$. A frame-level path is mapped to a labelling by merging repeated symbols and then deleting blanks, and
+$p(\yvec \mid \xvec)$ is the total probability of all paths that map to $\yvec$. The loss $-\log p(\yvec \mid \xvec)$ is
+computed exactly by a forward recursion in $O(TS)$ time.
 </Definition>
 
 ## Problem
 
+Speech arrives as about 100 feature frames per second, and a transcript has a few characters or phonemes per second.
+Handwriting arrives as a sequence of pen positions or image columns, and its label is a short string. In both, the
+output is shorter than the input, the order of the labels follows the order of the frames, and the training data give
+the transcript but not the time at which each label is spoken or written.
+
+A network that classifies each frame needs a label for each frame. Before CTC, that label came from a separate system: a
+<NoteLink to="hidden-markov-model">hidden Markov model</NoteLink> aligned the transcript to the audio (forced
+alignment), and the network was trained on the aligned frames. The network's outputs then had to be decoded back into a
+label sequence by the HMM. CTC removes both steps. It trains a frame classifier directly from unsegmented pairs of input
+and transcript, and its outputs read as a labelling with a simple rule.
+
+The <NoteLink to="sequence-to-sequence">encoder-decoder</NoteLink> with
+<NoteLink to="bahdanau-attention">attention</NoteLink> solves the same problem by another route: a decoder writes the
+labels one at a time and attends to the frames. CTC keeps a frame-synchronous model with no decoder, and pays for it
+with an assumption of independence between outputs.
+
 ## Mechanism
+
+### Paths and the collapsing map
+
+Let $\Lcal$ be the label alphabet and $\Lcal' = \Lcal \cup \set{\varnothing}$. A network, typically a bidirectional
+<Gloss name="lstm" /> or a transformer encoder, maps the input $\xvec = (\xvec_1, \dots, \xvec_T)$ to a softmax at every
+frame: $p_t(k \mid \xvec)$ for $k \in \Lcal'$, $t = 1, \dots, T$. A **path** is a sequence
+$\pi = (\pi_1, \dots, \pi_T) \in \Lcal'^{T}$, one symbol per frame. CTC assumes the symbols are conditionally
+independent given the input, so
+
+$$
+p(\pi \mid \xvec) = \prod_{t=1}^{T} p_t(\pi_t \mid \xvec).
+$$
+
+The **collapsing map** $\Bcal$ turns a path into a labelling: first merge runs of the same symbol, then remove every
+blank. For example $\Bcal(\texttt{aa}\varnothing\texttt{abb}) = \texttt{aab}$ and
+$\Bcal(\varnothing\texttt{a}\varnothing\varnothing\texttt{b}) = \texttt{ab}$. The blank does two jobs. It lets a frame
+emit nothing, so most frames of a long input can be filler. It separates genuine repeats: a doubled letter, as in "see",
+needs a blank between its two copies, because $\Bcal(\texttt{ee}) = \texttt{e}$ but
+$\Bcal(\texttt{e}\varnothing\texttt{e}) = \texttt{ee}$.
+
+The probability of a labelling sums over its paths:
+
+$$
+p(\yvec \mid \xvec) = \sum_{\pi \,:\, \Bcal(\pi) = \yvec} \; \prod_{t=1}^{T} p_t(\pi_t \mid \xvec).
+$$
+
+The number of paths grows combinatorially: a labelling of $S$ distinct labels has $\binom{T+S}{2S}$ paths over $T$
+frames, which is 462 for $S = 3$ and $T = 8$, and about $10^{32}$ for $S = 20$ and $T = 100$. The sum is computed by
+dynamic programming instead.
+
+### The forward recursion
+
+Write the target with a blank before, between and after its labels:
+$\yvec' = (\varnothing, y_1, \varnothing, y_2, \dots, \varnothing, y_S, \varnothing)$, of length $2S + 1$. Every path
+that collapses to $\yvec$ walks through $\yvec'$ from left to right: at each frame it stays on the same position, moves
+to the next, or jumps over a blank to the next label. The jump over a blank is allowed only between different labels;
+between equal labels the blank is required.
+
+Let $\alpha_t(s)$ be the total probability of the path prefixes $\pi_1, \dots, \pi_t$ that end at position $s$ of
+$\yvec'$ and collapse to $\yvec'_1, \dots, \yvec'_s$ with blanks removed. A path can start only in the first blank or
+the first label:
+
+$$
+\alpha_1(1) = p_1(\varnothing \mid \xvec), \qquad \alpha_1(2) = p_1(y_1 \mid \xvec), \qquad \alpha_1(s) = 0 \text{ for } s > 2.
+$$
+
+Splitting off the last frame, a prefix that ends at $s$ at frame $t$ came from $s$, $s - 1$ or, when the jump is
+allowed, $s - 2$ at frame $t - 1$, and then emitted $\yvec'_s$:
+
+$$
+\alpha_t(s) = \Big(\alpha_{t-1}(s) + \alpha_{t-1}(s-1) + \indicator[\text{jump}]\, \alpha_{t-1}(s-2)\Big)\, p_t(\yvec'_s \mid \xvec),
+$$
+
+where the jump indicator is 1 when $\yvec'_s \ne \varnothing$ and $\yvec'_s \ne \yvec'_{s-2}$, and terms with $s - 1$ or
+$s - 2$ below 1 are 0. A complete path ends on the last label or the final blank, so
+
+$$
+p(\yvec \mid \xvec) = \alpha_T(2S+1) + \alpha_T(2S).
+$$
+
+Each $\alpha_t(s)$ is a sum over disjoint sets of prefixes, grouped by their position at frame $t - 1$, and every prefix
+in those sets extends by exactly one symbol. The recursion therefore counts every valid path once and no invalid path.
+This is the forward algorithm of an HMM whose states are the positions of $\yvec'$, whose transitions go left to right
+with weight 1, and whose emission probabilities are the network's outputs. A backward recursion $\beta_t(s)$ over the
+continuations gives, as in an HMM, the posterior probability $\gamma_t(s)$ that the path is at position $s$ at frame
+$t$. Implementations run both recursions in log space, with log-sum-exp in place of the sums, because $\alpha$
+underflows for long inputs.
+
+<CtcLattice />
+
+### The gradient
+
+The loss is $\ell = -\log p(\yvec \mid \xvec)$, summed over training pairs. Let $u_t(k)$ be the logit of symbol $k$ at
+frame $t$ and $\gamma_t(k)$ the posterior probability that frame $t$ emits $k$, summed over the positions of $\yvec'$
+that hold $k$. Then
+
+$$
+\frac{\partial \ell}{\partial u_t(k)} = p_t(k \mid \xvec) - \gamma_t(k).
+$$
+
+This has the form of the cross-entropy gradient of a frame classifier, $p - \text{target}$, with the one-hot frame label
+replaced by the expected alignment under the current model. Training alternates, in effect, between a soft alignment of
+the transcript to the frames and a classifier fitted to it, and the two are done in one backward pass.
+<NoteLink to="automatic-differentiation">Automatic differentiation</NoteLink> through the log-space forward recursion
+gives the same gradient.
+
+<Derivation title="The gradient of the CTC loss">
+Write $p = p(\yvec \mid \xvec)$ and $p_t(k)$ for $p_t(k \mid \xvec)$. Every path passes through exactly one position of
+$\yvec'$ at frame $t$. Grouping paths by that position, $p = \sum_s \alpha_t(s)\, \beta_t(s)$, where $\beta_t(s)$ is the
+total probability of the continuations from position $s$ after frame $t$, not including the emission at frame $t$. The
+emission $p_t(\yvec'_s)$ appears once, inside $\alpha_t(s)$, so
+
+$$
+\frac{\partial p}{\partial p_t(k)} = \frac{1}{p_t(k)} \sum_{s \,:\, \yvec'_s = k} \alpha_t(s)\, \beta_t(s).
+$$
+
+Dividing by $p$ gives $\partial \log p / \partial p_t(k) = \gamma_t(k) / p_t(k)$ with
+$\gamma_t(k) = \sum_{s : \yvec'_s = k} \alpha_t(s) \beta_t(s) / p$, the posterior that frame $t$ emits $k$. Through the
+softmax, $\partial p_t(j) / \partial u_t(k) = p_t(j)\,(\indicator[j = k] - p_t(k))$, so
+
+$$
+\frac{\partial \log p}{\partial u_t(k)} = \sum_j \frac{\gamma_t(j)}{p_t(j)}\, p_t(j)\,(\indicator[j = k] - p_t(k)) = \gamma_t(k) - p_t(k) \sum_j \gamma_t(j).
+$$
+
+The posteriors at one frame sum to 1, so $\partial \ell / \partial u_t(k) = p_t(k) - \gamma_t(k)$.
+</Derivation>
+
+### Decoding
+
+The most probable labelling $\argmax_{\yvec} p(\yvec \mid \xvec)$ has no exact efficient algorithm, because each
+labelling sums over many paths. Two approximations are standard.
+
+- **Best-path (greedy) decoding** takes the most probable symbol at every frame and collapses the result. It costs
+  $O(T\abs{\Lcal'})$ and runs on all frames in parallel. It finds the labelling of the single most probable path, which
+  need not be the most probable labelling.
+- **Prefix beam search** keeps the $B$ most probable label prefixes. For each prefix it tracks two probabilities, of the
+  paths that end in a blank and of those that end in the prefix's last label, because the two extend differently: a
+  repeated label after a blank starts a new label, and after the same label it merges. Paths that collapse to the same
+  prefix are added together, which greedy decoding cannot do. A <NoteLink to="beam-search">beam search</NoteLink> of
+  this kind can also add the score of an external <Gloss name="language-model">language model</Gloss> to each extension.
 
 ## Worked example
 
+Take the alphabet $\set{\texttt{a}, \texttt{b}}$, the target $\yvec = \texttt{ab}$ and $T = 4$ frames with these network
+outputs:
+
+| frame $t$ | $p_t(\varnothing)$ | $p_t(\texttt{a})$ | $p_t(\texttt{b})$ |
+| --- | --- | --- | --- |
+| 1 | 0.5 | 0.4 | 0.1 |
+| 2 | 0.3 | 0.5 | 0.2 |
+| 3 | 0.3 | 0.2 | 0.5 |
+| 4 | 0.6 | 0.1 | 0.3 |
+
+1. **The paths.** Of the $3^4 = 81$ paths, $\binom{6}{4} = 15$ collapse to $\texttt{ab}$. The most probable is
+   $\varnothing\texttt{ab}\varnothing$, with $0.5 \times 0.5 \times 0.5 \times 0.6 = 0.075$. Next come
+   $\texttt{aab}\varnothing$ with $0.4 \times 0.5 \times 0.5 \times 0.6 = 0.060$ and $\varnothing\texttt{abb}$ with
+   $0.0375$. The least probable is $\varnothing\varnothing\texttt{ab}$ with
+   $0.5 \times 0.3 \times 0.2 \times 0.3 = 0.009$. Adding all 15 gives $p(\texttt{ab} \mid \xvec) = 0.3942$.
+2. **The extended target.** $\yvec' = (\varnothing, \texttt{a}, \varnothing, \texttt{b}, \varnothing)$,
+   positions 1 to 5. The jump into position 4 from position 2 is allowed because $\texttt{b} \ne \texttt{a}$.
+3. **Frame 1.** $\alpha_1 = (0.5, 0.4, 0, 0, 0)$: a path starts with the blank or with $\texttt{a}$.
+4. **Frame 2.** Position 1 stays: $0.5 \times 0.3 = 0.15$. Position 2 comes from 1 or 2:
+   $(0.5 + 0.4) \times 0.5 = 0.45$. Position 3 comes from 2 or 3: $0.4 \times 0.3 = 0.12$. Position 4 comes from 2, 3 or
+   4: $0.4 \times 0.2 = 0.08$. Position 5 is still unreachable. So $\alpha_2 = (0.15, 0.45, 0.12, 0.08, 0)$.
+5. **Frame 3.** The same rule gives $\alpha_3 = (0.045, 0.12, 0.171, 0.325, 0.024)$; for example position 4 is
+   $(0.45 + 0.12 + 0.08) \times 0.5 = 0.325$.
+6. **Frame 4.** $\alpha_4(4) = (0.12 + 0.171 + 0.325) \times 0.3 = 0.1848$ and
+   $\alpha_4(5) = (0.325 + 0.024) \times 0.6 = 0.2094$.
+7. **The likelihood.** $p(\texttt{ab} \mid \xvec) = 0.1848 + 0.2094 = 0.3942$, the same as the sum over the 15 paths,
+   from 20 cell updates instead of 15 products of 4 factors. The loss is $-\ln 0.3942 = 0.931$.
+8. **Decoding.** The most probable symbol per frame is $\varnothing, \texttt{a}, \texttt{b}, \varnothing$, which
+   collapses to $\texttt{ab}$, the target.
+
+Greedy decoding can miss the most probable labelling. With two frames that each give $p(\varnothing) = 0.6$ and
+$p(\texttt{a}) = 0.4$, the best path is $\varnothing\varnothing$, which decodes to the empty string with probability
+0.36. The labelling $\texttt{a}$ collects the paths $\texttt{aa}$, $\texttt{a}\varnothing$ and $\varnothing\texttt{a}$,
+with total $0.16 + 0.24 + 0.24 = 0.64$, and is the most probable labelling.
+
 ## Cost
+
+- **Loss:** the recursions fill a $T \times (2S + 1)$ table, so time and memory are $O(TS)$ per sequence, on top of the
+  network's own cost. Frames are processed in order, but all sequences of a batch and all positions of a frame update in
+  parallel.
+- **Decoding:** best-path decoding is $O(T\abs{\Lcal'})$ and has no sequential dependence between output labels, so CTC
+  models decode much faster than an autoregressive decoder. Prefix beam search costs $O(TB\abs{\Lcal'})$ before any
+  language model.
+- **Length constraint:** the input must have at least $S$ frames plus one for each pair of equal neighbouring labels.
+  Encoders that downsample time (by 4 or 8 in speech) must keep enough frames for the longest transcripts.
 
 ## Trade-offs
 
+**Conditional independence.** Given the input, CTC predicts each frame's symbol independently of the others. The network
+cannot learn spelling or grammar from the label sequence itself; it can only learn them through the input. In practice a
+CTC model is decoded with an external language model in the beam search. The <Gloss name="rnn" /> transducer removes the
+assumption by adding a prediction network that reads the labels emitted so far, and keeps the alignment-free training
+<Cite id="graves2012transducer" />.
+
+**Monotonic alignment.** Every CTC path reads the labels in the order of the frames. That suits speech and handwriting
+and rules out translation, where output order differs from input order. An attention decoder has no such constraint, and
+can therefore skip or repeat parts of the input; hybrid systems add a CTC loss to an attention model to keep its
+alignments monotonic <Cite id="watanabe2017hybrid" />.
+
+**In practice.** CTC trained a bidirectional LSTM on TIMIT phoneme recognition to a label error rate of 30.5% with
+prefix search, lower than the 31.6% of the best hybrid of the same network with an HMM <Cite id="graves2006" />. Deep
+Speech 2 trained end-to-end English and Mandarin recognisers with it <Cite id="amodei2016deepspeech2" />, and
+self-supervised speech encoders such as <Gloss name="wav2vec" /> are fine-tuned for recognition with a linear layer and
+a CTC loss <Cite id="baevski2020" />. Large multitask recognisers such as Whisper use an attention decoder instead,
+which models the dependence between output tokens and also handles timestamps, language and translation
+<Cite id="radford2023" />. CTC remains the usual choice where decoding speed or streaming matters, for forced alignment
+of transcripts (<NoteLink to="speech-transcripts-and-alignment">speech transcripts and alignment</NoteLink>), and for
+text recognition in images.
+
 ## Pitfalls
+
+- **Peaky outputs.** A trained CTC network emits each label as a spike on one or two frames, with blanks everywhere
+  else, and the spikes need not sit in the middle of the sound they label <Cite id="graves2006" />
+  <Cite id="zeyer2021peaky" />. Reading word timings off the spikes gives biased boundaries.
+- **Too few frames.** If the input is shorter than the target needs, no path exists and the loss is infinite. Long
+  transcripts after heavy downsampling trigger this; implementations offer to zero such losses, which hides the data
+  problem.
+- **Best path is not best labelling.** Greedy decoding ignores that many paths share a labelling, as the two-frame
+  example shows. Prefix beam search sums them.
+- **Underflow.** Products of many probabilities below 1 vanish in floating point within a few hundred frames. The
+  recursions must run on log-probabilities.
+- **Loss scale.** Libraries differ in whether the loss of a sequence is divided by its target length before averaging
+  over a batch, which changes the effective <Gloss name="learning-rate">learning rate</Gloss> across datasets with
+  different transcript lengths.
+
+Hannun's visual guide walks through the same recursion and decoders with diagrams <Cite id="hannun2017ctc" />.

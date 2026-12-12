@@ -1,25 +1,23 @@
-import { useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
+import palette from '@design/palette.json'
+import { cartesian, heatmap, histogram, lines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  Bars,
-  choice,
-  Curve,
-  Figure,
-  float,
-  formatNumber,
-  Handle,
-  int,
-  Plot,
-  Raster,
-  Readout,
-  seriesLayers,
-  type SeriesSpec,
-  useAxis,
-  slider,
-  useFigureState,
-} from 'aifn-render'
+  chain,
+  Choice,
+  DraggablePoints,
+  FigureFrame,
+  inBox,
+  NumberField,
+  onGrid,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { Generator, keyFromPath } from 'omai-engine/random'
+import { item, linspace, toFlat } from 'omai-engine/tensor'
 import { splitRhat } from '../../_shared/mcmc'
-import { linspace, toFlat } from 'aifn-compute/foundation/tensor'
-import { normal, stream, uniform } from 'aifn-compute/foundation/random'
 
 /** Target: an equal-width mixture of three isotropic Gaussians in the plane. */
 const MEANS: [number, number][] = [
@@ -35,7 +33,6 @@ const BINS = 28
 /** Steps drawn per chain; the histogram uses every step. */
 const SHOWN = 120
 const BIN_EDGES = toFlat(linspace(-R, R, BINS + 1))
-const BIN_CENTRES = BIN_EDGES.slice(0, -1).map((e, i) => (e + BIN_EDGES[i + 1]) / 2)
 const MARGINAL_X = toFlat(linspace(-R, R, 141))
 
 // Marginal of x₁ and its variance, for the histogram and the readout.
@@ -77,13 +74,14 @@ function simulate(method: Method, h: number, s: number, steps: number, starts: [
   let accepted = 0
   for (const [k, start] of starts.entries()) {
     // Each chain has its own random stream, so adding a chain leaves the others unchanged.
-    const g = stream(seed * 1000 + k)
+    // Each chain has its own random stream, so adding a chain leaves the others unchanged.
+    const g = new Generator(keyFromPath(0, seed * 1000 + k))
     let [x, y] = start
     let cur = logDensity(x, y)
     const path = { x: [x], y: [y] }
     for (let t = 0; t < steps; t++) {
-      const px = x + h * cur.gx + sd * normal(g)
-      const py = y + h * cur.gy + sd * normal(g)
+      const px = x + h * cur.gx + sd * item(g.normal([]))
+      const py = y + h * cur.gy + sd * item(g.normal([]))
       if (method === 'ula') {
         x = px
         y = py
@@ -94,7 +92,7 @@ function simulate(method: Method, h: number, s: number, steps: number, starts: [
         const bwd = (x - px - h * prop.gx) ** 2 + (y - py - h * prop.gy) ** 2
         const logRatio = sd > 0 ? prop.lp - cur.lp - (bwd - fwd) / (2 * sd * sd) : -Infinity
         proposed++
-        if (Math.log(uniform(g)) < logRatio) {
+        if (Math.log(item(g.uniform([]))) < logRatio) {
           accepted++
           x = px
           y = py
@@ -122,120 +120,209 @@ function spreadStarts(n: number): [number, number][] {
   })
 }
 
+const METHODS: { value: Method; label: string }[] = [
+  { value: 'ula', label: 'ULA' },
+  { value: 'mala', label: 'MALA' },
+]
+const STARTS: { value: Starts; label: string }[] = [
+  { value: 'spread', label: 'spread around the plot' },
+  { value: 'same', label: 'one shared start' },
+]
+const SURFACE = heatmap(DENSITY, { x: GRID, y: GRID, ramp: palette.sequential, label: 'p(x)' })
+const MARGINAL_Y = MARGINAL_X.map(marginal)
+
 export function LangevinSampler() {
-  const state = useFigureState({
-    method: choice<Method>(
-      [
-        { value: 'ula', label: 'ULA' },
-        { value: 'mala', label: 'MALA' },
-      ],
-      'ula',
-      { label: 'sampler' },
-    ),
-    h: float(0.1, { gt: 0, max: 0.8, scale: 'log10', suggestions: [0.01, 0.05, 0.1, 0.3, 0.8], label: 'step size h' }),
-    chains: int(4, { min: 1, max: 20, step: 1, label: 'chains', format: (v) => String(v) }),
-    starts: choice<Starts>(
-      [
-        { value: 'spread', label: 'spread around the plot' },
-        { value: 'same', label: 'one shared start' },
-      ],
-      'spread',
-      { label: 'starting points' },
-    ),
-    s: float(1, { min: 0, max: 1, step: 0.05, label: 'noise scale s' }),
-    steps: int(800, { min: 10, max: 3000, step: 10, label: 'steps per chain', format: (v) => String(v) }),
-    seed: int(1, { min: 1, max: 20, step: 1, label: 'noise seed', format: (v) => String(v) }),
+  const t = useTokens()
+  const { values, set } = useParams({
+    method: 'ula' as Method,
+    h: 0.1,
+    chains: 4,
+    starts: 'spread' as Starts,
+    s: 1,
+    steps: 800,
+    seed: 1,
     // The shared start, moved by its handle.
-    sx: slider(-R, R, -3, { step: 0.05, onChart: true }),
-    sy: slider(-R, R, 3, { step: 0.05, onChart: true }),
+    sx: -3,
+    sy: 3,
   })
 
   const run = useMemo(() => {
     const pts: [number, number][] =
-      state.starts === 'same'
-        ? Array.from({ length: state.chains }, () => [state.sx, state.sy])
-        : spreadStarts(state.chains)
-    return simulate(state.method, state.h, state.s, state.steps, pts, state.seed)
-  }, [state.method, state.starts, state.chains, state.sx, state.sy, state.h, state.s, state.steps, state.seed])
+      values.starts === 'same'
+        ? Array.from({ length: values.chains }, () => [values.sx, values.sy])
+        : spreadStarts(values.chains)
+    return simulate(values.method, values.h, values.s, values.steps, pts, values.seed)
+  }, [values.method, values.starts, values.chains, values.sx, values.sy, values.h, values.s, values.steps, values.seed])
 
-  const { overlay, histogram, sampleVar, rhat } = useMemo(() => {
-    const many = run.paths.length > 1
-    const overlay: SeriesSpec[] = run.paths.map((p) => ({
-      name: many ? `chains, first ${SHOWN} steps` : `chain, first ${SHOWN} steps`,
-      type: 'line',
-      x: p.x.slice(0, SHOWN + 1),
-      y: p.y.slice(0, SHOWN + 1),
-      slot: 1,
-      thin: many,
-    }))
+  const { pooled, sampleVar, rhat } = useMemo(() => {
     // Pool every chain after discarding its first 10 % as burn-in.
     const kept = run.paths.map((p) => ({
       x: p.x.slice(Math.floor(p.x.length / 10)),
       y: p.y.slice(Math.floor(p.y.length / 10)),
     }))
     const pooled = kept.flatMap((p) => p.x)
-    const counts = new Array<number>(BINS).fill(0)
-    const width = BIN_EDGES[1] - BIN_EDGES[0]
-    for (const v of pooled) {
-      const b = Math.floor((v + R) / width)
-      if (b >= 0 && b < BINS) counts[b]++
-    }
     const n = pooled.length || 1
     const m = pooled.reduce((a, b) => a + b, 0) / n
     const sampleVar = pooled.reduce((a, b) => a + (b - m) ** 2, 0) / n
-    const histogram = [
-      { name: 'samples of x₁', x: BIN_CENTRES, y: counts.map((c) => c / (n * width)), slot: 0 },
-      { name: 'true marginal p(x₁)', x: MARGINAL_X, y: MARGINAL_X.map(marginal), emphasis: true },
-    ] as const
     // Split R̂ needs chains of equal length; a diverged chain stops early and has no R̂.
     const full = kept.every((p) => p.x.length === kept[0].x.length) && kept[0].x.length >= 4
     const rhat = full ? Math.max(splitRhat(kept.map((p) => p.x)), splitRhat(kept.map((p) => p.y))) : null
-    return { overlay, histogram, sampleVar, rhat }
+    return { pooled, sampleVar, rhat }
   }, [run])
 
-  const xAxis = useAxis({ label: 'x₁' })
-  const yAxis = useAxis({ label: 'x₂' })
-  const xAxis2 = useAxis({ label: 'x₁', range: [-R, R] })
-  const yAxis2 = useAxis({ label: 'density', range: [0, 0.5] })
+  const buildPaths = useCallback(
+    (fig: Figure) => {
+      const many = run.paths.length > 1
+      return cartesian(
+        [
+          SURFACE,
+          lines([
+            {
+              // Every chain's first steps as one curve, broken between chains, so the legend lists it once.
+              name: many ? `chains, first ${SHOWN} steps` : `chain, first ${SHOWN} steps`,
+              x: run.paths.flatMap((p) => [...p.x.slice(0, SHOWN + 1), NaN]),
+              y: run.paths.flatMap((p) => [...p.y.slice(0, SHOWN + 1), NaN]),
+              colour: t.tab1,
+              ...(many ? { width: 1, opacity: 0.45 } : { width: 2 }),
+            },
+          ]),
+        ],
+        { figure: fig, x: { label: 'x₁', limits: [-R, R] }, y: { label: 'x₂', limits: [-R, R] } },
+      )
+    },
+    [run, t],
+  )
+
+  const buildHistogram = useCallback(
+    (fig: Figure) => {
+      const n = pooled.length || 1
+      const width = BIN_EDGES[1] - BIN_EDGES[0]
+      return cartesian(
+        [
+          // Bars normalised over every pooled sample, so mass outside the plot is missing, as a density of x₁.
+          ...(pooled.length > 0
+            ? [
+                histogram(pooled, {
+                  bins: BINS,
+                  range: [-R, R],
+                  weights: new Array<number>(pooled.length).fill(1 / (n * width)),
+                  name: 'samples of x₁',
+                  colour: t.tab0,
+                  opacity: 0.45,
+                }),
+              ]
+            : []),
+          lines([{ name: 'true marginal p(x₁)', x: MARGINAL_X, y: MARGINAL_Y, colour: t.fg, width: 2 }]),
+        ],
+        { figure: fig, x: { label: 'x₁', limits: [-R, R] }, y: { label: 'density', limits: [0, 0.5] } },
+      )
+    },
+    [pooled, t],
+  )
+
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Langevin chains on a three-mode density"
-      state={state}
       caption="Several chains, each with its own random stream, follow the proposal x′ = x + h∇log p(x) + s√(2h)ξ on a mixture of three Gaussians (shaded). The light lines show each chain's first 120 steps; the chains slider sets how many run. The starts are spread around the plot (four chains start at its corners), or share one start that can be dragged. The histogram pools every step of every chain after a 10% burn-in, and split R̂ compares the chains on the same steps: near 1 they agree, well above 1 some are stuck in one mode. With noise scale s = 1 and a small step h, ULA's histogram of x₁ matches the true marginal. As h grows ULA overdisperses: its sample variance exceeds the target's. MALA with the same h accepts fewer moves but keeps the correct variance. At s = 0 ULA is gradient ascent on log p and each chain stops at a mode; intermediate s is the reduced-noise heuristic of energy-based training, which samples a sharpened density. MALA with reduced noise still targets p, so it rejects almost every move instead."
-      readouts={
+      controls={
         <>
-          <Readout
-            label="acceptance rate"
-            value={run.acceptance === null ? 'none (ULA)' : formatNumber(run.acceptance)}
+          <Choice label="sampler" value={values.method} options={METHODS} onChange={(v) => set({ method: v })} />
+          <NumberField
+            label="step size h"
+            value={values.h}
+            onChange={(v) => set({ h: v })}
+            min={0.001}
+            max={0.8}
+            log
+            ladder={[0.01, 0.05, 0.1, 0.3, 0.8]}
           />
-          <Readout
-            label="split R̂ (worse coordinate)"
-            value={
-              rhat === null
-                ? 'a chain diverged'
-                : Number.isNaN(rhat)
-                  ? 'none (chains frozen)'
-                  : Number.isFinite(rhat)
-                    ? formatNumber(rhat)
-                    : '∞'
-            }
+          <NumberField
+            label="chains"
+            value={values.chains}
+            onChange={(v) => set({ chains: v })}
+            min={1}
+            max={20}
+            step={1}
+            integer
           />
-          <Readout label="sample variance of x₁" value={formatNumber(sampleVar)} />
-          <Readout label="target variance of x₁" value={formatNumber(VAR1)} />
+          <Choice label="starting points" value={values.starts} options={STARTS} onChange={(v) => set({ starts: v })} />
+          <NumberField
+            label="noise scale s"
+            value={values.s}
+            onChange={(v) => set({ s: v })}
+            min={0}
+            max={1}
+            step={0.05}
+          />
+          <NumberField
+            label="steps per chain"
+            value={values.steps}
+            onChange={(v) => set({ steps: v })}
+            min={10}
+            max={3000}
+            step={10}
+            integer
+          />
+          <NumberField
+            label="noise seed"
+            value={values.seed}
+            onChange={(v) => set({ seed: v })}
+            min={1}
+            max={20}
+            step={1}
+            integer
+          />
         </>
       }
+      readouts={[
+        { label: 'acceptance rate', value: run.acceptance === null ? 'none (ULA)' : formatNumber(run.acceptance) },
+        {
+          label: 'split R̂ (worse coordinate)',
+          value:
+            rhat === null
+              ? 'a chain diverged'
+              : Number.isNaN(rhat)
+                ? 'none (chains frozen)'
+                : Number.isFinite(rhat)
+                  ? formatNumber(rhat)
+                  : '∞',
+        },
+        { label: 'sample variance of x₁', value: formatNumber(sampleVar) },
+        { label: 'target variance of x₁', value: formatNumber(VAR1) },
+      ]}
     >
       <div className="grid gap-4 md:grid-cols-[3fr_2fr]">
-        <Plot x={xAxis} y={yAxis} height={380}>
-          <Raster x={GRID} y={GRID} z={DENSITY} valueLabel={'p(x)'} />
-          {seriesLayers(overlay, { live: true })}
-          {state.starts === 'same' && <Handle {...state.handle(['sx', 'sy'], { label: 'start' })} />}
-        </Plot>
-        <Plot x={xAxis2} y={yAxis2} height={380}>
-          <Bars {...histogram[0]} />
-          <Curve {...histogram[1]} />
-        </Plot>
+        <ResponsiveChart
+          className="min-w-0"
+          aspect={720 / 380}
+          narrowAspect={430 / 380}
+          narrowBelow={560}
+          build={buildPaths}
+          overlay={
+            values.starts === 'same' ? (
+              <DraggablePoints
+                points={[[values.sx, values.sy]]}
+                constrain={chain(onGrid(0.05), inBox([-R, R], [-R, R]))}
+                onChange={(pts) => {
+                  const p = pts[0]
+                  if (p) set({ sx: p[0], sy: p[1] })
+                }}
+                colour={t.tab1}
+                labels={['start']}
+              />
+            ) : undefined
+          }
+        />
+        <ResponsiveChart
+          className="min-w-0"
+          aspect={720 / 380}
+          narrowAspect={290 / 380}
+          narrowBelow={560}
+          build={buildHistogram}
+        />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

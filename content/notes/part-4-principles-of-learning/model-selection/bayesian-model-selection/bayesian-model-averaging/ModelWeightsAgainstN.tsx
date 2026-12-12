@@ -1,38 +1,49 @@
+import { useCallback, useMemo, useState } from 'react'
+import { cartesian, lines } from 'omai-render/charts'
+import { extentOf, padRange, type Figure } from 'omai-render/figure'
+import { DraggableLine, FigureFrame, NumberField, ResponsiveChart, Select, useJob, useTokens } from 'omai-render/react'
+import { contentStage } from '@/workers/stage'
+import { fmt, type Target } from '../_shared/blr'
 import {
-  choice,
-  Curve,
-  Figure,
-  float,
-  Handle,
-  int,
-  Plot,
-  Readout,
-  useAxis,
-  useComputed,
-  useFigureState,
-} from 'aifn-render'
-import { permutation, stream } from 'aifn-compute/foundation/random'
-import { fromData, mean, stack, take, toFlat, type Tensor } from 'aifn-compute/foundation/tensor'
-import { psisLoo, pseudoBmaPlusWeights, pseudoBmaWeights, stackingWeights } from 'aifn-compute/learning/selection'
-import { softmax } from 'aifn-compute/numerics/special'
-import { drawData, fmt, logLikDraws, polynomialEvidence, predictiveLogDensity, type Target } from '../_shared/blr'
+  CANDIDATES,
+  SIZES,
+  type Rule,
+  type WeightsInput,
+  type WeightsRow,
+  type WeightsStudy,
+} from '../_shared/model-weights.stage'
 
-const CANDIDATES = [1, 3, 5] as const
-const SIZES = [8, 12, 16, 24, 32, 48, 64, 96, 128, 192, 256, 384]
 const LOG_SIZES = SIZES.map(Math.log10)
-const TRUTHS = [
+const TRUTHS: { value: Target; label: string }[] = [
   { value: 'cubic', label: 'cubic x³ − x (degree 3 is true)' },
   { value: 'sine', label: 'sin(πx) (no candidate is true)' },
-] as const
-const WEIGHTS = [
+]
+const WEIGHTS: { value: Rule; label: string }[] = [
   { value: 'bma', label: 'BMA (evidence)' },
   { value: 'pseudo', label: 'pseudo-BMA (PSIS-LOO)' },
   { value: 'pseudoPlus', label: 'pseudo-BMA+ (Bayesian bootstrap)' },
-] as const
-type Rule = (typeof WEIGHTS)[number]['value']
-/** Bayesian-bootstrap replicates of pseudo-BMA+. */
-const BOOTSTRAP = 1000
-const flatOf = (t: Tensor) => Array.from(toFlat(t))
+]
+const N_AXIS = {
+  label: 'log₁₀ data points n',
+  limits: [LOG_SIZES[0] - 0.05, LOG_SIZES[LOG_SIZES.length - 1] + 0.05] as [number, number],
+}
+const WEIGHT_AXIS = { label: 'model weight', limits: [0, 1] as [number, number] }
+
+/** The last result a job finished with, kept while a new one runs. */
+function useLastResult<R>(result: R | undefined): R | undefined {
+  const [held, setHeld] = useState<R | undefined>(result)
+  if (result !== undefined && result !== held) setHeld(result)
+  return result ?? held
+}
+
+/** A range that only grows while `key` stays the same, and starts again from `fit` when it changes. */
+function useHeldRange(fit: readonly [number, number], key: string): [number, number] {
+  const [held, setHeld] = useState({ key, range: [fit[0], fit[1]] as [number, number] })
+  const next: [number, number] =
+    held.key === key ? [Math.min(held.range[0], fit[0]), Math.max(held.range[1], fit[1])] : [fit[0], fit[1]]
+  if (held.key !== key || next[0] !== held.range[0] || next[1] !== held.range[1]) setHeld({ key, range: next })
+  return next
+}
 
 /**
  * Posterior model probabilities (or pseudo-BMA weights) and stacking weights of three polynomial regressions as the
@@ -40,130 +51,147 @@ const flatOf = (t: Tensor) => Array.from(toFlat(t))
  * predictive density per point.
  */
 export function ModelWeightsAgainstN() {
-  const state = useFigureState({
-    target: choice(TRUTHS, 'sine', { label: 'true regression function' }),
-    weights: choice(WEIGHTS, 'bma', { label: 'weights' }),
-    noise: float(0.2, { min: 0.05, max: 1, step: 0.05, label: 'noise σ (known to the models)' }),
-    alpha: float(1, {
-      min: 0.001,
-      max: 100,
-      scale: 'log10',
-      suggestions: [0.01, 0.1, 1, 10],
-      label: 'prior precision α of each weight',
-    }),
-    seed: int(1, { ge: 1, le: 999, label: 'dataset' }),
-    logN: float(Math.log10(64), {
-      min: LOG_SIZES[0],
-      max: LOG_SIZES[LOG_SIZES.length - 1],
-      step: 0.01,
-      label: 'log₁₀ n shown',
-    }),
-  })
-  const { target, weights, noise, alpha, seed } = state
-  const run = useComputed(
-    () => {
-      const all = drawData(`bma/${target}/${seed}`, SIZES[SIZES.length - 1], noise, target as Target)
-      const fresh = drawData(`bma/${target}/fresh`, 2000, noise, target as Target)
-      const beta = 1 / (noise * noise)
-      // regression1d sorts its inputs, so a random order makes the first n points a uniform sample.
-      const order = Array.from(toFlat(permutation(stream(`bma/order/${seed}`), SIZES[SIZES.length - 1])))
-      return SIZES.map((n) => {
-        const x = take(all.x, order.slice(0, n)) as Tensor
-        const y = take(all.y, order.slice(0, n)) as Tensor
-        const fits = CANDIDATES.map((d) => polynomialEvidence(x, y, d, alpha, beta))
-        // The n × J matrix of leave-one-out log predictive densities, one PSIS-LOO column per model.
-        const loo = stack(
-          fits.map((f, k) => psisLoo(logLikDraws(f.ev, f.X, y, 1000, `bma/draws/${seed}/${n}/${k}`)).pointwise.elpd),
-          1,
-        )
-        const evidence = fits.map((f) => f.ev.logEvidence)
-        const w: Record<Rule, number[]> = {
-          bma: flatOf(softmax(fromData(Float64Array.from(evidence), [evidence.length])) as Tensor),
-          pseudo: flatOf(pseudoBmaWeights(loo).weights),
-          pseudoPlus: flatOf(
-            pseudoBmaPlusWeights(loo, { B: BOOTSTRAP, stream: stream(`bma/bootstrap/${seed}/${n}`) }).weights,
-          ),
-        }
-        return {
-          w,
-          stacking: flatOf(stackingWeights(loo).weights),
-          heldOut: fits.map((f) => Number(mean(predictiveLogDensity(f.ev, f.map(fresh.x), fresh.y)))),
-        }
-      })
-    },
+  const tk = useTokens()
+  const [target, setTarget] = useState<Target>('sine')
+  const [rule, setRule] = useState<Rule>('bma')
+  const [noise, setNoise] = useState(0.2)
+  const [alpha, setAlpha] = useState(1)
+  const [seed, setSeed] = useState(1)
+  const [logN, setLogN] = useState(Math.log10(64))
+  const stages = useMemo(
+    () => [
+      contentStage<undefined, WeightsStudy>({
+        name: 'fitting',
+        module: 'bayesian-model-selection/_shared/model-weights',
+        fn: 'modelWeights',
+        input: (): WeightsInput => ({ target, noise, alpha, seed }),
+      }),
+    ],
     [target, noise, alpha, seed],
-    { mode: 'release' },
   )
-  const rows = run.value
-  const j = LOG_SIZES.reduce((b, l, i) => (Math.abs(l - state.logN) < Math.abs(LOG_SIZES[b] - state.logN) ? i : b), 0)
-  const r = rows[j]
-  const key = `${target}/${noise}/${alpha}/${seed}`
-  const nx = useAxis({
-    label: 'log₁₀ data points n',
-    range: [LOG_SIZES[0] - 0.05, LOG_SIZES[LOG_SIZES.length - 1] + 0.05],
-    nice: false,
-  })
-  const wy = useAxis({ label: 'model weight', range: [0, 1] })
-  const hy = useAxis({ label: 'held-out log density per point', hold: 'union', key })
+  const job = useJob<WeightsStudy>({ stages, inputs: [stages] })
+  const study = useLastResult(job.phase === 'done' ? job.result : undefined)
+  const stale = job.phase === 'running'
+  const rows = useMemo(() => study?.rows ?? [], [study])
+  const j = LOG_SIZES.reduce((b, l, i) => (Math.abs(l - logN) < Math.abs(LOG_SIZES[b] - logN) ? i : b), 0)
+  const r: WeightsRow | undefined = rows[j]
+  const made = study?.input
+  const key = made === undefined ? '' : `${made.target}/${made.noise}/${made.alpha}/${made.seed}`
+  const heldRange = useHeldRange(padRange(extentOf(rows.flatMap((row) => row.heldOut)) ?? [-1, 0], 0.05), key)
+  const best = r === undefined ? -1 : r.heldOut.reduce((b, x, i) => (x > r.heldOut[b] ? i : b), 0)
+  const ruleLabel = WEIGHTS.find((w) => w.value === rule)?.label ?? ''
+  const panel = useCallback(
+    (of: (row: WeightsRow) => readonly number[], title: string, y: { label: string; limits: [number, number] }) =>
+      (fig: Figure) =>
+        cartesian(
+          [
+            lines(
+              CANDIDATES.map((d, k) => ({
+                name: `degree ${d}`,
+                x: rows.length ? LOG_SIZES : [],
+                y: rows.map((row) => of(row)[k]),
+                colour: [tk.tab0, tk.tab1, tk.tab2][k],
+                opacity: stale ? 0.4 : 1,
+              })),
+            ),
+          ],
+          { figure: fig, title, x: N_AXIS, y },
+        ),
+    [rows, stale, tk],
+  )
+  const buildRule = useMemo(() => panel((row) => row.w[rule], ruleLabel, WEIGHT_AXIS), [panel, rule, ruleLabel])
+  const buildStacking = useMemo(() => panel((row) => row.stacking, 'stacking (PSIS-LOO)', WEIGHT_AXIS), [panel])
+  const buildHeldOut = useMemo(
+    () =>
+      panel((row) => row.heldOut, 'truth: held-out log density', {
+        label: 'held-out log density per point',
+        limits: heldRange,
+      }),
+    [panel, heldRange],
+  )
   const handle = (
-    <Handle
-      kind="x"
-      at={LOG_SIZES[j]}
+    <DraggableLine
+      axis="x"
+      value={LOG_SIZES[j]}
+      onChange={(x) => setLogN(Math.max(LOG_SIZES[0], Math.min(LOG_SIZES[LOG_SIZES.length - 1], x)))}
+      min={LOG_SIZES[0]}
+      max={LOG_SIZES[LOG_SIZES.length - 1]}
       label="n"
-      onDrag={(x) => state.set('logN', Math.max(LOG_SIZES[0], Math.min(LOG_SIZES[LOG_SIZES.length - 1], x)))}
     />
   )
-  const best = r.heldOut.reduce((b, x, i) => (x > r.heldOut[b] ? i : b), 0)
-  const rule = weights as Rule
-  const ruleLabel = WEIGHTS.find((w) => w.value === rule)?.label ?? ''
-  const weightCurves = (of: (row: (typeof rows)[number]) => number[]) =>
-    CANDIDATES.map((d, k) => (
-      <Curve key={d} name={`degree ${d}`} x={LOG_SIZES} y={rows.map((row) => of(row)[k])} slot={k} stale={run.stale} />
-    ))
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Model weights as the data grow"
-      state={state}
-      hoverReadout={false}
-      defaultSize="L"
       caption="Three Bayesian polynomial regressions, of degree 1, 3 and 5, each with a N(0, 1/α) prior on its coefficients and the noise known, fitted to the first n points of one growing sample. Left: the weight of each model, by BMA (proportional to the evidence, with equal prior probabilities), by pseudo-BMA (proportional to exp of the PSIS-LOO elpd) or by pseudo-BMA+ (pseudo-BMA averaged over 1,000 Bayesian-bootstrap replicates of the elpd). Middle: the stacking weights, which maximise the PSIS-LOO log score of the mixture of the three predictive distributions. Right: the truth the weights should follow, each model's log predictive density per point on 2,000 fresh points. When the cubic generated the data, BMA moves towards degree 3, the simplest true model, even though degree 5 contains it; the pseudo-BMA weights keep a share on degree 5, which predicts almost as well. When the truth is a sine, no candidate is right, but degree 5 predicts best at large n, and every rule, stacking included, ends with nearly all its weight on it. Drag the vertical line to read one sample size."
-      readouts={
+      controls={
         <>
-          <Readout label="n" value={`${SIZES[j]}`} />
-          {CANDIDATES.map((d, k) => (
-            <Readout
-              key={d}
-              label={`degree ${d}: ${ruleLabel} / stacking / held-out log density`}
-              value={`${fmt(r.w[rule][k])} / ${fmt(r.stacking[k])} / ${fmt(r.heldOut[k])}`}
-            />
-          ))}
-          <Readout label="best held-out model" value={`degree ${CANDIDATES[best]}`} />
+          <Select label="true regression function" value={target} options={TRUTHS} onChange={setTarget} />
+          <Select label="weights" value={rule} options={WEIGHTS} onChange={setRule} />
+          <NumberField
+            label="noise σ (known to the models)"
+            value={noise}
+            onChange={setNoise}
+            min={0.05}
+            max={1}
+            step={0.05}
+            slider={false}
+          />
+          <NumberField
+            label="prior precision α of each weight"
+            value={alpha}
+            onChange={setAlpha}
+            min={0.001}
+            max={100}
+            log
+            ladder={[0.01, 0.1, 1, 10]}
+            slider={false}
+          />
+          <NumberField label="dataset" value={seed} onChange={setSeed} min={1} max={999} integer slider={false} />
+          <NumberField
+            label="log₁₀ n shown"
+            value={logN}
+            onChange={setLogN}
+            min={LOG_SIZES[0]}
+            max={LOG_SIZES[LOG_SIZES.length - 1]}
+            step={0.01}
+            slider={false}
+          />
         </>
       }
+      readouts={[
+        { label: 'n', value: `${SIZES[j]}` },
+        ...CANDIDATES.map((d, k) => ({
+          label: `degree ${d}: ${ruleLabel} / stacking / held-out log density`,
+          value: r === undefined ? '—' : `${fmt(r.w[rule][k])} / ${fmt(r.stacking[k])} / ${fmt(r.heldOut[k])}`,
+        })),
+        { label: 'best held-out model', value: r === undefined ? '—' : `degree ${CANDIDATES[best]}` },
+      ]}
     >
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-        <Plot x={nx} y={wy} title={ruleLabel}>
-          {weightCurves((row) => row.w[rule])}
-          {handle}
-        </Plot>
-        <Plot x={nx} y={wy} title="stacking (PSIS-LOO)">
-          {weightCurves((row) => row.stacking)}
-          {handle}
-        </Plot>
-        <Plot x={nx} y={hy} title="truth: held-out log density">
-          {CANDIDATES.map((d, k) => (
-            <Curve
-              key={d}
-              name={`degree ${d}`}
-              x={LOG_SIZES}
-              y={rows.map((row) => row.heldOut[k])}
-              slot={k}
-              stale={run.stale}
-            />
-          ))}
-          {handle}
-        </Plot>
+        <ResponsiveChart
+          className="min-w-0"
+          aspect={720 / 280}
+          narrowAspect={0.95}
+          build={buildRule}
+          overlay={handle}
+        />
+        <ResponsiveChart
+          className="min-w-0"
+          aspect={720 / 280}
+          narrowAspect={0.95}
+          build={buildStacking}
+          overlay={handle}
+        />
+        <ResponsiveChart
+          className="min-w-0"
+          aspect={720 / 280}
+          narrowAspect={0.95}
+          build={buildHeldOut}
+          overlay={handle}
+        />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

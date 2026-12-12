@@ -2,27 +2,163 @@
 title: 'Probabilistic relational models'
 kind: technique
 summary: 'A probabilistic relational model attaches conditional distributions to the attributes of a relational schema, with parents reached along foreign keys and aggregated, so each database instance grounds to a Bayesian network (Friedman et al.).'
-tags: [logic, statistical-relational-learning, graphical-models]
-aliases: ['PRM', 'Bayesian logic programs', 'relational dependency networks']
+tags: [logic, statistical-relational-learning, graphical-models, worked-example]
+aliases: ['PRM', 'Bayesian logic programs', 'relational dependency networks', 'relational skeleton', 'slot chain']
 requires: [statistical-relational-learning, bayesian-network]
-related: [relational-feature-aggregation]
-references: []
-status: stub
-updated: 2026-10-17
+related: [relational-feature-aggregation, markov-logic-networks, probabilistic-logic-programming, variable-elimination, heterogeneous-graph-networks, propositionalisation-and-relational-learning, multi-table-data]
+references: [friedman1999prm, getoor2007srl, koller2009, kersting2001blp, neville2007rdn, fey2024, deraedt2016starai]
+status: draft
+updated: 2026-12-05
 ---
 
+import { StudentsCourses } from './StudentsCourses'
+
 <Definition>
-To be written.
+
+A **probabilistic relational model** is a template for <NoteLink to="bayesian-network">Bayesian networks</NoteLink> over
+a relational database <Cite id="friedman1999prm" />. Its **relational schema** has classes, such as Student, Course and
+Registration, each with **descriptive attributes** and **reference slots**, the foreign keys that link an object to
+others. For each attribute $X.A$ the model gives a set of parents, attributes of the same object or attributes reached
+through a chain of reference slots, and one conditional distribution $P(X.A \mid \mathrm{Pa}(X.A))$ shared by every
+object of class $X$. A parent reached through a chain that leads to many objects enters through an **aggregate**, such
+as the mean or the mode. Given a **relational skeleton** $\sigma$, the objects and the links between them, the model
+grounds to a Bayesian network with one node per attribute of each object, and
+
+$$
+P(\mathcal{I} \mid \sigma) = \prod_{X} \prod_{x \in \sigma(X)} \prod_{A \in \mathcal{A}(X)} P\paren{x.A \mid \mathrm{Pa}(x.A)},
+$$
+
+where $\mathcal{I}$ assigns a value to every attribute of every object and $\mathcal{A}(X)$ is the set of descriptive
+attributes of class $X$.
+
 </Definition>
 
 ## Problem
 
+Data in a relational database are not independent rows. A student's grades depend on the student and on the courses, and
+two students who take the same course share that course's difficulty. Flattening the database into one table, one row
+per registration, either drops the link between rows that share a course or copies the course's attributes into every
+row and treats the copies as independent. Both lose the evidence that one student's grade carries about another student.
+
+A <NoteLink to="bayesian-network">Bayesian network</NoteLink> can model such dependencies for one fixed database. A
+probabilistic relational model states them once per class, so the same parameters apply to any database with the same
+schema, and a new student or course adds nodes without adding parameters. It is the directed member of
+<NoteLink to="statistical-relational-learning">statistical relational learning</NoteLink>, as a
+<NoteLink to="markov-logic-networks">Markov logic network</NoteLink> is the undirected one.
+
 ## Mechanism
+
+### Schema, dependencies and aggregates
+
+In the school example, Student has the attribute $\text{intelligence} \in \set{\text{low}, \text{high}}$, Course has
+$\text{difficulty} \in \set{\text{easy}, \text{hard}}$, and Registration has $\text{grade} \in \set{A, B, C}$ and two
+reference slots, $\text{student}$ and $\text{course}$. The dependency structure says
+
+$$
+\begin{aligned}
+\text{Registration.grade} \leftarrow \; & \text{Registration.student.intelligence}, \\
+& \text{Registration.course.difficulty}.
+\end{aligned}
+$$
+
+Each parent is reached by a **slot chain**: follow the registration's student slot, then read the intelligence. A chain
+that runs the other way, from a student to all of the student's registrations, reaches a set of objects whose size
+varies. An attribute such as $\text{Student.ranking}$ that depends on the student's grades therefore depends on
+$\mathrm{mean}(\text{Student.registrations.grade})$, an aggregate with a fixed number of values, so that one conditional
+table serves students with 3 or 30 registrations. Aggregation is the same operation as
+<NoteLink to="relational-feature-aggregation">relational feature aggregation</NoteLink> in
+<NoteLink to="feature-engineering">feature engineering</NoteLink>, here inside a probabilistic model.
+
+### Grounding and coherence
+
+Given a skeleton, grounding creates a node $x.A$ for each object $x$ and attribute $A$ and links it to the nodes its
+parents' slot chains reach in the skeleton. All grade nodes share the grade table. The ground network defines a
+distribution only when it is acyclic. A dependency graph over the classes' attributes with no cycles guarantees this for
+every skeleton. A cycle at the class level, such as a person's smoking depending on their friends' smoking, is allowed
+only when the relation is known to be acyclic in every skeleton, as a parent-of relation is
+<Cite id="friedman1999prm" />.
+
+### Inference and learning
+
+Inference runs any Bayesian-network algorithm, such as <NoteLink to="variable-elimination">variable
+elimination</NoteLink>, on the ground network, usually on the part connected to the query and evidence. Learning has the
+same two levels as for Bayesian networks. With complete data, the maximum-likelihood estimate of each shared table pools
+counts over every object of the class: the grade table is estimated from all registrations at once, so its
+<NoteLink to="sufficient-statistic">sufficient statistics</NoteLink> are database queries. Structure learning searches
+over dependency structures with a Bayesian score, adding parents through slot chains of growing length
+<Cite id="friedman1999prm" />.
 
 ## Worked example
 
+Take two students, ann and bob, one course c1, and two registrations, ann in c1 and bob in c1. The tables are those of
+Koller and Friedman's student network <Cite id="koller2009" />: $P(\text{high}) = 0.3$, $P(\text{hard}) = 0.4$, and the
+probability of a C is $0.3$ for (low, easy), $0.7$ for (low, hard), $0.02$ for (high, easy) and $0.2$ for (high, hard).
+
+1. **Ground.** The skeleton gives five nodes: two intelligence nodes, one difficulty node and two grade nodes, each
+   grade with parents its student's intelligence and the course's difficulty.
+2. **The likelihood of a C given the course.** Summing over a student's intelligence,
+   $P(C \mid \text{easy}) = 0.7 \times 0.3 + 0.3 \times 0.02 = 0.216$ and
+   $P(C \mid \text{hard}) = 0.7 \times 0.7 + 0.3 \times 0.2 = 0.55$.
+3. **Ann's C alone.** A C has probability $0.6 \times 0.216 + 0.4 \times 0.55 = 0.3496$ in all, and
+   $0.3 \times (0.6 \times 0.02 + 0.4 \times 0.2) = 0.0276$ of it comes from a clever student, so
+   $P(\text{high} \mid C) = 0.0276 / 0.3496 = 0.079$.
+4. **Bob's C makes the course look hard.** $P(\text{hard} \mid \text{bob's } C) = 0.4 \times 0.55 / 0.3496 = 0.629$, up
+   from $0.4$.
+5. **Ann given both grades.** With the course's difficulty at $(0.371, 0.629)$,
+   $P(\text{high} \mid \text{both}) \propto 0.3 \times (0.371 \times 0.02 + 0.629 \times 0.2) = 0.0400$ against
+   $0.7 \times (0.371 \times 0.3 + 0.629 \times 0.7) = 0.3862$ for low, which gives $0.094$.
+6. **The course given both.** $P(\text{hard} \mid \text{both}) \propto 0.4 \times 0.55^2 = 0.121$ against
+   $0.6 \times 0.216^2 = 0.028$ for easy, which gives $0.812$.
+
+Bob's grade raises the probability that ann is clever, from $0.079$ to $0.094$, though ann and bob share no attribute.
+The two grades are linked through the course: a hard course explains a C, so a second C makes a hard course more likely,
+and that explains away part of ann's C. A flat table of registrations, with the course's difficulty unobserved, would
+treat the two grades as independent and miss the effect. The figure grounds the same model for three students and two
+courses.
+
+<StudentsCourses />
+
 ## Cost
+
+- **Grounding** creates one node per attribute of each object, so the network grows linearly with the database.
+  Parameters do not grow: the school model has $1 + 1 + 8 = 10$ free parameters for any number of students.
+- **<NoteLink to="exact-inference">Exact inference</NoteLink>** is exponential in the treewidth of the ground network.
+  Students who share courses and courses that share students form one connected network after moralisation, and on a
+  real registrar's database its treewidth is large. Large models use <NoteLink to="loopy-belief-propagation">loopy
+  belief propagation</NoteLink> or sampling.
+- **Parameter learning** with complete data is one pass of counting queries over the database. Structure learning
+  repeats it for every candidate dependency, and the number of slot chains grows exponentially with their length, so
+  searches bound the length.
 
 ## Trade-offs
 
+- **Directed against undirected.** Locally normalised tables make complete-data learning closed-form and the parameters
+  readable as probabilities, with no partition function. The price is acyclicity: a dependency that runs both ways, such
+  as friends influencing each other, needs a <NoteLink to="markov-logic-networks">Markov logic network</NoteLink> or a
+  relational dependency network, which learns each attribute's conditional given its relational neighbours and samples
+  from them by <NoteLink to="gibbs-sampling">Gibbs sampling</NoteLink> without requiring a consistent joint
+  <Cite id="neville2007rdn" />.
+- **Frames against logic.** Bayesian logic programs state the
+  same kind of model with clauses in place of a schema: each clause defines a node's parents, and combining rules play
+  the part of aggregates <Cite id="kersting2001blp" />.
+  <NoteLink to="probabilistic-logic-programming">ProbLog</NoteLink> takes the logic programming route further, with
+  independent facts in place of conditional tables.
+- **Against relational deep learning.** <Gloss name="gnn">Graph neural networks</Gloss> on
+  <NoteLink to="multi-table-data">relational databases</NoteLink> pass messages along foreign keys and aggregate over
+  many-valued links, the same template structure with learnt neural functions in place of conditional tables
+  <Cite id="fey2024" />. They scale to large databases and predict well, and they give up the explicit probabilistic
+  semantics and exact posterior queries (<NoteLink to="heterogeneous-graph-networks">heterogeneous graph
+  networks</NoteLink>).
+
 ## Pitfalls
+
+- **Cycles appear in grounding.** A class-level dependency that looks harmless, such as a person's income depending on
+  their manager's income, becomes a cycle if the data contain a management cycle. The model is then undefined for that
+  database.
+- **The aggregate decides what is learnt.** A mean of grades cannot tell three Bs from an A, a B and a C. The choice of
+  aggregate is part of the model and is usually fixed by hand.
+- **The skeleton is treated as given.** The model is conditional on which registrations exist. When the existence of a
+  link is itself informative, as when weak students avoid hard courses, the model needs link or existence uncertainty,
+  with the links as <NoteLink to="random-variable">random variables</NoteLink>.
+- **Shared parameters assume homogeneity.** All registrations share one grade table. Courses graded on different scales
+  violate this, unless an attribute such as the department enters as a parent.

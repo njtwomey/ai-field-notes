@@ -1,32 +1,83 @@
 /**
- * The two Hamiltonian systems of this note, written as `SeparableHamiltonian`s with closed-form gradients, and the
- * runs its figures draw. The integration is the engine's: `symplectic` and `rungeKutta` from `aifn-compute/dynamics/ode`.
+ * The two Hamiltonian systems of this note, written as `SeparableSystem`s with closed-form velocities and forces, and
+ * the runs its figures draw. The integration is the engine's: `symplecticStep` (with the `STORMER_VERLET` leapfrog,
+ * `VELOCITY_VERLET` or symplectic Euler splitting) and `rkStep` (with the `EULER` or `RK4` tableau) from
+ * `omai-engine/dynamics/ode`.
  *
  * - The Kepler problem, H = |p|²/2 − 1/|q| (units with G M = 1), started at pericentre of an orbit with semi-major axis
  *   1, so the period is 2π.
  * - The pendulum, H = p²/2 − cos q, many copies at once.
  */
 import {
-  hamiltonianSystem,
-  rungeKutta,
-  symplectic,
-  type SeparableHamiltonian,
-  type SymplecticMethod,
-} from 'aifn-compute/dynamics/ode'
-import { toFlat } from 'aifn-compute/foundation/tensor'
-import { trace } from 'aifn-compute/foundation/trace'
+  EULER,
+  RK4,
+  rkStep,
+  STORMER_VERLET,
+  symplecticStep,
+  VELOCITY_VERLET,
+  type OdeVectorField,
+  type SeparableSystem,
+  type SplittingMethod,
+} from 'omai-engine/dynamics/ode'
+import { concat, neg, sin, sliceAxis, tensor, toFlat, type Value } from 'omai-engine/tensor'
 
-export const KEPLER: SeparableHamiltonian = {
-  potential: (q) => {
-    const [x, y] = toFlat(q)
-    return -1 / Math.hypot(x, y)
-  },
-  potentialGradient: (q) => {
+/** The symplectic methods by name. */
+export type SymplecticMethod = 'symplectic-euler' | 'leapfrog' | 'velocity-verlet'
+
+/**
+ * The splittings: leapfrog is drift–kick–drift (Störmer–Verlet in position form), velocity Verlet kick–drift–kick, and
+ * symplectic Euler kick then drift.
+ */
+const SPLITTINGS: Record<SymplecticMethod, SplittingMethod> = {
+  leapfrog: STORMER_VERLET,
+  'velocity-verlet': VELOCITY_VERLET,
+  'symplectic-euler': { name: 'symplectic-euler', drift: [0, 1], kick: [1, 0], order: 1 },
+}
+
+/** H = |p|²/2 − 1/|q|: the velocity p and the force −q/|q|³. */
+export const KEPLER: SeparableSystem = {
+  velocity: (p) => p,
+  force: (q) => {
     const [x, y] = toFlat(q)
     const r = Math.hypot(x, y)
     const r3 = r * r * r
-    return [x / r3, y / r3]
+    return tensor([-x / r3, -y / r3])
   },
+}
+
+/** The first-order system of a separable system on x = (q, p) of length 2d: q′ = velocity(p), p′ = force(q). */
+function firstOrder(system: SeparableSystem, d: number): OdeVectorField {
+  return (_t, x) => concat([system.velocity(sliceAxis(x, 0, d, 2 * d)), system.force(sliceAxis(x, 0, 0, d))])
+}
+
+/** `steps` steps of size h of an explicit Runge–Kutta tableau from x0, every state flattened (x0 first). */
+function rungeKuttaRun(f: OdeVectorField, tableau: typeof RK4, x0: number[], h: number, steps: number): number[] {
+  let x: Value = tensor(x0)
+  const out = [...x0]
+  for (let k = 0; k < steps; k++) {
+    x = rkStep(f, k * h, x, h, tableau)
+    out.push(...toFlat(x))
+  }
+  return out
+}
+
+/** `steps` steps of size h of a symplectic splitting from (q0, p0), recording each state with `record`. */
+function splittingRun(
+  system: SeparableSystem,
+  method: SplittingMethod,
+  q0: number[],
+  p0: number[],
+  h: number,
+  steps: number,
+  record: (q: number[], p: number[]) => void,
+) {
+  let q: Value = tensor(q0)
+  let p: Value = tensor(p0)
+  record(q0, p0)
+  for (let k = 0; k < steps; k++) {
+    ;({ q, p } = symplecticStep(system, q, p, h, method))
+    record(toFlat(q), toFlat(p))
+  }
 }
 
 /** The pericentre start of a Kepler orbit with a = 1 and eccentricity e: q = (1 − e, 0), p = (0, √((1 + e)/(1 − e))). */
@@ -99,22 +150,14 @@ export function keplerRuns(e: number, h: number, periods: number, method: Symple
   const per = Math.max(1, Math.round((2 * Math.PI) / h))
   const H0 = (p0[1] * p0[1]) / 2 - 1 / q0[0]
   const L0 = q0[0] * p0[1]
-  const { rhs } = hamiltonianSystem(KEPLER)
-  const rk = trace(rungeKutta(rhs, 'rk4', { stepSize: h }), { x0: [...q0, ...p0] }, steps, {
-    keep: 'none',
-    stopOnNonFinite: false,
-    record: { s: (st) => toFlat(st.x) },
-  })
-  const sy = trace(symplectic(KEPLER, method, { stepSize: h }), { q0, p0 }, steps, {
-    keep: 'none',
-    stopOnNonFinite: false,
-    record: { s: (st) => [...toFlat(st.q), ...toFlat(st.p)] },
-  })
+  const rk = rungeKuttaRun(firstOrder(KEPLER, 2), RK4, [...q0, ...p0], h, steps)
+  const sy: number[] = []
+  splittingRun(KEPLER, SPLITTINGS[method], q0, p0, h, steps, (q, p) => sy.push(...q, ...p))
   return {
     steps,
     per,
-    rk4: diagnose(toFlat(rk.series.s), H0, L0, per),
-    sympl: diagnose(toFlat(sy.series.s), H0, L0, per),
+    rk4: diagnose(rk, H0, L0, per),
+    sympl: diagnose(sy, H0, L0, per),
   }
 }
 
@@ -147,9 +190,9 @@ export type AreaMethod = 'euler' | 'rk4' | 'leapfrog'
  * Many uncoupled pendulums as one separable system: H = Σⱼ pⱼ²/2 − cos qⱼ, so a whole set of starts is integrated by
  * one engine run.
  */
-export const PENDULUMS: SeparableHamiltonian = {
-  potential: (q) => -toFlat(q).reduce((s, v) => s + Math.cos(v), 0),
-  potentialGradient: (q) => toFlat(q).map(Math.sin),
+export const PENDULUMS: SeparableSystem = {
+  velocity: (p) => p,
+  force: (q) => neg(sin(q)),
 }
 
 /**
@@ -162,22 +205,20 @@ export function flowSet(method: AreaMethod, starts: readonly (readonly [number, 
   let q: number[]
   let p: number[]
   if (method === 'leapfrog') {
-    const tr = trace(symplectic(PENDULUMS, 'leapfrog', { stepSize: h }), { q0, p0 }, steps, {
-      keep: 'none',
-      stopOnNonFinite: false,
-      record: { q: (s) => toFlat(s.q), p: (s) => toFlat(s.p) },
+    q = []
+    p = []
+    splittingRun(PENDULUMS, STORMER_VERLET, q0, p0, h, steps, (qk, pk) => {
+      q.push(...qk)
+      p.push(...pk)
     })
-    q = toFlat(tr.series.q)
-    p = toFlat(tr.series.p)
   } else {
-    const { rhs } = hamiltonianSystem(PENDULUMS)
-    const tr = trace(rungeKutta(rhs, method, { stepSize: h }), { x0: [...q0, ...p0] }, steps, {
-      keep: 'none',
-      stopOnNonFinite: false,
-      record: { q: (s) => toFlat(s.x).slice(0, n), p: (s) => toFlat(s.x).slice(n) },
-    })
-    q = toFlat(tr.series.q)
-    p = toFlat(tr.series.p)
+    const x = rungeKuttaRun(firstOrder(PENDULUMS, n), method === 'rk4' ? RK4 : EULER, [...q0, ...p0], h, steps)
+    q = []
+    p = []
+    for (let k = 0; 2 * n * k < x.length; k++) {
+      q.push(...x.slice(2 * n * k, 2 * n * k + n))
+      p.push(...x.slice(2 * n * k + n, 2 * n * (k + 1)))
+    }
   }
   const out: [number, number][][] = []
   for (let k = 0; k * n < q.length; k++) out.push(Array.from({ length: n }, (_, j) => [q[k * n + j], p[k * n + j]]))

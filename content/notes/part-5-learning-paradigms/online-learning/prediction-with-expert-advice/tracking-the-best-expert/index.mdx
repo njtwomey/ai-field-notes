@@ -9,7 +9,7 @@ partOf: [online-learning]
 related: [non-stationary-bandits, concept-drift-adaptation, hidden-markov-model, bayesian-online-changepoint-detection, aggregating-algorithm-and-mixability]
 references: [herbster1998, cesabianchi2006, bousquet2001, hazan2009, kolter2007]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-11
 ---
 
 import { TrackingFigure } from './TrackingFigure'
@@ -43,8 +43,8 @@ expert $i$ was worse than the leader by $\Delta$ in cumulative loss, its weight 
 After expert $i$ becomes the best, it must first make up the whole deficit $\Delta$ before Hedge prefers it. The deficit
 grows with the length of the earlier segment, so Hedge's delay after a switch grows with $T$, and its tracking regret
 against a sequence with even one switch can be linear in $T$. <NoteLink to="follow-the-regularised-leader">Follow the
-leader</NoteLink> has the same problem. The figure below shows both losing about 200 over 1000 rounds to a sequence with
-three switches.
+leader</NoteLink> has the same problem. The figure below shows both losing more than 200 over 1000 rounds to a sequence
+with three switches.
 
 Fixed share caps the deficit. Every round it hands a fraction $\alpha$ of the mass back uniformly, so no weight falls
 below $\alpha/N$. When an expert becomes the best, it starts from at least $\alpha/N$ and needs only about
@@ -105,11 +105,17 @@ is Hedge's.
 The figure's setting has $N = 4$, $T = 1000$ and $m = 3$. With $\alpha = 3/999$,
 $P = 4\ln 4 + 3\ln 333 + 996\ln(1/(1 - 3/999)) = 5.55 + 17.42 + 3.00 = 25.97$, the tuned rate is
 $\eta = \sqrt{8 \cdot 25.97/1000} = 0.46$ and the bound is $\sqrt{1000 \cdot 25.97/2} = 114$. On the figure's losses,
-fixed share with $\eta = 0.3$ has tracking regret about 60, and with $\eta = 1$ about 26. Hedge and follow the leader
-have about 210, close to the 207 by which the best single expert trails the switching sequence.
+fixed share with $\eta = 0.3$ has tracking regret 60.0, and with $\eta = 1$ 25.5. Hedge at $\eta = 0.3$ has 219.6 and
+follow the leader 213, close to the 211 by which the best single expert trails the switching sequence. The planted
+sequence is close to the best comparator with three switches: dynamic programming over the round, the switches used
+and the current expert finds the best such sequence, which loses 190, against the planted sequence's 191.
 
 ## Variants
 
+- **Variable share.** The mass an expert gives away depends on its loss in the round: an expert with loss $\ell_{t,i}$
+  keeps a fraction $(1 - \alpha)^{\ell_{t,i}}$ of its updated weight and shares the rest. An expert with zero loss
+  shares nothing, so when the best expert's loss is small the cost of sharing on stationary stretches falls, and the
+  bound depends on the comparator's loss rather than on $T$ <Cite id="herbster1998" />.
 - **Fixed share to past posteriors.** Instead of redistributing to the uniform distribution, share mass towards
   weights the algorithm held in the past. When the best expert returns to an earlier one, as in the figure's last
   segment, this recovers faster <Cite id="bousquet2001" />.
@@ -117,9 +123,10 @@ have about 210, close to the 207 by which the best single expert trails the swit
   that interval, because a sequence can switch into that expert at $r$ and out at $s$. Hazan and Seshadhri give
   algorithms with small regret on every interval for general <NoteLink to="online-convex-optimisation">online convex
   optimisation</NoteLink> <Cite id="hazan2009" />.
-- **Ensembles for drifting concepts.** Dynamic weighted majority adds and removes experts as the data drift, trained
-  online, and weights them with a <NoteLink to="weighted-majority">weighted-majority</NoteLink> rule
-  <Cite id="kolter2007" />; see <NoteLink to="concept-drift-adaptation" />.
+- **Ensembles for drifting concepts.** Dynamic weighted majority adds and removes experts as the
+  <NoteLink to="dataset-shift">data drift</NoteLink>, trained online, and weights them with a
+  <NoteLink to="weighted-majority">weighted-majority</NoteLink> rule <Cite id="kolter2007" />; see
+  <NoteLink to="concept-drift-adaptation" />.
 - **Bandit feedback.** <Gloss name="exp3" />.S applies the same uniform mixing to the bandit algorithm EXP3; see
   <NoteLink to="non-stationary-bandits" />.
 

@@ -1,37 +1,33 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+
+type SamplingMode = 'strategies_timeline' | 'stride_dynamics' | 'attention_complexity'
+
+const SAMPLING_MODES: { value: SamplingMode; label: string }[] = [
+  {
+    value: 'strategies_timeline',
+    label: 'Sampling Strategies: Dense Window vs Uniform vs TSN Segments (Wang 2016)',
+  },
+  {
+    value: 'stride_dynamics',
+    label: 'Temporal Stride: Nyquist Motion Aliasing vs Activity Horizon',
+  },
+  {
+    value: 'attention_complexity',
+    label: 'Video Transformer Complexity: Temporal Frames T vs Memory FLOPs (Arnab 2021)',
+  },
+]
 
 export function ClipSamplingVisualizer() {
-  const state = useFigureState({
-    samplingMode: choice<'strategies_timeline' | 'stride_dynamics' | 'attention_complexity'>(
-      [
-        {
-          value: 'strategies_timeline',
-          label: 'Sampling Strategies: Dense Window vs Uniform vs TSN Segments (Wang 2016)',
-        },
-        {
-          value: 'stride_dynamics',
-          label: 'Temporal Stride: Nyquist Motion Aliasing vs Activity Horizon',
-        },
-        {
-          value: 'attention_complexity',
-          label: 'Video Transformer Complexity: Temporal Frames T vs Memory FLOPs (Arnab 2021)',
-        },
-      ],
-      'strategies_timeline',
-      { label: 'clip sampling regime' },
-    ),
-    sampleFrames: slider(4, 32, 16, {
-      step: 4,
-      label: 'number of sampled frames T',
-    }),
-    strideOrDuration: slider(1, 16, 4, {
-      step: 1,
-      label: 'temporal stride tau / action speed parameter',
-    }),
+  const { values, set } = useParams({
+    samplingMode: 'strategies_timeline' as SamplingMode,
+    sampleFrames: 16,
+    strideOrDuration: 4,
   })
 
-  const { samplingMode, sampleFrames, strideOrDuration } = state
+  const { samplingMode, sampleFrames, strideOrDuration } = values
 
   const results = useMemo(() => {
     if (samplingMode === 'strategies_timeline') {
@@ -135,53 +131,91 @@ export function ClipSamplingVisualizer() {
     }
   }, [samplingMode, sampleFrames, strideOrDuration])
 
-  const axisX = useAxis({ label: results.axisXLabel, range: results.xRange })
-  const axisY = useAxis({ label: results.axisYLabel, range: results.yRange })
+  const t = useTokens()
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name:
+                samplingMode === 'strategies_timeline'
+                  ? 'Dense Window Frame Position (Frame ID)'
+                  : samplingMode === 'stride_dynamics'
+                    ? 'Motion Aliasing / Information Loss Penalty (%)'
+                    : 'Factorized Spatio-Temporal Attention (ViViT) FLOPs',
+              x: results.x,
+              y: results.baseline,
+              colour: t.tab2,
+              dash: 'dashed',
+              width: 1.8,
+            },
+            {
+              name:
+                samplingMode === 'strategies_timeline'
+                  ? 'Uniform Linspace Frame Position (Frame ID)'
+                  : samplingMode === 'stride_dynamics'
+                    ? 'Kinematic Information Match Efficiency (%)'
+                    : 'Full Joint Spatio-Temporal Attention FLOPs',
+              x: results.x,
+              y: results.y,
+              colour: t.tab0,
+              width: 2.5,
+            },
+          ]),
+          points([{ name: 'Temporal Sample Positions', x: results.x, y: results.y, colour: t.tab0, size: 7 }]),
+        ],
+        {
+          figure: fig,
+          title: 'Temporal Sampling Distribution and Complexity Profile',
+          x: { label: results.axisXLabel, limits: results.xRange },
+          y: { label: results.axisYLabel, limits: results.yRange },
+        },
+      ),
+    [results, samplingMode, t],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Clip and Frame Sampling: Strategies, Strides, and Computational Scaling"
-      state={state}
-      hoverReadout={false}
-      readouts={
+      controls={
         <>
-          <Readout label="Sampling Configuration" value={results.stat1} />
-          <Readout label="Primary Metric" value={results.stat2} />
-          <Readout label="Secondary Metric" value={results.stat3} />
-          <Readout label="Sampling Diagnostic" value={results.warning} />
+          <Select
+            label="clip sampling regime"
+            value={samplingMode}
+            options={SAMPLING_MODES}
+            onChange={(v) => set({ samplingMode: v })}
+          />
+          <NumberField
+            label="number of sampled frames T"
+            value={sampleFrames}
+            onChange={(v) => set({ sampleFrames: v })}
+            min={4}
+            max={32}
+            step={4}
+            integer
+          />
+          <NumberField
+            label="temporal stride tau / action speed parameter"
+            value={strideOrDuration}
+            onChange={(v) => set({ strideOrDuration: v })}
+            min={1}
+            max={16}
+            step={1}
+            integer
+          />
         </>
       }
+      readouts={[
+        { label: 'Sampling Configuration', value: results.stat1 },
+        { label: 'Primary Metric', value: results.stat2 },
+        { label: 'Secondary Metric', value: results.stat3 },
+        { label: 'Sampling Diagnostic', value: results.warning },
+      ]}
     >
-      <Plot x={axisX} y={axisY} title="Temporal Sampling Distribution and Complexity Profile">
-        <Curve
-          name={
-            samplingMode === 'strategies_timeline'
-              ? 'Dense Window Frame Position (Frame ID)'
-              : samplingMode === 'stride_dynamics'
-                ? 'Motion Aliasing / Information Loss Penalty (%)'
-                : 'Factorized Spatio-Temporal Attention (ViViT) FLOPs'
-          }
-          x={results.x}
-          y={results.baseline}
-          slot={2}
-          dashed
-          width={1.8}
-        />
-        <Curve
-          name={
-            samplingMode === 'strategies_timeline'
-              ? 'Uniform Linspace Frame Position (Frame ID)'
-              : samplingMode === 'stride_dynamics'
-                ? 'Kinematic Information Match Efficiency (%)'
-                : 'Full Joint Spatio-Temporal Attention FLOPs'
-          }
-          x={results.x}
-          y={results.y}
-          slot={0}
-          width={2.5}
-        />
-        <Points name="Temporal Sample Positions" x={results.x} y={results.y} slot={0} size={7} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

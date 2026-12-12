@@ -1,66 +1,166 @@
 ---
 title: 'Unsupervised learning'
 kind: overview
-summary: 'Finding structure in data without labels: clustering, linear dimensionality reduction (PCA, factor analysis, ICA, NMF), manifold learning and t-SNE or UMAP maps, topic models, density and density-ratio estimation, and covariance estimation.'
+summary: 'Finding structure in unlabelled data: clustering, density and density-ratio estimation, covariance estimation, linear dimensionality reduction (PCA, factor analysis, ICA, NMF), manifold learning with t-SNE and UMAP maps, and topic models.'
 tags: [unsupervised, clustering, dimensionality-reduction, density-estimation]
 aliases: []
 requires: [principal-component-analysis]
-related: [supervised-learning, representation-learning, anomaly-detection]
-references: [hastie2009, murphy2022]
+related: [supervised-learning, representation-learning, anomaly-detection, deep-generative-models]
+references: [hastie2009, murphy2022, bishop2006, silverman1986, sugiyama2012book, ledoit2004, jolliffe2016, tenenbaum2000, vandermaaten2008, blei2003, bengio2013]
 status: draft
-updated: 2026-10-12
+updated: 2026-12-12
 ---
 
+import { FourSummaries } from './FourSummaries'
+
 <Definition>
-**Unsupervised learning** finds structure in a set of inputs $\xvec_1, \dots, \xvec_n$ that carry no labels. The
-structure may be groups of similar points, a few directions or coordinates that explain most of the variation, a
-probability density, or a set of latent themes. With no labels to predict, each method defines the structure it looks
-for, and its results are judged by fit to held-out data, stability, or usefulness downstream <Cite id="hastie2009" />.
+**Unsupervised learning** finds structure in a set of inputs $\xvec_1, \dots, \xvec_n \in \reals^D$ that carry no
+labels. The structure may be groups of similar points, a probability density, a few directions or coordinates that
+explain most of the variation, a covariance matrix, or a set of latent themes. With no labels to predict, each method
+defines the structure it looks for through an objective. Its result is judged by fit to held-out data, by stability
+under resampling, or by usefulness in a later task <Cite id="hastie2009" />.
 </Definition>
 
 ## What it is for
 
-Most data are unlabelled. Unsupervised methods explore and visualise them, compress them, find segments and themes, and
-estimate densities for anomaly detection and sampling. They also prepare data for
-<NoteLink to="supervised-learning">supervised learning</NoteLink>: <Gloss name="pca">principal components</Gloss> and
-cluster memberships serve as features, density ratios correct for shift between training and test data, and shrunk
-covariance estimates make linear discriminants and portfolio weights stable.
+Most data are unlabelled. Logs, images, documents, sensor streams and transactions arrive without anyone stating what
+they mean. Unsupervised methods explore and visualise such data, compress it, find segments and themes, and estimate
+densities for anomaly detection and sampling. They also prepare data for <NoteLink to="supervised-learning">supervised
+learning</NoteLink>. <Gloss name="pca">Principal components</Gloss> and cluster memberships serve as features. Density
+ratios reweight training data to match a shifted test distribution. Shrunk covariance estimates keep linear
+discriminants and portfolio weights stable when the dimension is large.
 
 ## Main ideas
 
-**Groups.** <NoteLink to="clustering" /> partitions points by closeness to centres, by probability components, by a
-merge tree, by density or by graph connectivity. Each definition of a cluster finds different groups in the same data,
-and choosing the number of clusters needs a penalty or a reference distribution.
+**Each method states the structure it looks for.** A supervised loss compares a prediction with a label. An unsupervised
+objective compares the data with a summary of the data: the squared distance from each point to its nearest centre in
+<NoteLink to="k-means" />, the likelihood of the sample under a fitted density, or the variance left over after
+projecting onto a few directions. Two methods applied to one sample can therefore return different answers that are each
+correct for their own objective. Choosing a method is choosing a question.
 
-**Directions and coordinates.** <NoteLink to="dimensionality-reduction" /> maps data to a few coordinates while keeping
-variance, independence, correlation with another view, or non-negative parts: PCA, probabilistic PCA, factor analysis,
-ICA, CCA, NMF, kernel PCA and random projections. <NoteLink to="manifold-learning" /> keeps distances along a curved
-surface or keeps neighbourhoods, and produces the t-SNE and UMAP maps used to visualise embeddings.
+**Latent variables.** Many of the models explain each point $\xvec_i$ through an unobserved variable $\zvec_i$: a
+cluster index in a <NoteLink to="gaussian-mixture-model">Gaussian mixture</NoteLink>, low-dimensional coordinates in
+<NoteLink to="probabilistic-principal-component-analysis">probabilistic PCA</NoteLink> and
+<NoteLink to="factor-analysis">factor analysis</NoteLink>, or a topic for each word in
+<Gloss name="latent-dirichlet-allocation" />.
+<NoteLink to="expectation-maximisation">Expectation–maximisation</NoteLink> fits such models by alternating between
+inferring $\zvec_i$ and refitting the parameters <Cite id="bishop2006" />. Linear and spectral methods need no iteration
+of this kind. PCA, classical <Gloss name="mds">multidimensional scaling</Gloss>, spectral clustering and Laplacian
+eigenmaps each reduce to the leading or trailing eigenvectors of one matrix built from the data.
 
-**Latent themes.** <NoteLink to="topic-models" /> describe documents, or any grouped counts, as mixtures of topics.
-Latent Dirichlet allocation and its extensions are probabilistic latent variable models fitted by approximate
-inference.
+**Hyperparameters without labels.** Every method has a setting that controls how much structure it finds: the number of
+clusters $k$, a kernel bandwidth $h$, the number of components $m$, a shrinkage intensity or a neighbourhood size.
+Without labels there is no validation error to tune it. The substitutes are the held-out log likelihood of a
+probabilistic model, penalised likelihoods such as the <Gloss name="bic">Bayesian information criterion</Gloss>, the
+stability of the result under resampling, internal indices such as the silhouette, and the performance of a later task
+(<NoteLink to="choosing-the-number-of-clusters" />, <NoteLink to="bandwidth-selection" />).
 
-**Densities and their ratios.** Density estimation fits $p(\xvec)$ directly, by
-<NoteLink to="histogram-density-estimation">histograms</NoteLink> or by <NoteLink to="kernel-density-estimation">kernel
-density estimation</NoteLink>, with a bandwidth that trades bias against variance.
-<NoteLink to="density-ratio-estimation" /> estimates $p(\xvec)/q(\xvec)$ from samples of each without estimating either
-density, by classification, KLIEP or least-squares fitting.
+**The curse of dimension.** Methods built on local neighbourhoods degrade as the dimension $D$ grows. Pairwise distances
+concentrate around their mean, so nearest and farthest neighbours become hard to tell apart. A kernel density estimate
+needs a sample that grows exponentially with $D$ to keep a fixed accuracy. The sample covariance is singular once
+$D \ge n$. Much of the field responds by assuming low-dimensional structure: a few principal directions, a
+low-dimensional manifold, a sparse inverse covariance or a small number of topics.
 
-**Second moments in high dimension.** The sample covariance is noisy when the dimension is comparable to the sample
-size. <NoteLink to="shrinkage-covariance-estimation" /> pulls its eigenvalues towards their mean, and the
-<NoteLink to="graphical-lasso">graphical lasso</NoteLink> estimates a sparse inverse covariance whose zeros encode
-conditional independence.
+## The tasks
+
+Seven tasks make up the topic. They differ in what they return for a sample of points.
+
+| Task | What it returns | Representative methods |
+| --- | --- | --- |
+| Clustering | a group for each point, or a probability of membership in each group | k-means, Gaussian mixtures, hierarchical clustering, DBSCAN, spectral clustering |
+| Density estimation | a density $\hat p(\xvec)$ that can be evaluated at any point | maximum-likelihood fits of a family, histograms, kernel density estimation |
+| Density ratio estimation | a ratio $\hat r(\xvec) \approx p(\xvec)/q(\xvec)$ from a sample of each density | probabilistic classification, KLIEP, least-squares importance fitting |
+| Covariance estimation | a $D \times D$ covariance or precision matrix | shrinkage, thresholding, graphical lasso, robust estimates |
+| Dimensionality reduction | a linear or kernel map to $m \ll D$ coordinates | PCA, factor analysis, ICA, NMF, CCA, random projections |
+| Manifold learning | low-dimensional coordinates that keep distances along a curved surface, or neighbourhoods | Isomap, locally linear embedding, diffusion maps, t-SNE, UMAP |
+| Topic models | topics as distributions over words, and the mixture of topics in each document | LSA, pLSA, latent Dirichlet allocation, neural topic models |
+
+**Clustering.** <NoteLink to="clustering" /> partitions points so that points in one group are more similar to each
+other than to points in other groups. Each family defines a cluster differently: a ball around a centre (k-means,
+<NoteLink to="k-medoids" />), a Gaussian component (mixtures), a branch of a merge tree
+(<NoteLink to="hierarchical-clustering" />), a dense region bounded by sparse ones
+(<NoteLink to="density-based-spatial-clustering"><Gloss name="dbscan" /></NoteLink>, <NoteLink to="mean-shift" />), or a
+weakly connected part of a similarity graph (<NoteLink to="spectral-clustering" />). The same data give different groups
+under each definition. The number of clusters is chosen with a penalty, a reference distribution or a stability test.
+
+**Density estimation.** <NoteLink to="density-estimation" /> fits a density $\hat p(\xvec)$ to the sample. A parametric
+fit assumes a family and sets its parameters by maximum likelihood. A histogram, or a kernel density estimate
+$\hat p_h(\xvec) = \frac{1}{n} \sum_{i=1}^n K_h(\xvec - \xvec_i)$ with a kernel $K_h$ of width $h > 0$, assumes only
+smoothness. The bandwidth $h$ trades bias against variance. With the best bandwidth, the mean integrated squared error
+of a kernel estimate in $D$ dimensions falls as $n^{-4/(D+4)}$, which is slow when $D$ is large
+<Cite id="silverman1986" />. <NoteLink to="noise-contrastive-estimation" /> fits models whose normalising constant is
+unknown.
+
+**Density ratio estimation.** <NoteLink to="density-ratio-estimation" /> estimates $r(\xvec) = p(\xvec)/q(\xvec)$ from a
+sample of each density without estimating either. Dividing two density estimates amplifies their errors wherever the
+denominator is small, so the direct methods fit the ratio itself. The simplest trains a classifier to tell the two
+samples apart. With $n_p$ points from $p$ and $n_q$ from $q$, Bayes' theorem gives
+$r(\xvec) = (n_q / n_p) \, P(p \mid \xvec) / P(q \mid \xvec)$, where $P(p \mid \xvec)$ is the probability that $\xvec$
+came from the sample of $p$ <Cite id="sugiyama2012book" />. Ratios reweight training data under covariate shift and
+drive two-sample tests and divergence estimates.
+
+**Covariance estimation.** <NoteLink to="covariance-estimation" /> estimates the $D \times D$ covariance matrix
+$\Sigmamat$ or its inverse, the precision matrix. When $D$ is comparable to $n$ the sample covariance spreads its
+eigenvalues: the largest come out too large and the smallest too small, so its inverse is unstable
+(<NoteLink to="sample-covariance-in-high-dimensions" />).
+<NoteLink to="shrinkage-covariance-estimation">Shrinkage</NoteLink> pulls the eigenvalues towards their mean with an
+intensity estimated from the data <Cite id="ledoit2004" />. The <NoteLink to="graphical-lasso">graphical
+lasso</NoteLink> estimates a sparse <Gloss name="precision-matrix">precision matrix</Gloss>. For Gaussian data, a zero
+in the precision matrix means the two variables are independent given all the others.
+
+**Dimensionality reduction.** <NoteLink to="dimensionality-reduction" /> maps each point to $m \ll D$ coordinates while
+keeping a chosen property. <NoteLink to="principal-component-analysis" /> keeps the most variance, which is the same as
+making the squared reconstruction error of a linear projection smallest <Cite id="jolliffe2016" />. Factor analysis and
+probabilistic PCA add a noise model. <NoteLink to="independent-component-analysis" /> seeks statistically independent
+sources. <NoteLink to="canonical-correlation-analysis" /> keeps the correlation with a second view of the same items.
+<NoteLink to="non-negative-matrix-factorisation" /> keeps parts that add up. <NoteLink to="random-projections" /> keep
+pairwise distances with high probability at almost no cost. <NoteLink to="kernel-principal-component-analysis" />
+applies PCA after a nonlinear feature map.
+
+**Manifold learning.** <NoteLink to="manifold-learning" /> assumes the data lie near a curved low-dimensional surface in
+$\reals^D$ and recovers coordinates on it. <NoteLink to="isomap" /> keeps geodesic distances measured along a
+neighbourhood graph <Cite id="tenenbaum2000" />. <NoteLink to="locally-linear-embedding" />,
+<NoteLink to="laplacian-eigenmaps" /> and <NoteLink to="diffusion-maps" /> keep local geometry.
+<NoteLink to="t-distributed-stochastic-neighbour-embedding"><Gloss name="t-sne" /></NoteLink> and
+<NoteLink to="uniform-manifold-approximation-and-projection"><Gloss name="umap" /></NoteLink> keep only which points are
+near which, and produce the two-dimensional maps used to look at embeddings <Cite id="vandermaaten2008" />. Such maps
+keep neighbourhoods but not the distances between clusters or their sizes.
+
+**Topic models.** <NoteLink to="topic-models" /> describe each document as a mixture of topics and each topic as a
+distribution over a vocabulary. <NoteLink to="latent-dirichlet-allocation" /> places Dirichlet priors on both and is
+fitted by Gibbs sampling or variational inference <Cite id="blei2003" />. The same model applies to any grouped counts:
+alleles in individuals, visual words in images, sensor events in days. Extensions add time, authors, correlations
+between topics and document metadata. <NoteLink to="neural-topic-models" /> fit the same kind of model with an encoder
+that infers the topic mixture of a document in one pass.
+
+## One sample, four summaries
+
+<FourSummaries />
+
+The figure fits four summaries to one sample of 150 points drawn from three Gaussian groups. k-means returns three
+centres and a partition. The kernel density estimate returns a log density at every point of the plane. PCA returns the
+direction of largest variance, which carries 75% of the variance of this sample. The Gaussian mixture returns a
+partition and a density together. A query point at $(0.5, -3.5)$, below the sample, shows how the four answers differ.
+k-means puts it in the cluster of the nearest centre, 3.96 away. The mixture gives it, with responsibility 0.97, to the
+broad upper component, whose centre is farther away but which is nearest when distance is measured in each component's
+own standard deviations. The kernel estimate gives it a log density of $-11.3$, below that of every sample point. Its
+distance from the first principal axis is 3.68. Both groupings assign the query to some group and so cannot flag it. The
+low density and the large distance from the principal axis do flag it: they are two of the oldest anomaly scores.
 
 ## How the notes fit together
 
 - Start with <NoteLink to="clustering">clustering</NoteLink> or <NoteLink to="dimensionality-reduction">dimensionality
-  reduction</NoteLink>; both need only linear algebra and basic probability. Principal component analysis in the second
-  is a prerequisite for much of the rest.
-- <NoteLink to="manifold-learning" /> follows dimensionality reduction.
-- <NoteLink to="topic-models" /> need the Dirichlet distribution and approximate inference, and come later.
-- The density, density-ratio and covariance topics are short and independent. Kernel density estimation is the
-  natural first step towards density ratios.
+  reduction</NoteLink>. Both need only <NoteLink to="linear-algebra">linear algebra</NoteLink> and basic probability.
+  k-means and PCA come first within them, and PCA is a prerequisite for most of the rest.
+- <NoteLink to="manifold-learning" /> follows dimensionality reduction and reuses its eigenvector methods.
+- <NoteLink to="density-estimation" /> comes before <NoteLink to="density-ratio-estimation">density ratio
+  estimation</NoteLink> and before the probabilistic readings of clustering (mixtures) and of dimensionality reduction
+  (probabilistic PCA).
+- <NoteLink to="covariance-estimation" /> needs the multivariate normal distribution and, for the graphical lasso, the
+  <NoteLink to="lasso" />.
+- <NoteLink to="topic-models" /> need the <NoteLink to="dirichlet-distribution">Dirichlet distribution</NoteLink> and
+  approximate inference by <NoteLink to="gibbs-sampling">Gibbs sampling</NoteLink> or
+  <NoteLink to="variational-inference">variational inference</NoteLink>, and come last.
 
 ## Prerequisites and next steps
 
@@ -68,11 +168,22 @@ The chapter assumes <NoteLink to="eigendecomposition">eigendecomposition</NoteLi
 <NoteLink to="singular-value-decomposition">singular value decomposition</NoteLink>, the
 <NoteLink to="multivariate-normal-distribution">multivariate normal distribution</NoteLink> and
 <NoteLink to="expectation-maximisation">expectation–maximisation</NoteLink>. <NoteLink to="clustering-metrics" />
-evaluate clusterings.
+compare clusterings with reference labels, and <NoteLink to="evaluating-embeddings" /> scores low-dimensional maps by
+the neighbourhoods they keep.
 
-Unsupervised learning feeds other paradigms. <NoteLink to="anomaly-detection" /> scores points by density, distance or
-reconstruction error. <NoteLink to="representation-learning" /> learns features from unlabelled data with neural
-networks, and the <NoteLink to="gaussian-process-latent-variable-model-family">GP-LVM family</NoteLink> and the
+<NoteLink to="anomaly-detection" /> reads the summaries of this chapter as scores. A low density under a kernel or
+mixture estimate, a large distance to the nearest neighbours or to a cluster centre, and a large reconstruction error
+from a principal subspace each mark a point as atypical. Detectors built for the purpose, such as the
+<NoteLink to="isolation-forest" />, sit beside them.
+
+<NoteLink to="representation-learning" /> also learns from unlabelled data, with neural networks. It replaces the fixed
+linear or kernel maps of dimensionality reduction with trained encoders, and reconstruction objectives with
+self-supervised ones such as contrastive losses <Cite id="bengio2013" />. <NoteLink to="deep-clustering" /> and
+<NoteLink to="parametric-and-neural-embeddings" /> sit on the border between the two topics.
+
+Other Parts take these ideas further. <NoteLink to="deep-generative-models">Deep generative models</NoteLink> such as
+<NoteLink to="normalising-flow">normalising flows</NoteLink> are density estimators for high-dimensional data, and the
+<NoteLink to="gaussian-process-latent-variable-model-family">GP-LVM family</NoteLink> and the
 <NoteLink to="variational-autoencoder">variational autoencoder</NoteLink> turn dimensionality reduction into generative
 models. Density ratios supply the weights in <NoteLink to="importance-weighting-for-covariate-shift">importance
 weighting for covariate shift</NoteLink>.

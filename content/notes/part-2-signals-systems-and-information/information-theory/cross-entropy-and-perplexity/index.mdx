@@ -3,12 +3,12 @@ title: Cross-entropy and perplexity
 kind: concept
 summary: The cross-entropy $\entropy(p, q) = -\sum_x p(x) \log q(x)$ is the average surprisal of outcomes from $p$ under a model $q$. It equals $\entropy(p) + \KL(p \,\|\, q)$, so cross-entropy loss is maximum likelihood; perplexity is its exponential.
 tags: [information-theory, probability, loss-functions, worked-example]
-aliases: [cross entropy, cross-entropy loss, log loss, negative log-likelihood, binary cross-entropy, perplexity, label smoothing]
+aliases: [cross entropy, cross-entropy loss, log loss, negative log-likelihood, binary cross-entropy, perplexity]
 requires: [entropy, kullback-leibler-divergence]
-related: [logistic-regression, softmax-and-log-sum-exp, categorical-distribution, source-coding-theorem]
+related: [logistic-regression, softmax-and-log-sum-exp, categorical-distribution, source-coding-theorem, label-smoothing]
 references: [cover2006, mackay2003, bishop2006]
 status: draft
-updated: 2026-09-26
+updated: 2026-12-12
 ---
 
 import { CrossEntropyGap } from './CrossEntropyGap'
@@ -107,9 +107,14 @@ has a different per-token cross-entropy.
 
 ## Label smoothing
 
-Label smoothing replaces the one-hot target by $(1 - \epsilon)$ on the observed label plus $\epsilon/K$ on every class.
-The loss becomes $\entropy(\tilde p, q)$ with the smoothed target $\tilde p$, whose minimiser is $q = \tilde p$ rather
-than a one-hot vector. This stops the logits growing without bound and tends to improve calibration.
+<NoteLink to="label-smoothing">Label smoothing</NoteLink> trains a $K$-class classifier on a softened target $\tilde p$
+instead of the one-hot vector. For a smoothing parameter $\epsilon \in [0, 1)$, $\tilde p$ puts
+$1 - \epsilon + \epsilon/K$ on the observed label and $\epsilon/K$ on each of the other $K - 1$ classes. The loss is the
+cross-entropy $\entropy(\tilde p, q)$. By the decomposition above,
+$\entropy(\tilde p, q) = \entropy(\tilde p) + \KL(\tilde p \,\|\, q)$, so the loss is smallest at $q = \tilde p$ rather
+than at a one-hot vector. A one-hot target is reached only as the logits grow without bound; the smoothed target is
+reached at a finite gap $\log(1 + K(1 - \epsilon)/\epsilon)$ between the true logit and the others. For $K = 3$ and
+$\epsilon = 0.1$ that gap is $\log 28 \approx 3.33$.
 
 ## Pitfalls
 
@@ -118,5 +123,5 @@ than a one-hot vector. This stops the logits growing without bound and tends to 
   <NoteLink to="numerical-stability-and-conditioning">numerical stability</NoteLink>.
 - **Units and averaging.** Report whether a loss is in nats or bits, and whether it is summed or averaged over tokens
   or examples; perplexity depends on both.
-- **Lower bound.** Training cross-entropy cannot fall below the entropy of the labels given the inputs. Label noise sets
-  a floor on the achievable loss.
+- **Lower bound.** Training cross-entropy cannot fall below the entropy of the labels given the inputs.
+  <NoteLink to="label-noise">Label noise</NoteLink> sets a floor on the achievable loss.

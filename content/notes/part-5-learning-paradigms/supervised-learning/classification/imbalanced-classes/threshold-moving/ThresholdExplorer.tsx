@@ -1,117 +1,176 @@
-import { useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  Button,
-  Figure,
-  float,
-  formatNumber,
-  Handle,
-  Plot,
-  Readout,
-  seriesLayers,
-  type SeriesSpec,
-  setting,
-  slider,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
-import { metricsAt, negativeDensity, positiveDensity, posterior, scoreForPosterior } from '../_shared/binormal'
-import { linspace, toFlat } from 'aifn-compute/foundation/tensor'
+  DraggableLine,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  Toggle,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { Button } from '@/components/ui/button'
+import { normal } from 'omai-engine/dists'
+import { linspace, toFlat } from 'omai-engine/tensor'
+import { metricsAt, posterior, scoreForPosterior } from '../_shared/binormal'
 
 const S = toFlat(linspace(-4, 7, 301))
+/** The negative score density N(0, 1) on S, one vector call. */
+const NEG = toFlat(normal(0, 1).prob(S))
+const T_STEP = 0.01
+const snapT = (v: number) => Number((Math.round(Math.min(7, Math.max(-4, v)) / T_STEP) * T_STEP).toFixed(2))
 
 /**
  * Two class-conditional score densities, optionally scaled by the class priors, with a draggable decision threshold.
  * Shaded areas are the false positives (negatives right of the threshold) and false negatives (positives left of it).
  */
 export function ThresholdExplorer() {
-  const state = useFigureState({
-    pi: slider(0.005, 0.5, 0.05, { step: 0.005, label: 'prevalence π' }),
-    d: float(2, { min: 0.5, max: 4, step: 0.1, label: 'separation d' }),
-    costRatio: slider(1, 100, 20, { step: 1, label: 'cost ratio c = c_FN / c_FP' }),
-    t: slider(-4, 7, scoreForPosterior(0.5, 0.05, 2), { step: 0.01, label: 'threshold on the score' }),
-    joint: setting(true, 'scale densities by prior'),
+  const t = useTokens()
+  const { values: state, set } = useParams({
+    pi: 0.05,
+    d: 2,
+    costRatio: 20,
+    t: scoreForPosterior(0.5, 0.05, 2),
+    joint: true as boolean,
   })
 
   const pStar = 1 / (1 + state.costRatio)
   const sStar = scoreForPosterior(pStar, state.pi, state.d)
   const sHalf = scoreForPosterior(0.5, state.pi, state.d)
-
-  const series = useMemo<SeriesSpec[]>(() => {
-    const wNeg = state.joint ? 1 - state.pi : 1
-    const wPos = state.joint ? state.pi : 1
-    const neg = S.map((s) => wNeg * negativeDensity(s))
-    const pos = S.map((s) => wPos * positiveDensity(s, state.d))
-    const right = S.filter((s) => s >= state.t)
-    const left = S.filter((s) => s <= state.t)
-    return [
-      { name: 'negatives', type: 'line', x: S, y: neg, slot: 0 },
-      { name: 'positives', type: 'line', x: S, y: pos, slot: 1 },
-      {
-        name: 'false positives',
-        type: 'line',
-        x: right,
-        y: right.map((s) => wNeg * negativeDensity(s)),
-        slot: 0,
-        area: true,
-      },
-      {
-        name: 'false negatives',
-        type: 'line',
-        x: left,
-        y: left.map((s) => wPos * positiveDensity(s, state.d)),
-        slot: 1,
-        area: true,
-      },
-    ]
-  }, [state.joint, state.pi, state.d, state.t])
-
   const top = state.joint ? 0.42 * Math.max(1 - state.pi, state.pi) : 0.42
-  const guides = useMemo<SeriesSpec[]>(
-    () => [
-      { name: 'cost-optimal threshold', type: 'line', x: [sStar, sStar], y: [0, top], dashed: true, slot: 2 },
-      { name: 'posterior 0.5', type: 'line', x: [sHalf, sHalf], y: [0, top], dashed: true, muted: true },
-    ],
-    [sStar, sHalf, top],
-  )
+  const pos = useMemo(() => toFlat(normal(state.d, 1).prob(S)), [state.d])
 
-  const all = useMemo(() => [...series, ...guides] as const, [series, guides])
+  const build = useCallback(
+    (fig: Figure) => {
+      const wNeg = state.joint ? 1 - state.pi : 1
+      const wPos = state.joint ? state.pi : 1
+      const neg = NEG.map((p) => wNeg * p)
+      const posW = pos.map((p) => wPos * p)
+      const right = S.map((s, i) => (s >= state.t ? i : -1)).filter((i) => i >= 0)
+      const left = S.map((s, i) => (s <= state.t ? i : -1)).filter((i) => i >= 0)
+      return cartesian(
+        [
+          lines([
+            { name: 'negatives', x: S, y: neg, colour: t.tab0 },
+            { name: 'positives', x: S, y: posW, colour: t.tab1 },
+            ...(right.length > 0
+              ? [
+                  {
+                    name: 'false positives',
+                    x: right.map((i) => S[i]),
+                    y: right.map((i) => neg[i]),
+                    colour: t.tab0,
+                    area: true,
+                  },
+                ]
+              : []),
+            ...(left.length > 0
+              ? [
+                  {
+                    name: 'false negatives',
+                    x: left.map((i) => S[i]),
+                    y: left.map((i) => posW[i]),
+                    colour: t.tab1,
+                    area: true,
+                  },
+                ]
+              : []),
+            { name: 'cost-optimal threshold', x: [sStar, sStar], y: [0, top], dash: 'dashed', colour: t.tab2 },
+            { name: 'posterior 0.5', x: [sHalf, sHalf], y: [0, top], dash: 'dashed', colour: t.muted, width: 1 },
+          ]),
+        ],
+        {
+          figure: fig,
+          x: { label: 'score s', limits: [-4, 7] },
+          y: { label: state.joint ? 'prior × density' : 'density', limits: [0, top] },
+        },
+      )
+    },
+    [state.joint, state.pi, state.t, pos, sStar, sHalf, top, t],
+  )
 
   const m = metricsAt(state.t, state.pi, state.d)
   const cost = m.fpRate + state.costRatio * m.fnRate
   const best = metricsAt(sStar, state.pi, state.d)
   const bestCost = best.fpRate + state.costRatio * best.fnRate
 
-  const xAxis = useAxis({ label: 'score s', range: [-4, 7] })
-  const yAxis = useAxis({ label: state.joint ? 'prior × density' : 'density', range: [0, top] })
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Moving the threshold"
-      state={state}
       caption="Scores are N(0, 1) for negatives and N(d, 1) for positives. With the switch on, each density is scaled by its class prior, so the areas are the joint probabilities that the metrics count. Drag the threshold. The dashed coloured line is the cost-optimal threshold for a false negative costing c times a false positive; the grey dashed line is where the posterior is 0.5. Lower the prevalence and watch the positive hump shrink and the posterior-0.5 line run off to the right."
       controls={
         <>
-          <Button variant="outline" size="sm" onClick={() => state.set('t', sStar)}>
+          <NumberField
+            label="prevalence π"
+            value={state.pi}
+            onChange={(v) => set({ pi: v })}
+            min={0.005}
+            max={0.5}
+            step={0.005}
+          />
+          <NumberField
+            label="separation d"
+            value={state.d}
+            onChange={(v) => set({ d: v })}
+            min={0.5}
+            max={4}
+            step={0.1}
+            slider={false}
+          />
+          <NumberField
+            label="cost ratio c = c_FN / c_FP"
+            value={state.costRatio}
+            onChange={(v) => set({ costRatio: v })}
+            min={1}
+            max={100}
+            step={1}
+            integer
+          />
+          <NumberField
+            label="threshold on the score"
+            value={state.t}
+            onChange={(v) => set({ t: v })}
+            min={-4}
+            max={7}
+            step={T_STEP}
+          />
+          <Toggle label="scale densities by prior" value={state.joint} onChange={(v) => set({ joint: v })} />
+          <Button variant="outline" size="sm" onClick={() => set({ t: sStar })}>
             Snap to cost-optimal
           </Button>
         </>
       }
-      readouts={
-        <>
-          <Readout label="posterior at threshold" value={formatNumber(posterior(state.t, state.pi, state.d))} />
-          <Readout label="optimal posterior threshold" value={formatNumber(pStar)} />
-          <Readout label="precision" value={formatNumber(m.precision)} />
-          <Readout label="recall" value={formatNumber(m.recall)} />
-          <Readout label="F₁" value={formatNumber(m.f1)} />
-          <Readout label="balanced accuracy" value={formatNumber(m.balancedAccuracy)} />
-          <Readout label="expected cost (c_FP = 1)" value={formatNumber(cost)} />
-          <Readout label="minimum expected cost" value={formatNumber(bestCost)} />
-        </>
-      }
+      readouts={[
+        { label: 'posterior at threshold', value: formatNumber(posterior(state.t, state.pi, state.d)) },
+        { label: 'optimal posterior threshold', value: formatNumber(pStar) },
+        { label: 'precision', value: formatNumber(m.precision) },
+        { label: 'recall', value: formatNumber(m.recall) },
+        { label: 'F₁', value: formatNumber(m.f1) },
+        { label: 'balanced accuracy', value: formatNumber(m.balancedAccuracy) },
+        { label: 'expected cost (c_FP = 1)', value: formatNumber(cost) },
+        { label: 'minimum expected cost', value: formatNumber(bestCost) },
+      ]}
     >
-      <Plot x={xAxis} y={yAxis} height={320}>
-        {seriesLayers(all)}
-        <Handle {...state.handle('t', { label: 'threshold' })} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart
+        aspect={720 / 320}
+        narrowAspect={1.2}
+        build={build}
+        overlay={
+          <DraggableLine
+            axis="x"
+            value={state.t}
+            min={-4}
+            max={7}
+            step={T_STEP}
+            label="threshold"
+            onChange={(v) => set({ t: snapT(v) })}
+          />
+        }
+      />
+    </FigureFrame>
   )
 }

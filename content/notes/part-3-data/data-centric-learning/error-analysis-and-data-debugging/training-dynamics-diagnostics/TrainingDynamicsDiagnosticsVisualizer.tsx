@@ -1,34 +1,33 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+
+type VisualizerMode = 'cartography_map' | 'epoch_trajectories' | 'forgetting_distribution'
+
+const VISUALIZER_MODE_OPTIONS: { value: VisualizerMode; label: string }[] = [
+  { value: 'cartography_map', label: 'Dataset Cartography Plane (Swayamdipta 2020)' },
+  { value: 'epoch_trajectories', label: 'Per-Example True-Class Probabilities Across Epochs' },
+  { value: 'forgetting_distribution', label: 'Forgetting Events & Unforgettable Data (Toneva 2019)' },
+]
+
+type SelectedCohort = 'easy' | 'ambiguous' | 'hard' | 'all'
+
+const SELECTED_COHORT_OPTIONS: { value: SelectedCohort; label: string }[] = [
+  { value: 'all', label: 'Full Dataset Landscape' },
+  { value: 'ambiguous', label: 'Ambiguous Slice (High Generalization Value)' },
+  { value: 'hard', label: 'Hard-to-Learn Slice (Enriched for Label Noise)' },
+  { value: 'easy', label: 'Easy-to-Learn Slice (Prunable Canonical Data)' },
+]
 
 export function TrainingDynamicsDiagnosticsVisualizer() {
-  const state = useFigureState({
-    visualizerMode: choice<'cartography_map' | 'epoch_trajectories' | 'forgetting_distribution'>(
-      [
-        { value: 'cartography_map', label: 'Dataset Cartography Plane (Swayamdipta 2020)' },
-        { value: 'epoch_trajectories', label: 'Per-Example True-Class Probabilities Across Epochs' },
-        { value: 'forgetting_distribution', label: 'Forgetting Events & Unforgettable Data (Toneva 2019)' },
-      ],
-      'cartography_map',
-      { label: 'diagnostic view' },
-    ),
-    selectedCohort: choice<'easy' | 'ambiguous' | 'hard' | 'all'>(
-      [
-        { value: 'all', label: 'Full Dataset Landscape' },
-        { value: 'ambiguous', label: 'Ambiguous Slice (High Generalization Value)' },
-        { value: 'hard', label: 'Hard-to-Learn Slice (Enriched for Label Noise)' },
-        { value: 'easy', label: 'Easy-to-Learn Slice (Prunable Canonical Data)' },
-      ],
-      'all',
-      { label: 'cartography cohort' },
-    ),
-    epochCount: slider(5, 40, 20, {
-      step: 5,
-      label: 'training observation epochs E',
-    }),
+  const { values, set } = useParams({
+    visualizerMode: 'cartography_map' as VisualizerMode,
+    selectedCohort: 'all' as SelectedCohort,
+    epochCount: 20,
   })
 
-  const { visualizerMode, selectedCohort, epochCount } = state
+  const { visualizerMode, selectedCohort, epochCount } = values
 
   const results = useMemo(() => {
     if (visualizerMode === 'cartography_map') {
@@ -132,71 +131,105 @@ export function TrainingDynamicsDiagnosticsVisualizer() {
     }
   }, [visualizerMode, selectedCohort, epochCount])
 
-  const axisX = useAxis({
-    label: results.axisXLabel,
-    range: results.xRange,
-  })
-
-  const axisY = useAxis({
-    label: results.axisYLabel,
-    range: results.yRange,
-  })
+  const t = useTokens()
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name:
+                visualizerMode === 'cartography_map'
+                  ? 'Low Variability Partition Threshold'
+                  : visualizerMode === 'epoch_trajectories'
+                    ? 'Reference Trajectory'
+                    : 'Unforgettable Cutoff Mark',
+              x: results.x,
+              y: results.baseline,
+              colour: t.tab2,
+              width: 1.8,
+              dash: 'dashed',
+            },
+          ]),
+          lines([
+            {
+              name:
+                visualizerMode === 'cartography_map'
+                  ? 'Variability Envelope sigma(mu)'
+                  : visualizerMode === 'epoch_trajectories'
+                    ? 'Active Example Probability Path'
+                    : 'Forgetting Event Distribution',
+              x: results.x,
+              y: results.y,
+              colour: t.tab0,
+              width: 2.5,
+            },
+          ]),
+          points([{ name: 'Indexed Instances', x: results.x, y: results.y, colour: t.tab0, size: 7 }]),
+        ],
+        {
+          figure: fig,
+          title: 'Training Trajectory Space',
+          x: { label: results.axisXLabel, limits: results.xRange },
+          y: { label: results.axisYLabel, limits: results.yRange },
+        },
+      ),
+    [results, visualizerMode, t],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Training Dynamics & Dataset Cartography Diagnostics"
-      state={state}
-      hoverReadout={false}
       caption="Evaluating per-example learning dynamics: Dataset cartography coordinate partitions (easy, ambiguous, hard-to-learn), epoch-by-epoch true class probabilities, and forgetting event distributions."
-      readouts={
+      controls={
         <>
-          <Readout label="Dynamics Coordinate" value={results.stat1} />
-          <Readout label="Generalization / Utility" value={results.stat2} />
-          <Readout label="Diagnostic Threshold" value={results.stat3} />
-          <Readout
-            label="Optimization Insight"
-            value={results.warning}
-            color={
-              selectedCohort === 'hard'
-                ? 'var(--red-600)'
-                : selectedCohort === 'ambiguous'
-                  ? 'var(--emerald-600)'
-                  : 'var(--blue-600)'
-            }
+          <Select
+            label="diagnostic view"
+            value={values.visualizerMode}
+            options={VISUALIZER_MODE_OPTIONS}
+            onChange={(v) => set({ visualizerMode: v })}
+          />
+          <Select
+            label="cartography cohort"
+            value={values.selectedCohort}
+            options={SELECTED_COHORT_OPTIONS}
+            onChange={(v) => set({ selectedCohort: v })}
+          />
+          <NumberField
+            label="training observation epochs E"
+            value={values.epochCount}
+            onChange={(v) => set({ epochCount: v })}
+            min={5}
+            max={40}
+            step={5}
+            integer
           />
         </>
       }
+      readouts={[
+        { label: 'Dynamics Coordinate', value: results.stat1 },
+        { label: 'Generalization / Utility', value: results.stat2 },
+        { label: 'Diagnostic Threshold', value: results.stat3 },
+        {
+          label: (
+            <>
+              <span
+                aria-hidden
+                className="mr-1.5 inline-block size-2 rounded-full"
+                style={{
+                  background: selectedCohort === 'hard' ? t.tab7 : selectedCohort === 'ambiguous' ? t.tab2 : t.tab0,
+                }}
+              />
+              Optimization Insight
+            </>
+          ),
+          value: results.warning,
+        },
+      ]}
     >
-      <Plot x={axisX} y={axisY} title="Training Trajectory Space">
-        <Curve
-          name={
-            visualizerMode === 'cartography_map'
-              ? 'Low Variability Partition Threshold'
-              : visualizerMode === 'epoch_trajectories'
-                ? 'Reference Trajectory'
-                : 'Unforgettable Cutoff Mark'
-          }
-          x={results.x}
-          y={results.baseline}
-          slot={2}
-          dashed
-          width={1.8}
-        />
-        <Curve
-          name={
-            visualizerMode === 'cartography_map'
-              ? 'Variability Envelope sigma(mu)'
-              : visualizerMode === 'epoch_trajectories'
-                ? 'Active Example Probability Path'
-                : 'Forgetting Event Distribution'
-          }
-          x={results.x}
-          y={results.y}
-          slot={0}
-          width={2.5}
-        />
-        <Points name="Indexed Instances" x={results.x} y={results.y} slot={0} size={7} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

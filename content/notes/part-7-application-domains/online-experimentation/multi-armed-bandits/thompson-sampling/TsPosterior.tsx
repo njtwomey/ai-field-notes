@@ -1,21 +1,22 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { cartesian, lines, points, type Curve, type PointSet } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  Figure,
-  formatNumber,
-  Handle,
-  int,
+  DraggableLine,
+  FigureFrame,
+  NumberField,
   Player,
-  Plot,
-  Readout,
-  seriesLayers,
-  type SeriesSpec,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
+  ResponsiveChart,
+  usePlayback,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
 import { sampleBeta } from '../_shared/bandits'
 import { seededRand } from '../_shared/rand'
-import { linspace, toFlat } from 'aifn-compute/foundation/tensor'
-import { logGamma } from 'aifn-compute/numerics/special'
+import { beta } from 'omai-engine/dists'
+import { linspace, toFlat } from 'omai-engine/tensor'
+import { fitRange, slotColour, useHeldRange } from '../../_shared/figure-helpers'
 
 const HORIZON = 500
 const START_MEANS = [0.55, 0.45, 0.3]
@@ -23,9 +24,9 @@ const START_MEANS = [0.55, 0.45, 0.3]
 const GRID = toFlat(linspace(0.0025, 0.9975, 200))
 const DX = GRID[1] - GRID[0]
 
+/** The Beta(a, b) density on the grid. */
 function betaPdf(a: number, b: number): number[] {
-  const logNorm = logGamma(a + b) - logGamma(a) - logGamma(b)
-  return GRID.map((x) => Math.exp(logNorm + (a - 1) * Math.log(x) + (b - 1) * Math.log(1 - x)))
+  return Array.from(toFlat(beta(a, b).prob(GRID)))
 }
 
 /** P(arm i has the largest mean) under independent Beta posteriors: ∫ f_i(x) Π_{j≠i} F_j(x) dx on the grid. */
@@ -82,95 +83,150 @@ function runThompson(means: number[], seed: number): Trajectory {
  * whose draw is largest; and, over the rounds, the posterior probability that each arm is the best.
  */
 export function TsPosterior() {
+  const tk = useTokens()
   const [means, setMeans] = useState(START_MEANS)
-  const state = useFigureState({
-    seed: int(2, { min: 1, max: 40, step: 1, label: 'seed' }),
-  })
+  const { values, set } = useParams({ seed: 2 })
+  const seed = values.seed
 
   const meansKey = means.join(',')
-  const traj = useMemo(() => runThompson(meansKey.split(',').map(Number), state.seed), [meansKey, state.seed])
-  // The round, stored with the problem it belongs to: a new seed or mean restarts the walk-through at round 0.
-  const problem = `${meansKey}/${state.seed}`
-  const [pos, setPos] = useState({ problem, round: 0 })
-  const round = pos.problem === problem ? pos.round : 0
-  const setRound = (r: number) => setPos({ problem, round: r })
+  const traj = useMemo(() => runThompson(meansKey.split(',').map(Number), seed), [meansKey, seed])
+  // A new seed or mean is a new problem: the walk-through restarts at round 0.
+  const playback = usePlayback(HORIZON + 1, { fps: 60 })
+  const { pause, seek } = playback
+  const problem = `${meansKey}/${seed}`
+  useEffect(() => {
+    pause()
+    seek(0)
+  }, [problem, pause, seek])
 
-  const t = round
+  const t = Math.min(playback.frame, HORIZON)
   const n = traj.n[t]
   const s = traj.s[t]
   const draws = traj.draws[t]
   const chosen = traj.chosen[t]
   const pBest = traj.best[t]
 
-  const density: SeriesSpec[] = [
-    ...means.map((_, i): SeriesSpec => ({
-      name: `arm ${i + 1}: Beta(${1 + s[i]}, ${1 + n[i] - s[i]})`,
-      type: 'line',
-      x: GRID,
-      y: betaPdf(1 + s[i], 1 + n[i] - s[i]),
-      slot: i,
-      area: true,
-    })),
-    ...means.map((_, i): SeriesSpec => ({
-      name: `arm ${i + 1}: draw θ̃`,
-      type: 'scatter',
-      x: [draws[i]],
-      y: [0],
-      slot: i,
-    })),
-    { name: 'largest draw: pulled', type: 'scatter', x: [draws[chosen]], y: [0], emphasis: true },
-  ]
-  const handles: Handle[] = means.map((m, i) => ({
-    kind: 'x',
-    at: m,
-    label: `μ${i + 1}`,
-    // A new mean is a new problem, so the walk-through restarts at round 0.
-    onDrag: (x) =>
-      setMeans((prev) => prev.map((v, j) => (j === i ? Math.min(0.95, Math.max(0.05, Math.round(x * 100) / 100)) : v))),
-  }))
+  const densities = useMemo(() => means.map((_, i) => betaPdf(1 + s[i], 1 + n[i] - s[i])), [means, n, s])
+  const densityY = useHeldRange(fitRange(densities.flat(), { zero: true }))
+  const buildDensity = useCallback(
+    (fig: Figure) => {
+      const curves: Curve[] = means.map((_, i) => ({
+        name: `arm ${i + 1}: Beta(${1 + s[i]}, ${1 + n[i] - s[i]})`,
+        x: GRID,
+        y: densities[i],
+        colour: slotColour(tk, i),
+        width: 2,
+        area: true,
+      }))
+      const dots: PointSet[] = means.map((_, i) => ({
+        name: `arm ${i + 1}: draw θ̃`,
+        x: [draws[i]],
+        y: [0],
+        colour: slotColour(tk, i),
+        size: 9,
+      }))
+      dots.push({
+        name: 'largest draw: pulled',
+        x: [draws[chosen]],
+        y: [0],
+        colour: tk.fg,
+        symbol: 'diamond',
+        size: 12,
+      })
+      return cartesian([lines(curves), points(dots)], {
+        figure: fig,
+        x: { label: 'mean θ', limits: [0, 1] },
+        y: { label: 'posterior density', limits: densityY },
+      })
+    },
+    [means, s, n, densities, draws, chosen, densityY, tk],
+  )
 
   const rounds = useMemo(() => Array.from({ length: HORIZON + 1 }, (_, i) => i), [])
-  const history: SeriesSpec[] = means.map((_, i) => ({
-    name: `P(arm ${i + 1} is best)`,
-    type: 'line',
-    x: rounds,
-    y: traj.best.map((b) => b[i]),
-    slot: i,
-  }))
+  const buildHistory = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines(
+            means.map((_, i) => ({
+              name: `P(arm ${i + 1} is best)`,
+              x: rounds,
+              y: traj.best.map((b) => b[i]),
+              colour: slotColour(tk, i),
+              width: 2,
+            })),
+          ),
+        ],
+        { figure: fig, x: { label: 'round t', limits: [0, HORIZON] }, y: { label: 'P(best | data)', limits: [0, 1] } },
+      ),
+    [means, rounds, traj, tk],
+  )
 
-  const xAxis = useAxis({ label: 'mean θ', range: [0, 1] })
-  const yAxis = useAxis({ label: 'posterior density', range: [0, undefined], hold: 'union' })
-  const xAxis2 = useAxis({ label: 'round t', range: [0, HORIZON] })
-  const yAxis2 = useAxis({ label: 'P(best | data)', range: [0, 1] })
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Thompson sampling, one round at a time"
-      state={state}
       caption="Three Bernoulli arms with uniform Beta(1, 1) priors. Top: each arm's posterior after t rounds, the draw θ̃ from each posterior (dots on the axis) and the pulled arm, whose draw is largest. The vertical guides are the true means; drag one to change the problem. Play the rounds with the player or step through them. Early on the posteriors overlap and every arm is drawn highest sometimes; as the best arm's posterior sharpens it wins almost every draw. Bottom: the posterior probability that each arm is best, which is exactly the probability that Thompson sampling pulls it next. Drag the guide to move through the rounds."
-      controls={<Player value={round} onChange={setRound} count={HORIZON + 1} label="round t" />}
-      readouts={
-        <>
-          {means.map((_, i) => (
-            <Readout
-              key={i}
-              label={`arm ${i + 1}: pulls, successes`}
-              value={`${n[i]}, ${s[i]} (P best ${formatNumber(pBest[i])})`}
-            />
-          ))}
-          <Readout label={`pulled in round ${t + 1}`} value={`arm ${chosen + 1}`} />
-        </>
+      playback={playback}
+      controls={
+        <div className="flex w-full flex-col gap-3">
+          <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={1} max={40} step={1} integer />
+          <Player controller={playback} stamp={(k) => `round t = ${k}`} />
+        </div>
       }
+      readouts={[
+        ...means.map((_, i) => ({
+          label: `arm ${i + 1}: pulls, successes`,
+          value: `${n[i]}, ${s[i]} (P best ${formatNumber(pBest[i])})`,
+        })),
+        { label: `pulled in round ${t + 1}`, value: `arm ${chosen + 1}` },
+      ]}
     >
-      <Plot x={xAxis} y={yAxis} height={300}>
-        {seriesLayers(density)}
-        {(handles ?? []).map((h, i) => (
-          <Handle key={i} {...h} />
-        ))}
-      </Plot>
-      <Plot x={xAxis2} y={yAxis2} height={220}>
-        {seriesLayers(history)}
-        <Handle kind="x" at={t} label="round" onDrag={(x) => setRound(Math.max(0, Math.min(HORIZON, Math.round(x))))} />
-      </Plot>
-    </Figure>
+      <div className="flex flex-col gap-2">
+        <ResponsiveChart
+          aspect={720 / 300}
+          narrowAspect={1.4}
+          build={buildDensity}
+          overlay={
+            <>
+              {means.map((m, i) => (
+                <DraggableLine
+                  key={i}
+                  axis="x"
+                  value={m}
+                  onChange={(x) =>
+                    setMeans((prev) =>
+                      prev.map((v, j) => (j === i ? Math.min(0.95, Math.max(0.05, Math.round(x * 100) / 100)) : v)),
+                    )
+                  }
+                  min={0.05}
+                  max={0.95}
+                  step={0.01}
+                  label={`μ${i + 1}`}
+                  colour={slotColour(tk, i)}
+                />
+              ))}
+            </>
+          }
+        />
+        <ResponsiveChart
+          aspect={720 / 220}
+          narrowAspect={2}
+          build={buildHistory}
+          overlay={
+            <DraggableLine
+              axis="x"
+              value={t}
+              onChange={(x) => seek(Math.max(0, Math.min(HORIZON, Math.round(x))))}
+              min={0}
+              max={HORIZON}
+              step={1}
+              label="round"
+            />
+          }
+        />
+      </div>
+    </FigureFrame>
   )
 }

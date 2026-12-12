@@ -1,26 +1,193 @@
 ---
 title: 'Stochastic interpolants'
 kind: concept
-summary: 'A stochastic interpolant $\xvec_t = \alpha_t \xvec_0 + \beta_t \xvec_1 + \gamma_t \zvec$ joins two distributions, and its velocity and score are both learned by regression. Diffusion and flow matching are particular choices of $\alpha$, $\beta$ and $\gamma$, sampled by an ODE or an SDE.'
-tags: [generative-models, diffusion-models]
-aliases: ['interpolant framework']
-requires: [flow-matching, score-based-generative-models]
-related: [diffusion-models-as-stochastic-differential-equations, diffusion-design-space]
-references: []
-status: stub
-updated: 2026-10-17
+summary: 'A stochastic interpolant joins a draw from one distribution to a draw from another by $\xvec_t = \alpha_t\xvec_0 + \beta_t\xvec_1 + \gamma_t\zvec$ with Gaussian $\zvec$. Its velocity and score, learned by regression, give an ODE and a family of SDEs that carry one distribution to the other.'
+tags: [generative-models, diffusion-models, differential-equations, stochastic-differential-equations, worked-example]
+aliases: ['stochastic interpolant', 'interpolant', 'building normalizing flows with stochastic interpolants']
+requires: [flow-matching, fokker-planck-equation]
+related: [rectified-flow, probability-flow-ode, score-based-generative-models, diffusion-design-space, transport-and-continuity-equations, optimal-transport]
+references: [albergo2023interpolants, albergo2023unifying, lipman2023, liu2023rectified, song2021, esser2024sd3]
+status: draft
+updated: 2026-12-05
 ---
 
+import { InterpolantPaths } from './InterpolantPaths'
+
 <Definition>
-To be written.
+A **stochastic interpolant** between two distributions $\rho_0$ and $\rho_1$ on $\reals^d$ is the process
+
+$$
+\xvec_t = \alpha_t\,\xvec_0 + \beta_t\,\xvec_1 + \gamma_t\,\zvec, \qquad t \in [0, 1],
+$$
+
+with $(\xvec_0, \xvec_1)$ drawn from a coupling of $\rho_0$ and $\rho_1$, $\zvec \sim \Gauss(\zeros, \Imat)$ independent
+of them, and scalar coefficients that satisfy $\alpha_0 = \beta_1 = 1$, $\alpha_1 = \beta_0 = 0$ and
+$\gamma_0 = \gamma_1 = 0$ <Cite id="albergo2023interpolants" /> <Cite id="albergo2023unifying" />. Writing $\rho_t$ for
+the distribution of $\xvec_t$, the interpolant defines a path of distributions from $\rho_0$ to $\rho_1$. Its velocity
+and score, both conditional expectations estimated by regression, give an <Gloss name="ode" /> and a family of
+<Gloss name="sde" plural /> whose solutions have the distribution $\rho_t$ at every time.
+<NoteLink to="diffusion-models">Diffusion models</NoteLink>, <NoteLink to="flow-matching">flow matching</NoteLink> and
+<NoteLink to="rectified-flow">rectified flow</NoteLink> are special cases.
 </Definition>
 
 ## Intuition
 
+Diffusion models fix the path from noise to data through a
+<NoteLink to="denoising-diffusion-probabilistic-models">forward noising process</NoteLink>, and sample with an SDE or
+its <NoteLink to="probability-flow-ode">probability-flow ODE</NoteLink>.
+Flow matching chooses the path directly, as an
+interpolation between a noise draw and a data point, and samples with an ODE. The two views look different: one starts
+from a stochastic process and recovers an ODE, the other starts from an ODE.
+
+Stochastic interpolants place both views in one framework. The modeller chooses the interpolation coefficients and,
+separately, how much noise to inject when sampling. Every choice yields the same marginal distributions $\rho_t$, so the
+sampler and the path can be varied independently. The framework also covers maps between two arbitrary distributions,
+not only from Gaussian noise to data.
+
 ## Details
+
+### The velocity
+
+Differentiating the interpolant in time for fixed $(\xvec_0, \xvec_1, \zvec)$ gives
+$\dot\alpha_t\xvec_0 + \dot\beta_t\xvec_1 + \dot\gamma_t\zvec$, where a dot denotes $d/dt$. Its conditional mean is the
+**velocity**
+
+$$
+\bvec(\xvec, t) = \expect\brack{\dot\alpha_t\xvec_0 + \dot\beta_t\xvec_1 + \dot\gamma_t\zvec \mid \xvec_t = \xvec}.
+$$
+
+The argument of flow matching applies unchanged. For any smooth test function $\varphi$,
+$\frac{d}{dt}\expect[\varphi(\xvec_t)] = \expect[\nabla\varphi(\xvec_t)\transpose\bvec(\xvec_t, t)]$ by the chain rule
+and the tower property, which is the weak form of the continuity equation
+
+$$
+\partial_t\rho_t + \nabla\cdot(\rho_t\,\bvec) = 0.
+$$
+
+The ODE $d\yvec_t/dt = \bvec(\yvec_t, t)$ started from $\rho_0$ therefore has the distribution $\rho_t$ at every time,
+and ends at $\rho_1$. The velocity minimises the quadratic loss
+$\expect\norm{\hat\bvec(\xvec_t, t) - (\dot\alpha_t\xvec_0 + \dot\beta_t\xvec_1 + \dot\gamma_t\zvec)}^2$ over functions
+$\hat\bvec$, so a network learns it by regression on samples of the interpolant.
+
+### The score, and a family of SDEs
+
+Where $\gamma_t > 0$, the latent noise makes $\rho_t$ a Gaussian convolution, and the score has the regression form
+$\nabla\log\rho_t(\xvec) = -\expect[\zvec \mid \xvec_t = \xvec]/\gamma_t$, the same identity that underlies
+<NoteLink to="score-based-generative-models">denoising score matching</NoteLink>. A second network learns
+$\expect[\zvec \mid \xvec_t = \xvec]$ by regression on $\zvec$. Write $\svec(\xvec, t) = \nabla\log\rho_t(\xvec)$.
+
+The central result is that, for any diffusion coefficient $\varepsilon(t) \ge 0$, the SDE
+
+$$
+d\yvec_t = \paren{\bvec(\yvec_t, t) + \varepsilon(t)\,\svec(\yvec_t, t)}dt + \sqrt{2\varepsilon(t)}\,d\wvec_t,
+$$
+
+with $\wvec_t$ a <NoteLink to="brownian-motion">Brownian motion</NoteLink> and $\yvec_0 \sim \rho_0$, also has the
+distribution $\rho_t$ at every time <Cite id="albergo2023unifying" />. The proof is one line of the
+<NoteLink to="fokker-planck-equation">Fokker-Planck equation</NoteLink>. The density $p_t$ of this SDE satisfies
+$\partial_t p_t = -\nabla\cdot\paren{(\bvec + \varepsilon\svec)p_t} + \varepsilon\,\Delta p_t$, where $\Delta$ is the
+Laplacian. Substitute $p_t = \rho_t$: since $\svec\rho_t = \nabla\rho_t$, the extra drift contributes
+$-\varepsilon\nabla\cdot\nabla\rho_t = -\varepsilon\Delta\rho_t$, which cancels the diffusion term exactly. What remains
+is $\partial_t\rho_t = -\nabla\cdot(\bvec\rho_t)$, the continuity equation above, which $\rho_t$ satisfies. With
+$\varepsilon = 0$ the SDE is the ODE. A reverse-time SDE from $\rho_1$ to $\rho_0$ follows in the same way with the
+drift $\bvec - \varepsilon\svec$.
+
+<InterpolantPaths />
+
+### What each coefficient does
+
+$\alpha_t$ and $\beta_t$ decide how fast the noise fades and the data appear. The linear choice $\alpha_t = 1 - t$,
+$\beta_t = t$ with $\gamma_t = 0$ is the straight path of flow matching and rectified flow <Cite id="lipman2023" />
+<Cite id="liu2023rectified" />. The trigonometric choice $\alpha_t = \cos(\pi t/2)$, $\beta_t = \sin(\pi t/2)$ keeps
+$\alpha_t^2 + \beta_t^2 = 1$, so the variance stays constant when both ends have unit variance. The variance-preserving
+diffusion with a Gaussian $\rho_0$ is the choice $\alpha_t = \sigma(1 - t)$, $\beta_t = \alpha(1 - t)$ in the
+diffusion's own signal and noise scales, reversed in time; with $\gamma_t = 0$ and Gaussian $\xvec_0$, the noise is
+already Gaussian and the interpolant has exactly the marginals of the diffusion's forward process
+<Cite id="albergo2023unifying" />.
+
+$\gamma_t$ adds noise that is present only in the middle, for example $\gamma_t = \sqrt{a\,t(1 - t)}$ with a scale
+$a \ge 0$. It is not needed when $\rho_0$ is Gaussian, because $\alpha_t\xvec_0$ then already supplies Gaussian noise.
+It matters when both ends are arbitrary distributions, such as two image datasets: the latent noise smooths $\rho_t$,
+which keeps the score finite and makes the velocity easier to learn. In the figure, $a > 0$ widens the middle densities
+and bends the drawn paths.
+
+### Why the sampler's noise is free
+
+All samplers in the family agree when $\bvec$ and $\svec$ are exact. With learned estimates they differ. The ODE has no
+mechanism to correct an error once a trajectory has drifted. The SDE's extra drift $\varepsilon\svec$ pulls trajectories
+towards regions of high density, and its noise mixes them. Albergo et al. show that with $\varepsilon > 0$ the
+<Gloss name="kl" /> divergence between $\rho_1$ and the generated distribution is bounded by the
+<NoteLink to="regression-losses">regression losses</NoteLink> of $\bvec$ and $\svec$, a guarantee that the ODE lacks
+<Cite id="albergo2023unifying" />. Larger $\varepsilon$ also needs more solver steps, so the choice trades accuracy
+against cost.
+
+### Relation to other methods
+
+- **Flow matching and rectified flow** are interpolants with the linear coefficients, $\gamma_t = 0$, Gaussian $\rho_0$
+  and the ODE sampler. The velocity $\bvec$ is the flow-matching velocity.
+- **Diffusion models** are one-sided interpolants: $\rho_0$ is Gaussian, the coefficients follow a
+  <NoteLink to="diffusion-design-space">noise schedule</NoteLink>, and the sampler is the reverse SDE or the
+  probability-flow ODE. The score from the velocity is the diffusion model's score.
+- **Schrödinger bridges** choose the coupling of $(\xvec_0, \xvec_1)$ so that the stochastic process has the least
+  relative entropy to Brownian motion. An interpolant fixes the coupling, usually to the independent one, and needs no
+  iterative fitting.
+
+### Variants
+
+- **Mirror and one-sided interpolants.** A one-sided interpolant has Gaussian $\rho_0$ and $\gamma_t = 0$, the diffusion
+  setting. A mirror interpolant joins a distribution to itself, $\xvec_0 = \xvec_1$, with $\gamma_t > 0$, and learns a
+  denoiser.
+- **Couplings.** The coupling of $(\xvec_0, \xvec_1)$ can be dependent, for example pairs of a low-resolution and a
+  high-resolution image, or the minibatch optimal-transport pairs of conditional flow matching.
+- **Time sampling.** Training draws $t$ from a density; a logit-normal density, as in <Gloss name="ldm">Stable
+  Diffusion</Gloss> 3 <Cite id="esser2024sd3" />, concentrates training where the regression is hardest.
 
 ## Worked example
 
+Take one-dimensional ends $x_0 \sim \Gauss(0, 1)$ and $x_1 \sim \Gauss(2, 0.5^2)$, independent, with the linear
+coefficients and $\gamma_t = \sqrt{a\,t(1 - t)}$. Everything is Gaussian, so the conditional expectations are linear.
+
+1. **The marginal at $t = 0.5$ with $a = 1$.** $\alpha = \beta = 0.5$ and $\gamma = 0.5$. The mean is
+   $\beta \times 2 = 1$. The variance is $\alpha^2 + \beta^2 \times 0.25 + \gamma^2 = 0.25 + 0.0625 + 0.25 = 0.5625$.
+2. **The velocity.** $\dot\alpha = -1$, $\dot\beta = 1$ and $\dot\gamma = a(1 - 2t)/(2\gamma) = 0$ at $t = 0.5$. The
+   target $-x_0 + x_1$ has mean 2 and covariance with $x_t$ equal to
+   $\dot\alpha\alpha + \dot\beta\beta \times 0.25 + \dot\gamma\gamma = -0.5 + 0.125 + 0 = -0.375$. The conditional mean
+   of a Gaussian gives $b(x, 0.5) = 2 - (0.375/0.5625)(x - 1) = 2 - 0.667(x - 1)$. At $x = 1.5$, $b = 1.667$.
+3. **A check.** The variance of $x_t$ is $v(t) = (1 - t)^2 + 0.25t^2 + t(1 - t)$, whose derivative at $t = 0.5$ is
+   $-1 + 0.25 + 0 = -0.75$. A linear velocity with slope $k$ changes the variance at the rate
+   $2kv = 2 \times (-0.667) \times 0.5625 = -0.75$. The velocity reproduces the marginals.
+4. **The score.** $s(1.5, 0.5) = -(1.5 - 1)/0.5625 = -0.889$.
+5. **An SDE drift.** With $\varepsilon = 0.5$ the drift at $x = 1.5$ is $1.667 + 0.5 \times (-0.889) = 1.222$, with
+   noise of standard deviation $\sqrt{2 \times 0.5} = 1$ per unit time. The SDE moves the point more slowly than the ODE
+   and adds noise that the extra pull towards the mean, 1, balances on average.
+6. **Without latent noise.** With $a = 0$ the variance at $t = 0.5$ is $0.3125$, the velocity at $x = 1.5$ is
+   $2 - (0.375/0.3125) \times 0.5 = 1.4$, and the score is $-1.6$. The latent noise widened the marginal and flattened
+   the velocity field.
+
 ## Assumptions
 
+- **Regular coefficients.** $\alpha_t$, $\beta_t$ and $\gamma_t$ are differentiable on $(0, 1)$, with the boundary
+  values of the definition. The choice $\gamma_t = \sqrt{a\,t(1 - t)}$ has an infinite derivative at both ends, which is
+  harmless because $\dot\gamma_t\zvec$ has a finite expectation given $\xvec_t$ there.
+- **A unique flow.** The transport argument needs the velocity to be regular enough for the ODE to have one solution
+  from each starting point, as for any <NoteLink to="continuous-normalising-flows">continuous normalising
+  flow</NoteLink>.
+- **A defined score.** The SDE family needs $\nabla\log\rho_t$ to exist: $\gamma_t > 0$, or a Gaussian $\rho_0$,
+  supplies it for $0 < t < 1$.
+- **Independent latent noise.** $\zvec$ is independent of $(\xvec_0, \xvec_1)$; the score identity
+  $\nabla\log\rho_t = -\expect[\zvec \mid \xvec_t]/\gamma_t$ uses it.
+- **Exact estimates.** The marginals are preserved exactly only for the exact $\bvec$ and $\svec$. With learned
+  estimates, each sampler in the family has its own error.
+
 ## Pitfalls
+
+- **Interpolant noise against sampler noise.** $\gamma_t$ is part of the path and changes $\rho_t$. The sampler's
+  $\varepsilon(t)$ leaves $\rho_t$ unchanged and only changes how trajectories reach it. The two are chosen
+  independently.
+- **"Stochastic" does not mean an SDE is required.** Every interpolant, stochastic or not, has a deterministic ODE with
+  the same marginals.
+- **Time direction.** This note follows Albergo et al. in putting $\rho_0$ (noise) at $t = 0$ and the data at $t = 1$.
+  Diffusion models in the convention of Song et al. <Cite id="song2021" /> run the other way.
+- **Pathwise paths are not trajectories.** The drawn paths of the figure are values of the interpolant for fixed
+  $(\xvec_0, \xvec_1, \zvec)$. Trajectories of the ODE or SDE are different curves with the same distribution at each
+  time.

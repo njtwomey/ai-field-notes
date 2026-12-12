@@ -2,25 +2,164 @@
 title: 'Algorithm adaptation for multilabel learning'
 kind: concept
 summary: 'Adapted algorithms predict label sets directly instead of reducing to binary or multiclass tasks: ML-kNN counts labels among neighbours, multilabel trees use a summed entropy, and neural networks put one sigmoid per label under a binary or asymmetric loss.'
-tags: [classification, multi-label]
+tags: [classification, multi-label, worked-example]
 aliases: ['ML-kNN', 'multilabel k-nearest neighbours', 'Rank-SVM', 'BP-MLL', 'asymmetric loss for multilabel']
 requires: [binary-relevance-and-classifier-chains, k-nearest-neighbours]
-related: [decision-tree, focal-loss, surrogate-losses]
-references: []
-status: stub
-updated: 2026-10-17
+partOf: [multilabel-and-multioutput-prediction]
+related: [decision-tree, focal-loss, surrogate-losses, multilabel-evaluation, extreme-multilabel-classification]
+references: [zhang2014review, madjarov2012extensive, zhang2007mlknn, clare2001knowledge, elisseeff2001kernel, zhang2006bpmll, nam2014large, ridnik2021asymmetric]
+status: draft
+updated: 2026-12-05
 ---
 
+import { MlKnnPosterior } from './MlKnnPosterior'
+
 <Definition>
-To be written.
+**Algorithm adaptation** changes a learning algorithm so that it outputs a set of labels
+$\hat Y \subseteq \{1, \dots, L\}$ for each input, instead of transforming the multilabel problem into binary or
+multiclass problems for an unchanged learner <Cite id="zhang2014review" />. The main examples are ML-kNN, which turns
+the count of neighbours carrying each label into a posterior probability <Cite id="zhang2007mlknn" />; multilabel
+<NoteLink to="decision-tree">decision trees</NoteLink>, which split on a summed per-label entropy
+<Cite id="clare2001knowledge" />; ranking methods such as Rank-SVM and BP-MLL, which train scores so that every relevant
+label outranks every irrelevant one <Cite id="elisseeff2001kernel" /> <Cite id="zhang2006bpmll" />; and neural networks
+with one sigmoid output per label <Cite id="nam2014large" />.
 </Definition>
 
 ## Intuition
 
+A problem transformation such as <NoteLink to="binary-relevance-and-classifier-chains">binary relevance</NoteLink>
+treats the learner as a black box and the labels as separate tasks. Many learners have a natural multilabel version with
+one shared model. A nearest-neighbour method finds the neighbours once and reads all labels off them. A tree finds
+splits that separate all labels at once, so its leaves hold rows with similar label sets. A neural network shares its
+hidden layers across labels and differs only in the last layer. Sharing the expensive part of the model costs less than
+$L$ separate fits and lets rare labels borrow structure learnt from frequent ones.
+
+The adaptation also lets the method set its own decision rule. A plain $k$-nearest-neighbour vote predicts a label when
+most neighbours carry it. For a label carried by 4% of rows that rule almost never fires, though three neighbours out of
+ten with the label is already strong evidence. ML-kNN estimates, from the training data, how much evidence each count
+represents.
+
 ## Details
+
+**ML-kNN.** Fix $k$ and an additive smoothing count $s$ ($s = 1$ is Laplace
+smoothing). For each training row, find its $k$ nearest other training rows and let $c_j$ be how many of them carry
+label $j$, an integer from 0 to $k$. For each label, estimate from $n$ training rows:
+
+- the prior $\pi_j = P(y_j = 1) = (s + n_j)/(2s + n)$, where $n_j$ is the number of rows carrying label $j$;
+- the count likelihoods $e^{+}_j(c) = P(c_j = c \mid y_j = 1) = (s + n_{j,c}^{+}) / (s(k + 1) + n_j)$ and
+  $e^{-}_j(c) = P(c_j = c \mid y_j = 0) = (s + n_{j,c}^{-}) / (s(k + 1) + n - n_j)$, where $n_{j,c}^{+}$ and
+  $n_{j,c}^{-}$ count the rows with and without label $j$ whose neighbours include exactly $c$ carriers.
+
+For a new input, count $c_j$ among its $k$ nearest training rows and apply Bayes' rule:
+
+$$
+P(y_j = 1 \mid c_j)
+= \frac{\pi_j\, e^{+}_j(c_j)}{\pi_j\, e^{+}_j(c_j) + (1 - \pi_j)\, e^{-}_j(c_j)}.
+$$
+
+Predict label $j$ when the posterior is at least one half, and rank labels by it <Cite id="zhang2007mlknn" />. The
+neighbour search is shared by all labels; the per-label work is a table of $k + 1$ posteriors. ML-kNN still decides each
+label on its own count, so like binary relevance it models no dependence between labels.
+
+**Multilabel decision trees.** A classification tree chooses splits that reduce the entropy of the class. Clare and King
+replace it with the sum of the Bernoulli entropies of the labels,
+
+$$
+H(S) = -\sum_{j=1}^{L} \paren{p_j \log_2 p_j + (1 - p_j) \log_2 (1 - p_j)},
+$$
+
+where $p_j$ is the share of rows in node $S$ carrying label $j$ <Cite id="clare2001knowledge" />. A leaf predicts the
+labels carried by more than half its rows, or stores the label frequencies as scores. One tree serves all labels; a
+split that separates one group of labels well is shared by every label that depends on the same features. In a large
+experimental comparison, <NoteLink to="random-forest">random forests</NoteLink> of multilabel trees were among the best
+methods <Cite id="madjarov2012extensive" />.
+
+**Ranking methods.** Rank-SVM fits one linear score $f_j(\xvec) = \wvec_j\transpose\xvec + b_j$ per label and asks, for
+every training row $i$, every relevant label $k \in Y_i$ and every irrelevant label $l \notin Y_i$, that
+$f_k(\xvec_i) - f_l(\xvec_i) \ge 1 - \xi_{ikl}$ with slack $\xi_{ikl} \ge 0$, minimising $\sum_j \norm{\wvec_j}^2$ plus
+a penalty on the slacks <Cite id="elisseeff2001kernel" />. A second model predicts how many labels to keep, or where to
+cut the ranking. BP-MLL trains a neural network with the pairwise loss
+
+$$
+E_i = \frac{1}{\abs{Y_i}\,\abs{\bar Y_i}}
+\sum_{k \in Y_i} \sum_{l \in \bar Y_i} \exp\paren{-(f_k(\xvec_i) - f_l(\xvec_i))},
+$$
+
+where $\bar Y_i$ is the set of irrelevant labels <Cite id="zhang2006bpmll" />. Both target the ranking loss of
+<NoteLink to="multilabel-evaluation">multilabel evaluation</NoteLink>, the fraction of relevant–irrelevant pairs ordered
+wrongly. Both cost $O(\abs{Y_i}\,\abs{\bar Y_i})$ pairs per row, which grows as $L^2$.
+
+**Neural networks with independent sigmoids.** The usual modern choice is a network with $L$ output units, sigmoid
+$\sigma(z) = 1/(1 + e^{-z})$ on each, and the <Gloss name="bce">binary cross-entropy</Gloss> summed over labels:
+
+$$
+\ell(\zvec, \yvec) = -\sum_{j=1}^L \brack{y_j \log \sigma(z_j) + (1 - y_j) \log\paren{1 - \sigma(z_j)}}.
+$$
+
+This is binary relevance with a shared representation. Nam et al. show that it matches or beats BP-MLL's pairwise loss
+on large text collections, at cost linear in $L$ <Cite id="nam2014large" />. Omai's `multiLabelSoftMargin` computes this
+loss averaged over labels.
+
+**Asymmetric loss.** When each row carries a few of many labels, the negative terms dominate the cross-entropy and push
+all scores down. The asymmetric loss of Ridnik et al. weights the two terms differently. With $p = \sigma(z_j)$,
+focusing exponents $\gamma_+ \ge 0$ and $\gamma_- > \gamma_+$, and a margin $m \in [0, 1)$, it uses
+$-(1 - p)^{\gamma_+} \log p$ for a present label and $-p_m^{\gamma_-} \log(1 - p_m)$ for an absent one, with the shifted
+probability $p_m = \max(p - m, 0)$ <Cite id="ridnik2021asymmetric" />. Easy negatives get almost no weight, and
+negatives with $p < m$ get none, which also discounts absent labels that are really missing annotations. The positive
+term is the <NoteLink to="focal-loss">focal loss</NoteLink>.
 
 ## Worked example
 
+One label, $k = 3$ neighbours, smoothing $s = 1$ and $n = 20$ training rows, of which $n_j = 4$ carry the label. Each
+training row's three nearest other rows are found, and the carriers among them counted:
+
+| neighbours carrying the label, $c$ | 0 | 1 | 2 | 3 |
+| --- | --- | --- | --- | --- |
+| rows with the label, $n^{+}_{c}$ | 0 | 2 | 1 | 1 |
+| rows without the label, $n^{-}_{c}$ | 15 | 1 | 0 | 0 |
+
+1. **Prior.** $P(y = 1) = (1 + 4)/(2 + 20) = 0.227$ and $P(y = 0) = 0.773$.
+2. **Likelihoods.** Among carriers, $P(c \mid y = 1) = (1 + n^{+}_c)/(4 + 4)$, which gives $0.125, 0.375, 0.250, 0.250$
+   for $c = 0, 1, 2, 3$. Among non-carriers, $P(c \mid y = 0) = (1 + n^{-}_c)/(4 + 16)$, which gives
+   $0.80, 0.10, 0.05, 0.05$.
+3. **Posterior at $c = 1$.** The numerator is $0.227 \times 0.375 = 0.0852$, the other term
+   $0.773 \times 0.10 = 0.0773$, so $P(y = 1 \mid c = 1) = 0.0852/(0.0852 + 0.0773) = 0.524$.
+4. **The other counts.** The same computation gives $0.044$ at $c = 0$ and $0.595$ at both $c = 2$ and $c = 3$.
+
+ML-kNN predicts the label as soon as one of the three neighbours carries it, because in training a carrier among the
+neighbours almost never happened to a row without the label. A majority vote would wait for two carriers out of three.
+The posterior is the same at $c = 2$ and $c = 3$ because only one training row has each of those counts, and the
+smoothing count dominates both cells. Without smoothing ($s = 0$) the posterior at $c = 1$ would be
+$0.2 \times 0.5/(0.2 \times 0.5 + 0.8 \times 0.0625) = 0.667$.
+
+## Interactive: ML-kNN posteriors
+
+<MlKnnPosterior />
+
+With $k = 10$, 500 training rows and a rarest label at 5%, ML-kNN predicts label 4 once four of the ten neighbours carry
+it; a majority vote needs about half of them. The held-out F1 of that label rises from 0.10 to 0.24, macro F1 from 0.51
+to 0.60 and subset accuracy from 0.59 to 0.63. The posterior of label 4 is not monotone in $c$: it is 0.47 at $c = 2$
+and 0.21 at $c = 3$, because only five training rows have three carriers among their neighbours, and four of those five
+lack the label. With 2000 training rows the curve is smoother and the gap between the methods narrows.
+
 ## Assumptions
 
+- **Neighbourhoods carry label information.** ML-kNN works when rows with similar features have similar label sets under
+  the chosen distance. Standardise features first; the method inherits every assumption of
+  <NoteLink to="k-nearest-neighbours">k-nearest neighbours</NoteLink>.
+- **Labels decided separately.** ML-kNN and sigmoid networks with cross-entropy model each label's marginal probability.
+  They are suited to Hamming loss and per-label F1, not to subset accuracy when labels are strongly dependent.
+- **Enough rows per count.** The likelihood tables have $k + 1$ cells per label and class. A label with $n_j$ carriers
+  fills them with $n_j$ rows; with a rare label most cells are empty and the smoothing count sets the estimate.
+
 ## Pitfalls
+
+- **Large $k$ with rare labels.** Larger $k$ spreads the few carriers of a rare label over more cells. In the figure,
+  raising $k$ from 10 to 20 lowers the F1 of label 4 from 0.24 to 0.10.
+- **Reading the posterior as calibrated.** The posterior is estimated from leave-one-out counts on the training set and
+  smoothed. It ranks rows well but need not be calibrated, and it need not increase with the count.
+- **Pairwise losses at scale.** Rank-SVM and BP-MLL scale with the number of relevant–irrelevant label pairs. For
+  hundreds of labels or more, use per-label cross-entropy, or an asymmetric loss when negatives dominate.
+- **Treating missing labels as negatives.** In large label sets an absent label is often an unannotated one.
+  Cross-entropy penalises the model for predicting it. The asymmetric loss's margin, or propensity-scored metrics from
+  <NoteLink to="extreme-multilabel-classification">extreme multilabel classification</NoteLink>, reduce the damage.

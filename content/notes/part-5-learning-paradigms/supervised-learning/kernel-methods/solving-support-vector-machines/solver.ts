@@ -1,7 +1,11 @@
 /**
  * The linear soft-margin SVM of the worked example, solved two ways for the figures in this note: SMO with a recorded
- * trace (Platt's update, maximal-violating-pair selection) and an exact active-set solve for a chosen guess.
+ * trace (Platt's update, maximal-violating-pair selection) and an exact active-set solve for a chosen guess. The trace
+ * is written out rather than taken from the engine's `smoAlgorithm`: it follows the note's table step by step (ties to
+ * the lower index, Platt's bias after every step), which the engine's solver does not record.
  */
+import { solve as luSolve } from 'omai-engine/numerics/linalg'
+import { toFlat } from 'omai-engine/tensor'
 
 export type Point = [number, number]
 export type Status = 'zero' | 'free' | 'bound'
@@ -217,7 +221,10 @@ export function activeSet(x: Point[], y: number[], C: number, status: Status[]):
       ? { ok: false, reason: 'No point is free, so b is not fixed by any equation. Mark one point free.' }
       : { ok: false, reason: `Σ αᵢyᵢ = ${fmt(-rhs)} ≠ 0 with no free α to correct it, so the guess is infeasible.` }
   }
-  const sol = gauss(A)
+  const sol = solveSystem(
+    A.map((r) => r.slice(0, m)),
+    A.map((r) => r[m]),
+  )
   if (!sol) return { ok: false, reason: 'The KKT system is singular for this guess (for example, identical points).' }
   const alpha = [...fixed]
   F.forEach((t, c) => (alpha[t] = sol[c]))
@@ -237,22 +244,17 @@ function fmt(v: number) {
   return Number(v.toFixed(3)).toString()
 }
 
-/** Gaussian elimination with partial pivoting on an augmented matrix; null if singular. */
-function gauss(M: number[][]): number[] | null {
-  const A = M.map((r) => [...r])
-  const n = A.length
-  for (let c = 0; c < n; c++) {
-    let p = c
-    for (let r = c + 1; r < n; r++) if (Math.abs(A[r][c]) > Math.abs(A[p][c])) p = r
-    if (Math.abs(A[p][c]) < 1e-10) return null
-    ;[A[c], A[p]] = [A[p], A[c]]
-    for (let r = 0; r < n; r++) {
-      if (r === c) continue
-      const f = A[r][c] / A[c][c]
-      for (let k = c; k <= n; k++) A[r][k] -= f * A[c][k]
-    }
+/**
+ * The solution of M x = rhs by the engine's LU solve, or null when M is singular. LU throws only for an exactly singular
+ * matrix, so a numerically singular one (identical points, say) is caught by the size of its solution.
+ */
+function solveSystem(M: number[][], rhs: number[]): number[] | null {
+  try {
+    const x = toFlat(luSolve(M, rhs))
+    return x.every((v) => Number.isFinite(v) && Math.abs(v) < 1e8) ? x : null
+  } catch {
+    return null
   }
-  return A.map((r, i) => r[n] / r[i])
 }
 
 /** Where a point lies relative to the margin, from y f(x). */

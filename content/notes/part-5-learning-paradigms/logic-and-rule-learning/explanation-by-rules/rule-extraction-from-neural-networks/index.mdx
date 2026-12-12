@@ -2,27 +2,215 @@
 title: 'Rule extraction from neural networks'
 kind: technique
 summary: 'Rule extraction turns a trained network into rules. Decompositional methods read rules from units'' weights and activations; pedagogical methods such as TREPAN query the network on sampled inputs and fit a tree or rules to its answers, judged by fidelity.'
-tags: [logic, rule-learning, interpretability]
+tags: [logic, rule-learning, interpretability, worked-example]
 aliases: ['TREPAN', 'pedagogical rule extraction', 'decompositional rule extraction']
 requires: [explanation-by-rules, multilayer-perceptron]
-related: [rules-from-decision-trees]
-references: []
-status: stub
-updated: 2026-10-17
+related:
+  [
+    rules-from-decision-trees,
+    rule-extraction-from-tree-ensembles,
+    knowledge-distillation,
+    decision-tree,
+    kernel-density-estimation,
+    neuro-symbolic-learning,
+  ]
+references:
+  [
+    andrews1995,
+    craven1994,
+    craven1996trepan,
+    towell1993,
+    towell1994,
+    fu1994,
+    zilke2016deepred,
+    guidotti2018survey,
+  ]
+status: draft
+updated: 2026-12-05
 ---
 
+import { QueryExtraction } from './QueryExtraction'
+
 <Definition>
-To be written.
+**Rule extraction** from a trained neural network produces a set of if-then rules, or a
+<NoteLink to="decision-tree">decision tree</NoteLink>, that reproduces the network's predictions. **Decompositional**
+methods read rules from the weights and activations of individual units and combine them layer by layer. **Pedagogical**
+methods treat the network as a black box: they query it on inputs, record its answers and learn rules from the labelled
+queries. **Eclectic** methods mix the two <Cite id="andrews1995" />. Extracted rules are judged by their **fidelity**,
+the share of inputs on which they agree with the network, as well as by their accuracy and size.
 </Definition>
 
 ## Problem
 
+A trained <NoteLink to="multilayer-perceptron">multilayer perceptron</NoteLink> computes its output through hundreds or
+millions of weighted sums and nonlinearities. No single weight states a condition a person can check. A clinician, an
+auditor or a domain expert who wants to know when the network predicts a class needs that knowledge as conditions on the
+inputs: "if the heart rate exceeds 140 and the patient is over 60, predict high risk". Rules in that form can be checked
+against domain knowledge, edited and tested, and they expose a network that has learned a spurious condition.
+
+The rules are an <NoteLink to="explanation-by-rules">explanation by rules</NoteLink> of the network: they describe what
+the network computes, not what the data say. A <NoteLink to="decision-lists-and-rule-sets">rule set</NoteLink> that
+agrees with the network on 98% of inputs is a faithful description even when the network itself is wrong on 10% of them.
+Two routes lead to such rules. The first opens the network and turns each unit into a logical condition on its inputs.
+The second asks the network for its answers and learns rules that reproduce them, as a student learns from a teacher.
+
 ## Mechanism
+
+### Decompositional extraction: rules from units
+
+Decompositional methods assume each unit behaves like a threshold gate. A unit with weights $\wvec$, bias $b$ and a
+sigmoid or step activation is "on" when its net input $z = \wvec\transpose \xvec + b$ is positive. With binary inputs
+$x_j \in \set{0, 1}$, a conjunction of literals fixes some inputs and leaves the others free. The conjunction
+**guarantees** that the unit is on when the net input is positive for every setting of the free inputs. The worst
+setting gives each free input its smaller contribution, $\min(0, w_j)$, so a set $L$ of fixed inputs with values
+$x_j = v_j$ guarantees activation exactly when
+
+$$
+b + \sum_{j \in L} w_j v_j + \sum_{j \notin L} \min(0, w_j) > 0.
+$$
+
+The **subset algorithm** (also called KT) searches the sets $L$ for those that satisfy the inequality and keeps the
+minimal ones, since a superset of a sufficient set adds nothing <Cite id="fu1994" />. The rules for each hidden unit are
+written in terms of the inputs. The rules for each output unit are written in terms of the hidden units. Substituting
+the hidden-unit rules into the output rules gives rules on the inputs.
+
+The search over subsets grows as $2^{d}$ for a unit with $d$ inputs, or $3^{d}$ when each input can appear positive,
+negated or not at all. **M-of-N** extraction shrinks it by clustering a unit's weights into groups of nearly equal value
+and retraining the bias with the groups tied. A group of $N$ equal weights then gives a rule of the form "if at least
+$M$ of these $N$ conditions hold", one condition per group instead of one per subset <Cite id="towell1993" />. M-of-N
+rules were designed for knowledge-based networks, whose initial weights encode a rule base and whose training refines it
+<Cite id="towell1994" />.
+
+Deep networks with real-valued inputs break the threshold-gate assumption. DeepRED extends decompositional extraction to
+several hidden layers: for each output it fits a decision tree that predicts the output from the last hidden layer, then
+describes each split of that tree by a tree on the layer below, down to the inputs, and merges the resulting
+intermediate rules <Cite id="zilke2016deepred" />. The number of intermediate rules and the time to merge them grow
+quickly with depth.
+
+### Pedagogical extraction: rules from queries
+
+Pedagogical methods treat extraction as <NoteLink to="supervised-learning">supervised learning</NoteLink>. The network
+$f$ is an **oracle**: any input $\xvec$ can be sent to it and its answer $f(\xvec)$ recorded. Any rule or tree learner
+fitted to pairs $(\xvec, f(\xvec))$ learns a description of $f$. Craven and Shavlik framed this as learning with
+**membership queries**: the extractor may choose the inputs it asks about <Cite id="craven1994" />.
+
+The training rows alone are a poor sample. Deep in a tree, a node is reached by few training rows, and its split is
+chosen on almost no evidence. Queries fix that, because the extractor can generate as many inputs as it needs in any
+region. **TREPAN** grows a tree by this principle <Cite id="craven1996trepan" />:
+
+1. **Input model.** TREPAN fits one density per feature to the training rows: a
+   <NoteLink to="kernel-density-estimation">kernel density estimate</NoteLink> for a continuous feature, the empirical
+   frequencies for a discrete one. Queries draw each feature independently from its density.
+2. **Node sampling.** Before choosing a split at a node, TREPAN makes sure the node holds at least $S_{\min}$ examples
+   (1000 in the paper). Training rows that reach the node count; the rest are queries drawn from the input model under
+   the constraints on the path to the node, and labelled by the network.
+3. **Splits.** Each split is an m-of-n test on the features, found by hill climbing from the best single-feature split.
+4. **Best-first growth.** TREPAN expands next the node with the largest $\text{reach}(n)\,(1 - \text{fidelity}(n))$, the
+   share of inputs that reach node $n$ times the share there on which the node's class disagrees with the network.
+5. **Stopping.** A node becomes a leaf when one class holds a share of at least $1 - \epsilon$ of its examples with
+   confidence $1 - \delta$ ($\epsilon = \delta = 0.05$), and the tree stops at a size limit on internal nodes.
+
+On four data sets with single-hidden-layer networks, TREPAN's trees agreed with the networks on 86% to 96% of test rows,
+with higher fidelity than trees learned from the training rows alone <Cite id="craven1996trepan" />.
+
+### Eclectic extraction
+
+Eclectic methods use the network's internals to guide a pedagogical search: weights to choose which features a query
+varies, or hidden activations as extra features for the rule learner <Cite id="andrews1995" />. They inherit the access
+requirement of decompositional methods and the fidelity measurement of pedagogical ones.
 
 ## Worked example
 
+A network has three binary inputs $x_1, x_2, x_3 \in \set{0, 1}$, two hidden units and one output, all with step
+activations (a unit is on when its net input is positive):
+
+$$
+\begin{aligned}
+h_1 &= \indicator[4x_1 + 4x_2 - 2x_3 - 5 > 0], \\
+h_2 &= \indicator[-3x_1 + x_2 + 5x_3 - 3.5 > 0], \\
+y &= \indicator[6h_1 + 6h_2 - 3 > 0].
+\end{aligned}
+$$
+
+**Rules for $h_1$.** A free input contributes $\min(0, w_j)$ in the worst case: $0$ for $x_1$ and $x_2$, $-2$ for $x_3$.
+No single literal suffices: $x_1 = 1$ alone gives $4 + 0 - 2 - 5 = -3$. The pair $x_1 = 1, x_2 = 1$ gives
+$4 + 4 - 2 - 5 = 1 > 0$. The pair $x_1 = 1, x_3 = 0$ gives $4 + 0 + 0 - 5 = -1$, and $x_2 = 1, x_3 = 0$ gives $-1$ too.
+The only minimal sufficient set is $\set{x_1, x_2}$, so $h_1 \leftarrow x_1 \wedge x_2$.
+
+**Rules for $h_2$.** The worst case of a free input is $-3$ for $x_1$ and $0$ for $x_2$ and $x_3$. The literal $x_3 = 1$
+alone gives $-3 + 0 + 5 - 3.5 = -1.5$. Adding $x_2 = 1$ gives $-3 + 1 + 5 - 3.5 = -0.5$, still negative. Adding
+$x_1 = 0$ instead gives $0 + 0 + 5 - 3.5 = 1.5 > 0$. The pair $x_2 = 1, x_1 = 0$ gives $1 - 3.5 = -2.5$. The only
+minimal sufficient set is $\set{\neg x_1, x_3}$, so $h_2 \leftarrow \neg x_1 \wedge x_3$.
+
+**Rules for $y$.** Both hidden weights are $6$ and the bias is $-3$. The literal $h_1 = 1$ alone gives
+$6 + 0 - 3 = 3 > 0$, and $h_2 = 1$ alone gives $3$ too. So $y \leftarrow h_1$ and $y \leftarrow h_2$.
+
+**Substitution.** Replacing each hidden unit by its rule gives
+
+$$
+y \leftarrow x_1 \wedge x_2, \qquad y \leftarrow \neg x_1 \wedge x_3.
+$$
+
+Checking all $2^3 = 8$ inputs confirms that these two rules fire exactly when the network outputs 1, so their fidelity
+is 1. A pedagogical extractor reaches the same two rules here by querying all 8 inputs and fitting a rule learner to the
+answers. The two routes diverge as the network grows. The decompositional search examined $3^3 = 27$ candidate literal
+sets per hidden unit; a unit with 100 binary inputs has $3^{100} \approx 5 \times 10^{47}$. A pedagogical extractor
+cannot enumerate a continuous input space and must sample it, so its rules are only as good as its input model.
+
+## Pedagogical extraction on two moons
+
+The figure applies the pedagogical recipe in its simplest form to a network with two hidden layers trained on a few
+noisy two-moons points. It draws one pool of queries from a kernel density model of the training inputs, labels the
+queries and the training rows with the network, and grows a CART tree of fixed depth on them. TREPAN's node-by-node
+sampling, m-of-n splits and best-first growth are left out, so the figure isolates the effect of the queries.
+
+<QueryExtraction />
+
+With the default settings (60 training rows, depth 6, TREPAN's per-feature densities), the tree grown on the 60 training
+rows agrees with the network on about 88% of fresh draws from the data distribution. With 800 queries it agrees on about
+93%, and with 6400 queries on about 95%. Fidelity over the whole window rises from 85% to 95%, because the per-feature
+queries cover the corners of the box that the data never reach. The joint density keeps its queries near the moons and
+gives similar fidelity on the data.
+
 ## Cost
+
+Decompositional extraction needs no data but full access to the weights. Its cost is exponential in the fan-in of a
+unit, $\mathcal{O}(3^{d})$ candidate sets for a unit with $d$ binary inputs, and the substitution step multiplies the
+rule counts of successive layers. M-of-N clustering and limits on rule length make it practical for units with tens of
+inputs, not thousands.
+
+Pedagogical extraction costs one forward pass of the network per query plus the cost of the rule learner. TREPAN draws
+up to $S_{\min}$ queries at every node it expands, so a tree with $k$ internal nodes costs about $k\,S_{\min}$ forward
+passes, independent of the network's size and architecture.
 
 ## Trade-offs
 
+| Property                 | Decompositional                    | Pedagogical                             |
+| ------------------------ | ---------------------------------- | --------------------------------------- |
+| Access needed            | weights and activations            | the network's predictions only          |
+| Architectures            | threshold-like units, small fan-in | any model, including non-networks       |
+| Inputs                   | binary or discretised              | any type the input model can sample     |
+| Guarantee                | exact when units saturate          | fidelity estimated on samples           |
+| Rules follow the network | unit by unit                       | only through its input-output behaviour |
+
+Decompositional rules show how the network reaches its answer, unit by unit, which helps when the goal is to refine the
+network's knowledge <Cite id="towell1993" />. Pedagogical rules describe only what the network outputs, which is what an
+explanation of its behaviour needs, and they apply unchanged to any black box <Cite id="guidotti2018survey" />. The same
+principle underlies <NoteLink to="knowledge-distillation">knowledge distillation</NoteLink>, in which a small network
+learns from a large network's outputs; rule extraction distils into a rule set or tree instead.
+
 ## Pitfalls
+
+- **Fidelity measured where the queries came from.** A tree fitted to queries from an input model is scored well on more
+  draws from the same model. Fidelity on inputs from the deployment distribution can be lower, and is the number that
+  matters.
+- **Independent marginals leave the data manifold.** TREPAN's per-feature densities ignore the dependence between
+  features, so many queries fall where no real input lies. The network's answers there are unconstrained by data, and
+  the tree spends splits describing them.
+- **Saturation assumed but not checked.** Decompositional rules are exact only if every hidden unit is near 0 or 1 on
+  the inputs that matter. A sigmoid unit with net input near 0 makes a rule fire for inputs on which the network does
+  not.
+- **Average fidelity hides local disagreement.** A tree with 95% fidelity can disagree with the network on most inputs
+  of a small but important region. Fidelity per leaf or per class shows where the rules fail.
+- **Rules reproduce the network's errors.** High fidelity and low accuracy together mean the rules describe a wrong
+  model faithfully, which is the purpose of an explanation and not a defect of the extraction.

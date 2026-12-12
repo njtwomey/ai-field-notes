@@ -1,22 +1,22 @@
 ---
 title: 'Programmatic weak supervision'
 kind: overview
-summary: 'Labelling training data with programs instead of annotators: labelling functions that vote or abstain, label models that estimate their accuracies from agreements alone (data programming, MeTaL, FlyingSquid), Snorkel, production systems and the WRENCH benchmark.'
+summary: 'Labelling training data with programs instead of annotators: labelling functions such as keyword rules, knowledge-base lookups and language-model prompts vote or abstain, and a label model (data programming, MeTaL, FlyingSquid) estimates their accuracies from agreements alone.'
 tags: [weak-supervision, data-labelling, label-models]
 aliases: []
 requires: [weak-supervision]
 related: [positive-unlabelled-and-partial-labels, learning-with-noisy-labels, dawid-skene-model]
 references: [ratner2016, zhang2022survey]
 status: draft
-updated: 2026-10-12
+updated: 2026-12-11
 ---
 
 <Definition>
 **Programmatic weak supervision** replaces hand-labelling of a training set with labelling functions: short programs,
 heuristics, pattern matches, knowledge-base lookups or model outputs that each vote for a label or abstain. A **label
-model** estimates how accurate each function is, without any ground truth, and combines their votes into a
-probabilistic label per example. An **end model** is then trained on those labels and generalises beyond the
-functions' coverage <Cite id="ratner2016" />.
+model** estimates how accurate each function is, without any ground truth, and combines their votes into a probabilistic
+label per example. An **end model** is then trained on those labels and generalises beyond the functions' coverage
+<Cite id="ratner2016" />.
 </Definition>
 
 ## What it is for
@@ -36,27 +36,49 @@ correlations of the functions: pseudolikelihood with structure learning, matrix 
 the votes (MeTaL), and a closed-form solution from triplets of functions (FlyingSquid). The same idea underlies the
 <NoteLink to="dawid-skene-model" /> for crowd annotators.
 
+**Where the votes come from.** A labelling function can be a keyword rule, a regular expression, a lookup in an external
+database, or a prompt to a model. <NoteLink to="distant-supervision" /> is the oldest source at scale: every sentence
+that mentions two entities related in a knowledge base is labelled with their relation, and multiple-instance learners
+over the sentences of each entity pair absorb the sentences that mention the pair without expressing the relation.
+<NoteLink to="labelling-with-language-models" /> treats a prompted <Gloss name="language-model" /> as a labelling
+function written in natural language. Prompts to one model share errors, so the label model must be told about the
+dependence or learn it.
+
 **A system around the model.** <NoteLink to="snorkel" /> is the first end-to-end system: users write labelling
 functions, Snorkel fits the label model and trains a discriminative end model on its probabilistic labels.
 <NoteLink to="weak-supervision-in-production" /> describes later systems that generate labelling functions, learn
-augmentations, monitor critical slices of data, and use prompted <Gloss name="language-model">language models</Gloss> as
-labelling functions.
+augmentations, monitor critical slices of data, and use prompted language models as labelling functions.
 
 **Measuring what works.** <NoteLink to="weak-supervision-benchmarks" /> reports the WRENCH benchmark: no label model
 wins on every dataset, majority vote is a strong baseline, and the quality of the labelling functions matters more than
 the choice of label model <Cite id="zhang2021wrench" />.
 
+## Coverage and overlap: a worked number
+
+A label model learns only from items on which two or more functions vote. Take three independent functions, each voting
+on 30% of items. The share of items with at least one vote is $1 - 0.7^3 = 0.657$. The share with at least two votes is
+$3 \times 0.3^2 \times 0.7 + 0.3^3 = 0.189 + 0.027 = 0.216$. So a third of the items get no label at all, and only about
+a fifth carry information about the functions' accuracies. The end model labels the uncovered third from its features,
+one reason programmatic supervision trains an end model rather than stopping at the label model.
+
 ## How the notes fit together
 
-- Start with <NoteLink to="data-programming">data programming</NoteLink>, then
-  <NoteLink to="label-model-estimation">label model estimation</NoteLink>.
-- <NoteLink to="snorkel" /> puts the two together as a system. The production and benchmark
-  case studies come last.
+- Start with <NoteLink to="data-programming">data programming</NoteLink>: labelling functions, the label matrix, and why
+  agreements identify accuracies.
+- <NoteLink to="label-model-estimation">Label model estimation</NoteLink> depends on it and gives the estimators used in
+  practice, including those for correlated functions.
+- <NoteLink to="snorkel" /> puts the two together as a system.
+- <NoteLink to="distant-supervision">Distant supervision</NoteLink> and
+  <NoteLink to="labelling-with-language-models">labelling with language models</NoteLink> are two sources of labelling
+  functions, each with its own error structure: mentions that do not express a fact, and prompts that err together.
+- The production and benchmark case studies come last.
 
 ## Prerequisites and next steps
 
 The notes assume the settings of <NoteLink to="weak-supervision">weak supervision</NoteLink>, basic probability, and
 <NoteLink to="expectation-maximisation">expectation–maximisation</NoteLink> for the label models fitted by likelihood.
+<NoteLink to="prompting" /> is the background for labelling with language models, and
+<NoteLink to="multiple-instance-learning" /> for the bag-level learners of distant supervision.
 
 Programmatic labels are one kind of inaccurate supervision. <NoteLink to="dawid-skene-model" /> and
 <NoteLink to="learning-from-crowds">learning from crowds</NoteLink> handle noisy human annotators, and

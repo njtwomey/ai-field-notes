@@ -1,37 +1,33 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+
+type Mode = 'spectral_signatures' | 'atmospheric_scattering' | 'temporal_compositing'
+
+const MODES: { value: Mode; label: string }[] = [
+  {
+    value: 'spectral_signatures',
+    label: 'Spectral Signatures: Vegetation Red Edge, Soil & Water Reflectance (Rouse 1974)',
+  },
+  {
+    value: 'atmospheric_scattering',
+    label: 'Atmospheric Correction: Rayleigh Scattering Path Radiance ~ lambda^(-4) (Drusch 2012)',
+  },
+  {
+    value: 'temporal_compositing',
+    label: 'Seasonal Phenology: NDVI Time-Series Profile vs Cloud Masking Composites',
+  },
+]
 
 export function RemoteSensingImageryVisualizer() {
-  const state = useFigureState({
-    mode: choice<'spectral_signatures' | 'atmospheric_scattering' | 'temporal_compositing'>(
-      [
-        {
-          value: 'spectral_signatures',
-          label: 'Spectral Signatures: Vegetation Red Edge, Soil & Water Reflectance (Rouse 1974)',
-        },
-        {
-          value: 'atmospheric_scattering',
-          label: 'Atmospheric Correction: Rayleigh Scattering Path Radiance ~ lambda^(-4) (Drusch 2012)',
-        },
-        {
-          value: 'temporal_compositing',
-          label: 'Seasonal Phenology: NDVI Time-Series Profile vs Cloud Masking Composites',
-        },
-      ],
-      'spectral_signatures',
-      { label: 'remote sensing analysis' },
-    ),
-    param1: slider(1, 4, 1, {
-      step: 1,
-      label: 'land cover target (1=Vegetation, 2=Soil, 3=Water, 4=Snow) / aerosol optical depth / DOY scale',
-    }),
-    param2: slider(10, 100, 50, {
-      step: 10,
-      label: 'vegetation canopy density (%) / solar zenith angle theta_s / cloud cover threshold (%)',
-    }),
+  const { values, set } = useParams({
+    mode: 'spectral_signatures' as Mode,
+    param1: 1,
+    param2: 50,
   })
 
-  const { mode, param1, param2 } = state
+  const { mode, param1, param2 } = values
 
   const results = useMemo(() => {
     if (mode === 'spectral_signatures') {
@@ -165,53 +161,86 @@ export function RemoteSensingImageryVisualizer() {
     }
   }, [mode, param1, param2])
 
-  const axisX = useAxis({ label: results.axisXLabel, range: results.xRange })
-  const axisY = useAxis({ label: results.axisYLabel, range: results.yRange })
+  const t = useTokens()
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name:
+                mode === 'spectral_signatures'
+                  ? 'Target Surface Reflectance Signature (%)'
+                  : mode === 'atmospheric_scattering'
+                    ? 'Atmospheric Path Radiance Fraction (%)'
+                    : 'Raw Instantaneous Observations (Cloud Distorted NDVI x100)',
+              x: results.x,
+              y: results.y1,
+              colour: t.tab0,
+              width: 2.5,
+            },
+            {
+              name:
+                mode === 'spectral_signatures'
+                  ? 'Reference Bare Soil Reflectance Signature (%)'
+                  : mode === 'atmospheric_scattering'
+                    ? 'Rayleigh Relative Scattering Magnitude (Scaled)'
+                    : 'Cloud-Masked Best-Pixel Temporal Composite (Clean NDVI x100)',
+              x: results.x,
+              y: results.y2,
+              colour: t.tab1,
+              width: 2.0,
+              dash: 'dashed',
+            },
+          ]),
+          points([{ name: 'Evaluated Bands / Dates', x: results.x, y: results.y1, colour: t.tab0, size: 7 }]),
+        ],
+        {
+          figure: fig,
+          title: 'Multispectral Reflectance Signatures and Radiometric Corrections',
+          x: { label: results.axisXLabel, limits: results.xRange },
+          y: { label: results.axisYLabel, limits: results.yRange },
+        },
+      ),
+    [results, mode, t],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Remote Sensing Imagery: Spectral Profiles, Atmospheric Scattering, and Seasonal Phenology"
-      state={state}
-      hoverReadout={false}
-      readouts={
+      controls={
         <>
-          <Readout label="Target Condition" value={results.stat1} />
-          <Readout label="Primary Index / Band" value={results.stat2} />
-          <Readout label="Secondary Diagnostic" value={results.stat3} />
-          <Readout label="Remote Sensing Insight" value={results.insight} />
+          <Select label="remote sensing analysis" value={mode} options={MODES} onChange={(v) => set({ mode: v })} />
+          <NumberField
+            label="land cover target (1=Vegetation, 2=Soil, 3=Water, 4=Snow) / aerosol optical depth / DOY scale"
+            value={param1}
+            onChange={(v) => set({ param1: v })}
+            min={1}
+            max={4}
+            step={1}
+            integer
+          />
+          <NumberField
+            label="vegetation canopy density (%) / solar zenith angle theta_s / cloud cover threshold (%)"
+            value={param2}
+            onChange={(v) => set({ param2: v })}
+            min={10}
+            max={100}
+            step={10}
+            integer
+          />
         </>
       }
+      readouts={[
+        { label: 'Target Condition', value: results.stat1 },
+        { label: 'Primary Index / Band', value: results.stat2 },
+        { label: 'Secondary Diagnostic', value: results.stat3 },
+        { label: 'Remote Sensing Insight', value: results.insight },
+      ]}
     >
-      <Plot x={axisX} y={axisY} title="Multispectral Reflectance Signatures and Radiometric Corrections">
-        <Curve
-          name={
-            mode === 'spectral_signatures'
-              ? 'Target Surface Reflectance Signature (%)'
-              : mode === 'atmospheric_scattering'
-                ? 'Atmospheric Path Radiance Fraction (%)'
-                : 'Raw Instantaneous Observations (Cloud Distorted NDVI x100)'
-          }
-          x={results.x}
-          y={results.y1}
-          slot={0}
-          width={2.5}
-        />
-        <Curve
-          name={
-            mode === 'spectral_signatures'
-              ? 'Reference Bare Soil Reflectance Signature (%)'
-              : mode === 'atmospheric_scattering'
-                ? 'Rayleigh Relative Scattering Magnitude (Scaled)'
-                : 'Cloud-Masked Best-Pixel Temporal Composite (Clean NDVI x100)'
-          }
-          x={results.x}
-          y={results.y2}
-          slot={1}
-          dashed
-          width={2.0}
-        />
-        <Points name="Evaluated Bands / Dates" x={results.x} y={results.y1} slot={0} size={7} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

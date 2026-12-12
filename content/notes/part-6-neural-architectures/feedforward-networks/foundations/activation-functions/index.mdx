@@ -3,12 +3,12 @@ title: Activation functions
 kind: concept
 summary: 'An activation function $\phi$ is the fixed nonlinearity applied to each pre-activation of a neural network. Its derivative $\phi''$ scales each gradient passing back through it, so where $\phi''$ is near zero (saturation) learning stalls. ReLU, GELU and SiLU avoid saturation for positive inputs.'
 tags: [neural-networks, deep-learning, activation-functions, gradients, worked-example]
-aliases: [activation function, nonlinearity, ReLU, rectified linear unit, leaky ReLU, ELU, GELU, SiLU, Swish, softplus, tanh, sigmoid activation, saturation, dying ReLU]
+aliases: [activation function, nonlinearity, ReLU, rectified linear unit, leaky ReLU, ELU, GELU, SiLU, Swish, Mish, softplus, tanh, sigmoid activation, saturation, dying ReLU, dead units]
 requires: [multilayer-perceptron, derivative]
-related: [logistic-regression, weight-initialisation, vanishing-and-exploding-gradients]
-references: [goodfellow2016, lecun1998, nair2010, glorot2011, hendrycks2016, elfwing2018, ramachandran2017]
+related: [logistic-regression, weight-initialisation, vanishing-and-exploding-gradients, gated-feed-forward-layers]
+references: [goodfellow2016, leshno1993, lecun1998, nair2010, glorot2011, maas2013, clevert2016, hendrycks2016, elfwing2018, ramachandran2017, misra2019mish, lu2019dying]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-11
 ---
 
 import { ActivationExplorer } from './ActivationExplorer'
@@ -90,7 +90,7 @@ gradient for $x < 0$:
   activation towards zero.
 - **Softplus**: $\phi(x) = \log(1 + e^x)$, a smooth ReLU. Its derivative is $\sigma(x)$.
 
-## GELU and SiLU
+## GELU, SiLU and Mish
 
 The **Gaussian error linear unit** weights the input by the standard normal cdf $\Phi$ <Cite id="hendrycks2016" />:
 
@@ -113,8 +113,30 @@ $$
 \mathrm{SiLU}'(x) = \sigma(x) + x\,\sigma(x)\paren{1 - \sigma(x)} = \sigma(x)\paren{1 + x\paren{1 - \sigma(x)}}.
 $$
 
-Its minimum is $-0.278$ at $x = -1.278$. Both GELU and SiLU are non-monotonic, and both have derivatives slightly above
-1 for moderate positive inputs (maxima $1.129$ and $1.100$). They are the usual activations in transformers.
+Its minimum is $-0.278$ at $x = -1.278$.
+
+**Mish** gates the input by the hyperbolic tangent of the softplus <Cite id="misra2019mish" />:
+
+$$
+\mathrm{Mish}(x) = x \tanh\paren{\mathrm{sp}(x)}, \qquad \mathrm{sp}(x) = \log(1 + e^x).
+$$
+
+Differentiating the product, with $\mathrm{sp}'(x) = \sigma(x)$ and $\tanh' = 1 - \tanh^2$,
+
+$$
+\mathrm{Mish}'(x) = \tanh\paren{\mathrm{sp}(x)} + x\,\sigma(x)\paren{1 - \tanh^2\paren{\mathrm{sp}(x)}}.
+$$
+
+At $x = 0$ the second term vanishes and $\mathrm{Mish}'(0) = \tanh(\log 2) = (4 - 1)/(4 + 1) = 0.6$, using
+$\tanh(\log a) = (a^2 - 1)/(a^2 + 1)$. At $x = 1$, $\mathrm{sp}(1) = 1.3133$ and
+$\mathrm{Mish}(1) = \tanh(1.3133) = 0.865$, against $\mathrm{SiLU}(1) = 0.731$ and $\mathrm{GELU}(1) = 0.841$. Its
+minimum is $-0.309$ at $x = -1.192$ and its largest derivative $1.089$ at $x = 1.491$.
+
+GELU, SiLU and Mish are all non-monotonic, and all have derivatives slightly above 1 for moderate positive inputs
+(maxima $1.129$, $1.100$ and $1.089$). GELU and SiLU are the usual activations in transformers. In current transformer
+feed-forward blocks SiLU and GELU most often appear inside a gate, as in SwiGLU and GeGLU, which multiply an activated
+projection by a second linear projection; see <NoteLink to="gated-feed-forward-layers">gated feed-forward
+layers</NoteLink>.
 
 ## Summary of properties
 
@@ -127,6 +149,58 @@ Its minimum is $-0.278$ at $x = -1.278$. Both GELU and SiLU are non-monotonic, a
 | ELU        | $(-1, \infty)$       | 1          | 1               | $x \to -\infty$      |
 | GELU       | $[-0.170, \infty)$   | 1/2        | 1.129           | $x \to -\infty$      |
 | SiLU       | $[-0.278, \infty)$   | 1/2        | 1.100           | $x \to -\infty$      |
+| Mish       | $[-0.309, \infty)$   | 0.6        | 1.089           | $x \to -\infty$      |
+
+## Derivatives
+
+The table lists each derivative in closed form and evaluated at $x = -3, -1, 1, 3$ (leaky ReLU with $\alpha = 0.01$).
+The values were computed by automatic differentiation with the same engine functions the figure uses.
+
+| Activation | $\phi'(x)$                                                  | $-3$    | $-1$    | $1$    | $3$    |
+| ---------- | ----------------------------------------------------------- | ------- | ------- | ------ | ------ |
+| sigmoid    | $\sigma(x)\paren{1 - \sigma(x)}$                            | 0.0452  | 0.1966  | 0.1966 | 0.0452 |
+| tanh       | $1 - \tanh^2 x$                                             | 0.0099  | 0.4200  | 0.4200 | 0.0099 |
+| ReLU       | $1$ if $x > 0$, else $0$                                    | 0       | 0       | 1      | 1      |
+| leaky ReLU | $1$ if $x > 0$, else $\alpha$                               | 0.01    | 0.01    | 1      | 1      |
+| ELU        | $1$ if $x > 0$, else $e^x$                                  | 0.0498  | 0.3679  | 1      | 1      |
+| GELU       | $\Phi(x) + x\,\varphi(x)$                                   | −0.0119 | −0.0833 | 1.0833 | 1.0119 |
+| SiLU       | $\sigma(x)\paren{1 + x\paren{1 - \sigma(x)}}$               | −0.0881 | 0.0723  | 0.9277 | 1.0881 |
+| Mish       | $\tanh \mathrm{sp}(x) + x\,\sigma(x)\,\mathrm{sech}^2 \mathrm{sp}(x)$ | −0.0934 | 0.0592  | 1.0490 | 1.0211 |
+
+The derivatives of the bounded activations are symmetric about zero, and at $\abs{x} = 3$ they pass under 5% of
+the gradient. The ReLU family passes exactly 1 on the positive side. GELU, SiLU and Mish pass slightly more than 1 at
+moderate positive inputs and a small negative factor at moderate negative inputs, so a gradient through them can change
+sign.
+
+## Dead units in practice
+
+A ReLU unit is **dead** on a dataset when its pre-activation is negative for every example, so its output and its
+gradient are zero everywhere and no update can revive it. Deep networks of ReLUs die completely with probability
+tending to 1 as depth grows at fixed width under symmetric initialisations <Cite id="lu2019dying" />. In wide, shallow
+networks the effect is partial and depends on the training run.
+
+**Worked example: counting dead units.** A network with layers $[2, 64, 64, 1]$, ReLU hidden units and the engine's
+default initialisation is trained for 200 full-batch epochs on 200 points of the two-moons dataset with binary
+cross-entropy. After training, each hidden unit is evaluated on all 200 inputs and counted as dead if it outputs 0 on
+every one.
+
+| Optimiser and learning rate | Dead in layer 1 (of 64) | Dead in layer 2 (of 64) | Final loss |
+| --------------------------- | ----------------------- | ----------------------- | ---------- |
+| at initialisation           | 10                      | 14                      |            |
+| SGD, 0.1                    | 10                      | 21                      | 0.246      |
+| SGD, 2                      | 11                      | 33                      | 0.023      |
+| Adam, 0.01                  | 13                      | 28                      | 0.008      |
+| Adam, 0.1                   | 26                      | 41                      | 0.0008     |
+| Adam, 0.3                   | 39                      | 45                      | 0.002      |
+
+Step by step:
+
+1. At initialisation 10 first-layer units are already dead. Each first-layer unit is zero on one side of a line in the
+   plane, and for these 10 units all 200 points lie on that side.
+2. Larger steps kill more units. With Adam at learning rate 0.3, 39 of the 64 first-layer units and 45 of the 64
+   second-layer units end dead, so the network uses 25 and 19 units.
+3. The loss does not reveal it. The run with 41 dead second-layer units fits the training set best, because two moons
+   needs few units. On a harder task the same loss of capacity would show as underfitting.
 
 ## Assumptions
 

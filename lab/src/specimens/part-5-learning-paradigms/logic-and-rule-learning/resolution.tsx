@@ -6,14 +6,13 @@ export const specimens: Specimen[] = [
     module: 'part-5-learning-paradigms/logic-and-rule-learning',
     title: 'Showcase: Prolog, logic as a program',
     description:
-      'A small Prolog in aifn: edit a program (family tree, append and reverse, cut and negation, map colouring), ask a query, and play the SLD search tree from the query, node by node, with the goal, clause, unifier and bindings at each node, successes, failures and branches pruned by cut.',
+      'A small Prolog on omai-engine/logic: edit a program (family tree, append and reverse, cut and negation, map colouring), ask a query, and play the SLD search tree from the query, node by node, with the goal, clause, unifier and bindings at each node, successes, failures and branches pruned by cut.',
     tags: [
       'showcase',
-      'sldSteps',
-      'sldTree',
-      'prologProgram',
+      'consult',
+      'solve',
+      'sldAlgorithm',
       'unify',
-      'parseProgram',
       'Prolog',
       'logic programming',
       'unification',

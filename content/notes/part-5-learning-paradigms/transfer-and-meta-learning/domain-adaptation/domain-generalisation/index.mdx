@@ -1,15 +1,17 @@
 ---
 title: Domain generalisation
 kind: concept
-summary: 'Domain generalisation trains on several source domains so that a predictor works on an unseen domain, with no target data at all. Methods seek relations that are invariant across domains, as IRM does; under fair model selection, ERM on pooled domains is hard to beat.'
+summary: 'Domain generalisation trains on several source domains so that a predictor works on an unseen domain, with no target data at all. IRM, V-REx and group DRO change the training objective to that end; under fair model selection, ERM on pooled domains is hard to beat.'
 tags: [transfer-learning, domain-adaptation, generalisation, causality, worked-example]
-aliases: [multi-source domain generalisation, out-of-domain generalisation, invariant prediction, IRMv1, DomainBed]
+aliases: [multi-source domain generalisation, out-of-domain generalisation, invariant prediction, IRMv1, DomainBed, V-REx, risk extrapolation]
 requires: [domain-adaptation-theory, empirical-risk-minimisation]
 related: [robustness-to-distribution-shift, domain-adversarial-training, feature-alignment-methods, meta-learning, dataset-shift]
-references: [blanchard2011, muandet2013, arjovsky2019, rosenfeld2021, gulrajani2021, li2018mldg, sagawa2020]
+references: [blanchard2011, muandet2013, arjovsky2019, krueger2021rex, rosenfeld2021, gulrajani2021, li2018mldg, sagawa2020]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-05
 ---
+
+import { InvariantFits } from './InvariantFits'
 
 <Definition>
 In **domain generalisation**, training data come from several source domains, or *environments*,
@@ -75,19 +77,94 @@ $$
 X_1 \sim \Gauss(0, \sigma^2), \qquad Y = X_1 + \Gauss(0, \sigma^2), \qquad X_2 = Y + \Gauss(0, 1).
 $$
 $X_1$ causes $Y$, and $X_2$ is an effect of $Y$. Compute the least-squares coefficients in an environment with a given
-$\sigma^2$. The variances and covariances are $\var(X_1) = \sigma^2$, $\var(Y) = 2\sigma^2$, $\var(X_2) = 2\sigma^2 +
-1$, $\cov(X_1, Y) = \cov(X_1, X_2) = \sigma^2$ and $\cov(X_2, Y) = 2\sigma^2$.
+$\sigma^2$. The variances and covariances are $\var(X_1) = \sigma^2$, $\var(Y) = 2\sigma^2$,
+$\var(X_2) = 2\sigma^2 + 1$, $\cov(X_1, Y) = \cov(X_1, X_2) = \sigma^2$ and $\cov(X_2, Y) = 2\sigma^2$.
 
 - **Regress on $X_1$ alone:** coefficient $\cov(X_1, Y)/\var(X_1) = 1$ in every environment.
 - **Regress on $X_2$ alone:** coefficient $2\sigma^2 / (2\sigma^2 + 1)$, which depends on the environment.
-- **Regress on both:** the normal equations $\sigma^2 \beta_1 + \sigma^2 \beta_2 = \sigma^2$ and $\sigma^2 \beta_1 +
-  (2\sigma^2 + 1)\beta_2 = 2\sigma^2$ give $\beta_1 + \beta_2 = 1$, then $\beta_2 = \sigma^2 / (\sigma^2 + 1)$ and
-  $\beta_1 = 1 / (\sigma^2 + 1)$. Both depend on the environment.
+- **Regress on both:** the normal equations $\sigma^2 \beta_1 + \sigma^2 \beta_2 = \sigma^2$ and
+  $\sigma^2 \beta_1 + (2\sigma^2 + 1)\beta_2 = 2\sigma^2$ give $\beta_1 + \beta_2 = 1$, then
+  $\beta_2 = \sigma^2 / (\sigma^2 + 1)$ and $\beta_1 = 1 / (\sigma^2 + 1)$. Both depend on the environment.
 
-For $\sigma^2 = 1$ the regression on both features has coefficients $(0.5, 0.5)$; for $\sigma^2 = 3$ it has $(0.25,
-0.75)$. The pooled least-squares fit uses $X_2$ heavily, because $X_2$ is the better predictor within each training
-environment. In an environment with $\sigma^2 = 100$ it is miscalibrated, and under an intervention that sets $X_2$
-directly it is wrong. Only the regression on $X_1$ has the same coefficient everywhere, and it is the one IRM selects.
+For $\sigma^2 = 1$ the regression on both features has coefficients $(0.5, 0.5)$; for $\sigma^2 = 3$ it has
+$(0.25, 0.75)$. The pooled least-squares fit uses $X_2$ heavily, because $X_2$ is the better predictor within each
+training environment. In an environment with $\sigma^2 = 100$ it is miscalibrated, and under an intervention that sets
+$X_2$ directly it is wrong. Only the regression on $X_1$ has the same coefficient everywhere, and it is the one IRM
+selects.
+
+## Risk extrapolation and group DRO
+
+IRMv1 asks for one classifier that is optimal in every environment. Two other objectives act on the environments'
+risks $R^e(f)$ directly, and both reduce to <Gloss name="erm" /> on the pooled environments when their extra term is
+switched off.
+
+**Variance risk extrapolation** (V-REx) adds the variance of the training risks to their sum
+<Cite id="krueger2021rex" />:
+$$
+\min_f \sum_{e \in \Ecal_{\text{tr}}} R^e(f) + \lambda \var\paren{\set{R^e(f)}_{e \in \Ecal_{\text{tr}}}} ,
+$$
+with $\lambda \ge 0$. The penalty is zero when $f$ does equally well in every training environment. Krueger et al.
+derive it as a smooth version of minimax risk extrapolation, which minimises the largest affine combination
+$\sum_e \lambda_e R^e(f)$ with $\sum_e \lambda_e = 1$ and every $\lambda_e$ at least a fixed negative number. Negative
+coefficients extrapolate beyond the training environments: they describe environments that are further from each
+other than any training pair.
+
+**Group distributionally robust optimisation** (group DRO) minimises the worst training risk
+<Cite id="sagawa2020" />:
+$$
+\min_f \max_{e \in \Ecal_{\text{tr}}} R^e(f) = \min_f \max_{\boldsymbol{q} \in \Delta} \sum_{e \in \Ecal_{\text{tr}}} q_e R^e(f) ,
+$$
+where $\Delta$ is the probability simplex over the $\abs{\Ecal_{\text{tr}}}$ environments. Sagawa et al. solve it
+online. Each step raises the weight of every environment in proportion to the exponential of its current risk,
+$q_e \leftarrow q_e \exp(\eta R^e(f)) / Z$ with step size $\eta > 0$ and normaliser $Z$, and then takes a gradient step
+on $\sum_e q_e R^e(f)$. They found that an overparameterised network trained this way fits every training environment,
+which leaves group DRO nothing to do, and that strong $\ell_2$ regularisation or <NoteLink to="early-stopping">early
+stopping</NoteLink> is needed for its worst-environment risk to carry over to held-out data.
+<NoteLink to="robustness-to-distribution-shift" /> treats group DRO and other robust objectives in full.
+
+The three objectives ask different things of $f$. IRMv1 asks that the *classifier* on top of the representation be the
+same everywhere. V-REx asks that the *risks* be the same everywhere. Group DRO asks only that the largest risk be small.
+Equal risks and an invariant mechanism coincide when the noise on $Y$ given the invariant features is the same in every
+environment, and not otherwise.
+
+## The four objectives on one problem
+
+The figure fits the linear predictor $\beta_1 X_1 + \beta_2 X_2$ to two training environments of the structural model
+above, generalised to
+$$
+X_1 \sim \Gauss(0, a), \qquad Y = X_1 + \Gauss(0, b), \qquad X_2 = Y + \Gauss(0, c).
+$$
+The residual $\beta_1 X_1 + \beta_2 X_2 - Y = (\beta_1 + \beta_2 - 1) X_1 + (\beta_2 - 1)(Y - X_1) + \beta_2 (X_2 - Y)$
+is a sum of three independent terms, so the population risk is
+$$
+R(\beta_1, \beta_2) = (\beta_1 + \beta_2 - 1)^2 a + (\beta_2 - 1)^2 b + \beta_2^2 c .
+$$
+In the *spurious* variant only the link from $Y$ to $X_2$ changes: $a = b = 1$ and $c = s$ for an environment parameter
+$s > 0$. The invariant predictor $(1, 0)$ then has risk $1$ in every environment. In the *label* variant, Arjovsky et
+al.'s, $a = b = s$ and $c = 1$, and the invariant predictor has risk $s$. ERM, IRMv1 and V-REx are the engine's
+objectives with the squared error as risk; group DRO uses the online algorithm above. Every fit starts at $(0, 0)$ and
+takes 1000 full-batch Adam steps on 500 samples per environment.
+
+<InvariantFits />
+
+At the defaults the training environments have $s = 0.2$ and $s = 2$, in the spurious variant.
+
+- **ERM** lands at $(0.51, 0.50)$. The pooled population optimum is $(0.52, 0.48)$: on the line
+  $\beta_1 + \beta_2 = 1$ with $\beta_2 = 1/(1 + \bar s)$ at the mean $\bar s = 1.1$. At $s = 10$ its risk is $2.78$.
+- **IRMv1** with weight $100$ lands at $(1.02, -0.02)$, close to the invariant predictor, with risk $1.04$ at $s = 10$.
+- **V-REx** with weight $100$ lands at $(0.68, 0.21)$, with risk $1.08$ at $s = 10$. The risks of the two environments
+  differ by $\beta_2^2 (2 - 0.2)$, so the variance penalty is $\lambda (0.9 \beta_2^2)^2 = 81\, \beta_2^4$ at
+  $\lambda = 100$. A fourth-power penalty is flat near $\beta_2 = 0$, and even the population optimum keeps
+  $\beta_2 = 0.16$.
+- **Group DRO** with step size $0.01$ puts $93\%$ of the weight on the environment with $s = 2$, whose risk is larger
+  for every $\beta_2 \neq 0$. It lands at $(0.64, 0.36)$, near that environment's least-squares fit $(0.67, 0.33)$, with
+  risk $1.69$ at $s = 10$. Minimising the worst *training* risk protects against the training environments, not against
+  a new one further out.
+
+In the label variant the ordering changes. IRMv1 still moves towards the invariant predictor and lands at
+$(0.90, 0.21)$. V-REx moves the other way, to $(0.17, 0.84)$: the invariant predictor's risks are $0.2$ and $2$, as far
+from equal as they can be, and leaning on $X_2$ evens them out. Group DRO lands at $(0.32, 0.67)$, the least-squares fit
+of the $s = 2$ environment. When the label noise differs across environments, equal risks are not a sign of invariance.
 
 ## What IRM does not guarantee
 
@@ -102,11 +179,12 @@ not close to the training ones.
 
 Methods for domain generalisation had been evaluated with inconsistent datasets, architectures and, above all, model
 selection rules. Some selected hyperparameters with labelled data from the test domain, which the setting forbids.
-Gulrajani and Lopez-Paz built DomainBed, a testbed of seven multi-domain datasets, nine baseline algorithms and three
-model selection criteria, and reran the comparison <Cite id="gulrajani2021" />. Carefully tuned empirical risk
+Gulrajani and Lopez-Paz built DomainBed, a testbed of seven multi-domain datasets, nine baseline algorithms (among them
+ERM, IRM, group DRO, CORAL, MMD and domain-adversarial training) and three model selection criteria, and reran the
+comparison <Cite id="gulrajani2021" />. Carefully tuned empirical risk
 minimisation on the pooled training domains, with <NoteLink to="data-augmentation">data augmentation</NoteLink>,
 performed as well as the best alternatives on every dataset. Their conclusion is that a domain-generalisation algorithm
-without a model selection rule that uses only training domains is incomplete.
+without a <NoteLink to="model-selection">model selection</NoteLink> rule that uses only training domains is incomplete.
 
 The three selection criteria are:
 
@@ -125,8 +203,8 @@ The three selection criteria are:
 
 ## Pitfalls
 
-- **Selecting models on the test domain.** It turns domain generalisation into domain adaptation with labelled target
-  data and inflates reported gains <Cite id="gulrajani2021" />.
+- **Selecting models on the test domain.** It turns domain generalisation into <NoteLink to="domain-adaptation">domain
+  adaptation</NoteLink> with labelled target data and inflates reported gains <Cite id="gulrajani2021" />.
 - **Too few environments.** Invariance-based methods need many diverse environments relative to the number of spurious
   directions <Cite id="rosenfeld2021" />.
 - **Reading invariance as causality.** A relation can be invariant across the training environments by accident and

@@ -1,26 +1,242 @@
 ---
 title: 'Causal representation learning'
 kind: concept
-summary: 'Causal representation learning seeks latent variables that are the causal variables of a system, with a causal graph among them, from observations such as pixels. Identifying them needs interventions, several environments or temporal structure.'
-tags: [representation-learning, learning-theory, causal-inference]
-aliases: ['causal latent variable learning']
+summary: 'Causal representation learning recovers the causal variables of a system, and the graph among them, from low-level observations such as pixels. Observational data cannot identify them; interventions on single latents, before-and-after pairs or time series can.'
+tags: [representation-learning, learning-theory, causal-inference, worked-example]
+aliases: ['causal latent variable learning', 'CRL', 'causal disentanglement', 'interventional causal representation learning', 'sparse mechanism shift']
 requires: [identifiability-of-representations, causal-discovery]
-related: [nonlinear-independent-component-analysis, disentangled-representations]
-references: []
-status: stub
-updated: 2026-10-17
+related: [nonlinear-independent-component-analysis, disentangled-representations, causal-inference-from-observational-data, bayesian-network, kullback-leibler-divergence, multi-view-representation-learning, domain-generalisation, world-models-and-dreamer]
+references: [scholkopf2021towards, hyvarinen1999nonlinear, pearl2009, squires2023, buchholz2023, vonkugelgen2023, ahuja2023, brehmer2022, lippe2022, yao2022leap, lachapelle2022, vonkugelgen2021, yao2025invariance, yang2021causalvae, zhang2023soft, chen2025causalverse, hyvarinen2023]
+status: draft
+updated: 2026-12-05
 ---
 
+import { MechanismShift } from './MechanismShift'
+
 <Definition>
-To be written.
+Suppose latent variables $\zvec = (z_1, \dots, z_d)$ follow a <Gloss name="scm" />: each $z_i :=
+f_i(\zvec_{\mathrm{pa}(i)}, \varepsilon_i)$ is a function of its parents $\mathrm{pa}(i)$ in a <Gloss name="dag" />
+$\Gcal$ and of an independent noise variable $\varepsilon_i$. The system is seen only through an injective mixing
+$\xvec = g(\zvec) \in \reals^n$, such as the pixels of a rendered scene. **Causal representation learning** seeks an
+encoder $\hat{\zvec} = h(\xvec)$ and a graph $\hat{\Gcal}$ such that each coordinate $\hat{z}_i$ is one causal variable
+up to an invertible map of that coordinate, and $\hat{\Gcal}$ is $\Gcal$ after the same relabelling
+<Cite id="scholkopf2021towards" />. It generalises <NoteLink to="nonlinear-independent-component-analysis">nonlinear
+independent component analysis</NoteLink>, whose latents are independent: the case of a graph with no edges.
 </Definition>
 
 ## Intuition
 
-## Details
+<NoteLink to="causal-inference-from-observational-data">Causal inference</NoteLink> and
+<NoteLink to="causal-discovery">causal discovery</NoteLink> start from given variables, such as a dose, a blood pressure
+and a recovery. Raw observations are rarely such variables. Setting one pixel of an image is not a meaningful
+intervention, while moving an object or pressing a light switch is. The variables that interventions act on are latent,
+and a model that predicts the effect of an action has to find them first <Cite id="scholkopf2021towards" />.
+
+<NoteLink to="disentangled-representations">Disentanglement</NoteLink> pursued the same variables under the assumption
+that they are independent. Causal variables are not independent: a light is on because its switch is pressed. An
+objective that rewards independent coordinates then cuts the data along the wrong directions, because some mixtures of
+correlated variables are uncorrelated.
+
+Causal structure offers a different signal: how the distribution changes. Schölkopf et al. state it as the **sparse
+mechanism shift** hypothesis: small changes in a distribution tend to touch few factors of its causal factorisation, and
+usually not all of them at once <Cite id="scholkopf2021towards" />. Pressing a switch changes the mechanism of one
+variable and leaves every other mechanism as it was. In the causal variables, a change in the world is a change in one
+factor of the distribution. In mixed coordinates, the same change spreads over many factors. Causal representation
+learning looks for the coordinates in which changes are sparse.
+
+## Why observational data are not enough
+
+The problem has two layers, and data from a single unchanging environment fail at both.
+
+**The variables.** The <NoteLink to="identifiability-of-representations">identifiability</NoteLink> note shows that a
+nonlinear mixing of independent latents cannot be undone from <Gloss name="iid" /> data. Dependent latents are no
+easier. Any density on $\reals^d$ is mapped to independent uniform variables by $u_1 = F_1(z_1)$, $u_2 = F_{2 \mid
+1}(z_2 \mid z_1)$ and so on, where each $F$ is a conditional <Gloss name="cdf">cumulative distribution function</Gloss>.
+This is the Darmois construction <Cite id="hyvarinen1999nonlinear" />. The model with latents $\uvec$, whose coordinates
+are independent, and decoder $g$ composed with the inverse of that map generates exactly the same observations. Every
+observational distribution therefore has an explanation with independent latents and an empty graph, so the data cannot
+even show whether the latents cause one another.
+
+**The graph.** Even when $\zvec$ is observed, a single observational distribution fixes $\Gcal$ only up to its Markov
+equivalence class, which leaves the direction of an edge between two variables open unless the mechanisms have a
+restricted form, such as linear with non-Gaussian noise <Cite id="pearl2009" />. The
+<NoteLink to="causal-discovery">causal discovery</NoteLink> note develops this.
+
+## What breaks the symmetry
+
+Each positive result adds data with more structure than one i.i.d. sample of $\xvec$. Yao et al. read the results as
+instances of one principle: the encoder must respect a symmetry that the data are known to have, such as mechanisms that
+stay the same across environments, and the symmetry need not be causal <Cite id="yao2025invariance" />.
+
+**Interventions on single latents.** The data come from several environments: an observational one, and others in each
+of which the mechanism of one latent variable has been replaced, with the target unknown. A **perfect** intervention
+cuts the target from its parents. A **soft** intervention changes the target's mechanism without cutting it.
+
+- With a linear mixing of a linear latent model, one intervention per latent variable suffices, and without an
+  intervention on some latent, distinct models can fit the data equally well <Cite id="squires2023" />.
+- With linear-Gaussian latents and a general nonlinear injective mixing, one perfect intervention per latent identifies
+  the latents up to permutation and scaling, and the graph up to relabelling. Soft interventions identify only which
+  variables are ancestors of which, even when the mixing is linear <Cite id="buchholz2023" />.
+- With nonparametric mechanisms and mixing, the observational data and one perfect intervention on each latent suffice
+  for two latents, and a pair of distinct perfect interventions per variable suffices for larger graphs
+  <Cite id="vonkugelgen2023" />.
+- With an injective polynomial decoder, interventions that fix a latent at a constant identify the latents up to
+  permutation, shift and scaling, because a fixed variable's range of values no longer depends on its ancestors
+  <Cite id="ahuja2023" />.
+
+**Pairs before and after an intervention.** If each training pair shows a system before and after an unknown perfect
+intervention on one variable, with the noise of the other variables shared, the variables are identified up to
+relabelling and an invertible map of each, and so is the graph <Cite id="brehmer2022" />. Such pairs arise when an agent
+acts on its environment and records what it saw before and after.
+
+**Time.** In video and sensor streams the past acts as an auxiliary variable, as in permutation-contrastive learning for
+<NoteLink to="nonlinear-independent-component-analysis">nonlinear ICA</NoteLink>. CITRIS identifies causal factors from
+image sequences whose intervention targets are observed <Cite id="lippe2022" />. LEAP identifies time-delayed causal
+relations between latents from a nonlinear mixture when the latent transitions are nonstationary or follow a parametric
+form <Cite id="yao2022leap" />. When each latent depends on few past latents or actions, regularising that dependence to
+be sparse recovers the latents up to permutation <Cite id="lachapelle2022" />.
+
+**Paired views.** Two views that share a block of content and differ in style identify the content block up to an
+invertible map, even when the latents depend on one another statistically and causally <Cite id="vonkugelgen2021" />.
+The <NoteLink to="multi-view-representation-learning">multi-view learning</NoteLink> note covers the setting.
+
+**Labels.** Labels of the causal variables remove the problem directly. CausalVAE places a linear <Gloss name="scm" />
+layer between the encoder and the decoder of a <Gloss name="vae" /> and supervises it with labels of the concepts
+<Cite id="yang2021causalvae" />.
+
+## The signal in a shift
+
+Interventions help because of two properties of the <Gloss name="kl">Kullback–Leibler divergence</Gloss>. Let $p_0$ be
+the observational distribution of the latents and $p_e$ their distribution in environment $e$, so that $\KL(p_e \,\|\,
+p_0)$ measures the total shift.
+
+**The total is the same in every code.** Let $\hat{\zvec} = a(\zvec)$ for an invertible map $a$. By the
+<NoteLink to="change-of-variables">change of variables</NoteLink>, the density of $\hat{\zvec}$ is
+$\hat{p}(\hat{\zvec}) = p(\zvec)\, \abs{\det \Jmat_{a^{-1}}(\hat{\zvec})}$, with the same Jacobian factor in every
+environment. The factor cancels in the log ratio, $\log \hat{p}_e(\hat{\zvec}) - \log \hat{p}_0(\hat{\zvec}) = \log
+p_e(\zvec) - \log p_0(\zvec)$, so $\KL(\hat{p}_e \,\|\, \hat{p}_0) = \KL(p_e \,\|\, p_0)$. Every encoder that inverts
+the mixing up to such a map sees the same total shift.
+
+**The split depends on the code.** Factorise each distribution along a causal order of the code, $\hat{p}(\hat{\zvec}) =
+\prod_i \hat{p}(\hat{z}_i \mid \hat{\zvec}_{\mathrm{pa}(i)})$. The log ratio becomes a sum with one term per factor.
+Taking its expectation under $\hat{p}_e$ gives the chain rule of the divergence,
+
+$$
+\begin{aligned}
+\KL(\hat{p}_e \,\|\, \hat{p}_0) &= \sum_{i=1}^{d} D_i^e, \\
+D_i^e &= \expect_{\hat{p}_e}\brack{\KL\paren{\hat{p}_e(\hat{z}_i \mid \hat{\zvec}_{\mathrm{pa}(i)}) \,\|\, \hat{p}_0(\hat{z}_i \mid \hat{\zvec}_{\mathrm{pa}(i)})}},
+\end{aligned}
+$$
+
+where $D_i^e \ge 0$ is the shift of the mechanism of $\hat{z}_i$, averaged over the parents' values in environment $e$.
+In the causal variables, an intervention on $z_j$ replaces only the $j$th mechanism, so $D_i^e = 0$ for every $i \ne j$
+and the whole shift sits in one term. In a code that mixes the variables, the same total generally spreads over several
+terms. A candidate code can therefore be scored by the shift outside each environment's largest term,
+
+$$
+S = \sum_e \paren{\sum_i D_i^e - \max_i D_i^e},
+$$
+
+taking the causal order of the code that makes $S$ smallest. The causal variables have $S = 0$. The theorems above say
+when no other code does.
+
+Estimators build this preference into a model in one of two ways.
+
+- **Likelihood.** A <Gloss name="vae" /> or a <NoteLink to="normalising-flow">normalising flow</NoteLink> takes a
+  latent <Gloss name="scm" /> as its prior, with one set of mechanisms per environment that are shared except at the
+  environment's target, which the model infers; implicit latent causal models are one design <Cite id="brehmer2022" />.
+  Fitting all environments at once costs least when each environment's shift fits in one mechanism.
+- **Contrastive.** A classifier tells each interventional environment from the observational one. Under a perfect
+  intervention, the optimal log-odds depends on the code only through the target and its parents, and constraining the
+  classifier to that form pins down the encoder <Cite id="buchholz2023" />. This is the logic of time-contrastive
+  learning, with environments in place of time segments.
+
+<MechanismShift />
 
 ## Worked example
 
+Take two latents with $z_1 \sim \Gauss(0, 1)$ and $z_2 := 0.8\, z_1 + \varepsilon$, where $\varepsilon \sim \Gauss(0,
+0.36)$. Then $z_2$ also has variance 1, and the observational covariance is $\Sigmamat_0 =
+\begin{pmatrix} 1 & 0.8 \\ 0.8 & 1 \end{pmatrix}$. The figure uses the same model.
+
+1. **Three models fit the observational data.** The causal model $z_1 \to z_2$ has covariance $\Sigmamat_0$. The
+   reversed model, with $z_2 \sim \Gauss(0, 1)$ and $z_1 := 0.8\, z_2 + \varepsilon'$ for $\varepsilon' \sim \Gauss(0,
+   0.36)$, has the same covariance. So does the code rotated by $45°$, $\hat{z}_1 = (z_1 + z_2)/\sqrt{2}$ and
+   $\hat{z}_2 = (z_2 - z_1)/\sqrt{2}$. Its variances are $(1 + 1 + 1.6)/2 = 1.8$ and $(1 + 1 - 1.6)/2 = 0.2$, and its
+   covariance is $(\var z_2 - \var z_1)/2 = 0$. The rotated code has independent coordinates and an empty graph. It is
+   the <NoteLink to="principal-component-analysis">principal-component</NoteLink> basis of the data, and one of the
+   codes that an objective rewarding independent coordinates can return.
+2. **An intervention.** The environment $\operatorname{do}(z_2 := \Gauss(1, 1))$ replaces the mechanism of $z_2$ by an
+   independent draw, so the latents have mean $\muvec_e = (0, 1)$ and covariance $\eye$. With $\Sigmamat_0^{-1} =
+   \frac{1}{0.36}\begin{pmatrix} 1 & -0.8 \\ -0.8 & 1 \end{pmatrix}$, the trace is $2/0.36 = 5.556$, the quadratic term
+   $\muvec_e\transpose \Sigmamat_0^{-1} \muvec_e$ is $1/0.36 = 2.778$ and $\log\det\Sigmamat_0 = \log 0.36 = -1.022$.
+   The Gaussian KL divergence is
+
+   $$
+   \begin{aligned}
+   \KL(p_e \,\|\, p_0) &= \tfrac12\brack{\trace(\Sigmamat_0^{-1}) + \muvec_e\transpose \Sigmamat_0^{-1} \muvec_e - 2 + \log\det\Sigmamat_0} \\
+   &= \tfrac12\brack{5.556 + 2.778 - 2 - 1.022} = 2.656 \text{ nats}.
+   \end{aligned}
+   $$
+
+3. **The causal order.** In the order $z_1 \to z_2$, the root $z_1$ is $\Gauss(0, 1)$ in both environments, so $D_1 = 0$
+   and the mechanism of $z_2$ carries all 2.656 nats. One mechanism changed.
+4. **The reversed order.** In the order $z_2 \to z_1$, the root $z_2$ moves from $\Gauss(0, 1)$ to $\Gauss(1, 1)$, a
+   divergence of $\tfrac12 \times 1^2 = 0.5$. The mechanism of $z_1$ given $z_2$ carries the remaining 2.156. Two
+   mechanisms changed.
+5. **The rotated code.** The root $\hat{z}_1 = (z_1 + z_2)/\sqrt{2}$ is $\Gauss(0, 1.8)$ before and $\Gauss(0.707, 1)$
+   after. Its divergence is $\tfrac12\brack{1/1.8 + 0.707^2/1.8 - 1 + \log 1.8} = \tfrac12\brack{0.556 + 0.278 - 1 +
+   0.588} = 0.211$, and the other mechanism carries 2.445. Taking $\hat{z}_2$ as the root swaps the two numbers. Two
+   mechanisms changed in either order.
+6. **A second intervention.** The environment $\operatorname{do}(z_1 := \Gauss(1, 1))$ shifts the mean of $z_1$ and
+   leaves the mechanism of $z_2$ alone. Its total shift is $\tfrac12 \times 1^2 = 0.5$ nats. In the causal order the
+   root carries all of it, and in the rotated code it splits into 0.450 and 0.050. The score $S$ is 0 for the causal
+   variables and $0.211 + 0.050 = 0.261$ for the rotated code.
+7. **A code that passes.** The sheared code $\hat{z}_1 = z_1$, $\hat{z}_2 = z_2 - 0.8\, z_1 = \varepsilon$ also has
+   independent coordinates in the observational data. Under $\operatorname{do}(z_2)$ its root $\hat{z}_1 = z_1$ is
+   unchanged, and under $\operatorname{do}(z_1)$ the distribution of $\hat{z}_2 = \varepsilon$ given $\hat{z}_1$ is
+   unchanged, so $S = 0$. In the environment $\operatorname{do}(z_2)$, though, $\hat{z}_2 \mid \hat{z}_1 \sim \Gauss(1 -
+   0.8\, \hat{z}_1, 1)$ depends on $\hat{z}_1$: in this code the intervention adds a parent instead of cutting one. Only
+   the knowledge that the interventions are perfect excludes the shear, which is why soft interventions identify less
+   <Cite id="buchholz2023" />.
+
+## In practice
+
+Methods are developed on rendered scenes whose causal variables are known, such as Causal3DIdent, images of 3D objects
+with causal dependencies among their attributes <Cite id="vonkugelgen2021" />, and CausalCircuit, a robot arm pressing
+light switches that are causally connected <Cite id="brehmer2022" />. Evaluation needs the true variables, so it relies
+either on simple <NoteLink to="synthetic-data">synthetic data</NoteLink> or on downstream performance on real tasks.
+CausalVerse (2025) offers configurable high-fidelity simulations with known variables and graphs to narrow that gap
+<Cite id="chen2025causalverse" />. In genomics, genetic perturbations act as soft interventions on latent cellular
+programmes, and the learnt model predicts the effect of combinations of perturbations not seen in training
+<Cite id="zhang2023soft" />.
+
+The guarantees concern the population optimum with the right number of latents. In the figure, with both interventions
+and 400 points per environment, the minimum of the score lies within $7.5°$ of the causal axes across 20 seeds, and
+within $2.5°$ with 4,000 points. The theory extends <NoteLink to="nonlinear-independent-component-analysis">nonlinear
+ICA</NoteLink> from independent to causally related latents, and Hyvärinen et al. review the identifiability results of
+both in one framework <Cite id="hyvarinen2023" />.
+
 ## Assumptions
 
+- The mixing is injective, and the number of latent variables is known.
+- The latents are causally sufficient: no unobserved variable drives two of them.
+- Each intervention acts on one latent variable, and every latent variable is the target of at least one intervention.
+  Full identification needs perfect interventions; soft ones identify only the ancestral order.
+- Interventions change their target's mechanism detectably, and no parameters cancel by coincidence, a genericity
+  condition akin to faithfulness in causal discovery.
+- The samples are labelled by environment, even when the targets are not.
+
 ## Pitfalls
+
+- **Reading a disentangled code as causal.** When the causal variables are dependent, a code with independent
+  coordinates is a mixture of them; the rotated code in the worked example is one.
+- **Fitting a latent graph to one environment.** The Darmois construction explains any observational distribution with
+  independent latents, so a graph learnt from one environment reflects the model's
+  <NoteLink to="inductive-bias">inductive biases</NoteLink> rather than the data.
+- **Interventions that act on many latents.** A change of camera or lighting moves several variables at once. Which
+  variables can be separated depends on which interventions are observed <Cite id="scholkopf2021towards" />.
+- **Treating sparse shifts as proof.** A zero mechanism-shift score is necessary for the causal variables but not
+  sufficient: the shear passes it.
+- **Extrapolating from synthetic benchmarks.** Recovering the variables of a rendered scene does not show that a method
+  recovers them from real data, where the true variables are unknown.

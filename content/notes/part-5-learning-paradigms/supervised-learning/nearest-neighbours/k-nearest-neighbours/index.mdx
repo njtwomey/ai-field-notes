@@ -3,15 +3,16 @@ title: k-nearest neighbours
 kind: concept
 summary: 'k-nearest neighbours predicts at $\xvec$ from the $k$ training points closest to it: the majority class for classification, the mean target for regression. As $n \to \infty$, the 1-nearest-neighbour error is at most twice the Bayes error; $k$ trades bias against variance.'
 tags: [classification, regression, nonparametric, nearest-neighbours, worked-example]
-aliases: [kNN, k-NN, nearest neighbour classifier, nearest neighbor, 1-NN, instance-based learning, lazy learning, Cover–Hart bound]
+aliases: [kNN, k-NN, nearest neighbour classifier, nearest neighbor, 1-NN, instance-based learning, lazy learning, Cover–Hart bound, distance-weighted k-nearest neighbours, weighted kNN]
 requires: [bayes-decision-rule]
-related: [curse-of-dimensionality-for-neighbours, nearest-neighbour-search, pairwise-distances-and-cosine-similarity, label-propagation, decision-tree, bias-variance-decomposition]
-references: [fix1989, cover1967, stone1977, devroye1996, hastie2009, bishop2006]
+related: [nearest-neighbour-regression-and-condensing, curse-of-dimensionality-for-neighbours, nearest-neighbour-search, pairwise-distances-and-cosine-similarity, metric-learning, feature-scaling, kernel-regression, label-propagation, decision-tree, bias-variance-decomposition]
+references: [fix1989, cover1967, dudani1976, stone1977, devroye1996, chaudhuri2014, hastie2009, bishop2006, goldberger2004, weinberger2009b]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-11
 ---
 
 import { KnnRegions } from './KnnRegions'
+import { KnnMetricScaling } from './KnnMetricScaling'
 
 <Definition>
 Given training pairs $(\xvec_1, y_1), \dots, (\xvec_n, y_n)$ and a distance on the inputs, the **$k$-nearest
@@ -27,15 +28,46 @@ The fraction of neighbours in class $c$, $\hat p(c \mid \xvec) = \frac{1}{k}\sum
 estimates the posterior probability $p(y = c \mid \xvec)$. Majority voting then implements the
 <NoteLink to="bayes-decision-rule">Bayes decision rule</NoteLink> with this estimate in place of the true posterior.
 
-The estimate also follows from density estimation <Cite id="bishop2006" />. Let the smallest ball around $\xvec$ that
-holds the $k$ neighbours have volume $V$, and let $k_c$ of them be in class $c$, which has $n_c$ training points. The
-density of class $c$ near $\xvec$ is estimated by the fraction of its points in the ball per unit volume,
-$\hat p(\xvec \mid c) = k_c/(n_c V)$, and the prior by $\hat p(c) = n_c/n$. The unconditional density is
-$\hat p(\xvec) = k/(nV)$. <NoteLink to="bayes-theorem">Bayes' theorem</NoteLink> gives
+The estimate also follows from <NoteLink to="density-estimation">density estimation</NoteLink> <Cite id="bishop2006" />.
+Let the smallest ball around $\xvec$ that holds the $k$ neighbours have volume $V$, and let $k_c$ of them be in class
+$c$, which has $n_c$ training points. The density of class $c$ near $\xvec$ is estimated by the fraction of its points
+in the ball per unit volume, $\hat p(\xvec \mid c) = k_c/(n_c V)$, and the prior by $\hat p(c) = n_c/n$. The
+unconditional density is $\hat p(\xvec) = k/(nV)$. <NoteLink to="bayes-theorem">Bayes' theorem</NoteLink> gives
 
 $$
 \hat p(c \mid \xvec) = \frac{\hat p(\xvec \mid c)\,\hat p(c)}{\hat p(\xvec)} = \frac{k_c}{n_c V}\cdot\frac{n_c}{n}\cdot\frac{nV}{k} = \frac{k_c}{k}.
 $$
+
+## Distance-weighted votes
+
+The plain vote gives the nearest and the $k$-th neighbour the same say. A **distance-weighted** vote gives neighbour
+$i$ a weight $w_i$ that decreases with its distance $d_i = d(\xvec, \xvec_i)$ and predicts the class with the largest
+total weight <Cite id="dudani1976" />:
+
+$$
+s_c(\xvec) = \sum_{i \in N_k(\xvec)} w_i\,\indicator[y_i = c], \qquad \hat y = \argmax_c s_c(\xvec).
+$$
+
+The weights also give class probabilities, $\hat p(c \mid \xvec) = s_c(\xvec)/\sum_{c'} s_{c'}(\xvec)$.
+
+The common choice is $w_i = 1/d_i$; a neighbour at distance zero then takes all the weight. Dudani's original weights
+fall linearly from 1 at the nearest neighbour to 0 at the $k$-th: $w_i = (d_{(k)} - d_i)/(d_{(k)} - d_{(1)})$, where
+$d_{(1)}$ and $d_{(k)}$ are the smallest and largest neighbour distances. Weighting makes the prediction less sensitive
+to $k$, because distant neighbours added by a larger $k$ carry little weight. With a smooth weight function of
+$d_i/h$ for a bandwidth $h$ and all $n$ points in place of the $k$ nearest, the vote becomes a kernel classifier and
+the regression average becomes the <NoteLink to="kernel-regression">Nadaraya–Watson estimator</NoteLink>.
+
+### Worked example
+
+A query has five nearest neighbours. Two are in class A, at distances 0.5
+and 1.0; three are in class B, at distances 2.0, 2.5 and 4.0.
+
+1. The plain vote with $k = 5$ is 3 to 2, so it predicts B with $\hat p(\mathrm{B} \mid \xvec) = 0.6$.
+2. With $w_i = 1/d_i$, class A scores $1/0.5 + 1/1.0 = 3$ and class B scores
+   $1/2 + 1/2.5 + 1/4 = 0.5 + 0.4 + 0.25 = 1.15$.
+3. The weighted vote predicts A, with $\hat p(\mathrm{A} \mid \xvec) = 3/4.15 = 0.72$.
+
+The two A neighbours are four times closer on average than the B neighbours, and the weighted rule lets that count.
 
 ## Twice the Bayes error
 
@@ -68,12 +100,39 @@ $$
 The lower bound holds because no rule beats the Bayes classifier. For $K$ classes the upper bound is
 $R^*\big(2 - \frac{K}{K - 1}R^*\big)$ <Cite id="cover1967" />.
 
+<Derivation title="The bound for K classes">
+Write $\eta_c(\xvec) = p(y = c \mid \xvec)$ for $c = 1, \dots, K$. In the limit the query's label and its neighbour's
+label are independent draws from $(\eta_1, \dots, \eta_K)$, so the 1-NN rule errs at $\xvec$ with probability
+$r(\xvec) = 1 - \sum_c \eta_c^2$. The Bayes rule errs with probability $r^* = 1 - \eta_m$, where $\eta_m$ is the largest
+posterior.
+
+The other $K - 1$ posteriors sum to $r^*$. By the Cauchy–Schwarz inequality their squares sum to at least
+$(r^*)^2/(K - 1)$, with equality when they are all equal. Hence
+
+$$
+\sum_c \eta_c^2 \ge (1 - r^*)^2 + \frac{(r^*)^2}{K - 1},
+$$
+
+and
+
+$$
+r(\xvec) \le 1 - (1 - r^*)^2 - \frac{(r^*)^2}{K - 1} = 2r^* - \frac{K}{K - 1}(r^*)^2.
+$$
+
+Taking the expectation over $\xvec$ and using $\expect[(r^*)^2] \ge (R^*)^2$ gives
+$R_{1\text{NN}} \le 2R^* - \frac{K}{K - 1}(R^*)^2$. For $K = 2$ this is $2R^*(1 - R^*)$, the bound above.
+</Derivation>
+
 ### Worked example
 
 If the Bayes error is $R^* = 0.1$, the asymptotic 1-NN error lies between $0.1$ and $2 \cdot 0.1 \cdot 0.9 = 0.18$. If
 $R^* = 0.01$, it lies between $0.01$ and $0.0198$. In the Cover–Hart phrase, half of the classification information
 in an infinite sample is contained in the nearest neighbour. When the classes barely overlap, 1-NN is nearly optimal;
 when they overlap a lot, its error exceeds $R^*$ by more, because it copies the label of a single neighbour.
+
+The bound describes the limit $n \to \infty$ only. How fast a finite sample approaches it depends on how smoothly
+$\eta$ varies and on the dimension of the data, and without assumptions on the distribution the convergence can be
+arbitrarily slow <Cite id="devroye1996" /> <Cite id="chaudhuri2014" />.
 
 ## Consistency with growing $k$
 
@@ -102,17 +161,47 @@ jagged, high-variance fits; large $k$ smooths away structure. The same trade-off
 
 In practice $k$ is chosen by cross-validation. The <NoteLink to="effective-degrees-of-freedom">effective number of
 parameters</NoteLink> of $k$-NN is roughly $n/k$: the number of neighbourhoods of size $k$ that fit in the data.
+<NoteLink to="nearest-neighbour-regression-and-condensing" /> develops the regression rule, its weighted forms and the
+choice of $k$ on a regression curve.
 
-## Distances and scaling
+## Distances and feature scaling
 
-The rule is only as good as its distance. Euclidean distance on raw features lets the feature with the largest range
-dominate, so features are standardised first. Irrelevant features add noise to every distance and should be removed or
-down-weighted. Other choices, such as the <NoteLink to="dot-product">cosine distance</NoteLink> for text or a learnt
-Mahalanobis metric, change which points count as near; see
-<NoteLink to="pairwise-distances-and-cosine-similarity">pairwise distances</NoteLink>.
+The rule is only as good as its distance, because the distance decides which points are neighbours. The usual
+distance is Euclidean, $d(\xvec, \xvec') = \norm{\xvec - \xvec'}$, which adds squared differences over the $d$
+features. A feature measured in large numbers then dominates every distance, whatever its relevance to the label.
 
-Common variants weight each neighbour's vote by a decreasing function of its distance, such as $1/d$, which reduces the
-sensitivity to $k$.
+**Worked example.** Customers are described by age in years and income in pounds. A query customer is aged 30 with an
+income of 50,000. Customer P is aged 25 with an income of 52,000; customer Q is aged 50 with an income of 50,500.
+
+1. On raw features, $d(\text{query}, \text{P}) = \sqrt{5^2 + 2000^2} \approx 2000.0$ and
+   $d(\text{query}, \text{Q}) = \sqrt{20^2 + 500^2} \approx 500.4$. Q is the nearer neighbour, although it is twenty
+   years older, because a difference of 500 pounds outweighs a difference of 20 years.
+2. Standardise each feature by its standard deviation over the training data, say 10 years and 10,000 pounds. The
+   differences become $(0.5, 0.2)$ for P and $(2.0, 0.05)$ for Q.
+3. Now $d(\text{query}, \text{P}) = \sqrt{0.25 + 0.04} \approx 0.54$ and
+   $d(\text{query}, \text{Q}) = \sqrt{4 + 0.0025} \approx 2.00$. P is the nearer neighbour.
+
+The choice of unit decided the answer in step 1, and nothing in the data justified that choice.
+<NoteLink to="feature-scaling">Standardising</NoteLink> each feature to mean 0 and standard deviation 1 is therefore
+the default before $k$-NN. Standardisation weighs every feature equally, which is itself an assumption: a feature
+unrelated to the label still adds noise to every distance and should be removed or down-weighted.
+
+The metric is the second choice. The Minkowski distances $\norm{\xvec - \xvec'}_p$ differ in the shape of their balls: a
+diamond for $p = 1$ (Manhattan), a disc for $p = 2$ and a square for $p = \infty$ (Chebyshev); see
+<NoteLink to="pairwise-distances-and-cosine-similarity">pairwise distances</NoteLink>. The cosine distance compares
+directions and ignores lengths, which suits text and embedding vectors. The
+<NoteLink to="mahalanobis-distance">Mahalanobis distance</NoteLink>
+$\sqrt{(\xvec - \xvec')\transpose \Mmat (\xvec - \xvec')}$ for a positive definite matrix $\Mmat$ rescales and rotates
+the axes; with $\Mmat$ the inverse covariance of the data it standardises correlated features jointly.
+
+<KnnMetricScaling />
+
+**Learnt metrics.** <NoteLink to="metric-learning" /> fits $\Mmat$ from the labels, so that same-class points are near
+and other-class points far. Neighbourhood components analysis maximises the expected leave-one-out accuracy of a
+stochastic nearest-neighbour rule <Cite id="goldberger2004" />. Large margin nearest neighbour pulls each point's $k$
+target neighbours of its own class closer and pushes points of other classes beyond a margin
+<Cite id="weinberger2009b" />. Deep metric learning replaces the linear map by a network, and $k$-NN on learnt
+embeddings is the standard way to classify and retrieve with them.
 
 ## Assumptions
 
@@ -125,7 +214,12 @@ sensitivity to $k$.
 
 - **Query cost.** A brute-force query costs $O(nd)$. Large data sets need an index; see
   <NoteLink to="nearest-neighbour-search">nearest-neighbour search</NoteLink>.
-- **Memory.** The model is the whole training set.
+- **Memory.** The model is the whole training set. Condensed and edited training sets keep only the points the
+  decision needs; see <NoteLink to="nearest-neighbour-regression-and-condensing" />.
+- **Unscaled features.** Distances on raw features follow the units of measurement. Fit the scaling on the training
+  data only, inside each cross-validation fold.
+- **Training error of weighted votes.** With $1/d$ weights each training point is its own neighbour at distance zero,
+  so the training error is 0 for every $k$ and says nothing about the choice of $k$.
 - **<NoteLink to="class-imbalance">Class imbalance</NoteLink>.** A large class dominates most neighbourhoods. Weight
   votes by inverse class frequency or compare $k_c/n_c$ across classes.
 - **Ties.** With two classes, an odd $k$ avoids tied votes.

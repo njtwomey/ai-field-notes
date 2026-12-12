@@ -1,28 +1,201 @@
 ---
 title: 'Continuous normalising flows'
 kind: technique
-summary: 'A continuous normalising flow defines the map from noise to data by an ODE $\dot\xvec = f_{\thetavec}(\xvec, t)$, and the log-density changes by $-\trace(\partial f / \partial \xvec)$ along each path. FFJORD estimates the trace stochastically; flow matching trains the field without solving the ODE.'
-tags: [generative-models, normalising-flows, differential-equations]
-aliases: ['CNF', 'FFJORD', 'instantaneous change of variables']
+summary: 'A continuous normalising flow defines the map from noise to data by an ODE $\dot\xvec = \fvec_{\thetavec}(\xvec, t)$, and the log-density changes by $-\trace(\partial \fvec / \partial \xvec)$ along each path. FFJORD estimates the trace stochastically; flow matching trains the field without solving the ODE.'
+tags: [generative-models, normalising-flows, differential-equations, density-estimation, worked-example]
+aliases: ['CNF', 'FFJORD', 'instantaneous change of variables', 'free-form Jacobian of reversible dynamics']
 requires: [normalising-flow, neural-ordinary-differential-equations]
-related: [flow-matching, transport-and-continuity-equations, probability-flow-ode]
-references: []
-status: stub
-updated: 2026-10-17
+related:
+  [
+    flow-matching,
+    transport-and-continuity-equations,
+    probability-flow-ode,
+    rectified-flow,
+    jacobian-vector-products-and-higher-order-derivatives,
+    autoregressive-flows,
+  ]
+references: [chen2018, grathwohl2019, hutchinson1989, finlay2020, dupont2019, lipman2023, esser2024sd3, papamakarios2021]
+status: draft
+updated: 2026-12-05
 ---
 
+import { CnfTransport } from './CnfTransport'
+
 <Definition>
-To be written.
+A **continuous normalising flow** (<Gloss name="cnf" />) is a <NoteLink to="normalising-flow">normalising
+flow</NoteLink> whose map from noise to data is the solution of an <Gloss name="ode" />. A network
+$\fvec_{\thetavec} : \reals^d \times [0, 1] \to \reals^d$ gives a velocity at every point and time, and a sample starts
+at $\xvec(0) = \zvec \sim p_0$, usually $\Gauss(\zeros, \Imat)$, and follows
+
+$$
+\frac{d\xvec}{dt} = \fvec_{\thetavec}\paren{\xvec(t), t}
+$$
+
+to $\xvec(1)$. Along each path the log-density obeys the **instantaneous change of variables** <Cite id="chen2018" />,
+
+$$
+\frac{d}{dt} \log p_t\paren{\xvec(t)} = -\trace\paren{\frac{\partial \fvec_{\thetavec}}{\partial \xvec}\paren{\xvec(t), t}},
+$$
+
+so $\log p_1(\xvec(1)) = \log p_0(\zvec) - \int_0^1 \trace(\partial \fvec_{\thetavec} / \partial \xvec)\, dt$. FFJORD
+trains the field by maximum likelihood with an unbiased stochastic estimate of the trace <Cite id="grathwohl2019" />.
 </Definition>
 
 ## Problem
 
+A discrete flow composes $K$ invertible layers and pays for the log-determinant of each. Every architecture in the
+family is shaped by that cost: coupling layers and <NoteLink to="autoregressive-flows">autoregressive flows</NoteLink>
+restrict each layer to a triangular Jacobian, and Glow restricts its mixing layer to a $1 \times 1$ convolution
+<Cite id="papamakarios2021" />. The network inside a layer may be arbitrary, but the way it acts on the data may not.
+
+A <NoteLink to="neural-ordinary-differential-equations">neural ODE</NoteLink> removes both constraints at once. The flow
+of any Lipschitz-continuous field is invertible: running the same ODE backwards in time recovers the start of every
+path, so the network needs no special structure. The log-density of a path needs only the trace of the Jacobian, not its
+determinant, and a trace has an unbiased estimate that costs one vector-Jacobian product. A continuous flow is therefore
+free-form: the field can be any network with $d$ outputs.
+
 ## Mechanism
+
+### The instantaneous change of variables
+
+Take one Euler step of length $\varepsilon$ from $\xvec$ at time $t$:
+$\xvec' = \xvec + \varepsilon \fvec(\xvec, t) + O(\varepsilon^2)$. Its <NoteLink to="jacobian">Jacobian</NoteLink> is
+$\Imat + \varepsilon \Jmat$, where $\Jmat = \partial \fvec / \partial \xvec$ is the $d \times d$ Jacobian of the field.
+If $\Jmat$ has eigenvalues $\lambda_1, \dots, \lambda_d$, then $\Imat + \varepsilon \Jmat$ has eigenvalues
+$1 + \varepsilon \lambda_i$, and
+
+$$
+\begin{aligned}
+\log\abs{\det(\Imat + \varepsilon \Jmat)} &= \sum_{i=1}^d \log(1 + \varepsilon \lambda_i) \\
+&= \varepsilon \sum_{i=1}^d \lambda_i + O(\varepsilon^2) = \varepsilon \trace \Jmat + O(\varepsilon^2).
+\end{aligned}
+$$
+
+The discrete <NoteLink to="change-of-variables">change of variables</NoteLink> for this one step gives
+$\log p_{t+\varepsilon}(\xvec') = \log p_t(\xvec) - \varepsilon \trace \Jmat + O(\varepsilon^2)$. Subtracting, dividing
+by $\varepsilon$ and letting $\varepsilon \to 0$ gives the instantaneous change of variables of the definition. The
+determinant of a composition became a sum of log-determinants in a discrete flow; in the limit of infinitely many
+infinitesimal layers the sum becomes an integral, and each log-determinant becomes a trace.
+
+The trace of $\Jmat$ is the divergence $\nabla \cdot \fvec$ of the field. Where the field spreads paths apart, the
+divergence is positive and the density along a path falls; where it squeezes them together, the density rises.
+
+<Derivation title="The same result from the continuity equation">
+Probability mass is conserved, so the density $p_t$ carried by the field obeys the
+<NoteLink to="transport-and-continuity-equations">continuity equation</NoteLink>
+$\partial_t p_t + \nabla \cdot (p_t \fvec) = 0$. Expand the divergence of the product:
+$\partial_t p_t + \fvec \cdot \nabla p_t + p_t \nabla \cdot \fvec = 0$. Along a path $\xvec(t)$ with
+$\dot\xvec = \fvec$, the total derivative is $\frac{d}{dt} p_t(\xvec(t)) = \partial_t p_t + \fvec \cdot \nabla p_t$, so
+$\frac{d}{dt} p_t(\xvec(t)) = -p_t \nabla \cdot \fvec$. Dividing by $p_t$ gives
+$\frac{d}{dt} \log p_t(\xvec(t)) = -\nabla \cdot \fvec = -\trace \Jmat$.
+</Derivation>
+
+### Likelihood of a data point
+
+To score a data point $\xvec$, the ODE is solved backwards from $\xvec(1) = \xvec$ to $t = 0$. The trace integral rides
+along as one extra coordinate of the state: the solver integrates the augmented system
+
+$$
+\frac{d}{dt}\begin{pmatrix} \xvec(t) \\ \ell(t) \end{pmatrix} =
+\begin{pmatrix} \fvec_{\thetavec}(\xvec(t), t) \\ -\trace \Jmat(\xvec(t), t) \end{pmatrix}
+$$
+
+from $t = 1$ to $t = 0$ with $\ell(1) = 0$. At the end, $\zvec = \xvec(0)$ and
+$\log p_1(\xvec) = \log p_0(\zvec) - \ell(0)$, since $-\ell(0) = -\int_0^1 \trace\Jmat\, dt$. Training maximises the
+mean of this log-likelihood over the data. Its gradient with respect to $\thetavec$ comes from backpropagation through
+the solver's steps, or from the adjoint method of neural ODEs, which solves a second ODE backwards and needs memory for
+one state only <Cite id="chen2018" />. Sampling integrates the same field forwards from $\zvec \sim p_0$ and needs no
+trace.
+
+### Hutchinson's trace estimator
+
+The exact trace needs every diagonal entry of $\Jmat$. Reverse-mode differentiation gives one row
+$\evec_i\transpose \Jmat$ per <NoteLink to="jacobian-vector-products-and-higher-order-derivatives">vector-Jacobian
+product</NoteLink>, so the exact trace costs $d$ products, each about as expensive as one evaluation of the field. For a
+random vector $\epsilonvec \in \reals^d$ with $\expect[\epsilonvec\epsilonvec\transpose] = \Imat$,
+
+$$
+\expect\brack{\epsilonvec\transpose \Jmat \epsilonvec} = \expect\brack{\trace\paren{\Jmat \epsilonvec\epsilonvec\transpose}}
+= \trace\paren{\Jmat\, \expect\brack{\epsilonvec\epsilonvec\transpose}} = \trace \Jmat
+$$
+
+<Cite id="hutchinson1989" />. The estimate $\epsilonvec\transpose\Jmat\epsilonvec$ needs the single product
+$\epsilonvec\transpose\Jmat$, so its cost does not grow with $d$. FFJORD draws one $\epsilonvec$ per data point and
+holds it fixed for the whole solve, which keeps the integrand a smooth function of $t$ for an adaptive solver
+<Cite id="grathwohl2019" />. The log-likelihood is linear in the trace integral, so the estimated log-likelihood is
+unbiased too. Rademacher noise, with independent entries $\pm 1$, gives a lower variance than Gaussian noise, because
+$\epsilon_i^2 = 1$ removes the diagonal of $\Jmat$ from the error: only the off-diagonal entries make an estimate wrong.
+
+The figure transports a standard normal through a fixed two-dimensional field. It shows the density moving, one path
+with its log-density, and the Hutchinson estimates of that log-density.
+
+<CnfTransport />
 
 ## Worked example
 
+Take the linear field $\fvec(\xvec) = \Amat\xvec$ in two dimensions with
+$\Amat = \begin{pmatrix} 0.5 & 1 \\ 0 & -0.2 \end{pmatrix}$, a standard normal $p_0$, and the path from
+$\xvec(0) = (1, 0)$.
+
+1. **Trace.** $\trace \Amat = 0.5 - 0.2 = 0.3$ at every point. The off-diagonal 1 shears the plane but does not change
+   areas, so it does not enter.
+2. **Path.** The second coordinate starts at 0 and obeys $\dot x_2 = -0.2\, x_2$, so it stays 0. The first obeys
+   $\dot x_1 = 0.5\, x_1$, so $x_1(t) = e^{0.5 t}$ and $\xvec(1) = (1.649, 0)$.
+3. **Starting log-density.** $\log p_0(1, 0) = -\log(2\pi) - \tfrac{1}{2}(1^2 + 0^2) = -1.838 - 0.5 = -2.338$.
+4. **Log-density at $t = 1$.** The trace integral is $\int_0^1 0.3\, dt = 0.3$, so
+   $\log p_1(\xvec(1)) = -2.338 - 0.3 = -2.638$.
+5. **Check against the discrete formula.** The flow map at $t = 1$ is the matrix exponential
+   $e^{\Amat} = \begin{pmatrix} 1.649 & 1.186 \\ 0 & 0.819 \end{pmatrix}$, whose determinant is
+   $1.649 \times 0.819 = 1.350 = e^{0.3}$. The ordinary change of variables subtracts $\log 1.350 = 0.3$, the same
+   answer. The pushed-forward distribution is $\Gauss(\zeros, e^{\Amat} e^{\Amat\transpose})$, and its log-density at
+   $(1.649, 0)$ is $-2.638$.
+6. **Hutchinson with Rademacher noise.** For $\epsilonvec \in \set{\pm 1}^2$,
+   $\epsilonvec\transpose\Amat\epsilonvec = 0.5 - 0.2 + \epsilon_1 \epsilon_2 = 0.3 + \epsilon_1\epsilon_2$, which is
+   $1.3$ for $(1, 1)$ and $(-1, -1)$ and $-0.7$ for $(1, -1)$ and $(-1, 1)$. The mean of the four is $0.3$. With one
+   noise vector held for the whole path, the estimated $\log p_1$ is $-2.338 - 1.3 = -3.638$ or $-2.338 + 0.7 = -1.638$,
+   each with probability $1/2$, and its mean is the exact $-2.638$. The error comes entirely from the off-diagonal
+   entry.
+
 ## Cost
+
+- **Function evaluations.** One likelihood evaluation costs one ODE solve. An adaptive solver takes as many steps as the
+  field's curvature demands, and the <Gloss name="nfe">number of function evaluations</Gloss> typically grows during
+  training as the field becomes more complex <Cite id="grathwohl2019" />. Each step evaluates the field and one
+  vector-Jacobian product.
+- **Exact against stochastic trace.** The exact trace multiplies the per-step cost by about $d$; Hutchinson's estimate
+  keeps it at about twice one field evaluation. In two dimensions, as in the figure, the exact trace is cheap.
+- **Memory.** Backpropagating through the solver stores every step. The adjoint method stores one state and solves an
+  extra ODE backwards, which roughly doubles the compute <Cite id="chen2018" />.
+- **Both directions cost the same.** Density and sampling are each one solve of the same field, unlike MAF and IAF,
+  where one direction is $d$ times slower than the other.
 
 ## Trade-offs
 
+- **Free-form field against solver cost.** A CNF accepts any network as its field, but every training step runs an ODE
+  solver. Regularising the field to have small kinetic energy $\norm{\fvec}^2$ and a small Jacobian Frobenius norm makes
+  paths straighter and cuts the number of solver steps severalfold at similar likelihoods <Cite id="finlay2020" />.
+- **Continuous maps keep topology.** The flow of a continuous field is a homeomorphism, so a CNF cannot cut a connected
+  base into separate pieces; separated modes stay joined by thin bridges of low density, as in the figure. Augmenting
+  the state with extra dimensions gives paths room to pass around each other <Cite id="dupont2019" />.
+- **Practice today: the model survives, the training does not.** Maximum-likelihood CNF training is now rare. The same
+  model, a velocity field integrated from noise to data, is trained by <NoteLink to="flow-matching">flow
+  matching</NoteLink>, which regresses the field onto the velocity of a chosen path and never solves the ODE during
+  training <Cite id="lipman2023" />. Large image generators such as Stable Diffusion 3 are
+  continuous flows of this kind, trained with the straight paths of <NoteLink to="rectified-flow">rectified
+  flow</NoteLink> <Cite id="esser2024sd3" />. The instantaneous change of variables still gives such a model its exact
+  log-likelihood, and the <NoteLink to="probability-flow-ode">probability-flow ODE</NoteLink> of a diffusion model is
+  scored the same way.
+
 ## Pitfalls
+
+- **Stochastic likelihoods are noisy.** A Hutchinson estimate of a test log-likelihood scatters around the true value,
+  as the thin lines in the figure do. Reported likelihoods use the exact trace in low dimensions, or an average over
+  many noise draws.
+- **The solver tolerance is part of the model.** A likelihood computed with a loose tolerance differs from one computed
+  with a tight tolerance. Training at one tolerance and evaluating at another can change reported numbers, and a field
+  trained with a fixed-step solver may exploit that solver's errors.
+- **Stiff fields slow training.** A field with fast and slow directions forces an adaptive solver into many small steps,
+  and training can stall as the number of function evaluations climbs.
+- **The adjoint gradient is approximate.** The adjoint method reconstructs the forward path by solving backwards, and
+  for dissipative fields that backward solve amplifies errors, so its gradient can differ from the gradient of the
+  discretised forward pass <Cite id="chen2018" />.

@@ -2,14 +2,16 @@
 title: Lifelong and continual transfer
 kind: concept
 summary: 'In lifelong learning a model meets tasks in sequence and should learn each new task faster because of earlier ones (forward transfer) without losing them (backward transfer). An accuracy matrix measures both; ELLA and progressive networks aim at forward transfer.'
-tags: [transfer-learning, continual-learning, online-learning, multi-task-learning]
+tags: [transfer-learning, continual-learning, online-learning, multi-task-learning, worked-example]
 aliases: [lifelong transfer, ELLA, efficient lifelong learning algorithm, progressive neural networks]
 requires: [continual-learning, multi-task-learning]
-related: [evaluating-continual-learners, regularisation-based-continual-learning, replay-and-architectural-methods, meta-learning, online-transfer-learning, test-time-adaptation, negative-transfer, taylor-series]
-references: [thrun1998, lopezpaz2017, diazrodriguez2018, ruvolo2013ella, rusu2016, wang2022cotta]
+related: [evaluating-continual-learners, continual-learning-with-pretrained-models, regularisation-based-continual-learning, replay-and-architectural-methods, transfer-learning, meta-learning, online-transfer-learning, test-time-adaptation, negative-transfer, hierarchical-bayesian-transfer, lasso, taylor-series]
+references: [thrun1998, lopezpaz2017, diazrodriguez2018, ruvolo2013ella, rusu2016, schwarz2018, mendez2021compositional, zhou2024clptm, wang2022cotta]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-11
 ---
+
+import { EllaForwardTransfer } from './EllaForwardTransfer'
 
 <Definition>
 **Lifelong learning** is learning from a sequence of tasks $\Tcal_1, \Tcal_2, \dots$, one after another, with the aim
@@ -22,88 +24,187 @@ backward transfer is forgetting <Cite id="lopezpaz2017" />.
 ## Intuition
 
 <NoteLink to="transfer-learning">Transfer learning</NoteLink> usually has one source and one target. Lifelong learning
-makes every task a target when it arrives and a source afterwards. A learner that only fine-tunes on each task in turn
-gets forward transfer for free, since each task starts from the previous weights, and pays for it with forgetting. A
-learner that freezes what it has learnt cannot forget but may not transfer. How the continual learner avoids forgetting
-is covered in <NoteLink to="continual-learning" />; this note concerns how it transfers.
+makes every task a target when it arrives and a source afterwards. The question this note takes is the forward one: what
+should a learner keep from earlier tasks so that the next task needs fewer examples? The backward question, how to keep
+earlier tasks from being overwritten, is <NoteLink to="continual-learning" /> and its methods
+(<NoteLink to="regularisation-based-continual-learning" />, <NoteLink to="replay-and-architectural-methods" />).
+
+The two questions pull against each other. A learner that fine-tunes on each task in turn starts every task from the
+previous weights, which is forward transfer by default, and forgets. A learner that freezes what it has learnt cannot
+forget but may not be able to reuse it. The methods below keep something shared across tasks, a basis, a set of columns
+or a set of modules, and learn each new task as a small change on top of it, so that the shared part carries forward
+transfer and stays stable.
 
 ## Measuring transfer
 
 Both directions are read off the **accuracy matrix** $R_{i,j}$, the test accuracy on task $j$ after training on tasks
-$1, \dots, i$. Backward transfer averages $R_{T,j} - R_{j,j}$, the change in each task's accuracy between just after it
-was learnt and the end. Forward transfer averages $R_{j-1,j} - \bar b_j$, the accuracy on task $j$ before training on it
-minus that of an untrained model <Cite id="lopezpaz2017" />. The forward-transfer
-summary measures zero-shot transfer only. Transfer *during* learning shows on the diagonal: comparing $R_{j,j}$ with the
-accuracy of a learner trained on task $j$ alone measures whether earlier tasks helped task $j$ to be learnt, and a
-shortfall is <NoteLink to="negative-transfer" />. Definitions, a worked example and the related forgetting
-measure are in <NoteLink to="evaluating-continual-learners" />.
+$1, \dots, i$; <NoteLink to="evaluating-continual-learners" /> defines the summaries and works an example. Two of them
+concern forward transfer:
 
-Díaz-Rodríguez et al. argue that accuracy and forgetting are not enough. They add memory overhead and computational
-efficiency to accuracy and to forward and backward transfer, and combine the metrics into one score for ranking, so that
-methods that gain transfer by growing the model are compared fairly <Cite id="diazrodriguez2018" />.
+- **Zero-shot forward transfer** averages $R_{j-1,j} - \bar b_j$, the accuracy on task $j$ just before training on it
+  minus that of an untrained model <Cite id="lopezpaz2017" />. It is non-zero only when tasks share an output space.
+- **Transfer during learning** compares $R_{j,j}$ with the accuracy of a learner trained on task $j$ alone with the same
+  data. It measures whether earlier tasks helped task $j$ to be learnt, and a shortfall is
+  <NoteLink to="negative-transfer" />. The figure below plots this comparison as a function of the number of earlier
+  tasks.
 
-## Methods built for forward transfer
+Díaz-Rodríguez et al. add memory overhead and computational efficiency to accuracy and to forward and backward
+transfer, and combine the metrics into one score for ranking, so that methods that gain transfer by growing the model
+are compared fairly <Cite id="diazrodriguez2018" />.
 
-### A shared basis: ELLA
+## A shared basis: ELLA
 
 The efficient lifelong learning algorithm (ELLA) models each task's parameters as a sparse combination of a shared
 basis, $\thetavec_t = \Lmat \svec_t$, with $\Lmat \in \reals^{d \times k}$ shared and $\svec_t \in \reals^k$ sparse
-<Cite id="ruvolo2013ella" />. The multi-task objective over $T$ tasks is
+<Cite id="ruvolo2013ella" />. Here $d$ is the number of parameters of one task's model and $k$ the number of basis
+columns, with $k$ much smaller than $d$. The multi-task objective over $T$ tasks, with $n_t$ examples
+$(\xvec_{ti}, y_{ti})$ in task $t$, a loss $\ell$, a <NoteLink to="lasso" /> weight $\mu$ on the codes and a ridge
+weight $\lambda$ on the basis, is
+
 $$
-\frac{1}{T} \sum_{t=1}^{T} \min_{\svec_t} \brack{\frac{1}{n_t} \sum_{i=1}^{n_t} \ell\paren{f(\xvec_{ti}; \Lmat \svec_t),
-y_{ti}} + \mu \norm{\svec_t}_1} + \lambda \norm{\Lmat}_F^2 .
+\frac{1}{T} \sum_{t=1}^{T} \min_{\svec_t} \brack{\frac{1}{n_t} \sum_{i=1}^{n_t}
+\ell\paren{f(\xvec_{ti}; \Lmat \svec_t), y_{ti}} + \mu \norm{\svec_t}_1} + \lambda \norm{\Lmat}_F^2 .
 $$
+
 Optimising it exactly would revisit every task's data whenever $\Lmat$ changes. ELLA removes that need with a
 second-order <NoteLink to="taylor-series" /> expansion of each task's loss around its single-task optimum
 $\hat\thetavec_t$. The <NoteLink to="gradient">gradient</NoteLink> vanishes there, so
+
 $$
-\frac{1}{n_t} \sum_i \ell\paren{f(\xvec_{ti}; \thetavec), y_{ti}} \approx \text{const} + \norm{\thetavec -
-\hat\thetavec_t}_{\Dmat_t}^2, \qquad \norm{\vvec}_{\Dmat}^2 = \vvec\transpose \Dmat \vvec,
+\frac{1}{n_t} \sum_i \ell\paren{f(\xvec_{ti}; \thetavec), y_{ti}} \approx \text{const} +
+\norm{\thetavec - \hat\thetavec_t}_{\Dmat_t}^2, \qquad \norm{\vvec}_{\Dmat}^2 = \vvec\transpose \Dmat \vvec,
 $$
+
 where $\Dmat_t$ is half the <NoteLink to="hessian">Hessian</NoteLink> of the task's average loss at $\hat\thetavec_t$.
-Each task is then summarised by the pair $(\hat\thetavec_t, \Dmat_t)$, and the objective becomes
+For squared loss the expansion is exact, with $\Dmat_t = \Xmat_t\transpose \Xmat_t / n_t$ for the task's
+$n_t \times d$ input matrix $\Xmat_t$. Each task is then summarised by the pair $(\hat\thetavec_t, \Dmat_t)$, and the
+objective becomes
+
 $$
-\frac{1}{T} \sum_{t} \min_{\svec_t} \brack{\norm{\hat\thetavec_t - \Lmat \svec_t}_{\Dmat_t}^2 + \mu \norm{\svec_t}_1} +
-\lambda \norm{\Lmat}_F^2 .
+\frac{1}{T} \sum_{t} \min_{\svec_t} \brack{\norm{\hat\thetavec_t - \Lmat \svec_t}_{\Dmat_t}^2 + \mu \norm{\svec_t}_1}
++ \lambda \norm{\Lmat}_F^2 .
 $$
+
 When task $t$ arrives, ELLA fits $\hat\thetavec_t$ and $\Dmat_t$, computes $\svec_t$ by a lasso problem with $\Lmat$
-fixed, and updates $\Lmat$ in closed form from the accumulated <NoteLink to="sufficient-statistic">sufficient
-statistics</NoteLink>. Earlier codes $\svec_{t'}$ are not recomputed. Forward transfer comes from the basis: a new task
-is expressed in terms of components learnt from old ones. Backward transfer comes from updating $\Lmat$, which changes
-every earlier task's parameters $\Lmat \svec_{t'}$. The Hessian weighting is the same device as in elastic weight
-consolidation; see <NoteLink
-to="regularisation-based-continual-learning" />.
+fixed, and updates $\Lmat$ with the codes fixed. Setting the gradient of the objective with respect to $\Lmat$ to zero
+gives a linear system in $\operatorname{vec}(\Lmat)$, the columns of $\Lmat$ stacked:
 
-### Progressive networks
+$$
+\paren{\frac{1}{T} \sum_{t} \svec_t \svec_t\transpose \otimes \Dmat_t + \lambda \Imat}
+\operatorname{vec}(\Lmat) = \frac{1}{T} \sum_{t} \operatorname{vec}\paren{\Dmat_t \hat\thetavec_t \svec_t\transpose} .
+$$
 
-Progressive neural networks add a new column of layers for each task and freeze the columns of earlier tasks
-<Cite id="rusu2016" />. Each layer of the new column receives, besides its own previous layer, lateral connections from
-the corresponding layers of all earlier columns. Freezing makes forgetting impossible, and the lateral connections let
-the new task reuse any earlier feature, which gives forward transfer. The cost is growth: parameters grow linearly with
-the number of tasks, and lateral connections grow quadratically. See <NoteLink to="replay-and-architectural-methods" />.
+Here $\otimes$ is the Kronecker product. The two sums are <NoteLink to="sufficient-statistic">sufficient
+statistics</NoteLink> that grow by one term per task, so the update never touches old data, and earlier codes
+$\svec_{t'}$ are not recomputed.
 
-### Other routes
+<Derivation title="The basis update">
+With the codes fixed, the objective depends on $\Lmat$ through
 
-- **Fine-tune in sequence** gives forward transfer and maximal forgetting; it is the baseline for forward and backward
-  transfer.
+$$
+J(\Lmat) = \frac{1}{T}\sum_t (\hat\thetavec_t - \Lmat\svec_t)\transpose \Dmat_t (\hat\thetavec_t - \Lmat\svec_t)
++ \lambda \norm{\Lmat}_F^2 .
+$$
+
+Using $\Dmat_t = \Dmat_t\transpose$, its gradient is
+
+$$
+\nabla J = -\frac{2}{T}\sum_t \Dmat_t(\hat\thetavec_t - \Lmat\svec_t)\svec_t\transpose + 2\lambda\Lmat .
+$$
+
+Setting it to zero gives
+
+$$
+\frac{1}{T}\sum_t \Dmat_t \Lmat \svec_t\svec_t\transpose + \lambda\Lmat
+= \frac{1}{T}\sum_t \Dmat_t\hat\thetavec_t\svec_t\transpose .
+$$
+
+The identity $\operatorname{vec}(\Amat\Xmat\Bmat) = (\Bmat\transpose \otimes \Amat)\operatorname{vec}(\Xmat)$, with
+$\Amat = \Dmat_t$, $\Xmat = \Lmat$ and the symmetric $\Bmat = \svec_t\svec_t\transpose$, turns each term into the
+form of the system above. The system has $dk$ unknowns.
+</Derivation>
+
+Forward transfer comes from the basis: a new task is expressed in terms of components learnt from old ones, and its
+code has $k$ entries instead of $d$. A new task with fewer than $d$ examples has no unique single-task solution, but its
+code can be determined from as few as $k$ examples. Backward transfer comes from updating $\Lmat$, which changes every
+earlier task's parameters $\Lmat \svec_{t'}$. The Hessian weighting is the same device as in elastic weight
+consolidation (<NoteLink to="regularisation-based-continual-learning" />): directions a task's loss is flat in may
+move freely.
+
+### Worked example
+
+Take $d = 2$ parameters, a basis of $k = 1$ column $\lvec \in \reals^2$, $\Dmat_t = \Imat$ for every task (isotropic
+inputs), $\mu = 0.2$ and $\lambda = 0.001$. With one column, the lasso code has a closed form:
+
+$$
+s = \frac{\operatorname{sign}(\lvec\transpose\hat\thetavec)\, \max\set{\abs{\lvec\transpose\hat\thetavec} - \mu/2,\, 0}}{\norm{\lvec}^2} .
+$$
+
+1. **Start.** The basis is $\lvec = (1, 0)$.
+2. **Task 1** has $\hat\thetavec_1 = (2, 1)$. Its code is $s_1 = (2 - 0.1)/1 = 1.9$. The update with one task is
+   $\lvec = \hat\thetavec_1 s_1 / (s_1^2 + \lambda) = (1.052, 0.526)$: the basis now points along task 1.
+3. **Task 2** has $\hat\thetavec_2 = (-2, -1.1)$. With $\lvec\transpose\hat\thetavec_2 = -2.683$ and
+   $\norm{\lvec}^2 = 1.384$, its code is $s_2 = (-2.683 + 0.1)/1.384 = -1.866$, and $\lvec s_2 = (-1.964, -0.982)$
+   is close to $\hat\thetavec_2$.
+4. **Update.** The statistics are $\frac12(s_1^2 + s_2^2) = 3.547$ and
+   $\frac12(\hat\thetavec_1 s_1 + \hat\thetavec_2 s_2) = (3.766, 1.976)$, so
+   $\lvec = (3.766, 1.976)/(3.547 + 0.001) = (1.062, 0.557)$. Task 1's parameters become
+   $\lvec s_1 = (2.017, 1.059)$ without its data being revisited: a small backward change.
+5. **A new task with one example**, $\xvec = (1, 0)$ and $y = -2$. Alone, one equation in two unknowns leaves the second
+   weight undetermined; the minimum-norm solution is $(-2, 0)$. On the basis, the code minimises
+   $(y - s\, \xvec\transpose\lvec)^2 + \mu\abs{s}$ with $\xvec\transpose\lvec = 1.062$, giving
+   $s = (-2 \cdot 1.062 + 0.1)/1.062^2 = -1.795$ and $\thetavec = \lvec s = (-1.906, -1.000)$.
+
+The basis has supplied the second weight from the earlier tasks. That is forward transfer, and it is only right if the
+new task lies near the span of the basis.
+
+<EllaForwardTransfer />
+
+The figure runs ELLA on a longer stream. Before ELLA has learnt the basis, coding a new task on it is worse than
+learning the task alone: the random starting basis does not contain the task, and the lasso code on it is negative
+transfer. Once the basis spans the true one, the new task's error approaches that of the code on the true basis, and the
+gap to single-task learning is the forward transfer.
+
+## Other routes to forward transfer
+
+- **Progressive networks** add a new column of layers for each task and freeze the columns of earlier tasks
+  <Cite id="rusu2016" />. Each layer of the new column receives lateral connections from the corresponding layers of
+  all earlier columns, so the new task can reuse any earlier feature, and forgetting is impossible. Parameters grow
+  linearly with the number of tasks and lateral connections quadratically (<NoteLink
+  to="replay-and-architectural-methods" />).
+- **Progress and compress** keeps one knowledge base and one active column. The active column learns each new task
+  with lateral connections from the knowledge base, which gives forward transfer, and is then distilled into the
+  knowledge base under an elastic-weight-consolidation penalty, so the model does not grow <Cite id="schwarz2018" />.
+- **Compositional lifelong learning** learns a set of reusable modules. For each new task it first searches for the
+  combination of existing modules that solves it best, then adapts the modules to the task
+  <Cite id="mendez2021compositional" />. ELLA's basis columns are the linear case of such modules.
+- **A pretrained backbone** is forward transfer from one large source task before the sequence starts. Freezing it and
+  learning each task in a head, adapters or prompts gives strong forward transfer and confines forgetting to those few
+  parameters (<NoteLink to="continual-learning-with-pretrained-models" />). Continual learning in vision and language
+  now mostly starts from such a backbone <Cite id="zhou2024clptm" />.
 - **Hierarchical priors updated online** carry forward what tasks have in common while leaving each task its own
   parameters; see <NoteLink to="hierarchical-bayesian-transfer" />.
-- **Meta-learning** across the sequence learns an initialisation from which later tasks are fast to learn; see <NoteLink
-  to="meta-learning" />.
+- **Meta-learning** across the sequence learns an initialisation from which later tasks are fast to learn; see
+  <NoteLink to="meta-learning" />.
 - **Continual test-time adaptation** faces the unlabelled version of the problem: a deployed model adapts to a target
-  distribution that keeps changing, and must not drift away from what it knew <Cite id="wang2022cotta" />; see <NoteLink
-  to="test-time-adaptation" />.
+  distribution that keeps changing, and must not drift away from what it knew <Cite id="wang2022cotta" />; see
+  <NoteLink to="test-time-adaptation" />.
 
 ## Assumptions
 
-- Tasks are related enough that earlier ones help later ones. For unrelated sequences, forward transfer is zero or
-  negative, and the best a lifelong learner can do is not to interfere.
-- Task boundaries are known, or can be detected. The metrics above need them.
+- Tasks are related enough that earlier ones help later ones. For ELLA, related means that every task's parameters lie
+  near the span of a few shared columns. For unrelated sequences, forward transfer is zero or negative, and the best a
+  lifelong learner can do is not to interfere.
+- Task boundaries are known, or can be detected. The metrics above need them, and so does ELLA, which fits one code per
+  task.
 
 ## Pitfalls
 
-- **Reporting only final accuracy.** $\text{ACC}$ alone cannot distinguish a learner that transferred and forgot from
-  one that neither transferred nor forgot.
+- **Reporting only final accuracy.** Average final accuracy alone cannot distinguish a learner that transferred and
+  forgot from one that neither transferred nor forgot.
+- **Judging the basis too early.** A shared representation learnt from few tasks can be worse than none, as the start
+  of the figure shows. Forward transfer should be measured after a fixed number of tasks against a single-task learner
+  with the same data.
 - **Ignoring growth.** Methods that add parameters per task trivially avoid forgetting; compare at equal memory
   <Cite id="diazrodriguez2018" />.
 - **Evaluating on the training order only.** Transfer depends on the order of tasks. Averages over several orders are

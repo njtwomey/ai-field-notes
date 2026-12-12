@@ -1,26 +1,174 @@
 ---
 title: 'Self-refinement and self-correction'
 kind: concept
-summary: 'A model critiques and revises its own answer over several rounds. Without outside feedback, intrinsic self-correction often fails to improve accuracy and can turn right answers wrong; with a verifier, test results or tools, revision helps.'
-tags: [large-language-models, reasoning]
-aliases: ['self-refine', 'self-correction', 'Reflexion', 'iterative refinement']
-requires: [chain-of-thought]
-related: [constitutional-ai-and-ai-feedback, tool-use-and-agents]
-references: []
-status: stub
-updated: 2026-10-17
+summary: 'Self-refinement asks a language model to critique its own answer and rewrite it, possibly over several rounds. It helps when the feedback carries new information, such as test results or a checker; without it, revisions spoil right answers about as often as they fix wrong ones.'
+tags: [large-language-models, reasoning, prompting, worked-example]
+aliases: ['self-refine', 'self-correction', 'self-critique', 'iterative refinement', 'Reflexion', 'self-debugging']
+requires: [chain-of-thought, test-time-compute-scaling]
+related: [best-of-n-and-majority-voting, training-reasoning-models, process-reward-models, language-model-as-a-judge, reinforcement-learning-with-verifiable-rewards]
+references: [madaan2023selfrefine, shinn2023reflexion, chen2023selfdebug, huang2024selfcorrect, kamoi2024selfcorrection, kumar2024score, snell2024testtime, deepseek2025r1, muennighoff2025s1]
+status: draft
+updated: 2026-12-05
 ---
 
+import { RevisionRounds } from './RevisionRounds'
+
 <Definition>
-To be written.
+**Self-refinement** runs a loop on one input $x$. A <Gloss name="language-model">language model</Gloss> writes an answer
+$y_0$. In round $k$, it writes feedback $f_k$ on the current answer $y_{k-1}$ and then a revised answer $y_k$
+conditioned on $x$, the earlier answers and the feedback. The loop stops after a fixed number of rounds or when the
+feedback finds nothing to fix. **Self-correction** is the narrower claim that the revision turns wrong answers into
+right ones. The feedback is **intrinsic** when the model judges its own answer from the same information it had when
+writing it, and **external** when it includes something new: test results, a checker's verdict, a tool's output or
+another model's critique.
 </Definition>
 
 ## Intuition
 
+A person checking their own work catches some errors and introduces a few. Whether a second look helps depends on those
+two rates and on how good the first attempt was. A careful first answer has few errors to catch and some right parts to
+break; a sloppy one has the reverse. A language model reviewing its own answer is in the same position, with one
+difference: it reviews with the same weights, from the same prompt, that produced the answer. An error the model could
+not see while writing is often an error it cannot see while reviewing.
+
+External feedback changes this. A failing unit test, a compiler error or an answer checker tells the model something it
+did not know: that the answer is wrong, and sometimes where. A revision prompted by such feedback starts from more
+information than the first attempt had. Kamoi et al. surveyed the literature and found that self-correction works
+reliably with external feedback or after training for it, and that results claiming success with prompting alone often
+used weak first answers or an oracle to decide when to stop <Cite id="kamoi2024selfcorrection" />.
+
 ## Details
+
+### The loop
+
+Self-Refine ran the loop with one model in three roles: writer, critic and reviser, each set by a few-shot prompt
+<Cite id="madaan2023selfrefine" />. Across seven tasks, including dialogue responses, code optimisation and mathematical
+reasoning, it improved GPT-3.5 and GPT-4 outputs by about 20% absolute on average, with no training.
+The gains were largest on tasks where quality is judged by preference, such as dialogue, and smallest on maths, where
+the critic rarely found the error <Cite id="madaan2023selfrefine" />.
+
+Reflexion stored the model's own written reflections on past failures in a memory and conditioned later attempts on
+them, with the failure signal coming from the environment: test results for code, task success for decision making
+<Cite id="shinn2023reflexion" />. With unit tests that the model wrote itself, it reached 91% pass@1 on the HumanEval
+coding benchmark, against 80% for GPT-4 <Cite id="shinn2023reflexion" />. Self-Debug prompted a model to explain its
+program line by line and revise it, with or without execution results, and improved accuracy on code benchmarks by up to
+12% <Cite id="chen2023selfdebug" />. Both use external signals: tests and program execution.
+
+### When intrinsic feedback fails
+
+Huang et al. tested intrinsic self-correction on reasoning benchmarks, with no oracle to stop the loop: the model
+reviewed its answer, said whether it found problems, and answered again <Cite id="huang2024selfcorrect" />. With
+GPT-3.5-Turbo, accuracy on the GSM8K maths benchmark went from 75.9% to 75.1% after one round and 74.7% after two. On
+CommonSenseQA, a multiple-choice benchmark, it fell from 75.8% to 38.1% after one round and 41.8% after two. The model
+changed right answers to wrong ones more often than the reverse. Earlier reports of gains had used ground-truth labels
+to stop the loop at the first correct answer, which can only raise accuracy <Cite id="huang2024selfcorrect" />.
+
+### A two-state model of revision
+
+The effect of a round can be summarised by two probabilities. Let $a_k$ be the probability that the answer after round
+$k$ is correct, with $a_0$ the accuracy of the first answer. In one round a wrong answer becomes right with probability
+$\phi$, the **fix rate**, and a right one becomes wrong with probability $\psi$, the **spoil rate**. Then
+
+$$
+a_{k+1} = a_k(1 - \psi) + (1 - a_k)\phi = \phi + (1 - \phi - \psi)\,a_k.
+$$
+
+The fixed point solves $a^\star = \phi + (1 - \phi - \psi)a^\star$, which gives
+
+$$
+a^\star = \frac{\phi}{\phi + \psi}.
+$$
+
+Subtracting the fixed point from both sides of the recursion gives
+$a_{k+1} - a^\star = (1 - \phi - \psi)(a_k - a^\star)$, so
+
+$$
+a_k = a^\star + (1 - \phi - \psi)^k\,(a_0 - a^\star).
+$$
+
+For $0 < \phi + \psi < 2$, the gap to the fixed point shrinks by a factor $\abs{1 - \phi - \psi} < 1$ each round, and
+accuracy tends to $a^\star$ whatever the first answer. Three consequences follow.
+
+1. Revision helps if and only if $a_0 < a^\star$. A model whose first answer is already more accurate than
+   $\phi/(\phi + \psi)$ loses accuracy with every round.
+2. The limit depends only on the ratio of fixing to spoiling. Intrinsic feedback gives a small $\phi$, because the
+   reviewer misses the errors the writer made, and a spoil rate that is not zero, because the reviewer second-guesses
+   right answers. Its limit sits below a good model's first answer.
+3. An oracle that stops the loop at the first correct answer sets $\psi = 0$, so $a^\star = 1$ and every round helps.
+   This is why oracle-stopped experiments overstate self-correction.
+
+Feedback from tests or a checker raises $\phi$, because it says which answers are wrong, and drives $\psi$ towards zero,
+because answers that pass are left alone.
+
+<RevisionRounds />
+
+### Training a model to self-correct
+
+Fine-tuning on pairs of a wrong first attempt and a corrected second attempt teaches a model little, because the model's
+own mistakes at test time differ from those in the training pairs, and because the cheapest way to fit the data is to
+make no change. Kumar et al. trained self-correction with <Gloss name="rl">reinforcement learning</Gloss> on the model's
+own two-attempt traces instead, rewarding the second attempt for being correct and for improving on the first. Their
+method, SCoRe, raised the gain from self-correction by 15.6 percentage points on MATH and 9.1 on HumanEval for Gemini
+models <Cite id="kumar2024score" />.
+
+<NoteLink to="reasoning-and-test-time-compute">Reasoning models</NoteLink> trained by reinforcement learning correct
+themselves inside one <Gloss name="cot">chain of thought</Gloss>. DeepSeek-R1-Zero learned, with no example of it in its
+training data, to stop mid-solution, re-evaluate an earlier step and take a different approach, and its authors reported
+the model writing "Wait" at such points <Cite id="deepseek2025r1" />. <NoteLink to="controlling-reasoning-length">Budget
+forcing</NoteLink> exploits the same behaviour at inference: appending "Wait" when the model tries to finish makes it
+re-check its answer, and lengthening the reasoning this way raised accuracy on AIME 2024
+<Cite id="muennighoff2025s1" />. In the terms of the two-state model, training raises $\phi$ and lowers $\psi$ for the
+model's own revisions.
+
+### Self-refinement as test-time compute
+
+Revision is a sequential use of <NoteLink to="test-time-compute-scaling">test-time compute</NoteLink>: each round costs
+a critique and a rewrite, and the rounds cannot run in parallel. Parallel sampling with
+<NoteLink to="best-of-n-and-majority-voting">best-of-N or a vote</NoteLink> spends the same compute on independent
+attempts. Snell et al. trained a model to revise its own answers and found sequential revision better than parallel
+sampling on easier problems, and a mix of the two best on harder ones <Cite id="snell2024testtime" />. On easier
+problems, the first answer is close to right and a revision can repair it; on harder ones, independent attempts explore
+more.
 
 ## Worked example
 
+**A critic that fixes more than it spoils.** Let the first answer be right with probability $a_0 = 0.5$, and let
+feedback from a critic give $\phi = 0.3$ and $\psi = 0.1$.
+
+1. The limit is $a^\star = 0.3/(0.3 + 0.1) = 0.75$. The gap shrinks by $1 - 0.3 - 0.1 = 0.6$ per round.
+2. Round 1: $a_1 = 0.5 \times 0.9 + 0.5 \times 0.3 = 0.45 + 0.15 = 0.60$.
+3. Round 2: $a_2 = 0.6 \times 0.9 + 0.4 \times 0.3 = 0.54 + 0.12 = 0.66$.
+4. Round 3: $a_3 = 0.66 \times 0.9 + 0.34 \times 0.3 = 0.594 + 0.102 = 0.696$. The closed form agrees:
+   $0.75 + 0.6^3 \times (0.5 - 0.75) = 0.75 - 0.054 = 0.696$.
+
+**The same critic on a stronger model.** With $a_0 = 0.8$ the start is above the limit. Round 1 gives
+$0.8 \times 0.9 + 0.2 \times 0.3 = 0.78$, round 2 gives 0.768, and accuracy falls towards 0.75.
+
+**An oracle stop.** With the oracle, $\psi = 0$ and $a_k = 1 - 0.5 \times 0.7^k$: 0.65, 0.755 and 0.828 after three
+rounds, against 0.696 without the oracle.
+
+**Reading the Huang et al. results.** On CommonSenseQA, accuracy went from 0.758 to 0.381 in one round. Since
+$a_1 = a_0(1 - \psi) + (1 - a_0)\phi \ge a_0(1 - \psi)$, the spoil rate satisfies
+$\psi \ge 1 - a_1/a_0 = 1 - 0.381/0.758 = 0.497$. At least half of the right answers were changed to wrong ones. On
+GSM8K the same bound gives $\psi \ge 1 - 0.751/0.759 = 0.011$, a small spoil rate, but the fix rate was too small to
+make up for it.
+
 ## Assumptions
 
+- **Constant rates.** The two-state model gives every round the same fix and spoil rates. In practice later rounds often
+  change less, and a model may oscillate between two answers.
+- **Rates averaged over problems.** A benchmark mixes problems the model can repair with problems it cannot. The model
+  describes averages.
+- **Answers that can be judged right or wrong.** Tasks judged by preference, such as dialogue or style, have no single
+  correct answer. Revision there can improve quality without any fix or spoil in this sense.
+
 ## Pitfalls
+
+- **Stopping on ground truth.** Using the correct answer to decide when to stop the loop leaks the label and turns any
+  revision procedure into a gain.
+- **Comparing at unmatched compute.** A three-round loop costs about seven generations: the first answer and three
+  critiques and rewrites. Compare it with a vote or best-of-N over seven samples.
+- **Weak first answers.** A loop looks good when the first prompt is poor. A better first prompt can make the loop
+  unnecessary.
+- **Feedback from the same model on reasoning tasks.** Without tests, tools or a trained verifier, a model's critique of
+  its own reasoning tends to approve its errors and doubt its right answers.

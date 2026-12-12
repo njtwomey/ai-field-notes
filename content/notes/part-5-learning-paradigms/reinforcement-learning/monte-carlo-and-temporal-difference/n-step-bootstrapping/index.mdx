@@ -2,25 +2,168 @@
 title: 'n-step bootstrapping'
 kind: concept
 summary: 'An $n$-step return sums $n$ discounted rewards and then bootstraps from $V(S_{t+n})$, interpolating between TD(0) at $n = 1$ and Monte Carlo as $n \to \infty$. An intermediate $n$ usually learns fastest; $n$-step SARSA and tree backup extend it to control.'
-tags: [reinforcement-learning, temporal-difference, bootstrapping]
+tags: [reinforcement-learning, temporal-difference, bootstrapping, worked-example]
 aliases: ['n-step return', 'n-step TD', 'n-step SARSA', 'tree backup']
 requires: [temporal-difference-learning, monte-carlo-prediction-and-control]
-related: [eligibility-traces, generalised-advantage-estimation]
-references: []
-status: stub
-updated: 2026-10-17
+partOf: [reinforcement-learning]
+related: [eligibility-traces, generalised-advantage-estimation, random-walk-prediction, sarsa, deep-q-network-improvements]
+references: [sutton2018, precup2000, hessel2018, mnih2016, schulman2016]
+status: draft
+updated: 2026-12-05
 ---
 
+import { NStepSweep } from './NStepSweep'
+
 <Definition>
-To be written.
+The **$n$-step return** from time $t$ adds the next $n$ discounted rewards and the discounted value estimate of the
+state reached after them:
+
+$$
+G_{t:t+n} = R_{t+1} + \gamma R_{t+2} + \dots + \gamma^{n-1}R_{t+n} + \gamma^n V(S_{t+n}).
+$$
+
+If the episode ends at time $T \le t + n$, the sum stops at $R_T$ and there is no bootstrap term. **$n$-step TD** moves
+$V(S_t)$ towards $G_{t:t+n}$ once the return is known, at time $t + n$. $n = 1$ is TD(0), and $n \ge T - t$ is Monte
+Carlo <Cite id="sutton2018" />.
 </Definition>
 
 ## Intuition
 
+<NoteLink to="temporal-difference-learning">TD(0)</NoteLink> uses one real reward and then trusts the estimate of the
+next state. <NoteLink to="monte-carlo-prediction-and-control">Monte Carlo</NoteLink> uses every reward to the end of the
+episode and trusts no estimate. The first target is biased by errors in $V$; the second has the variance of the whole
+remaining episode. An $n$-step return uses $n$ real rewards and then trusts the estimate. A larger $n$ lowers the weight
+on the estimate, by the factor $\gamma^n$, and adds the noise of more rewards.
+
+A second effect concerns speed. After a reward, TD(0) changes only the state just before it. The information spreads
+back one state per visit. An $n$-step return reaches $n$ states back in one update, so information travels $n$ times as
+far per episode.
+
 ## Details
+
+**The update.** At time $\tau = t + n - 1$ the reward $R_{t+n}$ and the state $S_{t+n}$ are observed, and the value of
+the state $n$ steps back is updated:
+
+$$
+V(S_t) \leftarrow V(S_t) + \alpha\paren{G_{t:t+n} - V(S_t)},
+$$
+
+with step size $\alpha \in (0, 1]$. The learner keeps the last $n$ states and rewards in a buffer. No state is updated
+during the first $n - 1$ steps of an episode. When the episode ends, the states still in the buffer are updated with
+their truncated returns, which stop at the final reward. Each step costs $O(n)$ for the sum, or $O(1)$ with a running
+sum.
+
+**The error reduction property.** The reason $n$-step returns converge is that their expected error shrinks
+geometrically in $n$. Let $\pi$ be the policy generating the data and $v_\pi$ its <Gloss name="value-function">value
+function</Gloss>. The expected $n$-step return from $s$ is the $n$-fold <NoteLink to="bellman-equations">Bellman
+operator</NoteLink> applied to $V$, $\expect_\pi[G_{t:t+n} \mid S_t = s] = (T_\pi^n V)(s)$, and $v_\pi = T_\pi^n v_\pi$.
+The rewards in the two expressions have the same expectation and cancel, which leaves only the bootstrap term:
+
+$$
+\expect_\pi\brack{G_{t:t+n} \mid S_t = s} - v_\pi(s) = \gamma^n\,\expect_\pi\brack{V(S_{t+n}) - v_\pi(S_{t+n}) \mid S_t = s},
+$$
+
+with $V$ and $v_\pi$ both 0 at a terminal state. Bounding the expectation by its largest term gives
+
+$$
+\max_s\abs{\expect_\pi\brack{G_{t:t+n} \mid S_t = s} - v_\pi(s)} \le \gamma^n\max_s\abs{V(s) - v_\pi(s)}.
+$$
+
+The worst error of the expected target is at most $\gamma^n$ times the worst error of $V$. Each expected update
+therefore moves $V$ closer to $v_\pi$, which is the key step in proving that $n$-step TD converges. In an undiscounted
+episodic task, $\gamma^n = 1$, but the bootstrap term vanishes in every episode that ends within $n$ steps. The factor
+is then the probability that the episode is still running after $n$ steps.
+
+**Choosing $n$.** The bias of the target falls with $n$ and its variance rises, so the error after a fixed amount of
+data is lowest at an intermediate $n$. The best $n$ depends on how good $V$ already is, on the noise in rewards and
+transitions and on the step size.
+
+<NStepSweep />
+
+On the 19-state <NoteLink to="random-walk">random walk</NoteLink>, averaged over the first 10 episodes and 100 runs, the
+best setting is $n = 4$ with $\alpha = 0.4$, at error 0.264. TD(0) reaches 0.346 at best ($\alpha = 0.8$), and
+$n = 512$, which is Monte Carlo on this task, 0.505 ($\alpha = 0.05$). <NoteLink to="random-walk-prediction">Prediction
+on a random walk</NoteLink> sets out the task and its exact values.
+
+**Control.** **$n$-step Sarsa** replaces state values by action values and bootstraps from the action actually taken:
+$G_{t:t+n} = R_{t+1} + \dots + \gamma^{n-1}R_{t+n} + \gamma^n Q(S_{t+n}, A_{t+n})$. The policy is $\varepsilon$-greedy
+with respect to $Q$, as in one-step <NoteLink to="sarsa">Sarsa</NoteLink>. **$n$-step expected Sarsa** bootstraps from
+$\sum_a \pi(a \mid S_{t+n})Q(S_{t+n}, a)$ instead.
+
+**Off-policy $n$-step learning.** When a behaviour policy $b$ generates the data for a target policy $\pi$, the $n$-step
+return contains actions chosen by $b$ after $A_t$. For $n$-step expected Sarsa, which bootstraps with the expectation
+under $\pi$, the update of $Q(S_t, A_t)$ is weighted by the importance ratio of the $n - 1$ intermediate actions,
+$\rho_{t+1:t+n-1} = \prod_{k=t+1}^{t+n-1}\pi(A_k \mid S_k)/b(A_k \mid S_k)$. The ratio is 0 as soon as $b$ takes an
+action $\pi$ would never take, and it can be large when $b$ rarely takes an action that $\pi$ prefers.
+
+**Tree backup.** The tree-backup algorithm avoids importance ratios. At each step of the return it adds the expected
+value of the actions not taken, weighted by their target probabilities, and follows the action taken with weight
+$\pi(A_k \mid S_k)$:
+
+$$
+\begin{aligned}
+G_{t:t+n} = R_{t+1} &+ \gamma\sum_{a \ne A_{t+1}}\pi(a \mid S_{t+1})\,Q(S_{t+1}, a) \\
+&+ \gamma\,\pi(A_{t+1} \mid S_{t+1})\,G_{t+1:t+n},
+\end{aligned}
+$$
+
+with $G_{t+n-1:t+n} = R_{t+n} + \gamma\sum_a \pi(a \mid S_{t+n})Q(S_{t+n}, a)$ <Cite id="precup2000" />. When $\pi$ is
+greedy, the return stops at the first action that is not greedy, which makes tree backup short-sighted under heavy
+exploration.
 
 ## Worked example
 
+The 5-state random walk has states $A$ to $E$, starts at $C$, moves left or right with probability 1/2, and pays $+1$
+for leaving on the right and 0 otherwise, with $\gamma = 1$. The current estimates are $V = (0.2, 0.3, 0.5, 0.6, 0.7)$.
+One episode visits $C, D, E, D, E$ and then leaves on the right. All rewards are 0 except the last, which is 1.
+
+The $n$-step returns from time 0, the visit to $C$, are:
+
+1. $n = 1$: one reward and the value of $D$, $G_{0:1} = 0 + V(D) = 0.6$.
+2. $n = 2$: two rewards and the value of $E$, $G_{0:2} = 0 + 0 + V(E) = 0.7$.
+3. $n = 3$: three rewards and the value of $D$, $G_{0:3} = 0.6$.
+4. $n = 4$: four rewards and the value of $E$, $G_{0:4} = 0.7$.
+5. $n = 5$ or more: the episode ends after 5 transitions, and $G_{0:5} = G_0 = 1$.
+
+With $\alpha = 0.1$, the update of $V(C) = 0.5$ is $0.5 + 0.1 \cdot (0.6 - 0.5) = 0.51$ for $n = 1$, 0.52 for $n = 2$
+and $0.5 + 0.1 \cdot 0.5 = 0.55$ for $n \ge 5$. The true value of $C$ is 0.5. The Monte Carlo update moves furthest from
+it, because this single episode happened to end on the right.
+
+The error bound can be checked on the same estimates. The true values are $(1, 2, 3, 4, 5)/6$, so the largest error of
+$V$ is $\abs{0.7 - 0.833} = 0.133$, at $E$. The expected 1-step target from $C$ is $0.5\,V(B) + 0.5\,V(D) = 0.45$, an
+error of 0.05, within the bound $\gamma \cdot 0.133$.
+
+## Practice
+
+Multi-step returns are standard in deep <Gloss name="rl">reinforcement learning</Gloss>.
+
+- **Value-based agents.** Rainbow uses 3-step returns in its distributional
+  <NoteLink to="q-learning">Q-learning</NoteLink> targets. In its ablations, $n = 3$ performed better at the end of
+  training than $n = 1$ or $n = 5$ <Cite id="hessel2018" />. <NoteLink to="deep-q-network-improvements">Deep Q-network
+  improvements</NoteLink> describes the other components. These agents ignore the off-policy correction for the $n - 1$
+  intermediate actions, which is a bias that a small $n$ keeps small.
+- **Actor-critic agents.** A3C computes $n$-step returns over short rollout segments, bootstrapping from the critic at
+  the end of each segment <Cite id="mnih2016" />. <NoteLink to="generalised-advantage-estimation">Generalised advantage
+  estimation</NoteLink> replaces the single $n$ by an exponential average over all $n$ within the segment
+  <Cite id="schulman2016" />.
+- **Choice between $n$ and $\lambda$.** An exponential average of all $n$-step returns is the $\lambda$-return of
+  <NoteLink to="eligibility-traces">eligibility traces</NoteLink>. It needs no buffer of length $n$ when computed with
+  traces. On the random walk its best error, 0.255 with true online TD($\lambda$), is slightly below the best $n$-step
+  error, 0.264.
+
 ## Assumptions
 
+- **Delayed updates.** The update of $V(S_t)$ waits $n$ steps. Methods that act on $V$ during the episode see estimates
+  that lag the data.
+- **On-policy data**, or an importance-sampling or tree-backup correction for the intermediate actions.
+- **Markov states.** The bootstrap term at $S_{t+n}$ assumes its value summarises the future, as in TD(0). A larger $n$
+  relies on this less.
+
 ## Pitfalls
+
+- **The best $\alpha$ depends on $n$.** Comparing values of $n$ at one fixed step size favours whichever $n$ that step
+  size suits. Sweep both.
+- **Large $n$ with a large $\alpha$.** Long returns are noisy; on the random walk, $n \ge 32$ with $\alpha \ge 0.5$ has
+  a higher error than leaving every value at 0, which gives 0.548.
+- **Uncorrected off-policy returns.** Using $n$-step returns from replayed or exploratory data without correction biases
+  the targets towards the behaviour policy's values.

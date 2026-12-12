@@ -1,14 +1,12 @@
-import { useMemo } from 'react'
-import { unitGrid } from 'aifn-methods/theory'
-import { linearRegression } from 'aifn-methods/learning/linear'
-import { polynomialFeatures } from 'aifn-methods/learning/preprocessing'
-import { pipeline } from 'aifn-compute/learning/compose'
-import { dataset } from 'aifn-compute/learning/estimators'
-import { meanSquaredError } from 'aifn-compute/learning/metrics'
-import { mallowsCp } from 'aifn-compute/learning/selection'
-import { normals, stream } from 'aifn-compute/foundation/random'
-import { fromData, toFlat } from 'aifn-compute/foundation/tensor'
-import { Curve, Figure, int, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { mallowsCp } from 'omai-engine/learn/model-selection'
+import { meanSquaredError } from 'omai-engine/metrics'
+import { polyfit, polyval } from 'omai-engine/numerics/polynomial'
+import { Generator, keyFromPath } from 'omai-engine/random'
+import { linspace, toFlat } from 'omai-engine/tensor'
 
 const P_MAX = 8
 const PS = Array.from({ length: P_MAX }, (_, i) => i + 1)
@@ -19,13 +17,8 @@ const fmt = (v: number) => (Number.isFinite(v) ? v.toFixed(2) : '—')
 const argmin = (v: readonly number[]) => v.reduce((best, x, i) => (x < v[best] ? i : best), 0)
 
 /** Least-squares polynomial with p coefficients (degree p − 1), fitted at the design and evaluated there. */
-function fittedValues(p: number, x: Float64Array, y: Float64Array) {
-  const model = pipeline(
-    polynomialFeatures({ degree: p - 1, includeBias: true }),
-    linearRegression({ intercept: false }),
-  )
-  const design = fromData(x, [x.length, 1])
-  return toFlat(model.fit(dataset(design, fromData(y))).decide(design))
+function fittedValues(p: number, x: readonly number[], y: readonly number[]) {
+  return toFlat(polyval(x, polyfit(x, y, p - 1)))
 }
 
 /**
@@ -33,46 +26,101 @@ function fittedValues(p: number, x: Float64Array, y: Float64Array) {
  * against p, beside the truth it estimates, the scaled total squared error J_p = p + B_p / σ², and the line Cp = p.
  */
 export function CpPlot() {
-  const state = useFigureState({
-    cubic: slider(0, 2, 0.6, { step: 0.05, label: 'cubic coefficient' }),
-    noise: slider(0.2, 2, 1, { step: 0.05, label: 'noise σ' }),
-    n: int(40, { min: 15, max: 400, scale: 'log10', suggestions: [20, 40, 100, 400], label: 'observations n' }),
-    seed: int(0, { ge: 0, label: 'seed' }),
-  })
+  const { values: state, set } = useParams({ cubic: 0.6, noise: 1, n: 40, seed: 0 })
 
   const result = useMemo(() => {
-    const x = unitGrid(state.n)
-    const f = Float64Array.from(x, (v) => 1 + 2 * v - 1.5 * v * v + state.cubic * v ** 3)
-    const eps = toFlat(normals(stream(`cp-plot/${state.seed}`), state.n, 0, state.noise))
-    const y = Float64Array.from(f, (v, i) => v + eps[i])
-    const rss = PS.map((p) => state.n * meanSquaredError(y, fittedValues(p, x, y)))
-    const bias = PS.map((p) => state.n * meanSquaredError(f, fittedValues(p, x, f)))
+    const x = Array.from(toFlat(linspace(-1, 1, state.n)))
+    const f = x.map((v) => 1 + 2 * v - 1.5 * v * v + state.cubic * v ** 3)
+    const eps = new Generator(keyFromPath(0, 'cp-plot', state.seed)).normal([state.n], 0, state.noise).data
+    const y = f.map((v, i) => v + eps[i])
+    const rss = PS.map((p) => state.n * meanSquaredError(y, fittedValues(p, x, y)).estimate.value)
+    const bias = PS.map((p) => state.n * meanSquaredError(f, fittedValues(p, x, f)).estimate.value)
     const sigma2 = rss[P_MAX - 1] / (state.n - P_MAX)
-    const cp = PS.map((p, i) => mallowsCp({ rss: rss[i], df: p, sigma2, n: state.n }).classical)
+    // Mallows' classical form, RSS / σ̂² − n + 2p.
+    const cp = PS.map((p, i) => mallowsCp(rss[i], sigma2, state.n, p))
     const truth = PS.map((p, i) => p + bias[i] / state.noise ** 2)
     return { cp, truth, sigma2 }
   }, [state.cubic, state.noise, state.n, state.seed])
 
-  const pAxis = useAxis({ label: 'coefficients p', range: [0.5, P_MAX + 0.5] })
-  const cAxis = useAxis({ label: 'Cp (Mallows’ scale)', range: [LOW, HIGH] })
+  const t = useTokens()
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name: 'Cp = p',
+              x: [0.5, P_MAX + 0.5],
+              y: [0.5, P_MAX + 0.5],
+              colour: t.muted,
+              width: 1,
+              opacity: 0.7,
+              dash: 'dashed',
+            },
+            { name: 'truth J(p)', x: PS, y: result.truth.map(clip), colour: t.fg, width: 2, dash: 'dashed' },
+          ]),
+          points([{ name: "Mallows' Cp", x: PS, y: result.cp.map(clip), colour: t.tab0 }]),
+        ],
+        {
+          figure: fig,
+          x: { label: 'coefficients p', limits: [0.5, P_MAX + 0.5] },
+          y: { label: 'Cp (Mallows’ scale)', limits: [LOW, HIGH] },
+        },
+      ),
+    [result, t],
+  )
+
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="The Cp plot"
-      state={state}
       caption={`n inputs equally spaced on [−1, 1], f(x) = 1 + 2x − 1.5x² + c·x³ with c the cubic coefficient, and Gaussian noise σ. Candidates are least-squares polynomials with p = 1 to ${P_MAX} coefficients. Points: Mallows' Cp of one sample, with σ² estimated from the largest model. Dashed: the quantity Cp estimates, the scaled total squared error J(p) = p + B(p)/σ², with B(p) the squared bias of the p-coefficient fit, computed from the noise-free f. Muted: the line Cp = p, where unbiased candidates sit on average. Cp scatters about J(p) by several units at n = 40, and its points move together because they share one noise draw: change the seed to see the spread. With a small cubic coefficient, p = 3 has the smaller J(p) although the true model has p = 4: dropping a weak term costs less bias than it saves variance. Raise the cubic coefficient or n to see the minimum of J(p) move to p = 4. Values are clipped to [${LOW}, ${HIGH}].`}
-      readouts={
+      controls={
         <>
-          <Readout label="σ̂² from the largest model" value={fmt(result.sigma2)} />
-          <Readout label="p chosen by Cp" value={String(PS[argmin(result.cp)])} />
-          <Readout label="p best on the truth J(p)" value={String(PS[argmin(result.truth)])} />
+          <NumberField
+            label="cubic coefficient"
+            value={state.cubic}
+            onChange={(v) => set({ cubic: v })}
+            min={0}
+            max={2}
+            step={0.05}
+          />
+          <NumberField
+            label="noise σ"
+            value={state.noise}
+            onChange={(v) => set({ noise: v })}
+            min={0.2}
+            max={2}
+            step={0.05}
+          />
+          <NumberField
+            label="observations n"
+            value={state.n}
+            onChange={(v) => set({ n: v })}
+            min={15}
+            max={400}
+            integer
+            log
+            ladder={[20, 40, 100, 400]}
+          />
+          <NumberField
+            label="seed"
+            value={state.seed}
+            onChange={(v) => set({ seed: v })}
+            min={0}
+            integer
+            slider={false}
+          />
         </>
       }
+      readouts={[
+        { label: 'σ̂² from the largest model', value: fmt(result.sigma2) },
+        { label: 'p chosen by Cp', value: String(PS[argmin(result.cp)]) },
+        { label: 'p best on the truth J(p)', value: String(PS[argmin(result.truth)]) },
+      ]}
     >
-      <Plot x={pAxis} y={cAxis}>
-        <Curve name="Cp = p" x={[0.5, P_MAX + 0.5]} y={[0.5, P_MAX + 0.5]} muted dashed />
-        <Curve name="truth J(p)" emphasis dashed x={PS} y={result.truth.map(clip)} />
-        <Points name="Mallows' Cp" slot={0} x={PS} y={result.cp.map(clip)} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={720 / 280} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

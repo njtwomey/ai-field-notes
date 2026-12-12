@@ -1,33 +1,32 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+
+type VisualizerMode = 'pareto_taxonomy' | 'sampling_efficiency' | 'fix_roi'
+
+const VISUALIZER_MODE_OPTIONS: { value: VisualizerMode; label: string }[] = [
+  { value: 'pareto_taxonomy', label: 'Error Taxonomy & Pareto Distribution (Ng 2018)' },
+  { value: 'sampling_efficiency', label: 'Sampling Strategy vs Tail Error Discovery' },
+  { value: 'fix_roi', label: 'Intervention ROI: Data Curation vs Model Tweaks' },
+]
+
+type ConfidenceLevel = 'high' | 'marginal' | 'all'
+
+const CONFIDENCE_LEVEL_OPTIONS: { value: ConfidenceLevel; label: string }[] = [
+  { value: 'all', label: 'All Misclassifications' },
+  { value: 'high', label: 'High-Confidence Blunders (p > 0.90)' },
+  { value: 'marginal', label: 'Boundary Indecision (0.45 < p < 0.55)' },
+]
 
 export function ErrorAnalysisVisualizer() {
-  const state = useFigureState({
-    visualizerMode: choice<'pareto_taxonomy' | 'sampling_efficiency' | 'fix_roi'>(
-      [
-        { value: 'pareto_taxonomy', label: 'Error Taxonomy & Pareto Distribution (Ng 2018)' },
-        { value: 'sampling_efficiency', label: 'Sampling Strategy vs Tail Error Discovery' },
-        { value: 'fix_roi', label: 'Intervention ROI: Data Curation vs Model Tweaks' },
-      ],
-      'pareto_taxonomy',
-      { label: 'analysis perspective' },
-    ),
-    auditSampleSize: slider(25, 300, 100, {
-      step: 25,
-      label: 'audit sample size N_errors',
-    }),
-    confidenceLevel: choice<'high' | 'marginal' | 'all'>(
-      [
-        { value: 'all', label: 'All Misclassifications' },
-        { value: 'high', label: 'High-Confidence Blunders (p > 0.90)' },
-        { value: 'marginal', label: 'Boundary Indecision (0.45 < p < 0.55)' },
-      ],
-      'all',
-      { label: 'prediction slice filter' },
-    ),
+  const { values, set } = useParams({
+    visualizerMode: 'pareto_taxonomy' as VisualizerMode,
+    auditSampleSize: 100,
+    confidenceLevel: 'all' as ConfidenceLevel,
   })
 
-  const { visualizerMode, auditSampleSize, confidenceLevel } = state
+  const { visualizerMode, auditSampleSize, confidenceLevel } = values
 
   const results = useMemo(() => {
     if (visualizerMode === 'pareto_taxonomy') {
@@ -130,65 +129,103 @@ export function ErrorAnalysisVisualizer() {
     }
   }, [visualizerMode, auditSampleSize, confidenceLevel])
 
-  const axisX = useAxis({
-    label: results.axisXLabel,
-    range: results.xRange,
-  })
-
-  const axisY = useAxis({
-    label: results.axisYLabel,
-    range: results.yRange,
-  })
+  const t = useTokens()
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name:
+                visualizerMode === 'pareto_taxonomy'
+                  ? 'Cumulative Pareto Error Share'
+                  : visualizerMode === 'sampling_efficiency'
+                    ? 'Uniform Random Sampling Baseline'
+                    : 'ROI Efficiency (Impact / Eng-Day)',
+              x: results.x,
+              y: results.baseline,
+              colour: t.tab2,
+              width: 1.8,
+              dash: 'dashed',
+            },
+          ]),
+          lines([
+            {
+              name:
+                visualizerMode === 'pareto_taxonomy'
+                  ? 'Discrete Category Share'
+                  : visualizerMode === 'sampling_efficiency'
+                    ? 'Stratified Slice Sampling Coverage'
+                    : 'Error Reduction Potential (%)',
+              x: results.x,
+              y: results.y,
+              colour: t.tab0,
+              width: 2.5,
+            },
+          ]),
+          points([{ name: 'Observation Bins', x: results.x, y: results.y, colour: t.tab0, size: 7 }]),
+        ],
+        {
+          figure: fig,
+          title: 'Failure Analysis Trajectory',
+          x: { label: results.axisXLabel, limits: results.xRange },
+          y: { label: results.axisYLabel, limits: results.yRange },
+        },
+      ),
+    [results, visualizerMode, t],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Systematic Error Analysis & Failure Attribution Explorer"
-      state={state}
-      hoverReadout={false}
       caption="Evaluating error analysis methodology: Pareto category attribution across confidence slices, sampling scheme efficiency for rare failure modes, and engineering ROI of data debugging versus model re-architecting."
-      readouts={
+      controls={
         <>
-          <Readout label="Attribution Metric" value={results.stat1} />
-          <Readout label="Coverage / Yield" value={results.stat2} />
-          <Readout label="Statistical Bounds" value={results.stat3} />
-          <Readout
-            label="Engineering Direction"
-            value={results.warning}
-            color={visualizerMode === 'fix_roi' ? 'var(--blue-600)' : 'var(--emerald-600)'}
+          <Select
+            label="analysis perspective"
+            value={values.visualizerMode}
+            options={VISUALIZER_MODE_OPTIONS}
+            onChange={(v) => set({ visualizerMode: v })}
+          />
+          <NumberField
+            label="audit sample size N_errors"
+            value={values.auditSampleSize}
+            onChange={(v) => set({ auditSampleSize: v })}
+            min={25}
+            max={300}
+            step={25}
+            integer
+          />
+          <Select
+            label="prediction slice filter"
+            value={values.confidenceLevel}
+            options={CONFIDENCE_LEVEL_OPTIONS}
+            onChange={(v) => set({ confidenceLevel: v })}
           />
         </>
       }
+      readouts={[
+        { label: 'Attribution Metric', value: results.stat1 },
+        { label: 'Coverage / Yield', value: results.stat2 },
+        { label: 'Statistical Bounds', value: results.stat3 },
+        {
+          label: (
+            <>
+              <span
+                aria-hidden
+                className="mr-1.5 inline-block size-2 rounded-full"
+                style={{ background: visualizerMode === 'fix_roi' ? t.tab0 : t.tab2 }}
+              />
+              Engineering Direction
+            </>
+          ),
+          value: results.warning,
+        },
+      ]}
     >
-      <Plot x={axisX} y={axisY} title="Failure Analysis Trajectory">
-        <Curve
-          name={
-            visualizerMode === 'pareto_taxonomy'
-              ? 'Cumulative Pareto Error Share'
-              : visualizerMode === 'sampling_efficiency'
-                ? 'Uniform Random Sampling Baseline'
-                : 'ROI Efficiency (Impact / Eng-Day)'
-          }
-          x={results.x}
-          y={results.baseline}
-          slot={2}
-          dashed
-          width={1.8}
-        />
-        <Curve
-          name={
-            visualizerMode === 'pareto_taxonomy'
-              ? 'Discrete Category Share'
-              : visualizerMode === 'sampling_efficiency'
-                ? 'Stratified Slice Sampling Coverage'
-                : 'Error Reduction Potential (%)'
-          }
-          x={results.x}
-          y={results.y}
-          slot={0}
-          width={2.5}
-        />
-        <Points name="Observation Bins" x={results.x} y={results.y} slot={0} size={7} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

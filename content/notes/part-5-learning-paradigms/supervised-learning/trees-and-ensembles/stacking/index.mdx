@@ -4,14 +4,15 @@ kind: technique
 summary: 'Stacking combines several different models by training a meta-model on their out-of-fold predictions. Using predictions on data each model did not see stops the meta-model from favouring whichever base model overfits most.'
 tags: [ensembles, model-selection, worked-example]
 aliases: [stacked generalisation, stacked generalization, stacked regression, super learner, blending, meta-learner]
-requires: [bagging]
-related: [random-forest, gradient-boosting]
-references: [wolpert1992, breiman1996b, vanderlaan2007, hastie2009]
+requires: [bagging, cross-validation]
+related: [random-forest, gradient-boosting, data-leakage, mean-target-encoding, quadratic-programming]
+references: [wolpert1992, breiman1996b, vanderlaan2007, ting1999, caruana2004ensemble, erickson2020autogluon, hastie2009]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-11
 ---
 
 import { StackingDiagram } from './StackingDiagram'
+import { StackingWeights } from './StackingWeights'
 
 <Definition>
 **Stacking** (stacked generalisation) trains $L$ base models on a training set and a **meta-model** that predicts the
@@ -29,6 +30,11 @@ learnt from data, and the obvious choice of data, the training set, is wrong. On
 all the weight, although its test error may be the worst of the three. Weights must be fitted to predictions on points
 the base models did not train on.
 
+Stacking differs from the other ensembles in this chapter in what it combines. <NoteLink to="bagging">Bagging</NoteLink>
+averages many copies of one model with fixed equal weights. <NoteLink to="gradient-boosting">Boosting</NoteLink> fits
+models sequentially to each other's errors. Stacking learns the weights of a few different models fitted independently,
+so it gains most when the models have different <NoteLink to="inductive-bias">inductive biases</NoteLink>.
+
 ## Mechanism
 
 1. Split the $n$ training points into $K$ folds.
@@ -40,11 +46,18 @@ the base models did not train on.
 
 <StackingDiagram />
 
-The meta-model is usually simple. Breiman found that for regression a <NoteLink to="span-and-linear-independence">linear
-combination</NoteLink> with **non-negative** weights works well and that unconstrained weights often do not, because
-correlated base predictions give unstable, large weights of opposite sign <Cite id="breiman1996b" />. For classification
-the meta-model is often a <NoteLink to="logistic-regression">logistic regression</NoteLink> on the base models'
-predicted probabilities or log-odds.
+The out-of-fold predictions form an $n \times L$ matrix $\Zmat$ with entries $Z_{il} = \hat f_l^{(-i)}(\xvec_i)$. Every
+base model uses the same fold assignment, so the $L$ predictions in a row of $\Zmat$ were all made by models that never
+saw row $i$. The meta-model sees only $\Zmat$ and $\yvec$, never the original features, unless the features are passed
+through on purpose.
+
+The meta-model is usually simple. For regression it is a linear combination
+$g(\zvec) = \sum_{l=1}^{L} w_l z_l$ with weights $\wvec \in \reals^L$. Breiman found that **non-negative** weights work
+well and that unconstrained weights often do not, because correlated base predictions give unstable, large weights of
+opposite sign <Cite id="breiman1996b" />. For classification the meta-model is often a
+<NoteLink to="logistic-regression">logistic regression</NoteLink> on the base models' predicted probabilities or
+log-odds. Ting and Witten found that a meta-model fed the base models' class probabilities did better than one fed
+their predicted labels <Cite id="ting1999" />.
 
 ### Why out-of-fold predictions work
 
@@ -54,7 +67,54 @@ $(K - 1)/K$ of the data. Van der Laan, Polley and Hubbard proved an oracle prope
 call the **super learner**: asymptotically, the cross-validated choice of combination performs as well as the best
 combination that could be chosen with knowledge of the true distribution <Cite id="vanderlaan2007" />.
 
-### Worked example: two models
+The figure fits four omai regressors to points from a curve with a linear trend, a step and a fast wiggle: a linear
+model, a 1-nearest-neighbour regressor, an 8-nearest-neighbour regressor and a tree of depth 2. It fits non-negative
+weights three ways. At the defaults (120 points, noise standard deviation 0.3, seed 2) the in-sample weights are
+$(0, 1, 0, 0)$: all the weight goes to the 1-nearest-neighbour model, whose test
+<Gloss name="mse">mean squared error</Gloss> is 0.171. The 5-fold out-of-fold weights are $(0, 0.11, 0.89, 0)$, and the
+stack's test error is 0.107, below the best single model's 0.113. The noise variance is 0.09, so no combination can go
+below that.
+
+<StackingWeights />
+
+### Blending
+
+**Blending** replaces the $K$ folds by one held-out split. The base models are fitted on a fraction $1 - h$ of the
+training rows, they predict the remaining fraction $h$, and the meta-model is fitted to those predictions. The base
+models are then either kept as they are or refitted on all the rows.
+
+Blending fits each base model once instead of $K$ times, and its meta-model training set is free of any dependence
+between folds. It pays in data: the base models see only $(1 - h)n$ rows while the weights are being estimated, and the
+meta-model sees only $hn$ rows. In the figure at the defaults, with $h = 0.3$, the meta-model is fitted to 36 points.
+Its weights are $(0, 0.41, 0.55, 0)$, and its test error, 0.115, lies between the out-of-fold stack's and the best
+single model's. Blending gives noisier weights than out-of-fold stacking on small data, and it is the cheaper choice
+when data are plentiful and the base models are expensive to fit.
+
+### Non-negative weights
+
+Fitting the linear meta-model by least squares on $\Zmat$ solves
+
+$$
+\hat\wvec = \argmin_{\wvec \ge \zeros} \norm{\yvec - \Zmat\wvec}^2,
+$$
+
+a **non-negative least squares** problem. It is a <NoteLink to="quadratic-programming">quadratic program</NoteLink> with
+bound constraints, and the Lawson-Hanson active-set method solves it exactly. The solution is usually sparse: a model
+whose out-of-fold predictions add nothing to the others gets weight exactly zero, so the constraint also selects models.
+The super learner adds the constraint $\sum_l w_l = 1$, which makes the combination a weighted average
+<Cite id="vanderlaan2007" />. Breiman's non-negative weights leave the sum free and include no intercept
+<Cite id="breiman1996b" />.
+
+The constraint matters when base models are strongly correlated. Two models with out-of-fold error variances
+$\sigma_1^2 = 1$ and $\sigma_2^2 = 1.2$ and covariance $\sigma_{12} = 1.05$ make nearly the same errors. The best
+unconstrained combination $w\hat f_1 + (1 - w)\hat f_2$ (derived in the worked example below) has
+$w^* = (1.2 - 1.05)/(1 + 1.2 - 2.1) = 1.5$, so the second model gets weight $-0.5$. Its error variance is
+$2.25 + 0.3 - 1.575 = 0.975$, a gain of 2.5% over the first model alone. The gain comes from extrapolating along the
+small difference between two nearly identical predictions. Estimated from a few hundred noisy out-of-fold residuals,
+that difference is poorly determined, and the large opposite-signed weights amplify its error on new data. Constrained
+to $0 \le w \le 1$, the optimum is $w = 1$: the second model is dropped, and nothing is extrapolated.
+
+## Worked example: two models
 
 Take two regression models whose out-of-fold errors $e_1$ and $e_2$ have zero mean, variances $\sigma_1^2$ and
 $\sigma_2^2$, and covariance $\sigma_{12}$. The combination $w\hat f_1 + (1 - w)\hat f_2$ has error
@@ -79,20 +139,43 @@ the out-of-fold predictions.
 ## Cost
 
 With $K$ folds and $L$ base models, stacking fits $KL$ models for the out-of-fold predictions, $L$ refits on all the
-data and one meta-model. Prediction evaluates all $L$ base models. Cross-validating the whole stack to estimate its
-own test error nests another loop of folds around this.
+data and one meta-model. Blending fits $L$ base models and one meta-model. Prediction evaluates all $L$ base models.
+Estimating the stack's own test error needs data that neither level saw: a separate test set, or an outer loop of
+folds around the whole procedure, which multiplies the cost by the number of outer folds.
 
 ## Trade-offs
 
-- **Blending** replaces the $K$ folds by one held-out split: the base models are fitted on one part and the meta-model
-  on their predictions for the other. It is cheaper and simpler, and it uses less data for each stage.
+- **Folds against data.** More folds train each copy of a base model on more data, so its out-of-fold predictions are
+  closer to those of the model refitted on all $n$ points. Five or ten folds are the usual choice.
 - **Diversity matters more than number.** Stacking gains most from base models with different inductive biases, whose
   errors are weakly correlated. Five gradient-boosted models with different seeds add little to one.
-- **Leakage through preprocessing.** Every step fitted on the data, such as target encoding or
-  <NoteLink to="feature-selection">feature selection</NoteLink>, must be refitted inside each fold. Otherwise the
-  out-of-fold predictions are optimistic and the meta-model is miscalibrated.
-- **Interpretability and maintenance.** A stack is several models to train, monitor and serve. In production, a
-  single well-tuned model is often preferred unless the stack's gain is large.
-- **Relation to bagging and boosting.** <NoteLink to="bagging">Bagging</NoteLink> averages many copies of one model
-  with fixed equal weights. <NoteLink to="gradient-boosting">Boosting</NoteLink> fits models sequentially to each
-  other's errors. Stacking learns weights for a few different models fitted independently.
+- **Simple meta-models.** A flexible meta-model, such as a deep tree, can overfit the $n \times L$ matrix.
+  <NoteLink to="linear-models">Linear models</NoteLink> with non-negative weights, or a small ridge or logistic
+  regression, are the usual choices.
+- **Several levels.** Multi-layer stacking feeds the out-of-fold predictions of one level, often with the original
+  features, to a further level of models. AutoGluon-Tabular stacks models in several layers this way
+  <Cite id="erickson2020autogluon" />.
+- **Ensemble selection** is a cheaper relative. It adds models greedily, with replacement, to an average, keeping each
+  addition that most improves the score on held-out predictions <Cite id="caruana2004ensemble" />. The counts of each
+  model give non-negative weights that sum to one.
+- **Interpretability and maintenance.** A stack is several models to train, monitor and serve. In production, a single
+  well-tuned model is often preferred unless the stack's gain is large.
+
+## Pitfalls
+
+- **In-sample predictions.** Fitting the meta-model to predictions on the rows the base models were trained on rewards
+  overfitting, as the figure shows. Every column of $\Zmat$ must come from models that did not see the row.
+- **Leakage through preprocessing.** Every step fitted on the data, such as <NoteLink to="mean-target-encoding">target
+  encoding</NoteLink>, scaling or <NoteLink to="feature-selection">feature selection</NoteLink>, belongs inside each
+  fold. A target encoding computed on all rows puts each row's own label into its features, so the out-of-fold
+  predictions are optimistic and the meta-model trusts the leaky model too much. This is a case of
+  <NoteLink to="data-leakage">data leakage</NoteLink>.
+- **Tuning on the same folds.** Base-model hyperparameters chosen by cross-validation on the same folds make the
+  out-of-fold predictions slightly optimistic, because the selection saw those rows. The effect is small for a few
+  hyperparameters and grows with the size of the search.
+- **Dependent rows.** Grouped rows (several rows per patient or user) and <NoteLink to="time-series">time
+  series</NoteLink> need group or time-ordered folds. With random folds, a row's prediction comes from a model trained
+  on its near-duplicates.
+- **Different folds per model.** Out-of-fold columns built with different fold assignments are still out-of-fold, but
+  the models' errors are measured against different training sets, which blurs their covariance. Use one fold
+  assignment for all base models.

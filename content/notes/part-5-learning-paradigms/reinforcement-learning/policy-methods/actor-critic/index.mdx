@@ -1,15 +1,15 @@
 ---
 title: Actor-critic methods
 kind: concept
-summary: 'An actor-critic method learns a policy (the actor) by policy gradient, weighting $\nabla \log \pi_{\thetavec}(a \mid s)$ by an advantage estimated from a learned value function (the critic). GAE averages $n$-step advantages into $\sum_l (\gamma\lambda)^l \delta_{t+l}$, a sum of TD errors.'
+summary: 'An actor-critic method learns a policy (the actor) by policy gradient, weighting $\nabla \log \pi_{\thetavec}(a \mid s)$ by an advantage estimated from a learned value function (the critic). The TD error $r + \gamma V(s'') - V(s)$ is the simplest such estimate; A2C and A3C use $n$-step ones.'
 tags: [reinforcement-learning, policy-methods, temporal-difference, variance-reduction, worked-example]
-aliases: [actor-critic, advantage actor-critic, A2C, A3C, asynchronous advantage actor-critic, advantage function, generalised advantage estimation, generalized advantage estimation, GAE, critic, entropy bonus]
+aliases: [actor-critic, advantage actor-critic, A2C, A3C, asynchronous advantage actor-critic, advantage function, critic, entropy bonus]
 requires: [policy-gradient-theorem, temporal-difference-learning]
 partOf: [reinforcement-learning]
-related: [policy-iteration, trust-region-and-proximal-policy-optimisation, deterministic-policy-gradients]
+related: [policy-iteration, generalised-advantage-estimation, proximal-policy-optimisation, deterministic-policy-gradients, soft-actor-critic, policy-gradient-methods-on-cart-pole]
 references: [sutton2018, mnih2016, schulman2016, sutton2000]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-05
 ---
 
 import { ActorCriticDiagram } from './ActorCriticDiagram'
@@ -60,47 +60,17 @@ With an imperfect critic, $\delta_t$ is biased by the critic's errors.
 
 The critic usually learns faster than the actor, so that the actor sees a critic adapted to its current policy.
 
-## Generalised advantage estimation
+## From one step to many
 
-Between the one-step TD error and the Monte Carlo advantage lie the **$n$-step advantage estimates**
-
-$$
-\hat A_t^{(n)} = R_{t+1} + \gamma R_{t+2} + \dots + \gamma^{n-1}R_{t+n} + \gamma^n V(S_{t+n}) - V(S_t).
-$$
-
-Each is a sum of TD errors. Writing $\delta_{t+l} = R_{t+l+1} + \gamma V(S_{t+l+1}) - V(S_{t+l})$ and summing with
-weights $\gamma^l$, the intermediate values cancel in pairs:
-
-$$
-\sum_{l=0}^{n-1}\gamma^l\delta_{t+l} = \sum_{l=0}^{n-1}\gamma^l R_{t+l+1} + \gamma^n V(S_{t+n}) - V(S_t) = \hat A_t^{(n)}.
-$$
-
-Small $n$ relies on the critic and has low variance and high bias; large $n$ relies on sampled rewards and has the
-opposite trade-off. **Generalised advantage estimation** (GAE) averages all of them with geometric weights, as the
-$\lambda$-return does <Cite id="schulman2016" />:
-
-$$
-\hat A_t^{\text{GAE}(\gamma, \lambda)} = (1 - \lambda)\sum_{n=1}^{\infty}\lambda^{n-1}\hat A_t^{(n)}
-= (1 - \lambda)\sum_{n=1}^{\infty}\lambda^{n-1}\sum_{l=0}^{n-1}\gamma^l\delta_{t+l}.
-$$
-
-Exchange the sums. The TD error $\delta_{t+l}$ appears in every $\hat A_t^{(n)}$ with $n \ge l + 1$, so its total weight
-is
-$(1 - \lambda)\gamma^l\sum_{n \ge l+1}\lambda^{n-1} = (1 - \lambda)\gamma^l\lambda^l/(1 - \lambda) = (\gamma\lambda)^l$.
-Hence
-
-$$
-\hat A_t^{\text{GAE}(\gamma, \lambda)} = \sum_{l=0}^{\infty}(\gamma\lambda)^l\,\delta_{t+l}.
-$$
-
-$\lambda = 0$ gives the one-step TD error $\delta_t$. $\lambda = 1$ gives $\sum_l\gamma^l\delta_{t+l} = G_t - V(S_t)$,
-the Monte Carlo advantage with a value baseline. Values of $\lambda$ between about 0.92 and 0.99 worked best in the
-experiments that introduced GAE <Cite id="schulman2016" />.
-
-The estimates for a whole trajectory are computed backwards in one pass with the recursion
-$\hat A_t = \delta_t + \gamma\lambda\hat A_{t+1}$, which is how
-<NoteLink to="trust-region-and-proximal-policy-optimisation">proximal policy optimisation (PPO)</NoteLink>
-implementations compute them.
+The one-step TD error and the Monte Carlo advantage $G_t - V(S_t)$ are the two ends of a family. An $n$-step estimate
+uses $n$ sampled rewards and then the critic, $\sum_{l<n}\gamma^l R_{t+l+1} + \gamma^n V(S_{t+n}) - V(S_t)$, and it
+equals the discounted sum of the $n$ TD errors $\delta_t, \dots, \delta_{t+n-1}$. Small $n$ leans on the critic and has
+low variance and high bias; large $n$ leans on sampled rewards and has the opposite trade-off.
+<NoteLink to="generalised-advantage-estimation">Generalised advantage estimation</NoteLink> averages all of them with
+weights $(1 - \lambda)\lambda^{n-1}$, which gives $\sum_{l \ge 0}(\gamma\lambda)^l\delta_{t+l}$, and controls the
+trade-off with the single parameter $\lambda \in [0, 1]$ <Cite id="schulman2016" />. A2C's $n$-step advantage is the
+case of a fixed $n$, and <NoteLink to="proximal-policy-optimisation">proximal policy optimisation (PPO)</NoteLink> uses
+GAE with $\lambda = 0.95$ by default.
 
 ## A2C and A3C
 
@@ -122,26 +92,33 @@ and keeps exploration going <Cite id="mnih2016" />.
 
 ## Worked example
 
-A three-step episode has rewards $R_1 = 1$, $R_2 = 0$, $R_3 = 2$ and ends in a terminal state. The critic's values
-along the way are $V(S_0) = 1.0$, $V(S_1) = 1.5$, $V(S_2) = 0.5$ and $V(S_3) = 0$. Take $\gamma = 0.9$ and
-$\lambda = 0.8$, so $\gamma\lambda = 0.72$.
+One step of one-step actor-critic, with a tabular critic and a softmax policy over two actions in state $s$, shows both
+updates. The actor's preferences are $(\theta_1, \theta_2) = (0, 0)$, so $\pi(a_1 \mid s) = \pi(a_2 \mid s) = 0.5$. The
+critic holds $V(s) = 2.5$ and $V(s') = 2$. Take $\gamma = 0.9$, $\alpha_{\wvec} = 0.1$ and $\alpha_{\thetavec} = 0.2$.
 
-- TD errors: $\delta_0 = 1 + 0.9 \cdot 1.5 - 1 = 1.35$, $\delta_1 = 0 + 0.9 \cdot 0.5 - 1.5 = -1.05$,
-  $\delta_2 = 2 + 0 - 0.5 = 1.5$.
-- GAE backwards: $\hat A_2 = 1.5$, $\hat A_1 = -1.05 + 0.72 \cdot 1.5 = 0.03$,
-  $\hat A_0 = 1.35 + 0.72 \cdot 0.03 = 1.372$.
-- For comparison at $t = 0$: $\lambda = 0$ gives $1.35$, and $\lambda = 1$ gives
-  $1.35 + 0.9 \cdot (-1.05) + 0.81 \cdot 1.5 = 1.62$, which equals $G_0 - V(S_0) = 1 + 0.81 \cdot 2 - 1$.
+**Step 1: act.** The agent samples $a_1$, receives $R = 1$ and lands in $s'$.
 
-At $t = 1$ the critic expected 1.5 and the step itself disappointed ($\delta_1 < 0$), but the reward that followed made
-up for it, and the GAE estimate is close to zero.
+**Step 2: the TD error.** $\delta = 1 + 0.9 \cdot 2 - 2.5 = 0.3$. The outcome beat the critic's expectation, so the
+critic judges $a_1$ better than the policy's average in $s$.
+
+**Step 3: the critic.** For a table, $\nabla_{\wvec}V(s)$ picks out the entry of $s$:
+$V(s) \leftarrow 2.5 + 0.1 \cdot 0.3 = 2.53$.
+
+**Step 4: the actor.** For a softmax policy,
+$\nabla_{\thetavec}\log\pi(a_1 \mid s) = \evec_1 - \pi(\cdot \mid s) = (0.5, -0.5)$. The update is
+$\thetavec \leftarrow (0, 0) + 0.2 \cdot 0.3 \cdot (0.5, -0.5) = (0.03, -0.03)$, which raises $\pi(a_1 \mid s)$ to
+$\sigma(0.06) = 0.515$.
+
+REINFORCE could make the same update only at the end of the episode, with the whole return in place of $\delta$. Had
+the step landed in a state the critic valued at 1 instead of 2, the TD error would have been $1 + 0.9 - 2.5 = -0.6$ and
+the same update would have lowered $\pi(a_1 \mid s)$ instead.
 
 ## Assumptions
 
 - **A critic close to $v_\pi$.** The advantage estimate is biased by the critic's error, less so for $\lambda$ near 1.
 - **On-policy data.** The advantage refers to the current policy. Off-policy actor-critic methods correct for the
-  mismatch with importance weights or, as in <NoteLink to="deterministic-policy-gradients">DDPG and SAC</NoteLink>,
-  use a critic of action values.
+  mismatch with importance weights or, as in <NoteLink to="deterministic-policy-gradients">DDPG</NoteLink> and
+  <NoteLink to="soft-actor-critic">SAC</NoteLink>, use a critic of action values.
 
 ## Pitfalls
 

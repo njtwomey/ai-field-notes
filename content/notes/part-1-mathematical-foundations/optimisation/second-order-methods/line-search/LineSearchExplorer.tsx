@@ -1,73 +1,95 @@
-import { useMemo, useState } from 'react'
-import { gradientDescent, type FirstOrderState } from 'aifn-compute/optim/first-order'
-import { rosenbrock, type TestFunction } from 'aifn-methods/data/objectives'
-import { tensor, toFlat, type Tensor } from 'aifn-compute/foundation/tensor'
-import { trace } from 'aifn-compute/foundation/trace'
+import { useCallback, useMemo } from 'react'
+import palette from '@design/palette.json'
+import { rosenbrock, type TestFunction } from 'omai-engine/datasets'
 import {
-  ControlRow,
-  Curve,
-  Figure,
-  formatNumber,
+  backtracking,
+  gradientDescentAlgorithm,
+  type GradientDescentState,
+  type LineSearch,
+  strongWolfe,
+} from 'omai-engine/optim'
+import { tensor, toFlat } from 'omai-engine/tensor'
+import { iterate } from 'omai-engine/trace'
+import { cartesian, heatmap, type Layer, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import {
+  FigureFrame,
+  NumberField,
   Player,
-  Plot,
-  Plots,
-  Points,
-  Raster,
-  Readout,
+  ResponsiveChart,
   Select,
-  Slider,
-  useAxis,
-} from 'aifn-render'
+  useParams,
+  usePlayback,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
 
 type Surface = { x: number[]; y: number[]; z: number[][] }
 
-function surfaceOf(fn: TestFunction, n = 80): Surface {
-  const [x0, y0] = toFlat(fn.lo)
-  const [x1, y1] = toFlat(fn.hi)
+/** The function at many points at once: `points` is a list of (x₀, x₁), evaluated as one [n, 2] batch. */
+const valuesAt = (fn: TestFunction, points: number[][]) => toFlat(fn.f(tensor(points)))
+
+function surfaceOf(fn: TestFunction, [x0, y0]: number[], [x1, y1]: number[], n = 80): Surface {
   const x = Array.from({ length: n }, (_, i) => x0 + ((x1 - x0) * i) / (n - 1))
   const y = Array.from({ length: n }, (_, i) => y0 + ((y1 - y0) * i) / (n - 1))
-  const z = y.map((yi) => x.map((xj) => Math.log10(1 + fn.value(tensor([xj, yi])))))
+  const values = valuesAt(
+    fn,
+    y.flatMap((yi) => x.map((xj) => [xj, yi])),
+  )
+  const z = y.map((_, i) => values.slice(i * n, (i + 1) * n).map((v) => Math.log10(1 + v)))
   return { x, y, z }
 }
 
-function pathOf(series: Tensor): { xs: number[]; ys: number[] } {
-  const data = toFlat(series)
-  const kept = series.shape[0]
-  return {
-    xs: Array.from({ length: kept }, (_, k) => data[2 * k]),
-    ys: Array.from({ length: kept }, (_, k) => data[2 * k + 1]),
-  }
-}
-
 const ROSEN = rosenbrock()
+// The plotted box and the start of the classic Rosenbrock problem (the engine's own box is [−2, 2]²).
+const LO = [-2, -2]
+const HI = [3, 3]
+const START = [-1.2, 1]
+const STEPS = 150
+const SEARCHES: Record<'backtracking' | 'strong-wolfe', LineSearch> = {
+  backtracking: backtracking({ interpolation: 'halving' }),
+  'strong-wolfe': strongWolfe(),
+}
+/** A line search whose every first trial is α₀ (the engine's default starts from twice the last accepted step). */
+const startingAt =
+  (search: LineSearch, alpha0: number): LineSearch =>
+  (phi, start) =>
+    search(phi, { ...start, alpha: alpha0 })
+
+const clip = (v: number, a: readonly number[]) => Math.min(Math.max(v, a[0]), a[a.length - 1])
+
+type Kind = 'backtracking' | 'strong-wolfe'
+const KINDS: { value: Kind; label: string }[] = [
+  { value: 'backtracking', label: 'Backtracking (Armijo)' },
+  { value: 'strong-wolfe', label: 'Strong Wolfe' },
+]
 
 export function LineSearchExplorer() {
-  const [kind, setKind] = useState<'backtracking' | 'strong-wolfe'>('backtracking')
-  const [alpha0, setAlpha0] = useState(0.05)
-  const [step, setStep] = useState(1)
+  const tokens = useTokens()
+  const { values: state, set } = useParams({ kind: 'backtracking' as Kind, alpha0: 0.05 })
+  const { kind, alpha0 } = state
 
-  const surface = useMemo(() => surfaceOf(ROSEN), [])
+  const surface = useMemo(() => {
+    const s = surfaceOf(ROSEN, LO, HI)
+    return { x: s.x, y: s.y, layer: heatmap(s.z, { x: s.x, y: s.y, ramp: palette.sequential, label: 'log₁₀(1 + f)' }) }
+  }, [])
 
-  const t = useMemo(
-    () =>
-      trace(gradientDescent(ROSEN.objective, { lineSearch: kind, stepSize: alpha0 }), { x0: ROSEN.start }, 150, {
-        record: {
-          'f(x)': (s) => s.value,
-          'step α': (s) => s.stepSize,
-          trials: (s) => s.lineSearch?.trials.length ?? 0,
-          x: (s) => s.x,
-        },
-      }),
-    [kind, alpha0],
-  )
+  // Every state of the run, from the start: x, f(x), the gradient and the step's line search.
+  const states = useMemo((): GradientDescentState[] => {
+    const alg = gradientDescentAlgorithm(ROSEN.f, START, {
+      lineSearch: startingAt(SEARCHES[kind], alpha0),
+      gradTol: 0,
+    })
+    return Array.from(iterate(alg, { maxSteps: STEPS }), (item) => item.state)
+  }, [kind, alpha0])
 
-  const totalSteps = t.steps.length
-  const currentStep = Math.min(step, totalSteps - 1)
-  const currentState = t.steps[currentStep] as FirstOrderState
-  const previousState = currentStep > 0 ? (t.steps[currentStep - 1] as FirstOrderState) : null
+  const totalSteps = states.length
+  const playback = usePlayback(totalSteps)
+  const currentStep = Math.min(playback.frame, totalSteps - 1)
+  const currentState = states[currentStep]
+  const previousState = currentStep > 0 ? states[currentStep - 1] : null
 
-  const path = useMemo(() => pathOf(t.series.x), [t])
-  const clip = (v: number, a: readonly number[]) => Math.min(Math.max(v, a[0]), a[a.length - 1])
+  const path = useMemo(() => ({ xs: states.map((s) => s.x[0]), ys: states.map((s) => s.x[1]) }), [states])
 
   const soFar = useMemo(
     () => ({
@@ -79,98 +101,141 @@ export function LineSearchExplorer() {
 
   const minimaXY = useMemo(
     () => ({
-      x: ROSEN.minima.map((m) => toFlat(m)[0]),
-      y: ROSEN.minima.map((m) => toFlat(m)[1]),
+      x: ROSEN.minimizers.map((m) => m[0]),
+      y: ROSEN.minimizers.map((m) => m[1]),
     }),
     [],
   )
 
+  // The trial points x − α∇f of the current step's line search, in the plane.
+  const trialPoints = useMemo(() => {
+    const ls = currentState.lineSearch
+    if (!ls || !previousState) return null
+    const [px, py] = previousState.x
+    const [gx, gy] = previousState.grad
+    return { x: ls.trials.map((q) => px - q.alpha * gx), y: ls.trials.map((q) => py - q.alpha * gy) }
+  }, [currentState, previousState])
+
   const profile = useMemo(() => {
     const ls = currentState.lineSearch
     if (!ls || !previousState) return null
-    const px = toFlat(previousState.x)
-    const pg = toFlat(previousState.grad)
+    const [px, py] = previousState.x
+    const [gx, gy] = previousState.grad
+    // φ′(0) along the negative gradient is −‖∇f‖².
+    const initialSlope = -(gx * gx + gy * gy)
     const alphaMax = Math.max(0.01, ...ls.trials.map((q) => q.alpha)) * 1.2
     const alphas = Array.from({ length: 120 }, (_, i) => (alphaMax * i) / 119)
     return {
       alphas,
-      phi: alphas.map((a) => ROSEN.value(tensor([px[0] - a * pg[0], px[1] - a * pg[1]]))),
-      armijo: alphas.map((a) => previousState.value + 1e-4 * a * ls.initialSlope),
+      phi: valuesAt(
+        ROSEN,
+        alphas.map((a) => [px - a * gx, py - a * gy]),
+      ),
+      armijo: alphas.map((a) => previousState.value + 1e-4 * a * initialSlope),
       trials: { x: ls.trials.map((q) => q.alpha), y: ls.trials.map((q) => q.value) },
       accepted: { x: [ls.alpha], y: [ls.value] },
     }
   }, [currentState, previousState])
 
-  const xPlot = useAxis({ label: 'x₀', range: [surface.x[0], surface.x[surface.x.length - 1]] })
-  const yPlot = useAxis({ label: 'x₁', equal: xPlot, range: [surface.y[0], surface.y[surface.y.length - 1]] })
-  const alphaAxis = useAxis({ label: 'step length α' })
-  const phiAxis = useAxis({ label: 'f(x − α∇f)' })
+  const buildSurface = useCallback(
+    (fig: Figure) => {
+      const layers: Layer[] = [
+        surface.layer,
+        points([{ name: 'minimum', x: minimaXY.x, y: minimaXY.y, colour: tokens.fg }]),
+        lines([{ name: 'path', x: soFar.x, y: soFar.y, colour: tokens.tab1, markers: true }]),
+      ]
+      if (trialPoints) layers.push(points([{ name: 'trials', ...trialPoints, colour: tokens.tab2 }]))
+      layers.push(
+        points([
+          {
+            name: 'current',
+            x: [clip(path.xs[currentStep], surface.x)],
+            y: [clip(path.ys[currentStep], surface.y)],
+            colour: tokens.tab1,
+            size: 8,
+          },
+        ]),
+      )
+      return cartesian(layers, {
+        figure: fig,
+        title: 'Surface & descent path',
+        aspect: 'equal',
+        x: { label: 'x₀', limits: [surface.x[0], surface.x[surface.x.length - 1]] },
+        y: { label: 'x₁', limits: [surface.y[0], surface.y[surface.y.length - 1]] },
+      })
+    },
+    [surface, minimaXY, soFar, trialPoints, path, currentStep, tokens],
+  )
+
+  const buildProfile = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        profile
+          ? [
+              lines([
+                { name: 'φ(α)', x: profile.alphas, y: profile.phi, colour: tokens.tab0 },
+                {
+                  name: 'Armijo decrease line',
+                  x: profile.alphas,
+                  y: profile.armijo,
+                  colour: tokens.tab3,
+                  dash: 'dashed',
+                },
+              ]),
+              points([
+                { name: 'trials', ...profile.trials, colour: tokens.tab2 },
+                { name: 'accepted α', ...profile.accepted, colour: tokens.fg, size: 8 },
+              ]),
+            ]
+          : [points([{ name: 'start', x: [0], y: [currentState.value], colour: tokens.fg }])],
+        {
+          figure: fig,
+          title: '1D line search φ(α) & Armijo line',
+          x: { label: 'step length α' },
+          y: { label: 'f(x − α∇f)' },
+        },
+      ),
+    [profile, currentState, tokens],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Line search trials along descent direction"
       purpose="Visualize step acceptance and rejection along the negative gradient under the Armijo sufficient-decrease and Wolfe curvature conditions."
       caption="Left: the Rosenbrock surface with evaluated trial points (blue dots) along the negative gradient and the trajectory up to the current iteration. Right: 1D slice φ(α) = f(x − α∇f) showing the Armijo sufficient-decrease line, evaluated trial steps, and the accepted step."
-    >
-      <ControlRow>
-        <Select
-          label="Line search rule"
-          value={kind}
-          onChange={(v) => setKind(v as 'backtracking' | 'strong-wolfe')}
-          options={[
-            { value: 'backtracking', label: 'Backtracking (Armijo)' },
-            { value: 'strong-wolfe', label: 'Strong Wolfe' },
-          ]}
-        />
-        <Slider label="Initial trial step α₀" value={alpha0} min={0.005} max={0.2} step={0.005} onChange={setAlpha0} />
-      </ControlRow>
-
-      <ControlRow>
-        <Player label="Iteration" value={currentStep} count={totalSteps} onChange={setStep} />
-      </ControlRow>
-
-      <div className="my-2 flex flex-wrap gap-4 font-mono text-xs text-muted-foreground">
-        <Readout label="step" value={`${currentStep} / ${totalSteps - 1}`} />
-        <Readout label="f(x)" value={formatNumber(currentState.value)} />
-        <Readout label="accepted α" value={currentState.stepSize ? formatNumber(currentState.stepSize) : '—'} />
-        <Readout label="trials" value={currentState.lineSearch?.trials.length ?? 0} />
-      </div>
-
-      <Plots cols={2}>
-        <Plot x={xPlot} y={yPlot} title="Surface & descent path">
-          <Raster x={surface.x} y={surface.y} z={surface.z} valueLabel="log₁₀(1 + f)" />
-          <Points name="minimum" x={minimaXY.x} y={minimaXY.y} emphasis />
-          <Curve name="path" x={soFar.x} y={soFar.y} slot={1} showPoints />
-          {currentState.lineSearch && (
-            <Points
-              name="trials"
-              x={currentState.lineSearch.trials.map((q) => toFlat(q.x)[0])}
-              y={currentState.lineSearch.trials.map((q) => toFlat(q.x)[1])}
-              slot={2}
-            />
-          )}
-          <Points
-            name="current"
-            x={[clip(path.xs[currentStep], surface.x)]}
-            y={[clip(path.ys[currentStep], surface.y)]}
-            slot={1}
-            size={8}
+      playback={playback}
+      controls={
+        <>
+          <Select label="Line search rule" value={kind} options={KINDS} onChange={(v) => set({ kind: v })} />
+          <NumberField
+            label="Initial trial step α₀"
+            value={alpha0}
+            onChange={(v) => set({ alpha0: v })}
+            min={0.005}
+            max={0.2}
+            step={0.005}
           />
-        </Plot>
-
-        <Plot x={alphaAxis} y={phiAxis} title="1D line search φ(α) & Armijo line">
-          {profile ? (
-            <>
-              <Curve name="φ(α)" x={profile.alphas} y={profile.phi} slot={0} />
-              <Curve name="Armijo decrease line" x={profile.alphas} y={profile.armijo} dashed slot={3} />
-              <Points name="trials" x={profile.trials.x} y={profile.trials.y} slot={2} />
-              <Points name="accepted α" x={profile.accepted.x} y={profile.accepted.y} emphasis size={8} />
-            </>
-          ) : (
-            <Points name="start" x={[0]} y={[currentState.value]} emphasis />
-          )}
-        </Plot>
-      </Plots>
-    </Figure>
+          <div className="w-full">
+            <Player controller={playback} stamp={(f) => `iteration ${f}`} />
+          </div>
+        </>
+      }
+      readouts={[
+        { label: 'step', value: `${currentStep} / ${totalSteps - 1}` },
+        { label: 'f(x)', value: formatNumber(currentState.value) },
+        {
+          label: 'accepted α',
+          value: currentState.lineSearch ? formatNumber(currentState.lineSearch.alpha) : '—',
+        },
+        { label: 'trials', value: currentState.lineSearch?.trials.length ?? 0 },
+      ]}
+    >
+      <div className="grid gap-4 md:grid-cols-2">
+        <ResponsiveChart aspect={1} build={buildSurface} />
+        <ResponsiveChart aspect={1} build={buildProfile} />
+      </div>
+    </FigureFrame>
   )
 }

@@ -2,23 +2,24 @@
 title: Multi-task learning
 kind: concept
 summary: 'Multi-task learning trains several related tasks together so that each borrows statistical strength from the others. Hard sharing uses common layers with task heads; soft sharing couples separate parameters by a penalty. The cost of the shared part is spread over all tasks.'
-tags: [transfer-learning, multi-task-learning, deep-learning, regularisation, learning-theory]
-aliases: [multitask learning, MTL, hard parameter sharing, soft parameter sharing, regularised multi-task learning, task grouping, uncertainty weighting, gradient surgery, PCGrad]
+tags: [transfer-learning, multi-task-learning, deep-learning, regularisation, learning-theory, worked-example]
+aliases: [multitask learning, MTL, hard parameter sharing, soft parameter sharing, regularised multi-task learning, task grouping]
 requires: [empirical-risk-minimisation, gradient-descent]
-related: [hierarchical-bayesian-transfer, meta-learning, negative-transfer, transfer-learning-and-fine-tuning, rademacher-complexity, multi-behaviour-recommendation]
+related: [hierarchical-bayesian-transfer, meta-learning, gradient-conflict-in-multi-task-learning, negative-transfer, transfer-learning-and-fine-tuning, rademacher-complexity, multi-behaviour-recommendation]
 references: [caruana1997, baxter2000, maurer2016, evgeniou2004, ruder2017mtl, misra2016, duong2015, kendall2018, yu2020pcgrad, standley2020, fifty2021, argyriou2008]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-11
 ---
 
 import { SharingDiagram } from './SharingDiagram'
+import { SoftSharing } from './SoftSharing'
 
 <Definition>
 **Multi-task learning** learns $T$ tasks at once. Task $t$ has data $\set{(\xvec_{ti}, y_{ti})}_{i=1}^{n}$ from its own
 distribution and a loss $L_t$, and the model shares part of its parameters or representation across tasks. Training
-minimises a weighted sum $\sum_t \lambda_t L_t$. The other tasks act as an inductive bias: they favour hypotheses that
-explain several tasks, which is a better bias than a generic regulariser when the tasks are related
-<Cite id="caruana1997" />.
+minimises a weighted sum $\sum_t \lambda_t L_t$. The other tasks act as an <NoteLink to="inductive-bias">inductive
+bias</NoteLink>: they favour hypotheses that explain several tasks, which is a better bias than a generic regulariser
+when the tasks are related <Cite id="caruana1997" />.
 </Definition>
 
 ## Intuition
@@ -44,15 +45,15 @@ learn <NoteLink to="span-and-linear-independence">linear combinations</NoteLink>
 
 ### Soft sharing is shrinkage to the mean
 
-Evgeniou and Pontil write each task's linear weights as a common part plus a task-specific part, $\wvec_t = \wvec_0 +
-\vvec_t$, and penalise $\lambda_1 \sum_t \norm{\vvec_t}^2 + \lambda_2 \norm{\wvec_0}^2$ <Cite id="evgeniou2004" />.
-Eliminating $\wvec_0$ shows what the penalty does to the task weights. With the $\wvec_t$ fixed, the penalty
-$\lambda_1 \sum_t \norm{\wvec_t - \wvec_0}^2 + \lambda_2 \norm{\wvec_0}^2$ is minimised at
+Evgeniou and Pontil write each task's linear weights as a common part plus a task-specific part,
+$\wvec_t = \wvec_0 + \vvec_t$, and penalise $\lambda_1 \sum_t \norm{\vvec_t}^2 + \lambda_2 \norm{\wvec_0}^2$
+<Cite id="evgeniou2004" />. Eliminating $\wvec_0$ shows what the penalty does to the task weights. With the $\wvec_t$
+fixed, the penalty $\lambda_1 \sum_t \norm{\wvec_t - \wvec_0}^2 + \lambda_2 \norm{\wvec_0}^2$ is minimised at
 $$
 \wvec_0 = a \sum_t \wvec_t, \qquad a = \frac{\lambda_1}{T \lambda_1 + \lambda_2} .
 $$
-Write $\bar\wvec = \frac1T \sum_t \wvec_t$ and $\svec = \sum_t \wvec_t = T \bar\wvec$. Substituting, and using $(T
-\lambda_1 + \lambda_2) a^2 = \lambda_1 a$,
+Write $\bar\wvec = \frac1T \sum_t \wvec_t$ and $\svec = \sum_t \wvec_t = T \bar\wvec$. Substituting, and using
+$(T \lambda_1 + \lambda_2) a^2 = \lambda_1 a$,
 $$
 \lambda_1 \sum_t \norm{\wvec_t}^2 - 2 \lambda_1 a \norm{\svec}^2 + (T\lambda_1 + \lambda_2) a^2 \norm{\svec}^2 =
 \lambda_1 \sum_t \norm{\wvec_t}^2 - \lambda_1 a T^2 \norm{\bar\wvec}^2 .
@@ -67,6 +68,34 @@ Large $\lambda_1$ forces the tasks to agree; large $\lambda_2$ leaves them indep
 of a Gaussian prior in which the task weights scatter around a shared mean, so soft sharing is the
 <Gloss name="map-estimate">maximum a posteriori</Gloss> estimate of a <NoteLink to="hierarchical-models">hierarchical
 model</NoteLink>; see <NoteLink to="hierarchical-bayesian-transfer" />.
+
+### Worked example
+
+Two one-feature regression tasks $y = w_t x + \varepsilon$ have noise variance $\sigma^2 = 1$ and four examples each
+with $\sum_i x_{ti}^2 = 4$. Their least-squares slopes are $\hat w_1 = 0.5$ and $\hat w_2 = 2.5$. Take $\lambda_2 = 0$,
+so the shared weight is unpenalised.
+
+1. **The objective.** The squared error of task $t$ is $4 (w_t - \hat w_t)^2$ plus a constant, so soft sharing minimises
+   $\sum_t 4 (w_t - \hat w_t)^2 + \lambda_1 \sum_t (w_t - w_0)^2$.
+2. **The shared weight.** Setting the derivative in $w_0$ to zero gives $w_0 = (w_1 + w_2)/2$.
+3. **The task weights.** Setting the derivative in $w_t$ to zero gives
+   $w_t = (4 \hat w_t + \lambda_1 w_0) / (4 + \lambda_1)$. Averaging over the two tasks shows
+   $w_0 = (\hat w_1 + \hat w_2)/2 = 1.5$.
+4. **With $\lambda_1 = 4$.** $w_1 = (2 + 6)/8 = 1.0$ and $w_2 = (10 + 6)/8 = 2.0$: each estimate moves halfway from its
+   own least-squares slope to the shared one. The fraction kept is $4/(4 + \lambda_1)$.
+5. **The Bayesian reading.** If the true slopes scatter around a common mean with variance $\tau^2 = 0.25$, the
+   posterior mean of each slope keeps the fraction $(4/\sigma^2) / (4/\sigma^2 + 1/\tau^2) = 4/8$ of its own estimate,
+   the same as soft sharing with $\lambda_1 = \sigma^2 / \tau^2 = 4$. The best sharing strength is the ratio of noise
+   variance to task variance.
+
+The figure runs the same model on eight tasks whose slopes are drawn around $1$ with standard deviation $0.5$, with
+the path over $\lambda_1$ computed by ridge regression on an augmented design. With five examples per task (the default
+draw), fitting each task alone gives an average excess risk $(\hat w_t - w_t)^2$ of $0.27$, one pooled slope gives
+$0.41$, and $\lambda_1 = 2$ gives $0.14$. A linear mixed model with a random slope per task, fitted by restricted
+maximum likelihood, estimates $\hat\sigma^2 = 1.32$ and $\hat\tau^2 = 0.30$ and so picks $\lambda_1 = 4.4$ from the
+data alone, with excess risk $0.16$; its predicted slopes are exactly the soft-sharing solution at that $\lambda_1$.
+
+<SoftSharing />
 
 Other structural assumptions give other penalties. Convex multi-task feature learning assumes the tasks share a small
 set of features and penalises the $(2,1)$-norm of the weight matrix after a learnt rotation, which selects the same
@@ -99,17 +128,11 @@ complex part and the heads are simple.
 
 ## Balancing tasks
 
-The tasks' losses can differ in scale by orders of magnitude, so the weights $\lambda_t$ must be chosen to balance them.
-
-- **Uncertainty weighting.** Model task $t$'s regression target as Gaussian with noise $\sigma_t^2$ and learn $\sigma_t$
-  by maximum likelihood. The <NoteLink to="cross-entropy-and-perplexity">negative log-likelihood</NoteLink> is
-  $\frac{1}{2\sigma_t^2} L_t + \log \sigma_t$ up to constants, where $L_t$ is the squared error. Summed over tasks, this
-  weights each loss by $1/(2\sigma_t^2)$, and the $\log \sigma_t$ term stops the weights going to zero
-  <Cite id="kendall2018" />.
-- **<NoteLink to="gradient">Gradient</NoteLink> surgery.** When two tasks' gradients $\gvec_i$ and $\gvec_j$ on the
-  shared parameters conflict, $\gvec_i\transpose \gvec_j < 0$, PCGrad replaces $\gvec_i$ by its projection onto the
-  normal plane of $\gvec_j$, $\gvec_i - \frac{\gvec_i\transpose \gvec_j}{\norm{\gvec_j}^2} \gvec_j$, so that the step
-  for one task does not undo the other <Cite id="yu2020pcgrad" />.
+The tasks' losses can differ in scale by orders of magnitude, and their gradients on the shared parameters can point
+in conflicting directions, so the weights $\lambda_t$ and the way gradients are combined matter. Uncertainty weighting
+learns each weight as an inverse noise variance <Cite id="kendall2018" />, and PCGrad projects each task's gradient off
+any other it conflicts with <Cite id="yu2020pcgrad" />. These methods, MGDA and the evidence that a well-tuned
+unweighted sum is hard to beat are in <NoteLink to="gradient-conflict-in-multi-task-learning" />.
 
 ## Which tasks to learn together
 

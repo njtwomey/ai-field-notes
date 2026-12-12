@@ -1,26 +1,154 @@
 ---
 title: 'StyleGAN'
 kind: concept
-summary: 'StyleGAN maps the latent through an MLP to an intermediate style vector that modulates the convolution weights of every generator layer, and adds noise per layer. Coarse layers set pose and shape and fine layers set texture, so styles mix and latent edits separate.'
-tags: [generative-models, adversarial-training, computer-vision]
-aliases: ['style-based generator', 'StyleGAN2', 'style mixing', 'mapping network']
+summary: 'StyleGAN maps the latent through an MLP to an intermediate latent $\wvec$ whose per-layer styles modulate the convolution weights of every generator layer, and adds noise per layer. Coarse layers set pose and shape and fine layers set texture, so styles mix and latent edits separate.'
+tags: [generative-models, adversarial-training, computer-vision, worked-example]
+aliases: ['style-based generator', 'StyleGAN2', 'StyleGAN3', 'style mixing', 'mapping network', 'weight demodulation', 'truncation trick']
 requires: [stabilising-generative-adversarial-network-training, convolutional-layer]
-related: [beta-variational-autoencoder]
-references: []
-status: stub
-updated: 2026-10-17
+related: [generative-adversarial-network, beta-variational-autoencoder, disentangled-representations, normalisation-in-convolutional-networks, conditional-generative-adversarial-network]
+references: [karras2019stylegan, karras2020stylegan2, karras2021alias, karras2018progressive, karras2020ada, huang2017adain, shen2020interfacegan, brock2019, mescheder2018]
+status: draft
+updated: 2026-12-05
 ---
 
+import { StyleDiagram } from './StyleDiagram'
+import { StyleMixing } from './StyleMixing'
+
 <Definition>
-To be written.
+**StyleGAN** is a <Gloss name="gan" /> generator architecture in which the latent code controls the image through
+per-layer styles instead of entering at the input <Cite id="karras2019stylegan" />. A **mapping network**, a
+<Gloss name="mlp">multilayer perceptron</Gloss>, turns the noise $\zvec \in \reals^{512}$ into an **intermediate
+latent** $\wvec \in \reals^{512}$. A learned affine map per layer turns $\wvec$ into that layer's **style**, a vector
+with one entry per input channel that scales the channels of the layer's convolution. The synthesis network starts from
+a learned constant tensor, and per-pixel noise is added after every convolution. StyleGAN2 applies the style by
+modulating and normalising the convolution weights <Cite id="karras2020stylegan2" />.
 </Definition>
 
 ## Intuition
 
+A conventional GAN generator feeds $\zvec$ into its first layer, and every later layer sees only what the first layer
+made of it. StyleGAN instead lets the latent speak to every layer separately. The early layers of a convolutional
+generator work at low resolution, where a feature map can only describe the layout: pose, outline, the arrangement of
+large parts. The late layers work at high resolution, where they can only add detail: texture, colour, fine structure.
+A style injected at one layer therefore controls attributes at that layer's scale.
+
+Two consequences follow. **Style mixing**: take the styles of the low-resolution layers from one latent and those of the
+high-resolution layers from another, and the image combines the layout of the first with the texture of the second.
+**Disentanglement**: the mapping network is free to warp the latent space so that directions in $\wvec$ correspond to
+single attributes. The Gaussian $\zvec$ must cover every combination of attributes with the same density; the learned
+$\wvec$ space can shrink regions for rare combinations. Moving along a direction in $\wvec$ changes one attribute, such
+as age or smile, more cleanly than moving in $\zvec$ <Cite id="karras2019stylegan" />
+<Cite id="shen2020interfacegan" />.
+
+The per-pixel noise takes over the stochastic detail that does not change identity: the exact placement of hairs,
+freckles, pores. Without noise inputs the generator must manufacture such variation from its activations, and the
+result is repetitive.
+
+<StyleDiagram />
+
 ## Details
+
+**The mapping network** has eight fully connected layers of width 512 <Cite id="karras2019stylegan" />. Its input
+$\zvec \sim \Gauss(\zeros, \Imat)$ is first divided by its root-mean-square entry.
+
+**Styles.** For a $1024 \times 1024$ image the synthesis network has 18 layers that take a style, two per resolution
+from $4^2$ to $1024^2$. Layer $l$ has an affine map $A_l$ from $\wvec$ to a style vector $\svec_l$ with one entry per
+input channel. In the original StyleGAN the style sets the scale and bias of adaptive instance normalisation (AdaIN)
+<Cite id="huang2017adain" />: each feature map $\xvec_i$ is normalised to zero mean and unit variance over its
+spatial positions, then multiplied by $s_{l,i}$ and shifted by a second style component.
+
+**Weight modulation and demodulation.** AdaIN normalises each feature map separately, and the generator learned to
+sneak signal strength past the normalisation with a localised spike, visible as droplet-shaped artefacts
+<Cite id="karras2020stylegan2" />. StyleGAN2 moves the style into the weights. Let $w_{ijk}$ be the convolution weight
+from input channel $i$ to output channel $j$ at spatial tap $k$. Modulation scales each input channel by its style,
+
+$$
+w'_{ijk} = s_i\, w_{ijk},
+$$
+
+and demodulation rescales each output channel so that, for inputs with independent unit-variance entries, the output
+has unit variance:
+
+$$
+w''_{ijk} = \frac{w'_{ijk}}{\sqrt{\sum_{i, k} {w'_{ijk}}^2 + \epsilon}}.
+$$
+
+The variance of output $j$ is $\sum_{i,k} {w''_{ijk}}^2 \approx 1$, so the style changes the relative weight of the
+input channels without changing the overall scale. Demodulation replaces normalisation of the activations by
+normalisation of the weights, and the artefacts disappear.
+
+**Training.** StyleGAN uses the non-saturating loss with the R1 penalty of
+<NoteLink to="stabilising-generative-adversarial-network-training">stabilising GAN training</NoteLink>
+<Cite id="mescheder2018" />, <NoteLink to="adam">Adam</NoteLink>, and an <Gloss name="ema">exponential moving
+average</Gloss> of the generator's weights. The original grew the networks progressively from low to high resolution
+<Cite id="karras2018progressive" />; StyleGAN2 replaces progressive growing by skip connections from every resolution to
+the output. **Style-mixing regularisation** generates 90% of training images from two latents $\wvec_1, \wvec_2$,
+switching at a random layer, so that neighbouring layers do not learn to depend on receiving the same style
+<Cite id="karras2019stylegan" />.
+
+**The truncation trick.** At sampling time each $\wvec$ is pulled towards the average latent $\bar\wvec$:
+
+$$
+\wvec' = \bar\wvec + \psi\,(\wvec - \bar\wvec), \qquad 0 \le \psi \le 1.
+$$
+
+Smaller $\psi$ trades diversity for typical, higher-quality images; $\psi = 0$ returns the average image. BigGAN uses
+the same trade-off by truncating its input noise <Cite id="brock2019" />.
+
+**Later versions.** StyleGAN2-ADA augments the discriminator's inputs with an adaptive probability, which lets
+StyleGAN train on a few thousand images <Cite id="karras2020ada" />. StyleGAN3 removes aliasing from the synthesis
+network, so details move with the objects they belong to instead of sticking to fixed pixel positions
+<Cite id="karras2021alias" />.
+
+<StyleMixing />
 
 ## Worked example
 
+**Which layers come from which source.** Number the 18 style inputs of a $1024^2$ StyleGAN from 0 to 17: inputs 0 and 1
+act at $4^2$, inputs 2 and 3 at $8^2$, and so on up to 16 and 17 at $1024^2$. Mix two latents $\wvec_A$ and
+$\wvec_B$ with crossover after input 3.
+
+1. Inputs 0 to 3 ($4^2$ and $8^2$) receive the styles $A_l(\wvec_A)$. These are the coarse styles: pose, face shape,
+   hair style, glasses.
+2. Inputs 4 to 17 ($16^2$ to $1024^2$) receive $A_l(\wvec_B)$: the middle styles (facial features, eyes open or
+   closed) and the fine styles (colour scheme, skin and hair texture).
+3. The image shows source A's pose and face shape with source B's features and colouring. Moving the crossover to after
+   input 7 hands the middle styles to A as well, leaving B only the colour and micro-structure
+   <Cite id="karras2019stylegan" />.
+
+**One modulated convolution.** Take a $1 \times 1$ convolution (one spatial tap) with two input and two output
+channels. Output 1 has weights $(w_{11}, w_{21}) = (1, 0.5)$ and output 2 has $(w_{12}, w_{22}) = (2, -1)$. The style
+is $\svec = (2, 0.5)$.
+
+1. Modulate: output 1 becomes $(2 \times 1,\ 0.5 \times 0.5) = (2, 0.25)$ and output 2 becomes
+   $(2 \times 2,\ 0.5 \times (-1)) = (4, -0.5)$.
+2. Demodulate output 1: $\sqrt{2^2 + 0.25^2} = \sqrt{4.0625} = 2.016$, giving $(0.992, 0.124)$. Output 2:
+   $\sqrt{16.25} = 4.031$, giving $(0.992, -0.124)$. Each row now has unit norm.
+3. Apply to the input $(0.3, -1.2)$: output 1 is $0.992 \times 0.3 + 0.124 \times (-1.2) = 0.149$ and output 2 is
+   $0.298 + 0.149 = 0.447$.
+
+The style made input channel 1 four times as influential as channel 2 (the ratio $2 / 0.5$), and demodulation kept the
+output's scale fixed. Without the style the two outputs would be $0.3 - 0.6 = -0.3$ and $0.6 + 1.2 = 1.8$.
+
 ## Assumptions
 
+- **Scale separates attributes.** Style mixing works because coarse and fine attributes live at different
+  resolutions. Attributes that span scales, such as a hand's shape and its fingers, do not split cleanly between
+  layer groups.
+- **Aligned, single-domain data.** StyleGAN reaches its best quality on centred, aligned collections such as faces, cars
+  or animal portraits. On diverse datasets such as <Gloss name="imagenet" /> the learned constant input and the shared
+  style space fit less well, and class-conditional models such as BigGAN were the stronger GANs there.
+- **A well-behaved $\wvec$ space.** Latent editing assumes that attributes are roughly linear directions in $\wvec$.
+  The assumption holds for prominent attributes of face datasets and breaks for rare or entangled ones.
+
 ## Pitfalls
+
+- **Editing real images needs inversion.** A photo has no known $\wvec$. GAN inversion searches for a latent (often
+  one $\wvec$ per layer, the extended $\mathcal{W}+$ space) that reproduces it, and a latent that reconstructs well can
+  lie where edits behave badly.
+- **Truncation hides failures.** Samples shown at $\psi = 0.5$ or $0.7$ look better and less diverse than the model's
+  full distribution. Compare models at $\psi = 1$, or report the value used.
+- **Entangled directions.** An edit direction found in $\wvec$ often changes correlated attributes together, such as age
+  with glasses, because the training data correlate them.
+- **Memorisation with little data.** With a few thousand images the discriminator overfits and training collapses
+  unless its inputs are augmented <Cite id="karras2020ada" />.

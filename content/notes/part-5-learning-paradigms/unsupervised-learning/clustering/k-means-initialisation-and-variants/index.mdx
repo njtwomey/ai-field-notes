@@ -3,26 +3,196 @@ title: 'k-means initialisation and variants'
 kind: technique
 summary: 'k-means++ seeds each centre with probability proportional to its squared distance from the nearest chosen centre, which is $O(\log k)$-competitive in expectation. Mini-batch, bisecting and accelerated (Elkan, Hamerly) k-means change the cost of each iteration, not the objective.'
 tags: [clustering, unsupervised, worked-example]
-aliases: ['k-means++', 'k-means plus plus', 'D-squared seeding', 'mini-batch k-means', 'bisecting k-means', 'Elkan''s algorithm', 'Hamerly''s algorithm']
+aliases: ['k-means++', 'k-means plus plus', 'D-squared seeding', 'mini-batch k-means', 'bisecting k-means', 'Elkan''s algorithm', 'Hamerly''s algorithm', 'greedy k-means++']
 requires: [k-means]
-related: [k-medoids, birch-and-large-scale-clustering, choosing-the-number-of-clusters]
-references: []
-status: stub
-updated: 2026-10-17
+related: [k-medoids, birch-and-large-scale-clustering, choosing-the-number-of-clusters, kernel-k-means]
+references: [arthur2007, sculley2010, elkan2003, hamerly2010, pedregosa2011]
+status: draft
+updated: 2026-12-05
 ---
 
+import { SeedingRestarts } from './SeedingRestarts'
+import { VariantCosts } from './VariantCosts'
+
 <Definition>
-To be written.
+The variants of <NoteLink to="k-means" /> keep its objective, the within-cluster sum of squares
+$J = \sum_i \norm{\xvec_i - \muvec_{c(i)}}^2$, and change how Lloyd's algorithm is started or how much one round costs.
+**k-means++** chooses the starting centres at random with probability proportional to the squared distance from the
+centres already chosen <Cite id="arthur2007" />. **Elkan's** and **Hamerly's algorithms** skip distance computations
+that the triangle inequality shows are unnecessary. **Mini-batch k-means** updates the centres from small random
+batches. **Bisecting k-means** builds the $k$ clusters by repeated 2-means splits.
 </Definition>
 
 ## Problem
 
+Lloyd's algorithm has two weaknesses, and they need different fixes.
+
+The first is the start. Lloyd's algorithm only descends, so it ends in the local minimum of whatever basin the starting
+centres lie in. A centre in the wrong blob cannot cross the empty space between blobs: every point on its way is nearer
+to another centre. With $k$ well-separated groups and $k$ centres drawn uniformly from the data, the chance that every
+group receives exactly one centre falls quickly with $k$, and every group left without a centre forces two centres to
+share another group.
+
+The second is the cost of a round. Each round computes all $nk$ distances in $d$ dimensions, $O(nkd)$ work, and repeats
+it until the assignment stops changing. For millions of points, hundreds of clusters or a stream of data, the rounds
+themselves are too expensive, and most of the distances they compute change nothing.
+
 ## Mechanism
+
+### Seeding by squared distance
+
+k-means++ chooses $k$ centres from the data points:
+
+1. Choose the first centre $\muvec_1$ uniformly at random from the $n$ points.
+2. For each point, let $D(\xvec_i)$ be its distance to the nearest centre chosen so far.
+3. Choose the next centre at random, taking point $i$ with probability $D(\xvec_i)^2 / \sum_l D(\xvec_l)^2$.
+4. Repeat steps 2 and 3 until there are $k$ centres, then run Lloyd's algorithm from them.
+
+Points already near a centre have small $D$ and are rarely chosen; points in a region with no centre have large $D$ and
+are likely to be chosen. The probabilities are those of the current $J$: $D(\xvec_i)^2$ is the error point $i$ would
+contribute if the clustering stopped now, so each new centre is placed where the current error is.
+
+The seeding alone, before any Lloyd round, is $O(\log k)$-competitive. Let $J_{\text{opt}}$ be the lowest possible
+within-cluster sum of squares. Arthur and Vassilvitskii prove that the $J$ of the k-means++ centres satisfies
+
+$$
+\expect[J] \le 8(\ln k + 2)\,J_{\text{opt}},
+$$
+
+with the expectation over the random choices <Cite id="arthur2007" />. Lloyd's rounds afterwards can only lower $J$, so
+the bound holds for the final result too. Uniform seeding has no such bound: the ratio of its expected $J$ to
+$J_{\text{opt}}$ can be made arbitrarily large by moving the groups apart. The $\log k$ factor cannot be removed for
+squared-distance seeding: Arthur and Vassilvitskii construct data on which its expected $J$ is at least
+$2\ln k \cdot J_{\text{opt}}$.
+
+**Greedy k-means++.** scikit-learn, and omai, draw several candidates at each step, $2 + \lfloor \ln k \rfloor$ by
+default, each with the squared-distance probabilities, and keep the candidate that lowers $J$ the most
+<Cite id="pedregosa2011" />. The greedy choice costs more per step and gives better seeds in practice, although the
+guarantee above is proved only for one candidate.
+
+**Restarts.** k-means++ is random, so the standard recipe runs it several times, 1 to 10 starts in common libraries,
+and keeps the run with the lowest final $J$. Restarts cut the variance of the result, and each costs a full run.
+
+### Skipping distances: Elkan and Hamerly
+
+Elkan's algorithm returns exactly the assignments of Lloyd's algorithm and avoids most distance computations
+<Cite id="elkan2003" />. It rests on the triangle inequality for a point $\xvec$ and two centres $\muvec_a$ and
+$\muvec_b$:
+
+$$
+\norm{\xvec - \muvec_b} \ge \norm{\muvec_a - \muvec_b} - \norm{\xvec - \muvec_a}.
+$$
+
+If $\norm{\xvec - \muvec_a} \le \tfrac12\norm{\muvec_a - \muvec_b}$, the right side is at least
+$\norm{\xvec - \muvec_a}$, so $\muvec_b$ cannot be nearer than $\muvec_a$ and the distance to $\muvec_b$ need not be
+computed. Elkan's algorithm keeps an upper bound $u(\xvec)$ on the distance from each point to its own centre and a
+lower bound $l(\xvec, \muvec_b)$ on its distance to every other centre. After the centres move, each bound is updated
+by the distance its centre moved, without touching the data. A distance is computed only when the bounds cannot rule a
+centre out. The $nk$ lower bounds cost $O(nk)$ memory.
+
+Hamerly's algorithm keeps one lower bound per point, on the distance to the second-nearest centre
+<Cite id="hamerly2010" />. When the upper bound is below that lower bound, no centre can be nearer and the point is
+skipped entirely. One bound per point costs $O(n)$ memory and less bookkeeping, and works best in low dimension; Elkan's
+$k$ bounds per point pay off when $k$ is large.
+
+### Updating from batches
+
+Mini-batch k-means draws a batch of $b$ points at each step, assigns them to their nearest centres, and moves each
+centre towards its batch points <Cite id="sculley2010" />. Each centre $j$ keeps a count $v_j$ of the points it has
+received. For a batch point $\xvec$ assigned to centre $j$:
+
+$$
+v_j \leftarrow v_j + 1, \qquad \muvec_j \leftarrow \paren{1 - \frac{1}{v_j}}\muvec_j + \frac{1}{v_j}\xvec.
+$$
+
+With rate $1/v_j$ the centre is exactly the running mean of every point it has received, so the update is Lloyd's mean
+step spread over time. The update is also a stochastic gradient step on $J$: the gradient of
+$\norm{\xvec - \muvec_j}^2$ with respect to $\muvec_j$ is $-2(\xvec - \muvec_j)$, and a step of size $1/(2v_j)$ along
+its negative is the update above. The per-centre rates decay like $1/v_j$, as stochastic approximation requires for
+convergence. A step costs $O(bkd)$ instead of $O(nkd)$, and the data can arrive as a stream.
+
+### Splitting one cluster at a time
+
+Bisecting k-means works top-down. It starts with one cluster holding all points. At each step it picks a cluster, the
+one with the largest within-cluster sum of squares or the most points, and splits it in two with 2-means. After $k - 1$
+splits there are $k$ clusters. A split of a cluster of $m$ points costs $O(md)$ per round, so the total cost grows with
+$\log k$ rather than $k$ when the splits are balanced. The splits form a binary tree, a divisive counterpart of
+<NoteLink to="hierarchical-clustering" />. The partition is not a Lloyd fixed point for $k$ centres; running Lloyd's
+algorithm from the bisecting centres usually lowers $J$ further.
 
 ## Worked example
 
+Six points on a line, $0, 1, 2, 10, 11, 20$, form three groups: $\set{0, 1, 2}$, $\set{10, 11}$ and $\set{20}$. With
+$k = 3$ the best partition is these groups, with $J_{\text{opt}} = 2 + 0.5 + 0 = 2.5$.
+
+**Uniform seeding.** Three distinct points drawn uniformly cover all three groups in $3 \cdot 2 \cdot 1 = 6$ of the
+$\binom63 = 20$ possible triples, a probability of 0.30. Seeds such as $0, 1, 10$ leave the point 20 without a centre;
+Lloyd's algorithm then converges to $\set{0}, \set{1, 2}, \set{10, 11, 20}$ with $J = 61.2$, about 25 times the
+optimum.
+
+**k-means++.** Suppose the first centre, drawn uniformly, is 0. The squared distances to it are
+$0, 1, 4, 100, 121, 400$, which sum to 626. The probabilities of the next pick are:
+
+| Point | 0 | 1 | 2 | 10 | 11 | 20 |
+| --- | --- | --- | --- | --- | --- | --- |
+| $D^2$ after the first centre | 0 | 1 | 4 | 100 | 121 | 400 |
+| probability | 0 | 0.002 | 0.006 | 0.160 | 0.193 | 0.639 |
+
+The far point 20 is chosen with probability 0.64, and a point of the middle group with 0.35. Suppose 20 is chosen. The
+nearest-centre squared distances become $0, 1, 4, 100, 81, 0$, summing to 186, so the third centre is 10 with
+probability 0.538 and 11 with probability 0.435; together 0.97. Summing over every possible first choice, k-means++
+covers all three groups with probability 0.96, against 0.30 for uniform seeding.
+
+**Mini-batch update.** A centre at $\mu_j = 0$ that has received $v_j = 4$ points receives the point 5. Its count
+becomes 5 and its position $(1 - \tfrac15) \cdot 0 + \tfrac15 \cdot 5 = 1$, the mean of the five points if the first
+four were at 0.
+
+**Elkan's test.** Centres at 0 and 10 are 10 apart. A point at 3 is at distance 3 from the first centre, which is at
+most $\tfrac12 \cdot 10 = 5$, so the distance to the second centre is not computed.
+
 ## Cost
+
+| Method | Work per round or step | Extra memory | Result |
+| --- | --- | --- | --- |
+| Lloyd | $O(nkd)$ | none | a Lloyd fixed point |
+| k-means++ seeding | $O(nkd)$ once, $O(nkd\log k)$ greedy | $O(n)$ | starting centres |
+| Elkan | $O(nkd)$ worst case, typically far less, plus $O(nk)$ bound updates | $O(nk)$ | the same fixed point as Lloyd |
+| Hamerly | as Elkan, $O(n)$ bound updates | $O(n)$ | the same fixed point as Lloyd |
+| Mini-batch | $O(bkd)$ per batch | $O(k)$ counts | near a fixed point |
+| Bisecting | $O(md)$ per 2-means round on a cluster of $m$ points | none | a hierarchy of splits |
+
+<SeedingRestarts />
+
+The first figure runs 100 restarts of each seeding on 400 points in eight blobs. Random seeds end within 1% of the
+lowest inertia found in 19 runs, k-means++ in 43 and greedy k-means++ in 68. The final inertias fall on a few discrete
+levels, near 1.0, 1.25, 1.85 and 2.85 times the best, one for each local minimum the runs reach. The median random run
+ends 1.8 times above the best, the median k-means++ run 1.2 times, and the median greedy run at the best.
+
+<VariantCosts />
+
+The second figure starts every variant from the same k-means++ seeds on 3000 points in the same eight-blob layout. With
+seed 3, Lloyd's algorithm converges after 12 rounds of 3000 assignments each. Elkan's algorithm reaches the same centres
+after computing about 10% of Lloyd's distances. Mini-batch k-means with batches of 256 is within 3% of Lloyd's inertia
+after 3000 rows, one pass over the data, and within 0.1% after 200 batches.
 
 ## Trade-offs
 
+- **Seeding against cost.** k-means++ costs about one Lloyd round and almost always pays for itself. The greedy version
+  costs $2 + \ln k$ times more and gives better seeds; it is the default in scikit-learn and omai.
+- **Restarts against time.** Each restart is a full run. Good seeding needs fewer restarts; the defaults of current
+  libraries are one to a few.
+- **Exactness against speed.** Elkan's and Hamerly's algorithms are exact. Mini-batch k-means trades a slightly higher
+  $J$ for a much lower cost per step, and suits data too large for memory or arriving as a stream.
+- **Structure against optimality.** Bisecting k-means gives a hierarchy and balanced costs for large $k$, but its
+  greedy splits are never revised.
+
 ## Pitfalls
+
+- **Seeding outliers.** Squared-distance seeding favours far points, so isolated outliers are likely to become centres.
+  Remove gross outliers first, or use <NoteLink to="k-medoids" />.
+- **Too few mini-batch steps.** A batch size of tens of points with few steps leaves the centres noisy. The per-centre
+  rate $1/v_j$ also makes late batches barely move a centre that had a poor start.
+- **Bounds in high dimension.** Elkan's and Hamerly's bounds prune less when distances concentrate, as they do in many
+  dimensions, and the bookkeeping can then cost more than it saves.
+- **Choosing $k$.** None of these methods chooses $k$. Bisecting k-means makes a sequence of $k$ cheap, but the stopping
+  rule comes from <NoteLink to="choosing-the-number-of-clusters" />.

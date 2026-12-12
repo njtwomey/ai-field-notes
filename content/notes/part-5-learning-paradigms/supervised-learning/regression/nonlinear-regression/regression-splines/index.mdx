@@ -2,16 +2,17 @@
 title: Regression splines
 kind: concept
 summary: 'A regression spline fits a piecewise polynomial joined smoothly at chosen knots by least squares. A cubic spline with $K$ knots has $K + 4$ basis functions, from a truncated power or B-spline basis; a natural spline is linear beyond the boundary knots and has $K$.'
-tags: [regression, nonlinear-regression, splines, smoothing]
+tags: [regression, nonlinear-regression, splines, smoothing, worked-example]
 aliases: [cubic spline, truncated power basis, natural cubic spline, knots, spline basis]
 requires: [basis-expansions]
-related: [smoothing-splines, local-regression]
-references: [deboor1978, hastie2009, eilers1996]
+related: [smoothing-splines, local-regression, b-splines, piecewise-polynomials-and-continuity, cubic-spline-interpolation, smoothing-and-penalised-splines, splines-in-machine-learning, p-splines]
+references: [deboor1978, cox1972bspline, deboor1972, hastie2009, eilers1996]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-11
 ---
 
 import { SplineExplorer } from '../_shared/SplineExplorer'
+import { BSplineBasis } from './BSplineBasis'
 
 <Definition>
 A **spline of degree $q$** with knots $\xi_1 < \dots < \xi_K$ is a function that is a polynomial of degree at most $q$
@@ -55,7 +56,63 @@ with any term whose denominator is zero set to zero. Three properties follow by 
 - **Non-negativity.** $B_{j,q}(x) \ge 0$.
 - **Partition of unity.** $\sum_j B_{j,q}(x) = 1$ at every $x$ in the range.
 
-The <NoteLink to="b-splines">B-splines note</NoteLink> derives the recursion and these properties.
+## Deriving the basis
+
+The recursion was found independently by Cox and by de Boor <Cite id="cox1972bspline" /> <Cite id="deboor1972" />. Its
+structure is easiest to see with the ramp $\omega_{j,q}(x) = (x - t_j)/(t_{j+q} - t_j)$, which rises linearly from 0 at
+$t_j$ to 1 at $t_{j+q}$. The second fraction in the recursion is $1 - \omega_{j+1,q}(x)$, so
+
+$$
+B_{j,q}(x) = \omega_{j,q}(x)\,B_{j,q-1}(x) + \paren{1 - \omega_{j+1,q}(x)}\,B_{j+1,q-1}(x).
+$$
+
+Each B-spline of degree $q$ blends two neighbours of degree $q - 1$: it takes the left one with a rising ramp and the
+right one with a falling ramp. Each step multiplies polynomial pieces of degree $q - 1$ by a linear function, so
+$B_{j,q}$ is a polynomial of degree $q$ on every knot interval. The figure draws the two terms and their sum.
+
+<BSplineBasis />
+
+The three properties follow by induction on $q$, starting from the indicators of degree 0.
+
+- **Local support.** If $B_{j,q-1}$ vanishes outside $[t_j, t_{j+q})$ and $B_{j+1,q-1}$ outside $[t_{j+1}, t_{j+q+1})$,
+  their blend vanishes outside the union $[t_j, t_{j+q+1})$.
+- **Non-negativity.** On the support of $B_{j,q-1}$ the ramp $\omega_{j,q}$ lies in $[0, 1]$, and on the support of
+  $B_{j+1,q-1}$ so does $1 - \omega_{j+1,q}$. Both terms are products of non-negative factors.
+- **Partition of unity.** Sum the recursion over $j$ and collect the coefficient of each $B_{j,q-1}$. It appears in
+  term $j$ with weight $\omega_{j,q}$ and in term $j - 1$ with weight $1 - \omega_{j,q}$. The weights add to 1, so
+  $\sum_j B_{j,q} = \sum_j B_{j,q-1} = \dots = \sum_j B_{j,0} = 1$.
+
+Smoothness takes one more step. Differentiating the recursion gives
+$B_{j,q}' = q\paren{B_{j,q-1}/(t_{j+q} - t_j) - B_{j+1,q-1}/(t_{j+q+1} - t_{j+1})}$, so if the degree $q - 1$ functions
+have $q - 2$ continuous derivatives, $B_{j,q}$ has $q - 1$. At a knot repeated $r$ times the continuity drops to
+$q - r$ derivatives, which is how the repeated boundary knots let the basis start and stop
+<Cite id="deboor1978" />.
+
+The B-splines of degree $q$ with $K$ interior knots and clamped ends number $K + q + 1$, the dimension of the spline
+space. They are linearly independent (the Curry–Schoenberg theorem), so they are a basis of the same space as the
+truncated powers <Cite id="deboor1978" />. The
+<NoteLink to="b-splines">B-splines note</NoteLink> in Part I develops them for curve design;
+<NoteLink to="piecewise-polynomials-and-continuity" /> sets out the continuity conditions, and
+<NoteLink to="cubic-spline-interpolation" /> uses the same space to interpolate rather than to smooth.
+
+### Worked example: the cardinal B-splines
+
+Take the equally spaced knots $0, 1, 2, 3, 4$ and build the function that starts at 0.
+
+1. **Degree 0.** $B_{j,0}$ is the indicator of $[j, j + 1)$.
+2. **Degree 1.** Every ramp has denominator 1, so $B_{0,1}(x) = x\,B_{0,0}(x) + (2 - x)\,B_{1,0}(x)$. This is the hat
+   that rises from 0 at $x = 0$ to 1 at $x = 1$ and falls to 0 at $x = 2$.
+3. **Degree 2.** The ramps now have denominator 2: $B_{0,2}(x) = \tfrac{x}{2}B_{0,1}(x) + \tfrac{3 - x}{2}B_{1,1}(x)$.
+   At $x = 1$ the first hat is 1 and the second is 0, so $B_{0,2}(1) = \tfrac12$. At $x = 1.5$ both hats are
+   $\tfrac12$, so $B_{0,2}(1.5) = \tfrac34 \cdot \tfrac12 + \tfrac34 \cdot \tfrac12 = \tfrac34$. By symmetry
+   $B_{0,2}(2) = \tfrac12$.
+4. **Degree 3.** The ramps have denominator 3: $B_{0,3}(x) = \tfrac{x}{3}B_{0,2}(x) + \tfrac{4 - x}{3}B_{1,2}(x)$, where
+   $B_{1,2}$ is $B_{0,2}$ shifted right by 1. At $x = 1$: $\tfrac13 \cdot \tfrac12 + 1 \cdot 0 = \tfrac16$. At $x = 2$:
+   $\tfrac23 \cdot \tfrac12 + \tfrac23 \cdot \tfrac12 = \tfrac23$. By symmetry $B_{0,3}(3) = \tfrac16$.
+
+At $x = 2$, three shifted cubics are nonzero, with values $\tfrac16, \tfrac23, \tfrac16$. They sum to 1, as the
+partition of unity requires. A cubic spline in this basis is $\sum_j \beta_jB_{j,3}(x)$, and its value at a knot is
+$\tfrac16\beta_{j-1} + \tfrac23\beta_j + \tfrac16\beta_{j+1}$, a local average of three coefficients.
 
 Local support makes $\Hmat^\top\Hmat$ banded, with bandwidth $q + 1$. Each coefficient moves the fit only near its
 own knots, so the least-squares problem is well conditioned and solves in time linear in $n$ and $K$.
@@ -75,8 +132,16 @@ knots than a cubic spline, and its linear tails make extrapolation beyond the bo
 
 The knots control flexibility. The number of knots matters more than their exact positions, and common practice
 places them at quantiles of $x$, so that each interval holds about the same number of points. The number is chosen by
-cross-validation or an information criterion. When the function changes faster in one region, as in the figure,
-knots concentrated there fit better with the same number of parameters.
+cross-validation or an information criterion. When the function changes faster in one region, knots concentrated
+there fit better with the same number of parameters. In the first figure the true curve is $\sin(4\pi x^2)$, whose
+oscillations quicken as $x$ grows. With four evenly spaced knots and no penalty, the mean squared distance between
+the fit and the true curve is $0.025$. Moving the four knots to $0.45, 0.63, 0.77, 0.89$, equally spaced in $x^2$,
+halves it to $0.013$; the readout "error against true curve" shows the effect of each drag.
+
+Optimising the knot positions directly, a free-knot spline, is a non-convex problem with many local optima, and
+knots tend to collapse onto each other. Practice in 2024 to 2026 rarely does it: the defaults in R's `splines` and
+`mgcv` and in scikit-learn's `SplineTransformer` place knots at quantiles or evenly and control flexibility by their
+number or by a penalty.
 
 An alternative avoids the choice: use many knots and add a penalty on the roughness of the fit. With B-splines and a
 <NoteLink to="p-splines">difference penalty</NoteLink> on adjacent coefficients, this is a **P-spline**

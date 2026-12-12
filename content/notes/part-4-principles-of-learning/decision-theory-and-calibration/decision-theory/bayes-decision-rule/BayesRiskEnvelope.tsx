@@ -1,19 +1,17 @@
-import { useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  Figure,
-  float,
-  formatNumber,
-  Handle,
-  Plot,
-  Readout,
-  seriesLayers,
-  type SeriesSpec,
-  setting,
-  slider,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
-import { linspace, toFlat } from 'aifn-compute/foundation/tensor'
+  DraggableLine,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  Toggle,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { linspace, toFlat } from 'omai-engine/tensor'
 
 const P = toFlat(linspace(0, 1, 201))
 
@@ -23,60 +21,109 @@ const P = toFlat(linspace(0, 1, 201))
  * rule takes the lowest line, so the Bayes risk is their lower envelope, a concave function of p.
  */
 export function BayesRiskEnvelope() {
-  const state = useFigureState({
-    cfp: float(1, { min: 0.1, max: 5, step: 0.1, label: 'false-positive cost c_FP' }),
-    cfn: float(4, { min: 0.1, max: 5, step: 0.1, label: 'false-negative cost c_FN' }),
-    d: float(0.6, { min: 0.05, max: 3, step: 0.05, label: 'cost of deferring d' }),
-    defer: setting(true, 'allow deferring'),
-    p: slider(0, 1, 0.3, { step: 0.005, onChart: true }),
-  })
+  const { values, set } = useParams({ cfp: 1, cfn: 4, d: 0.6, defer: true as boolean, p: 0.3 })
+  const { cfp, cfn, d, defer, p } = values
 
   const r = useMemo(() => {
-    const neg = P.map((q) => q * state.cfn)
-    const pos = P.map((q) => (1 - q) * state.cfp)
-    const def = P.map(() => state.d)
-    const env = P.map((_, i) => Math.min(neg[i], pos[i], state.defer ? def[i] : Infinity))
+    const neg = P.map((q) => q * cfn)
+    const pos = P.map((q) => (1 - q) * cfp)
+    const def = P.map(() => d)
+    const env = P.map((_, i) => Math.min(neg[i], pos[i], defer ? def[i] : Infinity))
     return { neg, pos, def, env }
-  }, [state.cfp, state.cfn, state.d, state.defer])
+  }, [cfp, cfn, d, defer])
 
   const risks = {
-    'predict negative': state.p * state.cfn,
-    'predict positive': (1 - state.p) * state.cfp,
-    ...(state.defer ? { defer: state.d } : {}),
+    'predict negative': p * cfn,
+    'predict positive': (1 - p) * cfp,
+    ...(defer ? { defer: d } : {}),
   }
   const best = Object.entries(risks).reduce((a, b) => (b[1] < a[1] ? b : a))
-  const threshold = state.cfp / (state.cfp + state.cfn)
-  const top = Math.max(state.cfp, state.cfn) * 1.05
+  const threshold = cfp / (cfp + cfn)
+  const top = Math.max(cfp, cfn) * 1.05
 
-  const series: SeriesSpec[] = [
-    { name: 'predict negative: p·c_FN', type: 'line', x: P, y: r.neg, slot: 0 },
-    { name: 'predict positive: (1 − p)·c_FP', type: 'line', x: P, y: r.pos, slot: 1 },
-    ...(state.defer ? [{ name: 'defer: d', type: 'line' as const, x: P, y: r.def, slot: 2 }] : []),
-    { name: 'Bayes risk (lower envelope)', type: 'line', x: P, y: r.env, emphasis: true },
-    { name: 'this case', type: 'scatter', x: [state.p], y: [best[1]], emphasis: true },
-  ]
+  const t = useTokens()
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'predict negative: p·c_FN', x: P, y: r.neg, colour: t.tab0, width: 2 },
+            { name: 'predict positive: (1 − p)·c_FP', x: P, y: r.pos, colour: t.tab1, width: 2 },
+            ...(defer ? [{ name: 'defer: d', x: P, y: r.def, colour: t.tab2, width: 2 }] : []),
+            { name: 'Bayes risk (lower envelope)', x: P, y: r.env, colour: t.fg, width: 2 },
+          ]),
+          points([{ name: 'this case', x: [p], y: [best[1]], colour: t.fg }]),
+        ],
+        {
+          figure: fig,
+          x: { label: 'posterior p = P(y = 1 | x)', limits: [0, 1] },
+          y: { label: 'expected loss of the action', limits: [0, top] },
+        },
+      ),
+    [r, defer, p, best, top, t],
+  )
 
-  const xAxis = useAxis({ label: 'posterior p = P(y = 1 | x)', range: [0, 1] })
-  const yAxis = useAxis({ label: 'expected loss of the action', range: [0, top] })
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="The Bayes rule takes the lowest expected loss"
-      state={state}
       caption="Each line is the expected loss of one action for a case whose posterior probability of being positive is p. The Bayes rule picks the lowest line, so the minimum expected loss (thick line) is the lower envelope of straight lines and therefore concave in p. Without the defer action, the two error lines cross at p* = c_FP / (c_FP + c_FN). Drag the vertical line to move the case's posterior; change the costs and watch the crossings move."
-
-      readouts={
+      controls={
         <>
-          <Readout label="p" value={formatNumber(state.p)} />
-          <Readout label="Bayes action" value={best[0]} />
-          <Readout label="its expected loss" value={formatNumber(best[1])} />
-          <Readout label="p* without deferring" value={formatNumber(threshold)} />
+          <NumberField
+            label="false-positive cost c_FP"
+            value={cfp}
+            onChange={(v) => set({ cfp: v })}
+            min={0.1}
+            max={5}
+            step={0.1}
+            slider={false}
+          />
+          <NumberField
+            label="false-negative cost c_FN"
+            value={cfn}
+            onChange={(v) => set({ cfn: v })}
+            min={0.1}
+            max={5}
+            step={0.1}
+            slider={false}
+          />
+          <NumberField
+            label="cost of deferring d"
+            value={d}
+            onChange={(v) => set({ d: v })}
+            min={0.05}
+            max={3}
+            step={0.05}
+            slider={false}
+          />
+          <Toggle label="allow deferring" value={defer} onChange={(v) => set({ defer: v })} />
         </>
       }
+      readouts={[
+        { label: 'p', value: formatNumber(p) },
+        { label: 'Bayes action', value: best[0] },
+        { label: 'its expected loss', value: formatNumber(best[1]) },
+        { label: 'p* without deferring', value: formatNumber(threshold) },
+      ]}
     >
-      <Plot x={xAxis} y={yAxis} height={320}>
-        {seriesLayers(series)}
-        <Handle {...state.handle('p', { label: 'posterior p' })} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart
+        aspect={720 / 320}
+        narrowAspect={1.4}
+        build={build}
+        overlay={
+          <DraggableLine
+            axis="x"
+            value={p}
+            onChange={(v) => set({ p: v })}
+            min={0}
+            max={1}
+            step={0.005}
+            label="posterior p"
+          />
+        }
+      />
+    </FigureFrame>
   )
 }

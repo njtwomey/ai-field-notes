@@ -5,24 +5,205 @@ summary: 'Expected SARSA bootstraps from $\sum_a \pi(a \mid S'')Q(S'', a)$ inste
 tags: [reinforcement-learning, value-based-methods, temporal-difference, worked-example]
 aliases: ['expected SARSA', 'double Q-learning', 'double estimator']
 requires: [sarsa, q-learning]
-related: [deep-q-network-improvements]
-references: []
-status: stub
-updated: 2026-10-17
+related: [deep-q-network-improvements, n-step-bootstrapping, deterministic-policy-gradients, law-of-total-expectation]
+references: [vanseijen2009, hasselt2010, sutton2018, hasselt2016, fujimoto2018]
+status: draft
+updated: 2026-12-05
 ---
 
+import { MaximisationBias } from './MaximisationBias'
+import { StepSizes } from './StepSizes'
+
 <Definition>
-To be written.
+**Expected SARSA** is <Gloss name="td-learning" /> control whose target averages the next action's value under the
+target policy $\pi$: $R_{t+1} + \gamma\sum_{a'}\pi(a' \mid S_{t+1})\,Q(S_{t+1}, a')$. **Double Q-learning** keeps two
+action-value tables, $Q^A$ and $Q^B$, updates one of them at each step, and builds its target by choosing the next
+action with the table being updated and evaluating that action with the other table. Each method changes one term of a
+one-step TD target: expected SARSA removes the noise of sampling the next action, and double Q-learning removes the
+upward bias of taking a maximum over noisy estimates <Cite id="vanseijen2009" /> <Cite id="hasselt2010" />.
 </Definition>
 
 ## Problem
 
+<NoteLink to="sarsa">SARSA</NoteLink> and <NoteLink to="q-learning">Q-learning</NoteLink> both move $Q(S_t, A_t)$ a step
+of size $\alpha$ towards a one-sample target. They differ only in how the target values the next state $S_{t+1}$. SARSA
+uses $Q(S_{t+1}, A_{t+1})$ for the action $A_{t+1}$ it will actually take. Q-learning uses $\max_{a'}Q(S_{t+1}, a')$.
+Each choice has a defect, and each of the two methods here repairs one of them.
+
+**SARSA's target is noisier than it needs to be.** Given $S_{t+1}$, the action $A_{t+1}$ is a random draw from the
+policy. An $\varepsilon$-greedy policy sometimes draws a poor exploratory action, and the target then drops even though
+nothing about $S_{t+1}$ has changed. This sampling noise forces a small step size $\alpha$, which slows learning.
+
+**Q-learning's target is biased upwards.** The estimates $Q(S_{t+1}, \cdot)$ contain errors. The maximum of several
+noisy numbers tends to pick one whose error is positive, so $\max_{a'}Q(S_{t+1}, a')$ overestimates
+$\max_{a'}q_*(S_{t+1}, a')$ on average. This is **maximisation bias** <Cite id="sutton2018" />. Bootstrapping passes the
+overestimate back to earlier states, and actions that lead to states with many uncertain options look better than they
+are.
+
 ## Mechanism
+
+### Expected SARSA
+
+Expected SARSA replaces the sampled next action by an average over actions:
+
+$$
+\begin{aligned}
+\bar T_t &= R_{t+1} + \gamma\sum_{a'}\pi(a' \mid S_{t+1})\,Q(S_{t+1}, a'), \\
+Q(S_t, A_t) &\leftarrow Q(S_t, A_t) + \alpha\brack{\bar T_t - Q(S_t, A_t)}.
+\end{aligned}
+$$
+
+Here $\pi(a' \mid s)$ is the probability that the target policy takes action $a'$ in state $s$, and $Q(s, \cdot) = 0$ at
+terminal states. For an $\varepsilon$-greedy policy over $\abs{\Acal}$ actions, with $\Acal$ the action set, the average
+is $(1 - \varepsilon)\max_{a'}Q(s, a') + \frac{\varepsilon}{\abs{\Acal}}\sum_{a'}Q(s, a')$.
+
+The expected SARSA target is the conditional mean of the SARSA target given the reward and the next state. Write
+$T_t = R_{t+1} + \gamma Q(S_{t+1}, A_{t+1})$ for the SARSA target with $A_{t+1} \sim \pi(\cdot \mid S_{t+1})$. Then
+$\bar T_t = \expect\brack{T_t \mid R_{t+1}, S_{t+1}}$. The <NoteLink to="law-of-total-expectation">law of total
+variance</NoteLink> splits the variance of $T$ into two non-negative parts:
+
+$$
+\var(T_t) = \var(\bar T_t) + \expect\brack{\var\paren{T_t \mid R_{t+1}, S_{t+1}}}.
+$$
+
+The first part is the variance of $\bar T_t$. The second part is the average spread of $\gamma Q(S_{t+1}, A_{t+1})$ over
+the next action, which expected SARSA removes. Both targets have the same mean, by the
+<NoteLink to="law-of-total-expectation">tower rule</NoteLink>, so expected SARSA has the same expected update as SARSA
+with less variance. The remaining variance comes from the environment, through $R_{t+1}$ and $S_{t+1}$. In a
+deterministic environment the expected SARSA target is deterministic given $(S_t, A_t)$ and the current table, and a
+step size of $\alpha = 1$ is usable <Cite id="vanseijen2009" />.
+
+The target policy $\pi$ need not be the behaviour policy. With $\pi$ equal to the $\varepsilon$-greedy behaviour,
+expected SARSA is on-policy and learns the values of the exploring policy, as SARSA does. With $\pi$ greedy, the average
+is $\max_{a'}Q(S_{t+1}, a')$ and expected SARSA is Q-learning. No importance weight is needed for the one-step target in
+either case: $A_t$ is given, and the only action the target averages over is the next one, drawn from $\pi$ by
+construction. Expected SARSA therefore spans on- and off-policy one-step control. Its tabular version converges to $q_*$
+under the same conditions as SARSA when the target policy becomes greedy in the limit <Cite id="vanseijen2009" />.
+
+<StepSizes />
+
+### Double Q-learning
+
+Double Q-learning separates the two jobs the maximum does at once. The maximum both **selects** an action and
+**evaluates** it, with the same noisy numbers. The action whose error happens to be largest is selected, and its
+inflated value is reported. Double Q-learning keeps two tables, $Q^A$ and $Q^B$, and uses each sample to update only one
+of them, chosen by a fair coin. When the coin picks $Q^A$,
+
+$$
+\begin{aligned}
+\hat a &= \argmax_{a'}Q^A(S_{t+1}, a'), \\
+Q^A(S_t, A_t) &\leftarrow Q^A(S_t, A_t) + \alpha\brack{R_{t+1} + \gamma Q^B(S_{t+1}, \hat a) - Q^A(S_t, A_t)},
+\end{aligned}
+$$
+
+and when it picks $Q^B$ the roles swap. The agent acts $\varepsilon$-greedily on $Q^A + Q^B$ (or their average), so
+behaviour uses all the data <Cite id="hasselt2010" />.
+
+The two tables are trained on disjoint samples, so their errors are independent. Conditional on the selected action
+$\hat a$, the evaluation $Q^B(S_{t+1}, \hat a)$ is an unbiased estimate of $q(S_{t+1}, \hat a)$, the true value of that
+action. That value is at most $\max_{a'}q(S_{t+1}, a')$, so the double estimator does not overestimate: its expectation
+is at most the true maximum. It can underestimate when the selected action is not the best one. Van Hasselt proves that
+tabular double Q-learning converges to $q_*$ under the same conditions as Q-learning <Cite id="hasselt2010" />.
+
+<Derivation title="Why the single maximum is biased upwards">
+Let $\hat Q(a)$, for $a$ in a finite action set, be estimates with means $q(a)$. For every outcome,
+$\max_a\hat Q(a) \ge \hat Q(a^\dagger)$, where $a^\dagger = \argmax_a q(a)$ is the truly best action. Taking
+expectations,
+
+$$
+\expect\brack{\max_a\hat Q(a)} \ge \expect\brack{\hat Q(a^\dagger)} = \max_a q(a).
+$$
+
+The inequality is strict whenever, with positive probability, some other action's estimate exceeds that of $a^\dagger$.
+The double estimator replaces $\max_a\hat Q(a) = \hat Q(\hat a)$ by $\hat Q'(\hat a)$, where $\hat Q'$ is independent of
+$\hat Q$ and has the same means. Conditioning on $\hat a$ gives
+$\expect\brack{\hat Q'(\hat a) \mid \hat a} = q(\hat a) \le \max_a q(a)$, and averaging over $\hat a$ keeps the
+inequality <Cite id="hasselt2010" />.
+</Derivation>
+
+The figure runs the example that makes the bias visible <Cite id="sutton2018" />. Right from state A is worth 0. Left
+leads to state B, whose many actions all pay $-0.1$ on average with noise of standard deviation 1. The maximum of B's
+noisy estimates is above 0 early in learning, so Q-learning values left above right and goes left far more often than
+exploration alone would make it.
+
+<MaximisationBias />
 
 ## Worked example
 
+**Expected SARSA against SARSA.** An agent in state $S$ takes action $A$ with $Q(S, A) = -3$, receives $R = -1$ and
+lands in $S'$, where $Q(S', \text{left}) = -2$ and $Q(S', \text{right}) = -5$. The policy is $\varepsilon$-greedy with
+$\varepsilon = 0.1$ over the two actions, so $\pi(\text{left} \mid S') = 0.9 + 0.05 = 0.95$ and
+$\pi(\text{right} \mid S') = 0.05$. Take $\gamma = 1$ and $\alpha = 0.5$.
+
+1. SARSA's target depends on the sampled next action. With probability 0.95 it samples left and the target is
+   $-1 + (-2) = -3$. With probability 0.05 it samples right and the target is $-1 + (-5) = -6$.
+2. The mean of SARSA's target is $0.95 \cdot (-3) + 0.05 \cdot (-6) = -3.15$. Its variance from the action draw is
+   $0.95 \cdot 9 + 0.05 \cdot 36 - 3.15^2 = 0.4275$, a standard deviation of about 0.65.
+3. Expected SARSA's target is that mean, $-1 + 0.95 \cdot (-2) + 0.05 \cdot (-5) = -3.15$, with no variance from the
+   action draw.
+4. After one update, SARSA leaves $Q(S, A)$ at $-3 + 0.5 \cdot 0 = -3$ (left sampled) or moves it to
+   $-3 + 0.5 \cdot (-3) = -4.5$ (right sampled). Expected SARSA always moves it to $-3 + 0.5 \cdot (-0.15) = -3.075$.
+
+Both methods move $Q(S, A)$ to $-3.075$ on average. SARSA reaches that average through jumps of 0 and $-1.5$; expected
+SARSA takes the average step every time.
+
+**Double Q-learning against Q-learning.** State $S'$ has three actions whose true values are all 0. The two tables hold
+$Q^A(S', \cdot) = (0.6, -0.2, 0.1)$ and $Q^B(S', \cdot) = (-0.3, 0.4, 0.0)$, each true value plus its own error. An
+update of $Q^A(S, A) = 0$ arrives with $R = 0$, $\gamma = 0.9$ and $\alpha = 0.5$.
+
+1. Q-learning on $Q^A$ backs up $\max_{a'}Q^A(S', a') = 0.6$. The target is $0.9 \cdot 0.6 = 0.54$, and
+   $Q^A(S, A) \leftarrow 0.5 \cdot 0.54 = 0.27$.
+2. Double Q-learning selects $\hat a = \argmax_{a'}Q^A(S', a')$, the first action, and evaluates it with
+   $Q^B(S', \hat a) = -0.3$. The target is $0.9 \cdot (-0.3) = -0.27$, and $Q^A(S, A) \leftarrow -0.135$.
+3. The true target is 0. Q-learning's error is $+0.54$, the error of the selected action. Double Q-learning's error is
+   $-0.27$, the independent error of $Q^B$ on that action, which is as likely to be negative as positive.
+
+Over many states the double target averages to the true value of the selected action, while the single target keeps the
+positive error the maximum selected. With 10 actions of true value 0 and independent standard normal errors, the single
+estimate has mean 1.54, the expected maximum of 10 standard normals, and the double estimate has mean 0.
+
 ## Cost
+
+Expected SARSA computes $\sum_{a'}\pi(a' \mid S_{t+1})Q(S_{t+1}, a')$, which costs $O(\abs{\Acal})$ per update. That is
+the same order as Q-learning's maximum and more than SARSA's single lookup; for $\varepsilon$-greedy it needs only the
+row's maximum and sum. It needs the probabilities $\pi(\cdot \mid s)$ in closed form, which is easy for
+$\varepsilon$-greedy and softmax policies and impossible for a policy known only through samples. Expected SARSA updates
+$Q(S_t, A_t)$ as soon as $S_{t+1}$ is observed, without waiting for $A_{t+1}$.
+
+Double Q-learning stores two tables, twice the memory of Q-learning, at the same cost per update. Each table receives
+about half of the samples, so each learns from less data, and early learning can be slower than Q-learning's where
+maximisation bias is not a problem.
 
 ## Trade-offs
 
+- **Variance against computation.** Expected SARSA trades a sum over actions for the removal of action-sampling noise.
+  The gain is largest when the environment is close to deterministic and the policy explores a lot, because then the
+  action draw is the main source of noise, as on the cliff in the figure. In very noisy environments the reward and
+  next-state noise dominate and the gain is small.
+- **On-policy and off-policy in one method.** With an $\varepsilon$-greedy target policy expected SARSA learns the
+  values of the exploring policy, and with a greedy one it is Q-learning. Intermediate target policies trade the safety
+  of on-policy values against the optimality of greedy ones.
+- **Overestimation against underestimation.** The single maximum overestimates; the double estimator can underestimate,
+  because the action it selects is sometimes not the best. Underestimation is usually the smaller harm, because an agent
+  that overestimates keeps returning to the overestimated actions, while an underestimated action is corrected once
+  exploration tries it again.
+- **Deep networks.** Double DQN uses the online network to select and the <NoteLink to="deep-q-network">target
+  network</NoteLink> to evaluate <Cite id="hasselt2016" />; see <NoteLink to="deep-q-network-improvements" />.
+  Actor-critic methods for continuous actions instead take the minimum of two critics, clipped double Q-learning, which
+  deliberately leans towards underestimation <Cite id="fujimoto2018" />; see
+  <NoteLink to="deterministic-policy-gradients" />.
+
 ## Pitfalls
+
+- **Expecting expected SARSA to fix maximisation bias.** Its target with an $\varepsilon$-greedy policy is
+  $(1 - \varepsilon)$ times a maximum plus a small average, so most of Q-learning's upward bias remains. The figure
+  shows expected SARSA choosing left almost as often as Q-learning. A double version, which takes the policy from one
+  table and the values from the other, removes the bias for expected SARSA too.
+- **Evaluating with the same table.** Double Q-learning must evaluate the selected action with the other table. Taking
+  $\max_{a'}Q^B(S_{t+1}, a')$, or selecting and evaluating with the average of the two tables, brings the bias back.
+- **Updating both tables from one sample.** Updating $Q^A$ and $Q^B$ from the same transition makes their errors
+  correlated, and the second table no longer gives an independent evaluation.
+- **Large or continuous action sets.** The sum in expected SARSA and the maximum in double Q-learning both need every
+  action. With continuous actions, the expectation is estimated from sampled actions and the maximisation is done by an
+  actor network, as in the <NoteLink to="deterministic-policy-gradients">deterministic policy gradient</NoteLink>
+  methods.

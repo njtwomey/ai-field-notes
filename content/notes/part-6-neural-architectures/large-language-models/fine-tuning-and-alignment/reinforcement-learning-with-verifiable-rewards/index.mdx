@@ -3,13 +3,13 @@ title: Reinforcement learning with verifiable rewards
 kind: concept
 summary: 'RLVR fine-tunes a language model by reinforcement learning against a reward computed by a program, such as an answer check or a unit-test run, instead of a learned reward model. It only reinforces successes the model already samples, so it needs a checker and pass@$k > 0$.'
 tags: [reinforcement-learning, language-models, large-language-models, fine-tuning, reasoning, worked-example]
-aliases: [RLVR, verifiable rewards, rule-based rewards, reinforcement learning from verifiable rewards, verifier reward, R1-Zero, DeepSeek-R1-Zero, aha moment, cold-start data, reasoning model training, spurious rewards]
+aliases: [RLVR, verifiable rewards, rule-based rewards, reinforcement learning from verifiable rewards, verifier reward, R1-Zero, DeepSeek-R1-Zero, aha moment, cold-start data, spurious rewards]
 requires: [policy-gradient-theorem, reinforcement-learning-from-human-feedback, language-model-evaluation]
 partOf: [adapting-pretrained-language-models]
-related: [group-relative-policy-optimisation, reward-models, chain-of-thought, knowledge-distillation, supervised-fine-tuning, direct-preference-optimisation, tool-use-and-agents]
+related: [group-relative-policy-optimisation, training-reasoning-models, reward-models, chain-of-thought, knowledge-distillation, supervised-fine-tuning, direct-preference-optimisation, tool-use-and-agents]
 references: [lambert2024, shao2024grpo, deepseek2025r1, yue2025, liu2025prorl, shao2025spurious, liu2025drgrpo, yu2025dapo, baker2025, gao2023overoptimisation, zelikman2022]
 status: draft
-updated: 2026-10-07
+updated: 2026-12-06
 ---
 
 import { SharpeningCoverage } from './SharpeningCoverage'
@@ -122,15 +122,17 @@ several distinct correct solutions, or keeping probability on solutions that are
 - **DeepSeek-R1.** R1-Zero's reasoning was hard to read and mixed English and Chinese. DeepSeek-R1 first fine-tuned the
   base model on thousands of readable long <Gloss name="cot">chain-of-thought</Gloss> examples, the **cold start**. RL
   then added a language-consistency reward, the proportion of words in the chain of thought that are in the target
-  language. Rejection sampling from the resulting model produced about 600,000 reasoning and 200,000 other examples for
-  a second round of <Gloss name="sft" />, followed by a final RL stage with rule-based rewards for reasoning and reward
-  models for general prompts <Cite id="deepseek2025r1" />.
+  language. Rejection sampling from the resulting model produced about
+  600,000 reasoning and 200,000 other examples for a second round of <Gloss name="sft" />, followed by a final RL stage
+  with rule-based rewards for reasoning and reward models for general prompts <Cite id="deepseek2025r1" />.
 
 Later analyses qualified the story. Liu et al. found that base models, DeepSeek-V3-Base among them, already produce
 self-reflection keywords such as "wait" before any RL. They also found that part of the growth in response length comes
 from a bias in GRPO's loss, which penalises long incorrect responses less than short ones <Cite id="liu2025drgrpo" />.
 The bias and its fix are derived in <NoteLink to="group-relative-policy-optimisation">group relative policy
-optimisation</NoteLink>.
+optimisation</NoteLink>. <NoteLink to="training-reasoning-models">Training reasoning models</NoteLink> follows the
+whole recipe of a reasoning model: the supervised warm-up, reinforcement learning against answer checkers, the growth
+of the chain of thought, and distillation into smaller models.
 
 ## Does RLVR add reasoning or sharpen it?
 

@@ -1,64 +1,53 @@
-import { useMemo, useState } from 'react'
-import { normal, stream } from 'aifn-compute/foundation/random'
-import { toFlat, unwrap, type Tensor } from 'aifn-compute/foundation/tensor'
-import { trace } from 'aifn-compute/foundation/trace'
-import { flashAttentionSteps, scaledDotProductAttention } from 'aifn-compute/nn/attention'
+import { useCallback, useMemo } from 'react'
+import palette from '@design/palette.json'
+import { cartesian, heatmap, lines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  Bars,
-  ControlGroup,
-  ControlRow,
-  Curve,
-  Figure,
+  FigureFrame,
+  NumberField,
   Player,
-  Plot,
-  Plots,
-  Raster,
-  Readout,
-  row,
-  setting,
-  slider,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
+  ResponsiveChart,
+  Toggle,
+  useParams,
+  usePlayback,
+  useTokens,
+} from 'omai-render/react'
+import { scaledDotProductAttention } from 'omai-engine/nn'
+import { Generator, keyFromPath } from 'omai-engine/random'
+import { toFlat } from 'omai-engine/tensor'
+import { bars } from '../../../_shared/figure-helpers'
+import { flashAttentionSteps } from '../_shared/flash-attention'
 
 const FT = 12
-const raw = (v: unknown) => unwrap(v as Tensor) as Tensor
 const range = (n: number) => Array.from({ length: n }, (_, i) => i)
+const INDEX = range(FT)
+/** Errors below this are drawn at it, the floor of the log axis. */
+const FLOOR = 1e-17
 
 export function FlashAttentionTiling() {
-  const state = useFigureState({
-    tiles: row('Tiles', {
-      queryBlock: slider(1, 6, 4, { label: 'queries per tile (B_r)', step: 1 }),
-      keyBlock: slider(1, 6, 3, { label: 'keys per tile (B_c)', step: 1 }),
-      causal: setting(true, 'causal mask'),
-    }),
-  })
-  const { queryBlock, keyBlock, causal } = state.tiles
+  const tk = useTokens()
+  const { values, set } = useParams({ queryBlock: 4, keyBlock: 3, causal: true as boolean })
+  const { queryBlock, keyBlock, causal } = values
 
   const qkv = useMemo(() => {
-    const draw = (name: string, d: number) => normal(stream(`flash-${name}`), 0, 1.2, { shape: [FT, d] }) as Tensor
+    const draw = (name: string, d: number) => new Generator(keyFromPath(0, 'flash', name)).normal([FT, d], 0, 1.2)
     return { q: draw('q', 4), k: draw('k', 4), v: draw('v', 2) }
   }, [])
 
-  const exact = useMemo(
-    () => toFlat(raw(scaledDotProductAttention(qkv.q, qkv.k, qkv.v, { causal }).output)),
-    [qkv, causal],
-  )
+  const exact = useMemo(() => toFlat(scaledDotProductAttention(qkv.q, qkv.k, qkv.v, { causal })), [qkv, causal])
 
-  const tr = useMemo(
-    () =>
-      trace(flashAttentionSteps(qkv.q, qkv.k, qkv.v, { queryBlock, keyBlock, causal }), undefined, 1000, {
-        keep: 'all',
-      }),
+  const steps = useMemo(
+    () => flashAttentionSteps(toFlat(qkv.q), toFlat(qkv.k), toFlat(qkv.v), 4, 2, { queryBlock, keyBlock, causal }),
     [qkv, queryBlock, keyBlock, causal],
   )
 
-  const [position, setPosition] = useState(0)
-  const pos = Math.min(position, tr.steps.length - 1)
-  const at = tr.steps[pos]
+  const playback = usePlayback(steps.length, { fps: 60 })
+  const pos = Math.min(playback.frame, steps.length - 1)
+  const at = steps[pos]
 
+  // The step at which each score was folded in (NaN: not yet, or hidden by the causal mask); row i is query i.
   const order = useMemo(() => {
-    const z = range(FT).map(() => range(FT).map(() => NaN))
+    const z = INDEX.map(() => INDEX.map(() => NaN))
     at.tiles.forEach((tile, n) => {
       if (n >= at.t) return
       for (let i = tile.queries[0]; i < tile.queries[1]; i++) {
@@ -67,81 +56,131 @@ export function FlashAttentionTiling() {
         }
       }
     })
-    return z.reverse()
+    return z
   }, [at, causal])
 
-  const box = useMemo(() => {
-    if (!at.tile) return { x: [], y: [] }
-    const [q0, q1] = at.tile.queries
-    const [k0, k1] = at.tile.keys
-    const top = FT - 1 - q0 + 0.5
-    const bottom = FT - 1 - (q1 - 1) - 0.5
-    return { x: [k0 - 0.5, k1 - 0.5, k1 - 0.5, k0 - 0.5, k0 - 0.5], y: [bottom, bottom, top, top, bottom] }
-  }, [at])
-
   const errors = useMemo(() => {
-    const a = toFlat(at.accumulator)
-    const l = toFlat(at.normaliser)
-    return range(FT).map((i) =>
+    const a = at.accumulator
+    const l = at.normaliser
+    return INDEX.map((i) =>
       l[i] > 0 ? Math.max(...[0, 1].map((c) => Math.abs(a[i * 2 + c] / l[i] - exact[i * 2 + c]))) : NaN,
     )
   }, [at, exact])
 
   const worst = Math.max(...errors.map((e) => (Number.isFinite(e) ? e : 0)))
 
-  const kx = useAxis({ label: 'key index j' })
-  const qy = useAxis({ label: 'query index i (top: 0)', equal: kx })
-  const ex = useAxis({ label: 'query index i' })
-  const ey = useAxis({ label: '|a_i/ℓ_i − exact output|', log: true, range: [1e-17, 10] })
+  const buildTiles = useCallback(
+    (fig: Figure) => {
+      const box = at.tile
+        ? (() => {
+            const [q0, q1] = at.tile.queries
+            const [k0, k1] = at.tile.keys
+            return {
+              x: [k0 - 0.5, k1 - 0.5, k1 - 0.5, k0 - 0.5, k0 - 0.5],
+              y: [q0 - 0.5, q0 - 0.5, q1 - 0.5, q1 - 0.5, q0 - 0.5],
+            }
+          })()
+        : null
+      return cartesian(
+        [
+          heatmap(order, {
+            x: INDEX,
+            y: INDEX,
+            smooth: 'cells',
+            ramp: palette.sequential,
+            range: [1, Math.max(2, at.tiles.length)],
+            label: 'tile step',
+          }),
+          ...(box ? [lines([{ name: 'current tile', ...box, colour: tk.fg, width: 2.5 }])] : []),
+        ],
+        {
+          figure: fig,
+          aspect: 'equal',
+          legend: false,
+          x: { label: 'key index j', limits: [-0.5, FT - 0.5] },
+          y: { label: 'query index i', limits: [-0.5, FT - 0.5], inverse: true },
+        },
+      )
+    },
+    [order, at, tk],
+  )
+
+  const buildErrors = useCallback(
+    (fig: Figure) => {
+      const shown = INDEX.filter((i) => Number.isFinite(errors[i]))
+      return cartesian(
+        shown.length > 0
+          ? bars({
+              name: 'error',
+              x: shown,
+              y: shown.map((i) => Math.max(errors[i], FLOOR)),
+              base: FLOOR,
+              width: 0.8,
+              colour: tk.tab0,
+            })
+          : [],
+        {
+          figure: fig,
+          legend: false,
+          x: { label: 'query index i', limits: [-0.6, FT - 0.4] },
+          y: { label: '|a_i/ℓ_i − exact output|', scale: 'log', limits: [FLOOR, 10] },
+        },
+      )
+    },
+    [errors, tk],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Tiled attention with online softmax"
       purpose="FlashAttention never materialises the full N × N attention matrix in HBM. Instead, it streams tiles into fast SRAM, maintaining running max and normalisers per query, and matches exact attention within machine precision."
-      defaultSize="L"
-      state={state}
+      playback={playback}
       controls={
-        <ControlGroup title="Playback" collapsible={false}>
-          <ControlRow label="Tile step">
+        <>
+          <NumberField
+            label="queries per tile (B_r)"
+            value={queryBlock}
+            onChange={(v) => set({ queryBlock: v })}
+            min={1}
+            max={6}
+            step={1}
+            integer
+          />
+          <NumberField
+            label="keys per tile (B_c)"
+            value={keyBlock}
+            onChange={(v) => set({ keyBlock: v })}
+            min={1}
+            max={6}
+            step={1}
+            integer
+          />
+          <Toggle label="causal mask" value={causal} onChange={(v) => set({ causal: v })} />
+          <div className="w-full">
             <Player
-              value={pos}
-              onChange={setPosition}
-              count={tr.steps.length}
-              label="tile"
-              format={(k) => `${k} of ${tr.steps.length - 1}`}
+              controller={playback}
+              stamp={(k) => `tile ${Math.min(k, steps.length - 1)} of ${steps.length - 1}`}
             />
-          </ControlRow>
-        </ControlGroup>
+          </div>
+        </>
       }
-      readouts={{
-        tiling: (
-          <>
-            <Readout label="tiles completed" value={`${at.t} of ${at.tiles.length}`} />
-            <Readout label="skipped (causal mask)" value={String(at.skipped)} />
-            <Readout
-              label="current tile"
-              value={at.tile ? `[${at.tile.queries.join('..')}, ${at.tile.keys.join('..')}]` : 'done'}
-            />
-            <Readout label="max error so far" value={worst > 0 ? worst.toExponential(2) : '0.00'} />
-          </>
-        ),
-      }}
+      readouts={[
+        { label: 'tiles completed', value: `${at.t} of ${at.tiles.length}` },
+        { label: 'skipped (causal mask)', value: String(at.skipped) },
+        {
+          label: 'current tile',
+          value: at.tile ? `[${at.tile.queries.join('..')}, ${at.tile.keys.join('..')}]` : 'done',
+        },
+        { label: 'max error so far', value: worst > 0 ? worst.toExponential(2) : '0.00' },
+      ]}
       caption="Step through the FlashAttention execution. Left: The N × N attention score grid coloured by the step number at which each block is loaded and merged into SRAM (unshaded tiles have not yet been evaluated; lower right triangle is omitted when causal masking is active). The outline highlights the current block. Right: The absolute discrepancy between the online accumulator ratio a_i / ℓ_i and standard scaled dot-product attention. Each query row drops to machine precision once its final block has been processed."
     >
-      <Plots cols={2}>
-        <Plot x={kx} y={qy}>
-          <Raster x={range(FT)} y={range(FT)} z={order} valueLabel="tile step" />
-          <Curve name="current tile" x={box.x} y={box.y} emphasis live />
-        </Plot>
-        <Plot x={ex} y={ey}>
-          <Bars
-            name="error"
-            x={range(FT)}
-            y={errors.map((e) => (Number.isFinite(e) ? Math.max(e, 1e-17) : NaN))}
-            slot={0}
-          />
-        </Plot>
-      </Plots>
-    </Figure>
+      <div className="grid gap-4 md:grid-cols-2">
+        <ResponsiveChart className="min-w-0" square build={buildTiles} />
+        <ResponsiveChart className="min-w-0" aspect={1} build={buildErrors} />
+      </div>
+    </FigureFrame>
   )
 }

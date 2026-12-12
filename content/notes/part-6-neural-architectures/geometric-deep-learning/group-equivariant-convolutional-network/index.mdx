@@ -2,25 +2,220 @@
 title: 'Group-equivariant convolutional network'
 kind: concept
 summary: 'A group-equivariant CNN lifts an image to a function on a group (translations with 90-degree rotations, $p4$, or with reflections, $p4m$) and convolves over the group. Rotating the input rotates and cyclically permutes the feature channels.'
-tags: [geometric-deep-learning, convolutional-networks, deep-learning]
+tags: [geometric-deep-learning, convolutional-networks, deep-learning, worked-example]
 aliases: ['G-CNN', 'group convolution', 'p4 convolution', 'lifting convolution', 'rotation-equivariant CNN']
 requires: [symmetry-and-equivariance, convolutional-layer]
-related: [steerable-and-spherical-networks, data-augmentation]
-references: []
-status: stub
-updated: 2026-10-17
+related:
+  [
+    steerable-and-spherical-networks,
+    data-augmentation,
+    se3-equivariant-networks,
+    euclidean-equivariant-graph-network,
+    canonicalisation-and-frame-averaging,
+    depthwise-and-grouped-convolution,
+  ]
+references: [cohen2016gcnn, kondor2018generalization, dieleman2016cyclic, weiler2019general, bronstein2021]
+status: draft
+updated: 2026-12-05
 ---
 
+import { P4Equivariance } from './P4Equivariance'
+
 <Definition>
-To be written.
+A group-equivariant convolutional network (G-CNN) replaces the translations of a convolutional layer by a larger
+group $G$, such as $p4$, the translations of the pixel grid combined with rotations by multiples of $90°$. Its first
+layer, the lifting convolution, correlates the image with every rotated copy of each filter and so produces one
+feature map per rotation. Later layers, group convolutions, correlate these stacks with filters that are themselves
+stacks over rotations. Rotating the input by $90°$ rotates every feature map and shifts the stack by one orientation
+<Cite id="cohen2016gcnn" />.
 </Definition>
 
 ## Intuition
 
-## Details
+A <NoteLink to="convolutional-layer">convolutional layer</NoteLink> shares one filter across positions. An edge
+detector learned in one corner of an image works in every corner, and shifting the input shifts the feature map. The
+layer shares nothing across orientations. A detector of horizontal edges does not respond to vertical ones, so the
+network needs a separate filter for each orientation it should see. A network trained on upright digits has no
+reason to recognise a rotated one.
+
+<NoteLink to="data-augmentation">Data augmentation</NoteLink> is the remedy that leaves the layer unchanged. It shows
+the network rotated copies of every training image, and the network learns separate filters for each orientation
+from them. Nothing ties those filters together, so the network is only approximately invariant, and only near the
+training data.
+
+The G-CNN ties them. Each learned filter is applied in all four rotations, and the four responses are kept as four
+orientation channels. The network learns one horizontal-edge filter and gets the vertical-edge filter for free. The
+orientation channels have a fixed bookkeeping: when the input turns by a quarter turn, each map turns with it and the
+response that was in channel $k$ moves to channel $k + 1$. Later layers read the stack of orientation channels with
+filters that follow the same bookkeeping, so the property holds layer after layer, as
+<NoteLink to="symmetry-and-equivariance" /> requires of every layer in an equivariant stack. Dieleman et al. built an
+earlier form of the idea by passing four rotated copies of the input through one network and exchanging feature maps
+between the copies <Cite id="dieleman2016cyclic" />.
+
+## The group p4 and its action
+
+Let $\Rmat$ be the rotation of the plane by $90°$ anticlockwise, $\Rmat(a, b) = (-b, a)$. It maps the integer grid
+$\integers^2$ to itself. An element of $p4$ is a pair $(r, \tvec)$ of a number of quarter turns
+$r \in \set{0, 1, 2, 3}$ and a translation $\tvec \in \integers^2$. It acts on a pixel position
+$\pvec \in \integers^2$ by $(r, \tvec)\,\pvec = \Rmat^r\pvec + \tvec$: rotate about the origin, then shift.
+Composing two such motions gives another, so $p4$ is a group. Adding the reflection $(a, b) \mapsto (-a, b)$ gives
+$p4m$, with eight orientations instead of four.
+
+An image is a function $f : \integers^2 \to \reals^C$ with $C$ channels. A motion $g$ moves the image by
+$(g \cdot f)(\pvec) = f(g^{-1}\pvec)$: the new image at $\pvec$ shows what the old image showed at the point that
+$g$ moved to $\pvec$. A feature map of a G-CNN is a function $F(\tvec, r)$ of a position and an orientation, an
+array of shape $[C, 4, H, W]$ for $C$ channels. The motion by one quarter turn acts on it by
+
+$$
+(\Rmat \cdot F)(\tvec, r) = F(\Rmat^{-1}\tvec,\; r - 1 \bmod 4),
+$$
+
+which rotates every orientation plane and moves plane $r - 1$ to position $r$.
+
+## Lifting convolution
+
+The first layer takes an image $f$ and a filter $\psi$ of size $k \times k$ (one per input and output channel, as in
+a convolutional layer) and returns a function on $p4$:
+
+$$
+[f \star \psi](\tvec, r) = \sum_{\pvec \in \integers^2} f(\pvec)\, \psi\paren{\Rmat^{-r}(\pvec - \tvec)}.
+$$
+
+For $r = 0$ this is the cross-correlation of an ordinary convolutional layer: the filter is placed at $\tvec$ and
+multiplied with the window under it. For $r = 1, 2, 3$ the filter is first turned by $r$ quarter turns. The output
+has four planes per filter.
+
+**The lifting layer is equivariant.** Rotate the input, $f'(\pvec) = f(\Rmat^{-1}\pvec)$. Then
+
+$$
+[f' \star \psi](\tvec, r) = \sum_{\pvec} f(\Rmat^{-1}\pvec)\, \psi\paren{\Rmat^{-r}(\pvec - \tvec)}.
+$$
+
+Substitute $\pvec = \Rmat\qvec$. As $\pvec$ runs over the grid, so does $\qvec$, because $\Rmat$ permutes the
+grid points. The argument of $\psi$ becomes $\Rmat^{-r}(\Rmat\qvec - \tvec) = \Rmat^{-(r-1)}(\qvec - \Rmat^{-1}\tvec)$,
+so
+
+$$
+[f' \star \psi](\tvec, r) = \sum_{\qvec} f(\qvec)\, \psi\paren{\Rmat^{-(r-1)}(\qvec - \Rmat^{-1}\tvec)}
+= [f \star \psi](\Rmat^{-1}\tvec,\; r - 1).
+$$
+
+The right-hand side is the quarter-turn action on the output. Rotating the image rotates every output plane and
+shifts the orientation index by one. Translations act on $\tvec$ alone and commute with the sum, as in an ordinary
+convolution.
+
+## Group convolution
+
+From the second layer on, the input is a stack $F(\pvec, s)$ with an orientation $s$, and each filter $\Psi(\pvec, s)$
+is a stack of four $k \times k$ slices, one per input orientation. The group convolution is
+
+$$
+[F \star \Psi](\tvec, r) = \sum_{s=0}^{3} \sum_{\pvec} F(\pvec, s)\, \Psi\paren{\Rmat^{-r}(\pvec - \tvec),\; s - r \bmod 4}.
+$$
+
+For output orientation $r$, the filter is rotated by $r$ quarter turns and its slices are rolled by $r$ places. The
+same substitution as above, with $s - 1$ in place of $s$, shows that applying the quarter-turn action to the input
+stack applies it to the output stack. Group convolution is to $p4$ what convolution is to translations.
+<NoteLink to="symmetry-and-equivariance" /> shows that the linear shift-equivariant maps are convolutions, and Kondor
+and Trivedi extend that converse to compact groups <Cite id="kondor2018generalization" />.
+
+The other parts of a network need the same care. An elementwise nonlinearity commutes with the action, because the
+action only moves values between planes and positions. **Orientation pooling**, the maximum or mean over the four planes
+at each position, gives a planar map that rotates with the input and no longer shifts. A global pool over positions and
+orientations at the end gives an output invariant to rotations and translations. A bias and the scale and shift of
+<NoteLink to="batch-normalisation">batch normalisation</NoteLink> must be shared by the four planes of a feature map;
+one bias per plane would treat orientations differently <Cite id="cohen2016gcnn" />.
+
+**Cost.** A lifting layer has the parameters of a convolutional layer with the same filters and four times its
+output channels. A group convolution from $C$ to $C'$ stacks has $C' \cdot C \cdot 4 \cdot k^2$ weights. It computes
+as much as an ordinary convolution from $4C$ to $4C'$ channels, which would have four times as many weights. Cohen and
+Welling halved the number of filters in each $p4$ layer to keep the parameter count of a baseline network
+<Cite id="cohen2016gcnn" />.
 
 ## Worked example
 
+Take the $5 \times 5$ image $f$ of the letter Γ and the $3 \times 3$ horizontal-edge filter $\psi$, rows listed top
+first:
+
+$$
+f = \begin{pmatrix}
+0 & 0 & 0 & 0 & 0 \\
+0 & 1 & 1 & 1 & 0 \\
+0 & 1 & 0 & 0 & 0 \\
+0 & 1 & 0 & 0 & 0 \\
+0 & 0 & 0 & 0 & 0
+\end{pmatrix},
+\qquad
+\psi = \begin{pmatrix} 1 & 1 & 1 \\ 0 & 0 & 0 \\ -1 & -1 & -1 \end{pmatrix}.
+$$
+
+The filter responds with the top row of a window minus its bottom row. Its quarter turns are the left column minus
+the right column ($r = 1$), the bottom row minus the top row ($r = 2$, which is $-\psi$) and the right column minus
+the left column ($r = 3$). Zero padding of one pixel keeps the output $5 \times 5$.
+
+**The centre pixel.** The $3 \times 3$ window around the centre, row 2 and column 2 counting from 0, is
+$\begin{pmatrix} 1 & 1 & 1 \\ 1 & 0 & 0 \\ 1 & 0 & 0\end{pmatrix}$. Orientation 0 gives top row minus bottom row,
+$3 - 1 = 2$. Orientation 1 gives left column minus right column, $3 - 1 = 2$. Orientations 2 and 3 give $-2$ and
+$-2$. The centre's orientation vector is $(2, 2, -2, -2)$.
+
+**Rotate the image.** A quarter turn anticlockwise turns Γ into an L with its bar along the bottom. The centre window
+becomes $\begin{pmatrix} 1 & 0 & 0 \\ 1 & 0 & 0 \\ 1 & 1 & 1\end{pmatrix}$. Orientation 0 gives $1 - 3 = -2$,
+orientation 1 gives $3 - 1 = 2$, orientation 2 gives $2$ and orientation 3 gives $-2$. The vector is
+$(-2, 2, 2, -2)$: the old vector $(2, 2, -2, -2)$ moved one place on, with the last entry wrapping to the front. The
+centre is the rotation centre, so only the orientation shift is visible there.
+
+**A pixel off the centre.** The strongest response of orientation 0 is $-3$ at row 0, column 2, where the window's
+top row is padding and its bottom row is the bar of Γ. In the rotated image, the value $-3$ appears in orientation 1
+at row 2, column 0: the position turned by $90°$ about the centre and the orientation moved by one.
+
+**Pooling and a plain filter.** The maximum over orientations at the centre is $2$ for both images, so the pooled
+map rotates and does not shift. A plain convolutional layer with the single filter $\psi$ gives $2$ at the centre
+of the original and $-2$ at the centre of the rotated image. No channel of that layer holds the rotated response; a
+plain network would need to learn the turned filters as separate weights.
+
+<P4Equivariance />
+
+## In practice
+
+- **Where it helps.** G-CNNs pay off where orientation carries no meaning: microscopy, histopathology, aerial and
+  satellite images, astronomical images. On rotated handwritten digits, a $p4$ network had 2.28% test error against
+  5.03% for a convolutional network of the same depth and about the same number of parameters
+  <Cite id="cohen2016gcnn" />. The gain survives on data that is not rotation-symmetric: on <Gloss name="cifar-10" />
+  without augmentation, a $p4m$ <Gloss name="resnet">residual network</Gloss> had 6.46% error against 9.45% for the same
+  network with planar convolutions <Cite id="cohen2016gcnn" />.
+- **What replaced the hand-built layers.** Practitioners use steerable convolutions from the e2cnn library of Weiler
+  and Cesa or its successor escnn. They build equivariant filters for any rotation and reflection subgroup of the
+  plane from a basis of circular harmonics, and run as ordinary convolutions at test time
+  <Cite id="weiler2019general" />.
+  <NoteLink to="steerable-and-spherical-networks" /> develops that construction.
+- **Less equivariance in deeper layers.** Weiler and Cesa restrict the group after a chosen layer, for example from
+  rotations and reflections to rotations only. Early filters then share weights over every orientation, while later
+  layers can respond to what the smaller group leaves out <Cite id="weiler2019general" />.
+- **Natural images.** For large datasets of upright photographs, plain
+  <NoteLink to="convolutional-networks">convolutional networks</NoteLink> and <Gloss name="vit">vision
+  transformers</Gloss> with flip and crop augmentation remain the default. A large dataset supplies the orientations
+  that a G-CNN builds in, and the G-CNN's 4 or 8 times larger feature maps cost memory.
+
 ## Assumptions
 
+- **The labels respect the group.** A rotated 6 is a 9. A G-CNN that pools over orientations cannot tell them apart.
+  A G-CNN that keeps orientation channels to the end can, since the orientation is still in the features.
+- **The grid supports the rotations.** Quarter turns and reflections map a square grid onto itself, so $p4$ and $p4m$
+  are exact. A $45°$ rotation does not, and needs interpolation or the steerable filters of
+  <NoteLink to="steerable-and-spherical-networks" />.
+- **The rotation centre is well defined.** Exact equivariance needs square inputs, odd filter sizes and symmetric
+  padding, so that the image rotates about the same point as the filter.
+
 ## Pitfalls
+
+- **Strides and even sizes break the property.** A stride of 2 or an even image size moves the rotation centre
+  between pixels, and the rotated input no longer maps to the rotated output exactly. Cohen and Welling's ablation
+  also shows the cost of early invariance: pooling over orientations after every layer gave 3.21% error on rotated
+  digits, against 2.28% when orientations were kept until the end <Cite id="cohen2016gcnn" />.
+- **Per-plane normalisation.** A batch normalisation or bias with separate statistics per orientation plane breaks
+  equivariance silently; the network still trains.
+- **Memory.** Each feature map has 4 ($p4$) or 8 ($p4m$) planes, so activations take 4 or 8 times the memory of a
+  convolutional network with the same number of filters.
+- **Testing the property.** Rotate an input by a quarter turn and compare the output with the transformed output of
+  the original, as the figure does. The error should be at rounding level. A larger error points to a stride, an even
+  image size or per-plane parameters.

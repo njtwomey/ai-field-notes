@@ -5,20 +5,83 @@ summary: 'Estimating covariance and precision matrices when the dimension $p$ is
 tags: [covariance-estimation, high-dimensional, statistics]
 aliases: []
 requires: [variance-and-covariance]
-related: [principal-component-analysis, mahalanobis-distance-outliers, factor-analysis]
-references: []
-status: stub
-updated: 2026-10-17
+related: [principal-component-analysis, mahalanobis-distance-outliers, factor-analysis, dimensionality-reduction, anomaly-detection]
+references: [fan2016, wainwright2019]
+status: draft
+updated: 2026-12-05
 ---
 
 <Definition>
-To be written.
+Covariance estimation recovers the $p \times p$ covariance matrix $\Sigmamat$ of a random vector, or its inverse, the
+<Gloss name="precision-matrix">precision matrix</Gloss> $\Thetamat = \Sigmamat^{-1}$, from $n$ observations. With $p$
+small and $n$ large the sample covariance is accurate. When $p$ is comparable to $n$ or larger, it needs structure:
+shrinkage of its eigenvalues, sparsity of the covariance or of its inverse, a low-rank factor part, or robustness to
+outliers <Cite id="fan2016" />.
 </Definition>
 
 ## What it is for
 
+Covariance matrices enter many methods as an input. <NoteLink to="principal-component-analysis">Principal component
+analysis</NoteLink> uses their eigenvectors. <NoteLink to="linear-discriminant-analysis">Linear discriminant
+analysis</NoteLink>, <NoteLink to="mahalanobis-distance-outliers">Mahalanobis distances</NoteLink> and Gaussian
+log-likelihoods use the inverse. Portfolio optimisation weights assets by the inverse covariance of their returns.
+<NoteLink to="kalman-filter">Kalman filters</NoteLink>, <Gloss name="gp">Gaussian processes</Gloss> and whitening
+transforms need an invertible, well-conditioned estimate.
+
+Each of these uses fails in its own way when the estimate is poor. Inverses amplify the errors in small eigenvalues;
+eigenvectors of noisy matrices point in the wrong directions; a singular matrix cannot be inverted at all. Covariance
+estimation in high dimensions is the study of how large these errors are and which assumptions remove them.
+
 ## Main ideas
+
+**The sample covariance spreads its eigenvalues.** The sample covariance is unbiased entry by entry, but with
+$\gamma = p/n$ fixed its eigenvalues spread around the true ones: for identity covariance they fill the interval
+$[(1 - \sqrt\gamma)^2, (1 + \sqrt\gamma)^2]$ of the Marchenko–Pastur law, and an isolated large eigenvalue overshoots.
+<NoteLink to="sample-covariance-in-high-dimensions">Sample covariance in high dimensions</NoteLink> derives the spread
+and the threshold above which a spike can be seen at all.
+
+**Shrinkage pulls the eigenvalues back.** A weighted average of the sample covariance and a multiple of the identity
+keeps the sample eigenvectors and moves every eigenvalue toward the mean. Ledoit and Wolf choose the weight from the
+data; nonlinear shrinkage moves each eigenvalue by its own amount.
+<NoteLink to="shrinkage-covariance-estimation">Shrinkage covariance estimation</NoteLink> covers both. It assumes
+nothing about sparsity and always returns a positive definite matrix.
+
+**Sparsity of the covariance or of its inverse.** If most covariances are zero, setting the small sample entries to
+zero removes most of the noise, and the error then grows only like $\sqrt{\log p / n}$.
+<NoteLink to="covariance-thresholding-and-banding">Thresholding and banding</NoteLink> act on the covariance entries.
+If most partial correlations are zero, the <NoteLink to="graphical-lasso">graphical lasso</NoteLink> finds a sparse
+precision matrix by an $\ell_1$-penalised likelihood, and its zeros form a graph of conditional independences.
+
+**Factor structure.** Asset returns and many other data have a few common drivers, which make the covariance dense with
+a few large eigenvalues. <NoteLink to="factor-model-covariance-estimation">Factor-model covariance
+estimation</NoteLink> writes $\Sigmamat$ as a low-rank part plus a diagonal or sparse residual, estimated by principal
+components and thresholding (POET).
+
+**Robustness.** A few outliers can rotate the sample covariance and hide themselves from
+<NoteLink to="mahalanobis-distance">Mahalanobis distances</NoteLink>. <NoteLink to="robust-covariance-estimation">Robust
+covariance estimation</NoteLink> uses the minimum covariance determinant, M-estimators and Tyler's estimator, and
+measures their resistance by the breakdown point.
 
 ## How the notes fit together
 
+Start with the sample covariance in high dimensions: it states the problem every other note answers. Shrinkage is the
+default remedy and the natural next note. Thresholding and banding, the graphical lasso and factor models each add one
+structural assumption, about the covariance, its inverse or its spectrum; read them in any order, with the graphical
+lasso after the <NoteLink to="lasso">lasso</NoteLink>. Robust estimation is independent of the others and pairs with
+the anomaly-detection notes.
+
+The methods combine. POET thresholds the residual of a factor model; the graphical lasso and the minimum covariance
+determinant can both start from a shrunk estimate; nonlinear shrinkage can be applied to a robust estimate of scatter.
+Choosing among estimators by held-out Gaussian likelihood is a reliable default when the downstream use is unclear.
+
 ## Prerequisites and next steps
+
+The notes assume <NoteLink to="variance-and-covariance">variance and covariance</NoteLink>,
+<NoteLink to="eigendecomposition">eigendecomposition</NoteLink> and the
+<NoteLink to="multivariate-normal-distribution">multivariate normal distribution</NoteLink>. The theory of
+concentration in high dimensions behind the rates is in Wainwright's text <Cite id="wainwright2019" />.
+
+Covariance estimates feed <NoteLink to="dimensionality-reduction">dimensionality reduction</NoteLink>,
+<NoteLink to="quadratic-discriminant-analysis">Gaussian classifiers</NoteLink>, <NoteLink to="anomaly-detection">anomaly
+detection</NoteLink> and Gaussian graphical models. The <NoteLink to="wishart-distribution">Wishart
+distribution</NoteLink> gives the exact sampling distribution of the sample covariance for Gaussian data.

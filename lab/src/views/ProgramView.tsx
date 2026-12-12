@@ -1,13 +1,11 @@
-import type { LinearProgramResult, QuadraticProgramResult } from 'aifn-compute/optim/programming'
-import { toFlat, type Tensor } from 'aifn-compute/foundation/tensor'
+import type { LinprogResult, QuadprogResult } from 'omai-engine/optim'
+import { toFlat, type Tensor } from 'omai-engine/tensor'
 import type { ReactNode } from 'react'
-import { Badge } from 'aifn-render/ui/badge'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from 'aifn-render/ui/table'
 import { formatValue } from './format'
 
 export type ProgramViewProps = {
-  /** A `linprog` or `quadprog` result. */
-  result: LinearProgramResult | QuadraticProgramResult
+  /** An omai-engine `linprog` or `quadprog` result. */
+  result: LinprogResult | QuadprogResult
   /** Names of the variables (default x1, x2, …). */
   variableNames?: readonly string[]
   /** Names of the inequality rows (default row 1, row 2, …). */
@@ -17,6 +15,9 @@ export type ProgramViewProps = {
 }
 
 const flat = (t: Tensor | null | undefined) => (t ? toFlat(t) : [])
+const fmt = (v: number | undefined) => (v === undefined ? '' : formatValue(v))
+/** Rows whose |slack| is below this are active. */
+const ACTIVE = 1e-8
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -29,29 +30,29 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 
 function Grid({ head, rows }: { head: string[]; rows: ReactNode[][] }) {
   return (
-    <Table className="text-xs">
-      <TableHeader>
-        <TableRow>
+    <table className="w-full text-xs">
+      <thead>
+        <tr className="border-b">
           {head.map((h, j) => (
             // Headers can repeat (e.g. two unnamed columns), so the key is the position.
-            <TableHead key={j} className="h-7 px-2 text-xs">
+            <th key={j} className="h-7 px-2 text-left align-middle font-medium whitespace-nowrap text-muted-foreground">
               {h}
-            </TableHead>
+            </th>
           ))}
-        </TableRow>
-      </TableHeader>
-      <TableBody>
+        </tr>
+      </thead>
+      <tbody>
         {rows.map((r, i) => (
-          <TableRow key={i}>
+          <tr key={i} className="border-b last:border-0">
             {r.map((c, j) => (
-              <TableCell key={j} className={j === 0 ? 'px-2 py-1' : 'px-2 py-1 text-right font-mono tabular-nums'}>
+              <td key={j} className={j === 0 ? 'px-2 py-1' : 'px-2 py-1 text-right font-mono tabular-nums'}>
                 {c}
-              </TableCell>
+              </td>
             ))}
-          </TableRow>
+          </tr>
         ))}
-      </TableBody>
-    </Table>
+      </tbody>
+    </table>
   )
 }
 
@@ -65,131 +66,120 @@ function Check({ label, value }: { label: string; value: number }) {
   )
 }
 
-const isQuadratic = (r: LinearProgramResult | QuadraticProgramResult): r is QuadraticProgramResult =>
-  r.report !== null && 'lambda' in r.report
+const BADGE = 'inline-flex h-5 items-center rounded-md px-1.5 text-[11px] font-medium'
 
-const active = (on: number) => (on ? <Badge variant="secondary">active</Badge> : null)
+const isQuadratic = (r: LinprogResult | QuadprogResult): r is QuadprogResult => 'kkt' in r
+
+const active = (on: boolean) =>
+  on ? <span className={`${BADGE} bg-secondary text-secondary-foreground`}>active</span> : null
 
 /**
- * The solution of a linear or quadratic program: status, objective, the variables (with reduced costs and bound duals
- * for an LP), each inequality's slack, dual and whether it is active, the equalities' duals, and the optimality
- * checks (duality gap and complementary slackness for an LP; KKT residuals for a QP).
+ * The solution of an omai-engine linear or quadratic program: status, objective, the variables (with the bound duals
+ * for an LP), each inequality's slack, dual and whether it is active, the equalities' residuals and duals, and the
+ * optimality checks (complementary slackness for an LP from the slacks and duals; the KKT residuals `quadprog`
+ * reports for a QP). Duals follow scipy's signs (`marginals`: non-positive for ≤ rows).
  */
 export function ProgramView({ result, variableNames, constraintNames, equalityNames }: ProgramViewProps) {
   const x = flat(result.x)
   const name = (i: number) => variableNames?.[i] ?? `x${i + 1}`
   const rowName = (i: number) => constraintNames?.[i] ?? `row ${i + 1}`
   const eqName = (i: number) => equalityNames?.[i] ?? `eq ${i + 1}`
+  const optimal = result.status === 'optimal'
   const header = (
     <div className="flex flex-wrap items-center gap-3 text-sm">
-      <Badge variant={result.status === 'optimal' ? 'default' : 'destructive'}>{result.status}</Badge>
+      <span
+        className={`${BADGE} ${optimal ? 'bg-primary text-primary-foreground' : 'bg-destructive/10 text-destructive'}`}
+      >
+        {result.status}
+      </span>
       <span>
-        objective <span className="font-mono tabular-nums">{formatValue(result.objective)}</span>
+        objective <span className="font-mono tabular-nums">{formatValue(result.fun)}</span>
       </span>
       <span className="text-xs text-muted-foreground">
-        {result.method}, {result.steps} steps
+        {'message' in result && result.message ? `${result.message}, ` : ''}
+        {result.iterations} iterations
       </span>
     </div>
   )
 
   if (isQuadratic(result)) {
-    // Quadratic program: KKT report.
-    const r = result.report
-    const slack = flat(r.slack)
-    const lambda = flat(r.lambda)
-    const on = flat(r.active)
-    const nu = flat(r.nu)
+    // Quadratic program: multipliers, active rows and the KKT residuals.
+    const z = flat(result.z)
+    const y = flat(result.y)
+    const on = new Set(result.active)
+    const k = result.kkt
     return (
       <div className="space-y-3">
         {header}
         <div className="grid gap-4 md:grid-cols-2">
           <Section title="variables">
-            <Grid head={['', 'value']} rows={x.map((v, i) => [name(i), formatValue(v)])} />
+            <Grid
+              head={['', 'value', 'lower dual', 'upper dual']}
+              rows={x.map((v, i) => [name(i), fmt(v), fmt(flat(result.zLower)[i]), fmt(flat(result.zUpper)[i])])}
+            />
           </Section>
-          {slack.length > 0 && (
-            <Section title="inequalities Ax ≤ b">
-              <Grid
-                head={['', 'slack', 'λ', '']}
-                rows={slack.map((s, i) => [rowName(i), formatValue(s), formatValue(lambda[i]), active(on[i])])}
-              />
+          {z.length > 0 && (
+            <Section title="inequalities Gx ≤ h">
+              <Grid head={['', 'λ', '']} rows={z.map((v, i) => [rowName(i), fmt(v), active(on.has(i))])} />
             </Section>
           )}
-          {nu.length > 0 && (
-            <Section title="equalities Ex = e">
-              <Grid head={['', 'ν']} rows={nu.map((v, i) => [eqName(i), formatValue(v)])} />
+          {y.length > 0 && (
+            <Section title="equalities Ax = b">
+              <Grid head={['', 'ν']} rows={y.map((v, i) => [eqName(i), fmt(v)])} />
             </Section>
           )}
         </div>
-        <div className="flex flex-wrap gap-x-6 gap-y-1">
-          <Check label="stationarity" value={r.stationarity} />
-          <Check label="primal infeasibility" value={r.primalInfeasibility} />
-          <Check label="dual infeasibility" value={r.dualInfeasibility} />
-          <Check label="complementarity" value={r.complementarity} />
-        </div>
-      </div>
-    )
-  }
-
-  const r = result.report
-  if (!r)
-    return (
-      <div className="space-y-2">
-        {header}
-        {result.ray && (
-          <div className="text-xs text-muted-foreground">
-            unbounded along d = ({flat(result.ray).map(formatValue).join(', ')})
+        {optimal && (
+          <div className="flex flex-wrap gap-x-6 gap-y-1">
+            <Check label="stationarity" value={k.stationarity} />
+            <Check label="primal infeasibility" value={Math.max(k.primalEquality, k.primalInequality)} />
+            <Check label="dual infeasibility" value={k.dualFeasibility} />
+            <Check label="complementarity" value={k.complementarity} />
           </div>
         )}
       </div>
     )
-  const reduced = flat(r.reducedCosts)
-  const lower = flat(r.duals.lower)
-  const upper = flat(r.duals.upper)
-  const slack = flat(r.slack)
-  const ineq = flat(r.duals.ineq)
-  const on = flat(r.active)
-  const eq = flat(r.duals.eq)
+  }
+
+  if (!optimal) return <div className="space-y-2">{header}</div>
+  const m = result.marginals
+  const lower = flat(m.lower)
+  const upper = flat(m.upper)
+  const slack = flat(result.slack)
+  const ineq = flat(m.ineqlin)
+  const eq = flat(m.eqlin)
+  const residual = flat(result.con)
+  const complementarity = slack.reduce((a, s, i) => Math.max(a, Math.abs(s * (ineq[i] ?? 0))), 0)
+  const primal = Math.max(0, ...slack.map((s) => -s), ...residual.map(Math.abs))
+  const dual = Math.max(0, ...ineq, ...lower.map((v) => -v), ...upper)
   return (
     <div className="space-y-3">
       {header}
       <div className="grid gap-4 md:grid-cols-2">
         <Section title="variables">
           <Grid
-            head={['', 'value', 'reduced cost', 'lower dual', 'upper dual']}
-            rows={x.map((v, i) => [
-              name(i),
-              formatValue(v),
-              formatValue(reduced[i]),
-              formatValue(lower[i]),
-              formatValue(upper[i]),
-            ])}
+            head={['', 'value', 'lower dual', 'upper dual']}
+            rows={x.map((v, i) => [name(i), fmt(v), fmt(lower[i]), fmt(upper[i])])}
           />
         </Section>
         {slack.length > 0 && (
           <Section title="inequalities A_ub x ≤ b_ub">
             <Grid
               head={['', 'slack', 'dual', '']}
-              rows={slack.map((s, i) => [rowName(i), formatValue(s), formatValue(ineq[i]), active(on[i])])}
+              rows={slack.map((s, i) => [rowName(i), fmt(s), fmt(ineq[i]), active(Math.abs(s) < ACTIVE)])}
             />
           </Section>
         )}
         {eq.length > 0 && (
           <Section title="equalities A_eq x = b_eq">
-            <Grid
-              head={['', 'residual', 'dual']}
-              rows={eq.map((v, i) => [eqName(i), formatValue(flat(r.residualEq)[i]), formatValue(v)])}
-            />
+            <Grid head={['', 'residual', 'dual']} rows={eq.map((v, i) => [eqName(i), fmt(residual[i]), fmt(v)])} />
           </Section>
         )}
       </div>
       <div className="flex flex-wrap gap-x-6 gap-y-1">
-        <span className="text-xs">
-          dual objective <span className="font-mono tabular-nums">{formatValue(r.dualObjective)}</span>
-        </span>
-        <Check label="duality gap" value={r.dualityGap} />
-        <Check label="primal infeasibility" value={r.primalInfeasibility} />
-        <Check label="dual infeasibility" value={r.dualInfeasibility} />
-        <Check label="complementarity" value={r.complementarity} />
+        <Check label="primal infeasibility" value={primal} />
+        <Check label="dual infeasibility" value={dual} />
+        <Check label="complementarity" value={complementarity} />
       </div>
     </div>
   )

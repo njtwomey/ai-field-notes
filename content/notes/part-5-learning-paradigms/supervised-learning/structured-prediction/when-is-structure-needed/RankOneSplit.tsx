@@ -1,17 +1,11 @@
-import { useMemo } from 'react'
-import {
-  choice,
-  Figure,
-  formatNumber,
-  Plot,
-  Readout,
-  seriesLayers,
-  type SeriesSpec,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { Choice, FigureFrame, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { Generator, keyFromPath } from 'omai-engine/random'
+import { item } from 'omai-engine/tensor'
 import { forwardBackward, rankOne, type Mat, type Vec } from '../_shared/chain-crf'
-import { normal, stream } from 'aifn-compute/foundation/random'
 
 const N = 10
 const K = 3
@@ -21,18 +15,27 @@ const RESAMPLES = 40
 const POSITIONS = Array.from({ length: N }, (_, i) => i + 1)
 
 const nodes = (seed: number): Vec[] => {
-  const g = stream(seed)
-  return POSITIONS.map(() => Array.from({ length: K }, () => Math.exp(1.5 * normal(g))))
+  const g = new Generator(keyFromPath(0, seed))
+  return POSITIONS.map(() => Array.from({ length: K }, () => Math.exp(1.5 * item(g.normal([])))))
 }
 const edges = (seed: number): Mat[] => {
-  const g = stream(seed)
+  const g = new Generator(keyFromPath(0, seed))
   return Array.from({ length: N - 1 }, () =>
-    Array.from({ length: K }, () => Array.from({ length: K }, () => Math.exp(1.5 * normal(g)))),
+    Array.from({ length: K }, () => Array.from({ length: K }, () => Math.exp(1.5 * item(g.normal([]))))),
   )
 }
 
 type Rank = 'full' | 'one'
 type Label = '1' | '2' | '3'
+const RANKS: { value: Rank; label: string }[] = [
+  { value: 'full', label: 'full rank' },
+  { value: 'one', label: 'rank 1' },
+]
+const LABELS: { value: Label; label: string }[] = [
+  { value: '1', label: '1' },
+  { value: '2', label: '2' },
+  { value: '3', label: '3' },
+]
 
 /**
  * The paper's experiment: marginals along a ten-position chain while every potential after position 5 is redrawn.
@@ -40,31 +43,15 @@ type Label = '1' | '2' | '3'
  * do not move at all.
  */
 export function RankOneSplit() {
-  const state = useFigureState({
-    rank: choice<Rank>(
-      [
-        { value: 'full', label: 'full rank' },
-        { value: 'one', label: 'rank 1' },
-      ],
-      'one',
-      { label: 'edge potential between positions 5 and 6' },
-    ),
-    label: choice<Label>(
-      [
-        { value: '1', label: '1' },
-        { value: '2', label: '2' },
-        { value: '3', label: '3' },
-      ],
-      '1',
-      { label: 'label y' },
-    ),
-  })
-  const y = Number(state.label) - 1
+  const t = useTokens()
+  const { values, set } = useParams({ rank: 'one' as Rank, label: '1' as Label })
+  const { rank, label } = values
+  const y = Number(label) - 1
 
   const r = useMemo(() => {
     const baseNodes = nodes(11)
     const baseEdges = edges(12)
-    if (state.rank === 'one') baseEdges[SPLIT] = rankOne(baseEdges[SPLIT])
+    if (rank === 'one') baseEdges[SPLIT] = rankOne(baseEdges[SPLIT])
     const traces = Array.from({ length: RESAMPLES }, (_, s) => {
       // Redraw every node potential after position 5 and every edge potential after the split.
       const redrawnNodes = nodes(1000 + s)
@@ -76,39 +63,61 @@ export function RankOneSplit() {
     const spread = (from: number, to: number) =>
       Math.max(
         ...POSITIONS.slice(from, to).map((_, i) => {
-          const values = traces.map((t) => t[from + i])
+          const values = traces.map((tr) => tr[from + i])
           return Math.max(...values) - Math.min(...values)
         }),
       )
     return { traces, before: spread(0, SPLIT + 1), after: spread(SPLIT + 1, N) }
-  }, [state.rank, y])
+  }, [rank, y])
 
-  const series: SeriesSpec[] = r.traces.map((t) => ({
-    name: 'marginal under one redraw',
-    type: 'line',
-    x: POSITIONS,
-    y: t,
-    muted: true,
-  }))
+  // All redraws as one curve broken by NaN, so the legend has one entry.
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name: 'marginal under one redraw',
+              x: r.traces.flatMap(() => [...POSITIONS, Number.NaN]),
+              y: r.traces.flatMap((tr) => [...tr, Number.NaN]),
+              colour: t.muted,
+              width: 1,
+              opacity: 0.7,
+            },
+          ]),
+        ],
+        {
+          figure: fig,
+          x: { label: 'position n', limits: [1, 10] },
+          y: { label: 'P(Yₙ = y | x)', limits: [0, 1] },
+        },
+      ),
+    [r, t],
+  )
 
-  const xAxis = useAxis({ label: 'position n', range: [1, 10] })
-  const yAxis = useAxis({ label: 'P(Yₙ = y | x)', range: [0, 1] })
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="A rank-1 edge splits the chain"
-      state={state}
       caption="Each grey line is P(Yₙ = y | x) along a ten-position chain with three labels, for one of 40 redraws of every potential after position 5. With a full-rank edge potential between positions 5 and 6, the redraws change the marginals everywhere. With the rank-1 approximation of the same edge, the lines coincide at positions 1 to 5: the second half of the chain carries no information about the first."
-
-      readouts={
+      controls={
         <>
-          <Readout label="largest spread, positions 1–5" value={formatNumber(r.before)} />
-          <Readout label="largest spread, positions 6–10" value={formatNumber(r.after)} />
+          <Choice
+            label="edge potential between positions 5 and 6"
+            value={rank}
+            options={RANKS}
+            onChange={(v) => set({ rank: v })}
+          />
+          <Choice label="label y" value={label} options={LABELS} onChange={(v) => set({ label: v })} />
         </>
       }
+      readouts={[
+        { label: 'largest spread, positions 1–5', value: formatNumber(r.before) },
+        { label: 'largest spread, positions 6–10', value: formatNumber(r.after) },
+      ]}
     >
-      <Plot x={xAxis} y={yAxis} height={300}>
-        {seriesLayers(series)}
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={720 / 300} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

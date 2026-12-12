@@ -1,9 +1,10 @@
 /**
- * The maze explorer's layouts: the preset mazes of aifn `MAZES` (rows of text, top row first: `#` wall, `.` open, `S`
- * start, `G` goal, `T` trap) and the walls a reader adds or removes by clicking, as cell indices s = y · width + x with
- * y = 0 at the bottom row.
+ * The maze figures' layouts: four preset mazes (rows of text, top row first: `#` wall, `.` open, `S` start, `G`
+ * goal, `T` trap) and the walls a reader adds or removes by clicking, as cell indices s = y · width + x with y = 0 at
+ * the bottom row; and the maze as a grid task on omai's worlds (each move −1, the goal +10 and the end of the episode,
+ * a trap −20 and back to the start).
  */
-import { MAZES } from 'aifn-methods/gym/environments'
+import { gridTask, type GridTask } from '../_shared/grid-model'
 
 export type MazeName = 'room' | 'corridors' | 'cliff' | 'routes'
 
@@ -13,6 +14,35 @@ export const MAZE_OPTIONS: { value: MazeName; label: string }[] = [
   { value: 'corridors', label: 'corridors' },
   { value: 'room', label: 'open room' },
 ]
+
+/**
+ * The preset layouts: `room` an open 8 × 8 room; `corridors` a winding maze; `cliff` a row of traps between start and
+ * goal (cliff walking as a maze); `routes` a short bridge between traps against a long detour, where Q-learning and
+ * SARSA choose different routes.
+ */
+export const MAZES: Readonly<Record<MazeName, readonly string[]>> = {
+  room: ['.......G', '........', '........', '........', '........', '........', '........', 'S.......'],
+  corridors: [
+    '..........G',
+    '##########.',
+    '.....#.....',
+    '.###.#.###.',
+    '.#.....#...',
+    '.#######.##',
+    '.#...#...#.',
+    '.#.#.#.###.',
+    '...#.#.#...',
+    '####.#.#.#.',
+    'S....#...#.',
+  ],
+  cliff: ['..........', '..........', '..........', 'STTTTTTTTG'],
+  routes: ['.........', '.#######.', '.#######.', '.#TTTTT#.', 'S.......G', '##TTTTT##'],
+}
+
+/** A maze's rows as a grid task: each move pays −1, the goal +10 and ends the episode, a trap −20 and returns to the start. */
+export function mazeTask(rows: readonly string[], options: { gamma: number; slip: number }): GridTask {
+  return gridTask(rows, { ...options, stepReward: -1, goalReward: 10, trapReward: -20, hazard: 'start' })
+}
 
 const at = (rows: readonly string[], s: number) => {
   const width = rows[0].length

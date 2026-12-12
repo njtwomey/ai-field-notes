@@ -2,27 +2,154 @@
 title: 'DAgger'
 kind: technique
 summary: 'DAgger (dataset aggregation) runs the learned policy, asks the expert for the right action in each state it visits, adds those labels to the dataset and retrains. Training then covers the learner''s own states, so error grows linearly in the horizon, not quadratically.'
-tags: [reinforcement-learning, imitation-learning, online-learning]
+tags: [reinforcement-learning, imitation-learning, online-learning, worked-example]
 aliases: ['dataset aggregation', 'interactive imitation learning', 'no-regret imitation learning']
 requires: [behavioural-cloning]
-related: [online-to-batch-conversion]
-references: []
-status: stub
-updated: 2026-10-17
+partOf: [reinforcement-learning]
+related: [online-to-batch-conversion, online-learning, generative-adversarial-imitation-learning]
+references: [ross2011, ross2010, kelly2019, laskey2017, osa2018]
+status: draft
+updated: 2026-12-05
 ---
 
+import { DaggerRounds } from './DaggerRounds'
+
 <Definition>
-To be written.
+**<Gloss name="dagger" />** is an interactive imitation-learning algorithm. It trains a policy on expert demonstrations,
+runs that policy, asks the expert which action it would have taken in every state the policy visited, adds those
+labelled states to the data set, and retrains on everything collected so far. It repeats this for a number of rounds and
+returns the best policy found <Cite id="ross2011" />.
 </Definition>
 
 ## Problem
 
+<NoteLink to="behavioural-cloning">Behavioural cloning</NoteLink> trains on the states the expert visits and is tested
+on the states the learner visits. The two distributions differ as soon as the learner makes a mistake. In the worst
+case, a learner whose mistake rate on the expert's states is $\varepsilon$ pays an extra expected cost of up to
+$T^2\varepsilon$ over a horizon of $T$ steps <Cite id="ross2010" />. More expert demonstrations do not fix this, because
+the expert's demonstrations never contain the states the learner reaches after its own errors.
+
+The fix is to label the learner's states. The expert does not have to drive. It only has to say what it would do in a
+given state. DAgger turns this into an algorithm that needs a small number of rounds and comes with a guarantee linear
+in $T$.
+
 ## Mechanism
+
+Let $\pi^*$ be the expert, $\Dcal$ the data set of labelled states, and $\hat\pi_i$ the learner after round $i$. DAgger
+runs $N$ rounds:
+
+1. In round $i$, act with the mixture $\pi_i = \beta_i \pi^* + (1 - \beta_i)\hat\pi_i$: at each step, follow the expert
+   with probability $\beta_i$ and the learner otherwise.
+2. Run $\pi_i$ for a few episodes of $T$ steps and record every state $s$ visited.
+3. Ask the expert for $\pi^*(s)$ at each recorded state and add the pairs $(s, \pi^*(s))$ to $\Dcal$.
+4. Train $\hat\pi_{i+1}$ on all of $\Dcal$ by <NoteLink to="supervised-learning">supervised learning</NoteLink>.
+
+The first round uses $\beta_1 = 1$, so it collects ordinary expert demonstrations and $\hat\pi_2$ is the
+behavioural-cloning policy. Later rounds usually set $\beta_i = 0$ and run the learner alone; a geometric decay
+$\beta_i = p^{i-1}$ is the other common choice. The final policy is the $\hat\pi_i$ that does best on validation
+episodes.
+
+**Why it works.** Each round defines a loss on policies: the expected supervised loss on the states that round's policy
+visits,
+
+$$
+\ell_i(\pi) = \expect_{s \sim d_{\pi_i}}\LB \ell\paren{\pi(s), \pi^*(s)} \RB,
+$$
+
+where $d_{\pi_i}$ is the average distribution of states over the $T$ steps of an episode under $\pi_i$. Choosing
+$\hat\pi_{i+1}$ to minimise $\sum_{j \le i}\ell_j$ is the Follow-the-Leader rule of
+<NoteLink to="online-learning">online learning</NoteLink>, and for strongly convex losses it has no regret: the average
+of $\ell_i(\hat\pi_i)$ over the rounds approaches the loss of the best single policy in hindsight,
+$\varepsilon_N = \min_{\pi}\frac{1}{N}\sum_i \ell_i(\pi)$. Each $\ell_i$ is measured on states the policy itself
+produced, so a small $\ell_i(\hat\pi_i)$ is a small error on the learner's own distribution. That removes the factor of
+$T$ that compounding added.
+
+Ross, Gordon and Bagnell turned this into a bound on the cost. Let $u$ be the most that one deviation from the expert's
+action can add to the expert's expected cost-to-go, a measure of how easily the task recovers from an error. Then, after
+$N = \tilde O(T)$ rounds, some policy in the sequence satisfies <Cite id="ross2011" />
+
+$$
+J(\hat\pi) \le J(\pi^*) + u\,T\,\varepsilon_N + O(1).
+$$
+
+The error grows linearly in $T$. The bound depends on $\varepsilon_N$, the error of the best policy on the aggregated
+data. A policy class that cannot fit the expert on the learner's states keeps $\varepsilon_N$ large, and no amount of
+data removes it.
+
+<Derivation title="From no regret to a good policy">
+Write $\bar\ell = \frac{1}{N}\sum_{i=1}^{N} \ell_i(\hat\pi_i)$. A no-regret learner guarantees
+$\bar\ell \le \varepsilon_N + \gamma_N$, where the average regret $\gamma_N$ tends to 0 as $N$ grows. The minimum over
+rounds is at most the average, so some $\hat\pi_i$ has $\ell_i(\hat\pi_i) \le \varepsilon_N + \gamma_N$. With
+$\beta_i = 0$ for $i > 1$, $\pi_i = \hat\pi_i$, so this is the loss of $\hat\pi_i$ on its own state distribution. A
+mistake at a state costs at most $u$ in expected cost-to-go under the expert, and there are $T$ states per episode,
+which gives $J(\hat\pi_i) \le J(\pi^*) + uT(\varepsilon_N + \gamma_N)$. The $O(1)$ term in the main text collects the
+effect of the early rounds with $\beta_i > 0$. Turning a sequence of online predictors into one good predictor this way
+is an <NoteLink to="online-to-batch-conversion">online-to-batch conversion</NoteLink>.
+</Derivation>
 
 ## Worked example
 
+Return to the corridor of the behavioural-cloning note. It has $T = 4$ steps, the expert walks straight at zero cost,
+and the cloned policy errs with probability $\varepsilon = 0.1$ per step. Under cloning, one mistake leaves the corridor
+for good and costs 1 per remaining step, for an expected total of 0.9049.
+
+**Round 1** ($\beta_1 = 1$). The expert walks the corridor. The data set holds four states, each labelled "forward". The
+trained learner $\hat\pi_2$ is the cloned policy.
+
+**Round 2** ($\beta_2 = 0$). The learner walks. With probability $1 - 0.9^4 = 0.34$ it leaves the corridor at some step.
+The expert labels each state it reached, including the states beside the corridor, with "step back in". The data set now
+holds recovery examples.
+
+**Round 3 and later.** The learner is trained on corridor states and on the states one step outside. Suppose it errs
+with probability $0.1$ at either kind of state. A mistake now costs 1 for one step, after which the learner steps back
+with probability 0.9. The expected cost per step is close to $\varepsilon$, and the expected total is about
+$T\varepsilon = 0.4$. Here $u = 1$: one mistake costs at most one extra unit before the expert's behaviour resumes. The
+bound $uT\varepsilon = 0.4$ matches. At $T = 8$, cloning's expected cost is 2.87 and DAgger's is about 0.8.
+
+The figure runs both methods on the Pendulum-v1 swing-up of the behavioural-cloning note. Each round adds 400 labelled
+states (two episodes of 200 steps), and the same network is retrained on all labels so far. Behavioural cloning labels
+new expert episodes. DAgger labels the states its current learner reaches. With the defaults, the mean episode cost of
+the cloned policies stays between about 1000 and 1500 over eight rounds, and none of them balances the pendulum.
+DAgger's cost falls from about 1530 after the first round to about 870 after the fourth and about 150 after the seventh,
+close to the expert's 140, and from then on it balances the pendulum from every test start.
+
+<DaggerRounds />
+
+The right panel shows why. The cloned policies' labels all lie on the expert's few swing-up paths. DAgger's labels
+spread into the states its own learners wander into, which are exactly the states where the clone had no data.
+
 ## Cost
+
+Each round costs a few episodes in the environment, one expert label per visited state, and one training run on the
+aggregated data. The data set grows linearly with the number of rounds, so later training runs take longer;
+warm-starting from the previous policy keeps each run short. In the figure, eight rounds of 400 labels give 3200 labels
+in total, the same budget behavioural cloning gets.
+
+The expensive part is the expert. DAgger needs an expert that can be queried in arbitrary states, during or after the
+learner's episodes. A scripted controller, a planner with privileged information, or a simulator oracle can do this
+cheaply. A human cannot always: labelling the right steering angle for a video frame without being in control is hard,
+and labels drift when the labeller does not feel the consequences.
 
 ## Trade-offs
 
+- DAgger needs interaction and a queryable expert; behavioural cloning needs neither. When the expert is cheap to query,
+  DAgger is the stronger default.
+- It removes the compounding error that comes from <NoteLink to="dataset-shift">distribution shift</NoteLink>. It does
+  not remove the error that comes from a policy class too weak to imitate the expert.
+- Executing the learner can be unsafe on a real system, because the learner is bad in early rounds. Human-gated variants
+  such as HG-DAgger let the human expert take control only when the learner is about to fail, and label only those
+  segments <Cite id="kelly2019" />.
+- Noise injection during demonstrations, as in DART, collects recovery data without running the learner. It needs one
+  interactive expert, not repeated rounds, and its recovery data match the learner's errors less closely
+  <Cite id="laskey2017" />.
+
 ## Pitfalls
+
+- **Returning the last policy.** The guarantee is for the best policy in the sequence, not the last. Keep the policies
+  and pick by validation rollouts.
+- **Dropping old data.** Training only on the newest round breaks the no-regret argument, and the policy forgets the
+  expert's own states.
+- **Inconsistent labels.** A human labelling states offline gives different answers from the same human acting online.
+  <NoteLink to="label-noise">Label noise</NoteLink> of this kind sets a floor on $\varepsilon_N$.
+- **Unsafe exploration.** Running an early learner on hardware can damage it. Gate control to the expert, or start in
+  simulation.

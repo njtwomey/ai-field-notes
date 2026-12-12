@@ -1,67 +1,74 @@
 ---
-title: 'Training and analysis of transformers'
+title: 'Training transformers'
 kind: overview
-summary: 'Training transformers at scale and looking inside them: the causes of loss spikes and divergence and their fixes, maximal update parameterisation for transferring hyperparameters across widths, attention head analysis, and the residual stream view of mechanistic interpretability.'
-tags: [transformer, training, interpretability, overview]
-aliases: [transformer training and interpretability]
-requires: [transformer, adam, layer-normalisation]
-related: [modern-decoder-block, attention-variants, training-deep-networks]
-references: [wortsman2023, elhage2021]
+summary: 'How large transformers are trained: counting their parameters, FLOPs and KV-cache bytes, AdamW with warmup and cosine or warmup-stable-decay schedules, the causes and fixes of loss spikes, and hyperparameter transfer across widths by the maximal update parameterisation.'
+tags: [transformer, training, overview]
+aliases: ['Training and analysis of transformers', 'transformer training and interpretability']
+requires: [transformer, adam]
+related: [training-deep-networks, interpreting-transformers, modern-decoder-block, attention-variants, language-model-pretraining-and-scaling]
+references: [kaplan2020, wortsman2023, yang2021mup]
 status: draft
-updated: 2026-10-12
+updated: 2026-12-05
 ---
 
 <Definition>
-This topic covers two questions about a transformer once its architecture is fixed. The first is how to train it
-reliably as it grows, and how to choose its hyperparameters without tuning each size afresh. The second is what a
-trained transformer computes internally: what its <NoteLink to="multi-head-attention">attention heads</NoteLink> do and
-how information moves between its layers <Cite id="elhage2021" />.
+This topic covers what it takes to train a transformer once its architecture is fixed. It counts the parameters and the
+arithmetic a model of a given shape needs, sets out the optimiser and
+<NoteLink to="learning-rate-schedules">learning-rate schedule</NoteLink> that large runs use, explains why large runs
+diverge or spike at settings that train small models well, and shows how to choose hyperparameters on a small model that
+remain right for a large one.
 </Definition>
 
 ## What it is for
 
-A training run for a large model is too expensive to repeat. Settings that train a small transformer well can make a
-large one diverge or suffer loss spikes, and a <Gloss name="learning-rate">learning rate</Gloss> tuned at one width is
-wrong at another <Cite id="wortsman2023" />. The training notes explain why, and give the fixes now standard in
-<Gloss name="llm">large language models</Gloss>.
-
-The analysis notes serve interpretability. They give the vocabulary used to describe circuits inside
-<Gloss name="language-model">language models</Gloss>, such as heads that copy earlier tokens, and show why looking at
-attention weights alone explains little. These tools support debugging, auditing and the study of
-<Gloss name="icl">in-context learning</Gloss>.
+A pretraining run of a large <Gloss name="llm" /> costs $10^{23}$ to $10^{25}$ <Gloss name="flop" plural /> and runs for
+weeks, so it cannot be repeated to tune it. Its size, length and hardware are fixed in advance from a count of
+parameters and FLOPs. Its hyperparameters come from smaller runs, which works only if the best settings do not move with
+size. Its stability has to be designed in, because a spike late in a run wastes the compute spent before it. The notes
+in this topic give the counts, the recipe and the fixes that make such a run predictable.
 
 ## Main ideas
 
-**Instability has identifiable causes.** <NoteLink to="training-stability-at-scale" /> traces divergence and spikes to
-three mechanisms: attention logits that grow until the softmax saturates, output logits drifting under the
-shift-invariant softmax, and Adam updates that vanish when gradients fall towards $\epsilon$. The fixes are
-QK normalisation, an auxiliary z-loss on the output logits, warmup and gradient clipping.
+**Cost follows from shape.** A dense decoder block of width $d$ holds about $12d^2$ parameters, and training on $D$
+tokens costs about $6ND$ FLOPs for $N$ parameters <Cite id="kaplan2020" />. Generating a token reads every weight and
+the whole <Gloss name="kv-cache" />, so serving is limited by memory bandwidth rather than arithmetic.
+<NoteLink to="transformer-parameter-and-flop-accounting" /> derives these counts and turns them into training time,
+cache size and decoding speed.
 
-**Scale initialisation and learning rate with width.** In the standard parameterisation the best learning rate shifts
-as a model widens. <NoteLink to="maximal-update-parameterisation" /> scales each layer's initialisation and learning
-rate with width so that its features move by a width-independent amount per step. Hyperparameters tuned on a narrow
-proxy model then transfer to the full-size model.
+**One optimiser recipe dominates.** Large transformers train with <Gloss name="adamw" /> at a short second-moment
+memory, $\beta_2 = 0.95$, decoupled weight decay and gradient clipping. The learning rate warms up and then decays, by a
+cosine over the planned length or by a warmup-stable-decay schedule that keeps the decay for the end so the run can be
+extended. <NoteLink to="transformer-optimisers-and-learning-rate-schedules" /> explains each setting, batch-size ramps,
+and Muon, which orthogonalises the updates of the hidden weight matrices.
 
-**Heads specialise, but weights mislead.** <NoteLink to="attention-head-analysis" /> reviews what individual heads
-attend to, such as fixed offsets, syntactic relations and coreference, and finds that most heads can be pruned with
-little loss. A head's effect on the output depends on the values it moves as well as on its attention weights, so the
-weights alone are a weak explanation.
+**Instability has identifiable causes.** <NoteLink to="training-stability-at-scale" /> traces divergence and loss spikes
+to attention logits that grow until the softmax saturates, output logits drifting under the shift-invariant softmax, and
+Adam updates that vanish when gradients fall towards $\epsilon$. Small models trained at high learning rates show the
+same failures, so the fixes (QK normalisation, z-loss, weight decay, warmup and clipping) can be tested cheaply
+<Cite id="wortsman2023" />.
 
-**The residual stream is a shared workspace.** The <NoteLink to="residual-stream-view" /> treats each attention head
-and feed-forward layer as reading from and adding to one vector per token. A head factors into a QK matrix, which
-decides where it looks, and an OV matrix, which decides what it writes. The output of an attention-only model expands
-into a sum over paths through the heads, which makes circuits such as induction heads visible.
+**Hyperparameters can transfer across width.** In the standard parameterisation the best learning rate falls as a model
+widens. <NoteLink to="maximal-update-parameterisation" /> scales each layer's initialisation and learning rate with
+width so that every layer's features move by a width-independent amount per step. Hyperparameters tuned on a narrow
+proxy then carry over to the full model <Cite id="yang2021mup" />.
 
 ## How the notes fit together
 
-The topic has two independent pairs. For training, read <NoteLink to="training-stability-at-scale" /> and then
-<NoteLink to="maximal-update-parameterisation" />. For analysis, read <NoteLink to="attention-head-analysis" /> and
-then the <NoteLink to="residual-stream-view" />, which supplies the algebra the first lacks.
+Start with <NoteLink to="transformer-parameter-and-flop-accounting" />: the counts it gives size every run discussed
+later. <NoteLink to="transformer-optimisers-and-learning-rate-schedules" /> comes next, since the instabilities are
+failures of that recipe at high learning rates. <NoteLink to="training-stability-at-scale" /> and
+<NoteLink to="maximal-update-parameterisation" /> can be read in either order: the first explains why a learning rate
+that suits a small model breaks a large one, and the second removes the drift of the best learning rate with width.
+
+What a trained transformer computes inside, from attention-head patterns to the residual stream and circuits, is in
+<NoteLink to="interpreting-transformers" />.
 
 ## Prerequisites and next steps
 
-The notes assume the <NoteLink to="transformer">original transformer</NoteLink>, <NoteLink to="adam" /> and
-<NoteLink to="layer-normalisation" />. Logit control at the level of the attention layer is in
-<NoteLink to="query-key-normalisation-and-logit-soft-capping" />, and the general background on training deep networks
-is in <NoteLink to="training-deep-networks" />. Interpretability methods for models of every kind are surveyed in
-<NoteLink to="interpretability" />.
+The notes assume the <NoteLink to="transformer">original transformer</NoteLink> and <NoteLink to="adam" />. The general
+background on initialisation, normalisation, clipping and optimisers for deep networks is in
+<NoteLink to="training-deep-networks" />. The architecture these notes train is the
+<NoteLink to="modern-decoder-block" />, and its attention-level fixes for logit growth are in
+<NoteLink to="query-key-normalisation-and-logit-soft-capping" />. How the counts and the recipe are used to plan a full
+run, and how to split a compute budget between model size and data, is in <NoteLink to="language-model-pretraining" />
+and <NoteLink to="compute-optimal-training" />.

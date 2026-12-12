@@ -2,27 +2,231 @@
 title: 'Function calling and structured outputs'
 kind: technique
 summary: 'The model receives tool schemas in its prompt and emits a call as structured arguments, which the host runs and returns as a new message. Decoding constrained by the schema guarantees arguments that parse, not arguments that are correct.'
-tags: [large-language-models, agents]
-aliases: ['function calling', 'tool calling', 'structured outputs', 'tool schema', 'Model Context Protocol']
+tags: [large-language-models, agents, worked-example]
+aliases: ['function calling', 'tool calling', 'tool schema', 'tool choice', 'parallel tool calls', 'Model Context Protocol', 'MCP']
 requires: [constrained-decoding, prompting]
-related: [tool-use-and-agents, semi-structured-data]
-references: []
-status: stub
-updated: 2026-10-17
+related: [tool-use-and-agents, agent-memory-and-planning, language-model-agents, prompt-injection-and-jailbreaks, semi-structured-data, retrieval-pipelines-for-language-models]
+references: [schick2023, patil2023gorilla, qin2023toolllm, openai2024structured, willard2023, dong2024xgrammar, tam2024, anthropic2024mcp, mcp2025spec, greshake2023]
+status: draft
+updated: 2026-12-05
 ---
 
+import { FunctionCallTrace } from './FunctionCallTrace'
+
 <Definition>
-To be written.
+**Function calling** lets a <Gloss name="language-model">language model</Gloss> request an action from the program that
+runs it. The program, called the **host**, declares each tool in the prompt by a name, a description and a
+<Gloss name="json" /> Schema for its arguments. The model answers either in text or with a **call**: the name of a tool
+and an object of arguments. The host validates the arguments, runs the tool and appends the result to the conversation
+as a new message. **Structured outputs** apply the same schema machinery to the model's answer itself, so that a reply
+is a record of a declared shape.
 </Definition>
 
 ## Problem
 
+A language model writes text, and the programs around it consume data. A weather service needs a city and a unit, not
+a sentence that mentions them. Asking the model in the prompt to answer in a format works most of the time, and the
+rest of the time the output has a missing bracket, a misspelt key or an extra comment, and the parser fails.
+Retrying until the output parses wastes calls and has no guarantee of ending.
+
+Function calling fixes the interface between the model and the program in three parts. A **declaration** states what
+the tool takes. A **message format** separates calls and results from ordinary text, so the host never has to guess
+whether a reply was meant as an action. A **schema-constrained decoder** makes the call parse every time. The rest of
+the agent stack is built on this interface: the loop of <NoteLink to="tool-use-and-agents" /> repeats it, and
+<NoteLink to="agent-memory-and-planning" /> stores and retrieves through it.
+
 ## Mechanism
+
+### Declaring a tool
+
+Each tool is declared by a name, a description written for the model, and a schema for its arguments. The weather tool
+of this note takes a string `city` and a `unit` from a fixed list:
+
+```json
+{
+  "name": "get_weather",
+  "description": "Current temperature in a city",
+  "parameters": {
+    "type": "object",
+    "properties": {
+      "city": { "type": "string" },
+      "unit": { "type": "string", "enum": ["celsius", "fahrenheit"] }
+    },
+    "required": ["city", "unit"],
+    "additionalProperties": false
+  }
+}
+```
+
+The host renders the declarations into the prompt, usually inside the system turn of the chat template (see
+<NoteLink to="prompting" />). The model reads only this text. The descriptions are therefore part of the prompt: a vague
+description gives vague calls, and a description that says when the tool should not be used prevents some wrong ones.
+
+### The call and the result
+
+A model trained for tool use writes a call as a separate kind of message. In the common format the assistant turn
+carries a list of calls, each with an identifier, a tool name and its arguments as a JSON object; special tokens mark
+where the call begins and ends. Generation stops after the call. The host then:
+
+1. parses the arguments and validates them against the schema;
+2. runs the tool, which may be a local function, a web request or a database query;
+3. appends a **tool message** with the result and the identifier of the call it answers;
+4. runs the model again on the extended conversation.
+
+The model never executes anything. It only writes text that the host chooses to act on, so every permission the
+system has is decided by the host. A call with several independent parts, such as the weather in three cities, can be
+written as **parallel calls** in one message. The host runs them concurrently and returns one tool message per call,
+matched by identifier. Three cities then cost two model invocations, one for the calls and one for the reply,
+instead of four when each call waits for the previous result.
+
+**Tool choice** sets whether a call is allowed, required or forbidden on a turn: *auto* lets the model choose between
+a call and a reply, *required* forces some call, *none* forbids calls, and naming a tool forces a call to that tool.
+
+### Constraining the arguments
+
+The schema defines a formal language $\Lcal_S$: the set of strings that are valid argument objects. A JSON Schema of
+objects, strings and enumerations compiles into a grammar, and the grammar into an automaton that reads the call so far
+and reaches a state $s_t$ <Cite id="willard2023" />. At each step the decoder lets through only the tokens $A(s_t)$ that
+keep the call completable, and renormalises:
+
+$$
+\begin{aligned}
+q(v \mid \yvec_{<t}) &= \frac{p(v \mid \yvec_{<t})}{Z_t} \quad \text{for } v \in A(s_t), \\
+Z_t &= \sum_{u \in A(s_t)} p(u \mid \yvec_{<t}),
+\end{aligned}
+$$
+
+where $p(v \mid \yvec_{<t})$ is the model's probability of token $v$ after the prefix $\yvec_{<t}$ and $Z_t \in (0, 1]$
+is the mass the model put on allowed tokens. Tokens outside $A(s_t)$ get probability 0. Every finished call is then in
+$\Lcal_S$. The details, including how masking distorts the model's distribution over valid outputs, are in
+<NoteLink to="constrained-decoding" />.
+
+Hosted model interfaces expose this as a **strict mode**. OpenAI's version converts the supplied schema into a
+context-free grammar and masks invalid tokens after every generated token; on its evaluation of complex schemas, the
+same model followed the schema 93% of the time without the constraint and 100% with it, against under 40% for an older
+model <Cite id="openai2024structured" />. Strict modes accept a subset of JSON Schema, and the first request with a new
+schema waits while the grammar is compiled <Cite id="openai2024structured" />. Open serving engines use grammar
+libraries such as XGrammar, which precomputes most of the mask <Cite id="dong2024xgrammar" />.
+
+### Structured outputs
+
+A schema can also constrain the reply itself. An extraction task declares a record (names, dates, amounts) as the
+response format, and the decoder masks the reply to it. The mechanism is the
+same as for tool arguments; only the destination differs, since the record goes to the caller and not to a tool.
+
+### Teaching models to call
+
+Base models do not produce calls on their own. Tool use is trained into them by fine-tuning on conversations that
+contain declarations, calls and results. Toolformer generated its own training calls and kept those whose results made
+the following text more predictable <Cite id="schick2023" />. Gorilla fine-tuned a model on the documentation of
+machine-learning APIs, with a retriever that supplies the current documentation at inference time, and wrote API calls
+more accurately than GPT-4, with fewer invented calls <Cite id="patil2023gorilla" />. ToolLLM collected 16,464 web APIs
+in 49 categories and generated instructions and solution traces for them <Cite id="qin2023toolllm" />. Chat models
+released since 2023 are trained on such traces, and their chat templates have tokens reserved for calls and results.
+
+### Protocols
+
+The declarations and results are plain JSON, so tools can be offered by separate programs. The
+<Gloss name="mcp" /> is an open protocol for this, published in November 2024 <Cite id="anthropic2024mcp" />. A
+**server** exposes tools, and a **client** inside the host application connects to it and exchanges JSON-RPC 2.0
+messages. The method `tools/list` returns each tool's name, description and `inputSchema`; `tools/call` sends a name
+and arguments and receives content blocks and an `isError` flag <Cite id="mcp2025spec" />. One server then serves every
+host that speaks the protocol. The specification recommends that a person can see which tools are exposed and deny
+invocations <Cite id="mcp2025spec" />.
 
 ## Worked example
 
+The vocabulary of the example has 15 tokens: the punctuation `{`, `}`, `:` and `,`, the three keys `"city"`,
+`"unit"` and `"date"`, six string values, a token `prose` that stands for any word of a plain reply, and the end token.
+The schema's automaton has 10 states. It expects `{`, then the key `"city"`, a colon, any string, a comma, the key
+`"unit"`, a colon, one of `"celsius"` and `"fahrenheit"`, and `}`, after which only the end token is allowed. The keys
+come in schema order, as strict modes emit them. The model is scripted: its probabilities follow what the request asks
+for. Decoding is greedy.
+
+**A valid call.** The request is "What is the temperature in Cork right now?". At the first step the model gives 0.92
+to `{` and 0.06 to `prose`. The mask allows only `{`, so the mass on forbidden tokens is 0.08. Greedy decoding then
+writes `"city"` (probability 0.86), the colon (0.95), `"Cork"` (0.86), the comma (0.90), `"unit"` (0.86), the colon,
+`"celsius"` (0.80), `}` (0.90) and the end token (0.95). At every step the most probable token is allowed, so the mask
+changes nothing and the call is
+
+```json
+{ "city": "Cork", "unit": "celsius" }
+```
+
+The host validates it, runs the tool and appends `{"temperature": 14, "unit": "celsius"}`. On the next turn the model
+writes "It is 14 °C in Cork."
+
+**A value rejected by the mask.** The request is "What is the temperature in Cork, in kelvin?". The call proceeds as
+before up to `"unit":`. There the model gives 0.70 to `"kelvin"`, 0.20 to `"celsius"` and 0.08 to `"fahrenheit"`,
+with 0.02 spread over the other 12 tokens.
+
+1. **Without the mask**, greedy decoding writes `"kelvin"`. The call parses as JSON but fails the schema, because
+   `"kelvin"` is not in the enumeration. The host returns the error as the tool message, and the model needs a second
+   call to recover.
+2. **With the mask**, the allowed set is the two values of the enumeration, with mass $Z = 0.20 + 0.08 = 0.28$. The
+   masked distribution is $0.20 / 0.28 = 0.714$ for `"celsius"` and $0.08 / 0.28 = 0.286$ for `"fahrenheit"`, and greedy
+   decoding writes `"celsius"`.
+3. The tool returns 14 °C, and the model's reply converts it: $14 + 273.15 = 287.15$ K.
+
+**A valid but wrong call.** The request is "Will it be warm in Cork tomorrow?". After `{"city": "Cork",` the model
+gives 0.86 to the key `"date"`, which the tool does not have, and 0.10 to `"unit"`. The mask allows only `"unit"`, so
+$Z = 0.10$ and `"unit"` gets probability 1. After the unit's value the model gives 0.90 to a comma, to add its date,
+and 0.07 to `}`; the mask allows only `}`. The call is valid, the date is gone, and the reply describes today's
+temperature. Without the mask the call carries `"date": "tomorrow"`, the host rejects it, and the error at least tells
+the model that the tool cannot answer the question.
+
+<FunctionCallTrace />
+
+The figure steps through the three requests with and without the mask. The red bars are the probability the model puts
+on tokens the schema forbids; they are small for the plain request and large exactly where the request asks for
+something the tool cannot do.
+
 ## Cost
+
+- **Declarations in every prompt.** Each declaration is read on every model call. The weather declaration above has
+  about 250 characters besides whitespace, roughly 70 tokens. A host with 40 tools of 150 tokens each adds about 6,000
+  tokens to every call of an agent loop. Prompt caching reuses the computation for an unchanged prefix, and a retriever
+  that picks the few relevant tools per request, as in Gorilla and ToolLLM, keeps the list short
+  <Cite id="patil2023gorilla" /> <Cite id="qin2023toolllm" />.
+- **Round trips.** One answered call costs two model invocations, the call and the reply, plus the tool's latency.
+  Parallel calls answer $k$ independent requests in two invocations, against $k + 1$ when the model reads each result
+  before writing the next call.
+- **The mask.** A precompiled mask costs a lookup per token. A grammar whose mask depends on a parser stack costs more,
+  and grammar engines overlap that work with the model's forward pass <Cite id="dong2024xgrammar" />. Compiling a new
+  schema is a one-time cost per schema.
 
 ## Trade-offs
 
+**Validity against correctness.** The mask guarantees the syntax of the call: the right keys, types and enumeration
+values. It does not guarantee that the city is the one the user meant, that the unit matches the request, or that the
+tool can answer the question at all. The worked example shows the trade: without the mask an impossible request fails
+loudly, and with it the call succeeds and the answer is about the wrong day. Validation errors are information, and a
+host that returns them to the model lets it recover or tell the user.
+
+**Constraint against quality.** Forcing a format can lower the quality of what the model writes inside it. Restricting
+models to JSON lowered their accuracy on reasoning tasks <Cite id="tam2024" />. Schemas therefore often put a free-text
+reasoning field before the answer fields, or the model reasons in an unconstrained turn and only the final call is
+constrained.
+
+**Required calls.** Tool choice *required* together with a mask forces a well-formed call even when the right answer is
+a sentence, such as a reply to "thank you". *Auto* leaves the decision to the model and accepts that it sometimes
+answers in prose when a call was needed.
+
+**Many tools.** Each added tool lengthens the prompt and adds a candidate the model can confuse with the right one.
+Tools with overlapping names and descriptions are the usual cause of wrong-tool calls; distinct names and
+descriptions that state when not to use a tool reduce them.
+
 ## Pitfalls
+
+- **Tool results are untrusted input.** A web page or email returned by a tool enters the context with the same
+  standing as the user's request, and instructions inside it can redirect the model <Cite id="greshake2023" />. See
+  <NoteLink to="prompt-injection-and-jailbreaks" />. Calls with side effects need permissions checked by the host,
+  never by the model.
+- **The schema is not the documentation.** Field names alone leave the model guessing at units, formats and
+  defaults. Describe each field, and give an example of a call in the description when the format is unusual.
+- **Semantic checks belong to the host.** A valid string can name a city that does not exist, and a valid date can be
+  in the past. Check meaning after decoding and return failures as tool messages.
+- **Unbounded fields.** A string or array with no length limit lets a model write until the token limit. Bound them in
+  the schema.
+- **Silent repair.** Fixing a malformed call in the host, by dropping unknown keys or substituting defaults, hides the
+  model's intent, as the dropped date in the worked example does. Prefer an error the model can read.

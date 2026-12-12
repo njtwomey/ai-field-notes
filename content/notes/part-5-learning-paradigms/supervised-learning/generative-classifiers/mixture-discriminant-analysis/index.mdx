@@ -2,25 +2,180 @@
 title: 'Mixture discriminant analysis'
 kind: concept
 summary: 'Mixture discriminant analysis models each class as a Gaussian mixture with shared covariance, fitted by expectation-maximisation. Classes made of several clusters get curved or disconnected decision regions that one Gaussian per class cannot form.'
-tags: [classification, generative-models, latent-variable-models]
+tags: [classification, generative-models, latent-variable-models, gaussian, worked-example]
 aliases: ['MDA', 'Gaussian mixture discriminant analysis']
 requires: [linear-discriminant-analysis, gaussian-mixture-model]
-related: [expectation-maximisation, quadratic-discriminant-analysis]
-references: []
-status: stub
-updated: 2026-10-17
+related: [expectation-maximisation, quadratic-discriminant-analysis, regularised-discriminant-analysis, generative-classifiers, k-means]
+references: [hastie1996, hastie2009, fraley2002, dempster1977]
+status: draft
+updated: 2026-12-11
 ---
 
+import { MdaRegions } from './MdaRegions'
+
 <Definition>
-To be written.
+**Mixture discriminant analysis** (MDA) is a generative classifier in which each class $k \in \set{1, \dots, K}$ is a
+mixture of $R_k$ Gaussian **subclasses**, $p(\xvec \mid y = k) = \sum_{r=1}^{R_k}\pi_{kr}\,\Gauss(\xvec \mid \muvec_{kr},
+\Sigmamat)$, with one covariance $\Sigmamat$ shared by every subclass of every class. The subclass weights, means and
+the shared covariance are fitted by expectation-maximisation within each class, and a new point goes to the class with
+the largest posterior. With one subclass per class it is linear discriminant analysis.
 </Definition>
 
 ## Intuition
 
+<NoteLink to="linear-discriminant-analysis">Linear discriminant analysis</NoteLink>
+(LDA) summarises a class by one mean and one shared covariance. A class that
+consists of two separate clusters gets a mean between them, often in a region where the class has no points at all.
+<NoteLink to="quadratic-discriminant-analysis">Quadratic discriminant analysis</NoteLink> (QDA) adds a covariance per
+class, but one Gaussian is still unimodal: it has a single peak, and its decision regions are bounded by quadrics. A
+quadric cannot cut a line into more than three pieces, so QDA cannot assign alternating stretches of the input space to
+two classes.
+
+MDA describes each class by several prototypes, the subclass means, each with a Gaussian cloud around it. A point is
+assigned to the class whose prototypes are nearest in the <NoteLink to="mahalanobis-distance">Mahalanobis
+distance</NoteLink> of the shared covariance, weighted by the subclass weights. The decision regions are unions of the
+regions around prototypes, so they can be curved, disconnected or wrapped around another class. The model keeps LDA's
+single covariance, which keeps the number of covariance parameters at $d(d + 1)/2$ however many subclasses there are.
+
+MDA is to LDA what a <NoteLink to="gaussian-mixture-model">Gaussian mixture model</NoteLink> is to a single Gaussian,
+with the class labels observed and the subclass labels hidden <Cite id="hastie1996" />.
+
 ## Details
+
+### The model
+
+The joint distribution of a point $\xvec \in \reals^d$, its class $y$ and its hidden subclass $z$ is
+
+$$
+p(y = k, z = r, \xvec) = \Pi_k\,\pi_{kr}\,\Gauss(\xvec \mid \muvec_{kr}, \Sigmamat),
+$$
+
+where $\Pi_k$ is the prior of class $k$, $\pi_{kr} \ge 0$ with $\sum_r \pi_{kr} = 1$ is the weight of subclass $r$
+within class $k$, and $\muvec_{kr} \in \reals^d$ is the subclass mean. Summing out $z$ gives the class-conditional
+mixture density of the definition. The class posterior follows from Bayes' theorem:
+
+$$
+p(y = k \mid \xvec) = \frac{\Pi_k\sum_{r}\pi_{kr}\,\Gauss(\xvec \mid \muvec_{kr}, \Sigmamat)}{
+\sum_{l}\Pi_l\sum_{r}\pi_{lr}\,\Gauss(\xvec \mid \muvec_{lr}, \Sigmamat)}.
+$$
+
+Equivalently, treat all $\sum_k R_k$ subclasses as the components of one big mixture with weights $\Pi_k\pi_{kr}$. The
+class posterior is then the sum of the component responsibilities over the components that belong to class $k$.
+
+### Fitting by expectation-maximisation
+
+The class priors are the class frequencies $\hat\Pi_k = n_k/n$. The rest is fitted by
+<NoteLink to="expectation-maximisation">expectation-maximisation</NoteLink> (EM) <Cite id="dempster1977" />, which
+alternates two steps.
+
+**E-step.** For each training point $\xvec_i$ with class $y_i = k$, compute the responsibility of each subclass of its
+own class,
+
+$$
+w_{ir} = \frac{\pi_{kr}\,\Gauss(\xvec_i \mid \muvec_{kr}, \Sigmamat)}{\sum_{s=1}^{R_k}\pi_{ks}\,\Gauss(\xvec_i \mid \muvec_{ks}, \Sigmamat)},
+\qquad r = 1, \dots, R_k.
+$$
+
+The label restricts the sum: a point of class $k$ is never assigned to a subclass of another class, however close it
+lies to one. This restriction is the only difference from the E-step of an unsupervised mixture.
+
+**M-step.** Re-estimate each subclass from its weighted points, and the covariance from all of them:
+
+$$
+\begin{aligned}
+\pi_{kr} &= \frac{1}{n_k}\sum_{i: y_i = k} w_{ir}, \qquad
+\muvec_{kr} = \frac{\sum_{i: y_i = k} w_{ir}\,\xvec_i}{\sum_{i: y_i = k} w_{ir}}, \\
+\Sigmamat &= \frac{1}{n}\sum_{k}\sum_{i: y_i = k}\sum_{r} w_{ir}\,(\xvec_i - \muvec_{kr})(\xvec_i - \muvec_{kr})\transpose.
+\end{aligned}
+$$
+
+The covariance update is the pooled within-class covariance of LDA, with each point split among its class's subclasses.
+No EM iteration decreases the log-likelihood of the labelled data. A standard start is
+<NoteLink to="k-means">k-means</NoteLink> with $R_k$ clusters run separately inside each class, which gives hard
+responsibilities for the first M-step.
+
+### Special cases and variants
+
+- **One subclass per class** ($R_k = 1$) makes every responsibility 1, so the M-step returns the class means and the
+  pooled covariance: MDA is LDA.
+- **Subclass covariances per class or per subclass.** Letting each subclass have its own covariance gives a full
+  Gaussian mixture per class, fitted separately for each class. This is the model-based discriminant analysis of
+  Fraley and Raftery, who choose the number of components and the covariance structure by <Gloss name="bic" />
+  <Cite id="fraley2002" />. It is more flexible and needs many more points.
+- **Reduced rank.** As in reduced-rank LDA, the subclass means can be constrained to a low-dimensional subspace, which
+  gives a low-dimensional view of the classes and regularises the fit <Cite id="hastie1996" />.
+
+### Parameters
+
+MDA with $R$ subclasses per class estimates $K R d$ subclass means, $K(R - 1)$ free subclass weights and $d(d + 1)/2$
+covariance entries. With $d = 10$, $K = 3$ and $R = 3$, that is $90 + 6 + 55 = 151$ numbers, against $30 + 55 = 85$ for
+LDA and $30 + 165 = 195$ for QDA. A mixture per class with its own full covariances per subclass would need
+$90 + 6 + 9 \cdot 55 = 591$. Sharing the covariance makes the extra subclasses cost only their means.
+
+$R$ is chosen by <NoteLink to="cross-validation">cross-validation</NoteLink> of the classification error, or per class
+by an information criterion on the class's mixture likelihood.
 
 ## Worked example
 
+One feature, two classes with equal priors. Class 0 has subclasses at $-3$ and $1$, class 1 at $-1$ and $3$; every
+subclass has weight $1/2$ and the shared variance is $\sigma^2 = 1$. Along the line the subclass means alternate between
+the classes, like stripes.
+
+**Classifying $x = 0.25$.** The common factors $\tfrac{1}{2}$ and $1/\sqrt{2\pi}$ cancel in the posterior, leaving the
+unnormalised Gaussian terms $e^{-(x - \mu)^2/2}$:
+
+| Class | Subclass at $\mu$ | $(x - \mu)^2/2$ | $e^{-(x - \mu)^2/2}$ |
+| --- | --- | --- | --- |
+| 0 | $-3$ | $5.281$ | $0.005$ |
+| 0 | $1$ | $0.281$ | $0.755$ |
+| 1 | $-1$ | $0.781$ | $0.458$ |
+| 1 | $3$ | $3.781$ | $0.023$ |
+
+The class sums are $0.760$ and $0.481$, so $p(y = 0 \mid x = 0.25) = 0.760/(0.760 + 0.481) = 0.613$. The point is
+nearest to class 0's subclass at 1.
+
+**The decision regions.** The posterior of class 0 crosses $1/2$ at $x = -1.99$, $0$ and $1.99$. MDA predicts class 0 on
+$(-\infty, -1.99)$ and $(0, 1.99)$ and class 1 on $(-1.99, 0)$ and $(1.99, \infty)$: four alternating intervals, close
+to the midpoints between neighbouring subclass means.
+
+**LDA on the same problem.** One Gaussian per class sees means $-1$ and $1$ and a within-class variance of
+$1 + 4 = 5$: the subclass variance plus the spread of the two subclass means about the class mean. Its log-odds is
+linear, $\log\frac{p(y = 1 \mid x)}{p(y = 0 \mid x)} = \frac{2}{5}x$, so it predicts class 1 for every $x > 0$, with
+$p(y = 1 \mid x = 0.25) = 0.525$. Its error rate is $0.421$, against a Bayes error of $0.237$ for the true mixtures.
+QDA does no better: the two classes have the same variance, so its quadratic terms cancel and it reduces to LDA.
+
+**One E-step.** A training point of class 0 at $x = -1.5$ lies between its class's subclasses at $-3$ and $1$, at
+squared distances $2.25$ and $6.25$. Its responsibilities are proportional to $e^{-1.125} = 0.325$ and
+$e^{-3.125} = 0.044$, so it gives weight $0.881$ to the subclass at $-3$ and $0.119$ to the one at $1$. Class 1's
+subclass at $-1$ is nearer than either, but it is not a candidate.
+
+## Mixtures against single Gaussians
+
+The figure fits LDA, QDA and MDA to the same 200 points. On the two moons and the stripes, more subclasses let the
+boundary follow the data, and the test error falls towards the Bayes error. Too many subclasses for 100 points per
+class let the boundary chase individual points.
+
+<MdaRegions />
+
 ## Assumptions
 
+- Each class is a finite mixture of Gaussians. The model fits curved or multi-cluster classes well, and long thin
+  manifolds only approximately, with many subclasses.
+- All subclasses share one covariance. Clusters with very different shapes or sizes violate it; per-subclass
+  covariances relax it at a cost in parameters.
+- The number of subclasses per class is known or chosen. It is a smoothing parameter like the number of neighbours in
+  <NoteLink to="k-nearest-neighbours">k-nearest neighbours</NoteLink>.
+
 ## Pitfalls
+
+- **Local optima.** EM converges to a local maximum of the likelihood. Different k-means starts can give different
+  subclasses and boundaries; run several starts and keep the highest likelihood.
+- **Empty or tiny subclasses.** A subclass that captures one or two points gets a weight near zero and a mean on top of
+  those points, which carves a small island into another class's region. Cap $R$ relative to $n_k$, or regularise the
+  weights.
+- **Shared covariance in raw units.** As in LDA, the Mahalanobis distance uses $\Sigmamat$, but the k-means start uses
+  Euclidean distance. Standardise features whose scales differ, or the start ignores the small-scale ones.
+- **High dimensions.** The shared covariance still needs $n$ well above $d$. In high dimensions, regularise it as
+  <NoteLink to="regularised-discriminant-analysis">regularised discriminant analysis</NoteLink> regularises LDA's.
+- **Calibration.** The posteriors are only as good as the mixture fit. A boundary in the right place can come with
+  probabilities that are too extreme far from the data.

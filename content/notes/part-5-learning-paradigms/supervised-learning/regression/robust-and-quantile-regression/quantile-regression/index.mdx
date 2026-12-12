@@ -3,24 +3,181 @@ title: 'Quantile regression'
 kind: concept
 summary: 'Quantile regression estimates the $\tau$-quantile of $y$ given $\xvec$ by minimising the pinball loss $\rho_\tau(r) = r(\tau - \mathbb{1}[r < 0])$. Fits at several $\tau$ give prediction bands without a noise model; quantiles fitted separately can cross.'
 tags: [regression, quantile-regression, worked-example]
-aliases: ['conditional quantile regression', 'linear quantile regression']
+aliases: ['conditional quantile regression', 'linear quantile regression', 'regression quantiles']
 requires: [least-absolute-deviation-regression, robust-and-distributional-regression-losses]
-related: [expectile-generalised-additive-models, conformalised-quantile-regression, heteroscedastic-regression, quantile-regression-forests-and-gradient-boosting]
-references: []
-status: stub
-updated: 2026-10-17
+related: [expectile-generalised-additive-models, conformalised-quantile-regression, heteroscedastic-regression, quantile-regression-forests-and-gradient-boosting, probabilistic-forecasting, regression-losses]
+references: [koenker1978, koenker2001, koenker2005, koenker1982, chernozhukov2010]
+status: draft
+updated: 2026-12-11
 ---
 
+import { QuantileFan } from './QuantileFan'
+
 <Definition>
-To be written.
+For a level $\tau \in (0, 1)$, the **conditional $\tau$-quantile** of $y$ given $\xvec$ is
+$Q_\tau(y \mid \xvec) = \inf\set{q : \prob(y \le q \mid \xvec) \ge \tau}$. **Linear quantile regression** models it as
+$\xvec^\top\betavec(\tau)$, with $\xvec \in \reals^p$ including a constant 1, and estimates the coefficients by
+minimising the **<NoteLink to="robust-and-distributional-regression-losses">pinball loss</NoteLink>** over $n$
+observations,
+
+$$
+\hat\betavec(\tau) = \argmin_{\betavec} \sum_{i=1}^n \rho_\tau\paren{y_i - \xvec_i^\top\betavec}, \qquad \rho_\tau(r) = r\paren{\tau - \indicator[r < 0]}.
+$$
+
+At $\tau = 0.5$ it is <NoteLink to="least-absolute-deviation-regression">least-absolute-deviation regression</NoteLink>
+<Cite id="koenker1978" />.
 </Definition>
 
 ## Intuition
 
+The pinball loss charges $\tau$ per unit for a point above the fit and $1 - \tau$ per unit for a point below it. At
+$\tau = 0.9$ a point above costs nine times as much as a point below. The fit therefore rises until moving it further up
+would save less on the points above than it costs on the points below, which happens when about 10% of the points lie
+above it. The <NoteLink to="regression-losses">regression losses</NoteLink> note derives the same balance for a
+constant: the minimiser of the expected pinball loss is the $\tau$-quantile.
+
+A <NoteLink to="linear-regression">least-squares</NoteLink> fit describes one number per $\xvec$, the conditional mean.
+A family of quantile fits at levels such as $0.1, 0.5, 0.9$ describes the whole conditional distribution: its centre,
+its spread, and its skew. When the spread grows with $\xvec$, the upper quantile lines are steeper than the lower ones
+and the family fans out. Quantile regression reads this off the data without a model for the noise
+<Cite id="koenker2001" />.
+
+The **location-scale model** shows when linear quantile functions are exactly right. Suppose
+$y = \xvec^\top\betavec + (\xvec^\top\gammavec)\,\varepsilon$ with $\xvec^\top\gammavec > 0$ and $\varepsilon$
+independent of $\xvec$ with distribution function $F_\varepsilon$. Then
+
+$$
+Q_\tau(y \mid \xvec) = \xvec^\top\paren{\betavec + \gammavec\,F_\varepsilon^{-1}(\tau)},
+$$
+
+which is linear in $\xvec$ for every $\tau$, with coefficients that move with $\tau$ along the direction $\gammavec$. In
+the figure below the mean is $1 + 2x$ and the noise standard deviation is $b + gx$ with Gaussian $\varepsilon$, so the
+true $\tau$-quantile line is $(1 + b z_\tau) + (2 + g z_\tau)x$ with $z_\tau = \Phi^{-1}(\tau)$.
+
 ## Details
+
+### Fitting by linear programming
+
+Split the residuals as for least absolute deviations, $y_i - \xvec_i^\top\betavec = u_i - v_i$ with $u_i, v_i \ge 0$.
+The problem becomes the <NoteLink to="linear-programming">linear programme</NoteLink>
+
+$$
+\begin{aligned}
+\min_{\betavec, \uvec, \vvec} \quad & \tau\,\ones\transpose\uvec + (1 - \tau)\,\ones\transpose\vvec \\
+\text{subject to} \quad & \Xmat\betavec + \uvec - \vvec = \yvec, \quad \uvec \ge \zeros, \quad \vvec \ge \zeros,
+\end{aligned}
+$$
+
+which differs from the LAD programme only in the two costs. Each fit is exact, and a vertex solution passes through at
+least $p$ data points. The whole path $\tau \mapsto \hat\betavec(\tau)$ is piecewise constant and can be traced by
+parametric programming, with about $n\log n$ distinct solutions in practice <Cite id="koenker2005" />. Scikit-learn's
+`QuantileRegressor`, statsmodels' `QuantReg`, R's `quantreg` and omai's `quantileRegression` all solve this LP.
+
+### How many points lie below the fit
+
+Let $N_-$, $N_0$ and $N_+$ count the points below, on and above the fitted line. The subgradient of $\rho_\tau(r)$ in
+$r$ is $\tau$ for $r > 0$, $\tau - 1$ for $r < 0$, and any $g \in [\tau - 1, \tau]$ at $r = 0$. The first coordinate of
+$\xvec_i$ is 1, so the first optimality condition reads
+
+$$
+\tau N_+ - (1 - \tau) N_- + G = 0, \qquad G \in \brack{-(1 - \tau)N_0,\ \tau N_0},
+$$
+
+where $G$ sums the $g_i$ of the points on the line. Substitute $N_+ = n - N_- - N_0$ to get
+$n\tau = N_- + (\tau N_0 - G)$, and the bracket $\tau N_0 - G$ lies in $[0, N_0]$. Hence
+
+$$
+N_- \le n\tau \le N_- + N_0.
+$$
+
+At most a fraction $\tau$ of the points lie strictly below the fit, and at least a fraction $\tau$ lie on or below it
+<Cite id="koenker1978" />. This is the sample version of the quantile property, and it holds for any design, not only on
+average.
+
+### Equivariance
+
+Quantile regression inherits two properties of quantiles. Multiplying $y$ by $a > 0$ multiplies $\hat\betavec(\tau)$ by
+$a$; multiplying by $a < 0$ maps level $\tau$ to $1 - \tau$. More useful, for any non-decreasing function $h$,
+$Q_\tau(h(y) \mid \xvec) = h\paren{Q_\tau(y \mid \xvec)}$. A model fitted to $\log y$ gives quantiles of $y$ by
+exponentiating, with no correction. Means do not commute with $h$: $\exp\paren{\expect[\log y]}$ is not $\expect[y]$.
+
+### Sampling variability
+
+For independent errors with density $f_\tau$ at the true $\tau$-quantile, $\hat\betavec(\tau)$ is asymptotically normal
+with covariance $\frac{\tau(1 - \tau)}{f_\tau^2}(\Xmat\transpose\Xmat)^{-1}$ <Cite id="koenker2005" />. In the tails
+$\tau(1 - \tau)$ shrinks but $f_\tau$ shrinks faster for most noise distributions, so extreme quantiles are estimated
+less precisely than the median. The 0.99-quantile line rests on the roughly $n/100$ points above it.
+
+### Crossing
+
+Each level is fitted separately, and two lines with different slopes meet somewhere. If they meet inside the range of
+the data, the fitted 0.6-quantile lies below the fitted 0.55-quantile there, which no distribution allows. Crossing
+comes from sampling noise between nearby levels or from a misspecified linear form. **Rearrangement** sorts the
+predicted quantiles at each $\xvec$; the sorted curves are proper quantile functions and are never further from the
+truth than the unsorted ones <Cite id="chernozhukov2010" />. Alternatives are joint fitting with non-crossing
+constraints, or a location-scale model whose quantiles cannot cross.
+
+### Beyond straight lines
+
+The pinball loss works with any model class. <NoteLink to="basis-expansions">Basis expansions</NoteLink> and splines
+give smooth quantile curves; <NoteLink to="quantile-regression-forests-and-gradient-boosting">quantile forests and
+quantile boosting</NoteLink> give tree-based ones; a neural network with one output per level, trained on the sum of the
+pinball losses, is the standard multi-quantile head of <NoteLink to="probabilistic-forecasting">probabilistic
+forecasting</NoteLink>. <NoteLink to="expectile-generalised-additive-models">Expectile regression</NoteLink> replaces
+the asymmetric absolute loss by an asymmetric square: easier to fit, but its curves are not quantiles. Quantile fits at
+two levels also test for <NoteLink to="heteroscedastic-regression">heteroscedasticity</NoteLink>: unequal slopes mean
+that the spread changes with $\xvec$ <Cite id="koenker1982" />.
 
 ## Worked example
 
+Fit the 0.75-quantile line to five points:
+
+| $i$ | 1 | 2 | 3 | 4 | 5 |
+| --- | --- | --- | --- | --- | --- |
+| $x_i$ | 1 | 2 | 3 | 4 | 5 |
+| $y_i$ | 1 | 3 | 2 | 5 | 4 |
+
+A point above a candidate line costs $0.75$ per unit of residual and a point below costs $0.25$. Compare three
+candidates.
+
+| line | residuals $r_i$ | $\rho_{0.75}(r_i)$ | total |
+| --- | --- | --- | --- |
+| $0.25 + 0.75x$ (the LAD fit) | $0, 1.25, -0.5, 1.75, 0$ | $0, 0.94, 0.13, 1.31, 0$ | $2.375$ |
+| $0.6 + 0.8x$ (least squares) | $-0.4, 0.8, -1, 1.2, -0.6$ | $0.1, 0.6, 0.25, 0.9, 0.15$ | $2.0$ |
+| $1 + x$ | $-1, 0, -2, 0, -2$ | $0.25, 0, 0.5, 0, 0.5$ | $1.25$ |
+
+The median line pays heavily for the two points above it. The line $1 + x$, through points 2 and 4, has no point above
+it and pays only the cheap rate on three points below. Checking all ten lines through pairs of points confirms that
+$1 + x$ is the minimum; the next best, through points 1 and 4, totals $1.5$.
+
+**The counting property.** For $1 + x$: $N_- = 3$, $N_0 = 2$, and $n\tau = 3.75$, so $3 \le 3.75 \le 5$ holds. For the
+LAD line, $N_- = 1$ and $N_0 = 2$, and $3.75 > 1 + 2$: too few points lie on or below it for a 0.75-quantile, so it
+cannot be optimal.
+
+**A band.** The 0.25-quantile line of the same data is $0.25 + 0.75x$, with total pinball loss $1.125$. The 0.25 and
+0.75 lines differ by $0.75 + 0.25x$, which is positive on $[1, 5]$, so they do not cross in the data range. Together
+they form a 50% band whose width grows with $x$.
+
+<QuantileFan />
+
 ## Assumptions
 
+- **Each conditional quantile is linear in the features.** Separate levels may have separate slopes, but each is a
+  straight line in $\xvec$ (or in the chosen basis).
+- **Independent observations.** The fit needs no distributional assumption. <NoteLink to="standard-error">Standard
+  errors</NoteLink> need independence and a positive error density at the quantile; with dependence or clustering, use a
+  block or cluster bootstrap.
+
 ## Pitfalls
+
+- **Crossing quantiles.** Expect crossings near the edges of the data and between close levels. Sort the predictions, or
+  fit fewer, wider-spaced levels.
+- **Extreme levels with little data.** A 0.99 line fitted to 200 points rests on two points above it. Its slope is
+  unreliable, and its coverage on new data is lower than 0.99.
+- **Band coverage is not guaranteed.** The 0.05 and 0.95 lines fitted to a finite sample cover new points less than 90%
+  of the time, because each line is fitted to the same points it is judged against.
+  <NoteLink to="conformalised-quantile-regression">Conformalised quantile regression</NoteLink> corrects the band on
+  held-out data.
+- **Conditional, not individual.** $\hat\betavec(0.9)$ describes how the upper tail of $y$ shifts with $\xvec$. It does
+  not say that the individuals who were in the upper tail move by that amount.
+- **Quantiles do not add.** The sum of the 0.9-quantiles of two quantities is not the 0.9-quantile of their sum.

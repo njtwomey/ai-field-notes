@@ -1,36 +1,49 @@
-import { useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { Choice, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { asGenerated, withCorrelatedFeatures, xy } from 'omai-engine/data'
+import { gcv, kFold, oneStandardErrorRule } from 'omai-engine/learn/model-selection'
+import { designOf, maximiseEvidence } from 'omai-engine/linear'
 import {
-  choice,
-  Curve,
-  Figure,
-  formatNumber,
-  int,
-  Plot,
-  Plots,
-  Points,
-  Readout,
-  slider,
-  useAxis,
-  useComputed,
-  useFigureState,
-} from 'aifn-render'
-import { linearRegressionData } from 'aifn-methods/data/synthetic'
-import { evidenceMaximisation, linearRegression } from 'aifn-methods/learning/linear'
-import { child, stream } from 'aifn-compute/foundation/random'
-import { oneOf, space } from 'aifn-compute/foundation/space'
-import { fromData, matmul, norm, sub, toFlat, toRows, transpose } from 'aifn-compute/foundation/tensor'
-import { dataset } from 'aifn-compute/learning/estimators'
-import { meanSquaredError } from 'aifn-compute/learning/metrics'
-import { oneStandardError, ridgeCv } from 'aifn-compute/learning/selection'
-import { gridSearch, kFold } from 'aifn-compute/learning/validate'
-import { discrepancyPrinciple, lCurve, tikhonov, tikhonovPath } from 'aifn-compute/numerics/regularisation'
+  discrepancyPrinciple,
+  filterFactors,
+  lCurve,
+  spectralData,
+  tikhonov,
+  tikhonovPath,
+  type SpectralData,
+} from 'omai-engine/numerics/inverse'
+import { Generator, keyFromPath, type Key } from 'omai-engine/random'
+import {
+  add,
+  argmax,
+  div,
+  item,
+  matmul,
+  mean,
+  reshape,
+  square,
+  std,
+  sub,
+  sum,
+  take,
+  tensor,
+  toFlat,
+  transpose,
+  zeros,
+  type Value,
+} from 'omai-engine/tensor'
+import { useSettled } from '../../_shared/figureHooks'
 
 const P = 20
 const TEST = 4000
 const FOLDS = 10
 /** 41 penalties, log-spaced from 10⁻³ to 10³, in the scaling ‖y − Xw‖² + λ‖w‖². */
 const LAMBDAS = Array.from({ length: 41 }, (_, i) => Number((10 ** (-3 + i * 0.15)).toPrecision(3)))
-const PENALTIES = space({ l2: oneOf(LAMBDAS) })
+/** omai's Tikhonov parameter multiplies ‖w‖ (Hansen's λ²‖w‖²), so each λ enters as √λ. */
+const ROOTS = LAMBDAS.map(Math.sqrt)
 const SMOOTH = Array.from({ length: P }, (_, j) => Math.sin((Math.PI * (j + 1)) / (P + 1)))
 const RULES = ['10-fold CV', 'one-SE rule', 'GCV', 'evidence', 'L-curve', 'discrepancy'] as const
 
@@ -38,83 +51,161 @@ const fmt = (v: number) => formatNumber(Number(v.toPrecision(3)))
 const argmin = (v: ArrayLike<number>) => Array.from(v).reduce((b, x, i, a) => (x < a[b] ? i : b), 0)
 
 /**
+ * n rows of d standard-normal features, AR(1)-correlated along the feature index (corr(x_j, x_k) = ρ^|j − k|, by
+ * `withCorrelatedFeatures`), and targets y = Xw + σε with ε ~ N(0, 1).
+ */
+function linearRegressionData(key: Key, n: number, weights: readonly number[], noise: number, correlation: number) {
+  const g = new Generator(key)
+  const raw = g.normal([n, weights.length])
+  const x = withCorrelatedFeatures(asGenerated(xy(raw, zeros([n]))), { rho: correlation }).data.x
+  const y = add(matmul(x, tensor(weights)), g.normal([n], 0, noise))
+  return { x, y }
+}
+
+/** The Tikhonov solutions at every penalty, one row each: [penalties, P]. */
+const solutions = (data: SpectralData, y: Value) =>
+  tensor(tikhonovPath(data, y, ROOTS).map((p) => Array.from(toFlat(p.x))))
+
+/** Mean squared error on (x, y) of each row of a coefficient matrix [k, P], in one tensor expression. */
+function errors(x: Value, y: Value, coefs: Value) {
+  const n = x.shape[0] ?? 0
+  return Array.from(toFlat(mean(square(sub(reshape(y, [n, 1]), matmul(x, transpose(coefs)))), 0)))
+}
+
+/**
+ * Morozov's discrepancy principle at noise level σ: the λ whose residual is σ√n, with its residual and solution norms.
+ * Above ‖y‖ the target is met only by the zero fit (λ = ∞); below the least-squares residual it is not attained (λ = 0).
+ */
+function discrepancyAt(data: SpectralData, y: Value, sigma: number, bNormSquared: number) {
+  const n = y.shape[0] ?? 0
+  const target = sigma * Math.sqrt(n)
+  if (target * target >= bNormSquared)
+    return { lambda: Infinity, residualNorm: Math.sqrt(bNormSquared), solutionNorm: 0 }
+  let root = 0
+  try {
+    root = discrepancyPrinciple(data, target, { bNormSquared })
+  } catch {
+    root = 0
+  }
+  const point = tikhonovPath(data, y, [root])[0]
+  return { lambda: root * root, residualNorm: point.residualNorm, solutionNorm: point.solutionNorm }
+}
+
+const COEFFICIENTS: { value: 'smooth' | 'random'; label: string }[] = [
+  { value: 'smooth', label: 'smooth' },
+  { value: 'random', label: 'random' },
+]
+
+/**
  * Six rules for the ridge penalty on one simulated regression, each choice marked on the true prediction error, with
  * the L-curve beside it.
  */
 export function SelectorsCompared() {
-  const state = useFigureState({
-    coefficients: choice(['smooth', 'random'] as const, 'smooth', { label: 'true coefficients' }),
-    n: int(50, { ge: 25, le: 400, suggestions: [25, 50, 100, 400], label: 'training rows n' }),
-    noise: slider(0.25, 3, 1, { step: 0.25, label: 'noise σ' }),
-    correlation: slider(0, 0.95, 0.9, { step: 0.05, label: 'neighbour correlation ρ' }),
-    seed: int(1, { ge: 1, le: 999, suggestions: [1, 2, 3], label: 'data set (seed)' }),
+  const { values: state, set } = useParams({
+    coefficients: 'smooth' as 'smooth' | 'random',
+    n: 50,
+    noise: 1,
+    correlation: 0.9,
+    seed: 1,
   })
   const { coefficients, n, noise, correlation, seed } = state
 
-  const computed = useComputed(
-    () => {
-      const s = stream(`choosing-lambda/${seed}`)
-      const weights =
-        coefficients === 'smooth'
-          ? SMOOTH
-          : Array.from(linearRegressionData(child(s, 'weights'), { n: 1, d: P }).weights)
-      const options = { weights, noise, correlation }
-      const train = linearRegressionData(child(s, 'train'), { n, ...options })
-      const test = linearRegressionData(child(stream('choosing-lambda'), 'test'), { n: TEST, ...options })
-      const truth = fromData(Float64Array.from(weights))
-
-      // The truth along the grid: prediction error on fresh rows and squared solution error.
-      const path = tikhonovPath(train.x, train.y!, LAMBDAS)
-      const preds = toRows(transpose(matmul(test.x, transpose(path.x)))) as number[][]
-      const prediction = preds.map((row) => meanSquaredError(test.y!, row))
-      const solution = (toRows(path.x) as number[][]).map((w) => norm(sub(fromData(Float64Array.from(w)), truth)) ** 2)
-      const at = (lambda: number) => {
-        // The discrepancy principle reports λ = ∞ when its target is above ‖y‖; the fit is then zero.
-        const w = tikhonov(train.x, train.y!, { lambda: Number.isFinite(lambda) ? lambda : 1e15 }).x
-        return {
-          prediction: meanSquaredError(test.y!, toFlat(matmul(test.x, w))),
-          solution: norm(sub(w, truth)) ** 2,
-        }
-      }
-
-      const search = gridSearch((p) => linearRegression({ l2: p.l2, intercept: false }), PENALTIES, {
-        metrics: [meanSquaredError],
-        refit: false,
-      })
-      const cv = search.run(dataset(train.x, train.y!), kFold({ k: FOLDS, shuffle: true }), child(s, 'folds'))
-      const ose = oneStandardError(cv, { simplicity: LAMBDAS.map((l) => -l) })
-      const smoother = ridgeCv(train.x, train.y!, LAMBDAS, { intercept: false })
-      const evidence = evidenceMaximisation(train.x, train.y!)
-      const curve = lCurve(train.x, train.y!, LAMBDAS)
-      const discrepancy = discrepancyPrinciple(train.x, train.y!, { sigma: noise })
-
-      const chosen = [
-        LAMBDAS[ose.best],
-        LAMBDAS[ose.chosen],
-        LAMBDAS[smoother.bestGcv],
-        evidence.alpha / evidence.beta,
-        curve.corner.lambda,
-        discrepancy.lambda,
-      ]
-      return {
-        prediction,
-        solution,
-        cv: Array.from(toFlat(ose.mean)),
-        gcv: Array.from(toFlat(smoother.gcv)),
-        chosen,
-        scores: chosen.map(at),
-        lcurve: {
-          residual: Array.from(toFlat(curve.residualNorm)),
-          solution: Array.from(toFlat(curve.solutionNorm)),
-          corner: curve.corner.index,
-        },
-        discrepancy: { residual: discrepancy.residualNorm, solution: discrepancy.solutionNorm },
-      }
-    },
+  // The study reruns once the controls come to rest.
+  const inputs = useMemo(
+    () => ({ coefficients, n, noise, correlation, seed }),
     [coefficients, n, noise, correlation, seed],
-    { mode: 'release' },
   )
-  const r = computed.value
+  const settled = useSettled(inputs)
+  const r = useMemo(() => {
+    const weights =
+      settled.coefficients === 'smooth'
+        ? SMOOTH
+        : Array.from(new Generator(keyFromPath(0, 'choosing-lambda', settled.seed, 'weights')).normal([P]).data)
+    const train = linearRegressionData(
+      keyFromPath(0, 'choosing-lambda', settled.seed, 'train'),
+      settled.n,
+      weights,
+      settled.noise,
+      settled.correlation,
+    )
+    const test = linearRegressionData(
+      keyFromPath(0, 'choosing-lambda', 'test'),
+      TEST,
+      weights,
+      settled.noise,
+      settled.correlation,
+    )
+    const truth = tensor(weights)
+
+    // The truth along the grid: prediction error on fresh rows and squared solution error.
+    const spectral = spectralData(train.x, train.y)
+    // ‖y‖², so that residual norms include the part of y outside the range of X.
+    const bNormSquared = item(sum(square(train.y)))
+    const path = tikhonovPath(spectral, train.y, ROOTS)
+    const prediction = errors(test.x, test.y, tensor(path.map((p) => Array.from(toFlat(p.x)))))
+    const solution = path.map((p) => item(sum(square(sub(p.x, truth)))))
+    const at = (lambda: number) => {
+      // The discrepancy principle reports λ = ∞ when its target is above ‖y‖; the fit is then zero.
+      const w = tikhonov(spectral, Math.sqrt(Number.isFinite(lambda) ? lambda : 1e15))
+      return {
+        prediction: errors(test.x, test.y, reshape(w, [1, P]))[0],
+        solution: item(sum(square(sub(w, truth)))),
+      }
+    }
+
+    // Ten-fold cross-validation: one Tikhonov path per fold, scored on the fold's held-out rows.
+    const folds = kFold(FOLDS, { shuffle: true }).split(
+      { n: settled.n },
+      keyFromPath(0, 'choosing-lambda', settled.seed, 'folds'),
+    )
+    const scores = tensor(
+      folds.map(({ train: rows, test: held }) => {
+        const x = take(train.x, rows, 0)
+        const y = take(train.y, rows, 0)
+        return errors(take(train.x, held, 0), take(train.y, held, 0), solutions(spectralData(x, y), y))
+      }),
+    )
+    const cvMean = Array.from(toFlat(mean(scores, 0)))
+    const cvSe = Array.from(toFlat(div(std(scores, 0, { ddof: 1 }), Math.sqrt(FOLDS))))
+    // The one-standard-error rule picks the largest λ within one standard error of the best (higher is better).
+    const oseChosen = oneStandardErrorRule(
+      cvMean.map((v) => -v),
+      cvSe,
+      { complexity: LAMBDAS.map((l) => -l) },
+    )
+    // GCV, n RSS / (n − df)², with df the sum of the filter factors.
+    const s = toFlat(spectral.s)
+    const gcvCurve = path.map((p, k) => gcv(p.residualNorm ** 2, settled.n, item(sum(filterFactors(s, ROOTS[k])))))
+    // The evidence: MacKay's fixed point for the prior precision α and the noise precision β, λ = α/β.
+    const evidence = maximiseEvidence(designOf(train, 'choosing-lambda'), { alpha: 1, beta: 1 })
+    const curve = lCurve(spectral, { lambdas: ROOTS, bNormSquared })
+    const corner = item(argmax(curve.criterion))
+    const discrepancy = discrepancyAt(spectral, train.y, settled.noise, bNormSquared)
+
+    const chosen = [
+      LAMBDAS[argmin(cvMean)],
+      LAMBDAS[oseChosen],
+      LAMBDAS[argmin(gcvCurve)],
+      evidence.alpha / evidence.beta,
+      LAMBDAS[corner],
+      discrepancy.lambda,
+    ]
+    return {
+      prediction,
+      solution,
+      cv: cvMean,
+      gcv: gcvCurve,
+      chosen,
+      scores: chosen.map(at),
+      lcurve: {
+        residual: path.map((p) => p.residualNorm),
+        solution: path.map((p) => p.solutionNorm),
+        corner,
+      },
+      discrepancy: { residual: discrepancy.residualNorm, solution: discrepancy.solutionNorm },
+    }
+  }, [settled])
+  const stale = settled !== inputs
   const best = useMemo(() => ({ prediction: argmin(r.prediction), solution: argmin(r.solution) }), [r])
   // A discrepancy target outside the attainable range gives λ = 0 or ∞, which a log axis cannot show.
   const shown = useMemo(
@@ -122,63 +213,133 @@ export function SelectorsCompared() {
     [r],
   )
 
-  const lx = useAxis({ label: 'λ', log: true })
   // Zoom on the trough: from just below the best error to two and a half times it.
   const floor = r.prediction[best.prediction]
-  const ey = useAxis({ label: 'prediction error', log: true, range: [0.95 * floor, 2.5 * floor] })
-  const rx = useAxis({ label: '‖y − Xŵ‖', log: true })
-  const wy = useAxis({ label: '‖ŵ‖', log: true })
+  const t = useTokens()
+  const opacity = stale ? 0.4 : 1
+  const buildErrors = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: `${FOLDS}-fold CV`, x: LAMBDAS, y: r.cv, colour: t.tab0, width: 2, opacity },
+            { name: 'GCV', x: LAMBDAS, y: r.gcv, colour: t.tab1, width: 2, dash: 'dashed', opacity },
+            { name: 'true prediction error', x: LAMBDAS, y: r.prediction, colour: t.fg, width: 2, opacity },
+          ]),
+          ...(shown.length > 0
+            ? [
+                points([
+                  {
+                    name: 'chosen λ',
+                    x: shown.map((i) => r.chosen[i]),
+                    y: shown.map((i) => r.scores[i].prediction),
+                    labels: shown.map((i) => RULES[i]),
+                    colour: t.tab2,
+                    opacity,
+                  },
+                ]),
+              ]
+            : []),
+        ],
+        {
+          figure: fig,
+          x: { label: 'λ', scale: 'log' },
+          y: { label: 'prediction error', scale: 'log', limits: [0.95 * floor, 2.5 * floor] },
+        },
+      ),
+    [r, shown, floor, opacity, t],
+  )
+  const buildLCurve = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([{ name: 'L-curve', x: r.lcurve.residual, y: r.lcurve.solution, colour: t.fg, width: 2, opacity }]),
+          points([
+            {
+              name: 'corner and discrepancy',
+              x: [r.lcurve.residual[r.lcurve.corner], r.discrepancy.residual],
+              y: [r.lcurve.solution[r.lcurve.corner], r.discrepancy.solution],
+              labels: ['L-curve corner', 'discrepancy'],
+              colour: t.tab2,
+              opacity,
+            },
+          ]),
+        ],
+        { figure: fig, x: { label: '‖y − Xŵ‖', scale: 'log' }, y: { label: '‖ŵ‖', scale: 'log' } },
+      ),
+    [r, opacity, t],
+  )
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Six rules for one ridge penalty"
-      state={state}
       caption={`Ridge regression without intercept on n rows of ${P} standard-normal predictors, neighbours correlated ρ, with smooth true coefficients sin(πj/21) or coefficients drawn from N(0, 1), and noise σ. Left: the true prediction error near its minimum of the fit at each of 41 penalties, measured on ${TEST} fresh rows, with the ${FOLDS}-fold cross-validation and GCV curves; the labelled points are the λ chosen by each rule, placed on the true error. The evidence fits both the prior precision and the noise; the discrepancy principle is given the true σ. Right: the L-curve, with its corner (largest curvature) and the discrepancy point. Switch the coefficients to random to see the evidence improve and the L-curve lose its corner.`}
-      readouts={
+      controls={
         <>
-          {RULES.map((name, i) => (
-            <Readout
-              key={name}
-              label={name}
-              value={`λ = ${fmt(r.chosen[i])}, error ${fmt(r.scores[i].prediction)}, ‖ŵ − w*‖² ${fmt(r.scores[i].solution)}`}
-            />
-          ))}
-          <Readout
-            label="best for prediction"
-            value={`λ = ${fmt(LAMBDAS[best.prediction])}, error ${fmt(r.prediction[best.prediction])}`}
+          <Choice
+            label="true coefficients"
+            value={state.coefficients}
+            options={COEFFICIENTS}
+            onChange={(v) => set({ coefficients: v })}
           />
-          <Readout
-            label="best for the coefficients"
-            value={`λ = ${fmt(LAMBDAS[best.solution])}, ‖ŵ − w*‖² ${fmt(r.solution[best.solution])}`}
+          <NumberField
+            label="training rows n"
+            value={state.n}
+            onChange={(v) => set({ n: v })}
+            min={25}
+            max={400}
+            integer
+            ladder={[25, 50, 100, 400]}
+            slider={false}
+          />
+          <NumberField
+            label="noise σ"
+            value={state.noise}
+            onChange={(v) => set({ noise: v })}
+            min={0.25}
+            max={3}
+            step={0.25}
+          />
+          <NumberField
+            label="neighbour correlation ρ"
+            value={state.correlation}
+            onChange={(v) => set({ correlation: v })}
+            min={0}
+            max={0.95}
+            step={0.05}
+          />
+          <NumberField
+            label="data set (seed)"
+            value={state.seed}
+            onChange={(v) => set({ seed: v })}
+            min={1}
+            max={999}
+            integer
+            ladder={[1, 2, 3]}
+            slider={false}
           />
         </>
       }
+      readouts={[
+        ...RULES.map((name, i) => ({
+          label: name,
+          value: `λ = ${fmt(r.chosen[i])}, error ${fmt(r.scores[i].prediction)}, ‖ŵ − w*‖² ${fmt(r.scores[i].solution)}`,
+        })),
+        {
+          label: 'best for prediction',
+          value: `λ = ${fmt(LAMBDAS[best.prediction])}, error ${fmt(r.prediction[best.prediction])}`,
+        },
+        {
+          label: 'best for the coefficients',
+          value: `λ = ${fmt(LAMBDAS[best.solution])}, ‖ŵ − w*‖² ${fmt(r.solution[best.solution])}`,
+        },
+      ]}
     >
-      <Plots cols={2}>
-        <Plot x={lx} y={ey}>
-          <Curve name={`${FOLDS}-fold CV`} x={LAMBDAS} y={r.cv} slot={0} stale={computed.stale} />
-          <Curve name="GCV" x={LAMBDAS} y={r.gcv} slot={1} dashed stale={computed.stale} />
-          <Curve name="true prediction error" x={LAMBDAS} y={r.prediction} emphasis stale={computed.stale} />
-          <Points
-            name="chosen λ"
-            x={shown.map((i) => r.chosen[i])}
-            y={shown.map((i) => r.scores[i].prediction)}
-            labels={shown.map((i) => RULES[i])}
-            slot={2}
-            stale={computed.stale}
-          />
-        </Plot>
-        <Plot x={rx} y={wy}>
-          <Curve name="L-curve" x={r.lcurve.residual} y={r.lcurve.solution} emphasis stale={computed.stale} />
-          <Points
-            name="corner and discrepancy"
-            x={[r.lcurve.residual[r.lcurve.corner], r.discrepancy.residual]}
-            y={[r.lcurve.solution[r.lcurve.corner], r.discrepancy.solution]}
-            labels={['L-curve corner', 'discrepancy']}
-            slot={2}
-            stale={computed.stale}
-          />
-        </Plot>
-      </Plots>
-    </Figure>
+      <div className="grid gap-4 md:grid-cols-2">
+        <ResponsiveChart className="min-w-0" aspect={360 / 280} build={buildErrors} />
+        <ResponsiveChart className="min-w-0" aspect={360 / 280} build={buildLCurve} />
+      </div>
+    </FigureFrame>
   )
 }

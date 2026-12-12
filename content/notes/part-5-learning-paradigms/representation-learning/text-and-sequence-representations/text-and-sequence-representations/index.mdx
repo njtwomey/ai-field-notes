@@ -1,24 +1,120 @@
 ---
 title: 'Text and sequence representations'
 kind: overview
-summary: 'Learnt vectors for words, subwords, texts, time series and audio: static and contextual word embeddings, contrastively trained text-embedding models and their compression, and self-supervised encoders for series and speech.'
-tags: [representation-learning, embeddings, nlp]
+summary: 'Learnt vectors for words, texts, time series and speech: skip-gram and fastText word vectors, contextual vectors from BERT, contrastive text embedding models with Matryoshka truncation and quantisation, and self-supervised encoders such as TS2Vec and wav2vec 2.0.'
+tags: [representation-learning, embeddings, nlp, time-series]
 aliases: []
 requires: [self-supervised-learning]
-related: [text-representation-pipeline, time-series-classification, audio-and-speech-data]
-references: []
-status: stub
-updated: 2026-10-17
+related:
+  [
+    text-representation-pipeline,
+    time-series-classification,
+    audio-and-speech-data,
+    embeddings-of-structured-data,
+    multimodal-representations,
+  ]
+references: [jurafsky2025, mohamed2022speech, zhang2024tsssl]
+status: draft
+updated: 2026-12-05
 ---
 
 <Definition>
-To be written.
+Text and sequence <NoteLink to="representation-learning">representation learning</NoteLink> trains encoders that map a
+sequence of words, sensor readings or audio samples, or one element of it, to a vector in $\reals^d$. Most of the
+training signal comes from the data itself: the words around a word, a masked span, a passage that accompanies a title,
+or a nearby window in time. The vectors are compared by cosine similarity or read by a small model trained with few
+labels <Cite id="jurafsky2025" />.
 </Definition>
 
 ## What it is for
 
+Web text, sensor logs and recorded speech are plentiful, and labels for them are expensive. A relevance judgement needs
+a reader, an annotated heartbeat a cardiologist, and a transcript a speaker of the language. A representation learnt
+once from unlabelled sequences turns each item into a vector that a distance can compare and a linear model can
+classify. Search and <NoteLink to="retrieval-augmented-generation">retrieval-augmented generation</NoteLink> rank
+passages by the cosine similarity of their vectors with the vector of a query. Self-supervised speech encoders cut the
+transcribed audio a recogniser needs, which matters most for languages with little labelled speech
+<Cite id="mohamed2022speech" />.
+
 ## Main ideas
+
+**Similar contexts, similar vectors.** The distributional hypothesis states that words used in similar contexts have
+similar meanings. <NoteLink to="word-embeddings">Word embeddings</NoteLink> give each vocabulary word one vector, learnt
+from the words around it by skip-gram or GloVe. Skip-gram with negative sampling implicitly factorises a shifted matrix
+of <Gloss name="pmi">pointwise mutual information</Gloss> between words and contexts, which ties it to the counting
+route of <NoteLink to="co-occurrence-matrices-and-pointwise-mutual-information">co-occurrence matrices</NoteLink>. The
+vectors are static: a word has the same vector in every sentence.
+
+**Words built from pieces.** A table with one row per word has no row for a misspelling or a rare inflection.
+<NoteLink to="subword-and-character-representations">Subword representations</NoteLink> build the vector of a word from
+smaller units. fastText sums vectors of character $n$-grams, so "walked" and "walking" share the parameters of their
+stem and every string gets a vector. <NoteLink to="tokenisation">Subword tokenisers</NoteLink> and byte-level encoders
+move the pieces inside the network.
+
+**One vector per occurrence.** A static vector blends the senses of a word such as "bank".
+<NoteLink to="contextual-word-embeddings">Contextual word embeddings</NoteLink> take the hidden state of a pretrained
+<Gloss name="language-model">language model</Gloss> at the position of the word, so each occurrence gets its own vector.
+<Gloss name="elmo" /> drew them from <Gloss name="lstm" /> language models and <Gloss name="bert" /> from a transformer
+trained by <NoteLink to="masked-language-modelling">masked language modelling</NoteLink>. Lower layers suit syntactic
+tasks and upper layers word senses. The vectors fill a <NoteLink to="effective-rank-and-representation-geometry">narrow
+cone</NoteLink>, which inflates raw cosine similarities.
+
+**One vector per text, trained for comparison.** Averaged token vectors from a pretrained encoder give poor similarity
+scores between texts. <NoteLink to="text-embedding-models">Text embedding models</NoteLink> fine-tune a bi-encoder with
+the <Gloss name="infonce" form="short" /> loss of <NoteLink to="contrastive-learning">contrastive learning</NoteLink> on
+query–passage pairs, with in-batch and mined hard negatives. Training runs on weakly paired web text first and labelled
+pairs second, often with a task instruction on the query. Many models at the top of the <Gloss name="mteb" />
+leaderboard are adapted decoder language models. Dense vectors often miss exact identifiers and rare names that
+<Gloss name="bm25" /> matches, so hybrid retrieval combines both scores.
+
+**Smaller vectors.** At 1024 float32 coordinates per passage, the vectors of 100 million passages take about 410 GB.
+<NoteLink to="matryoshka-and-compressed-embeddings">Matryoshka representation learning</NoteLink> adds the loss of
+nested prefixes of the embedding, so its first 64 or 128 coordinates work alone. Scalar quantisation to 8 bits, sign
+bits and <NoteLink to="product-quantisation">product quantisation</NoteLink> store each vector in fewer bytes. Recall
+falls as coordinates and bits drop, and rescoring a shortlist recovers part of the loss.
+
+**Time and sound supply the pairs.** <NoteLink to="time-series-representation-learning">Time-series encoders</NoteLink>
+take neighbouring windows, augmented copies or overlapping crops as positive pairs, as TNC, TS-TCC and TS2Vec do, or
+reconstruct masked patches <Cite id="zhang2024tsssl" />. <NoteLink to="audio-and-speech-representations">Speech
+encoders</NoteLink> mask stretches of latent frames. <Gloss name="wav2vec" form="short" /> picks the true quantised
+frame under each mask from distractors, and <Gloss name="hubert" /> predicts the $k$-means cluster of each masked frame,
+as BERT predicts masked words <Cite id="mohamed2022speech" />. CLAP aligns audio clips with captions as
+<NoteLink to="clip">CLIP</NoteLink> aligns images.
 
 ## How the notes fit together
 
+Start with <NoteLink to="word-embeddings">word embeddings</NoteLink>. That note defines the context window and negative
+sampling that later notes reuse. The rest form two lines.
+
+- **Text.** <NoteLink to="subword-and-character-representations">Subword and character representations</NoteLink>
+  extends skip-gram to pieces of words. <NoteLink to="contextual-word-embeddings">Contextual word embeddings</NoteLink>
+  also needs masked language modelling. <NoteLink to="text-embedding-models">Text embedding models</NoteLink> needs
+  contrastive learning and <NoteLink to="sentence-embeddings">sentence embeddings</NoteLink>, and
+  <NoteLink to="matryoshka-and-compressed-embeddings">Matryoshka and compressed embeddings</NoteLink> builds on it.
+- **Signals.** <NoteLink to="time-series-representation-learning">Time-series representation learning</NoteLink> and
+  <NoteLink to="audio-and-speech-representations">audio and speech representations</NoteLink> build on contrastive
+  learning and masked prediction but need none of the text notes. They can be read in either order.
+
+Three training signals recur across both lines: predict the context (skip-gram,
+<NoteLink to="contrastive-predictive-coding">contrastive predictive coding</NoteLink>), predict a hidden part (masked
+language modelling, HuBERT, masked patches of a series), and pick the matching item among negatives (text embedding
+models, TS2Vec, wav2vec 2.0, CLAP). Failure modes recur too. Raw cosine similarities crowd towards 1 until the vectors
+are centred. A sampled negative can be a true match, such as an unlabelled relevant passage or a window from the same
+regime of a series. Vectors belong to one model, so a new model means re-embedding every stored item.
+
 ## Prerequisites and next steps
+
+The notes assume <NoteLink to="self-supervised-learning">self-supervised learning</NoteLink>,
+<NoteLink to="contrastive-learning">contrastive learning</NoteLink> for the InfoNCE loss and its negatives, and the
+<NoteLink to="transformer">transformer</NoteLink> for contextual encoders.
+
+In Part VII, <NoteLink to="text-representation-pipeline">text representation</NoteLink> covers tokenisation, bags of
+words and sentence and <NoteLink to="document-embeddings">document embeddings</NoteLink>.
+<NoteLink to="time-series-classification">Time-series classification</NoteLink> and
+<NoteLink to="forecasting-foundation-models">forecasting foundation models</NoteLink> use encoders of series, and
+<NoteLink to="audio-and-speech-data">audio and speech data</NoteLink> covers preparing recordings. Neighbouring topics
+apply the same recipes elsewhere: <NoteLink to="embeddings-of-structured-data">embeddings of structured data</NoteLink>
+runs skip-gram on <NoteLink to="random-walk">random walks</NoteLink> over graphs,
+<NoteLink to="multimodal-representations">multimodal representations</NoteLink> aligns images with text, and
+<NoteLink to="evaluating-representations">evaluating representations</NoteLink> measures the vectors with probes and
+geometry.

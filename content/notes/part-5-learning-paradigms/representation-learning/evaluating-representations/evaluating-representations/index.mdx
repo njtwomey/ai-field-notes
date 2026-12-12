@@ -2,23 +2,87 @@
 title: 'Evaluating representations'
 kind: overview
 summary: 'How a learnt representation is measured: probes that test what it encodes, similarity indices that compare two networks, label-free geometry such as effective rank and anisotropy, and the hypothesis that concepts are linear directions.'
-tags: [representation-learning, evaluation]
-aliases: []
+tags: [representation-learning, evaluation, overview]
+aliases: [representation evaluation, evaluating learnt representations]
 requires: [self-supervised-learning]
-related: [evaluating-embeddings, interpretability]
-references: []
-status: stub
-updated: 2026-10-17
+related: [evaluating-embeddings, interpretability, dimensional-collapse, concept-based-explanations]
+references: [belinkov2022, kornblith2019, garrido2023]
+status: draft
+updated: 2026-12-05
 ---
 
 <Definition>
-To be written.
+**Evaluating representations** means measuring what a learnt map from inputs to vectors offers, with the map kept
+frozen. Four kinds of measurement are common: the accuracy of simple models trained on the vectors for labelled tasks,
+the properties that a layer encodes, the similarity of two representations of the same inputs, and the way the vectors
+fill their space. A fifth question, whether concepts are encoded as directions, connects evaluation to the
+interpretation and control of a network.
 </Definition>
 
 ## What it is for
 
+A representation is trained on one objective and used for others. A self-supervised image encoder is trained to match
+augmented views of an image, and a <Gloss name="language-model">language model</Gloss> is trained to predict the next
+token. Both are then used as feature extractors for tasks their training never saw. The pretraining loss says little
+about how useful the features are for those tasks. Evaluation measures that usefulness. It chooses between pretrained
+models and checkpoints, selects hyperparameters, detects failures such as collapse, and tests claims about what a
+network has learnt.
+
 ## Main ideas
+
+**Accuracy of frozen features.** <NoteLink to="embedding-evaluation" /> trains a linear classifier or runs a
+$k$-nearest-neighbour vote on the frozen features of a labelled task. The resulting accuracy is the standard score of a
+self-supervised method, alongside fine-tuning and low-shot variants.
+
+**What a layer encodes.** <NoteLink to="probing-classifiers" /> trains a small classifier to predict one property, such
+as a part of speech, from one layer. High accuracy shows that the property can be decoded, not that the network uses it.
+Control tasks and description length separate what the layer encodes from what the probe learns by itself
+<Cite id="belinkov2022" />.
+
+**How two representations compare.** <NoteLink to="representation-similarity-measures" /> scores how alike two networks
+or two layers represent the same inputs, with no labels. Each index fixes which changes count as no change. Canonical
+correlation ignores every invertible linear map, while linear <Gloss name="cka" /> ignores only rotations and isotropic
+scaling. In a test on networks trained from different initialisations, CKA matched each layer to its counterpart and
+the indices based on canonical correlation did not <Cite id="kornblith2019" />.
+
+**Label-free geometry.** <NoteLink to="effective-rank-and-representation-geometry" /> measures how many directions the
+embeddings use, through the effective rank of the embedding matrix, and how far they point the same way, through
+anisotropy. The effective rank of a joint-embedding model's embeddings tracks its linear-probe accuracy across
+hyperparameters, so it can select hyperparameters without labels <Cite id="garrido2023" />.
+
+**Concepts as directions.** <NoteLink to="linear-representation-hypothesis" /> states that a network represents a
+concept as a direction in a layer's activations, read by a linear probe and written by adding a vector. The difference
+of the class means and the normal of a probe estimate the direction, and the covariance of the activations decides which
+concept directions interfere.
 
 ## How the notes fit together
 
+<NoteLink to="embedding-evaluation" /> comes first. It defines linear and nearest-neighbour probes, and alignment and
+uniformity, which the other notes use. From there:
+
+- <NoteLink to="probing-classifiers" /> extends the linear probe to probes of many properties and capacities, and
+  <NoteLink to="linear-representation-hypothesis" /> builds on it, asking when a probe's direction can also steer the
+  network.
+- <NoteLink to="representation-similarity-measures" /> needs <NoteLink to="canonical-correlation-analysis" /> but no
+  probes.
+- <NoteLink to="effective-rank-and-representation-geometry" /> builds on <NoteLink to="dimensional-collapse" /> and
+  places alignment and uniformity beside effective rank and anisotropy.
+
+The measurements answer different questions and can disagree. Two representations can reach the same probe accuracy
+with different effective ranks. Two networks can solve a task equally well with layers that a similarity index rates as
+dissimilar. A probe can read a property that the network never uses. A study that relies on one measurement inherits the
+blind spots of that measurement.
+
 ## Prerequisites and next steps
+
+The notes assume <NoteLink to="self-supervised-learning" /> for the encoders being measured,
+<NoteLink to="logistic-regression" /> for probes, and the <NoteLink to="singular-value-decomposition" /> for effective
+rank and canonical correlation.
+
+<NoteLink to="interpretability" /> uses the same tools to explain individual networks, and
+<NoteLink to="concept-based-explanations" /> applies concept directions to classifiers.
+<NoteLink to="activation-steering" />, <NoteLink to="superposition-and-polysemanticity" /> and
+<NoteLink to="sparse-autoencoders-for-interpretability" /> take the linear representation hypothesis into language
+models. <NoteLink to="evaluating-embeddings" /> scores low-dimensional embeddings from
+<NoteLink to="manifold-learning">manifold learning</NoteLink> by how well they keep neighbourhoods, a different question
+from the usefulness of learnt features.

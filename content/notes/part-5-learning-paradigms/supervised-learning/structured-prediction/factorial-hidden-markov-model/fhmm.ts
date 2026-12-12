@@ -1,4 +1,5 @@
-import { normal, stream, uniform } from 'aifn-compute/foundation/random'
+import { Generator, keyFromPath } from 'omai-engine/random'
+import { item } from 'omai-engine/tensor'
 /**
  * An additive factorial HMM with binary chains: appliance m is off (0) or on (1), draws power P_m when on, and the
  * meter reads x_n = Σ_m P_m y_n^(m) + ε with ε ~ N(0, σ²). Exact inference runs forward–backward on the 2^M product
@@ -21,19 +22,19 @@ const chainTransition = (a: Appliance) => [
 const stationaryOn = (a: Appliance) => a.turnOn / (a.turnOn + a.turnOff)
 
 export function simulate(apps: Appliance[], n: number, sigma: number, seed: number) {
-  const g = stream(seed)
+  const g = new Generator(keyFromPath(0, seed))
   const states = apps.map((a) => {
     const s: number[] = []
-    let on = uniform(g) < stationaryOn(a) ? 1 : 0
+    let on = item(g.uniform([])) < stationaryOn(a) ? 1 : 0
     for (let t = 0; t < n; t++) {
-      if (t > 0) on = uniform(g) < chainTransition(a)[on][1] ? 1 : 0
+      if (t > 0) on = item(g.uniform([])) < chainTransition(a)[on][1] ? 1 : 0
       s.push(on)
     }
     return s
   })
   const x = Array.from(
     { length: n },
-    (_, t) => apps.reduce((s, a, m) => s + a.power * states[m][t], 0) + sigma * normal(g),
+    (_, t) => apps.reduce((s, a, m) => s + a.power * states[m][t], 0) + sigma * item(g.normal([])),
   )
   return { states, x }
 }

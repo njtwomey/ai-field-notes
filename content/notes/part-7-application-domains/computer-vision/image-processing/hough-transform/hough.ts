@@ -3,7 +3,8 @@
  * and y pointing up, so a line is x cos θ + y sin θ = ρ with θ in [0°, 180°) and |ρ| at most the half-diagonal.
  */
 import { gradients, type Image } from '../_shared/image'
-import { normal, stream, uniform } from 'aifn-compute/foundation/random'
+import { Generator, keyFromPath } from 'omai-engine/random'
+import { item } from 'omai-engine/tensor'
 
 export const N = 128
 const HALF = (N - 1) / 2
@@ -27,6 +28,7 @@ function shade(scene: Exclude<Scene, 'points'>, x: number, y: number): number {
   switch (scene) {
     case 'grid': {
       // A 6 × 6 chessboard of 16-pixel squares rotated by 15°, on mid-grey.
+      // A 6 × 6 chessboard of 16-pixel squares rotated by 15°, on mid-grey.
       const a = 15 * DEG
       const u = x * Math.cos(a) + y * Math.sin(a)
       const v = -x * Math.sin(a) + y * Math.cos(a)
@@ -34,6 +36,7 @@ function shade(scene: Exclude<Scene, 'points'>, x: number, y: number): number {
       return (Math.floor((u + 48) / 16) + Math.floor((v + 48) / 16)) % 2 ? 0.85 : 0.15
     }
     case 'corridor': {
+      // Wedges of ceiling, walls, floor and a runner, all bounded by rays from the vanishing point.
       // Wedges of ceiling, walls, floor and a runner, all bounded by rays from the vanishing point.
       const [vx, vy] = VANISHING_POINT
       const phi = (((Math.atan2(y - vy, x - vx) / DEG) % 360) + 360) % 360
@@ -61,8 +64,8 @@ function shade(scene: Exclude<Scene, 'points'>, x: number, y: number): number {
 
 /** The scene's image with seeded Gaussian pixel noise; row r holds y = r - 63.5, so row 0 is the bottom. */
 export function sceneImage(scene: Exclude<Scene, 'points'>, noise: number, seed: number): Image {
-  const g = stream(seed)
-  return AXIS.map((y) => AXIS.map((x) => shade(scene, x, y) + noise * normal(g)))
+  const g = new Generator(keyFromPath(0, seed))
+  return AXIS.map((y) => AXIS.map((x) => shade(scene, x, y) + noise * item(g.normal([]))))
 }
 
 /**
@@ -96,29 +99,30 @@ export function edgePoints(img: Image, threshold: number): EdgePoint[] {
 
 /** Three noisy line segments and uniform clutter, seeded. `noise` is the perpendicular scatter in pixels. */
 export function pointCloud(noise: number, clutter: number, seed: number): EdgePoint[] {
-  const g = stream(seed)
+  const g = new Generator(keyFromPath(0, seed))
   const out: EdgePoint[] = []
   const thetas: number[] = []
   while (thetas.length < 3) {
-    const t = 180 * uniform(g)
+    const t = 180 * item(g.uniform([]))
     // Keep the three directions at least 25° apart (mod 180°), so the lines are distinct.
     if (thetas.every((s) => Math.min(Math.abs(t - s), 180 - Math.abs(t - s)) > 25)) thetas.push(t)
   }
   for (const t of thetas) {
-    const rho = -35 + 70 * uniform(g)
+    const rho = -35 + 70 * item(g.uniform([]))
     // |ρ| ≤ 35 always meets the square of half-width 58, so the chord exists.
     const [a, b] = clipLine(t, rho, 58)!
     const n = [Math.cos(t * DEG), Math.sin(t * DEG)]
     // A sub-segment covering 50–75% of the chord, with 40 points spread along it.
-    const lo = 0.25 * uniform(g)
-    const hi = lo + 0.5 + 0.25 * uniform(g)
+    const lo = 0.25 * item(g.uniform([]))
+    const hi = lo + 0.5 + 0.25 * item(g.uniform([]))
     for (let i = 0; i < 40; i++) {
-      const s = lo + (hi - lo) * uniform(g)
-      const e = noise * normal(g)
+      const s = lo + (hi - lo) * item(g.uniform([]))
+      const e = noise * item(g.normal([]))
       out.push({ x: a[0] + s * (b[0] - a[0]) + e * n[0], y: a[1] + s * (b[1] - a[1]) + e * n[1] })
     }
   }
-  for (let i = 0; i < clutter; i++) out.push({ x: (uniform(g) - 0.5) * (N - 1), y: (uniform(g) - 0.5) * (N - 1) })
+  for (let i = 0; i < clutter; i++)
+    out.push({ x: (item(g.uniform([])) - 0.5) * (N - 1), y: (item(g.uniform([])) - 0.5) * (N - 1) })
   return out.filter((p) => Math.abs(p.x) <= HALF && Math.abs(p.y) <= HALF)
 }
 

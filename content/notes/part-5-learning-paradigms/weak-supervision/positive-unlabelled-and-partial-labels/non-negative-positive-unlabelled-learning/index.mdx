@@ -5,11 +5,13 @@ summary: 'The negative-class risk can be rewritten with unlabelled and positive 
 tags: [weak-supervision, positive-unlabelled, risk-estimation, deep-learning, worked-example]
 aliases: [uPU, unbiased PU learning, nnPU, non-negative PU learning, non-negative risk estimator, double hinge loss, case-control PU]
 requires: [positive-unlabelled-learning, empirical-risk-minimisation, surrogate-losses]
-related: [complementary-labels, learning-with-noisy-labels]
+related: [complementary-labels, learning-with-noisy-labels, learning-from-similar-and-unlabelled-pairs]
 references: [duplessis2014, duplessis2015, kiryo2017, bekker2020]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-11
 ---
+
+import { NnpuTraining } from './NnpuTraining'
 
 <Definition>
 In the case-control positive-unlabelled (PU) setting, $n_p$ positives are drawn from $p_p(\xvec) = p(\xvec \mid y = +1)$
@@ -96,6 +98,15 @@ model is pushed to increase the negative-risk estimate back towards zero. With $
 in the paper's experiments, this is <NoteLink to="gradient-descent">gradient descent</NoteLink> on the clipped objective
 with the sign of the clipped term reversed when it is negative <Cite id="kiryo2017" />.
 
+**The effect on a small problem.** The figure trains one two-layer network three ways on the same positive and
+unlabelled samples. Under uPU the empirical negative-class risk $\hat{R}_u^{-} - \pi\hat{R}_p^{-}$ crosses zero within a
+few dozen steps and keeps falling towards its floor. With the sigmoid loss $\ell(t, y) = 1/(1 + e^{yt})$, which lies in
+$(0, 1)$, the floor is $-\pi$: every unlabelled point scored far negative and every training positive far positive. The
+network reaches it by memorising the positives, and its test error rises while its training objective falls. nnPU holds
+the estimate at zero, and its test error stays near its early minimum.
+
+<NnpuTraining />
+
 ## Worked example
 
 Let $\pi = 0.4$. On a mini-batch a deep network gives $\hat{R}_p^{+} = 0.05$ (the positives are fitted),
@@ -123,4 +134,5 @@ to="positive-unlabelled-learning" />).
   breaks them <Cite id="bekker2020" />.
 - **The same device elsewhere.** Rewriting a risk on unobserved labels as a signed combination of risks on observed
   data, then correcting negative empirical terms, is also the basis of <NoteLink to="complementary-labels">
-  complementary-label learning</NoteLink>.
+  complementary-label learning</NoteLink>. <NoteLink to="learning-from-similar-and-unlabelled-pairs" /> applies the
+  rewriting to pairs that share a class and unlabelled points.

@@ -1,267 +1,459 @@
-import { useMemo, useState } from 'react'
-import { additiveData } from 'aifn-methods/data/synthetic'
-import type { AdditiveTruth } from 'aifn-methods/data'
+/**
+ * GAM specimens on omai-engine: partial effects of a Gaussian GAM with Bayesian bands, partial residuals and posterior
+ * draws (`gamProblem`, `fitGam`, `fitContext`, `termBand`, `simulateCurves`); backfitting sweep by sweep
+ * (`backfittingAlgorithm`); and an explainable boosting machine's shapes as rounds accumulate (`cyclicBoosting`).
+ */
+import { useCallback, useMemo } from 'react'
+import { cyclicBoosting, type GlassBoxModel } from 'omai-engine/ensembles'
 import {
-  explainableBoostingMachine,
-  gam,
-  gamBackfitting,
-  gamModel,
+  assemblePenalty,
+  backfittingAlgorithm,
+  evaluateDesign,
+  fitContext,
+  fitGam,
+  GAM_DEFAULTS,
+  type GamHyper,
+  type GamProblem,
   gamProblem,
   s,
+  simulateCurves,
   type SmoothingMethod,
-} from 'aifn-methods/learning/generalised/gam'
-import { dataset } from 'aifn-compute/learning/estimators'
-import { stream } from 'aifn-compute/foundation/random'
-import { fromData, linspace, toFlat, toRows, type Tensor } from 'aifn-compute/foundation/tensor'
-import { trace } from 'aifn-compute/foundation/trace'
-import { Player } from 'aifn-render/controls'
-import { ControlRow, Dashboard, DashboardCell, DashboardRow, Figure } from 'aifn-render/layout'
-import { choice, row, slider, toggle, useFigureState } from 'aifn-render/state'
-import { Area, Curve, Plot, Plots, Points, Readout, useAxis } from 'aifn-render/viz'
-import { formatValue } from '@lab/views'
+  termBand,
+} from 'omai-engine/gam'
+import { Generator, keyFromPath } from 'omai-engine/random'
+import { toFlat } from 'omai-engine/tensor'
+import { iterate } from 'omai-engine/trace'
+import { band, cartesian, lines, points } from 'omai-render/charts'
+import { extentOf, type Figure, padRange, type Range } from 'omai-render/figure'
+import {
+  Choice,
+  ControlPanel,
+  FigureFrame,
+  NumberField,
+  Player,
+  ResponsiveChart,
+  Toggle,
+  usePlayback,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { useHeldRange } from '@lab/kit/plot/data'
+import { formatValue } from '@lab/views/format'
 
 const N = 300
-const GRID = linspace(0, 1, 101)
-const GRID_X = toFlat(GRID)
+const GRID_X = Array.from({ length: 101 }, (_, i) => i / 100)
+const TERMS = [0, 1, 2]
 
-/** Three features uniform on [0, 1] from aifn's additive generator: a periodic, a parabolic and a linear effect. */
+/** The true effects: a periodic one, a parabola and a line. */
+const EFFECTS: ((x: number) => number)[] = [
+  (x) => Math.sin(2 * Math.PI * x) + 0.5 * Math.cos(4 * Math.PI * x),
+  (x) => 4 * (x - 0.5) ** 2,
+  (x) => 1.5 * (x - 0.5),
+]
+
+/** Three features uniform on [0, 1] and y = f₁(x₁) + f₂(x₂) + f₃(x₃) + noise, from a keyed generator. */
 function additive(seed: string, noise = 0.4) {
-  const d = additiveData(stream(seed), { n: N, noise, shapes: ['periodic', 'smooth', 'linear'] })
-  const rows = toRows(d.x as Tensor) as number[][]
-  const truth = d.meta!.truth as AdditiveTruth
-  const columns = [0, 1, 2].map((j) =>
-    fromData(
-      Float64Array.from(rows, (r) => r[j]),
-      [N],
-    ),
-  )
-  return {
-    rows,
-    x: d.x as Tensor,
-    y: d.y as Tensor,
-    // Each true effect centred on the data, as the fitted smooths are.
-    centred: [0, 1, 2].map((j) => toFlat(truth.partial(j, GRID, columns[j]))),
-  }
+  const g = new Generator(keyFromPath(0, seed))
+  const u = toFlat(g.uniform([N, 3]))
+  const e = toFlat(g.normal([N]))
+  const rows = Array.from({ length: N }, (_, i) => [u[3 * i] ?? 0, u[3 * i + 1] ?? 0, u[3 * i + 2] ?? 0])
+  const y = rows.map((r, i) => TERMS.reduce((acc, j) => acc + (EFFECTS[j]?.(r[j] ?? 0) ?? 0), 0) + noise * (e[i] ?? 0))
+  // Each true effect centred on the data, as the fitted smooths are.
+  const centred = TERMS.map((j) => {
+    const f = EFFECTS[j] ?? (() => 0)
+    const mean = rows.reduce((acc, r) => acc + f(r[j] ?? 0), 0) / N
+    return GRID_X.map((x) => f(x) - mean)
+  })
+  return { rows, y, centred }
 }
+
+/** Grid rows for term j: feature j along the grid, the others at ½ (they do not enter term j's columns). */
+const gridRows = (j: number) => GRID_X.map((x) => [0, 1, 2].map((c) => (c === j ? x : 0.5)))
+
+/** Term j's contribution X_j β_j at the given rows. */
+function termValues(problem: GamProblem, beta: ArrayLike<number>, j: number, rows: number[][]): number[] {
+  const t = problem.design.terms[j]
+  if (!t) return []
+  const { X, n } = evaluateDesign(problem.design, rows)
+  const p = problem.design.p
+  return Array.from({ length: n }, (_, i) => {
+    let a = 0
+    for (let c = t.offset; c < t.offset + t.width; c++) a += (X[i * p + c] ?? 0) * (beta[c] ?? 0)
+    return a
+  })
+}
+
+const hyperOf = (k: number | undefined, method: SmoothingMethod, sp?: number[]): GamHyper => ({
+  ...GAM_DEFAULTS,
+  terms: TERMS.map((j) => (k === undefined ? s(j) : s(j, { k }))),
+  method,
+  sp,
+})
+
+const METHOD_OPTIONS: { value: SmoothingMethod; label: string }[] = [
+  { value: 'reml', label: 'REML' },
+  { value: 'gcv', label: 'GCV' },
+  { value: 'fixed', label: 'fixed (λ = 1)' },
+]
+
+const LABELS = ['s(x1)', 's(x2)', 's(x3)']
 
 /** A Gaussian GAM: each partial effect with its Bayesian band, partial residuals and posterior draws. */
 export function PartialEffects() {
-  const state = useFigureState({
-    model: row('1 · model', {
-      method: choice(['reml', 'gcv', 'fixed'] as SmoothingMethod[], 'reml', { label: 'smoothing parameters by' }),
-      k: slider(5, 25, 12, { label: 'basis size k', step: 1 }),
-    }),
-    reveal: row('2 · reveal', {
-      residuals: toggle(true, 'partial residuals'),
-      draws: toggle(false, 'posterior draws'),
-      count: choice([5, 20, 50], 20, { label: 'draws', when: (v) => v.draws === true }),
-    }),
+  const tk = useTokens()
+  const { values: v, set } = useParams({
+    method: 'reml' as SmoothingMethod,
+    k: 12,
+    residuals: true as boolean,
+    draws: false as boolean,
+    count: 20,
   })
-  const method = state.model.method as SmoothingMethod
-  const { k } = state.model
-  const { residuals: showResiduals, draws: showDraws, count } = state.reveal
+  const { method, k, residuals: showResiduals, draws: showDraws, count } = v
   const data = useMemo(() => additive('gam-partial'), [])
-  const model = useMemo(
-    () => gam({ terms: [s(0, { k }), s(1, { k }), s(2, { k })], method }).fit(dataset(data.x, data.y)),
-    [data, k, method],
-  )
+  const fit = useMemo(() => {
+    const hyper = hyperOf(k, method, method === 'fixed' ? [1, 1, 1] : undefined)
+    const problem = gamProblem(data.rows, data.y, hyper)
+    const { state } = fitGam(problem, hyper)
+    return { problem, state, ctx: fitContext(problem, state) }
+  }, [data, k, method])
   const panels = useMemo(
     () =>
-      [0, 1, 2].map((j) => {
-        const p = model.partial(j, GRID)
-        const f = toFlat(p.fit)
-        const se = toFlat(p.se)
+      TERMS.map((j) => {
+        const b = termBand(fit.ctx, j, gridRows(j))
+        const f = Array.from(b.fit)
+        const se = Array.from(b.se)
+        // Partial residuals: the working residual plus the term at the data (y − μ + f_j(x_j) for a Gaussian model).
+        const atData = termValues(fit.problem, fit.state.beta, j, data.rows)
         return {
           f,
-          upper: f.map((v, i) => v + 2 * se[i]),
-          lower: f.map((v, i) => v - 2 * se[i]),
-          xs: data.rows.map((r) => r[j]),
-          residuals: toFlat(model.partialResiduals(j)),
+          upper: f.map((val, i) => val + 2 * (se[i] ?? 0)),
+          lower: f.map((val, i) => val - 2 * (se[i] ?? 0)),
+          xs: data.rows.map((r) => r[j] ?? 0),
+          residuals: data.y.map((y, i) => y - (fit.state.eta[i] ?? 0) + (atData[i] ?? 0)),
         }
       }),
-    [model, data],
+    [fit, data],
   )
-  const draws = useMemo(
-    () =>
-      showDraws
-        ? [0, 1, 2].map((j) => toRows(model.partialDraws(stream(`gam-draws-${j}`), j, GRID, count)) as number[][])
-        : null,
-    [model, showDraws, count],
+  // Posterior draws of each term, joined into one NaN-broken curve per panel.
+  const draws = useMemo(() => {
+    if (!showDraws) return null
+    return TERMS.map((j) => {
+      const flat = simulateCurves(fit.ctx, gridRows(j), count, keyFromPath(0, 'gam-draws', j), { term: j })
+      const m = GRID_X.length
+      const x: number[] = []
+      const y: number[] = []
+      for (let d = 0; d < count; d++) {
+        for (let i = 0; i < m; i++) {
+          x.push(GRID_X[i] ?? 0)
+          y.push(flat[d * m + i] ?? Number.NaN)
+        }
+        x.push(Number.NaN)
+        y.push(Number.NaN)
+      }
+      return { x, y }
+    })
+  }, [fit, showDraws, count])
+  const yRange = useHeldRange(
+    padRange(
+      extentOf(
+        panels.flatMap((p, j) => [
+          ...p.upper,
+          ...p.lower,
+          ...(data.centred[j] ?? []),
+          ...(showResiduals ? p.residuals : []),
+        ]),
+      ) ?? [-1, 1],
+      0.04,
+    ),
   )
-  const y = useAxis({ label: 'partial effect', hold: 'union' })
-  const x1 = useAxis({ label: 'x1', range: [0, 1] })
-  const x2 = useAxis({ label: 'x2', range: [0, 1] })
-  const x3 = useAxis({ label: 'x3', range: [0, 1] })
-  const xs = [x1, x2, x3]
+  const build = (j: number) => (fig: Figure) => {
+    const p = panels[j]
+    if (!p) return cartesian([], { figure: fig })
+    return cartesian(
+      [
+        ...(showResiduals
+          ? [points([{ name: 'partial residuals', x: p.xs, y: p.residuals, colour: tk.muted, size: 3, opacity: 0.45 }])]
+          : []),
+        band([{ name: '± 2 se', x: GRID_X, lower: p.lower, upper: p.upper, colour: tk.tab0, opacity: 0.18 }]),
+        lines([
+          ...(draws?.[j]
+            ? [{ name: 'draws', x: draws[j].x, y: draws[j].y, colour: tk.tab1, width: 1, opacity: 0.45 }]
+            : []),
+          {
+            name: 'true effect (centred)',
+            x: GRID_X,
+            y: data.centred[j] ?? [],
+            colour: tk.fg,
+            dash: 'dashed' as const,
+          },
+          { name: `f${j + 1}`, x: GRID_X, y: p.f, colour: tk.tab0 },
+        ]),
+      ],
+      {
+        figure: fig,
+        legend: false,
+        x: { label: `x${j + 1}`, limits: [0, 1] },
+        y: { label: 'partial effect', limits: yRange },
+      },
+    )
+  }
+  const lambdas = fit.state.logLambda.map(Math.exp)
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Partial effects with posterior bands"
       purpose="An additive model splits the fit into one curve per feature, each with a Bayesian ± 2 se band; REML or GCV picks a separate smoothness for each."
-      state={state}
-      readouts={{
-        'per term': (
-          <>
-            {model.labels.map((l, j) => (
-              <Readout
-                key={l}
-                label={`${l}: EDF, λ`}
-                value={`${formatValue(model.termEdf[j])}, ${formatValue(model.lambdas[j])}`}
+      controls={
+        <div className="flex w-full flex-col gap-3">
+          <ControlPanel title="1 · model" columns={2}>
+            <Choice
+              label="smoothing parameters by"
+              value={method}
+              options={METHOD_OPTIONS}
+              onChange={(m) => set({ method: m })}
+            />
+            <NumberField label="basis size k" value={k} onChange={(n) => set({ k: n })} min={5} max={25} integer />
+          </ControlPanel>
+          <ControlPanel title="2 · reveal" columns={3}>
+            <Toggle label="partial residuals" value={showResiduals} onChange={(b) => set({ residuals: b })} />
+            <Toggle label="posterior draws" value={showDraws} onChange={(b) => set({ draws: b })} />
+            {showDraws && (
+              <NumberField
+                label="draws"
+                value={count}
+                onChange={(n) => set({ count: n })}
+                min={1}
+                max={100}
+                integer
+                ladder={[5, 20, 50]}
               />
-            ))}
-          </>
-        ),
-        model: (
-          <>
-            <Readout label="σ̂" value={formatValue(Math.sqrt(model.dispersion))} />
-            <Readout label="criterion evaluations" value={model.smoothingScore.evaluations} />
-          </>
-        ),
-      }}
-      caption="Data from aifn's additive generator: a periodic effect of x₁ (sin 2πx + ½ cos 4πx), a parabola in x₂ and a line in x₃, plus Gaussian noise with sd 0.4. REML and GCV give each smooth its own λ: the line gets a huge λ and about one EDF, the periodic term several. With 'fixed' every λ is 1. Blue: the fit and its ± 2 se band (V_β = (XᵀX + S_λ)⁻¹σ̂²); ink dashed: the true effect, centred on the data as the fit is; thin orange: posterior draws. The draws show the band's meaning: plausible curves, not a pointwise envelope."
+            )}
+          </ControlPanel>
+        </div>
+      }
+      readouts={[
+        ...LABELS.map((l, j) => ({
+          label: `${l}: EDF, λ`,
+          value: `${formatValue(fit.state.edfTerms[j] ?? Number.NaN)}, ${formatValue(lambdas[j] ?? Number.NaN)}`,
+        })),
+        { label: 'σ̂', value: formatValue(Math.sqrt(fit.state.scale)) },
+      ]}
+      caption="Three features uniform on [0, 1]: a periodic effect of x₁ (sin 2πx + ½ cos 4πx), a parabola 4(x − ½)² in x₂ and a line 1.5(x − ½) in x₃, plus Gaussian noise with sd 0.4. REML and GCV give each smooth its own λ: the line gets a huge λ and about one EDF, the periodic term several. With 'fixed' every λ is 1, which on omai's penalty scale smooths every term to about 1.5 EDF. Blue: the fit and its ± 2 se band (V_β = (XᵀX + S_λ)⁻¹σ̂², omai-engine's termBand); ink dashed: the true effect, centred on the data as the fit is; thin orange: posterior draws (simulateCurves). The draws show the band's meaning: plausible curves, not a pointwise envelope."
     >
-      <Plots cols={3}>
-        {panels.map((p, j) => (
-          <Plot key={j} x={xs[j]} y={y} legend={false}>
-            {showResiduals && <Points name="partial residuals" x={p.xs} y={p.residuals} muted thin />}
-            <Area name="± 2 se" x={GRID_X} y={p.upper} base={p.lower} slot={0} opacity={0.18} line={false} />
-            {draws?.[j].map((d, r) => (
-              <Curve key={r} name="draws" x={GRID_X} y={d} thin slot={1} />
-            ))}
-            <Curve name="true effect (centred)" x={GRID_X} y={data.centred[j]} emphasis dashed />
-            <Curve name={`f${j + 1}`} x={GRID_X} y={p.f} slot={0} />
-          </Plot>
+      <div className="grid gap-2 md:grid-cols-3">
+        {TERMS.map((j) => (
+          <div key={j} className="min-w-0">
+            <ResponsiveChart aspect={240 / 280} build={build(j)} group="gam-partial" />
+          </div>
         ))}
-      </Plots>
-    </Figure>
+      </div>
+    </FigureFrame>
   )
 }
 
 /** Backfitting, sweep by sweep. */
 export function BackfittingSweeps() {
-  const [sweep, setSweep] = useState(0)
+  const tk = useTokens()
   const data = useMemo(() => additive('gam-backfit', 0.3), [])
-  const problem = useMemo(
-    () => gamProblem({ terms: [s(0), s(1), s(2)], method: 'fixed', lambda: 1 }, { x: data.x, y: data.y }),
-    [data],
+  const run = useMemo(() => {
+    // The smoothing parameters REML picks on these data, then held fixed for backfitting and for the optimum.
+    const reml = hyperOf(undefined, 'reml')
+    const sp = fitGam(gamProblem(data.rows, data.y, reml), reml).state.logLambda.map(Math.exp)
+    const hyper = hyperOf(undefined, 'fixed', sp)
+    const problem = gamProblem(data.rows, data.y, hyper)
+    const states = Array.from(
+      iterate(backfittingAlgorithm(problem, hyper), { seed: 0, maxSteps: 30 }),
+      (st) => st.state,
+    )
+    const S = assemblePenalty(problem.structure, sp.map(Math.log))
+    const p = problem.design.p
+    // The penalised RSS ‖y − η‖² + βᵀS_λβ of a state.
+    const penalised = (beta: ArrayLike<number>, eta: ArrayLike<number>) => {
+      let rss = 0
+      for (let i = 0; i < N; i++) rss += ((data.y[i] ?? 0) - (eta[i] ?? 0)) ** 2
+      let q = 0
+      for (let a = 0; a < p; a++) for (let b = 0; b < p; b++) q += (beta[a] ?? 0) * (S[a * p + b] ?? 0) * (beta[b] ?? 0)
+      return rss + q
+    }
+    const best = fitGam(problem, hyper).state.penalisedDeviance
+    const values = states.map((st) => penalised(st.beta, st.eta))
+    return { problem, states, sp, values, gap: values.map((val) => Math.max(val - best, 1e-14)) }
+  }, [data])
+  const count = run.states.length
+  const playback = usePlayback(count, { fps: 60 })
+  const k = Math.min(playback.frame, count - 1)
+  const state = run.states[k]
+  // Each term after this sweep: the term's columns times the sweep's coefficients, on a grid.
+  const curves = useMemo(
+    () => TERMS.map((j) => (state ? termValues(run.problem, state.beta, j, gridRows(j)) : [])),
+    [run, state],
   )
-  const run = useMemo(() => trace(gamBackfitting(problem), undefined, 30), [problem])
-  const k = Math.min(sweep, run.steps.length - 1)
-  const state = run.steps[k]
-  // Each term after this sweep: the model at the sweep's coefficients, on a grid.
-  const curves = useMemo(() => {
-    const model = gamModel(problem, toFlat(state.coefficients))
-    return [0, 1, 2].map((j) => toFlat(model.partial(j, GRID).fit))
-  }, [problem, state])
-  const best = problem.evaluate(problem.optimum.beta).penalisedDeviance
-  const gap = useMemo(
-    () => ({ x: Array.from(run.index), y: run.steps.map((st) => Math.max(st.penalisedDeviance - best, 1e-14)) }),
-    [run, best],
+  const yRange = useMemo((): Range => padRange(extentOf([...data.centred.flat(), -1, 1]) ?? [-2, 1.5], 0.08), [data])
+  const buildTerm = (j: number) => (fig: Figure) =>
+    cartesian(
+      [
+        lines([
+          { name: 'true effect (centred)', x: GRID_X, y: data.centred[j] ?? [], colour: tk.fg, dash: 'dashed' },
+          { name: `f${j + 1} after sweep ${k}`, x: GRID_X, y: curves[j] ?? [], colour: tk.tab0 },
+        ]),
+      ],
+      {
+        figure: fig,
+        legend: false,
+        x: { label: `x${j + 1}`, limits: [0, 1] },
+        y: { label: 'partial effect', limits: yRange },
+      },
+    )
+  const gapRange = useMemo((): Range => {
+    const [lo, hi] = extentOf(run.gap) ?? [1e-14, 1]
+    return [10 ** Math.floor(Math.log10(lo)), 10 ** Math.ceil(Math.log10(hi))]
+  }, [run])
+  const buildGap = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name: 'penalised RSS − optimum',
+              x: run.gap.map((_, i) => i),
+              y: run.gap,
+              colour: tk.tab0,
+              markers: true,
+            },
+          ]),
+          points([{ name: 'current', x: [k], y: [run.gap[k] ?? Number.NaN], colour: tk.fg, size: 9 }]),
+        ],
+        {
+          figure: fig,
+          legend: false,
+          x: { label: 'sweep', limits: [0, Math.max(1, count - 1)] },
+          y: { label: 'gap to optimum', scale: 'log', limits: gapRange },
+        },
+      ),
+    [run, k, count, gapRange, tk],
   )
-  const now = useMemo(() => ({ x: [k], y: [gap.y[k]] }), [k, gap])
-  const y = useAxis({ label: 'partial effect', range: [-2, 1.5] })
-  const x1 = useAxis({ label: 'x1', range: [0, 1] })
-  const x2 = useAxis({ label: 'x2', range: [0, 1] })
-  const x3 = useAxis({ label: 'x3', range: [0, 1] })
-  const xs = [x1, x2, x3]
-  const sweepAxis = useAxis({ label: 'sweep', hold: 'initial' })
-  const gapAxis = useAxis({ label: 'gap to optimum', log: true, hold: 'initial' })
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Backfitting sweep by sweep"
-      defaultSize="L"
       purpose="Backfitting smooths each feature's partial residual in turn, holding the other curves fixed; the sweeps converge to the penalised least-squares fit."
       controls={
-        <ControlRow label="sweeps">
-          <Player value={k} onChange={setSweep} count={run.steps.length} format={(i) => `sweep ${i}`} />
-        </ControlRow>
+        <ControlPanel title="sweeps" columns={1}>
+          <Player controller={playback} stamp={(i) => `sweep ${i}`} />
+        </ControlPanel>
       }
-      readouts={
-        <>
-          <Readout label="intercept" value={formatValue(state.inner.intercept)} />
-          <Readout
-            label="largest change in this sweep"
-            value={Number.isFinite(state.inner.change) ? formatValue(state.inner.change) : '—'}
-          />
-          <Readout label="penalised RSS" value={formatValue(state.penalisedDeviance)} />
-          <Readout label="converged" value={String(state.converged)} />
-        </>
-      }
-      caption="Blue: each curve after the chosen sweep; ink dashed: the true effect, centred on the data. Sweep 0 starts every curve at zero. The first sweep already recovers most of each shape because the features are independent; later sweeps only trade small amounts between terms, and the penalised RSS falls to the P-IRLS optimum geometrically (bottom, log scale). λ = 1 for every smooth."
+      playback={playback}
+      readouts={[
+        { label: 'intercept', value: formatValue(state?.beta[0] ?? Number.NaN) },
+        {
+          label: 'largest change in this sweep',
+          value: state && Number.isFinite(state.change) ? formatValue(state.change) : '—',
+        },
+        { label: 'penalised RSS', value: formatValue(run.values[k] ?? Number.NaN) },
+        { label: 'converged', value: String(state?.converged ?? false) },
+        { label: 'λ (REML, held)', value: run.sp.map((l) => formatValue(l)).join(', ') },
+      ]}
+      caption="Blue: each curve after the chosen sweep (omai-engine's backfittingAlgorithm); ink dashed: the true effect, centred on the data. Sweep 0 starts every curve at zero. The first sweep already recovers most of each shape because the features are independent; later sweeps only trade small amounts between terms, and the penalised RSS falls to the P-IRLS optimum (fitGam at the same λ) geometrically (bottom, log scale; gaps below 10⁻¹⁴ are drawn at 10⁻¹⁴). Each smooth's λ is held at the value REML picks on these data."
     >
-      <Dashboard>
-        <DashboardRow ratio={2} minHeight={220}>
-          <DashboardCell>
-            <Plots cols={3}>
-              {curves.map((c, j) => (
-                <Plot key={j} x={xs[j]} y={y} legend={false}>
-                  <Curve name="true effect (centred)" x={GRID_X} y={data.centred[j]} emphasis dashed />
-                  <Curve name={`f${j + 1} after sweep ${k}`} x={GRID_X} y={c} slot={0} />
-                </Plot>
-              ))}
-            </Plots>
-          </DashboardCell>
-        </DashboardRow>
-        <DashboardRow minHeight={150}>
-          <DashboardCell>
-            <Plot x={sweepAxis} y={gapAxis} legend={false}>
-              <Curve name="penalised RSS − optimum" x={gap.x} y={gap.y} slot={0} showPoints />
-              <Points name="current" x={now.x} y={now.y} emphasis />
-            </Plot>
-          </DashboardCell>
-        </DashboardRow>
-      </Dashboard>
-    </Figure>
+      <div className="flex flex-col gap-2">
+        <div className="grid gap-2 md:grid-cols-3">
+          {TERMS.map((j) => (
+            <div key={j} className="min-w-0">
+              <ResponsiveChart aspect={240 / 220} build={buildTerm(j)} group="gam-backfit" />
+            </div>
+          ))}
+        </div>
+        <ResponsiveChart aspect={720 / 150} narrowAspect={2.4} build={buildGap} />
+      </div>
+    </FigureFrame>
   )
+}
+
+const EBM_MAX_ROUNDS = 2000
+
+/** A step function through a 1-D glass-box term: its value in each bin, between the cut points, on [0, 1]. */
+function stepsOf(model: GlassBoxModel, j: number): { x: number[]; y: number[] } {
+  const term = model.terms.find((t) => t.features.length === 1 && t.features[0] === j)
+  if (!term || term.features.length !== 1) return { x: [], y: [] }
+  const edges = term.edges as readonly number[]
+  const values = term.values as readonly number[]
+  const cuts = [0, ...edges, 1]
+  return {
+    x: values.flatMap((_, b) => [cuts[b] ?? 0, cuts[b + 1] ?? 1]),
+    y: values.flatMap((val) => [val, val]),
+  }
 }
 
 /** An explainable boosting machine's step-function shapes as rounds accumulate. */
 export function EbmShapes() {
-  const figure = useFigureState({
-    boosting: row('boosting', { logRounds: slider(0, 3.3, 1, { label: 'log₁₀ rounds' }) }),
-  })
-  const { logRounds } = figure.boosting
+  const tk = useTokens()
+  const { values: v, set } = useParams({ logRounds: 1 })
   const data = useMemo(() => additive('gam-ebm', 0.4), [])
-  const rounds = Math.round(10 ** logRounds)
-  const model = useMemo(
-    () => explainableBoostingMachine({ rounds, learningRate: 0.02 }).fit(dataset(data.x, data.y)),
-    [data, rounds],
-  )
-  const shapes = useMemo(() => {
-    const edges = toRows(model.edges)
-    const sh = toRows(model.shapes)
-    return [0, 1, 2].map((j) => ({
-      x: sh[j].flatMap((_, b) => [edges[j][b], edges[j][b + 1]]),
-      y: sh[j].flatMap((v) => [v, v]),
-    }))
-  }, [model])
-  const loss = toFlat(model.training.series.loss)
-  const y = useAxis({ label: 'shape', range: [-1.5, 1.5] })
-  const x1 = useAxis({ label: 'x1', range: [0, 1] })
-  const x2 = useAxis({ label: 'x2', range: [0, 1] })
-  const x3 = useAxis({ label: 'x3', range: [0, 1] })
-  const xs = [x1, x2, x3]
+  // One pass of the booster to the largest round count, keeping the model and the training MSE after every round.
+  const run = useMemo(() => {
+    const booster = cyclicBoosting({ x: data.rows, y: data.y }, { rounds: EBM_MAX_ROUNDS, learningRate: 0.02 })
+    const models: GlassBoxModel[] = []
+    const mse: number[] = []
+    for (const { state } of iterate(booster.algorithm, { seed: 0, maxSteps: EBM_MAX_ROUNDS })) {
+      models.push(booster.model(state))
+      let sq = 0
+      for (let i = 0; i < N; i++) sq += ((data.y[i] ?? 0) - (state.f[i] ?? 0)) ** 2
+      mse.push(sq / N)
+    }
+    return { models, mse }
+  }, [data])
+  const rounds = Math.min(EBM_MAX_ROUNDS, Math.round(10 ** v.logRounds))
+  const model = run.models[Math.min(rounds, run.models.length - 1)]
+  const shapes = useMemo(() => TERMS.map((j) => (model ? stepsOf(model, j) : { x: [], y: [] })), [model])
+  const build = (j: number) => (fig: Figure) =>
+    cartesian(
+      [
+        lines([
+          { name: 'true effect (centred)', x: GRID_X, y: data.centred[j] ?? [], colour: tk.fg, dash: 'dashed' },
+          { name: `shape ${j + 1}`, x: shapes[j]?.x ?? [], y: shapes[j]?.y ?? [], colour: tk.tab0 },
+        ]),
+      ],
+      {
+        figure: fig,
+        legend: false,
+        x: { label: `x${j + 1}`, limits: [0, 1] },
+        y: { label: 'shape', limits: [-1.5, 1.5] },
+      },
+    )
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Explainable boosting: shapes from many small trees"
       purpose="An EBM adds one-split trees on binned features, one feature at a time with a small learning rate; the sum per feature is a step-function shape that converges on the true effect."
-      state={figure}
-      readouts={
-        <>
-          <Readout label="rounds" value={rounds} />
-          <Readout label="training MSE" value={formatValue(loss.at(-1)!)} />
-          <Readout label="intercept" value={formatValue(model.intercept)} />
-        </>
+      controls={
+        <ControlPanel title="boosting" columns={1}>
+          <NumberField
+            label="log₁₀ rounds"
+            value={v.logRounds}
+            onChange={(n) => set({ logRounds: n })}
+            min={0}
+            max={Math.log10(EBM_MAX_ROUNDS)}
+            step={0.1}
+          />
+        </ControlPanel>
       }
-      caption="Blue: the learned shape; ink dashed: the true effect, centred on the data. After ten rounds each shape is a coarse, shrunken step; after hundreds it traces the true effect with 32 bins per feature. The cyclic order keeps one feature from absorbing effects of another."
+      readouts={[
+        { label: 'rounds', value: rounds },
+        { label: 'training MSE', value: formatValue(run.mse[Math.min(rounds, run.mse.length - 1)] ?? Number.NaN) },
+        { label: 'intercept', value: formatValue(model?.intercept ?? Number.NaN) },
+      ]}
+      caption="Blue: the learned shape (omai-engine's cyclic booster, 32 quantile bins per feature, learning rate 0.02); ink dashed: the true effect, centred on the data. After ten rounds each shape is a coarse, shrunken step; after hundreds it traces the true effect. The cyclic order keeps one feature from absorbing effects of another."
     >
-      <Plots cols={3}>
-        {shapes.map((c, j) => (
-          <Plot key={j} x={xs[j]} y={y} legend={false}>
-            <Curve name="true effect (centred)" x={GRID_X} y={data.centred[j]} emphasis dashed />
-            <Curve name={`shape ${j + 1}`} x={c.x} y={c.y} slot={0} />
-          </Plot>
+      <div className="grid gap-2 md:grid-cols-3">
+        {TERMS.map((j) => (
+          <div key={j} className="min-w-0">
+            <ResponsiveChart aspect={240 / 280} build={build(j)} group="gam-ebm" />
+          </div>
         ))}
-      </Plots>
-    </Figure>
+      </div>
+    </FigureFrame>
   )
 }

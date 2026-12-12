@@ -1,34 +1,34 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
-import { normal, stream } from 'aifn-compute/foundation/random'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { Generator } from 'omai-engine/random'
+import { item } from 'omai-engine/tensor'
+
+type DatasetQuality = 'random' | 'medium' | 'expert'
+
+const DATASET_QUALITY_OPTIONS: { value: DatasetQuality; label: string }[] = [
+  { value: 'medium', label: 'Medium quality dataset (suboptimal demonstration band)' },
+  { value: 'random', label: 'Random exploration dataset (broad coverage, poor returns)' },
+  { value: 'expert', label: 'Expert demonstration dataset (narrow optimal corridor)' },
+]
+
+type Estimator = 'standard_q' | 'cql'
+
+const ESTIMATOR_OPTIONS: { value: Estimator; label: string }[] = [
+  { value: 'cql', label: 'Conservative Q-Learning (CQL: penalizes OOD action values)' },
+  { value: 'standard_q', label: 'Standard Q-learning (suffers OOD extrapolation spikes)' },
+]
 
 export function OfflineRLDatasetsVisualizer() {
-  const state = useFigureState({
-    datasetQuality: choice<'random' | 'medium' | 'expert'>(
-      [
-        { value: 'medium', label: 'Medium quality dataset (suboptimal demonstration band)' },
-        { value: 'random', label: 'Random exploration dataset (broad coverage, poor returns)' },
-        { value: 'expert', label: 'Expert demonstration dataset (narrow optimal corridor)' },
-      ],
-      'medium',
-      { label: 'offline dataset regime' },
-    ),
-    estimator: choice<'standard_q' | 'cql'>(
-      [
-        { value: 'cql', label: 'Conservative Q-Learning (CQL: penalizes OOD action values)' },
-        { value: 'standard_q', label: 'Standard Q-learning (suffers OOD extrapolation spikes)' },
-      ],
-      'cql',
-      { label: 'offline algorithm' },
-    ),
-    conservatismAlpha: slider(0.5, 5.0, 2.0, {
-      step: 0.5,
-      label: 'CQL conservative penalty weight alpha',
-    }),
+  const { values: state, set } = useParams({
+    datasetQuality: 'medium' as DatasetQuality,
+    estimator: 'cql' as Estimator,
+    conservatismAlpha: 2.0,
   })
 
   const results = useMemo(() => {
-    const rng = stream(49)
+    const rng = new Generator(49)
     const N = 80
     const dataS: number[] = []
     const dataA: number[] = []
@@ -39,13 +39,15 @@ export function OfflineRLDatasetsVisualizer() {
       let a = 0
 
       if (state.datasetQuality === 'random') {
-        a = normal(rng, 0, 1.2)
+        a = item(rng.normal([], 0, 1.2))
       } else if (state.datasetQuality === 'medium') {
         // Suboptimal behavior: flat action or offset
-        a = 0.4 * Math.sin(s) + normal(rng, 0.3, 0.25)
+        // Suboptimal behavior: flat action or offset
+        a = 0.4 * Math.sin(s) + item(rng.normal([], 0.3, 0.25))
       } else {
         // Expert: tight around optimal sin(s)
-        a = Math.sin(s) + normal(rng, 0, 0.08)
+        // Expert: tight around optimal sin(s)
+        a = Math.sin(s) + item(rng.normal([], 0, 0.08))
       }
 
       dataS.push(s)
@@ -69,6 +71,7 @@ export function OfflineRLDatasetsVisualizer() {
       if (state.estimator === 'standard_q') {
         if (state.datasetQuality === 'expert') {
           // At edge of narrow support, standard Q exploits spurious extrapolation spikes
+          // At edge of narrow support, standard Q exploits spurious extrapolation spikes
           if (Math.abs(s) > 1.2) {
             pol = Math.sign(s) * 2.1 // Out of distribution hallucination!
             maxOodSpike = 14.5
@@ -79,10 +82,11 @@ export function OfflineRLDatasetsVisualizer() {
           pol = 0.4 * Math.sin(s) + 0.3 + (Math.abs(s) > 1.5 ? 1.8 : 0)
           maxOodSpike = 8.2
         } else {
-          pol = normal(rng, 0, 0.8)
+          pol = item(rng.normal([], 0, 0.8))
           maxOodSpike = 11.0
         }
       } else {
+        // CQL penalizes OOD values: stays strictly within behavioral support
         // CQL penalizes OOD values: stays strictly within behavioral support
         if (state.datasetQuality === 'expert') {
           pol = opt // Expert policy successfully extracted
@@ -123,58 +127,97 @@ export function OfflineRLDatasetsVisualizer() {
     }
   }, [state.datasetQuality, state.estimator, state.conservatismAlpha])
 
-  const xAxis = useAxis({
-    label: 'continuous state s',
-    range: [-2.8, 2.8],
-  })
-  const yAxis = useAxis({
-    label: 'continuous action a',
-    range: [-2.5, 2.5],
-  })
+  const t = useTokens()
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          points([
+            {
+              name: 'logged dataset transitions (state, action) in D',
+              x: results.dataS,
+              y: results.dataA,
+              colour: t.tab2,
+              size: 4,
+            },
+          ]),
+          lines([
+            {
+              name: 'ground-truth optimal policy a*(s)',
+              x: results.evalS,
+              y: results.optimalA,
+              colour: t.tab1,
+              width: 1.5,
+              dash: 'dashed',
+            },
+          ]),
+          lines([
+            {
+              name: 'learned policy action manifold',
+              x: results.evalS,
+              y: results.policyA,
+              colour: t.tab0,
+              width: 2.5,
+            },
+          ]),
+        ],
+        {
+          figure: fig,
+          title: 'Logged offline dataset transitions and learned policy manifold',
+          x: { label: 'continuous state s', limits: [-2.8, 2.8] },
+          y: { label: 'continuous action a', limits: [-2.5, 2.5] },
+        },
+      ),
+    [state, results, t],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Offline reinforcement learning: dataset behavioral coverage, OOD extrapolation, and conservatism"
-      state={state}
-      hoverReadout={false}
       caption="Evaluating offline reinforcement learning datasets. The offline dataset D provides logged transitions without environment interactions. In standard Q-learning, the policy queries actions outside the behavioral support of the dataset, where function approximators hallucinate erroneous high values, causing policy collapse upon deployment. Conservative Q-Learning (CQL) introduces a value penalty that anchors Q-values to the dataset support, guaranteeing reliable policy extraction."
-      readouts={
+      controls={
         <>
-          <Readout label="behavioral coverage" value={`${results.coveragePct}% state-action support`} />
-          <Readout
-            label="OOD extrapolation error"
-            value={
-              state.estimator === 'standard_q'
-                ? `Severe (+${results.maxOodSpike.toFixed(1)} Q-error)`
-                : `Bounded (+${results.maxOodSpike.toFixed(2)} Q-error)`
-            }
+          <Select
+            label="offline dataset regime"
+            value={state.datasetQuality}
+            options={DATASET_QUALITY_OPTIONS}
+            onChange={(v) => set({ datasetQuality: v })}
           />
-          <Readout label="expected deployment return" value={`${results.expectedReturn.toFixed(1)} / 100`} />
-          <Readout
-            label="policy extraction safety"
-            value={state.estimator === 'cql' ? 'Conservative & Grounded' : 'Catastrophic OOD Hallucination'}
+          <Select
+            label="offline algorithm"
+            value={state.estimator}
+            options={ESTIMATOR_OPTIONS}
+            onChange={(v) => set({ estimator: v })}
+          />
+          <NumberField
+            label="CQL conservative penalty weight alpha"
+            value={state.conservatismAlpha}
+            onChange={(v) => set({ conservatismAlpha: v })}
+            min={0.5}
+            max={5.0}
+            step={0.5}
           />
         </>
       }
+      readouts={[
+        { label: 'behavioral coverage', value: `${results.coveragePct}% state-action support` },
+        {
+          label: 'OOD extrapolation error',
+          value:
+            state.estimator === 'standard_q'
+              ? `Severe (+${results.maxOodSpike.toFixed(1)} Q-error)`
+              : `Bounded (+${results.maxOodSpike.toFixed(2)} Q-error)`,
+        },
+        { label: 'expected deployment return', value: `${results.expectedReturn.toFixed(1)} / 100` },
+        {
+          label: 'policy extraction safety',
+          value: state.estimator === 'cql' ? 'Conservative & Grounded' : 'Catastrophic OOD Hallucination',
+        },
+      ]}
     >
-      <Plot x={xAxis} y={yAxis} title="Logged offline dataset transitions and learned policy manifold">
-        <Points
-          name="logged dataset transitions (state, action) in D"
-          x={results.dataS}
-          y={results.dataA}
-          slot={2}
-          size={4}
-        />
-        <Curve
-          name="ground-truth optimal policy a*(s)"
-          x={results.evalS}
-          y={results.optimalA}
-          slot={1}
-          dashed
-          width={1.5}
-        />
-        <Curve name="learned policy action manifold" x={results.evalS} y={results.policyA} slot={0} width={2.5} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

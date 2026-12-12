@@ -1,53 +1,33 @@
-import { useMemo } from 'react'
-import { henonMap, lyapunovSpectrum, orbit, standardMap, type MapN } from 'aifn-methods/dynamics/maps'
-import { histogram } from 'aifn-compute/probability/stats'
-import { toFlat, toRows } from 'aifn-compute/foundation/tensor'
+import { useCallback, useMemo, useState } from 'react'
+import { cartesian, heatmap, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import palette from '@design/palette.json'
 import {
-  ControlGroup,
-  ControlRow,
-  Figure,
-  formatNumber,
+  FigureFrame,
+  NumberField,
   Player,
-  Plot,
-  Points,
-  Raster,
-  Readout,
-  slider,
-  useAxis,
-  useFigureState,
-  usePlayhead,
-  variants,
-} from 'aifn-render'
+  ResponsiveChart,
+  Select,
+  usePlayback,
+  useJob,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { contentStage } from '@/workers/stage'
+import type { PlaneMapKind, PlaneMapsInput, PlaneMapsResult } from './plane-maps.stage'
 
 const fmt = (v: number) => formatNumber(v)
-
-function visits(
-  xs: readonly number[],
-  ys: readonly number[],
-  xr: [number, number],
-  yr: [number, number],
-  nx: number,
-  ny: number,
-) {
-  const dy = (yr[1] - yr[0]) / ny
-  const rows: number[][] = []
-  for (let i = 0; i < ny; i++) {
-    const lo = yr[0] + i * dy
-    const inRow = xs.filter((_, k) => ys[k] >= lo && ys[k] < lo + dy)
-    const h = histogram(inRow.length ? inRow : [NaN], { bins: nx, range: xr })
-    rows.push(toFlat(h.counts).map((c) => Math.log1p(c)))
-  }
-  const cx = Array.from({ length: nx }, (_, j) => xr[0] + ((j + 0.5) * (xr[1] - xr[0])) / nx)
-  const cy = Array.from({ length: ny }, (_, i) => yr[0] + (i + 0.5) * dy)
-  return { x: cx, y: cy, z: rows }
-}
 
 type PlaneMap = {
   label: string
   param: { label: string; min: number; max: number; initial: number }
-  make: (p: number) => MapN
   xr: [number, number]
   yr: [number, number]
+  /** Raster rows (the x axis always has 220 columns). */
+  ny: number
+  /** Iterates dropped from each raster orbit. */
+  discard: number
   starts: number[][]
 }
 
@@ -58,118 +38,170 @@ const PLANE_MAPS = {
   henon: {
     label: 'Hénon map',
     param: { label: 'a (with b = 0.3)', min: 1, max: 1.42, initial: 1.4 },
-    make: (a) => henonMap(a, 0.3),
     xr: [-1.5, 1.5],
     yr: [-0.45, 0.45],
+    ny: 120,
+    discard: 100,
     starts: [[0.1, 0.1]],
   },
   standard: {
     label: 'Chirikov standard map',
     param: { label: 'stochasticity parameter K', min: 0, max: 2.5, initial: 0.97 },
-    make: standardMap,
     xr: [0, TAU],
     yr: [0, TAU],
+    ny: 220,
+    discard: 0,
     starts: Array.from({ length: 40 }, (_, k) => [Math.PI + 0.01 * k, (TAU * (k + 0.5)) / 40]),
   },
-} satisfies Record<string, PlaneMap>
+} satisfies Record<PlaneMapKind, PlaneMap>
 type PlaneName = keyof typeof PLANE_MAPS
 
-const PLANE = variants(
-  Object.fromEntries(
-    (Object.keys(PLANE_MAPS) as PlaneName[]).map((k) => {
-      const m: PlaneMap = PLANE_MAPS[k]
-      return [
-        k,
-        {
-          label: m.label,
-          params: { p: slider(m.param.min, m.param.max, m.param.initial, { label: m.param.label, step: 0.01 }) },
-        },
-      ]
-    }),
-  ) as Record<PlaneName, { label: string; params: { p: ReturnType<typeof slider> } }>,
-  { label: 'Map of the plane', choiceLabel: 'map' },
-)
+/** The last finished result, kept while a new one computes. */
+function useLastResult<R>(result: R | undefined): R | undefined {
+  const [held, setHeld] = useState<R | undefined>(undefined)
+  if (result !== undefined && result !== held) setHeld(result)
+  return result ?? held
+}
 
 export function PlaneMaps() {
-  const state = useFigureState({ map: PLANE })
-  const which = state.map.key as PlaneName
+  const tk = useTokens()
+  const { values, set } = useParams({ map: 'henon' as PlaneName, p: PLANE_MAPS.henon.param.initial })
+  const which = values.map
   const pm: PlaneMap = PLANE_MAPS[which]
-  const p = state.map.values.p as number
-  const map = useMemo(() => pm.make(p), [pm, p])
+  const p = values.p
 
-  const picture = useMemo(() => {
-    const per = Math.floor(30_000 / pm.starts.length)
-    const xs: number[] = []
-    const ys: number[] = []
-    for (const s of pm.starts) {
-      const pts = toRows(orbit(map, s, per, { discard: which === 'henon' ? 100 : 0 }))
-      for (const [a, b] of pts) {
-        xs.push(a)
-        ys.push(b)
-      }
-    }
-    return visits(xs, ys, pm.xr, pm.yr, 220, which === 'henon' ? 120 : 220)
-  }, [map, pm, which])
+  // The orbits, raster and spectrum take about half a second on omai's tensor maps, so they run in the stage worker.
+  const stages = useMemo(
+    () => [
+      contentStage<undefined, PlaneMapsResult>({
+        name: 'iterating the map',
+        module: 'bifurcations-and-chaos/plane-maps',
+        fn: 'planeMaps',
+        input: (): PlaneMapsInput => ({
+          kind: which,
+          p,
+          xr: pm.xr,
+          yr: pm.yr,
+          nx: 220,
+          ny: pm.ny,
+          starts: pm.starts,
+          total: 30_000,
+          discard: pm.discard,
+          reveal: REVEAL,
+        }),
+      }),
+    ],
+    [which, p, pm],
+  )
+  const job = useJob<PlaneMapsResult>({ stages, inputs: [which, p] })
+  const held = useLastResult(job.phase === 'done' ? job.result : undefined)
+  // A result of the other map is not drawn on this map's axes.
+  const shown = held !== undefined && held.kind === which ? held : undefined
+  const stale = shown === undefined || shown.p !== p
+  const picture = shown?.picture
+  const first = shown?.first ?? { x: [], y: [] }
+  const spectrum = shown?.spectrum ?? []
 
-  const spectrum = useMemo(() => toFlat(lyapunovSpectrum(map, pm.starts[0], { keep: 3000 }).exponents), [map, pm])
+  const player = usePlayback(REVEAL + 1, { fps: 30 })
+  const k = Math.min(player.frame, Math.max(0, first.x.length - 1))
 
-  const first = useMemo(() => {
-    const rows = toRows(orbit(map, pm.starts[0], REVEAL))
-    return { x: rows.map((q) => q[0]), y: rows.map((q) => q[1]) }
-  }, [map, pm])
-
-  const [k, setK] = usePlayhead(REVEAL + 1)
-  const so = { x: first.x.slice(0, k + 1), y: first.y.slice(0, k + 1) }
-
-  const xa = useAxis({ label: which === 'henon' ? 'x' : 'position θ', range: pm.xr, nice: false })
-  const ya = useAxis({ label: which === 'henon' ? 'y' : 'momentum p', range: pm.yr, nice: false })
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          ...(picture
+            ? [
+                heatmap(picture.z, {
+                  x: picture.x,
+                  y: picture.y,
+                  ramp: palette.sequential,
+                  colourBar: false,
+                  label: 'log(1 + visits)',
+                  opacity: stale ? 0.3 : 0.6,
+                }),
+              ]
+            : []),
+          points([
+            {
+              name: 'first orbit so far',
+              x: first.x.slice(0, k + 1),
+              y: first.y.slice(0, k + 1),
+              colour: tk.tab7,
+              size: 3,
+            },
+            {
+              name: 'current iterate',
+              x: first.x.slice(k, k + 1),
+              y: first.y.slice(k, k + 1),
+              colour: tk.fg,
+            },
+          ]),
+        ],
+        {
+          figure: fig,
+          x: { label: which === 'henon' ? 'x' : 'position θ', limits: pm.xr },
+          y: { label: which === 'henon' ? 'y' : 'momentum p', limits: pm.yr },
+        },
+      ),
+    [picture, first, k, stale, which, pm, tk],
+  )
 
   return (
-    <Figure
+    <FigureFrame
       title="Chaotic maps of the plane: Hénon and standard map"
       purpose="Dissipative maps like the Hénon attractor contract phase space volume onto a fractal strange attractor. Area-preserving maps like the Chirikov standard map break invariant KAM tori into a chaotic sea."
-      state={state}
-      defaultSize="L"
+      width="fill"
+      height="auto"
       controls={
-        <ControlGroup title="Playback" collapsible={false}>
-          <ControlRow label="Orbit animation">
-            <Player
-              className="col-span-full"
-              value={k}
-              onChange={setK}
-              count={REVEAL + 1}
-              format={(i) => `iteration n = ${i}`}
-              label="iteration"
+        <div className="flex w-full flex-col gap-3">
+          <div className="flex flex-wrap items-end gap-3">
+            <Select
+              label="map"
+              value={which}
+              options={(Object.keys(PLANE_MAPS) as PlaneName[]).map((key) => ({
+                value: key,
+                label: PLANE_MAPS[key].label,
+              }))}
+              onChange={(key) => set({ map: key, p: PLANE_MAPS[key].param.initial })}
             />
-          </ControlRow>
-        </ControlGroup>
+            <NumberField
+              label={pm.param.label}
+              value={p}
+              onChange={(v) => set({ p: v })}
+              min={pm.param.min}
+              max={pm.param.max}
+              step={0.01}
+            />
+          </div>
+          <div className="flex flex-col gap-1">
+            <span className="text-xs text-muted-foreground">Orbit animation</span>
+            <Player controller={player} stamp={(i) => `iteration n = ${i}`} />
+          </div>
+        </div>
       }
-      readouts={{
-        spectrum: (
-          <>
-            <Readout label="Lyapunov spectrum (λ₁, λ₂)" value={spectrum.map(fmt).join(', ')} />
-            <Readout label="trace log|det J| (sum)" value={fmt(spectrum[0] + spectrum[1])} />
-            <Readout
-              label="dissipative vs Hamiltonian"
-              value={which === 'henon' ? 'dissipative (det J = −b)' : 'symplectic (det J = 1)'}
-            />
-          </>
-        ),
-      }}
+      readouts={[
+        {
+          label: 'Lyapunov spectrum (λ₁, λ₂)',
+          value:
+            job.phase === 'error'
+              ? `failed: ${String(job.error)}`
+              : spectrum.length === 2 && !stale
+                ? spectrum.map(fmt).join(', ')
+                : 'computing…',
+        },
+        {
+          label: 'trace log|det J| (sum)',
+          value: spectrum.length === 2 && !stale ? fmt((spectrum[0] ?? 0) + (spectrum[1] ?? 0)) : '—',
+        },
+        {
+          label: 'dissipative vs Hamiltonian',
+          value: which === 'henon' ? 'dissipative (det J = −b)' : 'symplectic (det J = 1)',
+        },
+      ]}
       caption="30,000 iterates in phase space (one orbit for Hénon; 40 orbits started along θ = π for the standard map). Play the iteration slider to watch the trajectory advance step by step. The Hénon orbit collapses onto the Cantor-like strange attractor; the standard map transitions from smooth invariant KAM curves to chaotic diffusion as K increases."
+      playback={player}
     >
-      <Plot x={xa} y={ya}>
-        <Raster
-          x={picture.x}
-          y={picture.y}
-          z={picture.z}
-          valueLabel="log(1 + visits)"
-          colorBar={false}
-          fillOpacity={0.6}
-        />
-        <Points name="first orbit so far" x={so.x} y={so.y} slot={7} thin live />
-        <Points name="current iterate" x={[first.x[k]]} y={[first.y[k]]} emphasis live />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={1.6} narrowAspect={1.1} build={build} />
+    </FigureFrame>
   )
 }

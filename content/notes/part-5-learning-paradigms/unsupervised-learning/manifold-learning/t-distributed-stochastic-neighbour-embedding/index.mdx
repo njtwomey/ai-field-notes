@@ -7,11 +7,12 @@ aliases: [t-distributed stochastic neighbour embedding, t-distributed stochastic
 requires: [kullback-leibler-divergence, gradient-descent]
 partOf: [dimensionality-reduction]
 related: [principal-component-analysis, multidimensional-scaling, student-t-distribution, entropy, pacmap-trimap-and-largevis, evaluating-embeddings, parametric-and-neural-embeddings]
-references: [vandermaaten2008, vandermaaten2014, wattenberg2016, kobak2019, kobak2021]
+references: [vandermaaten2008, vandermaaten2014, wattenberg2016, kobak2019, kobak2021, linderman2019, belkina2019]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-05
 ---
 
+import { PerplexityNeighbourhood } from './PerplexityNeighbourhood'
 import { TsneExplorer } from './TsneExplorer'
 
 <Definition>
@@ -46,14 +47,38 @@ ones, so every point has about the same number of effective neighbours. Typical 
 The conditional probabilities are symmetrised: $p_{ij} = (p_{j \mid i} + p_{i \mid j})/2n$. The $p_{ij}$ sum to 1 over
 all pairs, and every point has $\sum_j p_{ij} > 1/2n$, so even an outlier influences the embedding.
 
+## Calibrating the bandwidth
+
+The entropy of $p_{\cdot \mid i}$ rises monotonically with $\sigma_i$, from 0 bits (all mass on the nearest neighbour)
+to $\log_2(n - 1)$ bits (uniform over all other points). Each $\sigma_i$ is therefore found by bisection.
+Implementations search over the precision $\beta_i = 1/2\sigma_i^2$: they start at $\beta_i = 1$, double or halve it
+until the target entropy is bracketed, then bisect.
+
+Take a point with three neighbours at distances 1, 2 and 3 and a target perplexity of 2, an entropy of 1 bit.
+
+1. $\beta = 1$ ($\sigma = 0.707$): $p \propto (e^{-1}, e^{-4}, e^{-9})$ gives $p = (0.952, 0.047, 0.000)$ and an entropy
+   of 0.28 bits. Too peaked, so $\beta$ is halved.
+2. $\beta = 0.5$ ($\sigma = 1$): $p = (0.806, 0.180, 0.015)$, 0.79 bits. Still too peaked; halve again.
+3. $\beta = 0.25$ ($\sigma = 1.414$): $p = (0.622, 0.294, 0.084)$, 1.25 bits. Too flat. The target now lies between
+   $\beta = 0.25$ and $0.5$.
+4. $\beta = 0.375$ ($\sigma = 1.155$): $p = (0.728, 0.236, 0.036)$, 0.999 bits. Bisection continues between 0.25 and
+   0.375, and after a dozen steps it settles at $\beta = 0.3745$, $\sigma = 1.156$ and
+   $p = (0.727, 0.237, 0.036)$, with an entropy of 1.000 bit.
+
+The point now behaves as if it had two equally likely neighbours. The figure runs the engine's calibration for a point
+that can be dragged between a dense and a sparse group: the circles of radius $\sigma_i$ shrink in the dense group and
+grow in the sparse one, while the entropy stays at $\log_2$ of the perplexity.
+
+<PerplexityNeighbourhood />
+
 ## The crowding problem and the Student-t kernel
 
 The original stochastic <NoteLink to="pacmap-trimap-and-largevis">neighbour embedding</NoteLink> used Gaussian
 affinities in the embedding as well. That fails because of the **crowding problem**. In $D$ dimensions, the volume
 within distance $r$ of a point grows as $r^D$, so a point can have many neighbours at a moderate distance, all nearly
 equidistant from it and from each other. In two dimensions there is not enough room to place them all at that distance.
-With a Gaussian kernel in the embedding, moderately distant points are then either crushed toward the centre or cost a
-great deal.
+With a <Gloss name="rbf-kernel">Gaussian kernel</Gloss> in the embedding, moderately distant points are then either
+crushed toward the centre or cost a great deal.
 
 t-SNE uses a Student-t kernel with one degree of freedom, $(1 + d^2)^{-1}$, in the embedding
 <Cite id="vandermaaten2008" />. Its tails are heavy: it decays as $d^{-2}$, not $e^{-d^2}$. A pair of points with a
@@ -65,7 +90,21 @@ also means that far apart groups interact like an inverse-square law, independen
 ## The gradient
 
 Write $d_{ij} = \norm{\yvec_i - \yvec_j}$, $w_{ij} = (1 + d_{ij}^2)^{-1}$ and $Z = \sum_{k \ne l} w_{kl}$, so that
-$q_{ij} = w_{ij}/Z$. Since the $p_{ij}$ sum to 1,
+$q_{ij} = w_{ij}/Z$. The gradient of the cost with respect to one embedded point is
+
+$$
+\frac{\partial C}{\partial\yvec_i} = 4\sum_{j}\paren{p_{ij} - q_{ij}}\frac{\yvec_i - \yvec_j}{1 + \norm{\yvec_i -
+\yvec_j}^2}.
+$$
+
+Each other point acts on $\yvec_i$ like a spring along $\yvec_i - \yvec_j$. It attracts when the pair is more similar
+in the data than in the map ($p_{ij} > q_{ij}$) and repels otherwise. The factor $w_{ij}$ weakens both forces with
+distance. The sum splits into an attractive part $4\sum_j p_{ij}w_{ij}(\yvec_i - \yvec_j)$, which involves only pairs
+with $p_{ij} > 0$, and a repulsive part $-4\sum_j q_{ij}w_{ij}(\yvec_i - \yvec_j)$, which involves every pair through
+$Z$.
+
+<Derivation title="The gradient of the KL divergence">
+Since the $p_{ij}$ sum to 1,
 
 $$
 C = \sum_{k \ne l} p_{kl}\log p_{kl} - \sum_{k \ne l} p_{kl}\log w_{kl} + \log Z.
@@ -80,40 +119,62 @@ $\partial w_{ij}/\partial\yvec_i = -2w_{ij}^2(\yvec_i - \yvec_j)$.
 - **Third term.** $\partial Z/\partial\yvec_i = 2\sum_j \partial w_{ij}/\partial\yvec_i = -4\sum_j w_{ij}^2(\yvec_i -
   \yvec_j)$, so $\partial\log Z/\partial\yvec_i = -4\sum_j q_{ij}w_{ij}(\yvec_i - \yvec_j)$.
 
-Adding them,
+Adding the two contributions gives the gradient above.
+</Derivation>
 
-$$
-\frac{\partial C}{\partial\yvec_i} = 4\sum_{j}\paren{p_{ij} - q_{ij}}\frac{\yvec_i - \yvec_j}{1 + \norm{\yvec_i -
-\yvec_j}^2}.
-$$
+**A gradient by hand.** Three points have $p_{12} = 0.4$ and $p_{13} = p_{23} = 0.05$ (each value counted for both
+orders of the pair, so the six entries sum to 1). They sit at $\yvec_1 = (0, 0)$, $\yvec_2 = (2, 0)$ and
+$\yvec_3 = (0, 1)$.
 
-Each other point acts on $\yvec_i$ like a spring along $\yvec_i - \yvec_j$. It attracts when the pair is more similar
-in the data than in the map ($p_{ij} > q_{ij}$) and repels otherwise. The factor $w_{ij}$ weakens both forces with
-distance.
-
-<TsneExplorer />
+- The kernel values are $w_{12} = 1/5 = 0.2$, $w_{13} = 1/2 = 0.5$ and $w_{23} = 1/6 = 0.167$. Then
+  $Z = 2(0.2 + 0.5 + 0.167) = 1.733$, and $q_{12} = 0.115$, $q_{13} = 0.288$, $q_{23} = 0.096$.
+- The pair $(1, 2)$ is more similar in the data than in the map ($0.4 > 0.115$): it attracts. The pair $(1, 3)$ is less
+  similar ($0.05 < 0.288$): it repels.
+- The gradient at $\yvec_1$ is $4\LB(0.4 - 0.115)(0.2)(-2, 0) + (0.05 - 0.288)(0.5)(0, -1)\RB = (-0.455, 0.477)$. A step
+  against it moves $\yvec_1$ toward $\yvec_2$ and away from $\yvec_3$.
 
 ## Optimisation
 
 - **Initialisation.** Small random positions, or the first two <Gloss name="pca">principal components</Gloss> scaled
-  down. PCA initialisation preserves more of the global arrangement <Cite id="kobak2021" />.
-- **Early exaggeration.** For the first iterations, multiply every $p_{ij}$ by a factor such as 12. Attraction then
-  dominates, clusters contract into tight groups, and they move past each other freely before the layout settles.
-- **Momentum and adaptive gains** speed up gradient descent.
+  down to a standard deviation of $10^{-4}$. PCA initialisation preserves more of the global arrangement
+  <Cite id="kobak2021" />.
+- **Momentum and adaptive gains** speed up gradient descent: each coordinate has a gain that grows while its gradient
+  keeps its sign and shrinks when it flips.
+- **Learning rate.** A fixed rate such as 200 converges poorly on large data sets. A rate proportional to $n$, $n/12$ in
+  the parametrisation of Belkina and colleagues, fixes this <Cite id="belkina2019" />, and libraries now set it this way
+  by default.
 - **Cost.** The exact <NoteLink to="gradient">gradient</NoteLink> costs $O(n^2)$ per iteration. Barnes–Hut t-SNE
-  approximates the repulsive forces of distant groups by their centres of mass and uses only the nearest neighbours for
-  the attractive forces, for $O(n\log n)$ <Cite id="vandermaaten2014" />.
+  approximates the repulsive forces of distant groups by their centres of mass and uses only the
+  <NoteLink to="nearest-neighbours">nearest neighbours</NoteLink> for the attractive forces, for $O(n\log n)$
+  <Cite id="vandermaaten2014" />. Interpolation on a grid (FIt-SNE) brings it to $O(n)$.
 
-The widget above runs exact t-SNE in the browser on 160 points for 500 iterations: early exaggeration of 12 for the
-first 100 iterations, <Gloss name="learning-rate">learning rate</Gloss> 50, momentum 0.5 then 0.8.
+## Early exaggeration
 
-## Worked example
+For the first iterations, usually 250, every $p_{ij}$ in the gradient is multiplied by a factor $\alpha$, usually 12.
+The attractive part grows twelvefold while the repulsive part does not change. Points with large $p_{ij}$ then pull
+together faster than anything pushes them apart: each cluster contracts into a tight group, and the groups move past
+each other freely before the layout settles. Without exaggeration, a cluster that starts split in two often stays split,
+because the repulsion between its halves holds them apart.
 
-**Calibrating one point.** A point has three neighbours at distances 1, 2 and 3, and the target perplexity is 2. The
-binary search gives $\sigma = 1.156$. The conditional probabilities are $p = (0.727, 0.237, 0.036)$. Their entropy is
-1 bit, so the perplexity is $2^1 = 2$: the point behaves as if it had two equally likely neighbours.
+In the three-point example, $\alpha = 12$ turns the second term into $(12 \times 0.05 - 0.288)(0.5) > 0$: point 3 now
+attracts point 1 as well. The gradient becomes $(-7.50, -0.62)$, sixteen times as long, and it points toward both
+neighbours.
 
-**Tails.** For a pair at embedding distance 1 the Student-t kernel is $1/2$ and the Gaussian $e^{-1} = 0.37$. At
+Linderman and Steinerberger made this precise <Cite id="linderman2019" />. With strong exaggeration and a small step
+size, the early phase acts like power iteration on the matrix of affinities. Points in a well-separated cluster contract
+toward a single location, so the early phase performs a form of <NoteLink to="spectral-clustering">spectral
+clustering</NoteLink>. The <Gloss name="kl">KL divergence</Gloss> reported during this phase is that of the exaggerated,
+not the true, affinities, and it is not comparable with the final value.
+
+<TsneExplorer />
+
+The widget above runs the engine's exact t-SNE in the browser on 160 points for 500 iterations: early exaggeration of
+12 for the first 100 iterations, <Gloss name="learning-rate">learning rate</Gloss> 50, momentum 0.5 then 0.8. Scrubbing
+through the first 100 iterations shows each cluster contracting before the layout expands.
+
+## Worked example: heavy tails
+
+For a pair at embedding distance 1 the Student-t kernel is $1/2$ and the Gaussian $e^{-1} = 0.37$. At
 distance 3 they are $1/10$ and $1.2 \times 10^{-4}$. Placing a weakly related pair at distance 3 instead of 1 reduces
 its similarity 5-fold under the Student-t kernel, but about 3000-fold under the Gaussian.
 
@@ -129,8 +190,15 @@ t-SNE preserves neighbourhoods. Most other features of the plot are unreliable <
 - **Runs differ.** The cost is non-convex; different seeds give different layouts. Structure that appears across seeds
   and perplexities is trustworthy.
 
-In practice, reduce very high-dimensional data to about 50 dimensions with PCA first, which removes noise and speeds up
-the distance computations <Cite id="kobak2019" />.
+## In practice
+
+- **Preprocess.** Reduce very high-dimensional data to about 50 dimensions with PCA first, which removes noise and
+  speeds up the distance computations <Cite id="kobak2019" />.
+- **Defaults.** Perplexity 30, PCA initialisation, early exaggeration 12 for 250 iterations, a learning rate that grows
+  with $n$, and Barnes–Hut or FIt-SNE gradients above a few thousand points.
+- **Large data.** With hundreds of thousands of points, perplexity 30 makes each neighbourhood a tiny fraction of the
+  data, and clusters fragment. Kobak and Berens combine a perplexity of 30 with one of $n/100$, and use mild
+  exaggeration (about 4) throughout to keep large-scale structure <Cite id="kobak2019" />.
 
 ## Pitfalls
 

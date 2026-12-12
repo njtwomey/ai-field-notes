@@ -1,29 +1,21 @@
-import { useMemo } from 'react'
-import {
-  Annotation,
-  Bars,
-  call,
-  Curve,
-  Figure,
-  float,
-  formatNumber,
-  int,
-  Plot,
-  Plots,
-  Points,
-  Readout,
-  Segments,
-  useAxis,
-  useFigureState,
-  useStreamed,
-} from 'aifn-render'
-import { proportionInterval } from 'aifn-compute/probability/tests'
-import { type TypeIErrorStudy, type TypeITest } from 'aifn-methods/theory/algorithm-comparison'
-import { TESTS } from './equalLearners'
+import { useCallback, useMemo, useState } from 'react'
+import { cartesian, histogram, lines, referenceLines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, useJob, useTokens, type JobStage } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { proportionConfint } from 'omai-engine/stats/tests'
+import { contentStage } from '@/workers/stage'
+import { TESTS, TYPE_I_TESTS, type TypeIReplicate, type TypeITest } from './equalLearners'
+import type { ReplicatesInput } from './type-i-replicates.stage'
 
 const ALPHA = 0.05
+const ROOT = 'comparing/type-i'
+/** The study runs in this many blocks of data sets, one stage-worker run each, so the bars fill in as it goes. */
+const BLOCKS = 8
 const fmt = (v: number) => (Number.isFinite(v) ? formatNumber(Number(v.toPrecision(3))) : '—')
 const position = (key: TypeITest) => TESTS.findIndex((t) => t.key === key)
+const NO_ROWS: TypeIReplicate[] = []
+const BAR = 0.3
 
 type Props = {
   /** The tests drawn in the emphasis colour; the others are muted. */
@@ -32,115 +24,231 @@ type Props = {
   byRepeats?: boolean
 }
 
+/** Each test's rejection rate over the data sets run so far, and the naive and corrected rates by repeats. */
+function summarise(rows: readonly TypeIReplicate[], repeats: number) {
+  const count = rows.length
+  const rejections = Object.fromEntries(
+    TYPE_I_TESTS.map((t) => [t, rows.filter((r) => r.p[t] <= ALPHA).length]),
+  ) as Record<TypeITest, number>
+  const rs = Array.from({ length: repeats }, (_, i) => i + 1)
+  const share = (of: (r: TypeIReplicate) => number) => rows.filter((r) => of(r) <= ALPHA).length / count
+  return {
+    count,
+    rejections,
+    rs,
+    naive: rs.map((r) => share((row) => row.naiveByRepeats[r - 1])),
+    corrected: rs.map((r) => share((row) => row.correctedByRepeats[r - 1])),
+    trueDifference: rows.reduce((a, r) => a + r.trueDifference, 0) / count,
+  }
+}
+
 /**
  * How often six tests reject the null hypothesis at the 5% level when comparing two learners on simulated data sets
- * (`typeIErrorStudySteps`, streamed from the worker one data set at a time). With no handicap the learners are equally
- * good, so every rejection is a false positive.
+ * (`typeIErrorReplicate`, run in the stage worker a block of data sets at a time). With no handicap the learners are
+ * equally good, so every rejection is a false positive.
  */
 export function TypeIErrorRates({ highlight = [], byRepeats = false }: Props) {
-  const state = useFigureState({
-    n: int(100, { ge: 40, le: 400, suggestions: [60, 100, 200, 300], label: 'rows per data set n' }),
-    repeats: int(10, { ge: 1, le: 10, suggestions: [1, 5, 10], label: 'repeats r of 10-fold CV' }),
-    handicap: float(0, { ge: 0, le: 1, suggestions: [0, 0.3, 0.6], label: "noise on B's inputs" }),
-    replicates: int(40, { ge: 20, le: 1000, suggestions: [40, 100, 300], label: 'simulated data sets' }),
-  })
-  const { n, repeats, handicap, replicates } = state
-  const task = useMemo(
-    () =>
-      call<TypeIErrorStudy>(
-        'theory/algorithm-comparison/typeIErrorStudySteps',
-        call('foundation/random/stream', 'comparing/type-i'),
-        { n, repeats, handicap, replicates, alpha: ALPHA },
-      ),
-    [n, repeats, handicap, replicates],
-  )
-  const run = useStreamed(task)
-  const study = run.value
-  const view = useMemo(() => {
-    if (study === null) return null
-    const tests = TESTS.map((t) => {
-      const ci = proportionInterval(study.rejections[t.key], study.replicates)
-      return { ...t, rate: study.rates[t.key], lower: ci.lower, upper: ci.upper }
+  const t = useTokens()
+  const [n, setN] = useState(100)
+  const [repeats, setRepeats] = useState(10)
+  const [handicap, setHandicap] = useState(0)
+  const [replicates, setReplicates] = useState(40)
+  // The data sets done so far, of the study they were run for.
+  const [shown, setShown] = useState<{ repeats: number; rows: TypeIReplicate[] }>({ repeats, rows: NO_ROWS })
+  const stages = useMemo(() => {
+    const size = Math.ceil(replicates / BLOCKS)
+    const blocks: [number, number][] = []
+    for (let from = 0; from < replicates; from += size) blocks.push([from, Math.min(replicates, from + size)])
+    return blocks.map(([from, to]): JobStage => {
+      const block = contentStage<TypeIReplicate[] | undefined, TypeIReplicate[]>({
+        name: 'simulating',
+        module: 'comparing-learning-algorithms/_shared/type-i-replicates',
+        fn: 'replicates',
+        weight: to - from,
+        input: (prev): ReplicatesInput => ({ root: ROOT, n, repeats, handicap, from, to, done: prev ?? [] }),
+      })
+      return {
+        name: block.name,
+        weight: to - from,
+        run: async (prev: TypeIReplicate[] | undefined, ctx) => {
+          const rows = await block.run(prev, ctx)
+          if (!ctx.cancelled()) setShown({ repeats, rows })
+          return rows
+        },
+      }
     })
-    return {
-      tests,
-      rs: study.byRepeats.repeats,
-      naive: Array.from(study.byRepeats.naive),
-      corrected: Array.from(study.byRepeats.corrected),
-    }
-  }, [study])
-  const emphasised = (key: TypeITest) => highlight.length === 0 || highlight.includes(key)
-  const tests = view?.tests ?? []
-  const on = tests.filter((t) => emphasised(t.key))
-  const off = tests.filter((t) => !emphasised(t.key))
-  const tx = useAxis({ categories: TESTS.map((t) => t.axis) })
-  const ry = useAxis({ label: 'rejection rate at α = 0.05', range: [0, 1] })
-  const jx = useAxis({ label: 'repeats r of 10-fold CV (J = 10r splits)', integer: true, range: [1, 10] })
-  const jy = useAxis({ label: 'rejection rate at α = 0.05', range: [0, 1] })
-  const intervals = tests.map((t) => ({
-    from: [position(t.key), t.lower] as const,
-    to: [position(t.key), t.upper] as const,
-  }))
-  const testsPlot = (
-    <Plot x={tx} y={ry}>
-      {on.length > 0 && (
-        <Bars
-          name="rejection rate"
-          x={on.map((t) => position(t.key))}
-          y={on.map((t) => t.rate)}
-          slot={0}
-          width={0.6}
-          stale={run.running}
-        />
-      )}
-      {off.length > 0 && (
-        <Bars name="other tests" x={off.map((t) => position(t.key))} y={off.map((t) => t.rate)} muted width={0.6} />
-      )}
-      {intervals.length > 0 && <Segments name="95% interval (Wilson)" segments={intervals} width={2} />}
-      <Annotation y={ALPHA} text="nominal 5%" dashed emphasis />
-    </Plot>
+  }, [n, repeats, handicap, replicates])
+  const job = useJob<TypeIReplicate[]>({ stages, inputs: [stages] })
+  const running = job.phase === 'running'
+  const study = useMemo(() => (shown.rows.length === 0 ? null : summarise(shown.rows, shown.repeats)), [shown])
+  const tests = useMemo(
+    () =>
+      study === null
+        ? []
+        : TESTS.map((test) => {
+            // The 95% Wilson interval of the rejection rate.
+            const k = study.rejections[test.key]
+            const [lower, upper] = proportionConfint(k, study.count).interval ?? [NaN, NaN]
+            return { ...test, rate: k / study.count, lower, upper }
+          }),
+    [study],
   )
-  const progress = study === null ? '—' : `${study.replicates} of ${replicates}${run.running ? ', running' : ''}`
+  const emphasised = useCallback((key: TypeITest) => highlight.length === 0 || highlight.includes(key), [highlight])
+  const on = tests.filter((test) => emphasised(test.key))
+  const buildTests = useCallback(
+    (fig: Figure) => {
+      const off = tests.filter((test) => !emphasised(test.key))
+      const bars = (set: typeof tests, name: string, colour: string, opacity: number) =>
+        set.length === 0
+          ? []
+          : [
+              histogram(
+                set.map((test) => position(test.key)),
+                {
+                  bins: set.flatMap((test) => [position(test.key) - BAR, position(test.key) + BAR]),
+                  weights: set.map((test) => test.rate),
+                  name,
+                  colour,
+                  opacity,
+                },
+              ),
+            ]
+      return cartesian(
+        [
+          ...bars(on, 'rejection rate', t.tab0, running ? 0.4 : 0.85),
+          ...bars(off, 'other tests', t.muted, 0.6),
+          ...(tests.length === 0
+            ? []
+            : [
+                lines([
+                  {
+                    name: '95% interval (Wilson)',
+                    x: tests.flatMap((test) => [position(test.key), position(test.key), NaN]),
+                    y: tests.flatMap((test) => [test.lower, test.upper, NaN]),
+                    colour: t.muted,
+                    width: 2,
+                  },
+                ]),
+              ]),
+          referenceLines({ y: [{ value: ALPHA, label: 'nominal 5%' }] }, { colour: t.fg, dash: 'dashed' }),
+        ],
+        {
+          figure: fig,
+          x: {
+            limits: [-0.5, TESTS.length - 0.5],
+            ticks: { interval: 1 },
+            format: (v) => (Number.isInteger(v) ? (TESTS[v]?.axis ?? '') : ''),
+          },
+          y: { label: 'rejection rate at α = 0.05', limits: [0, 1] },
+        },
+      )
+    },
+    [tests, on, emphasised, running, t],
+  )
+  const buildRepeats = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          ...(study === null
+            ? []
+            : [
+                lines([
+                  {
+                    name: 'paired t (naive)',
+                    x: study.rs,
+                    y: study.naive,
+                    colour: t.tab1,
+                    markers: true,
+                    opacity: running ? 0.4 : 1,
+                  },
+                  {
+                    name: 'corrected resampled t',
+                    x: study.rs,
+                    y: study.corrected,
+                    colour: t.tab0,
+                    markers: true,
+                    opacity: running ? 0.4 : 1,
+                  },
+                ]),
+              ]),
+          referenceLines({ y: [{ value: ALPHA, label: 'nominal 5%' }] }, { colour: t.fg, dash: 'dashed' }),
+        ],
+        {
+          figure: fig,
+          x: { label: 'repeats r of 10-fold CV (J = 10r splits)', limits: [1, 10], ticks: { interval: 1 } },
+          y: { label: 'rejection rate at α = 0.05', limits: [0, 1] },
+        },
+      ),
+    [study, running, t],
+  )
+  const progress =
+    study === null ? (running ? 'running' : '—') : `${study.count} of ${replicates}${running ? ', running' : ''}`
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="False positives when comparing two learners"
-      state={state}
-      caption={`Each simulated data set has n rows of two standard-normal inputs, labelled 1 when the radius plus noise exceeds its median, so the class boundary is a circle. Learner A is a depth-4 decision tree on the inputs; learner B is the same tree on the inputs rotated by 45°. A circle looks the same after rotation, so the two learners have equal expected accuracy and every rejection is a false positive. The tests are McNemar's test on a random hold-out third; the paired t-test on one 10-fold cross-validation and on r repeats of it (r×10-fold); the corrected resampled t-test on the r repeats; and Dietterich's 5×2cv t-test and Alpaydın's combined F test. Each bar is the share of data sets on which a test rejects at the 5% level, with a 95% Wilson interval for that share; a valid test sits at or below the dashed line. The simulation runs in the background and the bars fill in one data set at a time. ${byRepeats ? 'The second panel repeats 10-fold cross-validation r times and tests the J = 10r differences: the naive paired t-test rejects more often the more splits it is given, while the corrected test stays put. ' : ''}Adding noise to B's inputs makes B worse, so the bars then measure power.`}
-      readouts={{
-        'simulated data sets': <Readout label="done" value={progress} />,
-        'expected accuracy, A minus B': (
-          <Readout
-            label="average over data sets, on fresh data"
-            value={study === null ? '—' : fmt(study.trueDifference)}
+      caption={`Each simulated data set has n rows of two standard-normal inputs, labelled 1 when the radius plus noise exceeds its median, so the class boundary is a circle. Learner A is a depth-4 decision tree on the inputs; learner B is the same tree on the inputs rotated by 45°. A circle looks the same after rotation, so the two learners have equal expected accuracy and every rejection is a false positive. The tests are McNemar's test on a random hold-out third; the paired t-test on one 10-fold cross-validation and on r repeats of it (r×10-fold); the corrected resampled t-test on the r repeats; and Dietterich's 5×2cv t-test and Alpaydın's combined F test. Each bar is the share of data sets on which a test rejects at the 5% level, with a 95% Wilson interval for that share; a valid test sits at or below the dashed line. The simulation runs in the background and the bars fill in a few data sets at a time. ${byRepeats ? 'The second panel repeats 10-fold cross-validation r times and tests the J = 10r differences: the naive paired t-test rejects more often the more splits it is given, while the corrected test stays put. ' : ''}Adding noise to B's inputs makes B worse, so the bars then measure power.`}
+      controls={
+        <>
+          <NumberField
+            label="rows per data set n"
+            value={n}
+            onChange={setN}
+            min={40}
+            max={400}
+            integer
+            ladder={[60, 100, 200, 300]}
+            slider={false}
           />
-        ),
-        'rejection rate': (
-          <>
-            {on.map((t) => (
-              <Readout key={t.key} label={t.label} value={fmt(t.rate)} />
-            ))}
-          </>
-        ),
-      }}
+          <NumberField
+            label="repeats r of 10-fold CV"
+            value={repeats}
+            onChange={setRepeats}
+            min={1}
+            max={10}
+            integer
+            ladder={[1, 5, 10]}
+            slider={false}
+          />
+          <NumberField
+            label="noise on B's inputs"
+            value={handicap}
+            onChange={setHandicap}
+            min={0}
+            max={1}
+            ladder={[0, 0.3, 0.6]}
+            slider={false}
+          />
+          <NumberField
+            label="simulated data sets"
+            value={replicates}
+            onChange={setReplicates}
+            min={20}
+            max={1000}
+            integer
+            ladder={[40, 100, 300]}
+            slider={false}
+          />
+        </>
+      }
+      readouts={[
+        { label: 'simulated data sets done', value: progress },
+        {
+          label: 'expected accuracy, A minus B (average over data sets, on fresh data)',
+          value: study === null ? '—' : fmt(study.trueDifference),
+        },
+        ...on.map((test) => ({ label: `rejection rate, ${test.label}`, value: fmt(test.rate) })),
+      ]}
     >
       {byRepeats ? (
-        <Plots cols={2}>
-          {testsPlot}
-          <Plot x={jx} y={jy}>
-            {view && (
-              <>
-                <Curve name="paired t (naive)" x={view.rs} y={view.naive} slot={1} stale={run.running} />
-                <Points name="paired t (naive)" x={view.rs} y={view.naive} slot={1} size={5} />
-                <Curve name="corrected resampled t" x={view.rs} y={view.corrected} slot={0} stale={run.running} />
-                <Points name="corrected resampled t" x={view.rs} y={view.corrected} slot={0} size={5} />
-              </>
-            )}
-            <Annotation y={ALPHA} text="nominal 5%" dashed emphasis />
-          </Plot>
-        </Plots>
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <ResponsiveChart className="min-w-0" aspect={360 / 280} build={buildTests} />
+          <ResponsiveChart className="min-w-0" aspect={360 / 280} build={buildRepeats} />
+        </div>
       ) : (
-        testsPlot
+        <ResponsiveChart aspect={720 / 280} narrowAspect={1.3} build={buildTests} />
       )}
-    </Figure>
+    </FigureFrame>
   )
 }

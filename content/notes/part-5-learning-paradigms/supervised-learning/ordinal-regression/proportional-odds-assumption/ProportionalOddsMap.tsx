@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
-import { choice, Figure, formatNumber, Readout, useFigureState } from 'aifn-render'
+import { FigureFrame, Select, useParams, type ReadoutItem } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
 import { MAP_CAPTION, negativeShare } from '../_shared/mapText'
 import { OrdinalDataControls } from '../_shared/OrdinalDataControls'
 import { OrdinalMap } from '../_shared/OrdinalMap'
@@ -9,9 +10,9 @@ import { useGrid, useOrdinalData } from '../_shared/useOrdinalData'
 import { brantTest } from './brantMulti'
 
 type Fit = 'proportional' | 'separate'
-const FITS = [
-  { value: 'proportional' as const, label: 'proportional odds (one slope vector)' },
-  { value: 'separate' as const, label: 'separate slopes per split' },
+const FITS: { value: Fit; label: string }[] = [
+  { value: 'proportional', label: 'proportional odds (one slope vector)' },
+  { value: 'separate', label: 'separate slopes per split' },
 ]
 const MODEL = { proportional: 'cumulative-logit', separate: 'binary-decomposition' } as const
 
@@ -22,10 +23,8 @@ const MODEL = { proportional: 'cumulative-logit', separate: 'binary-decompositio
 export function ProportionalOddsMap() {
   const { spec, setSpec, resolution, setResolution, fill, setFill } = useOrdinalData({ shape: 'linear' })
   const [query, setQuery] = useState<Point>([0, 1.5])
-  const state = useFigureState({
-    which: choice<Fit>(FITS, 'proportional', { label: 'fit' }),
-  })
-  const { fitted, data: d, fitting } = useFit(spec, MODEL[state.which])
+  const { values, set } = useParams({ which: 'proportional' as Fit })
+  const { fitted, data: d, fitting } = useFit(spec, MODEL[values.which])
   const grid = useGrid(d.range, resolution)
 
   const brant = useMemo(() => brantTest(d.train.x, d.train.y, d.k), [d])
@@ -43,13 +42,30 @@ export function ProportionalOddsMap() {
     [d, grid],
   )
 
+  const readouts: ReadoutItem[] = [
+    ...(fitting ? [{ label: 'fitting', value: '…' }] : []),
+    { label: `Brant χ² (${brant.df} df)`, value: formatNumber(brant.chi2) },
+    { label: 'p-value', value: brant.p < 1e-4 ? '< 0.0001' : formatNumber(brant.p) },
+    {
+      label: 'MAE, proportional / separate',
+      value: `${formatNumber(metrics.proportional.mae)} / ${formatNumber(metrics.separate.mae)}`,
+    },
+    {
+      label: 'QWK, proportional / separate',
+      value: `${formatNumber(metrics.proportional.qwk)} / ${formatNumber(metrics.separate.qwk)}`,
+    },
+    { label: 'plane with crossing splits (separate)', value: formatNumber(crossing) },
+  ]
+
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Proportional odds on shared data"
-      state={state}
       caption={`Proportional odds fits one slope vector for every cumulative split, so its class boundaries are parallel lines. The alternative fits a separate logistic regression to each split y > k, the fits Brant's test compares; their boundaries can tilt and cross, and where they cross a class probability is negative. On the linear data the test does not reject; on the arc and the spiral it rejects decisively. ${MAP_CAPTION} Metrics are computed on ${TEST_PER_CLASS} held-out points per class.`}
       controls={
         <>
+          <Select label="fit" value={values.which} options={FITS} onChange={(v) => set({ which: v })} />
           <OrdinalDataControls
             spec={spec}
             setSpec={setSpec}
@@ -60,24 +76,9 @@ export function ProportionalOddsMap() {
           />
         </>
       }
-      readouts={
-        <>
-          {fitting && <Readout label="fitting" value="…" />}
-          <Readout label={`Brant χ² (${brant.df} df)`} value={formatNumber(brant.chi2)} />
-          <Readout label="p-value" value={brant.p < 1e-4 ? '< 0.0001' : formatNumber(brant.p)} />
-          <Readout
-            label="MAE, proportional / separate"
-            value={`${formatNumber(metrics.proportional.mae)} / ${formatNumber(metrics.separate.mae)}`}
-          />
-          <Readout
-            label="QWK, proportional / separate"
-            value={`${formatNumber(metrics.proportional.qwk)} / ${formatNumber(metrics.separate.qwk)}`}
-          />
-          <Readout label="plane with crossing splits (separate)" value={formatNumber(crossing)} />
-        </>
-      }
+      readouts={readouts}
     >
       <OrdinalMap fitted={fitted} data={d} resolution={resolution} fill={fill} query={query} setQuery={setQuery} />
-    </Figure>
+    </FigureFrame>
   )
 }

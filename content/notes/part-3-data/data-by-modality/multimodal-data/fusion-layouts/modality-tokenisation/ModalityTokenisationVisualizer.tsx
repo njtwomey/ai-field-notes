@@ -1,37 +1,30 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+
+type Mode = 'token_rate_imbalance' | 'rvq_codebook_levels' | 'patch_size_scaling'
+
+const MODES: { value: Mode; label: string }[] = [
+  {
+    value: 'token_rate_imbalance',
+    label: 'Multimodal Sequence Imbalance: Tokens per Second Across Modalities (Dosovitskiy 2021)',
+  },
+  {
+    value: 'rvq_codebook_levels',
+    label: 'Neural Audio Codec (EnCodec): Residual VQ Stages M vs SNR & Bitrate (Défossez 2022)',
+  },
+  {
+    value: 'patch_size_scaling',
+    label: 'Patch Tokenisation (ViT / PatchTST): Patch Size P vs Sequence Length N (Nie 2023)',
+  },
+]
 
 export function ModalityTokenisationVisualizer() {
-  const state = useFigureState({
-    mode: choice<'token_rate_imbalance' | 'rvq_codebook_levels' | 'patch_size_scaling'>(
-      [
-        {
-          value: 'token_rate_imbalance',
-          label: 'Multimodal Sequence Imbalance: Tokens per Second Across Modalities (Dosovitskiy 2021)',
-        },
-        {
-          value: 'rvq_codebook_levels',
-          label: 'Neural Audio Codec (EnCodec): Residual VQ Stages M vs SNR & Bitrate (Défossez 2022)',
-        },
-        {
-          value: 'patch_size_scaling',
-          label: 'Patch Tokenisation (ViT / PatchTST): Patch Size P vs Sequence Length N (Nie 2023)',
-        },
-      ],
-      'token_rate_imbalance',
-      { label: 'multimodal tokenisation' },
-    ),
-    param1: slider(1, 10, 4, {
-      step: 1,
-      label: 'sequence duration T (s) / RVQ stages M / image resolution scale (x224)',
-    }),
-    param2: slider(8, 32, 16, {
-      step: 4,
-      label: 'patch size P (pixels) / audio framerate / quantization bits',
-    }),
-  })
+  const tk = useTokens()
+  const { values, set } = useParams({ mode: 'token_rate_imbalance' as Mode, param1: 4, param2: 16 })
 
-  const { mode, param1, param2 } = state
+  const { mode, param1, param2 } = values
 
   const results = useMemo(() => {
     if (mode === 'token_rate_imbalance') {
@@ -130,53 +123,85 @@ export function ModalityTokenisationVisualizer() {
     }
   }, [mode, param1, param2])
 
-  const axisX = useAxis({ label: results.axisXLabel, range: results.xRange })
-  const axisY = useAxis({ label: results.axisYLabel, range: results.yRange })
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name:
+                mode === 'token_rate_imbalance'
+                  ? 'Audio Codec EnCodec Token Stream (tokens)'
+                  : mode === 'rvq_codebook_levels'
+                    ? 'Reconstruction Perceptual SNR (dB)'
+                    : 'Standard Resolution (224×224) Patch Token Count',
+              x: results.x,
+              y: results.y1,
+              colour: tk.tab0,
+              width: 2.5,
+            },
+          ]),
+          lines([
+            {
+              name:
+                mode === 'token_rate_imbalance'
+                  ? 'Raw Video 15fps ViT Patch Stream (tokens)'
+                  : mode === 'rvq_codebook_levels'
+                    ? 'Transmission Bitrate Metric (Scaled kbps)'
+                    : 'High Resolution (448×448) Patch Token Count',
+              x: results.x,
+              y: results.y2,
+              colour: tk.tab1,
+              dash: 'dashed',
+              width: 2.0,
+            },
+          ]),
+          points([{ name: 'Evaluated Regimes', x: results.x, y: results.y1, colour: tk.tab0, size: 7 }]),
+        ],
+        {
+          figure: fig,
+          title: 'Sequence Length and Compression Trade-Offs Across Modalities',
+          x: { label: results.axisXLabel, limits: results.xRange },
+          y: { label: results.axisYLabel, limits: results.yRange },
+        },
+      ),
+    [results, tk, mode],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Modality Tokenisation: Token Rates, Residual VQ Codebooks, and Patch Partitioning"
-      state={state}
-      hoverReadout={false}
-      readouts={
+      controls={
         <>
-          <Readout label="Tokenisation Config" value={results.stat1} />
-          <Readout label="Primary Rate / Scale" value={results.stat2} />
-          <Readout label="Target Dimension / Quality" value={results.stat3} />
-          <Readout label="Multimodal Insight" value={results.insight} />
+          <Select label="multimodal tokenisation" value={mode} options={MODES} onChange={(v) => set({ mode: v })} />
+          <NumberField
+            label="sequence duration T (s) / RVQ stages M / image resolution scale (x224)"
+            value={param1}
+            onChange={(v) => set({ param1: v })}
+            min={1}
+            max={10}
+            step={1}
+          />
+          <NumberField
+            label="patch size P (pixels) / audio framerate / quantization bits"
+            value={param2}
+            onChange={(v) => set({ param2: v })}
+            min={8}
+            max={32}
+            step={4}
+          />
         </>
       }
+      readouts={[
+        { label: 'Tokenisation Config', value: results.stat1 },
+        { label: 'Primary Rate / Scale', value: results.stat2 },
+        { label: 'Target Dimension / Quality', value: results.stat3 },
+        { label: 'Multimodal Insight', value: results.insight },
+      ]}
     >
-      <Plot x={axisX} y={axisY} title="Sequence Length and Compression Trade-Offs Across Modalities">
-        <Curve
-          name={
-            mode === 'token_rate_imbalance'
-              ? 'Audio Codec EnCodec Token Stream (tokens)'
-              : mode === 'rvq_codebook_levels'
-                ? 'Reconstruction Perceptual SNR (dB)'
-                : 'Standard Resolution (224×224) Patch Token Count'
-          }
-          x={results.x}
-          y={results.y1}
-          slot={0}
-          width={2.5}
-        />
-        <Curve
-          name={
-            mode === 'token_rate_imbalance'
-              ? 'Raw Video 15fps ViT Patch Stream (tokens)'
-              : mode === 'rvq_codebook_levels'
-                ? 'Transmission Bitrate Metric (Scaled kbps)'
-                : 'High Resolution (448×448) Patch Token Count'
-          }
-          x={results.x}
-          y={results.y2}
-          slot={1}
-          dashed
-          width={2.0}
-        />
-        <Points name="Evaluated Regimes" x={results.x} y={results.y1} slot={0} size={7} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={720 / 280} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

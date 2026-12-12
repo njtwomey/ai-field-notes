@@ -2,27 +2,158 @@
 title: 'Gradient conflict in multi-task learning'
 kind: technique
 summary: 'Tasks sharing a network can have gradients that point in conflicting directions or differ in scale by orders of magnitude. Loss weighting (uncertainty weighting, GradNorm) balances scales; PCGrad projects away conflicting components, and MGDA finds a common descent direction.'
-tags: [multi-task-learning, optimisation, deep-learning]
-aliases: ['PCGrad', 'gradient surgery', 'GradNorm', 'uncertainty weighting', 'MGDA', 'multiple-gradient descent algorithm', 'CAGrad']
+tags: [multi-task-learning, optimisation, deep-learning, worked-example]
+aliases: ['PCGrad', 'gradient surgery', 'GradNorm', 'uncertainty weighting', 'MGDA', 'multiple-gradient descent algorithm', 'CAGrad', 'multi-task optimisation']
 requires: [multi-task-learning, gradient-descent]
-related: [negative-transfer]
-references: []
-status: stub
-updated: 2026-10-17
+related: [negative-transfer, quadratic-programming, multi-objective-bayesian-optimisation, model-agnostic-meta-learning]
+references: [yu2020pcgrad, kendall2018, chen2018gradnorm, desideri2012mgda, sener2018mgda, liu2021cagrad, xin2022mto, kurin2022unitary, standley2020]
+status: draft
+updated: 2026-12-11
 ---
 
+import { GradientSurgery } from './GradientSurgery'
+
 <Definition>
-To be written.
+In <NoteLink to="multi-task-learning" /> with shared parameters $\thetavec$ and task losses $L_1, \dots, L_T$, the task
+gradients $\gvec_t = \nabla_{\thetavec} L_t(\thetavec)$ **conflict** when $\gvec_s\transpose \gvec_t < 0$ for some pair,
+and are **imbalanced** when their norms differ by orders of magnitude. Methods for gradient conflict replace the summed
+gradient $\sum_t \gvec_t$ by another combination: weights that balance scales (uncertainty weighting, GradNorm), a
+projection that removes conflicting components (PCGrad), or the minimum-norm point of the gradients' convex hull, which
+decreases every loss at once (MGDA).
 </Definition>
 
 ## Problem
 
+Multi-task training usually minimises a weighted sum $\sum_t \lambda_t L_t$ by gradient descent, which steps along
+$-\sum_t \lambda_t \gvec_t$. Two things go wrong with the plain sum.
+
+- **Conflict.** If $\gvec_1\transpose \gvec_2 < 0$, part of each gradient undoes the other. A step along the sum can
+  increase one task's loss: to first order a step $-\eta \dvec$ changes $L_t$ by $-\eta \gvec_t\transpose \dvec$, which
+  is positive whenever $\gvec_t\transpose \dvec < 0$.
+- **Imbalance.** If $\norm{\gvec_1} \gg \norm{\gvec_2}$, the sum is nearly $\gvec_1$ and task 2 is ignored. Losses in
+  different units, such as a depth error in metres beside a cross-entropy in nats, give imbalances of $100$ times or
+  more.
+
+Both are forms of <NoteLink to="negative-transfer" /> between tasks, caused by the optimiser rather than by the tasks
+being unrelated. Yu et al. argue that the damaging case is the combination of conflicting directions, very different
+magnitudes and high curvature along the summed direction <Cite id="yu2020pcgrad" />.
+
 ## Mechanism
+
+### Loss weighting
+
+**Uncertainty weighting** treats each regression loss as the negative log-likelihood of a Gaussian with a learnt noise
+scale $\sigma_t > 0$ <Cite id="kendall2018" />. For a squared-error loss $L_t$, the objective is
+$$
+\sum_{t=1}^{T} \paren{\frac{1}{2\sigma_t^2} L_t + \log \sigma_t} .
+$$
+Setting the derivative in $\sigma_t$ to zero, $-L_t / \sigma_t^3 + 1 / \sigma_t = 0$, gives $\sigma_t^2 = L_t$, so at
+the optimum each task's weight is $1 / (2 L_t)$ and every weighted loss equals $\frac{1}{2}$. The $\log \sigma_t$ term
+stops the weights from collapsing to zero. Uncertainty weighting equalises losses, not gradients.
+
+**GradNorm** equalises gradient norms on the shared layer <Cite id="chen2018gradnorm" />. Write $G_t = \norm{\nabla_{\Wmat}
+\lambda_t L_t}$ for the norm of task $t$'s weighted gradient with respect to the last shared weights $\Wmat$, $\bar G$
+for the mean of the $G_t$, and $r_t = \tilde L_t / \overline{\tilde L}$ for task $t$'s relative inverse training rate,
+where $\tilde L_t = L_t(\text{now}) / L_t(\text{start})$. GradNorm updates the weights $\lambda_t$ by gradient descent
+on $\sum_t \abs{G_t - \bar G\, r_t^{a}}$, treating the targets as constants, and renormalises them to sum to $T$. The
+exponent $a \geq 0$ sets how strongly slow tasks are boosted.
+
+### PCGrad
+
+PCGrad, or **gradient surgery**, edits the gradients before summing them <Cite id="yu2020pcgrad" />. For each task $i$,
+and for each other task $j$ in random order, if $\gvec_i\transpose \gvec_j < 0$, replace $\gvec_i$ by its projection
+onto the normal plane of $\gvec_j$:
+$$
+\gvec_i \leftarrow \gvec_i - \frac{\gvec_i\transpose \gvec_j}{\norm{\gvec_j}^2} \gvec_j .
+$$
+The update is the sum of the projected gradients. After projection, $\gvec_i$ is orthogonal to $\gvec_j$, so the part of
+task $i$'s step that would raise task $j$'s loss to first order is gone. Non-conflicting gradients are left unchanged,
+and so is their scale: PCGrad addresses direction, not imbalance.
+
+### MGDA
+
+The **multiple-gradient descent algorithm** looks for a direction that decreases every loss at once
+<Cite id="desideri2012mgda" />. It takes the point of minimum norm in the convex hull of the gradients,
+$$
+\dvec = \sum_{t=1}^{T} \lambda_t^* \gvec_t, \qquad
+\lambdavec^* = \argmin_{\lambdavec \in \Delta^{T-1}} \norm{\sum_{t=1}^{T} \lambda_t \gvec_t}^2 ,
+$$
+where $\Delta^{T-1}$ is the probability simplex, $\lambda_t \geq 0$ and $\sum_t \lambda_t = 1$. This is a
+<NoteLink to="quadratic-programming">quadratic program</NoteLink> in $T$ variables with the Gram matrix $\gvec_s\transpose
+\gvec_t$ as its quadratic term.
+
+The optimality condition gives the key property. At the minimiser, moving weight towards any task $t$ cannot shorten
+$\dvec$, so $\gvec_t\transpose \dvec \geq \norm{\dvec}^2$ for every $t$, with equality for every task with
+$\lambda_t^* > 0$. Hence a step along $-\dvec$ decreases every loss to first order whenever $\dvec \neq \zeros$. If
+$\dvec = \zeros$, some convex combination of the gradients vanishes, no direction improves every task, and $\thetavec$
+is **Pareto stationary**. For two tasks the weight has a closed form,
+$$
+\lambda_1^* = \text{clip}_{[0, 1]}\paren{\frac{(\gvec_2 - \gvec_1)\transpose \gvec_2}{\norm{\gvec_1 - \gvec_2}^2}} .
+$$
+Sener and Koltun made MGDA practical for deep networks by computing it on the gradients of a shared representation, one
+backward pass per task through the heads only <Cite id="sener2018mgda" />.
+
+The min-norm point favours small gradients: the shortest vector in the hull lies near the shorter gradient. MGDA
+therefore leans towards the task that is already nearly solved, which can be the opposite of what imbalance needs.
+**CAGrad** interpolates: it maximises the worst-case decrease $\min_t \gvec_t\transpose \dvec$ over directions within a
+ball of radius $c \norm{\bar\gvec}$ around the average gradient $\bar\gvec$, so $c = 0$ gives plain averaging and large
+$c$ approaches MGDA <Cite id="liu2021cagrad" />.
 
 ## Worked example
 
+Two tasks have gradients $\gvec_1 = (2, 0)$ and $\gvec_2 = (-1, 1)$ at the current parameters. Their inner product is
+$-2$, and $\cos(\gvec_1, \gvec_2) = -2 / (2 \sqrt{2}) = -0.71$, so they conflict.
+
+1. **Sum.** $\dvec = (1, 1)$. Then $\gvec_1\transpose \dvec = 2$ and $\gvec_2\transpose \dvec = 0$: the step lowers task
+   1's loss and leaves task 2's unchanged to first order.
+2. **PCGrad.** Project $\gvec_1$ off $\gvec_2$: $\gvec_1 - \frac{-2}{2}\gvec_2 = (2, 0) + (-1, 1) = (1, 1)$. Project
+   $\gvec_2$ off $\gvec_1$: $\gvec_2 - \frac{-2}{4}\gvec_1 = (-1, 1) + (1, 0) = (0, 1)$. The update is $\dvec = (1, 2)$,
+   with $\gvec_1\transpose \dvec = 2$ and $\gvec_2\transpose \dvec = 1$: both losses decrease.
+3. **MGDA.** $\gvec_1 - \gvec_2 = (3, -1)$ has squared norm $10$, and
+   $(\gvec_2 - \gvec_1)\transpose \gvec_2 = 3 + 1 = 4$, so $\lambda_1^* = 0.4$ and
+   $\dvec = 0.4 (2, 0) + 0.6 (-1, 1) = (0.2, 0.6)$. Both inner products equal $\norm{\dvec}^2 = 0.4$: MGDA decreases
+   both losses at the same first-order rate.
+
+The figure repeats this calculation for gradients you drag, and runs each rule on two quadratic tasks
+$L_1 = \frac{1}{2} s \norm{\thetavec - \cvec_1}^2$ and $L_2 = \frac{1}{2} \norm{\thetavec - \cvec_2}^2$, whose Pareto
+set is the segment between the optima. With $s = 10$, summed gradients converge to the weighted mean
+$(10 \cvec_1 + \cvec_2) / 11$, close to task 1, and leave task 2 with a loss of $4.1$. PCGrad stops on the segment
+nearby, because once on it the projected gradients cancel. MGDA reaches the segment near task 2, with task 2's loss at
+$0.2$ and task 1's at $31.7$. All three end Pareto optimal; they pick different trade-offs.
+
+<GradientSurgery />
+
 ## Cost
+
+Every rule except loss weighting needs the $T$ task gradients separately, so a training step costs $T$ backward passes
+instead of one, and memory for $T$ gradient vectors of the shared parameters. PCGrad adds $O(T^2 P)$ for the pairwise
+projections over $P$ shared parameters. MGDA adds a quadratic program in $T$ variables; Sener and Koltun's version
+computes the gradients at the shared representation, so the extra backward passes stop at the task heads
+<Cite id="sener2018mgda" />. Uncertainty weighting costs $T$ extra scalars. GradNorm needs per-task gradient norms on
+one layer.
 
 ## Trade-offs
 
+- **Direction against scale.** PCGrad and MGDA act on directions; uncertainty weighting and GradNorm act on scales. A
+  problem with imbalanced, non-conflicting gradients needs weighting; conflict at similar scales needs projection or a
+  common descent direction.
+- **Which Pareto point.** All the methods reach some Pareto-stationary point. None chooses the trade-off the
+  application wants; that choice is a weighting, made explicitly or implicitly.
+- **Equal weighting is a strong baseline.** Two large studies found that, with tuned
+  <Gloss name="learning-rate">learning rates</Gloss> and standard regularisation, unweighted summation matched or beat
+  the specialised multi-task optimisers on common benchmarks, and that apparent gains often came from the regularising
+  effect of the methods rather than from resolving conflicts <Cite id="xin2022mto" /> <Cite id="kurin2022unitary" />.
+  Report it, tuned, beside any of the methods above.
+- **Task grouping.** Training conflicting tasks in separate networks avoids the problem rather than managing it
+  <Cite id="standley2020" />.
+
 ## Pitfalls
+
+- **Measuring conflict on noisy gradients.** Minibatch gradients of one task can have negative inner products with each
+  other. Conflict between tasks is meaningful only beyond that noise level.
+- **Losses in different units.** MGDA and PCGrad are not invariant to rescaling one loss; normalise the gradients or the
+  losses first, as Sener and Koltun discuss <Cite id="sener2018mgda" />.
+- **Cost in large models.** $T$ backward passes per step is often the dominant cost; computing surgery on a shared
+  representation or a subset of layers is the usual compromise.
+- **Uncertainty weighting on classification.** The derivation assumes a Gaussian likelihood. For cross-entropy losses
+  the same form is a heuristic.

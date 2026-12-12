@@ -1,5 +1,6 @@
-import { Diagram, Figure } from 'aifn-render'
-import type { DiagramSpec } from 'aifn-render'
+import { FigureFrame } from 'omai-render/react'
+import { Diagram } from '@/components/diagram/Diagram'
+import type { DiagramSpec } from '@/components/diagram/types'
 
 const hard: DiagramSpec = {
   unit: 34,
@@ -90,7 +91,10 @@ const soft: DiagramSpec = {
 /** Hard and soft parameter sharing, side by side. */
 export function SharingDiagram() {
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
+      exportFormats={[]}
       title="Hard and soft parameter sharing"
       caption="Left: hard sharing. Every task uses the same hidden layers and has its own output head, so the shared weights receive gradients from every task. Right: soft sharing. Each task has its own network, and a penalty pulls the weights of the networks towards one another."
     >
@@ -101,6 +105,6 @@ export function SharingDiagram() {
           ariaLabel="Soft sharing: three separate networks coupled by a penalty on the distance between their weights"
         />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

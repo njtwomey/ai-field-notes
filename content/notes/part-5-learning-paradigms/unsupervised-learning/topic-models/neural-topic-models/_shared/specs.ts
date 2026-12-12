@@ -1,6 +1,6 @@
 /** Architecture diagrams shared by the neural topic model notes. Style follows the VAE spec in specs/generative.ts. */
-import { merge, op, projector, reparam } from 'aifn-render'
-import type { DiagramEdge, DiagramNode, DiagramSpec } from 'aifn-render'
+import { merge, op, projector, reparam } from '@/components/diagram/components'
+import type { DiagramEdge, DiagramNode, DiagramSpec } from '@/components/diagram/types'
 
 export type NtmInput = 'bow' | 'combined' | 'contextual'
 export type NtmDecoder = 'nvdm' | 'mixture' | 'product' | 'etm'
@@ -88,5 +88,60 @@ export const bertopicSpec: DiagramSpec = {
   ],
   groups: [
     { id: 'geo', label: 'clustering in embedding space', tone: 0, dashed: true, around: ['emb', 'umap', 'hdb'] },
+  ],
+}
+
+/**
+ * The two ways a language model enters topic modelling. Top row: embed, cluster, then let the model name each cluster
+ * from its keywords and representative documents. Bottom row (TopicGPT): the model reads a sample and grows a topic
+ * list, the list is refined, and the model assigns every document.
+ */
+export const llmTopicSpec: DiagramSpec = {
+  nodes: [
+    { id: 'docs', x: 0, y: 2.8, w: 1.8, h: 0.9, label: 'documents' },
+    { id: 'emb', x: 3, y: 1.2, w: 2.4, h: 1, label: 'encoder\n$\\svec_d$', tone: 3 },
+    { id: 'clu', x: 6.1, y: 1.2, w: 2.4, h: 1, label: 'UMAP +\nHDBSCAN', tone: 0 },
+    { id: 'kw', x: 9.3, y: 1.2, w: 2.6, h: 1, label: 'keywords +\nrepresentative docs', tone: 1 },
+    { id: 'lab', x: 12.5, y: 1.2, w: 2.4, h: 1, label: 'LLM names\neach cluster', tone: 2 },
+    { id: 'out1', x: 15.4, y: 1.2, w: 1.9, h: 1, label: 'named\nclusters' },
+    { id: 'samp', x: 3, y: 4.4, w: 2.4, h: 1, label: 'random\nsample' },
+    { id: 'gen', x: 6.1, y: 4.4, w: 2.4, h: 1, label: 'LLM adds or\nreuses a topic', tone: 2 },
+    { id: 'ref', x: 9.3, y: 4.4, w: 2.6, h: 1, label: 'merge duplicates,\ndrop rare topics', tone: 2 },
+    { id: 'asg', x: 12.5, y: 4.4, w: 2.4, h: 1, label: 'LLM assigns\ndocument + quote', tone: 2 },
+    { id: 'out2', x: 15.4, y: 4.4, w: 1.9, h: 1, label: 'topic list,\nlabels' },
+  ],
+  edges: [
+    { from: 'docs:n', to: 'emb:w', via: [[0, 1.2]] },
+    { from: 'emb', to: 'clu' },
+    { from: 'clu', to: 'kw' },
+    { from: 'kw', to: 'lab' },
+    { from: 'lab', to: 'out1' },
+    { from: 'docs:s', to: 'samp:w', via: [[0, 4.4]] },
+    { from: 'samp', to: 'gen' },
+    { from: 'gen:s', to: 'gen', label: 'next document', dashed: true },
+    { from: 'gen', to: 'ref' },
+    { from: 'ref', to: 'asg' },
+    { from: 'asg', to: 'out2' },
+    {
+      from: 'docs:s',
+      to: 'asg:s',
+      via: [
+        [0, 6.6],
+        [12.5, 6.6],
+      ],
+      dashed: true,
+      label: 'every document',
+      labelPos: 0.75,
+    },
+  ],
+  groups: [
+    { id: 'g1', label: 'embed, cluster, label', tone: 0, dashed: true, around: ['emb', 'clu', 'kw', 'lab'] },
+    {
+      id: 'g2',
+      label: 'prompt, merge, assign (TopicGPT)',
+      tone: 2,
+      dashed: true,
+      around: ['samp', 'gen', 'ref', 'asg'],
+    },
   ],
 }

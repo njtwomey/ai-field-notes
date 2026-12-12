@@ -1,37 +1,33 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+
+type Mode = 'mean_variance' | 'batch_correction' | 'fdr_selection'
+
+const MODES: { value: Mode; label: string }[] = [
+  {
+    value: 'mean_variance',
+    label: 'Negative Binomial Dispersion: Var(Y) = μ + α·μ² vs VST Normalization (Love 2014)',
+  },
+  {
+    value: 'batch_correction',
+    label: 'Batch Effects: Uncorrected Confounding vs ComBat Empirical Bayes (Johnson 2007)',
+  },
+  {
+    value: 'fdr_selection',
+    label: 'p >> n Multi-Testing: Benjamini-Hochberg FDR vs Bonferroni (Benjamini 1995)',
+  },
+]
 
 export function OmicsTablesVisualizer() {
-  const state = useFigureState({
-    mode: choice<'mean_variance' | 'batch_correction' | 'fdr_selection'>(
-      [
-        {
-          value: 'mean_variance',
-          label: 'Negative Binomial Dispersion: Var(Y) = μ + α·μ² vs VST Normalization (Love 2014)',
-        },
-        {
-          value: 'batch_correction',
-          label: 'Batch Effects: Uncorrected Confounding vs ComBat Empirical Bayes (Johnson 2007)',
-        },
-        {
-          value: 'fdr_selection',
-          label: 'p >> n Multi-Testing: Benjamini-Hochberg FDR vs Bonferroni (Benjamini 1995)',
-        },
-      ],
-      'mean_variance',
-      { label: 'omics analysis' },
-    ),
-    param1: slider(1, 10, 4, {
-      step: 1,
-      label: 'dispersion scale α (x0.05) / batch shift delta / FDR target q (%)',
-    }),
-    param2: slider(10, 100, 50, {
-      step: 10,
-      label: 'sequencing depth factor (x10k reads) / sample count n / gene tests G (x100)',
-    }),
+  const { values, set } = useParams({
+    mode: 'mean_variance' as Mode,
+    param1: 4,
+    param2: 50,
   })
 
-  const { mode, param1, param2 } = state
+  const { mode, param1, param2 } = values
 
   const results = useMemo(() => {
     if (mode === 'mean_variance') {
@@ -147,53 +143,86 @@ export function OmicsTablesVisualizer() {
     }
   }, [mode, param1, param2])
 
-  const axisX = useAxis({ label: results.axisXLabel, range: results.xRange })
-  const axisY = useAxis({ label: results.axisYLabel, range: results.yRange })
+  const t = useTokens()
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name:
+                mode === 'mean_variance'
+                  ? 'Negative Binomial Raw Variance log10(Var)'
+                  : mode === 'batch_correction'
+                    ? 'Uncorrected Sample PC1 (Batch Dominated)'
+                    : 'Benjamini-Hochberg FDR Cutoff -log10(p)',
+              x: results.x,
+              y: results.y1,
+              colour: t.tab0,
+              width: 2.5,
+            },
+            {
+              name:
+                mode === 'mean_variance'
+                  ? 'Variance Stabilizing Transform (VST) Target'
+                  : mode === 'batch_correction'
+                    ? 'ComBat Corrected Sample PC1 (Biology Aligned)'
+                    : 'Bonferroni Strict FWER Cutoff -log10(p)',
+              x: results.x,
+              y: results.y2,
+              colour: t.tab1,
+              width: 2.0,
+              dash: 'dashed',
+            },
+          ]),
+          points([{ name: 'Evaluated Genes / Samples', x: results.x, y: results.y1, colour: t.tab0, size: 7 }]),
+        ],
+        {
+          figure: fig,
+          title: 'High-Dimensional Genomic Table Properties and Statistical Corrections',
+          x: { label: results.axisXLabel, limits: results.xRange },
+          y: { label: results.axisYLabel, limits: results.yRange },
+        },
+      ),
+    [results, mode, t],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Omics Tables: Count Dispersion, Batch Confounding, and Multiple Hypothesis Testing"
-      state={state}
-      hoverReadout={false}
-      readouts={
+      controls={
         <>
-          <Readout label="Analysis Regime" value={results.stat1} />
-          <Readout label="Raw Scale / Confounder" value={results.stat2} />
-          <Readout label="Corrected Metric" value={results.stat3} />
-          <Readout label="Statistical Insight" value={results.insight} />
+          <Select label="omics analysis" value={mode} options={MODES} onChange={(v) => set({ mode: v })} />
+          <NumberField
+            label="dispersion scale α (x0.05) / batch shift delta / FDR target q (%)"
+            value={param1}
+            onChange={(v) => set({ param1: v })}
+            min={1}
+            max={10}
+            step={1}
+            integer
+          />
+          <NumberField
+            label="sequencing depth factor (x10k reads) / sample count n / gene tests G (x100)"
+            value={param2}
+            onChange={(v) => set({ param2: v })}
+            min={10}
+            max={100}
+            step={10}
+            integer
+          />
         </>
       }
+      readouts={[
+        { label: 'Analysis Regime', value: results.stat1 },
+        { label: 'Raw Scale / Confounder', value: results.stat2 },
+        { label: 'Corrected Metric', value: results.stat3 },
+        { label: 'Statistical Insight', value: results.insight },
+      ]}
     >
-      <Plot x={axisX} y={axisY} title="High-Dimensional Genomic Table Properties and Statistical Corrections">
-        <Curve
-          name={
-            mode === 'mean_variance'
-              ? 'Negative Binomial Raw Variance log10(Var)'
-              : mode === 'batch_correction'
-                ? 'Uncorrected Sample PC1 (Batch Dominated)'
-                : 'Benjamini-Hochberg FDR Cutoff -log10(p)'
-          }
-          x={results.x}
-          y={results.y1}
-          slot={0}
-          width={2.5}
-        />
-        <Curve
-          name={
-            mode === 'mean_variance'
-              ? 'Variance Stabilizing Transform (VST) Target'
-              : mode === 'batch_correction'
-                ? 'ComBat Corrected Sample PC1 (Biology Aligned)'
-                : 'Bonferroni Strict FWER Cutoff -log10(p)'
-          }
-          x={results.x}
-          y={results.y2}
-          slot={1}
-          dashed
-          width={2.0}
-        />
-        <Points name="Evaluated Genes / Samples" x={results.x} y={results.y1} slot={0} size={7} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

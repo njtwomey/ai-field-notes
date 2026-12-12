@@ -5,24 +5,137 @@ summary: 'Dyna-Q learns a model of transitions and rewards from real steps and a
 tags: [reinforcement-learning, model-based, planning, worked-example]
 aliases: ['Dyna-Q', 'Dyna-Q+', 'Dyna architecture']
 requires: [q-learning, model-based-reinforcement-learning]
-related: [solving-a-maze, value-iteration]
-references: []
-status: stub
-updated: 2026-10-17
+related: [solving-a-maze, value-iteration, exploration-in-reinforcement-learning, count-based-exploration-and-intrinsic-motivation]
+references: [sutton1990, sutton1991, sutton2018, moore1993, janner2019]
+status: draft
+updated: 2026-12-05
 ---
 
+import { ChangingMaze } from './ChangingMaze'
+import { DynaDiagram } from './DynaDiagram'
+import { DynaMaze } from './DynaMaze'
+
 <Definition>
-To be written.
+**Dyna** is an architecture in which an agent learns a model of its environment from real experience and uses simulated
+experience from that model with the same update rule as real experience <Cite id="sutton1991" />. **Dyna-Q** is its
+tabular form with <NoteLink to="q-learning">Q-learning</NoteLink>. After every real step $(S, A, R, S')$ it updates
+$Q(S, A)$, records the outcome $(R, S')$ of $(S, A)$ in the model, and then makes $n$ **planning updates**: each picks a
+previously tried pair $(s, a)$ at random, reads its outcome $(r, s')$ from the model, and applies the Q-learning update
+
+$$
+Q(s, a) \leftarrow Q(s, a) + \alpha\brack{r + \gamma\max_{a'}Q(s', a') - Q(s, a)},
+$$
+
+with step size $\alpha \in (0, 1]$ and discount $\gamma \in [0, 1)$ <Cite id="sutton1990" />.
 </Definition>
 
 ## Problem
 
+A Q-learning update moves value one step backwards along a trajectory. In a maze that pays reward only at the goal, the
+first episode updates only the pair that entered the goal; the second episode extends the values one state further back,
+and so on. With a path of 14 steps, the goal's value needs about 14 episodes to reach the start, and each of those
+episodes wanders, because the values that would guide it are still zero.
+
+The agent has already seen the transitions it needs. It walked through every cell of the path in the first episode and
+knows where each move led. What it lacks is computation: its values have not yet been made consistent with what it
+knows. A model of the observed transitions lets it make them consistent without walking the maze again.
+
 ## Mechanism
+
+Dyna-Q interleaves three processes on one table of action values <Cite id="sutton2018" />:
+
+1. **Acting and direct learning.** Choose $A$ in $S$, ε-greedily with respect to $Q$, observe $R$ and $S'$, and update
+   $Q(S, A)$ by Q-learning.
+2. **Model learning.** Store $\text{Model}(S, A) \leftarrow (R, S')$. In a deterministic world, one stored outcome per
+   pair is the exact model of every pair tried.
+3. **Planning.** Repeat $n$ times: draw a pair $(s, a)$ uniformly from those in the model, read
+   $(r, s') = \text{Model}(s, a)$, and update $Q(s, a)$ by Q-learning.
+
+<DynaDiagram />
+
+Real and simulated transitions get identical updates. With $n = 0$ Dyna-Q is Q-learning. With $n$ planning steps, each
+real step is followed by $n$ sweeps of value along transitions the agent has already seen, so the goal's value spreads
+backwards through the model in the background while the agent acts. The planning updates are sampled one-step backups,
+the same backups that <NoteLink to="value-iteration">value iteration</NoteLink> applies to every state at once.
+
+<DynaMaze />
+
+**Dyna-Q+.** A model built from past outcomes is wrong once the environment changes, and Dyna-Q has no reason to retry
+an action whose modelled outcome is poor. Dyna-Q+ adds an
+<NoteLink to="exploration-in-reinforcement-learning">exploration bonus</NoteLink> to the modelled reward. If pair
+$(s, a)$ was last tried $\tau$ real steps ago, planning uses the reward $r + \kappa\sqrt\tau$ for a small $\kappa > 0$.
+Actions never tried from a visited state are planned as leading back to the same state with reward 0, so their bonus
+also grows <Cite id="sutton2018" />. The bonus makes the values of long-untried actions rise until the agent tries them,
+and a real try corrects the model.
+
+In Sutton and Barto's blocking maze, the gap in a wall moves after 1000 steps, cutting the learned path. In the shortcut
+maze, a shorter gap opens after 3000 steps while the long way stays open. Dyna-Q recovers in the blocking maze, because
+its old path stops paying and ε-greedy exploration eventually finds the new gap. It rarely finds the shortcut, because
+nothing about the long path tells it that its model of the wall is out of date.
+
+<ChangingMaze />
 
 ## Worked example
 
+A corridor has four cells $A \to B \to C \to G$. The move right from $A$, $B$ and $C$ goes one cell right; entering $G$
+pays 1 and ends the episode; every other step pays 0. Take $\alpha = 1$ and $\gamma = 0.9$, all values start at 0, and
+suppose the agent's first episode moves right three times. The question is how far back the goal's value reaches after
+that one episode.
+
+1. **Q-learning ($n = 0$).** The first two steps update $Q(A, \text{right}) = 0 + 0.9 \cdot 0 = 0$ and
+   $Q(B, \text{right}) = 0$, because the values ahead are still 0. The third step gives $Q(C, \text{right}) = 1$. After
+   one episode only $C$ knows about the goal. The second episode carries the value to $B$ ($0.9$) and the third to $A$
+   ($0.81$).
+2. **Dyna-Q's model after the episode.** It holds three entries: $(A, \text{right}) \to (0, B)$,
+   $(B, \text{right}) \to (0, C)$ and $(C, \text{right}) \to (1, G)$.
+3. **Planning after the last real step, $n = 2$.** Suppose the two draws are $(B, \text{right})$ and then
+   $(A, \text{right})$. The first gives $Q(B, \text{right}) = 0 + 0.9 \cdot \max_{a'}Q(C, a') = 0.9$. The second gives
+   $Q(A, \text{right}) = 0 + 0.9 \cdot 0.9 = 0.81$.
+4. **Result.** After one real episode, Dyna-Q's values are those Q-learning reaches after three. Draws in the other
+   order, $(A, \text{right})$ first, leave $Q(A, \text{right}) = 0$ until a later draw; uniform sampling gets there on
+   average, at the cost of wasted updates.
+
+The figure shows the same effect at scale. On the Dyna maze, with ε = 0.1, α = 0.1 and averages over five runs, the
+first episode takes about 750 steps for both agents, since there are no values yet. Q-learning's second episode still
+takes about 660 steps. Dyna-Q with $n = 50$ takes about 44 steps in its second episode and about 18 in its third, close
+to the shortest path of 14 plus exploration.
+
+**The Dyna-Q+ bonus.** With $\kappa = 0.001$, a pair untried for $\tau = 1000$ steps gets the bonus
+$0.001\sqrt{1000} \approx 0.032$ per planning update. In the shortcut maze with $\gamma = 0.95$, the goal is worth
+$0.95^{15} \approx 0.46$ at the start along the 16-step path and $0.95^{9} \approx 0.63$ along the 10-step shortcut. The
+bonus is small next to these values for most of the run, but it is added on every planning update along the untried
+pairs near the wall, and their values grow with the time since they were tried until the agent goes to look. In the
+figure's default setting ($n = 10$, five runs), Dyna-Q+ reaches the goal 343 times in 6000 steps against 275 for Dyna-Q.
+
 ## Cost
+
+Each real step costs one Q-learning update plus $n$ planning updates, each $O(\abs{\mathcal A})$ for the maximum over
+actions. The model stores at most one entry per state-action pair, $O(\abs{\mathcal S}\abs{\mathcal A})$ memory in a
+deterministic world; a stochastic world needs counts of next states or a sample buffer. Dyna-Q+ also stores the time
+each pair was last tried.
+
+The trade is between real steps and computation. In the maze, $n = 50$ uses 50 times the computation per real step of
+Q-learning and reaches a short path in a handful of episodes instead of dozens.
 
 ## Trade-offs
 
+- **Uniform sampling against prioritised planning.** Most uniformly drawn pairs have nothing new to propagate.
+  Prioritised sweeping updates pairs in order of how much their value would change, working backwards from states whose
+  value just changed, and needs far fewer updates for the same result <Cite id="moore1993" />.
+- **Last-outcome models against distribution models.** Storing one outcome per pair is exact only in deterministic
+  worlds. In a stochastic world, sample models (draw a stored outcome) or expected updates over the counted distribution
+  are needed.
+- **Tabular against learned models.** With function approximation, the model is a neural network and the planning
+  updates train a value network or policy on its predictions.
+  Model-based policy optimisation follows the
+  Dyna pattern with short model rollouts branched from real states, because errors of a learned model compound over long
+  rollouts <Cite id="janner2019" />.
+
 ## Pitfalls
+
+- **A model that stays wrong.** A pair whose modelled outcome is bad is never retried by a greedy planner, so a model
+  built before a change persists. Dyna-Q+ or another exploration bonus is needed in changing environments.
+- **Too large a bonus.** A large $\kappa$ makes the agent revisit old pairs instead of exploiting the path it knows,
+  which lowers reward in an environment that never changes.
+- **Planning on stale pairs.** Planning draws only from pairs already in the model, so it cannot discover new states;
+  exploration in the real environment still has to find them.

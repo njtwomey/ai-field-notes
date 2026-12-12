@@ -1,41 +1,35 @@
-import { useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  choice,
-  Curve,
-  Figure,
-  float,
-  formatNumber,
-  Handle,
-  int,
-  Plot,
-  Points,
-  Readout,
-  seriesLayers,
-  slider,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
-import { normal, stream, uniform } from 'aifn-compute/foundation/random'
+  DraggableLine,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  Select,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { Generator, keyFromPath } from 'omai-engine/random'
+import { item, softmax as softmaxOf, toFlat } from 'omai-engine/tensor'
+import { slotColour, useHeldRange } from '../../../_shared/charts'
 
 const WORDS = ['valve', 'tube', 'circuit', 'transistor', 'chip', 'software', 'network', 'data'] as const
 type Word = (typeof WORDS)[number]
 const V = WORDS.length
 const T = 12
 const SLICES = Array.from({ length: T }, (_, t) => t + 1)
+const WORD_OPTIONS = WORDS.map((w) => ({ value: w, label: w }))
 
-const softmax = (b: number[]) => {
-  const m = Math.max(...b)
-  const e = b.map((x) => Math.exp(x - m))
-  const s = e.reduce((a, c) => a + c, 0)
-  return e.map((x) => x / s)
-}
+const softmax = (b: number[]): number[] => toFlat(softmaxOf(b))
 
 /** Natural parameters of one "computing" topic over 12 slices: smooth trends plus a small seeded random walk. */
 function trueTopic(): number[][] {
-  const r = stream(7)
+  const r = new Generator(7)
   const walk = new Array<number>(V).fill(0)
   return SLICES.map((t) => {
-    for (let w = 0; w < V; w++) walk[w] += 0.08 * normal(r)
+    for (let w = 0; w < V; w++) walk[w] += 0.08 * item(r.normal([]))
     const trend = [
       1.6 - 0.3 * t,
       2 - 0.35 * t,
@@ -52,11 +46,11 @@ function trueTopic(): number[][] {
 
 /** Word counts per slice: N tokens drawn from the slice's topic. */
 function sampleCounts(p: number[][], n: number, seed: number): number[][] {
-  const r = stream(seed)
+  const r = new Generator(keyFromPath(0, seed))
   return p.map((pt) => {
     const c = new Array<number>(V).fill(0)
     for (let i = 0; i < n; i++) {
-      let u = uniform(r)
+      let u = item(r.uniform([]))
       let w = 0
       while (w < V - 1 && (u -= pt[w]) > 0) w++
       c[w]++
@@ -93,16 +87,8 @@ function smoothWord(obs: number[], obsVar: number[], s2: number): number[] {
 }
 
 export function TopicDrift() {
-  const state = useFigureState({
-    slice: slider(1, T, 4, { step: 1, label: 'time slice t' }),
-    tokens: int(60, { min: 10, max: 600, step: 10, label: 'tokens per slice N' }),
-    drift: float(0.3, { min: 0.02, max: 2, step: 0.02, label: 'drift standard deviation σ' }),
-    word: choice<Word>(
-      WORDS.map((w) => ({ value: w, label: w })),
-      'transistor',
-      { label: 'word' },
-    ),
-  })
+  const { values: state, set } = useParams({ slice: 4, tokens: 60, drift: 0.3, word: 'transistor' as Word })
+  const tk = useTokens()
   const wi = WORDS.indexOf(state.word)
 
   const truth = useMemo(() => trueTopic().map(softmax), [])
@@ -137,47 +123,139 @@ export function TopicDrift() {
       .map(([, w]) => WORDS[w])
       .join(', ')
 
-  const xAxis = useAxis({ label: 'time slice t', range: [1, T] })
-  const yAxis = useAxis({ label: 'p(word | topic, t)', range: [0, undefined], hold: 'union' })
-  const xAxis2 = useAxis({ label: 'time slice t', range: [1, T] })
-  const yAxis2 = useAxis({ label: `p(${state.word} | topic, t)`, range: [0, undefined], hold: 'union' })
-  return (
-    <Figure
-      title="A topic drifting across time slices"
-      state={state}
-      caption="One topic over 12 time slices. Left: the true word probabilities, softmax of natural parameters that follow a random walk. Right, for one word: the per-slice frequency among N tokens (points), the Kalman-smoothed estimate that the dynamic topic model's variational update computes (dashed), and the single static topic that LDA would fit to the pooled corpus (grey). With few tokens per slice the raw frequencies are noisy and smoothing borrows strength from neighbouring slices. A very small drift variance flattens the topic towards the static fit; a very large one reproduces the raw frequencies. Drag the slice line on either chart, or step it with the arrows."
+  const allTop = useHeldRange([0, Math.max(...truth.flat())])
+  const wordTop = useHeldRange([
+    0,
+    Math.max(...truth.map((p) => p[wi]), ...raw.map((p) => p[wi]), ...smoothed.map((p) => p[wi]), pooled[wi]),
+  ])
 
-      readouts={
-        <>
-          <Readout label={`top words at t = ${state.slice} (true)`} value={top(truth[t0])} />
-          <Readout label="top words (smoothed)" value={top(smoothed[t0])} />
-          <Readout label="mean abs. error, raw" value={formatNumber(mae((t, w) => raw[t][w]))} />
-          <Readout label="smoothed" value={formatNumber(mae((t, w) => smoothed[t][w]))} />
-          <Readout label="static" value={formatNumber(mae((_, w) => pooled[w]))} />
-        </>
-      }
-    >
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Plot x={xAxis} y={yAxis} height={300}>
-          {seriesLayers(
+  const buildAll = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines(
             WORDS.map((w, i) => ({
               name: w,
-              type: 'line' as const,
               x: SLICES,
               y: truth.map((p) => p[i]),
-              slot: i,
+              colour: slotColour(tk, i),
+              width: 2,
             })),
-          )}
-          <Handle kind={'x' as const} at={state.slice} onDrag={(v: number) => state.set('slice', v)} label="slice" />
-        </Plot>
-        <Plot x={xAxis2} y={yAxis2} height={300}>
-          <Curve name="true" x={SLICES} y={truth.map((p) => p[wi])} emphasis />
-          <Points name="per-slice frequency" x={SLICES} y={raw.map((p) => p[wi])} slot={0} />
-          <Curve name="smoothed (DTM)" x={SLICES} y={smoothed.map((p) => p[wi])} slot={1} dashed />
-          <Curve name="static (LDA)" x={SLICES} y={SLICES.map(() => pooled[wi])} muted />
-          <Handle kind={'x' as const} at={state.slice} onDrag={(v: number) => state.set('slice', v)} label="slice" />
-        </Plot>
+          ),
+        ],
+        {
+          figure: fig,
+          x: { label: 'time slice t', limits: [1, T] },
+          y: { label: 'p(word | topic, t)', limits: [0, allTop[1] * 1.05] },
+        },
+      ),
+    [truth, allTop, tk],
+  )
+  const buildWord = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([{ name: 'true', x: SLICES, y: truth.map((p) => p[wi]), colour: tk.fg, width: 2 }]),
+          points([{ name: 'per-slice frequency', x: SLICES, y: raw.map((p) => p[wi]), colour: tk.tab0 }]),
+          lines([
+            {
+              name: 'smoothed (DTM)',
+              x: SLICES,
+              y: smoothed.map((p) => p[wi]),
+              colour: tk.tab1,
+              width: 2,
+              dash: 'dashed',
+            },
+            {
+              name: 'static (LDA)',
+              x: SLICES,
+              y: SLICES.map(() => pooled[wi]),
+              colour: tk.muted,
+              width: 1,
+              opacity: 0.7,
+            },
+          ]),
+        ],
+        {
+          figure: fig,
+          x: { label: 'time slice t', limits: [1, T] },
+          y: { label: `p(${state.word} | topic, t)`, limits: [0, wordTop[1] * 1.05] },
+        },
+      ),
+    [truth, raw, smoothed, pooled, wi, state.word, wordTop, tk],
+  )
+  const sliceLine = (
+    <DraggableLine
+      axis="x"
+      value={state.slice}
+      onChange={(slice) => set({ slice })}
+      min={1}
+      max={T}
+      step={1}
+      label="slice"
+    />
+  )
+  return (
+    <FigureFrame
+      width="fill"
+      height="auto"
+      title="A topic drifting across time slices"
+      controls={
+        <>
+          <NumberField
+            label="time slice t"
+            value={state.slice}
+            onChange={(slice) => set({ slice })}
+            min={1}
+            max={T}
+            step={1}
+            integer
+          />
+          <NumberField
+            label="tokens per slice N"
+            value={state.tokens}
+            onChange={(tokens) => set({ tokens })}
+            min={10}
+            max={600}
+            step={10}
+            integer
+          />
+          <NumberField
+            label="drift standard deviation σ"
+            value={state.drift}
+            onChange={(drift) => set({ drift })}
+            min={0.02}
+            max={2}
+            step={0.02}
+          />
+          <Select label="word" value={state.word} options={WORD_OPTIONS} onChange={(word) => set({ word })} />
+        </>
+      }
+      caption="One topic over 12 time slices. Left: the true word probabilities, softmax of natural parameters that follow a random walk. Right, for one word: the per-slice frequency among N tokens (points), the Kalman-smoothed estimate that the dynamic topic model's variational update computes (dashed), and the single static topic that LDA would fit to the pooled corpus (grey). With few tokens per slice the raw frequencies are noisy and smoothing borrows strength from neighbouring slices. A very small drift variance flattens the topic towards the static fit; a very large one reproduces the raw frequencies. Drag the slice line on either chart, or step it with the arrows."
+      readouts={[
+        { label: `top words at t = ${state.slice} (true)`, value: top(truth[t0]) },
+        { label: 'top words (smoothed)', value: top(smoothed[t0]) },
+        { label: 'mean abs. error, raw', value: formatNumber(mae((t, w) => raw[t][w])) },
+        { label: 'smoothed', value: formatNumber(mae((t, w) => smoothed[t][w])) },
+        { label: 'static', value: formatNumber(mae((_, w) => pooled[w])) },
+      ]}
+    >
+      <div className="grid gap-4 lg:grid-cols-2">
+        <ResponsiveChart
+          className="min-w-0"
+          aspect={720 / 300}
+          narrowAspect={350 / 300}
+          build={buildAll}
+          overlay={sliceLine}
+        />
+        <ResponsiveChart
+          className="min-w-0"
+          aspect={720 / 300}
+          narrowAspect={350 / 300}
+          build={buildWord}
+          overlay={sliceLine}
+        />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

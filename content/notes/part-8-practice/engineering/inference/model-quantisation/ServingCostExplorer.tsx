@@ -1,24 +1,31 @@
-import { useMemo, useState } from 'react'
-import {
-  Figure,
-  ControlGroup,
-  Select,
-  NumberSelector,
-  Plots,
-  Plot,
-  Bars,
-  Points,
-  Annotation,
-  Readout,
-  formatNumber,
-  useAxis,
-} from 'aifn-render'
-import { decodeThroughput, servingMemory } from 'aifn-methods/neural/quantisation'
+import { useCallback, useMemo, useState } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { ControlPanel, FigureFrame, NumberField, ResponsiveChart, Select, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { bars, fitRange, useHeldRange } from '../../../_shared/figure-helpers'
+import { decodeThroughput, servingMemory } from '../_shared/serving-cost'
 
 const fmt = (v: number) => (Number.isFinite(v) ? formatNumber(v) : '—')
 const SERVE_BITS = [16, 8, 6, 4, 3, 2]
+const INDEX = SERVE_BITS.map((_, i) => i)
+const BIT_LABELS = SERVE_BITS.map((b) => `${b}-bit`)
+/** A category axis: one tick per bit width, labelled with it. */
+const bitAxis = {
+  label: 'weight precision',
+  limits: [-0.6, SERVE_BITS.length - 0.4] as [number, number],
+  ticks: { interval: 1 },
+  format: (v: number) => BIT_LABELS[Math.round(v)] ?? '',
+}
+
+const KV_OPTIONS = [
+  { value: '16', label: '16-bit (FP16 / BF16)' },
+  { value: '8', label: '8-bit (FP8 / INT8)' },
+  { value: '4', label: '4-bit (INT4)' },
+]
 
 export function ServingCostExplorer() {
+  const t = useTokens()
   const [billions, setBillions] = useState(7)
   const [layers, setLayers] = useState(32)
   const [kvHeads, setKvHeads] = useState(8)
@@ -33,198 +40,210 @@ export function ServingCostExplorer() {
   const [tflops, setTflops] = useState(150)
 
   const shape = useMemo(
-    () => ({
-      parameters: billions * 1e9,
-      layers,
-      kvHeads,
-      headDim,
-    }),
+    () => ({ parameters: billions * 1e9, layers, kvHeads, headDim }),
     [billions, layers, kvHeads, headDim],
   )
-
-  const device = useMemo(
-    () => ({
-      memoryGb,
-      bandwidthGbs,
-      tflops,
-    }),
-    [memoryGb, bandwidthGbs, tflops],
-  )
+  const device = useMemo(() => ({ memoryGb, bandwidthGbs, tflops }), [memoryGb, bandwidthGbs, tflops])
 
   const rows = useMemo(
     () =>
       SERVE_BITS.map((b) => {
-        const setup = {
-          weightBits: b,
-          kvBits,
-          batch,
-          context,
-        }
-        return {
-          bits: b,
-          mem: servingMemory(shape, setup, device),
-          speed: decodeThroughput(shape, setup, device),
-        }
+        const setup = { weightBits: b, kvBits, batch, context }
+        return { bits: b, mem: servingMemory(shape, setup, device), speed: decodeThroughput(shape, setup, device) }
       }),
     [shape, kvBits, batch, context, device],
   )
 
   const fourBit = rows[3] // index 3 corresponds to 4 bits
 
-  const xb = useAxis({ label: 'weight precision', categories: SERVE_BITS.map((b) => `${b}-bit`) })
-  const ym = useAxis({ label: 'memory consumption (GB)', range: [0, undefined], hold: 'union' })
-  const yt = useAxis({ label: 'decoding speed (tokens/sec)', range: [0, undefined], hold: 'union' })
+  const weightsGb = rows.map((r) => r.mem.weights / 1e9)
+  const cacheGb = rows.map((r) => r.mem.kvCache / 1e9)
+  const speeds = rows.map((r) => r.speed.tokensPerSecond)
+  const memRange = useHeldRange(fitRange([...weightsGb, ...cacheGb, memoryGb], { zero: true }))
+  const speedRange = useHeldRange(fitRange(speeds, { zero: true }))
+
+  const buildMemory = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          ...bars({ name: 'model weights', x: INDEX.map((i) => i - 0.2), y: weightsGb, width: 0.38, colour: t.tab0 }),
+          ...bars({ name: 'KV cache', x: INDEX.map((i) => i + 0.2), y: cacheGb, width: 0.38, colour: t.tab1 }),
+          lines([
+            {
+              name: `device memory: ${memoryGb} GB`,
+              x: [-0.6, SERVE_BITS.length - 0.4],
+              y: [memoryGb, memoryGb],
+              colour: t.fg,
+              dash: 'dashed',
+            },
+          ]),
+        ],
+        {
+          figure: fig,
+          title: 'VRAM allocation (weights vs KV cache)',
+          x: bitAxis,
+          y: { label: 'memory consumption (GB)', limits: memRange },
+        },
+      ),
+    [weightsGb, cacheGb, memoryGb, memRange, t],
+  )
+
+  const buildSpeed = useCallback(
+    (fig: Figure) => {
+      const compute = rows.flatMap((r, i) => (r.speed.bound === 'compute' ? [i] : []))
+      return cartesian(
+        [
+          ...bars({ name: 'tokens / sec', x: INDEX, y: speeds, width: 0.8, colour: t.tab2 }),
+          ...(compute.length > 0
+            ? [
+                points([
+                  {
+                    name: 'compute-bound regime',
+                    x: compute,
+                    y: compute.map((i) => speeds[i]),
+                    colour: t.fg,
+                    size: 10,
+                  },
+                ]),
+              ]
+            : []),
+        ],
+        {
+          figure: fig,
+          title: 'Decoding throughput (tokens/sec roofline)',
+          x: bitAxis,
+          y: { label: 'decoding speed (tokens/sec)', limits: speedRange },
+        },
+      )
+    },
+    [rows, speeds, speedRange, t],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Serving economics: memory footprint and decoding speed vs bit width"
       purpose="During autoregressive generation, memory bandwidth bounds throughput at small batches: halving bits halves bytes loaded per token, roughly doubling decoding speed until arithmetic throughput saturates."
-      defaultSize="L"
       controls={
         <>
-          <ControlGroup title="1 · Model architecture">
-            <NumberSelector
+          <ControlPanel title="1 · Model architecture">
+            <NumberField
               label="parameters (billions)"
               value={billions}
               onChange={setBillions}
               min={1}
               max={70}
               step={1}
-              suggestions={[1, 7, 14, 70]}
+              integer
+              ladder={[1, 7, 14, 70]}
             />
-            <NumberSelector
+            <NumberField
               label="layers"
               value={layers}
               onChange={setLayers}
               min={12}
               max={80}
               step={4}
-              suggestions={[24, 32, 48, 80]}
+              integer
+              ladder={[24, 32, 48, 80]}
             />
-            <NumberSelector
+            <NumberField
               label="KV heads"
               value={kvHeads}
               onChange={setKvHeads}
               min={1}
               max={32}
               step={1}
-              suggestions={[4, 8, 16, 32]}
+              integer
+              ladder={[4, 8, 16, 32]}
             />
-            <NumberSelector
+            <NumberField
               label="head dimension"
               value={headDim}
               onChange={setHeadDim}
               min={64}
               max={256}
               step={32}
-              suggestions={[64, 128]}
+              integer
+              ladder={[64, 128]}
             />
-          </ControlGroup>
-          <ControlGroup title="2 · Serving configuration">
-            <NumberSelector
+          </ControlPanel>
+          <ControlPanel title="2 · Serving configuration">
+            <NumberField
               label="batch size"
               value={batch}
               onChange={setBatch}
               min={1}
               max={128}
               step={1}
-              suggestions={[1, 4, 16, 64]}
+              integer
+              ladder={[1, 4, 16, 64]}
             />
-            <NumberSelector
+            <NumberField
               label="context length (tokens)"
               value={context}
               onChange={setContext}
               min={512}
               max={32768}
               step={1024}
-              suggestions={[2048, 4096, 8192, 16384]}
+              integer
+              ladder={[2048, 4096, 8192, 16384]}
             />
             <Select
               label="KV cache precision"
               value={String(kvBits)}
               onChange={(v) => setKvBits(Number(v))}
-              options={[
-                { value: '16', label: '16-bit (FP16 / BF16)' },
-                { value: '8', label: '8-bit (FP8 / INT8)' },
-                { value: '4', label: '4-bit (INT4)' },
-              ]}
+              options={KV_OPTIONS}
             />
-          </ControlGroup>
-          <ControlGroup title="3 · Hardware device specs">
-            <NumberSelector
+          </ControlPanel>
+          <ControlPanel title="3 · Hardware device specs">
+            <NumberField
               label="device VRAM (GB)"
               value={memoryGb}
               onChange={setMemoryGb}
               min={8}
               max={192}
               step={4}
-              suggestions={[16, 24, 48, 80, 141]}
+              integer
+              ladder={[16, 24, 48, 80, 141]}
             />
-            <NumberSelector
+            <NumberField
               label="memory bandwidth (GB/s)"
               value={bandwidthGbs}
               onChange={setBandwidthGbs}
               min={200}
               max={4000}
               step={100}
-              suggestions={[400, 1000, 2000, 3350]}
+              integer
+              ladder={[400, 1000, 2000, 3350]}
             />
-            <NumberSelector
+            <NumberField
               label="dense TFLOP/s"
               value={tflops}
               onChange={setTflops}
               min={50}
               max={2000}
               step={50}
-              suggestions={[150, 300, 990]}
+              integer
+              ladder={[150, 300, 990]}
             />
-          </ControlGroup>
+          </ControlPanel>
         </>
       }
-      readouts={
-        <>
-          <Readout label="4-bit weights memory" value={`${fmt(fourBit.mem.weights / 1e9)} GB`} />
-          <Readout label="4-bit KV cache memory" value={`${fmt(fourBit.mem.kvCache / 1e9)} GB`} />
-          <Readout label="fits on single device" value={fourBit.mem.fits ? 'yes' : 'no'} />
-          <Readout label="bottleneck regime" value={fourBit.speed.bound} />
-          <Readout label="ridge batch (compute limit)" value={fmt(fourBit.speed.ridgeBatch)} />
-        </>
-      }
+      readouts={[
+        { label: '4-bit weights memory', value: `${fmt(fourBit.mem.weights / 1e9)} GB` },
+        { label: '4-bit KV cache memory', value: `${fmt(fourBit.mem.kvCache / 1e9)} GB` },
+        { label: 'fits on single device', value: fourBit.mem.fits ? 'yes' : 'no' },
+        { label: 'bottleneck regime', value: fourBit.speed.bound },
+        { label: 'ridge batch (compute limit)', value: fmt(fourBit.speed.ridgeBatch) },
+      ]}
       caption="Left: Memory breakdown for weights (blue) and KV cache (orange) across weight bit widths (16-bit down to 2-bit); the dashed horizontal rule marks device VRAM. Right: Roofline decoding speed (tokens per second) bounded by memory bandwidth at low batch and arithmetic compute at high batch. Notice how 4-bit quantisation allows models that exceed device VRAM in FP16 to fit cleanly on a single GPU."
     >
-      <Plots cols={2}>
-        <Plot x={xb} y={ym} title="VRAM allocation (weights vs KV cache)">
-          <Bars
-            name="model weights"
-            x={SERVE_BITS.map((_, idx) => idx - 0.2)}
-            y={rows.map((r) => r.mem.weights / 1e9)}
-            width={0.38}
-            slot={0}
-          />
-          <Bars
-            name="KV cache"
-            x={SERVE_BITS.map((_, idx) => idx + 0.2)}
-            y={rows.map((r) => r.mem.kvCache / 1e9)}
-            width={0.38}
-            slot={1}
-          />
-          <Annotation y={device.memoryGb} dashed text={`device memory: ${device.memoryGb} GB`} />
-        </Plot>
-        <Plot x={xb} y={yt} title="Decoding throughput (tokens/sec roofline)">
-          <Bars
-            name="tokens / sec"
-            x={SERVE_BITS.map((_, idx) => idx)}
-            y={rows.map((r) => r.speed.tokensPerSecond)}
-            slot={2}
-          />
-          <Points
-            name="compute-bound regime"
-            x={rows.flatMap((r, idx) => (r.speed.bound === 'compute' ? [idx] : []))}
-            y={rows.flatMap((r) => (r.speed.bound === 'compute' ? [r.speed.tokensPerSecond] : []))}
-            emphasis
-          />
-        </Plot>
-      </Plots>
-    </Figure>
+      <div className="grid gap-4 md:grid-cols-2">
+        <ResponsiveChart className="min-w-0" aspect={350 / 280} build={buildMemory} />
+        <ResponsiveChart className="min-w-0" aspect={350 / 280} build={buildSpeed} />
+      </div>
+    </FigureFrame>
   )
 }

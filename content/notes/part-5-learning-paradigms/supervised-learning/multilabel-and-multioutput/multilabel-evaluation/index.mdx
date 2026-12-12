@@ -5,22 +5,170 @@ summary: 'Multilabel metrics average over single decisions, labels or examples. 
 tags: [classification, multi-label, metrics, worked-example]
 aliases: ['example-based F1', 'label ranking loss', 'coverage error', 'label ranking average precision']
 requires: [multilabel-and-multioutput-prediction, hamming-jaccard-and-exact-match, averaging-multiclass-metrics]
-related: [precision-recall-and-f-score, binary-relevance-and-classifier-chains, threshold-moving]
-references: []
-status: stub
-updated: 2026-10-17
+partOf: [multilabel-and-multioutput-prediction]
+related: [precision-recall-and-f-score, binary-relevance-and-classifier-chains, threshold-moving, extreme-multilabel-classification]
+references: [tsoumakas2007, zhang2014review, dembczynski2012label, wu2017unified, lipton2014, sechidis2011]
+status: draft
+updated: 2026-12-05
 ---
 
+import { MetricThresholds } from './MetricThresholds'
+
 <Definition>
-To be written.
+A multilabel classifier predicts a label vector $\hat\yvec \in \{0, 1\}^L$ for each of $n$ examples, so its errors fill
+an $n \times L$ grid of decisions. **Multilabel metrics** differ in how they aggregate that grid: over all $nL$
+decisions (Hamming loss), over examples with each example's set scored as a whole (subset accuracy, example-based
+precision, recall and $F_1$), or over labels with a per-label score averaged (micro- and macro-averaged $F_1$)
+<Cite id="tsoumakas2007" />. **Ranking metrics** (coverage error, ranking loss, label-ranking <Gloss name="ap">average
+precision</Gloss>) score the order of real-valued label scores and need no threshold <Cite id="zhang2014review" />.
 </Definition>
 
 ## Intuition
 
+A multilabel prediction can be partly right. A classifier that tags a photo of a dog on a beach with "dog" and "sand"
+but misses "sea" has made one error out of three relevant labels, and correctly left out hundreds of irrelevant ones.
+Single-label accuracy has no room for partial credit; multilabel metrics must decide how much each kind of error costs.
+
+Three choices separate the metrics:
+
+- **Whole set or single decisions.** Subset accuracy gives credit only for an exactly right set. Hamming loss counts
+  wrong decisions one by one. Example-based $F_1$ lies between: partial overlap earns partial credit.
+- **Which cell counts.** Hamming loss counts the <Gloss name="tn">true negatives</Gloss>, the labels correctly left out,
+  which are most of the grid when labels are sparse. The $F_1$ scores ignore true negatives and look only at the labels
+  that are present in the truth or the prediction.
+- **Which unit is averaged.** Micro averaging pools counts over the whole grid, so frequent labels dominate. Macro
+  averaging gives every label equal weight, so a label with five positives counts as much as one with five thousand.
+  Example averaging gives every example equal weight.
+
+No metric is the correct one. Each matches a use: subset accuracy for a pipeline that fails unless the whole set is
+right, Hamming loss when every tag decision has the same cost, macro $F_1$ when rare labels matter as much as common
+ones. The figure below shows that two classifiers can swap places when the metric changes.
+
 ## Details
+
+Let $Y_i \subseteq \{1, \dots, L\}$ be the true label set of example $i$, $\hat Y_i$ the predicted set, and
+$y_{ij}, \hat y_{ij} \in \{0, 1\}$ the corresponding indicators.
+
+**Example-based metrics.** Each is a per-example score averaged over the $n$ examples. The note
+<NoteLink to="hamming-jaccard-and-exact-match">Hamming loss, Jaccard index and exact match</NoteLink> defines three of
+them. The example-based precision, recall and $F_1$ are
+
+$$
+\begin{aligned}
+P_{\text{ex}} &= \frac1n \sum_{i} \frac{\abs{Y_i \cap \hat Y_i}}{\abs{\hat Y_i}}, \qquad
+R_{\text{ex}} = \frac1n \sum_{i} \frac{\abs{Y_i \cap \hat Y_i}}{\abs{Y_i}}, \\
+F_{1,\text{ex}} &= \frac1n \sum_{i} \frac{2\,\abs{Y_i \cap \hat Y_i}}{\abs{Y_i} + \abs{\hat Y_i}}.
+\end{aligned}
+$$
+
+An example with an empty true set and an empty predicted set makes every ratio $0/0$. Libraries set it to 0 or to 1 by a
+`zero_division` option, and the choice can move the average by the share of empty examples.
+
+**Label-based metrics.** For label $j$ count the <Gloss name="tp">true positives</Gloss>
+$\mathrm{TP}_j = \sum_i y_{ij}\hat y_{ij}$, <Gloss name="fp">false positives</Gloss> $\mathrm{FP}_j$ and
+<Gloss name="fn">false negatives</Gloss> $\mathrm{FN}_j$ down column $j$ of the grid. Macro $F_1$ averages the per-label
+scores; micro $F_1$ pools the counts first:
+
+$$
+F_{1,\text{macro}} = \frac1L \sum_{j} \frac{2\,\mathrm{TP}_j}{2\,\mathrm{TP}_j + \mathrm{FP}_j + \mathrm{FN}_j}, \qquad
+F_{1,\text{micro}} = \frac{2 \sum_j \mathrm{TP}_j}{\sum_j \paren{2\,\mathrm{TP}_j + \mathrm{FP}_j + \mathrm{FN}_j}}.
+$$
+
+The note <NoteLink to="averaging-multiclass-metrics">averaging multiclass metrics</NoteLink> treats the same averages
+for single-label problems. In the multilabel case they differ more, because label frequencies in real data span orders
+of magnitude.
+
+**Ranking metrics.** A classifier that outputs a score $s_{ij}$ per label can be judged before any threshold is chosen.
+Let $\operatorname{rank}_i(j)$ be the position of label $j$ when example $i$'s scores are sorted in decreasing order,
+and let $\bar Y_i$ be the irrelevant labels.
+
+- **Coverage error** is the mean over examples of $\max_{j \in Y_i} \operatorname{rank}_i(j)$: how far down the ranking
+  one must read to collect every relevant label. Its best value is the mean number of true labels.
+- **Ranking loss** is the mean share of relevant–irrelevant pairs in the wrong order,
+  $\abs{\set{(j, k) \in Y_i \times \bar Y_i : s_{ij} \le s_{ik}}} / (\abs{Y_i}\,\abs{\bar Y_i})$.
+- **Label-ranking average precision** averages, over each relevant label, the share of labels ranked at or above it that
+  are relevant.
+
+**Which decision is optimal.** For a classifier that outputs the true conditional label probabilities, each metric has
+its own best decision rule <Cite id="dembczynski2012label" />. The Hamming loss is minimised by thresholding each
+marginal $P(y_j = 1 \mid \xvec)$ at one half. Subset accuracy is maximised by the mode of the joint distribution
+$P(\yvec \mid \xvec)$, which can differ from the vector of marginal modes when labels are conditionally dependent. The
+$F$-measures have no fixed threshold. For one label with calibrated probabilities, the threshold that maximises $F_1$ is
+half the best achievable $F_1$, so it lies below one half and falls as the label gets harder to predict
+<Cite id="lipton2014" />. A method built for one metric is therefore at a disadvantage on another, and comparisons that
+report one metric favour the methods built for it <Cite id="wu2017unified" />.
 
 ## Worked example
 
+Six examples, four labels. Label 4 occurs once. Classifier A never predicts label 4; classifier B predicts it three
+times.
+
+| example | true | A | B |
+| --- | --- | --- | --- |
+| 1 | $\{1, 2\}$ | $\{1, 2\}$ | $\{1, 2, 4\}$ |
+| 2 | $\{1\}$ | $\{1, 2\}$ | $\{1, 2\}$ |
+| 3 | $\{2, 3\}$ | $\{2\}$ | $\{2\}$ |
+| 4 | $\{1, 2, 4\}$ | $\{1, 2\}$ | $\{1, 2, 4\}$ |
+| 5 | $\{3\}$ | $\{3\}$ | $\{3\}$ |
+| 6 | $\{1\}$ | $\{1\}$ | $\{1, 4\}$ |
+
+**Hamming loss.** A makes three wrong decisions: a false positive in example 2 and false negatives in examples 3 and 4.
+That is $3/24 = 0.125$. B repairs example 4 but adds false positives of label 4 in examples 1 and 6: $4/24 = 0.167$.
+
+**Subset accuracy.** A gets examples 1, 5 and 6 exactly right: $3/6 = 0.500$. B gets examples 4 and 5: $2/6 = 0.333$.
+
+**Example-based $F_1$.** For A the per-example scores are $1$, $2/3$, $2/3$, $2 \cdot 2/(3 + 2) = 0.8$, $1$ and $1$,
+with mean $0.856$. For B they are $2 \cdot 2/(2 + 3) = 0.8$, $2/3$, $2/3$, $1$, $1$ and $2/3$, with mean $0.800$.
+
+**Per-label counts.** Down the columns, A has $(\mathrm{TP}, \mathrm{FP}, \mathrm{FN}) = (4, 0, 0)$ for label 1,
+$(3, 1, 0)$ for label 2, $(1, 0, 1)$ for label 3 and $(0, 0, 1)$ for label 4. The per-label $F_1$ scores are $1$,
+$6/7 = 0.857$, $2/3$ and $0$. B differs only in label 4, with $(1, 2, 0)$ and $F_1 = 2/(2 + 2) = 0.5$.
+
+**Micro and macro $F_1$.** A pools $\mathrm{TP} = 8$, $\mathrm{FP} = 1$, $\mathrm{FN} = 2$: micro $F_1 = 16/19 = 0.842$.
+B pools $9$, $3$, $1$: micro $F_1 = 18/22 = 0.818$. Macro $F_1$ is $(1 + 0.857 + 0.667 + 0)/4 = 0.631$ for A and
+$(1 + 0.857 + 0.667 + 0.5)/4 = 0.756$ for B.
+
+A wins on four metrics and B on macro $F_1$. The only difference is how each classifier treats the rare label: three
+extra decisions out of 24, which move macro $F_1$ by 0.125 because label 4 carries a quarter of its weight.
+
+**A ranking metric.** Suppose a classifier scores example 1 as $(0.9, 0.3, 0.6, 0.2)$ for labels 1 to 4. The ranking is
+label 1, label 3, label 2, label 4. The relevant labels $\{1, 2\}$ sit at positions 1 and 3, so the coverage error is 3.
+Of the four relevant–irrelevant pairs, one, label 2 against label 3, is in the wrong order: the ranking loss is $1/4$.
+The label-ranking average precision is $(1/1 + 2/3)/2 = 0.833$.
+
+## Interactive: metrics against the threshold
+
+<MetricThresholds />
+
+With the rarest label at 2% of examples and 400 training rows, the 15-nearest-neighbour classifier beats
+<NoteLink to="logistic-regression">logistic regression</NoteLink> on Hamming loss (0.107 against 0.163 at the best
+thresholds), subset accuracy (0.63 against 0.44) and micro $F_1$ (0.77 against 0.69). Logistic regression wins macro
+$F_1$, 0.65 against 0.58, because its straight boundary finds the rare linear label that 15 neighbours almost never vote
+for. At a prevalence of 0.2 for that label, the neighbour rule leads on macro $F_1$ as well. The best threshold for
+Hamming loss is 0.48 for logistic regression and 0.34 for the neighbour rule. The best threshold for micro $F_1$ is near
+0.3 for both, and the neighbour rule reaches its best macro $F_1$ only at a cut of 0.08, where it starts to predict the
+rare label.
+
 ## Assumptions
 
+- **A fixed label set.** The metrics assume the same $L$ labels for every example and for training and test. Labels that
+  never occur in the test data make macro averages depend on the zero-division convention.
+- **Complete labels.** A missing positive in the ground truth is scored as a false positive. In large label spaces
+  annotations are often incomplete, and metrics such as precision at $k$ with propensity weights are used instead (see
+  <NoteLink to="extreme-multilabel-classification">extreme multilabel classification</NoteLink>).
+- **Exchangeable examples.** Averages over examples assume test examples are drawn like the training ones. Multilabel
+  data need stratified splits that preserve rare label combinations <Cite id="sechidis2011" />.
+
 ## Pitfalls
+
+- **Hamming loss rewards predicting nothing** when labels are sparse. With an average of 2 labels out of 100, the empty
+  prediction has Hamming loss 0.02. Report it with an $F_1$ score or a ranking metric.
+- **Comparing at one threshold.** A single threshold of one half favours methods whose probabilities are calibrated for
+  Hamming loss. Compare each method at its own best threshold on validation data, or compare the threshold-free ranking
+  metrics (see <NoteLink to="threshold-moving">threshold moving</NoteLink>).
+- **Mixing up the averages.** "F1" in a paper can mean micro, macro or example-based; they can differ by more than the
+  gap between methods. State which, and say how empty sets are scored.
+- **Subset accuracy for many labels.** With 50 labels each predicted correctly 99% of the time and independently, subset
+  accuracy is $0.99^{50} = 0.61$; with 500 labels it is below 0.01. It is informative only for small $L$.
+- **Macro averages on tiny labels.** A label with one test positive contributes a per-label $F_1$ of 0 or 1 to the macro
+  average. Report the number of test positives per label, or average over labels above a minimum frequency as well.

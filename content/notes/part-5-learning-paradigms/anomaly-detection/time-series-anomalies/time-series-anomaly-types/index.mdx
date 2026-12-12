@@ -1,22 +1,26 @@
 ---
 title: Types of time-series anomaly
 kind: concept
-summary: 'Time-series anomalies are point anomalies (unusual values), contextual anomalies (values unusual at their time) and collective anomalies (unusual subsequences). Additive and innovational outliers differ in how they propagate through the series.'
+summary: 'A time-series anomaly breaks the pattern of a series. A point anomaly is extreme for the whole series, a contextual anomaly only for its time, a collective anomaly only as a run. Additive, innovational, level-shift and temporary-change models say how one propagates.'
 tags: [anomaly-detection, time-series, worked-example]
-aliases: [time series anomaly, time series outlier, additive outlier, innovational outlier, level shift, temporary change, contextual anomaly, collective anomaly, point anomaly]
+aliases: [time series anomaly, time series outlier, additive outlier, innovational outlier, level shift, temporary change, contextual anomaly, collective anomaly, point anomaly, pattern-wise outlier, shapelet outlier]
 requires: [autoregressive-model]
 partOf: [anomaly-detection]
-related: [discord-discovery-at-scale, matrix-profile, change-point-detection, cumulative-sum-control-chart, forecast-residual-anomaly-detection]
-references: [chandola2009, blazquez2021, fox1972, chen1993]
+related: [forecast-residual-anomaly-detection, matrix-profile, discord-discovery-at-scale, change-point-detection, cumulative-sum-control-chart, time-series-anomaly-datasets, evaluating-anomaly-detectors]
+references: [chandola2009, blazquez2021, lai2021, fox1972, chen1993, wu2021, tatbul2018]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-11
 ---
+
+import { AnomalyKinds } from './AnomalyKinds'
+import { OutlierEffects } from './OutlierEffects'
 
 <Definition>
 A time-series anomaly is a value or a stretch of values that does not fit the pattern of the rest of the series. The
 standard taxonomy distinguishes point anomalies, contextual anomalies and collective anomalies
-<Cite id="chandola2009" />. Persistent changes in the generating process, such as a shift in level, are change points
-rather than anomalies, although many detectors report both.
+<Cite id="chandola2009" />. Each kind is defined against a different reference: the values of the whole series, the
+expected value at the same time, or the behaviour of comparable stretches. Persistent changes in the generating process,
+such as a shift in level, are change points rather than anomalies, although many detectors report both.
 </Definition>
 
 ## Intuition
@@ -26,28 +30,70 @@ carries information. A value can be ordinary in size and still anomalous in its 
 time of day when spikes never occur, a heartbeat of normal amplitude but the wrong shape. The time index supplies a
 context, and neighbouring values supply a shape.
 
+Every detector answers three questions. What value is expected at time $t$? How far from it is too far? Over what span
+is the deviation measured? The three kinds of anomaly correspond to three answers. A point anomaly needs no model of
+time at all. A contextual anomaly needs a model of the expected value at each time. A collective anomaly needs a
+statistic of a whole window, because no single value in it is unusual enough.
+
 ## The three kinds
 
-- **Point anomaly.** A single value is unusual with respect to the whole series. A temperature sensor that reads
-  $-273\,^\circ\text{C}$ for one sample has a point anomaly. Robust univariate rules such as the
-  <NoteLink to="z-score-and-robust-outlier-detection">Hampel filter</NoteLink> find these.
-- **Contextual anomaly.** A value is unusual given its context and normal in another. Electricity demand at a weekday
-  level on a public holiday, or a warm January day, is a contextual anomaly. The context is usually time of day, day of
-  week or season. Detection needs a model of the <NoteLink to="expectation">expected value</NoteLink> at each time,
-  typically a forecasting model; see <NoteLink to="forecast-residual-anomaly-detection" />.
-- **Collective anomaly.** A subsequence is unusual as a whole, although its individual values are not. A premature
-  ventricular contraction in an electrocardiogram, a flat stretch in a normally oscillating signal, or a repeated
-  keystroke pattern are examples. The subsequence whose nearest neighbour is farthest away, the discord, captures this
-  kind directly; see <NoteLink to="matrix-profile" /> and <NoteLink to="discord-discovery-at-scale" />.
+Write the series as $y_1, \dots, y_T$, its mean and standard deviation over all $T$ values as $m$ and $s$, the expected
+value at time $t$ under normal behaviour as $\mu_t$, and the standard deviation of the noise about $\mu_t$ as $\sigma$.
+A threshold $k$, typically 3, sets how many standard deviations count as unusual.
 
-Blázquez-García and colleagues extend the taxonomy to multivariate series, where an anomaly can appear in one channel,
-in several together, or only in the relationship between channels <Cite id="blazquez2021" />.
+- **Point anomaly.** A single value is unusual with respect to the whole series: $\abs{y_t - m} > ks$. A temperature
+  sensor that reads $-273\,^\circ\text{C}$ for one sample has a point anomaly. Robust univariate rules such as the
+  <NoteLink to="z-score-and-robust-outlier-detection">Hampel filter</NoteLink> find these.
+- **Contextual anomaly.** A value is unusual given its context and normal in another: $\abs{y_t - \mu_t} > k\sigma$
+  while $\abs{y_t - m} \le ks$. Electricity demand at a weekday level on a public holiday, or a warm January day, is a
+  contextual anomaly. The context is usually time of day, day of week or season. Detection needs a model of the
+  <NoteLink to="expectation">expected value</NoteLink> at each time, typically a forecasting model; see
+  <NoteLink to="forecast-residual-anomaly-detection" />.
+- **Collective anomaly.** A run $y_a, \dots, y_b$ is unusual as a whole, although each of its values passes the
+  pointwise test $\abs{y_t - \mu_t} \le k\sigma$. A premature ventricular contraction in an electrocardiogram, a flat
+  stretch in a normally oscillating signal, or a sensor that reads slightly high for a day are examples. A statistic
+  of a whole window detects it: the mean or median deviation over the window, or, for a wrong shape, the distance from
+  the window to its nearest neighbour elsewhere in the series. The subsequence whose nearest neighbour is farthest
+  away, the discord, captures shape anomalies directly; see <NoteLink to="matrix-profile" /> and
+  <NoteLink to="discord-discovery-at-scale" />.
+
+The figure injects one anomaly of each kind into ten days of hourly readings and runs one detector per kind. The
+global rule against $m \pm 3s$ flags only the point anomaly. The deviation from the expected pattern, against
+$\pm 3\sigma$, flags the point and the contextual anomaly. The running median of that deviation over a window of $w$
+hours flags the collective anomaly and ignores the single values.
+
+<AnomalyKinds />
+
+### Worked example: a run of small deviations
+
+Take white noise of standard deviation $\sigma$ about a known pattern $\mu_t$, a threshold $k = 3$, and a collective
+anomaly that raises $L = 36$ consecutive values by $\delta = \sigma$. Each standardised deviation
+$z_t = (y_t - \mu_t)/\sigma$ inside the run is distributed as $\Gauss(1, 1)$.
+
+1. **Pointwise test.** One value exceeds the threshold when $z_t > 3$, with probability
+   $\prob(\Gauss(0, 1) > 2) = 0.0228$. Over 36 values the test flags $36 \times 0.0228 = 0.82$ values on average, and
+   at least one with probability $1 - (1 - 0.0228)^{36} = 0.56$. It never flags the run as a run: the flagged values
+   are indistinguishable from false alarms elsewhere.
+2. **Window mean.** The mean of the 36 deviations has standard deviation $\sigma/\sqrt{36} = \sigma/6$, so the
+   standardised mean $\sqrt{36}\,\bar{z}$ is distributed as $\Gauss(6, 1)$ inside the run and as $\Gauss(0, 1)$
+   outside it. The same threshold 3 has the same false-alarm rate per window, 0.0027, and detects the run with
+   probability $\prob(\Gauss(6, 1) > 3) = \Phi(3) = 0.9987$, where $\Phi$ is the standard normal distribution
+   function.
+3. **Window median.** The median of $w$ Gaussian values has standard deviation close to
+   $\sigma\sqrt{\pi/(2w)}$, larger than that of the mean by $\sqrt{\pi/2} = 1.25$. The standardised median inside the
+   run is distributed approximately as $\Gauss(6/1.25, 1) = \Gauss(4.8, 1)$ and exceeds 3 with probability $0.96$. The
+   median pays this factor for ignoring single values, which keeps a point or contextual anomaly from triggering it.
+
+The signal of the window statistic grows as $\delta\sqrt{L}/\sigma$, while the pointwise test gains only more chances
+to cross a fixed threshold. A sustained shift of one standard deviation is invisible to a pointwise test and obvious to
+a window of its own length.
 
 ## Outlier models in a time-series model
 
 Time-series statistics describes transient anomalies as interventions added to a model of the normal series. Fox
 defined the two basic types <Cite id="fox1972" />, and Chen and Liu added level shifts and temporary changes
-<Cite id="chen1993" />. Let $x_t$ be the normal series and $\omega$ the size of the anomaly at time $t_0$.
+<Cite id="chen1993" />. Let $x_t$ be the normal series, $y_t$ the observed one and $\omega$ the size of the anomaly at
+time $t_0$.
 
 - **Additive outlier (AO).** One observation is corrupted and the process itself is untouched:
   $y_t = x_t + \omega\,\indicator[t = t_0]$. A recording error is an additive outlier.
@@ -57,11 +103,10 @@ defined the two basic types <Cite id="fox1972" />, and Chen and Liu added level 
 - **Temporary change (TC).** $y_t = x_t + \omega\,\delta^{t - t_0}\,\indicator[t \ge t_0]$ with $0 < \delta < 1$. The
   shift decays geometrically.
 
-### Additive against innovational in an AR(1) series
+### The four types in an AR(1) series
 
 Take the <Gloss name="ar">autoregressive model</Gloss> $x_t = \phi x_{t-1} + \varepsilon_t$ with $\abs{\phi} < 1$. The
-one-step residual of the fitted model is $e_t = y_t - \phi y_{t-1}$. When the model is correct and no anomaly is
-present, $e_t = \varepsilon_t$.
+one-step residual of the model is $e_t = y_t - \phi y_{t-1}$. When no anomaly is present, $e_t = \varepsilon_t$.
 
 For an additive outlier, $y_{t_0} = x_{t_0} + \omega$ and all other $y_t = x_t$. The residuals are
 
@@ -76,14 +121,65 @@ For an innovational outlier, the innovation at $t_0$ is $\varepsilon_{t_0} + \om
 forward: $y_t = x_t + \omega\phi^{t - t_0}$ for $t \ge t_0$. The residuals are $e_{t_0} = \varepsilon_{t_0} + \omega$
 and $e_t = \varepsilon_t$ for all other $t$, because the model predicts the propagated part exactly.
 
-**Worked example.** With $\phi = 0.8$ and $\omega = 5$, an additive outlier raises the series by $5$ at $t_0$ only. The
-residuals carry $+5$ at $t_0$ and $-4$ at $t_0 + 1$. An innovational outlier raises the series by $5$, $4$, $3.2$,
-$2.56$, … at $t_0, t_0 + 1, t_0 + 2, t_0 + 3$. The residuals carry $+5$ at $t_0$ and nothing else.
+For a level shift, $e_{t_0} = \varepsilon_{t_0} + \omega$ and, at every later step,
+$e_t = \varepsilon_t + \omega - \phi\omega = \varepsilon_t + \omega(1 - \phi)$. The residuals keep a constant offset,
+small when $\phi$ is close to 1. For a temporary change, $e_{t_0} = \varepsilon_{t_0} + \omega$ and, at step
+$t_0 + j$ with $j \ge 1$, $e_t = \varepsilon_t + \omega\delta^{j-1}(\delta - \phi)$. When $\delta = \phi$ the temporary
+change is an innovational outlier; as $\delta \to 0$ it becomes an additive outlier; as $\delta \to 1$ it becomes a
+level shift.
 
-The two types need different treatment. An additive outlier should be removed or replaced before fitting a model,
-since it biases the estimate of $\phi$ toward zero. An innovational outlier is part of the process; removing only the
-value at $t_0$ leaves its echo in later values. Chen and Liu's procedure fits the model, tests each time for each type
-of effect, removes the most significant effects and refits <Cite id="chen1993" />.
+**Worked example.** With $\phi = 0.8$ and $\omega = 5$:
+
+- an additive outlier raises the series by $5$ at $t_0$ only; the residuals carry $+5$ at $t_0$ and
+  $-0.8 \times 5 = -4$ at $t_0 + 1$;
+- an innovational outlier raises the series by $5$, $4$, $3.2$, $2.56$, … at $t_0, t_0 + 1, t_0 + 2, t_0 + 3$; the
+  residuals carry $+5$ at $t_0$ and nothing else;
+- a level shift raises every later value by $5$; the residuals carry $+5$ at $t_0$ and $5 \times 0.2 = +1$ at every
+  later step;
+- a temporary change with $\delta = 0.7$ raises the series by $5$, $3.5$, $2.45$, …; the residuals carry $+5$ at $t_0$,
+  then $5 \times (0.7 - 0.8) = -0.5$, then $-0.35$, $-0.245$, ….
+
+The figure simulates an AR(1) series with unit-variance innovations and places one intervention on it. The handle
+moves the intervention and sets its size.
+
+<OutlierEffects />
+
+The types need different treatment. An additive outlier should be removed or replaced before fitting a model, since it
+biases the estimate of $\phi$ toward zero. A level shift biases it toward one, because the two levels look like a slow
+wander. In the figure's default series of 100 values, the Yule–Walker estimate is $0.80$ without the intervention,
+$0.74$ with an additive outlier of size 5 and $0.93$ with a level shift of size 5. An innovational outlier is part of
+the process: it barely moves the estimate, and removing only the value at $t_0$ leaves its echo in later values. Chen
+and Liu's procedure fits the model, tests each time for each type of effect, removes the most significant effects and
+refits <Cite id="chen1993" />.
+
+<Derivation title="Why an additive outlier pulls the AR(1) estimate toward zero">
+The Yule–Walker estimate of an AR(1) coefficient is the lag-one sample autocorrelation,
+$\hat\phi = \hat\gamma(1)/\hat\gamma(0)$, with $\hat\gamma(h) = \frac{1}{T}\sum_t (y_t - \bar y)(y_{t+h} - \bar y)$.
+Ignore the small change in the mean $\bar y$. One additive outlier adds $2\omega x_{t_0} + \omega^2$ to the sum of
+squares, so $\hat\gamma(0)$ grows by about $\omega^2/T$. It adds $\omega(x_{t_0-1} + x_{t_0+1})$ to the lag-one sum of
+products, a term of mean zero, so $\hat\gamma(1)$ is unchanged on average. Hence
+
+$$
+\hat\phi_{\mathrm{AO}} \approx \frac{\gamma(1)}{\gamma(0) + \omega^2/T} = \phi\,\frac{\gamma(0)}{\gamma(0) + \omega^2/T},
+\qquad \gamma(0) = \frac{\sigma^2}{1 - \phi^2}.
+$$
+
+With $\phi = 0.8$, $\sigma = 1$, $\omega = 5$ and $T = 100$: $\gamma(0) = 2.78$, the factor is
+$2.78/(2.78 + 0.25) = 0.917$, and the clean estimate $0.804$ becomes about $0.737$, close to the $0.74$ in the figure.
+The bias shrinks as $T$ grows, but a fixed fraction of outliers keeps it bounded away from zero.
+</Derivation>
+
+## A finer taxonomy
+
+The three classical kinds lump together collective anomalies of very different origin. Lai and colleagues split
+anomalies into point-wise and pattern-wise ones <Cite id="lai2021" />. Point-wise anomalies are **global** (far from
+the rest of the series, the point anomaly above) or **contextual** (far from the neighbouring values in a window around
+$t$). Pattern-wise anomalies are subsequences whose **shape**, **seasonality** (period or frequency) or **trend**
+differs from the normal ones. Lai's contextual anomaly uses a local window as context, where Chandola's uses an
+attribute such as the time of day; both senses appear in the literature.
+
+Blázquez-García and colleagues extend the taxonomy to multivariate series, where an anomaly can appear in one channel,
+in several together, or only in the relationship between channels <Cite id="blazquez2021" />.
 
 ## Anomalies against change points
 
@@ -94,10 +190,22 @@ Change points are detected by <NoteLink to="change-point-detection" /> methods s
 to a single spike. Anomaly detectors that use a forecasting model are the reverse: they react to a spike and, after a
 level shift, flag every value until the model adapts.
 
+## Assumptions
+
+Each kind is defined relative to a model of normal behaviour: the global distribution for a point anomaly, the
+expected value $\mu_t$ for a contextual one, the distribution of window statistics for a collective one. The
+definitions assume that this model is right and is estimated from data that are mostly normal. A model that misses the
+weekly cycle turns every weekend into a contextual anomaly. The thresholds above assume Gaussian noise of known scale;
+heavier tails and autocorrelated noise raise the false-alarm rate of a fixed $k$.
+
 ## Pitfalls
 
 - **Labels depend on the kind.** A benchmark labelled for point anomalies penalises a detector that reports the whole
-  collective anomaly around them, and the reverse.
+  collective anomaly around them, and the reverse. Range-based precision and recall score detections against labelled
+  intervals rather than single points <Cite id="tatbul2018" />.
+- **Benchmarks can be trivial or wrong.** Wu and Keogh found that many anomalies in widely used benchmarks are
+  detectable by one line of code, such as a threshold on the first difference, and that some labels are wrong
+  <Cite id="wu2021" />. Synthetic anomalies of a declared kind, as in the figure, make the comparison interpretable.
 - **Online and offline detection differ.** Offline, a detector sees the values after an anomaly, which helps decide
   its type. Online, it sees only the past, so an innovational outlier and the start of a level shift look alike at
   $t_0$.

@@ -1,20 +1,19 @@
-import { useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points as pointLayer } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  choice,
-  Curve,
-  Figure,
-  formatNumber,
-  Handle,
-  Plot,
-  Readout,
-  seriesLayers,
-  slider,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
+  DraggableLine,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  Select,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
 import { blobs, type Point } from '../../_shared/datasets'
 import { clusterSeries } from '../../_shared/groups'
-import { agglomerate, cut, dendrogram, type Linkage } from './agglomerate'
+import { agglomerate, cut, dendrogram, type Linkage } from '../_shared/agglomerate'
 
 const LINKAGES = [
   { value: 'single', label: 'single' },
@@ -39,47 +38,86 @@ function data(): Point[] {
   return [...points, ...bridge]
 }
 
+/** The old slider's step of 0.005, within [0, 1]. */
+const snapFraction = (v: number) => Number((Math.round(Math.min(1, Math.max(0, v)) / 0.005) * 0.005).toFixed(3))
+
 export function DendrogramCut() {
+  const t = useTokens()
   const points = useMemo(() => data(), [])
-  const state = useFigureState({
-    linkage: choice<Linkage>(LINKAGES, 'single', { label: 'linkage' }),
-    cutAt: slider(0, 1, 0.55, { step: 0.005, label: 'cut height (fraction of the tallest merge)' }),
-  })
-  const merges = useMemo(() => agglomerate(points, state.linkage), [points, state.linkage])
+  const { values, set } = useParams({ linkage: 'single' as Linkage, cutAt: 0.55 })
+  const { linkage, cutAt } = values
+  const merges = useMemo(() => agglomerate(points, linkage), [points, linkage])
   const top = merges[merges.length - 1].height
   // The cut is a fraction of the tallest merge, so it stays meaningful when the linkage rescales the tree.
-  const height = state.cutAt * top
+  const height = cutAt * top
   const labels = useMemo(() => cut(points.length, merges, height), [points, merges, height])
   const tree = useMemo(() => dendrogram(points.length, merges), [points, merges])
   const k = new Set(labels).size
   const n = points.length
 
-  const xAxis = useAxis({ label: 'leaf order', range: [-1, n] })
-  const yAxis = useAxis({ label: 'merge height', range: [0, top * 1.05] })
-  const xAxis2 = useAxis({ label: 'x₁', range: [-1.5, 5.5] })
-  const yAxis2 = useAxis({ label: 'x₂', range: [-1.5, 5] })
-  return (
-    <Figure
-      title="Cutting a dendrogram"
-      state={state}
-      caption="Each horizontal bar joins two clusters at the height of their linkage distance. Drag the cut line up or down, or use the slider: every bar below the line is applied, and the clusters are what remains. Single linkage chains the two lower blobs together along the bridge of points; complete, average and Ward linkage separate them."
+  const buildTree = useCallback(
+    (fig: Figure) =>
+      cartesian([lines([{ name: 'dendrogram', x: tree.x, y: tree.y, colour: t.fg, width: 2 }])], {
+        figure: fig,
+        x: { label: 'leaf order', limits: [-1, n] },
+        y: { label: 'merge height', limits: [0, top * 1.05] },
+      }),
+    [tree, n, top, t],
+  )
 
-      readouts={
+  const buildScatter = useCallback(
+    (fig: Figure) =>
+      cartesian([pointLayer(clusterSeries(t, points, labels, 'other points'))], {
+        figure: fig,
+        x: { label: 'x₁', limits: [-1.5, 5.5] },
+        y: { label: 'x₂', limits: [-1.5, 5] },
+      }),
+    [points, labels, t],
+  )
+
+  return (
+    <FigureFrame
+      width="fill"
+      height="auto"
+      title="Cutting a dendrogram"
+      caption="Each horizontal bar joins two clusters at the height of their linkage distance. Drag the cut line up or down, or use the slider: every bar below the line is applied, and the clusters are what remains. Single linkage chains the two lower blobs together along the bridge of points; complete, average and Ward linkage separate them."
+      controls={
         <>
-          <Readout label="cut height" value={formatNumber(height)} />
-          <Readout label="clusters" value={k} />
+          <Select label="linkage" value={linkage} options={LINKAGES} onChange={(v) => set({ linkage: v })} />
+          <NumberField
+            label="cut height (fraction of the tallest merge)"
+            value={cutAt}
+            onChange={(v) => set({ cutAt: v })}
+            min={0}
+            max={1}
+            step={0.005}
+          />
         </>
       }
+      readouts={[
+        { label: 'cut height', value: formatNumber(height) },
+        { label: 'clusters', value: String(k) },
+      ]}
     >
       <div className="grid gap-4 md:grid-cols-2">
-        <Plot x={xAxis} y={yAxis} height={340}>
-          <Curve name="dendrogram" x={tree.x} y={tree.y} emphasis />
-          <Handle kind="y" at={height} label="cut" onDrag={(y) => state.set('cutAt', y / top)} />
-        </Plot>
-        <Plot x={xAxis2} y={yAxis2} height={340}>
-          {seriesLayers(clusterSeries(points, labels, 'other points'))}
-        </Plot>
+        <ResponsiveChart
+          className="min-w-0"
+          aspect={720 / 340}
+          narrowAspect={350 / 340}
+          build={buildTree}
+          overlay={
+            <DraggableLine
+              axis="y"
+              value={height}
+              min={0}
+              max={top}
+              label="cut"
+              onChange={(y) => set({ cutAt: snapFraction(y / top) })}
+            />
+          }
+        />
+        <ResponsiveChart className="min-w-0" aspect={720 / 340} narrowAspect={350 / 340} build={buildScatter} />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

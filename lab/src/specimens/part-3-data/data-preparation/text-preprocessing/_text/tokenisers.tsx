@@ -1,169 +1,306 @@
-import { useMemo, useState } from 'react'
-import { stream } from 'aifn-compute/foundation/random'
-import type { Trace } from 'aifn-compute/foundation/trace'
+/**
+ * Tokenisers side by side: eight omai-engine tokenizer pipelines trained on one corpus (./suite), one text cut by each,
+ * their fertility and compression, and one subword trainer stepped merge by merge (or round by round).
+ */
+import { type ReactNode, useCallback, useEffect, useMemo, useState } from 'react'
+import { nurseryRhymes } from 'omai-engine/datasets'
+import { encode, type Encoding } from 'omai-engine/text'
+import { cartesian, lines, points, polygons } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  encodeText,
-  tokeniser,
-  trainedModel,
-  vocabularySize,
-  type Encoding,
-  type Tokeniser,
-  type TrainerState,
-} from 'aifn-compute/text/pipeline'
-import { tokeniserStatistics } from 'aifn-compute/text/statistics'
-import type { BpeState, UnigramLmState, WordPieceState } from 'aifn-compute/text/subword'
-import { toyCorpus } from 'aifn-methods/text/corpora'
+  FigureFrame,
+  NumberField,
+  Player,
+  ResponsiveChart,
+  Select,
+  Toggle,
+  useJob,
+  usePlayback,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatValue } from '@lab/views/format'
 import {
+  BPE_FAMILY,
+  encodeWith,
   SUBWORD_KINDS,
+  textStatistics,
   TOKENISER_CORPUS,
   TOKENISER_KINDS,
   TOKENISER_LABELS,
-  tokeniserTrainer,
-  untrainedTokeniser,
-  type TokeniserKind,
-} from 'aifn-methods/text/tokenisers'
-import { Button, Player } from 'aifn-render/controls'
-import { Columns, ControlRow, Figure } from 'aifn-render/layout'
-import {
-  call,
-  choice,
-  packPair,
-  pinField,
-  setting,
-  slider,
-  unpackPair,
-  useFigureState,
-  usePinned,
-  when,
-  type Task,
-} from 'aifn-render/state'
-import { Textarea } from 'aifn-render/ui/textarea'
-import { formatValue, TrainControls, useTrainedRun } from '@lab/views'
-import { Bars, Curve, Plot, Plots, Points, Readout, useAxis } from 'aifn-render/viz'
+  tokeniserSuite,
+  trainingTrace,
+  type SubwordKind,
+  type SuiteOptions,
+} from './suite'
 import { Body, SourceSpan, TokenChips, type Span } from './tokens'
-import { visible } from './visible'
 
 const DEFAULT_TEXT = `The newest tokenisers don't split 1234567 the same way!
-Unicode: café, naïve, Straße, 東京, привет, 🙂👍🏽 and é (a combining accent).`
+Unicode: café, naïve, Straße, 東京, привет, 🙂👍🏽 and é (a combining accent).`
 
-type CorpusChoice = 'about tokenisers' | 'toy sentences' | 'your text'
-const CORPORA: CorpusChoice[] = ['about tokenisers', 'toy sentences', 'your text']
+type CorpusChoice = 'about tokenisers' | 'nursery rhymes' | 'your text'
+const CORPORA: { value: CorpusChoice; label: string }[] = [
+  { value: 'about tokenisers', label: 'about tokenisers' },
+  { value: 'nursery rhymes', label: 'nursery rhymes (omai)' },
+  { value: 'your text', label: 'your text' },
+]
 
 const f2 = (v: number) => (Number.isFinite(v) ? formatValue(Number(v.toPrecision(3))) : '—')
 
 function corpusOf(choice: CorpusChoice, text: string): string[] {
   if (choice === 'your text') return text.split('\n').filter((l) => l.trim().length > 0)
-  if (choice === 'toy sentences') return [...toyCorpus(stream(1), { sentences: 120 }).documents]
+  if (choice === 'nursery rhymes') return [...(nurseryRhymes().documents ?? [])]
   return [...TOKENISER_CORPUS]
 }
 
-type SuiteSettings = {
-  corpus: CorpusChoice
-  /** The training text when the corpus is "your text". */
-  typed: string
-  vocabularySize: number
-  pattern: 'gpt2' | 'cl100k' | 'o200k'
-  splitDigits: boolean
-  wordMinCount: number
-  lowercaseWords: boolean
-}
-
-function suiteTask(s: SuiteSettings): Task<Record<TokeniserKind, Tokeniser>> {
-  return call('text/tokenisers/tokeniserSuite', corpusOf(s.corpus, s.typed), {
-    vocabularySize: s.vocabularySize,
-    pattern: s.pattern,
-    splitDigits: s.splitDigits,
-    wordMinCount: s.wordMinCount,
-    lowercaseWords: s.lowercaseWords,
+/** A run made on demand on the main thread: `train` snapshots the settings; `shown` is the last finished run. */
+function useTrainedRun<S, R>(settings: S, compute: (s: S) => R, name: string) {
+  const [trained, setTrained] = useState<S | null>(null)
+  const job = useJob<R>({
+    inputs: [trained],
+    active: trained !== null,
+    stages: [{ name, run: () => compute(trained as S) }],
   })
+  const [shown, setShown] = useState<{ settings: S; result: R } | null>(null)
+  if (trained !== null && job.result !== undefined && shown?.result !== job.result)
+    setShown({ settings: trained, result: job.result })
+  return {
+    running: job.phase === 'running',
+    progress: job.progress,
+    error: job.error,
+    shown,
+    stale: shown !== null && JSON.stringify(shown.settings) !== JSON.stringify(settings),
+    train: () => setTrained({ ...settings }),
+    stop: () => setTrained(null),
+  }
 }
 
-const BPE_FAMILY: readonly TokeniserKind[] = ['bpe', 'byteLevelBpe', 'sentencePiece']
+/** The Train (or Stop) button, a progress bar while running, a status line and extra actions. */
+function TrainBar({
+  run,
+  status,
+  actions,
+}: {
+  run: { running: boolean; progress: number; stale: boolean; train: () => void; stop: () => void; error: unknown }
+  status: string
+  actions?: ReactNode
+}) {
+  return (
+    <div className="flex w-full flex-wrap items-center gap-3 text-xs">
+      <button
+        type="button"
+        className="rounded-md border border-input px-3 py-1 font-medium hover:bg-muted"
+        onClick={run.running ? run.stop : run.train}
+      >
+        {run.running ? 'Stop' : 'Train'}
+      </button>
+      {actions}
+      {run.running && <progress className="h-1.5 w-32" value={run.progress} max={1} />}
+      <span className="text-muted-foreground">
+        {run.error ? String(run.error) : status}
+        {run.stale && !run.running ? ' · settings changed: press Train to rerun' : ''}
+      </span>
+    </div>
+  )
+}
+
+/** Horizontal bars, one per category (top to bottom in the given order). */
+function hbars(
+  fig: Figure,
+  values: readonly number[],
+  names: readonly string[],
+  colour: string,
+  x: string,
+  title: string,
+) {
+  const n = values.length
+  return cartesian(
+    [
+      polygons(
+        values.map((v, k) => {
+          const y = n - 1 - k
+          const corners: [number, number][] = [
+            [0, y - 0.35],
+            [Number.isFinite(v) ? v : 0, y - 0.35],
+            [Number.isFinite(v) ? v : 0, y + 0.35],
+            [0, y + 0.35],
+          ]
+          return { name: x, colour, opacity: 1, edges: false, points: corners }
+        }),
+      ),
+    ],
+    {
+      figure: fig,
+      legend: false,
+      title,
+      x: { label: x, limits: [0, Math.max(1e-9, ...values.filter(Number.isFinite)) * 1.05] },
+      y: {
+        limits: [-0.5, n - 0.5],
+        ticks: { interval: 1 },
+        format: (v: number) => (Number.isInteger(v) ? (names[n - 1 - v] ?? '') : ''),
+      },
+    },
+  )
+}
+
+type SuiteSettings = SuiteOptions & { corpus: CorpusChoice; typed: string }
 
 // ── Figure 1: one text under every tokeniser ─────────────────────────────────────────────────────────────────────────
 
 export function TokenisersComparedSpecimen() {
-  const state = useFigureState({
-    corpus: choice(CORPORA, 'about tokenisers', { label: 'train on' }),
-    vocabularySize: slider(100, 1200, 400, { label: 'subword vocabulary', step: 50 }),
-    pattern: choice(['gpt2', 'cl100k', 'o200k'] as const, 'gpt2', { label: 'byte-level split' }),
-    splitDigits: setting(false, 'split digits (LLaMA)'),
-    wordMinCount: slider(1, 5, 1, { label: 'word min count', step: 1 }),
-    lowercaseWords: setting(false, 'lower-case words'),
-    dropout: setting(false, 'BPE-dropout'),
-    p: slider(0.05, 0.6, 0.2, { label: 'dropout p', step: 0.05, when: when('dropout', true) }),
-    // The pinned span of the text (start and end packed into one), kept in the URL so a link reproduces it.
-    pin: pinField(),
+  const t = useTokens()
+  const { values, set } = useParams({
+    corpus: 'about tokenisers' as CorpusChoice,
+    vocabularySize: 400,
+    pattern: 'gpt2' as SuiteOptions['pattern'],
+    splitDigits: false as boolean,
+    wordMinCount: 1,
+    lowercaseWords: false as boolean,
+    dropout: false as boolean,
+    p: 0.2,
   })
-  const { corpus, vocabularySize: size, pattern, splitDigits, wordMinCount, lowercaseWords, dropout, p } = state
+  const { corpus, vocabularySize, pattern, splitDigits, wordMinCount, lowercaseWords, dropout, p } = values
   const [text, setText] = useState(DEFAULT_TEXT)
   const [seed, setSeed] = useState(0)
   // Hover previews a span; click pins it (again, empty space or Escape: unpins).
-  const pins = usePinned(state.pin, (v) => state.set('pin', v))
-  const asSpan = (v: number | null): Span | null => (v === null ? null : unpackPair(v))
-  const pinned = asSpan(pins.pinned)
-  const hot = asSpan(pins.focus)
-  const setHover = (span: Span | null) => pins.hover(span ? packPair(span[0], span[1]) : null)
-  const pin = (span: Span) => pins.toggle(packPair(span[0], span[1]))
-  const unpin = () => pins.clear()
+  const [hover, setHover] = useState<Span | null>(null)
+  const [pinned, setPinned] = useState<Span | null>(null)
+  const hot = hover ?? pinned
+  const pin = (span: Span) =>
+    setPinned((old) => (old !== null && old[0] === span[0] && old[1] === span[1] ? null : span))
+  const unpin = () => setPinned(null)
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setPinned(null)
+    }
+    globalThis.addEventListener('keydown', onKey)
+    return () => globalThis.removeEventListener('keydown', onKey)
+  }, [])
   const settings: SuiteSettings = {
-    corpus: corpus as CorpusChoice,
+    corpus,
     typed: corpus === 'your text' ? text : '',
-    vocabularySize: size,
+    vocabularySize,
     pattern,
     splitDigits,
     wordMinCount,
     lowercaseWords,
   }
-  const trained = useTrainedRun(settings, suiteTask)
-  const suite = trained.run.value
+  const trained = useTrainedRun(
+    settings,
+    (s: SuiteSettings) => tokeniserSuite(corpusOf(s.corpus, s.typed), s),
+    'training',
+  )
+  const suite = trained.shown?.result ?? null
 
   const rows = useMemo(() => {
     if (!suite) return null
     return TOKENISER_KINDS.map((kind) => {
-      const t = suite[kind]
-      const sample = dropout && BPE_FAMILY.includes(kind)
-      const e = encodeText(t, text, null, sample ? { stream: stream(`dropout-${seed}-${kind}`), dropout: p } : {})
-      const stats = tokeniserStatistics(t, [text])
-      return { kind, t, e, stats }
+      const tok = suite[kind]
+      const e = encodeWith(tok, kind, text, dropout ? p : 0, seed)
+      return { kind, tok, e, stats: textStatistics(tok, text, e) }
     })
   }, [suite, text, dropout, p, seed])
 
-  const kinds = TOKENISER_KINDS.map((k) => TOKENISER_LABELS[k])
-  const catAxis = useAxis({ label: 'tokeniser', categories: [...kinds].reverse() })
-  const catAxis2 = useAxis({ label: 'tokeniser', categories: [...kinds].reverse() })
-  const fertAxis = useAxis({ label: 'tokens per word', range: [0, undefined] })
-  const bptAxis = useAxis({ label: 'UTF-8 bytes per token', range: [0, undefined] })
-  const idx = TOKENISER_KINDS.map((_, i) => TOKENISER_KINDS.length - 1 - i)
+  const names = TOKENISER_KINDS.map((k) => TOKENISER_LABELS[k])
+  const buildFertility = useCallback(
+    (fig: Figure) =>
+      hbars(
+        fig,
+        (rows ?? []).map((r) => r.stats.fertility),
+        names,
+        t.tab0,
+        'tokens per word',
+        'fertility',
+      ),
+    [rows, names, t],
+  )
+  const buildCompression = useCallback(
+    (fig: Figure) =>
+      hbars(
+        fig,
+        (rows ?? []).map((r) => r.stats.bytesPerToken),
+        names,
+        t.tab1,
+        'UTF-8 bytes per token',
+        'compression',
+      ),
+    [rows, names, t],
+  )
 
   return (
     <>
-      <Figure
+      <FigureFrame
+        width="fill"
+        height="auto"
         title="One text, eight tokenisers"
         purpose="Tokenisers differ in their units: bytes and characters never meet an unknown symbol but make long sequences; words are short but leave rare words unknown; subword models sit between."
-        state={state}
-        defaultSize="XL"
-        hoverReadout={false}
         controls={
-          <>
-            <TrainControls
-              run={trained as never}
-              progress={suite ? 1 : 0}
-              progressText={trained.run.running ? 'training' : suite ? 'trained' : 'not trained'}
+          <div className="flex w-full flex-col gap-3">
+            <div className="flex flex-wrap items-end gap-3">
+              <Select label="train on" value={corpus} options={CORPORA} onChange={(v) => set({ corpus: v })} />
+              <NumberField
+                label="subword vocabulary"
+                value={vocabularySize}
+                onChange={(v) => set({ vocabularySize: v })}
+                min={100}
+                max={1200}
+                step={50}
+                integer
+              />
+              <Select
+                label="byte-level split"
+                value={pattern}
+                options={[
+                  { value: 'gpt2', label: 'gpt2' },
+                  { value: 'cl100k', label: 'cl100k' },
+                  { value: 'o200k', label: 'o200k' },
+                ]}
+                onChange={(v) => set({ pattern: v })}
+              />
+              <Toggle label="split digits (LLaMA)" value={splitDigits} onChange={(v) => set({ splitDigits: v })} />
+              <NumberField
+                label="word min count"
+                value={wordMinCount}
+                onChange={(v) => set({ wordMinCount: v })}
+                min={1}
+                max={5}
+                step={1}
+                integer
+              />
+              <Toggle label="lower-case words" value={lowercaseWords} onChange={(v) => set({ lowercaseWords: v })} />
+              <Toggle label="BPE-dropout" value={dropout} onChange={(v) => set({ dropout: v })} />
+              {dropout && (
+                <NumberField
+                  label="dropout p"
+                  value={p}
+                  onChange={(v) => set({ p: v })}
+                  min={0.05}
+                  max={0.6}
+                  step={0.05}
+                />
+              )}
+            </div>
+            <TrainBar
+              run={trained}
+              status={trained.running ? 'training' : suite ? 'trained' : 'not trained'}
               actions={
                 dropout && (
-                  <Button size="sm" variant="outline" onClick={() => setSeed((s) => s + 1)}>
+                  <button
+                    type="button"
+                    className="rounded-md border border-input px-3 py-1 hover:bg-muted"
+                    onClick={() => setSeed((s) => s + 1)}
+                  >
                     Re-sample
-                  </Button>
+                  </button>
                 )
               }
             />
-            <div className="col-span-full flex flex-col gap-2" onClick={unpin}>
-              <Textarea
+            <div className="flex flex-col gap-2" onClick={unpin}>
+              <textarea
                 aria-label="text to tokenise"
                 value={text}
                 onChange={(ev) => setText(ev.target.value)}
-                className="font-mono text-xs"
+                className="w-full rounded-md border border-input bg-transparent px-2 py-1 font-mono text-xs"
                 rows={3}
               />
               <div className="rounded border p-2">
@@ -173,35 +310,17 @@ export function TokenisersComparedSpecimen() {
                 <SourceSpan text={text} span={hot} onHover={setHover} pinned={pinned} onPin={pin} />
               </div>
             </div>
-          </>
+          </div>
         }
         readouts={
-          hot && (
-            <>
-              <Readout label="hovered span" value={`[${hot[0]}, ${hot[1]})`} />
-              <Readout label="source" value={JSON.stringify(text.slice(hot[0], hot[1]))} />
-            </>
-          )
+          hot
+            ? [
+                { label: 'hovered span', value: `[${hot[0]}, ${hot[1]})` },
+                { label: 'source', value: JSON.stringify(text.slice(hot[0], hot[1])) },
+              ]
+            : []
         }
-        caption={
-          <>
-            Press Train to train every tokeniser on the chosen corpus in the worker (well under a second): characters
-            (with byte fallback), Penn Treebank words with a word-level vocabulary, and five subword models at the
-            vocabulary size set above; byte-level BPE and SentencePiece BPE hold their 256 byte tokens on top of it. The
-            byte tokeniser (ByT5) needs no training. Type in the box: each row shows the text cut by one tokeniser.
-            Chips alternate blue and purple; dashed chips are special tokens ([CLS], [SEP]), red ones the unknown token,
-            green ones <code>&lt;0xNN&gt;</code> byte-fallback tokens; ␣ is a space. Hover a word of the text, or a chip
-            of any row (its title gives id and offsets), to preview; click to pin it (pinned chips keep an outline;
-            click it again, click empty space or press Escape to unpin; the pin is kept in the link). The span is marked
-            in the text and, through the offsets, the chips of every tokeniser that cover it light up while the rest
-            dim, so one word can be followed across all eight cuts. The word tokeniser keeps every Treebank token of the
-            corpus seen at least min-count times (no size cap; same pre-tokeniser, and lower-casing if set, in training
-            and encoding), so its unknowns are exactly the words the corpus never contained: on the default text,
-            numbers, accented and non-Latin words and emoji. That gap is why subword tokenisers exist; raise min-count
-            to watch coverage fall, or lower-case to watch it rise. With BPE-dropout on, the three BPE models skip each
-            merge with probability p; Re-sample draws another segmentation.
-          </>
-        }
+        caption="Press Train to train every tokeniser on the chosen corpus (well under a second; omai tokenizer pipelines, each trained on the words its own normaliser and pre-tokeniser cut): characters (with byte fallback), words with a word-level vocabulary (omai's Whitespace pre-tokeniser), and five subword models at the vocabulary size set above; byte-level BPE and SentencePiece BPE hold their 256 byte tokens on top of it. The byte tokeniser (ByT5) needs no training. Type in the box: each row shows the text cut by one tokeniser. Chips alternate two colours; dashed chips are special tokens ([CLS], [SEP]), red ones the unknown token, green ones &lt;0xNN&gt; byte-fallback tokens; ␣ is a space. Hover a word of the text, or a chip of any row (its title gives id and offsets), to preview; click to pin it (click it again, click empty space or press Escape to unpin). The span is marked in the text and, through the offsets, the chips of every tokeniser that cover it light up while the rest dim, so one word can be followed across all eight cuts. The word tokeniser keeps every word of the corpus seen at least min-count times (no size cap; lower-casing if set, in training and encoding), so its unknowns are exactly the words the corpus never contained: on the default text, numbers, accented and non-Latin words and emoji. Raise min-count to watch coverage fall, or lower-case to watch it rise. With BPE-dropout on, the three BPE models skip each merge with probability p; Re-sample draws another segmentation."
       >
         <Body>
           <div className="flex flex-col gap-3" onClick={unpin}>
@@ -210,18 +329,21 @@ export function TokenisersComparedSpecimen() {
                 Press Train: the eight tokenisers are trained on the corpus, then cut the text above.
               </div>
             ) : (
-              rows.map(({ kind, t, e, stats }) => (
+              rows.map(({ kind, tok, e, stats }) => (
                 <div key={kind} className="grid grid-cols-[13rem_1fr] items-start gap-3 border-t pt-2">
                   <div className="text-xs">
-                    <div className="font-medium">{TOKENISER_LABELS[kind]}</div>
+                    <div className="font-medium">
+                      {TOKENISER_LABELS[kind]}
+                      {dropout && BPE_FAMILY.includes(kind) ? ' · dropout' : ''}
+                    </div>
                     <div className="text-muted-foreground tabular-nums">
                       {stats.tokens} tokens · {f2(stats.fertility)} per word · {f2(stats.bytesPerToken)} B/token
                     </div>
-                    <div className="text-muted-foreground tabular-nums">vocabulary {vocabularySize(t)}</div>
+                    <div className="text-muted-foreground tabular-nums">vocabulary {tok.size}</div>
                     <div
                       className={
                         'tabular-nums ' +
-                        (stats.unknownTokens > 0 ? 'font-semibold text-destructive' : 'text-muted-foreground')
+                        (stats.unknownRate > 0 ? 'font-semibold text-destructive' : 'text-muted-foreground')
                       }
                     >
                       UNK {Math.round(100 * stats.unknownRate)}% of tokens · {Math.round(100 * stats.wordCoverage)}% of
@@ -230,7 +352,7 @@ export function TokenisersComparedSpecimen() {
                   </div>
                   <TokenChips
                     e={e}
-                    unknownId={t.model.vocabulary.unknown}
+                    unknownId={tok.unknownId}
                     hot={hot}
                     onHover={setHover}
                     pinned={pinned}
@@ -241,221 +363,151 @@ export function TokenisersComparedSpecimen() {
             )}
           </div>
         </Body>
-      </Figure>
-      <Figure
+      </FigureFrame>
+      <FigureFrame
+        width="fill"
+        height="auto"
         title="Fertility and compression"
         purpose="Fertility (tokens per word) and compression (bytes per token) are two views of one trade-off: the fewer tokens a text takes, the more each token carries."
-        defaultSize="L"
-        caption="For the text above, per tokeniser: tokens per run of non-space characters, and UTF-8 bytes per token (excluding special tokens). Bytes give exactly 1 byte per token; words give the fewest tokens until unknown words appear (counted in the first figure). Train above first."
+        caption="For the text above, per tokeniser (omai tokenizerStatistics): tokens per run of non-space characters, and UTF-8 bytes per token. Bytes give exactly 1 byte per token; words give the fewest tokens until unknown words appear (counted in the first figure). Train above first."
       >
         {!rows ? (
           <div className="py-6 text-center text-sm text-muted-foreground">Press Train in the figure above.</div>
         ) : (
-          <Plots cols={2}>
-            <Plot x={fertAxis} y={catAxis} title="fertility">
-              <Bars
-                name="tokens per word"
-                x={idx}
-                y={rows.map((r) => r.stats.fertility)}
-                orient="y"
-                slot={0}
-                width={0.7}
-              />
-            </Plot>
-            <Plot x={bptAxis} y={catAxis2} title="compression">
-              <Bars
-                name="bytes per token"
-                x={idx}
-                y={rows.map((r) => r.stats.bytesPerToken)}
-                orient="y"
-                slot={1}
-                width={0.7}
-              />
-            </Plot>
-          </Plots>
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            <ResponsiveChart aspect={1.3} build={buildFertility} />
+            <ResponsiveChart aspect={1.3} build={buildCompression} />
+          </div>
         )}
-      </Figure>
-      <TrainingFigure text={text} corpus={corpus as CorpusChoice} />
+      </FigureFrame>
+      <TrainingFigure text={text} corpus={corpus} />
     </>
   )
 }
 
 // ── Figure 3: training one subword model, step by step ───────────────────────────────────────────────────────────────
 
-type SubwordKind = (typeof SUBWORD_KINDS)[number]
+const isBpe = (k: SubwordKind) => k === 'bpe' || k === 'byteLevelBpe' || k === 'sentencePiece' || k === 'wordPiece'
 
 type StepSettings = { kind: SubwordKind; vocabularySize: number; corpus: CorpusChoice; typed: string }
 
-function stepsTask(s: StepSettings): Task<Trace<TrainerState>> {
-  const parts = untrainedTokeniser(s.kind)
-  const trainer = tokeniserTrainer(s.kind, s.vocabularySize)
-  return call(
-    'foundation/trace/trace',
-    call('text/pipeline/trainingSteps', parts, corpusOf(s.corpus, s.typed), trainer),
-    undefined,
-    5000,
-  )
-}
-
-const isBpe = (k: SubwordKind) => k === 'bpe' || k === 'byteLevelBpe' || k === 'sentencePiece'
-
-/** The size of the vocabulary and the training objective of a state. */
-function measures(kind: SubwordKind, s: TrainerState): { size: number; objective: number } {
-  if (kind === 'unigram') {
-    const u = s as UnigramLmState
-    return { size: u.pieces.length, objective: u.logLikelihood }
-  }
-  if (kind === 'wordPiece') {
-    const w = s as WordPieceState
-    return { size: w.vocabulary.length, objective: w.logLikelihood }
-  }
-  const b = s as BpeState
-  return { size: b.vocabulary.length, objective: b.symbols }
-}
-
-function lastChange(kind: SubwordKind, s: TrainerState): string {
-  if (kind === 'unigram') {
-    const pruned = (s as UnigramLmState).pruned
-    return pruned.length === 0
-      ? 'none yet'
-      : `pruned ${pruned.length}: ${pruned
-          .slice(0, 6)
-          .map((x) => visible(x.piece))
-          .join(' ')}${pruned.length > 6 ? ' …' : ''}`
-  }
-  const m = (s as BpeState | WordPieceState).merge
-  return m ? `${visible(m.left)} + ${visible(m.right)} → ${visible(m.merged)} (${m.count})` : 'none yet'
-}
-
 function TrainingFigure({ text, corpus }: { text: string; corpus: CorpusChoice }) {
-  const state = useFigureState({
-    kind: choice(
-      SUBWORD_KINDS.map((k) => ({ value: k, label: TOKENISER_LABELS[k] })),
-      'bpe',
-      { label: 'model' },
-    ),
-    vocabularySize: slider(60, 800, 200, { label: 'vocabulary size', step: 20 }),
-  })
-  const kind = state.kind as SubwordKind
-  const settings: StepSettings = {
-    kind,
-    vocabularySize: state.vocabularySize,
-    corpus,
-    typed: corpus === 'your text' ? text : '',
-  }
-  const trained = useTrainedRun(settings, stepsTask)
-  const run = trained.run.value
-  const shown = trained.trained ?? settings
+  const t = useTokens()
+  const { values, set } = useParams({ kind: 'bpe' as SubwordKind, vocabularySize: 200 })
+  const { kind, vocabularySize } = values
+  const settings: StepSettings = { kind, vocabularySize, corpus, typed: corpus === 'your text' ? text : '' }
+  const trained = useTrainedRun(
+    settings,
+    (s: StepSettings) => trainingTrace(s.kind, corpusOf(s.corpus, s.typed), s.vocabularySize),
+    'training',
+  )
+  const run = trained.shown?.result ?? null
   const steps = useMemo(() => run?.steps ?? [], [run])
-  const [picked, setPicked] = useState<{ run: unknown; index: number } | null>(null)
-  const at = Math.min(picked && picked.run === run ? picked.index : 0, Math.max(0, steps.length - 1))
-  const s = steps[at] as TrainerState | undefined
-  const parts = useMemo(() => untrainedTokeniser(shown.kind), [shown.kind])
-  const trainer = useMemo(() => tokeniserTrainer(shown.kind, shown.vocabularySize), [shown])
-  const encoding: Encoding | null = useMemo(() => {
-    if (!s) return null
-    const model = trainedModel(trainer, s)
-    return encodeText(tokeniser({ ...parts, model, specials: trainer.specials ?? [] }), text)
-  }, [s, trainer, parts, text])
-  const unknownId = useMemo(() => (s ? trainedModel(trainer, s).vocabulary.unknown : -1), [s, trainer])
-  const curves = useMemo(() => {
-    const m = steps.map((x) => measures(shown.kind, x as TrainerState))
-    return { t: steps.map((_, k) => k), size: m.map((x) => x.size), objective: m.map((x) => x.objective) }
-  }, [steps, shown.kind])
+  const count = Math.max(1, steps.length)
+  const playback = usePlayback(count, { fps: 8 })
+  const { pause, seek } = playback
+  useEffect(() => {
+    pause()
+    seek(0)
+  }, [run, pause, seek])
+  const at = Math.min(playback.frame, count - 1)
+  const s = steps[at]
+  const shownKind = run?.kind ?? kind
+  const tok = useMemo(() => (run ? run.tokeniserAt(at) : null), [run, at])
+  const encoding: Encoding | null = useMemo(() => (tok ? encode(tok.tokenizer, text) : null), [tok, text])
   const [hot, setHot] = useState<Span | null>(null)
-  const stepAxis = useAxis({ label: shown.kind === 'unigram' ? 'pruning round' : 'merge', integer: true, key: run })
-  const stepAxis2 = useAxis({ label: shown.kind === 'unigram' ? 'pruning round' : 'merge', integer: true, key: run })
-  const sizeAxis = useAxis({ label: 'vocabulary size', hold: 'union', key: run })
-  const objAxis = useAxis({
-    label: isBpe(shown.kind) ? 'corpus length (symbols)' : 'log-likelihood (nats)',
-    hold: 'union',
-    key: run,
-  })
-  const here = s ? measures(shown.kind, s) : null
+  const stepLabel = shownKind === 'unigram' ? 'EM step or pruning round' : 'merge'
+  const objectiveLabel = isBpe(shownKind) ? 'corpus length (symbols)' : 'EM objective'
+  const buildCurve = useCallback(
+    (which: 'size' | 'objective') => (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name: which,
+              x: steps.map((_, k) => k),
+              y: steps.map((x) => x[which]),
+              colour: which === 'size' ? t.tab0 : t.tab1,
+            },
+          ]),
+          points([{ name: 'this step', x: [at], y: [s ? s[which] : 0], colour: t.fg, symbol: 'diamond', size: 12 }]),
+        ],
+        {
+          figure: fig,
+          legend: false,
+          x: { label: stepLabel },
+          y: { label: which === 'size' ? 'vocabulary size' : objectiveLabel },
+        },
+      ),
+    [steps, at, s, t, stepLabel, objectiveLabel],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Training a subword vocabulary, step by step"
       purpose="BPE and WordPiece grow a vocabulary one merge at a time; the unigram model shrinks a large one round by round. Each step changes how the same text is cut."
-      state={state}
-      defaultSize="XL"
-      hoverReadout={false}
       controls={
-        <>
-          <TrainControls
-            run={trained as never}
-            progress={run ? 1 : 0}
-            progressText={trained.run.running ? 'training' : run ? `${steps.length - 1} steps` : 'not trained'}
+        <div className="flex w-full flex-col gap-3">
+          <div className="flex flex-wrap items-end gap-3">
+            <Select
+              label="model"
+              value={kind}
+              options={SUBWORD_KINDS.map((k) => ({ value: k, label: TOKENISER_LABELS[k] }))}
+              onChange={(v) => set({ kind: v })}
+            />
+            <NumberField
+              label="vocabulary size"
+              value={vocabularySize}
+              onChange={(v) => set({ vocabularySize: v })}
+              min={60}
+              max={800}
+              step={20}
+              integer
+            />
+          </div>
+          <TrainBar
+            run={trained}
+            status={trained.running ? 'training' : run ? `${steps.length - 1} steps` : 'not trained'}
           />
-          {steps.length > 0 && (
-            <ControlRow label="step">
-              <Player
-                label={shown.kind === 'unigram' ? 'round' : 'merge'}
-                value={at}
-                onChange={(i) => setPicked({ run, index: i })}
-                count={steps.length}
-              />
-            </ControlRow>
-          )}
-        </>
+          {steps.length > 0 && <Player controller={playback} stamp={(k) => `step ${k} of ${count - 1}`} />}
+        </div>
       }
+      playback={playback}
       readouts={
-        s && here ? (
-          <>
-            <Readout label="step" value={at} />
-            <Readout label="last change" value={lastChange(shown.kind, s)} />
-            <Readout label="vocabulary" value={here.size} />
-            <Readout label={isBpe(shown.kind) ? 'corpus symbols' : 'log-likelihood'} value={f2(here.objective)} />
-            {encoding && <Readout label="tokens in the text" value={encoding.tokens.length} />}
-          </>
-        ) : undefined
+        s
+          ? [
+              { label: 'step', value: at },
+              { label: 'last change', value: s.change },
+              { label: 'vocabulary', value: s.size },
+              { label: isBpe(shownKind) ? 'corpus symbols' : 'objective', value: f2(s.objective) },
+              ...(encoding ? [{ label: 'tokens in the text', value: encoding.tokens.length }] : []),
+            ]
+          : []
       }
-      caption={
-        <>
-          Press Train to run the chosen trainer to its vocabulary size in the worker, on the corpus picked in the first
-          figure, through the model&apos;s own normaliser and pre-tokeniser (aifn <code>trainingSteps</code>). Step 0 is
-          the alphabet (BPE, WordPiece) or the seed vocabulary of frequent substrings (unigram); play or drag the step
-          to see the text above re-cut with the vocabulary of that step. The curve counts the alphabet and the learned
-          pieces; the model adds its special tokens, and SentencePiece BPE its 256 byte-fallback tokens. BPE&apos;s
-          objective is the corpus length in symbols, which falls by the merged pair&apos;s count at each merge;
-          WordPiece&apos;s and the unigram model&apos;s is the corpus log-likelihood.
-        </>
-      }
+      caption="Press Train to run the chosen trainer to its vocabulary size, on the corpus picked in the first figure, through the model's own normaliser and pre-tokeniser (omai bpeTrainingAlgorithm, or unigramTrainingAlgorithm for the unigram model; WordPiece is trained as HF does, BPE with the ## prefix). Step 0 is the alphabet (BPE, WordPiece) or the seed vocabulary of frequent substrings (unigram); play or drag the step to see the text above re-cut with the vocabulary of that step. The curve counts specials, alphabet and learned pieces; SentencePiece BPE adds its 256 byte-fallback tokens to the model. The BPE-family objective is the corpus length in symbols, which falls by the merged pair's count at each merge; the unigram model's is the trainer's EM objective, one point per EM step or pruning round."
     >
-      {!s ? (
+      {!s || !tok ? (
         <div className="py-6 text-center text-sm text-muted-foreground">
-          Press Train: the trainer&apos;s steps appear here, from step 0.
+          Press Train: the trainer's steps appear here, from step 0.
         </div>
       ) : (
-        <Columns
-          panels={[
-            {
-              title: 'the text, cut with the vocabulary of this step',
-              body: (
-                <Body>
-                  <SourceSpan text={text} span={hot} />
-                  {encoding && <TokenChips e={encoding} unknownId={unknownId} hot={hot} onHover={setHot} />}
-                </Body>
-              ),
-            },
-            {
-              title: 'vocabulary and objective',
-              body: (
-                <Plots rows={2}>
-                  <Plot x={stepAxis} y={sizeAxis} legend={false}>
-                    <Curve name="vocabulary size" x={curves.t} y={curves.size} slot={0} />
-                    <Points name="this step" x={[at]} y={[here!.size]} emphasis live />
-                  </Plot>
-                  <Plot x={stepAxis2} y={objAxis} legend={false}>
-                    <Curve name="objective" x={curves.t} y={curves.objective} slot={1} />
-                    <Points name="this step" x={[at]} y={[here!.objective]} emphasis live />
-                  </Plot>
-                </Plots>
-              ),
-            },
-          ]}
-        />
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <div className="flex min-w-0 flex-col gap-1">
+            <div className="text-xs text-muted-foreground">the text, cut with the vocabulary of this step</div>
+            <Body>
+              <SourceSpan text={text} span={hot} />
+              {encoding && <TokenChips e={encoding} unknownId={tok.unknownId} hot={hot} onHover={setHot} />}
+            </Body>
+          </div>
+          <div className="flex min-w-0 flex-col gap-1">
+            <div className="text-xs text-muted-foreground">vocabulary and objective</div>
+            <ResponsiveChart aspect={720 / 200} build={buildCurve('size')} />
+            <ResponsiveChart aspect={720 / 200} build={buildCurve('objective')} />
+          </div>
+        </div>
       )}
-    </Figure>
+    </FigureFrame>
   )
 }

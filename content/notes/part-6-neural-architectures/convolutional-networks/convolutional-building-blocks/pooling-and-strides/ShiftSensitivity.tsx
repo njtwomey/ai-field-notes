@@ -1,21 +1,10 @@
-import { useMemo } from 'react'
-import {
-  Bars,
-  choice,
-  Curve,
-  Figure,
-  formatNumber,
-  Handle,
-  int,
-  Plot,
-  Points,
-  Readout,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
-import { avgPool1d, conv1d, maxPool1d } from 'aifn-compute/nn/functional'
-import { tensor, toFlat, type Tensor, type Value } from 'aifn-compute/foundation/tensor'
-import { FixedHeight } from '../_shared/FixedHeight'
+import { useCallback, useMemo } from 'react'
+import { cartesian, histogram, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { DraggableLine, FigureFrame, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { avgPool, conv1d, maxPool } from 'omai-engine/nn'
+import { tensor, toFlat, type Value } from 'omai-engine/tensor'
 
 const L = 48
 const SHIFTS = 16
@@ -36,27 +25,25 @@ const METHODS: { value: Method; label: string }[] = [
   { value: 'blur', label: 'max (stride 1), blur [1, 2, 1]/4, then keep every 2nd' },
 ]
 
-/** Each downsampler as engine calls on a [1, L] signal; every one halves the length. */
+/** Each downsampler as engine calls on a [1, L] signal (one channel, unbatched); every one halves the length. */
 const downsample: Record<Method, (x: Value) => Value> = {
   subsample: (x) => conv1d(x, PICK, { stride: 2 }),
-  max: (x) => maxPool1d(x, 2),
-  average: (x) => avgPool1d(x, 2),
-  blur: (x) => conv1d(maxPool1d(x, 2, { stride: 1 }), BLUR, { stride: 2, padding: 1 }),
+  max: (x) => maxPool(x, [2]),
+  average: (x) => avgPool(x, [2]),
+  blur: (x) => conv1d(maxPool(x, [2], { stride: 1 }), BLUR, { stride: 2, padding: 1 }),
 }
 
-const run = (m: Method, t: number) => toFlat(downsample[m](tensor([signal(t)])) as Tensor)
-const energy = (y: number[]) => y.reduce((a, v) => a + v * v, 0)
+const run = (m: Method, t: number) => toFlat(downsample[m](tensor([signal(t)])))
+const energy = (y: readonly number[]) => y.reduce((a, v) => a + v * v, 0)
 
 /**
  * Four ways to halve a signal, applied to the same signal shifted by t positions. A shift-equivariant downsampler
  * gives the same output, moved, for every even shift, and an output of nearly constant energy for every shift.
  */
 export function ShiftSensitivity() {
-  const state = useFigureState({
-    method: choice<Method>(METHODS, 'max', { label: 'downsampler' }),
-    shift: int(0, { ge: 0, le: SHIFTS - 1, label: 'input shift t', onChart: true }),
-  })
-  const t = state.shift
+  const tk = useTokens()
+  const { values, set } = useParams({ method: 'max' as Method, shift: 0 })
+  const t = values.shift
 
   const sweeps = useMemo(
     () =>
@@ -68,60 +55,92 @@ export function ShiftSensitivity() {
       }),
     [],
   )
-  const x = signal(t)
-  const y = run(state.method, t)
+  const x = useMemo(() => signal(t), [t])
+  const y = useMemo(() => run(values.method, t), [values.method, t])
   // Output m summarises input positions 2m and 2m + 1, so draw it at 2m + 0.5.
   const outX = y.map((_, m) => 2 * m + 0.5)
-  const current = sweeps.find((s) => s.method === state.method)!
 
-  const xAxis = useAxis({ label: 'position (input samples)', range: [-0.5, L - 0.5] })
-  const yAxis = useAxis({ label: 'value', range: [-0.05, 1.1] })
-  const sAxis = useAxis({ label: 'input shift t', range: [-0.5, SHIFTS - 0.5], integer: true })
-  const eAxis = useAxis({ label: 'output energy Σ y²', hold: 'union' })
-  const shifts = Array.from({ length: SHIFTS }, (_, s) => s)
+  const buildSignal = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          histogram(
+            x.map((_, n) => n),
+            { bins: x.flatMap((_, n) => [n - 0.4, n + 0.4]), weights: x, colour: tk.muted, opacity: 1, name: 'input' },
+          ),
+          points([{ x: outX, y, colour: tk.fg, name: 'output' }]),
+        ],
+        {
+          figure: fig,
+          x: { label: 'position (input samples)', limits: [-0.5, L - 0.5] },
+          y: { label: 'value', limits: [-0.05, 1.1] },
+        },
+      ),
+    [x, y, outX, tk],
+  )
+  const shifts = useMemo(() => Array.from({ length: SHIFTS }, (_, s) => s), [])
+  const buildEnergy = useCallback(
+    (fig: Figure) => {
+      const slots = [tk.tab0, tk.tab1, tk.tab2, tk.tab3]
+      return cartesian(
+        [
+          lines(
+            sweeps.map((s, k) => ({
+              x: shifts,
+              y: s.e,
+              name: METHODS[k]?.label ?? s.method,
+              colour: slots[k] ?? tk.fg,
+              width: s.method === values.method ? 3 : 1.5,
+              markers: true,
+            })),
+          ),
+        ],
+        {
+          figure: fig,
+          x: { label: 'input shift t', limits: [-0.5, SHIFTS - 0.5], ticks: { interval: 1 } },
+          y: { label: 'output energy Σ y²' },
+        },
+      )
+    },
+    [sweeps, shifts, values.method, tk],
+  )
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Downsampling and shifts"
-      state={state}
       caption="Top: the input, a one-sample spike, a two-sample bar and a patch of fine texture, shifted right by t (bars), and the downsampled output at half the rate (points, drawn between the two input samples each output summarises). Bottom: the energy of the output for every shift, one curve per downsampler. Drag the guide line in the lower chart to shift the input. Keeping every second sample loses the spike at odd shifts, and max pooling changes the bar's width with the shift's parity: both energies swing between two values. Blurring before subsampling, as in anti-aliased pooling, keeps the energy almost constant."
-      readouts={
-        <>
-          <Readout label="shift" value={t} />
-          <Readout label="output energy" value={formatNumber(energy(y))} />
-          {sweeps.map((s) => (
-            <Readout
-              key={s.method}
-              label={`energy swing, ${METHODS.find((m) => m.value === s.method)!.label}`}
-              value={`${formatNumber(100 * s.spread)} %`}
-            />
-          ))}
-        </>
+      controls={
+        <Select label="downsampler" value={values.method} options={METHODS} onChange={(v) => set({ method: v })} />
       }
+      readouts={[
+        { label: 'shift', value: t },
+        { label: 'output energy', value: formatNumber(energy(y)) },
+        ...sweeps.map((s) => ({
+          label: `energy swing, ${METHODS.find((m) => m.value === s.method)?.label ?? s.method}`,
+          value: `${formatNumber(100 * s.spread)} %`,
+        })),
+      ]}
     >
-      <FixedHeight height={200}>
-        <Plot x={xAxis} y={yAxis} ariaLabel="Shifted input and its downsampled output">
-          <Bars name="input" x={x.map((_, n) => n)} y={x} width={0.8} muted />
-          <Points name="output" x={outX} y={y} emphasis />
-        </Plot>
-      </FixedHeight>
-      <FixedHeight height={200}>
-        <div className="mt-3">
-          <Plot x={sAxis} y={eAxis} ariaLabel="Output energy against shift">
-            {sweeps.map((s, k) => (
-              <Curve
-                key={s.method}
-                name={METHODS[k].label}
-                x={shifts}
-                y={s.e}
-                slot={k}
-                showPoints
-                width={s.method === current.method ? 3 : 1.5}
-              />
-            ))}
-            <Handle {...state.handle('shift', { label: 'shift t' })} />
-          </Plot>
-        </div>
-      </FixedHeight>
-    </Figure>
+      <ResponsiveChart aspect={720 / 200} narrowAspect={350 / 200} build={buildSignal} />
+      <div className="mt-3">
+        <ResponsiveChart
+          aspect={720 / 200}
+          narrowAspect={350 / 200}
+          build={buildEnergy}
+          overlay={
+            <DraggableLine
+              axis="x"
+              value={t}
+              onChange={(v) => set({ shift: Math.min(SHIFTS - 1, Math.max(0, Math.round(v))) })}
+              min={0}
+              max={SHIFTS - 1}
+              step={1}
+              label="shift t"
+            />
+          }
+        />
+      </div>
+    </FigureFrame>
   )
 }

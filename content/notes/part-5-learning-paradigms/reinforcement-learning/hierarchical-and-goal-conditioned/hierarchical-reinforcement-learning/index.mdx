@@ -2,25 +2,161 @@
 title: 'Hierarchical reinforcement learning'
 kind: concept
 summary: 'Hierarchical RL splits control into a high-level policy that sets subgoals or picks skills and low-level policies that achieve them. Feudal networks, HIRO and hierarchical actor-critic learn both levels at once; the high level then faces non-stationary transitions.'
-tags: [reinforcement-learning, hierarchical-rl]
-aliases: ['HRL', 'feudal reinforcement learning', 'feudal networks', 'HIRO', 'hierarchical actor-critic', 'skill discovery']
+tags: [reinforcement-learning, hierarchical-rl, worked-example]
+aliases: ['HRL', 'feudal reinforcement learning', 'feudal networks', 'HIRO', 'hierarchical actor-critic', 'skill discovery', 'MAXQ', 'subgoal hierarchy']
 requires: [options-framework]
-related: [goal-conditioned-reinforcement-learning]
-references: []
-status: stub
-updated: 2026-10-17
+partOf: [reinforcement-learning]
+related: [goal-conditioned-reinforcement-learning, successor-representation, exploration-in-reinforcement-learning, count-based-exploration-and-intrinsic-motivation, model-based-reinforcement-learning, mutual-information]
+references: [dayan1993feudal, dietterich2000, kulkarni2016hdqn, vezhnevets2017feudal, nachum2018hiro, levy2019hac, eysenbach2019diayn, nachum2019hierarchy, hafner2022director, park2023hiql]
+status: draft
+updated: 2026-12-05
 ---
 
+import { TwoLevelMaze } from './TwoLevelMaze'
+
 <Definition>
-To be written.
+**Hierarchical reinforcement learning** (<Gloss name="hrl" />) splits an agent into levels that act on different time
+scales. A **high-level policy** observes the state every $k$ steps, or when the current subtask ends, and outputs a
+subgoal, a skill index or an <NoteLink to="options-framework">option</NoteLink>. A **low-level policy**, conditioned on
+that output, chooses primitive actions to carry it out. The high level is trained on the task reward; the low level is
+trained on an <NoteLink to="count-based-exploration-and-intrinsic-motivation">intrinsic reward</NoteLink> for doing what
+the high level asked.
 </Definition>
 
 ## Intuition
 
+A task such as "walk to the kitchen and make tea" spans thousands of motor commands but only a handful of decisions that
+matter. A flat agent must discover the whole sequence by trial and error, and with a sparse reward it may never see a
+single success. A hierarchy factors the problem. The high level reasons over a few dozen subgoals ("reach the door",
+"reach the kettle"). Each low-level controller solves a short problem with a dense reward: reach the subgoal it was
+given.
+
+Hierarchy helps for three reasons. Exploration in the space of subgoals is temporally extended: a random choice of
+subgoal carries the agent far in a consistent direction, where a random choice of primitive action jitters in place. The
+high level's credit assignment spans fewer decisions, so its discount reaches further in real time. Low-level skills are
+shared across tasks: a controller that reaches any requested position serves every task in the same environment. Nachum
+and colleagues tested these explanations on <NoteLink to="continuous-control-benchmarks">continuous-control
+benchmarks</NoteLink>. They found that most of the benefit comes from better exploration, and that exploration schemes
+borrowed from hierarchies recover much of it without a hierarchy <Cite id="nachum2019hierarchy" />.
+
+The **options framework** supplies the theory of the high level: a policy over temporally extended actions is a policy
+in a semi-Markov decision process, and SMDP <NoteLink to="q-learning">Q-learning</NoteLink> learns it. Hierarchical
+<Gloss name="rl" /> adds the question of where the low-level policies come from and what happens when both levels learn
+at once.
+
 ## Details
+
+**What the high level outputs.** Methods differ mainly in the interface between levels.
+
+- **A discrete skill or option.** The high level picks from a finite set, as in the options framework, MAXQ and
+  hierarchies of abstract machines. MAXQ decomposes a task into a tree of subtasks and writes the value of a parent as
+  the value of the chosen child plus a **completion function**, the value of finishing the parent afterwards
+  <Cite id="dietterich2000" />. The decomposition lets subtasks share value estimates across parents.
+- **A goal state.** The high level outputs a state, or a desired change of state, and the low level is a
+  <NoteLink to="goal-conditioned-reinforcement-learning">goal-conditioned policy</NoteLink>. Hierarchical
+  <Gloss name="dqn" /> chooses objects in an Atari screen as goals and rewards the controller for reaching them
+  <Cite id="kulkarni2016hdqn" />.
+- **A direction in a learnt latent space.** FeUdal Networks have a manager that emits a goal direction $g_t$ in a
+  learnt embedding of the state. The worker receives an intrinsic reward for the cosine similarity between $g_t$ and the
+  change of the embedding over the next $c$ steps <Cite id="vezhnevets2017feudal" />.
+
+**Feudal principles.** Dayan and Hinton's feudal RL set out two rules that most later methods follow
+<Cite id="dayan1993feudal" />. **Reward hiding**: a sub-manager is rewarded for doing what its manager asked, whether or
+not that earns the manager any reward. **Information hiding**: a manager sees the state at a coarser resolution than its
+sub-managers and does not see how they carry out its commands.
+
+**The intrinsic reward.** With a goal state $g$ in a state space $\Scal \subseteq \reals^d$, the usual low-level reward
+is the negative distance to the goal or an indicator of reaching it. HIRO lets the high level output a desired change
+of state $g_t \in \reals^d$ and pays the low level
+
+$$
+r^{\mathrm{lo}}(s_t, g_t, s_{t+1}) = -\norm{s_t + g_t - s_{t+1}}_2,
+$$
+
+the distance between where it arrived and where it was asked to go. Between high-level decisions the goal follows the
+agent, $g_{t+1} = h(s_t, g_t, s_{t+1}) = s_t + g_t - s_{t+1}$, so it keeps pointing at the same absolute target
+<Cite id="nachum2018hiro" />.
+
+**The high level's problem is non-stationary.** The high level treats "choose $g$ in $s$, observe reward $R$ and next
+state $s'$ after $k$ steps" as one transition. That transition depends on the low-level policy. When both levels learn
+at once, the low level changes, and old high-level transitions describe a low level that no longer exists. Replaying
+them teaches the high level the outcome of subgoals under a past controller. Two corrections are in use.
+
+- **Off-policy goal relabelling (HIRO).** Before replaying a stored high-level transition, HIRO replaces the goal $g_t$
+  with the goal $\tilde g_t$ under which the current low-level policy $\mu^{\mathrm{lo}}$ would most likely have
+  produced the stored actions:
+  $\tilde g_t = \argmax_{\tilde g}\sum_{i=t}^{t+k-1}\log\mu^{\mathrm{lo}}(a_i \mid s_i, \tilde g_i)$, with
+  $\tilde g_i$ carried along by $h$. The maximum is taken over ten candidates: the original goal, the achieved change
+  $s_{t+k} - s_t$, and eight draws from a Gaussian centred on it <Cite id="nachum2018hiro" />.
+- **Hindsight action transitions (HAC).** Hierarchical actor-critic replaces the subgoal in each stored high-level
+  transition with the state the low level actually reached. The transition then describes a perfect low level, which is
+  the low level the high level will eventually have. HAC also relabels goals with hindsight at every level and penalises
+  subgoals the low level fails to reach, and it trains up to three levels at once <Cite id="levy2019hac" />.
+
+**Where low-level skills come from.** Skills can be designed by hand, pretrained on goal-reaching with the environment's
+model or a simulator, learnt jointly with the high level as above, or discovered without any task reward. DIAYN trains
+a skill-conditioned policy $\pi(a \mid s, z)$ to maximise the <NoteLink to="mutual-information">mutual
+information</NoteLink> between the skill index $z$ and the visited states, using the intrinsic reward
+$\log q_\phi(z \mid s) - \log p(z)$ from a learnt classifier $q_\phi$. The skills become distinguishable behaviours,
+which a high level later composes <Cite id="eysenbach2019diayn" />.
+
+**Practice.** Hierarchies are used where horizons are long and rewards sparse: robot manipulation with pretrained motion
+primitives, navigation with waypoint planners over learnt controllers, and offline goal reaching from logged data. In
+<NoteLink to="world-models-and-dreamer">world-model</NoteLink> agents, Director trains a manager to choose latent goals
+inside the learnt model and a worker to reach them <Cite id="hafner2022director" />. In offline goal-conditioned RL,
+HIQL learns one goal-conditioned <Gloss name="value-function">value function</Gloss> and extracts from it a high-level
+policy that predicts a subgoal representation $k$ steps ahead and a low-level policy that reaches it
+<Cite id="park2023hiql" />. Many flat agents that perform well on long tasks use the same ingredients without an
+explicit hierarchy: action repetition, goal conditioning and intrinsic rewards for exploration.
 
 ## Worked example
 
+**HIRO's goal bookkeeping.** States are positions in $\reals^2$. At $t = 0$ the agent is at $s_0 = (0, 0)$ and the high
+level outputs the desired change $g_0 = (3, 1)$, so the target is $(3, 1)$. The low level moves to $s_1 = (1, 0)$.
+
+1. The intrinsic reward is $-\norm{s_0 + g_0 - s_1}_2 = -\norm{(2, 1)}_2 = -\sqrt 5 \approx -2.24$.
+2. The goal is carried along: $g_1 = s_0 + g_0 - s_1 = (2, 1)$. The target is still $s_1 + g_1 = (3, 1)$.
+3. After $k = 3$ steps the agent is at $s_3 = (2, 0)$. The high level stores the transition
+   $(s_0, g_0, R_{1:3}, s_3)$ with $R_{1:3}$ the environment rewards of the three steps.
+4. Later, when this transition is replayed, the achieved change $s_3 - s_0 = (2, 0)$ is one of the ten candidates. If
+   the current low level would have produced the three stored actions with higher probability under $(2, 0)$ than under
+   $(3, 1)$, the stored goal becomes $(2, 0)$. The high level then learns "asking for $(2, 0)$ in $(0, 0)$ gives
+   $R_{1:3}$ and $s_3$", a statement that remains true of the current low level.
+
+**A subgoal hierarchy on a maze.** The figure trains a two-level agent on a maze of nine $5 \times 5$ rooms joined by
+ten doorways. The task pays 1 for reaching the far corner and 0 for every other move. The subgoals are the doorways, the
+room centres and the goal. The high level picks a subgoal every $k$ steps, or sooner when it is reached, and learns by
+SMDP Q-learning. The low level is either a set of pretrained skills that drive to any subgoal by a shortest route, or a
+goal-conditioned Q-table learnt alongside on the intrinsic reward $-1$ per step until the subgoal.
+
+<TwoLevelMaze />
+
+At the default $k = 10$, the agent with pretrained skills reaches the goal in about 50 steps per episode after 30
+episodes, against a shortest route of 32. The agent whose skills learn alongside starts slower, because its early
+subgoal values describe skills that cannot yet reach anything, and settles between 65 and 80 steps. Flat Q-learning
+almost never reaches the goal within 400 steps, so it receives no reward and learns nothing in 150 episodes. With
+$k = 1$ the high level re-plans every step, its choices no longer carry the agent anywhere, and the pretrained hierarchy
+fails like the flat learner. The agent with learnt skills still reaches the goal at $k = 1$, because its low-level
+values start above every true value and so drive its moves towards cells it has not tried.
+
 ## Assumptions
 
+- **Useful subgoals exist and are reachable.** The hierarchy can only express plans made of its subgoals. The goal
+  itself, or a subgoal next to it, must be among them; in the maze above, leaving the goal out of the subgoal set makes
+  the task impossible for the pretrained agent.
+- **The low level is competent before the high level relies on it.** Joint training works when the low level learns
+  faster than the high level, or when relabelling makes old high-level data consistent with the current low level.
+- **A sensible goal space.** Goals in raw observation space, such as images, make distances meaningless; methods then
+  learn a goal embedding, which must itself stay fixed enough for the high level to plan with.
+
 ## Pitfalls
+
+- **Stale high-level replay.** Replaying high-level transitions collected under an old low level, without a correction,
+  teaches the high level wrong subgoal outcomes. Symptoms are a high level that keeps proposing subgoals the low level
+  no longer achieves in that way.
+- **Degenerate hierarchies.** Without pressure for long subtasks, the high level may micromanage (new subgoal every
+  step) or delegate everything (one subgoal for the whole episode). Report subgoal durations.
+- **Unreachable subgoals.** A high level trained only on the task reward can propose subgoals the low level cannot
+  reach. HAC's penalty for missed subgoals and a bound on the subgoal distance both address this.
+- **Attributing gains to hierarchy.** Compare against a flat agent with equally good exploration. Much of the reported
+  benefit of hierarchies is exploration that a flat agent can also be given <Cite id="nachum2019hierarchy" />.

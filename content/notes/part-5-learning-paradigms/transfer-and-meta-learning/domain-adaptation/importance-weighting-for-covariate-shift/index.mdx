@@ -3,7 +3,7 @@ title: Importance weighting for covariate shift
 kind: technique
 summary: 'Under covariate shift, weighting each source example by $w(\xvec) = p_T(\xvec)/p_S(\xvec)$ makes the source risk an unbiased estimate of the target risk. The weights are estimated directly, by kernel mean matching, KLIEP or a domain classifier; their variance limits the effective sample size.'
 tags: [transfer-learning, domain-adaptation, covariate-shift, kernel-methods, worked-example]
-aliases: [importance-weighted empirical risk minimisation, kernel mean matching, KMM, importance-weighted cross-validation, IWCV]
+aliases: [importance weighting, importance-weighted empirical risk minimisation, kernel mean matching, KMM, importance-weighted cross-validation, IWCV]
 requires: [dataset-shift, importance-sampling, empirical-risk-minimisation]
 related: [density-ratio-estimation, kullback-leibler-importance-estimation-procedure, least-squares-importance-fitting, domain-adaptation-theory, feature-alignment-methods, label-shift-and-target-shift, reproducing-kernel-hilbert-space, logistic-regression, kullback-leibler-divergence]
 references: [shimodaira2000, sugiyama2007iwcv, huang2007kmm, gretton2012, sugiyama2008kliep, kanamori2009ulsif, bickel2009, cortes2010]

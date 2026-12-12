@@ -2,25 +2,26 @@
 title: GAM smoothing parameter selection
 kind: concept
 summary: 'The smoothing parameters $\lambda_j$ of a penalised spline or GAM are chosen from the data, by generalised cross-validation (GCV), which approximates leave-one-out error in closed form, or by REML, which maximises the marginal likelihood when the penalty is read as a Gaussian prior.'
-tags: [generalised-additive-models, smoothing, model-selection, cross-validation, regularisation]
+tags: [generalised-additive-models, smoothing, model-selection, cross-validation, regularisation, worked-example]
 aliases: [REML smoothing parameter selection, restricted maximum likelihood, UBRE, smoothing parameter]
 requires: [smoothing-splines, smoothing-penalties-and-curvature]
 partOf: [generalised-additive-model]
 related: [penalised-iteratively-reweighted-least-squares, additive-model-inference-and-effective-degrees-of-freedom, gaussian-process-hyperparameter-learning, ridge-regression]
 references: [craven1979, wood2011, reiss2009, wood2017, wahba1990, serven2018]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-11
 ---
 
 import { SmoothingSelection } from './SmoothingSelection'
 
 <Definition>
 A <NoteLink to="smoothing-and-penalised-splines">penalised spline</NoteLink> fit minimises
-$\norm{\yvec - \Xmat\betavec}^2 + \sum_j\lambda_j\betavec^\top\Smat_j\betavec$, where $\Smat_j$ is the roughness penalty
-matrix of term $j$. **Smoothing parameter selection** chooses the $\lambda_j \ge 0$ from the data. **Generalised
-cross-validation** (GCV) minimises an estimate of prediction error. **Restricted maximum likelihood** (REML) maximises
-the likelihood of the data with all the coefficients integrated out under the Gaussian prior that the penalty defines,
-which is flat on the unpenalised null space <Cite id="wood2017" />.
+$\norm{\yvec - \Xmat\betavec}^2 + \sum_j\lambda_j\betavec^\top\Smat_j\betavec$, where $\Smat_j$ is the
+<NoteLink to="smoothing-splines">roughness penalty</NoteLink> matrix of term $j$. **Smoothing parameter selection**
+chooses the $\lambda_j \ge 0$ from the data. **<Gloss name="gcv">Generalised cross-validation</Gloss>** (GCV) minimises
+an estimate of prediction error. **Restricted maximum likelihood** (REML) maximises the likelihood of the data with all
+the coefficients integrated out under the Gaussian prior that the penalty defines, which is flat on the unpenalised null
+space <Cite id="wood2017" />.
 </Definition>
 
 ## The problem
@@ -116,16 +117,86 @@ prior and $+p/2$ from the integral, a total of $-(n - M)/2$ since $p - r = M$. T
 above.
 </Derivation>
 
+## Worked example: six points
+
+The Whittaker smoother is small enough for both criteria to be computed by hand. It has one coefficient per
+observation, so $\Xmat = \eye_6$ and the fitted value at point $i$ is $\beta_i$. Its penalty sums squared second
+differences, $\betavec\transpose\Smat\betavec = \sum_{i=1}^{4}(\beta_i - 2\beta_{i+1} + \beta_{i+2})^2$, so
+$\Smat = \Dmat\transpose\Dmat$ with $\Dmat$ the $4 \times 6$ second-difference matrix. It is a
+<NoteLink to="p-splines">P-spline</NoteLink> whose basis is the identity. Constant and linear sequences have zero second
+differences, so the null space has dimension $M = 2$ and the penalty has rank $r = 4$. The observations at
+$x = 1, \dots, 6$ are $\yvec = (0.2, 1.3, 1.2, 2.0, 1.0, 0.5)$, a hump with noise.
+
+**Step 1: diagonalise the penalty.** Write $\Smat = \Umat\diag(d_1, \dots, d_6)\Umat\transpose$ with orthonormal
+eigenvectors $\uvec_1, \dots, \uvec_6$ as the columns of $\Umat$. The eigenvalues are
+$(d_1, \dots, d_6) = (0, 0, 0.394, 2.615, 7.606, 13.385)$. The eigenvectors $\uvec_1$ and $\uvec_2$ span the straight
+lines. The eigenvector $\uvec_3 = (0.53, -0.07, -0.46, -0.46, -0.07, 0.53)$ is the smoothest curved shape, a bowl, and
+$\uvec_6 = (0.11, -0.38, 0.59, -0.59, 0.38, -0.11)$ is the roughest, a zigzag.
+
+**Step 2: rotate the data.** The coordinates $\tilde y_k = \uvec_k\transpose\yvec$ in the penalised directions have
+squares $\tilde y_3^2 = 1.601$, $\tilde y_4^2 = 0.002$, $\tilde y_5^2 = 0.002$ and $\tilde y_6^2 = 0.380$. The hump
+lies along $\uvec_3$. The part along the zigzag $\uvec_6$ is noise.
+
+**Step 3: shrink.** With $\Xmat = \eye$ the influence matrix is
+$\Amat_\lambda = (\eye + \lambda\Smat)^{-1} = \Umat\diag(s_1, \dots, s_6)\Umat\transpose$ with
+$s_k = 1/(1 + \lambda d_k)$. The fit keeps the null-space coordinates ($s_1 = s_2 = 1$) and multiplies each penalised
+coordinate $\tilde y_k$ by $s_k$. At $\lambda = 1$ the factors are $s_3 = 0.717$, $s_4 = 0.277$, $s_5 = 0.116$ and
+$s_6 = 0.070$: the bowl survives and the zigzag almost vanishes.
+
+**Step 4: assemble the criteria.** Every ingredient is a sum over the four penalised directions:
+
+$$
+\begin{aligned}
+\tau &= 2 + \sum_{k=3}^{6} s_k, \\
+\operatorname{RSS} &= \sum_{k=3}^{6}(1 - s_k)^2\,\tilde y_k^2, \\
+Q &= \sum_{k=3}^{6}(1 - s_k)\,\tilde y_k^2, \\
+\log\abs{\Mmat} &= \sum_{k=3}^{6}\log(1 + \lambda d_k).
+\end{aligned}
+$$
+
+The formula for $Q$ uses $1 - s_k = \lambda d_k s_k$: the squared residual $(1 - s_k)^2\tilde y_k^2$ and the penalty
+$\lambda d_k s_k^2\tilde y_k^2$ add up to $(1 - s_k)\tilde y_k^2$. With $n = 6$, $M = 2$ and $r = 4$, the criteria are
+$\operatorname{GCV}(\lambda) = 6\operatorname{RSS}/(6 - \tau)^2$ and
+$-2\log L_R(\lambda) = 4\log Q + \log\abs{\Mmat} - 4\log\lambda$, up to a constant.
+
+| $\lambda$ | $\tau$ | RSS   | $Q$   | $\log\abs{\Mmat}$ | GCV   | $-2\log L_R$ |
+| --------- | ------ | ----- | ----- | ----------------- | ----- | ------------ |
+| 0.1       | 4.75   | 0.127 | 0.280 | 1.69              | 0.489 | 5.80         |
+| 0.3       | 3.96   | 0.263 | 0.476 | 3.49              | 0.379 | 5.34         |
+| 1         | 3.18   | 0.460 | 0.810 | 6.44              | 0.347 | 5.59         |
+| 3         | 2.64   | 0.836 | 1.243 | 9.85              | 0.444 | 6.32         |
+| 10        | 2.26   | 1.397 | 1.659 | 14.15             | 0.599 | 6.96         |
+
+At $\lambda = 1$, for example, $\operatorname{GCV} = 6 \times 0.460/2.82^2 = 0.347$ and
+$-2\log L_R = 4\log 0.810 + 6.44 = 5.59$. The residual sum of squares falls all the way to $\lambda = 0$, where
+$\tau = 6$ and the fit interpolates. GCV turns back up because the denominator $(6 - \tau)^2$ shrinks faster. REML
+turns back up because of the Occam factor: from $\lambda = 1$ to $\lambda = 0.1$ the fit term $4\log Q$ falls by 4.25,
+while $\log\abs{\Mmat} - 4\log\lambda$ rises by 4.46.
+
+**Step 5: minimise.** On a fine grid, GCV is smallest at $\lambda = 0.73$ ($\tau = 3.36$) and REML at
+$\lambda = 0.39$ ($\tau = 3.77$). The fitted values are $(0.41, 1.06, 1.42, 1.54, 1.15, 0.61)$ and
+$(0.35, 1.08, 1.45, 1.62, 1.15, 0.55)$. Both choices keep most of the hump ($s_3 = 0.78$ and $0.87$) and remove most of
+the zigzag ($s_6 = 0.09$ and $0.16$).
+
+## The criteria on simulated data
+
+The figure fits a cubic regression spline to 100 points and plots three criteria over $\lambda$: exact
+<Gloss name="loo">leave-one-out cross-validation</Gloss> from the formula above, GCV and REML. The cross-validation and
+GCV curves nearly coincide, since GCV is leave-one-out cross-validation with every leverage replaced by the average. The
+REML curve has a sharper minimum.
+
 <SmoothingSelection />
 
 ## GCV or REML
 
-Both criteria choose similar amounts of smoothing on average. They differ in variability. GCV curves are often flat
-near their minimum and sometimes have a second minimum at small $\lambda$, so the GCV choice varies more between data
-sets and occasionally undersmooths badly <Cite id="reiss2009" />. REML penalises overfitting more strongly and has a
-clearer optimum. In 40 simulated data sets of the kind in the figure (100 points, noise standard deviation 0.3), the
-standard deviation of the chosen $\log_{10}\lambda$ was 0.60 for GCV and 0.11 for REML. Wood recommends REML over GCV
-for this reason <Cite id="wood2011" />.
+Both criteria choose similar amounts of smoothing on average. They differ in variability. GCV curves are often flat near
+their minimum and sometimes have a second minimum at small $\lambda$, so the GCV choice varies more between data sets
+and occasionally undersmooths badly <Cite id="reiss2009" />. REML penalises overfitting more strongly and has a clearer
+optimum. In 40 simulated data sets of the kind in the figure (100 points, noise standard deviation 0.3), the standard
+deviation of the chosen $\log_{10}\lambda$ was 0.38 for GCV and 0.09 for REML. The GCV choices ranged from
+$\log_{10}\lambda = -4.6$ to $-2.65$, and the two smallest gave fits with 11.9 and 13.9 effective degrees of freedom,
+where the REML fits never exceeded 9.0. Counting each degree of freedom $\gamma = 1.4$ times cut the standard deviation
+of the GCV choice to 0.22. Wood recommends REML over GCV for this reason <Cite id="wood2011" />.
 
 With several smoothing parameters, both criteria are optimised by <NoteLink to="newtons-method">Newton's
 method</NoteLink> over $\log\lambda_j$. Stable computation of the <NoteLink to="determinant">determinant</NoteLink>

@@ -1,36 +1,33 @@
-import { useMemo, useState } from 'react'
-import { gaussians } from 'aifn-methods/data/synthetic'
-import { logisticRegression } from 'aifn-methods/learning/generalised/glm'
+import { useCallback, useMemo } from 'react'
+import palette from '@design/palette.json'
+import { cartesian, contours, heatmap, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { gaussianClasses } from 'omai-engine/datasets'
+import { linearModel } from 'omai-engine/linear'
 import {
   adasyn,
   borderlineSmote,
-  randomOverSample,
-  randomUnderSample,
-  removeTomekLinks,
-  smote,
+  randomOverSampler,
+  randomUnderSampler,
   type Resampled,
-} from 'aifn-methods/learning/preprocessing'
-import { child, stream } from 'aifn-compute/foundation/random'
-import { fromData, toFlat, type Tensor } from 'aifn-compute/foundation/tensor'
-import { dataset } from 'aifn-compute/learning/estimators'
-import { auroc, averagePrecision, balancedAccuracy, precision, recall } from 'aifn-compute/learning/metrics'
+  smote,
+  tomekLinks,
+} from 'omai-engine/learn/preprocessing'
 import {
-  Contours,
-  ControlRow,
-  Figure,
-  formatNumber,
-  Plot,
-  Plots,
-  Points,
-  Raster,
-  Readout,
-  Segments,
-  Select,
-  Slider,
-  useAxis,
-} from 'aifn-render'
+  averagePrecisionScore,
+  balancedAccuracyScore,
+  precisionScore,
+  recallScore,
+  rocAucScore,
+} from 'omai-engine/metrics'
+import { keyFromPath } from 'omai-engine/random'
+import { fromStorage, toFlat } from 'omai-engine/tensor'
 
-const METHODS = [
+type Method = 'none' | 'smote' | 'borderline' | 'adasyn' | 'over' | 'under' | 'tomek'
+
+const METHODS: { value: Method; label: string }[] = [
   { value: 'none', label: 'None (original uncorrected data)' },
   { value: 'smote', label: 'SMOTE' },
   { value: 'borderline', label: 'Borderline-SMOTE' },
@@ -38,37 +35,69 @@ const METHODS = [
   { value: 'over', label: 'Random over-sampling' },
   { value: 'under', label: 'Random under-sampling' },
   { value: 'tomek', label: 'Tomek-link cleaning' },
-] as const
-
-type Method = (typeof METHODS)[number]['value']
+]
 
 const BOX = 4.5
 const G = 50
 const GRID_X = Array.from({ length: G }, (_, i) => -BOX + (2 * BOX * i) / (G - 1))
-const GRID = fromData(
+const GRID = fromStorage(
   Float64Array.from({ length: G * G * 2 }, (_, k) => {
     const cell = k >> 1
     return k % 2 === 0 ? GRID_X[cell % G] : GRID_X[Math.floor(cell / G)]
   }),
   [G * G, 2],
+  'float64',
 )
+const MAJORITY = 400
 
-function resample(method: Method, s: ReturnType<typeof stream>, x: Tensor, y: Tensor, k: number): Resampled | null {
+/** Two-feature rows, row-major, with their 0/1 labels. */
+type Rows = { x: Float64Array; y: number[] }
+
+/** The resampled training rows: for each row its source row (-1 if synthetic), and each synthetic row's two parents. */
+type Resampling = Rows & { origin: ArrayLike<number>; base: readonly number[]; neighbour: readonly number[] }
+
+const asTensor = (x: Float64Array) => fromStorage(x, [x.length / 2, 2], 'float64')
+
+/** Two Gaussian classes with identity covariance, means d′ apart along x₁, class 0 rows first. */
+function twoClasses(path: string, counts: [number, number], separation: number): Rows {
+  const d = gaussianClasses(keyFromPath(0, 'does-smote-help', path), {
+    means: [
+      [-1, 0],
+      [1, 0],
+    ],
+    separation,
+    n: counts,
+    shuffle: false,
+  }).data
+  return { x: Float64Array.from(toFlat(d.x)), y: Array.from(toFlat(d.y)) }
+}
+
+function resample(method: Method, data: Rows, k: number): Resampling | null {
+  const resampled = (r: Resampled): Resampling => ({
+    x: Float64Array.from(toFlat(r.x)),
+    y: Array.from(toFlat(r.y)),
+    origin: r.indices,
+    // The SMOTE family records each synthetic row's parents, which the segments draw.
+    base: r.synthetic ? Array.from(r.synthetic.base) : [],
+    neighbour: r.synthetic ? Array.from(r.synthetic.neighbour) : [],
+  })
+  const learn = { x: asTensor(data.x), y: data.y }
+  const fit = { key: keyFromPath(0, 'resample-stream') }
   switch (method) {
     case 'none':
       return null
     case 'over':
-      return randomOverSample(s, x, y)
+      return resampled(randomOverSampler().fitResample(learn, fit))
     case 'under':
-      return randomUnderSample(s, x, y)
+      return resampled(randomUnderSampler().fitResample(learn, fit))
     case 'smote':
-      return smote(s, x, y, { k })
+      return resampled(smote({ kNeighbors: k }).fitResample(learn, fit))
     case 'borderline':
-      return borderlineSmote(s, x, y, { k })
+      return resampled(borderlineSmote({ kNeighbors: k }).fitResample(learn, fit))
     case 'adasyn':
-      return adasyn(s, x, y, { k })
+      return resampled(adasyn({ kNeighbors: k }).fitResample(learn, fit))
     case 'tomek':
-      return removeTomekLinks(x, y)
+      return resampled(tomekLinks().fitResample(learn))
   }
 }
 
@@ -78,47 +107,45 @@ const pick = (x: Float64Array, rows: readonly number[]) => ({
 })
 
 export function DoesSmoteHelpExplorer() {
-  const [method, setMethod] = useState<Method>('smote')
-  const [minorityCount, setMinorityCount] = useState(25)
-  const [separation, setSeparation] = useState(2.0)
-  const majorityCount = 400
+  const t = useTokens()
+  const { values, set } = useParams({ method: 'smote' as Method, minorityCount: 25, separation: 2.0 })
+  const { method, minorityCount, separation } = values
 
-  const data = useMemo(() => {
-    const s = stream('does-smote-help-seed-1')
-    const train = gaussians(s, { n: [majorityCount, minorityCount], separation })
-    const test = gaussians(child(s, 'test'), {
-      n: [20 * majorityCount, 20 * minorityCount],
-      separation,
-    })
-    return { train, test }
-  }, [minorityCount, separation])
+  const data = useMemo(
+    () => ({
+      train: twoClasses('train', [MAJORITY, minorityCount], separation),
+      test: twoClasses('test', [20 * MAJORITY, 20 * minorityCount], separation),
+    }),
+    [minorityCount, separation],
+  )
 
   const { r, before, after, field, baseField } = useMemo(() => {
-    const { x, y } = data.train
-    const sResample = stream('resample-stream')
-    const res = resample(method, sResample, x, y as Tensor, 5)
+    const res = resample(method, data.train, 5)
 
-    const fitOn = (xs: Tensor, ys: Tensor) => logisticRegression({ l2: 1 }).fit(dataset(xs, ys))
-    const base = fitOn(x, y as Tensor)
-    const model = res ? fitOn(res.x, res.y) : base
+    // An L2 penalty of 1 on the summed log loss is alpha = 1 / n on the mean.
+    const fitOn = (rows: Rows) =>
+      linearModel({ family: 'binomial', alpha: 1 / rows.y.length }).fit({ x: asTensor(rows.x), y: rows.y })
+    const base = fitOn(data.train)
+    const model = res ? fitOn(res) : base
 
-    const yTest = Array.from(toFlat(data.test.y as Tensor))
+    const yTest = data.test.y
+    const testX = asTensor(data.test.x)
 
     const score = (m: typeof base) => {
-      const p = toFlat(m.expect(data.test.x))
+      const p = toFlat(m.predict(testX))
       const decided = Array.from(p, (v) => (v > 0.5 ? 1 : 0))
       return {
-        recall: recall(yTest, decided, { positive: 1, zeroDivision: 0 }),
-        precision: precision(yTest, decided, { positive: 1, zeroDivision: 0 }),
-        balanced: balancedAccuracy(yTest, decided),
-        auroc: auroc(yTest, Array.from(p)),
-        ap: averagePrecision(yTest, Array.from(p)),
+        recall: recallScore(yTest, decided, { posLabel: 1, zeroDivision: 0 }).estimate.value,
+        precision: precisionScore(yTest, decided, { posLabel: 1, zeroDivision: 0 }).estimate.value,
+        balanced: balancedAccuracyScore(yTest, decided).estimate.value,
+        auroc: rocAucScore(yTest, p).estimate.value,
+        ap: averagePrecisionScore(yTest, p).estimate.value,
       }
     }
 
     const computeField = (m: typeof base) => {
-      const p = toFlat(m.expect(GRID))
-      return Array.from({ length: G }, (_, i): number[] => Array.from(p.slice(i * G, (i + 1) * G)) as number[])
+      const p = toFlat(m.predict(GRID))
+      return Array.from({ length: G }, (_, i): number[] => Array.from(p.slice(i * G, (i + 1) * G)))
     }
 
     return {
@@ -130,100 +157,146 @@ export function DoesSmoteHelpExplorer() {
     }
   }, [data, method])
 
-  const X = useMemo(() => Float64Array.from(toFlat(data.train.x)), [data])
-  const Y = useMemo(() => Array.from(toFlat(data.train.y as Tensor)), [data])
-  const rowsOf = (c: number) => Y.flatMap((v, i) => (v === c ? [i] : []))
-  const kept = useMemo(() => (r ? new Set(Array.from(r.origin).filter((i) => i >= 0)) : null), [r])
-  const majorityRows = rowsOf(0)
-  const minorityRows = rowsOf(1)
-  const majorityShown = pick(X, kept ? majorityRows.filter((i) => kept.has(i)) : majorityRows)
-  const minorityShown = pick(X, kept ? minorityRows.filter((i) => kept.has(i)) : minorityRows)
+  const X = data.train.x
+  const Y = data.train.y
+  const shown = useMemo(() => {
+    const kept = r ? new Set(Array.from(r.origin).filter((i) => i >= 0)) : null
+    const rowsOf = (c: number) => Y.flatMap((v, i) => (v === c && (kept === null || kept.has(i)) ? [i] : []))
+    return { majority: pick(X, rowsOf(0)), minority: pick(X, rowsOf(1)) }
+  }, [r, X, Y])
 
   const synthetic = useMemo(() => {
     if (!r) return null
-    const RX = toFlat(r.x)
-    const n0 = r.origin.length - r.synthetic.base.length
+    const RX = r.x
+    const n0 = r.origin.length - r.base.length
     const pts = { x: [] as number[], y: [] as number[] }
-    const segs: { from: readonly [number, number]; to: readonly [number, number] }[] = []
-    for (let s = 0; s < r.synthetic.base.length; s++) {
+    const segs = { x: [] as number[], y: [] as number[] }
+    for (let s = 0; s < r.base.length; s++) {
       pts.x.push(RX[2 * (n0 + s)])
       pts.y.push(RX[2 * (n0 + s) + 1])
       if (s < 120) {
-        const b = r.synthetic.base[s]
-        const nb = r.synthetic.neighbour[s]
-        segs.push({ from: [X[2 * b], X[2 * b + 1]], to: [X[2 * nb], X[2 * nb + 1]] })
+        const b = r.base[s]
+        const nb = r.neighbour[s]
+        segs.x.push(X[2 * b], X[2 * nb], Number.NaN)
+        segs.y.push(X[2 * b + 1], X[2 * nb + 1], Number.NaN)
       }
     }
     return { pts, segs }
   }, [r, X])
 
-  const x1 = useAxis({ label: 'feature x₁', range: [-BOX, BOX] })
-  const x2 = useAxis({ label: 'feature x₂', range: [-BOX, BOX], equal: x1 })
+  const surface = useMemo(
+    () =>
+      heatmap(field, {
+        x: GRID_X,
+        y: GRID_X,
+        ramp: palette.sequential,
+        range: [0, 1],
+        label: 'P(minority)',
+        opacity: 0.7,
+      }),
+    [field],
+  )
+
+  const axes = (fig: Figure, title: string) => ({
+    figure: fig,
+    title,
+    aspect: 'equal' as const,
+    x: { label: 'feature x₁', limits: [-BOX, BOX] as [number, number] },
+    y: { label: 'feature x₂', limits: [-BOX, BOX] as [number, number] },
+  })
+
+  const buildData = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          points([
+            { name: 'Majority class (0)', x: shown.majority.x, y: shown.majority.y, colour: t.tab0 },
+            { name: 'Minority class (1)', x: shown.minority.x, y: shown.minority.y, colour: t.tab1, size: 6 },
+          ]),
+          ...(synthetic && synthetic.segs.x.length > 0
+            ? [lines([{ ...synthetic.segs, colour: t.muted, width: 0.5, opacity: 0.7 }])]
+            : []),
+          ...(synthetic && synthetic.pts.x.length > 0
+            ? [points([{ name: 'Synthetic samples', x: synthetic.pts.x, y: synthetic.pts.y, colour: t.tab2, size: 5 }])]
+            : []),
+        ],
+        axes(fig, 'Resampled training data'),
+      ),
+    [shown, synthetic, t],
+  )
+
+  const buildField = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          surface,
+          contours(baseField, {
+            x: GRID_X,
+            y: GRID_X,
+            levels: [0.5],
+            labels: false,
+            colour: t.tab1,
+            name: 'uncorrected boundary',
+          }),
+          contours(field, {
+            x: GRID_X,
+            y: GRID_X,
+            levels: [0.5],
+            labels: false,
+            colour: t.tab3,
+            dash: 'dashed',
+            name: 'resampled boundary',
+          }),
+          points([
+            { name: 'Minority observations', x: shown.minority.x, y: shown.minority.y, colour: t.tab1, size: 4 },
+          ]),
+        ],
+        axes(fig, 'Predicted P(minority | x) & decision boundary'),
+      ),
+    [surface, baseField, field, shown, t],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Empirical test: Does SMOTE or rebalancing help?"
       purpose="Evaluate whether synthetic resampling or class rebalancing improves classification discrimination or merely shifts the operating decision threshold."
       caption="Left: training dataset after resampling (majority class in blue, minority class in green, synthetic points joined by grey segments to parent pairs). Right: P(minority | x) probability surface from the resampled logistic fit (fill and dashed boundary) compared to the uncorrected baseline decision boundary (solid cyan line). Observe the readouts: while minority recall increases, precision drops sharply, and the ranking metrics (AUROC and Average Precision) remain virtually identical, proving that rebalancing functions primarily as an uncalibrated threshold shift."
-    >
-      <ControlRow>
-        <Select
-          label="Resampling technique"
-          value={method}
-          onChange={(v) => setMethod(v as Method)}
-          options={METHODS.map((m) => ({ value: m.value, label: m.label }))}
-        />
-        <Slider
-          label="Minority sample size (400 majority)"
-          value={minorityCount}
-          min={10}
-          max={80}
-          step={5}
-          onChange={setMinorityCount}
-        />
-        <Slider
-          label="Class separation d′"
-          value={separation}
-          min={1.0}
-          max={3.5}
-          step={0.1}
-          onChange={setSeparation}
-        />
-      </ControlRow>
-
-      <div className="my-2 flex flex-wrap gap-4 font-mono text-xs text-muted-foreground">
-        <Readout label="Minority Recall" value={`${formatNumber(before.recall)} → ${formatNumber(after.recall)}`} />
-        <Readout label="Precision" value={`${formatNumber(before.precision)} → ${formatNumber(after.precision)}`} />
-        <Readout label="AUROC (Ranking)" value={`${formatNumber(before.auroc)} → ${formatNumber(after.auroc)}`} />
-        <Readout label="Avg Precision (PR)" value={`${formatNumber(before.ap)} → ${formatNumber(after.ap)}`} />
-        <Readout label="Balanced Acc" value={`${formatNumber(before.balanced)} → ${formatNumber(after.balanced)}`} />
-      </div>
-
-      <Plots cols={2}>
-        <Plot x={x1} y={x2} title="Resampled training data">
-          <Points name="Majority class (0)" x={majorityShown.x} y={majorityShown.y} slot={0} />
-          <Points name="Minority class (1)" x={minorityShown.x} y={minorityShown.y} slot={1} size={6} />
-          {synthetic && <Segments segments={synthetic.segs} width={0.5} />}
-          {synthetic && synthetic.pts.x.length > 0 && (
-            <Points name="Synthetic samples" x={synthetic.pts.x} y={synthetic.pts.y} slot={2} size={5} />
-          )}
-        </Plot>
-
-        <Plot x={x1} y={x2} title="Predicted P(minority | x) & decision boundary">
-          <Raster
-            x={GRID_X}
-            y={GRID_X}
-            z={field}
-            scale="sequential"
-            range={[0, 1]}
-            valueLabel="P(minority)"
-            fillOpacity={0.7}
+      controls={
+        <>
+          <Select label="Resampling technique" value={method} options={METHODS} onChange={(v) => set({ method: v })} />
+          <NumberField
+            label="Minority sample size (400 majority)"
+            value={minorityCount}
+            onChange={(v) => set({ minorityCount: v })}
+            min={10}
+            max={80}
+            step={5}
+            integer
           />
-          <Contours x={GRID_X} y={GRID_X} z={baseField} levels={[0.5]} labels={false} slot={1} />
-          <Contours x={GRID_X} y={GRID_X} z={field} levels={[0.5]} labels={false} slot={3} />
-          <Points name="Minority observations" x={minorityShown.x} y={minorityShown.y} slot={1} size={4} />
-        </Plot>
-      </Plots>
-    </Figure>
+          <NumberField
+            label="Class separation d′"
+            value={separation}
+            onChange={(v) => set({ separation: v })}
+            min={1.0}
+            max={3.5}
+            step={0.1}
+          />
+        </>
+      }
+      readouts={[
+        { label: 'Minority Recall', value: `${formatNumber(before.recall)} → ${formatNumber(after.recall)}` },
+        { label: 'Precision', value: `${formatNumber(before.precision)} → ${formatNumber(after.precision)}` },
+        { label: 'AUROC (Ranking)', value: `${formatNumber(before.auroc)} → ${formatNumber(after.auroc)}` },
+        { label: 'Avg Precision (PR)', value: `${formatNumber(before.ap)} → ${formatNumber(after.ap)}` },
+        { label: 'Balanced Acc', value: `${formatNumber(before.balanced)} → ${formatNumber(after.balanced)}` },
+      ]}
+    >
+      <div className="grid gap-4 md:grid-cols-2">
+        <ResponsiveChart className="min-w-0" square build={buildData} />
+        <ResponsiveChart className="min-w-0" square build={buildField} />
+      </div>
+    </FigureFrame>
   )
 }

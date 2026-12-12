@@ -1,26 +1,112 @@
 ---
 title: 'Neuro-symbolic learning'
-kind: concept
-summary: 'Neuro-symbolic learning combines networks with logic in four ways: constraints as a training loss, logic relaxed into differentiable operations, networks as predicates in a probabilistic logic program, and rules learnt by gradient descent.'
+kind: overview
+summary: 'Methods that combine neural networks with logic: rules compiled into a training loss (semantic loss), logic relaxed into fuzzy operators (logic tensor networks), networks as predicates of a probabilistic logic program (DeepProbLog), and rules learned by gradient descent.'
 tags: [logic, neuro-symbolic, deep-learning]
-aliases: ['neurosymbolic learning', 'neural-symbolic integration']
+aliases: ['neurosymbolic learning', 'neural-symbolic integration', 'neurosymbolic AI']
 requires: [propositional-and-first-order-logic-for-learning, multilayer-perceptron]
-related: [statistical-relational-learning]
-references: []
-status: stub
-updated: 2026-10-17
+related:
+  [
+    statistical-relational-learning,
+    inductive-logic-programming,
+    probabilistic-logic-programming,
+    explanation-by-rules,
+    knowledge-graph-embeddings,
+  ]
+references: [marra2024survey, garcez2023thirdwave, kautz2022, towell1994, mao2019nscl]
+status: draft
+updated: 2026-12-05
 ---
 
 <Definition>
-To be written.
+**Neuro-symbolic learning** trains systems in which neural networks and symbolic logic work together. The networks
+handle perception and similarity: images, text and embeddings. The logic states knowledge that holds for every input,
+such as constraints, rules and programs, and supports reasoning over several facts. The methods differ in where the
+logic enters, in what a truth value means, and in whether the logic is given or learned
+<Cite id="marra2024survey" />.
 </Definition>
 
-## Intuition
+## What it is for
 
-## Details
+A network trained on labels alone ignores knowledge that is easy to state as a rule: an output must be a valid
+configuration, nothing is both a cat and a dog, a grandparent is a parent of a parent. A
+<NoteLink to="horn-clauses-and-logic-programs">logic program</NoteLink> uses such knowledge exactly but cannot read an
+image or tolerate a near-miss between symbols. Neuro-symbolic methods use the rule to train or constrain the network, or
+use the network to supply the facts a program reasons over. Applications include
+<NoteLink to="structured-prediction">structured prediction</NoteLink> under constraints, learning from labels on the
+result of a computation rather than on its inputs, knowledge-base completion with readable rules, and
+<NoteLink to="semi-supervised-learning">semi-supervised learning</NoteLink> where rules cover the unlabelled data.
 
-## Worked example
+The combination is old. Knowledge-based artificial neural networks turned approximately correct propositional rules
+into the initial weights of a network and refined them by backpropagation <Cite id="towell1994" />. The methods in this
+topic are part of a later wave that makes logical inference itself differentiable <Cite id="garcez2023thirdwave" />.
 
-## Assumptions
+## Main ideas
 
-## Pitfalls
+**Logic as a loss.** A constraint on the outputs becomes a penalty. The <NoteLink to="semantic-loss">semantic
+loss</NoteLink> is the negative log of the probability that independent outputs satisfy the constraint, computed as a
+weighted model count. <NoteLink to="logic-tensor-networks">Logic tensor networks</NoteLink> score a whole first-order
+knowledge base with fuzzy truth values and maximise its satisfaction. Both leave the network's architecture unchanged.
+
+**Logic as the inference layer.** Networks output the probabilities of facts, and a logic program reasons over them.
+<NoteLink to="deepproblog">DeepProbLog</NoteLink> puts neural predicates into a probabilistic logic program, so a label
+on a query, such as the sum of two digit images, trains the digit classifier. The neuro-symbolic concept learner parses
+a question into a program and executes it on object features from an image, learning from question and answer pairs
+<Cite id="mao2019nscl" />.
+
+**Logic as the thing learned.** <NoteLink to="differentiable-inductive-logic-programming">Differentiable ILP</NoteLink>
+puts a softmax weight on each candidate clause and learns the program by <NoteLink to="gradient-descent">gradient
+descent</NoteLink> through forward chaining. <NoteLink to="neural-theorem-provers">Neural theorem provers</NoteLink>
+embed every symbol, unify symbols by similarity, and decode learned rule templates into rules.
+<NoteLink to="neural-program-synthesis" /> uses a learned model to generate programs, or to guide the search for them,
+from examples or descriptions.
+
+**The meaning of a truth value.** Boolean logic has no useful gradient. Fuzzy semantics replaces each connective with a
+real-valued operator, a <NoteLink to="fuzzy-logic-relaxations">t-norm relaxation</NoteLink>, which is cheap and works
+on first-order formulas over large domains. The choice of operator changes the gradients and even which formulas
+are equivalent. Probabilistic semantics keeps the Boolean meaning and puts a distribution over worlds. It is exact and
+consistent, but inference is a model count that is #P-hard in general and needs knowledge compilation.
+
+**Grounding and its cost.** First-order knowledge applies to every tuple of objects. Fuzzy methods aggregate over all
+groundings, $n^k$ of them for $k$ variables over $n$ objects. Proof-based methods build only the proofs of each query,
+but soft unification cannot prune them, so their number grows with the facts and the depth. Most practical systems
+restrict the logic, the domain or the proof search.
+
+## How the notes fit together
+
+Kautz classifies neuro-symbolic systems by how the neural and symbolic parts call each other
+<Cite id="kautz2022" />. The notes of this topic follow the three roles of the logic above.
+
+<SpecTable
+  columns={['Where the logic enters', 'Semantics', 'Learned']}
+  rows={{
+    'Fuzzy logic relaxations': ['the connectives themselves', 'fuzzy', 'nothing; the building block'],
+    'Logic tensor networks': ['a knowledge base scored on network outputs', 'fuzzy', 'predicate networks'],
+    'Semantic loss': ['a penalty on output probabilities', 'probabilistic', 'the network'],
+    DeepProbLog: ['a probabilistic program over network outputs', 'probabilistic', 'networks and probabilities'],
+    'Differentiable ILP': ['forward chaining over candidate clauses', 'fuzzy', 'a logic program'],
+    'Neural theorem provers': ['backward chaining over embeddings', 'similarity', 'embeddings and rules'],
+    'Neural program synthesis': ['a program produced by a model', 'execution', 'the generator'],
+  }}
+/>
+
+Start with <NoteLink to="fuzzy-logic-relaxations">fuzzy logic relaxations</NoteLink>, which define the operators that
+logic tensor networks and differentiable ILP use. Logic tensor networks and the semantic loss answer the same problem, a
+loss from a constraint, with fuzzy and probabilistic semantics respectively. DeepProbLog uses the same weighted model
+counting as the semantic loss and adds programs with rules. Differentiable ILP and neural theorem provers learn rules,
+the first by forward chaining over enumerated clauses and the second by backward chaining over embeddings.
+
+## Prerequisites and next steps
+
+The notes assume <NoteLink to="propositional-and-first-order-logic-for-learning">propositional and first-order
+logic</NoteLink> and a <NoteLink to="multilayer-perceptron">multilayer perceptron</NoteLink> trained by gradient
+descent. The rule-learning notes build on <NoteLink to="inductive-logic-programming">inductive logic
+programming</NoteLink> and <NoteLink to="unification-and-resolution">unification and resolution</NoteLink>. DeepProbLog
+builds on <NoteLink to="probabilistic-logic-programming">probabilistic logic programming</NoteLink>.
+
+<NoteLink to="statistical-relational-learning" /> is the neighbouring topic without networks: Markov logic networks and
+probabilistic soft logic combine logic with probability over relational data, and Marra et al. organise neuro-symbolic
+methods along the same dimensions <Cite id="marra2024survey" />. <NoteLink to="explanation-by-rules" /> runs the other
+way, extracting rules from a trained network. <NoteLink to="knowledge-graph-embeddings" /> are the purely neural
+counterpart of neural theorem provers, and <NoteLink to="constrained-decoding">constrained decoding</NoteLink> enforces
+constraints on a <Gloss name="language-model">language model</Gloss> at generation time instead of during training.

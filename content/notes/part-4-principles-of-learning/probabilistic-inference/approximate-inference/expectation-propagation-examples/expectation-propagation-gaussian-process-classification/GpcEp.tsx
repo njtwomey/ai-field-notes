@@ -1,28 +1,34 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  Button,
-  Curve,
-  Figure,
-  formatNumber,
-  Handle,
+  alongAxis,
+  chain,
+  DraggablePoints,
+  FigureFrame,
+  inBox,
+  NumberField,
   Player,
-  Plot,
-  Points,
-  Readout,
-  slider,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
+  ResponsiveChart,
+  useParams,
+  usePlayback,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { Button } from '@/components/ui/button'
 import { grid } from '../_shared/ep'
 import { gpcEp, gpcEpPredict, gpcLaplace, seKernel } from '../_shared/gpc'
 
 const XS = grid(-6, 6, 121)
 const X_RANGE: [number, number] = [-6, 6]
-const F_RANGE: [number | undefined, number | undefined] = [-6, 6]
-const P_RANGE: [number | undefined, number | undefined] = [-0.05, 1.05]
+const F_RANGE: [number, number] = [-6, 6]
+const P_RANGE: [number, number] = [-0.05, 1.05]
 const INITIAL = [-4, -3.2, -2.5, -1.8, -0.6, 0.3, 1.1, 2, 2.9, 3.6]
 const LABELS = [-1, -1, -1, 1, 1, 1, 1, -1, -1, -1]
 const SWEEPS = 8
+const POINT_LABELS = INITIAL.map((_, i) => `x${i + 1}`)
+/** Each labelled point slides sideways at its class's height, 0 or 1. */
+const dragAt = (i: number) => chain(alongAxis('x', LABELS[i] > 0 ? 1 : 0), inBox([-5.8, 5.8], [0, 1]))
 
 /**
  * EP for 1-D GP classification, sweep by sweep, against the Laplace approximation. The sites' pseudo-observations
@@ -30,12 +36,11 @@ const SWEEPS = 8
  */
 export function GpcEp() {
   const [xs, setXs] = useState(INITIAL)
-  const state = useFigureState({
-    ell: slider(0.3, 3, 1, { step: 0.05, label: 'length-scale ℓ' }),
-    sf: slider(0.5, 5, 2, { step: 0.1, label: 'signal sd σ_f' }),
-  })
+  const { values: state, set } = useParams({ ell: 1, sf: 2 })
+  const t = useTokens()
   // EP sweeps made: the walk-through position. It counts sweeps, so it keeps its meaning when the inputs change.
-  const [sweep, setSweep] = useState(0)
+  const walk = usePlayback(SWEEPS + 1, { fps: 60 })
+  const sweep = walk.frame
 
   const r = useMemo(() => {
     const k = seKernel(state.ell, state.sf)
@@ -55,83 +60,107 @@ export function GpcEp() {
     .map((t, i) => ({ x: xs[i], y: t > 0 ? site.nu[i] / t : NaN }))
     .filter((p) => Number.isFinite(p.y))
 
-  const latent = [
-    { name: 'EP mean', x: XS, y: ep.mean, slot: 0 },
-    { name: 'EP ± 2 sd', x: XS, y: band(ep.mean, ep.variance, 1), slot: 0, dashed: true },
-    { name: 'EP ± 2 sd', x: XS, y: band(ep.mean, ep.variance, -1), slot: 0, dashed: true },
-    { name: 'Laplace mean', x: XS, y: la.mean, slot: 1 },
-    { name: 'Laplace ± 2 sd', x: XS, y: band(la.mean, la.variance, 1), slot: 1, dashed: true },
-    { name: 'Laplace ± 2 sd', x: XS, y: band(la.mean, la.variance, -1), slot: 1, dashed: true },
-    { name: 'site means ν̃/τ̃', x: pseudo.map((p) => p.x), y: pseudo.map((p) => p.y), slot: 2 },
-  ] as const
-  const probability = [
-    { name: 'EP', x: XS, y: ep.prob, slot: 0 },
-    { name: 'Laplace', x: XS, y: la.prob, slot: 1 },
-  ] as const
-  const handles: Handle[] = xs.map((x, i) => ({
-    kind: 'point',
-    at: [x, LABELS[i] > 0 ? 1 : 0],
-    label: `x${i + 1}`,
-    onDrag: ([nx]) =>
-      setXs((cur) => cur.map((v, j) => (j === i ? Math.round(Math.min(5.8, Math.max(-5.8, nx)) * 20) / 20 : v))),
-  }))
+  const buildLatent = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'EP mean', x: XS, y: ep.mean, colour: t.tab0 },
+            { name: 'EP ± 2 sd', x: XS, y: band(ep.mean, ep.variance, 1), colour: t.tab0, dash: 'dashed' },
+            { name: 'EP ± 2 sd', x: XS, y: band(ep.mean, ep.variance, -1), colour: t.tab0, dash: 'dashed' },
+            { name: 'Laplace mean', x: XS, y: la.mean, colour: t.tab1 },
+            { name: 'Laplace ± 2 sd', x: XS, y: band(la.mean, la.variance, 1), colour: t.tab1, dash: 'dashed' },
+            { name: 'Laplace ± 2 sd', x: XS, y: band(la.mean, la.variance, -1), colour: t.tab1, dash: 'dashed' },
+          ]),
+          ...(pseudo.length
+            ? [
+                points([
+                  { name: 'site means ν̃/τ̃', x: pseudo.map((p) => p.x), y: pseudo.map((p) => p.y), colour: t.tab2 },
+                ]),
+              ]
+            : []),
+        ],
+        { figure: fig, x: { label: 'x', limits: X_RANGE }, y: { label: 'latent f', limits: F_RANGE } },
+      ),
+    [ep, la, pseudo, t],
+  )
+  const buildProbability = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'EP', x: XS, y: ep.prob, colour: t.tab0 },
+            { name: 'Laplace', x: XS, y: la.prob, colour: t.tab1 },
+          ]),
+        ],
+        { figure: fig, x: { label: 'x', limits: X_RANGE }, y: { label: 'p(y = +1)', limits: P_RANGE } },
+      ),
+    [ep, la, t],
+  )
   const at0 = XS.indexOf(0)
-
-  const xAxis = useAxis({ label: 'x', range: X_RANGE })
-  const yAxis = useAxis({ label: 'latent f', range: F_RANGE })
-  const yAxis2 = useAxis({ label: 'p(y = +1)', range: P_RANGE })
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="EP for Gaussian process classification, sweep by sweep"
-      state={state}
       caption="Top: the latent function f with ±2 sd bands under EP after the chosen number of sweeps, and under the Laplace approximation. The dots are the sites' means ν̃/τ̃: EP's posterior is exactly GP regression on these pseudo-targets with noise variances 1/τ̃. Bottom: the predictive probability of class +1. The labelled points sit at 0 and 1; drag them sideways. EP's latent function is larger in magnitude than Laplace's, and its probabilities more confident."
       controls={
         <>
-          <Player
-            value={sweep}
-            onChange={setSweep}
-            count={SWEEPS + 1}
-            label="EP sweeps"
-            format={(k) => `${k} of ${SWEEPS}`}
+          <NumberField
+            label="length-scale ℓ"
+            value={state.ell}
+            onChange={(v) => set({ ell: v })}
+            min={0.3}
+            max={3}
+            step={0.05}
           />
+          <NumberField
+            label="signal sd σ_f"
+            value={state.sf}
+            onChange={(v) => set({ sf: v })}
+            min={0.5}
+            max={5}
+            step={0.1}
+          />
+          <div className="w-full">
+            <Player controller={walk} stamp={(k) => `${k} of ${SWEEPS} EP sweeps`} />
+          </div>
           <Button variant="outline" size="sm" onClick={() => setXs(INITIAL)}>
             Reset points
           </Button>
         </>
       }
-      readouts={
-        <>
-          <Readout
-            label="f(0): EP mean, sd"
-            value={`${formatNumber(ep.mean[at0])}, ${formatNumber(Math.sqrt(ep.variance[at0]))}`}
-          />
-          <Readout
-            label="Laplace mean, sd"
-            value={`${formatNumber(la.mean[at0])}, ${formatNumber(Math.sqrt(la.variance[at0]))}`}
-          />
-          <Readout
-            label="p(y = +1 | x = 0): EP, Laplace"
-            value={`${formatNumber(ep.prob[at0])}, ${formatNumber(la.prob[at0])}`}
-          />
-        </>
-      }
+      readouts={[
+        {
+          label: 'f(0): EP mean, sd',
+          value: `${formatNumber(ep.mean[at0])}, ${formatNumber(Math.sqrt(ep.variance[at0]))}`,
+        },
+        {
+          label: 'Laplace mean, sd',
+          value: `${formatNumber(la.mean[at0])}, ${formatNumber(Math.sqrt(la.variance[at0]))}`,
+        },
+        {
+          label: 'p(y = +1 | x = 0): EP, Laplace',
+          value: `${formatNumber(ep.prob[at0])}, ${formatNumber(la.prob[at0])}`,
+        },
+      ]}
     >
-      <Plot x={xAxis} y={yAxis} height={300}>
-        <Curve {...latent[0]} />
-        <Curve {...latent[1]} />
-        <Curve {...latent[2]} />
-        <Curve {...latent[3]} />
-        <Curve {...latent[4]} />
-        <Curve {...latent[5]} />
-        <Points {...latent[6]} />
-      </Plot>
-      <Plot x={xAxis} y={yAxis2} height={240}>
-        <Curve {...probability[0]} />
-        <Curve {...probability[1]} />
-        {handles.map((h, i) => (
-          <Handle key={i} {...h} />
-        ))}
-      </Plot>
-    </Figure>
+      <div className="flex flex-col gap-2">
+        <ResponsiveChart aspect={720 / 300} build={buildLatent} />
+        <ResponsiveChart
+          aspect={720 / 240}
+          build={buildProbability}
+          overlay={
+            <DraggablePoints
+              points={xs.map((x, i): [number, number] => [x, LABELS[i] > 0 ? 1 : 0])}
+              constrainEach={dragAt}
+              labels={POINT_LABELS}
+              colour={t.fg}
+              onChange={(pts) => setXs(pts.map((p) => Math.round(p[0] * 20) / 20))}
+            />
+          }
+        />
+      </div>
+    </FigureFrame>
   )
 }

@@ -1,43 +1,33 @@
-/** The worker task of the CRF hyphenator, shared by the hyphenation showcase and the CRF page. */
-import { HYPHENATION_TEMPLATES, type CrfHyphenationSnapshot } from 'aifn-methods/text/hyphenation'
-import { call, type Task } from 'aifn-render/state'
-import { dataTask } from './tasks'
+/**
+ * The CRF row of the hyphenation showcase: the default settings (classic CRF++ templates, every training word, L-BFGS
+ * with CRF++'s -c 1, i.e. c₂ = 0.5, 60 iterations), the CRF page's worker (./crf.worker.ts), and a revived model's
+ * Viterbi hyphens of a word.
+ */
+import { hyphenationTables } from 'omai-engine/datasets'
+import { crf, crfppExtractor, type CrfFitted, type CrfParams, type CrfSequence } from 'omai-engine/pgm'
+import { HYPHENATION_TEMPLATES, hyphensOf, type CrfRunInput } from './crf-run'
 
-export type CrfSettings = {
-  templates: string
-  /** Training words used (0: all). */
-  trainWords: number
-  minFrequency: number
-  optimizer: 'lbfgs' | 'owlqn' | 'sgd' | 'adam'
-  c1: number
-  c2: number
-  stepSize?: number
-  batchSize?: number
-  maxSteps: number
-}
+export type CrfSettings = CrfRunInput
 
-/** The classic templates, every training word, L-BFGS with CRF++'s -c 1 (c₂ = 0.5), 60 iterations. */
 export const DEFAULT_CRF: CrfSettings = {
-  templates: HYPHENATION_TEMPLATES.classic,
+  templates: HYPHENATION_TEMPLATES['classic'] ?? '',
   trainWords: 0,
   minFrequency: 1,
-  optimizer: 'lbfgs',
+  maxIterations: 60,
   c1: 0,
   c2: 0.5,
-  maxSteps: 60,
 }
 
-export function crfTask(s: CrfSettings): Task<CrfHyphenationSnapshot> {
-  return call<CrfHyphenationSnapshot>('applied/text/hyphenation/crfHyphenationRun', dataTask(), {
-    templates: s.templates,
-    trainWords: s.trainWords > 0 ? s.trainWords : undefined,
-    minFrequency: s.minFrequency,
-    optimizer: s.optimizer,
-    c1: s.c1,
-    c2: s.c2,
-    stepSize: s.stepSize,
-    batchSize: s.batchSize,
-    maxSteps: s.maxSteps,
-    every: 5,
-  })
+export const createCrfWorker = () => new Worker(new URL('./crf.worker.ts', import.meta.url), { type: 'module' })
+
+export type CrfModel = CrfFitted<CrfSequence>
+
+/** The fitted CRF from its parameters. */
+export const reviveCrf = (s: CrfSettings, params: CrfParams): CrfModel =>
+  crf({ features: crfppExtractor(s.templates) }).revive(params)
+
+/** The CRF's Viterbi hyphens of a word (the letters a hyphen follows). */
+export function crfHyphens(model: CrfModel, word: string): number[] {
+  const table = hyphenationTables([word])[0] ?? []
+  return hyphensOf(model.predictSingle(table).map((l) => (l === 'B' ? 1 : 0)))
 }

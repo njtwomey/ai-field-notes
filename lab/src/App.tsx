@@ -5,7 +5,7 @@ import { stateKitPages } from './kit/state/pages'
 import { UiKit } from './kit/UiKit'
 import type { Specimen } from './specimen'
 
-// Every file under ./specimens (at `<family>/<module>.tsx`, mirroring the aifn module tree) exports
+// Every file under ./specimens (at `<family>/<module>.tsx`, mirroring the notes' taxonomy) exports
 // `specimens: Specimen[]`; folders and files starting with `_` hold shared code.
 const modules = import.meta.glob<{ specimens: Specimen[] }>(
   ['./specimens/**/*.tsx', '!./specimens/**/_*/**', '!./specimens/**/_*.tsx'],

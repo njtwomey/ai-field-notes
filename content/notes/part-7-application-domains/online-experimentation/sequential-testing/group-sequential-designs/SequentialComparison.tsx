@@ -1,7 +1,12 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, formatNumber, int, Plot, Readout, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { Choice, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
 import { TABLES, type Alpha } from './tables'
-import { normalCdf, normalQuantile } from 'aifn-compute/numerics/special'
+import { ndtr, ndtri } from 'omai-engine/numerics/special'
+import { item } from 'omai-engine/tensor'
+import { fitRange, slotColour, useHeldRange } from '../../_shared/figure-helpers'
 
 const Z_MAX = 6
 const ALPHAS: { value: Alpha; label: string }[] = [
@@ -11,7 +16,7 @@ const ALPHAS: { value: Alpha; label: string }[] = [
 ]
 
 /** Two-sided Lan–DeMets O'Brien–Fleming-type spending: 2 − 2Φ(z_{1−α/4}/√t) per tail. */
-const obfSpent = (t: number, a: number) => 2 * (2 - 2 * normalCdf(normalQuantile(1 - a / 4) / Math.sqrt(t)))
+const obfSpent = (t: number, a: number) => 2 * (2 - 2 * item(ndtr(item(ndtri(1 - a / 4)) / Math.sqrt(t))))
 /** Lan–DeMets Pocock-type spending: α·log(1 + (e − 1)t). */
 const pocockSpent = (t: number, a: number) => a * Math.log(1 + (Math.E - 1) * t)
 
@@ -21,34 +26,39 @@ const pocockSpent = (t: number, a: number) => a * Math.log(1 + (Math.E - 1) * t)
  * power. Rejects when Z² ≥ (V + τ²)/τ² · (2 log(1/α) + log((V + τ²)/V)).
  */
 function msprtBoundary(k: number, K: number, a: number): number {
-  const tau2 = (normalQuantile(1 - a / 2) + normalQuantile(0.8)) ** 2 / K
+  const tau2 = (item(ndtri(1 - a / 2)) + item(ndtri(0.8))) ** 2 / K
   const v = 1 / k
   return Math.sqrt(((v + tau2) / tau2) * (2 * Math.log(1 / a) + Math.log((v + tau2) / v)))
 }
 
 const clip = (c: number) => (c > Z_MAX ? NaN : c)
 
+const RULES = [
+  { key: 'naive', name: 'fixed threshold every look', slot: 0 },
+  { key: 'pocock', name: 'Pocock-type', slot: 1 },
+  { key: 'obf', name: "O'Brien–Fleming-type", slot: 2 },
+  { key: 'msprt', name: 'mSPRT', slot: 3 },
+] as const
+
 /**
  * Four ways to analyse an A/A test at K equally spaced looks: the fixed-sample threshold at every look, Lan–DeMets
  * Pocock-type and O'Brien–Fleming-type alpha spending, and the mixture sequential probability ratio test.
  */
 export function SequentialComparison() {
-  const state = useFigureState({
-    looks: int(10, { min: 1, max: 50, step: 1, label: 'looks K' }),
-    alpha: choice<Alpha>(ALPHAS, '0.05', { label: 'α' }),
-  })
-  const K = state.looks
+  const t = useTokens()
+  const { values, set } = useParams({ looks: 10, alpha: '0.05' as Alpha })
+  const { looks: K, alpha } = values
 
   const r = useMemo(() => {
-    const a = Number(state.alpha)
-    const table = TABLES[state.alpha]
+    const a = Number(alpha)
+    const table = TABLES[alpha]
     const ks = Array.from({ length: K }, (_, i) => i + 1)
-    const z = normalQuantile(1 - a / 2)
+    const z = item(ndtri(1 - a / 2))
     const bounds = {
       naive: ks.map(() => z),
-      pocock: table.pocock[K - 1],
-      obf: table.obf[K - 1],
-      msprt: ks.map((k) => msprtBoundary(k, K, a)),
+      pocock: table.pocock[K - 1].map(clip),
+      obf: table.obf[K - 1].map(clip),
+      msprt: ks.map((k) => msprtBoundary(k, K, a)).map(clip),
     }
     const spent = {
       naive: table.naive.slice(0, K),
@@ -56,56 +66,94 @@ export function SequentialComparison() {
       obf: ks.map((k) => obfSpent(k / K, a)),
       msprt: table.msprt[K - 1],
     }
-    const xEnd = Math.max(K, 2)
-    const boundary = [
-      { name: 'fixed threshold every look', x: ks, y: bounds.naive, slot: 0 },
-      { name: 'Pocock-type', x: ks, y: bounds.pocock.map(clip), slot: 1 },
-      { name: "O'Brien–Fleming-type", x: ks, y: bounds.obf.map(clip), slot: 2 },
-      { name: 'mSPRT', x: ks, y: bounds.msprt.map(clip), slot: 3 },
-    ] as const
-    const rate = [
-      { name: 'fixed threshold every look', x: ks, y: spent.naive, slot: 0 },
-      { name: 'Pocock-type', x: ks, y: spent.pocock, slot: 1 },
-      { name: "O'Brien–Fleming-type", x: ks, y: spent.obf, slot: 2 },
-      { name: 'mSPRT', x: ks, y: spent.msprt, slot: 3 },
-      { name: 'α', x: [1, xEnd], y: [a, a], emphasis: true, dashed: true },
-    ] as const
-    return { boundary, rate, final: { naive: spent.naive[K - 1], msprt: spent.msprt[K - 1] }, xEnd }
-  }, [K, state.alpha])
+    return {
+      a,
+      ks,
+      bounds,
+      spent,
+      final: { naive: spent.naive[K - 1], msprt: spent.msprt[K - 1] },
+      xEnd: Math.max(K, 2),
+    }
+  }, [K, alpha])
 
-  const xAxis = useAxis({ label: 'look', range: [1, r.xEnd] })
-  const yAxis = useAxis({ label: 'boundary for |Z|', range: [0, Z_MAX] })
-  const xAxis2 = useAxis({ label: 'look', range: [1, r.xEnd] })
-  const yAxis2 = useAxis({ label: 'P(false positive by this look)', range: [0, undefined], hold: 'union' })
+  const buildBounds = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines(
+            RULES.map((rule) => ({
+              name: rule.name,
+              x: r.ks,
+              y: r.bounds[rule.key],
+              colour: slotColour(t, rule.slot),
+              width: 2,
+            })),
+          ),
+        ],
+        {
+          figure: fig,
+          x: { label: 'look', limits: [1, r.xEnd] },
+          y: { label: 'boundary for |Z|', limits: [0, Z_MAX] },
+        },
+      ),
+    [r, t],
+  )
+
+  const rateY = useHeldRange(fitRange([...RULES.flatMap((rule) => r.spent[rule.key]), r.a], { zero: true }))
+  const buildRate = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            ...RULES.map((rule) => ({
+              name: rule.name,
+              x: r.ks,
+              y: r.spent[rule.key],
+              colour: slotColour(t, rule.slot),
+              width: 2,
+            })),
+            { name: 'α', x: [1, r.xEnd], y: [r.a, r.a], colour: t.fg, dash: 'dashed' as const, width: 2 },
+          ]),
+        ],
+        {
+          figure: fig,
+          x: { label: 'look', limits: [1, r.xEnd] },
+          y: { label: 'P(false positive by this look)', limits: rateY },
+        },
+      ),
+    [r, rateY, t],
+  )
+
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Four stopping rules on an A/A test"
-      state={state}
       caption="An A/A test analysed at K equally spaced looks and stopped at the first look where |Z| reaches the boundary. Left: each rule's boundary; O'Brien–Fleming-type boundaries above the plotted range are not drawn. Right: the probability, with no true effect, of having stopped by each look. The fixed-sample threshold z₁₋α/₂ exceeds α from the second look on. The two alpha-spending designs spend exactly α by the last look, Pocock-type evenly and O'Brien–Fleming-type mostly at the end. The mSPRT, with its mixing scale set to the effect the full fixed-horizon test detects with 80% power, stays far below α because its guarantee covers checking after every observation."
-
-      readouts={
+      controls={
         <>
-          <Readout label="fixed threshold: false-positive rate" value={formatNumber(r.final.naive)} />
-          <Readout label="alpha spending: false-positive rate" value={formatNumber(Number(state.alpha))} />
-          <Readout label="mSPRT: false-positive rate" value={formatNumber(r.final.msprt)} />
+          <NumberField
+            label="looks K"
+            value={K}
+            onChange={(v) => set({ looks: v })}
+            min={1}
+            max={50}
+            step={1}
+            integer
+          />
+          <Choice label="α" value={alpha} options={ALPHAS} onChange={(v) => set({ alpha: v })} />
         </>
       }
+      readouts={[
+        { label: 'fixed threshold: false-positive rate', value: formatNumber(r.final.naive) },
+        { label: 'alpha spending: false-positive rate', value: formatNumber(Number(alpha)) },
+        { label: 'mSPRT: false-positive rate', value: formatNumber(r.final.msprt) },
+      ]}
     >
       <div className="grid gap-4 md:grid-cols-2">
-        <Plot x={xAxis} y={yAxis} height={320}>
-          <Curve {...r.boundary[0]} />
-          <Curve {...r.boundary[1]} />
-          <Curve {...r.boundary[2]} />
-          <Curve {...r.boundary[3]} />
-        </Plot>
-        <Plot x={xAxis2} y={yAxis2} height={320}>
-          <Curve {...r.rate[0]} />
-          <Curve {...r.rate[1]} />
-          <Curve {...r.rate[2]} />
-          <Curve {...r.rate[3]} />
-          <Curve {...r.rate[4]} />
-        </Plot>
+        <ResponsiveChart aspect={360 / 320} build={buildBounds} />
+        <ResponsiveChart aspect={360 / 320} build={buildRate} />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

@@ -1,8 +1,13 @@
 /**
  * Spin systems for the energy-based networks notes: the 2-D Ising lattice, Hopfield networks with Hebbian weights, and
  * small networks whose every state can be enumerated. Spins are ±1 throughout. Randomness comes in as a `uniform`
- * function (from `rng(seed)`), so every run is reproducible.
+ * function (seeded draws from an omai `Generator`), so every run is reproducible. The Onsager magnetisation, the Hebb
+ * weights and the Hopfield energy are the engine's (`omai-engine/pgm`, `omai-engine/nn/blocks`); the single-spin
+ * updates, which the figures show one at a time with their energy cost, are composed here.
  */
+import { hopfieldEnergy as engineHopfieldEnergy, hopfieldWeights } from 'omai-engine/nn/blocks'
+import { onsagerMagnetisation as onsagerPotts, pottsCriticalCoupling } from 'omai-engine/pgm'
+import { fromStorage, toFlat } from 'omai-engine/tensor'
 
 export type Uniform = () => number
 
@@ -10,14 +15,14 @@ export type Uniform = () => number
 /* 2-D Ising lattice                                                                                                  */
 /* ----------------------------------------------------------------------------------------------------------------- */
 
-/** Onsager's critical temperature of the square-lattice Ising model with J = 1: 2 / ln(1 + √2). */
-export const T_CRITICAL = 2 / Math.log(1 + Math.SQRT2)
+/**
+ * Onsager's critical temperature of the square-lattice Ising model with J = 1: 2 / ln(1 + √2). The engine gives the
+ * critical coupling in the Potts convention (energy −Σ δ(s_i, s_j)), which is 2/T for ±1 spins with J = 1.
+ */
+export const T_CRITICAL = 2 / pottsCriticalCoupling(2)
 
 /** Yang's spontaneous magnetisation per spin of the infinite square lattice (J = 1, h = 0); zero above T_c. */
-export function onsagerMagnetisation(T: number): number {
-  if (T >= T_CRITICAL) return 0
-  return Math.pow(1 - Math.pow(Math.sinh(2 / T), -4), 1 / 8)
-}
+export const onsagerMagnetisation = (T: number): number => onsagerPotts(2 / T)
 
 export type Rule = 'metropolis' | 'glauber'
 
@@ -93,11 +98,10 @@ export function latticeEnergy({ L, s }: Lattice, h: number): number {
 /** A symmetric weight matrix, row-major, with zero diagonal. */
 export type Weights = { n: number; w: Float64Array }
 
-/** Hebbian weights w_ij = (1/N) Σ_μ ξ_i^μ ξ_j^μ, w_ii = 0. */
+/** Hebbian weights w_ij = (1/N) Σ_μ ξ_i^μ ξ_j^μ, w_ii = 0 (the engine's `hopfieldWeights`, Hebb rule). */
 export function hebbian(patterns: ArrayLike<number>[], n: number): Weights {
-  const w = new Float64Array(n * n)
-  for (const xi of patterns)
-    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) if (i !== j) w[i * n + j] += (xi[i] * xi[j]) / n
+  if (patterns.length === 0) return { n, w: new Float64Array(n * n) }
+  const w = Float64Array.from(toFlat(hopfieldWeights(patterns.map((xi) => Array.from(xi)))), Number)
   return { n, w }
 }
 
@@ -108,12 +112,16 @@ export function localField({ n, w }: Weights, s: ArrayLike<number>, i: number): 
   return f
 }
 
-/** Energy E = −½ Σ_ij w_ij s_i s_j. */
-export function hopfieldEnergy(W: Weights, s: ArrayLike<number>): number {
-  let e = 0
-  for (let i = 0; i < W.n; i++) e -= 0.5 * s[i] * localField(W, s, i)
-  return e
+/** Energies E = −½ Σ_ij w_ij s_i s_j of a batch of states, by the engine's `hopfieldEnergy`. */
+export function hopfieldEnergies(W: Weights, states: ArrayLike<number>[]): number[] {
+  if (states.length === 0) return []
+  const weights = fromStorage(W.w, [W.n, W.n], 'float64')
+  const rows = states.map((s) => Array.from(s))
+  return Array.from(toFlat(engineHopfieldEnergy(weights, rows)), Number)
 }
+
+/** Energy E = −½ Σ_ij w_ij s_i s_j of one state. */
+export const hopfieldEnergy = (W: Weights, s: ArrayLike<number>): number => hopfieldEnergies(W, [s])[0] ?? 0
 
 /** Overlap m = (1/N) ξ · s, in [−1, 1]. */
 export function overlap(xi: ArrayLike<number>, s: ArrayLike<number>): number {

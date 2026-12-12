@@ -1,152 +1,210 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { cartesian, histogram, lines, points, referenceLines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  Figure,
-  ControlGroup,
-  NumberSelector,
+  ControlPanel,
+  FigureFrame,
+  NumberField,
   Player,
-  Plots,
-  Plot,
-  Bars,
-  Curve,
-  Annotation,
-  Points,
-  Readout,
-  useAxis,
-} from 'aifn-render'
-import { latentFactors, latentFactorModel } from 'aifn-methods/data/synthetic'
-import { factorAnalysis, probabilisticPca, latentGaussianSteps } from 'aifn-methods/unsupervised/embedding/linear'
-import { dataset } from 'aifn-compute/learning/estimators'
-import { stream } from 'aifn-compute/foundation/random'
-import { toFlat, type Tensor } from 'aifn-compute/foundation/tensor'
-import { trace } from 'aifn-compute/foundation/trace'
+  ResponsiveChart,
+  usePlayback,
+  useTokens,
+} from 'omai-render/react'
+import { factorAnalysis, probabilisticPca } from 'omai-engine/decomposition'
+import { fitRange, useHeldRange } from '../../_shared/charts'
+import { latentFactorModel, latentFactors } from '../_shared/synthetic'
+
+const ITERATIONS = 100
+const D = 8
+const FEATURES = Array.from({ length: D }, (_, i) => i + 1)
+const WIDTH = 0.25
+const FEATURE_AXIS = { label: 'feature index', limits: [0.4, D + 0.6] as [number, number], ticks: { interval: 1 } }
+
+/** Bars of width 0.25 at the features, shifted for group k of three. */
+const bars = (k: number, ys: readonly number[], name: string, colour: string) => {
+  const xs = FEATURES.map((f) => f + (k - 1) * 0.27)
+  return histogram(xs, {
+    bins: xs.flatMap((x) => [x - WIDTH / 2, x + WIDTH / 2]),
+    weights: ys,
+    name,
+    colour,
+    opacity: 1,
+  })
+}
+
+/** Σⱼ Wᵢⱼ² per feature, from loadings given one row per factor (components[j][i]). */
+const communality = (components: readonly (readonly number[])[]) =>
+  Array.from({ length: D }, (_, i) => components.reduce((s, w) => s + w[i] ** 2, 0))
 
 export function FactorAnalysisExplorer() {
   const [n, setN] = useState(400)
   const [spread, setSpread] = useState(2.0)
   const [seed, setSeed] = useState(0)
-  const [step, setStep] = useState(100)
-  const iterations = 100
-  const d = 8
+  const tk = useTokens()
 
   const run = useMemo(() => {
-    const data = latentFactors(stream(`fa-${seed}`), { n, d, latent: 2, spread })
-    const truth = latentFactorModel({ d, latent: 2, spread })
-    const tr = trace(
-      latentGaussianSteps(data.x, { latent: 2, noise: 'diagonal', tolerance: 0 }),
-      undefined,
-      iterations,
-      { stream: stream(`fa-em-${seed}`) },
-    )
-    const communality = (W: Tensor) => {
-      const w = toFlat(W)
-      return Array.from({ length: d }, (_, i) => w[i * 2] ** 2 + w[i * 2 + 1] ** 2)
-    }
-    const fa = factorAnalysis({ latent: 2, maxSteps: iterations, tolerance: 0 }).fit(dataset(data.x), {
-      stream: stream(`fa-em-${seed}`),
-    })
-    const pp = probabilisticPca({ latent: 2 }).fit(dataset(data.x))
+    const x = { x: latentFactors(seed, { n, d: D, latent: 2, spread }) }
+    const truth = latentFactorModel({ d: D, latent: 2, spread })
+    // One factor-analysis session of ITERATIONS maximum-likelihood steps (tol −∞, so it never stops early), read at
+    // every step: the noise variances, the loadings and the mean log-likelihood of the model at that step.
+    const fa = factorAnalysis
+      .with({ nComponents: 2, tol: -Infinity, maxIter: ITERATIONS })
+      .session(x, { mode: 'eager', steps: ITERATIONS })
+    const pp = probabilisticPca.with({ nComponents: 2 }).fit(x)
 
     return {
-      steps: tr.steps.map((s) => ({
-        t: s.t,
-        ll: s.logLikelihood,
-        noise: Array.from(toFlat(s.noise)),
-        communality: communality(s.loadings),
-      })),
-      trueNoise: Array.from(toFlat(truth.noise)),
-      trueCommunality: communality(truth.loadings),
-      ppcaNoise: pp.noiseVariance,
-      ppcaCommunality: communality(pp.loadings),
-      ppcaLl: pp.logLikelihood,
-      faLl: fa.logLikelihood,
+      steps: Array.from({ length: ITERATIONS + 1 }, (_, t) => {
+        const m = fa.fittedAt(t)
+        return { t, ll: m.score(x), noise: m.params.noiseVariance, communality: communality(m.params.components) }
+      }),
+      trueNoise: truth.noise,
+      trueCommunality: communality([0, 1].map((j) => truth.loadings.map((row) => row[j]))),
+      ppcaNoise: pp.params.noiseVariance[0],
+      ppcaCommunality: communality(pp.params.components),
+      ppcaLl: pp.score(x),
     }
   }, [n, spread, seed])
 
-  const currentStep = Math.min(step, run.steps.length - 1)
+  // The walk-through opens on the last EM iteration, as before.
+  const walk = usePlayback(run.steps.length, { fps: 60 })
+  const { seek } = walk
+  const opened = useRef(false)
+  useEffect(() => {
+    if (opened.current) return
+    opened.current = true
+    seek(ITERATIONS)
+  }, [seek])
+  const currentStep = Math.min(walk.frame, run.steps.length - 1)
   const now = run.steps[currentStep]
-
-  const features = Array.from({ length: d }, (_, i) => i + 1)
-  const fAxis = useAxis({ label: 'feature index', range: [0.4, d + 0.6], integer: true })
 
   const top = Math.max(...run.trueNoise, ...run.steps.flatMap((s) => s.noise), run.ppcaNoise) * 1.15
   const ctop =
     Math.max(...run.trueCommunality, ...run.ppcaCommunality, ...run.steps.flatMap((s) => s.communality)) * 1.15
+  const llRange = useHeldRange(fitRange([...run.steps.map((s) => s.ll), run.ppcaLl]), `${spread}-${seed}-${n}`)
 
-  const noiseAxis = useAxis({ label: 'noise variance ψᵢ', range: [0, top], key: `${spread}-${seed}-${n}` })
-  const commAxis = useAxis({ label: 'communality Σⱼ Wᵢⱼ²', range: [0, ctop], key: `${spread}-${seed}-${n}` })
-  const itAxis = useAxis({ label: 'EM iteration', range: [0, Math.max(1, iterations)] })
-  const llAxis = useAxis({ label: 'log-likelihood per row', hold: 'union', key: `${spread}-${seed}-${n}` })
-
-  const shift = (k: number) => features.map((f) => f + (k - 1) * 0.27)
+  const buildNoise = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          bars(0, run.trueNoise, 'true ψᵢ', tk.fg),
+          bars(1, now.noise, 'Factor Analysis ψᵢ', tk.tab0),
+          bars(
+            2,
+            FEATURES.map(() => run.ppcaNoise),
+            'PPCA shared σ²',
+            tk.tab1,
+          ),
+        ],
+        {
+          figure: fig,
+          title: 'Feature-specific noise variance ψᵢ',
+          x: FEATURE_AXIS,
+          y: { label: 'noise variance ψᵢ', limits: [0, top] },
+        },
+      ),
+    [run, now, top, tk],
+  )
+  const buildCommunality = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          bars(0, run.trueCommunality, 'true communality', tk.fg),
+          bars(1, now.communality, 'Factor Analysis', tk.tab0),
+          bars(2, run.ppcaCommunality, 'PPCA', tk.tab1),
+        ],
+        {
+          figure: fig,
+          title: 'Feature communality Σⱼ Wᵢⱼ²',
+          x: FEATURE_AXIS,
+          y: { label: 'communality Σⱼ Wᵢⱼ²', limits: [0, ctop] },
+        },
+      ),
+    [run, now, ctop, tk],
+  )
+  const buildLl = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name: 'factor analysis',
+              x: run.steps.map((s) => s.t),
+              y: run.steps.map((s) => s.ll),
+              colour: tk.tab0,
+              width: 2,
+            },
+          ]),
+          referenceLines({ y: [{ value: run.ppcaLl, label: 'PPCA maximum' }] }, { colour: tk.muted, dash: 'dashed' }),
+          points([{ name: 'current iteration', x: [now.t], y: [now.ll], colour: tk.fg, symbol: 'diamond', size: 16 }]),
+        ],
+        {
+          figure: fig,
+          title: 'Log-likelihood over the maximum-likelihood iterations',
+          x: { label: 'iteration', limits: [0, ITERATIONS] },
+          y: { label: 'log-likelihood per row', limits: llRange },
+        },
+      ),
+    [run, now, llRange, tk],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Factor analysis vs Probabilistic PCA under heteroskedastic noise"
       purpose="Both fit x = Wz + ε with two latent factors; Factor Analysis models each feature's idiosyncratic noise variance ψᵢ, whereas Probabilistic PCA forces an isotropic shared σ²I, wrongly absorbing excess sensor noise into loadings on high-noise features."
-      defaultSize="L"
+      playback={walk}
       controls={
-        <>
-          <ControlGroup title="1 · Data and noise heteroskedasticity">
-            <NumberSelector
+        <div className="flex w-full flex-col gap-3">
+          <ControlPanel title="1 · Data and noise heteroskedasticity" columns={3}>
+            <NumberField
               label="largest noise variance ψ_d"
               value={spread}
               onChange={setSpread}
               min={0.1}
               max={4.0}
               step={0.1}
-              suggestions={[0.5, 1.0, 2.0, 3.5]}
+              ladder={[0.5, 1.0, 2.0, 3.5]}
             />
-            <NumberSelector
+            <NumberField
               label="sample count n"
               value={n}
               onChange={setN}
               min={50}
               max={1500}
               step={50}
-              suggestions={[100, 400, 1000]}
+              integer
+              ladder={[100, 400, 1000]}
             />
-            <NumberSelector
+            <NumberField
               label="seed"
               value={seed}
               onChange={setSeed}
               min={0}
               max={20}
               step={1}
-              suggestions={[0, 1, 2, 5]}
+              integer
+              ladder={[0, 1, 2, 5]}
             />
-          </ControlGroup>
-          <ControlGroup title="2 · EM iterations">
-            <Player value={currentStep} onChange={setStep} count={run.steps.length} label="iteration" />
-          </ControlGroup>
-        </>
+          </ControlPanel>
+          <ControlPanel title="2 · Maximum-likelihood iterations">
+            <Player controller={walk} stamp={(k) => `iteration ${k} of ${ITERATIONS}`} />
+          </ControlPanel>
+        </div>
       }
-      readouts={
-        <>
-          <Readout label="EM iteration" value={`${now.t} of ${run.steps.length - 1}`} />
-          <Readout label="FA log-likelihood / row" value={now.ll.toFixed(4)} />
-          <Readout label="PPCA closed-form maximum" value={run.ppcaLl.toFixed(4)} />
-          <Readout label="PPCA shared noise σ²" value={run.ppcaNoise.toFixed(3)} />
-        </>
-      }
-      caption="8 features generated with 2 latent factors. Noise variances grow geometrically from 0.05 (feature 1) to the chosen spread (feature 8). Top: Noise variance estimated for each feature (black: ground truth, blue: Factor Analysis at active iteration, orange: PPCA shared isotropic σ²). Middle: Communality (variance explained by factors). Bottom: Factor Analysis EM log-likelihood curve converging monotonically above the constrained PPCA maximum."
+      readouts={[
+        { label: 'iteration', value: `${now.t} of ${run.steps.length - 1}` },
+        { label: 'FA log-likelihood / row', value: now.ll.toFixed(4) },
+        { label: 'PPCA closed-form maximum', value: run.ppcaLl.toFixed(4) },
+        { label: 'PPCA shared noise σ²', value: run.ppcaNoise.toFixed(3) },
+      ]}
+      caption="8 features generated with 2 latent factors. Noise variances grow geometrically from 0.05 (feature 1) to the chosen spread (feature 8). Top: Noise variance estimated for each feature (black: ground truth, blue: Factor Analysis at active iteration, orange: PPCA shared isotropic σ²). Middle: Communality (variance explained by factors). Bottom: the factor-analysis log-likelihood over omai's SVD-based maximum-likelihood iterations, rising above the maximum of the constrained PPCA model."
     >
-      <Plots rows={3} heights={[35, 35, 30]}>
-        <Plot x={fAxis} y={noiseAxis} title="Feature-specific noise variance ψᵢ">
-          <Bars name="true ψᵢ" x={shift(0)} y={run.trueNoise} width={0.25} emphasis />
-          <Bars name="Factor Analysis ψᵢ" x={shift(1)} y={now.noise} width={0.25} slot={0} />
-          <Bars name="PPCA shared σ²" x={shift(2)} y={features.map(() => run.ppcaNoise)} width={0.25} slot={1} />
-        </Plot>
-        <Plot x={fAxis} y={commAxis} title="Feature communality Σⱼ Wᵢⱼ²">
-          <Bars name="true communality" x={shift(0)} y={run.trueCommunality} width={0.25} emphasis />
-          <Bars name="Factor Analysis" x={shift(1)} y={now.communality} width={0.25} slot={0} />
-          <Bars name="PPCA" x={shift(2)} y={run.ppcaCommunality} width={0.25} slot={1} />
-        </Plot>
-        <Plot x={itAxis} y={llAxis} title="EM log-likelihood convergence">
-          <Curve name="Factor Analysis (EM)" x={run.steps.map((s) => s.t)} y={run.steps.map((s) => s.ll)} slot={0} />
-          <Annotation y={run.ppcaLl} dashed text="PPCA maximum" />
-          <Points name="current iteration" x={[now.t]} y={[now.ll]} emphasis />
-        </Plot>
-      </Plots>
-    </Figure>
+      <div className="flex flex-col gap-2">
+        <ResponsiveChart aspect={720 / 240} narrowAspect={1.5} build={buildNoise} />
+        <ResponsiveChart aspect={720 / 240} narrowAspect={1.5} build={buildCommunality} />
+        <ResponsiveChart aspect={720 / 210} narrowAspect={1.7} build={buildLl} />
+      </div>
+    </FigureFrame>
   )
 }

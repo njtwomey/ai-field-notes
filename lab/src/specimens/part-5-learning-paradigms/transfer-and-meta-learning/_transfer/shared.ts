@@ -1,6 +1,6 @@
 /** Helpers shared by the transfer figures: number formatting and the picked checkpoint of a trained run. */
 import { useState } from 'react'
-import { formatNumber } from 'aifn-render/viz'
+import { formatNumber } from 'omai-render/theme'
 
 export const fmt = (v: number, digits = 3) => (Number.isFinite(v) ? formatNumber(Number(v.toPrecision(digits))) : '—')
 

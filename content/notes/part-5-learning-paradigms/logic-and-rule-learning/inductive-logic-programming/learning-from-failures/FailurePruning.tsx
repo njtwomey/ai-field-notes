@@ -1,34 +1,41 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo } from 'react'
+import { cartesian, lines, points, type PointSet } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  choice,
-  Curve,
-  Figure,
+  FigureFrame,
   Player,
-  Plot,
-  Plots,
-  Points,
-  Readout,
-  setting,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
-import { learnFromFailures, type LffConstraint } from 'aifn-compute/logic/induction'
+  Readouts,
+  ResponsiveChart,
+  Select,
+  Toggle,
+  usePlayback,
+  useParams,
+  useTokens,
+  type ReadoutItem,
+} from 'omai-render/react'
+import { learnFromFailures, type LffConstraint } from '../_shared/failures'
 import { ANCESTOR_TASK, LAST_TASK } from './tasks'
 
 const TASKS = { last: LAST_TASK, ancestor: ANCESTOR_TASK } as const
 
-const schema = {
-  task: choice(
-    [
-      { value: 'last', label: LAST_TASK.label },
-      { value: 'ancestor', label: ANCESTOR_TASK.label },
-    ] as const,
-    'last',
-    { label: 'task' },
-  ),
-  generalisation: setting(true, 'generalisation constraints'),
-  specialisation: setting(true, 'specialisation constraints'),
-  elimination: setting(true, 'elimination constraints'),
+type TaskName = keyof typeof TASKS
+const TASK_OPTIONS: { value: TaskName; label: string }[] = [
+  { value: 'last', label: LAST_TASK.label },
+  { value: 'ancestor', label: ANCESTOR_TASK.label },
+]
+
+/** Readouts in titled groups under the charts: a muted heading over each group's items. */
+function ReadoutGroups({ groups }: { groups: readonly { title: string; items: readonly ReadoutItem[] }[] }) {
+  return (
+    <div className="mt-3 grid gap-3 md:grid-cols-2">
+      {groups.map((g) => (
+        <div key={g.title}>
+          <div className="mb-1 text-xs text-muted-foreground">{g.title}</div>
+          <Readouts items={g.items} />
+        </div>
+      ))}
+    </div>
+  )
 }
 
 const SLOT: Record<LffConstraint, number> = { generalisation: 0, specialisation: 1, elimination: 2 }
@@ -40,8 +47,13 @@ const WHY: Record<LffConstraint, string> = {
 
 /** Popper's generate, test and constrain loop over a space of programs of one or two clauses. */
 export function FailurePruning() {
-  const state = useFigureState(schema)
-  const key = `${state.task}/${state.generalisation}/${state.specialisation}/${state.elimination}`
+  const tk = useTokens()
+  const { values: state, set } = useParams({
+    task: 'last' as TaskName,
+    generalisation: true as boolean,
+    specialisation: true as boolean,
+    elimination: true as boolean,
+  })
   const run = useMemo(
     () =>
       learnFromFailures(TASKS[state.task].problem, TASKS[state.task].bias, {
@@ -52,9 +64,14 @@ export function FailurePruning() {
       }),
     [state.task, state.generalisation, state.specialisation, state.elimination],
   )
-  const [pos, setPos] = useState({ key, step: 0 })
   const last = run.steps.length - 1
-  const t = pos.key === key ? Math.min(pos.step, last) : 0
+  const playback = usePlayback(run.steps.length, { fps: 60 })
+  const { pause, seek } = playback
+  useEffect(() => {
+    pause()
+    seek(0)
+  }, [run, pause, seek])
+  const t = Math.min(playback.frame, last)
   const step = run.steps[t]
   const task = TASKS[state.task].problem
 
@@ -81,102 +98,137 @@ export function FailurePruning() {
   }, [run, t, step])
 
   const n = run.clauses.length
-  const xa = useAxis({ label: 'first clause (smallest first)', range: [-1, n], nice: false, integer: true })
-  const ya = useAxis({ label: 'second clause', range: [-1, n], nice: false, integer: true, equal: xa })
-  const xb = useAxis({ label: 'programs tested', range: [0, run.enumerateTests], integer: true })
-  const yb = useAxis({ label: 'programs left', range: [0, run.programs.length] })
   const program = run.programs[step.program].clauses.map((i) => run.clauses[i].text)
   const proved = (bs: readonly boolean[]) => bs.filter(Boolean).length
   const tests = run.steps.slice(0, t + 1)
+  const buildSpace = useCallback(
+    (fig: Figure) => {
+      const slotColour = [tk.tab0, tk.tab1, tk.tab2]
+      const sets: PointSet[] = [
+        { name: 'open', ...view.pts(view.groups.open), colour: tk.muted, size: 4 },
+        ...(['generalisation', 'specialisation', 'elimination'] as const).map((c) => ({
+          name: `pruned: ${c}`,
+          ...view.pts(view.groups[c]),
+          colour: slotColour[SLOT[c]],
+          size: 5,
+        })),
+        { name: 'tested earlier', ...view.pts(view.groups.tested), colour: tk.fg, size: 6 },
+        {
+          name: step.solution ? 'solution' : 'tested now',
+          x: [view.current[0]],
+          y: [view.current[1]],
+          colour: step.solution ? tk.success : tk.fg,
+          size: 13,
+          symbol: 'diamond',
+        },
+      ]
+      return cartesian([points(sets.filter((s) => (s.x as readonly number[]).length > 0))], {
+        figure: fig,
+        aspect: 'equal',
+        x: { label: 'first clause (smallest first)', limits: [-1, n], ticks: { interval: 1 } },
+        y: { label: 'second clause', limits: [-1, n], ticks: { interval: 1 } },
+      })
+    },
+    [view, step, n, tk],
+  )
+  const buildRemaining = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name: 'generate and test',
+              x: [0, run.enumerateTests],
+              y: [run.programs.length, run.programs.length - run.enumerateTests],
+              colour: tk.muted,
+              dash: 'dashed',
+            },
+            {
+              name: 'with constraints',
+              x: [0, ...tests.map((_, k) => k + 1)],
+              y: [run.programs.length, ...tests.map((s) => s.remaining)],
+              colour: tk.fg,
+              width: 2,
+            },
+          ]),
+        ],
+        {
+          figure: fig,
+          x: { label: 'programs tested', limits: [0, run.enumerateTests] },
+          y: { label: 'programs left', limits: [0, run.programs.length] },
+        },
+      ),
+    [run, tests, tk],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Pruning the program space with each failure"
-      state={state}
-      defaultSize="L"
+      playback={playback}
       controls={
-        <Player
-          label="test"
-          value={t}
-          onChange={(k) => setPos({ key, step: k })}
-          count={run.steps.length}
-          format={(k) => `${k + 1} of ${last + 1}`}
-        />
-      }
-      equation={
-        <div className="grid gap-2 text-left text-sm md:grid-cols-2">
-          <pre className="font-mono text-xs leading-relaxed">{program.join('\n')}</pre>
-          <div className="font-prose text-[15px] leading-snug">
-            {step.solution
-              ? 'Proves every positive and no negative: the solution.'
-              : step.constraints.map((c) => WHY[c]).join('; ') || 'Fails, but every constraint is off.'}
+        <>
+          <Select label="task" value={state.task} options={TASK_OPTIONS} onChange={(v) => set({ task: v })} />
+          <Toggle
+            label="generalisation constraints"
+            value={state.generalisation}
+            onChange={(v) => set({ generalisation: v })}
+          />
+          <Toggle
+            label="specialisation constraints"
+            value={state.specialisation}
+            onChange={(v) => set({ specialisation: v })}
+          />
+          <Toggle label="elimination constraints" value={state.elimination} onChange={(v) => set({ elimination: v })} />
+          <div className="w-full">
+            <Player controller={playback} stamp={(k) => `test ${Math.min(k, last) + 1} of ${last + 1}`} />
           </div>
-        </div>
+        </>
       }
-      readouts={{
-        [`test ${t + 1}`]: (
-          <>
-            <Readout label="positives proved" value={`${proved(step.positives)} of ${task.positives.length}`} />
-            <Readout label="negatives proved" value={`${proved(step.negatives)} of ${task.negatives.length}`} />
-            <Readout
-              label="newly pruned"
-              value={`${step.pruned.generalisation} generalisations, ${step.pruned.specialisation} specialisations, ${step.pruned.elimination} eliminated`}
-            />
-          </>
-        ),
-        space: (
-          <>
-            <Readout label="clauses, programs" value={`${n}, ${run.programs.length}`} />
-            <Readout label="programs left untested" value={step.remaining} />
-            <Readout
-              label="tests to the solution"
-              value={
-                run.solution >= 0
-                  ? `${run.steps.length} with these constraints, ${run.enumerateTests} by plain generate and test`
-                  : 'no solution in the space'
-              }
-            />
-          </>
-        ),
-      }}
       caption={`Each point is a program: one clause (on the diagonal) or two clauses (above it), with the ${n} clauses of the space ordered from fewest literals to most. The learner tests the smallest program not yet tested or pruned (large ink point), and each failure prunes programs: generalisations of a program that proves a negative example (first colour), specialisations of one that misses a positive (second colour), and, when it proves no positive at all, every non-recursive program that contains a specialisation of one of its clauses (third colour). Small ink points were tested earlier; grey points are still open. Pick a task, switch constraint types off to see how many more tests plain generate and test needs, and step through the tests. Right: programs left untested after each test, against the straight line of testing them one by one.`}
     >
-      <Plots cols={2} widths={[62, 38]}>
-        <Plot x={xa} y={ya}>
-          {view.groups.open.length > 0 && <Points name="open" {...view.pts(view.groups.open)} muted thin size={4} />}
-          {(['generalisation', 'specialisation', 'elimination'] as const).map((c) =>
-            view.groups[c].length > 0 ? (
-              <Points key={c} name={`pruned: ${c}`} {...view.pts(view.groups[c])} slot={SLOT[c]} size={5} />
-            ) : null,
-          )}
-          {view.groups.tested.length > 0 && (
-            <Points name="tested earlier" {...view.pts(view.groups.tested)} emphasis size={6} />
-          )}
-          <Points
-            name={step.solution ? 'solution' : 'tested now'}
-            x={[view.current[0]]}
-            y={[view.current[1]]}
-            {...(step.solution ? { tone: 'success' as const } : { emphasis: true })}
-            size={13}
-            shape={3}
-          />
-        </Plot>
-        <Plot x={xb} y={yb}>
-          <Curve
-            name="generate and test"
-            x={[0, run.enumerateTests]}
-            y={[run.programs.length, run.programs.length - run.enumerateTests]}
-            muted
-            dashed
-          />
-          <Curve
-            name="with constraints"
-            x={[0, ...tests.map((_, k) => k + 1)]}
-            y={[run.programs.length, ...tests.map((s) => s.remaining)]}
-            emphasis
-          />
-        </Plot>
-      </Plots>
-    </Figure>
+      <div className="mb-3 grid gap-2 text-left text-sm md:grid-cols-2">
+        <pre className="font-mono text-xs leading-relaxed">{program.join('\n')}</pre>
+        <div className="font-prose text-[15px] leading-snug">
+          {step.solution
+            ? 'Proves every positive and no negative: the solution.'
+            : step.constraints.map((c) => WHY[c]).join('; ') || 'Fails, but every constraint is off.'}
+        </div>
+      </div>
+      <div className="grid gap-4 md:grid-cols-[minmax(0,62fr)_minmax(0,38fr)]">
+        <ResponsiveChart square build={buildSpace} />
+        <ResponsiveChart aspect={0.62} narrowAspect={1.4} build={buildRemaining} />
+      </div>
+      <ReadoutGroups
+        groups={[
+          {
+            title: `test ${t + 1}`,
+            items: [
+              { label: 'positives proved', value: `${proved(step.positives)} of ${task.positives.length}` },
+              { label: 'negatives proved', value: `${proved(step.negatives)} of ${task.negatives.length}` },
+              {
+                label: 'newly pruned',
+                value: `${step.pruned.generalisation} generalisations, ${step.pruned.specialisation} specialisations, ${step.pruned.elimination} eliminated`,
+              },
+            ],
+          },
+          {
+            title: 'space',
+            items: [
+              { label: 'clauses, programs', value: `${n}, ${run.programs.length}` },
+              { label: 'programs left untested', value: step.remaining },
+              {
+                label: 'tests to the solution',
+                value:
+                  run.solution >= 0
+                    ? `${run.steps.length} with these constraints, ${run.enumerateTests} by plain generate and test`
+                    : 'no solution in the space',
+              },
+            ],
+          },
+        ]}
+      />
+    </FigureFrame>
   )
 }

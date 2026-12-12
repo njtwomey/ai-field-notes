@@ -2,27 +2,243 @@
 title: 'Rule extraction from tree ensembles'
 kind: technique
 summary: 'A tree ensemble holds thousands of rules, one per node path. inTrees and node harvest select a few by frequency, error and redundancy and order them into a list; defragTrees fits a simple rule model to the ensemble''s partition, trading fidelity for size.'
-tags: [logic, rule-learning, interpretability, ensembles]
+tags: [logic, rule-learning, interpretability, ensembles, worked-example]
 aliases: ['inTrees', 'defragTrees', 'node harvest']
 requires: [explanation-by-rules, random-forest]
-related: [rule-ensembles-and-rulefit, rules-from-decision-trees]
-references: []
-status: stub
-updated: 2026-10-17
+related:
+  [
+    rule-ensembles-and-rulefit,
+    rules-from-decision-trees,
+    rule-extraction-from-neural-networks,
+    decision-lists-and-rule-sets,
+    gradient-boosting,
+    tree-pruning,
+  ]
+references:
+  [
+    deng2019intrees,
+    meinshausen2010nodeharvest,
+    hara2018defragtrees,
+    benard2021sirus,
+    vidal2020bornagain,
+    friedman2008rulefit,
+    breiman2001,
+  ]
+status: draft
+updated: 2026-12-05
 ---
 
+import { ForestRuleList } from './ForestRuleList'
+
 <Definition>
-To be written.
+**Rule extraction from a tree ensemble** turns the trees of a <NoteLink to="random-forest">random forest</NoteLink> or a
+<NoteLink to="gradient-boosting">boosted ensemble</NoteLink> into a short set or list of if-then rules that reproduces
+the ensemble's predictions. Every node of every tree defines a candidate rule, the conjunction of the split conditions
+on the path from the root to the node. The methods differ in how they pick a few rules from that pool: **inTrees**
+measures, prunes and orders them into a list, **node harvest** weights them by a constrained least-squares fit, and
+**defragTrees** fits a small probabilistic model of the regions the ensemble's splits create.
 </Definition>
 
 ## Problem
 
+A random forest of 500 trees, each with 64 leaves, holds $500 \times 2 \times 63 = 63\,000$ non-root nodes, and each
+node is a rule <Cite id="breiman2001" />. The forest predicts by a vote over all of them, so no single path explains a
+prediction. The pool is also highly redundant. Strong splits recur near the root of most trees, and many leaves of
+different trees describe almost the same region.
+
+The redundancy is what makes extraction possible. A few dozen distinct regions often account for most of the ensemble's
+decisions, and a short list of rules describing those regions can agree with the ensemble on most inputs. Extraction
+reads the candidate rules straight from the trees, which no other model class allows, so no querying is needed as it is
+for a <NoteLink to="rule-extraction-from-neural-networks">neural network</NoteLink>.
+
 ## Mechanism
+
+### The pool of conditions
+
+Each non-root node gives a **condition**: the conjunction of the split tests on the path to it, such as
+$x_1 > 0.5 \wedge x_2 \le 0.7$. A tree with $t$ leaves has $2(t - 1)$ non-root nodes. inTrees limits the pool to nodes
+at depth at most $L$, so no condition has more than $L$ tests and the pool holds short rules only
+<Cite id="deng2019intrees" />.
+
+### Measuring a condition
+
+Each condition is measured on a set of rows with a target $t_i$: the true labels when the rules should predict, or the
+ensemble's own predictions when they should explain it. For a condition $c$ covering the rows $C$:
+
+- the **frequency** is $\abs{C} / n$, the share of the $n$ rows it covers;
+- its **class** is the most common target among the covered rows;
+- its **error** $E$ is the share of covered rows whose target differs from that class;
+- its **length** is its number of tests.
+
+### Pruning
+
+Paths from trees carry tests that matter for the tree's later splits but not for the condition's class. inTrees drops
+them one at a time. For a condition with $k$ tests and error $E_0$, let $E_{-i}$ be the error after removing test $i$.
+The relative **decay** of removing test $i$ is
+
+$$
+\delta_i = \frac{E_{-i} - E_0}{\max(E_0, s)},
+$$
+
+with $s = 10^{-6}$ guarding against division by zero. Starting from the last test, inTrees removes test $i$ whenever
+$\delta_i$ is below a threshold $\theta$ (0.05 by default) and recomputes $E_0$ <Cite id="deng2019intrees" />. A pruned
+condition is shorter and covers more rows at almost the same error. Conditions that become identical are merged.
+
+### Summarising into an ordered list
+
+inTrees' **simplified tree ensemble learner** (STEL) builds a <NoteLink to="decision-lists-and-rule-sets">decision
+list</NoteLink> greedily <Cite id="deng2019intrees" />:
+
+1. Let $D$ be all rows. The **default rule** predicts the most common target in $D$.
+2. Among the pool's conditions, measured on $D$ only, pick the one with the smallest error. Ties go to the larger
+   frequency, then to the shorter condition.
+3. If the default rule's error on $D$ is no larger than the picked condition's, stop.
+4. Otherwise append the condition to the list, remove the rows it covers from $D$ and return to step 2.
+
+Each rule is chosen for the rows that earlier rules leave, so the list reads top to bottom: a rule applies only when no
+rule above it fires. inTrees can first thin the pool with a regularised random forest that penalises long rules more
+than short ones, a selection step the figure below leaves out.
+
+### Weighting nodes: node harvest
+
+Node harvest keeps a set $G$ of up to about 1000 nodes from a forest, each with the mean response $\mu_g$ of the rows it
+covers, and predicts with a weighted average of the nodes that contain the input
+<Cite id="meinshausen2010nodeharvest" />:
+
+$$
+\hat y(\xvec) = \frac{\sum_{g \in G_{\xvec}} w_g\, \mu_g}{\sum_{g \in G_{\xvec}} w_g},
+$$
+
+where $G_{\xvec}$ is the set of nodes containing $\xvec$. The weights $w_g \ge 0$ minimise the squared error on the
+training rows subject to the weights of the nodes containing each row summing to 1. The problem is a
+<NoteLink to="quadratic-programming">quadratic programme</NoteLink>. Its solution sets most weights exactly to zero, so
+a few dozen nodes remain. By default the nodes are generated with at most two tests each.
+
+### Fitting the partition: defragTrees
+
+defragTrees turns every split threshold of the ensemble into a binary feature $s_l(\xvec) = \indicator[x_{d_l} > b_l]$
+and fits a mixture of $K$ simple regions to the ensemble's predictions on those features
+<Cite id="hara2018defragtrees" />. <NoteLink to="bayesian-model-selection">Bayesian model selection</NoteLink>, by
+factorised asymptotic Bayesian inference, chooses $K$ and removes redundant
+regions during fitting. The result is typically 4 to 10 rules, where inTrees and node harvest keep tens.
+
+### Other routes
+
+**SIRUS** restricts every split to one of $q$ empirical quantiles of its feature ($q = 10$ by default), so the same
+paths recur across trees, and keeps the paths whose frequency across trees exceeds a cut-off. Its rule sets change
+little when the data are resampled, unlike rules picked by error alone <Cite id="benard2021sirus" />. **Born-again tree
+ensembles** go the other way: they build the smallest single tree that reproduces the ensemble exactly over the whole
+feature space, with fidelity 1 and often many leaves <Cite id="vidal2020bornagain" />.
+<NoteLink to="rule-ensembles-and-rulefit">RuleFit</NoteLink> uses the same pool of node rules as features for a
+<NoteLink to="lasso">lasso</NoteLink> and builds a predictive model, not an explanation
+<Cite id="friedman2008rulefit" />.
 
 ## Worked example
 
+Eight rows with two features and the ensemble's predicted class $f$:
+
+| Row | $x_1$ | $x_2$ | $f$ |
+| --- | ----- | ----- | --- |
+| 1   | 0.1   | 0.2   | 0   |
+| 2   | 0.3   | 0.8   | 0   |
+| 3   | 0.4   | 0.4   | 0   |
+| 4   | 0.6   | 0.1   | 1   |
+| 5   | 0.7   | 0.9   | 0   |
+| 6   | 0.8   | 0.3   | 1   |
+| 7   | 0.9   | 0.6   | 1   |
+| 8   | 0.2   | 0.7   | 0   |
+
+The ensemble has three trees, and its majority vote gives $f$ on every row:
+
+- $T_1$ splits on $x_1 \le 0.5$ (class 0), then splits $x_1 > 0.5$ on $x_2 \le 0.7$ (class 1) against $x_2 > 0.7$ (class
+  0).
+- $T_2$ splits on $x_2 \le 0.5$, then splits that side on $x_1 \le 0.5$ (class 0) against $x_1 > 0.5$ (class 1); the
+  side $x_2 > 0.5$ predicts class 0.
+- $T_3$ is a stump: $x_1 \le 0.65$ (class 0) against $x_1 > 0.65$ (class 1).
+
+**Harvest and measure.** The ten non-root nodes give ten conditions, measured against $f$:
+
+| Condition | Test                               | Rows covered | Class | Error | Frequency |
+| --------- | ---------------------------------- | ------------ | ----- | ----- | --------- |
+| a         | $x_1 \le 0.5$                      | 1, 2, 3, 8   | 0     | 0     | 4/8       |
+| b         | $x_1 > 0.5$                        | 4, 5, 6, 7   | 1     | 1/4   | 4/8       |
+| c         | $x_1 > 0.5 \wedge x_2 \le 0.7$     | 4, 6, 7      | 1     | 0     | 3/8       |
+| d         | $x_1 > 0.5 \wedge x_2 > 0.7$       | 5            | 0     | 0     | 1/8       |
+| e         | $x_2 \le 0.5$                      | 1, 3, 4, 6   | tie   | 1/2   | 4/8       |
+| f         | $x_2 > 0.5$                        | 2, 5, 7, 8   | 0     | 1/4   | 4/8       |
+| g         | $x_2 \le 0.5 \wedge x_1 \le 0.5$   | 1, 3         | 0     | 0     | 2/8       |
+| h         | $x_2 \le 0.5 \wedge x_1 > 0.5$     | 4, 6         | 1     | 0     | 2/8       |
+| i         | $x_1 \le 0.65$                     | 1, 2, 3, 4, 8 | 0    | 1/5   | 5/8       |
+| j         | $x_1 > 0.65$                       | 5, 6, 7      | 1     | 1/3   | 3/8       |
+
+**Prune** with $\theta = 0.05$. Condition d has error 0. Dropping its last test $x_2 > 0.7$ leaves b, with error 1/4, an
+infinite relative rise, so the test stays. Dropping $x_1 > 0.5$ leaves $x_2 > 0.7$, which covers rows 2 and 5, both of
+class 0, so the error stays 0 and the test goes: d becomes $x_2 > 0.7 \Rightarrow 0$ with frequency 2/8. Condition g
+loses $x_2 \le 0.5$ by the same argument and becomes a, so the two merge. Conditions c and h lose nothing: each of their
+tests, removed, raises the error from 0.
+
+**Summarise.** On all eight rows the default rule predicts class 0 with error 3/8. Four conditions have error 0: a (4
+rows), c (3 rows), the pruned d (2 rows) and h (2 rows). The tie goes to the largest, a, which becomes rule 1 and
+removes rows 1, 2, 3 and 8. On rows 4 to 7 the default predicts class 1 with error 1/4. Condition c covers rows 4, 6 and
+7 with error 0 and becomes rule 2. Only row 5 remains. The default now predicts class 0 with error 0, and no condition
+does better, so the list stops:
+
+$$
+\begin{aligned}
+&\text{if } x_1 \le 0.5 \text{ then } 0 \\
+&\text{else if } x_1 > 0.5 \wedge x_2 \le 0.7 \text{ then } 1 \\
+&\text{else } 0.
+\end{aligned}
+$$
+
+The list agrees with the ensemble on all eight rows with three tests in place of three trees and ten nodes.
+
+## A rule list from a random forest
+
+The figure runs the inTrees recipe on a random forest fitted to noisy two moons, with the forest's own predictions as
+the target. The forest's own pool is large: with 100 trees of depth 5, about 2900 nodes give 1200 conditions of depth at
+most 3, and about 550 distinct conditions survive pruning. The coverage threshold is a variant of inTrees' frequency
+filter: a rule may enter the list only if it covers at least that share of all rows among the rows still uncovered.
+
+<ForestRuleList />
+
+With the defaults, the list without a threshold has 7 rules and 12 tests and agrees with the forest on 98% of held-out
+points. A threshold of 0.05 leaves 5 rules and 7 tests at the same fidelity, and its accuracy, 0.907, matches the
+forest's 0.902. A threshold of 0.1 leaves 3 rules at 95% fidelity, and 0.25 leaves 2 rules at 89%.
+
 ## Cost
+
+Harvesting reads each tree once. Measuring a condition with $k$ tests on $n$ rows costs $\mathcal{O}(kn)$, and pruning
+it costs $\mathcal{O}(k^2 n)$. For a pool of $P$ conditions and a list of $R$ rules, STEL re-measures the pool on the
+remaining rows at every step, $\mathcal{O}(R P n)$ in total. Node harvest solves one quadratic programme in up to about
+1000 weights. defragTrees runs an iterative fit whose cost grows with the number of distinct splits in the ensemble and
+the number of regions $K$.
 
 ## Trade-offs
 
+| Method          | Output                    | Size                           | Fidelity                  |
+| --------------- | ------------------------- | ------------------------------ | ------------------------- |
+| inTrees (STEL)  | ordered rule list         | tens of rules, set by filters  | high                      |
+| node harvest    | weighted average of nodes | tens of nodes                  | high                      |
+| defragTrees     | small set of regions      | 4 to 10 rules                  | some loss for the size    |
+| SIRUS           | unordered rule set        | set by the frequency cut-off   | high, stable across seeds |
+| born-again tree | one tree                  | often large                    | exact                     |
+
+An ordered list is compact but must be read top to bottom, because a rule's meaning depends on every rule above it
+failing. Node harvest and SIRUS produce unordered rules, each of which can be read alone, at the cost of averaging
+several of them for each prediction. defragTrees gives the fewest rules, usually at some loss of fidelity
+<Cite id="hara2018defragtrees" />. A born-again tree never disagrees with the ensemble and can be too large to read.
+
 ## Pitfalls
+
+- **Labels or predictions.** inTrees measures conditions against the true labels by default, which yields a predictive
+  rule model. An explanation of the ensemble needs its predictions as the target.
+- **Measuring on the training rows.** A forest fits its training rows closely, so its predictions there are nearly the
+  labels, and rules measured there describe the data more than the forest. Fresh or held-out rows labelled by the forest
+  measure fidelity honestly.
+- **Instability.** Rules picked by smallest error change from one forest to the next, because many near-identical
+  conditions compete. Two seeds can give two different lists of the same fidelity. SIRUS addresses this directly.
+- **Ordered lists read as sets.** A rule late in an ordered list is wrong for inputs that an earlier rule would catch.
+  Quoting it alone misstates what the list says.
+- **Pruning at zero error.** With a relative threshold, a condition with error 0 keeps every test whose removal adds
+  even one error, since the relative rise is infinite. Pure conditions on small groups of rows therefore stay long.

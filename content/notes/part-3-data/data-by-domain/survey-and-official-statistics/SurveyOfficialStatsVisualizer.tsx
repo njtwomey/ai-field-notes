@@ -1,21 +1,18 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+
+type EstimationMethod = 'unweighted' | 'horvitz_thompson'
+
+const ESTIMATION_METHOD_OPTIONS: { value: EstimationMethod; label: string }[] = [
+  { value: 'unweighted', label: 'Naive Unweighted Sample Mean (IID Assumption)' },
+  { value: 'horvitz_thompson', label: 'Horvitz-Thompson Survey-Weighted Estimator' },
+]
 
 export function SurveyOfficialStatsVisualizer() {
-  const state = useFigureState({
-    estimationMethod: choice<'unweighted' | 'horvitz_thompson'>(
-      [
-        { value: 'unweighted', label: 'Naive Unweighted Sample Mean (IID Assumption)' },
-        { value: 'horvitz_thompson', label: 'Horvitz-Thompson Survey-Weighted Estimator' },
-      ],
-      'unweighted',
-      { label: 'estimator type' },
-    ),
-    sampleRuralShare: slider(0.1, 0.6, 0.45, {
-      step: 0.05,
-      label: 'sample share of oversampled stratum (true pop share = 20%)',
-    }),
-  })
+  const tokens = useTokens()
+  const { values, set } = useParams({ estimationMethod: 'unweighted' as EstimationMethod, sampleRuralShare: 0.45 })
 
   const results = useMemo(() => {
     // True population proportions:
@@ -29,7 +26,7 @@ export function SurveyOfficialStatsVisualizer() {
     const truePopMean = popShareA * meanA + popShareB * meanB // 60.0k
 
     // Sample composition:
-    const sB = state.sampleRuralShare
+    const sB = values.sampleRuralShare
     const sA = 1.0 - sB
 
     // Inclusion probabilities / sampling weights:
@@ -43,7 +40,7 @@ export function SurveyOfficialStatsVisualizer() {
     // Weighted Horvitz-Thompson mean:
     const htMean = (sA * wA * meanA + sB * wB * meanB) / (sA * wA + sB * wB)
 
-    const estimatedMean = state.estimationMethod === 'unweighted' ? unweightedMean : htMean
+    const estimatedMean = values.estimationMethod === 'unweighted' ? unweightedMean : htMean
     const biasError = Math.abs(estimatedMean - truePopMean)
 
     // Sweep across possible sample shares [0.1 .. 0.6] to plot estimated mean vs rural sample share
@@ -67,62 +64,92 @@ export function SurveyOfficialStatsVisualizer() {
       shareGrid,
       unweightedCurve,
       htCurve,
-      currentSharePct: state.sampleRuralShare * 100.0,
+      currentSharePct: values.sampleRuralShare * 100.0,
     }
-  }, [state.estimationMethod, state.sampleRuralShare])
+  }, [values.estimationMethod, values.sampleRuralShare])
 
-  const axisX = useAxis({
-    label: 'Oversampled Stratum Share in Sample (%) [True Pop = 20%]',
-    range: [8, 62],
-  })
-
-  const axisY = useAxis({
-    label: 'Estimated Metric Mean (k USD)',
-    range: [45, 68],
-  })
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name: 'Horvitz-Thompson Design-Weighted Mean',
+              x: results.shareGrid,
+              y: results.htCurve,
+              colour: tokens.tab0,
+              width: 2.5,
+            },
+            {
+              name: 'Naive Unweighted Mean',
+              x: results.shareGrid,
+              y: results.unweightedCurve,
+              colour: tokens.tab2,
+              width: 2,
+              dash: 'dashed',
+            },
+          ]),
+          points([
+            {
+              name: 'Current Sample Selection',
+              x: [results.currentSharePct],
+              y: [results.estimatedMean],
+              colour: values.estimationMethod === 'unweighted' ? tokens.tab1 : tokens.tab0,
+              size: 8,
+            },
+          ]),
+        ],
+        {
+          figure: fig,
+          title: 'Estimator Sensitivity to Disproportionate Stratification',
+          x: {
+            label: 'Oversampled Stratum Share in Sample (%) [True Pop = 20%]',
+            limits: [8, 62],
+          },
+          y: {
+            label: 'Estimated Metric Mean (k USD)',
+            limits: [45, 68],
+          },
+        },
+      ),
+    [results, values, tokens],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Complex Survey Design Weights and Horvitz-Thompson Calibration"
-      state={state}
-      hoverReadout={false}
       caption="Official statistical agencies deliberately oversample small strata to ensure subgroup precision. Treating survey microdata as unweighted IID observations produces massive bias, whereas Horvitz-Thompson inverse-probability weighting recovers the true population mean."
-      readouts={
+      controls={
         <>
-          <Readout label="True Population Benchmark" value={`${results.truePopMean.toFixed(1)}k USD`} />
-          <Readout
-            label="Estimated Sample Mean"
-            value={`${results.estimatedMean.toFixed(1)}k USD (${results.biasError > 0.1 ? 'Biased' : 'Unbiased'})`}
+          <Select
+            label="estimator type"
+            value={values.estimationMethod}
+            onChange={(v) => set({ estimationMethod: v })}
+            options={ESTIMATION_METHOD_OPTIONS}
           />
-          <Readout label="Estimation Bias Delta" value={`${results.biasError.toFixed(2)}k USD`} />
-          <Readout label="Design Weight Ratio (w_U / w_R)" value={`${(results.wA / results.wB).toFixed(2)}x`} />
+          <NumberField
+            label="sample share of oversampled stratum (true pop share = 20%)"
+            value={values.sampleRuralShare}
+            onChange={(v) => set({ sampleRuralShare: v })}
+            min={0.1}
+            max={0.6}
+            step={0.05}
+          />
         </>
       }
+      readouts={[
+        { label: 'True Population Benchmark', value: `${results.truePopMean.toFixed(1)}k USD` },
+        {
+          label: 'Estimated Sample Mean',
+          value: `${results.estimatedMean.toFixed(1)}k USD (${results.biasError > 0.1 ? 'Biased' : 'Unbiased'})`,
+        },
+        { label: 'Estimation Bias Delta', value: `${results.biasError.toFixed(2)}k USD` },
+        { label: 'Design Weight Ratio (w_U / w_R)', value: `${(results.wA / results.wB).toFixed(2)}x` },
+      ]}
     >
-      <Plot x={axisX} y={axisY} title="Estimator Sensitivity to Disproportionate Stratification">
-        <Curve
-          name="Horvitz-Thompson Design-Weighted Mean"
-          x={results.shareGrid}
-          y={results.htCurve}
-          slot={0}
-          width={2.5}
-        />
-        <Curve
-          name="Naive Unweighted Mean"
-          x={results.shareGrid}
-          y={results.unweightedCurve}
-          slot={2}
-          dashed
-          width={2}
-        />
-        <Points
-          name="Current Sample Selection"
-          x={[results.currentSharePct]}
-          y={[results.estimatedMean]}
-          slot={state.estimationMethod === 'unweighted' ? 1 : 0}
-          size={8}
-        />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

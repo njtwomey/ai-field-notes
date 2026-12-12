@@ -5,11 +5,13 @@ summary: 'Metric-based few-shot learning trains an embedding on many small episo
 tags: [transfer-learning, meta-learning, few-shot-learning, metric-learning, worked-example]
 aliases: [prototypical networks, matching networks, relation networks, episodic training, N-way K-shot classification, class prototypes]
 requires: [meta-learning, multinomial-logistic-regression]
-related: [few-shot-learning-evaluation, metric-learning, k-nearest-neighbours, contrastive-learning, linear-discriminant-analysis]
-references: [vinyals2016, snell2017, sung2018relation, chen2019closer, tian2020rethinking]
+related: [few-shot-learning-evaluation, comparing-few-shot-learning-methods, metric-learning, k-nearest-neighbours, contrastive-learning, linear-discriminant-analysis, black-box-meta-learning, zero-shot-learning]
+references: [vinyals2016, snell2017, sung2018relation, chen2019closer, tian2020rethinking, hu2022pmf]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-11
 ---
+
+import { PrototypeEpisode } from './PrototypeEpisode'
 
 <Definition>
 In **$N$-way $K$-shot classification**, a task presents $N$ classes never seen in training, each with $K$ labelled
@@ -22,9 +24,9 @@ steps: it is a forward pass through the embedding and a comparison <Cite id="vin
 ## Problem
 
 A classifier with thousands of parameters cannot be fitted to five examples per class. In a good embedding, in which
-examples of one class sit close together and examples of different classes far apart, nearest neighbours work from a
-single example. Metric-based methods learn such an embedding from classes that have plenty
-of data, so that it works on classes that do not.
+examples of one class sit close together and examples of different classes far apart,
+<NoteLink to="nearest-neighbours">nearest neighbours</NoteLink> work from a single example. Metric-based methods learn
+such an embedding from classes that have plenty of data, so that it works on classes that do not.
 
 ## Episodic training
 
@@ -67,7 +69,8 @@ a class's embedded points $\zvec_i$ solves $\sum_i 2(\cvec - \zvec_i) = \zeros$,
 the mean minimises the expected Bregman divergence from a set of points to a representative, and squared Euclidean
 distance is a Bregman divergence. The softmax over negative Bregman divergences is the posterior class probability of a
 mixture of <NoteLink to="exponential-family">exponential-family</NoteLink> densities with those means, so a prototypical
-network performs mixture density estimation in the embedding space <Cite id="snell2017" />.
+network performs mixture <NoteLink to="density-estimation">density estimation</NoteLink> in the embedding space
+<Cite id="snell2017" />.
 
 ### It is a linear classifier
 
@@ -94,6 +97,17 @@ $\cvec_1 = (1.2, 0.3)$, $\cvec_2 = (-0.8, 1.2)$ and $\cvec_3 = (0.2, -1)$. A que
 distances $0.37$, $2.96$ and $1.60$. The softmax of their negatives gives probabilities $0.731$, $0.055$ and $0.214$,
 so the query is assigned to class 1.
 
+The figure opens on this episode. The boundary between two classes is the set of embeddings equidistant from their
+prototypes, the perpendicular bisector of the segment joining them, so the three regions meet at one point and every
+boundary is a straight line. Moving one support point moves its prototype by $1/K$ of the displacement, which shifts the
+two boundaries of that class. In sampled 3-way episodes with classes of standard deviation $0.6$ whose centres are $1.8$
+apart, squared Euclidean prototypes assign $75\%$ of queries correctly at $K = 1$ and $86\%$ at $K = 5$, averaged
+over 200 episodes. With scaled cosine similarity on the same episodes the figures are $55\%$ and $59\%$: cosine
+similarity ignores how far an embedding is from the origin, and these classes, which sit away from the origin as the
+outputs of a ReLU layer do, differ partly in length.
+
+<PrototypeEpisode />
+
 ## Relation networks
 
 Relation networks replace the fixed distance by a learnt one: a second network takes the concatenated embeddings of a
@@ -115,5 +129,9 @@ to train and to use.
   id="tian2020rethinking" />. See <NoteLink to="few-shot-learning-evaluation" />.
 - **Fixed capacity per class.** A prototype is one point. Classes with several modes, or support sets with outliers,
   are poorly summarised by their mean.
+- **Current pipelines.** Hu et al. pretrain a <Gloss name="vit">vision transformer</Gloss> on external unlabelled data,
+  meta-train it on episodes of the base classes, and fine-tune it on the support set of each new task, and report that
+  this simple pipeline performs strongly on standard and cross-domain benchmarks <Cite id="hu2022pmf" />. Prototypes on
+  the features of a large pretrained encoder are now the usual starting point, and episodic training a refinement of it.
 - **Distribution of classes.** The embedding generalises to new classes that resemble the training classes. For
   classes from a different domain, such as medical images after training on natural images, the benefit shrinks.

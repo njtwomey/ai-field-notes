@@ -2,25 +2,160 @@
 title: 'Disentangled representations'
 kind: concept
 summary: 'A representation is disentangled when each coordinate changes with one generative factor of the data and is unaffected by the others. Unsupervised disentanglement is impossible without inductive biases (Locatello et al.); weak supervision such as paired observations restores it.'
-tags: [representation-learning, learning-theory]
-aliases: ['disentangled representation learning', 'factorised representation']
+tags: [representation-learning, learning-theory, generative-models, worked-example]
+aliases: ['disentangled representation learning', 'factorised representation', 'disentanglement', 'latent traversal', 'total correlation penalty']
 requires: [variational-autoencoder, identifiability-of-representations]
-related: [beta-variational-autoencoder, disentanglement-metrics, what-makes-a-good-representation]
-references: []
-status: stub
-updated: 2026-10-17
+related: [beta-variational-autoencoder, disentanglement-metrics, what-makes-a-good-representation, nonlinear-independent-component-analysis, causal-representation-learning, principal-component-analysis]
+references: [bengio2013, higgins2017, burgess2018, kim2018factor, chen2018isolating, kumar2018, rolinek2019, locatello2019, locatello2020weak, vonkugelgen2021, matthey2017]
+status: draft
+updated: 2026-12-05
 ---
 
+import { RotatedTraversal } from './RotatedTraversal'
+
 <Definition>
-To be written.
+Suppose data are generated from **factors of variation** $v_1, \dots, v_K$, such as an object's position, size and
+colour. A representation $\zvec = f(\xvec)$ is **disentangled** if each coordinate $z_j$ changes with at most one factor
+and is invariant to the others, so that changing one factor moves one coordinate <Cite id="bengio2013" />. In the
+strictest form, the code equals the factors up to a permutation and an invertible function of each coordinate. Weaker
+forms ask for a code in which each factor can be read from a small group of coordinates. **Disentangled
+<NoteLink to="representation-learning">representation learning</NoteLink>** seeks such codes without labels for the
+factors, usually with a <NoteLink to="variational-autoencoder">variational autoencoder</NoteLink> whose objective
+favours independent latent coordinates.
 </Definition>
 
 ## Intuition
 
-## Details
+A disentangled code is easy to use. A downstream model that needs only the position reads one coordinate. Editing an
+image's size means moving one coordinate and decoding. A **latent traversal**, which decodes a sweep of one coordinate
+with the others fixed, shows a single factor changing.
+
+The difficulty is that the factors are not observed. A model sees images, and many codes generate the same images. The
+<NoteLink to="identifiability-of-representations">identifiability</NoteLink> note shows that for a factorised prior
+there are infinitely many invertible maps of the latent space that keep the prior unchanged and mix every coordinate.
+A model whose code is one of these mixtures has exactly the likelihood of the disentangled model. No objective that
+depends only on the distribution of the observations can tell them apart <Cite id="locatello2019" />.
+
+Disentanglement methods therefore rely on biases that the theory does not justify: the shape of the posterior, the
+architecture, the optimiser, the dataset. Sometimes those biases point to the factors and sometimes they do not.
+
+## Objectives that favour independent coordinates
+
+A <Gloss name="vae" /> with encoder $q(\zvec \mid \xvec)$ and factorised prior $p(\zvec) = \prod_j p(z_j)$ maximises
+the <Gloss name="elbo" />, whose regularising term is the average KL divergence from each posterior to the prior.
+That term splits into three parts. Write $q(\zvec) = \expect_{p(\xvec)}\brack{q(\zvec \mid \xvec)}$ for the
+**aggregate posterior**, the distribution of codes over the whole dataset, and $q(z_j)$ for its marginals. Adding
+and subtracting $\log q(\zvec)$ and $\log \prod_j q(z_j)$ inside the expectation gives
+
+$$
+\begin{aligned}
+\expect_{p(\xvec)}\brack{\KL\paren{q(\zvec \mid \xvec) \,\|\, p(\zvec)}}
+&= \expect\brack{\log \frac{q(\zvec \mid \xvec)}{q(\zvec)}} + \expect\brack{\log \frac{q(\zvec)}{\prod_j q(z_j)}} \\
+&\quad + \expect\brack{\log \frac{\prod_j q(z_j)}{\prod_j p(z_j)}} \\
+&= I_q(\xvec; \zvec) + \KL\paren{q(\zvec) \,\|\, \textstyle\prod_j q(z_j)} \\
+&\quad + \sum_j \KL\paren{q(z_j) \,\|\, p(z_j)},
+\end{aligned}
+$$
+
+with all expectations over $p(\xvec)\, q(\zvec \mid \xvec)$ <Cite id="chen2018isolating" />. The first term is the
+<NoteLink to="mutual-information">mutual information</NoteLink> between input and code. The second is the **total
+correlation** of the aggregate posterior, which is zero exactly when its coordinates are independent. The third keeps
+each coordinate's marginal close to the prior.
+
+The main objectives differ in which term they weight.
+
+- **<NoteLink to="beta-variational-autoencoder">β-VAE</NoteLink>** multiplies the whole KL term by $\beta > 1$
+  <Cite id="higgins2017" />. It penalises the total correlation
+  and also the mutual information, so reconstructions blur as $\beta$ grows <Cite id="burgess2018" />.
+- **FactorVAE** adds a penalty on the total correlation alone, estimated with a discriminator that tells codes from
+  codes with each coordinate shuffled across the batch <Cite id="kim2018factor" />.
+- **β-TCVAE** weights the three terms separately, estimating the total correlation from the minibatch
+  <Cite id="chen2018isolating" />.
+- **DIP-VAE** penalises the difference between the covariance of the aggregate posterior and the identity
+  <Cite id="kumar2018" />.
+
+Each objective asks for independent coordinates in $q(\zvec)$. None of them can prefer the true factors over a
+measure-preserving mixture of them, since the mixture is just as independent.
+
+## Why VAEs sometimes disentangle anyway
+
+Trained VAEs do often align their coordinates with meaningful factors on synthetic datasets. Rolínek et al. traced the
+alignment to the encoder's diagonal Gaussian posterior <Cite id="rolinek2019" />. The posterior noise is independent
+across coordinates, and the reconstruction term penalises noise in directions to which the decoder is sensitive. The
+objective is lowest when the decoder's Jacobian has orthogonal columns, so the code's axes line up with the local
+principal directions of the data, as in <NoteLink to="principal-component-analysis">principal component
+analysis</NoteLink>. When the true factors happen to be such directions, the VAE finds them. When the factors are
+not the directions of largest local variation, the alignment does not pick them out.
+
+## The large-scale test
+
+Locatello et al. trained more than 12,000 models across six VAE-based methods and seven datasets, and scored them with
+six <NoteLink to="disentanglement-metrics">disentanglement metrics</NoteLink> <Cite id="locatello2019" />. Random
+seeds and hyperparameters changed the scores more than the choice of method. Good hyperparameters did not transfer
+reliably between datasets. Without the ground-truth factors there was no reliable way to pick the disentangled models
+among the trained ones. More disentangled models did not consistently need fewer labelled examples downstream.
+
+## Weak supervision restores identifiability
+
+The impossibility result concerns <Gloss name="iid" /> observations. Observations that come with structure break the
+symmetry.
+
+- **Pairs that share factors.** If each training pair shows the same scene with a random subset of factors changed,
+  such as an object moved but not recoloured, the factors become identifiable up to permutation and an invertible map
+  of each coordinate <Cite id="locatello2020weak" />. The Ada-GVAE method takes the coordinates whose two posteriors
+  differ least in KL divergence as the shared ones, and replaces both posteriors on those coordinates by their average.
+- **Augmentations that change only some factors.** <NoteLink to="contrastive-learning">Contrastive learning</NoteLink>
+  on views that differ only in "style" factors recovers the shared "content" factors as a block, though not each factor
+  separately <Cite id="vonkugelgen2021" />.
+- **Auxiliary variables.** Factors whose distribution changes with an observed variable, such as time, are
+  identifiable by <NoteLink to="nonlinear-independent-component-analysis">nonlinear ICA</NoteLink>.
+
+<RotatedTraversal />
 
 ## Worked example
 
+The figure's world has a standard Gaussian latent $\zvec = (z_1, z_2)$. The blob's horizontal position is
+$7.5 + 2.2\, z_1$ pixels and its width is $1.6 + 0.5\, z_2$ pixels. A second model uses a code $\cvec$ rotated by
+$\theta = 30°$: $\zvec = c_1 \uvec_1 + c_2 \uvec_2$ with $\uvec_1 = (\cos\theta, \sin\theta) = (0.866, 0.5)$ and
+$\uvec_2 = (-0.5, 0.866)$.
+
+1. **Same prior.** The map from $\cvec$ to $\zvec$ is a rotation, so $\cvec \sim \Gauss(\zeros, \eye)$ exactly when
+   $\zvec$ is. The two models generate the same images with the same probabilities.
+2. **Traversing $c_1$.** Moving from $\cvec = (0, 0)$ to $(1, 0)$ moves $\zvec$ by $\uvec_1$. The blob shifts by
+   $2.2 \times 0.866 = 1.91$ pixels and widens by $0.5 \times 0.5 = 0.25$ pixels. One code coordinate changes both
+   factors.
+3. **Share of the move.** A fraction $\cos^2 30° = 0.75$ of the squared latent displacement goes to position and
+   $\sin^2 30° = 0.25$ to width.
+4. **A position-only pair.** Two images that differ only in position differ by $\Delta\zvec = (1, 0)$, which in the
+   rotated code is $\Delta\cvec = (\cos\theta, -\sin\theta) = (0.866, -0.5)$. Both code coordinates change. In the
+   disentangled code only one does. A pair-based objective that asks most coordinates to agree within a pair prefers
+   the disentangled code, which is how <NoteLink to="weak-supervision">weak supervision</NoteLink> selects it.
+
+## In practice
+
+Disentanglement is studied on synthetic datasets with known factors, such as dSprites, which renders 2D shapes from
+five factors: shape, scale, orientation and two coordinates of position <Cite id="matthey2017" />. On natural images
+the factors are not defined, and claims of disentanglement rest on latent traversals chosen by eye. Since 2020 the
+field has moved from unsupervised objectives towards weak supervision, multiple views and
+<NoteLink to="causal-representation-learning">causal representation learning</NoteLink>, which also allows the
+factors to depend on one another.
+
 ## Assumptions
 
+- The data have a small number of well-defined generative factors, and these are the factors of interest. Many
+  natural factors, such as pose and lighting in faces, are neither independent nor uniquely defined.
+- The factors are independent in the training data. When they are correlated, as size and position may be in a
+  photographed scene, an objective that enforces independent coordinates separates the wrong directions.
+- One coordinate per factor is the target. Factors with several degrees of freedom, such as an orientation on a
+  circle, need a group of coordinates.
+
 ## Pitfalls
+
+- **Reading a traversal as proof.** A handful of traversals that look clean says little about the whole code. Use the
+  metrics on data with known factors.
+- **Selecting models with the metric.** Choosing the seed with the best disentanglement score uses the labels that the
+  method claims not to need.
+- **Expecting a likelihood gain.** A disentangled model and its rotated version have the same likelihood; better
+  disentanglement does not show up in the ELBO.
+- **Assuming disentanglement helps downstream.** The large-scale study found no consistent reduction in the labels
+  needed for downstream tasks.

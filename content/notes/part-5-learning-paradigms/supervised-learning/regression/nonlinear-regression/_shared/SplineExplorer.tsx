@@ -1,24 +1,19 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  Curve,
-  Figure,
-  float,
-  formatNumber,
-  Handle,
-  int,
+  DraggableLine,
+  FigureFrame,
   NumberField,
-  Plot,
-  Points,
-  Readout,
-  type Segment,
-  Segments,
-  setting,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
+  ResponsiveChart,
+  Toggle,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
 import { bsplineRow, evaluate, makeBasis, penalise, smooth } from './splines'
-import { linspace, toFlat } from 'aifn-compute/foundation/tensor'
-import { normal, stream, uniform } from 'aifn-compute/foundation/random'
+import { Generator, keyFromPath } from 'omai-engine/random'
+import { item, linspace, toFlat } from 'omai-engine/tensor'
 
 const N = 80
 const NOISE = 0.3
@@ -37,17 +32,14 @@ type Props = {
 }
 
 export function SplineExplorer({ initialKnots = 4, draggable = true, initialLogLambda = -9 }: Props) {
+  const t = useTokens()
   const [knots, setKnots] = useState(() => even(initialKnots))
-  const state = useFigureState({
-    logLambda: float(initialLogLambda, { min: -9, max: 1, step: 0.1, label: 'log₁₀ λ', format: (v) => v.toFixed(1) }),
-    showBasis: setting(false, 'show scaled basis functions'),
-    seed: int(4, { ge: 0, label: 'seed' }),
-  })
+  const { values: state, set } = useParams({ logLambda: initialLogLambda, showBasis: false as boolean, seed: 4 })
 
   const data = useMemo(() => {
-    const r = stream(state.seed)
-    const x = Array.from({ length: N }, () => uniform(r))
-    return { x, y: x.map((xi) => truth(xi) + NOISE * normal(r)) }
+    const r = new Generator(keyFromPath(0, state.seed))
+    const x = Array.from({ length: N }, () => item(r.uniform([])))
+    return { x, y: x.map((xi) => truth(xi) + NOISE * item(r.normal([]))) }
   }, [state.seed])
 
   const basis0 = useMemo(() => makeBasis(data.x, knots, 0, 1), [data, knots])
@@ -55,38 +47,44 @@ export function SplineExplorer({ initialKnots = 4, draggable = true, initialLogL
   const fit = useMemo(() => smooth(smoother, data.y), [smoother, data])
   const curve = useMemo(() => evaluate(smoother, fit.coef, GRID), [smoother, fit])
   const rss = data.y.reduce((s, y, i) => s + (y - fit.fitted[i]) ** 2, 0)
+  // Mean squared distance between the fit and the true curve: what knot placement should make small.
+  const error = curve.reduce((s, v, i) => s + (v - truth(GRID[i])) ** 2, 0) / GRID.length
   const gcv = (N * rss) / (N - smoother.edf) ** 2
 
-  // Each basis function scaled by its coefficient: the fit is their sum. Drawn as muted segments.
-  const basis: Segment[] = useMemo(() => {
-    if (!state.showBasis) return []
+  // Each basis function scaled by its coefficient: the fit is their sum. Drawn as one muted NaN-broken curve.
+  const basis = useMemo(() => {
+    if (!state.showBasis) return null
     const rows = GRID.map((g) => bsplineRow(g, smoother.knots, smoother.degree))
-    return fit.coef.flatMap((c, j) =>
-      GRID.slice(1).map((g, i) => ({ from: [GRID[i], c * rows[i][j]], to: [g, c * rows[i + 1][j]] }) as Segment),
-    )
+    return {
+      x: fit.coef.flatMap(() => [...GRID, NaN]),
+      y: fit.coef.flatMap((c, j) => [...rows.map((row) => c * row[j]), NaN]),
+    }
   }, [state.showBasis, smoother, fit])
 
-  const handles: Handle[] = draggable
-    ? knots.map((k, i) => ({
-        kind: 'x',
-        at: k,
-        label: 'knot',
-        onDrag: (x: number) => setKnots((ks) => ks.map((v, j) => (j === i ? Math.min(Math.max(x, 0.02), 0.98) : v))),
-      }))
-    : []
+  const moveKnot = (i: number) => (x: number) =>
+    setKnots((ks) => ks.map((v, j) => (j === i ? Math.min(Math.max(x, 0.02), 0.98) : v)))
 
-  const series = [
-    { name: 'data', x: data.x, y: data.y, slot: 0 },
-    { name: 'true curve', x: GRID, y: GRID.map(truth), slot: 2, dashed: true },
-    { name: 'spline fit', x: GRID, y: curve, slot: 1 },
-  ] as const
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          points([{ name: 'data', x: data.x, y: data.y, colour: t.tab0 }]),
+          lines([
+            { name: 'true curve', x: GRID, y: GRID.map(truth), colour: t.tab2, dash: 'dashed' },
+            { name: 'spline fit', x: GRID, y: curve, colour: t.tab1 },
+            ...(basis ? [{ ...basis, colour: t.muted, width: 1 }] : []),
+          ]),
+        ],
+        { figure: fig, x: { label: 'x', limits: [0, 1] }, y: { label: 'y', limits: [-2, 2] } },
+      ),
+    [data, curve, basis, t],
+  )
 
-  const xAxis = useAxis({ label: 'x', range: [0, 1] })
-  const yAxis = useAxis({ label: 'y', range: [-2, 2] })
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title={draggable ? 'Knots and smoothing' : 'Smoothing parameter and effective degrees of freedom'}
-      state={state}
       caption={
         draggable ? (
           <>
@@ -105,36 +103,55 @@ export function SplineExplorer({ initialKnots = 4, draggable = true, initialLogL
         )
       }
       controls={
-        draggable && (
-          <NumberField
-            label="interior knots"
-            type="int"
-            value={knots.length}
-            onChange={(k) => setKnots(even(k))}
-            min={1}
-            max={10}
-            suggestions={[1, 3, 5, 10]}
-          />
-        )
-      }
-      readouts={
         <>
-          <Readout label="basis size" value={String(smoother.A.length)} />
-          <Readout label="effective df" value={formatNumber(smoother.edf)} />
-          <Readout label="RSS" value={formatNumber(rss)} />
-          <Readout label="GCV" value={formatNumber(gcv)} />
+          <NumberField
+            label="log₁₀ λ"
+            value={state.logLambda}
+            onChange={(v) => set({ logLambda: v })}
+            min={-9}
+            max={1}
+            step={0.1}
+            format={(v) => v.toFixed(1)}
+            slider={false}
+          />
+          <Toggle label="show scaled basis functions" value={state.showBasis} onChange={(v) => set({ showBasis: v })} />
+          <NumberField label="seed" integer value={state.seed} onChange={(v) => set({ seed: v })} min={0} />
+          {draggable && (
+            <NumberField
+              label="interior knots"
+              integer
+              value={knots.length}
+              onChange={(k) => setKnots(even(k))}
+              min={1}
+              max={10}
+              ladder={[1, 3, 5, 10]}
+              slider={false}
+            />
+          )}
         </>
       }
+      readouts={[
+        { label: 'basis size', value: String(smoother.A.length) },
+        { label: 'effective df', value: formatNumber(smoother.edf) },
+        { label: 'RSS', value: formatNumber(rss) },
+        { label: 'GCV', value: formatNumber(gcv) },
+        { label: 'error against true curve', value: formatNumber(error) },
+      ]}
     >
-      <Plot x={xAxis} y={yAxis}>
-        <Points {...series[0]} />
-        <Curve {...series[1]} />
-        <Curve {...series[2]} />
-        <Segments segments={basis} />
-        {(handles ?? []).map((h, i) => (
-          <Handle key={i} {...h} />
-        ))}
-      </Plot>
-    </Figure>
+      <ResponsiveChart
+        aspect={720 / 280}
+        narrowAspect={1.3}
+        build={build}
+        overlay={
+          draggable ? (
+            <>
+              {knots.map((k, i) => (
+                <DraggableLine key={i} axis="x" value={k} onChange={moveKnot(i)} min={0.02} max={0.98} label="knot" />
+              ))}
+            </>
+          ) : undefined
+        }
+      />
+    </FigureFrame>
   )
 }

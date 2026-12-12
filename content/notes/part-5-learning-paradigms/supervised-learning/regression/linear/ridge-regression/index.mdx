@@ -5,14 +5,25 @@ summary: Ridge regression adds a penalty $\lambda\norm{\wvec}^2$ to least square
 tags: [regression, regularisation, linear-models, shrinkage, worked-example]
 aliases: [L2 regularisation, weight decay, ridge]
 requires: [linear-regression, singular-value-decomposition]
-related: [positive-definite-matrices, condition-number, gaussian-distribution, regularisation]
+related:
+  [
+    positive-definite-matrices,
+    condition-number,
+    gaussian-distribution,
+    regularisation,
+    effective-degrees-of-freedom,
+    generalised-cross-validation,
+    principal-component-and-partial-least-squares-regression,
+    kernel-ridge-regression,
+  ]
 code: linear-models
-references: [hoerl1970, hastie2009, bishop2006]
+references: [hoerl1970, hastie2009, bishop2006, golub1979, efron2004]
 status: draft
-updated: 2026-09-26
+updated: 2026-12-11
 ---
 
 import { RidgePaths } from './RidgePaths'
+import { RidgeSelection } from './RidgeSelection'
 
 <Definition>
 Ridge regression fits $\yvec \approx \Xmat\wvec$ by minimising the penalised squared error
@@ -91,6 +102,13 @@ $$
 
 which falls from $p$ (the OLS fit) at $\lambda = 0$ to 0 as $\lambda \to \infty$.
 
+The same decomposition places ridge among the methods that regress on principal directions.
+<NoteLink to="principal-component-and-partial-least-squares-regression">Principal-component regression</NoteLink> keeps
+the first $k$ directions with factor 1 and drops the rest with factor 0. Ridge replaces that hard cut by the smooth
+factor $d_j^2/(d_j^2 + \lambda)$, so a direction of small variance is shrunk hard but never removed. Both methods assume
+that the response varies mostly along the directions in which the inputs vary most. When the signal lies along a
+direction of small $d_j$, both shrink it away.
+
 ### Worked example: the diabetes data
 
 The diabetes data have ten standardised features and 442 patients <Cite id="efron2004" />. The singular values of
@@ -121,6 +139,73 @@ Multiplying by $-2\sigma^2$ gives the ridge objective with $\lambda = \sigma^2/\
 the posterior mode, and since the posterior is Gaussian, also its mean <Cite id="bishop2006" />. A strong prior belief
 that coefficients are small (small $\tau^2$) is a large $\lambda$.
 
+## Choosing λ by cross-validation
+
+Training error always falls as $\lambda \to 0$, so it cannot choose $\lambda$. The choice needs an estimate of error on
+new data. Ridge makes that estimate cheap, because its fitted values are a linear map of the targets:
+$\hat\yvec = \Smat_\lambda\yvec$ with the <NoteLink to="smoothing-splines">smoother matrix</NoteLink>
+$\Smat_\lambda = \Xmat(\Xmat^\top\Xmat + \lambda\eye)^{-1}\Xmat^\top$.
+
+**Leave-one-out without refitting.** Let $\hat y_{-i}$ be the prediction at $\xvec_i$ from the fit without row $i$, and
+$S_{ii}$ the $i$-th diagonal entry of $\Smat_\lambda$. Then
+
+$$
+y_i - \hat y_{-i} = \frac{y_i - \hat y_i}{1 - S_{ii}},
+$$
+
+so the leave-one-out error $\frac{1}{n}\sum_i \paren{(y_i - \hat y_i)/(1 - S_{ii})}^2$ needs one fit, not $n$. A row
+with large $S_{ii}$ pulls the fit towards itself, and the formula inflates its residual to undo that pull.
+
+<Derivation title="The leave-one-out identity">
+Write $\Amat = \Xmat^\top\Xmat + \lambda\eye$ and $h_i = \xvec_i^\top\Amat^{-1}\xvec_i = S_{ii}$. Deleting row $i$ gives
+$\Amat_{-i} = \Amat - \xvec_i\xvec_i^\top$ and right-hand side $\Xmat^\top\yvec - \xvec_i y_i$. The Sherman–Morrison
+formula gives $\Amat_{-i}^{-1} = \Amat^{-1} + \Amat^{-1}\xvec_i\xvec_i^\top\Amat^{-1}/(1 - h_i)$, so
+$\xvec_i^\top\Amat_{-i}^{-1} = \xvec_i^\top\Amat^{-1}/(1 - h_i)$. Hence
+
+$$
+\hat y_{-i} = \frac{\xvec_i^\top\Amat^{-1}(\Xmat^\top\yvec - \xvec_i y_i)}{1 - h_i} = \frac{\hat y_i - h_i y_i}{1 - h_i},
+$$
+
+and $y_i - \hat y_{-i} = (y_i - h_i y_i - \hat y_i + h_i y_i)/(1 - h_i) = (y_i - \hat y_i)/(1 - h_i)$.
+</Derivation>
+
+**Generalised cross-validation** (<Gloss name="gcv" />) replaces each $S_{ii}$ by their average
+$\trace\Smat_\lambda/n = \operatorname{df}(\lambda)/n$ <Cite id="golub1979" />:
+
+$$
+\operatorname{GCV}(\lambda) = \frac{\frac{1}{n}\norm{\yvec - \hat\yvec_\lambda}^2}{\paren{1 - \operatorname{df}(\lambda)/n}^2}.
+$$
+
+It needs only the residuals and the degrees of freedom. Unlike leave-one-out, it is unchanged when the rows of $\Xmat$
+and $\yvec$ are rotated together, and a single row of high leverage disturbs it less. The denominator is the price of
+fitting: a fit with $\operatorname{df}(\lambda)$ degrees of freedom has its training error divided by
+$(1 - \operatorname{df}/n)^2$, which grows as the fit approaches interpolation.
+
+**One SVD for every λ.** In the SVD, $\Smat_\lambda = \sum_j f_j\uvec_j\uvec_j^\top$ with
+$f_j = d_j^2/(d_j^2 + \lambda)$. So $S_{ii} = \sum_j f_j u_{ij}^2$, $\operatorname{df}(\lambda) = \sum_j f_j$, and the
+fitted values are $\sum_j f_j(\uvec_j^\top\yvec)\uvec_j$. After one SVD, costing $O(np^2)$, each value of $\lambda$
+costs $O(np)$, and a grid of 100 penalties costs little more than one fit.
+
+### Worked example: twenty rows, ten collinear features
+
+Take $p = 10$ features whose variances along their principal directions are $10, 5, 2.5, \dots$, halving each time, so
+the population condition number of $\Xmat^\top\Xmat$ is $2^9 = 512$. The true coefficients have size 1 along every
+principal direction, the noise has $\sigma = 1$, and there are $n = 20$ training rows. Over 121 penalties from $10^{-3}$
+to $10^3$:
+
+- GCV is smallest at $\lambda = 2.8$, where $\operatorname{df} = 5.9$ for the coefficients, plus 1 for the
+  unpenalised intercept.
+- The shrinkage factors there run from 0.99 along the first sample direction to 0.04 along the last.
+- On 2,000 fresh rows the GCV choice has error 1.87. Least squares ($\lambda = 10^{-3}$) has 2.52, and the best penalty
+  in hindsight ($\lambda = 4.5$) has 1.86.
+- GCV's own value at its minimum is 1.45, below the fresh error. It is a noisy estimate from 20 rows, and minimising it
+  picks a penalty where it happens to be low.
+
+<RidgeSelection />
+
+With 200 rows the same study gives almost no gain: GCV picks $\lambda = 0.8$ with 10.6 degrees of freedom, and the fresh
+error is 1.03 against 1.04 for least squares. Ridge pays most when $n$ is small relative to $p$ or the noise is large.
+
 ## Practice
 
 - **Standardise the features.** The penalty treats every coefficient alike, so it depends on the units of each feature.
@@ -129,8 +214,9 @@ that coefficients are small (small $\tau^2$) is a large $\lambda$.
 - **Do not penalise the intercept.** Shrinking the intercept towards zero would make the fit depend on where the
   target's origin happens to be. Centre $\yvec$ and the columns of $\Xmat$, fit without an intercept, and recover it as
   $\bar y - \bar\xvec^\top\hat\wvec$. scikit-learn's `Ridge` does this by default.
-- **Choose λ by validation.** Cross-validation over a logarithmic grid is standard. The efficient leave-one-out formula
-  uses the same singular value decomposition for every $\lambda$.
+- **Choose λ by validation.** Generalised cross-validation or $K$-fold cross-validation over a logarithmic grid of
+  about 100 values spanning several decades around the squared singular values $d_j^2$ is standard. The
+  <NoteLink to="generalised-cross-validation" /> note compares the two criteria in detail.
 - **Scaling conventions differ.** scikit-learn's `Ridge(alpha=λ)` minimises
   $\norm{\yvec - \Xmat\wvec}^2 + \lambda\norm{\wvec}^2$. Objectives written with a <Gloss name="mse">mean squared
   error</Gloss>, $\frac{1}{2n}\norm{\yvec - \Xmat\wvec}^2 + \frac{\alpha}{2}\norm{\wvec}^2$, correspond to

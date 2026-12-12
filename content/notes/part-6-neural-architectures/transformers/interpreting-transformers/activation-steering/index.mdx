@@ -2,27 +2,168 @@
 title: 'Activation steering'
 kind: technique
 summary: 'Activation steering adds a fixed direction to the residual stream at inference to change behaviour without training. The direction is often the mean difference of activations between contrasting prompts; its scale trades the strength of the effect against fluency.'
-tags: [transformer, interpretability]
+tags: [transformer, interpretability, worked-example]
 aliases: ['activation addition', 'representation engineering', 'contrastive activation addition']
 requires: [residual-stream-view]
-related: [linear-representation-hypothesis, sparse-autoencoders-for-interpretability, probing-classifiers]
-references: []
-status: stub
-updated: 2026-10-17
+related: [linear-representation-hypothesis, sparse-autoencoders-for-interpretability, probing-classifiers, activation-patching]
+references: [turner2023, panickssery2023caa, zou2023, li2023iti, arditi2024, templeton2024]
+status: draft
+updated: 2026-12-05
 ---
 
+import { SteeringSweep } from './SteeringSweep'
+
 <Definition>
-To be written.
+**Activation steering** changes a trained model's behaviour at inference by adding a fixed vector to its hidden states.
+At a chosen layer $\ell$ and set of positions $\Tcal$, each residual-stream vector is replaced by
+
+$$
+\hvec_{\ell, t} \leftarrow \hvec_{\ell, t} + \alpha\,\vvec, \qquad t \in \Tcal,
+$$
+
+where $\vvec \in \reals^d$ is a **steering vector** for a concept and $\alpha$ is a scalar **scale**
+<Cite id="turner2023" />. The weights do not change. The vector is usually computed from the model's own activations on
+prompts that do and do not express the concept.
 </Definition>
 
 ## Problem
 
+Changing what a model does normally means changing its weights: fine-tuning on examples of the desired behaviour, or
+training on preferences. That needs data, compute, and a new copy of the model for every behaviour, and its effect on
+other behaviours is hard to predict. Prompting is cheap but weak and easy to override.
+
+The residual stream offers a third route. If a concept such as sentiment, truthfulness or refusal is represented as a
+direction in the stream, as the <NoteLink to="linear-representation-hypothesis">linear representation
+hypothesis</NoteLink> proposes, then moving the stream along that direction should change the concept and little else.
+Steering needs a few hundred forward passes to find the direction and
+one vector addition per token to apply it.
+
 ## Mechanism
+
+### Finding the direction
+
+The common recipe is a **difference of means**. Collect prompts that express the concept and prompts that do not, run
+the model, and record the stream $\hvec_\ell$ at layer $\ell$ and a chosen position. With $\Pcal$ and $\Ncal$ the two
+sets,
+
+$$
+\vvec = \frac{1}{|\Pcal|}\sum_{\hvec \in \Pcal} \hvec - \frac{1}{|\Ncal|}\sum_{\hvec \in \Ncal} \hvec.
+$$
+
+Variants differ in how the contrast is built:
+
+- **Activation addition** uses a single pair of prompts, such as "Love" and "Hate", and adds the difference of their
+  activations at one layer, times a coefficient, to the forward pass on the user's prompt <Cite id="turner2023" />.
+- **Contrastive activation addition** uses many pairs of multiple-choice answers that differ only in the behaviour,
+  takes the mean difference at the position of the answer letter, and adds it at every position after the user's prompt
+  with a positive or negative coefficient <Cite id="panickssery2023caa" />.
+- **Representation engineering** reads a direction from the first principal component of differences between paired
+  activations, and uses it both to monitor and to control the concept <Cite id="zou2023" />.
+- **Inference-time intervention** fits linear probes to the outputs of individual
+  <NoteLink to="multi-head-attention">attention heads</NoteLink>, selects the heads whose probes are most accurate, and
+  shifts only those heads along a direction during generation <Cite id="li2023iti" />.
+- **Feature steering** uses the decoder direction of a <NoteLink to="sparse-autoencoders-for-interpretability">sparse
+  autoencoder</NoteLink> latent, or clamps the latent to a fixed value. Clamping a latent for the Golden Gate Bridge to
+  ten times its maximum activation made Claude 3 Sonnet describe itself as the bridge <Cite id="templeton2024" />.
+
+### Why the difference of means
+
+Suppose activations follow $\hvec = \muvec + c\,\uvec + \epsilonvec$, where $c \in \{0, 1\}$ marks the concept, $\uvec$
+is its direction and $\epsilonvec$ is zero-mean noise independent of $c$. Then
+
+$$
+\expect[\hvec \mid c = 1] - \expect[\hvec \mid c = 0] = \uvec,
+$$
+
+so the difference of means estimates the concept's direction itself. Adding it to an activation with $c = 0$ gives
+$\muvec + \uvec + \epsilonvec$, which is distributed exactly as an activation with $c = 1$.
+
+A linear probe trained to detect $c$ estimates a different vector. With shared noise covariance $\Sigmamat$, the best
+linear readout of $c$ points along $\Sigmamat^{-1}\uvec$, which avoids noisy directions. That is the right vector for
+reading the concept but not for writing it: adding $\Sigmamat^{-1}\uvec$ moves the activation along directions the model
+may not read. Li et al. compared the two for inference-time intervention and found that the mass
+mean shift, their difference of means, worked better than the probe weight
+direction <Cite id="li2023iti" />.
+
+### Ablating a direction
+
+A direction can also be removed. **Directional ablation** projects it out of every activation,
+
+$$
+\hvec \leftarrow \hvec - \hat\rvec\,\hat\rvec\transpose\hvec,
+$$
+
+with $\hat\rvec$ the unit vector of the direction, at every layer and position. Arditi et al. found a single direction
+in 13 open chat models of up to 72 billion parameters whose ablation stopped the models refusing harmful requests, and
+whose addition made them refuse harmless ones <Cite id="arditi2024" />.
+
+### Choosing layer, positions and scale
+
+Each choice has its own failure. Early layers have not yet formed abstract concepts. Late layers leave too little
+computation to act on the change. The scale $\alpha$ must be compared with the norm of the stream, which grows through
+the layers. Steering at every position changes how the whole prompt is read, while steering only at the generated
+positions leaves the prompt intact.
 
 ## Worked example
 
+Take a two-dimensional stream whose first coordinate encodes sentiment and whose second encodes topic. The model's
+positive-sentiment readout is $\sigma(h_1 - 1)$, with $\sigma$ the logistic function.
+
+1. **Collect activations.** Two positive prompts give $(2, 0.5)$ and $(2, 1.5)$, with mean $(2, 1)$. Two negative
+   prompts give $(0, -0.5)$ and $(0, 0.5)$, with mean $(0, 0)$.
+2. **Take the difference.** $\vvec = (2, 1) - (0, 0) = (2, 1)$. The first coordinate is the sentiment direction. The
+   second is there because both positive prompts happened to be about the same topic.
+3. **Steer a negative prompt.** Start from $\hvec = (0, 0.5)$, where the readout gives $\sigma(-1) = 0.27$. With
+   $\alpha = 0.5$ the state becomes $(1, 1.0)$ and the readout $\sigma(0) = 0.5$. With $\alpha = 1$ it becomes
+   $(2, 1.5)$ and the readout $\sigma(1) = 0.73$, the value of a typical positive prompt.
+4. **Count the side effect.** The topic coordinate moved from $0.5$ to $1.5$ at $\alpha = 1$. The steering vector
+   carries every difference between the two sets of prompts, including the ones nobody intended.
+
+A contrast set balanced for topic would give $\vvec = (2, 0)$ and no side effect. The quality of a steering vector is
+the quality of its contrast set.
+
+The figure steers the hand-built induction model of the <NoteLink to="induction-heads-and-circuits">induction-head
+note</NoteLink>, which completes a repeated sequence by copying. A steering vector for a target token is the mean stream
+at the last position over 120 prompts whose answer is that token, minus the mean over the rest. Added after layer 1,
+where the answer is already written, the vector has length 1.16 against a stream of length 1.18. The target overtakes
+the copied answer between $\alpha = 0.75$ (probability 0.24) and $\alpha = 1.125$ (probability 0.89). Added at every
+position, the same scale also destroys copying at the earlier positions, the analogue of lost fluency. Added after layer
+0, before the answer exists in the stream, the difference of means is short and points at nothing the readout uses, and
+large scales only degrade the copy.
+
+<SteeringSweep />
+
 ## Cost
+
+Finding a difference-of-means vector costs one forward pass per contrast prompt, a few hundred passes in practice.
+Applying it costs one vector addition per steered position, negligible next to the forward pass, and needs a hook into
+the model's activations at inference. Choosing the layer and scale needs a sweep, each point of which is an evaluation
+on held-out prompts. Inference-time intervention also trains one probe per attention head to select the heads
+<Cite id="li2023iti" />.
 
 ## Trade-offs
 
+- **Strength against fluency.** Larger $\alpha$ gives a stronger effect and pushes activations further from their usual
+  distribution. Beyond some scale the output stops being coherent. The useful range is narrow and differs by layer and
+  behaviour.
+- **Steering against fine-tuning.** Steering needs no training and can be switched or scaled per request. Fine-tuning
+  changes behaviour more reliably across contexts and does not depend on a single direction representing the behaviour.
+- **One direction against many.** A single direction is easy to compute and inspect. A behaviour represented
+  nonlinearly, or by several interacting directions, is only partly reached by adding one vector.
+- **Positions.** Steering every position is strongest. Steering only new tokens or only the prompt is gentler and leaves
+  part of the computation untouched.
+
 ## Pitfalls
+
+- **Contrast sets with confounds.** The mean difference carries every systematic difference between the two sets, as the
+  worked example shows. Contrast pairs should differ only in the concept.
+- **Scale without reference.** The same $\alpha$ means different things at different layers. Report the scale relative
+  to the typical norm of the stream at the steered layer.
+- **Evaluating on the contrast format only.** A vector that changes multiple-choice answers may do less in open
+  generation, and the reverse. Contrastive activation addition was evaluated on both <Cite id="panickssery2023caa" />.
+- **Reading a working steering vector as a feature.** Adding a vector can change the output through many mechanisms,
+  including breaking unrelated computation. An effect of steering shows that a direction can move the behaviour, not
+  that the model represents the concept along that direction.
+- **Off-target damage.** In the figure, steering at every position overrides copying everywhere. In a
+  <Gloss name="language-model">language model</Gloss> the analogue is degraded performance on tasks unrelated to the
+  concept, which needs its own evaluation.

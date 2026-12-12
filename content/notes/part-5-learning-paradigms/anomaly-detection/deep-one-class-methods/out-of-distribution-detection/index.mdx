@@ -2,27 +2,264 @@
 title: 'Out-of-distribution detection'
 kind: concept
 summary: 'Out-of-distribution detection flags inputs to a trained classifier that belong to none of its classes. Scores include the maximum softmax probability, the energy $-\log\sum_k e^{f_k(\xvec)}$ of the logits, and the Mahalanobis or nearest-neighbour distance of the features.'
-tags: [anomaly-detection, deep-learning, classification, robustness]
-aliases: ['OOD detection', 'maximum softmax probability baseline', 'energy score for OOD detection', 'ODIN', 'outlier exposure']
+tags: [anomaly-detection, deep-learning, classification, robustness, worked-example]
+aliases: ['OOD detection', 'maximum softmax probability baseline', 'energy score for OOD detection', 'ODIN', 'outlier exposure', 'Mahalanobis OOD score', 'deep nearest-neighbour OOD score']
 requires: [multinomial-logistic-regression, anomaly-detection]
-related: [density-model-anomaly-detection, pretrained-features-for-anomaly-detection, out-of-distribution-test-sets, robustness-to-distribution-shift, conformal-prediction]
-references: []
-status: stub
-updated: 2026-10-17
+partOf: [deep-anomaly-detection]
+related: [density-model-anomaly-detection, pretrained-features-for-anomaly-detection, out-of-distribution-test-sets, robustness-to-distribution-shift, conformal-prediction, mahalanobis-distance-outliers, k-nearest-neighbour-anomaly-score, joint-energy-models, temperature-scaling, open-set-semi-supervised-learning, open-set-and-partial-domain-adaptation, robustness-and-calibration-of-pretrained-representations]
+references: [hendrycks2017baseline, liang2018odin, liu2020energy, hendrycks2022maxlogit, lee2018mahalanobis, sun2022knn, hein2019relu, hendrycks2019b, yang2024generalizedood, zhang2023openood, fort2021, grathwohl2020]
+status: draft
+updated: 2026-12-11
 ---
 
+import { OodScores } from './OodScores'
+
 <Definition>
-To be written.
+A classifier with $K$ classes maps an input $\xvec \in \reals^d$ to a vector of logits
+$\fvec(\xvec) = (f_1(\xvec), \dots, f_K(\xvec))$, read through the softmax as class probabilities. **Out-of-distribution
+detection** adds a score $s(\xvec)$, higher for inputs that do not come from the training distribution
+$p_{\text{in}}$, and a threshold $\tau$: the classifier abstains or raises an alarm when $s(\xvec) > \tau$. The usual
+scores are computed from the trained network without retraining it: from the logits (maximum softmax probability,
+energy, maximum logit) or from the feature vector $\hvec(\xvec) \in \reals^H$ of the last hidden layer (Mahalanobis
+or nearest-neighbour distance) <Cite id="yang2024generalizedood" />.
 </Definition>
 
 ## Intuition
 
+A classifier trained on cats and dogs must answer "cat" or "dog" for every input, including a photograph of a car. The
+softmax probabilities sum to one over the known classes, so the network has no way to say "neither". Out-of-distribution
+(<Gloss name="ood" />) detection adds that answer from outside: a second number that measures how far the input is
+from what the network saw in training.
+
+The task is <NoteLink to="anomaly-detection">anomaly detection</NoteLink> with a trained classifier as the starting
+point. The normal data are the labelled training set, and the anomalies are inputs from classes the classifier was never
+taught. The literature calls this a **semantic shift**: the label of the new input is not in $\{1, \dots, K\}$. A
+**<NoteLink to="dataset-shift">covariate shift</NoteLink>** keeps the classes and changes their appearance, such as
+photographs turned into sketches; it is the subject of <NoteLink to="robustness-to-distribution-shift" />, where the aim
+is to keep classifying correctly rather than to abstain <Cite id="yang2024generalizedood" />.
+
+Two kinds of evidence are available inside the network. The logits measure how strongly the input matches one class
+compared with the others. The features measure where the input lands in the representation that the classes were
+separated in. Inputs between two known classes look uncertain to the logits. Inputs far from every class can look very
+certain to the logits and still land far from every class in feature space. The two kinds of score fail in different
+places, and the figure below shows both.
+
 ## Scores from a trained classifier
+
+### Scores from the logits
+
+The **maximum softmax probability** (MSP) is the baseline <Cite id="hendrycks2017baseline" />:
+
+$$
+\mathrm{MSP}(\xvec) = \max_k \frac{e^{f_k(\xvec)}}{\sum_{j=1}^K e^{f_j(\xvec)}}, \qquad s(\xvec) = 1 - \mathrm{MSP}(\xvec).
+$$
+
+The MSP lies in $[1/K, 1]$. Correctly classified in-distribution inputs tend to receive a higher MSP than
+out-of-distribution inputs, which is all a ranking score needs.
+
+**ODIN** sharpens the MSP in two ways <Cite id="liang2018odin" />. It divides the logits by a temperature
+$T$ before the softmax, with $T = 1000$ in the paper. For large $T$ a first-order expansion of the exponentials gives
+
+$$
+\operatorname{softmax}_k\!\left(\fvec / T\right) \approx \frac{1}{K}\left(1 + \frac{f_k - \bar f}{T}\right),
+\qquad \bar f = \frac1K \sum_{j=1}^K f_j ,
+$$
+
+so the tempered MSP ranks inputs by the gap $f_{\max} - \bar f$ between the largest logit and the mean logit. It also
+moves the input a small step $\epsilon$ in the direction that raises the tempered MSP before scoring, which raises it
+more for in-distribution inputs than for others. On a DenseNet trained on CIFAR-10, the two changes lowered the false
+positive rate at 95% true positive rate from 34.7% to 4.3% <Cite id="liang2018odin" />.
+
+The **energy score** keeps the scale of the logits that the softmax discards <Cite id="liu2020energy" />:
+
+$$
+E(\xvec) = -\log \sum_{k=1}^K e^{f_k(\xvec)}, \qquad s(\xvec) = E(\xvec).
+$$
+
+The <NoteLink to="softmax-and-log-sum-exp">log-sum-exp</NoteLink> is a smooth maximum, so $-E(\xvec)$ is close to the
+largest logit when one logit dominates. The **maximum logit** $\max_k f_k(\xvec)$ is the hard version of the same score
+and works well when there are many classes <Cite id="hendrycks2022maxlogit" />.
+
+The MSP and the energy are linked by one identity. Taking the logarithm of the MSP,
+
+$$
+\log \mathrm{MSP}(\xvec) = f_{\max}(\xvec) - \log\sum_{k} e^{f_k(\xvec)} = f_{\max}(\xvec) + E(\xvec).
+$$
+
+Adding the same constant $c$ to every logit raises $f_{\max}$ by $c$ and lowers $E$ by $c$, so the MSP is unchanged and
+the energy moves. The energy therefore uses the overall size of the logits as evidence; the MSP uses only their
+differences. Under the reading of a classifier as an <NoteLink to="joint-energy-models">energy-based model</NoteLink>,
+$-E(\xvec)$ is the unnormalised log-density $\log p(\xvec)$ up to a constant <Cite id="grathwohl2020" />, which is the
+motivation Liu and colleagues give for the energy score <Cite id="liu2020energy" />.
+
+### Scores from the features
+
+The **Mahalanobis score** fits a Gaussian to the features of each class, with means $\muvec_k \in \reals^H$ and one
+covariance $\Sigmamat$ shared by all classes, estimated from the class-centred training features
+<Cite id="lee2018mahalanobis" />. The score is the squared distance to the nearest class:
+
+$$
+s(\xvec) = \min_k \,(\hvec(\xvec) - \muvec_k)\transpose \Sigmamat^{-1} (\hvec(\xvec) - \muvec_k).
+$$
+
+This is <NoteLink to="mahalanobis-distance-outliers">Mahalanobis outlier detection</NoteLink> applied per class in the
+network's feature space. With a few hundred hidden units and a few thousand training points per class, $\Sigmamat$ is
+estimated with <NoteLink to="shrinkage-covariance-estimation">shrinkage</NoteLink> or a pseudo-inverse.
+
+The **k-nearest-neighbour score** drops the Gaussian assumption <Cite id="sun2022knn" />. It normalises every feature
+vector to unit length, $\zvec = \hvec / \norm{\hvec}$, and scores an input by the Euclidean distance from its $\zvec$
+to the $k$-th nearest normalised training feature. It is the
+<NoteLink to="k-nearest-neighbour-anomaly-score">k-nearest-neighbour anomaly score</NoteLink> on the network's
+features, and it needs no labels at test time.
+
+## Why confidence fails far from the data
+
+A network built from linear layers and <Gloss name="relu" /> activations computes a continuous piecewise affine
+function. Its input space splits into finitely many convex polyhedra, and on each one
+$\fvec(\xvec) = \Umat\xvec + \cvec$ for a matrix $\Umat \in \reals^{K \times d}$ and a vector $\cvec \in \reals^K$
+that depend on the region
+<Cite id="hein2019relu" />.
+
+Follow an input $\xvec$ outward along the ray $\beta\xvec$, $\beta \ge 1$. A ray meets each convex region in one
+interval, and there are finitely many regions, so beyond some $\beta_0$ the ray stays in one unbounded region. There
+$\fvec(\beta\xvec) = \beta\Umat\xvec + \cvec$. Let $k$ be the class with the largest entry of $\Umat\xvec$, and suppose
+the largest entry is unique. For every other class $j$,
+
+$$
+f_k(\beta\xvec) - f_j(\beta\xvec) = \beta\,\big((\Umat\xvec)_k - (\Umat\xvec)_j\big) + c_k - c_j \to \infty
+\quad (\beta \to \infty),
+$$
+
+so $\operatorname{softmax}_k(\fvec(\beta\xvec)) \to 1$. The MSP of a point far enough out along almost any ray
+approaches 1: the network is most confident where it has seen no data. The energy behaves as
+$E(\beta\xvec) \approx -\beta \max_k (\Umat\xvec)_k$. Along rays where that maximum is positive, the energy falls
+without bound and the far input looks more typical than any training input. Along rays where it is negative, the
+energy rises and the input is flagged. The logit scores are right far away only by the accident of direction.
+
+The features obey the same argument: $\hvec(\beta\xvec)$ is affine in $\beta$ beyond $\beta_0$, so its distance from
+every class mean grows linearly in $\beta$ unless the ray's feature map is constant. Feature-distance scores therefore
+flag far inputs in almost every direction. They fail when an unfamiliar input maps onto the features of a known class,
+which happens when the network learned features that ignore the ways the new input differs.
 
 ## Training with outliers
 
+**Outlier exposure** trains the classifier on an auxiliary set of inputs known to be out of distribution
+<Cite id="hendrycks2019b" />. The loss adds, to the cross-entropy on the labelled data, a term that pushes the
+predictions on the auxiliary outliers $\xvec'$ towards the uniform distribution $\uvec = (1/K, \dots, 1/K)$:
+
+$$
+\begin{aligned}
+\Lcal ={}& \expect_{(\xvec, y) \sim p_{\text{in}}}\!\left[-\log \operatorname{softmax}_y(\fvec(\xvec))\right] \\
+&+ \lambda\, \expect_{\xvec' \sim p_{\text{aux}}}\!\left[\log\sum_k e^{f_k(\xvec')} - \frac1K\sum_k f_k(\xvec')\right].
+\end{aligned}
+$$
+
+The second term is the cross-entropy from $\uvec$ to the softmax. Each exponential sum satisfies
+$\sum_k e^{f_k} \ge K e^{\bar f}$ by the inequality of arithmetic and geometric means, so the term is at least
+$\log K$, with equality exactly when all logits on $\xvec'$ are equal. The network is taught a low MSP on the
+auxiliary outliers. Hendrycks, Mazeika and Dietterich used $\lambda = 0.5$ for images and exposed CIFAR classifiers to
+80 Million Tiny Images with the CIFAR classes removed <Cite id="hendrycks2019b" />. Energy-bounded training replaces the
+second term by hinge penalties that push the energy of in-distribution inputs below one margin and the energy of
+auxiliary outliers above another <Cite id="liu2020energy" />.
+
+Outlier exposure only teaches uncertainty where the auxiliary outliers lie. Its benefit on a new kind of outlier depends
+on how well the auxiliary set covers it. The figure shows the effect: with auxiliary points spread over the plotted
+square, the MSP flags a far cluster that it ranked as typical before.
+
 ## Worked example
+
+A classifier has $K = 3$ classes and two-dimensional features $\hvec$. The class means of the training features are
+$\muvec_1 = (1.0, 0.4)$, $\muvec_2 = (0.4, 1.0)$ and $\muvec_3 = (0.2, 0.2)$, and the shared covariance is
+$\Sigmamat = 0.25\,\I$, so $\Sigmamat^{-1} = 4\,\I$. Three test inputs give these logits and features:
+
+| Input | Where it lies | Logits $\fvec$ | Features $\hvec$ |
+| --- | --- | --- | --- |
+| $\xvec_a$ | inside class 1 | $(3, 0, -1)$ | $(1.0, 0.5)$ |
+| $\xvec_b$ | between classes 1 and 2 | $(1, 1, -1)$ | $(0.7, 0.7)$ |
+| $\xvec_c$ | $\xvec_a$ moved 4 times as far out | $(12, 0, -4)$ | $(4.0, 2.0)$ |
+
+The logits and features of $\xvec_c$ are four times those of $\xvec_a$, as on one affine piece of a ReLU network
+without biases.
+
+**Maximum softmax probability.** For $\xvec_a$ the exponentials are $e^3 = 20.09$, $e^0 = 1$ and $e^{-1} = 0.368$,
+with sum $21.45$, so $\mathrm{MSP} = 20.09 / 21.45 = 0.936$. For $\xvec_b$ the exponentials are $2.718$, $2.718$ and
+$0.368$, with sum $5.804$, so $\mathrm{MSP} = 0.468$. For $\xvec_c$ the sum is $e^{12} + 1 + e^{-4} = 162{,}756$, and
+$\mathrm{MSP} = 1 - 6.1 \times 10^{-6} \approx 1.000$.
+
+**Energy.** The energies are minus the logarithms of the same sums: $E(\xvec_a) = -\log 21.45 = -3.07$,
+$E(\xvec_b) = -\log 5.804 = -1.76$ and $E(\xvec_c) = -\log 162{,}756 = -12.00$.
+
+**Mahalanobis score.** With $\Sigmamat^{-1} = 4\,\I$ the squared distance is four times the squared Euclidean distance.
+For $\xvec_a$ the nearest mean is $\muvec_1$, at difference $(0, 0.1)$, giving $4 \times 0.01 = 0.04$. For $\xvec_b$ the
+differences from $\muvec_1$ and $\muvec_2$ are $(-0.3, 0.3)$ and $(0.3, -0.3)$, both giving $4 \times 0.18 = 0.72$. For
+$\xvec_c$ the nearest mean is again $\muvec_1$, at difference $(3.0, 1.6)$, giving $4 \times (9 + 2.56) = 46.24$.
+
+**Thresholds.** Suppose the thresholds were set on held-out in-distribution data: flag when $\mathrm{MSP} < 0.6$, when
+$E > -2$, or when the Mahalanobis score exceeds $5.99$, the 95% quantile of a $\chi^2$ distribution with two degrees
+of freedom.
+
+| Input | MSP | flagged | Energy | flagged | Mahalanobis | flagged |
+| --- | --- | --- | --- | --- | --- | --- |
+| $\xvec_a$ | 0.936 | no | $-3.07$ | no | 0.04 | no |
+| $\xvec_b$ | 0.468 | yes | $-1.76$ | yes | 0.72 | no |
+| $\xvec_c$ | 1.000 | no | $-12.00$ | no | 46.24 | yes |
+
+The logit scores flag the ambiguous input $\xvec_b$ and pass the far input $\xvec_c$ as the most typical of the three.
+The feature score flags $\xvec_c$ and passes $\xvec_b$, whose features lie between two class means at a distance the
+training data also reach. Neither kind of score covers both cases.
+
+## Figure
+
+<OodScores />
+
+The network in the figure has 32 hidden units per layer and is trained for 300 epochs. With the out-of-distribution
+cluster centred at $(4.5, 4.5)$, the <Gloss name="auroc" /> of the MSP is 0.073 and that of the energy 0.017: both
+rank the far cluster above the held-out in-distribution points. The Mahalanobis score reaches 1.000 and the
+k-nearest-neighbour score 0.975. With outlier exposure at $\lambda = 0.5$ the MSP reaches 1.000 on the same cluster.
+
+## Evaluation and practice
+
+Detectors are compared by the AUROC for separating in-distribution test inputs from an out-of-distribution test set, and
+by the <Gloss name="fpr" /> at 95% <Gloss name="tpr">true positive rate</Gloss>: the share of out-of-distribution inputs
+accepted when the threshold keeps 95% of in-distribution inputs <Cite id="liang2018odin" />. Results depend on the
+pairing. **Far OOD** sets differ from the training data in obvious ways, such as house numbers against natural images.
+**Near OOD** sets share the style and differ in class, such as CIFAR-100 against CIFAR-10. Benchmarks such as OpenOOD
+report both on CIFAR and <Gloss name="imagenet" />, and extend to pretrained models such as <Gloss name="clip" /> and
+<NoteLink to="self-distillation-and-dino">DINOv2</NoteLink> <Cite id="zhang2023openood" />. The note
+<NoteLink to="out-of-distribution-test-sets" /> covers how such test sets are built.
+
+Post-hoc scores are the default starting point because they need no retraining: the energy or maximum logit for a
+classifier with many classes, and a feature distance when far inputs matter. Features from large pretrained networks
+make every score better. On CIFAR-100 against CIFAR-10, a Vision Transformer pretrained on ImageNet-21k raised the
+AUROC from 85% to more than 96% <Cite id="fort2021" />. The same idea drives anomaly detection with
+<NoteLink to="pretrained-features-for-anomaly-detection">pretrained features</NoteLink>.
+
+The threshold is set on held-out in-distribution data. The percentile of a test score among held-out scores is the
+quantity the figure maps, and one minus it is a <NoteLink to="conformal-prediction">conformal</NoteLink> p-value: if
+the test input is exchangeable with the held-out inputs, flagging at percentile $0.95$ raises a false alarm on at most
+about 5% of in-distribution inputs.
 
 ## Assumptions
 
+- **The classes are closed and known.** Every in-distribution input belongs to one of the $K$ training classes, and an
+  out-of-distribution input belongs to none. The scores give no information about covariate shift within the classes.
+- **The network's features separate new classes from old ones.** Feature-distance scores assume that inputs from a new
+  class land away from every class cluster. Features trained only to discriminate the known classes can discard exactly
+  the properties that distinguish a new class.
+- **Held-out in-distribution data represent deployment.** The threshold and the reported false-alarm rate come from
+  them.
+- **Auxiliary outliers resemble the outliers to come**, for outlier exposure.
+
 ## Pitfalls
+
+- **Treating the MSP as a probability of being in distribution.** The MSP measures agreement between classes, not
+  familiarity. A ReLU network reaches an MSP near 1 far from its training data <Cite id="hein2019relu" />.
+- **Choosing a score on the test outliers.** Tuning ODIN's $T$ and $\epsilon$ or the layer of the Mahalanobis score on
+  the out-of-distribution test set reports a result that will not hold on other outliers. Tune on a separate
+  validation set of outliers, or not at all.
+- **Evaluating on far OOD only.** Easy far-OOD sets saturate most scores near AUROC 1. Report near-OOD pairs as well.
+- **Using likelihoods of a separate generative model without checks.** A deep density model can assign higher
+  likelihood to out-of-distribution images than to its training images
+  (<NoteLink to="density-model-anomaly-detection" />).
+- **Confusing detection with robustness.** A detector that flags every sketch of a known class removes inputs that the
+  classifier should have handled; covariate shift calls for robustness methods, not abstention.

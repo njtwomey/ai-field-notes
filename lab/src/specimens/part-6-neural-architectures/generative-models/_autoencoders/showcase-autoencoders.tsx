@@ -1,243 +1,366 @@
 /**
- * Autoencoders trained in the worker (`aifn-methods/generative/autoencoders`' `autoencoderRun`) on 2-d point clouds or
- * 5 × 7 digits: reconstructions, prior samples and the decoded code grid against the data, the codes of the data, and
- * the loss parts, played over checkpoints.
+ * Autoencoders trained in the page's worker (`autoencoder-run.ts`, composed from omai-engine's `mlp`, `vectorQuantise`
+ * and optimisers) on 2-d point clouds or 5 × 7 digits: reconstructions, prior samples and the decoded code grid against
+ * the data, the codes of the data, and the loss parts, played over checkpoints.
  */
-import { useMemo, useState } from 'react'
-import type { AutoencoderCheckpoint, AutoencoderRun, AutoencoderRunOptions } from 'aifn-methods/generative/autoencoders'
-import { Player } from 'aifn-render/controls'
-import { ControlRow, Figure } from 'aifn-render/layout'
-import { call, choice, float, int, row, setting, useFigureState, type Task } from 'aifn-render/state'
-import { TrainControls, useTrainedRun } from '@lab/views'
-import { Curve, formatNumber, Handle, Plot, Plots, Points, Raster, Readout, useAxis } from 'aifn-render/viz'
+import { useCallback, useEffect, useMemo } from 'react'
+import { cartesian, heatmap, lines, points, type Layer, type PointSet } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import {
+  ControlPanel,
+  DraggableLine,
+  FigureFrame,
+  NumberField,
+  Player,
+  ResponsiveChart,
+  Select,
+  Toggle,
+  useParams,
+  usePlayback,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { TrainBar, useWorkerRun } from '../../_shared/worker-run'
+import type { AutoencoderData, AutoencoderInput, AutoencoderKind, AutoencoderRun } from './autoencoder-run'
 
-const fmt = (v: number, digits = 3) => (Number.isFinite(v) ? formatNumber(Number(v.toPrecision(digits))) : '—')
+type Tok = ReturnType<typeof useTokens>
+const tab = (t: Tok, k: number) =>
+  [t.tab0, t.tab1, t.tab2, t.tab3, t.tab4, t.tab5, t.tab6, t.tab7, t.tab8, t.tab9][k % 10]
+const fmt = (v: number | undefined, digits = 3) =>
+  v !== undefined && Number.isFinite(v) ? formatNumber(Number(v.toPrecision(digits))) : '—'
 
-const DATASETS = {
-  moons: { label: 'two moons', key: 'moons', knobs: { n: 600, noise: 0.06, spacing: 'random' } },
-  spirals: { label: 'two spirals', key: 'spirals', knobs: { n: 600, arms: 2, noise: 0.03 } },
-  ring: { label: '8 Gaussians on a ring', key: 'gaussianRing', knobs: { n: 600 } },
-  digits: { label: '5 × 7 digits', key: 'digits', knobs: { perClass: 40, flip: 0.03, noise: 0 } },
-} as const
-type DataKey = keyof typeof DATASETS
-const KINDS = [
+const createWorker = () => new Worker(new URL('./autoencoder.worker.ts', import.meta.url), { type: 'module' })
+
+const DATASETS: readonly { value: AutoencoderData; label: string }[] = [
+  { value: 'moons', label: 'two moons' },
+  { value: 'spirals', label: 'two spirals' },
+  { value: 'ring', label: '8 Gaussians on a ring' },
+  { value: 'digits', label: '5 × 7 digits' },
+]
+const KINDS: readonly { value: AutoencoderKind; label: string }[] = [
   { value: 'autoencoder', label: 'autoencoder' },
   { value: 'vae', label: 'VAE' },
   { value: 'cvae', label: 'conditional VAE' },
   { value: 'vqvae', label: 'VQ-VAE' },
-] as const
-type Kind = (typeof KINDS)[number]['value']
+]
+const BOX = 2.5
 
-type Settings = { data: DataKey; seed: number; options: AutoencoderRunOptions }
-
-const task = ({ data, seed, options }: Settings): Task<AutoencoderRun> => {
-  const d = DATASETS[data]
-  return call<AutoencoderRun>(
-    'applied/generative/autoencoders/autoencoderRun',
-    call(`applied/data/synthetic/${d.key}`, call('foundation/random/stream', seed), d.knobs),
-    options,
-  )
-}
-
-const columns = (a: ArrayLike<number>, d: number, n = a.length / d) => ({
-  x: Array.from({ length: n }, (_, i) => a[d * i]),
-  y: Array.from({ length: n }, (_, i) => a[d * i + 1]),
-})
-
-/** Images (rows of 35 = 7 × 5 pixels) laid out in a grid of `cols` columns with a 1-pixel gap, as raster rows. */
-function tiles(rows: ArrayLike<number>, count: number, cols: number): number[][] {
+/** Images (rows of 35 = 7 × 5 pixels) laid out in a grid of `cols` columns with a 1-pixel gap, as heatmap rows. */
+function tiles(images: readonly (readonly number[])[], cols: number) {
+  const count = images.length
   const r = Math.ceil(count / cols)
   const H = r * 8 - 1
   const W = cols * 6 - 1
-  const out = Array.from({ length: H }, () => new Array<number>(W).fill(NaN))
-  for (let k = 0; k < count; k++) {
+  const out = Array.from({ length: H }, () => new Array<number>(W).fill(Number.NaN))
+  images.forEach((img, k) => {
     const R = Math.floor(k / cols)
     const C = k % cols
     for (let i = 0; i < 7; i++)
-      for (let j = 0; j < 5; j++)
-        out[H - 1 - (R * 8 + i)][C * 6 + j] = Math.min(1, Math.max(0, rows[k * 35 + i * 5 + j]))
-  }
-  return out
+      for (let j = 0; j < 5; j++) {
+        const row = out[H - 1 - (R * 8 + i)]
+        if (row) row[C * 6 + j] = Math.min(1, Math.max(0, img[i * 5 + j] ?? 0))
+      }
+  })
+  return { z: out, x: Array.from({ length: W }, (_, j) => j), y: Array.from({ length: H }, (_, i) => i) }
 }
 
+const cloud = (rows: readonly (readonly number[])[], set: Omit<PointSet, 'x' | 'y'>): PointSet => ({
+  ...set,
+  x: rows.map((p) => p[0] ?? 0),
+  y: rows.map((p) => p[1] ?? 0),
+})
+
 export function AutoencoderShowcase() {
-  const state = useFigureState({
-    setup: row('1 · data and model', {
-      data: choice(
-        (Object.keys(DATASETS) as DataKey[]).map((k) => ({ value: k, label: DATASETS[k].label })),
-        'moons',
-        { label: 'data' },
-      ),
-      kind: choice(KINDS, 'vae', { label: 'model' }),
-      latent: int(2, { ge: 1, le: 8, suggestions: [1, 2, 4], label: 'code dimension' }),
-      beta: float(1, { ge: 0, suggestions: [0.1, 0.25, 1, 4], label: 'β (KL or commitment weight)' }),
-      codes: int(16, {
-        ge: 2,
-        le: 128,
-        suggestions: [4, 8, 16, 32],
-        label: 'codebook size',
-        when: (v) => v.kind === 'vqvae',
-      }),
-    }),
-    run: row('2 · training run', {
-      steps: int(1500, { ge: 1, suggestions: [500, 1500, 3000], label: 'Adam steps' }),
-      rate: float(2e-3, { gt: 0, scale: 'log10', suggestions: [5e-4, 1e-3, 2e-3, 5e-3], label: 'step size' }),
-      seed: int(1, { ge: 0, le: 9999, label: 'seed' }),
-    }),
-    show: row('3 · show', {
-      grid: setting(true, 'decoded code grid (2-d code)'),
-      samples: setting(true, 'samples from the prior'),
-    }),
+  const t = useTokens()
+  const { values, set } = useParams({
+    data: 'moons' as AutoencoderData,
+    kind: 'vae' as AutoencoderKind,
+    latent: 2,
+    beta: 1,
+    codes: 16,
+    steps: 1500,
+    rate: 2e-3,
+    seed: 1,
+    grid: true as boolean,
+    samples: true as boolean,
   })
-  const { data, kind, latent, beta, codes } = state.setup
-  const images = data === 'digits'
-  const settings: Settings = {
-    data: data as DataKey,
-    seed: state.run.seed,
-    options: {
-      kind: kind as Kind,
-      latent,
-      beta: kind === 'vqvae' && beta === 1 ? 0.25 : beta,
-      codes,
-      steps: state.run.steps,
-      stepSize: state.run.rate,
-      likelihood: images ? 'bernoulli' : 'gaussian',
-      seed: state.run.seed,
-      shown: images ? 24 : 600,
-      samples: images ? 30 : 400,
-      grid: images ? 7 : 15,
-    },
+  const settings: AutoencoderInput = {
+    data: values.data,
+    kind: values.kind,
+    latent: values.latent,
+    // The VQ-VAE's commitment weight is 0.25 while β is left at its default of 1.
+    beta: values.kind === 'vqvae' && values.beta === 1 ? 0.25 : values.beta,
+    codes: values.codes,
+    steps: values.steps,
+    stepSize: values.rate,
+    seed: values.seed,
   }
-  const trained = useTrainedRun(settings, task)
-  const run = trained.run.value
+  const trained = useWorkerRun<AutoencoderInput, AutoencoderRun>(settings, (s) => s, createWorker)
+  const run = trained.shown?.result ?? null
   const shots = useMemo(() => run?.checkpoints ?? [], [run])
-  const [picked, setPicked] = useState<{ run: Settings | null; index: number } | null>(null)
-  const index = Math.min(picked && picked.run === trained.trained ? picked.index : 0, Math.max(0, shots.length - 1))
-  const shot: AutoencoderCheckpoint | undefined = shots[index]
-  const pick = (i: number) => setPicked({ run: trained.trained, index: i })
+  const playback = usePlayback(Math.max(1, shots.length), { fps: 60 })
+  const { pause, seek } = playback
+  useEffect(() => {
+    pause()
+    seek(0)
+  }, [run, pause, seek])
+  const index = Math.min(playback.frame, Math.max(0, shots.length - 1))
+  const shot = shots[index]
   const pickStep = (step: number) => {
     let best = 0
     shots.forEach((c, i) => {
-      if (Math.abs(c.step - step) < Math.abs(shots[best].step - step)) best = i
+      if (Math.abs(c.step - step) < Math.abs((shots[best]?.step ?? 0) - step)) best = i
     })
-    pick(best)
+    pause()
+    seek(best)
   }
-  const trainedImages = trained.trained?.data === 'digits'
-  const box = 2.5
-  const x1 = useAxis({ label: 'x₁', range: [-box, box] })
-  const x2 = useAxis({ label: 'x₂', range: [-box, box], equal: x1 })
-  const z1 = useAxis({ label: 'z₁', range: [-4, 4] })
-  const z2 = useAxis({
-    label: run && run.latent === 1 ? 'label' : 'z₂',
-    range: [-4, 4],
-    equal: run && run.latent === 1 ? undefined : z1,
-  })
-  const stepAxis = useAxis({ label: 'Adam step', range: [0, run?.steps ?? 1], key: run?.steps })
-  const lossAxis = useAxis({
-    label: 'loss (nats per point)',
-    log: true,
-    hold: 'union',
-    key: JSON.stringify(trained.trained),
-  })
-  const imgX = useAxis({ label: '', range: [0, 1] })
-  const imgY = useAxis({ label: '', range: [0, 1] })
-  const D = run?.dimension ?? 2
-  const L = run?.latent ?? 2
-  const codesXY = useMemo(() => {
-    if (!shot) return null
-    const n = shot.codes.length / L
-    return {
-      x: Array.from({ length: n }, (_, i) => shot.codes[i * L]),
-      y: Array.from({ length: n }, (_, i) => (L > 1 ? shot.codes[i * L + 1] : 0)),
-    }
-  }, [shot, L])
-  const labels = useMemo(() => Array.from(run?.labels ?? []), [run])
-  const marker = shot ? <Handle kind="x" at={shot.step} onDrag={pickStep} label={`step ${shot.step}`} /> : null
-  const empty = !trained.trained ? 'press Train to start' : !shot ? 'training…' : undefined
-  const done = run?.done ?? 0
-  const total = trained.trained?.options.steps ?? settings.options.steps ?? 1
   const hist = run?.history
   // The loss parts at the shown checkpoint's step.
-  const at = hist && shot ? hist.step.findIndex((t) => t >= shot.step) : -1
+  const at = hist && shot ? hist.step.findIndex((s) => s >= shot.step) : -1
+  const L = run?.latent ?? values.latent
+  const title = !run ? (trained.running ? 'training…' : 'press Train to start') : undefined
+
+  const buildData = useCallback(
+    (fig: Figure) => {
+      if (run?.images && shot) {
+        const p = tiles([...shot.reconstructions.slice(0, 24), ...shot.samples.slice(0, 30)], 12)
+        return cartesian(
+          [
+            heatmap(p.z, {
+              x: p.x,
+              y: p.y,
+              smooth: 'cells',
+              ramp: 'blues',
+              range: [0, 1],
+              label: 'pixel',
+              colourBar: false,
+            }),
+          ],
+          {
+            figure: fig,
+            aspect: 'equal',
+            legend: false,
+            title: 'reconstructions (top) and samples (bottom)',
+            x: { limits: [-0.5, p.x.length - 0.5], show: false, splitLine: false },
+            y: { limits: [-0.5, p.y.length - 0.5], show: false, splitLine: false },
+          },
+        )
+      }
+      const sets: PointSet[] = []
+      if (run && !run.images)
+        sets.push(cloud(run.data, { name: 'data', colour: t.muted, size: 3, opacity: 0.5, outline: false }))
+      if (shot && !run?.images) {
+        if (values.samples)
+          sets.push(cloud(shot.samples, { name: 'samples', colour: tab(t, 6), size: 3, outline: false }))
+        sets.push(cloud(shot.reconstructions, { name: 'reconstructions', colour: tab(t, 4), size: 3, outline: false }))
+        if (values.grid && shot.grid) sets.push(cloud(shot.grid, { name: 'decoded grid', colour: t.fg, size: 4 }))
+      }
+      return cartesian(
+        sets.length > 0 ? [points(sets)] : [lines([{ x: [-BOX, BOX], y: [0, 0], colour: t.grid, width: 0.5 }])],
+        {
+          figure: fig,
+          aspect: 'equal',
+          legend: false,
+          title: title ?? 'data, reconstructions and samples',
+          x: { label: 'x₁', limits: [-BOX, BOX] },
+          y: { label: 'x₂', limits: [-BOX, BOX] },
+        },
+      )
+    },
+    [run, shot, values.samples, values.grid, title, t],
+  )
+
+  const buildCodes = useCallback(
+    (fig: Figure) => {
+      const layers: Layer[] = []
+      if (run && shot) {
+        const K = Math.max(...run.labels) + 1
+        const sets: PointSet[] = Array.from({ length: K }, (_, k) => {
+          const own = shot.codes.filter((_, i) => run.labels[i] === k)
+          return {
+            name: run.images ? `digit ${k}` : `class ${k + 1}`,
+            x: own.map((c) => c[0] ?? 0),
+            y: own.map((c) => (L > 1 ? (c[1] ?? 0) : 0)),
+            colour: tab(t, k),
+            size: 3,
+            outline: false,
+          }
+        })
+        layers.push(points(sets))
+        if (shot.codebook)
+          layers.push(
+            points([
+              cloud(
+                shot.codebook.map((c) => [c[0] ?? 0, L > 1 ? (c[1] ?? 0) : 0]),
+                { name: 'codebook', colour: t.fg, size: 7 },
+              ),
+            ]),
+          )
+      }
+      return cartesian(layers.length > 0 ? layers : [lines([{ x: [-4, 4], y: [0, 0], colour: t.grid, width: 0.5 }])], {
+        figure: fig,
+        ...(L > 1 ? { aspect: 'equal' as const } : {}),
+        legend: false,
+        title: 'codes of the data',
+        x: { label: 'z₁', limits: [-4, 4] },
+        y: { label: L === 1 ? 'label' : 'z₂', limits: [-4, 4] },
+      })
+    },
+    [run, shot, L, t],
+  )
+
+  const steps = run?.input.steps ?? values.steps
+  const buildLoss = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        hist
+          ? [
+              lines([
+                {
+                  name: 'reconstruction',
+                  x: hist.step,
+                  y: hist.reconstruction.map((v) => Math.max(1e-3, v)),
+                  colour: tab(t, 2),
+                },
+                {
+                  name: run?.input.kind === 'vqvae' ? 'VQ terms' : 'KL',
+                  x: hist.step,
+                  y: hist.regulariser.map((v) => Math.max(1e-3, v)),
+                  colour: tab(t, 3),
+                },
+              ]),
+            ]
+          : [lines([{ x: [0, steps], y: [1, 1], colour: t.grid, width: 0.5 }])],
+        {
+          figure: fig,
+          title: 'loss parts',
+          x: { label: 'Adam step', limits: [0, steps] },
+          y: { label: 'loss (nats per point)', scale: 'log' },
+        },
+      ),
+    [hist, run, steps, t],
+  )
+  const marker =
+    shot && run ? (
+      <DraggableLine
+        axis="x"
+        value={shot.step}
+        onChange={pickStep}
+        min={0}
+        max={run.input.steps}
+        label={`step ${shot.step}`}
+      />
+    ) : undefined
+  const status = trained.running
+    ? `${Math.round(trained.progress * values.steps)} / ${values.steps} steps`
+    : run
+      ? `${hist?.step.at(-1) ?? 0} steps trained${run.diverged ? ' (diverged)' : ''}`
+      : ''
+
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Autoencoders, VAEs and VQ-VAEs"
       purpose="An autoencoder squeezes data through a small code and back; a VAE makes the code a distribution pulled towards N(0, I), so that decoding prior draws gives new data, with β trading reconstruction for a tidier code; a conditional VAE also feeds the label to both networks; a VQ-VAE snaps codes to a learnt codebook."
-      state={state}
-      defaultSize="XL"
+      playback={playback}
       controls={
-        <>
-          <TrainControls run={trained as never} progress={done / total} progressText={`${done} / ${total} steps`} />
-          <ControlRow label="4 · checkpoints">
-            <Player
-              className="col-span-full"
-              value={index}
-              onChange={pick}
-              count={Math.max(1, shots.length)}
-              label="checkpoint"
-              format={(i) => `step ${shots[i]?.step ?? 0}`}
+        <div className="flex w-full flex-col gap-3">
+          <ControlPanel title="1 · data and model" columns={values.kind === 'vqvae' ? 5 : 4}>
+            <Select label="data" value={values.data} options={DATASETS} onChange={(v) => set({ data: v })} />
+            <Select label="model" value={values.kind} options={KINDS} onChange={(v) => set({ kind: v })} />
+            <NumberField
+              label="code dimension"
+              value={values.latent}
+              onChange={(v) => set({ latent: v })}
+              min={1}
+              max={8}
+              step={1}
+              integer
+              ladder={[1, 2, 4]}
             />
-          </ControlRow>
-        </>
-      }
-      readouts={
-        <>
-          <Readout label="step" value={shot ? shot.step : '—'} />
-          <Readout label="reconstruction" value={hist && at >= 0 ? fmt(hist.reconstruction[at]) : '—'} />
-          <Readout
-            label={run?.kind === 'vqvae' ? 'codebook + commitment' : 'KL'}
-            value={hist && at >= 0 ? fmt(hist.regulariser[at]) : '—'}
-          />
-          {run?.kind === 'vqvae' && <Readout label="codes used" value={shot ? `${shot.used} / ${codes}` : '—'} />}
-        </>
-      }
-      caption="aifn autoencoderRun: MLP encoder and decoder (64 → 64, ReLU) trained by Adam on minibatches of 64; Gaussian reconstruction with σ = 0.1 for points, Bernoulli for the binary digits. Points: data (grey), reconstructions of every point, samples decoded from N(0, I) (from a Gaussian fitted to the codes for the plain autoencoder, from random codebook entries for the VQ-VAE; for the conditional VAE, from each label in turn), and with a 2-d code the decoder over a 15 × 15 grid of codes on [−3, 3]², whose image is the learnt manifold. Digits: originals above reconstructions, then samples (one row per label for the conditional VAE). Middle: the codes of the data, coloured by label, with the codebook in ink for the VQ-VAE. Right: the loss parts. Play the checkpoints or drag the step marker."
-    >
-      <Plots cols={3}>
-        {trainedImages && shot ? (
-          <Plot x={imgX} y={imgY} title="reconstructions (top) and samples (bottom)">
-            <Raster
-              x={Array.from({ length: 6 * 12 - 1 }, (_, j) => (j + 0.5) / (6 * 12 - 1))}
-              y={Array.from({ length: 8 * 5 - 1 }, (_, i) => (i + 0.5) / (8 * 5 - 1))}
-              z={tiles(
-                Float64Array.from([...shot.reconstructions.slice(0, 24 * 35), ...shot.samples.slice(0, 30 * 35)]),
-                54,
-                12,
-              )}
-              scale="sequential"
-              range={[0, 1]}
-              valueLabel="pixel"
+            <NumberField
+              label="β (KL or commitment weight)"
+              value={values.beta}
+              onChange={(v) => set({ beta: v })}
+              min={0}
+              max={20}
+              step={0.01}
+              ladder={[0.1, 0.25, 1, 4]}
             />
-          </Plot>
-        ) : (
-          <Plot x={x1} y={x2} title={empty ?? 'data, reconstructions and samples'}>
-            {run && <Points name="data" {...columns(run.data, D)} muted thin />}
-            {shot && state.show.samples && <Points name="samples" {...columns(shot.samples, D)} slot={6} thin />}
-            {shot && <Points name="reconstructions" {...columns(shot.reconstructions, D)} slot={4} thin />}
-            {shot && state.show.grid && shot.grid && (
-              <Points name="decoded grid" {...columns(shot.grid, D)} emphasis size={4} />
+            {values.kind === 'vqvae' && (
+              <NumberField
+                label="codebook size"
+                value={values.codes}
+                onChange={(v) => set({ codes: v })}
+                min={2}
+                max={128}
+                step={1}
+                integer
+                ladder={[4, 8, 16, 32]}
+              />
             )}
-          </Plot>
-        )}
-        <Plot x={z1} y={z2} title="codes of the data">
-          {codesXY && <Points name="codes" x={codesXY.x} y={codesXY.y} group={labels} thin />}
-          {shot?.codebook && <Points name="codebook" {...columns(shot.codebook, L)} emphasis size={7} />}
-        </Plot>
-        <Plot x={stepAxis} y={lossAxis} title="loss parts">
-          {hist && (
-            <Curve name="reconstruction" slot={2} x={hist.step} y={hist.reconstruction.map((v) => Math.max(1e-3, v))} />
-          )}
-          {hist && (
-            <Curve
-              name={run?.kind === 'vqvae' ? 'VQ terms' : 'KL'}
-              slot={3}
-              x={hist.step}
-              y={hist.regulariser.map((v) => Math.max(1e-3, v))}
+          </ControlPanel>
+          <ControlPanel title="2 · training run" columns={3}>
+            <NumberField
+              label="Adam steps"
+              value={values.steps}
+              onChange={(v) => set({ steps: v })}
+              min={1}
+              max={20000}
+              step={1}
+              integer
+              ladder={[500, 1500, 3000]}
             />
-          )}
-          {marker}
-        </Plot>
-      </Plots>
-    </Figure>
+            <NumberField
+              label="step size"
+              value={values.rate}
+              onChange={(v) => set({ rate: v })}
+              min={1e-5}
+              max={0.1}
+              step={1e-5}
+              log
+              ladder={[5e-4, 1e-3, 2e-3, 5e-3]}
+            />
+            <NumberField
+              label="seed"
+              value={values.seed}
+              onChange={(v) => set({ seed: v })}
+              min={0}
+              max={9999}
+              step={1}
+              integer
+            />
+          </ControlPanel>
+          <ControlPanel title="3 · show" columns={2}>
+            <Toggle label="decoded code grid (2-d code)" value={values.grid} onChange={(v) => set({ grid: v })} />
+            <Toggle label="samples from the prior" value={values.samples} onChange={(v) => set({ samples: v })} />
+          </ControlPanel>
+          <TrainBar run={trained} status={status} />
+          <Player
+            controller={playback}
+            stamp={(i) => `checkpoint: step ${shots[Math.min(i, shots.length - 1)]?.step ?? 0}`}
+          />
+        </div>
+      }
+      readouts={[
+        { label: 'step', value: shot ? String(shot.step) : '—' },
+        { label: 'reconstruction', value: hist && at >= 0 ? fmt(hist.reconstruction[at]) : '—' },
+        {
+          label: run?.input.kind === 'vqvae' ? 'codebook + commitment' : 'KL',
+          value: hist && at >= 0 ? fmt(hist.regulariser[at]) : '—',
+        },
+        ...(run?.input.kind === 'vqvae'
+          ? [{ label: 'codes used', value: shot ? `${shot.used} / ${run.input.codes}` : '—' }]
+          : []),
+      ]}
+      caption="The run in the page's worker, composed from omai-engine: MLP encoder and decoder (64 → 64, ReLU) trained by Adam (gradients clipped to norm 10) on minibatches of 64; Gaussian reconstruction with σ = 0.1 for points, Bernoulli (binaryCrossEntropyWithLogits) for the binary digits; vectorQuantise for the VQ-VAE. Points: data (grey), reconstructions of every point, samples decoded from N(0, I) (from a Gaussian fitted to the codes for the plain autoencoder, from random codebook entries for the VQ-VAE; for the conditional VAE, from each label in turn), and with a 2-d code the decoder over a 15 × 15 grid of codes on [−3, 3]², whose image is the learnt manifold. Digits: originals' reconstructions above, then samples (rows by label for the conditional VAE). Middle: the codes of the data, coloured by label, with the codebook in ink for the VQ-VAE. Right: the loss parts. Play the checkpoints or drag the step marker."
+    >
+      <div className="grid grid-cols-1 gap-2 md:grid-cols-3">
+        <ResponsiveChart aspect={1} build={buildData} />
+        <ResponsiveChart aspect={1} build={buildCodes} />
+        <ResponsiveChart aspect={1} build={buildLoss} overlay={marker} />
+      </div>
+    </FigureFrame>
   )
 }

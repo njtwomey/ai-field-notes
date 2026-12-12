@@ -1,6 +1,6 @@
 // The heterogeneous graph of the note's figure: 8 authors, 8 papers and 4 venues with two features each, and three
 // relations into papers. Paper P1 and its neighbours are the worked example.
-import type { Graph } from 'aifn-compute/graph'
+import { digraph, type Graph } from 'omai-engine/graph'
 
 export const AUTHORS = 8
 export const PAPERS = 8
@@ -69,12 +69,7 @@ const CITES: Record<number, number[]> = {
 /** The venue of each paper (published-in: venue to paper). */
 const PUBLISHED_IN: Record<number, number> = { 1: 1, 2: 1, 3: 2, 4: 3, 5: 1, 6: 4, 7: 2, 8: 3 }
 
-const directed = (edges: [number, number][]): Graph => ({
-  kind: 'graph',
-  nodes: N,
-  edges: edges.map(([from, to]) => ({ from, to })),
-  directed: true,
-})
+const directed = (edges: [number, number][]): Graph => digraph(edges, { nodes: N })
 
 export const RELATION_NAMES = ['written by', 'cites', 'published in'] as const
 

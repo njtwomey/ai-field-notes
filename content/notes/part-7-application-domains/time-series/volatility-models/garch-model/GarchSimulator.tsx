@@ -1,123 +1,158 @@
-import { useMemo } from 'react'
-import { Curve, Figure, float, formatNumber, int, Plot, Readout, useAxis, useFigureState } from 'aifn-render'
-import { normal, stream } from 'aifn-compute/foundation/random'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { keyFromPath } from 'omai-engine/random'
+import { acf, garchSimulate } from 'omai-engine/timeseries'
+import { fitRange, plotAspect, useHeldRange } from '../../_shared/figure-helpers'
 
 const T = 1000
 const BURN_IN = 200
 const MAX_LAG = 30
+const LAGS = Array.from({ length: MAX_LAG }, (_, i) => i + 1)
+const TIME = Array.from({ length: T }, (_, i) => i + 1)
 
-/** Sample autocorrelations at lags 1..maxLag. */
-function acf(x: number[], maxLag: number): number[] {
-  const n = x.length
-  const m = x.reduce((a, b) => a + b, 0) / n
-  const d = x.map((v) => v - m)
-  const c0 = d.reduce((a, v) => a + v * v, 0)
-  return Array.from({ length: maxLag }, (_, i) => {
-    const k = i + 1
-    let s = 0
-    for (let t = k; t < n; t++) s += d[t] * d[t - k]
-    return s / c0
-  })
+/**
+ * A GARCH(1,1) path with variance targeting (ω = 1 − α − β, so the unconditional variance is 1), with the burn-in
+ * dropped. The engine simulates the returns from a start at the unconditional variance; the conditional variances
+ * σ_t² = ω + α r_{t−1}² + β σ_{t−1}² are rebuilt from them along the same recursion and start.
+ */
+function simulate(alpha: number, beta: number, seed: number) {
+  const omega = 1 - alpha - beta
+  const all = garchSimulate(
+    keyFromPath(0, seed),
+    T + BURN_IN,
+    { mean: 'zero', p: 1, q: 1 },
+    { mu: 0, omega, alpha: [alpha], gamma: [], beta: [beta] },
+    0,
+  )
+  const s2: number[] = []
+  let prevR2 = 1
+  let prevS2 = 1
+  for (const x of all) {
+    const v = omega + alpha * prevR2 + beta * prevS2
+    s2.push(v)
+    prevR2 = x * x
+    prevS2 = v
+  }
+  return { r: all.slice(BURN_IN), s2: s2.slice(BURN_IN) }
 }
 
 export function GarchSimulator() {
-  const state = useFigureState({
-    persistence: float(0.95, {
-      min: 0,
-      max: 0.995,
-      step: 0.005,
-      label: 'persistence α + β',
-      format: (v) => v.toFixed(3),
-    }),
-    alphaParam: float(0.1, { min: 0, max: 0.3, step: 0.01, label: 'reaction α', format: (v) => v.toFixed(2) }),
-    seed: int(3, { min: 1, max: 30, step: 1, label: 'seed', format: (v) => String(v) }),
-  })
+  const t = useTokens()
+  const { values, set } = useParams({ persistence: 0.95, alphaParam: 0.1, seed: 3 })
 
   // alpha cannot exceed the persistence, since beta = persistence - alpha must stay non-negative.
-  const alpha = Math.min(state.alphaParam, state.persistence)
-  const beta = state.persistence - alpha
-  // Variance targeting: omega makes the unconditional variance 1 for every (alpha, beta).
-  const omega = 1 - state.persistence
+  const alpha = Math.min(values.alphaParam, values.persistence)
+  const beta = values.persistence - alpha
+  const omega = 1 - values.persistence
 
   const sim = useMemo(() => {
-    const g = stream(state.seed)
-    const r: number[] = []
-    const s2: number[] = []
-    let prevR2 = 1
-    let prevS2 = 1
-    for (let t = 0; t < T + BURN_IN; t++) {
-      const v = omega + alpha * prevR2 + beta * prevS2
-      const x = Math.sqrt(v) * normal(g)
-      if (t >= BURN_IN) {
-        r.push(x)
-        s2.push(v)
-      }
-      prevR2 = x * x
-      prevS2 = v
-    }
+    const { r, s2 } = simulate(alpha, beta, values.seed)
     const r2 = r.map((v) => v * v)
     const m2 = r2.reduce((a, b) => a + b, 0) / T
     const m4 = r2.reduce((a, b) => a + b * b, 0) / T
-    return { r, s2, acfR: acf(r, MAX_LAG), acfR2: acf(r2, MAX_LAG), kurtosis: m4 / (m2 * m2) }
-  }, [omega, alpha, beta, state.seed])
+    return { r, s2, acfR: acf(r, MAX_LAG).acf.slice(1), acfR2: acf(r2, MAX_LAG).acf.slice(1), kurtosis: m4 / (m2 * m2) }
+  }, [alpha, beta, values.seed])
 
-  const charts = useMemo(() => {
-    const t = Array.from({ length: T }, (_, i) => i + 1)
-    const band = sim.s2.map((v) => 2 * Math.sqrt(v))
-    const top = Math.max(4, Math.ceil(Math.max(...sim.r.map(Math.abs), ...band)))
-    const returns = [
-      { name: 'return r_t', x: t, y: sim.r, slot: 0 },
-      { name: '±2σ_t', x: t, y: band, slot: 1 },
-      { name: '±2σ_t', x: t, y: band.map((v) => -v), slot: 1 },
-    ] as const
-    const lags = Array.from({ length: MAX_LAG }, (_, i) => i + 1)
-    const bound = 1.96 / Math.sqrt(T)
-    const acfs = [
-      { name: 'ACF of r_t', x: lags, y: sim.acfR, slot: 0 },
-      { name: 'ACF of r_t²', x: lags, y: sim.acfR2, slot: 1 },
-      { name: '±1.96/√T', x: [1, MAX_LAG], y: [bound, bound], muted: true, dashed: true },
-      { name: '±1.96/√T', x: [1, MAX_LAG], y: [-bound, -bound], muted: true, dashed: true },
-    ] as const
-    return { returns, acfs, top }
-  }, [sim])
+  const band = useMemo(() => sim.s2.map((v) => 2 * Math.sqrt(v)), [sim])
+  const top = Math.max(4, Math.ceil(Math.max(...sim.r.map(Math.abs), ...band)))
+  const bound = 1.96 / Math.sqrt(T)
 
-  const p = state.persistence
+  const buildReturns = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'return r_t', x: TIME, y: sim.r, colour: t.tab0 },
+            { name: '±2σ_t', x: TIME, y: band, colour: t.tab1 },
+            { name: '±2σ_t', x: TIME, y: band.map((v) => -v), colour: t.tab1 },
+          ]),
+        ],
+        { figure: fig, x: { label: 't', limits: [1, T] }, y: { label: 'r_t', limits: [-top, top] } },
+      ),
+    [sim, band, top, t],
+  )
+  const acfTop = useHeldRange(fitRange([...sim.acfR, ...sim.acfR2, -0.2]))
+  const buildAcf = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'ACF of r_t', x: LAGS, y: sim.acfR, colour: t.tab0 },
+            { name: 'ACF of r_t²', x: LAGS, y: sim.acfR2, colour: t.tab1 },
+            {
+              name: '±1.96/√T',
+              x: [1, MAX_LAG, NaN, 1, MAX_LAG],
+              y: [bound, bound, NaN, -bound, -bound],
+              colour: t.muted,
+              dash: 'dashed',
+            },
+          ]),
+        ],
+        {
+          figure: fig,
+          x: { label: 'lag k', limits: [1, MAX_LAG] },
+          y: { label: 'autocorrelation', limits: [-0.2, acfTop[1]] },
+        },
+      ),
+    [sim, bound, t, acfTop],
+  )
+
+  const p = values.persistence
   const denom = 1 - p * p - 2 * alpha * alpha
   const kurtosis = denom > 0 ? formatNumber((3 * (1 - p * p)) / denom) : 'infinite'
   const halfLife = p > 0 ? formatNumber(Math.log(0.5) / Math.log(p)) : '0'
 
-  const xAxis = useAxis({ label: 't', range: [1, T] })
-  const yAxis = useAxis({ label: 'r_t', range: [-charts.top, charts.top] })
-  const xAxis2 = useAxis({ label: 'lag k', range: [1, MAX_LAG] })
-  const yAxis2 = useAxis({ label: 'autocorrelation', range: [-0.2, undefined], hold: 'union' })
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Simulating GARCH(1,1)"
-      state={state}
-      caption="Returns r_t = σ_t ε_t with σ_t² = ω + α r_{t−1}² + β σ_{t−1}² and Gaussian ε_t. ω is set to 1 − α − β so that the unconditional variance is 1 in every setting. The persistence α + β sets how long a burst of volatility lasts; α sets how sharply σ_t reacts to one large return. The lower panel shows the sample autocorrelation of the returns (near zero) and of the squared returns (positive and slowly decaying). At α = 0 the variance is constant and both autocorrelations vanish."
-
-      readouts={
+      controls={
         <>
-          <Readout label="α, β, ω" value={`${alpha.toFixed(2)}, ${beta.toFixed(3)}, ${omega.toFixed(3)}`} />
-          <Readout label="half-life of a variance shock" value={`${halfLife} steps`} />
-          <Readout label="kurtosis: theory" value={kurtosis} />
-          <Readout label="kurtosis: this sample" value={formatNumber(sim.kurtosis)} />
+          <NumberField
+            label="persistence α + β"
+            value={values.persistence}
+            onChange={(v) => set({ persistence: v })}
+            min={0}
+            max={0.995}
+            step={0.005}
+            format={(v) => v.toFixed(3)}
+          />
+          <NumberField
+            label="reaction α"
+            value={values.alphaParam}
+            onChange={(v) => set({ alphaParam: v })}
+            min={0}
+            max={0.3}
+            step={0.01}
+            format={(v) => v.toFixed(2)}
+          />
+          <NumberField
+            label="seed"
+            value={values.seed}
+            onChange={(v) => set({ seed: v })}
+            min={1}
+            max={30}
+            step={1}
+            integer
+          />
         </>
       }
+      readouts={[
+        { label: 'α, β, ω', value: `${alpha.toFixed(2)}, ${beta.toFixed(3)}, ${omega.toFixed(3)}` },
+        { label: 'half-life of a variance shock', value: `${halfLife} steps` },
+        { label: 'kurtosis: theory', value: kurtosis },
+        { label: 'kurtosis: this sample', value: formatNumber(sim.kurtosis) },
+      ]}
+      caption="Returns r_t = σ_t ε_t with σ_t² = ω + α r_{t−1}² + β σ_{t−1}² and Gaussian ε_t. ω is set to 1 − α − β so that the unconditional variance is 1 in every setting. The persistence α + β sets how long a burst of volatility lasts; α sets how sharply σ_t reacts to one large return. The lower panel shows the sample autocorrelation of the returns (near zero) and of the squared returns (positive and slowly decaying). At α = 0 the variance is constant and both autocorrelations vanish."
     >
       <div className="space-y-4">
-        <Plot x={xAxis} y={yAxis} height={240}>
-          <Curve {...charts.returns[0]} />
-          <Curve {...charts.returns[1]} />
-          <Curve {...charts.returns[2]} />
-        </Plot>
-        <Plot x={xAxis2} y={yAxis2} height={200}>
-          <Curve {...charts.acfs[0]} />
-          <Curve {...charts.acfs[1]} />
-          <Curve {...charts.acfs[2]} />
-          <Curve {...charts.acfs[3]} />
-        </Plot>
+        <ResponsiveChart aspect={plotAspect(240)} narrowAspect={1.8} build={buildReturns} />
+        <ResponsiveChart aspect={plotAspect(200)} narrowAspect={2} build={buildAcf} />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

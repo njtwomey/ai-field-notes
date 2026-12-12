@@ -1,210 +1,390 @@
 /**
- * Showcase: from noisy labelling functions to labels. `labellingFunctions` draws votes from functions with known
- * accuracies and coverages; aifn-methods `labelModelReport` runs majority vote, Dawid–Skene EM (every step) and the
- * data-programming label model on them in the worker. The page compares each method's estimate of every function's
- * accuracy with the truth, and the accuracy of the labels each method assigns.
+ * Showcase: from noisy labelling functions to labels. omai-engine's `labellingFunctions` draws votes from functions
+ * with known accuracies and coverages; `majorityVote`, Dawid–Skene EM (`dawidSkeneAlgorithm`, every step) and the
+ * data-programming label model (`labelModel`) run on them. The page compares each method's estimate of every
+ * function's accuracy with the truth, and the accuracy of the labels each method assigns.
  */
-import { useMemo, useState } from 'react'
-import { stream } from 'aifn-compute/foundation/random'
-import { toFlat } from 'aifn-compute/foundation/tensor'
-import { labellingFunctions } from 'aifn-methods/data/synthetic'
-import type { LabelModelReport } from 'aifn-methods/learning/weak-supervision'
-import { Player } from 'aifn-render/controls'
-import { ControlRow, Figure } from 'aifn-render/layout'
-import { call, float, int, row, useComputed, useFigureState } from 'aifn-render/state'
-import { formatValue } from '@lab/views'
-import { Curve, Handle, Plot, Plots, Points, Raster, Readout, useAxis } from 'aifn-render/viz'
+import { useCallback, useEffect, useMemo } from 'react'
+import { generate } from 'omai-engine/data'
+import { labellingFunctions } from 'omai-engine/datasets'
+import {
+  dawidSkeneAlgorithm,
+  labelModel,
+  labellingMatrixSummary,
+  majorityVote,
+  type DawidSkeneState,
+} from 'omai-engine/learn'
+import { keyFromPath, normal } from 'omai-engine/random'
+import { toFlat } from 'omai-engine/tensor'
+import { iterate } from 'omai-engine/trace'
+import { cartesian, heatmap, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import {
+  ControlPanel,
+  DraggableLine,
+  FigureFrame,
+  NumberField,
+  Player,
+  ResponsiveChart,
+  useParams,
+  usePlayback,
+  useTokens,
+} from 'omai-render/react'
+import type { Tokens } from 'omai-render/theme'
+import { useHeldRange } from '@lab/kit/plot/data'
+import { formatValue } from '@lab/views/format'
 
 const f3 = (v: number | undefined) =>
   v !== undefined && Number.isFinite(v) ? formatValue(Number(v.toPrecision(3))) : '—'
 const SHOWN = 60
 const EM_STEPS = 30
 const CLASS_NAMES = ['class 1', 'class 2', 'class 3', 'class 4']
+const classColour = (t: Tokens, c: number) => [t.tab0, t.tab1, t.tab2, t.tab3][c] ?? t.fg
+
+/** The share of labels equal to the truth; a tie (-1) counts one half. */
+function accuracyOf(labels: readonly number[], truth: readonly number[]): number {
+  let right = 0
+  for (let i = 0; i < truth.length; i++) right += labels[i] === -1 ? 0.5 : labels[i] === truth[i] ? 1 : 0
+  return right / Math.max(1, truth.length)
+}
+
+/** The most probable class of each row of an [n, k] posterior. */
+function argmaxRows(p: ArrayLike<number>, n: number, k: number): number[] {
+  return Array.from({ length: n }, (_, i) => {
+    let b = 0
+    for (let c = 1; c < k; c++) if ((p[i * k + c] ?? 0) > (p[i * k + b] ?? 0)) b = c
+    return b
+  })
+}
 
 export function LabelModelShowcase() {
-  const state = useFigureState({
-    data: row('1 · examples', {
-      n: int(600, { ge: 20, le: 5000, suggestions: [200, 600, 2000], label: 'examples' }),
-      classes: int(2, { ge: 2, le: 4, label: 'classes' }),
-      seed: int(1, { ge: 0, le: 9999, label: 'seed' }),
-    }),
-    functions: row('2 · labelling functions', {
-      functions: int(10, { ge: 2, le: 30, suggestions: [4, 10, 20], label: 'functions' }),
-      low: float(0.55, { ge: 0, le: 1, suggestions: [0.4, 0.55, 0.7], label: 'accuracy from' }),
-      high: float(0.95, { ge: 0, le: 1, suggestions: [0.8, 0.95, 0.99], label: 'accuracy to' }),
-      copies: int(0, { ge: 0, le: 10, suggestions: [0, 2, 4], label: 'copies of function 1' }),
-    }),
-  })
-  const { n, classes, seed } = state.data
-  const { functions, low, high, copies } = state.functions
-  const data = useMemo(
-    () =>
-      labellingFunctions(stream(seed), {
+  const t = useTokens()
+  const { values, set } = useParams({ n: 600, classes: 2, seed: 1, functions: 10, low: 0.55, high: 0.95, copies: 0 })
+  const { n, classes, seed, functions, low, high, copies } = values
+  const classIds = useMemo(() => Array.from({ length: classes }, (_, c) => c), [classes])
+  const data = useMemo(() => {
+    const g = generate(labellingFunctions, {
+      knobs: {
         n,
         classes,
         functions,
-        copies,
-        accuracy: [Math.min(low, high), Math.max(low, high)],
-      }),
-    [n, classes, seed, functions, copies, low, high],
-  )
-  const truth = useMemo(() => Array.from(toFlat(data.y)), [data])
-  const m = data.votes.shape[1]
-  const key = JSON.stringify([n, classes, seed, functions, copies, low, high])
-  const report = useComputed(
-    () =>
-      call<LabelModelReport>('applied/learning/weak-supervision/labelModelReport', data.votes, classes, truth, {
-        steps: EM_STEPS,
-      }),
-    [key],
-    {
-      mode: 'worker',
-      initial: null as { key: string; r: LabelModelReport } | null,
-      then: (r) => ({ key, r }),
-      cancelAfter: 2000,
-    },
-  )
-  const r = report.value?.key === key ? report.value.r : null
-  const [picked, setPicked] = useState<{ key: string; step: number } | null>(null)
-  const step = r ? Math.min(picked?.key === key ? picked.step : 0, r.frames.length - 1) : 0
-  const pick = (s: number) => setPicked({ key, step: Math.max(0, Math.round(s)) })
-  const frame = r?.frames[step]
-
-  // The first examples' votes as a raster (example × function), abstentions empty.
-  const votes = useMemo(() => {
-    const v = toFlat(data.votes)
-    return Array.from({ length: Math.min(SHOWN, n) }, (_, i) => Array.from({ length: m }, (_, j) => v[i * m + j]))
-  }, [data, n, m])
-  const argmax = (p: Float64Array) =>
-    Array.from({ length: n }, (_, i) => {
-      let b = 0
-      for (let k = 1; k < classes; k++) if (p[i * classes + k] > p[i * classes + b]) b = k
-      return b
+        minAccuracy: Math.min(low, high),
+        maxAccuracy: Math.max(low, high),
+        duplicates: copies,
+      },
+      key: keyFromPath(seed, 'lab-label-models'),
     })
-  const lmLabels = useMemo(() => (r ? argmax(r.labelModel) : null), [r]) // oxlint-disable-line react-hooks/exhaustive-deps
-  const xy = useMemo(
-    () => ({
-      x: Array.from({ length: n }, (_, i) => toFlat(data.x)[2 * i]),
-      y: Array.from({ length: n }, (_, i) => toFlat(data.x)[2 * i + 1]),
-    }),
-    [data, n],
-  )
-  const trueAcc = r ? r.empiricalAccuracy : []
+    const truth = Array.from(toFlat(g.data.y))
+    // Features for the picture only (the generator's features are the votes): class c around a point on a circle,
+    // neighbouring classes 3 standard deviations apart.
+    const radius = 1.5 / Math.sin(Math.PI / classes)
+    const z = toFlat(normal(keyFromPath(seed, 'lab-label-models-features'), [n, 2]))
+    const xy = truth.map((c, i) => [
+      radius * Math.cos((2 * Math.PI * c) / classes) + (z[2 * i] ?? 0),
+      radius * Math.sin((2 * Math.PI * c) / classes) + (z[2 * i + 1] ?? 0),
+    ])
+    return { votes: g.data.x, truth, xy }
+  }, [n, classes, seed, functions, copies, low, high])
+  const m = data.votes.shape[1] ?? 0
+  const report = useMemo(() => {
+    const { votes, truth } = data
+    const flat = toFlat(votes)
+    const states: DawidSkeneState[] = Array.from(
+      iterate(
+        dawidSkeneAlgorithm(votes, {
+          mode: 'full',
+          classes: classIds,
+          smoothing: 1e-3,
+          maxIter: EM_STEPS,
+          tol: 0,
+          mSteps: 1,
+        }),
+        { maxSteps: EM_STEPS },
+      ),
+      (s) => s.state,
+    )
+    // Dawid–Skene's accuracy of function j: its confusion diagonal, weighted by the posterior of the items it votes on.
+    const dsAccuracy = (s: DawidSkeneState) =>
+      Array.from({ length: m }, (_, j) => {
+        let num = 0
+        let den = 0
+        for (let i = 0; i < n; i++) {
+          if ((flat[i * m + j] ?? -1) < 0) continue
+          den++
+          for (let c = 0; c < classes; c++)
+            num += (s.posterior[i * classes + c] ?? 0) * (s.confusions[(j * classes + c) * classes + c] ?? 0)
+        }
+        return den > 0 ? num / den : NaN
+      })
+    const frames = states.map((s) => ({
+      step: s.iter,
+      accuracy: dsAccuracy(s),
+      labelAccuracy: accuracyOf(argmaxRows(s.posterior, n, classes), truth),
+      logLikelihood: s.logLikelihood,
+    }))
+    const fitted = labelModel({ classes: classIds }).fit({ x: votes })
+    const lmLabels = argmaxRows(fitted.posterior.flat(), n, classes)
+    return {
+      frames,
+      empiricalAccuracy: labellingMatrixSummary(votes, { classes: classIds, truth }).accuracy ?? [],
+      labelModelAccuracy: fitted.accuracies,
+      lmLabels,
+      accuracy: {
+        majority: accuracyOf(majorityVote(votes, { classes: classIds }).labels, truth),
+        dawidSkene: frames[frames.length - 1]?.labelAccuracy ?? NaN,
+        labelModel: accuracyOf(lmLabels, truth),
+      },
+    }
+  }, [data, classIds, classes, n, m])
+  const playback = usePlayback(report.frames.length, { fps: 60 })
+  const { pause, seek } = playback
+  useEffect(() => {
+    pause()
+    seek(0)
+  }, [report, pause, seek])
+  const step = Math.min(playback.frame, report.frames.length - 1)
+  const frame = report.frames[step]
+  const trueAcc = report.empiricalAccuracy
 
-  const ax = useAxis({ label: 'true accuracy of the function', range: [0, 1.02] })
-  const ay = useAxis({ label: 'estimated accuracy', range: [0, 1.02], equal: ax })
-  const fx = useAxis({ label: 'labelling function', range: [-0.5, m - 0.5], key: m, integer: true })
-  const ey = useAxis({ label: 'example', range: [-0.5, Math.min(SHOWN, n) - 0.5], key: n, integer: true })
-  const sx = useAxis({ label: 'Dawid–Skene EM step', range: [0, EM_STEPS], integer: true })
-  const sy = useAxis({ label: 'accuracy of the labels', hold: 'union', key })
-  const px = useAxis({ label: 'x₁', hold: 'union', key })
-  const py = useAxis({ label: 'x₂', hold: 'union', key, equal: px })
-  const pending = r ? undefined : 'fitting…'
+  const estimates = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([{ name: 'perfect estimate', x: [0, 1], y: [0, 1], colour: t.fg, dash: 'dashed', width: 1 }]),
+          points([
+            { name: 'label model', x: [...trueAcc], y: [...report.labelModelAccuracy], colour: t.tab2, size: 9 },
+            { name: `Dawid–Skene, step ${step}`, x: [...trueAcc], y: frame?.accuracy ?? [], colour: t.tab3, size: 9 },
+          ]),
+        ],
+        {
+          figure: fig,
+          aspect: 'equal',
+          title: 'estimated against true accuracy',
+          x: { label: 'true accuracy of the function', limits: [0, 1.02] },
+          y: { label: 'estimated accuracy', limits: [0, 1.02] },
+        },
+      ),
+    [t, trueAcc, report, frame, step],
+  )
+  // The first examples' votes, one cell per (example, function); 0 codes an abstention, c + 1 a vote for class c.
+  const shown = Math.min(SHOWN, n)
+  const votesChart = useCallback(
+    (fig: Figure) => {
+      const flat = toFlat(data.votes)
+      const z = Array.from({ length: shown }, (_, r) => {
+        const i = shown - 1 - r
+        return Array.from({ length: m }, (_, j) => (flat[i * m + j] ?? -1) + 1)
+      })
+      return cartesian(
+        [
+          heatmap(z, {
+            x: [0, Math.max(1, m - 1)],
+            y: [0, shown - 1],
+            smooth: 'cells',
+            ramp: [t.bg, ...classIds.map((c) => classColour(t, c))],
+            range: [0, classes],
+            colourBar: false,
+            cellText: (v) => (v === 0 ? 'abstained' : (CLASS_NAMES[v - 1] ?? '')),
+          }),
+        ],
+        {
+          figure: fig,
+          title: `votes of the first ${shown} examples`,
+          x: { label: 'labelling function', limits: [-0.5, m - 0.5], format: (v: number) => String(Math.round(v)) },
+          y: {
+            label: 'example',
+            limits: [-0.5, shown - 0.5],
+            format: (v: number) => String(shown - 1 - Math.round(v)),
+          },
+        },
+      )
+    },
+    [data, shown, m, t, classIds, classes],
+  )
+  const steps = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name: 'Dawid–Skene',
+              x: report.frames.map((f) => f.step),
+              y: report.frames.map((f) => f.labelAccuracy),
+              colour: t.tab3,
+            },
+            {
+              name: 'majority vote',
+              x: [0, EM_STEPS],
+              y: [report.accuracy.majority, report.accuracy.majority],
+              colour: t.tab0,
+              dash: 'dashed',
+            },
+            {
+              name: 'label model',
+              x: [0, EM_STEPS],
+              y: [report.accuracy.labelModel, report.accuracy.labelModel],
+              colour: t.tab2,
+              dash: 'dashed',
+            },
+          ]),
+        ],
+        {
+          figure: fig,
+          title: 'how good are the labels',
+          x: { label: 'Dawid–Skene EM step', limits: [0, EM_STEPS] },
+          y: { label: 'accuracy of the labels' },
+        },
+      ),
+    [report, t],
+  )
+  const fit = useMemo(() => {
+    const xs = data.xy.map((p) => p[0] ?? 0)
+    const ys = data.xy.map((p) => p[1] ?? 0)
+    return [Math.min(...xs, ...ys) - 0.5, Math.max(...xs, ...ys) + 0.5] as const
+  }, [data])
+  const box = useHeldRange(fit, JSON.stringify([classes, seed, n]))
+  const scatter = useCallback(
+    (fig: Figure) => {
+      const wrong = report.lmLabels.flatMap((l, i) => (l !== data.truth[i] ? [i] : []))
+      return cartesian(
+        [
+          points(
+            classIds.map((c) => {
+              const ids = report.lmLabels.flatMap((l, i) => (l === c ? [i] : []))
+              return {
+                name: `labelled ${CLASS_NAMES[c] ?? ''}`,
+                x: ids.map((i) => data.xy[i]?.[0] ?? NaN),
+                y: ids.map((i) => data.xy[i]?.[1] ?? NaN),
+                colour: classColour(t, c),
+                size: 6,
+              }
+            }),
+          ),
+          ...(wrong.length > 0
+            ? [
+                points([
+                  {
+                    name: 'wrong label',
+                    x: wrong.map((i) => data.xy[i]?.[0] ?? NaN),
+                    y: wrong.map((i) => data.xy[i]?.[1] ?? NaN),
+                    colour: t.fg,
+                    symbol: 'emptyCircle',
+                    size: 11,
+                  },
+                ]),
+              ]
+            : []),
+        ],
+        {
+          figure: fig,
+          aspect: 'equal',
+          title: 'the label model’s labels',
+          x: { label: 'x₁', limits: box },
+          y: { label: 'x₂', limits: box },
+        },
+      )
+    },
+    [report, data, classIds, t, box],
+  )
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Weak supervision: from noisy labelling functions to labels"
       purpose="No example has a label, yet the agreements between labelling functions reveal how accurate each one is; a label model that weighs each function by its estimated accuracy labels the data better than a majority vote."
-      state={state}
-      defaultSize="XL"
+      playback={playback}
       controls={
-        <ControlRow label="EM steps">
-          <Player
-            value={step}
-            onChange={pick}
-            count={r ? r.frames.length : 1}
-            label="step"
-            format={(i) => `step ${i}`}
-          />
-        </ControlRow>
+        <div className="flex w-full flex-col gap-3">
+          <ControlPanel title="1 · examples" columns={3}>
+            <NumberField
+              label="examples"
+              value={n}
+              onChange={(v) => set({ n: v })}
+              min={20}
+              max={5000}
+              integer
+              ladder={[200, 600, 2000]}
+            />
+            <NumberField
+              label="classes"
+              value={classes}
+              onChange={(v) => set({ classes: v })}
+              min={2}
+              max={4}
+              integer
+            />
+            <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={0} max={9999} integer />
+          </ControlPanel>
+          <ControlPanel title="2 · labelling functions" columns={4}>
+            <NumberField
+              label="functions"
+              value={functions}
+              onChange={(v) => set({ functions: v })}
+              min={2}
+              max={30}
+              integer
+              ladder={[4, 10, 20]}
+            />
+            <NumberField
+              label="accuracy from"
+              value={low}
+              onChange={(v) => set({ low: v })}
+              min={0}
+              max={1}
+              step={0.01}
+              ladder={[0.4, 0.55, 0.7]}
+            />
+            <NumberField
+              label="accuracy to"
+              value={high}
+              onChange={(v) => set({ high: v })}
+              min={0}
+              max={1}
+              step={0.01}
+              ladder={[0.8, 0.95, 0.99]}
+            />
+            <NumberField
+              label="copies of function 1"
+              value={copies}
+              onChange={(v) => set({ copies: v })}
+              min={0}
+              max={10}
+              integer
+              ladder={[0, 2, 4]}
+            />
+          </ControlPanel>
+          <Player controller={playback} stamp={(f) => `EM step ${f}`} />
+        </div>
       }
-      readouts={{
-        labels: (
-          <>
-            <Readout label="majority vote" value={f3(r?.accuracy.majority)} />
-            <Readout label="Dawid–Skene (final)" value={f3(r?.accuracy.dawidSkene)} />
-            <Readout label="label model" value={f3(r?.accuracy.labelModel)} />
-            <Readout label={`Dawid–Skene at step ${step}`} value={f3(frame?.labelAccuracy)} />
-            <Readout label="log-likelihood" value={f3(frame?.logLikelihood)} />
-            {!r && <Readout label="computing" value={<span aria-busy="true">in a worker…</span>} />}
-          </>
-        ),
-      }}
-      caption={
-        <>
-          aifn-methods <code>labellingFunctions</code>: {n} examples in {classes} Gaussian classes and {functions}{' '}
-          functions{copies ? ` plus ${copies} copies of function 1` : ''}, each voting with a coverage in [0.2, 0.8]
-          and, when it votes, right with an accuracy drawn from [{Math.min(low, high)}, {Math.max(low, high)}];{' '}
-          <code>labelModelReport</code> fits the models to the votes alone. Top left: each function&apos;s accuracy
-          estimated by the label model (fixed) and by Dawid–Skene at the EM step on the player, against its true
-          accuracy on the data; the diagonal is a perfect estimate. Top right: the votes of the first {SHOWN} examples
-          (colour: the class voted, empty: abstained). Bottom left: the accuracy of each method&apos;s labels against
-          the hidden truth, Dawid–Skene step by step; drag the step marker or play from step 0. Bottom right: the
-          examples coloured by the label model&apos;s label and shaped by their true class.
-          {copies
-            ? ' Copies break the label models’ assumption that functions err independently: they count one function several times.'
-            : ''}
-        </>
-      }
+      readouts={[
+        { label: 'majority vote', value: f3(report.accuracy.majority) },
+        { label: 'Dawid–Skene (final)', value: f3(report.accuracy.dawidSkene) },
+        { label: 'label model', value: f3(report.accuracy.labelModel) },
+        { label: `Dawid–Skene at step ${step}`, value: f3(frame?.labelAccuracy) },
+        { label: 'log-likelihood', value: f3(frame?.logLikelihood) },
+      ]}
+      caption={`omai-engine labellingFunctions: ${n} examples in ${classes} classes and ${functions} functions${copies ? ` plus ${copies} copies of function 1` : ''}, each voting with a coverage in [0.2, 0.8] and, when it votes, right with an accuracy drawn from [${Math.min(low, high)}, ${Math.max(low, high)}]. The models see the votes alone: majorityVote, dawidSkeneAlgorithm (full confusion matrices, stepped) and labelModel (accuracies from the agreement moments). Top left: each function's accuracy estimated by the label model (fixed) and by Dawid–Skene at the EM step on the player, against its accuracy on the data; the diagonal is a perfect estimate. Top right: the votes of the first ${shown} examples (colour: the class voted, blank: abstained). Bottom left: the accuracy of each method's labels against the hidden truth, Dawid–Skene step by step (ties count one half); drag the step marker or play from step 0. Bottom right: the examples (features drawn for the picture, one Gaussian per class) coloured by the label model's label, ringed where it is wrong.${copies ? ' Copies break the label models’ assumption that functions err independently: they count one function several times.' : ''}`}
     >
-      <Plots rows={2} cols={2} heights={[1, 1]}>
-        <Plot x={ax} y={ay} title={pending ?? 'estimated against true accuracy'}>
-          <Curve name="perfect estimate" x={[0, 1]} y={[0, 1]} emphasis dashed width={1} />
-          {r && <Points name="label model" x={trueAcc} y={r.labelModelAccuracy} slot={2} size={9} />}
-          {frame && <Points name={`Dawid–Skene, step ${step}`} x={trueAcc} y={frame.accuracy} slot={3} size={9} />}
-        </Plot>
-        <Plot x={fx} y={ey} title={`votes of the first ${Math.min(SHOWN, n)} examples`}>
-          <Raster
-            x={Array.from({ length: m }, (_, j) => j)}
-            y={Array.from({ length: Math.min(SHOWN, n) }, (_, i) => i)}
-            z={votes}
-            scale="categorical"
-            categoryNames={CLASS_NAMES.slice(0, classes)}
-          />
-        </Plot>
-        <Plot x={sx} y={sy} title={pending ?? 'how good are the labels'}>
-          {r && (
-            <Curve
-              name="Dawid–Skene"
-              x={r.frames.map((f) => f.step)}
-              y={r.frames.map((f) => f.labelAccuracy)}
-              slot={3}
+      <div className="grid gap-4 md:grid-cols-2">
+        <ResponsiveChart square build={estimates} />
+        <ResponsiveChart square build={votesChart} />
+        <ResponsiveChart
+          square
+          build={steps}
+          overlay={
+            <DraggableLine
+              axis="x"
+              value={step}
+              min={0}
+              max={EM_STEPS}
+              step={1}
+              label="EM step"
+              onChange={(v) => seek(Math.round(v))}
             />
-          )}
-          {r && (
-            <Curve
-              name="majority vote"
-              x={[0, EM_STEPS]}
-              y={[r.accuracy.majority, r.accuracy.majority]}
-              slot={0}
-              dashed
-            />
-          )}
-          {r && (
-            <Curve
-              name="label model"
-              x={[0, EM_STEPS]}
-              y={[r.accuracy.labelModel, r.accuracy.labelModel]}
-              slot={2}
-              dashed
-            />
-          )}
-          {r && <Handle kind="x" at={step} onDrag={pick} label={`step ${step}`} />}
-        </Plot>
-        <Plot x={px} y={py} title={pending ?? 'the label model’s labels'}>
-          {lmLabels && (
-            <Points
-              name="examples"
-              x={xy.x}
-              y={xy.y}
-              group={lmLabels}
-              groupNames={CLASS_NAMES.slice(0, classes).map((c) => `labelled ${c}`)}
-              shape={truth}
-              shapeNames={CLASS_NAMES.slice(0, classes).map((c) => `truly ${c}`)}
-              size={6}
-            />
-          )}
-        </Plot>
-      </Plots>
-    </Figure>
+          }
+        />
+        <ResponsiveChart square build={scatter} />
+      </div>
+    </FigureFrame>
   )
 }

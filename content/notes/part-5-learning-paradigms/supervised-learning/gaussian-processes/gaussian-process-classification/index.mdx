@@ -1,24 +1,25 @@
 ---
 title: Gaussian process classification
 kind: concept
-summary: Gaussian process classification puts a GP prior on a latent function $f$ and squashes it through a sigmoid to give class probabilities. The posterior over $f$ is not Gaussian, so it is approximated, by a Laplace approximation at its mode or by expectation propagation.
+summary: Gaussian process classification puts a GP prior on a latent function $f$ and squashes it through a sigmoid into class probabilities. The non-Gaussian posterior is approximated by a Gaussian at its mode (Laplace), by moment matching (EP) or by variational inference.
 tags: [gaussian-process, classification, bayesian, approximate-inference, worked-example]
 aliases: [GPC, GP classification, Laplace approximation for GP classification, Gaussian process classifier]
 requires: [gaussian-process, logistic-regression, laplace-approximation]
-related: [kernel-support-vector-machine, relevance-vector-machine, kullback-leibler-divergence]
-references: [rasmussen2006, williams1998, minka2001, kuss2005, mackay1992c]
+related: [non-gaussian-likelihood-gaussian-processes, kernel-support-vector-machine, relevance-vector-machine, kullback-leibler-divergence, variational-inference, expectation-propagation, sparse-gaussian-processes]
+references: [rasmussen2006, williams1998, minka2001, kuss2005, mackay1992c, nickisch2008, opper2009, hensman2015]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-11
 ---
 
+import { ApproximationComparison } from './ApproximationComparison'
 import { GpClassification } from './GpClassification'
 
 <Definition>
 Binary <Gloss name="gp">Gaussian process</Gloss> classification models labels $y_i \in \set{-1, +1}$ through a latent
 function $f \sim \GP(0, k)$ and a sigmoid likelihood, $p(y_i \mid f_i) = \sigma(y_i f_i)$ with $f_i = f(\xvec_i)$
 <Cite id="williams1998" />. Here $\sigma(z) = 1/(1 + e^{-z})$ is the logistic sigmoid, or the standard normal cdf $\Phi$
-for the probit model. The prediction for a new input is the class probability averaged over the posterior of the latent
-function,
+for the <NoteLink to="binomial-and-probit-regression">probit model</NoteLink>. The prediction for a new input is the
+class probability averaged over the posterior of the latent function,
 
 $$
 \bar\pi_* = p(y_* = +1 \mid \xvec_*, \yvec) = \int \sigma(f_*)\, p(f_* \mid \xvec_*, \yvec)\, df_*.
@@ -35,7 +36,8 @@ labels.
 With a Gaussian likelihood the posterior over the latent values would be Gaussian and exact. The sigmoid likelihood
 breaks conjugacy: the posterior $p(\fvec \mid \yvec) \propto p(\yvec \mid \fvec)\,\Gauss(\fvec \mid \zeros, \Kmat)$ has
 no closed form. Every practical method replaces it with a Gaussian $q(\fvec) = \Gauss(\fvec \mid \hat\fvec, \Sigmamat)$
-and then predicts as if it were exact.
+and then predicts as if it were exact. The same machinery serves any likelihood that factorises over data points, such
+as Poisson counts or heavy-tailed noise, as <NoteLink to="non-gaussian-likelihood-gaussian-processes" /> shows.
 
 <GpClassification />
 
@@ -153,10 +155,94 @@ from the current approximation, multiply in the exact likelihood factor, and cho
 Gaussian matches the mean and variance of that tilted distribution. For the probit likelihood the required moments are
 in closed form.
 
+For the probit likelihood the update has a closed form. Let the cavity distribution of site $i$, the approximation with
+site $i$ removed, be $\Gauss(f_i \mid \mu_{-i}, \sigma_{-i}^2)$, and let $z_i = y_i\mu_{-i}/\sqrt{1 + \sigma_{-i}^2}$.
+The tilted distribution $\Phi(y_i f_i)\,\Gauss(f_i \mid \mu_{-i}, \sigma_{-i}^2)$ has normaliser $\Phi(z_i)$, mean and
+variance
+
+$$
+\hat\mu_i = \mu_{-i} + \frac{y_i\sigma_{-i}^2\,\phi(z_i)}{\Phi(z_i)\sqrt{1 + \sigma_{-i}^2}}, \qquad
+\hat\sigma_i^2 = \sigma_{-i}^2 - \frac{\sigma_{-i}^4\,\phi(z_i)}{(1 + \sigma_{-i}^2)\,\Phi(z_i)}
+\paren{z_i + \frac{\phi(z_i)}{\Phi(z_i)}},
+$$
+
+where $\phi(z) = e^{-z^2/2}/\sqrt{2\pi}$ is the standard normal density <Cite id="rasmussen2006" />. The new site is
+the Gaussian that, multiplied by the cavity, gives exactly these moments.
+
 Where the Laplace approximation matches curvature at the mode, EP matches moments, which suits the skewed posteriors of
 classification. In a comparison on benchmark problems, EP gave predictive probabilities and marginal likelihoods much
 closer to <Gloss name="mcmc">Markov chain Monte Carlo</Gloss> than the Laplace approximation, which underestimates the
 latent mean <Cite id="kuss2005" />. EP costs a few times more and is not guaranteed to converge.
+
+## The variational approximation
+
+The <NoteLink to="variational-inference">variational</NoteLink> approximation chooses the Gaussian
+$q(\fvec) = \Gauss(\fvec \mid \mvec, \Smat)$ that maximises the <NoteLink to="evidence-lower-bound">evidence lower
+bound</NoteLink>
+
+$$
+\mathcal{L}(\mvec, \Smat) = \sum_{i=1}^{N} \expect_{q(f_i)}\brack{\ln p(y_i \mid f_i)} - \KL\paren{q(\fvec) \,\|\, \Gauss(\zeros, \Kmat)}
+\le \ln p(\yvec \mid \Xmat).
+$$
+
+Maximising $\mathcal{L}$ is the same as minimising
+$\KL(q(\fvec) \,\|\, p(\fvec \mid \yvec))$, since the gap between the bound and the log evidence is exactly that
+divergence. Each expectation involves only the one-dimensional marginal $q(f_i) = \Gauss(m_i, S_{ii})$, so it is a
+one-dimensional integral, computed by Gauss–Hermite quadrature. The <NoteLink to="kullback-leibler-divergence">KL
+divergence</NoteLink> between two Gaussians has a closed form. At the optimum the posterior precision has the same form
+as in the Laplace approximation, $\Smat^{-1} = \Kmat^{-1} + \Lambdamat$ with $\Lambdamat$ diagonal, so the free
+parameters reduce to $2N$ numbers <Cite id="opper2009" />.
+
+The variational approximation has two practical advantages. The bound is a true lower bound on the log evidence, so
+fitting hyperparameters to it never overstates the evidence. It also combines directly with inducing points: the
+stochastic variational GP replaces $q(\fvec)$ by a Gaussian over $M$ inducing values and optimises the same bound on
+minibatches <Cite id="hensman2015" />. This is how GP classifiers are fitted to large datasets today. See
+<NoteLink to="sparse-gaussian-processes" />.
+
+## Comparing the three approximations
+
+All three methods return a Gaussian over the latent values and predict through the same formulas. They differ in what
+the Gaussian is asked to match.
+
+| Method | Fits $q$ by | Typical error | Evidence estimate |
+| --- | --- | --- | --- |
+| Laplace | mode and curvature of $p(\fvec \mid \yvec)$ | mean too close to zero | second-order expansion, no guarantee |
+| EP | matching the moments of each tilted factor | smallest of the three | usually closest to the true value |
+| Variational | minimising $\KL(q \,\Vert\, p(\fvec \mid \yvec))$ | variance too small | a lower bound |
+
+### Worked example
+
+Take one training point with $y = +1$, prior variance $k(\xvec, \xvec) = 4$ and the probit likelihood. The exact
+posterior $p(f \mid y) \propto \Phi(f)\,\Gauss(f \mid 0, 4)$ is one-dimensional, so its moments can be computed by
+quadrature: mean $1.427$, variance $1.963$, evidence $p(y) = \Phi(0) = 0.5$ and $\ln p(y) = -0.693$.
+
+1. **Laplace.** The mode solves $\hat f = 4\,\phi(\hat f)/\Phi(\hat f)$, which gives $\hat f = 1.062$. The curvature
+   of $-\ln\Phi$ there is $W = 0.352$, so the variance is $(1/4 + 0.352)^{-1} = 1.661$. The approximate log evidence is
+   $-0.736$. The mean is 26% below the exact mean, because the posterior is skewed toward large $f$ and its mode lies
+   below its mean.
+2. **EP.** With one site, the cavity is the prior $\Gauss(0, 4)$ and $z = 0$. The tilted moments above give
+   $\hat\mu = 4 \times 0.399/(0.5\sqrt 5) = 1.427$ and $\hat\sigma^2 = 4 - 16 \times 0.798 \times 0.798/5 = 1.963$, the
+   exact moments, and the log evidence $\ln\Phi(0) = -0.693$, also exact. With one site EP is exact; with many sites it
+   is exact only for the moments of each site taken alone.
+3. **Variational.** Maximising the bound over $(m, s^2)$ gives $m = 1.418$ and $s^2 = 1.804$, with bound $-0.710$. The
+   mean is close to the exact one; the variance is 8% too small, as minimising $\KL(q \,\|\, p)$ tends to give.
+
+The predictive probability at the training input is $\Phi(\mu/\sqrt{1 + s^2})$: $0.742$ for Laplace, $0.797$ for EP,
+$0.802$ for the variational Gaussian, against the exact $0.795$. The plug-in value $\Phi(\hat f) = 0.856$ is the most
+overconfident.
+
+<ApproximationComparison />
+
+### Which to use
+
+On small and medium datasets EP is the most accurate of the three. A systematic comparison on benchmark data found
+EP's predictive probabilities and evidence closest to the Monte Carlo reference, and recommended it for binary GP
+classification <Cite id="nickisch2008" />. The Laplace approximation is the simplest and the
+fastest, and scikit-learn's classifier uses it. Its error matters most for well-separated classes, where it shrinks the
+latent mean toward zero and gives probabilities closer to $1/2$ than the data warrant. For large datasets, for
+hyperparameter fitting on minibatches and for likelihoods without closed-form moments, the variational approximation
+with inducing points is the standard choice <Cite id="hensman2015" />. All three fit the kernel by maximising their
+own evidence estimate, so the hyperparameters they choose differ slightly.
 
 ## Assumptions
 

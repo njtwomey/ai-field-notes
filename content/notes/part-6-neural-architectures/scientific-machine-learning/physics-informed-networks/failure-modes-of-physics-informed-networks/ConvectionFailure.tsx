@@ -1,25 +1,10 @@
-import { useMemo, useState } from 'react'
-import {
-  Curve,
-  Figure,
-  float,
-  int,
-  Player,
-  Plot,
-  Raster,
-  Readout,
-  slider,
-  toggle,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
-import {
-  convectionProblem,
-  pinnVariantRun,
-  type PinnVariantOptions,
-  type PinnVariantSnapshot,
-} from 'aifn-methods/neural/pinn'
-import { FixedHeight, pick, rowsOf, useSlicedRuns } from '../_shared/useSlicedRuns'
+import { useCallback, useMemo } from 'react'
+import { cartesian, heatmap, lines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, Player, ResponsiveChart, Toggle, useParams, useTokens } from 'omai-render/react'
+import { decades, divergingRamp, panel, stepStamp } from '../_shared/figure-helpers'
+import { convectionProblem, pinnVariantRun, type PinnSnapshot, type PinnVariantOptions } from '../_shared/pinn'
+import { pick, rowsOf, useCheckpointPlayback, useSlicedRuns } from '../_shared/useSlicedRuns'
 
 const PANEL = 230
 const TWO_PI = 2 * Math.PI
@@ -42,24 +27,24 @@ type Setup = {
  * grows, with Fourier-feature inputs, causal weights in time and a curriculum in β as switchable remedies.
  */
 export function ConvectionFailure() {
-  const state = useFigureState({
-    beta: slider(1, 50, 20, { step: 1, label: 'speed β' }),
-    fourier: toggle(false, 'Fourier-feature inputs'),
-    causal: toggle(false, 'causal weights in time'),
-    curriculum: toggle(false, 'curriculum in β'),
-    wide: toggle(false, 'wide network (32 units)'),
-    collocation: int(128, { ge: 32, le: 2048, suggestions: [128, 256, 512], label: 'collocation points' }),
-    adamSteps: int(300, { ge: 0, le: 10000, suggestions: [300, 1000, 3000], label: 'Adam steps' }),
-    rate: float(0.005, { ge: 1e-4, le: 0.1, suggestions: [0.001, 0.005, 0.02], label: 'Adam learning rate' }),
-    lbfgsSteps: int(100, { ge: 0, le: 2000, suggestions: [0, 100, 300, 1000], label: 'L-BFGS steps' }),
-    seed: int(0, { ge: 0, le: 999, label: 'seed' }),
+  const { values, set } = useParams({
+    beta: 20,
+    fourier: false as boolean,
+    causal: false as boolean,
+    curriculum: false as boolean,
+    wide: false as boolean,
+    collocation: 128,
+    adamSteps: 300,
+    rate: 0.005,
+    lbfgsSteps: 100,
+    seed: 0,
   })
-  const { beta, fourier, causal, curriculum, wide, collocation, adamSteps, rate, lbfgsSteps, seed } = state
+  const { beta, fourier, causal, curriculum, wide, collocation, adamSteps, rate, lbfgsSteps, seed } = values
   const setup = useMemo<Setup>(
     () => ({ beta, fourier, causal, curriculum, wide, collocation, adamSteps, rate, lbfgsSteps, seed }),
     [beta, fourier, causal, curriculum, wide, collocation, adamSteps, rate, lbfgsSteps, seed],
   )
-  const { snapshots, done } = useSlicedRuns<PinnVariantSnapshot>(setup, () => {
+  const { snapshots, done } = useSlicedRuns<PinnSnapshot>(setup, () => {
     const options: PinnVariantOptions = {
       hidden: setup.wide ? [32, 32] : [16, 16],
       collocation: setup.collocation,
@@ -76,10 +61,9 @@ export function ConvectionFailure() {
     return [pinnVariantRun(convectionProblem(setup.beta), options)]
   })
   const run = snapshots[0]
-  const count = Math.max(1, run?.length ?? 0)
-  const [pos, setPos] = useState({ setup, at: 0 })
-  const at = pos.setup === setup ? Math.min(pos.at, count - 1) : 0
-  const s = pick(run, at)
+  const playback = useCheckpointPlayback(setup, run?.length ?? 0)
+  const s = pick(run, playback.frame)
+  const t = useTokens()
 
   const view = useMemo(() => {
     if (!s || !s.solution) return null
@@ -96,80 +80,138 @@ export function ConvectionFailure() {
     }
   }, [s])
 
-  const xA = useAxis({ label: 'x', range: [0, TWO_PI] })
-  const tA = useAxis({ label: 't', range: [0, 1] })
-  const xB = useAxis({ label: 'x', range: [0, TWO_PI] })
-  const tB = useAxis({ label: 't', range: [0, 1] })
-  const sC = useAxis({ label: 'step', range: [0, Math.max(10, adamSteps + lbfgsSteps)] })
-  const eC = useAxis({ label: 'relative error', log: true, range: [1e-4, 10] })
-  const tD = useAxis({ label: 't', range: [0, 1] })
-  const rD = useAxis({ label: 'mean squared residual', log: true })
+  const map = useCallback(
+    (title: string, z: number[][] | undefined, label: string) => (fig: Figure) =>
+      cartesian(
+        view && z
+          ? [heatmap(z, { x: view.xs, y: view.ts, ramp: divergingRamp(t), centre: 0, range: [-1.2, 1.2], label })]
+          : [],
+        {
+          figure: fig,
+          title,
+          legend: false,
+          x: { label: 'x', limits: [0, TWO_PI] },
+          y: { label: 't', limits: [0, 1] },
+        },
+      ),
+    [view, t],
+  )
+  const exactMap = useMemo(() => map('exact u(x, t)', view?.exact, 'u'), [map, view])
+  const networkMap = useMemo(() => map('network u_θ(x, t)', view?.prediction, 'u_θ'), [map, view])
+  const errorChart = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        view ? [lines([{ name: 'relative error', x: view.steps, y: view.error, colour: t.tab0, width: 2.5 }])] : [],
+        {
+          figure: fig,
+          title: 'error against the exact solution',
+          legend: false,
+          x: { label: 'step', limits: [0, Math.max(10, adamSteps + lbfgsSteps)] },
+          y: { label: 'relative error', scale: 'log', limits: [1e-4, 10] },
+        },
+      ),
+    [view, adamSteps, lbfgsSteps, t],
+  )
+  const residualChart = useCallback(
+    (fig: Figure) =>
+      cartesian(view ? [lines([{ name: 'mean squared residual', x: view.ts, y: view.byTime, colour: t.tab0 }])] : [], {
+        figure: fig,
+        title: 'residual by time',
+        legend: false,
+        x: { label: 't', limits: [0, 1] },
+        y: { label: 'mean squared residual', scale: 'log', limits: decades(view?.byTime ?? []) },
+      }),
+    [view, t],
+  )
   const percent = (e?: number) => (e === undefined || !Number.isFinite(e) ? '…' : `${(100 * e).toFixed(1)}%`)
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Convection breaks a physics-informed network"
-      state={state}
-      defaultSize="XL"
-      hoverReadout={false}
-      caption={`The convection equation u_t + βu_x = 0 on [0, 2π] × [0, 1] from u(x, 0) = sin x, with the exact end values, whose solution sin(x − βt) is the initial wave moved at speed β. A network with two hidden layers of 16 tanh units (32 with the wide switch) is trained on the collocation points by Adam, then L-BFGS; the defaults take about two seconds, and the longer settings quoted in the text (wide, 256 points, 1000 Adam and 300 L-BFGS steps) about twenty. Move β to see the network fail as the wave crosses the domain more often. The switches add 16 random Fourier features of scale 2 to the inputs, causal weights exp(−10 · residual loss of the earlier time bins) over 16 bins, or a curriculum that raises β from 1 over the first 70% of the Adam steps. Top: the exact solution and the network, on one colour scale. Bottom left: the relative L2 error against the step. Bottom right: the network's mean squared residual at each time on the grid.`}
+      playback={playback}
+      caption={`The convection equation u_t + βu_x = 0 on [0, 2π] × [0, 1] from u(x, 0) = sin x, with the exact end values, whose solution sin(x − βt) is the initial wave moved at speed β. A network with two hidden layers of 16 tanh units (32 with the wide switch) is trained on the collocation points by Adam, then L-BFGS; the defaults take about four seconds, and the longer settings quoted in the text (wide, 256 points, 1000 Adam and 300 L-BFGS steps) about twenty-five seconds. Move β to see the network fail as the wave crosses the domain more often. The switches add 16 random Fourier features of scale 2 to the inputs, causal weights exp(−10 · residual loss of the earlier time bins) over 16 bins, or a curriculum that raises β from 1 over the first 70% of the Adam steps. Top: the exact solution and the network, on one colour scale. Bottom left: the relative L2 error against the step. Bottom right: the network's mean squared residual at each time on the grid.`}
       controls={
-        <Player
-          value={at}
-          onChange={(a) => setPos({ setup, at: a })}
-          count={count}
-          label="checkpoint"
-          format={(a) => {
-            const c = pick(run, a)
-            return c ? `step ${c.done} (${c.phase === 'adam' ? 'Adam' : 'L-BFGS'})` : 'step 0'
-          }}
-        />
+        <div className="flex w-full flex-col gap-3">
+          <div className="flex flex-wrap gap-3">
+            <NumberField
+              label="speed β"
+              value={beta}
+              onChange={(v) => set({ beta: v })}
+              min={1}
+              max={50}
+              step={1}
+              integer
+            />
+            <Toggle label="Fourier-feature inputs" value={fourier} onChange={(v) => set({ fourier: v })} />
+            <Toggle label="causal weights in time" value={causal} onChange={(v) => set({ causal: v })} />
+            <Toggle label="curriculum in β" value={curriculum} onChange={(v) => set({ curriculum: v })} />
+            <Toggle label="wide network (32 units)" value={wide} onChange={(v) => set({ wide: v })} />
+            <NumberField
+              label="collocation points"
+              value={collocation}
+              onChange={(v) => set({ collocation: v })}
+              min={32}
+              max={2048}
+              step={1}
+              integer
+              ladder={[128, 256, 512]}
+            />
+            <NumberField
+              label="Adam steps"
+              value={adamSteps}
+              onChange={(v) => set({ adamSteps: v })}
+              min={0}
+              max={10000}
+              step={1}
+              integer
+              ladder={[300, 1000, 3000]}
+            />
+            <NumberField
+              label="Adam learning rate"
+              value={rate}
+              onChange={(v) => set({ rate: v })}
+              min={1e-4}
+              max={0.1}
+              ladder={[0.001, 0.005, 0.02]}
+            />
+            <NumberField
+              label="L-BFGS steps"
+              value={lbfgsSteps}
+              onChange={(v) => set({ lbfgsSteps: v })}
+              min={0}
+              max={2000}
+              step={1}
+              integer
+              ladder={[0, 100, 300, 1000]}
+            />
+            <NumberField
+              label="seed"
+              value={seed}
+              onChange={(v) => set({ seed: v })}
+              min={0}
+              max={999}
+              step={1}
+              integer
+            />
+          </div>
+          <Player controller={playback} stamp={(a) => stepStamp(pick(run, a))} />
+        </div>
       }
-      readouts={
-        <>
-          <Readout label="step" value={s ? `${s.done}${done ? '' : ', training…'}` : '…'} />
-          <Readout label="relative error" value={percent(s?.error2.at(-1))} />
-          <Readout label="loss" value={s ? (s.loss.at(-1) ?? NaN).toExponential(2) : '…'} />
-          <Readout
-            label="smallest causal weight"
-            value={s?.causalWeights ? Math.min(...s.causalWeights).toFixed(3) : 'off'}
-          />
-        </>
-      }
+      readouts={[
+        { label: 'step', value: s ? `${s.done}${done ? '' : ', training…'}` : '…' },
+        { label: 'relative error', value: percent(s?.error2.at(-1)) },
+        { label: 'loss', value: s ? (s.loss.at(-1) ?? NaN).toExponential(2) : '…' },
+        { label: 'smallest causal weight', value: s?.causalWeights ? Math.min(...s.causalWeights).toFixed(3) : 'off' },
+      ]}
     >
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <FixedHeight height={PANEL}>
-          <Plot x={xA} y={tA} title="exact u(x, t)">
-            {view && (
-              <Raster x={view.xs} y={view.ts} z={view.exact} scale="diverging" range={[-1.2, 1.2]} valueLabel="u" />
-            )}
-          </Plot>
-        </FixedHeight>
-        <FixedHeight height={PANEL}>
-          <Plot x={xB} y={tB} title="network u_θ(x, t)">
-            {view && (
-              <Raster
-                x={view.xs}
-                y={view.ts}
-                z={view.prediction}
-                scale="diverging"
-                range={[-1.2, 1.2]}
-                valueLabel="u_θ"
-              />
-            )}
-          </Plot>
-        </FixedHeight>
-        <FixedHeight height={PANEL}>
-          <Plot x={sC} y={eC} title="error against the exact solution">
-            {view && <Curve name="relative error" x={view.steps} y={view.error} slot={0} emphasis />}
-          </Plot>
-        </FixedHeight>
-        <FixedHeight height={PANEL}>
-          <Plot x={tD} y={rD} title="residual by time">
-            {view && <Curve name="mean squared residual" x={view.ts} y={view.byTime} slot={0} />}
-          </Plot>
-        </FixedHeight>
+        <ResponsiveChart {...panel(PANEL)} build={exactMap} />
+        <ResponsiveChart {...panel(PANEL)} build={networkMap} />
+        <ResponsiveChart {...panel(PANEL)} build={errorChart} />
+        <ResponsiveChart {...panel(PANEL)} build={residualChart} />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

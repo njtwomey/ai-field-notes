@@ -1,101 +1,95 @@
-import { useMemo } from 'react'
-import {
-  Figure,
-  formatNumber,
-  int,
-  Plot,
-  Readout,
-  seriesLayers,
-  type SeriesSpec,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
-import { letters, minDist, paa, paaDistance, sax, saxBreakpoints, znorm } from '../_shared/tsc'
-import { normal, stream } from 'aifn-compute/foundation/random'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { Generator, keyFromPath } from 'omai-engine/random'
+import { paa, sax, saxMindist, zNormalize } from 'omai-engine/signal'
+import { cumsum } from 'omai-engine/tensor'
+import { fitRange, plotAspect, useHeldRange } from '../../_shared/figure-helpers'
 
 const N = 64
 
-function walk(seed: number) {
-  const g = stream(seed)
-  const x: number[] = []
-  let v = 0
-  for (let t = 0; t < N; t++) {
-    v += normal(g)
-    x.push(v)
-  }
-  return znorm(x)
-}
+/** A z-normalised Gaussian random walk of N steps. */
+const walk = (seed: number) => Array.from(zNormalize(cumsum(new Generator(keyFromPath(0, seed)).normal([N]))))
 
 /** A series step by step: z-normalise, average into w segments (PAA), and map each mean to a symbol by breakpoint. */
 export function SaxExplorer() {
-  const state = useFigureState({
-    w: int(8, { min: 2, max: 16, step: 1, label: 'segments w', format: (v) => String(v) }),
-    alphabet: int(4, { min: 2, max: 10, step: 1, label: 'alphabet size a', format: (v) => String(v) }),
-    seed: int(3, { min: 1, max: 30, step: 1, label: 'seed', format: (v) => String(v) }),
-  })
+  const t = useTokens()
+  const { values, set } = useParams({ w: 8, alphabet: 4, seed: 3 })
+  const { w, alphabet, seed } = values
 
   const r = useMemo(() => {
-    const x = walk(state.seed)
-    const y = walk(state.seed + 100)
-    const sx = sax(x, state.w, state.alphabet)
-    const sy = sax(y, state.w, state.alphabet)
-    const px = paa(x, state.w)
-    const py = paa(y, state.w)
+    const x = walk(seed)
+    const y = walk(seed + 100)
+    const sx = sax(x, w, alphabet)
+    const sy = sax(y, w, alphabet)
+    const px = paa(x, w)
+    const py = paa(y, w)
+    // PAA distance √(n/w) ‖p − q‖: never more than the Euclidean distance between the series.
+    const paaDist = Math.sqrt(N / w) * Math.sqrt(px.reduce((s, v, i) => s + (v - py[i]) ** 2, 0))
     const euclid = Math.sqrt(x.reduce((s, v, i) => s + (v - y[i]) ** 2, 0))
-    return {
-      x,
-      sx,
-      sy,
-      mind: minDist(sx.symbols, sy.symbols, N, state.alphabet),
-      paaDist: paaDistance(px, py, N),
-      euclid,
-      cuts: saxBreakpoints(state.alphabet),
-    }
-  }, [state.w, state.alphabet, state.seed])
+    return { x, px, sx, sy, mind: saxMindist(sx.symbols, sy.symbols, sx.breakpoints, N), paaDist, euclid }
+  }, [w, alphabet, seed])
 
-  // PAA as a step function: each segment's mean held across its time span.
-  const steps = r.sx.paa.flatMap((v, i) => {
-    const start = Math.round((i * N) / state.w)
-    const end = Math.round(((i + 1) * N) / state.w)
-    return [
-      [start, v],
-      [end, v],
-    ]
-  })
-  const series: SeriesSpec[] = [
-    { name: 'z-normalised series', type: 'line', x: r.x.map((_, i) => i), y: r.x, muted: true },
-    { name: 'PAA segment means', type: 'line', x: steps.map((p) => p[0]), y: steps.map((p) => p[1]), slot: 0 },
-    ...r.cuts.map((c): SeriesSpec => ({
-      name: 'breakpoints',
-      type: 'line',
-      x: [0, N],
-      y: [c, c],
-      dashed: true,
-      slot: 2,
-    })),
-  ]
+  // PAA as a step function: each segment's mean held across its time span (segments of N/w samples).
+  const steps = r.px.flatMap((v, i) => [
+    [(i * N) / w, v],
+    [((i + 1) * N) / w, v],
+  ])
+  const xRange = useHeldRange([0, N])
+  const yRange = useHeldRange(fitRange([...r.x, ...r.sx.breakpoints]))
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'z-normalised series', x: r.x.map((_, i) => i), y: r.x, colour: t.muted },
+            { name: 'PAA segment means', x: steps.map((p) => p[0]), y: steps.map((p) => p[1]), colour: t.tab0 },
+            ...r.sx.breakpoints.map((c) => ({
+              name: 'breakpoints',
+              x: [0, N],
+              y: [c, c],
+              colour: t.tab2,
+              dash: 'dashed' as const,
+            })),
+          ]),
+        ],
+        { figure: fig, x: { label: 't', limits: xRange }, y: { label: 'z', limits: yRange } },
+      ),
+    [r, steps, t, xRange, yRange],
+  )
 
-  const xAxis = useAxis({ label: 't', hold: 'union' })
-  const yAxis = useAxis({ label: 'z', hold: 'union' })
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="From a series to a word"
-      state={state}
-      caption="The series is z-normalised (grey), averaged over w segments of equal or near-equal length (PAA, blue steps), and each segment mean is mapped to a letter by the breakpoints (dashed) that cut the standard normal into a equally likely regions. The readouts compare a second random series with this one: the distance between their SAX words (MINDIST) never exceeds the distance between their PAA representations, which never exceeds the Euclidean distance between the series. That ordering is the lower-bounding property that makes SAX safe for search."
-
-      readouts={
+      controls={
         <>
-          <Readout label="SAX word" value={letters(r.sx.symbols)} />
-          <Readout label="second series' word" value={letters(r.sy.symbols)} />
-          <Readout label="MINDIST" value={formatNumber(r.mind)} />
-          <Readout label="PAA distance" value={formatNumber(r.paaDist)} />
-          <Readout label="Euclidean distance" value={formatNumber(r.euclid)} />
+          <NumberField label="segments w" value={w} onChange={(v) => set({ w: v })} min={2} max={16} step={1} integer />
+          <NumberField
+            label="alphabet size a"
+            value={alphabet}
+            onChange={(v) => set({ alphabet: v })}
+            min={2}
+            max={10}
+            step={1}
+            integer
+          />
+          <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={1} max={30} step={1} integer />
         </>
       }
+      readouts={[
+        { label: 'SAX word', value: r.sx.word },
+        { label: "second series' word", value: r.sy.word },
+        { label: 'MINDIST', value: formatNumber(r.mind) },
+        { label: 'PAA distance', value: formatNumber(r.paaDist) },
+        { label: 'Euclidean distance', value: formatNumber(r.euclid) },
+      ]}
+      caption="The series is z-normalised (grey), averaged over w segments of equal or near-equal length (PAA, blue steps), and each segment mean is mapped to a letter by the breakpoints (dashed) that cut the standard normal into a equally likely regions. The readouts compare a second random series with this one: the distance between their SAX words (MINDIST) never exceeds the distance between their PAA representations, which never exceeds the Euclidean distance between the series. That ordering is the lower-bounding property that makes SAX safe for search."
     >
-      <Plot x={xAxis} y={yAxis} height={300}>
-        {seriesLayers(series)}
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={plotAspect(300)} narrowAspect={1.6} build={build} />
+    </FigureFrame>
   )
 }

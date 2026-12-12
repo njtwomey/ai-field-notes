@@ -6,10 +6,10 @@ tags: [reinforcement-learning, markov-decision-processes, dynamic-programming, p
 aliases: [value iteration algorithm, Bellman backup iteration, asynchronous value iteration, Gauss–Seidel value iteration, prioritised sweeping]
 requires: [bellman-equations]
 partOf: [reinforcement-learning]
-related: [policy-iteration, q-learning]
-references: [bellman1957, puterman1994, sutton2018, bertsekas2017]
+related: [policy-iteration, generalised-policy-iteration, q-learning]
+references: [bellman1957, puterman1978, puterman1994, sutton2018, bertsekas2017]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-05
 ---
 
 import { GridworldPlanner } from '../_shared/GridworldPlanner'
@@ -124,6 +124,10 @@ and compares it with Q-learning and <Gloss name="sarsa" /> on the same problem.
   Bellman residual. Useful when rewards are sparse <Cite id="sutton2018" />.
 - **Q-value iteration.** Iterate the optimality equation for $q_*$. It needs a table of size
   $\abs{\Scal}\abs{\Acal}$, and its sampled version is <NoteLink to="q-learning">Q-learning</NoteLink>.
+- **Cheaper sweeps between improvements.** Modified policy iteration follows
+  each optimality sweep with $m - 1$ sweeps of the current greedy policy, each costing one backup per state instead of
+  $\abs{\Acal}$. Value iteration is the case $m = 1$ <Cite id="puterman1978" />.
+  <NoteLink to="generalised-policy-iteration">Generalised policy iteration</NoteLink> covers the whole family.
 - **Finite horizon.** With $H$ steps to go and $V_0$ the terminal reward, $H$ sweeps give the exact optimal
   time-dependent values and policies.
 

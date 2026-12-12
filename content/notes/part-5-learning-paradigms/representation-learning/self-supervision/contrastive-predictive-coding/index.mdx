@@ -2,27 +2,172 @@
 title: 'Contrastive predictive coding'
 kind: technique
 summary: 'Contrastive predictive coding encodes a sequence into latents, summarises the past in an autoregressive context vector, and trains it to pick the true latent $k$ steps ahead from negatives with the InfoNCE loss. The horizon $k$ decides which slow features the code keeps.'
-tags: [representation-learning, self-supervised-learning, contrastive-learning, sequence-models]
+tags: [representation-learning, self-supervised-learning, contrastive-learning, sequence-models, worked-example]
 aliases: ['CPC']
 requires: [contrastive-learning]
-related: [audio-and-speech-representations, time-series-representation-learning, mutual-information-maximisation]
-references: []
-status: stub
-updated: 2026-10-17
+related:
+  [
+    audio-and-speech-representations,
+    time-series-representation-learning,
+    mutual-information-maximisation,
+    noise-contrastive-estimation,
+    linear-prediction,
+    canonical-correlation-analysis,
+  ]
+references: [oord2018, gutmann2010, poole2019, henaff2020, baevski2020]
+status: draft
+updated: 2026-12-05
 ---
 
+import { CpcHorizon } from './CpcHorizon'
+
 <Definition>
-To be written.
+Contrastive predictive coding (CPC) learns representations of sequences by predicting the future in a latent space. An
+encoder maps each step $\xvec_t$ of the input to a latent $\zvec_t$, an autoregressive model
+summarises the latents up to time $t$ in a context vector $\cvec_t$, and for each horizon $k$ a critic scores how well a
+candidate latent fits $k$ steps after $\cvec_t$. The InfoNCE loss trains the critic to pick the true $\zvec_{t+k}$ out
+of $N$ candidates <Cite id="oord2018" />.
 </Definition>
 
 ## Problem
 
+A speech waveform at 16 kHz carries a phoneme every few tens of milliseconds, a speaker for seconds, and noise in every
+sample. A generative model of the next sample must spend most of its capacity on that local detail, and a likelihood
+over raw high-dimensional outputs is expensive to model. The information that downstream tasks need is shared over
+many time steps and is low-dimensional.
+
+CPC keeps the prediction and drops the reconstruction. It predicts the future in latent space and only has to tell the
+true future apart from other candidates. The objective rewards the information that the context and the future share.
+The further ahead the prediction, the less is shared, and what remains are slow features that span many steps, such as
+the phoneme or the speaker <Cite id="oord2018" />.
+
 ## Mechanism
+
+### Encoder, context and critic
+
+For audio, the encoder $g_\text{enc}$ is five strided one-dimensional convolutions with strides 5, 4, 2, 2 and 2, filter
+sizes 10, 8, 4, 4 and 4, and 512 channels, so it outputs one latent $\zvec_t$ per 160 samples, 10 ms of speech. The
+autoregressive model $g_\text{ar}$ is a
+<NoteLink to="gated-recurrent-unit">gated recurrent unit</NoteLink> with a 256-dimensional state, and its output at time
+$t$ is the context $\cvec_t$ <Cite id="oord2018" />.
+
+Each horizon $k$ has its own log-bilinear critic
+
+$$
+f_k(\xvec_{t+k}, \cvec_t) = \exp\paren{\zvec_{t+k}\transpose \Wmat_k \cvec_t},
+$$
+
+with a learned matrix $\Wmat_k$. The audio model predicts 12 steps ahead, 120 ms <Cite id="oord2018" />.
+
+### The InfoNCE loss
+
+For one context, the candidates are the true $\xvec_{t+k}$ and $N - 1$ negatives drawn from other sequences in the
+minibatch or other positions. The loss is the cross-entropy of picking the true one:
+
+$$
+\Lcal_N = -\expect\brack{\log \frac{f_k(\xvec_{t+k}, \cvec_t)}{\sum_{j=1}^{N} f_k(\xvec_j, \cvec_t)}}.
+$$
+
+The critic that minimises it is proportional to the <NoteLink to="density-ratio-estimation">density ratio</NoteLink>
+$p(\xvec_{t+k} \mid \cvec_t) / p(\xvec_{t+k})$, and the minimised loss bounds the
+<NoteLink to="mutual-information">mutual information</NoteLink> from below:
+
+$$
+I(\xvec_{t+k}; \cvec_t) \ge \log N - \Lcal_N .
+$$
+
+The bound tightens as $N$ grows <Cite id="oord2018" />, and it can never certify more than $\log N$ nats
+<Cite id="poole2019" />. The loss descends from
+<NoteLink to="noise-contrastive-estimation">noise-contrastive estimation</NoteLink>, which also learns a density ratio
+by classifying data against noise <Cite id="gutmann2010" />.
+<NoteLink to="contrastive-learning">Contrastive learning</NoteLink> covers the loss, and
+<NoteLink to="mutual-information-maximisation">mutual information maximisation</NoteLink> derives the bound.
+
+### The horizon
+
+The horizon sets what the context must keep. The figure computes the answer exactly for a linear-Gaussian signal. For
+jointly Gaussian variables, $\log p(\xvec_{t+k} \mid \cvec_t) - \log p(\xvec_{t+k})$ depends on the context only
+through the best <NoteLink to="linear-prediction">linear prediction</NoteLink> of $\xvec_{t+k}$. That prediction is the
+code that an optimal critic needs.
+
+<CpcHorizon />
+
+The default signal adds a slow component with coefficient $\phi_s = 0.98$, a fast one with $\phi_f = 0.7$ and twice
+the variance, and white noise. At $k = 1$ the last 16 values carry 0.40 nats about the next value, and 45% of what the
+code predicts is the slow component. At $k = 8$ they carry 0.07 nats, and 94% of the prediction is slow. At $k = 16$
+the share is 99.6%. A long horizon leaves the slow component as the only predictable part, and the code averages over
+the window to suppress the fast one.
+
+### Negatives
+
+The negatives decide what the code must distinguish. With negatives from other speakers, the speaker's voice alone
+separates the true future from many negatives. With negatives from the same speaker, only the content does. Phone
+classification from the learned features rose from 64.6% to 65.5% when the negatives came from the same speaker
+<Cite id="oord2018" />.
+
+### Images and results
+
+For images, CPC cuts a $256 \times 256$ image into a $7 \times 7$ grid of overlapping $64 \times 64$ patches, encodes
+each patch, and predicts the latents of patches up to five rows below from a context computed over the rows above. Its
+linear classifier on <Gloss name="imagenet" /> reached 48.7% <Cite id="oord2018" />. A later implementation with a
+larger encoder, <NoteLink to="layer-normalisation">layer normalisation</NoteLink> and patch-level augmentation produced
+state-of-the-art linear classification on ImageNet and image classifiers that need 2 to 5 times fewer labels
+<Cite id="henaff2020" />.
+
+On LibriSpeech, a linear classifier on CPC features reached 64.6% phone accuracy, against 39.7% for
+<Gloss name="mfcc" /> features and 74.6% for a fully supervised network. A classifier with one hidden layer reached
+72.5%. Speaker identification reached 97.4% <Cite id="oord2018" />.
+<NoteLink to="audio-and-speech-representations">wav2vec 2.0</NoteLink> carries the idea further: it masks spans of the
+latents and solves a contrastive task over quantised targets <Cite id="baevski2020" />.
 
 ## Worked example
 
+A signal $x_t = s_t + f_t$ is the sum of two independent autoregressive components with unit variance: slow
+$s_t = 0.9 s_{t-1} + \text{noise}$ and fast $f_t = 0.3 f_{t-1} + \text{noise}$. Suppose the context reveals $s_t$ and
+$f_t$ exactly.
+
+1. **Covariances.** An AR(1) component with coefficient $\phi$ and unit variance has autocorrelation $\phi^k$ at lag
+   $k$. So $\operatorname{cov}(x_{t+k}, s_t) = 0.9^k$ and $\operatorname{cov}(x_{t+k}, f_t) = 0.3^k$, and
+   $\var(x_t) = 2$.
+2. **One step ahead.** The best prediction is $0.9 s_t + 0.3 f_t$. It explains $0.81 + 0.09 = 0.90$ of the variance 2,
+   so the squared correlation is $R^2 = 0.45$ and the mutual information is $-\tfrac{1}{2} \log(1 - 0.45) = 0.299$
+   nats. The slow component supplies $0.81 / 0.90 = 90\%$ of the explained variance.
+3. **Five steps ahead.** The prediction is $0.590 s_t + 0.0024 f_t$. It explains $0.3487 + 0.0000059$ of the variance,
+   so $R^2 = 0.174$ and the mutual information is 0.096 nats. The slow component supplies 99.998% of what is explained.
+   The fast component no longer predicts anything.
+4. **One InfoNCE term.** For one context at $k = 1$, a critic gives the true future and three negatives the scores
+   $\zvec_j\transpose \Wmat_1 \cvec_t = (0.4, 0.3, 0.1, -0.2)$, true future first. The exponentials are 1.492, 1.350,
+   1.105 and 0.819, with sum 4.766. The true future gets probability $1.492 / 4.766 = 0.313$ and the loss is
+   $-\log 0.313 = 1.161$.
+5. **The bound.** If 1.161 were the mean loss over many contexts, the bound would certify
+   $\log 4 - 1.161 = 1.386 - 1.161 = 0.225$ nats, below the true 0.299 nats. With $N = 4$ candidates the bound can
+   never exceed $\log 4 = 1.386$ nats, whatever the critic.
+
 ## Cost
+
+- **Encoder.** The strided encoder runs once per input, and its cost is that of a convolutional network over the
+  waveform or image.
+- **Context.** The recurrent context network runs step by step along the sequence and does not parallelise over time.
+- **Critic.** Each context scores $N$ candidates at each of $K$ horizons, so a batch of $B$ sequences of $T$ latents
+  costs $B T K N$ bilinear products. Negatives drawn from the batch reuse latents that are already computed.
 
 ## Trade-offs
 
+- **Horizon.** Short horizons keep fast, local information and give a large, easy signal. Long horizons keep slow
+  information and give a small one. CPC sums the losses over several horizons.
+- **Number of negatives.** More negatives tighten the bound and raise the ceiling $\log N$, at linear cost.
+- **Views from time.** The past and the future of one sequence are the two views, so CPC needs no hand-designed
+  augmentation on audio. On images it splits one image into patches, and the split acts as the augmentation.
+- **Latent prediction or reconstruction.** Predicting latents avoids modelling the noise in every sample, but the
+  latents can collapse onto easy cues that tell the true future from the negatives.
+
 ## Pitfalls
+
+- **Leaking the future.** Any path from $\xvec_{t+k}$ into $\cvec_t$, such as a bidirectional layer or normalisation
+  statistics computed over the whole sequence, solves the task without learning.
+- **Easy negatives.** Negatives that differ from the true future in an obvious way, such as another recording channel
+  or another speaker, teach the code that cue and little else.
+- **Overlapping patches.** When neighbouring image patches share pixels, predicting the next patch can be solved from
+  the shared pixels. The horizon must reach past the overlap.
+- **Reading the loss as information.** $\log N - \Lcal_N$ is a lower bound that saturates at $\log N$. A loss near zero
+  means that the bound has reached its ceiling, not that the mutual information equals $\log N$.

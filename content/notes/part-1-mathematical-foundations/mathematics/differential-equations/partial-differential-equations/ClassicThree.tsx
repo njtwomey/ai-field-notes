@@ -1,19 +1,19 @@
-import { useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
+import { cartesian, heatmap, lines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import palette from '@design/palette.json'
 import {
-  choice,
-  Curve,
-  Figure,
-  float,
-  formatNumber,
-  Handle,
-  Plot,
-  Raster,
-  Readout,
-  slider,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
-import { linspace, toFlat } from 'aifn-compute/foundation/tensor'
+  Choice,
+  DraggableLine,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { trapezoid } from 'omai-engine/numerics/quadrature'
+import { item, linspace, toFlat } from 'omai-engine/tensor'
 
 type Equation = 'heat' | 'wave' | 'laplace'
 const MODES = 80
@@ -24,15 +24,21 @@ const GRID = toFlat(linspace(0, 1, 51))
 
 const bump = (c: number) => (x: number) => Math.exp(-((x - c) ** 2) / (2 * WIDTH * WIDTH))
 
-/** Sine-series coefficients bₙ = 2∫₀¹ g(x) sin(nπx) dx, by the trapezoid rule on a fine grid. */
+/** Sine-series coefficients bₙ = 2∫₀¹ g(x) sin(nπx) dx, by omai-engine's trapezoid rule on a fine grid. */
 function sineCoefficients(g: (x: number) => number): number[] {
   const xs = toFlat(linspace(0, 1, 1001))
-  const h = xs[1] - xs[0]
+  const gs = xs.map(g)
   return Array.from({ length: MODES }, (_, k) => {
     const n = k + 1
-    let s = 0
-    for (let i = 1; i < xs.length - 1; i++) s += g(xs[i]) * Math.sin(n * Math.PI * xs[i])
-    return 2 * h * s
+    return (
+      2 *
+      item(
+        trapezoid(
+          xs.map((x, i) => gs[i] * Math.sin(n * Math.PI * x)),
+          { x: xs },
+        ),
+      )
+    )
   })
 }
 
@@ -40,21 +46,16 @@ function sineCoefficients(g: (x: number) => number): number[] {
 const sinhRatio = (n: number, y: number) =>
   (Math.exp(n * Math.PI * (y - 1)) - Math.exp(-n * Math.PI * (y + 1))) / (1 - Math.exp(-2 * n * Math.PI))
 
+const EQUATIONS: { value: Equation; label: string }[] = [
+  { value: 'heat', label: 'heat' },
+  { value: 'wave', label: 'wave' },
+  { value: 'laplace', label: 'Laplace' },
+]
+
 export function ClassicThree() {
-  const state = useFigureState({
-    equation: choice<Equation>(
-      [
-        { value: 'heat', label: 'heat' },
-        { value: 'wave', label: 'wave' },
-        { value: 'laplace', label: 'Laplace' },
-      ],
-      'heat',
-      { label: 'equation' },
-    ),
-    centre: float(0.35, { min: 0.1, max: 0.9, step: 0.01, label: 'bump position' }),
-    time: slider(0, 2, 0.3, { step: 0.05, label: 'time t', when: (v) => v.equation !== 'laplace' }),
-  })
-  const { centre, equation, time, set } = state
+  const tk = useTokens()
+  const { values, set } = useParams({ equation: 'heat' as Equation, centre: 0.35, time: 0.3 })
+  const { centre, equation, time } = values
   const b = useMemo(() => sineCoefficients(bump(centre)), [centre])
 
   const initial = useMemo(() => X.map(bump(centre)), [centre])
@@ -79,22 +80,37 @@ export function ClassicThree() {
     return z
   }, [b, equation])
 
-  const series = useMemo(
-    () =>
-      [
-        { name: 'initial shape', x: X, y: initial, muted: true, dashed: true },
-        {
-          name: equation === 'heat' ? 'temperature u(x, t)' : 'displacement u(x, t)',
-          x: X,
-          y: profile,
-          slot: 0,
-        },
-      ] as const,
-    [initial, profile, equation],
+  const buildProfile = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'initial shape', x: X, y: initial, colour: tk.muted, dash: 'dashed' },
+            {
+              name: equation === 'heat' ? 'temperature u(x, t)' : 'displacement u(x, t)',
+              x: X,
+              y: profile,
+              colour: tk.tab0,
+            },
+          ]),
+        ],
+        { figure: fig, x: { label: 'x', limits: [0, 1] }, y: { label: 'u', limits: [-1.1, 1.1] } },
+      ),
+    [initial, profile, equation, tk],
   )
-  const handles = useMemo<Handle[]>(
-    () => [{ kind: 'x', at: centre, label: 'bump', onDrag: (v: number) => set('centre', v) }],
-    [centre, set],
+  const buildLaplace = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        laplace === null
+          ? []
+          : [heatmap(laplace, { x: GRID, y: GRID, ramp: palette.sequential, range: [0, 1], label: 'u' })],
+        { figure: fig, x: { label: 'x', limits: [0, 1] }, y: { label: 'y', limits: [0, 1] } },
+      ),
+    [laplace],
+  )
+  const setCentre = useCallback((v: number) => set({ centre: v }), [set])
+  const handle = (
+    <DraggableLine axis="x" value={centre} onChange={setCentre} min={0.1} max={0.9} step={0.01} label="bump" />
   )
 
   const area = profile.length ? profile.reduce((s, v) => s + v, 0) * (X[1] - X[0]) : 0
@@ -105,43 +121,35 @@ export function ClassicThree() {
       'Laplace equation uₓₓ + u_yy = 0 on the unit square: the top edge holds the bump and the other edges are held at 0. There is no time; u is the steady temperature. The bump fades smoothly into the interior, and every interior value is the average of its surroundings.',
   }
 
-  const xAxis = useAxis({ label: 'x' })
-  const yAxis = useAxis({ label: 'y' })
-  const xAxis2 = useAxis({ label: 'x', range: [0, 1] })
-  const yAxis2 = useAxis({ label: 'u', range: [-1.1, 1.1] })
   return (
-    <Figure
+    <FigureFrame
       title="The heat, wave and Laplace equations"
-      state={state}
-      caption={`${captions[equation]} Drag the vertical line or use the slider to move the bump.`}
-
-      readouts={
-        equation === 'laplace' ? (
-          <Readout label="u at the centre (0.5, 0.5)" value={formatNumber(laplace ? laplace[25][25] : 0)} />
-        ) : (
-          <>
-            <Readout label="max u" value={formatNumber(Math.max(...profile))} />
-            <Readout label="∫ u dx" value={formatNumber(area)} />
-          </>
-        )
+      width="fill"
+      height="auto"
+      controls={
+        <>
+          <Choice label="equation" value={equation} options={EQUATIONS} onChange={(v) => set({ equation: v })} />
+          <NumberField label="bump position" value={centre} onChange={setCentre} min={0.1} max={0.9} step={0.01} />
+          {equation !== 'laplace' && (
+            <NumberField label="time t" value={time} onChange={(v) => set({ time: v })} min={0} max={2} step={0.05} />
+          )}
+        </>
       }
+      readouts={
+        equation === 'laplace'
+          ? [{ label: 'u at the centre (0.5, 0.5)', value: formatNumber(laplace ? laplace[25][25] : 0) }]
+          : [
+              { label: 'max u', value: formatNumber(Math.max(...profile)) },
+              { label: '∫ u dx', value: formatNumber(area) },
+            ]
+      }
+      caption={`${captions[equation]} Drag the vertical line or use the slider to move the bump.`}
     >
       {equation === 'laplace' && laplace ? (
-        <Plot x={xAxis} y={yAxis} height={380}>
-          <Raster x={GRID} y={GRID} z={laplace} scale={'sequential'} range={[0, 1]} valueLabel={'u'} />
-          {(handles ?? []).map((h, i) => (
-            <Handle key={i} {...h} />
-          ))}
-        </Plot>
+        <ResponsiveChart aspect={1.9} narrowAspect={1.1} build={buildLaplace} overlay={handle} />
       ) : (
-        <Plot x={xAxis2} y={yAxis2} height={300}>
-          <Curve {...series[0]} />
-          <Curve {...series[1]} />
-          {(handles ?? []).map((h, i) => (
-            <Handle key={i} {...h} />
-          ))}
-        </Plot>
+        <ResponsiveChart aspect={2.4} narrowAspect={1.3} build={buildProfile} overlay={handle} />
       )}
-    </Figure>
+    </FigureFrame>
   )
 }

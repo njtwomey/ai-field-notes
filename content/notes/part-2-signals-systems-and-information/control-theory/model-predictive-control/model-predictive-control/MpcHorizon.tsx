@@ -1,17 +1,10 @@
-import { useMemo } from 'react'
-import {
-  Curve,
-  Figure,
-  float,
-  formatNumber,
-  int,
-  Plot,
-  Readout,
-  Segments,
-  setting,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
+import { useCallback, useMemo, useState } from 'react'
+import { cartesian, lines } from 'omai-render/charts'
+import { extentOf, type Figure, niceRange, padRange, type Range, unionRange } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Toggle, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { boxQp } from 'omai-engine/optim'
+import { toFlat } from 'omai-engine/tensor'
 import { dlqr, type Mat } from '../../_shared/control'
 
 const H = 0.2
@@ -64,34 +57,20 @@ function condense(n: number, terminal: boolean) {
   return { Hm, F }
 }
 
-/** Box-constrained QP by cyclic coordinate descent, which is exact per coordinate and converges for H ≻ 0. */
-function solveBoxQp(Hm: number[][], f: number[], umax: number, warm: number[]): number[] {
-  const u = [...warm]
-  for (let sweep = 0; sweep < 300; sweep++) {
-    let change = 0
-    for (let i = 0; i < u.length; i++) {
-      let g = f[i]
-      for (let j = 0; j < u.length; j++) if (j !== i) g += Hm[i][j] * u[j]
-      const next = Math.max(-umax, Math.min(umax, -g / Hm[i][i]))
-      change = Math.max(change, Math.abs(next - u[i]))
-      u[i] = next
-    }
-    if (change < 1e-9) break
-  }
-  return u
-}
-
 function runMpc(n: number, umax: number, terminal: boolean) {
   const { Hm, F } = condense(n, terminal)
   let x = [...X0]
   let warm = new Array(n).fill(0)
+  const lower = new Array(n).fill(-umax)
+  const upper = new Array(n).fill(umax)
   const pos: number[] = []
   const u: number[] = []
   const plans: number[][] = []
   let cost = 0
   for (let k = 0; k < STEPS; k++) {
     const f = F.map((row) => row[0] * x[0] + row[1] * x[1])
-    const plan = solveBoxQp(Hm, f, umax, warm)
+    // The box-constrained QP min ½UᵀHU + fᵀU, |U| ≤ umax, warm-started from the shifted previous plan.
+    const plan = toFlat(boxQp(Hm, f, lower, upper, { x0: warm }).x)
     // The predicted positions of this plan, for the "plan at step k" overlay.
     let xp = [...x]
     plans.push([x[0], ...plan.map((v) => (xp = step(xp, v))[0])])
@@ -123,71 +102,121 @@ function runSaturatedLqr(umax: number) {
 
 const T = Array.from({ length: STEPS + 1 }, (_, k) => k * H)
 
+/** An axis range that grows to cover each new fit of the data and never shrinks, so the axis holds still. */
+function useHeldRange(fit: Range): Range {
+  const [held, setHeld] = useState<Range>(fit)
+  const next = unionRange([held, fit]) ?? fit
+  if (next[0] !== held[0] || next[1] !== held[1]) setHeld(next)
+  return next
+}
+
 export function MpcHorizon() {
-  const state = useFigureState({
-    horizon: int(3, { min: 1, max: 30, step: 1, label: 'horizon N (steps)', format: (v) => String(v) }),
-    umax: float(1, { min: 0.25, max: 3, step: 0.05, label: 'input limit u_max' }),
-    terminal: setting(true, 'terminal cost xᵀPx'),
-    at: float(0, { min: 0, max: STEPS - 1, step: 1, label: 'show plan at step k', format: (v) => String(v) }),
-  })
+  const tokens = useTokens()
+  const { values, set } = useParams({ horizon: 3, umax: 1, terminal: true as boolean, at: 0 })
 
   const mpc = useMemo(
-    () => runMpc(state.horizon, state.umax, state.terminal),
-    [state.horizon, state.umax, state.terminal],
+    () => runMpc(values.horizon, values.umax, values.terminal),
+    [values.horizon, values.umax, values.terminal],
   )
-  const sat = useMemo(() => runSaturatedLqr(state.umax), [state.umax])
+  const sat = useMemo(() => runSaturatedLqr(values.umax), [values.umax])
 
-  const k = state.at
+  const k = values.at
   const plan = mpc.plans[k]
-  const position = [
-    { name: 'target', x: [0, STEPS * H], y: [0, 0], muted: true },
-    { name: 'MPC', x: T, y: mpc.pos, slot: 0 },
-    { name: 'saturated LQR', x: T, y: sat.pos, slot: 1, dashed: true },
-    { name: `plan made at step k`, x: plan.map((_, j) => (k + j) * H), y: plan, slot: 2 },
-  ] as const
-  const input = [
-    { name: 'MPC input', x: T.slice(0, STEPS), y: mpc.u, slot: 0 },
-    { name: 'saturated LQR input', x: T.slice(0, STEPS), y: sat.u, slot: 1, dashed: true },
-  ] as const
   const overshoot = Math.max(0, ...mpc.pos)
 
-  const xAxis = useAxis({ label: 'time t (s)', range: [0, STEPS * H] })
-  const yAxis = useAxis({ label: 'position', range: [-6, 5] })
-  const xAxis2 = useAxis({ label: 'time t (s)', range: [0, STEPS * H] })
-  const yAxis2 = useAxis({ label: 'input u', hold: 'union' })
-  return (
-    <Figure
-      title="Receding horizon with an input limit"
-      state={state}
-      caption="A unit mass starts at position −5, at rest, and must be brought to 0 with a force limited to |u| ≤ u_max; sample time 0.2 s, stage cost position² + 0.01·u². At every step MPC solves a quadratic program over the next N inputs, applies the first, and re-plans. The coloured segment is the plan made at step k: the controller only ever executes its first move. The dashed curve clips the unconstrained LQR input at the limit instead, and overshoots because it does not know the limit is coming. Short horizons without a terminal cost can fail to converge at all; the terminal cost xᵀPx from the LQR makes even N = 1 behave like saturated LQR, and a longer horizon lets the controller brake in time."
+  const buildPosition = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'target', x: [0, STEPS * H], y: [0, 0], colour: tokens.muted },
+            { name: 'MPC', x: T, y: mpc.pos, colour: tokens.tab0 },
+            { name: 'saturated LQR', x: T, y: sat.pos, colour: tokens.tab1, dash: 'dashed' },
+            { name: 'plan made at step k', x: plan.map((_, j) => (k + j) * H), y: plan, colour: tokens.tab2 },
+          ]),
+        ],
+        {
+          figure: fig,
+          x: { label: 'time t (s)', limits: [0, STEPS * H] },
+          y: { label: 'position', limits: [-6, 5] },
+        },
+      ),
+    [mpc, sat, plan, k, tokens],
+  )
+  const uRange = useHeldRange(niceRange(padRange(extentOf([...mpc.u, ...sat.u]) ?? [0, 1], 0.04)))
+  const buildInput = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'MPC input', x: T.slice(0, STEPS), y: mpc.u, colour: tokens.tab0 },
+            { name: 'saturated LQR input', x: T.slice(0, STEPS), y: sat.u, colour: tokens.tab1, dash: 'dashed' },
+            // The input limits ±u_max, as one broken line without a legend entry.
+            {
+              x: [0, STEPS * H, NaN, 0, STEPS * H],
+              y: [values.umax, values.umax, NaN, -values.umax, -values.umax],
+              colour: tokens.muted,
+              width: 1,
+            },
+          ]),
+        ],
+        {
+          figure: fig,
+          x: { label: 'time t (s)', limits: [0, STEPS * H] },
+          y: { label: 'input u', limits: uRange },
+        },
+      ),
+    [mpc, sat, values.umax, uRange, tokens],
+  )
 
-      readouts={
+  return (
+    <FigureFrame
+      width="fill"
+      height="auto"
+      title="Receding horizon with an input limit"
+      caption="A unit mass starts at position −5, at rest, and must be brought to 0 with a force limited to |u| ≤ u_max; sample time 0.2 s, stage cost position² + 0.01·u². At every step MPC solves a quadratic program over the next N inputs, applies the first, and re-plans. The coloured segment is the plan made at step k: the controller only ever executes its first move. The dashed curve clips the unconstrained LQR input at the limit instead, and overshoots because it does not know the limit is coming. Short horizons without a terminal cost can fail to converge at all; the terminal cost xᵀPx from the LQR makes even N = 1 behave like saturated LQR, and a longer horizon lets the controller brake in time."
+      controls={
         <>
-          <Readout label="cost, MPC" value={formatNumber(mpc.cost)} />
-          <Readout label="cost, saturated LQR" value={formatNumber(sat.cost)} />
-          <Readout label="MPC overshoot past 0" value={formatNumber(overshoot)} />
-          <Readout label="final position (12 s)" value={formatNumber(mpc.pos[STEPS])} />
+          <NumberField
+            label="horizon N (steps)"
+            value={values.horizon}
+            onChange={(v) => set({ horizon: v })}
+            min={1}
+            max={30}
+            step={1}
+            integer
+          />
+          <NumberField
+            label="input limit u_max"
+            value={values.umax}
+            onChange={(v) => set({ umax: v })}
+            min={0.25}
+            max={3}
+            step={0.05}
+          />
+          <Toggle label="terminal cost xᵀPx" value={values.terminal} onChange={(v) => set({ terminal: v })} />
+          <NumberField
+            label="show plan at step k"
+            value={values.at}
+            onChange={(v) => set({ at: v })}
+            min={0}
+            max={STEPS - 1}
+            step={1}
+            integer
+          />
         </>
       }
+      readouts={[
+        { label: 'cost, MPC', value: formatNumber(mpc.cost) },
+        { label: 'cost, saturated LQR', value: formatNumber(sat.cost) },
+        { label: 'MPC overshoot past 0', value: formatNumber(overshoot) },
+        { label: 'final position (12 s)', value: formatNumber(mpc.pos[STEPS]) },
+      ]}
     >
-      <div className="space-y-2">
-        <Plot x={xAxis} y={yAxis} height={260}>
-          <Curve {...position[0]} />
-          <Curve {...position[1]} />
-          <Curve {...position[2]} />
-          <Curve {...position[3]} />
-        </Plot>
-        <Plot x={xAxis2} y={yAxis2} height={180}>
-          <Curve {...input[0]} />
-          <Curve {...input[1]} />
-          <Segments
-            segments={[
-              { from: [0, state.umax], to: [STEPS * H, state.umax] },
-              { from: [0, -state.umax], to: [STEPS * H, -state.umax] },
-            ]}
-          />
-        </Plot>
+      <div className="flex flex-col gap-2">
+        <ResponsiveChart aspect={720 / 260} narrowAspect={1.6} build={buildPosition} />
+        <ResponsiveChart aspect={720 / 180} narrowAspect={2.2} build={buildInput} />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

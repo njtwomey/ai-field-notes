@@ -1,79 +1,113 @@
-import { useMemo } from 'react'
-import {
-  Figure,
-  formatNumber,
-  int,
-  Plot,
-  Points,
-  Readout,
-  type Segment,
-  Segments,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
-import { classicalMds, geodesics, knnEdges, spiral } from './isomap'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { classicalMds } from 'omai-engine/manifold'
+import { pearson } from 'omai-engine/stats'
+import { fitRange, segmentCurve, useHeldRange } from '../../_shared/charts'
+import { componentCount, graphDistances, neighbourGraph } from '../_shared/graphs'
+import { swissRollSample } from '../_shared/rolls'
 
-const N = 100
-/** An edge that skips more than this fraction of the spiral jumps between turns: a short circuit. */
-const SHORT_CIRCUIT = 0.15
+const N = 200
+/** An edge whose ends lie more than half a turn apart along the roll jumps between layers: a short circuit. */
+const HALF_TURN = Math.PI
 
 export function IsomapSpiral() {
-  const data = useMemo(() => spiral(N, 2), [])
-  const state = useFigureState({
-    k: int(5, { min: 3, max: 20, step: 1, label: 'k (neighbours)' }),
-  })
+  const data = useMemo(() => swissRollSample(N, { noise: 0.2, seed: 1, dimension: 2 }), [])
+  const { values: state, set } = useParams({ k: 8 })
+  const tk = useTokens()
   const fit = useMemo(() => {
-    const edges = knnEdges(data.points, state.k)
-    const g = geodesics(N, edges)
-    const finite = g.flat().filter((v) => v < Infinity)
-    const connected = finite.length === N * N
+    const edges = neighbourGraph(data.x, state.k)
+    const g = graphDistances(N, edges)
+    const finite = g.flat().filter(Number.isFinite)
     // A disconnected graph has infinite geodesics; cap them so the embedding still renders, and say so in the readout.
     const cap = 1.5 * Math.max(...finite)
-    const { coords } = classicalMds(
-      g.map((row) => row.map((v) => (v === Infinity ? cap : v))),
+    const { embedding } = classicalMds(
+      g.map((row) => row.map((v) => (Number.isFinite(v) ? v : cap))),
       1,
     )
-    const z = coords.map((c) => c[0])
-    // Fix the sign so that the embedding increases along the spiral.
-    const sign = z[N - 1] >= z[0] ? 1 : -1
-    const shortCircuits = edges.filter(([i, j]) => Math.abs(data.t[i] - data.t[j]) > SHORT_CIRCUIT).length
-    const segments: Segment[] = edges.map(([i, j]) => ({ from: data.points[i], to: data.points[j] }))
-    return { z: z.map((v) => sign * v), connected, shortCircuits, segments, edges: edges.length }
+    const z = embedding.map((r) => r[0])
+    // Fix the sign so that the embedding increases along the roll.
+    const sign = pearson(z, data.arc).statistic >= 0 ? 1 : -1
+    const isShort = (i: number, j: number) => Math.abs(data.t[i] - data.t[j]) > HALF_TURN
+    const segment = (i: number, j: number) => ({
+      from: [data.x[i][0], data.x[i][1]] as [number, number],
+      to: [data.x[j][0], data.x[j][1]] as [number, number],
+    })
+    return {
+      z: z.map((v) => sign * v),
+      components: componentCount(N, edges),
+      graph: segmentCurve(edges.filter(([i, j]) => !isShort(i, j)).map(([i, j]) => segment(i, j))),
+      shorts: segmentCurve(edges.filter(([i, j]) => isShort(i, j)).map(([i, j]) => segment(i, j))),
+      shortCount: edges.filter(([i, j]) => isShort(i, j)).length,
+      edges: edges.length,
+    }
   }, [data, state.k])
-  const arcMean = data.arc.reduce((a, b) => a + b, 0) / N
-  const zMean = fit.z.reduce((a, b) => a + b, 0) / N
-  const corr =
-    fit.z.reduce((s, v, i) => s + (v - zMean) * (data.arc[i] - arcMean), 0) /
-    Math.sqrt(fit.z.reduce((s, v) => s + (v - zMean) ** 2, 0) * data.arc.reduce((s, v) => s + (v - arcMean) ** 2, 0))
+  const corr = pearson(fit.z, data.arc).statistic
 
-  const xAxis = useAxis({ label: 'x₁', range: [-3, 3] })
-  const yAxis = useAxis({ label: 'x₂', range: [-3, 3], equal: xAxis })
-  const xAxis2 = useAxis({ label: 'arc length along the spiral', hold: 'union' })
-  const yAxis2 = useAxis({ label: 'Isomap coordinate', hold: 'union' })
+  const yRange = useHeldRange(fitRange(fit.z))
+
+  const buildSpiral = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'neighbour edges', ...fit.graph, colour: tk.muted, width: 1 },
+            ...(fit.shortCount > 0 ? [{ name: 'short circuits', ...fit.shorts, colour: tk.tab1, width: 2 }] : []),
+          ]),
+          points([
+            {
+              name: 'points',
+              x: data.x.map((p) => p[0]),
+              y: data.x.map((p) => p[1]),
+              colour: tk.tab0,
+              size: 5,
+            },
+          ]),
+        ],
+        { figure: fig, aspect: 'equal', x: { label: 'x₁', limits: [-15, 15] }, y: { label: 'x₃', limits: [-15, 15] } },
+      ),
+    [data, fit, tk],
+  )
+  const buildEmbedding = useCallback(
+    (fig: Figure) =>
+      cartesian([points([{ name: 'embedding', x: data.arc, y: fit.z, colour: tk.tab0, size: 5 }])], {
+        figure: fig,
+        x: { label: 'arc length along the roll', limits: [0, 90] },
+        y: { label: 'Isomap coordinate', limits: yRange },
+      }),
+    [data, fit, yRange, tk],
+  )
   return (
-    <Figure
-      title="Isomap unrolls a spiral, until the graph short-circuits"
-      state={state}
-      caption="Left: 100 points on a spiral and their k-nearest-neighbour graph. Right: the one-dimensional Isomap coordinate of each point against its arc length along the spiral. With k from 5 to 7 the graph follows the curve, graph distances approximate arc length, and the points fall on a straight line. From k = 8, edges jump between turns, shortest paths cut across, and the embedding folds. With k of 3 or 4 the graph falls apart."
-
-      readouts={
-        <>
-          <Readout label="graph" value={fit.connected ? 'connected' : 'disconnected'} />
-          <Readout label="edges" value={fit.edges} />
-          <Readout label="edges between turns" value={fit.shortCircuits} />
-          <Readout label="correlation with arc length" value={formatNumber(corr)} />
-        </>
+    <FigureFrame
+      width="fill"
+      height="auto"
+      title="Isomap unrolls the Swiss roll, until one edge short-circuits it"
+      controls={
+        <NumberField
+          label="k (neighbours)"
+          value={state.k}
+          onChange={(k) => set({ k })}
+          min={3}
+          max={20}
+          step={1}
+          integer
+          ladder={[5, 6, 8, 12, 13, 16]}
+        />
       }
+      caption="Left: 200 points of the Swiss roll seen end on (the engine's swissRoll, noise 0.2) and their k-nearest-neighbour graph. Right: the one-dimensional Isomap coordinate of each point against its arc length along the roll. With k from 6 to 12 the graph follows the spiral and the points fall on a straight line (correlation 1.000). At k = 13 three edges jump between layers (orange) and the correlation drops to 0.07: the shortest paths cut across the roll. With k of 5 or less the graph falls into pieces."
+      readouts={[
+        { label: 'components', value: String(fit.components) },
+        { label: 'edges', value: String(fit.edges) },
+        { label: 'short circuits', value: String(fit.shortCount) },
+        { label: 'correlation with arc length', value: formatNumber(corr) },
+      ]}
     >
       <div className="grid gap-4 md:grid-cols-2">
-        <Plot x={xAxis} y={yAxis}>
-          <Points name="points" x={data.points.map((p) => p[0])} y={data.points.map((p) => p[1])} slot={0} />
-          <Segments segments={fit.segments} />
-        </Plot>
-        <Plot x={xAxis2} y={yAxis2} height={340}>
-          <Points name="embedding" x={data.arc} y={fit.z} slot={0} />
-        </Plot>
+        <ResponsiveChart className="min-w-0" square build={buildSpiral} />
+        <ResponsiveChart className="min-w-0" aspect={720 / 340} narrowAspect={350 / 340} build={buildEmbedding} />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

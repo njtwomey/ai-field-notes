@@ -1,17 +1,10 @@
-import { useMemo } from 'react'
-import {
-  Figure,
-  float,
-  formatNumber,
-  Plot,
-  Points,
-  Readout,
-  type Segment,
-  Segments,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
-import { normal, stream, type Stream, uniform } from 'aifn-compute/foundation/random'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { dirichlet, key } from 'omai-engine/random'
+import { toArray } from 'omai-engine/tensor'
 
 const N = 600
 const H = Math.sqrt(3) / 2
@@ -21,23 +14,10 @@ const VERTICES: [number, number][] = [
   [1, 0],
   [0.5, H],
 ]
-const OUTLINE: Segment[] = VERTICES.map((v, i) => ({ from: v, to: VERTICES[(i + 1) % 3] }))
+/** The triangle's outline as one closed line. */
+const OUTLINE = { x: [...VERTICES.map((v) => v[0]), 0], y: [...VERTICES.map((v) => v[1]), 0] }
 const X_RANGE: [number, number] = [-0.05, 1.05]
 const Y_RANGE: [number, number] = [-0.05, H + 0.05]
-
-/** Gamma(α, 1) draw by Marsaglia and Tsang's method, boosted for α < 1. */
-function gammaSample(alpha: number, r: Stream): number {
-  if (alpha < 1) return gammaSample(alpha + 1, r) * Math.pow(Math.max(uniform(r), 1e-300), 1 / alpha)
-  const d = alpha - 1 / 3
-  const c = 1 / Math.sqrt(9 * d)
-  for (;;) {
-    const z = normal(r)
-    const v = (1 + c * z) ** 3
-    if (v <= 0) continue
-    const u = uniform(r)
-    if (Math.log(u) < 0.5 * z * z + d - d * v + d * Math.log(v)) return d * v
-  }
-}
 
 const toPlane = (t: number[]): [number, number] => [
   t[0] * VERTICES[0][0] + t[1] * VERTICES[1][0] + t[2] * VERTICES[2][0],
@@ -46,55 +26,64 @@ const toPlane = (t: number[]): [number, number] => [
 
 /** Samples from a three-category Dirichlet, drawn on the triangle of probability vectors. */
 export function SimplexSamples() {
-  const state = useFigureState({
-    a1: float(2, { min: 0.1, max: 20, step: 0.1, label: 'α₁' }),
-    a2: float(2, { min: 0.1, max: 20, step: 0.1, label: 'α₂' }),
-    a3: float(2, { min: 0.1, max: 20, step: 0.1, label: 'α₃' }),
-  })
+  const tk = useTokens()
+  const { values: state, set } = useParams({ a1: 2, a2: 2, a3: 2 })
 
-  const series = useMemo(() => {
+  const cloud = useMemo(() => {
     const alpha = [state.a1, state.a2, state.a3]
-    const r = stream(11)
-    const points = Array.from({ length: N }, () => {
-      const g = alpha.map((a) => gammaSample(a, r))
-      const total = g[0] + g[1] + g[2]
-      return toPlane(g.map((x) => x / total))
-    })
+    const draws = toArray(dirichlet(key(11), alpha, N)) as number[][]
+    const pts = draws.map(toPlane)
     const total = state.a1 + state.a2 + state.a3
     const mean = toPlane(alpha.map((a) => a / total))
-    return [
-      { name: 'samples', x: points.map((p) => p[0]), y: points.map((p) => p[1]), slot: 0 },
-      { name: 'mean', x: [mean[0]], y: [mean[1]], emphasis: true },
-    ] as const
+    return { x: pts.map((p) => p[0]), y: pts.map((p) => p[1]), mean }
   }, [state.a1, state.a2, state.a3])
 
-  const a0 = state.a1 + state.a2 + state.a3
-  const xAxis = useAxis({ range: X_RANGE })
-  const yAxis = useAxis({ range: Y_RANGE, equal: xAxis })
-  return (
-    <Figure
-      title="Dirichlet samples on the simplex"
-      state={state}
-      caption="Each point is a probability vector θ = (θ₁, θ₂, θ₃). The bottom-left corner is θ = (1, 0, 0), the bottom-right (0, 1, 0) and the top (0, 0, 1). Equal α below 1 pushes samples to the corners and edges (sparse vectors); α = 1 is uniform on the triangle; large α concentrates them around the mean α/α₀."
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([{ ...OUTLINE, colour: tk.muted, width: 1 }]),
+          points([
+            { name: 'samples', x: cloud.x, y: cloud.y, colour: tk.tab0, size: 5 },
+            { name: 'mean', x: [cloud.mean[0]], y: [cloud.mean[1]], colour: tk.fg },
+          ]),
+        ],
+        {
+          figure: fig,
+          aspect: 'equal',
+          x: { limits: X_RANGE, show: false, splitLine: false },
+          y: { limits: Y_RANGE, show: false, splitLine: false },
+        },
+      ),
+    [cloud, tk],
+  )
 
-      readouts={
+  const a0 = state.a1 + state.a2 + state.a3
+  const alphaField = (label: string, value: number, onChange: (v: number) => void) => (
+    <NumberField label={label} value={value} onChange={onChange} min={0.1} max={20} step={0.1} />
+  )
+  return (
+    <FigureFrame
+      width="fill"
+      height="auto"
+      title="Dirichlet samples on the simplex"
+      caption="Each point is a probability vector θ = (θ₁, θ₂, θ₃). The bottom-left corner is θ = (1, 0, 0), the bottom-right (0, 1, 0) and the top (0, 0, 1). Equal α below 1 pushes samples to the corners and edges (sparse vectors); α = 1 is uniform on the triangle; large α concentrates them around the mean α/α₀."
+      controls={
         <>
-          <Readout label="concentration α₀" value={formatNumber(a0)} />
-          <Readout
-            label="mean θ"
-            value={`(${[state.a1, state.a2, state.a3].map((a) => formatNumber(a / a0)).join(', ')})`}
-          />
+          {alphaField('α₁', state.a1, (a1) => set({ a1 }))}
+          {alphaField('α₂', state.a2, (a2) => set({ a2 }))}
+          {alphaField('α₃', state.a3, (a3) => set({ a3 }))}
         </>
       }
+      readouts={[
+        { label: 'concentration α₀', value: formatNumber(a0) },
+        { label: 'mean θ', value: `(${[state.a1, state.a2, state.a3].map((a) => formatNumber(a / a0)).join(', ')})` },
+      ]}
     >
       {/* Equal aspect sets the height from the width, so cap the width: the whole simplex and the sliders fit on screen. */}
       <div className="mx-auto w-full max-w-md">
-        <Plot x={xAxis} y={yAxis} bare>
-          <Points {...series[0]} />
-          <Points {...series[1]} />
-          <Segments segments={OUTLINE} />
-        </Plot>
+        <ResponsiveChart square build={build} />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

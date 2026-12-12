@@ -1,4 +1,18 @@
-/** First-order optimisers on two-dimensional test surfaces, for the optimiser notes in this category. */
+/**
+ * Two-dimensional test surfaces for the optimiser notes in this category, and the engine's first-order optimisers
+ * (`omai-engine/optim`) run on them.
+ */
+import {
+  adagrad,
+  adam,
+  amsgrad,
+  applyUpdates,
+  nadam,
+  rmsprop,
+  sgd,
+  type GradientTransformation,
+} from 'omai-engine/optim'
+import { tensor, toFlat, type Value } from 'omai-engine/tensor'
 
 export type Vec = [number, number]
 export type LossAndGrad = (p: Vec) => { loss: number; grad: Vec }
@@ -76,7 +90,7 @@ export const SURFACES: Surface[] = [
   },
 ]
 
-export type OptimiserId = 'sgd' | 'momentum' | 'nesterov' | 'adagrad' | 'rmsprop' | 'adam'
+export type OptimiserId = 'sgd' | 'momentum' | 'nesterov' | 'adagrad' | 'rmsprop' | 'adam' | 'amsgrad' | 'nadam'
 
 export const OPTIMISERS: { id: OptimiserId; label: string; adaptive: boolean }[] = [
   { id: 'sgd', label: 'SGD', adaptive: false },
@@ -85,7 +99,12 @@ export const OPTIMISERS: { id: OptimiserId; label: string; adaptive: boolean }[]
   { id: 'adagrad', label: 'AdaGrad', adaptive: true },
   { id: 'rmsprop', label: 'RMSProp', adaptive: true },
   { id: 'adam', label: 'Adam', adaptive: true },
+  { id: 'amsgrad', label: 'AMSGrad', adaptive: true },
+  { id: 'nadam', label: 'NAdam', adaptive: true },
 ]
+
+/** The optimisers a figure offers unless it asks for others: the six of the momentum and adaptive-method notes. */
+export const CORE_OPTIMISERS: OptimiserId[] = ['sgd', 'momentum', 'nesterov', 'adagrad', 'rmsprop', 'adam']
 
 export const BETA = 0.9
 export const RHO = 0.9
@@ -93,47 +112,55 @@ export const BETA2 = 0.999
 const EPS = 1e-8
 const DIVERGED = 1e8
 
+/**
+ * The engine optimiser for an id: `sgd` (plain, with momentum β, or with Nesterov momentum β; β defaults to 0.9),
+ * `adagrad`, `rmsprop` (decay ρ), `adam` (β₁ = β, β₂), `amsgrad` (Adam over the running maximum of the second
+ * moment) and `nadam` (Adam with a Nesterov look-ahead in the first moment, PyTorch's momentum decay ψ = 0.004), each
+ * with ε = 10⁻⁸ added to the root of the second moment. The engine's momentum keeps v ← βv + g and steps θ ← θ − ηv,
+ * which for a constant η is the note's v ← βv − ηg, θ ← θ + v with v scaled by −η. Its Nesterov form evaluates the
+ * gradient at the current iterate and steps along g + βv, which is the look-ahead form rewritten in the look-ahead
+ * point's coordinates.
+ */
+export function engineOptimiser(id: OptimiserId, lr: number, beta = BETA): GradientTransformation {
+  switch (id) {
+    case 'sgd':
+      return sgd({ learningRate: lr })
+    case 'momentum':
+      return sgd({ learningRate: lr, momentum: beta })
+    case 'nesterov':
+      return sgd({ learningRate: lr, momentum: beta, nesterov: true })
+    case 'adagrad':
+      return adagrad({ learningRate: lr, eps: EPS })
+    case 'rmsprop':
+      return rmsprop({ learningRate: lr, decay: RHO, eps: EPS })
+    case 'adam':
+      return adam({ learningRate: lr, b1: BETA, b2: BETA2, eps: EPS })
+    case 'amsgrad':
+      return amsgrad({ learningRate: lr, b1: BETA, b2: BETA2, eps: EPS })
+    case 'nadam':
+      return nadam({ learningRate: lr, b1: BETA, b2: BETA2, eps: EPS })
+  }
+}
+
 export type Run = { path: Vec[]; losses: number[]; diverged: boolean }
 
-export function optimise(f: LossAndGrad, start: Vec, opt: OptimiserId, lr: number, steps: number): Run {
-  let p: Vec = [...start]
-  let v: Vec = [0, 0]
-  let m: Vec = [0, 0]
-  let s: Vec = [0, 0]
-  const path: Vec[] = [p]
-  const losses = [f(p).loss]
-  for (let t = 1; t <= steps; t++) {
-    // Nesterov evaluates the gradient at the look-ahead point p + βv.
-    const at: Vec = opt === 'nesterov' ? [p[0] + BETA * v[0], p[1] + BETA * v[1]] : p
-    const g = f(at).grad
-    let step: Vec
-    switch (opt) {
-      case 'sgd':
-        step = [-lr * g[0], -lr * g[1]]
-        break
-      case 'momentum':
-      case 'nesterov':
-        v = [BETA * v[0] - lr * g[0], BETA * v[1] - lr * g[1]]
-        step = v
-        break
-      case 'adagrad':
-        s = [s[0] + g[0] ** 2, s[1] + g[1] ** 2]
-        step = [(-lr * g[0]) / (Math.sqrt(s[0]) + EPS), (-lr * g[1]) / (Math.sqrt(s[1]) + EPS)]
-        break
-      case 'rmsprop':
-        s = [RHO * s[0] + (1 - RHO) * g[0] ** 2, RHO * s[1] + (1 - RHO) * g[1] ** 2]
-        step = [(-lr * g[0]) / (Math.sqrt(s[0]) + EPS), (-lr * g[1]) / (Math.sqrt(s[1]) + EPS)]
-        break
-      case 'adam': {
-        m = [BETA * m[0] + (1 - BETA) * g[0], BETA * m[1] + (1 - BETA) * g[1]]
-        s = [BETA2 * s[0] + (1 - BETA2) * g[0] ** 2, BETA2 * s[1] + (1 - BETA2) * g[1] ** 2]
-        const c1 = 1 - BETA ** t
-        const c2 = 1 - BETA2 ** t
-        step = [(-lr * (m[0] / c1)) / (Math.sqrt(s[0] / c2) + EPS), (-lr * (m[1] / c1)) / (Math.sqrt(s[1] / c2) + EPS)]
-        break
-      }
-    }
-    p = [p[0] + step[0], p[1] + step[1]]
+/**
+ * Run an engine optimiser for `steps` steps from `start` on a surface, applying each update with `applyUpdates`;
+ * `beta` is the momentum coefficient of momentum and Nesterov.
+ */
+export function optimise(f: LossAndGrad, start: Vec, opt: OptimiserId, lr: number, steps: number, beta = BETA): Run {
+  const transform = engineOptimiser(opt, lr, beta)
+  let params: Value = tensor(start)
+  let state = transform.init(params)
+  const path: Vec[] = [[start[0], start[1]]]
+  const losses = [f(start).loss]
+  for (let t = 0; t < steps; t++) {
+    const here = toFlat(params)
+    const out = transform.update(tensor(f([Number(here[0]), Number(here[1])]).grad), state, params)
+    state = out.state
+    params = applyUpdates(params, out.updates) as Value
+    const next = toFlat(params)
+    const p: Vec = [Number(next[0]), Number(next[1])]
     const loss = f(p).loss
     if (!Number.isFinite(loss) || loss > DIVERGED) return { path, losses, diverged: true }
     path.push(p)

@@ -1,18 +1,12 @@
-import { useMemo } from 'react'
-import {
-  Button,
-  choice,
-  Figure,
-  formatNumber,
-  Plot,
-  Raster,
-  Readout,
-  setting,
-  slider,
-  type SliderDef,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import palette from '@design/palette.json'
+import { cartesian, heatmap } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { Choice, FigureFrame, NumberField, ResponsiveChart, Toggle, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { causalMask, layerNorm, maskedSoftmax, sinusoidalPositions } from 'omai-engine/nn'
+import { add, div, matmul, mul, relu, softmax, tensor, toArray, transpose, type Value } from 'omai-engine/tensor'
+import { Button } from '@/components/ui/button'
 
 type Matrix = number[][]
 
@@ -46,35 +40,8 @@ const W1: Matrix = [
 ].map((row) => row.map((v) => v / 2))
 const W2: Matrix = W1[0].map((_, j) => W1.map((row) => row[j]))
 
-const matmul = (a: Matrix, b: Matrix): Matrix =>
-  a.map((row) => b[0].map((_, j) => row.reduce((s, v, k) => s + v * b[k][j], 0)))
-const add = (a: Matrix, b: Matrix): Matrix => a.map((row, i) => row.map((v, j) => v + b[i][j]))
-const transpose = (a: Matrix): Matrix => a[0].map((_, j) => a.map((row) => row[j]))
-
-/** Row-wise layer normalisation with γ = 1, β = 0, population variance and ε = 1e-6. */
-const layerNorm = (a: Matrix): Matrix =>
-  a.map((row) => {
-    const mean = row.reduce((s, v) => s + v, 0) / row.length
-    const variance = row.reduce((s, v) => s + (v - mean) ** 2, 0) / row.length
-    return row.map((v) => (v - mean) / Math.sqrt(variance + 1e-6))
-  })
-
-const softmaxRows = (s: Matrix, causal: boolean): Matrix =>
-  s.map((row, i) => {
-    const kept = row.map((v, j) => (causal && j > i ? -Infinity : v))
-    const m = Math.max(...kept)
-    const e = kept.map((v) => Math.exp(v - m))
-    const z = e.reduce((a, b) => a + b, 0)
-    return e.map((v) => v / z)
-  })
-
 /** Sinusoidal encodings for positions 0..3 at width 4. */
-const PE: Matrix = Array.from({ length: TOKENS.length }, (_, t) =>
-  Array.from({ length: D }, (_, j) => {
-    const angle = t * 10000 ** (-(2 * Math.floor(j / 2)) / D)
-    return j % 2 === 0 ? Math.sin(angle) : Math.cos(angle)
-  }),
-)
+const PE: Matrix = toArray(sinusoidalPositions(TOKENS.length, D)) as Matrix
 const ZERO: Matrix = PE.map((row) => row.map(() => 0))
 
 type Stage = { key: string; label: string; m: Matrix; kind: 'signed' | 'weights'; xLabel: string }
@@ -82,38 +49,38 @@ type Stage = { key: string; label: string; m: Matrix; kind: 'signed' | 'weights'
 /** One encoder block, post-norm, one head, no dropout: every intermediate matrix in order. */
 function forward(emb: Matrix, qkScale: number, causal: boolean, positions: boolean): Stage[] {
   const P = positions ? PE : ZERO
-  const X = add(
-    emb.map((row) => row.map((v) => Math.sqrt(D) * v)),
-    P,
-  )
-  const Q = X.map((row) => row.map((v) => qkScale * v))
+  const m = (v: Value) => toArray(v) as Matrix
+  /** Row-wise layer normalisation with γ = 1, β = 0, population variance and ε = 1e-6. */
+  const ln = (v: Value) => layerNorm(v, D, { eps: 1e-6 })
+  const X = add(mul(Math.sqrt(D), tensor(emb)), P)
+  const Q = mul(qkScale, X)
   const K = matmul(X, WK)
   const V = X
-  const S = matmul(Q, transpose(K)).map((row) => row.map((v) => v / Math.sqrt(D)))
-  const A = softmaxRows(S, causal)
+  const S = div(matmul(Q, transpose(K)), Math.sqrt(D))
+  const A = causal ? maskedSoftmax(S, causalMask(TOKENS.length)) : softmax(S, -1)
   const O = matmul(A, V)
   const R1 = add(X, O)
-  const Z = layerNorm(R1)
-  const H = matmul(Z, W1).map((row) => row.map((v) => Math.max(0, v)))
+  const Z = ln(R1)
+  const H = relu(matmul(Z, W1))
   const F = matmul(H, W2)
   const R2 = add(Z, F)
-  const Y = layerNorm(R2)
+  const Y = ln(R2)
   const feature = 'feature'
   return [
     { key: 'P', label: 'P: positional encodings', m: P, kind: 'signed', xLabel: feature },
-    { key: 'X', label: 'X = √d·E + P: block input', m: X, kind: 'signed', xLabel: feature },
-    { key: 'Q', label: 'Q = X W_Q: queries', m: Q, kind: 'signed', xLabel: feature },
-    { key: 'K', label: 'K = X W_K: keys', m: K, kind: 'signed', xLabel: feature },
-    { key: 'V', label: 'V = X W_V: values', m: V, kind: 'signed', xLabel: feature },
-    { key: 'S', label: 'S = QKᵀ/√d: scores (before any mask)', m: S, kind: 'signed', xLabel: 'key position' },
-    { key: 'A', label: 'A = softmax(S): attention weights', m: A, kind: 'weights', xLabel: 'key position' },
-    { key: 'O', label: 'O = A V W_O: attention output', m: O, kind: 'signed', xLabel: feature },
-    { key: 'R1', label: 'X + O: first residual sum', m: R1, kind: 'signed', xLabel: feature },
-    { key: 'Z', label: 'Z = LN(X + O)', m: Z, kind: 'signed', xLabel: feature },
-    { key: 'H', label: 'ReLU(Z W₁): hidden layer, width 8', m: H, kind: 'signed', xLabel: 'hidden unit' },
-    { key: 'F', label: 'FFN(Z) = ReLU(Z W₁) W₂', m: F, kind: 'signed', xLabel: feature },
-    { key: 'R2', label: 'Z + FFN(Z): second residual sum', m: R2, kind: 'signed', xLabel: feature },
-    { key: 'Y', label: 'Y = LN(Z + FFN(Z)): block output', m: Y, kind: 'signed', xLabel: feature },
+    { key: 'X', label: 'X = √d·E + P: block input', m: m(X), kind: 'signed', xLabel: feature },
+    { key: 'Q', label: 'Q = X W_Q: queries', m: m(Q), kind: 'signed', xLabel: feature },
+    { key: 'K', label: 'K = X W_K: keys', m: m(K), kind: 'signed', xLabel: feature },
+    { key: 'V', label: 'V = X W_V: values', m: m(V), kind: 'signed', xLabel: feature },
+    { key: 'S', label: 'S = QKᵀ/√d: scores (before any mask)', m: m(S), kind: 'signed', xLabel: 'key position' },
+    { key: 'A', label: 'A = softmax(S): attention weights', m: m(A), kind: 'weights', xLabel: 'key position' },
+    { key: 'O', label: 'O = A V W_O: attention output', m: m(O), kind: 'signed', xLabel: feature },
+    { key: 'R1', label: 'X + O: first residual sum', m: m(R1), kind: 'signed', xLabel: feature },
+    { key: 'Z', label: 'Z = LN(X + O)', m: m(Z), kind: 'signed', xLabel: feature },
+    { key: 'H', label: 'ReLU(Z W₁): hidden layer, width 8', m: m(H), kind: 'signed', xLabel: 'hidden unit' },
+    { key: 'F', label: 'FFN(Z) = ReLU(Z W₁) W₂', m: m(F), kind: 'signed', xLabel: feature },
+    { key: 'R2', label: 'Z + FFN(Z): second residual sum', m: m(R2), kind: 'signed', xLabel: feature },
+    { key: 'Y', label: 'Y = LN(Z + FFN(Z)): block output', m: m(Y), kind: 'signed', xLabel: feature },
   ]
 }
 
@@ -124,36 +91,31 @@ const STAGES = 14
 const STAGE_LABELS = forward(E0, 1, false, true).map((s) => s.label)
 
 type Feature = 0 | 1 | 2 | 3
-type EmbeddingKey = `${Token}${Feature}`
 const FEATURES: readonly Feature[] = [0, 1, 2, 3]
-const key = (t: Token, j: Feature): EmbeddingKey => `${t}${j}`
-/** One slider per embedding component, shown for the token being edited. */
-const EMBEDDING_FIELDS = Object.fromEntries(
-  TOKENS.flatMap((t, i) =>
-    FEATURES.map((j) => [
-      key(t, j),
-      slider(-1, 1, E0[i][j], { step: 0.05, label: `${t} embedding, feature ${j}`, when: (v) => v.token === t }),
-    ]),
-  ),
-) as Record<EmbeddingKey, SliderDef>
+const key = (t: Token, j: Feature) => `${t}${j}`
+/** One value per embedding component, keyed token then feature. */
+const EMBEDDING_DEFAULTS: Record<string, number> = Object.fromEntries(
+  TOKENS.flatMap((t, i) => FEATURES.map((j) => [key(t, j), E0[i][j]])),
+)
 
 /** A worked encoder block on four tokens: pick a stage to see its matrix; edit a token's embedding to follow it through. */
 export function LayerExplorer() {
-  const state = useFigureState({
-    stage: slider(0, STAGES - 1, 6, { step: 1, label: 'stage', format: (v) => STAGE_LABELS[v] }),
-    token: choice<Token>(TOKEN_OPTIONS, 'cat', { label: 'token to edit and read' }),
-    ...EMBEDDING_FIELDS,
-    qkScale: slider(0, 4, 1, { step: 0.1, label: 'query–key scale' }),
-    causal: setting(false, 'causal mask'),
-    positions: setting(true, 'positional encoding'),
+  const tk = useTokens()
+  const { values, set } = useParams({
+    stage: 6,
+    token: 'cat' as Token,
+    qkScale: 1,
+    causal: false as boolean,
+    positions: true as boolean,
   })
-  const { token, causal, positions } = state
-  const emb: Matrix = TOKENS.map((t) => FEATURES.map((j) => state[key(t, j)]))
+  const embedding = useParams<Record<string, number>>(EMBEDDING_DEFAULTS)
+  const { token, causal, positions } = values
+  const emb: Matrix = TOKENS.map((t) => FEATURES.map((j) => embedding.values[key(t, j)]))
   const row = TOKENS.indexOf(token)
 
   // Matrices of 4 × 8 at most: recomputed on every render.
-  const stages = forward(emb, state.qkScale, causal, positions)
-  const current = stages[state.stage]
+  const stages = forward(emb, values.qkScale, causal, positions)
+  const current = stages[values.stage]
   const weights = current.kind === 'weights'
   const bound = useMemo(() => {
     const max = Math.max(...current.m.flat().map(Math.abs), 1e-9)
@@ -161,44 +123,94 @@ export function LayerExplorer() {
   }, [current])
   const lo = weights ? 0 : -bound
   const hi = weights ? 1 : bound
-  const range = useMemo<[number, number]>(() => [lo, hi], [lo, hi])
 
-  const xAxis = useAxis({ label: current.xLabel })
-  const yAxis = useAxis({ label: 'position t' })
+  const build = useCallback(
+    (fig: Figure) => {
+      const cols = current.m[0].length === 8 ? COLS8 : COLS4
+      return cartesian(
+        [
+          heatmap(current.m, {
+            x: cols,
+            y: ROWS,
+            smooth: 'cells',
+            ramp: weights
+              ? palette.sequential
+              : [...palette.diverging.negative, palette.diverging.midpoint[tk.mode], ...palette.diverging.positive],
+            range: [lo, hi],
+            ...(weights ? {} : { centre: 0 }),
+            label: current.key,
+          }),
+        ],
+        {
+          figure: fig,
+          x: { label: current.xLabel, limits: [-0.5, cols.length - 0.5], ticks: { interval: 1 } },
+          y: { label: 'position t', limits: [-0.5, ROWS.length - 0.5], ticks: { interval: 1 } },
+        },
+      )
+    },
+    [current, weights, lo, hi, tk],
+  )
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="One encoder block, matrix by matrix"
-      state={state}
       caption="Four tokens at positions 0 to 3 pass through one post-norm encoder block with one head, d = 4 and the weights given in the text. Step through the stages to see each intermediate matrix; row t is the token at position t. Edit a token's embedding and watch the change spread: it alters that token's row until attention, then every row. The query–key scale multiplies W_Q and so sharpens or flattens the attention weights."
       controls={
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => TOKENS.forEach((t, i) => FEATURES.forEach((j) => state.set(key(t, j), E0[i][j])))}
-        >
-          Reset embeddings
-        </Button>
-      }
-      readouts={
         <>
-          <Readout
-            label={`row for "${token}"`}
-            value={`(${current.m[row].map((v) => formatNumber(Math.round(v * 1000) / 1000)).join(', ')})`}
+          <NumberField
+            label="stage"
+            value={values.stage}
+            onChange={(v) => set({ stage: v })}
+            min={0}
+            max={STAGES - 1}
+            step={1}
+            integer
+            format={(v) => STAGE_LABELS[v] ?? String(v)}
+            draftText={(v) => String(v)}
+            width="fill"
           />
-          {weights && <Readout label="row sum" value={formatNumber(current.m[row].reduce((s, v) => s + v, 0))} />}
+          <Choice
+            label="token to edit and read"
+            value={token}
+            options={TOKEN_OPTIONS}
+            onChange={(v) => set({ token: v })}
+          />
+          {FEATURES.map((j) => (
+            <NumberField
+              key={key(token, j)}
+              label={`${token} embedding, feature ${j}`}
+              value={embedding.values[key(token, j)]}
+              onChange={(v) => embedding.set({ [key(token, j)]: v })}
+              min={-1}
+              max={1}
+              step={0.05}
+            />
+          ))}
+          <NumberField
+            label="query–key scale"
+            value={values.qkScale}
+            onChange={(v) => set({ qkScale: v })}
+            min={0}
+            max={4}
+            step={0.1}
+          />
+          <Toggle label="causal mask" value={causal} onChange={(v) => set({ causal: v })} />
+          <Toggle label="positional encoding" value={positions} onChange={(v) => set({ positions: v })} />
+          <Button variant="outline" size="sm" onClick={() => embedding.reset()}>
+            Reset embeddings
+          </Button>
         </>
       }
+      readouts={[
+        {
+          label: `row for "${token}"`,
+          value: `(${current.m[row].map((v) => formatNumber(Math.round(v * 1000) / 1000)).join(', ')})`,
+        },
+        ...(weights ? [{ label: 'row sum', value: formatNumber(current.m[row].reduce((s, v) => s + v, 0)) }] : []),
+      ]}
     >
-      <Plot x={xAxis} y={yAxis} height={300}>
-        <Raster
-          x={current.m[0].length === 8 ? COLS8 : COLS4}
-          y={ROWS}
-          z={current.m}
-          scale={weights ? 'sequential' : 'diverging'}
-          range={range}
-          valueLabel={current.key}
-        />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={720 / 300} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

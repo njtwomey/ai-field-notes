@@ -4,21 +4,23 @@ kind: concept
 summary: 'Local regression (LOESS) estimates $f(x_0)$ by fitting a low-degree polynomial to the points near $x_0$ by weighted least squares, with weights that fall to zero at the edge of a window holding a fraction $\alpha$ of the data. Local lines remove the boundary bias of kernel averages.'
 tags: [regression, nonlinear-regression, smoothing, nonparametric, robust-statistics]
 aliases: [LOESS, LOWESS, locally weighted regression, locally weighted scatterplot smoothing, tricube kernel]
-requires: [linear-regression]
-related: [smoothing-splines, regression-splines, moving-average-and-smoothing-filters]
-references: [cleveland1979, cleveland1988, hastie2009]
+requires: [linear-regression, kernel-regression]
+related: [smoothing-splines, regression-splines, moving-average-and-smoothing-filters, kernel-regression, generalised-cross-validation, akaike-information-criterion]
+references: [cleveland1979, cleveland1988, hastie2009, fan1996, loader1999, hurvich1998]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-11
 ---
 
 import { LoessExplorer } from './LoessExplorer'
+import { SpanChoice } from './SpanChoice'
 
 <Definition>
-**Local regression** estimates a regression function $f$ at a target point $x_0$ by weighted least squares. Each
-observation gets weight $w_i(x_0) = K\paren{\abs{x_i - x_0}/h(x_0)}$, where $K$ is a kernel that decreases to zero at
-1 and $h(x_0)$ is a bandwidth. A polynomial of degree $q$ in $x - x_0$ is fitted with these weights, and its value at
-$x_0$ is the estimate $\hat f(x_0)$. Repeating this at every target point traces a curve. **LOESS** uses the tricube
-kernel $K(u) = (1 - u^3)^3$ for $u < 1$, a nearest-neighbour bandwidth, and $q = 1$ or 2 <Cite id="cleveland1979" />.
+**Local regression** estimates a regression function $f$ at a target point $x_0$ by
+weighted least squares. Each observation gets weight
+$w_i(x_0) = K\paren{\abs{x_i - x_0}/h(x_0)}$, where $K$ is a kernel that decreases to zero at 1 and $h(x_0)$ is a
+bandwidth. A polynomial of degree $q$ in $x - x_0$ is fitted with these weights, and its value at $x_0$ is the estimate
+$\hat f(x_0)$. Repeating this at every target point traces a curve. **LOESS** uses the tricube kernel
+$K(u) = (1 - u^3)^3$ for $u < 1$, a nearest-neighbour bandwidth, and $q = 1$ or 2 <Cite id="cleveland1979" />.
 </Definition>
 
 ## Mechanism
@@ -30,7 +32,9 @@ $$
 \qquad \hat f(x_0) = \hat\beta_0(x_0).
 $$
 
-Centring the polynomial at $x_0$ makes the intercept the fitted value at $x_0$. The **span** $\alpha \in (0, 1]$ sets
+Centring the polynomial at $x_0$ makes the intercept the fitted value at $x_0$. With $q = 0$ the problem is the local
+constant fit of <NoteLink to="kernel-regression" />, the Nadaraya–Watson estimator; local regression keeps its kernel
+weights and replaces the constant by a line or a parabola. The **span** $\alpha \in (0, 1]$ sets
 the bandwidth: $h(x_0)$ is the distance from $x_0$ to its $\lceil\alpha n\rceil$-th nearest observation. The window
 therefore always contains the same number of points. It widens where data are sparse and narrows where they are dense.
 
@@ -40,10 +44,29 @@ by an information criterion.
 
 <LoessExplorer />
 
+## Tricube weights
+
+LOESS weights the points in the window by the tricube kernel $K(u) = (1 - \abs{u}^3)^3$ for $\abs{u} < 1$ and 0
+otherwise, with $u = (x_i - x_0)/h(x_0)$. Three properties motivate it <Cite id="cleveland1979" />.
+
+- **Compact support.** Points beyond the $\lceil\alpha n\rceil$-th neighbour get weight exactly 0, so each local fit
+  touches only the window, and a distant outlier cannot affect it. A Gaussian kernel gives every point some weight.
+- **Smooth entry and exit.** $K$ and its first two derivatives vanish at $\abs{u} = 1$. As $x_0$ moves, a point enters
+  or leaves the window with zero weight and zero slope, so the fitted curve has no kinks. A box kernel, by contrast,
+  makes the fit jump each time a point crosses the window's edge.
+- **A flat top.** $K(u) = 1 - 3\abs{u}^3 + O(\abs{u}^6)$ stays close to 1 for $\abs{u} < 0.4$, so nearby points
+  count almost equally, and the weight then falls steeply.
+
+For example, with $h(x_0) = 0.2$, a point at distance 0.05 has $u = 0.25$ and weight $(1 - 0.0156)^3 = 0.954$; a point
+at distance 0.1 has $u = 0.5$ and weight $0.875^3 = 0.670$; a point at distance 0.18 has $u = 0.9$ and weight
+$0.271^3 = 0.020$. The Epanechnikov kernel $1 - u^2$ is the optimal kernel for the asymptotic mean squared error and
+gives nearly the same fits; the choice among smooth compact kernels changes the fit much less than the span does
+<Cite id="fan1996" />.
+
 ## A linear smoother
 
-Let $\Xmat_0$ be the $n \times (q + 1)$ matrix with rows $(1, x_i - x_0, \dots, (x_i - x_0)^q)$ and $\Wmat_0 =
-\diag(w_i(x_0))$. The weighted least-squares solution gives
+Let $\Xmat_0$ be the $n \times (q + 1)$ matrix with rows $(1, x_i - x_0, \dots, (x_i - x_0)^q)$ and
+$\Wmat_0 = \diag(w_i(x_0))$. The weighted least-squares solution gives
 
 $$
 \hat f(x_0) = \evec_1^\top\paren{\Xmat_0^\top\Wmat_0\Xmat_0}^{-1}\Xmat_0^\top\Wmat_0\,\yvec = \sum_{i=1}^n l_i(x_0)\,y_i,
@@ -57,9 +80,9 @@ $\trace\Lmat$ is the <NoteLink to="effective-degrees-of-freedom">effective degre
 
 ## Boundary bias of local averages and local lines
 
-Degree $q = 0$ gives a weighted local average, the Nadaraya–Watson kernel estimate. It is biased at the edges of the
-data. At the left boundary all neighbours lie to the right of $x_0$. If $f$ is increasing, their average exceeds
-$f(x_0)$.
+Degree $q = 0$ gives a weighted local average, the Nadaraya–Watson estimate of <NoteLink to="kernel-regression" />. It
+is biased at the edges of the data. At the left boundary all neighbours lie to the right of $x_0$. If $f$ is increasing,
+their average exceeds $f(x_0)$.
 
 A local polynomial of degree $q$ fits any polynomial of degree at most $q$ exactly, so its weights reproduce such
 polynomials:
@@ -79,6 +102,36 @@ The bias depends only on curvature, even at the boundary where the neighbours ar
 constraint holds. The bias then has the term $f'(x_0)\sum_i l_i(x_0)(x_i - x_0)$, which is large at the boundary,
 where all $x_i - x_0$ share one sign <Cite id="hastie2009" />. Local quadratics also remove the curvature term at the
 cost of more variance; they help at peaks and troughs.
+
+## Choosing the span
+
+The span plays the role of the bandwidth. LOESS is a linear smoother, so the selection criteria of
+<NoteLink to="smoothing-splines" /> apply with $\nu = \trace\Lmat$ as the number of parameters. Let
+$\operatorname{RSS}(\alpha) = \norm{\yvec - \Lmat_\alpha\yvec}^2$.
+
+- **<Gloss name="gcv">Generalised cross-validation</Gloss>:**
+  $\operatorname{GCV}(\alpha) = n\operatorname{RSS}(\alpha)/(n - \nu)^2$.
+- **<Gloss name="aicc">Corrected Akaike information criterion</Gloss>** <Cite id="hurvich1998" />:
+
+$$
+\operatorname{AIC}_c(\alpha) = \log\frac{\operatorname{RSS}(\alpha)}{n} + 1 + \frac{2(\nu + 1)}{n - \nu - 2}.
+$$
+
+The last term grows without bound as $\nu$ approaches $n - 2$, so $\operatorname{AIC}_c$ refuses the very small spans
+that GCV sometimes picks in small samples. <Gloss name="loo">Leave-one-out cross-validation</Gloss> also has a closed
+form, with $1 - L_{ii}$ in place of $1 - \nu/n$.
+
+<SpanChoice />
+
+In the figure, at its defaults, both criteria pick $\alpha = 0.65$ for a local quadratic, with 5.5 effective degrees of
+freedom, and $\alpha = 0.325$ for a local line, with 6.25. A local quadratic has less bias, so it can average over a
+wider window at about the same complexity. With seed 1 and a local quadratic, GCV picks $\alpha = 0.225$ with 15
+degrees of freedom and follows the noise, while $\operatorname{AIC}_c$ picks $\alpha = 0.725$ with 4.9.
+
+In practice the defaults are a fixed span chosen by eye: R's `loess` uses $\alpha = 0.75$ with local quadratics, and
+`lowess` uses $\alpha = 2/3$ with local lines and three robustness iterations. These suit exploratory scatterplot
+smoothing. When the curve feeds a later analysis, choose the span by $\operatorname{AIC}_c$ or cross-validation
+<Cite id="loader1999" />.
 
 ## Robustness iterations
 

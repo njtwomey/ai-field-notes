@@ -1,26 +1,198 @@
 ---
 title: 'Autoregressive pretraining as representation learning'
 kind: concept
-summary: 'Next-token prediction trains hidden states that serve as features for other tasks. Linear probes on the middle layers of a GPT-style model often beat the last layer, which specialises in predicting the next token; image GPT showed the same for pixels.'
-tags: [representation-learning, self-supervised-learning, language-models]
+summary: Next-token prediction trains hidden states that serve as features for other tasks. To predict well, a model must track what the prefix says about the future. Linear probes on middle layers often beat the last layer; image GPT showed this for pixels.
+tags: [deep-learning, representation-learning, self-supervised-learning, language-models, worked-example]
 aliases: ['generative pretraining as representation learning', 'image GPT', 'iGPT']
 requires: [self-supervised-learning, autoregressive-transformer-language-model]
-related: [probing-classifiers, masked-language-modelling, contextual-word-embeddings]
-references: []
-status: stub
-updated: 2026-10-17
+related:
+  [
+    probing-classifiers,
+    masked-language-modelling,
+    contextual-word-embeddings,
+    hidden-markov-model,
+    linear-representation-hypothesis,
+    logit-lens,
+    masked-image-modelling,
+    text-embedding-models,
+    embedding-evaluation,
+  ]
+references: [radford2018, chen2020igpt, shai2024, skean2025, elnouby2024, hewitt2019]
+status: draft
+updated: 2026-12-05
 ---
 
+import { NextTokenBeliefs } from './NextTokenBeliefs'
+
 <Definition>
-To be written.
+Autoregressive pretraining trains a model $p_{\thetavec}$ on unlabelled sequences $x_1, \dots, x_T$ to predict each
+element from the ones before it, by minimising the next-token cross-entropy
+
+$$
+\mathcal{L}(\thetavec) = -\frac{1}{T} \sum_{t=1}^{T} \log p_{\thetavec}(x_t \mid x_{<t}).
+$$
+
+Used for <NoteLink to="representation-learning">representation learning</NoteLink>, the hidden state
+$\hvec_t^{(l)} \in \reals^D$ of layer $l$ at position $t$ is taken as a feature of the prefix $x_{\le t}$ and passed to
+another task, through a <NoteLink to="embedding-evaluation">linear probe</NoteLink> on the frozen model or by
+fine-tuning. <Gloss name="gpt" /> applied this to text and image GPT (iGPT) to pixels <Cite id="radford2018" />
+<Cite id="chen2020igpt" />.
 </Definition>
 
 ## Intuition
 
+The next-token loss rewards everything in the prefix that changes the probability of what comes next. In text that
+includes the topic, the grammatical role of the current word, and who did what to whom. A downstream task such as
+sentiment or entailment needs much of the same information, so a representation built for prediction carries it.
+
+The objective needs no augmentations and no negatives. Every position gives a training signal, unlike
+<NoteLink to="masked-language-modelling">masked language modelling</NoteLink>, which scores only the masked positions.
+The price is that the state at position $t$ has seen only the tokens up to $t$.
+
+Many sequences are produced by a process with a hidden state: the speaker's intent, the scene in a video, the state of a
+<NoteLink to="hidden-markov-model">hidden Markov model</NoteLink>. The best prediction of the future then depends on the
+prefix only through the posterior over that hidden state, the
+<NoteLink to="partially-observable-markov-decision-process">belief state</NoteLink>. A model that predicts well must
+carry the belief state somewhere in its activations, and the belief state is what a probe for the hidden variable needs.
+
 ## Details
+
+### What the best predictor knows
+
+Take a hidden Markov model (<Gloss name="hmm" />) with $K$ hidden states $z_t \in \set{1, \dots, K}$, a $K \times K$
+transition matrix $\Amat$ with $A_{kj} = \pr(z_{t+1} = j \mid z_t = k)$, and a $K \times V$ emission matrix $\Emat$ with
+$E_{jv} = \pr(x_t = v \mid z_t = j)$ over a vocabulary of $V$ tokens. The belief state $\bvec_t \in \reals^K$ is the
+posterior $b_t(k) = \pr(z_t = k \mid x_{\le t})$. Two facts follow from the model.
+
+- **Prediction is linear in the belief.** The next-token distribution is
+  $\pr(x_{t+1} = v \mid x_{\le t}) = (\bvec_t^{\tr} \Amat \Emat)_v$.
+- **The belief updates itself.** On seeing $x_{t+1} = v$, $b_{t+1}(j) \propto (\bvec_t^{\tr} \Amat)_j \, E_{jv}$, the
+  forward filter.
+
+The lowest next-token loss any model can reach is the conditional entropy
+$\entropy(X_{t+1} \mid X_{\le t})$, which tends to the entropy rate of the process as $t$ grows. Cross-entropy is
+entropy plus a <NoteLink to="kullback-leibler-divergence">Kullback-Leibler divergence</NoteLink>, so the gap between a
+model's loss and this floor is the average divergence of its predictions from the filter's.
+
+Shai et al. trained transformers on sequences from small hidden Markov models and fitted linear maps from the residual
+stream to the belief state. The beliefs were linearly decodable, even when their geometry in the probability simplex
+was a fractal, and they carried information about the whole future, not only the next token. The representation sat in
+the final residual stream or was spread over several layers <Cite id="shai2024" />.
+
+<Derivation title="The belief state is sufficient for the future">
+Given $z_t$, the future $x_{t+1}, x_{t+2}, \dots$ is independent of the past $x_{\le t}$, by the
+Markov property of the hidden chain. Summing over $z_t$,
+
+$$
+\begin{aligned}
+\pr(x_{t+1:t+h} \mid x_{\le t}) &= \sum_{k=1}^{K} \pr(z_t = k \mid x_{\le t}) \, \pr(x_{t+1:t+h} \mid z_t = k) \\
+&= \sum_{k=1}^{K} b_t(k) \, \pr(x_{t+1:t+h} \mid z_t = k)
+\end{aligned}
+$$
+
+for every horizon $h$. The second factor does not depend on the prefix. So the prefix affects every prediction about
+the future only through $\bvec_t$: the belief state is a <NoteLink to="sufficient-statistic">sufficient
+statistic</NoteLink> of the past for the future. For $h = 1$, $\pr(x_{t+1} = v \mid z_t = k) = \sum_j A_{kj} E_{jv}$,
+which gives the linear formula above. For the update, Bayes' rule gives
+
+$$
+\begin{aligned}
+b_{t+1}(j) &= \frac{\pr(z_{t+1} = j \mid x_{\le t}) \, E_{j x_{t+1}}}{\pr(x_{t+1} \mid x_{\le t})} \\
+&= \frac{(\bvec_t^{\tr} \Amat)_j \, E_{j x_{t+1}}}{(\bvec_t^{\tr} \Amat \Emat)_{x_{t+1}}}.
+\end{aligned}
+$$
+</Derivation>
+
+The figure trains a small causal transformer on such a process and probes each layer for the hidden state.
+
+<NextTokenBeliefs />
+
+The network never sees a hidden state. Its blocks still carry the state about as well as the forward filter, the best
+possible from the tokens so far, because predicting the next token requires it. The token embedding cannot do better
+than reading the current token. The same network before training mixes earlier tokens at random and recovers part of
+the state, well short of the trained one.
+
+### Which layer to read
+
+In a large model the best features for other tasks are usually not at the last layer. Image GPT, a 48-layer transformer
+trained to predict pixels, gave its best linear-probe accuracy at middle layers, with accuracy rising and then falling
+with depth; a supervised network's features instead improve steadily with depth <Cite id="chen2020igpt" />. Chen et al.
+read this as two phases: early layers gather context into a global representation of the image, and late layers turn it
+into a prediction of the next pixel. Across 32 text-embedding tasks, Skean et al. found that intermediate layers of
+<Gloss name="language-model">language models</Gloss> consistently gave better features than the final layer
+<Cite id="skean2025" />. Layer choice is therefore a hyperparameter of the probe. Concatenating several layers around
+the best one can add accuracy: image GPT used 11 <Cite id="chen2020igpt" />. The <NoteLink to="logit-lens">logit
+lens</NoteLink> shows the other side: the late layers of a language model move towards the vocabulary space of the
+output.
+
+### Pixels and patches
+
+Image GPT shrank images to $32 \times 32$ or $48 \times 48$ pixels, replaced each pixel's colour by the nearest of 512
+colours found by k-means, and read the image in raster order, so a $32 \times 32$ image is a sequence of 1024 tokens.
+The largest model, iGPT-L, had 48 layers of width 1536 and 1.4 billion parameters. Its linear probe reached 96.3% on
+<Gloss name="cifar-10" />, above a supervised Wide <Gloss name="resnet" />, and 99.0% after fine-tuning. Linear-probe
+accuracy rose as the autoregressive validation loss fell. On <Gloss name="imagenet" /> the best linear probe, on 11
+concatenated layers of a model trained on <Gloss name="vq-vae" /> codes of $192 \times 192$ images, reached 69.0%,
+against 68.6% for <Gloss name="moco" /> and 71.5% for <NoteLink to="contrastive-predictive-coding">CPC</NoteLink> v2
+<Cite id="chen2020igpt" />. AIM predicts image patches instead of pixels: a 7-billion-parameter model trained on 2
+billion images reached 84.0% on ImageNet with a frozen trunk, and its pretraining loss tracked its downstream accuracy
+<Cite id="elnouby2024" />.
+
+### Text
+
+GPT used the representation by fine-tuning: the whole pretrained transformer was trained further with a linear head on
+each labelled task <Cite id="radford2018" />. The left-only context limits frozen token features. The state of a word
+in the middle of a sentence has not seen the words after it, so for tasks that label each token using both sides a
+masked language model's states are the usual choice (<NoteLink to="contextual-word-embeddings">contextual word
+embeddings</NoteLink>). A sentence-level feature from a decoder is read at the last position, which has seen the whole
+input, or averaged over positions. <NoteLink to="text-embedding-models">Text embedding models</NoteLink> built on
+decoders add a contrastive fine-tuning stage.
 
 ## Worked example
 
+Take the process of the figure, with four hidden states in a cycle $s_0 \to s_1 \to s_2 \to s_3 \to s_0$. Each step
+advances one state with probability $a = 0.85$ and otherwise jumps to each of the other three states with probability
+$0.05$. States $s_0$ and $s_1$ emit $x$, and $s_2$ and $s_3$ emit $y$, each flipped with probability $0.05$. The prefix
+is $x, x, y$ and the starting belief is uniform, $(0.25, 0.25, 0.25, 0.25)$.
+
+1. **First token, $x$.** The emission probabilities of $x$ are $(0.95, 0.95, 0.05, 0.05)$. Multiplying by the uniform
+   prior and normalising by their sum, $0.5$, gives the belief $\bvec_1 = (0.475, 0.475, 0.025, 0.025)$. The prefix
+   cannot tell $s_0$ from $s_1$.
+2. **Predict the second token.** Pushing the belief through the transition matrix gives
+   $\bvec_1^{\tr} \Amat = (0.07, 0.43, 0.43, 0.07)$. For instance, $s_1$ gets $0.85 \times 0.475$ from $s_0$ plus
+   $0.05 \times (0.475 + 0.025 + 0.025)$ from the others. The probability of $y$ is
+   $(0.43 + 0.07) \times 0.95 + (0.07 + 0.43) \times 0.05 = 0.5$.
+3. **Second token, $x$.** Multiplying $(0.07, 0.43, 0.43, 0.07)$ by the emission probabilities of $x$ and normalising
+   gives $\bvec_2 = (0.133, 0.817, 0.043, 0.007)$. Two $x$ tokens in a row point to $s_1$.
+4. **Predict the third token.** $\bvec_2^{\tr} \Amat = (0.056, 0.156, 0.704, 0.084)$, so the probability of $y$ is
+   $(0.704 + 0.084) \times 0.95 + (0.056 + 0.156) \times 0.05 = 0.759$.
+5. **Third token, $y$.** The belief moves to $\bvec_3 = (0.004, 0.010, 0.880, 0.106)$, and the next token is $y$ with
+   probability $0.781$.
+
+The current token is $x$ at steps 1 and 3, and the best prediction for the token after it is $0.5$ in one case and
+$0.759$ in the other. A predictor that sees only the current token cannot produce both, so a model that reaches the
+optimal loss must hold something that separates the two prefixes, and the belief is the smallest such thing. At step 3
+the optimal model pays $-\log 0.759 = 0.28$ nats for the $y$; a model that ignores the history pays $\log 2 = 0.69$
+nats.
+
 ## Assumptions
 
+- **The future depends on what the task needs.** The representation keeps what predicts the future. A downstream
+  variable that has no effect on later tokens, such as the exact noise in one pixel, gets no help from the objective.
+- **The variable is linearly readable.** A linear probe finds only what the network represents along a direction
+  (<NoteLink to="linear-representation-hypothesis">linear representation hypothesis</NoteLink>).
+- **Left context suffices.** A causal model's state at position $t$ summarises $x_{\le t}$ only.
+
 ## Pitfalls
+
+- **Reading the last layer.** The final layer is shaped for the next-token output and is often not the best feature
+  layer. Probe every layer, or a sample of layers, and report which one is used.
+- **Probe capacity.** A probe flexible enough to learn the task from any input measures the probe, not the
+  representation. Compare against control tasks or a linear probe <Cite id="hewitt2019" />
+  (<NoteLink to="probing-classifiers">probing classifiers</NoteLink>).
+- **No untrained baseline.** A randomly initialised transformer already averages earlier tokens. In the figure its
+  probes recover the state far better than chance and than the token alone, so the gain from pretraining is the gap to
+  the untrained network, not the gap to chance.
+- **Cost of pixels.** Predicting raw pixels spends capacity on detail that no downstream task uses, and sequence length
+  grows with the number of pixels. Image GPT had to work at $32 \times 32$ or $48 \times 48$ resolution, or on VQ-VAE
+  codes, to fit its context <Cite id="chen2020igpt" />.

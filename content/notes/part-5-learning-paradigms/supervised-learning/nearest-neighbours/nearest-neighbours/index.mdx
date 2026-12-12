@@ -1,14 +1,14 @@
 ---
 title: 'Nearest neighbours'
 kind: overview
-summary: 'Predicting from the closest training points: k-nearest neighbours and why distance fails in high dimensions, exact search with k-d, ball and vantage-point trees, and approximate vector search by hashing, quantisation and graphs.'
+summary: 'Predicting from the closest training points: k-nearest neighbours for classification and regression, condensed and edited training sets, why distance fails in high dimensions, exact search with trees, and approximate vector search by hashing, quantisation and graphs.'
 tags: [nearest-neighbours, nonparametric, similarity-search]
 aliases: []
 requires: [k-nearest-neighbours]
-related: [classification, regression, kernel-density-estimation]
-references: [hastie2009, cover1967]
+related: [classification, regression, kernel-density-estimation, metric-learning]
+references: [hastie2009, cover1967, hart1968, wilson1972]
 status: draft
-updated: 2026-10-12
+updated: 2026-12-11
 ---
 
 <Definition>
@@ -20,17 +20,28 @@ among millions or billions of points.
 
 ## What it is for
 
-<NoteLink to="k-nearest-neighbours" /> is a classifier and a regressor with no training step and one main parameter, the
-number of neighbours $k$. It is a standard baseline and a building block of density estimates, anomaly scores and
-imputation. Fast neighbour search has become infrastructure in its own right: embedding-based retrieval, recommendation,
-deduplication and <NoteLink to="retrieval-augmented-generation">retrieval-augmented generation</NoteLink> all reduce to
-finding the stored vectors nearest a query vector.
+<NoteLink to="k-nearest-neighbours" /> is a classifier and a regressor with no training step and two main choices, the
+number of neighbours $k$ and the distance. It is a standard baseline and a building block of density estimates, anomaly
+scores and imputation. Fast neighbour search has become infrastructure in its own right: embedding-based retrieval,
+recommendation, deduplication and <NoteLink to="retrieval-augmented-generation">retrieval-augmented
+generation</NoteLink> all reduce to finding the stored vectors nearest a query vector.
 
 ## Main ideas
 
 **Local averaging is consistent.** As the number of training points grows, the error of the 1-nearest-neighbour rule
 is at most twice the Bayes error <Cite id="cover1967" />. Letting $k$ grow, but slower than the data, makes the rule
-converge to the Bayes rule. Small $k$ gives low bias and high variance; large $k$ the reverse.
+converge to the Bayes rule. Small $k$ gives low bias and high variance; large $k$ the reverse. Weighting each
+neighbour by the inverse of its distance makes the prediction less sensitive to $k$.
+
+**Regression averages, and the training set can shrink.** For a continuous target the rule averages the $k$ nearest
+targets, a <NoteLink to="kernel-regression">kernel smoother</NoteLink> whose window widens where data are sparse. The
+training set itself can be pruned: Hart's condensing keeps only the points the 1-nearest-neighbour rule needs to
+classify the rest correctly <Cite id="hart1968" />, and Wilson's editing removes points that their own neighbours
+outvote <Cite id="wilson1972" />. <NoteLink to="nearest-neighbour-regression-and-condensing" /> covers both.
+
+**The distance is a modelling choice.** Euclidean distance on raw features follows the units of measurement, so
+features are standardised first. Cosine, Mahalanobis and learnt distances change which points count as near, and
+<NoteLink to="metric-learning" /> fits the distance to the labels.
 
 **Distance loses meaning in high dimensions.** In $d$ dimensions, a neighbourhood that holds a fixed fraction of
 uniform data must span almost the full range of each coordinate, and the distances from a query to all points
@@ -50,9 +61,11 @@ second.
 
 ## How the notes fit together
 
-- Start with <NoteLink to="k-nearest-neighbours" />, then <NoteLink to="curse-of-dimensionality-for-neighbours">curse of
-  dimensionality for neighbours</NoteLink>.
-- <NoteLink to="nearest-neighbour-search" /> bridges the statistics and the algorithms and leads into both subtopics.
+- Start with <NoteLink to="k-nearest-neighbours" />, then
+  <NoteLink to="nearest-neighbour-regression-and-condensing" /> for regression and pruned training sets, then
+  <NoteLink to="curse-of-dimensionality-for-neighbours">curse of dimensionality for neighbours</NoteLink>.
+- <NoteLink to="nearest-neighbour-search" /> bridges the statistics and the algorithms: the brute-force baseline, the
+  choice of distance, and the move to indexes. It leads into both subtopics.
 - <NoteLink to="space-partitioning-trees" /> covers exact search. Read it before the approximate methods, which reuse
   trees and their pruning.
 - <NoteLink to="approximate-nearest-neighbour-search" /> covers hashing, quantisation, graphs, the FAISS library and
@@ -62,7 +75,9 @@ second.
 
 The notes assume the <NoteLink to="bayes-decision-rule" /> and
 <NoteLink to="pairwise-distances-and-cosine-similarity">distances and cosine similarity</NoteLink>.
-<NoteLink to="mahalanobis-distance" /> and learnt embeddings change which points count as near.
+<NoteLink to="mahalanobis-distance" />, <NoteLink to="metric-learning" /> and learnt embeddings change which points
+count as near. Condensing and editing reappear as undersampling methods for
+<NoteLink to="class-imbalance">imbalanced classes</NoteLink>.
 
 Neighbour ideas recur elsewhere. <NoteLink to="kernel-density-estimation" /> replaces the hard neighbourhood with a
 smooth kernel. <NoteLink to="local-outlier-factor" /> scores anomalies by local neighbour density. Graph-based

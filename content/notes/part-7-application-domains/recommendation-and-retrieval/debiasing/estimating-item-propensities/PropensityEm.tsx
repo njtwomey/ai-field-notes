@@ -1,6 +1,11 @@
-import { useMemo, useState } from 'react'
-import { Curve, Figure, float, formatNumber, Player, Plot, Raster, Readout, useAxis, useFigureState } from 'aifn-render'
-import { logGamma } from 'aifn-compute/numerics/special'
+import { useCallback, useMemo } from 'react'
+import palette from '@design/palette.json'
+import { cartesian, heatmap, lines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, Player, ResponsiveChart, useParams, usePlayback, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { lgamma } from 'omai-engine/numerics/special'
+import { item as tensorItem } from 'omai-engine/tensor'
 
 /** Click counts C_ui for 4 users × 5 items. User 3 clicked item 5 six times, far above what the margins predict. */
 const C = [
@@ -13,7 +18,6 @@ const U = C.length
 const M = C[0].length
 const ROW = C.map((r) => r.reduce((a, b) => a + b, 0))
 const COL = C[0].map((_, i) => C.reduce((s, r) => s + r[i], 0))
-const USERS = [1, 2, 3, 4]
 const ITEMS = [1, 2, 3, 4, 5]
 const ITERS = 40
 
@@ -55,7 +59,11 @@ function marginalLogLik(s: State, a: number): number {
     row.forEach((c, i) => {
       const lam = s.alpha[u] * s.beta[i]
       ll +=
-        logGamma(a + c) - logGamma(a) - logGamma(c + 1) + a * Math.log(a / (a + lam)) + c * Math.log(lam / (a + lam))
+        tensorItem(lgamma(a + c)) -
+        tensorItem(lgamma(a)) -
+        tensorItem(lgamma(c + 1)) +
+        a * Math.log(a / (a + lam)) +
+        c * Math.log(lam / (a + lam))
     }),
   )
   return ll
@@ -68,53 +76,86 @@ const normalise = (beta: number[]) => {
 
 /** IPF against Gamma–Poisson EM on a small click matrix: per-user item propensities and posterior relevance. */
 export function PropensityEm() {
-  const state = useFigureState({
-    a: float(1, { min: 0.25, max: 100, scale: 'log10', suggestions: [0.3, 1, 10, 100], label: 'shrinkage a' }),
-  })
-  const [iteration, setIteration] = useState(0)
-  const a = state.a
+  const t = useTokens()
+  const { values, set } = useParams({ a: 1 })
+  const a = values.a
+  const playback = usePlayback(ITERS + 1, { fps: 60 })
+  const iteration = playback.frame
   const hist = useMemo(() => emHistory(a), [a])
   const base = hist[0]
   const s = hist[iteration]
   const Er = useMemo(() => posteriorMean(s, a), [s, a])
   const logEr = useMemo(() => Er.map((row) => row.map(Math.log)), [Er])
 
-  const series = [
-    { name: 'IPF (model A)', x: ITEMS, y: normalise(base.beta), slot: 0 },
-    { name: `EM (model B), iteration ${iteration}`, x: ITEMS, y: normalise(s.beta), slot: 1 },
-  ] as const
+  const buildPropensity = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'IPF (model A)', x: ITEMS, y: normalise(base.beta), colour: t.tab0 },
+            { name: `EM (model B), iteration ${iteration}`, x: ITEMS, y: normalise(s.beta), colour: t.tab1 },
+          ]),
+        ],
+        { figure: fig, x: { label: 'item', limits: [1, 5] }, y: { label: 'per-user propensity π̂', limits: [0, 0.5] } },
+      ),
+    [base, s, iteration, t],
+  )
+  const buildRelevance = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          heatmap(logEr, {
+            x: [1, M],
+            y: [1, U],
+            smooth: 'cells',
+            ramp: [...palette.diverging.negative, palette.diverging.midpoint[t.mode], ...palette.diverging.positive],
+            centre: 0,
+            range: [-1.2, 1.2],
+            label: 'ln E[r_ui]',
+          }),
+        ],
+        { figure: fig, x: { label: 'item' }, y: { label: 'user' } },
+      ),
+    [logEr, t],
+  )
 
-  const xAxis = useAxis({ label: 'item', range: [1, 5] })
-  const yAxis = useAxis({ label: 'per-user propensity π̂', range: [0, 0.5] })
-  const xAxis2 = useAxis({ label: 'item' })
-  const yAxis2 = useAxis({ label: 'user' })
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Exposure baseline and latent relevance"
+      playback={playback}
       caption="Left: the per-user item propensity π̂_ui = β_i / Σ_j β_j from the rank-1 Poisson fit (IPF) and from Gamma–Poisson EM. Right: the logarithm of the posterior mean relevance E[r_ui], so 0 means average relevance. User 3's six clicks on item 5 are attributed to relevance (E[r] > 1), and the other users' few clicks on item 5 to low relevance, so EM raises item 5's exposure baseline. A large shrinkage a forces every r_ui towards 1 and recovers IPF; a small a lets pairwise relevance absorb more. The player steps through the EM iterations from the IPF start."
-      state={state}
-      controls={<Player value={iteration} onChange={setIteration} count={ITERS + 1} label="EM iteration" />}
-      readouts={
+      controls={
         <>
-          <Readout label="marginal log-likelihood, IPF" value={formatNumber(marginalLogLik(base, a))} />
-          <Readout label="at this iteration" value={formatNumber(marginalLogLik(s, a))} />
-          <Readout label="E[r] for user 3, item 5" value={formatNumber(Er[2][4])} />
-          <Readout
-            label="π̂ for item 5, IPF → EM"
-            value={`${formatNumber(normalise(base.beta)[4])} → ${formatNumber(normalise(s.beta)[4])}`}
+          <NumberField
+            label="shrinkage a"
+            value={a}
+            onChange={(v) => set({ a: v })}
+            min={0.25}
+            max={100}
+            log
+            ladder={[0.3, 1, 10, 100]}
           />
+          <div className="w-full">
+            <Player controller={playback} stamp={(f) => `EM iteration ${f}`} />
+          </div>
         </>
       }
+      readouts={[
+        { label: 'marginal log-likelihood, IPF', value: formatNumber(marginalLogLik(base, a)) },
+        { label: 'at this iteration', value: formatNumber(marginalLogLik(s, a)) },
+        { label: 'E[r] for user 3, item 5', value: formatNumber(Er[2][4]) },
+        {
+          label: 'π̂ for item 5, IPF → EM',
+          value: `${formatNumber(normalise(base.beta)[4])} → ${formatNumber(normalise(s.beta)[4])}`,
+        },
+      ]}
     >
       <div className="grid gap-4 md:grid-cols-2">
-        <Plot x={xAxis} y={yAxis} height={280}>
-          <Curve {...series[0]} />
-          <Curve {...series[1]} />
-        </Plot>
-        <Plot x={xAxis2} y={yAxis2} height={280}>
-          <Raster x={ITEMS} y={USERS} z={logEr} scale={'diverging'} range={[-1.2, 1.2]} valueLabel={'ln E[r_ui]'} />
-        </Plot>
+        <ResponsiveChart className="min-w-0" aspect={350 / 280} build={buildPropensity} />
+        <ResponsiveChart className="min-w-0" aspect={350 / 280} build={buildRelevance} />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

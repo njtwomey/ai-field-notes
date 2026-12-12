@@ -8,8 +8,10 @@ requires: [scaled-dot-product-attention, layer-normalisation]
 related: [training-stability-at-scale, pre-norm-and-post-norm, rmsnorm-in-transformers, softmax-and-log-sum-exp]
 references: [dehghani2023, henry2020, wortsman2023, zhai2023entropy, gemmateam2024, gemmateam2025, bello2016]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-05
 ---
+
+import { LogitScaleEntropy } from './LogitScaleEntropy'
 
 <Definition>
 **QK normalisation** applies a normalisation $N$, usually <NoteLink to="layer-normalisation">layer
@@ -51,9 +53,9 @@ $$
 \abs{\frac{N(\qvec)^{\tr} N(\kvec)}{\sqrt{d_k}}} \le \frac{\sqrt{d_k} \cdot \sqrt{d_k}}{\sqrt{d_k}} = \sqrt{d_k}.
 $$
 
-With learned gains $\gammavec_q, \gammavec_k$ the bound becomes $\sqrt{d_k}\, \max_i \abs{\gamma_{q,i}} \max_i
-\abs{\gamma_{k,i}}$. The logits can still grow, but only through a few gain parameters rather than through the full
-projection matrices. The same holds for RMSNorm.
+With learned gains $\gammavec_q, \gammavec_k$ the bound becomes
+$\sqrt{d_k}\, \max_i \abs{\gamma_{q,i}} \max_i \abs{\gamma_{k,i}}$. The logits can still grow, but only through a few
+gain parameters rather than through the full projection matrices. The same holds for RMSNorm.
 
 **Henry et al.'s variant.** QKNorm divides queries and keys by their $\ell_2$ norms, so the score is the cosine
 similarity, and multiplies by a learned scalar $g$ in place of $1/\sqrt{d_k}$. Every logit then lies in $[-g, g]$
@@ -68,7 +70,23 @@ $$
 which is almost the identity. For $\abs{s} \gg c$ the output approaches $\pm c$. The
 <NoteLink to="derivative">derivative</NoteLink> is $\operatorname{sech}^2(s/c)$: 1 at $s = 0$, $0.42$ at $s = c$ and
 near 0 beyond. Large logits therefore stop changing the output and receive almost no gradient. Soft-capping on output
-logits goes back to Bello et al.'s pointer networks <Cite id="bello2016" />.
+logits goes back to Bello et al.'s <NoteLink to="pointer-networks-and-copying">pointer networks</NoteLink>
+<Cite id="bello2016" />.
+
+**Entropy against the logit scale.** The entropy of an attention row, $H = -\sum_j \alpha_j \log \alpha_j$ in nats,
+measures how many keys share its weight: $\log n$ for uniform weights over $n$ keys, 0 for one-hot weights. Multiply
+every query and every key by a factor $\sigma > 0$, as growth of $\Wmat_Q$ and $\Wmat_K$ does, and every logit is
+multiplied by $\sigma^2$.
+
+- **Plain softmax.** As $\sigma$ grows, the largest logit pulls away from the rest and $H$ falls towards 0.
+- **QK normalisation.** Each query and key is divided by its root mean square before the product, so $\sigma$ cancels.
+  $H$ stays where the learned gains put it, whatever the scale of the projection weights.
+- **Soft-capping.** While the logits are small compared with $c$, $c \tanh(s / c) \approx s$ and $H$ falls as for plain
+  softmax. Once many logits exceed $c$, all of them are squashed towards $c$, they nearly tie, and the weight spreads
+  over them. $H$ then rises again towards the logarithm of the number of keys with large positive logits. The cap
+  prevents collapse onto one key, but at extreme scales it also erases the ranking among the strongest keys.
+
+<LogitScaleEntropy />
 
 **Where they are used.** Gemma 2 soft-caps attention logits at $c = 50$ and the final vocabulary logits at $c = 30$
 <Cite id="gemmateam2024" />. Gemma 3 replaced the attention soft-capping with QK normalisation
@@ -82,6 +100,13 @@ gradient factor $0.001$. At $c = 30$, as on Gemma 2's output logits, a logit of 
 
 The cap still allows sharp attention: two logits at $+50$ and $-50$ give a weight ratio of $e^{100}$. Soft-capping
 removes the extreme logits, not the ability to focus.
+
+**Entropy in the figure's default draw.** Sixty-four random queries and keys of width 16 give plain attention a mean
+entropy of 3.67 nats at $\sigma = 1$, 0.61 at $\sigma = 3$ and 0.035 at $\sigma = 10$, against $\log 64 = 4.16$ for
+uniform weights. Soft-capped at $c = 20$, the entropies are 3.68, 1.11 and 3.13: the cap barely matters at $\sigma = 1$,
+slows the collapse at $\sigma = 3$, and at $\sigma = 10$ spreads the weight over the keys whose logits it squashes
+towards 20, about $e^{3.13} \approx 23$ keys' worth. With QK normalisation and unit gains the entropy is 3.70 at every
+$\sigma$.
 
 **QK normalisation at $d_k = 128$.** Without gains the largest possible logit is $\sqrt{128} = 11.3$. Two keys whose
 logits differ by that much get weights in the ratio $e^{11.3} \approx 8 \times 10^4$, enough for a head to focus
@@ -100,7 +125,8 @@ normalisation happens before the kernel.
   scale restore the range, and the bound on them is what keeps training stable.
 - **Interaction with <Gloss name="rope" />.** In rotary models the normalisation can be applied before or after the
   rotation. Rotations preserve norms, so the bound holds either way.
-- **Other remedies.** Zhai et al. reparametrise every linear layer with spectral normalisation and a learned scale,
-  which lower-bounds attention <NoteLink to="entropy">entropy</NoteLink> <Cite id="zhai2023entropy" />. Lower learning
-  rates also delay logit growth, at the cost of slower training. See <NoteLink to="training-stability-at-scale">training
+- **Other remedies.** Zhai et al. reparametrise every linear layer with
+  <NoteLink to="weight-and-spectral-normalisation">spectral normalisation</NoteLink> and a learned scale, which
+  lower-bounds attention <NoteLink to="entropy">entropy</NoteLink> <Cite id="zhai2023entropy" />. Lower learning rates
+  also delay logit growth, at the cost of slower training. See <NoteLink to="training-stability-at-scale">training
   stability at scale</NoteLink> for the other instabilities, such as output-logit divergence, and their fixes.

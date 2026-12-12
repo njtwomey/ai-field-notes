@@ -1,5 +1,8 @@
 import { useMemo } from 'react'
-import { choice, Figure, float, formatNumber, Readout, slider, useFigureState } from 'aifn-render'
+import { Choice, FigureFrame, NumberField, useParams } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { entropy } from 'omai-engine/information'
+import { item, softmax as softmaxOf, toFlat } from 'omai-engine/tensor'
 
 /** Nimble's system prompt, verbatim (nimble/scoring/parallel_schema.py). */
 const SYSTEM_PROMPT =
@@ -85,32 +88,26 @@ function compile(reversed: boolean): Field[] {
   })
 }
 
-function softmax(z: number[], t: number): number[] {
-  const m = Math.max(...z)
-  const e = z.map((v) => Math.exp((v - m) / t))
-  const sum = e.reduce((a, b) => a + b, 0)
-  return e.map((v) => v / sum)
-}
+/** The softmax of logits divided by the temperature t. */
+const softmax = (z: readonly number[], t: number): number[] => [...toFlat(softmaxOf(z.map((v) => v / t)))]
 
 const r3 = (x: number) => Math.round(x * 1000) / 1000
 /** Nimble's server reports confidence as entropy concentration, 1 − H(q) / ln n. */
-const confidence = (q: number[]) => 1 - -q.reduce((a, p) => a + (p > 0 ? p * Math.log(p) : 0), 0) / Math.log(q.length)
+const confidence = (q: number[]) => 1 - item(entropy(q)) / Math.log(q.length)
+
+const ORDERS: { value: 'sent' | 'reversed'; label: string }[] = [
+  { value: 'sent', label: 'as sent' },
+  { value: 'reversed', label: 'reversed' },
+]
 
 export function ContractTrace() {
-  const state = useFigureState({
-    question: choice(NAMES, 'team', { label: 'question to trace' }),
-    order: choice(
-      [
-        { value: 'sent', label: 'as sent' },
-        { value: 'reversed', label: 'reversed' },
-      ],
-      'sent',
-      { label: 'order of the choice options' },
-    ),
-    bias: slider(0, 4, 0, { step: 0.1, label: 'bias towards code A' }),
-    t: float(1, { min: 0.25, max: 4, step: 0.05, label: 'temperature T', suggestions: [1, 2.179] }),
+  const { values: state, set } = useParams({
+    question: 'team' as Name,
+    order: 'sent' as 'sent' | 'reversed',
+    bias: 0,
+    t: 1,
   })
-  const name = state.question as Name
+  const name = state.question
   const fields = useMemo(() => compile(state.order === 'reversed'), [state.order])
 
   const { start, end } = useMemo(() => {
@@ -158,19 +155,53 @@ export function ContractTrace() {
   const response = JSON.stringify({ model: 'nimble', answers }, null, 2)
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
+      exportFormats={[]}
       title="One request, traced through the contract"
-      state={state}
-      caption="Left: the exact text Nimble's prompt builder gives the model for this request, through Qwen3.5's chat template with thinking off. The plain part is shared by every question and read once; the highlighted ending is the only part that differs per question; the model's next token after it is the answer code. Right: the codes each option received, the probabilities read from the code logits, and the response the server returns, keyed by the client's option names. The logits are illustrative, set to reproduce Ollama's published example. Reverse the option order: the codes move with the positions, the probabilities stay with the option names. Add a bias towards code A and the first-listed option gains, which is why the answer should survive reordering."
-      readouts={
+      controls={
         <>
-          <Readout label="codes" value={field.choices.map((c) => `${c.code}=${String(c.value)}`).join('  ')} />
-          <Readout
-            label="read at the boundary"
-            value={field.choices.map((c, i) => `${c.code}: ${formatNumber(q[i])}`).join('  ')}
+          <Choice
+            label="question to trace"
+            value={state.question}
+            options={NAMES}
+            onChange={(question) => set({ question })}
+          />
+          <Choice
+            label="order of the choice options"
+            value={state.order}
+            options={ORDERS}
+            onChange={(order) => set({ order })}
+          />
+          <NumberField
+            label="bias towards code A"
+            value={state.bias}
+            onChange={(bias) => set({ bias })}
+            min={0}
+            max={4}
+            step={0.1}
+          />
+          <NumberField
+            label="temperature T"
+            value={state.t}
+            onChange={(t) => set({ t })}
+            min={0.25}
+            max={4}
+            step={0.05}
+            ladder={[1, 2.179]}
+            slider={false}
           />
         </>
       }
+      caption="Left: the exact text Nimble's prompt builder gives the model for this request, through Qwen3.5's chat template with thinking off. The plain part is shared by every question and read once; the highlighted ending is the only part that differs per question; the model's next token after it is the answer code. Right: the codes each option received, the probabilities read from the code logits, and the response the server returns, keyed by the client's option names. The logits are illustrative, set to reproduce Ollama's published example. Reverse the option order: the codes move with the positions, the probabilities stay with the option names. Add a bias towards code A and the first-listed option gains, which is why the answer should survive reordering."
+      readouts={[
+        { label: 'codes', value: field.choices.map((c) => `${c.code}=${String(c.value)}`).join('  ') },
+        {
+          label: 'read at the boundary',
+          value: field.choices.map((c, i) => `${c.code}: ${formatNumber(q[i])}`).join('  '),
+        },
+      ]}
     >
       <div className="grid gap-4 lg:grid-cols-2">
         <div className="min-w-0">
@@ -190,6 +221,6 @@ export function ContractTrace() {
           </pre>
         </div>
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

@@ -1,97 +1,174 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
+import { cartesian, lines, type Curve } from 'omai-render/charts'
+import { extentOf, niceRange, padRange, type Figure } from 'omai-render/figure'
 import {
-  Choice,
-  Figure,
-  formatNumber,
-  Handle,
-  Plot,
-  Readout,
-  seriesLayers,
-  type SeriesSpec,
-  slider,
-  useAxis,
-  useComputed,
-  useFigureState,
-} from 'aifn-render'
-import { SGD_ALPHA, SGD_L1_RATIO, sgdData } from '../_shared/diabetes'
-import { HIGHLIGHT, featureStyle } from '../_shared/features'
+  DraggableLine,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  Select,
+  useJob,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { contentStage } from '@/workers/stage'
+import { SGD_ALPHA, SGD_EPOCHS, SGD_L1_RATIO, SGD_RUNS, type SgdStudy } from '../_shared/diabetes'
+import { featureCurveStyle, slotColour } from '../_shared/featureCurves'
+import { HIGHLIGHT } from '../_shared/features'
+
+/** Whole decades around the positive values, for a log axis. */
+function decades(values: readonly number[]): [number, number] {
+  const [lo, hi] = extentOf(values.filter((v) => v > 0)) ?? [0.01, 100]
+  return [10 ** Math.floor(Math.log10(lo)), 10 ** Math.ceil(Math.log10(hi))]
+}
+
+const STAGES = [
+  contentStage<undefined, SgdStudy>({
+    name: 'running SGD',
+    module: 'stochastic-gradient-descent-for-linear-models/trajectories',
+    fn: 'trajectories',
+    input: () => undefined,
+  }),
+]
 
 /**
- * SGD weights per epoch on the diabetes data against the exact solution of the same objective, for several penalties
- * and schedules, from the engine's `linearSgdSteps` and `elasticNet`.
+ * SGD weights per epoch on the diabetes data against the exact solution of the same objective, for several penalties,
+ * schedules and averaging: scikit-learn `SGDRegressor` passes composed from omai's `sgd` and `sgdCumulativeL1`,
+ * against omai's `linearModel`, computed once in the stage worker.
  */
 export function SgdTrajectories() {
-  const data = useComputed(sgdData, [], { mode: 'release' }).value
-  // The runs and their labels come with the computed data, so the run is chosen by a plain control.
-  const [runIndex, setRunIndex] = useState('1')
-  const state = useFigureState({ epoch: slider(0, 60, 20, { step: 1, label: 'epoch' }) })
-  const xAxis = useAxis({ label: 'epoch', hold: 'union' })
-  const yAxis = useAxis({ label: 'coefficient', hold: 'union' })
-  const xAxis2 = useAxis({ label: 'epoch', hold: 'union' })
-  const yAxis2 = useAxis({ label: 'objective − optimum', hold: 'union', log: true })
-  const run = data.runs[Number(runIndex)]
-  const epochs = useMemo(() => run.coef[0].map((_, e) => e), [run])
+  const t = useTokens()
+  const job = useJob<SgdStudy>({ stages: STAGES, inputs: [] })
+  const data = job.phase === 'done' ? job.result : undefined
+  // The run labels are fixed, so the run is chosen by a plain control.
+  const [runIndex, setRunIndex] = useState(1)
+  const { values: state, set } = useParams({ epoch: 20 })
+  const run = data?.runs[runIndex]
+  const last = SGD_EPOCHS
+  const epochs = useMemo(() => Array.from({ length: SGD_EPOCHS + 1 }, (_, e) => e), [])
 
-  const paths = useMemo((): SeriesSpec[] => {
-    const last = epochs.length - 1
-    const weights: SeriesSpec[] = data.features.map((name, j) => ({
-      type: 'line',
+  const paths = useMemo((): Curve[] => {
+    if (!data || !run) return []
+    const weights: Curve[] = data.features.map((name, j) => ({
       x: epochs,
       y: run.coef[j],
-      ...featureStyle(name),
+      ...featureCurveStyle(t, name),
     }))
     // The exact solution of the same objective, as a dashed level for each highlighted feature.
-    const exact: SeriesSpec[] = data.features
+    const exact: Curve[] = data.features
       .filter((name) => name in HIGHLIGHT)
       .map((name) => ({
         name: 'exact solution',
-        type: 'line',
         x: [0, last],
         y: [run.exact[data.features.indexOf(name)], run.exact[data.features.indexOf(name)]],
-        slot: HIGHLIGHT[name],
-        dashed: true,
+        colour: slotColour(t, HIGHLIGHT[name]),
+        dash: 'dashed',
       }))
     return [...weights, ...exact]
-  }, [data, run, epochs])
+  }, [data, run, epochs, last, t])
 
-  const gaps = useMemo(
-    (): SeriesSpec[] =>
-      data.runs.map((r, k) => ({ name: r.label, type: 'line', x: r.gap.map((_, e) => e), y: r.gap, slot: k })),
+  // Both charts hold one range for every run, so switching runs keeps the axes.
+  const ranges = useMemo(
+    () => ({
+      coef: data
+        ? niceRange(padRange(extentOf(data.runs.flatMap((r) => [...r.coef.flat(), ...r.exact])) ?? [-1, 1], 0.04))
+        : [-40, 40],
+      gap: data ? decades(data.runs.flatMap((r) => r.gap)) : ([0.001, 1000] as [number, number]),
+    }),
     [data],
   )
 
-  const e = Math.min(state.epoch, epochs.length - 1)
-  const deviation = Math.max(...run.coef.map((row, j) => Math.abs(row[e] - run.exact[j])))
+  const buildPaths = useCallback(
+    (fig: Figure) =>
+      cartesian(paths.length ? [lines(paths)] : [], {
+        figure: fig,
+        x: { label: 'epoch', limits: [0, last] },
+        y: { label: 'coefficient', limits: [ranges.coef[0], ranges.coef[1]] },
+      }),
+    [paths, last, ranges],
+  )
+  const runColours = [t.tab0, t.tab1, t.tab2, t.tab3, t.tab4, t.tab5, t.tab6]
+  const buildGaps = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        data
+          ? [
+              lines(
+                data.runs.map((r, k) => ({
+                  name: r.label,
+                  x: r.gap.map((_, e) => e),
+                  y: r.gap,
+                  colour: runColours[k] ?? t.fg,
+                  width: k === runIndex ? 2.5 : 1.25,
+                })),
+              ),
+            ]
+          : [],
+        {
+          figure: fig,
+          x: { label: 'epoch', limits: [0, last] },
+          y: { label: 'objective − optimum', scale: 'log', limits: ranges.gap },
+        },
+      ),
+    [data, last, ranges, runIndex, runColours],
+  )
+
+  const e = Math.min(state.epoch, last)
+  const deviation = run ? Math.max(...run.coef.map((row, j) => Math.abs(row[e] - run.exact[j]))) : undefined
+  const running = job.phase === 'running' ? ` (Running SGD in the worker: ${Math.round(100 * job.progress)}%.)` : ''
+  const failed = job.phase === 'error' ? ` (Failed: ${String(job.error)}.)` : ''
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="SGD against the exact solution"
-      state={state}
-      caption={`SGD on the standardised diabetes data with α = ${SGD_ALPHA} (elastic net: l1 ratio ${SGD_L1_RATIO}), one epoch per point, against the exact minimiser of the same objective (dashed). Pick a run and drag the epoch line. With the decaying invscaling schedule the weights settle near the exact values but never reach them; with a constant step they keep jittering. Watch the count of exact zeros: the truncated (cumulative-penalty) L1 update lands on the lasso's zero set only after about 59 epochs, and plain subgradient descent never produces an exact zero. The right-hand chart compares the objective gap of every run on a log scale.`}
+      caption={`SGD on the standardised diabetes data with α = ${SGD_ALPHA} (elastic net: l1 ratio ${SGD_L1_RATIO}), one point per epoch, against the exact minimiser of the same objective (dashed). Pick a run and drag the epoch line. With the decaying invscaling schedule the weights settle near the exact values but keep a small jitter; with a constant step they wander far more. Averaging the iterates of the constant-step ridge run removes most of that wander. Watch the count of exact zeros: the cumulative-penalty L1 update lands on the lasso's zero set from about epoch 50, and plain subgradient descent never produces an exact zero. The right-hand chart compares the objective gap of every run on a log scale, the chosen run drawn thicker.${running}${failed}`}
       controls={
-        <Choice
-          label="run"
-          value={runIndex}
-          onChange={setRunIndex}
-          options={data.runs.map((r, k) => ({ value: String(k), label: r.label }))}
-        />
-      }
-      readouts={
         <>
-          <Readout label="objective − optimum" value={formatNumber(run.gap[e])} />
-          <Readout label="largest |w − w*|" value={formatNumber(deviation)} />
-          <Readout label="exact zeros" value={`${run.zeros[e]} (exact solution: ${run.exactZeros})`} />
+          <Select
+            label="run"
+            value={runIndex}
+            onChange={setRunIndex}
+            options={SGD_RUNS.map((r, k) => ({ value: k, label: r.label }))}
+          />
+          <NumberField
+            label="epoch"
+            integer
+            value={state.epoch}
+            onChange={(v) => set({ epoch: v })}
+            min={0}
+            max={SGD_EPOCHS}
+            step={1}
+          />
         </>
       }
+      readouts={[
+        { label: 'objective − optimum', value: run ? formatNumber(run.gap[e]) : '…' },
+        { label: 'largest |w − w*|', value: deviation === undefined ? '…' : formatNumber(deviation) },
+        { label: 'exact zeros', value: run ? `${run.zeros[e]} (exact solution: ${run.exactZeros})` : '…' },
+      ]}
     >
       <div className="grid gap-4 lg:grid-cols-2">
-        <Plot x={xAxis} y={yAxis} height={340}>
-          {seriesLayers(paths)}
-          <Handle kind="x" at={e} label="epoch" onDrag={(x) => state.set('epoch', Math.round(x))} />
-        </Plot>
-        <Plot x={xAxis2} y={yAxis2} height={340}>
-          {seriesLayers(gaps)}
-        </Plot>
+        <ResponsiveChart
+          className="min-w-0"
+          aspect={720 / 340}
+          narrowAspect={350 / 340}
+          build={buildPaths}
+          overlay={
+            <DraggableLine
+              axis="x"
+              value={e}
+              onChange={(x) => set({ epoch: Math.min(SGD_EPOCHS, Math.max(0, Math.round(x))) })}
+              min={0}
+              max={last}
+              step={1}
+              label="epoch"
+            />
+          }
+        />
+        <ResponsiveChart className="min-w-0" aspect={720 / 340} narrowAspect={350 / 340} build={buildGaps} />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

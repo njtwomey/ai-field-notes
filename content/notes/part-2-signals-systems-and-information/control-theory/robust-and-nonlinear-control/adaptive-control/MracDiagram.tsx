@@ -1,5 +1,6 @@
-import { Diagram, Figure } from 'aifn-render'
-import type { DiagramSpec } from 'aifn-render'
+import { FigureFrame } from 'omai-render/react'
+import { Diagram } from '@/components/diagram/Diagram'
+import type { DiagramSpec } from '@/components/diagram/types'
 
 const spec: DiagramSpec = {
   nodes: [
@@ -56,7 +57,10 @@ const spec: DiagramSpec = {
 /** Model reference adaptive control: an outer adaptation loop around an ordinary feedback loop. */
 export function MracDiagram() {
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
+      exportFormats={[]}
       title="Model reference adaptive control"
       caption="The inner loop is ordinary feedback: the controller with parameters θ drives the plant. The reference model states the response the closed loop should have to the command r. The outer loop compares the plant output y with the model output y_m and the adaptation law adjusts θ from the error e, by the MIT rule or a Lyapunov design."
     >
@@ -64,6 +68,6 @@ export function MracDiagram() {
         spec={spec}
         ariaLabel="The command r drives a reference model and a controller; the controller drives the plant; the difference between plant output y and model output y_m drives an adaptation law that adjusts the controller parameters"
       />
-    </Figure>
+    </FigureFrame>
   )
 }

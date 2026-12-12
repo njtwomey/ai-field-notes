@@ -2,25 +2,145 @@
 title: 'Vision-language-action models'
 kind: concept
 summary: 'A vision-language-action model fine-tunes a vision-language model to output robot actions, either as discretised action tokens or through an action head trained by diffusion or flow matching, so that web-scale pretraining transfers to control.'
-tags: [large-language-models, multimodal, robotics]
+tags: [large-language-models, multimodal, robotics, worked-example]
 aliases: ['VLA', 'VLA model', 'robot foundation model']
 requires: [vision-language-connectors]
-related: [flow-matching, diffusion-policies, behavioural-cloning]
-references: []
-status: stub
-updated: 2026-10-17
+related: [flow-matching, diffusion-policies, behavioural-cloning, robot-learning-datasets, training-multimodal-language-models]
+references: [brohan2023rt2, kim2024openvla, pertsch2025fast, black2024pi0, padalkar2023, beyer2024paligemma]
+status: draft
+updated: 2026-12-05
 ---
 
+import { ActionBinning } from './ActionBinning'
+
 <Definition>
-To be written.
+A vision-language-action model (<Gloss name="vla" />) is a policy $\pi(\avec_t \mid \ovec_t, \ell)$ for a robot built
+from a pretrained vision-language model. It reads the camera images $\ovec_t$ at control step $t$ and an instruction
+$\ell$ in words, and outputs an action $\avec_t$, such as a change in the position and orientation of the gripper and
+its opening. The action is produced either as a few discrete tokens from the <Gloss name="language-model">language
+model</Gloss>'s own vocabulary, or by a separate continuous head trained with a
+<NoteLink to="diffusion-policies">diffusion</NoteLink> or <NoteLink to="flow-matching" /> loss. The model is trained by
+imitation on robot demonstrations, often mixed with the web data the vision-language model was trained on.
 </Definition>
 
 ## Intuition
 
+A robot policy trained only on demonstrations knows only what the demonstrations show. Robot data is expensive:
+OpenVLA's training set, drawn from the <NoteLink to="robot-learning-datasets">Open X-Embodiment</NoteLink> collection
+pooled across many labs <Cite id="padalkar2023" />, has 970 thousand episodes <Cite id="kim2024openvla" />, few beside
+the billions of image-text pairs behind a <Gloss name="vlm" />. A vision-language model already knows what a "Coke can"
+or "the object that is different" looks like, can read a sign, and can follow an instruction. A VLA reuses that
+knowledge by asking the same network to answer one more kind of question: "what should the robot do to pick up the
+can?", with an action as the answer.
+
+The hard part is the answer's format. A language model emits tokens from a finite vocabulary; an action is a vector of
+real numbers. The two families of VLA differ in how they bridge that gap. Discrete VLAs turn each number into a token by
+binning, so the language model's next-token machinery is unchanged. Continuous VLAs keep the vision-language model as an
+encoder and attach a small generative head that outputs real-valued action chunks.
+
 ## Details
+
+### Discretised action tokens
+
+RT-2 represents an action as eight integers: a termination flag, six numbers for the change in end-effector position and
+rotation, and one for the gripper. Each continuous dimension is discretised uniformly into 256 bins, and each bin is
+mapped to a token: to the token for the number itself where the vocabulary has one, or by overwriting the 256 least
+frequently used tokens <Cite id="brohan2023rt2" />. OpenVLA keeps 256 bins per dimension for its 7-dimensional actions
+but places them between the 1st and 99th percentiles of each dimension in the training data, instead of between the
+minimum and maximum, so that rare outliers do not stretch every bin <Cite id="kim2024openvla" />.
+
+For dimension $i$ with bounds $l_i < u_i$ and $B$ bins of width $w_i = (u_i - l_i)/B$, the token and the decoded value
+are
+
+$$
+k_i = \min\!\left(B - 1,\ \left\lfloor \frac{\operatorname{clip}(a_i, l_i, u_i) - l_i}{w_i} \right\rfloor\right), \qquad \hat a_i = l_i + \left(k_i + \tfrac{1}{2}\right) w_i.
+$$
+
+Inside the bounds the error $|\hat a_i - a_i|$ is at most $w_i / 2$. Outside them it is the distance to the nearer bound
+plus up to $w_i/2$, without limit.
+
+The model is fine-tuned with the next-token cross-entropy on the action tokens, as in
+<NoteLink to="behavioural-cloning" />, and decodes them one at a time. RT-2 found that co-fine-tuning on robot data
+together with the original web data gave policies that generalised better than fine-tuning on robot data alone
+<Cite id="brohan2023rt2" />. OpenVLA is a 7-billion-parameter model built from a Llama 2 language model with fused
+DINOv2 and <Gloss name="siglip" /> image features, trained on 970 thousand episodes from Open X-Embodiment
+<Cite id="kim2024openvla" />.
+
+<ActionBinning />
+
+### Speed and action chunks
+
+Seven tokens per action means seven sequential forward passes of a model with billions of parameters per control step.
+OpenVLA runs at about 6 Hz on one consumer <Gloss name="gpu" /> <Cite id="kim2024openvla" />, and the
+55-billion-parameter RT-2 at 1 to 3 Hz <Cite id="brohan2023rt2" />. Dexterous tasks need control at tens of hertz. The
+standard remedy is to predict an action chunk, the next $H$ actions at once, and execute them before predicting again,
+as in <NoteLink to="diffusion-policies" />.
+
+Binning a chunk step by step works poorly at high control rates. Consecutive actions are almost equal, so the next token
+is almost always a copy of the previous one, and the model can reach a low loss by copying without learning the motion.
+FAST compresses the chunk first: it applies a <Gloss name="dct">discrete cosine transform</Gloss> to each action
+dimension over time, quantises the coefficients, and merges frequent patterns with <Gloss name="bpe">byte-pair
+encoding</Gloss>, so that each token carries new information and the low frequencies come first
+<Cite id="pertsch2025fast" />.
+
+### Continuous action heads
+
+π0 keeps actions continuous. A 3-billion-parameter PaliGemma vision-language model <Cite id="beyer2024paligemma" /> is
+joined by an action expert of 300 million parameters that reads the vision-language model's representations through
+attention and outputs a chunk of $H = 50$ actions $\Amat_t = (\avec_t, \dots, \avec_{t+H-1})$. The expert is trained by
+flow matching: with noise $\epsilonvec \sim \Gauss(\zeros, \eye)$ and $\tau \in [0, 1]$, the noisy chunk is
+$\Amat_t^\tau = \tau \Amat_t + (1 - \tau)\epsilonvec$ and the expert's velocity
+$\vvec_{\thetavec}(\Amat_t^\tau, \ovec_t)$ is regressed onto $\Amat_t - \epsilonvec$. At run time the chunk is produced
+by integrating the velocity from noise in 10 Euler steps <Cite id="black2024pi0" />. Pretraining on about 10,000 hours
+of demonstrations from 7 robot configurations, plus Open X-Embodiment, and fine-tuning per task let π0 control robots at
+up to 50 Hz on tasks such as folding laundry <Cite id="black2024pi0" />.
+
+A continuous head can represent multimodal action distributions, several distinct ways to grasp an object, which a
+single regressed action averages away. It also avoids the binning error. The cost is a second network and an iterative
+sampler, and the vision-language model's knowledge reaches the actions only through the expert's attention.
 
 ## Worked example
 
+Encode one end-effector command with OpenVLA-style binning, $B = 256$ bins per dimension. Suppose the training data give
+bounds of $\pm 20$ mm for each translation, $\pm 0.1$ rad for each rotation and $[0, 1]$ for the gripper.
+
+1. **Bin widths.** Translation: $40 / 256 = 0.156$ mm. Rotation: $0.2 / 256 = 0.00078$ rad, 0.045 degrees. Gripper:
+   $1 / 256 = 0.0039$.
+2. **The command.** $\Delta x = 7.1$ mm, $\Delta y = -15.3$ mm, $\Delta z = 0.4$ mm, roll $0.031$ rad, pitch $-0.062$
+   rad, yaw $0$ rad, gripper $1.0$ (open).
+3. **Tokens.** For $\Delta x$: $\lfloor (7.1 + 20)/0.15625 \rfloor = \lfloor 173.4 \rfloor = 173$. The same rule gives
+   30 for $\Delta y$, 130 for $\Delta z$, 167 for roll, 48 for pitch and 128 for yaw. The gripper value 1.0 falls on the
+   upper bound; $\lfloor 256 \rfloor = 256$ is clipped to the last bin, 255. The action is the 7-token string 173, 30,
+   130, 167, 48, 128, 255.
+4. **Decoding.** Token 173 decodes to $-20 + 173.5 \cdot 0.15625 = 7.109$ mm, an error of 0.009 mm. $\Delta y$ decodes
+   to $-15.234$ mm (error 0.066), yaw to $0.0004$ rad and the gripper to $0.998$. Every error is below half a bin width.
+5. **Cost.** Producing the action takes 7 forward passes of the language model. At $H = 50$ actions per chunk,
+   step-by-step tokens would take 350 passes per chunk, which is why chunked policies compress the chunk or use a
+   continuous head.
+
+The figure applies the same binning to a sample of one dimension. With 2% of large recovery motions, bounds at the
+minimum and maximum give bins about 5 times wider than bounds at the 1st and 99th percentiles, and a correspondingly
+larger error on the typical actions; the percentile bounds pay with large errors on the 2% they clip.
+
 ## Assumptions
 
+- Demonstrations show the desired behaviour, and the policy imitates them. Errors compound when the robot drifts to
+  states the demonstrations never visited (see <NoteLink to="behavioural-cloning" />).
+- Actions in a shared form: end-effector deltas in a common frame, normalised per dimension. Robots with different arms,
+  grippers and camera placements need their own normalisation statistics or their own heads.
+- The camera views carry what the task needs. Contact forces, occluded objects and the robot's own joint state are
+  invisible unless they are added as inputs.
+
 ## Pitfalls
+
+- **Bounds from outliers.** Min–max bounds from data with a few extreme actions make every bin coarse; percentile bounds
+  clip the extremes, so an action the robot really needs beyond them cannot be produced <Cite id="kim2024openvla" />.
+- **Copying tokens at high rates.** Per-step binning of smooth, high-frequency trajectories lets the model predict "same
+  as before" and fail on the motion itself <Cite id="pertsch2025fast" />.
+- **Forgetting the web.** Fine-tuning only on robot data erodes the vision-language knowledge that motivated the design;
+  co-training with web data keeps it <Cite id="brohan2023rt2" />.
+- **Latency.** A policy that runs at a few hertz cannot react within a fast motion. Chunking trades reactivity within a
+  chunk for smoothness and throughput.
+- **Idle demonstrations.** OpenVLA removed demonstration steps with near-zero motion and no change of the gripper;
+  without that cleaning the policy imitated the no-op actions and froze at some states during evaluation
+  <Cite id="kim2024openvla" />.

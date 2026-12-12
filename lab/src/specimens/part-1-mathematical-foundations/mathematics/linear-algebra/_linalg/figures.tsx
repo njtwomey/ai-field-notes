@@ -1,12 +1,12 @@
-import { useMemo } from 'react'
-import { gram as kernelGram, rbf } from 'aifn-compute/learning/kernels'
-import { cholesky, conditionNumber, eigh, lu, qr, svd } from 'aifn-compute/numerics/linalg'
+import { gram as kernelGram, rbfKernel } from 'omai-engine/kernels'
+import { choleskyJitter, cond, eigh, lu, matrixRank, qr, svd } from 'omai-engine/numerics/linalg'
 import {
   add,
   arange,
   cos,
   diag,
   exp,
+  item,
   linspace,
   matmul,
   mul,
@@ -16,18 +16,32 @@ import {
   slice,
   square,
   tensor,
+  toArray,
   toFlat,
   transpose,
   type Tensor,
-} from 'aifn-compute/foundation/tensor'
-import { Dashboard, DashboardCell, DashboardRow, Equation, Figure, live, tex } from 'aifn-render/layout'
-import { slider, useFigureState } from 'aifn-render/state'
-import { Bars, Handle, Plot, Readout, useAxis } from 'aifn-render/viz'
-import { formatValue, MatrixDecompositionPanel, TensorPanel } from '@lab/views'
+} from 'omai-engine/tensor'
+import { useCallback, useMemo } from 'react'
+import { cartesian, heatmap, lines, matrix, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { live, tex } from 'omai-render/maths'
+import {
+  DraggableLine,
+  Equation,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatValue } from '@lab/views/format'
+
+/** The rows of a 2-D tensor as numbers. */
+const rows2 = (t: Tensor): number[][] => toArray(t) as number[][]
 
 /** A squared-exponential Gram matrix on n evenly spaced points in [0, 1], lengthscale ℓ. */
 function gram(n: number, lengthscale: number): Tensor {
-  return kernelGram(rbf({ lengthscale }), linspace(0, 1, n))
+  return kernelGram(rbfKernel({ lengthScale: lengthscale }), reshape(linspace(0, 1, n), [n, 1])) as Tensor
 }
 
 /** A positive number as TeX m × 10^e, with three significant digits. */
@@ -36,48 +50,105 @@ const powerTex = (v: number) => {
   return `${m} \\times 10^{${Number(e)}}`
 }
 
-/** Cholesky of a kernel matrix: long lengthscales make it numerically singular, and the jitter needed is reported. */
-export function CholeskyJitterSpecimen() {
-  const state = useFigureState({ lengthscale: slider(0.02, 1.5, 1.2, { label: 'lengthscale ℓ' }) })
-  const lengthscale = state.lengthscale
-  const n = 12
-  const K = useMemo(() => gram(n, lengthscale), [lengthscale])
-  const result = useMemo(() => cholesky(K), [K])
-  const Lt = useMemo(() => transpose(result.L), [result])
+/** One named matrix as labelled cells (row 0 at the top) on a diverging ramp centred on 0; values written when small. */
+function MatrixView({ name, z }: { name: string; z: number[][] }) {
+  const m = z.length
+  const n = z[0]?.length ?? 0
+  const limit = Math.max(1e-12, ...z.flat().map(Math.abs))
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          matrix(z, {
+            ramp: 'rdbu',
+            centre: 0,
+            range: [-limit, limit],
+            annotate: m * n <= 36,
+            format: (v) => (Math.abs(v) < 5e-13 ? '0' : v.toPrecision(3).replace(/\.?0+$/, '')),
+            colourBar: false,
+          }),
+        ],
+        { figure: fig, title: `${name}  [${m} × ${n}]`, legend: false },
+      ),
+    [z, m, n, limit, name],
+  )
+  return <ResponsiveChart aspect={Math.min(2.2, Math.max(0.55, (n + 1.5) / (m + 2)))} build={build} />
+}
+
+/** A row of matrices side by side, wrapping on narrow screens. */
+function Matrices({ items }: { items: { name: string; z: number[][] }[] }) {
   return (
-    <Figure
-      title="K + jitter·I = L Lᵀ"
-      purpose="A long lengthscale makes a kernel matrix numerically singular; cholesky then adds the smallest diagonal jitter that lets it factor, and reports it."
-      state={state}
-      defaultSize="L"
-      equation={
-        <Equation>
-          {tex`K + ${live(result.jitter, { digits: 3, strong: true })}\, I = L L^\top, \qquad \kappa(K) \approx ${powerTex(conditionNumber(K) as number)}`}
-        </Equation>
-      }
-      readouts={
-        <>
-          <Readout label="jitter" value={formatValue(result.jitter)} />
-          <Readout label="failed" value={String(result.failed)} />
-        </>
-      }
-      caption="A squared-exponential Gram matrix on 12 evenly spaced points in [0, 1]. From about ℓ = 1 the factorisation needs jitter 10⁻¹²; below that K factors with jitter 0, even with a condition number near 10¹⁷. The rows of L below the first few are nearly zero: K has low numerical rank."
-    >
-      <MatrixDecompositionPanel
-        input={{ name: 'K', tensor: K }}
-        factors={[
-          { name: 'L', tensor: result.L },
-          { name: 'Lᵀ', tensor: Lt },
-        ]}
-      />
-    </Figure>
+    <div className="grid w-full grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-[repeat(auto-fit,minmax(10rem,1fr))]">
+      {items.map((it) => (
+        <div key={it.name} className="min-w-0">
+          <MatrixView name={it.name} z={it.z} />
+        </div>
+      ))}
+    </div>
   )
 }
 
-/** LU with partial pivoting of a matrix that becomes singular as ε → 0: `singular` is reported, never NaN. */
+/** Cholesky of a kernel matrix: long lengthscales make it numerically singular, and the jitter needed is reported. */
+export function CholeskyJitterSpecimen() {
+  const { values, set } = useParams({ lengthscale: 1.2 })
+  const lengthscale = values.lengthscale
+  const n = 12
+  const K = useMemo(() => gram(n, lengthscale), [lengthscale])
+  const result = useMemo(() => {
+    try {
+      const r = choleskyJitter(K)
+      return { L: r.l as Tensor, jitter: r.jitter, failed: false }
+    } catch {
+      return { L: null, jitter: NaN, failed: true }
+    }
+  }, [K])
+  const kappa = useMemo(() => item(cond(K)), [K])
+  return (
+    <FigureFrame
+      width="fill"
+      height="auto"
+      title="K + jitter·I = L Lᵀ"
+      purpose="A long lengthscale makes a kernel matrix numerically singular; choleskyJitter then adds the smallest diagonal jitter on its ladder that lets it factor, and reports it."
+      controls={
+        <div className="flex w-full flex-col gap-3">
+          <Equation>
+            {tex`K + ${live(result.jitter, { digits: 3, strong: true })}\, I = L L^\top, \qquad \kappa(K) \approx ${powerTex(kappa)}`}
+          </Equation>
+          <NumberField
+            label="lengthscale ℓ"
+            value={lengthscale}
+            onChange={(v) => set({ lengthscale: v })}
+            min={0.02}
+            max={1.5}
+            step={0.01}
+          />
+        </div>
+      }
+      readouts={[
+        { label: 'jitter', value: formatValue(result.jitter) },
+        { label: 'failed', value: String(result.failed) },
+      ]}
+      caption="A squared-exponential Gram matrix on 12 evenly spaced points in [0, 1], factored by omai-engine's choleskyJitter, which tries jitter 0, then 10⁻¹⁰, 10⁻⁹, … times the mean diagonal up to 10⁻⁴. A short ℓ leaves K close to the identity and it factors with jitter 0; K still factors with jitter 0 at ℓ = 0.5, where its condition number is about 3 × 10¹⁵, and from about ℓ = 1 it needs jitter 10⁻¹⁰. The rows of L below the first few are nearly zero: K has low numerical rank."
+    >
+      <Matrices
+        items={[
+          { name: 'K', z: rows2(K) },
+          ...(result.L === null
+            ? []
+            : [
+                { name: 'L', z: rows2(result.L) },
+                { name: 'Lᵀ', z: rows2(transpose(result.L) as Tensor) },
+              ]),
+        ]}
+      />
+    </FigureFrame>
+  )
+}
+
+/** LU with partial pivoting of a matrix that becomes singular as ε → 0. */
 export function LuSpecimen() {
-  const state = useFigureState({ epsilon: slider(0, 2, 0.5, { label: 'ε (A₃₃ = 9 + ε)' }) })
-  const epsilon = state.epsilon
+  const { values, set } = useParams({ epsilon: 0.5 })
+  const epsilon = values.epsilon
   const A = useMemo(
     () =>
       tensor([
@@ -88,155 +159,284 @@ export function LuSpecimen() {
     [epsilon],
   )
   const f = useMemo(() => lu(A), [A])
+  const U = rows2(f.u as Tensor)
+  const u33 = U[2]?.[2] ?? NaN
+  const rank = useMemo(() => matrixRank(A), [A])
   return (
-    <Figure
-      title="P A = L U"
-      purpose="Partial pivoting swaps rows so each pivot is the largest available; at ε = 0 the last pivot is zero and lu reports singular instead of dividing by it."
-      state={state}
-      defaultSize="L"
-      equation={
-        <Equation>{tex`P A = L U, \qquad U_{33} = ${live(f.U.data[8], { digits: 4, strong: true })}`}</Equation>
+    <FigureFrame
+      width="fill"
+      height="auto"
+      title="A = P L U"
+      purpose="Partial pivoting swaps rows so each pivot is the largest available; at ε = 0 the last pivot is zero up to rounding, and A has rank 2."
+      controls={
+        <div className="flex w-full flex-col gap-3">
+          <Equation>{tex`A = P L U, \qquad U_{33} = ${live(u33, { digits: 4, strong: true })}`}</Equation>
+          <NumberField
+            label="ε (A₃₃ = 9 + ε)"
+            value={epsilon}
+            onChange={(v) => set({ epsilon: v })}
+            min={0}
+            max={2}
+            step={0.01}
+          />
+        </div>
       }
-      readouts={<Readout label="singular" value={String(f.singular)} />}
-      caption="The rows of [[1, 2, 3], [4, 5, 6], [7, 8, 9]] are linearly dependent, so A is singular at ε = 0. U₃₃ is proportional to ε: slide ε to 0 and singular turns true."
+      readouts={[
+        { label: 'rank (matrixRank)', value: String(rank) },
+        { label: 'singular', value: String(rank < 3) },
+      ]}
+      caption="omai-engine's lu returns P, L and U with A = P L U (scipy's convention). The rows of [[1, 2, 3], [4, 5, 6], [7, 8, 9]] are linearly dependent, so A is singular at ε = 0. U₃₃ is proportional to ε: slide ε to 0 and U₃₃ drops to rounding noise (about 10⁻¹⁶) rather than exactly 0, which is why singularity is read from the rank."
     >
-      <MatrixDecompositionPanel
-        input={{ name: 'A', tensor: A }}
-        factors={[
-          { name: 'P', tensor: f.P },
-          { name: 'L', tensor: f.L },
-          { name: 'U', tensor: f.U },
+      <Matrices
+        items={[
+          { name: 'A', z: rows2(A) },
+          { name: 'P', z: rows2(f.p as Tensor) },
+          { name: 'L', z: rows2(f.l as Tensor) },
+          { name: 'U', z: U },
         ]}
       />
-    </Figure>
+    </FigureFrame>
   )
 }
 
 /** Symmetric eigendecomposition: eigenvalues descending, eigenvectors as columns. */
 export function EighSpecimen() {
-  const state = useFigureState({ lengthscale: slider(0.03, 0.6, 0.2, { label: 'lengthscale ℓ' }) })
-  const lengthscale = state.lengthscale
+  const t = useTokens()
+  const { values, set } = useParams({ lengthscale: 0.2 })
+  const lengthscale = values.lengthscale
   const K = useMemo(() => gram(24, lengthscale), [lengthscale])
-  const { values, vectors, sweeps } = useMemo(() => eigh(K), [K])
-  const leading = useMemo(() => slice(vectors, null, [0, 4]) as Tensor, [vectors])
-  const bars = useMemo(() => {
-    const v = toFlat(values)
-    return { x: v.map((_, i) => i), y: v.map((s) => Math.log10(Math.max(s, 1e-18))) }
-  }, [values])
-  const x = useAxis({ label: 'index', range: [-0.5, 23.5] })
-  const y = useAxis({ label: 'log₁₀ eigenvalue', range: [-18, 2] })
+  const r = useMemo(() => {
+    const e = eigh(K)
+    // eigh returns the eigenvalues in ascending order; reverse them (and the eigenvector columns) to read largest first.
+    const ascending = toFlat(e.eigenvalues as Tensor)
+    const vectors = rows2(e.eigenvectors as Tensor)
+    const order = ascending.map((_, i) => ascending.length - 1 - i)
+    const index = order.map((_, i) => i)
+    return {
+      index,
+      logValues: order.map((j) => Math.log10(Math.max(ascending[j] ?? 0, 1e-18))),
+      leading: order.slice(0, 4).map((j) => vectors.map((row) => row[j] ?? 0)),
+    }
+  }, [K])
+  const colours = [t.tab0, t.tab1, t.tab2, t.tab3]
+  const buildSpectrum = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([{ name: 'log₁₀ eigenvalue', x: r.index, y: r.logValues, colour: t.tab0 }]),
+          points([{ name: 'eigenvalues', x: r.index, y: r.logValues, colour: t.tab0 }]),
+        ],
+        {
+          figure: fig,
+          x: { label: 'index (largest first)', limits: [-0.5, 23.5] },
+          y: { label: 'log₁₀ eigenvalue', limits: [-18, 2] },
+          legend: false,
+        },
+      ),
+    [r, t],
+  )
+  const buildVectors = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines(
+            r.leading.map((v, k) => ({
+              name: `eigenvector ${k + 1}`,
+              x: r.index,
+              y: v,
+              colour: colours[k] ?? t.fg,
+            })),
+          ),
+        ],
+        { figure: fig, x: { label: 'point i (x = i/23)' }, y: { label: 'component' } },
+      ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [r, t],
+  )
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Spectrum and leading eigenvectors of K"
       purpose="A smooth kernel's eigenvalues fall off geometrically, faster for a longer lengthscale; its leading eigenvectors are smooth, each with one more sign change than the last."
-      defaultSize="L"
-      state={state}
-      readouts={<Readout label="Jacobi sweeps" value={sweeps} />}
-      caption="eigh of a 24 × 24 squared-exponential Gram matrix, by cyclic Jacobi rotations. Eigenvalues below about 10⁻¹⁶ of the largest are rounding noise (floored at 10⁻¹⁸ here). Raise ℓ and fewer eigenvalues stand above the noise."
+      controls={
+        <NumberField
+          label="lengthscale ℓ"
+          value={lengthscale}
+          onChange={(v) => set({ lengthscale: v })}
+          min={0.03}
+          max={0.6}
+          step={0.01}
+        />
+      }
+      caption="omai-engine's eigh of a 24 × 24 squared-exponential Gram matrix. Eigenvalues below about 10⁻¹⁶ of the largest are rounding noise (floored at 10⁻¹⁸ here). Raise ℓ and fewer eigenvalues stand above the noise. Below, the four leading eigenvectors over the 24 points; each eigenvector's sign is arbitrary."
     >
-      <Dashboard>
-        <DashboardRow ratio={1} minHeight={220}>
-          <DashboardCell>
-            <Plot x={x} y={y}>
-              <Bars name="eigenvalues" x={bars.x} y={bars.y} base={-18} />
-            </Plot>
-          </DashboardCell>
-        </DashboardRow>
-        <DashboardRow ratio={1} minHeight={220}>
-          <DashboardCell>
-            <TensorPanel name="the four leading eigenvectors (columns)" tensor={leading} />
-          </DashboardCell>
-        </DashboardRow>
-      </Dashboard>
-    </Figure>
+      <div className="flex w-full flex-col gap-2">
+        <ResponsiveChart aspect={720 / 240} narrowAspect={1.5} build={buildSpectrum} />
+        <ResponsiveChart aspect={720 / 240} narrowAspect={1.5} build={buildVectors} />
+      </div>
+    </FigureFrame>
   )
+}
+
+const SVD_ROWS = 24
+const SVD_COLS = 32
+
+/** A field drawn as cells on a diverging ramp with a fixed symmetric range. */
+function Field({ z, title, limit }: { z: number[][]; title: string; limit: number }) {
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          heatmap([...z].reverse(), {
+            x: [0, SVD_COLS - 1],
+            y: [0, SVD_ROWS - 1],
+            smooth: 'cells',
+            ramp: 'rdbu',
+            centre: 0,
+            range: [-limit, limit],
+            colourBar: false,
+          }),
+        ],
+        {
+          figure: fig,
+          title,
+          aspect: 'equal',
+          x: { label: 'column', limits: [-0.5, SVD_COLS - 0.5] },
+          y: { label: 'row', limits: [-0.5, SVD_ROWS - 0.5], format: (v: number) => String(SVD_ROWS - 1 - v) },
+        },
+      ),
+    [z, title, limit],
+  )
+  return <ResponsiveChart aspect={SVD_COLS / SVD_ROWS} build={build} />
 }
 
 /** Truncated SVD of a small pattern: the rank-k reconstruction and the singular values. */
 export function SvdSpecimen() {
+  const t = useTokens()
   const image = useMemo(() => {
-    const y = reshape(linspace(-1, 1, 24), [24, 1])
-    const x = reshape(linspace(-1, 1, 32), [1, 32])
+    const y = reshape(linspace(-1, 1, SVD_ROWS), [SVD_ROWS, 1])
+    const x = reshape(linspace(-1, 1, SVD_COLS), [1, SVD_COLS])
     const r = add(square(x), square(y))
     return add(mul(cos(mul(6, r)), exp(mul(-1.5, r))), mul(0.3, sin(mul(4, add(x, y))))) as Tensor
   }, [])
-  const { U, S, V } = useMemo(() => svd(image), [image])
-  const last = S.shape[0]
-  const state = useFigureState({ rank: slider(1, 24, 3, { step: 1, label: 'rank k' }) })
-  const rank = Math.min(state.rank, last)
+  const { u, s, vh } = useMemo(() => {
+    const f = svd(image)
+    return { u: f.u as Tensor, s: f.s as Tensor, vh: f.vh as Tensor }
+  }, [image])
+  const last = s.shape[0] ?? 1
+  const { values, set } = useParams({ rank: 3 })
+  const rank = Math.min(Math.max(1, Math.round(values.rank)), last)
   const approx = useMemo(() => {
-    const Uk = slice(U, null, [0, rank])
-    const Vk = slice(V, null, [0, rank])
-    return matmul(matmul(Uk, diag(slice(S, [0, rank]))), transpose(Vk)) as Tensor
-  }, [U, S, V, rank])
+    const Uk = slice(u, [0, 0], [SVD_ROWS, rank])
+    const Vk = slice(vh, [0, 0], [rank, SVD_COLS])
+    return matmul(matmul(Uk, diag(slice(s, [0], [rank]))), Vk) as Tensor
+  }, [u, s, vh, rank])
   // Eckart–Young: the Frobenius error of the best rank-k approximation is the norm of the discarded singular values.
-  const error = useMemo(() => (rank >= S.shape[0] ? 0 : (norm(slice(S, [rank, null])) as number)), [S, rank])
-  const bars = useMemo(() => {
-    const y = toFlat(S)
-    return { x: toFlat(arange(S.shape[0])), y, base: Math.min(...y.filter((v) => v > 0)) / 10 }
-  }, [S])
-  const x = useAxis({ label: 'j', range: [-0.5, last - 0.5] })
-  const y = useAxis({ label: 'σⱼ', log: true })
+  const error = useMemo(() => (rank >= last ? 0 : item(norm(slice(s, [rank], [last])))), [s, rank, last])
+  const sv = useMemo(() => {
+    const y = toFlat(s)
+    return { x: y.map((_, i) => i), y: y.map((v) => (v > 0 ? v : NaN)) }
+  }, [s])
+  const limit = useMemo(() => Math.max(...toFlat(image).map(Math.abs)), [image])
+  const buildValues = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([{ name: 'σⱼ', x: sv.x, y: sv.y, colour: t.tab0 }]),
+          points([{ name: 'singular values', x: sv.x, y: sv.y, colour: t.tab0 }]),
+        ],
+        {
+          figure: fig,
+          x: { label: 'j', limits: [-0.5, last - 0.5] },
+          y: { label: 'σⱼ', scale: 'log' },
+          legend: false,
+        },
+      ),
+    [sv, last, t],
+  )
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="A pattern and its rank-k reconstruction"
       purpose="Keeping the k largest singular values gives the best rank-k approximation, and its error is exactly the size of the singular values dropped (Eckart–Young)."
-      defaultSize="L"
-      state={state}
-      equation={
-        <Equation>
-          {tex`\lVert A - A_{${rank}} \rVert_F = \sqrt{\textstyle\sum_{j > ${rank}} \sigma_j^2} = ${live(error, { digits: 4, strong: true })}`}
-        </Equation>
+      controls={
+        <div className="flex w-full flex-col gap-3">
+          <Equation>
+            {tex`\lVert A - A_{${rank}} \rVert_F = \sqrt{\textstyle\sum_{j > ${rank}} \sigma_j^2} = ${live(error, { digits: 4, strong: true })}`}
+          </Equation>
+          <NumberField
+            label="rank k"
+            value={rank}
+            onChange={(v) => set({ rank: v })}
+            min={1}
+            max={last}
+            step={1}
+            integer
+          />
+        </div>
       }
-      caption="Drag the line on the singular values (log scale) to choose k: the values left of it are kept, and the error in the band is the root sum of squares of those right of it. The error falls fastest while k passes the few large values."
+      caption="omai-engine's svd of a 24 × 32 pattern. Drag the line on the singular values (log scale) to choose k: the values left of it are kept, and the error in the equation is the root sum of squares of those right of it. The error falls fastest while k passes the few large values."
     >
-      <Dashboard>
-        <DashboardRow ratio={1.4} minHeight={240}>
-          <DashboardCell>
-            <TensorPanel name="A" tensor={image} />
-          </DashboardCell>
-          <DashboardCell>
-            <TensorPanel name={`A_${rank}`} tensor={approx} />
-          </DashboardCell>
-        </DashboardRow>
-        <DashboardRow ratio={1} minHeight={200}>
-          <DashboardCell>
-            <Plot x={x} y={y}>
-              <Bars name="singular values" x={bars.x} y={bars.y} base={bars.base} />
-              <Handle
-                kind="x"
-                at={rank - 0.5}
-                label="k"
-                onDrag={(v) => state.set('rank', Math.min(Math.max(Math.round(v + 0.5), 1), last))}
-              />
-            </Plot>
-          </DashboardCell>
-        </DashboardRow>
-      </Dashboard>
-    </Figure>
+      <div className="flex w-full flex-col gap-2">
+        <div className="grid w-full grid-cols-1 gap-2 md:grid-cols-2">
+          <div className="min-w-0">
+            <Field z={rows2(image)} title="A" limit={limit} />
+          </div>
+          <div className="min-w-0">
+            <Field z={rows2(approx)} title={`A_${rank}`} limit={limit} />
+          </div>
+        </div>
+        <ResponsiveChart
+          aspect={720 / 220}
+          narrowAspect={1.6}
+          build={buildValues}
+          overlay={
+            <DraggableLine
+              axis="x"
+              value={rank - 0.5}
+              onChange={(v) => set({ rank: Math.min(Math.max(Math.round(v + 0.5), 1), last) })}
+              min={0.5}
+              max={last - 0.5}
+              step={1}
+              label="k"
+            />
+          }
+        />
+      </div>
+    </FigureFrame>
   )
 }
 
 /** Householder QR of a tall matrix: orthonormal Q and upper-triangular R. */
 export function QrSpecimen() {
   const A = useMemo(() => reshape(sin(mul(0.7, arange(8 * 4))), [8, 4]) as Tensor, [])
-  const { Q, R } = useMemo(() => qr(A), [A])
-  const gram = useMemo(() => matmul(transpose(Q), Q) as Tensor, [Q])
+  const {
+    Q,
+    R,
+    gram: QtQ,
+  } = useMemo(() => {
+    const f = qr(A)
+    const q = f.q as Tensor
+    return { Q: q, R: f.r as Tensor, gram: matmul(transpose(q), q) as Tensor }
+  }, [A])
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="A = Q R (reduced), QᵀQ = I"
       purpose="Householder reflections turn a tall matrix into an orthonormal Q times an upper-triangular R; QᵀQ is the identity to rounding."
-      defaultSize="L"
-      hoverReadout={false}
+      caption="omai-engine's qr of an 8 × 4 matrix A = sin(0.7 k) laid out row by row: Q is 8 × 4 with orthonormal columns, R is 4 × 4 upper triangular, and QᵀQ is the 4 × 4 identity to rounding."
     >
-      <MatrixDecompositionPanel
-        input={{ name: 'A', tensor: A }}
-        factors={[
-          { name: 'Q', tensor: Q },
-          { name: 'R', tensor: R },
-          { name: 'QᵀQ', tensor: gram },
+      <Matrices
+        items={[
+          { name: 'A', z: rows2(A) },
+          { name: 'Q', z: rows2(Q) },
+          { name: 'R', z: rows2(R) },
+          { name: 'QᵀQ', z: rows2(QtQ) },
         ]}
       />
-    </Figure>
+    </FigureFrame>
   )
 }

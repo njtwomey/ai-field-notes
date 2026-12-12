@@ -1,5 +1,6 @@
-import { normal, stream, uniform } from 'aifn-compute/foundation/random'
-import { logGamma } from 'aifn-compute/numerics/special'
+import { Generator, keyFromPath } from 'omai-engine/random'
+import { lgamma } from 'omai-engine/numerics/special'
+import { item as tensorItem } from 'omai-engine/tensor'
 /**
  * Item response theory on classifiers, small enough to recompute on every slider move. A two-class dataset in two
  * features is simulated with some test labels flipped; a population of simple classifiers of varying skill is trained
@@ -40,13 +41,13 @@ const SDS: [Point, Point] = [
 
 /** Simulate balanced training and test sets, then flip the labels of a fraction `noise` of the test instances. */
 export function simulate(seed: number, noise: number, nTrain = 100, nTest = 70): Dataset {
-  const r = stream(seed)
+  const r = new Generator(keyFromPath(0, seed))
   const draw = (n: number) => {
     const x: Point[] = []
     const y: number[] = []
     for (let i = 0; i < n; i++) {
       const c = i % 2
-      x.push([MEANS[c][0] + SDS[c][0] * normal(r), MEANS[c][1] + SDS[c][1] * normal(r)])
+      x.push([MEANS[c][0] + SDS[c][0] * tensorItem(r.normal([])), MEANS[c][1] + SDS[c][1] * tensorItem(r.normal([]))])
       y.push(c)
     }
     return { x, y }
@@ -56,7 +57,7 @@ export function simulate(seed: number, noise: number, nTrain = 100, nTest = 70):
   // Choose the flipped instances by a seeded shuffle, so a higher noise rate flips a superset of a lower one.
   const order = t.x.map((_, i) => i)
   for (let i = order.length - 1; i > 0; i--) {
-    const j = Math.floor(uniform(r) * (i + 1))
+    const j = Math.floor(tensorItem(r.uniform([])) * (i + 1))
     ;[order[i], order[j]] = [order[j], order[i]]
   }
   const nFlip = Math.round(noise * nTest)
@@ -184,15 +185,16 @@ export type Responses = {
 
 /** Train the population on (balanced) subsamples of the clean training set and score every test instance. */
 export function respond(data: Dataset, seed: number): Responses {
-  const r = stream(seed + 7919)
+  const r = new Generator(keyFromPath(0, seed + 7919))
   const names: string[] = []
   const probs: number[][] = []
   for (const spec of POPULATION) {
     // A balanced subsample of size n: the first n/2 of a shuffle of each class.
+    // A balanced subsample of size n: the first n/2 of a shuffle of each class.
     const pick = [0, 1].flatMap((c) => {
       const idx = data.train.y.flatMap((yy, i) => (yy === c ? [i] : []))
       for (let i = idx.length - 1; i > 0; i--) {
-        const j = Math.floor(uniform(r) * (i + 1))
+        const j = Math.floor(tensorItem(r.uniform([])) * (i + 1))
         ;[idx[i], idx[j]] = [idx[j], idx[i]]
       }
       return idx.slice(0, Math.max(2, Math.floor(spec.n / 2)))
@@ -223,14 +225,16 @@ export function respond(data: Dataset, seed: number): Responses {
         model = stumpModel(x, y, 1)
         break
       case 'random': {
-        const u = data.test.x.map(() => uniform(r))
+        const u = data.test.x.map(() => tensorItem(r.uniform([])))
         let k = 0
         model = () => u[k++ % u.length]
         break
       }
     }
     const blur = spec.blur ?? 0
-    const seen = data.test.x.map((p): Point => (blur ? [p[0] + blur * normal(r), p[1] + blur * normal(r)] : p))
+    const seen = data.test.x.map((p): Point =>
+      blur ? [p[0] + blur * tensorItem(r.normal([])), p[1] + blur * tensorItem(r.normal([]))] : p,
+    )
     const label = spec.family === 'kNN' ? `${spec.k}-NN` : spec.family
     names.push(spec.family === 'random' ? 'random' : blur ? `${label}, input noise ${blur}` : `${label}, n = ${spec.n}`)
     probs.push(seen.map((q, j) => (data.test.y[j] === 1 ? model(q) : 1 - model(q))))
@@ -339,7 +343,11 @@ export function digamma(x: number): number {
 export function betaThreeLogDensity(p: number, theta: number, delta: number, a: number): number {
   const al = Math.pow(theta / delta, a)
   const be = Math.pow((1 - theta) / (1 - delta), a)
-  return (al - 1) * Math.log(p) + (be - 1) * Math.log(1 - p) - (logGamma(al) + logGamma(be) - logGamma(al + be))
+  return (
+    (al - 1) * Math.log(p) +
+    (be - 1) * Math.log(1 - p) -
+    (tensorItem(lgamma(al)) + tensorItem(lgamma(be)) - tensorItem(lgamma(al + be)))
+  )
 }
 
 /** Correlation, across respondents, between responses to item j and each respondent's mean response to the others. */

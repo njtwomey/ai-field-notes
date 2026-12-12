@@ -2,25 +2,204 @@
 title: 'Bayesian additive regression trees'
 kind: concept
 summary: 'BART models $f(\xvec)$ as a sum of $m$ shallow trees whose priors keep each tree weak. Backfitting Markov chain Monte Carlo resamples one tree at a time given the others, giving posterior bands for predictions with little tuning.'
-tags: [trees, ensembles, bayesian]
-aliases: ['Bayesian tree ensemble', 'sum-of-trees model']
+tags: [trees, ensembles, bayesian, worked-example]
+aliases: ['BART', 'Bayesian tree ensemble', 'sum-of-trees model']
 requires: [decision-tree, gradient-boosting, markov-chain-monte-carlo]
-related: [gibbs-sampling, gaussian-process]
-references: []
-status: stub
-updated: 2026-10-17
+related: [gibbs-sampling, metropolis-hastings, gaussian-process, random-forest, conjugate-priors, inverse-gamma-distribution, credible-intervals-and-highest-posterior-density, generalised-additive-model]
+references: [chipman2010, chipman1998, hill2011, linero2018]
+status: draft
+updated: 2026-12-11
 ---
 
+import { BartPosterior } from './BartPosterior'
+
 <Definition>
-To be written.
+**Bayesian additive regression trees** (BART) model a response $y \in \reals$ given inputs $\xvec \in \reals^d$ as
+
+$$
+y = \sum_{j=1}^{m} g(\xvec; T_j, M_j) + \varepsilon, \qquad \varepsilon \sim \Gauss(0, \sigma^2),
+$$
+
+where $T_j$ is the structure of tree $j$ (its splits), $M_j = (\mu_{j1}, \dots, \mu_{jb_j})$ the values of its $b_j$
+leaves, and $g(\xvec; T_j, M_j)$ the value of the leaf that $\xvec$ reaches. Priors on the trees favour shallow
+structures and small leaf values, so each tree explains a small part of $f(\xvec) = \sum_j g(\xvec; T_j, M_j)$. The
+posterior over all trees and $\sigma$ is sampled by <Gloss name="mcmc">Markov chain Monte Carlo</Gloss>, and predictions
+are averages over the draws <Cite id="chipman2010" />.
 </Definition>
 
 ## Intuition
 
+<NoteLink to="gradient-boosting">Gradient boosting</NoteLink> also fits a sum of small trees. It adds them one at a
+time, each fitted to the residuals of the sum so far, and shrinks each by a learning
+rate so that no single tree dominates. Once added, a tree is never revisited. BART keeps the sum of small trees
+and makes three changes. The trees are <NoteLink to="random-variable">random variables</NoteLink> with a prior, so the
+fit is a posterior distribution rather than one function. The shrinkage comes from the prior on the leaf values instead
+of a learning rate. And the fitting procedure cycles through the trees repeatedly, redrawing each one given the current
+residuals of the others, so an early tree can be changed once later trees explain part of what it was fitting.
+
+A single Bayesian tree, as in Bayesian CART <Cite id="chipman1998" />, has a
+posterior that is hard to explore: a sampler that changes one split at a time stays near one tree structure for long
+stretches. In a sum of many trees, each tree carries little of the fit, so changing one tree changes the prediction
+little, moves are accepted often, and the chain mixes.
+
 ## Details
+
+### The priors
+
+BART is used with default priors that rarely need tuning. All three are set from the data's scale
+<Cite id="chipman2010" />.
+
+**Tree structure.** A node at depth $D$ (the root has $D = 0$) splits with probability $\alpha(1 + D)^{-\beta}$, with
+$\alpha = 0.95$ and $\beta = 2$. A splitting node picks a feature and then a threshold uniformly from the candidate
+rules that leave data on both sides. Under these defaults a tree has 1, 2, 3, 4 and at least 5 leaves with prior
+probabilities $0.05$, $0.55$, $0.28$, $0.09$ and $0.03$: most trees have two or three leaves.
+
+**Leaf values.** The response is rescaled so that its smallest and largest training values are $-0.5$ and $0.5$. Each
+leaf value has the prior $\mu_{j\ell} \sim \Gauss(0, \sigma_\mu^2)$ with
+
+$$
+\sigma_\mu = \frac{0.5}{k\sqrt{m}}.
+$$
+
+An input reaches one leaf in each of the $m$ trees, so its prior mean $f(\xvec)$ is a sum of $m$ independent
+$\Gauss(0, \sigma_\mu^2)$ values, with standard deviation $\sqrt m\,\sigma_\mu = 0.5/k$. With $k = 2$, the prior puts
+$f(\xvec)$ inside $[-0.5, 0.5]$, the range of the training responses, with probability $0.95$. A larger $k$ shrinks
+every leaf more and smooths the fit; a smaller $k$ lets each tree fit more of the data. Because $\sigma_\mu$ falls
+like $1/\sqrt m$, adding trees makes each one weaker, as a smaller learning rate does in boosting.
+
+**Noise variance.** The noise variance has the scaled inverse-$\chi^2$ prior $\sigma^2 \sim \nu\lambda/\chi^2_\nu$, an
+<NoteLink to="inverse-gamma-distribution">inverse gamma</NoteLink> distribution with shape $\nu/2$ and scale
+$\nu\lambda/2$. A rough estimate $\hat\sigma$ of the noise, the standard deviation of $y$ or of a least-squares fit's
+residuals, sets $\lambda$ so that $P(\sigma < \hat\sigma) = q$. The defaults are $\nu = 3$ and $q = 0.9$: the prior
+expects the trees to explain some of the variance of $y$, and puts most of its mass below $\hat\sigma$.
+
+### Backfitting MCMC
+
+The posterior is sampled by a <NoteLink to="gibbs-sampling">Gibbs sampler</NoteLink> that updates one tree at a time
+<Cite id="chipman2010" />. For tree $j$, form the **partial residuals**
+
+$$
+R_{ij} = y_i - \sum_{k \ne j} g(\xvec_i; T_k, M_k), \qquad i = 1, \dots, n.
+$$
+
+Given the other trees, $R_{1j}, \dots, R_{nj}$ are data for a single-tree model with noise variance $\sigma^2$. The
+update has two steps.
+
+1. **Structure.** Draw $T_j$ from its conditional posterior with the leaf values integrated out, by one
+   <NoteLink to="metropolis-hastings">Metropolis–Hastings</NoteLink> step. The proposal grows a leaf into two (with
+   probability $0.25$), prunes two sibling leaves into their parent ($0.25$), changes the rule at an internal node
+   ($0.4$), or swaps the rules of a parent and child ($0.1$).
+2. **Leaves.** Draw each leaf value given the new structure. A leaf reached by $n_\ell$ points whose partial residuals
+   sum to $S_\ell$ has the <NoteLink to="conjugate-priors">conjugate</NoteLink> normal posterior
+
+$$
+\mu_\ell \mid T_j, R, \sigma \sim \Gauss\!\left(\frac{n_\ell \sigma_\mu^2}{\sigma^2 + n_\ell \sigma_\mu^2}\cdot
+\frac{S_\ell}{n_\ell},\; \frac{\sigma^2 \sigma_\mu^2}{\sigma^2 + n_\ell\sigma_\mu^2}\right).
+$$
+
+After all $m$ trees, $\sigma^2$ is drawn from its inverse gamma posterior with shape $(\nu + n)/2$ and scale
+$(\nu\lambda + \mathrm{SSE})/2$, where $\mathrm{SSE}$ is the sum of squared residuals of the full sum of trees.
+
+The leaf posterior mean is the leaf's sample mean $S_\ell/n_\ell$ multiplied by the shrinkage factor
+$n_\ell\sigma_\mu^2/(\sigma^2 + n_\ell\sigma_\mu^2)$, which is near 0 for a leaf with few points and near 1 for a leaf
+with many. The Metropolis–Hastings step needs the marginal likelihood of the residuals in each leaf with $\mu_\ell$
+integrated out. For the residuals $r_1, \dots, r_{n_\ell}$ in one leaf, its logarithm is
+
+$$
+-\frac{n_\ell}{2}\log(2\pi\sigma^2) + \frac12\log\frac{\sigma^2}{\sigma^2 + n_\ell\sigma_\mu^2}
+- \frac{\sum_i r_i^2}{2\sigma^2} + \frac{\sigma_\mu^2 S_\ell^2}{2\sigma^2(\sigma^2 + n_\ell\sigma_\mu^2)}.
+$$
+
+<Derivation title="The marginal likelihood of one leaf">
+Within a leaf, $r_i = \mu + e_i$ with $\mu \sim \Gauss(0, \tau^2)$, $\tau = \sigma_\mu$, and
+$e_i \sim \Gauss(0, \sigma^2)$ independent. The vector $\rvec = (r_1, \dots, r_{n})$ is then Gaussian with mean $\zeros$
+and covariance $\Sigma = \sigma^2 \Imat + \tau^2 \ones\ones\transpose$. The matrix determinant lemma gives
+$\det\Sigma = \sigma^{2n}(1 + n\tau^2/\sigma^2) = \sigma^{2(n-1)}(\sigma^2 + n\tau^2)$. The Sherman–Morrison formula
+gives $\Sigma^{-1} = \sigma^{-2}\big(\Imat - \tau^2\ones\ones\transpose/(\sigma^2 + n\tau^2)\big)$, so
+$\rvec\transpose\Sigma^{-1}\rvec = \sigma^{-2}\big(\sum_i r_i^2 - \tau^2 S^2/(\sigma^2 + n\tau^2)\big)$ with
+$S = \sum_i r_i$. Substituting both into
+$-\frac n2\log 2\pi - \frac12\log\det\Sigma - \frac12\rvec\transpose\Sigma^{-1}\rvec$ and writing
+$\log\sigma^{2(n-1)}(\sigma^2 + n\tau^2) = n\log\sigma^2 + \log\big((\sigma^2 + n\tau^2)/\sigma^2\big)$ gives the
+expression above.
+</Derivation>
+
+When a proposal changes which leaves some points fall in, the first and third terms sum over all points either way and
+cancel in the acceptance ratio. Only the last two terms, one pair per leaf, decide whether the move is accepted.
+
+### Using the posterior
+
+The chain starts from $m$ single-leaf trees. After a burn-in of some hundreds of sweeps, every later sweep gives one
+draw $f^{(s)}$ of the whole function. The posterior mean $\frac1S\sum_s f^{(s)}(\xvec)$ is the point prediction, and the
+quantiles of $f^{(s)}(\xvec)$ across draws give <NoteLink to="credible-intervals-and-highest-posterior-density">credible
+intervals</NoteLink> pointwise. The draws also give the posterior of any functional of $f$, such as an average
+difference between two groups of inputs. Hill used this to estimate causal effects, fitting BART to outcomes given
+treatment and covariates and averaging the difference of the predictions with treatment switched on and off
+<Cite id="hill2011" />. Counting how often each feature is used in a split across the draws ranks features by
+importance. With many irrelevant features, replacing the uniform choice of feature by a Dirichlet prior over features
+concentrates the splits on few of them <Cite id="linero2018" />.
 
 ## Worked example
 
+**Calibrating the leaf prior.** With $m = 200$ trees and $k = 2$, $\sigma_\mu = 0.5/(2\sqrt{200}) = 0.0177$ on the
+rescaled response. A single leaf value therefore lies within $\pm 0.035$ with probability 0.95, about 3.5% of the
+response range of 1. The prior standard deviation of the sum is $\sqrt{200} \times 0.0177 = 0.25$, so
+$f(\xvec) \in [-0.5, 0.5]$ with prior probability 0.95.
+
+**One tree update.** Take four points at $x = 1, 2, 3, 4$ with partial residuals $\rvec = (-0.2, -0.1, 0.3, 0.4)$
+for the tree being updated, which is a single leaf. Fix $\sigma^2 = 0.04$ and $\sigma_\mu^2 = 0.01$. The candidate
+thresholds are $1.5$, $2.5$ and $3.5$. Suppose the proposal is to grow the root with $x \le 2.5$.
+
+1. **Marginal likelihoods.** For the single leaf, $n = 4$ and $S = 0.4$; the leaf-specific terms are
+   $\frac12\log(0.04/0.08) + 0.01 \times 0.16/(2 \times 0.04 \times 0.08) = -0.347 + 0.250 = -0.097$. For the left
+   child, $n = 2$, $S = -0.3$:
+   $\frac12\log(0.04/0.06) + 0.01 \times 0.09/(2 \times 0.04 \times 0.06) = -0.203 + 0.188 = -0.015$. For the right
+   child, $n = 2$, $S = 0.7$: $-0.203 + 1.021 = 0.818$. The split raises the log marginal likelihood by
+   $-0.015 + 0.818 + 0.097 = 0.899$.
+2. **Prior.** A single leaf at the root has prior probability $1 - 0.95 = 0.05$. The grown tree has prior probability
+   $0.95 \times \frac13 \times (1 - 0.95/4)^2 = 0.95 \times 0.333 \times 0.7625^2 = 0.184$: the root splits, picks one
+   of three rules, and each child at depth 1 stays a leaf with probability $0.7625$. The log prior ratio is
+   $\log(0.184/0.05) = 1.304$.
+3. **Proposal.** From a single leaf, every proposal is a grow, and this rule is picked with probability $1/3$. The
+   reverse move prunes the one pair of sibling leaves with probability $0.25$. The log proposal ratio is
+   $\log(0.25 / (1/3)) = -0.288$.
+4. **Acceptance.** The log acceptance ratio is $0.899 + 1.304 - 0.288 = 1.915$, so the acceptance probability is
+   $\min(1, e^{1.915}) = 1$ and the split is kept.
+5. **Leaf values.** Each child has $n_\ell = 2$ and shrinkage factor $2 \times 0.01/(0.04 + 0.02) = 1/3$. The left leaf
+   is drawn from $\Gauss(\frac13 \times (-0.15), 0.0816^2) = \Gauss(-0.050, 0.0816^2)$ and the right from
+   $\Gauss(\frac13 \times 0.35, 0.0816^2) = \Gauss(0.117, 0.0816^2)$. The tree takes a third of the gap between the two
+   groups and leaves the rest to the other trees.
+
+The figure runs the same sampler, with grow, prune and change moves only (probabilities $0.25$, $0.25$ and $0.5$), on
+100 noisy points from a step plus a sine. With
+the defaults ($m = 50$, $k = 2$), the posterior mean's squared error against the true curve is $0.019$, the 90% band
+contains the true curve at 97% of the grid points, the noise standard deviation's posterior mean is $0.29$ against a
+true $0.3$, and the trees have $2.5$ leaves on average. A single tree ($m = 1$) has error $0.033$ and covers only 72%
+of the curve. Setting $k = 0.5$ lets the trees fit noise, and $\sigma$ settles at $0.23$; setting $k = 5$ shrinks the
+leaves so much that the step is blurred, and $\sigma$ rises to $0.35$ to absorb the misfit.
+
+<BartPosterior />
+
 ## Assumptions
 
+- **Additive Gaussian noise of constant variance.** The likelihood is normal with one $\sigma$. Heavy tails or noise
+  that grows with $f(\xvec)$ make the bands too narrow in some places and too wide in others. Extensions replace the
+  normal likelihood, for example with a probit link for binary responses <Cite id="chipman2010" />.
+- **A sum of small trees.** The model suits functions that are well approximated by sums of low-order interactions, as
+  boosting does. Each shallow tree involves few features, so a function that depends on a high-order interaction of
+  many features needs many trees acting together.
+- **The prior is calibrated to the training range.** The rescaling to $[-0.5, 0.5]$ uses the observed minimum and
+  maximum, so the prior expects predictions inside the training range. Like any tree model, BART predicts a constant
+  beyond the range of the training inputs, and its bands there do not widen the way a
+  <NoteLink to="gaussian-process">Gaussian process</NoteLink>'s do.
+
 ## Pitfalls
+
+- **Unconverged chains.** A chain started from single leaves needs burn-in. A trace of $\sigma$ across sweeps, as in the
+  figure, shows when it has settled; several chains from different seeds that agree are better evidence.
+- **Reading the bands as predictive intervals.** The band of $f^{(s)}(\xvec)$ is for the mean function. An interval for
+  a new response adds noise drawn with each draw's $\sigma^{(s)}$ and is wider.
+- **Over-reading variable counts.** With correlated features, the splits divide between them, so each one's count
+  understates its role.
+- **Cost.** Each sweep updates all $m$ trees, and each update routes the $n$ points through the tree, so a sweep costs
+  about $mn$ times the tree depth. Thousands of sweeps make BART slower to fit than a boosted ensemble of the same size,
+  and predictions average over all kept draws.

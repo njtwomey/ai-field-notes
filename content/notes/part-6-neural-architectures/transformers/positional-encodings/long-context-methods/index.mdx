@@ -1,7 +1,7 @@
 ---
 title: Long-context methods
 kind: technique
-summary: 'Long-context methods let a transformer use sequences longer than its training length. Position interpolation, NTK-aware scaling and YaRN rescale rotary angles so none leaves the trained range. Ring attention splits the sequence across devices so exact attention fits in memory.'
+summary: 'Long-context methods let a transformer trained on $L$ tokens run on longer inputs. Position interpolation, NTK-aware scaling and YaRN rescale rotary frequencies so no angle leaves the trained range; a larger rotary base and training at the new length complete the recipe.'
 tags: [deep-learning, transformer, attention, long-context, positional-encoding, language-models, worked-example]
 aliases:
   [
@@ -15,30 +15,35 @@ aliases:
     YaRN,
     NTK-by-parts interpolation,
     adjusted base frequency,
-    ring attention,
+    ABF,
+    long-context continual pretraining,
+    LongRoPE,
   ]
-requires: [positional-encoding, scaled-dot-product-attention]
+requires: [rotary-position-embedding, scaled-dot-product-attention]
 partOf: [efficient-attention]
-related: [flash-attention, model-parallelism, sliding-window-and-sparse-attention, key-value-cache]
-references: [chen2023, peng2024yarn, su2021, press2022, liu2024ring, dao2022]
+related: [ring-attention, effective-context-length, flash-attention, key-value-cache, sliding-window-and-sparse-attention, alibi, nope-and-implicit-position, attention-sinks, model-parallelism]
+references: [chen2023, peng2024yarn, su2021, roziere2023codellama, xiong2023effective, grattafiori2024, deepseek2024, ding2024longrope, press2022, liu2024ring, dao2022]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-05
 ---
+import { RopeScaling } from './RopeScaling'
 
 <Definition>
 A **long-context method** makes a transformer trained on sequences of at most $L$ tokens work on sequences of length
-$L' > L$. **Context extension** methods for rotary position embedding (RoPE) rescale the rotation angles so that
-positions beyond $L$ produce angles the model has seen: position interpolation divides every position by
-$s = L'/L$ <Cite id="chen2023" />, and NTK-aware scaling and YaRN rescale each frequency by a different amount
-<Cite id="peng2024yarn" />. **Systems** methods such as ring attention distribute exact attention over several devices
-so that the longer sequence fits in memory <Cite id="liu2024ring" />.
+$L' > L$. For models with <Gloss name="rope" />, **context extension** changes the rotation frequencies so that
+positions beyond $L$ produce angles the model has seen: position interpolation divides every position by $s = L'/L$
+<Cite id="chen2023" />, and NTK-aware scaling and <Gloss name="yarn" /> rescale each frequency by a different amount
+<Cite id="peng2024yarn" />. A short phase of training at the new length usually follows. Fitting the longer sequence
+into memory is a separate, systems problem, solved by memory-efficient attention kernels and by splitting the sequence
+across devices.
 </Definition>
 
 ## Problem
 
-Two things stop a model at its training length. Attention's cost grows as $n^2$, which
-<NoteLink to="flash-attention">memory-efficient kernels</NoteLink> and distribution address. And the model has never
-seen position values beyond $L$.
+Two things stop a model at its training length. Attention's cost grows as $n^2$ in the sequence length $n$, which
+<NoteLink to="flash-attention">memory-efficient kernels</NoteLink> and <NoteLink to="ring-attention">ring
+attention</NoteLink> address. And the model has never seen position values beyond $L$. This note is about the second
+problem.
 
 <NoteLink to="rotary-position-embedding">Rotary position embedding</NoteLink> splits each query and key of width $d$
 into $d/2$ pairs and rotates pair $i$ at position $m$ by the angle $m\theta_i$, with
@@ -48,19 +53,25 @@ $$
 $$
 
 and base $b = 10{,}000$ <Cite id="su2021" />. The score between positions $m$ and $n$ then depends on the angles
-$(m - n)\theta_i$. The wavelength of pair $i$ is $\lambda_i = 2\pi/\theta_i = 2\pi b^{2i/d}$ tokens. High-frequency
-pairs (small $i$) complete many rotations within $L$ tokens and see every angle during training. Low-frequency pairs
-(large $i$) have wavelengths longer than $L$; during training they see only a fraction of a turn. At positions beyond
-$L$ those pairs take angles never seen in training, and attention scores become erratic. Perplexity rises sharply just
-past $L$ <Cite id="chen2023" />.
+$(m - n)\theta_i$. Pair 0 turns by 1 radian per token; the last pair turns by $b^{-(d-2)/d}$ radians per token, about
+$1.2 \times 10^{-4}$ for $d = 128$.
+
+The wavelength of pair $i$ is $\lambda_i = 2\pi/\theta_i = 2\pi b^{2i/d}$ tokens, and the number of full turns it makes
+within the training length is $r_i = L/\lambda_i$. High-frequency pairs (small $i$, $r_i \gg 1$) complete many turns
+within $L$ tokens and see every angle during training. Low-frequency pairs (large $i$, $r_i < 1$) have wavelengths
+longer than $L$; during training they see only the angles from 0 to $L\theta_i$, a fraction of a turn. At positions
+beyond $L$ those pairs take angles never seen in training, and the attention scores they feed become erratic. Perplexity
+rises sharply just past $L$ <Cite id="chen2023" />. Every context-extension method below is a rule for keeping the slow
+pairs inside their trained range while disturbing the fast pairs as little as possible.
 
 ## Mechanism
 
 ### Position interpolation
 
 Position interpolation replaces position $m$ by $m/s$, with $s = L'/L$ <Cite id="chen2023" />. Every rotation angle
-becomes $m\theta_i/s$. For $m < L'$ the angle is below $L\theta_i$, so it lies in the range seen in training for every
-pair. The model is interpolating between trained positions instead of extrapolating past them.
+becomes $m\theta_i/s$, so every frequency is divided by $s$. For $m < L'$ the angle is below $L\theta_i$, so it lies in
+the range seen in training for every pair. The model interpolates between trained positions instead of extrapolating
+past them.
 
 Chen et al. bound the attention score under interpolation and show the bound is about 600 times smaller than under
 extrapolation. With a short fine-tuning, position interpolation extended <Gloss name="llama" /> models to 32,768 tokens
@@ -68,85 +79,121 @@ extrapolation. With a short fine-tuning, position interpolation extended <Gloss 
 
 The cost is resolution. Adjacent tokens now differ in angle by $\theta_i/s$ instead of $\theta_i$. For the
 high-frequency pairs, which encode fine local order, the model must tell apart angles $s$ times closer than in training.
+Those pairs never needed rescaling: they already covered every angle.
+
+### A larger base
+
+Raising the base $b$ before training at the new length lowers every frequency except $\theta_0 = 1$, and lowers the slow
+ones most. Code Llama raised the base from 10,000 to 1,000,000 and fine-tuned on sequences of 16,384 tokens; the models
+improved on inputs up to 100,000 tokens <Cite id="roziere2023codellama" />. Xiong et al. raised it to 500,000 while
+continuing to pretrain Llama 2 on sequences of up to 32,768 tokens, and call the change adjusted base frequency
+<Cite id="xiong2023effective" />. Llama 3 uses base 500,000 from the start of pretraining <Cite id="grattafiori2024" />.
+A larger base helps only through training at the longer length: the model must relearn the new frequencies.
 
 ### NTK-aware scaling
 
-NTK-aware scaling changes the base instead of the positions: $b' = b\,s^{d/(d-2)}$ <Cite id="peng2024yarn" />. The new
-frequencies are $\theta_i' = b'^{-2i/d} = \theta_i\,s^{-2i/(d-2)}$.
+NTK-aware scaling chooses the new base from the extension factor, so that an already-trained model can be extended with
+little or no training: $b' = b\,s^{d/(d-2)}$ <Cite id="peng2024yarn" />. The name comes from <Gloss name="ntk" />
+theory, which shows that networks learn high-frequency detail poorly, an argument for leaving the fast pairs unsqueezed.
+The new frequencies are $\theta_i' = b'^{-2i/d} = \theta_i\,s^{-2i/(d-2)}$.
 
 - For $i = 0$, $s^0 = 1$: the highest frequency is unchanged.
-- For the last pair, $i = d/2 - 1$, the exponent is $-(d-2)/(d-2) = -1$: the lowest frequency is divided by exactly
-  $s$, as in position interpolation.
+- For the last pair, $i = d/2 - 1$, the exponent is $-(d-2)/(d-2) = -1$: the lowest frequency is divided by exactly $s$,
+  as in position interpolation.
 
-Between the two, the scaling factor changes geometrically. High frequencies are extrapolated, which is harmless because
-they already covered every angle in training. Low frequencies are interpolated. The method was proposed in an online
-post and adopted by Code Llama as "adjusted base frequency"; YaRN documents and extends it <Cite id="peng2024yarn" />.
+Between the two, the factor changes geometrically with $i$. The fast pairs are extrapolated, which is harmless because
+they already covered every angle. Only the slowest pair is interpolated in full.
+
+The pairs in between are interpolated by less than $s$. A slow pair with $r_i < 1$ reaches the angle
+$sL\theta_i' = L\theta_i\,s^{1-2i/(d-2)}$ at the new length, which exceeds its trained maximum $L\theta_i$ for every
+$i < d/2 - 1$. These pairs are extrapolated slightly out of range. Peng et al. report that fine-tuning with NTK-aware
+scaling is therefore worse than with position interpolation, and that in practice $s$ must be set higher than $L'/L$
+<Cite id="peng2024yarn" />.
 
 ### YaRN
 
-YaRN chooses the treatment of each pair from how many full rotations it makes within the original context,
-$r_i = L/\lambda_i$ <Cite id="peng2024yarn" />. With thresholds $\alpha < \beta$, define the ramp
-$\gamma(r) = 0$ for $r < \alpha$, $1$ for $r > \beta$, and $(r - \alpha)/(\beta - \alpha)$ in between, and set
+YaRN chooses the treatment of each pair from the number of turns it makes within the original context,
+$r_i = L/\lambda_i$ <Cite id="peng2024yarn" />. With thresholds $\alpha < \beta$, define the ramp $\gamma(r) = 0$ for
+$r < \alpha$, $1$ for $r > \beta$, and $(r - \alpha)/(\beta - \alpha)$ in between, and set
 
 $$
 \theta_i' = \paren{1 - \gamma(r_i)}\frac{\theta_i}{s} + \gamma(r_i)\,\theta_i.
 $$
 
-Pairs that rotate fewer than $\alpha$ times are fully interpolated. Pairs that rotate more than $\beta$ times are left
-alone. For LLaMA models, $\alpha = 1$ and $\beta = 32$.
+Pairs that turn fewer than $\alpha$ times are divided by $s$ in full, as in position interpolation, so none of them
+leaves its trained range. Pairs that turn more than $\beta$ times are left alone, so local order keeps its resolution.
+Pairs in between are blended. For Llama models, $\alpha = 1$ and $\beta = 32$ <Cite id="peng2024yarn" />.
 
 YaRN also sharpens attention. Interpolation makes attention distributions flatter at long range, so YaRN divides the
 logits by a temperature $t$ with $\sqrt{1/t} = 0.1\ln s + 1$. The temperature folds into the rotary embedding, so it
 costs nothing at inference.
 
-YaRN needs 10 times fewer tokens and 2.5 times fewer training steps than earlier methods,
-and extended Llama 2 to 128K tokens <Cite id="peng2024yarn" />.
+YaRN needed 10 times fewer tokens and 2.5 times fewer training steps than earlier methods, and extended Llama 2 to 128K
+tokens <Cite id="peng2024yarn" />. DeepSeek-V3 uses it with $s = 40$, $\alpha = 1$ and $\beta = 32$, in two training
+phases of 1000 steps each that take the context from 4K to 32K and then to 128K tokens. DeepSeek-V3 applies YaRN only to
+the decoupled rotary key of its <NoteLink to="multi-head-latent-attention">multi-head latent attention</NoteLink>, the
+one part of its keys that carries position <Cite id="deepseek2024" />.
 
 ### Worked example
 
 Take head width $d = 128$, base $b = 10{,}000$, training length $L = 4096$ and target $L' = 16{,}384$, so $s = 4$.
 
-- Wavelengths run from $\lambda_0 = 2\pi \approx 6.28$ tokens to $\lambda_{63} = 2\pi \times 10{,}000^{126/128} \approx
-  54{,}410$ tokens. The rotation counts $r_i = 4096/\lambda_i$ run from about 652 down to 0.075.
-- Under YaRN with $\alpha = 1$ and $\beta = 32$, the 21 pairs with $r_i > 32$ keep their frequency, the 18 pairs with
-  $r_i < 1$ are divided by 4, and the 25 in between are blended.
-- NTK-aware scaling instead sets $b' = 10{,}000 \times 4^{128/126} \approx 40{,}890$.
-- YaRN's temperature satisfies $\sqrt{1/t} = 0.1\ln 4 + 1 = 1.139$, so logits are multiplied by $1/t = 1.296$.
+1. **Wavelengths.** They run from $\lambda_0 = 2\pi \approx 6.28$ tokens to
+   $\lambda_{63} = 2\pi \times 10{,}000^{126/128} \approx 54{,}410$ tokens. The turn counts $r_i = 4096/\lambda_i$ run
+   from about 652 down to 0.075. The 18 pairs $i = 46, \dots, 63$ have $r_i < 1$: they never complete a turn in
+   training.
+2. **Position interpolation.** Every frequency is divided by 4. Pair 0 now turns by 0.25 radians per token instead of 1,
+   so neighbouring tokens are 4 times closer in angle.
+3. **NTK-aware scaling.** The new base is $b' = 10{,}000 \times 4^{128/126} \approx 40{,}890$. Pair 48 has
+   $\lambda_{48} = 2\pi \times 1000 \approx 6283$ tokens and reached $4096/1000 = 4.10$ radians in training. Its new
+   frequency is $0.001 \times 4^{-96/126} = 3.48 \times 10^{-4}$, and at 16,384 tokens it reaches $5.70$ radians: 1.39
+   times its trained range, the largest overshoot of any pair.
+4. **YaRN.** With $\alpha = 1$ and $\beta = 32$, the 21 pairs with $r_i > 32$ ($i \le 20$) keep their frequency, the 18
+   pairs with $r_i < 1$ are divided by 4, and the 25 in between are blended. No pair exceeds its trained range.
+5. **Temperature.** $\sqrt{1/t} = 0.1\ln 4 + 1 = 1.139$, so YaRN multiplies the logits by $1/t = 1.296$.
 
-### Ring attention
+<RopeScaling />
 
-Extending the positions does not make a million-token sequence fit on one accelerator. Even with
-<NoteLink to="flash-attention">FlashAttention</NoteLink>, the activations of every layer grow with $n$. Ring attention
-distributes one sequence over $P$ devices arranged in a ring <Cite id="liu2024ring" />:
+### Training at the new length
 
-1. Split the sequence into $P$ blocks. Device $p$ holds query block $p$ and, at the start, key–value block $p$.
-2. At each of $P$ steps, each device computes attention between its query block and the key–value block it holds, and
-   accumulates the result with the online softmax that FlashAttention uses to merge partial results.
-3. At the same time, each device sends its key–value block to the next device in the ring and receives one from the
-   previous device.
+Rescaling makes long inputs look familiar; training teaches the model to use them. Frontier models train long-context
+ability in the last stage of pretraining, because attention cost grows quadratically with length. Llama 3 405B raised
+its context from 8K to 128K tokens in six stages, using about 800 billion tokens. It moved to the next stage once
+short-context scores had recovered and the model found a passage hidden anywhere in the context
+<Cite id="grattafiori2024" />. Search can also replace the formula: LongRoPE searches for a rescaling factor per pair,
+and extends an already-extended model a second time, reaching 2048K tokens <Cite id="ding2024longrope" />.
 
-After $P$ steps every query block has seen every key–value block, so the result is exact attention. When computing one
-block takes longer than sending one, the communication hides behind the computation. The feasible context length then
-grows linearly with the number of devices, with no approximation <Cite id="liu2024ring" />. Ring attention is a form of
+### Distributing the sequence
+
+Rescaled positions do not make a million-token sequence fit on one accelerator. Even with
+<NoteLink to="flash-attention">FlashAttention</NoteLink>, which avoids storing the $n \times n$ score matrix
+<Cite id="dao2022" />, the activations of every layer grow with $n$. <NoteLink to="ring-attention">Ring
+attention</NoteLink> splits the sequence over $P$ devices, keeps each device's queries in place and passes key–value
+blocks around a ring, so that exact attention fits a context $P$ times longer <Cite id="liu2024ring" />. It is a form of
 sequence parallelism; see <NoteLink to="model-parallelism">model parallelism</NoteLink> for the other ways to split a
 model.
 
 ## Cost
 
 Position interpolation, NTK-aware scaling and YaRN change only the rotation frequencies, so inference costs nothing
-extra. They work best with a short fine-tuning at the new length; NTK-aware scaling also works to a degree without any
-<Cite id="peng2024yarn" />. Attention cost at the new length is unchanged: $O(L'^2)$ time per layer and a
-<NoteLink to="key-value-cache">key–value cache</NoteLink> of $L'$ entries. Ring attention adds communication of $O(nd)$
-per layer per device and keeps each device's memory proportional to $n/P$.
+extra. They work best with a short fine-tuning at the new length; NTK-aware scaling and YaRN also work to a degree
+without any <Cite id="peng2024yarn" />. Attention cost at the new length is unchanged by the rescaling: $O(L'^2)$ time
+per layer and a <NoteLink to="key-value-cache">key–value cache</NoteLink> of $L'$ entries. The training at the new
+length dominates the cost of extension: a few hundred to a few thousand steps for YaRN, and hundreds of billions of
+tokens for a staged schedule such as Llama 3's.
 
 ## Trade-offs
 
-- **Interpolation versus extrapolation.** Interpolation keeps angles in range but compresses local order. Leaving high
-  frequencies alone, as NTK-aware scaling and YaRN do, keeps local order and interpolates only where it is needed.
-- **Nominal versus effective context.** A model that runs at length $L'$ does not necessarily use information from all
-  $L'$ tokens. Check retrieval at every depth, for example with a passkey hidden at a random position, as Chen et al.
-  do.
+- **Interpolation against extrapolation.** Interpolation keeps angles in range but compresses local order. Leaving high
+  frequencies alone, as NTK-aware scaling and YaRN do, keeps local order. NTK-aware scaling pays for it with slight
+  extrapolation of the middle pairs; YaRN's ramp avoids that.
+- **Rule against training.** A formula extends a trained model cheaply. A larger base with long training changes the
+  model more but gives it long-range experience.
+- **Nominal against effective context.** A model that runs at length $L'$ does not necessarily use information from all
+  $L'$ tokens. Retrieval of a passkey hidden at a random depth, as Chen et al. test, and harder multi-fact tasks measure
+  the <NoteLink to="effective-context-length">effective context length</NoteLink>.
 - **Other encodings.** <Gloss name="alibi" /> adds a linear distance penalty to scores and extrapolates somewhat without
-  any change <Cite id="press2022" />. Interpolation methods are specific to RoPE.
+  any change <Cite id="press2022" />. Models with <NoteLink to="nope-and-implicit-position">no positional
+  encoding</NoteLink> have no frequencies to rescale. Interpolation methods are specific to RoPE.
 - **Short-context quality.** Changing the frequencies alters the model at every length. YaRN and fine-tuned
   interpolation keep most short-context quality; untuned scaling can lose some.

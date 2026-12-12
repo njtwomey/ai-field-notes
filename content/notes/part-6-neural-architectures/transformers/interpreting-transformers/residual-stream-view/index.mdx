@@ -19,6 +19,10 @@ aliases:
 requires: [multi-head-attention, residual-connections]
 related:
   [
+    logit-lens,
+    superposition-and-polysemanticity,
+    activation-patching,
+    induction-heads-and-circuits,
     in-context-learning,
     attention-head-analysis,
     rmsnorm-in-transformers,
@@ -27,7 +31,7 @@ related:
   ]
 references: [elhage2021, olsson2022]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-05
 ---
 
 <Definition>
@@ -44,6 +48,11 @@ Nothing in the stream is overwritten by default. A component that writes a vecto
 for every later component to read, until another component writes the negative of it. Components communicate through
 subspaces of the stream, and the analysis of a model becomes the analysis of which component writes into the subspace
 that another reads.
+
+The same picture says how to test a claim about a model. Reading the stream after any layer through the output head
+shows which tokens it already favours, which is the <NoteLink to="logit-lens">logit lens</NoteLink>. Replacing what one
+component writes with its value on another input, and watching the output change, is
+<NoteLink to="activation-patching">activation patching</NoteLink>.
 
 ## Details
 
@@ -139,8 +148,8 @@ A head in the second layer reads a stream that includes the first layer's output
 V-composition of heads $h_1$ and $h_2$ acts as a **virtual attention head** with pattern $\Amat^{h_2}\Amat^{h_1}$ and OV
 matrix $\Wmat_{OV}^{h_1}\Wmat_{OV}^{h_2}$. Q- and K-composition change the attention pattern itself, which lets a head
 attend by a relation computed by another head <Cite id="elhage2021" />. An **induction head** uses K-composition with a
-previous-token head to find where the current token occurred before and copy what followed it; see
-<NoteLink to="in-context-learning">in-context learning</NoteLink> and <Cite id="olsson2022" />.
+previous-token head to find where the current token occurred before and copy what followed it <Cite id="olsson2022" />;
+see <NoteLink to="induction-heads-and-circuits">induction heads and circuits</NoteLink>.
 
 ## Worked example
 
@@ -167,7 +176,9 @@ is the skip-trigram "$A \dots C \to A$". Every quantity came from reading the tw
 
 - **Bandwidth.** The stream has $d$ dimensions, but the components writing to it have many more. Llama 2 7B has
   $32 \times 32$ heads writing up to 128 dimensions each and $32 \times 11{,}008$ feed-forward units, all into
-  $d = 4096$. Subspaces are shared, and some components appear to erase what others wrote <Cite id="elhage2021" />.
+  $d = 4096$. Subspaces are shared, and some components appear to erase what others wrote <Cite id="elhage2021" />. How
+  a stream of $d$ dimensions holds more than $d$ features is the subject of
+  <NoteLink to="superposition-and-polysemanticity">superposition</NoteLink>.
 - **The softmax is not linear.** The path expansion is linear in the OV circuits once the attention patterns are fixed.
   The patterns themselves depend nonlinearly on the stream, which is what Q- and K-composition exploit.
 - **Coordinates are not features.** Because the stream has no privileged basis, a single coordinate of it need not mean

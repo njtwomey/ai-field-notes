@@ -1,26 +1,147 @@
 ---
 title: 'Self-supervised methods compared'
 kind: example
-summary: 'SimCLR, BYOL, DINO and a masked autoencoder trained on one small synthetic image set and compared by linear-probe and nearest-neighbour accuracy, effective rank of the embeddings and training cost, with each difference traced to the method''s loss.'
-tags: [representation-learning, self-supervised-learning, worked-example]
+summary: SimCLR, BYOL, DINO and a masked autoencoder train one encoder on planted data whose views differ in a nuisance variable. Probes, nearest neighbours, nuisance R² and effective rank show that joint-embedding losses discard the nuisance and reconstruction keeps it.
+tags: [deep-learning, representation-learning, self-supervised-learning, worked-example]
 aliases: ['SimCLR versus BYOL versus DINO versus MAE']
 requires: [contrastive-learning, non-contrastive-learning, masked-image-modelling]
-related: [embedding-evaluation, dimensional-collapse, self-distillation-and-dino]
-references: []
-status: stub
-updated: 2026-10-17
+related:
+  [
+    embedding-evaluation,
+    dimensional-collapse,
+    self-distillation-and-dino,
+    joint-embedding-predictive-architectures,
+    data-augmentation-for-self-supervision,
+    effective-rank-and-representation-geometry,
+    probing-classifiers,
+  ]
+references: [chen2020, grill2020, caron2021, he2022, garrido2023, balestriero2023]
+status: draft
+updated: 2026-12-05
 ---
 
+import { MethodComparison } from './MethodComparison'
+
 <Definition>
-To be written.
+Each data point has a content variable $\zvec \in \reals^2$ drawn from one of six clusters centred at angles of 0, 60,
+120, 180, 240 and 300 degrees on a circle of radius 2, with spread 0.3, and a class $y \in \set{0, 1, 2}$ equal to the
+cluster index modulo 3, so opposite clusters share a class. It also has a nuisance $\nvec \in \reals^4$ with independent
+coordinates of standard deviation $\sigma$. The observation is
+$\xvec = \Mmat [\zvec; \nvec] + \varepsilonb \in \reals^{16}$, for a fixed random $16 \times 6$ matrix $\Mmat$ and noise
+$\varepsilonb$ of standard deviation 0.1. Two views of a point keep $\zvec$, up to a jitter of 0.15, and draw $\nvec$
+afresh. Train the same encoder $f: \reals^{16} \to \reals^{16}$ with SimCLR, BYOL, DINO and a masked autoencoder on 480
+points, and predict which encoder gives the class best to a linear probe and to
+<NoteLink to="nearest-neighbours">nearest neighbours</NoteLink>, which keeps the nuisance, and what each costs per step.
 </Definition>
 
 ## Setup
 
+The planted problem stands in for images. The content $\zvec$ plays the role of the object, which two crops of a photo
+share. The nuisance $\nvec$ plays the role of colour and crop, which augmentation changes between the views. The class
+depends on $\zvec$ only, and it is not a linear function of $\zvec$: the two clusters of each class sit at opposite
+ends of a diameter.
+
+The encoder is a <Gloss name="mlp">multilayer perceptron</Gloss> with one hidden layer of 32 <Gloss name="relu" /> units
+and a 16-dimensional output. Every method starts from the same weights and sees the same batches of 48 points and the
+same views.
+
+- **SimCLR** adds a projection head and minimises the InfoNCE loss with temperature 0.2: each view must pick its partner
+  out of the 95 other views in the batch <Cite id="chen2020" /> (<NoteLink to="contrastive-learning">contrastive
+  learning</NoteLink>).
+- **BYOL** adds a projection head and a predictor, and regresses the normalised output of a
+  target network, a moving average of the online network with rate 0.99, on the
+  other view <Cite id="grill2020" /> (<NoteLink to="non-contrastive-learning">non-contrastive learning</NoteLink>).
+- **DINO** adds a head with 16 outputs and matches the student's softmax at temperature 0.1 to a moving-average
+  teacher's centred softmax at temperature 0.04 <Cite id="caron2021" />
+  (<NoteLink to="self-distillation-and-dino">self-distillation</NoteLink>).
+- **The masked autoencoder** hides a random half of the 16 coordinates of one view and reconstructs them with a
+  decoder, scoring the squared error on the hidden coordinates <Cite id="he2022" />
+  (<NoteLink to="masked-image-modelling">masked image modelling</NoteLink>).
+
+After training, the encoder output of 240 held-out points is scored four ways: a ridge linear probe for the class, a
+5-nearest-neighbour classifier on cosine distance, the $R^2$ of a ridge regression for the nuisance, and the effective
+rank of the embeddings, the exponential of the entropy of their normalised singular values
+<Cite id="garrido2023" />. The raw coordinates and the untrained encoder are scored as baselines.
+
 ## Solution
+
+Each prediction follows from what the loss asks the encoder to keep.
+
+1. **No linear probe can read the class from the content.** Let $\muvec_k$ be the centre of cluster $k$. Opposite
+   centres satisfy $\muvec_{k+3} = -\muvec_k$, and each class owns one such pair. The covariance between $\zvec$ and the
+   indicator of class $c$ is therefore $\frac{1}{6} (\muvec_c + \muvec_{c+3}) = \zeros$. A least-squares probe on
+   $\zvec$ has zero slope for every class, predicts $\frac13$ for each, and is at chance. The raw $\xvec$ is a linear
+   map of $\zvec$ and $\nvec$, so its probe is near chance too. A probe on a nonlinear encoder can do better only if the
+   encoder separates the six clusters.
+2. **The joint-embedding methods keep the content and can drop the nuisance.** SimCLR, BYOL and DINO score the
+   agreement of two views. The views share $\zvec$ and differ in $\nvec$, so an encoder that ignores $\nvec$ agrees
+   perfectly, and one that keeps it pays for it. SimCLR must also tell points apart, which needs $\zvec$; BYOL and DINO
+   rely on their asymmetric targets to avoid a constant output. All three should map the six clusters to separate
+   regions, where a linear probe can group opposite clusters into classes.
+3. **The masked autoencoder must keep the nuisance.** To reconstruct hidden coordinates of $\xvec$, the encoder must
+   infer both $\zvec$ and $\nvec$ of that view from the visible ones. The variance it has to explain is mostly
+   nuisance. Each content coordinate has variance about $\frac{2^2}{2} + 0.3^2 = 2.09$ and each nuisance coordinate
+   $\sigma^2 = 4$ at $\sigma = 2$. The nuisance's share of the latent variance is
+   $\frac{4 \times 4}{4 \times 4 + 2 \times 2.09} = 0.79$, so the squared-error loss rewards encoding $\nvec$ first.
+   Its embeddings should keep the nuisance, and nearest neighbours, which weigh every direction, should suffer most.
+4. **Cost.** Per example and step, SimCLR runs the encoder on two views. BYOL and DINO run it on two views for the
+   online network and two for the target, though the target needs no backward pass. The masked autoencoder runs it once,
+   on the visible half of one view, plus a decoder.
 
 ## Simulation
 
+<MethodComparison />
+
+At the defaults ($\sigma = 2$, 200 Adam steps of size 0.005, seed 1) the held-out scores bear out the reasoning. The raw
+coordinates give a linear-probe accuracy of 0.39, close to the chance level of $\frac13$, and keep the nuisance almost
+exactly ($R^2 = 1.00$). The untrained encoder's random ReLU features lift the probe to 0.58. SimCLR reaches 0.97, DINO
+0.98 and BYOL 0.94, with nearest-neighbour accuracy between 0.98 and 1.00. Their encoders keep less of the nuisance,
+with $R^2$ of 0.74 (SimCLR), 0.73 (DINO) and 0.90 (BYOL). The masked autoencoder keeps it ($R^2 = 0.95$) and reaches
+only 0.67 with a linear probe and 0.59 with nearest neighbours.
+
+The effective ranks are 6.4 for SimCLR and DINO, 7.4 for BYOL and 8.6 for the masked autoencoder, out of 16. Six
+well-separated clusters need about six directions. The masked autoencoder spreads its embeddings over more directions
+because it also encodes the four nuisance coordinates.
+
+The nuisance does not vanish from the joint-embedding encoders. The invariance is enforced at the loss, after the
+projection head or the prototype head, and the encoder output below the head keeps part of what the head throws away.
+SimCLR's authors made the same observation on images: features before the projection head carry information, such as
+colour and orientation, that the head's output does not <Cite id="chen2020" />.
+
+BYOL is the slowest to start. On seeds 2 and 3 its linear probe is still near 0.5 after 200 steps, and it reaches 0.82
+and 0.90 after 600. Its loss is small from the first step, because the target begins as a copy of the online network,
+and the representation improves only as the target drifts.
+
 ## What it illustrates
 
+- **The augmentation decides the invariance.** The joint-embedding methods discard exactly what differs between the
+  views (<NoteLink to="data-augmentation-for-self-supervision">data augmentation for self-supervised
+  learning</NoteLink>). Draw the nuisance identically for both views and they have no reason to discard it.
+- **Reconstruction keeps whatever has variance.** A pixel or coordinate loss weighs all variance equally, so a
+  high-variance nuisance dominates. This is the argument for predicting in representation space
+  (<NoteLink to="joint-embedding-predictive-architectures">joint-embedding predictive architectures</NoteLink>), and the
+  reason masked autoencoders are usually fine-tuned rather than probed: in He et al.'s experiments, fine-tuning a few
+  blocks gained far more than a linear probe suggests <Cite id="he2022" />.
+- **Linear probes and nearest neighbours measure different things.** A probe can learn to ignore a direction; nearest
+  neighbours cannot. A representation that keeps a large nuisance does worse under nearest neighbours than under a
+  probe (<NoteLink to="embedding-evaluation">embedding evaluation</NoteLink>).
+- **Effective rank tracks the structure kept.** A rank near the number of
+  clusters means the encoder kept the clusters and little else; a rank near the width means it kept
+  everything or nothing in particular (<NoteLink to="effective-rank-and-representation-geometry">effective
+  rank</NoteLink>, <NoteLink to="dimensional-collapse">dimensional collapse</NoteLink>).
+
 ## Variations
+
+- **Raise the nuisance.** At $\sigma = 4$ the nuisance's share of the latent variance is
+  $\frac{4 \times 16}{4 \times 16 + 4.18} = 0.94$. Nearest neighbours on the raw coordinates fall to 0.55 and on the
+  masked autoencoder to 0.29, below chance. SimCLR and DINO keep nearest-neighbour accuracy at 1.00 while their linear
+  probes drop to 0.83, and BYOL falls to 0.68.
+- **Remove the nuisance.** At $\sigma = 0$ the views differ only by the small jitter. Every encoder, the untrained one
+  included, then separates the classes for both scores, and only the linear probe on the raw coordinates stays at
+  chance, because the classes are still not linearly separable in $\zvec$.
+- **Train longer.** At 600 steps SimCLR and DINO reach linear probes of 0.99 to 1.00 on seeds 1 to 3 and keep less of
+  the nuisance, with $R^2$ between 0.32 and 0.64. BYOL reaches 1.00, 0.82 and 0.90, and the masked autoencoder stays
+  between 0.43 and 0.68.
+- **Change the views.** A view that also moves the content, for example a large jitter, makes the joint-embedding
+  methods discard part of the content and lose accuracy. Balestriero et al. survey how the choice of augmentation and
+  of the loss family interact in practice <Cite id="balestriero2023" />.

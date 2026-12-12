@@ -1,33 +1,29 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+
+type ScaleMode = 'ordinal_monotonic' | 'circular_periodic'
+
+const SCALE_MODE_OPTIONS: { value: ScaleMode; label: string }[] = [
+  {
+    value: 'ordinal_monotonic',
+    label: 'Ordinal Invariance (Monotonic Transform preserves Ranks, distorts Mean)',
+  },
+  {
+    value: 'circular_periodic',
+    label: 'Circular Scale (Hour of Day: Linear Discontinuity vs Cyclical Embedding)',
+  },
+]
 
 export function MeasurementScalesVisualizer() {
-  const state = useFigureState({
-    scaleMode: choice<'ordinal_monotonic' | 'circular_periodic'>(
-      [
-        {
-          value: 'ordinal_monotonic',
-          label: 'Ordinal Invariance (Monotonic Transform preserves Ranks, distorts Mean)',
-        },
-        {
-          value: 'circular_periodic',
-          label: 'Circular Scale (Hour of Day: Linear Discontinuity vs Cyclical Embedding)',
-        },
-      ],
-      'ordinal_monotonic',
-      { label: 'measurement scale demonstration' },
-    ),
-    parameter: slider(0.2, 4.0, 1.0, {
-      step: 0.1,
-      label: 'distortion exponent (k in x^k) / target hour of day (h)',
-    }),
-  })
+  const { values, set } = useParams({ scaleMode: 'ordinal_monotonic' as ScaleMode, parameter: 1.0 })
 
   const results = useMemo(() => {
-    if (state.scaleMode === 'ordinal_monotonic') {
+    if (values.scaleMode === 'ordinal_monotonic') {
       // 5 ordered ranks [1, 2, 3, 4, 5]
       const ranks = [1, 2, 3, 4, 5]
-      const k = state.parameter
+      const k = values.parameter
       const transformed = ranks.map((r) => Math.pow(r, k))
 
       // Median rank is always rank 3 (value = 3^k)
@@ -52,7 +48,7 @@ export function MeasurementScalesVisualizer() {
       const hours: number[] = []
       const linearDist: number[] = []
       const circularDist: number[] = []
-      const refHour = Math.min(23, Math.round(state.parameter * 5.75)) // scale slider to 0..23
+      const refHour = Math.min(23, Math.round(values.parameter * 5.75)) // scale slider to 0..23
 
       for (let h = 0; h < 24; h += 1) {
         hours.push(h)
@@ -67,7 +63,7 @@ export function MeasurementScalesVisualizer() {
 
       return {
         xValues: hours,
-        yValues: state.parameter > 2 ? circularDist : linearDist,
+        yValues: values.parameter > 2 ? circularDist : linearDist,
         hours,
         linearDist,
         circularDist,
@@ -78,56 +74,108 @@ export function MeasurementScalesVisualizer() {
         statusText: `Reference hour: ${refHour}:00. Midnight boundary step: linear = 23h, circular = 1h`,
       }
     }
-  }, [state.parameter, state.scaleMode])
+  }, [values.parameter, values.scaleMode])
 
-  const axisX = useAxis({
-    label: state.scaleMode === 'ordinal_monotonic' ? 'Ordinal Rank Index (1 to 5)' : 'Hour of Day (0 to 23)',
-    range: state.scaleMode === 'ordinal_monotonic' ? [0.8, 5.2] : [0, 23.5],
-  })
-
-  const axisY = useAxis({
-    label:
-      state.scaleMode === 'ordinal_monotonic' ? 'Transformed Score f(x) = x^k' : 'Distance to Reference Hour (hours)',
-    range: state.scaleMode === 'ordinal_monotonic' ? [0, 100] : [0, 24],
-  })
+  const t = useTokens()
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          ...(values.scaleMode === 'ordinal_monotonic'
+            ? [
+                lines([
+                  {
+                    name: 'Transformed Values f(x)',
+                    x: results.xValues,
+                    y: results.yValues,
+                    colour: t.tab0,
+                    width: 2.5,
+                  },
+                ]),
+                points([{ name: 'Discrete Ranks', x: results.xValues, y: results.yValues, colour: t.tab1, size: 8 }]),
+              ]
+            : [
+                lines([
+                  {
+                    name: 'Linear Naive Distance',
+                    x: results.hours!,
+                    y: results.linearDist!,
+                    colour: t.tab2,
+                    width: 2,
+                    dash: 'dashed',
+                  },
+                ]),
+                lines([
+                  {
+                    name: 'True Cyclical Distance',
+                    x: results.hours!,
+                    y: results.circularDist!,
+                    colour: t.tab0,
+                    width: 2.5,
+                  },
+                ]),
+              ]),
+        ],
+        {
+          figure: fig,
+          title: 'Relational Structure vs Numerical Artifacts',
+          x: {
+            label: values.scaleMode === 'ordinal_monotonic' ? 'Ordinal Rank Index (1 to 5)' : 'Hour of Day (0 to 23)',
+            limits: values.scaleMode === 'ordinal_monotonic' ? [0.8, 5.2] : [0, 23.5],
+          },
+          y: {
+            label:
+              values.scaleMode === 'ordinal_monotonic'
+                ? 'Transformed Score f(x) = x^k'
+                : 'Distance to Reference Hour (hours)',
+            limits: values.scaleMode === 'ordinal_monotonic' ? [0, 100] : [0, 24],
+          },
+        },
+      ),
+    [results, values, t],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Stevens' Measurement Scales and Admissible Mathematical Operations"
-      state={state}
-      hoverReadout={false}
       caption="Nominal and ordinal scales do not support arithmetic subtraction or Euclidean distances. Monotonic transformations leave median and rank order invariant but warp arithmetic means, while circular quantities require trigonometric projections to avoid 23-hour boundary discontinuities."
+      controls={
+        <>
+          <Select
+            label="measurement scale demonstration"
+            value={values.scaleMode}
+            options={SCALE_MODE_OPTIONS}
+            onChange={(v) => set({ scaleMode: v })}
+          />
+          <NumberField
+            label="distortion exponent (k in x^k) / target hour of day (h)"
+            value={values.parameter}
+            onChange={(v) => set({ parameter: v })}
+            min={0.2}
+            max={4.0}
+            step={0.1}
+          />
+        </>
+      }
       readouts={
-        state.scaleMode === 'ordinal_monotonic' ? (
-          <>
-            <Readout label="Rank Order" value="Perfect Invariance (Spearman rho = 1.0)" />
-            <Readout label="Median Transformed" value={`${results.medianVal.toFixed(2)}`} />
-            <Readout label="Mean Transformed" value={`${results.meanVal.toFixed(2)}`} />
-            <Readout label="Admissible Operation" value="Median / Quantiles (Mean is undefined)" />
-          </>
-        ) : (
-          <>
-            <Readout label="Reference Hour" value={`${results.refHour}:00`} />
-            <Readout label="23:00 to 00:00 Linear Delta" value="23 hours (Discontinuous!)" />
-            <Readout label="23:00 to 00:00 Cyclical Delta" value="1 hour (Geodesic continuous)" />
-            <Readout label="Recommended Encoding" value="[sin(2*pi*h/24), cos(2*pi*h/24)]" />
-          </>
-        )
+        values.scaleMode === 'ordinal_monotonic'
+          ? [
+              { label: 'Rank Order', value: 'Perfect Invariance (Spearman rho = 1.0)' },
+              { label: 'Median Transformed', value: `${results.medianVal.toFixed(2)}` },
+              { label: 'Mean Transformed', value: `${results.meanVal.toFixed(2)}` },
+              { label: 'Admissible Operation', value: 'Median / Quantiles (Mean is undefined)' },
+            ]
+          : [
+              { label: 'Reference Hour', value: `${results.refHour}:00` },
+              { label: '23:00 to 00:00 Linear Delta', value: '23 hours (Discontinuous!)' },
+              { label: '23:00 to 00:00 Cyclical Delta', value: '1 hour (Geodesic continuous)' },
+              { label: 'Recommended Encoding', value: '[sin(2*pi*h/24), cos(2*pi*h/24)]' },
+            ]
       }
     >
-      <Plot x={axisX} y={axisY} title="Relational Structure vs Numerical Artifacts">
-        {state.scaleMode === 'ordinal_monotonic' ? (
-          <>
-            <Curve name="Transformed Values f(x)" x={results.xValues} y={results.yValues} slot={0} width={2.5} />
-            <Points name="Discrete Ranks" x={results.xValues} y={results.yValues} slot={1} size={8} />
-          </>
-        ) : (
-          <>
-            <Curve name="Linear Naive Distance" x={results.hours!} y={results.linearDist!} slot={2} dashed width={2} />
-            <Curve name="True Cyclical Distance" x={results.hours!} y={results.circularDist!} slot={0} width={2.5} />
-          </>
-        )}
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

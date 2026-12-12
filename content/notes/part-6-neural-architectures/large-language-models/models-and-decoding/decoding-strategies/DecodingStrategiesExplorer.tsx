@@ -1,277 +1,337 @@
-import { useMemo, useState } from 'react'
-import { stream } from 'aifn-compute/foundation/random'
-import { trace } from 'aifn-compute/foundation/trace'
+import { useCallback, useEffect, useMemo } from 'react'
+import { cartesian, histogram, lines, points, referenceLines, type Layer } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  beamSearch,
-  greedyDecoding,
-  samplingDecoding,
-  type BeamState,
-  type DecodingState,
-} from 'aifn-compute/nn/decoding'
-import { charCorpus, decodeChars, encodeChars, kneserNey } from 'aifn-methods/neural/language-models'
-import {
-  Annotation,
-  Bars,
-  ControlRow,
-  Curve,
-  Figure,
-  NumberSelector,
+  FigureFrame,
+  NumberField,
   Player,
-  Plot,
-  Points,
-  Readout,
-  Segments,
+  ResponsiveChart,
   Select,
-  formatNumber,
-  useAxis,
-} from 'aifn-render'
+  usePlayback,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { beamSearchAlgorithm, decodingAlgorithm, type BeamState, type DecodeState } from 'omai-engine/nn'
+import { keyFromPath } from 'omai-engine/random'
+import { toFlat } from 'omai-engine/tensor'
+import { iterate } from 'omai-engine/trace'
+import { barBins, segmentCurve } from '../../../_shared/axis-helpers'
+import { CHARS, characterModel, decode, encode, showChar } from '../_shared/character-language-model'
 
-const fmt = (v: number) => formatNumber(v)
-const range = (n: number) => Array.from({ length: n }, (_, i) => i)
-const CORPUS = charCorpus()
-const V = CORPUS.vocabulary.tokens.length
-const show = (c: string) => (c === ' ' ? '␣' : c === '\n' ? '⏎' : c)
 const TOP = 16
+const V = CHARS.length
+const PROMPT = 'mary had a '
+const MAX_TOKENS = 35
+const SEED = 0
+const range = (n: number) => Array.from({ length: n }, (_, i) => i)
 
-const STRATEGIES = [
+type Strategy = 'sampling' | 'greedy' | 'beam'
+const STRATEGIES: { value: Strategy; label: string }[] = [
   { value: 'sampling', label: 'Sampling (temperature / top-p / top-k)' },
   { value: 'greedy', label: 'Greedy decoding (argmax)' },
   { value: 'beam', label: 'Beam search' },
 ]
 
+type Decoded = { kind: 'tokens'; steps: DecodeState[] } | { kind: 'beam'; steps: BeamState[] }
+
 export function DecodingStrategiesExplorer() {
-  const [strategy, setStrategy] = useState<'sampling' | 'greedy' | 'beam'>('sampling')
-  const [temperature, setTemperature] = useState(0.8)
-  const [topP, setTopP] = useState(0.9)
-  const [topK, setTopK] = useState(0)
-  const penalty = 1.0
-  const [beams, setBeams] = useState(3)
-  const [position, setPosition] = useState(1)
+  const t = useTokens()
+  const { values: state, set } = useParams({
+    strategy: 'sampling' as Strategy,
+    temperature: 0.8,
+    topP: 0.9,
+    topK: 0,
+    beams: 3,
+  })
+  const { strategy, temperature, topP, topK, beams } = state
 
-  const promptText = 'mary had a '
-  const maxTokens = 35
-  const seed = 0
+  const lm = useMemo(() => characterModel(4), [])
+  const promptIds = useMemo(() => encode(PROMPT), [])
 
-  const ngram = useMemo(() => kneserNey({ order: 4 }).fit(CORPUS), [])
-  const promptIds = useMemo(() => encodeChars(CORPUS, promptText), [])
-
-  const decoded = useMemo(() => {
-    const base = { prompt: promptIds, maxTokens }
+  // The whole run up front, one state per generated token (the prompt first), for the player to scrub.
+  const decoded = useMemo((): Decoded => {
     if (strategy === 'beam') {
-      const alg = beamSearch(ngram.logits, { ...base, beams, lengthPenalty: 0 })
-      const tr = trace(alg, undefined, maxTokens, { keep: 'all' })
-      return { kind: 'beam' as const, steps: tr.steps as readonly BeamState[] }
+      const search = beamSearchAlgorithm(lm, promptIds, {
+        beamWidth: beams,
+        maxNewTokens: MAX_TOKENS,
+        lengthPenalty: 0,
+        recordTree: true,
+        eosId: null,
+      })
+      // The tree grows in place: keep a copy of it at each step.
+      const steps = Array.from(iterate(search, { maxSteps: MAX_TOKENS }), (s) => ({
+        ...s.state,
+        tree: s.state.tree?.slice(),
+      }))
+      return { kind: 'beam', steps }
     }
-    const alg =
-      strategy === 'greedy'
-        ? greedyDecoding(ngram.logits, base)
-        : samplingDecoding(ngram.logits, {
-            ...base,
+    const alg = decodingAlgorithm(lm, promptIds, {
+      maxNewTokens: MAX_TOKENS,
+      eosId: null,
+      ...(strategy === 'sampling'
+        ? {
+            sample: true,
             temperature,
-            topK: topK > 0 ? topK : undefined,
-            topP: topP < 1 ? topP : undefined,
-            repetitionPenalty: penalty !== 1 ? penalty : undefined,
-          })
-    const tr = trace(alg, undefined, maxTokens, { keep: 'all', stream: stream(`decode-${seed}`) })
-    return { kind: 'tokens' as const, steps: tr.steps as readonly DecodingState[] }
-  }, [ngram, promptIds, maxTokens, strategy, beams, temperature, topK, topP, penalty, seed])
+            ...(topK > 0 ? { topK } : {}),
+            ...(topP < 1 ? { topP } : {}),
+            recordDistributions: true,
+            key: keyFromPath(SEED, 'decode'),
+          }
+        : { recordDistributions: true }),
+    })
+    return { kind: 'tokens', steps: Array.from(iterate(alg, { maxSteps: MAX_TOKENS }), (s) => s.state) }
+  }, [lm, promptIds, strategy, beams, temperature, topK, topP])
 
-  const count = decoded?.steps.length ?? 1
-  const pos = Math.max(0, Math.min(position, count - 1))
+  const count = decoded.steps.length
+  const playback = usePlayback(count, { fps: 60 })
+  const { pause, seek } = playback
+  useEffect(() => {
+    pause()
+    seek(0)
+  }, [decoded, pause, seek])
+  const pos = Math.max(0, Math.min(playback.frame, count - 1))
 
   const dist = useMemo(() => {
-    if (!decoded || decoded.kind !== 'tokens' || pos === 0) return null
+    if (decoded.kind !== 'tokens' || pos === 0) return null
     const st = decoded.steps[pos]
+    const last = st.last
+    if (!last?.probs || !last.processed || !last.kept) return null
+    const probs = toFlat(last.probs) as number[]
+    const processed = toFlat(last.processed) as number[]
+    const kept = (toFlat(last.kept) as unknown[]).map(Boolean)
     const order = range(V)
-      .sort((a, b) => st.probs[b] - st.probs[a])
+      .sort((a, b) => probs[b] - probs[a])
       .slice(0, TOP)
     return {
       order,
-      labels: order.map((t) => show(CORPUS.vocabulary.tokens[t])),
-      raw: order.map((t) => st.probs[t]),
-      filtered: order.map((t) => (st.kept[t] ? st.filtered[t] : NaN)),
-      chosen: order.indexOf(st.token),
-      keptMass: st.probs.reduce((a, p, t) => a + (st.kept[t] ? p : 0), 0),
-      keptCount: st.kept.filter(Boolean).length,
-      token: st.token,
+      labels: order.map((k) => showChar(CHARS[k] ?? '')),
+      raw: order.map((k) => probs[k]),
+      filtered: order.map((k) => (kept[k] ? processed[k] : 0)),
+      chosen: order.indexOf(last.token),
+      keptMass: probs.reduce((a, p, k) => a + (kept[k] ? p : 0), 0),
+      keptCount: kept.filter(Boolean).length,
+      token: last.token,
+      logprob: st.logprob,
     }
   }, [decoded, pos])
 
   const tree = useMemo(() => {
-    if (!decoded || decoded.kind !== 'beam') return null
+    if (decoded.kind !== 'beam') return null
     const st = decoded.steps[pos]
-    const byStep = new Map<number, typeof st.tree>()
-    for (const n of st.tree) byStep.set(n.step, [...(byStep.get(n.step) ?? []), n])
+    const nodes = st.tree ?? []
+    // Each step's candidates ranked by log-probability; the rank is the height (best at 0). Only the top 2 × width
+    // candidates per step are drawn, so the pruned ones near the cut stay readable.
+    const byStep = new Map<number, typeof nodes>()
+    for (const n of nodes) byStep.set(n.step, [...(byStep.get(n.step) ?? []), n])
     const y = new Map<number, number>()
-    for (const nodes of byStep.values()) {
-      ;[...nodes].sort((a, b) => b.logProb - a.logProb).forEach((n, r) => y.set(n.id, -r))
-    }
-    const kept = st.tree.filter((n) => n.kept)
-    const pruned = st.tree.filter((n) => !n.kept)
+    for (const group of byStep.values())
+      [...group]
+        .sort((a, b) => b.logprob - a.logprob)
+        .slice(0, 2 * beams)
+        .forEach((n, r) => y.set(n.id, -r))
+    const shown = nodes.filter((n) => y.has(n.id) && (n.parent < 0 || y.has(n.parent)))
     const best = new Set<number>()
-    let node = st.best.node
+    let node = st.best?.node ?? -1
     while (node >= 0) {
       best.add(node)
-      node = st.tree[node].parent
+      node = nodes[node]?.parent ?? -1
     }
     const edges = (keep: boolean) =>
-      st.tree
+      shown
         .filter((n) => n.parent >= 0 && n.kept === keep)
         .map((n) => ({
-          from: [n.step - 1, y.get(n.parent)!] as [number, number],
-          to: [n.step, y.get(n.id)!] as [number, number],
+          from: [n.step - 1, y.get(n.parent) ?? 0] as [number, number],
+          to: [n.step, y.get(n.id) ?? 0] as [number, number],
         }))
     return {
       st,
       y,
-      kept,
-      pruned,
-      best,
+      kept: shown.filter((n) => n.kept),
+      pruned: shown.filter((n) => !n.kept),
       keptEdges: edges(true),
       prunedEdges: edges(false),
-      bestPath: st.tree.filter((n) => best.has(n.id)).sort((a, b) => a.step - b.step),
+      bestPath: nodes.filter((n) => best.has(n.id)).sort((a, b) => a.step - b.step),
     }
-  }, [decoded, pos])
+  }, [decoded, pos, beams])
 
-  const current =
-    decoded?.kind === 'tokens'
-      ? decoded.steps[pos].tokens
-      : decoded?.kind === 'beam'
-        ? decoded.steps[pos].best.tokens
-        : promptIds
+  const current = decoded.kind === 'tokens' ? decoded.steps[pos].tokens : (decoded.steps[pos].best?.tokens ?? promptIds)
 
-  const tx = useAxis({ label: 'candidate token (ranked by model probability)', categories: dist?.labels ?? [] })
-  const ty = useAxis({ label: 'probability', range: [0, 1] })
-  const bx = useAxis({ label: 'step' })
-  const by = useAxis({ label: 'hypothesis rank' })
+  const buildDist = useCallback(
+    (fig: Figure) => {
+      const layers: Layer[] = []
+      if (dist) {
+        const xs = range(dist.order.length)
+        layers.push(
+          histogram(xs, { ...barBins(xs, dist.raw, 0.4), name: 'raw model probability', colour: t.muted, opacity: 1 }),
+          histogram(xs, {
+            ...barBins(xs, dist.filtered, 0.2),
+            name: 'sampled distribution',
+            colour: t.tab0,
+            opacity: 1,
+          }),
+        )
+        if (dist.chosen >= 0)
+          layers.push(
+            referenceLines({ x: [{ value: dist.chosen, label: 'sampled' }] }, { colour: t.fg, dash: 'dashed' }),
+          )
+      }
+      const labels = dist?.labels ?? []
+      return cartesian(layers, {
+        figure: fig,
+        x: {
+          label: 'candidate token (ranked by model probability)',
+          limits: [-0.5, TOP - 0.5],
+          ticks: { interval: 1 },
+          format: (v: number) => (Number.isInteger(v) ? (labels[v] ?? '') : ''),
+        },
+        y: { label: 'probability', limits: [0, 1] },
+      })
+    },
+    [dist, t],
+  )
+
+  const buildTree = useCallback(
+    (fig: Figure) => {
+      const layers: Layer[] = []
+      if (tree) {
+        const yOf = (id: number) => tree.y.get(id) ?? 0
+        layers.push(
+          lines([
+            { name: 'pruned', ...segmentCurve(tree.prunedEdges), colour: t.muted, width: 1 },
+            { name: 'kept', ...segmentCurve(tree.keptEdges), colour: t.tab0, width: 1.5 },
+            {
+              name: 'best hypothesis',
+              x: tree.bestPath.map((n) => n.step),
+              y: tree.bestPath.map((n) => yOf(n.id)),
+              colour: t.fg,
+              width: 2.5,
+            },
+          ]),
+          points([
+            {
+              name: 'pruned',
+              x: tree.pruned.map((n) => n.step),
+              y: tree.pruned.map((n) => yOf(n.id)),
+              colour: t.muted,
+              size: 4,
+            },
+            {
+              name: 'kept',
+              x: tree.kept.map((n) => n.step),
+              y: tree.kept.map((n) => yOf(n.id)),
+              colour: t.tab0,
+              size: 6,
+              labels: tree.kept.map((n) => (n.step > 0 ? showChar(CHARS[n.token] ?? '') : '')),
+              labelPosition: 'top',
+            },
+          ]),
+        )
+      }
+      return cartesian(layers, {
+        figure: fig,
+        x: { label: 'step', limits: [-0.5, MAX_TOKENS + 0.5] },
+        y: { label: 'hypothesis rank', limits: [-(2 * beams - 1) - 0.5, 0.5], ticks: { interval: 1 } },
+      })
+    },
+    [tree, beams, t],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Decoding strategies compared step by step"
-      purpose="A language model outputs logits over the vocabulary; greedy decoding selects the argmax mode, sampling draws from the tail-truncated distribution (temperature, top-k, top-p), and beam search tracks multiple high-likelihood trajectories simultaneously."
+      playback={playback}
+      caption="Interactive generation from prompt 'mary had a ' over a 4-gram Kneser–Ney language model. For sampling: grey bars represent raw model probabilities; coloured bars show the truncated, temperature-scaled sampling distribution. For beam search: tracked paths with pruned candidates."
       controls={
-        <>
-          <ControlRow label="Decoding algorithm">
-            <Select
-              label="Strategy"
-              value={strategy}
-              onChange={(v) => setStrategy(v as 'sampling' | 'greedy' | 'beam')}
-              options={STRATEGIES}
-            />
+        <div className="flex w-full flex-col gap-3">
+          <div className="flex flex-wrap gap-3">
+            <Select label="Strategy" value={strategy} options={STRATEGIES} onChange={(v) => set({ strategy: v })} />
             {strategy === 'sampling' && (
               <>
-                <NumberSelector
+                <NumberField
                   label="Temperature T"
                   value={temperature}
-                  onChange={setTemperature}
+                  onChange={(v) => set({ temperature: v })}
                   min={0.2}
                   max={1.8}
                   step={0.1}
-                  suggestions={[0.5, 0.8, 1.0, 1.2]}
+                  ladder={[0.5, 0.8, 1.0, 1.2]}
+                  slider={false}
                 />
-                <NumberSelector
+                <NumberField
                   label="Nucleus top-p"
                   value={topP}
-                  onChange={setTopP}
+                  onChange={(v) => set({ topP: v })}
                   min={0.1}
                   max={1.0}
                   step={0.05}
-                  suggestions={[0.5, 0.8, 0.9, 1.0]}
+                  ladder={[0.5, 0.8, 0.9, 1.0]}
+                  slider={false}
                 />
-                <NumberSelector
+                <NumberField
                   label="Top-k (0 = off)"
                   value={topK}
-                  onChange={setTopK}
+                  onChange={(v) => set({ topK: v })}
                   min={0}
                   max={20}
                   step={2}
-                  suggestions={[0, 4, 10]}
+                  integer
+                  ladder={[0, 4, 10]}
+                  slider={false}
                 />
               </>
             )}
             {strategy === 'beam' && (
-              <NumberSelector
+              <NumberField
                 label="Beam width"
                 value={beams}
-                onChange={setBeams}
+                onChange={(v) => set({ beams: v })}
                 min={2}
                 max={6}
                 step={1}
-                suggestions={[2, 3, 5]}
+                integer
+                ladder={[2, 3, 5]}
+                slider={false}
               />
             )}
-          </ControlRow>
-          <ControlRow label="Generation step">
-            <Player
-              value={pos}
-              onChange={setPosition}
-              count={count}
-              label="Token"
-              format={(k) => `${k} of ${count - 1}`}
-            />
-          </ControlRow>
-        </>
+          </div>
+          <Player controller={playback} stamp={(k) => `token ${k} of ${count - 1}`} />
+        </div>
       }
-      readouts={{
-        'current token': dist ? (
-          <>
-            <Readout label="Chosen token" value={`“${show(CORPUS.vocabulary.tokens[dist.token])}”`} />
-            <Readout label="Tokens kept" value={`${dist.keptCount} of ${V}`} />
-            <Readout label="Raw mass kept" value={fmt(dist.keptMass)} />
-            <Readout label="Sequence log-probability" value={fmt((decoded!.steps[pos] as DecodingState).logProb)} />
-          </>
-        ) : tree ? (
-          <>
-            <Readout label="Active beams" value={String(tree.st.beams.length)} />
-            <Readout label="Finished beams" value={String(tree.st.finished.length)} />
-            <Readout label="Best log-probability" value={fmt(tree.st.best.logProb)} />
-            <Readout label="Best score" value={fmt(tree.st.best.score)} />
-          </>
-        ) : (
-          <Readout label="State" value="prompt prefix" />
-        ),
-      }}
-      caption="Interactive generation from prompt 'mary had a ' over a 4-gram Kneser–Ney language model. For sampling: grey bars represent raw model probabilities; coloured bars show the truncated, temperature-scaled sampling distribution. For beam search: tracked paths with pruned candidates."
+      readouts={
+        dist
+          ? [
+              { label: 'Chosen token', value: `“${showChar(CHARS[dist.token] ?? '')}”` },
+              { label: 'Tokens kept', value: `${dist.keptCount} of ${V}` },
+              { label: 'Raw mass kept', value: formatNumber(dist.keptMass) },
+              { label: 'Sequence log-probability', value: formatNumber(dist.logprob) },
+            ]
+          : tree
+            ? [
+                { label: 'Active beams', value: String(tree.st.live.length) },
+                { label: 'Finished beams', value: String(tree.st.done.length) },
+                { label: 'Best log-probability', value: formatNumber(tree.st.best?.logprob ?? 0) },
+                { label: 'Best score', value: formatNumber(tree.st.best?.score ?? 0) },
+              ]
+            : [{ label: 'State', value: 'prompt prefix' }]
+      }
     >
       <div className="mb-3 rounded border border-border bg-muted/30 px-3 py-2 font-mono text-sm leading-relaxed break-words whitespace-pre-wrap">
         <span className="font-semibold text-muted-foreground">Generated: </span>
-        <span className="text-muted-foreground">{decodeChars(CORPUS, promptIds)}</span>
-        <span>{decodeChars(CORPUS, current.slice(promptIds.length))}</span>
+        <span className="text-muted-foreground">{decode(promptIds)}</span>
+        <span>{decode(current.slice(promptIds.length))}</span>
       </div>
       {tree ? (
-        <Plot x={bx} y={by} title="Beam search expansion tree">
-          <Segments segments={tree.prunedEdges} width={1} />
-          <Segments segments={tree.keptEdges} slot={0} width={1.5} />
-          <Points
-            name="pruned"
-            x={tree.pruned.map((n) => n.step)}
-            y={tree.pruned.map((n) => tree.y.get(n.id)!)}
-            muted
-          />
-          <Points name="kept" x={tree.kept.map((n) => n.step)} y={tree.kept.map((n) => tree.y.get(n.id)!)} slot={0} />
-          <Curve
-            name="best hypothesis"
-            x={tree.bestPath.map((n) => n.step)}
-            y={tree.bestPath.map((n) => tree.y.get(n.id)!)}
-            emphasis
-          />
-          {tree.kept
-            .filter((n) => n.step > 0)
-            .map((n) => (
-              <Annotation key={n.id} at={[n.step, tree.y.get(n.id)!]} text={show(CORPUS.vocabulary.tokens[n.token])} />
-            ))}
-        </Plot>
+        <ResponsiveChart aspect={720 / 300} narrowAspect={1.2} build={buildTree} />
       ) : dist ? (
-        <Plot x={tx} y={ty} title="Next-token distribution">
-          <Bars name="raw model probability" x={range(dist.order.length)} y={dist.raw} muted />
-          <Bars name="sampled distribution" x={range(dist.order.length)} y={dist.filtered} slot={0} width={0.5} />
-          {dist.chosen >= 0 && <Annotation x={dist.chosen} text="sampled" dashed />}
-        </Plot>
+        <ResponsiveChart aspect={720 / 300} narrowAspect={1.2} build={buildDist} />
       ) : (
         <div className="py-8 text-center text-sm text-muted-foreground">
           Step the player forward to view token distributions.
         </div>
       )}
-    </Figure>
+    </FigureFrame>
   )
 }

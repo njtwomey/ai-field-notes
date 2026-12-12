@@ -1,28 +1,15 @@
-import { useMemo } from 'react'
-import {
-  Figure,
-  float,
-  formatNumber,
-  int,
-  Plot,
-  Readout,
-  seriesLayers,
-  type SeriesSpec,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
-import { normal, stream, uniform } from 'aifn-compute/foundation/random'
+import { useCallback, useMemo } from 'react'
+import { precisionRecallDensityCoverage } from 'omai-engine/metrics'
+import { Generator } from 'omai-engine/random'
+import { item } from 'omai-engine/tensor'
+import { cartesian, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
 
 type Vec = [number, number]
 const N = 150
 const RANGE: [number, number] = [-5, 5]
-
-const dist = (a: Vec, b: Vec) => Math.hypot(a[0] - b[0], a[1] - b[1])
-/** Radius of each point's ball: the distance to its k-th nearest other point in the same set. */
-const radii = (xs: Vec[], k: number) => xs.map((p) => xs.map((q) => dist(p, q)).sort((a, b) => a - b)[k])
-/** Fraction of the query points that fall inside at least one ball of the reference set. */
-const coverage = (queries: Vec[], ref: Vec[], r: number[]) =>
-  queries.filter((q) => ref.some((p, i) => dist(q, p) <= r[i])).length / queries.length
 
 /**
  * Improved precision and recall (Kynkäänniemi et al. 2019): each set's support is estimated as the union of balls
@@ -30,54 +17,88 @@ const coverage = (queries: Vec[], ref: Vec[], r: number[]) =>
  * recall is the share of real samples inside the generated support.
  */
 export function ManifoldPrecisionRecall() {
-  const state = useFigureState({
-    shift: float(0.5, { min: 0, max: 3, step: 0.1, label: 'generated shift' }),
-    spread: float(0.7, { min: 0.2, max: 1.8, step: 0.05, label: 'generated spread' }),
-    outliers: int(0, { min: 0, max: 20, step: 1, label: 'generated outliers', format: (v) => String(v) }),
-    k: int(3, { min: 1, max: 10, step: 1, label: 'neighbours k', format: (v) => String(v) }),
-  })
+  const tk = useTokens()
+  const { values, set } = useParams({ shift: 0.5, spread: 0.7, outliers: 0, k: 3 })
+  const { shift, spread, outliers, k } = values
 
   const r = useMemo(() => {
-    const g = stream(11)
-    const real: Vec[] = Array.from({ length: N }, () => [normal(g), normal(g)])
+    const g = new Generator(11)
+    const real: Vec[] = Array.from({ length: N }, () => [item(g.normal([])), item(g.normal([]))])
     const gen: Vec[] = Array.from({ length: N }, () => [
-      state.shift + state.spread * normal(g),
-      state.spread * normal(g),
+      shift + spread * item(g.normal([])),
+      spread * item(g.normal([])),
     ])
-    for (let i = 0; i < state.outliers; i++) gen[i] = [8 * uniform(g) - 4, 8 * uniform(g) - 4]
-    const precision = coverage(gen, real, radii(real, state.k))
-    const recall = coverage(real, gen, radii(gen, state.k))
+    for (let i = 0; i < outliers; i++) gen[i] = [8 * item(g.uniform([])) - 4, 8 * item(g.uniform([])) - 4]
+    const { precision, recall } = precisionRecallDensityCoverage(real, gen, { nearestK: k })
     return { real, gen, precision, recall }
-  }, [state.shift, state.spread, state.outliers, state.k])
+  }, [shift, spread, outliers, k])
 
-  const pts = (name: string, p: Vec[], slot: number): SeriesSpec => ({
-    name,
-    type: 'scatter',
-    x: p.map((v) => v[0]),
-    y: p.map((v) => v[1]),
-    slot,
-  })
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          points([
+            { name: 'real', x: r.real.map((v) => v[0]), y: r.real.map((v) => v[1]), colour: tk.tab0 },
+            { name: 'generated', x: r.gen.map((v) => v[0]), y: r.gen.map((v) => v[1]), colour: tk.tab1 },
+          ]),
+        ],
+        { figure: fig, aspect: 'equal', x: { limits: RANGE }, y: { limits: RANGE } },
+      ),
+    [r, tk],
+  )
 
-  const xAxis = useAxis({ range: RANGE })
-  const yAxis = useAxis({ range: RANGE, equal: xAxis })
+  const intField = (label: string, value: number, max: number, min: number, onChange: (v: number) => void) => (
+    <NumberField
+      label={label}
+      value={value}
+      onChange={onChange}
+      min={min}
+      max={max}
+      step={1}
+      integer
+      slider={false}
+      format={(v) => String(v)}
+    />
+  )
+
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Precision and recall for a generator"
-      state={state}
       caption="Real samples come from a standard Gaussian; generated samples from a shifted Gaussian with adjustable spread, plus optional uniformly scattered outliers. Precision measures fidelity (generated samples that look real); recall measures diversity (how much of the real distribution the generator covers). Shrinking the spread keeps precision high but lowers recall, like mode collapse. Adding a few outliers lowers precision but can raise recall, because each outlier's large ball covers real samples far from any typical generated point."
-
-      readouts={
+      controls={
         <>
-          <Readout label="precision" value={formatNumber(r.precision)} />
-          <Readout label="recall" value={formatNumber(r.recall)} />
+          <NumberField
+            label="generated shift"
+            value={shift}
+            onChange={(v) => set({ shift: v })}
+            min={0}
+            max={3}
+            step={0.1}
+            slider={false}
+          />
+          <NumberField
+            label="generated spread"
+            value={spread}
+            onChange={(v) => set({ spread: v })}
+            min={0.2}
+            max={1.8}
+            step={0.05}
+            slider={false}
+          />
+          {intField('generated outliers', outliers, 20, 0, (v) => set({ outliers: v }))}
+          {intField('neighbours k', k, 10, 1, (v) => set({ k: v }))}
         </>
       }
+      readouts={[
+        { label: 'precision', value: formatNumber(r.precision) },
+        { label: 'recall', value: formatNumber(r.recall) },
+      ]}
     >
       <div className="mx-auto w-full max-w-md">
-        <Plot x={xAxis} y={yAxis}>
-          {seriesLayers([pts('real', r.real, 0), pts('generated', r.gen, 1)])}
-        </Plot>
+        <ResponsiveChart square build={build} />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

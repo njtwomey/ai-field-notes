@@ -5,22 +5,178 @@ summary: 'Censoring hides some outcomes, so survival metrics use only comparable
 tags: [survival-analysis, metrics, worked-example]
 aliases: ['concordance index', 'C-index', 'Harrell''s C', 'Uno''s C', 'integrated Brier score', 'time-dependent AUC', 'inverse probability of censoring weighting', 'IPCW']
 requires: [survival-and-time-to-event-learning, censoring, receiver-operating-characteristic-curve-and-area]
-related: [log-loss-and-brier-score, random-survival-forests, penalised-cox-regression]
-references: []
-status: stub
-updated: 2026-10-17
+related: [log-loss-and-brier-score, random-survival-forests, penalised-cox-regression, kaplan-meier-estimator, classifier-calibration]
+references: [harrell1982, harrell1996, uno2011, uno2007, graf1999, gerds2006, heagerty2000, antolini2005, polsterl2020]
+status: draft
+updated: 2026-12-05
 ---
 
+import { ComparablePairs } from './ComparablePairs'
+import { CensoringMetrics } from './CensoringMetrics'
+
 <Definition>
-To be written.
+A survival model is judged on data $(t_i, \delta_i, \xvec_i)$, $i = 1, \dots, n$, where $t_i$ is the observed time and
+$\delta_i = 1$ marks an observed event; the other subjects are right-censored. **Discrimination** metrics ask whether
+the model ranks subjects in the order of their events: **Harrell's concordance index** uses only the pairs whose order
+is known, **Uno's C** reweights those pairs, and the **time-dependent AUC** asks the question at one horizon $t$.
+**Overall accuracy** metrics compare predicted survival probabilities with outcomes: the
+**<NoteLink to="log-loss-and-brier-score">Brier score</NoteLink>** at a horizon and its average over a range, the
+**integrated Brier score**. The reweighted metrics use <Gloss name="ipcw" />, which makes their averages over the
+observed subjects estimate averages over all subjects <Cite id="harrell1982" /> <Cite id="uno2011" />
+<Cite id="graf1999" />.
 </Definition>
 
 ## Intuition
 
+A classifier's error rate needs every label. A survival model's outcomes are only partly seen: a subject censored at two
+years is known to survive two years, and nothing more. Dropping the censored subjects keeps those who failed early and
+removes many who would have survived long, which makes every model look as if it faced a sicker population. Treating
+censored subjects as survivors to the end of the study is wrong in the other direction.
+
+Two ideas fix this. The first uses only comparisons whose answer is known. If subject $i$ had an event at time 3 and
+subject $j$ was still under observation at time 5, then $i$ failed first, whatever happens to $j$ later; a model that
+gave $i$ the higher risk ranked that pair correctly. Harrell's C counts such pairs. The second reweights. A subject
+whose event was seen at time $t$ stands in for the subjects with the same event time who were censored before $t$;
+giving it weight $1 / \hat G(t)$, where $\hat G(t)$ is the estimated probability of still being under observation at
+$t$, restores their share. The Brier score, the time-dependent AUC and Uno's C all use this.
+
 ## Details
+
+**Harrell's C.** Let $r_i$ be the model's risk score for subject $i$, higher meaning an earlier event. A pair $(i, j)$
+is **comparable** when $t_i < t_j$ and $\delta_i = 1$: the earlier time is an event, so $i$ certainly failed first. Of
+the comparable pairs, it is **concordant** when $r_i > r_j$. Then
+
+$$
+C_H = \frac{\sum_{i \ne j}\delta_i\,\indicator[t_i < t_j]\paren{\indicator[r_i > r_j] + \tfrac{1}{2}\indicator[r_i = r_j]}}{\sum_{i \ne j}\delta_i\,\indicator[t_i < t_j]}.
+$$
+
+$C_H = 0.5$ for a random ranking and 1 for a perfect one. Without <NoteLink to="censoring">censoring</NoteLink> it is
+the <NoteLink to="receiver-operating-characteristic-curve-and-area">area under the ROC curve</NoteLink> generalised to a
+continuous outcome, the probability that the subject who fails first has the higher score <Cite id="harrell1996" />. For
+a Cox model the score is $\hat\betavec^\top\xvec$; for a model that predicts times, such as an
+<NoteLink to="parametric-survival-models">accelerated failure time model</NoteLink>, the order is reversed.
+
+**What Harrell's C estimates.** Pairs become comparable only while both subjects are under observation, so heavy
+censoring leaves mostly early pairs. If a score ranks early failures well and late ones badly, its $C_H$ rises as
+censoring grows, although the model has not changed. Its limit depends on the censoring distribution, which is a
+property of the study, not the model <Cite id="uno2011" />.
+
+**Uno's C.** Let $\hat G(t)$ be the <NoteLink to="kaplan-meier-estimator">Kaplan–Meier estimate</NoteLink> of the
+censoring survival function $G(t) = \prob(C > t)$, obtained by treating censorings as events, and $\hat G(t-)$ its value
+just before $t$. Weight each comparable pair by $\hat G(t_i-)^{-2}$ and stop at a horizon $\tau$:
+
+$$
+C_U(\tau) = \frac{\sum_{i \ne j}\delta_i\,\hat G(t_i-)^{-2}\,\indicator[t_i < t_j,\ t_i < \tau]\,\indicator[r_i > r_j]}{\sum_{i \ne j}\delta_i\,\hat G(t_i-)^{-2}\,\indicator[t_i < t_j,\ t_i < \tau]}.
+$$
+
+Under independent censoring $C_U(\tau)$ is consistent for $\prob(r_i > r_j \mid T_i < T_j,\ T_i < \tau)$, the
+concordance the score would have if no one were censored, over pairs whose first event happens before $\tau$
+<Cite id="uno2011" />. $\tau$ should be a time by which $\hat G$ is still well above zero, because the weights grow
+without bound as $\hat G \to 0$.
+
+<Derivation title="Why Uno's weight is squared">
+Fix two subjects with latent event times $T_i < T_j$ and independent censoring times $C_i, C_j$ with survival function
+$G$. The pair is seen as comparable when $i$'s event is observed, $C_i \ge T_i$, and $j$ is still under observation at
+$T_i$, $C_j > T_i$. Given the latent times, these two events are independent with probabilities $G(T_i-)$ and $G(T_i)$,
+which are equal when $G$ has no jump at $T_i$. So a pair with first event time $T_i$ is counted with probability
+$G(T_i)^2$. Weighting every counted pair by $G(T_i)^{-2}$ gives each pair of latent times an expected weight of 1,
+whether or not censoring hid it. The numerator and denominator of $C_U$ are then unbiased for the counts of concordant
+and comparable latent pairs, up to the estimation of $G$.
+</Derivation>
+
+**Time-dependent AUC.** For a horizon $t$, call subjects with $T_i \le t$ cases and those with $T_j > t$ controls. The
+**cumulative/dynamic AUC** is $\prob(r_i > r_j \mid T_i \le t < T_j)$ <Cite id="heagerty2000" />. Cases are seen only
+when $\delta_i = 1$ and $t_i \le t$; each is weighted by $\hat G(t_i-)^{-1}$. Controls are the subjects with $t_j > t$,
+all still observed, each with the same weight $\hat G(t)^{-1}$, which cancels <Cite id="uno2007" />. Plotting
+$\text{AUC}(t)$ against $t$ shows when a model discriminates; a single concordance index averages that curve with
+weights set by the study's censoring.
+
+**Brier score.** For a horizon $t$ and predicted survival probabilities $\hat S(t \mid \xvec_i)$, the Brier score is the
+mean squared difference between the prediction and the status $\indicator[T_i > t]$. With censoring, three kinds of
+subject appear <Cite id="graf1999" />:
+
+$$
+\begin{aligned}
+\text{BS}(t) = \frac{1}{n}\sum_{i=1}^n\Bigg[&\frac{\hat S(t \mid \xvec_i)^2\,\indicator[t_i \le t,\ \delta_i = 1]}{\hat G(t_i-)} \\
+&+ \frac{\paren{1 - \hat S(t \mid \xvec_i)}^2\,\indicator[t_i > t]}{\hat G(t)}\Bigg].
+\end{aligned}
+$$
+
+A subject who failed by $t$ has status 0 and contributes $\hat S^2$; a subject known to survive past $t$ has status 1
+and contributes $(1 - \hat S)^2$; a subject censored before $t$ has unknown status and contributes nothing, its share
+carried by the weights. The weighted average is consistent for the expected squared error when censoring is independent
+of the features <Cite id="gerds2006" />. Predicting 0.5 for everyone scores 0.25. The
+<NoteLink to="kaplan-meier-estimator">Kaplan–Meier</NoteLink> curve of the training data, the same for every subject, is
+the usual null model: a model is useful when it scores below it. The metrics of this note are implemented in
+scikit-survival <Cite id="polsterl2020" />.
+
+**Integrated Brier score.** Averaging $\text{BS}(t)$ over a range $[t_1, t_2]$ with the trapezoidal rule, divided by
+$t_2 - t_1$, gives one number for whole curves. It rewards both discrimination and
+<NoteLink to="classifier-calibration">calibration</NoteLink>, so it is the metric that can compare a Cox model with a
+forest or a network whose predicted curves cross.
+
+**Models without one ranking.** A score $r_i$ orders subjects the same way at every time.
+<NoteLink to="random-survival-forests">Random survival forests</NoteLink>, boosted models with time interactions and
+networks that output whole curves can predict curves that cross, so subject $i$ is riskier early and $j$ riskier late. A
+single concordance needs a summary such as the expected number of events or the predicted median time, and different
+summaries give different values. Antolini's time-dependent concordance compares predicted survival at each event time
+instead <Cite id="antolini2005" />; the integrated Brier score needs no summary.
+
+<ComparablePairs />
 
 ## Worked example
 
+Six subjects have times $1, 2, 3, 4, 5, 6$, event flags $1, 0, 1, 1, 0, 1$ (subjects 2 and 5 censored) and risk scores
+$r = 1.2, 1.5, 1.8, 0.4, 0.9, 0.2$.
+
+1. **Comparable pairs.** Subject 1 (event at 1) is compared with the five later subjects, subject 3 (event at 3) with
+   subjects 4, 5 and 6, and subject 4 (event at 4) with 5 and 6. Subject 6 has the last time and no later partner, and
+   censored subjects 2 and 5 never start a pair. That is $5 + 3 + 2 = 10$ pairs.
+2. **Concordance.** Subject 1 has $r = 1.2$, below subjects 2 (1.5) and 3 (1.8), so two of its pairs are discordant and
+   three concordant. Subject 3 has the highest score and wins all three. Subject 4 ($r = 0.4$) is below subject 5 (0.9)
+   and above subject 6 (0.2). In total 7 concordant and 3 discordant pairs, so $C_H = 7/10 = 0.70$.
+3. **Censoring weights.** Treating the censorings at 2 and 5 as events, $\hat G(t) = 1$ before 2, $4/5 = 0.8$ from 2
+   (one censoring among five subjects at risk) and $0.8 \times 1/2 = 0.4$ from 5. The event at 1 has $\hat G(1-) = 1$
+   and weight 1; the events at 3 and 4 have $\hat G(t-) = 0.8$ and weight $1/0.8^2 = 1.5625$.
+4. **Uno's C.** The numerator is $3 \times 1 + 3 \times 1.5625 + 1 \times 1.5625 = 9.25$ and the denominator
+   $5 \times 1 + 3 \times 1.5625 + 2 \times 1.5625 = 12.8125$, so $C_U = 0.722$. The pairs of the later events count
+   more, because similar pairs were lost to censoring at time 2.
+5. **AUC at $t = 3.5$.** The cases are subjects 1 and 3 (events by 3.5) and the controls subjects 4, 5 and 6 (times
+   beyond 3.5); subject 2 was censored at 2 and is neither. Both cases have higher scores than all three controls, so
+   $\text{AUC}(3.5) = 1$ whatever the weights.
+6. **Brier score at $t = 3.5$.** Let the predicted survival probabilities at 3.5 be $0.3, 0.5, 0.4, 0.8, 0.7, 0.9$.
+   Subjects 1 and 3 failed by 3.5 and contribute $0.3^2/1 = 0.09$ and $0.4^2/0.8 = 0.20$. Subjects 4, 5 and 6 survive
+   past 3.5 and contribute $(0.2^2 + 0.3^2 + 0.1^2)/0.8 = 0.175$. Subject 2 contributes nothing.
+   $\text{BS}(3.5) = (0.09 + 0.20 + 0.175)/6 = 0.0775$.
+
+In the figure above, drag the follow-up times to change which pairs are comparable. The figure below applies the same
+metrics to a simulated cohort of 500 subjects with crossing hazards, scored by a fixed risk score that ranks early
+failures correctly and late ones the wrong way. With its default seed, Harrell's C rises from 0.62 with 11% of subjects
+censored to 0.76 with 67% censored, while Uno's C with $\tau = 5$ years stays between 0.64 and 0.66, around the value
+0.659 the same score has on the uncensored latent times.
+
+<CensoringMetrics />
+
 ## Assumptions
 
+- **Independent censoring.** All the weights use one censoring curve $\hat G$ for everybody. If censoring depends on the
+  features, $\hat G(t \mid \xvec)$ from a model of the censoring times is needed <Cite id="gerds2006" />.
+- **Positivity.** $G$ must stay above zero up to the horizon; past the last follow-up nothing can be estimated, and
+  close to it the weights are large and the estimates noisy.
+- **A shared horizon.** Truncated concordance and integrated Brier scores depend on $\tau$ or on $[t_1, t_2]$; models
+  are comparable only on the same range.
+
 ## Pitfalls
+
+- **Training-set concordance.** The C of a fitted model on its own training data is optimistic, as any in-sample metric.
+  Use held-out data, cross-validation by subject, or
+  <NoteLink to="random-forest-importance-and-out-of-bag-estimates">out-of-bag estimates</NoteLink> for forests.
+- **Concordance is about ranking only.** Multiplying every predicted risk by 10, or shifting every curve, leaves the
+  C-index unchanged. A model can rank well and give absolute probabilities that are far off; check calibration at the
+  horizons that matter, by comparing mean predicted survival with Kaplan–Meier in groups of predicted risk.
+- **Harrell's C under heavy censoring.** For scores whose ranking changes over time, $C_H$ moves with the study's
+  censoring pattern; Uno's C with a stated $\tau$ or time-dependent AUC curves are the safer report.
+- **The sign of the score.** A predicted time must be negated, or flagged as a time, before it enters a concordance
+  routine built for risks; a C near $1 - C$ of what was expected is the symptom.
+- **Small differences.** Differences of 0.01 in C between two models on a few hundred events are usually within noise.
+  Compare on the same folds and report an interval, for example from the bootstrap.

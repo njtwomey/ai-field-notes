@@ -1,7 +1,7 @@
 ---
 title: Semantic segmentation
 kind: concept
-summary: 'Semantic segmentation assigns a class to every pixel. A fully convolutional network maps an $H \times W$ image to $H \times W \times K$ class scores. Encoder–decoders (FCN, U-Net) restore resolution with upsampling and skips; dilated convolutions (DeepLab) avoid losing it.'
+summary: 'Semantic segmentation assigns one of $K$ classes to every pixel. A network maps an $H \times W$ image to $H \times W \times K$ class scores, is trained by per-pixel cross-entropy and is scored by mean intersection over union. It needs context to name a region and detail to place its boundary.'
 tags: [computer-vision, deep-learning, worked-example]
 aliases:
   [
@@ -15,24 +15,44 @@ related:
     instance-and-panoptic-segmentation,
     object-detection,
     dice-and-segmentation-overlap,
-    pooling-and-strides,
-    residual-network,
-    morphological-operations,
     fully-convolutional-network-and-u-net,
     segmentation-decoders,
+    receptive-field-and-dilated-convolution,
+    transposed-convolution,
+    class-imbalance,
+    detection-and-segmentation-datasets,
   ]
-references: [long2015, ronneberger2015, yu2016, chen2018deeplab, chen2017deeplab, dumoulin2016, odena2016, everingham2010]
+references:
+  [
+    long2015,
+    ronneberger2015,
+    yu2016,
+    chen2018deeplab,
+    chen2017deeplab,
+    dumoulin2016,
+    odena2016,
+    everingham2010,
+    cordts2016,
+    zhou2019ade20k,
+    milletari2016,
+    isensee2021,
+    xie2021segformer,
+    cheng2022,
+    kirillov2023,
+    oquab2024,
+  ]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-11
 ---
 
-import { UNetDiagram } from './UNetDiagram'
+import { UNetDiagram } from '@/components/widgets/UNetDiagram'
+import { PixelLabelling } from './PixelLabelling'
 
 <Definition>
 Semantic segmentation labels every pixel of an image with one of $K$ classes. A model maps an image of $H \times W$
 pixels to a score map $\Zmat \in \reals^{H \times W \times K}$, applies a softmax over classes at each pixel, and is
-trained with the sum of per-pixel cross-entropies. Pixels of the same class get the same label; separate objects of one
-class are not distinguished.
+trained with the per-pixel cross-entropy. Pixels of the same class get the same label; separate objects of one class
+are not distinguished. Pixels that the annotation marks as void are left out of both the loss and the evaluation.
 </Definition>
 
 ## Intuition
@@ -42,120 +62,168 @@ map</NoteLink>, features that describe what is there. Its final pooling and full
 away. Segmentation keeps it: classify every position of the feature map, then bring the coarse map back to the
 resolution of the image.
 
-Two needs pull against each other. Recognising a pixel as "cow" requires context from a large region, which a network
-gets by downsampling. Placing the boundary between cow and grass needs fine spatial detail, which downsampling destroys.
-Segmentation architectures differ in how they reconcile the two: by combining coarse and fine feature maps through
-<NoteLink to="residual-network">skip connections</NoteLink>, or by growing the
-<NoteLink to="pooling-and-strides">receptive field</NoteLink> without downsampling.
+Two needs pull against each other. Recognising a pixel as "cow" requires context from a large region, because a single
+brown pixel could belong to a cow, a horse or a fence. A network gets that context by downsampling, which enlarges the
+<NoteLink to="receptive-field-and-dilated-convolution">receptive field</NoteLink> of each unit. Placing the boundary
+between cow and grass needs fine spatial detail, which downsampling destroys. Segmentation architectures differ in how
+they reconcile the two: by combining coarse and fine feature maps through skip connections, or by growing the
+receptive field without downsampling.
+
+In an image whose circles, squares and triangles are all equally bright, the value of one pixel says whether it belongs
+to a shape but not to which kind. A network that sees one pixel at a time can find the shapes but cannot name them; a
+network whose receptive field covers a whole shape can. The figure in the evaluation section trains both kinds.
 
 ## Details
 
-### Fully convolutional networks
+### Output and loss
 
-A fully connected layer on a $7 \times 7 \times 512$ feature map is equivalent to a convolution with a $7 \times 7$
-kernel and one output channel per unit. Replacing every fully connected layer of a classifier this way gives a network
-of only convolutions and pooling, which accepts any input size and outputs a spatial grid of class scores. Long,
-Shelhamer and Darrell made this conversion, then upsampled the coarse score map, which has an output stride of 32, to
-the input resolution <Cite id="long2015" />. The architecture is developed in
+Let pixel $i$ have score vector $\zvec_i \in \reals^K$ (a row of $\Zmat$), predicted class probabilities
+$p_{ic} = \exp(z_{ic}) / \sum_{k} \exp(z_{ik})$ and true class $y_i \in \set{1, \dots, K}$. Let $\Omega$ be the set
+of pixels that are not void. The training loss is the weighted mean of the per-pixel
+<NoteLink to="cross-entropy-and-perplexity">cross-entropies</NoteLink>,
+
+$$
+\mathcal{L} = -\frac{1}{\sum_{i \in \Omega} w_{y_i}} \sum_{i \in \Omega} w_{y_i} \log p_{i y_i},
+$$
+
+where $w_c > 0$ is the weight of class $c$. With all $w_c = 1$ the loss is the plain mean over pixels. Each pixel is a
+separate classification problem that shares the network's features with its neighbours.
+
+The plain mean is dominated by the classes that cover most pixels. In a street scene, road, building and sky fill most
+of the image and poles, signs and pedestrians fill a few percent. A network can lower the plain loss a long way while
+ignoring the small classes (see <NoteLink to="class-imbalance" />). Inverse-frequency weights
+$w_c = N / (K N_c)$, where $N_c$ is the number of training pixels of class $c$ and $N$ the total, give every class the
+same total weight. Overlap losses such as the soft Dice loss score each class by the overlap of its predicted and true
+regions, normalised by their sizes, so a small class counts as much as a large one <Cite id="milletari2016" />; they
+are described with the metrics in <NoteLink to="dice-and-segmentation-overlap" />. Many current recipes add a Dice term
+to the cross-entropy; nnU-Net, a self-configuring pipeline for medical images, trains on their sum
+<Cite id="isensee2021" />.
+
+### How networks keep both context and detail
+
+**Fully convolutional networks.** A fully connected layer on a $7 \times 7 \times 512$ feature map is equivalent to a
+convolution with a $7 \times 7$ kernel. Rewriting every fully connected layer of a classifier this way gives a network
+that accepts any input size and outputs a grid of class scores at output stride 32. Long, Shelhamer and Darrell
+upsampled that grid to the input resolution and added scores predicted from earlier layers at strides 16 and 8, which
+carry finer location <Cite id="long2015" />. Their FCN-8s reached 62.2% mean IoU on PASCAL VOC 2012, a 20% relative
+improvement over the previous best. The construction is developed in
 <NoteLink to="fully-convolutional-network-and-u-net" />.
 
-Upsampling by 32 in one step gives blobby boundaries. FCN-16s and FCN-8s add score maps predicted from earlier pooling
-layers, at strides 16 and 8, to the upsampled coarse scores. The earlier layers carry finer location information. FCN-8s
-reached 62.2% mean intersection over union (IoU) on PASCAL VOC 2012, a 20% relative improvement over the previous best
-<Cite id="long2015" />.
+**Learned upsampling.** A transposed convolution runs the connectivity of a strided convolution backwards: each input
+value is multiplied by the kernel and added into a window of the output, with windows $s$ positions apart. An input of
+width $n$ with kernel size $k$, stride $s$ and padding $p$ gives an output of width $(n - 1)s + k - 2p$
+<Cite id="dumoulin2016" />. When $k$ is not divisible by $s$, neighbouring outputs receive different numbers of
+contributions and the output shows a checkerboard pattern; bilinear resizing followed by an ordinary convolution
+avoids it <Cite id="odena2016" />. The details are in <NoteLink to="transposed-convolution" />.
 
-### Transposed convolution
-
-Learned upsampling uses a transposed convolution. A convolution with stride $s$ maps each window of the input to one
-output value. The transposed convolution runs the same connectivity backwards: each input value is multiplied by the
-kernel and added into a window of the output, with windows placed $s$ positions apart. For input width $n$, kernel
-size $k$, stride $s$ and padding $p$ removed from each side, the output width is
-
-$$
-m = (n - 1)s + k - 2p.
-$$
-
-The first input value's window starts at position 0; the last starts at $(n - 1)s$ and ends at $(n - 1)s + k - 1$, so
-the full output has $(n - 1)s + k$ positions, and padding trims $p$ from each end. This inverts the size formula of an
-ordinary convolution <Cite id="dumoulin2016" />. When $k$ is not divisible by $s$, some outputs receive more
-contributions than their neighbours, which produces checkerboard artifacts. Bilinear upsampling followed by an
-ordinary convolution avoids them <Cite id="odena2016" />.
-
-### U-Net: encoder–decoder with skip connections
-
-U-Net has a contracting encoder, four stages of two $3 \times 3$ convolutions and a $2 \times 2$ max pool, and a
-symmetric expanding decoder of $2 \times 2$ up-convolutions and $3 \times 3$ convolutions <Cite id="ronneberger2015" />.
-At each resolution, the decoder concatenates the encoder's feature map at the same resolution with its own upsampled
-features before convolving. The encoder supplies precise location; the decoder supplies context from the bottom of the
-U. The channel count doubles at each encoder stage (64 to 1024) and halves at each decoder stage.
+**Encoder and decoder with skips.** U-Net pairs a contracting encoder with a symmetric expanding decoder and, at every
+resolution, concatenates the encoder's feature map with the decoder's upsampled one <Cite id="ronneberger2015" />. The
+skip supplies location; the decoder supplies context from the bottom of the U. U-Net was designed for biomedical images
+with few labelled examples, and its shape recurs well beyond segmentation, for example as the denoising network of
+<Gloss name="diffusion-model">diffusion models</Gloss>. Shapes, parameter counts and variants are in
+<NoteLink to="fully-convolutional-network-and-u-net" />.
 
 <UNetDiagram />
 
-U-Net was designed for biomedical images with few labelled examples. It relied on heavy elastic-deformation
-augmentation and a loss that weights pixels near the borders between touching cells more heavily. Its shape recurs far
-beyond segmentation, for example as the denoising network in <Gloss name="diffusion-model">diffusion models</Gloss>.
+**Dilation and pyramid decoders.** A dilated (atrous) convolution spaces its taps $d$ pixels apart, so a $3 \times 3$
+kernel covers a $(2d + 1) \times (2d + 1)$ window with nine weights and no downsampling <Cite id="yu2016" />.
+DeepLab replaces the strides of the last backbone stages with dilation, so the output stride is 8 or 16 rather than
+32 <Cite id="chen2018deeplab" />, and pools context with parallel dilated branches at several rates
+<Cite id="chen2017deeplab" />. Receptive-field arithmetic and the gridding effect of repeated rates are in
+<NoteLink to="receptive-field-and-dilated-convolution" />; DeepLab, PSPNet and their decoders are compared in
+<NoteLink to="segmentation-decoders" />. Early DeepLab versions refined boundaries with a fully connected
+<NoteLink to="conditional-random-field" /> over pixels; later versions dropped it.
 
-### Dilated convolution and DeepLab
+**Transformers and mask classification.** SegFormer replaces the convolutional encoder by a hierarchical
+<NoteLink to="vision-transformer" /> and decodes with a few linear layers <Cite id="xie2021segformer" />. Mask2Former
+changes the output: instead of a class per pixel it predicts a set of binary masks, each with one class, and composes
+the segmentation from them <Cite id="cheng2022" />. The same model then handles semantic, instance and panoptic
+segmentation (see <NoteLink to="instance-and-panoptic-segmentation" />).
 
-A dilated (atrous) convolution with dilation rate $d$ spaces its $k$ taps $d$ positions apart:
-$y_i = \sum_{u=0}^{k-1} w_u\, x_{i + d u}$. It covers $d(k - 1) + 1$ inputs with $k$ weights and no downsampling
-<Cite id="yu2016" />.
+### Evaluation
 
-Stacking dilated layers grows the receptive field exponentially. Each layer with kernel $k$ and dilation $d$ extends
-the receptive field by $d(k - 1)$. For $L$ layers of $3 \times 3$ kernels with dilations $1, 2, 4, \dots, 2^{L-1}$,
-the receptive field per side is
+Pixel accuracy is the share of non-void pixels whose predicted class is correct. It is dominated by the large classes
+and is rarely reported alone. The standard metric is mean <Gloss name="iou">intersection over union</Gloss>. For each
+class $c$, count over the whole test set the pixels predicted $c$ and truly $c$ ($\mathrm{TP}_c$), predicted $c$ but
+truly another class ($\mathrm{FP}_c$) and truly $c$ but predicted another class ($\mathrm{FN}_c$). Then
 
 $$
-1 + \sum_{\ell=0}^{L-1} 2 \cdot 2^{\ell} = 1 + 2(2^{L} - 1) = 2^{L+1} - 1.
+\mathrm{IoU}_c = \frac{\mathrm{TP}_c}{\mathrm{TP}_c + \mathrm{FP}_c + \mathrm{FN}_c}, \qquad
+\mathrm{mIoU} = \frac{1}{K} \sum_{c=1}^{K} \mathrm{IoU}_c .
 $$
 
-Ten such layers see 2047 pixels in each direction with 90 weights per channel pair and a full-resolution output.
-Ordinary $3 \times 3$ layers would need 1023 layers for the same field.
+Every class has equal weight in the mean, so missing a small class costs as much as missing a large one. The counts are
+accumulated over the test set before dividing, rather than averaged per image, so images in which a class is absent do
+not produce undefined ratios <Cite id="everingham2010" />. Region scores say little about boundaries: a mask that is
+right everywhere except a thin band at the edge has a high IoU. Boundary metrics such as the boundary F1 score, and the
+Dice coefficient, are in <NoteLink to="dice-and-segmentation-overlap" />.
 
-DeepLab replaces the strides of the last stages of a classification backbone with dilation, so the output stride is 8
-or 16 rather than 32 <Cite id="chen2018deeplab" />. Atrous spatial pyramid pooling (ASPP) runs parallel dilated
-convolutions with several rates, such as 6, 12 and 18, plus image-level pooling, and concatenates their outputs to see
-objects at several scales at once <Cite id="chen2017deeplab" />. Decoders of this kind are compared in
-<NoteLink to="segmentation-decoders" />. Early versions refined boundaries with a fully
-connected <Gloss name="crf">conditional random field</Gloss> over pixels. Later versions dropped it.
+<PixelLabelling />
 
-### Training and evaluation
+### Practice
 
-The loss is the mean over pixels of the cross-entropy between the predicted distribution and the true class. Rare
-classes occupy few pixels and contribute little to it. Class-weighted cross-entropy, or a Dice-based loss that
-normalises by region size, rebalances them. Datasets mark ambiguous boundary pixels as "void" and exclude them from both
-loss and evaluation <Cite id="everingham2010" />.
+Benchmarks fix the classes and the protocol. Cityscapes has street scenes of $1024 \times 2048$ pixels with 19
+classes used for evaluation <Cite id="cordts2016" />; ADE20K's scene-parsing benchmark has 150 classes of objects and
+regions <Cite id="zhou2019ade20k" />; PASCAL VOC has 20 object classes and background <Cite id="everingham2010" />.
+The datasets are described in <NoteLink to="detection-and-segmentation-datasets" />.
 
-The standard metric is mean IoU: for each class, the <Gloss name="iou">intersection over union</Gloss> of predicted and
-true pixel sets, accumulated over the whole test set, averaged over classes (see
-<NoteLink to="dice-and-segmentation-overlap" />). Pixel accuracy is dominated by large classes such as road and sky and
-is rarely reported alone.
+Current models start from a backbone pretrained on large image collections, a hierarchical vision transformer or a
+modern convolutional network, and add a segmentation head: a pyramid decoder in the style of DeepLab or a
+mask-classification head in the style of Mask2Former. Training uses random crops at random scales with flips, the void
+label excluded from the loss, and the per-pixel cross-entropy, often with a Dice term. Large images are segmented with
+overlapping sliding windows and the scores averaged. Self-supervised features such as DINOv2 are strong enough that a
+linear layer on frozen patch features gives a usable segmenter <Cite id="oquab2024" />. Segment Anything predicts
+masks from point or box prompts without class labels, so it supplies boundaries and leaves the naming to another
+model <Cite id="kirillov2023" />.
 
 ## Worked example
 
-**Transposed convolution.** A decoder turns a $7 \times 7$ feature map into $14 \times 14$ with $k = 4$, $s = 2$ and
-$p = 1$. The output width is $(7 - 1) \cdot 2 + 4 - 2 = 14$. Here $k = 4$ is divisible by $s = 2$, so every output
-position away from the border receives exactly $k/s = 2$ contributions per axis, and there is no checkerboard pattern.
-With $k = 3$, $s = 2$ and $p = 1$ the width is $(7 - 1) \cdot 2 + 3 - 2 = 13$, and alternate output positions receive
-two contributions and one, which is the source of the checkerboard.
+A $4 \times 4$ image has three classes: background (0), cow (1) and pole (2). The true labels and a prediction are
 
-**Receptive field.** A context module of four $3 \times 3$ layers with dilations 1, 2, 4 and 8 has a receptive field
-of $2^{5} - 1 = 31$ pixels per side: $1 + 2 + 4 + 8 + 16 = 31$. Four ordinary $3 \times 3$ layers see only
-$1 + 4 \cdot 2 = 9$.
+$$
+\Ymat = \begin{bmatrix} 0 & 0 & 0 & 0 \\ 0 & 1 & 1 & 0 \\ 0 & 1 & 1 & 2 \\ 0 & 0 & 0 & 2 \end{bmatrix}, \qquad
+\hat\Ymat = \begin{bmatrix} 0 & 0 & 0 & 0 \\ 0 & 1 & 1 & 1 \\ 0 & 1 & 1 & 0 \\ 0 & 0 & 0 & 0 \end{bmatrix}.
+$$
+
+The truth has 10 background, 4 cow and 2 pole pixels. The prediction extends the cow by one pixel into the background
+and misses the pole.
+
+1. **Pixel accuracy.** The correct pixels are 9 background and 4 cow, so the accuracy is $13 / 16 = 0.8125$.
+2. **Background IoU.** Nine pixels are background in both maps. Two pole pixels are predicted background (false
+   positives for background) and one background pixel is predicted cow (a false negative). The IoU is
+   $9 / (9 + 2 + 1) = 0.75$.
+3. **Cow IoU.** Four pixels are cow in both maps, one extra pixel is predicted cow and no cow pixel is missed. The IoU
+   is $4 / (4 + 1 + 0) = 0.8$.
+4. **Pole IoU.** No pixel is pole in both maps and both pole pixels are missed, so the IoU is $0 / (0 + 0 + 2) = 0$.
+5. **Mean IoU.** $(0.75 + 0.8 + 0) / 3 = 0.517$.
+
+The prediction looks good by pixel accuracy, 0.81, and poor by mean IoU, 0.52, because it misses one of three classes
+entirely. A prediction of background everywhere would still score a pixel accuracy of $10 / 16 = 0.625$, with mean IoU
+$(0.625 + 0 + 0) / 3 = 0.208$.
+
+**Class weights.** Inverse-frequency weights $w_c = N / (K N_c)$ with $N = 16$ and $K = 3$ are
+$16 / 30 = 0.53$ for background, $16 / 12 = 1.33$ for cow and $16 / 6 = 2.67$ for pole. Each class then has the same
+total weight, $10 \times 0.53 = 4 \times 1.33 = 2 \times 2.67 = 5.33$, and one pole pixel counts five times as much as
+one background pixel in the loss.
 
 ## Assumptions
 
 - Each pixel belongs to exactly one class. Transparent, blurred or mixed pixels at boundaries do not.
 - Classes are defined by appearance and context available in the image. Distinguishing two identical-looking regions
   that differ only in meaning, such as a road and a car park, needs more context than a local receptive field gives.
+- The label set is fixed in advance. A class absent from training, such as an unusual animal on a road, is forced into
+  one of the $K$ known classes.
 
 ## Pitfalls
 
 - **Coarse output.** An output stride of 32 cannot place a boundary more precisely than about 16 pixels. Skip
-  connections, lower output stride or refinement are needed for sharp boundaries.
-- **Gridding.** Stacking layers with the same dilation $d > 1$ samples the input on a sparse grid and misses the
-  pixels between. Mixing rates, as in $1, 2, 4$, fills the gaps.
+  connections, a lower output stride or refinement are needed for sharp boundaries.
+- **Reporting pixel accuracy alone.** In the worked example a model that misses a whole class scores 0.81. Report
+  mean IoU and the IoU of each class.
 - **<NoteLink to="class-imbalance">Class imbalance</NoteLink>.** Unweighted cross-entropy lets a model ignore small
-  classes such as poles and signs with little loss. Check per-class IoU, not only the mean.
+  classes such as poles and signs with little loss. <NoteLink to="class-weights">Class weights</NoteLink> or an overlap
+  loss rebalance it; check per-class IoU, not only the mean.
+- **Averaging IoU per image.** Computing IoU per image and averaging gives undefined or extreme values for images in
+  which a class is absent or tiny. Accumulate the counts over the test set.
 - **Resolution memory.** Full-resolution feature maps are expensive. A $1024 \times 2048$ street scene at output
   stride 8 still has $128 \times 256$ positions per channel in the final layers.

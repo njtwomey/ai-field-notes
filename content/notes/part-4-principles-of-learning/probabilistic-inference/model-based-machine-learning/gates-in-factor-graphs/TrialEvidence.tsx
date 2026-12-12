@@ -1,69 +1,119 @@
-import { useMemo } from 'react'
-import { Curve, Figure, formatNumber, int, Plot, Readout, useAxis, useFigureState } from 'aifn-render'
-import { logGamma } from 'aifn-compute/numerics/special'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { beta } from 'omai-engine/dists'
+import { lgamma } from 'omai-engine/numerics/special'
+import { item, toFlat } from 'omai-engine/tensor'
+import { fitRange, useHeldRange } from '../../_shared/figure'
 
-const logBeta = (a: number, b: number) => logGamma(a) + logGamma(b) - logGamma(a + b)
+const logBeta = (a: number, b: number) => item(lgamma(a)) + item(lgamma(b)) - item(lgamma(a + b))
 /** log p(k successes in a given order out of n | Beta(1, 1) rate) = log B(1 + k, 1 + n − k). */
 const logEvidence = (k: number, n: number) => logBeta(1 + k, 1 + n - k)
 
+const X = Array.from({ length: 101 }, (_, i) => i / 100)
+/** The grid kept off 0 and 1, where the Beta density of a rate with no successes (or failures) is finite. */
+const X_INSIDE = X.map((r) => Math.min(Math.max(r, 1e-12), 1 - 1e-12))
+/** The Beta(1 + k, 1 + n − k) posterior density of a rate after k successes in n trials. */
+const density = (k: number, n: number) => toFlat(beta(1 + k, 1 + n - k).prob(X_INSIDE))
+
 /** Bayesian model selection through a gate: the posterior probability that the treatment has an effect. */
 export function TrialEvidence() {
-  const state = useFigureState({
-    nc: int(5, { ge: 1, le: 60, suggestions: [5, 10, 20, 50], label: 'control group size' }),
-    kc: int(1, { ge: 0, le: 60, label: 'controls recovered (at most the group size)' }),
-    nt: int(5, { ge: 1, le: 60, suggestions: [5, 10, 20, 50], label: 'treated group size' }),
-    kt: int(4, { ge: 0, le: 60, label: 'treated recovered (at most the group size)' }),
-  })
-  const nc = state.nc
-  const nt = state.nt
-  const c = Math.min(state.kc, nc)
-  const t = Math.min(state.kt, nt)
+  const t = useTokens()
+  const { values, set } = useParams({ nc: 5, kc: 1, nt: 5, kt: 4 })
+  const nc = values.nc
+  const nt = values.nt
+  const c = Math.min(values.kc, nc)
+  const tr = Math.min(values.kt, nt)
 
-  const effect = logEvidence(c, nc) + logEvidence(t, nt)
-  const none = logEvidence(c + t, nc + nt)
+  const effect = logEvidence(c, nc) + logEvidence(tr, nt)
+  const none = logEvidence(c + tr, nc + nt)
   const pEffect = 1 / (1 + Math.exp(none - effect))
 
-  const series = useMemo(() => {
-    const x = Array.from({ length: 101 }, (_, i) => i / 100)
-    const dens = (k: number, n: number) =>
-      x.map((r) =>
-        Math.exp(
-          k * Math.log(Math.max(r, 1e-12)) + (n - k) * Math.log(Math.max(1 - r, 1e-12)) - logBeta(1 + k, 1 + n - k),
-        ),
-      )
-    return [
-      { name: 'control rate ρc (if effect)', x, y: dens(c, nc), slot: 0 },
-      { name: 'treated rate ρt (if effect)', x, y: dens(t, nt), slot: 1 },
-      {
-        name: 'shared rate ρ (if no effect)',
-        x,
-        y: dens(c + t, nc + nt),
-        slot: 2,
-        dashed: true,
-      },
-    ] as const
-  }, [c, t, nc, nt])
+  const curves = useMemo(
+    () => ({ control: density(c, nc), treated: density(tr, nt), shared: density(c + tr, nc + nt) }),
+    [c, tr, nc, nt],
+  )
+  const yRange = useHeldRange(fitRange([...curves.control, ...curves.treated, ...curves.shared], 0))
 
-  const xAxis = useAxis({ label: 'recovery rate', range: [0, 1] })
-  const yAxis = useAxis({ label: 'posterior density', range: [0, undefined], hold: 'union' })
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'control rate ρc (if effect)', x: X, y: curves.control, colour: t.tab0, width: 2 },
+            { name: 'treated rate ρt (if effect)', x: X, y: curves.treated, colour: t.tab1, width: 2 },
+            {
+              name: 'shared rate ρ (if no effect)',
+              x: X,
+              y: curves.shared,
+              colour: t.tab2,
+              width: 2,
+              dash: 'dashed',
+            },
+          ]),
+        ],
+        {
+          figure: fig,
+          x: { label: 'recovery rate', limits: [0, 1] },
+          y: { label: 'posterior density', limits: yRange },
+        },
+      ),
+    [curves, yRange, t],
+  )
+
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Does the treatment work?"
-      state={state}
       caption="Set the size of each group and how many recovered. The gate's message to the selector is each sub-model's evidence, a ratio of Beta functions; the posterior probability of an effect follows from a prior of 0.5. The chart shows the posterior recovery rates under each sub-model. The starting values are the Infer.NET tutorial's: 1 of 5 controls and 4 of 5 treated patients recovered."
-      readouts={
+      controls={
         <>
-          <Readout label="recovered" value={`${c} of ${nc} controls, ${t} of ${nt} treated`} />
-          <Readout label="P(effect | data)" value={formatNumber(pEffect)} />
-          <Readout label="log Bayes factor" value={formatNumber(effect - none)} />
+          <NumberField
+            label="control group size"
+            value={values.nc}
+            onChange={(v) => set({ nc: v })}
+            min={1}
+            max={60}
+            integer
+            ladder={[5, 10, 20, 50]}
+          />
+          <NumberField
+            label="controls recovered (at most the group size)"
+            value={values.kc}
+            onChange={(v) => set({ kc: v })}
+            min={0}
+            max={60}
+            integer
+          />
+          <NumberField
+            label="treated group size"
+            value={values.nt}
+            onChange={(v) => set({ nt: v })}
+            min={1}
+            max={60}
+            integer
+            ladder={[5, 10, 20, 50]}
+          />
+          <NumberField
+            label="treated recovered (at most the group size)"
+            value={values.kt}
+            onChange={(v) => set({ kt: v })}
+            min={0}
+            max={60}
+            integer
+          />
         </>
       }
+      readouts={[
+        { label: 'recovered', value: `${c} of ${nc} controls, ${tr} of ${nt} treated` },
+        { label: 'P(effect | data)', value: formatNumber(pEffect) },
+        { label: 'log Bayes factor', value: formatNumber(effect - none) },
+      ]}
     >
-      <Plot x={xAxis} y={yAxis}>
-        <Curve {...series[0]} />
-        <Curve {...series[1]} />
-        <Curve {...series[2]} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={720 / 280} build={build} />
+    </FigureFrame>
   )
 }

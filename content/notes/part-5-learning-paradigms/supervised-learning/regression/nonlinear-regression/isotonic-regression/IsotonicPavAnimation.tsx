@@ -1,26 +1,48 @@
-import { useMemo, useState } from 'react'
-import { toFlat } from 'aifn-compute/foundation/tensor'
-import { trace } from 'aifn-compute/foundation/trace'
-import { poolAdjacentViolatorsSteps, type PavState } from 'aifn-compute/learning/calibration'
+import { useCallback, useEffect, useMemo } from 'react'
+import { cartesian, lines, points, type Curve, type PointSet } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  ControlGroup,
-  ControlRow,
-  Curve,
-  Figure,
-  formatNumber,
+  ControlPanel,
+  FigureFrame,
   Player,
-  Plot,
-  Plots,
-  Points,
-  Readout,
-  choice,
-  row,
-  toggle,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
+  ResponsiveChart,
+  Select,
+  Toggle,
+  useParams,
+  usePlayback,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { pavaAlgorithm, pavaMeans } from 'omai-engine/learn'
+import { lstsq } from 'omai-engine/numerics/linalg'
+import { toFlat } from 'omai-engine/tensor'
+import { iterate } from 'omai-engine/trace'
 
 const fmt = (v: number) => formatNumber(v)
+
+/** One recorded PAVA state: the blocks on the stack, their means, the points pushed, the error and the last action. */
+type PavStep = {
+  event: 'start' | 'add' | 'pool' | 'done'
+  starts: number[]
+  values: number[]
+  next: number
+  sse: number
+  done: boolean
+}
+
+/** Every state of omai's stepped PAVA, copied as it goes (the algorithm updates its state in place). */
+function pavaSteps(y: number[], increasing: boolean): PavStep[] {
+  const sign = increasing ? 1 : -1
+  const alg = pavaAlgorithm(y, { direction: { kind: increasing ? 'increasing' : 'decreasing' } })
+  return Array.from(iterate(alg, { maxSteps: 200 }), ({ t, state, status }): PavStep => ({
+    event: t === 0 ? 'start' : status !== undefined ? 'done' : state.merged ? 'pool' : 'add',
+    starts: [...state.starts],
+    values: pavaMeans(state, sign),
+    next: state.pushed,
+    sse: Math.max(0, state.error),
+    done: status !== undefined,
+  }))
+}
 
 type PresetKey = 'worked-example' | 'noisy-sigmoid' | 'plateaus' | 'dips'
 
@@ -53,64 +75,62 @@ const PRESETS: Record<PresetKey, Dataset> = {
   },
 }
 
-const PRESET_OPTIONS = (Object.keys(PRESETS) as PresetKey[]).map((k) => ({
+const PRESET_OPTIONS: { value: PresetKey; label: string }[] = (Object.keys(PRESETS) as PresetKey[]).map((k) => ({
   value: k,
   label: PRESETS[k].label,
 }))
 
 export function IsotonicPavAnimation() {
-  const state = useFigureState({
-    data: row('Data', {
-      preset: choice(PRESET_OPTIONS, 'worked-example', { label: 'dataset' }),
-      increasing: toggle(true, 'monotonically non-decreasing'),
-    }),
-    view: row('Display', {
-      showLinear: toggle(true, 'show unconstrained linear regression (OLS)'),
-      showFinal: toggle(true, 'show final isotonic step function'),
-    }),
+  const t = useTokens()
+  const { values: state, set } = useParams({
+    preset: 'worked-example' as PresetKey,
+    increasing: true as boolean,
+    showLinear: true as boolean,
+    showFinal: true as boolean,
   })
 
-  const presetKey = state.data.preset as PresetKey
-  const { increasing } = state.data
-  const { showLinear, showFinal } = state.view
+  const presetKey = state.preset
+  const { increasing, showLinear, showFinal } = state
 
   const data = PRESETS[presetKey]
   const n = data.x.length
 
   // Run the full trace of PAV
   const tr = useMemo(() => {
-    return trace(poolAdjacentViolatorsSteps(data.y, { increasing }), undefined, 200, { keep: 'all' })
+    const steps = pavaSteps(data.y, increasing)
+    return { steps, final: steps[steps.length - 1] }
   }, [data.y, increasing])
 
-  const [stepIndex, setStepIndex] = useState(0)
-  const currentStep = Math.min(stepIndex, tr.steps.length - 1)
-  const step: PavState = tr.steps[currentStep]
+  // One player over the trace, opening at step 0 and sent back there when the trace changes.
+  const playback = usePlayback(tr.steps.length, { fps: 60 })
+  const { pause, seek } = playback
+  useEffect(() => {
+    pause()
+    seek(0)
+  }, [tr, pause, seek])
+  const currentStep = Math.min(playback.frame, tr.steps.length - 1)
+  const step = tr.steps[currentStep]
 
   // Step data unpacking
-  const starts = Array.from(toFlat(step.starts))
-  const values = Array.from(toFlat(step.values))
+  const starts = step.starts
+  const values = step.values
 
-  // Ordinary least squares for comparison
+  // Ordinary least squares for comparison: omai's lstsq on the design matrix [xᵢ, 1].
   const ols = useMemo(() => {
     const x = data.x
-    const y = data.y
-    const mx = x.reduce((a, b) => a + b, 0) / n
-    const my = y.reduce((a, b) => a + b, 0) / n
-    let num = 0
-    let den = 0
-    for (let i = 0; i < n; i++) {
-      num += (x[i] - mx) * (y[i] - my)
-      den += (x[i] - mx) ** 2
-    }
-    const slope = den > 0 ? num / den : 0
-    const intercept = my - slope * mx
+    const [slope, intercept] = toFlat(
+      lstsq(
+        x.map((xi) => [xi, 1]),
+        data.y,
+      ),
+    )
     const xMin = Math.min(...x)
     const xMax = Math.max(...x)
     return {
       x: [xMin, xMax],
       y: [intercept + slope * xMin, intercept + slope * xMax],
     }
-  }, [data, n])
+  }, [data])
 
   // Current step segments for the active blocks
   const blockSegments = useMemo(() => {
@@ -138,8 +158,8 @@ export function IsotonicPavAnimation() {
   const finalCurve = useMemo(() => {
     const xs: number[] = []
     const ys: number[] = []
-    const finalStarts = Array.from(toFlat(tr.final.starts))
-    const finalValues = Array.from(toFlat(tr.final.values))
+    const finalStarts = tr.final.starts
+    const finalValues = tr.final.values
 
     for (let b = 0; b < finalStarts.length; b++) {
       const iStart = finalStarts[b]
@@ -189,11 +209,6 @@ export function IsotonicPavAnimation() {
   const xRange: [number, number] = [Math.min(...data.x) - 0.5, Math.max(...data.x) + 0.5]
   const yRange: [number, number] = [Math.min(...data.y) - 1, Math.max(...data.y) + 1]
 
-  const xAxis = useAxis({ label: 'covariate x', range: xRange })
-  const yAxis = useAxis({ label: 'response y and fit f̂(x)', range: yRange })
-  const stepAxis = useAxis({ label: 'PAVA step', range: [0, tr.steps.length - 1] })
-  const sseAxis = useAxis({ label: 'SSE Σ w_i(y_i − f̂_i)²', nice: true })
-
   // Detailed event description
   const eventDescription = useMemo(() => {
     if (step.event === 'start') return 'Initialise: empty stack of blocks.'
@@ -208,74 +223,141 @@ export function IsotonicPavAnimation() {
     return ''
   }, [step.event, step.next, data.x, data.y, tr.steps.length])
 
+  const buildFit = useCallback(
+    (fig: Figure) => {
+      const curves: Curve[] = [
+        ...(showFinal
+          ? [{ name: 'final isotonic fit', x: finalCurve.x, y: finalCurve.y, colour: t.tab0, width: 1, opacity: 0.45 }]
+          : []),
+        ...(showLinear
+          ? [
+              {
+                name: 'OLS linear regression',
+                x: ols.x,
+                y: ols.y,
+                colour: t.tab1,
+                width: 1,
+                opacity: 0.7,
+                dash: 'dashed' as const,
+              },
+            ]
+          : []),
+        // The current blocks, as one NaN-broken curve so the legend lists them once.
+        ...(blockSegments.length
+          ? [
+              {
+                name: 'current blocks',
+                x: blockSegments.flatMap((s) => [...s.x, NaN]),
+                y: blockSegments.flatMap((s) => [...s.y, NaN]),
+                colour: t.tab2,
+                width: 3,
+              },
+            ]
+          : []),
+      ]
+      const sets: PointSet[] = [
+        ...(activePoints.processedX.length
+          ? [
+              {
+                name: 'processed observations',
+                x: activePoints.processedX,
+                y: activePoints.processedY,
+                colour: t.tab0,
+                size: 9,
+              },
+            ]
+          : []),
+        ...(activePoints.pendingX.length
+          ? [
+              {
+                name: 'pending observations',
+                x: activePoints.pendingX,
+                y: activePoints.pendingY,
+                colour: t.muted,
+                opacity: 0.7,
+              },
+            ]
+          : []),
+        ...(step.event === 'add' && step.next > 0
+          ? [
+              {
+                name: 'newly added point',
+                x: [data.x[step.next - 1]],
+                y: [data.y[step.next - 1]],
+                colour: t.tab3,
+                size: 11,
+              },
+            ]
+          : []),
+      ]
+      return cartesian([...(curves.length ? [lines(curves)] : []), ...(sets.length ? [points(sets)] : [])], {
+        figure: fig,
+        x: { label: 'covariate x', limits: xRange },
+        y: { label: 'response y and fit f̂(x)', limits: yRange },
+      })
+    },
+    [showFinal, showLinear, finalCurve, ols, blockSegments, activePoints, step, data, xRange, yRange, t],
+  )
+  const buildSse = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([{ name: 'SSE', x: sseCurve.x, y: sseCurve.y, colour: t.tab0 }]),
+          points([{ name: 'current step SSE', x: [currentStep], y: [step.sse], colour: t.tab3 }]),
+        ],
+        {
+          figure: fig,
+          legend: false,
+          x: { label: 'PAVA step', limits: [0, tr.steps.length - 1] },
+          y: { label: 'SSE Σ w_i(y_i − f̂_i)²' },
+        },
+      ),
+    [sseCurve, currentStep, step.sse, tr.steps.length, t],
+  )
+
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Pool Adjacent Violators Algorithm (PAVA) step-by-step"
       purpose="Visualise how isotonic regression solves the order-restricted least squares problem. Observations are pushed onto a stack; whenever adjacent blocks violate monotonicity, they are popped, merged to their weighted mean, and cascaded backwards until order is restored."
-      defaultSize="L"
-      state={state}
+      playback={playback}
       controls={
-        <ControlGroup title="Playback" collapsible={false}>
-          <ControlRow label="Algorithm step">
-            <Player
-              value={currentStep}
-              onChange={setStepIndex}
-              count={tr.steps.length}
-              label="step"
-              format={(k) => `step ${k} of ${tr.steps.length - 1}`}
+        <div className="flex w-full flex-col gap-3">
+          <ControlPanel title="Data" columns={2} collapsible={false}>
+            <Select label="dataset" value={presetKey} options={PRESET_OPTIONS} onChange={(v) => set({ preset: v })} />
+            <Toggle label="monotonically non-decreasing" value={increasing} onChange={(v) => set({ increasing: v })} />
+          </ControlPanel>
+          <ControlPanel title="Display" columns={2} collapsible={false}>
+            <Toggle
+              label="show unconstrained linear regression (OLS)"
+              value={showLinear}
+              onChange={(v) => set({ showLinear: v })}
             />
-          </ControlRow>
-        </ControlGroup>
+            <Toggle
+              label="show final isotonic step function"
+              value={showFinal}
+              onChange={(v) => set({ showFinal: v })}
+            />
+          </ControlPanel>
+          <ControlPanel title="Playback" collapsible={false}>
+            <Player controller={playback} stamp={(k) => `step ${k} of ${tr.steps.length - 1}`} />
+          </ControlPanel>
+        </div>
       }
-      readouts={{
-        stepInfo: (
-          <>
-            <Readout label="event" value={step.event.toUpperCase()} />
-            <Readout label="active blocks in stack" value={String(starts.length)} />
-            <Readout label="points processed" value={`${step.next} of ${n}`} />
-            <Readout label="residual sum of squares (SSE)" value={fmt(step.sse)} />
-            <Readout label="status" value={step.done ? 'Optimal solution' : eventDescription} />
-          </>
-        ),
-      }}
+      readouts={[
+        { label: 'event', value: step.event.toUpperCase() },
+        { label: 'active blocks in stack', value: String(starts.length) },
+        { label: 'points processed', value: `${step.next} of ${n}` },
+        { label: 'residual sum of squares (SSE)', value: fmt(step.sse) },
+        { label: 'status', value: step.done ? 'Optimal solution' : eventDescription },
+      ]}
       caption="Step through the Pool Adjacent Violators Algorithm (PAVA). Circles are training observations (bright: added so far, dimmed: yet to be processed). Solid coloured bars indicate current block means in the stack. Notice how whenever an added point falls below the preceding block (event: POOL), the algorithm merges the two adjacent blocks into their weighted average and cascades backwards if necessary. The lower plot tracks the residual SSE across steps."
     >
-      <Plots rows={2} heights={[2.2, 1]}>
-        <Plot x={xAxis} y={yAxis}>
-          {/* Final isotonic step curve */}
-          {showFinal && <Curve name="final isotonic fit" x={finalCurve.x} y={finalCurve.y} slot={0} thin muted />}
-
-          {/* OLS linear regression for comparison */}
-          {showLinear && <Curve name="OLS linear regression" x={ols.x} y={ols.y} slot={1} dashed muted />}
-
-          {/* Current active block segments */}
-          {blockSegments.map((seg, idx) => (
-            <Curve key={`block-${idx}`} name={`block ${idx}`} x={seg.x} y={seg.y} slot={2} width={3} emphasis />
-          ))}
-
-          {/* Processed points */}
-          <Points
-            name="processed observations"
-            x={activePoints.processedX}
-            y={activePoints.processedY}
-            slot={0}
-            emphasis
-          />
-
-          {/* Unprocessed / pending points */}
-          <Points name="pending observations" x={activePoints.pendingX} y={activePoints.pendingY} muted />
-
-          {/* Current point added */}
-          {step.event === 'add' && step.next > 0 && (
-            <Points name="newly added point" x={[data.x[step.next - 1]]} y={[data.y[step.next - 1]]} slot={3} live />
-          )}
-        </Plot>
-
-        <Plot x={stepAxis} y={sseAxis} legend={false}>
-          <Curve name="SSE" x={sseCurve.x} y={sseCurve.y} slot={0} />
-          <Points name="current step SSE" x={[currentStep]} y={[step.sse]} slot={3} live />
-        </Plot>
-      </Plots>
-    </Figure>
+      <div className="flex flex-col gap-2">
+        <ResponsiveChart aspect={2.25} narrowAspect={1.3} build={buildFit} />
+        <ResponsiveChart aspect={4.95} narrowAspect={2.9} build={buildSse} />
+      </div>
+    </FigureFrame>
   )
 }

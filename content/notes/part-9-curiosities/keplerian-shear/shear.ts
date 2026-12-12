@@ -3,12 +3,11 @@
  *
  * - A power-law rotation law Ω(r) = r^(−q): q = 3/2 is Kepler's, q = 1 a flat rotation curve, q = 0 rigid rotation.
  * - Tracers on a radial line wound up by the shear, in closed form.
- * - A particle nudged off a circular orbit, integrated with the engine's `rungeKutta` (with `withEvents` for the
- *   pericentres), and Hill's linearised solution in the frame rotating with the unperturbed orbit.
+ * - A particle nudged off a circular orbit, integrated with the engine's `solveIvp` (fixed-step RK4, with an event for
+ *   the pericentres), and Hill's linearised solution in the frame rotating with the unperturbed orbit.
  */
-import { rungeKutta, withEvents, type EventState, type OdeState, type Rhs } from 'aifn-compute/dynamics/ode'
-import { toFlat } from 'aifn-compute/foundation/tensor'
-import { trace } from 'aifn-compute/foundation/trace'
+import { event, solveIvp, type OdeVectorField } from 'omai-engine/dynamics/ode'
+import { tensor, toFlat } from 'omai-engine/tensor'
 
 /** The angular velocity Ω(r) = r^(−q). */
 export const omega = (r: number, q: number) => r ** -q
@@ -36,13 +35,13 @@ export const SHEAR_EXPONENT: Record<Potential, number> = { kepler: 1.5, flat: 1 
  * The equations of motion in the plane with the azimuth carried along, state (x, y, vₓ, v_y, φ): the acceleration is
  * −r/r³ (Kepler) or −r/r² (flat), and φ' = (x v_y − y vₓ)/r², so φ is unwrapped.
  */
-export function planarRhs(potential: Potential): Rhs {
+export function planarRhs(potential: Potential): OdeVectorField {
   const power = potential === 'kepler' ? 3 : 2
   return (_t, state) => {
     const [x, y, vx, vy] = toFlat(state)
     const r2 = x * x + y * y
     const s = r2 ** (-power / 2)
-    return [vx, vy, -x * s, -y * s, (x * vy - y * vx) / r2]
+    return tensor([vx, vy, -x * s, -y * s, (x * vy - y * vx) / r2])
   }
 }
 
@@ -82,20 +81,26 @@ export function epicycle(
   const period = 2 * Math.PI
   const h = period / stepsPerOrbit
   const tEnd = orbits * period
-  const pericentre = {
-    name: 'pericentre',
-    g: (_t: number, s: Parameters<Rhs>[1]) => {
+  // A pericentre is where r·v = x vₓ + y v_y rises through zero.
+  const pericentre = event(
+    (_t, s) => {
       const [x, y, vx, vy] = toFlat(s)
       return x * vx + y * vy
     },
-    direction: 1 as const,
-  }
-  const alg = withEvents(rungeKutta(f, 'rk4', { stepSize: h, tEnd }), f, [pericentre])
-  const tr = trace(alg, { x0: [1, 0, u0, Omega + v0, 0] }, orbits * stepsPerOrbit + 2, {
-    record: { s: (st: OdeState) => toFlat(st.x) },
+    { direction: 1, name: 'pericentre' },
+  )
+  const sol = solveIvp(f, [0, tEnd], [1, 0, u0, Omega + v0, 0], {
+    method: 'RK4',
+    dt: h,
+    events: pericentre,
+    maxSteps: orbits * stepsPerOrbit + 2,
   })
-  const steps = tr.steps as EventState<OdeState>[]
-  const final = steps[steps.length - 1]
+  // A start exactly on r·v = 0 (no radial kick) is not a crossing: drop an event at t = 0.
+  const eventTimes = sol.tEvents[0] ?? []
+  const eventStates = sol.yEvents[0] ?? []
+  const pericentres = eventTimes
+    .map((time, i) => ({ time, phi: toFlat(eventStates[i])[4] }))
+    .filter((e, i) => e.time > 0 && (i === 0 || e.time !== eventTimes[i - 1]))
   const out: EpicycleRun = {
     t: [],
     x: [],
@@ -104,14 +109,14 @@ export function epicycle(
     eta: [],
     hillXi: [],
     hillEta: [],
-    pericentres: final.events.map((e) => ({ time: e.time, phi: toFlat(e.x)[4] })),
+    pericentres,
     energy: [],
     angularMomentum: [],
   }
   const k2 = kappa * kappa
-  for (const st of steps) {
-    const [x, y, vx, vy, phi] = toFlat(st.x)
-    const t = st.time
+  for (let i = 0; i < sol.t.length; i++) {
+    const [x, y, vx, vy, phi] = toFlat(sol.ys[i])
+    const t = sol.t[i]
     const r = Math.hypot(x, y)
     out.t.push(t)
     out.x.push(x)

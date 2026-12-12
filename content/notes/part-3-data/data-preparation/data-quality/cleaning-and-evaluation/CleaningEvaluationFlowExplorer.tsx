@@ -1,21 +1,19 @@
 import { useMemo } from 'react'
-import { choice, Figure, Readout, useFigureState } from 'aifn-render'
+import { FigureFrame, Select, useParams } from 'omai-render/react'
+
+type PipelineDesign = 'valid' | 'global_clean' | 'manual_test_clean'
+
+const PIPELINE_DESIGN_OPTIONS: { value: PipelineDesign; label: string }[] = [
+  { value: 'valid', label: 'rigorous pipeline (fit on train, frozen at serving)' },
+  { value: 'global_clean', label: 'global cleaning leakage (clean before split)' },
+  { value: 'manual_test_clean', label: 'manual test set cleaning (hand-edited test)' },
+]
 
 export function CleaningEvaluationFlowExplorer() {
-  const state = useFigureState({
-    pipelineDesign: choice<'valid' | 'global_clean' | 'manual_test_clean'>(
-      [
-        { value: 'valid', label: 'rigorous pipeline (fit on train, frozen at serving)' },
-        { value: 'global_clean', label: 'global cleaning leakage (clean before split)' },
-        { value: 'manual_test_clean', label: 'manual test set cleaning (hand-edited test)' },
-      ],
-      'valid',
-      { label: 'cleaning & evaluation protocol' },
-    ),
-  })
+  const { values, set } = useParams({ pipelineDesign: 'valid' as PipelineDesign })
 
   const results = useMemo(() => {
-    if (state.pipelineDesign === 'valid') {
+    if (values.pipelineDesign === 'valid') {
       return {
         trainCleaning: 'Automated rules fitted strictly on training partition',
         testCleaning: 'Frozen pipeline transforms raw test features automatically',
@@ -28,7 +26,7 @@ export function CleaningEvaluationFlowExplorer() {
       }
     }
 
-    if (state.pipelineDesign === 'global_clean') {
+    if (values.pipelineDesign === 'global_clean') {
       return {
         trainCleaning: 'Imputation & outlier thresholds fitted on full pooled dataset',
         testCleaning: 'Contaminated by training statistics during pooled pre-processing',
@@ -52,22 +50,31 @@ export function CleaningEvaluationFlowExplorer() {
       status: 'Flawed (Support Truncation)',
       isSound: false,
     }
-  }, [state.pipelineDesign])
+  }, [values.pipelineDesign])
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Impact of data cleaning protocols on evaluation validity and production performance"
-      state={state}
-      hoverReadout={false}
       caption="Contrasting data cleaning protocols across the machine learning lifecycle. A rigorous pipeline fits cleaning transformations strictly on training data, freezes the transformer, and applies it identically to test features and serving payloads. Global cleaning leaks test distributions into training. Manually editing test features inflates test scores on an idealized synthetic distribution, causing catastrophic accuracy collapse when deployed to raw production streams."
-      readouts={
+      exportFormats={[]}
+      controls={
         <>
-          <Readout label="protocol integrity" value={results.status} />
-          <Readout label="reported test metric" value={results.testScore} />
-          <Readout label="live production score" value={results.prodScore} />
-          <Readout label="optimism bias gap" value={results.optimismGap} />
+          <Select
+            label="cleaning & evaluation protocol"
+            value={values.pipelineDesign}
+            options={PIPELINE_DESIGN_OPTIONS}
+            onChange={(v) => set({ pipelineDesign: v })}
+          />
         </>
       }
+      readouts={[
+        { label: 'protocol integrity', value: results.status },
+        { label: 'reported test metric', value: results.testScore },
+        { label: 'live production score', value: results.prodScore },
+        { label: 'optimism bias gap', value: results.optimismGap },
+      ]}
     >
       <div style={{ padding: '14px 16px', fontSize: '13px', lineHeight: 1.5 }}>
         <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
@@ -105,6 +112,6 @@ export function CleaningEvaluationFlowExplorer() {
           </tbody>
         </table>
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

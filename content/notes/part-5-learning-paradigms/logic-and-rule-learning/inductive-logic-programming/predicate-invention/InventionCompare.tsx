@@ -1,8 +1,10 @@
 import { useMemo } from 'react'
-import { solveQuery } from 'aifn-compute/logic/resolution'
-import { choice, Diagram, Figure, int, Readout, useFigureState, type DiagramEdge } from 'aifn-render'
-import { metagol, type MilProblem, type MilResult } from 'aifn-compute/logic/induction'
+import { solve } from 'omai-engine/logic'
+import { FigureFrame, NumberField, Select, useParams } from 'omai-render/react'
+import { Diagram } from '@/components/diagram/Diagram'
+import type { DiagramEdge } from '@/components/diagram/types'
 import { EXTENDED_FEMALE, EXTENDED_PARENT, familyDiagram } from '../_shared/family'
+import { metagol, type MilProblem, type MilResult } from '../_shared/metagol'
 
 type Pair = readonly [string, string]
 const MOTHER = EXTENDED_PARENT.filter(([a]) => EXTENDED_FEMALE.includes(a))
@@ -73,14 +75,8 @@ const TASKS: Record<
   },
 }
 
-const schema = {
-  task: choice(
-    (Object.keys(TASKS) as (keyof typeof TASKS)[]).map((k) => ({ value: k, label: TASKS[k].label })),
-    'grandparent',
-    { label: 'target' },
-  ),
-  maxClauses: int(4, { label: 'clauses at most', min: 1, max: 4, suggestions: [2, 3, 4] }),
-}
+type TaskName = keyof typeof TASKS
+const TASK_OPTIONS = (Object.keys(TASKS) as TaskName[]).map((k) => ({ value: k, label: TASKS[k].label }))
 
 /** Literals in a program: every predicate application, heads included. */
 const literals = (program: readonly string[]) => program.reduce((s, c) => s + (c.match(/\w+\(/g)?.length ?? 0), 0)
@@ -107,7 +103,7 @@ function Side({ title, run, max }: { title: string; run: MilResult; max: number 
 
 /** The same task learnt by Metagol with and without an invented predicate. */
 export function InventionCompare() {
-  const state = useFigureState(schema)
+  const { values: state, set } = useParams({ task: 'grandparent' as TaskName, maxClauses: 4 })
   const { problem } = TASKS[state.task]
   const runs = useMemo(() => {
     const p: MilProblem = { ...problem, metarules: ['ident', 'chain'] }
@@ -125,11 +121,11 @@ export function InventionCompare() {
     const facts = Object.entries(problem.background)
       .flatMap(([name, pairs]) => pairs.map(([a, b]) => `${name}(${a}, ${b}).`))
       .join(' ')
-    const r = solveQuery(`${facts}\n${prog.join('\n')}`, 'inv1(X, Y)', { maxSteps: 20000 })
-    return r.solutions.map((s) => {
+    const r = solve(`${facts}\n${prog.join('\n')}`, 'inv1(X, Y)', { maxSteps: 20000 })
+    return r.answers.map((s) => {
       const v = (n: string) => {
-        const t = s.bindings.find((b) => b.name === n)!.value
-        return t.kind === 'atom' ? t.name : '?'
+        const t = s.bindings[n]
+        return t?.kind === 'atom' ? t.name : '?'
       }
       return [v('X'), v('Y')] as const
     })
@@ -146,7 +142,6 @@ export function InventionCompare() {
         bend: 0.9,
         arrow: 'end' as const,
         tone: 2,
-        highlight: true,
       }))
     const parentTone = invented.some(([a, b]) => isParent(a, b))
     return familyDiagram(
@@ -159,34 +154,48 @@ export function InventionCompare() {
   }, [invented])
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
+      exportFormats={[]}
       title="One task, with and without an invented predicate"
-      state={state}
-      defaultSize="L"
-      hoverReadout={false}
-      readouts={
+      controls={
         <>
-          <Readout
-            label="examples"
-            value={`+ ${problem.positives.map(([a, b]) => `${a}→${b}`).join(', ')}   − ${problem.negatives.map(([a, b]) => `${a}→${b}`).join(', ')}`}
-          />
-          <Readout
-            label="invented predicate inv1 holds of"
-            value={invented.length ? invented.map(([a, b]) => `${a}→${b}`).join(', ') : 'none invented'}
+          <Select label="target" value={state.task} options={TASK_OPTIONS} onChange={(v) => set({ task: v })} />
+          <NumberField
+            label="clauses at most"
+            value={state.maxClauses}
+            onChange={(v) => set({ maxClauses: v })}
+            min={1}
+            max={4}
+            step={1}
+            integer
+            ladder={[2, 3, 4]}
+            slider={false}
           />
         </>
       }
+      readouts={[
+        {
+          label: 'examples',
+          value: `+ ${problem.positives.map(([a, b]) => `${a}→${b}`).join(', ')}   − ${problem.negatives.map(([a, b]) => `${a}→${b}`).join(', ')}`,
+        },
+        {
+          label: 'invented predicate inv1 holds of',
+          value: invented.length ? invented.map(([a, b]) => `${a}→${b}`).join(', ') : 'none invented',
+        },
+      ]}
       caption="Metagol with the metarules ident P(A, B) ← Q(A, B) and chain P(A, B) ← Q(A, C), R(C, B), on the family extended by Hal (son of Gus) and Ivy (daughter of Hal). Left: the program found when no predicate may be invented; right: the program found when one may. Iterative deepening returns a program with the fewest clauses either way. Pick a target and the clause bound. In the tree, the pairs of which the invented predicate inv1 holds are drawn in the third colour: the parent arrows themselves when inv1 is parent, curves when it is grandparent."
     >
-      <div className="grid h-full gap-3 md:grid-cols-[minmax(0,0.7fr)_minmax(0,1.3fr)]">
+      <div className="grid gap-3 md:grid-cols-[minmax(0,0.7fr)_minmax(0,1.3fr)]">
         <div className="min-h-64">
           <Diagram spec={spec} ariaLabel="Family tree with the pairs of the invented predicate" />
         </div>
-        <div className="grid h-full content-start gap-4 overflow-auto md:grid-cols-2">
+        <div className="grid content-start gap-4 overflow-auto md:grid-cols-2">
           <Side title="invention off" run={runs.without} max={state.maxClauses} />
           <Side title="one invented predicate allowed" run={runs.with} max={state.maxClauses} />
         </div>
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

@@ -1,28 +1,164 @@
 ---
 title: 'Reptile'
 kind: technique
-summary: 'Reptile runs $k$ steps of SGD on a sampled task and moves the initialisation toward the adapted weights, $\thetavec \leftarrow \thetavec + \epsilon(\tilde\thetavec - \thetavec)$. For $k > 1$ the update contains a term that, like MAML''s gradient, favours initialisations whose task gradients agree.'
-tags: [meta-learning, few-shot-learning]
+summary: 'Reptile runs $k$ steps of SGD on a sampled task and moves the initialisation toward the adapted weights, $\thetavec \leftarrow \thetavec + \epsilon(\tilde\phivec - \thetavec)$. For $k > 1$ the update contains a term that, like MAML''s gradient, favours initialisations whose task gradients agree.'
+tags: [meta-learning, few-shot-learning, optimisation, worked-example]
 aliases: ['Reptile algorithm', 'first-order meta-learning']
 requires: [model-agnostic-meta-learning]
-related: [meta-learning]
-references: []
-status: stub
-updated: 2026-10-17
+related: [meta-learning, comparing-few-shot-learning-methods, few-shot-learning-evaluation, taylor-series, stochastic-optimisation]
+references: [nichol2018reptile, finn2017maml, hospedales2021]
+status: draft
+updated: 2026-12-11
 ---
 
+import { MetaTrainingCurves } from './MetaTrainingCurves'
+
 <Definition>
-To be written.
+**Reptile** is a first-order <NoteLink to="meta-learning">meta-learning</NoteLink> algorithm
+<Cite id="nichol2018reptile" />. It repeatedly samples a task, runs $k$ steps of <Gloss name="sgd">stochastic gradient
+descent</Gloss> on that task's data starting from the initialisation $\thetavec$, reaching $\tilde\phivec$, and moves
+the initialisation a fraction $\epsilon \in (0, 1]$ of the way towards the result:
+$$
+\thetavec \leftarrow \thetavec + \epsilon \paren{\tilde\phivec - \thetavec} .
+$$
+It needs no second derivatives, no split of each task into support and query sets, and no differentiation through the
+inner loop.
 </Definition>
 
 ## Problem
 
+<NoteLink to="model-agnostic-meta-learning" /> learns an initialisation by differentiating the query loss through $k$
+inner gradient steps. The exact gradient needs a Hessian-vector product per inner step and memory linear in $k$.
+First-order MAML removes both but still needs a query set separate from the support set, and its update is the query
+gradient at one point, which is noisy.
+
+Reptile keeps the inner loop and replaces the outer gradient by a difference of parameters. The meta-update uses only
+quantities that ordinary training computes. It is as cheap as first-order MAML, and Nichol et al. found it about as
+accurate as MAML on the few-shot image benchmarks of the time <Cite id="nichol2018reptile" />.
+
 ## Mechanism
+
+### The algorithm
+
+1. Sample a task $\Tcal_i$ from $p(\Tcal)$.
+2. Starting from $\phivec^{(0)} = \thetavec$, take $k$ steps of <NoteLink to="gradient-descent">gradient
+   descent</NoteLink> of size $\alpha$ on minibatches of the task's data,
+   $\phivec^{(j+1)} = \phivec^{(j)} - \alpha \gvec_{j+1}$, where $\gvec_{j+1}$ is the gradient of minibatch $j + 1$'s
+   loss at $\phivec^{(j)}$. Call the result $\tilde\phivec_i = \phivec^{(k)}$.
+3. Update $\thetavec \leftarrow \thetavec + \epsilon (\tilde\phivec_i - \thetavec)$.
+
+The batched version adapts to $n$ tasks from the same $\thetavec$ and moves towards the mean of the results,
+$\thetavec \leftarrow \thetavec + \epsilon \frac{1}{n} \sum_{i=1}^{n} (\tilde\phivec_i - \thetavec)$. The vector
+$\thetavec - \tilde\phivec_i$ can be treated as a gradient and handed to any optimiser; Nichol et al. use plain steps
+with $\epsilon$ annealed linearly to zero <Cite id="nichol2018reptile" />.
+
+### One inner step is joint training
+
+With $k = 1$, $\tilde\phivec - \thetavec = -\alpha \gvec_1$, so Reptile is stochastic gradient descent on the expected
+loss over tasks, $\expect_{\Tcal}[L_{\Tcal}(\thetavec)]$. That is ordinary pretraining on the pooled tasks. It learns
+one model for all tasks, the average sine wave in the regression example, not a good starting point. Everything that
+makes Reptile a meta-learner comes from $k \geq 2$.
+
+### Why more steps meta-learn
+
+Nichol et al. expand the update to second order in $\alpha$ <Cite id="nichol2018reptile" />. Take $k = 2$ steps on
+minibatches 1 and 2 of one task. Write $\bar\gvec_j$ and $\bar\Hmat_j$ for the gradient and Hessian of minibatch $j$'s
+loss at the initialisation $\thetavec$. A first-order <NoteLink to="taylor-series" /> expansion of the second gradient
+around $\thetavec$ gives
+$$
+\gvec_2 = \nabla L_2(\thetavec - \alpha \gvec_1) = \bar\gvec_2 - \alpha \bar\Hmat_2 \bar\gvec_1 + O(\alpha^2) .
+$$
+The update directions of the three first-order and second-order methods
+are then
+$$
+\begin{aligned}
+\text{MAML:} &\quad \bar\gvec_2 - \alpha \bar\Hmat_2 \bar\gvec_1 - \alpha \bar\Hmat_1 \bar\gvec_2 + O(\alpha^2), \\
+\text{first-order MAML:} &\quad \gvec_2 = \bar\gvec_2 - \alpha \bar\Hmat_2 \bar\gvec_1 + O(\alpha^2), \\
+\text{Reptile:} &\quad \gvec_1 + \gvec_2 = \bar\gvec_1 + \bar\gvec_2 - \alpha \bar\Hmat_2 \bar\gvec_1 + O(\alpha^2) ,
+\end{aligned}
+$$
+where MAML and first-order MAML treat minibatch 1 as the support set and minibatch 2 as the query set, and Reptile's
+direction is $(\thetavec - \tilde\phivec) / \alpha$.
+
+Take expectations over tasks and minibatches. The two minibatches are exchangeable, so $\expect[\bar\gvec_1] =
+\expect[\bar\gvec_2]$, which Nichol et al. call **AvgGrad**, and $\expect[\bar\Hmat_2 \bar\gvec_1] =
+\expect[\bar\Hmat_1 \bar\gvec_2]$, called **AvgGradInner**. Since
+$\nabla_{\thetavec} (\bar\gvec_1\transpose \bar\gvec_2) = \bar\Hmat_1 \bar\gvec_2 + \bar\Hmat_2 \bar\gvec_1$,
+AvgGradInner is half the gradient of $\expect[\bar\gvec_1\transpose \bar\gvec_2]$. In expectation,
+$$
+\text{MAML} \approx \text{AvgGrad} - 2\alpha\, \text{AvgGradInner}, \qquad
+\text{FOMAML} \approx \text{AvgGrad} - \alpha\, \text{AvgGradInner}, \qquad
+\text{Reptile} \approx 2\, \text{AvgGrad} - \alpha\, \text{AvgGradInner} .
+$$
+A step along $-\text{AvgGradInner}$ increases the inner product of gradients from different minibatches of the same
+task. Where those gradients agree, a step on one minibatch also lowers the loss on another, so the model generalises
+within the task from few examples. All three methods contain this term with a positive weight; they differ in its weight
+relative to AvgGrad, the joint-training term. With $k$ steps the AvgGradInner coefficient of Reptile grows as
+$\frac{1}{2} k (k - 1) \alpha$ while AvgGrad grows as $k$, so more inner steps tilt Reptile further towards
+meta-learning <Cite id="nichol2018reptile" />.
+
+### A second reading: nearest point to the task solutions
+
+Nichol et al. also show that, when the inner loop runs to convergence on each task, Reptile performs stochastic gradient
+descent on $\expect_{\Tcal}\brack{\frac{1}{2} D(\thetavec, \Wcal_{\Tcal})^2}$, where $\Wcal_{\Tcal}$ is the set of
+parameters that solve task $\Tcal$ and $D$ is Euclidean distance <Cite id="nichol2018reptile" />. The adapted weights
+$\tilde\phivec$ approximate the projection of $\thetavec$ onto $\Wcal_{\Tcal}$, and the gradient of half the squared
+distance is $\thetavec - \tilde\phivec$. Reptile seeks the initialisation closest, on average, to every task's
+solutions.
 
 ## Worked example
 
+Use the two one-dimensional tasks of the MAML note: $L_i(\theta) = \frac{1}{2} a_i (\theta - c_i)^2$ with a stiff task,
+$a_1 = 1.6$ and $c_1 = 2$, a flat task, $a_2 = 0.4$ and $c_2 = -2$, and inner step size $\alpha = 0.5$.
+
+1. **The inner loop.** Each step multiplies the error by $1 - \alpha a_i$, so after $k$ steps
+   $\tilde\phi_i - c_i = (1 - \alpha a_i)^k (\theta - c_i)$. The factors are $0.2$ for task 1 and $0.8$ for task 2.
+2. **The Reptile direction.** $\tilde\phi_i - \theta = -\paren{1 - (1 - \alpha a_i)^k}(\theta - c_i)$: each task pulls
+   the initialisation towards its optimum with weight $w_i = 1 - (1 - \alpha a_i)^k$, the fraction of the error the
+   inner loop removes.
+3. **The fixed point.** The averaged update vanishes at $\theta^* = (w_1 c_1 + w_2 c_2) / (w_1 + w_2)$.
+   - $k = 1$: $w = (0.8, 0.2)$ and $\theta^* = 1.2$, the minimiser of the pooled loss, as the previous section says.
+   - $k = 2$: $w = (0.96, 0.36)$ and $\theta^* = (1.92 - 0.72) / 1.32 = 0.909$.
+   - $k = 5$: $w = (0.9997, 0.672)$ and $\theta^* = 0.392$.
+   - As $k \to \infty$, both weights tend to 1 and $\theta^* \to 0$, the midpoint of the two optima, the point nearest
+     to both task solutions.
+4. **Loss after adaptation.** With $k = 2$ the summed loss after two inner steps is $0.69$ from Reptile's fixed point
+   and $0.84$ from the pooled minimiser. MAML with the same two steps reaches $-1.94$ and a loss of $0.02$.
+
+Reptile moves the initialisation away from the pooled solution towards the tasks the inner loop fixes least, as MAML
+does, but by less. MAML weights a task by how much loss remains *after* adaptation, $a_i (1 - \alpha a_i)^{2k}$; Reptile
+by how far adaptation moves, $1 - (1 - \alpha a_i)^k$. The interactive version of this example, with the fixed points of
+all four methods in two dimensions, is in <NoteLink to="model-agnostic-meta-learning" />.
+
+On sine-wave regression the differences show in training. The figure meta-trains the four methods on the same tasks
+with the same network. In one run with $k = 3$ and 1000 iterations, the held-out error after three adaptation steps
+ended near 1.1 for MAML, 2.2 for first-order MAML, 2.3 for Reptile and 3.0 for pooled pretraining. With more inner steps
+Reptile gains most, as its AvgGradInner weight grows quadratically in $k$.
+
+<MetaTrainingCurves />
+
 ## Cost
+
+One Reptile update on a batch of $n$ tasks costs $n k$ gradient evaluations and memory for two copies of the
+parameters, the same as first-order MAML with $k$ inner steps. Full MAML adds $n k$ Hessian-vector products and memory
+linear in $k$. Reptile needs no query set, so every example of a task feeds the inner loop.
 
 ## Trade-offs
 
+- **Against first-order MAML.** Both are first-order. First-order MAML's update is the query gradient at the last
+  iterate; Reptile's is the sum of all $k$ inner gradients, which averages over more data and is less noisy.
+- **Against MAML.** MAML weights the AvgGradInner term more heavily relative to joint training and optimises exactly
+  the loss after adaptation. Reptile approximates it and scales to many inner steps and large models.
+- **Inner steps.** Larger $k$ moves Reptile further from joint training, at linear cost. With $k = 1$ it is joint
+  training.
+- **Outer step size.** $\epsilon = 1$ replaces the initialisation by the adapted weights of one task; small $\epsilon$
+  averages over many tasks. Annealing $\epsilon$ to zero lets the initialisation settle.
+
 ## Pitfalls
+
+- **$k = 1$.** One inner step learns the average task, not an initialisation.
+- **Different inner loops at train and test time.** The initialisation suits the step size, the number of steps and the
+  optimiser of meta-training. Changing them at test time loses part of the benefit.
+- **Transductive evaluation.** <NoteLink to="batch-normalisation">Batch normalisation</NoteLink> over the query examples
+  makes results transductive. Nichol et al. report both settings because the transductive numbers were higher in every
+  case they tested <Cite id="nichol2018reptile" />; see <NoteLink to="few-shot-learning-evaluation" />.

@@ -1,34 +1,36 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, int, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
-import { normal, stream, uniform } from 'aifn-compute/foundation/random'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { knnImputer } from 'omai-engine/learn/preprocessing'
+import { linearModel } from 'omai-engine/linear'
+import { corrcoef, mean, variance } from 'omai-engine/stats'
+import { Generator, keyFromPath } from 'omai-engine/random'
+import { item, toArray } from 'omai-engine/tensor'
 
 const SAMPLE_SIZE = 140
 
+type Method = 'mean' | 'deterministic' | 'stochastic' | 'knn'
+
+const METHOD_OPTIONS: { value: Method; label: string }[] = [
+  { value: 'mean', label: 'unconditional mean' },
+  { value: 'deterministic', label: 'deterministic regression' },
+  { value: 'stochastic', label: 'stochastic regression' },
+  { value: 'knn', label: 'k-nearest neighbour (k=3)' },
+]
+
 export function SingleImputationVisualizer() {
-  const state = useFigureState({
-    method: choice<'mean' | 'deterministic' | 'stochastic' | 'knn'>(
-      [
-        { value: 'mean', label: 'unconditional mean' },
-        { value: 'deterministic', label: 'deterministic regression' },
-        { value: 'stochastic', label: 'stochastic regression' },
-        { value: 'knn', label: 'k-nearest neighbour (k=3)' },
-      ],
-      'mean',
-      { label: 'imputation method' },
-    ),
-    missingRate: slider(0.1, 0.6, 0.35, { step: 0.05, label: 'missingness fraction' }),
-    seed: int(5, { min: 1, max: 20, label: 'sample seed' }),
-  })
+  const { values, set } = useParams({ method: 'mean' as Method, missingRate: 0.35, seed: 5 })
 
   const results = useMemo(() => {
-    const rng = stream(state.seed)
+    const rng = new Generator(keyFromPath(0, values.seed))
     const rawX: number[] = []
     const rawY: number[] = []
 
     // Generate correlated bivariate Gaussian: X ~ N(0, 1), Y = 0.8 * X + eps, eps ~ N(0, 0.6^2)
     for (let i = 0; i < SAMPLE_SIZE; i++) {
-      const x = normal(rng, 0, 1)
-      const eps = normal(rng, 0, 0.6)
+      const x = item(rng.normal([], 0, 1))
+      const eps = item(rng.normal([], 0, 0.6))
       const y = 0.8 * x + eps
       rawX.push(x)
       rawY.push(y)
@@ -37,7 +39,7 @@ export function SingleImputationVisualizer() {
     // Determine missingness in Y (MCAR coin flips)
     const isObserved: boolean[] = []
     for (let i = 0; i < SAMPLE_SIZE; i++) {
-      isObserved.push(uniform(rng) >= state.missingRate)
+      isObserved.push(item(rng.uniform([])) >= values.missingRate)
     }
 
     const obsIndices: number[] = []
@@ -49,80 +51,46 @@ export function SingleImputationVisualizer() {
 
     // Calculate stats on observed subset
     const nObs = obsIndices.length
-    const meanObsX = nObs > 0 ? obsIndices.reduce((sum, idx) => sum + rawX[idx], 0) / nObs : 0
-    const meanObsY = nObs > 0 ? obsIndices.reduce((sum, idx) => sum + rawY[idx], 0) / nObs : 0
+    const obsXs = obsIndices.map((idx) => rawX[idx])
+    const obsYs = obsIndices.map((idx) => rawY[idx])
+    const meanObsY = nObs > 0 ? mean(obsYs) : 0
 
-    let sxy = 0
-    let sxx = 0
-    let syy = 0
-    for (const idx of obsIndices) {
-      const dx = rawX[idx] - meanObsX
-      const dy = rawY[idx] - meanObsY
-      sxy += dx * dy
-      sxx += dx * dx
-      syy += dy * dy
-    }
-    const beta1 = sxx > 1e-6 ? sxy / sxx : 0.8
-    const beta0 = meanObsY - beta1 * meanObsX
-    const residualVar = Math.max(0.01, (syy - beta1 * sxy) / Math.max(1, nObs - 2))
+    // Least-squares fit of Y on X over the observed rows, and its residual spread
+    const ols = nObs >= 3 ? linearModel({ alpha: 0 }).fit({ x: obsXs.map((x) => [x]), y: obsYs }).params : undefined
+    const beta1 = ols?.coef[0] ?? 0.8
+    const beta0 = ols?.intercept ?? meanObsY
+    const residuals = obsIndices.map((idx) => rawY[idx] - (beta0 + beta1 * rawX[idx]))
+    const residualVar = Math.max(0.01, nObs >= 3 ? variance(residuals, { ddof: 2 }) : 0)
     const residualStd = Math.sqrt(residualVar)
+
+    // k-NN (k = 3) fills: each missing Y is the mean Y of the three observed rows nearest in X
+    const rows = rawX.map((x, i) => [x, isObserved[i] ? rawY[i] : Number.NaN])
+    const knnFilled =
+      values.method === 'knn' && nObs >= 3
+        ? (toArray(knnImputer({ nNeighbors: 3 }).fit({ x: rows }).transform(rows)) as number[][])
+        : undefined
 
     // Compute imputed values
     const imputedY = [...rawY]
 
     for (const idx of misIndices) {
       const x = rawX[idx]
-      if (state.method === 'mean') {
+      if (values.method === 'mean') {
         imputedY[idx] = meanObsY
-      } else if (state.method === 'deterministic') {
+      } else if (values.method === 'deterministic') {
         imputedY[idx] = beta0 + beta1 * x
-      } else if (state.method === 'stochastic') {
-        imputedY[idx] = beta0 + beta1 * x + normal(rng, 0, residualStd)
+      } else if (values.method === 'stochastic') {
+        imputedY[idx] = beta0 + beta1 * x + item(rng.normal([], 0, residualStd))
       } else {
-        // k-NN with k = 3
-        const distances = obsIndices.map((obsIdx) => ({
-          idx: obsIdx,
-          dist: Math.abs(rawX[obsIdx] - x),
-        }))
-        distances.sort((a, b) => a.dist - b.dist)
-        const kNeighbors = distances.slice(0, 3)
-        const avgNeighborY = kNeighbors.reduce((sum, d) => sum + rawY[d.idx], 0) / kNeighbors.length
-        imputedY[idx] = avgNeighborY
+        imputedY[idx] = knnFilled?.[idx]?.[1] ?? meanObsY
       }
     }
 
-    // Full imputed dataset statistics
-    const meanImpY = imputedY.reduce((a, b) => a + b, 0) / SAMPLE_SIZE
-    let varImpY = 0
-    let covImpXY = 0
-    let varImpX = 0
-    const meanX = rawX.reduce((a, b) => a + b, 0) / SAMPLE_SIZE
-
-    for (let i = 0; i < SAMPLE_SIZE; i++) {
-      const dx = rawX[i] - meanX
-      const dy = imputedY[i] - meanImpY
-      varImpX += dx * dx
-      varImpY += dy * dy
-      covImpXY += dx * dy
-    }
-    varImpY /= SAMPLE_SIZE - 1
-    varImpX /= SAMPLE_SIZE - 1
-    covImpXY /= SAMPLE_SIZE - 1
-    const corrImp = varImpX > 0 && varImpY > 0 ? covImpXY / Math.sqrt(varImpX * varImpY) : 0
-
-    // True dataset statistics
-    const trueMeanY = rawY.reduce((a, b) => a + b, 0) / SAMPLE_SIZE
-    let trueVarY = 0
-    let trueCovXY = 0
-    for (let i = 0; i < SAMPLE_SIZE; i++) {
-      const dx = rawX[i] - meanX
-      const dy = rawY[i] - trueMeanY
-      trueVarY += dy * dy
-      trueCovXY += dx * dy
-    }
-    trueVarY /= SAMPLE_SIZE - 1
-    trueCovXY /= SAMPLE_SIZE - 1
-    const trueCorr = trueVarY > 0 && varImpX > 0 ? trueCovXY / Math.sqrt(varImpX * trueVarY) : 0
+    // Full imputed dataset statistics, and the same on the true (complete) data
+    const varImpY = variance(imputedY, { ddof: 1 })
+    const trueVarY = variance(rawY, { ddof: 1 })
+    const corrImp = (toArray(corrcoef(rawX, imputedY)) as number[][])[0][1]
+    const trueCorr = (toArray(corrcoef(rawX, rawY)) as number[][])[0][1]
 
     const obsX = obsIndices.map((i) => rawX[i])
     const obsY = obsIndices.map((i) => rawY[i])
@@ -149,51 +117,101 @@ export function SingleImputationVisualizer() {
       regressionLine,
       meanLine,
     }
-  }, [state.method, state.missingRate, state.seed])
-
-  const xAxis = useAxis({ label: 'feature X (observed)', range: [-3, 3] })
-  const yAxis = useAxis({ label: 'target Y (observed or imputed)', range: [-3, 3] })
+  }, [values.method, values.missingRate, values.seed])
 
   const varRatio = results.trueVarY > 0 ? (results.varImpY / results.trueVarY) * 100 : 100
 
+  const t = useTokens()
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          points([
+            { name: 'observed data points', x: results.obsX, y: results.obsY, colour: t.tab0, size: 5 },
+            { name: 'imputed values (synthetic)', x: results.misX, y: results.impYValues, colour: t.tab1, size: 5 },
+          ]),
+          ...(values.method === 'mean'
+            ? [
+                lines([
+                  {
+                    name: 'unconditional mean level',
+                    x: results.curveX,
+                    y: results.meanLine,
+                    colour: t.tab1,
+                    dash: 'dashed',
+                    width: 2,
+                  },
+                ]),
+              ]
+            : []),
+          ...(values.method === 'deterministic' || values.method === 'stochastic'
+            ? [
+                lines([
+                  {
+                    name: 'fitted regression line',
+                    x: results.curveX,
+                    y: results.regressionLine,
+                    colour: t.tab2,
+                    dash: 'dashed',
+                    width: 2,
+                  },
+                ]),
+              ]
+            : []),
+        ],
+        {
+          figure: fig,
+          title: 'Single imputation points and reference geometry',
+          x: { label: 'feature X (observed)', limits: [-3, 3] },
+          y: { label: 'target Y (observed or imputed)', limits: [-3, 3] },
+        },
+      ),
+    [results, values.method, t],
+  )
+
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Variance collapse and correlation distortion under single imputation"
-      state={state}
-      hoverReadout={false}
       caption="Unconditional mean imputation collapses imputed points onto a horizontal spike at the sample mean, artificially shrinking sample variance and diluting correlation. Deterministic regression places imputations directly on the fitted line, eliminating residual error and exaggerating correlation. Stochastic regression restores realistic dispersion by adding residual Gaussian noise. In all cases, treating the single imputed dataset as real data causes downstream standard errors to be severely underestimated."
-      readouts={
+      controls={
         <>
-          <Readout
-            label="imputed variance Var(Y)"
-            value={`${results.varImpY.toFixed(2)} (${varRatio.toFixed(0)}% of true)`}
+          <Select
+            label="imputation method"
+            value={values.method}
+            options={METHOD_OPTIONS}
+            onChange={(v) => set({ method: v })}
           />
-          <Readout
-            label="correlation Corr(X, Y)"
-            value={`${results.corrImp.toFixed(2)} (true: ${results.trueCorr.toFixed(2)})`}
+          <NumberField
+            label="missingness fraction"
+            value={values.missingRate}
+            onChange={(v) => set({ missingRate: v })}
+            min={0.1}
+            max={0.6}
+            step={0.05}
           />
-          <Readout label="complete cases" value={`${results.nObs} / ${SAMPLE_SIZE}`} />
-          <Readout label="imputed values" value={`${results.nMis}`} />
+          <NumberField
+            label="sample seed"
+            value={values.seed}
+            onChange={(v) => set({ seed: v })}
+            min={1}
+            max={20}
+            integer
+          />
         </>
       }
+      readouts={[
+        { label: 'imputed variance Var(Y)', value: `${results.varImpY.toFixed(2)} (${varRatio.toFixed(0)}% of true)` },
+        {
+          label: 'correlation Corr(X, Y)',
+          value: `${results.corrImp.toFixed(2)} (true: ${results.trueCorr.toFixed(2)})`,
+        },
+        { label: 'complete cases', value: `${results.nObs} / ${SAMPLE_SIZE}` },
+        { label: 'imputed values', value: `${results.nMis}` },
+      ]}
     >
-      <Plot x={xAxis} y={yAxis} title="Single imputation points and reference geometry">
-        <Points name="observed data points" x={results.obsX} y={results.obsY} slot={0} size={5} />
-        <Points name="imputed values (synthetic)" x={results.misX} y={results.impYValues} slot={1} size={5} />
-        {state.method === 'mean' && (
-          <Curve name="unconditional mean level" x={results.curveX} y={results.meanLine} slot={1} dashed width={2} />
-        )}
-        {(state.method === 'deterministic' || state.method === 'stochastic') && (
-          <Curve
-            name="fitted regression line"
-            x={results.curveX}
-            y={results.regressionLine}
-            slot={2}
-            dashed
-            width={2}
-          />
-        )}
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

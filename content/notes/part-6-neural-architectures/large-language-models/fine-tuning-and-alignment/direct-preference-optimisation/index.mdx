@@ -3,13 +3,13 @@ title: Direct preference optimisation
 kind: concept
 summary: 'DPO fine-tunes a language model on preference pairs with the loss $-\log\sigma(\beta\log\frac{\pi_{\thetavec}(y_w)}{\pi_{\text{ref}}(y_w)} - \beta\log\frac{\pi_{\thetavec}(y_l)}{\pi_{\text{ref}}(y_l)})$. It solves the KL-regularised RLHF objective without a reward model or sampling, because the policy''s log-ratio to the reference is an implicit reward.'
 tags: [language-models, alignment, preference-learning, fine-tuning, worked-example]
-aliases: [DPO, direct preference optimization, implicit reward, IPO, KTO, ORPO, SimPO, online DPO, iterative DPO, DPOTrainer]
+aliases: [DPO, direct preference optimization, implicit reward, DPOTrainer]
 requires: [kullback-leibler-divergence, logistic-regression, autoregressive-transformer-language-model]
 partOf: [adapting-pretrained-language-models]
-related: [reward-models, reinforcement-learning-from-human-feedback, instruction-tuning-and-alignment, trust-region-and-proximal-policy-optimisation]
-references: [vonwerra2020, rafailov2023, azar2024, ethayarajh2024, hong2024orpo, meng2024simpo, razin2025, pal2024smaug, pang2024irpo, xu2024dpoppo, ivison2024, tajwar2024, xiong2024iterative, guo2024oaif, rafailov2024overoptimisation, tunstall2023, hf2026trldpo, hf2026trlkto]
+related: [preference-optimisation-variants, reward-models, reward-model-overoptimisation, reinforcement-learning-from-human-feedback, instruction-tuning-and-alignment, trust-region-and-proximal-policy-optimisation]
+references: [rafailov2023, ethayarajh2024, meng2024simpo, razin2025, pal2024smaug, pang2024irpo, xu2024dpoppo, ivison2024, tajwar2024, rafailov2024overoptimisation, tunstall2023, hf2026trldpo]
 status: draft
-updated: 2026-10-07
+updated: 2026-12-05
 ---
 
 import { LikelihoodDisplacement } from './LikelihoodDisplacement'
@@ -199,113 +199,12 @@ Remedies act on the missing pressure on $y_w$:
 
 ## Variants
 
-Each variant changes one assumption of DPO. All are available in TRL <Cite id="vonwerra2020" />.
-
-| Method | Data | Reference model | Main change | TRL |
-| --- | --- | --- | --- | --- |
-| DPO | pairs | yes | the baseline | `DPOTrainer` |
-| <Gloss name="ipo" /> | pairs | yes | squared loss to a finite target margin | `DPOTrainer`, `loss_type="ipo"` |
-| <Gloss name="kto" /> | single responses labelled good or bad | yes | prospect-theory value of each response | `KTOTrainer` |
-| <Gloss name="orpo" /> | pairs | no | odds-ratio term added to the SFT loss | `trl.experimental.orpo` |
-| <Gloss name="simpo" /> | pairs | no | mean per-token log-probability, target margin | `trl.experimental.cpo`, `loss_type="simpo"` |
-| Online DPO | prompts and a judge | yes | pairs sampled from the current policy | `trl.experimental.online_dpo` |
-
-### Identity preference optimisation
-
-**Why.** Bradley–Terry turns a preference probability $p$ into a reward difference $\log(p/(1 - p))$, which is
-infinite when $p = 1$. A pair preferred every time it was labelled, which is the usual case when each pair has one
-label, therefore drives the optimal policy to $\pi(y_l \mid x) = 0$ whatever $\beta$ is. The KL penalty stops
-regularising exactly when the data are most deterministic, and a small sample makes an empirical $p = 1$ likely even
-when the true $p$ is 0.8 <Cite id="azar2024" />.
-
-**Objective.** With
-$h_{\thetavec} = \log\frac{\pi_{\thetavec}(y_w \mid x)\,\pi_{\text{ref}}(y_l \mid x)}{\pi_{\thetavec}(y_l \mid x)\,\pi_{\text{ref}}(y_w \mid x)}$,
-the difference of log-ratios, IPO minimises
-
-$$
-L_{\text{IPO}}(\thetavec) = \expect\brack{\paren{h_{\thetavec} - \frac{1}{2\tau}}^2}.
-$$
-
-The loss regresses the gap onto the finite target $1/(2\tau)$, so a perfectly separated pair stops being pushed once
-its gap reaches the target <Cite id="azar2024" />. In TRL, `beta` plays the role of $\tau$ <Cite id="hf2026trldpo" />.
-
-### Kahneman–Tversky optimisation
-
-**Why.** Pairs are expensive. Thumbs-up and thumbs-down labels on single responses are cheap and plentiful. Prospect
-theory describes how people value an outcome relative to a reference point, with losses weighing more than gains.
-Ethayarajh et al. built a loss on that value function <Cite id="ethayarajh2024" />.
-
-**Objective.** Each example is a prompt, a response and a label. With $r_{\thetavec}(x, y) = \log(\pi_{\thetavec}(y
-\mid x)/\pi_{\text{ref}}(y \mid x))$ and a reference point $z_0$, an estimate of
-$\KL(\pi_{\thetavec} \,\|\, \pi_{\text{ref}})$ from mismatched prompt and response pairs in the batch that is not
-differentiated,
-
-$$
-v(x, y) = \begin{cases}\lambda_D\,\sigma\paren{\beta\,(r_{\thetavec}(x, y) - z_0)} & y \text{ desirable,} \\ \lambda_U\,\sigma\paren{\beta\,(z_0 - r_{\thetavec}(x, y))} & y \text{ undesirable,}\end{cases}
-\qquad L_{\text{KTO}} = \expect\brack{\lambda_y - v(x, y)},
-$$
-
-where $\lambda_y$ is $\lambda_D$ or $\lambda_U$ according to the label <Cite id="ethayarajh2024" />. A desirable
-response gains value when its log-ratio exceeds the policy's average divergence, and an undesirable one when its
-log-ratio falls below it.
-
-**Practice.** KTO matched or exceeded pairwise methods such as DPO at scales from 1 to 30 billion parameters. It matched
-DPO with up to 90% fewer desirable examples <Cite id="ethayarajh2024" />. With $n_D$ desirable and $n_U$ undesirable
-examples, set the weights so that $\lambda_D n_D/(\lambda_U n_U)$ lies between 1 and 4/3. The KL estimate needs at least
-4 examples per device step, and for $\beta = 0.1$ the learning rate should not exceed $10^{-6}$
-<Cite id="hf2026trlkto" />.
-
-### Odds ratio preference optimisation
-
-**Why.** Supervised fine-tuning on chosen responses also raises the probability of similar rejected responses, because
-it has no term that pushes them down. Hong et al. observed rejected responses reaching higher log-probabilities than
-chosen ones during SFT. ORPO adds a small penalty for the rejected style to the SFT loss, in one stage and without a
-reference model <Cite id="hong2024orpo" />.
-
-**Objective.** Let $P_{\thetavec}(y \mid x) = \exp\paren{\frac{1}{T}\sum_{t=1}^{T}\log\pi_{\thetavec}(y_t \mid x,
-y_{<t})}$ be the geometric-mean token probability and
-$\operatorname{odds}_{\thetavec}(y \mid x) = P_{\thetavec}(y \mid x)/(1 - P_{\thetavec}(y \mid x))$. Then
-
-$$
-L_{\text{ORPO}} = \expect\brack{L_{\text{SFT}}(x, y_w) - \lambda\log\sigma\paren{\log\frac{\operatorname{odds}_{\thetavec}(y_w \mid x)}{\operatorname{odds}_{\thetavec}(y_l \mid x)}}},
-$$
-
-with $L_{\text{SFT}}$ the negative mean log-likelihood of $y_w$ and $\lambda$ between 0.1 and 0.25 in the paper's
-experiments <Cite id="hong2024orpo" />. In TRL's `ORPOTrainer`, the argument `beta` is $\lambda$
-<Cite id="vonwerra2020" />.
-
-### Simple preference optimisation
-
-**Why.** DPO's implicit reward is a sum of log-ratios over tokens, while generation favours responses with a high
-average log-probability per token. A response can have the higher DPO reward and the lower average likelihood, and the
-summed reward can be raised by length. SimPO uses the average log-probability itself as the reward. It needs no
-reference model, which saves memory and compute <Cite id="meng2024simpo" />.
-
-**Objective.**
-
-$$
-L_{\text{SimPO}} = -\expect\brack{\log\sigma\paren{\frac{\beta}{\abs{y_w}}\log\pi_{\thetavec}(y_w \mid x) - \frac{\beta}{\abs{y_l}}\log\pi_{\thetavec}(y_l \mid x) - \gamma}},
-$$
-
-where $\abs{y}$ is the number of tokens and $\gamma > 0$ is a target reward margin. The authors recommend $\beta$
-between 2.0 and 2.5 and $\gamma$ between 0.5 and 1.5. Removing the length normalisation biased the model towards long,
-lower-quality responses. SimPO outperformed DPO by up to 6.4 points on AlpacaEval 2 and 7.5 points on Arena-Hard.
-Without a KL term, it relies on a small learning rate and diverse preference data to stay close to the starting model
-<Cite id="meng2024simpo" />.
-
-### Online and iterative DPO
-
-**Why.** Offline pairs are usually generated by other models, and the policy drifts from them as it trains. The data
-are off-policy from the first step <Cite id="guo2024oaif" />.
-
-**Method.** Sample two or more responses per prompt from the current policy, label them with a reward model or a
-language-model judge, and take a DPO step on the fresh pairs. Guo et al. sampled two responses from the current model at
-every iteration and asked a language model which was better. In human evaluation this beat both offline direct alignment
-and RLHF <Cite id="guo2024oaif" />. Xiong et al. analysed the KL-regularised problem and derived an iterative DPO that
-alternates sampling and DPO training, with finite-sample guarantees <Cite id="xiong2024iterative" />. Pang et al. ran
-iterations of DPO with the added negative log-likelihood term on pairs of correct and incorrect chains of thought, and
-raised Llama-2-70B-Chat's GSM8K accuracy from 55.6% to 81.6% <Cite id="pang2024irpo" />. TRL's `OnlineDPOTrainer` takes
-prompts and one or more reward functions or reward models <Cite id="vonwerra2020" />.
+Variants of DPO each change one of its assumptions. <Gloss name="ipo" />, conservative DPO and SLiC bound the margin to
+which a pair is pushed. <Gloss name="kto" /> learns from single responses labelled good or bad instead of pairs.
+<Gloss name="simpo" /> and <Gloss name="orpo" /> drop the reference model, and SimPO normalises the reward by length.
+Online and iterative DPO sample fresh pairs from the current policy during training.
+<NoteLink to="preference-optimisation-variants">Preference optimisation variants</NoteLink> derives each loss and trains
+them on the toy policy of the figure above.
 
 ## Evidence: DPO compared with PPO
 
@@ -370,8 +269,9 @@ the pair has almost no effect.
 an implicit reward of 0.4. A 40-token response needs a per-token log-ratio of 0.1 nats, ten times larger, to earn the
 same reward.
 
-**IPO target.** With $\tau = 0.1$, IPO drives the difference of log-ratios of every pair towards $1/(2 \times 0.1) = 5$
-nats and no further.
+**IPO target.** <Gloss name="ipo" /> regresses the difference of log-ratios onto a finite target $1/(2\tau)$, with
+$\tau > 0$ its regularisation strength. With $\tau = 0.1$ it drives every pair towards $1/(2 \times 0.1) = 5$ nats and
+no further.
 
 ## Assumptions
 

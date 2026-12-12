@@ -1,4 +1,4 @@
-import { Readout, formatNumber } from 'aifn-render'
+import { formatNumber } from 'omai-render/theme'
 import { ConstrainedExplorer, type ConstrainedProblem } from './ConstrainedExplorer'
 
 const DEG = Math.PI / 180
@@ -32,14 +32,14 @@ export function SeveralStationaryPoints() {
       tSymbol="θ"
       fLabel="f"
       formatT={(v) => `${formatNumber(v)}°`}
-      readout={({ stationary }) => (
-        <Readout
-          label="f at the stationary points"
-          value={stationary
+      readout={({ stationary }) => [
+        {
+          label: 'f at the stationary points',
+          value: stationary
             .map((s) => `${formatNumber(Math.abs(s.value) < 1e-9 ? 0 : s.value)} (${s.kind})`)
-            .join(', ')}
-        />
-      )}
+            .join(', '),
+        },
+      ]}
     />
   )
 }

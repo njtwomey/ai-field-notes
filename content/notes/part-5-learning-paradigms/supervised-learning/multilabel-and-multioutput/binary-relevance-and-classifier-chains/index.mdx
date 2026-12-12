@@ -5,24 +5,200 @@ summary: 'Binary relevance trains one independent binary classifier per label. A
 tags: [classification, multi-label, reductions, worked-example]
 aliases: ['binary relevance', 'classifier chain', 'ensemble of classifier chains', 'probabilistic classifier chain']
 requires: [multilabel-and-multioutput-prediction, logistic-regression]
-related: [one-versus-rest, label-powerset-and-label-correlation, multilabel-evaluation]
-references: []
-status: stub
-updated: 2026-10-17
+partOf: [multilabel-and-multioutput-prediction]
+related: [one-versus-rest, label-powerset-and-label-correlation, multilabel-evaluation, multioutput-regression, stacking]
+references: [tsoumakas2007, read2011classifier, dembczynski2010bayes, dembczynski2012label, zhang2014review, madjarov2012extensive]
+status: draft
+updated: 2026-12-05
 ---
 
+import { ChainOrder } from './ChainOrder'
+
 <Definition>
-To be written.
+**Binary relevance** reduces multilabel classification with $L$ labels to $L$ independent binary problems: classifier
+$j$ learns to predict label $j$ from the input $\xvec$ alone, and the predicted label set collects the $L$ answers
+<Cite id="tsoumakas2007" />. A **classifier chain** orders the labels and trains classifier $j$ on $\xvec$ together with
+the labels that come before it in the order; at prediction time the chain feeds each classifier's output to the
+classifiers after it <Cite id="read2011classifier" />. Binary relevance models each label's marginal probability; a
+chain models the joint distribution of the labels through the product rule, at the cost of depending on the order.
 </Definition>
 
 ## Problem
 
+A multilabel example has an input $\xvec \in \reals^d$ and a label vector $\yvec = (y_1, \dots, y_L) \in \{0, 1\}^L$,
+with $y_j = 1$ when label $j$ applies. A news article can be about politics and economics at once; an image can contain
+a dog, a person and a car. The task is to predict the whole vector from $\xvec$. The overview
+<NoteLink to="multilabel-and-multioutput-prediction">multilabel and multioutput prediction</NoteLink> sets out the
+family of methods.
+
+The simplest approach reuses a binary classifier $L$ times. That is binary relevance. It has the shape of
+<NoteLink to="one-versus-rest">one-versus-rest</NoteLink>, one classifier per label against the rest, but the two differ
+in how the outputs are combined. One-versus-rest picks the single best class by argmax. Binary relevance keeps every
+label whose classifier says yes, so a prediction can contain any number of labels.
+
+Binary relevance ignores the labels' dependence on each other. Labels in real data are correlated: "beach" makes "sea"
+likely, "football" makes "basketball" unlikely in the same news item. When the classifiers are trained independently,
+each one sees only $\xvec$, and the predicted set can combine labels that never occur together. Classifier chains are
+the smallest change to binary relevance that lets later labels see earlier ones.
+
 ## Mechanism
+
+**Two kinds of dependence.** Labels can be dependent in two senses <Cite id="dembczynski2012label" />. *Marginal*
+dependence means $P(\yvec) \ne \prod_j P(y_j)$: labels co-occur more or less often than chance across the whole data
+set. *Conditional* dependence means $P(\yvec \mid \xvec) \ne \prod_j P(y_j \mid \xvec)$: even after the input is known,
+the labels still inform each other. Binary relevance assumes conditional independence. Marginal dependence alone does
+not hurt it, because a shared cause in $\xvec$ is seen by every classifier. Conditional dependence does, when the loss
+scores the label set as a whole.
+
+**Binary relevance.** For $j = 1, \dots, L$, train a probabilistic binary classifier
+$\hat p_j(\xvec) \approx P(y_j = 1 \mid \xvec)$ on the pairs $(\xvec_i, y_{ij})$, $i = 1, \dots, n$. Predict
+$\hat y_j = \indicator\brack{\hat p_j(\xvec) \ge \tfrac12}$ for every $j$. The implied
+joint model is the product of the marginals,
+
+$$
+\hat P_{\text{BR}}(\yvec \mid \xvec) = \prod_{j=1}^{L} \hat p_j(\xvec)^{y_j}\,\paren{1 - \hat p_j(\xvec)}^{1 - y_j}.
+$$
+
+Thresholding each $\hat p_j$ at one half maximises each factor separately, so it returns the mode of this product. The
+rule minimises the expected Hamming loss exactly: the Hamming loss is a sum of per-label 0–1 losses, and each term is
+minimised by its own marginal's mode <Cite id="dembczynski2012label" />.
+
+**Classifier chain.** Fix an order of the labels; take it to be $1, 2, \dots, L$ after renaming. The product rule
+factorises any joint distribution as
+
+$$
+P(\yvec \mid \xvec) = \prod_{j=1}^{L} P(y_j \mid \xvec, y_1, \dots, y_{j-1}).
+$$
+
+The chain fits one binary classifier per factor. Classifier $j$ is trained on the augmented inputs
+$(\xvec_i, y_{i1}, \dots, y_{i,j-1})$, the input followed by the true earlier labels, with target $y_{ij}$
+<Cite id="read2011classifier" />. Training uses the true labels, so the $L$ fits are still independent and can run in
+parallel. At prediction time the true earlier labels are unknown. The chain runs in order: $\hat y_1$ from $\xvec$, then
+$\hat y_2$ from $(\xvec, \hat y_1)$, and so on, each classifier taking the earlier predictions in place of the true
+labels.
+
+**What the chain computes.** With a perfect model of each factor, the product of the factors is the true joint
+distribution, whatever the order. The greedy pass does not find the joint mode, though: it takes the most probable $y_1$
+first and never revisits it. The probabilistic classifier chain evaluates the product for every label vector and returns
+the vector with the largest product, which is the Bayes decision for the subset 0–1 loss
+<Cite id="dembczynski2010bayes" />. Exhaustive search costs $2^L$ products, so it is used for small $L$;
+<NoteLink to="beam-search">beam search</NoteLink> over the chain is the usual approximation.
+
+**Order dependence.** Each factor $P(y_j \mid \xvec, y_{<j})$ is fitted by a model of limited capacity, such as
+<NoteLink to="logistic-regression">logistic regression</NoteLink>. Some factors are easy for that model in one order and
+hard in another. In the figure below, label 3 is the AND of labels 1 and 2. Given labels 1 and 2 as inputs, a linear
+classifier learns the AND exactly. Given only $\xvec$, it must approximate a quadrant with a straight line. The order
+also decides which errors propagate: a mistake on an early label is an input to every later classifier.
+
+**Ensemble of classifier chains.** Read et al. average out the order by training $m$ chains with random orders and
+combining their outputs <Cite id="read2011classifier" />. The original method trains each chain on a bootstrap sample
+and averages the chains' 0/1 votes per label; averaging the chains' probabilities, as in the figure, is the common
+variant. Ten to fifty chains is the usual range. The averaged output is a vector of per-label scores again, so the
+ensemble returns to thresholding marginals: it gains from the chains' better factors but no longer produces one coherent
+joint prediction.
 
 ## Worked example
 
+Three labels on inputs $\xvec = (x_1, x_2, x_3)$. Label 1 fires when $x_1$ plus noise is positive, label 2 when $x_2$
+plus noise is positive, and label 3 is the AND of labels 1 and 2. Logistic regression fitted to 400 such rows gives,
+rounded and with the small $x_3$ terms dropped, the log-odds
+
+$$
+\begin{aligned}
+f_1 &= 3.5\,x_1, \qquad f_2 = 3.6\,x_2 - 0.2, \\
+f_3^{\text{BR}} &= 1.5\,x_1 + 1.6\,x_2 - 1.9, \\
+f_3^{\text{chain}} &= 0.7\,x_1 + 0.7\,x_2 + 7.2\,y_1 + 7.2\,y_2 - 11.6.
+\end{aligned}
+$$
+
+Binary relevance uses $f_1$, $f_2$ and $f_3^{\text{BR}}$. The chain in the order $1 \to 2 \to 3$ uses $f_1$, $f_2$ and
+$f_3^{\text{chain}}$. The chain's label-3 model puts weight 7.2 on each earlier label and an intercept of $-11.6$, so
+its log-odds are positive only when both earlier labels are 1: it has learnt the AND. Each probability below is
+$\sigma(f) = 1/(1 + e^{-f})$.
+
+**Input a,** $\xvec = (0.2, 0.2, 0)$.
+
+1. $f_1 = 0.70$, $\sigma = 0.668$, so $\hat y_1 = 1$.
+2. $f_2 = 0.52$, $\sigma = 0.627$, so $\hat y_2 = 1$.
+3. Binary relevance: $f_3^{\text{BR}} = 0.30 + 0.32 - 1.9 = -1.28$, $\sigma = 0.218$, so $\hat y_3 = 0$. The predicted
+   set is $\{1, 2\}$.
+4. Chain: $f_3^{\text{chain}} = 0.14 + 0.14 + 7.2 + 7.2 - 11.6 = 3.08$, $\sigma = 0.956$, so $\hat y_3 = 1$. The
+   predicted set is $\{1, 2, 3\}$.
+
+The set $\{1, 2\}$ cannot occur in this data, since labels 1 and 2 together imply label 3. Binary relevance predicts it
+because its label-3 classifier sees only that $\xvec$ is near the corner of the quadrant.
+
+**Input b,** $\xvec = (1.5, -0.1, 0)$.
+
+1. $f_1 = 5.25$, $\sigma = 0.995$, so $\hat y_1 = 1$.
+2. $f_2 = -0.56$, $\sigma = 0.364$, so $\hat y_2 = 0$.
+3. Binary relevance: $f_3^{\text{BR}} = 2.25 - 0.16 - 1.9 = 0.19$, $\sigma = 0.547$, so $\hat y_3 = 1$. The predicted
+   set is $\{1, 3\}$, again impossible.
+4. Chain: $f_3^{\text{chain}} = 1.05 - 0.07 + 7.2 - 11.6 = -3.42$, $\sigma = 0.032$, so $\hat y_3 = 0$. The predicted
+   set is $\{1\}$.
+
+**The joint view.** For input a the probabilistic chain gives $P(1, 1, 1) = 0.668 \times 0.627 \times 0.956 = 0.400$ and
+$P(1, 1, 0) = 0.668 \times 0.627 \times 0.044 = 0.018$. The product of binary relevance's marginals gives the opposite
+ranking: $0.668 \times 0.627 \times 0.782 = 0.328$ for $(1, 1, 0)$ and $0.668 \times 0.627 \times 0.218 = 0.091$ for
+$(1, 1, 1)$.
+
+## Interactive: chain order and label dependence
+
+<ChainOrder />
+
+The dependence field sets the share of rows on which label 3 is the AND of labels 1 and 2; on the other rows label 3 is
+a fourth, independent threshold on $x_3$. At dependence 0 the labels are conditionally independent, and every method
+scores within about 0.01 of the others. At dependence 1, with 400 training rows, binary relevance reaches a subset
+accuracy of about 0.62, the chains that predict label 3 last about 0.69, the chains that predict it first about 0.65,
+and the ensemble of all six orders about 0.67. The Hamming loss moves much less than subset accuracy, as the
+decomposition above predicts. Between the two ends label 3 is harder for every method, because it follows one of two
+rules and the input does not say which.
+
 ## Cost
+
+A chain trains $L$ binary classifiers, the same number as binary relevance. Classifier $j$ has $d + j - 1$ inputs
+instead of $d$, so the chain's total input width grows by $L(L - 1)/2$ features over binary relevance; for a linear base
+learner this is negligible unless $L$ is in the hundreds. Training parallelises across labels because it uses the true
+earlier labels. Prediction is sequential in $L$ for a chain and parallel for binary relevance.
+
+An ensemble of $m$ chains costs $m$ times one chain. Exhaustive inference in a probabilistic classifier chain costs
+$2^L$ evaluations of the $L$ classifiers. Beam search with width $b$ costs about $bL$ evaluations and finds the joint
+mode in most practical cases.
 
 ## Trade-offs
 
+**Which loss.** Binary relevance is Bayes-optimal for the Hamming loss when its marginals are right, so a chain can
+improve Hamming loss only through better-fitted marginals. A chain aims at the joint distribution and helps most on
+subset accuracy and on example-based measures that score a set as a whole <Cite id="dembczynski2012label" />. The choice
+of method follows the metric; the note <NoteLink to="multilabel-evaluation">evaluating multilabel classifiers</NoteLink>
+sets out what each metric rewards.
+
+**Against the label powerset.** The <NoteLink to="label-powerset-and-label-correlation">label powerset</NoteLink> models
+the joint distribution with one multiclass classifier over observed label combinations. It has no order and no error
+propagation, but it cannot predict an unseen combination and its classes thin out as $L$ grows. A chain keeps $L$ binary
+problems, each with all $n$ training rows, and can output any of the $2^L$ vectors.
+
+**In comparisons.** Large benchmark studies over many data sets and metrics find that the ranking of multilabel methods
+changes with the metric, and that binary relevance and classifier chains with a well-tuned base learner remain
+competitive with more elaborate methods <Cite id="madjarov2012extensive" />. On large label sets binary relevance is
+often the default because it scales linearly in $L$ and parallelises <Cite id="zhang2014review" />.
+
+**Stacking.** A related idea, two-stage stacking, trains binary relevance, then trains a second classifier per label on
+$\xvec$ together with all first-stage outputs. It uses every other label rather than only the earlier ones, has no
+order, and is a form of <NoteLink to="stacking">stacking</NoteLink>.
+
 ## Pitfalls
+
+- **Training on true labels, predicting on predicted ones.** A chain is trained with the true earlier labels and tested
+  with its own predictions. When early classifiers are weak, later classifiers receive inputs they never saw in
+  training. Training on out-of-fold predictions of the earlier labels instead of the true ones reduces this mismatch.
+- **One fixed order.** A single chain's accuracy varies with the order, and the best order is not known in advance. With
+  $L$ labels there are $L!$ orders. Use an ensemble of random orders, or order the labels so that the easiest ones come
+  first.
+- **Long chains.** Errors compound along the chain. For large $L$, binary relevance, or chains over small groups of
+  related labels, is safer.
+- **Thresholds.** The cut at one half is optimal for the Hamming loss only. For $F_1$-type metrics a lower per-label
+  threshold is usually better, especially for rare labels; tune it on validation data (see
+  <NoteLink to="threshold-moving">threshold moving</NoteLink>).
+- **Calling it one-versus-rest.** Libraries often implement binary relevance with the same wrapper as one-versus-rest,
+  which takes the argmax and returns one label. Check that the multilabel version thresholds each label.

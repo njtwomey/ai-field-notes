@@ -1,26 +1,207 @@
 ---
 title: 'Koopman operator learning'
 kind: concept
-summary: 'The Koopman operator advances observables $g(\xvec)$ of a nonlinear system linearly in time. Dynamic mode decomposition fits a finite linear approximation from snapshot pairs by a truncated SVD; deep Koopman networks also learn the observables.'
-tags: [scientific-machine-learning, differential-equations, linear-algebra]
-aliases: ['Koopman operator', 'dynamic mode decomposition', 'DMD', 'deep Koopman network', 'extended DMD']
+summary: 'The Koopman operator advances any observable $g(\xvec)$ of a nonlinear system linearly in time. Dynamic mode decomposition fits a finite linear approximation from snapshot pairs; extended DMD fits it on a dictionary of observables, and deep Koopman networks learn the observables.'
+tags: [scientific-machine-learning, differential-equations, linear-algebra, worked-example]
+aliases: ['Koopman operator', 'dynamic mode decomposition', 'DMD', 'deep Koopman network', 'extended DMD', 'EDMD']
 requires: [linear-systems-and-the-matrix-exponential, singular-value-decomposition]
-related: [sparse-identification-of-nonlinear-dynamics, principal-component-analysis]
-references: []
-status: stub
-updated: 2026-10-17
+related:
+  [
+    sparse-identification-of-nonlinear-dynamics,
+    principal-component-analysis,
+    eigendecomposition,
+    autoencoder,
+    neural-ordinary-differential-equations,
+  ]
+references:
+  [
+    koopman1931,
+    schmid2010dmd,
+    tu2014dmd,
+    williams2015edmd,
+    brunton2016koopman,
+    lusch2018deepkoopman,
+    brunton2022koopman,
+  ]
+status: draft
+updated: 2026-12-05
 ---
 
+import { KoopmanLift } from './KoopmanLift'
+
 <Definition>
-To be written.
+The **Koopman operator** $\Kcal^t$ of a dynamical system acts on observables, scalar functions $g$ of the state, by
+composition with the flow: $(\Kcal^t g)(\xvec) = g(F^t(\xvec))$, where $F^t$ maps a state $\xvec \in \reals^n$ to the
+state $t$ time units later. $\Kcal^t$ is linear even when the dynamics are not. **Koopman operator learning**
+approximates $\Kcal^t$ from data by a matrix acting on a finite set of observables, chosen by hand or learned by a
+neural network <Cite id="koopman1931" /> <Cite id="brunton2022koopman" />.
 </Definition>
 
 ## Intuition
 
+A nonlinear system $\dot\xvec = \fvec(\xvec)$ has no closed-form solution by a matrix exponential. Measuring the state
+in other coordinates can make it linear. If functions $\phi_1(\xvec), \dots, \phi_k(\xvec)$ each evolve as
+$\phi_j(\xvec(t)) = e^{\omega_j t}\phi_j(\xvec(0))$, the system is linear in those coordinates, and any observable built
+from them is predicted by exponentials. These functions are the **Koopman eigenfunctions**, and the rates $\omega_j$ are
+the **Koopman eigenvalues**.
+
+Linearity costs dimension. $\Kcal^t$ acts on a space of functions, which is infinite-dimensional. Learning it means
+finding a finite set of observables whose span the dynamics map into itself, a **Koopman-invariant subspace**, or a good
+approximation to one. On such a subspace the operator is a matrix, and the tools of
+<NoteLink to="linear-systems-and-the-matrix-exponential">linear systems</NoteLink> apply: eigenvalues give decay rates
+and frequencies, eigenvectors give spatial patterns called modes, and prediction is a matrix power.
+
+Koopman introduced the operator in 1931 for Hamiltonian systems <Cite id="koopman1931" />. Dynamic mode decomposition,
+introduced for fluid flows <Cite id="schmid2010dmd" />, became the standard way to approximate it from data
+<Cite id="tu2014dmd" />.
+
 ## Details
 
-## Worked example
+**Eigenfunctions.** Along a trajectory, an observable changes at the rate
+$\tfrac{d}{dt} g(\xvec(t)) = \nabla g(\xvec) \cdot \fvec(\xvec)$. An eigenfunction $\phi$ with eigenvalue $\omega$
+satisfies $\nabla\phi(\xvec) \cdot \fvec(\xvec) = \omega\,\phi(\xvec)$, so that
+$\phi(\xvec(t)) = e^{\omega t}\phi(\xvec(0))$. A product of eigenfunctions is an eigenfunction: if $\phi_a$ and $\phi_b$
+have eigenvalues $\omega_a$ and $\omega_b$, then $\phi_a^n\phi_b^m$ has eigenvalue $n\omega_a + m\omega_b$. A system
+with two state variables therefore already has infinitely many Koopman eigenvalues.
+
+**The state as observables.** <Gloss name="dmd" /> fits the best linear map between consecutive snapshots of the state.
+The snapshots $\xvec_0, \dots, \xvec_m \in \reals^n$, taken $\Delta t$ apart, form two $n \times m$ matrices
+
+$$
+\Xmat = [\xvec_0, \dots, \xvec_{m-1}], \qquad \Xmat' = [\xvec_1, \dots, \xvec_m].
+$$
+
+The least-squares map with $\Xmat' \approx \Amat\Xmat$ is $\Amat = \Xmat'\Xmat^{+}$, where $\Xmat^{+}$ is the
+pseudo-inverse. When $n$ is large, as for a fluid field with millions of grid points, $\Amat$ is never formed. The
+<NoteLink to="singular-value-decomposition">singular value decomposition</NoteLink> truncated to rank $r$,
+$\Xmat \approx \Umat_r\Sigmamat_r\Vmat_r\transpose$, gives the $r \times r$ matrix
+
+$$
+\tilde\Amat = \Umat_r\transpose\Xmat'\Vmat_r\Sigmamat_r^{-1},
+$$
+
+the projection of $\Amat$ onto the leading $r$ left singular vectors. If $\tilde\Amat\wvec = \nu\wvec$ with
+$\nu \neq 0$, the **exact DMD mode** $\Xmat'\Vmat_r\Sigmamat_r^{-1}\wvec$ is an eigenvector with eigenvalue $\nu$ of the
+rank-$r$ approximation $\Xmat'\Vmat_r\Sigmamat_r^{-1}\Umat_r\transpose$ of $\Amat$ <Cite id="tu2014dmd" />. With the
+modes as the columns of $\Phimat$, the eigenvalues on the diagonal of $\Lambdamat$ and amplitudes $\bvec$ that reproduce
+$\xvec_0$, the model predicts $\xvec_k \approx \Phimat\Lambdamat^k\bvec$. A discrete eigenvalue $\nu$ corresponds to the
+continuous rate $\omega = \log(\nu)/\Delta t$: its real part is a growth or decay rate, its imaginary part an angular
+frequency. Tu and colleagues defined DMD as the eigendecomposition of this approximating operator, which extends it to
+snapshot pairs that need not come from one sequence <Cite id="tu2014dmd" />.
+
+DMD uses the coordinates $x_1, \dots, x_n$ of the state as observables, so it approximates the Koopman operator on their
+span. That span is invariant for linear dynamics only. For a nonlinear system, DMD returns the linear model that best
+matches the data, and its eigenvalues mix the true ones.
+
+**Extended DMD.** Extended DMD replaces the state by a dictionary of $k$ observables
+$\psivec(\xvec) = (\psi_1(\xvec), \dots, \psi_k(\xvec))$, such as monomials or radial basis functions
+<Cite id="williams2015edmd" />. Snapshot pairs $(\xvec_i, \yvec_i)$ with $\yvec_i = F^{\Delta t}(\xvec_i)$ are stacked
+as the rows $\psivec(\xvec_i)$ of $\Psimat_X$ and $\psivec(\yvec_i)$ of $\Psimat_Y$, both $m \times k$. The Koopman
+matrix is the least-squares solution
+
+$$
+\Kmat = \Psimat_X^{+}\Psimat_Y, \quad \text{the minimiser of } \norm{\Psimat_Y - \Psimat_X\Kmat}_F^2 .
+$$
+
+$\Kmat$ is $k \times k$. A right eigenvector $\xivec$ of $\Kmat$ with eigenvalue $\nu$ gives an approximate
+eigenfunction $\phi(\xvec) = \psivec(\xvec)\xivec$, because
+$\phi(\yvec) = \psivec(\yvec)\xivec \approx \psivec(\xvec)\Kmat\xivec = \nu\phi(\xvec)$. When the dictionary spans an
+invariant subspace, $\Kmat$ is exact on it. When it does not, $\Kmat$ is a least-squares projection of the operator onto
+the span, and some of its eigenvalues belong to the projection, not to the operator. DMD is extended DMD with the
+dictionary $\psivec(\xvec) = \xvec$.
+
+**Deep Koopman networks.** A dictionary chosen by hand fails when the right observables are unknown. Lusch, Kutz and
+Brunton train an <NoteLink to="autoencoder">autoencoder</NoteLink> whose encoder maps the state to a few latent
+coordinates, a matrix advances those coordinates linearly, and the decoder maps them back to the state
+<Cite id="lusch2018deepkoopman" />. The loss combines reconstruction of the state,
+linear prediction in the latent coordinates, and prediction of the state
+several steps ahead. A pendulum has a **continuous spectrum**: its oscillation frequency depends on the amplitude, so no
+finite set of eigenfunctions with fixed eigenvalues covers every energy. Their network handles this with an auxiliary
+network that outputs the eigenvalues as a function of the latent coordinates <Cite id="lusch2018deepkoopman" />.
+
+**Cost.** DMD costs one thin SVD of the $n \times m$ snapshot matrix, $O(nm^2)$ operations when $n \gg m$, and the
+eigendecomposition of an $r \times r$ matrix. Extended DMD costs $O(mk^2)$ for the least squares and $O(k^3)$ for the
+eigendecomposition. In the figure below, extended DMD on 1000 snapshot pairs with ten monomials takes about 30 ms.
+
+<KoopmanLift />
+
+With the defaults ($\mu = -0.05$, $\lambda = -1$, $\Delta t = 0.1$, no noise), plain DMD learns the rates $-0.050$ and
+$-0.536$. The first equals $\mu$. The second falls between $\lambda = -1$ and the rate $2\mu = -0.1$ of the term $x_1^2$
+that drives $x_2$, which a linear map on $(x_1, x_2)$ cannot represent. From the start $(1.5, -1)$, DMD predicts
+$x_2 = -0.99$ at $t = 10$ where the truth is $0.92$. The dictionary $(x_1, x_2, x_1^2)$ learns the rates $-0.050$,
+$-0.100$ and $-1.000$ and predicts the trajectory to rounding error. The monomials up to degree 2 contain the same
+invariant subspace and also predict exactly, but they add observables such as $x_1x_2$ and $x_2^2$ whose derivatives
+leave the span, and their eigenvalues $-0.73$ and $-1.53$ belong to the projection. With noise $\sigma = 0.02$, the
+three rates of the dictionary $(x_1, x_2, x_1^2)$ become $-0.061$, $-0.141$ and $-1.075$.
+
+## Worked example: a system with a slow manifold
+
+The system
+
+$$
+\dot x_1 = \mu x_1, \qquad \dot x_2 = \lambda\paren{x_2 - x_1^2},
+$$
+
+with $\mu = -0.05$ and $\lambda = -1$, is a standard example of a finite Koopman-invariant subspace
+<Cite id="brunton2016koopman" />. $x_1$ decays slowly, and $x_2$ relaxes fast towards a value set by $x_1^2$.
+
+**Step 1, lift.** Take the observables $y_1 = x_1$, $y_2 = x_2$ and $y_3 = x_1^2$. Their derivatives are
+$\dot y_1 = \mu y_1$, $\dot y_2 = \lambda y_2 - \lambda y_3$ and $\dot y_3 = 2x_1\dot x_1 = 2\mu y_3$. Each derivative
+is a linear combination of $y_1$, $y_2$ and $y_3$, so their span is Koopman-invariant, and
+
+$$
+\frac{d}{dt}\begin{bmatrix} y_1 \\ y_2 \\ y_3 \end{bmatrix} =
+\begin{bmatrix} \mu & 0 & 0 \\ 0 & \lambda & -\lambda \\ 0 & 0 & 2\mu \end{bmatrix}
+\begin{bmatrix} y_1 \\ y_2 \\ y_3 \end{bmatrix}.
+$$
+
+**Step 2, eigenvalues.** The matrix is upper triangular, so its eigenvalues are its diagonal entries: $\mu = -0.05$,
+$\lambda = -1$ and $2\mu = -0.1$.
+
+**Step 3, eigenfunctions.** The first and third rows give $\phi_\mu = x_1$ and $\phi_{2\mu} = x_1^2$. For $\lambda$, try
+$\phi_\lambda = x_2 - c\,x_1^2$. Its derivative is $\dot\phi_\lambda = \lambda x_2 - (\lambda + 2c\mu)x_1^2$, which
+equals $\lambda\phi_\lambda$ when $\lambda + 2c\mu = c\lambda$, that is
+$c = \lambda/(\lambda - 2\mu) = -1/(-0.9) = 10/9$.
+
+**Step 4, predict.** From $\xvec(0) = (1.5, -1)$, the eigenfunctions start at $\phi_\mu = 1.5$, $\phi_{2\mu} = 2.25$ and
+$\phi_\lambda = -1 - \tfrac{10}{9} \times 2.25 = -3.5$. Each is multiplied by its exponential. At $t = 10$,
+$x_1 = 1.5\,e^{-0.5} = 0.910$, $x_1^2 = 2.25\,e^{-1} = 0.828$ and $\phi_\lambda = -3.5\,e^{-10} = -0.00016$. Then
+$x_2 = \phi_\lambda + \tfrac{10}{9}x_1^2 = 0.920$, which matches the exact solution.
+
+**Step 5, read the geometry.** $\phi_\lambda$ decays as $e^{-t}$, twenty times faster than $x_1$. After a few time units
+$\phi_\lambda \approx 0$, which is the curve $x_2 = \tfrac{10}{9}x_1^2$. That curve is the **slow manifold**: every
+trajectory falls onto it quickly and then slides along it to the origin at the rate $\mu$. The zero set of an
+eigenfunction gives the system's geometry without solving it.
+
+**Step 6, discrete time.** Sampled every $\Delta t = 0.1$, the eigenvalues of $\Kcal^{0.1}$ on this subspace are
+$e^{-0.005} = 0.9950$, $e^{-0.01} = 0.9900$ and $e^{-0.1} = 0.9048$. Extended DMD with the dictionary
+$(x_1, x_2, x_1^2)$ recovers them from data in the figure, and $\log(\nu)/\Delta t$ turns them back into $-0.05$, $-0.1$
+and $-1$.
 
 ## Assumptions
 
+- **Autonomous dynamics at a fixed interval.** The snapshot pairs share one map $F^{\Delta t}$. A system driven by
+  inputs needs an input term in the lifted model.
+- **A finite invariant subspace that contains the state, or a close approximation.** Brunton and colleagues show that
+  this is possible only when the system has a single isolated fixed point. Systems with several fixed points or more
+  complicated attractors cannot be represented by a finite-dimensional linear Koopman subspace that includes the state
+  <Cite id="brunton2016koopman" />.
+- **Coverage.** The fitted matrix describes the observables only where the snapshots were taken. Predictions from states
+  outside that region extrapolate the dictionary.
+- **Small noise.** Least squares treats $\Xmat$, or $\Psimat_X$, as exact. Noise in the snapshots then biases the
+  eigenvalues, towards faster decay in the figure.
+
 ## Pitfalls
+
+- **Artefact eigenvalues.** A dictionary that is not invariant yields eigenvalues of the projection, such as $-0.73$ and
+  $-1.53$ for the degree-2 monomials in the figure. Predictions of observables in an invariant part of the dictionary
+  stay exact, because their columns of $\Kmat$ are exact. Reading the dynamics off the artefact eigenvalues is wrong.
+- **Rank.** A DMD rank $r$ that is too small drops dynamics. A rank that is too large fits noise with modes that grow or
+  decay at spurious rates.
+- **Eigenvalues outside the unit circle.** An estimated $\abs{\nu}$ slightly above 1 for a stable system makes long
+  predictions grow without bound.
+- **Chaos and continuous spectra.** Powers of a finite matrix produce sums of exponentially growing, decaying or
+  oscillating terms. A chaotic trajectory, as in the Lorenz system, is none of these, so a finite Koopman model predicts
+  it only for a short horizon.
+- **Travelling waves.** A pattern that moves across space has many significant singular values, so low-rank DMD needs
+  many modes to represent a single translation.

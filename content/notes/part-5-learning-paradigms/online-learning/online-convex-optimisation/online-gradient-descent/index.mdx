@@ -6,11 +6,13 @@ tags: [online-learning, regret, optimisation, convexity, gradients, worked-examp
 aliases: [OGD, projected online gradient descent, Zinkevich's algorithm, generalised infinitesimal gradient ascent]
 requires: [online-convex-optimisation, gradient-descent]
 partOf: [online-learning]
-related: [stochastic-gradient-descent-theory, mirror-descent, follow-the-regularised-leader, online-to-batch-conversion]
+related: [stochastic-gradient-descent-theory, mirror-descent, online-mirror-descent, follow-the-regularised-leader, online-to-batch-conversion, adaptive-online-methods, parameter-free-online-learning, bandit-convex-optimisation, comparing-online-learners]
 references: [zinkevich2003, hazan2007, hazan2016, shalevshwartz2012]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-11
 ---
+
+import { OgdRegret } from './OgdRegret'
 
 <Definition>
 **Online gradient descent** (OGD) is an algorithm for <NoteLink to="online-convex-optimisation" />. It starts from any
@@ -131,6 +133,35 @@ Take $\Wcal$ a ball of radius 1, so $D = 2$, with $G = 1$ and $T = 10\,000$ roun
 - If each loss is also $1$-strongly convex: $R_T \le \tfrac{1}{2}(1 + \ln 10\,000) = 5.1$. The average regret per round
   is $5 \times 10^{-4}$, forty times smaller than the convex bound.
 
+## Simulation
+
+The figure plays OGD on the unit disc, so $D = 2$. Each round a target $\zvec_t$ arrives from a cloud of standard
+deviation $0.3$ and the loss is the distance $f_t(\wvec) = \norm{\wvec - \zvec_t}_2$, a convex loss with gradients of
+norm $G = 1$. The best fixed point in hindsight is the geometric median of the targets. Two step rules run side by side:
+a constant $\eta$ chosen in the controls, and the anytime steps $\eta_t = D/(G\sqrt t)$.
+
+With $T = 500$ rounds and the cloud centred at $(0.4, 0.2)$, the constant step's final regret is $11.2$ at
+$\eta = 0.005$, $3.6$ at $\eta = 0.02$, $7.2$ at $\eta = 0.06$, $26.3$ at $\eta = 0.2$ and $139.7$ at $\eta = 1$. The
+bound's tuned step $D/(G\sqrt T) = 0.09$ assumes the comparator can be a whole diameter away. Here the median is $0.46$
+from the start at the origin, and the step tuned for that distance, $0.46/\sqrt{500} = 0.02$, has the smallest regret.
+The regret grows on both sides of it: a small step pays $D^2/(2\eta)$ on its way to the median, and a large step pays
+$\eta G^2/2$ per round by jumping after each target. The anytime steps finish at $21.8$, against their bound of $67.1$;
+they need no horizon, and they pay for that with steps larger than the tuned constant at every $t < T$.
+
+<OgdRegret />
+
+When the cloud moves halfway through the stream, the fixed comparator sits between the two clouds. Both learners follow
+the targets, and their regret becomes negative: $-91$ for the constant step at $\eta = 0.06$ and $-79$ for the anytime
+steps.
+
+**Choosing the step in practice.** The tuned constant $\eta = D/(G\sqrt T)$ needs the diameter, the gradient bound and
+the horizon. The anytime steps remove the horizon at a factor of $\tfrac32$ in the bound, and the doubling trick, which
+restarts with $T$ doubled each time the horizon runs out, does the same at a factor of
+$\sqrt2/(\sqrt2 - 1) \approx 3.4$. An overestimate of $G$ makes every step too short; an underestimate makes them too
+long. <NoteLink to="adaptive-online-methods" /> set the scale from the observed gradients instead of $G$, and
+<NoteLink to="parameter-free-online-learning" /> removes the need for $D$ on unbounded domains.
+<NoteLink to="comparing-online-learners" /> runs OGD against these alternatives on one stream.
+
 ## Relation to stochastic gradient descent
 
 If $f_t(\wvec) = \ell(\wvec; \zvec_t)$ with $\zvec_t$ drawn independently from a distribution, OGD is
@@ -141,6 +172,8 @@ rate as a corollary of the regret bound. The online analysis is stronger: it nee
 
 OGD is also <NoteLink to="follow-the-regularised-leader" /> with the regulariser $\norm{\wvec}^2/(2\eta)$ on linearised
 losses, when $\Wcal = \reals^d$, and it is <NoteLink to="mirror-descent" /> with the Euclidean mirror map.
+<NoteLink to="online-mirror-descent" /> gives the regret analysis for other mirror maps, such as the entropy on the
+simplex.
 
 ## Assumptions
 

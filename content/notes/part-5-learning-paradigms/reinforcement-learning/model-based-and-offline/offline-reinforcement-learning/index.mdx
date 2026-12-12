@@ -3,14 +3,16 @@ title: Offline reinforcement learning
 kind: concept
 summary: 'Offline RL learns a policy from a fixed dataset, without further interaction. Bootstrapped targets query actions absent from the data, and the maximum amplifies their errors. Conservative Q-learning penalises those values; behaviour regularisation stays near the data.'
 tags: [reinforcement-learning, offline-rl, off-policy, distribution-shift, worked-example]
-aliases: [offline RL, batch reinforcement learning, batch RL, conservative Q-learning, CQL, behaviour regularisation, behavior regularization, BCQ, batch-constrained Q-learning, TD3+BC, implicit Q-learning, IQL, extrapolation error]
+aliases: [offline RL, batch reinforcement learning, batch RL, conservative Q-learning, CQL, behaviour regularisation, behavior regularization, BCQ, batch-constrained Q-learning, BEAR, bootstrapping error accumulation reduction, support constraint, TD3+BC, extrapolation error, MOPO, MOReL]
 requires: [q-learning]
 partOf: [reinforcement-learning]
-related: [off-policy-evaluation-in-reinforcement-learning, off-policy-learning, logging-policies-and-propensities, deterministic-policy-gradients]
-references: [levine2020, kumar2020, fujimoto2019, fujimoto2021, kostrikov2022]
+related: [implicit-q-learning, decision-transformer, off-policy-evaluation-in-reinforcement-learning, off-policy-learning, logging-policies-and-propensities, deterministic-policy-gradients, behavioural-cloning, model-based-reinforcement-learning]
+references: [levine2020, kumar2020, fujimoto2019, kumar2019bear, wu2019brac, fujimoto2021, kostrikov2022, chen2021decision, yu2020mopo, kidambi2020morel, fu2020d4rl]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-05
 ---
+
+import { ExtrapolationError } from './ExtrapolationError'
 
 <Definition>
 **Offline reinforcement learning** learns a policy from a fixed dataset $\Dcal = \set{(s_i, a_i, r_i, s'_i)}$ of
@@ -22,13 +24,14 @@ environment. The goal is the policy with the highest return in the true environm
 ## Intuition
 
 Many domains have large logs of past decisions and no safe way to experiment: medicine, driving, recommendation,
-industrial control. Supervised learning scaled with large fixed datasets; offline RL aims to do the same for decision
-making. It is the sequential version of <NoteLink to="off-policy-learning">off-policy learning</NoteLink> for
-<NoteLink to="contextual-bandit">contextual bandits</NoteLink>.
+industrial control. <NoteLink to="supervised-learning">Supervised learning</NoteLink> scaled with large fixed datasets;
+offline RL aims to do the same for decision making. It is the sequential version of
+<NoteLink to="off-policy-learning">off-policy learning</NoteLink> for <NoteLink to="contextual-bandit">contextual
+bandits</NoteLink>.
 
-The obstacle is **distribution shift**. Any policy better than $\pi_\beta$ must take some actions $\pi_\beta$ took
-rarely. The data say little about those actions, and no new data will arrive to correct a mistaken estimate of their
-value.
+The obstacle is **<NoteLink to="dataset-shift">distribution shift</NoteLink>**. Any policy better than $\pi_\beta$ must
+take some actions $\pi_\beta$ took rarely. The data say little about those actions, and no new data will arrive to
+correct a mistaken estimate of their value.
 
 ## Why off-policy methods fail offline
 
@@ -41,8 +44,10 @@ correction never comes, and the learned policy heads for exactly the actions the
 al. call this **extrapolation error**, and showed that off-policy deep RL trained on data from a good policy can learn
 far worse than that policy <Cite id="fujimoto2019" />.
 
-Two families of fixes exist: change the values so that unseen actions do not look good, or constrain the policy to
-actions the data support.
+Levine et al. group the fixes into two main families <Cite id="levine2020" />. **Value penalties** change the values so
+that unseen actions do not look good. **Policy constraints** keep the learned policy on actions the data support. A
+third route, **in-sample learning**, never asks for the value of an unseen action at all. Model-based and
+sequence-modelling methods carry the same ideas into other learners.
 
 ## Conservative Q-learning
 
@@ -50,7 +55,10 @@ actions the data support.
 chosen distribution $\mu$ proposes and pushes up Q-values of actions in the data <Cite id="kumar2020" />:
 
 $$
-\min_Q\ \alpha\paren{\expect_{s \sim \Dcal,\, a \sim \mu(\cdot \mid s)}\brack{Q(s, a)} - \expect_{(s, a) \sim \Dcal}\brack{Q(s, a)}} + \frac12\expect_{(s, a, s') \sim \Dcal}\brack{\paren{Q(s, a) - \hat y(s, a, s')}^2}.
+\begin{aligned}
+\min_Q\ &\alpha\paren{\expect_{s \sim \Dcal,\, a \sim \mu(\cdot \mid s)}\brack{Q(s, a)} - \expect_{(s, a) \sim \Dcal}\brack{Q(s, a)}} \\
+&+ \frac12\expect_{(s, a, s') \sim \Dcal}\brack{\paren{Q(s, a) - \hat y(s, a, s')}^2}.
+\end{aligned}
 $$
 
 **Tabular fixed point.** Take one state in the tabular case, with dataset action frequencies $\pi_\beta(a)$ and a fixed
@@ -80,19 +88,90 @@ probability of $a$, so the push-down falls hardest on the actions the maximum wo
 
 ## Behaviour regularisation
 
-The second family leaves the values alone and keeps the policy near $\pi_\beta$, so that the critic is queried only
-where the data can answer.
+The second family leaves the value update alone and keeps the policy near $\pi_\beta$, so that the critic is queried
+only where the data can answer. The general form maximises the critic's value subject to a divergence $D$ between the
+learned policy and the behaviour policy,
 
-- **Batch-constrained Q-learning** (BCQ) trains a generative model of $\pi_\beta(a \mid s)$ and lets the policy choose
-  only among actions sampled from it, perturbed slightly <Cite id="fujimoto2019" />.
-- **TD3+BC** adds a behaviour-cloning term to the <NoteLink to="deterministic-policy-gradients">TD3</NoteLink> actor
-  objective: maximise $\lambda Q(s, \mu(s)) - (\mu(s) - a)^2$ over dataset pairs $(s, a)$, with $\lambda$ normalised
-  by the scale of $Q$. It is two lines of code added to TD3, and competitive with far more complex methods
-  <Cite id="fujimoto2021" />.
-- **Implicit Q-learning** never evaluates an action outside the data. It fits a state value $V(s)$ to an upper
-  expectile of $Q(s, a)$ over dataset actions, which approximates a maximum over supported actions only, uses
-  $r + \gamma V(s')$ as the target for $Q$, and extracts the policy by regression on dataset actions weighted by
-  $\exp(\beta(Q(s, a) - V(s)))$ <Cite id="kostrikov2022" />.
+$$
+\max_\pi\ \expect_{s \sim \Dcal}\brack{\expect_{a \sim \pi(\cdot \mid s)}Q(s, a)} \quad\text{s.t.}\quad \expect_{s \sim \Dcal}\brack{D\paren{\pi(\cdot \mid s), \pi_\beta(\cdot \mid s)}} \le \varepsilon,
+$$
+
+or adds $D$ as a penalty with a weight. Wu et al. compared many choices of $D$, of penalty weight and of where the
+penalty enters (the value target or the actor's objective) in one framework, BRAC, and found that many of the
+complications of earlier methods were unnecessary for strong performance <Cite id="wu2019brac" />. The behaviour policy
+is unknown, so every method first estimates it, or works only with samples from the data.
+
+**Batch-constrained Q-learning** (BCQ) restricts the policy to actions that a generative model of the data finds likely
+<Cite id="fujimoto2019" />. A conditional <NoteLink to="variational-autoencoder">variational autoencoder</NoteLink>
+$G_\omega(s)$ is trained to generate the dataset's actions in state $s$. A perturbation network $\xi_\phi(s, a, \Phi)$
+outputs an adjustment in $[-\Phi, \Phi]$ for each action dimension. The policy samples $n$ actions $a_1, \dots, a_n$
+from $G_\omega(s)$, adjusts each, and takes the best by the critic:
+
+$$
+\pi(s) = \argmax_{a_i + \xi_\phi(s, a_i, \Phi)}\ Q_{\thetavec}\paren{s, a_i + \xi_\phi(s, a_i, \Phi)}, \qquad a_i \sim G_\omega(s).
+$$
+
+The settings of $\Phi$ and $n$ span a range from imitation to Q-learning. With $\Phi = 0$ and $n = 1$ the policy samples
+from the behaviour model, which is <NoteLink to="behavioural-cloning">behavioural cloning</NoteLink>. As $\Phi$ grows to
+the width of the action range and $n \to \infty$, the maximum covers every action and BCQ becomes Q-learning. The value
+target uses the same sampled and adjusted actions $\tilde a_i$ in $s'$ and two critics $Q_1, Q_2$:
+$r + \gamma\max_i\brack{\lambda\min_j Q_j(s', \tilde a_i) + (1 - \lambda)\max_j Q_j(s', \tilde a_i)}$. A weight
+$\lambda$ near 1 leans on the smaller of the two estimates, which penalises actions on which the critics disagree. The
+paper's defaults are $n = 10$ samples and $\lambda = 0.75$.
+
+**Bootstrapping error accumulation reduction** (BEAR) constrains the support of the policy instead of its distribution
+<Cite id="kumar2019bear" />. A distribution constraint keeps $\pi$ close to $\pi_\beta$ in density. If the behaviour
+policy is close to uniform, the learned policy is then close to uniform too, even when the data identify a clearly
+better action. A support constraint only forbids actions that $\pi_\beta$ rarely takes: $\pi(a \mid s) = 0$ wherever
+$\pi_\beta(a \mid s)$ falls below a threshold, with no restriction on how the policy spreads its probability over the
+rest. BEAR approximates this with the <Gloss name="mmd" /> between samples of $\pi(\cdot \mid s)$ and the dataset's
+actions in $s$, which needs no density, and solves
+
+$$
+\max_\pi\ \expect_{s \sim \Dcal}\expect_{a \sim \pi(\cdot \mid s)}\brack{\min_{j = 1, \dots, K}Q_j(s, a)} \quad\text{s.t.}\quad \expect_{s \sim \Dcal}\brack{\operatorname{MMD}\paren{\Dcal(s), \pi(\cdot \mid s)}} \le \varepsilon
+$$
+
+by dual gradient descent on a <NoteLink to="lagrange-multipliers">Lagrange
+multiplier</NoteLink>. Here $\Dcal(s)$ is the set of logged actions in $s$, the minimum runs over an ensemble of $K$
+critics, and $\varepsilon = 0.05$ in the paper. With few samples, the sampled MMD to a distribution behaves much like
+the MMD to a uniform distribution over its support, which is why it acts as a support constraint.
+
+**TD3+BC** adds a behaviour-cloning term to the <NoteLink to="deterministic-policy-gradients">TD3</NoteLink> actor
+objective: maximise $\lambda Q(s, \mu(s)) - (\mu(s) - a)^2$ over dataset pairs $(s, a)$, with $\lambda$ normalised by
+the scale of $Q$ <Cite id="fujimoto2021" />. It needs no behaviour model, adds two lines of code to TD3, and is
+competitive with far more complex methods.
+
+<ExtrapolationError />
+
+The figure shows the failure and two of the constraints in a single state with a continuous action. In the default
+dataset, 30 actions are logged around $a = -0.2$, and a quartic fitted to their rewards plays the critic. Its
+unconstrained maximum lies at the edge of the action range, $a = 1$, where no data were logged. The fit believes that
+action is worth 1.94, and it is worth 0.28. The BCQ-style choice samples 10 actions from a Gaussian fitted to the data,
+and the best of them, $a = 0.01$, is worth 0.70, close to what the fit believes (0.72). The support-constrained choice
+maximises the fit over all actions whose estimated behaviour density is at least $\varepsilon = 0.3$, picks $a = 0.33$
+and gets 0.99 of the best possible 1.
+
+## In-sample learning and other families
+
+**Implicit Q-learning** never evaluates an action outside the data <Cite id="kostrikov2022" />. It fits a state value
+$V(s)$ to an upper expectile of $Q(s, a)$ over dataset actions, which approximates a maximum over supported actions
+only, regresses $Q$ on $r + \gamma V(s')$, and extracts the policy by regression on dataset actions weighted by
+$\exp(\beta(Q(s, a) - V(s)))$. <NoteLink to="implicit-q-learning" /> derives it and compares it with behavioural cloning
+on a mixed-quality dataset.
+
+**Return-conditioned sequence models** drop the value function. The <NoteLink to="decision-transformer">decision
+transformer</NoteLink> trains a causal transformer to predict each logged action from the states and the return still to
+come, and acts by asking for a high return <Cite id="chen2021decision" />. It is supervised learning on the data, so it
+never queries an unseen action. It also cannot combine the good halves of different trajectories, which dynamic
+programming does.
+
+**Model-based offline RL** learns a dynamics model from the data and trains a policy on model rollouts, as in
+<NoteLink to="model-based-reinforcement-learning">model-based reinforcement learning</NoteLink>. Offline, the policy
+would exploit the model where it has no data, so the model's uncertainty becomes a penalty. MOPO subtracts a multiple of
+an ensemble's predicted uncertainty from the reward <Cite id="yu2020mopo" />. MOReL builds a pessimistic
+<Gloss name="mdp" /> that sends the agent to an absorbing state with a large negative reward wherever the ensemble
+members disagree <Cite id="kidambi2020morel" />. Both trade the extrapolation error of a critic for that of a model, and
+both can leave the data's support a little where the model generalises.
 
 ## Worked example
 
@@ -107,6 +186,20 @@ The value of $\mu$ is $0.2 \cdot 1.078 + 0.8 \cdot 0.3 = 0.456$. The chi-squared
 $0.2^2/0.9 + 0.8^2/0.1 - 1 = 5.44$, and $1 - 0.1 \cdot 5.44 = 0.456$ agrees. Both actions are truly worth 1, but CQL
 would steer a learner towards action 1, whose value the data support.
 
+**Distribution against support.** In another state the behaviour policy is uniform over three actions, and the data
+contain each of them often enough that their values are known: $Q = (0.2, 0.5, 0.9)$. A distribution constraint
+$\operatorname{KL}(\pi \,\|\, \pi_\beta) \le \delta$ with $\delta = 0.1$ nats allows only a mild tilt. The best
+policy under it has the form $\pi(a) \propto \pi_\beta(a)\exp(Q(a)/\eta)$, the maximiser of
+$\expect_\pi[Q] - \eta\operatorname{KL}(\pi \,\|\, \pi_\beta)$, with $\eta = 0.632$ chosen so that the divergence is
+exactly 0.1.
+
+1. The weights are $\exp(0.2/0.632) = 1.37$, $\exp(0.5/0.632) = 2.21$ and $\exp(0.9/0.632) = 4.15$, which sum to 7.73.
+2. The policy is $\pi = (0.178, 0.285, 0.537)$, and its value is
+   $0.178 \cdot 0.2 + 0.285 \cdot 0.5 + 0.537 \cdot 0.9 = 0.66$.
+3. A support constraint with any threshold below $1/3$ allows all three actions, so it allows the deterministic policy
+   on the third action, worth 0.9. That policy's divergence from $\pi_\beta$ is $\ln 3 = 1.10$ nats, eleven times the
+   budget of the distribution constraint.
+
 ## Evaluation
 
 A policy learned offline must be evaluated before deployment, and the same distribution shift makes that hard.
@@ -120,9 +213,20 @@ the same kind of log, with variance that grows with how far the policy departs f
 - **Markov states and no hidden confounding.** The <NoteLink to="logging-policies-and-propensities">behaviour
   policy</NoteLink>'s decisions depend only on the recorded state.
 
+## Practice
+
+Offline RL methods are compared on fixed benchmark datasets such as D4RL, which logs data of several qualities (random,
+medium, expert and mixtures) for the same locomotion and navigation tasks <Cite id="fu2020d4rl" />. TD3+BC, CQL and IQL
+are the usual baselines. The data's quality decides how much a method can gain: with expert data, behavioural cloning is
+hard to beat, and the value-based methods gain most on mixed or suboptimal
+data, where they can recombine the good parts of different trajectories.
+
 ## Pitfalls
 
 - **Tuning on the environment.** Choosing hyperparameters by online evaluation is not offline RL. Many reported results
   do this.
 - **Too much conservatism.** A large penalty reproduces the behaviour policy. The penalty weight sets how far from the
   data the policy may go.
+- **A wrong behaviour model.** BCQ and BEAR constrain the policy to what their estimate of $\pi_\beta$ considers
+  likely. A generative model that spreads probability where the data have none lets the policy follow it there, and the
+  critic's errors come back.

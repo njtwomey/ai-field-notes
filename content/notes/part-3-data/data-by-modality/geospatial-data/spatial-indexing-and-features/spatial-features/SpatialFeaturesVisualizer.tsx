@@ -1,37 +1,33 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+
+type Mode = 'spatial_autocorrelation' | 'buffered_cv' | 'distance_decay'
+
+const MODES: { value: Mode; label: string }[] = [
+  {
+    value: 'spatial_autocorrelation',
+    label: 'Spatial Autocorrelation: Variogram Semivariance gamma(h) & Moran I (Moran 1950)',
+  },
+  {
+    value: 'buffered_cv',
+    label: 'Spatial Cross-Validation: Buffer Exclusion Radius vs Generalization R² (Tobler 1970)',
+  },
+  {
+    value: 'distance_decay',
+    label: 'Neighbourhood Weighting: Distance Decay Kernels W_ij vs Separation d',
+  },
+]
 
 export function SpatialFeaturesVisualizer() {
-  const state = useFigureState({
-    mode: choice<'spatial_autocorrelation' | 'buffered_cv' | 'distance_decay'>(
-      [
-        {
-          value: 'spatial_autocorrelation',
-          label: 'Spatial Autocorrelation: Variogram Semivariance gamma(h) & Moran I (Moran 1950)',
-        },
-        {
-          value: 'buffered_cv',
-          label: 'Spatial Cross-Validation: Buffer Exclusion Radius vs Generalization R² (Tobler 1970)',
-        },
-        {
-          value: 'distance_decay',
-          label: 'Neighbourhood Weighting: Distance Decay Kernels W_ij vs Separation d',
-        },
-      ],
-      'spatial_autocorrelation',
-      { label: 'spatial feature analysis' },
-    ),
-    param1: slider(10, 80, 40, {
-      step: 5,
-      label: 'variogram spatial range a (km) / buffer radius r (km) / decay parameter',
-    }),
-    param2: slider(1, 5, 3, {
-      step: 1,
-      label: 'Moran I autocorrelation scale / nugget effect / kernel power alpha',
-    }),
+  const { values, set } = useParams({
+    mode: 'spatial_autocorrelation' as Mode,
+    param1: 40,
+    param2: 3,
   })
 
-  const { mode, param1, param2 } = state
+  const { mode, param1, param2 } = values
 
   const results = useMemo(() => {
     if (mode === 'spatial_autocorrelation') {
@@ -136,53 +132,86 @@ export function SpatialFeaturesVisualizer() {
     }
   }, [mode, param1, param2])
 
-  const axisX = useAxis({ label: results.axisXLabel, range: results.xRange })
-  const axisY = useAxis({ label: results.axisYLabel, range: results.yRange })
+  const t = useTokens()
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name:
+                mode === 'spatial_autocorrelation'
+                  ? 'Spherical Semivariance γ(h) (%)'
+                  : mode === 'buffered_cv'
+                    ? 'Naive Random k-fold CV (Autocorrelation Leaked R² %)'
+                    : 'Inverse Distance Power Decay W_ij ~ d^(-α)',
+              x: results.x,
+              y: results.y1,
+              colour: t.tab0,
+              width: 2.5,
+            },
+            {
+              name:
+                mode === 'spatial_autocorrelation'
+                  ? 'Spatial Autocorrelation Function ρ(h) (%)'
+                  : mode === 'buffered_cv'
+                    ? 'Spatial Buffered Block CV (Honest Generalization R² %)'
+                    : 'Negative Exponential Distance Decay W_ij ~ exp(-γd)',
+              x: results.x,
+              y: results.y2,
+              colour: t.tab1,
+              width: 2.0,
+              dash: 'dashed',
+            },
+          ]),
+          points([{ name: 'Sampling Lag Distances', x: results.x, y: results.y1, colour: t.tab0, size: 7 }]),
+        ],
+        {
+          figure: fig,
+          title: 'Spatial Dependence Structure and Cross-Validation Diagnostics',
+          x: { label: results.axisXLabel, limits: results.xRange },
+          y: { label: results.axisYLabel, limits: results.yRange },
+        },
+      ),
+    [results, mode, t],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Spatial Features: Autocorrelation, Semivariance, and Buffered Cross-Validation"
-      state={state}
-      hoverReadout={false}
-      readouts={
+      controls={
         <>
-          <Readout label="Spatial Modeling Param" value={results.stat1} />
-          <Readout label="Baseline / Variogram" value={results.stat2} />
-          <Readout label="Validation Fidelity" value={results.stat3} />
-          <Readout label="Geographic Insight" value={results.insight} />
+          <Select label="spatial feature analysis" value={mode} options={MODES} onChange={(v) => set({ mode: v })} />
+          <NumberField
+            label="variogram spatial range a (km) / buffer radius r (km) / decay parameter"
+            value={param1}
+            onChange={(v) => set({ param1: v })}
+            min={10}
+            max={80}
+            step={5}
+            integer
+          />
+          <NumberField
+            label="Moran I autocorrelation scale / nugget effect / kernel power alpha"
+            value={param2}
+            onChange={(v) => set({ param2: v })}
+            min={1}
+            max={5}
+            step={1}
+            integer
+          />
         </>
       }
+      readouts={[
+        { label: 'Spatial Modeling Param', value: results.stat1 },
+        { label: 'Baseline / Variogram', value: results.stat2 },
+        { label: 'Validation Fidelity', value: results.stat3 },
+        { label: 'Geographic Insight', value: results.insight },
+      ]}
     >
-      <Plot x={axisX} y={axisY} title="Spatial Dependence Structure and Cross-Validation Diagnostics">
-        <Curve
-          name={
-            mode === 'spatial_autocorrelation'
-              ? 'Spherical Semivariance γ(h) (%)'
-              : mode === 'buffered_cv'
-                ? 'Naive Random k-fold CV (Autocorrelation Leaked R² %)'
-                : 'Inverse Distance Power Decay W_ij ~ d^(-α)'
-          }
-          x={results.x}
-          y={results.y1}
-          slot={0}
-          width={2.5}
-        />
-        <Curve
-          name={
-            mode === 'spatial_autocorrelation'
-              ? 'Spatial Autocorrelation Function ρ(h) (%)'
-              : mode === 'buffered_cv'
-                ? 'Spatial Buffered Block CV (Honest Generalization R² %)'
-                : 'Negative Exponential Distance Decay W_ij ~ exp(-γd)'
-          }
-          x={results.x}
-          y={results.y2}
-          slot={1}
-          dashed
-          width={2.0}
-        />
-        <Points name="Sampling Lag Distances" x={results.x} y={results.y1} slot={0} size={7} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

@@ -1,170 +1,313 @@
 ---
 title: 'Curricula and data mixtures'
 kind: concept
-summary: 'Curricula sequence training from easy to hard, while data mixtures and compute-optimal scaling laws balance heterogeneous domains and tokens per parameter.'
-tags: [data, training, large-language-models, scaling-laws]
-aliases: [curriculum learning, data mixtures, self-paced learning, scaling laws, Chinchilla scaling]
-requires: [coresets-and-data-pruning, training-dynamics-diagnostics]
-related: [data-valuation, error-analysis]
-references: [bengio2009curriculum, kumar2010selfpaced, kaplan2020, hoffmann2022, touvron2023b]
+summary: 'A curriculum orders training examples from easy to hard, by a fixed difficulty score and pacing schedule or by the model''s own losses (self-paced learning). A data mixture sets the share of each source in training, for example by temperature sampling with a cap on repeats.'
+tags: [data, training, large-language-models, worked-example]
+aliases: [curriculum learning, data mixtures, self-paced learning, data mixing, domain weights, pacing function, UniMax, DoReMi]
+requires: [empirical-risk-minimisation, training-dynamics-diagnostics]
+related: [language-model-pretraining, data-constrained-scaling, neural-scaling-laws, compute-optimal-training, learning-with-noisy-labels, hard-example-mining, resampling-and-weighting, coresets-and-data-pruning, data-valuation, language-model-corpora, multilingual-text, multi-armed-bandit]
+references: [bengio2009curriculum, kumar2010selfpaced, meng2015selfpaced, hacohen2019, graves2017automated, wu2021curricula, soviany2022, arivazhagan2019, chung2023unimax, xie2023doremi, liu2024regmix, ye2024mixinglaws, muennighoff2023dataconstrained, grattafiori2024, kaplan2020, hoffmann2022]
 status: draft
-updated: 2026-10-12
+updated: 2026-12-12
 ---
 
-import { CurriculaAndDataMixturesVisualizer } from './CurriculaAndDataMixturesVisualizer'
+import { SelfPacedLearning } from './SelfPacedLearning'
+import { MixtureWeights } from './MixtureWeights'
 
 <Definition>
-**Curricula and data mixtures** govern the sequence, relative proportions, and volume of training data presented to a
-model throughout optimization. **Curriculum learning** orders examples from simple to complex; **self-paced learning**
-automates this progression using the model's instantaneous loss; and **data mixtures** establish sampling distributions
-across heterogeneous domains under compute-optimal scaling laws.
+A **curriculum** is a schedule of training distributions that starts with easy examples and admits harder ones as
+training proceeds, ending at the full training distribution. **Self-paced learning** is a curriculum in which the model
+chooses: each round it trains on the examples whose loss under the current model is below a threshold $\lambda$, and
+$\lambda$ grows from round to round. A **data mixture** is a vector of sampling weights
+$\alphavec = (\alpha_1, \dots, \alpha_K)$, with $\alpha_k \ge 0$ and $\sum_k \alpha_k = 1$, that gives the share of
+training examples or tokens drawn from each of $K$ sources.
 </Definition>
 
-Stochastic gradient descent is inherently path-dependent: the order in which data is processed, the relative exposure to
-different knowledge domains, and the repetition frequency of high-quality sources fundamentally shape the topology of
-the learned representations. Treating training datasets as homogeneous bags of tokens overlooks massive opportunities to
-stabilize non-convex optimization, break out of poor local minima, and maximize the efficiency of finite compute budgets
-<Cite id="bengio2009curriculum, kumar2010selfpaced, hoffmann2022" />.
+## Intuition
 
-<CurriculaAndDataMixturesVisualizer />
+Plain training by <Gloss name="sgd" /> on the <NoteLink to="empirical-risk-minimisation">empirical risk</NoteLink> draws
+minibatches uniformly at random from one pooled dataset. That choice fixes two things the learner might want to control.
+The first is order: every example, easy or hard, clean or mislabelled, enters from the first step. The second is
+proportion: a source contributes in proportion to its size, so a corpus of 1000 billion web tokens drowns a corpus of 10
+billion tokens of mathematics.
 
-## Curriculum learning
+A curriculum changes the order. Early in training the model sees only examples it can fit, so the first updates follow a
+smooth, consistent signal; the hard examples come later, when the model has features to fit them with. Bengio et al.
+framed this as a continuation method: optimise a smoothed version of the objective first, then track its minimum as the
+objective is deformed into the real one <Cite id="bengio2009curriculum" />. Self-paced learning lets the model's own
+losses define "easy", which also gives it a second use: an example whose label is wrong keeps a high loss, so a
+threshold on the loss keeps it out of training.
 
-Inspired by biological pedagogy, Yoshua Bengio et al. formalized **Curriculum Learning** as training a model on
-progressively more challenging distributions <Cite id="bengio2009curriculum" />.
+A mixture changes the proportion. Pretraining a <Gloss name="llm" /> draws from web pages, code, books, papers and
+mathematics, and the shares are a design decision with a large effect on what the model can do. Raising the share of a
+small source means passing over it several times, and repeated tokens are worth less than fresh ones. Mixture design is
+the trade-off between those two effects.
 
-Mathematically, a curriculum is a sequence of training distributions $P_1, P_2, \dots, P_T = P_{\text{target}}$ over
-inputs $\mathbf{x}$, defined by reweighting functions $W_t(\mathbf{x})$:
+## Curricula
+
+### Definition
+
+Write a training example as $z = (\xvec, y)$ and the training distribution as $P(z)$. Bengio et al. define a curriculum
+as a family of distributions indexed by a training-progress variable $\lambda \in [0, 1]$
+<Cite id="bengio2009curriculum" />:
 
 $$
-P_t(\mathbf{x}) \propto W_t(\mathbf{x}) \, P_{\text{target}}(\mathbf{x}), \quad 0 \le W_t(\mathbf{x}) \le W_{t+1}(\mathbf{x}) \le 1
+Q_\lambda(z) \propto W_\lambda(z) \, P(z), \qquad 0 \le W_\lambda(z) \le 1, \qquad W_1(z) = 1.
 $$
 
-Bengio et al. established that curriculum learning acts as a **continuation method** for non-convex optimization:
-1. Early in training, $P_1$ smooths the objective landscape, replacing chaotic non-convex valleys with broader,
-   well-behaved convex approximations centered on canonical features.
-2. As $t$ advances, the distribution smoothly morphs into the true target landscape $P_{\text{target}}$, guiding
-   parameter weights into superior basins of attraction that random initialization rarely reaches.
+The weight $W_\lambda(z)$ of every example does not decrease as $\lambda$ grows, so examples are added and never
+removed. Bengio et al. also require the entropy of $Q_\lambda$ to increase with $\lambda$, so that the distribution
+spreads over more varied examples. At $\lambda = 1$ the curriculum has reached the training distribution, so a
+curriculum changes the path of the optimiser, not the objective it ends on.
 
-### Pacing functions
+### Difficulty scores and pacing functions
 
-A **pacing function** $g(t) \in [\lambda_0, 1]$ dictates the proportion of the easiest training data available to the
-model at training step $t$:
+A practical curriculum needs two functions. A **difficulty score** ranks the $n$ training examples. A **pacing
+function** $g(t) \in (0, 1]$ gives the fraction of the ranked data available at step $t$; each minibatch is drawn
+uniformly from the $\lceil g(t)\, n \rceil$ easiest examples.
 
-| Pacing Schedule | Mathematical Formulation $g(t)$ | Growth Profile | Optimization Dynamics |
-| :--- | :--- | :--- | :--- |
-| **Root / Concave** | $\sqrt{\frac{t}{T_{\text{pacing}}}}$ | Rapid initial admission, slowing near threshold | Rapidly admits intermediate examples while moderating late-stage exposure to extreme boundaries |
-| **Linear** | $\lambda_0 + (1 - \lambda_0) \frac{t}{T_{\text{pacing}}}$ | Constant expansion rate $\frac{1 - \lambda_0}{T_{\text{pacing}}}$ | Uniform rate of data introduction, maintaining predictable batch diversity |
-| **Step-Wise** | $\lambda_k \cdot \mathbb{I}(t_k \le t < t_{k+1})$ | Piecewise discrete steps | Holds data complexity fixed until loss plateaus, preventing churn during critical convergence |
+Difficulty scores come from three places. Hand-made scores use a property of the input: sentence length, the number of
+objects in an image, the noise level of a synthetic example. Teacher scores use the loss or confidence of a model
+trained beforehand, possibly on another dataset. Hacohen and Weinshall scored images by the confidence of a classifier
+on features from a network pretrained on a larger dataset, and also by the confidence of the same network trained once
+without a curriculum <Cite id="hacohen2019" />. Self-paced scores use the current model's own loss, which changes as it
+trains (next section). Per-example statistics of a training run, such as those in
+<NoteLink to="training-dynamics-diagnostics" />, are a fourth source.
+
+**Worked example (exponential pacing).** Take $n = 50\,000$ images ranked by a teacher score and the pacing function
+
+$$
+g(t) = \min\left(1, \; g_0 \, m^{\lfloor t / s \rfloor}\right), \qquad g_0 = 0.04, \quad m = 2, \quad s = 500.
+$$
+
+1. Steps 0 to 499: $g = 0.04$, so batches come from the 2000 easiest images.
+2. Steps 500 to 999: $g = 0.08$, the 4000 easiest.
+3. Steps 1000, 1500 and 2000 double the pool to 8000, 16 000 and 32 000 images.
+4. From step 2500, $0.04 \cdot 2^5 = 1.28$ is capped at 1, and training continues on all 50 000 images as without a
+   curriculum.
+
+The three numbers $g_0$, $m$ and $s$ are hyperparameters. Linear pacing, $g(t) = \min(1, g_0 + (1 - g_0)\, t / T)$ for a
+ramp of $T$ steps, is the other common choice.
+
+### Automated curricula
+
+A curriculum can also be learnt while training. Graves et al. treat each task or data source as an arm of a
+<NoteLink to="multi-armed-bandit" />: the reward for drawing a batch from a source is the learning progress it produces,
+such as the decrease in loss on that batch, and a nonstationary bandit algorithm shifts sampling towards the sources
+where the model is currently improving fastest <Cite id="graves2017automated" />. The same idea reappears in online
+methods that adjust a pretraining mixture during training.
+
+### When curricula help
+
+Wu, Dyer and Neyshabur trained thousands of image classifiers with curricula, anti-curricula (hard examples first) and
+random orderings under the same pacing functions <Cite id="wu2021curricula" />. On standard benchmarks with a full
+training budget, all three gave about the same accuracy, and the benefit that did appear came from the growing dataset
+size rather than from the order. Curricula did help in two settings: when the training budget was too short to converge,
+and when labels were noisy. The survey of Soviany et al. collects the methods and applications
+<Cite id="soviany2022" />.
 
 ## Self-paced learning
 
-Pre-defined curricula rely on human heuristics to define "easiness"—such as sentence length in NLP or bounding box size
-in computer vision. These proxies frequently fail because superficial simplicity does not guarantee low optimization
-difficulty.
+### The objective
 
-M. Pawan Kumar, Benjamin Packer, and Daphne Koller introduced **Self-Paced Learning (SPL)**, where the model dynamically
-selects its own curriculum using its instantaneous loss <Cite id="kumar2010selfpaced" />.
-
-SPL augments the empirical risk objective with binary selection variables
-$\mathbf{v} = (v_1, \dots, v_N)^\top \in \{0, 1\}^N$ and a pacing threshold $\lambda$:
+Let $\ell_i(\thetavec) = \ell(f_{\thetavec}(\xvec_i), y_i) \ge 0$ be the loss of the model with parameters
+$\thetavec \in \reals^p$ on example $i$. Kumar, Packer and Koller add a binary selection vector
+$\vvec \in {\set{0, 1}}^n$ and a threshold $\lambda > 0$ to the training objective <Cite id="kumar2010selfpaced" />:
 
 $$
-\min_{\mathbf{w}, \, \mathbf{v} \in \{0, 1\}^N} \sum_{i=1}^N v_i \, \ell(\mathbf{w}; \mathbf{x}_i, y_i) - \lambda \sum_{i=1}^N v_i
+F_\lambda(\thetavec, \vvec) = \sum_{i=1}^n v_i \, \ell_i(\thetavec) - \lambda \sum_{i=1}^n v_i .
 $$
 
-For fixed parameters $\mathbf{w}$, the optimal sample weight $v_i^*$ has a closed-form threshold solution:
+The first sum is the loss on the selected examples. The second rewards selecting examples, at $\lambda$ per example.
+Training alternates two steps: minimise over $\vvec$ with $\thetavec$ fixed, then minimise over $\thetavec$ (for example
+by gradient steps) with $\vvec$ fixed. After each round $\lambda$ is multiplied by a growth factor $\mu > 1$.
+
+### Self-paced learning minimises a capped loss
+
+For fixed $\thetavec$ the objective is a sum of independent terms $v_i(\ell_i - \lambda)$. Each term is minimised by
+$v_i = 1$ when $\ell_i < \lambda$ (the term is negative) and by $v_i = 0$ when $\ell_i > \lambda$ (the term would be
+positive). The optimal selection is therefore
 
 $$
-v_i^* = \begin{cases} 1 & \text{if } \ell(\mathbf{w}; \mathbf{x}_i, y_i) < \lambda \\ 0 & \text{otherwise} \end{cases}
+v_i^\star = \indicator\left[\ell_i(\thetavec) < \lambda\right],
 $$
 
-When $\lambda$ is small, only instances with loss below $\lambda$ are incorporated ($v_i = 1$), ignoring hard instances
-($v_i = 0$). By gradually increasing $\lambda$ throughout optimization, the model autonomously incorporates
-progressively harder instances at a pace determined by its current representational maturity.
+and the minimised term is $\min(\ell_i - \lambda, 0) = \min(\ell_i, \lambda) - \lambda$. Substituting it back gives
+
+$$
+\min_{\vvec} F_\lambda(\thetavec, \vvec) = \sum_{i=1}^n \min\left(\ell_i(\thetavec), \lambda\right) - n\lambda .
+$$
+
+The constant $n\lambda$ does not depend on $\thetavec$. So, at a fixed $\lambda$, self-paced learning minimises the
+**capped loss** $\sum_i \min(\ell_i(\thetavec), \lambda)$. Three consequences follow.
+
+- An example contributes at most $\lambda$ to the objective, however wrong the model is on it. The logistic loss of an
+  example on the wrong side of the boundary grows linearly with its distance from the boundary; capped, a mislabelled
+  example far from the boundary cannot pull the boundary towards itself.
+- The gradient is $\sum_{i : \ell_i < \lambda} \nabla \ell_i(\thetavec)$: examples above the cap contribute nothing.
+- As $\lambda \to \infty$ the cap disappears and the objective becomes ordinary empirical risk. Growing $\lambda$
+  without limit therefore ends at the same objective as training on everything; the protection against bad examples
+  lasts only while $\lambda$ stays below their losses.
+
+The capped loss is not convex, which is why the alternating scheme is used. Meng, Zhao and Jiang show that for the
+self-paced regularisers in use, including soft weights in $[0, 1]$, the alternating scheme minimises a latent non-convex
+loss shaped like robust penalties such as <Gloss name="scad" /> <Cite id="meng2015selfpaced" />. Selecting the
+small-loss examples is also the basis of several methods for <NoteLink to="learning-with-noisy-labels" />.
+
+<Derivation title="Alternating minimisation does not increase the objective">
+Write $\thetavec^{(r)}$ and $\vvec^{(r)}$ for the iterates of round $r$ at a fixed $\lambda$. The selection step sets
+$\vvec^{(r+1)} = \argmin_{\vvec} F_\lambda(\thetavec^{(r)}, \vvec)$, so
+$F_\lambda(\thetavec^{(r)}, \vvec^{(r+1)}) \le F_\lambda(\thetavec^{(r)}, \vvec^{(r)})$. The model step chooses
+$\thetavec^{(r+1)}$ with $F_\lambda(\thetavec^{(r+1)}, \vvec^{(r+1)}) \le F_\lambda(\thetavec^{(r)}, \vvec^{(r+1)})$; an
+exact minimiser does, and so does a gradient step with a small enough step size. Chaining the two inequalities gives
+$F_\lambda(\thetavec^{(r+1)}, \vvec^{(r+1)}) \le F_\lambda(\thetavec^{(r)}, \vvec^{(r)})$. The objective is bounded
+below by $-n\lambda$, so the sequence of values converges. Meng et al. identify this scheme as majorisation-minimisation
+on the capped loss <Cite id="meng2015selfpaced" />.
+</Derivation>
+
+### Worked example
+
+Five examples have losses $\ell = (0.05, 0.20, 0.60, 1.50, 3.00)$ under the current model. The fifth is mislabelled.
+
+1. With $\lambda = 0.5$, the rule $v_i = \indicator[\ell_i < \lambda]$ selects the first two: $\vvec = (1, 1, 0, 0, 0)$.
+2. The objective is $F = (0.05 + 0.20) - 0.5 \cdot 2 = -0.75$. The capped form gives the same value:
+   $(0.05 + 0.20 + 0.5 + 0.5 + 0.5) - 5 \cdot 0.5 = 1.75 - 2.5 = -0.75$.
+3. With growth $\mu = 2$, the next thresholds are 1, 2 and 4. If the losses did not change, $\lambda = 1$ would add the
+   third example, $\lambda = 2$ the fourth, and only $\lambda = 4$ the mislabelled fifth.
+4. Stopping the schedule at $\lambda = 2$ keeps the mislabelled example out of every gradient.
+
+In a real run the losses change after each refit, which is what makes the selection adaptive: an example the model
+learns drops below the threshold and joins.
+
+The figure runs the procedure on two Gaussian classes in the plane, with means $(\mp 1.5, 0)$ and identity covariance,
+100 training rows per class, and 30% of the class-0 labels flipped to 1. The model is a
+<NoteLink to="logistic-regression">logistic regression</NoteLink> with a small L2 penalty, refitted on the selected rows
+each round. Round 0 fits every row; the 32 flipped rows pull its boundary from the Bayes boundary $x_1 = 0$ to
+$x_1 \approx -1.03$, and its accuracy on 2000 clean test rows is 0.846. Round 1 sets $\lambda_1$ to the 70th percentile
+of the round-0 losses and keeps 70% of the rows, including only a quarter of the flipped ones. With $\mu = 1.2$, the
+accuracy rises each round to 0.922 at round 8, with the boundary at $x_1 \approx -0.41$, against a Bayes accuracy of
+0.933. From round 9 the threshold admits the flipped rows, and from round 13, with every row selected, the model is
+again the round-0 fit.
+
+<SelfPacedLearning />
 
 ## Data mixtures
 
-In modern foundation model pre-training, datasets are composed of diverse, heterogeneous domains: broad web crawls (e.g.
-Common Crawl), programming code repositories, peer-reviewed scientific literature, mathematical texts, and structured
-encyclopedias.
+### Sampling weights
 
-The **data mixture** is defined by a probability simplex $\boldsymbol{\alpha} = (\alpha_1, \dots, \alpha_K)$ such that
-$\sum_{k=1}^K \alpha_k = 1$, governing the sampling probability of each domain during batch construction.
-
-### Temperature scaling of domain sizes
-
-If a training pipeline samples domains strictly proportional to their raw token counts, massive web scrapes
-($80\text{--}90\%$ of the corpus) completely overwhelm high-value, low-volume sources such as mathematical proofs
-($1\text{--}2\%$).
-
-To balance exposure without discarding natural volume differences, mixtures apply **temperature scaling** to raw domain
-token sizes $D_k$:
+A mixture over $K$ sources draws each training sequence from source $k$ with probability $\alpha_k$. Source $k$ holds
+$U_k$ unique tokens, and training consumes a budget of $D$ tokens. The expected number of passes over source $k$ is
 
 $$
-\alpha_k = \frac{D_k^{1 / T}}{\sum_{j=1}^K D_j^{1 / T}}
+e_k = \frac{\alpha_k D}{U_k}.
 $$
 
-| Temperature Setting ($T$) | Sampling Behavior | Operational Fit |
-| :--- | :--- | :--- |
-| **$T = 1.0$ (Proportional)** | Proportional to raw token count ($D_k$) | Natural crawl; completely swamps math, reasoning, and code |
-| **$T = 2.0\text{--}3.0$ (Balanced)** | Smoothly boosts minority high-utility domains | Standard industry practice for frontier LLMs (LLaMA, Gemma) |
-| **$T \to \infty$ (Uniform)** | Equal sampling probability $\alpha_k = 1/K$ across all domains | Causes catastrophic over-repetition of tiny specialized datasets |
+Proportional sampling, $\alpha_k = U_k / \sum_j U_j$, gives every source the same number of passes, $D / \sum_j U_j$.
+Any mixture that raises the share of a small source raises its number of passes in the same ratio.
 
-## Repetition and epochs
-
-When high-quality tokens (such as formal mathematics or verified code) are exhausted, should training stop, or should
-high-quality domains be repeated over multiple epochs?
-
-Niklas Muennighoff et al. demonstrated in extensive empirical studies that training over multi-epoch repetitions remains
-highly effective up to a critical saturation threshold:
+**Temperature sampling** interpolates between proportional and uniform sampling with one number $T \ge 1$:
 
 $$
-\text{Effective Token Efficiency} = f(\text{Repetition Count } R)
+\alpha_k = \frac{U_k^{1/T}}{\sum_{j=1}^K U_j^{1/T}} = \operatorname{softmax}_k\left(\frac{\log U_k}{T}\right).
 $$
 
-- **$1\text{--}4$ Repetitions**: Near-optimal data efficiency. Re-ingesting verified reasoning data up to 4 times
-  delivers $> 90\%$ of the downstream performance gains achievable with completely novel tokens.
-- **$> 5\text{--}8$ Repetitions**: Diminishing returns accelerate into severe capacity saturation. The model memorizes
-  exact token orderings, triggering sharp spikes in validation perplexity and degrading out-of-distribution transfer.
+$T = 1$ is proportional sampling, and $T \to \infty$ gives $\alpha_k = 1/K$. Arivazhagan et al. introduced it for a
+translation model between English and 102 other languages and chose $T = 5$ as a compromise between the high-resource
+and low-resource languages <Cite id="arivazhagan2019" />. The same rule, often written with the exponent $1/T$, sets the
+language shares of multilingual <NoteLink to="language-model-corpora">pretraining corpora</NoteLink>; see
+<NoteLink to="multilingual-text" />.
 
-## Data scaling laws
+Temperature fixes the shares without looking at the budget, so a large budget repeats small sources many times. Chung et
+al. report that with $T = 3.33$ and a budget of one trillion tokens, the setting of mT5 and ByT5, the smallest languages
+of the mC4 corpus are repeated more than 100 times <Cite id="chung2023unimax" />. **UniMax** fixes this with a cap $N$
+on passes. It visits the sources from smallest to largest; each takes the even share of the budget left over the sources
+not yet visited, or $N$ passes over itself if that is smaller, and the budget it does not take passes to the larger
+sources <Cite id="chung2023unimax" />.
 
-The relationship between compute, dataset size, and parameter count is codified by neural scaling laws
-<Cite id="kaplan2020, hoffmann2022" />.
+### Worked example
 
-Jordan Hoffmann et al. (DeepMind Chinchilla) resolved early architectural misallocations by proving that for a
-compute-optimal pre-training run with budget $C \approx 6ND$ FLOPs, model parameters $N$ and training tokens $D$ should
-scale in **equal proportion** <Cite id="hoffmann2022" />:
+Four sources hold $U = (1000, 200, 50, 10)$ billion unique tokens of web text, code, academic text and mathematics, and
+the budget is $D = 1000$ billion tokens.
 
-$$
-N \propto C^{a}, \quad D \propto C^{b}, \quad a \approx 0.5, \, b \approx 0.5
-$$
+1. Proportional: $\alpha = (0.794, 0.159, 0.040, 0.008)$. Every source gets $1000 / 1260 = 0.79$ passes, and mathematics
+   gets 7.9 billion training tokens.
+2. Temperature $T = 3$: the cube roots are $(10.00, 5.85, 3.68, 2.15)$, which sum to 21.69, so
+   $\alpha = (0.461, 0.270, 0.170, 0.099)$. The passes are $e = (0.46, 1.35, 3.40, 9.93)$. Mathematics now gets 99
+   billion training tokens, but each of its tokens is seen ten times.
+3. UniMax with $N = 4$. Mathematics: the even share $1000 / 4 = 250$ exceeds four passes, $4 \cdot 10 = 40$, so it takes
+   40 and 960 remain. Academic: $960 / 3 = 320$ exceeds $4 \cdot 50 = 200$, so it takes 200 and 760 remain. Code:
+   $760 / 2 = 380$ is below $4 \cdot 200 = 800$, so it takes 380. Web takes the last 380. The weights are
+   $\alpha = (0.38, 0.38, 0.20, 0.04)$ and the passes $e = (0.38, 1.90, 4.00, 4.00)$.
 
-The resulting compute-optimal allocation dictates approximately **20 tokens per model parameter** (e.g. a 70-billion
-parameter model is compute-optimal at 1.4 trillion tokens).
+UniMax gives mathematics fewer tokens than $T = 3$ (40 billion against 99 billion) and keeps it at four passes.
+Muennighoff et al. found that up to about four epochs of repeated data are nearly as useful as fresh data, and that the
+value of further repetitions decays <Cite id="muennighoff2023dataconstrained" />;
+<NoteLink to="data-constrained-scaling" /> gives their law. A cap of a few passes uses this result directly.
 
-| Scaling Regime | Optimization Goal | Token-to-Parameter Ratio | Representative Architectures |
-| :--- | :--- | :--- | :--- |
-| **Compute-Optimal (Chinchilla)** <Cite id="hoffmann2022" /> | Minimizes *training compute* for a given pre-training loss | $\approx 20$ tokens per parameter | Chinchilla 70B trained on 1.4T tokens |
-| **Inference-Optimal / Over-Trained** <Cite id="touvron2023b" /> | Minimizes *lifetime serving cost* by incurring extra pre-training FLOPs | $100\text{--}300+$ tokens per parameter | LLaMA-3 8B trained on 15T tokens |
+<MixtureWeights />
 
-In customer-facing production systems, the total inference FLOPs over the lifetime of a deployed model dwarfs initial
-training FLOPs by orders of magnitude. Consequently, modern architectures deliberately over-train compact models far
-past the Chinchilla boundary to amortize downstream latency and memory footprints.
+### Choosing the mixture with small runs
+
+Temperature and UniMax use only the sizes of the sources. The quality and usefulness of a source enter only through
+methods that train models. All current methods train small models, because a single run at the final scale costs as much
+as the final model.
+
+- **DoReMi** trains a 280-million-parameter proxy model with group
+  <NoteLink to="robustness-to-distribution-shift">distributionally robust optimisation</NoteLink> over the domains of
+  The Pile: the domain weights move towards domains where the proxy's loss exceeds that of a reference model trained on
+  the default mixture, and their average over training becomes the mixture for the large model
+  <Cite id="xie2023doremi" />. An 8-billion-parameter model trained on the DoReMi mixture reached the baseline's
+  downstream accuracy in 2.6 times fewer steps and finished 6.5 points higher in average few-shot accuracy.
+- **RegMix** trains 512 models of one million parameters on one billion tokens each, every one with a random mixture,
+  fits a regression (linear or gradient-boosted trees) from mixture weights to validation loss, and searches the fitted
+  regression for the mixture with the lowest predicted loss, which then trains the large model
+  <Cite id="liu2024regmix" />.
+- **Data mixing laws** fit a parametric form to small runs: the validation loss on domain $i$ is
+  $L_i(\alphavec) = c_i + k_i \exp\left(\sum_j t_{ij} \alpha_j\right)$, with parameters $c_i$, $k_i$ and $t_{ij}$ per
+  domain <Cite id="ye2024mixinglaws" />. Combined with scaling laws in training steps and model size, the fitted law
+  predicts the loss of a large model on an untried mixture.
+
+### Mixtures in language-model pretraining
+
+The curriculum that large language models use in practice is a schedule of mixtures. A long main phase trains on a broad
+mixture, and a short final phase, during which the <NoteLink to="learning-rate-schedules">learning rate
+decays</NoteLink>, upweights high-quality sources such as curated mathematics and code.
+<NoteLink to="language-model-pretraining" /> describes the stages. Llama 3's final pretraining mixture was about 50%
+general knowledge, 25% mathematics and reasoning, 17% code and 8% multilingual text <Cite id="grattafiori2024" />.
+
+The mixture fixes the shares; the total number of tokens $D$ and the model size are set by the compute budget. How loss
+falls with parameters and tokens is the subject of <NoteLink to="neural-scaling-laws" /> <Cite id="kaplan2020" />, and
+the split of a budget between them, about 20 tokens per parameter in the Chinchilla fit, is derived in
+<NoteLink to="compute-optimal-training" /> <Cite id="hoffmann2022" />.
+
+## Assumptions
+
+- A curriculum assumes that easy examples teach features that hard examples need. When easy and hard examples need
+  different features, early training on the easy ones gives no head start.
+- Self-paced learning assumes that a high loss signals a bad example. It cannot tell a mislabelled example from a
+  correctly labelled one that is rare or hard; both have high loss.
+- Temperature sampling and UniMax assume that the size of a source says nothing about its value, so the shares depend on
+  sizes alone.
+- Proxy-run methods assume that the ranking of mixtures at small scale holds at the final scale. DoReMi and RegMix test
+  this on a few larger runs; it is not guaranteed.
+- A mixture acts on the partition into sources it is given. A coarse source such as "web" mixes text of every quality
+  level, and its weight cannot separate them.
 
 ## Pitfalls
 
-1. **Abrupt curriculum cutoffs causing catastrophic forgetting**: Removing simple canonical examples completely once
-   complex boundary examples are unlocked; neural networks rapidly forget basic syntax and low-level perceptual
-   invariants unless anchored by continuous easy replay.
-2. **Excessive mixture temperature causing repetition collapse**: Setting $T > 4$ on small specialized datasets ($< 1$
-   billion tokens) forces the model to repeat identical documents hundreds of times, causing severe memorization and
-   gradient collapse.
-3. **Superficial difficulty proxies**: Designing curricula using heuristic metrics (e.g. sentence length or token count)
-   that correlate with document format rather than cognitive or semantic reasoning complexity.
-4. **Late-stage mixture destabilization**: Altering domain mixture ratios during the final $10\%$ of pre-training
-   without cosine learning rate annealing, causing destructive representation shock.
-5. **Evaluating scaling laws on mismatched tokenizers**: Comparing token scaling laws across models with differing
-   byte-pair encoding (BPE) vocabulary sizes; a model with a 128k vocabulary encodes text in $30\%$ fewer tokens than a
-   32k vocabulary, skewing raw token efficiency comparisons.
+- **Biased first selection.** Self-paced learning selects with the current model, so a biased starting model selects
+  examples that agree with its bias. In the figure, a start fraction of 0.5 makes round 1 worse than round 0 (0.785
+  against 0.846 test accuracy): the easiest half under the biased fit lies far from that fit's boundary, and refitting
+  on it moves the boundary further the wrong way. Later rounds recover.
+- **Growing $\lambda$ forever.** Without a stopping value for $\lambda$, chosen on validation data, self-paced learning
+  ends at the same objective as plain training and loses its robustness, as the last rounds of the figure show.
+- **Excluding the minority.** Examples of a rare class have high loss early in training. A loss threshold leaves them
+  out longest, which can make a model ignore the class it most needs to learn.
+  <NoteLink to="resampling-and-weighting" /> covers the opposite correction.
+- **Over-repeating small sources.** A high temperature on a large budget repeats small sources tens or hundreds of
+  times; their tokens are memorised and stop teaching. Cap the passes or compute $e_k$ before training.
+- **Measuring sources in different units.** Sizes, shares and passes are counted in tokens, and a tokeniser with a
+  larger vocabulary cuts the same text into fewer tokens. Two mixtures stated in tokens of different tokenisers are not
+  comparable.
+- **Upweighting the test distribution.** Raising the share of data close to an evaluation benchmark, especially in the
+  final phase, raises that benchmark's score without a matching gain elsewhere.

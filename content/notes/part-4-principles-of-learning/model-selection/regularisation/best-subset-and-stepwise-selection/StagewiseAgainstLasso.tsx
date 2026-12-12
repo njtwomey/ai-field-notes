@@ -1,8 +1,14 @@
-import { Curve, Figure, float, formatNumber, Plot, Readout, useAxis, useComputed, useFigureState } from 'aifn-render'
-import { diabetes } from 'aifn-methods/data/real'
-import { standardScaler } from 'aifn-methods/learning/preprocessing'
-import { forwardStagewise, leastAngleRegression } from 'aifn-methods/learning/linear'
-import { fromData, toFlat, toRows } from 'aifn-compute/foundation/tensor'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { diabetes } from 'omai-engine/datasets'
+import { standardScaler } from 'omai-engine/learn/preprocessing'
+import { larsPath } from 'omai-engine/linear'
+import { mean, sub } from 'omai-engine/tensor'
+import { useSettled } from '../../_shared/figureHooks'
+import { forwardStagewise } from '../_shared/subsets'
 
 const MAX_STEPS = 40000
 
@@ -10,9 +16,7 @@ const MAX_STEPS = 40000
 function diabetesData() {
   const raw = diabetes()
   const x = standardScaler().fit({ x: raw.x }).transform(raw.x)
-  const target = toFlat(raw.y!)
-  const mean = target.reduce((a, b) => a + b, 0) / target.length
-  return { x, y: fromData(Float64Array.from(target, (v) => v - mean)) }
+  return { x, y: sub(raw.y, mean(raw.y)) }
 }
 
 /**
@@ -20,62 +24,76 @@ function diabetesData() {
  * the diabetes data, both plotted against the ℓ1 norm of the coefficients.
  */
 export function StagewiseAgainstLasso() {
-  const state = useFigureState({
-    epsilon: float(0.2, { min: 0.01, max: 20, suggestions: [0.05, 0.2, 1, 5], label: 'step ε' }),
-  })
-  const data = useComputed(
-    () => {
-      const { x, y } = diabetesData()
-      const lasso = leastAngleRegression(x, y, { method: 'lasso' })
-      return { x, y, lasso: { l1: [...lasso.l1Norm], coef: toRows(lasso.coef) as number[][] } }
-    },
-    [],
-    { mode: 'release' },
-  ).value
-  const stagewise = useComputed(
-    () => {
-      const path = forwardStagewise(data.x, data.y, { epsilon: state.epsilon, steps: MAX_STEPS })
-      return {
-        l1: [...path.l1Norm],
-        coef: toRows(path.coef) as number[][],
-        steps: path.features.length,
-        converged: path.converged,
-      }
-    },
-    [data, state.epsilon],
-    { mode: 'release' },
+  const { values: state, set } = useParams({ epsilon: 0.2 })
+  const data = useMemo(() => {
+    const { x, y } = diabetesData()
+    // The lasso path knot by knot; each knot's ℓ1 norm, and one row per feature.
+    const knots = larsPath({ x, y }, { method: 'lasso' }).coefs
+    const l1 = knots.map((w) => w.reduce((a, v) => a + Math.abs(v), 0))
+    const coef = knots[0].map((_, j) => knots.map((w) => w[j]))
+    return { x, y, lasso: { l1, coef } }
+  }, [])
+  // The stagewise path reruns once ε comes to rest.
+  const epsilon = useSettled(state.epsilon)
+  const s = useMemo(() => {
+    const path = forwardStagewise(data.x, data.y, { epsilon, steps: MAX_STEPS })
+    return { l1: path.l1, coef: path.coef, steps: path.features.length, converged: path.converged }
+  }, [data, epsilon])
+  const stale = epsilon !== state.epsilon
+
+  const t = useTokens()
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines(
+            data.lasso.coef.map((row) => ({
+              name: 'lasso path',
+              x: data.lasso.l1,
+              y: row,
+              colour: t.fg,
+              width: 1.5,
+              dash: 'dashed' as const,
+            })),
+          ),
+          lines(
+            s.coef.map((row) => ({
+              name: `forward stagewise, ε = ${epsilon}`,
+              x: s.l1,
+              y: row,
+              colour: t.tab0,
+              width: 2,
+              opacity: stale ? 0.4 : 1,
+            })),
+          ),
+        ],
+        { figure: fig, x: { label: '‖w‖₁' }, y: { label: 'coefficient' } },
+      ),
+    [data, s, epsilon, stale, t],
   )
-  const s = stagewise.value
-  const xAxis = useAxis({ label: '‖w‖₁' })
-  const yAxis = useAxis({ label: 'coefficient' })
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Forward stagewise approaches the lasso path"
-      state={state}
       caption="Coefficients of the ten standardised diabetes features against the ℓ1 norm of the coefficient vector. Dashed: the exact lasso path, computed knot by knot by least-angle regression with the lasso modification. Solid: incremental forward stagewise regression, which moves the coefficient of the feature most correlated with the residual by ε at each step. With a large ε the stagewise path is jagged and overshoots; as ε falls it settles onto the lasso path, which it follows wherever the lasso coefficients move monotonically. Stagewise stops when no step of size ε lowers the residual sum of squares, short of the least-squares fit at the right-hand end of the lasso path; the smaller ε, the closer it gets."
-      readouts={
-        <>
-          <Readout label="stagewise steps" value={`${s.steps}${s.converged ? '' : ' (step limit reached)'}`} />
-          <Readout label="final ‖w‖₁" value={formatNumber(Number(s.l1[s.l1.length - 1].toPrecision(4)))} />
-        </>
+      controls={
+        <NumberField
+          label="step ε"
+          value={state.epsilon}
+          onChange={(v) => set({ epsilon: v })}
+          min={0.01}
+          max={20}
+          ladder={[0.05, 0.2, 1, 5]}
+          slider={false}
+        />
       }
+      readouts={[
+        { label: 'stagewise steps', value: `${s.steps}${s.converged ? '' : ' (step limit reached)'}` },
+        { label: 'final ‖w‖₁', value: formatNumber(Number(s.l1[s.l1.length - 1].toPrecision(4))) },
+      ]}
     >
-      <Plot x={xAxis} y={yAxis}>
-        {data.lasso.coef.map((row, j) => (
-          <Curve key={`l${j}`} id={`l${j}`} name="lasso path" x={data.lasso.l1} y={row} emphasis dashed width={1.5} />
-        ))}
-        {s.coef.map((row, j) => (
-          <Curve
-            key={`s${j}`}
-            id={`s${j}`}
-            name={`forward stagewise, ε = ${state.epsilon}`}
-            x={s.l1}
-            y={row}
-            slot={0}
-            stale={stagewise.stale}
-          />
-        ))}
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={720 / 280} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

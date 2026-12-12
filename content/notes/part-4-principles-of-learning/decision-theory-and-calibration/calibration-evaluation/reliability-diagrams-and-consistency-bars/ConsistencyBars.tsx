@@ -1,24 +1,18 @@
-import { useMemo } from 'react'
-import {
-  choice,
-  Curve,
-  Figure,
-  float,
-  int,
-  Plot,
-  Points,
-  Readout,
-  type Segment,
-  Segments,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
-import { normal, stream, uniform } from 'aifn-compute/foundation/random'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { Choice, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { Generator } from 'omai-engine/random'
+import { item } from 'omai-engine/tensor'
 
 const sigmoid = (z: number) => 1 / (1 + Math.exp(-z))
 const RESAMPLES = 300
 
 type Binning = 'width' | 'mass'
+const BINNINGS: { value: Binning; label: string }[] = [
+  { value: 'width', label: 'equal width' },
+  { value: 'mass', label: 'equal mass' },
+]
 
 /**
  * A reliability diagram with Bröcker and Smith's consistency bars. True probabilities are σ(z), z ~ N(0, 1.5²); the
@@ -26,27 +20,15 @@ type Binning = 'width' | 'mass'
  * range of the resulting observed frequencies is the bar. Points outside their bar are evidence of miscalibration.
  */
 export function ConsistencyBars() {
-  const state = useFigureState({
-    k: float(1.4, { min: 0.4, max: 2.5, step: 0.05, label: 'model sharpness k' }),
-    n: int(500, { min: 100, max: 5000, step: 100, label: 'cases', format: (v) => String(v) }),
-    bins: int(10, { min: 3, max: 20, step: 1, label: 'bins', format: (v) => String(v) }),
-    binning: choice<Binning>(
-      [
-        { value: 'width', label: 'equal width' },
-        { value: 'mass', label: 'equal mass' },
-      ],
-      'width',
-      { label: 'binning' },
-    ),
-  })
+  const { values: state, set } = useParams({ k: 1.4, n: 500, bins: 10, binning: 'width' as Binning })
 
   const r = useMemo(() => {
-    const g = stream(4)
+    const g = new Generator(4)
     const p: number[] = []
     const y: number[] = []
     for (let i = 0; i < state.n; i++) {
-      const z = 1.5 * normal(g)
-      y.push(uniform(g) < sigmoid(z) ? 1 : 0)
+      const z = 1.5 * item(g.normal([]))
+      y.push(item(g.uniform([])) < sigmoid(z) ? 1 : 0)
       p.push(sigmoid(state.k * z))
     }
     const m = state.bins
@@ -58,7 +40,7 @@ export function ConsistencyBars() {
     })
     const members: number[][] = Array.from({ length: m }, () => [])
     bin.forEach((b, i) => members[b].push(i))
-    const h = stream(9)
+    const h = new Generator(9)
     const out = members
       .filter((idx) => idx.length > 0)
       .map((idx) => {
@@ -67,7 +49,7 @@ export function ConsistencyBars() {
         const sims: number[] = []
         for (let rep = 0; rep < RESAMPLES; rep++) {
           let c = 0
-          for (const i of idx) if (uniform(h) < p[i]) c++
+          for (const i of idx) if (item(h.uniform([])) < p[i]) c++
           sims.push(c / idx.length)
         }
         sims.sort((a, b) => a - b)
@@ -78,40 +60,96 @@ export function ConsistencyBars() {
     return out
   }, [state.k, state.n, state.bins, state.binning])
 
-  const bars: Segment[] = r.map((b) => ({ from: [b.meanP, b.lo], to: [b.meanP, b.hi] }))
+  // The consistency bars, one thin vertical line per bin, joined into one curve with NaN breaks.
+  const bars = {
+    x: r.flatMap((b) => [b.meanP, b.meanP, Number.NaN]),
+    y: r.flatMap((b) => [b.lo, b.hi, Number.NaN]),
+  }
   const outside = r.filter((b) => b.outside).length
 
-  const xAxis = useAxis({ label: 'mean predicted probability in bin', range: [0, 1] })
-  const yAxis = useAxis({ label: 'observed frequency', range: [0, 1], equal: xAxis })
-  return (
-    <Figure
-      title="Reliability diagram with consistency bars"
-      state={state}
-      caption="Dots are observed frequencies of positives in each bin, placed at the bin's mean prediction. Each vertical bar is the 5–95% range of observed frequencies you would see if the model were exactly calibrated, from resampling the labels 300 times from the model's own predictions. At sharpness k = 1 the model is calibrated and about one bin in ten falls outside its bar by chance. Raise k to make it overconfident, or lower the number of cases to see how wide the bars become."
+  const inside = r.filter((b) => !b.outside)
+  const out = r.filter((b) => b.outside)
 
-      readouts={
+  const t = useTokens()
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name: 'perfect calibration',
+              x: [0, 1],
+              y: [0, 1],
+              colour: t.muted,
+              width: 1,
+              opacity: 0.7,
+              dash: 'dashed',
+            },
+          ]),
+          points([
+            { name: 'inside bar', x: inside.map((b) => b.meanP), y: inside.map((b) => b.freq), colour: t.tab0 },
+            { name: 'outside bar', x: out.map((b) => b.meanP), y: out.map((b) => b.freq), colour: t.tab1 },
+          ]),
+          lines([{ x: bars.x, y: bars.y, colour: t.muted, width: 1, opacity: 0.7 }]),
+        ],
+        {
+          figure: fig,
+          aspect: 'equal',
+          x: { label: 'mean predicted probability in bin', limits: [0, 1] },
+          y: { label: 'observed frequency', limits: [0, 1] },
+        },
+      ),
+    [inside, out, bars, t],
+  )
+
+  return (
+    <FigureFrame
+      width="fill"
+      height="auto"
+      title="Reliability diagram with consistency bars"
+      caption="Dots are observed frequencies of positives in each bin, placed at the bin's mean prediction. Each vertical bar is the 5–95% range of observed frequencies you would see if the model were exactly calibrated, from resampling the labels 300 times from the model's own predictions. At sharpness k = 1 the model is calibrated and about one bin in ten falls outside its bar by chance. Raise k to make it overconfident, or lower the number of cases to see how wide the bars become."
+      controls={
         <>
-          <Readout label="bins outside their bar" value={`${outside} of ${r.length}`} />
-          <Readout label="smallest bin" value={Math.min(...r.map((b) => b.count))} />
+          <NumberField
+            label="model sharpness k"
+            value={state.k}
+            onChange={(v) => set({ k: v })}
+            min={0.4}
+            max={2.5}
+            step={0.05}
+            slider={false}
+          />
+          <NumberField
+            label="cases"
+            value={state.n}
+            onChange={(v) => set({ n: v })}
+            min={100}
+            max={5000}
+            step={100}
+            integer
+            slider={false}
+          />
+          <NumberField
+            label="bins"
+            value={state.bins}
+            onChange={(v) => set({ bins: v })}
+            min={3}
+            max={20}
+            step={1}
+            integer
+            slider={false}
+          />
+          <Choice label="binning" value={state.binning} options={BINNINGS} onChange={(v) => set({ binning: v })} />
         </>
       }
+      readouts={[
+        { label: 'bins outside their bar', value: `${outside} of ${r.length}` },
+        { label: 'smallest bin', value: Math.min(...r.map((b) => b.count)) },
+      ]}
     >
-      <Plot x={xAxis} y={yAxis}>
-        <Curve name="perfect calibration" x={[0, 1]} y={[0, 1]} dashed muted />
-        <Points
-          name="inside bar"
-          x={r.filter((b) => !b.outside).map((b) => b.meanP)}
-          y={r.filter((b) => !b.outside).map((b) => b.freq)}
-          slot={0}
-        />
-        <Points
-          name="outside bar"
-          x={r.filter((b) => b.outside).map((b) => b.meanP)}
-          y={r.filter((b) => b.outside).map((b) => b.freq)}
-          slot={1}
-        />
-        <Segments segments={bars} />
-      </Plot>
-    </Figure>
+      <div className="mx-auto w-full max-w-md">
+        <ResponsiveChart square build={build} />
+      </div>
+    </FigureFrame>
   )
 }

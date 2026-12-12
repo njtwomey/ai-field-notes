@@ -1,6 +1,7 @@
 /**
- * Splines and interpolants for the splines-and-interpolation notes. Plain functions, no React, so the maths can be
- * checked against scipy.interpolate from node. Sizes are tiny (tens of points), so dense solves are enough.
+ * Splines and interpolants for the splines-and-interpolation notes. Plain functions, no React. The function
+ * interpolants, Chebyshev and equispaced nodes, barycentric weights and the Bézier algorithms come from omai-engine;
+ * the scalar evaluators here (`ppEval`, Newton's form, de Boor and Catmull–Rom) keep per-point drawing fast.
  *
  * Two families:
  * - Function interpolants y = f(x) through sorted data: piecewise linear, the interpolating polynomial, cubic splines
@@ -9,54 +10,21 @@
  * - Parametric curves C(u) in the plane: B-splines, NURBS, Bézier curves and Catmull–Rom splines.
  */
 
+import { bezierDerivative, bezierElevate, deCasteljau } from 'omai-engine/foundations'
+import {
+  akima,
+  barycentricWeights as engineBarycentricWeights,
+  chebyshevNodes as engineChebyshevNodes,
+  cubicSpline,
+  equispacedNodes as engineEquispacedNodes,
+  makeSmoothingSpline,
+  pchip,
+  type PPoly,
+} from 'omai-engine/numerics/interpolate'
+import { solve } from 'omai-engine/numerics/linalg'
+import { toArray, toFlat } from 'omai-engine/tensor'
+
 export type Vec2 = [number, number]
-
-// ---------------------------------------------------------------------------------------------------------------------
-// Linear algebra
-
-/** Solve A u = v by Gaussian elimination with partial pivoting. Neither input is modified. */
-export function solve(A: number[][], v: number[]): number[] {
-  const n = v.length
-  const M = A.map((row, i) => [...row, v[i]])
-  for (let c = 0; c < n; c++) {
-    let p = c
-    for (let r = c + 1; r < n; r++) if (Math.abs(M[r][c]) > Math.abs(M[p][c])) p = r
-    ;[M[c], M[p]] = [M[p], M[c]]
-    const piv = M[c][c] || 1e-300
-    for (let r = c + 1; r < n; r++) {
-      const f = M[r][c] / piv
-      if (f !== 0) for (let k = c; k <= n; k++) M[r][k] -= f * M[c][k]
-    }
-  }
-  const u = Array<number>(n).fill(0)
-  for (let r = n - 1; r >= 0; r--) {
-    let s = M[r][n]
-    for (let k = r + 1; k < n; k++) s -= M[r][k] * u[k]
-    u[r] = s / (M[r][r] || 1e-300)
-  }
-  return u
-}
-
-/**
- * Thomas algorithm for a tridiagonal system: sub-diagonal a (a[0] unused), diagonal b, super-diagonal c (c[n-1]
- * unused), right-hand side d. O(n) and stable for diagonally dominant systems such as the cubic spline equations.
- */
-export function thomas(a: number[], b: number[], c: number[], d: number[]): number[] {
-  const n = d.length
-  const cp = Array<number>(n).fill(0)
-  const dp = Array<number>(n).fill(0)
-  cp[0] = c[0] / b[0]
-  dp[0] = d[0] / b[0]
-  for (let i = 1; i < n; i++) {
-    const m = b[i] - a[i] * cp[i - 1]
-    cp[i] = c[i] / m
-    dp[i] = (d[i] - a[i] * dp[i - 1]) / m
-  }
-  const x = Array<number>(n).fill(0)
-  x[n - 1] = dp[n - 1]
-  for (let i = n - 2; i >= 0; i--) x[i] = dp[i] - cp[i] * x[i + 1]
-  return x
-}
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Piecewise polynomials
@@ -122,132 +90,45 @@ export function cubicFromMoments(x: number[], y: number[], M: number[]): PP {
   return { breaks: [...x], coefs }
 }
 
+/** An omai-engine piecewise polynomial (coefficients [k + 1, m], highest power first) as a PP. */
+function fromPPoly(pp: PPoly): PP {
+  const c = toArray(pp.coefficients) as number[][]
+  const k = c.length - 1
+  const breaks = toFlat(pp.breakpoints)
+  return { breaks, coefs: breaks.slice(0, -1).map((_, i) => Array.from({ length: k + 1 }, (_, j) => c[k - j][i])) }
+}
+
 export type EndCondition = 'natural' | 'clamped' | 'not-a-knot' | 'periodic'
 
 /**
- * Interpolating cubic spline through (x_i, y_i), solved for the second derivatives M_i. Interior rows are
- * h_{i-1} M_{i-1} + 2 (h_{i-1} + h_i) M_i + h_i M_{i+1} = 6 (delta_i - delta_{i-1}). `clamped` means zero end slopes,
- * as in scipy's CubicSpline; `periodic` uses y_0 in place of y_n.
+ * Interpolating cubic spline through (x_i, y_i) by omai-engine's cubicSpline (scipy's CubicSpline): `clamped` means
+ * zero end slopes; `periodic` uses y_0 in place of y_n.
  */
 export function cubicSplinePP(x: number[], yIn: number[], bc: EndCondition): PP {
   const n = x.length - 1
   const y = [...yIn]
   if (bc === 'periodic') y[n] = y[0]
-  const h = x.slice(0, -1).map((xi, i) => x[i + 1] - xi)
-  const delta = h.map((hi, i) => (y[i + 1] - y[i]) / hi)
   if (n === 1) return linearPP(x, y)
-  if (bc === 'natural') {
-    // Interior unknowns only: a strictly diagonally dominant tridiagonal system, solved by the Thomas algorithm.
-    const m = n - 1
-    const a = Array.from({ length: m }, (_, k) => (k === 0 ? 0 : h[k]))
-    const b = Array.from({ length: m }, (_, k) => 2 * (h[k] + h[k + 1]))
-    const c = Array.from({ length: m }, (_, k) => (k === m - 1 ? 0 : h[k + 1]))
-    const d = Array.from({ length: m }, (_, k) => 6 * (delta[k + 1] - delta[k]))
-    return cubicFromMoments(x, y, [0, ...thomas(a, b, c, d), 0])
-  }
-  const size = bc === 'periodic' ? n : n + 1
-  const A = Array.from({ length: size }, () => Array<number>(size).fill(0))
-  const r = Array<number>(size).fill(0)
-  const col = (j: number) => (bc === 'periodic' ? ((j % n) + n) % n : j)
-  for (let i = 1; i < n; i++) {
-    A[i][col(i - 1)] += h[i - 1]
-    A[i][col(i)] += 2 * (h[i - 1] + h[i])
-    A[i][col(i + 1)] += h[i]
-    r[i] = 6 * (delta[i] - delta[i - 1])
-  }
-  if (bc === 'periodic') {
-    // Row 0 joins the last interval to the first: slope and curvature continuity across x_n = x_0.
-    A[0][col(n - 1)] += h[n - 1]
-    A[0][0] += 2 * (h[n - 1] + h[0])
-    A[0][col(1)] += h[0]
-    r[0] = 6 * (delta[0] - delta[n - 1])
-    const M = solve(A, r)
-    return cubicFromMoments(x, y, [...M, M[0]])
-  }
-  if (bc === 'clamped') {
-    A[0][0] = 2 * h[0]
-    A[0][1] = h[0]
-    r[0] = 6 * delta[0]
-    A[n][n - 1] = h[n - 1]
-    A[n][n] = 2 * h[n - 1]
-    r[n] = -6 * delta[n - 1]
-  } else if (n === 2) {
-    // Three points: the two not-a-knot conditions coincide, and the spline is the interpolating parabola.
-    A[0][0] = 1
-    A[0][1] = -1
-    A[2][1] = 1
-    A[2][2] = -1
-  } else {
-    // Not-a-knot: the third derivative is continuous at x_1 and x_{n-1}, so the first two and last two pieces are
-    // one cubic each.
-    A[0][0] = h[1]
-    A[0][1] = -(h[0] + h[1])
-    A[0][2] = h[0]
-    A[n][n - 2] = h[n - 1]
-    A[n][n - 1] = -(h[n - 2] + h[n - 1])
-    A[n][n] = h[n - 2]
-  }
-  return cubicFromMoments(x, y, solve(A, r))
+  return fromPPoly(cubicSpline(x, y, bc))
 }
 
-/** Fritsch–Carlson slopes as scipy's PchipInterpolator computes them: weighted harmonic means, zero at extrema. */
-export function pchipSlopes(x: number[], y: number[]): number[] {
-  const n = x.length
-  const h = x.slice(0, -1).map((xi, i) => x[i + 1] - xi)
-  const m = h.map((hi, i) => (y[i + 1] - y[i]) / hi)
-  if (n === 2) return [m[0], m[0]]
-  const d = Array<number>(n).fill(0)
-  for (let k = 1; k < n - 1; k++) {
-    if (m[k - 1] === 0 || m[k] === 0 || Math.sign(m[k - 1]) !== Math.sign(m[k])) continue
-    const w1 = 2 * h[k] + h[k - 1]
-    const w2 = h[k] + 2 * h[k - 1]
-    d[k] = (w1 + w2) / (w1 / m[k - 1] + w2 / m[k])
-  }
-  const edge = (h0: number, h1: number, m0: number, m1: number) => {
-    const e = ((2 * h0 + h1) * m0 - h0 * m1) / (h0 + h1)
-    if (Math.sign(e) !== Math.sign(m0)) return 0
-    if (Math.sign(m0) !== Math.sign(m1) && Math.abs(e) > 3 * Math.abs(m0)) return 3 * m0
-    return e
-  }
-  d[0] = edge(h[0], h[1], m[0], m[1])
-  d[n - 1] = edge(h[n - 2], h[n - 3] ?? h[n - 2], m[n - 2], m[n - 3] ?? m[n - 2])
-  return d
-}
+/** Monotone cubic interpolation (omai-engine's pchip, scipy's PchipInterpolator). */
+export const pchipPP = (x: number[], y: number[]): PP => (x.length < 3 ? linearPP(x, y) : fromPPoly(pchip(x, y)))
 
-export const pchipPP = (x: number[], y: number[]): PP => hermitePP(x, y, pchipSlopes(x, y))
-
-/** Akima's slopes (scipy's Akima1DInterpolator, method 'akima'): a weighted average of the two neighbouring slopes. */
-export function akimaSlopes(x: number[], y: number[]): number[] {
-  const n = x.length
-  if (n === 2) {
-    const s = (y[1] - y[0]) / (x[1] - x[0])
-    return [s, s]
-  }
-  const m = Array<number>(n + 3).fill(0)
-  for (let i = 0; i < n - 1; i++) m[i + 2] = (y[i + 1] - y[i]) / (x[i + 1] - x[i])
-  m[1] = 2 * m[2] - m[3]
-  m[0] = 2 * m[1] - m[2]
-  m[n + 1] = 2 * m[n] - m[n - 1]
-  m[n + 2] = 2 * m[n + 1] - m[n]
-  const dm = m.slice(0, -1).map((mi, i) => Math.abs(m[i + 1] - mi))
-  const f12 = Array.from({ length: n }, (_, i) => dm[i + 2] + dm[i])
-  const cutoff = 1e-9 * Math.max(...f12)
-  return Array.from({ length: n }, (_, i) => {
-    if (!(f12[i] > cutoff)) return 0.5 * (m[i + 3] + m[i])
-    return m[i + 1] + (dm[i] / f12[i]) * (m[i + 2] - m[i + 1])
-  })
-}
-
-export const akimaPP = (x: number[], y: number[]): PP => hermitePP(x, y, akimaSlopes(x, y))
+/** Akima's interpolant (omai-engine's akima, scipy's Akima1DInterpolator, method 'akima'). */
+export const akimaPP = (x: number[], y: number[]): PP => (x.length < 3 ? linearPP(x, y) : fromPPoly(akima(x, y)))
 
 /**
- * Cubic smoothing spline minimising sum (y_i - f(x_i))^2 + lam * int f''^2 (Reinsch). With Q the n x (n-2) second
- * difference matrix and R the (n-2) x (n-2) tridiagonal Gram matrix, (R + lam Q'Q) gamma = Q'y gives the interior second
- * derivatives gamma and the fitted values g = y - lam Q gamma. Matches scipy's make_smoothing_spline(x, y, lam=lam).
+ * Cubic smoothing spline minimising sum (y_i - f(x_i))^2 + lam * int f''^2: omai-engine's makeSmoothingSpline
+ * (scipy's make_smoothing_spline, Reinsch's method), which needs five points. With three or four points the same
+ * Reinsch system is assembled here and solved by the engine: with Q the n x (n-2) second difference matrix and R the
+ * (n-2) x (n-2) tridiagonal Gram matrix, (R + lam Q'Q) gamma = Q'y gives the interior second derivatives gamma and the
+ * fitted values g = y - lam Q gamma.
  */
 export function smoothingSplinePP(x: number[], y: number[], lam: number): PP {
   const n = x.length
   if (n < 3) return linearPP(x, y)
+  if (n >= 5) return fromPPoly(makeSmoothingSpline(x, y, { lam }).spline)
   const h = x.slice(0, -1).map((xi, i) => x[i + 1] - xi)
   const m = n - 2
   // Q[i][j] for data row i and interior knot column j (knot j + 1).
@@ -266,7 +147,7 @@ export function smoothingSplinePP(x: number[], y: number[], lam: number): PP {
     }),
   )
   const rhs = Array.from({ length: m }, (_, j) => y.reduce((s, yk, k) => s + Q[k][j] * yk, 0))
-  const gamma = solve(A, rhs)
+  const gamma = toFlat(solve(A, rhs))
   const g = y.map((yk, k) => yk - lam * Q[k].reduce((s, q, j) => s + q * gamma[j], 0))
   return cubicFromMoments(x, g, [0, ...gamma, 0])
 }
@@ -296,10 +177,8 @@ export function newtonEval(x: number[], a: number[], u: number): [number, number
   return [p, dp, d2p]
 }
 
-/** Barycentric weights w_j = 1 / prod_{k != j} (x_j - x_k). */
-export function barycentricWeights(x: number[]): number[] {
-  return x.map((xj, j) => 1 / x.reduce((s, xk, k) => (k === j ? s : s * (xj - xk)), 1))
-}
+/** Barycentric weights w_j ∝ 1 / prod_{k != j} (x_j - x_k), from omai-engine (rescaled; the formulas below are invariant). */
+export const barycentricWeights = (x: number[]): number[] => toFlat(engineBarycentricWeights(x))
 
 /** The interpolating polynomial by the second (true) barycentric formula: stable for any nodes. */
 export function barycentricEval(x: number[], y: number[], w: number[], u: number): number {
@@ -330,16 +209,11 @@ export function lebesgueFunction(x: number[], w: number[], u: number): number {
 /** Node polynomial omega(u) = prod_j (u - x_j), which sets the size of the interpolation error. */
 export const nodePolynomial = (x: number[], u: number) => x.reduce((s, xj) => s * (u - xj), 1)
 
-/** n Chebyshev points of the first kind on [a, b]: the roots of T_n, mapped from [-1, 1]. */
-export function chebyshevNodes(n: number, a: number, b: number): number[] {
-  return Array.from({ length: n }, (_, k) => {
-    const c = Math.cos(((2 * (n - 1 - k) + 1) * Math.PI) / (2 * n))
-    return (a + b) / 2 + ((b - a) / 2) * c
-  })
-}
+/** n Chebyshev points of the first kind on [a, b], the roots of T_n, in increasing order (omai-engine). */
+export const chebyshevNodes = (n: number, a: number, b: number): number[] => toFlat(engineChebyshevNodes(n, [a, b], 1))
 
-export const equispacedNodes = (n: number, a: number, b: number) =>
-  Array.from({ length: n }, (_, k) => (n === 1 ? (a + b) / 2 : a + ((b - a) * k) / (n - 1)))
+/** n equally spaced points on [a, b] (omai-engine). */
+export const equispacedNodes = (n: number, a: number, b: number): number[] => toFlat(engineEquispacedNodes(n, [a, b]))
 
 // ---------------------------------------------------------------------------------------------------------------------
 // B-splines
@@ -509,40 +383,24 @@ export function bernstein(n: number, i: number, s: number): number {
   return c * s ** i * (1 - s) ** (n - i)
 }
 
-/** Every level of de Casteljau's algorithm at s: repeated linear interpolation of the control polygon. */
-export function deCasteljauLevels(P: Vec2[], s: number): Vec2[][] {
-  const levels: Vec2[][] = [P.map((q) => [...q] as Vec2)]
-  while (levels[levels.length - 1].length > 1) {
-    const prev = levels[levels.length - 1]
-    levels.push(prev.slice(1).map((q, i) => [(1 - s) * prev[i][0] + s * q[0], (1 - s) * prev[i][1] + s * q[1]]))
-  }
-  return levels
-}
+/** Every level of de Casteljau's algorithm at s: repeated linear interpolation of the control polygon (omai-engine). */
+export const deCasteljauLevels = (P: Vec2[], s: number): Vec2[][] =>
+  deCasteljau(P, s).levels.map((level) => level.map((q): Vec2 => [q[0], q[1]]))
 
-/** Bézier point and derivatives: C' = n sum Delta P_i b_{i,n-1}, C'' = n (n - 1) sum Delta^2 P_i b_{i,n-2}. */
+/** Bézier point and derivatives by de Casteljau's algorithm on the curve and its hodographs (omai-engine). */
 export function bezierEval(P: Vec2[], s: number): Evaluated {
-  const n = P.length - 1
-  const diff = (Q: Vec2[]): Vec2[] => Q.slice(1).map((q, i) => [q[0] - Q[i][0], q[1] - Q[i][1]])
-  const at = (Q: Vec2[], scale: number): Vec2 => {
+  const at = (Q: number[][]): Vec2 => {
     if (Q.length === 0) return [0, 0]
-    const levels = deCasteljauLevels(Q, s)
-    const q = levels[levels.length - 1][0]
-    return [scale * q[0], scale * q[1]]
+    const q = deCasteljau(Q, s).point
+    return [q[0], q[1]]
   }
-  const D1 = diff(P)
-  return { p: at(P, 1), d1: at(D1, n), d2: at(diff(D1), n * (n - 1)) }
+  const D1 = P.length > 1 ? bezierDerivative(P) : []
+  const D2 = D1.length > 1 ? bezierDerivative(D1) : []
+  return { p: at(P), d1: at(D1), d2: at(D2) }
 }
 
-/** Degree elevation: the same curve with one more control point, Q_i = (i / (n+1)) P_{i-1} + (1 - i / (n+1)) P_i. */
-export function elevateBezier(P: Vec2[]): Vec2[] {
-  const n = P.length - 1
-  return Array.from({ length: n + 2 }, (_, i) => {
-    const a = i / (n + 1)
-    const prev = P[i - 1] ?? P[0]
-    const here = P[i] ?? P[n]
-    return [a * prev[0] + (1 - a) * here[0], a * prev[1] + (1 - a) * here[1]]
-  })
-}
+/** Degree elevation: the same curve with one more control point (omai-engine's bezierElevate). */
+export const elevateBezier = (P: Vec2[]): Vec2[] => bezierElevate(P).map((q): Vec2 => [q[0], q[1]])
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Catmull–Rom and cardinal splines

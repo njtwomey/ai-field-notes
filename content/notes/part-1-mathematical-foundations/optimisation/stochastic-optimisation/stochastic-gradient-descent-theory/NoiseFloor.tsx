@@ -1,6 +1,10 @@
-import { useMemo } from 'react'
-import { Curve, Figure, float, formatNumber, int, Plot, Readout, useAxis, useFigureState } from 'aifn-render'
-import { normal as drawNormal, stream } from 'aifn-compute/foundation/random'
+import { useCallback, useMemo, useState } from 'react'
+import { Generator, keyFromPath } from 'omai-engine/random'
+import { item } from 'omai-engine/tensor'
+import { cartesian, lines } from 'omai-render/charts'
+import { extentOf, type Figure, type Range, unionRange } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
 
 /** f(x) = ½(λ₁x₁² + λ₂x₂²) with gradient noise of standard deviation σ in each coordinate; x* = 0. */
 const LAMBDA = [1, 0.2] as const
@@ -19,8 +23,8 @@ function simulate(eta: number, sigma: number, steps: number, seed: number): Curv
   }
   const sq = (v: number[]) => v[0] * v[0] + v[1] * v[1]
   for (let r = 0; r < RUNS; r++) {
-    const g = stream(seed * 1000 + r)
-    const normal = () => drawNormal(g)
+    const g = new Generator(keyFromPath(0, seed * 1000 + r))
+    const normal = () => item(g.normal([]))
     const a = [...START]
     const b = [...START]
     const avg = [...START]
@@ -45,21 +49,23 @@ function simulate(eta: number, sigma: number, steps: number, seed: number): Curv
   return out
 }
 
+/** A range that covers every range shown so far and never shrinks, so the axes hold still while the controls move. */
+function useHeld(fit: Range): Range {
+  const [held, setHeld] = useState<Range>(fit)
+  const next = unionRange([held, fit]) ?? fit
+  if (next[0] !== held[0] || next[1] !== held[1]) setHeld(next)
+  return next
+}
+
+/** The whole decades around the positive values, for a log axis. */
+function decades(values: readonly number[]): Range {
+  const [lo, hi] = extentOf(values.filter((v) => v > 0)) ?? [0.1, 1]
+  return [10 ** Math.floor(Math.log10(lo)), 10 ** Math.ceil(Math.log10(hi))]
+}
+
 export function NoiseFloor() {
-  const state = useFigureState({
-    logEta: float(-1, {
-      min: -2.5,
-      max: 0,
-      step: 0.05,
-      label: 'step size η',
-      points_per_decade: 2,
-      logTransform: 'value-is-log',
-      format: (v) => formatNumber(10 ** v),
-    }),
-    sigma: float(1, { min: 0.1, max: 3, step: 0.1, label: 'noise σ' }),
-    steps: int(1000, { min: 100, max: 3000, step: 100, label: 'iterations' }),
-    seed: int(1, { ge: 0, label: 'seed' }),
-  })
+  const tokens = useTokens()
+  const { values: state, set } = useParams({ logEta: -1, sigma: 1, steps: 1000, seed: 1 })
 
   const eta = 10 ** state.logEta
   const curves = useMemo(
@@ -69,42 +75,83 @@ export function NoiseFloor() {
   // Stationary E‖x − x*‖² for constant steps: Σᵢ ησ² / (λᵢ(2 − ηλᵢ)).
   const floor = LAMBDA.reduce((s, l) => s + (eta * state.sigma * state.sigma) / (l * (2 - eta * l)), 0)
 
-  const series = useMemo(() => {
-    const ks = curves.constant.map((_, k) => k)
-    return [
-      { name: 'constant step η', x: ks, y: curves.constant, slot: 0 },
-      { name: 'decaying step η/(1 + μηk)', x: ks, y: curves.decaying, slot: 1 },
-      { name: 'average of constant-step iterates', x: ks, y: curves.averaged, slot: 2 },
-      { name: 'predicted noise floor', x: [0, state.steps], y: [floor, floor], slot: 0, dashed: true },
-    ] as const
-  }, [curves, floor, state.steps])
+  const kRange = useHeld([0, state.steps])
+  const yRange = useHeld(decades([...curves.constant, ...curves.decaying, ...curves.averaged, floor]))
+  const build = useCallback(
+    (fig: Figure) => {
+      const ks = curves.constant.map((_, k) => k)
+      return cartesian(
+        [
+          lines([
+            { name: 'constant step η', x: ks, y: curves.constant, colour: tokens.tab0 },
+            { name: 'decaying step η/(1 + μηk)', x: ks, y: curves.decaying, colour: tokens.tab1 },
+            { name: 'average of constant-step iterates', x: ks, y: curves.averaged, colour: tokens.tab2 },
+            {
+              name: 'predicted noise floor',
+              x: [0, state.steps],
+              y: [floor, floor],
+              colour: tokens.tab0,
+              dash: 'dashed',
+            },
+          ]),
+        ],
+        {
+          figure: fig,
+          x: { label: 'iteration k', limits: kRange },
+          y: { label: 'mean ‖x_k − x*‖²', scale: 'log', limits: yRange },
+        },
+      )
+    },
+    [curves, floor, state.steps, kRange, yRange, tokens],
+  )
 
   const tail = curves.constant.slice(Math.floor(state.steps * 0.8))
   const measured = tail.reduce((s, v) => s + v, 0) / tail.length
 
-  const xAxis = useAxis({ label: 'iteration k', hold: 'union' })
-  const yAxis = useAxis({ label: 'mean ‖x_k − x*‖²', hold: 'union', log: true })
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Constant steps stall at a noise floor"
-      state={state}
       caption={`Mean squared distance to the minimiser over ${RUNS} runs of SGD on f = ½(x₁² + 0.2x₂²), where each gradient carries Gaussian noise of standard deviation σ per coordinate. The constant step converges fast and then fluctuates around the dashed floor ησ²Σ 1/(λᵢ(2 − ηλᵢ)). The decaying step and the running average both keep improving, roughly like 1/k. Halve η and watch the floor halve.`}
-
-      readouts={
+      controls={
         <>
-          <Readout label="predicted floor" value={formatNumber(floor)} />
-          <Readout label="measured (last 20%)" value={formatNumber(measured)} />
-          <Readout label="decaying step, final" value={formatNumber(curves.decaying[state.steps])} />
-          <Readout label="average, final" value={formatNumber(curves.averaged[state.steps])} />
+          <NumberField
+            label="step size η"
+            value={eta}
+            onChange={(v) => set({ logEta: Math.round(Math.log10(v) * 20) / 20 })}
+            min={10 ** -2.5}
+            max={1}
+            log
+          />
+          <NumberField
+            label="noise σ"
+            value={state.sigma}
+            onChange={(sigma) => set({ sigma })}
+            min={0.1}
+            max={3}
+            step={0.1}
+          />
+          <NumberField
+            label="iterations"
+            value={state.steps}
+            onChange={(steps) => set({ steps })}
+            min={100}
+            max={3000}
+            step={100}
+            integer
+          />
+          <NumberField label="seed" value={state.seed} onChange={(seed) => set({ seed })} min={0} integer />
         </>
       }
+      readouts={[
+        { label: 'predicted floor', value: formatNumber(floor) },
+        { label: 'measured (last 20%)', value: formatNumber(measured) },
+        { label: 'decaying step, final', value: formatNumber(curves.decaying[state.steps]) },
+        { label: 'average, final', value: formatNumber(curves.averaged[state.steps]) },
+      ]}
     >
-      <Plot x={xAxis} y={yAxis} height={360}>
-        <Curve {...series[0]} />
-        <Curve {...series[1]} />
-        <Curve {...series[2]} />
-        <Curve {...series[3]} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2} narrowAspect={1.3} build={build} />
+    </FigureFrame>
   )
 }

@@ -2,14 +2,16 @@
 title: Mean map and inverse calibration
 kind: technique
 summary: 'Two classical learners from label proportions. The mean map recovers class-conditional feature means from bag means via $\muvec_{\text{bag}} = \Pimat\,\muvec_{\text{class}}$. Inverse calibration fits an SVR from each bag''s mean decision value to the logit of its proportion.'
-tags: [weak-supervision, label-proportions, kernel-methods, classification]
+tags: [weak-supervision, label-proportions, kernel-methods, classification, worked-example]
 aliases: [MeanMap, mean operator, Laplacian mean map, LMM, alternating mean map, AMM, InvCal, inverse calibration]
 requires: [learning-from-label-proportions, logistic-regression]
-related: [label-propagation-for-label-proportions, kernel-trick, support-vector-machine, platt-scaling]
-references: [quadrianto2009, ruping2010, patrini2014]
+related: [label-propagation-for-label-proportions, kernel-trick, support-vector-machine, platt-scaling, support-vector-regression, sufficient-statistic]
+references: [quadrianto2009, ruping2010, patrini2014, poyiadzi2018, ardehaly2017]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-11
 ---
+
+import { MeanMapExplorer } from './MeanMapExplorer'
 
 <Definition>
 The **mean map** (MeanMap) estimates the average feature vector of each class from the average feature vector of each
@@ -22,9 +24,21 @@ guessing instance labels.
 
 ## Problem
 
-Maximum-likelihood training of a linear-in-parameters classifier needs a statistic of the labels, not the labels
-themselves. The mean map exploits this. Write a conditional exponential family with joint feature map
-$\phi(\xvec, y)$ and parameter $\thetavec$:
+In <NoteLink to="learning-from-label-proportions">learning from label proportions</NoteLink> the $n$ training instances
+are grouped into $K$ bags $B_1, \dots, B_K$, and only each bag's class proportions are observed. A learner must turn $K$
+proportions into an instance classifier. Guessing every instance label and refitting, as ∝<Gloss name="svm" /> does, is
+a combinatorial search over labellings. The mean map and InvCal avoid the search. Each one reduces the bags to a few
+averages, and fits an ordinary model to those averages.
+
+The two methods use different averages. The mean map averages the inputs of each bag and asks which class means could
+have produced those bag means. InvCal averages the classifier's decision values over each bag and asks that the average
+land on the logit of the bag's proportion. The mean map keeps the likelihood of a probabilistic classifier and changes
+only the statistic it is fitted to. InvCal keeps the support vector regression of <NoteLink to="platt-scaling">Platt
+scaling</NoteLink> and runs it backwards.
+
+The reason a few averages suffice is a property of the likelihood. Maximum-likelihood training of a linear-in-parameters
+classifier needs a statistic of the labels, not the labels themselves. Write a conditional exponential family with joint
+feature map $\phi(\xvec, y)$ and parameter $\thetavec$:
 
 $$
 p(y \mid \xvec, \thetavec) = \exp\LP\phi(\xvec, y)^\top\thetavec - g(\thetavec \mid \xvec)\RP, \qquad
@@ -39,8 +53,8 @@ $$
 \muvec_{XY} = \frac{1}{n}\sum_{i=1}^{n}\phi(\xvec_i, y_i).
 $$
 
-The labels enter only through $\muvec_{XY}$. The log-partition terms need the inputs alone. An estimate of
-$\muvec_{XY}$ is therefore enough to fit $\thetavec$ <Cite id="quadrianto2009" />.
+The labels enter only through $\muvec_{XY}$. The log-partition terms $g(\thetavec \mid \xvec_i)$ need the inputs alone.
+An estimate of $\muvec_{XY}$ is therefore enough to fit $\thetavec$ <Cite id="quadrianto2009" />.
 
 ## Mechanism: the mean map
 
@@ -57,7 +71,7 @@ $$
 $$
 
 In matrix form $\muvec^{\text{set}} = \Pimat\,\muvec^{\text{class}}$, with $\Pimat$ the $K \times c$ matrix of
-proportions. If $\Pimat$ has full column rank,
+proportions and $c$ the number of classes. If $\Pimat$ has full column rank, the least-squares solution is
 
 $$
 \hat{\muvec}^{\text{class}} = (\Pimat^\top\Pimat)^{-1}\Pimat^\top\muvec^{\text{set}}.
@@ -70,6 +84,41 @@ $\hat{\muvec}_{XY} = \sum_{y} p(y)\,\hat{\muvec}^{\text{class}}[y, y]$.
 $\sum_i g(\thetavec \mid \xvec_i) - n\,\hat{\muvec}_{XY}^\top\thetavec + \lambda\norm{\thetavec}^2$, a convex problem.
 Kernels enter through $\phi$ in the usual way.
 
+**The binary case is logistic regression.** Take labels $y \in \set{-1, +1}$, append a constant to the input,
+$\tilde{\xvec} = (\xvec, 1) \in \reals^{d+1}$, and set $\phi(\xvec, y) = \frac{1}{2}y\,\tilde{\xvec}$. The model becomes
+$p(y \mid \xvec, \thetavec) = \sigma(y\,\thetavec^\top\tilde{\xvec})$, the <NoteLink to="logistic-regression">logistic
+regression</NoteLink> model, with $\sigma$ the logistic sigmoid. The statistic becomes
+$\muvec_{XY} = \frac{1}{2}\muvec$, where
+
+$$
+\muvec = \frac{1}{n}\sum_{i=1}^{n} y_i\,\tilde{\xvec}_i \in \reals^{d+1}
+$$
+
+is the **mean operator**: the average input of class $+1$ minus that of class $-1$, each weighted by its share of the
+data. Write $\mvec_{+}$ and $\mvec_{-}$ for the class means of $\tilde{\xvec}$, $p$ for the overall share of class $+1$,
+and $\bvec_k$ for the mean of $\tilde{\xvec}$ over bag $k$. Steps 1 to 3 then read: compute every $\bvec_k$; solve the
+$K$ equations $\bvec_k = \pi_k\mvec_{+} + (1 - \pi_k)\mvec_{-}$ for $\mvec_{\pm}$ by least squares; set
+$\hat{\muvec} = p\,\hat{\mvec}_{+} - (1 - p)\,\hat{\mvec}_{-}$. The last coordinate of $\tilde{\xvec}$ is 1, so the last
+coordinate of $\hat{\muvec}$ is $2p - 1$ exactly.
+
+**What the fit does with the estimate.** Divide the objective of Step 4 by $n$ and set its gradient to zero with
+$\lambda = 0$. The derivative of $g(\thetavec \mid \xvec) = \log\LP 2\cosh(\thetavec^\top\tilde{\xvec}/2)\RP$ is
+$\frac{1}{2}\tanh(\thetavec^\top\tilde{\xvec}/2)\,\tilde{\xvec}$, and
+$\tanh(\thetavec^\top\tilde{\xvec}/2) = 2\sigma(\thetavec^\top\tilde{\xvec}) - 1$ is the model's expected label at
+$\xvec$. The stationarity condition is
+
+$$
+\frac{1}{n}\sum_{i=1}^{n}\expect_{\thetavec}\LB y \mid \xvec_i\RB\,\tilde{\xvec}_i = \hat{\muvec}.
+$$
+
+The fitted model reproduces the estimated mean operator: its expected labels, used in place of the true ones, give back
+$\hat{\muvec}$. The left-hand side is an average of points $\frac{1}{n}\sum_i y_i\tilde{\xvec}_i$ over labellings, so it
+always lies inside the convex hull of the $2^n$ mean operators that labellings of the data can produce. When an error in
+Step 2 puts $\hat{\muvec}$ outside that hull, no finite $\thetavec$ solves the equation. The objective then decreases
+without bound along some direction, and only the penalty $\lambda$ keeps $\thetavec$ finite. With the true $\muvec$ in
+place of $\hat{\muvec}$, the objective is the ordinary logistic loss on labelled data, and the mean map returns the
+fully supervised fit.
+
 Quadrianto et al. prove uniform convergence of the estimate under the
 <NoteLink to="independence">independence</NoteLink> assumption <Cite id="quadrianto2009" />. When bags are formed by a
 variable correlated with $\xvec$, the class means differ across bags, so
@@ -78,56 +127,145 @@ $\muvec^{\text{set}} = \Pimat\,\muvec^{\text{class}}$ no longer holds with a sin
 
 ## Mechanism: the Laplacian mean map
 
-For binary labels $y \in \set{-1, +1}$ and linear models, Patrini, Nock, Rivera and Caetano show that the **mean
-operator** $\muvec_S = \frac{1}{m}\sum_i y_i\xvec_i$ is a <NoteLink to="sufficient-statistic">minimal sufficient
+For binary labels $y \in \set{-1, +1}$ and linear models, Patrini, Nock, Rivera
+and Caetano show that the mean operator $\muvec$ is a <NoteLink to="sufficient-statistic">minimal sufficient
 statistic</NoteLink> for the labels for a family of symmetric proper scoring losses including the logistic and square
-losses <Cite id="patrini2014" />. Estimating $\muvec_S$ needs the $2K$ bag-and-class means $\bvec_k^{+}$ and
-$\bvec_k^{-}$. Each bag gives one equation, $\bvec_k = \pi_k\bvec_k^{+} + (1 - \pi_k)\bvec_k^{-}$, so the system has $K$
-equations and $2K$ unknowns. The mean map closes it by assuming $\bvec_k^{\pm}$ are the same for every bag. The
-**Laplacian mean map** (LMM) instead solves the underdetermined system with a penalty
-$\gamma\trace(\Xmat^\top\Lmat\Xmat)$, where $\Lmat$ is a graph Laplacian over bags: similar bags are asked to have
-similar class means rather than identical ones. The solution is closed-form. The **alternating mean map** (AMM) starts
-from the LMM solution and alternates between fitting the classifier and re-estimating the mean operator.
+losses <Cite id="patrini2014" />. Estimating $\muvec$ needs the $2K$ bag-and-class means $\bvec_k^{+}$ and
+$\bvec_k^{-}$: the mean of class $+1$ inside bag $k$ and the mean of class $-1$ inside bag $k$. Each bag gives one
+equation, $\bvec_k = \pi_k\bvec_k^{+} + (1 - \pi_k)\bvec_k^{-}$, so the system has $K$ equations and $2K$ unknowns. The
+mean map closes it by assuming $\bvec_k^{\pm}$ are the same for every bag. The **Laplacian mean map** (LMM) instead
+solves the underdetermined system with a penalty $\gamma\trace(\Xmat^\top\Lmat\Xmat)$, where $\Xmat$ stacks the $2K$
+unknown means as rows and $\Lmat$ is a graph Laplacian over bags: similar bags are asked to have similar class means
+rather than identical ones. The solution is closed-form. The **alternating mean map** (AMM) starts from the LMM solution
+and alternates between fitting the classifier and re-estimating the mean operator.
 
 ## Mechanism: inverse calibration
 
 <NoteLink to="platt-scaling">Platt scaling</NoteLink> calibrates a classifier by passing its decision value through a
 sigmoid. Rüping inverts the process <Cite id="ruping2010" />. For a bag with proportion $\pi_k$, the target decision
-value is the logit $y_k = \sigma^{-1}(\pi_k) = -\log(1/\pi_k - 1)$, with $\pi_k$ clipped to
-$[\varepsilon, 1 - \varepsilon]$. The linear model $f(\xvec) = \wvec^\top\xvec + b$ is required to hit the target on
-average over the bag:
+value is the logit $t_k = \sigma^{-1}(\pi_k) = \log\LP\pi_k/(1 - \pi_k)\RP$, with $\pi_k$ clipped to
+$[\delta, 1 - \delta]$ for a small $\delta > 0$ so that pure bags get finite targets. The linear model
+$f(\xvec) = \wvec^\top\xvec + b$ is required to hit the target on average over the bag:
 
 $$
-\min_{\wvec, b, \xivec, \xivec^*}\ \frac{1}{2}\norm{\wvec}^2 + C\sum_{k}(\xi_k + \xi_k^*)
-\quad\text{s.t.}\quad
-y_k - \varepsilon_k - \xi_k \le \frac{1}{\abs{B_k}}\sum_{j \in B_k}(\wvec^\top\xvec_j + b) \le y_k + \varepsilon_k + \xi_k^*.
+\begin{aligned}
+&\min_{\wvec, b, \xivec, \xivec^*}\ \frac{1}{2}\norm{\wvec}^2 + C\sum_{k}(\xi_k + \xi_k^*) \\
+&\text{s.t.}\quad t_k - \varepsilon_k - \xi_k \le \frac{1}{\abs{B_k}}\sum_{j \in B_k}(\wvec^\top\xvec_j + b) \le t_k + \varepsilon_k + \xi_k^*, \\
+&\phantom{\text{s.t.}\quad} \xi_k \ge 0, \quad \xi_k^* \ge 0.
+\end{aligned}
 $$
 
-This is $\varepsilon$-insensitive support vector regression with one super-instance per bag. The tolerance is set on the
-probability scale, $\abs{\sigma(y) - \pi_k} \le \varepsilon$. A first-order <NoteLink to="taylor-series">Taylor
+This is $\varepsilon$-insensitive <NoteLink to="support-vector-regression">support vector regression</NoteLink> with one
+super-instance per bag: the bag mean $\bar{\xvec}_k$, since the average of a linear function over the bag is its value
+at the bag mean. $C > 0$ weighs the slacks $\xi_k, \xi_k^*$ against the norm of $\wvec$. The tolerance is set on the
+probability scale, $\abs{\sigma(t) - \pi_k} \le \varepsilon$. A first-order <NoteLink to="taylor-series">Taylor
 expansion</NoteLink> of $\sigma^{-1}(\pi_k + \varepsilon)$ about $\pi_k$ gives the logit-scale tolerance
 
 $$
 \varepsilon_k = \frac{\varepsilon}{\pi_k(1 - \pi_k)},
 $$
 
-wider for bags near 0 or 1, where the logit is steep. The dual depends on the data only through
+because the derivative of the logit at $\pi$ is $1/(\pi(1 - \pi))$. The tube is wider for bags near 0 or 1, where the
+logit is steep. The dual depends on the data only through
 $\frac{1}{\abs{B_k}\abs{B_l}}\sum_{i \in B_k, j \in B_l}K(\xvec_i, \xvec_j)$, so kernels apply.
+
+InvCal asks that the mean decision value of a bag hit the logit of its proportion. A calibrated model satisfies a
+different condition: the mean of the sigmoids of the decision values equals the proportion. The logit of a mean is not
+the mean of the logits, so the two conditions agree only when the decision values within a bag are nearly equal. Take a
+bag with $\pi_k = 0.8$ whose decision values are $+5$ for 8 instances and $-5$ for 2. Its mean sigmoid is
+$0.8 \times 0.993 + 0.2 \times 0.007 = 0.80$, so the model is calibrated on the bag. Its mean decision value is $3$,
+while InvCal requires $\log 4 = 1.39$. InvCal therefore prefers a flatter $f$ with smaller decision values, and its
+probabilities come out underconfident.
+
+## Worked example
+
+Three bags of ten one-dimensional instances have proportions of class $+1$ equal to $\pi = (0.8, 0.5, 0.2)$ and observed
+bag means $\bar{x} = (1.3, 0.1, -1.2)$.
+
+**Mean map, Steps 1 and 2.** Each bag gives one equation $\bar{x}_k = \pi_k m_{+} + (1 - \pi_k)m_{-}$ in the two unknown
+class means:
+
+$$
+\Pimat = \begin{pmatrix}0.8 & 0.2 \\ 0.5 & 0.5 \\ 0.2 & 0.8\end{pmatrix}, \qquad
+\Pimat^\top\Pimat = \begin{pmatrix}0.93 & 0.57 \\ 0.57 & 0.93\end{pmatrix}, \qquad
+\Pimat^\top\bar{\xvec} = \begin{pmatrix}0.85 \\ -0.65\end{pmatrix}.
+$$
+
+Three equations in two unknowns have no exact solution, so least squares is used. The determinant of $\Pimat^\top\Pimat$
+is $0.93^2 - 0.57^2 = 0.54$. Inverting the $2 \times 2$ matrix gives
+
+$$
+\hat{m}_{+} = \frac{0.93 \times 0.85 + 0.57 \times 0.65}{0.54} = 2.15, \qquad
+\hat{m}_{-} = \frac{-0.57 \times 0.85 - 0.93 \times 0.65}{0.54} = -2.02.
+$$
+
+The fitted bag means $\pi_k\hat{m}_{+} + (1 - \pi_k)\hat{m}_{-}$ are $1.32$, $0.07$ and $-1.18$, within $0.04$ of the
+observed ones, so the data agree with the independence assumption.
+
+**Step 3.** The bags have equal size, so the overall share of class $+1$ is $p = (0.8 + 0.5 + 0.2)/3 = 0.5$. With
+$\tilde{x} = (x, 1)$ the mean operator is
+
+$$
+\hat{\muvec} = 0.5\begin{pmatrix}2.15 \\ 1\end{pmatrix} - 0.5\begin{pmatrix}-2.02 \\ 1\end{pmatrix} = \begin{pmatrix}2.08 \\ 0\end{pmatrix}.
+$$
+
+**Step 4.** The logistic fit chooses $\thetavec$ so that the average of $\expect_{\thetavec}[y \mid x_i]\,x_i$ over the
+30 instances is $2.08$ and the average of $\expect_{\thetavec}[y \mid x_i]$ is $0$. For two classes of equal size and
+equal spread, the boundary of that fit sits near the midpoint of the class means,
+$(\hat{m}_{+} + \hat{m}_{-})/2 = 0.07$.
+
+**Inverse calibration on the same bags.** The targets are the logits $t = (\log 4, 0, -\log 4) = (1.39, 0, -1.39)$. With
+$\varepsilon = 0.05$ the tubes have half-widths $0.05/0.16 = 0.31$ for the outer bags and $0.05/0.25 = 0.20$ for the
+middle one. Take $C$ large, so that every bag must lie inside its tube, and look for the flattest line $f(x) = wx + b$
+that does so. The two outer bags bind at the inner edges of their tubes:
+
+$$
+1.3w + b = 1.386 - 0.3125 = 1.074, \qquad -1.2w + b = -1.074.
+$$
+
+Subtracting gives $2.5w = 2.148$, so $w = 0.859$ and $b = 1.074 - 1.3 \times 0.859 = -0.043$. The middle bag has
+$f(0.1) = 0.043$, inside its tube $[-0.20, 0.20]$. The boundary $f(x) = 0$ sits at $x = 0.05$, close to the mean map's
+$0.07$. The least-squares line through the three targets has slope $1.11$; the tubes let InvCal take a flatter line,
+which is what the term $\frac{1}{2}\norm{\wvec}^2$ asks for.
+
+## The methods side by side
+
+<MeanMapExplorer />
+
+The figure fits all four learners to the same bags drawn by the engine's label-proportion generator. With rows assigned
+to bags at random, the bag means lie on the segment between the two class means and the mean map recovers both means to
+within about $0.1$. Bags formed by sorting the rows on $x_1$ violate $p(\xvec \mid y, k) = p(\xvec \mid y)$: inside a
+bag both classes have nearly the same $x_1$. The bag means then spread along $x_1$ further than the class means can
+explain, and least squares pushes the estimated class means apart along $x_1$ only. The $x_2$ coordinates, which played
+no part in forming the bags, stay correct. The proportion loss constrains the predictions of each bag rather than its
+mean input, and it matches the oracle's accuracy in both settings. InvCal is fitted with the squared tube loss, a smooth
+variant of the SVR objective; its log loss stays above the oracle's because of the underconfidence described above.
 
 ## Cost
 
-The mean map needs one pass over the data for the bag means and a $c \times c$ solve. The final fit costs the same as
-an ordinary conditional exponential-family fit. InvCal is an SVR over $K$ super-instances, cheap when bags are large.
-LMM solves one $2K \times 2K$ system.
+The mean map needs one pass over the data for the bag means and a $c \times c$ solve. The final fit costs the same as an
+ordinary conditional exponential-family fit. InvCal is an SVR over $K$ super-instances, cheap when bags are large. LMM
+solves one $2K \times 2K$ system.
 
 ## Trade-offs
 
 - **Assumptions.** The mean map requires bag-independent class-conditionals. LMM weakens this to smoothness across
-  similar bags. InvCal assumes that a bag's mean decision value determines its proportion, which fails when the data
-  in a bag have high variance or the bag distribution changes with the bag <Cite id="poyiadzi2018" />.
+  similar bags. InvCal assumes that a bag's mean decision value determines its proportion, which fails when the data in
+  a bag have high variance or the bag distribution changes with the bag <Cite id="poyiadzi2018" />.
+- **Conditioning.** The mean-map estimate is as good as the least-squares solve of Step 2. Few bags, or bags whose
+  proportions all sit near the overall prior, make $\Pimat$ close to rank one and the estimated class means unstable. An
+  estimate outside the hull of achievable mean operators makes the unpenalised fit diverge, so $\lambda$ must be tuned.
+- **Pure and near-pure bags.** InvCal gives a pure bag the clipped target $\pm\log\LP(1 - \delta)/\delta\RP$ and a tube
+  of half-width $\varepsilon/(\delta(1 - \delta))$. For $\delta = 0.01$ and $\varepsilon = 0.05$ these are $\pm 4.6$ and
+  $5.05$, so the tube contains zero and the bag is satisfied by the zero function. With bags of two instances every bag
+  is pure or exactly one half, and InvCal learns a zero weight vector.
 - **Multiclass.** The mean map handles $c$ classes directly through $\phi(\xvec, y)$. InvCal is binary.
-- **Control of <NoteLink to="learning-from-label-proportions">bag proportions</NoteLink>.** Neither method constrains
-  its predictions on the training bags to reproduce the given proportions, unlike ∝<Gloss name="svm" /> or
+- **Control of bag proportions.** Neither method constrains its predictions on the training bags to reproduce the given
+  proportions, unlike ∝<Gloss name="svm" />, the proportion loss or
   <NoteLink to="label-propagation-for-label-proportions">LP-LLP</NoteLink>.
 - **Empirical record.** In Patrini et al.'s experiments on fourteen domains, LMM and AMM tended to outperform MeanMap,
   InvCal and ∝SVM, and on the largest domains half a dozen bag proportions sufficed <Cite id="patrini2014" />.
+- **Current practice.** For images, text and other data that need a learned representation, LLP is now usually done by
+  training a network with the proportion loss on bag-averaged softmax outputs <Cite id="ardehaly2017" />. The mean map,
+  LMM and InvCal remain the reference methods for linear and kernel models, where their closed-form steps and convex
+  fits are cheap and their assumptions can be checked.

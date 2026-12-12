@@ -3,12 +3,12 @@ title: Dataset shift
 kind: concept
 summary: Dataset shift is any difference between the joint distribution $p(x, y)$ of the training data and that of the data a model meets in use. Covariate shift changes $p(x)$ only, label shift changes $p(y)$ only, and concept shift changes the relation between $x$ and $y$.
 tags: [deployment, generalisation, probability, worked-example]
-aliases: [distribution shift, covariate shift, concept shift, concept drift, data drift, domain shift, train–test mismatch, importance weighting]
+aliases: [distribution shift, covariate shift, concept shift, concept drift, data drift, domain shift, train–test mismatch]
 requires: [bayes-theorem]
-related: [prior-shift-correction, importance-sampling]
+related: [prior-shift-correction, importance-sampling, domain-adaptation, robustness-to-distribution-shift, distribution-shift-datasets]
 references: [quinonero2009, morenotorres2012, shimodaira2000, gama2014, lipton2018]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-05
 ---
 
 import { CovariateShift } from './CovariateShift'
@@ -27,15 +27,18 @@ named cases:
 
 ## Why it matters
 
-Supervised learning minimises the average loss over training examples, which estimates the **source risk**
-$\expect_{p_s}\brack{\ell(f(x), y)}$. Held-out test sets drawn from the same data estimate the same quantity. A model
-is judged in use by the **target risk** $\expect_{p_t}\brack{\ell(f(x), y)}$. The two agree only if $p_s = p_t$. Every
-guarantee derived from a test set assumes that the test data come from the distribution the model will meet.
+<NoteLink to="supervised-learning">Supervised learning</NoteLink> minimises the average loss over training examples,
+which estimates the **source risk** $\expect_{p_s}\brack{\ell(f(x), y)}$. Held-out <NoteLink to="test-sets">test
+sets</NoteLink> drawn from the same data estimate the same quantity. A model is judged in use by the **target risk**
+$\expect_{p_t}\brack{\ell(f(x), y)}$. The two agree only if $p_s = p_t$. Every guarantee derived from a test set assumes
+that the test data come from the distribution the model will meet.
 
-Shift is common in deployed systems. Users, sensors, prices and policies change; a model trained on one hospital is used
-in another; a fraud model changes the behaviour of the fraudsters it catches. Shift that develops over time in a data
-stream is usually called **drift**, and is described by its speed: sudden, gradual, incremental or recurring
-<Cite id="gama2014" />.
+Shift is common in deployed systems: users, sensors, prices and policies change, and a fraud model changes the behaviour
+of the fraudsters it catches. <NoteLink to="robustness-to-distribution-shift" /> collects the evidence on how much
+accuracy models lose under shift and the training objectives aimed at it. <NoteLink to="distribution-shift-datasets" />
+describes the benchmarks on which those losses are measured, among them WILDS, ImageNet-C and Waterbirds. Shift that
+develops over time in a data stream is usually called **drift**, and is described by its speed: sudden, gradual,
+incremental or recurring <Cite id="gama2014" />.
 
 ## The three kinds
 
@@ -130,13 +133,15 @@ not.
 - **Diagnose.** Check whether the shift is in inputs, in label proportions or in the relation between them; the three
   call for different remedies.
 - **Respond.** Reweight or recalibrate for covariate and label shift, and retrain on recent labelled data for concept
-  shift.
+  shift. <NoteLink to="domain-adaptation" /> collects the methods that adapt a model with unlabelled data from the new
+  distribution.
 
 ## Pitfalls
 
 - **Assuming <Gloss name="iid" /> test sets predict deployment.** A random split of historical data estimates the source
-  risk only. A split by time, site or user group estimates performance under the shifts those splits contain.
-- **Estimating weights in high dimensions.** Density ratios of images or text are hard to estimate directly. A
-  classifier trained to distinguish source from target inputs gives the ratio through its odds, and fails when the two
-  are almost perfectly separable.
+  risk only. A split by time, site or user group estimates performance under the shifts those splits contain; the
+  benchmarks of <NoteLink to="distribution-shift-datasets" /> are built from such splits.
+- **Estimating weights in high dimensions.** <NoteLink to="density-ratio-estimation">Density ratios</NoteLink> of images
+  or text are hard to estimate directly. A classifier trained to distinguish source from target inputs gives the ratio
+  through its odds, and fails when the two are almost perfectly separable.
 - **Confusing the kinds.** Correcting for label shift when the real change is in $p(y \mid x)$ makes predictions worse.

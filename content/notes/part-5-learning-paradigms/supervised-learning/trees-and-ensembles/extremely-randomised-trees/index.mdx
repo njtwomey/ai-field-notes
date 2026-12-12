@@ -5,11 +5,13 @@ summary: 'Extremely randomised trees (extra-trees) average trees whose splits ar
 tags: [ensembles, trees, variance-reduction, worked-example]
 aliases: [extra-trees, extremely randomized trees, totally randomised trees, ExtraTrees]
 requires: [random-forest]
-related: [bagging, decision-tree]
+related: [bagging, decision-tree, bias-variance-decomposition, random-forest-importance-and-out-of-bag-estimates]
 references: [geurts2006, breiman2001]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-11
 ---
+
+import { ExtraTreesBiasVariance } from './ExtraTreesBiasVariance'
 
 <Definition>
 An **extremely randomised trees** ensemble, or **extra-trees**, averages $M$ unpruned
@@ -58,20 +60,44 @@ single-point leaves is a continuous piecewise-linear interpolation of the traini
 Optimised thresholds, as in a random forest, sit at midpoints between pairs of training values, so an average of such
 trees remains piecewise constant, with steps only at those midpoints.
 
+## Bias and variance against a random forest
+
+The <NoteLink to="bias-variance-decomposition">bias-variance decomposition</NoteLink> splits the expected squared error
+of a regression ensemble at a point $\xvec$ into three parts. The noise variance $\sigma_\varepsilon^2$ is fixed by the
+data. The squared bias is the squared distance from the true function to the ensemble's prediction averaged over
+training sets. The variance is the spread of the prediction across training sets. Averaging over $M$ trees attacks only
+the variance, and only its part $(1 - \rho)\sigma^2/M$ from the trees' disagreement; the part $\rho\sigma^2$ that all
+trees share stays.
+
+The figure measures both parts by refitting a random forest and extra-trees, with 50 trees each, to 30 training sets of
+100 points drawn from one curve with noise standard deviation 0.3. With one feature the forest's feature sampling does
+nothing, so the comparison isolates the two other differences: bootstrap samples with optimised thresholds against all
+rows with random thresholds. At $n_{\min} = 10$ the forest's squared bias and variance, averaged over $x$, are 0.0032
+and 0.0206. Extra-trees reach 0.0012 and 0.0122: their random thresholds decorrelate the trees enough to halve the
+variance, and the smooth average follows the curve's bend at least as well.
+
+The minimum node size reverses the result. At $n_{\min} = 2$ the trees split down to single points. A random forest
+still averages neighbouring points, because each tree sees a different bootstrap sample. Every extra-tree sees the same
+rows, so the average over trees interpolates each training set, noise included (the smoothness argument above with noisy
+$y_i$), and the variance rises to 0.061 against the forest's 0.044. Extra-trees need $n_{\min}$ above 2 on noisy
+regression targets, which is why Geurts et al. use 5 there <Cite id="geurts2006" />.
+
+<ExtraTreesBiasVariance />
+
 ## Worked example
 
 On Friedman's first benchmark function, with 10 features of which 5 matter and Gaussian noise of variance 1, one run
-with 500 training points, 2000 test points and 500 trees per ensemble (scikit-learn) gives these test
+with 500 training points, 2000 test points and 500 trees per ensemble (omai's forests, seed 1) gives these test
 <Gloss name="mse">mean squared errors</Gloss>:
 
-| ensemble                            | test MSE |
-| ----------------------------------- | -------- |
-| <NoteLink to="bagging">bagged trees</NoteLink> ($m = d$)              | 4.64     |
-| random forest ($m = d/3$)           | 4.74     |
-| extra-trees ($K = d$)               | 3.81     |
-| extra-trees ($K = d/3$)             | 4.88     |
+| ensemble                                                 | test MSE |
+| -------------------------------------------------------- | -------- |
+| <NoteLink to="bagging">bagged trees</NoteLink> ($m = d$) | 4.40     |
+| random forest ($m = 3$)                                  | 4.73     |
+| extra-trees ($K = d$)                                    | 3.88     |
+| extra-trees ($K = 3$)                                    | 4.78     |
 
-The target is a smooth function, and the smooth averages of extra-trees with $K = d$ fit it best. With $K = d/3$ the
+The target is a smooth function, and the smooth averages of extra-trees with $K = d$ fit it best. With $K = 3$ the
 splits are too random: five of ten features are noise, and a node that draws three random thresholds on mostly noise
 features picks a poor split. The irreducible error is 1, so all four ensembles are far from the optimum at this
 sample size.
@@ -79,9 +105,10 @@ sample size.
 ## Computational cost
 
 A random threshold needs no sorting. Evaluating one candidate split at a node with $n_R$ points costs $O(n_R)$, so a
-node costs $O(K n_R)$, against $O(m\, n_R \log n_R)$ for a random-forest node that sorts $m$ features. Extra-trees
-train several times faster than random forests of the same size, although deeper trees (random splits are less
-efficient) offset part of the gain.
+node costs $O(K n_R)$, against $O(m\, n_R \log n_R)$ for a random-forest node that sorts $m$ features. Random splits
+separate the data less efficiently, so extra-trees grow deeper trees, which offsets part of the gain
+<Cite id="geurts2006" />. How much is left depends on the implementation: omai's forests in the run above took longer
+for extra-trees than for the random forest.
 
 ## Pitfalls
 
@@ -90,4 +117,7 @@ efficient) offset part of the gain.
 - **Interpretation.** Impurity-based importances are measured on the training points, as for random forests. Use
   permutation importance on held-out data.
 - **No out-of-bag estimate.** Without bootstrap samples every tree sees every point. Error estimates need a held-out
-  set or cross-validation.
+  set or cross-validation; <NoteLink to="random-forest-importance-and-out-of-bag-estimates">out-of-bag
+  estimates</NoteLink> apply only when bootstrap sampling is switched back on.
+- **Fully grown trees on noisy targets.** With $n_{\min} = 2$ and no bootstrap, the ensemble interpolates the training
+  targets, as the figure shows. Keep $n_{\min}$ at 5 or more for regression.

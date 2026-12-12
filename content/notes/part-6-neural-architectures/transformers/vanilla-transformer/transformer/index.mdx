@@ -29,7 +29,7 @@ related:
   ]
 references: [vaswani2017, ba2016, he2016, szegedy2016, kingma2015, srivastava2014, sennrich2016, xiong2020]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-06
 ---
 
 import { TransformerDiagram } from './TransformerDiagram'
@@ -164,8 +164,8 @@ compute in the projections and the feed-forward network.
 encoding</Gloss> into a shared vocabulary of about 37,000 tokens <Cite id="sennrich2016" />. English–French has 36
 million sentences and a 32,000 word-piece vocabulary. Each batch held about 25,000 source and 25,000 target tokens.
 
-**Optimiser.** Adam with $\beta_1 = 0.9$, $\beta_2 = 0.98$ and $\epsilon = 10^{-9}$ <Cite id="kingma2015" />. The
-<Gloss name="learning-rate">learning rate</Gloss> at step $s$ is
+**Optimiser.** <NoteLink to="adam">Adam</NoteLink> with $\beta_1 = 0.9$, $\beta_2 = 0.98$ and $\epsilon = 10^{-9}$
+<Cite id="kingma2015" />. The <Gloss name="learning-rate">learning rate</Gloss> at step $s$ is
 
 $$
 \eta(s) = d^{-1/2} \min\paren{s^{-1/2},\ s \cdot s_w^{-3/2}}, \qquad s_w = 4000.
@@ -189,37 +189,17 @@ perplexity but improves accuracy and <Gloss name="bleu" />.
 hours, at about 0.4 s per step. The big model trained for 300,000 steps in 3.5 days.
 
 **Decoding.** The base model averages the last 5 checkpoints, written at 10-minute intervals, and the big model the last 20.
-<Gloss name="beam-search">Beam search</Gloss> uses beam size 4 and length penalty $\alpha = 0.6$, with a maximum output
-length of the input length plus 50.
+<Gloss name="beam-search">Beam search</Gloss> uses beam size 4 and <NoteLink to="beam-search">length penalty</NoteLink>
+$\alpha = 0.6$, with a maximum output length of the input length plus 50.
 
 ## Results
 
-On newstest2014 <Cite id="vaswani2017" />:
-
-| Model                 | EN–DE BLEU | EN–FR BLEU | Training cost (<Gloss name="flop" plural />), EN–DE |
-| --------------------- | ---------- | ---------- | ---------------------------- |
-| ConvS2S ensemble      | 26.36      | 41.29      | $7.7 \times 10^{19}$         |
-| GNMT + <Gloss name="rl" /> ensemble    | 26.30      | 41.16      | $1.8 \times 10^{20}$         |
-| Transformer (base)    | 27.3       | 38.1       | $3.3 \times 10^{18}$         |
-| Transformer (big)     | 28.4       | 41.8       | $2.3 \times 10^{19}$         |
-
-The big model beat the best earlier English–German result, an ensemble, by more than 2 BLEU. The English–French score
-of the big model is 41.8 in the paper's Table 2 and 41.0 in its results text.
-
-The ablations on newstest2013 (base model, 25.8 BLEU) change one part of the base model and report the resulting score:
-
-- **Heads.** One head of width 512 scored 24.9. Sixteen heads of width 32 scored 25.8 and 32 heads of width 16 scored
-  25.4.
-- **Key width.** Reducing $d_k$ to 16 with 8 heads scored 25.1. The authors read this as evidence that the dot product
-  is a limited compatibility function.
-- **Size.** $d = 1024$ scored 26.0 and $d_{ff} = 4096$ scored 26.2.
-- **Dropout.** No dropout scored 24.6.
-- **Label smoothing.** No smoothing scored 25.3 BLEU with a better perplexity, 4.67 against 4.92.
-- **Positions.** <NoteLink to="learned-absolute-position-embeddings">Learned position embeddings</NoteLink> instead of
-  sinusoids scored 25.7.
-
-A four-layer transformer with $d = 1024$ also reached 91.3 F1 on English constituency parsing trained on the Wall
-Street Journal alone.
+The big model beat the best earlier English–German and English–French translation scores, ensembles included, at a small
+fraction of their training cost <Cite id="vaswani2017" />. Ablations of the base model point the same way as the design
+choices: one head of width 512 did worse than eight heads of width 64, shrinking $d_k$ hurt, removing
+<NoteLink to="dropout">dropout</NoteLink> hurt, and <NoteLink to="learned-absolute-position-embeddings">learned position
+embeddings</NoteLink> scored about the same as the sinusoids. A four-layer version also parsed English sentences into
+constituency trees competitively, so the architecture was not specific to translation.
 
 ## Worked example
 
@@ -228,8 +208,8 @@ Count the parameters of the base model, including biases and the two vectors $\g
 - **Multi-head attention:** four $d \times d$ matrices and four bias vectors, $4d^2 + 4d = 1{,}050{,}624$.
 - **Feed-forward network:** $2 d\, d_{ff} + d_{ff} + d = 2 \cdot 512 \cdot 2048 + 2048 + 512 = 2{,}099{,}712$.
 - **Encoder block:** one of each plus two layer norms of $2d$ each: $3{,}152{,}384$.
-- **Decoder block:** an encoder block plus a cross-attention and its layer norm: $3{,}152{,}384 + 1{,}050{,}624 + 1024
-  = 4{,}204{,}032$.
+- **Decoder block:** an encoder block plus a cross-attention and its layer norm:
+  $3{,}152{,}384 + 1{,}050{,}624 + 1024 = 4{,}204{,}032$.
 - **Six of each:** $6 \times 3{,}152{,}384 + 6 \times 4{,}204{,}032 = 44{,}138{,}496$.
 - **Shared embedding:** $37{,}000 \times 512 = 18{,}944{,}000$.
 

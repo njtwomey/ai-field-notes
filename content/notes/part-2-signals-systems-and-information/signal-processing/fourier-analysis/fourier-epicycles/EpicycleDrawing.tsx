@@ -1,30 +1,31 @@
-import { useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { cartesian, type Layer, lines, points, vectorField } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  Annotation,
-  choice,
-  Curve,
-  Figure,
-  float,
-  formatNumber,
-  FrameContext,
-  Handle,
-  int,
+  Backdrop,
+  Choice,
+  DraggableLine,
+  FigureFrame,
+  NumberField,
   Player,
-  Plot,
-  Points,
-  Readout,
-  setting,
-  slider,
-  useAxis,
-  useElementSize,
-  useFigureState,
-  Vectors,
-  when,
-  type Vector,
-} from 'aifn-render'
-import { fft, fftfreq, ifft } from 'aifn-compute/foundation/fourier'
-import { complex, cumsum, expj, mul, tensor, toComplexFlat, toFlat, type Tensor } from 'aifn-compute/foundation/tensor'
-import { shuffle, stream } from 'aifn-compute/foundation/random'
+  ResponsiveChart,
+  Select,
+  Toggle,
+  useOverlay,
+  useParams,
+  usePlayback,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber, type Tokens } from 'omai-render/theme'
+import { keyFromPath } from 'omai-engine/random'
+import {
+  chainOrder,
+  curveSpectrum,
+  epicycleJoints,
+  keptTerms,
+  partialSum,
+  type CurveSpectrum,
+} from 'omai-engine/signal'
 import { freehandPath, glyphPath, loadFont, type Pt } from './paths'
 import { SHAPES, shapePath, type ShapeGroup } from './shapes'
 
@@ -74,6 +75,11 @@ const FONTS = [
 ] as const
 type FontKey = (typeof FONTS)[number]['value']
 
+const KEEPS: { value: 'count' | 'energy'; label: string }[] = [
+  { value: 'count', label: 'a number of terms' },
+  { value: 'energy', label: 'a share of the energy' },
+]
+
 const ORDERS = [
   { value: 'magnitude', label: 'largest first' },
   { value: 'speed', label: 'slowest first: 0, 1, −1, 2, −2, …' },
@@ -86,63 +92,53 @@ const optionsOf = (group: ShapeGroup) =>
   SHAPES.filter((s) => s.group === group).map((s) => ({ value: s.id, label: s.label }))
 const toPath = (p: readonly Pt[]): Path => ({ x: p.map((q) => q[0]), y: p.map((q) => q[1]) })
 
-type Spectrum = {
-  /** c_m in DFT order (m = 0, …, N − 1), split into real and imaginary parts. */
-  re: number[]
-  im: number[]
-  /** The frequency k of bin m: m for m < N/2, m − N from N/2 on. */
-  k: number[]
-  mag: number[]
-  /** Bins m ≠ 0, largest |c_m| first. */
-  byMag: number[]
-  /** Σ_{k ≠ 0} |c_k|²: the mean squared distance of the curve from its centroid c₀ (Parseval). */
-  energy: number
-}
-
-/** Complex Fourier coefficients c_k = (1/N) Σ_n z_n e^{−2πikn/N} of the closed curve z = x + iy. */
-function spectrum(path: Path): Spectrum {
-  const n = path.x.length
-  const c = toComplexFlat(fft(complex(tensor(path.x), tensor(path.y)), { norm: 'forward' }))
-  const re = c.map((v) => v.re)
-  const im = c.map((v) => v.im)
-  const k = toFlat(fftfreq(n, 1 / n)).map(Math.round)
-  const mag = re.map((r, m) => Math.hypot(r, im[m]))
-  const byMag = Array.from({ length: n - 1 }, (_, i) => i + 1).sort((a, b) => mag[b] - mag[a])
-  const energy = byMag.reduce((s, m) => s + mag[m] ** 2, 0)
-  return { re, im, k, mag, byMag, energy }
-}
-
 /**
- * The partial sum c₀ + Σ_{kept} c_k e^{2πikt} at t = j/m, j = 0, …, m: the kept coefficients placed at their
- * frequencies in a length-m spectrum (m > 2 max |k|, so no frequency aliases) and inverted with one inverse DFT.
+ * Complex Fourier coefficients c_k = (1/N) Σ_n z_n e^{−2πikn/N} of the closed curve z = x + iy (omai's
+ * `curveSpectrum`: DFT order, frequencies, magnitudes, bins by magnitude and the energy about the centroid).
  */
-function partialSum(s: Spectrum, kept: readonly number[], m: number): Path {
-  const re = new Array<number>(m).fill(0)
-  const im = new Array<number>(m).fill(0)
-  re[0] = s.re[0]
-  im[0] = s.im[0]
-  for (const b of kept) {
-    const at = ((s.k[b] % m) + m) % m
-    re[at] += s.re[b]
-    im[at] += s.im[b]
-  }
-  const z = toComplexFlat(ifft(complex(tensor(re), tensor(im)), { norm: 'forward' }))
-  return { x: [...z.map((v) => v.re), z[0].re], y: [...z.map((v) => v.im), z[0].im] }
+const spectrum = (path: Path): CurveSpectrum => curveSpectrum(path.x.map((x, i) => [x, path.y[i]] as const))
+
+/** An arrow of the chain: tail, tip and head size in pixels. */
+type Arrow = { from: [number, number]; to: [number, number]; head: number }
+
+/** The arrows as two layers, large heads and small, in ink (vectorField takes one head size per layer). */
+function arrowLayers(arrows: readonly Arrow[], tk: Tokens): Layer[] {
+  const big = arrows.filter((a) => a.head >= 6)
+  const small = arrows.filter((a) => a.head < 6)
+  return [big, small]
+    .map((group, i) =>
+      group.length === 0
+        ? null
+        : vectorField(
+            group.map((a) => ({ from: a.from, to: a.to, magnitude: 1 })),
+            { colour: tk.fg, width: 1, head: i === 0 ? 8 : 5 },
+          ),
+    )
+    .filter((l): l is Layer => l !== null)
 }
 
-/** The kept bins in the order the arrows are chained. */
-function chainOrder(s: Spectrum, kept: readonly number[], order: Order, seed: number): number[] {
-  const bins = [...kept]
-  if (order === 'magnitude') return bins
-  if (order === 'speed') return bins.sort((a, b) => Math.abs(s.k[a]) - Math.abs(s.k[b]) || s.k[b] - s.k[a])
-  if (order === 'frequency') return bins.sort((a, b) => s.k[a] - s.k[b])
-  return shuffle(stream(seed), bins)
-}
-
-/** Gives the charts inside a fixed height in pixels instead of the figure frame's. */
-function FixedHeight({ height, children }: { height: number; children: ReactNode }) {
-  const frame = useContext(FrameContext)
-  return <FrameContext.Provider value={{ ...frame, height }}>{children}</FrameContext.Provider>
+/** Draws one stroke in data coordinates: press, drag and release anywhere on the chart. */
+function StrokeTool({ onPoint, onDone }: { onPoint: (p: readonly [number, number]) => void; onDone: () => void }) {
+  const { dataOf } = useOverlay()
+  const [down, setDown] = useState(false)
+  return (
+    <Backdrop
+      cursor="crosshair"
+      onPointerDown={(e) => {
+        e.currentTarget.setPointerCapture(e.pointerId)
+        setDown(true)
+        onPoint(dataOf(e))
+      }}
+      onPointerMove={(e) => {
+        if (down) onPoint(dataOf(e))
+      }}
+      onPointerUp={() => {
+        if (!down) return
+        setDown(false)
+        onDone()
+      }}
+    />
+  )
 }
 
 /**
@@ -151,53 +147,27 @@ function FixedHeight({ height, children }: { height: number; children: ReactNode
  * or the reader's own stroke; all are resampled by arc length in the browser (paths.ts, shapes.ts).
  */
 export function EpicycleDrawing() {
-  const state = useFigureState({
-    source: choice<Source>(SOURCES, 'type', { label: 'shape' }),
-    char: choice(CHARS, '&', { label: 'character', when: when('source', 'type') }),
-    font: choice<FontKey>(FONTS, 'cm-italic', { label: 'font', when: when('source', 'type') }),
-    icons: choice(optionsOf('icons'), 'clef-treble', { label: 'icon', when: when('source', 'icons') }),
-    drawings: choice(optionsOf('drawings'), 'brontosaurus', { label: 'drawing', when: when('source', 'drawings') }),
-    curves: choice(optionsOf('curves'), 'trefoil', { label: 'curve', when: when('source', 'curves') }),
-    keep: choice(
-      [
-        { value: 'count', label: 'a number of terms' },
-        { value: 'energy', label: 'a share of the energy' },
-      ],
-      'count',
-      { label: 'keep' },
-    ),
-    terms: slider(1, N - 1, 60, { step: 1, label: 'terms K', when: when('keep', 'count') }),
-    energy: float(99.5, {
-      gt: 0,
-      lt: 100,
-      suggestions: [50, 90, 99, 99.5, 99.9, 99.99],
-      label: 'energy kept, %',
-      when: when('keep', 'energy'),
-    }),
-    order: choice<Order>(ORDERS, 'magnitude', { label: 'arrow order' }),
-    seed: int(1, { ge: 0, label: 'seed', when: when('order', 'random') }),
-    target: setting(true, 'target'),
-    circles: setting(true, 'circles'),
-    zoomed: setting(true, 'zoom on the pen'),
-    zoom: float(100, {
-      ge: 10,
-      le: 1000,
-      scale: 'log10',
-      suggestions: [10, 30, 100, 300, 1000],
-      label: 'magnification',
-      format: (v) => `${formatNumber(v)}×`,
-      when: when('zoomed', true),
-    }),
-    steps: int(STEPS, {
-      ge: 64,
-      le: 65536,
-      scale: 'log10',
-      suggestions: [256, 512, 2048, 8192, 32768, 65536],
-      label: 'time steps per cycle',
-    }),
+  const tk = useTokens()
+  const { values, set } = useParams({
+    source: 'type' as Source,
+    char: '&',
+    font: 'cm-italic' as FontKey,
+    icons: 'clef-treble',
+    drawings: 'brontosaurus',
+    curves: 'trefoil',
+    keep: 'count' as 'count' | 'energy',
+    terms: 60,
+    energy: 99.5,
+    order: 'magnitude' as Order,
+    seed: 1,
+    target: true as boolean,
+    circles: true as boolean,
+    zoomed: true as boolean,
+    zoom: 100,
+    steps: STEPS,
   })
-  const source = state.source
-  const font = FONTS.find((f) => f.value === state.font) ?? FONTS[0]
+  const source = values.source
+  const font = FONTS.find((f) => f.value === values.font) ?? FONTS[0]
 
   // Glyphs are traced from the rendered font, so wait for the browser to load it, then trace again.
   const [loaded, setLoaded] = useState<string | null>(null)
@@ -213,40 +183,35 @@ export function EpicycleDrawing() {
   // The reader's stroke while the pointer is down, and the closed, resampled curve made from the last stroke.
   const [stroke, setStroke] = useState<Pt[] | null>(null)
   const [drawn, setDrawn] = useState<Path | null>(null)
-  const [pos, setPos] = useState(0)
 
-  const shapeId = source === 'icons' || source === 'drawings' || source === 'curves' ? state[source] : null
+  const shapeId = source === 'icons' || source === 'drawings' || source === 'curves' ? values[source] : null
   const path: Path | null = useMemo(() => {
     if (source === 'draw') return drawn
     if (source === 'type') {
       if (loaded === null) return null
-      const p = glyphPath(state.char, font.family, N, font.style)
+      const p = glyphPath(values.char, font.family, N, font.style)
       return p.length === N ? toPath(p) : null
     }
     return shapeId ? toPath(shapePath(shapeId, N)) : null
-  }, [source, drawn, loaded, state.char, font, shapeId])
+  }, [source, drawn, loaded, values.char, font, shapeId])
 
   const spec = useMemo(() => (path ? spectrum(path) : null), [path])
 
   // Kept bins: the K largest coefficients, K set directly or as the fewest that reach the energy share.
   const kept = useMemo(() => {
     if (!spec) return []
-    if (state.keep === 'count') return spec.byMag.slice(0, state.terms)
-    const goal = (state.energy / 100) * spec.energy
-    let acc = 0
-    let K = 0
-    while (K < spec.byMag.length && acc < goal) acc += spec.mag[spec.byMag[K++]] ** 2
-    return spec.byMag.slice(0, Math.max(1, K))
-  }, [spec, state.keep, state.terms, state.energy])
+    return keptTerms(spec, values.keep === 'count' ? { count: values.terms } : { energy: values.energy / 100 })
+  }, [spec, values.keep, values.terms, values.energy])
 
-  const order = state.order
-  const chain = useMemo(() => (spec ? chainOrder(spec, kept, order, state.seed) : []), [spec, kept, order, state.seed])
+  const order = values.order
+  const chain = useMemo(
+    () => (spec ? chainOrder(spec, kept, order, keyFromPath(0, values.seed)) : []),
+    [spec, kept, order, values.seed],
+  )
   const terms = useMemo(() => {
     if (!spec) return null
     return {
-      c: complex(tensor(chain.map((b) => spec.re[b])), tensor(chain.map((b) => spec.im[b]))) as Tensor,
-      w: tensor(chain.map((b) => 2 * Math.PI * spec.k[b])),
-      radius: chain.map((b) => spec.mag[b]),
+      radius: chain.map((b) => spec.magnitude[b]),
       // Plain copies for the per-point sums of the zoomed view.
       re: chain.map((b) => spec.re[b]),
       im: chain.map((b) => spec.im[b]),
@@ -267,21 +232,24 @@ export function EpicycleDrawing() {
 
   // Player positions t = j / steps for j = 0, …, steps, so the last frame closes the curve. More steps at the same
   // frame rate turn the arrows more slowly, which a high magnification needs. A new step count keeps the current t.
-  const steps = state.steps
-  const [prevSteps, setPrevSteps] = useState(steps)
-  if (prevSteps !== steps) {
-    setPrevSteps(steps)
-    setPos((p) => Math.round((p / prevSteps) * steps))
-  }
-  const at = Math.min(pos, steps)
+  const steps = values.steps
+  const pb = usePlayback(steps + 1, { fps: 60, loop: true })
+  const { seek } = pb
+  const shownAt = useRef({ frame: 0, steps })
+  useEffect(() => {
+    const last = shownAt.current
+    if (last.steps !== steps) seek(Math.round((last.frame / last.steps) * steps))
+    shownAt.current = { frame: pb.frame, steps }
+  })
+  const at = Math.min(pb.frame, steps)
   const t = at / steps
 
   // The chain at time t: c₀, then c₀ plus the running sums of c_k e^{2πikt} in chain order.
   const frame = useMemo(() => {
     if (!spec || !terms || !trace) return null
-    const sums = chain.length ? toComplexFlat(cumsum(mul(terms.c, expj(mul(terms.w, t))) as Tensor)) : []
-    const jx = [spec.re[0], ...sums.map((v) => v.re + spec.re[0])]
-    const jy = [spec.im[0], ...sums.map((v) => v.im + spec.im[0])]
+    const joints = epicycleJoints(spec, chain, t)
+    const jx = joints.x
+    const jy = joints.y
     const cx: number[] = []
     const cy: number[] = []
     for (const i of marked.circles) {
@@ -293,11 +261,10 @@ export function EpicycleDrawing() {
       cx.push(NaN)
       cy.push(NaN)
     }
-    const arrows: Vector[] = marked.arrows.map((i) => ({
+    const arrows: Arrow[] = marked.arrows.map((i) => ({
       from: [jx[i], jy[i]],
       to: [jx[i + 1], jy[i + 1]],
       head: Math.min(8, 4 + 40 * terms.radius[i]),
-      width: 1,
     }))
     const upto = Math.round(t * FINE) + 1
     return {
@@ -311,15 +278,15 @@ export function EpicycleDrawing() {
 
   // The zoomed view, in coordinates relative to the pen, so its axes stay fixed while the pen moves. Every arrow's
   // circle that crosses the window is drawn, however small, as an arc fine enough to stay round at this scale.
-  const half = RANGE[1] / state.zoom
+  const half = RANGE[1] / values.zoom
   const zoomView = useMemo(() => {
-    if (!state.zoomed || !frame || !terms || !trace) return null
+    if (!values.zoomed || !frame || !terms || !trace) return null
     const [px, py] = frame.tip
     const jx = frame.joints.x
     const jy = frame.joints.y
     const cx: number[] = []
     const cy: number[] = []
-    const arrows: Vector[] = []
+    const arrows: Arrow[] = []
     for (let i = 0; i < terms.radius.length; i++) {
       const r = terms.radius[i]
       if (r < MIN_ZOOM_RADIUS * half) continue
@@ -338,7 +305,7 @@ export function EpicycleDrawing() {
       cx.push(NaN)
       cy.push(NaN)
       if (r > half / 12 && arrows.length < MAX_ARROWS)
-        arrows.push({ from: [ox, oy], to: [jx[i + 1] - px, jy[i + 1] - py], head: 6, width: 1 })
+        arrows.push({ from: [ox, oy], to: [jx[i + 1] - px, jy[i + 1] - py], head: 6 })
     }
     // The last stretch of the traced curve, long enough to cross the window, evaluated exactly at fine t.
     let vx = 0
@@ -385,7 +352,7 @@ export function EpicycleDrawing() {
         y: [py - half, py - half, py + half, py + half, py - half],
       },
     }
-  }, [state.zoomed, frame, terms, trace, half, path, chain, t])
+  }, [values.zoomed, frame, terms, trace, half, path, chain, t])
 
   const finish = (points: Pt[] | null) => {
     setStroke(null)
@@ -395,74 +362,190 @@ export function EpicycleDrawing() {
       length += Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1])
     if (length < 0.2) return
     setDrawn(toPath(freehandPath(points, N)))
-    setPos(0)
+    seek(0)
   }
   const clamp = (v: number) => Math.min(RANGE[1], Math.max(RANGE[0], v))
   const drawing = source === 'draw'
-  const pen: Handle = {
-    kind: 'point',
-    at: stroke?.length ? stroke[stroke.length - 1] : (frame?.tip ?? [0, 0]),
-    label: 'pen',
-    onDrag: (p) => {
-      const q: Pt = [clamp(p[0]), clamp(p[1])]
-      setStroke((s) => (s ? [...s, q] : [q]))
-    },
-    onRelease: () => finish(stroke),
+  const extend = (p: readonly [number, number]) => {
+    const q: Pt = [clamp(p[0]), clamp(p[1])]
+    setStroke((s) => (s ? [...s, q] : [q]))
   }
 
-  const energyKept = spec && spec.energy > 0 ? kept.reduce((a, b) => a + spec.mag[b] ** 2, 0) / spec.energy : 0
+  const energyKept = spec && spec.energy > 0 ? kept.reduce((a, b) => a + spec.magnitude[b] ** 2, 0) / spec.energy : 0
   // The cut-off on the spectrum: the smallest kept magnitude. Dragging it keeps every coefficient at least that large.
-  const cutoff = spec && kept.length ? spec.mag[kept[kept.length - 1]] : 1
+  const cutoff = spec && kept.length ? spec.magnitude[kept[kept.length - 1]] : 1
   // A log axis from four decades below the largest coefficient, at whole powers of ten.
-  const top = spec ? 10 ** Math.ceil(Math.log10(spec.mag[spec.byMag[0]] || 1)) : 1
+  const top = spec ? 10 ** Math.ceil(Math.log10(spec.magnitude[spec.byMagnitude[0]] || 1)) : 1
   const floor = top * 1e-5
   const dots = useMemo(() => {
     if (!spec) return null
     const keptSet = new Set(kept)
     const on = { x: [] as number[], y: [] as number[] }
     const off = { x: [] as number[], y: [] as number[] }
-    for (const b of spec.byMag) {
-      if (spec.mag[b] < floor) continue
+    for (const b of spec.byMagnitude) {
+      if (spec.magnitude[b] < floor) continue
       const side = keptSet.has(b) ? on : off
       side.x.push(spec.k[b])
-      side.y.push(spec.mag[b])
+      side.y.push(spec.magnitude[b])
     }
     return { on, off }
   }, [spec, kept, floor])
-  const cut: Handle = {
-    kind: 'y',
-    at: cutoff,
-    label: 'cut-off',
-    onDrag: (y) => {
-      if (!spec) return
-      const K = Math.max(1, spec.byMag.filter((b) => spec.mag[b] >= y).length)
-      if (state.keep === 'count') state.set('terms', K)
-      else {
-        const e = spec.byMag.slice(0, K).reduce((a, b) => a + spec.mag[b] ** 2, 0) / spec.energy
-        state.set('energy', Math.min(99.999, Math.max(0.1, Number((100 * e).toFixed(3)))))
-      }
-    },
+  const setCut = (y: number) => {
+    if (!spec) return
+    const K = Math.max(1, spec.byMagnitude.filter((b) => spec.magnitude[b] >= y).length)
+    if (values.keep === 'count') set({ terms: K })
+    else {
+      const e = spec.byMagnitude.slice(0, K).reduce((a, b) => a + spec.magnitude[b] ** 2, 0) / spec.energy
+      set({ energy: Math.min(99.999, Math.max(0.1, Number((100 * e).toFixed(3)))) })
+    }
   }
 
-  // The square plots' height follows their width; the spectrum strip below takes half of it.
-  const [cell, cellSize] = useElementSize<HTMLDivElement>()
-  const stripHeight = Math.max(140, Math.round(cellSize.width / 2))
-
-  const xAxis = useAxis({ label: 'Re z', range: RANGE })
-  const yAxis = useAxis({ label: 'Im z', range: RANGE, equal: xAxis })
-  const zxAxis = useAxis({ label: 'Re z − pen', range: [-half, half] })
-  const zyAxis = useAxis({ label: 'Im z − pen', range: [-half, half], equal: zxAxis })
   // The frequency axis spans the coefficients the log axis shows, not all N bins, most of which are below its floor.
   const kmax = useMemo(() => {
     if (!dots) return 64
     const m = Math.max(32, ...dots.on.x.map(Math.abs), ...dots.off.x.map(Math.abs))
     return Math.min(N / 2, 2 ** Math.ceil(Math.log2(m)))
   }, [dots])
-  const kAxis = useAxis({ label: 'frequency k (turns per cycle)', integer: true, range: [-kmax, kmax] })
-  const magAxis = useAxis({ label: '|cₖ|', log: true, range: [floor, top] })
 
   // While the reader draws, only the stroke is shown.
   const shown = stroke ? null : frame
+
+  const main = useCallback(
+    (fig: Figure) => {
+      const layers: Layer[] = []
+      if (path && values.target)
+        layers.push(
+          lines([
+            {
+              name: 'target',
+              x: [...path.x, path.x[0]],
+              y: [...path.y, path.y[0]],
+              colour: tk.muted,
+              width: 1.5,
+              opacity: 0.7,
+            },
+          ]),
+        )
+      if (shown) {
+        if (values.circles)
+          layers.push(
+            lines([
+              { name: 'circles', x: shown.circles.x, y: shown.circles.y, colour: tk.tab0, width: 0.75, opacity: 0.45 },
+            ]),
+          )
+        layers.push(lines([{ name: 'chain', x: shown.joints.x, y: shown.joints.y, colour: tk.fg, width: 1 }]))
+        layers.push(...arrowLayers(shown.arrows, tk))
+        layers.push(lines([{ name: 'traced', x: shown.traced.x, y: shown.traced.y, colour: tk.tab0, width: 2 }]))
+        if (!drawing)
+          layers.push(points([{ name: 'pen', x: [shown.tip[0]], y: [shown.tip[1]], colour: tk.fg, size: 7 }]))
+        if (zoomView)
+          layers.push(
+            lines([
+              {
+                name: 'zoom window',
+                x: zoomView.window.x,
+                y: zoomView.window.y,
+                colour: tk.fg,
+                dash: 'dashed',
+                width: 1,
+              },
+            ]),
+          )
+      }
+      if (stroke)
+        layers.push(
+          lines([
+            { name: 'stroke', x: stroke.map((p) => p[0]), y: stroke.map((p) => p[1]), colour: tk.tab1, width: 2 },
+          ]),
+        )
+      if (drawing && !drawn && !stroke)
+        layers.push(
+          points([
+            {
+              x: [0],
+              y: [0],
+              labels: ['press and drag to draw'],
+              labelPosition: 'inside',
+              labelColour: tk.fg,
+              symbol: 'none',
+            },
+          ]),
+        )
+      return cartesian(layers, {
+        figure: fig,
+        aspect: 'equal',
+        legend: false,
+        x: { label: 'Re z', limits: RANGE },
+        y: { label: 'Im z', limits: RANGE },
+      })
+    },
+    [path, values.target, values.circles, shown, drawing, zoomView, stroke, drawn, tk],
+  )
+
+  const zoomed = useCallback(
+    (fig: Figure) => {
+      const layers: Layer[] = []
+      if (zoomView) {
+        if (values.target && zoomView.target)
+          layers.push(
+            lines([
+              {
+                name: 'target',
+                x: zoomView.target.x,
+                y: zoomView.target.y,
+                colour: tk.muted,
+                width: 1.5,
+                opacity: 0.7,
+              },
+            ]),
+          )
+        if (values.circles)
+          layers.push(
+            lines([
+              {
+                name: 'circles',
+                x: zoomView.circles.x,
+                y: zoomView.circles.y,
+                colour: tk.tab0,
+                width: 0.75,
+                opacity: 0.45,
+              },
+            ]),
+          )
+        layers.push(lines([{ name: 'chain', x: zoomView.joints.x, y: zoomView.joints.y, colour: tk.fg, width: 1 }]))
+        layers.push(...arrowLayers(zoomView.arrows, tk))
+        layers.push(lines([{ name: 'traced', x: zoomView.traced.x, y: zoomView.traced.y, colour: tk.tab0, width: 2 }]))
+        layers.push(points([{ name: 'pen', x: [0], y: [0], colour: tk.fg, size: 7 }]))
+      }
+      return cartesian(layers, {
+        figure: fig,
+        aspect: 'equal',
+        legend: false,
+        x: { label: 'Re z − pen', limits: [-half, half] },
+        y: { label: 'Im z − pen', limits: [-half, half] },
+      })
+    },
+    [zoomView, values.target, values.circles, half, tk],
+  )
+
+  const strip = useCallback(
+    (fig: Figure) => {
+      const layers: Layer[] = []
+      if (dots && dots.off.x.length > 0)
+        layers.push(
+          points([{ name: 'dropped', x: dots.off.x, y: dots.off.y, colour: tk.muted, size: 4, outline: false }]),
+        )
+      if (dots && dots.on.x.length > 0)
+        layers.push(points([{ name: 'kept', x: dots.on.x, y: dots.on.y, colour: tk.tab0, size: 5 }]))
+      return cartesian(layers, {
+        figure: fig,
+        legend: false,
+        x: { label: 'frequency k (turns per cycle)', limits: [-kmax, kmax] },
+        y: { label: '|cₖ|', scale: 'log', limits: [floor, top] },
+      })
+    },
+    [dots, kmax, floor, top, tk],
+  )
 
   const credit =
     source === 'type'
@@ -472,36 +555,110 @@ export function EpicycleDrawing() {
         : 'your drawing'
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Drawing with rotating arrows"
-      state={state}
-      defaultSize="XL"
-      hoverReadout={false}
+      playback={pb}
       controls={
-        <Player
-          value={at}
-          onChange={setPos}
-          count={steps + 1}
-          label="time t"
-          format={(p) => (p / steps).toFixed(steps > 5000 ? 5 : 3)}
-          loop
-        />
-      }
-      readouts={
         <>
-          <Readout label="terms K" value={kept.length} />
-          <Readout label="energy kept" value={`${formatNumber(100 * energyKept)}%`} />
-          <Readout
-            label="RMS error / RMS radius"
-            value={`${formatNumber(100 * Math.sqrt(Math.max(0, 1 - energyKept)))}%`}
+          <div className="w-full">
+            <Player controller={pb} stamp={(p) => `t = ${(p / steps).toFixed(steps > 5000 ? 5 : 3)}`} />
+          </div>
+          <Select label="shape" value={values.source} options={SOURCES} onChange={(v) => set({ source: v })} />
+          {source === 'type' && (
+            <>
+              <Select label="character" value={values.char} options={CHARS} onChange={(v) => set({ char: v })} />
+              <Select label="font" value={values.font} options={FONTS} onChange={(v) => set({ font: v })} />
+            </>
+          )}
+          {source === 'icons' && (
+            <Select
+              label="icon"
+              value={values.icons}
+              options={optionsOf('icons')}
+              onChange={(v) => set({ icons: v })}
+            />
+          )}
+          {source === 'drawings' && (
+            <Select
+              label="drawing"
+              value={values.drawings}
+              options={optionsOf('drawings')}
+              onChange={(v) => set({ drawings: v })}
+            />
+          )}
+          {source === 'curves' && (
+            <Select
+              label="curve"
+              value={values.curves}
+              options={optionsOf('curves')}
+              onChange={(v) => set({ curves: v })}
+            />
+          )}
+          <Choice label="keep" value={values.keep} options={KEEPS} onChange={(v) => set({ keep: v })} />
+          {values.keep === 'count' ? (
+            <NumberField
+              label="terms K"
+              value={values.terms}
+              onChange={(v) => set({ terms: v })}
+              min={1}
+              max={N - 1}
+              step={1}
+              integer
+            />
+          ) : (
+            <NumberField
+              label="energy kept, %"
+              value={values.energy}
+              onChange={(v) => set({ energy: v })}
+              min={0.001}
+              max={99.999}
+              ladder={[50, 90, 99, 99.5, 99.9, 99.99]}
+              slider={false}
+            />
+          )}
+          <Select label="arrow order" value={values.order} options={ORDERS} onChange={(v) => set({ order: v })} />
+          {values.order === 'random' && (
+            <NumberField label="seed" value={values.seed} onChange={(v) => set({ seed: v })} min={0} step={1} integer />
+          )}
+          <Toggle label="target" value={values.target} onChange={(v) => set({ target: v })} />
+          <Toggle label="circles" value={values.circles} onChange={(v) => set({ circles: v })} />
+          <Toggle label="zoom on the pen" value={values.zoomed} onChange={(v) => set({ zoomed: v })} />
+          {values.zoomed && (
+            <NumberField
+              label="magnification"
+              value={values.zoom}
+              onChange={(v) => set({ zoom: v })}
+              min={10}
+              max={1000}
+              log
+              ladder={[10, 30, 100, 300, 1000]}
+              format={(v) => `${formatNumber(v)}×`}
+            />
+          )}
+          <NumberField
+            label="time steps per cycle"
+            value={values.steps}
+            onChange={(v) => set({ steps: v })}
+            min={64}
+            max={65536}
+            integer
+            log
+            ladder={[256, 512, 2048, 8192, 32768, 65536]}
           />
-          <Readout
-            label="highest |k| kept"
-            value={spec && kept.length ? Math.max(...kept.map((b) => Math.abs(spec.k[b]))) : '–'}
-          />
-          <Readout label="source" value={credit ?? '–'} />
         </>
       }
+      readouts={[
+        { label: 'terms K', value: kept.length },
+        { label: 'energy kept', value: `${formatNumber(100 * energyKept)}%` },
+        { label: 'RMS error / RMS radius', value: `${formatNumber(100 * Math.sqrt(Math.max(0, 1 - energyKept)))}%` },
+        {
+          label: 'highest |k| kept',
+          value: spec && kept.length ? Math.max(...kept.map((b) => Math.abs(spec.k[b]))) : '–',
+        },
+        { label: 'source', value: credit ?? '–' },
+      ]}
       caption={
         <>
           Each kept coefficient cₖ is an arrow of length |cₖ| that turns k times per cycle, anticlockwise for k &gt; 0
@@ -520,77 +677,26 @@ export function EpicycleDrawing() {
       <div className="flex flex-col gap-2">
         {/* Two square plots, each half the width; their height follows their width, so the figure grows to fit. */}
         <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
-          <div ref={cell}>
-            <Plot x={xAxis} y={yAxis} legend={false} renderer="canvas" fitHeight>
-              {path && state.target && (
-                <Curve name="target" x={[...path.x, path.x[0]]} y={[...path.y, path.y[0]]} muted width={1.5} silent />
-              )}
-              {shown && state.circles && (
-                <Curve name="circles" x={shown.circles.x} y={shown.circles.y} slot={0} thin width={0.75} silent live />
-              )}
-              {shown && <Curve name="chain" x={shown.joints.x} y={shown.joints.y} emphasis width={1} silent live />}
-              {shown && <Vectors name="arrows" vectors={shown.arrows} live />}
-              {shown && <Curve name="traced" x={shown.traced.x} y={shown.traced.y} slot={0} width={2} silent live />}
-              {shown && !drawing && <Points name="pen" x={[shown.tip[0]]} y={[shown.tip[1]]} emphasis size={7} live />}
-              {stroke && (
-                <Curve
-                  name="stroke"
-                  x={stroke.map((p) => p[0])}
-                  y={stroke.map((p) => p[1])}
-                  slot={1}
-                  width={2}
-                  silent
-                  live
-                />
-              )}
-              {drawing && !drawn && !stroke && <Annotation at={[0, 0]} text="press and drag to draw" />}
-              {shown && zoomView && (
-                <Curve
-                  name="zoom window"
-                  x={zoomView.window.x}
-                  y={zoomView.window.y}
-                  emphasis
-                  dashed
-                  width={1}
-                  silent
-                  live
-                />
-              )}
-              {drawing && <Handle {...pen} />}
-            </Plot>
-          </div>
-          {zoomView && !stroke && (
-            <Plot x={zxAxis} y={zyAxis} legend={false} renderer="canvas" fitHeight>
-              {state.target && zoomView.target && (
-                <Curve name="target" x={zoomView.target.x} y={zoomView.target.y} muted width={1.5} silent live />
-              )}
-              {state.circles && (
-                <Curve
-                  name="circles"
-                  x={zoomView.circles.x}
-                  y={zoomView.circles.y}
-                  slot={0}
-                  thin
-                  width={0.75}
-                  silent
-                  live
-                />
-              )}
-              <Curve name="chain" x={zoomView.joints.x} y={zoomView.joints.y} emphasis width={1} silent live />
-              <Vectors name="arrows" vectors={zoomView.arrows} live />
-              <Curve name="traced" x={zoomView.traced.x} y={zoomView.traced.y} slot={0} width={2} silent live />
-              <Points name="pen" x={[0]} y={[0]} emphasis size={7} live />
-            </Plot>
-          )}
+          <ResponsiveChart
+            className="min-w-0"
+            square
+            build={main}
+            overlay={drawing ? <StrokeTool onPoint={extend} onDone={() => finish(stroke)} /> : undefined}
+          />
+          {zoomView && !stroke && <ResponsiveChart className="min-w-0" square build={zoomed} />}
         </div>
-        <FixedHeight height={stripHeight}>
-          <Plot x={kAxis} y={magAxis} legend={false}>
-            {dots && <Points name="dropped" x={dots.off.x} y={dots.off.y} muted thin />}
-            {dots && <Points name="kept" x={dots.on.x} y={dots.on.y} slot={0} size={5} />}
-            {spec && <Handle {...cut} />}
-          </Plot>
-        </FixedHeight>
+        <ResponsiveChart
+          aspect={4}
+          narrowAspect={2}
+          narrowBelow={640}
+          build={strip}
+          overlay={
+            spec ? (
+              <DraggableLine axis="y" value={cutoff} onChange={setCut} min={floor} max={top} label="cut-off" />
+            ) : undefined
+          }
+        />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

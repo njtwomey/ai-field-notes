@@ -1,15 +1,12 @@
 /**
- * Figure plumbing shared by the graph-learning-tasks notes: a fixed plot height inside a Figure, a training run sliced
- * between frames, a player position that resets with its setup, and the layers that draw a small graph.
+ * Figure plumbing shared by the graph-learning-tasks notes: a training run sliced between frames, and the layers that
+ * draw a small graph.
  */
-import { useContext, useEffect, useState, type ReactElement, type ReactNode } from 'react'
-import { FrameContext, Points, Segments } from 'aifn-render'
-
-/** Plots inside a Figure take the frame's height; this gives the plots inside it a fixed height instead. */
-export function FixedHeight({ height, children }: { height: number; children: ReactNode }) {
-  const frame = useContext(FrameContext)
-  return <FrameContext.Provider value={{ ...frame, height }}>{children}</FrameContext.Provider>
-}
+import { useEffect, useState } from 'react'
+import { type Layer, lines, points, type PointSet } from 'omai-render/charts'
+import { type PlaybackController, usePlayback } from 'omai-render/react'
+import type { Tokens } from 'omai-render/theme'
+import { colouredNodes, edgeCurve, slotColour } from '../../_shared/graph-drawing'
 
 /** Milliseconds of work per slice, so the page stays responsive while a run fills in. */
 const SLICE = 25
@@ -58,10 +55,28 @@ export function useSlicedRun<S, C>(setup: S, run: (setup: S) => Generator<C>) {
   return state.setup === setup ? state : { setup, checkpoints: [] as C[], done: false, error: null }
 }
 
-/** A player's position, back at 0 whenever the setup changes. */
-export function usePlayerPosition<S>(setup: S): [number, (at: number) => void] {
-  const [pos, setPos] = useState({ setup, at: 0 })
-  return [pos.setup === setup ? pos.at : 0, (at: number) => setPos({ setup, at })]
+/** A player over a run's checkpoints so far (60 frames a second), back at the first whenever the setup changes. */
+export function useRunPlayback<S>(setup: S, count: number): PlaybackController {
+  const pb = usePlayback(Math.max(1, count), { fps: 60 })
+  const { pause, seek } = pb
+  useEffect(() => {
+    pause()
+    seek(0)
+  }, [setup, pause, seek])
+  return pb
+}
+
+/**
+ * The value as it was once it stopped changing for `ms` milliseconds: a study over a slider's value runs once the
+ * slider rests, not on every frame of a drag. Memoise the object passed in, or it never settles.
+ */
+export function useSettled<T>(value: T, ms = 200): T {
+  const [settled, setSettled] = useState(value)
+  useEffect(() => {
+    const id = window.setTimeout(() => setSettled(value), ms)
+    return () => window.clearTimeout(id)
+  }, [value, ms])
+  return settled
 }
 
 /** A drawn graph: node positions and undirected edges as index pairs. */
@@ -77,12 +92,10 @@ export function circleLayout(n: number, cx = 0, cy = 0, radius = 1): [number, nu
 
 /** Options of {@link graphLayers}. */
 export type GraphLayerOptions = {
-  /** Series id prefix, unique per plot. */
-  id: string
   /** A class per node (palette slot k for class k); absent, nodes are muted. */
   classes?: ArrayLike<number>
   classNames?: readonly string[]
-  /** A colour per node (e.g. from `useScaleColor`), in place of classes. */
+  /** A colour per node (e.g. from the site's diverging ramp), in place of classes. */
   colors?: readonly string[]
   /** Text beside each node. */
   labels?: readonly (string | null)[]
@@ -96,49 +109,64 @@ export type GraphLayerOptions = {
   edgeWidth?: number
 }
 
-/** The layers that draw a graph in a Plot: edges, then any marked rings, then the nodes. */
-export function graphLayers(d: Drawing, o: GraphLayerOptions): ReactElement[] {
-  const seg = (keep: (k: number) => boolean) =>
-    d.edges.flatMap(([a, b], k) => (keep(k) ? [{ from: d.pos[a], to: d.pos[b] }] : []))
-  const solid = seg((k) => !o.faded?.has(k))
-  const faded = seg((k) => !!o.faded?.has(k))
-  const x = d.pos.map((p) => p[0])
-  const y = d.pos.map((p) => p[1])
+/** The layers that draw a graph in a chart: edges, then any marked rings, then the nodes. */
+export function graphLayers(d: Drawing, t: Tokens, o: GraphLayerOptions = {}): Layer[] {
+  const solid = d.edges.filter((_, k) => !o.faded?.has(k))
+  const faded = d.edges.filter((_, k) => o.faded?.has(k) === true)
   const size = o.size ?? 14
-  const layers: ReactElement[] = []
+  const layers: Layer[] = []
   if (solid.length > 0)
-    layers.push(
-      <Segments key={`${o.id}-e`} id={`${o.id}-e`} name="edges" segments={solid} width={o.edgeWidth ?? 1.5} />,
-    )
+    layers.push(lines([{ name: 'edges', ...edgeCurve(d.pos, solid), colour: t.muted, width: o.edgeWidth ?? 1.5 }]))
   if (faded.length > 0)
-    layers.push(<Segments key={`${o.id}-f`} id={`${o.id}-f`} name="removed edges" segments={faded} dashed muted />)
-  if (o.marked && o.marked.length > 0)
     layers.push(
-      <Points
-        key={`${o.id}-m`}
-        id={`${o.id}-m`}
-        name="marked"
-        x={o.marked.map((v) => x[v])}
-        y={o.marked.map((v) => y[v])}
-        emphasis
-        size={size + 9}
-      />,
+      lines([{ name: 'removed edges', ...edgeCurve(d.pos, faded), colour: t.muted, width: 1, dash: 'dashed' }]),
     )
-  layers.push(
-    <Points
-      key={`${o.id}-n`}
-      id={`${o.id}-n`}
-      name="nodes"
-      x={x}
-      y={y}
-      group={o.colors ? undefined : o.classes}
-      groupNames={o.classNames}
-      colors={o.colors}
-      muted={!o.classes && !o.colors}
-      labels={o.labels ?? undefined}
-      size={size}
-    />,
-  )
+  const sets: PointSet[] = []
+  if (o.marked && o.marked.length > 0)
+    sets.push({
+      name: 'marked',
+      x: o.marked.map((v) => d.pos[v][0]),
+      y: o.marked.map((v) => d.pos[v][1]),
+      colour: t.fg,
+      size: size + 9,
+    })
+  const labelsOf = (nodes: readonly number[]) =>
+    o.labels ? { labels: nodes.map((v) => o.labels?.[v] ?? ''), labelColour: t.fg } : {}
+  const all = d.pos.map((_, v) => v)
+  if (o.colors) {
+    sets.push(
+      ...colouredNodes(d.pos, o.colors, {
+        name: 'nodes',
+        size,
+        ...(o.labels ? { labels: all.map((v) => o.labels?.[v] ?? ''), labelColour: t.fg } : {}),
+      }),
+    )
+  } else if (o.classes) {
+    const classes = o.classes
+    const ids = [...new Set(Array.from(classes))].sort((a, b) => a - b)
+    for (const c of ids) {
+      const nodes = all.filter((v) => classes[v] === c)
+      sets.push({
+        name: o.classNames?.[c] ?? `class ${c}`,
+        x: nodes.map((v) => d.pos[v][0]),
+        y: nodes.map((v) => d.pos[v][1]),
+        colour: slotColour(t, c),
+        size,
+        ...labelsOf(nodes),
+      })
+    }
+  } else {
+    sets.push({
+      name: 'nodes',
+      x: all.map((v) => d.pos[v][0]),
+      y: all.map((v) => d.pos[v][1]),
+      colour: t.muted,
+      size,
+      ...labelsOf(all),
+    })
+  }
+  const shown = sets.filter((s) => (s.x as number[]).length > 0)
+  if (shown.length > 0) layers.push(points(shown))
   return layers
 }
 

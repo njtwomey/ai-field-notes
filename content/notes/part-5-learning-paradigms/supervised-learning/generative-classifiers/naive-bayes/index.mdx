@@ -3,15 +3,16 @@ title: Naive Bayes
 kind: concept
 summary: 'Naive Bayes classifies by Bayes'' theorem under the assumption that features are conditionally independent given the class: $p(y \mid \xvec) \propto p(y)\prod_j p(x_j \mid y)$. It trains in one pass, often ranks and classifies well, and usually gives overconfident probabilities.'
 tags: [classification, generative-models, probabilistic, nlp, worked-example]
-aliases: [naive Bayes classifier, idiot's Bayes, simple Bayes, Gaussian naive Bayes, multinomial naive Bayes, Bernoulli naive Bayes, Laplace smoothing, additive smoothing]
+aliases: [naive Bayes classifier, idiot's Bayes, simple Bayes, Gaussian naive Bayes, multinomial naive Bayes, Bernoulli naive Bayes, complement naive Bayes, categorical naive Bayes, Laplace smoothing, additive smoothing, Lidstone smoothing]
 requires: [bayes-theorem, independence]
-related: [generative-vs-discriminative, linear-discriminant-analysis, logistic-regression, multinomial-distribution, calibration-error]
-references: [mccallum1998, domingos1997, hand2001, ng2002, zadrozny2001]
+related: [generative-vs-discriminative, linear-discriminant-analysis, quadratic-discriminant-analysis, logistic-regression, multinomial-distribution, calibration-error, bag-of-words, text-classification, tree-augmented-naive-bayes]
+references: [mccallum1998, domingos1997, hand2001, ng2002, zadrozny2001, bickel2004, rennie2003]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-11
 ---
 
 import { NaiveBayesGraph } from './NaiveBayesGraph'
+import { SmoothingExplorer } from './SmoothingExplorer'
 
 <Definition>
 A **naive Bayes** classifier models the joint distribution of a class $y \in \set{1, \dots, K}$ and features
@@ -54,59 +55,69 @@ parameters per class, far too many to estimate. Under <NoteLink to="independence
 is $d$ parameters per class. Each factor $p(x_j \mid y)$ is estimated from the one-dimensional data of feature $j$ in
 class $k$, so naive Bayes needs little data and trains in a single pass that costs $O(nd)$ for $n$ examples.
 
-## Three event models
+## Gaussian naive Bayes
 
-The name covers a family of models that differ in the choice of $p(x_j \mid y)$.
+For real-valued features, each factor is a univariate Gaussian, $p(x_j \mid y = k) = \Gauss(x_j \mid \mu_{kj},
+\sigma_{kj}^2)$, with mean $\mu_{kj}$ and variance $\sigma_{kj}^2$ for feature $j$ in class $k$. The maximum-likelihood
+estimates are the sample mean and sample variance of feature $j$ over the $n_k$ training points of class $k$. That is
+$2d$ numbers per class, against $d + d(d + 1)/2$ for a full Gaussian.
 
-### Gaussian naive Bayes
+The log-likelihood of one feature is
 
-For real features, $p(x_j \mid y = k) = \Gauss(x_j \mid \mu_{kj}, \sigma_{kj}^2)$, with the per-class sample mean and
-variance of feature $j$. The log-likelihood $-\frac{(x_j - \mu_{kj})^2}{2\sigma_{kj}^2} - \log\sigma_{kj}$ is
-quadratic in $x_j$, so the boundary between two classes is a quadric with axis-aligned terms only. If each feature's
-variance is shared across classes, the $x_j^2$ terms cancel in the log-odds and the boundary is linear. This is
-<NoteLink to="quadratic-discriminant-analysis">quadratic discriminant analysis</NoteLink> or
-<NoteLink to="linear-discriminant-analysis">linear discriminant analysis</NoteLink> with diagonal covariance matrices.
+$$
+\log p(x_j \mid y = k) = -\frac{(x_j - \mu_{kj})^2}{2\sigma_{kj}^2} - \frac{1}{2}\log(2\pi\sigma_{kj}^2),
+$$
 
-### Multinomial naive Bayes
+quadratic in $x_j$. The boundary between two classes is therefore a quadric with axis-aligned terms only. If each
+feature's variance is shared across classes, the $x_j^2$ terms cancel in the log-odds and the boundary is linear. The
+model is <NoteLink to="quadratic-discriminant-analysis">quadratic discriminant analysis</NoteLink> with diagonal
+covariance matrices, or <NoteLink to="linear-discriminant-analysis">linear discriminant analysis</NoteLink> with one
+diagonal covariance in the shared-variance case.
 
-For text, let $x_w$ be the count of word $w$ from a vocabulary of $V$ words in a document. Class $k$ generates each word
-position independently from a <NoteLink to="categorical-distribution">categorical distribution</NoteLink>
-$\thetavec_k = (\theta_{k1}, \dots, \theta_{kV})$, so $p(\xvec \mid y = k) \propto \prod_w \theta_{kw}^{x_w}$ and the
-log-posterior is
+**Worked example.** Two classes have three points each in two features: class 0 at $(1, 2)$, $(2, 4)$, $(3, 6)$ and
+class 1 at $(4, 1)$, $(5, 2)$, $(6, 3)$, with equal priors. The class means are $(2, 4)$ and $(5, 2)$. The
+maximum-likelihood variances are $\sigma_{01}^2 = \sigma_{11}^2 = 2/3$ for $x_1$, and $\sigma_{02}^2 = 8/3$ and
+$\sigma_{12}^2 = 2/3$ for $x_2$. For the new point $\xvec = (3.5, 3)$:
+
+| Feature | Class 0 term | Class 1 term | Difference (class 1 − class 0) |
+| --- | --- | --- | --- |
+| $x_1 = 3.5$ | $-\frac{1.5^2}{2 \cdot 2/3} - \frac{1}{2}\log(2\pi \cdot \tfrac{2}{3}) = -2.404$ | $-2.404$ | $0$ |
+| $x_2 = 3$ | $-\frac{1^2}{2 \cdot 8/3} - \frac{1}{2}\log(2\pi \cdot \tfrac{8}{3}) = -1.597$ | $-\frac{1^2}{2 \cdot 2/3} - \frac{1}{2}\log(2\pi \cdot \tfrac{2}{3}) = -1.466$ | $0.131$ |
+
+The point is 1.5 from both class means along $x_1$, with equal variances, so $x_1$ carries no evidence. Along $x_2$ it
+is 1 from both means, but class 1 is more concentrated there, so its density at $x_2 = 3$ is higher. The log-odds is
+$0.131$ and $p(y = 1 \mid \xvec) = 1/(1 + e^{-0.131}) = 0.533$. In class 0 the two features are perfectly correlated,
+$x_2 = 2x_1$. The model ignores this: a full-covariance model would find $(3.5, 3)$ far off class 0's line.
+
+A variance estimated from a few points can be tiny, and a tiny variance makes the density spike. Implementations add a
+small fraction of the largest feature variance to every $\sigma_{kj}^2$ (scikit-learn's `var_smoothing`, $10^{-9}$ by
+default). With many more features than training points, the diagonal model can classify better than
+LDA, whose pooled covariance cannot be estimated reliably
+<Cite id="bickel2004" />.
+
+## Multinomial naive Bayes
+
+For text, let $x_w$ be the count of word $w$ in a document, for each word of a vocabulary of size $V$. The
+**multinomial** event model treats a document of length $L = \sum_w x_w$ as $L$ independent draws from a
+<NoteLink to="categorical-distribution">categorical distribution</NoteLink> over words,
+$\thetavec_k = (\theta_{k1}, \dots, \theta_{kV})$, specific to class $k$. Then
+$p(\xvec \mid y = k) \propto \prod_w \theta_{kw}^{x_w}$, where the omitted multinomial coefficient is the same for
+every class, and the log-posterior is
 
 $$
 \log\pi_k + \sum_{w=1}^{V} x_w \log\theta_{kw} + \text{const},
 $$
 
-linear in the counts <Cite id="mccallum1998" />. The maximum-likelihood estimate of $\thetavec_k$ maximises
-$\sum_w N_{kw}\log\theta_{kw}$ subject to $\sum_w \theta_{kw} = 1$, where $N_{kw}$ is the total count of word $w$ in
-class $k$'s training documents. A <NoteLink to="lagrange-multipliers">Lagrange multiplier</NoteLink> $\lambda$ gives
-$N_{kw}/\theta_{kw} = \lambda$ for every $w$, so $\theta_{kw} \propto N_{kw}$ and $\hat\theta_{kw} = N_{kw}/N_k$ with
-$N_k = \sum_w N_{kw}$.
+linear in the counts <Cite id="mccallum1998" />. Words absent from the document contribute nothing.
 
-A word never seen in class $k$ gets $\hat\theta_{kw} = 0$. One occurrence of it in a test document then sets the class's
-likelihood to zero, whatever the other words say. **Additive (Laplace) smoothing** adds a pseudo-count $\alpha > 0$
-to every word:
+The maximum-likelihood estimate of $\thetavec_k$ maximises $\sum_w N_{kw}\log\theta_{kw}$ subject to
+$\sum_w \theta_{kw} = 1$, where $N_{kw}$ is the total count of word $w$ in class $k$'s training documents. A
+<NoteLink to="lagrange-multipliers">Lagrange multiplier</NoteLink> $\lambda$ gives $N_{kw}/\theta_{kw} = \lambda$ for
+every $w$, so $\theta_{kw} \propto N_{kw}$ and $\hat\theta_{kw} = N_{kw}/N_k$ with $N_k = \sum_w N_{kw}$.
 
-$$
-\hat\theta_{kw} = \frac{N_{kw} + \alpha}{N_k + \alpha V}.
-$$
-
-This is the posterior mean of $\thetavec_k$ under a symmetric Dirichlet prior with parameter $\alpha$. The choice
-$\alpha = 1$ is Laplace's rule of succession.
-
-### Bernoulli naive Bayes
-
-Here $x_w \in \set{0, 1}$ records whether word $w$ appears, and $p(x_w = 1 \mid y = k) = \theta_{kw}$. Unlike the
-multinomial model, the likelihood includes a factor $1 - \theta_{kw}$ for every absent word, so absence is evidence.
-McCallum and Nigam found the multinomial model better on most text collections, especially with large vocabularies
-<Cite id="mccallum1998" />.
-
-## Worked example
-
-A spam filter has a vocabulary of three words: *free*, *meeting* and *money*. The training set has 4 spam and 6 ham
-documents, so $\pi_{\text{spam}} = 0.4$. The word counts summed over each class are $(8, 1, 6)$ for spam and
-$(1, 9, 2)$ for ham. With $\alpha = 1$ and $V = 3$,
+**Worked example.** A spam filter has a vocabulary of three words: *free*, *meeting* and *money*. The training set has 4
+spam and 6 ham documents, so $\pi_{\text{spam}} = 0.4$. The word counts summed over each class are $(8, 1, 6)$ for spam
+and $(1, 9, 2)$ for ham. With additive smoothing $\alpha = 1$ (next section) and $V = 3$,
 
 $$
 \hat\thetavec_{\text{spam}} = \paren{\tfrac{9}{18}, \tfrac{2}{18}, \tfrac{7}{18}}, \qquad
@@ -121,7 +132,89 @@ $$
 \log\frac{0.4}{0.6} + 1 \cdot 1.322 + 2 \cdot 0.665 = -0.405 + 1.322 + 1.330 = 2.246,
 $$
 
-a spam probability of $1/(1 + e^{-2.246}) = 0.904$.
+a spam probability of $1/(1 + e^{-2.246}) = 0.904$. The second *money* counts as much as the first.
+
+## Bernoulli naive Bayes
+
+The **Bernoulli** event model records only whether each word occurs: $x_w \in \set{0, 1}$, with
+$p(x_w = 1 \mid y = k) = \theta_{kw}$. The document likelihood is a product over the whole vocabulary,
+
+$$
+\log p(\xvec \mid y = k) = \sum_{w=1}^{V}\Big[x_w\log\theta_{kw} + (1 - x_w)\log(1 - \theta_{kw})\Big].
+$$
+
+Unlike the multinomial model, every absent word contributes a factor $1 - \theta_{kw}$, so absence is evidence. The
+estimate is the fraction of class-$k$ documents that contain $w$: with $D_k$ documents in class $k$, of which $D_{kw}$
+contain $w$, the smoothed estimate is $\hat\theta_{kw} = (D_{kw} + \alpha)/(D_k + 2\alpha)$, the $2\alpha$ counting
+one pseudo-document with and one without the word.
+
+Repeated words count once, and long documents are penalised for every vocabulary word they lack. McCallum and Nigam
+found the multinomial model better on most text collections, especially with large vocabularies, and the Bernoulli
+model competitive only with small ones <Cite id="mccallum1998" />.
+
+Two further event models are common. **Categorical** naive Bayes gives each discrete feature its own table of
+category probabilities per class. **Complement** naive Bayes estimates the word distribution of class $k$ from the
+documents of all other classes and scores by dissimilarity to it, which stabilises the estimates of small classes in
+unbalanced text data <Cite id="rennie2003" />.
+
+## Laplace smoothing
+
+A word never seen in class $k$ gets $\hat\theta_{kw} = 0$. One occurrence of it in a test document then sets the class's
+likelihood to zero, whatever the other words say: the class is vetoed by a single word. **Additive smoothing** adds a
+pseudo-count $\alpha > 0$ to every word:
+
+$$
+\hat\theta_{kw} = \frac{N_{kw} + \alpha}{N_k + \alpha V}.
+$$
+
+This is the posterior mean of $\thetavec_k$ under a symmetric <NoteLink to="dirichlet-distribution">Dirichlet</NoteLink>
+prior with parameter $\alpha$. The choice $\alpha = 1$ is **Laplace smoothing**, after Laplace's rule of succession;
+$0 < \alpha < 1$ is often called Lidstone smoothing. $\alpha$ is a hyperparameter, usually chosen by
+<NoteLink to="cross-validation">cross-validation</NoteLink> over a grid such as $\set{0.01, 0.1, 0.5, 1}$.
+
+Smoothing moves probability from the observed words to the unobserved ones. In the corpus of the next section, the
+spam class has $N_{\text{spam}} = 19$ word tokens and the ham class $N_{\text{ham}} = 27$, over a vocabulary of $V = 23$
+words. *Lunch* never occurs in spam and *free* never occurs in ham. The message "free lunch today" then gets:
+
+| $\alpha$ | $\hat\theta_{\text{spam},\textit{lunch}}$ | $\hat\theta_{\text{ham},\textit{free}}$ | $p(\text{spam} \mid \text{message})$ |
+| --- | --- | --- | --- |
+| 0 | 0 | 0 | undefined: both classes vetoed |
+| 0.001 | $0.00005$ | $0.00004$ | $0.002$ |
+| 0.1 | $0.0047$ | $0.0034$ | $0.120$ |
+| 1 | $0.024$ | $0.020$ | $0.369$ |
+
+As $\alpha \to 0$ the verdict is decided by counting vetoes. Spam has two unseen words (*lunch* and *today*) and ham
+one (*free*), so spam's likelihood falls like $\alpha^2$ and ham's like $\alpha$, and the spam probability goes to zero.
+Larger $\alpha$ pulls every estimate towards the uniform $1/V$ and every ratio
+$\hat\theta_{\text{spam},w}/\hat\theta_{\text{ham},w}$ towards 1, which flattens the posterior towards the prior.
+
+## A short text example
+
+The figure trains both event models on eleven short messages, turned into word counts with the 23-word vocabulary
+they contain (one-letter words such as *a* are dropped):
+
+| Spam | Ham |
+| --- | --- |
+| win free money now | meeting moved to noon |
+| free prize claim now | agenda for the meeting |
+| claim your free money | lunch money for the team |
+| win a free prize | notes from the meeting today |
+| money money win now | can we meet today at noon |
+| | team lunch today |
+
+The priors are $5/11$ and $6/11$, a log prior odds of $\log(5/6) = -0.182$. For "free lunch today" with $\alpha = 1$,
+the multinomial estimates are $\hat\theta_{\text{spam},\textit{free}} = (4 + 1)/(19 + 23) = 0.119$ and
+$\hat\theta_{\text{ham},\textit{free}} = (0 + 1)/(27 + 23) = 0.020$, a log ratio of $1.784$. *Lunch* (0 spam, 2 ham)
+contributes $\log\big((1/42)/(3/50)\big) = -0.924$ and *today* (0 spam, 3 ham) contributes
+$\log\big((1/42)/(4/50)\big) = -1.212$. The log-odds is $-0.182 + 1.784 - 0.924 - 1.212 = -0.534$, so
+$p(\text{spam}) = 1/(1 + e^{0.534}) = 0.369$.
+
+The Bernoulli model gives $0.384$ for the same message from different evidence. The absent word *meeting*, for
+example, occurs in 3 of 6 ham messages and none of 5 spam messages, so $\hat\theta_{\text{ham},\textit{meeting}} =
+(3 + 1)/(6 + 2) = 0.5$ and $\hat\theta_{\text{spam},\textit{meeting}} = (0 + 1)/(5 + 2) = 0.143$. Its absence adds
+$\log\big((1 - 0.143)/(1 - 0.5)\big) = 0.539$ towards spam.
+
+<SmoothingExplorer />
 
 ## Good at ranking, poor at probabilities
 

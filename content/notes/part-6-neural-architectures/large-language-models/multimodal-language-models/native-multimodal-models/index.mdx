@@ -2,25 +2,148 @@
 title: 'Native multimodal models'
 kind: concept
 summary: 'A native multimodal model trains one transformer from the start on interleaved text, image and audio tokens from discrete tokenisers, so it reads and generates every modality in one sequence (early fusion) instead of attaching a separately pretrained encoder.'
-tags: [large-language-models, multimodal]
+tags: [large-language-models, multimodal, generative-models, worked-example]
 aliases: ['early-fusion multimodal model', 'any-to-any model', 'mixed-modal model']
 requires: [training-multimodal-language-models, vector-quantised-variational-autoencoder]
-related: [autoregressive-image-generation-over-tokens, modality-tokenisation, multimodal-data-layouts]
-references: []
-status: stub
-updated: 2026-10-17
+related:
+  [
+    autoregressive-image-generation-over-tokens,
+    modality-tokenisation,
+    multimodal-data-layouts,
+    vision-language-connectors,
+    speech-and-audio-language-models,
+    diffusion-models,
+  ]
+references: [chameleon2024, wang2024emu3, zhou2024transfusion, wu2024janus, geminiteam2023]
+status: draft
+updated: 2026-12-05
 ---
 
+import { InterleavedStream } from './InterleavedStream'
+
 <Definition>
-To be written.
+A native multimodal model is a single transformer trained from scratch on sequences in which text tokens, image tokens
+and possibly audio tokens are interleaved in document order. Each non-text modality is first turned into discrete tokens
+by its own tokeniser, a <Gloss name="vq-vae" /> or neural codec, whose codes join the text vocabulary. The model is
+trained with one next-token loss over the whole sequence, so it can read and write every modality, and an image is
+generated the same way as a sentence. This is early fusion: the modalities share every layer from the first one.
 </Definition>
 
 ## Intuition
 
+A model built with a <NoteLink to="vision-language-connectors">connector</NoteLink> reads images through a separately
+trained encoder and writes only text. The image enters as continuous vectors that are not in the vocabulary, so the
+model has nothing to predict when an image should come next. To draw a picture, such a system must hand a text prompt to
+a separate image generator.
+
+A native model removes the asymmetry by giving images a vocabulary. A
+<NoteLink to="vector-quantised-variational-autoencoder" /> compresses an image to a grid of codebook indices, for
+example $32 \times 32$ indices from a codebook of 8192 entries, and a decoder turns any such grid back into pixels. Read
+in raster order, the grid is a 1024-token "sentence" in an image language. A document becomes one sequence: some text
+tokens, a begin-of-image marker, 1024 image tokens, an end-of-image marker, more text. A decoder-only transformer
+trained on such sequences learns to continue text with text, text with an image, and an image with its description.
+Generating an image is sampling its 1024 tokens one at a time and decoding them, as in
+<NoteLink to="autoregressive-image-generation-over-tokens" />.
+
+The terms come from fusion layouts: a connector model is intermediate fusion of separately encoded modalities, and a
+native model is early fusion of one interleaved token stream (see <NoteLink to="multimodal-data-layouts" />).
+
+<InterleavedStream />
+
 ## Details
+
+### Tokenisers and vocabulary
+
+Chameleon trained an image tokeniser that encodes a $512 \times 512$ image into 1024 discrete tokens from a codebook of
+8192, and a <Gloss name="bpe" /> text tokeniser with a vocabulary of 65,536 that includes the 8192 image codes
+<Cite id="chameleon2024" />. The image tokens are ordinary rows of the embedding table and ordinary columns of the
+output layer. Emu3 used a tokeniser that compresses $8 \times 8$ pixels into one token and four video frames into one,
+so a $512 \times 512$ image becomes 4096 tokens from a codebook of 32,768 <Cite id="wang2024emu3" />. Audio is tokenised
+by a neural codec in the same way (see <NoteLink to="speech-and-audio-language-models" />). The tokeniser is trained
+first and frozen; its reconstruction quality bounds both what the model can see and what it can draw.
+
+### Objective and loss masks
+
+Pretraining minimises the next-token cross-entropy at every position, whatever its modality:
+
+$$
+\mathcal{L}(\thetavec) = -\sum_{t=2}^{n} \log p_{\thetavec}(s_t \mid s_{<t}),
+$$
+
+where $s_1, \dots, s_n$ is the interleaved sequence and $p_{\thetavec}$ is a softmax over the joint vocabulary.
+Fine-tuning for one task restricts the sum to that task's outputs: the answer tokens for image understanding, the image
+tokens and markers for image generation. Images are long, so they dominate the unmasked loss; balancing the data
+mixture, or weighting the loss by modality, keeps text from being under-trained.
+
+### Training stability
+
+Sharing every weight across modalities caused divergence late in Chameleon's training. The authors traced it to the
+softmax, which is unchanged when a constant is added to its inputs: each modality "competes" by slowly growing its norms
+until the values leave the range of 16-bit arithmetic.
+<NoteLink to="query-key-normalisation-and-logit-soft-capping">Query-key normalisation</NoteLink>, a
+<NoteLink to="layer-normalisation">layer norm</NoteLink> on the queries and keys before attention, and a changed
+placement of the layer norms fixed it <Cite id="chameleon2024" />. Chameleon then trained on about 10 trillion tokens of
+mixed-modal data.
+
+### Generation
+
+An image is generated by sampling one token per forward pass. A 1024-token image needs 1024 sequential steps, against
+tens for a caption, so image generation dominates the latency of a native model. Emu3 applies
+<NoteLink to="diffusion-guidance">classifier-free guidance</NoteLink> with scale 5 to the image tokens, as
+<NoteLink to="diffusion-models">diffusion models</NoteLink> do <Cite id="wang2024emu3" />.
+
+### Variations
+
+- **Continuous images with diffusion.** Transfusion keeps text as discrete tokens but represents an image as a sequence
+  of continuous patch vectors, trained with a diffusion loss inside the same transformer:
+  $\mathcal{L} = \mathcal{L}_{\text{LM}} + \lambda\, \mathcal{L}_{\text{DDPM}}$ with a balancing weight $\lambda$. Text
+  tokens attend causally and the patches of one image attend to each other in both directions; replacing that with
+  causal attention hurt image generation. With small <Gloss name="u-net" /> layers to encode and decode, an image can be
+  compressed to as few as 16 patches <Cite id="zhou2024transfusion" />.
+- **Two encoders.** Janus argues that understanding needs high-level semantic features and generation needs fine detail,
+  so one tokeniser serves both badly. It feeds <Gloss name="siglip" /> features to the transformer for understanding and
+  VQ tokens for generation, with one transformer in between <Cite id="wu2024janus" />.
+- **Proprietary systems.** Google describes Gemini as multimodal from the beginning and able to output images using
+  discrete image tokens <Cite id="geminiteam2023" />.
 
 ## Worked example
 
+Take a document of a 12-token text prompt, a $512 \times 512$ image and a 20-token caption, tokenised as in Chameleon.
+
+1. **Image tokens.** The tokeniser maps the image to a $32 \times 32$ grid, 1024 tokens, one per $16 \times 16$ pixels.
+   With the begin and end markers the image takes 1026 positions.
+2. **Sequence.** $12 + 1026 + 20 = 1058$ positions. The first has no context, so 1057 positions are targets.
+3. **Pretraining loss.** With every target in the loss, the image's 1026 tokens and markers are $1026 / 1057 = 97\%$ of
+   the targets. The text that carries the meaning contributes 3%.
+4. **Understanding.** For captioning, the loss covers only the 20 caption tokens; the prompt and image are context.
+5. **Generation.** For text-to-image, the loss covers the begin marker, the 1024 image tokens and the end marker, 1026
+   targets, and sampling them takes 1026 forward passes.
+6. **Compression.** Each image token is one of $8192 = 2^{13}$ codes, so the image is stored in
+   $1024 \cdot 13 = 13{,}312$ bits. The raw image has $512 \cdot 512 \cdot 3 \cdot 8 = 6{,}291{,}456$ bits, 473 times
+   more. The tokeniser discards almost all the pixel information and keeps what its decoder needs for a plausible
+   reconstruction.
+
+The figure shows a smaller version of the same document, with the loss mask for each task and the attention mask with
+and without full attention inside the image.
+
 ## Assumptions
 
+- The tokeniser keeps the detail the tasks need. Chameleon's authors name the reconstruction of images with a lot of
+  text as their tokeniser's core weakness, which bounds the model on reading text in images <Cite id="chameleon2024" />.
+- Enough data and compute to train from scratch. A native model does not inherit a pretrained
+  <Gloss name="language-model">language model</Gloss> and encoder as a connector model does; Chameleon was trained on
+  about 10 trillion tokens <Cite id="chameleon2024" />.
+- One sequence order suits images. Raster order makes every image token depend only on the tokens above and to the left,
+  which a causal transformer can model but which ignores the two-dimensional structure.
+
 ## Pitfalls
+
+- **Instability.** Mixed-modal training diverges more easily than text-only training at the same scale; query-key
+  normalisation and careful norm placement are needed <Cite id="chameleon2024" />.
+- **Image tokens crowd the loss and the context.** At 1024 tokens per image, a few images fill a context window and most
+  of the gradient comes from image tokens. Mixtures and loss weights must be set per modality.
+- **Slow generation.** One forward pass per image token makes an image cost as much as a long essay. Diffusion-based
+  variants such as Transfusion generate all patches of an image in parallel over a fixed number of denoising steps.
+- **Understanding through a generative tokeniser.** Codes optimised for reconstruction are a weaker input for
+  recognition than features of a contrastive encoder; this motivated Janus's separate understanding encoder
+  <Cite id="wu2024janus" />.

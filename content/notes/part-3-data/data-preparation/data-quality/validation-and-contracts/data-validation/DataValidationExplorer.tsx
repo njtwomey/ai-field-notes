@@ -1,53 +1,49 @@
 import { useMemo } from 'react'
-import { choice, Figure, Readout, slider, useFigureState } from 'aifn-render'
+import { FigureFrame, NumberField, Select, useParams } from 'omai-render/react'
+
+type SchemaAnomaly = 'none' | 'type_mismatch' | 'duplicate_keys'
+
+const SCHEMA_ANOMALY_OPTIONS: { value: SchemaAnomaly; label: string }[] = [
+  { value: 'none', label: 'valid structural schema' },
+  { value: 'type_mismatch', label: 'type mismatch (timestamp string)' },
+  { value: 'duplicate_keys', label: 'duplicate primary keys (0.8% dupes)' },
+]
 
 export function DataValidationExplorer() {
-  const state = useFigureState({
-    schemaAnomaly: choice<'none' | 'type_mismatch' | 'duplicate_keys'>(
-      [
-        { value: 'none', label: 'valid structural schema' },
-        { value: 'type_mismatch', label: 'type mismatch (timestamp string)' },
-        { value: 'duplicate_keys', label: 'duplicate primary keys (0.8% dupes)' },
-      ],
-      'none',
-      { label: 'schema anomaly' },
-    ),
-    nullRate: slider(0.0, 0.08, 0.01, { step: 0.01, label: 'observed null fraction' }),
-    psiDrift: slider(0.02, 0.35, 0.06, { step: 0.02, label: 'distribution drift (PSI)' }),
-  })
+  const { values, set } = useParams({ schemaAnomaly: 'none' as SchemaAnomaly, nullRate: 0.01, psiDrift: 0.06 })
 
   const results = useMemo(() => {
     // 5 Expectations:
     // 1. Schema & Types
-    const schemaPass = state.schemaAnomaly === 'none'
+    const schemaPass = values.schemaAnomaly === 'none'
     const schemaMsg =
-      state.schemaAnomaly === 'none'
+      values.schemaAnomaly === 'none'
         ? 'Pass (all 12 columns match contract types)'
-        : state.schemaAnomaly === 'type_mismatch'
+        : values.schemaAnomaly === 'type_mismatch'
           ? 'Fail (expected DateTime, got Utf8)'
           : 'Pass (schema matches, pending key check)'
 
     // 2. Uniqueness
-    const uniquePass = state.schemaAnomaly !== 'duplicate_keys'
+    const uniquePass = values.schemaAnomaly !== 'duplicate_keys'
     const uniqueMsg = uniquePass ? 'Pass (0 duplicate user_ids)' : 'Fail (8 duplicate user_ids detected)'
 
     // 3. Nullability threshold (contract SLA <= 3%)
-    const nullPass = state.nullRate <= 0.03
-    const nullMsg = `${(state.nullRate * 100).toFixed(1)}% missing (SLA threshold: ≤ 3.0%)`
+    const nullPass = values.nullRate <= 0.03
+    const nullMsg = `${(values.nullRate * 100).toFixed(1)}% missing (SLA threshold: ≤ 3.0%)`
 
     // 4. Value Bounds Check [0, 100]
     const boundsPass = true
     const boundsMsg = 'Pass (100% of values in range [0, 100])'
 
     // 5. Distribution Stability (PSI <= 0.10)
-    const psiPass = state.psiDrift <= 0.1
+    const psiPass = values.psiDrift <= 0.1
     const psiLevel =
-      state.psiDrift <= 0.1
+      values.psiDrift <= 0.1
         ? 'Stable (no drift)'
-        : state.psiDrift <= 0.2
+        : values.psiDrift <= 0.2
           ? 'Moderate drift'
           : 'Severe drift (model degradation)'
-    const psiMsg = `PSI = ${state.psiDrift.toFixed(3)} (${psiLevel}, threshold: ≤ 0.10)`
+    const psiMsg = `PSI = ${values.psiDrift.toFixed(3)} (${psiLevel}, threshold: ≤ 0.10)`
 
     const checks = [
       { name: 'Schema & Column Types', pass: schemaPass, detail: schemaMsg },
@@ -65,22 +61,47 @@ export function DataValidationExplorer() {
       failures,
       pipelineAction,
     }
-  }, [state.schemaAnomaly, state.nullRate, state.psiDrift])
+  }, [values.schemaAnomaly, values.nullRate, values.psiDrift])
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Automated batch data validation suite and circuit breaking"
-      state={state}
-      hoverReadout={false}
       caption="Evaluating an incoming production batch against an automated validation contract. Five formal assertions monitor structural types, primary key uniqueness, nullability bounds, domain value ranges, and population stability (PSI). If any contractual assertion fails, automated circuit breakers halt the scoring pipeline, quarantining the tainted payload and preventing training-serving skew or corrupted predictions."
-      readouts={
+      exportFormats={[]}
+      controls={
         <>
-          <Readout label="pipeline decision" value={results.pipelineAction} />
-          <Readout label="failed expectations" value={`${results.failures} / 5`} />
-          <Readout label="nullability status" value={state.nullRate <= 0.03 ? 'Within SLA' : 'SLA Breached'} />
-          <Readout label="distribution stability" value={state.psiDrift <= 0.1 ? 'Stable' : 'Drifting'} />
+          <Select
+            label="schema anomaly"
+            value={values.schemaAnomaly}
+            options={SCHEMA_ANOMALY_OPTIONS}
+            onChange={(v) => set({ schemaAnomaly: v })}
+          />
+          <NumberField
+            label="observed null fraction"
+            value={values.nullRate}
+            onChange={(v) => set({ nullRate: v })}
+            min={0.0}
+            max={0.08}
+            step={0.01}
+          />
+          <NumberField
+            label="distribution drift (PSI)"
+            value={values.psiDrift}
+            onChange={(v) => set({ psiDrift: v })}
+            min={0.02}
+            max={0.35}
+            step={0.02}
+          />
         </>
       }
+      readouts={[
+        { label: 'pipeline decision', value: results.pipelineAction },
+        { label: 'failed expectations', value: `${results.failures} / 5` },
+        { label: 'nullability status', value: values.nullRate <= 0.03 ? 'Within SLA' : 'SLA Breached' },
+        { label: 'distribution stability', value: values.psiDrift <= 0.1 ? 'Stable' : 'Drifting' },
+      ]}
     >
       <div style={{ padding: '12px 16px', overflowX: 'auto', fontSize: '13px', lineHeight: 1.5 }}>
         <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
@@ -110,6 +131,6 @@ export function DataValidationExplorer() {
           </tbody>
         </table>
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

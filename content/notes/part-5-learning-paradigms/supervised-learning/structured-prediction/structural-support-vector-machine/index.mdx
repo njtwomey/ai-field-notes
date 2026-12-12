@@ -3,14 +3,16 @@ title: Structural support vector machine
 kind: concept
 summary: 'A structural SVM scores whole outputs with $\lambdavec^\top \Phib(\xvec, \yvec)$ and trains so that the true output beats every other by a margin that grows with its loss $\Delta(\yvec_m, \yvec)$. Training needs only loss-augmented decoding, a Viterbi run with the loss added.'
 tags: [structured-prediction, sequence-models, max-margin, discriminative, worked-example]
-aliases: [structured SVM, SSVM, structural SVM, max-margin Markov network, M3N, loss-augmented inference, structured perceptron, softmax-margin]
-requires: [conditional-random-field]
+aliases: [structured SVM, SSVM, structural SVM, max-margin Markov network, M3N, loss-augmented inference, structured perceptron, softmax-margin, cutting-plane training, one-slack structural SVM, block-coordinate Frank–Wolfe]
+requires: [conditional-random-field, support-vector-machine]
 partOf: [structured-prediction]
-related: [conditional-random-field-variants, hidden-markov-model]
-references: [tsochantaridis2005, taskar2003, collins2002, gimpel2010]
+related: [conditional-random-field-variants, hidden-markov-model, two-stage-support-vector-machine-conditional-random-field, quadratic-programming, subgradients, perceptron]
+references: [tsochantaridis2005, joachims2009cutting, lacostejulien2013, ratliff2007, taskar2003, collins2002, gimpel2010, kiperwasser2016]
 status: draft
-updated: 2026-09-26
+updated: 2026-12-11
 ---
+
+import { CuttingPlanes } from './CuttingPlanes'
 
 <Definition>
 A structural support vector machine predicts $\hat{\yvec} = \argmax_{\yvec} \lambdavec^\top \Phib(\xvec, \yvec)$ for a
@@ -18,12 +20,30 @@ joint feature map $\Phib$ of the input and the whole output. Given a loss $\Delt
 it trains the weights by
 
 $$
+\begin{aligned}
 \min_{\lambdavec}\ \frac{1}{2}\norm{\lambdavec}^2 + \frac{C}{M} \sum_{m=1}^{M} \max_{\yvec} \Big(
-\Delta(\yvec_m, \yvec) + \lambdavec^\top\Phib(\xvec_m, \yvec) - \lambdavec^\top\Phib(\xvec_m, \yvec_m) \Big),
+& \Delta(\yvec_m, \yvec) + \lambdavec^\top\Phib(\xvec_m, \yvec) \\
+& - \lambdavec^\top\Phib(\xvec_m, \yvec_m) \Big),
+\end{aligned}
 $$
 
 which requires the true output to outscore every other output by at least its loss <Cite id="tsochantaridis2005" />.
 </Definition>
+
+## The problem
+
+A binary <NoteLink to="support-vector-machine">support vector machine</NoteLink> separates two classes with the widest
+margin. A sequence of $N$ labels from a label set $\Ycal$ has $\abs{\Ycal}^N$ possible outputs. Treating each output as
+one class of a <NoteLink to="multiclass-support-vector-machines">multiclass SVM</NoteLink> fails for two reasons. There
+are too many classes to enumerate: 20 positions with 10 labels give $10^{20}$ of them. The classes are also not equally
+wrong: a labelling with one wrong position is nearly right, and a labelling with every position wrong is not, yet a
+multiclass hinge treats both alike.
+
+The structural SVM keeps the SVM's ingredients: a linear score, a margin, a hinge loss and an L2 penalty on the weights.
+It changes two of them. The score is a joint feature map of input and output, so one weight vector scores all
+$\abs{\Ycal}^N$ outputs through shared parts. The margin demanded against an output grows with that output's loss
+$\Delta$. Within the <NoteLink to="structured-prediction">structured prediction</NoteLink> family it sits beside the
+conditional random field: the same model and the same decoder, trained with a hinge in place of the log loss.
 
 ## The joint feature map
 
@@ -52,12 +72,18 @@ keeps the margin at 1 and scales the slack instead, $\ \ge 1 - \xi_m / \Delta(\y
 outputs whose score is already far below, but its most violated constraint is harder to find. Margin rescaling is the
 more common choice.
 
+Write $\delta\Phib_m(\yvec) = \Phib(\xvec_m, \yvec_m) - \Phib(\xvec_m, \yvec)$ for the difference of feature vectors.
+Each constraint then reads $\lambdavec^\top \delta\Phib_m(\yvec) \ge \Delta(\yvec_m, \yvec) - \xi_m$: a half-space in
+weight space, one per wrong output.
+
 There is one constraint per possible output, $\abs{\Ycal}^N$ of them per sequence. The smallest slack that satisfies all
 of them is the largest violation,
 
 $$
-\xi_m = \max_{\yvec}\Big(\Delta(\yvec_m, \yvec) + \lambdavec^\top\Phib(\xvec_m, \yvec)\Big) - \lambdavec^\top\Phib(\xvec_m,
-\yvec_m),
+\begin{aligned}
+\xi_m &= \max_{\yvec}\Big(\Delta(\yvec_m, \yvec) + \lambdavec^\top\Phib(\xvec_m, \yvec)\Big) \\
+&\quad - \lambdavec^\top\Phib(\xvec_m, \yvec_m),
+\end{aligned}
 $$
 
 which is the structured <Gloss name="hinge-loss">hinge loss</Gloss> in the definition. Evaluating it is a single
@@ -69,44 +95,129 @@ The maximisation is tractable when the loss decomposes over the chain. The Hammi
 $\Delta(\yvec_m, \yvec) = \sum_n \indicator[y_n \neq y_{m,n}]$. Adding it to the score gives
 
 $$
-\Delta(\yvec_m, \yvec) + \lambdavec^\top\Phib(\xvec_m, \yvec) = \sum_n \big( \log\psivec_n(y_n) + \indicator[y_n \neq
-y_{m,n}] \big) + \sum_n \log\Psimat_n(y_n, y_{n+1}).
+\begin{aligned}
+\Delta(\yvec_m, \yvec) + \lambdavec^\top\Phib(\xvec_m, \yvec) &= \sum_n \big( \log\psivec_n(y_n) + \indicator[y_n \neq y_{m,n}] \big) \\
+&\quad + \sum_n \log\Psimat_n(y_n, y_{n+1}).
+\end{aligned}
 $$
 
 This is a chain score with modified node potentials $\psivec'_n(y) = \psivec_n(y)\, e^{\indicator[y \neq y_{m,n}]}$:
 every wrong label gets a bonus of 1 in log space. Running Viterbi on $\psivec'_n$ finds the most violated constraint in
 $O(N\abs{\Ycal}^2)$. Any loss that is a sum over positions, or over neighbouring pairs, works the same way.
 
-### Worked example
+### Worked example: loss-augmented Viterbi
 
 Use the three-position chain of the conditional random field note: $\psivec_1 = (2, 1)$, $\psivec_2 = (1, 1)$,
 $\psivec_3 = (1, 3)$ and $\Psimat = \begin{bmatrix} 3 & 1 \\ 1 & 3 \end{bmatrix}$, read as $e^{\text{score}}$. Suppose
 the true labels are $\yvec_m = (1, 1, 1)$.
 
-- **Score of the truth.** $2 \cdot 3 \cdot 1 \cdot 3 \cdot 1 = 18$, so $\lambdavec^\top\Phib(\xvec_m, \yvec_m) = \log
-  18 = 2.890$.
-- **Loss-augmented maximiser.** Enumerating all eight sequences, $\log(\text{weight}) + \Delta$ is largest for $(2, 2,
-  2)$: $\log 27 + 3 = 6.296$. Viterbi on $\psivec'_1 = (2, e)$, $\psivec'_2 = (1, e)$, $\psivec'_3 = (1, 3e)$ finds the
-  same sequence.
+- **Score of the truth.** $2 \cdot 3 \cdot 1 \cdot 3 \cdot 1 = 18$, so
+  $\lambdavec^\top\Phib(\xvec_m, \yvec_m) = \log 18 = 2.890$.
+- **Loss-augmented maximiser.** Enumerating all eight sequences, $\log(\text{weight}) + \Delta$ is largest for
+  $(2, 2, 2)$: $\log 27 + 3 = 6.296$. Viterbi on $\psivec'_1 = (2, e)$, $\psivec'_2 = (1, e)$, $\psivec'_3 = (1, 3e)$
+  finds the same sequence.
 - **Hinge loss.** $6.296 - 2.890 = 3.405$. The truth is not even the highest-scoring sequence, since $(2, 2, 2)$ scores
   $\log 27$, so the loss is large.
 
 ## Training
 
-**Cutting planes.** Keep a small working set of constraints. Repeatedly solve the quadratic programme on the working
-set, then run loss-augmented inference on each training sequence and add its most violated constraint if it is violated
-by more than a tolerance $\varepsilon$. The number of iterations is polynomial in $1/\varepsilon$ and independent of the
-exponential number of outputs <Cite id="tsochantaridis2005" />.
+The objective is convex in $\lambdavec$: each hinge is a maximum of functions linear in $\lambdavec$, and the penalty is
+a convex quadratic. It is not differentiable where two outputs tie for the maximum. Every solver below touches the
+exponential set of outputs only through loss-augmented inference.
 
-**Subgradient descent.** The objective is convex but not differentiable. With $\hat{\yvec}_m$ the loss-augmented
-maximiser, a subgradient is
+**Cutting planes.** The n-slack method keeps one slack $\xi_m$ and a working set $\Wcal_m$ of outputs per training
+sequence <Cite id="tsochantaridis2005" />. Each round has three steps.
+
+1. Solve the <NoteLink to="quadratic-programming">quadratic programme</NoteLink>
+   $\min \tfrac{1}{2}\norm{\lambdavec}^2 + \tfrac{C}{M}\sum_m \xi_m$ subject to the constraints of the working sets
+   only.
+2. For each sequence, run loss-augmented inference at the new weights.
+3. Add the maximiser $\hat{\yvec}_m$ to $\Wcal_m$ when it violates its constraint by more than $\xi_m + \varepsilon$,
+   for a tolerance $\varepsilon > 0$.
+
+Training stops when a round adds nothing. Every one of the $\abs{\Ycal}^N$ constraints then holds to within
+$\varepsilon$, although only a few were ever written down. The number of rounds is polynomial in $1/\varepsilon$ and
+does not depend on the number of outputs <Cite id="tsochantaridis2005" />. The working-set problem is small: its
+<NoteLink to="lagrange-multipliers">Lagrangian</NoteLink> dual has one multiplier $\alpha_{m,\yvec} \ge 0$ per
+constraint, and the weights are $\lambdavec = \sum_{m,\yvec} \alpha_{m,\yvec}\, \delta\Phib_m(\yvec)$, a combination of
+the constraints that are active.
+
+**One slack.** Joachims, Finley and Yu replace the $M$ slacks by one shared slack. Each constraint then sums one output
+per sequence, and a round adds a single constraint built from all $M$ loss-augmented maximisers. The number of rounds no
+longer depends on $M$ and grows linearly in $C$ and $1/\varepsilon$; on large datasets this made training several orders
+of magnitude faster than the n-slack method <Cite id="joachims2009cutting" />.
+
+### Worked example: cutting planes on a three-position chain
+
+Take two labels and $N = 3$ positions with real observations $x_n$. The joint feature map has two features, so the
+weights $\lambdavec = (\lambda_1, \lambda_2)$ can be drawn in a plane:
+
+$$
+\Phi_1(\xvec, \yvec) = \sum_{n=1}^{3} x_n\, s(y_n), \qquad \Phi_2(\xvec, \yvec) = \sum_{n=1}^{2} \indicator[y_n = y_{n+1}],
+$$
+
+where $s(1) = -1$ and $s(2) = +1$. The emission feature $\Phi_1$ rewards labels that agree with the sign of their
+observation. The transition feature $\Phi_2$ counts neighbours that share a label. In potential form,
+$\log\psivec_n(y) = \lambda_1 x_n s(y)$ and $\log\Psimat(u, v) = \lambda_2 \indicator[u = v]$.
+
+The one training sequence has observations $\xvec = (1, -1, 1)$ and true labels $\yvec_m = (2, 2, 2)$, so
+$\Phib(\xvec, \yvec_m) = (1, 2)$. The middle observation points the wrong way: only the transition feature can recover
+the true labels. Take $C = 10$; with $M = 1$ the objective is $\tfrac{1}{2}\norm{\lambdavec}^2 + 10\,\xi$.
+
+**The constraints.** The seven wrong labellings give five distinct constraints, shown here with $\xi = 0$:
+
+| wrong labellings $\yvec$ | $\Phib(\xvec, \yvec)$ | $\delta\Phib(\yvec)$ | $\Delta(\yvec_m, \yvec)$ | constraint |
+| --- | --- | --- | --- | --- |
+| $(1, 1, 1)$ | $(-1, 2)$ | $(2, 0)$ | 3 | $2\lambda_1 \ge 3$ |
+| $(2, 1, 2)$ | $(3, 0)$ | $(-2, 2)$ | 1 | $-2\lambda_1 + 2\lambda_2 \ge 1$ |
+| $(1, 1, 2)$, $(2, 1, 1)$ | $(1, 1)$ | $(0, 1)$ | 2 | $\lambda_2 \ge 2$ |
+| $(1, 2, 2)$, $(2, 2, 1)$ | $(-1, 1)$ | $(2, 1)$ | 1 | $2\lambda_1 + \lambda_2 \ge 1$ |
+| $(1, 2, 1)$ | $(-3, 0)$ | $(4, 2)$ | 2 | $4\lambda_1 + 2\lambda_2 \ge 2$ |
+
+The cutting-plane method never builds this table. It discovers the rows it needs, one per round.
+
+- **Round 0.** The working set is empty, so $\lambdavec = (0, 0)$. Every labelling scores 0, and the loss-augmented
+  maximiser is the one with the largest loss, $(1, 1, 1)$, which violates its constraint by 3. Add it.
+- **Round 1.** The quadratic programme with the single constraint $2\lambda_1 \ge 3 - \xi$ is solved by
+  $\lambdavec = (1.5, 0)$ and $\xi = 0$: a unit of slack costs 10, more than the weight needed to avoid it. With
+  $\lambda_2 = 0$ the positions decouple. The loss-augmented node scores $\lambda_1 x_n s(y) + \indicator[y \neq 2]$ are
+  $(-0.5, 1.5)$, $(2.5, -1.5)$ and $(-0.5, 1.5)$ for labels 1 and 2 at positions 1, 2 and 3. The best labelling is
+  $(2, 1, 2)$ with $1.5 + 2.5 + 1.5 = 5.5$. The truth scores $\lambdavec^\top\Phib(\xvec, \yvec_m) = 1.5$, so
+  $(2, 1, 2)$ violates its constraint by $5.5 - 1.5 = 4$. Add it.
+- **Round 2.** The two constraints say $\lambda_1 \ge 1.5$ and $\lambda_2 \ge \lambda_1 + 0.5$. The point of that region
+  nearest the origin is $\lambdavec = (1.5, 2)$, with objective $\tfrac{1}{2}(1.5^2 + 2^2) = 3.125$. Its dual
+  multipliers are $\alpha = (1.75, 1)$: indeed $1.75 \cdot (2, 0) + 1 \cdot (-2, 2) = (1.5, 2)$. Their sum 2.75 is below
+  $C = 10$, so the slack stays at zero. Loss-augmented Viterbi at $(1.5, 2)$ returns a maximum of 5.5, equal to the
+  truth's score $1.5 \cdot 1 + 2 \cdot 2 = 5.5$. No constraint is violated, and training stops.
+
+The solution satisfies all five constraints after two rounds with two of them. The constraint $\lambda_2 \ge 2$ is
+tight at the solution but was never added, because $\lambda_1 \ge 1.5$ and $\lambda_2 \ge \lambda_1 + 0.5$ imply it. At
+the solution the truth scores 5.5, $(2, 1, 2)$ scores 4.5, $(1, 1, 2)$ and $(2, 1, 1)$ score 3.5, and $(1, 1, 1)$ scores
+2.5. Each falls short of the truth by exactly its Hamming loss: the margin rescales with the loss, as the constraints
+demand.
+
+A smaller $C$ makes slack cheap. With $C = 1$ the solution is $\lambdavec = (0.8, 0.6)$ with $\xi = 1.4$. The
+constraints of $(1, 1, 1)$, $(2, 1, 2)$, $(1, 1, 2)$ and $(2, 1, 1)$ are then violated by the same 1.4, and Viterbi
+predicts $(2, 1, 2)$: the model follows the noisy middle observation instead of paying for a larger transition weight.
+
+<CuttingPlanes />
+
+**Subgradient descent.** With $\hat{\yvec}_m$ the loss-augmented maximiser, a subgradient of the objective is
 
 $$
 \lambdavec - \frac{C}{M}\sum_{m=1}^{M} \Big( \Phib(\xvec_m, \yvec_m) - \Phib(\xvec_m, \hat{\yvec}_m) \Big),
 $$
 
 so each stochastic step pushes the weights toward the true output's features and away from those of the most violating
-one.
+one <Cite id="ratliff2007" />. Each step costs one decoding and needs no quadratic programme. With step sizes that decay
+as $1/t$ it converges, but slowly near the solution: in the figure, 50 epochs at $C = 10$ leave the subgradient iterate
+at $(1.70, 2.60)$, against the optimum $(1.5, 2)$.
+
+**Block-coordinate Frank–Wolfe.** Lacoste-Julien, Jaggi, Schmidt and Pletscher run the Frank–Wolfe method on the dual,
+one training sequence at a time. A step decodes one sequence with the loss added, moves that sequence's block of dual
+variables toward the maximiser with a step size in closed form, and updates $\lambdavec$. It needs no quadratic
+programme and no step-size schedule, and it reports a duality gap that bounds the suboptimality, which makes a reliable
+stopping rule <Cite id="lacostejulien2013" />.
 
 **Max-margin Markov networks.** Taskar, Guestrin and Koller formulated the same margin-rescaled objective with the
 Hamming loss for Markov networks and solved it through a dual that factorises over the graph's cliques, so that it needs
@@ -125,13 +236,29 @@ All three train the same score $s(\yvec) = \lambdavec^\top\Phib(\xvec, \yvec)$ a
 
 The log-sum-exp is a smooth maximum, so the CRF's loss is a smoothed perceptron loss, and softmax-margin is a smoothed
 hinge. Softmax-margin upper-bounds both the hinge, because a log-sum-exp is at least its largest term, and the log loss,
-because $\Delta \ge 0$ <Cite id="gimpel2010" />. In the worked example the log loss is $\log(92/18) = 1.631$, the hinge
-3.405 and the softmax-margin 3.794.
+because $\Delta \ge 0$ <Cite id="gimpel2010" />. In the loss-augmented worked example the log loss is
+$\log(92/18) = 1.631$, the hinge 3.405 and the softmax-margin 3.794.
 
 The structured perceptron updates $\lambdavec \leftarrow \lambdavec + \Phib(\xvec_m, \yvec_m) - \Phib(\xvec_m,
 \hat{\yvec}_m)$ with $\hat{\yvec}_m$ the ordinary Viterbi path <Cite id="collins2002" />. It is the subgradient step of
 the hinge with no loss augmentation and no regularisation. Averaging the weights over all updates makes it competitive
 with the regularised methods at a fraction of the cost.
+
+## In practice
+
+For linear models over hand-built features, the usual recipe is margin rescaling
+with the Hamming loss, trained by block-coordinate Frank–Wolfe or one-slack cutting planes, with $C$ chosen on
+validation data over a logarithmic grid.
+
+With neural feature extractors the hinge survives as a loss layer. The score $\lambdavec^\top\Phib(\xvec, \yvec)$
+becomes a network's score of the output, loss-augmented decoding is unchanged, and the subgradient flows back into the
+network. Kiperwasser and Goldberg trained a BiLSTM graph-based dependency parser this way, with a margin-based hinge
+loss and loss-augmented inference <Cite id="kiperwasser2016" />. For sequence labelling with a neural encoder, the CRF
+log loss is the more common choice, because it also gives marginals.
+
+The hinge needs only a maximiser over outputs, while the log loss needs the partition function. Where the maximiser is
+tractable and the partition function is not, the structural SVM can still be trained exactly. Submodular pairwise models
+on image grids are the standard case: graph cuts find the best labelling, but no exact algorithm sums over all of them.
 
 ## Pitfalls
 
@@ -139,5 +266,7 @@ with the regularised methods at a fraction of the cost.
   CRF when downstream decisions need probabilities.
 - **The loss must decompose.** Loss-augmented inference is as cheap as decoding only when $\Delta$ splits over the
   factors of the model. A loss such as F1 over a whole sequence needs a more expensive search.
+- **Approximate inference weakens the guarantees.** When loss-augmented decoding is approximate, it can miss the most
+  violated output. Cutting planes may then stop early, and the margin holds only for the outputs the decoder found.
 - **The margin scale is set by $\Delta$.** Rescaling the loss changes the solution, and $C$ must be tuned together with
   it.

@@ -1,98 +1,155 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
+import { cartesian, histogram, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, Player, ResponsiveChart, Select, usePlayback, useTokens } from 'omai-render/react'
 import {
-  beliefPropagationSteps,
-  decodeBeliefs,
-  type BeliefPropagationState,
-} from 'aifn-compute/inference/message-passing'
-import { discreteFactor, discreteFactorGraph, type DiscreteFactorGraph } from 'aifn-compute/inference/model'
-import { variableElimination } from 'aifn-compute/inference/exact'
-import { trace } from 'aifn-compute/foundation/trace'
-import { Figure, ControlGroup, Select, NumberSelector, Player, Plot, Bars, Points, Readout, useAxis } from 'aifn-render'
+  beliefPropagationAlgorithm,
+  factor,
+  factorGraph,
+  factorMarginal,
+  factorProductAll,
+  factorValues,
+  normaliseFactor,
+  variableEliminationAlgorithm,
+} from 'omai-engine/pgm'
+import { iterate, runAlgorithm } from 'omai-engine/trace'
 
 const NAMES = ['a', 'b', 'c', 'd', 'e']
-const CARDS = [2, 2, 2, 2, 2]
-const agree = (s: number) => (x: Int32Array) => (x[0] === x[1] ? s : 1)
+const VARIABLES = NAMES.map((name) => ({ name, states: ['0', '1'] }))
+/** A pairwise table that is s when the two binary variables agree and 1 otherwise (row-major, the second fastest). */
+const agree = (s: number) => [s, 1, 1, s]
 
 /** A tree of five binary variables: a – b, b – c, b – d, d – e, with evidence-like unary factors on a and e. */
-const TREE: DiscreteFactorGraph = discreteFactorGraph(
-  CARDS,
-  [
-    discreteFactor([0], CARDS, [1, 3], 'φ_a'),
-    discreteFactor([0, 1], CARDS, agree(3), 'ψ_{ab}'),
-    discreteFactor([1, 2], CARDS, agree(2), 'ψ_{bc}'),
-    discreteFactor([1, 3], CARDS, [1, 2, 4, 1], 'ψ_{bd}'),
-    discreteFactor([3, 4], CARDS, agree(4), 'ψ_{de}'),
-    discreteFactor([4], CARDS, [4, 1], 'φ_e'),
-  ],
-  NAMES,
+const FACTORS = [
+  { name: 'φ_a', table: factor(['a'], [2], [1, 3]) },
+  { name: 'ψ_{ab}', table: factor(['a', 'b'], [2, 2], agree(3)) },
+  { name: 'ψ_{bc}', table: factor(['b', 'c'], [2, 2], agree(2)) },
+  { name: 'ψ_{bd}', table: factor(['b', 'd'], [2, 2], [1, 2, 4, 1]) },
+  { name: 'ψ_{de}', table: factor(['d', 'e'], [2, 2], agree(4)) },
+  { name: 'φ_e', table: factor(['e'], [2], [4, 1]) },
+]
+const TREE = factorGraph(
+  VARIABLES,
+  FACTORS.map((f) => f.table),
 )
 
-function describe(s: BeliefPropagationState): string {
-  if (!s.updated.length) return 'all messages uniform'
-  const u = s.updated[0]
-  const e = s.edges[u.edge]
-  const f = s.graph.factors[e.factor].name ?? `f${e.factor}`
-  const v = NAMES[e.variable]
-  return u.to === 'variable' ? `${f} → ${v}` : `${v} → ${f}`
+/** What omai's belief propagation observes at each step: every variable's belief and the message just sent. */
+interface BpFrame {
+  readonly beliefs: Readonly<Record<string, readonly number[]>>
+  readonly sent: readonly { readonly kind: string; readonly from: string; readonly to: string }[]
 }
 
-const MODES = [
+/** A factor's display name from omai's `f<index>` id. */
+const factorName = (id: string) => FACTORS[Number(id.slice(1))]?.name ?? id
+
+function describe(s: BpFrame): string {
+  if (!s.sent.length) return 'all messages uniform'
+  const u = s.sent[0]
+  return u.kind === 'factorToVariable' ? `${factorName(u.from)} → ${u.to}` : `${u.from} → ${factorName(u.to)}`
+}
+
+/** b(x = 1) of a belief over {0, 1}, normalised to sum to 1 (omai scales max-product beliefs to a maximum of 1). */
+const beliefOne = (b: readonly number[]) => b[1] / (b[0] + b[1])
+
+type Mode = 'sum' | 'max'
+const MODES: { value: Mode; label: string }[] = [
   { value: 'sum', label: 'sum-product (marginal probabilities)' },
   { value: 'max', label: 'max-product (MAP configuration)' },
 ]
+const X = NAMES.map((_, i) => i)
+const BINS = X.flatMap((k) => [k - 0.4, k + 0.4])
 
 export function TreeBpExplorer() {
-  const [mode, setMode] = useState<'sum' | 'max'>('sum')
-  const run = useMemo(() => trace(beliefPropagationSteps(TREE, { mode, schedule: 'tree' }), undefined, 100), [mode])
-  const [step, setStep] = useState(0)
+  const [mode, setMode] = useState<Mode>('sum')
+  const t = useTokens()
+  // One step per directed message of the leaves-to-root-to-leaves schedule, with the frame omai observes at each.
+  const run = useMemo(() => {
+    const algorithm = beliefPropagationAlgorithm(TREE, { mode, schedule: 'tree', granularity: 'message' })
+    const steps = Array.from(
+      iterate(algorithm, { maxSteps: 100 }),
+      ({ state, t }) => algorithm.observe?.(state, t)?.frame as unknown as BpFrame,
+    )
+    return { steps }
+  }, [mode])
+  const walk = usePlayback(run.steps.length, { fps: 60 })
+  const step = walk.frame
 
   const s = run.steps[Math.min(step, run.steps.length - 1)]
-  const exact = useMemo(() => NAMES.map((_, v) => variableElimination(TREE, [v], { mode }).marginal.data[1]), [mode])
-  const x = NAMES.map((_, i) => i)
-  const beliefs = s.beliefs.map((b) => b.data[1])
-
-  const variable = useAxis({ label: 'variable', categories: NAMES })
-  const p1 = useAxis({ label: mode === 'sum' ? 'p(x = 1)' : 'max-marginal (x = 1)', range: [0, 1] })
+  // The exact marginal (sum) or max-marginal (max) of each variable, by variable elimination in that semiring.
+  const exact = useMemo(
+    () =>
+      NAMES.map((v) => {
+        const { factors } = runAlgorithm(variableEliminationAlgorithm(TREE, [v], { semiring: mode }), {
+          maxSteps: NAMES.length,
+        }).state
+        return factorValues(normaliseFactor(factorMarginal(factorProductAll(factors), [v], mode)))[1]
+      }),
+    [mode],
+  )
+  const beliefs = NAMES.map((v) => beliefOne(s.beliefs[v]))
   const done = step >= run.steps.length - 1
 
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          histogram(X, {
+            bins: BINS,
+            weights: exact,
+            name: mode === 'sum' ? 'exact p(x = 1)' : 'exact max-marginal',
+            colour: t.tab0,
+            opacity: 1,
+          }),
+          points([{ x: X, y: beliefs, name: 'current belief b(x = 1)', colour: t.tab1 }]),
+        ],
+        {
+          figure: fig,
+          x: {
+            label: 'variable',
+            limits: [-0.5, NAMES.length - 0.5],
+            ticks: { interval: 1 },
+            format: (v) => (Number.isInteger(v) ? (NAMES[v] ?? '') : ''),
+          },
+          y: { label: mode === 'sum' ? 'p(x = 1)' : 'max-marginal (x = 1)', limits: [0, 1] },
+        },
+      ),
+    [exact, beliefs, mode, t],
+  )
+
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Exact belief propagation messages on a tree"
       purpose="The tree schedule passes messages from leaves to a chosen root and back. After one two-sweep pass every variable belief matches the exact marginal (sum-product) or max-marginal (max-product)."
-      defaultSize="L"
       controls={
-        <ControlGroup>
-          <Select label="Semiring" options={MODES} value={mode} onChange={(m) => setMode(m as 'sum' | 'max')} />
-          <NumberSelector
+        <>
+          <Select label="Semiring" options={MODES} value={mode} onChange={setMode} />
+          <NumberField
             label="Message step"
             value={step}
-            onChange={(st) => setStep(Math.max(0, Math.min(run.steps.length - 1, st)))}
+            onChange={(st) => walk.seek(Math.max(0, Math.min(run.steps.length - 1, Math.round(st))))}
             min={0}
             max={run.steps.length - 1}
             step={1}
-            suggestions={[0, 4, 8, run.steps.length - 1]}
+            integer
+            ladder={[0, 4, 8, run.steps.length - 1]}
           />
-          <Player label="Step through messages" value={step} onChange={setStep} count={run.steps.length} />
-        </ControlGroup>
-      }
-      readouts={
-        <>
-          <Readout label="Active message" value={describe(s)} />
-          <Readout
-            label="Progress"
-            value={`${Math.min(step, run.steps.length - 1)} of ${run.steps.length - 1} messages`}
-          />
-          {mode === 'max' && done && (
-            <Readout label="MAP (a b c d e)" value={Array.from(decodeBeliefs(s).data).join(' ')} />
-          )}
+          <div className="w-full">
+            <Player controller={walk} stamp={(k) => `message ${k} of ${run.steps.length - 1}`} />
+          </div>
         </>
       }
+      readouts={[
+        { label: 'Active message', value: describe(s) },
+        { label: 'Progress', value: `${Math.min(step, run.steps.length - 1)} of ${run.steps.length - 1} messages` },
+        ...(mode === 'max' && done
+          ? [{ label: 'MAP (a b c d e)', value: NAMES.map((v) => (beliefOne(s.beliefs[v]) > 0.5 ? 1 : 0)).join(' ') }]
+          : []),
+      ]}
       caption="Bars show the exact marginals computed by variable elimination; points track the evolving local beliefs b(x = 1) at each step of message passing. Once incoming messages from all neighbouring factors arrive, the belief reaches the exact bar. In max-product, the beliefs converge to max-marginals whose argmax decodes the global MAP state."
     >
-      <Plot x={variable} y={p1}>
-        <Bars name={mode === 'sum' ? 'exact p(x = 1)' : 'exact max-marginal'} x={x} y={exact} slot={0} />
-        <Points name="current belief b(x = 1)" x={x} y={beliefs} slot={1} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={720 / 280} build={build} />
+    </FigureFrame>
   )
 }

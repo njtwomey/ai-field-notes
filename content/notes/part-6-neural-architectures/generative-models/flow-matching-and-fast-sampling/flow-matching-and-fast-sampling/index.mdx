@@ -4,21 +4,110 @@ kind: overview
 summary: 'Generative models that learn a velocity field carrying noise to data, and samplers that need few steps: flow matching and rectified flow, stochastic interpolants, higher-order ODE solvers for diffusion, consistency models, distillation, and mean-flow models.'
 tags: [generative-models, diffusion-models, overview]
 aliases: ['few-step generation']
-requires: [denoising-diffusion-probabilistic-models, ordinary-differential-equations]
-related: [continuous-normalising-flows, probability-flow-ode]
-references: []
-status: stub
-updated: 2026-10-17
+requires: [denoising-diffusion-probabilistic-models, probability-flow-ode, ordinary-differential-equations]
+related: [diffusion-models, normalising-flow, continuous-normalising-flows, deep-generative-models]
+references: [lipman2024guide, lipman2023, albergo2023unifying, karras2022, esser2024sd3, tong2024cfm, song2023consistency]
+status: draft
+updated: 2026-12-05
 ---
 
 <Definition>
-To be written.
+
+**Flow matching** trains a generative model as a velocity field $\vvec_{\thetavec}(\xvec, t)$ whose <Gloss name="ode" />
+$d\xvec / dt = \vvec_{\thetavec}(\xvec, t)$ carries a noise sample at $t = 0$ to a data sample at $t = 1$. The field is
+fitted by least-squares regression onto the velocities of simple paths from noise to individual data points, so training
+never solves the ODE <Cite id="lipman2023" />. **Fast sampling** covers the methods that cut the number of network
+evaluations per sample from the hundreds of the first diffusion samplers to between one and about thirty: higher-order
+ODE solvers, flows with straighter trajectories, and networks trained to take large steps.
+
 </Definition>
 
 ## What it is for
 
+A diffusion model or a flow model generates a sample by integrating an ODE from noise to data, and every step of the
+integration is a forward pass of a large network. The <Gloss name="nfe" /> therefore sets the cost and the latency of a
+sample. The stochastic <Gloss name="ddpm" /> sampler used 1,000 evaluations, and the deterministic <Gloss name="ddim" />
+sampler still needs 50 to 100 for good images. Interactive image editing and robot control need a sample in a handful of
+evaluations.
+
+The topic has two strands. The first chooses the path from noise to data and trains a model of its velocity. Flow
+matching on the straight path is the training objective of most large image and video generators released since 2024,
+among them Stable Diffusion 3 <Cite id="esser2024sd3" />, and of the action heads of many robot policies
+(<NoteLink to="vision-language-action-models" />). The second strand makes sampling cheap, with a better solver for a
+trained model or a model trained for large steps.
+
 ## Main ideas
+
+**Regress on the velocity of a chosen path.** <NoteLink to="flow-matching" /> picks a conditional path from a noise draw
+$\xvec_0 \sim \Gauss(\zeros, \Imat)$ to a data point $\xvec_1$, most often the straight line
+$\xvec_t = (1 - t)\xvec_0 + t\xvec_1$, and regresses $\vvec_{\thetavec}(\xvec_t, t)$ on the path's velocity
+$\xvec_1 - \xvec_0$. The minimiser of this regression is the marginal velocity, the average of the conditional
+velocities of all paths through $\xvec_t$. The flow of the marginal velocity carries the noise distribution to the data
+distribution. Flow matching thus trains a <NoteLink to="continuous-normalising-flows">continuous normalising
+flow</NoteLink> with the simulation-free regression of a diffusion model.
+
+**Diffusion and flow matching are one family.** With Gaussian noise on the straight path, the marginal velocity is a
+rewritten denoiser, $\vvec(\xvec, t) = (\hat\xvec_1(\xvec, t) - \xvec)/(1 - t)$, where $\hat\xvec_1(\xvec, t)$ is the
+posterior mean of the data point given $\xvec_t = \xvec$. A diffusion model is a flow-matching model with a curved path,
+and its <NoteLink to="probability-flow-ode" /> is the flow of that path's marginal velocity.
+<NoteLink to="stochastic-interpolants" /> write every such path as
+$\xvec_t = \alpha_t\xvec_0 + \beta_t\xvec_1 + \gamma_t\zvec$ with Gaussian $\zvec$, and learn its velocity and its score
+by regression <Cite id="albergo2023unifying" />. The same path can then be sampled by the ODE or by a family of
+<Gloss name="sde" plural />, all with the same marginal distributions.
+
+**Spend each evaluation better.** The probability-flow ODE is smooth, so classical numerical analysis applies to it.
+<NoteLink to="higher-order-diffusion-samplers" /> such as Heun's method, DPM-Solver and UniPC have a global error
+proportional to $h^p$ for step size $h$ and order $p \ge 2$, against $h$ for Euler's method and DDIM. They reach good
+samples in 10 to 30 evaluations and need no retraining. The placement of the steps matters as much as the order: the
+spacing of the noise levels is one of the choices of the <NoteLink to="diffusion-design-space" />
+<Cite id="karras2022" />.
+
+**Straighten the trajectories.** One Euler step integrates a straight trajectory exactly. The trajectories of a flow
+trained on independent pairs of noise and data are curved, because the straight training paths cross and the learned
+velocity averages the crossing paths. One Euler step from noise then lands every sample at the data mean.
+<NoteLink to="rectified-flow" /> pairs each noise draw with the model's own output and retrains on the new pairs
+(reflow). Each round straightens the flow, and after one or two rounds a few Euler steps, or one, suffice. Pairing noise
+and data within each minibatch by <NoteLink to="optimal-transport" /> removes most crossings from the start
+<Cite id="tong2024cfm" />.
+
+**Learn the large step directly.** Three families train a network whose output is the end of a long stretch of a
+trajectory, not its tangent. A <NoteLink to="consistency-models">consistency model</NoteLink> maps every point of a
+probability-flow trajectory to the trajectory's clean end, trained so that neighbouring points of one trajectory give
+the same output <Cite id="song2023consistency" />. <NoteLink to="diffusion-distillation" /> trains a student on signals
+from a pretrained teacher: its ODE solutions, its step count halved round by round, or its score as a measure of the
+distance between the student's samples and the data. <NoteLink to="mean-flows-and-shortcut-models" /> learn the average
+velocity $\uvec(\xvec, r, t)$ over any interval $[r, t]$ from scratch, without a teacher, so that a single step of any
+length lands on the trajectory.
+
+**Few steps cost some quality and flexibility.** A diffusion sampler with tens of steps still beats most one-step models
+in <Gloss name="fid" />, and each extra step of a few-step model improves quality, with diminishing returns after two to
+four steps. A distilled student fixes the guidance weight and the step count it was distilled for, while the teacher can
+be sampled with any of them. Reflow and mean flows keep a model that can still be integrated with more steps.
 
 ## How the notes fit together
 
+Start with <NoteLink to="flow-matching" />, which defines the velocity field, the conditional paths and the regression
+that the other notes reuse. <NoteLink to="rectified-flow" /> and <NoteLink to="mean-flows-and-shortcut-models" /> build
+directly on it. <NoteLink to="stochastic-interpolants" /> needs flow matching and the
+<NoteLink to="fokker-planck-equation" />, and joins the flow view to score-based diffusion.
+
+The sampling notes start from a trained diffusion model and its probability-flow ODE, not from flow matching.
+<NoteLink to="higher-order-diffusion-samplers" /> change only the solver and can be read first.
+<NoteLink to="consistency-models" /> use the noise-level convention of the <NoteLink to="diffusion-design-space" />.
+<NoteLink to="diffusion-distillation" /> comes after them, since consistency distillation is one of its families. Mean
+flows, the teacher-free counterpart of both, read best after consistency models.
+
 ## Prerequisites and next steps
+
+The notes assume <NoteLink to="ordinary-differential-equations" />, <NoteLink to="numerical-ode-solvers" />,
+<NoteLink to="denoising-diffusion-probabilistic-models" /> and the <NoteLink to="probability-flow-ode" />. The
+<NoteLink to="transport-and-continuity-equations">continuity equation</NoteLink> states how a velocity field moves a
+density. Lipman et al. give a tutorial treatment of the whole family, with code <Cite id="lipman2024guide" />.
+
+The <NoteLink to="diffusion-models" /> overview covers the noising process, guidance and latent diffusion, which flow
+models reuse unchanged. Large flow-matching models run in the latent space of an autoencoder
+(<NoteLink to="latent-diffusion" />), with a <NoteLink to="diffusion-transformers">diffusion transformer</NoteLink> as
+the velocity network, and <NoteLink to="diffusion-guidance">classifier-free guidance</NoteLink> applies to velocities as
+it does to scores. <NoteLink to="deep-generative-models-compared" /> sets these models beside
+<Gloss name="gan" plural />, <Gloss name="vae" plural /> and <NoteLink to="normalising-flow">normalising
+flows</NoteLink>, and the <NoteLink to="frechet-inception-distance" /> measures their sample quality.

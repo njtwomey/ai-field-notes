@@ -1,28 +1,171 @@
 ---
-title: 'Bandit convex optimisation'
+title: Bandit convex optimisation
 kind: concept
-summary: 'In bandit convex optimisation the learner sees only the loss value at the point it plays, not the gradient. The one-point estimate $(d/\delta) f(\xvec + \delta\uvec)\uvec$ with a random unit vector $\uvec$ is an unbiased gradient of a smoothed loss and yields $O(T^{3/4})$ regret.'
-tags: [online-learning, regret, bandits]
-aliases: ['zeroth-order online optimisation', 'one-point gradient estimate', 'Flaxman–Kalai–McMahan algorithm']
-requires: [online-gradient-descent, online-convex-optimisation]
-related: [exp3, derivative-free-optimisation]
-references: []
-status: stub
-updated: 2026-10-17
+summary: 'Bandit convex optimisation is online convex optimisation where the learner sees only the loss value $f_t(\wvec_t)$ it paid, not a gradient. Random perturbations turn one value into a gradient estimate of a smoothed loss; the one-point method has regret $O(T^{3/4})$, two points give $O(\sqrt{dT})$.'
+tags: [online-learning, regret, optimisation, bandits, worked-example]
+aliases: [BCO, online convex optimisation with bandit feedback, zeroth-order online learning, gradient descent without a gradient, FKM algorithm, one-point gradient estimate]
+requires: [online-gradient-descent, multi-armed-bandit]
+partOf: [online-learning]
+related: [online-convex-optimisation, derivative-free-optimisation, exp3, evolution-strategies-and-covariance-matrix-adaptation, policy-gradient-theorem, bayesian-optimisation]
+references: [flaxman2005, shamir2017, bubeck2017, lattimore2024, bubeck2012, hazan2016]
+status: draft
+updated: 2026-12-11
 ---
 
+import { OnePointBandit } from './OnePointBandit'
+
 <Definition>
-To be written.
+**Bandit convex optimisation** (BCO) is the game of <NoteLink to="online-convex-optimisation" /> with **bandit
+feedback**. In each round $t = 1, \dots, T$ the learner plays $\wvec_t$ in a convex set $\Wcal \subset \reals^d$, an
+adversary picks a convex loss $f_t$, and the learner observes only the scalar $f_t(\wvec_t)$. Its regret is
+$R_T = \expect\sum_{t=1}^{T}f_t(\wvec_t) - \min_{\uvec \in \Wcal}\sum_{t=1}^{T}f_t(\uvec)$, with the expectation over
+the learner's own randomness.
 </Definition>
 
 ## Intuition
 
-## One-point gradient estimates
+<NoteLink to="online-gradient-descent" /> needs $\nabla f_t(\wvec_t)$, and a single value $f_t(\wvec_t)$ does not reveal
+it. A finite difference $\paren{f_t(\wvec + \delta\evec_i) - f_t(\wvec)}/\delta$ needs two evaluations of the same
+$f_t$, and the learner gets one evaluation per round of a function that may change every round.
 
-## Regret
+The way out is randomisation. If the learner plays a random point near $\wvec_t$, the value it sees, multiplied by the
+direction it moved, points on average along the gradient. One evaluation per round then gives an unbiased gradient
+estimate, not of $f_t$ itself, but of a smoothed copy $\hat f_t$ that averages $f_t$ over a small ball. Feeding these
+estimates to online gradient descent gives an algorithm with sublinear regret from function values alone
+<Cite id="flaxman2005" />.
+
+The estimate pays twice for its simplicity. Its size scales as $1/\delta$, where $\delta$ is the radius of the
+perturbation, so small perturbations give noisy steps. The smoothing moves the minimiser and the played point by up to
+$\delta$, so large perturbations give biased losses. Balancing the two costs sets the regret rate.
+
+BCO is the continuous counterpart of the <NoteLink to="multi-armed-bandit" />: the learner chooses a point in a convex
+set instead of one of $K$ arms, and convexity of the losses takes the place of a small number of arms. It is the online,
+adversarial version of <NoteLink to="derivative-free-optimisation" />.
+
+## The one-point gradient estimate
+
+**Notation.** $\mathbb{B} = \set{\vvec : \norm{\vvec}_2 \le 1}$ is the unit ball in $\reals^d$ and
+$\mathbb{S} = \set{\vvec : \norm{\vvec}_2 = 1}$ the unit sphere. $\delta > 0$ is the perturbation radius. The **smoothed
+loss** is $\hat f(\wvec) = \expect_{\vvec \sim \text{Unif}(\mathbb{B})}f(\wvec + \delta\vvec)$, the average of $f$ over
+a ball of radius $\delta$ around $\wvec$. $\hat f$ is convex when $f$ is, and if $f$ is $L$-Lipschitz then
+$\abs{\hat f(\wvec) - f(\wvec)} \le L\delta$.
+
+**Lemma** <Cite id="flaxman2005" />. For $\uvec$ uniform on the sphere $\mathbb{S}$,
+
+$$
+\nabla\hat f(\wvec) = \frac{d}{\delta}\,\expect_{\uvec \sim \text{Unif}(\mathbb{S})}\brack{f(\wvec + \delta\uvec)\,\uvec}.
+$$
+
+The reason is the divergence theorem. The gradient of an average over a ball is the flux through its boundary:
+$\nabla\int_{\delta\mathbb{B}}f(\wvec + \vvec)\,d\vvec = \int_{\delta\mathbb{S}}f(\wvec + \vvec)\,\vvec/\norm{\vvec}\,d\vvec$.
+Dividing by the ball's volume on the left and writing the right side as an average over the sphere, whose area is
+$d/\delta$ times the ball's volume, gives the lemma.
+
+So the learner plays $\yvec_t = \wvec_t + \delta\uvec_t$ with a fresh random direction $\uvec_t$, observes
+$f_t(\yvec_t)$, and forms
+
+$$
+\hat\gvec_t = \frac{d}{\delta}\,f_t(\yvec_t)\,\uvec_t, \qquad \expect\brack{\hat\gvec_t \mid \wvec_t} = \nabla\hat f_t(\wvec_t).
+$$
+
+**Bandit gradient descent** (the FKM algorithm, after Flaxman, Kalai and McMahan) runs
+<NoteLink to="online-gradient-descent" /> on these estimates <Cite id="flaxman2005" />:
+
+- **Play** $\yvec_t = \wvec_t + \delta\uvec_t$ with $\uvec_t \sim \text{Unif}(\mathbb{S})$ and observe $f_t(\yvec_t)$.
+- **Update** $\wvec_{t+1} = \Pi_{(1-\alpha)\Wcal}\paren{\wvec_t - \eta\hat\gvec_t}$.
+
+The projection is onto a shrunk set $(1 - \alpha)\Wcal$, with $\alpha$ chosen so that the ball of radius $\delta$ around
+every point of the shrunk set stays inside $\Wcal$. If $\Wcal$ contains a ball of radius $r$, $\alpha = \delta/r$
+suffices.
+
+## Regret and the δ trade-off
+
+Let the losses satisfy $\abs{f_t} \le C$ and be $L$-Lipschitz, and let $\Wcal$ have diameter $D$. Three costs add up.
+
+- **Estimation.** The estimates have norm at most $dC/\delta$. Online gradient descent on the smoothed losses $\hat f_t$
+  with these gradients has expected regret at most $D^2/(2\eta) + \eta T(dC/\delta)^2/2$, which is $DdC\sqrt{T}/\delta$
+  at the best $\eta$.
+- **Smoothing.** Replacing $\hat f_t$ by $f_t$ at both the iterate and the comparator costs at most $2L\delta$ per
+  round.
+- **Perturbation and shrinkage.** Playing $\yvec_t$ instead of $\wvec_t$ costs at most $L\delta$ per round, and
+  restricting the comparator to $(1-\alpha)\Wcal$ costs at most $LD\alpha$ per round.
+
+The total is of order $dDC\sqrt{T}/\delta + L\delta T$. The first term falls with $\delta$ and the second grows with it.
+At $\delta \propto T^{-1/4}$ both are of order $T^{3/4}$, and the regret is $O\paren{\sqrt{dDC(L + C/r)}\,T^{3/4}}$
+<Cite id="flaxman2005" />. Without a Lipschitz assumption, for losses that are only bounded, the same algorithm has
+regret $O(T^{5/6})$.
+
+Full-information OGD has regret $O(\sqrt{T})$ <Cite id="hazan2016" />. The gap from $T^{1/2}$ to $T^{3/4}$ is the price
+of one noisy evaluation per round.
 
 ## Worked example
 
-## Assumptions
+Take $d = 1$, $\Wcal = [-1, 1]$, the loss $f(w) = (w - 0.3)^2$ in every round, the current iterate $w = 0$ and
+$\delta = 0.1$. The sphere in one dimension is $\set{-1, +1}$, so $u = \pm1$ with probability $\tfrac12$ each, and the
+estimate is $\hat g = f(w + \delta u)\,u/\delta$.
+
+- **$u = +1$.** The learner plays $y = 0.1$ and sees $f(0.1) = 0.04$. The estimate is $0.04/0.1 = 0.4$.
+- **$u = -1$.** It plays $y = -0.1$ and sees $f(-0.1) = 0.16$. The estimate is $-0.16/0.1 = -1.6$.
+
+The mean of the two estimates is $-0.6$. The smoothed loss is
+$\hat f(w) = \expect_{v \sim \text{Unif}[-1,1]}(w + 0.1v - 0.3)^2 = (w - 0.3)^2 + 0.01/3$, whose derivative at $0$ is
+$2(0 - 0.3) = -0.6$. The estimate is unbiased, as the lemma promises; here the smoothing only adds a constant, so the
+gradient of $\hat f$ equals that of $f$.
+
+The two possible estimates, $0.4$ and $-1.6$, differ from the mean by $\pm1$. One of them even points the wrong way.
+With $\delta = 0.01$ the estimates are $8.41$ and $-9.61$: the mean is still $-0.6$, and the spread is $\pm9.01$.
+Shrinking $\delta$ tenfold made the noise ten times larger, because the observed values stay near $f(0) = 0.09$ while
+the divisor $\delta$ shrinks. That $1/\delta$ growth of the noise is the estimation cost in the trade-off above.
+
+The figure runs bandit gradient descent on the absolute losses $f_t(w) = \abs{w - z_t}$, with targets $z_t$ drawn around
+a centre, and plots the regret averaged over $20$ runs. With $\delta = 0.1$, $\eta = 0.003$ and $T = 2000$, the bandit
+learner has regret $31$, against $3.6$ for full-information OGD on the same losses. The sweep over $\delta$ is U-shaped:
+the regret is $155$ at $\delta = 0.01$, near its minimum of $28$ for $\delta$ between $0.06$ and $0.09$, and $1279$ at
+$\delta = 0.79$.
+
+<OnePointBandit />
+
+## Better rates
+
+**Two-point feedback.** If the learner may evaluate each $f_t$ at two points, the difference
+$\tfrac{d}{2\delta}\paren{f_t(\wvec_t + \delta\uvec_t) - f_t(\wvec_t - \delta\uvec_t)}\uvec_t$ is again an unbiased
+estimate of $\nabla\hat f_t(\wvec_t)$. Its size is bounded by $dL$ instead of $dC/\delta$, because the two values differ
+by at most $2L\delta$. The noise no longer grows as $\delta \to 0$, $\delta$ can be made tiny, and the regret is
+$O(\sqrt{dT})$ for Lipschitz losses, within a factor $\sqrt d$ of full information <Cite id="shamir2017" />. Two-point
+feedback fits settings where the learner controls a simulation and can query the same loss twice, as in zeroth-order
+optimisation of a fixed objective and <NoteLink to="evolution-strategies-and-covariance-matrix-adaptation">evolution
+strategies</NoteLink> with antithetic samples.
+
+**Optimal $\sqrt T$ with one point.** Whether $\sqrt{T}$ regret is possible with one evaluation per round was open for a
+decade. Bubeck, Eldan and Lee gave a polynomial-time algorithm with regret $\tilde O(d^{9.5}\sqrt{T})$, built on
+exponential weights over a kernel of the losses instead of a gradient estimate <Cite id="bubeck2017" />. The lower bound
+is $\Omega(d\sqrt{T})$, and the best dependence on $d$ is still open <Cite id="lattimore2024" />. Smooth or strongly
+convex losses also improve the one-point rate below $T^{3/4}$.
+
+**Linear losses.** When every $f_t$ is linear the problem is the adversarial linear bandit, a special case with
+$O(d\sqrt{T\log T})$ algorithms based on self-concordant barriers and on exponential weights; <NoteLink to="exp3" /> is
+its version on the simplex of $K$ arms <Cite id="bubeck2012" />.
+
+## Where it applies
+
+- **Tuning a live system** from a single scalar per round: a price, a bid, a control gain or a hyperparameter of a
+  deployed model, evaluated once on the traffic of that round.
+- **Policy search.** The one-point estimate $\tfrac{d}{\delta}f(\wvec + \delta\uvec)\uvec$ is the score-function
+  (REINFORCE) estimate for a Gaussian or spherical perturbation of the parameters. Subtracting a baseline from $f$, as
+  <NoteLink to="policy-gradient-theorem">policy-gradient methods</NoteLink> do, reduces the variance without adding
+  bias, because $\expect\uvec = \zeros$.
+- **Black-box functions that change over time.** Unlike <NoteLink to="bayesian-optimisation" />, BCO makes no assumption
+  that the losses are fixed or drawn from a prior. The adversarial guarantee holds for any convex sequence.
 
 ## Pitfalls
+
+- **Noise grows as $1/\delta$.** A small $\delta$ gives noisy steps; the variance, not the bias, usually limits
+  one-point methods in practice. Subtracting a running mean of the observed losses, a baseline, shrinks the estimates'
+  size from $C$ to the spread of the losses.
+- **Perturbations must stay feasible.** Without the shrunk set $(1-\alpha)\Wcal$, the played point
+  $\wvec_t + \delta\uvec_t$ can leave $\Wcal$, where the loss may be undefined or the action forbidden.
+- **The step size and $\delta$ are tied.** The best $\eta$ scales as $\delta/(dC\sqrt T)$, so changing $\delta$ without
+  changing $\eta$ moves the learner off its trade-off.
+- **Comparing against full information.** A learner with $T^{3/4}$ regret needs about $10^4$ rounds to reach the average
+  regret per round that a full-information learner with $\sqrt{T}$ regret reaches in $100$. Feedback that reveals more
+  than one value, such as two points or a gradient from a simulator, is worth its cost.

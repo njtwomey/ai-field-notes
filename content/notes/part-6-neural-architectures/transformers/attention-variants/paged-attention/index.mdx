@@ -1,28 +1,154 @@
 ---
 title: 'Paged attention'
 kind: technique
-summary: 'Paged attention stores the KV cache in fixed-size blocks listed in a per-sequence block table, as virtual memory does. Memory is no longer reserved for the longest possible output, waste falls below one block per sequence, and requests share prefix blocks.'
-tags: [transformer, attention, inference, memory]
-aliases: ['PagedAttention', 'paged KV cache', 'KV block table', 'prefix caching']
+summary: 'Paged attention stores the KV cache in fixed-size blocks listed in a per-sequence block table, as virtual memory stores pages. Memory is allocated as tokens arrive, not reserved for the longest output; waste stays under one block per sequence, and requests share prefix blocks.'
+tags: [transformer, attention, inference, memory, worked-example]
+aliases: ['PagedAttention', 'paged KV cache', 'KV block table', 'block table', 'prefix caching']
 requires: [key-value-cache]
-related: [batching-and-serving-throughput, flash-attention, shared-prefix-decision-batching]
-references: []
-status: stub
-updated: 2026-10-17
+related: [batching-and-serving-throughput, flash-attention, shared-prefix-decision-batching, beam-search]
+references: [kwon2023, yu2022, zheng2024, vllm2025prefixcaching, prabhu2025]
+status: draft
+updated: 2026-12-05
 ---
 
+import { PagedAllocation } from './PagedAllocation'
+
 <Definition>
-To be written.
+Paged attention divides the <NoteLink to="key-value-cache">KV cache</NoteLink> of every sequence into blocks of a fixed
+number $s$ of tokens. The blocks can sit anywhere in accelerator memory. A **block table** per sequence lists, in
+order, the physical block that holds each of its logical blocks, as an operating system's page table maps the pages of a
+process. The attention kernel reads keys and values through the block table, a new block is allocated only when a
+sequence's last block is full, and several sequences can point to the same physical block <Cite id="kwon2023" />.
 </Definition>
 
 ## Problem
 
+A <Gloss name="language-model">language-model</Gloss> server keeps the KV cache of every sequence it is decoding in
+accelerator memory. The cache of one sequence grows by one entry per generated token, and its final length is unknown
+until the model emits an end token.
+
+Serving systems before 2023 stored each sequence's cache in one contiguous region, because deep-learning frameworks and
+their kernels expect a tensor to occupy contiguous memory <Cite id="kwon2023" />. A contiguous region cannot grow in
+place once its neighbours are allocated, so the server reserved, at admission, room for the prompt plus the longest
+output the request could produce, for example 2048 tokens <Cite id="kwon2023" />. This wastes memory in three ways:
+
+1. **Reserved slots.** Slots for tokens the request will generate later hold nothing yet, and no other request can use
+   them.
+2. **Internal fragmentation.** A request that stops early never fills its reservation.
+3. **External fragmentation.** Requests reserve regions of different sizes, so the free memory splits into gaps too
+   small for the next request.
+
+Kwon et al. measured that only 20.4% to 38.2% of the KV-cache memory of such systems held actual token states
+<Cite id="kwon2023" />. Memory sets how many sequences decode together, and a memory-bound decoding step costs about the
+same for 4 sequences as for 16 (see <NoteLink to="batching-and-serving-throughput">batching and serving
+throughput</NoteLink>), so the wasted memory is lost throughput.
+
 ## Mechanism
+
+**Blocks and block tables.** Divide the memory reserved for the cache into $M$ physical blocks, each holding the keys
+and values of $s$ consecutive tokens in every layer and head. A sequence of $n$ tokens occupies $\lceil n / s \rceil$
+logical blocks. Its block table is a list of physical block numbers, one per logical block. Token $j$ (counting from
+0) of the sequence lives in logical block $\lfloor j / s \rfloor$, at offset $j \bmod s$ inside the physical block that
+the table lists for it.
+
+**Allocation on demand.** At admission, the server allocates the blocks the prompt needs. During decoding, a sequence
+writes each new key and value into the next free slot of its last block. When that block is full, the server takes any
+free physical block from a free list and appends it to the table. Every block has the same size, so any free block
+fits any request, and external fragmentation disappears. Only the last block of each sequence can be partly empty, so
+internal fragmentation is at most $s - 1$ slots per sequence <Cite id="kwon2023" />.
+
+**Attention through the table.** The attention of query $\qvec_i$ over a cached sequence is computed block by block. For
+each logical block $l$, the kernel reads the physical block that the table names, computes the scores of $\qvec_i$
+against its $s$ keys and accumulates the weighted values. The partial results of different blocks are merged exactly
+with the running maximum and normaliser of an online softmax, the same rule that
+<NoteLink to="flash-attention">FlashAttention</NoteLink> uses for tiles. The output equals attention over a contiguous
+cache.
+
+**Sharing and copy-on-write.** Two sequences whose first $p$ tokens are identical have identical cache entries for those
+tokens, because entry $j$ depends only on tokens 1 to $j$ (see <NoteLink to="key-value-cache">KV caching</NoteLink>).
+Their block tables can list the same physical blocks for the full blocks of the common prefix. Each physical block
+carries a **reference count**, the number of tables that list it, and returns to the free list when the count reaches 0.
+A sequence that must write into a shared, partly filled block first copies it to a fresh block, as an operating system
+copies a shared page when a process writes to it <Cite id="kwon2023" />. Parallel sampling of several outputs from one
+prompt and the candidates of <NoteLink to="beam-search">beam search</NoteLink> share their prompt this way.
+
+**Prefix caching.** A server can keep the blocks of a finished request instead of freeing them, so that a later request
+with the same prefix reuses them and skips that part of prefill. vLLM identifies each full block by a hash of its tokens
+and of the hash of the block before it, so a block is reused only when the whole prefix up to it matches, and it evicts
+cached blocks in least-recently-used order <Cite id="vllm2025prefixcaching" />. SGLang's RadixAttention indexes cached
+prefixes in a radix tree over token sequences <Cite id="zheng2024" />.
+
+**Preemption.** On-demand allocation can run out of blocks while every running sequence still needs one. vLLM then
+evicts all the blocks of a sequence, never part of them, and either copies them to host memory or discards them and
+recomputes them later in one prefill pass over the prompt and the tokens generated so far <Cite id="kwon2023" />.
+
+<PagedAllocation />
+
+In the figure's default run, 48 requests share a pool of 2048 slots. Contiguous allocation reserves prompt plus 256
+slots per request, keeps 44% of its allocated slots filled with tokens, runs at most 5 requests at once, and finishes
+the last request at step 749. Paged allocation with 16-slot blocks keeps 95% filled, runs up to 18 at once, and finishes
+at step 346, even though it preempts and recomputes requests 32 times when the pool runs out.
 
 ## Worked example
 
+Three requests end with 37, 120 and 512 tokens in the cache. The block size is $s = 16$ tokens.
+
+| Request | Tokens | Blocks $\lceil n/16 \rceil$ | Slots allocated | Empty slots |
+| ------- | ------ | --------------------------- | --------------- | ----------- |
+| A       | 37     | 3                           | 48              | 11          |
+| B       | 120    | 8                           | 128             | 8           |
+| C       | 512    | 32                          | 512             | 0           |
+| Total   | 669    | 43                          | 688             | 19          |
+
+Paged allocation leaves $19 / 688 = 2.8\%$ of the allocated slots empty. Each empty slot belongs to the last block of
+its request, and no request wastes more than $s - 1 = 15$ slots.
+
+Request A's block table might read $(7, 1, 4)$. Token 20 of A lies in logical block $\lfloor 20/16 \rfloor = 1$ at
+offset $20 \bmod 16 = 4$, so its key and value sit in slot 4 of physical block 1. When A generates its 49th token, its
+third block is full, and the server appends a fourth physical block from the free list.
+
+A contiguous allocator that reserves 2048 tokens per request allocates $3 \times 2048 = 6144$ slots for the same three
+requests, of which 669, or 10.9%, hold tokens. With Llama 2 7B, one slot holds 512 KiB in 16-bit precision (see
+<NoteLink to="key-value-cache">KV caching</NoteLink>). The paged allocation of 688 slots takes 344 MiB. The contiguous
+one takes 3 GiB, enough for 5456 more tokens of other requests.
+
+**Sharing a system prompt.** Suppose all three requests begin with the same 64-token system prompt. Its four full
+blocks are stored once with reference count 3, and each block table starts with the same four physical block numbers.
+The three requests then need $43 - 2 \times 4 = 35$ blocks instead of 43.
+
 ## Cost
+
+The block table adds one integer per block, a few kilobytes per sequence. The kernel pays for the indirection: reading
+the table, branching on sequence lengths and gathering keys and values from scattered blocks. Kwon et al. measured
+20–26% higher latency for the attention kernel than a contiguous kernel, while end-to-end throughput rose 2–4 times at
+the same latency over FasterTransformer and Orca, because larger batches fit in memory <Cite id="kwon2023" />. Sharing
+saved 6.1% to 9.8% of the blocks in parallel sampling and 37.6% to 55.2% in beam search on one of their datasets
+<Cite id="kwon2023" />.
 
 ## Trade-offs
 
+- **Block size.** Small blocks waste less memory but give the kernel less contiguous work per memory access. vLLM
+  measured that 16 tokens per block used the <Gloss name="gpu" /> well while keeping internal fragmentation small, and
+  made it the default <Cite id="kwon2023" />.
+- **Swap or recompute.** Copying a preempted sequence's blocks to host memory costs transfer bandwidth. Recomputing them
+  costs one prefill pass. Which is cheaper depends on the bandwidth between host and accelerator and on the block size.
+- **Paged layout against contiguous virtual memory.** Every attention kernel must be rewritten to read through block
+  tables. vAttention instead keeps each cache contiguous in virtual memory and maps physical pages behind it on demand
+  with the GPU's virtual-memory interface, so unmodified kernels can be used; it reports up to 1.23 times the throughput
+  of paged kernels <Cite id="prabhu2025" />.
+- **Continuous batching.** Paged allocation is most useful with
+  <NoteLink to="batching-and-serving-throughput">continuous batching</NoteLink>, where sequences join and leave the
+  batch at every step <Cite id="yu2022" />. A static batch frees all its memory at once and fragments little.
+
 ## Pitfalls
+
+- **Prefix reuse needs exact tokens from position 0.** A changed character in a system prompt, a different tokenisation
+  of the same text, or a timestamp at the start of the prompt invalidates every cached block after it.
+- **Partial blocks are not shared.** Only full blocks are hashed and reused, so a prefix shorter than one block saves
+  nothing, and the last partial block of a shared prompt is computed again by every request.
+- **Preemption looks like a latency spike.** A sequence evicted and recomputed stalls for a prefill. Admitting requests
+  too eagerly causes repeated preemption, in which the server spends its compute recomputing caches.
+- **Memory is still finite.** Paging removes waste, not growth. The cache of a long context still grows linearly in its
+  length; the remedies that shrink each token's entry are
+  <NoteLink to="multi-query-and-grouped-query-attention">grouped-query attention</NoteLink>,
+  <NoteLink to="multi-head-latent-attention">multi-head latent attention</NoteLink> and cache quantisation.

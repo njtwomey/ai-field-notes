@@ -1,15 +1,12 @@
-import { useContext, type ReactNode } from 'react'
-import type { Encoding } from 'aifn-compute/text/pipeline'
-import { categorical } from 'aifn-render/design'
-import { useTheme } from 'aifn-render/design'
-import { DEFAULT_HEIGHT, FrameContext } from 'aifn-render/viz'
+import type { ReactNode } from 'react'
+import type { Encoding } from 'omai-engine/text'
+import { useTokens } from 'omai-render/react'
 import { visible } from './visible'
 
-/** A scrolling body that fills the figure's frame height. */
-export function Body({ children }: { children: ReactNode }) {
-  const { height } = useContext(FrameContext)
+/** A scrolling body of a figure, as tall as a default chart (280 px, or `height`). */
+export function Body({ children, height = 280 }: { children: ReactNode; height?: number }) {
   return (
-    <div className="flex flex-col gap-3 overflow-auto pr-1" style={{ height: height ?? DEFAULT_HEIGHT }}>
+    <div className="flex flex-col gap-3 overflow-auto pr-1" style={{ maxHeight: height }}>
       {children}
     </div>
   )
@@ -42,19 +39,17 @@ export function TokenChips({
   /** Click a chip to pin its span. */
   onPin?: (span: Span) => void
 }) {
-  const { resolved: mode } = useTheme()
-  const c = categorical(mode)
-  const ids = e.ids.data
-  const o = e.offsets.data
-  const special = e.specialTokensMask.data
+  const t = useTokens()
+  const ids = e.ids
+  const special = e.specialTokensMask
   return (
     <div className="flex flex-wrap gap-0.5 font-mono text-xs leading-5">
       {e.tokens.map((tok, k) => {
-        const span: Span = [o[2 * k], o[2 * k + 1]]
+        const span: Span = e.offsets[k] ?? [0, 0]
         const isSpecial = special[k] === 1
         const isUnknown = ids[k] === unknownId
         const isByte = /^<0x[0-9A-F]{2}>$/u.test(tok)
-        const colour = isUnknown ? c[7] : isByte ? c[2] : c[k % 2 ? 6 : 0]
+        const colour = isUnknown ? t.tab7 : isByte ? t.tab2 : k % 2 ? t.tab6 : t.tab0
         const lit = hot !== null && !isSpecial && overlaps(span, hot)
         const dim = hot !== null && !lit
         const isPinned = pinned !== null && !isSpecial && overlaps(span, pinned)
@@ -108,8 +103,7 @@ export function SourceSpan({
   /** Click a word to pin its span. */
   onPin?: (span: Span) => void
 }) {
-  const { resolved: mode } = useTheme()
-  const c = categorical(mode)
+  const t = useTokens()
   // Words and the gaps between them, each [start, end, isWord].
   const parts: [number, number, boolean][] = []
   let at = 0
@@ -119,7 +113,7 @@ export function SourceSpan({
     at = m.index + m[0].length
   }
   if (at < text.length) parts.push([at, text.length, false])
-  const mark = { background: `color-mix(in srgb, ${c[0]} 45%, transparent)`, outline: `1.5px solid ${c[0]}` }
+  const mark = { background: `color-mix(in srgb, ${t.tab0} 45%, transparent)`, outline: `1.5px solid ${t.tab0}` }
   // Cut each part at the span's ends so the highlight covers exactly the span.
   const cuts = [...(span ? span : []), ...(pinned ? pinned : [])]
   const pieces: { s: number; e: number; word: [number, number] | null }[] = []

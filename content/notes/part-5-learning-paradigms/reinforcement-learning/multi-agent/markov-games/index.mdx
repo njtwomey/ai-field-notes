@@ -3,26 +3,217 @@ title: 'Markov games'
 kind: concept
 summary: 'A Markov game, or stochastic game, extends an MDP to $N$ agents acting at once, each with its own reward. Each agent''s environment includes the other learners, so it is non-stationary; solutions are Nash equilibria, and minimax-Q solves the two-player zero-sum case.'
 tags: [reinforcement-learning, multi-agent, game-theory, worked-example]
-aliases: ['stochastic game', 'Markov game', 'minimax-Q', 'Nash Q-learning', 'independent Q-learning', 'general-sum game']
+aliases: ['stochastic game', 'Markov game', 'minimax-Q', 'Nash Q-learning', 'independent Q-learning', 'general-sum game', 'Shapley value iteration']
 requires: [markov-decision-process, q-learning]
-related: [online-learning-in-games, multi-agent-environments]
-references: []
-status: stub
-updated: 2026-10-17
+partOf: [multi-agent-reinforcement-learning]
+related: [online-learning-in-games, multi-agent-environments, centralised-training-with-decentralised-execution, self-play-and-population-based-training, counterfactual-regret-minimisation]
+references: [shapley1953stochastic, littman1994, nash1950, hu2003nashq, tan1993, claus1998, matignon2012, dewitt2020ippo, busoniu2008, albrecht2024marl]
+status: draft
+updated: 2026-12-05
 ---
 
+import { IndependentLearners } from './IndependentLearners'
+
 <Definition>
-To be written.
+A **Markov game**, or **stochastic game**, is a tuple
+$(\Ncal, \Scal, \set{\Acal_i}_{i \in \Ncal}, p, \set{r_i}_{i \in \Ncal}, \gamma)$. $\Ncal = \set{1, \dots, N}$ is the
+set of agents, $\Scal$ a set of states and $\Acal_i$ agent $i$'s set of actions. In state $s$ every agent chooses an
+action at the same time, giving a **joint action** $\avec = (a_1, \dots, a_N)$. The game moves to
+$s' \sim p(\cdot \mid s, \avec)$, and agent $i$ receives reward $r_i(s, \avec)$. Each agent maximises its own expected
+discounted return with discount $\gamma \in [0, 1)$ <Cite id="shapley1953stochastic" /> <Cite id="littman1994" />.
 </Definition>
 
 ## Intuition
 
+A <Gloss name="mdp" /> has one decision-maker. A Markov game has several, and each one's reward and next state depend on
+what all of them do. With $N = 1$ it is an MDP. With one state it is a **repeated normal-form game**: the same one-shot
+game, such as rock-paper-scissors, played again and again.
+
+Two consequences follow. First, "the best policy" no longer has a meaning on its own. A good policy for agent $i$
+depends on the policies of the others, so the solution of a Markov game is a set of policies, one per agent, that are
+good against each other. Second, if the other agents are learning, agent $i$ faces an environment whose rules change
+while it learns. The convergence theorems of single-agent <Gloss name="rl" /> assume a fixed environment, and they stop
+applying.
+
+Markov games cover three kinds of interaction. In a **team game** every agent receives the same reward, and the problem
+is coordination. In a **two-player zero-sum game**, $r_2 = -r_1$, and one agent's gain is the other's loss. In a
+**general-sum game** rewards are arbitrary, and interests are partly shared and partly opposed, as in the prisoner's
+dilemma.
+
 ## Markov games and equilibria
+
+**Normal-form games.** A one-shot game with two players is given by payoff matrices $\Amat$ and $\Bmat$: when the row
+player chooses $i$ and the column player $j$, they receive $A_{ij}$ and $B_{ij}$. A **mixed strategy** is a probability
+vector over a player's actions. Against the column player's mixed strategy $\yvec$, the row player's expected payoff
+from a mixed strategy $\xvec$ is $\xvec\transpose \Amat \yvec$. A **best response** to $\yvec$ is a strategy that
+maximises it.
+
+**Nash equilibrium.** A profile of strategies is a <Gloss name="nash-equilibrium">Nash equilibrium</Gloss> if every
+player's strategy is a best response to the others'. No player gains by deviating alone. Every finite game has at least
+one Nash equilibrium in mixed strategies <Cite id="nash1950" />. A game can have several, with different payoffs, and
+nothing in the definition says which one the players will reach.
+
+**Markov games.** A stationary policy $\pi_i(a_i \mid s)$ gives agent $i$'s mixed strategy in each state. Under a joint
+policy $\pivec = (\pi_1, \dots, \pi_N)$ agent $i$ has a <Gloss name="value-function">value function</Gloss>, with
+$\avec_t$ the joint action at time $t$,
+
+$$
+v_i^{\pivec}(s) = \expect_{\pivec}\brack{\sum_{t=0}^{\infty} \gamma^t r_i(S_t, \avec_t) \mid S_0 = s}.
+$$
+
+A joint policy is a Nash equilibrium if, for every agent $i$ and every state $s$, no other policy $\pi_i'$ gives $i$ a
+higher value while the others keep theirs. Every discounted Markov game with finite states and actions has a Nash
+equilibrium in stationary policies <Cite id="albrecht2024marl" />.
+
+**The zero-sum case.** In a two-player zero-sum game, all Nash equilibria have the same value, and the equilibrium
+strategies are interchangeable. In a matrix game $\Mmat$ the row player can guarantee
+
+$$
+\begin{aligned}
+\operatorname{val}(\Mmat) &= \max_{\xvec} \min_{\yvec} \xvec\transpose \Mmat \yvec \\
+&= \min_{\yvec} \max_{\xvec} \xvec\transpose \Mmat \yvec,
+\end{aligned}
+$$
+
+the equality being von Neumann's minimax theorem. $\operatorname{val}$ is computed by a small linear program. Shapley
+showed that a discounted zero-sum Markov game has a value function $v_*$ that satisfies a
+<NoteLink to="bellman-equations">Bellman equation</NoteLink> with $\operatorname{val}$ in place of $\max$
+<Cite id="shapley1953stochastic" />:
+
+$$
+\begin{aligned}
+v_*(s) &= \operatorname{val}\brack{Q_s}, \\
+Q_s(a, o) &= r(s, a, o) + \gamma \sum_{s'} p(s' \mid s, a, o)\, v_*(s').
+\end{aligned}
+$$
+
+Here $a$ is the row player's action, $o$ the opponent's, and $Q_s$ the matrix of action values in state $s$. Iterating
+the right-hand side from any start converges to $v_*$, because the operator is a $\gamma$-contraction.
+
+<Derivation title="Why Shapley's operator is a contraction">
+For two matrices of the same size,
+$\abs{\operatorname{val}(\Mmat) - \operatorname{val}(\Mmat')} \le \max_{a, o}\abs{M_{ao} - M'_{ao}}$. The reason:
+$\xvec\transpose \Mmat \yvec$ and $\xvec\transpose \Mmat' \yvec$ differ by at most that maximum for every pair of mixed
+strategies, and taking a max over $\xvec$ and a min over $\yvec$ cannot increase a uniform gap. Two value functions $v$
+and $v'$ give matrices $Q_s$ and $Q'_s$ that differ entry by entry by
+$\gamma\sum_{s'}p(s' \mid s, a, o)(v(s') - v'(s'))$, which is at most $\gamma\norm{v - v'}_\infty$ in absolute value. So
+the operator moves two value functions at most $\gamma$ times as far apart, and the Banach fixed-point theorem gives a
+unique fixed point and geometric convergence.
+</Derivation>
+
+**Minimax-Q.** Littman turned Shapley's equation into a learning rule in the way
+<NoteLink to="q-learning">Q-learning</NoteLink> turns the Bellman optimality equation into one
+<Cite id="littman1994" />. The learner keeps $Q(s, a, o)$ over its own action and the opponent's. After a transition
+$(s, a, o, r, s')$ it updates
+
+$$
+\begin{aligned}
+Q(s, a, o) &\leftarrow (1 - \alpha)\,Q(s, a, o) + \alpha\paren{r + \gamma\,V(s')}, \\
+V(s) &= \operatorname{val}\brack{Q(s, \cdot, \cdot)},
+\end{aligned}
+$$
+
+solving one linear program per update for $V(s)$ and the policy $\pi(\cdot \mid s)$. The learned policy is a minimax
+strategy: it maximises the worst case over opponents, so it is safe against any opponent but does not exploit a weak
+one.
+
+**General-sum games.** Nash Q-learning replaces $\operatorname{val}$ by the payoff of a Nash equilibrium of the stage
+game $(Q_1(s, \cdot), \dots, Q_N(s, \cdot))$ <Cite id="hu2003nashq" />. Its convergence proof needs every stage game met
+during learning to have an equilibrium of a special kind (a global optimum or a saddle point), and stage games with
+several equilibria need a rule to pick the same one for every agent. In practice general-sum Markov games are solved
+approximately, by the learners of the other notes in this chapter.
 
 ## Independent learners
 
+The simplest multi-agent method ignores the others. Each agent runs a single-agent learner, such as Q-learning, on its
+own observations and rewards and treats the other agents as part of the environment <Cite id="tan1993" />. From agent
+$i$'s point of view the transition and reward functions are averages over the others' actions:
+
+$$
+p_i(s' \mid s, a_i) = \sum_{\avec_{-i}} \pivec_{-i}(\avec_{-i} \mid s)\, p(s' \mid s, a_i, \avec_{-i}),
+$$
+
+where $\avec_{-i}$ is the joint action of every agent except $i$ and $\pivec_{-i}$ their joint policy. When the others
+learn, $\pivec_{-i}$ changes and so does $p_i$. Agent $i$'s problem is **non-stationary**, and the convergence theorem
+of Q-learning, which assumes a fixed MDP, does not apply. Exploration adds noise: an agent's estimate of an action's
+value includes the cost of its teammates' random actions.
+
+<IndependentLearners />
+
+The figure runs two independent Q-learners on three classic matrix games. The outcomes match the theory in some games
+and not in others <Cite id="claus1998" /> <Cite id="matignon2012" />:
+
+- **Dominance works.** In the prisoner's dilemma defection pays more whatever the other does, so each learner's own
+  estimates favour it, and play settles on mutual defection, the unique Nash equilibrium.
+- **Equilibrium selection.** The stag hunt has two pure equilibria, (stag, stag) paying 4 each and (hare, hare)
+  paying 2. While the other explores, hunting stag is risky, and both learners usually settle on hare.
+- **Cycling.** Matching pennies has no pure equilibrium. Each learner's greedy action chases the other's, and the joint
+  actions never settle, although their long-run shares match the mixed equilibrium.
+
+Independent learning is still a strong baseline. Independent <Gloss name="ppo" /> matches or beats methods that learn a
+joint value on the StarCraft multi-agent challenge <Cite id="dewitt2020ippo" />, and it scales to any number of agents.
+The notes on <NoteLink to="centralised-training-with-decentralised-execution">centralised training with decentralised
+execution</NoteLink> and <NoteLink to="value-decomposition-for-cooperative-agents">value decomposition</NoteLink> remove
+part of the non-stationarity during training.
+
 ## Worked example
+
+**Two equilibria by hand.** In the prisoner's dilemma with the payoffs of the figure, defecting pays the row player 5
+against a cooperator, where cooperating pays 3, and 1 against a defector, where cooperating pays 0. Defection is better
+in both cases, and the same holds for the column player. The unique Nash equilibrium is mutual defection with payoffs
+$(1, 1)$, although mutual cooperation would pay $(3, 3)$.
+
+In matching pennies the row player wins 1 when the coins match and loses 1 otherwise. If the column player shows heads
+with probability $q$, heads pays the row player $q - (1 - q) = 2q - 1$ in expectation and tails pays $1 - 2q$. The row
+player mixes only if both pay the same, at $q = 1/2$. By the same argument the row player mixes evenly too. The
+equilibrium is $(1/2, 1/2)$ for both, with value 0.
+
+**Shapley's value iteration on two states.** A zero-sum game has states $A$
+and $B$ and discount $\gamma = 0.5$. In $A$ both players play matching pennies: the row player receives $+1$ on a match
+and $-1$ otherwise, and the column player the negative. A match on heads moves the game to $B$; every other outcome
+stays in $A$. In $B$ nobody chooses: the row player receives 2 and the game returns to $A$. So $V(B) = 2 + 0.5\,V(A)$,
+and the matrix of state $A$, rows and columns ordered (heads, tails), is
+
+$$
+Q_A = \begin{bmatrix} 1 + 0.5\,V(B) & -1 + 0.5\,V(A) \\ -1 + 0.5\,V(A) & 1 + 0.5\,V(A) \end{bmatrix}.
+$$
+
+A $2 \times 2$ zero-sum matrix $\begin{bmatrix} a & b \\ c & d \end{bmatrix}$ without a saddle point has value
+$(ad - bc)/(a - b - c + d)$, and the row player plays its first action with probability $(d - c)/(a - b - c + d)$. Start
+from $V = 0$.
+
+1. **Iteration 1.** $Q_A$ is plain matching pennies, $\begin{bmatrix} 1 & -1 \\ -1 & 1 \end{bmatrix}$, with value 0 and
+   strategy $(1/2, 1/2)$. $V(B) \leftarrow 2 + 0.5 \cdot 0 = 2$.
+2. **Iteration 2.** $Q_A = \begin{bmatrix} 2 & -1 \\ -1 & 1 \end{bmatrix}$. The denominator is $2 + 1 + 1 + 1 = 5$, so
+   $V(A) \leftarrow (2 - 1)/5 = 0.2$, and the row player plays heads with probability $2/5 = 0.4$. $V(B)$ stays
+   $2 + 0.5 \cdot 0 = 2$.
+3. **Iteration 3.** $Q_A = \begin{bmatrix} 2 & -0.9 \\ -0.9 & 1.1 \end{bmatrix}$, with value $(2.2 - 0.81)/4.9 = 0.284$
+   and heads probability $2/4.9 = 0.408$. $V(B) \leftarrow 2 + 0.5 \cdot 0.2 = 2.1$.
+
+The iteration converges to $V(A) = 0.370$ and $V(B) = 2.185$. At equilibrium both players show heads with probability
+$0.4075$. The column player avoids heads because a heads match sends the game to the state where the row player
+collects 2. The row player shows heads less than half the time too: in a mixed equilibrium each player's mixture is
+fixed by the need to leave the *opponent* indifferent, not by its own preferences. Minimax-Q estimates the same values
+from sampled play, without being told $p$ or $r$.
 
 ## Assumptions
 
+- **Simultaneous moves and a Markov state.** Turn-based games fit with one agent acting per state. Agents that see only
+  part of the state make the game partially observable, as in
+  <NoteLink to="counterfactual-regret-minimisation">poker</NoteLink>.
+- **Known reward per agent.** Each agent observes its own reward. Team games give one shared reward, which hides each
+  agent's contribution.
+- **Rational, self-interested agents.** The Nash equilibrium assumes each agent best-responds. Learners that do not, or
+  opponents that exploit learners, are outside the concept.
+
 ## Pitfalls
+
+- **Treating a learning opponent as fixed.** An independent learner can converge, cycle or chase forever, depending on
+  the game. Converging in one game says nothing about another.
+- **Equating "equilibrium" with "good".** Equilibria can be poor for everyone, as mutual defection is, and a team that
+  reaches a safe equilibrium can miss a better one.
+- **Reading a minimax policy as optimal play.** It guarantees the game value against the worst opponent and leaves
+  points on the table against weaker ones.
+- **Reporting the last iterate in a zero-sum game.** Learning dynamics in games often cycle; the time-averaged strategy
+  is the one with the convergence guarantee, as in <NoteLink to="online-learning-in-games">online learning in
+  games</NoteLink> and <NoteLink to="self-play-and-population-based-training">fictitious self-play</NoteLink>.

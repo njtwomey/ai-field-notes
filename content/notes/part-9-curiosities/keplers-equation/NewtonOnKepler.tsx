@@ -1,20 +1,17 @@
-import { useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  Curve,
-  Figure,
-  formatNumber,
-  Handle,
+  DraggableLine,
+  FigureFrame,
+  NumberField,
   Player,
-  Plot,
-  Plots,
-  Points,
-  Readout,
-  Segments,
-  slider,
-  useAxis,
-  useFigureState,
-  usePlayhead,
-} from 'aifn-render'
+  ResponsiveChart,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { ReadoutGroups, useKeptPlayback } from '../_shared/figure'
 import { meanFromEccentric, newtonIterates, stepsToConverge } from './anomalies'
 
 const fmt = (v: number) => formatNumber(v)
@@ -29,12 +26,13 @@ const STARTS = [
   { key: 'pi', label: 'E₀ = π', slot: 1, start: () => Math.PI },
 ] as const
 
+const clampM = (v: number) => Math.min(TAU, Math.max(0, v))
+
 export function NewtonOnKepler() {
-  const state = useFigureState({
-    e: slider(0, 0.99, 0.99, { label: 'eccentricity e', step: 0.001 }),
-    M: slider(0, TAU, 0.1, { onChart: true, label: 'mean anomaly M', step: 0.001 }),
-  })
-  const { e, M } = state
+  const tk = useTokens()
+  const { values, set } = useParams({ e: 0.99, M: 0.1 })
+  const { e, M } = values
+  const slotColour = (slot: number) => (slot === 0 ? tk.tab0 : tk.tab1)
 
   const runs = useMemo(
     () =>
@@ -47,7 +45,8 @@ export function NewtonOnKepler() {
   // The converged root, from the run that converged (E₀ = π always does for e < 1).
   const root = runs[1].E[runs[1].E.length - 1]
   const count = Math.max(...runs.map((r) => r.E.length))
-  const [k, setK] = usePlayhead(count)
+  const playback = useKeptPlayback(count)
+  const k = playback.frame
 
   const curve = useMemo(() => {
     const x = Array.from({ length: 801 }, (_, i) => -Math.PI + (4 * Math.PI * i) / 800)
@@ -74,65 +73,137 @@ export function NewtonOnKepler() {
     return { ...r, upto, segments, errors }
   })
 
-  const ex = useAxis({ label: 'eccentric anomaly E', range: [-Math.PI, 3 * Math.PI] })
-  const ey = useAxis({ label: 'E − e sin E', range: [-Math.PI - 1, 3 * Math.PI + 1], equal: ex })
-  const kx = useAxis({ label: 'Newton step k', range: [0, Math.max(10, count - 1)], integer: true })
-  const ky = useAxis({ label: '|E_k − E*|', log: true, range: [FLOOR, 1e4] })
-  const mx = useAxis({ label: 'mean anomaly M', range: [0, TAU] })
-  const my = useAxis({ label: `steps to converge (capped at ${CAP})`, log: true, range: [1, CAP] })
+  const setM = (v: number) => set({ M: clampM(Number((Math.round(v / 0.001) * 0.001).toFixed(3))) })
+
+  const buildNewton = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'E − e sin E', x: curve.x, y: curve.y, colour: tk.fg },
+            ...shown.map((r) => ({
+              name: r.label,
+              x: r.segments.flatMap((s) => [s.from[0], s.to[0], NaN]),
+              y: r.segments.flatMap((s) => [s.from[1], s.to[1], NaN]),
+              colour: slotColour(r.slot),
+              width: 1.5,
+            })),
+          ]),
+          points([
+            ...shown.map((r) => ({
+              name: r.label,
+              x: r.E.slice(0, r.upto + 1),
+              y: r.E.slice(0, r.upto + 1).map(() => M),
+              colour: slotColour(r.slot),
+              size: 6,
+            })),
+            { name: 'root E*', x: [root], y: [M], colour: tk.fg, size: 9 },
+          ]),
+        ],
+        {
+          figure: fig,
+          aspect: 'equal',
+          x: { label: 'eccentric anomaly E', limits: [-Math.PI, 3 * Math.PI] },
+          y: { label: 'E − e sin E', limits: [-Math.PI - 1, 3 * Math.PI + 1] },
+        },
+      ),
+    [curve, shown, M, root, tk],
+  )
+  const buildErrors = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines(
+            shown.map((r) => ({
+              name: r.label,
+              x: r.errors.map((_, i) => i),
+              y: r.errors,
+              colour: slotColour(r.slot),
+              markers: true,
+            })),
+          ),
+        ],
+        {
+          figure: fig,
+          x: {
+            label: 'Newton step k',
+            limits: [0, Math.max(10, count - 1)],
+            format: (v) => (Number.isInteger(v) ? String(v) : ''),
+          },
+          y: { label: '|E_k − E*|', scale: 'log', limits: [FLOOR, 1e4] },
+        },
+      ),
+    [shown, count, tk],
+  )
+  const buildSweep = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [lines(STARTS.map((s, i) => ({ name: s.label, x: sweep.M, y: sweep.counts[i], colour: slotColour(s.slot) })))],
+        {
+          figure: fig,
+          x: { label: 'mean anomaly M', limits: [0, TAU] },
+          y: { label: `steps to converge (capped at ${CAP})`, scale: 'log', limits: [1, CAP] },
+        },
+      ),
+    [sweep, tk],
+  )
 
   return (
-    <Figure
+    <FigureFrame
       title="Newton's method on Kepler's equation"
-      state={state}
-      defaultSize="XL"
-      controls={<Player value={k} onChange={setK} count={count} label="Newton step" format={(i) => `k = ${i}`} />}
-      readouts={{
-        ...Object.fromEntries(
-          shown.map((r) => [
-            r.label,
-            <>
-              <Readout label="E_k" value={fmt(r.E[r.upto])} />
-              <Readout label="|E_k − E*|" value={fmt(Math.abs(r.E[r.upto] - root))} />
-              <Readout label="steps to converge" value={r.converged >= CAP ? `more than ${CAP}` : r.converged} />
-            </>,
-          ]),
-        ),
-        root: <Readout label="E* (radians)" value={fmt(root)} />,
-      }}
+      width="fill"
+      height="auto"
+      playback={playback}
+      controls={
+        <div className="flex w-full flex-col gap-3">
+          <NumberField
+            label="eccentricity e"
+            value={e}
+            onChange={(v) => set({ e: v })}
+            min={0}
+            max={0.99}
+            step={0.001}
+          />
+          <div className="flex flex-col gap-1">
+            <span className="text-xs text-muted-foreground">Newton step</span>
+            <Player controller={playback} stamp={(i) => `k = ${i}`} />
+          </div>
+        </div>
+      }
       caption="Left: the curve y = E − e sin E and the level y = M (drag the line to change M). Each Newton step runs up the vertical to the curve, then down its tangent to the level, from the start E₀ = M and from E₀ = π. Play to take the steps one at a time. Middle: the error of each iterate on a log scale; once close, the number of correct digits doubles every step. Right: the number of steps for every M at this eccentricity (drag the vertical line to choose M). At high eccentricity the curve is nearly flat near E = 0, so the first tangent from E₀ = M overshoots by many radians and the iterates wander before they settle; from E₀ = π the iterates fall monotonically onto the root."
     >
-      <Plots cols={3} widths={[1.3, 1, 1]}>
-        <Plot x={ex} y={ey}>
-          <Curve name="E − e sin E" x={curve.x} y={curve.y} emphasis />
-          {shown.map((r) => (
-            <Segments key={r.key} name={r.label} segments={r.segments} slot={r.slot} width={1.5} />
-          ))}
-          {shown.map((r) => (
-            <Points
-              key={r.key}
-              name={r.label}
-              x={r.E.slice(0, r.upto + 1)}
-              y={r.E.slice(0, r.upto + 1).map(() => M)}
-              slot={r.slot}
-              size={6}
-            />
-          ))}
-          <Points name="root E*" x={[root]} y={[M]} emphasis size={9} />
-          <Handle kind="y" at={M} label="M" onDrag={(v) => state.set('M', Math.min(TAU, Math.max(0, v)))} />
-        </Plot>
-        <Plot x={kx} y={ky}>
-          {shown.map((r) => (
-            <Curve key={r.key} name={r.label} x={r.errors.map((_, i) => i)} y={r.errors} slot={r.slot} showPoints />
-          ))}
-        </Plot>
-        <Plot x={mx} y={my}>
-          {STARTS.map((s, i) => (
-            <Curve key={s.key} name={s.label} x={sweep.M} y={sweep.counts[i]} slot={s.slot} />
-          ))}
-          <Handle kind="x" at={M} label="M" onDrag={(v) => state.set('M', Math.min(TAU, Math.max(0, v)))} />
-        </Plot>
-      </Plots>
-    </Figure>
+      <div className="flex flex-col gap-3">
+        <div className="grid items-start gap-3 lg:grid-cols-[1.3fr_1fr_1fr]">
+          <ResponsiveChart
+            className="min-w-0"
+            aspect={1.05}
+            narrowAspect={1.05}
+            build={buildNewton}
+            overlay={<DraggableLine axis="y" value={M} onChange={setM} min={0} max={TAU} label="M" />}
+          />
+          <ResponsiveChart className="min-w-0" aspect={0.8} narrowAspect={1.4} build={buildErrors} />
+          <ResponsiveChart
+            className="min-w-0"
+            aspect={0.8}
+            narrowAspect={1.4}
+            build={buildSweep}
+            overlay={<DraggableLine axis="x" value={M} onChange={setM} min={0} max={TAU} label="M" />}
+          />
+        </div>
+        <ReadoutGroups
+          groups={[
+            ...shown.map((r) => ({
+              title: r.label,
+              items: [
+                { label: 'E_k', value: fmt(r.E[r.upto]) },
+                { label: '|E_k − E*|', value: fmt(Math.abs(r.E[r.upto] - root)) },
+                { label: 'steps to converge', value: r.converged >= CAP ? `more than ${CAP}` : r.converged },
+              ],
+            })),
+            { title: 'root', items: [{ label: 'E* (radians)', value: fmt(root) }] },
+          ]}
+        />
+      </div>
+    </FigureFrame>
   )
 }

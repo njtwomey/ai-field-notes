@@ -2,25 +2,160 @@
 title: 'Contextual word embeddings'
 kind: concept
 summary: 'A contextual word embedding is the hidden state a language model computes for a word in a sentence, so a word gets a different vector in each context. ELMo took them from a bidirectional LSTM and BERT from a transformer; senses separate, and the vectors fill a narrow cone.'
-tags: [representation-learning, embeddings, nlp, language-models]
+tags: [representation-learning, embeddings, nlp, language-models, worked-example]
 aliases: ['ELMo', 'contextualised word embeddings', 'contextual embeddings']
 requires: [word-embeddings, masked-language-modelling]
-related: [encoder-only-transformers, effective-rank-and-representation-geometry, autoregressive-pretraining-as-representation-learning]
-references: []
-status: stub
-updated: 2026-10-17
+related:
+  [
+    encoder-only-transformers,
+    effective-rank-and-representation-geometry,
+    autoregressive-pretraining-as-representation-learning,
+    probing-classifiers,
+    sentence-embeddings,
+    subword-and-character-representations,
+  ]
+references: [mccann2017, peters2018, devlin2019, radford2019, ethayarajh2019, gao2019, tenney2019, skean2025]
+status: draft
+updated: 2026-12-05
 ---
 
+import { SenseSplit } from './SenseSplit'
+
 <Definition>
-To be written.
+A contextual word embedding is the vector a pretrained sequence model computes for one occurrence of a word, as a
+function of the whole sentence around it. For a sentence $w_1, \dots, w_T$ and an encoder with layers
+$\ell = 1, \dots, L$, the contextual embedding of the word at position $t$ is the hidden state
+$\hvec_t^{(\ell)} \in \reals^d$ of a chosen layer, or a weighted mix of several layers. The same word gets a different
+vector in each sentence.
 </Definition>
 
 ## Intuition
 
+A <NoteLink to="word-embeddings">static word embedding</NoteLink> gives "bank" one vector. Skip-gram trains that vector
+on every context "bank" appears in, so it ends up as a blend of the river sense and the money sense, weighted by how
+often each occurs. A downstream model that reads only this vector cannot tell which sense a sentence means.
+
+A <Gloss name="language-model">language model</Gloss> has to solve that problem to predict words. To fill the gap in
+"she sat on the \_\_\_ and watched the river", it must combine the words around the gap. Its hidden state at each
+position is therefore a summary of the word and its context. Taking that hidden state as the word's vector gives one
+vector per occurrence: "bank" near "river" lands in one region of the space, and "bank" near "loan" in another.
+
 ## Details
+
+### From static to contextual
+
+CoVe took the hidden states of the <Gloss name="lstm" /> encoder of a <Gloss name="machine-translation">machine
+translation</Gloss> model as word vectors. Adding them to static vectors improved sentiment analysis, question
+classification, entailment and <Gloss name="qa">question answering</Gloss> <Cite id="mccann2017" />.
+
+<Gloss name="elmo" /> trained two language models on unlabelled text: a forward <Gloss name="lstm" /> that predicts each
+word from the words before it, and a backward one that predicts it from the words after it. Each had 2 layers of 4096
+units projected to 512 dimensions, on top of a character <Gloss name="cnn" /> that builds the input vector of each word.
+For word $k$, the forward and backward states of layer $j$ are concatenated into $\hvec_{k,j}$, with $j = 0$ the
+character-built input vector. The vector passed to a task is a learned mix of the layers,
+
+$$
+\operatorname{ELMo}_k = \gamma \sum_{j=0}^{2} s_j \, \hvec_{k,j},
+$$
+
+where the weights $s_j$ are softmax-normalised and the scalar $\gamma$ rescales the whole vector. Both are learned for
+each task while the language model stays frozen <Cite id="peters2018" />. Adding ELMo to existing models improved the
+state of the art on six tasks, with relative error reductions of 6 to 20%. The layers held different information: the
+lower layer worked better for <Gloss name="pos-tagging">part-of-speech tagging</Gloss>, and the upper layer for word
+sense disambiguation <Cite id="peters2018" />.
+
+<Gloss name="bert" /> replaced the two one-directional LSTMs with a transformer encoder trained by
+<NoteLink to="masked-language-modelling">masked language modelling</NoteLink>. Every layer then sees the words on both
+sides of a position at once <Cite id="devlin2019" />. A decoder-only model such as <Gloss name="gpt-2" /> also produces
+contextual vectors, but each position sees only the words to its left <Cite id="radford2019" />
+(<NoteLink to="autoregressive-pretraining-as-representation-learning">autoregressive pretraining</NoteLink>).
+
+### Using the vectors
+
+A task uses contextual vectors in one of two ways. <NoteLink to="transfer-learning-and-fine-tuning">Feature
+extraction</NoteLink> freezes the model and feeds a chosen layer, or a mix as in ELMo, to a small task model.
+Fine-tuning trains the whole model on the task, so the vectors change too (<NoteLink to="transfer-learning">transfer
+learning</NoteLink>). <NoteLink to="probing-classifiers">Probing classifiers</NoteLink> use feature extraction to ask
+what each layer encodes. Probes on BERT found the information for part-of-speech tags, parsing, named entities, semantic
+roles and coreference concentrated in that order from lower to higher layers <Cite id="tenney2019" />. The last layer is
+not always the best one: across 32 text-embedding tasks, intermediate layers of language models often gave better
+representations than the final layer <Cite id="skean2025" />.
+
+### Geometry
+
+Ethayarajh measured how contextual the vectors of ELMo, BERT and GPT-2 are <Cite id="ethayarajh2019" />. Let
+$\hvec^{(\ell)}(s_1), \dots, \hvec^{(\ell)}(s_n)$ be the layer-$\ell$ vectors of one word $w$ in $n$ sentences.
+
+- **Self-similarity** is the mean cosine similarity between the word's vectors in different sentences. It is 1 for a
+  static embedding.
+- **Anisotropy** is the mean cosine similarity between the vectors of two randomly chosen words in random sentences. It
+  is near 0 when vectors point in all directions, and near 1 when they fill a narrow cone.
+- **Maximum explainable variance** is $\sigma_1^2 / \sum_i \sigma_i^2$, with $\sigma_i$ the singular values of the
+  $n \times d$ matrix of the word's vectors. It is the share of the word's vectors that a single vector can explain.
+
+The vectors were anisotropic in every layer of all three models, most of all in GPT-2's last layer, where two random
+words have a cosine similarity close to 1. After subtracting the anisotropy baseline, self-similarity fell in the upper
+layers, so upper layers produce the most context-specific vectors. In every layer of every model, a static vector
+explained on average less than 5% of the variance of a word's contextual vectors, after the same adjustment
+<Cite id="ethayarajh2019" />. Training by likelihood with tied input and output embeddings is one known cause of the
+narrow cone <Cite id="gao2019" />. The <NoteLink to="effective-rank-and-representation-geometry">geometry of
+representations</NoteLink> note measures the same effect by effective rank.
+
+### Senses in a small model
+
+The figure trains a small transformer encoder by masked language modelling on four topics. "bank" belongs to the river
+and money topics, and "bat" to the animal and sport topics. The sentences are unordered bags of six words, so the model
+has no position embeddings, and its layer 0 is exactly the static vector of each word. The left panel shows the vectors
+of one ambiguous word in 400 held-out sentences, and the right panel scores each layer.
+
+<SenseSplit />
+
+At layer 0, every "bank" has the same vector, and a probe for the sense can only guess the commoner one (0.56 of the
+held-out sentences). At the defaults (2 layers, width 16, 2 topic words per sentence, 300 steps), a nearest-centroid
+probe on layer 2 names the sense of every held-out "bank". Self-similarity there is 0.86, against 0.24 for two random
+words, so the vectors still share a large common part. With 0 training steps the probe already reaches 0.73 to 0.78 on
+layers 1 and 2, because attention with random weights still averages the context into each position. Training raises it
+to 1.00 on both layers. With 1 topic word per sentence, the sense is written in a single word, and the trained probe
+scores between 0.73 and 0.77 on layers 1 and 2.
 
 ## Worked example
 
+Take 2-dimensional static vectors $\evec_{\text{bank}} = (1, 0)$, $\evec_{\text{river}} = (0, 1)$ and
+$\evec_{\text{money}} = (0, -1)$. Take one attention layer with a residual connection: the output at a position is its
+own vector plus the attention-weighted average of the vectors in the sentence. Compare "river bank" with "money bank".
+
+1. **Uniform attention.** An untrained head spreads its weight evenly, $\tfrac12$ on each word. In "river bank", "bank"
+   becomes $(1, 0) + \tfrac12 (0, 1) + \tfrac12 (1, 0) = (1.5, 0.5)$. In "money bank" it becomes $(1.5, -0.5)$.
+2. **Self-similarity.** The cosine between the two vectors is
+   $(1.5^2 - 0.5^2) / (1.5^2 + 0.5^2) = 2 / 2.5 = 0.8$. The sign of the second coordinate already names the sense.
+3. **Trained attention.** Suppose training teaches the head to put weight 0.9 on the other word and 0.1 on "bank"
+   itself. In "river bank", "bank" becomes $(1, 0) + 0.9 (0, 1) + 0.1 (1, 0) = (1.1, 0.9)$. In "money bank" it becomes
+   $(1.1, -0.9)$.
+4. **Self-similarity again.** The cosine is now $(1.1^2 - 0.9^2) / (1.1^2 + 0.9^2) = 0.40 / 2.02 = 0.20$.
+
+The two occurrences moved apart because the head learned where the sense is written. The shared part $(1, 0)$, the
+static vector carried by the residual connection, keeps the two vectors in the same half of the space. That shared
+part is one source of the high self-similarity and anisotropy measured in large models.
+
 ## Assumptions
 
+- **The sense is written in the visible context.** A <NoteLink to="encoder-only-transformers">bidirectional
+  encoder</NoteLink> sees the whole input, a decoder-only model only the words to the left. A sense that depends on a
+  previous paragraph outside the input is invisible.
+- **One vector per token, not per word.** Pretrained models read
+  <NoteLink to="subword-and-character-representations">subword tokens</NoteLink>. A word split into several tokens gets
+  several vectors, which a user must pool, for example by their mean or by taking the first token.
+- **The layer matters.** Different layers carry different information, so a fixed choice such as "the last layer" is
+  an assumption to test on the task.
+
 ## Pitfalls
+
+- **Raw cosines mislead.** Because the vectors fill a narrow cone, two unrelated words can have a cosine of 0.9.
+  Compare a similarity against the anisotropy baseline of the same layer, or centre the vectors first.
+- **Mean-pooled sentence vectors inherit the cone.** Averaging contextual vectors over a sentence gives poor sentence
+  similarity without further training; <NoteLink to="sentence-embeddings">sentence embeddings</NoteLink> covers the fix.
+- **Probes can learn the task themselves.** A probe with enough capacity can decode a property the layer does not make
+  easy to read. <NoteLink to="probing-classifiers">Probing classifiers</NoteLink> covers control tasks and
+  description-length probes, which separate the two.
+- **Vectors are not comparable across models or layers.** Each layer has its own coordinates. A vector from one model
+  cannot be compared with one from another without an alignment.

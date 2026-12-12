@@ -1,34 +1,36 @@
 ---
 title: 'Transformers'
 kind: overview
-summary: 'Networks of self-attention and feed-forward blocks on a residual stream: the 2017 encoder-decoder, positional encodings from sinusoids to RoPE, encoder-only and decoder-only families, grouped-query attention, the modern decoder block, and training at scale.'
+summary: 'Networks of attention and feed-forward blocks on a residual stream: the 2017 encoder-decoder, positional encodings from sinusoids to RoPE, encoder and decoder families, cache-saving attention, the modern block with mixture-of-experts layers, training, and interpretability.'
 tags: [transformer, attention, deep-learning, overview]
 aliases: [transformer models, transformer networks]
 requires: [multi-head-attention, residual-connections, layer-normalisation]
-related: [recurrent-networks, efficient-and-state-space-sequence-models, large-language-models]
+related: [recurrent-networks, efficient-and-state-space-sequence-models, large-language-models, flash-attention, vision-transformer]
 references: [vaswani2017, jurafsky2025]
 status: draft
-updated: 2026-10-12
+updated: 2026-12-06
 ---
 
 <Definition>
-A **transformer** is a neural network that processes a set or sequence of tokens with a stack of identical blocks.
-Each block lets every token gather information from the others by self-attention, then transforms each token
-separately with a feed-forward layer; residual connections and normalisation wrap both. Order enters only through
-positional encodings, and masks decide which tokens may attend to which <Cite id="vaswani2017" />.
+A **transformer** is a neural network that processes a set or sequence of tokens with a stack of identical blocks. Each
+block lets every token gather information from the others by self-attention, then transforms each token separately with
+a feed-forward layer; residual connections and normalisation wrap both. Order enters only through positional encodings,
+and masks decide which tokens may attend to which <Cite id="vaswani2017" />.
 </Definition>
 
 ## What it is for
 
-Transformers replaced recurrent networks as the standard sequence model from 2017, because attention connects any two
-positions in one step and the whole sequence is processed in parallel during training. They are the architecture of
-<Gloss name="llm">large language models</Gloss>, of most <Gloss name="machine-translation">machine translation</Gloss>
-and speech recognition systems, and, through the vision transformer, of much of computer vision. Protein structure
-prediction, recommendation over interaction sequences, time-series forecasting and multimodal models use them too
-<Cite id="jurafsky2025" />.
+Transformers replaced <NoteLink to="recurrent-networks">recurrent networks</NoteLink> as the standard sequence model
+from 2017, because attention connects any two positions in one step and the whole sequence is processed in parallel
+during training. They are the architecture of <Gloss name="llm">large language models</Gloss>, of most
+<Gloss name="machine-translation">machine translation</Gloss> and <Gloss name="asr">speech recognition</Gloss> systems,
+and, through the vision transformer, of much of <NoteLink to="computer-vision">computer vision</NoteLink>.
+<NoteLink to="protein-structure-prediction">Protein structure prediction</NoteLink>, recommendation over interaction
+sequences, time-series forecasting and multimodal models use them too <Cite id="jurafsky2025" />.
 
-The 2017 design has been changed in almost every part since. This topic follows both: the original architecture, and
-the choices that have replaced its components in current models.
+The 2017 design has been changed in almost every part since. This topic follows both: the original architecture, and the
+choices that have replaced its components in current models. It also covers how such models are trained and how their
+internal computation is read.
 
 ## Main ideas
 
@@ -36,42 +38,87 @@ the choices that have replaced its components in current models.
 gives each query a softmax-weighted average of the values, with weights from query-key similarity, and multi-head
 attention runs several such averages in parallel. <NoteLink to="transformer">The original transformer</NoteLink>
 assembles these into an <Gloss name="seq2seq">encoder-decoder</Gloss> for translation; its subtopic covers
-<NoteLink to="scaled-dot-product-attention" />, <NoteLink to="multi-head-attention" />,
-<NoteLink to="causal-masking" />, cross-attention and a hand-computed forward pass.
+<NoteLink to="scaled-dot-product-attention">scaled dot-product attention</NoteLink>,
+<NoteLink to="multi-head-attention">multi-head attention</NoteLink>, <NoteLink to="causal-masking">causal
+masking</NoteLink>, <NoteLink to="encoder-decoder-cross-attention">cross-attention</NoteLink>, a
+<NoteLink to="transformer-layer-by-layer">forward pass computed by hand</NoteLink>, and attention read as
+<NoteLink to="attention-as-kernel-smoothing-and-associative-memory">kernel smoothing and associative memory</NoteLink>.
 
 **Position must be supplied.** Attention ignores order, so a transformer adds position explicitly.
 <NoteLink to="positional-encoding">Positional encodings</NoteLink> range from absolute vectors added to the input to
-relative schemes, the <Gloss name="rope">rotary position embedding (RoPE)</Gloss> and <Gloss name="alibi" />, and
-methods that extend a trained model to longer contexts.
+relative schemes that make each score depend on the offset between two tokens: learned key vectors, the
+<Gloss name="t5" /> score bias, the <Gloss name="rope">rotary position embedding (RoPE)</Gloss> and
+<Gloss name="alibi" />. A causal decoder can also infer position with no encoding at all.
+<NoteLink to="long-context-methods" /> rescale rotary frequencies so that a model trained on short inputs runs on longer
+ones.
 
 **Masking and stacking define the family.** An <NoteLink to="encoder-only-transformers">encoder-only model</NoteLink>
 sees the whole input and suits classification and embeddings; a <NoteLink to="decoder-only-transformers">decoder-only
-model</NoteLink> generates text; an encoder-decoder separates reading from writing.
-<NoteLink to="transformer-architecture-families" /> compares them and the objectives they train with.
+model</NoteLink> generates text; an encoder-decoder separates reading from writing, and a
+<NoteLink to="prefix-language-models-and-unified-models">prefix language model</NoteLink> mixes the two masks in one
+stack. <NoteLink to="transformer-architecture-families" /> compares them and the objectives they train with. The same
+sub-chapter covers the Perceiver, which attends from a small latent array to a large input, looped transformers that
+reuse one block for depth, and the circuit classes that bound what a fixed-depth transformer can compute.
+
+**Attention is redesigned around the cache.** A decoder stores the keys and values of every earlier token in the
+<Gloss name="kv-cache" />, and during generation reading this cache, not arithmetic, limits speed.
+<NoteLink to="attention-variants" /> covers the changes that follow from this. <Gloss name="gqa" /> shares key and value
+heads across query heads, and <Gloss name="mla" /> caches one compressed vector per token.
+<NoteLink to="paged-attention" /> stores the cache in fixed-size blocks, as virtual memory stores pages, so a server
+wastes less than one block per sequence. <NoteLink to="ring-attention" /> splits one long sequence across devices that
+pass key and value blocks around a ring. The sub-chapter also covers QK normalisation and logit soft-capping against
+runaway logits, attention sinks, and differential attention. <NoteLink to="flash-attention" /> in Part VIII computes
+exact attention in tiles that fit in on-chip memory and is the kernel most of these variants run on.
 
 **The block has been redesigned for scale.** Current decoders normalise before each sublayer with RMSNorm, rotate
-queries and keys by position, use gated feed-forward layers and drop biases and dropout; the
-<NoteLink to="modern-decoder-block" /> assembles these choices. <NoteLink to="attention-variants" /> shrink the
-key-value cache with grouped-query and latent attention, bound attention logits, and explain attention sinks.
+queries and keys by position, use gated feed-forward layers such as <Gloss name="swiglu" /> and drop biases and dropout;
+the <NoteLink to="modern-decoder-block">modern decoder block</NoteLink> assembles these choices. A
+<NoteLink to="mixture-of-experts">mixture-of-experts</NoteLink> layer replaces the feed-forward network by $N$ experts
+and a router that sends each token to $k$ of them, so parameters grow with $N$ while computation per token grows only
+with $k$. <NoteLink to="mixture-of-experts-routing-variants">Routing variants</NoteLink> trade load balance against
+dropped tokens and causality.
 
-**Large models need their own training and analysis tools.** <NoteLink to="training-and-analysis-of-transformers" />
-covers loss spikes and their fixes, hyperparameter transfer across widths, and the residual stream view used to
-interpret what heads compute.
+**Training large transformers has its own recipe.** <NoteLink to="training-and-analysis-of-transformers" /> counts the
+parameters and FLOPs of a given shape, sets out AdamW with warmup and cosine or warmup-stable-decay schedules, traces
+loss spikes to growing attention and output logits, and transfers hyperparameters from narrow to wide models by the
+<NoteLink to="maximal-update-parameterisation">maximal update parameterisation</NoteLink>.
+
+**The computation inside can be read and tested.** <NoteLink to="interpreting-transformers" /> treats the residual
+stream as a shared channel that every head and feed-forward layer reads from and writes to. It reads predictions at each
+depth with the <NoteLink to="logit-lens">logit lens</NoteLink>, recovers features stored in superposition with
+<NoteLink to="sparse-autoencoders-for-interpretability">sparse autoencoders</NoteLink>, explains copying from context by
+<NoteLink to="induction-heads-and-circuits">induction heads</NoteLink>, and checks each explanation by
+<NoteLink to="activation-patching">activation patching</NoteLink>,
+<NoteLink to="activation-steering">steering</NoteLink> and <NoteLink to="circuit-tracing-with-transcoders">circuit
+tracing</NoteLink>.
 
 ## How the notes fit together
 
 Start with <NoteLink to="transformer">the original transformer</NoteLink> and its component notes, which every other
 subtopic assumes. Then read <NoteLink to="positional-encoding">positional encodings</NoteLink> and
-<NoteLink to="transformer-architecture-families" />, in either order. The modern-design subtopics come next: the
-<NoteLink to="modern-decoder-block" /> and <NoteLink to="attention-variants" />, which refer to each other.
-<NoteLink to="training-and-analysis-of-transformers" /> comes last.
+<NoteLink to="transformer-architecture-families" />, in either order.
+
+- <NoteLink to="attention-variants" /> and the <NoteLink to="modern-decoder-block">modern decoder block</NoteLink>
+  describe current decoders and refer to each other; the modern block takes grouped-query attention from the first.
+- <NoteLink to="training-and-analysis-of-transformers">Training transformers</NoteLink> assumes the modern block, since
+  its stability fixes act on attention logits and normalisation.
+- <NoteLink to="interpreting-transformers" /> comes last. It needs multi-head attention and the layout of a decoder-only
+  model, including its embeddings and output head.
 
 ## Prerequisites and next steps
 
-The topic assumes <NoteLink to="residual-connections" />, <NoteLink to="layer-normalisation" /> and the
-<NoteLink to="softmax-and-log-sum-exp">softmax</NoteLink>. <NoteLink to="bahdanau-attention" /> in
-<NoteLink to="recurrent-networks" /> is the direct ancestor of transformer attention.
-<NoteLink to="efficient-and-state-space-sequence-models" /> reduce the <NoteLink to="efficient-attention">quadratic cost
-of attention</NoteLink> in sequence length, and <NoteLink to="large-language-models" /> covers how decoder-only
-transformers are trained, adapted and used. The <NoteLink to="vision-transformer" /> in Part VII applies the
-architecture to images.
+The topic assumes <NoteLink to="residual-connections">residual connections</NoteLink>,
+<NoteLink to="layer-normalisation">layer normalisation</NoteLink> and the
+<NoteLink to="softmax-and-log-sum-exp">softmax</NoteLink>. <NoteLink to="bahdanau-attention" />, in
+<NoteLink to="sequence-to-sequence-learning">sequence-to-sequence learning</NoteLink>, is the direct ancestor of
+transformer attention.
+
+<NoteLink to="efficient-and-state-space-sequence-models" /> replace or thin out attention to escape its cost of $O(n^2)$
+in sequence length $n$: sparse and linear <NoteLink to="efficient-attention">efficient attention</NoteLink>, linear
+recurrences, state-space layers such as <Gloss name="mamba" />, and <NoteLink to="hybrid-sequence-models">hybrid
+models</NoteLink> that keep a few attention layers for exact recall. <NoteLink to="large-language-models" /> covers how
+decoder-only transformers are pretrained, adapted, aligned and used. Serving and training them across many devices is in
+<NoteLink to="batching-and-serving-throughput">batching and serving throughput</NoteLink> and
+<NoteLink to="training-at-scale">training at scale</NoteLink> in Part VIII. The <NoteLink to="vision-transformer">vision
+transformer</NoteLink> in Part VII applies the architecture to image patches, and
+<NoteLink to="diffusion-transformers">diffusion transformers</NoteLink> use it as the denoiser of an image generator.

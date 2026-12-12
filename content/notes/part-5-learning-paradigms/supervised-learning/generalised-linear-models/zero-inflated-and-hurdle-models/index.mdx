@@ -2,25 +2,172 @@
 title: 'Zero-inflated and hurdle count models'
 kind: concept
 summary: 'Counts with more zeros than a Poisson or negative binomial predicts are modelled as a mixture of structural zeros and a count distribution (zero-inflated), or as a binary model of zero against positive followed by a zero-truncated count (hurdle).'
-tags: [generalised-linear-models, count-data]
+tags: [generalised-linear-models, count-data, worked-example]
 aliases: ['zero-inflated Poisson', 'ZIP model', 'zero-inflated negative binomial', 'ZINB', 'hurdle model', 'two-part model']
 requires: [poisson-regression, negative-binomial-and-overdispersion, expectation-maximisation]
-related: [gamma-and-tweedie-regression]
-references: []
-status: stub
-updated: 2026-10-17
+related: [gamma-and-tweedie-regression, logistic-regression, poisson-distribution, deviance-and-generalised-linear-model-diagnostics, zero-inflated-learner-models, akaike-information-criterion]
+references: [lambert1992, mullahy1986, zeileis2008, cameron2013, wilson2015vuong]
+status: draft
+updated: 2026-12-11
 ---
 
+import { ExcessZeros } from './ExcessZeros'
+
 <Definition>
-To be written.
+A **zero-inflated** count model gives each observation a probability $\pi_i$ of being a **structural zero** and
+otherwise draws it from a count distribution $f(\cdot\,; \mu_i)$, such as the Poisson or negative binomial:
+
+$$
+P(y_i = 0) = \pi_i + (1 - \pi_i) f(0; \mu_i), \qquad P(y_i = k) = (1 - \pi_i) f(k; \mu_i), \quad k \ge 1.
+$$
+
+A **hurdle** model gives $P(y_i = 0) = \pi_i$ directly and draws the positive counts from the zero-truncated
+distribution, $P(y_i = k) = (1 - \pi_i)\, f(k; \mu_i)/(1 - f(0; \mu_i))$ for $k \ge 1$. In both, the mean of the count
+part follows $\log\mu_i = \xvec_i^\top\betavec$ and the zero part follows a <NoteLink to="logistic-regression">logistic
+regression</NoteLink> $\operatorname{logit}\pi_i = \zvec_i^\top\gammavec$ on features $\zvec_i$, which may differ from
+$\xvec_i$ <Cite id="lambert1992" />.
 </Definition>
 
 ## Intuition
 
+Count the doctor visits of a population over a year. Some people never visit whatever their health, because they have no
+access to a doctor; their zeros are structural. Everyone else visits a Poisson number of times, and some of them visit
+zero times by chance. The zero-inflated model mixes the two groups, and a zero can come from either. A hurdle model
+tells a different story: each person first decides whether to visit at all, and only those who cross that hurdle
+generate a count, which is then at least 1 <Cite id="mullahy1986" />.
+
+A <NoteLink to="poisson-regression">Poisson</NoteLink> model ties the share of zeros to the mean: at mean $\mu$ it is
+$e^{-\mu}$, so counts with mean 3 should be zero 5% of the time. Data with mean 3 and 40% zeros cannot be Poisson. The
+<NoteLink to="negative-binomial-and-overdispersion">negative binomial</NoteLink> can put more mass at zero, but only by
+widening the whole distribution, which also fattens its right tail. Zero-inflated and hurdle models add zeros without
+changing the shape of the positive counts.
+
+<ExcessZeros />
+
 ## Details
+
+### Zero-inflated models
+
+With constant $\pi$ and a Poisson count part, the zero-inflated Poisson (ZIP) distribution has
+
+$$
+\expect[y] = (1 - \pi)\mu, \qquad \var(y) = (1 - \pi)\mu(1 + \pi\mu).
+$$
+
+The variance exceeds the mean whenever $\pi > 0$, so a ZIP model is overdispersed relative to a Poisson with the same
+mean. The extra variance comes entirely from the zeros, which is what distinguishes it from the negative binomial,
+whose extra variance $\alpha\mu^2$ spreads over all counts. Replacing the Poisson by a negative binomial gives the
+zero-inflated negative binomial (ZINB), for data with excess zeros and overdispersed positive counts.
+
+<Derivation title="Mean and variance of the zero-inflated Poisson">
+Let $s \sim \Bern(1 - \pi)$ and $c \sim \Poisson(\mu)$ independently, and $y = sc$. Then
+$\expect[y] = \expect[s]\expect[c] = (1 - \pi)\mu$. Since $s^2 = s$,
+$\expect[y^2] = \expect[s]\expect[c^2] = (1 - \pi)(\mu + \mu^2)$, and
+$\var(y) = (1 - \pi)(\mu + \mu^2) - (1 - \pi)^2\mu^2 = (1 - \pi)\mu(1 + \pi\mu)$.
+</Derivation>
+
+### Fitting by expectation-maximisation
+
+The zero-inflated likelihood is a two-component mixture, and
+<NoteLink to="expectation-maximisation">expectation-maximisation</NoteLink> (EM) fits it by treating the component as
+missing data. Let $u_i = 1$ when observation $i$ is a structural zero. If the $u_i$ were known, the complete-data
+log-likelihood would split into two separate generalised linear models:
+
+$$
+\sum_{i=1}^n \brack{u_i\log\pi_i + (1 - u_i)\log(1 - \pi_i)} + \sum_{i=1}^n (1 - u_i)\log f(y_i; \mu_i).
+$$
+
+- **E-step.** A positive count cannot be structural, so its $u_i$ is 0. For a zero, Bayes' rule gives the probability
+  that it is structural, $\tau_i = \pi_i/(\pi_i + (1 - \pi_i)f(0; \mu_i))$, evaluated at the current parameters.
+- **M-step.** Replace $u_i$ by $\tau_i$. The first sum is a logistic regression of the fractional responses $\tau_i$
+  on $\zvec_i$. The second is a Poisson (or negative binomial) regression of $y_i$ on $\xvec_i$ with weights
+  $1 - \tau_i$. Both are weighted <Gloss name="glm" /> fits by <Gloss name="irls" />.
+
+Each iteration cannot decrease the observed-data likelihood <Cite id="lambert1992" />. EM is slow near the optimum, and
+software usually maximises the log-likelihood directly by Newton or quasi-Newton steps from a starting value that EM or
+separate fits provide <Cite id="zeileis2008" />. The figure fits by Newton steps.
+
+### Hurdle models
+
+The hurdle log-likelihood separates into a part that depends only on $\gammavec$ and a part that depends only on
+$\betavec$:
+
+$$
+\sum_{y_i = 0}\log\pi_i + \sum_{y_i > 0}\log(1 - \pi_i) + \sum_{y_i > 0}\log\frac{f(y_i; \mu_i)}{1 - f(0; \mu_i)}.
+$$
+
+The first two sums are a logistic regression of the indicator $\indicator[y_i = 0]$ on $\zvec_i$, using every
+observation. The third is a zero-truncated count regression on the positive observations only. The two parts are
+fitted separately, need no EM, and their coefficients answer separate questions: what makes a count positive, and how
+large it is once positive. A zero-truncated Poisson with parameter $\mu$ has mean $\mu/(1 - e^{-\mu})$.
+
+Unlike a zero-inflated model, a hurdle model can also give fewer zeros than the count distribution would, because
+$\pi_i$ is free in $(0, 1)$ rather than bounded below by $f(0; \mu_i)$. Insurance pricing uses the same two-part
+structure for claim amounts, with a gamma severity model in place of the truncated count; see
+<NoteLink to="gamma-and-tweedie-regression">gamma and Tweedie regression</NoteLink>.
+
+### When the two models coincide
+
+Without features in either part, the zero-inflated Poisson and the hurdle Poisson are the same family. Write
+$q = \pi + (1 - \pi)e^{-\mu}$ for the ZIP probability of zero. Then
+$P(y = k) = (1 - q)\,\mu^k e^{-\mu}/(k!\,(1 - e^{-\mu}))$ for $k \ge 1$, which is the hurdle form with zero probability
+$q$. The map from $(\pi, \mu)$ to $(q, \mu)$ is one-to-one whenever $q \ge e^{-\mu}$, so both maximum-likelihood fits
+set $\hat q$ to the observed share of zeros and choose $\hat\mu$ so that the truncated mean $\hat\mu/(1 - e^{-\hat\mu})$
+equals the mean of the positive counts. With features the two differ: the ZIP zero probability
+$\pi_i + (1 - \pi_i)e^{-\mu_i}$ depends on $\xvec_i$ through the count part as well, while the hurdle zero probability
+depends only on $\zvec_i$.
 
 ## Worked example
 
+Ten counts are $0, 0, 0, 0, 0, 1, 2, 2, 3, 5$: five zeros, total 13, mean $\bar y = 1.3$. No features enter, so every
+model has constant parameters.
+
+1. **Poisson.** The fit is $\hat\mu = \bar y = 1.3$. It expects $10e^{-1.3} = 2.73$ zeros against 5 observed, and its
+   log-likelihood is $-17.55$.
+2. **First EM step for the ZIP model.** Start at $\pi = 0.5$ and $\mu = 1$. The E-step gives each zero the structural
+   probability $\tau = 0.5/(0.5 + 0.5e^{-1}) = 0.731$. The M-step sets $\pi = 5 \times 0.731/10 = 0.366$ and
+   $\mu = 13/(10 - 5 \times 0.731) = 2.049$, the mean of the counts weighted by $1 - \tau_i$.
+3. **Further steps.** The next two iterations give $(\pi, \mu) = (0.409, 2.198)$ and $(0.431, 2.284)$. EM converges to
+   $\hat\pi = 0.447$ and $\hat\mu = 2.353$.
+4. **Check the fit.** The fitted share of zeros is $0.447 + 0.553e^{-2.353} = 0.500$, the observed share. The fitted
+   mean is $0.553 \times 2.353 = 1.300 = \bar y$. The fitted variance is $1.300 \times (1 + 0.447 \times 2.353) = 2.67$,
+   against a sample variance of 2.90 and the Poisson's 1.30.
+5. **Hurdle.** The binary part gives $\hat\pi = 5/10 = 0.5$. The truncated part solves
+   $\mu/(1 - e^{-\mu}) = 13/5 = 2.6$, which gives $\hat\mu = 2.353$, the ZIP value, as the previous section predicts.
+6. **Test.** The ZIP log-likelihood is $-15.04$, so the likelihood-ratio statistic against the Poisson is
+   $2(17.55 - 15.04) = 5.03$. The null $\pi = 0$ lies on the boundary of the parameter space, so the statistic follows
+   an equal mixture of a point mass at 0 and $\ChiSq_1$, and the p-value is half the $\ChiSq_1$ tail, 0.012.
+
+The figure repeats the comparison with a feature. At its defaults, 300 rows have 124 zeros, 95 of them structural. The
+Poisson regression expects 79 zeros, the negative binomial 111, the ZIP model 126 and the hurdle model 124. The AIC is
+1097 for the Poisson, 1020 for the negative binomial, 948 for the ZIP and 950 for the hurdle model, and the ZIP estimate
+of the structural share is $\hat\pi = 0.29$ against a true 0.3.
+
 ## Assumptions
 
+- Counts are independent given the features.
+- The positive counts follow the chosen distribution: a Poisson count part assumes no overdispersion beyond the zeros.
+  If the positive counts are overdispersed too, use the negative binomial version.
+- Zero-inflated models assume that structural and sampling zeros are distinct processes and that the zero part is a
+  logistic regression on the chosen features $\zvec_i$.
+
 ## Pitfalls
+
+- **Overdispersion mistaken for zero inflation.** A negative binomial also predicts more zeros than a Poisson. Compare
+  the expected number of zeros, $\sum_i \hat P(y_i = 0)$, with the observed number under the negative binomial before
+  adding a zero part, and compare the ZINB against the negative binomial, not only the ZIP against the Poisson.
+- **The Vuong test.** The Vuong test for non-nested models is often used to choose between a Poisson and a ZIP model.
+  The Poisson is the ZIP model at $\pi = 0$, on the boundary, so the models are nested and the Vuong test does not
+  apply <Cite id="wilson2015vuong" />. Use the boundary-corrected likelihood-ratio test of the worked example, or an
+  information criterion such as the <NoteLink to="akaike-information-criterion">AIC</NoteLink>.
+- **What the Poisson fit still gets right.** With a constant $\pi$, the ZIP mean $(1 - \pi)e^{\xvec^\top\betavec}$ is
+  still log-linear, so a Poisson regression estimates the slopes consistently and only shifts the intercept by
+  $\log(1 - \pi)$. Its <NoteLink to="standard-error">standard errors</NoteLink> are too small, because the variance
+  exceeds the mean. A zero part that depends on the features breaks the log-linear mean, and then the Poisson slopes are
+  biased too.
+- **Interpreting the parts.** In a ZIP model, $\betavec$ describes the counts of units that are not structural zeros,
+  not the population mean. A feature can lower the structural-zero probability and raise the count rate at the same
+  time; the overall effect on $\expect[y \mid \xvec]$ needs both parts.
+- **Identification.** When a feature drives both $\pi_i$ and $\mu_i$ and the data have few positive counts, the two
+  parts trade off and the standard errors of $\gammavec$ become large. Keep the zero part small unless the data say
+  otherwise.

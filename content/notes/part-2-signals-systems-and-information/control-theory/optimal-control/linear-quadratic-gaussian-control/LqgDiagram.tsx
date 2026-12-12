@@ -1,5 +1,6 @@
-import { Diagram, Figure } from 'aifn-render'
-import type { DiagramSpec } from 'aifn-render'
+import { FigureFrame } from 'omai-render/react'
+import { Diagram } from '@/components/diagram/Diagram'
+import type { DiagramSpec } from '@/components/diagram/types'
 
 const spec: DiagramSpec = {
   nodes: [
@@ -58,7 +59,10 @@ const spec: DiagramSpec = {
 /** The LQG controller as a Kalman filter followed by an LQR gain. */
 export function LqgDiagram() {
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
+      exportFormats={[]}
       title="The LQG controller"
       caption="The Kalman filter turns the noisy measurements and the past inputs into the state estimate. The LQR gain acts on the estimate as if it were the true state. The filter is designed from the noise covariances W and V alone, and the gain from the cost weights Q and R alone: this is the separation theorem."
     >
@@ -66,6 +70,6 @@ export function LqgDiagram() {
         spec={spec}
         ariaLabel="A plant with process noise produces a state, measured through C with sensor noise; a Kalman filter estimates the state from the measurements and past inputs, and an LQR gain maps the estimate to the next input"
       />
-    </Figure>
+    </FigureFrame>
   )
 }

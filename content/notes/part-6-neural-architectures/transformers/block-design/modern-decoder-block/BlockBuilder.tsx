@@ -1,5 +1,8 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, int, Plot, Readout, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { Choice, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { fitRange, plotAspect, useHeldRange } from '../../_shared/figure'
 
 // Llama 2 7B dimensions: width, heads, head size, layers.
 const D = 4096
@@ -50,33 +53,30 @@ const millions = (v: number) => `${(v / 1e6).toFixed(v < 1e6 ? 3 : 1)} M`
 const CONTEXTS = Array.from({ length: 64 }, (_, i) => 512 * (i + 1))
 
 type Key = keyof Config
-const CONTROLS: { key: Key; label: string; options: { value: string; label: string }[] }[] = [
-  {
-    key: 'placement',
+type Option<K extends Key> = { value: Config[K]; label: string }
+const CONTROLS: { [K in Key]: { label: string; options: Option<K>[] } } = {
+  placement: {
     label: 'normalisation placement',
     options: [
       { value: 'post', label: 'post (2017)' },
       { value: 'pre', label: 'pre' },
     ],
   },
-  {
-    key: 'norm',
+  norm: {
     label: 'normalisation',
     options: [
       { value: 'ln', label: 'LayerNorm (2017)' },
       { value: 'rms', label: 'RMSNorm' },
     ],
   },
-  {
-    key: 'ffn',
+  ffn: {
     label: 'feed-forward',
     options: [
       { value: 'relu', label: 'ReLU, 4d (2017)' },
       { value: 'swiglu', label: 'SwiGLU, 11008' },
     ],
   },
-  {
-    key: 'attn',
+  attn: {
     label: 'key-value heads',
     options: [
       { value: 'mha', label: '32, MHA (2017)' },
@@ -84,50 +84,47 @@ const CONTROLS: { key: Key; label: string; options: { value: string; label: stri
       { value: 'mqa', label: '1, MQA' },
     ],
   },
-  {
-    key: 'position',
+  position: {
     label: 'position',
     options: [
       { value: 'sinusoidal', label: 'sinusoidal (2017)' },
       { value: 'rope', label: 'RoPE' },
     ],
   },
-  {
-    key: 'bias',
+  bias: {
     label: 'biases',
     options: [
       { value: 'yes', label: 'yes (2017)' },
       { value: 'no', label: 'no' },
     ],
   },
+}
+
+type Metric = 'flops' | 'kv'
+const METRICS: { value: Metric; label: string }[] = [
+  { value: 'kv', label: 'KV cache, GiB' },
+  { value: 'flops', label: 'GFLOPs per token' },
 ]
 
-/** The choice field for one component, starting from the modern choice. */
-function component<K extends Key>(key: K) {
-  const c = CONTROLS.find((x) => x.key === key)!
-  return choice<Config[K]>(c.options as { value: Config[K]; label: string }[], MODERN[key], { label: c.label })
+/** The choice field for one component. */
+function ComponentChoice<K extends Key>({
+  part,
+  value,
+  onChange,
+}: {
+  part: K
+  value: Config[K]
+  onChange: (v: Config[K]) => void
+}) {
+  const c = CONTROLS[part]
+  return <Choice label={c.label} value={value} options={c.options} onChange={onChange} />
 }
 
 /** Toggle each component of a d = 4096 decoder block between the 2017 choice and the modern one. */
 export function BlockBuilder() {
-  const state = useFigureState({
-    placement: component('placement'),
-    norm: component('norm'),
-    ffn: component('ffn'),
-    attn: component('attn'),
-    position: component('position'),
-    bias: component('bias'),
-    n: int(4096, { min: 512, max: 32768, step: 512, label: 'context n (tokens)', format: (v) => v.toFixed(0) }),
-    metric: choice<'flops' | 'kv'>(
-      [
-        { value: 'kv', label: 'KV cache, GiB' },
-        { value: 'flops', label: 'GFLOPs per token' },
-      ],
-      'kv',
-      { label: 'plot' },
-    ),
-  })
-  const { placement, norm, ffn, attn, position, bias } = state
+  const tk = useTokens()
+  const { values, set } = useParams({ ...MODERN, n: 4096, metric: 'kv' as Metric })
+  const { placement, norm, ffn, attn, position, bias, n, metric } = values
   const config: Config = useMemo(
     () => ({ placement, norm, ffn, attn, position, bias }),
     [placement, norm, ffn, attn, position, bias],
@@ -137,18 +134,12 @@ export function BlockBuilder() {
 
   const series = useMemo(() => {
     const value = (c: Config, ctx: number) =>
-      state.metric === 'kv' ? (kvBytes(c) * ctx) / 2 ** 30 : (LAYERS * flops(c, ctx)) / 1e9
-    return [
-      {
-        name: '2017 choices',
-        x: CONTEXTS,
-        y: CONTEXTS.map((ctx) => value(ORIGINAL, ctx)),
-        dashed: true,
-        slot: 1,
-      },
-      { name: 'current selection', x: CONTEXTS, y: CONTEXTS.map((ctx) => value(config, ctx)), slot: 0 },
-    ] as const
-  }, [config, state.metric])
+      metric === 'kv' ? (kvBytes(c) * ctx) / 2 ** 30 : (LAYERS * flops(c, ctx)) / 1e9
+    return {
+      original: CONTEXTS.map((ctx) => value(ORIGINAL, ctx)),
+      selected: CONTEXTS.map((ctx) => value(config, ctx)),
+    }
+  }, [config, metric])
 
   const rows: [string, number, number, string][] = [
     ['attention projections', o.attention, p.attention, `${kvHeads(config)} key-value heads of size ${DH}`],
@@ -168,31 +159,62 @@ export function BlockBuilder() {
     ['position', 0, 0, config.position === 'rope' ? 'rotates q and k in every layer' : 'added once to the input'],
   ]
 
-  const xAxis = useAxis({ label: 'context length n', hold: 'union' })
-  const yAxis = useAxis({
-    label: state.metric === 'kv' ? 'KV cache per sequence (GiB)' : 'GFLOPs per new token',
-    hold: 'union',
-  })
+  const xRange = useHeldRange(fitRange(CONTEXTS))
+  const yRange = useHeldRange(fitRange([...series.original, ...series.selected]), metric)
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: '2017 choices', x: CONTEXTS, y: series.original, dash: 'dashed', colour: tk.tab1 },
+            { name: 'current selection', x: CONTEXTS, y: series.selected, colour: tk.tab0 },
+          ]),
+        ],
+        {
+          figure: fig,
+          x: { label: 'context length n', limits: xRange },
+          y: { label: metric === 'kv' ? 'KV cache per sequence (GiB)' : 'GFLOPs per new token', limits: yRange },
+        },
+      ),
+    [series, metric, xRange, yRange, tk],
+  )
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Decoder block builder"
-      state={state}
       caption="A decoder block with width d = 4096, 32 query heads of size 128 and 32 layers, the dimensions of Llama 2 7B (which keeps 32 key-value heads; Llama 3 8B uses 8). Each control switches one component between the 2017 choice and the modern one. Parameters are per block. FLOPs count two per weight in the matrix products plus 4nd for the scores and the weighted sum of values when the new token attends to n earlier tokens; normalisations, activations and rotations are elementwise and not counted. The KV cache stores one key and one value vector per key-value head per layer at 2 bytes per number. Placement and position change no count: their effects are on training stability and on how position enters."
-      readouts={
+      controls={
         <>
-          <Readout label="parameters per block" value={millions(p.total)} />
-          <Readout label="GFLOPs per token (32 blocks)" value={((LAYERS * flops(config, state.n)) / 1e9).toFixed(2)} />
-          <Readout label="KV cache per token" value={`${(kvBytes(config) / 1024).toFixed(0)} KiB`} />
-          <Readout label="KV cache at n" value={`${((kvBytes(config) * state.n) / 2 ** 30).toFixed(2)} GiB`} />
-          <Readout label="warmup" value={config.placement === 'post' ? 'required' : 'optional'} />
+          <ComponentChoice part="placement" value={placement} onChange={(v) => set({ placement: v })} />
+          <ComponentChoice part="norm" value={norm} onChange={(v) => set({ norm: v })} />
+          <ComponentChoice part="ffn" value={ffn} onChange={(v) => set({ ffn: v })} />
+          <ComponentChoice part="attn" value={attn} onChange={(v) => set({ attn: v })} />
+          <ComponentChoice part="position" value={position} onChange={(v) => set({ position: v })} />
+          <ComponentChoice part="bias" value={bias} onChange={(v) => set({ bias: v })} />
+          <NumberField
+            label="context n (tokens)"
+            value={n}
+            onChange={(v) => set({ n: v })}
+            min={512}
+            max={32768}
+            step={512}
+            integer
+            format={(v) => v.toFixed(0)}
+          />
+          <Choice label="plot" value={metric} options={METRICS} onChange={(v) => set({ metric: v })} />
         </>
       }
+      readouts={[
+        { label: 'parameters per block', value: millions(p.total) },
+        { label: 'GFLOPs per token (32 blocks)', value: ((LAYERS * flops(config, n)) / 1e9).toFixed(2) },
+        { label: 'KV cache per token', value: `${(kvBytes(config) / 1024).toFixed(0)} KiB` },
+        { label: 'KV cache at n', value: `${((kvBytes(config) * n) / 2 ** 30).toFixed(2)} GiB` },
+        { label: 'warmup', value: config.placement === 'post' ? 'required' : 'optional' },
+      ]}
     >
       <div className="flex flex-col gap-4">
-        <Plot x={xAxis} y={yAxis} height={260}>
-          <Curve {...series[0]} />
-          <Curve {...series[1]} />
-        </Plot>
+        <ResponsiveChart aspect={plotAspect(260)} narrowAspect={1.4} build={build} />
         <div className="overflow-x-auto">
           <table className="w-full text-xs">
             <thead className="text-muted-foreground">
@@ -222,6 +244,6 @@ export function BlockBuilder() {
           </table>
         </div>
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

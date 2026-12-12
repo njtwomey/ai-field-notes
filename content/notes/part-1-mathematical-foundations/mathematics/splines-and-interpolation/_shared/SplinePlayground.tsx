@@ -1,24 +1,22 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from 'aifn-render/ui/select'
+import { cartesian, type Curve, type Layer, lines, points as pointLayer } from 'omai-render/charts'
+import { extentOf, type Figure, niceRange, padRange, type Range, unionRange } from 'omai-render/figure'
 import {
-  Button,
-  choice,
-  Figure,
-  formatNumber,
-  Handle,
-  int,
-  Plot,
-  Readout,
-  Segments,
-  seriesLayers,
-  setting,
-  Slider,
-  slider,
-  useAxis,
-  useFigureState,
-  type Segment,
-  type SeriesSpec,
-} from 'aifn-render'
+  Choice,
+  DraggableLine,
+  DraggablePoints,
+  FigureFrame,
+  inBox,
+  NumberField,
+  ResponsiveChart,
+  Select,
+  Toggle,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import type { Point2 } from 'omai-engine/numerics/geometry'
+import { Button } from '@/components/ui/button'
 import {
   bendingEnergy,
   buildCurve,
@@ -152,14 +150,62 @@ export type SplinePlaygroundProps = {
   yRange?: [number, number]
 }
 
-/** Types with knot vectors, and types drawn with a construction (de Casteljau, de Boor) at t. */
-const KNOTTED = new Set<unknown>(['bspline', 'nurbs'])
+/** Types drawn with a construction (de Casteljau, de Boor) at t. */
 const CONSTRUCTED = new Set<unknown>(['bezier', 'bspline', 'nurbs'])
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), hi)
 const MIN_POINTS = 3
 const BASIS_RANGE: [number, number] = [-0.1, 1.05]
 const MAX_POINTS = 16
+
+const END_OPTIONS = [
+  { value: 'natural' as const, label: 'natural' },
+  { value: 'clamped' as const, label: 'clamped' },
+  { value: 'not-a-knot' as const, label: 'not-a-knot' },
+  { value: 'periodic' as const, label: 'periodic' },
+]
+const ALPHA_OPTIONS = [
+  { value: '0' as const, label: 'uniform' },
+  { value: '0.5' as const, label: 'centripetal' },
+  { value: '1' as const, label: 'chordal' },
+]
+const KNOT_OPTIONS = [
+  { value: 'open' as const, label: 'open uniform' },
+  { value: 'uniform' as const, label: 'uniform' },
+]
+const LOWER_OPTIONS = [
+  { value: 'derivatives' as const, label: 'first and second derivatives' },
+  { value: 'curvature' as const, label: 'curvature' },
+]
+
+/** An axis range that only grows while `key` stays the same (a held, union-of-fits range), and starts again when it changes. */
+function useHeldRange(fit: Range, key: string): Range {
+  const [held, setHeld] = useState<{ key: string; range: Range }>({ key, range: fit })
+  const next = held.key === key ? (unionRange([held.range, fit]) ?? fit) : fit
+  if (held.key !== key || next[0] !== held.range[0] || next[1] !== held.range[1]) setHeld({ key, range: next })
+  return next
+}
+
+/** Curves as one layer, or nothing when there are none. */
+const curveLayer = (curves: Curve[]): Layer[] => (curves.length > 0 ? [lines(curves)] : [])
+
+type Knobs = {
+  type: SplineType
+  end: EndCondition
+  alpha: Alpha
+  tension: number
+  degree: number
+  knotMode: 'open' | 'uniform'
+  logLambda: number
+  t: number
+  polygon: boolean
+  comb: boolean
+  construction: boolean
+  osculating: boolean
+  lowerOn: boolean
+  lower: Lower
+  overlayOn: boolean
+}
 
 /**
  * A spline playground: draggable points, every common spline type, the basis functions below the curve, and
@@ -193,66 +239,25 @@ export function SplinePlayground({
   yRange = [0, 6],
 }: SplinePlaygroundProps) {
   const offered = types.filter((ty) => ALL_TYPES.includes(ty))
-  const state = useFigureState({
-    type: choice<SplineType>(
-      offered.map((ty) => ({ value: ty, label: LABELS[ty] })),
-      initialType,
-      { label: 'Spline type', when: () => offered.length > 1 },
-    ),
-    end: choice<EndCondition>(
-      [
-        { value: 'natural', label: 'natural' },
-        { value: 'clamped', label: 'clamped' },
-        { value: 'not-a-knot', label: 'not-a-knot' },
-        { value: 'periodic', label: 'periodic' },
-      ],
-      initialEnd,
-      { label: 'End condition', when: (v) => v.type === 'cubic' },
-    ),
-    alpha: choice<Alpha>(
-      [
-        { value: '0', label: 'uniform' },
-        { value: '0.5', label: 'centripetal' },
-        { value: '1', label: 'chordal' },
-      ],
-      String(initialAlpha) as Alpha,
-      { label: 'Parameterisation (α)', when: (v) => v.type === 'catmull-rom' },
-    ),
-    tension: slider(0, 1, initialTension, { step: 0.05, label: 'Tension τ', when: (v) => v.type === 'catmull-rom' }),
-    degree: int(initialDegree, { min: 1, max: 5, step: 1, label: 'Degree p', when: (v) => KNOTTED.has(v.type) }),
-    knotMode: choice<'open' | 'uniform'>(
-      [
-        { value: 'open', label: 'open uniform' },
-        { value: 'uniform', label: 'uniform' },
-      ],
-      initialKnotMode,
-      { label: 'Knots', when: (v) => KNOTTED.has(v.type) },
-    ),
-    logLambda: slider(-4, 3, initialLogLambda, {
-      step: 0.05,
-      label: 'log₁₀ λ',
-      format: (v) => `${formatNumber(v)} (λ = ${formatNumber(10 ** v)})`,
-      when: (v) => v.type === 'smoothing',
-    }),
-    t: slider(0, 1, initialT, { step: 0.005, label: 'Parameter t', format: (v) => v.toFixed(3) }),
-    polygon: setting(showPolygon, { label: 'control polygon', when: (v) => !isFunctionType(v.type as SplineType) }),
-    comb: setting(showComb, 'curvature comb'),
-    construction: setting(showConstruction, { label: 'construction at t', when: (v) => CONSTRUCTED.has(v.type) }),
-    osculating: setting(showOsculating, 'osculating circle'),
-    lowerOn: setting(showLower, 'derivative plots'),
-    lower: choice<Lower>(
-      [
-        { value: 'derivatives', label: 'first and second derivatives' },
-        { value: 'curvature', label: 'curvature' },
-      ],
-      initialLower,
-      { label: 'Lower panel', when: (v) => v.lowerOn === true },
-    ),
-    overlayOn: setting(Boolean(overlay), {
-      label: overlay ? `compare with ${LABELS[overlay].toLowerCase()}` : 'compare',
-      when: (v) => Boolean(overlay) && overlay !== v.type,
-    }),
+  const typeOptions = offered.map((ty) => ({ value: ty, label: LABELS[ty] }))
+  const { values: state, set } = useParams<Knobs>({
+    type: initialType,
+    end: initialEnd,
+    alpha: String(initialAlpha) as Alpha,
+    tension: initialTension,
+    degree: initialDegree,
+    knotMode: initialKnotMode,
+    logLambda: initialLogLambda,
+    t: initialT,
+    polygon: showPolygon,
+    comb: showComb,
+    construction: showConstruction,
+    osculating: showOsculating,
+    lowerOn: showLower,
+    lower: initialLower,
+    overlayOn: Boolean(overlay),
   })
+  const tokens = useTokens()
   const { type, end, alpha, polygon, comb, construction, osculating, lowerOn, lower, overlayOn, knotMode } = state
   const [points, setPoints] = useState<Vec2[]>(initialPoints)
   const [weights, setWeights] = useState<number[]>(initialWeights ?? initialPoints.map(() => 1))
@@ -269,7 +274,7 @@ export function SplinePlayground({
   const [selectedKnot, setSelectedKnot] = useState<number | null>(null)
   const [preset, setPreset] = useState<Preset>('initial')
 
-  // Shift-click removes a point. The chart reports clicks without modifier keys, so track Shift here.
+  // Shift-click removes a point. The handles report presses without modifier keys, so track Shift here.
   const shift = useRef(false)
   useEffect(() => {
     const track = (e: KeyboardEvent) => {
@@ -350,129 +355,124 @@ export function SplinePlayground({
     return s < 1e-12 ? 0 : (current.d1[0] * current.d2[1] - current.d1[1] * current.d2[0]) / s ** 3
   })()
 
-  const curveSeries = useMemo(() => {
-    const series: SeriesSpec[] = []
-    const segments: Segment[] = []
+  // The slow-changing layers of the curve chart.
+  const curveLayers = useMemo((): Layer[] => {
+    const curves: Curve[] = []
     if (polygon && parametric) {
-      series.push({
+      curves.push({
         name: 'control polygon',
-        type: 'line',
         x: points.map((q) => q[0]),
         y: points.map((q) => q[1]),
-        muted: true,
-        dashed: true,
+        colour: tokens.muted,
+        dash: 'dashed',
       })
     }
     if (overlayModel && overlay) {
       const os = sampleCurve(overlayModel, 300)
-      series.push({
+      curves.push({
         name: LABELS[overlay],
-        type: 'line',
         x: os.map((s) => s.e.p[0]),
         y: os.map((s) => s.e.p[1]),
-        slot: 1,
-        dashed: true,
+        colour: tokens.tab1,
+        dash: 'dashed',
       })
     }
-    series.push({
+    curves.push({
       name: LABELS[type],
-      type: 'line',
       x: samples.map((s) => s.e.p[0]),
       y: samples.map((s) => s.e.p[1]),
-      slot: 0,
+      colour: tokens.tab0,
     })
     if (comb) {
       const scale = stats.maxKappa > 1e-9 ? 1.2 / stats.maxKappa : 0
       const tips: Vec2[] = []
+      // The teeth of the comb, one curve broken by NaN.
+      const teeth = { x: [] as number[], y: [] as number[] }
       samples.forEach((s, i) => {
         const nrm = unitNormal(s.e.d1)
         const tip: Vec2 = [s.e.p[0] - scale * s.kappa * nrm[0], s.e.p[1] - scale * s.kappa * nrm[1]]
         tips.push(tip)
-        if (i % 4 === 0) segments.push({ from: s.e.p, to: tip })
+        if (i % 4 === 0) {
+          teeth.x.push(s.e.p[0], tip[0], NaN)
+          teeth.y.push(s.e.p[1], tip[1], NaN)
+        }
       })
-      series.push({
-        name: 'curvature comb',
-        type: 'line',
-        x: tips.map((q) => q[0]),
-        y: tips.map((q) => q[1]),
-        muted: true,
-      })
+      curves.push(
+        { name: 'curvature comb', x: tips.map((q) => q[0]), y: tips.map((q) => q[1]), colour: tokens.muted },
+        { x: teeth.x, y: teeth.y, colour: tokens.muted, width: 1 },
+      )
     }
+    const layers: Layer[] = curveLayer(curves)
     if (usesKnots && model.joins.length) {
       const at = model.joins.map((k) => model.at(k).p)
-      series.push({ name: 'knots', type: 'scatter', x: at.map((q) => q[0]), y: at.map((q) => q[1]), slot: 2 })
+      layers.push(pointLayer([{ name: 'knots', x: at.map((q) => q[0]), y: at.map((q) => q[1]), colour: tokens.tab2 }]))
     }
-    return { series, segments }
-  }, [polygon, parametric, points, overlayModel, overlay, type, samples, comb, stats.maxKappa, usesKnots, model])
+    return layers
+  }, [
+    polygon,
+    parametric,
+    points,
+    overlayModel,
+    overlay,
+    type,
+    samples,
+    comb,
+    stats.maxKappa,
+    usesKnots,
+    model,
+    tokens,
+  ])
 
   // Fast-changing layers (at the parameter t) are built every render; they are small.
-  const tSeries: SeriesSpec[] = []
+  const tCurves: Curve[] = []
+  const tLayers: Layer[] = []
   if (construction && model.construction) {
     const levels = model.construction(u)
     levels.slice(1).forEach((level) => {
       if (level.length > 1)
-        tSeries.push({
+        tCurves.push({
           name: 'construction',
-          type: 'line',
           x: level.map((q) => q[0]),
           y: level.map((q) => q[1]),
-          slot: 3,
+          colour: tokens.tab3,
         })
     })
     const pts = levels.slice(1, -1).flat()
     if (pts.length)
-      tSeries.push({ name: 'construction', type: 'scatter', x: pts.map((q) => q[0]), y: pts.map((q) => q[1]), slot: 3 })
+      tLayers.push(
+        pointLayer([{ name: 'construction', x: pts.map((q) => q[0]), y: pts.map((q) => q[1]), colour: tokens.tab3 }]),
+      )
   }
   if (osculating && Math.abs(kappaAtT) > 1e-3) {
     const nrm = unitNormal(current.d1)
     const r = 1 / kappaAtT
     const c: Vec2 = [current.p[0] + r * nrm[0], current.p[1] + r * nrm[1]]
     const ring = Array.from({ length: 181 }, (_, i) => (2 * Math.PI * i) / 180)
-    tSeries.push({
+    tCurves.push({
       name: 'osculating circle',
-      type: 'line',
       x: ring.map((a) => c[0] + Math.abs(r) * Math.cos(a)),
       y: ring.map((a) => c[1] + Math.abs(r) * Math.sin(a)),
-      muted: true,
-      dashed: true,
+      colour: tokens.muted,
+      dash: 'dashed',
     })
   }
-  if (points[selected]) {
+  const chosen = points[selected]
+  if (chosen) {
     const ring = Array.from({ length: 41 }, (_, i) => (2 * Math.PI * i) / 40)
-    const [sx, sy] = points[selected]
-    tSeries.push({
+    const [sx, sy] = chosen
+    tCurves.push({
       name: 'selected point',
-      type: 'line',
       x: ring.map((a) => sx + 0.28 * Math.cos(a)),
       y: ring.map((a) => sy + 0.28 * Math.sin(a)),
-      emphasis: true,
+      colour: tokens.fg,
     })
   }
-  tSeries.push({ name: 'C(t)', type: 'scatter', x: [current.p[0]], y: [current.p[1]], emphasis: true })
+  tLayers.push(pointLayer([{ name: 'C(t)', x: [current.p[0]], y: [current.p[1]], colour: tokens.fg }]))
 
-  const clampPoint = (q: Vec2): Vec2 => [clamp(q[0], xRange[0], xRange[1]), clamp(q[1], yRange[0], yRange[1])]
-  const pointHandles: Handle[] = points.map((q, i) => ({
-    kind: 'point',
-    at: q,
-    onDrag: (next) => {
-      setSelected(i)
-      setPreset('initial')
-      setPoints((prev) => prev.map((old, j) => (j === i ? clampPoint(next) : old)))
-    },
-  }))
-
-  const near = (q: Vec2) => {
-    const tol = 0.04 * (xRange[1] - xRange[0])
-    let best = -1
-    let bestD = tol
-    points.forEach((r, i) => {
-      const d = Math.hypot(r[0] - q[0], r[1] - q[1])
-      if (d < bestD) {
-        best = i
-        bestD = d
-      }
-    })
-    return best
+  const inView = inBox(xRange, yRange)
+  const clampPoint = (q: Point2): Vec2 => {
+    const [x, y] = inView(q)
+    return [x, y]
   }
   const removePoint = (i: number) => {
     if (n <= MIN_POINTS) return
@@ -480,48 +480,91 @@ export function SplinePlayground({
     setWeights((prev) => prev.filter((_, j) => j !== i))
     setSelected((s) => Math.max(0, Math.min(s > i ? s - 1 : s, n - 2)))
   }
-  const onPlotClick = (q: [number, number]) => {
-    const hit = near(q)
-    if (hit >= 0) {
-      if (shift.current) removePoint(hit)
-      return
-    }
-    if (n >= MAX_POINTS) return
-    // Parametric curves: insert where the control polygon grows least. Function types sort by x anyway.
+  /** Where a new point goes: parametric curves insert it where the control polygon grows least; function types sort by x. */
+  const insertionIndex = (q: Vec2): number => {
     let at = n
     if (parametric) {
       const d = (a: Vec2, b: Vec2) => Math.hypot(a[0] - b[0], a[1] - b[1])
-      let best = d(points[n - 1], q)
-      if (d(points[0], q) < best) {
-        best = d(points[0], q)
+      const first = points[0] ?? q
+      const last = points[n - 1] ?? q
+      let best = d(last, q)
+      if (d(first, q) < best) {
+        best = d(first, q)
         at = 0
       }
       for (let i = 0; i < n - 1; i++) {
-        const cost = d(points[i], q) + d(q, points[i + 1]) - d(points[i], points[i + 1])
+        const a = points[i] ?? q
+        const b = points[i + 1] ?? q
+        const cost = d(a, q) + d(q, b) - d(a, b)
         if (cost < best) {
           best = cost
           at = i + 1
         }
       }
     }
-    setPoints((prev) => [...prev.slice(0, at), q, ...prev.slice(at)])
-    setWeights((prev) => [...prev.slice(0, at), 1, ...prev.slice(at)])
-    setSelected(at)
+    return at
+  }
+
+  // The handle being dragged, the index a point added by a press went to (it follows the pointer until release), and
+  // whether a Shift-press removed a point (its drag is ignored).
+  const dragging = useRef(-1)
+  const adding = useRef<number | null>(null)
+  const removed = useRef(false)
+  const onPoints = (next: Point2[]) => {
+    if (removed.current) return
+    if (adding.current !== null) {
+      // A move of the point the press added: it is the last of the press-time list.
+      const at = adding.current
+      const q = next[next.length - 1]
+      if (q) setPoints((prev) => prev.map((old, j) => (j === at ? clampPoint(q) : old)))
+      return
+    }
+    if (next.length === n + 1) {
+      const q = next[n]
+      if (!q) return
+      const added = clampPoint(q)
+      const at = insertionIndex(added)
+      adding.current = at
+      setPoints((prev) => [...prev.slice(0, at), added, ...prev.slice(at)])
+      setWeights((prev) => [...prev.slice(0, at), 1, ...prev.slice(at)])
+      setSelected(at)
+      return
+    }
+    // A drag (or an arrow-key nudge) moves one point: the dragged one, or the one whose entry changed.
+    const i = dragging.current >= 0 ? dragging.current : next.findIndex((q, j) => q !== points[j])
+    const q = next[i]
+    if (i < 0 || !q) return
+    setSelected(i)
+    setPreset('initial')
+    setPoints((prev) => prev.map((old, j) => (j === i ? clampPoint(q) : old)))
+  }
+  const onActive = (i: number) => {
+    if (i < 0) {
+      dragging.current = -1
+      adding.current = null
+      removed.current = false
+      return
+    }
+    if (i < n && shift.current) {
+      removed.current = true
+      removePoint(i)
+      return
+    }
+    if (i < n) {
+      dragging.current = i
+      setSelected(i)
+    }
   }
 
   // Knots: interior ones (strictly inside the domain) can be dragged on the basis chart.
   const knotIndices = usesKnots ? knots.map((_, j) => j).filter((j) => j > p && j < knots.length - 1 - p) : []
   const setKnots = (next: number[]) => setCustom({ sig: knotSig, knots: next })
-  const knotHandles: Handle[] = knotIndices.map((j) => ({
-    kind: 'x',
-    at: knots[j],
-    onDrag: (v) => {
-      const next = [...knots]
-      next[j] = clamp(v, Math.max(knots[j - 1], lo + 1e-3), Math.min(knots[j + 1], hi - 1e-3))
-      setSelectedKnot(j)
-      setKnots(next)
-    },
-  }))
+  const dragKnot = (j: number, v: number) => {
+    const next = [...knots]
+    next[j] = clamp(v, Math.max(knots[j - 1] ?? lo, lo + 1e-3), Math.min(knots[j + 1] ?? hi, hi - 1e-3))
+    setSelectedKnot(j)
+    setKnots(next)
+  }
   const activeKnot =
     selectedKnot !== null && knotIndices.includes(selectedKnot)
       ? selectedKnot
@@ -529,10 +572,10 @@ export function SplinePlayground({
   const multiplicity = activeKnot === undefined ? 1 : knotIndices.filter((j) => knots[j] === knots[activeKnot]).length
   const setMultiplicity = (m: number) => {
     if (activeKnot === undefined) return
-    const v = knots[activeKnot]
+    const v = knots[activeKnot] ?? 0
     const group = knotIndices.filter((j) => knots[j] === v)
-    const last = knotIndices[knotIndices.length - 1]
-    let start = group[0]
+    const last = knotIndices[knotIndices.length - 1] ?? activeKnot
+    let start = group[0] ?? activeKnot
     if (start + m - 1 > last) start = last - m + 1
     const next = [...knots]
     const inGroup = (j: number) => j >= start && j < start + m
@@ -542,83 +585,80 @@ export function SplinePlayground({
     // Knots that left the group spread evenly towards the next distinct knot, keeping the vector non-decreasing.
     const freed = group.filter((j) => !inGroup(j))
     if (freed.length) {
-      const after = knots.find((k, j) => j > group[group.length - 1] && k > v) ?? hi
+      const lastOfGroup = group[group.length - 1] ?? activeKnot
+      const after = knots.find((k, j) => j > lastOfGroup && k > v) ?? hi
       freed.forEach((j, k) => {
         next[j] = v + ((after - v) * (k + 1)) / (freed.length + 1)
       })
     }
-    for (let j = 1; j < next.length; j++) next[j] = Math.max(next[j], next[j - 1])
+    for (let j = 1; j < next.length; j++) next[j] = Math.max(next[j] ?? 0, next[j - 1] ?? 0)
     setSelectedKnot(start)
     setKnots(next)
   }
 
-  const tHandle: Handle = {
-    kind: 'x',
-    at: u,
-    label: 't',
-    onDrag: (v) => state.set('t', hi > lo ? (v - lo) / (hi - lo) : 0),
-  }
+  const setT = (v: number) => set({ t: hi > lo ? clamp((v - lo) / (hi - lo), 0, 1) : 0 })
 
   const basisChart = useMemo(() => {
-    if (!model.basis) return null
+    const basisOf = model.basis
+    if (!basisOf) return null
     const us = Array.from({ length: 241 }, (_, i) => lo + ((hi - lo) * i) / 240)
-    const rows = us.map((v) => model.basis!(v))
-    const count = rows[0].length
+    const rows = us.map((v) => basisOf(v))
+    const count = rows[0]?.length ?? 0
     const sel = model.order.indexOf(selected)
-    const series: SeriesSpec[] = []
+    const curves: Curve[] = []
     for (let j = 0; j < count; j++) {
       if (j === sel) continue
-      series.push({ name: 'basis functions', type: 'line', x: us, y: rows.map((r) => r[j]), muted: true })
+      curves.push({
+        ...(curves.length === 0 ? { name: 'basis functions' } : {}),
+        x: us,
+        y: rows.map((r) => r[j] ?? 0),
+        colour: tokens.muted,
+      })
     }
     if (sel >= 0)
-      series.push({
+      curves.push({
         name: 'basis function of the selected point',
-        type: 'line',
         x: us,
-        y: rows.map((r) => r[sel]),
-        slot: 0,
+        y: rows.map((r) => r[sel] ?? 0),
+        colour: tokens.tab0,
       })
     const all = rows.flat()
     const yMin = Math.max(-1.5, Math.min(-0.1, ...all))
     const yMax = Math.min(2.5, Math.max(1.05, ...all))
-    return { series, yRange: [yMin, yMax] as [number, number] }
-  }, [model, lo, hi, selected])
+    return { curves, yRange: [yMin, yMax] as [number, number] }
+  }, [model, lo, hi, selected, tokens])
 
   const basisAtT = model.basis ? model.basis(u) : []
-  const basisDots: SeriesSpec = {
-    name: 'values at t',
-    type: 'scatter',
-    x: basisAtT.flatMap((v) => (Math.abs(v) > 1e-9 ? [u] : [])),
-    y: basisAtT.filter((v) => Math.abs(v) > 1e-9),
-    emphasis: true,
-  }
-  const basisSeries = basisChart ? [...basisChart.series, basisDots] : []
+  const dotsAtT = basisAtT.filter((v) => Math.abs(v) > 1e-9)
 
-  const lowerSeries = useMemo(() => {
+  const lowerCurves = useMemo((): Curve[] => {
     const us = samples.map((s) => s.u)
     if (lower === 'curvature')
-      return [{ name: 'curvature κ', type: 'line', x: us, y: samples.map((s) => s.kappa), slot: 0 }] as SeriesSpec[]
+      return [{ name: 'curvature κ', x: us, y: samples.map((s) => s.kappa), colour: tokens.tab0 }]
     if (!parametric)
       return [
-        { name: "f'(x)", type: 'line', x: us, y: samples.map((s) => s.e.d1[1]), slot: 0 },
-        { name: "f''(x)", type: 'line', x: us, y: samples.map((s) => s.e.d2[1]), slot: 1 },
-      ] as SeriesSpec[]
+        { name: "f'(x)", x: us, y: samples.map((s) => s.e.d1[1]), colour: tokens.tab0 },
+        { name: "f''(x)", x: us, y: samples.map((s) => s.e.d2[1]), colour: tokens.tab1 },
+      ]
     return [
-      { name: "x'(u)", type: 'line', x: us, y: samples.map((s) => s.e.d1[0]), slot: 0 },
-      { name: "y'(u)", type: 'line', x: us, y: samples.map((s) => s.e.d1[1]), slot: 1 },
-      { name: "x''(u)", type: 'line', x: us, y: samples.map((s) => s.e.d2[0]), slot: 2 },
-      { name: "y''(u)", type: 'line', x: us, y: samples.map((s) => s.e.d2[1]), slot: 3 },
-    ] as SeriesSpec[]
-  }, [samples, lower, parametric])
+      { name: "x'(u)", x: us, y: samples.map((s) => s.e.d1[0]), colour: tokens.tab0 },
+      { name: "y'(u)", x: us, y: samples.map((s) => s.e.d1[1]), colour: tokens.tab1 },
+      { name: "x''(u)", x: us, y: samples.map((s) => s.e.d2[0]), colour: tokens.tab2 },
+      { name: "y''(u)", x: us, y: samples.map((s) => s.e.d2[1]), colour: tokens.tab3 },
+    ]
+  }, [samples, lower, parametric, tokens])
+  const lowerFit = useMemo((): Range => {
+    const ys = lowerCurves.flatMap((c) => [...(c.y as readonly number[])]).filter(Number.isFinite)
+    return niceRange(padRange(extentOf(ys) ?? [0, 1], 0.04))
+  }, [lowerCurves])
+  const lowerRange = useHeldRange(lowerFit, `${type}:${lower}`)
 
   const loadPreset = (pr: Preset) => {
     setPreset(pr)
     setSelected(0)
     setCustom(null)
     if (pr === 'circle') {
-      state.set('type', 'nurbs')
-      state.set('degree', 2)
-      state.set('knotMode', 'open')
+      set({ type: 'nurbs', degree: 2, knotMode: 'open' })
       setPoints(CIRCLE.points)
       setWeights(CIRCLE.weights)
       setCustom({ sig: sig(CIRCLE.points.length, 2, 'open'), knots: CIRCLE.knots })
@@ -636,49 +676,148 @@ export function SplinePlayground({
       ? 'C∞'
       : model.continuity < 0
         ? 'discontinuous'
-        : `C${String(model.continuity).replace(/\d/g, (d) => '⁰¹²³⁴⁵⁶⁷⁸⁹'[Number(d)])}`
+        : `C${String(model.continuity).replace(/\d/g, (d) => '⁰¹²³⁴⁵⁶⁷⁸⁹'[Number(d)] ?? d)}`
+
+  // Rebuilt every render, with the small layers at t.
+  const buildCurveChart = (fig: Figure) =>
+    cartesian([...curveLayers, ...curveLayer(tCurves), ...tLayers], {
+      figure: fig,
+      aspect: 'equal',
+      x: { limits: xRange },
+      y: { limits: yRange },
+    })
+
+  const paramLabel = parametric ? 'parameter u' : 'x'
+  const buildBasis = (fig: Figure) =>
+    cartesian(
+      [
+        ...curveLayer(basisChart?.curves ?? []),
+        ...(dotsAtT.length > 0
+          ? [pointLayer([{ name: 'values at t', x: dotsAtT.map(() => u), y: dotsAtT, colour: tokens.fg }])]
+          : []),
+      ],
+      {
+        figure: fig,
+        x: { label: paramLabel, limits: [lo, hi] },
+        y: { label: 'basis value', limits: basisChart?.yRange ?? BASIS_RANGE },
+      },
+    )
+  const buildLower = (fig: Figure) =>
+    cartesian(curveLayer(lowerCurves), {
+      figure: fig,
+      x: { label: paramLabel, limits: [lo, hi] },
+      y: { label: lower === 'curvature' ? 'curvature' : 'derivative', limits: lowerRange },
+    })
+
+  const tLine = <DraggableLine axis="x" value={u} onChange={setT} min={lo} max={hi} label="t" />
+
+  const knotText = usesKnots ? knots.map((k) => formatNumber(Number(k.toFixed(3)))).join(', ') : null
+  const inner = usesKnots ? interiorKnots(knots, p) : []
 
   const controls = (
     <>
+      {offered.length > 1 && (
+        <Select label="Spline type" value={type} options={typeOptions} onChange={(v) => set({ type: v })} />
+      )}
+      {type === 'cubic' && (
+        <Select label="End condition" value={end} options={END_OPTIONS} onChange={(v) => set({ end: v })} />
+      )}
+      {type === 'catmull-rom' && (
+        <>
+          <Choice
+            label="Parameterisation (α)"
+            value={alpha}
+            options={ALPHA_OPTIONS}
+            onChange={(v) => set({ alpha: v })}
+          />
+          <NumberField
+            label="Tension τ"
+            value={state.tension}
+            onChange={(v) => set({ tension: v })}
+            min={0}
+            max={1}
+            step={0.05}
+          />
+        </>
+      )}
+      {usesKnots && (
+        <>
+          <NumberField
+            label="Degree p"
+            value={state.degree}
+            onChange={(v) => set({ degree: v })}
+            min={1}
+            max={5}
+            step={1}
+            integer
+          />
+          <Choice label="Knots" value={knotMode} options={KNOT_OPTIONS} onChange={(v) => set({ knotMode: v })} />
+        </>
+      )}
+      {type === 'smoothing' && (
+        <NumberField
+          label="log₁₀ λ"
+          value={state.logLambda}
+          onChange={(v) => set({ logLambda: v })}
+          min={-4}
+          max={3}
+          step={0.05}
+          format={(v) => `${formatNumber(v)} (λ = ${formatNumber(10 ** v)})`}
+        />
+      )}
+      <NumberField
+        label="Parameter t"
+        value={state.t}
+        onChange={(v) => set({ t: v })}
+        min={0}
+        max={1}
+        step={0.005}
+        format={(v) => v.toFixed(3)}
+      />
       {presets.length > 1 && (
-        <div className="flex flex-col gap-2">
-          <span className="text-xs text-muted-foreground">Load points</span>
-          <Select
-            items={Object.fromEntries(presets.map((pr) => [pr, PRESET_LABELS[pr]]))}
-            value={preset}
-            onValueChange={(v) => v && loadPreset(v as Preset)}
-          >
-            <SelectTrigger size="sm" className="w-full">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {presets.map((pr) => (
-                <SelectItem key={pr} value={pr}>
-                  {PRESET_LABELS[pr]}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
+        <Select
+          label="Load points"
+          value={preset}
+          options={presets.map((pr) => ({ value: pr, label: PRESET_LABELS[pr] }))}
+          onChange={(v) => loadPreset(v)}
+        />
       )}
       {usesKnots && activeKnot !== undefined && p > 1 && (
-        <Slider
-          label={`Multiplicity of the knot at ${formatNumber(knots[activeKnot])}`}
+        <NumberField
+          label={`Multiplicity of the knot at ${formatNumber(knots[activeKnot] ?? 0)}`}
           value={multiplicity}
           onChange={(m) => setMultiplicity(Math.round(m))}
           min={1}
           max={Math.min(p, knotIndices.length)}
           step={1}
+          integer
         />
       )}
       {type === 'nurbs' && (
-        <Slider
+        <NumberField
           label={`Weight of point ${selected + 1}`}
           value={weights[selected] ?? 1}
           onChange={(v) => setWeights((prev) => prev.map((w, i) => (i === selected ? v : w)))}
           min={0.05}
           max={5}
           step={0.05}
+        />
+      )}
+      {parametric && <Toggle label="control polygon" value={polygon} onChange={(v) => set({ polygon: v })} />}
+      <Toggle label="curvature comb" value={comb} onChange={(v) => set({ comb: v })} />
+      {CONSTRUCTED.has(type) && (
+        <Toggle label="construction at t" value={construction} onChange={(v) => set({ construction: v })} />
+      )}
+      <Toggle label="osculating circle" value={osculating} onChange={(v) => set({ osculating: v })} />
+      <Toggle label="derivative plots" value={lowerOn} onChange={(v) => set({ lowerOn: v })} />
+      {lowerOn && (
+        <Select label="Lower panel" value={lower} options={LOWER_OPTIONS} onChange={(v) => set({ lower: v })} />
+      )}
+      {overlay && overlay !== type && (
+        <Toggle
+          label={`compare with ${LABELS[overlay].toLowerCase()}`}
+          value={overlayOn}
+          onChange={(v) => set({ overlayOn: v })}
         />
       )}
       <div className="flex flex-wrap gap-2">
@@ -717,23 +856,11 @@ export function SplinePlayground({
     </>
   )
 
-  const curveX = useAxis({ range: xRange })
-  const curveY = useAxis({ range: yRange, equal: curveX })
-  const paramX = useAxis({ label: parametric ? 'parameter u' : 'x', range: [lo, hi], nice: false })
-  const basisY = useAxis({ label: 'basis value', range: basisChart?.yRange ?? BASIS_RANGE })
-  const lowerY = useAxis({
-    label: lower === 'curvature' ? 'curvature' : 'derivative',
-    hold: 'union',
-    key: `${type}:${lower}`,
-  })
-
-  const knotText = usesKnots ? knots.map((k) => formatNumber(Number(k.toFixed(3)))).join(', ') : null
-  const inner = usesKnots ? interiorKnots(knots, p) : []
-
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title={title}
-      state={state}
       caption={
         caption ?? (
           <>
@@ -743,61 +870,78 @@ export function SplinePlayground({
         )
       }
       controls={controls}
-      readouts={
-        <>
-          <Readout label="continuity" value={continuity} />
-          {usesKnots && inner.length > 0 && (
-            <Readout label="knot multiplicities" value={inner.map((k) => k.multiplicity).join(', ')} />
-          )}
-          <Readout label="basis functions" value={model.basisCount ?? 'none (not linear in the data)'} />
-          <Readout label="max |κ|" value={formatNumber(stats.maxKappa)} />
-          <Readout label="bending energy ∫κ² ds" value={formatNumber(stats.energy)} />
-          {stats.overshoot !== null && (
-            <Readout label="overshoot" value={`${formatNumber(100 * stats.overshoot)}% of the data range`} />
-          )}
-          <Readout label={parametric ? 'u at t' : 'x at t'} value={formatNumber(u)} />
-          <Readout label="κ at t" value={formatNumber(kappaAtT)} />
-          {type === 'cubic' && end === 'periodic' && (
-            <span>Periodic: the last point takes the first point's height.</span>
-          )}
-          {knotText && <Readout label="knot vector" value={`[${knotText}]`} />}
-        </>
-      }
+      readouts={[
+        { label: 'continuity', value: continuity },
+        ...(usesKnots && inner.length > 0
+          ? [{ label: 'knot multiplicities', value: inner.map((k) => k.multiplicity).join(', ') }]
+          : []),
+        {
+          label: 'basis functions',
+          value: model.basisCount === null ? 'none (not linear in the data)' : String(model.basisCount),
+        },
+        { label: 'max |κ|', value: formatNumber(stats.maxKappa) },
+        { label: 'bending energy ∫κ² ds', value: formatNumber(stats.energy) },
+        ...(stats.overshoot !== null
+          ? [{ label: 'overshoot', value: `${formatNumber(100 * stats.overshoot)}% of the data range` }]
+          : []),
+        { label: parametric ? 'u at t' : 'x at t', value: formatNumber(u) },
+        { label: 'κ at t', value: formatNumber(kappaAtT) },
+        ...(type === 'cubic' && end === 'periodic'
+          ? [{ label: 'periodic', value: "the last point takes the first point's height" }]
+          : []),
+        ...(knotText ? [{ label: 'knot vector', value: `[${knotText}]` }] : []),
+      ]}
     >
-      <Plot x={curveX} y={curveY} onPlotClick={onPlotClick} ariaLabel={`${LABELS[type]} through ${n} draggable points`}>
-        {seriesLayers(curveSeries.series)}
-        <Segments segments={curveSeries.segments} muted />
-        {seriesLayers(tSeries, { live: true })}
-        {pointHandles.map((h, i) => (
-          <Handle key={i} {...h} />
-        ))}
-      </Plot>
-      {showBasis &&
-        (basisChart ? (
-          <Plot
-            x={paramX}
-            y={basisY}
-            height={220}
-            ariaLabel="Basis functions over the parameter, with the current t marked"
-          >
-            {seriesLayers(basisSeries)}
-            <Handle {...tHandle} />
-            {knotHandles.map((h, i) => (
-              <Handle key={i} {...h} />
-            ))}
-          </Plot>
-        ) : (
-          <p className="rounded-md bg-muted p-3 text-xs text-muted-foreground">
-            {LABELS[type]} chooses its slopes from the data by a non-linear rule, so the curve is not a fixed linear
-            combination of the data values and has no basis functions to plot.
-          </p>
-        ))}
-      {lowerOn && (
-        <Plot x={paramX} y={lowerY} height={220} ariaLabel="Derivatives or curvature along the curve">
-          {seriesLayers(lowerSeries)}
-          <Handle {...tHandle} />
-        </Plot>
-      )}
-    </Figure>
+      <div className="flex flex-col gap-2">
+        <ResponsiveChart
+          aspect={(xRange[1] - xRange[0]) / (yRange[1] - yRange[0])}
+          narrowAspect={1.3}
+          build={buildCurveChart}
+          overlay={
+            <DraggablePoints
+              points={points}
+              labels={points.map((_, i) => `point ${i + 1}`)}
+              colour={tokens.fg}
+              constrain={inView}
+              add
+              max={MAX_POINTS}
+              onActive={onActive}
+              onChange={onPoints}
+            />
+          }
+        />
+        {showBasis &&
+          (basisChart ? (
+            <ResponsiveChart
+              aspect={3.3}
+              narrowAspect={2}
+              build={buildBasis}
+              overlay={
+                <>
+                  {tLine}
+                  {knotIndices.map((j) => (
+                    <DraggableLine
+                      key={j}
+                      axis="x"
+                      value={knots[j] ?? lo}
+                      onChange={(v) => dragKnot(j, v)}
+                      min={lo}
+                      max={hi}
+                      colour={tokens.muted}
+                      label={`knot ${j}`}
+                    />
+                  ))}
+                </>
+              }
+            />
+          ) : (
+            <p className="rounded-md bg-muted p-3 text-xs text-muted-foreground">
+              {LABELS[type]} chooses its slopes from the data by a non-linear rule, so the curve is not a fixed linear
+              combination of the data values and has no basis functions to plot.
+            </p>
+          ))}
+        {lowerOn && <ResponsiveChart aspect={3.3} narrowAspect={2} build={buildLower} overlay={tLine} />}
+      </div>
+    </FigureFrame>
   )
 }

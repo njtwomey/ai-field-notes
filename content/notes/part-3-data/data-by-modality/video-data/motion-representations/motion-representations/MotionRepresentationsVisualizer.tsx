@@ -1,37 +1,29 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+
+type MotionMode = 'accuracy_latency' | 'flow_estimation' | 'camera_isolation'
+
+const MOTION_MODES: { value: MotionMode; label: string }[] = [
+  {
+    value: 'accuracy_latency',
+    label: 'Representation Trade-off: Frame Diff vs Codec MV vs Dense RAFT Flow (Wu 2018)',
+  },
+  {
+    value: 'flow_estimation',
+    label: 'Optical Flow Fidelity: True Velocity vs Brightness Constancy Error (Horn 1981)',
+  },
+  {
+    value: 'camera_isolation',
+    label: 'Ego-Motion Compensation: Camera Pan vs Foreground Action Isolation',
+  },
+]
 
 export function MotionRepresentationsVisualizer() {
-  const state = useFigureState({
-    motionMode: choice<'accuracy_latency' | 'flow_estimation' | 'camera_isolation'>(
-      [
-        {
-          value: 'accuracy_latency',
-          label: 'Representation Trade-off: Frame Diff vs Codec MV vs Dense RAFT Flow (Wu 2018)',
-        },
-        {
-          value: 'flow_estimation',
-          label: 'Optical Flow Fidelity: True Velocity vs Brightness Constancy Error (Horn 1981)',
-        },
-        {
-          value: 'camera_isolation',
-          label: 'Ego-Motion Compensation: Camera Pan vs Foreground Action Isolation',
-        },
-      ],
-      'accuracy_latency',
-      { label: 'motion representation' },
-    ),
-    param1: slider(1, 20, 8, {
-      step: 1,
-      label: 'motion velocity / camera speed / model complexity',
-    }),
-    param2: slider(0, 10, 3, {
-      step: 1,
-      label: 'illumination noise / ego-motion pan magnitude',
-    }),
-  })
+  const { values, set } = useParams({ motionMode: 'accuracy_latency' as MotionMode, param1: 8, param2: 3 })
 
-  const { motionMode, param1, param2 } = state
+  const { motionMode, param1, param2 } = values
 
   const results = useMemo(() => {
     if (motionMode === 'accuracy_latency') {
@@ -131,53 +123,91 @@ export function MotionRepresentationsVisualizer() {
     }
   }, [motionMode, param1, param2])
 
-  const axisX = useAxis({ label: results.axisXLabel, range: results.xRange })
-  const axisY = useAxis({ label: results.axisYLabel, range: results.yRange })
+  const t = useTokens()
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name:
+                motionMode === 'accuracy_latency'
+                  ? 'Normalized Extraction Latency (Log Scale)'
+                  : motionMode === 'flow_estimation'
+                    ? 'Ideal Uncorrupted Velocity Truth'
+                    : 'Raw Uncompensated Optical Flow Field',
+              x: results.x,
+              y: results.baseline,
+              colour: t.tab2,
+              dash: 'dashed',
+              width: 1.8,
+            },
+            {
+              name:
+                motionMode === 'accuracy_latency'
+                  ? 'Action Recognition Top-1 Accuracy Gain (%)'
+                  : motionMode === 'flow_estimation'
+                    ? 'Estimated Flow Velocity Magnitude (px/frame)'
+                    : 'Compensated Foreground Action Motion Field',
+              x: results.x,
+              y: results.y,
+              colour: t.tab0,
+              width: 2.5,
+            },
+          ]),
+          points([{ name: 'Probe Measurements', x: results.x, y: results.y, colour: t.tab0, size: 7 }]),
+        ],
+        {
+          figure: fig,
+          title: 'Kinematic Vector Response and Resource Footprint',
+          x: { label: results.axisXLabel, limits: results.xRange },
+          y: { label: results.axisYLabel, limits: results.yRange },
+        },
+      ),
+    [results, motionMode, t],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Motion Representations: Optical Flow, Frame Differences, and Codec Vectors"
-      state={state}
-      hoverReadout={false}
-      readouts={
+      controls={
         <>
-          <Readout label="Representation Mode" value={results.stat1} />
-          <Readout label="Throughput / Signal" value={results.stat2} />
-          <Readout label="Performance Delta" value={results.stat3} />
-          <Readout label="Kinematic Diagnostic" value={results.warning} />
+          <Select
+            label="motion representation"
+            value={motionMode}
+            options={MOTION_MODES}
+            onChange={(v) => set({ motionMode: v })}
+          />
+          <NumberField
+            label="motion velocity / camera speed / model complexity"
+            value={param1}
+            onChange={(v) => set({ param1: v })}
+            min={1}
+            max={20}
+            step={1}
+            integer
+          />
+          <NumberField
+            label="illumination noise / ego-motion pan magnitude"
+            value={param2}
+            onChange={(v) => set({ param2: v })}
+            min={0}
+            max={10}
+            step={1}
+            integer
+          />
         </>
       }
+      readouts={[
+        { label: 'Representation Mode', value: results.stat1 },
+        { label: 'Throughput / Signal', value: results.stat2 },
+        { label: 'Performance Delta', value: results.stat3 },
+        { label: 'Kinematic Diagnostic', value: results.warning },
+      ]}
     >
-      <Plot x={axisX} y={axisY} title="Kinematic Vector Response and Resource Footprint">
-        <Curve
-          name={
-            motionMode === 'accuracy_latency'
-              ? 'Normalized Extraction Latency (Log Scale)'
-              : motionMode === 'flow_estimation'
-                ? 'Ideal Uncorrupted Velocity Truth'
-                : 'Raw Uncompensated Optical Flow Field'
-          }
-          x={results.x}
-          y={results.baseline}
-          slot={2}
-          dashed
-          width={1.8}
-        />
-        <Curve
-          name={
-            motionMode === 'accuracy_latency'
-              ? 'Action Recognition Top-1 Accuracy Gain (%)'
-              : motionMode === 'flow_estimation'
-                ? 'Estimated Flow Velocity Magnitude (px/frame)'
-                : 'Compensated Foreground Action Motion Field'
-          }
-          x={results.x}
-          y={results.y}
-          slot={0}
-          width={2.5}
-        />
-        <Points name="Probe Measurements" x={results.x} y={results.y} slot={0} size={7} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

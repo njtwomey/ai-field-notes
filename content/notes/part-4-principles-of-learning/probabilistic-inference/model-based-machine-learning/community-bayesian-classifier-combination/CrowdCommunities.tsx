@@ -1,6 +1,12 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, formatNumber, Plot, Raster, Readout, useAxis, useFigureState } from 'aifn-render'
-import { stream, uniform } from 'aifn-compute/foundation/random'
+import { useCallback, useMemo } from 'react'
+import palette from '@design/palette.json'
+import { cartesian, heatmap, lines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { Generator, keyFromPath } from 'omai-engine/random'
+import { item as tensorItem } from 'omai-engine/tensor'
+import { useHeldRange } from '../../_shared/figure'
 import {
   accuracy,
   argmax,
@@ -13,8 +19,8 @@ import {
 
 /** A uniform draw function on its own seeded stream. */
 const uniformDraws = (seed: number) => {
-  const g = stream(seed)
-  return () => uniform(g)
+  const g = new Generator(keyFromPath(0, seed))
+  return () => tensorItem(g.uniform([]))
 }
 
 const CLASSES = ['positive', 'negative', 'neutral']
@@ -78,73 +84,96 @@ function run(workers: number): Run {
 
 const AXIS = [0, 1, 2]
 
+const SIZE_OPTIONS = SIZES.map((s) => ({ value: String(s), label: `${s} workers` }))
+const COMMUNITY_OPTIONS = COMMUNITIES.map((c, i) => ({ value: String(i), label: c }))
+
+/** A 3 × 3 confusion matrix as cells, rows the true class. */
+const matrixChart = (fig: Figure, z: number[][], yLabel: string) =>
+  cartesian(
+    [heatmap(z, { x: AXIS, y: AXIS, smooth: 'cells', range: [0, 1], ramp: palette.sequential, label: 'probability' })],
+    {
+      figure: fig,
+      x: { label: 'label given', ticks: { interval: 1 } },
+      y: { label: yLabel, ticks: { interval: 1 } },
+    },
+  )
+
 /** Majority vote, per-worker confusion matrices and community confusion matrices as the crowd grows sparser. */
 export function CrowdCommunities() {
+  const t = useTokens()
   const runs = useMemo(() => SIZES.map(run), [])
-  const state = useFigureState({
-    size: choice(
-      SIZES.map((s) => ({ value: String(s), label: `${s} workers` })),
-      '48',
-      { label: 'crowd size' },
-    ),
-    community: choice(
-      COMMUNITIES.map((c, i) => ({ value: String(i), label: c })),
-      '0',
-      { label: 'community' },
-    ),
-  })
-  const r = runs[SIZES.indexOf(Number(state.size))]
-  const m = Number(state.community)
+  const { values, set } = useParams({ size: '48' as string, community: '0' as string })
+  const r = runs[SIZES.indexOf(Number(values.size))]
+  const m = Number(values.community)
 
-  const curves = useMemo(() => {
-    const x = runs.map((q) => q.perWorker)
-    return [
-      { name: 'majority vote', x, y: runs.map((q) => q.mv), slot: 0 },
-      { name: 'BCC (one matrix per worker)', x, y: runs.map((q) => q.bcc), slot: 1 },
-      { name: 'community model', x, y: runs.map((q) => q.community), slot: 2 },
-      { name: 'known matrices', x, y: runs.map((q) => q.oracle), muted: true },
-    ] as const
-  }, [runs])
+  const perWorker = useMemo(() => runs.map((q) => q.perWorker), [runs])
+  const xRange = useHeldRange([Math.min(...perWorker), Math.max(...perWorker)])
 
-  const xAxis = useAxis({ label: 'labels per worker', hold: 'union' })
-  const yAxis = useAxis({ label: 'accuracy', range: [0.6, 1] })
-  const xAxis2 = useAxis({ label: 'label given' })
-  const yAxis2 = useAxis({ label: 'true class' })
-  const xAxis3 = useAxis({ label: 'label given' })
-  const yAxis3 = useAxis({ label: 'true class (recovered)' })
+  const buildAccuracy = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'majority vote', x: perWorker, y: runs.map((q) => q.mv), colour: t.tab0, width: 2 },
+            { name: 'BCC (one matrix per worker)', x: perWorker, y: runs.map((q) => q.bcc), colour: t.tab1, width: 2 },
+            { name: 'community model', x: perWorker, y: runs.map((q) => q.community), colour: t.tab2, width: 2 },
+            {
+              name: 'known matrices',
+              x: perWorker,
+              y: runs.map((q) => q.oracle),
+              colour: t.muted,
+              width: 1,
+              opacity: 0.7,
+            },
+          ]),
+        ],
+        {
+          figure: fig,
+          x: { label: 'labels per worker', limits: xRange },
+          y: { label: 'accuracy', limits: [0.6, 1] },
+        },
+      ),
+    [runs, perWorker, xRange, t],
+  )
+  const buildTrue = useCallback((fig: Figure) => matrixChart(fig, CONFUSION[m], 'true class'), [m])
+  const buildRecovered = useCallback(
+    (fig: Figure) => matrixChart(fig, r.confusion[m], 'true class (recovered)'),
+    [r, m],
+  )
+
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Recovering worker communities from crowd labels"
-      state={state}
       caption="240 tweets with three true classes, each labelled by four workers drawn from a crowd with three kinds of worker: reliable, neutral-leaning (says neutral about half the time) and random. The crowd grows from 12 to 96 workers, so each worker gives fewer labels. Left: accuracy against labels per worker. Majority vote ignores who labelled what. BCC learns a confusion matrix per worker and degrades as each worker's data thins. The community model shares one matrix per community and stays close to the accuracy achievable with the true matrices. Right: a true community confusion matrix and the one the community model recovered, rows the true class."
-
-      readouts={
+      controls={
         <>
-          <Readout label="labels per worker" value={formatNumber(r.perWorker)} />
-          <Readout label="majority vote" value={formatNumber(r.mv)} />
-          <Readout label="BCC" value={formatNumber(r.bcc)} />
-          <Readout label="community model" value={formatNumber(r.community)} />
-          <Readout label={`workers assigned to ${COMMUNITIES[m]}`} value={formatNumber(r.sizes[m])} />
+          <Select label="crowd size" value={values.size} options={SIZE_OPTIONS} onChange={(v) => set({ size: v })} />
+          <Select
+            label="community"
+            value={values.community}
+            options={COMMUNITY_OPTIONS}
+            onChange={(v) => set({ community: v })}
+          />
         </>
       }
+      readouts={[
+        { label: 'labels per worker', value: formatNumber(r.perWorker) },
+        { label: 'majority vote', value: formatNumber(r.mv) },
+        { label: 'BCC', value: formatNumber(r.bcc) },
+        { label: 'community model', value: formatNumber(r.community) },
+        { label: `workers assigned to ${COMMUNITIES[m]}`, value: formatNumber(r.sizes[m]) },
+      ]}
     >
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <Plot x={xAxis} y={yAxis} height={300}>
-          <Curve {...curves[0]} />
-          <Curve {...curves[1]} />
-          <Curve {...curves[2]} />
-          <Curve {...curves[3]} />
-        </Plot>
-        <Plot x={xAxis2} y={yAxis2} height={300}>
-          <Raster x={AXIS} y={AXIS} z={CONFUSION[m]} range={[0, 1]} valueLabel={'probability'} />
-        </Plot>
-        <Plot x={xAxis3} y={yAxis3} height={300}>
-          <Raster x={AXIS} y={AXIS} z={r.confusion[m]} range={[0, 1]} valueLabel={'probability'} />
-        </Plot>
+        <ResponsiveChart className="min-w-0" aspect={720 / 300} narrowAspect={260 / 300} build={buildAccuracy} />
+        <ResponsiveChart className="min-w-0" aspect={720 / 300} narrowAspect={260 / 300} build={buildTrue} />
+        <ResponsiveChart className="min-w-0" aspect={720 / 300} narrowAspect={260 / 300} build={buildRecovered} />
       </div>
       <p className="text-xs text-muted-foreground">
         Classes on both axes: {CLASSES.map((c, i) => `${i} ${c}`).join(', ')}.
       </p>
-    </Figure>
+    </FigureFrame>
   )
 }

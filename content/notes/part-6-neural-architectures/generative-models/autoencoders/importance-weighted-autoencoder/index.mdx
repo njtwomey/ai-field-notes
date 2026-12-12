@@ -2,27 +2,168 @@
 title: 'Importance-weighted autoencoder'
 kind: technique
 summary: 'The importance-weighted autoencoder trains on $\log \frac1K \sum_{k=1}^K w_k$ with weights $w_k = p(\xvec, \zvec_k)/q(\zvec_k \mid \xvec)$, a bound that tightens towards $\log p(\xvec)$ as $K$ grows, at $K$ times the cost per step.'
-tags: [autoencoders, variational-inference, generative-models]
+tags: [autoencoders, variational-inference, generative-models, worked-example]
 aliases: ['IWAE', 'importance-weighted bound']
 requires: [variational-autoencoder, importance-sampling]
-related: [evidence-lower-bound, posterior-collapse]
-references: []
-status: stub
-updated: 2026-10-17
+related: [evidence-lower-bound, posterior-collapse, reparameterisation-trick, amortised-inference]
+references: [burda2016iwae, domke2018iwvi, rainforth2018tighter, tucker2019dreg, cremer2018]
+status: draft
+updated: 2026-12-05
 ---
 
+import { BoundVersusK } from './BoundVersusK'
+
 <Definition>
-To be written.
+An **importance-weighted autoencoder** (IWAE) is a <NoteLink to="variational-autoencoder">variational
+autoencoder</NoteLink> trained on the importance-weighted bound instead of the <Gloss name="elbo" />
+<Cite id="burda2016iwae" />. For $K$ latents $\zvec_1, \ldots, \zvec_K$ drawn independently from the encoder
+$q_{\phivec}(\zvec \mid \xvec)$, with importance weights
+$w_k = p_{\thetavec}(\xvec, \zvec_k) / q_{\phivec}(\zvec_k \mid \xvec)$, the bound is
+
+$$
+\Lcal_K(\xvec) = \expect_{\zvec_1, \ldots, \zvec_K \sim q_{\phivec}}\brack{\log \frac1K \sum_{k=1}^K w_k}
+\;\le\; \log p_{\thetavec}(\xvec).
+$$
+
+The architecture is that of the VAE. For $K = 1$ the bound is the ELBO, $\Lcal_K$ never decreases with $K$, and it tends
+to $\log p_{\thetavec}(\xvec)$ as $K \to \infty$.
 </Definition>
 
 ## Problem
 
+The ELBO falls short of the log evidence by the <NoteLink to="kullback-leibler-divergence">KL divergence</NoteLink>
+$\KL\paren{q_{\phivec}(\zvec \mid \xvec) \,\|\, p_{\thetavec}(\zvec \mid \xvec)}$ from the encoder to the true
+posterior. A VAE with a diagonal Gaussian encoder pays this gap whenever the true posterior is skewed, correlated or
+multimodal. Maximising the ELBO over the decoder therefore does two things at once: it raises the likelihood, and it
+pushes the decoder towards models whose posteriors a diagonal Gaussian can match. Burda et al. argued that this second
+pressure costs modelling power, and found that VAEs leave many latent dimensions unused <Cite id="burda2016iwae" />.
+
+<NoteLink to="importance-sampling">Importance sampling</NoteLink> gives a way out. Each weight $w_k$ is an
+unbiased estimate of $p_{\thetavec}(\xvec)$, because
+$\expect_q\brack{p(\xvec, \zvec)/q(\zvec \mid \xvec)} = \int p(\xvec, \zvec)\, d\zvec$. An average of $K$ of them is a
+better estimate, and the logarithm of a better estimate is a tighter bound. The IWAE keeps the encoder, the decoder and
+the reparameterised training of the VAE, and changes only the objective, so that an encoder that matches the posterior
+poorly costs less.
+
 ## Mechanism
+
+### The bound and its tightening
+
+The sample mean $\hat{p}_K = \frac1K \sum_k w_k$ has expectation $p_{\thetavec}(\xvec)$. The logarithm is concave, so by
+Jensen's inequality
+
+$$
+\Lcal_K = \expect\brack{\log \hat{p}_K} \le \log \expect\brack{\hat{p}_K} = \log p_{\thetavec}(\xvec).
+$$
+
+The bound is tight when $\hat{p}_K$ has no spread. That happens for any $K$ when $q$ is the true posterior, because then
+every weight equals $p_{\thetavec}(\xvec)$, and in the limit $K \to \infty$ for any $q$ whose weights are bounded,
+because $\hat{p}_K$ then converges to $p_{\thetavec}(\xvec)$ by the <Gloss name="lln">law of large numbers</Gloss>.
+Between these extremes the bound increases with $K$: $\Lcal_1 \le \Lcal_2 \le \cdots \le \log p_{\thetavec}(\xvec)$
+(derivation below). For large $K$ a second-order expansion of $\log \hat{p}_K$ around $p_{\thetavec}(\xvec)$ gives the
+size of the gap <Cite id="domke2018iwvi" />:
+
+$$
+\log p_{\thetavec}(\xvec) - \Lcal_K \approx \frac{1}{2K}\operatorname{Var}_q\brack{\frac{w}{p_{\thetavec}(\xvec)}}.
+$$
+
+The gap shrinks as $1/K$, and its constant is the relative variance of the weights, which is small when $q$ is close to
+the posterior.
+
+<Derivation title="The bound never decreases with K">
+Take $K$ weights and a number $m < K$. Choose a subset $I$ of $m$ indices uniformly at random from $\{1, \ldots, K\}$.
+Each index belongs to $I$ with probability $m/K$, so the average over subsets of the subset mean is the full mean:
+
+$$
+\frac1K \sum_{k=1}^K w_k = \expect_I\brack{\frac1m \sum_{i \in I} w_i}.
+$$
+
+Apply the concavity of the logarithm to this average over subsets, then take expectations over the draws:
+
+$$
+\begin{aligned}
+\Lcal_K &= \expect\brack{\log \expect_I\brack{\frac1m \sum_{i \in I} w_i}} \\
+&\ge \expect\brack{\expect_I\brack{\log \frac1m \sum_{i \in I} w_i}} = \Lcal_m.
+\end{aligned}
+$$
+
+The last step holds because every subset of $m$ independent draws from $q$ has the same distribution as $m$ fresh draws
+<Cite id="burda2016iwae" />.
+</Derivation>
+
+### The gradient
+
+With reparameterised draws $\zvec_k = \muvec_{\phivec}(\xvec) + \sigmavec_{\phivec}(\xvec) \odot \epsilonvec_k$, the
+gradient moves inside the expectation as in the VAE. The derivative of the logarithm of a sum is
+
+$$
+\nabla \log \frac1K \sum_{k=1}^K w_k = \sum_{k=1}^K \tilde{w}_k\, \nabla \log w_k,
+\qquad \tilde{w}_k = \frac{w_k}{\sum_{j=1}^K w_j}.
+$$
+
+The VAE with $K$ draws averages the gradients of $\log w_k$ with equal weights $1/K$. The IWAE averages the same
+gradients with the normalised importance weights $\tilde{w}_k$, which sum to 1. A draw that explains $\xvec$ well gets
+most of the weight, and draws in regions the posterior does not support contribute little. The encoder is therefore no
+longer punished for every sample that misses the posterior, and it can spread wider than the posterior. The IWAE can be
+read as an ELBO under a richer implicit posterior: the distribution of a draw resampled from $\zvec_1, \ldots, \zvec_K$
+with probabilities $\tilde{w}_k$ <Cite id="cremer2018" /> <Cite id="domke2018iwvi" />.
+
+<BoundVersusK />
 
 ## Worked example
 
+Use the model of the figure: prior $p(z) = \Gauss(0, 1)$, decoder $p(x \mid z) = \Gauss(2z, 0.5^2)$, and the observation
+$x = 1$. The log evidence is $\log \Gauss(1; 0, 4.25) = -1.760$, and the posterior is $\Gauss(0.471, 0.243^2)$. Take the
+encoder $q(z \mid x) = \Gauss(0.2, 0.4^2)$, which is shifted towards the prior and too wide.
+
+1. **Two draws.** Noise values $\epsilon = -0.5$ and $\epsilon = 1$ give $z_1 = 0.2 + 0.4 \times (-0.5) = 0$ and
+   $z_2 = 0.6$.
+2. **Log weights.** For $z_1 = 0$: $\log p(z_1) = -0.919$, $\log p(x \mid z_1) = -0.226 - 1/(2 \times 0.25) = -2.226$
+   and $\log q(z_1 \mid x) = -0.128$, so $\log w_1 = -0.919 - 2.226 + 0.128 = -3.017$. For $z_2 = 0.6$ the same steps
+   give $\log w_2 = -1.099 - 0.306 + 0.503 = -0.902$.
+3. **Two estimates from the same draws.** The ELBO estimate averages the log weights: $(-3.017 - 0.902)/2 = -1.960$. The
+   importance-weighted estimate averages the weights first: $\log\paren{(e^{-3.017} + e^{-0.902})/2} = -1.481$. The
+   normalised weights are $\tilde{w} = (0.108, 0.892)$, so the gradient comes mostly from $z_2$, which lies near the
+   posterior mean.
+4. **Expected bounds.** In closed form the ELBO is $\Lcal_1 = -2.742$, a gap of $0.982$ nats. Monte Carlo averages over
+   many sets of draws give $\Lcal_5 \approx -1.848$ and $\Lcal_{50} \approx -1.768$, gaps of $0.088$ and $0.008$ nats.
+5. **The $1/K$ rule.** For this encoder the relative variance of the weights is
+   $\operatorname{Var}_q\brack{w/p(x)} = 0.709$. The approximation $0.709/(2K)$ predicts gaps of $0.071$ at $K = 5$ and
+   $0.0071$ at $K = 50$. The prediction is close at $K = 50$ and too small at $K = 5$, where the expansion is less
+   accurate.
+
 ## Cost
+
+Each training step evaluates the encoder once per input and the decoder $K$ times, once per draw. Time and memory per
+input grow roughly $K$-fold, since the decoder usually dominates. The $K$ evaluations run in parallel as one batch of
+size $K$ times the minibatch. Burda et al. trained with $K$ up to 50 <Cite id="burda2016iwae" />. Evaluating
+$\log p_{\thetavec}(\xvec)$ for model comparison uses the same estimator with $K$ in the thousands, once per test input.
 
 ## Trade-offs
 
+- **Tighter bound, noisier encoder gradient.** Rainforth et al. showed that as $K$ grows, the
+  <Gloss name="snr">signal-to-noise ratio</Gloss> of the gradient estimate for the decoder grows like $\sqrt{K}$, while
+  that for the encoder shrinks like $1/\sqrt{K}$ <Cite id="rainforth2018tighter" />. A larger $K$ trains a better
+  decoder and a worse encoder. Their remedies include training the encoder on a looser bound than the decoder.
+- **Doubly reparameterised gradients.** Part of the encoder's gradient noise comes from a score-function term that the
+  reparameterisation leaves in. Tucker et al. rewrote it with a second reparameterisation, giving an unbiased estimator
+  whose encoder gradient no longer degrades with $K$ <Cite id="tucker2019dreg" />.
+- **A tighter bound is not a better encoder.** The IWAE objective tolerates an encoder that covers the posterior
+  loosely. When the encoder itself is the product, as in <NoteLink to="representation-learning">representation
+  learning</NoteLink> or <NoteLink to="amortised-inference">amortised inference</NoteLink>, the ELBO or a mixture of the
+  two bounds can be the better objective.
+- **Against richer encoders.** <NoteLink to="normalising-flow">Normalising-flow</NoteLink> or hierarchical encoders
+  shrink the ELBO gap by making $q$ closer to the posterior. Importance weighting shrinks it by spending samples. The
+  two combine.
+
 ## Pitfalls
+
+- **Comparing bounds across $K$.** $\Lcal_K$ rises with $K$ for a fixed model, so two models are compared only at the
+  same $K$, and preferably with a large $K$ that makes the bound close to $\log p_{\thetavec}(\xvec)$.
+- **Heavy-tailed weights.** When the encoder is narrower than the posterior, rare draws in the posterior's tails get
+  huge weights. The estimate of $\Lcal_K$ then has high variance and converges slowly, and a few draws dominate the
+  gradient.
+- **Numerical underflow.** Weights such as $e^{-3000}$ underflow in floating point. The average is computed as a
+  log-sum-exp of the log weights minus $\log K$.
+- **Training-time $K$ is not evaluation-time $K$.** A model trained with $K = 5$ is still evaluated with $K$ in the
+  thousands. The training bound reports the objective, not the likelihood.

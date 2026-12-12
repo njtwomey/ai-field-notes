@@ -119,7 +119,8 @@ Each bootstrap sample omits a given training point with probability $(1 - 1/n)^n
 0.368$ as $n$ grows ($0.366$ at $n = 100$). About a third of the models therefore never saw point $i$. Averaging only
 those models' predictions at $\xvec_i$ gives an **out-of-bag** prediction for point $i$, and the average loss of these
 predictions is the **out-of-bag error**. It estimates the test error without a held-out set or cross-validation. Each
-out-of-bag prediction uses about $0.37B$ models rather than $B$, so the estimate is slightly pessimistic for small $B$.
+<NoteLink to="random-forest-importance-and-out-of-bag-estimates">out-of-bag prediction</NoteLink> uses about $0.37B$
+models rather than $B$, so the estimate is slightly pessimistic for small $B$.
 
 ## Cost
 

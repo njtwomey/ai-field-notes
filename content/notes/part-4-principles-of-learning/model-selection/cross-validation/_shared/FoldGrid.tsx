@@ -1,13 +1,8 @@
-import { useContext, useMemo, type ReactNode } from 'react'
-import { FrameContext, Plot, Raster, Segments, useAxis } from 'aifn-render'
-import { toRows } from 'aifn-compute/foundation/tensor'
-import { assignment, type Split } from 'aifn-compute/learning/validate'
-
-/** Plots inside a Figure take the frame's height; this gives the plots inside it a fixed height instead. */
-export function FixedHeight({ height, children }: { height: number; children: ReactNode }) {
-  const frame = useContext(FrameContext)
-  return <FrameContext.Provider value={{ ...frame, height }}>{children}</FrameContext.Provider>
-}
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, polygons, type Polygon } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { ResponsiveChart, useTokens } from 'omai-render/react'
+import { type Fold } from 'omai-engine/learn/model-selection'
 
 /** A row of categories under the grid, one per data row: class labels, for example. */
 export type FoldStrip = {
@@ -21,7 +16,7 @@ export type FoldStrip = {
 
 type FoldGridProps = {
   /** The splits, as a splitter returns them. */
-  splits: readonly Split[]
+  splits: readonly Fold[]
   /** The number of data rows. */
   n: number
   /** The plot's title. */
@@ -36,57 +31,121 @@ type FoldGridProps = {
   rowHeight?: number
 }
 
+/** A colour and legend name per cell code. */
+type Styles = Readonly<Record<number, { readonly name: string; readonly colour: string }>>
+
+/**
+ * One rectangle per run of equal codes along each row of a grid (row r drawn from ys[r] − 0.5 to ys[r] + 0.5, column
+ * i from i − 0.5 to i + 0.5); cells whose code has no style (NaN, an empty cell) are left out.
+ */
+function cellShapes(grid: readonly (readonly number[])[], ys: readonly number[], styles: Styles): Polygon[] {
+  const out: Polygon[] = []
+  grid.forEach((row, r) => {
+    const y = ys[r] ?? r
+    let start = 0
+    for (let i = 1; i <= row.length; i++) {
+      if (i < row.length && row[i] === row[start]) continue
+      const style = styles[row[start] ?? NaN]
+      if (style)
+        out.push({
+          name: style.name,
+          colour: style.colour,
+          opacity: 0.85,
+          edges: false,
+          points: [
+            [start - 0.5, y - 0.5],
+            [i - 0.5, y - 0.5],
+            [i - 0.5, y + 0.5],
+            [start - 0.5, y + 0.5],
+          ],
+        })
+      start = i
+    }
+  })
+  return out
+}
+
 /**
  * The fold assignment of a splitter as a grid: one row per split, one column per data row; a cell is a training row
- * (slot 0), a test row (slot 1) or empty when the split leaves the row out. Drawn from `assignment` of
- * `aifn-compute/learning/validate`.
+ * (slot 0), a test row (slot 1) or empty when the split leaves the row out. Drawn from the folds' training and test
+ * indices (`Fold` of `omai-engine/learn/model-selection`).
  */
 export function FoldGrid({ splits, n, title, rowLabel = 'split', boundaries, strip, rowHeight = 22 }: FoldGridProps) {
+  const t = useTokens()
   const view = useMemo(() => {
-    const rows = toRows(assignment(splits, n)) as number[][]
-    const z = rows.map((row) => row.map((v) => (v < 0 ? NaN : v)))
-    const ys = rows.map((_, f) => f + 1)
-    const lines = (boundaries ?? []).map((b) => ({
-      from: [b, 0.5] as [number, number],
-      to: [b, rows.length + 0.5] as [number, number],
-    }))
-    return { z, ys, lines }
-  }, [splits, n, boundaries])
-  const columns = useMemo(() => Array.from({ length: n }, (_, i) => i), [n])
-  const x = useAxis({ label: 'data row', range: [-0.5, n - 0.5], nice: false })
-  const y = useAxis({ label: rowLabel, range: [0.5, view.ys.length + 0.5], nice: false, integer: true })
-  const sx = useAxis({ label: 'data row', range: [-0.5, n - 0.5], nice: false })
-  const sy = useAxis({ categories: [strip?.title ?? ''] })
-  const stripZ = useMemo(() => (strip ? [strip.values.map((v) => v + 2)] : []), [strip])
+    // 0 for a training row, 1 for a test row, NaN (an empty cell) for a row the split leaves out.
+    const z = splits.map((split) => {
+      const row = new Array<number>(n).fill(NaN)
+      for (const i of split.train) row[i] = 0
+      for (const i of split.test) row[i] = 1
+      return row
+    })
+    const ys = z.map((_, f) => f + 1)
+    return { z, ys }
+  }, [splits, n])
+  const rows = view.ys.length
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          polygons(
+            cellShapes(view.z, view.ys, {
+              0: { name: 'train', colour: t.tab0 },
+              1: { name: 'test', colour: t.tab1 },
+            }),
+          ),
+          ...(boundaries && boundaries.length > 0
+            ? [
+                lines([
+                  {
+                    name: 'group boundary',
+                    x: boundaries.flatMap((b) => [b, b, NaN]),
+                    y: boundaries.flatMap(() => [0.5, rows + 0.5, NaN]),
+                    colour: t.muted,
+                    width: 1,
+                  },
+                ]),
+              ]
+            : []),
+        ],
+        {
+          figure: fig,
+          title,
+          x: { label: 'data row', limits: [-0.5, n - 0.5] },
+          y: {
+            label: rowLabel,
+            limits: [0.5, rows + 0.5],
+            format: (v) => (Number.isInteger(v) ? String(v) : ''),
+          },
+        },
+      ),
+    [view, boundaries, rows, n, title, rowLabel, t],
+  )
+  const buildStrip = useCallback(
+    (fig: Figure) => {
+      if (!strip) return cartesian([], { figure: fig })
+      const colours = [t.tab2, t.tab3, t.tab4, t.tab5]
+      const styles: Record<number, { name: string; colour: string }> = {}
+      strip.names.forEach((name, k) => {
+        styles[k] = { name, colour: colours[k] ?? t.fg }
+      })
+      return cartesian([polygons(cellShapes([strip.values], [0], styles))], {
+        figure: fig,
+        title: strip.title,
+        x: { label: 'data row', limits: [-0.5, n - 0.5] },
+        y: { limits: [-0.5, 0.5], format: (v) => (v === 0 ? strip.title : '') },
+      })
+    },
+    [strip, n, t],
+  )
   return (
     <>
-      <FixedHeight height={70 + rowHeight * view.ys.length}>
-        <Plot x={x} y={y} title={title}>
-          <Raster
-            name="assignment"
-            x={columns}
-            y={view.ys}
-            z={view.z}
-            scale="categorical"
-            categoryNames={['train', 'test']}
-          />
-          {view.lines.length > 0 && <Segments name="group boundary" segments={view.lines} />}
-        </Plot>
-      </FixedHeight>
-      {strip && (
-        <FixedHeight height={96}>
-          <Plot x={sx} y={sy} title={strip.title}>
-            <Raster
-              name={strip.title}
-              x={columns}
-              y={[0]}
-              z={stripZ}
-              scale="categorical"
-              categoryNames={['', '', ...strip.names]}
-            />
-          </Plot>
-        </FixedHeight>
-      )}
+      <ResponsiveChart
+        aspect={720 / (70 + rowHeight * rows)}
+        narrowAspect={400 / (70 + rowHeight * rows)}
+        build={build}
+      />
+      {strip && <ResponsiveChart aspect={720 / 96} narrowAspect={400 / 96} build={buildStrip} />}
     </>
   )
 }

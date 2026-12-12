@@ -1,21 +1,14 @@
-import { useMemo } from 'react'
-import {
-  Curve,
-  Figure,
-  float,
-  formatNumber,
-  Handle,
-  int,
-  Plot,
-  Readout,
-  slider,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
-import { normalQuantile } from 'aifn-compute/numerics/special'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { DraggableLine, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { ndtri } from 'omai-engine/numerics/special'
+import { item } from 'omai-engine/tensor'
+import { fitRange, useHeldRange } from '../../_shared/figure-helpers'
 
 const MAX_DAYS = 56
-const K = normalQuantile(0.975) + normalQuantile(0.8)
+const K = item(ndtri(0.975)) + item(ndtri(0.8))
 
 const percent = (v: number) => `${(100 * v).toFixed(2)}%`
 const count = (v: number) => Math.round(v).toLocaleString('en-GB')
@@ -27,54 +20,120 @@ const count = (v: number) => Math.round(v).toLocaleString('en-GB')
  * new, U(d) = D·d.
  */
 export function MdeByDays() {
-  const state = useFigureState({
-    days: int(14, { min: 1, max: MAX_DAYS, step: 1, label: 'days' }),
-    p: float(0.05, { min: 0.005, max: 0.3, step: 0.005, label: 'baseline conversion' }),
-    daily: int(100, { min: 5, max: 500, step: 5, label: 'visitors per day (thousands)' }),
-    visit: slider(0.02, 1, 0.2, { step: 0.01, label: 'daily visit probability π' }),
-    q: float(0.5, { min: 0.05, max: 0.5, step: 0.05, label: 'share in treatment q' }),
-  })
+  const t = useTokens()
+  const { values, set } = useParams({ days: 14, p: 0.05, daily: 100, visit: 0.2, q: 0.5 })
+  const { days, p, daily, visit, q } = values
 
   const r = useMemo(() => {
-    const D = state.daily * 1000
-    const P = D / state.visit
-    const unique = (d: number) => P * (1 - Math.pow(1 - state.visit, d))
+    const D = daily * 1000
+    const P = D / visit
+    const unique = (d: number) => P * (1 - Math.pow(1 - visit, d))
     // Relative MDE with N users in total, a share q of them treated: (z + z)·(σ/μ)/√(N q (1 − q)), σ² = p(1 − p).
-    const cv = Math.sqrt((1 - state.p) / state.p)
-    const mde = (n: number) => (K * cv) / Math.sqrt(n * state.q * (1 - state.q))
+    const cv = Math.sqrt((1 - p) / p)
+    const mde = (n: number) => (K * cv) / Math.sqrt(n * q * (1 - q))
     const xs = Array.from({ length: MAX_DAYS }, (_, i) => i + 1)
-    const series = [
-      { name: 'returning visitors', x: xs, y: xs.map((d) => 100 * mde(unique(d))), slot: 0 },
-      { name: 'every visitor new', x: xs, y: xs.map((d) => 100 * mde(D * d)), slot: 1, dashed: true },
-    ] as const
-    return { series, unique, mde, D }
-  }, [state.p, state.daily, state.visit, state.q])
+    const returning = xs.map((d) => 100 * mde(unique(d)))
+    const fresh = xs.map((d) => 100 * mde(D * d))
+    return { xs, returning, fresh, unique, mde, D }
+  }, [p, daily, visit, q])
 
-  const users = r.unique(state.days)
+  const users = r.unique(days)
   const mde = r.mde(users)
 
-  const xAxis = useAxis({ label: 'days', range: [1, MAX_DAYS] })
-  const yAxis = useAxis({ label: 'relative MDE (%)', range: [0, undefined], hold: 'union' })
-  return (
-    <Figure
-      title="Detectable lift against experiment duration"
-      state={state}
-      caption="Relative minimum detectable effect of a conversion-rate test at α = 0.05 (two-sided) and 80% power, as the experiment runs. Each user visits on any given day with the chosen probability, so later days bring mostly returning users and the number of distinct users grows more slowly than the traffic. The dashed curve assumes every visitor is new, which gives the familiar 1/√days decline. The model holds each user's conversion probability fixed; in practice it rises with exposure. Drag the line labelled days, or use its slider."
+  const yRange = useHeldRange(fitRange([...r.returning, ...r.fresh], { zero: true }))
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'returning visitors', x: r.xs, y: r.returning, colour: t.tab0, width: 2 },
+            { name: 'every visitor new', x: r.xs, y: r.fresh, colour: t.tab1, dash: 'dashed', width: 2 },
+          ]),
+        ],
+        {
+          figure: fig,
+          x: { label: 'days', limits: [1, MAX_DAYS] },
+          y: { label: 'relative MDE (%)', limits: yRange },
+        },
+      ),
+    [r, yRange, t],
+  )
 
-      readouts={
+  return (
+    <FigureFrame
+      width="fill"
+      height="auto"
+      title="Detectable lift against experiment duration"
+      caption="Relative minimum detectable effect of a conversion-rate test at α = 0.05 (two-sided) and 80% power, as the experiment runs. Each user visits on any given day with the chosen probability, so later days bring mostly returning users and the number of distinct users grows more slowly than the traffic. The dashed curve assumes every visitor is new, which gives the familiar 1/√days decline. The model holds each user's conversion probability fixed; in practice it rises with exposure. Drag the line labelled days, or use its slider."
+      controls={
         <>
-          <Readout label="distinct users" value={count(users)} />
-          <Readout label="relative MDE" value={percent(mde)} />
-          <Readout label="absolute MDE" value={`${formatNumber(100 * mde * state.p)} pp`} />
-          <Readout label="if every visitor were new" value={percent(r.mde(r.D * state.days))} />
+          <NumberField
+            label="days"
+            value={days}
+            onChange={(v) => set({ days: v })}
+            min={1}
+            max={MAX_DAYS}
+            step={1}
+            integer
+          />
+          <NumberField
+            label="baseline conversion"
+            value={p}
+            onChange={(v) => set({ p: v })}
+            min={0.005}
+            max={0.3}
+            step={0.005}
+          />
+          <NumberField
+            label="visitors per day (thousands)"
+            value={daily}
+            onChange={(v) => set({ daily: v })}
+            min={5}
+            max={500}
+            step={5}
+            integer
+          />
+          <NumberField
+            label="daily visit probability π"
+            value={visit}
+            onChange={(v) => set({ visit: v })}
+            min={0.02}
+            max={1}
+            step={0.01}
+          />
+          <NumberField
+            label="share in treatment q"
+            value={q}
+            onChange={(v) => set({ q: v })}
+            min={0.05}
+            max={0.5}
+            step={0.05}
+          />
         </>
       }
+      readouts={[
+        { label: 'distinct users', value: count(users) },
+        { label: 'relative MDE', value: percent(mde) },
+        { label: 'absolute MDE', value: `${formatNumber(100 * mde * p)} pp` },
+        { label: 'if every visitor were new', value: percent(r.mde(r.D * days)) },
+      ]}
     >
-      <Plot x={xAxis} y={yAxis} height={300}>
-        <Curve {...r.series[0]} />
-        <Curve {...r.series[1]} />
-        <Handle kind="x" at={state.days} label="days" onDrag={(x) => state.set('days', Math.round(x))} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart
+        aspect={720 / 300}
+        narrowAspect={1.4}
+        build={build}
+        overlay={
+          <DraggableLine
+            axis="x"
+            value={days}
+            onChange={(x) => set({ days: Math.min(MAX_DAYS, Math.max(1, Math.round(x))) })}
+            min={1}
+            max={MAX_DAYS}
+            step={1}
+            label="days"
+          />
+        }
+      />
+    </FigureFrame>
   )
 }

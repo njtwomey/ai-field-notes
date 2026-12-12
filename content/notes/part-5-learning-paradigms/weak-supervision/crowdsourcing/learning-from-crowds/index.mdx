@@ -5,11 +5,13 @@ summary: 'Learning from crowds trains a classifier directly from several annotat
 tags: [weak-supervision, crowdsourcing, latent-variable-models, em-algorithm, logistic-regression]
 aliases: [learning from multiple annotators, Raykar model, two-coin annotator model, GLAD, generative model of labels abilities and difficulties, annotator expertise]
 requires: [dawid-skene-model, logistic-regression]
-related: [data-programming, learning-with-noisy-labels, knowledge-distillation]
+related: [label-aggregation-methods, data-programming, learning-with-noisy-labels, knowledge-distillation]
 references: [raykar2010, whitehill2009, dawid1979]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-11
 ---
+
+import { CrowdClassifier } from './CrowdClassifier'
 
 <Definition>
 **Learning from crowds** is the problem of training a classifier $f : \Xcal \to \Ycal$ when each training item
@@ -20,8 +22,9 @@ likelihood <Cite id="raykar2010" />.
 
 ## Intuition
 
-Two separate steps are the obvious approach: aggregate the labels (by majority vote or the <NoteLink
-to="dawid-skene-model" />), then train a classifier on the aggregate. The aggregation step ignores the features. Yet a
+Two separate steps are the obvious approach: aggregate the labels (by majority vote, the <NoteLink
+to="dawid-skene-model" /> or another of the <NoteLink to="label-aggregation-methods">label aggregation
+methods</NoteLink>), then train a classifier on the aggregate. The aggregation step ignores the features. Yet a
 classifier trained on the other items predicts a label from an item's features, and that prediction should
 count when the annotators disagree. Joint estimation lets the classifier act as one more voter, weighted by how well
 it fits.
@@ -33,7 +36,10 @@ regression</NoteLink>, $p_i = \pr(y_i = 1 \mid \xvec_i) = \sigma(\wvec^\top\xvec
 model with
 
 $$
-\alpha^j = \pr(y^j = 1 \mid y = 1) \ \text{(sensitivity)}, \qquad \beta^j = \pr(y^j = 0 \mid y = 0) \ \text{(specificity)}.
+\begin{aligned}
+\alpha^j &= \pr(y^j = 1 \mid y = 1) && \text{(sensitivity)}, \\
+\beta^j &= \pr(y^j = 0 \mid y = 0) && \text{(specificity)}.
+\end{aligned}
 $$
 
 Given the true label, annotators respond independently of each other and of $\xvec$. Define the probability of item
@@ -65,7 +71,10 @@ $\sum_i \mu_i\log(p_i a_i) + (1 - \mu_i)\log\LB(1 - p_i)b_i\RB$. Setting its
 <NoteLink to="derivative">derivatives</NoteLink> to zero gives closed forms for the annotators,
 
 $$
-\alpha^j = \frac{\sum_i \mu_i\,y_i^j}{\sum_i \mu_i}, \qquad \beta^j = \frac{\sum_i (1 - \mu_i)(1 - y_i^j)}{\sum_i (1 - \mu_i)},
+\begin{aligned}
+\alpha^j &= \frac{\sum_i \mu_i\,y_i^j}{\sum_i \mu_i}, \\
+\beta^j &= \frac{\sum_i (1 - \mu_i)(1 - y_i^j)}{\sum_i (1 - \mu_i)},
+\end{aligned}
 $$
 
 and, for the classifier, the <NoteLink to="gradient">gradient</NoteLink>
@@ -76,8 +85,10 @@ weighted logistic regression, solved by Newton–Raphson. Any classifier that ac
 **The posterior as a weighted vote.** Taking the log-odds of $\mu_i$,
 
 $$
-\operatorname{logit}(\mu_i) = \wvec^\top\xvec_i + c + \sum_{j=1}^{R} y_i^j\LB\operatorname{logit}(\alpha^j) + \operatorname{logit}(\beta^j)\RB,
-\qquad c = \sum_{j=1}^{R}\log\frac{1 - \alpha^j}{\beta^j}.
+\begin{aligned}
+\operatorname{logit}(\mu_i) &= \wvec^\top\xvec_i + c + \sum_{j=1}^{R} y_i^j\LB\operatorname{logit}(\alpha^j) + \operatorname{logit}(\beta^j)\RB, \\
+c &= \sum_{j=1}^{R}\log\frac{1 - \alpha^j}{\beta^j}.
+\end{aligned}
 $$
 
 The estimated truth is a <NoteLink to="span-and-linear-independence">linear combination</NoteLink> of the classifier's
@@ -88,6 +99,24 @@ coin that ignores the item), and negative for one who is worse than that <Cite i
 **Without features.** Dropping $\xvec$ and replacing $p_i$ by a prevalence $p$ recovers the binary Dawid–Skene model.
 Raykar et al. also place beta priors on $\alpha^j$ and $\beta^j$, which keeps the estimates away from 0 and 1 for
 annotators with few labels, and extend the model to multiclass, ordinal and regression targets.
+
+## Joint estimation against two stages
+
+The two-stage pipeline first aggregates the labels, by majority vote or by the <NoteLink to="dawid-skene-model" />, and
+then trains the classifier on the result. Joint estimation differs in one respect: the classifier enters the E-step, so
+an annotator is judged by its agreement with the classifier as well as with the other annotators. The difference matters
+most when each item has few labels. With a single label per item, no two annotators label the same item, so a label-only
+aggregator has no agreement to learn from and cannot tell a reliable annotator from a spammer or an adversary. The joint
+model compares each annotator with the classifier's predictions on the items it labelled. An annotator whose labels
+mostly disagree with those predictions gets $\alpha^j + \beta^j < 1$, a negative weight in the posterior, and its labels
+count against the class it names.
+
+<CrowdClassifier />
+
+With three or more labels per item the label-only aggregators have agreement to work with, and the two-stage pipeline
+reaches the joint one. Symmetric label noise moves a logistic-regression boundary little, so a classifier trained on
+majority-vote labels from honest annotators is often close to one trained on the true labels. The joint model gains most
+in the accuracy of the inferred training labels, and when some annotators are adversarial.
 
 ## Item difficulty: GLAD
 
@@ -103,7 +132,8 @@ with $y_i$ the true label. As an item gets harder ($\kappa_i \to 0$), every anno
 <NoteLink to="bernoulli-distribution">coin flip</NoteLink>. An annotator with $\eta^j = 0$ is a coin flip on every item,
 and $\eta^j < 0$ marks an adversarial annotator whose labels are systematically wrong. The parameters are fitted by EM,
 with gradient ascent in the M-step. Whitehill et al. report that GLAD outperforms majority vote and is robust to both
-noisy and adversarial annotators.
+noisy and adversarial annotators. <NoteLink to="label-aggregation-methods" /> compares GLAD with majority vote, the
+one-coin model, MACE and Dawid–Skene on simulated crowds.
 
 ## Assumptions and pitfalls
 

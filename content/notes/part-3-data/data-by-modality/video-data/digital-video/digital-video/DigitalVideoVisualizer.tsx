@@ -1,41 +1,33 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+
+type VideoMode = 'gop_seek' | 'codec_bitrate' | 'fps_throughput' | 'vfr_drift'
+
+const VIDEO_MODES: { value: VideoMode; label: string }[] = [
+  {
+    value: 'gop_seek',
+    label: 'GOP Structure: Random Seek Latency vs Keyframe Interval (Wiegand 2003)',
+  },
+  {
+    value: 'codec_bitrate',
+    label: 'Codec Efficiency: Bitrate vs VMAF Quality (H.264 vs HEVC vs AV1)',
+  },
+  {
+    value: 'fps_throughput',
+    label: 'Temporal Sampling: Frame Rate FPS vs Tensor Ingestion Throughput',
+  },
+  {
+    value: 'vfr_drift',
+    label: 'Variable Frame Rate (VFR): PTS Clock Drift vs Audio Desynchronization',
+  },
+]
 
 export function DigitalVideoVisualizer() {
-  const state = useFigureState({
-    videoMode: choice<'gop_seek' | 'codec_bitrate' | 'fps_throughput' | 'vfr_drift'>(
-      [
-        {
-          value: 'gop_seek',
-          label: 'GOP Structure: Random Seek Latency vs Keyframe Interval (Wiegand 2003)',
-        },
-        {
-          value: 'codec_bitrate',
-          label: 'Codec Efficiency: Bitrate vs VMAF Quality (H.264 vs HEVC vs AV1)',
-        },
-        {
-          value: 'fps_throughput',
-          label: 'Temporal Sampling: Frame Rate FPS vs Tensor Ingestion Throughput',
-        },
-        {
-          value: 'vfr_drift',
-          label: 'Variable Frame Rate (VFR): PTS Clock Drift vs Audio Desynchronization',
-        },
-      ],
-      'gop_seek',
-      { label: 'digital video perspective' },
-    ),
-    param1: slider(10, 250, 60, {
-      step: 10,
-      label: 'GOP length / target bitrate / sampling FPS',
-    }),
-    param2: slider(1, 10, 4, {
-      step: 1,
-      label: 'decoder threads / clip duration / resolution preset',
-    }),
-  })
+  const { values, set } = useParams({ videoMode: 'gop_seek' as VideoMode, param1: 60, param2: 4 })
 
-  const { videoMode, param1, param2 } = state
+  const { videoMode, param1, param2 } = values
 
   const results = useMemo(() => {
     if (videoMode === 'gop_seek') {
@@ -156,57 +148,95 @@ export function DigitalVideoVisualizer() {
     }
   }, [videoMode, param1, param2])
 
-  const axisX = useAxis({ label: results.axisXLabel, range: results.xRange })
-  const axisY = useAxis({ label: results.axisYLabel, range: results.yRange })
+  const t = useTokens()
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name:
+                videoMode === 'gop_seek'
+                  ? 'Hardware Accelerated NVDEC Latency (ms)'
+                  : videoMode === 'codec_bitrate'
+                    ? 'Legacy H.264/AVC Baseline VMAF'
+                    : videoMode === 'fps_throughput'
+                      ? 'Downscaled 224x224 Ingestion Bandwidth (MB/s x 20)'
+                      : 'Constant Frame Rate (CFR) Zero Drift Reference',
+              x: results.x,
+              y: results.baseline,
+              colour: t.tab2,
+              dash: 'dashed',
+              width: 1.8,
+            },
+            {
+              name:
+                videoMode === 'gop_seek'
+                  ? 'CPU Software Sequential Decode Latency (ms)'
+                  : videoMode === 'codec_bitrate'
+                    ? 'Modern HEVC/AV1 Quality Curve'
+                    : videoMode === 'fps_throughput'
+                      ? 'Uncompressed 1080p Pixel Stream Throughput (MB/s)'
+                      : 'VFR Cumulative Presentation Timestamp Drift (ms)',
+              x: results.x,
+              y: results.y,
+              colour: t.tab0,
+              width: 2.5,
+            },
+          ]),
+          points([{ name: 'Measured Benchmarks', x: results.x, y: results.y, colour: t.tab0, size: 7 }]),
+        ],
+        {
+          figure: fig,
+          title: 'Video Decoding and Performance Function',
+          x: { label: results.axisXLabel, limits: results.xRange },
+          y: { label: results.axisYLabel, limits: results.yRange },
+        },
+      ),
+    [results, videoMode, t],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Digital Video: Codecs, GOP Structures, Decoding Latencies, and Clocks"
-      state={state}
-      hoverReadout={false}
-      readouts={
+      controls={
         <>
-          <Readout label="Video Parameter" value={results.stat1} />
-          <Readout label="Pipeline Impact" value={results.stat2} />
-          <Readout label="Hardware Metric" value={results.stat3} />
-          <Readout label="Architectural Insight" value={results.warning} />
+          <Select
+            label="digital video perspective"
+            value={videoMode}
+            options={VIDEO_MODES}
+            onChange={(v) => set({ videoMode: v })}
+          />
+          <NumberField
+            label="GOP length / target bitrate / sampling FPS"
+            value={param1}
+            onChange={(v) => set({ param1: v })}
+            min={10}
+            max={250}
+            step={10}
+            integer
+          />
+          <NumberField
+            label="decoder threads / clip duration / resolution preset"
+            value={param2}
+            onChange={(v) => set({ param2: v })}
+            min={1}
+            max={10}
+            step={1}
+            integer
+          />
         </>
       }
+      readouts={[
+        { label: 'Video Parameter', value: results.stat1 },
+        { label: 'Pipeline Impact', value: results.stat2 },
+        { label: 'Hardware Metric', value: results.stat3 },
+        { label: 'Architectural Insight', value: results.warning },
+      ]}
     >
-      <Plot x={axisX} y={axisY} title="Video Decoding and Performance Function">
-        <Curve
-          name={
-            videoMode === 'gop_seek'
-              ? 'Hardware Accelerated NVDEC Latency (ms)'
-              : videoMode === 'codec_bitrate'
-                ? 'Legacy H.264/AVC Baseline VMAF'
-                : videoMode === 'fps_throughput'
-                  ? 'Downscaled 224x224 Ingestion Bandwidth (MB/s x 20)'
-                  : 'Constant Frame Rate (CFR) Zero Drift Reference'
-          }
-          x={results.x}
-          y={results.baseline}
-          slot={2}
-          dashed
-          width={1.8}
-        />
-        <Curve
-          name={
-            videoMode === 'gop_seek'
-              ? 'CPU Software Sequential Decode Latency (ms)'
-              : videoMode === 'codec_bitrate'
-                ? 'Modern HEVC/AV1 Quality Curve'
-                : videoMode === 'fps_throughput'
-                  ? 'Uncompressed 1080p Pixel Stream Throughput (MB/s)'
-                  : 'VFR Cumulative Presentation Timestamp Drift (ms)'
-          }
-          x={results.x}
-          y={results.y}
-          slot={0}
-          width={2.5}
-        />
-        <Points name="Measured Benchmarks" x={results.x} y={results.y} slot={0} size={7} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

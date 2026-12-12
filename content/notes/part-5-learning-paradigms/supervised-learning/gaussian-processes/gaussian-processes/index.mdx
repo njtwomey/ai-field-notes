@@ -1,14 +1,14 @@
 ---
 title: 'Gaussian processes'
 kind: overview
-summary: 'Priors over functions set by a covariance kernel, with closed-form regression and error bars: kernels, marginal-likelihood fitting, ARD, the relevance vector machine, classification, sparse and deep GPs, and hierarchical and latent-variable GPs.'
+summary: 'Priors over functions set by a covariance kernel, with closed-form regression and error bars: kernels and their composition, marginal-likelihood fitting, non-Gaussian likelihoods, multiple outputs, sparse, scalable and deep GPs, and latent-variable GPs.'
 tags: [gaussian-process, bayesian, kernel-methods, nonparametric]
 aliases: []
 requires: [gaussian-process, multivariate-normal-distribution]
 related: [kernel-methods-and-support-vector-machines, regression, linear-models]
-references: [rasmussen2006]
+references: [rasmussen2006, alvarez2012]
 status: draft
-updated: 2026-10-12
+updated: 2026-12-11
 ---
 
 <Definition>
@@ -21,16 +21,18 @@ again a Gaussian process, with a closed-form mean and variance at every input <C
 ## What it is for
 
 Gaussian processes give predictions with calibrated uncertainty from small and medium data sets. They are the standard
-surrogate model in Bayesian optimisation, where the predictive variance decides where to evaluate an expensive function
-next. They model time series, spatial fields (where GP <NoteLink to="regression">regression</NoteLink> is called
-kriging), physical simulators and replicated curves. Their marginal likelihood fits kernel hyperparameters without a
-validation set and can switch off irrelevant inputs.
+surrogate model in <NoteLink to="bayesian-optimisation">Bayesian optimisation</NoteLink>, where the predictive variance
+decides where to evaluate an expensive function next. They model <NoteLink to="time-series">time series</NoteLink>,
+spatial fields (where GP <NoteLink to="regression">regression</NoteLink> is called kriging), physical simulators and
+replicated curves. Their marginal likelihood fits kernel hyperparameters without a validation set and can switch off
+irrelevant inputs.
 
 ## Main ideas
 
-**The kernel is the model.** A GP has no weights to fit. Its assumptions about smoothness, length-scale, periodicity
-and trend all live in the kernel. <NoteLink to="covariance-functions" /> covers the standard kernels and the rule that
-sums and products of kernels are kernels, which builds structured models from simple parts.
+**The kernel is the model.** A GP has no weights to fit. Its assumptions about smoothness, length-scale, periodicity and
+trend all live in the kernel. <NoteLink to="covariance-functions" /> covers the standard kernels, the Matérn family's
+control of smoothness, the rule that sums and products of kernels are kernels, and the spectral mixture kernel, which
+learns a stationary kernel from its spectrum.
 
 **A GP is Bayesian linear regression with infinitely many features.**
 <NoteLink to="gaussian-processes-and-bayesian-linear-regression" /> shows that a linear model with a Gaussian prior on
@@ -43,14 +45,24 @@ length-scale is <NoteLink to="automatic-relevance-determination">automatic relev
 drives irrelevant inputs out of the model. The same mechanism applied to weights gives the sparse
 <NoteLink to="relevance-vector-machine">relevance vector machine</NoteLink>.
 
-**Beyond Gaussian likelihoods.** For class labels the posterior is no longer Gaussian.
-<NoteLink to="gaussian-process-classification" /> approximates it by a Laplace approximation or by expectation
-propagation.
+**Beyond Gaussian likelihoods.** For class labels, counts or heavy-tailed noise the posterior is no longer
+Gaussian. <NoteLink to="gaussian-process-classification" /> compares the Laplace approximation, expectation propagation
+and variational inference for binary labels, and
+<NoteLink to="non-gaussian-likelihood-gaussian-processes" /> applies the same machinery to Student-t, Poisson and
+other likelihoods.
+
+**Several outputs share one covariance.** <NoteLink to="multi-output-gaussian-processes" /> model related functions
+jointly, with an output covariance matrix multiplying the input kernel, so that an observed output fills the gaps of
+another <Cite id="alvarez2012" />.
 
 **Cost is the main limit.** Exact inference solves an $N \times N$ linear system, at $O(N^3)$ time and $O(N^2)$
 memory. <NoteLink to="sparse-gaussian-processes" /> summarise the function by $M \ll N$ inducing points, at
-$O(NM^2)$. <NoteLink to="scalable-and-deep-gaussian-processes" /> covers iterative solvers, structured kernels and
-state-space forms, and stacks GPs into deep models.
+$O(NM^2)$. <NoteLink to="scalable-and-deep-gaussian-processes" /> covers conjugate-gradient solvers with stochastic
+log-determinants, structured kernel interpolation, state-space forms and random features.
+
+**Composition gives non-stationary models.** <NoteLink to="deep-gaussian-processes" /> feed one GP's output into
+another, or pass the inputs through a neural network before the kernel, to model functions whose smoothness changes
+across the input space.
 
 ## How the notes fit together
 
@@ -59,8 +71,11 @@ state-space forms, and stacks GPs into deep models.
   three.
 - <NoteLink to="gaussian-processes-and-bayesian-linear-regression" /> links the chapter to linear models and can be read
   at any point after the first note.
-- ARD comes before the relevance vector machine. Classification and the sparse and scalable notes are independent of
-  each other.
+- ARD comes before the relevance vector machine.
+- Classification comes before the non-Gaussian likelihood note, which reuses its approximations. The multi-output
+  note needs only the kernel notes.
+- The sparse note comes before the scalable note, and both come before deep GPs, whose inference uses inducing points
+  in every layer.
 - <NoteLink to="hierarchical-gaussian-process" /> models replicate curves around a shared function, and applies it to
   scoring whole time series as anomalous.
 - The <NoteLink to="gaussian-process-latent-variable-model-family">GP-LVM family</NoteLink> makes the inputs latent, for

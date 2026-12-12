@@ -1,26 +1,203 @@
 ---
 title: 'Comparing density estimators'
 kind: example
-summary: 'Histogram, kernel, nearest-neighbour, Gaussian-mixture and parametric fits to a bimodal 1-D and a banana-shaped 2-D sample are compared by held-out log-likelihood as the sample grows. The ranking changes with sample size and with dimension.'
-tags: [density-estimation, worked-example]
-aliases: []
+summary: 'Histogram, kernel, k-nearest-neighbour, Gaussian-mixture and single-Gaussian fits to a bimodal 1-D sample and a banana-shaped 2-D sample, scored by held-out log-likelihood as n grows from 10 to 1000. The ranking changes with sample size and with dimension.'
+tags: [density-estimation, nonparametric, model-selection, worked-example]
+aliases: ['density estimator comparison', 'held-out log-likelihood comparison of density estimators']
 requires: [histogram-density-estimation, kernel-density-estimation, gaussian-mixture-model]
-related: [k-nearest-neighbour-density-estimation, parametric-density-estimation, bandwidth-selection]
-references: []
-status: stub
-updated: 2026-10-17
+related: [k-nearest-neighbour-density-estimation, parametric-density-estimation, bandwidth-selection, multivariate-kernel-density-estimation, kullback-leibler-divergence, proper-scoring-rule, bayesian-information-criterion, curse-of-dimensionality-for-neighbours, normalising-flow]
+references: [silverman1986, gneiting2007, hall1987, schwarz1978, freedman1981, loftsgaarden1965, haario1999]
+status: draft
+updated: 2026-12-11
 ---
 
+import { EstimatorComparison } from './EstimatorComparison'
+
 <Definition>
-To be written.
+Two densities supply the data. The first is the one-dimensional mixture
+$f(x) = 0.7\,\Gauss(x; 0, 1) + 0.3\,\Gauss(x; 3, 0.5^2)$, with a broad mode at 0 and a narrow one at 3. The second is
+Haario's banana in two dimensions: $x_1 \sim \Gauss(0, 1.2^2)$ and $x_2 \mid x_1 \sim \Gauss(0.6(x_1^2 - 1.44), 1)$
+<Cite id="haario1999" />. From each, a sample of
+1000 points is drawn, and its first $n$ points form the training sample for $n = 10, 20, 50, 100, 200, 500, 1000$. Five
+estimators are fitted to each training sample: a histogram, a Gaussian kernel density estimate, a $k$-nearest-neighbour
+estimate, a Gaussian mixture and a single Gaussian, each tuned by a rule stated below. Each estimate $\hat f$ is scored
+by its mean log density on $m = 2000$ further points from the same density. The question is which estimator scores
+highest at each $n$, and whether the answer is the same in one and in two dimensions.
 </Definition>
 
 ## Setup
 
+**The score.** Let $y_1, \dots, y_m$ be the held-out points, drawn from $f$ independently of the training sample. The
+held-out log-likelihood per point is
+
+$$
+S(\hat f) = \frac1m \sum_{j=1}^m \log \hat f(y_j),
+$$
+
+measured in nats per point. Its expectation over the held-out points splits into two terms:
+
+$$
+\begin{aligned}
+\expect_f\LB\log \hat f(Y)\RB &= \expect_f\LB\log f(Y)\RB - \expect_f\LB\log\frac{f(Y)}{\hat f(Y)}\RB \\
+&= -\entropy(f) - \KL(f \,\|\, \hat f).
+\end{aligned}
+$$
+
+The <NoteLink to="differential-entropy">differential entropy</NoteLink> $\entropy(f)$ is the same for every estimator. A
+higher score therefore means a smaller <NoteLink to="kullback-leibler-divergence">Kullback–Leibler divergence</NoteLink>
+from the truth, and $S(f) - S(\hat f)$, the gap between the true density's score and the estimate's, estimates
+$\KL(f \,\|\, \hat f)$. The log score is a strictly <NoteLink to="proper-scoring-rule">proper scoring rule</NoteLink>:
+its expectation is highest only for $\hat f = f$ <Cite id="gneiting2007" />. The true densities have entropy
+$\entropy(f) = 1.759$ nats for the mixture and
+$\entropy(f) = \tfrac12\log(2\pi e \cdot 1.44) + \tfrac12\log(2\pi e) = 3.020$ nats for the banana.
+
+**The score needs a density.** A log score is finite only where $\hat f > 0$, and it compares estimators fairly only
+when each $\hat f$ integrates to 1. Two of the five estimators need a repair before they can be scored:
+
+- A histogram is 0 in an empty bin, and one held-out point in an empty bin makes $S(\hat f) = -\infty$.
+- A <NoteLink to="k-nearest-neighbour-density-estimation">$k$-nearest-neighbour estimate</NoteLink> integrates to more
+  than 1, so its raw score is too high.
+
+Both repairs use a box $B$ that holds every held-out point: $B = [-5, 6]$ for the mixture and
+$B = [-6, 6] \times [-5, 22]$ for the banana. The banana's box reaches $x_2 = 22$ because its arms curve upward as $x_1$
+grows.
+
+**The five estimators and their rules.** Each rule is a standard data-driven choice; none uses the true density.
+
+1. **Histogram.** Equal-width bins from the corner of $B$, with width $h_j = 2\,\mathrm{IQR}_j\, n^{-1/(d+2)}$ on axis
+   $j$, where $\mathrm{IQR}_j$ is the interquartile range of the sample on that axis and $d$ is the dimension. In one
+   dimension this is the Freedman–Diaconis rule $2\,\mathrm{IQR}\,n^{-1/3}$ <Cite id="freedman1981" />. A bin of
+   volume $v$ that holds $\nu_k$ points gets the height $\hat f = (\nu_k + v/V)/((n + 1)v)$, with $V$ the volume of
+   $B$. This is the density histogram mixed with the uniform density on $B$ at weight $1/(n + 1)$, as if one extra
+   point were spread evenly over the box.
+2. **Kernel density estimate.** A Gaussian kernel with covariance $c^2\hat\Sigma$, where $\hat\Sigma$ is the sample
+   covariance and $c > 0$ the bandwidth factor; in one dimension the bandwidth is $h = c\,s$ with $s$ the sample
+   standard deviation. The factor maximises the leave-one-out log-likelihood $\sum_i \log \hat f_{-i}(x_i)$, where
+   $\hat f_{-i}$ is the estimate without point $i$. This likelihood cross-validation targets the same loss as the score
+   (<NoteLink to="bandwidth-selection">bandwidth selection</NoteLink>).
+3. **$k$-nearest-neighbour estimate.** $\hat f(\xvec) = k/(n\,V_d\,r_k(\xvec)^d)$ with
+   $k = \operatorname{round}(\sqrt n)$, $r_k(\xvec)$ the distance from $\xvec$ to its $k$-th nearest sample point and
+   $V_d$ the volume of the unit ball in $d$ dimensions <Cite id="loftsgaarden1965" />. The estimate is divided by its
+   integral over $B$, computed on a grid.
+4. **Gaussian mixture.** <NoteLink to="expectation-maximisation">Expectation–maximisation</NoteLink> with full
+   covariances, for every component count $K$ up to 5 and up to one component per 20 points, keeping the $K$ with the
+   smallest <Gloss name="bic" /> <Cite id="schwarz1978" />. The cap of one component per 20 points stops a component
+   from collapsing onto a handful of points.
+5. **Single Gaussian.** The maximum-likelihood mean and covariance, the one-component mixture.
+
+The study is repeated on two independent samples; the scores quoted below are the means of the two.
+
 ## Solution
+
+**Why the box repair matters.** On the mixture's box $[-5, 6]$, the raw nearest-neighbour estimate integrates to 1.67
+at $n = 10$, 1.22 at $n = 100$ and 1.08 at $n = 1000$. Without the division, its score at $n = 100$ would rise by
+$\log 1.22 = 0.20$ nats, enough to lift it from fourth place to first. The histogram's uniform floor costs little: a
+held-out point in an empty bin scores $\log(1/((n + 1)V))$ instead of $-\infty$.
+
+**The bimodal sample in one dimension.** The true density's score on the held-out points is $S(f) = -1.781$.
+
+| $n$ | histogram | kernel | nearest-neighbour | mixture | single Gaussian |
+| --- | --- | --- | --- | --- | --- |
+| 10 | −2.047 | **−1.924** | −2.100 | −1.960 | −1.960 |
+| 100 | −1.885 | −1.822 | −1.913 | **−1.820** | −1.934 |
+| 1000 | −1.808 | −1.788 | −1.824 | **−1.787** | −1.933 |
+
+Step by step:
+
+1. At $n = 10$ the cap allows one mixture component, so the mixture and the single Gaussian coincide at $-1.960$. The
+   kernel estimate scores highest at $-1.924$. Cross-validation chose a wide factor, $c = 0.83$, so the estimate is
+   close to a smoothed single bump. The histogram has 7 bins for 10 points and the nearest-neighbour estimate uses
+   $k = 3$; both are noisy and score lowest.
+2. At $n = 100$, BIC chooses two components, the true family, and the mixture's gap to the truth falls to
+   $-1.781 - (-1.820) = 0.039$ nats. The kernel estimate is within 0.002 of it. The single Gaussian has stopped
+   improving: its score has stayed near $-1.93$ since $n = 50$.
+3. At $n = 1000$ the gaps are 0.006 (mixture), 0.007 (kernel), 0.027 (histogram), 0.043 (nearest-neighbour) and 0.152
+   (single Gaussian).
+
+The single Gaussian's gap converges to the divergence from $f$ to its closest Gaussian, which has mean 0.9 and variance
+2.665. That divergence is $\tfrac12\log(2\pi e \cdot 2.665) - 1.759 = 0.150$ nats, and more data cannot remove it. The
+mixture's gap, 0.006, is of the same order as $p/(2n) = 0.0025$, the expected divergence of a correctly specified
+maximum-likelihood fit with $p = 5$ parameters (the argument behind the
+<NoteLink to="akaike-information-criterion">Akaike information criterion</NoteLink>). The kernel estimate's gap falls
+from 0.041 at $n = 100$ to 0.007 at $n = 1000$, a factor of 5.7. Its mean integrated squared error falls as
+$n^{-4/5}$ (<NoteLink to="kernel-density-estimation">kernel density estimation</NoteLink>), which would give a factor of
+$10^{0.8} = 6.3$. The histogram's gap falls by a factor of 3.9, against $10^{2/3} = 4.6$ for its slower $n^{-2/3}$
+rate.
+
+**The banana in two dimensions.** The true density's score is $S(f) = -3.040$.
+
+| $n$ | histogram | kernel | nearest-neighbour | mixture | single Gaussian |
+| --- | --- | --- | --- | --- | --- |
+| 10 | −4.282 | **−3.668** | −3.843 | −3.899 | −3.899 |
+| 100 | −3.763 | −3.426 | −3.422 | **−3.367** | −3.567 |
+| 1000 | −3.243 | −3.208 | −3.237 | **−3.085** | −3.527 |
+
+1. At $n = 10$ the kernel estimate again scores highest, and the histogram is far behind. Its bins are
+   $2\,\mathrm{IQR}_j n^{-1/4}$ wide on each axis, so 104 bins cover the box and most of them are empty.
+2. At $n = 100$, BIC chooses three components, and the mixture leads. The kernel and nearest-neighbour estimates are
+   tied at about $-3.42$.
+3. At $n = 1000$ the mixture uses four Gaussians to bend around the banana and its gap is 0.045 nats. The three
+   nonparametric estimates have gaps of 0.17 to 0.20. The kernel estimate's gap is 23 times its one-dimensional gap at
+   the same $n$.
+
+The single Gaussian's gap settles near the divergence from the banana to its closest Gaussian. That Gaussian has
+variances 1.44 and $0.36 \cdot 2 \cdot 1.44^2 + 1 = 2.493$ and no correlation, and the divergence is
+$\log(2\pi e) + \tfrac12\log(1.44 \cdot 2.493) - 3.020 = 0.457$ nats. The measured gap is 0.487; the difference is
+the noise of the score on 2000 held-out points.
 
 ## Simulation
 
+The figure runs the study in a background worker. The top panels show each estimate at the chosen $n$ beside the true
+density, and the bottom chart shows every estimator's score against $n$. The readouts give the scores at the chosen
+$n$, and each panel's title gives the tuning value its rule chose.
+
+<EstimatorComparison />
+
+Raising the repeats averages more samples and smooths the curves. Changing the seed shows how much the ranking at small
+$n$ depends on the sample. For seeds 1 to 5, the leader at $n = 10$ and 20 is the kernel estimate, the mixture, the
+nearest-neighbour estimate or the histogram, depending on the seed. From $n = 200$ on, the mixture is first and the
+kernel estimate second for every one of these seeds, on both targets.
+
 ## What it illustrates
 
+- **No estimator wins at every $n$.** With few points, the estimators with the fewest effective parameters, the single
+  Gaussian and an oversmoothed kernel estimate, score best. With many points, an estimator that can represent the true
+  shape wins, and in this study that is the mixture, whose family contains the one-dimensional truth exactly.
+- **Misspecification sets a floor.** The single Gaussian's gap converges to $\KL(f \,\|\, g^*)$ for the closest
+  Gaussian $g^*$, the approximation error of its family
+  (<NoteLink to="parametric-density-estimation">parametric density estimation</NoteLink>). The nonparametric estimates
+  have no such floor: their gaps keep falling, at the rates the bias–variance analysis predicts.
+- **Dimension slows every nonparametric estimate.** The kernel estimate's mean integrated squared error falls as
+  $n^{-4/(d+4)}$, from $n^{-4/5}$ in one dimension to $n^{-2/3}$ in two, and a histogram's count of mostly empty bins
+  grows as the box's volume over the bin volume
+  (<NoteLink to="multivariate-kernel-density-estimation">multivariate kernel density estimation</NoteLink>,
+  <NoteLink to="curse-of-dimensionality-for-neighbours">curse of dimensionality</NoteLink>). A parametric family with
+  enough flexibility, here a mixture of four Gaussians, keeps its parametric rate.
+- **The score must be a fair one.** Held-out log-likelihood ranks only proper densities. An estimate with empty bins or
+  with mass above 1 must be repaired before its score means anything, and the repair is part of the estimator.
+- **The log score is dominated by the tails.** A held-out point where $\hat f$ is tiny costs many nats. Over six
+  repeats at $n = 1000$, the kernel estimate's score on the banana ranges from $-3.18$ to $-3.57$, because a few
+  held-out points far along the banana's arms fall where the estimate has almost no mass. Hall showed that the
+  Kullback–Leibler loss of a kernel estimate depends on the tails of both the density and the kernel
+  <Cite id="hall1987" />.
+
 ## Variations
+
+- **Rules of thumb instead of cross-validation.** Scott's and Silverman's bandwidths assume one Gaussian mode. On the
+  bimodal samples they oversmooth the narrow mode at 3. With Scott's rule the kernel estimate's gap is 0.060 nats at
+  $n = 100$ instead of 0.041, and 0.012 at $n = 1000$ instead of 0.007
+  (<NoteLink to="bandwidth-selection">bandwidth selection</NoteLink>).
+- **Heavier tails.** Replace a Gaussian component with a Student $t$ on 3 degrees of freedom. The Gaussian mixture
+  then needs extra components for the tails, and every estimate with Gaussian tails pays for held-out points in them.
+- **A different loss.** Integrated squared error $\int(\hat f - f)^2$ weights errors where $f$ is large and almost
+  ignores the tails, where the log score is harshest. On the first bimodal sample at $n = 10$, the histogram has a
+  smaller integrated squared error than the single Gaussian, 0.038 against 0.040, yet its held-out log-likelihood is
+  lower by 0.07 nats.
+- **More dimensions.** For a standard normal target, Silverman's calculation puts the sample a kernel estimate needs for
+  a relative mean squared error of 0.1 at the origin at 4 points in one dimension, 19 in two
+  and 842,000 in ten <Cite id="silverman1986" />. In ten dimensions the methods that remain are parametric or
+  semi-parametric: mixtures, factorised models and <NoteLink to="normalising-flow">normalising flows</NoteLink>,
+  compared by the same held-out log-likelihood.
+- **A more restricted mixture.** On the first banana sample of 1000 points, BIC chooses 4 components with full
+  covariances but 7 with diagonal covariances, which cannot tilt to follow the curve; the full-covariance mixture still
+  has the lower BIC.

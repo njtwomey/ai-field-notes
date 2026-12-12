@@ -3,26 +3,27 @@ title: Classifier and classifier-free guidance
 kind: technique
 summary: Guidance makes a conditional diffusion model follow its condition $\cvec$ more closely by sampling with the score of $p(\xvec \mid \cvec)\, p(\cvec \mid \xvec)^w$. Classifier guidance adds a classifier's gradient; classifier-free guidance extrapolates between two noise predictions of one network.
 tags: [deep-learning, generative-models, diffusion-models, conditional-generation, sampling, worked-example]
-aliases: [classifier guidance, classifier-free guidance, CFG, guidance scale, guidance weight, conditioning dropout]
+aliases: [classifier guidance, classifier-free guidance, CFG, guidance scale, guidance weight, conditioning dropout, dynamic thresholding, guidance oversaturation]
 requires: [denoising-diffusion-probabilistic-models, score-based-generative-models, bayes-theorem]
-related: [denoising-diffusion-implicit-models, latent-diffusion, conditional-variational-autoencoder, inception-score, frechet-inception-distance]
-references: [dhariwal2021, ho2022, song2021]
+related: [denoising-diffusion-implicit-models, latent-diffusion, diffusion-conditioning-and-control, composing-energy-based-models, diffusion-design-space, conditional-variational-autoencoder, inception-score, frechet-inception-distance]
+references: [dhariwal2021, ho2022, song2021, saharia2022imagen, lin2024schedules, kynkaanniemi2024interval, sadat2025apg]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-05
 ---
 
 import { GuidedDensity } from './GuidedDensity'
+import { GuidedMixture } from './GuidedMixture'
 
 <Definition>
-Let $\cvec$ be a condition, such as a class label or a text prompt, and $\xvec_t$ a noisy sample at diffusion step
-$t$. **Guidance** replaces the conditional score $\nabla_{\xvec_t} \log p_t(\xvec_t \mid \cvec)$ during sampling by
+Let $\cvec$ be a condition, such as a class label or a text prompt, and $\xvec_t$ a noisy sample at diffusion step $t$.
+**Guidance** replaces the conditional score $\nabla_{\xvec_t} \log p_t(\xvec_t \mid \cvec)$ during sampling by
 
 $$
 \nabla_{\xvec_t} \log p_t(\xvec_t \mid \cvec) + w\, \nabla_{\xvec_t} \log p_t(\cvec \mid \xvec_t), \qquad w \ge 0.
 $$
 
-- **Classifier guidance** computes the second term with a separately trained classifier $p_{\phivec}(\cvec \mid
-  \xvec_t, t)$ <Cite id="dhariwal2021" />.
+- **Classifier guidance** computes the second term with a separately trained classifier
+  $p_{\phivec}(\cvec \mid \xvec_t, t)$ <Cite id="dhariwal2021" />.
 - **Classifier-free guidance** (CFG) computes it from one diffusion network evaluated with and without the condition,
   giving the guided noise prediction <Cite id="ho2022" />
 
@@ -37,47 +38,101 @@ $$
 A conditional <Gloss name="diffusion-model">diffusion model</Gloss> trained on pairs $(\xvec, \cvec)$ learns
 $p(\xvec \mid \cvec)$, and its samples are diverse but often only loosely related to the condition. Images of a class
 may be ambiguous; images for a text prompt may miss parts of it. <Gloss name="gan" plural /> had a truncation trick that
-trades diversity for quality. Guidance is the corresponding control for diffusion models.
+trades diversity for quality. Guidance is the corresponding control for <NoteLink to="diffusion-models">diffusion
+models</NoteLink>.
 
 ## Mechanism
 
-**Classifier guidance.** By <NoteLink to="bayes-theorem">Bayes' theorem</NoteLink>, $\log p(\xvec \mid \cvec) = \log p(\xvec) + \log p(\cvec \mid \xvec) - \log
-p(\cvec)$. The last term does not depend on $\xvec$, so it vanishes under the
-<NoteLink to="gradient">gradient</NoteLink>:
+**Classifier guidance.** By <NoteLink to="bayes-theorem">Bayes' theorem</NoteLink>,
+$\log p(\xvec \mid \cvec) = \log p(\xvec) + \log p(\cvec \mid \xvec) - \log p(\cvec)$. The last term does not depend on
+$\xvec$, so it vanishes under the <NoteLink to="gradient">gradient</NoteLink>:
 
 $$
 \nabla_{\xvec} \log p(\xvec \mid \cvec) = \nabla_{\xvec} \log p(\xvec) + \nabla_{\xvec} \log p(\cvec \mid \xvec).
 $$
 
-Scaling the classifier term by $\gamma$ gives $\nabla_{\xvec}\log p(\xvec) + \gamma\nabla_{\xvec}\log p(\cvec \mid
-\xvec)$, the score of the tilted density $p(\xvec)\, p(\cvec \mid \xvec)^\gamma$, renormalised. With $\gamma > 1$ the
-sampler favours inputs that the classifier assigns to $\cvec$ with high confidence. Starting from a conditional model
-instead of $p(\xvec)$ gives the form in the definition with $w = \gamma - 1$. Dhariwal and Nichol trained a
-classifier on noisy images $\xvec_t$ with the timestep as input and added its gradient to the mean of each reverse step
-<Cite id="dhariwal2021" />.
+Scaling the classifier term by $\gamma$ gives
+$\nabla_{\xvec}\log p(\xvec) + \gamma\nabla_{\xvec}\log p(\cvec \mid \xvec)$, the score of the tilted density
+$p(\xvec)\, p(\cvec \mid \xvec)^\gamma$, renormalised. With $\gamma > 1$ the sampler favours inputs that the classifier
+assigns to $\cvec$ with high confidence. Starting from a conditional model instead of $p(\xvec)$ gives the form in the
+definition with $w = \gamma - 1$. Dhariwal and Nichol trained a classifier on noisy images $\xvec_t$ with the timestep
+as input and added its gradient to the mean of each reverse step <Cite id="dhariwal2021" />.
 
 **Classifier-free guidance.** Bayes' theorem also gives the classifier's gradient in terms of two generative scores,
-$\nabla \log p(\cvec \mid \xvec) = \nabla \log p(\xvec \mid \cvec) - \nabla \log p(\xvec)$. Substituting into the
-guided score,
+$\nabla \log p(\cvec \mid \xvec) = \nabla \log p(\xvec \mid \cvec) - \nabla \log p(\xvec)$. Substituting into the guided
+score,
 
 $$
 \nabla \log p(\xvec \mid \cvec) + w\paren{\nabla \log p(\xvec \mid \cvec) - \nabla \log p(\xvec)} = (1 + w)\nabla \log
 p(\xvec \mid \cvec) - w\,\nabla \log p(\xvec).
 $$
 
-A noise predictor is a scaled negative score, $\epsilonvec_{\thetavec}(\xvec_t) = -\sqrt{1 - \bar\alpha_t}\,\nabla
-\log p_t(\xvec_t)$, so the same combination of noise predictions gives $\tilde{\epsilonvec}_{\thetavec}$. Ho and
-Salimans train a single network for both terms: during training the condition is replaced by a null token $\varnothing$
-with a fixed probability, 0.1 or 0.2 in their experiments <Cite id="ho2022" />. At sampling time the network is
-evaluated twice per step, once with $\cvec$ and once with $\varnothing$, and $\tilde{\epsilonvec}$ replaces
-$\epsilonvec_{\thetavec}$ in any sampler, such as <NoteLink to="denoising-diffusion-implicit-models">denoising diffusion
-implicit models (DDIM)</NoteLink>.
+A noise predictor is a scaled negative score,
+$\epsilonvec_{\thetavec}(\xvec_t) = -\sqrt{1 - \bar\alpha_t}\,\nabla \log p_t(\xvec_t)$, so the same combination of
+noise predictions gives $\tilde{\epsilonvec}_{\thetavec}$. Ho and Salimans train a single network for both terms: during
+training the condition is replaced by a null token $\varnothing$ with a fixed probability, 0.1 or 0.2 in their
+experiments <Cite id="ho2022" />. At sampling time the network is evaluated twice per step, once with $\cvec$ and once
+with $\varnothing$, and $\tilde{\epsilonvec}$ replaces $\epsilonvec_{\thetavec}$ in any sampler, such as
+<NoteLink to="denoising-diffusion-implicit-models">denoising diffusion implicit models (DDIM)</NoteLink>.
 
 <GuidedDensity />
 
 For two overlapping classes A and B, the figure shows the tilted density $p(x \mid A)\,p(A \mid x)^w$ that guidance aims
 at. The factor $p(A \mid x)^w$ is near 1 where only class A has mass and small where class B is likely, so increasing
 $w$ removes the ambiguous region.
+
+### Guidance as a composition of densities
+
+The guided score $(1 + w)\nabla \log p(\xvec \mid \cvec) - w\nabla \log p(\xvec)$ is the score of
+$p(\xvec \mid \cvec)^{1 + w}\, p(\xvec)^{-w}$, a product of powers of two densities. In energy terms, with
+$p \propto e^{-E}$, the guided energy is $(1 + w)E(\xvec \mid \cvec) - wE(\xvec)$: a weighted sum of two energies, the
+operation that <NoteLink to="composing-energy-based-models">composing energy-based models</NoteLink> uses to combine
+concepts. The same rule gives **negative prompts**: replacing the unconditional prediction
+$\epsilonvec_{\thetavec}(\xvec_t, \varnothing)$ by a prediction conditioned on an unwanted concept pushes samples away
+from that concept. Several conditions can be added with their own weights.
+
+### Guidance extrapolates the clean-data estimate
+
+A sampler acts through the clean-data estimate $\hat\xvec_0 = (\xvec_t - \sigma_t\hat\epsilonvec)/\alpha_t$, where
+$\alpha_t$ and $\sigma_t$ are the signal and noise scales of step $t$ ($\alpha_t = \sqrt{\bar\alpha_t}$ in
+<Gloss name="ddpm" /> notation). The estimate is an affine function of $\hat\epsilonvec$ with coefficients that sum to
+one across the two predictions, so substituting $\tilde\epsilonvec_{\thetavec}$ gives
+
+$$
+\hat\xvec_0^{\,\text{guided}} = \hat\xvec_0^{\,\cvec} + w\paren{\hat\xvec_0^{\,\cvec} - \hat\xvec_0^{\,\varnothing}},
+$$
+
+where $\hat\xvec_0^{\,\cvec}$ and $\hat\xvec_0^{\,\varnothing}$ are the conditional and unconditional estimates.
+Guidance extrapolates the predicted image away from the unconditional one by $w$ times their difference. Pixels where
+the two predictions differ by 0.2 move by $0.2w$, which for $w = 7.5$ is 1.5, three quarters of the whole range
+$[-1, 1]$. Training data never leave that range, so the network then sees inputs unlike anything it was trained on. The
+results are the oversaturated colours and burnt-out highlights of high guidance weights <Cite id="saharia2022imagen" />.
+
+<GuidedMixture />
+
+On a mixture of three overlapping classes the effect is visible in two dimensions. Guidance first removes the region the
+classes share and tightens the class, which is its purpose; at larger weights the samples keep moving outwards, past the
+edge of the data range.
+
+## Keeping guided samples in range
+
+- **Static thresholding.** Clip every coordinate of $\hat\xvec_0$ to $[-1, 1]$ at each step. Clipping stops the
+  divergence but flattens every out-of-range pixel to the same extreme value, so saturated regions lose their detail
+  <Cite id="saharia2022imagen" />.
+- **Dynamic thresholding.** At each step set $s$ to a high percentile of the absolute values $\abs{\hat x_{0,i}}$ of the
+  estimate. If $s > 1$, clip $\hat\xvec_0$ to $[-s, s]$ and divide it by $s$. Saharia et al. introduced it for Imagen:
+  it pushes saturated pixels inwards while keeping the order of the rest, and it allowed large guidance weights with
+  photorealistic results <Cite id="saharia2022imagen" />.
+- **Rescaled guidance.** Rescale the guided prediction so that its standard deviation matches that of the conditional
+  prediction, then mix the result with the unrescaled one. Lin et al. proposed it against over-exposure, together with
+  schedules that reach zero <Gloss name="snr">signal-to-noise ratio</Gloss> <Cite id="lin2024schedules" />.
+- **Guidance in a limited interval.** Apply guidance only at intermediate noise levels. Kynkäänniemi et al. found
+  guidance harmful at the highest noise levels and largely unnecessary at the lowest; restricting it lowered the record
+  FID on ImageNet at $512 \times 512$ from 1.81 to 1.40 <Cite id="kynkaanniemi2024interval" />.
+- **Projected guidance.** Split the guidance update $\hat\epsilonvec^{\,\cvec} - \hat\epsilonvec^{\,\varnothing}$ into a
+  component parallel to the conditional prediction and one orthogonal to it. Sadat et al. found that the parallel
+  component causes most of the oversaturation and down-weight it, keeping the orthogonal component that improves quality
+  <Cite id="sadat2025apg" />.
 
 ## Worked example
 
@@ -95,17 +150,28 @@ the tilted density gives:
 
 Each increase in $w$ makes samples more confidently class A and less diverse.
 
-**One guided prediction.** At one step and one pixel, the conditional prediction is $\epsilon_{\thetavec}(x_t, c) =
-0.3$ and the unconditional one is $\epsilon_{\thetavec}(x_t, \varnothing) = 0.1$. With $w = 3$, the guided prediction
-is $4 \times 0.3 - 3 \times 0.1 = 0.9$. The guided prediction extrapolates past the conditional one, away from the
+**One guided prediction.** At one step and one pixel, the conditional prediction is $\epsilon_{\thetavec}(x_t, c) = 0.3$
+and the unconditional one is $\epsilon_{\thetavec}(x_t, \varnothing) = 0.1$. With $w = 3$, the guided prediction is
+$4 \times 0.3 - 3 \times 0.1 = 0.9$. The guided prediction extrapolates past the conditional one, away from the
 unconditional one.
+
+**Oversaturation in one pixel.** At a later step the conditional and unconditional clean-data estimates of one pixel are
+$\hat x_0^{\,c} = 0.9$ and $\hat x_0^{\,\varnothing} = 0.5$, both inside $[-1, 1]$. With $w = 7$ the guided estimate is
+$0.9 + 7 \times (0.9 - 0.5) = 3.7$, 2.7 beyond the edge of the data range.
+
+**Static and dynamic thresholding.** A six-pixel estimate is $\hat\xvec_0 = (0.4, -0.9, 1.6, 2.4, -1.2, 0.8)$. Static
+thresholding gives $(0.4, -0.9, 1, 1, -1, 0.8)$: three pixels saturate and the difference between 1.6 and 2.4 is lost.
+For dynamic thresholding take the 80th percentile of the absolute values $(0.4, 0.8, 0.9, 1.2, 1.6, 2.4)$, which by
+linear interpolation is $s = 1.6$. Clipping to $[-1.6, 1.6]$ and dividing by 1.6 gives
+$(0.25, -0.5625, 1, 1, -0.75, 0.5)$. Two pixels saturate instead of three, and the pixel at $-1.2$ keeps its place
+between $-0.9$ and the edge.
 
 ## Cost
 
 - Classifier guidance: one diffusion network evaluation and one classifier forward and backward pass per step, plus a
   separately trained noise-aware classifier.
-- Classifier-free guidance: two diffusion network evaluations per step, often batched together. No extra model.
-  Training is unchanged apart from dropping the condition at random.
+- Classifier-free guidance: two diffusion network evaluations per step, often batched together. No extra model. Training
+  is unchanged apart from dropping the condition at random.
 
 ## Trade-offs
 
@@ -114,13 +180,14 @@ unconditional one.
   <NoteLink to="inception-score">inception score</NoteLink> steadily, while the
   <NoteLink to="frechet-inception-distance">Fréchet inception distance (FID)</NoteLink>, which also penalises lost
   diversity, was best at a small weight <Cite id="ho2022" />.
-- **Weight conventions differ.** Ho and Salimans write $(1 + w)$ and $w$. Many libraries instead expose a guidance
-  scale $\gamma = 1 + w$, so that $\gamma = 1$ means no guidance.
+- **Weight conventions differ.** Ho and Salimans write $(1 + w)$ and $w$. Many libraries instead expose a guidance scale
+  $\gamma = 1 + w$, so that $\gamma = 1$ means no guidance.
 - **Artefacts at large weights.** Very large weights push pixel values outside the data range and give oversaturated,
-  high-contrast images.
+  high-contrast images. Thresholding, rescaling, a limited guidance interval or projected guidance reduce them; the
+  section on keeping samples in range compares them.
 - **Not exact sampling.** The guided score at each noise level is not the score of the noised tilted distribution, so
-  the sampler does not draw exactly from $p(\xvec \mid \cvec)\, p(\cvec \mid \xvec)^w$. The tilted density describes
-  the direction of the effect, not the exact output distribution.
+  the sampler does not draw exactly from $p(\xvec \mid \cvec)\, p(\cvec \mid \xvec)^w$. The tilted density describes the
+  direction of the effect, not the exact output distribution.
 - **Classifier gradients can be adversarial.** Gradients of a classifier can increase its confidence through
   imperceptible changes rather than meaningful ones. Classifier-free guidance avoids a separate classifier and has
   largely replaced classifier guidance.

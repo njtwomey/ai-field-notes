@@ -1,5 +1,7 @@
-import { useMemo } from 'react'
-import { Bars, choice, Figure, Plot, Readout, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { bars, cartesian } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
 
 const PRESETS = {
   mojibake: {
@@ -25,6 +27,24 @@ const PRESETS = {
 } as const
 
 type PresetKey = keyof typeof PRESETS
+type Form = 'none' | 'NFC' | 'NFKC'
+type Strip = 'yes' | 'no'
+
+const PRESET_OPTIONS: { value: PresetKey; label: string }[] = [
+  { value: 'mojibake', label: 'mojibake & HTML entities' },
+  { value: 'unicode', label: 'compatibility & ligatures' },
+  { value: 'boilerplate', label: 'HTML navigation & script' },
+  { value: 'german', label: 'German umlauts & eszett' },
+]
+const FORMS: { value: Form; label: string }[] = [
+  { value: 'none', label: 'None (raw characters)' },
+  { value: 'NFC', label: 'NFC (canonical composition)' },
+  { value: 'NFKC', label: 'NFKC (compatibility composition)' },
+]
+const STRIP: { value: Strip; label: string }[] = [
+  { value: 'yes', label: 'yes (strip tags & scripts)' },
+  { value: 'no', label: 'no (keep markup)' },
+]
 
 function decodeEntities(str: string): string {
   return str
@@ -63,37 +83,13 @@ function detectLang(text: string): { lang: string; confidence: number } {
 }
 
 export function TextCleaningPipeline() {
-  const state = useFigureState({
-    preset: choice<PresetKey>(
-      [
-        { value: 'mojibake', label: 'mojibake & HTML entities' },
-        { value: 'unicode', label: 'compatibility & ligatures' },
-        { value: 'boilerplate', label: 'HTML navigation & script' },
-        { value: 'german', label: 'German umlauts & eszett' },
-      ],
-      'mojibake',
-      { label: 'sample document' },
-    ),
-    normalise: choice<'none' | 'NFC' | 'NFKC'>(
-      [
-        { value: 'none', label: 'None (raw characters)' },
-        { value: 'NFC', label: 'NFC (canonical composition)' },
-        { value: 'NFKC', label: 'NFKC (compatibility composition)' },
-      ],
-      'NFKC',
-      { label: 'Unicode form' },
-    ),
-    stripHtml: choice<'yes' | 'no'>(
-      [
-        { value: 'yes', label: 'yes (strip tags & scripts)' },
-        { value: 'no', label: 'no (keep markup)' },
-      ],
-      'yes',
-      { label: 'strip HTML markup' },
-    ),
+  const tk = useTokens()
+  const { values, set } = useParams({
+    preset: 'mojibake' as PresetKey,
+    normalise: 'NFKC' as Form,
+    stripHtml: 'yes' as Strip,
   })
-
-  const { preset, normalise, stripHtml } = state
+  const { preset, normalise, stripHtml } = values
   const rawText = PRESETS[preset].raw
 
   const cleaned = useMemo(() => {
@@ -115,30 +111,51 @@ export function TextCleaningPipeline() {
 
   const lengthRatio = (cleaned.text.length / Math.max(1, rawText.length)) * 100
 
-  const xAxis = useAxis({
-    label: 'stage',
-    categories: ['Raw text', 'Cleaned text'],
-  })
-  const yAxis = useAxis({ label: 'character length', range: [0, Math.max(rawText.length * 1.2, 50)] })
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          bars(
+            ['Raw text', 'Cleaned text'],
+            [{ name: 'characters', values: [rawText.length, cleaned.text.length], colour: tk.tab0 }],
+          ),
+        ],
+        {
+          figure: fig,
+          title: 'character count before and after cleaning',
+          x: { label: 'stage' },
+          y: { label: 'character length', limits: [0, Math.max(rawText.length * 1.2, 50)] },
+        },
+      ),
+    [rawText, cleaned, tk],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Text cleaning and normalisation pipeline"
-      state={state}
-      hoverReadout={false}
       caption="Interactive demonstration of text cleaning stages: entity resolution (fixing mojibake and HTML escapes), boilerplate/tag stripping, and Unicode normalisation (NFC preserves visual ligatures; NFKC folds full-width and compatibility glyphs into ASCII equivalents). Language identification probes character n-gram profiles to verify document language."
-      readouts={
+      controls={
         <>
-          <Readout label="raw characters" value={String(rawText.length)} />
-          <Readout label="cleaned characters" value={String(cleaned.text.length)} />
-          <Readout label="retained length" value={`${lengthRatio.toFixed(1)}%`} />
-          <Readout label="detected language" value={cleaned.lang} />
+          <Select
+            label="sample document"
+            value={preset}
+            options={PRESET_OPTIONS}
+            onChange={(v) => set({ preset: v })}
+          />
+          <Select label="Unicode form" value={normalise} options={FORMS} onChange={(v) => set({ normalise: v })} />
+          <Select label="strip HTML markup" value={stripHtml} options={STRIP} onChange={(v) => set({ stripHtml: v })} />
         </>
       }
+      readouts={[
+        { label: 'raw characters', value: String(rawText.length) },
+        { label: 'cleaned characters', value: String(cleaned.text.length) },
+        { label: 'retained length', value: `${lengthRatio.toFixed(1)}%` },
+        { label: 'detected language', value: cleaned.lang },
+      ]}
     >
-      <Plot x={xAxis} y={yAxis} title="character count before and after cleaning">
-        <Bars name="characters" x={[0, 1]} y={[rawText.length, cleaned.text.length]} width={0.4} slot={0} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={720 / 280} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

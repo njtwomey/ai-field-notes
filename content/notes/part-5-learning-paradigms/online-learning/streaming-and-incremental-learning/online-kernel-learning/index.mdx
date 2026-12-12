@@ -1,28 +1,216 @@
 ---
 title: 'Online kernel learning'
 kind: technique
-summary: 'Online kernel methods take gradient steps in a reproducing kernel Hilbert space, so the model is a growing sum of kernels on past examples. Budgets (forgetron, projectron) or random Fourier features bound the memory and the cost of each step.'
-tags: [online-learning, kernel-methods, streaming]
-aliases: ['NORMA', 'budgeted kernel learning', 'forgetron', 'projectron', 'online random features']
+summary: 'Online kernel methods take gradient steps in a reproducing kernel Hilbert space, so the model is a growing sum of kernels on past examples. Budgets (forgetron, projectron, sparse dictionaries) or random Fourier features bound the memory and the cost of each step.'
+tags: [online-learning, kernel-methods, streaming, worked-example]
+aliases: ['NORMA', 'budgeted kernel learning', 'forgetron', 'projectron', 'online random features', 'kernel least mean squares', 'KLMS', 'kernel recursive least squares', 'KRLS', 'budget perceptron']
 requires: [online-learning-for-linear-models, reproducing-kernel-hilbert-space]
-related: [random-fourier-features, perceptron]
-references: []
-status: stub
-updated: 2026-10-17
+partOf: [online-learning]
+related: [random-fourier-features, perceptron, kernel-ridge-regression, representer-theorem, online-gradient-descent, kernel-approximation, least-mean-squares-filter, recursive-least-squares-filter, support-vector-machine, sparse-gaussian-processes]
+references: [kivinen2004, dekel2008, orabona2009, engel2004, rahimi2007, lu2016]
+status: draft
+updated: 2026-12-05
 ---
 
+import { OnlineKernelStream } from './OnlineKernelStream'
+
 <Definition>
-To be written.
+An **online kernel learner** keeps a predictor $f_t$ in the <NoteLink to="reproducing-kernel-hilbert-space">reproducing
+kernel Hilbert space</NoteLink> $\Hcal$ of a kernel $k$, stored as a kernel expansion
+$f_t(\xvec) = \sum_{i \in S_t}\alpha_ik(\xvec_i, \xvec)$ over a set $S_t$ of past inputs, the centres. In round $t$ it
+predicts $f_t(\xvec_t)$, observes $y_t$, and updates the coefficients $\alpha_i$ and the set $S_t$. A **budgeted**
+learner keeps at most $B$ centres. A **feature-space** learner replaces $k$ by an explicit map
+$\zvec: \reals^d \to \reals^D$ and keeps $D$ weights.
 </Definition>
 
 ## Problem
 
+The learners of <NoteLink to="online-learning-for-linear-models" /> fit linear functions $\wvec^\top\xvec$ in $O(d)$ or
+$O(d^2)$ time per example. Many streams need a nonlinear predictor. The <NoteLink to="kernel-trick" /> gives one: a
+linear model in the feature space of a kernel $k$ is a nonlinear function of $\xvec$, and every computation needs only
+kernel values $k(\xvec, \xvec')$.
+
+Batch kernel methods do not suit a stream. <NoteLink to="kernel-ridge-regression" /> on $n$ examples solves an
+$n \times n$ linear system, at $O(n^3)$ time and $O(n^2)$ memory, and must be solved again when an example arrives. The
+online version is cheap per update but has its own growth. Each update adds a centre, so after $t$ rounds the expansion
+has up to $t$ terms. A prediction then costs $t$ kernel evaluations, and the memory holds $t$ inputs of dimension $d$.
+On a stream of $10^6$ examples with $d = 10$, one prediction costs about $10^7$ multiplications, and the cost keeps
+growing. Online kernel learning designs updates that keep the accuracy of the kernel model while bounding this growth.
+
 ## Mechanism
+
+### Gradient descent in the RKHS
+
+Take a loss $\ell(f(\xvec), y)$ that is convex in the prediction, with derivative $\ell'$ with respect to the
+prediction. NORMA (naive online regularised-risk minimisation) takes one step of gradient descent per example on the
+instantaneous regularised risk <Cite id="kivinen2004" />
+
+$$
+R_t(f) = \ell(f(\xvec_t), y_t) + \frac{\lambda}{2}{\norm{f}}_{\Hcal}^2,
+$$
+
+where $\lambda \ge 0$ is the weight decay.
+
+**The gradient.** The reproducing property writes evaluation as an inner product,
+$f(\xvec_t) = {\inner{f}{k_{\xvec_t}}}_{\Hcal}$ with $k_{\xvec_t} = k(\xvec_t, \cdot)$. The map $f \mapsto f(\xvec_t)$
+is therefore linear with gradient $k_{\xvec_t}$, and by the chain rule the gradient of the loss term is
+$\ell'(f(\xvec_t), y_t)k_{\xvec_t}$. The gradient of $\frac{\lambda}{2}{\norm{f}}_{\Hcal}^2$ is $\lambda f$.
+
+**The update.** With step size $\eta_t$ and $\ell'_t = \ell'(f_t(\xvec_t), y_t)$,
+
+$$
+f_{t+1} = f_t - \eta_t\paren{\ell'_tk_{\xvec_t} + \lambda f_t} = (1 - \eta_t\lambda)f_t - \eta_t\ell'_tk_{\xvec_t}.
+$$
+
+In coefficients, every existing $\alpha_i$ is multiplied by $1 - \eta_t\lambda$, and $\xvec_t$ becomes a centre with
+$\alpha_t = -\eta_t\ell'_t$. The update never forms an element of $\Hcal$ explicitly: starting from $f_1 = 0$, $f_t$
+always lies in the span of $k_{\xvec_1}, \dots, k_{\xvec_{t-1}}$, as the <NoteLink to="representer-theorem" /> says for
+the batch problem.
+
+Three classical learners are instances.
+
+- **Kernel least mean squares** (KLMS) is NORMA with the squared loss $\ell = \frac12(f(\xvec) - y)^2$, so
+  $\ell'_t = f_t(\xvec_t) - y_t$, a constant step and $\lambda = 0$. It is the
+  <NoteLink to="least-mean-squares-filter">LMS filter</NoteLink> in feature space.
+- **The kernel perceptron** uses $\ell'_t = -y_t$ on a mistake and $0$ otherwise, with $\eta_t = 1$ and $\lambda = 0$.
+  It adds a centre $\xvec_t$ with $\alpha_t = y_t$ on each mistake. The <NoteLink to="perceptron" /> mistake bound
+  $(R/\gamma)^2$ holds with $R^2 = \max_tk(\xvec_t, \xvec_t)$ and the margin $\gamma$ measured in $\Hcal$.
+- **Kernel passive-aggressive** updates use the hinge loss and the step $\tau_t = \ell_t/k(\xvec_t, \xvec_t)$, the
+  kernel form of the rule in <NoteLink to="online-learning-for-linear-models" />.
+
+**Regret.** The regret analysis of <NoteLink to="online-gradient-descent" /> uses only inner products and norms, so it
+holds in $\Hcal$ unchanged. Take $\lambda = 0$, a loss whose derivative is bounded by $L$, inputs with
+$k(\xvec, \xvec) \le R^2$ and $\eta_t = U/(LR\sqrt t)$. After $T$ rounds the cumulative loss exceeds that of every fixed
+$g$ with ${\norm{g}}_{\Hcal} \le U$ by $O(ULR\sqrt T)$. The comparator is any function of the RKHS, so the guarantee is
+against the best nonlinear predictor of bounded norm.
+
+### Truncation and weight decay
+
+The weight decay makes old terms fade. With a constant step $\eta$, the coefficient added in round $i$ has been
+multiplied by $(1 - \eta\lambda)^{t-i}$ by round $t$. Suppose every new term has RKHS norm at most $\eta G$, with $G$ a
+bound on $\abs{\ell'}\sqrt{k(\xvec, \xvec)}$. Dropping every term older than $\tau$ rounds changes $f_t$ in RKHS norm by
+at most
+
+$$
+\sum_{j \ge \tau}\eta G(1 - \eta\lambda)^j = \frac{G}{\lambda}(1 - \eta\lambda)^\tau,
+$$
+
+and so changes every prediction by at most $\sqrt{k(\xvec, \xvec)}$ times that. The error falls geometrically in $\tau$,
+so keeping the last $\tau = O(\log(1/\epsilon)/(\eta\lambda))$ terms costs at most $\epsilon$ <Cite id="kivinen2004" />.
+This is the truncated NORMA expansion.
+
+The argument needs $\eta\lambda$ large enough. A large $\lambda$ shrinks the model towards zero and adds bias. A
+decaying step $\eta_t \propto 1/\sqrt t$ makes the shrinkage per round vanish. With $\lambda$ small or a decaying step,
+the oldest terms carry the largest coefficients, and dropping them discards most of the model. The worked example and
+the figure show this failure.
+
+### Budgets chosen by the learner
+
+Truncation keeps the newest centres. Budgeted classifiers choose which centres to drop, or whether to add one at all.
+
+- **Forgetron.** A kernel perceptron with at most $B$ centres. On a mistake that would exceed the budget, it first
+  shrinks every coefficient by a factor $\phi_t \le 1$ and then removes the oldest centre. The shrinking limits the
+  damage of the removal. The Forgetron has a relative mistake bound against every competitor $g$ with
+  ${\norm{g}}_{\Hcal} \le \frac14\sqrt{(B + 1)/\log(B + 1)}$, and no budgeted perceptron can have one against all
+  competitors of norm $\sqrt{B + 1}$ <Cite id="dekel2008" />.
+- **Projectron.** On a mistake, it projects $k_{\xvec_t}$ onto the span of the current centres. With $\Kmat$ the kernel
+  matrix of the centres and $\kvec_t$ their kernel values at $\xvec_t$, the projection has coefficients
+  $\dvec = \Kmat^{-1}\kvec_t$ and squared residual $\delta_t = k(\xvec_t, \xvec_t) - \kvec_t^\top\Kmat^{-1}\kvec_t$. If
+  $\delta_t$ is below a threshold $\eta$, the learner adds $y_t\dvec$ to the existing coefficients instead of adding a
+  centre. For a bounded input set the number of centres stays bounded <Cite id="orabona2009" />.
+- **Kernel recursive least squares** (KRLS) applies the same projection test, called approximate linear dependence, to
+  regression. It adds $\xvec_t$ to its dictionary only when $\delta_t$ exceeds a threshold $\nu$. Otherwise it updates
+  the least-squares coefficients of the existing centres with a <NoteLink to="recursive-least-squares-filter">recursive
+  least squares</NoteLink> step, at $O(m^2)$ per example for a dictionary of $m$ centres <Cite id="engel2004" />.
+
+The projection test admits an input only when it adds a new direction in $\Hcal$. For the
+<Gloss name="rbf-kernel">Gaussian kernel</Gloss> of length scale $l$, an input much closer than $l$ to the existing
+centres lies almost in their span. The dictionary therefore grows with the number of $l$-sized cells the inputs cover,
+not with the length of the stream.
+
+### Random features: change the representation
+
+Instead of storing centres, map each input to a fixed finite feature vector. For a
+<NoteLink to="covariance-functions">stationary kernel</NoteLink> $k(\xvec, \xvec') = \kappa(\xvec - \xvec')$,
+<NoteLink to="random-fourier-features" /> draw $D$ frequencies $\omegavec_j$ from the kernel's spectral density and
+phases $b_j$ uniformly on $[0, 2\pi)$, and set
+
+$$
+\zvec(\xvec) = \sqrt{\frac2D}\paren{\cos(\omegavec_1^\top\xvec + b_1), \dots, \cos(\omegavec_D^\top\xvec + b_D)},
+$$
+
+so that $\expect[\zvec(\xvec)^\top\zvec(\xvec')] = k(\xvec, \xvec')$ <Cite id="rahimi2007" />. A linear online learner,
+such as <NoteLink to="online-gradient-descent" />, then runs on $\zvec(\xvec_t)$ with $D$ weights. Each step costs
+$O(Dd)$ and the memory is $O(Dd)$, whatever the length of the stream. The price is the approximation error of the
+features, which falls as $O(1/\sqrt D)$. Online gradient descent on random Fourier features, and on Nyström features
+built from a few landmark inputs, are the two algorithms of <Cite id="lu2016" />, which bounds the regret of both
+against the exact kernel learner.
+
+<OnlineKernelStream />
 
 ## Worked example
 
+Run NORMA with the squared loss, the Gaussian kernel $k(x, x') = \exp(-2(x - x')^2)$ (length scale $0.5$), step
+$\eta_t = 1/\sqrt t$ and weight decay $\lambda = 0.1$ on three examples $(x, y) = (0, 1), (1, 0), (0.5, 1)$.
+
+1. **Round 1.** The model is $f_1 = 0$, so $f_1(0) = 0$ and $\ell'_1 = 0 - 1 = -1$. The centre $0$ enters with
+   $\alpha = -\eta_1\ell'_1 = 1$.
+2. **Round 2.** The prediction is $f_2(1) = k(0, 1) = e^{-2} = 0.135$, so $\ell'_2 = 0.135$. The step is
+   $\eta_2 = 0.707$, so the shrinkage factor is $1 - 0.0707 = 0.929$, and the first coefficient becomes $0.929$. The
+   centre $1$ enters with $\alpha = -0.707 \times 0.135 = -0.096$.
+3. **Round 3.** The prediction is $f_3(0.5) = 0.929e^{-0.5} - 0.096e^{-0.5} = 0.506$, so $\ell'_3 = -0.494$. With
+   $\eta_3 = 0.577$ the shrinkage factor is $0.942$, giving coefficients $0.876$ and $-0.090$. The centre $0.5$ enters
+   with $\alpha = 0.577 \times 0.494 = 0.285$.
+
+The model after three rounds is $f_4(x) = 0.876k(0, x) - 0.090k(1, x) + 0.285k(0.5, x)$. It predicts
+$f_4(0) = 0.876 - 0.090e^{-2} + 0.285e^{-0.5} = 1.04$ at the first input, whose label is $1$.
+
+**A budget of $B = 2$ by truncation.** Dropping the oldest centre removes the term $0.876k(0, x)$, and the prediction at
+$x = 0$ falls to $-0.012 + 0.173 = 0.16$. The oldest centre carried the largest coefficient, because the step size has
+fallen since it entered and the weight decay has had little effect. Truncation is safe only when old coefficients are
+small. A projection test would instead keep the centres $0$ and $1$, which are far apart, and fold $0.5$ into them.
+
 ## Cost
+
+| Learner | Memory | Time per example |
+| --- | --- | --- |
+| NORMA or KLMS, every centre | $O(td)$ | $O(td)$ |
+| NORMA truncated to $\tau$ centres | $O(\tau d)$ | $O(\tau d)$ |
+| Kernel perceptron, $M$ mistakes so far | $O(Md)$ | $O(Md)$ |
+| Forgetron, budget $B$ | $O(Bd)$ | $O(Bd)$ |
+| Projectron or KRLS, $m$ centres | $O(m^2 + md)$ | $O(m^2 + md)$ |
+| Online gradient descent on $D$ random features | $O(Dd)$ | $O(Dd)$ |
+
+The time column counts one prediction and one update. For a Gaussian kernel on inputs in a bounded region, $m$ depends
+on the region and the length scale but not on $t$.
 
 ## Trade-offs
 
+- **Data-dependent against fixed features.** Dictionaries and budgets place centres where the data are, which is
+  efficient when the inputs fill a small part of a high-dimensional space. Random features spread their frequencies over
+  the whole spectral density whatever the data, and need more of them as the dimension or the required accuracy grows.
+  Their update is a plain linear step with no matrix to maintain.
+- **Shrinkage against bias.** A larger weight decay $\lambda$ makes truncation cheap and gives the model a memory of
+  about $1/(\eta\lambda)$ rounds, which tracks <NoteLink to="concept-drift-adaptation">drift</NoteLink>. It also pulls
+  the predictor towards zero on a stationary stream.
+- **Least squares against gradient steps.** KRLS solves the least-squares problem on its dictionary exactly at every
+  step and needs far fewer examples than KLMS or NORMA to fit well, at $O(m^2)$ per step instead of $O(m)$.
+
+In practice, kernel adaptive filters (KLMS, KRLS and their sparse variants) are used for nonlinear system identification
+and prediction in <NoteLink to="signal-processing">signal processing</NoteLink>. Large streams of tabular or text data
+are more often learnt with random or hashed features and a linear online learner, or with tree ensembles such as those
+of <NoteLink to="online-bagging-and-boosting" />, than with an expanding kernel expansion.
+
 ## Pitfalls
+
+- **Truncation with a decaying step.** As in the worked example, dropping the oldest centres under
+  $\eta_t \propto 1/\sqrt t$ and a small $\lambda$ discards the largest coefficients. Use a constant step with real
+  <Gloss name="weight-decay">weight decay</Gloss>, or a projection-based budget.
+- **A length scale chosen on the first examples.** The kernel's length scale fixes how many centres a dictionary needs
+  and how smooth the fit is. Standardise inputs with running statistics, and choose the length scale on an initial
+  window, since the whole stream is not available.
+- **Too few random features.** With $D$ small the features approximate the kernel poorly, and the fit is a rough sum of
+  a few cosines whatever the step size. The figure shows the effect at $D = 10$.
+- **Numerical drift in KRLS.** The recursive inverse of the dictionary's kernel matrix loses symmetry and positive
+  definiteness over long runs, as in linear recursive least squares. A tiny threshold $\nu$ admits nearly dependent
+  centres and makes the matrix ill conditioned; keep $\nu$ well above the round-off level.

@@ -1,87 +1,133 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { cartesian, lines } from 'omai-render/charts'
+import { extentOf, type Figure, niceRange, padRange, type Range, unionRange } from 'omai-render/figure'
 import {
-  choice,
-  Curve,
-  Figure,
-  formatNumber,
-  Handle,
-  Plot,
+  DraggableLine,
+  FigureFrame,
+  NumberField,
   Player,
-  Readout,
-  slider,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
-import { GridView } from 'aifn-render/gym'
-import { greedyPath, valueIteration } from 'aifn-methods/gym/agents'
-import { mazeEnvironment } from 'aifn-methods/gym/environments'
-import { stream } from 'aifn-compute/foundation/random'
-import { toFlat } from 'aifn-compute/foundation/tensor'
-import { trace } from 'aifn-compute/foundation/trace'
-import { MAZE_OPTIONS, type MazeName } from './mazes'
+  ResponsiveChart,
+  Select,
+  useParams,
+  usePlayback,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { qFromV, valueIterationAlgorithm } from 'omai-engine/rl'
+import { iterate } from 'omai-engine/trace'
+import { gridAxes, gridLayers } from '../_shared/grid-chart'
+import { routeOf } from '../_shared/grid-model'
+import { greedyActions, omaiMdp, withTerminalValues } from '../_shared/planning'
+import { MAZE_OPTIONS, MAZES, mazeTask, type MazeName } from './mazes'
 
 const MAX_SWEEPS = 300
 
+/** A y range that only grows while `key` stays the same, and starts again when it changes. */
+function useHeldRange(fit: Range, key: string): Range {
+  const [held, setHeld] = useState<{ key: string; range: Range }>({ key, range: fit })
+  const base = held.key === key ? held.range : fit
+  const next = unionRange([base, fit]) ?? fit
+  if (held.key !== key || next[0] !== held.range[0] || next[1] !== held.range[1]) setHeld({ key, range: next })
+  return next
+}
+
 /**
- * The same mazes solved by planning: value iteration on the known model (aifn `valueIteration` on the tabular model of
- * `mazeEnvironment`), one Bellman optimality sweep per position of the player, drawn by the shared `GridView`.
+ * The same mazes solved by planning: value iteration on the known model (omai `valueIterationAlgorithm` on the maze's
+ * omai grid world), one Bellman optimality sweep per position of the player.
  */
 export function MazePlanner() {
-  const state = useFigureState({
-    maze: choice<MazeName>(MAZE_OPTIONS, 'routes', { label: 'maze' }),
-    gamma: slider(0.8, 0.99, 0.95, { step: 0.01, label: 'discount γ' }),
-    slip: slider(0, 0.3, 0, { step: 0.01, label: 'slip probability' }),
-  })
-  const { maze, gamma, slip } = state
-  const env = useMemo(() => mazeEnvironment({ layout: maze, gamma, slip }), [maze, gamma, slip])
-  const start = useMemo(() => env.reset(stream(0)).state, [env])
+  const tokens = useTokens()
+  const { values, set } = useParams({ maze: 'routes' as MazeName, gamma: 0.95, slip: 0 })
+  const { maze, gamma, slip } = values
+  const task = useMemo(() => mazeTask(MAZES[maze], { gamma, slip }), [maze, gamma, slip])
+  const start = task.start
 
-  // Every sweep from V₀ = 0: values, the greedy policy (no arrow where all actions tie) and the largest change.
-  const sweeps = useMemo(() => {
-    const run = trace(valueIteration(env.model, { tolerance: 1e-9 }), undefined, MAX_SWEEPS)
-    const A = env.model.actions
-    return run.steps.map((s, k) => {
-      const V = Float64Array.from(toFlat(s.V))
-      const q = toFlat(s.Q)
-      const policy = Int32Array.from(toFlat(s.policy), (a, st) => {
-        if (a < 0) return -1
-        for (let b = 1; b < A; b++) if (q[st * A + b] !== q[st * A]) return a
-        return -1
-      })
-      const prev = k > 0 ? toFlat(run.steps[k - 1].V) : null
-      const residual = prev ? Math.max(...V.map((v, i) => Math.abs(v - prev[i]))) : NaN
-      return { V, policy, residual }
+  // Every sweep from V₀ = 0: values and the largest change. The greedy policy (no arrow where all actions tie) is read
+  // off the shown sweep only, below, so a change of maze or setting runs the sweeps alone.
+  const { mdp, sweeps } = useMemo(() => {
+    const mdp = omaiMdp(task.model)
+    const states = Array.from(
+      iterate(valueIterationAlgorithm(mdp, { tol: 1e-9 }), { maxSteps: MAX_SWEEPS }),
+      (x) => x.state,
+    )
+    const sweeps = states.map((s, k) => {
+      const prev = k > 0 ? states[k - 1].V : null
+      const residual = prev ? Math.max(...s.V.map((v, i) => Math.abs(v - prev[i]))) : Number.NaN
+      return { raw: s.V, V: withTerminalValues(task.model, s.V), residual }
     })
-  }, [env])
+    return { mdp, sweeps }
+  }, [task])
   const total = sweeps.length - 1
   const vStar = sweeps[total].V[start]
 
-  const [position, setPosition] = useState({ sweeps, k: 0 })
-  const k = position.sweeps === sweeps ? Math.min(position.k, total) : 0
-  const go = (v: number) => setPosition({ sweeps, k: Math.min(total, Math.max(0, Math.round(v))) })
-  const { V, policy, residual } = sweeps[k]
-  const route = useMemo(() => Array.from(toFlat(greedyPath(env.model, start, policy))), [env, start, policy])
+  const playback = usePlayback(total + 1, { fps: 60 })
+  const { pause, seek } = playback
+  useEffect(() => {
+    pause()
+    seek(0)
+  }, [sweeps, pause, seek])
+  const k = Math.min(playback.frame, total)
+  const go = (v: number) => seek(Math.min(total, Math.max(0, Math.round(v))))
+  const { raw, V, residual } = sweeps[k]
+  const policy = useMemo(() => greedyActions(task.model, qFromV(mdp, Array.from(raw)), true), [task, mdp, raw])
+  const route = useMemo(() => routeOf(task, policy), [task, policy])
   const range = useMemo((): [number, number] => {
     const final = sweeps[total].V
-    const lo = Math.min(...final.filter((_, s) => !env.model.terminal[s]))
+    const lo = Math.min(...final.filter((_, s) => !task.model.terminal[s]))
     return [Math.floor(lo), 10]
-  }, [sweeps, total, env])
-  const field = useMemo(
-    () => ({ values: V, label: 'V_k', range, scale: 'sequential' as const, fillOpacity: 0.7 }),
-    [V, range],
+  }, [sweeps, total, task])
+
+  const buildGrid = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        gridLayers(tokens, {
+          width: task.width,
+          height: task.height,
+          kinds: task.kinds,
+          values: V,
+          range,
+          label: 'V_k',
+          policy,
+          route,
+        }),
+        { figure: fig, ...gridAxes(task.width, task.height) },
+      ),
+    [task, V, range, policy, route, tokens],
   )
 
   const curve = useMemo(() => {
     const ks = sweeps.map((_, i) => i)
     return { x: ks, y: ks.map((i) => sweeps[i].V[start]) }
   }, [sweeps, start])
-  const kx = useAxis({ label: 'sweep k', range: [0, Math.max(10, total)], integer: true })
-  const vy = useAxis({ label: 'value of the start', hold: 'union', key: `${maze}:${gamma}:${slip}` })
+  const xMax = Math.max(10, total)
+  const vRange = useHeldRange(
+    niceRange(padRange(extentOf([...curve.y, vStar]) ?? [0, 1], 0.04)),
+    `${maze}:${gamma}:${slip}`,
+  )
+  const buildCurve = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'V_k(start)', x: curve.x, y: curve.y, colour: tokens.tab0 },
+            { name: 'v*(start)', x: [0, xMax], y: [vStar, vStar], colour: tokens.tab1, dash: 'dashed' },
+          ]),
+        ],
+        {
+          figure: fig,
+          x: { label: 'sweep k', limits: [0, xMax] },
+          y: { label: 'value of the start', limits: vRange },
+        },
+      ),
+    [curve, xMax, vStar, vRange, tokens],
+  )
 
+  const gridHeight = Math.round(Math.min(480, Math.max(260, (task.height / task.width) * 560 + 60)))
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Solving a maze by value iteration"
-      state={state}
       caption={
         <>
           The model is known, so each position is one sweep of the Bellman optimality backup over every open cell, from
@@ -90,31 +136,54 @@ export function MazePlanner() {
           Below: V<sub>k</sub>(start) against the sweep, with v*(start) dashed; drag its line or play to choose k.
         </>
       }
-      controls={<Player value={k} onChange={go} count={total + 1} label="sweep" format={(v) => `sweep ${v}`} />}
-      readouts={
-        <>
-          <Readout label="sweeps to converge" value={String(total)} />
-          <Readout label="largest change at k" value={k === 0 ? '–' : formatNumber(residual)} />
-          <Readout label="V_k(start)" value={formatNumber(V[start])} />
-          <Readout label="v*(start)" value={formatNumber(vStar)} />
-        </>
+      playback={playback}
+      controls={
+        <div className="flex w-full flex-col gap-3">
+          <div className="flex flex-wrap gap-3">
+            <Select label="maze" value={maze} options={MAZE_OPTIONS} onChange={(v) => set({ maze: v })} />
+            <NumberField
+              label="discount γ"
+              value={gamma}
+              onChange={(v) => set({ gamma: v })}
+              min={0.8}
+              max={0.99}
+              step={0.01}
+            />
+            <NumberField
+              label="slip probability"
+              value={slip}
+              onChange={(v) => set({ slip: v })}
+              min={0}
+              max={0.3}
+              step={0.01}
+            />
+          </div>
+          <Player controller={playback} stamp={(f) => `sweep ${f}`} />
+        </div>
       }
+      readouts={[
+        { label: 'sweeps to converge', value: String(total) },
+        { label: 'largest change at k', value: k === 0 ? '–' : formatNumber(residual) },
+        { label: 'V_k(start)', value: formatNumber(V[start]) },
+        { label: 'v*(start)', value: formatNumber(vStar) },
+      ]}
     >
-      <GridView
-        render={env.render!}
-        value={field}
-        policy={policy}
-        path={route}
-        inkLatest={false}
-        agent={false}
-        height={Math.round(Math.min(480, Math.max(260, (env.render!.height / env.render!.width) * 560 + 60)))}
-        ariaLabel="Maze with the value of each cell after k sweeps, the greedy policy and its route"
-      />
-      <Plot x={kx} y={vy} height={220} ariaLabel="Value of the start after each sweep">
-        <Curve name="V_k(start)" x={curve.x} y={curve.y} slot={0} />
-        <Curve name="v*(start)" x={[0, Math.max(10, total)]} y={[vStar, vStar]} dashed slot={1} />
-        <Handle kind="x" at={k} label={String(k)} onDrag={go} />
-      </Plot>
-    </Figure>
+      <div className="flex w-full flex-col gap-3">
+        <div
+          className="mx-auto w-full"
+          style={{ maxWidth: Math.round((gridHeight * task.width) / task.height) + 80 }}
+          role="img"
+          aria-label="Maze with the value of each cell after k sweeps, the greedy policy and its route"
+        >
+          <ResponsiveChart aspect={(task.width + 1.6) / task.height} build={buildGrid} />
+        </div>
+        <ResponsiveChart
+          aspect={720 / 220}
+          narrowAspect={1.6}
+          build={buildCurve}
+          overlay={<DraggableLine axis="x" value={k} onChange={go} min={0} max={total} step={1} label={String(k)} />}
+        />
+      </div>
+    </FigureFrame>
   )
 }

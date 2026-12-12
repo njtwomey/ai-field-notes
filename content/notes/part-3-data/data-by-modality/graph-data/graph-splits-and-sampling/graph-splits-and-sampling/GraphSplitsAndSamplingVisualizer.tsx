@@ -1,37 +1,33 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+
+type Mode = 'neighborhood_explosion' | 'link_negatives' | 'inductive_gap'
+
+const MODES: { value: Mode; label: string }[] = [
+  {
+    value: 'neighborhood_explosion',
+    label: 'Neighbor Sampling: Full Expansion vs GraphSAGE Bounded Fan-out (Hamilton 2017)',
+  },
+  {
+    value: 'link_negatives',
+    label: 'Negative Sampling: Uniform Random vs Hard 2-Hop Negative Mining (Grover 2016)',
+  },
+  {
+    value: 'inductive_gap',
+    label: 'Split Protocol: Transductive vs Inductive Generalization Gap (Chiang 2019)',
+  },
+]
 
 export function GraphSplitsAndSamplingVisualizer() {
-  const state = useFigureState({
-    splitMode: choice<'neighborhood_explosion' | 'link_negatives' | 'inductive_gap'>(
-      [
-        {
-          value: 'neighborhood_explosion',
-          label: 'Neighbor Sampling: Full Expansion vs GraphSAGE Bounded Fan-out (Hamilton 2017)',
-        },
-        {
-          value: 'link_negatives',
-          label: 'Negative Sampling: Uniform Random vs Hard 2-Hop Negative Mining (Grover 2016)',
-        },
-        {
-          value: 'inductive_gap',
-          label: 'Split Protocol: Transductive vs Inductive Generalization Gap (Chiang 2019)',
-        },
-      ],
-      'neighborhood_explosion',
-      { label: 'graph sampling perspective' },
-    ),
-    param1: slider(1, 5, 3, {
-      step: 1,
-      label: 'GNN layer depth L / hard negative share (%) / test node ratio',
-    }),
-    param2: slider(5, 30, 15, {
-      step: 5,
-      label: 'average degree d / GraphSAGE budget S / train density',
-    }),
+  const { values, set } = useParams({
+    splitMode: 'neighborhood_explosion' as Mode,
+    param1: 3,
+    param2: 15,
   })
 
-  const { splitMode, param1, param2 } = state
+  const { splitMode, param1, param2 } = values
 
   const results = useMemo(() => {
     if (splitMode === 'neighborhood_explosion') {
@@ -128,53 +124,91 @@ export function GraphSplitsAndSamplingVisualizer() {
     }
   }, [splitMode, param1, param2])
 
-  const axisX = useAxis({ label: results.axisXLabel, range: results.xRange })
-  const axisY = useAxis({ label: results.axisYLabel, range: results.yRange })
+  const t = useTokens()
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name:
+                splitMode === 'neighborhood_explosion'
+                  ? 'GraphSAGE Bounded Receptive Field (Log10)'
+                  : splitMode === 'link_negatives'
+                    ? 'Trivial Uniform Random Non-Edges Baseline (%)'
+                    : 'Inductive Generalization Performance (%)',
+              x: results.x,
+              y: results.baseline,
+              colour: t.tab2,
+              width: 1.8,
+              dash: 'dashed',
+            },
+            {
+              name:
+                splitMode === 'neighborhood_explosion'
+                  ? 'Full-Batch Exponential Expansion (Log10)'
+                  : splitMode === 'link_negatives'
+                    ? 'Hard 2-Hop Non-Edge Discrimination AUC (%)'
+                    : 'Transductive In-Graph Evaluation Accuracy (%)',
+              x: results.x,
+              y: results.y,
+              colour: t.tab0,
+              width: 2.5,
+            },
+          ]),
+          points([{ name: 'Evaluated Regimes', x: results.x, y: results.y, colour: t.tab0, size: 7 }]),
+        ],
+        {
+          figure: fig,
+          title: 'Graph Scalability and Generalization Curves',
+          x: { label: results.axisXLabel, limits: results.xRange },
+          y: { label: results.axisYLabel, limits: results.yRange },
+        },
+      ),
+    [results, splitMode, t],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Splitting and Sampling Graphs: Neighborhood Expansion, Negative Mining, and Inductive Gaps"
-      state={state}
-      hoverReadout={false}
-      readouts={
+      controls={
         <>
-          <Readout label="Sampling Configuration" value={results.stat1} />
-          <Readout label="Full / Baseline Measure" value={results.stat2} />
-          <Readout label="Sampled / Inductive Measure" value={results.stat3} />
-          <Readout label="Algorithmic Diagnostic" value={results.warning} />
+          <Select
+            label="graph sampling perspective"
+            value={splitMode}
+            options={MODES}
+            onChange={(v) => set({ splitMode: v })}
+          />
+          <NumberField
+            label="GNN layer depth L / hard negative share (%) / test node ratio"
+            value={param1}
+            onChange={(v) => set({ param1: v })}
+            min={1}
+            max={5}
+            step={1}
+            integer
+          />
+          <NumberField
+            label="average degree d / GraphSAGE budget S / train density"
+            value={param2}
+            onChange={(v) => set({ param2: v })}
+            min={5}
+            max={30}
+            step={5}
+            integer
+          />
         </>
       }
+      readouts={[
+        { label: 'Sampling Configuration', value: results.stat1 },
+        { label: 'Full / Baseline Measure', value: results.stat2 },
+        { label: 'Sampled / Inductive Measure', value: results.stat3 },
+        { label: 'Algorithmic Diagnostic', value: results.warning },
+      ]}
     >
-      <Plot x={axisX} y={axisY} title="Graph Scalability and Generalization Curves">
-        <Curve
-          name={
-            splitMode === 'neighborhood_explosion'
-              ? 'GraphSAGE Bounded Receptive Field (Log10)'
-              : splitMode === 'link_negatives'
-                ? 'Trivial Uniform Random Non-Edges Baseline (%)'
-                : 'Inductive Generalization Performance (%)'
-          }
-          x={results.x}
-          y={results.baseline}
-          slot={2}
-          dashed
-          width={1.8}
-        />
-        <Curve
-          name={
-            splitMode === 'neighborhood_explosion'
-              ? 'Full-Batch Exponential Expansion (Log10)'
-              : splitMode === 'link_negatives'
-                ? 'Hard 2-Hop Non-Edge Discrimination AUC (%)'
-                : 'Transductive In-Graph Evaluation Accuracy (%)'
-          }
-          x={results.x}
-          y={results.y}
-          slot={0}
-          width={2.5}
-        />
-        <Points name="Evaluated Regimes" x={results.x} y={results.y} slot={0} size={7} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

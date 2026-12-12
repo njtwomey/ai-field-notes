@@ -1,28 +1,24 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+
+type ProfileModeOption = 'cardinality' | 'missingness' | 'outliers'
+
+const PROFILE_MODE_OPTIONS: { value: ProfileModeOption; label: string }[] = [
+  { value: 'cardinality', label: 'Column Cardinality & Distinct Ratios' },
+  { value: 'missingness', label: 'Missingness & Null Ingestion Patterns' },
+  { value: 'outliers', label: 'Tukey Outlier Fences & Skewness' },
+]
 
 export function DataProfilingVisualizer() {
-  const state = useFigureState({
-    profileMode: choice<'cardinality' | 'missingness' | 'outliers'>(
-      [
-        { value: 'cardinality', label: 'Column Cardinality & Distinct Ratios' },
-        { value: 'missingness', label: 'Missingness & Null Ingestion Patterns' },
-        { value: 'outliers', label: 'Tukey Outlier Fences & Skewness' },
-      ],
-      'cardinality',
-      { label: 'profiling inspection lens' },
-    ),
-    missingSeverity: slider(0, 80, 25, {
-      step: 5,
-      label: 'simulated missingness rate (%)',
-    }),
-    outlierSeverity: slider(1.0, 5.0, 2.5, {
-      step: 0.5,
-      label: 'extreme tail outlier multiplier',
-    }),
+  const { values, set } = useParams({
+    profileMode: 'cardinality' as ProfileModeOption,
+    missingSeverity: 25,
+    outlierSeverity: 2.5,
   })
 
-  const { profileMode, missingSeverity, outlierSeverity } = state
+  const { profileMode, missingSeverity, outlierSeverity } = values
 
   const results = useMemo(() => {
     if (profileMode === 'cardinality') {
@@ -84,78 +80,126 @@ export function DataProfilingVisualizer() {
     }
   }, [profileMode, missingSeverity, outlierSeverity])
 
-  const axisX = useAxis({
-    label:
-      profileMode === 'outliers'
-        ? 'Distribution Quantile Index (1: Min, 3: Q1, 4: Median, 5: Q3, 6: P99, 7: Extreme Max)'
-        : 'Dataset Columns (1: ID, 2: OS, 3: PostalCode, 4: Currency, 5: Amount, 6: Label)',
-    range: profileMode === 'outliers' ? [0.5, 7.5] : [0.5, 6.5],
-  })
-
-  const axisY = useAxis({
-    label:
-      profileMode === 'cardinality'
-        ? 'Uniqueness / Distinct Ratio (%)'
-        : profileMode === 'missingness'
-          ? 'Missing / Null Percentage (%)'
-          : 'Feature Value ($ / Scaled Units)',
-    range: profileMode === 'cardinality' ? [0, 105] : profileMode === 'missingness' ? [0, 85] : [0, 1200],
-  })
+  const t = useTokens()
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name: 'Diagnostic Baseline / Critical Fence',
+              x: results.x,
+              y: results.baseline,
+              colour: t.tab2,
+              width: 1.8,
+              dash: 'dashed',
+            },
+          ]),
+          points([
+            {
+              name: 'Observed Column Metrics',
+              x: results.x,
+              y: results.y,
+              colour: profileMode === 'cardinality' && results.y[2] > 20 ? t.tab1 : t.tab0,
+              size: 8,
+            },
+          ]),
+          ...(profileMode === 'outliers'
+            ? [
+                lines([
+                  { name: 'Distribution Quantile Profile', x: results.x, y: results.y, colour: t.tab0, width: 2.2 },
+                ]),
+              ]
+            : []),
+        ],
+        {
+          figure: fig,
+          title: 'Column Profile Diagnostics',
+          x: {
+            label:
+              profileMode === 'outliers'
+                ? 'Distribution Quantile Index (1: Min, 3: Q1, 4: Median, 5: Q3, 6: P99, 7: Extreme Max)'
+                : 'Dataset Columns (1: ID, 2: OS, 3: PostalCode, 4: Currency, 5: Amount, 6: Label)',
+            limits: (profileMode === 'outliers' ? [0.5, 7.5] : [0.5, 6.5]) as [number, number],
+          },
+          y: {
+            label:
+              profileMode === 'cardinality'
+                ? 'Uniqueness / Distinct Ratio (%)'
+                : profileMode === 'missingness'
+                  ? 'Missing / Null Percentage (%)'
+                  : 'Feature Value ($ / Scaled Units)',
+            limits: (profileMode === 'cardinality'
+              ? [0, 105]
+              : profileMode === 'missingness'
+                ? [0, 85]
+                : [0, 1200]) as [number, number],
+          },
+        },
+      ),
+    [results, profileMode, t],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Automated Data Profiling Diagnostic Explorer"
-      state={state}
-      hoverReadout={false}
       caption="Automated data profiling audits column metadata, uniqueness ratios, missingness matrices, and Tukey outlier fences to flag structural issues before feature engineering."
-      readouts={
+      controls={
         <>
-          {profileMode === 'cardinality' && (
-            <>
-              <Readout label="Primary Key Candidate" value="Column 1 (100% distinct, 0 nulls)" />
-              <Readout label="High-Cardinality Warning" value="Column 3 (22% unique, requires encoding)" />
-              <Readout label="Quasi-Constant Flag" value="Column 4 (<0.05% unique, safe to drop)" />
-            </>
-          )}
-          {profileMode === 'missingness' && (
-            <>
-              <Readout label="Max Column Missingness" value={`${(missingSeverity * 0.8).toFixed(1)}% (Col 5)`} />
-              <Readout label="Integrity Status" value={results.status} />
-            </>
-          )}
-          {profileMode === 'outliers' && (
-            <>
-              <Readout label="Tukey Upper Fence" value="197.0 (Q3 + 1.5 IQR)" />
-              <Readout label="Extreme Max Outlier" value={`${(220 * outlierSeverity).toFixed(0)} units`} />
-              <Readout
-                label="Diagnostic Action"
-                value={outlierSeverity > 2.0 ? 'Apply log1p or winsorization' : 'Within normal variance'}
-              />
-            </>
-          )}
+          <Select
+            label="profiling inspection lens"
+            value={profileMode}
+            options={PROFILE_MODE_OPTIONS}
+            onChange={(v) => set({ profileMode: v })}
+          />
+          <NumberField
+            label="simulated missingness rate (%)"
+            value={missingSeverity}
+            onChange={(v) => set({ missingSeverity: v })}
+            min={0}
+            max={80}
+            step={5}
+            integer
+          />
+          <NumberField
+            label="extreme tail outlier multiplier"
+            value={outlierSeverity}
+            onChange={(v) => set({ outlierSeverity: v })}
+            min={1.0}
+            max={5.0}
+            step={0.5}
+          />
         </>
       }
+      readouts={[
+        ...(profileMode === 'cardinality'
+          ? [
+              { label: 'Primary Key Candidate', value: 'Column 1 (100% distinct, 0 nulls)' },
+              { label: 'High-Cardinality Warning', value: 'Column 3 (22% unique, requires encoding)' },
+              { label: 'Quasi-Constant Flag', value: 'Column 4 (<0.05% unique, safe to drop)' },
+            ]
+          : []),
+        ...(profileMode === 'missingness'
+          ? [
+              { label: 'Max Column Missingness', value: `${(missingSeverity * 0.8).toFixed(1)}% (Col 5)` },
+              { label: 'Integrity Status', value: results.status },
+            ]
+          : []),
+        ...(profileMode === 'outliers'
+          ? [
+              { label: 'Tukey Upper Fence', value: '197.0 (Q3 + 1.5 IQR)' },
+              { label: 'Extreme Max Outlier', value: `${(220 * outlierSeverity).toFixed(0)} units` },
+              {
+                label: 'Diagnostic Action',
+                value: outlierSeverity > 2.0 ? 'Apply log1p or winsorization' : 'Within normal variance',
+              },
+            ]
+          : []),
+      ]}
     >
-      <Plot x={axisX} y={axisY} title="Column Profile Diagnostics">
-        <Curve
-          name="Diagnostic Baseline / Critical Fence"
-          x={results.x}
-          y={results.baseline}
-          slot={2}
-          dashed
-          width={1.8}
-        />
-        <Points
-          name="Observed Column Metrics"
-          x={results.x}
-          y={results.y}
-          slot={profileMode === 'cardinality' && results.y[2] > 20 ? 1 : 0}
-          size={8}
-        />
-        {profileMode === 'outliers' && (
-          <Curve name="Distribution Quantile Profile" x={results.x} y={results.y} slot={0} width={2.2} />
-        )}
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

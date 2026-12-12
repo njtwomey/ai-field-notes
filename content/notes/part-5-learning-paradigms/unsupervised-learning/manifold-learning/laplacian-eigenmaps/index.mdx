@@ -6,11 +6,13 @@ tags: [manifold-learning, dimensionality-reduction, unsupervised, graphs, linear
 aliases: [spectral embedding, Laplacian eigenmap, Belkin–Niyogi embedding, heat kernel weights, Laplace–Beltrami operator]
 requires: [eigendecomposition, k-nearest-neighbours]
 partOf: [dimensionality-reduction]
-related: [spectral-clustering, diffusion-maps, locally-linear-embedding, uniform-manifold-approximation-and-projection, kernel-principal-component-analysis, pacmap-trimap-and-largevis]
-references: [belkin2003, vonluxburg2007, bengio2003b, bohm2022]
+related: [spectral-clustering, diffusion-maps, locally-linear-embedding, isomap, uniform-manifold-approximation-and-projection, kernel-principal-component-analysis, pacmap-trimap-and-largevis]
+references: [belkin2003, vonluxburg2007, bengio2003b, bohm2022, kobak2021]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-05
 ---
+
+import { HeatKernelRoll } from './HeatKernelRoll'
 
 <Definition>
 **Laplacian eigenmaps** take points $\xvec_1, \dots, \xvec_n$ and a symmetric weight matrix $\Wmat$ with $w_{ij} > 0$
@@ -56,8 +58,9 @@ $$
 \min_{\yvec}\ \yvec^\top\Lmat\yvec \quad \text{subject to} \quad \yvec^\top\Dmat\yvec = 1,\ \ \yvec^\top\Dmat\ones = 0.
 $$
 
-**Stationarity gives a generalised eigenproblem.** The Lagrangian $\yvec^\top\Lmat\yvec - \lambda(\yvec^\top\Dmat\yvec
-- 1)$ has <NoteLink to="gradient">gradient</NoteLink> $2\Lmat\yvec - 2\lambda\Dmat\yvec$, which vanishes when
+**Stationarity gives a generalised eigenproblem.** The Lagrangian
+$\yvec^\top\Lmat\yvec - \lambda(\yvec^\top\Dmat\yvec - 1)$ has <NoteLink to="gradient">gradient</NoteLink>
+$2\Lmat\yvec - 2\lambda\Dmat\yvec$, which vanishes when
 
 $$
 \Lmat\yvec = \lambda\Dmat\yvec.
@@ -75,6 +78,37 @@ $\trace(\Zmat^\top\Dmat^{-1/2}\Lmat\Dmat^{-1/2}\Zmat)$ over matrices with orthon
 by the bottom eigenvectors of the normalised Laplacian $\Dmat^{-1/2}\Lmat\Dmat^{-1/2}$, by the same trace argument as in
 <NoteLink to="principal-component-analysis">PCA</NoteLink>. Mapping back, $\Ymat = \Dmat^{-1/2}\Zmat$ consists of the
 generalised eigenvectors $\fvec_1, \dots, \fvec_m$, and the minimum cost is $\lambda_1 + \dots + \lambda_m$.
+
+## Choosing the weights: the heat kernel
+
+Belkin and Niyogi proposed two weightings for the edges of the neighbour graph: $w_{ij} = 1$ for every edge, and the
+**heat kernel** $w_{ij} = \exp\paren{-\norm{\xvec_i - \xvec_j}^2/t}$, with a width $t > 0$ in squared units of the
+data <Cite id="belkin2003" />. Large $t$ gives every edge a weight near 1, which is the first choice. Small $t$ makes
+weights fall quickly with edge length.
+
+The width matters most when the graph has short-circuit edges, edges that join two folds of the manifold. Such an edge
+is longer than an edge along the manifold, because it has to cross the gap between the folds. The heat kernel weighs it
+down by the factor $\exp\paren{-(\ell_{\text{short}}^2 - \ell^2)/t}$ against a typical edge of length $\ell$.
+
+On the 300-point Swiss roll of the figure, with $k = 10$, the median edge is $\ell = 3.45$ long, and the 79 edges that
+join two layers have median length $6.41$.
+
+- The ratio of the two weights is $\exp\paren{(6.41^2 - 3.45^2)/t} = \exp(29.2/t)$.
+- At $t = 5$ it is $e^{5.84} = 343$: the short circuits hold $0.007\%$ of the total weight, and $f_1$ follows the
+  position along the roll with rank correlation $0.99$.
+- At $t = 10$ the ratio is $e^{2.92} = 18.5$. The short circuits hold $0.2\%$ of the weight, and that is enough: the
+  rank correlation drops to $0.22$.
+- At $t = 1000$ every weight is close to 1, the ratio is $1.03$, and the correlation is $0.06$.
+- At $t = 1$ the typical weight is $e^{-11.9} = 7 \times 10^{-6}$. Weights between sparse points underflow, the graph
+  splits numerically, and $\lambda_1$ is near zero.
+
+The cost $\fvec\transpose\Lmat\fvec$ explains why so little weight suffices. A function that follows the position along
+the roll changes little across each along-roll edge, so its cost is tiny: $\lambda_1 = 6.1 \times 10^{-4}$ at $t = 5$.
+Across a short circuit the same function changes by the difference of a whole turn, a sizeable fraction of its range.
+Each short circuit adds its weight times that large squared difference. Once these terms outweigh the small
+along-roll cost, a function that mixes the layers becomes cheaper, and it becomes $\fvec_1$.
+
+<HeatKernelRoll />
 
 ## The continuous picture
 
@@ -96,8 +130,11 @@ $\cos(\pi pu/a)\cos(\pi qv/b)$ for integers $p, q \ge 0$, with eigenvalues $\pi^
 nonconstant one is $\cos(\pi u/a)$, along the long side. The next is either $\cos(\pi v/b)$, along the short side, or
 $\cos(2\pi u/a)$, a second harmonic of the long side. The harmonic comes first when $4/a^2 < 1/b^2$, that is when
 $a > 2b$. Then the second embedding coordinate is a function of the first, and the embedding is an arc rather than a
-rectangle. A Swiss roll that is long compared with its height shows exactly this in the explorer of
-<NoteLink to="dimensionality-reduction">dimensionality reduction</NoteLink>.
+rectangle. The Swiss roll of the figure is $a = 89.4$ long and $b = 21$ high, so $a/b = 4.3$. The eigenvalues
+$\pi^2p^2/a^2$ of the harmonics $p = 1, \dots, 4$ all lie below the eigenvalue $\pi^2/b^2$ of the first function across
+the height. In the continuous limit the first four embedding coordinates are all functions of the position along the
+roll, and the height appears only in the fifth. A Swiss roll that is long compared with its height shows the same in
+the explorer of <NoteLink to="dimensionality-reduction">dimensionality reduction</NoteLink>.
 
 ## Worked example
 
@@ -115,6 +152,18 @@ $$
 - Without the degree weighting, the bottom nonconstant eigenvector of $\Lmat$ alone is
   $(0.653, 0.271, -0.271, -0.653)$, with eigenvalue $2 - \sqrt2 = 0.586$. Its gaps are $0.383, 0.541, 0.383$, a ratio
   of $\sqrt2$ rather than 2.
+
+## In practice
+
+- **Graph.** A symmetrised $k$-nearest-neighbour graph with $k$ around 10 is the usual start. Library implementations
+  often use the 0/1 weights, or a <Gloss name="rbf-kernel">Gaussian kernel</Gloss> on all pairs. The heat kernel
+  restricted to the neighbour graph combines both safeguards: the graph removes far pairs, and the width weighs down
+  long edges that remain.
+- **Solver.** $\Lmat$ is sparse, with about $nk$ nonzero entries, so a sparse eigensolver (Lanczos or LOBPCG) finds the
+  bottom eigenvectors of graphs with millions of nodes.
+- **Main use today.** The method is rarely the final visualisation. Its coordinates initialise
+  <Gloss name="umap" /> and are recommended as the initialisation of t-SNE, because they carry the global arrangement
+  of the graph <Cite id="kobak2021" />.
 
 ## Relatives
 

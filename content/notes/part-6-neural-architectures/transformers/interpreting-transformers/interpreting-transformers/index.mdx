@@ -6,19 +6,88 @@ tags: [transformer, interpretability, overview]
 aliases: ['mechanistic interpretability', 'transformer interpretability']
 requires: [multi-head-attention, residual-connections]
 related: [interpretability, interpreting-convolutional-networks, probing-classifiers, linear-representation-hypothesis]
-references: []
-status: stub
-updated: 2026-10-17
+references: [elhage2021, olah2020, ameisen2025]
+status: draft
+updated: 2026-12-05
 ---
 
 <Definition>
-To be written.
+**Mechanistic interpretability** of transformers explains a trained model's behaviour in terms of its internal
+computation: which directions of its activations represent which features, which components read and write them, and
+which chains of components, called circuits, produce a given output <Cite id="olah2020" />. Its claims are tested by
+intervening on the activations and checking that the output changes as the explanation predicts.
 </Definition>
 
 ## What it is for
 
+A transformer's weights determine its behaviour completely, but they do not say how. Attribution methods for any model,
+such as gradients or Shapley values, say which input tokens mattered to an output (see
+<NoteLink to="interpretability">interpretability</NoteLink>). Mechanistic interpretability asks how the model got from
+those tokens to the output. It is used to find the mechanism behind a capability such as copying from context, to locate
+where a fact or a refusal is computed, to check that a model solves a task the intended way rather than through a
+shortcut, and to change behaviour at inference by editing activations. The methods also find failures that output
+testing misses, such as features that track a spurious correlate of the label <Cite id="marks2024sfc" />.
+
 ## Main ideas
+
+**The residual stream is a shared channel.** Each attention head and feed-forward layer reads the stream through a
+linear map and adds its output back. A head reduces to a QK matrix, which decides where it looks, and an OV matrix,
+which decides what it writes, and components communicate through subspaces of the stream <Cite id="elhage2021" />. This
+view, in <NoteLink to="residual-stream-view">residual stream view</NoteLink>, is the notation the other notes use.
+
+**Activations can be read directly.** <NoteLink to="attention-head-analysis">Attention head analysis</NoteLink> inspects
+what each head attends to, and why a large attention weight is not the same as a large contribution. The
+<NoteLink to="logit-lens">logit lens</NoteLink> reads the stream after each block through the model's own output layer
+and shows at which depth a prediction forms. Both are observations: they show what can be read from an activation, not
+what the model uses.
+
+**Features are directions, stored in superposition.** A layer of width $d$ can represent many more than $d$ sparse
+features as nearly orthogonal directions, which makes single neurons respond to unrelated inputs
+(<NoteLink to="superposition-and-polysemanticity">superposition and polysemanticity</NoteLink>).
+<NoteLink to="sparse-autoencoders-for-interpretability">Sparse autoencoders</NoteLink> undo it by
+<NoteLink to="dictionary-learning">learning an overcomplete dictionary</NoteLink> in which each activation is a sparse
+combination of directions, many of which are interpretable.
+
+**Circuits are compositions of components.** The best-understood circuit is the
+<NoteLink to="induction-heads-and-circuits">induction head</NoteLink>: a previous-token head writes each token's
+predecessor into the stream, and a later head uses it to find an earlier copy of the current token and copy what
+followed. Its formation coincides with an abrupt gain in in-context learning.
+
+**Causal claims need interventions.** <NoteLink to="activation-patching">Activation patching</NoteLink> copies an
+activation from one input into a run on another and measures how much of the output difference moves with it, which
+locates where a behaviour is computed. <NoteLink to="activation-steering">Activation steering</NoteLink> adds a
+direction to the stream to change a behaviour, and shows that the direction can move it.
+
+**Whole computations become graphs.** <NoteLink to="circuit-tracing-with-transcoders">Circuit tracing</NoteLink>
+replaces each feed-forward layer by a sparse transcoder and freezes attention on one prompt, so the prompt's computation
+becomes a graph of features joined by linear edges, pruned to the paths that drive the output and checked by
+interventions <Cite id="ameisen2025" />.
 
 ## How the notes fit together
 
+Start with the <NoteLink to="residual-stream-view">residual stream view</NoteLink>, which every other note relies on.
+<NoteLink to="attention-head-analysis">Attention head analysis</NoteLink> and the <NoteLink to="logit-lens">logit
+lens</NoteLink> are the two observational tools and can be read in either order.
+<NoteLink to="superposition-and-polysemanticity">Superposition</NoteLink> comes before
+<NoteLink to="sparse-autoencoders-for-interpretability">sparse autoencoders</NoteLink>, which it motivates.
+<NoteLink to="induction-heads-and-circuits">Induction heads</NoteLink> need attention head analysis and give the
+hand-built model that the notes on patching and steering reuse. <NoteLink to="activation-patching">Activation
+patching</NoteLink> and <NoteLink to="activation-steering">steering</NoteLink> are the interventions.
+<NoteLink to="circuit-tracing-with-transcoders">Circuit tracing</NoteLink> comes last, because it combines sparse
+dictionaries with patching-style validation.
+
 ## Prerequisites and next steps
+
+The notes assume <NoteLink to="multi-head-attention">multi-head attention</NoteLink>,
+<NoteLink to="residual-connections">residual connections</NoteLink> and the layout of a
+<NoteLink to="decoder-only-transformers">decoder-only transformer</NoteLink>, including its
+<NoteLink to="embeddings-and-output-heads">embeddings and output head</NoteLink>.
+<NoteLink to="probing-classifiers">Probing classifiers</NoteLink> and the
+<NoteLink to="linear-representation-hypothesis">linear representation hypothesis</NoteLink> in
+<NoteLink to="representation-learning">representation learning</NoteLink> give the statistical view of what activations
+encode. The same questions for vision models are in <NoteLink to="interpreting-convolutional-networks">interpreting
+convolutional networks</NoteLink>, and model-agnostic explanations are in
+<NoteLink to="interpretability">interpretability</NoteLink>. In work on <Gloss name="language-model">language
+models</Gloss>, the methods meet <NoteLink to="in-context-learning">in-context learning</NoteLink>,
+<NoteLink to="hallucination-and-faithfulness">faithfulness</NoteLink> and
+<NoteLink to="prompt-injection-and-jailbreaks">jailbreaks</NoteLink>.

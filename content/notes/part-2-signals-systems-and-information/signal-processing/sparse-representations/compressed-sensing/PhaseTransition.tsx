@@ -1,25 +1,24 @@
-import { useEffect, useMemo, useState } from 'react'
-import { basisPursuit, orthogonalMatchingPursuitSteps } from 'aifn-compute/signal/sparse'
-import { child, normals, permutation, stream } from 'aifn-compute/foundation/random'
-import { toFlat } from 'aifn-compute/foundation/tensor'
-import { live } from 'aifn-compute/foundation/trace'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { linprogInteriorPoint, orthogonalMatchingPursuitAlgorithm } from 'omai-engine/optim'
+import { Generator, keyFromPath } from 'omai-engine/random'
+import { div, maximum, norm, toFlat } from 'omai-engine/tensor'
+import { iterate } from 'omai-engine/trace'
+import { cartesian, contours, heatmap, histogram, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  Bars,
-  choice,
-  Curve,
-  Figure,
-  formatNumber,
-  Handle,
-  int,
-  Plot,
-  Points,
-  Raster,
-  Readout,
-  slider,
-  useAxis,
-  useComputed,
-  useFigureState,
-} from 'aifn-render'
+  chain,
+  DraggablePoints,
+  FigureFrame,
+  inBox,
+  NumberField,
+  onGrid,
+  ResponsiveChart,
+  Select,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import palette from '@design/palette.json'
 
 const N = 64
 const G = 15
@@ -31,14 +30,20 @@ const INDEX = Array.from({ length: N }, (_, j) => j)
 const sparsity = (m: number, rho: number) => Math.max(1, Math.round(rho * m))
 
 type Method = 'omp' | 'bp'
+const METHODS: { value: Method; label: string }[] = [
+  { value: 'omp', label: 'orthogonal matching pursuit' },
+  { value: 'bp', label: 'basis pursuit (slower to fill)' },
+]
+/** The cell handle moves in steps of 1/n in δ and 0.01 in ρ, inside the grid. */
+const KEEP_CELL = chain(onGrid(1 / N, 0.01), inBox([DELTAS[0], DELTAS[G - 1]], [RHOS[0], 1]))
 
 /** One trial: a Gaussian m × n matrix with variance 1/m entries and an s-sparse vector with Gaussian entries. */
 function trial(m: number, s: number, seed: number, a: number, b: number, t: number) {
-  const r = child(stream(seed), 'cell', a, b, t)
-  const flat = toFlat(normals(child(r, 'A'), [m, N], 0, 1 / Math.sqrt(m)))
+  const gen = (part: string) => new Generator(keyFromPath(0, seed, 'cell', a, b, t, part))
+  const flat = toFlat(gen('A').normal([m, N], 0, 1 / Math.sqrt(m)))
   const A = Array.from({ length: m }, (_, i) => flat.slice(i * N, (i + 1) * N))
-  const support = toFlat(permutation(child(r, 'support'), N)).slice(0, s)
-  const values = toFlat(normals(child(r, 'values'), s))
+  const support = toFlat(gen('support').permutation(N)).slice(0, s)
+  const values = toFlat(gen('values').normal([s]))
   const x = new Array<number>(N).fill(0)
   support.forEach((j, i) => (x[j] = values[i]))
   const y = A.map((row) => row.reduce((acc, v, j) => acc + v * x[j], 0))
@@ -51,13 +56,19 @@ const relError = (x: number[], xh: ArrayLike<number>) =>
 /** Solve one trial; orthogonal matching pursuit stops at its first atom outside the true support, a certain failure. */
 function solve(method: Method, p: ReturnType<typeof trial>): { xh: number[]; ok: boolean } {
   if (method === 'bp') {
-    const xh = toFlat(basisPursuit(p.A, p.y, { method: 'interior-point' }).x).map((v) => (Number.isFinite(v) ? v : 0))
+    // Basis pursuit as a linear program: x = u − v with u, v ≥ 0, minimising 1ᵀ(u + v) subject to A(u − v) = y.
+    const eq = p.A.map((row) => [...row, ...row.map((v) => -v)])
+    const uv = toFlat(linprogInteriorPoint({ c: Array.from({ length: 2 * N }, () => 1), aEq: eq, bEq: p.y }).x)
+    const xh = Array.from({ length: N }, (_, j) => (Number.isFinite(uv[j] - uv[N + j]) ? uv[j] - uv[N + j] : 0))
     return { xh, ok: relError(p.x, xh) < 1e-4 }
   }
   const inSupport = new Set(p.support)
+  // Atoms scaled to unit norm, so each step picks by normalised correlation; the coefficients are scaled back.
+  const scale = maximum(norm(p.A, 2, 0), 1e-300)
+  const omp = orthogonalMatchingPursuitAlgorithm(div(p.A, scale), p.y, { nNonzeroCoefs: p.support.length })
   let xh = new Array<number>(N).fill(0)
-  for (const { state } of live(orthogonalMatchingPursuitSteps(p.A, p.y, { sparsity: p.support.length }), undefined)) {
-    xh = toFlat(state.x)
+  for (const { state } of iterate(omp, { maxSteps: N + 1 })) {
+    xh = toFlat(div(state.x, scale))
     const last = state.support.at(-1)
     if (last !== undefined && !inSupport.has(last)) return { xh, ok: false }
   }
@@ -103,21 +114,9 @@ function usePhaseGrid(method: Method, trials: number, seed: number): Progress {
 }
 
 export function PhaseTransition() {
-  const state = useFigureState({
-    method: choice(
-      [
-        { value: 'omp', label: 'orthogonal matching pursuit' },
-        { value: 'bp', label: 'basis pursuit (slower to fill)' },
-      ],
-      'omp',
-      { label: 'recovery' },
-    ),
-    trials: int(8, { min: 1, max: 40, label: 'trials per cell', suggestions: [4, 8, 16] }),
-    seed: int(1, { min: 1, max: 9999, label: 'seed' }),
-    delta: slider(DELTAS[0], DELTAS[G - 1], 0.5, { step: 1 / N, onChart: true }),
-    rho: slider(RHOS[0], 1, 0.2, { step: 0.01, onChart: true }),
-  })
-  const { method, trials, seed, delta, rho } = state
+  const tk = useTokens()
+  const { values, set } = useParams({ method: 'omp' as Method, trials: 8, seed: 1, delta: 0.5, rho: 0.2 })
+  const { method, trials, seed, delta, rho } = values
   const grid = usePhaseGrid(method, trials, seed)
 
   // The cell nearest the handle, and its first trial.
@@ -125,56 +124,107 @@ export function PhaseTransition() {
   const b = Math.min(G - 1, Math.max(0, Math.round(rho * G) - 1))
   const m = MS[a]
   const s = sparsity(m, RHOS[b])
-  const one = useComputed(() => {
+  const one = useMemo(() => {
     const p = trial(m, s, seed, a, b, 0)
     return { p, ...solve(method, p) }
-  }, [m, s, seed, a, b, method]).value
+  }, [m, s, seed, a, b, method])
   const truthJ = useMemo(() => one.p.support.slice().sort((u, v) => u - v), [one])
   const rate = grid.z[b]?.[a]
   const top = Math.max(...one.p.x.map(Math.abs), ...one.xh.map(Math.abs)) * 1.1
 
-  const dx = useAxis({ label: 'δ = m / n (measurements per unknown)', range: [0, 1] })
-  const dy = useAxis({ label: 'ρ = s / m (non-zeros per measurement)', range: [0, 1.03] })
-  const jx = useAxis({ label: 'entry j', range: [-1, N] })
-  const jy = useAxis({ label: 'value', range: [-top, top], key: `${m}|${s}|${seed}` })
+  // The grid's layers are kept apart from the build, so dragging the handle does not repaint them.
+  const surface = useMemo(
+    () => [
+      heatmap(grid.z, {
+        x: DELTAS,
+        y: RHOS,
+        smooth: 'cells',
+        range: [0, 1],
+        ramp: palette.sequential,
+        label: 'success rate',
+      }),
+      contours(grid.z, { x: DELTAS, y: RHOS, levels: [0.5], colour: tk.fg, labels: false }),
+    ],
+    [grid.z, tk],
+  )
+  const buildGrid = useCallback(
+    (fig: Figure) =>
+      cartesian([...surface, lines([{ name: 'm = 2s', x: [0, 1], y: [0.5, 0.5], colour: tk.fg, dash: 'dashed' }])], {
+        figure: fig,
+        legend: false,
+        x: { label: 'δ = m / n (measurements per unknown)', limits: [0, 1] },
+        y: { label: 'ρ = s / m (non-zeros per measurement)', limits: [0, 1.03] },
+      }),
+    [surface, tk],
+  )
+  const buildTrial = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          histogram(INDEX, {
+            bins: INDEX.flatMap((j) => [j - 0.4, j + 0.4]),
+            weights: one.xh,
+            name: 'recovered',
+            colour: tk.tab0,
+            opacity: 0.85,
+          }),
+          points([{ name: 'true', x: truthJ, y: truthJ.map((j) => one.p.x[j]), colour: tk.fg, size: 7 }]),
+        ],
+        { figure: fig, x: { label: 'entry j', limits: [-1, N] }, y: { label: 'value', limits: [-top, top] } },
+      ),
+    [one, truthJ, top, tk],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Where recovery switches on: the phase transition"
-      state={state}
-      defaultSize="L"
       caption="Left: the share of trials in which an s-sparse vector of length n = 64 is recovered exactly from m Gaussian measurements, for each δ = m/n and ρ = s/m (colour bar: 0 never, 1 always). The grid fills column by column. The solid contour marks a 50% success rate; the dashed line is m = 2s, above which some s-sparse vectors share their measurements with another, so no method recovers every one; a typical one can still be recovered. Drag the point to pick a cell; right: its first trial, the true entries (dots) and the recovered ones (bars). Switch to basis pursuit: its boundary lies higher, most clearly at large δ, where it crosses the dashed line."
-      readouts={
+      controls={
         <>
-          <Readout label="cell" value={`m = ${m}, s = ${s}`} />
-          <Readout
-            label="success rate in the cell"
-            value={rate === undefined || Number.isNaN(rate) ? '…' : formatNumber(rate)}
+          <Select label="recovery" value={method} onChange={(v) => set({ method: v })} options={METHODS} />
+          <NumberField
+            label="trials per cell"
+            value={trials}
+            onChange={(v) => set({ trials: v })}
+            min={1}
+            max={40}
+            integer
+            ladder={[4, 8, 16]}
           />
-          <Readout label="this trial" value={one.ok ? 'recovered' : 'failed'} />
-          <Readout label="filled" value={`${Math.round(grid.done * 100)}%`} />
+          <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={1} max={9999} integer />
         </>
       }
+      readouts={[
+        { label: 'cell', value: `m = ${m}, s = ${s}` },
+        {
+          label: 'success rate in the cell',
+          value: rate === undefined || Number.isNaN(rate) ? '…' : formatNumber(rate),
+        },
+        { label: 'this trial', value: one.ok ? 'recovered' : 'failed' },
+        { label: 'filled', value: `${Math.round(grid.done * 100)}%` },
+      ]}
     >
       <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
-        <Plot x={dx} y={dy} height={320}>
-          <Raster
-            x={DELTAS}
-            y={RHOS}
-            z={grid.z}
-            range={[0, 1]}
-            boundary={0.5}
-            valueLabel="success rate"
-            scaleTicks={[0, 0.5, 1]}
-          />
-          <Curve name="m = 2s" x={[0, 1]} y={[0.5, 0.5]} dashed emphasis silent />
-          <Handle {...state.handle(['delta', 'rho'], { label: 'cell' })} />
-        </Plot>
-        <Plot x={jx} y={jy} height={320}>
-          <Bars name="recovered" x={INDEX} y={one.xh} slot={0} width={0.8} />
-          <Points name="true" x={truthJ} y={truthJ.map((j) => one.p.x[j])} emphasis size={7} />
-        </Plot>
+        <ResponsiveChart
+          aspect={1.1}
+          build={buildGrid}
+          overlay={
+            <DraggablePoints
+              points={[[delta, rho]]}
+              labels={['cell']}
+              colour={tk.fg}
+              constrain={KEEP_CELL}
+              onChange={(pts) => {
+                const p = pts[0]
+                if (p) set({ delta: p[0], rho: p[1] })
+              }}
+            />
+          }
+        />
+        <ResponsiveChart aspect={1.1} build={buildTrial} />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

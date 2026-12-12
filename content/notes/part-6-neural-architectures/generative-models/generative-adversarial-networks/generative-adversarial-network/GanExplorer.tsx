@@ -1,234 +1,209 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import palette from '@design/palette.json'
+import { cartesian, heatmap, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  ControlRow,
-  Curve,
-  Figure,
+  FigureFrame,
+  NumberField,
   Player,
-  Plot,
-  Plots,
-  Points,
-  Raster,
-  Readout,
+  ResponsiveChart,
   Select,
-  formatNumber,
-  useAxis,
-} from 'aifn-render'
-import { stream } from 'aifn-compute/foundation/random'
-import { gaussianRing, moons, pinwheel, spirals } from 'aifn-methods/data/synthetic'
-import { ganRun, type GanCheckpoint, type GanRun } from 'aifn-methods/generative/gan'
-import type { AdversarialGame } from 'aifn-compute/learning/losses'
+  useJob,
+  useParams,
+  usePlayback,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { contentStage } from '@/workers/stage'
+import type { GanDataset, GanGame, GanInput, GanResult } from './gan.stage'
 
-const DATASETS = [
+const DATASETS: { value: GanDataset; label: string }[] = [
   { value: 'ring', label: '8 Gaussians on a ring (mode collapse test)' },
   { value: 'pinwheel', label: 'Pinwheel (5 spiral arms)' },
   { value: 'moons', label: 'Two moons' },
   { value: 'spirals', label: 'Two spirals' },
 ]
 
-const GAMES = [
+const GAMES: { value: GanGame; label: string }[] = [
   { value: 'non-saturating', label: 'Non-saturating (standard GAN: max log D(G(z)))' },
   { value: 'minimax', label: 'Minimax (original: min log(1 - D(G(z))))' },
   { value: 'wasserstein', label: 'Wasserstein + GP (WGAN-GP)' },
   { value: 'hinge', label: 'Hinge GAN' },
 ]
 
+/** The last finished result of a job, kept while a new one runs. */
+function useLastResult<R>(result: R | undefined): R | undefined {
+  const [held, setHeld] = useState(result)
+  if (result !== undefined && result !== held) setHeld(result)
+  return result ?? held
+}
+
 export function GanExplorer() {
-  const [dataChoice, setDataChoice] = useState<'ring' | 'pinwheel' | 'moons' | 'spirals'>('ring')
-  const [game, setGame] = useState<AdversarialGame>('non-saturating')
-  const [criticSteps, setCriticSteps] = useState(2)
-  const [steps, setSteps] = useState(200)
-  const [checkpointIndex, setCheckpointIndex] = useState(0)
+  const { values, set } = useParams({
+    dataset: 'ring' as GanDataset,
+    game: 'non-saturating' as GanGame,
+    criticSteps: 2,
+    steps: 200,
+  })
+  const t = useTokens()
 
-  // Run the training simulation
-  const runResult = useMemo(() => {
-    const s = stream(`gan-${dataChoice}`)
-    let rawData
-    if (dataChoice === 'ring') {
-      rawData = gaussianRing(s, { n: 400 })
-    } else if (dataChoice === 'pinwheel') {
-      rawData = pinwheel(s, { n: 400 })
-    } else if (dataChoice === 'moons') {
-      rawData = moons(s, { n: 400, noise: 0.08 })
-    } else {
-      rawData = spirals(s, { n: 400, arms: 2, noise: 0.04 })
-    }
-
-    const gen = ganRun(rawData, {
-      game,
-      criticSteps,
-      hidden: [24, 24],
-      steps,
-      critic: { name: 'adam', stepSize: 0.002 },
-      generator: { name: 'adam', stepSize: 0.001 },
-      samples: 250,
-      grid: 32,
-      checkpoints: 10,
-      seed: 42,
-    })
-
-    let last: GanRun | null = null
-    for (const step of gen) {
-      last = step
-    }
-    return last
-  }, [dataChoice, game, criticSteps, steps])
-
-  const run = runResult
+  // Training runs in the stage worker; a change of any setting replaces the run.
+  const stages = useMemo(() => {
+    const input: GanInput = { ...values, seed: 42 }
+    return [
+      contentStage<undefined, GanResult>({
+        name: 'training the GAN',
+        module: 'generative-adversarial-network/gan',
+        fn: 'trainGan',
+        input: () => input,
+      }),
+    ]
+  }, [values])
+  const job = useJob<GanResult>({ stages, inputs: [values] })
+  const run = useLastResult(job.phase === 'done' ? job.result : undefined)
   const checkpoints = run?.checkpoints ?? []
-  const numCheckpoints = checkpoints.length
-  const currentIdx = Math.min(checkpointIndex, Math.max(0, numCheckpoints - 1))
-  const currentCheckpoint: GanCheckpoint | null = checkpoints[currentIdx] ?? null
 
-  const box = run?.box ?? 3.5
-  const gridAxis = useMemo(() => (run ? Array.from(run.gridX) : []), [run])
+  const playback = usePlayback(Math.max(1, checkpoints.length), { fps: 60 })
+  const { pause, seek } = playback
+  useEffect(() => {
+    pause()
+    seek(0)
+  }, [run, pause, seek])
+  const current = checkpoints[Math.min(playback.frame, checkpoints.length - 1)]
+  const probability = values.game === 'non-saturating' || values.game === 'minimax'
 
-  // Real points
-  const realPoints = useMemo(() => {
-    if (!run) return { x: [], y: [] }
-    const flat = run.data
-    const n = Math.min(200, flat.length / 2)
-    const xs: number[] = []
-    const ys: number[] = []
-    for (let i = 0; i < n; i++) {
-      xs.push(flat[2 * i])
-      ys.push(flat[2 * i + 1])
-    }
-    return { x: xs, y: ys }
-  }, [run])
+  // The field is memoised apart from the build, so a frame change repaints only what moved.
+  const field = useMemo(() => {
+    if (!run || !current) return null
+    const v = current.field.flat()
+    const centre = probability ? 0.5 : 0
+    const half = Math.max(1e-9, ...v.map((f) => Math.abs(f - centre)))
+    return heatmap(current.field, {
+      x: run.gridX,
+      y: run.gridX,
+      ramp: [...palette.diverging.negative, palette.diverging.midpoint[t.mode], ...palette.diverging.positive],
+      centre,
+      range: [centre - half, centre + half],
+      label: probability ? 'D(x)' : 'critic score',
+    })
+  }, [run, current, probability, t.mode])
 
-  // Generated fake samples at current checkpoint
-  const fakePoints = useMemo(() => {
-    if (!currentCheckpoint) return { x: [], y: [] }
-    const flat = currentCheckpoint.samples
-    const n = flat.length / 2
-    const xs: number[] = []
-    const ys: number[] = []
-    for (let i = 0; i < n; i++) {
-      xs.push(flat[2 * i])
-      ys.push(flat[2 * i + 1])
-    }
-    return { x: xs, y: ys }
-  }, [currentCheckpoint])
+  const buildPlane = useCallback(
+    (fig: Figure) => {
+      const box = run?.box ?? 3.5
+      const real = (run?.data ?? []).slice(0, 200)
+      const fake = current?.samples ?? []
+      return cartesian(
+        [
+          ...(field ? [field] : []),
+          points(
+            [
+              { name: 'real data', x: real.map((p) => p[0]), y: real.map((p) => p[1]), colour: t.tab0, size: 4 },
+              { name: 'generated', x: fake.map((p) => p[0]), y: fake.map((p) => p[1]), colour: t.tab1, size: 5 },
+            ].filter((s) => s.x.length > 0),
+          ),
+        ],
+        {
+          figure: fig,
+          title: 'Real data, generator samples & discriminator field',
+          aspect: 'equal',
+          x: { label: 'x₁', limits: [-box, box] },
+          y: { label: 'x₂', limits: [-box, box] },
+        },
+      )
+    },
+    [run, current, field, t],
+  )
+  const buildLosses = useCallback(
+    (fig: Figure) => {
+      const g = run?.generatorLoss ?? []
+      const c = run?.criticLoss ?? []
+      const steps = g.map((_, i) => i)
+      const all = [...g, ...c].filter(Number.isFinite)
+      const lo = Math.min(0, ...all)
+      const hi = Math.max(4, ...all)
+      return cartesian(
+        [
+          lines([
+            { name: 'generator loss', x: steps, y: g, colour: t.tab0 },
+            { name: 'critic loss', x: steps, y: c, colour: t.tab1 },
+            ...(current
+              ? [{ x: [current.step, current.step], y: [lo, hi], colour: t.muted, dash: 'dashed' as const, width: 1 }]
+              : []),
+          ]),
+        ],
+        {
+          figure: fig,
+          title: 'Adversarial training losses',
+          x: { label: 'Generator step', limits: [0, Math.max(1, g.length)] },
+          y: { label: 'Loss', limits: [lo, hi] },
+        },
+      )
+    },
+    [run, current, t],
+  )
 
-  // Discriminator / Critic surface on grid
-  const fieldMatrix = useMemo(() => {
-    if (!currentCheckpoint || !run) return []
-    const flat = currentCheckpoint.field
-    const G = 32
-    const m: number[][] = []
-    for (let i = 0; i < G; i++) {
-      const row: number[] = []
-      for (let j = 0; j < G; j++) {
-        row.push(flat[i * G + j])
-      }
-      m.push(row)
-    }
-    return m
-  }, [currentCheckpoint, run])
-
-  const planeAxisX = useAxis({ label: 'x₁', range: [-box, box] })
-  const planeAxisY = useAxis({ label: 'x₂', range: [-box, box] })
-
-  const lossSteps = useMemo(() => {
-    if (!run) return []
-    return Array.from({ length: run.generatorLoss.length }, (_, i) => i)
-  }, [run])
-
-  const genLoss = useMemo(() => {
-    if (!run) return []
-    return Array.from(run.generatorLoss)
-  }, [run])
-
-  const critLoss = useMemo(() => {
-    if (!run) return []
-    return Array.from(run.criticLoss)
-  }, [run])
-
-  const lossX = useAxis({ label: 'Generator step', range: [0, Math.max(1, lossSteps.length)] })
-  const lossY = useAxis({ label: 'Loss', range: [0, 4] })
+  const genLoss = run && current ? run.generatorLoss[Math.min(run.generatorLoss.length - 1, current.step)] : undefined
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Generative Adversarial Network (GAN) Adversarial Dynamics"
-      purpose="Explore Minimax, Non-saturating, and WGAN-GP training stability, mode collapse, and discriminator decision surface."
-      caption={
-        'Interactive Generative Adversarial Network training (Goodfellow et al., 2014; Arjovsky et al., 2017). Left: real data points (grey) and generator samples (coloured) over the discriminator surface D(x). Right: generator and critic adversarial loss curves across training. In minimax with a strong critic, vanishing gradients can stall the generator off data modes, while non-saturating and WGAN-GP losses maintain strong gradients toward modes.'
+      playback={playback}
+      controls={
+        <>
+          <Select
+            label="Target distribution"
+            value={values.dataset}
+            options={DATASETS}
+            onChange={(v) => set({ dataset: v })}
+          />
+          <Select
+            label="Adversarial objective"
+            value={values.game}
+            options={GAMES}
+            onChange={(v) => set({ game: v })}
+          />
+          <NumberField
+            label="Critic steps / G step"
+            value={values.criticSteps}
+            onChange={(v) => set({ criticSteps: v })}
+            min={1}
+            max={10}
+            step={1}
+            integer
+            ladder={[1, 2, 5]}
+          />
+          <NumberField
+            label="Training updates"
+            value={values.steps}
+            onChange={(v) => set({ steps: v })}
+            min={20}
+            max={2000}
+            step={1}
+            integer
+            ladder={[100, 200, 400]}
+          />
+          <div className="w-full">
+            <Player controller={playback} stamp={(f) => `step ${checkpoints[f]?.step ?? 0}`} />
+          </div>
+        </>
       }
+      readouts={[
+        { label: 'Current step', value: current ? String(current.step) : '—' },
+        { label: 'Modes covered', value: current ? `${current.coverage.hit} / ${current.coverage.modes}` : '—' },
+        { label: 'Generator loss', value: genLoss === undefined ? '—' : formatNumber(genLoss) },
+        { label: 'Critic steps', value: String(values.criticSteps) },
+        ...(job.phase === 'running' ? [{ label: 'training', value: `${Math.round(100 * job.progress)}%` }] : []),
+        ...(job.phase === 'error' ? [{ label: 'error', value: String(job.error) }] : []),
+      ]}
+      caption="Interactive Generative Adversarial Network training (Goodfellow et al., 2014; Arjovsky et al., 2017). Left: real data points (grey) and generator samples (coloured) over the discriminator surface D(x). Right: generator and critic adversarial loss curves across training. In minimax with a strong critic, vanishing gradients can stall the generator off data modes, while non-saturating and WGAN-GP losses maintain strong gradients toward modes."
     >
-      <ControlRow label="Adversarial setup">
-        <Select
-          label="Target distribution"
-          value={dataChoice}
-          options={DATASETS}
-          onChange={(v) => setDataChoice(v as any)}
-        />
-        <Select
-          label="Adversarial objective"
-          value={game}
-          options={GAMES}
-          onChange={(v) => setGame(v as AdversarialGame)}
-        />
-        <Select
-          label="Critic steps / G step"
-          value={String(criticSteps)}
-          options={[
-            { value: '1', label: '1 critic step' },
-            { value: '2', label: '2 critic steps' },
-            { value: '5', label: '5 critic steps' },
-          ]}
-          onChange={(v) => setCriticSteps(Number(v))}
-        />
-        <Select
-          label="Training updates"
-          value={String(steps)}
-          options={[
-            { value: '100', label: '100 updates' },
-            { value: '200', label: '200 updates' },
-            { value: '400', label: '400 updates' },
-          ]}
-          onChange={(v) => setSteps(Number(v))}
-        />
-      </ControlRow>
-
-      <ControlRow label="Training progression">
-        <Player count={Math.max(1, numCheckpoints)} value={currentIdx} onChange={setCheckpointIndex} />
-      </ControlRow>
-
-      <Plots>
-        <Plot x={planeAxisX} y={planeAxisY} title="Real data, generator samples & discriminator field">
-          {fieldMatrix.length > 0 && gridAxis.length > 0 && (
-            <Raster x={gridAxis} y={gridAxis} z={fieldMatrix} scale="diverging" />
-          )}
-          <Points x={realPoints.x} y={realPoints.y} slot={0} size={4} thin={true} />
-          <Points x={fakePoints.x} y={fakePoints.y} slot={1} size={5} />
-        </Plot>
-
-        <Plot x={lossX} y={lossY} title="Adversarial training losses">
-          <Curve x={lossSteps} y={genLoss} slot={0} />
-          <Curve x={lossSteps} y={critLoss} slot={1} />
-        </Plot>
-      </Plots>
-
-      <ControlRow label="Diagnostics">
-        <Readout label="Current step" value={currentCheckpoint ? currentCheckpoint.step : '—'} />
-        <Readout
-          label="Modes covered"
-          value={
-            currentCheckpoint?.coverage
-              ? `${currentCheckpoint.coverage.hit} / ${currentCheckpoint.coverage.modes}`
-              : '—'
-          }
-        />
-        <Readout
-          label="Generator loss"
-          value={
-            genLoss.length > 0 && currentCheckpoint
-              ? formatNumber(Number(genLoss[Math.min(genLoss.length - 1, currentCheckpoint.step)].toFixed(3)))
-              : '—'
-          }
-        />
-        <Readout label="Critic steps" value={criticSteps} />
-      </ControlRow>
-    </Figure>
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <ResponsiveChart className="min-w-0" aspect={360 / 300} build={buildPlane} />
+        <ResponsiveChart className="min-w-0" aspect={360 / 300} build={buildLosses} />
+      </div>
+    </FigureFrame>
   )
 }

@@ -3,7 +3,7 @@
 # Python sources that ruff lints and formats; Pyright reads its include list from pyproject.toml.
 PY_SRC := python
 
-.PHONY: ci help install dev contracts assets content doctor stubs links wrap maths lint catalog-check format typecheck test lab-check lab-shots lab check pre-push build preview clean
+.PHONY: ci help install dev contracts assets content doctor stubs links wrap maths lint format typecheck test lab-check lab-shots lab check pre-push build preview clean
 
 help: ## List targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  \033[36m%-10s\033[0m %s\n", $$1, $$2}'
@@ -52,9 +52,6 @@ lint: ## Lint TypeScript, Python and note prose
 	uv run ruff check $(PY_SRC)
 	uv run ruff format --check $(PY_SRC)
 
-catalog-check: ## Check that every registry entry of the installed aifn-compute and aifn-methods links to notes, glossary keys and references that exist
-	node scripts/aifn-catalog.ts
-
 format: ## Format TypeScript, Python and note prose
 	git ls-files -z -co --exclude-standard | xargs -0 sh -c 'for f; do [ -f "$$f" ] && printf "%s\0" "$$f"; done' _ | xargs -0 npx prettier --write --ignore-unknown --log-level warn
 	node scripts/wrap-mdx.ts
@@ -68,17 +65,17 @@ typecheck: ## Type-check TypeScript and Python
 test: ## Run the Python core tests (the engine's own tests run in its repository)
 	uv run pytest
 
-lab-check: ## Render every aifn lab specimen on the server and report any that throw
+lab-check: ## Render every omai lab specimen on the server and report any that throw
 	node lab/check.ts
 
-lab-shots: ## Screenshot aifn lab pages and figures to .scratch/lab-shots (ARGS="--only module/slug --theme dark ...")
+lab-shots: ## Screenshot omai lab pages and figures to .scratch/lab-shots (ARGS="--only module/slug --theme dark ...")
 	node lab/screenshot.ts $(ARGS)
 
-lab: ## Start the aifn lab (an explorer for the aifn engine packages) → http://localhost:5190/
-	@echo "aifn lab → http://localhost:5190/  (pages at /<module>/<specimen>, figures at #<figure-id>; UI kit at /ui-kit)"
+lab: ## Start the omai lab (an explorer for the omai engine packages) → http://localhost:5190/
+	@echo "omai lab → http://localhost:5190/  (pages at /<module>/<specimen>, figures at #<figure-id>; UI kit at /ui-kit)"
 	npx vite --config lab/vite.config.ts
 
-ci: contracts lint typecheck test catalog-check ## What CI runs before a build: make check without the doctor
+ci: contracts lint typecheck test ## What CI runs before a build: make check without the doctor
 	uv run mlc check
 	@# In CI the tree starts clean, so any change after regenerating means the committed contracts were stale.
 	@if [ -n "$$CI" ]; then git diff --quiet -- site/src/generated || (echo "contracts out of date: run make contracts" && exit 1); fi

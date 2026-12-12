@@ -1,29 +1,43 @@
-/** The worker tasks and fixed settings of the hyphenation pages: the split, the margins, Liang's and the taggers' runs. */
-import type { LiangSnapshot, TaggerSnapshot } from 'aifn-methods/text/hyphenation'
-import { call, type Task } from 'aifn-render/state'
+/**
+ * The hyphenation showcase's data and fixed settings: the held-out split of omai-engine's Moby sample (shared with the
+ * CRF page, ./crf-run), the margins, Liang's published en-US patterns with their matches, and the taggers' worker.
+ */
+import { hyphenationPatternsEnUs } from 'omai-engine/datasets'
+import { hyphenate, type HyphenationPatterns, type PatternMatch } from 'omai-engine/text'
+import { hyphenationSplit, hyphensOf } from './crf-run'
 
-/** The train/test split is fixed, so every run and the page see the same held-out words. */
-export const SPLIT_SEED = 'moby-hyphenation-split'
+export type { TaggerSettings } from './tagger'
+
 /** Margins: every dictionary point counts (Moby splits off single letters, as in "a-bout"). */
 export const MARGINS = { leftMin: 1, rightMin: 1 } as const
 
-export const dataTask = () =>
-  call('data/real/hyphenation/mobyHyphenation', call('foundation/random/stream', SPLIT_SEED), {})
+/** The split with the held-out words and tags, and every listed word's dictionary hyphens. */
+export function hyphenationData() {
+  const split = hyphenationSplit()
+  const word = (i: number) => split.words[i] ?? ''
+  const tags = (i: number) => split.tags[i] ?? []
+  const truth = new Map(split.words.map((w, i) => [w, hyphensOf(tags(i))] as const))
+  return {
+    split,
+    trainWords: split.train.map(word),
+    testWords: split.test.map(word),
+    testTags: split.test.map(tags),
+    testSet: new Set(split.test.map(word)),
+    truth,
+  }
+}
+export type HyphenationData = ReturnType<typeof hyphenationData>
 
-export type LiangSettings = { budget: number }
-export function liangTask(s: LiangSettings): Task<LiangSnapshot> {
-  return call<LiangSnapshot>(
-    'applied/text/hyphenation/liangLearningRun',
-    dataTask(),
-    s.budget > 0 ? { ...MARGINS, maxPatterns: s.budget } : { ...MARGINS },
-  )
+/** Liang's patterns as TeX publishes them for US English (hyph-en-us, with its exceptions). */
+export const liangPatterns = (): HyphenationPatterns => hyphenationPatternsEnUs()
+
+/** Liang's hyphens of a word (the letters a hyphen follows) with every pattern that matched ".word.". */
+export function liangHyphens(
+  patterns: HyphenationPatterns,
+  word: string,
+): { hyphens: number[]; matches: PatternMatch[] } {
+  const r = hyphenate(word, patterns, MARGINS)
+  return { hyphens: r.points.map((p) => p - 1), matches: r.matches }
 }
 
-export type TaggerSettings = { steps: number; seed: number }
-export function taggerTask(s: TaggerSettings): Task<TaggerSnapshot> {
-  return call<TaggerSnapshot>('applied/text/hyphenation/taggerTrainingRun', dataTask(), {
-    steps: s.steps,
-    every: Math.max(10, Math.round(s.steps / 15)),
-    seed: s.seed,
-  })
-}
+export const createTaggerWorker = () => new Worker(new URL('./tagger.worker.ts', import.meta.url), { type: 'module' })

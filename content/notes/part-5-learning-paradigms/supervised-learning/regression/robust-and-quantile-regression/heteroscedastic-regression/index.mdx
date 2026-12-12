@@ -2,25 +2,167 @@
 title: 'Heteroscedastic regression'
 kind: concept
 summary: 'When the noise variance changes with $\xvec$, a model of the mean alone misstates uncertainty. Heteroscedastic regression also models $\sigma^2(\xvec)$: by weighted least squares, by a log-variance model fitted with the Gaussian negative log-likelihood, or by quantiles.'
-tags: [regression, uncertainty]
-aliases: ['variance regression', 'mean and variance regression', 'weighted least squares']
+tags: [regression, uncertainty, worked-example]
+aliases: ['variance regression', 'mean and variance regression', 'weighted least squares', 'feasible generalised least squares', 'multiplicative heteroscedasticity', 'mean-variance network']
 requires: [linear-regression, generalised-linear-model]
-related: [residual-diagnostics, generalised-additive-models-for-location-scale-and-shape, quantile-regression, non-gaussian-likelihood-gaussian-processes, probabilistic-boosting]
-references: []
-status: stub
-updated: 2026-10-17
+related: [residual-diagnostics, generalised-additive-models-for-location-scale-and-shape, quantile-regression, non-gaussian-likelihood-gaussian-processes, probabilistic-boosting, conformalised-quantile-regression]
+references: [harvey1976, white1980, breusch1979, nix1994, lakshminarayanan2017, seitzer2022, koenker1982]
+status: draft
+updated: 2026-12-11
 ---
 
+import { VarianceBands } from './VarianceBands'
+
 <Definition>
-To be written.
+A **heteroscedastic regression** model writes $y = \mu(\xvec) + \sigma(\xvec)\,\varepsilon$, with noise $\varepsilon$ of
+mean 0 and variance 1 independent of $\xvec$, and models both the mean $\mu(\xvec)$ and the variance $\sigma^2(\xvec)$.
+The classical linear form is $\mu(\xvec) = \xvec^\top\betavec$ with a log-linear variance
+$\log\sigma^2(\xvec) = \zvec^\top\gammavec$, where $\zvec$ holds a constant and some features <Cite id="harvey1976" />.
+It is fitted by **weighted least squares** when the variances are known, and by feasible weighted least squares or
+maximum likelihood when they are not.
 </Definition>
 
 ## Intuition
 
+<NoteLink to="linear-regression">Least squares</NoteLink> treats every point as equally informative. When the noise is
+small in one region and large in another, that is wrong: a point from the quiet region pins the line down more precisely
+than a point from the noisy one. Ignoring the difference has three consequences. The coefficient estimates stay unbiased
+but are less precise than they could be. Their usual <NoteLink to="standard-error">standard errors</NoteLink> are wrong,
+because the formula $\sigma^2(\Xmat\transpose\Xmat)^{-1}$ assumes one $\sigma^2$. And
+<NoteLink to="prediction-intervals">prediction intervals</NoteLink> have the same width everywhere: too wide where the
+noise is small and too narrow where it is large, even when they cover the right fraction of points on average.
+
+Modelling $\sigma^2(\xvec)$ repairs all three. The mean fit gives more weight to precise points, the standard errors
+follow the actual noise, and the intervals widen and narrow with it. The price is a second model to specify and fit, and
+a second way for the analysis to be wrong.
+
 ## Details
+
+### Weighted least squares with known variances
+
+Suppose $\var(y_i \mid \xvec_i) = \sigma_i^2$ is known for every point. Weighted least squares minimises
+
+$$
+\sum_{i=1}^n \frac{\paren{y_i - \xvec_i^\top\betavec}^2}{\sigma_i^2},
+$$
+
+and its solution is
+
+$$
+\hat\betavec = \paren{\Xmat\transpose\Wmat\Xmat}^{-1}\Xmat\transpose\Wmat\yvec, \qquad \Wmat = \diag\paren{\sigma_1^{-2}, \dots, \sigma_n^{-2}}.
+$$
+
+Dividing row $i$ of $\Xmat$ and $y_i$ by $\sigma_i$ gives a model whose errors all have variance 1. Least squares on the
+rescaled rows is the weighted fit, and the Gauss–Markov theorem applies to it: $\hat\betavec$ has the smallest variance
+among linear unbiased estimators, with covariance $\paren{\Xmat\transpose\Wmat\Xmat}^{-1}$. Only the ratios of the
+weights affect $\hat\betavec$; their overall scale matters for the covariance.
+
+### Feasible weighted least squares
+
+The variances are rarely known. **Feasible weighted least squares**, also called feasible <Gloss name="gls">generalised
+least squares</Gloss>, estimates them from the residuals:
+
+1. Fit least squares and compute residuals $e_i$.
+2. Regress $\log e_i^2$ on $\zvec_i$ to get $\hat\gammavec$.
+3. Refit by weighted least squares with weights $\exp\paren{-\zvec_i^\top\hat\gammavec}$, and repeat from step 2 with
+   the new residuals.
+
+Under Gaussian errors $e_i^2 / \sigma_i^2$ is roughly $\chi^2_1$, and $\expect\brack{\log\chi^2_1} = -1.27$. The slopes
+in $\hat\gammavec$ are consistent, but the intercept is too low by about 1.27. The weights only need ratios, so
+$\hat\betavec$ is unaffected, but intervals built from $\exp(\zvec^\top\hat\gammavec)$ must add 1.27 to the intercept
+first.
+
+### Maximum likelihood with a log-variance model
+
+With Gaussian errors the negative log-likelihood of the mean and variance coefficients is, up to a constant,
+
+$$
+\mathcal{L}(\betavec, \gammavec) = \sum_{i=1}^n \brack{\frac{\paren{y_i - \xvec_i^\top\betavec}^2}{2\sigma_i^2} + \frac12\log\sigma_i^2},
+$$
+
+with $\sigma_i^2 = \exp\paren{\zvec_i^\top\gammavec}$.
+
+Write $r_i = y_i - \xvec_i^\top\betavec$. Setting the gradients to zero gives two sets of equations:
+
+$$
+\sum_{i=1}^n \frac{r_i}{\sigma_i^2}\,\xvec_i = \zeros, \qquad \sum_{i=1}^n \paren{\frac{r_i^2}{\sigma_i^2} - 1}\zvec_i = \zeros.
+$$
+
+The first is weighted least squares for $\betavec$ at the current variances. The second says that the standardised
+squared residuals $r_i^2/\sigma_i^2$ average to 1, overall (from the constant in $\zvec$) and along every variance
+feature. It is also the score equation of a <NoteLink to="generalised-linear-model">generalised linear model</NoteLink>
+with gamma family and log link fitted to the responses $r_i^2$, since $r_i^2$ has mean $\sigma_i^2$ and variance
+proportional to $\sigma_i^4$. Alternating the two fits, each a weighted least-squares problem, decreases $\mathcal{L}$
+at every step; <NoteLink to="newtons-method">Newton's method</NoteLink> on both at once converges faster. The omai
+estimator `heteroscedasticRegressor` offers both feasible GLS (`method: 'fgls'`) and
+joint maximum likelihood (`method: 'ml'`).
+
+### Flexible variance models
+
+The same likelihood fits any model of the mean and the log-variance.
+<NoteLink to="generalised-additive-models-for-location-scale-and-shape">GAMLSS</NoteLink> uses smooth functions for both
+and adds parameters for skew and tails. A **mean-variance network** gives a neural network two outputs, $\mu(\xvec)$ and
+$\log\sigma^2(\xvec)$, and trains on $\mathcal{L}$ <Cite id="nix1994" />. Deep ensembles average several such networks
+and are a standard baseline for predictive uncertainty <Cite id="lakshminarayanan2017" />.
+<NoteLink to="non-gaussian-likelihood-gaussian-processes">Gaussian processes</NoteLink> model $\log\sigma^2$ with a
+second process. <NoteLink to="quantile-regression">Quantile regression</NoteLink> skips the variance and the Gaussian
+assumption altogether: fits at two levels give a band whose width follows the data, and unequal slopes at different
+levels are themselves a test of heteroscedasticity <Cite id="koenker1982" />.
+
+### Detecting and tolerating heteroscedasticity
+
+The Breusch–Pagan test regresses squared residuals on the features and asks whether they explain anything
+<Cite id="breusch1979" />; <NoteLink to="residual-diagnostics">residual diagnostics</NoteLink> covers it with the
+residual-versus-fitted plot. When only inference on $\betavec$ is needed, the sandwich (heteroscedasticity-consistent)
+standard errors of White keep least squares valid without a variance model <Cite id="white1980" />. They fix the
+standard errors but not the efficiency of the fit or the width of prediction intervals.
 
 ## Worked example
 
+Four points with known noise standard deviations $\sigma_i = 0.5x_i$:
+
+| $i$ | 1 | 2 | 3 | 4 |
+| --- | --- | --- | --- | --- |
+| $x_i$ | 1 | 2 | 3 | 4 |
+| $y_i$ | 2.4 | 4.6 | 4.9 | 7.6 |
+| $\sigma_i$ | 0.5 | 1 | 1.5 | 2 |
+
+**Least squares.** $\bar x = 2.5$, $\bar y = 4.875$, $\sum(x_i - \bar x)(y_i - \bar y) = 7.95$ and
+$\sum(x_i - \bar x)^2 = 5$, so the slope is $1.59$ and the fit is $0.9 + 1.59x$.
+
+**Weighted least squares.** The weights $1/\sigma_i^2$ are proportional to $1/x_i^2 = 1, 0.25, 0.111, 0.0625$, which sum
+to $1.424$. The first point counts 16 times as much as the last. The weighted means are
+$\bar x_w = \sum w_i x_i / \sum w_i = 1.463$ and $\bar y_w = 3.210$. The weighted sums are
+$\sum w_i(x_i - \bar x_w)^2 = 0.951$ and $\sum w_i(x_i - \bar x_w)(y_i - \bar y_w) = 1.546$. The slope is
+$1.546/0.951 = 1.626$ and the intercept $3.210 - 1.626 \times 1.463 = 0.831$.
+
+**Precision.** With the true $\sigma_i$, the standard deviation of the least-squares slope is
+$\sqrt{\sum_i (x_i - \bar x)^2\sigma_i^2} / \sum_i (x_i - \bar x)^2 = 0.644$. The weighted slope has standard deviation
+$1/\sqrt{\sum_i (x_i - \bar x_w)^2/\sigma_i^2} = 0.513$. Weighting cuts the variance of the slope from $0.415$ to
+$0.263$, by about a third, on the same four points.
+
+<VarianceBands />
+
 ## Assumptions
 
+- **The variance model has the right form.** A log-linear variance cannot follow a variance that rises and then falls.
+  Plot standardised residuals $r_i/\hat\sigma_i$ against each feature; their spread should be flat.
+- **The mean model is right.** A missing curve in the mean leaves residuals that grow where the curve departs from the
+  line, which looks like heteroscedasticity. Fit the mean flexibly enough before modelling the variance.
+- **The noise shape for intervals.** $\mu \pm 1.645\sigma$ is a 90% interval only for Gaussian noise. With heavy tails
+  or skew, use quantiles of the standardised residuals, or fit
+  quantiles directly.
+
 ## Pitfalls
+
+- **Weights from tiny variance estimates.** A variance estimate near zero gives one point a huge weight, and the mean
+  fit then passes through it. Floor $\hat\sigma^2$ or smooth the variance model.
+- **Extrapolating the variance.** A log-linear variance grows exponentially outside the data. Intervals far from the
+  training inputs become far too wide or too narrow.
+- **Neural networks trained on the Gaussian likelihood.** The gradient of $\mathcal{L}$ with respect to $\mu$ is scaled
+  by $1/\sigma^2$. Points the network assigns a large variance receive little gradient for their mean, so the network
+  can settle on a poor mean with an inflated variance. The $\beta$-NLL loss multiplies each point's term by a
+  stop-gradient copy of $\sigma^{2\beta}$, with $\beta = 0.5$ as a common choice, to restore that gradient
+  <Cite id="seitzer2022" />.
+- **Too few points per variance parameter.** A variance parameter is estimated from squared residuals, which are far
+  noisier than the residuals themselves. Keep the variance model smaller than the mean model.

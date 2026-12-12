@@ -2,25 +2,230 @@
 title: 'SE(3)-equivariant networks'
 kind: concept
 summary: 'Tensor field networks, the SE(3)-Transformer and NequIP carry features that transform like scalars, vectors and higher tensors under 3-D rotations. Spherical-harmonic filters and Clebsch-Gordan tensor products combine them so vector outputs rotate with the input.'
-tags: [geometric-deep-learning, scientific-machine-learning, deep-learning]
-aliases: ['tensor field network', 'SE(3)-Transformer', 'NequIP', 'irreducible representations', 'Clebsch-Gordan tensor product']
+tags: [geometric-deep-learning, scientific-machine-learning, deep-learning, worked-example]
+aliases:
+  [
+    'tensor field network',
+    'SE(3)-Transformer',
+    'NequIP',
+    'irreducible representations',
+    'Clebsch-Gordan tensor product',
+    'E(3)-equivariant network',
+  ]
 requires: [group-equivariant-convolutional-network, euclidean-equivariant-graph-network]
-related: [steerable-and-spherical-networks, machine-learned-interatomic-potentials, protein-structure-prediction]
-references: []
-status: stub
-updated: 2026-10-17
+related:
+  [
+    steerable-and-spherical-networks,
+    machine-learned-interatomic-potentials,
+    protein-structure-prediction,
+    point-cloud-networks,
+    molecular-representations,
+  ]
+references:
+  [
+    thomas2018tfn,
+    fuchs2020se3,
+    batzner2022nequip,
+    batatia2022mace,
+    liao2023equiformer,
+    brandstetter2022segnn,
+    passaro2023escn,
+    geiger2022e3nn,
+    jumper2021,
+    abramson2024alphafold3,
+  ]
+status: draft
+updated: 2026-12-05
 ---
 
+import { Se3Equivariance } from './Se3Equivariance'
+
 <Definition>
-To be written.
+An **SE(3)-equivariant network** maps a set of points in 3-D space, such as the atoms of a molecule, to outputs that
+rotate and translate with the input. Its features are typed by a rotation order $l = 0, 1, 2, \dots$. A feature of order
+$l$ has $2l + 1$ components and rotates by a fixed $(2l + 1) \times (2l + 1)$ matrix: order 0 is a scalar, order 1 a
+vector, order 2 a traceless symmetric $3 \times 3$ matrix. Filters are learned functions of distance times spherical
+harmonics of the direction between two points. Clebsch-Gordan tensor products combine features of different orders and
+keep every intermediate quantity typed. Tensor field networks, the SE(3)-Transformer, NequIP and
+<NoteLink to="machine-learned-interatomic-potentials">MACE</NoteLink> are networks of this kind.
 </Definition>
 
 ## Intuition
 
-## Details
+An <NoteLink to="euclidean-equivariant-graph-network">E(n)-equivariant graph network</NoteLink> keeps two kinds of
+quantity per point: scalars that do not change under rotation, and positions that rotate. Its messages see the
+geometry through distances only, and its vector updates are weighted sums of relative positions. That is enough for
+many tasks, but a sum of vectors discards angular information.
+
+Take the carbon atom of carbon dioxide, with an oxygen atom on either side along the $x$ axis. The unit vectors to its
+neighbours are $(1, 0, 0)$ and $(-1, 0, 0)$, and they sum to zero. Both oxygens are at the same distance, so any sum
+weighted by distance and species is zero too: to an order-1 filter, the carbon's neighbourhood looks like empty space.
+The sum of the matrices $\hat{\rvec}\hat{\rvec}\transpose - \tfrac{1}{3}\I$ over the two neighbours is
+$\diag(4/3, -2/3, -2/3)$, which is not zero and records the molecule's axis. That matrix is a feature of order 2. Higher
+orders resolve finer angular structure, as higher frequencies do in a Fourier series.
+
+Features of order 2 and above need rules for how they rotate and how they combine. Products of two vectors, the dot
+product and the cross product, are the simplest case. The representation theory of the rotation group gives the
+general case: every feature splits into pieces of definite order, and the product of two pieces splits again into
+orders by fixed coefficients.
+
+## Features of definite order
+
+A rotation of 3-D space is a $3 \times 3$ matrix $\Rmat$ with $\Rmat\transpose \Rmat = \I$ and determinant $+1$.
+Rotations and translations together form the group $SE(3)$. A feature of order $l$ is a list $\vvec \in \reals^{2l+1}$
+that a rotation maps to $\Dmat^{(l)}(\Rmat)\, \vvec$. The Wigner D-matrix $\Dmat^{(l)}(\Rmat)$ is a
+$(2l + 1) \times (2l + 1)$ orthogonal matrix. The orders are the irreducible representations of the rotation group: no
+change of basis splits a feature of one order into smaller pieces that rotate separately.
+
+- **Order 0.** $\Dmat^{(0)} = 1$. Distances, energies, charges and atom types are scalars.
+- **Order 1.** In Cartesian components $\Dmat^{(1)}(\Rmat) = \Rmat$. Displacements, forces and dipole moments are
+  vectors.
+- **Order 2.** A traceless symmetric matrix $\Mmat$ maps to $\Rmat \Mmat \Rmat\transpose$ and has 5 independent
+  entries. Quadrupole moments are of this order.
+
+A layer keeps several channels of each order. Translations act on none of them, because the network reads only
+relative positions $\rvec_{ij} = \xvec_j - \xvec_i$.
+
+**Spherical harmonics.** The real spherical harmonics $Y^{(l)}(\hat{\rvec})$ are $2l + 1$ polynomials of degree $l$ in
+the components of a unit vector $\hat{\rvec}$. They satisfy
+$Y^{(l)}(\Rmat \hat{\rvec}) = \Dmat^{(l)}(\Rmat)\, Y^{(l)}(\hat{\rvec})$, so turning a direction turns its harmonics as
+a feature of order $l$. Up to normalisation, $Y^{(0)}$ is a constant, $Y^{(1)}(\hat{\rvec})$ is $\hat{\rvec}$ itself,
+and $Y^{(2)}(\hat{\rvec})$ holds the five independent entries of $\hat{\rvec}\hat{\rvec}\transpose - \tfrac{1}{3}\I$.
+<NoteLink to="steerable-and-spherical-networks" /> uses the same functions to build filters on the sphere.
+
+## Tensor products and Clebsch-Gordan coefficients
+
+Multiplying every component of an order-$l_1$ feature by every component of an order-$l_2$ feature gives
+$(2l_1 + 1)(2l_2 + 1)$ numbers. Rotating both factors transforms these products by the Kronecker product
+$\Dmat^{(l_1)} \otimes \Dmat^{(l_2)}$, which is not irreducible. A fixed orthogonal change of basis splits the products
+into one feature of each order $l$ from $\abs{l_1 - l_2}$ to $l_1 + l_2$. The entries of that change of basis are the
+Clebsch-Gordan coefficients.
+
+For two vectors $\uvec$ and $\wvec$, with $l_1 = l_2 = 1$, the 9 products $u_a w_b$ split into $1 + 3 + 5$ numbers:
+
+$$
+\underbrace{\uvec \cdot \wvec}_{l = 0}, \qquad
+\underbrace{\uvec \times \wvec}_{l = 1}, \qquad
+\underbrace{\tfrac{1}{2}\paren{\uvec\wvec\transpose + \wvec\uvec\transpose} - \tfrac{1}{3}(\uvec \cdot \wvec)\I}_{l = 2}.
+$$
+
+Each part rotates as its order says. The dot product is invariant:
+$(\Rmat\uvec) \cdot (\Rmat\wvec) = \uvec\transpose \Rmat\transpose \Rmat \wvec = \uvec \cdot \wvec$. The cross product
+rotates as a vector, $(\Rmat\uvec) \times (\Rmat\wvec) = \Rmat(\uvec \times \wvec)$, for every rotation of determinant
+$+1$. The symmetric part maps to $\Rmat (\cdot) \Rmat\transpose$ and keeps a zero trace. Higher orders follow the same
+pattern with tabulated coefficients, which libraries such as e3nn compute <Cite id="geiger2022e3nn" />.
+
+## The tensor field network layer
+
+Tensor field networks combine these pieces into a convolution over a point cloud <Cite id="thomas2018tfn" />. Each
+point $i$ holds features $\vvec_{i,c}^{(l)}$ for channels $c$ and orders $l$. A layer has three steps.
+
+**Point convolution.** The filter from point $i$ to a neighbour $j$ is a learned radial function times a spherical
+harmonic, $F_c^{(l_f)}(\rvec_{ij}) = R_c^{(l_f)}(\norm{\rvec_{ij}})\, Y^{(l_f)}(\hat{\rvec}_{ij})$. The update of order
+$l_o$ at point $i$ is
+
+$$
+\vvec_{i,c}^{(l_o)} = \sum_{j \ne i} \sum_{l_i, l_f} \paren{F_c^{(l_f)}(\rvec_{ij}) \otimes \vvec_{j,c}^{(l_i)}}^{(l_o)},
+$$
+
+where $(\cdot)^{(l_o)}$ keeps the order-$l_o$ part of the tensor product. The sum runs over the paths allowed by
+$\abs{l_i - l_f} \le l_o \le l_i + l_f$. The radial function is a small <Gloss name="mlp">multilayer perceptron</Gloss>
+of a Gaussian expansion of the distance, with one output per path and channel <Cite id="thomas2018tfn" />.
+
+**Self-interaction.** A linear map mixes the channels of each order at each point, with the same weights for all
+$2l + 1$ components. For $l = 0$ it may add a bias. It plays the part of a $1 \times 1$ convolution.
+
+**Nonlinearity.** Scalars pass through any pointwise function. A feature of order $l > 0$ is multiplied by a function of
+its norm, $\vvec \mapsto \eta(\norm{\vvec} + b)\, \vvec$ <Cite id="thomas2018tfn" />, or by a gate, a sigmoid of a
+separate scalar channel <Cite id="batzner2022nequip" />. Both multiply the feature by an invariant number.
+
+<Derivation title="Why the layer is equivariant">
+Rotate the input by $\Rmat$ and translate it. Each relative position becomes $\Rmat\rvec_{ij}$. Distances, and so the
+radial functions, do not change, and the filter becomes $\Dmat^{(l_f)} F^{(l_f)}$. If the input features are
+equivariant, $\vvec_j^{(l_i)}$ becomes $\Dmat^{(l_i)}\vvec_j^{(l_i)}$. Their tensor product transforms by
+$\Dmat^{(l_f)} \otimes \Dmat^{(l_i)}$, and the Clebsch-Gordan change of basis turns that into $\Dmat^{(l_o)}$ on each
+order-$l_o$ part. A sum over neighbours of features that transform alike transforms the same way. Self-interaction
+commutes with $\Dmat^{(l)}$, because it mixes channels and leaves components alone. Norms are invariant because
+$\Dmat^{(l)}$ is orthogonal, so the nonlinearity multiplies an equivariant feature by an invariant number. Every step
+is equivariant, so the stack is.
+</Derivation>
+
+An <Gloss name="egnn" /> is close to the special case with orders 0 and 1 only. Its single vector channel is the
+position, and its order-1 filters are $\rvec_{ij}$ times a scalar.
 
 ## Worked example
 
+Water has its oxygen atom at the origin and two hydrogen atoms at $(\pm 0.757, 0.586, 0)$ Å, each 0.957 Å from the
+oxygen, at an angle of $104.5°$. The steps compute the features of orders 0 to 2 that a layer can form at the oxygen.
+
+**Step 1: an order-1 filter.** The unit vectors to the hydrogens are $\uvec = (0.791, 0.612, 0)$ and
+$\wvec = (-0.791, 0.612, 0)$. With the same radial weight on both, an order-1 filter sums them to $(0, 1.224, 0)$, a
+vector along the molecule's symmetry axis.
+
+**Step 2: the tensor product of the two directions.** The order-0 part is
+$\uvec \cdot \wvec = -0.626 + 0.375 = -0.251$, the cosine of $104.5°$: the bond angle is an invariant feature. The
+order-1 part is $\uvec \times \wvec = (0, 0, 0.968)$, perpendicular to the plane of the molecule, with length
+$\sin 104.5°$. The order-2 part is $\diag(-0.542, 0.458, 0.084)$, whose trace is zero. The three parts hold
+$1 + 3 + 5 = 9$ numbers, as many as the products $u_a w_b$.
+
+**Step 3: an order-2 filter.** Summing $\hat{\rvec}\hat{\rvec}\transpose - \tfrac{1}{3}\I$ over the two hydrogens
+gives $\diag(0.584, 0.083, -0.667)$. Its three diagonal entries differ, so the feature separates the direction across
+the molecule ($x$), the symmetry axis ($y$) and the normal to the plane ($z$).
+
+**Step 4: rotate.** Turn the molecule by $90°$ about the $x$ axis, which maps $(x, y, z)$ to $(x, -z, y)$. The unit
+vectors become $(0.791, 0, 0.612)$ and $(-0.791, 0, 0.612)$. Their dot product is still $-0.251$. Their cross product
+is $(0, -0.968, 0)$, which is the old cross product $(0, 0, 0.968)$ moved by the same rotation. The order-2 feature
+becomes $\Rmat\, \diag(0.584, 0.083, -0.667)\, \Rmat\transpose = \diag(0.584, -0.667, 0.083)$: the entry for the
+normal moves to the new normal, the $y$ axis.
+
+A force on the oxygen built as an invariant weight times the vector of step 1, plus another invariant weight times the
+cross product of step 2, turns with the molecule for any weights computed from distances and the bond angle.
+
+<Se3Equivariance />
+
+## In practice
+
+- **The SE(3)-Transformer** adds attention to tensor field network messages. Its attention weights are inner products
+  of queries and keys of the same order, which are invariant because the D-matrices are orthogonal
+  <Cite id="fuchs2020se3" />.
+- **NequIP** is an interatomic potential built from gated tensor-product layers. It predicts an invariant energy and
+  obtains forces as its negative gradient, which makes them equivariant and conservative. It outperformed existing
+  models with up to three orders of magnitude less training data <Cite id="batzner2022nequip" />. On its learning
+  curves, an invariant $l = 0$ version had the same log-log slope as other methods, $l = 1$ features made the slope
+  steeper, and orders above 1 only shifted the curve <Cite id="batzner2022nequip" />.
+- **MACE** forms four-body messages from tensor products of neighbour features inside one layer, so two
+  message-passing iterations suffice <Cite id="batatia2022mace" />.
+- **Equiformer** is a Transformer whose features are irreducible representations, with attention weights computed by
+  a multilayer perceptron <Cite id="liao2023equiformer" />.
+- **SEGNN** gives nodes and edges steerable attributes, such as velocities and forces, and uses nonlinear messages
+  <Cite id="brandstetter2022segnn" />.
+- **Cost.** A tensor product of features up to order $L$ costs $O(L^6)$ per edge. eSCN rotates each edge onto a fixed
+  axis, where the product becomes a convolution over rotations about that axis, costing $O(L^3)$
+  <Cite id="passaro2023escn" />.
+- **Software.** The e3nn library implements irreducible-representation features, spherical harmonics, Clebsch-Gordan
+  products and gates for PyTorch <Cite id="geiger2022e3nn" />.
+- **Where equivariance is dropped.** <NoteLink to="protein-structure-prediction">AlphaFold 2</NoteLink>'s structure
+  module used one frame per residue and an attention layer invariant to global rotations and translations
+  <Cite id="jumper2021" />. AlphaFold 3's diffusion module works on raw atom coordinates with no built-in invariance or
+  equivariance; its training applies random rotations and translations instead <Cite id="abramson2024alphafold3" />.
+
 ## Assumptions
 
+- **No preferred direction.** The task's answer turns with the input. An external electric field, a crystal surface or
+  gravity breaks the symmetry; models then pass the field direction in as an order-1 input feature.
+- **Rotations without reflections.** $SE(3)$ excludes mirror images. An E(3) network also labels each feature with a
+  parity, even or odd under inversion, and combines features only in parity-consistent ways.
+- **Locality.** Neighbours within a cutoff radius exchange messages. Long-range electrostatics need additional terms.
+
 ## Pitfalls
+
+- **Pseudovectors.** Under the inversion $\xvec \mapsto -\xvec$ an ordinary vector changes sign, and the cross
+  product of two ordinary vectors does not. A network that mixes the two can tell a molecule from its mirror image,
+  which chirality requires and a reflection-symmetric task forbids.
+- **Pointwise nonlinearities on components.** A <Gloss name="relu" /> applied to each component of a vector breaks
+  equivariance. Use norm-based or gated nonlinearities.
+- **Conventions.** Libraries differ in the normalisation of spherical harmonics and in the order of the $2l + 1$
+  components. Mixing conventions breaks equivariance without an error message. A test with a random rotation, as in
+  the figure, catches it.
+- **Cost of high orders.** The tensor products dominate run time and memory as $L$ grows, and in NequIP's learning
+  curves orders above 1 gave smaller gains than the step from 0 to 1.

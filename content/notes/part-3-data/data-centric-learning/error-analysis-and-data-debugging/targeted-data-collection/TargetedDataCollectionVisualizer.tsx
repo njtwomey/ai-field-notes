@@ -1,28 +1,24 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+
+type VisualizerMode = 'collection_efficiency' | 'shortcut_attenuation' | 'flywheel_yield'
+
+const VISUALIZER_MODE_OPTIONS: { value: VisualizerMode; label: string }[] = [
+  { value: 'collection_efficiency', label: 'Targeted vs Uniform Collection Yield (Rare Slice)' },
+  { value: 'shortcut_attenuation', label: 'Counterfactual Injection & Shortcut Mitigation (Kaushik 2020)' },
+  { value: 'flywheel_yield', label: 'Active Deployment Trigger Utility & Signal Density' },
+]
 
 export function TargetedDataCollectionVisualizer() {
-  const state = useFigureState({
-    visualizerMode: choice<'collection_efficiency' | 'shortcut_attenuation' | 'flywheel_yield'>(
-      [
-        { value: 'collection_efficiency', label: 'Targeted vs Uniform Collection Yield (Rare Slice)' },
-        { value: 'shortcut_attenuation', label: 'Counterfactual Injection & Shortcut Mitigation (Kaushik 2020)' },
-        { value: 'flywheel_yield', label: 'Active Deployment Trigger Utility & Signal Density' },
-      ],
-      'collection_efficiency',
-      { label: 'collection perspective' },
-    ),
-    slicePrevalence: slider(0.5, 10.0, 2.0, {
-      step: 0.5,
-      label: 'rare slice natural prevalence pi_k (%)',
-    }),
-    counterfactualRatio: slider(0, 50, 20, {
-      step: 5,
-      label: 'counterfactual sample share in slice (%)',
-    }),
+  const { values, set } = useParams({
+    visualizerMode: 'collection_efficiency' as VisualizerMode,
+    slicePrevalence: 2.0,
+    counterfactualRatio: 20,
   })
 
-  const { visualizerMode, slicePrevalence, counterfactualRatio } = state
+  const { visualizerMode, slicePrevalence, counterfactualRatio } = values
 
   const results = useMemo(() => {
     if (visualizerMode === 'collection_efficiency') {
@@ -110,70 +106,111 @@ export function TargetedDataCollectionVisualizer() {
     }
   }, [visualizerMode, slicePrevalence, counterfactualRatio])
 
-  const axisX = useAxis({
-    label: results.axisXLabel,
-    range: results.xRange,
-  })
-
-  const axisY = useAxis({
-    label: results.axisYLabel,
-    range: results.yRange,
-  })
+  const t = useTokens()
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name:
+                visualizerMode === 'collection_efficiency'
+                  ? 'Targeted Harvesting Requirement'
+                  : visualizerMode === 'shortcut_attenuation'
+                    ? 'Spurious Shortcut Reliance'
+                    : 'Uniform Random Stream Baseline',
+              x: results.x,
+              y: results.baseline,
+              colour: t.tab2,
+              width: 1.8,
+              dash: 'dashed',
+            },
+          ]),
+          lines([
+            {
+              name:
+                visualizerMode === 'collection_efficiency'
+                  ? 'Uniform Random Sampling Requirement'
+                  : visualizerMode === 'shortcut_attenuation'
+                    ? 'OOD Generalization Accuracy'
+                    : 'High-Value Training Signal Density',
+              x: results.x,
+              y: results.y,
+              colour: t.tab0,
+              width: 2.5,
+            },
+          ]),
+          points([{ name: 'Operating Metrics', x: results.x, y: results.y, colour: t.tab0, size: 7 }]),
+        ],
+        {
+          figure: fig,
+          title: 'Targeted Acquisition Trajectory',
+          x: { label: results.axisXLabel, limits: results.xRange },
+          y: { label: results.axisYLabel, limits: results.yRange },
+        },
+      ),
+    [results, visualizerMode, t],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Targeted Data Collection & Flywheel Diagnostics"
-      state={state}
-      hoverReadout={false}
       caption="Evaluating targeted acquisition mechanisms: Sample efficiency across rare slice prevalences, counterfactual data injection to break spurious shortcuts, and production trigger yields."
-      readouts={
+      controls={
         <>
-          <Readout label="Acquisition Setting" value={results.stat1} />
-          <Readout label="Targeted Output" value={results.stat2} />
-          <Readout label="Comparative Leverage" value={results.stat3} />
-          <Readout
-            label="Flywheel Directive"
-            value={results.warning}
-            color={
-              (visualizerMode === 'collection_efficiency' && slicePrevalence < 2.0) ||
-              (visualizerMode === 'shortcut_attenuation' && counterfactualRatio < 10)
-                ? 'var(--red-600)'
-                : 'var(--emerald-600)'
-            }
+          <Select
+            label="collection perspective"
+            value={values.visualizerMode}
+            options={VISUALIZER_MODE_OPTIONS}
+            onChange={(v) => set({ visualizerMode: v })}
+          />
+          <NumberField
+            label="rare slice natural prevalence pi_k (%)"
+            value={values.slicePrevalence}
+            onChange={(v) => set({ slicePrevalence: v })}
+            min={0.5}
+            max={10.0}
+            step={0.5}
+          />
+          <NumberField
+            label="counterfactual sample share in slice (%)"
+            value={values.counterfactualRatio}
+            onChange={(v) => set({ counterfactualRatio: v })}
+            min={0}
+            max={50}
+            step={5}
+            integer
           />
         </>
       }
+      readouts={[
+        { label: 'Acquisition Setting', value: results.stat1 },
+        { label: 'Targeted Output', value: results.stat2 },
+        { label: 'Comparative Leverage', value: results.stat3 },
+        {
+          label: (
+            <>
+              <span
+                aria-hidden
+                className="mr-1.5 inline-block size-2 rounded-full"
+                style={{
+                  background:
+                    (visualizerMode === 'collection_efficiency' && slicePrevalence < 2.0) ||
+                    (visualizerMode === 'shortcut_attenuation' && counterfactualRatio < 10)
+                      ? t.tab7
+                      : t.tab2,
+                }}
+              />
+              Flywheel Directive
+            </>
+          ),
+          value: results.warning,
+        },
+      ]}
     >
-      <Plot x={axisX} y={axisY} title="Targeted Acquisition Trajectory">
-        <Curve
-          name={
-            visualizerMode === 'collection_efficiency'
-              ? 'Targeted Harvesting Requirement'
-              : visualizerMode === 'shortcut_attenuation'
-                ? 'Spurious Shortcut Reliance'
-                : 'Uniform Random Stream Baseline'
-          }
-          x={results.x}
-          y={results.baseline}
-          slot={2}
-          dashed
-          width={1.8}
-        />
-        <Curve
-          name={
-            visualizerMode === 'collection_efficiency'
-              ? 'Uniform Random Sampling Requirement'
-              : visualizerMode === 'shortcut_attenuation'
-                ? 'OOD Generalization Accuracy'
-                : 'High-Value Training Signal Density'
-          }
-          x={results.x}
-          y={results.y}
-          slot={0}
-          width={2.5}
-        />
-        <Points name="Operating Metrics" x={results.x} y={results.y} slot={0} size={7} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

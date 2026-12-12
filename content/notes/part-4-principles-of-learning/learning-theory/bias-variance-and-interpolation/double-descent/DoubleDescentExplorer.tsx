@@ -1,160 +1,239 @@
-import { useMemo, useState } from 'react'
-import { doubleDescent, type DoubleDescentResult } from 'aifn-methods/theory/double-descent'
-import { stream } from 'aifn-compute/foundation/random'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  Figure,
-  ControlGroup,
-  Select,
-  NumberSelector,
+  DraggableLine,
+  FigureFrame,
+  NumberField,
   Player,
-  Plots,
-  Plot,
-  Curve,
-  Points,
-  Handle,
-  Readout,
-  formatNumber,
-  useAxis,
-} from 'aifn-render'
+  ResponsiveChart,
+  Select,
+  useJob,
+  useParams,
+  usePlayback,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { contentStage } from '@/workers/stage'
+import type { FeatureKind, StudyInput, StudyResult } from '../_shared/double-descent.stage'
 
 const fmt = (v: number) => (Number.isFinite(v) ? formatNumber(Number(v.toPrecision(3))) : '—')
 
-const FEATURE_KINDS = [
+type Kind = FeatureKind
+const FEATURE_KINDS: { value: Kind; label: string }[] = [
   { value: 'relu', label: 'Random ReLU features' },
   { value: 'fourier', label: 'Random Fourier features' },
 ]
+const OPENING_INDEX = 12
+/** aifn's hold: 'initial': the p axis keeps the range of the opening sweep, 1 to 6n at n = 40. */
+const P_RANGE: [number, number] = [1, 240]
+const SLICE = 101
+const NONE: StudyResult = {
+  features: [],
+  testError: [],
+  trainError: [],
+  weightNorm: [],
+  slice: { t: [], truth: [], fits: [] },
+}
+
+/** The last finished result, kept while a new one runs (faded), and `initial` before the first. */
+function useLastResult<R>(result: R | undefined, initial: R): R {
+  const [held, setHeld] = useState(initial)
+  if (result !== undefined && result !== held) setHeld(result)
+  return result ?? held
+}
+
+/** The index of the feature count nearest to p. */
+const nearestIndex = (features: readonly number[], p: number) =>
+  features.reduce((best, f, i) => (Math.abs(f - p) < Math.abs(features[best] - p) ? i : best), 0)
 
 export function DoubleDescentExplorer() {
-  const [n, setN] = useState(40)
-  const [kind, setKind] = useState<'relu' | 'fourier'>('relu')
-  const [ridge, setRidge] = useState(0)
-  const [featureIdx, setFeatureIdx] = useState(12)
+  const t = useTokens()
+  const { values, set } = useParams({ n: 40, kind: 'relu' as Kind, ridge: 0 })
+  const { n, kind, ridge } = values
 
   const seed = 6
   const dimension = 8
   const noise = 0.3
   const repeats = 6
 
-  const res: DoubleDescentResult = useMemo(
-    () =>
-      doubleDescent(stream(`content/double-descent/${seed}`), {
-        n,
-        dimension,
-        noise,
-        kind,
-        ridge,
-        repeats,
-        test: 600,
-        slice: 101,
+  // The study runs in the stage worker; the last result stays drawn (faded) while a new one runs.
+  const stages = useMemo(
+    () => [
+      contentStage<undefined, StudyResult>({
+        name: 'fitting',
+        module: 'bias-variance-and-interpolation/_shared/double-descent',
+        fn: 'doubleDescentStudy',
+        input: (): StudyInput => ({ n, dimension, noise, kind, ridge, repeats, test: 600, slice: SLICE, seed }),
       }),
+    ],
     [n, kind, ridge],
   )
+  const job = useJob<StudyResult>({ stages, inputs: [n, kind, ridge] })
+  const res = useLastResult(job.phase === 'done' ? job.result : undefined, NONE)
+  const stale = job.phase === 'running' || res === NONE
 
-  const at = Math.min(featureIdx, res.features.length - 1)
-  const currentP = res.features[at]
+  // The sweep over feature counts is the one source of truth for the selected p; it opens at the 13th count.
+  const count = res.features.length
+  const sweep = usePlayback(Math.max(1, count), { fps: 60 })
+  const { seek } = sweep
+  // The sweep opens at the 13th feature count, once the first study has arrived.
+  const opened = useRef(false)
+  useEffect(() => {
+    if (opened.current || count === 0) return
+    opened.current = true
+    seek(OPENING_INDEX)
+  }, [seek, count])
+  const at = Math.max(0, Math.min(sweep.frame, count - 1))
+  const currentP = res.features[at] ?? NaN
+  const select = (p: number) => seek(nearestIndex(res.features, p))
+  const errTop = count > 0 ? Math.min(2.5, Math.max(...res.testError) * 1.1) : 2.5
+  const opacity = stale ? 0.4 : 1
 
-  const sliceX = Array.from(res.slice.t)
-  const truthY = Array.from(res.slice.truth)
-  const fitY = Array.from(res.slice.fits.subarray(at * 101, (at + 1) * 101))
-
-  const pAxis = useAxis({ label: 'parameters p (number of features)', hold: 'initial' })
-  const errAxis = useAxis({ label: 'mean squared error', range: [0, Math.min(2.5, Math.max(...res.testError) * 1.1)] })
-
-  const sliceAxisX = useAxis({ label: 'slice direction t' })
-  const sliceAxisY = useAxis({ label: 'f(x)', range: [-3, 3] })
+  const buildError = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'test error', x: res.features, y: res.testError, colour: t.tab0, width: 2, opacity },
+            {
+              name: 'train error',
+              x: res.features,
+              y: res.trainError,
+              colour: t.tab1,
+              width: 2,
+              opacity,
+              dash: 'dashed',
+            },
+            {
+              name: 'interpolation threshold (p=n)',
+              x: [n, n],
+              y: [0, 3],
+              colour: t.fg,
+              width: 1,
+              opacity: 0.45,
+              dash: 'dashed',
+            },
+          ]),
+          ...(count > 0
+            ? [points([{ name: 'selected p', x: [currentP], y: [res.testError[at]], colour: t.tab0, size: 8 }])]
+            : []),
+        ],
+        {
+          figure: fig,
+          x: { label: 'parameters p (number of features)', limits: P_RANGE },
+          y: { label: 'mean squared error', limits: [0, errTop] },
+        },
+      ),
+    [res, n, count, currentP, at, errTop, opacity, t],
+  )
+  const buildSlice = useCallback(
+    (fig: Figure) => {
+      const sliceX = res.slice.t
+      return cartesian(
+        [
+          lines([
+            {
+              name: 'true function',
+              x: sliceX,
+              y: res.slice.truth,
+              colour: t.muted,
+              width: 1.5,
+              opacity: 0.7,
+            },
+            {
+              name: 'fitted slice',
+              x: sliceX,
+              y: res.slice.fits.slice(at * SLICE, (at + 1) * SLICE),
+              colour: t.tab0,
+              width: 2,
+              opacity,
+            },
+          ]),
+        ],
+        { figure: fig, x: { label: 'slice direction t' }, y: { label: 'f(x)', limits: [-3, 3] } },
+      )
+    },
+    [res, at, opacity, t],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Double descent in random features regression"
       purpose="As the number of random features p crosses the sample size n, test error spikes at the interpolation threshold (p = n) where the model is forced to fit training noise. Past the threshold, minimum-norm interpolation becomes smoother, and test error descends again."
-      defaultSize="XL"
+      playback={sweep}
       controls={
-        <ControlGroup>
-          <NumberSelector
+        <>
+          <NumberField
             label="Sample size n"
             value={n}
-            onChange={(val) => {
-              setN(val)
-              setFeatureIdx(10)
+            onChange={(v) => {
+              set({ n: v })
+              seek(10)
             }}
             min={20}
             max={80}
             step={10}
-            suggestions={[30, 40, 60]}
+            integer
+            ladder={[30, 40, 60]}
           />
-          <Select
-            label="Feature type"
-            options={FEATURE_KINDS}
-            value={kind}
-            onChange={(v) => setKind(v as 'relu' | 'fourier')}
-          />
-          <NumberSelector
+          <Select label="Feature type" options={FEATURE_KINDS} value={kind} onChange={(v) => set({ kind: v })} />
+          <NumberField
             label="Ridge penalty λ"
             value={ridge}
-            onChange={setRidge}
+            onChange={(v) => set({ ridge: v })}
             min={0}
             max={0.1}
             step={0.001}
-            suggestions={[0, 0.001, 0.01, 0.05]}
+            ladder={[0, 0.001, 0.01, 0.05]}
           />
-          <NumberSelector
+          <NumberField
             label="Current p"
             value={currentP}
-            onChange={(val) => {
-              const closest = res.features.reduce(
-                (prev, curr, idx) => (Math.abs(curr - val) < Math.abs(res.features[prev] - val) ? idx : prev),
-                0,
-              )
-              setFeatureIdx(closest)
-            }}
-            min={res.features[0]}
-            max={res.features[res.features.length - 1]}
+            onChange={select}
+            min={res.features[0] ?? 1}
+            max={res.features[count - 1] ?? 6 * n}
             step={1}
-            suggestions={[n / 2, n, n * 2, n * 4]}
+            integer
+            ladder={[n / 2, n, n * 2, n * 4]}
           />
-          <Player label="Sweep features p" value={at} onChange={setFeatureIdx} count={res.features.length} />
-        </ControlGroup>
-      }
-      readouts={
-        <>
-          <Readout label="Parameters p" value={currentP} />
-          <Readout
-            label="Regime"
-            value={
-              currentP < n ? 'Under-parameterised' : currentP === n ? 'Interpolation threshold' : 'Over-parameterised'
-            }
-          />
-          <Readout label="Test MSE" value={fmt(res.testError[at])} />
-          <Readout label="Train MSE" value={fmt(res.trainError[at])} />
-          <Readout label="Weight norm ‖w‖" value={fmt(res.weightNorm[at])} />
+          <div className="w-full">
+            <Player controller={sweep} stamp={(f) => `Sweep features p = ${res.features[f] ?? '—'}`} />
+          </div>
         </>
       }
+      readouts={[
+        { label: 'Parameters p', value: count > 0 ? String(currentP) : '—' },
+        {
+          label: 'Regime',
+          value:
+            currentP < n ? 'Under-parameterised' : currentP === n ? 'Interpolation threshold' : 'Over-parameterised',
+        },
+        { label: 'Test MSE', value: fmt(res.testError[at]) },
+        { label: 'Train MSE', value: fmt(res.trainError[at]) },
+        { label: 'Weight norm ‖w‖', value: fmt(res.weightNorm[at]) },
+      ]}
       caption="Left: test error (solid) and training error (dashed) across model capacity p, with a vertical guide at p = n. Right: cross-section of the true function (black) and the fitted function (colored) along a 1-D slice. Near p = n, weights explode to interpolate noise; for p ≫ n, the minimum-norm solution stabilizes into a smooth interpolant."
     >
-      <Plots cols={2} widths={[1.1, 1]}>
-        <Plot x={pAxis} y={errAxis}>
-          <Curve name="test error" x={res.features} y={Array.from(res.testError)} slot={0} />
-          <Curve name="train error" x={res.features} y={Array.from(res.trainError)} slot={1} dashed />
-          <Curve name="interpolation threshold (p=n)" x={[n, n]} y={[0, 3]} emphasis dashed thin />
-          <Points name="selected p" x={[currentP]} y={[res.testError[at]]} slot={0} size={8} />
-          <Handle
-            kind="x"
-            at={currentP}
-            label="p"
-            onDrag={(val) => {
-              const closest = res.features.reduce(
-                (prev, curr, idx) => (Math.abs(curr - val) < Math.abs(res.features[prev] - val) ? idx : prev),
-                0,
-              )
-              setFeatureIdx(closest)
-            }}
-          />
-        </Plot>
-        <Plot x={sliceAxisX} y={sliceAxisY}>
-          <Curve name="true function" x={sliceX} y={truthY} muted width={1.5} />
-          <Curve name="fitted slice" x={sliceX} y={fitY} slot={0} width={2} />
-        </Plot>
-      </Plots>
-    </Figure>
+      <div className="grid gap-4 md:grid-cols-[1.1fr_1fr]">
+        <ResponsiveChart
+          className="min-w-0"
+          aspect={720 / 280}
+          narrowAspect={380 / 280}
+          narrowBelow={560}
+          build={buildError}
+          overlay={<DraggableLine axis="x" value={currentP} onChange={select} label="p" />}
+        />
+        <ResponsiveChart
+          className="min-w-0"
+          aspect={720 / 280}
+          narrowAspect={345 / 280}
+          narrowBelow={560}
+          build={buildSlice}
+        />
+      </div>
+    </FigureFrame>
   )
 }

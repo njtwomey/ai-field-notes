@@ -2,25 +2,316 @@
 title: 'Information bottleneck'
 kind: concept
 summary: 'The information bottleneck picks a stochastic code $Z$ of an input $X$ that minimises $I(X;Z) - \beta I(Z;Y)$, trading compression of $X$ against information about a target $Y$. Varying $\beta$ traces a curve of relevance against compression; a variational bound gives a VAE-like loss.'
-tags: [representation-learning, information-theory]
-aliases: ['information bottleneck method', 'variational information bottleneck']
+tags: [representation-learning, information-theory, worked-example]
+aliases:
+  [
+    'information bottleneck method',
+    'variational information bottleneck',
+    'VIB',
+    'information curve',
+    'Gaussian information bottleneck',
+    'relevance-compression trade-off',
+  ]
 requires: [mutual-information]
-related: [variational-autoencoder, beta-variational-autoencoder, rate-distortion-theory, mutual-information-maximisation]
-references: []
-status: stub
-updated: 2026-10-17
+related:
+  [
+    variational-autoencoder,
+    beta-variational-autoencoder,
+    rate-distortion-theory,
+    sufficient-statistic,
+    mutual-information-maximisation,
+    canonical-correlation-analysis,
+    multi-view-representation-learning,
+    what-makes-a-good-representation,
+  ]
+references: [tishby2000, chechik2005, alemi2017, shwartzziv2017, saxe2019, kolchinsky2019, achille2018, federici2020, cover2006]
+status: draft
+updated: 2026-12-05
 ---
 
+import { BottleneckCurve } from './BottleneckCurve'
+
 <Definition>
-To be written.
+Let $X$ be an input and $Y$ a target with joint distribution $p(x, y)$. The **information bottleneck** chooses an
+encoder $p(z \mid x)$, a stochastic map from each input to a code $Z$, that minimises
+
+$$
+\Lcal = I(X; Z) - \beta\, I(Z; Y), \qquad \beta \ge 0,
+$$
+
+over all encoders for which the code depends on the target only through the input, so that $Y \to X \to Z$ is a
+<NoteLink to="markov-chain">Markov chain</NoteLink>. The term $I(X; Z)$ measures how much the code keeps about the
+input, $I(Z; Y)$ how much it keeps about the target, and $\beta$ sets the exchange rate between the two
+<Cite id="tishby2000" />.
 </Definition>
 
 ## Intuition
 
-## Details
+A representation built to predict $Y$ needs only the part of $X$ that is about $Y$. A photograph carries its lighting,
+its sensor noise and the identity of the object in it. A classifier of objects needs only the identity. A code that kept
+the lighting and the noise would let a downstream model fit them. A code that kept only the identity would leave the
+downstream model nothing else to fit.
+
+The information bottleneck measures both sides of this in bits with <NoteLink to="mutual-information">mutual
+information</NoteLink>. The **compression** term $I(X; Z)$, also called the rate, counts what the code keeps about the
+input. The **relevance** term $I(Z; Y)$ counts what it keeps about the target. The ideal code keeps all of the relevant
+information and nothing else: a minimal <NoteLink to="sufficient-statistic">sufficient statistic</NoteLink> of $X$ for
+$Y$. The bottleneck relaxes the ideal to a trade-off. A large $\beta$ buys relevance at almost any price in compression.
+A small $\beta$ makes every kept bit too expensive, and the best code ignores the input.
+
+Two bounds from the data-processing inequality <Cite id="cover2006" /> limit every code. The code depends on $Y$ only
+through $X$, so $I(Z; Y) \le I(X; Y)$: no code knows more about the target than the input does. The chain also runs $Z
+\to X \to Y$, so $I(Z; Y) \le I(Z; X)$: every bit of relevance costs at least one bit of compression.
+
+Achille and Soatto connect compression to invariance. For a <NoteLink to="what-makes-a-good-representation">sufficient
+representation</NoteLink>, being minimal is equivalent to being invariant to nuisances, the factors of the input that
+carry no information about the target <Cite id="achille2018" />. Lowering $I(X; Z)$ while keeping $I(Z; Y)$ fixed
+therefore discards nuisance variation, the property that <NoteLink to="invariance-and-equivariance" /> studies for
+learnt encoders.
+
+## The information curve
+
+For each $\beta$ the optimal encoder gives a point $\paren{I(X; Z), I(Z; Y)}$. As $\beta$ runs from 0 to infinity the
+points trace the **information curve**, the largest relevance achievable at each level of compression. The curve has
+four properties.
+
+- **It starts at the origin.** The trivial code, $p(z \mid x) = p(z)$, keeps nothing about $X$ and so nothing about
+  $Y$. For small $\beta$ it is optimal.
+- **It lies under both bounds**, $I(Z; Y) \le I(X; Y)$ and $I(Z; Y) \le I(X; Z)$.
+- **It is concave.** Flip a coin $C$ independent of everything and use encoder $A$ on heads and encoder $B$ on tails,
+  recording the coin in the code. Both informations of the mixed code are the coin-weighted averages of those of $A$ and
+  $B$, so the set of achievable points is convex, and its upper boundary is concave.
+- **Its slope at an optimal point is $1/\beta$.** The optimum minimises $I(X; Z) - \beta I(Z; Y)$, so it is where a
+  line of slope $1/\beta$ touches the concave curve from above.
+
+The last two properties fix when the code first carries information. The trivial code stays optimal while $1/\beta$
+exceeds the slope of the curve at the origin. The **critical** $\beta_c$ is the reciprocal of that slope. Below it, any
+bit kept about $X$ buys less than $1/\beta$ bits about $Y$.
+
+The bottleneck is a lossy compression problem in the sense of <NoteLink to="rate-distortion-theory">rate-distortion
+theory</NoteLink>, with the distortion derived from the task instead of chosen. The equations below make the derived
+distortion explicit.
+
+## The self-consistent equations
+
+Every stationary point of $\Lcal$ satisfies three equations <Cite id="tishby2000" />:
+
+$$
+\begin{aligned}
+p(z \mid x) &= \frac{p(z)}{c(x)} \exp\paren{-\beta\, \KL\paren{p(y \mid x) \,\|\, p(y \mid z)}}, \\
+p(z) &= \textstyle\sum_x p(x)\, p(z \mid x), \\
+p(y \mid z) &= \textstyle\sum_x p(y \mid x)\, p(x \mid z),
+\end{aligned}
+$$
+
+where $c(x)$ makes the first line sum to 1 over $z$ and $p(x \mid z) = p(z \mid x)\,p(x) / p(z)$. The first equation
+assigns an input to a code in proportion to the code's share of the data, discounted exponentially by the
+<NoteLink to="kullback-leibler-divergence">KL divergence</NoteLink> between what the input says about $Y$ and what the
+code says about $Y$. That divergence is the distortion the bottleneck uses: an input is cheap to merge with a code when
+both predict the target alike. As $\beta \to 0$ the discount vanishes and $p(z \mid x) = p(z)$, the trivial code. As
+$\beta \to \infty$ each input goes to the code whose prediction is closest to its own, a hard clustering of the inputs
+by $p(y \mid x)$.
+
+The second and third equations recompute the code's share and its prediction from the encoder. Iterating the three in
+turn, from a random start, lowers $\Lcal$ at each sweep and converges to a stationary point, in the manner of the
+Blahut-Arimoto algorithm for rate-distortion. The stationary point need not be the global minimum. The usual remedy is
+continuation: solve at a small $\beta$, then raise $\beta$ in steps, starting each solve from the previous code.
+
+<Derivation title="Deriving the self-consistent equations">
+Write the two terms as functions of the encoder:
+
+$$
+I(X; Z) = \sum_{x, z} p(x)\, p(z \mid x) \log \frac{p(z \mid x)}{p(z)}, \qquad
+I(Z; Y) = \sum_{z, y} p(z, y) \log \frac{p(z, y)}{p(z)\, p(y)},
+$$
+
+with $p(z, y) = \sum_x p(x)\, p(y \mid x)\, p(z \mid x)$, which is where the Markov chain enters. Add a Lagrange
+multiplier $\mu(x)$ for each normalisation constraint $\sum_z p(z \mid x) = 1$.
+
+Differentiate $I(X; Z)$ with respect to one entry $p(z \mid x)$. The direct term gives
+$p(x)\,[\log(p(z \mid x)/p(z)) + 1]$. Through $p(z)$, which changes by $p(x)$, it gives
+$-\sum_{x'} p(x')\,p(z \mid x')\, p(x) / p(z) = -p(x)$. The derivative is $p(x) \log(p(z \mid x)/p(z))$.
+
+Differentiate $I(Z; Y)$, with $p(y)$ fixed. The entry changes $p(z, y)$ by $p(x)\,p(y \mid x)$ and $p(z)$ by $p(x)$,
+so the derivative is $\sum_y p(x)\, p(y \mid x) \log p(z, y) - p(x) \log p(z)$, the constant terms cancelling because
+$\sum_y p(y \mid x) = 1$. This equals $p(x) \sum_y p(y \mid x) \log p(y \mid z)$, which is
+$-p(x)\, \KL\paren{p(y \mid x) \,\|\, p(y \mid z)}$ plus a term that does not depend on $z$.
+
+Setting the derivative of $I(X; Z) - \beta I(Z; Y) - \sum_x \mu(x) \sum_z p(z \mid x)$ to zero and dividing by $p(x)$
+gives
+
+$$
+\log \frac{p(z \mid x)}{p(z)} = -\beta\, \KL\paren{p(y \mid x) \,\|\, p(y \mid z)} + (\text{terms in } x \text{ only}).
+$$
+
+Exponentiating and absorbing the terms in $x$ into the normaliser $c(x)$ gives the first equation. The other two are
+the definitions of $p(z)$ and of $p(y \mid z)$ under the Markov chain.
+</Derivation>
+
+<BottleneckCurve />
+
+The figure runs this iteration with continuation over 61 values of $\beta$ between 1 and 100. At the default width
+$w = 2.5$ the input holds $I(X; Y) = 0.63$ bits about the label, and the critical value is $\beta_c = 1.60$. Just
+above it the code splits the inputs into a left and a right half, with soft assignments in the middle, and keeps
+0.22 bits of relevance for 0.38 bits of compression at $\beta = 1.85$. A third code value for the middle inputs
+appears near $\beta = 4.6$ and a fourth near $\beta = 10$. With four code values the curve stops at 0.59 bits of
+relevance: grouping twelve inputs into four intervals loses 0.05 bits that a finer code would keep.
+
+## Jointly Gaussian variables
+
+The bottleneck has a closed form when $X$ and $Y$ are jointly Gaussian. Take scalars with correlation $\rho$, and codes
+$Z = X + \varepsilon$ with independent noise $\varepsilon \sim \Gauss(0, \sigma_\varepsilon^2)$; Chechik et al. proved
+that the optimal code for Gaussian variables is a noisy linear map of this kind, and a scalar code can always be
+rescaled to it <Cite id="chechik2005" />. Write $s = \var(X) / \sigma_\varepsilon^2 \ge 0$ for the
+<Gloss name="snr">signal-to-noise ratio</Gloss>, and measure information in nats.
+
+**Compression.** $Z$ given $X$ has variance $\sigma_\varepsilon^2$ and $Z$ alone has variance
+$\var(X) + \sigma_\varepsilon^2$. The difference of the two Gaussian entropies is $I(X; Z) = \tfrac12 \log(1 + s)$.
+
+**Relevance.** The noise is independent of $Y$, so $\cov(Z, Y) = \cov(X, Y)$, and the squared correlation of $Z$ and
+$Y$ is $\rho^2 s / (1 + s)$. The Gaussian formula $I = -\tfrac12 \log(1 - r^2)$ for correlation $r$ gives
+$I(Z; Y) = -\tfrac12 \log\paren{1 - \rho^2 s / (1 + s)}$.
+
+**The curve.** Eliminating $s$ through $e^{-2 I(X; Z)} = 1 / (1 + s)$ gives
+
+$$
+I(Z; Y) = -\tfrac12 \log\paren{1 - \rho^2 \paren{1 - e^{-2 I(X; Z)}}}.
+$$
+
+The curve leaves the origin with slope $\rho^2$ and approaches $I(X; Y) = -\tfrac12 \log(1 - \rho^2)$ as the
+compression grows without bound.
+
+**The optimum.** Substitute both terms into $\Lcal$ and use
+$1 - \rho^2 s / (1 + s) = \paren{1 + s(1 - \rho^2)} / (1 + s)$:
+
+$$
+\Lcal(s) = \frac{1 - \beta}{2} \log(1 + s) + \frac{\beta}{2} \log\paren{1 + s(1 - \rho^2)}.
+$$
+
+Setting $\Lcal'(s) = 0$ gives $(\beta - 1)\paren{1 + s(1 - \rho^2)} = \beta(1 - \rho^2)(1 + s)$, whose solution is
+
+$$
+s^\star = \frac{\beta\rho^2 - 1}{1 - \rho^2}.
+$$
+
+The signal-to-noise ratio is positive only when $\beta > 1/\rho^2$. So $\beta_c = 1/\rho^2$, the reciprocal of the
+slope at the origin, as the general argument requires. Below it the optimal code is pure noise. Above it the
+signal-to-noise ratio grows in proportion to $\beta - \beta_c$.
+
+For vectors $X \in \reals^p$ and $Y \in \reals^q$, the optimal code projects $X$ onto its
+<NoteLink to="canonical-correlation-analysis">canonical directions</NoteLink> with respect to $Y$, adding independent
+noise to each. The direction with canonical correlation $\rho_i$ enters the code at $\beta_i = 1/\rho_i^2$, so
+directions join in order of decreasing correlation as $\beta$ grows <Cite id="chechik2005" />. Chechik et al. state
+this through the eigenvectors of $\Sigmamat_{x \mid y} \Sigmamat_{x}^{-1}$, the conditional covariance of $X$ given
+$Y$ times the inverse covariance of $X$; their eigenvalues are $1 - \rho_i^2$. The Gaussian bottleneck is canonical
+correlation analysis with a rule for how many directions to keep and how much noise to add to each.
+
+A short example: with $\rho = 0.8$ and $\beta = 4$, the critical value is $1/0.64 = 1.56$, and
+$s^\star = (4 \times 0.64 - 1)/0.36 = 4.33$. The code keeps $I(X; Z) = \tfrac12 \log 5.33 = 0.84$ nats and
+$I(Z; Y) = -\tfrac12 \log(1 - 0.64 \times 0.8125) = -\tfrac12 \log 0.48 = 0.37$ nats, of the
+$-\tfrac12 \log 0.36 = 0.51$ nats that $X$ holds about $Y$. The slope of the curve there is
+$0.64 \times 0.1875 / 0.48 = 0.25 = 1/\beta$.
 
 ## Worked example
 
+Let $X$ be uniform on $\set{1, 2, 3, 4}$ and $Y$ binary, with $p(Y = 1 \mid x) = 0.9$ for $x \in \set{1, 2}$ and
+$0.1$ for $x \in \set{3, 4}$. Information is in bits.
+
+1. **What there is to keep.** $p(Y = 1) = 0.5$, so $\entropy(Y) = 1$ bit. Every input leaves $Y$ with a 0.1 chance of
+   the less likely value, so $\entropy(Y \mid X) = h(0.1) = 0.469$ bits, where $h$ is the binary entropy. The input
+   holds $I(X; Y) = 1 - 0.469 = 0.531$ bits about the target.
+2. **Three hard codes.** The identity code $Z = X$ keeps $I(X; Z) = 2$ bits and all 0.531 bits of relevance. The
+   grouping $Z = [x \le 2]$ keeps 1 bit of the input and the same 0.531 bits of relevance, because inputs 1 and 2
+   predict $Y$ identically, as do 3 and 4: it is the minimal sufficient statistic. The constant code keeps nothing.
+3. **Price them at $\beta = 2$.** The Lagrangian is $2 - 2 \times 0.531 = 0.938$ for the identity, $1 - 1.062 =
+   -0.062$ for the grouping and 0 for the constant code. The grouping wins among the three.
+4. **The optimal code is softer.** Iterating the self-consistent equations at $\beta = 2$ from a random start gives a
+   code with two values $a$ and $b$: inputs 1 and 2 go to $b$ with probability 0.946 and to $a$ otherwise, and inputs 3
+   and 4 the reverse. This noisy grouping keeps $I(X; Z) = 0.696$ bits and $I(Z; Y) = 0.407$ bits, so
+   $\Lcal = 0.696 - 0.814 = -0.118$, lower than the hard grouping's $-0.062$. It saves 0.304 bits of compression and
+   loses 0.124 bits of relevance, which at a price of 2 bits of compression per bit of relevance is worth 0.248 bits.
+5. **The critical value.** The group of $x$ is a fair bit, and $Y$ is that bit sent through a channel that flips it
+   with probability 0.1, so the two have correlation $1 - 2 \times 0.1 = 0.8$. As in the Gaussian case, the slope at
+   the origin is $0.8^2 = 0.64$ and $\beta_c = 1.5625$. At $\beta = 1.5$ the optimum is the constant code. At
+   $\beta = 1.6$ it already keeps 0.129 bits of $X$ and 0.081 bits of $Y$, with flip probability 0.292.
+6. **The code hardens.** At $\beta = 3$ the flip probability is 0.006, and at $\beta = 4$ it is 0.0009, keeping 0.990
+   bits of $X$ and 0.529 of the 0.531 bits of relevance. As $\beta$ grows the bottleneck converges to the minimal
+   sufficient statistic.
+
+## The variational information bottleneck
+
+For neural encoders of images or text, neither mutual information can be computed. Alemi et al. bound each with a
+quantity that can be estimated from samples <Cite id="alemi2017" />.
+
+- **Relevance from below.** For any decoder $q(y \mid z)$, $I(Z; Y) = \entropy(Y) - \entropy(Y \mid Z) \ge \entropy(Y) +
+  \expect\brack{\log q(Y \mid Z)}$. The gap is the expected KL divergence from the true $p(y \mid z)$ to $q$.
+- **Compression from above.** For any fixed distribution $r(z)$ on codes, $I(X; Z) = \expect_x\brack{\KL\paren{p(z
+  \mid x) \,\|\, p(z)}} \le \expect_x\brack{\KL\paren{p(z \mid x) \,\|\, r(z)}}$. The gap is $\KL\paren{p(z) \,\|\,
+  r(z)}$.
+
+Dropping the constant $\entropy(Y)$ and dividing by $\beta$ gives the loss
+
+$$
+\Lcal_{\text{VIB}} = \expect_{(\xvec, y)}\brack{\expect_{p(\zvec \mid \xvec)}\brack{-\log q(y \mid \zvec)} + \gamma\,
+\KL\paren{p(\zvec \mid \xvec) \,\|\, r(\zvec)}}, \qquad \gamma = 1/\beta,
+$$
+
+a cross-entropy on a sampled code plus a penalty that pulls each input's code distribution towards a fixed prior.
+Alemi et al. use a Gaussian encoder $p(\zvec \mid \xvec) = \Gauss\paren{\muvec(\xvec), \diag \sigmavec^2(\xvec)}$
+sampled with the <NoteLink to="reparameterisation-trick">reparameterisation trick</NoteLink>, the prior
+$r(\zvec) = \Gauss(\zeros, \I)$ and a softmax decoder. On <Gloss name="mnist" /> with $\gamma = 10^{-3}$ the
+classifier's test error was 1.13%, against 1.38% for the same network trained without the penalty, and it was markedly
+harder to fool with <NoteLink to="adversarial-examples">adversarial perturbations</NoteLink> <Cite id="alemi2017" />.
+
+Replacing the target $Y$ by the input $X$ itself turns the decoder into a reconstruction and the loss into the objective
+of the <NoteLink to="beta-variational-autoencoder">β-VAE</NoteLink>, with $\gamma$ in the role of $\beta$. At
+$\gamma = 1$ it is the negative <Gloss name="elbo">evidence lower bound</Gloss> of the
+<NoteLink to="variational-autoencoder">variational autoencoder</NoteLink>. Federici et al. apply the same bounds with a
+second view of the input in place of the label: the code keeps what two views share and discards the rest, without
+labels <Cite id="federici2020" /> (<NoteLink to="multi-view-representation-learning" />).
+
+## The bottleneck in deep networks
+
+Shwartz-Ziv and Tishby plotted each hidden layer $T$ of a trained network as a point $\paren{I(X; T), I(T; Y)}$, the
+**information plane**. They reported a fitting phase in which both informations rise, followed by a longer compression
+phase in which $I(X; T)$ falls, and proposed that compression drives generalisation <Cite id="shwartzziv2017" />.
+
+Later work found that the picture does not generalise. Saxe et al. observed the compression phase with saturating
+nonlinearities such as $\tanh$ and not with <Gloss name="relu" /> units, observed it with full-batch gradient descent
+as well, and found networks that generalise without compressing <Cite id="saxe2019" />. A deterministic network with a
+continuous input has $I(X; T)$ either infinite or fixed by the architecture, so the plotted values depend on how the
+activations were binned to estimate them. And when the label is a deterministic function of the input, as with clean
+classification labels, Kolchinsky et al. showed that the information curve is piecewise linear, that minimising the
+Lagrangian cannot reach most of its points, and that trivial codes which add noise to the label attain them
+<Cite id="kolchinsky2019" />.
+
+## In practice
+
+The bottleneck is used in three ways. As a regulariser, the variational form adds a KL penalty to a classifier or a
+policy, with $\gamma$ tuned on validation data; in Alemi et al.'s MNIST experiments the error rose sharply once
+$\gamma$ exceeded about $10^{-2}$ <Cite id="alemi2017" />. As a clustering method, the iterative form and its
+agglomerative variant group words or documents by what they predict about a chosen variable. As a lens, it names the
+trade-off that self-supervised and <NoteLink to="multi-view-representation-learning">multi-view methods</NoteLink> make
+when their augmentations or views decide which information counts as relevant.
+
 ## Assumptions
 
+- **The joint distribution is known or well estimated.** The iterative algorithm needs $p(y \mid x)$ for every input.
+  Estimated from few samples, the bottleneck fits the noise in the estimate.
+- **The target names everything relevant.** The code keeps only information about the chosen $Y$. A representation
+  compressed for one task can discard what another task needs.
+- **The code is stochastic or the variables discrete.** For a deterministic encoder of a continuous input,
+  $I(X; Z)$ is infinite and the trade-off is undefined.
+
 ## Pitfalls
+
+- **Two conventions for $\beta$.** Tishby's $\beta$ multiplies relevance, and larger values keep more. The variational
+  bottleneck and the β-VAE put their coefficient on the compression term, so larger values keep less.
+- **Reading the information plane of a deterministic network.** Its values reflect the estimator, such as the
+  <NoteLink to="histogram-density-estimation">bin width</NoteLink>, more than the network.
+- **Deterministic labels.** With $Y$ a function of $X$, the Lagrangian is minimised only at the ends of each linear
+  piece of the curve, and sweeping $\beta$ cannot trace it.
+- **Local optima.** Iterating the self-consistent equations from a random start at a large $\beta$ often stops at a
+  poor clustering. Continuation from small $\beta$ avoids most of them.
+- **Equating compression with generalisation.** Lower $I(X; Z)$ at equal relevance removes nuisance information, but
+  generalisation also depends on the amount of data and the capacity of the decoder.

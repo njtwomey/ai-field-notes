@@ -2,25 +2,188 @@
 title: 'Luong attention'
 kind: concept
 summary: 'Luong attention scores the current decoder state against each encoder state by a dot product, a bilinear form $\hvec_t^\top \Wmat \bar\hvec_s$ or a small network, and attends either globally over all positions or locally over a predicted window.'
-tags: [sequence-models, attention]
+tags: [sequence-models, attention, nlp, worked-example]
 aliases: ['multiplicative attention', 'general attention score', 'global and local attention']
 requires: [bahdanau-attention]
-related: [scaled-dot-product-attention]
-references: []
-status: stub
-updated: 2026-10-17
+related: [scaled-dot-product-attention, sequence-to-sequence, multi-head-attention, encoder-decoder-cross-attention, machine-translation]
+references: [luong2015, bahdanau2015, britz2017massive, vaswani2017]
+status: draft
+updated: 2026-12-05
 ---
 
+import { ScoreGeometry } from './ScoreGeometry'
+
 <Definition>
-To be written.
+Luong attention is the attention mechanism of an <Gloss name="seq2seq">encoder-decoder</Gloss> <Gloss name="rnn" /> in
+which, at target step $t$, the current decoder state $\hvec_t$ is scored against every encoder state $\bar\hvec_s$ by
+one of three functions: the dot product $\hvec_t^\top \bar\hvec_s$, the bilinear form
+$\hvec_t^\top \Wmat_a \bar\hvec_s$, or the one-layer network $\vvec_a^\top \tanh(\Wmat_a [\hvec_t; \bar\hvec_s])$
+<Cite id="luong2015" />. A softmax over source positions turns the scores into weights, and the context vector is the
+weighted average of the encoder states. Global attention scores every source position;
+local attention scores only a window of $2D + 1$ positions
+around a predicted position $p_t$.
 </Definition>
 
 ## Intuition
 
+<NoteLink to="bahdanau-attention">Bahdanau attention</NoteLink> gave the decoder a fresh view of the source at every
+step, with the relevance of each source position judged by a small neural network. Luong, Pham and Manning tested two
+simplifications of that design. The first replaces the network by a similarity between the decoder state and the
+encoder state. The second restricts the decoder to a window of neighbouring source positions, since it usually reads
+only a few of them.
+
+Their answers became the two halves of the mechanism. A multiplicative score, a dot product or a dot product through a
+learned matrix, is cheaper than the additive network and worked as well or better in their experiments. A local window
+around a predicted source position cuts the cost of a step from the length of the source to the width of the window. The
+dot-product score, scaled and with learned projections, is the attention of the
+<NoteLink to="transformer">transformer</NoteLink>.
+
 ## Details
+
+### The computation path
+
+Let the encoder produce states $\bar\hvec_1, \dots, \bar\hvec_S \in \reals^{d}$, one per source position; Luong et al.
+take them from the top layer of a stacked <Gloss name="lstm" />. At target step $t$ the decoder first updates its own
+state $\hvec_t \in \reals^{d}$ from its previous state and input. Then:
+
+1. **Scores.** $e_t(s) = \operatorname{score}(\hvec_t, \bar\hvec_s)$ for every source position $s$.
+2. **Weights.** $a_t(s) = \exp(e_t(s)) / \sum_{s'} \exp(e_t(s'))$, a distribution over source positions.
+3. **Context.** $\cvec_t = \sum_s a_t(s)\, \bar\hvec_s$.
+4. **Attentional state.** $\tilde\hvec_t = \tanh(\Wmat_c [\cvec_t; \hvec_t])$, which combines what was read with what
+   the decoder knew.
+5. **Prediction.** $p(y_t \mid y_{<t}, \xvec) = \operatorname{softmax}(\Wmat_s \tilde\hvec_t)$.
+
+The path runs $\hvec_t \to \avec_t \to \cvec_t \to \tilde\hvec_t$. Bahdanau's decoder scores with the previous state
+$\svec_{i-1}$ and feeds the context into the recurrent update that produces $\svec_i$. In Luong's path the context
+enters after the recurrent update, so the recurrence would not know where the decoder looked before. **Input feeding**
+restores that information: $\tilde\hvec_{t-1}$ is concatenated with the embedding of $y_{t-1}$ as the input of step $t$,
+so past alignment decisions inform the next ones.
+
+### Three score functions
+
+$$
+\operatorname{score}(\hvec_t, \bar\hvec_s) =
+\begin{cases}
+\hvec_t^\top \bar\hvec_s & \text{dot} \\
+\hvec_t^\top \Wmat_a \bar\hvec_s & \text{general} \\
+\vvec_a^\top \tanh\paren{\Wmat_a [\hvec_t; \bar\hvec_s]} & \text{concat}
+\end{cases}
+$$
+
+**Dot** has no parameters. It requires the decoder and encoder states to have the same dimension and to live in a shared
+space, in which a high dot product means "relevant". Training has to arrange both
+<NoteLink to="recurrent-networks">recurrent networks</NoteLink> so that this holds.
+
+**General** inserts a learned matrix $\Wmat_a \in \reals^{d \times d}$, with $d^2$ parameters. Writing
+$\hvec_t^\top \Wmat_a \bar\hvec_s = (\Wmat_a^\top \hvec_t)^\top \bar\hvec_s$ shows what it does: it maps the decoder
+state into the encoder's coordinates and then takes a dot product there. The two networks may use different coordinates,
+and the dimensions may differ, with $\Wmat_a$ rectangular.
+
+**Concat** is the additive score of Bahdanau attention, a <NoteLink to="multilayer-perceptron">hidden layer</NoteLink>
+of $d_a$ tanh units on the concatenated pair followed by a linear read-out $\vvec_a \in \reals^{d_a}$. It is bounded by
+$\norm{\vvec_a}_1$ and nonlinear in the key.
+
+Dot and general scores are linear in the key $\bar\hvec_s$. For a fixed decoder state they rank the encoder states by
+their projection onto one direction, $\hvec_t$ or $\Wmat_a^\top \hvec_t$. The norm of an encoder state therefore matters
+as much as its direction: a long state that points roughly the right way beats a short state that points exactly the
+right way. The concat score can prefer keys in a bounded region instead, at the price of a $d_a$-dimensional computation
+for every pair of positions.
+
+The multiplicative scores are also cheaper in practice. With the encoder states as the rows of
+$\bar\Hmat \in \reals^{S \times d}$ and the decoder states of all $T$ target steps as the rows of $\Hmat$, the general
+scores of every pair are one matrix product $\Hmat \Wmat_a \bar\Hmat^\top \in \reals^{T \times S}$. The concat score
+needs a $T \times S \times d_a$ tensor of hidden activations.
+
+<ScoreGeometry />
+
+### Global and local attention
+
+**Global attention** uses every source position at every step, so a step costs $O(S)$ score evaluations and a sentence
+pair $O(TS)$. **Local attention** first chooses a centre $p_t$ and then attends only to positions in
+$[p_t - D, p_t + D]$, where the half-width $D$ is a hyperparameter; Luong et al. set $D = 10$.
+
+- **Local-m** (monotonic) sets $p_t = t$, assuming the source and target advance together.
+- **Local-p** (predictive) learns the centre: $p_t = S \cdot \sigma(\vvec_p^\top \tanh(\Wmat_p \hvec_t))$, where
+  $\sigma$ is the logistic function, so $p_t \in [0, S]$ is a real number.
+
+Local-p weights favour positions near the predicted centre:
+
+$$
+a_t(s) = \operatorname{align}(\hvec_t, \bar\hvec_s)\, \exp\paren{-\frac{(s - p_t)^2}{2\sigma^2}}, \qquad \sigma = \frac{D}{2},
+$$
+
+where $\operatorname{align}$ is the softmax of the scores over the positions in the window. The Gaussian factor is
+differentiable in $p_t$, so the parameters $\vvec_p$ and $\Wmat_p$ are trained by backpropagation like the rest of the
+model. This sets local attention between soft attention, which is differentiable but reads everything, and hard
+attention, which reads one position but needs sampling-based gradients.
+
+### Results and legacy
+
+On WMT'14 English to German, the attention models gained 5.0 <Gloss name="bleu" /> over the same encoder-decoder without
+attention, and the best single model used local-p attention with the general score <Cite id="luong2015" />. In their
+comparison of score functions, dot worked well for global attention, general was better for local attention, and their
+implementation of concat did not perform well. A later large study of translation architectures found the opposite
+ordering between additive and multiplicative scores: additive attention was slightly but consistently better
+<Cite id="britz2017massive" />. The difference between the scores is small next to the difference between attention and
+none.
+
+The transformer kept the dot product and fixed its two weaknesses <Cite id="vaswani2017" />. For random vectors with
+$d_k$ independent unit-variance components, the dot product has variance $d_k$, so large dimensions push the softmax
+towards a one-hot output with vanishing gradients;
+<NoteLink to="scaled-dot-product-attention">scaled dot-product attention</NoteLink> divides the scores by $\sqrt{d_k}$.
+Queries and keys come from learned projections $\Wmat_Q$ and $\Wmat_K$, so the score is
+$(\Wmat_Q \hvec_t)^\top (\Wmat_K \bar\hvec_s) = \hvec_t^\top (\Wmat_Q^\top \Wmat_K) \bar\hvec_s$: Luong's general score
+with $\Wmat_a$ factorised into a matrix of rank at most $d_k$. In an encoder-decoder transformer this is
+<NoteLink to="encoder-decoder-cross-attention">cross-attention</NoteLink>.
 
 ## Worked example
 
+Take one decoder state $\hvec_t = (1, 0.5)$ and three encoder states $\bar\hvec_1 = (1, 0)$, $\bar\hvec_2 = (0, 1)$ and
+$\bar\hvec_3 = (2, 1)$.
+
+1. **Dot.** The scores are $1 \cdot 1 + 0.5 \cdot 0 = 1$, then $0.5$, then $1 \cdot 2 + 0.5 \cdot 1 = 2.5$. The softmax
+   gives weights $(0.164, 0.100, 0.736)$. The third state points the same way as $\hvec_t$ and is also the longest, with
+   norm $\sqrt 5 = 2.24$; the dot score rewards both.
+2. **Context under dot.** $\cvec_t = 0.164\,(1, 0) + 0.100\,(0, 1) + 0.736\,(2, 1) = (1.636, 0.836)$.
+3. **General.** Let $\Wmat_a$ swap the two coordinates, $\Wmat_a = \begin{pmatrix} 0 & 1 \\ 1 & 0 \end{pmatrix}$. Then
+   $\Wmat_a^\top \hvec_t = (0.5, 1)$, and the scores are its dot products with the keys: $0.5$, $1$ and $2$. The weights
+   are $(0.140, 0.231, 0.629)$. The second state is now the best aimed, $27°$ from the effective query against $37°$ for
+   the third, but the third still wins because it is $2.24$ times longer.
+4. **Concat.** Take $d_a = 2$ hidden units with $\Wmat_a = [\I \; \I]$, so the hidden pre-activation is
+   $\hvec_t + \bar\hvec_s$, and $\vvec_a = (1, -1)$. For $\bar\hvec_1$ the hidden layer is
+   $\tanh(2, 0.5) = (0.964, 0.462)$ and the score is $0.964 - 0.462 = 0.502$. For $\bar\hvec_2$ it is
+   $\tanh(1, 1.5) = (0.762, 0.905)$, score $-0.144$. For $\bar\hvec_3$ it is $\tanh(3, 1.5) = (0.995, 0.905)$, score
+   $0.090$. The weights are $(0.457, 0.240, 0.303)$. The first unit saturates near 1 for both $\bar\hvec_1$ and
+   $\bar\hvec_3$, so the length of $\bar\hvec_3$ no longer helps it.
+5. **Local-p.** For a source of $S = 10$ words, suppose $\vvec_p^\top \tanh(\Wmat_p \hvec_t) = -0.28$. Then
+   $p_t = 10\, \sigma(-0.28) = 10 \times 0.430 = 4.30$. With $D = 2$ the window $[2.3, 6.3]$ holds positions 3, 4, 5 and
+   6, and $\sigma = 1$. The Gaussian factors $\exp(-(s - 4.3)^2 / 2)$ are $0.430$, $0.956$, $0.783$ and $0.236$. The
+   softmax of the four scores is multiplied by these factors, and positions outside the window get weight 0.
+
+The three score functions disagree on the same states: dot picks $\bar\hvec_3$, general picks $\bar\hvec_3$ by a smaller
+margin, and concat with these weights picks $\bar\hvec_1$. Which one is right depends on the parameters training learns,
+not on the form alone.
+
 ## Assumptions
 
+- The whole source sentence is encoded before decoding starts, as in every attention-based encoder-decoder.
+- Each target word depends mainly on a few source positions, and the decoder state carries enough information to find
+  them.
+- Local-m assumes a roughly monotone alignment between source and target. Local-p assumes the relevant positions fall
+  within $D$ of a position predictable from the decoder state.
+- The dot score assumes the decoder and encoder states share a space and a dimension.
+
 ## Pitfalls
+
+- **Unscaled dot products saturate.** With large state dimensions the scores have large variance and the softmax becomes
+  nearly one-hot early in training. Divide by $\sqrt{d}$, or use the general score, whose matrix can learn the scale.
+- **Norms leak into scores.** Under dot and general scores, an encoder state with a large norm attracts attention from
+  many decoder states. Normalising states or adding a <NoteLink to="layer-normalisation">layer normalisation</NoteLink>
+  changes which positions win.
+- **Local weights do not sum to 1.** The Gaussian factor multiplies a distribution, so the context vector of local-p
+  attention is shrunk towards zero when $p_t$ falls between positions or near the edge of the source.
+- **Window boundaries.** A window that crosses the start or end of the sentence is truncated, and a wrong $p_t$ hides
+  the relevant word entirely; global attention cannot make that error.
+- **Weights are not alignments.** Attention weights measured against human word
+  alignments give alignment error rates comparable to a statistical aligner but are not the same thing; a
+  weight shows where the decoder read, not why it produced its output.

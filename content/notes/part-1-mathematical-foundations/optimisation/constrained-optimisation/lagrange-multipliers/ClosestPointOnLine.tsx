@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
-import { formatNumber, Readout, slider, useFigureState } from 'aifn-render'
+import { NumberField, useParams } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
 import { ConstrainedExplorer, SensitivityPanel, type ConstrainedProblem } from './ConstrainedExplorer'
-import { tField } from './t-field'
 
 const SQRT5 = Math.sqrt(5)
 
@@ -22,16 +22,17 @@ function problem(c: number): ConstrainedProblem {
 
 const optimum = (c: number) => (c * c) / 5
 const multiplier = (c: number) => (2 * c) / 5
+const C = { min: 0.5, max: 8, step: 0.1 }
 
 export function ClosestPointOnLine() {
-  const state = useFigureState({
-    t: tField([-4, 4], -1.5, 0.01, 'position t along the line'),
-    c: slider(0.5, 8, 5, { step: 0.1, label: 'constraint level c' }),
-  })
-  const p = useMemo(() => problem(state.c), [state.c])
+  const { values, set } = useParams({ t: -1.5, c: 5 })
+  const p = useMemo(() => problem(values.c), [values.c])
   return (
     <ConstrainedExplorer
-      state={state}
+      t={values.t}
+      onT={(t) => set({ t })}
+      tStep={0.01}
+      controls={<NumberField label="constraint level c" value={values.c} onChange={(c) => set({ c })} {...C} />}
       problem={p}
       title="The closest point on a line, and the multiplier as a slope"
       caption="Left: circles x² + y² = const (grey), the line x + 2y = c, and the arrow of ∇f against the line's normal (1, 2). Drag the point along the line, or set its position t. Right, top: f along the line. Right, bottom: the optimal value f*(c) = c²/5 against the level c; drag the vertical line or use the slider to move the constraint. The dashed tangent has slope λ = 2c/5, the multiplier at the optimum."
@@ -40,20 +41,15 @@ export function ClosestPointOnLine() {
       tLabel="position t along the line"
       tSymbol="t"
       fLabel="f"
-      readout={() => (
-        <>
-          <Readout
-            label="optimum (c/5, 2c/5)"
-            value={`(${formatNumber(state.c / 5)}, ${formatNumber((2 * state.c) / 5)})`}
-          />
-          <Readout label="f*(c) = c²/5" value={formatNumber(optimum(state.c))} />
-          <Readout label="λ* = 2c/5" value={formatNumber(multiplier(state.c))} />
-        </>
-      )}
+      readout={() => [
+        { label: 'optimum (c/5, 2c/5)', value: `(${formatNumber(values.c / 5)}, ${formatNumber((2 * values.c) / 5)})` },
+        { label: 'f*(c) = c²/5', value: formatNumber(optimum(values.c)) },
+        { label: 'λ* = 2c/5', value: formatNumber(multiplier(values.c)) },
+      ]}
       profileHeight={220}
       extra={
         <SensitivityPanel
-          param={state.bind('c')}
+          param={{ value: values.c, ...C, set: (c) => set({ c }) }}
           optimum={optimum}
           multiplier={multiplier}
           xLabel="constraint level c"

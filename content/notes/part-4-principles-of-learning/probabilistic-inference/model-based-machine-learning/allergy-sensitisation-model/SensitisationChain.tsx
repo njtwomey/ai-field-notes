@@ -1,17 +1,17 @@
-import { useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  choice,
-  Curve,
-  Figure,
-  float,
-  formatNumber,
-  Plot,
-  Points,
-  Readout,
-  row,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
+  Choice,
+  ControlPanel,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  Select,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
 import { posterior, type ChainParams } from '../_shared/sensitisation'
 
 const AGES = [1, 3, 5, 8]
@@ -27,38 +27,31 @@ const OPTIONS = [
   { value: 'neg' as const, label: '−' },
   { value: 'none' as const, label: 'not done' },
 ]
+const CLASS_OPTIONS = [
+  { value: 'unknown', label: 'unknown' },
+  ...CLASSES.map((c, i) => ({ value: String(i), label: c.name })),
+]
 const toTest = (r: Result) => (r === 'none' ? null : r === 'pos')
 
 /** Toggle skin-test results at four ages; see sensitisation over time and the posterior over classes. */
 export function SensitisationChain() {
-  const state = useFigureState({
-    tests: row('skin test at age', {
-      age1: choice(OPTIONS, 'neg', { label: '1' }),
-      age3: choice(OPTIONS, 'neg', { label: '3' }),
-      age5: choice(OPTIONS, 'pos', { label: '5' }),
-      age8: choice(OPTIONS, 'pos', { label: '8' }),
-    }),
-    cls: choice(
-      [{ value: 'unknown', label: 'unknown' }, ...CLASSES.map((c, i) => ({ value: String(i), label: c.name }))],
-      'unknown',
-      { label: 'class' },
-    ),
-    sensitivity: float(0.8, { min: 0.5, max: 1, step: 0.01, label: 'test sensitivity', format: (v) => v.toFixed(2) }),
-    falsePositive: float(0.05, {
-      min: 0,
-      max: 0.3,
-      step: 0.01,
-      label: 'false-positive rate',
-      format: (v) => v.toFixed(2),
-    }),
+  const t = useTokens()
+  const { values, set } = useParams({
+    age1: 'neg' as Result,
+    age3: 'neg' as Result,
+    age5: 'pos' as Result,
+    age8: 'pos' as Result,
+    cls: 'unknown' as string,
+    sensitivity: 0.8,
+    falsePositive: 0.05,
   })
 
-  const { age1, age3, age5, age8 } = state.tests
+  const { age1, age3, age5, age8 } = values
   const key = [age1, age3, age5, age8].join()
   const { post, byClass } = useMemo(() => {
     const tests = key.split(',').map((r) => toTest(r as Result))
-    const tp = { sensitivity: state.sensitivity, falsePositive: state.falsePositive }
-    const known = state.cls === 'unknown' ? null : Number(state.cls)
+    const tp = { sensitivity: values.sensitivity, falsePositive: values.falsePositive }
+    const known = values.cls === 'unknown' ? null : Number(values.cls)
     const classes = known === null ? CLASSES : [CLASSES[known]]
     const post = posterior(
       classes.map((c) => c.params),
@@ -73,43 +66,90 @@ export function SensitisationChain() {
       tp,
     ).classPosterior
     return { post, byClass }
-  }, [key, state.cls, state.sensitivity, state.falsePositive])
+  }, [key, values.cls, values.sensitivity, values.falsePositive])
 
-  const series = useMemo(() => {
-    const observed = key.split(',').map((r) => (r === 'none' ? null : r === 'pos' ? 1 : 0))
-    const idx = observed.flatMap((o, i) => (o === null ? [] : [i]))
-    return [
-      { name: 'P(sensitised)', x: AGES, y: post.sensitised, slot: 0 },
-      { name: 'P(sensitised) at test ages', x: AGES, y: post.sensitised, slot: 0 },
-      {
-        name: 'test result (1 = positive)',
-        x: idx.map((i) => AGES[i]),
-        y: idx.map((i) => observed[i] as number),
-        emphasis: true,
-      },
-    ] as const
-  }, [post, key])
+  const build = useCallback(
+    (fig: Figure) => {
+      const observed = key.split(',').map((r) => (r === 'none' ? null : r === 'pos' ? 1 : 0))
+      const idx = observed.flatMap((o, i) => (o === null ? [] : [i]))
+      return cartesian(
+        [
+          lines([{ name: 'P(sensitised)', x: AGES, y: post.sensitised, colour: t.tab0, width: 2 }]),
+          points([
+            { name: 'P(sensitised) at test ages', x: AGES, y: post.sensitised, colour: t.tab0 },
+            ...(idx.length > 0
+              ? [
+                  {
+                    name: 'test result (1 = positive)',
+                    x: idx.map((i) => AGES[i]),
+                    y: idx.map((i) => observed[i] as number),
+                    colour: t.fg,
+                    symbol: 'diamond',
+                    size: 12,
+                  },
+                ]
+              : []),
+          ]),
+        ],
+        {
+          figure: fig,
+          x: { label: 'age (years)', limits: [0.5, 8.5] },
+          y: { label: 'probability', limits: [0, 1] },
+        },
+      )
+    },
+    [post, key, t],
+  )
 
-  const xAxis = useAxis({ label: 'age (years)', range: [0.5, 8.5] })
-  const yAxis = useAxis({ label: 'probability', range: [0, 1] })
+  const test = (name: 'age1' | 'age3' | 'age5' | 'age8', label: string) => (
+    <Choice
+      label={label}
+      value={values[name]}
+      options={OPTIONS}
+      onChange={(v) =>
+        set(name === 'age1' ? { age1: v } : name === 'age3' ? { age3: v } : name === 'age5' ? { age5: v } : { age8: v })
+      }
+    />
+  )
+
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Sensitisation over time, seen through a noisy test"
-      state={state}
       caption="One child and one allergen. Sensitisation follows a two-state Markov chain from age 1 to age 8; a skin-prick test at each age is positive with probability equal to its sensitivity if the child is sensitised, and with the false-positive rate if not. The class, a gate, chooses the chain's initial, gain and retain probabilities. Choose 'unknown' to average over classes and read off the posterior class probabilities. The class parameters here are illustrative, not the study's."
-      readouts={
+      controls={
         <>
-          {CLASSES.map((c, i) => (
-            <Readout key={c.name} label={`P(${c.name})`} value={formatNumber(byClass[i])} />
-          ))}
+          <ControlPanel title="skin test at age" columns={4} collapsible={false}>
+            {test('age1', '1')}
+            {test('age3', '3')}
+            {test('age5', '5')}
+            {test('age8', '8')}
+          </ControlPanel>
+          <Select label="class" value={values.cls} options={CLASS_OPTIONS} onChange={(v) => set({ cls: v })} />
+          <NumberField
+            label="test sensitivity"
+            value={values.sensitivity}
+            onChange={(v) => set({ sensitivity: v })}
+            min={0.5}
+            max={1}
+            step={0.01}
+            format={(v) => v.toFixed(2)}
+          />
+          <NumberField
+            label="false-positive rate"
+            value={values.falsePositive}
+            onChange={(v) => set({ falsePositive: v })}
+            min={0}
+            max={0.3}
+            step={0.01}
+            format={(v) => v.toFixed(2)}
+          />
         </>
       }
+      readouts={CLASSES.map((c, i) => ({ label: `P(${c.name})`, value: formatNumber(byClass[i]) }))}
     >
-      <Plot x={xAxis} y={yAxis}>
-        <Curve {...series[0]} />
-        <Points {...series[1]} />
-        <Points {...series[2]} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={720 / 280} build={build} />
+    </FigureFrame>
   )
 }

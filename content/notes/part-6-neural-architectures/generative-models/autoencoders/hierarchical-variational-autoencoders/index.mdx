@@ -1,26 +1,192 @@
 ---
 title: 'Hierarchical variational autoencoders'
 kind: concept
-summary: 'A hierarchical VAE stacks latent layers $\zvec_L \to \cdots \to \zvec_1 \to \xvec$ and infers them top-down along the generative path. Deep hierarchies (NVAE, very deep VAEs) rival other likelihood models, and a diffusion model is such a VAE with a fixed encoder.'
-tags: [autoencoders, variational-inference, generative-models]
+summary: 'A hierarchical VAE stacks latent layers $\zvec_L \to \cdots \to \zvec_1 \to \xvec$, infers them top-down along the generative path, and pays one KL term per layer in its ELBO. A diffusion model is a hierarchical VAE whose encoder is fixed.'
+tags: [autoencoders, variational-inference, generative-models, worked-example]
 aliases: ['hierarchical VAE', 'ladder VAE', 'NVAE', 'very deep VAE']
-requires: [variational-autoencoder]
-related: [denoising-diffusion-probabilistic-models, posterior-collapse]
-references: []
-status: stub
-updated: 2026-10-17
+requires: [variational-autoencoder, evidence-lower-bound]
+related: [denoising-diffusion-probabilistic-models, posterior-collapse, importance-weighted-autoencoder, normalising-flow, pixelcnn-and-masked-convolution, residual-network]
+references: [sonderby2016ladder, kingma2016iaf, maaloe2019biva, vahdat2020nvae, child2021vdvae, ho2020, kingma2021vdm, luo2022diffusion]
+status: draft
+updated: 2026-12-05
 ---
 
+import { HierarchyLevels } from './HierarchyLevels'
+
 <Definition>
-To be written.
+A **hierarchical variational autoencoder** is a <NoteLink to="variational-autoencoder">variational
+autoencoder</NoteLink> with $L$ layers of latent variables $\zvec_1, \ldots, \zvec_L$. The generative model samples the
+top layer first and each lower layer given the layers above:
+
+$$
+p_{\thetavec}(\xvec, \zvec_{1:L}) = p(\zvec_L) \prod_{l=1}^{L-1} p_{\thetavec}(\zvec_l \mid \zvec_{>l})\;
+p_{\thetavec}(\xvec \mid \zvec_{1:L}).
+$$
+
+The encoder factorises in the same top-down order,
+
+$$
+q_{\phivec}(\zvec_{1:L} \mid \xvec) = q_{\phivec}(\zvec_L \mid \xvec)
+\prod_{l=1}^{L-1} q_{\phivec}(\zvec_l \mid \zvec_{>l}, \xvec),
+$$
+
+and the <Gloss name="elbo" /> splits into a reconstruction term and one <Gloss name="kl" /> term per layer.
 </Definition>
 
 ## Intuition
 
+A VAE with one latent layer has a standard normal prior and a diagonal Gaussian posterior. The prior can only be shaped
+by the decoder, and the posterior cannot express correlations or several modes. A second layer changes both. The prior
+on $\zvec_1$ becomes $\int p(\zvec_1 \mid \zvec_2)\, p(\zvec_2)\, d\zvec_2$, a continuous
+mixture of Gaussians that can take any shape the conditional network
+allows. The posterior on $\zvec_1$ given $\xvec$ becomes a mixture too, because it depends on the sampled $\zvec_2$.
+
+The layers divide the work by scale. The top layer picks the global structure of a sample, such as the pose of a face or
+the class of a digit, and lower layers fill in detail given that choice. In the figure below, the top latent picks an
+angle around a ring and the lower latent picks the radial position along that angle. Fixing the top layer and resampling
+the lower ones gives variations of one sample that share its global structure.
+
+The ordering of inference matters. An encoder that runs bottom-up, $q(\zvec_1 \mid \xvec)\, q(\zvec_2 \mid \zvec_1)$,
+infers the layers in the opposite order to the generative model. Its conditionals then have to match posteriors of a
+different form from the generative conditionals, and in practice the upper layers of such models receive little
+information and collapse to their priors <Cite id="sonderby2016ladder" />. Top-down inference shares the generative
+path. A deterministic bottom-up pass computes features of $\xvec$ at every scale. A top-down pass then samples
+$\zvec_L$, then $\zvec_{L-1}$ given $\zvec_L$ and the bottom-up features at that scale, and so on. The generative model
+runs the same top-down network without the bottom-up features <Cite id="sonderby2016ladder" />
+<Cite id="kingma2016iaf" />.
+
 ## Details
+
+### The hierarchical ELBO
+
+Write $\zvec = \zvec_{1:L}$. The ELBO of any VAE is
+$\expect_q\brack{\log p(\xvec \mid \zvec)} - \KL\paren{q(\zvec \mid \xvec) \,\|\, p(\zvec)}$. The chain rule of KL
+divergence splits the second term along the top-down factorisation:
+
+$$
+\begin{aligned}
+\operatorname{ELBO}(\xvec) = \;& \expect_{q}\brack{\log p_{\thetavec}(\xvec \mid \zvec_{1:L})}
+- \KL\paren{q_{\phivec}(\zvec_L \mid \xvec) \,\|\, p(\zvec_L)} \\
+& - \sum_{l=1}^{L-1} \expect_{q(\zvec_{>l} \mid \xvec)}
+\brack{\KL\paren{q_{\phivec}(\zvec_l \mid \zvec_{>l}, \xvec) \,\|\, p_{\thetavec}(\zvec_l \mid \zvec_{>l})}}.
+\end{aligned}
+$$
+
+Each KL term compares two Gaussians that share their conditioning on the layers above, so it is available in closed form
+once the layers above are sampled. The term for layer $l$ is the number of nats that layer carries about $\xvec$ beyond
+what the layers above already carry. A layer whose term is zero has collapsed: its posterior equals its conditional
+prior, and it passes no information from $\xvec$ to the decoder.
+
+<Derivation title="The chain rule of KL divergence">
+Both joints factorise top-down, so the log ratio is a sum of per-layer log ratios:
+
+$$
+\log \frac{q(\zvec_{1:L} \mid \xvec)}{p(\zvec_{1:L})} = \log \frac{q(\zvec_L \mid \xvec)}{p(\zvec_L)}
++ \sum_{l=1}^{L-1} \log \frac{q(\zvec_l \mid \zvec_{>l}, \xvec)}{p(\zvec_l \mid \zvec_{>l})}.
+$$
+
+Take the expectation under $q(\zvec_{1:L} \mid \xvec)$. For the term of layer $l$, integrate out the layers below $l$
+first, which leaves the term unchanged because it does not depend on them; then integrate over $\zvec_l$ given
+$\zvec_{>l}$, which gives the KL divergence between the two conditionals; the outer expectation over $\zvec_{>l}$
+remains.
+</Derivation>
+
+### Parameterising the layers
+
+Each conditional is a diagonal Gaussian whose mean and standard deviation come from a network. The ladder VAE combines
+the top-down prior $\Gauss(\mu_p, \sigma_p^2)$ with a bottom-up estimate $\Gauss(\mu_e, \sigma_e^2)$ by precision
+weighting, the rule for multiplying two Gaussian densities: the posterior precision is $\sigma_p^{-2} + \sigma_e^{-2}$
+and the posterior mean is the precision-weighted average of $\mu_p$ and $\mu_e$ <Cite id="sonderby2016ladder" />. NVAE
+writes the posterior relative to the prior, $q = \Gauss(\mu_p + \Delta\mu,\, (\sigma_p \cdot \Delta\sigma)^2)$, so that
+the KL term of a layer depends only on the shifts $\Delta\mu / \sigma_p$ and the scale $\Delta\sigma$ the encoder adds
+<Cite id="vahdat2020nvae" />. BIVA adds skip connections from every latent
+layer to the decoder and a second, bottom-up chain of latents, both to keep the upper layers in use
+<Cite id="maaloe2019biva" />.
+
+### Depth
+
+NVAE built a hierarchy from <NoteLink to="depthwise-and-grouped-convolution">depthwise-separable
+convolutions</NoteLink>, <NoteLink to="batch-normalisation">batch normalisation</NoteLink> and spectral regularisation,
+and reported 2.91 bits per dimension on <Gloss name="cifar-10" /> and samples of 256 × 256 face images
+<Cite id="vahdat2020nvae" />. Very deep VAEs pushed the number of stochastic layers further and reached a higher test
+likelihood than the autoregressive <Gloss name="pixelcnn" /> on natural-image benchmarks, while generating a sample in
+one pass instead of one pixel at a time <Cite id="child2021vdvae" />. Child argued that a deep enough hierarchical VAE
+can represent an autoregressive model as a special case, by letting each layer decide a few pixels given the layers
+above <Cite id="child2021vdvae" />.
+
+### Diffusion models as hierarchical VAEs
+
+A <NoteLink to="denoising-diffusion-probabilistic-models">denoising diffusion model</NoteLink> is a hierarchical VAE
+with three restrictions. Every latent layer $\xvec_1, \ldots, \xvec_T$ has the dimension of the data. The encoder is
+fixed, not learned: $q(\xvec_t \mid \xvec_{t-1})$ scales the layer below and adds Gaussian noise, so the top layer is
+close to pure noise. The generative model is a <NoteLink to="markov-chain">Markov chain</NoteLink> that removes noise
+one layer at a time. The hierarchical ELBO then has one KL term per noise level, and each term reduces to a weighted
+denoising error <Cite id="ho2020" /> <Cite id="kingma2021vdm" /> <Cite id="luo2022diffusion" />. Fixing the encoder
+removes posterior collapse and the need to train inference networks, at the price of a very deep hierarchy with no
+compression.
+
+<HierarchyLevels />
+
+The figure uses a two-level model on the plane in which the ELBO can be computed exactly on a grid. At
+$\xvec = (1.5, 0)$, on the ring, the exact posterior gives $\log p(\xvec) = -1.406$: a reconstruction term of $2.010$
+nats, a top-level KL of $3.209$ nats, which locates the angle, and a lower-level KL of $0.207$ nats, which locates the
+radius. The readout for the collapsed top layer replaces $q(\zvec_2 \mid \xvec)$ by the prior. The lower layer cannot
+carry the angle, so the ELBO then falls by more than a hundred nats.
 
 ## Worked example
 
+Take a two-level linear-Gaussian chain with one dimension per layer:
+
+$$
+z_2 \sim \Gauss(0, 1), \qquad z_1 \mid z_2 \sim \Gauss(z_2, 1), \qquad x \mid z_1 \sim \Gauss(z_1, 1),
+$$
+
+and the observation $x = 2$. Marginally $x \sim \Gauss(0, 3)$, so $\log p(x) = -\tfrac12 \log(6\pi) - 4/6 = -2.135$. Use
+the exact top-down posterior as the encoder, and compute each ELBO term.
+
+1. **Top layer.** The pair $(z_2, x)$ is jointly Gaussian with $\operatorname{Var}(x) = 3$ and
+   $\operatorname{Cov}(z_2, x) = 1$. So $q(z_2 \mid x) = \Gauss(x/3,\, 1 - 1/3) = \Gauss(0.667, 0.667)$, written with
+   its variance.
+2. **Lower layer.** Given $z_2$, the prior on $z_1$ is $\Gauss(z_2, 1)$ and the likelihood is $\Gauss(x; z_1, 1)$.
+   Precision weighting gives $q(z_1 \mid z_2, x) = \Gauss\paren{(z_2 + x)/2,\, 1/2}$.
+3. **Top KL.**
+   $\KL\paren{\Gauss(0.667, 0.667) \,\|\, \Gauss(0, 1)} = \tfrac12\paren{0.667 + 0.667^2 - 1 - \log 0.667} = 0.258$
+   nats.
+4. **Lower KL.** For a given $z_2$, the KL between $\Gauss((z_2 + 2)/2, 1/2)$ and $\Gauss(z_2, 1)$ is
+   $\tfrac12\paren{1/2 + (2 - z_2)^2/4 - 1 + \log 2}$. Under $q(z_2 \mid x)$,
+   $\expect\brack{(2 - z_2)^2} = 1.333^2 + 0.667 = 2.444$. The expected KL is
+   $\tfrac12(0.5 + 0.611 - 1 + 0.693) = 0.402$ nats.
+5. **Reconstruction.** Under the encoder, $z_1$ has mean $(0.667 + 2)/2 = 1.333$ and variance $0.667/4 + 1/2 = 0.667$.
+   So $\expect\brack{(x - z_1)^2} = 0.667^2 + 0.667 = 1.111$, and
+   $\expect\brack{\log p(x \mid z_1)} = -\tfrac12 \log(2\pi) - 1.111/2 = -1.474$.
+6. **Total.** $-1.474 - 0.258 - 0.402 = -2.135 = \log p(x)$. The exact posterior makes the bound tight.
+7. **Collapsing the top layer.** Set $q(z_2 \mid x) = p(z_2)$ and keep the exact lower layer. The ELBO becomes
+   $\expect_{p(z_2)}\brack{\log \Gauss(2; z_2, 2)} = -\tfrac12 \log(4\pi) - 5/4 = -2.516$. The top KL term drops from
+   $0.258$ to 0, and the bound drops by $0.381 = \KL\paren{p(z_2) \,\|\, p(z_2 \mid x)}$ nats. Collapse saves KL cost
+   but loses more in the fit.
+
 ## Assumptions
 
+- The conditionals are diagonal Gaussians. The posterior is still not exact: each conditional
+  $q(\zvec_l \mid \zvec_{>l}, \xvec)$ is Gaussian, while the true conditional posterior need not be. The hierarchy makes
+  the marginal posterior flexible, not each step.
+- The top-down encoder conditions each layer on every layer above it. An encoder that drops this conditioning returns to
+  the mean-field posterior of a one-layer VAE.
+- The ELBO is a bound. Reported likelihoods of hierarchical VAEs are estimated with
+  <NoteLink to="importance-weighted-autoencoder">importance-weighted bounds</NoteLink> with many samples.
+
 ## Pitfalls
+
+- **Upper layers collapse.** When the decoder and the lower layers can model the data alone, the KL terms of the upper
+  layers fall to zero and the hierarchy degenerates to a shallow model. KL warm-up and free bits per layer, described
+  under <NoteLink to="posterior-collapse">posterior collapse</NoteLink>, keep them in use; the ladder VAE paper found
+  warm-up necessary for models with many stochastic layers <Cite id="sonderby2016ladder" />.
+- **Unstable training.** A KL term that compares two learned Gaussians grows without bound when a learned standard
+  deviation shrinks towards zero. Deep hierarchies need safeguards on the KL terms and the gradients: NVAE used spectral
+  regularisation and the residual parameterisation <Cite id="vahdat2020nvae" />, and very deep VAEs skipped updates
+  whose gradient norm exceeded a threshold <Cite id="child2021vdvae" />.
+- **Bottom-up inference.** An encoder that infers $\zvec_1$ first and $\zvec_2$ from $\zvec_1$ alone discards
+  information about $\xvec$ that $\zvec_1$ does not keep, and inverts the generative order.
+- **Reading layers as semantics.** The division of global and local structure across layers is a tendency produced by
+  the architecture and the training, not a guarantee. Which layer carries which factor is found by fixing layers and
+  resampling the rest.

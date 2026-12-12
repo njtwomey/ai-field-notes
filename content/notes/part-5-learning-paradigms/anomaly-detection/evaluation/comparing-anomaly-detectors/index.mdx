@@ -1,26 +1,270 @@
 ---
 title: 'Comparing anomaly detectors'
 kind: example
-summary: 'Isolation forest, LOF, k-NN distance, one-class SVM, SVDD, Mahalanobis, robust Mahalanobis and PCA reconstruction meet local, global, clustered and dependency anomalies, scored by ROC AUC and average precision. No detector wins on every anomaly type.'
+summary: 'Eight detectors, from isolation forest and LOF to robust Mahalanobis and PCA reconstruction, scored by ROC AUC and average precision on local, global, dependency and clustered anomalies. Each wins where its assumption matches the anomaly type; none wins on all four.'
 tags: [anomaly-detection, evaluation, worked-example]
-aliases: ['anomaly detector comparison']
+aliases: ['anomaly detector comparison', 'synthetic anomaly types']
 requires: [evaluating-anomaly-detectors, isolation-forest, local-outlier-factor]
-related: [anomaly-detector-ensembles, anomaly-detection-datasets, one-class-support-vector-machine]
-references: []
-status: stub
-updated: 2026-10-17
+partOf: [anomaly-detection]
+related:
+  [
+    anomaly-detector-ensembles,
+    anomaly-detection-datasets,
+    one-class-support-vector-machine,
+    support-vector-data-description,
+    k-nearest-neighbour-anomaly-score,
+    mahalanobis-distance-outliers,
+    principal-component-reconstruction-error,
+    neyman-pearson-lemma,
+    comparing-classifiers-over-multiple-datasets,
+  ]
+references:
+  [
+    han2022adbench,
+    neyman1933,
+    hanley1982,
+    demsar2006,
+    campos2016,
+    liu2008,
+    breunig2000,
+    ramaswamy2000,
+    scholkopf2001b,
+    tax2004,
+    rousseeuw1999,
+  ]
+status: draft
+updated: 2026-12-11
 ---
 
+import { DetectorComparison } from './DetectorComparison'
+
 <Definition>
-To be written.
+Normal rows in two dimensions come from a mixture of two Gaussians. Anomalies are added by one of four recipes, called
+local, global, dependency and clustered, so that 20 of 400 rows are anomalies (contamination $\pi = 0.05$). Eight
+detectors are fitted to the 400 unlabelled rows and score the same rows. The question is which detector ranks the
+anomalies highest for each anomaly type, measured by the area under the <Gloss name="roc" /> curve and by average
+precision, and how close any detector can come to the best possible ranking.
 </Definition>
 
 ## Setup
 
+**Normal data.** The normal density is a two-component Gaussian mixture,
+
+$$
+p_0(\xvec) = 0.6\,\Gauss(\xvec; \muvec_1, \Sigmamat_1) + 0.4\,\Gauss(\xvec; \muvec_2, \Sigmamat_2),
+$$
+
+with $\xvec \in \reals^2$, $\muvec_1 = (-1.5, -0.5)$, $\Sigmamat_1$ with unit variances and correlation $0.8$,
+$\muvec_2 = (1.5, 1)$, and $\Sigmamat_2$ with variances $0.3$ and covariance $-0.15$. The first cluster is long and
+tilted; the second is small and tight.
+
+**Four kinds of anomaly.** The recipes are those of the ADBench benchmark <Cite id="han2022adbench" />, which fits the
+mixture to the normal rows of a real data set. Here the mixture is fixed, so every density is known exactly. Each
+recipe defines an anomaly density $p_1$.
+
+- **Local.** The same mixture with every covariance multiplied by $\alpha = 5$. Local anomalies lie on the fringes of
+  the clusters, and many overlap them.
+- **Global.** Uniform on the box whose sides run from $1.1$ times the minimum to $1.1$ times the maximum of each
+  feature over the normal rows. Global anomalies are scattered over the whole range of the data.
+- **Dependency.** Each feature drawn independently from its normal marginal, so $p_1(\xvec) = f_1(x_1)\,f_2(x_2)$,
+  where $f_j$ is the marginal density of feature $j$ under $p_0$. Each coordinate on its own is ordinary; the pair
+  breaks the correlation. ADBench builds these with a vine copula and kernel density marginals; for a mixture the
+  marginals are exact.
+- **Clustered.** The same mixture with every mean multiplied by $\alpha = 5$, giving two groups of anomalies centred
+  at $(-7.5, -2.5)$ and $(7.5, 5)$ with the normal covariances.
+
+**Eight detectors.** Each produces a score per row, higher for more anomalous, with the defaults most libraries use.
+
+| detector | score of a row | setting |
+| --- | --- | --- |
+| <NoteLink to="isolation-forest" /> <Cite id="liu2008" /> | short average path length in random trees | 100 trees, subsamples of 256 |
+| <NoteLink to="local-outlier-factor" /> <Cite id="breunig2000" /> | neighbours' density over the row's density | $k = 20$ |
+| <NoteLink to="k-nearest-neighbour-anomaly-score">k-NN distance</NoteLink> <Cite id="ramaswamy2000" /> | distance to the $k$-th nearest row | $k = 5$ |
+| <NoteLink to="one-class-support-vector-machine" /> <Cite id="scholkopf2001b" /> | minus the decision function | Gaussian kernel, $\nu = 0.1$ |
+| <NoteLink to="support-vector-data-description">SVDD</NoteLink> <Cite id="tax2004" /> | squared distance to the centre of a ball | linear kernel, $C = 1/(\nu n)$ |
+| <NoteLink to="mahalanobis-distance-outliers">Mahalanobis distance</NoteLink> | $d^2$ under the sample mean and covariance | none |
+| robust Mahalanobis <Cite id="rousseeuw1999" /> | $d^2$ under the minimum covariance determinant | FastMCD |
+| <NoteLink to="principal-component-reconstruction-error">PCA reconstruction</NoteLink> | squared residual off the first component | 1 component |
+
+With a Gaussian kernel the <Gloss name="svdd" /> is the same machine as the <Gloss name="ocsvm" />, so the SVDD here
+uses the linear kernel. It is then the smallest ball around the data in the input space, a detector that sees distance
+from a centre and nothing else.
+
+**Protocol.** The setting is unsupervised: each detector is fitted to all 400 rows, anomalies included, and scores the
+same rows. The labels are used only to compute the metrics. The <Gloss name="auroc">area under the ROC curve</Gloss>
+(AUC) is the probability that a randomly chosen anomaly scores above a
+randomly chosen normal row; a random score has $0.5$. Average precision (<Gloss name="ap" />) averages the precision at
+the rank of each anomaly; a random score has $\pi = 0.05$ (see <NoteLink to="evaluating-anomaly-detectors" />).
+
 ## Solution
+
+### The best possible score
+
+The anomalies come from $p_1$ and the normal rows from $p_0$, so the best ranking is known. Let a detector flag the rows
+in a region $R$. Its <Gloss name="fpr">false-positive rate</Gloss> is $\alpha = \int_R p_0(\xvec)\,d\xvec$ and its
+<Gloss name="tpr">true-positive rate</Gloss> is
+
+$$
+\int_R p_1(\xvec)\,d\xvec = \int_R \Lambda(\xvec)\,p_0(\xvec)\,d\xvec,
+\qquad \Lambda(\xvec) = \frac{p_1(\xvec)}{p_0(\xvec)},
+$$
+
+where $\Lambda$ is the likelihood ratio. Each unit of false-positive rate buys $\Lambda(\xvec)$ units of true-positive
+rate at $\xvec$. With the budget $\alpha$ fixed, the true-positive rate is largest when $R$ holds the points with the
+largest $\Lambda$: swapping a point of lower $\Lambda$ in $R$ for one of higher $\Lambda$ outside it, at equal mass
+under $p_0$, raises the true-positive rate. This is the Neyman–Pearson lemma <Cite id="neyman1933" />
+(<NoteLink to="neyman-pearson-lemma" />). Thresholding $\Lambda$ therefore gives the highest true-positive rate at every
+false-positive rate, and its ROC curve lies above that of every other score. Its AUC is a ceiling.
+
+Every detector is a guess at the order of $\Lambda$ that never sees $p_1$. A detector does well on an anomaly type
+exactly when its score sorts rows the way $\Lambda$ for that type does. The four types have different $\Lambda$, so
+no one score can match all four. The ceiling holds in expectation; on one draw of 400 rows a detector can beat the
+oracle by luck.
+
+### What the oracle ranks by
+
+**Global.** $p_1$ is a constant $c$ on the box, so $\Lambda = c/p_0(\xvec)$ there. The oracle ranks rows by low
+normal density. Distance to the $k$-th neighbour, <Gloss name="lof" /> and isolation path length all estimate low
+density, so they should reach the ceiling.
+
+**Local.** Take one component. The density of $\Gauss(\muvec, 5\Sigmamat)$ over that of $\Gauss(\muvec, \Sigmamat)$ in
+two dimensions is
+
+$$
+\Lambda(\xvec) = \frac{\det(5\Sigmamat)^{-1/2}\,e^{-d^2/10}}{\det(\Sigmamat)^{-1/2}\,e^{-d^2/2}}
+= \tfrac{1}{5}\,e^{0.4\,d^2},
+$$
+
+where $d^2 = (\xvec - \muvec)\transpose \Sigmamat^{-1} (\xvec - \muvec)$ is the squared
+<NoteLink to="mahalanobis-distance">Mahalanobis distance</NoteLink> to that component, and
+$\det(5\Sigmamat) = 25\det\Sigmamat$. For the mixture, the oracle ranks approximately by the distance to the nearest
+cluster, in that cluster's own metric. A single ellipse fitted to the whole mixture measures the wrong distance.
+
+The ceiling is well below 1. $\Lambda > 1$ only where $d^2 > \ln 5/0.4 = 4.02$. A normal row has $d^2 \sim \ChiSq_2$,
+an exponential with mean 2, so $13\%$ of normal rows lie beyond that contour ($e^{-2.01} = 0.13$). A local anomaly has
+$d^2/5 \sim \ChiSq_2$, so $33\%$ of anomalies lie inside it ($1 - e^{-0.40} = 0.33$), where a normal row is the more
+likely explanation. With $E$ and $E'$ independent unit exponentials, the AUC of the one-component oracle is
+$\pr(d^2_{\text{anomaly}} > d^2_{\text{normal}}) = \pr(5E' > E) = 5/6 = 0.83$.
+
+**Dependency.** $\Lambda = f_1(x_1) f_2(x_2) / p_0(\xvec)$ is large where both coordinates are common but their
+combination is rare. Compare two rows:
+
+| row | $p_0(\xvec)$ | $f_1(x_1)\,f_2(x_2)$ | $\Lambda$ |
+| --- | --- | --- | --- |
+| $\xvec_A = (-1.5, 1)$, off the first cluster's axis | 0.0070 | 0.088 | 12.6 |
+| $\xvec_B = (-4, -3)$, far along the first cluster's axis | 0.0049 | 0.00011 | 0.022 |
+
+$\xvec_B$ has the lower normal density, so a score that tracks low density ranks it as more anomalous. The oracle ranks
+$\xvec_A$ about 560 times higher. Low density and anomaly do not coincide for this type, so every detector here falls
+short of the ceiling.
+
+**Clustered.** $\Lambda$ is enormous at the anomaly groups, which lie far from the normal data. The difficulty is that
+anomalies come as a group. When a group holds more than $k$ rows, its members are each other's
+<NoteLink to="nearest-neighbours">nearest neighbours</NoteLink>, and a neighbour-based score sees a dense, ordinary
+cluster.
+
+### Reading the two metrics
+
+AUC and AP can order two detectors differently. Take 8 rows with 2 anomalies. Detector A ranks the anomalies 1st and
+4th; detector B ranks them 2nd and 3rd.
+
+1. AUC counts correctly ordered (anomaly, normal) pairs out of $2 \times 6 = 12$. A's first anomaly is above all 6
+   normal rows and its second above the 4 normal rows ranked 5th to 8th, so AUC $= 10/12 = 0.83$. B's anomalies are
+   each above 5 normal rows, so AUC $= 10/12 = 0.83$ too.
+2. AP averages the precision at each anomaly's rank. For A it is $(1/1 + 2/4)/2 = 0.75$; for B it is
+   $(1/2 + 2/3)/2 = 0.58$.
+
+AP prefers A because A puts an anomaly at the very top, where an operator looks first. The chance level of AP here is
+$2/8 = 0.25$.
+
+### Results
+
+Each detector was run on 20 independent draws of the data. The table gives the mean AUC. The standard deviation across
+draws is 0.04 to 0.09 in the local, global and dependency columns, and at most 0.01 in the clustered column apart
+from PCA reconstruction (0.08).
+
+| detector | local | global | dependency | clustered |
+| --- | --- | --- | --- | --- |
+| isolation forest | 0.79 | 0.88 | 0.70 | 1.00 |
+| local outlier factor | **0.80** | 0.88 | **0.74** | 1.00 |
+| k-NN distance | **0.80** | **0.89** | 0.73 | 0.99 |
+| one-class SVM | 0.79 | 0.86 | 0.71 | 0.97 |
+| SVDD, linear kernel | 0.70 | 0.74 | 0.52 | 1.00 |
+| Mahalanobis | 0.74 | 0.85 | 0.70 | 1.00 |
+| robust Mahalanobis | 0.74 | 0.86 | 0.71 | 1.00 |
+| PCA reconstruction | 0.70 | 0.83 | 0.73 | 0.73 |
+| oracle $\Lambda$ | 0.82 | 0.89 | 0.79 | 1.00 |
+
+- **Global.** <Gloss name="knn" /> distance, LOF and isolation forest come within 0.01 of the ceiling of 0.89, as the
+  density form of $\Lambda$ predicts.
+- **Local.** LOF and k-NN distance come within 0.02 of the ceiling of 0.82. Both Mahalanobis detectors score 0.74,
+  because one ellipse cannot give the distance to the nearest cluster.
+- **Dependency.** The best detector, LOF at 0.74, stays 0.05 below the ceiling, as the two-row example predicts. The
+  linear SVDD scores 0.52, close to chance: a ball around the centre sees only distance, and these anomalies are no
+  further from the centre than normal rows.
+- **Clustered.** Almost every detector is perfect, except <Gloss name="pca" /> reconstruction at 0.73. The two anomaly
+  groups lie close to the line through the two normal clusters, which is the first principal axis, and they pull that
+  axis toward themselves, so their residuals are small.
+
+Average precision tells the same story at a lower scale. The ceilings are 0.51, 0.70, 0.48 and 1.00 for the four
+types, against a chance level of 0.05. On dependency anomalies isolation forest has an AUC of 0.70 but an AP of only
+0.17, against 0.38 for LOF. In the first five draws, 4 to 6 of isolation forest's 20 top-ranked rows were anomalies;
+most of the rest were normal rows with $\Lambda < 1$, in the tails of the clusters.
+
+Raising the contamination to $\pi = 0.15$ (60 anomalies, about 36 and 24 per group) changes the clustered column. LOF
+falls to 0.42, below chance, because each group is larger than $k = 20$ and its members have the same density as their
+neighbours. k-NN distance falls to 0.92 and the one-class SVM to 0.81. With $\nu = 0.1$ at most a tenth of the rows lie
+outside the one-class SVM's region, so at least a third of the 60 anomalies lie inside it. Isolation forest stays at
+0.99 and robust Mahalanobis at 1.00: the <NoteLink to="robust-covariance-estimation">minimum covariance
+determinant</NoteLink> is fitted to the half of the data that is most concentrated, so the groups cannot distort it.
+
+**Noise.** With 20 anomalies an AUC near 0.8 has a <NoteLink to="standard-error">standard error</NoteLink> of about 0.06
+by the Hanley–McNeil formula <Cite id="hanley1982" />, matching the spread across draws. The winner of a single draw is
+unstable. On local anomalies the best detector across the 20 draws was k-NN distance 7 times, LOF 5 times, isolation
+forest 3 times and the one-class SVM 3 times. On dependency anomalies PCA reconstruction won 8 of 20 draws although its
+mean is below LOF's.
 
 ## Simulation
 
+<DetectorComparison />
+
+The figure opens on one draw (seed 0) of the local type with $\pi = 0.05$. Changing the seed shows how far one draw's
+numbers move; the means in the table above average 20 such draws. The false-alarm budget turns a ranking into alarms:
+at a budget of 0.05, 19 normal rows are flagged, about as many as there are anomalies, so precision near 0.5 is
+already a good result. Setting the contamination to 0.15 and choosing the clustered type reproduces the collapse of
+LOF.
+
 ## What it illustrates
 
+- **The oracle bounds every detector.** On data with known densities, the likelihood ratio is the best score, and its
+  AUC says how separable the anomalies are. Without it, a low AUC cannot be split into a weak detector and anomalies
+  that are hard to separate (<NoteLink to="neyman-pearson-lemma" />).
+- **Assumption against anomaly type.** Each detector is right when its implicit $\Lambda$ matches the type. ADBench
+  found the same on real data with synthetic anomalies: LOF was the best unsupervised detector on local anomalies,
+  k-NN distance on global ones, LOF did poorly on clustered ones, and no unsupervised detector was statistically
+  better than the others overall <Cite id="han2022adbench" />.
+- **AUC and AP answer different questions.** AUC is about the whole ranking; AP about its top
+  (<NoteLink to="evaluating-anomaly-detectors" />).
+- **Masking.** Groups of anomalies hide themselves from neighbour-based scores and from non-robust estimates
+  (<NoteLink to="local-outlier-factor" />, <NoteLink to="mahalanobis-distance-outliers" />).
+- **Comparisons need many data sets and a test.** One draw does not rank detectors. Benchmarks report average ranks
+  over many data sets with a Friedman test and critical-difference diagrams <Cite id="demsar2006" /> (see
+  <NoteLink to="comparing-classifiers-over-multiple-datasets" />).
+- **Hedging.** When the anomaly type is unknown, combining detectors limits the damage of a wrong assumption
+  (<NoteLink to="anomaly-detector-ensembles" />).
+
 ## Variations
+
+- **Neighbourhood size.** With $\pi = 0.15$ and clustered anomalies, LOF's mean AUC over 20 draws is 0.52 at $k = 5$,
+  0.42 at $k = 20$, 0.99 at $k = 50$ and 1.00 at $k = 100$. A $k$ larger than any anomaly group restores it, at the
+  cost of blurring small normal clusters.
+- **Clean training data.** Fitting LOF to the normal rows only and scoring all rows gives a mean AUC of 1.00 on the
+  same clustered data for every $k$ from 5 to 100. The failure comes from anomalies in the training set, not from the
+  anomaly type. Semi-supervised (novelty) protocols and unsupervised ones can therefore rank detectors differently.
+- **Strength of the anomalies.** Smaller $\alpha$ moves local and clustered anomalies toward the normal data and lowers
+  every ceiling; at $\alpha = 1$ local anomalies are normal rows and every AUC is 0.5.
+- **More features.** In tens of dimensions, irrelevant features add noise to every distance, the sample covariance
+  needs many more rows than features, and isolation forest wastes splits on features that carry no signal. Rankings
+  of detectors on two-dimensional data do not transfer.
+- **Real data.** Benchmarks built by declaring a downsampled class to be the anomalies mix anomaly types, and results
+  depend on which class was chosen <Cite id="campos2016" />. The synthetic types make the type a controlled variable.

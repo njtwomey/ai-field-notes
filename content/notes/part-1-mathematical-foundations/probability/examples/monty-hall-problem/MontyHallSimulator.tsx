@@ -1,6 +1,18 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, formatNumber, int, Plot, Readout, useAxis, useFigureState } from 'aifn-render'
-import { stream, uniform as drawUniform } from 'aifn-compute/foundation/random'
+import { useCallback, useMemo, useState } from 'react'
+import { cartesian, lines } from 'omai-render/charts'
+import { extentOf, type Figure, niceRange, type Range, unionRange } from 'omai-render/figure'
+import { Choice, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { Generator, keyFromPath } from 'omai-engine/random'
+import { item } from 'omai-engine/tensor'
+
+/** An axis range that grows to cover each new fit of the data and never shrinks, so the axis holds still. */
+function useHeldRange(fit: Range): Range {
+  const [held, setHeld] = useState<Range>(fit)
+  const next = unionRange([held, fit]) ?? fit
+  if (next[0] !== held[0] || next[1] !== held[1]) setHeld(next)
+  return next
+}
 
 type Host = 'knows' | 'ignorant'
 
@@ -10,24 +22,13 @@ type Host = 'knows' | 'ignorant'
  * in which he reveals the car are discarded.
  */
 export function MontyHallSimulator() {
-  const state = useFigureState({
-    doors: int(3, { min: 3, max: 20, step: 1, suggestions: [3, 5, 10, 20], label: 'doors' }),
-    host: choice<Host>(
-      [
-        { value: 'knows', label: 'knows' },
-        { value: 'ignorant', label: 'ignorant' },
-      ],
-      'knows',
-      { label: 'host' },
-    ),
-    games: int(1000, { min: 50, max: 5000, step: 50, suggestions: [100, 1000, 5000], label: 'games' }),
-    seed: int(1, { ge: 0, label: 'seed' }),
-  })
+  const tk = useTokens()
+  const { values: state, set } = useParams({ doors: 3, host: 'knows' as Host, games: 1000, seed: 1 })
   const { doors, host, games, seed } = state
 
   const result = useMemo(() => {
-    const draws = stream(seed)
-    const uniform = () => drawUniform(draws)
+    const draws = new Generator(keyFromPath(0, seed))
+    const uniform = () => item(draws.uniform([]))
     const pick = () => Math.floor(uniform() * doors)
     const x: number[] = []
     const stay: number[] = []
@@ -62,38 +63,79 @@ export function MontyHallSimulator() {
     return { x, stay, swap, played, discarded, exactSwap, exactStay }
   }, [doors, host, games, seed])
 
-  const series = useMemo(() => {
-    const ends = [1, Math.max(result.played, 1)]
-    return [
-      { name: 'switch', x: result.x, y: result.swap, slot: 0 },
-      { name: 'stay', x: result.x, y: result.stay, slot: 1 },
-      { name: 'exact, switch', x: ends, y: [result.exactSwap, result.exactSwap], dashed: true, slot: 0 },
-      { name: 'exact, stay', x: ends, y: [result.exactStay, result.exactStay], dashed: true, slot: 1 },
-    ] as const
-  }, [result])
+  const gamesRange = useHeldRange(niceRange(extentOf([1, Math.max(result.played, 1)]) ?? [0, 1]))
 
-  const xAxis = useAxis({ label: 'games played', hold: 'union' })
-  const yAxis = useAxis({ label: 'share won', range: [0, 1] })
+  const build = useCallback(
+    (fig: Figure) => {
+      const ends = [1, Math.max(result.played, 1)]
+      return cartesian(
+        [
+          lines([
+            { name: 'switch', x: result.x, y: result.swap, colour: tk.tab0 },
+            { name: 'stay', x: result.x, y: result.stay, colour: tk.tab1 },
+            {
+              name: 'exact, switch',
+              x: ends,
+              y: [result.exactSwap, result.exactSwap],
+              dash: 'dashed',
+              colour: tk.tab0,
+            },
+            { name: 'exact, stay', x: ends, y: [result.exactStay, result.exactStay], dash: 'dashed', colour: tk.tab1 },
+          ]),
+        ],
+        { figure: fig, x: { label: 'games played', limits: gamesRange }, y: { label: 'share won', limits: [0, 1] } },
+      )
+    },
+    [result, gamesRange, tk],
+  )
+
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Switch or stay, played many times"
       caption="Running share of games won by each strategy, against the number of games played. Dashed lines are the exact probabilities. With a host who knows, switching wins whenever the first pick was wrong. With an ignorant host, the games he spoils are discarded, and the remaining games favour neither strategy."
-      state={state}
-      readouts={
+      controls={
         <>
-          <Readout label="switch wins, exact" value={formatNumber(result.exactSwap)} />
-          <Readout label="switch wins, simulated" value={formatNumber(result.swap.at(-1) ?? 0)} />
-          <Readout label="stay wins, simulated" value={formatNumber(result.stay.at(-1) ?? 0)} />
-          <Readout label="games discarded" value={result.discarded} />
+          <NumberField
+            label="doors"
+            value={doors}
+            onChange={(v) => set({ doors: v })}
+            min={3}
+            max={20}
+            integer
+            ladder={[3, 5, 10, 20]}
+          />
+          <Choice
+            label="host"
+            value={host}
+            onChange={(v) => set({ host: v })}
+            options={[
+              { value: 'knows' as Host, label: 'knows' },
+              { value: 'ignorant' as Host, label: 'ignorant' },
+            ]}
+          />
+          <NumberField
+            label="games"
+            value={games}
+            onChange={(v) => set({ games: v })}
+            min={50}
+            max={5000}
+            step={50}
+            integer
+            ladder={[100, 1000, 5000]}
+          />
+          <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={0} integer />
         </>
       }
+      readouts={[
+        { label: 'switch wins, exact', value: formatNumber(result.exactSwap) },
+        { label: 'switch wins, simulated', value: formatNumber(result.swap.at(-1) ?? 0) },
+        { label: 'stay wins, simulated', value: formatNumber(result.stay.at(-1) ?? 0) },
+        { label: 'games discarded', value: result.discarded },
+      ]}
     >
-      <Plot x={xAxis} y={yAxis} height={300}>
-        <Curve {...series[0]} />
-        <Curve {...series[1]} />
-        <Curve {...series[2]} />
-        <Curve {...series[3]} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={720 / 300} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

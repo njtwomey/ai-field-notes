@@ -1,183 +1,257 @@
 /**
- * Showcase: Prolog. A program and a query are run by aifn's `sldSteps` (SLD resolution, depth first with
- * backtracking) and traced with every state kept; `sldTree` reads the search tree out of the trace. The figure plays
- * the tree from the query (step 0): each step adds one node (a clause used, a built-in run, an alternative resumed)
- * or closes one (a success, a failure). The lab only lays the tree out and colours it by status.
+ * Showcase: Prolog. A program and a query are run by omai-engine's `sldAlgorithm` (SLD resolution, depth first with
+ * backtracking, the SLD tree recorded) and stepped with `iterate`, keeping what each step did; the tree grows by one
+ * node per resolvent. The figure plays the tree from the query (step 0): a step adds one node (a clause used, a
+ * built-in run, an alternative resumed) or closes one (a success, a failure). The lab only lays the tree out and
+ * colours it by status.
  */
-import { useMemo, useState } from 'react'
-import { treeFromParents } from 'aifn-compute/graph'
-import { trace } from 'aifn-compute/foundation/trace'
-import {
-  formatSolution,
-  prologProgram,
-  sldSteps,
-  sldTree,
-  solveQuery,
-  type SldEvent,
-  type SldNode,
-  type SldNodeStatus,
-  type SldSolution,
-  type SldState,
-  type SolveResult,
-} from 'aifn-compute/logic/resolution'
+import { useEffect, useMemo, useState } from 'react'
 import {
   clauseToString,
-  parseQuery,
-  PrologSyntaxError,
+  consult,
   listItems,
-  substitutionToString,
+  sldAlgorithm,
+  solve,
   termToString,
-  type Query,
+  type Answer,
+  type Database,
+  type SldEvent,
+  type SolveResult,
   type Term,
-} from 'aifn-compute/logic/terms'
-import { Button, CodeEditor, Player, Select, StatusText, type CodeError } from 'aifn-render/controls'
-import { Dashboard, DashboardCell, DashboardRow, Figure } from 'aifn-render/layout'
-import { int, pinField, useFigureState, usePinned } from 'aifn-render/state'
-import { Input } from 'aifn-render/ui/input'
-import { cn } from 'aifn-render/lib/utils'
-import { TreeView } from '@lab/views'
-import { Readout } from 'aifn-render/viz'
-import type { Tone } from 'aifn-render/diagram'
+} from 'omai-engine/logic'
+import { structure, type StructureEdge, type StructureNode } from 'omai-engine/scene'
+import { iterate } from 'omai-engine/trace'
+import { tidyTree } from 'omai-render/layout'
+import {
+  ControlPanel,
+  FigureFrame,
+  NumberField,
+  Player,
+  Select,
+  StructureView,
+  useParams,
+  usePlayback,
+} from 'omai-render/react'
 import { PRESETS, type PresetName } from './programs'
 
 /** Steps drawn by default; the reader can raise it (a longer search is finished without drawing, with a note). */
 const DRAWN_STEPS = 1200
 const MAX_DEPTH = 60
-/** Steps allowed when a search too long to draw is finished without a trace (e.g. Einstein's puzzle, ~39k steps). */
+/** Steps allowed when a search too long to draw is finished without a trace (e.g. Einstein's puzzle). */
 const FULL_STEPS = 400_000
 const FULL_DEPTH = 2000
 /** Above this many nodes the tree draws dots without labels. */
 const LABELLED_NODES = 40
-const NO_NODES: SldNode[] = []
 
-const show = (t: Term) => termToString(t)
 const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` : s)
+const BUTTON =
+  'inline-flex h-8 items-center rounded-md border border-border px-3 text-sm font-medium transition-colors hover:bg-muted'
 
-const STATUS_TONE: Record<SldNodeStatus, Tone> = {
-  open: 'ink',
-  expanded: 'ink',
-  success: 2,
-  failure: 7,
-  pruned: 'neutral',
-  limit: 3,
-  error: 7,
+type NodeKind = 'goal' | 'success' | 'failure' | 'error'
+type NodeStatus = 'open' | 'expanded' | 'success' | 'failure' | 'error'
+
+/** Palette slot per status (none: ink). */
+const STATUS_SLOT: Record<NodeStatus, 'tab2' | 'tab7' | null> = {
+  open: null,
+  expanded: null,
+  success: 'tab2',
+  failure: 'tab7',
+  error: 'tab7',
 }
-const STATUS_TEXT: Record<SldNodeStatus, string> = {
+const STATUS_TEXT: Record<NodeStatus, string> = {
   open: 'open: its first goal is next',
   expanded: 'expanded',
   success: 'success: no goals left',
   failure: 'failure',
-  pruned: 'pruned by a cut',
-  limit: 'cut off at the depth limit',
   error: 'error',
 }
 
-/** A node's status as of step t (statuses in the tree are as of the last step). */
-function statusAt(n: SldNode, t: number, hasChildren: boolean): SldNodeStatus {
-  if (n.closed !== null && n.closed <= t) return n.status
+/** A node of the recorded tree, with the step that made it and the step that closed it (a success or failure). */
+type TreeNode = {
+  id: number
+  parent: number | null
+  goals: string
+  via: string
+  kind: NodeKind
+  depth: number
+  created: number
+  closed: number | null
+}
+
+/** What one step did and the counters after it. */
+type Step = {
+  t: number
+  events: readonly SldEvent[]
+  answers: number
+  choicepoints: number
+  depth: number
+  inferences: number
+  nodes: number
+  status: 'running' | 'exhausted' | 'stopped' | 'error'
+  error: string
+}
+
+/** A node's status as of step t (kinds in the tree are as of the last step). */
+function statusAt(n: TreeNode, t: number, hasChildren: boolean): NodeStatus {
+  if (n.closed !== null && n.closed <= t && n.kind !== 'goal') return n.kind
   return hasChildren ? 'expanded' : 'open'
 }
 
+/** The clause a `via` such as `parent/2 #3` names, written out. */
+function clauseOf(db: Database, via: string): string | null {
+  const m = /^(.+\/\d+) #(\d+)$/.exec(via)
+  if (!m) return null
+  const c = db.predicates.get(m[1] ?? '')?.[Number(m[2]) - 1]
+  return c === undefined ? null : clauseToString(c)
+}
+
+const show = (t: Term | null) => (t === null ? '' : termToString(t))
+
 /** One step in words. */
-function explain(e: SldEvent, s: SldState, program: ReturnType<typeof prologProgram>): string {
-  switch (e.kind) {
-    case 'start':
-      return `Step 0: the query is the first resolvent: ${s.goals!.map((g) => show(g.term)).join(', ')}. Prolog always works on the leftmost goal.`
-    case 'resolve': {
-      const c = program.clauses[e.clause]
-      const where = program.sources[e.clause] === 'library' ? 'library clause' : `clause ${e.clause + 1}`
-      return `Step ${s.t}: ${e.retry ? 'backtrack, then try ' : 'resolve '}${show(e.goal)} with ${where}, ${clauseToString(c)} Unifying the goal with the head gives ${substitutionToString(e.unifier)}; the body replaces the goal.${e.alternatives > 0 ? ` ${e.alternatives} more clause${e.alternatives > 1 ? 's' : ''} wait${e.alternatives > 1 ? '' : 's'} at this choice point.` : ''}`
-    }
-    case 'builtin':
-      return `Step ${s.t}: built-in ${show(e.goal)}: ${e.note}${e.unifier.length ? `, ${substitutionToString(e.unifier)}` : ''}.`
-    case 'alternative':
-      return `Step ${s.t}: backtrack to node ${e.parent} and resume: ${e.note}.`
-    case 'success':
-      return `Step ${s.t}: no goals left, so the query is proved: ${formatSolution(s.solutions[e.solution])}. Prolog then backtracks to look for more.`
-    case 'fail':
-      return `Step ${s.t}: failure at node ${e.node}: ${e.reason}. Prolog backtracks to the most recent choice point.`
-    case 'error':
-      return `Step ${s.t}: error: ${e.message}.`
-    case 'exhausted':
-      return `Step ${s.t}: no choice points are left: the search is complete with ${s.solutions.length} solution${s.solutions.length === 1 ? '' : 's'}.`
-  }
+function explain(step: Step, db: Database, answers: readonly Answer[], query: string): string {
+  const t = step.t
+  if (t === 0) return `Step 0: the query is the first resolvent: ${query}. Prolog always works on the leftmost goal.`
+  if (step.status === 'exhausted')
+    return `Step ${t}: no choice points are left: the search is complete with ${step.answers} solution${step.answers === 1 ? '' : 's'}.`
+  if (step.status === 'error') return `Step ${t}: error: ${step.error}.`
+  if (step.events.length === 0) return `Step ${t}: bookkeeping (a control construct is unfolded); no goal is resolved.`
+  return step.events
+    .map((e) => {
+      const clause = e.via === undefined ? null : clauseOf(db, e.via)
+      switch (e.kind) {
+        case 'call':
+          return `Step ${t}: call ${show(e.goal)}${e.via ? ` with ${e.via}` : ''}${clause ? `, ${clause}` : ''}: the goal unifies with the head and the body replaces it.`
+        case 'redo':
+          return `Step ${t}: backtrack and retry ${show(e.goal)}${e.via ? ` with ${e.via}` : ''}${clause ? `, ${clause}` : ''}.`
+        case 'exit':
+          return `Step ${t}: ${show(e.goal)} is proved at depth ${e.depth}.`
+        case 'fail':
+          return `Step ${t}: ${show(e.goal)} fails at depth ${e.depth}. Prolog backtracks to the most recent choice point.`
+        case 'solution':
+          return `Step ${t}: no goals left, so the query is proved: ${answers[step.answers - 1]?.text ?? e.via ?? ''}. Prolog then backtracks to look for more.`
+        case 'cut':
+          return `Step ${t}: cut: the choice points made since ${show(e.goal) || 'the clause'} was called are removed.`
+        case 'exception':
+          return `Step ${t}: exception ${show(e.goal)}.`
+        case 'depth':
+          return `Step ${t}: ${show(e.goal)} is cut off at the depth limit (${MAX_DEPTH}).`
+      }
+      return ''
+    })
+    .join(' ')
 }
 
 type Run =
-  | { ok: false; errors: CodeError[]; message: string }
+  | { ok: false; message: string }
   | {
       ok: true
-      program: ReturnType<typeof prologProgram>
-      query: Query
-      states: SldState[]
-      nodes: SldNode[]
+      db: Database
+      steps: Step[]
+      nodes: TreeNode[]
+      answers: readonly Answer[]
       message: string
       /** The whole search, run without a trace, when the drawn part stopped at the step limit. */
       full: SolveResult | null
     }
 
 function runQuery(source: string, queryText: string, drawn: number): Run {
-  let program
+  let db: Database
   try {
-    program = prologProgram(source)
+    db = consult(source)
   } catch (e) {
-    if (e instanceof PrologSyntaxError)
-      return { ok: false, errors: [{ message: e.message, line: e.line, column: e.column }], message: e.message }
-    throw e
+    return { ok: false, message: `program: ${(e as Error).message}` }
   }
-  let query: Query
+  let algorithm
   try {
-    query = parseQuery(queryText)
+    algorithm = sldAlgorithm(db, queryText, { recordTree: true, maxDepth: MAX_DEPTH })
   } catch (e) {
-    return { ok: false, errors: [], message: `query: ${(e as Error).message}` }
+    return { ok: false, message: `query: ${(e as Error).message}` }
   }
-  const run = trace(sldSteps(program, query, { maxDepth: MAX_DEPTH }), undefined, drawn, { keep: 'all' })
-  const states = run.steps as SldState[]
-  const last = states[states.length - 1]
-  const n = last.solutions.length
-  const message =
-    last.stopped === 'error'
-      ? `Error: ${last.error}`
-      : last.stopped === 'exhausted'
-        ? `Search complete: ${n} solution${n === 1 ? '' : 's'} in ${last.t} steps.${last.depthLimited ? ` Some branches were cut off at depth ${MAX_DEPTH}.` : ''}`
-        : `Stopped at the step limit (${drawn} steps) with ${n} solution${n === 1 ? '' : 's'}; the search was not finished.`
-  if (last.stopped === 'error' || last.stopped === 'exhausted')
-    return { ok: true, program, query, states, nodes: sldTree(states, program.clauses), message, full: null }
+  // The machine's state is updated in place: copy what each step did, and note when each node was made and closed.
+  const steps: Step[] = []
+  const nodes: TreeNode[] = []
+  let answers: readonly Answer[] = []
+  for (const { t, state } of iterate(algorithm, { maxSteps: drawn })) {
+    const tree = state.tree ?? []
+    for (let i = nodes.length; i < tree.length; i++) {
+      const n = tree[i]
+      if (n === undefined) continue
+      const parentDepth = n.parent === null ? -1 : (nodes[n.parent]?.depth ?? 0)
+      nodes.push({
+        id: n.id,
+        parent: n.parent,
+        goals: n.goals,
+        via: n.via,
+        kind: 'goal',
+        depth: parentDepth + 1,
+        created: t,
+        closed: null,
+      })
+    }
+    tree.forEach((n, i) => {
+      const node = nodes[i]
+      if (node !== undefined && node.closed === null && n.kind !== 'goal') {
+        node.kind = n.kind
+        node.closed = t
+      }
+    })
+    answers = [...state.answers]
+    steps.push({
+      t,
+      events: [...state.events],
+      answers: state.answers.length,
+      choicepoints: state.choicepoints,
+      depth: state.depth,
+      inferences: state.inferences,
+      nodes: tree.length,
+      status: state.status,
+      error: state.error === null ? '' : termToString(state.error),
+    })
+  }
+  const last = steps[steps.length - 1]
+  const n = answers.length
+  if (last === undefined) return { ok: false, message: 'The query made no steps.' }
+  if (last.status === 'error' || last.status === 'exhausted') {
+    const message =
+      last.status === 'error'
+        ? `Error: ${last.error}`
+        : `Search complete: ${n} solution${n === 1 ? '' : 's'} in ${last.t} steps.${steps.some((s) => s.events.some((e) => e.kind === 'depth')) ? ` Some branches were cut off at depth ${MAX_DEPTH}.` : ''}`
+    return { ok: true, db, steps, nodes, answers, message, full: null }
+  }
   // Too long to draw: the tree shows the first `drawn` steps and the same search is finished without a trace.
-  const full = solveQuery(program, query, { maxSteps: FULL_STEPS, maxDepth: FULL_DEPTH })
-  const m = full.solutions.length
-  const fullMessage =
-    full.stopped === 'error'
-      ? `The tree shows the first ${drawn.toLocaleString()} steps. Finishing the search failed: ${full.message}`
-      : full.stopped === 'steps'
+  const full = solve(db, queryText, { maxSteps: FULL_STEPS, maxDepth: FULL_DEPTH })
+  const m = full.answers.length
+  const message =
+    full.status === 'error'
+      ? `The tree shows the first ${drawn.toLocaleString()} steps. Finishing the search failed: ${termToString(full.error ?? { kind: 'atom', name: 'error' })}`
+      : full.status === 'budget'
         ? `The tree shows the first ${drawn.toLocaleString()} steps. The full search stopped at ${FULL_STEPS.toLocaleString()} steps with ${m} solution${m === 1 ? '' : 's'}, unfinished.`
         : `Search longer than the steps drawn: the tree shows the first ${drawn.toLocaleString()} steps (raise “steps drawn” to play further). Run to the end without drawing, the search found ${m} solution${m === 1 ? '' : 's'} in ${full.steps.toLocaleString()} steps.`
-  return { ok: true, program, query, states, nodes: sldTree(states, program.clauses), message: fullMessage, full }
+  return { ok: true, db, steps, nodes, answers, message, full }
 }
 
 /**
  * A solution: as text, except that a binding to a list of compound terms of one arity (a row of houses, h(Colour,
  * Nation, …)) is laid out as a table, one row per term.
  */
-function SolutionView({ solution }: { solution: SldSolution }) {
-  const tables = solution.bindings.flatMap((b) => {
-    if (b.value.kind !== 'compound') return []
-    const { items, tail } = listItems(b.value)
-    if (tail.kind !== 'atom' || items.length < 2) return []
+function SolutionView({ answer }: { answer: Answer }) {
+  const tables = Object.entries(answer.bindings).flatMap(([name, value]) => {
+    const items = listItems(value)
+    if (items === null || items.length < 2) return []
     const first = items[0]
-    if (first.kind !== 'compound') return []
-    const ok = items.every(
-      (x) => x.kind === 'compound' && x.functor === first.functor && x.args.length === first.args.length,
+    if (first === undefined || first.kind !== 'compound') return []
+    const rows = items.flatMap((x) =>
+      x.kind === 'compound' && x.functor === first.functor && x.args.length === first.args.length ? [x] : [],
     )
-    return ok ? [{ name: b.name, rows: items as Extract<Term, { kind: 'compound' }>[] }] : []
+    return rows.length === items.length ? [{ name, functor: first.functor, rows }] : []
   })
-  if (tables.length === 0) return <>{formatSolution(solution)}</>
+  if (tables.length === 0) return <>{answer.text}</>
   return (
     <div className="flex flex-col gap-1">
-      {tables.map(({ name, rows }) => (
+      {tables.map(({ name, functor, rows }) => (
         <div key={name}>
           <div className="text-muted-foreground">
-            {name} = [{rows[0].functor}(…), …]
+            {name} = [{functor}(…), …]
           </div>
           <table className="mt-0.5 border-collapse">
             <tbody>
@@ -199,18 +273,9 @@ function SolutionView({ solution }: { solution: SldSolution }) {
   )
 }
 
-/** The details of one node: how it was reached, the goals left, and the query's bindings there. */
-function NodeDetails({ node, run, t }: { node: SldNode; run: Extract<Run, { ok: true }>; t: number }) {
-  const names = run.query.variableNames
-  const bindings = names
-    .map((name, id) => ({ name, value: node.answer[id] }))
-    .filter((b) => !b.name.startsWith('_') && b.value !== undefined)
-  const status = statusAt(
-    node,
-    t,
-    run.nodes.some((m) => m.parent === node.id && m.created <= t),
-  )
-  const clause = node.clause === null ? null : run.program.clauses[node.clause]
+/** The details of one node: how it was reached, the goals left, and its status. */
+function NodeDetails({ node, status, db }: { node: TreeNode; status: NodeStatus; db: Database }) {
+  const clause = clauseOf(db, node.via)
   return (
     <div className="flex flex-col gap-1.5 text-xs">
       <div className="flex flex-wrap gap-x-4">
@@ -219,338 +284,331 @@ function NodeDetails({ node, run, t }: { node: SldNode; run: Extract<Run, { ok: 
         <span className="text-muted-foreground">made at step {node.created}</span>
         <span>{STATUS_TEXT[status]}</span>
       </div>
-      {node.goal && (
-        <div>
-          <span className="text-muted-foreground">goal resolved </span>
-          <span className="font-mono">{show(node.goal)}</span>
-        </div>
-      )}
+      <div>
+        <span className="text-muted-foreground">{node.parent === null ? 'query ' : 'how '}</span>
+        <span className="font-mono">{node.via}</span>
+      </div>
       {clause && (
         <div>
-          <span className="text-muted-foreground">
-            {run.program.sources[node.clause!] === 'library' ? 'library clause ' : `clause ${node.clause! + 1} `}
-          </span>
-          <span className="font-mono">{clauseToString(clause)}</span>
-        </div>
-      )}
-      {node.head && (
-        <div>
-          <span className="text-muted-foreground">renamed head </span>
-          <span className="font-mono">{show(node.head)}</span>
-        </div>
-      )}
-      {node.status !== 'pruned' && (
-        <div>
-          <span className="text-muted-foreground">most general unifier </span>
-          <span className="font-mono">
-            {node.unifier.length ? substitutionToString(node.unifier) : '{} (nothing bound)'}
-          </span>
+          <span className="text-muted-foreground">clause </span>
+          <span className="font-mono">{clause}</span>
         </div>
       )}
       <div>
-        <span className="text-muted-foreground">{node.note === 'the query' ? 'query ' : 'how '}</span>
-        {node.note}
+        <span className="text-muted-foreground">goals left </span>
+        <span className="font-mono">{node.goals === '[]' ? '□ (none: a proof)' : node.goals}</span>
       </div>
-      {node.status !== 'pruned' && (
-        <div>
-          <span className="text-muted-foreground">goals left </span>
-          <span className="font-mono">{node.goals.length ? node.goals.map(show).join(', ') : '□ (none: a proof)'}</span>
-        </div>
-      )}
-      {node.status !== 'pruned' && bindings.length > 0 && (
-        <div>
-          <span className="text-muted-foreground">query bindings here </span>
-          <span className="font-mono">{bindings.map((b) => `${b.name} = ${show(b.value)}`).join(', ')}</span>
-        </div>
-      )}
-      {node.reason && status !== 'open' && status !== 'expanded' && (
-        <div className="text-muted-foreground">{node.reason}</div>
-      )}
     </div>
   )
 }
 
+const PRESET_OPTIONS = (Object.keys(PRESETS) as PresetName[]).map((k) => ({ value: k, label: PRESETS[k].label }))
+
 export function PrologShowcase() {
-  const figure = useFigureState({
-    drawn: int(DRAWN_STEPS, {
-      ge: 100,
-      le: 50_000,
-      suggestions: [1200, 5000, 20_000, 40_000],
-      label: 'steps drawn (large trees draw slowly)',
-    }),
-    pin: pinField(),
-  })
+  const { values, set } = useParams({ drawn: DRAWN_STEPS })
   const [preset, setPreset] = useState<PresetName>('family')
   const [source, setSource] = useState<string>(PRESETS.family.program)
-  const [queryText, setQueryText] = useState<string>(PRESETS.family.queries[0])
-  const [committed, setCommitted] = useState({ source: PRESETS.family.program, query: PRESETS.family.queries[0] })
-  const [step, setStep] = useState(0)
-  const run = useMemo(() => runQuery(committed.source, committed.query, figure.drawn), [committed, figure.drawn])
+  const [queryText, setQueryText] = useState<string>(PRESETS.family.queries[0] ?? '')
+  const [committed, setCommitted] = useState({ source: PRESETS.family.program, query: PRESETS.family.queries[0] ?? '' })
+  const [pinned, setPinned] = useState<number | null>(null)
+  const run = useMemo(() => runQuery(committed.source, committed.query, values.drawn), [committed, values.drawn])
+  const steps = run.ok ? run.steps : []
+  const playback = usePlayback(Math.max(1, steps.length), { fps: 60 })
+  const { seek } = playback
+  // A new run starts at step 0.
+  useEffect(() => seek(0), [run, seek])
   const commit = (src: string, q: string) => {
     setCommitted({ source: src, query: q })
-    setStep(0)
-    figure.set('pin', -1)
+    setPinned(null)
   }
   const pickPreset = (name: PresetName) => {
+    const q = PRESETS[name].queries[0] ?? ''
     setPreset(name)
     setSource(PRESETS[name].program)
-    setQueryText(PRESETS[name].queries[0])
-    commit(PRESETS[name].program, PRESETS[name].queries[0])
+    setQueryText(q)
+    commit(PRESETS[name].program, q)
   }
   const stale = committed.source !== source || committed.query !== queryText
 
-  const states = run.ok ? run.states : []
-  const last = Math.max(0, states.length - 1)
-  const t = Math.min(step, last)
-  const state = states[t] as SldState | undefined
-  const nodes = run.ok ? run.nodes : NO_NODES
-  const pins = usePinned(figure.pin, (v) => figure.set('pin', v), {
-    valid: (v) => v < nodes.length && nodes[v].created <= t,
-  })
-  const current =
-    state && state.event.kind !== 'exhausted'
-      ? state.goals === null && 'node' in state.event
-        ? state.event.node
-        : state.node
-      : null
-  const focus = pins.focus ?? current
+  const last = Math.max(0, steps.length - 1)
+  const t = Math.min(playback.frame, last)
+  const step = steps[t]
+  const nodes = useMemo(() => (run.ok ? run.nodes : []), [run])
+  const created = nodes.filter((n) => n.created <= t)
+  // The node being worked on: the one made (or closed) most recently.
+  const current = created.length > 0 ? (created[created.length - 1]?.id ?? null) : null
+  const focus = pinned !== null && (nodes[pinned]?.created ?? Infinity) <= t ? pinned : current
 
-  const tree = useMemo(
+  // The whole tree laid out once (tidy tree), so nodes keep their places as they appear.
+  const compact = nodes.length > LABELLED_NODES
+  const finalLabels = useMemo(
     () =>
-      nodes.length
-        ? treeFromParents(
-            nodes.map((n) => n.parent),
-            { edge: (c) => ({ label: nodes[c].clause !== null ? String(nodes[c].clause! + 1) : '' }) },
-          )
-        : null,
+      nodes.map((n) =>
+        n.kind === 'success'
+          ? '□'
+          : n.kind === 'failure'
+            ? clip(`✗ ${n.goals}`, 30)
+            : n.kind === 'error'
+              ? '!'
+              : clip(n.goals === '[]' ? '□' : n.goals, 34),
+      ),
     [nodes],
   )
-  const view = useMemo(() => {
-    const created = new Set(nodes.filter((n) => n.created <= t).map((n) => n.id))
-    const hasChildren = new Set(nodes.filter((n) => n.created <= t && n.parent !== null).map((n) => n.parent!))
-    const status = nodes.map((n) => statusAt(n, t, hasChildren.has(n.id)))
-    const compact = nodes.length > LABELLED_NODES
-    const labels = nodes.map((n, i) => {
-      if (compact) return ''
-      const s = status[i]
-      const goals = n.goals.length ? n.goals.slice(0, 2).map(show).join(', ') + (n.goals.length > 2 ? ', …' : '') : '□'
-      if (s === 'success') {
-        const sol = n.solution === null ? null : run.ok ? run.states[last].solutions[n.solution] : null
-        return clip(`□ ${sol ? formatSolution(sol) : 'proved'}`, 30)
+  const layout = useMemo(() => {
+    if (nodes.length === 0) return null
+    const width = (i: number) => (compact ? 10 : Math.max(24, 7 * (finalLabels[i]?.length ?? 1) + 16))
+    return tidyTree(
+      {
+        nodes: nodes.map((n, i) => ({ id: `n${n.id}`, width: width(i), height: compact ? 10 : 26 })),
+        edges: nodes.flatMap((n) => (n.parent === null ? [] : [{ from: `n${n.parent}`, to: `n${n.id}` }])),
+      },
+      { levelSep: compact ? 24 : 34, siblingSep: compact ? 6 : 12, margin: 0 },
+    )
+  }, [nodes, compact, finalLabels])
+  const tree = useMemo(() => {
+    if (layout === null) return null
+    const hasChildren = new Set(created.flatMap((n) => (n.parent === null ? [] : [n.parent])))
+    const shown: StructureNode[] = created.map((n) => {
+      const status = statusAt(n, t, hasChildren.has(n.id))
+      const slot = STATUS_SLOT[status]
+      const box = layout.nodes[`n${n.id}`]
+      const label = compact
+        ? ''
+        : status === 'success'
+          ? clip(`□ ${run.ok ? (run.answers[nodesBefore(nodes, n)]?.text ?? 'proved') : 'proved'}`, 30)
+          : status === 'failure'
+            ? clip(`✗ ${n.goals}`, 30)
+            : status === 'error'
+              ? '!'
+              : clip(n.goals === '[]' ? '□' : n.goals, 34)
+      return {
+        id: `n${n.id}`,
+        label,
+        role: 'other',
+        detail: `${n.via}: ${n.goals}`,
+        ...(box === undefined ? {} : { position: [box.x, box.y] as const }),
+        look: {
+          shape: compact ? 'circle' : label.length > 2 ? 'round' : 'circle',
+          fill: slot ?? 'bg',
+          fillOpacity: slot === null ? 1 : 0.3,
+          stroke: n.id === pinned ? 'accent' : (slot ?? 'fg'),
+          strokeWidth: n.id === current ? 3 : n.id === pinned ? 2.5 : 1.2,
+        },
       }
-      if (s === 'failure') return clip(`✗ ${goals}`, 30)
-      if (s === 'pruned') return '✂'
-      if (s === 'limit') return '…'
-      if (s === 'error') return '!'
-      return clip(goals, 34)
     })
-    const solutionsSoFar = state?.solutions ?? []
-    return { created, status, compact, labels, solutionsSoFar }
-  }, [nodes, t, state, run, last])
+    const edges: StructureEdge[] = created.flatMap((n) => {
+      if (n.parent === null) return []
+      const m = /#(\d+)$/.exec(n.via)
+      return [
+        {
+          from: `n${n.parent}`,
+          to: `n${n.id}`,
+          directed: true,
+          ...(compact || !m ? {} : { label: m[1] ?? '' }),
+          look: { stroke: 'muted', strokeWidth: 1 },
+        },
+      ]
+    })
+    return structure('tree', shown, edges, { direction: 'down' })
+  }, [layout, created, t, compact, run, nodes, pinned, current])
 
-  const editorErrors = run.ok ? [] : run.errors
+  const answersSoFar = run.ok && step ? run.answers.slice(0, step.answers) : []
+  const allAnswers = run.ok ? run.answers.length : 0
   const preset0 = PRESETS[preset]
-  const solutions = view.solutionsSoFar
-  const allSolutions = run.ok ? run.states[last].solutions.length : 0
+  const focusNode = focus === null ? undefined : nodes[focus]
+  const focusStatus =
+    focusNode === undefined
+      ? null
+      : statusAt(
+          focusNode,
+          t,
+          created.some((m) => m.parent === focusNode.id),
+        )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Prolog: logic as a program"
       purpose="A Prolog program is facts and rules; a query asks whether something follows from them. Prolog answers by resolution: it replaces the leftmost goal by the body of a clause whose head unifies with it, and when it runs out of clauses it backtracks to the last choice point. Every step is one node of the search tree."
-      state={figure}
-      defaultSize="XL"
-      hoverReadout={false}
+      playback={playback}
       controls={
-        <>
-          <Select
-            label="program"
-            value={preset}
-            onChange={pickPreset}
-            options={(Object.keys(PRESETS) as PresetName[]).map((k) => ({ value: k, label: PRESETS[k].label }))}
-          />
-          <div className="flex items-end">
-            <Button size="sm" variant={stale ? 'default' : 'outline'} onClick={() => commit(source, queryText)}>
-              Run query (⌘↵)
-            </Button>
-          </div>
-          <Player
-            label="step"
-            value={t}
-            onChange={setStep}
-            count={states.length || 1}
-            format={(p) => `${p} of ${last}`}
-          />
-        </>
-      }
-      equation={
-        <div className="grid gap-3 text-left md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-          <CodeEditor
-            value={source}
-            onChange={setSource}
-            language="prolog"
-            errors={editorErrors}
-            onRun={() => commit(source, queryText)}
-            label="Prolog program"
-          />
-          <div className="flex flex-col gap-2">
-            <label className="flex flex-col gap-1 text-xs">
-              <span className="text-muted-foreground">query (?-)</span>
-              <Input
-                aria-label="query"
-                className="h-8 font-mono text-sm"
-                value={queryText}
-                onChange={(e) => setQueryText(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') commit(source, queryText)
-                }}
-              />
-            </label>
-            <div className="flex flex-wrap gap-1.5">
-              {preset0.queries.map((q) => (
-                <Button
-                  key={q}
-                  aria-label={`query ${q}`}
-                  size="sm"
-                  variant={committed.query === q && committed.source === source ? 'secondary' : 'outline'}
-                  className="h-7 font-mono text-xs"
-                  onClick={() => {
-                    setQueryText(q)
-                    commit(source, q)
-                  }}
-                >
-                  ?- {q}
-                </Button>
-              ))}
-            </div>
-            {run.ok ? (
-              <StatusText
-                tone={
-                  run.states[last].stopped === 'error'
-                    ? 'error'
-                    : run.states[last].stopped === null
-                      ? 'attention'
-                      : undefined
-                }
-              >
-                {run.message}
-                {stale ? ' The program or query has changed: run it again.' : ''}
-              </StatusText>
-            ) : (
-              <StatusText tone="error">{run.message}</StatusText>
-            )}
-            {run.ok && run.full && run.full.solutions.length > 0 && (
-              <div className="text-xs">
-                <div className="mb-1 text-muted-foreground">
-                  solutions of the whole search (run without drawing; {run.full.solutions.length})
-                </div>
-                <ol className="flex flex-col gap-1 font-mono">
-                  {run.full.solutions.slice(0, 20).map((s, i) => (
-                    <li key={i}>
-                      {i + 1}. <SolutionView solution={s} />
-                    </li>
-                  ))}
-                </ol>
-              </div>
-            )}
-            <div className="text-xs">
-              <div className="mb-1 text-muted-foreground">
-                solutions found by step {t} ({solutions.length} of {allSolutions})
-              </div>
-              {solutions.length === 0 ? (
-                <div className="text-muted-foreground">none yet</div>
-              ) : (
-                <ol className="flex flex-col gap-0.5 font-mono">
-                  {solutions.map((s, i) => (
-                    <li key={i}>
-                      <button
-                        type="button"
-                        className={cn('rounded px-1 text-left hover:bg-muted', pins.pinned === s.node && 'bg-muted')}
-                        onClick={() => pins.toggle(s.node)}
-                        onMouseEnter={() => pins.hover(s.node)}
-                        onMouseLeave={() => pins.hover(null)}
-                      >
-                        {i + 1}. {formatSolution(s)}
-                        <span className="ml-2 text-muted-foreground">
-                          (node {s.node}, step {s.step})
-                        </span>
-                      </button>
-                    </li>
-                  ))}
-                </ol>
-              )}
-            </div>
+        <div className="flex w-full flex-col gap-3">
+          <ControlPanel columns={2}>
+            <Select label="program" value={preset} onChange={pickPreset} options={PRESET_OPTIONS} />
+            <NumberField
+              label="steps drawn (large trees draw slowly)"
+              value={values.drawn}
+              onChange={(v) => set({ drawn: v })}
+              min={100}
+              max={50_000}
+              integer
+              ladder={[1200, 5000, 20_000, 40_000]}
+            />
+          </ControlPanel>
+          <div className="w-full">
+            <Player controller={playback} stamp={(p) => `${p} of ${last}`} />
           </div>
         </div>
       }
       readouts={
-        state && {
-          [`step ${t}`]: (
-            <>
-              <Readout label="nodes" value={view.created.size} />
-              <Readout label="choice points" value={state.choices.length} />
-              <Readout label="depth" value={state.depth} />
-              <Readout label="solutions" value={state.solutions.length} />
-              <Readout label="clauses renamed" value={state.renames} />
-            </>
-          ),
-        }
+        step
+          ? [
+              { label: 'step', value: String(t) },
+              { label: 'nodes', value: String(step.nodes) },
+              { label: 'choice points', value: String(step.choicepoints) },
+              { label: 'depth', value: String(step.depth) },
+              { label: 'solutions', value: String(step.answers) },
+              { label: 'inferences', value: String(step.inferences) },
+            ]
+          : []
       }
+      exportFormats={[]}
       caption={
         <>
           Edit the program or the query and press Run (or ⌘↵ in the editor, Enter in the query box); the chips are
-          queries to try. Step 0 is the query. Play or step: each step either resolves the leftmost goal with the next
-          clause whose head unifies with it (the edge label is the clause number; a node shows the first two goals
-          left), runs a built-in such as is, \=, ! or \+, or closes a branch. Green □ nodes are proofs (a solution), red
-          ✗ nodes are failures, dashed ✂ nodes are clauses a cut removed before they were tried, and the ringed node is
-          the one being worked on. Unification makes two terms equal by binding variables (X = tom); a clause&apos;s
-          variables are renamed first (Y_3), so each use is fresh. Backtracking is depth first: after a success or
-          failure Prolog returns to the most recent node with clauses left, which is why the tree grows left to right.
-          Hover a node to see its goal, clause, unifier and bindings; click to pin it (again or Escape to unpin). Large
-          trees draw dots without labels.
+          queries to try. Step 0 is the query. Play or step: each step calls the leftmost goal with the next clause
+          whose head unifies with it (the edge label is the clause number; a node shows the goals left), runs a built-in
+          such as is, \=, ! or \+, or closes a branch. Green □ nodes are proofs (a solution), red ✗ nodes are failures,
+          and the heavy-ringed node is the one made most recently. Unification makes two terms equal by binding
+          variables (X = tom); a clause&apos;s variables are renamed first (_2), so each use is fresh. Backtracking is
+          depth first: after a success or failure Prolog returns to the most recent node with clauses left, which is why
+          the tree grows left to right. Hover a node to see how it was reached; click to pin it (click again to unpin).
+          Large trees draw dots without labels.
         </>
       }
     >
-      <Dashboard>
-        <DashboardRow fit="width" minHeight={80}>
-          <DashboardCell>
-            <div className="font-prose text-[15px] leading-snug">
-              {run.ok && state ? explain(state.event, state, run.program) : 'Fix the program to run the query.'}
+      <div className="grid gap-3 text-left md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <label className="flex flex-col gap-1 text-xs">
+          <span className="text-muted-foreground">Prolog program</span>
+          <textarea
+            aria-label="Prolog program"
+            className="min-h-56 rounded-md border border-border bg-background p-2 font-mono text-xs"
+            spellCheck={false}
+            value={source}
+            onChange={(e) => setSource(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+                e.preventDefault()
+                commit(source, queryText)
+              }
+            }}
+          />
+        </label>
+        <div className="flex flex-col gap-2">
+          <label className="flex flex-col gap-1 text-xs">
+            <span className="text-muted-foreground">query (?-)</span>
+            <input
+              aria-label="query"
+              className="h-8 rounded-md border border-border bg-background px-2 font-mono text-sm"
+              value={queryText}
+              onChange={(e) => setQueryText(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') commit(source, queryText)
+              }}
+            />
+          </label>
+          <div className="flex flex-wrap gap-1.5">
+            <button
+              type="button"
+              className={`${BUTTON} ${stale ? 'bg-primary text-primary-foreground hover:bg-primary/90' : ''}`}
+              onClick={() => commit(source, queryText)}
+            >
+              Run query (⌘↵)
+            </button>
+            {preset0.queries.map((q) => (
+              <button
+                type="button"
+                key={q}
+                aria-label={`query ${q}`}
+                className={`${BUTTON} h-7 font-mono text-xs ${committed.query === q && committed.source === source ? 'bg-muted' : ''}`}
+                onClick={() => {
+                  setQueryText(q)
+                  commit(source, q)
+                }}
+              >
+                ?- {q}
+              </button>
+            ))}
+          </div>
+          {run.ok ? (
+            <span className={`text-xs ${step?.status === 'error' ? 'text-destructive' : ''}`}>
+              {run.message}
+              {stale ? ' The program or query has changed: run it again.' : ''}
+            </span>
+          ) : (
+            <span className="text-xs text-destructive">{run.message}</span>
+          )}
+          {run.ok && run.full && run.full.answers.length > 0 && (
+            <div className="text-xs">
+              <div className="mb-1 text-muted-foreground">
+                solutions of the whole search (run without drawing; {run.full.answers.length})
+              </div>
+              <ol className="flex flex-col gap-1 font-mono">
+                {run.full.answers.slice(0, 20).map((s, i) => (
+                  <li key={i}>
+                    {i + 1}. <SolutionView answer={s} />
+                  </li>
+                ))}
+              </ol>
             </div>
-          </DashboardCell>
-        </DashboardRow>
-        <DashboardRow ratio={2.2}>
-          <DashboardCell>
-            {tree && run.ok ? (
-              <TreeView
-                tree={tree}
-                ariaLabel="SLD search tree"
-                height="fill"
-                hidden={(i) => !view.created.has(i)}
-                nodeLabels={view.labels}
-                nodeTone={(i) => STATUS_TONE[view.status[i]]}
-                shape={view.compact ? 'dot' : (i) => (view.labels[i].length > 2 ? 'box' : 'circle')}
-                nodeState={(i) => (i === current ? 'active' : undefined)}
-                node={(i) => (view.status[i] === 'pruned' ? { dashed: true } : {})}
-                nodeSummary={false}
-                selected={pins.pinned}
-                onSelect={(i) => pins.toggle(i)}
-                onNodeHover={(i) => pins.hover(i)}
-              />
+          )}
+          <div className="text-xs">
+            <div className="mb-1 text-muted-foreground">
+              solutions found by step {t} ({answersSoFar.length} of {allAnswers})
+            </div>
+            {answersSoFar.length === 0 ? (
+              <div className="text-muted-foreground">none yet</div>
             ) : (
-              <StatusText tone="error">No tree: the program did not parse.</StatusText>
+              <ol className="flex flex-col gap-0.5 font-mono">
+                {answersSoFar.map((s, i) => (
+                  <li key={i}>
+                    {i + 1}. <SolutionView answer={s} />
+                  </li>
+                ))}
+              </ol>
             )}
-          </DashboardCell>
-        </DashboardRow>
-        <DashboardRow fit="width">
-          <DashboardCell>
-            {run.ok && focus !== null && nodes[focus] && nodes[focus].created <= t ? (
-              <NodeDetails node={nodes[focus]} run={run} t={t} />
-            ) : (
-              <StatusText>Hover or click a node to see its goal, clause, unifier and bindings.</StatusText>
-            )}
-          </DashboardCell>
-        </DashboardRow>
-      </Dashboard>
-    </Figure>
+          </div>
+        </div>
+      </div>
+      <div className="mt-3 min-h-12 font-prose text-[15px] leading-snug">
+        {run.ok && step ? explain(step, run.db, run.answers, committed.query) : 'Fix the program to run the query.'}
+      </div>
+      <div className="mt-2 w-full">
+        {tree && run.ok ? (
+          <div role="img" aria-label="SLD search tree" className="w-full">
+            <StructureView
+              structure={tree}
+              layout="manual"
+              frame={false}
+              zoomControls={false}
+              onNodeClick={(node) => {
+                const id = Number(node.id.slice(1))
+                setPinned((p) => (p === id ? null : id))
+              }}
+            />
+          </div>
+        ) : (
+          <span className="text-xs text-destructive">No tree: the program or query did not parse.</span>
+        )}
+      </div>
+      <div className="mt-2">
+        {run.ok && focusNode !== undefined && focusStatus !== null ? (
+          <NodeDetails node={focusNode} status={focusStatus} db={run.db} />
+        ) : (
+          <span className="text-xs text-muted-foreground">Click a node to see how it was reached.</span>
+        )}
+      </div>
+    </FigureFrame>
   )
+}
+
+/** The index of a success node's answer: how many success nodes were made before it. */
+function nodesBefore(nodes: readonly TreeNode[], n: TreeNode): number {
+  let k = 0
+  for (const m of nodes) {
+    if (m.id === n.id) return k
+    if (m.kind === 'success') k++
+  }
+  return k
 }

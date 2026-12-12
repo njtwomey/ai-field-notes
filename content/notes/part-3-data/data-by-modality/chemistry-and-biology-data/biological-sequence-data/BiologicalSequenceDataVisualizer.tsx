@@ -1,37 +1,33 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+
+type Mode = 'kmer_explosion' | 'homology_leakage' | 'alignment_substitution'
+
+const MODES: { value: Mode; label: string }[] = [
+  {
+    value: 'kmer_explosion',
+    label: 'k-mer Space: Vocabulary Explosion & Sparsity vs k (DNA vs Protein)',
+  },
+  {
+    value: 'homology_leakage',
+    label: 'Sequence Identity Split: Apparent Test AUC vs Homology Threshold (Rives 2021)',
+  },
+  {
+    value: 'alignment_substitution',
+    label: 'BLOSUM62 Alignment: Score Dynamics vs Sequence Divergence (Henikoff 1992)',
+  },
+]
 
 export function BiologicalSequenceDataVisualizer() {
-  const state = useFigureState({
-    mode: choice<'kmer_explosion' | 'homology_leakage' | 'alignment_substitution'>(
-      [
-        {
-          value: 'kmer_explosion',
-          label: 'k-mer Space: Vocabulary Explosion & Sparsity vs k (DNA vs Protein)',
-        },
-        {
-          value: 'homology_leakage',
-          label: 'Sequence Identity Split: Apparent Test AUC vs Homology Threshold (Rives 2021)',
-        },
-        {
-          value: 'alignment_substitution',
-          label: 'BLOSUM62 Alignment: Score Dynamics vs Sequence Divergence (Henikoff 1992)',
-        },
-      ],
-      'kmer_explosion',
-      { label: 'sequence analysis' },
-    ),
-    param1: slider(1, 6, 3, {
-      step: 1,
-      label: 'k-mer length k / sequence length scale / identity threshold (%)',
-    }),
-    param2: slider(100, 1500, 400, {
-      step: 100,
-      label: 'protein sequence length L / gap open penalty / test homology depth',
-    }),
+  const { values, set } = useParams({
+    mode: 'kmer_explosion' as Mode,
+    param1: 3,
+    param2: 400,
   })
 
-  const { mode, param1, param2 } = state
+  const { mode, param1, param2 } = values
 
   const results = useMemo(() => {
     if (mode === 'kmer_explosion') {
@@ -128,53 +124,86 @@ export function BiologicalSequenceDataVisualizer() {
     }
   }, [mode, param1, param2])
 
-  const axisX = useAxis({ label: results.axisXLabel, range: results.xRange })
-  const axisY = useAxis({ label: results.axisYLabel, range: results.yRange })
+  const t = useTokens()
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name:
+                mode === 'kmer_explosion'
+                  ? 'DNA |Σ|^k Dimension (log10)'
+                  : mode === 'homology_leakage'
+                    ? 'Random Train-Test Split (Homology Leaked AUC %)'
+                    : 'BLOSUM62 Dynamic Alignment Score (%)',
+              x: results.x,
+              y: results.y1,
+              colour: t.tab0,
+              width: 2.5,
+            },
+            {
+              name:
+                mode === 'kmer_explosion'
+                  ? 'Protein |Σ|^k Dimension (log10)'
+                  : mode === 'homology_leakage'
+                    ? 'Cluster Split by Identity (Unleaked AUC %)'
+                    : 'Observed Sequence Identity (%)',
+              x: results.x,
+              y: results.y2,
+              colour: t.tab1,
+              width: 2.0,
+              dash: 'dashed',
+            },
+          ]),
+          points([{ name: 'Evaluated Regimes', x: results.x, y: results.y1, colour: t.tab0, size: 7 }]),
+        ],
+        {
+          figure: fig,
+          title: 'Sequence Modality Characteristics and Generalization Bounds',
+          x: { label: results.axisXLabel, limits: results.xRange },
+          y: { label: results.axisYLabel, limits: results.yRange },
+        },
+      ),
+    [results, mode, t],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Biological Sequences: k-mer Dimensionality, Homology Leakage, and Alignment Dynamics"
-      state={state}
-      hoverReadout={false}
-      readouts={
+      controls={
         <>
-          <Readout label="Sequence Parameter" value={results.stat1} />
-          <Readout label="Scale / Baseline" value={results.stat2} />
-          <Readout label="Target Metric" value={results.stat3} />
-          <Readout label="Biological Insight" value={results.insight} />
+          <Select label="sequence analysis" value={mode} options={MODES} onChange={(v) => set({ mode: v })} />
+          <NumberField
+            label="k-mer length k / sequence length scale / identity threshold (%)"
+            value={param1}
+            onChange={(v) => set({ param1: v })}
+            min={1}
+            max={6}
+            step={1}
+            integer
+          />
+          <NumberField
+            label="protein sequence length L / gap open penalty / test homology depth"
+            value={param2}
+            onChange={(v) => set({ param2: v })}
+            min={100}
+            max={1500}
+            step={100}
+            integer
+          />
         </>
       }
+      readouts={[
+        { label: 'Sequence Parameter', value: results.stat1 },
+        { label: 'Scale / Baseline', value: results.stat2 },
+        { label: 'Target Metric', value: results.stat3 },
+        { label: 'Biological Insight', value: results.insight },
+      ]}
     >
-      <Plot x={axisX} y={axisY} title="Sequence Modality Characteristics and Generalization Bounds">
-        <Curve
-          name={
-            mode === 'kmer_explosion'
-              ? 'DNA |Σ|^k Dimension (log10)'
-              : mode === 'homology_leakage'
-                ? 'Random Train-Test Split (Homology Leaked AUC %)'
-                : 'BLOSUM62 Dynamic Alignment Score (%)'
-          }
-          x={results.x}
-          y={results.y1}
-          slot={0}
-          width={2.5}
-        />
-        <Curve
-          name={
-            mode === 'kmer_explosion'
-              ? 'Protein |Σ|^k Dimension (log10)'
-              : mode === 'homology_leakage'
-                ? 'Cluster Split by Identity (Unleaked AUC %)'
-                : 'Observed Sequence Identity (%)'
-          }
-          x={results.x}
-          y={results.y2}
-          slot={1}
-          dashed
-          width={2.0}
-        />
-        <Points name="Evaluated Regimes" x={results.x} y={results.y1} slot={0} size={7} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

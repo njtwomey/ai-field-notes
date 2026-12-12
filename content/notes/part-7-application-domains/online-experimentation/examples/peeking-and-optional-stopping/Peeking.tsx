@@ -1,26 +1,20 @@
-import { useMemo } from 'react'
-import {
-  choice,
-  Curve,
-  Figure,
-  formatNumber,
-  int,
-  Plot,
-  Readout,
-  seriesLayers,
-  type SeriesSpec,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, type Curve } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { Choice, FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
 import { BOUNDARIES } from './boundaries'
-import { normal, stream } from 'aifn-compute/foundation/random'
-import { normalQuantile } from 'aifn-compute/numerics/special'
+import { Generator, keyFromPath } from 'omai-engine/random'
+import { ndtri } from 'omai-engine/numerics/special'
+import { item } from 'omai-engine/tensor'
+import { fitRange, THIN, useHeldRange } from '../../_shared/figure-helpers'
 
 type Design = 'naive' | 'pocock' | 'obf'
+type Alpha = '0.01' | '0.05' | '0.1'
 
 const EXPERIMENTS = 2000
 const Y = 5
-const ALPHAS = [
+const ALPHAS: { value: Alpha; label: string }[] = [
   { value: '0.01', label: '0.01' },
   { value: '0.05', label: '0.05' },
   { value: '0.1', label: '0.10' },
@@ -33,7 +27,7 @@ const DESIGNS: { value: Design; label: string }[] = [
 
 /** The critical value for |Z| at look j of K. */
 function boundary(design: Design, alpha: string, K: number, j: number): number {
-  const z = normalQuantile(1 - Number(alpha) / 2)
+  const z = item(ndtri(1 - Number(alpha) / 2))
   if (design === 'naive' || K === 1) return z
   const table = BOUNDARIES[alpha]
   return design === 'pocock' ? table.pocock[K - 1] : table.obf[K - 1] * Math.sqrt(K / j)
@@ -45,40 +39,41 @@ function boundary(design: Design, alpha: string, K: number, j: number): number {
  * false-positive rate. Group-sequential boundaries widen the threshold so that the overall rate stays at α.
  */
 export function Peeking() {
-  const state = useFigureState({
-    looks: int(10, { min: 1, max: 100, step: 1, label: 'looks K' }),
-    alpha: choice(ALPHAS, '0.05', { label: 'α' }),
-    design: choice<Design>(DESIGNS, 'naive', { label: 'stopping rule' }),
-    drawn: int(40, { min: 1, max: 50, step: 1, label: 'paths', format: (v) => String(v) }),
-    seed: int(1, { min: 1, max: 20, step: 1, label: 'seed' }),
+  const t = useTokens()
+  const { values, set } = useParams({
+    looks: 10,
+    alpha: '0.05' as Alpha,
+    design: 'naive' as Design,
+    drawn: 40,
+    seed: 1,
   })
-  const K = state.looks
+  const { looks: K, alpha, design, drawn, seed } = values
 
   // Z_j = S_j / √j, where S_j sums j independent N(0, 1) batch statistics: equal information per look.
   const paths = useMemo(() => {
-    const g = stream(state.seed * 1000 + K)
+    const g = new Generator(keyFromPath(0, seed * 1000 + K))
     return Array.from({ length: EXPERIMENTS }, () => {
       let s = 0
       return Array.from({ length: K }, (_, i) => {
-        s += normal(g)
+        s += item(g.normal([]))
         return s / Math.sqrt(i + 1)
       })
     })
-  }, [K, state.seed])
+  }, [K, seed])
 
   const r = useMemo(() => {
-    const bounds = Array.from({ length: K }, (_, i) => boundary(state.design, state.alpha, K, i + 1))
+    const bounds = Array.from({ length: K }, (_, i) => boundary(design, alpha, K, i + 1))
     const firstCross = paths.map((z) => z.findIndex((v, i) => Math.abs(v) >= bounds[i]))
     const cumulative = bounds.map((_, j) => firstCross.filter((c) => c >= 0 && c <= j).length / EXPERIMENTS)
     return { bounds, firstCross, cumulative }
-  }, [paths, state.design, state.alpha, K])
+  }, [paths, design, alpha, K])
 
   // The first experiments of the simulated 2000 are drawn, so the count changes only the picture, never the rate.
   // Paths stop at the look where they cross. Each group is one series, with paths separated by NaN breaks.
   const drawnPaths = useMemo(() => {
     const kept = { x: [] as number[], y: [] as number[] }
     const crossed = { x: [] as number[], y: [] as number[] }
-    paths.slice(0, state.drawn).forEach((z, e) => {
+    paths.slice(0, drawn).forEach((z, e) => {
       const hit = r.firstCross[e] >= 0
       const stop = hit ? r.firstCross[e] : K - 1
       const target = hit ? crossed : kept
@@ -87,76 +82,112 @@ export function Peeking() {
       target.y.push(0, ...z.slice(0, stop + 1), NaN)
     })
     return { kept, crossed }
-  }, [paths, r.firstCross, state.drawn, K])
-  const lookAxis = Array.from({ length: K }, (_, i) => i + 1)
-  const edge = (sign: number) => r.bounds.map((b) => sign * Math.min(b, Y + 1))
-  const many = state.drawn > 1
-  const pathSeries = [
-    { name: 'ran to the end', x: drawnPaths.kept.x, y: drawnPaths.kept.y, slot: 0, thin: many },
-    {
-      name: 'stopped: false positive',
-      x: drawnPaths.crossed.x,
-      y: drawnPaths.crossed.y,
-      slot: 1,
-      thin: many,
-    },
-    {
-      name: 'boundary',
-      x: [...lookAxis, NaN, ...lookAxis],
-      y: [...edge(1), NaN, ...edge(-1)],
-      slot: 2,
-      dashed: true,
-    },
-  ] as const
+  }, [paths, r.firstCross, drawn, K])
 
-  const exactNaive = BOUNDARIES[state.alpha].naive
-  const rateSeries: SeriesSpec[] = [
-    { name: 'simulated', type: 'line', x: lookAxis, y: r.cumulative, slot: 1 },
-    ...(state.design === 'naive'
-      ? [{ name: 'exact', type: 'line' as const, x: lookAxis, y: exactNaive.slice(0, K), slot: 0, dashed: true }]
-      : []),
-    {
-      name: 'α',
-      type: 'line',
-      x: [1, Math.max(K, 2)],
-      y: [Number(state.alpha), Number(state.alpha)],
-      slot: 2,
-      dashed: true,
-    },
-  ]
-
+  const lookAxis = useMemo(() => Array.from({ length: K }, (_, i) => i + 1), [K])
+  const exactNaive = BOUNDARIES[alpha].naive
   const final = r.cumulative[K - 1]
-  const exact = state.design === 'naive' ? exactNaive[K - 1] : Number(state.alpha)
+  const exact = design === 'naive' ? exactNaive[K - 1] : Number(alpha)
 
-  const xAxis = useAxis({ label: 'look', range: [0, K] })
-  const yAxis = useAxis({ label: 'z-statistic', range: [-Y, Y] })
-  const xAxis2 = useAxis({ label: 'look', hold: 'union' })
-  const yAxis2 = useAxis({ label: 'P(false positive by this look)', range: [0, undefined], hold: 'union' })
+  const buildPaths = useCallback(
+    (fig: Figure) => {
+      const many = drawn > 1
+      const edge = (sign: number) => r.bounds.map((b) => sign * Math.min(b, Y + 1))
+      const thin = many ? THIN : { width: 2 }
+      return cartesian(
+        [
+          lines([
+            { name: 'ran to the end', x: drawnPaths.kept.x, y: drawnPaths.kept.y, colour: t.tab0, ...thin },
+            {
+              name: 'stopped: false positive',
+              x: drawnPaths.crossed.x,
+              y: drawnPaths.crossed.y,
+              colour: t.tab1,
+              ...thin,
+            },
+            {
+              name: 'boundary',
+              x: [...lookAxis, NaN, ...lookAxis],
+              y: [...edge(1), NaN, ...edge(-1)],
+              colour: t.tab2,
+              dash: 'dashed',
+              width: 2,
+            },
+          ]),
+        ],
+        { figure: fig, x: { label: 'look', limits: [0, K] }, y: { label: 'z-statistic', limits: [-Y, Y] } },
+      )
+    },
+    [drawn, r.bounds, drawnPaths, lookAxis, K, t],
+  )
+
+  const rateX = useHeldRange(fitRange([1, Math.max(K, 2)]))
+  const rateY = useHeldRange(fitRange([...r.cumulative, Number(alpha)], { zero: true }))
+  const buildRate = useCallback(
+    (fig: Figure) => {
+      const curves: Curve[] = [{ name: 'simulated', x: lookAxis, y: r.cumulative, colour: t.tab1, width: 2 }]
+      if (design === 'naive')
+        curves.push({ name: 'exact', x: lookAxis, y: exactNaive.slice(0, K), colour: t.tab0, dash: 'dashed', width: 2 })
+      curves.push({
+        name: 'α',
+        x: [1, Math.max(K, 2)],
+        y: [Number(alpha), Number(alpha)],
+        colour: t.tab2,
+        dash: 'dashed',
+        width: 2,
+      })
+      return cartesian([lines(curves)], {
+        figure: fig,
+        x: { label: 'look', limits: rateX },
+        y: { label: 'P(false positive by this look)', limits: rateY },
+      })
+    },
+    [lookAxis, r.cumulative, design, exactNaive, K, alpha, rateX, rateY, t],
+  )
+
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Peeking at an A/A test"
-      state={state}
       caption="Each light line is one A/A experiment: both arms are identical, so any significant result is a false positive. The z-statistic is recomputed after each of K equal batches, and the experiment stops at the first look where it crosses the boundary; stopped experiments are drawn in the second colour. The lines are the first of 2000 simulated experiments, and the paths slider sets how many are drawn, not how many are simulated. With the fixed-sample threshold at every look, the chance of stopping somewhere grows with K, far above α. Pocock's boundary raises the threshold equally at every look; O'Brien–Fleming's starts very high and falls to about the fixed-sample value at the end. Both hold the overall false-positive rate at α."
-
-      readouts={
+      controls={
         <>
-          <Readout label="false-positive rate (simulated)" value={formatNumber(final)} />
-          <Readout label={state.design === 'naive' ? 'exact' : 'designed'} value={formatNumber(exact)} />
-          <Readout label="threshold at first look" value={formatNumber(r.bounds[0])} />
-          <Readout label="threshold at last look" value={formatNumber(r.bounds[K - 1])} />
+          <NumberField
+            label="looks K"
+            value={K}
+            onChange={(v) => set({ looks: v })}
+            min={1}
+            max={100}
+            step={1}
+            integer
+          />
+          <Choice label="α" value={alpha} options={ALPHAS} onChange={(v) => set({ alpha: v })} />
+          <Select label="stopping rule" value={design} options={DESIGNS} onChange={(v) => set({ design: v })} />
+          <NumberField
+            label="paths"
+            value={drawn}
+            onChange={(v) => set({ drawn: v })}
+            min={1}
+            max={50}
+            step={1}
+            integer
+            format={(v) => String(v)}
+          />
+          <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={1} max={20} step={1} integer />
         </>
       }
+      readouts={[
+        { label: 'false-positive rate (simulated)', value: formatNumber(final) },
+        { label: design === 'naive' ? 'exact' : 'designed', value: formatNumber(exact) },
+        { label: 'threshold at first look', value: formatNumber(r.bounds[0]) },
+        { label: 'threshold at last look', value: formatNumber(r.bounds[K - 1]) },
+      ]}
     >
       <div className="grid gap-4 md:grid-cols-2">
-        <Plot x={xAxis} y={yAxis} height={320}>
-          <Curve {...pathSeries[0]} />
-          <Curve {...pathSeries[1]} />
-          <Curve {...pathSeries[2]} />
-        </Plot>
-        <Plot x={xAxis2} y={yAxis2} height={320}>
-          {seriesLayers(rateSeries)}
-        </Plot>
+        <ResponsiveChart aspect={360 / 320} build={buildPaths} />
+        <ResponsiveChart aspect={360 / 320} build={buildRate} />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

@@ -2,27 +2,226 @@
 title: 'Optimisers and schedules for transformers'
 kind: technique
 summary: 'The usual recipe for training transformers: AdamW with $\beta_2 \approx 0.95$ and decoupled weight decay, linear warmup, then cosine or warmup-stable-decay schedules, batch-size ramps, and matrix optimisers such as Muon; what each choice stabilises or speeds up.'
-tags: [transformer, training, optimisation]
-aliases: ['warmup-stable-decay', 'WSD schedule', 'batch-size warmup']
+tags: [transformer, training, optimisation, worked-example]
+aliases: ['warmup-stable-decay', 'WSD schedule', 'batch-size warmup', 'batch-size ramp', 'cosine learning-rate decay for transformers', 'Muon optimiser']
 requires: [adam, learning-rate-schedules]
-related: [shampoo-and-muon, training-stability-at-scale, maximal-update-parameterisation, language-model-pretraining]
-references: []
-status: stub
-updated: 2026-10-17
+related: [shampoo-and-muon, training-stability-at-scale, maximal-update-parameterisation, language-model-pretraining, gradient-clipping, transformer-parameter-and-flop-accounting, memory-footprint-of-training]
+references: [loshchilov2019, brown2020, touvron2023, grattafiori2024, hu2024minicpm, hagele2024, mccandlish2018, smith2018batch, jordan2024muon, liu2025muon]
+status: draft
+updated: 2026-12-05
 ---
 
+import { ScheduleRace } from './ScheduleRace'
+
 <Definition>
-To be written.
+Large transformers are trained with a narrow, widely shared recipe. The optimiser is <Gloss name="adamw" /> with
+$\beta_1 = 0.9$, a short second-moment memory $\beta_2 = 0.95$, <Gloss name="weight-decay">weight decay</Gloss>
+$\lambda = 0.1$ decoupled from the gradient, and gradients clipped to norm 1. The <Gloss name="learning-rate" /> warms
+up linearly over the first few thousand steps and then decays, either by a cosine to about 10% of its peak or by
+**warmup-stable-decay** (<Gloss name="wsd" />), which holds the peak and decays only over a final cooldown. The batch
+size often grows during the run. **Muon** replaces Adam for the hidden weight matrices by orthogonalising each matrix's
+momentum.
 </Definition>
 
 ## Problem
 
+A <NoteLink to="language-model-pretraining">language-model pretraining</NoteLink> run takes one pass over trillions of
+tokens, so its hyperparameters cannot be tuned on the run itself. The optimiser has to make fast progress at a high
+learning rate while three things threaten it.
+
+- **Sudden changes in gradient scale.** The gradient norm of a transformer can jump by an order of magnitude within a
+  few steps, at the start of training and before <NoteLink to="training-stability-at-scale">loss spikes</NoteLink>. Adam
+  divides by a running estimate of the gradient's second moment. If that estimate lags, a large gradient passes through
+  nearly unscaled and the update is too large.
+- **Noise left in the weights.** At a constant learning rate, stochastic gradients keep the weights moving around a
+  minimum at a distance that grows with the rate (see <NoteLink to="learning-rate-schedules">the noise
+  floor</NoteLink>). The loss drops only when the rate falls.
+- **An unknown length.** The best decay depends on how long the run lasts. A run that is extended, or stopped early,
+  ends at the wrong learning rate.
+
+The recipe answers each threat with one setting: a short $\beta_2$, a decay at the end, and a schedule whose decay can
+be started at any time.
+
 ## Mechanism
+
+### AdamW with a short second-moment memory
+
+For a parameter vector $\thetavec \in \reals^p$ with stochastic gradient $\gvec_t$ at step $t$,
+<NoteLink to="adam">Adam</NoteLink> keeps exponential averages of the gradient and of its element-wise square. AdamW
+applies weight decay directly to the weights instead of adding $\lambda \thetavec$ to the gradient
+<Cite id="loshchilov2019" />:
+
+$$
+\begin{aligned}
+\mvec_t &= \beta_1 \mvec_{t-1} + (1 - \beta_1) \gvec_t, \\
+\vvec_t &= \beta_2 \vvec_{t-1} + (1 - \beta_2) \gvec_t^2, \\
+\thetavec_t &= \thetavec_{t-1}
+  - \eta_t \paren{\frac{\hat\mvec_t}{\sqrt{\hat\vvec_t} + \epsilon} + \lambda \thetavec_{t-1}} .
+\end{aligned}
+$$
+
+Here $\eta_t$ is the learning rate at step $t$, $\hat\mvec_t = \mvec_t/(1 - \beta_1^t)$ and
+$\hat\vvec_t = \vvec_t/(1 - \beta_2^t)$ correct the averages for their zero start, and the square, root and division act
+element by element. Decoupling matters because Adam rescales the gradient. Decay added to the gradient would be divided
+by $\sqrt{\hat\vvec_t}$ too, so weights with large gradients would barely decay. In AdamW every weight shrinks by the
+same fraction $\eta_t \lambda$ per step.
+
+The average $\vvec_t$ remembers about $1/(1 - \beta_2)$ steps: 1000 for Adam's default $\beta_2 = 0.999$, 20 for
+$\beta_2 = 0.95$. Suppose one coordinate's gradient has been 1 for a long time, so $m = v = 1$ and the update is 1, and
+the next gradient is 10. With $\beta_1 = 0.9$, $m = 0.9 + 1 = 1.9$. With $\beta_2 = 0.999$, $v = 0.999 + 0.1 = 1.099$
+and the update is $1.9/\sqrt{1.099} = 1.81$. With $\beta_2 = 0.95$, $v = 0.95 + 5 = 5.95$ and the update is
+$1.9/\sqrt{5.95} = 0.78$. The short memory turns a sudden gradient into a smaller step instead of a larger one.
+<Gloss name="gpt-3" /> used $\beta_2 = 0.95$, $\epsilon = 10^{-8}$, weight decay 0.1 and clipping at global norm 1
+<Cite id="brown2020" />. Llama 2 used the same with $\epsilon = 10^{-5}$ <Cite id="touvron2023" />.
+
+### Warmup, then decay
+
+At step 1 Adam's second-moment estimate rests on a single gradient, and the first updates move every weight by about
+$\eta$ regardless of how informative the gradient is. A linear **warmup** raises the rate from 0 to its peak
+$\eta_{\max}$ over $T_w$ steps while the estimates settle (see <NoteLink to="learning-rate-schedules" />). GPT-3 warmed
+up over its first 375 million tokens <Cite id="brown2020" />, Llama 2 over 2000 steps <Cite id="touvron2023" />.
+
+After the warmup, the **cosine** schedule decays the rate to a floor $\eta_{\min}$ at the last step $T$:
+
+$$
+\eta_t = \eta_{\min} + \tfrac{1}{2} \paren{\eta_{\max} - \eta_{\min}} \paren{1 + \cos \frac{\pi (t - T_w)}{T - T_w}},
+\qquad T_w \le t \le T .
+$$
+
+GPT-3 and Llama 2 decayed to $\eta_{\min} = 0.1\, \eta_{\max}$ <Cite id="brown2020" /> <Cite id="touvron2023" />. The
+cosine starts to fall as soon as the warmup ends and spends the second half of its decay below 55% of the peak. Its
+shape is fixed by $T$, so a run cannot be extended without a new decay.
+
+### Warmup-stable-decay
+
+Warmup-stable-decay holds the peak and decays only over a final cooldown of $T_c$ steps <Cite id="hu2024minicpm" />:
+
+$$
+\eta_t =
+\begin{cases}
+\eta_{\max}\, t / T_w, & t < T_w, \\
+\eta_{\max}, & T_w \le t < T - T_c, \\
+\eta_{\max} \paren{1 - \sqrt{(t - T + T_c)/T_c}}, & T - T_c \le t \le T .
+\end{cases}
+$$
+
+The cooldown shown, $1 - \sqrt{\cdot}$, falls fast at first and slowly at the end; a linear cooldown is the other common
+choice. Hägele et al. compared the two schedules on language models <Cite id="hagele2024" />. A cooldown over 10 to 20%
+of the steps matched cosine's final loss, longer cooldowns gave little more, and the $1 - \sqrt{\cdot}$ shape beat the
+linear one. The stable phase does not depend on $T$, so one long run at the peak rate yields a model at every
+intermediate length: branch off a cooldown from any checkpoint. Scaling-law studies that need many run lengths then cost
+one run plus the cooldowns.
+
+### Batch-size ramps
+
+The gradient of a small batch is noisy, and averaging more examples helps only while the noise dominates the signal.
+McCandlish et al. predict the largest useful batch, the critical batch size, from the ratio of the gradient's variance
+to its squared norm; it grows as the loss falls <Cite id="mccandlish2018" />. Early in training a small batch makes the
+same progress per step as a large one with fewer tokens. GPT-3 raised its batch linearly from 32 thousand tokens to its
+full size over the first 4 to 12 billion tokens <Cite id="brown2020" />. Llama 3 405B doubled its batch from 4 million
+to 8 million tokens after 252 million tokens, and to 16 million after 2.87 trillion <Cite id="grattafiori2024" />.
+Raising the batch and lowering the learning rate both reduce the noise of an update, and Smith et al. showed that the
+first can replace the second <Cite id="smith2018batch" />.
+
+### Muon for hidden matrices
+
+Adam treats a weight matrix $\Wmat \in \reals^{A \times B}$ as $AB$ separate numbers. Muon treats it as a matrix
+<Cite id="jordan2024muon" />. It keeps one momentum matrix and replaces it by the nearest semi-orthogonal matrix, the
+one with the same singular vectors and every singular value set to 1:
+
+$$
+\begin{aligned}
+\Mmat_t &= \mu \Mmat_{t-1} + \Gmat_t, \\
+\Wmat_t &= \Wmat_{t-1} - \eta_t\, \operatorname{orth}(\Mmat_t), \\
+\operatorname{orth}(\Umat \Sigmab \Vmat^\tr) &= \Umat \Vmat^\tr ,
+\end{aligned}
+$$
+
+where $\Gmat_t$ is the gradient, $\mu$ the momentum coefficient and $\Umat \Sigmab \Vmat^\tr$ a singular value
+decomposition. The momentum of a transformer's weight matrix is dominated by a few directions. Orthogonalising gives
+every direction of the update the same size, so rare directions move as fast as common ones. Muon computes
+$\operatorname{orth}$ without a decomposition: it scales $\Xmat_0 = \Mmat_t/\norm{\Mmat_t}_F$ and applies five steps of
+$\Xmat \leftarrow a \Xmat + b (\Xmat \Xmat^\tr) \Xmat + c (\Xmat \Xmat^\tr)^2 \Xmat$ with
+$(a, b, c) = (3.4445, -4.7750, 2.0315)$, which push every singular value towards 1 <Cite id="jordan2024muon" />.
+
+Muon applies only to the hidden two-dimensional matrices. Embeddings, the output head and the normalisation gains stay
+on AdamW. It set training-speed records on a small GPT benchmark, 1.35 times faster than AdamW
+<Cite id="jordan2024muon" />. Liu et al. added weight decay and scaled each matrix's update by $0.2 \sqrt{\max(A, B)}$,
+so that its root-mean-square size matches AdamW's and AdamW's learning rate and decay carry over
+<Cite id="liu2025muon" />. With these changes Muon reached AdamW's loss with about half the training compute, and they
+trained a mixture-of-experts model with 16 billion parameters on 5.7 trillion tokens with it.
 
 ## Worked example
 
+<ScheduleRace />
+
+The figure trains a one-block transformer of width 16 to predict the next character of a small text, 240 steps at a peak
+rate $\eta_{\max} = 0.03$ with $T_w = 20$ warmup steps. The cosine schedule decays to $0.003$. WSD uses a
+$1 - \sqrt{\cdot}$ cooldown over the last 20% of the steps, $T_c = 48$.
+
+1. **The middle of the run.** At step 120 the cosine is $\tfrac{100}{220} = 0.45$ of the way through its decay, so its
+   factor is $\tfrac{1}{2}(1 + \cos 0.45\pi) = 0.57$ and its rate is $0.003 + 0.027 \times 0.57 = 0.0184$. WSD is at the
+   peak, $0.03$.
+2. **The start of the cooldown.** At step 192 the cosine has fallen to $0.0060$. WSD is still at $0.03$, five times
+   higher, and starts its cooldown.
+3. **Halfway through the cooldown.** At step 216, $t - T + T_c = 24$ and WSD's rate is
+   $0.03 (1 - \sqrt{24/48}) = 0.0088$. A linear cooldown would be at $0.015$. The $1 - \sqrt{\cdot}$ shape spends more
+   of the cooldown at small rates.
+4. **Total movement.** The sum of the rates over the 240 steps is 3.93 for the cosine, 5.94 for WSD and 6.89 for a
+   constant rate. WSD lets the weights travel 51% farther than the cosine.
+5. **The loss.** On three seeds the final held-out loss, in nats per character, was:
+
+| seed | cosine | WSD   | constant |
+| ---- | ------ | ----- | -------- |
+| 1    | 2.314  | 2.237 | 2.262    |
+| 2    | 2.319  | 2.217 | 2.228    |
+| 3    | 2.180  | 2.113 | 2.122    |
+
+At step 190, before the cooldown, WSD and the constant rate have the same loss: 2.328 for seed 2 and 2.170 for seed 3.
+The cooldown then lowers WSD's loss by a further 0.11 and 0.06 nats, below the constant rate. The cosine, which has been
+at small rates since the middle of the run, ends about 0.08 nats above WSD. In this short run the model is still
+learning fast at the peak rate, so the cosine's early decay costs progress. In long language-model runs the two
+schedules end level when the cooldown covers 10 to 20% of the steps <Cite id="hagele2024" />. The advantage of WSD at
+scale is that its length need not be fixed in advance.
+
 ## Cost
+
+AdamW stores two numbers per parameter, $\mvec$ and $\vvec$. In fp32 that is 8 bytes per parameter on top of the weights
+and gradients, the largest part of the optimiser's memory (see <NoteLink to="memory-footprint-of-training">memory
+footprint of training</NoteLink>). Its arithmetic is a few element-wise operations per parameter, negligible next to the
+$6N$ <Gloss name="flop" plural /> per token of the forward and backward passes (see
+<NoteLink to="transformer-parameter-and-flop-accounting" />). Schedules cost nothing. A WSD run that branches cooldowns
+of 10 to 20% from one long run costs that fraction extra per branch, against a full run per length with cosine.
+
+Muon keeps one momentum matrix, half the state of Adam. Each Newton–Schulz step costs a few matrix products of the size
+of the weight matrix, once per optimiser step rather than once per token. Jordan et al. bound the extra FLOPs at about
+0.7% of training for their GPT benchmark and 0.5% for the shape of a 405-billion-parameter model
+<Cite id="jordan2024muon" />. In sharded training the orthogonalisation needs each full matrix on one device, which adds
+communication.
 
 ## Trade-offs
 
+| Choice                  | Gains                                              | Costs                                                      |
+| ----------------------- | -------------------------------------------------- | ---------------------------------------------------------- |
+| $\beta_2 = 0.95$        | reacts to gradient jumps within about 20 steps     | noisier second-moment estimate                             |
+| decoupled weight decay  | the same shrinkage for every weight                | one more hyperparameter that interacts with $\eta$         |
+| cosine decay            | one setting, well tested                           | the run length is fixed in advance                         |
+| WSD                     | any length from one run; cheap scaling studies     | a cooldown length and shape to choose                      |
+| batch-size ramp         | fewer tokens spent while the loss is high          | the learning rate may need retuning at each change         |
+| Muon on hidden matrices | about twice the compute efficiency in reported runs | two optimisers to tune; extra communication when sharded |
+
 ## Pitfalls
+
+- **Extending a cosine run.** A cosine run that ends at 10% of the peak cannot continue at a useful rate. Raising the
+  rate again causes a jump in loss; WSD avoids the problem by keeping the decay for the end.
+- **Comparing schedules at a horizon they were not set for.** A cosine evaluated before its last step has not finished
+  its decay, so it looks worse than it is. Compare each schedule at the step its decay ends.
+- **Coupled decay with Adam.** Weight decay added to the gradient (the $L_2$ penalty) is rescaled by Adam and does not
+  shrink weights with large gradients. Use AdamW's decoupled form.
+- **The same rate across widths.** The best peak rate falls as the model widens under the usual parameterisation.
+  <NoteLink to="maximal-update-parameterisation">Maximal update parameterisation</NoteLink> makes it transfer.
+- **Muon on every parameter.** Orthogonalising an embedding or output matrix ignores that its rows are separate tokens
+  with very different frequencies. Keep those, and every vector parameter, on AdamW.
+- **Warmup that is too short.** With $\beta_2 = 0.95$ the second-moment estimate settles within tens of steps, but large
+  models still diverge when the peak arrives before the weights have left their initial scale (see
+  <NoteLink to="training-stability-at-scale" />).

@@ -1,21 +1,15 @@
 /**
  * Showcase: FOIL. Background facts (a family tree), positive and negative examples of a target relation (clickable
- * cells), and aifn's `foilSteps` traced step by step: the clause growing literal by literal, every candidate literal
- * with its FOIL gain, the examples the clause covers, and the learned program, which the Prolog engine of
- * `aifn/logic/resolution` then runs.
+ * cells), and omai-engine's `foilAlgorithm` stepped: the clause growing literal by literal, the best candidate literals
+ * with their FOIL gain, the examples the clause covers (found by running it with the engine's Prolog, `solve`), and
+ * the learned program, which the Prolog engine then runs on a query.
  */
-import { useMemo, useState } from 'react'
-import { fromEdges } from 'aifn-compute/graph'
-import { trace } from 'aifn-compute/foundation/trace'
-import { foilProblem, foilSteps, type FoilCandidate, type FoilState } from 'aifn-compute/logic/induction'
-import { solveQuery } from 'aifn-compute/logic/resolution'
-import { Button, Player, Select, StatusText } from 'aifn-render/controls'
-import { seriesColor, useTheme } from 'aifn-render/design'
-import { Dashboard, DashboardCell, DashboardRow, Figure } from 'aifn-render/layout'
-import { Input } from 'aifn-render/ui/input'
-import { cn } from 'aifn-render/lib/utils'
-import { GraphView } from '@lab/views'
-import { Readout } from 'aifn-render/viz'
+import { useEffect, useMemo, useState } from 'react'
+import { clauseToString, solve } from 'omai-engine/logic'
+import { foilAlgorithm, foilClause, type FoilCandidate, type FoilLiteral } from 'omai-engine/logic/ilp'
+import { structure, type StructureEdge, type StructureNode } from 'omai-engine/scene'
+import { iterate } from 'omai-engine/trace'
+import { FigureFrame, Player, Select, StructureView, usePlayback, useTokens } from 'omai-render/react'
 
 type Task = {
   label: string
@@ -80,6 +74,7 @@ const TASKS = {
   },
 } satisfies Record<string, Task>
 type TaskName = keyof typeof TASKS
+const TASK_OPTIONS = (Object.keys(TASKS) as TaskName[]).map((value) => ({ value, label: TASKS[value].label }))
 
 type Label = '+' | '-' | '·'
 const NEXT: Record<Label, Label> = { '+': '-', '-': '·', '·': '+' }
@@ -89,42 +84,59 @@ const backgroundOf = (task: Task) =>
     '\n',
   )
 
+/** The pairs (A, B) a query over A and B proves, as "a,b" keys (the engine's Prolog). */
+function provedPairs(program: string, query: string): Set<string> {
+  const r = solve(program, query, { maxSteps: 200_000 })
+  const name = (t: unknown) => (t as { name?: string } | undefined)?.name ?? ''
+  return new Set(r.answers.map((a) => `${name(a.bindings['A'])},${name(a.bindings['B'])}`))
+}
+
 /** The default labels: the true relation positive, every other pair negative (the closed world). */
 function defaultLabels(task: Task): Record<string, Label> {
-  const truth = new Set(
-    solveQuery(`${backgroundOf(task)}\n${task.truth}`, 'target(A, B)').solutions.map((s) =>
-      s.bindings.map((b) => (b.value.kind === 'atom' ? b.value.name : '')).join(','),
-    ),
-  )
+  const truth = provedPairs(`${backgroundOf(task)}\n${task.truth}`, 'target(A, B)')
   const out: Record<string, Label> = {}
   for (const x of task.people) for (const y of task.people) out[`${x},${y}`] = truth.has(`${x},${y}`) ? '+' : '-'
   return out
 }
 
+const letter = (i: number) => (i < 26 ? String.fromCharCode(65 + i) : `V${i}`)
+const literalText = (l: FoilLiteral) => `${l.negated ? '\\+' : ''}${l.predicate}(${l.args.map(letter).join(', ')})`
 const fmtGain = (g: number) => (Number.isFinite(g) ? g.toFixed(2) : '−∞')
 
-function explain(s: FoilState): string {
-  const e = s.event
-  switch (e.kind) {
+/** One FOIL step, copied out of the engine's state (which the algorithm updates in place). */
+type Step = {
+  t: number
+  status: 'running' | 'done' | 'stuck'
+  kind: 'start' | 'literal' | 'clause' | 'stuck'
+  clauses: (readonly FoilLiteral[])[]
+  body: readonly FoilLiteral[]
+  positiveTuples: number
+  negativeTuples: number
+  uncovered: number
+  best: readonly FoilCandidate[]
+}
+
+function explain(s: Step, target: string, covered: { pos: number; neg: number }): string {
+  const clause = (body: readonly FoilLiteral[]) => clauseToString(foilClause(target, 2, body))
+  switch (s.kind) {
     case 'start':
-      return `Step 0: the first clause is ${s.currentText} with an empty body: it covers every positive and every negative example. FOIL now adds literals, one per step, until no negative is covered.`
-    case 'literal':
-      return `Step ${s.t}: add ${e.chosen.text}, the literal of highest FOIL gain (${fmtGain(e.chosen.gain)}): the clause now covers ${s.coveredPositives.length} positive and ${s.coveredNegatives.length} negative examples${s.coveredNegatives.length === 0 ? ', none negative, so it is finished' : ''}.`
+      return `Step 0: the first clause is ${clause([])} with an empty body: it covers every positive and every negative example. FOIL now adds literals, one per step, until no negative is covered.`
+    case 'literal': {
+      const chosen = s.body[s.body.length - 1]
+      return `Step ${s.t}: add ${chosen ? literalText(chosen) : ''}, the literal of highest FOIL gain (${fmtGain(s.best[0]?.gain ?? Number.NaN)}): the clause now covers ${covered.pos} positive and ${covered.neg} negative examples${s.negativeTuples === 0 ? ', none negative, so it is finished' : ''}.`
+    }
     case 'clause':
-      return `Step ${s.t}: learned ${e.clause.text}${e.clause.removed.length ? ` (simplified from ${e.clause.grown}: ${e.clause.removed.join(', ')} was not needed)` : ''}. It covers ${e.clause.newlyCovered.length} more positive example${e.clause.newlyCovered.length === 1 ? '' : 's'}; ${s.uncovered.length ? `${s.uncovered.length} remain, so FOIL starts a new clause.` : 'none remain: the definition is complete.'}`
+      return `Step ${s.t}: learned ${clause(s.clauses[s.clauses.length - 1] ?? [])}. ${s.uncovered ? `${s.uncovered} positive example${s.uncovered === 1 ? '' : 's'} remain, so FOIL starts a new clause.` : 'None remain: the definition is complete.'}`
     case 'stuck':
-      return `Step ${s.t}: FOIL stops: ${e.reason}.`
-    case 'done':
-      return `Step ${s.t}: done.`
+      return `Step ${s.t}: FOIL stops: no literal has positive gain, or the clause or theory reached its size limit.`
   }
 }
 
 export function FoilShowcase() {
-  const { resolved: mode } = useTheme()
+  const tk = useTokens()
   const [taskName, setTaskName] = useState<TaskName>('daughter')
   const task: Task = TASKS[taskName]
   const [labels, setLabels] = useState<Record<string, Label>>(() => defaultLabels(TASKS.daughter))
-  const [step, setStep] = useState(0)
   const [hoverCandidate, setHoverCandidate] = useState<FoilCandidate | null>(null)
   const [hoverPair, setHoverPair] = useState<[string, string] | null>(null)
   const [query, setQuery] = useState<string>(TASKS.daughter.queries[0])
@@ -132,294 +144,315 @@ export function FoilShowcase() {
   const pickTask = (name: TaskName) => {
     setTaskName(name)
     setLabels(defaultLabels(TASKS[name]))
-    setStep(0)
     setQuery(TASKS[name].queries[0])
   }
 
   const background = useMemo(() => backgroundOf(task), [task])
   const learned = useMemo(() => {
     const pairs = Object.entries(labels)
-    const pos = pairs.filter(([, l]) => l === '+').map(([k]) => k)
-    const neg = pairs.filter(([, l]) => l === '-').map(([k]) => k)
-    if (pos.length === 0) return { ok: false as const, message: 'Mark at least one positive example.' }
-    const atoms = (keys: string[]) => keys.map((k) => `${task.target}(${k}).`).join(' ')
-    const problem = foilProblem(background, atoms(pos), atoms(neg))
-    const run = trace(foilSteps(problem), undefined, 60, { keep: 'all' })
-    const states = run.steps as FoilState[]
-    const name = (e: readonly number[]) => e.map((c) => problem.constants[c]).join(',')
-    return {
-      ok: true as const,
-      problem,
-      states,
-      posKeys: problem.positives.map(name),
-      negKeys: problem.negatives.map(name),
+    const tuples = (l: Label) => pairs.filter(([, v]) => v === l).map(([k]) => k.split(','))
+    const positive = tuples('+')
+    const negative = tuples('-')
+    if (positive.length === 0) return { ok: false as const, message: 'Mark at least one positive example.' }
+    const algorithm = foilAlgorithm(
+      {
+        target: task.target,
+        arity: 2,
+        positive,
+        negative,
+        background: { parent: task.parents, ...(task.female ? { female: task.female.map((f) => [f]) } : {}) },
+      },
+      // The target may appear in a body (over bound variables, read off the positive examples): ancestor needs it.
+      { recursion: true },
+    )
+    const steps: Step[] = []
+    for (const { t, state } of iterate(algorithm, { maxSteps: 60 })) {
+      steps.push({
+        t,
+        status: state.status,
+        kind: state.event?.kind ?? 'start',
+        clauses: [...state.clauses],
+        body: state.body,
+        positiveTuples: state.positiveTuples,
+        negativeTuples: state.negativeTuples,
+        uncovered: state.uncovered,
+        best: state.event?.best ?? [],
+      })
     }
+    // Clause bodies are run by the engine's Prolog with the positive examples as the target relation (as FOIL reads a
+    // recursive literal), so each covers exactly the examples FOIL counts.
+    const facts = positive.map(([a, b]) => `${task.target}(${a}, ${b}).`).join('\n')
+    return { ok: true as const, steps, program: `${background}\n${facts}`, positive, negative }
   }, [labels, background, task])
 
-  const states = learned.ok ? learned.states : []
-  const last = Math.max(0, states.length - 1)
-  const t = Math.min(step, last)
-  const s = states[t] as FoilState | undefined
-  const final = states[last] as FoilState | undefined
-  const program = (s?.clauses ?? []).map((c) => c.text).join('\n')
-  const finalProgram = (final?.clauses ?? []).map((c) => c.text).join('\n')
+  const steps = learned.ok ? learned.steps : []
+  const playback = usePlayback(Math.max(1, steps.length), { fps: 2 })
+  const { pause, seek } = playback
+  useEffect(() => {
+    pause()
+    seek(0)
+  }, [learned, pause, seek])
+  const last = Math.max(0, steps.length - 1)
+  const t = Math.min(playback.frame, last)
+  const s = steps[t] as Step | undefined
+  const final = steps[last] as Step | undefined
+  const clauseText = (body: readonly FoilLiteral[]) => clauseToString(foilClause(task.target, 2, body))
+  const program = (s?.clauses ?? []).map(clauseText).join('\n')
+  const finalProgram = (final?.clauses ?? []).map(clauseText).join('\n')
 
+  /** The example pairs a clause body covers (an empty body covers every pair). */
+  const coverOf = useMemo(() => {
+    const cache = new Map<string, Set<string>>()
+    return (body: readonly FoilLiteral[]): Set<string> => {
+      if (!learned.ok) return new Set()
+      const text = body.map(literalText).join(', ')
+      const hit = cache.get(text)
+      if (hit) return hit
+      const all = new Set(Object.keys(labels))
+      const out = body.length ? provedPairs(`${learned.program}\ncovered__(A, B) :- ${text}.`, 'covered__(A, B)') : all
+      cache.set(text, out)
+      return out
+    }
+  }, [learned, labels])
   // Which examples to mark as covered: a hovered candidate's, else the clause being grown.
   const covered = useMemo(() => {
-    if (!learned.ok || !s) return new Set<string>()
-    const pos = hoverCandidate?.positives ?? s.coveredPositives
-    const neg = hoverCandidate?.negatives ?? s.coveredNegatives
-    return new Set([...pos.map((i) => learned.posKeys[i]), ...neg.map((i) => learned.negKeys[i])])
-  }, [learned, s, hoverCandidate])
+    if (!s || (s.status !== 'running' && s.kind !== 'literal')) return new Set<string>()
+    return coverOf(hoverCandidate ? [...s.body, hoverCandidate.literal] : s.body)
+  }, [s, hoverCandidate, coverOf])
   const done = useMemo(() => {
-    if (!learned.ok || !s) return new Set<string>()
-    const remaining = new Set(s.uncovered)
-    return new Set(learned.posKeys.filter((_, i) => !remaining.has(i)))
-  }, [learned, s])
+    const out = new Set<string>()
+    for (const c of s?.clauses ?? []) for (const k of coverOf(c)) if (labels[k] === '+') out.add(k)
+    return out
+  }, [s, coverOf, labels])
+  const coveredCount = useMemo(() => {
+    let pos = 0
+    let neg = 0
+    for (const k of covered) {
+      if (labels[k] === '+') pos++
+      else if (labels[k] === '-') neg++
+    }
+    return { pos, neg }
+  }, [covered, labels])
 
   const graph = useMemo(() => {
-    const index = new Map(task.people.map((p, i) => [p, i]))
-    return fromEdges(
-      task.people.length,
-      task.parents.map(([p, c]) => [index.get(p)!, index.get(c)!] as [number, number]),
-    )
-  }, [task])
+    const female = new Set(task.female ?? [])
+    const lit = new Set(hoverPair ?? [])
+    const nodes: StructureNode[] = task.people.map((p) => ({
+      id: p,
+      label: p,
+      role: 'other',
+      look: {
+        shape: 'rect',
+        // Scene paints are theme tokens, resolved per colour mode by StructureView.
+        ...(female.has(p) ? { fill: 'tab4' as const, fillOpacity: 0.35 } : {}),
+        ...(lit.has(p) ? { stroke: 'tab0' as const, strokeWidth: 2.5 } : {}),
+      },
+    }))
+    const edges: StructureEdge[] = task.parents.map(([from, to]) => ({ from, to, directed: true }))
+    return structure('graph', nodes, edges, { direction: 'down' })
+  }, [task, hoverPair])
 
   const answers = useMemo(() => {
     if (!finalProgram) return { message: 'Nothing learned yet.', answers: [] as readonly string[] }
     try {
-      const r = solveQuery(`${background}\n${finalProgram}`, query, { maxSteps: 20_000 })
-      return { message: r.message, answers: r.answers }
+      const r = solve(`${background}\n${finalProgram}`, query, { maxSteps: 20_000 })
+      const message =
+        r.status === 'success'
+          ? `${r.answers.length} answer${r.answers.length === 1 ? '' : 's'}${r.exhausted ? '' : ' (search cut short)'}`
+          : r.status === 'failure'
+            ? 'no'
+            : r.status
+      return { message, answers: r.answers.map((a) => a.text || 'yes') }
     } catch (e) {
       return { message: (e as Error).message, answers: [] as readonly string[] }
     }
   }, [background, finalProgram, query])
 
-  const posColor = seriesColor(mode, 2)
-  const negColor = seriesColor(mode, 7)
-  const candidates = s?.candidates ?? []
-  const chosen = s?.event.kind === 'literal' ? s.event.chosen.text : null
+  const posColor = tk.tab2
+  const negColor = tk.tab7
+  const candidates = s?.kind === 'literal' || s?.kind === 'stuck' ? s.best : []
+  const chosen = s?.kind === 'literal' ? s.body[s.body.length - 1] : undefined
+  const chosenText = chosen ? literalText(chosen) : null
+  const button = 'rounded-md border border-input px-2.5 py-1 text-xs hover:bg-muted'
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Learning rules from examples: FOIL"
       purpose="FOIL learns a Prolog definition of a relation from facts and examples: it grows one clause at a time, adding the literal with the highest information gain until the clause covers no negative example, then removes the positives it covers and starts the next clause."
-      defaultSize="XL"
-      hoverReadout={false}
+      playback={playback}
       controls={
-        <>
-          <Select
-            label="task"
-            value={taskName}
-            onChange={pickTask}
-            options={(Object.keys(TASKS) as TaskName[]).map((k) => ({ value: k, label: TASKS[k].label }))}
-          />
-          <div className="flex items-end">
-            <Button size="sm" variant="outline" onClick={() => setLabels(defaultLabels(task))}>
+        <div className="flex w-full flex-col gap-3">
+          <div className="flex flex-wrap items-end gap-3">
+            <Select label="task" value={taskName} onChange={pickTask} options={TASK_OPTIONS} />
+            <button type="button" className={button} onClick={() => setLabels(defaultLabels(task))}>
               Reset examples
-            </Button>
+            </button>
           </div>
-          <Player
-            label="FOIL step"
-            value={t}
-            onChange={setStep}
-            count={states.length || 1}
-            format={(p) => `${p} of ${last}`}
-          />
-        </>
-      }
-      equation={
-        <div className="flex flex-col gap-2 text-left">
-          <div className="font-prose text-[15px] leading-snug">
-            {learned.ok && s ? explain(s) : learned.ok ? '' : learned.message}
-          </div>
-          <div className="font-mono text-sm">
-            <span className="text-muted-foreground">growing: </span>
-            {s?.terminated ? <span className="text-muted-foreground">(finished)</span> : s?.currentText}
-          </div>
-          <div className="font-mono text-sm">
-            <span className="text-muted-foreground">learned so far: </span>
-            {program ? (
-              <pre className="mt-0.5 whitespace-pre-wrap">{program}</pre>
-            ) : (
-              <span className="text-muted-foreground">nothing yet</span>
-            )}
-          </div>
+          <Player controller={playback} stamp={(p) => `FOIL step ${Math.min(p, last)} of ${last}`} />
         </div>
       }
       readouts={
-        s && {
-          [`step ${t}`]: (
-            <>
-              <Readout label="positive tuples p" value={s.current.pos.length} />
-              <Readout label="negative tuples n" value={s.current.neg.length} />
-              <Readout
-                label="examples covered (+ / −)"
-                value={`${s.coveredPositives.length} / ${s.coveredNegatives.length}`}
-              />
-              <Readout label="positives left" value={s.uncovered.length} />
-              <Readout label="clauses" value={s.clauses.length} />
-            </>
-          ),
-        }
+        s
+          ? [
+              { label: 'positive tuples p', value: String(s.positiveTuples) },
+              { label: 'negative tuples n', value: String(s.negativeTuples) },
+              { label: 'examples covered (+ / −)', value: `${coveredCount.pos} / ${coveredCount.neg}` },
+              { label: 'positives left', value: String(s.uncovered) },
+              { label: 'clauses', value: String(s.clauses.length) },
+            ]
+          : []
       }
       caption={
         <>
           {task.note} Each cell of the grid is a pair (row X, column Y) of the target relation: + a positive example, −
           a negative, · unused. Click a cell to cycle it (+ → − → · → +); by default the true relation is positive and
           every other pair negative (the closed world). Play or step FOIL from step 0. Filled cells are the examples the
-          clause being grown covers; ✓ marks positives covered by clauses already learned. The table lists every literal
-          FOIL could add at this step with p and n (positive and negative tuples, i.e. bindings of the clause&apos;s
-          variables, after adding it), t (positive tuples before that survive) and the gain t · (log₂ p₁/(p₁+n₁) − log₂
+          clause being grown covers; ✓ marks positives covered by clauses already learned. The table lists the best
+          literals FOIL weighed at this step (the engine keeps five) with p and n (positive and negative tuples, i.e.
+          bindings of the clause&apos;s variables, after adding it) and the gain t · (log₂ p₁/(p₁+n₁) − log₂
           p₀/(p₀+n₀)); the chosen one is bold, and hovering a row shows what it would cover. New variables (C, D, …)
-          range over the people in the facts. The learned program is run by the Prolog engine of the Prolog showcase on
-          the query at the bottom right.
+          range over the people in the facts; the target may appear in a body, read off the positive examples. The
+          learned program is run by the engine&apos;s Prolog on the query at the bottom right.
         </>
       }
     >
-      <Dashboard>
-        <DashboardRow ratio={1.5}>
-          <DashboardCell ratio={1}>
-            <div className="flex h-full flex-col gap-1 overflow-auto text-xs">
-              <div className="text-muted-foreground">examples of {task.target}(X, Y): rows X, columns Y</div>
-              <table className="w-auto border-collapse self-start font-mono">
-                <thead>
-                  <tr>
-                    <th />
-                    {task.people.map((y) => (
-                      <th key={y} className="px-0.5 pb-1 text-[10px] font-normal text-muted-foreground">
-                        <div className="w-6 truncate" title={y}>
-                          {y}
-                        </div>
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {task.people.map((x) => (
-                    <tr key={x}>
-                      <th className="pr-1 text-right text-[10px] font-normal text-muted-foreground">{x}</th>
-                      {task.people.map((y) => {
-                        const k = `${x},${y}`
-                        const l = labels[k] ?? '·'
-                        const color = l === '+' ? posColor : l === '-' ? negColor : undefined
-                        const on = covered.has(k)
-                        return (
-                          <td key={y} className="p-px">
-                            <button
-                              type="button"
-                              aria-label={`${task.target}(${x}, ${y}): ${l === '+' ? 'positive' : l === '-' ? 'negative' : 'unused'}`}
-                              className="flex size-6 items-center justify-center rounded border text-[11px]"
-                              style={{
-                                borderColor: color ?? 'var(--border)',
-                                background: on && color ? color : undefined,
-                                color: on ? 'var(--background)' : color,
-                              }}
-                              onClick={() => {
-                                setLabels({ ...labels, [k]: NEXT[l] })
-                                setStep(0)
-                              }}
-                              onMouseEnter={() => setHoverPair([x, y])}
-                              onMouseLeave={() => setHoverPair(null)}
-                            >
-                              {done.has(k) && !on ? '✓' : l === '-' ? '−' : l}
-                            </button>
-                          </td>
-                        )
-                      })}
+      <div className="mb-3 flex flex-col gap-2 text-left">
+        <div className="font-prose text-[15px] leading-snug">
+          {learned.ok && s ? explain(s, task.target, coveredCount) : learned.ok ? '' : learned.message}
+        </div>
+        <div className="font-mono text-sm">
+          <span className="text-muted-foreground">growing: </span>
+          {s?.status !== 'running' ? <span className="text-muted-foreground">(finished)</span> : clauseText(s.body)}
+        </div>
+        <div className="font-mono text-sm">
+          <span className="text-muted-foreground">learned so far: </span>
+          {program ? (
+            <pre className="mt-0.5 whitespace-pre-wrap">{program}</pre>
+          ) : (
+            <span className="text-muted-foreground">nothing yet</span>
+          )}
+        </div>
+      </div>
+      <div className="grid gap-3 md:grid-cols-[1fr_1.1fr]">
+        <div className="flex flex-col gap-1 overflow-auto text-xs">
+          <div className="text-muted-foreground">examples of {task.target}(X, Y): rows X, columns Y</div>
+          <table className="w-auto border-collapse self-start font-mono">
+            <thead>
+              <tr>
+                <th />
+                {task.people.map((y) => (
+                  <th key={y} className="px-0.5 pb-1 text-[10px] font-normal text-muted-foreground">
+                    <div className="w-6 truncate" title={y}>
+                      {y}
+                    </div>
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {task.people.map((x) => (
+                <tr key={x}>
+                  <th className="pr-1 text-right text-[10px] font-normal text-muted-foreground">{x}</th>
+                  {task.people.map((y) => {
+                    const k = `${x},${y}`
+                    const l = labels[k] ?? '·'
+                    const color = l === '+' ? posColor : l === '-' ? negColor : undefined
+                    const on = covered.has(k) && l !== '·'
+                    return (
+                      <td key={y} className="p-px">
+                        <button
+                          type="button"
+                          aria-label={`${task.target}(${x}, ${y}): ${l === '+' ? 'positive' : l === '-' ? 'negative' : 'unused'}`}
+                          className="flex size-6 items-center justify-center rounded border text-[11px]"
+                          style={{
+                            borderColor: color ?? 'var(--border)',
+                            background: on && color ? color : undefined,
+                            color: on ? 'var(--background)' : color,
+                          }}
+                          onClick={() => setLabels({ ...labels, [k]: NEXT[l] })}
+                          onMouseEnter={() => setHoverPair([x, y])}
+                          onMouseLeave={() => setHoverPair(null)}
+                        >
+                          {done.has(k) && !on ? '✓' : l === '-' ? '−' : l}
+                        </button>
+                      </td>
+                    )
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <div className="min-h-56">
+          <StructureView structure={graph} layout="layered" frame={false} details={false} zoomControls={false} />
+        </div>
+        <div className="overflow-auto text-xs" onMouseLeave={() => setHoverCandidate(null)}>
+          <div className="mb-1 text-muted-foreground">
+            {candidates.length
+              ? `best candidate literals at step ${t} (${candidates.length}), best first`
+              : 'no candidates scored at this step'}
+          </div>
+          {candidates.length > 0 && (
+            <table className="w-full border-collapse tabular-nums">
+              <thead>
+                <tr className="border-b text-left text-muted-foreground">
+                  <th className="px-2 py-0.5 font-normal">literal</th>
+                  <th className="px-2 py-0.5 font-normal">p</th>
+                  <th className="px-2 py-0.5 font-normal">n</th>
+                  <th className="px-2 py-0.5 font-normal">gain</th>
+                </tr>
+              </thead>
+              <tbody>
+                {candidates.map((c) => {
+                  const text = literalText(c.literal)
+                  return (
+                    <tr
+                      key={text}
+                      className={`border-b border-border/40 hover:bg-muted${text === chosenText ? 'font-semibold' : ''}`}
+                      onMouseEnter={() => setHoverCandidate(c)}
+                    >
+                      <td className="px-2 py-0.5 font-mono">{text}</td>
+                      <td className="px-2 py-0.5">{c.positive}</td>
+                      <td className="px-2 py-0.5">{c.negative}</td>
+                      <td className="px-2 py-0.5">{fmtGain(c.gain)}</td>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </DashboardCell>
-          <DashboardCell ratio={1.1}>
-            <GraphView
-              graph={graph}
-              ariaLabel="The family tree: parent → child"
-              height="fill"
-              nodeLabels={task.people.map((p) => p)}
-              nodeTone={(v) => (task.female?.includes(task.people[v]) ? 4 : 'ink')}
-              nodeHighlight={(v) => hoverPair !== null && hoverPair.includes(task.people[v])}
+                  )
+                })}
+              </tbody>
+            </table>
+          )}
+        </div>
+        <div className="flex flex-col gap-2 overflow-auto text-xs">
+          <div className="text-muted-foreground">
+            the learned program (after the last step), run by the Prolog engine
+          </div>
+          <pre className="font-mono text-sm whitespace-pre-wrap">{finalProgram || '(nothing learned)'}</pre>
+          <label className="flex flex-col gap-1">
+            <span className="text-muted-foreground">query (?-)</span>
+            <input
+              aria-label="query for the learned program"
+              className="h-8 rounded-md border border-input bg-transparent px-2 font-mono text-sm"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
             />
-          </DashboardCell>
-        </DashboardRow>
-        <DashboardRow ratio={1}>
-          <DashboardCell ratio={1.3}>
-            <div className="h-full overflow-auto text-xs" onMouseLeave={() => setHoverCandidate(null)}>
-              <div className="mb-1 text-muted-foreground">
-                {candidates.length
-                  ? `candidate literals at step ${t} (${candidates.length}), best first`
-                  : 'no candidates scored at this step'}
-              </div>
-              {candidates.length > 0 && (
-                <table className="w-full border-collapse tabular-nums">
-                  <thead>
-                    <tr className="border-b text-left text-muted-foreground">
-                      <th className="px-2 py-0.5 font-normal">literal</th>
-                      <th className="px-2 py-0.5 font-normal">p</th>
-                      <th className="px-2 py-0.5 font-normal">n</th>
-                      <th className="px-2 py-0.5 font-normal">t</th>
-                      <th className="px-2 py-0.5 font-normal">gain</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {candidates.slice(0, 40).map((c) => (
-                      <tr
-                        key={c.text}
-                        className={cn('border-b border-border/40 hover:bg-muted', c.text === chosen && 'font-semibold')}
-                        onMouseEnter={() => setHoverCandidate(c)}
-                      >
-                        <td className="px-2 py-0.5 font-mono">{c.text}</td>
-                        <td className="px-2 py-0.5">{c.p}</td>
-                        <td className="px-2 py-0.5">{c.n}</td>
-                        <td className="px-2 py-0.5">{c.t}</td>
-                        <td className="px-2 py-0.5">{fmtGain(c.gain)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              )}
-            </div>
-          </DashboardCell>
-          <DashboardCell ratio={1}>
-            <div className="flex h-full flex-col gap-2 overflow-auto text-xs">
-              <div className="text-muted-foreground">
-                the learned program (after the last step), run by the Prolog engine
-              </div>
-              <pre className="font-mono text-sm whitespace-pre-wrap">{finalProgram || '(nothing learned)'}</pre>
-              <label className="flex flex-col gap-1">
-                <span className="text-muted-foreground">query (?-)</span>
-                <Input
-                  aria-label="query for the learned program"
-                  className="h-8 font-mono text-sm"
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                />
-              </label>
-              <div className="flex flex-wrap gap-1.5">
-                {task.queries.map((q) => (
-                  <Button
-                    key={q}
-                    size="sm"
-                    variant="outline"
-                    className="h-7 font-mono text-xs"
-                    onClick={() => setQuery(q)}
-                  >
-                    ?- {q}
-                  </Button>
-                ))}
-              </div>
-              <StatusText>{answers.message}</StatusText>
-              <ol className="font-mono">
-                {answers.answers.slice(0, 20).map((a, i) => (
-                  <li key={i}>{a}</li>
-                ))}
-              </ol>
-            </div>
-          </DashboardCell>
-        </DashboardRow>
-      </Dashboard>
-    </Figure>
+          </label>
+          <div className="flex flex-wrap gap-1.5">
+            {task.queries.map((q) => (
+              <button key={q} type="button" className={`${button} font-mono`} onClick={() => setQuery(q)}>
+                ?- {q}
+              </button>
+            ))}
+          </div>
+          <span className="text-xs text-muted-foreground">{answers.message}</span>
+          <ol className="font-mono">
+            {answers.answers.slice(0, 20).map((a, i) => (
+              <li key={i}>{a}</li>
+            ))}
+          </ol>
+        </div>
+      </div>
+    </FigureFrame>
   )
 }

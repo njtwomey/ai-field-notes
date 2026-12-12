@@ -2,29 +2,208 @@
 title: 'Bayesian and Dirichlet process mixtures'
 kind: concept
 summary: 'A Dirichlet prior on mixture weights with a small concentration empties unneeded components, so a Bayesian mixture picks its own number of clusters. A Dirichlet process mixture lets that number grow with the data; the Chinese restaurant process is its prior on partitions.'
-tags: [clustering, bayesian, bayesian-nonparametrics, variational-inference]
+tags: [clustering, bayesian, bayesian-nonparametrics, variational-inference, worked-example]
 aliases: ['Dirichlet process mixture model', 'DPMM', 'infinite Gaussian mixture model', 'variational Bayesian Gaussian mixture', 'Chinese restaurant process']
 requires: [gaussian-mixture-model, dirichlet-distribution, variational-inference]
-related: [hierarchical-dirichlet-process, choosing-the-number-of-clusters]
-references: []
-status: stub
-updated: 2026-10-17
+related: [hierarchical-dirichlet-process, choosing-the-number-of-clusters, gibbs-sampling, k-means, latent-dirichlet-allocation]
+references: [ferguson1973, antoniak1974, sethuraman1994, rasmussen2000, neal2000, blei2006dp, rousseau2011, miller2014, bishop2006]
+status: draft
+updated: 2026-12-05
 ---
 
+import { RestaurantProcess } from './RestaurantProcess'
+import { VariationalWeights } from './VariationalWeights'
+
 <Definition>
-To be written.
+A **Bayesian mixture** with $K$ components puts priors on all the parameters of a
+<NoteLink to="gaussian-mixture-model">Gaussian mixture</NoteLink>: a symmetric
+<NoteLink to="dirichlet-distribution">Dirichlet</NoteLink> prior $\pivec \sim \Dir(\alpha_0, \dots, \alpha_0)$ on the
+mixing weights, with **concentration** $\alpha_0 > 0$, and a prior $H$ on each component's mean and covariance. A
+**Dirichlet process mixture** lets $K$ be infinite: the weights come from the stick-breaking construction with
+concentration $\alpha > 0$, and only finitely many components hold data.
+
+$$
+\pi_k = v_k \prod_{l < k}(1 - v_l), \quad v_k \sim \Beta(1, \alpha), \quad \thetavec_k \sim H, \quad
+z_i \sim \Cat(\pivec), \quad \xvec_i \mid z_i \sim \Gauss(\muvec_{z_i}, \Sigma_{z_i}),
+$$
+
+for $k = 1, 2, \dots$ and $i = 1, \dots, n$, where $\thetavec_k = (\muvec_k, \Sigma_k)$
+<Cite id="ferguson1973" /> <Cite id="antoniak1974" />.
 </Definition>
 
 ## Intuition
 
+A Gaussian mixture fitted by maximum likelihood cannot choose its own number of components. Its likelihood never falls
+when a component is added, so <NoteLink to="choosing-the-number-of-clusters">choosing the number of clusters</NoteLink>
+needs a penalty such as <Gloss name="bic" /> and one fit per candidate $K$.
+
+A Bayesian mixture moves the choice into the prior. The prior on the weights says how many components are expected to
+hold data. With a small concentration, the Dirichlet puts most of its mass near the corners and edges of the simplex,
+on weight vectors with a few large entries and many near zero. A fit with deliberately too many components then
+switches off the ones the data do not need, in a single run.
+
+A Dirichlet process mixture removes the upper bound. Its prior gives positive probability to every number of
+clusters, and the expected number of occupied clusters grows with the number of points $n$, about as $\alpha \log n$.
+A new kind of observation can open a new cluster without refitting.
+
 ## Bayesian mixtures
+
+Write $N_k = \sum_i r_{ik}$ for the expected number of points in component $k$, where $r_{ik}$ is the responsibility of
+component $k$ for point $i$ (the notation of the <NoteLink to="gaussian-mixture-model" /> note, with $K$ components
+indexed by $k$). The Dirichlet is conjugate to the categorical labels, so the posterior of the weights given the labels
+is again Dirichlet:
+
+$$
+\pivec \mid \Zmat \sim \Dir(\alpha_0 + N_1, \dots, \alpha_0 + N_K).
+$$
+
+The concentration acts as $\alpha_0$ pseudo-points added to every component. A large $\alpha_0$ adds many, so an empty
+component still gets weight $\alpha_0/(K\alpha_0 + n)$ and the posterior prefers to spread the data over all
+components. A small $\alpha_0$ adds almost nothing, so empty components stay empty.
+
+The boundary between the two regimes has been located for mixtures with too many components. Let $d_\theta$ be the
+number of free parameters of one component. If $\alpha_0 < d_\theta/2$, the posterior asymptotically empties the extra
+components. If $\alpha_0 > d_\theta/2$, it keeps them by duplicating true components and splitting their weight
+<Cite id="rousseau2011" />. A full-covariance Gaussian in two dimensions has $d_\theta = 2 + 3 = 5$, so the boundary is
+2.5.
+
+**Variational inference.** The usual fit is mean-field <NoteLink to="variational-inference" /> with
+$q(\Zmat, \pivec, \thetavec) = q(\Zmat)\,q(\pivec)\prod_k q(\thetavec_k)$ <Cite id="bishop2006" />. Coordinate
+ascent on the evidence lower bound alternates two steps, like EM. The update of $q(\Zmat)$ computes responsibilities,
+with each weight $\pi_k$ replaced by
+
+$$
+\tilde\pi_k = \exp \expect_q[\log \pi_k] = \exp\big(\psi(\alpha_0 + N_k) - \psi(K\alpha_0 + n)\big),
+$$
+
+where $\psi$ is the digamma function. The updates of $q(\pivec)$ and $q(\thetavec_k)$ recompute the Dirichlet and the
+Normal-Wishart posterior of each component from the new counts. For small arguments $\psi(a) \approx -1/a$, so a
+component with $N_k$ near zero gets $\tilde\pi_k$ of order $e^{-1/\alpha_0}/n$, about $10^{-46}$ for
+$\alpha_0 = 0.01$ and $n = 100$. That component can no longer win any point, its count stays at zero, and it is
+switched off. This feedback
+is what empties components in a variational fit.
+
+<VariationalWeights />
 
 ## Dirichlet process mixtures
 
+**The Dirichlet process.** A Dirichlet process $\operatorname{DP}(\alpha, H)$ is a distribution over discrete
+distributions $G = \sum_{k=1}^{\infty} \pi_k \delta_{\thetavec_k}$ <Cite id="ferguson1973" />. Its stick-breaking
+form is in the definition: break a fraction $v_1$ off a stick of length one, then a fraction $v_2$ of the rest, and so
+on <Cite id="sethuraman1994" />. Since $\expect[v_k] = 1/(1 + \alpha)$, the expected weights decay geometrically,
+$\expect[\pi_k] = \alpha^{k-1}/(1 + \alpha)^k$. For $\alpha = 1$ they are 0.5, 0.25, 0.125, …; for $\alpha = 5$
+they are 0.167, 0.139, 0.116, …. The <NoteLink to="hierarchical-dirichlet-process" /> note derives the construction and
+the predictive rule below in more detail.
+
+**The mixture.** A DP mixture draws $G \sim \operatorname{DP}(\alpha, H)$, then a parameter $\thetavec_i \sim G$ for
+each point, then $\xvec_i \sim F(\thetavec_i)$ <Cite id="antoniak1974" />. Because $G$ is discrete, several points
+share the same parameter, and the points that share one form a cluster. With Gaussian components and a Normal-Wishart
+$H$ this is the infinite Gaussian mixture model <Cite id="rasmussen2000" />.
+
+**The Chinese restaurant process.** Integrating out $G$ leaves a prior on partitions of the points. Seat the points
+one at a time as customers in a restaurant. Customer $n + 1$ joins a table that already seats $n_k$ customers with
+probability $n_k/(n + \alpha)$ and opens a new table with probability $\alpha/(n + \alpha)$. The probability of a whole
+seating with $K$ tables of sizes $n_1, \dots, n_K$ is
+
+$$
+p(n_1, \dots, n_K) = \frac{\alpha^K\,\Gamma(\alpha)}{\Gamma(\alpha + n)}\prod_{k=1}^{K}\Gamma(n_k),
+$$
+
+which depends only on the table sizes, not on the order of arrival. The points are therefore exchangeable, which is
+what lets a Gibbs sampler treat any point as the last to arrive.
+
+**How many clusters.** The probability that customer $i + 1$ opens a table is $\alpha/(\alpha + i)$, so the expected
+number of occupied tables after $n$ customers is
+
+$$
+\expect[K_n] = \sum_{i=0}^{n-1}\frac{\alpha}{\alpha + i} \approx \alpha\log\paren{1 + \frac{n}{\alpha}}.
+$$
+
+The prior expects new clusters to keep appearing, ever more slowly, as data arrive.
+
+<RestaurantProcess />
+
 ## Inference
+
+**Collapsed Gibbs sampling.** With a conjugate $H$, the component parameters integrate out, and a
+<NoteLink to="gibbs-sampling">Gibbs sampler</NoteLink> resamples each label in turn <Cite id="neal2000" />. Remove point
+$i$ from its cluster. With $n_{-i,k}$ points left in cluster $k$,
+
+$$
+p(z_i = k \mid \zvec_{-i}, \Xmat) \propto
+\begin{cases}
+n_{-i,k}\; p(\xvec_i \mid \text{the other points of cluster } k) & \text{an occupied cluster,} \\
+\alpha\; p(\xvec_i) & \text{a new cluster.}
+\end{cases}
+$$
+
+The first factor is the restaurant's seating rule; the second is the posterior predictive density of the point under
+the cluster, a Student-t for Gaussian components with a Normal-Wishart prior, or the prior predictive for a new
+cluster. Clusters that lose their last point disappear. The sampler explores partitions with different numbers of
+clusters, and the share of samples with $K$ clusters estimates the posterior of $K$.
+
+**Variational inference.** Truncate the stick-breaking at $T$ components by setting $v_T = 1$, and fit a mean-field
+posterior with Beta factors for the sticks <Cite id="blei2006dp" />. The updates are those of the finite Bayesian
+mixture above with $\expect_q[\log \pi_k] = \expect_q[\log v_k] + \sum_{l<k}\expect_q[\log(1 - v_l)]$. The truncation
+$T$ is an upper bound, not a choice of $K$: a fit with $T = 10$ to 20 and unused components switched off is the usual
+practical tool, and it is the fit in the figure above. Gibbs samplers are used when the uncertainty about the
+partition itself matters.
+
+**Cost.** A variational iteration costs $O(nTd^2)$ for $T$ components with full covariances in $d$ dimensions, the
+same as an EM iteration with $T$ components, and one fit replaces the separate fits for each candidate $K$. A Gibbs
+sweep costs $O(nKd^2)$ for $K$ occupied clusters with cached cluster statistics, but the sampler needs many sweeps to
+mix, and it mixes slowly between partitions that differ by merging or splitting large clusters.
 
 ## Worked example
 
+**A seating.** Take $\alpha = 1$ and five customers. Customer 1 opens table A (probability 1). Customer 2 joins A
+($1/(1 + 1) = 1/2$). Customer 3 opens table B ($1/(2 + 1) = 1/3$). Customer 4 joins A ($2/(3 + 1) = 1/2$). Customer 5
+joins B ($1/(4 + 1) = 1/5$). The product is $1 \cdot \tfrac12 \cdot \tfrac13 \cdot \tfrac12 \cdot \tfrac15 = 1/60$.
+The partition formula gives the same: $K = 2$, sizes 3 and 2, and
+$1^2\,\Gamma(1)\,\Gamma(3)\,\Gamma(2)/\Gamma(6) = 2/120 = 1/60$. Any other order of arrival that ends with tables of
+3 and 2 has the same probability.
+
+**How fast tables open.** With $\alpha = 1$, $\expect[K_n] = 2.93$ at $n = 10$, 5.19 at $n = 100$ and 7.49 at
+$n = 1000$. With $\alpha = 5$ the values are 5.84, 15.72 and 27.03. Multiplying the data by ten adds about
+$\alpha \log 10$ clusters once $n \gg \alpha$: 2.3 for $\alpha = 1$, 11.5 for $\alpha = 5$.
+
+**Emptying a component.** Take $n = 100$ points and $K = 3$ components after an update that left counts
+$N = (60, 40, 0)$. The weights that enter the next responsibilities are
+$\tilde\pi_k = \exp(\psi(\alpha_0 + N_k) - \psi(3\alpha_0 + 100))$.
+
+| $\alpha_0$ | Posterior mean weights | $\tilde\pi_1$ | $\tilde\pi_2$ | $\tilde\pi_3$ |
+| --- | --- | --- | --- | --- |
+| 0.01 | 0.600, 0.400, 0.0001 | 0.598 | 0.397 | $2 \times 10^{-46}$ |
+| 1 | 0.592, 0.398, 0.010 | 0.590 | 0.395 | 0.0055 |
+| 10 | 0.538, 0.385, 0.077 | 0.537 | 0.382 | 0.073 |
+
+At $\alpha_0 = 0.01$ the third component would need a likelihood $10^{46}$ times larger than the others to win a single
+point, so it stays empty for good. At $\alpha_0 = 10$ its weight is 0.073, about a fifth of the second's, and a point
+it fits more than five times better than the second component moves to it. The component refills, and a cluster is
+split.
+
 ## Assumptions
 
+- **Exchangeable data.** The prior treats the order of the points as irrelevant. Data that drift over time violate
+  this.
+- **The component family.** Each cluster is one Gaussian. A cluster of another shape is covered by several components,
+  and the number of components then overstates the number of clusters, as with BIC.
+- **The base measure.** The prior $H$ on means and covariances sets the scale of a cluster. A broad covariance prior
+  merges nearby clusters, a narrow one splits wide clusters, whatever the concentration.
+
 ## Pitfalls
+
+- **The posterior number of clusters is not consistent.** For data from a finite mixture, the posterior of a
+  DP mixture on the number of clusters does not concentrate on the true number as $n$
+  grows; it keeps small extra clusters <Cite id="miller2014" />. A mixture with a prior on a finite $K$, or a rule that
+  ignores tiny clusters, is needed when the number itself is the question.
+- **The concentration sets the answer.** $\expect[K_n]$ is proportional to $\alpha$, and in a finite Bayesian mixture
+  $\alpha_0$ above about $d_\theta/2$ fills every component. Report results for several values, or put a prior on the
+  concentration.
+- **Variational fits stop at local optima.** Coordinate ascent from a k-means start with many components may keep two
+  components on one cluster, as the figure shows for a single blob. Several starts and a comparison of the lower
+  bounds help.
+- **Counting needs a threshold.** A switched-off component still has a small positive weight. Count components by
+  expected points ($N_k \ge 1$) or by a weight threshold, and say which.
+- **Label switching.** Component numbers carry no meaning across Gibbs samples, so summaries must use quantities that
+  ignore the labels, such as how often two points share a cluster.

@@ -2,25 +2,200 @@
 title: 'Knowledge-graph embeddings'
 kind: concept
 summary: 'A knowledge-graph embedding gives each entity and relation a vector and scores a triple (head, relation, tail) so that true triples outscore corrupted ones. Models are compared on link prediction by filtered mean reciprocal rank and Hits@k.'
-tags: [representation-learning, graphs, embeddings, knowledge-graphs]
+tags: [representation-learning, graphs, embeddings, knowledge-graphs, worked-example]
 aliases: ['knowledge graph embedding', 'KGE', 'link prediction in knowledge graphs', 'knowledge-base completion']
 requires: [knowledge-graph-data]
-related: [knowledge-graph-datasets, knowledge-graph-rule-mining, mean-average-precision-and-mean-reciprocal-rank]
-references: []
-status: stub
-updated: 2026-10-17
+related:
+  [
+    translational-and-rotational-knowledge-graph-models,
+    bilinear-and-tensor-factorisation-knowledge-graph-models,
+    knowledge-graph-datasets,
+    knowledge-graph-rule-mining,
+    mean-average-precision-and-mean-reciprocal-rank,
+    node-embeddings,
+    link-prediction-with-graph-neural-networks,
+    sampled-softmax-and-negative-sampling,
+    hyperbolic-and-non-euclidean-embeddings,
+  ]
+references:
+  [
+    nickel2016review,
+    wang2017kgsurvey,
+    bordes2013transe,
+    nickel2011rescal,
+    yang2015distmult,
+    trouillon2016complex,
+    sun2019rotate,
+    dettmers2018conve,
+    toutanova2015wn18rr,
+    lacroix2018,
+    kadlec2017,
+    ruffinelli2020,
+    ali2021pykeen,
+    sun2020reeval,
+    lerer2019pbg,
+    galkin2024ultra,
+  ]
+status: draft
+updated: 2026-12-05
 ---
 
+import { TripleRanking } from './TripleRanking'
+
 <Definition>
-To be written.
+A **knowledge-graph embedding** (<Gloss name="kge" />) of a knowledge graph with entity set $\Ecal$ and relation set
+$\Rcal$ assigns each entity $e$ a vector $\evec_e \in \reals^d$, each relation $r$ parameters $\rvec_r$, and defines a
+score $f(h, r, t)$ of a triple (head, relation, tail) from them. The parameters are fitted to the known triples
+$\Gcal \subseteq \Ecal \times \Rcal \times \Ecal$ so that true triples score higher than corrupted ones, and missing
+triples are predicted by ranking candidates by score <Cite id="nickel2016review, wang2017kgsurvey" />.
 </Definition>
 
 ## Intuition
 
+A <NoteLink to="knowledge-graph-data">knowledge graph</NoteLink> stores facts as triples such as (Ann, parentOf, Cara)
+and is always incomplete: most true facts about most entities were never written down.
+<NoteLink to="link-prediction-with-graph-neural-networks">Link prediction</NoteLink> asks which missing triples are
+likely true, for example "who are Ann's children?" as the query $(\text{Ann}, \text{parentOf}, ?)$.
+
+Rules answer some queries: a parent's parent is a grandparent. Rules are brittle, and most relations do not follow
+exact rules (<NoteLink to="knowledge-graph-rule-mining">rule mining</NoteLink>). An embedding instead places entities
+in a vector space so that the relations become simple geometric operations. If $\text{parentOf}$ is a translation by
+a vector $\rvec$, then Ann's children are the entities near $\evec_{\text{Ann}} + \rvec$, and a child that was never
+recorded is found because it sits near the others. Regularities shared across many triples, such as co-parents having
+the same children, are compressed into a few vectors and generalise to unseen triples.
+
+The idea is that of <NoteLink to="node-embeddings">node embeddings</NoteLink> with typed edges. The graph has one
+adjacency matrix per relation, a third-order tensor $\Xcal \in \set{0, 1}^{\abs{\Ecal} \times \abs{\Rcal}
+\times \abs{\Ecal}}$ with $\Xcal_{hrt} = 1$ for a known triple, and a KGE is a low-rank model of that tensor.
+
 ## Details
+
+### Score functions
+
+Models differ in the score function. The main families are
+
+| Family | Example | Score $f(h, r, t)$ |
+| --- | --- | --- |
+| Translational | TransE <Cite id="bordes2013transe" /> | $-\norm{\evec_h + \rvec_r - \evec_t}$ |
+| Rotational | RotatE <Cite id="sun2019rotate" /> | $-\norm{\evec_h \circ \rvec_r - \evec_t}$, $\abs{r_i} = 1$, complex |
+| Bilinear | RESCAL <Cite id="nickel2011rescal" /> | $\evec_h\transpose \Wmat_r \evec_t$ |
+| Diagonal bilinear | DistMult <Cite id="yang2015distmult" /> | $\sum_i e_{h,i}\, r_i\, e_{t,i}$ |
+| Complex bilinear | ComplEx <Cite id="trouillon2016complex" /> | $\operatorname{Re} \sum_i e_{h,i}\, r_i\, \overline{e_{t,i}}$ |
+| Neural | ConvE <Cite id="dettmers2018conve" /> | a convolution over the stacked $\evec_h$ and $\rvec_r$, then a dot product with $\evec_t$ |
+
+<NoteLink to="translational-and-rotational-knowledge-graph-models">Translational and rotational models</NoteLink> and
+<NoteLink to="bilinear-and-tensor-factorisation-knowledge-graph-models">bilinear and tensor-factorisation
+models</NoteLink> cover the first five in detail.
+
+### Relation patterns
+
+A score function can or cannot represent a pattern that a relation follows in the data:
+
+- **symmetry**: $(x, r, y)$ implies $(y, r, x)$, as for marriedTo;
+- **antisymmetry**: $(x, r, y)$ excludes $(y, r, x)$, as for parentOf;
+- **inversion**: $(x, r_1, y)$ implies $(y, r_2, x)$, as for parentOf and childOf;
+- **composition**: $(x, r_1, y)$ and $(y, r_2, z)$ imply $(x, r_3, z)$, as for parentOf twice and grandparentOf.
+
+TransE models antisymmetry, inversion and composition but not symmetry, because $\evec_h + \rvec = \evec_t$ and
+$\evec_t + \rvec = \evec_h$ force $\rvec = 0$. DistMult models only symmetric relations, because its score is
+unchanged when $h$ and $t$ swap. ComplEx models symmetry, antisymmetry and inversion. RotatE models all four
+<Cite id="sun2019rotate" />. A relation where one head has many tails, such as parentOf, is hard for TransE, which
+must place all the tails at the same point $\evec_h + \rvec_r$.
+
+### Training
+
+Training needs negative examples, and a knowledge graph stores only positives. The standard source is **corruption**:
+replace the head or the tail of a known triple by a random entity, $(h, r, t) \to (h, r, t')$, and treat the result as
+false. Two losses are common:
+
+- the **<NoteLink to="pairwise-ranking-losses">margin ranking loss</NoteLink>**
+  $\sum \max(0, \gamma - f(h, r, t) + f(h, r, t'))$ over positives and their corruptions, with a margin $\gamma > 0$
+  <Cite id="bordes2013transe" />;
+- the **cross-entropy over all entities**, which scores every candidate tail with one matrix product and applies a
+  softmax or a logistic loss to each, so every entity is a negative <Cite id="dettmers2018conve, lacroix2018" />.
+
+Regularisation of the <NoteLink to="vector-norms">vector norms</NoteLink> matters as much as the loss. Lacroix et al.
+showed that the canonical polyadic decomposition, a tensor factorisation from the 1920s, trained with the full
+cross-entropy, a reversed copy of every relation and a nuclear 3-norm penalty, matches or beats newer models
+<Cite id="lacroix2018" />.
+
+### Evaluation
+
+Link prediction is evaluated by ranking. For each test triple $(h, r, t)$, the model scores $(h, r, t')$ for every
+entity $t'$ and records the rank of the true $t$; the same is done for the head. The **filtered** rank does not count
+candidates $t'$ that form another known true triple $(h, r, t')$ in the training, validation or
+<NoteLink to="test-sets">test sets</NoteLink>, because outranking the true tail with another true tail is not an error
+<Cite id="bordes2013transe" />. The metrics are
+
+$$
+\operatorname{MRR} = \frac{1}{\abs{Q}} \sum_{q \in Q} \frac{1}{\operatorname{rank}_q}, \qquad
+\operatorname{Hits@}k = \frac{1}{\abs{Q}} \sum_{q \in Q} \indicator\brack{\operatorname{rank}_q \le k},
+$$
+
+over the set $Q$ of test queries, with ranks from 1 (<NoteLink to="mean-average-precision-and-mean-reciprocal-rank">
+mean reciprocal rank</NoteLink>). The standard benchmarks are FB15k-237 and WN18RR, versions of older datasets with
+inverse relations removed, because a test triple whose inverse was in training could be answered by a lookup
+<Cite id="toutanova2015wn18rr, dettmers2018conve" /> (<NoteLink to="knowledge-graph-datasets">knowledge-graph
+datasets</NoteLink>).
+
+### Practice
+
+Libraries such as PyKEEN and LibKGE implement the models with shared training code. Their large-scale comparisons found
+that the training setup, meaning the loss, the negatives, the regularisation and the hyperparameter search, moves
+results as much as the score function does <Cite id="ruffinelli2020, ali2021pykeen" />. A tuned DistMult beat many
+newer models on the old benchmarks <Cite id="kadlec2017" />. PyTorch-BigGraph trains such embeddings on graphs with
+billions of edges by partitioning entities <Cite id="lerer2019pbg" />. Shallow KGEs are transductive: an entity added
+after training has no vector. Inductive models such as ULTRA instead compute representations from the graph's
+relational structure and transfer to knowledge graphs never seen in training <Cite id="galkin2024ultra" />.
 
 ## Worked example
 
+Take ten people in three generations and two relations: 9 parentOf triples, such as (Ann, parentOf, Cara) and
+(Ann, parentOf, Dev), and 5 grandparentOf triples. Fit TransE with $d = 2$, the Euclidean norm and the margin loss.
+
+**One query.** The fit places Ann at $\evec_{\text{Ann}} = (-0.85, 2.33)$ and gives parentOf the translation
+$\rvec = (0.14, -1.88)$. The query $(\text{Ann}, \text{parentOf}, ?)$ points to $\evec_{\text{Ann}} + \rvec =
+(-0.71, 0.45)$. Dev sits at $(-0.59, 0.49)$, at distance $\sqrt{0.12^2 + 0.04^2} = 0.13$, so
+$f(\text{Ann}, \text{parentOf}, \text{Dev}) = -0.13$. Cara sits at $(-1.58, 0.33)$, at distance
+$\sqrt{0.87^2 + 0.12^2} = 0.88$, so her score is $-0.88$. Every other person is further away; Ann herself is at
+distance $\norm{\rvec} = 1.89$.
+
+**Raw and filtered rank.** For the test triple (Ann, parentOf, Cara), one candidate, Dev, outranks Cara, so the raw rank
+is 2 and the reciprocal rank 0.5. Dev is a known child of Ann, so the filtered rank does not count Dev: the filtered
+rank is 1 and the reciprocal rank 1. For (Bob, parentOf, Cara), Dev, Hana and Bob, the head itself, outrank Cara. The
+raw rank is 4 and the filtered rank 3.
+
+**Metrics.** Over all 14 tail queries the filtered ranks are 1 except for (Bob, parentOf, Cara), so the filtered MRR is
+$(13 + 1/3) / 14 = 0.952$ and Hits@1 is $13 / 14 = 0.929$. The raw ranks give an MRR of 0.696. The gap is the cost
+of one-to-many relations under raw ranking: most parents have two children, and one must rank behind the other.
+
+The figure is this fit. Drag the people or the relation's arrow and the ranks follow.
+
+<TripleRanking />
+
 ## Assumptions
 
+- **Open world.** A triple absent from the graph is unknown, not false. Corruptions are treated as false only because
+  a random triple is almost always false in a large, sparse graph.
+- **Fixed sets of entities and relations.** A shallow KGE has a vector only for entities and relations seen in
+  training.
+- **Regularities across triples.** Embeddings predict triples that follow from patterns repeated over many entities.
+  A fact with no pattern behind it, such as an arbitrary birthplace, cannot be predicted from the rest of the graph.
+
 ## Pitfalls
+
+- **False negatives.** A corruption can be a true but unrecorded fact. Training pushes its
+  score down, and evaluation counts it against the model when it outranks the test triple. Filtering removes only the
+  known true triples.
+- **Unfiltered or tie-inflated numbers.** Raw and filtered metrics are not comparable. Sun et al. found that several
+  reported results came from giving the true entity the best position among candidates with tied scores, which inflates
+  ranks when a model scores many candidates equally; ties should be broken at random or counted against the model
+  <Cite id="sun2020reeval" />.
+- **Leaky benchmarks.** FB15k and WN18 contain inverse pairs of relations across the train and test split. A model can
+  score well on them by memorising inverses, which is why FB15k-237 and WN18RR replaced them
+  <Cite id="toutanova2015wn18rr" />.
+- **Comparing models trained differently.** A new score function compared with old ones trained under worse settings
+  measures the settings. Ruffinelli et al. retrained older models such as RESCAL with modern settings and found them
+  competitive with models published years later <Cite id="ruffinelli2020" />.
+- **Popularity.** Entities with many triples get the best-trained vectors and appear high in many rankings. MRR
+  averaged over test triples is dominated by frequent entities and relations.

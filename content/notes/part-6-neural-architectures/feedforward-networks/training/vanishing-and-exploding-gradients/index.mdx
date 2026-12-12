@@ -3,15 +3,16 @@ title: Vanishing and exploding gradients
 kind: concept
 summary: 'In a deep network the gradient at layer $\ell$ is a product of one Jacobian per layer above it. If each scales the gradient by $c$ on average, the gradient scales as $c^{L-\ell}$: it vanishes for $c < 1$ and explodes for $c > 1$. Initialisation, normalisation and residual connections keep $c$ near 1.'
 tags: [deep-learning, training, gradients, worked-example]
-aliases: [vanishing gradient problem, exploding gradient problem, gradient norm clipping, signal propagation]
+aliases: [vanishing gradient problem, exploding gradient problem, signal propagation]
 requires: [backpropagation, multilayer-perceptron, jacobian]
-related: [weight-initialisation, backpropagation-through-time]
-references: [bengio1994, glorot2010, pascanu2013, he2015, goodfellow2016]
+related: [weight-initialisation, gradient-clipping, backpropagation-through-time, residual-connections, batch-normalisation]
+references: [bengio1994, glorot2010, pascanu2013, he2015, schoenholz2017, goodfellow2016]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-05
 ---
 
 import { SignalPropagation } from '../_shared/SignalPropagation'
+import { GradientFlow } from './GradientFlow'
 
 <Definition>
 In a network of $L$ layers, the <NoteLink to="gradient">gradient</NoteLink> of the loss $\Lcal$ with respect to the
@@ -105,11 +106,38 @@ its input control.
 ## Simulation
 
 The figure below passes a batch through a 30-layer network of width 128 and sends a standard-normal gradient back from
-the top. It plots the root mean square of the activations and gradients at every layer, for three weight scales.
-Switch the activation to see the regimes: sigmoid gradients vanish under every initialisation, linear gradients vanish,
-stay level or explode depending on the scale, and ReLU is level only under He initialisation.
+the top. It plots the root mean square of the activations and gradients at every layer, for three weight scales drawn
+by the engine's initialisers. Switch the activation to see the regimes: sigmoid gradients vanish under every
+initialisation, linear gradients vanish, stay level or explode depending on the scale, and ReLU is level only under He
+initialisation.
 
 <SignalPropagation variant="init" defaultActivation="sigmoid" />
+
+**Explosion.** The same product grows when the factor exceeds 1. A linear network of width 128 with He weights has
+$\chi = n\sigma^2 = 2$, so the root mean square of the gradient doubles every two layers. After 30 layers it is
+$2^{15} = 32\,768$ times its value at the top; the figure's draw gives $3.4 \times 10^{4}$. An exploding gradient makes
+one step of <NoteLink to="gradient-descent">gradient descent</NoteLink> move the lower layers by thousands of times the
+intended amount, and the loss jumps or overflows to infinity. Unrolled <NoteLink to="recurrent-networks">recurrent
+networks</NoteLink> explode in the same way when the largest singular value of their recurrent weight matrix exceeds 1
+<Cite id="pascanu2013" />.
+
+## During training
+
+The variance calculation describes the network at initialisation. The second figure trains a network on two moons and
+reads the gradient of the training loss with respect to each layer's weight matrix,
+$\norm{\partial\Lcal/\partial\Wmat_\ell}$, at the start, the middle and the end of training. This is the quantity the
+optimiser sees: plain gradient descent moves layer $\ell$ by $\eta$ times it.
+
+<GradientFlow />
+
+With the defaults, 10 hidden sigmoid layers of width 32 under Xavier initialisation, the gradient of the first layer's
+weights is $1.3 \times 10^{-7}$ and that of the output layer is $1.2$. Each layer divides the norm by 4 to 5, close to
+the factor $1/4.2$ that the worked example below derives for width 128. The output layer learns the class balance in the
+first steps, the loss falls from $0.92$ to $\ln 2 = 0.693$, and it stays there: the hidden layers never move far enough
+to separate the moons, and test accuracy ends at $0.64$. Switching to ReLU with He initialisation keeps every layer's
+gradient between $0.15$ and $0.75$ at the start, and the same 300 steps bring the loss to $0.010$ and test accuracy to
+$0.97$. Tanh with Xavier initialisation also trains, because $\tanh'(0) = 1$ keeps its factor near 1 while the
+pre-activations stay small.
 
 ## Worked example: a sigmoid network
 
@@ -119,9 +147,19 @@ $q = \expect[\sigma(a)^2]$ with $a \sim \Gauss(0, q)$. Iterating this equation n
 input scale the mean squared slope is $\expect[\sigma'(a)^2] = 0.0557$. So $\chi = 0.0557$, and each layer scales the
 root mean square of the gradient by $\sqrt{0.0557} = 0.236$, a factor of about $1/4.2$.
 
-After 30 layers the predicted factor is $0.236^{30} = 1.6 \times 10^{-19}$. The simulation with width 128 and batch 32
-gives $1.5 \times 10^{-19}$. The activations do not vanish: their root mean square stays between $0.50$ and $0.52$ at
-every hidden layer. A network can have well-scaled activations and vanished gradients at the same time.
+After 30 layers the predicted factor is $0.236^{30} = 1.6 \times 10^{-19}$. The first figure, with width 128 and batch
+32, gives $1.4 \times 10^{-19}$. The activations do not vanish: their root mean square stays between $0.49$ and $0.55$
+at every hidden layer. A network can have well-scaled activations and vanished gradients at the same time.
+
+## The edge of chaos
+
+For a tanh network the two factors pull in opposite directions. Large weights make $n\sigma^2$ large but push the
+pre-activations into the flat tails, where $\expect[\phi'(a)^2]$ is small. Mean-field analysis of infinitely wide random
+networks finds the weight scales at which $\chi = 1$ exactly, a boundary between an ordered phase, where nearby inputs
+converge and gradients vanish, and a chaotic phase, where nearby inputs diverge and gradients explode
+<Cite id="schoenholz2017" />. Away from the boundary, signals keep their information only over a depth scale of order
+$1/\abs{\ln\chi}$ layers, and networks much deeper than that scale fail to train. On the boundary the depth scale is
+unbounded, which is why the variance-preserving initialisations allow hundreds of layers.
 
 ## Remedies
 
@@ -139,9 +177,12 @@ every hidden layer. A network can have well-scaled activations and vanished grad
   layer, so the <NoteLink to="multivariable-chain-rule">Jacobian product</NoteLink> is a matrix power.
   <Gloss name="lstm" /> and <Gloss name="gru" /> cells add a gated additive path for the same reason residual
   connections do; see <NoteLink to="backpropagation-through-time">backpropagation through time</NoteLink>.
-- **Gradient clipping.** Explosion can be capped directly. If the gradient norm $\norm{\gvec}$ exceeds a threshold $c$,
-  rescale the gradient to $\gvec \cdot c/\norm{\gvec}$ <Cite id="pascanu2013" />. The rescaling keeps the gradient's
-  direction and bounds the length of every step at $\eta c$ for step size $\eta$.
+- **Clipping.** Explosion can be capped directly by rescaling any gradient whose norm exceeds a threshold;
+  <NoteLink to="gradient-clipping">gradient clipping</NoteLink> covers the rule and its variants.
+- **Adaptive optimisers.** <NoteLink to="adam">Adam</NoteLink> divides each coordinate's step by the root of its
+  squared-gradient average, so a layer whose gradients are uniformly small still moves at about the step size. This
+  hides a vanishing gradient from the step size but not from the signal: the lower layers then move by full-sized steps
+  in directions computed from a tiny, noise-dominated gradient.
 
 ## Assumptions
 
@@ -154,8 +195,12 @@ every hidden layer. A network can have well-scaled activations and vanished grad
 
 - **Confusing vanishing with converging.** A small gradient at the lower layers can mean those layers have learned, or
   that the signal never reaches them. Compare per-layer gradient norms at the start of training, not only at the end.
-- **Clipping hides a bad scale.** Clipping prevents one large step, but a network whose gradients explode at every step
-  is still badly scaled.
+- **Clipping hides a bad scale.** Clipping prevents one large step, but a network whose gradients exceed the threshold
+  at every step is still badly scaled.
+- **Underflow in low precision.** A gradient of $10^{-7}$ is representable in 32-bit floating point but below the
+  smallest normal 16-bit number, about $6 \times 10^{-5}$. <NoteLink to="mixed-precision-training">Mixed-precision
+  training</NoteLink> multiplies the loss by a large factor before the backward pass, so that small gradients keep their
+  precision and do not round to zero.
 - **Only looking at the loss.** In a deep network with vanished gradients, the top layers train and the lower layers
   receive negligible updates. The loss still falls, slowly, and the problem is visible only in the per-layer gradient
   norms.

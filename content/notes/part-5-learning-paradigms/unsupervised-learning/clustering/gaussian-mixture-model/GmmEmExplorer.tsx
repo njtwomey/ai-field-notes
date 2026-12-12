@@ -1,40 +1,65 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { cartesian, lines, points as pointLayer, type Curve, type PointSet } from 'omai-render/charts'
+import { extentOf, niceRange, padRange, type Figure, type Range } from 'omai-render/figure'
 import {
-  Figure,
-  ControlGroup,
-  Select,
-  NumberSelector,
+  ControlPanel,
+  DraggablePoints,
+  FigureFrame,
+  NumberField,
   Player,
-  Plots,
-  Plot,
-  Points,
-  Curve,
-  Readout,
-  Handle,
-  Button,
-  useAxis,
-  type Vec2,
-} from 'aifn-render'
-import { blobs } from 'aifn-methods/data/synthetic'
-import { gaussianMixtureSteps, type CovarianceType } from 'aifn-methods/unsupervised/clustering'
-import { covarianceEllipse } from 'aifn-compute/numerics/geometry'
-import { stream } from 'aifn-compute/foundation/random'
-import { fromData, toFlat, toRows, type Tensor } from 'aifn-compute/foundation/tensor'
-import { trace } from 'aifn-compute/foundation/trace'
+  ResponsiveChart,
+  Select,
+  usePlayback,
+  useTokens,
+} from 'omai-render/react'
+import type { Tokens } from 'omai-render/theme'
+import { Button } from '@/components/ui/button'
+import { makeBlobs } from 'omai-engine/datasets'
+import { keyFromPath } from 'omai-engine/random'
+import { componentLabels, gaussianEmAlgorithm, type GaussianEmState } from 'omai-engine/mixture'
+import { covarianceEllipse } from 'omai-engine/numerics/geometry'
+import { toArray } from 'omai-engine/tensor'
+import { iterate } from 'omai-engine/trace'
+
+/** The covariance shapes of the figure's menu. */
+type CovarianceType = 'full' | 'diagonal' | 'spherical'
+const OMAI_COVARIANCE = { full: 'full', diagonal: 'diag', spherical: 'spherical' } as const
+
+/** The most EM iterations shown. */
+const MAX_STEPS = 150
+
+/**
+ * One EM state as the figure shows it: the parameters after t M-steps, with the responsibilities and the mean
+ * log-likelihood at those parameters, and whether the log-likelihood moved by less than the tolerance.
+ */
+type Shown = Pick<GaussianEmState, 'weights' | 'means' | 'covariances' | 'resp' | 'logLikelihood'> & {
+  converged: boolean
+}
 
 const fmt = (v: number | null | undefined, digits = 3): string => {
   if (v == null || !Number.isFinite(v)) return '—'
   return v.toFixed(digits)
 }
 
-const columns = (x: Tensor) => {
-  const rows = toRows(x)
-  return { x0: rows.map((r) => r[0]), x1: rows.map((r) => r[1]) }
-}
+const columns = (rows: number[][]) => ({ x0: rows.map((r) => r[0]), x1: rows.map((r) => r[1]) })
 
+type Vec2 = [number, number]
+
+/** Palette slot k of the site's categorical palette. */
+const slotColour = (t: Tokens, k: number): string =>
+  [t.tab0, t.tab1, t.tab2, t.tab3, t.tab4, t.tab5, t.tab6, t.tab7][k % 8] ?? t.fg
+
+const COVARIANCE_OPTIONS: { value: CovarianceType; label: string }[] = [
+  { value: 'full', label: 'full covariance (rotated ellipses)' },
+  { value: 'diagonal', label: 'diagonal covariance (axis-aligned)' },
+  { value: 'spherical', label: 'spherical covariance (isotropic circles)' },
+]
+
+/** Four round blobs of 60, 60, 50 and 40 points, in blob order. */
 const blobData = () =>
-  blobs(stream('gmm/em/blobs'), {
-    n: [60, 60, 50, 40],
+  makeBlobs(keyFromPath(0, 'gmm/em/blobs'), {
+    counts: [60, 60, 50, 40],
+    shuffle: false,
     centers: [
       [-3, -2],
       [2.5, -2.5],
@@ -75,172 +100,199 @@ const defaultStartsForK = (k: number): Vec2[] => {
 }
 
 export function GmmEmExplorer() {
-  const data = useMemo(() => blobData(), [])
-  const cols = useMemo(() => columns(data.x), [data])
+  const t = useTokens()
+  // The points cross from the generator once, as plain rows.
+  const points = useMemo(() => toArray(blobData().data.x) as number[][], [])
+  const cols = useMemo(() => columns(points), [points])
 
   const [k, setK] = useState(4)
   const [covariance, setCovariance] = useState<CovarianceType>('full')
   const [start, setStart] = useState<Vec2[]>(() => defaultStartsForK(4))
-  const [step, setStep] = useState(0)
 
   const handleKChange = (newK: number) => {
     setK(newK)
     setStart(defaultStartsForK(newK))
-    setStep(0)
-  }
-
-  const handleCovarianceChange = (cov: string) => {
-    setCovariance(cov as CovarianceType)
-    setStep(0)
   }
 
   const run = useMemo(() => {
     const kVal = start.length
-    const weightsInit = fromData(new Float64Array(kVal).fill(1 / kVal), [kVal])
-    const meansInit = fromData(Float64Array.from(start.flat()), [kVal, 2])
-    const covsFlat = new Float64Array(kVal * 4)
-    for (let j = 0; j < kVal; j++) {
-      covsFlat[j * 4] = 4
-      covsFlat[j * 4 + 1] = 0
-      covsFlat[j * 4 + 2] = 0
-      covsFlat[j * 4 + 3] = 4
+    const initial = {
+      weights: Array.from({ length: kVal }, () => 1 / kVal),
+      means: start.map((p) => [p[0], p[1]]),
+      covariances: start.map(() => [
+        [4, 0],
+        [0, 4],
+      ]),
     }
-    const covsInit = fromData(covsFlat, [kVal, 2, 2])
+    const em = gaussianEmAlgorithm(points, initial, { covarianceType: OMAI_COVARIANCE[covariance], tol: 1e-6 })
+    // omai's state t holds the parameters after t M-steps beside the responsibilities and log-likelihood of the
+    // parameters before them, so the figure's step t reads its parameters from state t and the rest from state t + 1.
+    // One more step than shown gives the last shown state its likelihood; EM stops where the likelihood settled.
+    const raw = Array.from(iterate(em, { maxSteps: MAX_STEPS + 1 }), (it) => it.state)
+    const steps: Shown[] = raw.slice(0, -1).map((s, i) => ({
+      weights: s.weights,
+      means: s.means,
+      covariances: s.covariances,
+      resp: raw[i + 1].resp,
+      logLikelihood: raw[i + 1].logLikelihood,
+      converged: i > 0 && raw[i + 1].change < 1e-6,
+    }))
+    return { steps, ll: steps.map((s) => s.logLikelihood) }
+  }, [points, start, covariance])
 
-    return trace(
-      gaussianMixtureSteps(data.x, { k: kVal, covariance, tolerance: 1e-6 }),
-      { weights: weightsInit, means: meansInit, covariances: covsInit },
-      150,
-      { record: { ll: (s) => s.logLikelihood } },
-    )
-  }, [data, start, covariance])
-
-  const currentStep = Math.min(step, run.steps.length - 1)
+  // Every new run (k, covariance or a dragged start) opens at step 0.
+  const pb = usePlayback(run.steps.length)
+  const { pause, seek } = pb
+  useEffect(() => {
+    pause()
+    seek(0)
+  }, [run, pause, seek])
+  const currentStep = Math.min(pb.frame, run.steps.length - 1)
   const state = run.steps[currentStep]
 
-  const owner = useMemo(() => toRows(state.responsibilities).map((r) => r.indexOf(Math.max(...r))), [state])
+  const owner = useMemo(() => componentLabels(state.resp), [state])
 
-  const means = useMemo(() => toRows(state.means) as Vec2[], [state])
+  const means = useMemo(() => state.means.map((m): Vec2 => [m[0], m[1]]), [state])
 
   const ellipses = useMemo(() => {
-    const covs = toFlat(state.covariances)
     return means.flatMap((m, j) =>
       [1, 2].map((sd) => {
-        const e = toRows(
-          covarianceEllipse(
-            m,
-            [
-              [covs[j * 4], covs[j * 4 + 1]],
-              [covs[j * 4 + 2], covs[j * 4 + 3]],
-            ],
-            { k: sd },
-          ).points,
-        )
+        const ring = toArray(covarianceEllipse(m, state.covariances[j], { nStd: sd }).points) as number[][]
+        // Close the outline, as before (the first point repeated at the end).
+        const e = [...ring, ring[0]]
         return { j, sd, x: e.map((p) => p[0]), y: e.map((p) => p[1]) }
       }),
     )
   }, [means, state])
 
-  const ll = useMemo(() => ({ x: Array.from(run.index), y: toFlat(run.series.ll) }), [run])
-  const now = useMemo(() => ({ x: [ll.x[currentStep]], y: [ll.y[currentStep]] }), [ll, currentStep])
+  // The log-likelihood axis is fitted to each whole run, so it holds while the player moves.
+  const llLimits = useMemo((): Range => niceRange(padRange(extentOf(run.ll) ?? [-1, 0], 0.05)), [run])
 
-  const x0 = useAxis({ label: 'x₀', range: [-6, 7] })
-  const x1 = useAxis({ label: 'x₁', range: [-6, 6], equal: x0 })
-  const stepAxis = useAxis({ label: 'step', hold: 'initial', key: `${run.steps.length}-${covariance}-${k}` })
-  const llAxis = useAxis({ label: 'log-likelihood', hold: 'initial', key: `${run.steps.length}-${covariance}-${k}` })
+  const buildData = useCallback(
+    (fig: Figure) => {
+      const sets: PointSet[] = Array.from({ length: k }, (_, j) => {
+        const idx = cols.x0.flatMap((_, i) => (owner[i] === j ? [i] : []))
+        return {
+          name: `component ${j + 1}`,
+          x: idx.map((i) => cols.x0[i]),
+          y: idx.map((i) => cols.x1[i]),
+          colour: slotColour(t, j),
+          size: 6,
+        }
+      }).filter((s) => s.x.length > 0)
+      const rings: Curve[] = ellipses.map((e) => ({
+        name: `component ${e.j + 1}`,
+        x: e.x,
+        y: e.y,
+        colour: slotColour(t, e.j),
+        width: 2,
+        ...(e.sd === 2 ? { dash: 'dashed' as const } : {}),
+      }))
+      return cartesian(
+        [
+          ...(sets.length > 0 ? [pointLayer(sets)] : []),
+          lines(rings),
+          pointLayer([
+            {
+              name: 'means',
+              x: means.map((m) => m[0]),
+              y: means.map((m) => m[1]),
+              colour: t.fg,
+              symbol: 'diamond',
+              size: 16,
+            },
+          ]),
+        ],
+        {
+          figure: fig,
+          aspect: 'equal',
+          legend: false,
+          x: { label: 'x₀', limits: [-6, 7] },
+          y: { label: 'x₁', limits: [-6, 6] },
+        },
+      )
+    },
+    [k, cols, owner, ellipses, means, t],
+  )
 
-  const groupNames = useMemo(() => Array.from({ length: k }, (_, j) => `component ${j + 1}`), [k])
+  const buildLl = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([{ name: 'mean log-likelihood', x: run.ll.map((_, i) => i), y: run.ll, colour: t.tab0, width: 2 }]),
+          pointLayer([
+            { name: 'current', x: [currentStep], y: [run.ll[currentStep]], colour: t.fg, symbol: 'diamond', size: 16 },
+          ]),
+        ],
+        {
+          figure: fig,
+          legend: false,
+          x: { label: 'step', limits: [0, Math.max(1, run.ll.length - 1)] },
+          y: { label: 'log-likelihood', limits: llLimits },
+        },
+      ),
+    [run, currentStep, llLimits, t],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Expectation-maximisation for Gaussian mixtures"
       purpose="The E-step computes the responsibilities of each component for every data point; the M-step refits mixing weights, means, and covariances to those soft assignments, monotonically increasing the log-likelihood."
-      defaultSize="L"
+      playback={pb}
       controls={
-        <>
-          <ControlGroup title="1 · Model structure">
+        <div className="flex w-full flex-col gap-3">
+          <ControlPanel title="1 · Model structure" columns={3}>
             <Select
               label="covariance"
               value={covariance}
-              onChange={handleCovarianceChange}
-              options={[
-                { value: 'full', label: 'full covariance (rotated ellipses)' },
-                { value: 'diagonal', label: 'diagonal covariance (axis-aligned)' },
-                { value: 'spherical', label: 'spherical covariance (isotropic circles)' },
-              ]}
+              onChange={(v) => setCovariance(v)}
+              options={COVARIANCE_OPTIONS}
             />
-            <NumberSelector
+            <NumberField
               label="k components"
               value={k}
               onChange={handleKChange}
               min={2}
               max={6}
               step={1}
-              suggestions={[2, 3, 4, 5]}
+              integer
+              ladder={[2, 3, 4, 5]}
             />
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                setStart(defaultStartsForK(k))
-                setStep(0)
-              }}
-            >
+            <Button variant="outline" size="sm" onClick={() => setStart(defaultStartsForK(k))}>
               Reset starts
             </Button>
-          </ControlGroup>
-          <ControlGroup title="2 · EM steps">
-            <Player value={currentStep} onChange={setStep} count={run.steps.length} label="step" />
-          </ControlGroup>
-        </>
+          </ControlPanel>
+          <ControlPanel title="2 · EM steps">
+            <Player controller={pb} stamp={(f) => `step ${f} of ${run.steps.length - 1}`} />
+          </ControlPanel>
+        </div>
       }
-      readouts={
-        <>
-          <Readout label="step" value={`${currentStep} of ${run.steps.length - 1}`} />
-          <Readout label="mean log-likelihood" value={fmt(state.logLikelihood, 4)} />
-          <Readout
-            label="weights π"
-            value={toFlat(state.weights)
-              .map((w) => w.toFixed(2))
-              .join(', ')}
-          />
-          <Readout label="converged" value={state.converged ? 'yes' : 'no'} />
-        </>
-      }
+      readouts={[
+        { label: 'step', value: `${currentStep} of ${run.steps.length - 1}` },
+        { label: 'mean log-likelihood', value: fmt(state.logLikelihood, 4) },
+        { label: 'weights π', value: state.weights.map((w) => w.toFixed(2)).join(', ') },
+        { label: 'converged', value: state.converged ? 'yes' : 'no' },
+      ]}
       caption="Ellipses display the 1σ (solid) and 2σ (dashed) contours of each component; each point takes the colour of its most responsible component. Drag the starting centroid handles (at top) to explore how initialisation affects the reached local optimum. Full covariance rotates arbitrarily to capture correlation; diagonal stays axis-aligned; spherical remains circular."
     >
-      <Plots rows={2} heights={[3, 1]}>
-        <Plot x={x0} y={x1} legend={false}>
-          <Points name="points" x={cols.x0} y={cols.x1} group={owner} groupNames={groupNames} />
-          {ellipses.map((e) => (
-            <Curve
-              key={`${e.j}-${e.sd}`}
-              name={`component ${e.j + 1}`}
-              x={e.x}
-              y={e.y}
-              slot={e.j}
-              dashed={e.sd === 2}
+      <div className="flex flex-col gap-2">
+        <ResponsiveChart
+          aspect={720 / 420}
+          narrowAspect={1}
+          build={buildData}
+          overlay={
+            <DraggablePoints
+              points={start}
+              colour={t.fg}
+              labels={start.map((_, j) => `start ${j + 1}`)}
+              onChange={(pts) => setStart(pts.map((p): Vec2 => [p[0], p[1]]))}
             />
-          ))}
-          <Points name="means" x={means.map((m) => m[0])} y={means.map((m) => m[1])} emphasis />
-          {start.map((p, j) => (
-            <Handle
-              key={j}
-              kind="point"
-              at={p}
-              label={`start ${j + 1}`}
-              onDrag={(q) => {
-                setStart((s) => s.map((c, i) => (i === j ? q : c)))
-                setStep(0)
-              }}
-            />
-          ))}
-        </Plot>
-        <Plot x={stepAxis} y={llAxis} legend={false}>
-          <Curve name="mean log-likelihood" x={ll.x} y={ll.y} />
-          <Points name="current" x={now.x} y={now.y} emphasis />
-        </Plot>
-      </Plots>
-    </Figure>
+          }
+        />
+        <ResponsiveChart aspect={720 / 140} narrowAspect={350 / 140} build={buildLl} />
+      </div>
+    </FigureFrame>
   )
 }

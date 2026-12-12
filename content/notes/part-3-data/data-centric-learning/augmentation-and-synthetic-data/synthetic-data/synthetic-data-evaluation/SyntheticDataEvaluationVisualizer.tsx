@@ -1,28 +1,24 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+
+type VisualizerMode = 'pr_frontier' | 'tstr_matrix' | 'memorization_nndr'
+
+const VISUALIZER_MODES: { value: VisualizerMode; label: string }[] = [
+  { value: 'pr_frontier', label: 'Precision (Fidelity) vs Recall (Diversity) Frontier (Sajjadi 2018)' },
+  { value: 'tstr_matrix', label: 'TSTR vs TRTR Downstream Utility Matrix' },
+  { value: 'memorization_nndr', label: 'Nearest Neighbor Distance Ratio (NNDR) & Memorisation Risk' },
+]
 
 export function SyntheticDataEvaluationVisualizer() {
-  const state = useFigureState({
-    visualizerMode: choice<'pr_frontier' | 'tstr_matrix' | 'memorization_nndr'>(
-      [
-        { value: 'pr_frontier', label: 'Precision (Fidelity) vs Recall (Diversity) Frontier (Sajjadi 2018)' },
-        { value: 'tstr_matrix', label: 'TSTR vs TRTR Downstream Utility Matrix' },
-        { value: 'memorization_nndr', label: 'Nearest Neighbor Distance Ratio (NNDR) & Memorisation Risk' },
-      ],
-      'pr_frontier',
-      { label: 'evaluation perspective' },
-    ),
-    truncationPsi: slider(0.2, 1.0, 0.7, {
-      step: 0.1,
-      label: 'generator truncation / temperature psi',
-    }),
-    nndrThreshold: slider(0.1, 0.6, 0.25, {
-      step: 0.05,
-      label: 'memorisation distance cutoff threshold',
-    }),
+  const { values, set } = useParams({
+    visualizerMode: 'pr_frontier' as VisualizerMode,
+    truncationPsi: 0.7,
+    nndrThreshold: 0.25,
   })
 
-  const { visualizerMode, truncationPsi, nndrThreshold } = state
+  const { visualizerMode, truncationPsi, nndrThreshold } = values
 
   const results = useMemo(() => {
     if (visualizerMode === 'pr_frontier') {
@@ -113,69 +109,109 @@ export function SyntheticDataEvaluationVisualizer() {
     }
   }, [visualizerMode, truncationPsi, nndrThreshold])
 
-  const axisX = useAxis({
-    label: results.axisXLabel,
-    range: results.xRange,
-  })
-
-  const axisY = useAxis({
-    label: results.axisYLabel,
-    range: results.yRange,
-  })
+  const t = useTokens()
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name:
+                visualizerMode === 'pr_frontier'
+                  ? 'Mode-Dropping GAN Baseline'
+                  : visualizerMode === 'tstr_matrix'
+                    ? 'Real-Data Performance Ceiling (TRTR)'
+                    : 'Overfitted Memorisation Profile',
+              x: results.x,
+              y: results.baseline,
+              colour: t.tab2,
+              dash: 'dashed',
+              width: 1.8,
+            },
+            {
+              name:
+                visualizerMode === 'pr_frontier'
+                  ? 'SOTA Generative Precision-Recall Frontier'
+                  : visualizerMode === 'tstr_matrix'
+                    ? 'Empirical Task Accuracy'
+                    : 'Generalizing Synthetic Generator',
+              x: results.x,
+              y: results.y,
+              colour: t.tab0,
+              width: 2.5,
+            },
+          ]),
+          points([{ name: 'Operating Knots', x: results.x, y: results.y, colour: t.tab0, size: 7 }]),
+        ],
+        {
+          figure: fig,
+          title: 'Evaluation Trajectory',
+          x: { label: results.axisXLabel, limits: results.xRange },
+          y: { label: results.axisYLabel, limits: results.yRange },
+        },
+      ),
+    [results, visualizerMode, t],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Synthetic Data Evaluation & Fidelity-Diversity Inspector"
-      state={state}
-      hoverReadout={false}
-      caption="Quantifying synthetic data quality: The Precision (fidelity) versus Recall (diversity) frontier, Train on Synthetic Test on Real (TSTR) utility comparisons, and NNDR memorisation detection."
-      readouts={
+      caption={
+        'Quantifying synthetic data quality: The Precision (fidelity) versus Recall (diversity) frontier, Train on Synthetic Test on Real (TSTR) utility comparisons, and NNDR memorisation detection.'
+      }
+      controls={
         <>
-          <Readout label="Evaluation Domain" value={results.stat1} />
-          <Readout label="Primary Metric" value={results.stat2} />
-          <Readout label="Comparative Leverage" value={results.stat3} />
-          <Readout
-            label="Evaluation Notice"
-            value={results.warning}
-            color={
-              (visualizerMode === 'pr_frontier' && truncationPsi <= 0.4) || visualizerMode === 'tstr_matrix'
-                ? 'var(--blue-600)'
-                : 'var(--emerald-600)'
-            }
+          <Select
+            label="evaluation perspective"
+            value={visualizerMode}
+            options={VISUALIZER_MODES}
+            onChange={(v) => set({ visualizerMode: v })}
+          />
+          <NumberField
+            label="generator truncation / temperature psi"
+            value={truncationPsi}
+            onChange={(v) => set({ truncationPsi: v })}
+            min={0.2}
+            max={1.0}
+            step={0.1}
+          />
+          <NumberField
+            label="memorisation distance cutoff threshold"
+            value={nndrThreshold}
+            onChange={(v) => set({ nndrThreshold: v })}
+            min={0.1}
+            max={0.6}
+            step={0.05}
           />
         </>
       }
+      readouts={[
+        { label: 'Evaluation Domain', value: results.stat1 },
+        { label: 'Primary Metric', value: results.stat2 },
+        { label: 'Comparative Leverage', value: results.stat3 },
+        {
+          label: (
+            <>
+              <span
+                aria-hidden
+                className="mr-1.5 inline-block size-2 rounded-full"
+                style={{
+                  background:
+                    (visualizerMode === 'pr_frontier' && truncationPsi <= 0.4) || visualizerMode === 'tstr_matrix'
+                      ? t.tab0
+                      : t.tab2,
+                }}
+              />
+              Evaluation Notice
+            </>
+          ),
+          value: results.warning,
+        },
+      ]}
     >
-      <Plot x={axisX} y={axisY} title="Evaluation Trajectory">
-        <Curve
-          name={
-            visualizerMode === 'pr_frontier'
-              ? 'Mode-Dropping GAN Baseline'
-              : visualizerMode === 'tstr_matrix'
-                ? 'Real-Data Performance Ceiling (TRTR)'
-                : 'Overfitted Memorisation Profile'
-          }
-          x={results.x}
-          y={results.baseline}
-          slot={2}
-          dashed
-          width={1.8}
-        />
-        <Curve
-          name={
-            visualizerMode === 'pr_frontier'
-              ? 'SOTA Generative Precision-Recall Frontier'
-              : visualizerMode === 'tstr_matrix'
-                ? 'Empirical Task Accuracy'
-                : 'Generalizing Synthetic Generator'
-          }
-          x={results.x}
-          y={results.y}
-          slot={0}
-          width={2.5}
-        />
-        <Points name="Operating Knots" x={results.x} y={results.y} slot={0} size={7} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

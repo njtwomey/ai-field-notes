@@ -1,18 +1,9 @@
-import { useMemo } from 'react'
-import {
-  Button,
-  Curve,
-  Figure,
-  formatNumber,
-  Plot,
-  Readout,
-  seriesLayers,
-  type SeriesSpec,
-  setting,
-  slider,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
+import { useCallback, useMemo, useState } from 'react'
+import { cartesian, lines } from 'omai-render/charts'
+import { extentOf, type Figure, niceRange, padRange, type Range, unionRange } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Toggle, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { Button } from '@/components/ui/button'
 import { rk4 } from '../../_shared/control'
 
 const DT = 0.02
@@ -80,40 +71,85 @@ function metrics({ t, y, u }: Result) {
 const TU = (2 * Math.PI) / Math.sqrt(3)
 const ZN = { kp: 4.8, ki: 4.8 / (TU / 2), kd: 4.8 * (TU / 8) }
 
+/** An axis range that grows to cover each new fit of the data and never shrinks, so the axis holds still. */
+function useHeldRange(fit: Range): Range {
+  const [held, setHeld] = useState<Range>(fit)
+  const next = unionRange([held, fit]) ?? fit
+  if (next[0] !== held[0] || next[1] !== held[1]) setHeld(next)
+  return next
+}
+
 export function PidStepResponse() {
-  const state = useFigureState({
-    kp: slider(0, 10, 1, { step: 0.05, label: 'proportional gain Kp' }),
-    ki: slider(0, 5, 0, { step: 0.05, label: 'integral gain Ki' }),
-    kd: slider(0, 4, 0, { step: 0.05, label: 'derivative gain Kd' }),
-    limit: setting(false, `actuator limit |u| ≤ ${U_MAX}`),
-    antiWindup: setting(false, 'anti-windup'),
-  })
-  const { kp, ki, kd, limit, antiWindup } = state
+  const tokens = useTokens()
+  const { values, set } = useParams({ kp: 1, ki: 0, kd: 0, limit: false as boolean, antiWindup: false as boolean })
+  const { kp, ki, kd, limit, antiWindup } = values
 
   const result = useMemo(() => simulate(kp, ki, kd, limit, antiWindup), [kp, ki, kd, limit, antiWindup])
   const m = metrics(result)
-  const series = [
-    { name: 'reference r', x: [0, T_END], y: [1, 1], muted: true },
-    { name: 'output y', x: result.t, y: result.y, slot: 0 },
-  ] as const
-  const control: SeriesSpec[] = [{ name: 'control u', type: 'line', x: result.t, y: result.u, slot: 1 }]
-  const setAll = (p: number, i: number, d: number) => {
-    state.set('kp', p)
-    state.set('ki', i)
-    state.set('kd', d)
-  }
+  const setAll = (p: number, i: number, d: number) => set({ kp: p, ki: i, kd: d })
 
-  const xAxis = useAxis({ label: 'time t', range: [0, T_END] })
-  const yAxis = useAxis({ label: 'output y', range: [-0.5, 2.5] })
-  const xAxis2 = useAxis({ label: 'time t', range: [0, T_END] })
-  const yAxis2 = useAxis({ label: 'control u', hold: 'union' })
+  const buildOutput = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'reference r', x: [0, T_END], y: [1, 1], colour: tokens.muted },
+            { name: 'output y', x: result.t, y: result.y, colour: tokens.tab0 },
+          ]),
+        ],
+        {
+          figure: fig,
+          x: { label: 'time t', limits: [0, T_END] },
+          y: { label: 'output y', limits: [-0.5, 2.5] },
+        },
+      ),
+    [result, tokens],
+  )
+  const uRange = useHeldRange(niceRange(padRange(extentOf(result.u) ?? [0, 1], 0.04)))
+  const buildControl = useCallback(
+    (fig: Figure) =>
+      cartesian([lines([{ name: 'control u', x: result.t, y: result.u, colour: tokens.tab1 }])], {
+        figure: fig,
+        x: { label: 'time t', limits: [0, T_END] },
+        y: { label: 'control u', limits: uRange },
+      }),
+    [result, uRange, tokens],
+  )
+
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="PID control of a third-order lag"
-      state={state}
       caption={`Unit step response of the plant 1/(s+1)³ under PID control, with a load disturbance of ${DIST} added to the plant input at t = ${T_DIST}. With P only the output settles short of the reference, with error 1/(1+Kp). Integral gain drives that error to zero, faster for larger Ki, and does the same for the disturbance, at the cost of more overshoot. Derivative gain adds damping. The Ziegler–Nichols settings (Kp = 4.8, Ki = 2.65, Kd = 2.18) respond fast but overshoot by about half. With the actuator limited to |u| ≤ ${U_MAX}, the integrator keeps accumulating while the input is saturated and the overshoot grows (windup); anti-windup stops the integration while saturated.`}
       controls={
         <>
+          <NumberField
+            label="proportional gain Kp"
+            value={kp}
+            onChange={(v) => set({ kp: v })}
+            min={0}
+            max={10}
+            step={0.05}
+          />
+          <NumberField
+            label="integral gain Ki"
+            value={ki}
+            onChange={(v) => set({ ki: v })}
+            min={0}
+            max={5}
+            step={0.05}
+          />
+          <NumberField
+            label="derivative gain Kd"
+            value={kd}
+            onChange={(v) => set({ kd: v })}
+            min={0}
+            max={4}
+            step={0.05}
+          />
+          <Toggle label={`actuator limit |u| ≤ ${U_MAX}`} value={limit} onChange={(v) => set({ limit: v })} />
+          <Toggle label="anti-windup" value={antiWindup} onChange={(v) => set({ antiWindup: v })} />
           <Button variant="outline" size="sm" onClick={() => setAll(4, 0, 0)}>
             P only
           </Button>
@@ -123,30 +159,23 @@ export function PidStepResponse() {
         </>
       }
       readouts={
-        m && m.settled ? (
-          <>
-            <Readout label="overshoot of final value" value={`${formatNumber(m.overshoot)} %`} />
-            <Readout
-              label="2 % settling time"
-              value={m.settle > T_DIST - 1 ? `> ${T_DIST - 1} s` : `${formatNumber(m.settle)} s`}
-            />
-            <Readout label="steady-state error" value={formatNumber(Math.abs(m.error) < 5e-4 ? 0 : m.error)} />
-            <Readout label="peak |u|" value={formatNumber(m.uPeak)} />
-          </>
-        ) : (
-          <Readout label="closed loop" value="unstable or not settled by t = 20" />
-        )
+        m && m.settled
+          ? [
+              { label: 'overshoot of final value', value: `${formatNumber(m.overshoot)} %` },
+              {
+                label: '2 % settling time',
+                value: m.settle > T_DIST - 1 ? `> ${T_DIST - 1} s` : `${formatNumber(m.settle)} s`,
+              },
+              { label: 'steady-state error', value: formatNumber(Math.abs(m.error) < 5e-4 ? 0 : m.error) },
+              { label: 'peak |u|', value: formatNumber(m.uPeak) },
+            ]
+          : [{ label: 'closed loop', value: 'unstable or not settled by t = 20' }]
       }
     >
-      <div className="space-y-2">
-        <Plot x={xAxis} y={yAxis} height={260}>
-          <Curve {...series[0]} />
-          <Curve {...series[1]} />
-        </Plot>
-        <Plot x={xAxis2} y={yAxis2} height={170}>
-          {seriesLayers(control)}
-        </Plot>
+      <div className="flex flex-col gap-2">
+        <ResponsiveChart aspect={720 / 260} narrowAspect={1.6} build={buildOutput} />
+        <ResponsiveChart aspect={720 / 170} narrowAspect={2.4} build={buildControl} />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

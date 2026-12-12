@@ -2,27 +2,219 @@
 title: 'Bandwidth selection'
 kind: technique
 summary: 'The bandwidth of a kernel density estimate is set by a rule of thumb (Silverman, Scott), by least-squares or likelihood cross-validation, or by a plug-in estimate of the curvature term in the AMISE formula such as Sheather–Jones. Rules of thumb oversmooth multimodal data.'
-tags: [density-estimation, model-selection, worked-example]
-aliases: ['kernel bandwidth selection', 'least-squares cross-validation', 'unbiased cross-validation', 'likelihood cross-validation', 'Sheather–Jones plug-in', 'plug-in bandwidth selector']
+tags: [density-estimation, model-selection, nonparametric, worked-example]
+aliases: ['kernel bandwidth selection', 'least-squares cross-validation', 'unbiased cross-validation', 'likelihood cross-validation', 'Sheather–Jones plug-in', 'plug-in bandwidth selector', 'improved Sheather–Jones']
 requires: [kernel-density-estimation, cross-validation]
-related: [median-heuristic, histogram-density-estimation, multivariate-kernel-density-estimation]
-references: []
-status: stub
-updated: 2026-10-17
+related: [median-heuristic, histogram-density-estimation, multivariate-kernel-density-estimation, leave-one-out-cross-validation, k-nearest-neighbour-density-estimation, mean-shift]
+references: [silverman1986, wand1995, bowman1984, sheather1991, jones1996, botev2010, chacon2018]
+status: draft
+updated: 2026-12-11
 ---
 
+import { BandwidthSelectors } from './BandwidthSelectors'
+
 <Definition>
-To be written.
+A **bandwidth selector** maps a sample $x_1, \dots, x_n$ to the bandwidth $h > 0$ of a
+<NoteLink to="kernel-density-estimation">kernel density estimate</NoteLink>
+$\hat f_h(x) = (nh)^{-1}\sum_i K((x - x_i)/h)$. The three families are rules of thumb, which assume a reference shape
+for the density; cross-validation, which estimates the error of $\hat f_h$ from the sample; and plug-in methods, which
+estimate the unknown term in the formula for the optimal $h$ <Cite id="jones1996" />.
 </Definition>
 
 ## Problem
 
+The bandwidth decides what a kernel density estimate shows. Too small an $h$ draws a bump on every point; too large an
+$h$ merges modes. The choice of kernel matters far less. The asymptotic mean integrated squared error of the estimate
+is
+
+$$
+\operatorname{AMISE}(h) = \frac{h^4\mu_2^2R(f'')}{4} + \frac{R(K)}{nh},
+$$
+
+with $\mu_2 = \int u^2K(u)\,du$, $R(g) = \int g^2$ for any function $g$, and $f$ the unknown density. It is minimised by
+
+$$
+h^* = \paren{\frac{R(K)}{\mu_2^2\,R(f'')\,n}}^{1/5} .
+$$
+
+Everything in $h^*$ is known except $R(f'')$, the roughness of the density. A density with sharp peaks has a large
+$R(f'')$ and needs a small bandwidth. Every selector either assumes a value for $R(f'')$, estimates it, or bypasses
+the formula and estimates the error directly.
+
 ## Mechanism
+
+### Rules of thumb
+
+A rule of thumb takes $f$ to be a normal density with standard deviation $\sigma$, for which
+$R(f'') = 3/(8\sqrt\pi\,\sigma^5)$. With a Gaussian kernel ($\mu_2 = 1$,
+$R(K) = 1/(2\sqrt\pi)$) the formula gives the **normal reference rule** $h = 1.06\,\hat\sigma n^{-1/5}$. Two robust
+variants replace $\hat\sigma$ by $A = \min(\hat\sigma, \mathrm{IQR}/1.349)$, with IQR the interquartile range: the
+normal reference rule with $A$, often called Scott's rule,
+$h = 1.06\,A\,n^{-1/5}$, and **Silverman's rule of thumb**, $h = 0.9\,A\,n^{-1/5}$ <Cite id="silverman1986" />. The
+derivation is in <NoteLink to="kernel-density-estimation" />.
+
+A normal density is the smoothest unimodal shape with a given spread, so its $R(f'')$ is close to the smallest a
+density with that spread can have. A bimodal density with the same standard deviation has a much larger $R(f'')$.
+Rules of thumb therefore oversmooth multimodal and skewed data, often enough to merge modes.
+
+### Least-squares cross-validation
+
+The integrated squared error of the estimate on the sample at hand expands into three terms:
+
+$$
+\operatorname{ISE}(h) = \int \hat f_h^2 - 2\int \hat f_h\, f + \int f^2 .
+$$
+
+The first term is computable from the sample. The last does not depend on $h$. The middle term is $\expect[\hat f_h(X)]$
+for a new draw $X$ from $f$, independent of the sample. The leave-one-out estimate
+$\hat f_{h,-i}(x_i) = ((n - 1)h)^{-1}\sum_{j \ne i}K((x_i - x_j)/h)$ uses $x_i$ as that new draw, since $x_i$ is not
+part of the estimate it is evaluated on. Averaging over $i$ gives the **least-squares cross-validation** score
+<Cite id="bowman1984" />
+
+$$
+\operatorname{LSCV}(h) = \int \hat f_h^2 - \frac2n\sum_{i=1}^n \hat f_{h,-i}(x_i) .
+$$
+
+Its expectation is the mean integrated squared error of an estimate from $n - 1$ points, minus the constant $R(f)$, so
+its minimiser estimates the MISE-optimal bandwidth without any assumption about the shape of $f$. Least-squares
+cross-validation is also called unbiased cross-validation for this reason. For a Gaussian kernel the first term has a
+closed form, because two Gaussian kernels of width $h$ convolve to one of width $\sqrt2 h$:
+
+$$
+\int \hat f_h^2 = \frac{1}{n^2}\sum_{i=1}^n\sum_{j=1}^n \phi_{\sqrt2 h}(x_i - x_j),
+$$
+
+with $\phi_s$ the normal density with standard deviation $s$.
+
+The price of making no assumption is variance. The score is a noisy function of $h$, often with several local
+minima, and the selected bandwidth varies a great deal between samples. Its relative error
+$(\hat h - h^*)/h^*$ shrinks only as $n^{-1/10}$ <Cite id="jones1996" />.
+
+### Likelihood cross-validation
+
+**Likelihood cross-validation** maximises the leave-one-out log-likelihood $\sum_i\log\hat f_{h,-i}(x_i)$. The average
+log density of held-out points estimates $-\entropy(f) - \KL(f \,\|\, \hat f_h)$, so this selector targets the
+<Gloss name="kl">Kullback–Leibler divergence</Gloss> instead of the squared error. One isolated point $x_i$ far from the
+rest makes $\hat f_{h,-i}(x_i)$ tiny unless $h$ reaches it, so heavy tails and outliers drive the selected bandwidth up.
+
+### Plug-in methods and Sheather–Jones
+
+A plug-in method keeps the AMISE formula and estimates $R(f'')$. Integrating by parts twice, with $f$ and its
+derivatives vanishing at infinity, gives $R(f'') = \int f^{(4)} f = \expect[f^{(4)}(X)]$, a functional written
+$\psi_4$. A kernel estimate of the fourth derivative averaged over the sample estimates it:
+
+$$
+\hat\psi_4(g) = \frac{1}{n(n - 1)\, g^5}\sum_{i=1}^n\sum_{j=1}^n \phi^{(4)}\paren{\frac{x_i - x_j}{g}},
+$$
+
+with $\phi^{(4)}(u) = (u^4 - 6u^2 + 3)\phi(u)$ the fourth derivative of the standard normal density and $g$ a **pilot
+bandwidth**. The diagonal terms $i = j$ are kept on purpose: they add a positive amount that offsets part of the
+estimator's downward bias. The pilot needs its own formula, which involves the next functional $\psi_6 = -R(f''')$,
+which needs another pilot. The chain stops after one or two stages with a normal reference.
+
+The **Sheather–Jones** method ties the pilot to the bandwidth itself <Cite id="sheather1991" />. The pilot that
+minimises the asymptotic <Gloss name="mse">mean squared error</Gloss> of $\hat\psi_4$ and the AMISE-optimal $h$ both
+scale with $n$, so eliminating $n$ between them writes the pilot as a function of $h$:
+
+$$
+g(h) = 1.357\paren{\frac{\hat\psi_4(a)}{-\hat\psi_6(b)}}^{1/7} h^{5/7},
+$$
+
+where $a$ and $b$ come from a normal reference. The selected bandwidth is the root of
+
+$$
+h = \paren{\frac{R(K)}{\mu_2^2\,\hat\psi_4(g(h))\,n}}^{1/5} .
+$$
+
+The plug-in estimate of $R(f'')$ is smooth in $h$, so the root is stable from sample to sample. Its relative error
+shrinks as $n^{-5/14}$, much faster than the $n^{-1/10}$ of least-squares cross-validation, and in simulations it is
+among the most reliable selectors for smooth densities <Cite id="jones1996" />.
+
+<Derivation title="The pilot as a function of h">
+The asymptotic mean squared error of $\hat\psi_4(g)$ with a kernel $L$ is minimised by
+$g = \LB 2L^{(4)}(0) / (-\mu_2(L)\,\psi_6\, n)\RB^{1/7}$, which balances the bias of order $g^2\psi_6$ against a
+diagonal term of order $L^{(4)}(0)/(ng^5)$. The AMISE-optimal bandwidth satisfies
+$n = R(K)/(\mu_2(K)^2\,\psi_4\,h^5)$. Substituting this $n$ into the pilot formula gives
+
+$$
+g = \LB \frac{2L^{(4)}(0)\,\mu_2(K)^2}{\mu_2(L)\,R(K)} \RB^{1/7}\paren{\frac{\psi_4}{-\psi_6}}^{1/7} h^{5/7} .
+$$
+
+With Gaussian $K$ and $L$, $L^{(4)}(0) = 3/\sqrt{2\pi}$, $\mu_2 = 1$ and $R(K) = 1/(2\sqrt\pi)$, so the constant is
+$(12\sqrt\pi/\sqrt{2\pi})^{1/7} = (6\sqrt2)^{1/7} = 1.357$.
+</Derivation>
+
+The **improved Sheather–Jones** method of Botev and coauthors removes the normal reference from the chain altogether:
+it solves for all the functionals $\psi_{2j}$ as a fixed point, so no stage assumes a normal shape
+<Cite id="botev2010" />. It copes better with multimodal densities than the two-stage normal reference.
+
+### In practice
+
+R's `density` uses Silverman's rule by default, and scipy's `gaussian_kde` uses Scott's factor $n^{-1/5}$ times the
+sample standard deviation. Both oversmooth multimodal data. For a one-dimensional sample that matters, Sheather–Jones or
+its improved form is the usual choice, with least-squares cross-validation as a check. For a bandwidth matrix in
+several dimensions, plug-in and smoothed cross-validation selectors exist for full matrices
+(<NoteLink to="multivariate-kernel-density-estimation" />) <Cite id="chacon2018" />.
+
+<BandwidthSelectors />
 
 ## Worked example
 
+**Least-squares cross-validation by hand.** Take the sample $\set{0, 1, 3}$ and a Gaussian kernel with $h = 1$. The
+pairwise differences are $1$, $3$ and $2$.
+
+1. **The integral of the squared estimate.** The diagonal terms contribute $3\phi_{\sqrt2}(0) = 3 \times 0.2821 =
+   0.8463$. Each pair appears twice: $2(\phi_{\sqrt2}(1) + \phi_{\sqrt2}(3) + \phi_{\sqrt2}(2)) = 2(0.2197 + 0.0297 +
+   0.1038) = 0.7064$. So $\int\hat f_1^2 = (0.8463 + 0.7064)/9 = 0.1725$.
+2. **The leave-one-out terms.** Leaving out $x_1 = 0$, $\hat f_{1,-1}(0) = (\phi(1) + \phi(3))/2 = (0.2420 + 0.0044)/2 =
+   0.1232$. Likewise $\hat f_{1,-2}(1) = (0.2420 + 0.0540)/2 = 0.1480$ and $\hat f_{1,-3}(3) = (0.0044 + 0.0540)/2 =
+   0.0292$. Their mean is $0.1001$.
+3. **The score.** $\operatorname{LSCV}(1) = 0.1725 - 2 \times 0.1001 = -0.0277$.
+
+Repeating at other bandwidths gives $0.1643$ at $h = 0.5$, $-0.0966$ at $h = 1.5$, $-0.1225$ at $h = 2$ and $-0.1220$
+at $h = 3$. The minimum is at $h = 2.41$. Silverman's rule gives $0.80$ for the same sample, and likelihood
+cross-validation gives $1.90$. With three points, all three choices rest on very little information, and they
+disagree by a factor of three.
+
+**The figure's sample.** For 200 points from $0.7\,\Gauss(0, 1) + 0.3\,\Gauss(3, 0.5^2)$ (seed 17), Silverman's rule
+gives $h = 0.50$ with an integrated squared error of $0.0116$. Least-squares cross-validation gives $0.42$ and
+Sheather–Jones $0.42$, both with error $0.0099$; likelihood cross-validation gives $0.32$ with error $0.0084$. The best
+bandwidth on a grid is $0.27$, with error $0.0081$. With 1000 points, Silverman's rule still gives $0.36$ (error
+$0.0035$), while the three data-driven selectors give between $0.19$ and $0.23$, all with error $0.0020$, beside a grid
+optimum of $0.21$.
+
 ## Cost
+
+- **Rules of thumb** cost $O(n)$ for the standard deviation, or $O(n\log n)$ with the interquartile range.
+- **Cross-validation** evaluates a double sum over pairs, $O(n^2)$, at each candidate $h$, and the search needs tens of
+  candidates. In the figure, least-squares cross-validation over 39 bandwidths takes about half a second for 1000
+  points.
+- **Sheather–Jones** costs $O(n^2)$ per evaluation of $\hat\psi_4$, and the root search needs about ten evaluations.
+- **Binning** the data onto an equally spaced grid of $M$ points turns every double sum into a discrete convolution,
+  computed by the <Gloss name="fft" /> in $O(M\log M)$ after an $O(n)$ binning pass. With binning every selector runs on
+  millions of points <Cite id="wand1995" />.
 
 ## Trade-offs
 
+- **Bias against variance of the selector.** Rules of thumb have almost no variance and a bias that grows with the
+  departure from normality. Least-squares cross-validation is asymptotically unbiased with a large variance. Plug-in
+  methods sit between, with a small bias from the pilot stage and a small variance.
+- **Squared error against likelihood.** Least-squares methods target the MISE, which weights errors where the density
+  is high. Likelihood cross-validation targets the Kullback–Leibler divergence, which punishes underestimating the
+  tails.
+- **Global against local.** All of these choose one $h$ for the whole line. A density with a narrow peak and a broad
+  tail is better served by a bandwidth that varies, as in the sample-point estimator of
+  <NoteLink to="k-nearest-neighbour-density-estimation" />.
+
 ## Pitfalls
+
+- **Discretised data.** Rounded values put several points at distance 0. Both cross-validation scores then reward
+  $h \to 0$, where the estimate becomes spikes on the repeated values. Add jitter smaller than the rounding, or bound
+  $h$ below.
+- **Several local minima.** Least-squares cross-validation often has more than one local minimum. Search a grid over
+  a wide range before refining; the largest local minimiser is the common safe choice.
+- **The wrong target.** A bandwidth that minimises the integrated squared error is not the best for every use. Mode
+  finding, as in <NoteLink to="mean-shift" />, density-based classification and anomaly scoring each have their own
+  optimum.
+- **Bounded support.** Near a boundary the estimate is biased by a constant, not by $h^2$. No bandwidth repairs that;
+  correct the boundary first (<NoteLink to="kernel-density-estimation" />).

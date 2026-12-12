@@ -1,162 +1,59 @@
-import { useMemo, useState } from 'react'
-import { dataset, classProbabilities, hasPredictive, type Distribution } from 'aifn-compute/learning/estimators'
-import { fromData, toFlat, toRows, type Tensor } from 'aifn-compute/foundation/tensor'
-import { stream } from 'aifn-compute/foundation/random'
-import { grid2d } from 'aifn-compute/numerics/geometry'
-import { rbf } from 'aifn-compute/learning/kernels'
-import { blobs, moons, circles, xor } from 'aifn-methods/data/synthetic'
+import { type ReactNode, useCallback, useMemo, useState } from 'react'
+import palette from '@design/palette.json'
+import { cartesian, contours, heatmap, points, type PointSet } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  gaussianNaiveBayes,
-  linearDiscriminant,
-  quadraticDiscriminant,
-} from 'aifn-methods/learning/generative-classifiers'
-import { kNearestNeighbours } from 'aifn-methods/learning/neighbours'
-import { logisticRegression } from 'aifn-methods/learning/generalised/glm'
-import { perceptron } from 'aifn-methods/learning/linear'
-import { supportVectorMachine, crammerSinger } from 'aifn-methods/learning/kernel-methods'
-import { decisionTree } from 'aifn-methods/learning/trees-and-ensembles'
-import { randomForest } from 'aifn-methods/learning/trees-and-ensembles/bagging'
-import { adaBoost, gradientBoosting } from 'aifn-methods/learning/trees-and-ensembles/boosting'
-import { oneVersusOne, oneVersusRest, outputCode, exhaustiveCode } from 'aifn-methods/learning/reductions'
-import {
-  Contours,
-  ControlGroup,
-  Figure,
-  Handle,
-  NumberSelector,
-  Plot,
-  Points,
-  Raster,
-  Readout,
+  ControlPanel,
+  DraggablePoints,
+  FigureFrame,
+  NumberField,
+  type ReadoutItem,
+  Readouts,
+  ResponsiveChart,
   Select,
-  Switch,
-  formatNumber,
-  useAxis,
-  type Vec2,
-} from 'aifn-render'
+  Toggle,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber, type Tokens } from 'omai-render/theme'
+import { CLASSIFIERS, makeData, plane, type DatasetName } from './gallery'
 
-type ClassifierEntry = {
-  label: string
-  family: 'generative' | 'discriminative'
-  fit: (x: Tensor, y: Tensor) => { decide(x: Tensor): Tensor }
-}
+type Vec2 = [number, number]
 
-const CLASSIFIERS: Record<string, ClassifierEntry> = {
-  // Generative models
-  'naive-bayes': {
-    label: 'Gaussian Naive Bayes (Generative)',
-    family: 'generative',
-    fit: (x, y) => gaussianNaiveBayes().fit(dataset(x, y)),
-  },
-  lda: {
-    label: 'Linear Discriminant Analysis (LDA, Generative)',
-    family: 'generative',
-    fit: (x, y) => linearDiscriminant().fit(dataset(x, y)),
-  },
-  qda: {
-    label: 'Quadratic Discriminant Analysis (QDA, Generative)',
-    family: 'generative',
-    fit: (x, y) => quadraticDiscriminant().fit(dataset(x, y)),
-  },
-  // Discriminative models
-  knn: {
-    label: 'k-Nearest Neighbours (k = 7, Discriminative)',
-    family: 'discriminative',
-    fit: (x, y) => kNearestNeighbours({ k: 7 }).fit(dataset(x, y)),
-  },
-  logistic: {
-    label: 'Multinomial Logistic Regression (Discriminative)',
-    family: 'discriminative',
-    fit: (x, y) => oneVersusRest(logisticRegression({ l2: 0.1 })).fit(dataset(x, y)),
-  },
-  perceptron: {
-    label: 'Perceptron (OvR, Discriminative)',
-    family: 'discriminative',
-    fit: (x, y) => oneVersusRest(perceptron({ epochs: 50 })).fit(dataset(x, y)),
-  },
-  svm: {
-    label: 'Support Vector Machine (RBF kernel, SMO)',
-    family: 'discriminative',
-    fit: (x, y) => oneVersusOne(supportVectorMachine({ C: 1, kernel: rbf({ lengthscale: 0.7 }) })).fit(dataset(x, y)),
-  },
-  'crammer-singer': {
-    label: 'Crammer–Singer Multiclass Linear SVM',
-    family: 'discriminative',
-    fit: (x, y) => crammerSinger({ C: 1, maxSteps: 300 }).fit(dataset(x, y)),
-  },
-  tree: {
-    label: 'Decision Tree (max depth = 5)',
-    family: 'discriminative',
-    fit: (x, y) => decisionTree({ maxDepth: 5 }).fit(dataset(x, y)),
-  },
-  forest: {
-    label: 'Random Forest (50 trees)',
-    family: 'discriminative',
-    fit: (x, y) => randomForest({ trees: 50, maxFeatures: 1 }).fit(dataset(x, y), { stream: stream('forest') }),
-  },
-  adaboost: {
-    label: 'AdaBoost (100 stumps)',
-    family: 'discriminative',
-    fit: (x, y) => adaBoost({ rounds: 100 }).fit(dataset(x, y)),
-  },
-  boosting: {
-    label: 'Gradient Boosting (logistic loss, 60 stages)',
-    family: 'discriminative',
-    fit: (x, y) =>
-      gradientBoosting({ loss: 'logistic', stages: 60, learningRate: 0.2, tree: { maxDepth: 2 } }).fit(dataset(x, y)),
-  },
-  ecoc: {
-    label: 'Error-Correcting Output Codes (ECOC, exhaustive)',
-    family: 'discriminative',
-    fit: (x, y) => {
-      const maxK = Math.max(2, ...toFlat(y)) + 1
-      return outputCode(logisticRegression({ l2: 0.1 }), exhaustiveCode(maxK), { decoding: 'loss' }).fit(dataset(x, y))
-    },
-  },
-}
-
-const DATASETS = [
+const DATASETS: { value: DatasetName; label: string }[] = [
   { value: 'moons', label: 'Two interleaved moons (nonlinear boundary)' },
   { value: 'circles', label: 'Concentric circles (non-convex separation)' },
   { value: 'blobs', label: 'Three Gaussian blobs (multiclass)' },
   { value: 'xor', label: 'XOR pattern (four alternating quadrants)' },
 ]
+const MODELS = Object.entries(CLASSIFIERS).map(([value, { label }]) => ({ value, label }))
+const SYMBOLS = ['circle', 'rect', 'triangle', 'diamond']
+const slotColour = (t: Tokens, k: number): string => [t.tab0, t.tab1, t.tab2, t.tab3][k] ?? t.fg
+
+/** Readouts in titled groups, drawn under the chart. */
+function ReadoutGroups({ groups }: { groups: readonly { title: ReactNode; items: readonly ReadoutItem[] }[] }) {
+  return (
+    <div className="mt-3 flex w-full flex-col gap-3">
+      {groups.map((g, k) => (
+        <div key={k} className="flex flex-col gap-1">
+          <div className="text-xs text-muted-foreground">{g.title}</div>
+          <Readouts items={g.items} />
+        </div>
+      ))}
+    </div>
+  )
+}
 
 export function DecisionRegionsGallery() {
-  const [dataChoice, setDataChoice] = useState('moons')
+  const [dataChoice, setDataChoice] = useState<DatasetName>('moons')
   const [modelChoice, setModelChoice] = useState('naive-bayes')
   const [sampleSize, setSampleSize] = useState(160)
   const [noise, setNoise] = useState(0.18)
   const [showBoundary, setShowBoundary] = useState(true)
   const [query, setQuery] = useState<Vec2>([0.5, 0.25])
+  const tk = useTokens()
 
   // Generate dataset
-  const data = useMemo(() => {
-    const s = stream(`data/${dataChoice}/${sampleSize}/${noise}`)
-    let d
-    if (dataChoice === 'moons') {
-      d = moons(s, { n: sampleSize, noise })
-    } else if (dataChoice === 'circles') {
-      d = circles(s, { n: sampleSize, noise, factor: 0.45 })
-    } else if (dataChoice === 'blobs') {
-      d = blobs(s, {
-        n: sampleSize,
-        centers: [
-          [-1.8, -1],
-          [1.8, -1],
-          [0, 1.8],
-        ],
-        sd: noise * 3.5,
-      })
-    } else {
-      d = xor(s, { n: sampleSize, sd: noise * 1.8 })
-    }
-    return {
-      x: d.x,
-      y: d.y!,
-      names: d.meta?.labelNames ?? ['Class 0', 'Class 1', 'Class 2'],
-    }
-  }, [dataChoice, sampleSize, noise])
+  const data = useMemo(() => makeData(dataChoice, sampleSize, noise), [dataChoice, sampleSize, noise])
 
   // Fit selected classifier
   const currentModelConfig = CLASSIFIERS[modelChoice]
@@ -170,29 +67,24 @@ export function DecisionRegionsGallery() {
 
   // Compute training accuracy
   const accuracy = useMemo(() => {
-    const pred = toFlat(fittedModel.decide(data.x))
-    const truth = toFlat(data.y)
+    const pred = fittedModel.decide(data.x)
+    const truth = data.y
     const matches = pred.filter((c, i) => c === truth[i]).length
     return matches / truth.length
   }, [fittedModel, data])
 
   // Evaluate query point
   const queryResult = useMemo(() => {
-    const qTensor = fromData(Float64Array.from(query), [1, 2])
-    const label = toFlat(fittedModel.decide(qTensor))[0]
-    let probs: number[] | null = null
-    if (hasPredictive(fittedModel)) {
-      const predDist = (fittedModel as unknown as { predictive(x: Tensor): Distribution }).predictive(qTensor)
-      probs = toRows(classProbabilities(predDist))[0]
-    }
+    const q = [[query[0], query[1]]]
+    const label = fittedModel.decide(q)[0]
+    const probs: number[] | null = fittedModel.proba ? fittedModel.proba(q)[0] : null
     return { label, probs }
   }, [fittedModel, query])
 
   // Compute bounding box and grid
   const { xr, yr, grid, pts, labels } = useMemo(() => {
-    const flat = toFlat(data.x)
-    const x0 = flat.filter((_, i) => i % 2 === 0)
-    const x1 = flat.filter((_, i) => i % 2 === 1)
+    const x0 = data.x.map((r) => r[0])
+    const x1 = data.x.map((r) => r[1])
     const minX = Math.min(...x0)
     const maxX = Math.max(...x0)
     const minY = Math.min(...x1)
@@ -202,17 +94,17 @@ export function DecisionRegionsGallery() {
     const xr: [number, number] = [minX - padX, maxX + padX]
     const yr: [number, number] = [minY - padY, maxY + padY]
 
-    const g = grid2d(xr, yr, 70)
-    const decided = toFlat(fittedModel.decide(g.points))
-    const [ny, nx] = g.shape
+    const g = plane(xr, yr, 70)
+    const decided = fittedModel.decide(g.points)
+    const [ny, nx] = [g.y.length, g.x.length]
     const z = Array.from({ length: ny }, (_, i) => decided.slice(i * nx, (i + 1) * nx))
 
     return {
       xr,
       yr,
-      grid: { x: toFlat(g.x), y: toFlat(g.y), z },
+      grid: { x: g.x, y: g.y, z },
       pts: { x: x0, y: x1 },
-      labels: toFlat(data.y),
+      labels: data.y,
     }
   }, [data, fittedModel])
 
@@ -221,125 +113,136 @@ export function DecisionRegionsGallery() {
   const highlight = useMemo((): { name: string; idx: number[] } | null => {
     if (modelChoice === 'knn') {
       try {
-        const qTensor = fromData(Float64Array.from(query), [1, 2])
-        const knnModel = fittedModel as unknown as { neighbours(q: Tensor): { index: Tensor } }
-        if (typeof knnModel.neighbours === 'function') {
-          return { name: '7 nearest neighbours', idx: toFlat(knnModel.neighbours(qTensor).index) }
+        if (fittedModel.neighbours) {
+          return { name: '7 nearest neighbours', idx: fittedModel.neighbours([[query[0], query[1]]]) }
         }
       } catch {
         // ignore
       }
     }
-    if (modelChoice === 'svm') {
-      try {
-        const m = fittedModel as unknown as { models: Array<{ supportVectors: Tensor }>; code: Tensor }
-        if (m.models && m.code) {
-          const sv = new Set<number>()
-          const code = toRows(m.code)
-          m.models.forEach((svm, l) => {
-            const members = toFlat(data.y).flatMap((c, i) => (code[c][l] !== 0 ? [i] : []))
-            for (const t of toFlat(svm.supportVectors)) sv.add(members[t])
-          })
-          return { name: 'support vectors', idx: [...sv] }
-        }
-      } catch {
-        // ignore
-      }
+    if (modelChoice === 'svm' && fittedModel.supportVectors) {
+      return { name: 'support vectors', idx: fittedModel.supportVectors }
     }
     return null
-  }, [modelChoice, fittedModel, query, data])
-  const overlay = useMemo(() => {
-    if (!highlight) return null
-    const rows = toRows(data.x)
-    return (
-      <Points
-        name={highlight.name}
-        x={highlight.idx.map((i) => rows[i][0])}
-        y={highlight.idx.map((i) => rows[i][1])}
-        emphasis
-      />
-    )
-  }, [highlight, data])
+  }, [modelChoice, fittedModel, query])
 
-  const xAxis = useAxis({ label: 'x₀', range: xr })
-  const yAxis = useAxis({ label: 'x₁', range: yr, equal: xAxis })
+  const uniqueClasses = useMemo(() => Array.from(new Set(labels)).sort((a, b) => a - b), [labels])
+  const classNames = useMemo(() => uniqueClasses.map((c) => data.names[c] ?? `Class ${c}`), [uniqueClasses, data])
+  const top = Math.max(1, ...uniqueClasses)
 
-  const uniqueClasses = Array.from(new Set(labels)).sort((a, b) => a - b)
-  const classNames = uniqueClasses.map((c) => data.names[c] ?? `Class ${c}`)
+  const surface = useMemo(
+    () =>
+      heatmap(grid.z, {
+        x: grid.x,
+        y: grid.y,
+        ramp: [...palette.diverging.negative, palette.diverging.midpoint[tk.mode], ...palette.diverging.positive],
+        range: [0, top],
+        label: 'decided class',
+      }),
+    [grid, top, tk],
+  )
+  const build = useCallback(
+    (fig: Figure) => {
+      const sets: PointSet[] = uniqueClasses.map((c, k) => ({
+        name: classNames[k],
+        x: pts.x.filter((_, i) => labels[i] === c),
+        y: pts.y.filter((_, i) => labels[i] === c),
+        colour: slotColour(tk, k),
+        symbol: SYMBOLS[k] ?? 'circle',
+      }))
+      if (highlight && highlight.idx.length)
+        sets.push({
+          name: highlight.name,
+          x: highlight.idx.map((i) => data.x[i][0]),
+          y: highlight.idx.map((i) => data.x[i][1]),
+          colour: tk.fg,
+          symbol: 'diamond',
+          size: 16,
+        })
+      return cartesian(
+        [
+          surface,
+          ...(showBoundary
+            ? [contours(grid.z, { x: grid.x, y: grid.y, levels: [0.5, 1.5], colour: tk.fg, labels: false, width: 1 })]
+            : []),
+          points(sets),
+        ],
+        {
+          figure: fig,
+          aspect: 'equal',
+          x: { label: 'x₀', limits: xr },
+          y: { label: 'x₁', limits: yr },
+        },
+      )
+    },
+    [surface, showBoundary, grid, uniqueClasses, classNames, pts, labels, highlight, data, xr, yr, tk],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Decision regions: Generative vs Discriminative Classifiers"
       purpose="Direct visual comparison of how generative models (Naive Bayes, LDA, QDA) and discriminative models (k-NN, Logistic, SVM, Decision Trees, Ensembles) carve out decision regions across complex geometries."
-      defaultSize="L"
       controls={
-        <>
-          <ControlGroup title="1 · Data Generator">
+        <div className="flex w-full flex-col gap-3">
+          <ControlPanel title="1 · Data Generator" columns={3}>
             <Select label="Synthetic Dataset" value={dataChoice} onChange={setDataChoice} options={DATASETS} />
-            <NumberSelector
+            <NumberField
               label="Sample size n"
               value={sampleSize}
               onChange={setSampleSize}
               min={60}
               max={300}
               step={20}
-              spacing="lin"
-              points={20}
+              integer
             />
-            <NumberSelector
-              label="Noise sd"
-              value={noise}
-              onChange={setNoise}
-              min={0.05}
-              max={0.5}
-              step={0.05}
-              spacing="lin"
-              points={0.05}
-            />
-          </ControlGroup>
-          <ControlGroup title="2 · Classifier Family">
-            <Select
-              label="Classification Model"
-              value={modelChoice}
-              onChange={setModelChoice}
-              options={Object.entries(CLASSIFIERS).map(([value, { label }]) => ({ value, label }))}
-            />
-            <Switch label="Show Decision Boundaries" checked={showBoundary} onChange={setShowBoundary} />
-          </ControlGroup>
-        </>
+            <NumberField label="Noise sd" value={noise} onChange={setNoise} min={0.05} max={0.5} step={0.05} />
+          </ControlPanel>
+          <ControlPanel title="2 · Classifier Family" columns={2}>
+            <Select label="Classification Model" value={modelChoice} onChange={setModelChoice} options={MODELS} />
+            <Toggle label="Show Decision Boundaries" value={showBoundary} onChange={setShowBoundary} />
+          </ControlPanel>
+        </div>
       }
-      readouts={{
-        'Model Family': (
-          <>
-            <Readout label="family" value={currentModelConfig.family.toUpperCase()} />
-            <Readout label="training accuracy" value={formatNumber(accuracy)} />
-          </>
-        ),
-        'Probe Readout': (
-          <>
-            <Readout label="query decision" value={data.names[queryResult.label] ?? `Class ${queryResult.label}`} />
-            {queryResult.probs && (
-              <Readout label="posteriors P(y | q)" value={queryResult.probs.map((p) => p.toFixed(2)).join(' : ')} />
-            )}
-          </>
-        ),
-      }}
       caption="Drag the query handle around the plane to inspect live class assignment and posteriors. Generative models (Naive Bayes, LDA) project rigid ellipsoidal or linear Gaussian distributions that struggle with interleaved moons or XOR, whereas flexible discriminative models (RBF SVM, k-NN, Random Forest) conform tightly to nonlinear boundaries."
     >
-      <Plot x={xAxis} y={yAxis}>
-        <Raster
-          x={grid.x}
-          y={grid.y}
-          z={grid.z}
-          scale="diverging"
-          range={[0, Math.max(1, ...uniqueClasses)]}
-          valueLabel="decided class"
-        />
-        {showBoundary && <Contours x={grid.x} y={grid.y} z={grid.z} levels={[0.5, 1.5]} />}
-        <Points name="training points" x={pts.x} y={pts.y} group={labels} groupNames={classNames} />
-        {overlay}
-        <Handle kind="point" at={query} onDrag={setQuery} label="query" />
-      </Plot>
-    </Figure>
+      <ResponsiveChart
+        aspect={720 / 400}
+        narrowAspect={1}
+        build={build}
+        overlay={
+          <DraggablePoints
+            points={[query]}
+            labels={['query']}
+            colour={tk.fg}
+            onChange={(p) => {
+              const q = p[0]
+              if (q) setQuery([q[0], q[1]])
+            }}
+          />
+        }
+      />
+      <ReadoutGroups
+        groups={[
+          {
+            title: 'Model Family',
+            items: [
+              { label: 'family', value: currentModelConfig.family.toUpperCase() },
+              { label: 'training accuracy', value: formatNumber(accuracy) },
+            ],
+          },
+          {
+            title: 'Probe Readout',
+            items: [
+              { label: 'query decision', value: data.names[queryResult.label] ?? `Class ${queryResult.label}` },
+              ...(queryResult.probs
+                ? [{ label: 'posteriors P(y | q)', value: queryResult.probs.map((p) => p.toFixed(2)).join(' : ') }]
+                : []),
+            ],
+          },
+        ]}
+      />
+    </FigureFrame>
   )
 }

@@ -1,32 +1,25 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+
+type DiagnosticViewOption = 'volume' | 'step_drift' | 'file_order'
+
+const DIAGNOSTIC_VIEW_OPTIONS: { value: DiagnosticViewOption; label: string }[] = [
+  { value: 'volume', label: 'Volume & Outages (Gaps, Weekend Dips, Backfill Spikes)' },
+  { value: 'step_drift', label: 'Feature Step Drift (Distributional Jumps Across Days)' },
+  { value: 'file_order', label: 'File Order Artifacts (Accidental Sorting & Clumping)' },
+]
 
 export function TemporalProfilingVisualizer() {
-  const state = useFigureState({
-    diagnosticView: choice<'volume' | 'step_drift' | 'file_order'>(
-      [
-        { value: 'volume', label: 'Volume & Outages (Gaps, Weekend Dips, Backfill Spikes)' },
-        { value: 'step_drift', label: 'Feature Step Drift (Distributional Jumps Across Days)' },
-        { value: 'file_order', label: 'File Order Artifacts (Accidental Sorting & Clumping)' },
-      ],
-      'volume',
-      { label: 'temporal profiling diagnostic' },
-    ),
-    outageLength: slider(0, 4, 2, {
-      step: 1,
-      label: 'pipeline outage length (days)',
-    }),
-    stepShift: slider(0.0, 3.0, 1.8, {
-      step: 0.2,
-      label: 'sensor recalibration shift magnitude (sigma)',
-    }),
-    sortSeverity: slider(0.0, 1.0, 0.8, {
-      step: 0.1,
-      label: 'file sorting correlation with target',
-    }),
+  const { values, set } = useParams({
+    diagnosticView: 'volume' as DiagnosticViewOption,
+    outageLength: 2,
+    stepShift: 1.8,
+    sortSeverity: 0.8,
   })
 
-  const { diagnosticView, outageLength, stepShift, sortSeverity } = state
+  const { diagnosticView, outageLength, stepShift, sortSeverity } = values
 
   const results = useMemo(() => {
     if (diagnosticView === 'volume') {
@@ -102,77 +95,127 @@ export function TemporalProfilingVisualizer() {
     }
   }, [diagnosticView, outageLength, stepShift, sortSeverity])
 
-  const axisX = useAxis({
-    label:
-      diagnosticView === 'file_order'
-        ? 'Physical File Position (Row Percentile / Batch)'
-        : 'Chronological Day Index (1 to 30)',
-    range: [0.5, 30.5],
-  })
-
-  const axisY = useAxis({
-    label:
-      diagnosticView === 'volume'
-        ? 'Daily Ingested Row Count'
-        : diagnosticView === 'step_drift'
-          ? 'Feature Mean (Tracking Window)'
-          : 'Positive Target Proportion (%)',
-    range: diagnosticView === 'volume' ? [0, 4500] : diagnosticView === 'step_drift' ? [5, 25] : [0, 80],
-  })
+  const t = useTokens()
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'Nominal Baseline', x: results.x, y: results.baseline, colour: t.tab2, width: 1.5, dash: 'dashed' },
+          ]),
+          lines([{ name: 'Observed Profile', x: results.x, y: results.y, colour: t.tab0, width: 2.5 }]),
+          points([
+            {
+              name: 'Daily Samples',
+              x: results.x,
+              y: results.y,
+              colour: diagnosticView === 'file_order' && sortSeverity > 0.4 ? t.tab1 : t.tab0,
+              size: 6,
+            },
+          ]),
+        ],
+        {
+          figure: fig,
+          title: 'Temporal Profile Diagnostics',
+          x: {
+            label:
+              diagnosticView === 'file_order'
+                ? 'Physical File Position (Row Percentile / Batch)'
+                : 'Chronological Day Index (1 to 30)',
+            limits: [0.5, 30.5] as [number, number],
+          },
+          y: {
+            label:
+              diagnosticView === 'volume'
+                ? 'Daily Ingested Row Count'
+                : diagnosticView === 'step_drift'
+                  ? 'Feature Mean (Tracking Window)'
+                  : 'Positive Target Proportion (%)',
+            limits: (diagnosticView === 'volume' ? [0, 4500] : diagnosticView === 'step_drift' ? [5, 25] : [0, 80]) as [
+              number,
+              number,
+            ],
+          },
+        },
+      ),
+    [results, diagnosticView, sortSeverity, t],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Temporal and Order Profiling Diagnostic Explorer"
-      state={state}
-      hoverReadout={false}
       caption="Profiling data across chronological timestamps and physical file index detects pipeline outages, late-arriving backfills, sudden feature shifts, and catastrophic row ordering artifacts."
-      readouts={
+      controls={
         <>
-          {diagnosticView === 'volume' && (
-            <>
-              <Readout label="Pipeline Status" value={results.alert} />
-              <Readout
-                label="Backfill Spike"
-                value={outageLength > 0 ? `+${(outageLength * 900).toFixed(0)} rows queued` : 'Smooth ingestion'}
-              />
-            </>
-          )}
-          {diagnosticView === 'step_drift' && (
-            <>
-              <Readout label="Drift Severity" value={results.alert} />
-              <Readout
-                label="Recalibration Impact"
-                value={stepShift > 1.0 ? 'Requires regime segmentation or normalization' : 'Within normal variance'}
-              />
-            </>
-          )}
-          {diagnosticView === 'file_order' && (
-            <>
-              <Readout label="Ordering Risk" value={results.alert} />
-              <Readout
-                label="Split Safety"
-                value={
-                  sortSeverity > 0.4
-                    ? 'Sequential split causes massive train/test covariate shift'
-                    : 'Safe for splitting'
-                }
-              />
-            </>
-          )}
+          <Select
+            label="temporal profiling diagnostic"
+            value={diagnosticView}
+            options={DIAGNOSTIC_VIEW_OPTIONS}
+            onChange={(v) => set({ diagnosticView: v })}
+          />
+          <NumberField
+            label="pipeline outage length (days)"
+            value={outageLength}
+            onChange={(v) => set({ outageLength: v })}
+            min={0}
+            max={4}
+            step={1}
+            integer
+          />
+          <NumberField
+            label="sensor recalibration shift magnitude (sigma)"
+            value={stepShift}
+            onChange={(v) => set({ stepShift: v })}
+            min={0.0}
+            max={3.0}
+            step={0.2}
+          />
+          <NumberField
+            label="file sorting correlation with target"
+            value={sortSeverity}
+            onChange={(v) => set({ sortSeverity: v })}
+            min={0.0}
+            max={1.0}
+            step={0.1}
+          />
         </>
       }
+      readouts={[
+        ...(diagnosticView === 'volume'
+          ? [
+              { label: 'Pipeline Status', value: results.alert },
+              {
+                label: 'Backfill Spike',
+                value: outageLength > 0 ? `+${(outageLength * 900).toFixed(0)} rows queued` : 'Smooth ingestion',
+              },
+            ]
+          : []),
+        ...(diagnosticView === 'step_drift'
+          ? [
+              { label: 'Drift Severity', value: results.alert },
+              {
+                label: 'Recalibration Impact',
+                value: stepShift > 1.0 ? 'Requires regime segmentation or normalization' : 'Within normal variance',
+              },
+            ]
+          : []),
+        ...(diagnosticView === 'file_order'
+          ? [
+              { label: 'Ordering Risk', value: results.alert },
+              {
+                label: 'Split Safety',
+                value:
+                  sortSeverity > 0.4
+                    ? 'Sequential split causes massive train/test covariate shift'
+                    : 'Safe for splitting',
+              },
+            ]
+          : []),
+      ]}
     >
-      <Plot x={axisX} y={axisY} title="Temporal Profile Diagnostics">
-        <Curve name="Nominal Baseline" x={results.x} y={results.baseline} slot={2} dashed width={1.5} />
-        <Curve name="Observed Profile" x={results.x} y={results.y} slot={0} width={2.5} />
-        <Points
-          name="Daily Samples"
-          x={results.x}
-          y={results.y}
-          slot={diagnosticView === 'file_order' && sortSeverity > 0.4 ? 1 : 0}
-          size={6}
-        />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

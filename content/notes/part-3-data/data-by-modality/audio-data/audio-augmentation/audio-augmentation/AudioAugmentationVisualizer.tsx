@@ -1,28 +1,21 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+
+type VisualizerMode = 'snr_mixing' | 'specaugment' | 'speed_perturbation'
+
+const VISUALIZER_MODE_OPTIONS: { value: VisualizerMode; label: string }[] = [
+  { value: 'snr_mixing', label: 'Additive Noise: SNR Scaling vs Intelligibility & Noise Power (Ko 2015)' },
+  { value: 'specaugment', label: 'SpecAugment: Frequency & Time Masking vs Information Retention (Park 2019)' },
+  { value: 'speed_perturbation', label: 'Speed Perturbation: Tempo Rescaling vs Formant Shift Dynamics' },
+]
 
 export function AudioAugmentationVisualizer() {
-  const state = useFigureState({
-    visualizerMode: choice<'snr_mixing' | 'specaugment' | 'speed_perturbation'>(
-      [
-        { value: 'snr_mixing', label: 'Additive Noise: SNR Scaling vs Intelligibility & Noise Power (Ko 2015)' },
-        { value: 'specaugment', label: 'SpecAugment: Frequency & Time Masking vs Information Retention (Park 2019)' },
-        { value: 'speed_perturbation', label: 'Speed Perturbation: Tempo Rescaling vs Formant Shift Dynamics' },
-      ],
-      'snr_mixing',
-      { label: 'augmentation strategy' },
-    ),
-    snrTargetDb: slider(-10, 25, 10, {
-      step: 5,
-      label: 'target signal-to-noise ratio SNR (dB)',
-    }),
-    maskSize: slider(5, 40, 20, {
-      step: 5,
-      label: 'SpecAugment mask width (bins / frames)',
-    }),
-  })
+  const tokens = useTokens()
+  const { values, set } = useParams({ visualizerMode: 'snr_mixing' as VisualizerMode, snrTargetDb: 10, maskSize: 20 })
 
-  const { visualizerMode, snrTargetDb, maskSize } = state
+  const { visualizerMode, snrTargetDb, maskSize } = values
 
   const results = useMemo(() => {
     if (visualizerMode === 'snr_mixing') {
@@ -109,71 +102,123 @@ export function AudioAugmentationVisualizer() {
     }
   }, [visualizerMode, snrTargetDb, maskSize])
 
-  const axisX = useAxis({
-    label: results.axisXLabel,
-    range: results.xRange,
-  })
-
-  const axisY = useAxis({
-    label: results.axisYLabel,
-    range: results.yRange,
-  })
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name:
+                visualizerMode === 'snr_mixing'
+                  ? 'Noise Energy Share (%)'
+                  : visualizerMode === 'specaugment'
+                    ? '50% Minimum Retention Threshold'
+                    : 'Formant Frequency Shift (%)',
+              x: results.x,
+              y: results.baseline,
+              colour: tokens.tab2,
+              width: 1.8,
+              dash: 'dashed',
+            },
+            {
+              name:
+                visualizerMode === 'snr_mixing'
+                  ? 'Clean Speech Energy Share (%)'
+                  : visualizerMode === 'specaugment'
+                    ? 'Spectrogram Information Retention Ratio (%)'
+                    : 'Utterance Duration Scaling (% Baseline)',
+              x: results.x,
+              y: results.y,
+              colour: tokens.tab0,
+              width: 2.5,
+            },
+          ]),
+          points([{ name: 'Configuration Points', x: results.x, y: results.y, colour: tokens.tab0, size: 7 }]),
+        ],
+        {
+          figure: fig,
+          title: 'Audio Augmentation Dynamics',
+          x: {
+            label: results.axisXLabel,
+            limits: results.xRange,
+          },
+          y: {
+            label: results.axisYLabel,
+            limits: results.yRange,
+          },
+        },
+      ),
+    [results, visualizerMode, tokens],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Audio Augmentation: Additive Noise SNR, SpecAugment Masking, and Speed Perturbation"
-      state={state}
-      hoverReadout={false}
       caption="Evaluating audio data augmentation: Calibrated SNR additive noise mixing, time and frequency masking in SpecAugment, and speed perturbation duration vs formant scaling."
-      readouts={
+      controls={
         <>
-          <Readout label="Augmentation Mode" value={results.stat1} />
-          <Readout label="Transformation Scale" value={results.stat2} />
-          <Readout
-            label={
-              visualizerMode === 'snr_mixing'
+          <Select
+            label="augmentation strategy"
+            value={values.visualizerMode}
+            onChange={(v) => set({ visualizerMode: v })}
+            options={VISUALIZER_MODE_OPTIONS}
+          />
+          <NumberField
+            label="target signal-to-noise ratio SNR (dB)"
+            value={values.snrTargetDb}
+            onChange={(v) => set({ snrTargetDb: v })}
+            min={-10}
+            max={25}
+            step={5}
+          />
+          <NumberField
+            label="SpecAugment mask width (bins / frames)"
+            value={values.maskSize}
+            onChange={(v) => set({ maskSize: v })}
+            min={5}
+            max={40}
+            step={5}
+          />
+        </>
+      }
+      readouts={[
+        { label: 'Augmentation Mode', value: results.stat1 },
+        { label: 'Transformation Scale', value: results.stat2 },
+        {
+          label: (
+            <>
+              <span
+                aria-hidden
+                className="mr-1.5 inline-block size-2 rounded-full"
+                style={{ background: visualizerMode === 'specaugment' ? tokens.tab0 : tokens.tab3 }}
+              />
+              {visualizerMode === 'snr_mixing'
                 ? 'Speech Energy'
                 : visualizerMode === 'specaugment'
                   ? 'Spectrogram Kept'
-                  : 'Data Diversity'
-            }
-            value={results.stat3}
-            color={visualizerMode === 'specaugment' ? 'var(--blue-600)' : 'var(--amber-600)'}
-          />
-          <Readout label="Training Directive" value={results.warning} color="var(--red-600)" />
-        </>
-      }
+                  : 'Data Diversity'}
+            </>
+          ),
+          value: results.stat3,
+        },
+        {
+          label: (
+            <>
+              <span
+                aria-hidden
+                className="mr-1.5 inline-block size-2 rounded-full"
+                style={{ background: tokens.tab7 }}
+              />
+              {'Training Directive'}
+            </>
+          ),
+          value: results.warning,
+        },
+      ]}
     >
-      <Plot x={axisX} y={axisY} title="Audio Augmentation Dynamics">
-        <Curve
-          name={
-            visualizerMode === 'snr_mixing'
-              ? 'Noise Energy Share (%)'
-              : visualizerMode === 'specaugment'
-                ? '50% Minimum Retention Threshold'
-                : 'Formant Frequency Shift (%)'
-          }
-          x={results.x}
-          y={results.baseline}
-          slot={2}
-          dashed
-          width={1.8}
-        />
-        <Curve
-          name={
-            visualizerMode === 'snr_mixing'
-              ? 'Clean Speech Energy Share (%)'
-              : visualizerMode === 'specaugment'
-                ? 'Spectrogram Information Retention Ratio (%)'
-                : 'Utterance Duration Scaling (% Baseline)'
-          }
-          x={results.x}
-          y={results.y}
-          slot={0}
-          width={2.5}
-        />
-        <Points name="Configuration Points" x={results.x} y={results.y} slot={0} size={7} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

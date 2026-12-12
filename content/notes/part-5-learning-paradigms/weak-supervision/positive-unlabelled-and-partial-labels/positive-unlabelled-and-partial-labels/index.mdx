@@ -1,23 +1,24 @@
 ---
 title: 'Positive-unlabelled and partial labels'
 kind: overview
-summary: 'Classifiers trained from incomplete or ambiguous instance labels: positive and unlabelled data with unbiased and non-negative risk estimators, candidate label sets in partial-label learning, and complementary labels that name a class an instance is not.'
+summary: 'Classifiers trained from incomplete or ambiguous labels: positive and unlabelled data with unbiased and non-negative risk estimators, pairs known to share a class, candidate label sets in partial-label learning, and complementary labels that name a class an instance is not.'
 tags: [weak-supervision, classification, risk-estimation]
 aliases: []
 requires: [weak-supervision, empirical-risk-minimisation]
 related: [weak-supervision, programmatic-weak-supervision, learning-with-noisy-labels]
-references: [bekker2020, kiryo2017]
+references: [bekker2020, kiryo2017, bao2018, ishida2019, cour2011]
 status: draft
-updated: 2026-10-12
+updated: 2026-12-11
 ---
 
 <Definition>
 This topic covers <NoteLink to="classification">classification</NoteLink> when each training instance carries less than
 its true label. In **positive-unlabelled** (PU) learning, some positives are labelled and every other instance is
-unlabelled, whether positive or negative. In **partial-label** learning, each instance has a set of candidate labels
-that contains the true one. In **complementary-label** learning, each instance has one class it does not belong to. In
-each case a model of how the weak label arises from the true label turns the weak data into an estimate of the ordinary
-classification risk.
+unlabelled, whether positive or negative. In **similar-unlabelled** (SU) learning, no instance has a class; some pairs
+are known to share one. In **partial-label** learning, each instance has a set of candidate labels that contains the
+true one. In **complementary-label** learning, each instance has one class it does not belong to. In each case a model
+of how the weak label arises from the true label turns the weak data into an estimate of the ordinary classification
+risk.
 </Definition>
 
 ## What it is for
@@ -26,7 +27,8 @@ PU data are common wherever only one outcome is recorded: known disease genes am
 shown items, confirmed fraud among all transactions, pages a user bookmarked. Partial labels arise when an image caption
 names several people and the image shows one of them, or when annotators disagree and each candidate is kept.
 Complementary labels are cheaper to collect than true labels when there are many classes, because saying "not this
-one" is easy.
+one" is easy. Similar pairs arise when people will name someone who shares their view on a sensitive question but will
+not state the view.
 
 ## Main ideas
 
@@ -41,6 +43,11 @@ for any loss and model. <NoteLink to="non-negative-positive-unlabelled-learning"
 empirical version below zero and overfit, and that clipping the negative part at zero (nnPU) fixes it
 <Cite id="kiryo2017" />.
 
+**Compare two samples with different class mixtures.** <NoteLink to="learning-from-similar-and-unlabelled-pairs" />
+has no labelled point at all. Points of similar pairs over-represent the larger class: with class prior $\pi = 0.7$,
+84.5% of them are positive against 70% of unlabelled points. The difference between the two samples locates the
+classes, and the same algebra as for PU data rewrites the risk, scaled by $1/(2\pi - 1)$ <Cite id="bao2018" />.
+
 **Learn from what the label rules out.** <NoteLink to="partial-label-learning" /> trains a classifier to put its
 probability on the candidate set. If no wrong label accompanies the true one too often, a small risk on the candidate
 sets bounds the true risk. <NoteLink to="complementary-labels" /> takes the extreme case of one ruled-out class per
@@ -49,11 +56,30 @@ true risk.
 
 ## How the notes fit together
 
-- Start with <NoteLink to="positive-unlabelled-learning">positive-unlabelled learning</NoteLink>, then
-  <NoteLink to="non-negative-positive-unlabelled-learning">unbiased and non-negative PU risk</NoteLink>.
+| Note | What a training point carries | What the method assumes |
+| --- | --- | --- |
+| <NoteLink to="positive-unlabelled-learning" /> | a positive label, or nothing | positives labelled at random (SCAR) |
+| <NoteLink to="non-negative-positive-unlabelled-learning" /> | a positive label, or nothing | SCAR and a known class prior |
+| <NoteLink to="learning-from-similar-and-unlabelled-pairs" /> | membership of a same-class pair, or nothing | a known class prior other than 1/2 |
+| <NoteLink to="partial-label-learning" /> | a set of labels that contains the true one | no wrong label always present |
+| <NoteLink to="complementary-labels" /> | one class the point is not | the class ruled out is uniform |
+
+- Read <NoteLink to="positive-unlabelled-learning">positive-unlabelled learning</NoteLink> first, then
+  <NoteLink to="non-negative-positive-unlabelled-learning">unbiased and non-negative PU risk</NoteLink>, then
+  <NoteLink to="learning-from-similar-and-unlabelled-pairs">SU learning</NoteLink>, which applies the same rewriting
+  to pairs.
 - <NoteLink to="partial-label-learning" /> and <NoteLink to="complementary-labels">complementary-label
-  learning</NoteLink> are independent of the PU notes and of each other. The complementary-label note uses the same
-  risk-rewriting idea as the unbiased PU risk.
+  learning</NoteLink> do not depend on the PU notes. The complementary-label note uses the same risk-rewriting idea as
+  the unbiased PU risk, and its correction of negative per-class terms mirrors nnPU.
+
+**A worked number.** A complementary label is a candidate set of the $K - 1$ other classes. Under uniform selection a
+given wrong label joins that set with probability $(K - 2)/(K - 1)$, the ambiguity degree of the partial-label bound.
+For the 0/1 loss the complementary-label identity becomes exact: the error rate equals $K - 1$ times the rate at which
+the classifier predicts the complementary label, because
+$\pr(h(\xvec) = \bar{y} \mid \xvec, y) = \indicator[h(\xvec) \ne y]/(K - 1)$ <Cite id="ishida2019" />. With
+$K = 10$, a classifier that predicts the ruled-out class on 2% of complementary-labelled points has error
+$9 \times 0.02 = 0.18$. The partial-label bound with ambiguity degree $8/9$ allows the same factor,
+$1/(1 - 8/9) = 9$, so for complementary labels the bound holds with equality <Cite id="cour2011" />.
 
 ## Prerequisites and next steps
 

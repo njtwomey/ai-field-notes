@@ -1,42 +1,41 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+
+type DetectorType = 'regex_rules' | 'ner_model' | 'hybrid_ensemble'
+
+const DETECTOR_TYPE_OPTIONS: { value: DetectorType; label: string }[] = [
+  { value: 'hybrid_ensemble', label: 'Hybrid Ensemble (Regex + NER + Context Verifier)' },
+  { value: 'ner_model', label: 'Neural NER Token Classifier (RoBERTa / Presidio)' },
+  { value: 'regex_rules', label: 'Regex Patterns & Checksums (Strict syntactic rules)' },
+]
+
+type SanitizationAction = 'surrogate' | 'hard_mask'
+
+const SANITIZATION_ACTION_OPTIONS: { value: SanitizationAction; label: string }[] = [
+  { value: 'surrogate', label: 'Surrogate replacement (Synthetic entities: preserves LM perplexity)' },
+  { value: 'hard_mask', label: 'Hard token masking ([REDACTED]: degrades language syntax)' },
+]
 
 export function PiiDetectionRedactionVisualizer() {
-  const state = useFigureState({
-    detectorType: choice<'regex_rules' | 'ner_model' | 'hybrid_ensemble'>(
-      [
-        { value: 'hybrid_ensemble', label: 'Hybrid Ensemble (Regex + NER + Context Verifier)' },
-        { value: 'ner_model', label: 'Neural NER Token Classifier (RoBERTa / Presidio)' },
-        { value: 'regex_rules', label: 'Regex Patterns & Checksums (Strict syntactic rules)' },
-      ],
-      'hybrid_ensemble',
-      { label: 'detection strategy' },
-    ),
-    sanitizationAction: choice<'surrogate' | 'hard_mask'>(
-      [
-        { value: 'surrogate', label: 'Surrogate replacement (Synthetic entities: preserves LM perplexity)' },
-        { value: 'hard_mask', label: 'Hard token masking ([REDACTED]: degrades language syntax)' },
-      ],
-      'surrogate',
-      { label: 'sanitization mechanism' },
-    ),
-    corpusVolumeThousand: slider(10, 500, 100, {
-      step: 10,
-      label: 'corpus volume (thousands of documents)',
-    }),
+  const { values, set } = useParams({
+    detectorType: 'hybrid_ensemble' as DetectorType,
+    sanitizationAction: 'surrogate' as SanitizationAction,
+    corpusVolumeThousand: 100,
   })
 
   const results = useMemo(() => {
     // Total PII entities assumes ~0.5 PII entities per document
-    const totalPii = state.corpusVolumeThousand * 500
+    const totalPii = values.corpusVolumeThousand * 500
 
     let precision = 0.98
     let recall = 0.65
 
-    if (state.detectorType === 'regex_rules') {
+    if (values.detectorType === 'regex_rules') {
       precision = 0.99
       recall = 0.62 // Misses unstructured names, clinic names, unusual address formats
-    } else if (state.detectorType === 'ner_model') {
+    } else if (values.detectorType === 'ner_model') {
       precision = 0.93
       recall = 0.89 // Catches names, but misses rare spellings and edge phone numbers
     } else {
@@ -51,7 +50,9 @@ export function PiiDetectionRedactionVisualizer() {
     // Language modeling perplexity degradation
     // Hard masking creates unnatural syntax breaks; surrogate replacement maintains smooth grammar
     const perplexityPenalty =
-      state.sanitizationAction === 'hard_mask' ? 4.2 + (detectedPii / 100000) * 1.5 : 0.3 + (detectedPii / 100000) * 0.1
+      values.sanitizationAction === 'hard_mask'
+        ? 4.2 + (detectedPii / 100000) * 1.5
+        : 0.3 + (detectedPii / 100000) * 0.1
 
     // Curve data: Recall vs Residual Leaks as volume scales from 10k to 500k
     const volGrid: number[] = []
@@ -74,58 +75,90 @@ export function PiiDetectionRedactionVisualizer() {
       leaksGrid,
       currentLeaks: falseNegatives,
     }
-  }, [state.detectorType, state.sanitizationAction, state.corpusVolumeThousand])
+  }, [values.detectorType, values.sanitizationAction, values.corpusVolumeThousand])
 
-  const xAxis = useAxis({
-    label: 'corpus document volume (thousands of records)',
-    range: [0, 500],
-  })
-  const yAxis = useAxis({
-    label: 'residual exposed PII entities (false negatives)',
-    range: [0, Math.max(1000, results.leaksGrid[results.leaksGrid.length - 1] * 1.1)],
-  })
+  const t = useTokens()
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name: 'unredacted PII leakage trajectory (false negatives)',
+              x: results.volGrid,
+              y: results.leaksGrid,
+              colour: t.tab1,
+              width: 2.5,
+            },
+          ]),
+          points([
+            {
+              name: 'current operating scale leakage',
+              x: [values.corpusVolumeThousand],
+              y: [results.currentLeaks],
+              colour: t.tab1,
+              size: 6,
+            },
+          ]),
+        ],
+        {
+          figure: fig,
+          title: 'Unsanitized PII entity leakage as a function of corpus scale',
+          x: { label: 'corpus document volume (thousands of records)', limits: [0, 500] },
+          y: {
+            label: 'residual exposed PII entities (false negatives)',
+            limits: [0, Math.max(1000, results.leaksGrid[results.leaksGrid.length - 1] * 1.1)],
+          },
+        },
+      ),
+    [results, values, t],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Automated PII detection and redaction: recall limits, residual leakage, and syntax preservation"
-      state={state}
-      hoverReadout={false}
       caption="Evaluating PII detection pipelines on pretraining text corpora. Because detection recall is never 100%, scaling corpus volume linearly multiplies the absolute number of leaked PII records: even an ensemble achieving 97.5% recall leaves over 1,250 real personal identities exposed per 100,000 documents. Furthermore, surrogate replacement preserves natural language perplexity, whereas hard masking ([REDACTED]) degrades syntactic dependencies."
-      readouts={
+      controls={
         <>
-          <Readout label="detector recall" value={`${(results.recall * 100).toFixed(1)}%`} />
-          <Readout label="detector precision" value={`${(results.precision * 100).toFixed(1)}%`} />
-          <Readout
-            label="unredacted PII leakage"
-            value={`${results.falseNegatives.toLocaleString()} exposed entities`}
+          <Select
+            label="detection strategy"
+            value={values.detectorType}
+            options={DETECTOR_TYPE_OPTIONS}
+            onChange={(v) => set({ detectorType: v })}
           />
-          <Readout
-            label="LM perplexity impact"
-            value={
-              state.sanitizationAction === 'surrogate'
-                ? `Minimal (+${results.perplexityPenalty.toFixed(2)} PPL)`
-                : `Degraded (+${results.perplexityPenalty.toFixed(2)} PPL)`
-            }
+          <Select
+            label="sanitization mechanism"
+            value={values.sanitizationAction}
+            options={SANITIZATION_ACTION_OPTIONS}
+            onChange={(v) => set({ sanitizationAction: v })}
+          />
+          <NumberField
+            label="corpus volume (thousands of documents)"
+            value={values.corpusVolumeThousand}
+            onChange={(v) => set({ corpusVolumeThousand: v })}
+            min={10}
+            max={500}
+            step={10}
+            integer
           />
         </>
       }
+      readouts={[
+        { label: 'detector recall', value: `${(results.recall * 100).toFixed(1)}%` },
+        { label: 'detector precision', value: `${(results.precision * 100).toFixed(1)}%` },
+        { label: 'unredacted PII leakage', value: `${results.falseNegatives.toLocaleString()} exposed entities` },
+        {
+          label: 'LM perplexity impact',
+          value:
+            values.sanitizationAction === 'surrogate'
+              ? `Minimal (+${results.perplexityPenalty.toFixed(2)} PPL)`
+              : `Degraded (+${results.perplexityPenalty.toFixed(2)} PPL)`,
+        },
+      ]}
     >
-      <Plot x={xAxis} y={yAxis} title="Unsanitized PII entity leakage as a function of corpus scale">
-        <Curve
-          name="unredacted PII leakage trajectory (false negatives)"
-          x={results.volGrid}
-          y={results.leaksGrid}
-          slot={1}
-          width={2.5}
-        />
-        <Points
-          name="current operating scale leakage"
-          x={[state.corpusVolumeThousand]}
-          y={[results.currentLeaks]}
-          slot={1}
-          size={6}
-        />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

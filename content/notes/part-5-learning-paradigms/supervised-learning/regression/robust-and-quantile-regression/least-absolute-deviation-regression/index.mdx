@@ -2,25 +2,166 @@
 title: 'Least-absolute-deviation regression'
 kind: concept
 summary: 'Least-absolute-deviation regression minimises $\sum_i |y_i - \xvec_i^\top \betavec|$. It estimates the conditional median, is solved exactly as a linear programme, resists outliers in $y$ but not in $\xvec$, and can have many optimal solutions.'
-tags: [regression, robust-statistics]
+tags: [regression, robust-statistics, worked-example]
 aliases: ['LAD regression', 'median regression', 'L1 regression', 'least absolute deviations']
 requires: [m-estimators-and-huber-regression, linear-programming]
-related: [quantile-regression, high-breakdown-regression, isotonic-regression]
-references: []
-status: stub
-updated: 2026-10-17
+related: [quantile-regression, high-breakdown-regression, isotonic-regression, laplace-distribution, regression-losses]
+references: [koenker1978, barrodale1973, portnoy1997, koenker2005, rousseeuw1987robust]
+status: draft
+updated: 2026-12-11
 ---
 
+import { MedianVersusMean } from './MedianVersusMean'
+
 <Definition>
-To be written.
+**Least-absolute-deviation (LAD) regression** fits a linear model $y \approx \xvec^\top\betavec$, with
+$\xvec \in \reals^p$ including a constant 1, by minimising the sum of absolute residuals over $n$ observations,
+
+$$
+\hat\betavec = \argmin_{\betavec \in \reals^p} \sum_{i=1}^n \abs{y_i - \xvec_i^\top\betavec}.
+$$
+
+The fitted function estimates the conditional median of $y$ given $\xvec$ <Cite id="koenker1978" />. The problem is a
+linear programme, so it is solved exactly, and an optimal fit passes through at least $p$ of the data points.
 </Definition>
 
 ## Intuition
 
+For a constant fit, the sum of absolute deviations is minimised by the median of the $y_i$ (see
+<NoteLink to="regression-losses">regression losses</NoteLink>). Moving the constant up by a small amount $\epsilon$
+changes the sum by $\epsilon$ for every point below and by $-\epsilon$ for every point above. Only the count on each
+side matters, not the distances. The optimum balances the counts.
+
+LAD regression applies the same balance to a line. Each point pulls on the fit with a force of $\pm 1$ according to the
+side it lies on. A point far above the line pulls exactly as hard as one just above it. Moving a point further from the
+line, without crossing it, leaves the fit unchanged. This is the robustness of the median carried over to regression.
+
+LAD is the limit of <NoteLink to="m-estimators-and-huber-regression">Huber regression</NoteLink> as the threshold
+$\delta$ goes to 0: the clipped residual $\psi$ becomes the sign of the residual. Unlike Huber regression it needs no
+scale estimate, because the sign of a residual does not depend on its units.
+
 ## Details
+
+### A linear programme
+
+Split each residual into its positive and negative parts, $y_i - \xvec_i^\top\betavec = u_i - v_i$ with
+$u_i, v_i \ge 0$. Then LAD regression is the <NoteLink to="linear-programming">linear programme</NoteLink>
+
+$$
+\begin{aligned}
+\min_{\betavec, \uvec, \vvec} \quad & \ones\transpose\uvec + \ones\transpose\vvec \\
+\text{subject to} \quad & \Xmat\betavec + \uvec - \vvec = \yvec, \quad \uvec \ge \zeros, \quad \vvec \ge \zeros,
+\end{aligned}
+$$
+
+with $\betavec$ unconstrained, $\Xmat \in \reals^{n \times p}$ the design matrix and $\yvec \in \reals^n$ the targets.
+At an optimum at most one of $u_i, v_i$ is positive, since lowering both by their minimum keeps the constraint and
+lowers the objective. So $u_i + v_i = \abs{r_i}$ and the LP optimum is the LAD fit.
+
+Barrodale and Roberts specialised the <Gloss name="lp" /> simplex method to this problem, and their algorithm was the
+standard solver for decades <Cite id="barrodale1973" />. Interior-point methods with a preprocessing step that sets
+aside points far from the fit make LAD about as fast as <NoteLink to="linear-regression">least squares</NoteLink> for
+large $n$ <Cite id="portnoy1997" />. Practical solvers today are the HiGHS LP solver (scikit-learn's `QuantileRegressor`
+with `quantile=0.5`), statsmodels' `QuantReg`, R's `quantreg::rq`, and omai's `quantileRegression`, which calls the
+library's `linprog`.
+
+### Exact fits through $p$ points
+
+An LP with a finite optimum has an optimal vertex, a basic solution. The LP has $n$ equality constraints, so a basic
+solution has at most $n$ non-zero variables. When the $p$ coefficients are non-zero, at most $n - p$ of the $2n$ parts
+$u_i, v_i$ are positive, so at least $p$ residuals are zero. An LAD line therefore passes through at least two data
+points, and an LAD plane in $\reals^3$ through at least three. For small $n$ the fit can be found by enumerating every
+line through two points and keeping the one with the smallest sum of absolute residuals.
+
+### The optimality condition
+
+The objective is convex and piecewise linear. A point $\hat\betavec$ is optimal when zero is in its subdifferential:
+there are numbers $s_i \in [-1, 1]$ for the points with zero residual such that
+
+$$
+\sum_{i: r_i \ne 0} \sgn(r_i)\,\xvec_i + \sum_{i: r_i = 0} s_i\,\xvec_i = \zeros.
+$$
+
+The first coordinate of $\xvec_i$ is 1, so the first equation says that the number of positive residuals minus the
+number of negative ones lies between $-Z$ and $Z$, where $Z$ is the number of zero residuals. About half the points lie
+above the fit and half below, as a median requires. The other coordinates impose the same balance within each direction
+of the features.
+
+### Non-uniqueness
+
+A piecewise-linear objective can be flat along an edge of the feasible set. Then a whole segment of coefficient vectors
+is optimal. The simplest case is a constant fit to an even number of values: for $1, 2, 4, 7$ every constant in $[2, 4]$
+gives the same sum, 8. Solvers return one vertex, and which one depends on the solver. A small change in the data can
+switch the reported fit from one end of the segment to the other.
+
+### Robust in $y$, not in $\xvec$
+
+The sign condition shows why outliers in $y$ have bounded effect: a point enters only through $\sgn(r_i)\,\xvec_i$. The
+factor $\xvec_i$ is unbounded. A point with an extreme $\xvec_i$, a **leverage point**, can tilt the fit until the line
+passes through it, and its residual is then zero. One leverage point placed far enough can move the LAD fit arbitrarily
+far, so the breakdown point is $1/n$ <Cite id="rousseeuw1987robust" />.
+<NoteLink to="high-breakdown-regression">High-breakdown regression</NoteLink> removes that weakness.
+
+### Efficiency and the Laplace model
+
+LAD regression is the maximum-likelihood estimator when the errors follow a <NoteLink to="laplace-distribution">Laplace
+distribution</NoteLink>. With independent errors whose density $f$ is positive at their median 0, the estimator is
+asymptotically normal with covariance $\frac{1}{4f(0)^2}(\Xmat\transpose\Xmat)^{-1}$, against
+$\sigma^2(\Xmat\transpose\Xmat)^{-1}$ for least squares <Cite id="koenker2005" />. For Gaussian errors
+$f(0) = 1/(\sigma\sqrt{2\pi})$, so the LAD variance is $\pi\sigma^2/2$ and the efficiency relative to least squares is
+$2/\pi \approx 0.64$. For Laplace errors with scale $b$, $f(0) = 1/(2b)$ and $\sigma^2 = 2b^2$, so the LAD variance
+$b^2$ is half that of least squares. Heavy tails favour LAD; light tails favour least squares.
 
 ## Worked example
 
+Five points:
+
+| $i$ | 1 | 2 | 3 | 4 | 5 |
+| --- | --- | --- | --- | --- | --- |
+| $x_i$ | 1 | 2 | 3 | 4 | 5 |
+| $y_i$ | 1 | 3 | 2 | 5 | 4 |
+
+**Enumerate lines through two points.** There are 10 pairs. The line through points 1 and 5 is $0.25 + 0.75x$. Its
+residuals are $0, 1.25, -0.5, 1.75, 0$, with absolute sum $3.5$. The next best lines, through points 2 and 5 and through
+points 1 and 4, have sums $4.33$ and $4.67$. The LAD fit is $0.25 + 0.75x$. Least squares gives $0.6 + 0.8x$.
+
+**Check the optimality condition.** With $\xvec_i = (1, x_i)$, the points with non-zero residuals contribute
+$(1, 2) - (1, 3) + (1, 4) = (1, 3)$. The zero-residual points 1 and 5 must cancel it:
+$s_1(1, 1) + s_5(1, 5) = (-1, -3)$. Then $s_1 + s_5 = -1$ and $s_1 + 5s_5 = -3$, so $s_5 = -0.5$ and $s_1 = -0.5$. Both
+lie in $[-1, 1]$, which confirms the optimum.
+
+**Move a point without crossing the line.** Change $y_4$ from 5 to 15. Its residual stays positive, every sign is
+unchanged, and the same $s_1, s_5$ still satisfy the condition. The LAD fit stays $0.25 + 0.75x$. Least squares moves to
+$-0.4 + 1.8x$.
+
+**Move a point on the line.** Change $y_5$ from 4 to 14 instead. Point 5 was one of the two points defining the fit, so
+the fit must change. Now two vertices are optimal: the line through points 1 and 2, $-1 + 2x$, and the line through
+points 1 and 4, $-0.33 + 1.33x$, both with absolute sum 10. Every line through point 1 with slope between $1.33$ and $2$
+is also optimal: the slope $1.67$ gives residuals $0, 0.33, -2.33, -1, 6.33$, which again sum to 10 in absolute value.
+
+**A leverage point.** Move point 5 to $(15, 0)$. The LAD fit becomes $2.5 - 0.17x$, the line through points 3 and 5, and
+least squares becomes $3.05 - 0.17x$. Both lines now have negative slopes, following the single point far to the right.
+
+<MedianVersusMean />
+
 ## Assumptions
 
+- **The conditional median is the target.** LAD estimates $\operatorname{median}(y \mid \xvec)$. Under skewed errors
+  that differs from the conditional mean $\expect[y \mid \xvec]$, and a sum of medians is not the median of a sum. For
+  totals and expected costs, fit the mean.
+- **Independent errors with positive density at the median.** Consistency needs the errors to have median zero given
+  $\xvec$. Nothing is assumed about their variance, so LAD handles heavy tails and changing spread.
+- **Features without gross leverage points.** The protection covers $y$ only.
+
 ## Pitfalls
+
+- **Leverage.** A single extreme $\xvec_i$ can capture the fit, as in the worked example. Check leverage, or use a
+  high-breakdown method.
+- **Several optimal fits.** Report the objective as well as the coefficients, and do not over-interpret a coefficient
+  that a flat optimum leaves undetermined.
+- **<NoteLink to="gradient-descent">Gradient descent</NoteLink>.** The absolute loss has a kink at zero and constant
+  gradients elsewhere, so plain gradient descent oscillates around the optimum unless its step size decays. Use an LP
+  solver for <NoteLink to="linear-models">linear models</NoteLink>, or a smoothed loss in a neural network.
+- **<NoteLink to="standard-error">Standard errors</NoteLink>.** The asymptotic covariance needs $f(0)$, the error
+  density at the median, which is hard to estimate in small samples. Use the bootstrap or the rank-inversion intervals
+  of <NoteLink to="quantile-regression">quantile regression</NoteLink> software <Cite id="koenker2005" />.

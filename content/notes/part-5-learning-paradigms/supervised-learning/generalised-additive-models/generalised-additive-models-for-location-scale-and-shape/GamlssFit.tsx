@@ -1,137 +1,241 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  Button,
-  choice,
-  Curve,
-  Figure,
-  formatNumber,
-  int,
+  FigureFrame,
+  NumberField,
   Player,
-  Plot,
-  Points,
-  Readout,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
-import { GROWTH_TRUTH, growthChart } from 'aifn-methods/data/synthetic'
-import { gamlssModel, gamlssProblem, gamlssTrace, s } from 'aifn-methods/learning/generalised/gam'
-import { stream } from 'aifn-compute/foundation/random'
-import { fromData, linspace, toFlat } from 'aifn-compute/foundation/tensor'
-import { distributionalFamily, type DistributionalFamilyName } from 'aifn-compute/probability/likelihoods'
+  ResponsiveChart,
+  Select,
+  usePlayback,
+  useJob,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber, type Tokens } from 'omai-render/theme'
+import { Button } from '@/components/ui/button'
+import { contentStage } from '@/workers/stage'
+import { linspace, toFlat } from 'omai-engine/tensor'
+import type { GrowthFamily, GrowthFitInput, GrowthRun } from '../_shared/gamlss-growth.stage'
+import { GROWTH_TRUTH } from '../_shared/growth-chart'
 
-const AGES = toFlat(linspace(0, 18, 91))
-const AGE_GRID = fromData(Float64Array.from(AGES), [AGES.length, 1])
+const AGES = Array.from(toFlat(linspace(0, 18, 91)))
+const MAX_CYCLES = 60
 const LEVELS = [0.03, 0.1, 0.25, 0.5, 0.75, 0.9, 0.97]
-const NAMES = ['mu', 'sigma', 'nu'] as const
 const SYMBOLS = ['μ', 'σ', 'ν']
+const FAMILY_OPTIONS: { value: GrowthFamily; label: string }[] = [
+  { value: 'normal', label: 'Normal' },
+  { value: 'student-t', label: 'Student t' },
+  { value: 'box-cox-cole-green', label: 'BCCG (LMS)' },
+]
+const SMOOTH_OPTIONS: { value: number; label: string }[] = [
+  { value: 1, label: 'μ only' },
+  { value: 2, label: 'μ and σ' },
+  { value: 3, label: 'μ, σ and ν' },
+]
+const slotColour = (t: Tokens, k: number): string => [t.tab0, t.tab1, t.tab2][k] ?? t.fg
 
-type Settings = { family: DistributionalFamilyName; smooths: number; n: number; seed: number }
-
-/** Fit by the RS algorithm, keeping every cycle. */
-function fit({ family, smooths, n, seed }: Settings) {
-  const d = growthChart(stream(seed), { n })
-  const data = { x: d.x, y: d.y! }
-  const K = distributionalFamily(family).parameters.length
-  const parameters = Object.fromEntries(
-    NAMES.slice(0, Math.min(smooths, K)).map((name) => [name, { terms: [s(0, { k: 12 })] }]),
-  )
-  const problem = gamlssProblem({ family, parameters }, data)
-  return { settings: { family, smooths, n, seed }, data, problem, trace: gamlssTrace(problem, 60) }
-}
+type Settings = { family: GrowthFamily; smooths: number; n: number; seed: number }
 
 /** The true value of each family's parameters, where the family's parameter means what BCCG's does. */
-function truth(family: DistributionalFamilyName, k: number, a: number): number {
+function truth(family: GrowthFamily, k: number, a: number): number {
   if (family === 'box-cox-cole-green') return [GROWTH_TRUTH.mu, GROWTH_TRUTH.sigma, GROWTH_TRUTH.nu][k](a)
   if (k === 0) return GROWTH_TRUTH.centile(a, 0.5)
   return NaN
 }
 
 export function GamlssFit() {
-  const state = useFigureState({
-    family: choice(
-      [
-        { value: 'normal', label: 'Normal' },
-        { value: 'student-t', label: 'Student t' },
-        { value: 'box-cox-cole-green', label: 'BCCG (LMS)' },
-      ],
-      'box-cox-cole-green',
-      { label: 'family' },
-    ),
-    smooths: choice(
-      [
-        { value: 1, label: 'μ only' },
-        { value: 2, label: 'μ and σ' },
-        { value: 3, label: 'μ, σ and ν' },
-      ],
-      3,
-      { label: 'smooth parameters' },
-    ),
-    n: int(1000, { ge: 100, le: 5000, suggestions: [300, 1000, 3000], label: 'n' }),
-    seed: int(1, { ge: 0, label: 'seed' }),
+  const { values, set } = useParams({
+    family: 'box-cox-cole-green' as GrowthFamily,
+    smooths: 3,
+    n: 1000,
+    seed: 1,
   })
-  const settings: Settings = {
-    family: state.family as DistributionalFamilyName,
-    smooths: state.smooths as number,
-    n: state.n,
-    seed: state.seed,
-  }
-  const [run, setRun] = useState(() => fit(settings))
-  const [cycle, setCycle] = useState(0)
-  const stale = JSON.stringify(settings) !== JSON.stringify(run.settings)
+  const tk = useTokens()
+  const settings: Settings = useMemo(
+    () => ({ family: values.family, smooths: values.smooths, n: values.n, seed: values.seed }),
+    [values.family, values.smooths, values.n, values.seed],
+  )
+  // The fit runs in the stage worker when Fit is pressed (and once at the start); the last fit stays drawn meanwhile.
+  const [request, setRequest] = useState<Settings>(settings)
+  const stages = useMemo(
+    () => [
+      contentStage<undefined, GrowthRun>({
+        name: 'fitting',
+        module: 'generalised-additive-models/_shared/gamlss-growth',
+        fn: 'fitGrowth',
+        input: (): GrowthFitInput => ({ ...request, maxCycles: MAX_CYCLES, ages: AGES, levels: LEVELS }),
+      }),
+    ],
+    [request],
+  )
+  const job = useJob<GrowthRun>({ stages, inputs: [stages] })
+  const [run, setRun] = useState<GrowthRun | undefined>(undefined)
+  if (job.phase === 'done' && job.result !== undefined && job.result !== run) setRun(job.result)
+  const fitting = job.phase === 'running'
+  const stale = !run || JSON.stringify(settings) !== JSON.stringify(run.settings)
 
-  const steps = run.trace.steps
-  const at = Math.min(cycle, steps.length - 1)
-  const model = useMemo(() => gamlssModel(run.problem, steps[at]), [run, steps, at])
-  const view = useMemo(() => {
-    const centiles = model.centiles(AGE_GRID, LEVELS)
-    const parameters = model.parameters(AGE_GRID)
-    const fitted = model.centiles(run.data.x, [0.03, 0.97])
-    const y = toFlat(run.data.y)
-    const a = toFlat(run.data.x)
-    // Percentages below the 3rd and above the 97th fitted centile among ages in [lo, hi): 3% each when right.
-    const shares = (lo: number, hi: number) => {
-      const idx = a.flatMap((v, i) => (v >= lo && v < hi ? [i] : []))
-      const pct = (f: (i: number) => boolean) => ((100 * idx.filter(f).length) / idx.length).toFixed(1)
-      return `${pct((i) => y[i] < fitted[0][i])}% / ${pct((i) => y[i] > fitted[1][i])}%`
-    }
-    return { centiles, parameters, young: shares(0, 6), old: shares(12, 19) }
-  }, [model, run])
-  const deviance = useMemo(() => toFlat(run.trace.series.deviance), [run])
-  const cycles = useMemo(() => Array.from(run.trace.index), [run])
-  const K = model.family.parameters.length
-  const fixed = run.settings.smooths
+  const steps = useMemo(() => run?.cycles ?? [], [run])
+  const playback = usePlayback(Math.max(steps.length, 1), { fps: 60 })
+  const { pause, seek } = playback
+  useEffect(() => {
+    pause()
+    seek(0)
+  }, [run, pause, seek])
+  const at = Math.max(0, Math.min(playback.frame, steps.length - 1))
+  const view = steps[at]
+  const deviance = useMemo(() => steps.map((c) => c.deviance), [steps])
+  const cycles = useMemo(() => steps.map((_, t) => t), [steps])
+  const K = run?.parameters.length ?? (request.family === 'normal' ? 2 : 3)
+  const fixed = run?.settings.smooths ?? request.smooths
+  const familyName = run?.settings.family ?? request.family
+  const xs = useMemo(() => run?.x ?? [], [run])
+  const ys = useMemo(() => run?.y ?? [], [run])
 
-  const age = useAxis({ label: 'age (years)', range: [0, 18] })
-  const yAxis = useAxis({ label: 'measurement', range: [0, 110] })
-  const cycleAxis = useAxis({ label: 'RS cycle', hold: 'initial', key: run })
-  const devAxis = useAxis({
-    label: 'global deviance',
-    hold: 'initial',
-    key: run,
-    range: [deviance[1] - 50, deviance[1] + 300],
-  })
-  const parameterAxes = [useAxis({ label: 'μ' }), useAxis({ label: 'σ' }), useAxis({ label: 'ν' })]
-  const xs = toFlat(run.data.x)
-  const ys = toFlat(run.data.y)
+  const buildCentiles = useCallback(
+    (fig: Figure) => {
+      const joinAll = (cs: readonly ArrayLike<number>[]) => ({
+        x: cs.flatMap((_, j) => (j === 0 ? AGES : [NaN, ...AGES])),
+        y: cs.flatMap((c, j) => (j === 0 ? Array.from(c) : [NaN, ...Array.from(c)])),
+      })
+      const truths = [0.03, 0.5, 0.97].map((p) => GROWTH_TRUTH.centiles(AGES, p))
+      const fitted = view
+        ? [
+            {
+              name: 'fitted centiles',
+              ...joinAll(view.centiles.filter((_, j) => LEVELS[j] !== 0.5)),
+              colour: tk.tab0,
+              width: 1,
+            },
+            { name: 'fitted centiles', x: AGES, y: view.centiles[LEVELS.indexOf(0.5)], colour: tk.tab0, width: 2.5 },
+          ]
+        : []
+      return cartesian(
+        [
+          ...(xs.length > 0 ? [points([{ name: 'data', x: xs, y: ys, colour: tk.muted }])] : []),
+          lines([
+            ...fitted,
+            { name: 'true centiles', ...joinAll(truths), colour: tk.fg, dash: 'dashed' as const, width: 1 },
+          ]),
+        ],
+        {
+          figure: fig,
+          x: { label: 'age (years)', limits: [0, 18] },
+          y: { label: 'measurement', limits: [0, 110] },
+        },
+      )
+    },
+    [view, xs, ys, tk],
+  )
+  const buildParameter = useCallback(
+    (k: number) => (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            ...(view
+              ? [
+                  {
+                    name: `fitted ${SYMBOLS[k]}${k < fixed ? '' : ' (constant: not smoothed)'}`,
+                    x: AGES,
+                    y: view.theta[k],
+                    colour: slotColour(tk, k),
+                    ...(k >= fixed ? { dash: 'dashed' as const } : {}),
+                  },
+                ]
+              : []),
+            {
+              name: `true ${SYMBOLS[k]}`,
+              x: AGES,
+              y: AGES.map((a) => truth(familyName, k, a)),
+              colour: tk.fg,
+              dash: 'dashed' as const,
+            },
+          ]),
+        ],
+        {
+          figure: fig,
+          title: k < fixed ? SYMBOLS[k] : `${SYMBOLS[k]}: constant (not smoothed)`,
+          legend: false,
+          x: { label: 'age (years)', limits: [0, 18] },
+          y: { label: SYMBOLS[k] },
+        },
+      ),
+    [view, fixed, familyName, tk],
+  )
+  const parameterBuilds = useMemo(() => Array.from({ length: K }, (_, k) => buildParameter(k)), [K, buildParameter])
+  const lastCycle = cycles[cycles.length - 1] ?? 1
+  // From 50 below the lowest deviance to 300 above the first cycle's: the start (cycle 0) is far above.
+  const devianceLimits = useMemo(
+    (): [number, number] => [Math.min(...deviance) - 50, (deviance[1] ?? deviance[0]) + 300],
+    [deviance],
+  )
+  const buildDeviance = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([{ name: 'global deviance', x: cycles, y: deviance, colour: tk.tab0, markers: true }]),
+          ...(deviance.length > 0
+            ? [
+                points([
+                  {
+                    name: 'this cycle',
+                    x: [cycles[at]],
+                    y: [deviance[at]],
+                    colour: tk.fg,
+                    symbol: 'diamond' as const,
+                    size: 16,
+                  },
+                ]),
+              ]
+            : []),
+        ],
+        {
+          figure: fig,
+          legend: false,
+          x: { label: 'RS cycle', limits: [0, lastCycle] },
+          y: { label: 'global deviance', ...(deviance.length > 1 ? { limits: devianceLimits } : {}) },
+        },
+      ),
+    [cycles, deviance, devianceLimits, at, lastCycle, tk],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Fitting centile curves by the RS algorithm"
-      state={state}
+      playback={playback}
       controls={
-        <>
-          <Button
-            size="sm"
-            variant={stale ? 'default' : 'outline'}
-            onClick={() => {
-              setRun(fit(settings))
-              setCycle(0)
-            }}
-          >
-            Fit
-          </Button>
-          <Player value={at} onChange={setCycle} count={steps.length} label="RS cycle" />
-        </>
+        <div className="flex w-full flex-col gap-3">
+          <div className="flex flex-wrap items-end gap-3">
+            <Select
+              label="family"
+              value={values.family}
+              options={FAMILY_OPTIONS}
+              onChange={(v) => set({ family: v })}
+            />
+            <Select
+              label="smooth parameters"
+              value={values.smooths}
+              options={SMOOTH_OPTIONS}
+              onChange={(v) => set({ smooths: v })}
+            />
+            <NumberField
+              label="n"
+              value={values.n}
+              onChange={(v) => set({ n: v })}
+              min={100}
+              max={5000}
+              ladder={[300, 1000, 3000]}
+              integer
+            />
+            <NumberField label="seed" value={values.seed} onChange={(v) => set({ seed: v })} min={0} integer />
+            <Button size="sm" variant={stale ? 'default' : 'outline'} onClick={() => setRequest(settings)}>
+              Fit
+            </Button>
+          </div>
+          <Player controller={playback} stamp={(f) => `RS cycle ${f}`} />
+        </div>
       }
       caption={
         <>
@@ -145,68 +249,34 @@ export function GamlssFit() {
           μ, σ and ν puts about 3% of the data below its 3rd centile and 3% above its 97th at every age.
         </>
       }
-      readouts={
-        <>
-          <Readout
-            label="cycle"
-            value={`${at} of ${steps.length - 1}${stale ? ' (settings changed: press Fit)' : ''}`}
-          />
-          <Readout label="global deviance" value={formatNumber(model.deviance)} />
-          <Readout label="GAIC(2)" value={formatNumber(model.gaic(2))} />
-          <Readout label="EDF" value={model.edf.map((e, k) => `${SYMBOLS[k]} ${formatNumber(e)}`).join(', ')} />
-          <Readout label="below 3rd / above 97th, ages 0–6" value={view.young} />
-          <Readout label="below 3rd / above 97th, ages 12–18" value={view.old} />
-        </>
-      }
+      readouts={[
+        {
+          label: 'cycle',
+          value: fitting
+            ? `fitting… ${Math.round(100 * job.progress)}%`
+            : view
+              ? `${at} of ${steps.length - 1}${stale ? ' (settings changed: press Fit)' : ''}`
+              : '—',
+        },
+        { label: 'global deviance', value: view ? formatNumber(view.deviance) : '—' },
+        { label: 'GAIC(2)', value: view ? formatNumber(view.gaic) : '—' },
+        {
+          label: 'EDF',
+          value: view ? view.edf.map((e, k) => `${SYMBOLS[k]} ${formatNumber(e)}`).join(', ') : '—',
+        },
+        { label: 'below 3rd / above 97th, ages 0–6', value: view?.young ?? '—' },
+        { label: 'below 3rd / above 97th, ages 12–18', value: view?.old ?? '—' },
+      ]}
     >
-      <Plot x={age} y={yAxis} height={320}>
-        <Points name="data" x={xs} y={ys} muted />
-        {view.centiles.map((c, j) => (
-          <Curve key={j} name="fitted centiles" x={AGES} y={c} slot={0} width={LEVELS[j] === 0.5 ? 2.5 : 1} />
-        ))}
-        {[0.03, 0.5, 0.97].map((p) => (
-          <Curve
-            key={p}
-            name="true centiles"
-            x={AGES}
-            y={AGES.map((a) => GROWTH_TRUTH.centile(a, p))}
-            emphasis
-            dashed
-            width={1}
-          />
-        ))}
-      </Plot>
-      <div className={K === 3 ? 'grid gap-2 md:grid-cols-3' : 'grid gap-2 md:grid-cols-2'}>
-        {Array.from({ length: K }, (_, k) => (
-          <Plot
-            key={k}
-            x={age}
-            y={parameterAxes[k]}
-            height={170}
-            legend={false}
-            title={k < fixed ? SYMBOLS[k] : `${SYMBOLS[k]}: constant (not smoothed)`}
-          >
-            <Curve
-              name={`fitted ${SYMBOLS[k]}${k < fixed ? '' : ' (constant: not smoothed)'}`}
-              x={AGES}
-              y={view.parameters[k]}
-              slot={k}
-              dashed={k >= fixed}
-            />
-            <Curve
-              name={`true ${SYMBOLS[k]}`}
-              x={AGES}
-              y={AGES.map((a) => truth(model.family.name, k, a))}
-              emphasis
-              dashed
-            />
-          </Plot>
-        ))}
+      <div className="flex flex-col gap-2">
+        <ResponsiveChart aspect={720 / 320} narrowAspect={1.3} build={buildCentiles} />
+        <div className={K === 3 ? 'grid gap-2 md:grid-cols-3' : 'grid gap-2 md:grid-cols-2'}>
+          {parameterBuilds.map((b, k) => (
+            <ResponsiveChart key={k} className="min-w-0" aspect={(K === 3 ? 240 : 360) / 170} build={b} />
+          ))}
+        </div>
+        <ResponsiveChart aspect={720 / 150} narrowAspect={2.4} build={buildDeviance} />
       </div>
-      <Plot x={cycleAxis} y={devAxis} height={150} legend={false}>
-        <Curve name="global deviance" x={cycles} y={deviance} slot={0} showPoints />
-        <Points name="this cycle" x={[cycles[at]]} y={[deviance[at]]} emphasis />
-      </Plot>
-    </Figure>
+    </FigureFrame>
   )
 }

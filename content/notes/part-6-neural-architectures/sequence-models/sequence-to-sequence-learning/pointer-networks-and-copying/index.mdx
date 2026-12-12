@@ -2,27 +2,180 @@
 title: 'Pointer networks and copying'
 kind: technique
 summary: 'A pointer network outputs a position in its input by using the attention distribution as its output distribution. Copy mechanisms mix this pointer distribution with the vocabulary distribution through a learned gate, so rare names and numbers pass through unchanged.'
-tags: [sequence-models, attention]
+tags: [sequence-models, attention, nlp, worked-example]
 aliases: ['pointer network', 'copy mechanism', 'pointer-generator network', 'CopyNet']
 requires: [bahdanau-attention]
-related: [summarisation, retrieval-augmented-generation]
-references: []
-status: stub
-updated: 2026-10-17
+related: [summarisation, retrieval-augmented-generation, induction-heads-and-circuits, luong-attention, sequence-to-sequence, teacher-forcing-and-exposure-bias, byte-pair-encoding, neural-turing-machines-and-memory-networks]
+references: [vinyals2015pointer, see2017, gu2016copynet, gulcehre2016pointing, merity2017pointer, bello2016, kool2019routing, devlin2019]
+status: draft
+updated: 2026-12-05
 ---
 
+import { CopyGate } from './CopyGate'
+
 <Definition>
-To be written.
+A pointer network is a sequence-to-sequence model whose output at each step is a position in its input sequence: the
+attention distribution over the $n$ encoder states, which ordinary attention uses to average them, is used directly as
+the distribution of the output <Cite id="vinyals2015pointer" />. A copy mechanism combines such a pointer with an
+ordinary decoder. The pointer-generator computes a generation probability $p_{\text{gen}} \in [0, 1]$ at each step and
+outputs $p_{\text{gen}}$ times the vocabulary distribution plus $1 - p_{\text{gen}}$ times the attention mass on the
+source positions holding each word <Cite id="see2017" />.
 </Definition>
 
 ## Problem
 
+A <NoteLink to="sequence-to-sequence">sequence-to-sequence model</NoteLink> ends in a softmax over a fixed output
+vocabulary. Two kinds of task break that design.
+
+In the first, the outputs are elements of the input. Sorting a list of numbers outputs the list in another order; the
+convex hull of a set of points is a subset of the points; a tour of a travelling-salesman instance is a permutation of
+the cities. The number of possible outputs at each step equals the length of the input, which changes from one example
+to the next. A fixed softmax cannot even be sized for the task.
+
+In the second, most outputs come from a vocabulary but some must be copied from the input. A summary of a news article
+repeats the names, places and scores in it. A dialogue system repeats the user's booking reference. A vocabulary of
+50,000 words cannot contain every surname and number, so a standard decoder writes an unknown-word token or, worse, a
+frequent word that looks plausible. Even names inside the vocabulary are rare in training, so their
+<NoteLink to="embeddings-and-output-heads">output embeddings</NoteLink> are poorly estimated.
+
+Both problems have the same remedy. <NoteLink to="bahdanau-attention">Attention</NoteLink> already computes, at every
+decoder step, a distribution over input positions that says where the decoder is looking. If the output is "the thing at
+that position", the attention distribution is the output distribution.
+
 ## Mechanism
+
+### Pointer networks
+
+Let the encoder produce states $\evec_1, \dots, \evec_n$ for the $n$ input elements and the decoder produce state
+$\dvec_i$ at output step $i$. A pointer network computes the additive attention scores of Bahdanau attention,
+
+$$
+u_{ij} = \vvec^\top \tanh(\Wmat_1 \evec_j + \Wmat_2 \dvec_i), \qquad j = 1, \dots, n,
+$$
+
+and stops there: the output distribution is
+$p(C_i = j \mid C_1, \dots, C_{i-1}, \Pcal) = \operatorname{softmax}_j(u_{ij})$, where $\Pcal$ is the input and $C_i$
+the index chosen at step $i$. The vector $\vvec$ and matrices $\Wmat_1$ and $\Wmat_2$ are learned. The input element
+chosen at step $i$ is fed to the decoder as its next input. Training minimises the cross-entropy of the reference index
+sequence with <NoteLink to="teacher-forcing-and-exposure-bias">teacher forcing</NoteLink>, exactly as for words.
+
+The output space now grows with the input. A pointer network trained on convex hulls of 5 to 50 points still ran on 500
+points: it produced the exact hull only 1.3% of the time but covered 99.2% of the hull's area
+<Cite id="vinyals2015pointer" />. When the output must be a permutation, decoding masks positions already chosen by
+setting their scores to $-\infty$, so the softmax renormalises over the rest.
+
+### Copying with a gate
+
+For text, the output mixes vocabulary words and copied words. The pointer-generator keeps an attention decoder and adds
+a switch <Cite id="see2017" />. At decoder step $t$, with decoder state $\svec_t$, decoder input $\xvec_t$, attention
+weights $a^t_i$ over the source positions $i = 1, \dots, n$ and context $\hvec^*_t = \sum_i a^t_i \hvec_i$:
+
+$$
+\begin{aligned}
+P_{\text{vocab}} &= \operatorname{softmax}\paren{\Vmat' (\Vmat [\svec_t; \hvec^*_t] + \bvec) + \bvec'}, \\
+p_{\text{gen}} &= \sigma\paren{\wvec_h^\top \hvec^*_t + \wvec_s^\top \svec_t + \wvec_x^\top \xvec_t + b_{\text{ptr}}}, \\
+P(w) &= p_{\text{gen}}\, P_{\text{vocab}}(w) + (1 - p_{\text{gen}}) \sum_{i \,:\, w_i = w} a^t_i.
+\end{aligned}
+$$
+
+Here $\sigma$ is the logistic function and $w_i$ is the source word at position $i$. The final distribution lives on the
+**extended vocabulary**: the fixed vocabulary plus every source word outside it, which is different for each input. A
+word outside the vocabulary has $P_{\text{vocab}}(w) = 0$ and can only be copied. A word absent from the source has no
+copy term and can only be generated. A word that occurs at several source positions collects the attention of all of
+them.
+
+The mixture is a distribution. Summing over the extended vocabulary, $\sum_w P_{\text{vocab}}(w) = 1$, and every source
+position holds exactly one word, so $\sum_w \sum_{i : w_i = w} a^t_i = \sum_i a^t_i = 1$. Then
+$\sum_w P(w) = p_{\text{gen}} + (1 - p_{\text{gen}}) = 1$.
+
+Training minimises $-\log P(w^*_t)$ for the reference word $w^*_t$. The gradient flows into both branches and into the
+gate. When the reference word occurs in the source, the copy term rewards the attention for placing weight on its
+positions, so the copy loss doubles as supervision for the attention.
+
+<CopyGate />
+
+### Variants
+
+- **CopyNet** scores generation and copying in one softmax over the vocabulary and the source positions, with a separate
+  score function for copying; there is no explicit gate <Cite id="gu2016copynet" />.
+- **Pointer softmax** keeps two softmaxes, one over a shortlist vocabulary and one over source positions, and a switch
+  network chooses between them <Cite id="gulcehre2016pointing" />.
+- **Pointer sentinel** models apply copying to language modelling: the pointer ranges over the recent words of the
+  context, and a learned sentinel entry in the pointer's softmax takes the probability mass that goes to the vocabulary
+  <Cite id="merity2017pointer" />.
+- **Coverage** adds the running sum of past attention distributions, $\cvec^t = \sum_{t' < t} \avec^{t'}$, as an input
+  to the attention scores, and a loss $\sum_i \min(a^t_i, c^t_i)$ that penalises attending again to positions already
+  covered. It reduces the repeated phrases that copying models tend to produce <Cite id="see2017" />.
 
 ## Worked example
 
+Take the decoder step of the figure at which the summary "germany beat …" needs its second word, with reference word
+"beat".
+
+1. **The inputs.** The source is "germany beat argentina 2-0 on saturday". The attention over its six positions is
+   $(0.10, 0.62, 0.15, 0.05, 0.04, 0.04)$. The vocabulary distribution gives "beat" 0.40 and "won" 0.35. The gate is
+   $p_{\text{gen}} = 0.7$.
+2. **The generated part of "beat".** $p_{\text{gen}}\, P_{\text{vocab}}(\text{beat}) = 0.7 \times 0.40 = 0.280$.
+3. **The copied part of "beat".** "beat" occurs at position 2 only, so the copy term is $(1 - 0.7) \times 0.62 = 0.186$.
+4. **The total.** $P(\text{beat}) = 0.280 + 0.186 = 0.466$. The generator alone gave 0.40 and the pointer alone 0.62;
+   the mixture lies between them, weighted by the gate.
+5. **A word not in the source.** "won" has no copy term: $P(\text{won}) = 0.7 \times 0.35 = 0.245$. Copying moved
+   probability away from the paraphrase "won" towards the source word "beat".
+6. **A word not in the vocabulary.** At the next step the reference is "argentina", which is outside the vocabulary.
+   With $p_{\text{gen}} = 0.2$ and attention 0.75 on position 3, $P(\text{argentina}) = 0.8 \times 0.75 = 0.60$. A
+   decoder without copying could only put its mass on `<unk>`, here 0.45.
+
+A pointer network step is the same computation without the vocabulary. With four input points and scores
+$u = (2.0, 0.5, -1.0, 1.0)$, the softmax gives $(0.609, 0.136, 0.030, 0.224)$, and the network points at the first
+point. If the first point has already been output and must not repeat, its score becomes $-\infty$, and the remaining
+three get $(0.348, 0.078, 0.574)$.
+
 ## Cost
+
+- **Per step:** the pointer reuses the attention scores the decoder computes anyway, so a pointer network adds nothing
+  beyond attention: $O(n)$ score evaluations per output step. The pointer-generator adds the gate, a dot product of
+  length $2d + d_x$, and a scatter-add of the $n$ attention weights onto word identities.
+- **Vocabulary:** the extended vocabulary differs per example, so each batch carries a map from source positions to
+  extended-vocabulary ids. In exchange the fixed vocabulary can shrink. See et al. used 50,000 words, and their baseline
+  without copying scored lower with 150,000 words than with 50,000 <Cite id="see2017" />.
+- **Training:** none beyond the extra gradient paths. The copy term is supervised by the same reference tokens as the
+  generator.
 
 ## Trade-offs
 
+**Copying against abstraction.** A model that can copy will copy whenever copying lowers the loss, and copying is easy.
+On CNN/Daily Mail summaries, the pointer-generator with coverage reached ROUGE-1 39.53, up from 31.33
+for the attention baseline with the same 50,000-word vocabulary, but it produced far fewer novel n-grams than the
+reference summaries, and the simple baseline of taking the article's first three sentences scored 40.34
+<Cite id="see2017" />. Copying buys faithfulness to the source at the cost of rewriting.
+
+**Subword vocabularies.** Since about 2016, translation and <Gloss name="language-model">language models</Gloss> split
+rare words into subword units, such as those of <NoteLink to="byte-pair-encoding">byte-pair encoding</NoteLink>, so
+every string is in the vocabulary. That removes the out-of-vocabulary problem that motivated copy mechanisms for text,
+and modern language models have no explicit copy gate. They still copy, through
+<NoteLink to="induction-heads-and-circuits">induction heads</NoteLink> that find an earlier occurrence of the current
+context and predict what followed it, and <NoteLink to="retrieval-augmented-generation">retrieval-augmented
+generation</NoteLink> relies on that ability to quote retrieved passages.
+
+**Where pointers remain.** Outputs that are positions keep the pointer form.
+<NoteLink to="question-answering">Extractive question answering</NoteLink> predicts the start and end of the answer span
+as two softmaxes over input positions, as in <Gloss name="bert" />'s reading-comprehension head
+<Cite id="devlin2019" />. Neural solvers for routing problems decode a tour by pointing at the next city with an
+attention decoder, trained with <Gloss name="rl">reinforcement learning</Gloss> on the tour length rather than on
+reference tours <Cite id="bello2016" /> <Cite id="kool2019routing" />.
+
 ## Pitfalls
+
+- **Over-copying at test time.** The gate trained on reference prefixes need not behave the same on generated ones. The
+  pointer-generator generated a new word about half the time at the end of training but only 17% of the time at test
+  time <Cite id="see2017" />.
+- **Repetition.** Attention can return to the same source span step after step, and copying then repeats a phrase
+  verbatim. Coverage, or a decoding rule against repeated n-grams, counters it.
+- **Ambiguous positions.** A word that occurs several times in the source receives the attention on all its positions.
+  That is right for copying a word, but a pointer network that must output one position cannot tell equal input elements
+  apart unless their encoder states differ.
+- **Input order.** A pointer network reads a set, such as the points of a convex-hull problem, as a sequence. Its
+  accuracy depends on the order in which the elements are presented, so set-structured inputs need an order-invariant
+  encoder or a canonical ordering.
+- **Pointing at labels, not meanings.** Copying reproduces the surface form of the source. A copied number in a summary
+  is exact, but a copied phrase from the wrong sentence is a factual error that looks fluent.

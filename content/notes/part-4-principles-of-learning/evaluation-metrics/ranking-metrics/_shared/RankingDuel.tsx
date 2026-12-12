@@ -1,21 +1,17 @@
-import { useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
+import { useCallback, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
+import { cartesian, lines, type Curve } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  Button,
-  Figure,
-  choice,
-  Handle,
-  int,
-  Plot,
-  Readout,
-  seriesColor,
-  seriesLayers,
-  type SeriesSpec,
-  setting,
-  slider,
-  useAxis,
-  useFigureState,
-  useTheme,
-} from 'aifn-render'
+  DraggableLine,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  Select,
+  Toggle,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { isRelevant } from './ranking'
 import { METRICS, listWith, verdict, type MetricId, type MetricSpec, type Verdict } from './duel'
@@ -83,6 +79,8 @@ const PRESETS: Record<PresetId, Preset> = {
 const ALL_PRESETS = Object.keys(PRESETS) as PresetId[]
 const SPEC = Object.fromEntries(METRICS.map((m) => [m.id, m])) as Record<MetricId, MetricSpec>
 const KS = Array.from({ length: N }, (_, i) => i + 1)
+const METRIC_OPTIONS: { value: MetricId; label: string }[] = METRICS.map((m) => ({ value: m.id, label: m.label('k') }))
+const clampK = (v: number) => Math.min(N, Math.max(1, Math.round(v)))
 
 // Strip geometry, in SVG units. Rows are ROW apart; each bar is BAR tall, leaving a gap as on the slides.
 const TOP = 26
@@ -115,22 +113,19 @@ export function RankingDuel({
   title = 'Which ranking is better?',
 }: RankingDuelProps) {
   const start = PRESETS[preset]
-  const { resolved: mode } = useTheme()
+  const tk = useTokens()
+  const listColour = (list: number) => (list === 0 ? tk.tab0 : tk.tab1)
   const [rawLists, setLists] = useState<[number[], number[]]>([start.a, start.b])
-  const state = useFigureState({
-    k: slider(1, N, start.k, { step: 1, label: 'cut-off k' }),
-    total: int(start.total, { min: 1, max: N, step: 1, label: 'relevant documents in the collection (R)' }),
-    graded: setting(start.graded, 'graded relevance (0–3)'),
-    metric: choice<MetricId>(
-      METRICS.map((m) => ({ value: m.id, label: m.label('k') })),
-      initialMetric ?? start.metric,
-      { label: 'metric' },
-    ),
+  const { values, set } = useParams({
+    k: start.k,
+    total: start.total,
+    graded: start.graded as boolean,
+    metric: (initialMetric ?? start.metric) as MetricId,
   })
-  const { graded, metric } = state
-  const setMetric = (id: MetricId) => state.set('metric', id)
-  const k = state.bind('k')
-  const totalParam = state.bind('total')
+  const { graded, metric } = values
+  const setMetric = (id: MetricId) => set({ metric: id })
+  const k = { value: values.k, set: (v: number) => set({ k: clampK(v) }) }
+  const totalParam = { value: values.total, set: (v: number) => set({ total: v }) }
   // With graded relevance off, every grade above 1 reads as 1 (relevant).
   const lists = useMemo(
     (): [number[], number[]] =>
@@ -148,7 +143,7 @@ export function RankingDuel({
   const load = (id: PresetId) => {
     const p = PRESETS[id]
     setLists([p.a, p.b])
-    state.set('graded', p.graded)
+    set({ graded: p.graded })
     setMetric(p.metric)
     k.set(p.k)
     totalParam.set(p.total)
@@ -274,7 +269,7 @@ export function RankingDuel({
                 height={BAR}
                 rx={1}
                 className={cn('cursor-pointer', !isRelevant(g) && 'fill-muted-foreground/25')}
-                style={isRelevant(g) ? { fill: seriesColor(mode, list), fillOpacity: opacity(g) } : undefined}
+                style={isRelevant(g) ? { fill: listColour(list), fillOpacity: opacity(g) } : undefined}
                 opacity={isDragged ? 0.3 : 1}
               >
                 <title>
@@ -317,7 +312,7 @@ export function RankingDuel({
             className={cn(!isRelevant(lists[dragging.list][dragging.from]) && 'fill-muted-foreground/40')}
             style={
               isRelevant(lists[dragging.list][dragging.from])
-                ? { fill: seriesColor(mode, dragging.list), fillOpacity: 0.8 }
+                ? { fill: listColour(dragging.list), fillOpacity: 0.8 }
                 : undefined
             }
           />
@@ -349,29 +344,33 @@ export function RankingDuel({
     const b = m.value(lists[1], k.value, total, maxGrade)
     return { m, a, b, v: verdict(m, a, b) }
   })
-  const current = rows.find((r) => r.m.id === metric)!
+  const current = rows.find((r) => r.m.id === metric) ?? rows[0]
 
   // The curve panel plots the chosen metric over k; metrics without a cut-off fall back to P@k and R@k.
   const curveMetrics = curvesFor(spec)
   const curves = useMemo(
     () =>
       curvesFor(spec).flatMap((m, j) =>
-        lists.map((g, list): SeriesSpec => ({
+        lists.map((g, list): Curve => ({
           name: `${m.label('k')} ${NAMES[list]}`,
-          type: 'line',
           x: KS,
           y: KS.map((kk) => m.value(g, kk, total, maxGrade)),
-          slot: list,
-          dashed: j === 1,
+          colour: list === 0 ? tk.tab0 : tk.tab1,
+          width: 2,
+          dash: j === 1 ? 'dashed' : 'solid',
         })),
       ),
-    [lists, total, maxGrade, spec],
+    [lists, total, maxGrade, spec, tk],
   )
-  const { set } = state
-  const kAt = k.value
-  const handles = useMemo<Handle[]>(
-    () => [{ kind: 'x', at: kAt, onDrag: (v: number) => set('k', v), label: `k = ${kAt}` }],
-    [kAt, set],
+  const yLabel = spec.usesK ? spec.label('k') : 'P@k (solid), R@k (dashed)'
+  const buildCurves = useCallback(
+    (fig: Figure) =>
+      cartesian([lines(curves)], {
+        figure: fig,
+        x: { label: 'cut-off k', limits: [1, N] },
+        y: { label: yLabel, limits: [0, 1] },
+      }),
+    [curves, yLabel],
   )
   const runs = verdictRuns(curveMetrics[0], lists, total, maxGrade)
 
@@ -379,10 +378,10 @@ export function RankingDuel({
   // Ranks are integers; scores get three decimals so that columns line up.
   const valueText = (x: number) => (!Number.isFinite(x) ? 'none' : Number.isInteger(x) ? String(x) : x.toFixed(3))
 
-  const xAxis = useAxis({ label: 'cut-off k', range: [1, N] })
-  const yAxis = useAxis({ label: spec.usesK ? spec.label('k') : 'P@k (solid), R@k (dashed)', range: [0, 1] })
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title={title}
       caption={
         <>
@@ -394,10 +393,22 @@ export function RankingDuel({
           lecture &ldquo;Evaluation Overview&rdquo; (UNC Chapel Hill).
         </>
       }
-      state={state}
       controls={
         <>
-          <div className="flex flex-wrap items-end gap-2 sm:col-span-2 lg:col-span-3">
+          <NumberField label="cut-off k" value={k.value} onChange={k.set} min={1} max={N} step={1} integer />
+          <NumberField
+            label="relevant documents in the collection (R)"
+            value={totalParam.value}
+            onChange={totalParam.set}
+            min={1}
+            max={N}
+            step={1}
+            integer
+            slider={false}
+          />
+          <Toggle label="graded relevance (0–3)" value={graded} onChange={(v) => set({ graded: v })} />
+          <Select label="metric" value={metric} options={METRIC_OPTIONS} onChange={setMetric} />
+          <div className="flex w-full flex-wrap items-end gap-2">
             <span className="w-full text-xs text-muted-foreground">presets</span>
             {presets.map((id) => (
               <Button variant="outline" size="sm" key={id} onClick={() => load(id)}>
@@ -407,24 +418,33 @@ export function RankingDuel({
           </div>
         </>
       }
-      readouts={
-        <>
-          <Readout label={current.m.label(k.value)} value={`A ${valueText(current.a)} · B ${valueText(current.b)}`} />
-          <Readout label="verdict" value={winnerText(current.v)} />
-          <Readout label={`${curveMetrics[0].label('k')} over k`} value={runs} />
-          <Readout label="R" value={total} />
-        </>
-      }
+      readouts={[
+        { label: current.m.label(k.value), value: `A ${valueText(current.a)} · B ${valueText(current.b)}` },
+        { label: 'verdict', value: winnerText(current.v) },
+        { label: `${curveMetrics[0].label('k')} over k`, value: runs },
+        { label: 'R', value: total },
+      ]}
     >
       <div className="grid gap-6 md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
         {strips}
         <div className="flex min-w-0 flex-col gap-3">
-          <Plot x={xAxis} y={yAxis} height={260} ariaLabel={'Scores of lists A and B as the cut-off k grows'}>
-            {seriesLayers(curves)}
-            {(handles ?? []).map((h, i) => (
-              <Handle key={i} {...h} />
-            ))}
-          </Plot>
+          <div role="img" aria-label="Scores of lists A and B as the cut-off k grows">
+            <ResponsiveChart
+              aspect={400 / 260}
+              build={buildCurves}
+              overlay={
+                <DraggableLine
+                  axis="x"
+                  value={k.value}
+                  onChange={k.set}
+                  min={1}
+                  max={N}
+                  step={1}
+                  label={`k = ${k.value}`}
+                />
+              }
+            />
+          </div>
           <table className="w-full font-sans text-xs">
             <thead>
               <tr className="border-b text-muted-foreground">
@@ -454,7 +474,7 @@ export function RankingDuel({
                       <span className="inline-flex items-center gap-1.5 font-medium">
                         <span
                           className="inline-block size-2 rounded-full"
-                          style={{ background: seriesColor(mode, v === 'A' ? 0 : 1) }}
+                          style={{ background: listColour(v === 'A' ? 0 : 1) }}
                         />
                         {v}
                       </span>
@@ -466,7 +486,7 @@ export function RankingDuel({
           </table>
         </div>
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }
 

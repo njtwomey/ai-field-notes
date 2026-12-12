@@ -1,8 +1,8 @@
 /** Gradient descent and heavy-ball momentum runs for the widgets in this note, on the engine's optimisers. */
-import { dense } from 'aifn-compute/foundation/tensor'
-import { trace } from 'aifn-compute/foundation/trace'
-import { gradientDescent, momentum, type ObjectiveFn } from 'aifn-compute/optim'
-import type { Vec } from './surfaces'
+import { minimizer, sgd } from 'omai-engine/optim'
+import { tensor, toFlat, type Value } from 'omai-engine/tensor'
+import { iterate } from 'omai-engine/trace'
+import type { Objective, Vec } from './surfaces'
 
 export type Trajectory = { path: Vec[]; losses: number[]; diverged: boolean }
 
@@ -11,19 +11,26 @@ export const DIVERGED = 1e8
 
 /**
  * `steps` steps from `start` with step size `lr`: plain gradient descent when `beta` is 0, else heavy-ball momentum
- * (the engine's v ← βv + ∇L, θ ← θ − ηv, which is the note's v ← βv − η∇L, θ ← θ + v with v rescaled by −η).
- * The gradient-norm test is off (`tolerance: 0`), so every run takes its full budget unless it diverges.
+ * (the engine's SGD with momentum, v ← βv + ∇L, θ ← θ − ηv, which is the note's v ← βv − η∇L, θ ← θ + v with v
+ * rescaled by −η). There is no gradient-norm test, so every run takes its full budget unless its loss passes
+ * `DIVERGED` (or stops being finite); the path starts at `start` and keeps the state that diverged.
  */
-export function descend(f: ObjectiveFn, start: Vec, lr: number, steps: number, beta = 0): Trajectory {
-  const options = { stepSize: lr, tolerance: 0, divergeAbove: DIVERGED }
-  const alg = beta === 0 ? gradientDescent(f, options) : momentum(f, { ...options, momentum: beta })
-  const run = trace(alg, { x0: start }, steps, {
-    record: { x: (s) => s.x, value: (s) => s.value },
-    timing: false,
-  })
-  const xs = dense.data(run.series.x)
-  const path = Array.from(run.index, (_, i): Vec => [xs[2 * i], xs[2 * i + 1]])
-  return { path, losses: Array.from(dense.data(run.series.value)), diverged: run.meta.stopped === 'diverged' }
+export function descend(f: Objective, start: Vec, lr: number, steps: number, beta = 0): Trajectory {
+  const optimiser = sgd(beta === 0 ? { learningRate: lr } : { learningRate: lr, momentum: beta })
+  const alg = minimizer((theta) => f(theta as Value), tensor(start), optimiser)
+  const path: Vec[] = []
+  const losses: number[] = []
+  let diverged = false
+  for (const { state } of iterate(alg, { maxSteps: steps })) {
+    const [w, b] = toFlat(state.params as Value)
+    path.push([w, b])
+    losses.push(state.value)
+    if (!(state.value <= DIVERGED)) {
+      diverged = true
+      break
+    }
+  }
+  return { path, losses, diverged }
 }
 
 /** L − L*, floored so that a log axis stays finite once a run has converged. */

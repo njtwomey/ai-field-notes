@@ -2,25 +2,200 @@
 title: 'Teacher forcing and exposure bias'
 kind: concept
 summary: 'Teacher forcing trains a sequence model on the true previous tokens, but at generation the model conditions on its own outputs, so early errors put it in states never seen in training (exposure bias). Scheduled sampling and sequence-level training narrow the gap.'
-tags: [sequence-models, training, language-models]
+tags: [sequence-models, training, language-models, worked-example]
 aliases: ['teacher forcing', 'exposure bias', 'scheduled sampling']
 requires: [sequence-to-sequence]
-related: [autoregressive-transformer-language-model, beam-search, behavioural-cloning]
-references: []
-status: stub
-updated: 2026-10-17
+related: [autoregressive-transformer-language-model, beam-search, behavioural-cloning, dagger, decoding-strategies, reinforcement-learning-from-human-feedback, score-function-estimator]
+references: [williams1989teacher, ranzato2016mixer, bengio2015scheduled, ross2010, huszar2015scheduled, duckworth2019parallel, lamb2016professor, rennie2017scst, shen2016mrt, wiseman2016bso, he2021exposure, arora2022exposure, see2017]
+status: draft
+updated: 2026-12-05
 ---
 
+import { ExposureBias } from './ExposureBias'
+
 <Definition>
-To be written.
+**Teacher forcing** trains an autoregressive model by feeding it, at every step $t$, the reference token $y_{t-1}$ from
+the training data as its input, and minimising the cross-entropy of the next reference token $y_t$
+<Cite id="williams1989teacher" />. **Exposure bias** is the mismatch this creates: in training the model only ever
+conditions on reference prefixes $y_{<t}$, but at generation it conditions on its own prefix $\hat y_{<t}$, so one wrong
+token can carry it into prefixes it was never trained on <Cite id="ranzato2016mixer" />.
 </Definition>
 
 ## Intuition
 
+A <NoteLink to="sequence-to-sequence">sequence-to-sequence model</NoteLink> or a <Gloss name="language-model">language
+model</Gloss> writes one token at a time, and each token becomes part of the input for the next. Training has to choose
+what that input is. Teacher forcing uses the reference: the decoder that predicts word 5 is shown words 1 to 4 of the
+training sentence, whatever it would have predicted for them. Every step then becomes an ordinary classification problem
+with a known input and a known label, and all steps of a sequence train at once.
+
+Generation has no reference to lean on. The model reads back its own previous outputs. As long as those outputs are
+right, the prefix looks like the prefixes of the training data, and the model behaves as it did in training. After its
+first mistake the prefix is something the training data never contained. Nothing in the teacher-forced loss rewarded
+recovering from such a prefix, so the model may make further mistakes, each of which takes the prefix further from the
+data.
+
+The same problem appears in imitation learning. A decoder is a policy, the prefix is its state, and the next token is
+its action. Teacher forcing is <NoteLink to="behavioural-cloning">behavioural cloning</NoteLink>: it fits the policy
+only on states the expert visits. The compounding of errors that behavioural cloning suffers is the compounding that
+exposure bias names.
+
 ## Details
+
+### What teacher forcing optimises
+
+For an input $\xvec$ and a reference output $\yvec = (y_1, \dots, y_T)$, teacher forcing minimises
+
+$$
+\Lcal_{\text{TF}}(\thetavec) = -\sum_{t=1}^{T} \log p_{\thetavec}(y_t \mid y_{<t}, \xvec),
+$$
+
+averaged over training pairs. This is the negative log-likelihood of the whole reference sequence, because the chain
+rule factorises $p_{\thetavec}(\yvec \mid \xvec)$ into exactly these terms. Maximum likelihood is a consistent
+estimator: with enough data and capacity, the minimiser is the true conditional distribution, and sampling from the true
+conditional token by token reproduces the true distribution over sequences.
+
+Teacher forcing has three practical virtues. The inputs of every step are known before the forward pass, so a
+transformer decoder computes all $T$ losses in one parallel pass with a <NoteLink to="causal-masking">causal
+mask</NoteLink>, and an <Gloss name="rnn" /> needs no sampling inside its unrolled graph. The gradient of each term is a
+plain cross-entropy gradient, with no variance from sampled prefixes. Early in training, when the model's own outputs
+are noise, the reference prefix still carries useful context.
+
+### Where the mismatch bites
+
+At generation the model draws $\hat y_t \sim p_{\thetavec}(\cdot \mid \hat y_{<t}, \xvec)$, or takes the most probable
+token. The prefixes it conditions on come from its own distribution, not from the data. If the model were exact, the two
+distributions would coincide. A model with any error is evaluated at generation on a distribution of prefixes it was not
+trained on, and the teacher-forced loss says nothing about its accuracy there.
+
+The size of the effect follows from a short argument <Cite id="ross2010" />. Call a prefix clean if it equals the
+reference so far. Suppose the model emits a wrong token with probability at most $\varepsilon$ after a clean prefix,
+which is what the teacher-forced error rate measures. The prefix before step $t$ is clean only if steps $1, \dots, t-1$
+were all right, which has probability at least $(1 - \varepsilon)^{t-1} \ge 1 - (t-1)\varepsilon$. After a dirty prefix,
+assume nothing: the token may be wrong with probability up to 1. The probability of a wrong token at step $t$ is
+therefore at most
+
+$$
+\varepsilon \cdot 1 + 1 \cdot (t-1)\varepsilon = t\varepsilon,
+$$
+
+and summing over $t = 1, \dots, T$ bounds the expected number of wrong tokens by
+$\varepsilon T(T+1)/2 \le \varepsilon T^2$. Teacher-forced evaluation of the same model counts $\varepsilon T$ errors,
+one chance of $\varepsilon$ per step. The factor $T$ between the two is the cost of being trained only on clean
+prefixes. A learner trained on the prefixes it produces itself, as in <NoteLink to="dagger">DAgger</NoteLink>, brings
+the bound back to order $\varepsilon T$.
+
+The bound is a worst case. Real models often continue sensibly after a wrong token, because many prefixes with one error
+resemble prefixes from the data. The figure replaces the worst case by a rate $\varepsilon_{\text{off}}$ of wrong tokens
+after the first error.
+
+<ExposureBias />
+
+### Scheduled sampling
+
+Scheduled sampling trains on a mixture of both kinds of prefix <Cite id="bengio2015scheduled" />. At each step of each
+training sequence a coin decides the decoder input: the reference token $y_{t-1}$ with probability $q_i$, or a token
+sampled from the model's own prediction at the previous step with probability $1 - \epsilon_i$. The index $i$ counts
+training updates, and $q_i$ decays from 1 towards a floor by a schedule: linear, $q_i = \max(q_{\min}, k - ci)$;
+exponential, $q_i = k^i$ with $k < 1$; or inverse sigmoid, $q_i = k/(k + \exp(i/k))$ with $k \ge 1$. The model starts on
+reference prefixes, when its own samples would be noise, and moves towards the prefixes it will meet at generation. The
+gradient is not propagated through the sampling choice: the sampled token is treated as a fixed input.
+
+The coin is flipped for every token. Flipping it once per sequence gave results as poor as always sampling from the
+model, and always sampling fails because the model cannot learn the task from its own early outputs
+<Cite id="bengio2015scheduled" />. On MSCOCO image captioning, scheduled sampling raised BLEU-4 from 28.8 to 30.6, while
+always sampling gave 11.2.
+
+Scheduled sampling is sequential: the input of step $t$ depends on a prediction at step $t-1$, which removes the
+one-pass parallelism of teacher forcing. Parallel scheduled sampling restores it by running a teacher-forced pass,
+sampling a replacement for every position at once, and training a second pass on the mixed sequence
+<Cite id="duckworth2019parallel" />.
+
+### Sequence-level training
+
+A second family stops training on single tokens. It samples whole outputs $\hat\yvec$ from the model and optimises a
+sequence-level reward $r(\hat\yvec, \yvec)$, such as <Gloss name="bleu" /> or <Gloss name="rouge" />, by the
+<NoteLink to="score-function-estimator">score-function estimator</NoteLink>:
+
+$$
+\begin{aligned}
+\nabla_{\thetavec} \expect_{\hat\yvec \sim p_{\thetavec}}\brack{r(\hat\yvec, \yvec)}
+&= \expect_{\hat\yvec \sim p_{\thetavec}}\brack{\paren{r(\hat\yvec, \yvec) - b}\, \nabla_{\thetavec} \log p_{\thetavec}(\hat\yvec \mid \xvec)}.
+\end{aligned}
+$$
+
+The baseline $b$ does not change the expectation and lowers the variance. Because the expectation is over the model's
+own outputs, the model is trained on exactly the prefixes it generates, and the objective is the quantity used to judge
+it. MIXER starts from a teacher-forced model and hands the last steps of each sequence to this gradient, moving the
+boundary towards the start as training proceeds <Cite id="ranzato2016mixer" />. Self-critical sequence training uses the
+reward of the model's own greedy output as the baseline $b$ <Cite id="rennie2017scst" />. Minimum risk training
+minimises the expected loss over a set of sampled candidates <Cite id="shen2016mrt" />, and beam-search optimisation
+trains the scores that <NoteLink to="beam-search">beam search</NoteLink> uses at test time <Cite id="wiseman2016bso" />.
+Professor forcing takes another route: a discriminator compares the hidden-state trajectories of teacher-forced and
+free-running runs, and the generator is trained to make them indistinguishable <Cite id="lamb2016professor" />.
+
+### Practice today
+
+<Gloss name="llm">Large language models</Gloss> are pretrained with teacher forcing: next-token prediction on reference
+text is the whole pretraining objective of a <NoteLink to="autoregressive-transformer-language-model">GPT-style
+model</NoteLink>, because only it scales to trillions of tokens in parallel. The later training stages are where the
+model learns on its own outputs. <NoteLink to="reinforcement-learning-from-human-feedback">Reinforcement learning from
+human feedback</NoteLink> and <Gloss name="rlvr">reinforcement learning with verifiable rewards</Gloss> sample complete
+responses from the current model and reward them, which is sequence-level training on the model's own distribution.
+Scheduled sampling is rarely used in large models.
+
+How much exposure bias costs a strong model is debated. Feeding a language model reference prefixes instead of its own
+did not improve its continuations much in one study, which found the model often recovers from a distorted prefix
+<Cite id="he2021exposure" />. A study that framed generation as imitation learning measured an accumulation of errors
+with sequence length that per-token perplexity does not show, and linked it to repetition and incoherence
+<Cite id="arora2022exposure" />. Both agree that teacher-forced metrics alone cannot reveal the problem: it has to be
+measured on generated text.
 
 ## Worked example
 
+Take a per-token error of $\varepsilon = 0.05$ on clean prefixes and a sequence of $T = 20$ tokens, and assume the worst
+case: once the prefix holds an error, every later token is wrong.
+
+1. **Teacher-forced evaluation.** Every step sees a clean prefix, so each is wrong with probability 0.05. The expected
+   count is $20 \times 0.05 = 1.0$ wrong token.
+2. **Probability that the prefix is still clean.** Before step $t$ the prefix is clean with probability $0.95^{t-1}$: 1
+   at step 1, 0.95 at step 2, 0.9025 at step 3, and $0.95^{19} = 0.377$ at step 20.
+3. **Error rate at each step.** Step $t$ is wrong with probability
+   $0.05 \times 0.95^{t-1} + 1 \times (1 - 0.95^{t-1}) = 1 - 0.95^t$. That gives 0.050 at step 1, 0.098 at step 2, 0.143
+   at step 3 and $1 - 0.95^{20} = 0.642$ at step 20.
+4. **Expected wrong tokens in generation.** Summing $1 - 0.95^t$ over $t = 1, \dots, 20$ gives
+   $20 - 0.95\,(1 - 0.95^{20})/0.05 = 20 - 12.19 = 7.81$.
+5. **Comparison.** The model makes 7.8 times as many errors in generation as teacher-forced evaluation reports. The
+   bound $\varepsilon T^2 = 20$ is looser than this exact value.
+6. **A gentler off-track rate.** With $\varepsilon_{\text{off}} = 0.5$ the generated sequence has 4.23 expected wrong
+   tokens. If scheduled sampling with half the training inputs from the model lowered $\varepsilon_{\text{off}}$ to
+   0.275, the count would fall to 2.61, the default setting of the figure.
+
+The probability that all 20 tokens are right is $0.95^{20} = 0.358$ in every case, because the first error ends a
+perfect sequence however the model behaves afterwards. Exposure bias does not change whether the first error happens. It
+changes how many errors follow it.
+
 ## Assumptions
 
+- The analysis treats the first wrong token as the moment the prefix leaves the training distribution. A paraphrase that
+  differs from the reference but is equally good is counted as an error, so the model can overstate the problem for
+  open-ended text.
+- The Markov model gives every clean step the same error rate and every dirty step the same rate. Real error rates vary
+  with position and content.
+- Scheduled sampling assumes that the model's own samples, early in training, are close enough to good prefixes to be
+  useful inputs.
+
 ## Pitfalls
+
+- **Teacher-forced metrics hide the problem.** Validation loss and perplexity are computed on reference prefixes. A
+  model can improve on both while its generated text gets worse; generated outputs must be evaluated directly.
+- **Scheduled sampling has an improper objective.** Mixing sampled and reference inputs changes what the loss is
+  minimised by: the optimum is no longer the true conditional distribution, so the method is not a consistent estimator
+  <Cite id="huszar2015scheduled" />. It helps in practice by robustness, not by fitting the distribution better.
+- **The decay schedule matters.** Switching to model samples too early leaves the model learning from noise. Sampling
+  for every token from the start reproduces the failure of always sampling.
+- **Not every generation failure is exposure bias.** Repetition and bland outputs also come from the decoding rule, as
+  in the length bias and degeneration of beam search; changing the decoder can fix them without retraining.
+- **A gate that copies more at test time.** The pointer-generator summariser learned to generate a new word about half
+  the time in training but generated only 17% of the time at test time, copying the rest; its authors attribute the
+  shift to training on reference prefixes <Cite id="see2017" />.

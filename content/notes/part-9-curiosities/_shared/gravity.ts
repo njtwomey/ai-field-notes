@@ -6,12 +6,12 @@
  *   T(p) = Σ_i |p_i|² / (2 m_i)
  *   V(q) = −Σ_{i<j} m_i m_j / sqrt(|q_i − q_j|² + ε²),
  * where ε ≥ 0 is the softening length (ε = 0 is exact Newtonian gravity). Both gradients are in closed form, so the
- * engine's `symplectic` and `hamiltonianSystem` never trace these functions.
+ * engine's symplectic integrators never trace these functions.
  *
  * Plain physics, no React: the notes three-body-problem and periodic-three-body-orbits share it.
  */
-import type { SeparableHamiltonian } from 'aifn-compute/dynamics/ode'
-import { toFlat } from 'aifn-compute/foundation/tensor'
+import type { SeparableSystem } from 'omai-engine/dynamics/ode'
+import { fromStorage, primalOf, type Value } from 'omai-engine/tensor'
 
 type Vec = ArrayLike<number>
 
@@ -120,20 +120,33 @@ export function toCentreOfMassFrame(masses: readonly number[], q: Vec, p: Vec): 
   return { q: q2, p: p2 }
 }
 
+/** The numbers of a concrete omai value, flat. */
+function numbers(v: Value): Float64Array {
+  const d = primalOf(v).data
+  return d instanceof Float64Array ? d : Float64Array.from(d)
+}
+
 /**
- * The N-body Hamiltonian as the engine's `SeparableHamiltonian`, with both gradients in closed form: for `symplectic`
- * (leapfrog, velocity Verlet) directly, or for any other solver through `hamiltonianSystem`, whose state is
- * x = (q, p) of length 4N.
+ * The N-body Hamiltonian as omai's `SeparableSystem` (`omai-engine/dynamics/ode`), with both gradients in closed
+ * form: velocity ∇T(p) = p_i / m_i and force −∇V(q). Positions and momenta are flat values of length 2N; each result
+ * has the shape of its input. For `symplecticStep` / `symplecticIntegrate` (`STORMER_VERLET` is the leapfrog,
+ * drift–kick–drift; `VELOCITY_VERLET` is kick–drift–kick), or for any other solver through `separableField`.
+ *
+ * omai's `nBodyHamiltonian` (`omai-engine/dynamics/celestial`) is the same system with the force as tensor
+ * operations on `[N, 2]` states; this closed form keeps flat states and costs a few dozen flops per force.
  *
  * @param masses The masses m_i (N of them, positive).
  * @param softening The softening length ε (default 0, exact Newtonian gravity).
  */
-export function nBodyHamiltonian(masses: readonly number[], softening = 0): SeparableHamiltonian {
+export function nBodySystem(masses: readonly number[], softening = 0): SeparableSystem {
   return {
-    potential: (q) => potentialEnergy(masses, toFlat(q), softening),
-    potentialGradient: (q) => potentialGradient(masses, toFlat(q), softening),
-    kinetic: (p) => kineticEnergy(masses, toFlat(p)),
-    kineticGradient: (p) => velocities(masses, toFlat(p)),
+    velocity: (p) => fromStorage(velocities(masses, numbers(p)), p.shape, 'float64'),
+    force: (q) => {
+      const g = potentialGradient(masses, numbers(q), softening)
+      for (let k = 0; k < g.length; k++) g[k] = -g[k]
+      return fromStorage(g, q.shape, 'float64')
+    },
+    energy: (q, p) => energy(masses, numbers(q), numbers(p), softening),
   }
 }
 

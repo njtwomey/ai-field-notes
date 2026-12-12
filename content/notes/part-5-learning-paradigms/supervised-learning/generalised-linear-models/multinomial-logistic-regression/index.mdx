@@ -1,114 +1,240 @@
 ---
 title: Multinomial logistic regression
 kind: concept
-summary: 'Multinomial logistic regression predicts one of $K$ classes with probabilities $\mathrm{softmax}(\Wmat\xvec)_k$, one linear score per class. It is fitted by maximising the likelihood, a convex problem; the log-odds of any two classes are linear in $\xvec$.'
+summary: 'Multinomial logistic regression predicts one of $K$ classes with probabilities $\mathrm{softmax}(\Wmat\xvec)_k$, one linear score per class. It is fitted by minimising the cross-entropy, a convex problem solved by Newton steps (IRLS) or L-BFGS; the log-odds of any two classes are linear in $\xvec$.'
 tags: [generalised-linear-models, classification, linear-models, probabilistic, worked-example]
 aliases: [softmax regression, multinomial logit, multiclass logistic regression, maximum entropy classifier, baseline-category logit]
 requires: [logistic-regression, softmax-and-log-sum-exp]
-related: [categorical-distribution, multinomial-distribution, generalised-linear-model]
-references: [bishop2006, hastie2009, mccullagh1989]
+related: [categorical-distribution, multinomial-distribution, generalised-linear-model, iteratively-reweighted-least-squares, multiclass-classification, one-versus-rest, cross-entropy-and-perplexity, cumulative-link-model, binomial-and-probit-regression, hierarchical-softmax]
+references: [bishop2006, hastie2009, mccullagh1989, bohning1992, mcfadden1974]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-11
 ---
 
+import { SoftmaxRegions } from './SoftmaxRegions'
+
 <Definition>
-**Multinomial logistic regression** models a label $y \in \{1, \dots, K\}$ given features $\xvec \in \reals^d$ as
+**Multinomial logistic regression** models a label $y \in \{1, \dots, K\}$ given features $\xvec \in \reals^p$ as
 
 $$
 P(y = k \mid \xvec) = \frac{\exp(\wvec_k^\top\xvec)}{\sum_{j=1}^K \exp(\wvec_j^\top\xvec)}, \qquad k = 1, \dots, K,
 $$
 
-with one weight vector $\wvec_k$ per class, and $\xvec$ including a constant feature for the intercepts. The right-hand
-side is the softmax of the $K$ scores $\wvec_k^\top\xvec$. For $K = 2$ it is
-<NoteLink to="logistic-regression">logistic regression</NoteLink> <Cite id="bishop2006" />.
+with one weight vector $\wvec_k \in \reals^p$ per class, and $\xvec$ including a constant feature for the intercepts.
+The $K \times p$ matrix $\Wmat$ has rows $\wvec_k^\top$. The right-hand side is the
+<NoteLink to="softmax-and-log-sum-exp">softmax</NoteLink> of the $K$ scores $s_k = \wvec_k^\top\xvec$. For $K = 2$ the
+model is <NoteLink to="logistic-regression">logistic regression</NoteLink> <Cite id="bishop2006" />.
 </Definition>
+
+## Intuition
+
+Each class has a linear score, and the softmax turns the $K$ scores into probabilities that are positive and sum to
+one. The highest score wins, so the predicted class changes where two scores tie. A tie $s_j = s_k$ is the hyperplane
+$(\wvec_j - \wvec_k)^\top\xvec = 0$, and the region where class $k$ wins is the intersection of the $K - 1$
+half-spaces $s_k \ge s_j$. Every decision region is therefore a convex polyhedron.
+
+The softmax depends only on differences between scores. Scores $(2, 1, 0)$ have exponentials $e^2 = 7.389$,
+$e^1 = 2.718$ and $e^0 = 1$, with sum $11.107$, so the probabilities are $0.665$, $0.245$ and $0.090$. Adding 5 to every
+score multiplies every exponential by $e^5$ and leaves the three probabilities unchanged. The log-odds of class 1
+against class 3 is $\log(0.665/0.090) = 2$, the difference of their scores.
+
+<SoftmaxRegions />
 
 ## Identifiability and log-odds
 
 Adding the same vector $\cvec$ to every $\wvec_k$ multiplies numerator and denominator by $e^{\cvec^\top\xvec}$ and
 leaves every probability unchanged. Only differences between weight vectors are identified. The usual fix sets one
-class, the **baseline**, to $\wvec_K = \zeros$. Then
+class, the **baseline**, to zero weights. With class 1 as the baseline, $\wvec_1 = \zeros$ and
 
 $$
-\log\frac{P(y = k \mid \xvec)}{P(y = K \mid \xvec)} = \wvec_k^\top\xvec, \qquad k = 1, \dots, K - 1,
+\log\frac{P(y = k \mid \xvec)}{P(y = 1 \mid \xvec)} = \wvec_k^\top\xvec, \qquad k = 2, \dots, K,
 $$
 
-so the model has $(K - 1)d$ free parameters. Each $\wvec_k$ holds the log-odds of class $k$ against the baseline. For
-any two classes $j$ and $k$, the log-odds $(\wvec_j - \wvec_k)^\top\xvec$ is linear in $\xvec$, so the boundary between
-them is a hyperplane. With a penalty on the weights, the baseline constraint is unnecessary: the penalty picks a unique
-representative, and every class can be treated symmetrically.
+so the model has $(K - 1)p$ free parameters. Each $\wvec_k$ holds the log-odds of class $k$ against the baseline. For
+any two classes $j$ and $k$, the log-odds $(\wvec_j - \wvec_k)^\top\xvec$ is linear in $\xvec$. Changing the baseline
+changes every coefficient and no probability.
 
-## Worked example: three classes
+A ridge penalty $\frac{\lambda}{2}\sum_k \norm{\wvec_k}^2$ makes the baseline unnecessary. Among the weight matrices
+$\wvec_k + \cvec$ that give the same probabilities, the penalty is smallest at $\cvec = -\frac1K\sum_k \wvec_k$, so
+the penalised solution has $\sum_k \wvec_k = \zeros$ and treats every class symmetrically.
 
-Three classes have scores $(2, 1, 0)$ at some $\xvec$. The exponentials are $e^2 = 7.389$, $e^1 = 2.718$ and
-$e^0 = 1$, with sum $11.107$. The probabilities are
+## Likelihood and cross-entropy
 
-$$
-P(y = 1 \mid \xvec) = 0.665, \qquad P(y = 2 \mid \xvec) = 0.245, \qquad P(y = 3 \mid \xvec) = 0.090.
-$$
-
-The log-odds of class 1 against class 3 is $\log(0.665/0.090) = 2$, the difference of their scores. Adding 5 to every
-score gives the same probabilities.
-
-## As a generalised linear model
-
-The <NoteLink to="categorical-distribution">categorical distribution</NoteLink> with probabilities $\pi_1, \dots, \pi_K$
-is an <NoteLink to="exponential-family">exponential family</NoteLink> with natural parameters $\log(\pi_k/\pi_K)$ for
-$k < K$ <Cite id="mccullagh1989" />. Multinomial logistic regression sets those natural parameters equal to linear
-predictors, so it is the multivariate <NoteLink to="generalised-linear-model">generalised linear model</NoteLink> with
-the canonical link. The properties of canonical links carry over: the log-likelihood is concave and its gradient is
-residual times feature.
-
-## Fitting
-
-With one-hot labels $y_{ik} = \indicator[y_i = k]$ and predicted probabilities $p_{ik}$, the log-likelihood is
+With one-hot labels $y_{ik} = \indicator[y_i = k]$ and predicted probabilities $p_{ik} = P(y_i = k \mid \xvec_i)$, the
+log-likelihood of $n$ independent observations is
 
 $$
 \ell(\Wmat) = \sum_{i=1}^n \sum_{k=1}^K y_{ik}\log p_{ik} = \sum_{i=1}^n \brack{\wvec_{y_i}^\top\xvec_i - \log
 \sum_{j=1}^K e^{\wvec_j^\top\xvec_i}}.
 $$
 
-The negative of $\ell / n$ is the mean cross-entropy. Differentiating the log-sum-exp term gives softmax probabilities,
-so
+The inner sum $-\sum_k y_{ik}\log p_{ik}$ is the <NoteLink to="cross-entropy-and-perplexity">cross-entropy</NoteLink>
+between the one-hot label and the predicted distribution, so maximising $\ell$ is minimising the mean cross-entropy
+$-\ell/n$. A neural network with a softmax output layer trained by cross-entropy is a multinomial logistic regression
+on the features of its last hidden layer; the same formulas give the gradient at that layer.
+
+The derivative of the log-sum-exp term with respect to $s_k$ is $p_k$, so the gradient is residual times feature:
 
 $$
 \nabla_{\wvec_k}\ell = \sum_{i=1}^n (y_{ik} - p_{ik})\,\xvec_i.
 $$
 
-The <NoteLink to="hessian">Hessian</NoteLink> block for classes $k$ and $l$ is
-$-\sum_i p_{ik}(\indicator[k = l] - p_{il})\,\xvec_i\xvec_i^\top$. For each $i$, the matrix
-$\diag(\pvec_i) - \pvec_i\pvec_i^\top$ is the covariance of a one-hot vector, so it is
-<Gloss name="positive-semi-definite">positive semi-definite</Gloss>, and the log-likelihood is concave.
-<NoteLink to="newtons-method">Newton's method</NoteLink> (multivariate <Gloss name="irls" />) works for small $Kd$;
-<NoteLink to="gradient">gradient</NoteLink> methods such as <Gloss name="l-bfgs" /> or <Gloss name="sgd">stochastic
-gradient descent</Gloss> are used otherwise <Cite id="hastie2009" />.
+At the maximum every gradient vanishes, so $\sum_i p_{ik}\xvec_i = \sum_i y_{ik}\xvec_i$ for every class: the fitted
+probabilities reproduce the observed feature totals of each class. With an intercept, the first of these equations says
+the expected count of each class equals its observed count. These moment conditions are the constraints of a
+<NoteLink to="maximum-entropy-distributions">maximum-entropy</NoteLink> problem whose solution has the softmax form,
+which is why the model is also called the maximum entropy classifier.
+
+## Gradient and Hessian
+
+Write $\pvec_i = (p_{i1}, \dots, p_{iK})$. The <NoteLink to="hessian">Hessian</NoteLink> block for classes $k$ and $l$
+is
+
+$$
+\frac{\partial^2\ell}{\partial\wvec_k\,\partial\wvec_l^\top} = -\sum_{i=1}^n p_{ik}(\indicator[k = l] - p_{il})\,
+\xvec_i\xvec_i^\top.
+$$
+
+Stack the weights into one vector $\thetavec = (\wvec_1, \dots, \wvec_K)$ of length $Kp$, and let
+$\Smat_i = \diag(\pvec_i) - \pvec_i\pvec_i^\top$, a $K \times K$ matrix. The Hessian is then a sum of
+Kronecker products, where $\Amat \otimes \Bmat$ is the block matrix whose $(k, l)$ block is $a_{kl}\Bmat$:
+
+$$
+\Hmat = -\sum_{i=1}^n \Smat_i \otimes \xvec_i\xvec_i^\top.
+$$
+
+$\Smat_i$ is the covariance matrix of a one-hot vector drawn with probabilities $\pvec_i$, so it is
+<Gloss name="positive-semi-definite">positive semi-definite</Gloss>. The Kronecker product of two positive
+semi-definite matrices is positive semi-definite, so $\Hmat$ is negative semi-definite and $\ell$ is concave. Without a
+baseline, $\Hmat$ is singular along the directions $\ones \otimes \cvec$ that shift every class by $\cvec$. With the
+baseline removed, the remaining $(K - 1) \times (K - 1)$ block of $\Smat_i$ is positive definite whenever every
+$p_{ik} > 0$, and the log-likelihood is strictly concave when the features have full column rank. The maximum is then
+unique if it exists.
 
 <Derivation title="The softmax Jacobian">
-Write $s_k = \wvec_k^\top\xvec$ and $p_k = e^{s_k}/\sum_j e^{s_j}$. Then $\partial p_k/\partial s_l = p_k(\indicator[k
-= l] - p_l)$. The <NoteLink to="derivative">derivative</NoteLink> of $\log\sum_j e^{s_j}$ with respect to $s_l$ is
-$p_l$. Chain these through $\partial s_l/\partial\wvec_l = \xvec$ to get the gradient and Hessian above.
+Write $s_k = \wvec_k^\top\xvec$ and $p_k = e^{s_k}/\sum_j e^{s_j}$. Then
+$\partial p_k/\partial s_l = p_k(\indicator[k = l] - p_l)$. The <NoteLink to="derivative">derivative</NoteLink> of
+$\log\sum_j e^{s_j}$ with respect to $s_l$ is $p_l$. Chain these through $\partial s_l/\partial\wvec_l = \xvec$ to get
+the gradient and Hessian above. For the covariance claim: a one-hot vector $\evec$ with $P(\evec = \evec_k) = p_k$ has
+mean $\pvec$ and second moment $\expect[\evec\evec^\top] = \diag(\pvec)$, so its covariance is
+$\diag(\pvec) - \pvec\pvec^\top$.
 </Derivation>
+
+## Newton's method and IRLS
+
+<NoteLink to="newtons-method">Newton's method</NoteLink> maximises $\ell$ by the step
+$\thetavec \leftarrow \thetavec - \Hmat^{-1}\nabla\ell$ over the $(K - 1)p$ free weights. The step has the same
+structure as <NoteLink to="iteratively-reweighted-least-squares">iteratively reweighted least squares</NoteLink> (IRLS)
+for binary logistic regression, with matrices in place of scalars. Let $\etavec_i$ be the $K - 1$ free scores of
+observation $i$, $\Smat_i$ the free block of the one-hot covariance and $\Zmat_i = \eye_{K-1} \otimes \xvec_i^\top$ the
+$(K - 1) \times (K - 1)p$ matrix that maps $\thetavec$ to $\etavec_i$. Then the Newton step is the
+<NoteLink to="heteroscedastic-regression">weighted least-squares</NoteLink> solution
+
+$$
+\thetavec^{\text{new}} = \paren{\sum_{i=1}^n \Zmat_i^\top\Smat_i\Zmat_i}^{-1}\sum_{i=1}^n \Zmat_i^\top\Smat_i\zvec_i,
+\qquad \zvec_i = \etavec_i + \Smat_i^{-1}(\yvec_i - \pvec_i),
+$$
+
+where $\yvec_i$ and $\pvec_i$ are restricted to the free classes. Each observation now carries a
+$(K - 1) \times (K - 1)$ weight matrix instead of a scalar weight, because its $K - 1$ scores are correlated through
+the shared normaliser. The multinomial is the multivariate member of the
+<NoteLink to="generalised-linear-model">generalised linear model</NoteLink> family, and this is its IRLS
+<Cite id="mccullagh1989" />.
+
+Forming the Hessian costs $O(nK^2p^2)$ and solving with it $O(K^3p^3)$ per iteration, so Newton's method is the default
+only while $Kp$ is in the hundreds. Böhning showed that $\Smat_i \preceq \frac12(\eye_{K-1} - \frac1K\ones\ones^\top)$
+for every probability vector, with $\ones$ the vector of $K - 1$ ones, so the fixed matrix
+$\frac12(\eye_{K-1} - \frac1K\ones\ones^\top) \otimes \Xmat^\top\Xmat$ bounds the curvature everywhere
+<Cite id="bohning1992" />. Here $\Xmat$ is the $n \times p$ matrix with rows $\xvec_i^\top$. Using it in place of
+$-\Hmat$ gives an algorithm that factorises one matrix once and increases $\ell$ at every step. For larger problems,
+<Gloss name="l-bfgs" /> and <Gloss name="sgd">stochastic gradient descent</Gloss> use only the gradient
+<Cite id="hastie2009" />. scikit-learn's `LogisticRegression` fits the multinomial model for more than two classes by
+L-BFGS with a ridge penalty by default.
+
+## Worked example: three classes on a line
+
+Nine observations have one feature $x$ and labels
+
+| $x$ | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
+| --- | - | - | - | - | - | - | - | - | - |
+| $y$ | 1 | 1 | 2 | 1 | 2 | 3 | 2 | 3 | 3 |
+
+No threshold separates the classes, so the maximum-likelihood estimate exists. Class 1 is the baseline. Each free class
+has a slope $a_k$ and an intercept $b_k$, so $\thetavec = (a_2, b_2, a_3, b_3)$ and the augmented feature is
+$\tilde\xvec_i = (x_i, 1)$.
+
+1. **Start.** At $\thetavec = \zeros$ every probability is $\frac13$. The log-likelihood is $9\log\frac13 = -9.888$.
+2. **Gradient.** For class $k$ the gradient is $\sum_i (y_{ik} - \frac13)\tilde\xvec_i$. The totals are
+   $\sum_i \tilde\xvec_i = (36, 9)$; class 2 holds $x = 2, 4, 6$, with total $(12, 3)$; class 3 holds $x = 5, 7, 8$,
+   with total $(20, 3)$. So the class-2 gradient is $(12, 3) - (12, 3) = (0, 0)$ and the class-3 gradient is
+   $(20, 3) - (12, 3) = (8, 0)$.
+3. **Hessian.** With equal probabilities, every $\Smat_i$ restricted to classes 2 and 3 equals
+   $\Amat = \frac19\begin{pmatrix} 2 & -1 \\ -1 & 2 \end{pmatrix}$, so $-\Hmat = \Amat \otimes \Bmat$ with
+   $\Bmat = \sum_i \tilde\xvec_i\tilde\xvec_i^\top = \begin{pmatrix} 204 & 36 \\ 36 & 9 \end{pmatrix}$.
+4. **Newton step.** The inverse of a Kronecker product is the Kronecker product of the inverses, with
+   $\Amat^{-1} = \begin{pmatrix} 6 & 3 \\ 3 & 6 \end{pmatrix}$ and $\Bmat^{-1}(8, 0)^\top = (0.133, -0.533)^\top$.
+   The class-2 step is $3 \times (0.133, -0.533) = (0.4, -1.6)$ and the class-3 step is
+   $6 \times (0.133, -0.533) = (0.8, -3.2)$. Class 2 moves although its own gradient is zero: the Hessian couples the
+   classes through the shared normaliser.
+5. **Iterate.** The log-likelihood rises to $-6.300$, $-5.267$, $-4.951$ and $-4.911$ over the first four steps. The
+   largest gradient entry then falls quadratically, to $10^{-4}$, $10^{-8}$ and $10^{-14}$ over the next three steps,
+   at $\ell = -4.910$ with $\hat a_2 = 1.168$, $\hat b_2 = -2.983$, $\hat a_3 = 2.336$, $\hat b_3 = -9.344$.
+6. **Read the fit.** Class 2 beats class 1 where $1.168x - 2.983 > 0$, that is above $x = 2.554$. Class 3 beats class 2
+   where $(2.336 - 1.168)x - 9.344 + 2.983 > 0$, that is above $x = 5.446$. The classifier predicts class 1 below 2.554,
+   class 2 between the two thresholds and class 3 above 5.446. At $x = 4$ the scores are $(0, 1.689, 0)$ and the
+   probabilities are $(0.135, 0.730, 0.135)$. The tie between classes 1 and 3, at $x = 9.344/2.336 = 4$, lies inside
+   the region of class 2 and is not a decision boundary.
+
+The data are symmetric about $x = 4$ with classes 1 and 3 exchanged, and the fit inherits the symmetry: equal
+probabilities for classes 1 and 3 at $x = 4$, and thresholds at equal distances on either side of it.
+
+## Relation to other multiclass models
+
+Training $K$ separate binary logistic regressions, each class against all others
+(<NoteLink to="one-versus-rest">one-versus-rest</NoteLink>), gives $K$ scores that do not sum to one and are not
+jointly calibrated. The multinomial model fits all classes together, so its probabilities are coherent.
+<Gloss name="ovr">One-vs-rest</Gloss> is simpler to parallelise and is common in large-scale linear classifiers; see
+<NoteLink to="multiclass-classification">multiclass classification</NoteLink> for the reductions.
+
+<NoteLink to="linear-discriminant-analysis">Linear discriminant analysis</NoteLink> with Gaussian classes of shared
+covariance produces posterior probabilities of exactly the softmax-of-linear form. Linear discriminant analysis
+estimates them through the class means and covariance; the multinomial model estimates the weights directly and makes
+no assumption about the distribution of $\xvec$ <Cite id="hastie2009" />.
+
+## As a generalised linear model
+
+The <NoteLink to="categorical-distribution">categorical distribution</NoteLink> with probabilities $\pi_1, \dots, \pi_K$
+is an <NoteLink to="exponential-family">exponential family</NoteLink> with natural parameters $\log(\pi_k/\pi_1)$ for
+$k > 1$ <Cite id="mccullagh1989" />. Multinomial logistic regression sets those natural parameters equal to linear
+predictors, so it is the multivariate generalised linear model with the canonical link. The properties of canonical
+links carry over: the log-likelihood is concave, its gradient is residual times feature, and the observed and expected
+information coincide.
 
 ## Independence of irrelevant alternatives
 
 The odds of class $j$ against class $k$, $\exp((\wvec_j - \wvec_k)^\top\xvec)$, do not depend on the other classes.
 Adding or removing a class leaves them unchanged. This property is the **<NoteLink to="plackett-luce-model">independence
-of irrelevant alternatives</NoteLink>**. It fails when two classes are near substitutes. In the classic example, a
-traveller chooses between a car and a red bus with equal probability. Adding a blue bus identical to the red one should
-split the bus share, giving car $\tfrac12$ and each bus $\tfrac14$. The model instead keeps the car-to-bus odds at 1 for
-each bus and gives each option $\tfrac13$. Nested and mixed logit models relax the assumption.
+of irrelevant alternatives</NoteLink>** <Cite id="mcfadden1974" />. It fails when two classes are near substitutes. In
+the classic example, a traveller chooses between a car and a red bus with equal probability. Adding a blue bus identical
+to the red one should split the bus share, giving car $\tfrac12$ and each bus $\tfrac14$. The model instead keeps the
+car-to-bus odds at 1 for each bus and gives each option $\tfrac13$. Nested and mixed logit models relax the assumption.
 
-## One-vs-rest compared
+## Assumptions
 
-Training $K$ separate binary logistic regressions, each class against all others, gives $K$ scores that do not sum to
-one and are not jointly calibrated. The multinomial model fits all classes together, so its probabilities are coherent.
-<Gloss name="ovr">One-vs-rest</Gloss> is simpler to parallelise and is common in large-scale linear classifiers.
+- Observations are independent given their features.
+- The log-odds of every pair of classes is linear in the features; nonlinear boundaries need nonlinear features.
+- The independence of irrelevant alternatives holds, which matters when the set of classes can change.
 
 ## Pitfalls
 
-- **Separable data.** As in the binary case, if the classes can be separated perfectly, the weights diverge. A penalty
-  keeps them finite.
+- **Separable data.** If a set of hyperplanes separates the classes perfectly, the log-likelihood keeps increasing as
+  the weights grow, and the maximum-likelihood estimate does not exist. The cross-entropy falls to zero and the
+  probabilities become 0 or 1. A ridge penalty keeps the weights finite. In the figure, drag the centres apart to see
+  the weight norm jump.
+- **Reading coefficients.** Each unpenalised $\wvec_k$ is a log-odds against the baseline. A coefficient that looks
+  large may describe a contrast with a rare baseline class, and choosing another baseline changes every number.
 - **Ordered classes.** When classes have a natural order, such as ratings, an ordinal model (a
   <NoteLink to="cumulative-link-model">cumulative logit</NoteLink>) uses the order and needs fewer parameters.
 - **Large $K$.** The denominator sums over all classes for every example. For vocabularies of tens of thousands, it is
-  approximated by sampled or hierarchical softmax.
+  approximated by <NoteLink to="sampled-softmax-and-negative-sampling">sampled</NoteLink> or
+  <NoteLink to="hierarchical-softmax">hierarchical</NoteLink> softmax.

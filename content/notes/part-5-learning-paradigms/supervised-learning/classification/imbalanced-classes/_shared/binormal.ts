@@ -1,12 +1,14 @@
-import { normalCdf, normalPdf } from 'aifn-compute/numerics/special'
+import { expit as engineExpit, logit as engineLogit, ndtr, normalPdf } from 'omai-engine/numerics/special'
+import { item } from 'omai-engine/tensor'
 /**
  * The binormal model shared by the imbalanced-classes figures. A score s is N(0, 1) for negatives and N(d, 1) for
  * positives, and a fraction π of cases is positive. The posterior is then exactly logistic in s,
  * logit P(y = 1 | s) = logit π + d s − d²/2, so every quantity below is in closed form.
  */
 
-export const logit = (p: number) => Math.log(p / (1 - p))
-export const expit = (z: number) => 1 / (1 + Math.exp(-z))
+/** The engine's logit and logistic function on one number. */
+export const logit = (p: number) => item(engineLogit(p))
+export const expit = (z: number) => item(engineExpit(z))
 
 /** P(y = 1 | s) at prevalence π and separation d. */
 export const posterior = (s: number, pi: number, d: number) => expit(logit(pi) + d * s - (d * d) / 2)
@@ -15,12 +17,12 @@ export const posterior = (s: number, pi: number, d: number) => expit(logit(pi) +
 export const scoreForPosterior = (p: number, pi: number, d: number) => (logit(p) - logit(pi) + (d * d) / 2) / d
 
 /** Class-conditional densities of the score. */
-export const negativeDensity = (s: number) => normalPdf(s)
-export const positiveDensity = (s: number, d: number) => normalPdf(s - d)
+export const negativeDensity = (s: number) => item(normalPdf(s))
+export const positiveDensity = (s: number, d: number) => item(normalPdf(s - d))
 
 /** True- and false-positive rates when predicting positive for s ≥ t. */
 export function rates(t: number, d: number): { tpr: number; fpr: number } {
-  return { tpr: 1 - normalCdf(t - d), fpr: 1 - normalCdf(t) }
+  return { tpr: 1 - item(ndtr(t - d)), fpr: 1 - item(ndtr(t)) }
 }
 
 const ratio = (a: number, b: number) => (b > 0 ? a / b : Number.NaN)
@@ -48,7 +50,7 @@ export function metricsAt(t: number, pi: number, d: number) {
 }
 
 /** AUROC of the binormal model, Φ(d/√2). It does not depend on π. */
-export const auroc = (d: number) => normalCdf(d / Math.SQRT2)
+export const auroc = (d: number) => item(ndtr(d / Math.SQRT2))
 
 /** Average precision, Σ (Rₙ − Rₙ₋₁) Pₙ, on a fine threshold grid from strict to lenient. */
 export function averagePrecision(pi: number, d: number, count = 1500): number {
@@ -65,21 +67,4 @@ export function averagePrecision(pi: number, d: number, count = 1500): number {
     prevRecall = tpr
   }
   return ap
-}
-
-/** Draw n labelled scores from the binormal model with a seeded generator. */
-export function sample(
-  n: number,
-  pi: number,
-  d: number,
-  g: { uniform: () => number; normal: () => number },
-): { s: number[]; y: number[] } {
-  const s: number[] = []
-  const y: number[] = []
-  for (let i = 0; i < n; i++) {
-    const positive = g.uniform() < pi
-    y.push(positive ? 1 : 0)
-    s.push((positive ? d : 0) + g.normal())
-  }
-  return { s, y }
 }

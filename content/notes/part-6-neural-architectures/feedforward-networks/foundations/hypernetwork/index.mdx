@@ -2,25 +2,138 @@
 title: 'Hypernetworks'
 kind: concept
 summary: 'A hypernetwork outputs the weights of another network from a conditioning input, such as a task, a layer index or a data point. It shares parameters across many target networks and is used for conditioning, fast weights and weight generation in meta-learning.'
-tags: [neural-networks, deep-learning]
-aliases: ['hypernetwork', 'weight generation', 'HyperNEAT']
+tags: [neural-networks, deep-learning, meta-learning, worked-example]
+aliases: ['hypernetwork', 'weight generation', 'HyperNEAT', 'task-conditioned hypernetwork', 'fast weights']
 requires: [multilayer-perceptron]
-related: [delta-rule-and-test-time-training, deeponet]
-references: []
-status: stub
-updated: 2026-10-17
+related: [delta-rule-and-test-time-training, deeponet, meta-learning, implicit-neural-representation, low-rank-adaptation]
+references: [ha2017hypernetworks, schmidhuber1992fastweights, stanley2009hyperneat, vonoswald2020hypernetworks, sitzmann2020, schlag2021]
+status: draft
+updated: 2026-12-11
 ---
 
+import { HyperSine } from './HyperSine'
+
 <Definition>
-To be written.
+A **hypernetwork** is a network $h_{\psivec}$ with parameters $\psivec$ whose output is the parameter vector of another
+network, the **target network** $f$. Given a conditioning input $\zvec$, it generates
+$\thetavec = h_{\psivec}(\zvec) \in \reals^P$, and the target computes $f(\xvec; \thetavec)$ on its own input $\xvec$
+<Cite id="ha2017hypernetworks" />. Only $\psivec$ is trained, by differentiating the target's loss through the generated
+weights:
+
+$$
+\min_{\psivec}\ \expect_{(\zvec, \xvec, y)} \ell\paren{f\paren{\xvec; h_{\psivec}(\zvec)}, y}.
+$$
+
+The conditioning input can be a task description, a learned embedding of a task or layer, or the data itself.
 </Definition>
 
 ## Intuition
 
+An ordinary network has one weight vector for every input it will ever see. Many problems come as families: a regressor
+for each of many related tasks, a layer for each depth of a deep network, a function for each image in a dataset.
+Training one network per member is wasteful and gives no way to produce a new member. A hypernetwork learns the map from
+a description of the member to its weights, so the members share the hypernetwork's parameters and a new description
+produces new weights without training.
+
+The difference from feeding $\zvec$ to one big network as an extra input is the kind of interaction. A network that
+reads $(\zvec, \xvec)$ together mixes them additively in its first layer. A hypernetwork makes $\zvec$ set the weights
+that multiply $\xvec$, so the conditioning acts multiplicatively from the start. The worked example below shows the
+difference in the smallest case.
+
 ## Details
+
+**Where it sits in the family.** A hypernetwork keeps the target network's architecture and replaces its learned weights
+by a learned function that produces them. The idea predates the name. In **fast weights**, one network writes weight
+changes into another as a sequence is read, so the second network's weights carry short-term memory
+<Cite id="schmidhuber1992fastweights" />; <NoteLink to="linear-attention">linear attention</NoteLink> is a modern
+instance of this view <Cite id="schlag2021" />. **HyperNEAT** evolves a small network that outputs each connection
+weight of a large network from the geometric coordinates of the two neurons it joins <Cite id="stanley2009hyperneat" />.
+
+**Static and dynamic generation.** Ha, Dai and Le named the idea and used it two ways <Cite id="ha2017hypernetworks" />.
+For a convolutional network, a small hypernetwork generates every layer's kernels from a learned embedding of that
+layer, so the deep network's weights are compressed into the embeddings and one shared generator, with fewer learnable
+parameters than the network it generates. For a recurrent network, the hypernetwork reads the sequence and generates
+weights that change at every time step, which relaxes the weight sharing
+across time of an ordinary recurrent cell.
+
+**Size of the output.** The hypernetwork's last layer maps a hidden width $H$ to all $P$ target weights, so it alone
+has $H P + P$ parameters. For a target with millions of weights this is too many. The usual remedies generate the
+weights in chunks, each chunk from the same hypernetwork with a learned chunk embedding as extra input, or generate only
+a low-dimensional part of the target, such as per-unit scales and shifts $\hvec' = \gammavec(\zvec) \odot \hvec +
+\betavec(\zvec)$, or a <NoteLink to="low-rank-adaptation">low-rank update</NoteLink> to fixed weights.
+
+**Uses.**
+
+- **Many tasks.** A task-conditioned hypernetwork maps a learned task embedding to the weights of the model for that
+  task. In <NoteLink to="continual-learning">continual learning</NoteLink>, a regulariser keeps the weights it generates
+  for the embeddings of earlier tasks fixed while new tasks are learned, which protects old tasks from being overwritten
+  <Cite id="vonoswald2020hypernetworks" />.
+- **Families of functions.** An <NoteLink to="implicit-neural-representation">implicit neural representation</NoteLink>
+  stores one signal per network. A hypernetwork that maps a code of a signal to the weights of a SIREN represents a
+  whole family of signals with one model <Cite id="sitzmann2020" />.
+- **Meta-learning.** In <NoteLink to="meta-learning">meta-learning</NoteLink>, a hypernetwork can map a few examples of
+  a new task to the weights of a model for it, replacing gradient steps at test time by one forward pass.
+- **Operators.** A <NoteLink to="deeponet">DeepONet</NoteLink> computes $\sum_k b_k(u)\,t_k(\yvec)$: its branch network
+  maps an input function $u$ to the coefficients of a last linear layer on the trunk features $t_k$, which is a
+  hypernetwork generating one layer.
 
 ## Worked example
 
+**Multiplicative conditioning in the smallest case.** Let the target be a linear model of one input,
+$f(x; w, b) = w x + b$, and let the hypernetwork be linear in a scalar task variable $z$:
+
+$$
+\begin{pmatrix} w \\ b \end{pmatrix} = h_{\psivec}(z) = \begin{pmatrix} 2 \\ -1 \end{pmatrix} z +
+\begin{pmatrix} 0 \\ 1 \end{pmatrix}.
+$$
+
+For the task $z = 0.5$ the generated weights are $w = 1$ and $b = 0.5$, and at $x = 2$ the target outputs
+$1 \cdot 2 + 0.5 = 2.5$. For $z = -1$ they are $w = -2$ and $b = 2$, and the target outputs $-2$ at the same $x$.
+Composed, the two linear maps compute $y = 2 z x + 1 - z$. The term $2 z x$ is a product of the task and the input. A
+linear model that reads $(z, x)$ as one input computes $\alpha z + \beta x + \gamma$ and has no such term; a nonlinear
+network needs hidden units to approximate it.
+
+**Counting parameters.** The figure's target is a regressor with one input, 16 tanh units and one output, so
+$P = 16 + 16 + 16 + 1 = 49$ weights: the input weights, the hidden biases, the output weights and the output bias. Its
+hypernetwork reads the two task variables and has two hidden layers of 32 tanh units:
+
+$$
+(2 \cdot 32 + 32) + (32 \cdot 32 + 32) + (32 \cdot 49 + 49) = 96 + 1056 + 1617 = 2769
+$$
+
+parameters, of which the output layer holds 58%.
+
+**Sine tasks.** Each task is a curve $y = a\sin(x + \varphi)$ with amplitude $a \in [0.5, 2]$ and phase
+$\varphi \in [0, \pi]$, observed at 20 random points of $[-5, 5]$. The hypernetwork maps $(a, \varphi)$, scaled to
+$[-1, 1]$, to the 49 weights, and it is trained by minibatch <NoteLink to="adam">Adam</NoteLink>
+(<Gloss name="learning-rate">learning rate</Gloss> 0.01, batches of 256 rows, 500 steps) on the squared error of the
+generated regressors on 64 training tasks. For comparison, one tanh network with layers $[3, 32, 32, 1]$ (1217
+parameters) reads $(a, \varphi, x)$ together and is trained on the same rows. On 100 new tasks the generated regressors
+reach a <Gloss name="mse">mean squared error</Gloss> of 0.0031 and the single network 0.0013. With 8 training tasks the
+hypernetwork fits them to 0.0023 but reaches only 0.127 on new tasks, against 0.013 for the single network: a map from
+two task variables to 49 weights is learned from 8 examples of it.
+
+<HyperSine />
+
+On this problem conditioning by concatenation is as accurate, with fewer parameters. What the hypernetwork adds is an
+explicit 49-weight regressor for every task, which can be stored, evaluated without the hypernetwork and inspected, as
+the weight bars in the figure show.
+
 ## Assumptions
 
+- The family is smooth in the conditioning input: nearby tasks need nearby weights. The figure's tasks satisfy this; a
+  family whose good weights are related by permutations of hidden units does not, because many weight vectors compute
+  the same function and the hypernetwork must pick one consistently.
+- There are enough members of the family to learn the map. The hypernetwork learns a function from conditioning inputs
+  to weights, and like any regression it needs many examples of that function.
+
 ## Pitfalls
+
+- **Scale of the generated weights.** At initialisation the generated weights inherit the scale of the hypernetwork's
+  outputs, not the scale a standard initialisation would give the target. Targets with many layers then start with
+  activations that explode or vanish. The remedy is to initialise the hypernetwork's last layer so that the generated
+  weights have the variance a standard initialisation would give the target.
+- **Output layer size.** Generating every weight of a large target directly is infeasible. Generate chunks, a low-rank
+  update or per-unit scales and shifts.
+- **Few training tasks.** With few conditioning inputs the hypernetwork memorises their weights and generalises poorly
+  between them, as the 8-task run shows.

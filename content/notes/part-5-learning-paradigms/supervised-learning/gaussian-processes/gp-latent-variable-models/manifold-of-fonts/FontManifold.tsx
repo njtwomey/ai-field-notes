@@ -1,30 +1,21 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import palette from '@design/palette.json'
+import { Button } from '@/components/ui/button'
+import { cartesian, heatmap, lines, points, type Polygon, polygons, type PointSet } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  Annotation,
-  Button,
-  choice,
-  Figure,
-  type FilledShape,
-  formatNumber,
-  Handle,
-  Plot,
-  Raster,
-  Readout,
-  seriesLayers,
-  type SeriesSpec,
-  Shapes,
-  slider,
-  useAxis,
-  useFigureState,
-  type Vec2,
-} from 'aifn-render'
-import {
-  FONT_CLASSES,
-  glyphContours,
-  type FontInfo,
-  type FontVectors,
-  type GlyphLayout,
-} from 'aifn-methods/data/real/fonts'
+  Choice,
+  DraggablePoints,
+  FigureFrame,
+  inBox,
+  NumberField,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber, type Tokens } from 'omai-render/theme'
+import { FONT_CLASSES, type FontInfo } from 'omai-engine/datasets/outlines'
+import { glyphContoursOf, loadFontTable, type FontGlyph, type FontTable } from '../_shared/fontTable'
 import {
   centre,
   gplvmFitter,
@@ -34,7 +25,7 @@ import {
   type Point,
   type Predictor,
 } from '../_shared/gplvm'
-import { linspace, toFlat } from 'aifn-compute/foundation/tensor'
+import { linspace, toFlat } from 'omai-engine/tensor'
 
 const LIM = 3
 const GRID = 41
@@ -52,9 +43,10 @@ const STRIP_X: [number, number] = [-100, 3 * STRIP_COL - 300]
 const STRIP_Y: [number, number] = [-STRIP_ROW - 120, 800]
 /** Milliseconds of fitting per animation frame, so the page stays responsive while the model learns. */
 const FRAME_BUDGET = 12
+/** Rounds a latent coordinate to the slider step of 0.01 and keeps it in the plotted square. */
+const snapLatent = (v: number) => Math.min(LIM, Math.max(-LIM, Math.round(v * 100) / 100))
 
 const CLASSES = FONT_CLASSES
-const CLASS_NAMES = [...FONT_CLASSES]
 
 type Subset = 'all' | 'upright' | 'proportional'
 const SUBSETS: { value: Subset; label: string }[] = [
@@ -74,33 +66,15 @@ const PAIRS: { value: Pair; label: string }[] = [
 
 const fontName = (f: FontInfo) => `${f.family} ${f.style}`
 
-/** The engine's font table with one plain array per font, as the fitting and the drawing read it. */
-type FontData = Omit<FontVectors, 'values'> & { vectors: number[][] }
-
-let table: Promise<FontData> | null = null
-
-/** Loads the font table the first time it is asked for: its module holds every font's outlines (800 KB). */
-function loadFonts(): Promise<FontData> {
-  table ??= import('aifn-methods/data/real/fonts')
-    .then(({ fontVectors }) => {
-      const { values, ...rest } = fontVectors()
-      const vectors = rest.fonts.map((_, i) => Array.from(values.subarray(i * rest.width, (i + 1) * rest.width)))
-      return { ...rest, vectors }
-    })
-    // Forget a failed load, so that the next mount retries.
-    .catch((error: unknown) => {
-      table = null
-      throw error
-    })
-  return table
-}
+type FontData = FontTable
+type Vec2 = [number, number]
 
 /** The font table, or the error that stopped it loading. */
 function useFonts(): { data?: FontData; error?: Error } {
   const [result, setResult] = useState<{ data?: FontData; error?: Error }>({})
   useEffect(() => {
     let live = true
-    loadFonts().then(
+    loadFontTable().then(
       (data) => live && setResult({ data }),
       (error: unknown) => live && setResult({ error: error instanceof Error ? error : new Error(String(error)) }),
     )
@@ -180,23 +154,57 @@ function useManifoldFit(
 }
 
 /** Contours of one glyph from a font vector, shifted right by dx and up by dy. */
-function placedContours(v: number[], g: GlyphLayout, dx: number, dy = 0): Vec2[][] {
-  return glyphContours(v, g).map((c) => Array.from(c.x, (x, i): Vec2 => [x + dx, c.y[i] + dy]))
+function placedContours(v: number[], g: FontGlyph, dx: number, dy = 0): Vec2[][] {
+  return glyphContoursOf(v, g).map((c) => c.x.map((x, i): Vec2 => [x + dx, c.y[i] + dy]))
 }
 
-/** A line of text set from a font vector: glyph contours placed by the vector's own advance widths. */
-function setLine(v: number[], glyphs: Map<string, GlyphLayout>, text: string, dy = 0) {
-  const contours: Vec2[][] = []
+/** A line of text set from a font vector: glyph contours placed by the vector's own advance widths, glyph by glyph. */
+function setLine(v: number[], glyphs: Map<string, FontGlyph>, text: string, dy = 0) {
+  const letters: Vec2[][][] = []
   const starts: number[] = []
   let x = 0
   for (const ch of text) {
     const g = glyphs.get(ch)!
     starts.push(x)
-    contours.push(...placedContours(v, g, x, dy))
+    letters.push(placedContours(v, g, x, dy))
     x += v[g.advance]
   }
-  return { contours, starts, width: x }
+  return { letters, starts, width: x }
 }
+
+/** Twice the signed area of a closed contour (positive anticlockwise). */
+const signedArea = (c: readonly Vec2[]) =>
+  c.reduce((s, p, i) => {
+    const q = c[(i + 1) % c.length]
+    return s + p[0] * q[1] - q[0] * p[1]
+  }, 0)
+
+/**
+ * One glyph as a single filled polygon: the outer contour, then each counter joined to it by a cut that is drawn there
+ * and back, with the counter wound against the outer contour, so the counters stay open under any fill rule.
+ */
+function glyphPolygon(contours: readonly Vec2[][], colour: string): Polygon {
+  const [outer, ...counters] = contours
+  const turn = Math.sign(signedArea(outer))
+  const ring: Vec2[] = [...outer, outer[0]]
+  for (const c of counters) {
+    const hole = Math.sign(signedArea(c)) === turn ? [...c].reverse() : c
+    ring.push(...hole, hole[0], outer[0])
+  }
+  return { points: ring, colour, opacity: 1, edges: false }
+}
+
+/** Options of a glyph panel: no axes, equal units, the given ranges. */
+const bare = (fig: Figure, x: [number, number], y: [number, number]) => ({
+  figure: fig,
+  aspect: 'equal' as const,
+  legend: false,
+  x: { limits: x, show: false, splitLine: false },
+  y: { limits: y, show: false, splitLine: false },
+})
+
+/** The colour of design class k: palette slots in class order. */
+const classColour = (t: Tokens, k: number) => [t.tab0, t.tab1, t.tab2, t.tab3, t.tab4, t.tab5][k] ?? t.fg
 
 /** Latent point of the first font in `idx` that matches, in order of preference. */
 function pick(fonts: readonly FontInfo[], idx: number[], tests: ((f: FontInfo) => boolean)[]): number {
@@ -284,26 +292,20 @@ function project(m: Model, dims: { tip: number; stem: number }, start: Point, ta
 
 /** A manifold of real fonts, learned in the browser: drag the latent point, or drag the foot serif of the "P". */
 export function FontManifold() {
+  const tk = useTokens()
   const { data, error } = useFonts()
-  const state = useFigureState({
-    x1: slider(-LIM, LIM, 0, { step: 0.01, label: 'latent x₁' }),
-    x2: slider(-LIM, LIM, 0, { step: 0.01, label: 'latent x₂' }),
-    subset: choice<Subset>(SUBSETS, 'all', { label: 'learn from' }),
-    pair: choice<Pair>(PAIRS, 'style', { label: 'interpolate' }),
-  })
+  const { values: state, set } = useParams({ x1: 0, x2: 0, subset: 'all' as Subset, pair: 'style' as Pair })
   const { subset, pair } = state
   const { x1: latent1, x2: latent2 } = state
-  const x1 = { value: latent1, set: (v: number) => state.set('x1', v) }
-  const x2 = { value: latent2, set: (v: number) => state.set('x2', v) }
   const here: Point = [latent1, latent2]
+  const setLatent = (p: readonly number[]) => set({ x1: snapLatent(p[0]), x2: snapLatent(p[1]) })
   // The font the latent point is nearest: after a refit, the point moves to where that font now sits.
   const follow = useRef<string>('Libre Baskerville Regular')
   const fit = useManifoldFit(data, subset, (m) => {
     if (!data) return
     const k = m.idx.findIndex((i) => fontName(data.fonts[i]) === follow.current)
     const at = m.state.X[k < 0 ? 0 : k]
-    x1.set(at[0])
-    x2.set(at[1])
+    set({ x1: at[0], x2: at[1] })
   })
 
   const glyphs = useMemo(() => new Map((data?.glyphs ?? []).map((g) => [g.char, g])), [data])
@@ -343,7 +345,7 @@ export function FontManifold() {
     if (!model || !ends || !data) return undefined
     const a = model.state.X[model.idx.indexOf(ends[0])]
     const b = model.state.X[model.idx.indexOf(ends[1])]
-    const shapes: FilledShape[] = []
+    const letters: Vec2[][][] = []
     const path: Point[] = []
     for (let s = 0; s < STRIP; s++) {
       const u = s / (STRIP - 1)
@@ -351,26 +353,34 @@ export function FontManifold() {
       path.push(x)
       // Three words to a row, read left to right and then down.
       const line = setLine(model.generate(x), glyphs, data.display, -Math.floor(s / 3) * STRIP_ROW)
-      shapes.push({ contours: line.contours.map((c) => c.map(([px, py]): Vec2 => [px + (s % 3) * STRIP_COL, py])) })
+      letters.push(...line.letters.map((g) => g.map((c) => c.map(([px, py]): Vec2 => [px + (s % 3) * STRIP_COL, py]))))
     }
-    return { shapes, path }
+    return { letters, path }
   }, [model, ends, data, glyphs])
 
-  const wordX = useAxis({ range: WORD_X })
-  const wordY = useAxis({ range: WORD_Y, equal: wordX })
-  const restX = useAxis({ range: [-80, Math.max(rest?.width ?? 1, 1) * 1.02] })
-  const restY = useAxis({ range: REST_Y, equal: restX })
-  const stripX = useAxis({ range: STRIP_X })
-  const stripY = useAxis({ range: STRIP_Y, equal: stripX })
-  const xAxis = useAxis({ label: 'x₁' })
-  const yAxis = useAxis({ label: 'x₂' })
+  const raster = useMemo(
+    () =>
+      heatmap(model?.sdGrid ?? FLAT, {
+        x: AXIS,
+        y: AXIS,
+        ramp: palette.sequential,
+        range: [0, 1],
+        label: 'posterior sd ÷ σ_f',
+      }),
+    [model],
+  )
 
   if (error) return <p className="text-sm text-destructive">{error.message}</p>
   if (!data || !fit || !word || !rest || !nearest) {
     return (
-      <Figure title="A manifold of real fonts, learned in your browser">
+      <FigureFrame
+        width="fill"
+        height="auto"
+        exportFormats={[]}
+        title="A manifold of real fonts, learned in your browser"
+      >
         <p className="text-sm text-muted-foreground">Loading the fonts…</p>
-      </Figure>
+      </FigureFrame>
     )
   }
 
@@ -381,48 +391,56 @@ export function FontManifold() {
   const tip: Vec2 = [vector![dims.tip] + pShift, vector![dims.tip + 1]]
 
   const classOf = fit.idx.map((i) => CLASSES.indexOf(data.fonts[i].cls))
-  const overlay: SeriesSpec[] = [
-    {
-      name: 'training font',
-      type: 'scatter',
-      x: fit.X.map((p) => p[0]),
-      y: fit.X.map((p) => p[1]),
-      group: classOf,
-      groupNames: CLASS_NAMES,
-    },
-    ...(strip
+  const buildLatent = (fig: Figure) => {
+    const sets: PointSet[] = CLASSES.flatMap((cls, k) => {
+      const at = fit.X.filter((_, n) => classOf[n] === k)
+      return at.length === 0
+        ? []
+        : [{ name: cls, x: at.map((p) => p[0]), y: at.map((p) => p[1]), colour: classColour(tk, k) }]
+    })
+    const route = strip
       ? [
-          {
-            name: 'path',
-            type: 'line' as const,
-            x: strip.path.map((p) => p[0]),
-            y: strip.path.map((p) => p[1]),
-            emphasis: true,
-            showPoints: true,
-          },
+          lines([{ name: 'path', x: strip.path.map((p) => p[0]), y: strip.path.map((p) => p[1]), colour: tk.fg }]),
+          points([
+            {
+              name: 'path',
+              x: strip.path.map((p) => p[0]),
+              y: strip.path.map((p) => p[1]),
+              colour: tk.fg,
+              symbol: 'diamond',
+              size: 9,
+            },
+          ]),
         ]
-      : []),
-  ]
-  const glyphHandles: Handle[] | undefined = model
-    ? [
-        {
-          kind: 'point',
-          at: tip,
-          label: 'serif',
-          onDrag: ([a, b]) => {
-            const next = project(model, dims, [latent1, latent2], [a - pShift, b])
-            x1.set(next[0])
-            x2.set(next[1])
-          },
-        },
-      ]
-    : undefined
+      : []
+    return cartesian([raster, ...(sets.length > 0 ? [points(sets)] : []), ...route], {
+      figure: fig,
+      x: { label: 'x₁', limits: [-LIM, LIM] },
+      y: { label: 'x₂', limits: [-LIM, LIM] },
+    })
+  }
+  const buildWord = (fig: Figure) =>
+    cartesian(
+      [
+        lines([
+          { x: WORD_X, y: [0, 0], colour: tk.muted, width: 1 },
+          { x: WORD_X, y: [data.capHeight, data.capHeight], colour: tk.muted, width: 1 },
+        ]),
+        polygons(word.letters.map((g) => glyphPolygon(g, tk.fg))),
+      ],
+      bare(fig, WORD_X, WORD_Y),
+    )
+  const restX: [number, number] = [-80, Math.max(rest.width, 1) * 1.02]
+  const buildRest = (fig: Figure) =>
+    cartesian([polygons(rest.letters.map((g) => glyphPolygon(g, tk.muted)))], bare(fig, restX, REST_Y))
+  const buildStrip = (fig: Figure) =>
+    cartesian([polygons((strip?.letters ?? []).map((g) => glyphPolygon(g, tk.fg)))], bare(fig, STRIP_X, STRIP_Y))
+  const ratio = (x: [number, number], y: [number, number]) => (x[1] - x[0]) / (y[1] - y[0])
 
   const tourTo = (i: number) => {
     const k = fit.idx.indexOf(i)
     if (k < 0) return
-    x1.set(fit.X[k][0])
-    x2.set(fit.X[k][1])
+    set({ x1: fit.X[k][0], x2: fit.X[k][1] })
   }
   const tour = [
     ['Roboto', 'Light'],
@@ -435,9 +453,10 @@ export function FontManifold() {
   const D = data.vectors[0].length
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="A manifold of real fonts, learned in your browser"
-      state={state}
       caption={
         <>
           {fit.idx.length} font instances from the Google Fonts repository, each a vector of {D.toLocaleString()}{' '}
@@ -452,8 +471,28 @@ export function FontManifold() {
         </>
       }
       controls={
-        <>
-          <div className="flex flex-wrap items-end gap-2 sm:col-span-2">
+        <div className="flex w-full flex-col gap-3">
+          <div className="flex flex-wrap items-end gap-3">
+            <NumberField
+              label="latent x₁"
+              value={latent1}
+              onChange={(v) => set({ x1: snapLatent(v) })}
+              min={-LIM}
+              max={LIM}
+              step={0.01}
+            />
+            <NumberField
+              label="latent x₂"
+              value={latent2}
+              onChange={(v) => set({ x2: snapLatent(v) })}
+              min={-LIM}
+              max={LIM}
+              step={0.01}
+            />
+            <Choice label="learn from" value={subset} options={SUBSETS} onChange={(v) => set({ subset: v })} />
+            <Choice label="interpolate" value={pair} options={PAIRS} onChange={(v) => set({ pair: v })} />
+          </div>
+          <div className="flex flex-wrap items-end gap-2">
             {tour.map((i) => (
               <Button
                 variant="outline"
@@ -465,78 +504,71 @@ export function FontManifold() {
                 {i >= 0 ? fontName(data.fonts[i]) : '—'}
               </Button>
             ))}
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                x1.set(LIM)
-                x2.set(LIM)
-              }}
-            >
+            <Button variant="outline" size="sm" onClick={() => set({ x1: LIM, x2: LIM })}>
               Far from every font
             </Button>
           </div>
-        </>
+        </div>
       }
-      readouts={
-        <>
-          <Readout
-            label="fit"
-            value={
-              model
-                ? `${ITERATIONS} steps in ${Math.round(fit.ms)} ms`
-                : `fitting… step ${fit.iteration} of ${ITERATIONS}`
-            }
-          />
-          <Readout label="posterior sd ÷ σ_f" value={sd === undefined ? '—' : formatNumber(sd)} />
-          <Readout
-            label="nearest training font"
-            value={`${fontName(data.fonts[nearest.i])} (distance ${formatNumber(nearest.d)})`}
-          />
-        </>
-      }
+      readouts={[
+        {
+          label: 'fit',
+          value: model
+            ? `${ITERATIONS} steps in ${Math.round(fit.ms)} ms`
+            : `fitting… step ${fit.iteration} of ${ITERATIONS}`,
+        },
+        { label: 'posterior sd ÷ σ_f', value: sd === undefined ? '—' : formatNumber(sd) },
+        {
+          label: 'nearest training font',
+          value: `${fontName(data.fonts[nearest.i])} (distance ${formatNumber(nearest.d)})`,
+        },
+      ]}
     >
       <div className="grid items-center gap-4 md:grid-cols-[6fr_5fr]">
-        <Plot x={xAxis} y={yAxis} height={330}>
-          <Raster
-            x={AXIS}
-            y={AXIS}
-            z={model?.sdGrid ?? FLAT}
-            scale={'sequential'}
-            range={[0, 1]}
-            valueLabel={'posterior sd ÷ σ_f'}
+        <ResponsiveChart
+          className="min-w-0"
+          aspect={393 / 330}
+          build={buildLatent}
+          overlay={
+            <DraggablePoints
+              points={[here]}
+              constrain={inBox([-LIM, LIM], [-LIM, LIM])}
+              onChange={(pts) => {
+                const p = pts[0]
+                if (p) setLatent(p)
+              }}
+              colour={tk.fg}
+              labels={['font']}
+            />
+          }
+        />
+        <div className="flex min-w-0 flex-col gap-3" aria-label={`The word ${data.display} in the generated font`}>
+          <ResponsiveChart
+            aspect={ratio(WORD_X, WORD_Y)}
+            build={buildWord}
+            overlay={
+              model ? (
+                <DraggablePoints
+                  points={[tip]}
+                  onChange={(pts) => {
+                    const p = pts[0]
+                    if (p) setLatent(project(model, dims, here, [p[0] - pShift, p[1]]))
+                  }}
+                  colour={tk.tab1}
+                  labels={['serif']}
+                />
+              ) : undefined
+            }
           />
-          {seriesLayers(overlay, { live: true })}
-          <Handle {...state.handle(['x1', 'x2'], { label: 'font' })} />
-        </Plot>
-        <div className="flex flex-col gap-3">
-          <Plot x={wordX} y={wordY} bare fitHeight ariaLabel={`The word ${data.display} in the generated font`}>
-            <Annotation y={0} muted />
-            <Annotation y={data.capHeight} muted />
-            <Shapes shapes={[{ contours: word.contours }]} />
-            {(glyphHandles ?? []).map((h, i) => (
-              <Handle key={i} {...h} />
-            ))}
-          </Plot>
-          <Plot x={restX} y={restY} bare fitHeight ariaLabel="The other training capitals in the generated font">
-            <Shapes shapes={[{ contours: rest.contours, tone: 'muted' }]} />
-          </Plot>
+          <ResponsiveChart aspect={ratio(restX, REST_Y)} build={buildRest} />
         </div>
       </div>
       {strip && (
-        <div className="w-full">
-          <Plot
-            x={stripX}
-            y={stripY}
-            bare
-            fitHeight
-            ariaLabel="The word generated along a straight line between two training fonts"
-          >
-            <Shapes shapes={strip.shapes} />
-          </Plot>
+        <div className="w-full" aria-label="The word generated along a straight line between two training fonts">
+          <ResponsiveChart aspect={ratio(STRIP_X, STRIP_Y)} build={buildStrip} />
         </div>
       )}
-    </Figure>
+    </FigureFrame>
   )
 }
 

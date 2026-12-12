@@ -1,26 +1,187 @@
 ---
 title: 'The modality gap'
 kind: concept
-summary: 'In trained image-text models such as CLIP, image embeddings and text embeddings occupy two separate cones on the unit sphere, with a constant offset between their means. Random initialisation creates the cones, and the contrastive loss at low temperature preserves the gap.'
-tags: [representation-learning, multimodal]
-aliases: ['modality gap', 'cone effect']
+summary: 'The modality gap is the offset between the mean image embedding and the mean text embedding of a model such as CLIP: the two modalities fill separate cones of the unit sphere. Random initialisation creates it, and low-temperature contrastive training keeps it.'
+tags: [representation-learning, multimodal, worked-example]
+aliases: ['modality gap', 'cone effect', 'contrastive gap']
 requires: [clip]
-related: [contrastive-language-image-pretraining-variants, effective-rank-and-representation-geometry]
-references: []
-status: stub
-updated: 2026-10-17
+related:
+  [
+    contrastive-language-image-pretraining-variants,
+    multimodal-embedding-spaces,
+    effective-rank-and-representation-geometry,
+    contrastive-learning,
+  ]
+references: [liang2022, schrodi2025, fahim2024, zhang2024c3, wang2020, radford2021]
+status: draft
+updated: 2026-12-05
 ---
 
+import { GapExplorer } from './GapExplorer'
+
 <Definition>
-To be written.
+For a dual-encoder model and $n$ matched image–text pairs with unit image embeddings $\uvec_i$ and unit text embeddings
+$\vvec_i$, the modality gap is the vector $\Deltab = \bar{\uvec} - \bar{\vvec}$ from the mean text embedding to the mean
+image embedding. Its length $\norm{\Deltab}$ is the gap distance, between 0 and 2. In trained
+<NoteLink to="clip">CLIP</NoteLink> models the gap distance is about 0.82: images and texts occupy two separate
+<NoteLink to="effective-rank-and-representation-geometry">narrow cones</NoteLink> of the unit sphere, and an image is
+closer to other images than to its own caption <Cite id="liang2022" />.
 </Definition>
 
 ## Intuition
 
-## Details
+A contrastive image–text model is trained so that each image is more similar to its own caption than to the other
+captions in a batch. The loss asks for a ranking, not for images and captions to coincide. A trained
+<Gloss name="clip" /> model satisfies it while keeping the two modalities apart. A two-dimensional projection of its
+embeddings, such as <Gloss name="pca" /> or <Gloss name="umap" />, shows two clusters, one of images and one of texts,
+and every line from an image to its caption crosses the gap between them <Cite id="liang2022" />.
+
+The gap has three sources. Each encoder starts in its own narrow cone, because a randomly initialised deep network maps
+all its inputs to similar directions. The <NoteLink to="contrastive-learning">contrastive loss</NoteLink> barely notices
+a common offset between the modalities, so it exerts little force to close the gap. At low temperatures, pairs whose
+captions fit other images better push the modalities apart. Liang et al. named the phenomenon and identified the first
+and third of these <Cite id="liang2022" />.
+
+## Measuring the gap
+
+Write $\bar{\uvec} = \frac{1}{n} \sum_i \uvec_i$ and $\bar{\vvec} = \frac{1}{n} \sum_i \vvec_i$ for the two means. A
+modality's cone is how tightly it clusters: the mean cosine similarity between two different embeddings of that
+modality, between 0 for directions spread evenly over the sphere and 1 for a single direction.
+
+The gap, the cones and the cross-modal similarities are tied together by one identity. Expanding the squared length of
+$\Deltab$ gives
+
+$$
+\norm{\Deltab}^2 = \norm{\bar{\uvec}}^2 + \norm{\bar{\vvec}}^2 - 2 \bar{\uvec}^{\tr} \bar{\vvec}.
+$$
+
+Each term is an average of cosine similarities. The cross term is
+$\bar{\uvec}^{\tr} \bar{\vvec} = \frac{1}{n^2} \sum_{i, j} \uvec_i^{\tr} \vvec_j$, the mean similarity over all $n^2$
+image–text pairs. The squared length $\norm{\bar{\uvec}}^2 = \frac{1}{n^2} \sum_{i, k} \uvec_i^{\tr} \uvec_k$ is the
+mean similarity over all pairs of images, including each image with itself. Rearranging,
+
+$$
+\frac{1}{n^2} \sum_{i, j} \uvec_i^{\tr} \vvec_j = \frac{\norm{\bar{\uvec}}^2 + \norm{\bar{\vvec}}^2 - \norm{\Deltab}^2}{2}.
+$$
+
+Tight cones raise $\norm{\bar{\uvec}}^2$ and $\norm{\bar{\vvec}}^2$, and a large gap lowers the right-hand side. When
+both cones are tight and the gap is large, every image–text similarity is low compared with the similarities within each
+modality, matching pairs included.
+
+## Why training does not close the gap
+
+**The cone effect at initialisation.** The image and text encoders are separate networks with separate random weights.
+Liang et al. found that a randomly initialised deep network already maps its inputs into a narrow cone: the mean cosine
+similarity between the outputs of a randomly initialised <Gloss name="resnet" /> was about 0.99 <Cite id="liang2022" />.
+A linear network shows little of this effect; each nonlinear layer makes the outputs more similar. Two networks with
+different weights produce two cones in different directions, so the gap exists before training begins. When Liang et al.
+trained a CLIP model from scratch on MSCOCO captions, the random initialisation gave a gap distance of 1.19
+<Cite id="liang2022" />.
+
+**The loss barely sees a common offset.** Adding the same vector $\cvec$ to every text embedding changes the logit of
+image $i$ with text $j$, $t \uvec_i^{\tr} \vvec_j$, by $t \uvec_i^{\tr} \cvec$. That amount is the same for every text
+in image $i$'s row, so the softmax over the row, and the image-to-text half of CLIP's loss, are unchanged. The same
+holds for the text-to-image half when a common vector is added to every image embedding. Only the renormalisation to
+unit length after the shift breaks the invariance, so moving the modalities towards each other changes the loss little.
+
+**Low temperature favours the gap.** Liang et al. moved CLIP's embeddings along the gap, every image by
+$-\lambda \Deltab / 2$ and every text by $+\lambda \Deltab / 2$, then renormalised. At CLIP's learned temperature
+$\tau = 1/100$, the original gap of 0.82 gave the lowest loss along the shift, and closing it raised the loss
+<Cite id="liang2022" />. At higher temperatures this repulsion disappeared and a smaller gap became optimal. Fine-tuning
+CLIP on MSCOCO at $\tau = 1/10$ or $\tau = 1$ reduced or closed the gap, while lower temperatures did not. In a
+simulation on the sphere, the repulsion appeared only when some images were closer to another pair's caption than to
+their own, so mismatched pairs in the data are one cause. A model trained from scratch at $\tau = 1/100$ from an
+initialisation with almost no gap (0.04) still ended with a gap of 0.75 <Cite id="liang2022" />.
+
+Later work traces the gap to further causes. Schrodi et al. trace it to an information imbalance: a caption describes
+only part of what its image shows. In experiments that control how much information the two modalities share, the
+imbalance drove both the gap and a bias towards objects over attributes <Cite id="schrodi2025" />. They also find that
+only a few embedding dimensions carry most of the gap. Fahim et al. reproduce a gap with two encoders of the same
+modality and attribute it to embeddings that cover only a small region of the sphere; adding the
+<NoteLink to="embedding-evaluation">alignment and uniformity</NoteLink> terms of Wang and Isola <Cite id="wang2020" />
+to CLIP's loss spread the embeddings out and closed the gap <Cite id="fahim2024" />.
+
+<GapExplorer />
+
+The figure trains a small CLIP on toy images and captions of objects with a shape, a size and a colour. At step 0 the
+two random networks place their outputs in separate cones: the gap distance is about 1.1, with mean within-modality
+cosines of about 0.9 for images and 0.75 for captions. At $\tau = 0.01$, training shrinks the gap only to about 0.5 in
+400 steps; at $\tau = 1$ the gap falls below 0.15 within 40 steps, and both cones spread out to mean cosines near 0.
+Dragging the shift $\lambda$ from 0 to 1 closes the gap after training. Zero-shot accuracy barely moves, the mean
+similarity of an image and its own caption rises, and captions begin to appear among an image's
+<NoteLink to="nearest-neighbours">nearest neighbours</NoteLink>.
+
+## Consequences
+
+**Zero-shot classification is nearly unaffected.** Zero-shot classification ranks the class captions for one image. By
+the invariance above, a common shift of all text embeddings changes every caption's score for that image by the same
+amount before renormalisation, so the ranking barely changes. Liang et al. found that shifting CLIP's embeddings along
+the gap in the better direction raised zero-shot scores by at most 2.4 points on five tasks, and the better direction
+depended on the task <Cite id="liang2022" />. Increasing the gap from 0.82 to 0.97 reduced the share of FairFace images
+whose top prediction was an offensive class, for every race, at a cost of 0.0008 in top-1 accuracy
+<Cite id="liang2022" />. After controlling for confounding factors, Schrodi et al. found that a smaller gap goes with
+better performance <Cite id="schrodi2025" />.
+
+**Mixed-modality search fails.** A query against a pool that holds both images and texts retrieves its own modality
+first, because every image is closer to every other image than to any caption. Images and texts need separate indexes,
+or a correction for the gap, before one <NoteLink to="approximate-nearest-neighbour-search">nearest-neighbour
+index</NoteLink> can serve both.
+
+**Embeddings are not interchangeable.** A model trained on text embeddings, such as a decoder that writes a caption from
+an embedding, does not work when given image embeddings, because they lie in a different region. Zhang et al. close the
+gap for such uses by subtracting each modality's mean embedding and adding noise during training, which lets a captioner
+trained on text alone caption images <Cite id="zhang2024c3" />.
+
+**Absolute similarities are compressed.** By the identity above, a large gap and tight cones hold image–text cosine
+similarities well below the similarities within each modality. A threshold on image–text similarity, as used by metrics
+such as <NoteLink to="clip-score">CLIPScore</NoteLink>, therefore has a meaning specific to one model.
 
 ## Worked example
 
+Three objects are embedded in three dimensions. Let $\cvec_1, \cvec_2, \cvec_3$ be unit vectors in the plane of the
+first two axes at angles 0°, 120° and 240°, and let $\evec_3 = (0, 0, 1)$. The images are
+$\uvec_i = 0.6 \cvec_i + 0.8 \evec_3$ and the captions $\vvec_i = 0.6 \cvec_i - 0.8 \evec_3$. Each has unit length,
+because $0.6^2 + 0.8^2 = 1$.
+
+**Step 1: similarities.** The angle between two different $\cvec$ vectors is 120°, so $\cvec_i^{\tr} \cvec_j = -0.5$ for
+$i \neq j$. An image and its own caption have cosine $0.36 - 0.64 = -0.28$. An image and another object's caption have
+cosine $0.36 \times (-0.5) - 0.64 = -0.82$. Two different images have cosine $-0.18 + 0.64 = 0.46$, and so do two
+different captions.
+
+**Step 2: the gap.** The three $\cvec$ vectors sum to zero, so $\bar{\uvec} = 0.8 \evec_3$ and
+$\bar{\vvec} = -0.8 \evec_3$. The gap is $\Deltab = 1.6 \evec_3$, with distance 1.6, and
+$\norm{\bar{\uvec}}^2 = \norm{\bar{\vvec}}^2 = 0.64$.
+
+**Step 3: check the identity.** The mean over all nine image–caption pairs is
+$(3 \times (-0.28) + 6 \times (-0.82)) / 9 = -0.64$. The identity gives $(0.64 + 0.64 - 1.6^2) / 2 = -0.64$, the same
+value.
+
+**Step 4: what works and what fails.** Each image ranks its own caption (cosine $-0.28$) above the other two ($-0.82$),
+so image-to-text retrieval and zero-shot classification are perfect. A caption used as a query against all images and
+captions ranks the other two captions (0.46) above its own image ($-0.28$), so mixed-modality search fails.
+
+**Step 5: close the gap.** Shifting with $\lambda = 1$ moves every image by $-\Deltab / 2 = -0.8 \evec_3$ and every
+caption by $+0.8 \evec_3$. Both become $0.6 \cvec_i$, and renormalising gives $\uvec_i' = \vvec_i' = \cvec_i$. An image
+and its own caption now have cosine 1, and an image and another caption $-0.5$. Each image still ranks its own caption
+first, but the margin between the right caption and the wrong ones grows from 0.54 to 1.5, and mixed-modality search now
+returns each caption's own image first.
+
 ## Assumptions
 
+- The embeddings are normalised to unit length and compared by cosine similarity. The gap distance is then bounded by 2.
+- The gap is estimated from a sample of matched pairs. Its direction and length depend on the data the pairs come from;
+  a gap measured on one dataset need not fit another.
+- The shift by $\lambda \Deltab$ treats the gap as one constant vector. Schrodi et al. find that a few dimensions carry
+  most of it, so a single shift does not capture every difference between the modalities <Cite id="schrodi2025" />.
+
 ## Pitfalls
+
+- **Reading a low cosine as a poor match.** An image–caption cosine of 0.3 can be the best match in CLIP's space.
+  Compare scores within one query, or against scores of the same kind of pair from the same model.
+- **Reading two clusters as failed alignment.** A 2-D plot that shows images and captions apart reflects the gap, not a
+  failure to match. The worked example has perfect retrieval with a gap of 1.6.
+- **Closing the gap after training and expecting accuracy gains.** Subtracting the gap changes absolute similarities and
+  mixed-modality neighbours, but it leaves the ranking of captions for one image nearly unchanged, and its effect on
+  downstream tasks can go either way.
+- **One index for two modalities.** Storing image and text embeddings in one nearest-neighbour index without a gap
+  correction returns same-modality results for every query.

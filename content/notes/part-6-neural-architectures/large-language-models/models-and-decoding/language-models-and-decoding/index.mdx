@@ -1,14 +1,14 @@
 ---
 title: 'Language models and decoding'
 kind: overview
-summary: 'How a large language model is defined, sampled and measured: the next-token transformer and its scaling laws, greedy, beam, temperature, top-k and nucleus decoding, exact speculative decoding, and perplexity and benchmark evaluation.'
+summary: 'The next-token transformer and how text is drawn from it: greedy, beam and constrained search, temperature, top-k and nucleus sampling, exact speculative decoding and multi-token heads, and evaluation by perplexity, benchmarks, pass@k and arena votes.'
 tags: [large-language-models, decoding, evaluation, overview]
 aliases: [language model decoding, models and decoding]
 requires: [decoder-only-transformers, cross-entropy-and-perplexity]
-related: [working-with-large-language-models, transformer-architecture-families, adapting-pretrained-language-models]
+related: [working-with-large-language-models, transformer-architecture-families, adapting-pretrained-language-models, language-model-pretraining-and-scaling]
 references: [brown2020, jurafsky2025]
 status: draft
-updated: 2026-10-12
+updated: 2026-12-05
 ---
 
 <Definition>
@@ -22,45 +22,57 @@ held-out text and how well its outputs solve tasks <Cite id="jurafsky2025" />.
 
 Every use of a large language model, from chat to code generation to the <NoteLink to="decision-models">decision
 models</NoteLink> of this Part, rests on the same object: a next-token distribution computed by a causally masked
-transformer. This topic describes that object, how its quality grows with scale, how text is drawn from it, and how its
-quality is measured. The choice of decoding method changes output quality and diversity as much as many changes to the
-model, and the cost of decoding dominates the cost of serving.
+transformer. This topic describes that object, how text is drawn from it, and how its quality is measured. The choice of
+decoding method changes output quality and diversity as much as many changes to the model, and the cost of decoding
+dominates the cost of serving.
 
 ## Main ideas
 
-**Next-token prediction at scale.** An <NoteLink to="autoregressive-transformer-language-model" /> minimises
-$-\sum_t \log p(x_t \mid x_{<t})$ over large corpora. Its loss falls as a power law in the number of parameters $N$ and
-of training tokens $D$. For a compute budget $C \approx 6ND$, the compute-optimal recipe grows $N$ and $D$ in equal
-proportion. Large enough models perform tasks described in their prompt without further training
-<Cite id="brown2020" />.
+**Next-token prediction.** An <NoteLink to="autoregressive-transformer-language-model" /> minimises
+$-\sum_t \log p(x_t \mid x_{<t})$ over large corpora. A causal mask lets one forward pass score every position of a
+sequence, and training $N$ parameters on $D$ tokens costs about $6ND$ FLOPs. How the loss falls with $N$ and $D$, and
+how to split a compute budget between them, are the subject of <NoteLink to="neural-scaling-laws" /> and
+<NoteLink to="compute-optimal-training" />. Large enough models perform tasks described in their prompt without
+further training <Cite id="brown2020" />.
 
-**Decoding trades quality against diversity.** <NoteLink to="decoding-strategies" /> covers greedy and
-<Gloss name="beam-search">beam search</Gloss>, which pick high-probability continuations, and sampling at a temperature
-$T$ from $\operatorname{softmax}(\zvec/T)$. Top-$k$ and nucleus (top-$p$) sampling truncate the unreliable tail of the
-distribution before sampling.
+**Decoding trades quality against diversity.** <NoteLink to="decoding-strategies" /> covers greedy decoding, sampling at
+a temperature $T$ from $\operatorname{softmax}(\zvec/T)$, and top-$k$ and nucleus (top-$p$) truncation of the
+unreliable tail. <NoteLink to="beam-search" /> keeps the $B$ most probable prefixes at each step. It finds more
+probable outputs than greedy decoding and needs a length penalty, because every extra token lowers the
+log-probability.
+
+**Constraints act on the distribution.** <NoteLink to="constrained-decoding" /> zeroes the probability of every token
+that cannot lead to an output of a required form, such as JSON, a date or a grammar's language, and renormalises. The
+output is always valid, but it is not drawn from the model's distribution conditioned on validity.
 
 **Generation can be faster without changing its distribution.** Each generated token needs a full pass of the model,
 and that pass is limited by memory bandwidth rather than arithmetic. <NoteLink to="speculative-decoding" /> drafts
 several tokens with a small model and checks them in one parallel pass of the large one; an accept-reject rule makes
-the output exactly distributed as the large model's.
+the output exactly distributed as the large model's. <NoteLink to="multi-token-prediction" /> trains extra heads to
+predict tokens 2, 3 and further ahead from the same pass, which adds training signal and lets the model draft for
+itself.
 
-**Evaluation is intrinsic or extrinsic.** <NoteLink to="language-model-evaluation" /> measures held-out log-likelihood
-as perplexity or <NoteLink to="perplexity-as-a-metric">bits per byte</NoteLink>, and task ability by benchmarks.
-Multiple-choice items compare the log-likelihoods of the options, and code benchmarks use the unbiased pass@$k$
-estimator.
+**Evaluation is intrinsic, extrinsic or pairwise.** <NoteLink to="language-model-evaluation" /> measures held-out
+log-likelihood as perplexity or <NoteLink to="perplexity-as-a-metric">bits per byte</NoteLink>, and task ability by
+benchmarks. Code benchmarks use the unbiased pass@$k$ estimator. Open-ended chat is ranked by fitting a
+<Gloss name="bradley-terry">Bradley–Terry model</Gloss> to pairwise votes of people or judge models.
 
 ## How the notes fit together
 
-Start with the <NoteLink to="autoregressive-transformer-language-model" />. <NoteLink to="decoding-strategies" /> and
-<NoteLink to="language-model-evaluation" /> both build on it and can be read in either order.
-<NoteLink to="speculative-decoding" /> needs the decoding note and the
-<NoteLink to="key-value-cache" />.
+Start with the <NoteLink to="autoregressive-transformer-language-model" />. Three groups build on it:
+
+- **Decoding.** <NoteLink to="decoding-strategies" /> comes first. <NoteLink to="beam-search" /> and
+  <NoteLink to="constrained-decoding" /> each extend it and can be read in either order.
+- **Faster generation.** <NoteLink to="speculative-decoding" /> needs the decoding note and the
+  <NoteLink to="key-value-cache" />. <NoteLink to="multi-token-prediction" /> needs speculative decoding for its use at
+  inference.
+- **Measurement.** <NoteLink to="language-model-evaluation" /> needs only the first note.
 
 ## Prerequisites and next steps
 
-The notes assume <NoteLink to="decoder-only-transformers" /> and
-<NoteLink to="cross-entropy-and-perplexity" />. Text enters the model through
-<NoteLink to="tokenisation" />, such as <NoteLink to="byte-pair-encoding" />; the
-<NoteLink to="n-gram-language-model" /> is the classical predecessor. The next topics use the trained model:
-<NoteLink to="working-with-large-language-models" /> through its prompt, and
+The notes assume <NoteLink to="decoder-only-transformers" /> and <NoteLink to="cross-entropy-and-perplexity" />. Text
+enters the model through <NoteLink to="tokenisation" />, such as <NoteLink to="byte-pair-encoding" />; the
+<NoteLink to="n-gram-language-model" /> is the classical predecessor.
+<NoteLink to="language-model-pretraining-and-scaling" /> covers how the model is trained at scale. The next topics use
+the trained model: <NoteLink to="working-with-large-language-models" /> through its prompt, and
 <NoteLink to="adapting-pretrained-language-models" /> by changing its weights.

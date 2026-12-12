@@ -1,19 +1,9 @@
-import { useMemo } from 'react'
-import {
-  Area,
-  choice,
-  Curve,
-  Figure,
-  float,
-  formatNumber,
-  int,
-  Plot,
-  Readout,
-  useAxis,
-  useComputed,
-  useFigureState,
-} from 'aifn-render'
-import { stream } from 'aifn-compute/foundation/random'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { cartesian, lines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { Choice, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { Generator, keyFromPath } from 'omai-engine/random'
 import {
   asRows,
   distanceMatrix,
@@ -26,6 +16,17 @@ import {
 
 const LO = -4.5
 const HI = 4.5
+const KINDS = (Object.keys(SHIFT_LABELS) as ShiftKind[]).map((value) => ({ value, label: SHIFT_LABELS[value] }))
+
+/** The value once it has stopped changing for `ms` milliseconds, so heavy work follows a slider when it is released. */
+function useSettled<T>(value: T, ms = 200): T {
+  const [settled, setSettled] = useState(value)
+  useEffect(() => {
+    const id = setTimeout(() => setSettled(value), ms)
+    return () => clearTimeout(id)
+  }, [value, ms])
+  return settled
+}
 
 /**
  * The two empirical cdfs on the pooled points, as step functions: at each pooled point t (sorted), F̂(t) and Ĝ(t),
@@ -65,20 +66,12 @@ function stepCurve(t: readonly number[], values: readonly number[], start: numbe
  * which equals the distance form 2 mean|x − y| − mean|x − x′| − mean|y − y′| exactly.
  */
 export function EnergyArea() {
-  const state = useFigureState({
-    kind: choice<ShiftKind>(
-      (Object.keys(SHIFT_LABELS) as ShiftKind[]).map((value) => ({ value, label: SHIFT_LABELS[value] })),
-      'scale',
-      { label: 'how the second sample differs' },
-    ),
-    delta: float(0.6, { min: 0, max: 1, step: 0.01, label: 'strength δ' }),
-    n: int(60, { min: 5, max: 300, label: 'points in each sample', suggestions: [20, 60, 300] }),
-    seed: int(1, { min: 0, max: 999, label: 'seed' }),
-  })
+  const tokens = useTokens()
+  const { values, set } = useParams({ kind: 'scale' as ShiftKind, delta: 0.6, n: 60, seed: 1 })
 
   const data = useMemo(
-    () => oneDimensionalPair(state.seed, state.n, state.n, state.kind, state.delta),
-    [state.seed, state.n, state.kind, state.delta],
+    () => oneDimensionalPair(values.seed, values.n, values.n, values.kind, values.delta),
+    [values.seed, values.n, values.kind, values.delta],
   )
   const cdf = useMemo(() => stepCdfs(data.x, data.y), [data])
   const area = useMemo(() => {
@@ -88,55 +81,106 @@ export function EnergyArea() {
   }, [cdf])
   const gap = useMemo(() => Math.max(...cdf.F.map((f, i) => Math.abs(f - cdf.G[i]))), [cdf])
 
-  const test = useComputed(
-    () => {
-      const D = distanceMatrix(asRows([...data.x, ...data.y]))
-      return matrixPermutationTest(stream(state.seed + 1), D, data.x.length, energy, 499)
-    },
-    [data, state.seed],
-    { mode: 'release' },
-  )
+  // The permutation test is the slow part: recompute when a slider is released.
+  const latest = useMemo(() => ({ data, seed: values.seed }), [data, values.seed])
+  const settled = useSettled(latest)
+  const test = useMemo(() => {
+    const D = distanceMatrix(asRows([...settled.data.x, ...settled.data.y]))
+    return matrixPermutationTest(new Generator(keyFromPath(0, settled.seed + 1)), D, settled.data.x.length, energy, 499)
+  }, [settled])
 
-  const curves = useMemo(
-    () => ({
+  const curves = useMemo(() => {
+    const sq = stepCurve(
+      cdf.t,
+      cdf.F.map((f, i) => (f - cdf.G[i]) ** 2),
+      0,
+    )
+    return {
       F: stepCurve(cdf.t, cdf.F, 0),
       G: stepCurve(cdf.t, cdf.G, 0),
-      sq: stepCurve(
-        cdf.t,
-        cdf.F.map((f, i) => (f - cdf.G[i]) ** 2),
-        0,
+      sq,
+      peak: Math.max(...sq.y),
+    }
+  }, [cdf])
+
+  const buildCdfs = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'F̂, first sample', ...curves.F, colour: tokens.tab0 },
+            { name: 'Ĝ, second sample', ...curves.G, colour: tokens.tab1 },
+          ]),
+        ],
+        { figure: fig, x: { label: 'x', limits: [LO, HI] }, y: { label: 'empirical cdf', limits: [0, 1] } },
       ),
-    }),
-    [cdf],
+    [curves, tokens],
+  )
+  const buildGap = useCallback(
+    (fig: Figure) =>
+      cartesian([lines([{ name: '(F̂ − Ĝ)²', ...curves.sq, colour: tokens.tab2, area: 0.35 }])], {
+        figure: fig,
+        x: { label: 'x', limits: [LO, HI] },
+        y: { label: '(F̂ − Ĝ)²', limits: [0, Math.max(curves.peak * 1.05, 1e-3)] },
+      }),
+    [curves, tokens],
   )
 
-  const xa = useAxis({ label: 'x', range: [LO, HI] })
-  const ya = useAxis({ label: 'empirical cdf', range: [0, 1] })
-  const xb = useAxis({ label: 'x', range: [LO, HI] })
-  const yb = useAxis({ label: '(F̂ − Ĝ)²', range: [0, undefined] })
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Energy distance as an area"
-      state={state}
       caption="Left: the empirical cdfs of a sample from N(0, 1) and a sample from an alternative. Right: the squared gap between them. Twice the shaded area is the energy distance, and the readouts check that it equals the distance form, an average of absolute differences between points. Kolmogorov–Smirnov uses only the largest gap; the energy distance adds up every gap, so a change of spread, which opens two moderate gaps on either side, counts twice."
-      readouts={
+      controls={
         <>
-          <Readout label="2 mean|x − y| − mean|x − x′| − mean|y − y′|" value={formatNumber(test.value.observed)} />
-          <Readout label="2 × area under (F̂ − Ĝ)²" value={formatNumber(2 * area)} />
-          <Readout label="largest gap (KS D)" value={formatNumber(gap)} />
-          <Readout label="permutation p-value" value={formatNumber(test.value.pValue)} />
+          <Choice
+            label="how the second sample differs"
+            value={values.kind}
+            options={KINDS}
+            onChange={(v) => set({ kind: v })}
+            width="auto"
+          />
+          <NumberField
+            label="strength δ"
+            value={values.delta}
+            onChange={(v) => set({ delta: v })}
+            min={0}
+            max={1}
+            step={0.01}
+          />
+          <NumberField
+            label="points in each sample"
+            value={values.n}
+            onChange={(v) => set({ n: v })}
+            min={5}
+            max={300}
+            step={1}
+            integer
+            ladder={[20, 60, 300]}
+          />
+          <NumberField
+            label="seed"
+            value={values.seed}
+            onChange={(v) => set({ seed: v })}
+            min={0}
+            max={999}
+            step={1}
+            integer
+          />
         </>
       }
+      readouts={[
+        { label: '2 mean|x − y| − mean|x − x′| − mean|y − y′|', value: formatNumber(test.observed) },
+        { label: '2 × area under (F̂ − Ĝ)²', value: formatNumber(2 * area) },
+        { label: 'largest gap (KS D)', value: formatNumber(gap) },
+        { label: 'permutation p-value', value: formatNumber(test.pValue) },
+      ]}
     >
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <Plot x={xa} y={ya} height={280}>
-          <Curve name="F̂, first sample" x={curves.F.x} y={curves.F.y} slot={0} />
-          <Curve name="Ĝ, second sample" x={curves.G.x} y={curves.G.y} slot={1} />
-        </Plot>
-        <Plot x={xb} y={yb} height={280}>
-          <Area name="(F̂ − Ĝ)²" x={curves.sq.x} y={curves.sq.y} slot={2} opacity={0.35} />
-        </Plot>
+        <ResponsiveChart aspect={1.3} build={buildCdfs} />
+        <ResponsiveChart aspect={1.3} build={buildGap} />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

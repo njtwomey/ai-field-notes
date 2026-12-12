@@ -1,7 +1,11 @@
-import { useMemo } from 'react'
-import { Figure, int, Plot, Raster, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import palette from '@design/palette.json'
+import { cartesian, heatmap } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, useParams } from 'omai-render/react'
 import { applyBank, chirp, harmonicTone, melFilterBank, powerSpectrogram } from '../_shared/audio'
-import { stream, uniform } from 'aifn-compute/foundation/random'
+import { Generator, keyFromPath } from 'omai-engine/random'
+import { item } from 'omai-engine/tensor'
 
 const FS = 16000
 const LENGTH = 2 * FS
@@ -34,27 +38,22 @@ function logMel(): number[][] {
   return mel // frames × bands
 }
 
+const RANGE: [number, number] = [-6, 6]
+
 /** SpecAugment on a log-mel spectrogram: time warping, frequency masks and time masks, with their sampling rules. */
 export function SpecAugmentDemo() {
-  const state = useFigureState({
-    W: slider(0, 80, 40, { step: 1, label: 'time warp W (frames)' }),
-    F: int(27, { min: 0, max: 40, step: 1, label: 'frequency mask F (bands)' }),
-    mF: int(2, { min: 0, max: 4, step: 1, label: 'frequency masks m_F' }),
-    T: slider(0, 100, 40, { step: 1, label: 'time mask T (frames)' }),
-    mT: slider(0, 4, 2, { step: 1, label: 'time masks m_T' }),
-    seed: int(1, { min: 1, max: 40, step: 1, label: 'seed' }),
-  })
+  const { values, set } = useParams({ W: 40, F: 27, mF: 2, T: 40, mT: 2, seed: 1 })
   const base = useMemo(() => logMel(), [])
 
   const r = useMemo(() => {
-    const g = stream(state.seed)
+    const g = new Generator(keyFromPath(0, values.seed))
     const tau = base.length
     const nu = MELS
     // Time warp: a centre point c in (W, τ − W) moves to c + w, w ~ U(−W, W); both sides stretch linearly.
     let warped = base
-    if (state.W > 0 && tau > 2 * state.W) {
-      const c = state.W + uniform(g) * (tau - 2 * state.W)
-      const w = (2 * uniform(g) - 1) * state.W
+    if (values.W > 0 && tau > 2 * values.W) {
+      const c = values.W + item(g.uniform([])) * (tau - 2 * values.W)
+      const w = (2 * item(g.uniform([])) - 1) * values.W
       warped = Array.from({ length: tau }, (_, t) => {
         const src = t < c + w ? (t * c) / (c + w) : c + ((t - (c + w)) * (tau - c)) / (tau - c - w)
         const i = Math.min(tau - 2, Math.max(0, Math.floor(src)))
@@ -64,58 +63,134 @@ export function SpecAugmentDemo() {
     }
     const out = warped.map((f) => [...f])
     const freqMasks: [number, number][] = []
-    for (let j = 0; j < state.mF; j++) {
-      const f = Math.floor(uniform(g) * (state.F + 1))
-      const f0 = Math.floor(uniform(g) * (nu - f))
+    for (let j = 0; j < values.mF; j++) {
+      const f = Math.floor(item(g.uniform([])) * (values.F + 1))
+      const f0 = Math.floor(item(g.uniform([])) * (nu - f))
       freqMasks.push([f0, f])
       out.forEach((frame) => frame.fill(0, f0, f0 + f))
     }
     const timeMasks: [number, number][] = []
-    for (let j = 0; j < state.mT; j++) {
-      const t = Math.floor(uniform(g) * (state.T + 1))
-      const t0 = Math.floor(uniform(g) * (tau - t))
+    for (let j = 0; j < values.mT; j++) {
+      const t = Math.floor(item(g.uniform([])) * (values.T + 1))
+      const t0 = Math.floor(item(g.uniform([])) * (tau - t))
       timeMasks.push([t0, t])
       for (let i = t0; i < t0 + t; i++) out[i].fill(0)
     }
     const toRows = (grid: number[][]) => grid[0].map((_, m) => grid.map((f) => f[m]))
     return { original: toRows(base), augmented: toRows(out), freqMasks, timeMasks }
-  }, [base, state.W, state.F, state.mF, state.T, state.mT, state.seed])
+  }, [base, values.W, values.F, values.mF, values.T, values.mT, values.seed])
 
-  const times = base.map((_, t) => (t * HOP) / FS)
-  const bands = Array.from({ length: MELS }, (_, m) => m)
-  const range: [number, number] = [-6, 6]
+  const times = useMemo(() => base.map((_, t) => (t * HOP) / FS), [base])
+  const bands = useMemo(() => Array.from({ length: MELS }, (_, m) => m), [])
+  const originalLayer = useMemo(
+    () =>
+      heatmap(r.original, {
+        x: times,
+        y: bands,
+        smooth: 'cells',
+        ramp: palette.sequential,
+        range: RANGE,
+        label: 'normalised log energy',
+      }),
+    [r.original, times, bands],
+  )
+  const augmentedLayer = useMemo(
+    () =>
+      heatmap(r.augmented, {
+        x: times,
+        y: bands,
+        smooth: 'cells',
+        ramp: palette.sequential,
+        range: RANGE,
+        label: 'normalised log energy',
+      }),
+    [r.augmented, times, bands],
+  )
+  const top = useCallback(
+    (fig: Figure) => cartesian([originalLayer], { figure: fig, x: { label: 'time (s)' }, y: { label: 'mel band' } }),
+    [originalLayer],
+  )
+  const bottom = useCallback(
+    (fig: Figure) => cartesian([augmentedLayer], { figure: fig, x: { label: 'time (s)' }, y: { label: 'mel band' } }),
+    [augmentedLayer],
+  )
 
-  const xAxis = useAxis({ label: 'time (s)' })
-  const yAxis = useAxis({ label: 'mel band' })
-  const xAxis2 = useAxis({ label: 'time (s)' })
-  const yAxis2 = useAxis({ label: 'mel band' })
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="SpecAugment"
-      state={state}
       caption="A normalised 80-band log-mel spectrogram (25 ms windows, 10 ms hop) before (top) and after (bottom) augmentation. Time warping moves a random centre point by up to W frames and stretches both sides; each frequency mask zeroes f ~ U[0, F] consecutive bands, and each time mask t ~ U[0, T] consecutive frames, at uniformly random positions. Zero is the mean after normalisation, so masked regions carry no information. Step the seed to draw new augmentations."
-
-      readouts={
+      controls={
         <>
-          <Readout
-            label="frequency masks [start, width]"
-            value={r.freqMasks.map(([a, b]) => `[${a}, ${b}]`).join(' ') || '—'}
+          <NumberField
+            label="time warp W (frames)"
+            value={values.W}
+            onChange={(v) => set({ W: v })}
+            min={0}
+            max={80}
+            step={1}
+            integer
           />
-          <Readout
-            label="time masks [start, width]"
-            value={r.timeMasks.map(([a, b]) => `[${a}, ${b}]`).join(' ') || '—'}
+          <NumberField
+            label="frequency mask F (bands)"
+            value={values.F}
+            onChange={(v) => set({ F: v })}
+            min={0}
+            max={40}
+            step={1}
+            integer
+          />
+          <NumberField
+            label="frequency masks m_F"
+            value={values.mF}
+            onChange={(v) => set({ mF: v })}
+            min={0}
+            max={4}
+            step={1}
+            integer
+          />
+          <NumberField
+            label="time mask T (frames)"
+            value={values.T}
+            onChange={(v) => set({ T: v })}
+            min={0}
+            max={100}
+            step={1}
+            integer
+          />
+          <NumberField
+            label="time masks m_T"
+            value={values.mT}
+            onChange={(v) => set({ mT: v })}
+            min={0}
+            max={4}
+            step={1}
+            integer
+          />
+          <NumberField
+            label="seed"
+            value={values.seed}
+            onChange={(v) => set({ seed: v })}
+            min={1}
+            max={40}
+            step={1}
+            integer
           />
         </>
       }
+      readouts={[
+        {
+          label: 'frequency masks [start, width]',
+          value: r.freqMasks.map(([a, b]) => `[${a}, ${b}]`).join(' ') || '—',
+        },
+        { label: 'time masks [start, width]', value: r.timeMasks.map(([a, b]) => `[${a}, ${b}]`).join(' ') || '—' },
+      ]}
     >
-      <div className="space-y-4">
-        <Plot x={xAxis} y={yAxis} height={220}>
-          <Raster x={times} y={bands} z={r.original} range={range} valueLabel={'normalised log energy'} />
-        </Plot>
-        <Plot x={xAxis2} y={yAxis2} height={220}>
-          <Raster x={times} y={bands} z={r.augmented} range={range} valueLabel={'normalised log energy'} />
-        </Plot>
+      <div className="flex flex-col gap-4">
+        <ResponsiveChart aspect={720 / 220} narrowAspect={1.8} build={top} />
+        <ResponsiveChart aspect={720 / 220} narrowAspect={1.8} build={bottom} />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

@@ -1,19 +1,11 @@
-import { useMemo } from 'react'
-import {
-  choice,
-  Figure,
-  float,
-  formatNumber,
-  int,
-  Plot,
-  Readout,
-  seriesLayers,
-  type SeriesSpec,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, type Curve } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
 import { ALGORITHMS, checkpoints, sampleBeta, type Rand } from '../_shared/bandits'
 import { seededRand } from '../_shared/rand'
+import { fitRange, slotColour, useHeldRange } from '../../_shared/figure-helpers'
 
 const K = 3
 const HORIZON = 3000
@@ -103,34 +95,23 @@ function play(id: PolicyId, table: Uint8Array[], eta: number, r: Rand, ts: numbe
       next++
     }
   }
-  return record ? { regret, probs } : { regret }
+  return record && id === 'exp3' ? { regret, probs } : { regret }
 }
+
+const SCENARIOS: { value: Scenario; label: string }[] = [
+  { value: 'adversary', label: 'built against UCB1' },
+  { value: 'stochastic', label: 'stochastic' },
+  { value: 'switch', label: 'best arm switches at 40%' },
+]
 
 /** EXP3 against UCB1 and Thompson sampling on a sequence built to defeat UCB1, a stochastic one and a switching one. */
 export function Exp3Figure() {
-  const state = useFigureState({
-    scenario: choice<Scenario>(
-      [
-        { value: 'adversary', label: 'built against UCB1' },
-        { value: 'stochastic', label: 'stochastic' },
-        { value: 'switch', label: 'best arm switches at 40%' },
-      ],
-      'adversary',
-      { label: 'rewards' },
-    ),
-    etaScale: float(1, {
-      ge: 0.01,
-      le: 100,
-      scale: 'log10',
-      suggestions: [0.1, 0.3, 1, 3, 10],
-      label: 'learning rate η (× tuned value)',
-    }),
-    seed: int(1, { min: 1, max: 30, step: 1, label: 'seed' }),
-  })
-  const { scenario, seed } = state
+  const t = useTokens()
+  const { values, set } = useParams({ scenario: 'adversary' as Scenario, etaScale: 1, seed: 1 })
+  const { scenario, seed } = values
 
   const baseEta = Math.sqrt((2 * Math.log(K)) / (K * HORIZON))
-  const eta = baseEta * state.etaScale
+  const eta = baseEta * values.etaScale
   const result = useMemo(() => {
     const ts = checkpoints(HORIZON, 200)
     const sums = new Map(POLICIES.map((p) => [p.id, new Array<number>(ts.length).fill(0)] as const))
@@ -139,66 +120,91 @@ export function Exp3Figure() {
       const table = rewardTable(scenario, seededRand(seed * 7919 + run))
       for (const p of POLICIES) {
         const out = play(p.id, table, eta, seededRand(seed * 104729 + run + 1), ts, run === 0)
-        const acc = sums.get(p.id)!
-        out.regret.forEach((v, j) => (acc[j] += v / RUNS))
+        const acc = sums.get(p.id)
+        if (acc) out.regret.forEach((v, j) => (acc[j] += v / RUNS))
         if (out.probs) probs = out.probs
       }
     }
     return { ts, sums, probs }
   }, [scenario, eta, seed])
 
-  const regretSeries: SeriesSpec[] = [
-    ...POLICIES.map((p): SeriesSpec => ({
-      name: p.label,
-      type: 'line',
-      x: result.ts,
-      y: result.sums.get(p.id)!,
-      slot: p.slot,
-    })),
-    {
-      name: 'EXP3 bound √(2TK ln K)',
-      type: 'line',
-      x: result.ts,
-      y: result.ts.map((t) => Math.sqrt(2 * t * K * Math.log(K))),
-      emphasis: true,
-      dashed: true,
+  const bound = useMemo(() => result.ts.map((v) => Math.sqrt(2 * v * K * Math.log(K))), [result.ts])
+  const regretY = useHeldRange(fitRange([...[...result.sums.values()].flat(), ...bound]))
+  const buildRegret = useCallback(
+    (fig: Figure) => {
+      const curves: Curve[] = POLICIES.map((p) => ({
+        name: p.label,
+        x: result.ts,
+        y: result.sums.get(p.id) ?? [],
+        colour: slotColour(t, p.slot),
+        width: 2,
+      }))
+      curves.push({ name: 'EXP3 bound √(2TK ln K)', x: result.ts, y: bound, colour: t.fg, dash: 'dashed', width: 2 })
+      return cartesian([lines(curves)], {
+        figure: fig,
+        x: { label: 'round t', limits: [0, HORIZON] },
+        y: { label: 'regret vs best fixed arm', limits: regretY },
+      })
     },
-  ]
-  const probSeries: SeriesSpec[] = ARM_SLOTS.map((slot, i) => ({
-    name: `P(arm ${i + 1})`,
-    type: 'line',
-    x: result.ts,
-    y: result.probs.map((p) => p[i]),
-    slot,
-  }))
+    [result, bound, regretY, t],
+  )
+  const buildProbs = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines(
+            ARM_SLOTS.map((slot, i) => ({
+              name: `P(arm ${i + 1})`,
+              x: result.ts,
+              y: result.probs.map((p) => p[i]),
+              colour: slotColour(t, slot),
+              width: 2,
+            })),
+          ),
+        ],
+        {
+          figure: fig,
+          x: { label: 'round t', limits: [0, HORIZON] },
+          y: { label: 'EXP3 probability', limits: [0, 1] },
+        },
+      ),
+    [result, t],
+  )
 
-  const xAxis = useAxis({ label: 'round t', range: [0, HORIZON] })
-  const yAxis = useAxis({ label: 'regret vs best fixed arm', hold: 'union' })
-  const xAxis2 = useAxis({ label: 'round t', range: [0, HORIZON] })
-  const yAxis2 = useAxis({ label: 'EXP3 probability', range: [0, 1] })
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="EXP3 against a fixed sequence of rewards"
       caption="Three arms whose 0/1 rewards for every round are fixed in advance. Left: regret against the best single arm in hindsight, averaged over seeded runs. The first sequence is built by simulating UCB1: each round the arm UCB1 is about to pull pays 0 and the others pay 1. UCB1 is deterministic, so it earns nothing, and its regret grows linearly. EXP3 randomises and, on the same sequence, stays under its √(2TK ln K) guarantee. On stochastic rewards EXP3 is worse than UCB1 and Thompson sampling, which exploit the stochastic structure. Right: EXP3's arm probabilities in one run. Too large a learning rate η commits early and reacts to noise; too small a rate learns slowly."
-      state={state}
-      readouts={
+      controls={
         <>
-          {POLICIES.map((p) => (
-            <Readout key={p.id} label={`${p.label}: regret`} value={formatNumber(result.sums.get(p.id)!.at(-1)!)} />
-          ))}
-          <Readout label="η" value={formatNumber(eta)} />
-          <Readout label="bound √(2TK ln K)" value={formatNumber(Math.sqrt(2 * HORIZON * K * Math.log(K)))} />
+          <Select label="rewards" value={scenario} options={SCENARIOS} onChange={(v) => set({ scenario: v })} />
+          <NumberField
+            label="learning rate η (× tuned value)"
+            value={values.etaScale}
+            onChange={(v) => set({ etaScale: v })}
+            min={0.01}
+            max={100}
+            log
+            ladder={[0.1, 0.3, 1, 3, 10]}
+          />
+          <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={1} max={30} step={1} integer />
         </>
       }
+      readouts={[
+        ...POLICIES.map((p) => ({
+          label: `${p.label}: regret`,
+          value: formatNumber(result.sums.get(p.id)?.at(-1) ?? NaN),
+        })),
+        { label: 'η', value: formatNumber(eta) },
+        { label: 'bound √(2TK ln K)', value: formatNumber(Math.sqrt(2 * HORIZON * K * Math.log(K))) },
+      ]}
     >
       <div className="grid gap-4 md:grid-cols-[3fr_2fr]">
-        <Plot x={xAxis} y={yAxis}>
-          {seriesLayers(regretSeries)}
-        </Plot>
-        <Plot x={xAxis2} y={yAxis2}>
-          {seriesLayers(probSeries)}
-        </Plot>
+        <ResponsiveChart aspect={430 / 280} build={buildRegret} />
+        <ResponsiveChart aspect={290 / 280} build={buildProbs} />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

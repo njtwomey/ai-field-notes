@@ -1,102 +1,102 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
+import { cartesian, type Curve, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  ControlRow,
-  Curve,
-  Figure,
+  FigureFrame,
+  NumberField,
   Player,
-  Plot,
-  Plots,
-  Points,
-  Readout,
+  ResponsiveChart,
   Select,
-  formatNumber,
-  useAxis,
-} from 'aifn-render'
-import {
-  endpointTask,
-  svfmRun,
-  type ComponentSelection,
-  type SvfmCheckpoint,
-  type SvfmRun,
-} from 'aifn-methods/neural/ode-mixtures'
-import { odeFailureCase } from 'aifn-methods/data/synthetic'
-import { stream } from 'aifn-compute/foundation/random'
+  useJob,
+  usePlayback,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { contentStage } from '@/workers/stage'
+import type { ComponentSelection, SvfmInput, SvfmResult, SvfmTask as Task } from './svfm.stage'
 
-const TASKS = [
+type Regulariser = 'none' | 'transport' | 'variance'
+
+/** The last finished run, kept while a new one trains. */
+function useLastResult<R>(result: R | undefined): R | undefined {
+  const [held, setHeld] = useState<R | undefined>(undefined)
+  if (result !== undefined && result !== held) setHeld(result)
+  return result ?? held
+}
+
+const TASKS: { value: Task; label: string }[] = [
   { value: 'splitting', label: '1D Trajectory Splitting (one-to-many)' },
   { value: 'crossing', label: '1D Trajectory Crossing (intersection)' },
   { value: 'scaling', label: 'Scale variance divergence' },
 ]
 
-const MODELS = [
+const MODELS: { value: 'svfm' | 'node'; label: string }[] = [
   { value: 'svfm', label: 'SVFM (Stochastic Vector Field Mixture)' },
   { value: 'node', label: 'Deterministic Neural ODE (single VF)' },
 ]
 
-const SELECTIONS = [
+const SELECTIONS: { value: ComponentSelection; label: string }[] = [
   { value: 'pick-and-stick', label: 'Pick-and-stick (sample component at t₀)' },
-  { value: 'forward-filter', label: 'Forward filter (continuous dynamic switching)' },
+  { value: 'forward-filtering', label: 'Forward filter (continuous dynamic switching)' },
 ]
 
-const REGULARISERS = [
+const REGULARISERS: { value: Regulariser; label: string }[] = [
   { value: 'none', label: 'Standard NLL only' },
   { value: 'transport', label: 'Transport regulariser L_T' },
   { value: 'variance', label: 'Variance regulariser L_V' },
 ]
 
 export function SvfmExplorer() {
-  const [task, setTask] = useState<'splitting' | 'crossing' | 'scaling'>('splitting')
+  const tk = useTokens()
+  const [task, setTask] = useState<Task>('splitting')
   const [model, setModel] = useState<'svfm' | 'node'>('svfm')
   const [components, setComponents] = useState(2)
   const [selection, setSelection] = useState<ComponentSelection>('pick-and-stick')
-  const [regulariser, setRegulariser] = useState<'none' | 'transport' | 'variance'>('none')
+  const [regulariser, setRegulariser] = useState<Regulariser>('none')
   const [steps, setSteps] = useState(120)
-  const [timeIndex, setTimeIndex] = useState(0)
 
   const isMixture = model === 'svfm'
 
-  // Run SVFM simulation
-  const run: SvfmRun | null = useMemo(() => {
-    const s = stream(`svfm-demo-${task}-${model}-${components}`)
-    const dataset = odeFailureCase(s, { kind: task, n: 60 })
-    const runData = endpointTask(dataset)
-
-    const gen = svfmRun(runData, {
-      components: isMixture ? components : 1,
+  // Training takes about a second on omai, so it runs in the stage worker; the last run stays drawn (faded) meanwhile.
+  const input: SvfmInput = useMemo(
+    () => ({
+      task,
+      model,
+      components,
       selection,
-      losses: {
-        transport: regulariser === 'transport',
-        variance: regulariser === 'variance',
-      },
+      transport: regulariser === 'transport',
+      variance: regulariser === 'variance',
       steps,
-      learningRate: 0.01,
-      hidden: 32,
-      checkpoints: 10,
-    })
-
-    let last: SvfmRun | null = null
-    for (const snap of gen) {
-      last = snap
-    }
-    return last
-  }, [task, model, components, selection, regulariser, steps, isMixture])
-
-  const lastCheckpoint: SvfmCheckpoint | null = useMemo(() => {
-    if (!run || run.checkpoints.length === 0) return null
-    return run.checkpoints[run.checkpoints.length - 1]
-  }, [run])
+    }),
+    [task, model, components, selection, regulariser, steps],
+  )
+  const stages = useMemo(
+    () => [
+      contentStage<undefined, SvfmResult>({
+        name: 'training',
+        module: 'stochastic-vector-field-mixtures/svfm',
+        fn: 'trainSvfm',
+        input: () => input,
+      }),
+    ],
+    [input],
+  )
+  const job = useJob<SvfmResult>({ stages, inputs: [input] })
+  const run = useLastResult(job.phase === 'done' ? job.result : undefined) ?? null
+  const stale = run === null || JSON.stringify(run.input) !== JSON.stringify(input)
 
   const numFrames = run?.frameTimes.length ?? 1
-  const currentFrame = Math.min(timeIndex, Math.max(0, numFrames - 1))
+  const player = usePlayback(Math.max(1, numFrames), { fps: 10 })
+  const currentFrame = Math.min(player.frame, Math.max(0, numFrames - 1))
   const currentTime = run?.frameTimes[currentFrame] ?? 0
 
   // Trajectory paths over time
   const trajectories = useMemo(() => {
-    if (!run || !lastCheckpoint) return []
-    const P = run.shown.length
+    if (!run) return []
+    const P = run.targets.length
     const F = run.frameTimes.length
-    const S = run.stateDim
-    const paths = lastCheckpoint.paths
+    const S = 1
+    const paths = run.paths
 
     const list: { key: number; x: number[]; y: number[] }[] = []
     for (let p = 0; p < P; p++) {
@@ -109,45 +109,34 @@ export function SvfmExplorer() {
       list.push({ key: p, x: xs, y: ys })
     }
     return list
-  }, [run, lastCheckpoint])
+  }, [run])
 
   // Points at the current frame
   const currentPoints = useMemo(() => {
-    if (!run || !lastCheckpoint) return { x: [], y: [] }
-    const P = run.shown.length
-    const S = run.stateDim
-    const paths = lastCheckpoint.paths
-
+    if (!run) return { x: [], y: [] }
+    const P = run.targets.length
     const xs: number[] = []
     const ys: number[] = []
     for (let p = 0; p < P; p++) {
       xs.push(currentTime)
-      ys.push(paths[(currentFrame * P + p) * S])
+      ys.push(run.paths[currentFrame * P + p] ?? NaN)
     }
     return { x: xs, y: ys }
-  }, [run, lastCheckpoint, currentFrame, currentTime])
+  }, [run, currentFrame, currentTime])
 
   // Target points at final time
   const targetPoints = useMemo(() => {
     if (!run) return { x: [], y: [] }
-    const P = run.shown.length
-    const D = run.dim
-    const xs: number[] = []
-    const ys: number[] = []
-    for (let p = 0; p < P; p++) {
-      xs.push(1.0)
-      ys.push(run.targets[p * D])
-    }
-    return { x: xs, y: ys }
+    return { x: run.targets.map(() => 1), y: run.targets }
   }, [run])
 
-  // Component probability curves over time for the mean trajectory
+  // π_k(t) at the grid times, averaged over the points' mean paths
   const piCurves = useMemo(() => {
-    if (!run || !lastCheckpoint || !isMixture) return []
+    if (!run || run.components < 2) return []
     const K = run.components
-    const F = run.frameTimes.length
-    const P = run.shown.length
-    const pi = lastCheckpoint.weights
+    const F = run.gridTimes.length
+    const P = run.targets.length
+    const pi = run.weights
 
     const curves: { name: string; x: number[]; y: number[]; colorSlot: number }[] = []
     for (let k = 0; k < K; k++) {
@@ -156,9 +145,9 @@ export function SvfmExplorer() {
       for (let f = 0; f < F; f++) {
         let sum = 0
         for (let p = 0; p < P; p++) {
-          sum += pi[(f * P + p) * K + k]
+          sum += pi[(f * P + p) * K + k] ?? NaN
         }
-        xs.push(run.frameTimes[f])
+        xs.push(run.gridTimes[f] ?? NaN)
         ys.push(sum / P)
       }
       curves.push({
@@ -169,13 +158,7 @@ export function SvfmExplorer() {
       })
     }
     return curves
-  }, [run, lastCheckpoint, isMixture])
-
-  const flowX = useAxis({ label: 'Time t', range: [0, 1] })
-  const flowY = useAxis({ label: 'State x(t)', range: [-2.5, 2.5] })
-
-  const piX = useAxis({ label: 'Time t', range: [0, 1] })
-  const piY = useAxis({ label: isMixture ? 'Posterior weight πₖ(t)' : 'Training loss', range: [0, 1.2] })
+  }, [run])
 
   const lossCurve = useMemo(() => {
     if (!run) return { x: [0, 1], y: [0, 0] }
@@ -184,92 +167,140 @@ export function SvfmExplorer() {
     return { x: xs, y: arr }
   }, [run])
 
+  const buildFlow = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines(
+            trajectories.map((traj): Curve => ({
+              name: 'trajectories',
+              x: traj.x,
+              y: traj.y,
+              colour: tk.tab0,
+              width: 1,
+              opacity: stale ? 0.35 : 1,
+            })),
+          ),
+          points([
+            {
+              name: 'state at t',
+              x: currentPoints.x,
+              y: currentPoints.y,
+              colour: tk.tab1,
+              size: 5,
+              opacity: stale ? 0.35 : 0.9,
+            },
+            { name: 'targets', x: targetPoints.x, y: targetPoints.y, colour: tk.tab2, size: 4 },
+          ]),
+        ],
+        {
+          figure: fig,
+          title: 'Continuous flow trajectories h(t)',
+          x: { label: 'Time t', limits: [0, 1] },
+          y: { label: 'State x(t)', limits: [-2.5, 2.5] },
+        },
+      ),
+    [trajectories, currentPoints, targetPoints, stale, tk],
+  )
+  const buildWeights = useCallback(
+    (fig: Figure) => {
+      const slots = [tk.tab0, tk.tab1, tk.tab2, tk.tab3]
+      const mixture = run !== null && run.components > 1
+      return cartesian(
+        [
+          lines(
+            mixture
+              ? piCurves.map((c): Curve => ({ name: c.name, x: c.x, y: c.y, colour: slots[c.colorSlot] }))
+              : [{ name: 'loss', x: lossCurve.x, y: lossCurve.y, colour: tk.tab0 }],
+          ),
+        ],
+        {
+          figure: fig,
+          title: mixture ? 'Component posterior weights πₖ(t)' : 'Model loss',
+          x: { label: 'Time t', limits: [0, 1] },
+          y: { label: mixture ? 'Posterior weight πₖ(t)' : 'Training loss', limits: [0, 1.2] },
+        },
+      )
+    },
+    [run, piCurves, lossCurve, tk],
+  )
+
   return (
-    <Figure
+    <FigureFrame
       title="Stochastic Vector Field Mixtures (SVFM) Trajectory Modelling"
       purpose="Visualise multi-modal trajectory bifurcations, path crossings, and mixture component switching vs standard neural ODEs."
+      width="fill"
+      height="auto"
+      controls={
+        <div className="flex w-full flex-col gap-3">
+          <div className="flex flex-wrap items-end gap-3">
+            <Select label="ODE failure scenario" value={task} options={TASKS} onChange={setTask} />
+            <Select label="Architecture" value={model} options={MODELS} onChange={setModel} />
+          </div>
+          <div className="flex flex-wrap items-end gap-3">
+            <NumberField
+              label="Components K"
+              value={components}
+              onChange={setComponents}
+              min={2}
+              max={4}
+              integer
+              disabled={!isMixture}
+            />
+            <Select
+              label="Component selection"
+              value={selection}
+              options={SELECTIONS}
+              disabled={!isMixture}
+              onChange={setSelection}
+            />
+            <Select label="Path loss" value={regulariser} options={REGULARISERS} onChange={setRegulariser} />
+            <NumberField
+              label="Training steps"
+              value={steps}
+              onChange={setSteps}
+              min={10}
+              max={400}
+              integer
+              ladder={[60, 120, 200, 300]}
+            />
+          </div>
+          <div className="flex flex-col gap-1">
+            <span className="text-xs text-muted-foreground">Flow animation</span>
+            <Player
+              controller={player}
+              stamp={(f) =>
+                job.phase === 'running'
+                  ? `training… ${Math.round(100 * job.progress)}%`
+                  : `t = ${formatNumber(run?.frameTimes[f] ?? 0)}`
+              }
+            />
+          </div>
+        </div>
+      }
+      readouts={[
+        {
+          label: 'Loss',
+          value:
+            job.phase === 'error'
+              ? `failed: ${String(job.error)}`
+              : run && !stale && run.loss.length > 0
+                ? formatNumber(Number((run.loss[run.loss.length - 1] ?? NaN).toFixed(4)))
+                : 'training…',
+        },
+        { label: 'Components', value: isMixture ? components : 1 },
+        { label: 'Time t', value: formatNumber(Number(currentTime.toFixed(2))) },
+        { label: 'Solver steps', value: run ? run.gridTimes.length - 1 : '—' },
+      ]}
       caption={
         'Stochastic Vector Field Mixtures (SVFM; Twomey et al., 2020). Standard Neural ODEs are deterministic and cannot model trajectory splitting (bifurcations) or path crossing in 1D without violating Picard–Lindelöf uniqueness. SVFM parameterises a mixture of vector fields with learned switching probabilities π_k(t), allowing stochastic routing across multiple trajectories while preserving smoothness via transport and variance path regularisation.'
       }
+      playback={player}
     >
-      <ControlRow label="Problem & model">
-        <Select
-          label="ODE failure scenario"
-          value={task}
-          options={TASKS}
-          onChange={(v) => setTask(v as 'splitting' | 'crossing' | 'scaling')}
-        />
-        <Select label="Architecture" value={model} options={MODELS} onChange={(v) => setModel(v as any)} />
-      </ControlRow>
-
-      <ControlRow label="Mixture settings">
-        <Select
-          label="Components K"
-          value={String(components)}
-          options={[
-            { value: '2', label: '2 components' },
-            { value: '3', label: '3 components' },
-            { value: '4', label: '4 components' },
-          ]}
-          disabled={!isMixture}
-          onChange={(v) => setComponents(Number(v))}
-        />
-        <Select
-          label="Component selection"
-          value={selection}
-          options={SELECTIONS}
-          disabled={!isMixture}
-          onChange={(v) => setSelection(v as any)}
-        />
-        <Select
-          label="Path loss"
-          value={regulariser}
-          options={REGULARISERS}
-          onChange={(v) => setRegulariser(v as any)}
-        />
-        <Select
-          label="Training steps"
-          value={String(steps)}
-          options={[
-            { value: '60', label: '60 steps' },
-            { value: '120', label: '120 steps' },
-            { value: '200', label: '200 steps' },
-          ]}
-          onChange={(v) => setSteps(Number(v))}
-        />
-      </ControlRow>
-
-      <ControlRow label="Flow animation">
-        <Player count={Math.max(1, numFrames)} value={currentFrame} onChange={setTimeIndex} />
-      </ControlRow>
-
-      <Plots>
-        <Plot x={flowX} y={flowY} title="Continuous flow trajectories h(t)">
-          {trajectories.map((traj) => (
-            <Curve key={traj.key} x={traj.x} y={traj.y} slot={0} thin={true} />
-          ))}
-          <Points x={currentPoints.x} y={currentPoints.y} slot={1} size={5} />
-          <Points x={targetPoints.x} y={targetPoints.y} slot={2} size={4} />
-        </Plot>
-
-        <Plot x={piX} y={piY} title={isMixture ? 'Component posterior weights πₖ(t)' : 'Model loss'}>
-          {isMixture ? (
-            piCurves.map((c) => <Curve key={c.name} x={c.x} y={c.y} slot={c.colorSlot} />)
-          ) : (
-            <Curve x={lossCurve.x} y={lossCurve.y} slot={0} />
-          )}
-        </Plot>
-      </Plots>
-
-      <ControlRow label="Diagnostics">
-        <Readout
-          label="Loss"
-          value={run && run.loss.length > 0 ? formatNumber(Number(run.loss[run.loss.length - 1].toFixed(4))) : '—'}
-        />
-        <Readout label="Components" value={isMixture ? components : 1} />
-        <Readout label="Time t" value={formatNumber(Number(currentTime.toFixed(2)))} />
-        <Readout label="Solver steps" value={run ? run.gridTimes.length - 1 : '—'} />
-      </ControlRow>
-    </Figure>
+      <div className="grid gap-4 md:grid-cols-2">
+        <ResponsiveChart aspect={1.2} build={buildFlow} />
+        <ResponsiveChart aspect={1.2} build={buildWeights} />
+      </div>
+    </FigureFrame>
   )
 }

@@ -1,26 +1,253 @@
 ---
 title: 'Label aggregation methods'
 kind: concept
-summary: 'Methods that combine several annotators'' labels for each item: majority vote, the Dawid-Skene confusion-matrix model, GLAD, which adds item difficulty, MACE, which models spamming annotators, and ZenCrowd. They differ in what they assume about annotators and items.'
-tags: [weak-supervision, annotation]
-aliases: ['ZenCrowd', 'truth inference']
+summary: 'Label aggregation infers each item''s true class from several annotators'' labels without gold labels. Majority vote counts every label equally; the one-coin model (ZenCrowd), Dawid–Skene, MACE and GLAD weight each label by its annotator''s estimated reliability.'
+tags: [weak-supervision, crowdsourcing, annotation, latent-variable-models, em-algorithm, worked-example]
+aliases: ['ZenCrowd', 'truth inference', 'MACE', 'multi-annotator competence estimation', 'crowd label aggregation']
 requires: [dawid-skene-model]
-related: [learning-from-crowds]
-references: []
-status: stub
-updated: 2026-10-17
+related: [learning-from-crowds, annotator-aggregation, data-programming, label-model-estimation, item-response-theory, labelling-with-language-models]
+references: [dawid1979, demartini2012, hovy2013, whitehill2009, zheng2017, ustalov2024]
+status: draft
+updated: 2026-12-11
 ---
 
+import { AggregatorSweep } from './AggregatorSweep'
+
 <Definition>
-To be written.
+**Label aggregation**, also called **truth inference**, estimates the true class $t_i$ of each of $N$ items from the
+labels that several annotators give it, without any gold labels. **Majority vote** takes the most frequent label.
+**Model-based aggregators** fit a latent-class model of how each annotator responds to each true class,
+by <Gloss name="em-algorithm" />, and label each item by its posterior class probabilities. The models differ in how
+many parameters describe an annotator and in whether items differ in difficulty.
 </Definition>
 
 ## Intuition
 
+Majority vote gives every annotator the same say. A real crowd is mixed: some workers are careful, some click at random,
+some confuse two particular classes, and a few answer wrongly on purpose. If each annotator's error rates were known,
+Bayes' theorem would give the best decision for an item: weight each label by how much it says about the true class. The
+error rates are unknown, but agreement reveals them. An annotator who usually agrees with the consensus of the others is
+probably right, and one whose labels are unrelated to everyone else's is probably guessing. Each model-based aggregator
+turns this circular argument into a latent-variable model and fits it by EM: guess the true labels, score every
+annotator against them, reweight the labels, and repeat.
+
+The models form one family, ordered by how they describe an annotator. The <NoteLink to="dawid-skene-model" /> gives
+each annotator a full <NoteLink to="confusion-matrix">confusion matrix</NoteLink>. The one-coin model, the worker model
+of ZenCrowd, gives each annotator a single accuracy. <Gloss name="mace" /> splits each annotator's behaviour into
+copying the truth and spamming from a fixed habit. <Gloss name="glad" /> keeps one number per annotator and adds a
+difficulty for each item. Majority vote is the member with no parameters.
+
 ## Details
+
+### Setting
+
+Item $i \in \set{1, \dots, N}$ has an unknown true class $t_i \in \set{1, \dots, J}$ with prior $\pr(t_i = j) = p_j$.
+Annotator $k \in \set{1, \dots, K}$ labels some of the items. Its label for item $i$ is $l_{ik} \in \set{1, \dots, J}$,
+and $\Kcal_i$ is the set of annotators who labelled item $i$. Every model below assumes that, given $t_i$, different
+annotators' labels are independent. An annotator is then described by its response matrix
+$\pi^{(k)}_{jl} = \pr(l_{ik} = l \mid t_i = j)$, a $J \times J$ matrix whose rows sum to one. The models differ in how
+they parametrise that matrix.
+
+### Majority vote
+
+Majority vote labels item $i$ with $\hat{t}_i = \argmax_j \sum_{k \in \Kcal_i}\indicator[l_{ik} = j]$, breaking ties at
+random. It needs no fitting and no assumptions about individual annotators. It is the Bayes decision only when every
+annotator is equally reliable and errs evenly over the wrong classes.
+
+### One-coin model (ZenCrowd)
+
+Annotator $k$ is right with probability $a_k \in [0, 1]$, and its errors are spread evenly over the other $J - 1$
+classes:
+
+$$
+\pi^{(k)}_{jj} = a_k, \qquad \pi^{(k)}_{jl} = \frac{1 - a_k}{J - 1} \quad (l \neq j).
+$$
+
+ZenCrowd uses this worker model and fits it by EM <Cite id="demartini2012" />; the survey of Zheng et al. classes it as
+a "worker probability" model <Cite id="zheng2017" />. With $\hat{T}_{ij} = \pr(t_i = j \mid \text{all labels})$ the
+posterior from the E-step and $n_k$ the number of items annotator $k$ labelled, the M-step sets $a_k$ to the
+posterior-weighted share of its labels that match the item's class, $a_k = \frac{1}{n_k}\sum_{i} \hat{T}_{i, l_{ik}}$.
+One parameter per annotator is cheap to estimate. The model cannot represent an annotator who confuses two particular
+classes.
+
+### Dawid–Skene
+
+The full model leaves every entry of $\pi^{(k)}$ free, which is $J(J - 1)$ parameters per annotator, and fits them by
+EM <Cite id="dawid1979" />. It is the only member that represents systematic confusions, such as an annotator who calls
+every neutral review positive, or an adversary who always answers the next class.
+The <NoteLink to="dawid-skene-model" /> derives its EM.
+
+### MACE
+
+MACE (Multi-Annotator Competence Estimation) models an annotator who sometimes works and sometimes
+spams <Cite id="hovy2013" />. On each item, annotator $k$ spams with probability $1 - \theta_k$. When it does not spam
+it copies the true label. When it spams it draws a label from its own distribution
+$\xivec_k = (\xi_{k1}, \dots, \xi_{kJ})$, whatever the true class. The response matrix is therefore
+
+$$
+\pi^{(k)}_{jl} = \theta_k\,\indicator[l = j] + (1 - \theta_k)\,\xi_{kl},
+$$
+
+the same spamming row in every row, plus the trustworthiness $\theta_k \in [0, 1]$ on the diagonal. An annotator has $J$
+free parameters: $\theta_k$ and the $J - 1$ free entries of $\xivec_k$. The true classes have a uniform prior. The habit
+$\xivec_k$ decides what a label is worth. A spammer who almost always answers class 1 gives a label 1 that says almost
+nothing, but if $\theta_k > 0$ its rare other labels are strong evidence. Hovy et al. fit MACE by EM and by variational
+Bayes with a Beta prior on $\theta_k$ and a Dirichlet prior on $\xivec_k$. A Beta(0.5, 0.5) prior, which favours
+annotators who either try or do not, improved the agreement between the estimated and the true trustworthiness at no
+cost in accuracy <Cite id="hovy2013" />.
+
+<Derivation title="EM for MACE">
+Write $c_{ik} = \indicator[\text{annotator } k \text{ copied on item } i]$, so $S_{ik} = 1 - c_{ik}$ is the spam
+indicator. The complete data are the labels, the true classes and the copy indicators.
+
+**E-step.** Under the current $\theta_k$ and $\xivec_k$, the posterior over item $i$'s class follows from Bayes' theorem
+with the uniform prior:
+
+$$
+\hat{T}_{ij} \propto \prod_{k \in \Kcal_i}\LB\theta_k\indicator[l_{ik} = j] + (1 - \theta_k)\xi_{k, l_{ik}}\RB, \qquad \sum_{j=1}^{J}\hat{T}_{ij} = 1.
+$$
+
+A label that differs from the true class must be spam. A label equal to the true class $j$ is a copy with probability
+$\theta_k / (\theta_k + (1 - \theta_k)\xi_{kj})$, by Bayes' theorem on the two ways to produce it. Averaging over the
+posterior class, the expected copy indicator is
+
+$$
+\hat{c}_{ik} = \hat{T}_{i, l_{ik}}\,\frac{\theta_k}{\theta_k + (1 - \theta_k)\xi_{k, l_{ik}}}.
+$$
+
+**M-step.** The complete-data log-likelihood is a Bernoulli term in $\theta_k$ for each copy indicator and a categorical
+term in $\xivec_k$ for each spam label. Maximising its expectation gives expected proportions:
+
+$$
+\theta_k = \frac{1}{n_k}\sum_{i : k \in \Kcal_i}\hat{c}_{ik}, \qquad
+\xi_{kl} = \frac{\sum_{i : l_{ik} = l}(1 - \hat{c}_{ik})}{\sum_{i : k \in \Kcal_i}(1 - \hat{c}_{ik})}.
+$$
+
+Adding a pseudo-count to each count gives the MAP estimate under Beta and Dirichlet priors.
+</Derivation>
+
+### GLAD
+
+GLAD (Generative model of Labels, Abilities and Difficulties) gives each annotator an ability $\eta_k \in \reals$ and
+each item an easiness $\kappa_i > 0$ <Cite id="whitehill2009" />. The probability of a correct label is
+
+$$
+\pr(l_{ik} = t_i) = \sigma(\eta_k\kappa_i) = \frac{1}{1 + e^{-\eta_k\kappa_i}},
+$$
+
+and for more than two classes the usual extension spreads errors evenly over the other classes. On a hard item
+($\kappa_i \to 0$) every annotator approaches a coin flip, and an annotator with $\eta_k < 0$ is adversarial. The item
+parameters let GLAD excuse an error on an item that every annotator found hard, so such errors lower the ability
+estimates less than errors on easy items. The M-step has no closed form and takes gradient steps on $\eta$ and $\kappa$.
+The model has $K + N$ parameters. <NoteLink to="learning-from-crowds" /> gives its binary form beside the
+classifier-based model of Raykar et al.
+
+### The posterior is a weighted vote
+
+Every model labels an item by its posterior under the fitted parameters. For two classes, labelled 0 and 1, Bayes'
+theorem and conditional independence give
+
+$$
+\begin{aligned}
+\log\frac{\pr(t_i = 1 \mid \text{labels})}{\pr(t_i = 0 \mid \text{labels})} &= \log\frac{p_1}{p_0} + \sum_{k \in \Kcal_i} w_k(l_{ik}), \\
+w_k(l) &= \log\frac{\pi^{(k)}_{1l}}{\pi^{(k)}_{0l}}.
+\end{aligned}
+$$
+
+Each label adds a weight, and the models differ in which weights they allow. Write $\alpha_k = \pi^{(k)}_{11}$ for
+annotator $k$'s sensitivity and $\beta_k = \pi^{(k)}_{00}$ for its specificity.
+
+| Model | Weight of a label 1 | Weight of a label 0 | Parameters per annotator, $J$ classes |
+| --- | --- | --- | --- |
+| Majority vote | $+1$ | $-1$ | 0 |
+| One-coin (ZenCrowd) | $\log\frac{a_k}{1 - a_k}$ | $-\log\frac{a_k}{1 - a_k}$ | 1 |
+| GLAD | $\eta_k\kappa_i$ | $-\eta_k\kappa_i$ | 1, plus 1 per item |
+| MACE | $\log\frac{\alpha_k}{1 - \beta_k}$ with $\alpha_k + \beta_k = 1 + \theta_k$ | $\log\frac{1 - \alpha_k}{\beta_k}$ | $J$ |
+| Dawid–Skene | $\log\frac{\alpha_k}{1 - \beta_k}$ | $\log\frac{1 - \alpha_k}{\beta_k}$ | $J(J - 1)$ |
+
+Two facts follow from the table. For two classes, MACE has sensitivity $\alpha_k = \theta_k + (1 - \theta_k)\xi_{k1}$
+and specificity $\beta_k = \theta_k + (1 - \theta_k)\xi_{k0}$, so it is the two-coin model restricted to annotators no
+worse than chance ($\alpha_k + \beta_k \geq 1$). The two models part company at three or more classes, where MACE has
+$J$ parameters per annotator and Dawid–Skene $J(J - 1)$. GLAD's easiness multiplies every weight on an item, so under a
+uniform prior it changes how confident the posterior is, not which class wins. GLAD changes labels only through the
+abilities it estimates.
 
 ## Worked example
 
+Four annotators label one binary item: A says 0, and B, C and D say 1. The classes are balanced, so the prior term is
+zero. Suppose EM on the rest of the data has estimated the annotators as follows. A is right 90% of the time. B and C
+are right 65% of the time on both classes. D says 1 on 90% of positive items and on 60% of negative ones, so
+$\alpha_D = 0.9$ and $\beta_D = 0.4$, and D's balanced accuracy is $(0.9 + 0.4)/2 = 0.65$, the same as B's and C's.
+
+1. **Majority vote.** Three labels of 1 against one of 0, so $\hat{t} = 1$.
+2. **One-coin.** On balanced classes, D's single accuracy is its balanced accuracy, 0.65. A's label 0 adds
+   $-\log(0.9/0.1) = -2.20$. Each label 1 from B, C and D adds $\log(0.65/0.35) = 0.62$. The log-odds are
+   $-2.20 + 3 \times 0.62 = -0.34$, so $\pr(t = 1) = \sigma(-0.34) = 0.42$ and $\hat{t} = 0$. One reliable annotator
+   outweighs three mediocre ones.
+3. **Dawid–Skene.** D's label 1 adds $\log(\alpha_D/(1 - \beta_D)) = \log(0.9/0.6) = 0.41$ instead of 0.62, because D
+   says 1 most of the time whatever the truth. The log-odds are $-2.20 + 2 \times 0.62 + 0.41 = -0.55$, so
+   $\pr(t = 1) = 0.37$. A label 0 from D would have added $\log(0.1/0.4) = -1.39$: D's rare label is the informative
+   one.
+4. **MACE.** D's two-coin parameters correspond to $\theta_D = \alpha_D + \beta_D - 1 = 0.3$ and
+   $\xi_{D1} = 0.6/0.7 = 0.86$: D copies the truth on 30% of items and, when spamming, answers 1 with probability 0.86.
+   Check: $\theta_D + (1 - \theta_D)\xi_{D1} = 0.3 + 0.7 \times 0.86 = 0.9 = \alpha_D$. The weights, and so the
+   posterior of 0.37, equal those of Dawid–Skene.
+5. **GLAD.** Take each ability equal to the one-coin log-odds, so that at $\kappa = 1$ GLAD reproduces the one-coin
+   posterior of 0.42. If the annotators' disagreement leads GLAD to estimate the item's easiness at $\kappa = 0.25$,
+   every weight shrinks by a factor of 4. The log-odds become $-0.34/4 = -0.085$ and $\pr(t = 1) = 0.48$. The label
+   stays 0, but GLAD reports the item as close to a coin flip.
+
+## Comparison on simulated crowds
+
+The figure draws crowds from a generator of honest workers, spammers and adversaries, and runs the five aggregators on
+them without gold labels. Three regularities hold across settings. Every model-based aggregator beats majority vote once
+spammers are common, because a spammer's labels receive weights near zero. Adversaries who answer the next class are a
+systematic confusion, so only Dawid–Skene's full matrices learn to read them, and it pulls ahead of the models that
+spread errors evenly. With one label per item there is no agreement to measure: the one-coin model, Dawid–Skene and MACE
+reproduce majority vote, and GLAD does worse.
+
+<AggregatorSweep />
+
+## In practice
+
+Zheng et al. compared 17 truth-inference methods on five real crowdsourcing datasets <Cite id="zheng2017" />. Methods
+with confusion matrices, Dawid–Skene and its Bayesian variants, generally beat methods with a single worker probability,
+such as ZenCrowd and GLAD, because a confusion matrix is more expressive. Modelling item difficulty did not improve
+quality and made GLAD slow to converge. With about 20 or more answers per item, majority vote gave reasonable results.
+Their recommendation for a method that is simple and robust was Dawid–Skene. Hovy et al. report that MACE matches more
+complex systems on Mechanical Turk data and stays accurate under adversarial conditions; keeping only items whose
+posterior has low entropy trades coverage for accuracy <Cite id="hovy2013" />.
+
+Libraries such as Crowd-Kit implement majority vote, one-coin and full Dawid–Skene, GLAD and MACE behind one interface
+<Cite id="ustalov2024" />. A few control items with known answers anchor the estimates and fix the naming of the
+classes. The same models aggregate the outputs of several prompted <Gloss name="language-model">language models</Gloss>
+(<NoteLink to="labelling-with-language-models" />). When sources may abstain and are numerous, as
+<Gloss name="labelling-function">labelling functions</Gloss> are, agreement-based label
+models take over (<NoteLink to="label-model-estimation" />). Where annotators disagree because the item is
+ambiguous rather than because some are careless, a single aggregated label discards information;
+<NoteLink to="annotator-aggregation" /> covers training on soft labels instead.
+
 ## Assumptions
 
+- **Conditional independence.** Given the true class, annotators err independently. Annotators who copy each other or
+  share a misconception are counted as independent evidence.
+- **A fixed annotator.** An annotator's response matrix is the same on every item. GLAD relaxes this through item
+  easiness; the other models do not.
+- **Better than chance on average.** The likelihood is unchanged when the class names are permuted together with every
+  response matrix. Starting EM from majority vote selects the solution in which most annotators are better than chance.
+- **One true class per item.** Every item has a single correct label, so all disagreement is annotator error.
+
 ## Pitfalls
+
+- **Adversaries and label switching.** When adversaries are as many as honest workers, the permuted solution fits as
+  well as the true one, and EM can settle on it. In the figure every model then labels most items wrongly. Control items
+  with known answers prevent this.
+- **One label per item.** An aggregator learns reliability from agreement between annotators on shared items. With one
+  label per item there is nothing to compare, and every model reduces to majority vote or
+  degrades. <NoteLink to="learning-from-crowds" /> compares each annotator with a classifier on the item features
+  instead.
+- **Too many parameters.** A full confusion matrix for an annotator with ten labels is mostly noise. Pseudo-counts (a
+  Dirichlet prior), the one-coin model or MACE keep the estimates stable.
+- **Flattering simulations.** A simulated crowd favours the aggregator whose assumptions match the simulator. The
+  figure's honest workers have Dirichlet-distributed confusion matrices, which suits Dawid–Skene; real crowds need a
+  held-out set of gold items to compare aggregators.

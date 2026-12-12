@@ -2,27 +2,226 @@
 title: 'Probabilistic boosting'
 kind: technique
 summary: 'Probabilistic boosting predicts a whole distribution instead of a point. NGBoost fits one tree per distribution parameter each round, along the natural gradient of a proper scoring rule; distributional and quantile objectives also give intervals.'
-tags: [boosting, uncertainty, probabilistic]
+tags: [boosting, uncertainty, probabilistic, worked-example]
 aliases: ['NGBoost', 'natural gradient boosting', 'distributional gradient boosting']
 requires: [gradient-boosting, heteroscedastic-regression]
-related: [quantile-regression-forests-and-gradient-boosting, generalised-additive-models-for-location-scale-and-shape, log-loss-and-brier-score]
-references: []
-status: stub
-updated: 2026-10-17
+related: [quantile-regression-forests-and-gradient-boosting, generalised-additive-models-for-location-scale-and-shape, log-loss-and-brier-score, proper-scoring-rule, natural-policy-gradient, conformalised-quantile-regression, continuous-ranked-probability-score-and-interval-scores]
+references: [duan2020ngboost, amari1998, gneiting2007, friedman2001, marz2019, sprangers2021, rigby2005]
+status: draft
+updated: 2026-12-05
 ---
 
+import { NaturalGradientBoosting } from './NaturalGradientBoosting'
+
 <Definition>
-To be written.
+**Probabilistic boosting** fits a model that returns a predictive distribution $P_{\thetavec(\xvec)}(y)$ for each input
+$\xvec$, with the distribution's $p$ parameters $\thetavec(\xvec) \in \reals^p$ built by
+<NoteLink to="gradient-boosting">gradient boosting</NoteLink>. **NGBoost** (natural gradient boosting) starts every row
+at the best single distribution, and in each round fits one <NoteLink to="decision-tree">regression tree</NoteLink> per
+parameter to the **natural gradient** $\Ical(\thetavec)^{-1}\nabla_{\thetavec} S(\thetavec, y)$ of a proper scoring rule
+$S$, where $\Ical$ is the Fisher information. The trees' outputs are scaled by one line-searched factor and a
+<Gloss name="learning-rate">learning rate</Gloss> and subtracted from the parameters <Cite id="duan2020ngboost" />.
 </Definition>
 
 ## Problem
 
+A gradient-boosted regressor with squared error predicts a conditional mean $\mu(\xvec)$ and nothing else. Reading it as
+a normal distribution means assuming one noise variance for every input. When the noise changes with $\xvec$, as in
+<NoteLink to="heteroscedastic-regression">heteroscedastic regression</NoteLink>, that reading gives intervals that are
+too wide where the data are quiet and too narrow where they are noisy. Decisions that depend on risk, such as stock to
+hold against a demand forecast or a clinical threshold, need the spread as well as the centre.
+
+Three routes give boosted trees a spread.
+- **Quantile boosting** fits one model per quantile level with the pinball loss
+  (<NoteLink to="quantile-regression-forests-and-gradient-boosting">quantile regression forests and gradient
+  boosting</NoteLink>). Two levels, such as 0.05 and 0.95, give a 90% interval with no distributional assumption, but
+  the separately fitted quantiles can cross and give no density.
+- **Distributional boosting** chooses a parametric family and boosts every parameter by its gradient of the negative
+  log-likelihood. This is the boosted form of <NoteLink to="generalised-additive-models-for-location-scale-and-shape">
+  GAMLSS</NoteLink>, whose models give each of location, scale and shape its own regression <Cite id="rigby2005" />.
+  XGBoostLSS implements it on <Gloss name="xgboost" /> with second-order steps <Cite id="marz2019" />.
+- **NGBoost** keeps the parametric family and replaces the ordinary gradient by the natural gradient
+  <Cite id="duan2020ngboost" />.
+
+The parameters live on different scales, and that is where ordinary gradients go wrong. For a normal distribution with
+mean $\mu$ and log standard deviation $s = \log\sigma$, the gradient of the negative log-likelihood with respect to
+$\mu$ is the residual divided by $\sigma^2$. Rows with a small current $\sigma$ get large gradients, rows with a large
+$\sigma$ tiny ones, and a tree that fits all rows at once, with one step size per round, serves neither well. The
+NGBoost authors observe that rows which happen to start near the initial mean have their variances shrunk quickly while
+the means of the other rows lag <Cite id="duan2020ngboost" />.
+
 ## Mechanism
+
+### Scoring rules and parameters
+
+The model predicts $\thetavec_i = \thetavec(\xvec_i)$ for each row $i = 1, \dots, n$. A **scoring rule**
+$S(\thetavec, y)$ assigns a loss to the forecast $P_{\thetavec}$ when $y$ is observed. It is **proper** when the true
+distribution $Q$ of $y$ minimises the expected score: $\expect_{y \sim Q} S(Q, y) \le \expect_{y \sim Q} S(P, y)$ for
+every $P$ <Cite id="gneiting2007" />. Minimising a proper score therefore rewards calibrated and sharp forecasts (see
+<NoteLink to="proper-scoring-rule">proper scoring rules</NoteLink>). NGBoost uses the **log score**
+$S(\thetavec, y) = -\log P_{\thetavec}(y)$, the negative log-likelihood, or the
+<NoteLink to="continuous-ranked-probability-score-and-interval-scores">continuous ranked probability score</NoteLink>.
+
+For the normal family with $\thetavec = (\mu, s)$ and $\sigma = e^s$, the log score up to the constant
+$\frac{1}{2}\log 2\pi$ is
+
+$$
+S(\mu, s, y) = s + \frac{(y - \mu)^2}{2e^{2s}}.
+$$
+
+Writing $r = y - \mu$ for the residual, its gradient is
+
+$$
+\frac{\partial S}{\partial \mu} = -\frac{r}{\sigma^2}, \qquad \frac{\partial S}{\partial s} = 1 - \frac{r^2}{\sigma^2}.
+$$
+
+The log parameterisation keeps $\sigma$ positive whatever a tree adds to $s$.
+
+### The natural gradient
+
+The ordinary gradient is the steepest direction when a step $\dvec$ is measured by its Euclidean length $\norm{\dvec}$.
+That length depends on the parameterisation: a step of 0.1 in $\mu$ changes the distribution a lot when $\sigma = 0.1$
+and hardly at all when $\sigma = 10$. The **natural gradient** measures a step by how much it changes the distribution,
+through the <Gloss name="kl">Kullback-Leibler divergence</Gloss> <Cite id="amari1998" />. For a small step,
+
+$$
+\KL\paren{P_{\thetavec} \,\|\, P_{\thetavec + \dvec}} \approx \frac{1}{2}\dvec\transpose\Ical(\thetavec)\dvec,
+\qquad
+\Ical(\thetavec) = \expect_{y \sim P_{\thetavec}}\brack{\nabla_{\thetavec} S \, \nabla_{\thetavec} S\transpose},
+$$
+
+where $\Ical$ is the <Gloss name="fisher-information" /> matrix, $p \times p$ and positive definite for an identifiable
+family. The steepest descent direction at fixed divergence solves
+
+$$
+\min_{\dvec}\; \gvec\transpose\dvec \quad \text{subject to} \quad \frac{1}{2}\dvec\transpose\Ical\dvec = \epsilon,
+$$
+
+with $\gvec = \nabla_{\thetavec} S$. Setting the gradient of the Lagrangian
+$\gvec\transpose\dvec + \lambda(\frac{1}{2}\dvec\transpose\Ical\dvec - \epsilon)$ to zero gives
+$\gvec + \lambda\Ical\dvec = \zeros$, so $\dvec = -\lambda^{-1}\Ical^{-1}\gvec$. The natural gradient is
+$\tilde\gvec = \Ical^{-1}\gvec$. A step along it changes the distribution by the same amount whatever the
+parameterisation. Natural gradients appear in <Gloss name="rl">reinforcement learning</Gloss> as the
+<NoteLink to="natural-policy-gradient">natural policy gradient</NoteLink> for the same reason.
+
+For the normal family in $(\mu, s)$ the Fisher information is diagonal,
+
+$$
+\Ical(\mu, s) = \begin{pmatrix} 1/\sigma^2 & 0 \\ 0 & 2 \end{pmatrix},
+\qquad
+\tilde\gvec = \paren{-r,\; \frac{1}{2}\paren{1 - \frac{r^2}{\sigma^2}}}.
+$$
+
+The natural gradient for $\mu$ is minus the residual, whatever $\sigma$ is. Every row's mean is pulled towards its
+target at the same rate, as in squared-error boosting, and the scale parameter gets its own well-scaled correction.
+
+<Derivation title="Fisher information of the normal family in (μ, log σ)">
+Write $z = (y - \mu)/\sigma$, which is standard normal when $y \sim \Ncal(\mu, \sigma^2)$. The two components of the
+score gradient are $\partial S/\partial\mu = -z/\sigma$ and $\partial S/\partial s = 1 - z^2$. Their expected products
+use $\expect z = \expect z^3 = 0$, $\expect z^2 = 1$ and $\expect z^4 = 3$:
+
+- $\expect\brack{z^2/\sigma^2} = 1/\sigma^2$;
+- $\expect\brack{(1 - z^2)^2} = 1 - 2\expect z^2 + \expect z^4 = 1 - 2 + 3 = 2$;
+- $\expect\brack{-(z/\sigma)(1 - z^2)} = -(\expect z - \expect z^3)/\sigma = 0$.
+
+So $\Ical = \diag(1/\sigma^2, 2)$. The same calculation in $(\mu, \sigma)$ gives $\diag(1/\sigma^2, 2/\sigma^2)$: the
+Fisher information changes with the parameterisation exactly so that the natural gradient step does not.
+</Derivation>
+
+### The boosting loop
+
+NGBoost has three parts chosen in advance: a base learner (usually a regression tree of depth 3), a parametric family
+and a proper scoring rule <Cite id="duan2020ngboost" />.
+
+1. Initialise every row at the marginal fit $\thetavec^{(0)} = \argmin_{\thetavec} \sum_i S(\thetavec, y_i)$. For the
+   normal family this is the mean of $y$ and the log of its standard deviation.
+2. In round $m$, compute each row's natural gradient
+   $\tilde\gvec_i^{(m)} = \Ical(\thetavec_i)^{-1}\nabla S(\thetavec_i, y_i)$.
+3. Fit one regression tree per parameter, $f_1^{(m)}, \dots, f_p^{(m)}$, by least squares to the matching component of
+   the natural gradients.
+4. Choose one scale $\rho^{(m)}$ for all parameters by a <NoteLink to="line-search">line search</NoteLink> on the total
+   score. The paper halves $\rho$ from 1 until the score falls.
+5. Update $\thetavec_i \leftarrow \thetavec_i - \eta\,\rho^{(m)} f^{(m)}(\xvec_i)$ with a learning rate $\eta$,
+   typically 0.01 to 0.1.
+
+A new input's parameters are $\thetavec(\xvec) = \thetavec^{(0)} - \eta\sum_m \rho^{(m)} f^{(m)}(\xvec)$, and the
+prediction is the distribution $P_{\thetavec(\xvec)}$. Fixing $\sigma$ and using the log score recovers squared-error
+boosting, apart from the leaf-wise line search.
+
+Only one $\rho$ is shared by all parameters and leaves, because the parameters are fitted jointly. The natural gradient
+makes that tolerable: it scales every row and every parameter to comparable units before the trees see them. NGBoost's
+authors report that switching to ordinary gradients, or to multiparameter boosting without the natural gradient, loses
+much of the accuracy in negative log-likelihood on their benchmark datasets <Cite id="duan2020ngboost" />.
+
+<NaturalGradientBoosting />
 
 ## Worked example
 
+Three rows each have target $y = 2$ and current mean $\mu = 0$, so every residual is $r = 2$. Their current standard
+deviations are $\sigma = 0.5$, $1$ and $2$, that is $s = -0.693$, $0$ and $0.693$.
+
+- **Ordinary gradients.** $\partial S/\partial\mu = -r/\sigma^2$ gives $-8$, $-2$ and $-0.5$.
+  $\partial S/\partial s = 1 - r^2/\sigma^2$ gives $1 - 16 = -15$, $1 - 4 = -3$ and $1 - 1 = 0$.
+- **Natural gradients.** Multiplying the $\mu$ component by $\sigma^2$ gives $-2$ for all three rows. Halving the $s$
+  component gives $-7.5$, $-1.5$ and $0$.
+
+A step of $\eta = 0.1$ along the ordinary gradient moves the three means by $0.8$, $0.2$ and $0.05$: the row with the
+smallest $\sigma$ moves sixteen times as far as the row with the largest, although all three are equally far from their
+targets. Along the natural gradient every mean moves by $0.2$. The scale components differ for a reason: the row with
+$\sigma = 0.5$ is $4\sigma$ from its target, so its $\sigma$ should grow, and its $s$ rises by $0.75$; the row with
+$\sigma = 2$ is $1\sigma$ away, already the most likely distance under the normal, and its $s$ stays put.
+
+The log score before the step is $s + r^2/(2\sigma^2)$: $-0.693 + 8 = 7.31$, $0 + 2 = 2$ and $0.693 + 0.5 = 1.19$. After
+the natural step the first row has $\mu = 0.2$ and $s = 0.057$, so $\sigma = 1.059$, and its score falls to
+$0.057 + 1.8^2/(2 \cdot 1.121) = 1.50$. The ordinary step moves the first row to $\mu = 0.8$ and $s = 0.807$,
+$\sigma = 2.24$, a score of $0.807 + 1.2^2/(2 \cdot 5.02) = 0.95$, but the same step leaves the third row almost
+untouched at $\mu = 0.05$. In a tree, the three rows may share a leaf, and the leaf moves them together by the mean of
+their gradients. Ordinary gradients let the first row dominate that mean, $(-8 - 2 - 0.5)/3 = -3.5$ for $\mu$; natural
+gradients weigh the three residuals equally.
+
+In the figure, 300 funnel-shaped rows have noise standard deviation $0.15 + 0.35x$ on $x \in [0, 5]$. With 80 rounds,
+$\eta = 0.05$, depth-3 trees and at least 20 rows per leaf, NGBoost reaches a test negative log-likelihood of 0.40 per
+row (seed 1), against 0.45 with ordinary gradients and 0.33 for the true distribution. At $x = 4.5$ the natural gradient
+fit has mean $-1.57$ and $\sigma = 1.29$, while the ordinary gradient fit is still at mean $-0.91$; the true values are
+$-1.96$ and $1.72$. The 90% intervals cover 88% of 2000 test rows with natural gradients and 87% with ordinary ones;
+quantile boosting at levels 0.05 and 0.95 covers 89%.
+
 ## Cost
+
+Each round fits $p$ trees instead of one, so training costs $p$ times a gradient-boosting run of the same length on the
+same rows. Each row needs the Fisher information and its inverse, a $p \times p$ solve. Most families have one to
+three parameters and a closed-form Fisher information, so this cost is negligible <Cite id="duan2020ngboost" />. The
+line search evaluates the total score a few times per round. Prediction costs $p$ tree ensembles. The published
+experiments use learning rate 0.01 and choose the number of rounds on a validation set, so runs are long.
 
 ## Trade-offs
 
+- **Against quantile boosting.** NGBoost gives a full density, so any interval, the probability of exceeding a
+  threshold, and the log score are available from one model. Its intervals are only as good as the chosen family: a
+  normal model of skewed or heavy-tailed noise is miscalibrated in the tails. Quantile boosting assumes no family but
+  needs one model per level, and its quantiles can cross.
+- **Against distributional boosting with second-order steps.** XGBoostLSS and similar tools use per-parameter Newton
+  steps inside a fast library and scale to large data <Cite id="marz2019" />. NGBoost's natural gradient fixes the
+  relative scaling of parameters and rows in a way that does not depend on parameterisation, at the cost of an
+  implementation outside the fast histogram libraries.
+- **Against a variance from the ensemble.** Probabilistic gradient boosting machines treat each leaf value as a random
+  variable and read a mean and variance per row from one ensemble, which keeps the speed of a single model
+  <Cite id="sprangers2021" />.
+- **Coverage guarantees.** None of these methods guarantees coverage on new data. Calibrating a fitted model's intervals
+  on held-out rows with <NoteLink to="conformalised-quantile-regression">conformalised quantile regression</NoteLink>
+  adds a finite-sample guarantee.
+
 ## Pitfalls
+
+- **Overfitting the scale.** The log score rewards shrinking $\sigma$ on training rows that the mean already fits. With
+  small leaves or many rounds the fitted $\sigma$ collapses and the test log score rises steeply. In the figure, at most
+  one row per leaf and 300 rounds give a test score several times worse than the best round.
+  <NoteLink to="early-stopping">Early stopping</NoteLink> on a validation score and a minimum leaf size are needed.
+- **Wrong family.** The predictive distribution has the family's shape everywhere. Check calibration with a
+  <Gloss name="probability-integral-transform">probability integral transform</Gloss> histogram or coverage of several
+  interval levels, and switch to a heavier-tailed or skewed family when they fail.
+- **Ordinary gradients with a log score.** Without the Fisher scaling, the line search must shrink $\rho$ to protect the
+  rows with small $\sigma$, and the other rows barely move. The symptom is a mean that lags the data where the noise is
+  large, as in the figure.
+- **Reading $\sigma$ as model uncertainty.** The predicted $\sigma(\xvec)$ estimates the noise of $y$ given $\xvec$, the
+  aleatoric part. It does not grow away from the training data, because trees predict constants beyond the data's range.

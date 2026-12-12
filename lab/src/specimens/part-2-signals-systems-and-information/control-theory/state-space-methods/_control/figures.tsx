@@ -1,14 +1,30 @@
-import { ackermann, lqr } from 'aifn-compute/dynamics/control'
-import { poles, respond, stateSpace } from 'aifn-compute/systems'
-import { imagPart, realPart, toFlat, toRows, type Tensor } from 'aifn-compute/foundation/tensor'
-import { useMemo } from 'react'
-import { Player, usePlayhead } from 'aifn-render/controls'
-import { Dashboard, DashboardCell, DashboardRow, Figure } from 'aifn-render/layout'
-import { row, slider, useFigureState } from 'aifn-render/state'
-import { Annotation, Curve, Handle, Plot, Plots, Points, Readout, formatNumber, useAxis } from 'aifn-render/viz'
+/**
+ * State feedback on the linearised cart-pole and the double integrator: omai-engine's `control.lqr` (gain K, Riccati
+ * solution S and closed-loop poles) and `control.acker`, and the closed loop ẋ = (A − BK)x simulated exactly by
+ * `initial(ss(A − BK, B, C, 0), x0)` with the force u = −Kx read from the states.
+ */
+import { control } from 'omai-engine/dynamics'
+import { initial, poles, ss } from 'omai-engine/systems'
+import { add, matmul, mul, sub, toArray, toFlat, transpose, type TensorLike } from 'omai-engine/tensor'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points, referenceLines } from 'omai-render/charts'
+import { extentOf, type Figure, padRange } from 'omai-render/figure'
+import {
+  ControlPanel,
+  DraggableLine,
+  DraggablePoints,
+  FigureFrame,
+  inBox,
+  NumberField,
+  Player,
+  ResponsiveChart,
+  usePlayback,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { useHeldRange } from '@lab/kit/plot/data'
 
-const flat = (t: Tensor) => toFlat(t)
-const column = (m: Tensor, j: number) => toRows(m).map((r) => r[j])
 const fmt = (v: number) => formatNumber(v)
 
 /** Several traces as one NaN-separated line: the whole run drawn faintly behind the part played so far. */
@@ -16,30 +32,49 @@ function ghost(t: readonly number[], ys: readonly (readonly number[])[]): { x: n
   const x: number[] = []
   const y: number[] = []
   for (const v of ys) {
-    x.push(...t, NaN)
-    y.push(...v, NaN)
+    x.push(...t, Number.NaN)
+    y.push(...v, Number.NaN)
   }
   return { x, y }
 }
 
-const timeLabel = (t: readonly number[]) => (i: number) => `t = ${(t[i] ?? 0).toFixed(2)} s`
+const times = (dt: number, tEnd: number) => Array.from({ length: Math.round(tEnd / dt) + 1 }, (_, i) => i * dt)
+
+/** The closed loop ẋ = (A − BK)x from x0, sampled at the times: states (rows), outputs (rows) and the force u = −Kx. */
+function closedLoop(a: TensorLike, b: TensorLike, c: number[][], K: readonly number[], x0: number[], t: number[]) {
+  const acl = sub(a, matmul(b, [K.slice()]))
+  const d = c.map(() => [0])
+  const r = initial(ss(acl, b, c, d), x0, { t })
+  const x = toArray(r.x) as number[][]
+  const y = c.length > 1 ? (toArray(r.y) as number[][]) : toFlat(r.y).map((v) => [v])
+  const u = x.map((row) => -row.reduce((acc, v, i) => acc + (K[i] ?? 0) * v, 0))
+  return { x, y, u }
+}
+
+/** The largest entry of the continuous Riccati residual AᵀS + SA − SBR⁻¹BᵀS + Q (R a scalar). */
+function riccatiResidual(a: TensorLike, b: TensorLike, q: TensorLike, r: number, s: TensorLike): number {
+  const sb = matmul(s, b)
+  const res = add(add(matmul(transpose(a), s), matmul(s, a)), sub(q, mul(matmul(sb, transpose(sb)), 1 / r)))
+  return Math.max(...toFlat(res).map(Math.abs))
+}
+
+const formatPole = (re: number, im: number) =>
+  Math.abs(im) < 1e-9 ? fmt(re) : `${fmt(re)} ${im < 0 ? '−' : '+'} ${fmt(Math.abs(im))}i`
 
 // ── The linearised cart-pole ─────────────────────────────────────────────────────────────────────────────────────────
 // States (x, ẋ, θ, θ̇) about the upright position; input: the force on the cart (per unit cart mass).
 
-const CART_POLE = stateSpace({
-  A: [
-    [0, 1, 0, 0],
-    [0, 0, -0.98, 0],
-    [0, 0, 0, 1],
-    [0, 0, 21.56, 0],
-  ],
-  B: [0, 1, 0, -2],
-  C: [
-    [1, 0, 0, 0],
-    [0, 0, 1, 0],
-  ],
-})
+const CART_A = [
+  [0, 1, 0, 0],
+  [0, 0, -0.98, 0],
+  [0, 0, 0, 1],
+  [0, 0, 21.56, 0],
+]
+const CART_B = [[0], [1], [0], [-2]]
+const CART_C = [
+  [1, 0, 0, 0],
+  [0, 0, 1, 0],
+]
 
 const cartPoleQ = (angleWeight: number) => [
   [1, 0, 0, 0],
@@ -52,322 +87,458 @@ const cartPoleQ = (angleWeight: number) => [
 const CART_W = 0.2
 const CART_H = 0.12
 const POLE = 0.6
+const CART_T = times(0.02, 6)
 
 export function LqrCartPoleSpecimen() {
-  const state = useFigureState({
-    cost: row('1 · cost', {
-      logQ: slider(-1, 3, 1, { label: 'log₁₀ angle weight q_θ', step: 0.1 }),
-      logR: slider(-2, 2, -0.3, { label: 'log₁₀ force weight R', step: 0.1 }),
-    }),
-    start: row('2 · start', { theta0: slider(-0.4, 0.4, 0.2, { label: 'initial angle θ₀ (rad)', step: 0.01 }) }),
-  })
-  const { logQ, logR } = state.cost
-  const { theta0 } = state.start
-  const result = useMemo(() => lqr(CART_POLE.repr, cartPoleQ(10 ** logQ), [[10 ** logR]]), [logQ, logR])
+  const tk = useTokens()
+  const { values, set } = useParams({ logQ: 1, logR: -0.3, theta0: 0.2 })
+  const { logQ, logR, theta0 } = values
+  const result = useMemo(() => {
+    const q = cartPoleQ(10 ** logQ)
+    const r = 10 ** logR
+    const lqr = control.lqr(CART_A, CART_B, q, [[r]])
+    return { K: toFlat(lqr.K), E: lqr.E, residual: riccatiResidual(CART_A, CART_B, q, r, lqr.S) }
+  }, [logQ, logR])
   const run = useMemo(() => {
-    const K = flat(result.K)
-    const r = respond(CART_POLE, (_t, x) => -flat(x).reduce((s, v, i) => s + K[i] * v, 0), {
-      dt: 0.02,
-      tEnd: 6,
-      x0: [0, 0, theta0, 0],
-    })
-    const t = flat(r.t)
-    const cart = column(r.y, 0)
-    const angle = column(r.y, 1)
-    const force = flat(r.u)
+    const loop = closedLoop(CART_A, CART_B, CART_C, result.K, [0, 0, theta0, 0], CART_T)
+    const cart = loop.y.map((row) => row[0] ?? Number.NaN)
+    const angle = loop.y.map((row) => row[1] ?? Number.NaN)
     // The drawing's range: every cart position with the pole either side of it, held for the whole run.
     const lo = Math.min(...cart) - POLE - CART_W
     const hi = Math.max(...cart) + POLE + CART_W
-    return { t, cart, angle, force, xRange: [lo, hi] as [number, number] }
+    return { t: CART_T, cart, angle, force: loop.u, xRange: [lo, hi] as [number, number] }
   }, [result, theta0])
-  const [i, setI] = usePlayhead(run.t.length)
+  const playback = usePlayback(CART_T.length, { fps: 60 })
+  const i = Math.min(playback.frame, CART_T.length - 1)
   const { t, cart, angle, force } = run
 
   const states = useMemo(() => ghost(t, [cart, angle]), [t, cart, angle])
   const effort = useMemo(() => ghost(t, [force]), [t, force])
-  const c = cart[i]
-  const th = angle[i]
+  const c = cart[i] ?? 0
+  const th = angle[i] ?? 0
   const tip: [number, number] = [c + POLE * Math.sin(th), CART_H + POLE * Math.cos(th)]
-  const K = flat(result.K)
-  const slowest = Math.max(...flat(realPart(result.closedLoop)))
-  const dx = useAxis({ label: 'x (m)', range: run.xRange, zoom: false })
-  const dy = useAxis({ label: '', range: [-0.1, CART_H + POLE + 0.1], equal: dx, zoom: false })
-  const time = useAxis({ label: 't (s)' })
-  const sy = useAxis({ label: 'x (m), θ (rad)', hold: 'initial' })
-  const uy = useAxis({ label: 'u', hold: 'initial' })
+  const K = result.K
+  const slowest = Math.max(...result.E.re)
+  const sRange = useHeldRange(padRange(extentOf([...cart, ...angle, theta0]) ?? [-1, 1], 0.05))
+  const uRange = useHeldRange(padRange(extentOf(force) ?? [-1, 1], 0.05))
+  const buildCart = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'track', x: run.xRange, y: [0, 0], colour: tk.muted },
+            {
+              name: 'cart',
+              x: [c - CART_W, c + CART_W, c + CART_W, c - CART_W, c - CART_W],
+              y: [0, 0, CART_H, CART_H, 0],
+              colour: tk.tab0,
+            },
+            { name: 'pole', x: [c, tip[0]], y: [CART_H, tip[1]], colour: tk.tab1 },
+          ]),
+          points([{ name: 'bob', x: [tip[0]], y: [tip[1]], colour: tk.tab1 }]),
+        ],
+        {
+          figure: fig,
+          x: { label: 'x (m)', limits: run.xRange },
+          y: { limits: [-0.1, CART_H + POLE + 0.1] },
+          aspect: 'equal',
+          legend: false,
+        },
+      ),
+    [run.xRange, c, tip[0], tip[1], tk],
+  )
+  const buildStates = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'whole run', x: states.x, y: states.y, colour: tk.muted, width: 1 },
+            { name: 'cart position x', x: t.slice(0, i + 1), y: cart.slice(0, i + 1), colour: tk.tab0 },
+            { name: 'pole angle θ', x: t.slice(0, i + 1), y: angle.slice(0, i + 1), colour: tk.tab1 },
+          ]),
+          points([
+            { name: 'cart position x', x: [t[i] ?? 0], y: [cart[i] ?? 0], colour: tk.tab0 },
+            { name: 'pole angle θ', x: [t[i] ?? 0], y: [angle[i] ?? 0], colour: tk.tab1 },
+          ]),
+        ],
+        { figure: fig, x: { label: 't (s)', limits: [0, 6] }, y: { label: 'x (m), θ (rad)', limits: sRange } },
+      ),
+    [states, t, cart, angle, i, sRange, tk],
+  )
+  const buildForce = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'whole run', x: effort.x, y: effort.y, colour: tk.muted, width: 1 },
+            { name: 'force u = −Kx', x: t.slice(0, i + 1), y: force.slice(0, i + 1), colour: tk.tab2 },
+          ]),
+          points([{ name: 'force u = −Kx', x: [t[i] ?? 0], y: [force[i] ?? 0], colour: tk.tab2 }]),
+        ],
+        { figure: fig, x: { label: 't (s)', limits: [0, 6] }, y: { label: 'u', limits: uRange } },
+      ),
+    [effort, t, force, i, uRange, tk],
+  )
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="LQR balances a cart-pole"
       purpose="The optimal gain K = R⁻¹BᵀP trades the angle error against control effort: a heavier angle weight or a cheaper force catches the pole faster with a larger push."
-      defaultSize="L"
-      state={state}
-      controls={<Player value={i} onChange={setI} count={t.length} format={timeLabel(t)} label="3 · time t" />}
-      readouts={{
-        'at t': (
-          <>
-            <Readout label="t" value={`${fmt(t[i])} s`} />
-            <Readout label="θ(t)" value={`${fmt(angle[i])} rad`} />
-            <Readout label="u(t)" value={fmt(force[i])} />
-          </>
-        ),
-        design: (
-          <>
-            <Readout label="K" value={K.map(fmt).join(', ')} />
-            <Readout label="peak |u|" value={fmt(Math.max(...force.map(Math.abs)))} />
-            <Readout label="slowest closed-loop Re λ" value={fmt(slowest)} />
-            <Readout
-              label="Riccati"
-              value={result.converged ? `converged in ${result.steps} Kleinman steps` : String(result.failure)}
+      controls={
+        <div className="flex w-full flex-col gap-3">
+          <ControlPanel title="1 · cost" columns={2}>
+            <NumberField
+              label="log₁₀ angle weight q_θ"
+              value={logQ}
+              onChange={(v) => set({ logQ: v })}
+              min={-1}
+              max={3}
+              step={0.1}
             />
-          </>
-        ),
-      }}
+            <NumberField
+              label="log₁₀ force weight R"
+              value={logR}
+              onChange={(v) => set({ logR: v })}
+              min={-2}
+              max={2}
+              step={0.1}
+            />
+          </ControlPanel>
+          <ControlPanel title="2 · start" columns={1}>
+            <NumberField
+              label="initial angle θ₀ (rad)"
+              value={theta0}
+              onChange={(v) => set({ theta0: v })}
+              min={-0.4}
+              max={0.4}
+              step={0.01}
+            />
+          </ControlPanel>
+          <ControlPanel title="3 · time t" columns={1}>
+            <Player controller={playback} stamp={(k) => `t = ${(t[k] ?? 0).toFixed(2)} s`} />
+          </ControlPanel>
+        </div>
+      }
+      playback={playback}
+      readouts={[
+        { label: 't', value: `${fmt(t[i] ?? 0)} s` },
+        { label: 'θ(t)', value: `${fmt(angle[i] ?? Number.NaN)} rad` },
+        { label: 'u(t)', value: fmt(force[i] ?? Number.NaN) },
+        { label: 'K', value: K.map(fmt).join(', ') },
+        { label: 'peak |u|', value: fmt(Math.max(...force.map(Math.abs))) },
+        { label: 'slowest closed-loop Re λ', value: fmt(slowest) },
+        { label: 'Riccati residual (max entry)', value: result.residual.toExponential(1) },
+      ]}
       caption="The linearised cart-pole (upright at θ = 0) under u = −Kx from rest at angle θ₀. Play to watch the loop catch the pole: left, the cart and pole at time t; right, the states and the force up to t over the whole run in grey. Drag the horizontal line on the states panel to change θ₀. The cart runs in the direction the pole leans, to bring its base back under the pole, then returns to the origin. Axes are held while the weights change."
     >
-      <Dashboard>
-        <DashboardRow minHeight={320}>
-          <DashboardCell>
-            <Plot x={dx} y={dy} legend={false} toolbar={false}>
-              <Curve name="track" x={run.xRange} y={[0, 0]} muted />
-              <Curve
-                name="cart"
-                x={[c - CART_W, c + CART_W, c + CART_W, c - CART_W, c - CART_W]}
-                y={[0, 0, CART_H, CART_H, 0]}
-                slot={0}
-                live
+      <div className="grid gap-2 md:grid-cols-[1fr_1.4fr]">
+        <ResponsiveChart className="min-w-0" aspect={720 / 320} narrowAspect={0.95} build={buildCart} />
+        <div className="flex min-w-0 flex-col gap-1">
+          <ResponsiveChart
+            className="min-w-0"
+            aspect={720 / 190}
+            narrowAspect={2.2}
+            build={buildStates}
+            group="lqr-cart-pole"
+            overlay={
+              <DraggableLine
+                axis="y"
+                value={theta0}
+                onChange={(v) => set({ theta0: Math.round(Math.min(0.4, Math.max(-0.4, v)) * 100) / 100 })}
+                min={-0.4}
+                max={0.4}
+                step={0.01}
+                label="θ₀"
+                colour={tk.tab1}
               />
-              <Curve name="pole" x={[c, tip[0]]} y={[CART_H, tip[1]]} slot={1} live />
-              <Points name="bob" x={[tip[0]]} y={[tip[1]]} slot={1} live />
-            </Plot>
-          </DashboardCell>
-          <DashboardCell ratio={1.4}>
-            <Plots rows={2} heights={[3, 2]} hoverGroup>
-              <Plot x={time} y={sy}>
-                <Curve name="whole run" x={states.x} y={states.y} muted />
-                <Curve name="cart position x" x={t.slice(0, i + 1)} y={cart.slice(0, i + 1)} slot={0} />
-                <Curve name="pole angle θ" x={t.slice(0, i + 1)} y={angle.slice(0, i + 1)} slot={1} />
-                <Points name="cart position x" x={[t[i]]} y={[cart[i]]} slot={0} live />
-                <Points name="pole angle θ" x={[t[i]]} y={[angle[i]]} slot={1} live />
-                <Handle {...state.handle('start.theta0', { axis: 'y', label: 'θ₀' })} />
-              </Plot>
-              <Plot x={time} y={uy}>
-                <Curve name="whole run" x={effort.x} y={effort.y} muted />
-                <Curve name="force u = −Kx" x={t.slice(0, i + 1)} y={force.slice(0, i + 1)} slot={2} />
-                <Points name="force u = −Kx" x={[t[i]]} y={[force[i]]} slot={2} live />
-              </Plot>
-            </Plots>
-          </DashboardCell>
-        </DashboardRow>
-      </Dashboard>
-    </Figure>
+            }
+          />
+          <ResponsiveChart
+            className="min-w-0"
+            aspect={720 / 130}
+            narrowAspect={3.2}
+            build={buildForce}
+            group="lqr-cart-pole"
+          />
+        </div>
+      </div>
+    </FigureFrame>
   )
 }
 
 // From expensive control (R = 10³) to cheap (R = 10⁻³), the order the player sweeps.
 const R_SWEEP = Array.from({ length: 61 }, (_, i) => 3 - (6 * i) / 60)
-
-const formatPole = (re: number, im: number) =>
-  Math.abs(im) < 1e-9 ? fmt(re) : `${fmt(re)} ${im < 0 ? '−' : '+'} ${fmt(Math.abs(im))}i`
+/** The open-loop poles of the cart-pole: two at 0 and ±4.64. */
+const OPEN = poles(ss(CART_A, CART_B, CART_C, [[0], [0]]))
 
 export function LqrPolesSpecimen() {
-  const state = useFigureState({
-    cost: row('1 · cost', { qTheta: slider(1, 100, 10, { label: 'angle weight q_θ', step: 1 }) }),
-  })
-  const { qTheta } = state.cost
-  // Poles are a complex128 vector: its real and imaginary parts are float64 views.
-  const open = useMemo(() => {
-    const p = poles(CART_POLE)
-    return { real: flat(realPart(p)), imag: flat(imagPart(p)) }
-  }, [])
+  const tk = useTokens()
+  const { values, set } = useParams({ qTheta: 10 })
+  const { qTheta } = values
   // Every R of the sweep solved once; the player walks through them.
   const sweep = useMemo(
-    () =>
-      R_SWEEP.map((lr) => {
-        const r = lqr(CART_POLE.repr, cartPoleQ(qTheta), [[10 ** lr]])
-        return { real: flat(realPart(r.closedLoop)), imag: flat(imagPart(r.closedLoop)) }
-      }),
+    () => R_SWEEP.map((lr) => control.lqr(CART_A, CART_B, cartPoleQ(qTheta), [[10 ** lr]]).E),
     [qTheta],
   )
-  const [k, setK] = usePlayhead(R_SWEEP.length)
-  const locus = useMemo(() => ({ x: sweep.flatMap((p) => p.real), y: sweep.flatMap((p) => p.imag) }), [sweep])
-  const current = sweep[k]
-  const re = useAxis({ label: 'Re λ', hold: 'initial', key: qTheta })
-  const im = useAxis({ label: 'Im λ', equal: re, hold: 'initial', key: qTheta })
+  const playback = usePlayback(R_SWEEP.length, { fps: 60 })
+  const k = Math.min(playback.frame, R_SWEEP.length - 1)
+  const locus = useMemo(() => ({ x: sweep.flatMap((p) => p.re), y: sweep.flatMap((p) => p.im) }), [sweep])
+  const current = sweep[k] ?? { re: [], im: [] }
+  // The axes are fitted to the whole locus of this q_θ, so they hold while the player sweeps.
+  const reRange = padRange(extentOf([...locus.x, ...OPEN.re]) ?? [-1, 1], 0.05)
+  const imRange = padRange(extentOf([...locus.y, ...OPEN.im]) ?? [-1, 1], 0.05)
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          points([
+            { name: 'locus over R', x: locus.x, y: locus.y, colour: tk.muted, size: 4 },
+            { name: 'open-loop poles', x: OPEN.re, y: OPEN.im, colour: tk.tab1, symbol: 'cross', size: 12 },
+            { name: 'closed-loop poles', x: current.re, y: current.im, colour: tk.fg, size: 9 },
+          ]),
+        ],
+        {
+          figure: fig,
+          x: { label: 'Re λ', limits: reRange },
+          y: { label: 'Im λ', limits: imRange },
+          aspect: 'equal',
+        },
+      ),
+    [locus, current, reRange[0], reRange[1], imRange[0], imRange[1], tk],
+  )
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="LQR poles as control gets cheaper"
       purpose="As the force weight R falls the closed-loop poles move from the stable mirror images of the open-loop poles out to infinity along asymptotes: the symmetric root locus."
-      state={state}
       controls={
-        <Player
-          value={k}
-          onChange={setK}
-          count={R_SWEEP.length}
-          format={(j) => `log₁₀ R = ${R_SWEEP[j].toFixed(1)}`}
-          label="2 · sweep log₁₀ R"
-        />
-      }
-      readouts={{
-        'at this R': (
-          <>
-            <Readout label="R" value={fmt(10 ** R_SWEEP[k])} />
-            <Readout
-              label="closed-loop poles"
-              value={current.real.map((r, j) => formatPole(r, current.imag[j])).join(', ')}
+        <div className="flex w-full flex-col gap-3">
+          <ControlPanel title="1 · cost" columns={1}>
+            <NumberField
+              label="angle weight q_θ"
+              value={qTheta}
+              onChange={(v) => set({ qTheta: v })}
+              min={1}
+              max={100}
+              step={1}
             />
-          </>
-        ),
-      }}
+          </ControlPanel>
+          <ControlPanel title="2 · sweep log₁₀ R" columns={1}>
+            <Player controller={playback} stamp={(j) => `log₁₀ R = ${(R_SWEEP[j] ?? 0).toFixed(1)}`} />
+          </ControlPanel>
+        </div>
+      }
+      playback={playback}
+      readouts={[
+        { label: 'R', value: fmt(10 ** (R_SWEEP[k] ?? 0)) },
+        {
+          label: 'closed-loop poles',
+          value: current.re.map((r, j) => formatPole(r, current.im[j] ?? 0)).join(', '),
+        },
+      ]}
       caption="Play to sweep the force weight R from 10³ down to 10⁻³ and watch the closed-loop poles (ink) travel along the locus (grey, every R of the sweep). Crosses: the open-loop poles of the cart-pole, two at 0 and ±4.64. Expensive control (large R) only reflects the unstable pole into the left half-plane; cheap control drives every pole far left."
     >
-      <Plot x={re} y={im}>
-        <Points name="locus over R" x={locus.x} y={locus.y} muted thin />
-        <Points name="open-loop poles" x={open.real} y={open.imag} slot={1} shape={4} />
-        <Points name="closed-loop poles" x={current.real} y={current.imag} emphasis live />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={720 / 280} narrowAspect={1} build={build} />
+    </FigureFrame>
   )
 }
 
 // ── Pole placement on the double integrator ──────────────────────────────────────────────────────────────────────────
 
-const DOUBLE_INTEGRATOR = stateSpace({
-  A: [
-    [0, 1],
-    [0, 0],
-  ],
-  B: [0, 1],
-  C: [1, 0],
-})
+const DI_A = [
+  [0, 1],
+  [0, 0],
+]
+const DI_B = [[0], [1]]
+const DI_C = [[1, 0]]
+const DI_T = times(0.02, 8)
 
-/** The closed-loop response of the double integrator from x = 1 at rest under u = −Kx: times, x, ẋ and u. */
-function doubleIntegratorRun(K: readonly number[]) {
-  const r = respond(DOUBLE_INTEGRATOR, (_t, x) => -flat(x).reduce((acc, v, i) => acc + K[i] * v, 0), {
-    dt: 0.02,
-    tEnd: 8,
-    x0: [1, 0],
-  })
-  return { t: flat(r.t), x: column(r.x, 0), v: column(r.x, 1), u: flat(r.u) }
+type Run = { x: number[]; v: number[]; u: number[] }
+
+/** The closed-loop response of the double integrator from x = 1 at rest under u = −Kx: x, ẋ and u. */
+function doubleIntegratorRun(K: readonly number[]): Run {
+  const r = closedLoop(DI_A, DI_B, DI_C, K, [1, 0], DI_T)
+  return { x: r.x.map((s) => s[0] ?? Number.NaN), v: r.x.map((s) => s[1] ?? Number.NaN), u: r.u }
 }
 
 export function PolePlacementSpecimen() {
-  const state = useFigureState({
-    designs: row('1 · designs', { logR: slider(-2, 2, 0, { label: 'LQR log₁₀ R', step: 0.1 }) }),
-    re: slider(-4, 0.8, -1, { onChart: true, label: 'Re of the placed pole' }),
-    im: slider(0, 3, 1.5, { onChart: true, label: 'Im of the placed pole' }),
-  })
-  const { logR } = state.designs
-  const pole: [number, number] = [state.re, state.im]
-  const place = useMemo(
-    () =>
-      ackermann(DOUBLE_INTEGRATOR.repr, [
-        { re: state.re, im: state.im },
-        { re: state.re, im: -state.im },
-      ]),
-    [state.re, state.im],
-  )
-  const optimal = useMemo(
-    () =>
-      lqr(
-        DOUBLE_INTEGRATOR.repr,
-        [
-          [1, 0],
-          [0, 1],
-        ],
-        [[10 ** logR]],
-      ),
-    [logR],
-  )
-  const placed = useMemo(() => (place.K ? doubleIntegratorRun(flat(place.K)) : null), [place])
-  const lq = useMemo(() => doubleIntegratorRun(flat(optimal.K)), [optimal])
-  const t = lq.t
-  const [i, setI] = usePlayhead(t.length)
+  const tk = useTokens()
+  const { values, set } = useParams({ logR: 0, re: -1, im: 1.5 })
+  const { logR, re, im } = values
+  const K = useMemo(() => {
+    try {
+      return toFlat(
+        control.acker(DI_A, DI_B, [
+          { re, im },
+          { re, im: -im },
+        ]),
+      )
+    } catch {
+      return null
+    }
+  }, [re, im])
+  const optimal = useMemo(() => {
+    const s = control.lqr(
+      DI_A,
+      DI_B,
+      [
+        [1, 0],
+        [0, 1],
+      ],
+      [[10 ** logR]],
+    )
+    return { K: toFlat(s.K), E: s.E }
+  }, [logR])
+  const placed = useMemo(() => (K ? doubleIntegratorRun(K) : null), [K])
+  const lq = useMemo(() => doubleIntegratorRun(optimal.K), [optimal])
+  const t = DI_T
+  const playback = usePlayback(t.length, { fps: 60 })
+  const i = Math.min(playback.frame, t.length - 1)
 
   const phase = useMemo(() => {
     const runs = placed ? [placed, lq] : [lq]
-    return { x: runs.flatMap((r) => [...r.x, NaN]), y: runs.flatMap((r) => [...r.v, NaN]) }
+    return { x: runs.flatMap((r) => [...r.x, Number.NaN]), y: runs.flatMap((r) => [...r.v, Number.NaN]) }
   }, [placed, lq])
   const response = useMemo(
     () =>
       ghost(
-        lq.t,
+        t,
         (placed ? [placed, lq] : [lq]).flatMap((r) => [r.x, r.u]),
       ),
-    [placed, lq],
+    [t, placed, lq],
   )
   const named = [
-    { run: placed, name: 'pole placement', slot: 0 },
-    { run: lq, name: 'LQR', slot: 2 },
+    { run: placed, name: 'pole placement', colour: tk.tab0 },
+    { run: lq, name: 'LQR', colour: tk.tab2 },
   ]
-  const K = place.K ? flat(place.K) : [NaN, NaN]
-  const Kl = flat(optimal.K)
-  const lqPoles = { x: flat(realPart(optimal.closedLoop)), y: flat(imagPart(optimal.closedLoop)) }
-  const cost = (r: { x: number[]; v: number[]; u: number[] } | null) =>
-    r ? r.x.reduce((acc, x, k) => acc + 0.02 * (x * x + r.v[k] ** 2 + 10 ** logR * r.u[k] ** 2), 0) : NaN
-  const re = useAxis({ label: 'Re λ', range: [-4, 1] })
-  const im = useAxis({ label: 'Im λ', range: [-3.2, 3.2] })
-  const px = useAxis({ label: 'x', hold: 'union' })
-  const pv = useAxis({ label: 'ẋ', hold: 'union' })
-  const time = useAxis({ label: 't (s)' })
-  const ry = useAxis({ label: 'x, u', hold: 'union' })
+  const Kp = K ?? [Number.NaN, Number.NaN]
+  const cost = (r: Run | null) =>
+    r
+      ? r.x.reduce((acc, x, k) => acc + 0.02 * (x * x + (r.v[k] ?? 0) ** 2 + 10 ** logR * (r.u[k] ?? 0) ** 2), 0)
+      : Number.NaN
+  const fin = (v: readonly number[]) => v.filter(Number.isFinite)
+  const pRangeX = useHeldRange(padRange(extentOf(fin(phase.x)) ?? [-1, 1], 0.05))
+  const pRangeY = useHeldRange(padRange(extentOf(fin(phase.y)) ?? [-1, 1], 0.05))
+  const rRange = useHeldRange(padRange(extentOf(fin(response.y)) ?? [-1, 1], 0.05))
+  const buildPoles = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          referenceLines({ x: [0] }, { colour: tk.muted, dash: 'dashed' }),
+          points([
+            { name: 'pole placement', x: [re, re], y: [im, -im], colour: tk.tab0 },
+            { name: 'LQR', x: optimal.E.re, y: optimal.E.im, colour: tk.tab2 },
+          ]),
+        ],
+        { figure: fig, x: { label: 'Re λ', limits: [-4, 1] }, y: { label: 'Im λ', limits: [-3.2, 3.2] } },
+      ),
+    [re, im, optimal, tk],
+  )
+  const buildPhase = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'whole run', x: phase.x, y: phase.y, colour: tk.muted, width: 1 },
+            ...named.flatMap(({ run, name, colour }) =>
+              run ? [{ name, x: run.x.slice(0, i + 1), y: run.v.slice(0, i + 1), colour }] : [],
+            ),
+          ]),
+          points(
+            named.flatMap(({ run, name, colour }) =>
+              run ? [{ name, x: [run.x[i] ?? 0], y: [run.v[i] ?? 0], colour }] : [],
+            ),
+          ),
+        ],
+        { figure: fig, x: { label: 'x', limits: pRangeX }, y: { label: 'ẋ', limits: pRangeY }, legend: false },
+      ),
+    [phase, placed, lq, i, pRangeX, pRangeY, tk],
+  )
+  const buildResponse = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'whole run', x: response.x, y: response.y, colour: tk.muted, width: 1 },
+            ...named.flatMap(({ run, name, colour }) =>
+              run
+                ? [
+                    { name, x: t.slice(0, i + 1), y: run.x.slice(0, i + 1), colour },
+                    {
+                      name: `${name} u`,
+                      x: t.slice(0, i + 1),
+                      y: run.u.slice(0, i + 1),
+                      colour,
+                      dash: 'dashed' as const,
+                    },
+                  ]
+                : [],
+            ),
+          ]),
+        ],
+        { figure: fig, x: { label: 't (s)', limits: [0, 8] }, y: { label: 'x, u', limits: rRange } },
+      ),
+    [response, placed, lq, t, i, rRange, tk],
+  )
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Pole placement against LQR"
       purpose="Choosing the closed-loop poles fixes the gain K by Ackermann's formula; LQR chooses them for you by minimising ∫ xᵀx + R u² dt. Real parts set the decay rate and imaginary parts the oscillation."
-      defaultSize="XL"
-      state={state}
-      controls={<Player value={i} onChange={setI} count={t.length} format={timeLabel(t)} label="2 · time t" />}
-      readouts={{
-        gains: (
-          <>
-            <Readout label="pole placement K" value={K.map(fmt).join(', ')} />
-            <Readout label="LQR K" value={Kl.map(fmt).join(', ')} />
-            <Readout label="LQR poles" value={lqPoles.x.map((r, k) => formatPole(r, lqPoles.y[k])).join(', ')} />
-          </>
-        ),
-        cost: <Readout label="∫ x² + ẋ² + Ru² (placement, LQR)" value={`${fmt(cost(placed))}, ${fmt(cost(lq))}`} />,
-      }}
+      controls={
+        <div className="flex w-full flex-col gap-3">
+          <ControlPanel title="1 · designs" columns={1}>
+            <NumberField
+              label="LQR log₁₀ R"
+              value={logR}
+              onChange={(v) => set({ logR: v })}
+              min={-2}
+              max={2}
+              step={0.1}
+            />
+          </ControlPanel>
+          <ControlPanel title="2 · time t" columns={1}>
+            <Player controller={playback} stamp={(k) => `t = ${(t[k] ?? 0).toFixed(2)} s`} />
+          </ControlPanel>
+        </div>
+      }
+      playback={playback}
+      readouts={[
+        { label: 'pole placement K', value: Kp.map(fmt).join(', ') },
+        { label: 'LQR K', value: optimal.K.map(fmt).join(', ') },
+        {
+          label: 'LQR poles',
+          value: optimal.E.re.map((r, k) => formatPole(r, optimal.E.im[k] ?? 0)).join(', '),
+        },
+        { label: '∫ x² + ẋ² + Ru² (placement, LQR)', value: `${fmt(cost(placed))}, ${fmt(cost(lq))}` },
+      ]}
       caption="The double integrator ẍ = u starts at x = 1 at rest under u = −Kx. Drag the upper pole of the pole-placement design in the complex plane (its conjugate follows); LQR's poles (Q = I, weight R on the force) are the second pair. Play to watch both designs bring the state to the origin: the phase plane (x, ẋ) and the responses x(t) (solid) and u(t) (dashed), with the whole runs in grey. LQR never costs more than pole placement by its own measure; poles in the right half-plane give a growing response."
     >
-      <Plots cols={3} widths={[1, 1, 1.3]}>
-        <Plot x={re} y={im}>
-          <Annotation x={0} />
-          <Points name="pole placement" x={[pole[0], pole[0]]} y={[pole[1], -pole[1]]} slot={0} />
-          <Points name="LQR" x={lqPoles.x} y={lqPoles.y} slot={2} />
-          <Handle {...state.handle(['re', 'im'], { label: 'pole' })} />
-        </Plot>
-        <Plot x={px} y={pv} legend={false}>
-          <Curve name="whole run" x={phase.x} y={phase.y} muted />
-          {named.map(({ run, name, slot }) =>
-            run ? (
-              <Curve key={name} name={name} x={run.x.slice(0, i + 1)} y={run.v.slice(0, i + 1)} slot={slot} />
-            ) : null,
-          )}
-          {named.map(({ run, name, slot }) =>
-            run ? <Points key={name} name={name} x={[run.x[i]]} y={[run.v[i]]} slot={slot} live /> : null,
-          )}
-        </Plot>
-        <Plot x={time} y={ry}>
-          <Curve name="whole run" x={response.x} y={response.y} muted />
-          {named.map(({ run, name, slot }) =>
-            run ? (
-              <Curve key={`${name}x`} name={name} x={t.slice(0, i + 1)} y={run.x.slice(0, i + 1)} slot={slot} />
-            ) : null,
-          )}
-          {named.map(({ run, name, slot }) =>
-            run ? (
-              <Curve
-                key={`${name}u`}
-                name={`${name} u`}
-                x={t.slice(0, i + 1)}
-                y={run.u.slice(0, i + 1)}
-                slot={slot}
-                dashed
-              />
-            ) : null,
-          )}
-        </Plot>
-      </Plots>
-    </Figure>
+      <div className="grid gap-2 md:grid-cols-[1fr_1fr_1.3fr]">
+        <ResponsiveChart
+          className="min-w-0"
+          aspect={720 / 280}
+          narrowAspect={0.8}
+          build={buildPoles}
+          overlay={
+            <DraggablePoints
+              points={[[re, im]]}
+              constrain={inBox([-4, 0.8], [0, 3])}
+              onChange={(p) => {
+                const q = p[0]
+                if (q) set({ re: Math.round(q[0] * 100) / 100, im: Math.round(q[1] * 100) / 100 })
+              }}
+              colour={tk.tab0}
+              labels={['pole']}
+            />
+          }
+        />
+        <ResponsiveChart className="min-w-0" aspect={720 / 280} narrowAspect={0.8} build={buildPhase} />
+        <ResponsiveChart className="min-w-0" aspect={720 / 280} narrowAspect={1.05} build={buildResponse} />
+      </div>
+    </FigureFrame>
   )
 }

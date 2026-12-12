@@ -1,25 +1,22 @@
 import {
-  breadthFirstSearch,
-  breadthFirstSteps,
-  depthFirstSearch,
-  depthFirstSteps,
-  kahnSteps,
-  tarjanSteps,
-  type BreadthFirstState,
-  type DepthFirstState,
-  type EdgeClass,
-  type TarjanState,
-} from 'aifn-compute/graph/traversal'
-import { fromEdges, height, type Graph } from 'aifn-compute/graph'
-import { trace } from 'aifn-compute/foundation/trace'
-import { useMemo, useState } from 'react'
-import { Player } from 'aifn-render/controls'
-import type { DiagramNode, ElementState, Tone } from 'aifn-render/diagram'
-import { Columns, Figure } from 'aifn-render/layout'
-import { GraphView, TreeView } from '@lab/views'
-import { Readout } from 'aifn-render/viz'
-import { Framed, Sequence } from '../_shared/common'
-import { colourState, lettered, placed, stateAt } from '../_shared/data'
+  bfsAlgorithm,
+  dfsAlgorithm,
+  digraph,
+  graph,
+  rootTree,
+  tarjanAlgorithm,
+  topologicalSortAlgorithm,
+  type ComponentSearchState,
+  type DfsEdgeKind,
+  type DfsState,
+  type Graph,
+  type TopologicalState,
+} from 'omai-engine/graph'
+import { structure, type StructureEdge, type StructureNode } from 'omai-engine/scene'
+import { useEffect, useMemo, useState } from 'react'
+import { FigureFrame, Player, StructureView, usePlayback } from 'omai-render/react'
+import { Columns, Framed, GraphPanel, Sequence, slotPaint, type ItemState } from '../_shared/common'
+import { colourState, edgeIndex, frames, lettered, placed, stateAt } from '../_shared/data'
 
 // ── Breadth-first against depth-first ───────────────────────────────────────────────────────────────────────────────
 
@@ -35,188 +32,278 @@ const SEARCH_AT = placed('abcdefgh', {
   g: [6, 2.5],
   h: [6, 0.5],
 })
+const SEARCH_EDGE = edgeIndex(SEARCH)
 
-const CLASS_TONE: Record<EdgeClass, Tone> = { tree: 0, back: 1, forward: 2, cross: 3 }
-const CLASS_LETTER: Record<EdgeClass, string> = { tree: 'T', back: 'B', forward: 'F', cross: 'C' }
+const CLASS_TONE: Record<DfsEdgeKind, number> = { tree: 0, back: 1, forward: 2, cross: 3 }
+const CLASS_LETTER: Record<DfsEdgeKind, string> = { tree: 'T', back: 'B', forward: 'F', cross: 'C' }
 
-const letters = (g: Graph, xs: ArrayLike<number>) => Array.from(xs, (v) => g.labels![v])
+const name = (g: Graph, v: number) => g.labels[v] ?? ''
+const letters = (g: Graph, xs: readonly number[]) => xs.map((v) => name(g, v))
 
-function describeBfs(s: BreadthFirstState, g: Graph): string {
-  const e = s.edge >= 0 ? g.edges[s.edge] : null
-  const name = (v: number) => g.labels![v]
-  switch (s.event) {
-    case 'start':
-      return 'start'
-    case 'root':
-      return `new root ${name(s.order.data[s.order.shape[0] - 1])}`
-    case 'expand':
-      return `dequeue ${name(s.current)}`
-    case 'discover':
-      return `${name(e!.from)}→${name(e!.to)}: discover`
-    case 'seen':
-      return `${name(e!.from)}→${name(e!.to)}: already seen`
-    case 'done':
-      return 'done'
+/** A breadth-first frame: one layer per step (omai-engine's bfsAlgorithm). */
+type BfsFrame = { distance: number[]; parent: number[]; frontier: number[] }
+const keepBfs = (s: { distance: Int32Array; parent: Int32Array; frontier: readonly number[] }): BfsFrame => ({
+  distance: Array.from(s.distance),
+  parent: Array.from(s.parent),
+  frontier: [...s.frontier],
+})
+
+/** A depth-first frame: colours, times, the stack and the classified edges (edge index → class). */
+type DfsFrame = {
+  colour: number[]
+  discovery: number[]
+  finish: number[]
+  parent: number[]
+  stack: number[]
+  edgeClass: Map<number, DfsEdgeKind>
+  event: DfsState['event']
+}
+const keepDfs =
+  (g: Graph) =>
+  (s: DfsState): DfsFrame => {
+    const at = edgeIndex(g)
+    return {
+      colour: Array.from(s.colour),
+      discovery: Array.from(s.discovery),
+      finish: Array.from(s.finish),
+      parent: Array.from(s.parent),
+      stack: s.stack.map(([v]) => v),
+      edgeClass: new Map(s.edges.map((e) => [at(e.source, e.target), e.kind])),
+      event: s.event,
+    }
   }
+
+function describeBfs(s: BfsFrame, t: number): string {
+  if (t === 0) return `start at ${letters(SEARCH, s.frontier).join(', ')}`
+  if (s.frontier.length === 0) return 'done: the last layer had no new neighbours'
+  return `layer ${t}: discover ${letters(SEARCH, s.frontier).join(', ')}`
 }
 
-function describeDfs(s: DepthFirstState, g: Graph): string {
-  const e = s.edge >= 0 ? g.edges[s.edge] : null
-  const name = (v: number) => g.labels![v]
-  if (s.event === 'root') return `new root ${name(s.current)}`
-  if (s.event === 'finish') return `finish ${name(s.current)}`
-  if (e) return `${name(e.from)}→${name(e.to)}: ${s.event}`
-  return s.event
+function describeDfs(s: DfsFrame): string {
+  const e = s.event
+  if (e === undefined) return 'start'
+  if (e.kind === 'discover') return `new root ${name(SEARCH, e.source)}`
+  if (e.kind === 'finish') return `finish ${name(SEARCH, e.source)}`
+  return `${name(SEARCH, e.source)}→${name(SEARCH, e.target)}: ${e.kind}`
 }
+
+const bfsNodeState = (s: BfsFrame, v: number): ItemState =>
+  (s.distance[v] ?? -1) < 0 ? 'idle' : s.frontier.includes(v) ? 'active' : 'done'
+const bfsTreeEdges = (s: BfsFrame) =>
+  new Set(s.parent.flatMap((u, v) => (u >= 0 ? [SEARCH_EDGE(u, v)] : [])).filter((k) => k >= 0))
 
 export function SearchSpecimen() {
-  const bfs = useMemo(() => trace(breadthFirstSteps(SEARCH), undefined, 500), [])
-  const dfs = useMemo(() => trace(depthFirstSteps(SEARCH), undefined, 500), [])
-  const count = Math.max(bfs.steps.length, dfs.steps.length)
-  const [step, setStep] = useState(0)
+  const bfs = useMemo(() => frames(bfsAlgorithm(SEARCH, 0), 50, keepBfs), [])
+  const dfs = useMemo(() => frames(dfsAlgorithm(SEARCH), 500, keepDfs(SEARCH)), [])
+  const count = Math.max(bfs.length, dfs.length)
+  const playback = usePlayback(count, { fps: 2 })
+  const step = Math.min(playback.frame, count - 1)
   const b = stateAt(bfs, step)
   const d = stateAt(dfs, step)
-  const bfsTree = new Set(Array.from(b.parentEdge.data).filter((k) => k >= 0))
+  const bfsTree = bfsTreeEdges(b)
+  // The edges that discovered the newest layer.
+  const newest = new Set(b.frontier.map((v) => SEARCH_EDGE(b.parent[v] ?? -1, v)).filter((k) => k >= 0))
+  const dfsEdge =
+    d.event !== undefined && d.event.kind !== 'discover' && d.event.kind !== 'finish'
+      ? SEARCH_EDGE(d.event.source, d.event.target)
+      : -1
+  const dfsCurrent = d.stack[d.stack.length - 1] ?? d.event?.source ?? -1
 
   return (
-    <Figure
-      purpose="The same search with a queue goes wide, level by level; with a stack it goes deep and classifies every edge as tree, back, forward or cross."
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Breadth-first against depth-first search"
-      defaultSize="L"
-      hoverReadout={false}
+      purpose="The same search with a queue goes wide, level by level; with a stack it goes deep and classifies every edge as tree, back, forward or cross."
       controls={
-        <div className="col-span-full">
-          <Player label="step" value={step} onChange={setStep} count={count} />
+        <div className="w-full">
+          <Player controller={playback} stamp={(f) => `step ${f} of ${count - 1}`} />
         </div>
       }
-      readouts={
-        <>
-          <Readout label="breadth-first" value={describeBfs(b, SEARCH)} />
-          <Readout label="depth-first" value={describeDfs(d, SEARCH)} />
-        </>
-      }
-      caption="One step examines one edge (or takes the next node, or finishes one). Nodes are idle until discovered, active while in the queue or on the stack, done once all their edges are examined; the current node is highlighted. Breadth-first notes the depth; depth-first notes discovery/finish times and colours each edge by its class: T tree, B back, F forward, C cross."
+      readouts={[
+        { label: 'breadth-first', value: describeBfs(b, Math.min(step, bfs.length - 1)) },
+        { label: 'depth-first', value: describeDfs(d) },
+      ]}
+      playback={playback}
+      exportFormats={[]}
+      caption="omai-engine's bfsAlgorithm expands one whole layer per step from a (h is never reached from a), noting each node's depth; its tree edges are in slot 0 and the edges that found the newest layer are drawn heavier. omai-engine's dfsAlgorithm takes one event per step (discover a root, examine one edge, or finish a node) over the whole graph, noting discovery/finish times and colouring each examined edge by its class: T tree, B back, F forward, C cross. Nodes are idle until discovered, active in the frontier or on the stack, done afterwards; the node on top of the stack is highlighted."
     >
       <Columns
         panels={[
           {
-            title: 'breadth-first: a FIFO queue',
+            title: 'breadth-first: a FIFO queue, one layer per step',
             body: (
-              <GraphView
+              <GraphPanel
                 graph={SEARCH}
-                layout={SEARCH_AT}
-                height="fill"
+                positions={SEARCH_AT}
                 ariaLabel="Breadth-first search"
-                nodeState={(v) => colourState(b.colour.data[v])}
-                nodeHighlight={(v) => v === b.current}
-                nodeNotes={(v) => (b.depth.data[v] >= 0 ? { n: `$${b.depth.data[v]}$` } : undefined)}
-                edgeState={(k) => (k === b.edge ? 'active' : bfsTree.has(k) ? 'done' : 'idle')}
+                nodeState={(v) => bfsNodeState(b, v)}
+                nodeNote={(v) => ((b.distance[v] ?? -1) >= 0 ? `$${b.distance[v]}$` : undefined)}
+                edgeState={(k) => (newest.has(k) ? 'active' : bfsTree.has(k) ? 'done' : 'idle')}
                 edgeTone={(k) => (bfsTree.has(k) ? 0 : undefined)}
               />
             ),
-            footer: <Sequence label="queue" ends="front first" items={letters(SEARCH, b.queue.data)} />,
+            footer: <Sequence label="frontier" ends="front first" items={letters(SEARCH, b.frontier)} />,
           },
           {
             title: 'depth-first: a LIFO stack',
             body: (
-              <GraphView
+              <GraphPanel
                 graph={SEARCH}
-                layout={SEARCH_AT}
-                height="fill"
+                positions={SEARCH_AT}
                 ariaLabel="Depth-first search"
-                nodeState={(v) => colourState(d.colour.data[v])}
-                nodeHighlight={(v) => v === d.current}
-                nodeNotes={(v) =>
-                  d.discovery.data[v] >= 0
-                    ? { n: `$${d.discovery.data[v]}/${d.finish.data[v] >= 0 ? d.finish.data[v] : '\\cdot'}$` }
-                    : undefined
-                }
-                edgeState={(k) => (k === d.edge ? 'active' : d.edgeClass[k] ? 'done' : 'idle')}
-                edgeTone={(k) => (d.edgeClass[k] ? CLASS_TONE[d.edgeClass[k]!] : undefined)}
-                edgeLabels={(k) => (d.edgeClass[k] ? CLASS_LETTER[d.edgeClass[k]!] : undefined)}
+                nodeState={(v) => colourState(d.colour[v] ?? 0)}
+                nodeHighlight={(v) => v === dfsCurrent}
+                nodeNote={(v) => {
+                  const t0 = d.discovery[v] ?? -1
+                  const t1 = d.finish[v] ?? -1
+                  return t0 >= 0 ? `$${t0}/${t1 >= 0 ? t1 : '\\cdot'}$` : undefined
+                }}
+                edgeState={(k) => (k === dfsEdge ? 'active' : d.edgeClass.has(k) ? 'done' : 'idle')}
+                edgeTone={(k) => {
+                  const c = d.edgeClass.get(k)
+                  return c === undefined ? undefined : CLASS_TONE[c]
+                }}
+                edgeLabel={(k) => {
+                  const c = d.edgeClass.get(k)
+                  return c === undefined ? undefined : CLASS_LETTER[c]
+                }}
               />
             ),
-            footer: <Sequence label="stack" ends="bottom first" items={letters(SEARCH, d.stack.data)} />,
+            footer: <Sequence label="stack" ends="bottom first" items={letters(SEARCH, d.stack)} />,
           },
         ]}
       />
-    </Figure>
+    </FigureFrame>
   )
+}
+
+/** A search tree as a tree structure: the reached nodes under their parents, unrevealed ones invisible. */
+function searchTree(
+  parent: readonly number[],
+  reached: (v: number) => boolean,
+  shown: (v: number) => ItemState | 'hidden',
+  note: (v: number) => string,
+  activeEdge: (v: number) => boolean,
+) {
+  const nodes: StructureNode[] = []
+  const edges: StructureEdge[] = []
+  parent.forEach((u, v) => {
+    if (!reached(v)) return
+    const state = shown(v)
+    const hidden = state === 'hidden'
+    nodes.push({
+      id: `n${v}`,
+      label: hidden ? '' : name(SEARCH, v),
+      role: 'other',
+      ...(hidden ? {} : { note: { text: note(v), position: 'right' as const } }),
+      look: {
+        shape: 'circle',
+        fill: 'bg',
+        stroke: state === 'active' ? 'accent' : 'fg',
+        strokeWidth: state === 'active' ? 2.5 : 1.2,
+        ...(hidden ? { opacity: 0 } : {}),
+      },
+    })
+    if (u >= 0)
+      edges.push({
+        from: `n${u}`,
+        to: `n${v}`,
+        directed: true,
+        look: {
+          stroke: activeEdge(v) ? 'accent' : slotPaint(0),
+          strokeWidth: activeEdge(v) ? 3 : 1.5,
+          ...(hidden ? { opacity: 0 } : {}),
+        },
+      })
+  })
+  return structure('tree', nodes, edges, { direction: 'down' })
+}
+
+/** The height of a search tree given by parents (rooted at a). */
+const treeHeight = (parent: readonly number[]) => {
+  const edges = parent.flatMap((u, v): [number, number][] => (u >= 0 ? [[u, v]] : []))
+  return Math.max(0, ...Array.from(rootTree(graph(edges, { nodes: parent.length }), 0).depth))
 }
 
 /** The two searches' trees side by side: breadth-first is shallow and wide, depth-first deep and narrow. */
 export function SearchTreesSpecimen() {
-  const bfs = useMemo(() => trace(breadthFirstSteps(SEARCH), undefined, 500), [])
-  const dfs = useMemo(() => trace(depthFirstSteps(SEARCH), undefined, 500), [])
-  // The final trees from a (their layout stays put while the player reveals nodes as they are discovered).
-  const bfsTree = useMemo(() => breadthFirstSearch(SEARCH, 0).trees[0], [])
-  const dfsTree = useMemo(() => depthFirstSearch(SEARCH, 0).trees[0], [])
-  const count = Math.max(bfs.steps.length, dfs.steps.length)
-  const [step, setStep] = useState(count - 1)
+  const bfs = useMemo(() => frames(bfsAlgorithm(SEARCH, 0), 50, keepBfs), [])
+  const dfs = useMemo(() => frames(dfsAlgorithm(SEARCH, 0), 500, keepDfs(SEARCH)), [])
+  const count = Math.max(bfs.length, dfs.length)
+  // The final trees from a: their layout stays put while the player reveals nodes as they are discovered.
+  const bFinal = stateAt(bfs, bfs.length - 1)
+  const dFinal = stateAt(dfs, dfs.length - 1)
+  // The finished trees are the point (their shapes, shallow against deep), so the player opens at the end.
+  const playback = usePlayback(count, { fps: 2 })
+  const { seek } = playback
+  const [opened, setOpened] = useState(false)
+  useEffect(() => {
+    if (opened) return
+    seek(count - 1)
+    setOpened(true)
+  }, [opened, seek, count])
+  const step = Math.min(playback.frame, count - 1)
   const b = stateAt(bfs, step)
   const d = stateAt(dfs, step)
+  const dEdge = d.event !== undefined && d.event.kind === 'tree' ? d.event.target : -1
+  const bTree = useMemo(
+    () =>
+      searchTree(
+        bFinal.parent,
+        (v) => (bFinal.distance[v] ?? -1) >= 0,
+        (v) => ((b.distance[v] ?? -1) < 0 ? 'hidden' : b.frontier.includes(v) ? 'active' : 'done'),
+        (v) => `$${b.distance[v]}$`,
+        (v) => b.frontier.includes(v) && b.parent[v] !== -1,
+      ),
+    [bFinal, b],
+  )
+  const dTree = useMemo(
+    () =>
+      searchTree(
+        dFinal.parent,
+        (v) => (dFinal.discovery[v] ?? -1) >= 0,
+        (v) => ((d.colour[v] ?? 0) === 0 ? 'hidden' : colourState(d.colour[v] ?? 0)),
+        (v) => {
+          const f = d.finish[v] ?? -1
+          return `$${d.discovery[v]}/${f >= 0 ? f : '\\cdot'}$`
+        },
+        (v) => v === dEdge,
+      ),
+    [dFinal, d, dEdge],
+  )
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="The breadth-first and depth-first trees"
       purpose="Breadth-first reaches each node by a fewest-edge path, so its tree is as shallow as possible; depth-first follows one path as far as it goes, so its tree is deep."
-      defaultSize="L"
-      hoverReadout={false}
       controls={
-        <div className="col-span-full">
-          <Player
-            label="step"
-            value={Math.min(step, count - 1)}
-            onChange={setStep}
-            count={count}
-            startReason="the finished trees are the point: their shapes, shallow against deep"
-          />
+        <div className="w-full">
+          <Player controller={playback} stamp={(f) => `step ${f} of ${count - 1}`} />
         </div>
       }
-      readouts={
-        <>
-          <Readout label="breadth-first height" value={height(bfsTree)} />
-          <Readout label="depth-first height" value={height(dfsTree)} />
-        </>
-      }
-      caption="Searches from a, stepped as in the figure above: nodes appear when discovered, active while in the queue or on the stack, done when finished; the edge being examined is highlighted when it is a tree edge. Breadth-first nodes note their depth, depth-first nodes discovery/finish times. Node h is not reachable from a, so neither tree holds it."
+      readouts={[
+        { label: 'breadth-first height', value: treeHeight(bFinal.parent) },
+        { label: 'depth-first height', value: treeHeight(dFinal.parent) },
+      ]}
+      playback={playback}
+      exportFormats={[]}
+      caption="Searches from a, stepped as in the figure above (it opens on the finished trees; play to grow them): nodes appear when discovered, active while in the frontier or on the stack, done when finished; the edge that just discovered a node is highlighted. Breadth-first nodes note their depth, depth-first nodes discovery/finish times. Node h is not reachable from a, so neither tree holds it."
     >
       <Columns
         panels={[
           {
             title: 'breadth-first tree',
-            body: (
-              <TreeView
-                tree={bfsTree}
-                height="fill"
-                ariaLabel="Breadth-first tree"
-                hidden={(v) => b.colour.data[bfsTree.nodes[v].vertex] === 0}
-                nodeState={(v) => colourState(b.colour.data[bfsTree.nodes[v].vertex])}
-                edgeState={(c) => (bfsTree.edges[c]!.edge === b.edge ? 'active' : 'done')}
-                nodeNotes={(v) => ({ e: `$${b.depth.data[bfsTree.nodes[v].vertex]}$` })}
-              />
-            ),
+            body: <StructureView structure={bTree} layout="tree" frame={false} details={false} zoomControls={false} />,
           },
           {
             title: 'depth-first tree',
-            body: (
-              <TreeView
-                tree={dfsTree}
-                height="fill"
-                ariaLabel="Depth-first tree"
-                hidden={(v) => d.colour.data[dfsTree.nodes[v].vertex] === 0}
-                nodeState={(v) => colourState(d.colour.data[dfsTree.nodes[v].vertex])}
-                edgeState={(c) => (dfsTree.edges[c]!.edge === d.edge ? 'active' : 'done')}
-                nodeNotes={(v) => {
-                  const x = dfsTree.nodes[v].vertex
-                  const f = d.finish.data[x]
-                  return { e: `$${d.discovery.data[x]}/${f >= 0 ? f : '\\cdot'}$` }
-                }}
-              />
-            ),
+            body: <StructureView structure={dTree} layout="tree" frame={false} details={false} zoomControls={false} />,
           },
         ]}
       />
-    </Figure>
+    </FigureFrame>
   )
 }
 
@@ -224,9 +311,8 @@ export function SearchTreesSpecimen() {
 
 /** CLRS Figure 22.7: getting dressed. */
 const CLOTHES = ['undershorts', 'pants', 'belt', 'shirt', 'tie', 'jacket', 'socks', 'shoes', 'watch']
-const DRESSING: Graph = (() => {
-  const at = (s: string) => CLOTHES.indexOf(s)
-  const pairs = [
+const DRESSING = digraph(
+  [
     ['undershorts', 'pants'],
     ['undershorts', 'shoes'],
     ['pants', 'belt'],
@@ -236,63 +322,70 @@ const DRESSING: Graph = (() => {
     ['shirt', 'tie'],
     ['tie', 'jacket'],
     ['socks', 'shoes'],
-  ]
-  return fromEdges(
-    CLOTHES.length,
-    pairs.map(([a, b]): [number, number] => [at(a), at(b)]),
-    { directed: true, labels: CLOTHES },
-  )
-})()
-const PILL = (): Partial<DiagramNode> => ({ shape: 'pill', h: 0.7 })
+  ],
+  { nodes: CLOTHES },
+)
+
+/** A frame of Kahn's algorithm: in-degrees over unplaced nodes, the order so far and the ready queue. */
+type KahnFrame = { indegree: number[]; order: number[]; ready: number[] }
+const keepKahn = (s: TopologicalState): KahnFrame => {
+  const ready: [number, number][] = []
+  for (let v = 0; v < DRESSING.n; v++) if (s.ready.has(v)) ready.push([v, s.ready.priority(v) ?? 0])
+  ready.sort((a, b) => a[1] - b[1] || a[0] - b[0])
+  return { indegree: Array.from(s.indegree), order: [...s.order], ready: ready.map((r) => r[0]) }
+}
 
 export function KahnSpecimen() {
-  const t = useMemo(() => trace(kahnSteps(DRESSING), undefined, 100), [])
-  const [step, setStep] = useState(0)
-  const s = stateAt(t, step)
-  const output = new Set(Array.from(s.order.data))
-  const queued = new Set(Array.from(s.queue.data))
-  const decremented = new Set(Array.from(s.decremented.data))
-  const nodeState = (v: number): ElementState => (output.has(v) ? 'done' : queued.has(v) ? 'active' : 'idle')
+  const run = useMemo(() => frames(topologicalSortAlgorithm(DRESSING, { rule: 'fifo' }), 100, keepKahn), [])
+  const playback = usePlayback(run.length, { fps: 1 })
+  const step = Math.min(playback.frame, run.length - 1)
+  const s = stateAt(run, step)
+  const prev = step > 0 ? stateAt(run, step - 1) : undefined
+  const current = prev !== undefined && s.order.length > prev.order.length ? (s.order[s.order.length - 1] ?? -1) : -1
+  const released = prev === undefined ? [] : s.ready.filter((v) => !prev.ready.includes(v))
+  const output = new Set(s.order)
+  const queued = new Set(s.ready)
+  const decremented = (k: number) => DRESSING.edges[k]?.source === current
+  const nodeState = (v: number): ItemState => (output.has(v) ? 'done' : queued.has(v) ? 'active' : 'idle')
   return (
-    <Figure
-      purpose="Repeatedly output a node with no remaining incoming edges: the order that comes out puts every edge forward."
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Kahn's algorithm: getting dressed"
-      defaultSize="L"
-      hoverReadout={false}
+      purpose="Repeatedly output a node with no remaining incoming edges: the order that comes out puts every edge forward."
       controls={
-        <div className="col-span-full">
-          <Player label="step" value={step} onChange={setStep} count={t.steps.length} />
+        <div className="w-full">
+          <Player controller={playback} stamp={(f) => `step ${f} of ${run.length - 1}`} />
         </div>
       }
-      readouts={
-        <>
-          <Readout label="output" value={s.current >= 0 ? CLOTHES[s.current] : '—'} />
-          <Readout label="released" value={Array.from(s.released.data, (v) => CLOTHES[v]).join(', ') || '—'} />
-        </>
-      }
-      caption="Each node carries its in-degree counting only edges from nodes not yet output. The queue holds the nodes at 0 (active). Each step outputs the front of the queue (done) and decrements its out-neighbours along the highlighted edges; those reaching 0 join the queue. The order below is a topological order: every edge points forward in it."
+      readouts={[
+        { label: 'output', value: current >= 0 ? (CLOTHES[current] ?? '') : '—' },
+        { label: 'released', value: released.map((v) => CLOTHES[v]).join(', ') || '—' },
+      ]}
+      playback={playback}
+      exportFormats={[]}
+      caption="omai-engine's topologicalSortAlgorithm with the 'fifo' rule. Each node carries its in-degree counting only edges from nodes not yet output. The queue holds the nodes at 0 (active). Each step outputs the front of the queue (done, highlighted) and decrements its out-neighbours along the heavier edges; those reaching 0 join the queue. The order below is a topological order: every edge points forward in it."
     >
       <Framed
         footer={
-          <>
-            <Sequence label="queue" ends="front first" items={Array.from(s.queue.data, (v) => CLOTHES[v])} />
-            <Sequence label="order" items={Array.from(s.order.data, (v) => CLOTHES[v])} />
-          </>
+          <div className="flex flex-col gap-1">
+            <Sequence label="queue" ends="front first" items={s.ready.map((v) => CLOTHES[v] ?? '')} />
+            <Sequence label="order" items={s.order.map((v) => CLOTHES[v] ?? '')} />
+          </div>
         }
       >
-        <GraphView
+        <GraphPanel
           graph={DRESSING}
-          height="fill"
-          layered={{ nodeGap: 1.3, layerGap: 3 }}
+          shape="pill"
           ariaLabel="Clothing dependencies (CLRS Figure 22.7)"
-          node={PILL}
           nodeState={nodeState}
-          nodeHighlight={(v) => v === s.current}
-          nodeNotes={(v) => ({ s: `$\\deg^- = ${s.inDegree.data[v]}$` })}
-          edgeState={(k) => (decremented.has(k) ? 'active' : output.has(DRESSING.edges[k].from) ? 'done' : 'idle')}
+          nodeHighlight={(v) => v === current}
+          nodeNote={(v) => `$\\deg^- = ${s.indegree[v]}$`}
+          notePosition="below"
+          edgeState={(k) => (decremented(k) ? 'active' : output.has(DRESSING.edges[k]?.source ?? -1) ? 'done' : 'idle')}
         />
       </Framed>
-    </Figure>
+    </FigureFrame>
   )
 }
 
@@ -311,80 +404,91 @@ const SCC_AT = placed('abcdefgh', {
   h: [7.5, 2.5],
 })
 
-function describeTarjan(s: TarjanState): string {
-  const name = (v: number) => SCC.labels![v]
-  const e = s.edge >= 0 ? SCC.edges[s.edge] : null
-  switch (s.event) {
-    case 'root':
-      return `start at ${name(s.current)}`
-    case 'tree':
-      return `${name(e!.from)}→${name(e!.to)}: visit`
-    case 'back':
-      return `${name(e!.from)}→${name(e!.to)}: on the stack, lower low-link`
-    case 'ignore':
-      return `${name(e!.from)}→${name(e!.to)}: into a finished component`
-    case 'return':
-      return `finish ${name(s.current)}: pass its low-link up`
-    case 'component':
-      return `finish ${name(s.current)}: root of {${Array.from(s.emitted.data, name).join(', ')}}`
-    default:
-      return s.event
+/** A frame of Tarjan's algorithm, copied out of the engine's state. */
+type TarjanFrame = {
+  index: number[]
+  low: number[]
+  component: number[]
+  stack: number[]
+  path: number[]
+  count: number
+  node: number
+}
+const keepTarjan = (s: ComponentSearchState): TarjanFrame => ({
+  index: Array.from(s.discovery),
+  low: Array.from(s.low),
+  component: Array.from(s.component),
+  stack: [...s.stack],
+  path: s.frames.map(([v]) => v),
+  count: s.count,
+  node: s.node,
+})
+
+function describeTarjan(s: TarjanFrame, prev: TarjanFrame | undefined): string {
+  const nm = (v: number) => name(SCC, v)
+  if (prev === undefined) return 'start'
+  if (s.count > prev.count) {
+    const members = s.component.flatMap((c, v) => (c === s.count - 1 ? [nm(v)] : []))
+    return `finish ${nm(s.node)}: root of {${members.join(', ')}}`
   }
+  if ((prev.index[s.node] ?? -1) < 0) return `visit ${nm(s.node)}`
+  if (s.path.length < prev.path.length) return `finish ${nm(s.node)}: pass its low-link up`
+  if ((s.low[s.node] ?? 0) < (prev.low[s.node] ?? 0)) return `${nm(s.node)}: an edge to the stack lowers its low-link`
+  return `${nm(s.node)}: examine an edge`
 }
 
 export function TarjanSpecimen() {
-  const t = useMemo(() => trace(tarjanSteps(SCC), undefined, 500), [])
-  const [step, setStep] = useState(0)
-  const s = stateAt(t, step)
-  const comp = s.component.data
-  const nodeState = (v: number): ElementState => (comp[v] >= 0 ? 'done' : s.index.data[v] >= 0 ? 'active' : 'idle')
+  const run = useMemo(() => frames(tarjanAlgorithm(SCC), 500, keepTarjan), [])
+  const playback = usePlayback(run.length, { fps: 2 })
+  const step = Math.min(playback.frame, run.length - 1)
+  const s = stateAt(run, step)
+  const prev = step > 0 ? stateAt(run, step - 1) : undefined
+  const comp = s.component
+  const inComponent = (k: number) => {
+    const e = SCC.edges[k]
+    return e !== undefined && (comp[e.source] ?? -1) >= 0 && comp[e.source] === comp[e.target]
+  }
+  const nodeState = (v: number): ItemState =>
+    (comp[v] ?? -1) >= 0 ? 'done' : (s.index[v] ?? -1) >= 0 ? 'active' : 'idle'
   return (
-    <Figure
-      purpose="One depth-first search finds every strongly connected component: a node whose low-link equals its own index roots a component, popped off the stack."
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Tarjan's strongly connected components"
-      defaultSize="L"
-      hoverReadout={false}
+      purpose="One depth-first search finds every strongly connected component: a node whose low-link equals its own index roots a component, popped off the stack."
       controls={
-        <div className="col-span-full">
-          <Player label="step" value={step} onChange={setStep} count={t.steps.length} />
+        <div className="w-full">
+          <Player controller={playback} stamp={(f) => `step ${f} of ${run.length - 1}`} />
         </div>
       }
-      readouts={
-        <>
-          <Readout label="step" value={describeTarjan(s)} />
-          <Readout label="components" value={s.count} />
-        </>
-      }
-      caption="Each visited node shows index/low-link: its discovery index, and the least index reachable from its subtree through one edge to a node still on Tarjan's stack. Visited nodes are active until their component is complete. When a node finishes with low-link equal to its index it is the root of a component: the stack is popped down to it and the component takes a colour (numbered in reverse topological order)."
+      readouts={[
+        { label: 'step', value: describeTarjan(s, prev) },
+        { label: 'components', value: s.count },
+      ]}
+      playback={playback}
+      exportFormats={[]}
+      caption="omai-engine's tarjanAlgorithm. Each visited node shows index/low-link: its discovery index, and the least index reachable from its subtree through one edge to a node still on Tarjan's stack. Visited nodes are active until their component is complete. When a node finishes with low-link equal to its index it is the root of a component: the stack is popped down to it and the component takes a colour (numbered in the order completed, a reverse topological order)."
     >
       <Framed
         footer={
-          <>
-            <Sequence label="Tarjan's stack" ends="bottom first" items={letters(SCC, s.stack.data)} />
-            <Sequence label="search path" ends="root first" items={letters(SCC, s.path.data)} />
-          </>
+          <div className="flex flex-col gap-1">
+            <Sequence label="Tarjan's stack" ends="bottom first" items={letters(SCC, s.stack)} />
+            <Sequence label="search path" ends="root first" items={letters(SCC, s.path)} />
+          </div>
         }
       >
-        <GraphView
+        <GraphPanel
           graph={SCC}
-          layout={SCC_AT}
-          height="fill"
+          positions={SCC_AT}
           ariaLabel="CLRS Figure 22.9"
           nodeState={nodeState}
-          nodeTone={(v) => (comp[v] >= 0 ? comp[v] % 8 : undefined)}
-          nodeHighlight={(v) => v === s.current}
-          nodeNotes={(v) => (s.index.data[v] >= 0 ? { n: `$${s.index.data[v]}/${s.lowlink.data[v]}$` } : undefined)}
-          edgeState={(k) => {
-            const e = SCC.edges[k]
-            if (k === s.edge) return 'active'
-            return comp[e.from] >= 0 && comp[e.from] === comp[e.to] ? 'done' : 'idle'
-          }}
-          edgeTone={(k) => {
-            const e = SCC.edges[k]
-            return comp[e.from] >= 0 && comp[e.from] === comp[e.to] ? comp[e.from] % 8 : undefined
-          }}
+          nodeTone={(v) => ((comp[v] ?? -1) >= 0 ? (comp[v] ?? 0) % 8 : undefined)}
+          nodeHighlight={(v) => v === s.node}
+          nodeNote={(v) => ((s.index[v] ?? -1) >= 0 ? `$${s.index[v]}/${s.low[v]}$` : undefined)}
+          edgeState={(k) => (inComponent(k) ? 'done' : 'idle')}
+          edgeTone={(k) => (inComponent(k) ? (comp[SCC.edges[k]?.source ?? 0] ?? 0) % 8 : undefined)}
         />
       </Framed>
-    </Figure>
+    </FigureFrame>
   )
 }

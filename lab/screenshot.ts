@@ -42,7 +42,7 @@ import type { ViteDevServer } from 'vite'
 
 const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
 const REPO = path.resolve(import.meta.dirname, '..')
-const THEME_KEY = 'aifn-lab:theme'
+const THEME_KEY = 'omai-lab:theme'
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Options

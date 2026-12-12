@@ -1,24 +1,23 @@
 /**
  * `make lab-check`: render every lab specimen, and the lab's own pages, to HTML on the server (through Vite, so aliases
- * and TSX work) and report any that throw. Charts render their containers only (ECharts draws in the browser), so this
- * catches import errors, bad props and exceptions in specimen code, not visual problems.
+ * and TSX work) and report any that throw. Charts draw in the browser, so this catches import errors, bad props and
+ * exceptions in specimen code, not visual problems.
  */
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { createElement, type ReactNode } from 'react'
 import { renderToString } from 'react-dom/server'
 import { createServer } from 'vite'
 
 /**
- * The lab's import boundary: it depends on the released engine packages (`aifn-compute`, `aifn-methods`,
- * `aifn-render`), third-party packages and itself only. Fails on any import under src of the site's `@/…` paths, of
- * `site/` or `content/`, or of a relative path that leaves the lab (the stylesheet's scan of the installed
- * `node_modules/aifn-render` excepted). Imports of src/legacy are warnings while that folder exists.
+ * The lab's import boundary: it depends on the released omai packages (`omai-engine`, `omai-render`), third-party
+ * packages and itself (`@lab/…`) only. Fails on any import under src of the site's `@/…` paths, of `site/` or
+ * `content/`, or of a relative path that leaves the lab (the stylesheet's scan of the installed
+ * `node_modules/omai-render` excepted).
  */
 function checkImports(): number {
   const root = import.meta.dirname
   const src = path.join(root, 'src')
-  const legacy = path.join(src, 'legacy')
   const installed = path.resolve(root, '..', 'node_modules')
   const files = (readdirSync(src, { recursive: true }) as string[])
     .filter((f) => /\.(ts|tsx|js|jsx|mts|css)$/.test(f))
@@ -32,16 +31,13 @@ function checkImports(): number {
       const line = text.slice(0, match.index).split('\n').length
       const where = `${path.relative(root, file)}:${line}`
       const target = spec.startsWith('.') ? path.resolve(path.dirname(file), spec) : null
-      const inLegacy = target !== null && (target === legacy || target.startsWith(legacy + path.sep))
       const inPackages = target !== null && target.startsWith(installed + path.sep)
-      if (inLegacy && existsSync(legacy)) {
-        console.warn(`WARN  ${where}: imports src/legacy ('${spec}'); migrate to v2 (src/MIGRATION.md)`)
-      } else if (inPackages) {
+      if (inPackages) {
         // Allowed: a stylesheet scanning an installed package (Tailwind's @source).
       } else if (/^(@\/|site\/|content\/)/.test(spec)) {
         errors++
         console.error(
-          `FAIL  ${where}: imports '${spec}'; the lab may import the aifn packages, other packages and @lab/… only`,
+          `FAIL  ${where}: imports '${spec}'; the lab may import the omai packages, other packages and @lab/… only`,
         )
       } else if (target !== null && path.relative(root, target).startsWith('..')) {
         errors++
@@ -71,40 +67,20 @@ const server = await createServer({
   configFile: path.join(import.meta.dirname, 'vite.config.ts'),
   server: { middlewareMode: true, hmr: false },
   appType: 'custom',
+  // omai-render imports KaTeX's stylesheet; Vite, not Node, has to load it, so the package is bundled for SSR.
+  ssr: { noExternal: [/^omai-render/] },
   logLevel: 'error',
 })
 let failures = 0
 let total = 0
 try {
-  const { Providers, FigurePage } = await server.ssrLoadModule('aifn-render/layout')
+  const { LabTheme } = await server.ssrLoadModule('/src/layout/theme.tsx')
   const { specimenPath } = await server.ssrLoadModule('/src/layout/paths.ts')
-  // Each page renders as the shell renders it, then its figures must have unique anchors (`#<figure-id>`).
-  const render = (name: string, scope: string, node: () => ReactNode) => {
+  // Each page renders inside the lab's theme, as the shell renders it.
+  const render = (name: string, _scope: string, node: () => ReactNode) => {
     total++
     try {
-      const html = renderToString(
-        createElement(Providers, { theme: 'light' }, createElement(FigurePage, { scope }, node())),
-      )
-      const ids = [...html.matchAll(/data-figure-id="([^"]+)"/g)].map((m) => m[1])
-      const repeated = [...new Set(ids.filter((id, i) => ids.indexOf(id) !== i))]
-      if (repeated.length) {
-        failures++
-        console.error(`FAIL  ${name}: figure ids repeat within the page: ${repeated.join(', ')}`)
-      }
-      // Every figure states its purpose (DESIGN.md §2.1).
-      const purposeless = [...html.matchAll(/data-figure-id="([^"]+)"[^>]*data-figure-purpose="missing"/g)].map(
-        (m) => m[1],
-      )
-      if (purposeless.length) {
-        failures++
-        console.error(`FAIL  ${name}: figures without a purpose: ${purposeless.join(', ')}`)
-      }
-      // A view never renders a Figure (design S §4.1): no figure inside another's chart area.
-      const nested = [...html.matchAll(/data-figure-id="([^"]+)"[^>]*data-figure-nested=""/g)].map((m) => m[1])
-      if (nested.length) {
-        failures++
-        console.error(`FAIL  ${name}: figures inside another figure: ${nested.join(', ')}`)
-      }
+      renderToString(createElement(LabTheme, null, node()))
     } catch (e) {
       failures++
       console.error(`FAIL  ${name}: ${(e as Error).message.split('\n')[0]}`)

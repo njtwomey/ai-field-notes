@@ -1,264 +1,281 @@
-import { useMemo, useState } from 'react'
-import { stream } from 'aifn-compute/foundation/random'
-import { fromData, toFlat, unwrap, type Tensor } from 'aifn-compute/foundation/tensor'
-import { modularArithmetic, type ModularOperation } from 'aifn-methods/data/synthetic'
-import { grokkingRun, ModularMlp, type GrokkingSnapshot } from 'aifn-methods/neural/grokking'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import palette from '@design/palette.json'
+import { cartesian, heatmap, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  ControlGroup,
-  Curve,
-  Figure,
-  NumberSelector,
+  ControlPanel,
+  FigureFrame,
+  NumberField,
   Player,
-  Plot,
-  Plots,
-  Points,
-  Raster,
-  Readout,
+  ResponsiveChart,
   Select,
-  formatNumber,
-  useAxis,
-} from 'aifn-render'
+  useColourMode,
+  useJob,
+  usePlayback,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import type { ModularOperation } from 'omai-engine/datasets'
+import { contentStage } from '@/workers/stage'
+import type { GrokkingInput, GrokkingRun } from '../_shared/grokking-run'
 
-const OPERATIONS = [
+const OPERATIONS: { value: ModularOperation; label: string }[] = [
   { value: '+', label: 'Addition (a + b mod p)' },
   { value: '-', label: 'Subtraction (a − b mod p)' },
   { value: '*', label: 'Multiplication (a × b mod p)' },
   { value: '/', label: 'Division (a ÷ b mod p)' },
 ]
 
-/** Coordinates of every residue's embedding in the plane of one frequency's cosine and sine components. */
-function circleOf(embedding: Tensor, basis: Tensor, p: number, k: number): { x: number[]; y: number[] } {
-  const E = toFlat(embedding)
-  const B = toFlat(basis)
-  const d = embedding.shape[1]
-  const coef = (col: number) => {
+/**
+ * Coordinates of every residue's embedding in the plane of frequency k's cosine and sine components: the directions in
+ * embedding space that the residues' cos(2πka/p) and sin(2πka/p) pick out, made orthonormal.
+ */
+function circleOf(embedding: readonly number[], p: number, d: number, k: number): { x: number[]; y: number[] } {
+  const coef = (f: (a: number) => number) => {
     const v = new Float64Array(d)
-    for (let a = 0; a < p; a++) {
-      for (let j = 0; j < d; j++) {
-        v[j] += B[a * p + col] * E[a * d + j]
-      }
-    }
+    for (let a = 0; a < p; a++) for (let j = 0; j < d; j++) v[j] = (v[j] ?? 0) + f(a) * (embedding[a * d + j] ?? 0)
     return v
   }
-  const c = coef(2 * k - 1)
-  const s = 2 * k < p ? coef(2 * k) : new Float64Array(d)
-  const dot = (u: Float64Array, v: Float64Array) => u.reduce((acc, x, j) => acc + x * v[j], 0)
+  const c = coef((a) => Math.cos((2 * Math.PI * k * a) / p))
+  const s = coef((a) => Math.sin((2 * Math.PI * k * a) / p))
+  const dot = (u: ArrayLike<number>, v: ArrayLike<number>) => {
+    let acc = 0
+    for (let j = 0; j < d; j++) acc += (u[j] ?? 0) * (v[j] ?? 0)
+    return acc
+  }
   const nc = Math.sqrt(dot(c, c)) || 1
   const u1 = c.map((x) => x / nc)
-  const r = s.map((x, j) => x - dot(s, u1) * u1[j])
+  const r = s.map((x, j) => x - dot(s, u1) * (u1[j] ?? 0))
   const nr = Math.sqrt(dot(r, r)) || 1
   const u2 = r.map((x) => x / nr)
   const x: number[] = []
   const y: number[] = []
   for (let a = 0; a < p; a++) {
-    const row = Float64Array.from({ length: d }, (_, j) => E[a * d + j])
+    const row = embedding.slice(a * d, (a + 1) * d)
     x.push(dot(row, u1))
     y.push(dot(row, u2))
   }
   return { x, y }
 }
 
+const STEPS = 1200
+
 export function GrokkingExplorer() {
+  const tokens = useTokens()
+  const mode = useColourMode()
   const [op, setOp] = useState<ModularOperation>('+')
   const [p, setP] = useState(31)
   const [fraction, setFraction] = useState(0.5)
   const [weightDecay, setWeightDecay] = useState(2)
-  const [stepIdx, setStepIdx] = useState(0)
 
-  // Generate synthetic modular arithmetic dataset
-  const data = useMemo(() => {
-    return modularArithmetic(stream(`grokking-data-${p}-${op}`), {
+  // The run trains in the stage worker; the figure keeps the last finished run while a new one trains.
+  const input = useMemo(
+    (): GrokkingInput => ({
       p,
       op,
       fraction,
-    })
-  }, [p, op, fraction])
-
-  // Run training generator and collect checkpoints
-  const run = useMemo(() => {
-    const steps = 1200
-    const gen = grokkingRun(data, {
+      weightDecay,
       width: 128,
       embed: 32,
-      steps,
+      steps: STEPS,
       stepSize: 0.01,
-      weightDecay,
-      method: 'adamw',
       recordEvery: 10,
       checkpointEvery: 40,
       seed: 42,
-    })
-    const snapshots: GrokkingSnapshot[] = []
-    for (const snap of gen) {
-      snapshots.push(snap)
-    }
-    return snapshots
-  }, [data, weightDecay])
+    }),
+    [p, op, fraction, weightDecay],
+  )
+  const stages = useMemo(
+    () => [
+      contentStage<undefined, GrokkingRun>({
+        name: 'training',
+        module: 'training/_shared/grokking-run',
+        fn: 'train',
+        input: () => input,
+      }),
+    ],
+    [input],
+  )
+  const job = useJob<GrokkingRun>({ stages, inputs: [input] })
+  const [last, setLast] = useState<GrokkingRun | undefined>(undefined)
+  const finished = job.phase === 'done' ? job.result : undefined
+  if (finished !== undefined && finished !== last) setLast(finished)
+  const run = finished ?? last
+  const status =
+    job.phase === 'running'
+      ? `training… ${Math.round(100 * job.progress)}%`
+      : job.phase === 'error'
+        ? `training failed: ${String(job.error)}`
+        : ''
 
-  const currentSnap = run[Math.min(stepIdx, run.length - 1)] ?? run[run.length - 1]
-  const curves = currentSnap.curves
-  const latestCheckpoint = currentSnap.checkpoints[currentSnap.checkpoints.length - 1]
-  const currentParams = latestCheckpoint?.params
+  // One walk-through over the checkpoints, back at the start for every new run.
+  const count = Math.max(1, run?.checkpoints.length ?? 0)
+  const playback = usePlayback(count, { fps: 60 })
+  const { pause, seek } = playback
+  useEffect(() => {
+    pause()
+    seek(0)
+  }, [run, pause, seek])
+  const cp = run?.checkpoints[Math.min(playback.frame, count - 1)]
+  const P = run?.p ?? p
 
-  // Fourier circular projection of learned residue embeddings
-  const circle = useMemo(() => {
-    if (!currentParams) return { x: [], y: [] }
-    const basis = data.truth.fourierBasis
-    return circleOf(currentParams.embedding, basis, p, 1)
-  }, [currentParams, data.truth.fourierBasis, p])
+  // The curves up to the checkpoint played.
+  const curves = useMemo(() => {
+    const c = run?.curves
+    if (!c || !cp) return null
+    const n = c.steps.findIndex((s) => s > cp.step)
+    const upTo = n < 0 ? c.steps.length : n
+    const cut = (v: number[]) => v.slice(0, upTo)
+    return {
+      steps: cut(c.steps),
+      trainAccuracy: cut(c.trainAccuracy),
+      testAccuracy: cut(c.testAccuracy),
+      trainLoss: cut(c.trainLoss),
+      testLoss: cut(c.testLoss),
+      weightNorm: cut(c.weightNorm),
+    }
+  }, [run, cp])
+  const circle = useMemo(() => (run && cp ? circleOf(cp.embedding, run.p, run.embed, 1) : { x: [], y: [] }), [run, cp])
+  const table = useMemo(
+    () => (cp ? Array.from({ length: P }, (_, r) => cp.table.slice(r * P, (r + 1) * P)) : []),
+    [cp, P],
+  )
+  const ramp = useMemo(
+    () => [...palette.diverging.negative, palette.diverging.midpoint[mode], ...palette.diverging.positive],
+    [mode],
+  )
 
-  // Full table evaluation
-  const table = useMemo(() => {
-    if (!currentParams) return { x: [], y: [], z: [[]] }
-    const allA = new Int32Array(p * p)
-    const allB = new Int32Array(p * p)
-    for (let a = 0; a < p; a++) {
-      for (let b = 0; b < p; b++) {
-        allA[a * p + b] = a
-        allB[a * p + b] = b
-      }
-    }
-    const allPairs = { a: fromData(allA, [p * p]), b: fromData(allB, [p * p]) }
-    const model = ModularMlp(currentSnap.config)
-    const logits = unwrap(model.apply(currentParams, allPairs)) as Tensor
-    const flatLogits = toFlat(logits)
-    const decided = new Array(p * p).fill(0)
-    for (let i = 0; i < p * p; i++) {
-      let maxK = 0
-      let maxVal = -Infinity
-      for (let k = 0; k < p; k++) {
-        const val = flatLogits[i * p + k]
-        if (val > maxVal) {
-          maxVal = val
-          maxK = k
-        }
-      }
-      decided[i] = maxK
-    }
-    const z: number[][] = []
-    for (let r = 0; r < p; r++) {
-      z.push(decided.slice(r * p, (r + 1) * p))
-    }
-    const coords = Array.from({ length: p }, (_, i) => i)
-    return { x: coords, y: coords, z }
-  }, [currentParams, currentSnap.config, p])
+  const lastOf = (v: number[] | undefined) => v?.[v.length - 1] ?? 0
+  const trainAcc = lastOf(curves?.trainAccuracy)
+  const testAcc = lastOf(curves?.testAccuracy)
+  const trainLoss = lastOf(curves?.trainLoss)
+  const testLoss = lastOf(curves?.testLoss)
+  const normVal = lastOf(curves?.weightNorm)
 
-  const stepAxis = useAxis({ label: 'optimization step', hold: 'initial', key: run })
-  const accAxis = useAxis({ label: 'accuracy', range: [0, 1.05] })
-  const circleX = useAxis({ label: 'Fourier cosine component', nice: false })
-  const circleY = useAxis({ label: 'Fourier sine component', nice: false, equal: circleX })
-  const tableA = useAxis({ label: 'operand a', range: [0, p - 1] })
-  const tableB = useAxis({ label: 'operand b', range: [0, p - 1], equal: tableA })
-  const trainAcc = curves.trainAccuracy[curves.trainAccuracy.length - 1] ?? 0
-  const testAcc = curves.testAccuracy[curves.testAccuracy.length - 1] ?? 0
-  const trainLoss = curves.trainLoss[curves.trainLoss.length - 1] ?? 0
-  const testLoss = curves.testLoss[curves.testLoss.length - 1] ?? 0
-  const normVal = curves.weightNorm[curves.weightNorm.length - 1] ?? 0
+  const buildCurves = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        curves
+          ? [
+              lines([
+                { name: 'train accuracy', x: curves.steps, y: curves.trainAccuracy, colour: tokens.tab0 },
+                {
+                  name: 'test accuracy (generalization)',
+                  x: curves.steps,
+                  y: curves.testAccuracy,
+                  colour: tokens.tab1,
+                  width: 2.5,
+                },
+              ]),
+            ]
+          : [],
+        {
+          figure: fig,
+          x: { label: 'optimization step', limits: [0, run?.steps ?? STEPS] },
+          y: { label: 'accuracy', limits: [0, 1.05] },
+        },
+      ),
+    [curves, run, tokens],
+  )
+  const buildCircle = useCallback(
+    (fig: Figure) =>
+      cartesian([points([{ name: 'residue embeddings', ...circle, colour: tokens.tab2, size: 8 }])], {
+        figure: fig,
+        aspect: 'equal',
+        x: { label: 'Fourier cosine component' },
+        y: { label: 'Fourier sine component' },
+      }),
+    [circle, tokens],
+  )
+  const buildTable = useCallback(
+    (fig: Figure) => {
+      const coords = Array.from({ length: P }, (_, i) => i)
+      return cartesian(
+        table.length > 0
+          ? [
+              heatmap(table, {
+                x: coords,
+                y: coords,
+                smooth: 'cells',
+                ramp,
+                range: [0, P - 1],
+                label: 'predicted answer',
+              }),
+            ]
+          : [],
+        {
+          figure: fig,
+          aspect: 'equal',
+          x: { label: 'operand a', limits: [-0.5, P - 0.5] },
+          y: { label: 'operand b', limits: [-0.5, P - 0.5] },
+        },
+      )
+    },
+    [table, ramp, P],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Grokking: Generalization Beyond Overfitting on Modular Arithmetic"
       purpose="Under weight decay, neural networks fitting modular arithmetic first memorize the training set (training accuracy hits 100%), before suddenly discovering the periodic Fourier solution thousands of steps later."
-      defaultSize="L"
+      playback={playback}
+      caption={`Top: Learning curves over optimization steps. Train accuracy (blue) leaps to 100% within the first 100 steps while validation accuracy (orange) stays near chance (1/p). Under continuous AdamW weight decay, the parameter norm gradually compresses, triggering a sudden transition to 100% test accuracy. Bottom left: 2D projection of residue embeddings onto the primary Fourier circle. Bottom right: Complete modular arithmetic table reconstructed by the network.${status ? ` (${status})` : ''}`}
       controls={
-        <>
-          <ControlGroup title="Task Parameters">
-            <Select
-              label="Modular Operation"
-              value={op}
-              onChange={(v) => {
-                setOp(v as ModularOperation)
-                setStepIdx(0)
-              }}
-              options={OPERATIONS}
-            />
-            <NumberSelector
+        <div className="flex w-full flex-col gap-3">
+          <ControlPanel title="Task Parameters" columns={4} collapsible={false}>
+            <Select label="Modular Operation" value={op} onChange={setOp} options={OPERATIONS} />
+            <NumberField
               label="Modulus p (prime)"
               value={p}
-              onChange={(v) => {
-                setP(v)
-                setStepIdx(0)
-              }}
+              onChange={setP}
               min={17}
               max={43}
               step={2}
-              suggestions={[23, 31, 37, 43]}
+              integer
+              ladder={[23, 31, 37, 43]}
             />
-            <NumberSelector
+            <NumberField
               label="Training Fraction"
               value={fraction}
-              onChange={(v) => {
-                setFraction(v)
-                setStepIdx(0)
-              }}
+              onChange={setFraction}
               min={0.3}
               max={0.8}
               step={0.05}
-              spacing="lin"
-              points={0.05}
             />
-            <NumberSelector
+            <NumberField
               label="Weight Decay λ"
               value={weightDecay}
-              onChange={(v) => {
-                setWeightDecay(v)
-                setStepIdx(0)
-              }}
+              onChange={setWeightDecay}
               min={0}
               max={5}
               step={0.5}
-              suggestions={[0, 0.5, 1, 2, 4]}
+              ladder={[0, 0.5, 1, 2, 4]}
             />
-          </ControlGroup>
-          <ControlGroup title="Optimization Step Playback">
-            <Player
-              value={Math.min(stepIdx, run.length - 1)}
-              onChange={setStepIdx}
-              count={run.length}
-              label="Checkpoints"
-            />
-          </ControlGroup>
-        </>
+          </ControlPanel>
+          <Player
+            controller={playback}
+            stamp={(f) => (run ? `step ${run.checkpoints[f]?.step ?? 0}` : status || 'training…')}
+          />
+        </div>
       }
-      readouts={{
-        Accuracy: (
-          <>
-            <Readout label="step" value={`${currentSnap.step} / ${currentSnap.steps}`} />
-            <Readout label="train accuracy" value={formatNumber(trainAcc)} />
-            <Readout label="test accuracy" value={formatNumber(testAcc)} />
-          </>
-        ),
-        'Loss & Regularization': (
-          <>
-            <Readout label="train loss" value={formatNumber(trainLoss)} />
-            <Readout label="test loss" value={formatNumber(testLoss)} />
-            <Readout label="‖θ‖₂ weight norm" value={formatNumber(normVal)} />
-          </>
-        ),
-      }}
-      caption="Top: Learning curves over optimization steps. Train accuracy (blue) leaps to 100% within the first 100 steps while validation accuracy (orange) stays near chance (1/p). Under continuous AdamW weight decay, the parameter norm gradually compresses, triggering a sudden transition to 100% test accuracy. Bottom left: 2D projection of residue embeddings onto the primary Fourier circle. Bottom right: Complete modular arithmetic table reconstructed by the network."
+      readouts={[
+        { label: 'step', value: cp && run ? `${cp.step} / ${run.steps}` : '…' },
+        { label: 'train accuracy', value: formatNumber(trainAcc) },
+        { label: 'test accuracy', value: formatNumber(testAcc) },
+        { label: 'train loss', value: formatNumber(trainLoss) },
+        { label: 'test loss', value: formatNumber(testLoss) },
+        { label: '‖θ‖₂ weight norm', value: formatNumber(normVal) },
+      ]}
     >
-      <Plots rows={2} heights={[1.2, 1]}>
-        <Plot x={stepAxis} y={accAxis}>
-          <Curve name="train accuracy" x={curves.steps} y={curves.trainAccuracy} slot={0} />
-          <Curve name="test accuracy (generalization)" x={curves.steps} y={curves.testAccuracy} slot={1} emphasis />
-        </Plot>
-        <Plots cols={2}>
-          <Plot x={circleX} y={circleY}>
-            <Points name="residue embeddings" x={circle.x} y={circle.y} slot={2} emphasis />
-          </Plot>
-          <Plot x={tableA} y={tableB}>
-            <Raster
-              x={table.x}
-              y={table.y}
-              z={table.z}
-              scale="diverging"
-              range={[0, p - 1]}
-              valueLabel="predicted answer"
-            />
-          </Plot>
-        </Plots>
-      </Plots>
-    </Figure>
+      <div className="flex flex-col gap-4">
+        <ResponsiveChart aspect={720 / 240} narrowAspect={350 / 240} build={buildCurves} />
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <ResponsiveChart className="min-w-0" aspect={360 / 220} narrowAspect={350 / 220} build={buildCircle} />
+          <ResponsiveChart className="min-w-0" aspect={360 / 220} narrowAspect={350 / 220} build={buildTable} />
+        </div>
+      </div>
+    </FigureFrame>
   )
 }

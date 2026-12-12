@@ -1,7 +1,10 @@
-import { child, normals, stream, uniform } from 'aifn-compute/foundation/random'
-import { toArray, toFlat } from 'aifn-compute/foundation/tensor'
-import { trace } from 'aifn-compute/foundation/trace'
-import { dictionaryLearningSteps, type DictionaryUpdate } from 'aifn-compute/signal/sparse'
+import { ksvdAlgorithm, modAlgorithm, sparseEncode } from 'omai-engine/optim'
+import { Generator, keyFromPath } from 'omai-engine/random'
+import { fromStorage, toArray, toFlat, transpose } from 'omai-engine/tensor'
+import { iterate } from 'omai-engine/trace'
+
+/** The dictionary update rule: the method of optimal directions, or K-SVD. */
+export type DictionaryUpdate = 'mod' | 'ksvd'
 
 /** The angles of the three hidden directions, in radians. */
 export const HIDDEN = [0.3, 1.25, 2.4]
@@ -13,11 +16,11 @@ const PER = 30
  * from the origin, plus Gaussian noise of standard deviation `noise` in each coordinate.
  */
 export function directionData(noise: number): number[][] {
-  const s = stream('dictionary-learning/directions')
+  const gen = (part: string) => new Generator(keyFromPath(0, 'dictionary-learning/directions', part))
   const n = HIDDEN.length * PER
-  const size = toFlat(uniform(child(s, 'size'), 0.25, 1, { shape: [n] }))
-  const sign = toFlat(uniform(child(s, 'sign'), 0, 1, { shape: [n] }))
-  const e = toFlat(normals(child(s, 'noise'), [2, n]))
+  const size = toFlat(gen('size').uniform([n], 0.25, 1))
+  const sign = toFlat(gen('sign').uniform([n], 0, 1))
+  const e = toFlat(gen('noise').normal([2, n]))
   const Y: number[][] = [[], []]
   for (let i = 0; i < n; i++) {
     const a = HIDDEN[i % HIDDEN.length]
@@ -32,8 +35,10 @@ export function directionData(noise: number): number[][] {
 export type Round = { D: number[][]; X: number[][]; objective: number; replaced: number }
 
 /**
- * Dictionary learning with one atom per signal, traced round by round. The start is `k` training signals drawn at
- * random (`signals`) or `k` random Gaussian directions (`directions`), both from the stream named by `start`.
+ * Dictionary learning with one atom per signal, traced round by round for at most 40 rounds, stopping once the
+ * objective changes by less than 10⁻⁶ of itself. The start is `k` training signals drawn at random (`signals`) or `k`
+ * random Gaussian directions (`directions`), both from keys named by `start`. An atom is replaced in a round when no
+ * signal's code over the previous dictionary uses it.
  */
 export function learnDirections(
   Y: number[][],
@@ -42,20 +47,38 @@ export function learnDirections(
   init: 'signals' | 'directions',
   start: number,
 ): Round[] {
-  const s = stream(start)
-  const options = {
-    atoms: k,
-    sparsity: 1,
-    update,
-    init: init === 'directions' ? normals(child(s, 'init'), [2, k]) : undefined,
+  // omai takes the signals and the atoms as rows: X is n × 2, the dictionary k × 2 and the codes n × k.
+  const X = transpose(Y)
+  const m = Y.length
+  const n = Y[0].length
+  const options =
+    init === 'directions'
+      ? { init: new Generator(keyFromPath(0, start, 'init')).normal([k, m]), tol: 1e-6 }
+      : { key: keyFromPath(0, start), tol: 1e-6 }
+  const algorithm = update === 'ksvd' ? ksvdAlgorithm(X, k, 1, options) : modAlgorithm(X, k, 1, options)
+  const rounds: Round[] = []
+  let previous: Float64Array | null = null
+  // An exact fit also ends the run: the relative change of a zero objective is rounding noise and never settles.
+  const exact = 1e-9 * Math.hypot(...Y.flat())
+  for (const { state } of iterate(algorithm, { maxSteps: 40 })) {
+    const dictionary = fromStorage(state.dictionary, [k, m], 'float64')
+    let replaced = 0
+    if (previous) {
+      const used = toArray(
+        sparseEncode(X, fromStorage(previous, [k, m], 'float64'), { algorithm: 'omp', nNonzeroCoefs: 1 }),
+      ) as number[][]
+      for (let j = 0; j < k; j++) if (used.every((row) => row[j] === 0)) replaced += 1
+    }
+    previous = state.dictionary
+    rounds.push({
+      D: toArray(transpose(dictionary)) as number[][],
+      X: toArray(transpose(fromStorage(state.code, [n, k], 'float64'))) as number[][],
+      objective: state.error ** 2 / 2,
+      replaced,
+    })
+    if (state.error <= exact) break
   }
-  const run = trace(dictionaryLearningSteps(Y, options), undefined, 40, { stream: s })
-  return run.steps.map((state) => ({
-    D: toArray(state.D) as number[][],
-    X: toArray(state.X) as number[][],
-    objective: state.objective,
-    replaced: state.replaced,
-  }))
+  return rounds
 }
 
 /** The largest angle, in degrees, between a hidden direction and the learnt atom nearest it (atoms are lines). */

@@ -2,8 +2,7 @@
  * Closed paths for the epicycle drawings, computed in the browser: SVG elements are flattened to polylines, several
  * strokes are joined into one closed path, and the path is resampled uniformly by arc length.
  */
-import { toFlat } from 'aifn-compute/foundation/tensor'
-import { contourLines } from 'aifn-compute/numerics/geometry'
+import { contourLines } from 'omai-engine/numerics/geometry'
 
 export type Pt = [number, number]
 export type Stroke = { points: Pt[]; closed: boolean }
@@ -318,11 +317,11 @@ export function glyphPath(char: string, family: string, n: number, style = ''): 
     ),
   )
   const axis = Array.from({ length: size }, (_, i) => i)
-  const strokes: Stroke[] = contourLines(axis, axis, z, 0.5).map((line) => {
-    const v = toFlat(line)
-    const points = Array.from({ length: v.length / 2 - 1 }, (_, i) => [v[2 * i], v[2 * i + 1]] as Pt)
-    return { points, closed: true }
-  })
+  // Closed contours repeat their first point, which is dropped; 'high' winds outer contours as before the migration.
+  const strokes: Stroke[] = contourLines(z, 0.5, { x: axis, y: axis, positiveOrientation: 'high' }).map((line) => ({
+    points: line.slice(0, -1),
+    closed: true,
+  }))
   const path = stitch(strokes.filter((s) => s.points.length > 2))
   return path.length ? normalise(resample(path, n), true) : []
 }

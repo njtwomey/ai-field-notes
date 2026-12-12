@@ -1,36 +1,41 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo, type ReactNode } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+
+type Mode = 'flattening_sparsity_explosion' | 'schema_drift_polymorphism' | 'array_aggregation_tradeoff'
+
+const MODES: { value: Mode; label: string }[] = [
+  { value: 'flattening_sparsity_explosion', label: 'Dot-Path Flattening: Key Diversity vs Matrix Sparsity' },
+  {
+    value: 'schema_drift_polymorphism',
+    label: 'Schema Inference: Polymorphic Types & Lattice Conflicts (Armbrust 2015)',
+  },
+  {
+    value: 'array_aggregation_tradeoff',
+    label: 'Nested Arrays: Row Explosion vs Deep Set Pooling (Zaheer 2017)',
+  },
+]
+
+/** A readout label led by a coloured dot (the mark aifn's Readout drew for its colour). */
+function dotted(label: ReactNode, colour: string): ReactNode {
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ background: colour }} />
+      {label}
+    </span>
+  )
+}
 
 export function SemiStructuredDataVisualizer() {
-  const state = useFigureState({
-    visualizerMode: choice<
-      'flattening_sparsity_explosion' | 'schema_drift_polymorphism' | 'array_aggregation_tradeoff'
-    >(
-      [
-        { value: 'flattening_sparsity_explosion', label: 'Dot-Path Flattening: Key Diversity vs Matrix Sparsity' },
-        {
-          value: 'schema_drift_polymorphism',
-          label: 'Schema Inference: Polymorphic Types & Lattice Conflicts (Armbrust 2015)',
-        },
-        {
-          value: 'array_aggregation_tradeoff',
-          label: 'Nested Arrays: Row Explosion vs Deep Set Pooling (Zaheer 2017)',
-        },
-      ],
-      'flattening_sparsity_explosion',
-      { label: 'semi-structured transformation' },
-    ),
-    recordVolume: slider(100, 1000, 400, {
-      step: 50,
-      label: 'ingested documents N',
-    }),
-    heterogeneityFactor: slider(2, 20, 8, {
-      step: 1,
-      label: 'attribute / key diversity factor K',
-    }),
+  const tk = useTokens()
+  const { values, set } = useParams({
+    visualizerMode: 'flattening_sparsity_explosion' as Mode,
+    recordVolume: 400,
+    heterogeneityFactor: 8,
   })
 
-  const { visualizerMode, recordVolume, heterogeneityFactor } = state
+  const { visualizerMode, recordVolume, heterogeneityFactor } = values
 
   const results = useMemo(() => {
     if (visualizerMode === 'flattening_sparsity_explosion') {
@@ -116,71 +121,101 @@ export function SemiStructuredDataVisualizer() {
     }
   }, [visualizerMode, recordVolume, heterogeneityFactor])
 
-  const axisX = useAxis({
-    label: results.axisXLabel,
-    range: results.xRange,
-  })
-
-  const axisY = useAxis({
-    label: results.axisYLabel,
-    range: results.yRange,
-  })
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name:
+                visualizerMode === 'flattening_sparsity_explosion'
+                  ? '50% Sparsity Reference Threshold'
+                  : visualizerMode === 'schema_drift_polymorphism'
+                    ? 'Zero-Conflict Baseline'
+                    : 'Permutation-Invariant Pooled Row Count',
+              x: results.x,
+              y: results.baseline,
+              colour: tk.tab2,
+              dash: 'dashed',
+              width: 1.8,
+            },
+          ]),
+          lines([
+            {
+              name:
+                visualizerMode === 'flattening_sparsity_explosion'
+                  ? 'Pivoted Matrix Sparsity Rate'
+                  : visualizerMode === 'schema_drift_polymorphism'
+                    ? 'Type Collision Probability'
+                    : 'Exploded Row Count (N x L)',
+              x: results.x,
+              y: results.y,
+              colour: tk.tab0,
+              width: 2.5,
+            },
+          ]),
+          points([{ name: 'Operating Points', x: results.x, y: results.y, colour: tk.tab0, size: 7 }]),
+        ],
+        {
+          figure: fig,
+          title: 'Semi-Structured Representation Profile',
+          x: { label: results.axisXLabel, limits: results.xRange },
+          y: { label: results.axisYLabel, limits: results.yRange },
+        },
+      ),
+    [results, tk, visualizerMode],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Semi-Structured Data: Schema Inference, Flattening Sparsity, and Array Pooling Dynamics"
-      state={state}
-      hoverReadout={false}
       caption="Dynamics of semi-structured preprocessing: Trade-offs between dot-path flattening sparsity explosion, polymorphic schema unification conflicts, and nested array explosion vs permutation-invariant pooling."
-      readouts={
+      controls={
         <>
-          <Readout label="Record Scope" value={results.stat1} />
-          <Readout label="Structure Metric" value={results.stat2} />
-          <Readout
-            label={
-              visualizerMode === 'flattening_sparsity_explosion'
-                ? 'Sparsity'
-                : visualizerMode === 'schema_drift_polymorphism'
-                  ? 'Conflict Risk'
-                  : 'Pooled Rows'
-            }
-            value={results.stat3}
-            color={visualizerMode === 'array_aggregation_tradeoff' ? 'var(--blue-600)' : 'var(--amber-600)'}
+          <Select
+            label="semi-structured transformation"
+            value={visualizerMode}
+            options={MODES}
+            onChange={(v) => set({ visualizerMode: v })}
           />
-          <Readout label="Architecture Warning" value={results.warning} color="var(--red-600)" />
+          <NumberField
+            label="ingested documents N"
+            value={recordVolume}
+            onChange={(v) => set({ recordVolume: v })}
+            min={100}
+            max={1000}
+            step={50}
+          />
+          <NumberField
+            label="attribute / key diversity factor K"
+            value={heterogeneityFactor}
+            onChange={(v) => set({ heterogeneityFactor: v })}
+            min={2}
+            max={20}
+            step={1}
+          />
         </>
       }
+      readouts={[
+        { label: 'Record Scope', value: results.stat1 },
+        { label: 'Structure Metric', value: results.stat2 },
+        {
+          label: dotted(
+            visualizerMode === 'flattening_sparsity_explosion'
+              ? 'Sparsity'
+              : visualizerMode === 'schema_drift_polymorphism'
+                ? 'Conflict Risk'
+                : 'Pooled Rows',
+            visualizerMode === 'array_aggregation_tradeoff' ? tk.tab0 : tk.tab3,
+          ),
+          value: results.stat3,
+        },
+        { label: dotted('Architecture Warning', tk.tab7), value: results.warning },
+      ]}
     >
-      <Plot x={axisX} y={axisY} title="Semi-Structured Representation Profile">
-        <Curve
-          name={
-            visualizerMode === 'flattening_sparsity_explosion'
-              ? '50% Sparsity Reference Threshold'
-              : visualizerMode === 'schema_drift_polymorphism'
-                ? 'Zero-Conflict Baseline'
-                : 'Permutation-Invariant Pooled Row Count'
-          }
-          x={results.x}
-          y={results.baseline}
-          slot={2}
-          dashed
-          width={1.8}
-        />
-        <Curve
-          name={
-            visualizerMode === 'flattening_sparsity_explosion'
-              ? 'Pivoted Matrix Sparsity Rate'
-              : visualizerMode === 'schema_drift_polymorphism'
-                ? 'Type Collision Probability'
-                : 'Exploded Row Count (N x L)'
-          }
-          x={results.x}
-          y={results.y}
-          slot={0}
-          width={2.5}
-        />
-        <Points name="Operating Points" x={results.x} y={results.y} slot={0} size={7} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={720 / 280} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

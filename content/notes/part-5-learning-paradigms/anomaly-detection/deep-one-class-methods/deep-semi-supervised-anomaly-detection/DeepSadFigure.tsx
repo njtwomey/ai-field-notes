@@ -1,24 +1,34 @@
-import { useDeferredValue, useMemo, useState } from 'react'
-import { Figure, float, Handle, Plot, Points, Raster, Readout, useAxis, useFigureState } from 'aifn-render'
-import { normal as drawNormal, stream, uniform as drawUniform } from 'aifn-compute/foundation/random'
+import { useCallback, useDeferredValue, useMemo, useState } from 'react'
+import palette from '@design/palette.json'
+import { cartesian, heatmap, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import {
+  DraggablePoints,
+  FigureFrame,
+  inBox,
+  NumberField,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { Generator, keyFromPath } from 'omai-engine/random'
+import { item, linspace, toFlat } from 'omai-engine/tensor'
 import {
   auc,
-  embed,
   initNet,
   initialCentre,
   normalData,
   scoreGrid,
-  sqDist,
+  scores,
   train,
   uniformAnomalies,
   type Point,
 } from '../_shared/deepOneClass'
-import { linspace, toFlat } from 'aifn-compute/foundation/tensor'
 
-/** Uniform and normal draws from one aifn stream, in the shape the shared helpers take. */
+/** Uniform and normal draws from one seeded omai Generator, in the shape the shared helpers take. */
 const rand = (seed: number) => {
-  const s = stream(seed)
-  return { uniform: () => drawUniform(s), normal: () => drawNormal(s) }
+  const s = new Generator(keyFromPath(0, seed))
+  return { uniform: () => item(s.uniform([])), normal: () => item(s.normal([])) }
 }
 
 const LIM = 4
@@ -36,24 +46,17 @@ const DATA = (() => {
   return { x, testNormal, uniform, cluster }
 })()
 const START: Point[] = DATA.cluster.slice(0, 3)
-const clamp = (v: number) => Math.max(-LIM, Math.min(LIM, v))
+const IN_BOX = inBox([-LIM, LIM], [-LIM, LIM])
 
 /** Deep SAD: Deep SVDD plus an inverse-distance term that pushes a few labelled anomalies away from c. */
 export function DeepSadFigure() {
+  const tk = useTokens()
   const [labelled, setLabelled] = useState<Point[]>(START)
-  const state = useFigureState({
-    eta: float(1, {
-      min: 0,
-      max: 5,
-      step: 0.1,
-      label: 'η (weight of labelled anomalies)',
-      format: (v) => v.toFixed(1),
-    }),
-  })
+  const { values: state, set } = useParams({ eta: 1 })
   const deferred = useDeferredValue({ labelled, eta: state.eta })
 
   const r = useMemo(() => {
-    const net = initNet([2, 16, 16, 2], false, rand(7))
+    const net = initNet([2, 16, 16, 2], false, 7)
     const c = initialCentre(net, DATA.x)
     const snaps = train(net, DATA.x, c, {
       objective: { kind: 'semi-supervised', eta: deferred.eta, labelled: deferred.labelled },
@@ -64,66 +67,89 @@ export function DeepSadFigure() {
       every: 200,
     })
     const s = snaps[snaps.length - 1]
-    const score = (p: Point) => sqDist(embed(s.net, p), s.c)
-    const trainScores = DATA.x.map(score).sort((a, b) => a - b)
+    const score = (pts: Point[]) => scores(s.net, s.c, pts)
+    const trainScores = score(DATA.x).sort((a, b) => a - b)
     // Threshold: the 95th percentile of the training scores, a 5 % false-alarm rate on normal data.
     const tau = trainScores[Math.floor(0.95 * trainScores.length)]
-    const sn = DATA.testNormal.map(score)
-    const sc = DATA.cluster.slice(3).map(score)
+    const sn = score(DATA.testNormal)
+    const sc = score(DATA.cluster.slice(3))
     return {
       z: scoreGrid(s.net, s.c, AXIS).map((row) => row.map(log10)),
       flagged: sc.filter((v) => v > tau).length / sc.length,
       aucCluster: auc(sn, sc),
-      aucUniform: auc(sn, DATA.uniform.map(score)),
+      aucUniform: auc(sn, score(DATA.uniform)),
     }
   }, [deferred])
 
-  const overlay = useMemo(
-    () =>
-      [
-        { name: 'unlabelled normal data', x: DATA.x.map((p) => p[0]), y: DATA.x.map((p) => p[1]) },
-        {
-          name: 'unseen anomalies (test)',
-          x: DATA.cluster.slice(3).map((p) => p[0]),
-          y: DATA.cluster.slice(3).map((p) => p[1]),
-        },
-      ] as const,
-    [],
+  const surface = useMemo(
+    () => heatmap(r.z, { x: AXIS, y: AXIS, ramp: palette.sequential, range: LOG_RANGE, label: 'log₁₀ s(x)' }),
+    [r.z],
   )
 
-  const handles: Handle[] = labelled.map((p, i) => ({
-    kind: 'point',
-    at: p,
-    label: `labelled anomaly ${i + 1}`,
-    onDrag: ([a, b]) => setLabelled((prev) => prev.map((q, j) => (j === i ? [clamp(a), clamp(b)] : q))),
-  }))
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          surface,
+          points([
+            {
+              name: 'unlabelled normal data',
+              x: DATA.x.map((p) => p[0]),
+              y: DATA.x.map((p) => p[1]),
+              colour: tk.tab0,
+            },
+            {
+              name: 'unseen anomalies (test)',
+              x: DATA.cluster.slice(3).map((p) => p[0]),
+              y: DATA.cluster.slice(3).map((p) => p[1]),
+              colour: tk.tab1,
+            },
+          ]),
+        ],
+        { figure: fig, x: { label: 'x₁', limits: [-LIM, LIM] }, y: { label: 'x₂', limits: [-LIM, LIM] } },
+      ),
+    [surface, tk],
+  )
 
-  const xAxis = useAxis({ label: 'x₁' })
-  const yAxis = useAxis({ label: 'x₂' })
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Deep SAD: a few labelled anomalies reshape the score"
-      state={state}
-      caption="The network and centre of the Deep SVDD figure, trained for 200 epochs on 150 unlabelled normal points plus the three labelled anomalies, drawn as large round markers. The colour is log₁₀ ‖φ(x) − c‖². A cluster of unseen anomalies sits between the two normal blobs, where a network trained on the blobs alone interpolates between them and gives many of the anomalies low scores. At η = 0 the labels are ignored and the model is Deep SVDD. Raise η, or drag the labelled anomalies, and watch the high-score region follow them. The readout counts how many of the unseen cluster exceed the 95th percentile of the training scores."
-
-      readouts={
-        <>
-          <Readout label="unseen cluster flagged" value={`${Math.round(100 * r.flagged)} %`} />
-          <Readout label="AUC, cluster" value={r.aucCluster.toFixed(3)} />
-          <Readout label="AUC, uniform anomalies" value={r.aucUniform.toFixed(3)} />
-        </>
+      caption="The network and centre of the Deep SVDD figure, trained for 200 epochs on 150 unlabelled normal points plus the three labelled anomalies, drawn as large round markers. The colour is log₁₀ ‖φ(x) − c‖². A cluster of unseen anomalies sits between the two normal blobs, where a network trained on the blobs alone interpolates between them and gives about a quarter of the anomalies scores below the threshold. At η = 0 the labels are ignored and the model is Deep SVDD. Raise η, or drag the labelled anomalies, and watch the high-score region follow them. The readout counts how many of the unseen cluster exceed the 95th percentile of the training scores."
+      controls={
+        <NumberField
+          label="η (weight of labelled anomalies)"
+          value={state.eta}
+          onChange={(v) => set({ eta: v })}
+          min={0}
+          max={5}
+          step={0.1}
+          format={(v) => v.toFixed(1)}
+        />
       }
+      readouts={[
+        { label: 'unseen cluster flagged', value: `${Math.round(100 * r.flagged)} %` },
+        { label: 'AUC, cluster', value: r.aucCluster.toFixed(3) },
+        { label: 'AUC, uniform anomalies', value: r.aucUniform.toFixed(3) },
+      ]}
     >
       <div className="mx-auto w-full max-w-lg">
-        <Plot x={xAxis} y={yAxis} height={420}>
-          <Raster x={AXIS} y={AXIS} z={r.z} range={LOG_RANGE} valueLabel={'log₁₀ s(x)'} />
-          <Points {...overlay[0]} live />
-          <Points {...overlay[1]} live />
-          {(handles ?? []).map((h, i) => (
-            <Handle key={i} {...h} />
-          ))}
-        </Plot>
+        <ResponsiveChart
+          aspect={512 / 420}
+          build={build}
+          overlay={
+            <DraggablePoints
+              points={labelled}
+              labels={labelled.map((_, i) => `labelled anomaly ${i + 1}`)}
+              colour={tk.fg}
+              radius={8}
+              constrain={IN_BOX}
+              onChange={(pts) => setLabelled(pts.map((p): Point => [p[0], p[1]]))}
+            />
+          }
+        />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

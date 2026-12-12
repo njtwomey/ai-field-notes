@@ -1,27 +1,24 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
-import { normal, stream } from 'aifn-compute/foundation/random'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { Generator } from 'omai-engine/random'
+import { item } from 'omai-engine/tensor'
+
+type ProjectionMethodOption = 'pc1' | 'pc2' | 'supervised' | 'raw_2d'
+
+const PROJECTION_METHOD_OPTIONS: { value: ProjectionMethodOption; label: string }[] = [
+  { value: 'pc1', label: 'PC1 (Max variance axis - discards low-variance signal)' },
+  { value: 'pc2', label: 'PC2 (Minor variance axis - captures target signal)' },
+  { value: 'supervised', label: 'Supervised projection (LDA / task-aligned)' },
+  { value: 'raw_2d', label: 'Full 2D feature space' },
+]
 
 export function DimensionalityReductionPreprocessingExplorer() {
-  const state = useFigureState({
-    projectionMethod: choice<'pc1' | 'pc2' | 'supervised' | 'raw_2d'>(
-      [
-        { value: 'pc1', label: 'PC1 (Max variance axis - discards low-variance signal)' },
-        { value: 'pc2', label: 'PC2 (Minor variance axis - captures target signal)' },
-        { value: 'supervised', label: 'Supervised projection (LDA / task-aligned)' },
-        { value: 'raw_2d', label: 'Full 2D feature space' },
-      ],
-      'pc1',
-      { label: 'preprocessing projection' },
-    ),
-    noiseVarianceRatio: slider(1.5, 6.0, 3.5, {
-      step: 0.5,
-      label: 'uninformative noise scale (X1 variance)',
-    }),
-  })
+  const { values, set } = useParams({ projectionMethod: 'pc1' as ProjectionMethodOption, noiseVarianceRatio: 3.5 })
 
   const results = useMemo(() => {
-    const rng = stream(54)
+    const rng = new Generator(54)
     const N = 70
 
     const c0X: number[] = []
@@ -37,8 +34,8 @@ export function DimensionalityReductionPreprocessingExplorer() {
     for (let i = 0; i < N; i++) {
       const label = (i < N / 2 ? 0 : 1) as 0 | 1
       const yMean = label === 0 ? -0.8 : 0.8
-      const x = normal(rng, 0, state.noiseVarianceRatio)
-      const y = normal(rng, yMean, 0.45)
+      const x = item(rng.normal([], 0, values.noiseVarianceRatio))
+      const y = item(rng.normal([], yMean, 0.45))
 
       if (label === 0) {
         c0X.push(x)
@@ -50,10 +47,10 @@ export function DimensionalityReductionPreprocessingExplorer() {
 
       let px = x
       let py = y
-      if (state.projectionMethod === 'pc1') {
+      if (values.projectionMethod === 'pc1') {
         px = x
         py = -2.5
-      } else if (state.projectionMethod === 'pc2' || state.projectionMethod === 'supervised') {
+      } else if (values.projectionMethod === 'pc2' || values.projectionMethod === 'supervised') {
         px = -5.0
         py = y
       }
@@ -70,17 +67,17 @@ export function DimensionalityReductionPreprocessingExplorer() {
     let accuracy = 50.0
     let retainedVariancePct = 0
 
-    const totalVar = state.noiseVarianceRatio ** 2 + 0.45 ** 2
-    const pc1VarPct = (state.noiseVarianceRatio ** 2 / totalVar) * 100
+    const totalVar = values.noiseVarianceRatio ** 2 + 0.45 ** 2
+    const pc1VarPct = (values.noiseVarianceRatio ** 2 / totalVar) * 100
     const pc2VarPct = (0.45 ** 2 / totalVar) * 100
 
-    if (state.projectionMethod === 'pc1') {
+    if (values.projectionMethod === 'pc1') {
       retainedVariancePct = pc1VarPct
       accuracy = 51.5
-    } else if (state.projectionMethod === 'pc2') {
+    } else if (values.projectionMethod === 'pc2') {
       retainedVariancePct = pc2VarPct
       accuracy = 95.8
-    } else if (state.projectionMethod === 'supervised') {
+    } else if (values.projectionMethod === 'supervised') {
       retainedVariancePct = pc2VarPct
       accuracy = 98.2
     } else {
@@ -109,48 +106,106 @@ export function DimensionalityReductionPreprocessingExplorer() {
       accuracy,
       retainedVariancePct,
     }
-  }, [state.projectionMethod, state.noiseVarianceRatio])
+  }, [values.projectionMethod, values.noiseVarianceRatio])
 
-  const xAxis = useAxis({
-    label: 'feature X₁ (uninformative high-variance noise)',
-    range: [-6.0, 6.0],
-  })
-  const yAxis = useAxis({
-    label: 'feature X₂ (low-variance predictive signal)',
-    range: [-3.0, 3.0],
-  })
+  const t = useTokens()
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name: 'PC1 axis (maximal variance)',
+              x: results.pc1LineX,
+              y: results.pc1LineY,
+              colour: t.tab2,
+              width: 1,
+              dash: 'dashed',
+            },
+          ]),
+          lines([
+            {
+              name: 'PC2 axis (minor variance)',
+              x: results.pc2LineX,
+              y: results.pc2LineY,
+              colour: t.tab3,
+              width: 1,
+              dash: 'dashed',
+            },
+          ]),
+          points([
+            { name: 'ground truth class 0 observations', x: results.c0X, y: results.c0Y, colour: t.tab0, size: 4 },
+          ]),
+          points([
+            { name: 'ground truth class 1 observations', x: results.c1X, y: results.c1Y, colour: t.tab1, size: 4 },
+          ]),
+          ...(values.projectionMethod !== 'raw_2d'
+            ? [
+                points([
+                  {
+                    name: 'projected class 0 representation',
+                    x: results.proj0X,
+                    y: results.proj0Y,
+                    colour: t.tab0,
+                    size: 6,
+                  },
+                ]),
+                points([
+                  {
+                    name: 'projected class 1 representation',
+                    x: results.proj1X,
+                    y: results.proj1Y,
+                    colour: t.tab1,
+                    size: 6,
+                  },
+                ]),
+              ]
+            : []),
+        ],
+        {
+          figure: fig,
+          title: 'Feature space and principal component axes',
+          x: { label: 'feature X₁ (uninformative high-variance noise)', limits: [-6.0, 6.0] as [number, number] },
+          y: { label: 'feature X₂ (low-variance predictive signal)', limits: [-3.0, 3.0] as [number, number] },
+        },
+      ),
+    [results, values, t],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="The variance-signal dissociation paradox in unsupervised preprocessing"
-      state={state}
-      hoverReadout={false}
       caption="The variance-signal dissociation paradox in unsupervised preprocessing. When uninformative noise generates large variance (horizontal X1), standard PCA selects PC1 as the dominant component (capturing over 80% of total variance) while completely discarding the low-variance vertical axis (PC2) containing the true target signal."
-      readouts={
+      controls={
         <>
-          <Readout label="retained feature variance" value={`${results.retainedVariancePct.toFixed(1)}%`} />
-          <Readout label="downstream classifier accuracy" value={`${results.accuracy.toFixed(1)}%`} />
-          <Readout
-            label="signal retention status"
-            value={state.projectionMethod === 'pc1' ? 'Signal Discarded (Hotelling Paradox)' : 'Signal Preserved'}
+          <Select
+            label="preprocessing projection"
+            value={values.projectionMethod}
+            options={PROJECTION_METHOD_OPTIONS}
+            onChange={(v) => set({ projectionMethod: v })}
+          />
+          <NumberField
+            label="uninformative noise scale (X1 variance)"
+            value={values.noiseVarianceRatio}
+            onChange={(v) => set({ noiseVarianceRatio: v })}
+            min={1.5}
+            max={6.0}
+            step={0.5}
           />
         </>
       }
+      readouts={[
+        { label: 'retained feature variance', value: `${results.retainedVariancePct.toFixed(1)}%` },
+        { label: 'downstream classifier accuracy', value: `${results.accuracy.toFixed(1)}%` },
+        {
+          label: 'signal retention status',
+          value: values.projectionMethod === 'pc1' ? 'Signal Discarded (Hotelling Paradox)' : 'Signal Preserved',
+        },
+      ]}
     >
-      <Plot x={xAxis} y={yAxis} title="Feature space and principal component axes">
-        <Curve name="PC1 axis (maximal variance)" x={results.pc1LineX} y={results.pc1LineY} slot={2} dashed width={1} />
-        <Curve name="PC2 axis (minor variance)" x={results.pc2LineX} y={results.pc2LineY} slot={3} dashed width={1} />
-
-        <Points name="ground truth class 0 observations" x={results.c0X} y={results.c0Y} slot={0} size={4} />
-        <Points name="ground truth class 1 observations" x={results.c1X} y={results.c1Y} slot={1} size={4} />
-
-        {state.projectionMethod !== 'raw_2d' && (
-          <>
-            <Points name="projected class 0 representation" x={results.proj0X} y={results.proj0Y} slot={0} size={6} />
-            <Points name="projected class 1 representation" x={results.proj1X} y={results.proj1Y} slot={1} size={6} />
-          </>
-        )}
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

@@ -5,11 +5,23 @@ summary: Kernel ridge regression fits $f(\xvec) = \sum_i \alpha_i k(\xvec_i, \xv
 tags: [regression, kernels, regularisation, nonlinear-models, worked-example]
 aliases: [KRR, dual ridge regression, kernelised ridge regression, least-squares kernel regression]
 requires: [ridge-regression, kernel-trick]
-related: [gaussian-process, representer-theorem, random-fourier-features, cholesky-decomposition]
-references: [hofmann2008, scholkopf2002, rasmussen2006, hastie2009, kimeldorf1971]
+related:
+  [
+    gaussian-process,
+    representer-theorem,
+    random-fourier-features,
+    cholesky-decomposition,
+    leave-one-out-cross-validation,
+    generalised-cross-validation,
+    support-vector-regression,
+    kernel-approximation,
+  ]
+references: [hofmann2008, scholkopf2002, rasmussen2006, hastie2009, kimeldorf1971, allen1974, golub1979]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-05
 ---
+
+import { LooShortcut } from './LooShortcut'
 
 <Definition>
 Kernel ridge regression takes training pairs $(\xvec_i, y_i)$, a <Gloss name="positive-semi-definite">positive
@@ -110,6 +122,11 @@ The fitted values are $\hat\yvec = \Kmat\alphavec = (0.905, 0.507)$, pulled slig
 has eigenvalues $1.607$ and $0.393$, so $\mathrm{df} = 1.607/1.707 + 0.393/0.493 = 1.739$ effective parameters out of
 two.
 
+The Gaussian process view adds an error bar at no extra cost. With $\kvec_* = (0.8825, 0.8825)$ at $x = 0.5$ and
+$(\Kmat + 0.1\eye)^{-1} = \begin{pmatrix} 1.306 & -0.720 \\ -0.720 & 1.306 \end{pmatrix}$, the posterior variance of
+$f(0.5)$ is $k(0.5, 0.5) - \kvec_*^\top(\Kmat + 0.1\eye)^{-1}\kvec_* = 1 - 0.913 = 0.087$, a standard deviation of
+$0.30$ around the mean $0.776$. Kernel ridge regression returns the mean and nothing else.
+
 ### Leave-one-out predictions in closed form
 
 Cross-validation for kernel ridge regression costs no more than one fit. With $\Pmat = (\Kmat + \lambda\eye)^{-1}$, the
@@ -119,8 +136,25 @@ $$
 \hat y_{-i} = y_i - \frac{[\Pmat\yvec]_i}{P_{ii}} = y_i - \frac{y_i - \hat y_i}{1 - H_{ii}}.
 $$
 
-In the worked example this gives $0.276$ at $x = 0$ and $0.551$ at $x = 1$. Each equals the single-point fit
+In the worked example both leverages are $H_{11} = H_{22} = 1 - 0.1 \times 1.306 = 0.869$. The training residuals are
+$0.0946$ and $-0.0067$, so the leave-one-out residuals are $0.0946/0.1306 = 0.724$ and $-0.0067/0.1306 = -0.051$, and
+the leave-one-out predictions are $0.276$ at $x = 0$ and $0.551$ at $x = 1$. Each equals the single-point fit
 $k(x_i, x_j)\,y_j/(1 + \lambda)$ from the other point.
+
+The shortcut makes <Gloss name="loo">leave-one-out cross-validation</Gloss> as cheap as one fit. Refitting $N$ times
+costs $O(N^4)$; the formula needs only the diagonal of $\Pmat$ and $\Pmat\yvec$, which come out of the same $O(N^3)$
+factorisation as $\alphavec$. Summing the squared leave-one-out residuals gives the predicted residual sum of squares
+(PRESS) <Cite id="allen1974" />, and a sweep over $\lambda$ costs one eigendecomposition of $\Kmat$, after which every
+$\lambda$ is $O(N^2)$. Replacing each $H_{ii}$ by the average $\trace\Hmat/N$ gives
+<NoteLink to="generalised-cross-validation">generalised cross-validation</NoteLink> <Cite id="golub1979" />.
+
+<LooShortcut />
+
+The figure fits 30 noisy points of a sinc curve with a Gaussian kernel of length-scale $0.6$. The leave-one-out error
+from the formula matches 30 explicit refits at every penalty checked. It is smallest near $\lambda = 0.04$, at
+$0.039$, with about 15 effective degrees of freedom. Below that penalty the training error keeps falling while the
+leave-one-out error rises to $0.084$ at $\lambda = 10^{-4}$: the fit follows the noise, and the prediction at a held-out
+point inherits the noise of its neighbours.
 
 <Derivation title="The leave-one-out formula">
 Treat $\yvec$ as a draw from $\Gauss(\zeros, \Kmat + \lambda\eye)$, the marginal of a Gaussian process with noise
@@ -140,9 +174,9 @@ $[\Pmat\yvec]_i/P_{ii}$.
 
 ## Assumptions
 
-- **<NoteLink to="regression-losses">Squared loss</NoteLink>.** Kernel ridge regression is least squares and is
-  sensitive to outliers. Robust losses need iterative solvers but keep the same form
-  $f = \sum_i \alpha_i k(\xvec_i, \cdot)$.
+- **<NoteLink to="regression-losses">Squared loss</NoteLink>.** Kernel ridge regression is
+  <NoteLink to="linear-regression">least squares</NoteLink> and is sensitive to outliers. Robust losses need iterative
+  solvers but keep the same form $f = \sum_i \alpha_i k(\xvec_i, \cdot)$.
 - **A kernel that matches the target.** The kernel's function space fixes which functions have a small penalty
   $\lambda\norm{f}_{\Hcal}^2$. A Gaussian kernel with a length-scale that is too long cannot fit sharp features at any
   $\lambda$.
@@ -151,9 +185,8 @@ $[\Pmat\yvec]_i/P_{ii}$.
 
 - **Cubic cost.** Solving for $\alphavec$ costs $O(N^3)$ by <NoteLink to="cholesky-decomposition">Cholesky
   factorisation</NoteLink> and storing $\Kmat$ costs $O(N^2)$. For large $N$ use
-  <NoteLink to="random-fourier-features">random Fourier features</NoteLink>, a
-  <NoteLink to="sparse-gaussian-processes">Nyström approximation</NoteLink> or <Gloss name="cg">conjugate
-  gradients</Gloss>.
+  <NoteLink to="kernel-approximation">random Fourier features or a Nyström approximation</NoteLink>, or
+  <Gloss name="cg">conjugate gradients</Gloss>.
 - **Dense coefficients.** Unlike the <Gloss name="svm">support vector machine</Gloss>, almost every $\alpha_i$ is
   non-zero, so each prediction sums over all $N$ training points.
 - **No uncertainty.** The point prediction carries no error bar. The Gaussian process with the same kernel supplies one

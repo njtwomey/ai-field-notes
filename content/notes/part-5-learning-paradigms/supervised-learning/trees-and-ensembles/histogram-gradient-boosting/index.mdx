@@ -2,27 +2,185 @@
 title: 'Histogram-based gradient boosting'
 kind: technique
 summary: 'Binning each feature into at most 256 quantile bins turns split search into a scan over histograms of gradients and Hessians, linear in bins rather than rows. A child''s histogram is its parent''s minus its sibling''s; LightGBM adds leaf-wise growth, GOSS and feature bundling.'
-tags: [boosting, trees, scalability]
-aliases: ['histogram-based gradient boosting', 'gradient-based one-side sampling', 'GOSS', 'exclusive feature bundling', 'EFB', 'leaf-wise tree growth']
+tags: [boosting, trees, scalability, worked-example]
+aliases: ['histogram gradient boosting', 'gradient-based one-side sampling', 'GOSS', 'exclusive feature bundling', 'EFB', 'leaf-wise tree growth', 'histogram subtraction']
 requires: [second-order-boosting]
-related: [xgboost-lightgbm-catboost, gradient-boosting-tuning]
-references: []
-status: stub
-updated: 2026-10-17
+related: [xgboost-lightgbm-catboost, gradient-boosting-tuning, gradient-boosting, missing-values-and-categorical-splits-in-trees, decision-tree]
+references: [ke2017, chen2016b, lightgbmfeatures, lightgbmtuning, sklearnhgb, xgboostparams]
+status: draft
+updated: 2026-12-11
 ---
 
+import { HistogramSplits } from './HistogramSplits'
+
 <Definition>
-To be written.
+**Histogram-based gradient boosting** is <NoteLink to="second-order-boosting">second-order boosting</NoteLink> in which
+every feature is cut once, before training, into at most a few hundred bins at its quantiles, and each row stores bin
+codes instead of raw values. To grow a node, the booster sums the gradients $g_i$ and Hessians $h_i$ of the node's rows
+per bin of each feature, then scans the bin edges of these histograms for the split with the largest gain. The
+candidate thresholds are the bin edges, so a split search costs time proportional to the number of bins, not rows
+<Cite id="ke2017" />.
 </Definition>
 
 ## Problem
 
+The exact split search of a <NoteLink to="decision-tree">decision tree</NoteLink> sorts each feature and evaluates a
+threshold between every pair of consecutive distinct values. A boosted ensemble repeats that search at every node of
+every tree, often for thousands of trees. Pre-sorting each feature once removes the sorting from later rounds but keeps
+two costs. Each node still walks its rows in sorted order for every feature, an $O(n_\text{node})$ pass of scattered
+memory reads per feature. The sorted index arrays also need several bytes per value, more than the data itself. With
+millions of rows and hundreds of features, split search dominates training time and memory.
+
+Most of those thresholds are redundant. Two thresholds a few rows apart give nearly the same split, and a tree that will
+be shrunk by a <Gloss name="learning-rate">learning rate</Gloss> of $0.1$ and averaged with hundreds of others gains
+nothing from the exact one. The histogram method trades exact thresholds for speed and memory: it keeps a few hundred
+well-placed candidates per feature and makes each node's search a pass over those candidates.
+
 ## Mechanism
+
+### Binning once
+
+Before training, each feature $x_j$ is mapped to integer codes $b_{ij} \in \set{0, \dots, B_j - 1}$ with
+$B_j \le B$ bins, usually $B = 255$ or $256$. The edges sit at quantiles of the feature, so each bin holds about the
+same number of rows and the candidates are dense where the data are dense. A feature with at most $B$ distinct values
+gets one bin per value, which makes the search exact for it. Missing values get a bin of their own. The codes fit in
+one byte per value, against eight for a double, and the training loop never touches raw values again
+<Cite id="sklearnhgb" />.
+
+### Histograms of gradients
+
+At the start of a round the booster computes $g_i$ and $h_i$ for every row at the current predictions, as in
+second-order boosting. For a node with rows $I$ and a feature $j$, the **gradient histogram** has, for each bin $k$,
+
+$$
+G_{jk} = \sum_{i \in I:\, b_{ij} = k} g_i, \qquad H_{jk} = \sum_{i \in I:\, b_{ij} = k} h_i.
+$$
+
+One pass over the node's rows fills the histograms of all features. A split "bin $\le k$ goes left" has left sums
+$G_L = \sum_{k' \le k} G_{jk'}$ and $H_L = \sum_{k' \le k} H_{jk'}$, read off as running sums, and the right sums
+are the totals minus these. The second-order gain
+
+$$
+\text{gain} = \frac12\brack{\frac{G_L^2}{H_L + \lambda} + \frac{G_R^2}{H_R + \lambda} - \frac{G^2}{H + \lambda}} - \gamma
+$$
+
+is evaluated at each of the $B_j - 1$ edges. Building the histograms costs $O(\abs{I}\, d)$ for $d$ features; scanning
+them costs $O(B d)$, independent of the node's size. Missing values, kept in their own bin, are added to the left side
+and to the right side in turn, and the better side becomes the split's default direction (see
+<NoteLink to="missing-values-and-categorical-splits-in-trees">missing values and categorical splits in
+trees</NoteLink>).
+
+### Histogram subtraction
+
+A split sends every row of a node to exactly one child, so for every feature and bin the parent's sums are the sums of
+its children's: $G^\text{parent}_{jk} = G^\text{left}_{jk} + G^\text{right}_{jk}$, and the same for $H$. The booster
+therefore builds the histograms of the smaller child from its rows and obtains the larger child's by subtraction, at a
+cost of $O(B d)$ <Cite id="lightgbmfeatures" />. Each row is visited at most once per level for the smaller children,
+so the work of building histograms is at most half of what it would be if both children were built from their rows.
+
+### Leaf-wise growth
+
+A level-wise tree splits every node at one depth before moving down. **Leaf-wise** (best-first) growth keeps the open
+leaves in a queue and always splits the leaf whose best split has the largest gain, until a limit on the number of
+leaves is reached. For a fixed number of leaves it reaches a lower training loss, and it builds deep, unbalanced trees
+where the data reward them <Cite id="lightgbmfeatures" />. The number of leaves (31 by default in LightGBM and
+scikit-learn) replaces depth as the main size control, and a minimum number of rows per leaf (20) stops it isolating
+single rows.
+
+### Sampling rows and bundling features
+
+LightGBM adds two reductions of the data a round sees <Cite id="ke2017" />.
+
+- **Gradient-based one-side sampling (GOSS)** keeps the fraction $a$ of rows with the largest $\abs{g_i}$ and a random
+  fraction $b$ of all rows drawn from the rest, and multiplies the gradients and Hessians of the sampled small-gradient
+  rows by $(1 - a)/b$. Rows with small gradients are already well fitted and contribute little to any gain. The factor
+  makes the sampled rows' sums unbiased estimates of the sums over all small-gradient rows, so the histograms use a
+  fraction $a + b$ of the rows. LightGBM's defaults are $a = 0.2$ and $b = 0.1$, a factor of 8.
+- **Exclusive feature bundling (EFB)** merges sparse features that are rarely non-zero in the same row, such as the
+  columns of a one-hot encoding, into one feature whose bin ranges are offset so the original values stay distinct.
+  Finding the best bundling is a graph-colouring problem, solved greedily with a small tolerance for conflicts. Fewer
+  features means fewer histograms.
+
+<HistogramSplits />
 
 ## Worked example
 
+Eight rows have a feature $x$ and targets $y$. Boosting with squared loss starts at the mean $\bar y = 4.5$, so
+$g_i = 4.5 - y_i$ and $h_i = 1$. Take $\lambda = 0$ and $\gamma = 0$.
+
+| row | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| $x$ | 0.1 | 0.4 | 0.5 | 0.9 | 1.3 | 1.6 | 2.2 | 2.8 |
+| $y$ | 1 | 2 | 2 | 3 | 6 | 7 | 7 | 8 |
+| $g$ | 3.5 | 2.5 | 2.5 | 1.5 | −1.5 | −2.5 | −2.5 | −3.5 |
+
+**Bins.** Four quantile bins hold two rows each, with edges $0.45$, $1.1$ and $1.9$. The histogram is
+$G = (6, 4, -4, -6)$ and $H = (2, 2, 2, 2)$, with totals $G = 0$ and $H = 8$.
+
+**Scan.** The three edges give:
+
+- $x \le 0.45$: $G_L = 6$, $H_L = 2$, $G_R = -6$, $H_R = 6$; gain $\frac12(36/2 + 36/6 - 0) = 12$.
+- $x \le 1.1$: $G_L = 10$, $H_L = 4$, $G_R = -10$, $H_R = 4$; gain $\frac12(25 + 25) = 25$.
+- $x \le 1.9$: by symmetry with the first edge, gain $12$.
+
+The best binned split is $x \le 1.1$ with gain 25. The exact search scans seven midpoints and finds the same split,
+because the largest gap in the targets falls on a bin edge. Had it fallen inside a bin, the histogram would have chosen
+the nearest edge and lost part of the gain.
+
+**Subtraction.** A second feature $z = (3, 1, 4, 1, 5, 9, 2, 6)$ has bins $\set{1}$, $\set{2, 3}$, $\set{4, 5}$ and
+$\set{6, 9}$, and the parent's gradient histogram on $z$ is $(4, 1, 1, -6)$. After the split, the left child holds rows
+1 to 4. Its histogram on $z$, built from those four rows, is $(4, 3.5, 2.5, 0)$. The right child's is the difference,
+$(0, -2.5, -1.5, -6)$, without visiting rows 5 to 8. Summing rows 5 to 8 directly gives the same: row 7 in the second
+bin ($-2.5$), row 5 in the third ($-1.5$), rows 6 and 8 in the last ($-2.5 - 3.5 = -6$).
+
 ## Cost
+
+For $n$ rows, $d$ features and $B$ bins:
+
+| step | exact, pre-sorted | histogram |
+| --- | --- | --- |
+| preprocessing | sort each feature, $O(nd\log n)$ | quantiles and codes, $O(nd\log n)$ once |
+| build per tree level | walk sorted rows, $O(nd)$ | fill smaller children, at most $O(nd/2)$ |
+| scan per node | $O(n_\text{node}\, d)$ | $O(Bd)$ |
+| memory per value | value plus sorted index, about 12 bytes | one byte |
+
+The asymptotic work per level is linear in $n$ in both columns. The gain comes from constants: histogram filling reads
+the rows in storage order and adds into small arrays that stay in cache, the codes take an eighth of the memory, and
+histograms of different features or row blocks are built in parallel and added. In LightGBM's experiments, GOSS and EFB
+on top of histograms made training up to more than 20 times faster than conventional gradient boosting, with nearly the
+same accuracy <Cite id="ke2017" />. scikit-learn reports its histogram estimators as orders of magnitude faster than its
+exact gradient boosting once there are tens of thousands of rows <Cite id="sklearnhgb" />.
 
 ## Trade-offs
 
+- **Bins against accuracy.** Fewer bins approximate the thresholds more coarsely. On the figure's data the validation
+  error stops improving at about 16 bins. Coarser binning also acts as a regulariser on small data; scikit-learn
+  recommends keeping the maximum of 255 <Cite id="sklearnhgb" />.
+- **Leaf-wise against level-wise.** Leaf-wise growth reaches a lower training loss per leaf and overfits small data
+  sooner. Limit it by the number of leaves and the minimum rows per leaf, and add a depth limit when the data are
+  small; LightGBM advises keeping the number of leaves below $2^\text{depth}$ when both are set
+  <Cite id="lightgbmtuning" />.
+- **GOSS against bagging.** GOSS discards easy rows deterministically and reweights a
+  random sample of the rest; plain row subsampling discards uniformly. GOSS keeps more of the gain per row kept;
+  subsampling adds more randomness, which can help generalisation.
+- **Every modern library uses histograms.** LightGBM was built on them; XGBoost's default tree method is its histogram
+  method <Cite id="xgboostparams" />; scikit-learn's `HistGradientBoostingRegressor` and
+  `HistGradientBoostingClassifier` follow LightGBM. CatBoost quantises features too. The exact method survives for
+  small data and for teaching.
+
 ## Pitfalls
+
+- **Bins fixed on the training data.** The edges are quantiles of the training rows. Values beyond the training range
+  fall into the outermost bins, so the model is flat outside the range, as every tree model is.
+- **Too few rows per leaf.** Leaf-wise growth with a small minimum leaf size isolates a handful of rows in deep
+  branches. The minimum leaf size of 20 in LightGBM and scikit-learn exists for this reason.
+- **Categories beyond the bin limit.** Native categorical support in scikit-learn requires fewer categories than
+  `max_bins` <Cite id="sklearnhgb" />. A high-cardinality identifier must be encoded first, for instance by
+  <NoteLink to="mean-target-encoding">mean target encoding</NoteLink> fitted out of fold.
+- **Comparing libraries by speed.** Timings depend on the number of threads, bins, leaves and
+  <NoteLink to="early-stopping">early stopping</NoteLink>. A library that stops early by default (scikit-learn does
+  above 10,000 rows) trains fewer trees than one that does not.
+
+How the libraries assemble these pieces is compared in
+<NoteLink to="xgboost-lightgbm-catboost">XGBoost, LightGBM and CatBoost</NoteLink>; how to set the number of leaves,
+learning rate and rounds is in <NoteLink to="gradient-boosting-tuning">tuning gradient boosting</NoteLink>.

@@ -1,5 +1,5 @@
-import { useContext, useEffect, useState, createElement, type ReactNode } from 'react'
-import { FrameContext } from 'aifn-render'
+import { useEffect, useState } from 'react'
+import { type PlaybackController, usePlayback } from 'omai-render/react'
 
 /** Milliseconds of training per slice, so the page stays responsive while the runs fill in. */
 const SLICE = 25
@@ -44,17 +44,25 @@ export function useSlicedRuns<S>(key: unknown, make: () => Generator<S, S>[]): {
   return runs.key === key ? runs : { snapshots: [], done: false }
 }
 
-/** Plots inside a Figure take the frame's height; this gives the plots inside it a fixed height instead. */
-export function FixedHeight({ height, children }: { height: number; children: ReactNode }) {
-  const frame = useContext(FrameContext)
-  return createElement(FrameContext.Provider, { value: { ...frame, height } }, children)
+/**
+ * A walk-through over the runs' checkpoints (60 per second), paused and back at 0 whenever `key` changes. `count`
+ * grows while the runs fill in.
+ */
+export function useCheckpointPlayback(key: unknown, count: number): PlaybackController {
+  const playback = usePlayback(Math.max(1, count), { fps: 60 })
+  const { pause, seek } = playback
+  useEffect(() => {
+    pause()
+    seek(0)
+  }, [key, pause, seek])
+  return playback
 }
 
 /** The snapshot at checkpoint `at` of a run, clamped to the ones that exist. */
 export const pick = <S>(run: readonly S[] | undefined, at: number): S | undefined =>
   run && run.length ? run[Math.min(at, run.length - 1)] : undefined
 
-/** Rows of a row-major $[n_t \times n_x]$ field, for a `Raster`. */
+/** Rows of a row-major [n_t × n_x] field, for a heatmap (row 0 at the bottom: the first time). */
 export const rowsOf = (values: readonly number[], nx: number): number[][] => {
   const rows: number[][] = []
   for (let i = 0; i < values.length; i += nx) rows.push(values.slice(i, i + nx))

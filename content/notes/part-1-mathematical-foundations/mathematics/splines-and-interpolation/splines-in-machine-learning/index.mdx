@@ -3,23 +3,23 @@ title: Splines in machine learning
 kind: concept
 summary: 'Splines supply learnable one-variable functions to machine learning: GAM smooth terms, Kolmogorov–Arnold networks with a B-spline on every edge, spline activations, calibration maps, monotone spline flows and quantile smoothing splines. Each is a combination of local B-splines.'
 tags: [splines, deep-learning, regression, calibration, worked-example]
-aliases: [Kolmogorov–Arnold network, KAN, Kolmogorov-Arnold networks, spline activation function, learnable activation function, deep spline networks, spline calibration, I-splines, monotone regression splines, quantile smoothing splines, grid extension]
+aliases: [spline activation function, learnable activation function, deep spline networks, spline calibration, I-splines, monotone regression splines, quantile smoothing splines]
 requires: [b-splines]
 partOf: [splines-and-interpolation]
-related: [generalised-additive-model, p-splines, activation-functions, universal-approximation-theorem, normalising-flow, isotonic-calibration, shape-constrained-additive-models, n-hits, expectile-generalised-additive-models]
+related: [kolmogorov-arnold-network, generalised-additive-model, p-splines, activation-functions, universal-approximation-theorem, normalising-flow, isotonic-calibration, shape-constrained-additive-models, n-hits, expectile-generalised-additive-models]
 references: [liu2024kan, bohra2020, lucena2018, gupta2021, ramsay1988, koenker1994, durkan2019, eilers1996, unser1999, wood2017]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-12
 ---
 
 import { SplineActivation } from './SplineActivation'
 
 <Definition>
 In machine learning a spline is a **learnable function of one variable**, $\phi(x) = \sum_{i} c_i B_i(x)$, whose
-coefficients $c_i$ are fitted to data by least squares, maximum likelihood or <NoteLink to="gradient-descent">gradient
-descent</NoteLink>. The fixed B-spline basis $B_i$ on a grid of knots makes $\phi$ smooth, local and linear in its
-parameters <Cite id="unser1999" />. Models differ in where they put these functions and in the constraints and penalties
-on the coefficients.
+coefficients $c_i$ are fitted to data by least squares, <Gloss name="mle">maximum likelihood</Gloss> or
+<NoteLink to="gradient-descent">gradient descent</NoteLink>. The fixed B-spline basis $B_i$ on a grid of knots makes
+$\phi$ smooth, local and linear in its parameters <Cite id="unser1999" />. Models differ in where they put these
+functions and in the constraints and penalties on the coefficients.
 </Definition>
 
 ## Why splines suit learning
@@ -36,6 +36,32 @@ Three properties of <NoteLink to="b-splines">B-splines</NoteLink> carry over dir
   $\phi' = \sum_i k\,(c_i - c_{i-1})/(t_{i+k} - t_i)\,B_{i,k-1}$ and the $B_{i,k-1}$ are non-negative. Monotonicity
   and convexity become inequality constraints on coefficient differences.
 
+## Worked example: one gradient step
+
+Take cubic B-splines ($k = 3$) on a uniform grid of $G = 8$ intervals over $[-1, 1]$, with spacing $h = 0.25$ and
+three extra knots beyond each end. The knots are $t_j = -1.75 + 0.25j$ for $j = 0, \dots, 14$, and there are
+$G + k = 11$ basis functions $B_0, \dots, B_{10}$. Set each coefficient to its Greville abscissa,
+$c_i = (t_{i+1} + t_{i+2} + t_{i+3})/3 = -1.25 + 0.25i$. B-splines reproduce straight lines, so this spline is the
+identity, $\phi(x) = x$ on $[-1, 1]$.
+
+1. **Evaluate at $x = 0.3$.** The point lies in the knot span $[t_8, t_9) = [0.25, 0.5)$, at local coordinate
+   $u = (0.3 - 0.25)/0.25 = 0.2$. Only $B_5, \dots, B_8$ are non-zero there. Their uniform cubic values are
+   $(1 - u)^3/6 = 0.0853$, $(3u^3 - 6u^2 + 4)/6 = 0.6307$, $(-3u^3 + 3u^2 + 3u + 1)/6 = 0.2827$ and $u^3/6 = 0.0013$,
+   which sum to 1. With $c_5, \dots, c_8 = 0, 0.25, 0.5, 0.75$ the spline gives
+   $\phi(0.3) = 0.25 \times 0.6307 + 0.5 \times 0.2827 + 0.75 \times 0.0013 = 0.3$.
+2. **Gradient.** For a target $y = 0.8$ and the squared loss $L = \tfrac{1}{2}(\phi(0.3) - y)^2$, the gradient is
+   $\partial L/\partial c_i = (\phi(0.3) - y)\,B_i(0.3) = -0.5\,B_i(0.3)$. Seven of the eleven entries are exactly
+   zero, because seven basis functions vanish at $x = 0.3$.
+3. **Step.** A gradient step with <Gloss name="learning-rate">learning rate</Gloss> 1 raises $c_5, \dots, c_8$ by
+   $0.0427$, $0.3153$, $0.1413$ and $0.0007$. The new value is
+   $\phi(0.3) = 0.3 + 0.5\sum_i B_i(0.3)^2 = 0.3 + 0.5 \times 0.4849 = 0.5425$.
+4. **Locality.** $B_5$ starts at $t_5 = -0.5$, so the step leaves $\phi$ unchanged on $[-1, -0.5]$: $\phi(-0.6)$ stays
+   $-0.6$. Near the data point the function moves: $\phi(0)$ goes from 0 to $0.0810$ and $\phi(0.5)$ from $0.5$ to
+   $0.6469$.
+
+The loss is quadratic in the coefficients, so fitting many points at once is a linear least-squares problem with a
+banded design matrix whose rows hold the $k + 1$ non-zero basis values of each point.
+
 ## Generalised additive models
 
 A <NoteLink to="generalised-additive-model">generalised additive model</NoteLink> writes the linear predictor as a sum
@@ -48,39 +74,14 @@ and convex variants.
 
 ## Kolmogorov–Arnold networks
 
-The Kolmogorov–Arnold representation theorem states that every continuous $f : [0, 1]^n \to \reals$ can be written
-as
-
-$$
-f(\xvec) = \sum_{q=1}^{2n+1}\Phi_q\paren{\sum_{p=1}^n \phi_{q,p}(x_p)}
-$$
-
-with continuous functions of one variable $\Phi_q$ and $\phi_{q,p}$. Addition is the only multivariate operation.
-**Kolmogorov–Arnold networks** (KANs) turn the theorem's two-layer form into a deep architecture
-<Cite id="liu2024kan" />. A KAN layer with $n_{\text{in}}$ inputs and $n_{\text{out}}$ outputs has a learnable
-function on every edge, and each output sums its incoming edges:
-
-$$
-x_{l+1,j} = \sum_{i=1}^{n_{\text{in}}}\phi_{l,j,i}(x_{l,i}), \qquad
-\phi(x) = w_b\,\operatorname{silu}(x) + w_s\sum_{i=0}^{G+k-1}c_i\,B_i(x).
-$$
-
-Here $B_i$ are the B-splines of degree $k$ (usually 3) on a uniform grid of $G$ intervals, extended by $k$ knots beyond
-each end, and $\operatorname{silu}(x) = x/(1 + e^{-x})$ is a fixed residual term. Where a <Gloss name="mlp">multilayer
-perceptron</Gloss> has learnable weights on edges and fixed <NoteLink to="activation-functions">activations</NoteLink>
-on nodes, a KAN has learnable activations on edges and plain sums on nodes.
-
-**Grid extension.** A trained KAN can be refined by fitting each edge's spline on a finer grid, by least squares on
-samples of the coarse spline, and continuing training. Each refinement adds capacity without discarding what was
-learned <Cite id="liu2024kan" />.
-
-**Worked example.** A KAN with widths $[2, 5, 1]$, grid $G = 5$ and cubic splines has $2 \times 5 + 5 \times 1 = 15$
-edges. Each edge has $G + k = 8$ spline coefficients and two scalars $w_b, w_s$, so the network has $15 \times 10 = 150$
-parameters. A multilayer perceptron with the same widths has $2 \times 5 + 5 + 5 \times 1 + 1 = 21$. KANs spend
-parameters on flexible one-dimensional functions, which can be plotted and in some cases replaced by symbolic formulas;
-they are slower per parameter to evaluate than <NoteLink to="matrix-multiplication">matrix multiplications</NoteLink>.
-
-<SplineActivation />
+A <NoteLink to="kolmogorov-arnold-network">Kolmogorov–Arnold network</NoteLink> puts a learnable spline
+$\phi(x) = w_b\,\operatorname{silu}(x) + w_s \sum_i c_i B_i(x)$ on every edge of a layered network and only sums at the
+nodes, following the form $f(\xvec) = \sum_q \Phi_q\paren{\sum_p \phi_{q,p}(x_p)}$ of the Kolmogorov–Arnold
+representation theorem <Cite id="liu2024kan" />. Here $\operatorname{silu}(x) = x/(1 + e^{-x})$ is a fixed residual
+term, $w_b$ and $w_s$ are learnable scalars, and the $B_i$ are cubic B-splines on a uniform grid of $G$ intervals
+extended by three knots beyond each end, so each edge has $G + 3$ spline coefficients. A trained network is refined by
+grid extension: each edge's spline is refitted by least squares on a finer grid, and training continues. The figure in
+the next section does this refit for one activation.
 
 ## Spline activation functions
 
@@ -91,6 +92,8 @@ this penalty are provably linear splines <Cite id="bohra2020" />. A <Gloss name=
 knot. The <NoteLink to="universal-approximation-theorem">universal approximation theorem</NoteLink> holds for any
 non-polynomial activation, so the gain is in efficiency and <NoteLink to="interpretability">interpretability</NoteLink>
 rather than expressiveness.
+
+<SplineActivation />
 
 ## Calibration maps
 
@@ -128,8 +131,10 @@ interpolates them to the full horizon.
 ## Pitfalls
 
 - **Grid range.** B-splines are zero outside their knots. Inputs that drift beyond the grid fall on the silu term
-  alone in a KAN, or on nothing in a plain spline layer. Normalise inputs or update the grid.
+  alone in the original KAN implementation, or on nothing in a plain spline layer. Normalise inputs or update the
+  grid.
 - **Too many knots without a penalty.** An unpenalised spline with many coefficients overfits, exactly as a
   <NoteLink to="regression-splines">regression spline</NoteLink> with too many knots does.
 - **Evaluation cost.** Each spline evaluation finds a knot span and runs a short recursion; on
-  <Gloss name="gpu" plural /> this is slower than a dense matrix product with the same number of parameters.
+  <Gloss name="gpu" plural /> this is slower than a dense <NoteLink to="matrix-multiplication">matrix product</NoteLink>
+  with the same number of parameters.

@@ -1,17 +1,8 @@
-import { useMemo } from 'react'
-import {
-  choice,
-  Curve,
-  Figure,
-  formatNumber,
-  Handle,
-  Plot,
-  Readout,
-  setting,
-  slider,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { DraggableLine, FigureFrame, ResponsiveChart, Select, Toggle, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
 
 type Fn = { label: string; f: (x: number) => number; df: (x: number) => number }
 
@@ -69,15 +60,9 @@ function differences(fn: Fn, h: number, single: boolean) {
  * h ≈ √ε (forward) or ε^(1/3) (central).
  */
 export function FiniteDifferenceError() {
-  const state = useFigureState({
-    name: choice<Name>(
-      (Object.keys(FUNCTIONS) as Name[]).map((value) => ({ value, label: FUNCTIONS[value].label })),
-      'exp',
-      { label: 'function' },
-    ),
-    single: setting(false, 'single precision (float32)'),
-    logH: slider(-16, 0, -5, { step: 0.05, label: 'log₁₀ h', onChart: true }),
-  })
+  const tokens = useTokens()
+  // log₁₀ h is set on the chart only, by dragging the vertical line.
+  const { values: state, set } = useParams({ name: 'exp' as Name, single: false as boolean, logH: -5 })
   const fn: Fn = FUNCTIONS[state.name]
   const exact = fn.df(A)
 
@@ -96,32 +81,68 @@ export function FiniteDifferenceError() {
   const h = 10 ** state.logH
   const now = differences(fn, h, state.single)
 
-  const x = useAxis({ label: 'step h (log scale)', range: [-16, 0], format: powerOfTen })
-  const y = useAxis({ label: 'absolute error', range: [1e-14, 100], log: true })
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'forward difference error', x: LOG_H, y: errors.fwd, colour: tokens.tab0 },
+            { name: 'central difference error', x: LOG_H, y: errors.ctr, colour: tokens.tab1 },
+          ]),
+        ],
+        {
+          figure: fig,
+          x: { label: 'step h (log scale)', limits: [-16, 0], format: powerOfTen },
+          y: { label: 'absolute error', scale: 'log', limits: [1e-14, 100] },
+        },
+      ),
+    [errors, tokens],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Choosing the step of a finite difference"
-      state={state}
       caption="The error of the forward quotient (f(a + h) − f(a)) / h and the central quotient (f(a + h) − f(a − h)) / 2h against the exact derivative, on log–log axes. Read from the right: for large h the truncation error falls with slope 1 (forward) and 2 (central). Below the best h, rounding takes over: f(a + h) and f(a) agree in most of their digits, the subtraction leaves only noise, and dividing by a tiny h magnifies it, so the error grows like 1/h. At the far left, h is below the spacing of floating-point numbers near a, so a + h rounds to a and the step is lost entirely. Drag the vertical line to choose h. Single precision moves the best steps to much larger h."
-      readouts={
+      controls={
         <>
-          <Readout label="h" value={formatNumber(h)} />
-          <Readout label="exact f'(a)" value={exact.toPrecision(12)} />
-          <Readout label="forward" value={now.forward.toPrecision(12)} />
-          <Readout label="central" value={now.central.toPrecision(12)} />
-          <Readout
-            label="best h (forward, central)"
-            value={`${formatNumber(errors.bestFwd)}, ${formatNumber(errors.bestCtr)}`}
+          <Select
+            label="function"
+            value={state.name}
+            onChange={(v) => set({ name: v })}
+            options={(Object.keys(FUNCTIONS) as Name[]).map((value) => ({ value, label: FUNCTIONS[value].label }))}
           />
+          <Toggle label="single precision (float32)" value={state.single} onChange={(v) => set({ single: v })} />
         </>
       }
+      readouts={[
+        { label: 'h', value: formatNumber(h) },
+        { label: "exact f'(a)", value: exact.toPrecision(12) },
+        { label: 'forward', value: now.forward.toPrecision(12) },
+        { label: 'central', value: now.central.toPrecision(12) },
+        {
+          label: 'best h (forward, central)',
+          value: `${formatNumber(errors.bestFwd)}, ${formatNumber(errors.bestCtr)}`,
+        },
+      ]}
     >
-      <Plot x={x} y={y} height={340}>
-        <Curve name="forward difference error" x={LOG_H} y={errors.fwd} slot={0} />
-        <Curve name="central difference error" x={LOG_H} y={errors.ctr} slot={1} />
-        <Handle {...state.handle('logH', { label: 'h' })} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart
+        aspect={2.1}
+        narrowAspect={1.4}
+        build={build}
+        overlay={
+          <DraggableLine
+            axis="x"
+            value={state.logH}
+            onChange={(v) => set({ logH: v })}
+            min={-16}
+            max={0}
+            step={0.05}
+            label="h"
+          />
+        }
+      />
+    </FigureFrame>
   )
 }

@@ -1,18 +1,19 @@
-import { useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  choice,
-  Curve,
-  Figure,
-  formatNumber,
-  Handle,
-  Plot,
-  Plots,
-  Points,
-  Readout,
-  slider,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
+  DraggableLine,
+  DraggablePoints,
+  FigureFrame,
+  onGraph,
+  ResponsiveChart,
+  Select,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { expit } from 'omai-engine/numerics/special'
+import { item } from 'omai-engine/tensor'
 
 type Fn = {
   label: string
@@ -23,7 +24,7 @@ type Fn = {
   dRange: [number, number]
 }
 
-const sigmoid = (x: number) => 1 / (1 + Math.exp(-x))
+const sigmoid = (x: number) => item(expit(x))
 
 const FUNCTIONS = {
   cubic: { label: 'x³ − 3x', f: (x) => x ** 3 - 3 * x, df: (x) => 3 * x * x - 3, range: [-5, 5], dRange: [-4, 12] },
@@ -59,29 +60,60 @@ const ZERO = XS.map(() => 0)
 /** Half-width of the tangent segment drawn at a. */
 const REACH = 0.8
 
+/** `a` as its slider kept it: inside [−2.8, 2.8] on a grid of 0.02. */
+const snapA = (v: number) => Number((Math.round(Math.min(2.8, Math.max(-2.8, v)) / 0.02) * 0.02).toFixed(2))
+
 /** The slope of f at each x, plotted as a height: the graph of f' under the graph of f. */
 export function DerivativeGraph() {
-  const state = useFigureState({
-    name: choice<Name>(
-      (Object.keys(FUNCTIONS) as Name[]).map((value) => ({ value, label: FUNCTIONS[value].label })),
-      'cubic',
-      { label: 'function f(x)' },
-    ),
-    a: slider(-2.8, 2.8, -1.5, { step: 0.02, label: 'point a', onChart: true }),
-  })
-  const fn: Fn = FUNCTIONS[state.name]
-  const { a } = state
-  const setA = state.bind('a').set
+  // `a` is set on the chart only (the point on the top panel, the line on the bottom one).
+  const { values, set } = useParams({ name: 'cubic' as Name, a: -1.5 })
+  const tokens = useTokens()
+  const fn: Fn = FUNCTIONS[values.name]
+  const { a } = values
+  const setA = (v: number) => set({ a: snapA(v) })
 
   const fx = useMemo(() => XS.map(fn.f), [fn])
   const dfx = useMemo(() => XS.map(fn.df), [fn])
   const fa = fn.f(a)
   const da = fn.df(a)
-  const tangent = Number.isFinite(da) ? { x: [a - REACH, a + REACH], y: [fa - da * REACH, fa + da * REACH] } : undefined
 
-  const x = useAxis({ label: 'x', range: DOMAIN })
-  const y = useAxis({ label: 'f(x)', range: fn.range })
-  const dy = useAxis({ label: "f'(x)", range: fn.dRange })
+  const buildTop = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: `f(x) = ${fn.label}`, x: XS, y: fx, colour: tokens.fg },
+            ...(Number.isFinite(da)
+              ? [
+                  {
+                    name: 'tangent at a',
+                    x: [a - REACH, a + REACH],
+                    y: [fa - da * REACH, fa + da * REACH],
+                    colour: tokens.tab1,
+                    width: 3,
+                  },
+                ]
+              : []),
+          ]),
+        ],
+        { figure: fig, x: { label: 'x', limits: DOMAIN }, y: { label: 'f(x)', limits: fn.range }, tooltip: 'axis' },
+      ),
+    [fn, fx, a, fa, da, tokens],
+  )
+  const buildBottom = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { x: XS, y: ZERO, colour: tokens.muted, dash: 'dashed' },
+            { name: "f'(x)", x: XS, y: dfx, colour: tokens.tab0 },
+          ]),
+          ...(Number.isFinite(da) ? [points([{ name: "f'(a)", x: [a], y: [da], colour: tokens.tab1, size: 9 }])] : []),
+        ],
+        { figure: fig, x: { label: 'x', limits: DOMAIN }, y: { label: "f'(x)", limits: fn.dRange }, tooltip: 'axis' },
+      ),
+    [fn, dfx, a, da, tokens],
+  )
 
   const trend = !Number.isFinite(da)
     ? 'kink: no derivative'
@@ -92,31 +124,50 @@ export function DerivativeGraph() {
         : 'decreasing'
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="The derivative as a function"
-      state={state}
       caption="Top: f with its tangent at a. Bottom: f', whose height at each x is the slope of f there. Drag the point on either panel to move a. Where f rises, f' is above zero; where f falls, f' is below zero; at a peak or a trough of f the tangent is flat and f' crosses zero. For |x| the slope jumps from −1 to +1 at 0, so f' has a gap there."
-      readouts={
-        <>
-          <Readout label="f(a)" value={formatNumber(fa)} />
-          <Readout label="f'(a), the tangent's slope" value={Number.isFinite(da) ? formatNumber(da) : '—'} />
-          <Readout label="f at a" value={trend} />
-        </>
+      controls={
+        <Select
+          label="function f(x)"
+          value={values.name}
+          onChange={(v) => set({ name: v })}
+          options={(Object.keys(FUNCTIONS) as Name[]).map((value) => ({ value, label: FUNCTIONS[value].label }))}
+        />
       }
+      readouts={[
+        { label: 'f(a)', value: formatNumber(fa) },
+        { label: "f'(a), the tangent's slope", value: Number.isFinite(da) ? formatNumber(da) : '—' },
+        { label: 'f at a', value: trend },
+      ]}
     >
-      <Plots rows={2} hoverGroup>
-        <Plot x={x} y={y}>
-          <Curve name={`f(x) = ${fn.label}`} x={XS} y={fx} emphasis />
-          {tangent && <Curve name="tangent at a" x={tangent.x} y={tangent.y} slot={1} width={3} live />}
-          <Handle kind="point" at={[a, fa]} label="a" onDrag={([px]) => setA(Math.min(2.8, Math.max(-2.8, px)))} />
-        </Plot>
-        <Plot x={x} y={dy}>
-          <Curve name="zero" x={XS} y={ZERO} muted dashed silent />
-          <Curve name="f'(x)" x={XS} y={dfx} slot={0} />
-          {Number.isFinite(da) && <Points name="f'(a)" x={[a]} y={[da]} slot={1} size={9} live />}
-          <Handle kind="x" at={a} label="a" onDrag={(px) => setA(Math.min(2.8, Math.max(-2.8, px)))} />
-        </Plot>
-      </Plots>
-    </Figure>
+      <div className="flex flex-col gap-2">
+        <ResponsiveChart
+          aspect={2.6}
+          narrowAspect={1.6}
+          build={buildTop}
+          overlay={
+            <DraggablePoints
+              points={[[a, fa]]}
+              labels={['a']}
+              colour={tokens.fg}
+              constrain={onGraph(fn.f, [-2.8, 2.8])}
+              onChange={(pts) => {
+                const p = pts[0]
+                if (p !== undefined) setA(p[0])
+              }}
+            />
+          }
+        />
+        <ResponsiveChart
+          aspect={2.6}
+          narrowAspect={1.6}
+          build={buildBottom}
+          overlay={<DraggableLine axis="x" value={a} onChange={setA} min={-2.8} max={2.8} step={0.02} label="a" />}
+        />
+      </div>
+    </FigureFrame>
   )
 }

@@ -1,7 +1,9 @@
-import { useMemo, useState } from 'react'
-import { cn, Figure, Player, Readout, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from 'aifn-render'
-import { tensor, toRows, type Tensor } from 'aifn-compute/foundation/tensor'
-import { im2col } from 'aifn-compute/nn/functional'
+import { useMemo } from 'react'
+import { FigureFrame, Player, usePlayback } from 'omai-render/react'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { cn } from '@/lib/utils'
+import { im2col } from 'omai-engine/numerics/convolution'
+import { fromStorage, matmul, tensor, toArray, toFlat } from 'omai-engine/tensor'
 
 /** The worked example of the convolutional-layer note: a 4 × 4 image and a 3 × 3 vertical-edge kernel. */
 const N = 4
@@ -17,45 +19,40 @@ const highlight = 'bg-primary/15 font-semibold'
  * product of that column with the flattened kernel.
  */
 export function Im2colWalk() {
-  const [step, setStep] = useState(0)
-  const columns = useMemo(() => toRows(im2col(tensor(IMAGE, [1, N, N]), K) as Tensor), [])
-  const outputs = useMemo(
-    () => columns[0].map((_, q) => columns.reduce((acc, row, r) => acc + KERNEL[r] * row[q], 0)),
-    [columns],
+  const playback = usePlayback(M * M, { fps: 60 })
+  const step = playback.frame
+  // One image [1, 1, N, N] to its [1, K², M²] columns; the outputs are the kernel row times the matrix.
+  const columns = useMemo(
+    () =>
+      (toArray(im2col(fromStorage(Float64Array.from(IMAGE), [1, 1, N, N], 'float64'), [K, K])) as number[][][])[0] ??
+      [],
+    [],
   )
+  const outputs = useMemo(() => toFlat(matmul(tensor([KERNEL]), tensor(columns))), [columns])
   const i = Math.floor(step / M)
   const j = step % M
   const inWindow = (r: number, c: number) => r >= i && r < i + K && c >= j && c < j + K
   const terms = columns.map((row, r) => `${KERNEL[r]}·${row[step]}`)
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
+      exportFormats={[]}
       title="im2col: windows become columns"
       caption="Step through the four outputs of a 3 × 3 kernel on a 4 × 4 image (no padding, stride 1). Each window of nine pixels (left, highlighted) is copied into one column of the 9 × 4 im2col matrix (middle), read row by row. The flattened kernel is one row of nine weights, and its product with column q is output q (right). Pixels in the middle of the image appear in up to four columns: the copy costs memory, and in exchange the whole layer becomes one matrix product."
       controls={
-        <Player
-          value={step}
-          onChange={setStep}
-          count={M * M}
-          label="output"
-          format={(v) => `(${Math.floor(v / M)}, ${v % M})`}
-        />
+        <div className="w-full">
+          <Player controller={playback} stamp={(v) => `output (${Math.floor(v / M)}, ${v % M})`} />
+        </div>
       }
-      readouts={
-        <>
-          <Readout
-            label={`column ${step} = window at (${i}, ${j})`}
-            value={columns.map((row) => row[step]).join(', ')}
-          />
-          <Readout label={`y[${i}, ${j}] = kernel row · column`} value={`${terms.join(' + ')} = ${outputs[step]}`} />
-          <Readout
-            label="im2col size"
-            value={`${K * K} × ${M * M} = ${K * K * M * M} numbers for a ${N * N}-pixel image`}
-          />
-        </>
-      }
+      readouts={[
+        { label: `column ${step} = window at (${i}, ${j})`, value: columns.map((row) => row[step]).join(', ') },
+        { label: `y[${i}, ${j}] = kernel row · column`, value: `${terms.join(' + ')} = ${outputs[step]}` },
+        { label: 'im2col size', value: `${K * K} × ${M * M} = ${K * K * M * M} numbers for a ${N * N}-pixel image` },
+      ]}
     >
-      <div className="h-full overflow-auto">
+      <div className="overflow-auto">
         <div className="grid gap-4 md:grid-cols-[auto_minmax(0,1fr)_auto]">
           <div>
             <p className="mb-1 text-xs text-muted-foreground">image x</p>
@@ -125,6 +122,6 @@ export function Im2colWalk() {
           </div>
         </div>
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

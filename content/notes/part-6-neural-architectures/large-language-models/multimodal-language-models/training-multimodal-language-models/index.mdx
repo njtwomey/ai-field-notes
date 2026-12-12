@@ -2,27 +2,180 @@
 title: 'Training multimodal language models'
 kind: technique
 summary: 'Multimodal language models are trained in stages: align the connector on image-caption pairs with both towers frozen, then instruction-tune on image conversations with the language model unfrozen. High-resolution images are tiled into crops plus a thumbnail.'
-tags: [large-language-models, multimodal, fine-tuning]
+tags: [large-language-models, multimodal, fine-tuning, worked-example]
 aliases: ['visual instruction tuning', 'image tiling for vision-language models', 'any-resolution vision encoding']
 requires: [vision-language-connectors, supervised-fine-tuning]
-related: [image-text-datasets, multimodal-and-paired-data, parameter-efficient-fine-tuning]
-references: []
-status: stub
-updated: 2026-10-17
+related:
+  [
+    image-text-datasets,
+    multimodal-and-paired-data,
+    parameter-efficient-fine-tuning,
+    instruction-tuning-and-alignment,
+    multimodal-data-layouts,
+    native-multimodal-models,
+  ]
+references:
+  [
+    liu2023visual,
+    liu2024llava15,
+    karamcheti2024prismatic,
+    mckinzie2024mm1,
+    laurencon2023,
+    chen2024internvl15,
+    li2024llavaonevision,
+    wang2024qwen2vl,
+    grattafiori2024,
+  ]
+status: draft
+updated: 2026-12-05
 ---
 
+import { ImageTiling } from './ImageTiling'
+import { TrainingStages } from './TrainingStages'
+
 <Definition>
-To be written.
+Training a multimodal <Gloss name="language-model">language model</Gloss> joins a pretrained image encoder and a
+pretrained language model through a new connector, and teaches the result to answer requests about images. The usual
+recipe has two stages. Stage 1 trains only the connector on image-caption pairs, so that visual tokens land where the
+language model can read them. Stage 2 trains the connector and the language model together on image conversations and
+visual question answering, with the next-token loss on the responses only. Images larger than
+the encoder's input are cut into tiles that are encoded separately, plus one downscaled view of the whole image.
 </Definition>
 
 ## Problem
 
+A freshly attached <NoteLink to="vision-language-connectors">connector</NoteLink> outputs vectors that mean nothing to
+the language model: its weights are random, and the language model has never seen visual tokens. Training everything at
+once from that state sends large, uninformative gradients into a language model that took trillions of tokens to train,
+and can damage what it knows. Image-caption pairs are plentiful but teach only description; users ask questions, want
+reasoning about the image and expect a conversational answer. An encoder trained at $336 \times 336$ pixels cannot read
+the small text of a document page scaled down to that size. The training recipe addresses all three: a warm-up stage for
+the connector, instruction data for the behaviour, and tiling for resolution.
+
 ## Mechanism
+
+### The objective
+
+Every stage minimises the same loss as <NoteLink to="supervised-fine-tuning" />. A training example is an image $\xvec$,
+a prompt and a response $\yvec = (y_1, \dots, y_R)$ of $R$ tokens. The visual tokens and the prompt are context; the
+loss is the next-token cross-entropy of the response,
+
+$$
+\mathcal{L}(\thetavec) = -\sum_{t=1}^{R} \log p_{\thetavec}(y_t \mid \xvec, \text{prompt}, y_{<t}),
+$$
+
+where $\thetavec$ is the set of trained parameters in that stage. Visual tokens are never targets, because they are
+continuous vectors, not entries of the vocabulary.
+
+### Stage 1: aligning the connector
+
+The first stage freezes the vision encoder and the language model and trains only the connector. Each caption pair
+becomes a one-turn conversation: an instruction such as "describe the image briefly", the image, and the caption as the
+response. LLaVA filtered CC3M to 595 thousand pairs and trained its linear projector for one epoch at learning rate
+$2 \times 10^{-3}$ <Cite id="liu2023visual" />; LLaVA-1.5 used 558 thousand pairs and half that rate for its MLP
+projector <Cite id="liu2024llava15" />. The language model stays fixed, so the projector must learn to emit vectors that
+the unchanged model already reads as a description of the image. The high learning rate is safe because only about 21
+million new parameters move.
+
+### Stage 2: visual instruction tuning
+
+The second stage unfreezes the language model and trains it with the connector on instruction data. LLaVA generated 158
+thousand examples with a text-only GPT-4, which saw each image's captions and object boxes and wrote conversations,
+detailed descriptions and reasoning questions about it <Cite id="liu2023visual" />. LLaVA-1.5's 665-thousand-example
+mixture added academic visual question answering sets, with a formatting instruction such as "answer the question using
+a single word or phrase" so that short benchmark answers do not teach the model to be terse everywhere
+<Cite id="liu2024llava15" />. The learning rate drops to $2 \times 10^{-5}$, 50 times smaller, because the language
+model's weights are now moving. This stage is <NoteLink to="instruction-tuning-and-alignment">instruction
+tuning</NoteLink> with images in the prompt.
+
+<TrainingStages />
+
+### Data at scale
+
+Larger models add a pretraining stage on web data before instruction tuning, with all parts trained. Interleaved
+documents, web pages with their images in place, teach the model to use several images and the text around them
+<Cite id="laurencon2023" />. MM1's ablations used a mixture of 45% captioned images, 45% interleaved documents and 10%
+text-only data. Interleaved and text-only data mattered most for few-shot and text-only performance, and captions for
+zero-shot performance. Below 50% interleaved data, the 8-shot score fell from over 61% to 45%
+<Cite id="mckinzie2024mm1" />.
+
+### Resolution: tiling
+
+Tiling lets a fixed-resolution encoder read a large image. The image is resized to a grid of $i \times j$ tiles of the
+encoder's input size, each tile is encoded as a separate image, and their visual tokens are concatenated. A thumbnail,
+the whole image resized to one tile, is encoded too and gives the model the global layout that no single crop shows.
+LLaVA-1.5-HD split images into a grid and added the feature of a downsampled image <Cite id="liu2024llava15" />.
+InternVL 1.5 cuts images into 1 to 12 tiles of $448 \times 448$ pixels during training and up to 40 at test time,
+choosing among the 35 grids of at most 12 tiles the one whose aspect ratio is closest to the image's
+<Cite id="chen2024internvl15" />. LLaVA-OneVision's experiments found that raising resolution helped more than raising
+the token count, and it pools the features of each tile to bound the total <Cite id="li2024llavaonevision" />.
+
+Qwen2-VL avoids tiling by training its encoder on images of any size: the patch grid simply follows the image, and its
+multimodal <NoteLink to="rotary-position-embedding">rotary embedding</NoteLink> gives each visual token its height and
+width position <Cite id="wang2024qwen2vl" />.
 
 ## Worked example
 
+Take a $1344 \times 672$ screenshot, with 336-pixel tiles of 576 visual tokens each, as in LLaVA-1.5's encoder.
+
+1. **Without tiling.** Resizing to $336 \times 336$ shrinks the width 4 times and the height 2 times. A line of text 12
+   pixels tall becomes 6 pixels tall with characters a quarter as wide, and the image costs 576 tokens.
+2. **Choosing the grid.** The aspect ratio is $1344 / 672 = 2$. Among grids of at most 12 tiles, $2 \times 1$ and
+   $4 \times 2$ both have ratio 2. The image's area, $903{,}168$ pixels, exceeds half the area of the $4 \times 2$ grid,
+   $0.5 \cdot 336^2 \cdot 8 = 451{,}584$, so the larger grid wins. The image is resized to exactly
+   $4 \cdot 336 \times 2 \cdot 336 = 1344 \times 672$: no rescaling at all.
+3. **Tokens.** Eight crops and one thumbnail are nine encoder inputs, $9 \cdot 576 = 5184$ visual tokens, nine times the
+   untiled cost.
+4. **Merging.** With $2 \times 2$ merging, each tile costs 144 tokens and the image $9 \cdot 144 = 1296$.
+5. **InternVL's setting.** With 448-pixel tiles and 256 tokens per tile, the same rule picks the $4 \times 2$ grid
+   again, the image is enlarged to $1792 \times 896$, and it costs $9 \cdot 256 = 2304$ tokens.
+
+The stages train very different amounts. For LLaVA-1.5 with a 7-billion-parameter model, stage 1 trains the projector's
+20,979,712 parameters, 0.3% of the total; stage 2 trains the projector and the language model, about 6.76 billion.
+
+<ImageTiling />
+
 ## Cost
+
+Both stages run the full forward pass through the encoder and the language model. In stage 1 the backward pass still
+goes through every layer of the frozen language model, because the projector's gradient depends on how its output
+affected the loss. What a frozen layer saves is the gradient of its own weights, about half of its backward computation,
+and its optimiser state. Stage 1 therefore costs about two thirds of the compute per token of stage 2, and almost no
+optimiser memory. LLaVA-1.5's whole training takes about one day on one machine with eight A100 accelerators
+<Cite id="liu2024llava15" />.
+
+Visual tokens dominate sequence length. A 558-thousand-pair caption stage with 576 visual tokens and a caption of about
+30 tokens processes about $558{,}000 \cdot 606 \approx 3.4 \times 10^8$ tokens, more than 90% of them visual. Tiling
+multiplies this by the number of tiles, so high-resolution training and inference cost several times more than
+low-resolution.
 
 ## Trade-offs
 
+- **Two stages or one.** The Prismatic study found that skipping stage 1 and training the projector and the language
+  model together from the start matched or beat the two-stage recipe, at lower cost
+  <Cite id="karamcheti2024prismatic" />. Two stages remain common as a safeguard when the instruction data are small or
+  noisy.
+- **Freezing the encoder.** In the Prismatic study, fine-tuning the vision encoder along with the rest degraded
+  performance on almost every benchmark, localisation most <Cite id="karamcheti2024prismatic" />. Llama 3's vision
+  models kept the encoder trainable and found that it helped, especially for reading text in images
+  <Cite id="grattafiori2024" />. The outcome depends on the data scale and the <Gloss name="learning-rate">learning
+  rate</Gloss> given to the encoder.
+- **Tiles against tokens.** Tiling raises resolution at a cost linear in the number of tiles; merging or pooling within
+  each tile recovers some of it at a loss of detail.
+- **Full or parameter-efficient tuning.** Stage 2 can train <NoteLink to="low-rank-adaptation">LoRA</NoteLink> adapters
+  on the language model instead of all of its weights, which cuts optimiser memory at some cost in quality (see
+  <NoteLink to="parameter-efficient-fine-tuning" />).
+
 ## Pitfalls
+
+- **Text skills lost.** Instruction data dominated by images can erode the language model's text-only abilities; a share
+  of text-only data in every stage guards against it <Cite id="mckinzie2024mm1" />.
+- **Short-answer collapse.** Benchmark data with one-word answers teaches a model to answer every question in one word
+  unless the prompt states the expected format <Cite id="liu2024llava15" />.
+- **Hallucinated details.** Captions and generated conversations mention objects that are not in the image, and a model
+  trained on them describes objects that are not there. Higher resolution reduced hallucination in LLaVA-1.5-HD
+  <Cite id="liu2024llava15" />.
+- **Upscaled small images.** The grid rule can enlarge a small image several times to fill a matching grid, spending
+  tokens on pixels that carry no new information.
+- **Train and test resolution.** A model trained with at most 12 tiles and run with 40 sees layouts it was not trained
+  on; the extra tiles help only as far as the model generalises to them.

@@ -3,12 +3,12 @@
  * position along the curve, a few labelled points spread along it, and kernel ridge regression against Laplacian
  * regularised least squares on a nearest-neighbour graph of all points.
  */
-import { pointAffinity } from 'aifn-compute/graph/propagation'
-import { gram, rbf } from 'aifn-compute/learning/kernels'
-import { child, normals, stream, uniform } from 'aifn-compute/foundation/random'
-import { fromRows, matmul, toArray, toFlat, type Tensor } from 'aifn-compute/foundation/tensor'
-import { laplacianRegularisedLeastSquares } from 'aifn-methods/learning/semi-supervised'
-import { laplacian } from 'aifn-compute/graph/matrices'
+import { crossGram, gram, rbfKernel } from 'omai-engine/kernels'
+import { laplacianRlsAlgorithm } from 'omai-engine/learn'
+import { rootMeanSquaredError } from 'omai-engine/metrics'
+import { Generator, keyFromPath } from 'omai-engine/random'
+import { matmul, tensor, toArray, toFlat, type Tensor } from 'omai-engine/tensor'
+import { runAlgorithm } from 'omai-engine/trace'
 
 export const POINTS = 150
 export const T_RANGE: [number, number] = [Math.PI, 4 * Math.PI]
@@ -30,14 +30,15 @@ export function target(t: number): number {
 
 /** Points on the spiral (sorted by t) with small noise, and their targets. */
 export function spiralData(seed: number) {
-  const s = stream(seed)
-  const t = toFlat(uniform(child(s, 't'), T_RANGE[0], T_RANGE[1], { shape: [POINTS] })).sort((a, b) => a - b)
-  const z = toArray(normals(child(s, 'noise'), [POINTS, 2])) as number[][]
+  const t = toFlat(new Generator(keyFromPath(0, seed, 't')).uniform([POINTS], T_RANGE[0], T_RANGE[1])).sort(
+    (a, b) => a - b,
+  )
+  const z = toArray(new Generator(keyFromPath(0, seed, 'noise')).normal([POINTS, 2])) as number[][]
   const xy = t.map((v, i) => {
     const [a, b] = spiralPoint(v)
     return [a + NOISE * z[i][0], b + NOISE * z[i][1]]
   })
-  return { t, xy, x: fromRows(xy), y: t.map(target) }
+  return { t, xy, x: tensor(xy), y: t.map(target) }
 }
 
 /** `count` labelled points spread evenly along the curve (by rank in t). */
@@ -47,27 +48,40 @@ export function spreadLabels(count: number): number[] {
   )
 }
 
-/** The graph Laplacian of the k-nearest-neighbour graph with heat weights. */
-export function spiralLaplacian(x: Tensor, k: number): Tensor {
-  return laplacian(pointAffinity(x, { gamma: 1 / (2 * GRAPH_SIGMA ** 2), neighbours: k }))
-}
-
-/** LapRLS (γ_I > 0) or kernel ridge regression (γ_I = 0) fitted values at the training points and at extra points. */
+/**
+ * LapRLS (γ_I > 0) or kernel ridge regression (γ_I = 0) fitted values at the training points and at extra points. The
+ * graph is the k-nearest-neighbour graph of all points with heat weights exp(−‖xᵢ − xⱼ‖² / 2σ²).
+ */
 export function fitSpiral(
   data: ReturnType<typeof spiralData>,
-  laplacian: Tensor,
+  k: number,
   labelled: readonly number[],
   options: { lengthscale: number; gammaA: number; gammaI: number; extra?: Tensor },
 ) {
-  const kernel = rbf({ lengthscale: options.lengthscale })
-  const K = gram(kernel, data.x)
-  const m = laplacianRegularisedLeastSquares(K, laplacian, data.y, labelled, {
-    gammaA: options.gammaA,
-    gammaI: options.gammaI,
-  })
-  const fitted = toFlat(m.fitted)
-  const extra = options.extra ? toFlat(matmul(gram(kernel, options.extra, data.x), m.alpha)) : []
-  const unlabelled = data.y.map((_, i) => i).filter((i) => !labelled.includes(i))
-  const rmse = Math.sqrt(unlabelled.reduce((a, i) => a + (fitted[i] - data.y[i]) ** 2, 0) / unlabelled.length)
+  const kernel = rbfKernel({ lengthScale: options.lengthscale })
+  const isLabelled = new Set(labelled)
+  const algorithm = laplacianRlsAlgorithm(
+    { x: data.x, y: data.y.map((v, i) => (isLabelled.has(i) ? v : Number.NaN)) },
+    {
+      kernel: 'rbf',
+      gamma: 1 / (2 * options.lengthscale ** 2),
+      degree: 3,
+      coef0: 1,
+      gammaA: options.gammaA,
+      gammaI: options.gammaI,
+      nNeighbors: k,
+      graphGamma: 1 / (2 * GRAPH_SIGMA ** 2),
+      normalised: false,
+    },
+    'regression',
+  )
+  const alpha = tensor(runAlgorithm(algorithm, { maxSteps: 1 }).state.alpha)
+  const fitted = toFlat(matmul(gram(kernel, data.x), alpha))
+  const extra = options.extra ? toFlat(matmul(crossGram(kernel, options.extra, data.x), alpha)) : []
+  const unlabelled = data.y.map((_, i) => i).filter((i) => !isLabelled.has(i))
+  const rmse = rootMeanSquaredError(
+    unlabelled.map((i) => data.y[i]),
+    unlabelled.map((i) => fitted[i]),
+  ).estimate.value
   return { fitted, extra, rmse }
 }

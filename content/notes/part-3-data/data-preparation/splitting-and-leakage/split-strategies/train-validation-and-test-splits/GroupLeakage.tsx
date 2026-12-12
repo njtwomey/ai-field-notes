@@ -1,51 +1,36 @@
-import { useContext, useMemo, type ReactNode } from 'react'
-import {
-  Bars,
-  Figure,
-  formatNumber,
-  FrameContext,
-  int,
-  Plot,
-  Points,
-  Readout,
-  slider,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
-import { child, normals, stream, type Stream } from 'aifn-compute/foundation/random'
-import { fromData, toFlat } from 'aifn-compute/foundation/tensor'
-import { dataset } from 'aifn-compute/learning/estimators'
-import { accuracy } from 'aifn-compute/learning/metrics'
-import { crossValidate, groupKFold, kFold } from 'aifn-compute/learning/validate'
-import { kNearestNeighbours } from 'aifn-methods/learning/neighbours'
+import { useCallback, useMemo } from 'react'
+import { cartesian, points, polygons } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { kNeighboursClassifier } from 'omai-engine/learn'
+import { crossValidate, groupKFold, kFold } from 'omai-engine/learn/model-selection'
+import { Generator, keyFromPath } from 'omai-engine/random'
+import { toFlat } from 'omai-engine/tensor'
 
 const PANEL = 280
 const NEW_ENTITIES = 200
 const ESTIMATES = ['random 5-fold', 'grouped 5-fold', 'new entities']
-
-/** Plots inside a Figure take the frame's height; this gives the plots inside it a fixed height instead. */
-function FixedHeight({ height, children }: { height: number; children: ReactNode }) {
-  const frame = useContext(FrameContext)
-  return <FrameContext.Provider value={{ ...frame, height }}>{children}</FrameContext.Provider>
-}
+const BASE = 0.4
+const WIDTH = 0.8
 
 /**
  * `entities` entities with `records` rows each. Each entity has a centre in the plane and one label, positive when its
  * first coordinate plus unit noise is above 0; its rows scatter around the centre with standard deviation `spread`.
  */
-function entityData(s: Stream, entities: number, records: number, spread: number) {
-  const centre = toFlat(normals(child(s, 'centre'), [entities, 2]))
-  const noise = toFlat(normals(child(s, 'label'), [entities]))
-  const jitter = toFlat(normals(child(s, 'rows'), [entities * records, 2]))
+function entityData(path: readonly (string | number)[], entities: number, records: number, spread: number) {
+  const draw = (part: string) => new Generator(keyFromPath(0, ...path, part))
+  const centre = draw('centre').normal([entities, 2]).data
+  const noise = draw('label').normal([entities]).data
+  const jitter = draw('rows').normal([entities * records, 2]).data
   const n = entities * records
-  const x = new Float64Array(2 * n)
-  const y = new Float64Array(n)
+  const x: number[][] = []
+  const y: number[] = []
   const groups: number[] = []
   for (let i = 0; i < n; i++) {
     const e = Math.floor(i / records)
-    x[2 * i] = centre[2 * e] + spread * jitter[2 * i]
-    x[2 * i + 1] = centre[2 * e + 1] + spread * jitter[2 * i + 1]
-    y[i] = centre[2 * e] + noise[e] > 0 ? 1 : 0
+    x.push([centre[2 * e] + spread * jitter[2 * i], centre[2 * e + 1] + spread * jitter[2 * i + 1]])
+    y.push(centre[2 * e] + noise[e] > 0 ? 1 : 0)
     groups.push(e)
   }
   return { x, y, groups, n }
@@ -53,33 +38,28 @@ function entityData(s: Stream, entities: number, records: number, spread: number
 
 /** Random and grouped cross-validation of a nearest-neighbour classifier on rows that come in entities. */
 export function GroupLeakage() {
-  const state = useFigureState({
-    entities: int(40, { ge: 10, le: 100, suggestions: [20, 40, 80], label: 'entities' }),
-    records: int(6, { ge: 1, le: 12, suggestions: [1, 3, 6, 10], label: 'rows per entity' }),
-    spread: slider(0.01, 1, 0.05, { step: 0.01, label: 'spread of an entity’s rows' }),
-    k: int(1, { ge: 1, le: 25, suggestions: [1, 5, 15], label: 'neighbours k' }),
-    seed: int(1, { ge: 1, le: 999, label: 'seed' }),
-  })
-  const { entities, records, spread, k, seed } = state
+  const { values, set } = useParams({ entities: 40, records: 6, spread: 0.05, k: 1, seed: 1 })
+  const { entities, records, spread, k, seed } = values
   const view = useMemo(() => {
-    const s = stream(`group-leakage/${seed}`)
-    const d = entityData(child(s, 'train'), entities, records, spread)
-    const data = dataset(fromData(d.x, [d.n, 2]), fromData(d.y), { groups: d.groups })
-    const model = kNearestNeighbours({ k })
-    const scores = [kFold({ k: 5, shuffle: true }), groupKFold({ k: 5 })].map((splitter) => {
+    const s = `group-leakage/${seed}`
+    const d = entityData([s, 'train'], entities, records, spread)
+    const data = { x: d.x, y: d.y }
+    const model = kNeighboursClassifier({ nNeighbors: k })
+    const options = { scoring: 'accuracy' as const, groups: d.groups, key: keyFromPath(0, s, 'cv') }
+    const scores = [kFold(5, { shuffle: true }), groupKFold(5)].map((cv) => {
       try {
-        return crossValidate(model, data, splitter, [accuracy], { stream: child(s, 'cv') }).mean.accuracy
+        return crossValidate(model, data, { ...options, cv }).mean.accuracy
       } catch {
         return NaN
       }
     })
     // The accuracy the procedure actually has: train on all rows, test on rows of entities never seen.
-    const fresh = entityData(child(s, 'new'), NEW_ENTITIES, Math.max(records, 1), spread)
+    const fresh = entityData([s, 'new'], NEW_ENTITIES, Math.max(records, 1), spread)
     const fitted = model.fit(data)
-    const predicted = toFlat(fitted.decide(fromData(fresh.x, [fresh.n, 2])))
+    const predicted = toFlat(fitted.predict(fresh.x))
     const truth = predicted.filter((p, i) => p === fresh.y[i]).length / fresh.n
-    const xs = Array.from({ length: d.n }, (_, i) => d.x[2 * i])
-    const ys = Array.from({ length: d.n }, (_, i) => d.x[2 * i + 1])
+    const xs = d.x.map((r) => r[0])
+    const ys = d.x.map((r) => r[1])
     const pos = Array.from({ length: d.n }, (_, i) => i).filter((i) => d.y[i] === 1)
     const neg = Array.from({ length: d.n }, (_, i) => i).filter((i) => d.y[i] === 0)
     return {
@@ -88,37 +68,118 @@ export function GroupLeakage() {
       neg: { x: neg.map((i) => xs[i]), y: neg.map((i) => ys[i]) },
     }
   }, [entities, records, spread, k, seed])
-  const dx = useAxis({ label: 'x₁', range: [-4, 4] })
-  const dy = useAxis({ label: 'x₂', range: [-4, 4], equal: dx })
-  const ex = useAxis({ categories: ESTIMATES })
-  const ey = useAxis({ label: 'accuracy', range: [0.4, 1] })
+  const t = useTokens()
+  const buildRows = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          ...(view.neg.x.length > 0
+            ? [points([{ name: 'negative', x: view.neg.x, y: view.neg.y, colour: t.tab0 }])]
+            : []),
+          ...(view.pos.x.length > 0
+            ? [points([{ name: 'positive', x: view.pos.x, y: view.pos.y, colour: t.tab1 }])]
+            : []),
+        ],
+        {
+          figure: fig,
+          title: 'rows',
+          aspect: 'equal',
+          x: { label: 'x₁', limits: [-4, 4] },
+          y: { label: 'x₂', limits: [-4, 4] },
+        },
+      ),
+    [view, t],
+  )
+  const buildEstimates = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          polygons(
+            view.estimates.flatMap((h, i) =>
+              Number.isFinite(h)
+                ? [
+                    {
+                      name: 'accuracy',
+                      colour: t.tab2,
+                      opacity: 1,
+                      edges: false,
+                      points: [
+                        [i - WIDTH / 2, BASE],
+                        [i + WIDTH / 2, BASE],
+                        [i + WIDTH / 2, h],
+                        [i - WIDTH / 2, h],
+                      ] as [number, number][],
+                    },
+                  ]
+                : [],
+            ),
+          ),
+        ],
+        {
+          figure: fig,
+          title: 'estimated accuracy',
+          x: {
+            limits: [-0.5, 2.5],
+            ticks: { interval: 1 },
+            format: (v) => (Number.isInteger(v) ? (ESTIMATES[v] ?? '') : ''),
+          },
+          y: { label: 'accuracy', limits: [0.4, 1] },
+        },
+      ),
+    [view, t],
+  )
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Random splits of grouped rows overstate accuracy"
-      state={state}
-      hoverReadout={false}
       caption={`Left: rows from entities (patients, users, devices). Each entity has a centre and one label, and its rows scatter around the centre; the label depends on the first coordinate plus noise, so the best possible accuracy on a new entity is well below 1. Right: the accuracy of a k-nearest-neighbour classifier estimated three ways: by random 5-fold cross-validation, by grouped 5-fold cross-validation (each entity wholly in one fold), and by training on all rows and testing on ${NEW_ENTITIES} entities never seen. Widen the spread, set one row per entity or raise k to see the gap between the random estimate and the other two shrink.`}
-      readouts={
+      controls={
         <>
-          {ESTIMATES.map((name, i) => (
-            <Readout key={name} label={name} value={formatNumber(view.estimates[i])} />
-          ))}
+          <NumberField
+            label="entities"
+            value={entities}
+            onChange={(v) => set({ entities: v })}
+            min={10}
+            max={100}
+            integer
+            ladder={[20, 40, 80]}
+          />
+          <NumberField
+            label="rows per entity"
+            value={records}
+            onChange={(v) => set({ records: v })}
+            min={1}
+            max={12}
+            integer
+            ladder={[1, 3, 6, 10]}
+          />
+          <NumberField
+            label="spread of an entity’s rows"
+            value={spread}
+            onChange={(v) => set({ spread: v })}
+            min={0.01}
+            max={1}
+            step={0.01}
+          />
+          <NumberField
+            label="neighbours k"
+            value={k}
+            onChange={(v) => set({ k: v })}
+            min={1}
+            max={25}
+            integer
+            ladder={[1, 5, 15]}
+          />
+          <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={1} max={999} integer />
         </>
       }
+      readouts={ESTIMATES.map((name, i) => ({ label: name, value: formatNumber(view.estimates[i] ?? NaN) }))}
     >
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <FixedHeight height={PANEL}>
-          <Plot x={dx} y={dy} title="rows">
-            {view.neg.x.length > 0 && <Points name="negative" x={view.neg.x} y={view.neg.y} slot={0} />}
-            {view.pos.x.length > 0 && <Points name="positive" x={view.pos.x} y={view.pos.y} slot={1} />}
-          </Plot>
-        </FixedHeight>
-        <FixedHeight height={PANEL}>
-          <Plot x={ex} y={ey} title="estimated accuracy">
-            <Bars name="accuracy" x={[0, 1, 2]} y={view.estimates} base={0.4} slot={2} />
-          </Plot>
-        </FixedHeight>
+        <ResponsiveChart className="min-w-0" aspect={720 / PANEL} narrowAspect={350 / PANEL} build={buildRows} />
+        <ResponsiveChart className="min-w-0" aspect={720 / PANEL} narrowAspect={350 / PANEL} build={buildEstimates} />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

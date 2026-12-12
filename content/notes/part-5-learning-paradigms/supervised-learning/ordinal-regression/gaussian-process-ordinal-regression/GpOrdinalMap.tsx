@@ -1,5 +1,7 @@
 import { useMemo, useState } from 'react'
-import { Button, Figure, float, formatNumber, Readout, useFigureState } from 'aifn-render'
+import { FigureFrame, NumberField, useParams } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { Button } from '@/components/ui/button'
 import { MAP_CAPTION } from '../_shared/mapText'
 import { OrdinalDataControls } from '../_shared/OrdinalDataControls'
 import { OrdinalMap } from '../_shared/OrdinalMap'
@@ -14,10 +16,7 @@ import { fitGp2d, GP_CAP, LENGTHSCALES } from '../_shared/gp2d'
 export function GpOrdinalMap() {
   const { spec, setSpec, resolution, setResolution, fill, setFill } = useOrdinalData()
   const [query, setQuery] = useState<Point>([0, 1.5])
-  const state = useFigureState({
-    lengthscale: float(0.8, { min: 0.2, max: 2.5, step: 0.05, label: 'lengthscale ℓ' }),
-    sigma: float(0.3, { min: 0.05, max: 1, step: 0.05, label: 'noise σ of the likelihood' }),
-  })
+  const { values: state, set } = useParams({ lengthscale: 0.8, sigma: 0.3 })
   const d = dataset(spec)
 
   const fit = useMemo(() => fitGp2d(d, spec, state.lengthscale, state.sigma), [d, spec, state.lengthscale, state.sigma])
@@ -27,16 +26,35 @@ export function GpOrdinalMap() {
     const best = LENGTHSCALES.map((l) => ({ l, e: fitGp2d(d, spec, l, state.sigma).logEvidence })).reduce((a, b) =>
       b.e > a.e ? b : a,
     )
-    state.set('lengthscale', best.l)
+    set({ lengthscale: best.l })
   }
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Gaussian-process ordinal regression on shared data"
-      state={state}
       caption={`A GP with a squared-exponential kernel, fitted by the Laplace approximation to at most ${GP_CAP} training points (the same number from each class), with thresholds fixed one unit apart. ${MAP_CAPTION} Metrics are computed on ${TEST_PER_CLASS} held-out points per class. The button tries ${LENGTHSCALES.length} lengthscales and keeps the one with the highest approximate evidence.`}
       controls={
         <>
+          <NumberField
+            label="lengthscale ℓ"
+            value={state.lengthscale}
+            onChange={(v) => set({ lengthscale: v })}
+            min={0.2}
+            max={2.5}
+            step={0.05}
+            slider={false}
+          />
+          <NumberField
+            label="noise σ of the likelihood"
+            value={state.sigma}
+            onChange={(v) => set({ sigma: v })}
+            min={0.05}
+            max={1}
+            step={0.05}
+            slider={false}
+          />
           <OrdinalDataControls
             spec={spec}
             setSpec={setSpec}
@@ -50,18 +68,16 @@ export function GpOrdinalMap() {
           </Button>
         </>
       }
-      readouts={
-        <>
-          <Readout label="accuracy" value={formatNumber(metrics.accuracy)} />
-          <Readout label="MAE" value={formatNumber(metrics.mae)} />
-          <Readout label="macro-MAE" value={formatNumber(metrics.macroMae)} />
-          <Readout label="QWK" value={formatNumber(metrics.qwk)} />
-          <Readout label="log evidence (Laplace)" value={formatNumber(fit.logEvidence)} />
-          <Readout label="points in the GP" value={fit.n} />
-        </>
-      }
+      readouts={[
+        { label: 'accuracy', value: formatNumber(metrics.accuracy) },
+        { label: 'MAE', value: formatNumber(metrics.mae) },
+        { label: 'macro-MAE', value: formatNumber(metrics.macroMae) },
+        { label: 'QWK', value: formatNumber(metrics.qwk) },
+        { label: 'log evidence (Laplace)', value: formatNumber(fit.logEvidence) },
+        { label: 'points in the GP', value: fit.n },
+      ]}
     >
       <OrdinalMap fitted={fit.fitted} data={d} resolution={resolution} fill={fill} query={query} setQuery={setQuery} />
-    </Figure>
+    </FigureFrame>
   )
 }

@@ -2,25 +2,169 @@
 title: 'Self-play and population-based training'
 kind: concept
 summary: 'In self-play an agent trains against copies of itself, so its opponent improves with it. Fictitious self-play responds to the average of past policies; policy-space response oracles and leagues train best responses to a population, avoiding the cycles of pure self-play.'
-tags: [reinforcement-learning, multi-agent, game-theory]
-aliases: ['self-play', 'fictitious self-play', 'policy-space response oracles', 'PSRO', 'league training']
+tags: [reinforcement-learning, multi-agent, game-theory, worked-example]
+aliases: ['self-play', 'fictitious self-play', 'fictitious play', 'neural fictitious self-play', 'NFSP', 'policy-space response oracles', 'PSRO', 'double oracle', 'league training', 'exploitability']
 requires: [markov-games]
-related: [alphazero-and-muzero, online-learning-in-games, counterfactual-regret-minimisation]
-references: []
-status: stub
-updated: 2026-10-17
+partOf: [multi-agent-reinforcement-learning]
+related: [alphazero-and-muzero, online-learning-in-games, counterfactual-regret-minimisation, hedge-and-exponential-weights, monte-carlo-tree-search]
+references: [brown1951, robinson1951, heinrich2015fsp, heinrich2016nfsp, lanctot2017psro, balduzzi2019, czarnecki2020, vinyals2019, silver2017, tesauro1995, wang2023adversarialgo, jaderberg2017]
+status: draft
+updated: 2026-12-05
 ---
 
+import { SelfPlaySimplex } from './SelfPlaySimplex'
+
 <Definition>
-To be written.
+**Self-play** trains an agent in a multi-agent game by letting copies of the agent fill the other seats. The opponent is
+therefore as strong as the learner at every stage of training. Variants differ in which copies they play against: the
+current policy, an average of past policies (**fictitious self-play**), or a mixture over a stored population of
+policies chosen by solving the game between them (**policy-space response oracles** and **league training**).
 </Definition>
 
 ## Intuition
 
+A learner in a two-player game needs opponents. Fixed opponents, such as a scripted bot or human records, stop teaching
+once the learner beats them. Opponents much stronger than the learner give it almost no wins to learn from. A copy of
+the learner is neither: it starts weak, improves at the same rate, and supplies an endless curriculum at a matching
+level. TD-Gammon learned backgammon this way <Cite id="tesauro1995" />, and
+<NoteLink to="alphazero-and-muzero">AlphaZero</NoteLink> learned chess, shogi and Go from self-play alone
+<Cite id="silver2017" />.
+
+Self-play against the latest copy has one failure. Many games are partly **non-transitive**: strategy A beats B, B beats
+C and C beats A, as in rock-paper-scissors. A learner that trains only to beat its latest self moves from rock to paper
+to scissors and back to rock, forgetting how to beat strategies it has stopped meeting. Its playing strength does not
+rise even though every step wins against the previous version. The fixes all keep more of the history: respond to the
+average of past selves, or keep a population and respond to the best mixture of it.
+
+The goal of these methods in a two-player zero-sum <NoteLink to="markov-games">Markov game</NoteLink> is a
+<Gloss name="nash-equilibrium">Nash equilibrium</Gloss>, and their progress is measured by **exploitability**: the
+average of what a best response to each player's policy gains over the game value. A policy with exploitability 0 is an
+equilibrium strategy. No opponent, however chosen, beats it on average.
+
 ## Details
+
+**Beating the latest self.** Write $\pi_k$ for the policy after $k$ rounds and $\operatorname{BR}(\pi)$ for a best
+response to $\pi$, approximated in practice by a round of <Gloss name="rl" /> against the frozen $\pi$. Naive self-play
+sets $\pi_{k+1} = \operatorname{BR}(\pi_k)$. In a game whose strategies can be ranked, such as a race, each round
+improves. In a game with cycles the sequence cycles. AlphaZero plays against its latest network and relies on search and
+noise at the root to keep its games diverse.
+
+**Fictitious play.** Brown's fictitious play best-responds to the **empirical average** of the opponent's past
+strategies <Cite id="brown1951" />. With $\bar\pi_k = \frac{1}{k}\sum_{j=1}^{k}\pi_j$,
+
+$$
+\begin{aligned}
+\pi_{k+1} &= \operatorname{BR}(\bar\pi_k), \\
+\bar\pi_{k+1} &= \bar\pi_k + \frac{1}{k + 1}\paren{\pi_{k+1} - \bar\pi_k}.
+\end{aligned}
+$$
+
+The average moves a step of size $1/(k + 1)$ towards the best response, so later best responses change it less and less.
+Robinson proved that in two-player zero-sum matrix games the average converges to a Nash equilibrium
+<Cite id="robinson1951" />. The current policy $\pi_k$ need not converge, only its average does. In general-sum games
+fictitious play can cycle for ever, as in Shapley's variant of rock-paper-scissors.
+
+**Fictitious self-play in sequential games.** Heinrich, Lanctot and Silver extended fictitious play to games played in
+turns with hidden information, where averaging policies is not done state by state <Cite id="heinrich2015fsp" />.
+**Neural fictitious self-play** learns both halves from samples <Cite id="heinrich2016nfsp" />. A <Gloss name="dqn" />
+learns an approximate best response to the opponents' average policies. A second network learns the average policy
+itself, by <NoteLink to="supervised-learning">supervised learning</NoteLink> on a reservoir of the best response's past
+actions. Each player acts with the best response with a small probability $\eta$ and with the average policy otherwise,
+so the data that trains each network comes from the right mixture. On limit Texas hold'em it approached the
+exploitability of strong poker programs without poker-specific knowledge.
+
+**Policy-space response oracles (PSRO).** PSRO treats whole policies as the actions of a larger game
+<Cite id="lanctot2017psro" />. It keeps a population $\Pi = \set{\pi^1, \dots, \pi^m}$ and repeats three steps:
+
+1. **Meta-game.** Estimate by simulation the payoff matrix $M_{jk}$ of $\pi^j$ against $\pi^k$.
+2. **Meta-solver.** Solve the matrix game $\Mmat$ for a mixture $\sigmavec$ over the population. With a Nash meta-solver
+   in a zero-sum game, $\sigmavec$ is the population's least exploitable mixture.
+3. **Oracle.** Train a new policy by RL as a best response to the mixture: in each episode the opponent is $\pi^j$ with
+   probability $\sigma_j$. Add it to $\Pi$.
+
+With exact best responses and a Nash meta-solver this is the **double oracle** algorithm. In a finite game it ends at an
+equilibrium, because each round either adds a strategy not yet in the population or finds that none improves on the
+mixture. Other meta-solvers change what the population explores: the uniform mixture recovers fictitious play over
+policies, and the latest policy alone recovers naive self-play.
+
+**Leagues.** AlphaStar trained StarCraft II agents in a league of three kinds of player <Cite id="vinyals2019" />. Main
+agents play the whole league, with opponents drawn in proportion to how often they beat the main agent (prioritised
+fictitious self-play). Main exploiters train only against the current main agents, to expose their weaknesses. League
+exploiters search for strategies that beat the whole league. Snapshots of all of them join the league as opponents. The
+league is a population method with a hand-designed meta-solver.
+
+**Why populations help.** Many real games have a transitive part, skill that beats less skill, and a cyclic part, styles
+that beat each other <Cite id="czarnecki2020" />. Measured by how many population members a policy beats, such games
+look like a spinning top: wide in the middle, where many strategies cycle, and narrow at the top. A population covers
+the cycles of the middle region, so the best response to its mixture is pushed up the transitive axis instead of round
+the cycle <Cite id="balduzzi2019" />.
+
+**Not to be confused with <Gloss name="pbt">population based training</Gloss>.** Population based training (PBT) is a
+hyperparameter method: a population of runs of one model periodically copies the weights of better members and perturbs
+their hyperparameters <Cite id="jaderberg2017" />. It is often combined with self-play leagues but solves a different
+problem.
+
+<SelfPlaySimplex />
 
 ## Worked example
 
+Rock-paper-scissors has payoff matrix
+
+$$
+\Amat = \begin{bmatrix} 0 & -1 & 1 \\ 1 & 0 & -1 \\ -1 & 1 & 0 \end{bmatrix}
+$$
+
+for the row player, with actions in the order rock, paper, scissors. Against a mixed strategy $\yvec$ the action values
+are $\Amat\yvec$, and the exploitability of $\yvec$ is the largest of them, $\max_a (\Amat\yvec)_a$, because the game
+value is 0. The unique equilibrium is $(1/3, 1/3, 1/3)$, where every action is worth 0.
+
+**Beating the latest self.** Start at rock. The best response to rock is paper, to paper scissors, to scissors rock. The
+strategy visits the three corners in turn. Every policy in the cycle has exploitability 1: the next one in the cycle
+wins every game against it.
+
+**Fictitious play.** Start with one play of rock, so $\bar\pi_1 = (1, 0, 0)$, and break ties towards the first action.
+
+1. $\Amat\bar\pi_1 = (0, 1, -1)$: play paper. $\bar\pi_2 = (1/2, 1/2, 0)$.
+2. $\Amat\bar\pi_2 = (-1/2, 1/2, 0)$: paper again. $\bar\pi_3 = (1/3, 2/3, 0)$.
+3. $\Amat\bar\pi_3 = (-2/3, 1/3, 1/3)$: paper and scissors tie; paper. $\bar\pi_4 = (1/4, 3/4, 0)$.
+4. $\Amat\bar\pi_4 = (-3/4, 1/4, 1/2)$: scissors. $\bar\pi_5 = (1/5, 3/5, 1/5)$, with exploitability
+   $\max(2/5, 0, -2/5) = 0.4$.
+
+Each switch happens when the average has drifted far enough to make the next action best, and the runs grow longer. In
+the figure the average's exploitability falls to 0.18 after 10 iterations, 0.069 after 100 and 0.040 after 300.
+
+**PSRO.** Start with the population $\set{\text{rock}}$.
+
+1. The meta-game is the $1 \times 1$ matrix $[0]$, so $\sigmavec$ plays rock. The oracle returns paper.
+2. The meta-game between rock and paper is $\begin{bmatrix} 0 & -1 \\ 1 & 0 \end{bmatrix}$. Paper dominates, so
+   $\sigmavec$ plays paper, and the oracle returns scissors.
+3. The meta-game is the full game, and its solution is uniform. Against the uniform mixture every action is worth 0, so
+   no best response improves on it. PSRO stops with exploitability 0.
+
+**When the cycle's average is wrong.** Change the game so that rock beating scissors pays 2 and scissors losing to rock
+costs 2. The equilibrium becomes $(1/4, 1/2, 1/4)$: paper is played more, because it beats the now more valuable rock.
+The latest-self cycle still spends a third of its time on each action, and its average $(1/3, 1/3, 1/3)$ has action
+values $(1/3, 0, -1/3)$, so rock exploits it for $1/3$. Fictitious play and PSRO adapt to the payoffs and still converge
+to $(1/4, 1/2, 1/4)$.
+
 ## Assumptions
 
+- **Two-player zero-sum games** for the guarantees. In general-sum games and games with more than two players,
+  fictitious play can cycle and a Nash equilibrium need not be the right target.
+- **A best-response oracle.** In practice it is an RL run, so each response is approximate, and its quality bounds the
+  quality of the result.
+- **Symmetric roles, or one learner per role.** A single network can play both seats of a symmetric game; asymmetric
+  games need a policy, or a population, per role.
+
 ## Pitfalls
+
+- **Reading win rate against the latest self as progress.** In a cyclic game every new version beats the previous one
+  while strength stays flat. Measure exploitability where a best response can be computed, or win rates against a fixed
+  panel of past policies.
+- **Blind spots.** A policy trained only on its own play can lose to strategies no version of it ever used. Adversarial
+  policies trained against a superhuman Go program beat it in most games while losing to amateurs
+  <Cite id="wang2023adversarialgo" />.
+- **Reporting the current policy of a no-regret or fictitious learner.** The average converges; the current policy can
+  circle the equilibrium indefinitely, as the Hedge run in the figure does.
+- **Population cost.** The meta-game matrix grows with the square of the population, and every entry is an estimate from
+  simulated games.

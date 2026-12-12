@@ -1,7 +1,8 @@
 // The note's hypergraphs: six authors with features 1 to 6. "papers" has three papers, {1, 2, 3}, {3, 4} and
 // {4, 5, 6}; "split" replaces the first paper by three two-author papers {1, 2}, {2, 3} and {1, 3}. Both have the same
 // clique expansion.
-import type { Hyperedges } from 'aifn-compute/graph'
+/** The hyperedges of a hypergraph on nodes 0, …, n − 1: hyperedge e is the list of its member nodes. */
+export type Hyperedges = readonly (readonly number[])[]
 
 export const AUTHORS = 6
 export const FEATURES = [1, 2, 3, 4, 5, 6]

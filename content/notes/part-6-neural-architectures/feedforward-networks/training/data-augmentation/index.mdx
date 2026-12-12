@@ -5,11 +5,13 @@ summary: 'Data augmentation trains on randomly transformed copies $(T(\xvec), y)
 tags: [deep-learning, training, regularisation, computer-vision, worked-example]
 aliases: [augmentation, training with noise, noise injection, label-preserving transformation, test-time augmentation]
 requires: [ridge-regression]
-related: [spectrogram-augmentation, classic-convolutional-network-architectures]
-references: [shorten2019, simard2003, krizhevsky2012, bishop1995]
+related: [augmentation-principles, image-augmentation, text-augmentation, graph-augmentation, time-series-augmentation, spectrogram-augmentation, mixup-and-cutmix, symmetry-and-equivariance, consistency-regularisation]
+references: [shorten2019, chen2020groupaug, touvron2021, simard2003, krizhevsky2012, devries2017cutout, cubuk2019autoaugment, cubuk2020randaugment, muller2021trivialaugment, hendrycks2020augmix, park2019, wei2019, sennrich2016improving, zhang2018mixup, wightman2021resnet, bishop1995]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-05
 ---
+
+import { ShiftAugmentation } from './ShiftAugmentation'
 
 <Definition>
 **Data augmentation** replaces each training example $(\xvec, y)$ at each use by $(T(\xvec), y)$, where $T$ is drawn at
@@ -20,28 +22,95 @@ $\expect_{(\xvec, y)}\expect_{T}\brack{\ell(f(T(\xvec)), y)}$ <Cite id="shorten2
 
 ## Problem
 
-A model with many parameters overfits a small training set. Collecting more labelled data is the direct fix and is
-often expensive. Many tasks come with invariances known in advance: a cat photographed slightly to the left, or
-mirrored, is still a cat. A model has to learn such invariances from data unless they are built into the architecture or
-the data.
+A model with many parameters overfits a small training set. Collecting more labelled data is the direct fix and is often
+expensive. Many tasks come with invariances known in advance: a cat photographed slightly to the left, or mirrored, is
+still a cat. A model has to learn such invariances from data unless they are built into the architecture or the data. A
+<Gloss name="mlp">fully connected network</Gloss> has no built-in notion of position, so a digit it has only seen
+centred is a new input when shifted by two pixels.
 
 ## Mechanism
 
 Each epoch shows the model a different transformed version of every example, so the effective training set is much
 larger than the stored one, and the model is penalised for any output that changes under a transformation in
-$\mathcal{T}$.
+$\mathcal{T}$. Two views explain why this helps. It builds invariance into the fitted function, and it acts as a
+regulariser whose penalty can sometimes be written down exactly.
 
-Common families:
+### The invariance view
+
+Let the transformations form a finite group $G$ acting on inputs, such as the eight rotations and reflections of a
+square image, and let the data distribution be invariant: $g\xvec$ with label $y$ is as likely as $\xvec$ with label
+$y$, for every $g \in G$. The augmented risk of a predictor $f$ is
+
+$$
+R_{\text{aug}}(f) = \expect_{(\xvec, y)}\brack{\frac{1}{\abs{G}}\sum_{g \in G}\ell(f(g\xvec), y)}.
+$$
+
+Define the orbit average $\bar f(\xvec) = \frac{1}{\abs{G}}\sum_{g \in G} f(g\xvec)$. It is invariant,
+$\bar f(h\xvec) = \bar f(\xvec)$ for every $h \in G$, because $gh$ runs over the whole of $G$ as $g$ does. If the loss
+is convex in the prediction, as the squared error and the cross-entropy of probabilities are, Jensen's inequality gives
+$\ell(\bar f(\xvec), y) \le \frac{1}{\abs{G}}\sum_g \ell(f(g\xvec), y)$ for every example. Taking expectations,
+
+$$
+R(\bar f) = R_{\text{aug}}(\bar f) \le R_{\text{aug}}(f) = R(f),
+$$
+
+where the outer equalities hold because $\bar f$ is invariant and because the distribution is. Averaging any predictor
+over the group never raises its risk, and the best augmented predictor can be taken invariant. Augmentation therefore
+searches the smaller set of invariant functions without the architecture having to enforce it, and the reduction in
+variance this brings is the source of its statistical benefit <Cite id="chen2020groupaug" />. An architecture can build
+the same invariance in exactly: convolution and pooling give translation invariance, and
+<NoteLink to="symmetry-and-equivariance">equivariant networks</NoteLink> give it for rotations, permutations and other
+groups. Augmentation gives an approximate version for any transformation that can be applied to the data, including
+ones that are not groups, such as crops, blur and colour changes.
+
+### Augmentation families
+
+The transformations are chosen per modality. The Part III notes treat each family in depth:
+<NoteLink to="augmentation-principles">augmentation principles</NoteLink> for the general recipe and
+<NoteLink to="image-augmentation">image</NoteLink>, <NoteLink to="text-augmentation">text</NoteLink>,
+<NoteLink to="time-series-augmentation">time-series</NoteLink> and <NoteLink to="graph-augmentation">graph</NoteLink>
+augmentation for the methods of each data type.
 
 - **Images.** Random crops and horizontal flips, colour and brightness changes, small rotations and elastic distortions.
   Elastic distortions set the state of the art for handwritten digits in 2003 <Cite id="simard2003" />. The 2012
   <Gloss name="imagenet" /> network of Krizhevsky et al. trained on random $224 \times 224$ crops of $256 \times 256$
   images and their mirror images, enlarging the training set by a factor of 2048, and on perturbations of the colour
-  intensities <Cite id="krizhevsky2012" />.
+  intensities <Cite id="krizhevsky2012" />. Cutout erases a random square of each image, so the network cannot rely on
+  any one region <Cite id="devries2017cutout" />. AugMix mixes several chains of augmentations of one image and trains
+  the predictions on the copies to agree, which improves robustness to corruptions not seen in training
+  <Cite id="hendrycks2020augmix" />.
 - **Audio.** Time shifts, added noise, speed changes, and masking of frequency bands and time intervals in the
-  spectrogram; see <NoteLink to="spectrogram-augmentation">spectrogram augmentation</NoteLink>.
-- **Text.** Replacing words with synonyms, or translating to another language and back.
-- **Any input.** Adding small random noise.
+  spectrogram. SpecAugment, which warps the spectrogram in time and masks blocks of frequencies and time steps, is the
+  standard for <Gloss name="asr">speech recognition</Gloss> <Cite id="park2019" />; see
+  <NoteLink to="spectrogram-augmentation">spectrogram augmentation</NoteLink>.
+- **Text.** Discrete tokens leave no small continuous moves. Easy data augmentation replaces words with synonyms, and
+  inserts, swaps and deletes words at random <Cite id="wei2019" />. Back-translation translates target-language text
+  into the source language with a second model and trains on the synthetic pairs <Cite id="sennrich2016improving" />.
+  Each edit risks changing the meaning, so text augmentation preserves labels less reliably than image augmentation.
+- **Any input.** Adding small random noise, which the next section analyses.
+
+### Learned and random policies
+
+Choosing which transformations to apply, how often and how strongly, is a hyperparameter search. AutoAugment searches
+over policies, each a set of sub-policies of two operations with a probability and a magnitude, with a
+<Gloss name="rl">reinforcement learning</Gloss> controller that maximises validation accuracy on a proxy task
+<Cite id="cubuk2019autoaugment" />. The search is expensive, and its policies transfer imperfectly between datasets and
+model sizes. RandAugment replaces the search with two numbers: apply $N$ operations drawn uniformly from a fixed list of
+about 14, each at a shared magnitude $M$. A <NoteLink to="grid-search">grid search</NoteLink> over $N$ and $M$ on the
+target task matches AutoAugment's accuracy <Cite id="cubuk2020randaugment" />. TrivialAugment goes further, with no
+parameters at all: each image receives one operation chosen at random, at a magnitude drawn at random
+<Cite id="muller2021trivialaugment" />. The training recipes of current
+image classifiers combine RandAugment with the mixing methods below <Cite id="touvron2021" />
+<Cite id="wightman2021resnet" />.
+
+### Mixing examples
+
+Mixup trains on convex combinations $\lambda\xvec_i + (1 - \lambda)\xvec_j$ of pairs of inputs with the same combination
+of their one-hot labels, with $\lambda$ drawn from a <NoteLink to="beta-distribution">Beta distribution</NoteLink>
+<Cite id="zhang2018mixup" />. CutMix pastes a rectangle of one image into another and mixes the labels by area. Neither
+preserves labels in the sense of the definition above: both change the target along with the input, and they regularise
+by asking the network to behave linearly between training examples. <NoteLink to="mixup-and-cutmix">Mixup and
+CutMix</NoteLink> covers them.
 
 ### Noise as a penalty
 
@@ -50,8 +119,8 @@ $f(\xvec) = \wvec^\top\xvec$, and train on $\tilde\xvec = \xvec + \epsilonvec$ w
 $\cov(\epsilonvec) = \sigma^2\I$, drawn independently of the data. The squared error is
 $(y - \wvec^\top\xvec - \wvec^\top\epsilonvec)^2$. Expanding and taking the
 <NoteLink to="expectation">expectation</NoteLink> over $\epsilonvec$, the cross term vanishes because
-$\expect[\epsilonvec] = \zeros$, and $\expect[(\wvec^\top\epsilonvec)^2] = \wvec^\top\cov(\epsilonvec)\wvec
-= \sigma^2\norm{\wvec}^2$. So
+$\expect[\epsilonvec] = \zeros$, and
+$\expect[(\wvec^\top\epsilonvec)^2] = \wvec^\top\cov(\epsilonvec)\wvec = \sigma^2\norm{\wvec}^2$. So
 
 $$
 \expect_{\epsilonvec}\brack{(y - \wvec^\top\tilde\xvec)^2} = (y - \wvec^\top\xvec)^2 + \sigma^2\norm{\wvec}^2.
@@ -64,11 +133,42 @@ $\sigma^2\norm{\nabla_{\xvec} f}^2$ on the model's sensitivity to its input, plu
 minimum of the training loss <Cite id="bishop1995" />. Augmentation with other transformations penalises sensitivity
 along the directions those transformations move the input.
 
-## Worked example
+## Worked example: input noise
 
 Take $\wvec = (1, -2)$, $\xvec = (1, 1)$, $y = 0$ and noise with $\sigma = 0.5$. Without noise, $\wvec^\top\xvec = -1$
 and the squared error is 1. The penalty is $\sigma^2\norm{\wvec}^2 = 0.25 \times 5 = 1.25$, so the expected squared
 error under noise is $2.25$. Averaging the squared error over 2 million noise draws gives $2.2499$.
+
+## Worked example: shifting digits
+
+The figure trains a multilayer perceptron with one hidden layer of 64 units on 100 centred $16 \times 16$ glyphs of the
+digits 0 to 9, ten per digit, by full-batch <NoteLink to="adam">Adam</NoteLink> for 150 epochs. One network trains on
+the stored images. The other sees every image shifted afresh at each step by up to $p$ pixels in each direction, a
+random crop of the image padded with $p$ zeros (the engine's `withRandomCrop`). Both are tested on 1000 new glyphs
+shifted at random by up to $s$ pixels.
+
+<ShiftAugmentation />
+
+With the defaults, $p = 3$:
+
+| Largest test shift $s$ (pixels) | 0     | 1     | 2     | 3     | 4     |
+| ------------------------------- | ----- | ----- | ----- | ----- | ----- |
+| trained on stored images        | 1.000 | 0.824 | 0.369 | 0.221 | 0.164 |
+| trained with shifts up to 3     | 1.000 | 1.000 | 1.000 | 1.000 | 0.694 |
+
+Step by step:
+
+1. **Unshifted test digits.** Both networks are perfect. The augmentation costs nothing on the training distribution.
+2. **Shifts of one or two pixels.** The plain network drops to $0.82$ and then $0.37$. Its first layer has one weight
+   per pixel, and a shifted digit puts its ink on pixels that carried no ink for that digit during training.
+3. **Shifts up to three pixels.** The augmented network stays at $1.000$: it has seen every shift in this range for
+   every training digit.
+4. **Shifts up to four pixels.** The augmented network falls to $0.69$, because shifts of four pixels lie outside the
+   transformation family it was trained on.
+
+With $p = 2$ the augmented network scores $1.000$ up to $s = 2$, then $0.62$ and $0.41$. Augmentation supplies exactly
+the invariance it encodes and no more. With three glyphs per digit, a training set of 30 images, the augmented network
+still scores $0.98$ at $s = 3$, where the plain one trained on 100 images scores $0.22$.
 
 ## Cost
 
@@ -82,8 +182,14 @@ harder, more varied dataset.
   reverses the reading direction of text. A rotation by $180°$ turns a 6 into a 9. Every transformation must be checked
   against the task.
 - **Strength.** Weak transformations add little; strong ones move examples off the data distribution and can lower
-  accuracy on clean inputs.
+  accuracy on clean inputs. Larger models benefit from stronger augmentation, because they overfit more
+  <Cite id="cubuk2020randaugment" />.
 - **Test-time augmentation.** Averaging the predictions for several transformed copies of a test input often improves
-  accuracy, at a proportional inference cost.
+  accuracy, at a proportional inference cost. It approximates the orbit average $\bar f$ of the invariance view.
+- **Augmentation as a training signal.** Two augmented views of one unlabelled input should give the same output. This
+  idea, without labels, drives <NoteLink to="consistency-regularisation">consistency regularisation</NoteLink> in
+  <NoteLink to="semi-supervised-learning">semi-supervised learning</NoteLink> and
+  <NoteLink to="contrastive-learning">contrastive learning</NoteLink> in
+  <NoteLink to="self-supervised-learning">self-supervised learning</NoteLink>.
 - **Not a substitute for coverage.** Augmentation can only express invariances that someone specified. It does not
   supply variation that the transformations cannot generate, such as new object types or new recording conditions.

@@ -1,5 +1,6 @@
-import { Diagram, Figure } from 'aifn-render'
-import type { DiagramSpec } from 'aifn-render'
+import { FigureFrame } from 'omai-render/react'
+import { Diagram } from '@/components/diagram/Diagram'
+import type { DiagramSpec } from '@/components/diagram/types'
 
 const box = (id: string, x: number, y: number, label: string, tone: 0 | 1 | 2 | 'neutral', dashed = false) => ({
   id,
@@ -35,7 +36,10 @@ const spec: DiagramSpec = {
 /** The build order for an open decision model, from the prompt contract to evaluation. */
 export function DecisionPipeline() {
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
+      exportFormats={[]}
       title="Building a decision model"
       caption="Each stage fixes something the next relies on. The prompt contract is frozen first because every later stage is tied to its tokens. Stage 4, reinforcement learning with a proper-score reward, is optional and can be skipped, going straight from stage 3 to stage 5: it matters when the feedback is a check on sampled answers rather than a label, or when the model reasons before it decides. Evaluation failures become new contrastive data, never tuning on the test set."
     >
@@ -43,6 +47,6 @@ export function DecisionPipeline() {
         spec={spec}
         ariaLabel="Six stages: prompt contract, decision data, supervised fine-tune, optional calibrated reinforcement learning, calibration, evaluation; evaluation feeds back to the contract and data"
       />
-    </Figure>
+    </FigureFrame>
   )
 }

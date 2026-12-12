@@ -1,8 +1,10 @@
-import { useMemo } from 'react'
-import { Figure, int, Plot, Readout, seriesLayers, type SeriesSpec, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
 import { periodogram, powerDb, symmetricEigen } from '../_shared/spectra'
-import { linspace, toFlat } from 'aifn-compute/foundation/tensor'
-import { normal, stream, uniform } from 'aifn-compute/foundation/random'
+import { Generator, keyFromPath } from 'omai-engine/random'
+import { item, linspace, toFlat } from 'omai-engine/tensor'
 
 const GRID = toFlat(linspace(0, Math.PI, 2001))
 const CENTRE = 0.3 * Math.PI
@@ -13,30 +15,28 @@ function topPeaks(y: number[], count: number): number[] {
   for (let i = 1; i < y.length - 1; i++) if (y[i] > y[i - 1] && y[i] >= y[i + 1]) peaks.push(i)
   return peaks.sort((a, b) => y[b] - y[a]).slice(0, count)
 }
+const GRID_PI = GRID.map((w) => w / Math.PI)
 
 /**
  * Two sinusoids closer than the Fourier resolution limit. MUSIC projects steering vectors onto the noise subspace of
  * the sample correlation matrix; the pseudospectrum peaks where a steering vector is orthogonal to it.
  */
 export function MusicDemo() {
-  const state = useFigureState({
-    sep: int(0.02, { min: 0.005, max: 0.1, step: 0.005, label: 'separation (×π rad/sample)' }),
-    snr: int(20, { min: 0, max: 40, step: 1, label: 'SNR per sinusoid (dB)', format: (v) => `${v} dB` }),
-    n: int(64, { min: 32, max: 256, step: 16, label: 'samples N', format: (v) => String(v) }),
-    seed: int(3, { min: 1, max: 30, step: 1, label: 'seed', format: (v) => String(v) }),
-  })
+  const tk = useTokens()
+  const { values, set } = useParams({ sep: 0.02, snr: 20, n: 64, seed: 3 })
+  const { sep, snr, n, seed } = values
 
   const r = useMemo(() => {
-    const g = stream(state.seed)
-    const freqs = [CENTRE - (state.sep * Math.PI) / 2, CENTRE + (state.sep * Math.PI) / 2]
-    const phases = freqs.map(() => 2 * Math.PI * uniform(g))
-    const sigma = Math.sqrt(0.5 / 10 ** (state.snr / 10))
-    const x = Array.from({ length: state.n }, (_, t) =>
-      freqs.reduce((s, w, k) => s + Math.cos(w * t + phases[k]), sigma * normal(g)),
+    const g = new Generator(keyFromPath(0, seed))
+    const freqs = [CENTRE - (sep * Math.PI) / 2, CENTRE + (sep * Math.PI) / 2]
+    const phases = freqs.map(() => 2 * Math.PI * item(g.uniform([])))
+    const sigma = Math.sqrt(0.5 / 10 ** (snr / 10))
+    const x = Array.from({ length: n }, (_, t) =>
+      freqs.reduce((s, w, k) => s + Math.cos(w * t + phases[k]), sigma * item(g.normal([]))),
     )
     // Forward–backward averaged M × M sample correlation matrix of overlapping snapshots.
-    const m = Math.min(24, Math.floor(state.n / 2))
-    const snapshots = state.n - m + 1
+    const m = Math.min(24, Math.floor(n / 2))
+    const snapshots = n - m + 1
     const R = Array.from({ length: m }, () => new Array<number>(m).fill(0))
     for (let s = 0; s < snapshots; s++)
       for (let i = 0; i < m; i++) for (let j = 0; j < m; j++) R[i][j] += (x[s + i] * x[s + j]) / snapshots
@@ -71,41 +71,89 @@ export function MusicDemo() {
       est,
       eig: values.slice(0, 6),
     }
-  }, [state.sep, state.snr, state.n, state.seed])
+  }, [sep, snr, n, seed])
 
-  const series: SeriesSpec[] = [
-    { name: 'periodogram (Hann)', type: 'line', x: r.pOmega, y: r.pDb, muted: true },
-    { name: 'MUSIC pseudospectrum', type: 'line', x: GRID.map((w) => w / Math.PI), y: r.music, slot: 0 },
-    ...r.freqs.map((f): SeriesSpec => ({
-      name: 'true frequencies',
-      type: 'line',
-      x: [f, f],
-      y: [-60, 5],
-      slot: 1,
-      dashed: true,
-    })),
-  ]
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'periodogram (Hann)', x: r.pOmega, y: r.pDb, colour: tk.muted, width: 1 },
+            { name: 'MUSIC pseudospectrum', x: GRID_PI, y: r.music, colour: tk.tab0 },
+            {
+              name: 'true frequencies',
+              x: r.freqs.flatMap((f) => [f, f, f]),
+              y: r.freqs.flatMap(() => [-60, 5, Number.NaN]),
+              colour: tk.tab1,
+              dash: 'dashed',
+            },
+          ]),
+        ],
+        {
+          figure: fig,
+          x: { label: 'ω / π', limits: [0.15, 0.45] },
+          y: { label: 'normalised level (dB)', limits: [-60, 5] },
+        },
+      ),
+    [r, tk],
+  )
 
-  const xAxis = useAxis({ label: 'ω / π', range: [0.15, 0.45] })
-  const yAxis = useAxis({ label: 'normalised level (dB)', range: [-60, 5] })
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Resolving sinusoids below the Fourier limit"
-      state={state}
       caption="Two unit-amplitude sinusoids centred on 0.3π rad/sample, in white noise. The periodogram (grey) cannot separate them when they are closer than about 2π/N. MUSIC estimates the correlation matrix of 24-sample snapshots, splits its eigenvectors into a four-dimensional signal subspace and a noise subspace, and peaks where the steering vector (1, e^{iω}, …) is orthogonal to the noise subspace. Its resolution improves with SNR, not only with N."
-
-      readouts={
+      controls={
         <>
-          <Readout label="true (×π)" value={r.freqs.map((f) => f.toFixed(4)).join(', ')} />
-          <Readout label="MUSIC estimates (×π)" value={r.est.map((f) => f.toFixed(4)).join(', ')} />
-          <Readout label="Fourier limit 2/N (×π)" value={(2 / state.n).toFixed(4)} />
-          <Readout label="largest eigenvalues" value={r.eig.map((v) => v.toFixed(3)).join(', ')} />
+          <NumberField
+            label="separation (×π rad/sample)"
+            value={sep}
+            onChange={(v) => set({ sep: v })}
+            min={0.005}
+            max={0.1}
+            step={0.005}
+          />
+          <NumberField
+            label="SNR per sinusoid (dB)"
+            value={snr}
+            onChange={(v) => set({ snr: v })}
+            min={0}
+            max={40}
+            step={1}
+            integer
+            format={(v) => `${v} dB`}
+          />
+          <NumberField
+            label="samples N"
+            value={n}
+            onChange={(v) => set({ n: v })}
+            min={32}
+            max={256}
+            step={16}
+            integer
+            format={(v) => String(v)}
+          />
+          <NumberField
+            label="seed"
+            value={seed}
+            onChange={(v) => set({ seed: v })}
+            min={1}
+            max={30}
+            step={1}
+            integer
+            format={(v) => String(v)}
+          />
         </>
       }
+      readouts={[
+        { label: 'true (×π)', value: r.freqs.map((f) => f.toFixed(4)).join(', ') },
+        { label: 'MUSIC estimates (×π)', value: r.est.map((f) => f.toFixed(4)).join(', ') },
+        { label: 'Fourier limit 2/N (×π)', value: (2 / n).toFixed(4) },
+        { label: 'largest eigenvalues', value: r.eig.map((v) => v.toFixed(3)).join(', ') },
+      ]}
     >
-      <Plot x={xAxis} y={yAxis} height={320}>
-        {seriesLayers(series)}
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2.25} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

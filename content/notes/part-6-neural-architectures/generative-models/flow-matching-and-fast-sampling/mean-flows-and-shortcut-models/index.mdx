@@ -1,28 +1,169 @@
 ---
 title: 'Mean flows and shortcut models'
 kind: technique
-summary: 'A mean-flow model learns the average velocity $u(\xvec_t, r, t)$ over an interval instead of the instantaneous one, so one evaluation jumps from noise to data. Shortcut models condition on the step size and train one large step to agree with two smaller ones.'
-tags: [generative-models, diffusion-models]
-aliases: ['MeanFlow', 'shortcut models', 'average velocity field']
+summary: 'Mean flows and shortcut models train one network to predict the average velocity of a flow over an interval, not its instantaneous velocity, so a single step of any length lands on the trajectory. Both train from scratch, with no teacher, and sample in one or a few steps.'
+tags: [generative-models, diffusion-models, differential-equations, worked-example]
+aliases: ['MeanFlow', 'mean flow', 'shortcut model', 'shortcut models', 'average velocity', 'flow map']
 requires: [flow-matching]
-related: [consistency-models, rectified-flow]
-references: []
-status: stub
-updated: 2026-10-17
+related: [consistency-models, rectified-flow, diffusion-distillation, higher-order-diffusion-samplers, stochastic-interpolants, automatic-differentiation]
+references: [geng2025meanflow, frans2025shortcut, kim2024ctm, song2023consistency, lipman2023, liu2023rectified]
+status: draft
+updated: 2026-12-05
 ---
 
+import { AverageVelocity } from './AverageVelocity'
+
 <Definition>
-To be written.
+For a flow $d\xvec/dt = \vvec(\xvec, t)$ from noise at $t = 0$ to data at $t = 1$, the **average velocity** over an
+interval $[r, t]$ is the displacement of a trajectory divided by the interval's length,
+
+$$
+\uvec(\xvec_r, r, t) = \frac{\xvec_t - \xvec_r}{t - r} = \frac{1}{t - r}\int_r^t \vvec(\xvec_\tau, \tau)\,d\tau,
+$$
+
+where $\xvec_\tau$ is the trajectory through $\xvec_r$ at time $r$. A step $\xvec_r + (t - r)\,\uvec(\xvec_r, r, t)$
+lands exactly on the trajectory, whatever its length. **Mean flows** <Cite id="geng2025meanflow" /> and **shortcut
+models** <Cite id="frans2025shortcut" /> train a network $\uvec_{\thetavec}(\xvec, r, t)$ to predict this average
+velocity from scratch, without a pretrained teacher. One evaluation with $r = 0$ and $t = 1$ maps noise to a sample.
 </Definition>
 
 ## Problem
 
+A <NoteLink to="flow-matching">flow-matching</NoteLink> model learns the instantaneous velocity $\vvec$, the tangent of
+each trajectory. A large Euler step follows the tangent and leaves a curved trajectory; a single step from noise sends
+every sample towards the data mean. <NoteLink to="flow-matching-and-fast-sampling">Few-step generation</NoteLink> then
+needs either a second training stage, such as <NoteLink to="rectified-flow">reflow</NoteLink> or
+<NoteLink to="diffusion-distillation">distillation</NoteLink>, or a model whose targets are defined for large steps,
+such as a <NoteLink to="consistency-models">consistency model</NoteLink>.
+
+The average velocity is the quantity a large step needs. It cannot be regressed on directly, because computing
+$\xvec_t - \xvec_r$ for a training point requires solving the <Gloss name="ode" /> that the model is supposed to
+replace. Mean flows and shortcut models find training targets for $\uvec$ that need no ODE solve: an exact differential
+identity in the first case, and a self-consistency between steps of different lengths in the second.
+
 ## Mechanism
+
+### Two properties of the average velocity
+
+The average velocity has two properties that make it learnable.
+
+- **It reduces to the velocity on short intervals.** As $t \to r$, $\uvec(\xvec, r, t) \to \vvec(\xvec, r)$. On a
+  zero-length interval the flow-matching target, the straight-path velocity $\xvec_1 - \xvec_0$ of a training pair, is
+  available.
+- **It is additive over intervals.** For any $s$ between $r$ and $t$, the displacement over $[r, t]$ is the sum of the
+  displacements over $[r, s]$ and $[s, t]$:
+  $(t - r)\,\uvec(\xvec_r, r, t) = (s - r)\,\uvec(\xvec_r, r, s) + (t - s)\,\uvec(\xvec_s, s, t)$.
+
+### The mean-flow identity
+
+The central result of mean flows is a differential identity that expresses the average velocity through quantities at
+the start of the interval <Cite id="geng2025meanflow" />. Fix $t$ and move the start $r$ along the trajectory. The
+definition gives $(t - r)\,\uvec(\xvec_r, r, t) = \xvec_t - \xvec_r$, where $\xvec_t$ does not change as $r$ moves,
+because the trajectory is the same. Differentiate both sides with respect to $r$:
+
+$$
+-\uvec + (t - r)\frac{d\uvec}{dr} = -\vvec(\xvec_r, r).
+$$
+
+The derivative along the trajectory is $d\uvec/dr = \partial_r\uvec + (\nabla_{\xvec}\uvec)\vvec$, by the chain rule
+with $d\xvec_r/dr = \vvec$. Rearranging gives the **mean-flow identity**
+
+$$
+\uvec(\xvec, r, t) = \vvec(\xvec, r) + (t - r)\paren{\partial_r\uvec + (\nabla_{\xvec}\uvec)\,\vvec}.
+$$
+
+The right side needs the instantaneous velocity and the derivative of $\uvec$ along $\vvec$, a
+<Gloss name="jvp">Jacobian-vector product</Gloss>, which <NoteLink to="automatic-differentiation">forward-mode automatic
+differentiation</NoteLink> computes at about the cost of one forward pass.
+
+Training replaces the unknown $\vvec$ by the conditional velocity of a training pair, $\xvec_1 - \xvec_0$, as in flow
+matching, and replaces $\uvec$ on the right side by the network with gradients stopped:
+
+$ \begin{aligned} \uvec_{\text{tgt}} &= (\xvec_1 - \xvec_0) + (t - r)\paren{\partial_r\uvec_{\thetavec} + (\nabla_{\xvec}\uvec_{\thetavec})(\xvec_1 - \xvec_0)}, \\ \Lcal(\thetavec) &= \expect\norm{\uvec_{\thetavec}(\xvec_r, r, t) - \operatorname{sg}(\uvec_{\text{tgt}})}^2, \end{aligned} $
+
+with $\xvec_r = (1 - r)\xvec_0 + r\xvec_1$, a pair $(r, t)$ drawn at random, and $\operatorname{sg}$ the stop-gradient.
+When $r = t$ the target is the flow-matching target. Geng et al. report a one-step <Gloss name="fid" /> of 3.43 on
+<Gloss name="imagenet" /> $256 \times 256$ with a model trained from scratch, without pretraining or distillation
+<Cite id="geng2025meanflow" />.
+
+### Shortcut models
+
+Shortcut models condition the network on a step size $d$ and train it on the additivity property with $s$ at the
+midpoint <Cite id="frans2025shortcut" />. The network $\svec_{\thetavec}(\xvec_t, t, d)$ predicts the step direction
+from $\xvec_t$ over a step of length $d$. Two targets train it together.
+
+- **Flow matching at $d = 0$.** $\svec_{\thetavec}(\xvec_t, t, 0)$ regresses on $\xvec_1 - \xvec_0$.
+- **Self-consistency at $d > 0$.** Two steps of length $d$ define the target for one step of length $2d$, with the
+  target's gradient stopped:
+
+$ \begin{aligned} \svec_{\thetavec}(\xvec_t, t, 2d) &\leftarrow \tfrac12\svec_{\thetavec}(\xvec_t, t, d) + \tfrac12\svec_{\thetavec}(\xvec_t', t + d, d), \\ \xvec_t' &= \xvec_t + d\,\svec_{\thetavec}(\xvec_t, t, d). \end{aligned} $
+
+The step sizes are powers of two, so the small steps teach the larger ones by bootstrapping, all in one network and one
+training run. The trained model samples with any number of steps, from one to the number used for the smallest $d$, with
+no retraining.
+
+<AverageVelocity />
 
 ## Worked example
 
+Take one-dimensional noise $x_0 \sim \Gauss(0, 1)$ and data $x_1 \sim \Gauss(2, 0.5^2)$, joined by straight paths. The
+marginal of $x_t$ is Gaussian with mean $m_t = 2t$ and standard deviation $\sigma_t = \sqrt{(1 - t)^2 + 0.25t^2}$, and
+the exact flow maps $x_r$ to $x_t = m_t + (\sigma_t/\sigma_r)(x_r - m_r)$.
+
+1. **The instantaneous velocity at the start.** At $t = 0$ the noise is independent of the data, so
+   $v(x, 0) = \expect[x_1] - x = 2 - x$. At $x = 1$, $v = 1$.
+2. **One Euler step.** $1 + 1 \times 1 = 2$. Every starting point lands at 2: $x + (2 - x) = 2$.
+3. **The average velocity.** $\sigma_0 = 1$ and $\sigma_1 = 0.5$, so the flow sends $x$ to $2 + 0.5x$ and
+   $u(x, 0, 1) = 2 - 0.5x$. At $x = 1$, $u = 1.5$, and one step lands at $2.5$, the exact end of the trajectory. The
+   one-step samples $2 + 0.5x_0$ have the data distribution $\Gauss(2, 0.5^2)$.
+4. **The mean-flow identity.** From $u(x, r, 1) = \paren{2 - 2r + (0.5/\sigma_r - 1)(x - 2r)}/(1 - r)$, the
+   <NoteLink to="partial-derivatives">partial derivatives</NoteLink> at $(x, r) = (1, 0)$ are $\partial_r u = 1.0$ and
+   $\partial_x u = -0.5$. The derivative along the trajectory is $1.0 + 1 \times (-0.5) = 0.5$. The identity gives
+   $u = v + (1 - 0)(0.5) = 1 + 0.5 = 1.5$, as in step 3.
+5. **Additivity, the shortcut target.** The trajectory from $x = 1$ passes $x_{0.5} = 1 + \sigma_{0.5} = 1.559$. The
+   average velocities of the halves are $(1.559 - 1)/0.5 = 1.118$ and $(2.5 - 1.559)/0.5 = 1.882$. Their mean is $1.5$,
+   the average velocity of the whole interval.
+
 ## Cost
+
+- **Training.** Mean flows add one Jacobian-vector product per example, roughly doubling the forward cost, and need
+  forward-mode differentiation through the network. Shortcut models add the evaluations of the two half steps for the
+  examples that use the self-consistency target.
+- **Sampling.** One to a few network evaluations. The network takes one extra input ($t$ or $d$) beside $r$ or $t$.
+- **No teacher.** Both train in a single run from data, unlike distillation, which needs a trained teacher and its
+  sampling cost.
+
+## In practice
+
+Mean flows and shortcut models are recent; their main results are on class-conditional ImageNet
+<Cite id="geng2025meanflow" /> and on image datasets at moderate resolution <Cite id="frans2025shortcut" />. Both are
+trained with the conditional flow-matching path and a transformer backbone. The training distribution of the pair
+$(r, t)$, or of the step size $d$, sets how much capacity goes to short steps, which keep the model a good flow, and to
+long steps, which make one-step sampling good. Consistency trajectory models learn the related two-time map from a
+pretrained teacher <Cite id="kim2024ctm" />.
 
 ## Trade-offs
 
+- **Differential or discrete consistency.** The mean-flow identity is exact for every interval and needs a
+  Jacobian-vector product. The shortcut target is a discrete bootstrap over powers of two that needs only forward passes
+  but accumulates the errors of the smaller steps.
+- **Against consistency models.** A <NoteLink to="consistency-models">consistency model</NoteLink> learns only the map
+  to the end of the trajectory, $\uvec(\cdot, r, 1)$ in this notation. Learning the full two-time map is a harder
+  problem but supports any number of steps with consistent results <Cite id="song2023consistency" />.
+- **Against reflow.** <NoteLink to="rectified-flow">Rectified flow</NoteLink> makes the instantaneous velocity itself
+  nearly constant along trajectories, so that $\vvec \approx \uvec$. It needs a second training stage on generated
+  pairs; the average velocity needs none.
+- **One step or several.** With an exact model one step is exact. With a learned model, a few steps can be more
+  accurate, as for consistency models, because errors on shorter intervals are smaller.
+
 ## Pitfalls
+
+- **Time conventions.** Geng et al. put data at $t = 0$ and noise at $t = 1$, and integrate from $t$ back to $r$, which
+  flips the sign of the velocity and of the identity's correction term. This note and Frans et al. put noise at $t = 0$.
+- **The stop-gradient.** Without the stop-gradient on the target, the network can reduce the loss by changing its own
+  derivative instead of its prediction, and training becomes unstable.
+- **Pairs with $r = t$.** A training distribution with too few equal pairs leaves the instantaneous velocity poorly
+  learned, and with it the start of the bootstrap; one with too many leaves the long jumps poorly trained.
+- **Confusing $\uvec$ with $\vvec$.** At the same point the two are different vectors: in the figure, the average
+  velocity over $[0, 1]$ from a point between modes points to one mode, while the instantaneous velocity points to the
+  mean.

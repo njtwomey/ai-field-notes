@@ -5,10 +5,10 @@ summary: 'Isotonic regression fits the non-decreasing function closest to the da
 tags: [regression, nonlinear-regression, nonparametric, shape-constraints, worked-example]
 aliases: [isotonic least squares, order-restricted regression, antitonic regression, monotone least squares]
 requires: [linear-regression]
-related: [isotonic-calibration, regression-splines, calibration-error]
+related: [isotonic-calibration, classifier-calibration, calibration-error, monotone-constraints-in-boosting, regression-splines]
 references: [ayer1955, brunk1955, deleeuw2009, zhang2002]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-11
 ---
 
 import { IsotonicPavAnimation } from './IsotonicPavAnimation'
@@ -97,11 +97,16 @@ because the extreme blocks are short.
 
 ## Uses
 
-- **Probability calibration.** A classifier's scores are mapped to probabilities by an isotonic fit of the labels on
-  the scores. See <NoteLink to="isotonic-calibration">isotonic calibration</NoteLink>.
+- **Probability calibration.** A classifier's scores are mapped to probabilities by an isotonic fit of the 0/1 labels
+  on the scores, fitted on held-out data. The fit keeps the ranking of the scores and corrects their scale, and each
+  block's value is the fraction of positives among its cases. <NoteLink to="isotonic-calibration" /> develops the
+  method and compares it with Platt scaling; <NoteLink to="classifier-calibration" /> sets out the problem, and
+  <NoteLink to="calibration-error" /> measures what remains after the map.
 - **Dose–response curves**, where the response must not fall as the dose rises.
 - **Monotone constraints in other models.** Isotonic regression is the projection step in algorithms that estimate
-  monotone single-index models, and a building block of shape-constrained density estimation.
+  monotone single-index models, and a building block of shape-constrained density estimation. Gradient-boosted trees
+  impose monotonicity differently, by rejecting splits that would break the order;
+  <NoteLink to="monotone-constraints-in-boosting" /> describes that mechanism.
 
 ## Pitfalls
 

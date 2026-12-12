@@ -1,26 +1,145 @@
 ---
-title: 'Video diffusion'
+title: 'Video diffusion models'
 kind: concept
-summary: 'Video diffusion models denoise a space-time latent. They add temporal or full 3-D attention over frames to an image model, and compress video with an autoencoder over both space and time so that long clips fit in memory.'
-tags: [generative-models, diffusion-models, video]
-aliases: ['video diffusion model', 'text-to-video diffusion']
-requires: [diffusion-transformers]
-related: [video-and-three-dimensional-convolution, latent-diffusion]
-references: []
-status: stub
-updated: 2026-10-17
+summary: 'A video diffusion model denoises a whole clip, a stack of frames, at once, so motion and appearance stay consistent across time. Models add temporal layers to an image denoiser or compress the video in space and time and run a transformer over space-time patches.'
+tags: [deep-learning, generative-models, diffusion-models, video, worked-example]
+aliases: ['video diffusion', 'text-to-video diffusion', 'Stable Video Diffusion', 'space-time attention', 'video latent diffusion']
+requires: [latent-diffusion, diffusion-transformers]
+related: [video-and-three-dimensional-convolution, diffusion-conditioning-and-control, diffusion-guidance, efficient-attention, flash-attention, fully-convolutional-network-and-u-net, flow-matching]
+references: [ho2022video, blattmann2023svd, yang2025cogvideox, polyak2024moviegen, peebles2023dit, rombach2022]
+status: draft
+updated: 2026-12-05
 ---
 
+import { VideoTokenBudget } from './VideoTokenBudget'
+
 <Definition>
-To be written.
+A **video diffusion model** is a diffusion model whose data are videos
+$\xvec \in \reals^{F \times H \times W \times 3}$, clips of $F$ frames of $H \times W$ pixels <Cite id="ho2022video" />.
+The forward process adds Gaussian noise to every frame at the same noise level, and one denoiser predicts the noise for
+the whole clip at once, so that every frame is generated knowing about every other. Current models work in a latent
+space compressed in time as well as in space, and use a transformer whose tokens are space-time patches of that latent.
 </Definition>
 
 ## Intuition
 
+An image model can draw each frame of a video well and still produce a useless video: generated one by one, frames
+disagree about what the objects look like and where they are, and the result flickers. Consistency across time is a
+joint property of the frames, so the model must generate them jointly. A video diffusion model treats a clip as one
+sample of a larger data type and denoises all of it together.
+
+Two obstacles follow. The first is size: a five-second clip at 24 frames per second has 120 frames, so even after the
+spatial compression of <NoteLink to="latent-diffusion">latent diffusion</NoteLink> it is 120 times larger than one
+image. The second is data: there are far fewer captioned videos than captioned images, and many are of low quality.
+Video <NoteLink to="diffusion-models">diffusion models</NoteLink> answer the first with compression and factorised or
+<NoteLink to="efficient-attention">efficient attention</NoteLink>, and the second by reusing what an image model has
+learned.
+
 ## Details
+
+### Factorised space-time denoisers
+
+Ho et al. extended the image U-Net to video by making each layer act on space and time separately
+<Cite id="ho2022video" />. Each $3 \times 3$ spatial convolution becomes a $1 \times 3 \times 3$ convolution, applied to
+each frame independently. Spatial attention attends within each frame, and a new temporal attention layer after it
+attends, at each spatial position, across the frames, with <NoteLink to="relative-position-representations">relative
+position embeddings</NoteLink> in time. A $3 \times 3 \times 3$ convolution, as in
+<NoteLink to="video-and-three-dimensional-convolution">three-dimensional convolutional networks</NoteLink>, would mix
+space and time in one layer at three times the cost per layer.
+
+Factorisation has a second benefit. If the temporal attention is masked so that each frame sees only itself, the network
+is an image model applied to every frame. Ho et al. therefore trained on videos and on independent images in the same
+batches, which improved sample quality <Cite id="ho2022video" />. Longer or higher-resolution videos come from
+extension: a second pass generates new frames conditioned on existing ones, or upsamples in time and space.
+
+### Inflating an image model
+
+A pretrained text-to-image model already knows appearance; only motion is new. Video latent diffusion models such as
+Stable Video Diffusion insert temporal layers (<NoteLink to="one-dimensional-convolutional-networks">temporal
+convolutions</NoteLink> and temporal attention) between the layers of a pretrained image <Gloss name="u-net" /> and
+train them on video <Cite id="blattmann2023svd" />. Blattmann et al. separate three stages: text-to-image pretraining,
+video pretraining on a large curated set, and fine-tuning on a small set of high-quality videos. They found a
+well-curated video pretraining set essential, and built it by captioning clips and filtering them, for example removing
+clips with little motion <Cite id="blattmann2023svd" />.
+
+### Spatiotemporal latents and full attention
+
+The models released from 2024 onwards compress in time as well as space. A three-dimensional
+<NoteLink to="autoencoder">autoencoder</NoteLink> maps a clip to a latent with fewer frames: CogVideoX's causal
+autoencoder compresses by 4 in time and by 8 in each spatial dimension to 16 channels <Cite id="yang2025cogvideox" />,
+and Movie Gen by 8 in time, height and width, also to 16 channels <Cite id="polyak2024moviegen" />. "Causal" means each
+latent frame depends only on current and earlier frames, so the first frame is encoded on its own and the same
+autoencoder handles single images.
+
+The latent is cut into $p \times p$ spatial patches, and a <NoteLink to="diffusion-transformers">diffusion
+transformer</NoteLink> runs full self-attention over all space-time tokens, with text joined by cross-attention or joint
+attention. Full attention lets any patch attend to any other at any time, which helps with large motions and long-range
+consistency. Its cost is the square of the token count. Movie Gen generates up to 16 seconds at 16 frames per second and
+768 pixels, about 73 thousand tokens per clip, with a transformer of 30 billion parameters
+<Cite id="polyak2024moviegen" />.
+
+<VideoTokenBudget />
+
+### The token budget
+
+For a clip of $T$ seconds at $r$ frames per second, temporal compression $k_t$, spatial compression $k_s$ and patch size
+$p$, the token count is
+
+$$
+N = \left\lceil \frac{Tr}{k_t} \right\rceil \times \frac{H}{k_s p} \times \frac{W}{k_s p} = F' \times P,
+$$
+
+with $F'$ the number of latent frames and $P$ the tokens per latent frame (causal autoencoders add one latent frame for
+the separately encoded first frame). Full attention scores $N^2 = F'^2P^2$ pairs per layer.
+Factorised attention scores $F'P^2$ pairs within frames
+and $PF'^2$ along time, so it is cheaper by the factor $F'P/(P + F')$, which is roughly $F'$ when frames hold many more
+tokens than there are frames. Each extra second of video adds tokens linearly and attention cost quadratically, which is
+why clip lengths of current models are seconds, not minutes.
+
+### Conditioning and generation modes
+
+The same model serves several tasks through its conditioning (see
+<NoteLink to="diffusion-conditioning-and-control">conditioning and control</NoteLink>). Text-to-video conditions on a
+prompt. Image-to-video conditions on a first frame, usually by concatenating its latent with the noisy latent along the
+channel axis. Extension conditions on earlier frames in the same way. Frame rate and the amount of motion can be added
+as scalar conditions, as Stable Video Diffusion does with frames per second and a motion score
+<Cite id="blattmann2023svd" />. <NoteLink to="diffusion-guidance">Classifier-free guidance</NoteLink> applies unchanged,
+and image-to-video models often guide on the conditioning frame as well as on the text.
 
 ## Worked example
 
+Take a 5-second clip at 24 frames per second and $512 \times 512$ pixels, a latent with $k_s = 8$ and $k_t = 4$, and
+$p = 2$.
+
+1. **Frames.** $5 \times 24 = 120$ frames compress to $120 / 4 = 30$ latent frames (ignoring the extra first frame of a
+   causal autoencoder).
+2. **Tokens per frame.** Each latent frame is $512/8 = 64$ positions on a side, and $2 \times 2$ patches give
+   $32 \times 32 = 1024$ tokens.
+3. **Tokens per clip.** $N = 30 \times 1024 = 30{,}720$ tokens, against 1024 for one image at the same resolution.
+4. **Full attention.** $N^2 = 9.44 \times 10^8$ query-key pairs per layer and head.
+5. **Factorised attention.** Within frames: $30 \times 1024^2 = 3.15 \times 10^7$ pairs. Along time:
+   $1024 \times 30^2 = 9.2 \times 10^5$. Together $3.24 \times 10^7$, 29 times fewer than full attention.
+6. **A Movie Gen clip.** Movie Gen's settings, 16 seconds at 16 frames per second, $768 \times 768$ pixels, compression
+   8 in all three axes and $p = 2$, give $256/8 = 32$ latent frames of $96 \times 96$ positions, $48 \times 48 = 2304$
+   tokens each, and $32 \times 2304 = 73{,}728$ tokens, the "about 73 thousand" of the paper
+   <Cite id="polyak2024moviegen" />. Full attention over them scores $5.4 \times 10^9$ pairs per layer and head.
+
 ## Assumptions
 
+- **One noise level for all frames.** Standard video diffusion noises every frame equally.
+- **Shared appearance across frames.** Inflating an image model assumes that per-frame appearance transfers from images
+  to video, which holds for natural footage and less for content far from the image training set.
+- **Fixed length.** The clip length is fixed by the token budget at training time; longer videos come from extension,
+  which can drift.
+
 ## Pitfalls
+
+- **Static or slow videos.** Models trained on uncurated data often produce videos with little motion, since static
+  clips are common and easy to denoise. Filtering by motion and conditioning on a motion score counter this
+  <Cite id="blattmann2023svd" />.
+- **Flicker from per-frame decoding.** Decoding latent frames independently with an image autoencoder causes flicker
+  even when the latents are consistent; a decoder with temporal layers, fine-tuned on video, reduces it.
+- **Physical implausibility.** Objects can merge, appear or disappear and move against physics; denoising loss on pixels
+  does not penalise these errors specifically.
+- **Evaluation.** Per-frame image metrics miss temporal errors, and video metrics based on a video classifier's features
+  measure them only coarsely; human preference studies remain the main evidence.

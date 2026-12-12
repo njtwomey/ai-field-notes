@@ -1,26 +1,245 @@
 ---
 title: 'Theory of contrastive learning'
 kind: concept
-summary: 'Under a latent-class model the contrastive loss bounds the downstream error of a mean classifier, with a gap that grows with the chance that a negative shares the anchor''s class (Arora et al.). The spectral contrastive loss reads contrastive learning as spectral clustering.'
-tags: [representation-learning, learning-theory, contrastive-learning]
-aliases: ['contrastive learning theory', 'latent-class analysis of contrastive learning', 'spectral contrastive loss']
+summary: 'Under a latent-class model the contrastive loss bounds the downstream loss of a mean classifier, with slack set by the chance that a negative shares the anchor''s class. The spectral contrastive loss turns contrastive learning into spectral clustering of the augmentation graph.'
+tags: [representation-learning, learning-theory, contrastive-learning, worked-example]
+aliases: ['contrastive learning theory', 'latent-class analysis of contrastive learning', 'spectral contrastive loss', 'augmentation graph', 'class collision']
 requires: [contrastive-learning]
-related: [spectral-clustering, mutual-information-maximisation, embedding-evaluation]
-references: []
-status: stub
-updated: 2026-10-17
+related: [spectral-clustering, mutual-information-maximisation, embedding-evaluation, multi-view-representation-learning, probing-classifiers, dimensional-collapse]
+references: [arora2019contrastive, haochen2021spectral, tosh2021, saunshi2022, wang2020, tschannen2020, chen2020]
+status: draft
+updated: 2026-12-05
 ---
 
+import { ContrastiveBound } from './ContrastiveBound'
+
 <Definition>
-To be written.
+The **theory of contrastive learning** asks when an encoder trained with a
+<NoteLink to="contrastive-learning">contrastive loss</NoteLink>, which never sees a label, gives features on which a
+linear classifier does well. Each answer makes one assumption about how positive pairs relate to the downstream classes
+and proves a bound of the form "downstream loss $\le$ a function of the contrastive loss". The **latent-class analysis**
+assumes that both members of a positive pair are independent draws from one hidden class
+<Cite id="arora2019contrastive" />. The **augmentation graph analysis** assumes that augmentations rarely connect inputs
+of different classes, and shows that the **spectral contrastive loss** recovers the graph's clusters
+<Cite id="haochen2021spectral" />.
 </Definition>
 
 ## Intuition
 
-## Details
+A contrastive loss rewards an encoder $f$ for giving a high score $f(\xvec)\transpose f(\xvec^{+})$ to a positive pair
+and a low score $f(\xvec)\transpose f(\xvec^{-})$ to a negative pair. No label enters the loss. A guarantee for a
+downstream classifier must therefore rest on an assumption that ties positive pairs to the classes of the downstream
+task.
+
+The plainest such assumption is that positives share a class. An encoder that ranks positives above negatives then
+ranks same-class inputs above different-class inputs, which is what a classifier based on class averages needs. The
+argument has one leak. Negatives are drawn without labels, so a negative sometimes comes from the anchor's class, and
+on those draws the loss asks the encoder to separate two inputs it should keep together. This **class collision**
+sets the slack of the latent-class bound.
+
+The latent-class assumption fails for augmentations: two crops of one photograph are not independent draws from the
+class "dog". The augmentation graph analysis drops it and asks instead how the views of different inputs overlap. The
+two analyses share a limit. Neither looks at the network architecture, and Saunshi et al. showed that without it the
+bounds can say nothing about networks that work well in practice <Cite id="saunshi2022" />.
+
+## The latent-class framework
+
+Let $\Ccal$ be a set of latent classes with distribution $\pi$, and let $\Dcal_c$ be the distribution of inputs in
+class $c$. A positive pair draws a class $c \sim \pi$ and two independent inputs $\xvec, \xvec^{+} \sim \Dcal_c$. A
+negative draws its own class $c^{-} \sim \pi$, independent of $c$, and an input $\xvec^{-} \sim \Dcal_{c^{-}}$. The
+encoder maps inputs to $\reals^k$. With one negative and a convex, decreasing loss $\ell$ with $\ell(0) = 1$, such as
+the logistic loss in bits $\ell(v) = \log_2(1 + e^{-v})$ or the hinge $\max(0, 1 - v)$, the **contrastive loss** is
+
+$$
+L_{\text{un}}(f) = \expect\brack{\ell\paren{f(\xvec)\transpose \paren{f(\xvec^{+}) - f(\xvec^{-})}}}.
+$$
+
+The downstream task is binary classification between two distinct classes $c \ne c'$. The **mean classifier** scores
+an input by its inner product with each class mean $\muvec_c = \expect_{\xvec \sim \Dcal_c}\brack{f(\xvec)}$, so it is a
+linear classifier on the features whose weights need no labelled training. Its loss, averaged over pairs of distinct
+classes, is
+
+$$
+L^{\mu}_{\text{sup}}(f) = \expect_{c \ne c'}\, \expect_{\xvec \sim \Dcal_c}\brack{\ell\paren{f(\xvec)\transpose(\muvec_c - \muvec_{c'})}}.
+$$
+
+The best linear classifier on the features does at least as well as the mean classifier.
+
+**The bound.** Let $\tau = \pr(c = c^{-})$ be the probability that the negative shares the anchor's class; for $K$
+equally likely classes $\tau = 1/K$. Condition on $\xvec$ and both classes. The function $\ell$ is convex, so by
+Jensen's inequality over the independent draws of $\xvec^{+}$ and $\xvec^{-}$ the expected loss is at least the loss
+at the expected score, and the expected scores are $f(\xvec)\transpose\muvec_c$ and $f(\xvec)\transpose\muvec_{c^{-}}$:
+
+$$
+\begin{aligned}
+L_{\text{un}}(f) &\ge \expect_{c, c^{-}}\, \expect_{\xvec \sim \Dcal_c}\brack{\ell\paren{f(\xvec)\transpose(\muvec_c - \muvec_{c^{-}})}} \\
+&= \tau\, \ell(0) + (1 - \tau)\, L^{\mu}_{\text{sup}}(f).
+\end{aligned}
+$$
+
+The second line splits on whether the classes collide: when $c^{-} = c$ the argument is zero, and otherwise the term is
+the mean classifier's loss. Rearranging gives the latent-class bound <Cite id="arora2019contrastive" />,
+
+$$
+L^{\mu}_{\text{sup}}(f) \le \frac{L_{\text{un}}(f) - \tau}{1 - \tau}.
+$$
+
+Arora et al. combine it with a uniform-convergence argument: the encoder $\hat{f}$ that minimises the contrastive loss
+on $M$ samples has a mean-classifier loss at most the bound for any $f$ in the encoder class, plus a generalisation
+term that shrinks as $M$ grows and depends on the <NoteLink to="rademacher-complexity">Rademacher
+complexity</NoteLink> of that class <Cite id="arora2019contrastive" />.
+
+**Class collision.** Split the contrastive loss by whether the classes collide:
+$L_{\text{un}} = \tau L^{=}_{\text{un}} + (1 - \tau) L^{\ne}_{\text{un}}$. On colliding draws the positive and the
+negative come from the same distribution, so the expected score difference is zero and, by Jensen again,
+$L^{=}_{\text{un}} \ge \ell(0) = 1$. Substituting,
+
+$$
+\frac{L_{\text{un}} - \tau}{1 - \tau} = L^{\ne}_{\text{un}} + \frac{\tau}{1 - \tau}\paren{L^{=}_{\text{un}} - 1}.
+$$
+
+The bound is tight only when the colliding loss stays near 1, which needs each class to map to a tight cluster. An
+encoder that spreads a class out raises $L^{=}_{\text{un}}$, so the contrastive loss penalises it through the collision
+term even when the classes are well separated. Arora et al. bound the colliding term by an intraclass deviation of
+$f$, and they show examples where more negatives hurt: with $k$ negatives the probability of a collision grows towards
+1 once $k$ is comparable to the number of classes <Cite id="arora2019contrastive" />.
+
+<ContrastiveBound />
 
 ## Worked example
 
+Take two equally likely classes on the real line, so $\tau = \tfrac12$. Class A is uniform on $\{0.5, 1.5\}$ and class
+B on $\{-0.5, -1.5\}$. The encoder is the identity, $f(x) = x$, and the loss is the logistic loss in bits.
+
+1. **Class means.** $\mu_A = 1$ and $\mu_B = -1$.
+2. **Mean classifier.** An input $x$ of class A has margin $x(\mu_A - \mu_B) = 2x$. The two inputs give $\ell(1) =
+   0.452$ and $\ell(3) = 0.070$, so $L^{\mu}_{\text{sup}} = 0.261$ bits. Class B gives the same by symmetry.
+3. **Different-class loss.** The anchor and the positive come from A and the negative from B: eight equally likely
+   triples with margins $x(x^{+} - x^{-})$ of 0.5, 1, 1, 1.5, 1.5, 3, 3 and 4.5. Their losses average to
+   $L^{\ne}_{\text{un}} = 0.291$ bits.
+4. **Same-class loss.** All three come from A. The margins are 0, $-0.5$, 0.5, 0, 0, $-1.5$, 1.5 and 0, and the losses
+   average to $L^{=}_{\text{un}} = 1.104$ bits, above $\ell(0) = 1$ as Jensen's inequality requires.
+5. **Contrastive loss.** $L_{\text{un}} = \tfrac12(1.104) + \tfrac12(0.291) = 0.697$ bits.
+6. **Bound.** $(0.697 - 0.5) / 0.5 = 0.395$ bits, which is above the mean classifier's 0.261.
+
+The chain $0.261 \le 0.291 \le 0.395$ shows where the slack comes from. The first gap is the Jensen step over the
+positive and the negative. The second is the collision term $\tfrac{\tau}{1 - \tau}(1.104 - 1) = 0.104$.
+
+## The augmentation graph
+
+Modern contrastive methods draw positives as two augmentations of one input, and two crops of one image are far from
+independent given its class. HaoChen et al. replace the latent classes with a graph <Cite id="haochen2021spectral" />.
+Its vertices are all augmented inputs. The weight $w_{\xvec\xvec'}$ of an edge is the probability that $\xvec$ and
+$\xvec'$ are drawn as a positive pair, that is, as two augmentations of one natural input. The weights sum to 1, and
+$w_{\xvec} = \sum_{\xvec'} w_{\xvec\xvec'}$ is the marginal probability of $\xvec$. The **normalised adjacency
+matrix** $\bar{\Amat}$ has entries $w_{\xvec\xvec'} / \sqrt{w_{\xvec} w_{\xvec'}}$. If augmentations rarely turn an
+input of one class into something that looks like another class, the graph has few edges between classes, and its
+clusters are what <NoteLink to="spectral-clustering">spectral clustering</NoteLink> would find.
+
+**Spectral contrastive loss.** The loss is
+
+$$
+L(f) = -2\, \expect_{\xvec, \xvec^{+}}\brack{f(\xvec)\transpose f(\xvec^{+})} + \expect_{\xvec, \xvec^{-}}\brack{\paren{f(\xvec)\transpose f(\xvec^{-})}^2},
+$$
+
+with positive pairs drawn from $w$ and the negative drawn independently from the marginal. The first term pulls
+positives together, and the second pushes the scores of independent pairs towards zero.
+
+The loss is a low-rank approximation of $\bar{\Amat}$ in disguise. Stack the vectors $\uvec_{\xvec} =
+\sqrt{w_{\xvec}}\, f(\xvec)$ as the rows of a matrix $\Fmat$. Expanding the squared Frobenius norm,
+
+$$
+\begin{aligned}
+\norm{\bar{\Amat} - \Fmat\Fmat\transpose}_F^2
+&= \norm{\bar{\Amat}}_F^2 - 2 \sum_{\xvec, \xvec'} w_{\xvec\xvec'}\, f(\xvec)\transpose f(\xvec') + \sum_{\xvec, \xvec'} w_{\xvec} w_{\xvec'} \paren{f(\xvec)\transpose f(\xvec')}^2 \\
+&= \norm{\bar{\Amat}}_F^2 + L(f).
+\end{aligned}
+$$
+
+The cross term uses $\bar{A}_{\xvec\xvec'} \sqrt{w_{\xvec} w_{\xvec'}} = w_{\xvec\xvec'}$, which turns the sum into the
+expectation over positive pairs. The last sum is the expectation over independent pairs. Minimising $L$ over encoders
+with $k$ outputs is therefore the best rank-$k$ approximation of $\bar{\Amat}$. By the Eckart-Young theorem the
+minimiser has $\Fmat\Fmat\transpose = \sum_{i \le k} \gamma_i \vvec_i \vvec_i\transpose$, the top $k$ eigenpairs of
+$\bar{\Amat}$, so $\Fmat$ is the matrix of top eigenvectors scaled by $\sqrt{\gamma_i}$, up to a rotation. These are the
+coordinates spectral clustering uses. A <NoteLink to="embedding-evaluation">linear probe</NoteLink> absorbs the
+rotation, which is an invertible linear map. Scaling the features of one input by a positive number does not change
+which class a linear classifier without bias predicts, so the division by $\sqrt{w_{\xvec}}$ does not change the probe's
+error either.
+
+**The guarantee.** Suppose a classifier can recover the label of a natural input from one of its augmentations with
+error at most $\alpha$. Suppose also that the graph has $m$ clusters, and that cutting any cluster in two cuts edges of
+total weight at least a fraction $\rho$ of the smaller part's weight, so $\rho$ measures how well connected each cluster
+is internally. HaoChen et al. prove that when the dimension $k$ exceeds $2m$ and is at least twice the number of
+downstream classes, a linear probe on the minimiser has error $\tilde{O}(\alpha / \rho^2)$
+<Cite id="haochen2021spectral" />. The bound needs no conditional independence between the views. The
+number of clusters can exceed the number of classes, for
+example when each dog breed forms its own cluster.
+
+**A four-node example.** Two natural inputs of one class produce augmentations $a$ and $b$, and two of another class
+produce $c$ and $d$. Positive pairs have weights $w_{aa} = w_{bb} = w_{cc} = w_{dd} = 0.15$, $w_{ab} = w_{cd} = 0.09$
+within a class and $w_{ac} = w_{bd} = 0.01$ across classes. Each row sums to 0.25, so $\bar{\Amat} = 4\Wmat$:
+
+$$
+\bar{\Amat} = \begin{pmatrix} 0.60 & 0.36 & 0.04 & 0 \\ 0.36 & 0.60 & 0 & 0.04 \\ 0.04 & 0 & 0.60 & 0.36 \\ 0 & 0.04 & 0.36 & 0.60 \end{pmatrix}.
+$$
+
+Its eigenvalues are 1, 0.92, 0.28 and 0.20, with top eigenvectors $\tfrac12(1, 1, 1, 1)$ and $\tfrac12(1, 1, -1, -1)$.
+With $k = 2$ the rows of $\Fmat$ are $(0.5, \pm 0.48)$, and dividing by $\sqrt{w_{\xvec}} = 0.5$ gives $f(a) = f(b) =
+(1, 0.96)$ and $f(c) = f(d) = (1, -0.96)$. The sign of the second feature separates the classes. The minimum of the
+loss is $-(1^2 + 0.92^2) = -1.846$, which a direct evaluation of the two expectations confirms.
+
+## Multi-view redundancy
+
+Tosh et al. take a third route <Cite id="tosh2021" />. They assume two views of each input and **multi-view
+redundancy**: either view alone predicts the label nearly as well as both together. Under that assumption, linear
+functions of a representation learnt by contrastive learning predict the label nearly as well as the best predictor
+from the views. The assumption fits paired data such as an image and its caption better than it fits two crops.
+
+## Inductive bias decides the outcome
+
+Saunshi et al. showed that an analysis that uses only the augmentations and the value of the contrastive loss cannot
+explain the success of contrastive learning <Cite id="saunshi2022" />. When the augmentation distributions of different
+inputs do not overlap, the augmentation graph falls apart into one component per input. Exchanging the features assigned
+to two components of the same shape leaves the contrastive loss unchanged and can carry an input into the other class's
+region. The minimisers of the loss then include encoders that are useless downstream, so any guarantee that ignores the
+encoder class is vacuous. In their experiments, encoders with the same augmentations and the same contrastive loss but
+different architectures or training procedures gave different downstream accuracy. Driving the contrastive loss to its
+optimum sometimes made downstream accuracy worse. Their analysis of linear encoders shows that the restriction to a
+function class lets contrastive learning succeed under weaker conditions on the augmentations.
+
+The same lesson appears in <NoteLink to="mutual-information-maximisation">mutual information
+maximisation</NoteLink>: the objective has many optima, and the architecture and optimiser choose among them
+<Cite id="tschannen2020" />.
+
+## In practice
+
+The theory explains three practical observations. Positives must share whatever the downstream labels depend on,
+which is why the choice of augmentations matters more than the loss. Representations are judged with a linear probe,
+which is the classifier the bounds are about. The spectral analysis needs a representation dimension of at least
+twice the number of clusters in the augmentation graph, and practical encoders use 2048 dimensions or more
+<Cite id="chen2020" />.
+
+The theory explains less of the rest. Large batches of negatives help SimCLR, while the latent-class bound warns
+that collisions grow with the number of negatives. Practical losses normalise the features and apply a temperature,
+which neither analysis models directly. The alignment and uniformity view describes what the normalised loss optimises
+on the sphere <Cite id="wang2020" />. Linear probes are usually trained on the encoder's output before the projection
+head, while the theory concerns the features the loss is applied to.
+
 ## Assumptions
 
+- **Latent classes.** Positives are independent draws from one class, and the downstream classes are unions of latent
+  classes. Augmentations of one input violate the independence.
+- **Augmentation graph.** Augmentations rarely bridge classes ($\alpha$ small), each cluster is internally well
+  connected, and the representation dimension exceeds twice the number of clusters.
+- **Population minimiser.** The guarantees concern an encoder that minimises the loss over its class, or nearly so.
+  Training dynamics and the architecture enter only through the generalisation term.
+
 ## Pitfalls
+
+- **Reading the bound as a prediction.** A lower contrastive loss lowers the bound, not necessarily the downstream
+  error. Saunshi et al. found cases where they move in opposite directions.
+- **Ignoring collisions with few classes.** With $K = 2$ the factor $\tau / (1 - \tau)$ is 1, so the bound charges the
+  full excess of the same-class loss.
+- **Assuming the dimension is free.** A $k$ smaller than twice the number of clusters voids the spectral guarantee,
+  and features that collapse onto fewer dimensions lose it in effect; see <NoteLink
+  to="dimensional-collapse">dimensional collapse</NoteLink>.

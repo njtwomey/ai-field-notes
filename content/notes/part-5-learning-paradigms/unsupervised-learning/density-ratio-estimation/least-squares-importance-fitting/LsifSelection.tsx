@@ -1,31 +1,22 @@
-import { useMemo } from 'react'
+import { useCallback, useMemo, useState } from 'react'
+import { cartesian, heatmap, lines, points as pointLayer, rug } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  Curve,
-  Figure,
-  float,
-  formatNumber,
-  Handle,
-  int,
-  Plot,
-  Points,
-  Raster,
-  Readout,
-  Rug,
-  useAxis,
-  useComputed,
-  useFigureState,
-} from 'aifn-render'
-import { linspace, toFlat } from 'aifn-compute/foundation/tensor'
-import {
-  drawSamples,
-  kernelRatio,
-  logRatio,
-  pickCentres,
-  ratioErrors,
-  ulsif,
-  ulsifScores,
-  type Shift,
-} from '../_shared/ratio'
+  DraggablePoints,
+  FigureFrame,
+  inBox,
+  NumberField,
+  ResponsiveChart,
+  useJob,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import palette from '@design/palette.json'
+import { contentStage } from '@/workers/stage'
+import { linspace, toFlat } from 'omai-engine/tensor'
+import { drawSamples, kernelRatio, logRatio, pickCentres, ratioErrors, ulsif, type Shift } from '../_shared/ratio'
+import type { LsifCv, LsifCvInput } from './lsif-cv.stage'
 
 const LO = -4
 const HI = 5
@@ -34,51 +25,46 @@ const LOG_SIGMA = toFlat(linspace(-1, 0.5, 13))
 const LOG_LAMBDA = toFlat(linspace(-3, 1, 13))
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
 
+/** The last finished result of a job, kept while a new one runs. */
+function useLastResult<R>(result: R | undefined, initial: R): R {
+  const [held, setHeld] = useState(initial)
+  if (result !== undefined && result !== held) setHeld(result)
+  return result ?? held
+}
+
 /**
  * uLSIF's closed-form fit for a chosen kernel width σ and penalty λ, beside its cross-validated squared-loss score over
  * a grid of (σ, λ). The score needs only the two samples, so it picks both without knowing the true ratio.
  */
 export function LsifSelection() {
-  const state = useFigureState({
-    logSigma: float(-0.3, { min: -1, max: 0.5, step: 0.01, label: 'log₁₀ σ', onChart: true }),
-    logLambda: float(-1, { min: -3, max: 1, step: 0.01, label: 'log₁₀ λ', onChart: true }),
-    mean: float(1, { min: -2, max: 3, step: 0.05, label: 'mean of p' }),
-    sd: float(0.6, { min: 0.3, max: 1.6, step: 0.05, label: 'standard deviation of p' }),
-    n: int(200, { min: 20, max: 1000, label: 'points in each sample', suggestions: [50, 200, 1000] }),
-    b: int(50, { min: 5, max: 100, label: 'kernel centres b', suggestions: [10, 50, 100] }),
-    seed: int(1, { min: 0, max: 999, label: 'seed' }),
-  })
-  const shift: Shift = useMemo(() => ({ mean: state.mean, sd: state.sd }), [state.mean, state.sd])
+  const t = useTokens()
+  const { values, set } = useParams({ logSigma: -0.3, logLambda: -1, mean: 1, sd: 0.6, n: 200, b: 50, seed: 1 })
+  const { logSigma, logLambda, mean, sd, n, b, seed } = values
+  const shift: Shift = useMemo(() => ({ mean, sd }), [mean, sd])
 
   const data = useMemo(() => {
-    const { xp, xq } = drawSamples(state.seed, state.n, state.n, shift)
-    return { xp, xq, centres: pickCentres(xp, state.b) }
-  }, [state.seed, state.n, shift, state.b])
+    const { xp, xq } = drawSamples(seed, n, n, shift)
+    return { xp, xq, centres: pickCentres(xp, b) }
+  }, [seed, n, shift, b])
 
-  // Rows follow λ (the y axis), columns σ (the x axis).
-  const cv = useComputed(
-    () => {
-      const bySigma = ulsifScores(
-        data.xp,
-        data.xq,
-        data.centres,
-        LOG_SIGMA.map((v) => 10 ** v),
-        LOG_LAMBDA.map((v) => 10 ** v),
-      )
-      const z = LOG_LAMBDA.map((_, j) => LOG_SIGMA.map((_, i) => bySigma[i][j]))
-      let best = { i: 0, j: 0 }
-      z.forEach((row, j) => row.forEach((v, i) => v < z[best.j][best.i] && (best = { i, j })))
-      const low = z[best.j][best.i]
-      // The scores span orders of magnitude, so the map shows log₁₀ of the gap to the lowest one.
-      const gap = z.map((row) => row.map((v) => Math.log10(v - low + 1e-3)))
-      return { gap, best: { logSigma: LOG_SIGMA[best.i], logLambda: LOG_LAMBDA[best.j], score: low } }
-    },
-    [data],
-    { mode: 'release' },
-  )
+  // The cross-validation grid takes seconds at the largest settings, so it runs in the stage worker.
+  const stages = useMemo(() => {
+    const input: LsifCvInput = { ...data, logSigma: LOG_SIGMA, logLambda: LOG_LAMBDA }
+    return [
+      contentStage<undefined, LsifCv>({
+        name: 'cross-validating',
+        module: 'least-squares-importance-fitting/lsif-cv',
+        fn: 'lsifCv',
+        input: () => input,
+      }),
+    ]
+  }, [data])
+  const job = useJob<LsifCv>({ stages, inputs: [data] })
+  const cv = useLastResult<LsifCv | null>(job.phase === 'done' ? job.result : undefined, null)
+  const stale = job.phase === 'running'
 
-  const sigma = 10 ** state.logSigma
-  const lambda = 10 ** state.logLambda
+  const sigma = 10 ** logSigma
+  const lambda = 10 ** logLambda
   const fit = useMemo(() => {
     const alpha = ulsif(data.xp, data.xq, data.centres, sigma, lambda)
     return { alpha, r: kernelRatio(alpha, data.centres, sigma, X) }
@@ -91,53 +77,145 @@ export function LsifSelection() {
   )
   const zeros = fit.alpha.filter((a) => a === 0).length
 
-  const drag = ([x, y]: [number, number]) => {
-    state.set('logSigma', clamp(x, -1, 0.5))
-    state.set('logLambda', clamp(y, -3, 1))
-  }
+  const surface = useMemo(
+    () =>
+      cv
+        ? heatmap(cv.gap, {
+            x: LOG_SIGMA,
+            y: LOG_LAMBDA,
+            ramp: palette.sequential,
+            label: 'log₁₀ excess',
+            opacity: stale ? 0.4 : 1,
+          })
+        : null,
+    [cv, stale],
+  )
 
-  const xa = useAxis({ label: 'log₁₀ σ', range: [-1, 0.5] })
-  const ya = useAxis({ label: 'log₁₀ λ', range: [-3, 1] })
-  const xb = useAxis({ label: 'x', range: [LO, HI] })
-  const yb = useAxis({ label: 'r(x)', range: [0, undefined] })
+  const buildScores = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          ...(surface ? [surface] : []),
+          ...(cv
+            ? [
+                pointLayer([
+                  {
+                    name: 'lowest score',
+                    x: [cv.best.logSigma],
+                    y: [cv.best.logLambda],
+                    colour: t.fg,
+                    symbol: 'rect',
+                    size: 12,
+                  },
+                ]),
+              ]
+            : []),
+        ],
+        { figure: fig, x: { label: 'log₁₀ σ', limits: [-1, 0.5] }, y: { label: 'log₁₀ λ', limits: [-3, 1] } },
+      ),
+    [surface, cv, t],
+  )
+
+  const buildFit = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'r(x)', x: X, y: truth, colour: t.fg, width: 2, dash: 'dashed' },
+            { name: 'uLSIF r̂(x)', x: X, y: fit.r, colour: t.tab3, width: 3 },
+          ]),
+          rug(data.xq, { name: 'q sample', colour: t.tab0 }),
+          rug(data.xp, { name: 'p sample', colour: t.tab1 }),
+        ],
+        {
+          figure: fig,
+          x: { label: 'x', limits: [LO, HI] },
+          y: { label: 'r(x)', limits: { kind: 'auto', includeZero: true } },
+        },
+      ),
+    [truth, fit, data, t],
+  )
+
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Choosing σ and λ by cross-validation"
-      state={state}
       caption="Left: the five-fold cross-validated score ½ mean over held-out q points of r̂² − mean over held-out p points of r̂, for every kernel width σ and penalty λ. Lower is better, and it differs from the squared error ½ E_q[(r̂ − r)²] by a constant, so its minimum (the square) estimates the best pair without the true ratio. The colour is log₁₀ of each score's excess over the lowest, since the scores span orders of magnitude. Drag the marker to choose a pair. Right: uLSIF's fit for that pair against the true ratio (dashed). A narrow kernel with a small penalty follows individual points; a wide kernel or a large penalty flattens the fit towards a constant."
-      readouts={
+      controls={
         <>
-          <Readout label="σ" value={formatNumber(sigma)} />
-          <Readout label="λ" value={formatNumber(lambda)} />
-          <Readout label="squared error ½ E_q[(r̂ − r)²]" value={formatNumber(errors.squared)} />
-          <Readout label="coefficients clipped to 0" value={`${zeros} of ${fit.alpha.length}`} />
-          <Readout
-            label="cross-validation's choice"
-            value={`σ = ${formatNumber(10 ** cv.value.best.logSigma)}, λ = ${formatNumber(10 ** cv.value.best.logLambda)}`}
+          <NumberField label="mean of p" value={mean} onChange={(v) => set({ mean: v })} min={-2} max={3} step={0.05} />
+          <NumberField
+            label="standard deviation of p"
+            value={sd}
+            onChange={(v) => set({ sd: v })}
+            min={0.3}
+            max={1.6}
+            step={0.05}
+          />
+          <NumberField
+            label="points in each sample"
+            value={n}
+            onChange={(v) => set({ n: v })}
+            min={20}
+            max={1000}
+            integer
+            ladder={[50, 200, 1000]}
+          />
+          <NumberField
+            label="kernel centres b"
+            value={b}
+            onChange={(v) => set({ b: v })}
+            min={5}
+            max={100}
+            integer
+            ladder={[10, 50, 100]}
+          />
+          <NumberField
+            label="seed"
+            value={seed}
+            onChange={(v) => set({ seed: v })}
+            min={0}
+            max={999}
+            integer
+            slider={false}
           />
         </>
       }
+      readouts={[
+        { label: 'σ', value: formatNumber(sigma) },
+        { label: 'λ', value: formatNumber(lambda) },
+        { label: 'squared error ½ E_q[(r̂ − r)²]', value: formatNumber(errors.squared) },
+        { label: 'coefficients clipped to 0', value: `${zeros} of ${fit.alpha.length}` },
+        {
+          label: "cross-validation's choice",
+          value: cv
+            ? `σ = ${formatNumber(10 ** cv.best.logSigma)}, λ = ${formatNumber(10 ** cv.best.logLambda)}`
+            : 'computing…',
+        },
+      ]}
     >
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <Plot x={xa} y={ya} height={300}>
-          <Raster x={LOG_SIGMA} y={LOG_LAMBDA} z={cv.value.gap} valueLabel="log₁₀ excess" stale={cv.stale} />
-          <Points
-            name="lowest score"
-            x={[cv.value.best.logSigma]}
-            y={[cv.value.best.logLambda]}
-            emphasis
-            size={12}
-            shape={1}
-          />
-          <Handle kind="point" at={[state.logSigma, state.logLambda]} label="(σ, λ)" onDrag={drag} />
-        </Plot>
-        <Plot x={xb} y={yb} height={300}>
-          <Curve name="r(x)" x={X} y={truth} emphasis dashed />
-          <Curve name="uLSIF r̂(x)" x={X} y={fit.r} slot={3} width={3} />
-          <Rug name="q sample" values={data.xq} slot={0} />
-          <Rug name="p sample" values={data.xp} slot={1} />
-        </Plot>
+        <ResponsiveChart
+          className="min-w-0"
+          aspect={720 / 300}
+          narrowAspect={350 / 300}
+          build={buildScores}
+          overlay={
+            <DraggablePoints
+              points={[[logSigma, logLambda]]}
+              colour={t.fg}
+              labels={['(σ, λ)']}
+              constrain={inBox([-1, 0.5], [-3, 1])}
+              onChange={(pts) => {
+                const p = pts[0]
+                if (p) set({ logSigma: clamp(p[0], -1, 0.5), logLambda: clamp(p[1], -3, 1) })
+              }}
+            />
+          }
+        />
+        <ResponsiveChart className="min-w-0" aspect={720 / 300} narrowAspect={350 / 300} build={buildFit} />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

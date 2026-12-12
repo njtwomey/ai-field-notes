@@ -1,5 +1,6 @@
-import { Diagram, Figure } from 'aifn-render'
-import type { DiagramSpec } from 'aifn-render'
+import { FigureFrame } from 'omai-render/react'
+import { Diagram } from '@/components/diagram/Diagram'
+import type { DiagramSpec } from '@/components/diagram/types'
 
 const spec: DiagramSpec = {
   unit: 40,
@@ -41,15 +42,17 @@ const spec: DiagramSpec = {
 /** One set of feature definitions feeding a historical store for training and a latest-value store for serving. */
 export function FeatureStoreDiagram() {
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
+      exportFormats={[]}
       title="One definition, two stores"
-      hoverReadout={false}
       caption="Each feature is defined once. Batch and streaming jobs compute it from raw data and write every value, with the time it refers to, to the offline store, and the latest value per entity to the online store. Training sets are built from the offline store by point-in-time joins; predictions read the online store by entity key. Because both stores are filled from the same definitions and computations, a feature has the same meaning in training and in serving."
     >
       <Diagram
         spec={spec}
         ariaLabel="Raw data and versioned feature definitions feed batch and streaming computation, which writes every timestamped value to an offline store and the latest value per entity to an online store; the offline store builds training sets by point-in-time joins and the online store answers prediction requests by entity key"
       />
-    </Figure>
+    </FigureFrame>
   )
 }

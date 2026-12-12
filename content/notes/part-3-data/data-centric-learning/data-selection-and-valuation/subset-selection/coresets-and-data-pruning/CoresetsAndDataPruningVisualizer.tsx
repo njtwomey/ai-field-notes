@@ -1,28 +1,24 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+
+type VisualizerMode = 'scaling_curves' | 'gradient_matching' | 'distillation_ipc'
+
+const VISUALIZER_MODE_OPTIONS: { value: VisualizerMode; label: string }[] = [
+  { value: 'scaling_curves', label: 'Pruning Scaling Laws vs Uniform Subsampling (Sorscher 2022)' },
+  { value: 'gradient_matching', label: 'CRAIG Coreset Gradient Fidelity vs Subset Size (Mirzasoleiman 2020)' },
+  { value: 'distillation_ipc', label: 'Dataset Distillation Compression Curve (Wang 2018)' },
+]
 
 export function CoresetsAndDataPruningVisualizer() {
-  const state = useFigureState({
-    visualizerMode: choice<'scaling_curves' | 'gradient_matching' | 'distillation_ipc'>(
-      [
-        { value: 'scaling_curves', label: 'Pruning Scaling Laws vs Uniform Subsampling (Sorscher 2022)' },
-        { value: 'gradient_matching', label: 'CRAIG Coreset Gradient Fidelity vs Subset Size (Mirzasoleiman 2020)' },
-        { value: 'distillation_ipc', label: 'Dataset Distillation Compression Curve (Wang 2018)' },
-      ],
-      'scaling_curves',
-      { label: 'selection paradigm' },
-    ),
-    retentionFraction: slider(10, 100, 70, {
-      step: 5,
-      label: 'dataset retention fraction (%)',
-    }),
-    coresetFraction: slider(5, 50, 20, {
-      step: 5,
-      label: 'CRAIG coreset size |S| (%)',
-    }),
+  const { values, set } = useParams({
+    visualizerMode: 'scaling_curves' as VisualizerMode,
+    retentionFraction: 70,
+    coresetFraction: 20,
   })
 
-  const { visualizerMode, retentionFraction, coresetFraction } = state
+  const { visualizerMode, retentionFraction, coresetFraction } = values
 
   const results = useMemo(() => {
     if (visualizerMode === 'scaling_curves') {
@@ -111,69 +107,111 @@ export function CoresetsAndDataPruningVisualizer() {
     }
   }, [visualizerMode, retentionFraction, coresetFraction])
 
-  const axisX = useAxis({
-    label: results.axisXLabel,
-    range: results.xRange,
-  })
-
-  const axisY = useAxis({
-    label: results.axisYLabel,
-    range: results.yRange,
-  })
+  const t = useTokens()
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name:
+                visualizerMode === 'scaling_curves'
+                  ? 'Uniform Subsampling Error'
+                  : visualizerMode === 'gradient_matching'
+                    ? 'Random Subset Gradient Error'
+                    : 'Real Random Sample Accuracy Baseline',
+              x: results.x,
+              y: results.baseline,
+              colour: t.tab2,
+              width: 1.8,
+              dash: 'dashed',
+            },
+          ]),
+          lines([
+            {
+              name:
+                visualizerMode === 'scaling_curves'
+                  ? 'Optimal Pruning Error'
+                  : visualizerMode === 'gradient_matching'
+                    ? 'CRAIG Coreset Gradient Error'
+                    : 'Distilled Synthetic Accuracy',
+              x: results.x,
+              y: results.y,
+              colour: t.tab0,
+              width: 2.5,
+            },
+          ]),
+          points([{ name: 'Operating Configurations', x: results.x, y: results.y, colour: t.tab0, size: 7 }]),
+        ],
+        {
+          figure: fig,
+          title: 'Subset Optimization Trajectory',
+          x: { label: results.axisXLabel, limits: results.xRange },
+          y: { label: results.axisYLabel, limits: results.yRange },
+        },
+      ),
+    [results, visualizerMode, t],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Coresets, Data Pruning & Distillation Inspector"
-      state={state}
-      hoverReadout={false}
       caption="Evaluating training subset compression: Non-linear pruning scaling laws beating power law scaling, CRAIG submodular gradient matching, and dataset distillation efficiency."
-      readouts={
+      controls={
         <>
-          <Readout label="Budget Setting" value={results.stat1} />
-          <Readout label="Performance Yield" value={results.stat2} />
-          <Readout label="Comparative Advantage" value={results.stat3} />
-          <Readout
-            label="Optimization Insight"
-            value={results.warning}
-            color={
-              visualizerMode === 'scaling_curves' && retentionFraction >= 65 && retentionFraction <= 80
-                ? 'var(--emerald-600)'
-                : 'var(--blue-600)'
-            }
+          <Select
+            label="selection paradigm"
+            value={values.visualizerMode}
+            options={VISUALIZER_MODE_OPTIONS}
+            onChange={(v) => set({ visualizerMode: v })}
+          />
+          <NumberField
+            label="dataset retention fraction (%)"
+            value={values.retentionFraction}
+            onChange={(v) => set({ retentionFraction: v })}
+            min={10}
+            max={100}
+            step={5}
+            integer
+          />
+          <NumberField
+            label="CRAIG coreset size |S| (%)"
+            value={values.coresetFraction}
+            onChange={(v) => set({ coresetFraction: v })}
+            min={5}
+            max={50}
+            step={5}
+            integer
           />
         </>
       }
+      readouts={[
+        { label: 'Budget Setting', value: results.stat1 },
+        { label: 'Performance Yield', value: results.stat2 },
+        { label: 'Comparative Advantage', value: results.stat3 },
+        {
+          label: (
+            <>
+              <span
+                aria-hidden
+                className="mr-1.5 inline-block size-2 rounded-full"
+                style={{
+                  background:
+                    visualizerMode === 'scaling_curves' && retentionFraction >= 65 && retentionFraction <= 80
+                      ? t.tab2
+                      : t.tab0,
+                }}
+              />
+              Optimization Insight
+            </>
+          ),
+          value: results.warning,
+        },
+      ]}
     >
-      <Plot x={axisX} y={axisY} title="Subset Optimization Trajectory">
-        <Curve
-          name={
-            visualizerMode === 'scaling_curves'
-              ? 'Uniform Subsampling Error'
-              : visualizerMode === 'gradient_matching'
-                ? 'Random Subset Gradient Error'
-                : 'Real Random Sample Accuracy Baseline'
-          }
-          x={results.x}
-          y={results.baseline}
-          slot={2}
-          dashed
-          width={1.8}
-        />
-        <Curve
-          name={
-            visualizerMode === 'scaling_curves'
-              ? 'Optimal Pruning Error'
-              : visualizerMode === 'gradient_matching'
-                ? 'CRAIG Coreset Gradient Error'
-                : 'Distilled Synthetic Accuracy'
-          }
-          x={results.x}
-          y={results.y}
-          slot={0}
-          width={2.5}
-        />
-        <Points name="Operating Configurations" x={results.x} y={results.y} slot={0} size={7} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

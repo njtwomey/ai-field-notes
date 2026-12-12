@@ -1,26 +1,181 @@
 ---
 title: 'Successor representation'
 kind: concept
-summary: 'The successor representation $\Mmat = (\Imat - \gamma\Pmat_\pi)^{-1}$ counts expected discounted future visits to each state, so $v_\pi = \Mmat\rvec$ for any reward vector $\rvec$. When only the reward changes, values update without relearning dynamics; successor features extend it to features.'
-tags: [reinforcement-learning, transfer-learning, linear-algebra]
-aliases: ['successor features', 'generalised policy improvement']
+summary: 'The successor representation $M_\pi = (\eye - \gamma P_\pi)^{-1}$ counts expected discounted future visits to each state, so $v_\pi = M_\pi r$ for any reward vector $r$. When only the reward changes, values update without relearning dynamics; successor features extend it to features.'
+tags: [reinforcement-learning, transfer-learning, linear-algebra, worked-example]
+aliases: ['successor features', 'generalised policy improvement', 'SR', 'successor matrix', 'forward-backward representation']
 requires: [bellman-equations, matrix-inverse]
-related: [goal-conditioned-reinforcement-learning, diffusion-maps]
-references: []
-status: stub
-updated: 2026-10-17
+partOf: [reinforcement-learning]
+related: [goal-conditioned-reinforcement-learning, diffusion-maps, options-framework, hierarchical-reinforcement-learning, temporal-difference-learning, markov-chain, laplacian-eigenmaps, transfer-learning]
+references: [dayan1993successor, barreto2017successor, stachenfeld2017hippocampus, machado2023temporal, touati2021forward, sutton2018]
+status: draft
+updated: 2026-12-05
 ---
 
+import { SuccessorRooms } from './SuccessorRooms'
+
 <Definition>
-To be written.
+For a policy $\pi$ on a finite state space with $n$ states, <NoteLink to="markov-chain">transition matrix</NoteLink>
+$P_\pi \in \reals^{n \times n}$ and discount $\gamma \in [0, 1)$, the **successor representation** is the matrix
+
+$$
+M_\pi = \sum_{k=0}^{\infty}\gamma^k P_\pi^k = (\eye - \gamma P_\pi)^{-1}.
+$$
+
+Its entry $M_\pi(s, s') = \expect_\pi\brack{\sum_{k=0}^{\infty}\gamma^k\,\indicator[S_{t+k} = s'] \mid S_t = s}$ is
+the expected discounted number of visits to $s'$ starting from $s$. For any reward vector $r \in \reals^n$, the value of
+$\pi$ is $v_\pi = M_\pi r$ <Cite id="dayan1993successor" />.
 </Definition>
 
 ## Intuition
 
+A <Gloss name="value-function">value function</Gloss> mixes two things: where the policy goes, and what it is paid
+there. The successor representation keeps them apart. Row $s$ of $M_\pi$ is a map of the future from $s$: how much
+discounted time the agent will spend in each state. The reward vector says what each state pays. The value is the map
+weighted by the pay.
+
+The separation matters when the reward changes and the dynamics do not. A delivery robot that learns the building's
+layout under one set of destinations should not have to relearn the layout when a new destination is added. With the
+successor representation, a new reward vector $r'$ gives new values $M_\pi r'$ at the cost of one
+<NoteLink to="matrix-vector-product">matrix-vector product</NoteLink>. A model-free value function, by contrast, has to
+be relearnt from experience; a model-based planner has to replan. The successor representation sits between the two: it
+caches the long-run consequences of the policy, like a model rolled forward, but in a form as cheap to use as a value
+function.
+
+The successor representation is tied to the policy. It predicts where $\pi$ goes, not where a better policy would go.
+After a reward change, $M_\pi r'$ evaluates the old policy on the new task. Improving the policy needs either a new
+successor representation or the generalised policy improvement step described below.
+
 ## Details
+
+**From the Bellman equation.** The <NoteLink to="bellman-equations">Bellman expectation equation</NoteLink> in matrix
+form is $v_\pi = r + \gamma P_\pi v_\pi$, with $r(s)$ the expected reward on acting in $s$. The matrix
+$\eye - \gamma P_\pi$ is invertible for $\gamma < 1$, so $v_\pi = (\eye - \gamma P_\pi)^{-1}r = M_\pi r$. Expanding the
+inverse as a Neumann series gives the definition: $P_\pi^k(s, s')$ is the probability of being in $s'$ after $k$ steps,
+and summing with weights $\gamma^k$ counts discounted visits. Three properties follow.
+
+- **Row sums.** $P_\pi$ is stochastic, so $P_\pi^k\ones = \ones$ and every row of $M_\pi$ sums to
+  $\sum_k\gamma^k = 1/(1 - \gamma)$.
+- **Self-visits.** $M_\pi(s, s) \ge 1$, because the $k = 0$ term counts the start.
+- **Its own Bellman equation.** $M_\pi = \eye + \gamma P_\pi M_\pi$: the discounted future occupancy from $s$ is the
+  visit to $s$ now plus the discounted occupancy from wherever the agent goes next.
+
+**Learning it by temporal differences.** The last property is a Bellman equation with the vector $e_s$ (the indicator of
+$s$) in place of a reward, so the successor representation can be learnt from experience like a value function. After a
+transition $s \to s'$ under $\pi$,
+
+$$
+M(s, \cdot) \leftarrow M(s, \cdot) + \alpha\brack{e_s + \gamma M(s', \cdot) - M(s, \cdot)},
+$$
+
+with step size $\alpha \in (0, 1]$. This is <NoteLink to="temporal-difference-learning">TD(0)</NoteLink> run on $n$
+value functions at once, one per target state <Cite id="dayan1993successor" />. Action-conditioned versions
+$M_\pi(s, a, s')$ give $q_\pi(s, a) = \sum_{s'}M_\pi(s, a, s')\,r(s')$ in the same way.
+
+**Successor features.** Tables of size $n \times n$ do not scale. Suppose instead that the reward is linear in known
+features, $r(s) = \phi(s)\transpose w$ with $\phi(s) \in \reals^d$ and task weights $w \in \reals^d$. The
+**successor features**
+
+$$
+\psi_\pi(s, a) = \expect_\pi\brack{\sum_{k=0}^{\infty}\gamma^k\phi(S_{t+k}) \mid S_t = s,\ A_t = a}
+$$
+
+are the expected discounted sum of future features, and by <NoteLink to="expectation">linearity of
+expectation</NoteLink> $q_\pi(s, a) = \psi_\pi(s, a)\transpose w$ <Cite id="barreto2017successor" />. With one-hot
+features $\phi(s) = e_s$ the successor features are the rows of the successor representation. They satisfy
+$\psi_\pi(s, a) = \phi(s) + \gamma\,\expect[\psi_\pi(S', \pi(S'))]$ and are learnt by TD with a vector target, by a
+network with $d$ outputs per action.
+
+**Generalised policy improvement.** Suppose an agent has learnt successor features $\psi_{\pi_1}, \dots, \psi_{\pi_m}$
+of $m$ policies on earlier tasks. On a new task with weights $w$, it evaluates every old policy at once,
+$q_{\pi_i}(s, a) = \psi_{\pi_i}(s, a)\transpose w$, and acts greedily with respect to their maximum:
+
+$$
+\pi(s) \in \argmax_a\max_{i}\psi_{\pi_i}(s, a)\transpose w.
+$$
+
+Barreto and colleagues prove that this policy is at least as good as every $\pi_i$ on the new task, and they bound how
+far it is from optimal by how far the new $w$ is from the old task weights <Cite id="barreto2017successor" />. The
+policy can be better than all of them, because it can switch between old policies from state to state.
+
+**Structure in the matrix.** If $P_\pi u = \lambda u$, then $M_\pi u = u/(1 - \gamma\lambda)$: the successor
+representation has the eigenvectors of $P_\pi$, and its largest eigenvalues belong to the eigenvectors with $\lambda$
+near 1. For a <NoteLink to="random-walk">random walk</NoteLink> on a graph these are the smoothest eigenvectors of the
+random-walk Laplacian $\eye - P_\pi$. These are the coordinates of <NoteLink to="laplacian-eigenmaps">Laplacian
+eigenmaps</NoteLink>, and powers of the same random-walk matrix define <NoteLink to="diffusion-maps">diffusion
+maps</NoteLink>. In <Gloss name="rl">reinforcement learning</Gloss> they serve as state features and as the source of
+eigenoptions, options that follow one eigenvector <Cite id="machado2023temporal" />. In neuroscience, Stachenfeld and
+colleagues proposed that hippocampal place cells encode rows of a successor representation, and that grid cells resemble
+its eigenvectors <Cite id="stachenfeld2017hippocampus" />.
+
+**Practice.** Successor features and their relatives underlie **zero-shot** reinforcement learning: learn a
+representation from reward-free interaction, then read off a policy for any reward given later. The forward-backward
+representation learns a family of policies $\pi_z$ indexed by $z \in \reals^d$ and factorises their successor measures
+as $M_{\pi_z}(s, a, \mathrm{d}s') \approx F(s, a, z)\transpose B(s')\,\rho(\mathrm{d}s')$, with $\rho$ the
+distribution of states in the data. For a new reward it sets $z = \expect_{s \sim \rho}[B(s)\,r(s)]$ and acts by
+$\pi_z$ without further training <Cite id="touati2021forward" />. The goal-conditioned value
+$Q(s, a, g)$ for the reward "be at $g$" is one column of an action-conditioned successor representation, which is why
+contrastive goal-conditioned methods can be read as learning one
+(<NoteLink to="goal-conditioned-reinforcement-learning">goal-conditioned reinforcement learning</NoteLink>).
 
 ## Worked example
 
+**Three states.** A walker moves on the path $A - B - C$. From $A$ and from $C$ it always moves to $B$; from $B$ it
+moves to $A$ or $C$ with probability $1/2$ each. Take $\gamma = 0.5$.
+
+1. The transition matrix and the matrix to invert are
+
+$$
+P_\pi = \begin{pmatrix} 0 & 1 & 0 \\ 1/2 & 0 & 1/2 \\ 0 & 1 & 0 \end{pmatrix}, \qquad
+\eye - \gamma P_\pi = \begin{pmatrix} 1 & -1/2 & 0 \\ -1/4 & 1 & -1/4 \\ 0 & -1/2 & 1 \end{pmatrix}.
+$$
+
+2. Inverting gives
+
+$$
+M_\pi = \begin{pmatrix} 7/6 & 2/3 & 1/6 \\ 1/3 & 4/3 & 1/3 \\ 1/6 & 2/3 & 7/6 \end{pmatrix}.
+$$
+
+3. Check one row with $M_\pi = \eye + \gamma P_\pi M_\pi$. From $A$ the walker is at $A$ now and at $B$ next, so
+   $M_\pi(A, \cdot) = (1, 0, 0) + 0.5\,(1/3, 4/3, 1/3) = (7/6, 2/3, 1/6)$. Each row sums to $2 = 1/(1 - 0.5)$.
+4. **Reward at $C$.** With $r = (0, 0, 1)$, the values are the third column: $v_\pi = (1/6, 1/3, 7/6)$. Check at $B$:
+   $v(B) = 0 + 0.5\,(\tfrac12 \cdot \tfrac16 + \tfrac12 \cdot \tfrac76) = 1/3$.
+5. **Move the reward to $A$.** With $r' = (1, 0, 0)$ the values are the first column, $(7/6, 1/3, 1/6)$. No transition
+   was observed and no equation was re-solved: the new values were read from the same matrix.
+6. **Successor features.** Take two features, $\phi(A) = (1, 0)$, $\phi(B) = (0, 0)$ and $\phi(C) = (0, 1)$. The
+   successor features are $\psi(s) = \sum_{s'}M_\pi(s, s')\phi(s')$: $\psi(A) = (7/6, 1/6)$, $\psi(B) = (1/3, 1/3)$
+   and $\psi(C) = (1/6, 7/6)$. The task $w = (1, 1)$, which pays 1 at both ends, has values
+   $\psi(s)\transpose w = (4/3, 2/3, 4/3)$: the sum of the two columns.
+
+**Four rooms.** The figure computes the successor representation of the uniform random walk on the four-rooms layout,
+104 cells, at $\gamma = 0.95$, so each row sums to 20.
+
+<SuccessorRooms />
+
+From a cell in the bottom-left room, about 2 of the 20 discounted visits fall on the start cell itself, and the rest
+spread over the same room. The hallways let little probability through: the entry for a cell in the top-right room is
+about 0.001. Dragging the goal shows the same structure from the other side. The values of a single rewarded cell are
+high in its own room and near zero elsewhere, because a random walk rarely crosses two hallways within the
+$1/(1 - \gamma) = 20$ steps the discount effectively looks ahead. The TD estimate from a random walk of 50,000 steps has
+a relative error of about 0.3; at 200,000 steps with a smaller step size it falls to about 0.15.
+
 ## Assumptions
 
+- **A fixed policy.** $M_\pi$ describes one policy. If the policy changes, as in control, the successor representation
+  must be relearnt, and in the meantime $M r$ evaluates a policy the agent no longer follows.
+- **Rewards that depend on the state only, or linear in known features.** $v_\pi = M_\pi r$ needs the reward to be a
+  function on states (or state-action pairs). Successor features need $r = \phi\transpose w$ for features fixed in
+  advance; a reward outside their span is not represented.
+- **Discounting.** The series converges for $\gamma < 1$. In an episodic task, rows can be truncated at termination
+  instead, and then they no longer sum to $1/(1 - \gamma)$.
+
 ## Pitfalls
+
+- **Transfer of evaluation, not of optimal behaviour.** After a reward change, $M_\pi r'$ is the value of the old
+  policy. An agent that acts greedily on it improves one step, as in one round of <NoteLink to="policy-iteration">policy
+  iteration</NoteLink>, but is not optimal for $r'$.
+- **Size.** The tabular matrix has $n^2$ entries, and TD learning of it is $n$ times slower per step than learning one
+  value function. Use successor features or a <NoteLink to="disentangled-representations">factorised
+  representation</NoteLink> beyond a few thousand states.
+- **Noisy estimates far from the start.** Entries for distant states are small and learnt from rare visits, so their
+  relative error is large. Values built from them inherit the noise wherever reward sits far from the start.

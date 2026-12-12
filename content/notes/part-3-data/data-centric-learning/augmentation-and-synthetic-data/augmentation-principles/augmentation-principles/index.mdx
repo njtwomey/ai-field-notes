@@ -1,200 +1,287 @@
 ---
 title: 'Augmentation principles'
 kind: concept
-summary: 'Data augmentation injects invariant inductive biases, acts as data-dependent regularization, and powers semi-supervised consistency training via sample mixing and label preservation.'
-tags: [data, deep-learning, regularisation, data-centric-learning]
-aliases: [augmentation principles, data augmentation, Mixup, CutMix, consistency training]
-requires: [data-setups, measurement-scales]
-related: [coresets-and-data-pruning, self-supervised-data-design, synthetic-data]
-references: [zhang2018mixup, cubuk2019autoaugment, chen2020]
+summary: 'Data augmentation trains on transformed copies $(T(\xvec), y)$ of each example. The copies add information when $T$ preserves the label and yields inputs like the test data; otherwise the model learns the class posterior of the augmented data instead of the real one.'
+tags: [data, data-centric-learning, regularisation, worked-example]
+aliases: [vicinal risk minimisation, label preservation, augmentation affinity and diversity, augmentation design]
+requires: [empirical-risk-minimisation, conditional-probability]
+related:
+  [
+    data-augmentation,
+    mixup-and-cutmix,
+    image-augmentation,
+    invariance-and-equivariance,
+    consistency-regularisation,
+    self-supervised-data-design,
+    synthetic-data,
+    label-noise,
+    dataset-shift,
+    grouped-cross-validation,
+  ]
+references:
+  [
+    chapelle2000vrm,
+    chen2020groupaug,
+    gontijolopes2020affinity,
+    balestriero2022class,
+    cubuk2019autoaugment,
+    cubuk2020randaugment,
+    zhang2018mixup,
+    yun2019cutmix,
+    sohn2020,
+    xie2020uda,
+    chen2020,
+  ]
 status: draft
-updated: 2026-10-12
+updated: 2026-12-12
 ---
 
-import { AugmentationPrinciplesVisualizer } from './AugmentationPrinciplesVisualizer'
+import { AugmentationFamilies } from './AugmentationFamilies'
 
 <Definition>
-**Data augmentation** is the systematic application of label-preserving stochastic transformations to training data. By
-generating synthetic variations of input records whose underlying ground-truth semantics remain invariant, augmentation
-encodes geometric and physical domain knowledge into representations, acts as an explicit data-dependent regularizer,
-and provides the supervisory signal for semi-supervised consistency training.
+**Data augmentation** trains a model on transformed copies of its training examples. Each example $(\xvec_i, y_i)$ is
+replaced at each use by $(T(\xvec_i), y_i)$, where the transformation $T$ is drawn at random from a family $\Tcal$, such
+as rotations, crops or added noise. Training minimises the risk under the augmented distribution: the empirical
+distribution with each input spread over its transformed copies <Cite id="chapelle2000vrm" />. The copies are
+informative when $T$ leaves the label unchanged and produces inputs like those met at test time.
 </Definition>
 
-Empirical risk minimization (ERM) assumes that the empirical training distribution
-$\hat{P}(\mathbf{x}, y) = \frac{1}{N} \sum_{i=1}^N \delta_{(\mathbf{x}_i, y_i)}$ accurately approximates the true
-data-generating distribution $P(\mathbf{x}, y)$. In high-dimensional regimes, however, the training set occupies a
-measure-zero set of isolated points within input space. Standard neural networks easily memorize these discrete points,
-producing uncalibrated, erratic predictions in the empty space between samples. Data augmentation expands the empirical
-support along manifold tangent spaces, forcing decision boundaries to respect true operational symmetries
-<Cite id="zhang2018mixup, cubuk2019autoaugment, chen2020" />.
+## Intuition
 
-<AugmentationPrinciplesVisualizer />
+A training set is a finite sample. <NoteLink to="empirical-risk-minimisation">Empirical risk minimisation</NoteLink>
+puts all probability on the $n$ stored points and says nothing about the inputs between them. An augmentation is a claim
+about those inputs. A photograph of a cat rotated by $10°$ shows a cat. A review with one word replaced by a synonym has
+the same sentiment. A heartbeat recorded with more sensor noise has the same rhythm. Each claim lets one labelled
+example stand for many.
 
-## Invariance and equivariance
+The claim can be true or false. When it is true, the copies are extra samples from the distribution the data came from,
+and the model learns more from the same labels. When it is false, the copies carry labels that real data would not give
+them, and the model learns a different decision rule. A handwritten 6 rotated by $180°$ looks like a 9 but still carries
+the label 6.
 
-The primary role of data augmentation is imparting geometric and structural inductive biases to model representations:
+Augmentation design is a data decision: which transformations, how strong, applied to which examples and at which stage
+of the pipeline. This note states the principles behind those decisions. <NoteLink to="data-augmentation" /> shows
+augmentation in training a network, with the policy-search methods. The notes on
+<NoteLink to="image-augmentation">image</NoteLink>, <NoteLink to="text-augmentation">text</NoteLink>,
+<NoteLink to="audio-augmentation">audio</NoteLink>, <NoteLink to="time-series-augmentation">time-series</NoteLink>,
+<NoteLink to="graph-augmentation">graph</NoteLink> and <NoteLink to="tabular-augmentation">tabular</NoteLink>
+augmentation list the transformations of each modality.
 
-### Invariance
+<AugmentationFamilies />
 
-A model representation $f(\mathbf{x})$ is **invariant** to a group of transformations $\mathcal{T} = \{T\}$ if
-transforming the input leaves the representation unchanged:
+## The augmented distribution
 
-$$
-f(T(\mathbf{x})) = f(\mathbf{x}) \quad \forall T \in \mathcal{T}
-$$
-
-In object classification, document categorization, and sentiment analysis, the target output must remain strictly
-invariant to nuisance transformations—such as spatial translation, minor scaling, font variations, or ambient lighting
-changes.
-
-### Equivariance
-
-A model representation $f(\mathbf{x})$ is **equivariant** to group transformation $g$ if transforming the input
-transforms the output predictably via group action $g$:
+Let $\hat P$ be the empirical distribution of the training set $\set{(\xvec_i, y_i)}_{i=1}^n$, with inputs
+$\xvec_i \in \reals^d$ and labels $y_i$ in a finite set of classes. Let $q(\xvec' \mid \xvec)$ be the density of a
+transformed copy $\xvec' = T(\xvec)$ of a fixed input $\xvec$, over the random draw of $T$. Augmentation keeps each
+label and spreads each input over its copies:
 
 $$
-f(T_g(\mathbf{x})) = g \cdot f(\mathbf{x})
+\hat P_{\text{aug}}(\xvec', y) = \frac{1}{n}\sum_{i=1}^n q(\xvec' \mid \xvec_i)\,\indicator[y = y_i].
 $$
 
-In dense spatial prediction tasks—such as bounding box object detection, semantic segmentation, and robotic keypoint
-tracking—augmentations cannot be applied to inputs in isolation. If an input image undergoes horizontal reflection or a
-$90^\circ$ rotation, the ground-truth target mask or coordinates must transform equivariantly.
+Drawing a fresh $T$ for every example at every step makes <Gloss name="sgd">stochastic gradient descent</Gloss> an
+unbiased estimate of the gradient of the risk under $\hat P_{\text{aug}}$. Chapelle et al. named this **vicinal risk
+minimisation**: each training point is replaced by a vicinity distribution around it <Cite id="chapelle2000vrm" />.
+Empirical risk minimisation is the case where $q$ is a point mass at $\xvec$. A Gaussian $q$ turns the empirical input
+distribution into a <NoteLink to="kernel-density-estimation">kernel density estimate</NoteLink>.
 
-| Property | Mathematical Criterion | Vision Task Example | Target Response |
-| :--- | :--- | :--- | :--- |
-| **Invariance** | $f(T_g(\mathbf{x})) = f(\mathbf{x})$ | Image Classification | Predicted label is completely invariant to $T_g$ |
-| **Equivariance** | $f(T_g(\mathbf{x})) = g \cdot f(\mathbf{x})$ | Bounding Box Detection | Coordinates transform predictably by group action $g$ |
+Averaged over training sets, $\hat P_{\text{aug}}$ equals the population augmented distribution
+$P_{\text{aug}}(\xvec', y) = \int q(\xvec' \mid \xvec)\, p(\xvec, y)\, d\xvec$, where $p(\xvec, y)$ is the density of
+the data. Cross-entropy is a <NoteLink to="proper-scoring-rule">proper scoring rule</NoteLink>, so its expected value
+under $P_{\text{aug}}$ is smallest for the predictor that outputs the class posterior of $P_{\text{aug}}$. A flexible
+model trained on plenty of augmented data therefore approaches
+
+$$
+p_{\text{aug}}(y \mid \xvec') = \frac{\int q(\xvec' \mid \xvec)\, p(\xvec, y)\, d\xvec}{\int q(\xvec' \mid \xvec)\, p(\xvec)\, d\xvec}.
+$$
+
+Two comparisons decide whether an augmentation helps. The posterior $p_{\text{aug}}(y \mid \xvec)$ must agree with the
+real posterior $p(y \mid \xvec)$ on which class is most probable. The augmented inputs must cover the inputs met at test
+time.
 
 ## Label preservation
 
-The foundational requirement of data augmentation is **semantic label preservation**: the stochastic transformation
-$T \sim \mathcal{T}$ must not alter the posterior probability of the true class:
+### Exact invariance
+
+Suppose every transformation $T$ the augmentation can draw maps the data distribution to itself: when
+$(\xvec, y) \sim P$, also $(T(\xvec), y) \sim P$. Then the augmented distribution is the real one. For a fixed $T$, the
+pair $(T(\xvec), y)$ has distribution $P$ by assumption. The augmented distribution is a mixture of these distributions
+over the random $T$, and a mixture of copies of $P$ is $P$. So $P_{\text{aug}} = P$ and
+$p_{\text{aug}}(y \mid \xvec) = p(y \mid \xvec)$.
+
+An augmentation with an exact invariance changes no target. It supplies further samples from the distribution the data
+came from. When the transformations form a group, the augmented empirical distribution is the empirical distribution
+averaged over the orbit of each point. Chen, Dobriban and Lee prove that this averaging reduces the variance of the risk
+estimate and of the fitted parameters, at no cost in bias <Cite id="chen2020groupaug" />. Rotations of a radially
+symmetric problem, horizontal flips of natural photographs and permutations of the elements of a set are exact or close
+to exact invariances.
+
+### Approximate invariance and label change
+
+Most augmentations used in practice are not exact invariances. A random crop can cut the object out of the frame. Colour
+jitter can erase the stain that a pathologist reads. Added noise can push an input across the class boundary. The
+**label-change rate** $\rho$ of an augmentation is the probability that the most probable class of a copy differs from
+the label it carries,
 
 $$
-P(y \mid T(\mathbf{x})) = P(y \mid \mathbf{x})
+\rho = \prob\brack{\argmax_c p(c \mid T(\xvec)) \ne y},
 $$
 
-When augmentation operators violate label preservation, they poison the training distribution with corrupted ground
-truth:
+with $(\xvec, y)$ drawn from the training data and $T$ from the augmentation.
 
-| Modality / Task | Transform Applied | Semantic Violation (Label Inversion) |
-| :--- | :--- | :--- |
-| **Digit Recognition (MNIST)** | $180^\circ$ vertical rotation | Converts digit `'6'` into `'9'`; destroys label fidelity |
-| **Medical Radiography (CXR)** | Horizontal reflection | Inverts anatomical lateralization (situs inversus vs normal heart orientation) |
-| **Histopathology / Dermatology** | Aggressive hue jittering | Destroys critical diagnostic hematoxylin-eosin staining and erythema signals |
-| **Object Detection** | Extreme random zoom crop | Crops out the target object entirely, leaving pure background labeled as foreground |
-| **Clinical Time Series** | Unbounded temporal scaling | Inverts cardiac arrhythmias (tachycardia vs bradycardia) |
+A positive $\rho$ does not by itself change what the model predicts. The model fits $p_{\text{aug}}$, and its decision
+moves only where the most probable class under $p_{\text{aug}}$ differs from the most probable class under $p$. Copies
+that change label in a region where copies with the right label outnumber them act as <NoteLink to="label-noise" />:
+they soften the predicted probabilities and leave the boundary where it was. Copies that change label in a region where
+they outnumber the correct copies move the boundary. The worked example shows both cases with the same label-change
+rate.
 
-Modern automated augmentation frameworks—such as AutoAugment and RandAugment—tune distortion magnitudes
-($\mathcal{M} \in [1, 10]$) and probability schedules to operate at the boundary of maximal regularization without
-crossing the semantic label corruption threshold <Cite id="cubuk2019autoaugment" />.
+For small additive noise, a Taylor expansion turns the augmented loss into the clean loss plus a penalty on the gradient
+of the model with respect to its input; <NoteLink to="data-augmentation" /> derives it. That penalty view holds only
+while the noise is small compared with the distance to the boundary.
 
-## Augmentation as regularisation
+## Worked example: two rings
 
-Stochastic data augmentation is mathematically equivalent to adding an explicit, data-dependent analytical regularizer
-to the loss function.
+Two classes lie on concentric circles in the plane: class _outer_ at radius $R_{\text{out}} = 1$ and class _inner_ at
+radius $R_{\text{in}} = 0.5$, with $m$ points on each circle, spread evenly in angle. The label depends on the radius
+alone. Without noise on the data, the best decision boundary is the circle of radius $0.75$, halfway between.
 
-Consider an additive perturbation $T(\mathbf{x}) = \mathbf{x} + \boldsymbol{\delta}$, where
-$\mathbb{E}[\boldsymbol{\delta}] = \mathbf{0}$ and covariance $\text{Cov}(\boldsymbol{\delta}) = \boldsymbol{\Sigma}$.
-Taking a second-order Taylor expansion of the loss $\ell(f(\mathbf{x} + \boldsymbol{\delta}), y)$ around unperturbed
-input $\mathbf{x}$:
+1. **Rotation.** A rotation about the origin keeps every radius, so it maps the data distribution to itself and
+   $\rho = 0$. Take training points on an arc of $90°$ only. Rotating each by an angle drawn uniformly from
+   $[-\theta, \theta]$ spreads it over an arc from $-\theta$ to $90° + \theta$, of length $90° + 2\theta$. At
+   $\theta = 135°$ the copies cover the whole circle. The labels are as correct as before and the coverage is complete.
+2. **Jitter: label changes.** Add Gaussian noise $\deltavec \sim \Gauss(\zeros, \sigma^2\I)$ to each point.
+   For $\sigma$ small compared with the radius, the copy's change of radius is the component of $\deltavec$
+   along the radius, which is Gaussian with standard deviation $\sigma$. A point on the outer ring sits $0.25$ above the
+   boundary, and its copy crosses it when that component is below $-0.25$, with probability $\Phi(-0.25/\sigma)$, where
+   $\Phi$ is the standard normal distribution function. An inner point sits $0.25$ below the boundary, with the same
+   probability. So $\rho = \Phi(-0.25/\sigma)$: $0.006$ at $\sigma = 0.1$, $0.106$ at $\sigma = 0.2$, $0.202$ at
+   $\sigma = 0.3$ and $0.309$ at $\sigma = 0.5$.
+3. **Jitter: where the boundary goes.** Each ring spreads its $m$ points over a circumference of $2\pi R$, so the inner
+   ring is twice as dense as the outer. In the same radial approximation, the density near radius $r$ of the copies of a
+   ring of radius $R$ is proportional to $R^{-1}\exp(-(r - R)^2 / 2\sigma^2)$. The ratio of the inner density to the
+   outer is
 
-$$
-\ell(f(\mathbf{x} + \boldsymbol{\delta}), y) \approx \ell(f(\mathbf{x}), y) + \boldsymbol{\delta}^\top \nabla_{\mathbf{x}} \ell(f(\mathbf{x}), y) + \frac{1}{2} \boldsymbol{\delta}^\top \nabla_{\mathbf{x}}^2 \ell(f(\mathbf{x}), y) \, \boldsymbol{\delta}
-$$
+   $$
+   \frac{R_{\text{out}}}{R_{\text{in}}}\exp\paren{\frac{(r - R_{\text{out}})^2 - (r - R_{\text{in}})^2}{2\sigma^2}} = 2\exp\paren{\frac{0.75 - r}{2\sigma^2}},
+   $$
 
-Taking the expectation over the stochastic augmentation distribution $\boldsymbol{\delta}$:
+   because $(r - 1)^2 - (r - 0.5)^2 = 0.75 - r$. The augmented boundary is where the ratio equals 1, at
+   $r^* = 0.75 + 2\sigma^2\ln 2$. That is $0.875$ at $\sigma = 0.3$, $0.97$ at $\sigma = 0.4$ and $1.10$ at
+   $\sigma = 0.5$. It passes the outer ring when $2\sigma^2\ln 2 = 0.25$, at $\sigma = 0.42$. Beyond that, a model
+   fitted to the copies calls the outer ring inner, although at $\sigma = 0.5$ some $69\%$ of the copies still carry
+   their correct label.
+4. **Radial scaling.** Multiply each point by a factor $c$ drawn uniformly from $[1 - s, 1 + s]$. An outer copy changes
+   label when $c < 0.75$, with probability $(s - 0.25)/(2s)$ for $s > 0.25$. An inner copy changes label when
+   $0.5c > 0.75$, with probability $(s - 0.5)/(2s)$ for $s > 0.5$. At $s = 0.6$ these are $0.292$ and $0.083$, so
+   $\rho = 0.19$, close to jitter at $\sigma = 0.3$. The outer copies fill radii $[1 - s, 1 + s]$ and the inner copies
+   fill $[0.5(1 - s), 0.5(1 + s)]$, a band half as wide, so where they overlap the inner copies are twice as dense. The
+   augmented boundary sits at the top of the inner band, $0.5(1 + s)$, which is $0.8$ at $s = 0.6$ and stays below the
+   outer ring for every $s < 1$. Radial scaling changes labels at the same rate as jitter but never moves the boundary
+   past the outer ring.
 
-$$
-\mathbb{E}_{\boldsymbol{\delta}}[\ell(f(\mathbf{x} + \boldsymbol{\delta}), y)] \approx \ell(f(\mathbf{x}), y) + \frac{1}{2} \operatorname{Tr}\left( \nabla_{\mathbf{x}}^2 \ell(f(\mathbf{x}), y) \, \boldsymbol{\Sigma} \right)
-$$
+The figure runs the experiment with a network of two hidden layers of 16 tanh units, trained by full-batch Adam for 300
+epochs on noisy rings (noise standard deviation $0.05$) and tested on 400 points around the whole circles. At the
+defaults, with training points on a $90°$ arc, the network trained on the stored points alone scores $0.64$. Rotations
+of up to $30°$, $60°$ and $90°$ raise it to $0.71$, $0.79$ and $0.86$, and rotations of up to $135°$ or more reach
+$1.00$, as step 1 predicts. With the arc at $360°$, jitter leaves the accuracy at $1.00$ up to $\sigma = 0.3$, where
+$21\%$ of the copies have changed label, then gives $0.94$ at $\sigma = 0.4$ and $0.665$ at $\sigma = 0.5$. Radial
+scaling gives $1.00$ at $s = 0.8$, with $25\%$ of the copies changed. The measured rates sit slightly above the values
+of step 2 because the noise on the data adds to the jitter: at $\sigma = 0.3$ the effective standard deviation is
+$\sqrt{0.3^2 + 0.05^2} = 0.304$, and $\Phi(-0.25/0.304) = 0.21$.
 
-For cross-entropy loss, the trace term penalizes the Frobenius norm of the input Jacobian
-$\|\nabla_{\mathbf{x}} f(\mathbf{x})\|_F^2$. Data augmentation explicitly forces the model's prediction function to be
-flat along the transformation manifold, flattening curvature in parameter space and eliminating sharp, brittle minima.
+## Measuring an augmentation
+
+Real data have no known posterior, so the label-change rate can only be estimated, by inspecting a sample of copies or
+by asking a reference model. Gontijo-Lopes et al. proposed two measures that need only training runs
+<Cite id="gontijolopes2020affinity" />. **Affinity** is the accuracy of a model trained on clean data, evaluated on
+augmented validation data, minus its accuracy on clean validation data. An affinity of 0 means the augmentation does not
+move data relative to that model's boundary; a negative value means the copies look out of distribution to it.
+**Diversity** is the final training loss of a model trained with the augmentation: copies that are harder to fit give a
+larger value. Across 204 augmentations on <Gloss name="cifar-10" /> and 223 on <Gloss name="imagenet" />, neither
+measure alone predicted the test accuracy, and the best augmentations scored well on both. They also report that an
+augmentation improved test accuracy only when it increased the number of distinct training examples, as copies drawn
+afresh at each step do and a dataset transformed once does not.
+
+The figure reports both measures. For jitter at $\sigma = 0.3$ on the full circle, the affinity is $-0.18$ and the
+diversity $0.46$. For radial scaling at $s = 0.6$ they are $-0.21$ and $0.41$. The two augmentations look alike on both
+measures and on the label-change rate; the worked example explains why both still leave the boundary in place.
+
+## Choosing transformations
+
+- **Start from the invariances of the task.** A horizontal flip preserves most natural photographs but swaps left and
+  right in a chest radiograph and mirrors text. A rotation by $180°$ preserves an aerial image and turns a 6 into a 9.
+  Time reversal preserves the class of some sounds and not of speech. Each transformation is checked against the task,
+  not the modality.
+- **Treat strength as a hyperparameter.** The probability and magnitude of each transformation are tuned on validation
+  data. RandAugment reduces the search to two numbers, the count of operations per image and a shared magnitude
+  <Cite id="cubuk2020randaugment" />; learned policies such as AutoAugment search a larger space
+  <Cite id="cubuk2019autoaugment" />. Larger models trained on the same data benefit from stronger augmentation
+  <Cite id="cubuk2020randaugment" />.
+- **Check per class.** An augmentation tuned for average accuracy can hurt some classes badly. Balestriero et al. find
+  that augmentation settings chosen by cross-validation for average accuracy can be harmful for some classes, and report
+  that adding random crops when training a ResNet-50 on ImageNet lowers the accuracy on the class "barn spider" from
+  $68\%$ to $46\%$ <Cite id="balestriero2022class" />. Per-class accuracy, with and without the augmentation, finds such
+  losses.
+- **Transform the targets with the inputs.** In <NoteLink to="object-detection" />,
+  <NoteLink to="semantic-segmentation" /> and keypoint estimation the target is
+  <NoteLink to="invariance-and-equivariance">equivariant</NoteLink>: boxes, masks and keypoints must move with the
+  pixels. A horizontal flip of a face also swaps the labels of the left and right eyes.
+
+## Where augmentation sits in a pipeline
+
+Augmentation is applied after the data are split, to training examples only. Validation and
+<NoteLink to="test-sets">test data</NoteLink> stay unaugmented, except in a robustness test that asks how a model
+handles a named transformation. When transformed copies are stored, all copies of one source example belong to the same
+fold: a copy in the validation fold of its own training source is a near duplicate, and cross-validation then overstates
+accuracy (<NoteLink to="data-leakage" />, <NoteLink to="grouped-cross-validation" />). Copies drawn afresh at each epoch
+give more distinct examples than a fixed set of stored copies. Augmenting only the examples of a rare class is a form of
+oversampling for <NoteLink to="class-imbalance" />, with the same label-preservation requirement.
 
 ## Mixing examples
 
-Standard data augmentation perturbs individual examples independently. **Mixing augmentations** interpolate between
-multiple independent training instances, expanding the support beyond discrete input clusters
-<Cite id="zhang2018mixup" />.
+Mixup trains on convex combinations $\lambda\xvec_i + (1 - \lambda)\xvec_j$ of two inputs with the same combination of
+their one-hot labels, and CutMix pastes a rectangle of one image into another and mixes the labels by area
+<Cite id="zhang2018mixup" /> <Cite id="yun2019cutmix" />. Neither preserves labels by design. Both change the target
+along with the input and place training mass between the classes, so their $p_{\text{aug}}$ is a deliberately softened
+posterior. <NoteLink to="mixup-and-cutmix" /> covers them.
 
-### Mixup
+## Augmentation without labels
 
-Hongyi Zhang et al. introduced **Mixup**, which constructs virtual training instances via convex combinations of pairs
-$(\mathbf{x}_i, \mathbf{y}_i)$ and $(\mathbf{x}_j, \mathbf{y}_j)$ <Cite id="zhang2018mixup" />:
+The label-preservation assumption also supplies a training signal for unlabelled data.
+<NoteLink to="consistency-regularisation" /> asks the model to give two copies of an unlabelled input the same
+prediction. <NoteLink to="fixmatch" /> labels an input by the model's prediction on a weakly augmented copy, when that
+prediction's confidence exceeds a threshold such as $0.95$, and trains on a strongly augmented copy with that label
+<Cite id="sohn2020" />. <NoteLink to="unsupervised-data-augmentation" /> uses the same idea with RandAugment and
+back-translation as the strong augmentations <Cite id="xie2020uda" />. In <NoteLink to="contrastive-learning" />, two
+copies of one input form a positive pair, so the augmentations decide which information the representation keeps
+<Cite id="chen2020" />; <NoteLink to="data-augmentation-for-self-supervision" /> and
+<NoteLink to="self-supervised-data-design" /> cover the choice. In all of these, an augmentation that changes the class
+teaches the model to ignore the very feature that defines it.
 
-$$
-\tilde{\mathbf{x}} = \lambda \mathbf{x}_i + (1 - \lambda) \mathbf{x}_j, \quad \tilde{\mathbf{y}} = \lambda \mathbf{y}_i + (1 - \lambda) \mathbf{y}_j
-$$
+## Assumptions
 
-where $\lambda \sim \operatorname{Beta}(\alpha, \alpha)$ with hyperparameter $\alpha \in (0, 1]$.
-
-| Training Objective | Decision Boundary Geometry | Inter-Manifold Confidence | Calibration Behavior |
-| :--- | :--- | :--- | :--- |
-| **Standard ERM** | Sharp step-function boundaries adjacent to training instances | Saturated $100\%$ confidence in empty unobserved regions | Overconfident predictions; fragile to distribution shift |
-| **Mixup Regularization** | Linear transition regions along interpolated convex chords | Soft, linearly calibrated probabilities between manifolds | Graceful degradation; improved calibration error |
-
-Mixup enforces linear behavior between training examples:
-1. It prevents the network from assigning $100\%$ confidence to points in empty space between disparate class manifolds.
-2. It stabilizes adversarial robustness and substantially improves probability calibration under distribution shift.
-
-### CutMix
-
-While Mixup linearly blends pixel intensities—often creating unnatural, ghost-like composite images—**CutMix** cuts and
-pastes rectangular spatial regions between images:
-
-$$
-\tilde{\mathbf{x}} = \mathbf{M} \odot \mathbf{x}_i + (\mathbf{1} - \mathbf{M}) \odot \mathbf{x}_j, \quad \tilde{\mathbf{y}} = \lambda \mathbf{y}_i + (1 - \lambda) \mathbf{y}_j
-$$
-
-where $\mathbf{M} \in \{0, 1\}^{W \times H}$ is a binary rectangular mask, and
-$\lambda = 1 - \frac{\text{Area}(\mathbf{M})}{W \times H}$. CutMix preserves natural local textures while forcing the
-network to identify objects from partial spatial cues without relying on a single localized feature.
-
-## Consistency training
-
-Data augmentation provides the supervisory backbone for modern semi-supervised learning (SSL) via **consistency
-regularization** (e.g., FixMatch, Unsupervised Data Augmentation).
-
-In consistency training, unlabelled instances $\mathbf{u} \in \mathcal{U}$ are processed through two stochastic
-branches:
-1. **Weak augmentation** $\alpha(\mathbf{u})$: Standard, mild transforms (such as simple cropping and horizontal
-   flipping) that preserve high model confidence.
-2. **Strong augmentation** $\mathcal{A}(\mathbf{u})$: Aggressive transforms (such as RandAugment, CutMix, or CTAugment)
-   that heavily distort the input.
-
-$$
-\mathbf{u} \longrightarrow \begin{cases}
-\alpha(\mathbf{u}) \xrightarrow{\text{Weak}} \hat{y} = \arg\max_k P(k \mid \alpha(\mathbf{u})) \quad \text{if } \max_k P(k \mid \alpha(\mathbf{u})) \ge \tau \\
-\mathcal{A}(\mathbf{u}) \xrightarrow{\text{Strong}} P(\cdot \mid \mathcal{A}(\mathbf{u})) \quad \xrightarrow{\text{Supervised by } \hat{y}} \mathcal{H}\big(\hat{y}, \, P(\cdot \mid \mathcal{A}(\mathbf{u}))\big)
-\end{cases}
-$$
-
-The consistency loss is computed only when the model's confidence on the weakly augmented view exceeds a stringent
-threshold $\tau$ (typically $\tau \ge 0.95$):
-
-$$
-\mathcal{L}_{\text{consistency}} = \mathbb{I}\left( \max_k P(k \mid \alpha(\mathbf{u})) \ge \tau \right) \, \mathcal{H}\left( \arg\max_k P(k \mid \alpha(\mathbf{u})), \, P(\cdot \mid \mathcal{A}(\mathbf{u})) \right)
-$$
-
-This mechanism leverages the model's own high-confidence predictions on easy views to supervise learning on heavily
-distorted views, driving decision boundaries out of high-density unlabelled regions.
+- Every transformation maps the data distribution to itself, exactly or nearly. Under an exact invariance the augmented
+  distribution equals the real one.
+- Where copies change label, copies with the right label outnumber them, so the most probable class under
+  $p_{\text{aug}}$ matches the one under $p$.
+- The copies resemble inputs met at test time. Copies far from the test distribution cost capacity and add nothing at
+  test time.
+- The model is flexible enough to fit the augmented distribution. A small model trained on many unlike copies can
+  underfit the clean data.
 
 ## Pitfalls
 
-1. **Semantic label destruction via excessive distortion**: Pushing augmentation magnitudes beyond physical limits (e.g.
-   cropping out the focal object or over-saturating pixels to pure white/black) forces the network to learn nonsensical
-   noise correlations.
-2. **Inference-time distribution gap**: Applying severe augmentations that do not resemble production data without
-   properly adjusting test-time evaluation; models can suffer a drop in in-domain accuracy if clean canonical features
-   are underrepresented in training batches.
-3. **Miscalibration from soft label mixing**: Mixup softens target probabilities, compressing output logits toward zero.
-   While cross-entropy improves, raw softmax probabilities underestimate true certainty, requiring post-hoc temperature
-   scaling for critical threshold decisions.
-4. **Data pipeline GPU starvation**: Executing CPU-bound Python augmentation routines inside unoptimized DataLoader
-   workers stalls high-throughput GPU tensor cores, reducing end-to-end training efficiency. Augmentation pipelines
-   should be compiled directly into GPU kernels (e.g. via NVIDIA DALI or PyTorch vmap).
-5. **Leakage through augmented validation sets**: Applying data augmentation to validation or test splits before
-   evaluating performance. Augmentation must be applied strictly to training batches; evaluation splits must remain
-   pristine, unperturbed representations of the real world.
+- **Transformations that change the label.** Rotating digits by $180°$, flipping radiographs, shifting the hue of
+  stained tissue, cropping out the object of a detection label. Each trains the model on the wrong posterior near the
+  affected inputs.
+- **Reading the label-change rate as the harm.** The worked example has jitter and scaling with the same rate and
+  different effects. The test is whether the boundary moves, measured by accuracy on clean held-out data, per class.
+- **Leakage through stored copies.** Copies of one example split across folds inflate cross-validated accuracy.
+- **Augmented evaluation data.** Augmenting validation or test data measures a different distribution from the one the
+  model will meet.
+- **Fixed copies instead of fresh draws.** Transforming the dataset once gives the model a fixed set of examples; fresh
+  draws at each epoch give it new ones.
+- **Targets left behind.** Boxes, masks, keypoints and left-right labels that are not transformed with the input become
+  wrong labels.

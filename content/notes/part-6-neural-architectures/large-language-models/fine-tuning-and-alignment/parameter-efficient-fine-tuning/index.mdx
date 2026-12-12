@@ -15,7 +15,6 @@ aliases:
     BitFit,
     diff pruning,
     sparse fine-tuning,
-    Hugging Face PEFT,
   ]
 requires: [transformer, backpropagation]
 partOf: [adapting-pretrained-language-models]
@@ -27,9 +26,9 @@ related:
     pruning-and-sparsity,
     bias-terms-and-dropout-in-modern-transformers,
   ]
-references: [houlsby2019, hu2022, he2022unified, lester2021, li2021prefix, liu2022ia3, benzaken2022, biderman2024, schulman2025lora, mangrulkar2022]
+references: [houlsby2019, hu2022, he2022unified, lester2021, li2021prefix, liu2022ia3, benzaken2022, biderman2024, schulman2025lora]
 status: draft
-updated: 2026-10-07
+updated: 2026-12-06
 ---
 
 import {
@@ -321,28 +320,5 @@ subspace for the optimiser, cutting optimiser memory by up to 65.5% while updati
 
 ## Tools
 
-**Hugging Face PEFT** implements LoRA and its variants, IA3, prompt tuning, prefix tuning, P-tuning, LoHa, LoKr,
-orthogonal fine-tuning and others behind one interface <Cite id="mangrulkar2022" /> <Cite id="hf2026peftmethods" />. A
-configuration names the method and the target modules, `get_peft_model` wraps a Transformers model, and
-`merge_and_unload` folds a mergeable adapter into the base weights <Cite id="hf2026peftlora" />:
-
-```python
-from peft import LoraConfig, get_peft_model
-
-config = LoraConfig(r=16, lora_alpha=32, lora_dropout=0.05, target_modules="all-linear", task_type="CAUSAL_LM")
-model = get_peft_model(base_model, config)
-model.print_trainable_parameters()  # trainable count and share of the model
-# ... train ...
-merged = model.merge_and_unload()  # a plain Transformers model with W0 + (alpha / r) B A
-```
-
-`print_trainable_parameters` is the first check of a configuration: its count should match the formulas above. Several
-adapters can be loaded on one base, and a batch can route each sequence to a different adapter
-<Cite id="hf2026peftlora" />. TRL's trainers accept a PEFT configuration directly <Cite id="hf2026trlsft" />.
-
-**Other tools.** The Adapters library implements ten adapter methods with operators to stack and combine them
-<Cite id="poth2023" />. Unsloth <Cite id="han2023unsloth" />, Axolotl <Cite id="axolotl2023" /> and LLaMA-Factory
-<Cite id="zheng2024llamafactory" /> wrap Transformers, PEFT and TRL into configured training runs for LoRA, QLoRA and
-full fine-tuning. <NoteLink to="supervised-fine-tuning">Supervised fine-tuning</NoteLink> covers the loss these runs
-optimise, and <NoteLink to="bootstrapping-a-language-model-for-a-new-task">bootstrapping a language model for a new
-task</NoteLink> walks through a complete one.
+The libraries that implement these methods, load and merge adapters, and run LoRA, QLoRA and full fine-tuning
+are listed in <NoteLink to="adapting-pretrained-language-models">adapting pretrained language models</NoteLink>.

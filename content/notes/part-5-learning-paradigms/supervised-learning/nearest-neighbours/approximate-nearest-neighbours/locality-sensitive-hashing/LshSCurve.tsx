@@ -1,72 +1,116 @@
-import { useMemo } from 'react'
-import { Curve, Figure, formatNumber, Handle, int, Plot, Readout, slider, useAxis, useFigureState } from 'aifn-render'
-import { linspace, toFlat } from 'aifn-compute/foundation/tensor'
+import { useCallback } from 'react'
+import { cartesian, lines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { DraggableLine, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { linspace, toFlat } from 'omai-engine/tensor'
 
 const ANGLES = toFlat(linspace(0, 180, 181))
 const X_RANGE: [number, number] = [0, 180]
-const Y_RANGE: [number, number | undefined] = [0, 1]
+const Y_RANGE: [number, number] = [0, 1]
 
 /** Probability that a pair at angle θ (degrees) shares a bucket in at least one of L tables of k random-hyperplane bits. */
 const retrieve = (theta: number, k: number, L: number) => 1 - (1 - (1 - theta / 180) ** k) ** L
 
 /** The S-curve of random-hyperplane LSH: AND over k bits, OR over L tables. */
 export function LshSCurve() {
-  const state = useFigureState({
-    k: int(10, { min: 1, max: 30, step: 1, label: 'bits per key k', format: (v) => String(v) }),
-    L: int(20, { min: 1, max: 100, step: 1, label: 'tables L', format: (v) => String(v) }),
-    near: slider(0, 180, 30, { step: 1, label: 'near angle (°)', format: (v) => String(v) }),
-    far: slider(0, 180, 90, { step: 1, label: 'far angle (°)', format: (v) => String(v) }),
-  })
+  const t = useTokens()
+  const { values, set } = useParams({ k: 10, L: 20, near: 30, far: 90 })
+  const { k, L, near, far } = values
 
-  const series = useMemo(
-    () =>
-      [
-        { name: 'one hash', x: ANGLES, y: ANGLES.map((t) => 1 - t / 180), muted: true, dashed: true },
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'one hash', x: ANGLES, y: ANGLES.map((a) => 1 - a / 180), colour: t.muted, dash: 'dashed' },
+            { name: `k = ${k}, L = 1`, x: ANGLES, y: ANGLES.map((a) => retrieve(a, k, 1)), colour: t.tab1, width: 2 },
+            {
+              name: `k = ${k}, L = ${L}`,
+              x: ANGLES,
+              y: ANGLES.map((a) => retrieve(a, k, L)),
+              colour: t.tab0,
+              width: 2,
+            },
+          ]),
+        ],
         {
-          name: `k = ${state.k}, L = 1`,
-          x: ANGLES,
-          y: ANGLES.map((t) => retrieve(t, state.k, 1)),
-          slot: 1,
+          figure: fig,
+          x: { label: 'angle θ between query and point (degrees)', limits: X_RANGE },
+          y: { label: 'probability of retrieval', limits: Y_RANGE },
         },
-        {
-          name: `k = ${state.k}, L = ${state.L}`,
-          x: ANGLES,
-          y: ANGLES.map((t) => retrieve(t, state.k, state.L)),
-          slot: 0,
-        },
-      ] as const,
-    [state.k, state.L],
+      ),
+    [k, L, t],
   )
-  const p1 = 1 - state.near / 180
-  const p2 = 1 - state.far / 180
+  const p1 = 1 - near / 180
+  const p2 = 1 - far / 180
   const rho = p1 > p2 && p2 > 0 && p1 < 1 ? Math.log(1 / p1) / Math.log(1 / p2) : NaN
   // Where p^k = 1/L the retrieval probability is 1 - (1 - 1/L)^L, at least 1 - 1/e: the knee of the S-curve.
-  const threshold = 180 * (1 - (1 / state.L) ** (1 / state.k))
+  const threshold = 180 * (1 - (1 / L) ** (1 / k))
 
-  const xAxis = useAxis({ label: 'angle θ between query and point (degrees)', range: X_RANGE })
-  const yAxis = useAxis({ label: 'probability of retrieval', range: Y_RANGE })
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Locality-sensitive hashing: amplification by AND and OR"
-      state={state}
       caption="Random-hyperplane hashing: one bit collides for a pair at angle θ with probability 1 − θ/180°. A key of k bits (AND) collides with probability (1 − θ/180°)^k; L independent tables (OR) retrieve the pair with probability 1 − (1 − (1 − θ/180°)^k)^L. Raising k moves the S-curve left and makes it steeper; raising L moves it right. Drag the near and far lines to set the angles a query must separate."
-
-      readouts={
+      controls={
         <>
-          <Readout label="P(retrieve near)" value={formatNumber(retrieve(state.near, state.k, state.L))} />
-          <Readout label="P(retrieve far)" value={formatNumber(retrieve(state.far, state.k, state.L))} />
-          <Readout label="ρ = ln(1/p₁)/ln(1/p₂)" value={Number.isFinite(rho) ? formatNumber(rho) : '–'} />
-          <Readout label="knee where p^k = 1/L (°)" value={formatNumber(threshold)} />
+          <NumberField
+            label="bits per key k"
+            value={k}
+            onChange={(v) => set({ k: v })}
+            min={1}
+            max={30}
+            step={1}
+            integer
+          />
+          <NumberField label="tables L" value={L} onChange={(v) => set({ L: v })} min={1} max={100} step={1} integer />
+          <NumberField
+            label="near angle (°)"
+            value={near}
+            onChange={(v) => set({ near: v })}
+            min={0}
+            max={180}
+            step={1}
+          />
+          <NumberField label="far angle (°)" value={far} onChange={(v) => set({ far: v })} min={0} max={180} step={1} />
         </>
       }
+      readouts={[
+        { label: 'P(retrieve near)', value: formatNumber(retrieve(near, k, L)) },
+        { label: 'P(retrieve far)', value: formatNumber(retrieve(far, k, L)) },
+        { label: 'ρ = ln(1/p₁)/ln(1/p₂)', value: Number.isFinite(rho) ? formatNumber(rho) : '–' },
+        { label: 'knee where p^k = 1/L (°)', value: formatNumber(threshold) },
+      ]}
     >
-      <Plot x={xAxis} y={yAxis} height={340}>
-        <Curve {...series[0]} />
-        <Curve {...series[1]} />
-        <Curve {...series[2]} />
-        <Handle {...state.handle('near', { label: 'near' })} />
-        <Handle {...state.handle('far', { label: 'far' })} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart
+        aspect={720 / 340}
+        narrowAspect={1.3}
+        build={build}
+        overlay={
+          <>
+            <DraggableLine
+              axis="x"
+              value={near}
+              onChange={(v) => set({ near: v })}
+              min={0}
+              max={180}
+              step={1}
+              label="near"
+            />
+            <DraggableLine
+              axis="x"
+              value={far}
+              onChange={(v) => set({ far: v })}
+              min={0}
+              max={180}
+              step={1}
+              label="far"
+            />
+          </>
+        }
+      />
+    </FigureFrame>
   )
 }

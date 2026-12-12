@@ -3,6 +3,9 @@
  * version, difference penalties, Kronecker products and a Cholesky solver. Bases have at most a few hundred columns.
  */
 
+import { choSolve, choleskyJitter } from 'omai-engine/numerics/linalg'
+import { toArray, toFlat } from 'omai-engine/tensor'
+
 export type Matrix = number[][]
 
 /** The cardinal cubic B-spline on [0, 4), the building block of every evenly spaced cubic basis. */
@@ -96,46 +99,16 @@ export function addScaled(A: Matrix, ...terms: [number, Matrix][]): Matrix {
   return A.map((row, i) => row.map((v, j) => terms.reduce((s, [c, M]) => s + c * M[i][j], v)))
 }
 
-/** Lower Cholesky factor of a symmetric positive-definite matrix. A tiny jitter guards against round-off. */
-export function cholesky(A: Matrix): Matrix {
-  const n = A.length
-  const L: Matrix = Array.from({ length: n }, () => Array(n).fill(0))
-  for (let i = 0; i < n; i++)
-    for (let j = 0; j <= i; j++) {
-      let s = A[i][j]
-      for (let k = 0; k < j; k++) s -= L[i][k] * L[j][k]
-      L[i][j] = i === j ? Math.sqrt(Math.max(s, 1e-12)) : s / L[j][j]
-    }
-  return L
-}
+/** Lower Cholesky factor of a symmetric positive-definite matrix (the engine's, with its jitter ladder for round-off). */
+export const cholesky = (A: Matrix): Matrix => toArray(choleskyJitter(A).l) as Matrix
 
-/** Solve (L Lᵀ) u = v. */
-export function cholSolve(L: Matrix, v: number[]): number[] {
-  const n = v.length
-  const z = Array(n).fill(0)
-  for (let i = 0; i < n; i++) {
-    let s = v[i]
-    for (let k = 0; k < i; k++) s -= L[i][k] * z[k]
-    z[i] = s / L[i][i]
-  }
-  const u = Array(n).fill(0)
-  for (let i = n - 1; i >= 0; i--) {
-    let s = z[i]
-    for (let k = i + 1; k < n; k++) s -= L[k][i] * u[k]
-    u[i] = s / L[i][i]
-  }
-  return u
-}
+/** Solve (L Lᵀ) u = v (the engine's cho_solve). */
+export const cholSolve = (L: Matrix, v: number[]): number[] => Array.from(toFlat(choSolve(L, v)))
 
 /** tr(A⁻¹ G) for A = L Lᵀ: the effective degrees of freedom when G = Bᵀ W B. */
 export function traceSolve(L: Matrix, G: Matrix): number {
-  let t = 0
-  for (let k = 0; k < G.length; k++)
-    t += cholSolve(
-      L,
-      G.map((row) => row[k]),
-    )[k]
-  return t
+  const X = toArray(choSolve(L, G)) as Matrix
+  return X.reduce((t, row, k) => t + row[k], 0)
 }
 
 export const dot = (a: number[], b: number[]) => a.reduce((s, v, i) => s + v * b[i], 0)

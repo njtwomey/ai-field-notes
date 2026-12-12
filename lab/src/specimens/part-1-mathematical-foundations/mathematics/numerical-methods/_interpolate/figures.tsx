@@ -1,35 +1,28 @@
-import { useMemo } from 'react'
-import { child, normals, stream, uniform } from 'aifn-compute/foundation/random'
+import { gcvScore, gram, posteriorCovariance, solvePenalised } from 'omai-engine/gam'
+import { akima, cubicSpline, interp1d, lagrange, pchip, type PPoly } from 'omai-engine/numerics/interpolate'
+import { polyder, polyval } from 'omai-engine/numerics/polynomial'
+import { keyFromPath, normal, uniform } from 'omai-engine/random'
+import { ps } from 'omai-engine/stats/smoothing'
+import { linspace, matmul, reshape, mul, sum, tensor, toArray, toFlat, type Tensor } from 'omai-engine/tensor'
+import { useCallback, useMemo, useState } from 'react'
+import { band, cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  akima,
-  bsplineBasis,
-  cubicSpline,
-  evaluatePiecewise,
-  interpolatingPolynomial,
-  linearInterpolant,
-  pchip,
-  pspline,
-  psplineGcvPath,
-  uniformKnots,
-  type PiecewisePolynomial,
-} from 'aifn-compute/numerics/interpolate'
-import { argmin, linspace, tensor, toFlat, toRows, type Tensor } from 'aifn-compute/foundation/tensor'
-import { categorical, useTheme } from 'aifn-render/design'
-import { Figure } from 'aifn-render/layout'
-import {
-  choice,
-  row,
-  slider,
-  toggle,
-  useComputed,
-  useFigureState,
-  type ParamDefs,
-  type SliderDef,
-} from 'aifn-render/state'
-import { Area, Curve, Handle, Plot, Plots, Points, Readout, useAxis } from 'aifn-render/viz'
-import { formatValue } from '@lab/views'
-const GRID = linspace(0, 10, 401)
-const GRID_X = toFlat(GRID)
+  ControlPanel,
+  DraggableLine,
+  DraggablePoints,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  Select,
+  Toggle,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatValue } from '@lab/views/format'
+
+const SEED = 1
+const GRID_X = toFlat(linspace(0, 10, 401))
 
 const START: [number, number][] = [
   [0.5, 1],
@@ -41,201 +34,263 @@ const START: [number, number][] = [
   [9.5, 4],
 ]
 
-const METHODS = ['linear', 'natural cubic', 'not-a-knot cubic', 'PCHIP', 'Akima', 'polynomial'] as const
-type MethodName = (typeof METHODS)[number]
+type MethodName = 'linear' | 'natural cubic' | 'not-a-knot cubic' | 'PCHIP' | 'Akima' | 'polynomial'
+const METHODS: MethodName[] = ['linear', 'natural cubic', 'not-a-knot cubic', 'PCHIP', 'Akima', 'polynomial']
 
-function interpolant(method: MethodName, x: Tensor, y: Tensor): PiecewisePolynomial | null {
-  switch (method) {
-    case 'linear':
-      return linearInterpolant(x, y)
-    case 'natural cubic':
-      return cubicSpline(x, y, { bc: 'natural' })
-    case 'not-a-knot cubic':
-      return cubicSpline(x, y)
-    case 'PCHIP':
-      return pchip(x, y)
-    case 'Akima':
-      return akima(x, y)
-    case 'polynomial':
-      return null
+/** The interpolant's values and second derivative on the grid, from omai-engine's interpolators. */
+function interpolate(method: MethodName, x: number[], y: number[]): { f: number[]; d2: number[] } {
+  if (method === 'linear') {
+    // Piecewise linear: f″ is zero inside every piece (and undefined at the knots).
+    return { f: toFlat(interp1d(x, y, { fillValue: 'extrapolate' })(GRID_X) as Tensor), d2: GRID_X.map(() => 0) }
   }
+  if (method === 'polynomial') {
+    // The degree-6 interpolating polynomial in power form, lowest coefficient first.
+    const c = lagrange(x, y)
+    return { f: toFlat(polyval(GRID_X, c) as Tensor), d2: toFlat(polyval(GRID_X, polyder(c, 2)) as Tensor) }
+  }
+  const pp: PPoly =
+    method === 'natural cubic'
+      ? cubicSpline(x, y, 'natural')
+      : method === 'not-a-knot cubic'
+        ? cubicSpline(x, y)
+        : method === 'PCHIP'
+          ? pchip(x, y)
+          : akima(x, y)
+  return { f: toFlat(pp.evaluate(GRID_X) as Tensor), d2: toFlat(pp.evaluate(GRID_X, 2) as Tensor) }
 }
-
-/** Each point's coordinates as two on-chart fields, p0x, p0y, …: dragged on the chart, kept in the URL. */
-const POINT_FIELDS: Record<string, SliderDef> = Object.fromEntries(
-  START.flatMap(([px, py], i) => [
-    [`p${i}x`, slider(0, 10, px, { onChart: true, step: 0.05 })],
-    [`p${i}y`, slider(-1, 7, py, { onChart: true, step: 0.05 })],
-  ]),
-)
-const INTERPOLANT_SCHEMA = {
-  focus: choice(METHODS, 'PCHIP', { label: 'show the second derivative of' }),
-  ...POINT_FIELDS,
-} satisfies ParamDefs
 
 /** Interpolants through the same points: smoothness against overshoot. */
 export function InterpolantsCompared() {
-  const state = useFigureState(INTERPOLANT_SCHEMA)
-  const focus = state.focus as MethodName
-  const values = state.values as unknown as Record<string, number>
-  const key = START.map((_, i) => `${values[`p${i}x`]},${values[`p${i}y`]}`).join(';')
-  const sorted = useMemo(
-    () =>
-      key
-        .split(';')
-        .map((p) => p.split(',').map(Number) as [number, number])
-        .sort((a, b) => a[0] - b[0]),
-    [key],
-  )
-  const x = useMemo(() => tensor(sorted.map((p) => p[0])), [sorted])
-  const y = useMemo(() => tensor(sorted.map((p) => p[1])), [sorted])
-  const distinct = sorted.every((p, i) => i === 0 || p[0] > sorted[i - 1][0])
-  const curves = useMemo(() => {
-    if (!distinct) return null
-    return METHODS.map((m) => {
-      const pp = interpolant(m, x, y)
-      if (pp) {
-        return {
-          m,
-          f: toFlat(evaluatePiecewise(pp, GRID)),
-          d2: toFlat(evaluatePiecewise(pp, GRID, { derivative: 2 })),
-        }
-      }
-      const p = interpolatingPolynomial(x, y)
-      return { m, f: toFlat(p.evaluate(GRID)), d2: toFlat(p.evaluate(GRID, 2)) }
-    })
-  }, [x, y, distinct])
-  const chosen = curves?.find((c) => c.m === focus)
-  // The lower panel follows on release: redrawing it on every pointer move is what made the drag slow.
-  const d2 = useComputed(() => chosen?.d2 ?? null, [chosen], { mode: 'release' })
-  const overshoot = chosen ? Math.max(...chosen.f) - Math.max(...sorted.map((p) => p[1])) : NaN
+  const t = useTokens()
+  const { values, set } = useParams({ focus: 'PCHIP' as MethodName })
+  const focus = values.focus
+  const [pointsXY, setPoints] = useState<[number, number][]>(START)
+  const sorted = useMemo(() => [...pointsXY].sort((a, b) => a[0] - b[0]), [pointsXY])
   const px = useMemo(() => sorted.map((p) => p[0]), [sorted])
   const py = useMemo(() => sorted.map((p) => p[1]), [sorted])
-  // The curves are live (patched while a point is dragged) and live layers draw no legend: the key is a readout.
-  const colours = categorical(useTheme().resolved)
-  const xa = useAxis({ label: 'x', range: [0, 10] })
-  const ya = useAxis({ label: 'f(x)', range: [-1, 7] })
-  const yd = useAxis({ label: 'f″(x)', hold: 'initial', key: focus })
+  const distinct = sorted.every((p, i) => i === 0 || p[0] > (sorted[i - 1]?.[0] ?? -Infinity))
+  const curves = useMemo(
+    () => (distinct ? METHODS.map((m) => ({ m, ...interpolate(m, px, py) })) : null),
+    [px, py, distinct],
+  )
+  const chosen = curves?.find((c) => c.m === focus)
+  const overshoot = chosen ? Math.max(...chosen.f) - Math.max(...py) : NaN
+  const colours = [t.tab0, t.tab1, t.tab2, t.tab3, t.tab4, t.tab5]
+  const buildF = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines(
+            (curves ?? []).map((c, i) => ({
+              name: c.m,
+              x: GRID_X,
+              y: c.f,
+              colour: colours[i] ?? t.fg,
+              width: c.m === focus ? 3 : 1,
+            })),
+          ),
+          points([{ name: 'points', x: px, y: py, colour: t.fg, size: 8 }]),
+        ],
+        { figure: fig, x: { label: 'x', limits: [0, 10] }, y: { label: 'f(x)', limits: [-1, 7] } },
+      ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [curves, focus, px, py, t],
+  )
+  const buildD2 = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines(
+            chosen === undefined
+              ? []
+              : [{ name: `${focus}: f″(x)`, x: GRID_X, y: chosen.d2, colour: colours[METHODS.indexOf(focus)] ?? t.fg }],
+          ),
+        ],
+        { figure: fig, x: { label: 'x', limits: [0, 10] }, y: { label: 'f″(x)' }, legend: false },
+      ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [chosen, focus, t],
+  )
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Six interpolants through the same points"
-      defaultSize="L"
       purpose="Cubic splines are C² but overshoot between points; PCHIP and Akima give up the continuous second derivative to stay within the data's shape."
-      state={state}
-      readouts={{
-        interpolants: METHODS.map((m, i) => <Readout key={m} label={m} value="" color={colours[i]} />),
-        [focus]: (
-          <>
-            <Readout label="overshoot above the highest point" value={formatValue(overshoot)} />
-            {!distinct && <Readout label="note" value="two points share an x; interpolants need distinct x" />}
-          </>
-        ),
-      }}
-      caption="Drag the points. The chosen interpolant is drawn thick, the others thin. Put two neighbours at the same height: the cubic splines bulge between them, PCHIP stays flat. The lower panel shows the chosen interpolant's f″: continuous for the cubic splines, zero for linear, jumps at the knots for PCHIP and Akima. The degree-6 polynomial swings far outside the data."
+      controls={
+        <Select
+          label="show the second derivative of"
+          value={focus}
+          options={METHODS.map((m) => ({ value: m, label: m }))}
+          onChange={(v) => set({ focus: v })}
+        />
+      }
+      readouts={[
+        { label: 'overshoot above the highest point', value: formatValue(overshoot) },
+        ...(distinct ? [] : [{ label: 'note', value: 'two points share an x; interpolants need distinct x' }]),
+      ]}
+      caption="omai-engine's interp1d (linear), cubicSpline (natural and not-a-knot), pchip, akima and lagrange (the degree-6 polynomial, evaluated with polyval). Drag the points. The chosen interpolant is drawn thick, the others thin. Put two neighbours at the same height: the cubic splines bulge between them, PCHIP stays flat. The lower panel shows the chosen interpolant's f″: continuous for the cubic splines, zero for linear, jumps at the knots for PCHIP and Akima. The degree-6 polynomial swings far outside the data."
     >
-      <Plots rows={2} heights={[2, 1]}>
-        <Plot x={xa} y={ya}>
-          {(curves ?? []).map((c, i) => (
-            <Curve
-              key={c.m}
-              name={c.m}
-              x={GRID_X}
-              y={c.f}
-              slot={i}
-              thin={c.m !== focus}
-              width={c.m === focus ? 3 : undefined}
-              live
+      <div className="flex w-full flex-col gap-2">
+        <ResponsiveChart
+          aspect={720 / 300}
+          narrowAspect={1.3}
+          build={buildF}
+          overlay={
+            <DraggablePoints
+              points={pointsXY}
+              onChange={(p) =>
+                setPoints(
+                  p.map(([x, y]): [number, number] => [Math.min(10, Math.max(0, x)), Math.min(7, Math.max(-1, y))]),
+                )
+              }
             />
-          ))}
-          <Points name="points" x={px} y={py} emphasis live />
-          {START.map((_, i) => (
-            <Handle key={i} {...state.handle([`p${i}x`, `p${i}y`] as unknown as readonly [string, string])} />
-          ))}
-        </Plot>
-        <Plot x={xa} y={yd}>
-          {d2.value && (
-            <Curve name={`${focus}: f″(x)`} x={GRID_X} y={d2.value} slot={METHODS.indexOf(focus)} stale={d2.stale} />
-          )}
-        </Plot>
-      </Plots>
-    </Figure>
+          }
+        />
+        <ResponsiveChart aspect={720 / 160} narrowAspect={2.2} build={buildD2} />
+      </div>
+    </FigureFrame>
   )
 }
 
-const LOG_LAMBDA = linspace(-4, 5, 91)
-const LOG_LAMBDA_X = toFlat(LOG_LAMBDA)
+const LOG_LAMBDA_X = toFlat(linspace(-4, 5, 91))
 const TRUTH = GRID_X.map((v) => Math.sin(v) + 0.3 * Math.cos(3 * v))
+const N_DATA = 100
+const DATA_X = toFlat(uniform(keyFromPath(SEED, 'pspline', 'x'), [N_DATA], { low: 0, high: 10 }))
+const DATA_E = toFlat(mul(0.35, normal(keyFromPath(SEED, 'pspline', 'e'), [N_DATA])) as Tensor)
+const DATA_Y = DATA_X.map((v, i) => Math.sin(v) + 0.3 * Math.cos(3 * v) + (DATA_E[i] ?? 0))
+
+/**
+ * A P-spline fit at one λ: omai-engine's ps basis (cubic B-splines with a second-difference penalty), solved by the
+ * GAM module's penalised least squares, with its GCV score and pointwise standard errors.
+ */
+function psplineFit(segments: number, lambda: number) {
+  const basis = ps(DATA_X, { k: segments + 3, range: [0, 10] })
+  const p = basis.X.shape[1] ?? 0
+  const S = Float64Array.from(toFlat(basis.penalties[0] as Tensor), (v) => lambda * v)
+  const g = gram(
+    Float64Array.from(toFlat(basis.X)),
+    N_DATA,
+    p,
+    new Float64Array(N_DATA).fill(1),
+    Float64Array.from(DATA_Y),
+  )
+  const sol = solvePenalised(g, S)
+  return { basis, p, sol, gcv: gcvScore(sol, N_DATA), sigma2: sol.rss / (N_DATA - sol.edfTotal) }
+}
 
 /** P-spline smoothing against λ, with the GCV curve that chooses it. */
 export function PsplineSmoothing() {
-  const state = useFigureState({
-    smoother: row('1 · smoother', {
-      logLambda: slider(-4, 5, 0, { label: 'log₁₀ λ' }),
-      segments: slider(5, 40, 20, { step: 1, label: 'segments' }),
-    }),
-    reveal: row('2 · reveal', { showBasis: toggle(false, 'scaled B-splines cⱼBⱼ(x)') }),
-  })
-  const { logLambda, segments } = state.smoother
-  const showBasis = state.reveal.showBasis
-  const data = useMemo(() => {
-    const s = stream('pspline')
-    const x = toFlat(uniform(child(s, 'x'), 0, 10, { shape: [100] }) as Tensor)
-    const e = toFlat(normals(child(s, 'e'), 100, 0, 0.35))
-    return { x, y: x.map((v, i) => Math.sin(v) + 0.3 * Math.cos(3 * v) + e[i]) }
-  }, [])
-  const x = useMemo(() => tensor(data.x), [data])
-  const y = useMemo(() => tensor(data.y), [data])
-  const options = useMemo(() => ({ segments, range: [0, 10] as const }), [segments])
-  const fit = useMemo(() => pspline(x, y, { ...options, lambda: 10 ** logLambda }), [x, y, options, logLambda])
-  const path = useMemo(() => psplineGcvPath(x, y, LOG_LAMBDA, options), [x, y, options])
-  const gcv = useMemo(() => toFlat(path.gcv), [path])
-  const best = argmin(path.gcv) as number
-  const band = useMemo(() => {
-    const f = toFlat(fit.evaluate(GRID))
-    const se = toFlat(fit.standardError(GRID))
-    return { f, hi: f.map((v, i) => v + 2 * se[i]), lo: f.map((v, i) => v - 2 * se[i]) }
-  }, [fit])
-  const basis = useMemo(() => {
-    if (!showBasis) return []
-    const B = toRows(bsplineBasis(GRID, uniformKnots(0, 10, segments, 3), 3))
-    return toFlat(fit.coefficients).map((cj, j) => B.map((r) => r[j] * cj))
-  }, [showBasis, segments, fit])
-  const xa = useAxis({ label: 'x', range: [0, 10] })
-  const ya = useAxis({ label: 'y', range: [-2.5, 2.5] })
-  const la = useAxis({ label: 'log₁₀ λ', range: [-4, 5] })
-  const ga = useAxis({ label: 'GCV', hold: 'union', key: segments })
+  const t = useTokens()
+  const { values, set } = useParams({ logLambda: 0, segments: 20, showBasis: false as boolean })
+  const { logLambda, showBasis } = values
+  const segments = Math.round(values.segments)
+  const fit = useMemo(() => psplineFit(segments, 10 ** logLambda), [segments, logLambda])
+  const gcv = useMemo(() => LOG_LAMBDA_X.map((l) => psplineFit(segments, 10 ** l).gcv), [segments])
+  const best = gcv.reduce((b, v, i) => (v < (gcv[b] ?? Infinity) ? i : b), 0)
+  const curve = useMemo(() => {
+    const B = fit.basis.evaluate(GRID_X)
+    const beta = tensor(Array.from(fit.sol.beta))
+    const f = toFlat(matmul(B, beta) as Tensor)
+    // Var f(x) = b(x)ᵀ V b(x), with V the posterior covariance of the coefficients.
+    const V = reshape(tensor(Array.from(posteriorCovariance(fit.sol, fit.p, fit.sigma2))), [fit.p, fit.p])
+    const se = toFlat(sum(mul(matmul(B, V), B), 1) as Tensor).map(Math.sqrt)
+    const coefficients = Array.from(fit.sol.beta)
+    const rows = toArray(B) as number[][]
+    const scaled = showBasis ? coefficients.map((c, j) => rows.map((r) => (r[j] ?? 0) * c)) : []
+    return { f, lo: f.map((v, i) => v - 2 * (se[i] ?? 0)), hi: f.map((v, i) => v + 2 * (se[i] ?? 0)), scaled }
+  }, [fit, showBasis])
+  const buildFit = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          band([{ x: GRID_X, lower: curve.lo, upper: curve.hi, name: '± 2 se', colour: t.tab0, opacity: 0.2 }]),
+          lines([
+            ...curve.scaled.map((y, j) => ({ name: `c${j}B${j}(x)`, x: GRID_X, y, colour: t.tab3, width: 0.75 })),
+            { name: 'fit', x: GRID_X, y: curve.f, colour: t.tab0 },
+            { name: 'truth', x: GRID_X, y: TRUTH, colour: t.tab2, dash: 'dashed' },
+          ]),
+          points([{ name: 'data', x: DATA_X, y: DATA_Y, colour: t.muted, size: 4 }]),
+        ],
+        {
+          figure: fig,
+          x: { label: 'x', limits: [0, 10] },
+          y: { label: 'y', limits: [-2.5, 2.5] },
+          legend: !showBasis,
+        },
+      ),
+    [curve, showBasis, t],
+  )
+  const buildGcv = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([{ name: 'GCV(λ)', x: LOG_LAMBDA_X, y: gcv, colour: t.tab1 }]),
+          points([{ name: 'minimum', x: [LOG_LAMBDA_X[best] ?? NaN], y: [gcv[best] ?? NaN], colour: t.fg, size: 9 }]),
+        ],
+        { figure: fig, x: { label: 'log₁₀ λ', limits: [-4, 5] }, y: { label: 'GCV' }, legend: false },
+      ),
+    [gcv, best, t],
+  )
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="P-spline smoothing against λ"
-      defaultSize="L"
       purpose="A P-spline penalises second differences of neighbouring B-spline coefficients; λ moves the fit from interpolating noise to a straight line, and GCV picks a λ in between."
-      state={state}
-      readouts={
-        <>
-          <Readout label="effective degrees of freedom" value={formatValue(fit.edf)} />
-          <Readout label="GCV" value={formatValue(fit.gcv)} />
-          <Readout label="σ̂" value={formatValue(Math.sqrt(fit.sigma2))} />
-          <Readout label="GCV-optimal log₁₀ λ" value={formatValue(LOG_LAMBDA_X[best])} />
-        </>
+      controls={
+        <div className="flex w-full flex-col gap-3">
+          <ControlPanel title="1 · smoother" columns={2}>
+            <NumberField
+              label="log₁₀ λ"
+              value={logLambda}
+              onChange={(v) => set({ logLambda: v })}
+              min={-4}
+              max={5}
+              step={0.05}
+            />
+            <NumberField
+              label="segments"
+              value={segments}
+              onChange={(v) => set({ segments: v })}
+              min={5}
+              max={40}
+              step={1}
+              integer
+            />
+          </ControlPanel>
+          <ControlPanel title="2 · reveal">
+            <Toggle label="scaled B-splines cⱼBⱼ(x)" value={showBasis} onChange={(v) => set({ showBasis: v })} />
+          </ControlPanel>
+        </div>
       }
-      caption="Drag the vertical line on the GCV curve (or the slider). Small λ gives a wiggly fit with many effective degrees of freedom; large λ flattens it towards a line, which the second-difference penalty leaves unpenalised. Once there are enough segments, adding more barely changes the fit: the penalty, not the knots, sets the smoothness."
+      readouts={[
+        { label: 'effective degrees of freedom', value: formatValue(fit.sol.edfTotal) },
+        { label: 'GCV', value: formatValue(fit.gcv) },
+        { label: 'σ̂', value: formatValue(Math.sqrt(fit.sigma2)) },
+        { label: 'GCV-optimal log₁₀ λ', value: formatValue(LOG_LAMBDA_X[best] ?? NaN) },
+      ]}
+      caption="omai-engine's ps basis (cubic B-splines with a second-difference penalty) fitted by the GAM module's gram and solvePenalised, scored by gcvScore, with ± 2 standard errors from posteriorCovariance; 100 seeded noisy points. Drag the vertical line on the GCV curve (or type log λ). Small λ gives a wiggly fit with many effective degrees of freedom; large λ flattens it towards a line, which the second-difference penalty leaves unpenalised. Once there are enough segments, adding more barely changes the fit: the penalty, not the knots, sets the smoothness."
     >
-      <Plots rows={2} heights={[2, 1]}>
-        <Plot x={xa} y={ya}>
-          <Points name="data" x={data.x} y={data.y} muted />
-          {basis.map((b, j) => (
-            <Curve key={j} name="cⱼBⱼ(x)" x={GRID_X} y={b} thin slot={3} silent />
-          ))}
-          <Area name="± 2 se" x={GRID_X} y={band.hi} base={band.lo} slot={0} line={false} live />
-          <Curve name="fit" x={GRID_X} y={band.f} slot={0} live />
-          <Curve name="truth" x={GRID_X} y={TRUTH} slot={2} dashed />
-        </Plot>
-        <Plot x={la} y={ga}>
-          <Curve name="GCV(λ)" x={LOG_LAMBDA_X} y={gcv} slot={1} />
-          <Points name="minimum" x={[LOG_LAMBDA_X[best]]} y={[gcv[best]]} emphasis />
-          <Handle {...state.handle('smoother.logLambda', { label: 'λ' })} />
-        </Plot>
-      </Plots>
-    </Figure>
+      <div className="flex w-full flex-col gap-2">
+        <ResponsiveChart aspect={720 / 300} narrowAspect={1.3} build={buildFit} />
+        <ResponsiveChart
+          aspect={720 / 170}
+          narrowAspect={2}
+          build={buildGcv}
+          overlay={
+            <DraggableLine
+              axis="x"
+              value={logLambda}
+              onChange={(v) => set({ logLambda: v })}
+              min={-4}
+              max={5}
+              step={0.05}
+              label="λ"
+            />
+          }
+        />
+      </div>
+    </FigureFrame>
   )
 }

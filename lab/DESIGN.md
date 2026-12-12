@@ -1,8 +1,16 @@
-# aifn lab: design (UX v2, draft 1)
+# omai lab: design (UX v2, draft 1)
 
-The lab is the second version of the site's interactive layer. It depends only on `aifn` and third-party packages. This
-document fixes what a lab page is for (§1–2) and the components that make one (§3–8). It replaces the current practice
-of patching each page as feedback arrives. Points for the owner are marked **[decide]** and collected in §10.
+The lab is the second version of the site's interactive layer. It depends only on the omai packages (`omai-engine` for
+the maths, `omai-render` for drawing) and third-party packages. This document fixes what a lab page is for (§1–2) and
+the components that make one (§3–8). It replaces the current practice of patching each page as feedback arrives. Points
+for the owner are marked **[decide]** and collected in §10.
+
+The components of §3–8 were designed for aifn-render, before the lab moved to omai. Their omai-render counterparts:
+`Figure` is `FigureFrame` (with `purpose`, `controls`, `readouts`, `caption`), `Plot` and its layers are a
+`ResponsiveChart` whose `build` draws `cartesian` layers (`lines`, `points`, `band`, `histogram`, `heatmap`, …),
+`useFigureState` is `useParams`, `Handle` is `DraggableLine` or `DraggablePoints` in the chart's `overlay`, and
+`useComputed` is `useJob` (sliced generator stages, or `workerStage` for a Web Worker). The standard of §2 holds
+unchanged.
 
 ## 1. Why a redesign
 
@@ -22,7 +30,7 @@ Specimens hold 197 `useState` calls, each wired by hand to a slider, sometimes a
 
 ## 2. The standard for a lab page
 
-A **specimen** is a lab page about one aifn object or algorithm. It holds one or more **figures**. Every figure:
+A **specimen** is a lab page about one omai-engine object or algorithm. It holds one or more **figures**. Every figure:
 
 1. **Has one purpose, stated in one line** under the title (`purpose`, required; the check fails without it). Example:
    "KL divergence is the expected log-ratio, so its value is the net signed area under p log(p/q)."
@@ -40,7 +48,7 @@ A **specimen** is a lab page about one aifn object or algorithm. It holds one or
    a sampler, an optimiser, a filter, a training run, an algorithm's steps) has a `Player`: play and pause, step, a
    scrubber and a speed. The figure shows the state at the current step (a moving point, a partial path, the field at
    time t), not only the finished result.
-9. **Is computed by aifn.** The lab draws; it never implements maths.
+9. **Is computed by omai-engine.** The lab draws; it never implements maths it can compose from engine calls.
 10. **Has been looked at**: `make lab-shots ARGS="--only <page>"` in light and dark, read before reporting.
 
 A **specimen review** applies this checklist to every existing page from its screenshots, the way the prose review
@@ -126,7 +134,7 @@ state.input.key; state.input.values.mu; state.reveal.jacobian; state.x0
   it takes space until asked for.
 - **Layers** are small components with one job and a declared extent (which feeds the fit, unless `live`):
   `Curve`, `Points`, `Bars`, `Area`, `SignedArea` (two colours about zero, reports its net area), `Histogram` (from
-  samples via `aifn/probability/stats`, with `orient`), `Density` and `Mass` (from an `aifn/probability/distributions` object, with `orient`),
+  samples, with `orient`), `Density` and `Mass` (from a distribution object, with `orient`),
   `Rug`, `SupportBand`, `Vectors` (clipped), `Segments`, `Grid2d` (the heatmap raster), `Contours`, `Handle`, `Probe`,
   `Annotation`. A layer marked `live` updates by patch without redrawing.
 - `EChart.tsx` stays the only file that touches ECharts. `Plot` collects its layers' series and builds one option.
@@ -159,7 +167,7 @@ const probe = useProbe({ x: state.x0 })            // or { x, y } for a point on
 ## 8. Stepping and traces
 
 `Player` stays the one scrubber. A figure that steps (optimisers, graph algorithms, backprop, simplex) takes a trace
-from `aifn/foundation/trace` and a `step` from its state. `TraceView`, `GraphView` and the computation graph view read the same
+from the engine (`iterate` in `omai-engine/trace`) and a `step` from its state. `TraceView`, `GraphView` and the computation graph view read the same
 `{ trace, step }`.
 
 ## 8a. Interaction performance: one scheduler, not ad-hoc debouncing
@@ -181,17 +189,19 @@ scheduler handles it:
   shows the last result marked stale (a subtle dimming of the derived layers only), then always runs on release.
   `mode: 'release'` defers to release outright. The pointer listener is installed when the state module loads, so the
   first drag after load is already seen as a drag.
-- **Worker mode.** `mode: 'worker'` runs an aifn computation in a Web Worker (aifn is DOM-free, so algorithms move
-  without change). The computation is data, not a closure: `call(address, ...args)` (`state/task.ts`) names an export
+- **Worker mode.** `mode: 'worker'` runs an engine computation in a Web Worker (the engine is DOM-free, so algorithms
+  move without change). On omai-render a heavy figure keeps its compute in a pure module beside it (`*-fit.ts`,
+  `*-run.ts`), served by a one-line `*.worker.ts` (`serveStage`) and run through `useJob` with a `workerStage`; the
+  original aifn design follows. The computation is data, not a closure: `call(address, ...args)` (`state/task.ts`) names an export
   by its address `<module>/<export>` (a registry entry's catalog address, e.g. `inference/stochastic/hmc`, or any
   export such as `foundation/trace/trace`), with plain arguments, tensors or nested calls. The worker
   (`state/compute.worker.ts`) imports the module on first use, evaluates the call tree and answers by structured clone
-  (functions dropped, tensors re-branded by aifn's `revive`); `then` maps the answer on the page (cheap work such as
+  (functions dropped, tensors re-branded by the engine's `revive`); `then` maps the answer on the page (cheap work such as
   plot coordinates) and `initial` is the value until the first answer. Latest wins: one job is in flight per figure, a
   newer task replaces the queued one, and a superseded job that runs past `cancelAfter` (200 ms) is cancelled by
   terminating the worker. `stale` is true while a job is pending. The HMC showcase's chain runs this way: it follows a
   dragged start live, instead of freezing until release.
-- **Incremental where aifn allows.** Traces extend instead of recomputing (`extend`), replicates reuse prefixes
+- **Incremental where the engine allows.** Traces extend instead of recomputing (`extend`), replicates reuse prefixes
   (`replicate`), so a raised iteration count or draw count costs only the new part.
 - **Redraw only what changed.** `Plot` sends ECharts a patch of the layers whose data changed. Static layers (a
   heatmap raster, contours, a density) are never resent during a drag.
@@ -224,7 +234,7 @@ Adopted as recommended (2026-09-30, "carry on"); revisit any on request.
 3. **Retire `XYChart` and `Heatmap`** after migration, or keep them as wrappers: recommended retire.
 4. **The equation band's default**: shown when a figure declares one; no automatic equations.
 5. **Order**: screenshot harness (under way), then axis model and layers, then state and probes, then `Equation`,
-   then migrate and review page by page. aifn batch 3 runs alongside, since it does not touch the UI.
+   then migrate and review page by page. Engine batch 3 runs alongside, since it does not touch the UI.
 
 ## 11. Order of work
 

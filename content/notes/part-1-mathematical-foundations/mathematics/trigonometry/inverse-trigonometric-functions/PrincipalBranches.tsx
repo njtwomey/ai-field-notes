@@ -1,17 +1,8 @@
-import { useMemo } from 'react'
-import {
-  choice,
-  Curve,
-  Figure,
-  formatNumber,
-  Handle,
-  Plot,
-  Points,
-  Readout,
-  slider,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, type Layer, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { Choice, DraggableLine, FigureFrame, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
 import { grid } from '../_shared/geometry'
 
 type Fn = 'sin' | 'cos' | 'tan'
@@ -50,11 +41,9 @@ function solutions(fn: Fn, y: number): number[] {
  * inverse function returns the one solution on the principal branch, drawn bold.
  */
 export function PrincipalBranches() {
-  const state = useFigureState({
-    fn: choice<Fn>(['sin', 'cos', 'tan'], 'sin', { label: 'function' }),
-    y: slider(-CAP, CAP, 0.5, { step: 0.01, onChart: true }),
-  })
-  const { fn, y } = state
+  const { values, set } = useParams<{ fn: Fn; y: number }>({ fn: 'sin', y: 0.5 })
+  const { fn, y } = values
+  const tokens = useTokens()
   const s = SPEC[fn]
 
   const curves = useMemo(() => {
@@ -80,30 +69,60 @@ export function PrincipalBranches() {
         ? 'θ = ± arccos y + 2πk'
         : 'θ = arctan y + πk'
 
-  const x = useAxis({ label: 'θ (rad)', range: [-SPAN, SPAN] })
-  const yAxis = useAxis({ label: `${fn} θ`, range: [-CAP, CAP] })
+  const build = useCallback(
+    (fig: Figure) => {
+      const layers: Layer[] = [
+        lines([
+          { name: `${fn} θ`, x: TH, y: curves.all, colour: tokens.muted },
+          { name: 'principal branch', x: curves.bt, y: curves.bv, colour: tokens.tab0, width: 4 },
+        ]),
+      ]
+      // An empty point layer is left out.
+      if (roots.length > 0)
+        layers.push(points([{ name: 'solutions', x: roots, y: roots.map(() => y), colour: tokens.tab1, size: 7 }]))
+      if (has) layers.push(points([{ name: 'principal value', x: [principal], y: [y], colour: tokens.fg, size: 10 }]))
+      return cartesian(layers, {
+        figure: fig,
+        x: { label: 'θ (rad)', limits: [-SPAN, SPAN] },
+        y: { label: `${fn} θ`, limits: [-CAP, CAP] },
+      })
+    },
+    [fn, y, curves, roots, has, principal, tokens],
+  )
+
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Principal branches"
-      state={state}
       caption="Drag the horizontal line to a value y. Every marked point on the graph is an angle θ with f(θ) = y; there are infinitely many, a whole family repeating with the period. The bold stretch is the principal branch: [−π/2, π/2] for sine, [0, π] for cosine and (−π/2, π/2) for tangent. On it the function is one-to-one and takes every value in its range once, so the inverse function returns the single solution there (the black point). For sine and cosine, a line above 1 or below −1 meets the graph nowhere and the inverse is undefined."
-      readouts={
-        <>
-          <Readout label="y" value={formatNumber(y)} />
-          <Readout label={`principal value ${s.name} y`} value={has ? formatNumber(principal) : 'undefined'} />
-          <Readout label="in degrees" value={has ? `${formatNumber((principal * 180) / Math.PI)}°` : '–'} />
-          <Readout label="all solutions" value={general} />
-          <Readout label="solutions in view" value={roots.length} />
-        </>
+      controls={
+        <Choice<Fn> label="function" value={fn} options={['sin', 'cos', 'tan']} onChange={(v) => set({ fn: v })} />
       }
+      readouts={[
+        { label: 'y', value: formatNumber(y) },
+        { label: `principal value ${s.name} y`, value: has ? formatNumber(principal) : 'undefined' },
+        { label: 'in degrees', value: has ? `${formatNumber((principal * 180) / Math.PI)}°` : '–' },
+        { label: 'all solutions', value: general },
+        { label: 'solutions in view', value: String(roots.length) },
+      ]}
     >
-      <Plot x={x} y={yAxis}>
-        <Curve name={`${fn} θ`} x={TH} y={curves.all} muted />
-        <Curve name="principal branch" x={curves.bt} y={curves.bv} slot={0} width={4} />
-        <Points name="solutions" x={roots} y={roots.map(() => y)} slot={1} size={7} live />
-        {has && <Points name="principal value" x={[principal]} y={[y]} emphasis size={10} live />}
-        <Handle {...state.handle('y', { axis: 'y', label: 'y' })} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart
+        aspect={1.8}
+        narrowAspect={1.3}
+        build={build}
+        overlay={
+          <DraggableLine
+            axis="y"
+            value={y}
+            onChange={(v) => set({ y: v })}
+            min={-CAP}
+            max={CAP}
+            step={0.01}
+            label="y"
+          />
+        }
+      />
+    </FigureFrame>
   )
 }

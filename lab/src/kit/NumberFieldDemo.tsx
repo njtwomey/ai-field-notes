@@ -1,88 +1,109 @@
 import { useState } from 'react'
-import { NumberField } from 'aifn-render/controls'
-import { Controls } from 'aifn-render/layout'
-import { Readout, Readouts } from 'aifn-render/viz'
+import { Controls, NumberField, Readouts } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
 
-/** The typed number field in its states: valid, invalid drafts (int, strict and inclusive bounds) and log10. */
+const percent = (v: number) => `${Number((v * 100).toFixed(4))}%`
+const fromPercent = (text: string): number | null => {
+  const v = Number(text.replace('%', '').trim())
+  return text.trim() === '' || !Number.isFinite(v) ? null : v / 100
+}
+
+/** omai-render's typed number field in its states: float and integer, bounds, log scale, ladders, a format, disabled. */
 export function NumberFieldDemo() {
   const [lr, setLr] = useState(1e-3)
   const [episodes, setEpisodes] = useState(200)
   const [every, setEvery] = useState(10)
   const [gamma, setGamma] = useState(0.95)
   const [tolerance, setTolerance] = useState(1e-6)
+  const [dropout, setDropout] = useState(0.1)
+  const [budget, setBudget] = useState(250)
+  const [offset, setOffset] = useState(-3.5)
   return (
     <div className="flex flex-col gap-4 rounded-xl border bg-card p-4">
-      <Controls>
+      <Controls label="typed numbers">
         <NumberField
-          label="learning rate · float, gt 0, log10"
+          label="learning rate · log, 1e-6 to 1"
           value={lr}
           onChange={setLr}
-          type="float"
-          gt={0}
-          scale="log10"
-          suggestions={[1e-4, 3e-4, 1e-3, 3e-3]}
+          min={1e-6}
+          max={1}
+          log
+          ladder={[1e-4, 3e-4, 1e-3, 3e-3]}
         />
         <NumberField
-          label="episodes · int, ge 1, le 10000"
+          label="episodes · integer, 1 to 10000"
           value={episodes}
           onChange={setEpisodes}
-          type="int"
-          ge={1}
-          le={10_000}
-          suggestions={[200, 400, 800, 1600]}
+          integer
+          min={1}
+          max={10_000}
+          ladder={[200, 400, 800, 1600]}
         />
         <NumberField
-          label="update every · int, ge 1"
+          label="update every · integer, at least 1"
           value={every}
           onChange={setEvery}
-          type="int"
-          ge={1}
-          suggestions={[1, 4, 10, 100]}
+          integer
+          min={1}
+          ladder={[1, 4, 10, 100]}
         />
         <NumberField
-          label="discount γ · ge 0, lt 1, step 0.01"
+          label="discount γ · 0 to 0.99, step 0.01"
           value={gamma}
           onChange={setGamma}
-          ge={0}
-          lt={1}
+          min={0}
+          max={0.99}
           step={0.01}
         />
         <NumberField
-          label="tolerance · gt 0, log10, step 1"
+          label="tolerance · log, 1e-12 to 1"
           value={tolerance}
           onChange={setTolerance}
-          gt={0}
-          scale="log10"
-          step={1}
+          min={1e-12}
+          max={1}
+          log
         />
       </Controls>
-      <Controls>
-        <NumberField label="invalid · gt 0" value={1e-3} onChange={() => {}} gt={0} scale="log10" initialDraft="0" />
-        <NumberField label="invalid · int" value={200} onChange={() => {}} type="int" ge={1} initialDraft="2.5" />
+      <Controls label="formats, units and states">
         <NumberField
-          label="invalid · le 5000"
-          value={200}
-          onChange={() => {}}
-          type="int"
-          ge={1}
-          le={5000}
-          initialDraft="6000"
+          label="dropout · shown and typed as a percentage"
+          value={dropout}
+          onChange={setDropout}
+          min={0}
+          max={0.9}
+          step={0.01}
+          format={percent}
+          parse={fromPercent}
+          draftText={percent}
         />
-        <NumberField label="invalid · not a number" value={0.5} onChange={() => {}} initialDraft="1e" />
-        <NumberField label="disabled" value={3e-4} onChange={() => {}} gt={0} scale="log10" disabled />
+        <NumberField label="time budget" unit="ms" value={budget} onChange={setBudget} integer min={10} max={2000} />
+        <NumberField
+          label="offset · unbounded, no slider"
+          value={offset}
+          onChange={setOffset}
+          step={0.5}
+          ladder={false}
+        />
+        <NumberField label="disabled" value={3e-4} onChange={() => {}} min={1e-6} max={1} log disabled />
       </Controls>
-      <Readouts>
-        <Readout label="learning rate" value={lr} />
-        <Readout label="episodes" value={episodes} />
-        <Readout label="update every" value={every} />
-        <Readout label="γ" value={gamma} />
-        <Readout label="tolerance" value={tolerance} />
-      </Readouts>
+      <Readouts
+        items={[
+          { label: 'learning rate', value: formatNumber(lr) },
+          { label: 'episodes', value: episodes },
+          { label: 'update every', value: every },
+          { label: 'γ', value: formatNumber(gamma) },
+          { label: 'tolerance', value: formatNumber(tolerance) },
+          { label: 'dropout', value: formatNumber(dropout) },
+          { label: 'budget', value: `${budget} ms` },
+          { label: 'offset', value: formatNumber(offset) },
+        ]}
+      />
       <p className="text-xs text-muted-foreground">
-        Type a value and press Enter: an invalid one stays red with its reason and is not committed; Escape or blur
-        reverts. − and + (and ↑/↓) step by the step, or on a log10 scale by half a decade (1e-3 → 3.16e-3 → 1e-2); Shift
-        moves ten steps or a whole decade. The buttons clamp to the bounds and stop just inside a strict one. The
-        chevron opens the suggested values.
+        Type a value and press Enter (or leave the field): a draft that cannot be read or breaks a bound turns the field
+        red with its reason and is not committed (try 0 for the learning rate, 2.5 for the episodes or 20000 for the
+        budget). − and + (and ↑/↓) step by the step, on a log scale along 1, 2, 5, 10; Shift moves ten steps or a whole
+        decade. A field with two finite bounds has a slider along its bottom edge; the chevron opens the ladder of
+        suggested values. The dropout field shows and reads a percentage through its own format and parse.
       </p>
     </div>
   )

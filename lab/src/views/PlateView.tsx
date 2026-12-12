@@ -1,38 +1,59 @@
-import { toDiagram, type DiagramOptions, type StructuredGraph } from 'aifn-compute/graph/structured'
 import { useMemo } from 'react'
-import { Diagram, type DiagramSpec } from 'aifn-render/diagram'
+import type { Structure } from 'omai-engine/scene'
+import { StructureView } from 'omai-render/react'
 
 export type PlateViewProps = {
-  /** A structured graph, e.g. an `aifn/inference/model` model description (a model is one). */
-  graph: StructuredGraph
-  /** Fixed centres (grid units) by node name, overriding the automatic layout. */
-  positions?: DiagramOptions['positions']
-  /** Node names drawn in the accent colour, e.g. the node a figure is about. */
+  /**
+   * A graphical model as a structure: omai-engine `toStructure` of a model (`omai-engine/probprog/model`), of a
+   * program (`omai-engine/probprog`) or of a `pgm` model (plate models give `plate` groups).
+   */
+  graph: Structure
+  /** Fixed centres (grid units, y down) by node id, overriding the automatic layout when every node has one. */
+  positions?: Readonly<Record<string, readonly [number, number]>>
+  /** Pixels per grid unit of `positions` (default 72). */
+  scale?: number
+  /** Node ids drawn in the accent colour, e.g. the node a figure is about. */
   highlight?: readonly string[]
-  /** Called with a node's name when it is clicked. */
+  /** Called with a node's id when it is clicked. */
   onNodeClick?: (name: string) => void
-  /** Height in pixels, or `fill`; by default the Figure frame's height. */
-  height?: number | 'fill'
   ariaLabel?: string
 }
 
 /**
- * A structured graph in plate notation, drawn from `toDiagram` (`aifn/graph/structured`): latent variables as circles,
- * observed ones shaded, deterministic ones dashed, parameters small; plates and templates as groups labelled with their
- * size, lagged edges labelled with their lag.
+ * A graphical model in plate notation, drawn by omai-render's `StructureView` (which prepares a model's structure with
+ * `modelGraph`): latent variables as circles, observed ones shaded, deterministic ones as double circles, parameters
+ * small, factors as squares; plates as frames labelled with their size, crossing plates overlapping.
  */
-export function PlateView({ graph, positions, highlight, onNodeClick, height, ariaLabel }: PlateViewProps) {
-  const spec = useMemo((): DiagramSpec => {
-    const d: DiagramSpec = toDiagram(graph, { positions })
+export function PlateView({ graph, positions, scale = 72, highlight, onNodeClick, ariaLabel }: PlateViewProps) {
+  const s = useMemo((): Structure => {
+    if (!positions && !highlight?.length) return graph
     const on = new Set(highlight ?? [])
-    return { ...d, nodes: d.nodes.map((n) => (on.has(n.id) ? { ...n, highlight: true } : n)) }
-  }, [graph, positions, highlight])
+    return {
+      ...graph,
+      nodes: graph.nodes.map((n) => {
+        const p = positions?.[n.id]
+        return {
+          ...n,
+          ...(p ? { position: [p[0] * scale, p[1] * scale] as const } : {}),
+          ...(on.has(n.id) ? { look: { ...n.look, stroke: 'accent' as const, strokeWidth: 2.5 } } : {}),
+        }
+      }),
+    }
+  }, [graph, positions, scale, highlight])
+  const manual = positions !== undefined && graph.nodes.every((n) => positions[n.id] !== undefined)
   return (
-    <Diagram
-      spec={spec}
-      ariaLabel={ariaLabel ?? `${graph.name ?? 'A graph'} in plate notation`}
-      height={height}
-      onNodeClick={onNodeClick}
-    />
+    <div
+      role="img"
+      aria-label={ariaLabel ?? `${graph.title ?? 'A graphical model'} in plate notation`}
+      className="w-full"
+    >
+      <StructureView
+        structure={s}
+        {...(manual ? { layout: 'manual' as const } : {})}
+        frame={false}
+        zoomControls={false}
+        {...(onNodeClick ? { onNodeClick: (n: { id: string }) => onNodeClick(n.id) } : {})}
+      />
+    </div>
   )
 }

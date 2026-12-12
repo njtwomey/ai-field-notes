@@ -1,21 +1,20 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { polyfit } from 'omai-engine/numerics/polynomial'
+import { pearson } from 'omai-engine/stats'
+import { toFlat } from 'omai-engine/tensor'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+
+type ViewMode = 'collider_sample' | 'full_population'
+
+const VIEW_MODE_OPTIONS: { value: ViewMode; label: string }[] = [
+  { value: 'collider_sample', label: 'Selected Cohort (Collider conditioning: X1 + X2 >= tau)' },
+  { value: 'full_population', label: 'Full Population Data-Generating Process' },
+]
 
 export function DataGeneratingProcessVisualizer() {
-  const state = useFigureState({
-    viewMode: choice<'collider_sample' | 'full_population'>(
-      [
-        { value: 'collider_sample', label: 'Selected Cohort (Collider conditioning: X1 + X2 >= tau)' },
-        { value: 'full_population', label: 'Full Population Data-Generating Process' },
-      ],
-      'collider_sample',
-      { label: 'sampling lens' },
-    ),
-    threshold: slider(-0.5, 1.8, 0.8, {
-      step: 0.1,
-      label: 'selection hurdle threshold tau (admission / recording cutoff)',
-    }),
-  })
+  const { values, set } = useParams({ viewMode: 'collider_sample' as ViewMode, threshold: 0.8 })
 
   const results = useMemo(() => {
     // Generate 60 deterministic synthetic candidate points (X1, X2)
@@ -34,7 +33,7 @@ export function DataGeneratingProcessVisualizer() {
       allX2.push(x2)
     }
 
-    const tau = state.threshold
+    const tau = values.threshold
     const selectedX1: number[] = []
     const selectedX2: number[] = []
     const rejectedX1: number[] = []
@@ -54,32 +53,9 @@ export function DataGeneratingProcessVisualizer() {
     const nSelected = selectedX1.length
     const acceptanceRate = (nSelected / allX1.length) * 100.0
 
-    // Compute sample correlation on selected subset
-    let meanX1 = 0
-    let meanX2 = 0
-    selectedX1.forEach((x, idx) => {
-      meanX1 += x
-      meanX2 += selectedX2[idx]
-    })
-    meanX1 = nSelected > 0 ? meanX1 / nSelected : 0
-    meanX2 = nSelected > 0 ? meanX2 / nSelected : 0
-
-    let cov = 0
-    let varX1 = 0
-    let varX2 = 0
-    selectedX1.forEach((x, idx) => {
-      const dx1 = x - meanX1
-      const dx2 = selectedX2[idx] - meanX2
-      cov += dx1 * dx2
-      varX1 += dx1 * dx1
-      varX2 += dx2 * dx2
-    })
-
-    const corrSelected = varX1 > 0 && varX2 > 0 ? cov / Math.sqrt(varX1 * varX2) : 0.0
-
-    // Linear fit line for selected points
-    const slope = varX1 > 0 ? cov / varX1 : 0
-    const intercept = meanX2 - slope * meanX1
+    // Sample correlation and least-squares line of the selected subset (one point or none: no correlation, a flat line)
+    const corrSelected = nSelected >= 2 ? pearson(selectedX1, selectedX2).statistic : 0.0
+    const [intercept, slope] = nSelected >= 2 ? toFlat(polyfit(selectedX1, selectedX2, 1)) : [selectedX2[0] ?? 0, 0]
 
     const xGrid = [-2.0, -1.0, 0.0, 1.0, 2.0]
     const fittedY = xGrid.map((x) => intercept + slope * x)
@@ -98,69 +74,107 @@ export function DataGeneratingProcessVisualizer() {
       fittedY,
       popZeroY,
     }
-  }, [state.threshold])
+  }, [values.threshold])
 
-  const axisX = useAxis({
-    label: 'Attribute 1 (X1) [e.g., Coding Competence]',
-    range: [-2.5, 2.5],
-  })
-
-  const axisY = useAxis({
-    label: 'Attribute 2 (X2) [e.g., Social Charm]',
-    range: [-2.5, 2.5],
-  })
+  const t = useTokens()
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          ...(values.viewMode === 'full_population'
+            ? [
+                points([
+                  {
+                    name: 'Unselected Population Units',
+                    x: results.rejectedX1,
+                    y: results.rejectedX2,
+                    colour: t.tab1,
+                    size: 6,
+                  },
+                ]),
+                points([
+                  {
+                    name: 'Selected Units (S=1)',
+                    x: results.selectedX1,
+                    y: results.selectedX2,
+                    colour: t.tab0,
+                    size: 7,
+                  },
+                ]),
+                lines([
+                  {
+                    name: 'Population Flat Trend (r=0)',
+                    x: results.xGrid,
+                    y: results.popZeroY,
+                    colour: t.tab0,
+                    width: 1.8,
+                    dash: 'dashed',
+                  },
+                ]),
+              ]
+            : [
+                points([
+                  {
+                    name: 'Selected Sample Observations',
+                    x: results.selectedX1,
+                    y: results.selectedX2,
+                    colour: t.tab0,
+                    size: 8,
+                  },
+                ]),
+                lines([
+                  {
+                    name: 'Spurious Sample Fit Line',
+                    x: results.xGrid,
+                    y: results.fittedY,
+                    colour: t.tab2,
+                    width: 2.5,
+                  },
+                ]),
+              ]),
+        ],
+        {
+          figure: fig,
+          title: 'True Independence vs Conditioning on a Collider',
+          x: { label: 'Attribute 1 (X1) [e.g., Coding Competence]', limits: [-2.5, 2.5] },
+          y: { label: 'Attribute 2 (X2) [e.g., Social Charm]', limits: [-2.5, 2.5] },
+        },
+      ),
+    [results, values, t],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Data-Generating Process and Collider Selection Bias (Berkson's Fallacy)"
-      state={state}
-      hoverReadout={false}
       caption="Attributes X1 and X2 are completely independent in the true data-generating process (r ~ 0.0). However, when conditioning on admission or dataset inclusion (X1 + X2 >= tau), an artificial negative correlation emerges in the observed data: high X1 compensates for low X2, creating a spurious trade-off."
-      readouts={
+      controls={
         <>
-          <Readout label="Population DGP Correlation" value="rho = 0.00 (Independent)" />
-          <Readout
-            label="Observed Sample Correlation"
-            value={`r = ${results.corrSelected.toFixed(2)} (Spurious Negative)`}
+          <Select
+            label="sampling lens"
+            value={values.viewMode}
+            options={VIEW_MODE_OPTIONS}
+            onChange={(v) => set({ viewMode: v })}
           />
-          <Readout label="Inclusion / Selection Rate" value={`${results.acceptanceRate.toFixed(1)}%`} />
-          <Readout label="Bias Mechanism" value="Berkson's Collider Bias: S = 1 opens spurious path" />
+          <NumberField
+            label="selection hurdle threshold tau (admission / recording cutoff)"
+            value={values.threshold}
+            onChange={(v) => set({ threshold: v })}
+            min={-0.5}
+            max={1.8}
+            step={0.1}
+          />
         </>
       }
+      readouts={[
+        { label: 'Population DGP Correlation', value: 'rho = 0.00 (Independent)' },
+        { label: 'Observed Sample Correlation', value: `r = ${results.corrSelected.toFixed(2)} (Spurious Negative)` },
+        { label: 'Inclusion / Selection Rate', value: `${results.acceptanceRate.toFixed(1)}%` },
+        { label: 'Bias Mechanism', value: "Berkson's Collider Bias: S = 1 opens spurious path" },
+      ]}
     >
-      <Plot x={axisX} y={axisY} title="True Independence vs Conditioning on a Collider">
-        {state.viewMode === 'full_population' ? (
-          <>
-            <Points
-              name="Unselected Population Units"
-              x={results.rejectedX1}
-              y={results.rejectedX2}
-              slot={1}
-              size={6}
-            />
-            <Points name="Selected Units (S=1)" x={results.selectedX1} y={results.selectedX2} slot={0} size={7} />
-            <Curve
-              name="Population Flat Trend (r=0)"
-              x={results.xGrid}
-              y={results.popZeroY}
-              slot={0}
-              dashed
-              width={1.8}
-            />
-          </>
-        ) : (
-          <>
-            <Points
-              name="Selected Sample Observations"
-              x={results.selectedX1}
-              y={results.selectedX2}
-              slot={0}
-              size={8}
-            />
-            <Curve name="Spurious Sample Fit Line" x={results.xGrid} y={results.fittedY} slot={2} width={2.5} />
-          </>
-        )}
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

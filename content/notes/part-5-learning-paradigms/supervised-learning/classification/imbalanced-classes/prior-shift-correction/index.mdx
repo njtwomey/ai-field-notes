@@ -3,7 +3,7 @@ title: Prior-shift correction
 kind: technique
 summary: 'Under label shift the class priors change between training and deployment while $p(\xvec \mid y)$ stays fixed. The deployment posterior is then $p_{\text{new}}(y \mid \xvec) \propto p_{\text{train}}(y \mid \xvec)\,\pi_{\text{new}}(y)/\pi_{\text{train}}(y)$. Unknown new priors are estimated by EM or by inverting a confusion matrix.'
 tags: [class-imbalance, classification, dataset-shift, calibration, expectation-maximisation, worked-example]
-aliases: [label shift, label-shift correction, target shift, prior probability shift, Saerens EM, black-box shift estimation, BBSE, prior adjustment]
+aliases: [label-shift correction, prior probability shift, Saerens EM, black-box shift estimation, BBSE, prior adjustment]
 requires: [bayes-theorem, expectation-maximisation]
 partOf: [class-imbalance]
 related: [cost-sensitive-learning, calibration-under-imbalance, random-over-and-undersampling, medical-diagnosis-base-rate]

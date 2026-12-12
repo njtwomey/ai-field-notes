@@ -6,16 +6,14 @@
  * Circulations are measured as strengths κ = Γ/2π, so a vortex of strength κ at distance r induces a speed κ/r. The
  * state is one flat vector: the vortex positions [x₁, y₁, …, x_N, y_N], then the tracer positions.
  */
-import type { Tensor } from 'aifn-compute/foundation/tensor'
+import type { OdeVectorField } from 'omai-engine/dynamics/ode'
+import { fromStorage, toFlat, type Value } from 'omai-engine/tensor'
 
 /** A vortex: its position and its strength κ = Γ/2π (positive counter-clockwise). */
 export type Vortex = { x: number; y: number; kappa: number }
 
-/** The entries of a state vector as one contiguous array (the solver's vectors are contiguous). */
-const flat = (s: Tensor): ArrayLike<number> => {
-  const d = s.data as Float64Array
-  return s.offset === 0 && d.length === s.shape[0] ? d : d.subarray(s.offset, s.offset + s.shape[0])
-}
+/** The entries of a state vector as one array, without a copy for a tensor (its storage is contiguous). */
+const flat = (s: Value): ArrayLike<number> => (s.kind === 'tensor' ? s.data : toFlat(s))
 
 /**
  * The right-hand side of Kirchhoff's equations with passive tracers:
@@ -27,10 +25,10 @@ const flat = (s: Tensor): ArrayLike<number> => {
  * @param tracerCore The smoothing length a for the tracers' velocity, in the figure's length unit; 0 for none.
  * @returns f(t, s) for the state s = [vortex positions, tracer positions].
  */
-export function kirchhoff(kappa: readonly number[], tracerCore: number) {
+export function kirchhoff(kappa: readonly number[], tracerCore: number): OdeVectorField {
   const n = kappa.length
   const a2 = tracerCore * tracerCore
-  return (_t: number, s: Tensor): Float64Array => {
+  return (_t, s) => {
     const z = flat(s)
     const m = z.length / 2
     const out = new Float64Array(z.length)
@@ -51,7 +49,7 @@ export function kirchhoff(kappa: readonly number[], tracerCore: number) {
       out[2 * k] = u
       out[2 * k + 1] = v
     }
-    return out
+    return fromStorage(out, [z.length], 'float64')
   }
 }
 

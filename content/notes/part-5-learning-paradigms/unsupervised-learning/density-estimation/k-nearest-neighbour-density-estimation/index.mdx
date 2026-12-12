@@ -3,24 +3,170 @@ title: 'k-nearest-neighbour density estimation'
 kind: concept
 summary: 'The $k$-nearest-neighbour estimate at $\xvec$ is $k/(n V_k(\xvec))$, with $V_k$ the volume of the smallest ball around $\xvec$ holding $k$ sample points. Its bandwidth adapts to local density, but its tails are heavy and it does not integrate to 1.'
 tags: [density-estimation, nonparametric, nearest-neighbours, worked-example]
-aliases: ['k-NN density estimate', 'kNN density estimation', 'balloon estimator']
+aliases: ['k-NN density estimate', 'kNN density estimation', 'balloon estimator', 'nearest-neighbour density estimate']
 requires: [kernel-density-estimation, k-nearest-neighbours]
-related: [k-nearest-neighbour-anomaly-score, local-outlier-factor, multivariate-kernel-density-estimation]
-references: []
-status: stub
-updated: 2026-10-17
+related: [k-nearest-neighbour-anomaly-score, local-outlier-factor, multivariate-kernel-density-estimation, bandwidth-selection, curse-of-dimensionality-for-neighbours, nearest-neighbour-search, histogram-density-estimation]
+references: [loftsgaarden1965, mack1979, terrell1992, abramson1982, silverman1986]
+status: draft
+updated: 2026-12-11
 ---
 
+import { KnnDensity } from './KnnDensity'
+
 <Definition>
-To be written.
+Given a sample $\xvec_1, \dots, \xvec_n$ in $\reals^d$ and a count $k$ with $1 \le k \le n$, let $r_k(\xvec)$ be the
+distance from $\xvec$ to its $k$-th nearest sample point. The **$k$-nearest-neighbour density estimate** is
+
+$$
+\hat f_k(\xvec) = \frac{k}{n\, V_k(\xvec)}, \qquad V_k(\xvec) = c_d\, r_k(\xvec)^d,
+$$
+
+where $c_d = \pi^{d/2}/\Gamma(d/2 + 1)$ is the volume of the unit ball in $d$ dimensions: $c_1 = 2$, $c_2 = \pi$,
+$c_3 = 4\pi/3$ <Cite id="loftsgaarden1965" />.
 </Definition>
 
 ## Intuition
 
+A <NoteLink to="kernel-density-estimation">kernel density estimate</NoteLink> fixes a window of width $h$ around
+$\xvec$ and counts the sample points inside it. The $k$-nearest-neighbour estimate turns this around. It fixes the count
+at $k$ and grows a ball around $\xvec$ until the ball holds $k$ points. A dense region fills the ball quickly, so the
+ball is small and the estimate is high. A sparse region needs a large ball, so the estimate is low.
+
+Both estimates read a density off the same approximation. For a small ball $B$ around $\xvec$ with volume $V$, the
+probability that one draw lands in $B$ is
+
+$$
+P(B) = \int_B f(\yvec)\,d\yvec \approx f(\xvec)\,V.
+$$
+
+The expected number of the $n$ points inside $B$ is $nP(B) \approx nf(\xvec)V$. Setting the observed count $k$ equal
+to this expectation and solving for $f(\xvec)$ gives $k/(nV)$. The kernel estimate fixes $V$ and measures the count;
+the nearest-neighbour estimate fixes the count and measures $V$.
+
+The width of the window therefore adapts to the data. Near a mode the $k$ neighbours are close and the window is
+narrow, which keeps the bias low where the density curves sharply. In the tails the window widens, which keeps the
+number of points it averages at $k$, so the estimate does not collapse to zero between isolated points. Terrell and
+Scott call this the **balloon estimator**: one bandwidth per query point, chosen by the data around the query
+<Cite id="terrell1992" />.
+
 ## Details
+
+### The estimate as a kernel estimate
+
+With the uniform kernel $K(\uvec) = \indicator\LB\norm{\uvec} \le 1\RB / c_d$, a kernel estimate with bandwidth $h$ is
+$\hat f(\xvec) = (n h^d)^{-1}\sum_i K((\xvec - \xvec_i)/h)$, the count of points within $h$ of $\xvec$ divided by
+$n c_d h^d$. Setting $h = r_k(\xvec)$ makes the count $k$ and gives $\hat f_k$. The $k$-nearest-neighbour estimate is
+a uniform-kernel estimate whose bandwidth $h(\xvec) = r_k(\xvec)$ changes with the query point. Any other kernel can
+replace the uniform one, with the same adaptive bandwidth <Cite id="silverman1986" />.
+
+### Bias, variance and the choice of k
+
+The count $k$ plays the role of the bandwidth.
+
+- **Variance.** Under a locally constant density, $nf(\xvec)V_k(\xvec)$ is approximately a $\operatorname{Gamma}(k, 1)$
+  variable, the waiting time to the $k$-th event of a unit-rate <NoteLink to="poisson-process">Poisson
+  process</NoteLink>. The relative standard deviation of $\hat f_k(\xvec)$ is then about $1/\sqrt k$. A large $k$
+  averages more points.
+- **Bias.** The ball reaches out to radius $r_k \approx (k/(n f c_d))^{1/d}$. A ball of that size averages the density
+  over a region where it curves, which flattens peaks and fills troughs. The squared bias grows as $(k/n)^{4/d}$.
+- **Rate.** Balancing $1/k$ against $(k/n)^{4/d}$ gives $k \propto n^{4/(d + 4)}$ and a <Gloss name="mse">mean squared
+  error</Gloss> at a point of order $n^{-4/(d + 4)}$, the same rate as a kernel estimate <Cite id="mack1979" />.
+
+The estimate is consistent at every point where $f$ is continuous and positive when $k \to \infty$ and
+$k/n \to 0$ <Cite id="loftsgaarden1965" />. A common starting value is $k \approx \sqrt n$, which satisfies both
+conditions.
+
+<Derivation title="Why k − 1 removes the bias of a flat density">
+Take $f$ constant near $\xvec$, with value $f$. The number of sample points within distance $r$ of $\xvec$ is binomial,
+and for large $n$ the points close to $\xvec$ behave like a Poisson process with rate $nf$ per unit volume. The volume
+$V_k$ swept out before the $k$-th point is reached is the waiting time to the $k$-th event, so $nfV_k \sim
+\operatorname{Gamma}(k, 1)$. For a $\operatorname{Gamma}(k, 1)$ variable $W$, $\expect[1/W] = 1/(k - 1)$ when $k \ge 2$.
+Therefore
+
+$$
+\expect\LB\frac{1}{V_k}\RB = \frac{nf}{k - 1}, \qquad \expect\LB\hat f_k(\xvec)\RB = \frac{k}{n}\,\frac{nf}{k - 1} =
+\frac{k}{k - 1}\, f .
+$$
+
+The plain estimate overestimates a flat density by the factor $k/(k - 1)$, a factor 2 at $k = 2$ and 1.05 at
+$k = 21$. The estimate $(k - 1)/(nV_k)$ is unbiased under the same assumption. For $k = 1$ the expectation is infinite.
+</Derivation>
+
+### Not a density
+
+The estimate is not a probability density. Far from the sample, in one dimension, the $k$-th neighbour of $x$ is
+about $\abs{x}$ away, so $\hat f_k(x) \approx k/(2n\abs{x})$. A function that decays as $1/\abs{x}$ has an infinite
+integral, so $\int\hat f_k = \infty$ for every $k$. In $d$ dimensions the tail decays as $\norm{\xvec}^{-d}$ and the
+integral diverges in the same way. The estimate also has a kink wherever the identity of the $k$-th neighbour
+changes, so its derivative jumps.
+
+Two consequences follow. Likelihood-based tools that assume a normalised density, such as held-out log-likelihood or
+<NoteLink to="bandwidth-selection">likelihood cross-validation</NoteLink> for $k$, compare quantities on the wrong
+scale. Densities estimated this way can rank points, as in the <NoteLink to="k-nearest-neighbour-anomaly-score" /> and
+the <NoteLink to="local-outlier-factor" />, but they are not probabilities of regions.
+
+### The sample-point estimator
+
+A **sample-point** (variable-bandwidth) estimator moves the adaptivity from the query to the data. Each sample point
+$\xvec_i$ gets its own bandwidth $h_i$, usually $h_i = h \cdot r_k(\xvec_i)$, and
+
+$$
+\hat f(\xvec) = \frac1n\sum_{i=1}^n \frac{1}{h_i^d} K\paren{\frac{\xvec - \xvec_i}{h_i}} .
+$$
+
+Each term is a density, so the sum is a density: it integrates to 1 and has light tails. Abramson's choice
+$h_i \propto f(\xvec_i)^{-1/2}$, with $f$ from a pilot estimate, reduces the bias at a point from order $h^2$ to order
+$h^4$ <Cite id="abramson1982" />. The sample-point estimator keeps the local adaptivity of the nearest-neighbour idea
+and drops its two defects.
+
+<KnnDensity />
 
 ## Worked example
 
+Take the six points $\set{1, 2, 4, 5, 6, 9}$ on the line, so $n = 6$ and $c_1 = 2$.
+
+**A query between the modes, $x = 4.5$.** The distances to the sample are $3.5, 2.5, 0.5, 0.5, 1.5, 4.5$. Sorted, they
+are $0.5, 0.5, 1.5, 2.5, 3.5, 4.5$.
+
+- With $k = 2$: $r_2 = 0.5$, so $\hat f_2(4.5) = 2/(6 \times 2 \times 0.5) = 0.333$.
+- With $k = 4$: $r_4 = 2.5$, so $\hat f_4(4.5) = 4/(6 \times 2 \times 2.5) = 0.133$.
+
+The interval $[x - r_k, x + r_k]$ always holds $k$ of the six points, a fraction $k/n$ of the sample. The estimate
+spreads that fraction evenly over the interval's length $2r_k$. A larger $k$ reaches the sparse points 2 and 6 and
+lowers the estimate.
+
+**A query in the tail, $x = 12$.** The distances are $11, 10, 8, 7, 6, 3$, so $r_2 = 6$ and
+$\hat f_2(12) = 2/(6 \times 2 \times 6) = 0.028$. Every point to the right of 9 has 9 and 6 as its two
+<NoteLink to="nearest-neighbours">nearest neighbours</NoteLink>, so $r_2(x) = x - 6$ and $\hat f_2(x) = 1/(6(x - 6))$.
+The integral from 9 to $X$ is $\tfrac16\log((X - 6)/3)$, which grows without bound as $X$ grows. The tail alone has
+infinite mass.
+
+**The figure.** For the 200-point sample from $0.7\,\Gauss(0, 1) + 0.3\,\Gauss(3, 0.5^2)$ with $k = 20$, the estimate at
+$x = 5$ is $0.029$, where the true density is $0.00008$. Its integral over the plotted window $[-4, 5.5]$ is $1.14$, and
+over $[-100, 100]$ it is $1.51$. Its integrated squared error over the window is $0.0133$, against $0.0116$ for a
+Gaussian kernel estimate with Silverman's bandwidth on the same sample. Among the
+values of $k$ tried, $k = 20$ gave the smallest error.
+
 ## Assumptions
 
+- **A continuous density.** The ball argument needs $f$ nearly constant across the ball. At a jump in $f$, or where
+  $f = 0$ on an open set, the estimate is biased by a constant.
+- **Distinct points.** Ties put several points at the same distance, and a repeated value makes $r_k = 0$ and the
+  estimate infinite for small $k$. Rounded data need $k$ above the largest tie count.
+- **A meaningful metric.** The ball is a ball of the chosen distance. Features on different scales should be
+  standardised first, or the ball is a long thin region along the small-scale features.
+- **Few dimensions.** The rate $n^{-4/(d + 4)}$ slows with $d$, and in high dimensions the distances from a query to
+  all points concentrate, so the ball radius carries little information
+  (<NoteLink to="curse-of-dimensionality-for-neighbours" />).
+
 ## Pitfalls
+
+- **Reading it as a density.** The estimate does not integrate to 1 and its tails fall only as
+  $\norm{\xvec}^{-d}$. Use it for ranking and for local comparisons, or switch to the sample-point estimator when a
+  density is needed.
+- **Small k.** With $k = 1$ the estimate is infinite at every sample point and its expectation is infinite
+  everywhere. Spikes at the data are the symptom.
+- **Choosing k by likelihood.** Leave-one-out log-likelihood rewards the unnormalised estimate for spreading mass into
+  the tails. Choose $k$ by a criterion that does not assume normalisation, or by the downstream task.
+- **Cost.** Each query needs a $k$-nearest-neighbour search. Tree indexes answer it in about $O(\log n)$ time in low
+  dimensions, and approximate search is used in high dimensions (<NoteLink to="nearest-neighbour-search" />).

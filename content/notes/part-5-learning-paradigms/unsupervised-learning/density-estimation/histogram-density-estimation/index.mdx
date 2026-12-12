@@ -3,12 +3,12 @@ title: Histogram density estimation
 kind: concept
 summary: 'A density histogram estimates $f(x)$ by the fraction of points in the bin containing $x$, divided by the bin width $h$. Its squared bias grows as $h^2$ and its variance as $1/nh$, so the optimal width shrinks as $n^{-1/3}$. Scott''s and the Freedman–Diaconis rules estimate it.'
 tags: [density-estimation, nonparametric, unsupervised, statistics, worked-example]
-aliases: [histogram, density histogram, bin width, Freedman–Diaconis rule, Scott's rule, Sturges' rule, averaged shifted histogram]
+aliases: [histogram, density histogram, bin width, Freedman–Diaconis rule, Scott's rule, Sturges' rule, averaged shifted histogram, equal-count histogram, multivariate histogram]
 requires: [binomial-distribution, taylor-series]
-related: []
-references: [freedman1981, scott1979, sturges1926, silverman1986]
+related: [bandwidth-selection, kernel-density-estimation, multivariate-kernel-density-estimation, k-nearest-neighbour-density-estimation]
+references: [freedman1981, scott1979, sturges1926, silverman1986, wasserman2006, scott2015]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-11
 ---
 
 import { HistogramExplorer } from './HistogramExplorer'
@@ -91,6 +91,70 @@ left or the right. The origin is an arbitrary choice that the data do not determ
 histogram** averages $m$ histograms whose origins are shifted by $h/m$. As $m$ grows it approaches a kernel density
 estimate with a triangular kernel, which removes the dependence on the origin <Cite id="silverman1986" />.
 
+## Choosing the width from the data
+
+The rules above assume a reference shape for $f$. **Least-squares cross-validation** estimates the integrated squared
+error of the histogram from the sample itself and needs no such assumption. Up to a constant that does not depend on
+$h$, the error is $\int\hat f^2 - 2\int\hat f f$. The first term is $\sum_k \nu_k^2/(n^2h)$. The second is estimated
+by evaluating, at each $x_i$, the histogram built without $x_i$, which is $(\nu_{k(i)} - 1)/((n - 1)h)$ for the bin
+$k(i)$ that holds $x_i$. Collecting terms gives the score <Cite id="wasserman2006" />
+
+$$
+\operatorname{CV}(h) = \frac{2}{(n - 1)h} - \frac{n + 1}{(n - 1)h}\sum_k \hat p_k^2 , \qquad \hat p_k = \frac{\nu_k}{n} ,
+$$
+
+which is minimised over a grid of widths. It costs one histogram per candidate width. The score is noisy, and like
+the histogram itself it changes with the origin. The same idea, and plug-in alternatives, choose the bandwidth of a
+kernel estimate (<NoteLink to="bandwidth-selection" />).
+
+<Derivation title="Collecting the cross-validation terms">
+With $\int\hat f^2 = \sum_k\nu_k^2/(n^2h)$ and $\sum_i\hat f_{-i}(x_i) = \sum_k\nu_k(\nu_k - 1)/((n - 1)h)$, the score
+$\int\hat f^2 - \frac2n\sum_i\hat f_{-i}(x_i)$ is
+
+$$
+\begin{aligned}
+\sum_k\frac{\nu_k^2}{n^2h} - \sum_k\frac{2\nu_k^2 - 2\nu_k}{n(n - 1)h}
+&= \frac{2\sum_k\nu_k}{n(n - 1)h} + \sum_k\nu_k^2\,\frac{(n - 1) - 2n}{n^2(n - 1)h} \\
+&= \frac{2}{(n - 1)h} - \frac{n + 1}{(n - 1)h}\sum_k\paren{\frac{\nu_k}{n}}^2 ,
+\end{aligned}
+$$
+
+using $\sum_k\nu_k = n$.
+</Derivation>
+
+## Adaptive bins
+
+Equal widths spend the same resolution everywhere: narrow bins that suit a peak are noisy in the tails, and wide bins
+that suit the tails flatten the peak. **Equal-count** (equal-probability) bins put the edges at the sample quantiles
+$\hat F^{-1}(k/m)$ for $k = 0, \dots, m$, so each of the $m$ bins holds about $n/m$ points. The heights are still
+densities, $\nu_k/(nh_k)$, with $h_k$ the width of bin $k$. Every bin has the same count, so every height has about the
+same relative standard deviation, $\sqrt{m/n}$. Bins are narrow where the data are dense and wide in the tails, and the
+grid no longer depends on an origin.
+
+Equal relative precision is not small integrated squared error. That error weights an absolute deviation equally
+wherever it occurs, and the narrow bins at a peak have the largest absolute variance, $f(x)/(nh_k)$. In the figure, at
+width $0.5$ with 200 points, equal-count bins give an integrated squared error of $0.030$ against $0.015$ for
+equal-width bins. Equal-count bins pay off when the tails matter: they show a long tail as a sequence of low, wide
+bins instead of a scatter of empty bins and isolated spikes.
+
+## Histograms in several dimensions
+
+In $d$ dimensions the bins are cubes of side $h$ and volume $h^d$, and $\hat f(\xvec) = \nu_k/(nh^d)$ for $\xvec$ in bin
+$k$. The same argument as in one dimension goes through.
+
+- **Variance.** A bin has probability $p \approx f(\xvec)h^d$ and its count is $\Binom(n, p)$, so
+  $\var[\hat f(\xvec)] = p(1 - p)/(nh^{2d}) \approx f(\xvec)/(nh^d)$. The integrated variance is about $1/(nh^d)$.
+- **Bias.** Within a bin the bias is linear in the offset from the centre along each coordinate. Its square,
+  integrated, is about $\frac{h^2}{12}\sum_{j=1}^d R(\partial_j f)$, with $R(\partial_j f) = \int(\partial f/\partial
+  x_j)^2\,d\xvec$.
+
+The sum $1/(nh^d) + \frac{h^2}{12}\sum_j R(\partial_j f)$ is minimised at $h^* \propto n^{-1/(d + 2)}$, where the error
+is of order $n^{-2/(d + 2)}$. For a normal density, Scott's rule becomes $h_j = 3.5\,\sigma_j n^{-1/(d + 2)}$ along each
+coordinate <Cite id="scott2015" />. The number of bins over a fixed region grows as $h^{-d}$, so for $d$ beyond two or
+three most bins are empty. Two-dimensional histograms remain a standard way to show where a large sample lies; in
+more dimensions <NoteLink to="multivariate-kernel-density-estimation">kernel estimates</NoteLink>, which converge as
+$n^{-4/(d + 4)}$, are preferred.
+
 ## Worked example
 
 For $n = 1000$ points from a standard Gaussian ($\sigma = 1$, $\text{IQR} = 1.349$):
@@ -102,6 +166,11 @@ For $n = 1000$ points from a standard Gaussian ($\sigma = 1$, $\text{IQR} = 1.34
 
 Doubling the sample to $n = 2000$ narrows Scott's width by a factor of $2^{1/3} = 1.26$, to $0.277$.
 
+**Cross-validation on the figure's sample.** For 1000 points from $0.7\,\Gauss(0, 1) + 0.3\,\Gauss(3, 0.5^2)$ with the
+bin origin at 0, least-squares cross-validation picks $h = 0.40$. The width with the smallest integrated squared error
+on that sample is $0.34$, while Scott's rule gives $0.56$ and the Freedman–Diaconis rule $0.57$. The two rules assume
+one Gaussian mode and choose bins too wide for the narrow mode at 3.
+
 ## Pitfalls
 
 - **Unequal bins.** With bins of different widths, the heights must be densities, $\nu_k/(nh_k)$. Plotting raw counts
@@ -110,4 +179,5 @@ Doubling the sample to $n = 2000$ narrows Scott's width by a factor of $2^{1/3} 
   values, or the assignment rule decides the shape.
 - **Discontinuous estimate.** The histogram is a step function even when the density is smooth. Use a kernel density
   estimate when derivatives or a smooth curve matter.
-- **Many dimensions.** The number of bins grows as $(1/h)^d$, and most are empty for moderate $d$.
+- **Many dimensions.** The number of bins grows as $(1/h)^d$, and most are empty for moderate $d$ (see Histograms in
+  several dimensions).

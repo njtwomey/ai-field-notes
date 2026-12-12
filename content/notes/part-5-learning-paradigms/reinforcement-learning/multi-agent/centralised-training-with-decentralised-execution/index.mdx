@@ -1,26 +1,172 @@
 ---
 title: 'Centralised training with decentralised execution'
 kind: concept
-summary: 'In centralised training with decentralised execution, critics see every agent''s observations and actions during training while each actor acts on its own observation. MADDPG, COMA''s counterfactual baseline and multi-agent PPO use the shared critic against non-stationarity.'
-tags: [reinforcement-learning, multi-agent, policy-methods]
-aliases: ['CTDE', 'MADDPG', 'COMA', 'counterfactual multi-agent policy gradients', 'MAPPO', 'multi-agent actor-critic']
+summary: 'Centralised training with decentralised execution lets cooperative or competing agents learn with a critic that sees the global state and every action, while each trained policy acts on its own observations. MADDPG, COMA and MAPPO are instances.'
+tags: [reinforcement-learning, multi-agent, policy-gradient, worked-example]
+aliases: ['CTDE', 'centralised critic', 'MADDPG', 'COMA', 'counterfactual baseline', 'MAPPO', 'IPPO', 'Dec-POMDP', 'parameter sharing']
 requires: [markov-games, actor-critic]
-related: [value-decomposition-for-cooperative-agents]
-references: []
-status: stub
-updated: 2026-10-17
+partOf: [multi-agent-reinforcement-learning]
+related: [value-decomposition-for-cooperative-agents, policy-gradient-theorem, proximal-policy-optimisation, multi-agent-environments, partially-observable-markov-decision-process]
+references: [lowe2017maddpg, foerster2018coma, yu2022mappo, dewitt2020ippo, samvelyan2019smac, albrecht2024marl]
+status: draft
+updated: 2026-12-05
 ---
 
+import { CreditAssignment } from './CreditAssignment'
+
 <Definition>
-To be written.
+**Centralised training with decentralised execution** (<Gloss name="ctde" />) trains a team of agents with information
+that none of them will have when they act. During training a learner may use the global state, every agent's observation
+and every agent's action, usually through a **centralised critic**. At execution each agent $i$ acts with a policy
+$\pi_i(a_i \mid \tau_i)$ that depends only on its own history of observations and actions $\tau_i$.
 </Definition>
 
 ## Intuition
 
+Many multi-agent systems must act without a central controller. Robots in a warehouse, units in a strategy game and cars
+at a junction each see part of the world and cannot wait for a central decision. Training, by contrast, usually happens
+in a simulator, where the full state and every agent's action are logged anyway. CTDE uses that extra information where
+it costs nothing, in training, and keeps the policies decentralised.
+
+The extra information addresses two problems of <NoteLink to="markov-games">independent learners</NoteLink>. The first
+is **non-stationarity**. An agent that sees only its own action cannot tell whether a reward changed because the world
+is random or because a teammate changed its behaviour. A critic that conditions on the joint action $\avec$ sees the
+teammates' actions as inputs, so the target it learns, the value of a joint action, does not move when the teammates'
+policies change. The second is **credit assignment**. When a team shares one reward, each agent's reward signal mixes
+its own contribution with every other agent's. A critic that knows the joint action can ask how the reward would have
+changed had one agent acted differently, and give each agent its own share.
+
 ## Details
+
+**Setting.** The cooperative case is a **decentralised partially observable MDP** (Dec-POMDP): a
+<NoteLink to="markov-games">Markov game</NoteLink> with one shared reward $r(s, \avec)$ in which agent $i$ receives an
+observation $o_i$ instead of the state $s$. It extends the <Gloss name="pomdp" /> to several agents. Each policy
+conditions on its history $\tau_i$, in practice through a recurrent network. Competitive and mixed games use the same
+scheme, with one reward and one critic per agent.
+
+**Centralised critics for actor-critic methods.** In an <Gloss name="actor-critic" /> method each agent's actor follows
+a <NoteLink to="policy-gradient-theorem">policy gradient</NoteLink>, and the critic supplies the weight on each action.
+Under CTDE the critic is a function of the state, or of all observations, and of the joint action. The actor never sees
+the critic's inputs, so at execution the critic is discarded and only the actors run.
+
+**MADDPG.** Multi-agent <Gloss name="ddpg">deep deterministic policy gradient</Gloss> gives agent $i$ a deterministic
+actor $a_i = \mu_i(o_i)$ with parameters $\thetavec_i$ and its own critic $Q_i(\xvec, a_1, \dots, a_N)$, where $\xvec$
+collects all observations <Cite id="lowe2017maddpg" />. Each actor follows the deterministic policy gradient through its
+own critic,
+
+$$
+\begin{aligned}
+\nabla_{\thetavec_i} J_i &= \expect\brack{\nabla_{\thetavec_i}\mu_i(o_i)\, g_i}, \\
+g_i &= \nabla_{a_i} Q_i(\xvec, a_1, \dots, a_N)\big|_{a_i = \mu_i(o_i)},
+\end{aligned}
+$$
+
+where $g_i$ is the critic's gradient with respect to agent $i$'s action, and the expectation is over transitions in a
+replay buffer. Each critic learns by temporal-difference updates whose targets
+use every agent's target actor. Because each agent has its own critic and reward, MADDPG applies to cooperative,
+competitive and mixed games.
+
+**COMA.** Counterfactual multi-agent policy gradients target the cooperative case and the credit-assignment problem
+<Cite id="foerster2018coma" />. A single centralised critic learns $Q(s, \avec)$. Agent $i$'s policy gradient uses the
+**counterfactual advantage**
+
+$$
+\begin{aligned}
+A_i(s, \avec) &= Q(s, \avec) - b_i(s, \avec_{-i}), \\
+b_i(s, \avec_{-i}) &= \sum_{a_i'} \pi_i(a_i' \mid \tau_i)\, Q\paren{s, (a_i', \avec_{-i})},
+\end{aligned}
+$$
+
+where $\avec_{-i}$ holds the other agents' actions fixed. The baseline $b_i$ is the value the team would expect had
+agent $i$ drawn a fresh action from its own policy. The advantage therefore measures what agent $i$'s actual choice
+added, with everyone else's choices held at what they were. The critic network outputs $Q$ for every $a_i'$ at once, so
+the baseline costs one forward pass per agent.
+
+**MAPPO and IPPO.** Multi-agent <Gloss name="ppo" /> trains each agent's policy with the clipped PPO objective and a
+centralised <Gloss name="value-function">value function</Gloss> $V(s)$ as the baseline <Cite id="yu2022mappo" />. Its
+independent counterpart, IPPO, gives each agent a value function of its own observations only
+<Cite id="dewitt2020ippo" />. With careful tuning both match or beat specialised methods on the StarCraft multi-agent
+challenge <Cite id="samvelyan2019smac" />. The comparison shows that much of the benefit attributed to a centralised
+critic in published results comes from implementation details, and that a value function of the global state helps most
+when the agents' observations are narrow.
+
+**Parameter sharing.** Agents of the same type often share one network, with an agent identifier among its inputs.
+Sharing pools every agent's experience into one set of parameters and is standard in cooperative benchmarks. The agents
+still act on their own observations, so sharing is compatible with decentralised execution.
+
+**Value-based CTDE.** <NoteLink to="value-decomposition-for-cooperative-agents">Value decomposition</NoteLink> applies
+the same idea to <NoteLink to="q-learning">Q-learning</NoteLink>. It learns a joint action value during training that is
+built from per-agent utilities, so each agent can act greedily on its own utility at execution.
+
+<CreditAssignment />
 
 ## Worked example
 
+The figure isolates credit assignment in a one-step team game. Each of $n$ agents chooses action 1 with probability $p$
+and action 0 otherwise, through a logistic policy with logit $\theta_i$. The team receives the reward
+$r = \sum_j a_j + \sigma\varepsilon$, the number of agents that chose 1 plus Gaussian noise with
+$\varepsilon \sim \Gauss(0, 1)$. Raising $\theta_1$ raises the expected reward at rate $p(1 - p)$, which is agent 1's
+true policy gradient. The score function of a logistic policy is $\partial_{\theta_1}\log\pi_1(a_1) = a_1 - p$, written
+$s_1$, with mean 0 and variance $v = p(1 - p)$.
+
+Agent 1 estimates its gradient by averaging $s_1$ times a reward signal over a batch of $B$ joint actions. Three signals
+give three estimators, all unbiased:
+
+1. **The team reward**, $r\,s_1$. This is what an independent learner without a baseline uses.
+2. **The team reward minus its mean**, $(r - np)\,s_1$. An independent learner can learn this baseline from its own
+   rewards.
+3. **The counterfactual advantage**, $A_1\,s_1$, with an exact centralised critic $Q(\avec) = \sum_j a_j$. Holding the
+   others' actions fixed, $A_1 = Q(\avec) - \paren{p \cdot 1 + (1 - p) \cdot 0 + \sum_{j \ne 1} a_j} = a_1 - p$, so the
+   signal is $s_1^2$.
+
+Take $n = 8$ agents, $p = 1/2$, noise $\sigma = 1$ and a batch of one, so $v = 1/4$ and the true gradient is $0.25$. The
+variances of a single estimate are:
+
+1. **Team reward.** The baseline estimator's variance plus $(np)^2 v = 16 \cdot 0.25 = 4$, giving $4.6875$ and a
+   standard deviation of $2.17$, almost nine times the gradient.
+2. **Reward minus its mean.** The seven other agents contribute $(n - 1)v^2 = 7/16$, the noise $\sigma^2 v = 1/4$, and
+   agent 1's own term $v(1 - 4v) = 0$, giving $0.6875$ and a standard deviation of $0.83$.
+3. **Counterfactual advantage.** $s_1^2 = 1/4$ for both actions, so every estimate equals the true gradient and the
+   variance is 0.
+
+To estimate the gradient to within a <NoteLink to="standard-error">standard error</NoteLink> of 10%, $0.025$, a batch
+needs $4.6875 / 0.025^2 = 7500$ samples with the team reward, $1100$ with the baseline and one with the counterfactual
+advantage. The baseline removes the mean of the reward but not the variation the other agents cause. Only a critic that
+sees their actions can remove it, and the variance it removes grows linearly with $n$.
+
+<Derivation title="Variances of the three estimators">
+Write $r = a_1 + R + \sigma\varepsilon$, where $R = \sum_{j \ne 1} a_j$ is independent of $a_1$ and $\varepsilon$ and
+has mean $(n - 1)p$ and variance $(n - 1)v$. The score $s_1 = a_1 - p$ has $\expect[s_1] = 0$, $\expect[s_1^2] = v$ and
+$\expect[s_1^3] = v(1 - 2p)$, and $s_1^2$ has variance $v(1 - 4v)$.
+
+With the baseline, $(r - np)s_1 = s_1^2 + (R - (n - 1)p)\,s_1 + \sigma\varepsilon\, s_1$, using $a_1 - p = s_1$. The
+three terms are uncorrelated, because each cross product contains a factor with mean 0 that is independent of the rest.
+Their variances are $v(1 - 4v)$, $(n - 1)v \cdot v$ and $\sigma^2 v$.
+
+Without the baseline the estimator gains the term $np\,s_1$, of variance $(np)^2 v$. It is correlated with $s_1^2$, with
+covariance $np\,\expect[s_1^3] = np\,v(1 - 2p)$, which adds $2np\,v(1 - 2p)$.
+
+The counterfactual estimator is $s_1^2$, with variance $v(1 - 4v)$, which is 0 at $p = 1/2$. Its mean is $v$, the true
+gradient, so all three estimators are unbiased.
+</Derivation>
+
 ## Assumptions
 
+- **A simulator or a logged training phase** that exposes the global state and every agent's action. Systems trained
+  from each agent's own experience alone cannot use CTDE.
+- **No communication at execution**, or only learned, limited communication. If agents can share observations freely
+  while acting, a single centralised policy over the joint action is an option for small teams.
+- **A critic accurate enough to help.** The counterfactual advantage removes the other agents' variance only to the
+  extent that $Q$ is correct. A poor critic adds bias in place of the variance it removes.
+
 ## Pitfalls
+
+- **Joint-action inputs grow with the team.** A critic over $\avec$ has $\prod_i \abs{\Acal_i}$ joint actions. COMA's
+  critic takes the others' actions as inputs and outputs one value per action of agent $i$, so its output stays small,
+  but its input and the data it needs grow with $N$.
+- **The critic's target still drifts.** A centralised critic conditions on the others' actions, not on their policies.
+  The joint actions it is trained on, and the targets bootstrapped from the next state, change as the policies change.
+- **Discrete actions in MADDPG.** The deterministic policy gradient needs differentiable actions; discrete actions need
+  a relaxation such as Gumbel-softmax, which adds bias.
+- **Crediting the centralised critic for gains from tuning.** IPPO and MAPPO with the same tuning often perform alike,
+  so compare against tuned independent learners before attributing an improvement to the critic.

@@ -2,27 +2,197 @@
 title: 'Constrained reinforcement learning'
 kind: concept
 summary: 'A constrained MDP maximises expected return subject to expected cumulative costs staying below limits. Lagrangian methods alternate policy updates on reward minus $\lambda$ times cost with dual ascent on $\lambda$; constrained policy optimisation keeps each update feasible in a trust region.'
-tags: [reinforcement-learning, policy-methods, safety]
-aliases: ['constrained Markov decision process', 'CMDP', 'safe reinforcement learning', 'Lagrangian reinforcement learning', 'constrained policy optimisation', 'CPO', 'shielding']
-requires: [markov-decision-process, lagrangian-duality]
-related: [reward-design-and-shaping, trust-region-policy-optimisation]
-references: []
-status: stub
-updated: 2026-10-17
+tags: [reinforcement-learning, policy-methods, safety, worked-example]
+aliases: ['constrained Markov decision process', 'CMDP', 'safe reinforcement learning', 'Lagrangian reinforcement learning', 'constrained policy optimisation', 'CPO', 'shielding', 'PPO-Lagrangian']
+requires: [markov-decision-process, lagrangian-duality, policy-gradient-theorem]
+partOf: [reinforcement-learning]
+related: [reward-design-and-shaping, trust-region-policy-optimisation, natural-policy-gradient, proximal-policy-optimisation, linear-programming, reinforcement-learning-from-human-feedback]
+references: [altman1999, achiam2017, ray2019safetygym, ding2020npgpd, paternain2019, tessler2019, stooke2020, alshiekh2018, garcia2015safe, dai2023saferlhf]
+status: draft
+updated: 2026-12-05
 ---
 
+import { PrimalDualGrid } from './PrimalDualGrid'
+
 <Definition>
-To be written.
+A **constrained Markov decision process** (<Gloss name="cmdp" />) is a
+<NoteLink to="markov-decision-process">Markov decision process</NoteLink> with a reward $r(s, a)$ and one or more cost
+functions $c_i(s, a) \ge 0$, $i = 1, \dots, m$. For a policy $\pi$, write $J_r(\pi)$ for the expected discounted
+return and $J_{c_i}(\pi)$ for the expected discounted total of cost $i$. The constrained problem is
+
+$$
+\max_{\pi}\ J_r(\pi) \quad \text{subject to} \quad J_{c_i}(\pi) \le d_i, \quad i = 1, \dots, m,
+$$
+
+with limits $d_i \ge 0$ <Cite id="altman1999" />. **Constrained reinforcement learning** solves this problem from
+interaction, without a model of the transitions.
 </Definition>
 
 ## Intuition
 
+Many tasks come with a goal and a budget. A robot should reach its target without hitting people more than a given rate;
+a recommender should maximise engagement while keeping complaints below a threshold; a
+<Gloss name="language-model">language model</Gloss> should be helpful while keeping harmful answers rare. Folding the
+budget into the reward as a fixed penalty, $r - \lambda c$, needs a choice of $\lambda$. Too small a penalty and the
+agent pays it and keeps the unsafe behaviour; too large and it never attempts the task. The right $\lambda$ depends on
+the limit, the task and the policy class, and nobody knows it in advance.
+
+A constrained MDP states the limit directly and lets the algorithm find the penalty. The penalty that results is the
+Lagrange multiplier of the constraint: the exchange rate between reward and cost at the optimum. Learning it alongside
+the policy turns a hand-tuned trade-off into a stated requirement <Cite id="ray2019safetygym" />.
+
+Constraints also change what an optimal policy looks like. An unconstrained MDP always has a deterministic optimal
+policy. A constrained one may need to randomise: if a fast route costs too much and a slow route wastes the budget, the
+best policy takes the fast route a fraction of the time, so that the expected cost meets the limit exactly.
+
 ## Constrained MDPs
+
+**Discounted totals.** With discount $\gamma \in [0, 1)$ and start distribution $\mu_0$,
+
+$$
+J_r(\pi) = \expect_\pi\brack{\sum_{t \ge 0}\gamma^t r(S_t, A_t)}, \qquad
+J_{c_i}(\pi) = \expect_\pi\brack{\sum_{t \ge 0}\gamma^t c_i(S_t, A_t)}.
+$$
+
+Episodic tasks often use undiscounted totals per episode instead, such as "at most 25 collisions per episode"
+<Cite id="ray2019safetygym" />. The theory is the same.
+
+**The linear program.** Let $x(s, a) = \sum_{t \ge 0}\gamma^t P_\pi(S_t = s, A_t = a)$ be the discounted
+**occupancy measure** of $\pi$. Both objectives are linear in it: $J_r = \sum_{s, a}x(s, a)r(s, a)$ and
+$J_{c_i} = \sum_{s, a}x(s, a)c_i(s, a)$. An occupancy measure satisfies one flow equation per state $s'$, saying that
+the discounted visits to $s'$ equal the visits that start there plus those that arrive from elsewhere:
+
+$$
+\sum_a x(s', a) = \mu_0(s') + \gamma\sum_{s, a}P(s' \mid s, a)\,x(s, a).
+$$
+
+Conversely, every non-negative $x$ that satisfies the flow equations is the occupancy measure of the policy
+$\pi(a \mid s) = x(s, a)/\sum_{a'}x(s, a')$. The constrained MDP with a known model is therefore a
+<NoteLink to="linear-programming">linear program</NoteLink>: maximise $\sum x r$ subject to the flow equations,
+$\sum x c_i \le d_i$ and $x \ge 0$ <Cite id="altman1999" />. A basic optimal solution of this program has at most $m$
+more positive entries than there are states, so an optimal policy exists that randomises in at most $m$ states
+<Cite id="altman1999" />. With one constraint, at most one state needs a coin flip.
+
+**Duality.** The Lagrangian of the problem with one constraint is
+
+$$
+L(\pi, \lambda) = J_r(\pi) - \lambda\paren{J_c(\pi) - d}, \qquad \lambda \ge 0,
+$$
+
+and the dual function is $g(\lambda) = \max_\pi L(\pi, \lambda)$. For any feasible $\pi$ the bracket is at most zero,
+so $L(\pi, \lambda) \ge J_r(\pi)$ and $g(\lambda)$ bounds the constrained optimum from above (weak
+<NoteLink to="lagrangian-duality">duality</NoteLink>). Because the problem is a linear program in $x$, the bound is
+tight: $\min_{\lambda \ge 0}g(\lambda)$ equals the constrained optimum. The duality gap is also zero over
+parameterised policies rich enough to represent the occupancy measures, even though $J_r$ and $J_c$ are not concave in
+the parameters <Cite id="paternain2019" />. Inside the maximum, $L$ is an ordinary MDP objective with reward
+$r - \lambda c$, so any unconstrained RL algorithm can compute $g(\lambda)$.
 
 ## Lagrangian and trust-region methods
 
+**Primal-dual updates.** The dual function is convex in $\lambda$. If $\pi_\lambda$ maximises $L(\cdot, \lambda)$, its
+gradient is $g'(\lambda) = d - J_c(\pi_\lambda)$ (Danskin's theorem). Descending $g$ gives the multiplier update
+
+$$
+\lambda \leftarrow \max\paren{0,\ \lambda + \eta_\lambda\paren{J_c(\pi) - d}},
+$$
+
+which raises the price of cost while the policy overspends and lowers it, down to zero, while it underspends. Lagrangian
+methods interleave this update with a few policy-improvement steps on the reward $r - \lambda c$, instead of solving the
+inner maximum exactly. With the advantage estimates $\hat A_r$ and $\hat A_c$ of a reward critic and a cost critic, the
+policy step uses $\hat A_r - \lambda\hat A_c$ in place of the advantage. Reward constrained policy optimisation
+<Cite id="tessler2019" /> and the PPO-Lagrangian and TRPO-Lagrangian baselines of Safety Gym
+<Cite id="ray2019safetygym" /> are of this form. With exact advantages and a softmax policy, a
+<NoteLink to="natural-policy-gradient">natural-gradient</NoteLink> step multiplies each action probability by
+$\exp\paren{\eta(A_r - \lambda A_c)/(1 - \gamma)}$; the averages of the iterates of this primal-dual method converge
+to the constrained optimum at rate $O(1/\sqrt{T})$ in the number of iterations $T$ <Cite id="ding2020npgpd" />.
+
+**Oscillation.** The Lagrangian is linear in the occupancy measure, so the best response to a fixed $\lambda$ is
+typically deterministic and jumps when $\lambda$ crosses the optimal multiplier $\lambda^*$. The iterates then cycle:
+the policy overspends, $\lambda$ rises past $\lambda^*$, the policy turns safe and underspends, $\lambda$ falls, and the
+cycle repeats. The cost of the averaged policy converges; the cost of the current policy does not need to.
+<Gloss name="pid" /> Lagrangian methods damp the cycle by adding to the integral update a term proportional to the
+current violation and a term in its <NoteLink to="derivative">rate of change</NoteLink> <Cite id="stooke2020" />.
+
+**Constrained policy optimisation** (CPO) applies the constraint inside each
+<NoteLink to="trust-region-policy-optimisation">trust-region</NoteLink> update rather than on average over training
+<Cite id="achiam2017" />. With $\gvec$ the gradient of the reward surrogate, $\bvec$ the gradient of the cost
+surrogate and $\Fmat$ the Fisher matrix of the policy, each step solves
+
+$$
+\max_{\Delta}\ \gvec\transpose\Delta \quad \text{s.t.} \quad J_c(\pi_{\text{old}}) + \bvec\transpose\Delta \le d, \quad \tfrac{1}{2}\Delta\transpose\Fmat\Delta \le \delta,
+$$
+
+a problem with two constraints whose dual has two variables and a closed-form solution. When the old policy already
+violates the limit, CPO takes a recovery step that only reduces cost. Each update comes with a bound on the worst-case
+cost of the new policy. The bound rests on the surrogate approximations, and in the Safety Gym benchmarks those
+approximation errors kept CPO from satisfying the constraints, while the Lagrangian baselines met them more reliably
+<Cite id="ray2019safetygym" />.
+
+**Shielding.** A shield is a monitor between the agent and the environment that replaces any action its safety
+specification forbids, using a model of which actions lead to unsafe states <Cite id="alshiekh2018" />. A correct shield
+keeps the agent safe during learning as well as after it. It needs that model, which Lagrangian and
+trust-region methods do without.
+
+<PrimalDualGrid />
+
 ## Worked example
+
+A one-state problem shows the dual at work. Each episode the agent picks a short route, with reward 1 and cost 1, or a
+long route, with reward 0.6 and cost 0. The limit is $d = 0.3$. A policy is the probability $p$ of the short route.
+
+**Step 1: the constrained optimum.** $J_r(p) = p + 0.6(1 - p) = 0.6 + 0.4p$ and $J_c(p) = p$. The reward rises with
+$p$, so the optimum is the largest feasible $p$: $p^* = 0.3$ and $J_r^* = 0.72$. The optimal policy randomises.
+
+**Step 2: the dual function.** $L(p, \lambda) = 0.6 + 0.4p - \lambda(p - 0.3) = 0.6 + 0.3\lambda + p(0.4 - \lambda)$.
+For $\lambda < 0.4$ the best response is $p = 1$ and $g(\lambda) = 1 - 0.7\lambda$. For $\lambda > 0.4$ it is $p = 0$
+and $g(\lambda) = 0.6 + 0.3\lambda$. The minimum is at $\lambda^* = 0.4$, where $g(0.4) = 0.72 = J_r^*$: no duality
+gap. At $\lambda^*$ the two routes earn the same Lagrangian, $1 - 0.4 = 0.6$, and every $p$ is a best response; the
+constraint picks $p = 0.3$ among them.
+
+**Step 3: dual descent.** Start at $\lambda = 0$ with step $\eta_\lambda = 0.3$ and play the best response each time.
+
+| iteration | $\lambda$ | best response | cost | next $\lambda$ |
+| --- | --- | --- | --- | --- |
+| 0 | 0 | short | 1 | $0 + 0.3 \cdot 0.7 = 0.21$ |
+| 1 | 0.21 | short | 1 | $0.42$ |
+| 2 | 0.42 | long | 0 | $0.42 - 0.3 \cdot 0.3 = 0.33$ |
+| 3 | 0.33 | short | 1 | $0.54$ |
+| 4 | 0.54 | long | 0 | $0.45$ |
+| 5 | 0.45 | long | 0 | $0.36$ |
+
+**Step 4: what converges.** $\lambda$ keeps cycling between about 0.33 and 0.6, bracketing $\lambda^* = 0.4$, and the
+policy keeps switching between the two deterministic routes. The fraction of iterations that took the short route
+converges to the limit: it is 0.5 after 10 iterations, 0.32 after 100 and 0.302 after 1000. The average of the best
+responses is the randomised optimum $p^* = 0.3$.
+
+The figure runs the same method, with natural-gradient steps in place of exact best responses, on a gridworld with
+$\gamma = 0.9$. The best route across the hazard has expected cost 0.96; the route over it costs about 0.05
+through slips. With the limit at 0.4 the linear program's optimum earns 0.539 and goes up from the start with
+probability 0.6, and its multiplier is $\lambda^* = 0.28$. After 600 iterations with $\eta = 0.05$ and
+$\eta_\lambda = 0.5$, the averaged policy costs 0.38 and the multipliers of the last 100 iterations average 0.26.
 
 ## Assumptions
 
+- **Costs are given.** The cost function is specified by the designer, like the reward. A cost model learned from
+  labels, such as a harmlessness model in safe <Gloss name="rlhf" /> <Cite id="dai2023saferlhf" />, inherits that
+  model's errors.
+- **Constraints on expectations.** The limit applies to the expected discounted cost. It permits rare episodes with
+  very high cost as long as the average is low.
+- **A rich enough policy class.** The zero duality gap needs policies that can express the optimal occupancy measure,
+  including its randomisation <Cite id="paternain2019" />.
+- **Stationarity.** The optimum is a stationary randomised policy of the state. With a constraint on each episode's
+  total rather than on its expectation, the optimal policy may need the cost spent so far as part of the state.
+
 ## Pitfalls
+
+- **Violations during training.** Lagrangian methods meet the limit only on average over training and at convergence.
+  While $\lambda$ is still low the agent overspends, which matters when every episode is real. Shields, conservative
+  initial policies and a high initial $\lambda$ reduce the overspend <Cite id="garcia2015safe" />.
+- **Reading the last iterate.** The current policy oscillates around the limit, so its cost at the end of training can
+  be well above or below $d$. Average the iterates, damp the multiplier, or evaluate several checkpoints.
+- **Multiplier step size.** A large $\eta_\lambda$ makes the cycle violent; a small one leaves the policy overspending
+  for a long time. The cost critic's errors feed straight into $\lambda$.
+- **Infeasible limits.** If no policy meets the limit, $\lambda$ grows without bound and the reward term stops
+  mattering. Check feasibility, for example with a policy trained on cost alone.
+- **Expected cost is not safety.** A small expected cost can hide a small probability of catastrophe. Constraints on
+  the conditional value at risk of the cost, or hard constraints enforced by a shield, address the tail.

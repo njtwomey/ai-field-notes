@@ -7,10 +7,12 @@ aliases: [diffusion map, diffusion distance, Coifman–Lafon diffusion maps, alp
 requires: [markov-chain, eigendecomposition]
 partOf: [dimensionality-reduction]
 related: [laplacian-eigenmaps, spectral-clustering, random-walk, kernel-principal-component-analysis, isomap]
-references: [coifman2006, belkin2003, bengio2003b]
+references: [coifman2006, belkin2003, bengio2003b, nadler2006, haghverdi2015]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-05
 ---
+
+import { DiffusionCircle } from './DiffusionCircle'
 
 <Definition>
 Given points $\xvec_1, \dots, \xvec_n$ and a kernel $k_\varepsilon(\xvec, \yvec) = \exp\paren{-\norm{\xvec -
@@ -103,8 +105,29 @@ converges to a differential operator whose form depends on $\alpha$ <Cite id="co
 - $\alpha = 1$: the Laplace–Beltrami operator of the manifold, independent of the density. The embedding then reflects
   geometry alone, which is what dimensionality reduction usually wants.
 
-The explorer in <NoteLink to="dimensionality-reduction">dimensionality reduction</NoteLink> uses $\alpha = 1$ and
-$t = 1$.
+Nadler, Lafon, Coifman and Kevrekidis worked out the three limits and their use for the slow variables of dynamical
+systems <Cite id="nadler2006" />. The explorer in <NoteLink to="dimensionality-reduction">dimensionality
+reduction</NoteLink> uses $\alpha = 1$ and $t = 1$.
+
+## Seeing α and t
+
+The figure samples 200 points from a circle of radius 1, unevenly: the angle is $\theta = 2\pi u - 0.7\sin(2\pi u)$ for
+$u$ uniform on $[0, 1)$. The density of angles is proportional to $1/(2\pi - 1.4\pi\cos 2\pi u)$, which is
+$3.4/0.6 = 5.7$ times higher at $\theta = 0$ than at $\theta = \pi$. A good embedding of a circle is a circle, whatever
+the sampling.
+
+- **$\alpha = 1$.** The first two eigenvalues are $0.981$ and $0.978$, almost equal, as for a uniformly sampled circle,
+  whose first two eigenfunctions are $\cos\theta$ and $\sin\theta$ with one shared eigenvalue. The map
+  $(\psi_1, \psi_2)$ is a circle: the distance from the centre varies by 5% (coefficient of variation $0.052$).
+- **$\alpha = 0$.** The eigenvalues split to $0.991$ and $0.972$. The walk spends most of its time in the dense half,
+  and the eigenvectors vary little there: the dense half sits at a third of the distance from the centre of the sparse
+  half (mean radii in the ratio $0.33$), and the radius varies by 64%.
+- **Diffusion time.** Each coordinate shrinks by $\lambda_l^t$. With $\alpha = 1$ the first six eigenvalues are
+  $0.981, 0.978, 0.929, 0.910, 0.859, 0.789$. At $t = 10$ the factors are $0.83, 0.80, 0.48, 0.39, 0.22, 0.09$; at
+  $t = 50$ they are $0.38, 0.34, 0.025, 0.009$ and below. Larger $t$ keeps fewer coordinates, so the embedding
+  describes the data at a coarser scale.
+
+<DiffusionCircle />
 
 ## Worked example
 
@@ -126,6 +149,16 @@ $$
   and $3.69$ at $t = 8$. As $t$ grows only $\psivec_1$ survives, and the ratio tends to
   $\abs{\psi_1(1) - \psi_1(4)}/\abs{\psi_1(1) - \psi_1(2)} = 2.759/0.748 = 3.69$.
 
+## In practice
+
+- **Kernel width.** A common default sets $\varepsilon$ to a multiple of the median squared distance between points, or
+  to the squared distance to the $k$-th neighbour per point (a variable bandwidth). The figure's default is $0.05$ times
+  the median.
+- **$\alpha = 1$ and small $t$** give the geometry of the manifold. $t$ is then chosen by how many coordinates are
+  wanted: the number of $\lambda_l^t$ above a threshold such as $0.1$.
+- **Single-cell biology.** Diffusion maps order cells along differentiation trajectories, because the leading
+  diffusion coordinates follow the slow, continuous changes and average out noise
+  <Cite id="haghverdi2015" />.
 ## Pitfalls
 
 - **Kernel width.** $\varepsilon$ must connect neighbours along the manifold without bridging its folds. On sparse

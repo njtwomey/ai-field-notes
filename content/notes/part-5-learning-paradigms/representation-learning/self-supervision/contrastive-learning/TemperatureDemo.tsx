@@ -1,88 +1,107 @@
-import { useMemo } from 'react'
-import {
-  Curve,
-  Figure,
-  float,
-  formatNumber,
-  Handle,
-  int,
-  Plot,
-  Points,
-  Readout,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
-import { normal, stream } from 'aifn-compute/foundation/random'
+import { useCallback, useMemo } from 'react'
+import { Generator, keyFromPath } from 'omai-engine/random'
+import { div, item, softmax, tensor, toFlat } from 'omai-engine/tensor'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { DraggableLine, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
 
 const NEGATIVES = 256
 const CURVE_X = Array.from({ length: 201 }, (_, i) => -1 + i / 100)
+const clampLogTau = (v: number) => Math.min(0, Math.max(-2, Number((Math.round(v / 0.05) * 0.05).toFixed(2))))
 
 /** Cosine similarities of 256 negatives to the anchor: mostly unrelated, a few near the positive. */
 function draw(seed: number): number[] {
-  const r = stream(seed)
-  return Array.from({ length: NEGATIVES }, () => Math.max(-1, Math.min(1, 0.1 + 0.2 * normal(r))))
+  const r = new Generator(keyFromPath(0, seed))
+  return Array.from({ length: NEGATIVES }, () => Math.max(-1, Math.min(1, 0.1 + 0.2 * item(r.normal([])))))
 }
 
 /** InfoNCE for one anchor: the positive at similarity sPos against 256 negatives, at temperature τ. */
 export function TemperatureDemo() {
-  const state = useFigureState({
-    logTau: float(-1, {
-      min: -2,
-      max: 0,
-      step: 0.05,
-      label: 'temperature τ',
-      points_per_decade: 2,
-      logTransform: 'value-is-log',
-      format: (v) => formatNumber(10 ** v),
-    }),
-    sPos: float(0.6, { min: -1, max: 1, step: 0.01, label: 'positive similarity' }),
-    seed: int(1, { ge: 0, label: 'seed' }),
-  })
-  const tau = 10 ** state.logTau
-  const negs = useMemo(() => draw(state.seed), [state.seed])
+  const t = useTokens()
+  const { values, set } = useParams({ logTau: -1, sPos: 0.6, seed: 1 })
+  const tau = 10 ** values.logTau
+  const negs = useMemo(() => draw(values.seed), [values.seed])
 
   const r = useMemo(() => {
-    // Softmax over the positive and all negatives, computed relative to the largest logit.
-    const top = Math.max(state.sPos, ...negs)
-    const ePos = Math.exp((state.sPos - top) / tau)
-    const eNeg = negs.map((s) => Math.exp((s - top) / tau))
-    const zNeg = eNeg.reduce((a, b) => a + b, 0)
-    const pPos = ePos / (ePos + zNeg)
+    // The softmax over the positive (entry 0) and all negatives of the logits s / τ.
+    const p = toFlat(softmax(div(tensor([values.sPos, ...negs]), tau)))
+    const pPos = p[0]
     // Each negative's share of the total gradient weight on negatives (∂L/∂s_j ∝ p_j).
-    const share = eNeg.map((e) => e / zNeg)
+    const zNeg = p.slice(1).reduce((a, q) => a + q, 0)
+    const share = p.slice(1).map((q) => q / zNeg)
     const effective = 1 / share.reduce((a, q) => a + q * q, 0)
     const hardest = Math.max(...negs)
     const relative = negs.map((s) => Math.exp((s - hardest) / tau))
     const curve = CURVE_X.map((x) => Math.min(1, Math.exp((x - hardest) / tau)))
     return { loss: -Math.log(pPos), pPos, effective, relative, curve }
-  }, [negs, state.sPos, tau])
+  }, [negs, values.sPos, tau])
 
-  const series = [
-    { name: 'weight ∝ exp(s/τ)', x: CURVE_X, y: r.curve, muted: true },
-    { name: 'negatives', x: negs, y: r.relative, slot: 0 },
-  ] as const
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([{ name: 'weight ∝ exp(s/τ)', x: CURVE_X, y: r.curve, colour: t.muted, width: 1, opacity: 0.7 }]),
+          points([{ name: 'negatives', x: negs, y: r.relative, colour: t.tab0 }]),
+        ],
+        {
+          figure: fig,
+          x: { label: 'cosine similarity to the anchor', limits: [-1, 1] },
+          y: { label: 'relative gradient weight', limits: [0, 1.05] },
+        },
+      ),
+    [r, negs, t],
+  )
 
-  const xAxis = useAxis({ label: 'cosine similarity to the anchor', range: [-1, 1] })
-  const yAxis = useAxis({ label: 'relative gradient weight', range: [0, 1.05] })
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Temperature decides which negatives matter"
-      state={state}
       caption="Each dot is one of 256 negatives, placed at its cosine similarity to the anchor. Its height is its gradient weight in the InfoNCE loss, relative to the hardest negative. At high temperature every negative is pushed away about equally. At low temperature almost all the weight falls on the few most similar negatives. Drag the vertical line to move the positive's similarity."
-
-      readouts={
+      controls={
         <>
-          <Readout label="loss (nats)" value={formatNumber(r.loss)} />
-          <Readout label="softmax weight on the positive" value={formatNumber(r.pPos)} />
-          <Readout label="effective number of negatives" value={formatNumber(r.effective)} />
+          <NumberField
+            label="temperature τ"
+            value={tau}
+            onChange={(v) => set({ logTau: clampLogTau(Math.log10(v)) })}
+            min={0.01}
+            max={1}
+            log
+          />
+          <NumberField
+            label="positive similarity"
+            value={values.sPos}
+            onChange={(v) => set({ sPos: v })}
+            min={-1}
+            max={1}
+            step={0.01}
+          />
+          <NumberField label="seed" value={values.seed} onChange={(v) => set({ seed: v })} min={0} integer />
         </>
       }
+      readouts={[
+        { label: 'loss (nats)', value: formatNumber(r.loss) },
+        { label: 'softmax weight on the positive', value: formatNumber(r.pPos) },
+        { label: 'effective number of negatives', value: formatNumber(r.effective) },
+      ]}
     >
-      <Plot x={xAxis} y={yAxis} height={300}>
-        <Curve {...series[0]} />
-        <Points {...series[1]} />
-        <Handle {...state.handle('sPos', { label: 'positive' })} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart
+        aspect={720 / 300}
+        narrowAspect={1.4}
+        build={build}
+        overlay={
+          <DraggableLine
+            axis="x"
+            value={values.sPos}
+            onChange={(v) => set({ sPos: v })}
+            min={-1}
+            max={1}
+            step={0.01}
+            label="positive"
+          />
+        }
+      />
+    </FigureFrame>
   )
 }

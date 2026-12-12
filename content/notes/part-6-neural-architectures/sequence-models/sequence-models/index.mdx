@@ -1,72 +1,110 @@
 ---
 title: 'Sequence models'
 kind: overview
-summary: 'Neural networks for ordered data of varying length, here the recurrent family: recurrent networks and backpropagation through time, LSTM and GRU cells, and encoder-decoder models with attention, the line that led to transformers and state-space models.'
+summary: 'Networks that read a sequence one step at a time through a hidden state: recurrent networks trained by backpropagation through time, LSTM and GRU cells, reservoirs and external memory, and encoder-decoder models with attention, copying and CTC alignment.'
 tags: [sequence-models, recurrent-networks, deep-learning, overview]
 aliases: [neural sequence models, sequence modelling]
 requires: [multilayer-perceptron, backpropagation]
-related: [recurrent-networks, transformers, efficient-and-state-space-sequence-models]
-references: [goodfellow2016, sutskever2014]
+related: [recurrent-networks, sequence-to-sequence-learning, transformers, efficient-and-state-space-sequence-models, large-language-models]
+references: [goodfellow2016, sutskever2014, graves2006]
 status: draft
-updated: 2026-10-12
+updated: 2026-12-11
 ---
 
 <Definition>
-A **sequence model** maps a sequence $\xvec_1, \dots, \xvec_T$ of varying length to an output: a label, a value at each
-step, or another sequence. Neural sequence models differ in how information moves between positions. A recurrent network
-carries it forward in a hidden state, one step at a time; a transformer lets every position attend to every other; a
-<Gloss name="structured-state-space-model">state-space model</Gloss> passes it through a linear recurrence that can be
-computed in parallel <Cite id="goodfellow2016" />.
+A **sequence model** maps a sequence $\xvec_1, \dots, \xvec_T$ of varying length $T$ to an output: one label, a value at
+each step, or another sequence. Neural sequence models differ in how information moves between positions. A recurrent
+network carries it forward in a hidden state, one step at a time. A transformer lets every position attend to every
+other. A <Gloss name="structured-state-space-model">state-space model</Gloss> passes it through a linear recurrence that
+can be computed in parallel <Cite id="goodfellow2016" />. This topic holds the recurrent family, in two chapters:
+recurrent networks, and sequence-to-sequence learning.
 </Definition>
 
 ## What it is for
 
-Language, speech, music, sensor streams, event logs and time series are sequences. Their length varies, their order
-carries meaning, and dependencies can span long distances. A sequence model must share parameters across positions,
-handle any length, and, when generating, produce one element at a time conditioned on what came before.
+Language, speech, music, sensor streams, event logs and <NoteLink to="time-series">time series</NoteLink> are sequences.
+Their length varies, their order carries meaning, and dependencies can span hundreds of steps. A sequence model must
+share its parameters across positions, accept any length, and, when it generates, produce one element at a time
+conditioned on the elements before it.
 
-This topic holds the recurrent family, the first neural answer to these requirements and the standard one until 2017.
-Recurrent <Gloss name="seq2seq">encoder-decoder</Gloss> models defined <NoteLink to="machine-translation">neural machine
-translation</NoteLink> <Cite id="sutskever2014" />, and the attention mechanism added to them became the core of the
-transformer.
+The recurrent family was the first neural answer to these requirements and the standard one until 2017. Recurrent
+<Gloss name="seq2seq">encoder-decoder</Gloss> models defined <NoteLink to="machine-translation">neural machine
+translation</NoteLink> <Cite id="sutskever2014" />, and recurrent networks trained with connectionist temporal
+classification recognised speech without frame-level labels <Cite id="graves2006" />. Recurrent networks
+remain in use where memory per step must stay constant: streaming recognition, on-device models and forecasters such as
+<NoteLink to="deepar" />.
 
 ## Main ideas
 
-**A hidden state summarises the past.** A recurrent network applies one cell at every step and updates a state that
-summarises the prefix read so far. Its memory per step is constant and its parameters do not depend on length.
-<NoteLink to="recurrent-networks" /> develops the model and its training by <Gloss name="bptt">backpropagation through
-time</Gloss>.
+**A hidden state summarises the past.** A recurrent network applies one cell at every step,
+$\hvec_t = \phi(\Wmat\hvec_{t-1} + \Umat\xvec_t + \bvec)$, where $\hvec_t \in \reals^n$ is the state after $t$ inputs,
+$\xvec_t \in \reals^m$ the input and $\phi$ an elementwise nonlinearity such as $\tanh$. The state is a fixed-size
+summary of the prefix, so memory per step is constant and the parameter count does not depend on $T$. The
+<NoteLink to="recurrent-neural-network" /> develops the model.
 
-**Long dependencies need gated memory.** Gradients through a plain recurrence vanish over long gaps. The
-<Gloss name="lstm" /> and <Gloss name="gru" /> add gates and an additively updated memory that carries the gradient
-across hundreds of steps.
+**Training unrolls the sequence, and gradients decay.** <NoteLink to="backpropagation-through-time" /> treats the
+unrolled network as a deep feedforward network with shared weights. The gradient from the loss at step $t$ to the state
+at step $k$ is a product of $t - k$ Jacobians, so it shrinks or grows exponentially in the gap $t - k$.
+<NoteLink to="truncated-backpropagation-through-time" /> backpropagates only a window of recent steps, which bounds
+memory on long streams and gives no gradient to dependencies longer than the window.
 
-**Sequences in, sequences out.** An encoder-decoder model reads an input sequence and generates an output sequence of a
-different length. Attention lets the decoder look back at every encoder state instead of one compressed vector.
+**Gates give the gradient an additive path.** The <Gloss name="lstm" /> keeps a cell state updated as
+$\cvec_t = \fvec_t \odot \cvec_{t-1} + \ivec_t \odot \gvec_t$, with forget, input and output gates in $(0, 1)$. Along
+the cell state the gradient is scaled only by the forget gates, so it survives hundreds of steps. The
+<Gloss name="gru" /> reaches the same effect with two gates and no separate cell.
+<NoteLink to="bidirectional-and-stacked-recurrent-networks" /> combine these cells: a backward network gives each
+position the whole sequence, and stacking adds depth at every step.
 
-**Parallelism decides what scales.** A recurrent network must process its steps in order, which limits how fast it
-trains on parallel hardware. Transformers removed the recurrence and train on all positions at once at quadratic cost in
-length. Linear recurrences, as in state-space models and <NoteLink to="linear-attention">linear attention</NoteLink>,
-recover both parallel training and constant-cost generation.
+**The recurrence need not be trained by gradient.** <NoteLink to="echo-state-networks" /> fix a random recurrent matrix
+at a spectral radius below about 1 and fit only a linear readout by ridge regression.
+<NoteLink to="neural-turing-machines-and-memory-networks" /> move storage out of the state into a memory matrix read and
+written by soft attention over its rows.
+
+**One sequence in, another out.** The <NoteLink to="sequence-to-sequence">sequence-to-sequence model</NoteLink> encodes
+the input with one recurrent network and decodes with another, factorising
+$p(\yvec \mid \xvec) = \prod_{t=1}^{T'} p(y_t \mid y_{<t}, \xvec)$ over output tokens $y_1, \dots, y_{T'}$. The decoder
+is trained by <Gloss name="teacher-forcing">teacher forcing</Gloss> on the true previous tokens but generates from its
+own, and <NoteLink to="teacher-forcing-and-exposure-bias" /> covers the errors that mismatch compounds.
+
+**Attention aligns output steps with input steps.** One vector for the whole input is a bottleneck on long sentences.
+<NoteLink to="bahdanau-attention" /> gives the decoder a new context vector $\cvec_i = \sum_j \alpha_{ij} \hvec_j$ at
+each output step $i$, a softmax-weighted average of the encoder states $\hvec_j$. <NoteLink to="luong-attention" />
+scores the states by a dot product or a bilinear form; the transformer kept the dot product.
+<NoteLink to="pointer-networks-and-copying" /> uses the attention weights as an output distribution over input
+positions, which copies rare words and names.
+
+**Summing over alignments.** When the output follows the input in order, as in speech, a frame-level network can be
+trained without a decoder. <NoteLink to="connectionist-temporal-classification" /> adds a blank symbol and sums the
+probability of every frame-level path that collapses to the target, by a forward recursion.
+
+**Sequential steps limit training speed.** A recurrent network computes $\hvec_t$ only after $\hvec_{t-1}$, so its $T$
+steps cannot run in parallel during training. The transformer removed the recurrence: it trains on all positions at once
+at a cost quadratic in $T$. Linear recurrences, in <NoteLink to="linear-recurrent-models" /> and state-space models such
+as <NoteLink to="mamba" />, train in parallel by a scan and still generate at constant cost per step.
 
 ## How the notes fit together
 
-The topic currently has one subtopic, <NoteLink to="recurrent-networks" />, which starts at the
-<NoteLink to="recurrent-neural-network" /> and ends at <NoteLink to="bahdanau-attention" />. The other sequence
-architectures of this Part sit in sibling topics:
+Start with <NoteLink to="recurrent-networks" />, the chapter on the model and its training. Its first two notes, the
+recurrent neural network and backpropagation through time, are assumed by every other note in the topic. The gated
+cells follow, then bidirectional and stacked networks, then the two alternatives to a trained recurrence: fixed
+reservoirs and external memory.
 
-- <NoteLink to="transformers" /> replace recurrence with attention;
-- <NoteLink to="efficient-and-state-space-sequence-models" /> cut the cost of attention or replace it with parallel
-  linear recurrences;
-- <NoteLink to="large-language-models" /> are the largest sequence models,
-  <NoteLink to="decoder-only-transformers">decoder-only transformers</NoteLink> trained to predict the next token.
+<NoteLink to="sequence-to-sequence-learning" /> comes second and requires the recurrent network and the LSTM. It starts
+at the encoder-decoder and teacher forcing, then builds attention, its score functions and copying on top. CTC stands
+apart from the encoder-decoder line and needs only a recurrent network and the forward algorithm of a
+<NoteLink to="hidden-markov-model" />.
 
-A reader new to the area can follow that order: recurrent networks, transformers, then efficient and state-space
-models.
+The other sequence architectures of this Part sit in sibling topics. <NoteLink to="transformers" /> replace recurrence
+by attention. <NoteLink to="efficient-and-state-space-sequence-models" /> cut the cost of attention or replace it with
+linear recurrences that train in parallel. <NoteLink to="large-language-models" /> are
+<NoteLink to="decoder-only-transformers">decoder-only transformers</NoteLink> trained to predict the next token; they
+inherit teacher forcing and decoding by <NoteLink to="beam-search" /> from sequence-to-sequence models.
 
 ## Prerequisites and next steps
 
-The notes assume the <NoteLink to="multilayer-perceptron" /> and <NoteLink to="backpropagation" />. Classical sequence
-models with a hidden state, the <NoteLink to="hidden-markov-model" /> and the <NoteLink to="kalman-filter" />, are the
-probabilistic counterparts of recurrent networks. Applications are in Part VII, in time series through
-<NoteLink to="neural-forecasting-models" /> and in <Gloss name="nlp">natural language processing</Gloss>.
+The notes assume the <NoteLink to="multilayer-perceptron" />, <NoteLink to="backpropagation" /> and
+<NoteLink to="vanishing-and-exploding-gradients" />. The <NoteLink to="hidden-markov-model" /> and the
+<NoteLink to="kalman-filter" /> are the probabilistic counterparts with a hidden state. Dilated causal convolution, in
+<NoteLink to="wavenet-and-causal-convolution" />, is the convolutional alternative for long sequences. Applications are
+in Part VII: <NoteLink to="neural-forecasting-models" /> for time series, and <NoteLink to="machine-translation" /> and
+the rest of <NoteLink to="natural-language-processing" /> for text.

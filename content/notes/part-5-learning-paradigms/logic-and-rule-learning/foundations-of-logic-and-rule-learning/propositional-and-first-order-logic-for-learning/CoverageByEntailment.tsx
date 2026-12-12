@@ -1,18 +1,17 @@
-import { prologProgram, solveQuery } from 'aifn-compute/logic/resolution'
-import { applySubstitution, parseProgram, parseTerm, termToString, unify } from 'aifn-compute/logic/terms'
 import {
-  choice,
-  cn,
-  Figure,
-  Readout,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-  useFigureState,
-} from 'aifn-render'
+  applySubstitution,
+  consult,
+  parseProgram,
+  parseTerm,
+  prove,
+  termToString,
+  unify,
+  type Database,
+  type Term,
+} from 'omai-engine/logic'
+import { FigureFrame, Select, useParams } from 'omai-render/react'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { cn } from '@/lib/utils'
 
 /** Background knowledge B: ground facts about a small family. */
 const BACKGROUND = `parent(ann, mary). parent(ann, tom). parent(tom, eve). parent(tom, ian).
@@ -42,32 +41,25 @@ const HYPOTHESES = [
   },
 ] as const
 
-const schema = {
-  hypothesis: choice(
-    HYPOTHESES.map(({ value, label }) => ({ value, label })),
-    'female',
-    { label: 'hypothesis H' },
-  ),
-}
-
 type HypothesisName = (typeof HYPOTHESES)[number]['value']
 type Row = (typeof EXAMPLES)[number] & { covered: boolean; goals: { text: string; holds: boolean }[]; binding: string }
 
 /** Each query needs one proof at most, in a handful of steps; the bound keeps every call short. */
 const LIMITS = { maxSolutions: 1, maxSteps: 500, maxDepth: 20 }
-const proves = (program: ReturnType<typeof prologProgram>, query: string) =>
-  solveQuery(program, query, LIMITS).solutions.length > 0
+const proves = (program: Database, query: string) => prove(program, query, LIMITS)
+/** A term as text with a space after each argument comma, as the table has always shown it: parent(ann, mary). */
+const show = (t: Term) => termToString(t).replace(/,(?=\S)/g, ', ')
 
 // The rows of each hypothesis are computed once, on first use, and kept for the life of the page.
 const CACHE = new Map<HypothesisName, Row[]>()
-let backgroundProgram: ReturnType<typeof prologProgram> | null = null
+let backgroundProgram: Database | null = null
 function coverageRows(name: HypothesisName): Row[] {
   const cached = CACHE.get(name)
   if (cached) return cached
   const h = HYPOTHESES.find((x) => x.value === name) ?? HYPOTHESES[0]
-  backgroundProgram ??= prologProgram(BACKGROUND, { library: false })
+  backgroundProgram ??= consult(BACKGROUND, { library: false })
   const background = backgroundProgram
-  const program = prologProgram(`${BACKGROUND}\n${h.clause}`, { library: false })
+  const program = consult(`${BACKGROUND}\n${h.clause}`, { library: false })
   const clause = parseProgram(h.clause).clauses[0]
   const rows = EXAMPLES.map((e) => {
     const covered = proves(program, e.text)
@@ -75,11 +67,11 @@ function coverageRows(name: HypothesisName): Row[] {
     const theta = unify(clause.head, parseTerm(e.text))
     const goals = theta
       ? clause.body.map((g) => {
-          const text = termToString(applySubstitution(g, theta))
+          const text = show(applySubstitution(g, theta))
           return { text, holds: proves(background, text) }
         })
       : []
-    const binding = theta ? theta.map((b) => `${b.variable.name} ↦ ${termToString(b.value)}`).join(', ') : ''
+    const binding = theta ? [...theta].map(([name, value]) => `${name} ↦ ${show(value)}`).join(', ') : ''
     return { ...e, covered, goals, binding }
   })
   CACHE.set(name, rows)
@@ -88,8 +80,8 @@ function coverageRows(name: HypothesisName): Row[] {
 
 /** Coverage as entailment: an example is covered when B ∪ H proves it. */
 export function CoverageByEntailment() {
-  const state = useFigureState(schema)
-  const rows = coverageRows(state.hypothesis)
+  const { values, set } = useParams({ hypothesis: 'female' as HypothesisName })
+  const rows = coverageRows(values.hypothesis)
 
   const p = rows.filter((r) => r.positive && r.covered).length
   const n = rows.filter((r) => !r.positive && r.covered).length
@@ -97,28 +89,34 @@ export function CoverageByEntailment() {
   const N = rows.length - P
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
+      exportFormats={[]}
       title="Coverage is entailment from the background knowledge"
-      state={state}
-      hoverReadout={false}
-      readouts={
-        <>
-          <Readout label="positives covered" value={`${p} of ${P}`} />
-          <Readout label="negatives covered" value={`${n} of ${N}`} />
-          <Readout
-            label="H is"
-            value={
-              p === P && n === 0
-                ? 'complete and consistent'
-                : p === P
-                  ? 'complete, not consistent'
-                  : n === 0
-                    ? 'consistent, not complete'
-                    : 'neither'
-            }
-          />
-        </>
+      controls={
+        <Select
+          label="hypothesis H"
+          value={values.hypothesis}
+          options={HYPOTHESES.map(({ value, label }) => ({ value, label }))}
+          onChange={(v) => set({ hypothesis: v })}
+        />
       }
+      readouts={[
+        { label: 'positives covered', value: `${p} of ${P}` },
+        { label: 'negatives covered', value: `${n} of ${N}` },
+        {
+          label: 'H is',
+          value:
+            p === P && n === 0
+              ? 'complete and consistent'
+              : p === P
+                ? 'complete, not consistent'
+                : n === 0
+                  ? 'consistent, not complete'
+                  : 'neither',
+        },
+      ]}
       caption={
         <>
           Background knowledge B: {BACKGROUND.replace(/\n/g, ' ')} Pick a hypothesis H for daughter(X, Y). An example is
@@ -129,7 +127,7 @@ export function CoverageByEntailment() {
         </>
       }
     >
-      <div className="h-full overflow-auto">
+      <div className="overflow-auto">
         <Table className="text-sm">
           <TableHeader>
             <TableRow>
@@ -168,6 +166,6 @@ export function CoverageByEntailment() {
           </TableBody>
         </Table>
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

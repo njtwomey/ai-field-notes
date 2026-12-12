@@ -1,86 +1,135 @@
-import { useMemo } from 'react'
+import { useCallback, useMemo, useState } from 'react'
+import { cartesian, histogram, lines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  Bars,
-  Curve,
-  Figure,
-  float,
-  formatNumber,
-  Handle,
-  int,
-  Plot,
-  Readout,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
-import { normal, stream } from 'aifn-compute/foundation/random'
-import { normalCdf, normalQuantile } from 'aifn-compute/numerics/special'
+  DraggableLine,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  SeedInput,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { Generator, keyFromPath } from 'omai-engine/random'
+import { ndtr, ndtri } from 'omai-engine/numerics/special'
+import { item } from 'omai-engine/tensor'
 
 const STUDIES = 2000
 const BINS = 20
+const ALPHA_STEP = 0.005
+
+/** An upper axis limit that grows with the data and never shrinks, so the axis holds still. */
+function useHeldTop(peak: number): number {
+  const [held, setHeld] = useState(peak)
+  if (peak > held) setHeld(peak)
+  return Math.max(held, peak)
+}
+
+const snapAlpha = (v: number): number =>
+  Math.min(0.2, Math.max(0.005, Number((Math.round(v / ALPHA_STEP) * ALPHA_STEP).toFixed(3))))
 
 /**
  * Many repeats of a two-sided z-test with effect size δ (in standard deviations) and n observations. The z statistic
  * is drawn from its exact sampling distribution, N(δ√n, 1).
  */
 export function PValueHistogram() {
-  const state = useFigureState({
-    effect: float(0, { min: 0, max: 1, step: 0.01, label: 'true effect δ (standard deviations)' }),
-    n: int(30, { min: 5, max: 200, step: 1, label: 'observations per study n' }),
-    alphaParam: float(0.05, { min: 0.005, max: 0.2, step: 0.005, label: 'significance level α' }),
-    seed: int(1, { ge: 0, label: 'seed' }),
-  })
-  const alpha = state.alphaParam
+  const tokens = useTokens()
+  const { values, set } = useParams({ effect: 0, n: 30, alpha: 0.05, seed: 1 })
+  const alpha = values.alpha
 
   const result = useMemo(() => {
-    const r = stream(state.seed)
-    const shift = state.effect * Math.sqrt(state.n)
-    const counts = new Array(BINS).fill(0)
+    const r = new Generator(keyFromPath(0, values.seed))
+    const shift = values.effect * Math.sqrt(values.n)
+    const ps: number[] = []
     let below = 0
     for (let i = 0; i < STUDIES; i++) {
-      const z = shift + normal(r)
-      const p = 2 * (1 - normalCdf(Math.abs(z)))
-      counts[Math.min(BINS - 1, Math.floor(p * BINS))]++
+      const z = shift + item(r.normal([]))
+      const p = 2 * (1 - item(ndtr(Math.abs(z))))
+      ps.push(p)
       if (p < alpha) below++
     }
-    const crit = normalQuantile(1 - alpha / 2)
-    const power = 1 - normalCdf(crit - shift) + normalCdf(-crit - shift)
-    const width = 1 / BINS
-    const series = [
-      {
-        name: 'p-values',
-        x: counts.map((_, i) => (i + 0.5) * width),
-        y: counts.map((c) => c / (STUDIES * width)),
-        slot: 0,
-      },
-      { name: 'uniform density', x: [0, 1], y: [1, 1], slot: 2, dashed: true },
-    ] as const
-    return { series, share: below / STUDIES, power }
-  }, [state.effect, state.n, alpha, state.seed])
+    const counts = new Array<number>(BINS).fill(0)
+    for (const p of ps) counts[Math.min(BINS - 1, Math.floor(p * BINS))]++
+    const crit = item(ndtri(1 - alpha / 2))
+    const power = 1 - item(ndtr(crit - shift)) + item(ndtr(-crit - shift))
+    return { ps, peak: (Math.max(...counts) * BINS) / STUDIES, share: below / STUDIES, power }
+  }, [values.effect, values.n, alpha, values.seed])
 
-  const xAxis = useAxis({ label: 'p-value', range: [0, 1] })
-  const yAxis = useAxis({ label: 'density', range: [0, undefined], hold: 'union' })
+  const top = useHeldTop(Math.max(1, result.peak))
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          histogram(result.ps, { bins: BINS, range: [0, 1], density: true, name: 'p-values', colour: tokens.tab0 }),
+          lines([{ name: 'uniform density', x: [0, 1], y: [1, 1], colour: tokens.tab2, dash: 'dashed' }]),
+        ],
+        { figure: fig, x: { label: 'p-value', limits: [0, 1] }, y: { label: 'density', limits: [0, top * 1.05] } },
+      ),
+    [result.ps, top, tokens],
+  )
+
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="2,000 studies, one p-value each"
-      state={state}
       caption="With no effect (δ = 0) the p-values are uniform: about α of them fall below α by chance. Add an effect and they pile up near zero; the share below α is then the test's power. The dashed line is α: drag it to change the significance level."
-
-      readouts={
+      controls={
         <>
-          <Readout label="share with p < α" value={`${(100 * result.share).toFixed(1)}%`} />
-          <Readout
-            label={state.effect === 0 ? 'expected (α)' : 'theoretical power'}
-            value={`${(100 * (state.effect === 0 ? alpha : result.power)).toFixed(1)}%`}
+          <NumberField
+            label="true effect δ (standard deviations)"
+            value={values.effect}
+            onChange={(v) => set({ effect: v })}
+            min={0}
+            max={1}
+            step={0.01}
           />
-          <Readout label="shift of z, δ√n" value={formatNumber(state.effect * Math.sqrt(state.n))} />
+          <NumberField
+            label="observations per study n"
+            value={values.n}
+            onChange={(v) => set({ n: v })}
+            min={5}
+            max={200}
+            step={1}
+            integer
+          />
+          <NumberField
+            label="significance level α"
+            value={alpha}
+            onChange={(v) => set({ alpha: v })}
+            min={0.005}
+            max={0.2}
+            step={ALPHA_STEP}
+          />
+          <SeedInput value={values.seed} onChange={(v) => set({ seed: v })} />
         </>
       }
+      readouts={[
+        { label: 'share with p < α', value: `${(100 * result.share).toFixed(1)}%` },
+        {
+          label: values.effect === 0 ? 'expected (α)' : 'theoretical power',
+          value: `${(100 * (values.effect === 0 ? alpha : result.power)).toFixed(1)}%`,
+        },
+        { label: 'shift of z, δ√n', value: formatNumber(values.effect * Math.sqrt(values.n)) },
+      ]}
     >
-      <Plot x={xAxis} y={yAxis} height={280}>
-        <Bars {...result.series[0]} />
-        <Curve {...result.series[1]} />
-        <Handle kind="x" at={alpha} label="α" onDrag={(v: number) => state.set('alphaParam', v)} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart
+        aspect={720 / 280}
+        narrowAspect={1.4}
+        build={build}
+        overlay={
+          <DraggableLine
+            axis="x"
+            value={alpha}
+            onChange={(v) => set({ alpha: snapAlpha(v) })}
+            min={0.005}
+            max={0.2}
+            step={ALPHA_STEP}
+            label="α"
+          />
+        }
+      />
+    </FigureFrame>
   )
 }

@@ -1,28 +1,208 @@
 ---
 title: 'Model-predictive control with learned models'
 kind: technique
-summary: 'A learned dynamics model can plan at every step: sample action sequences, roll them through the model and execute the first action of the best, by random shooting or the cross-entropy method. PETS carries uncertainty in an ensemble; MBPO trains a policy on short model rollouts.'
-tags: [reinforcement-learning, model-based, planning, control]
-aliases: ['PETS', 'probabilistic ensembles with trajectory sampling', 'MBPO', 'model-based policy optimisation', 'PILCO', 'random shooting']
+summary: 'Model-predictive control with a learned dynamics model plans at every step: it samples action sequences, rolls them through the model, applies the first action of the best and replans, searching by the cross-entropy method or MPPI. PETS adds a probabilistic ensemble.'
+tags: [reinforcement-learning, model-based, planning, control, worked-example]
+aliases: ['PETS', 'probabilistic ensembles with trajectory sampling', 'PILCO', 'random shooting', 'cross-entropy method planner', 'MPPI', 'model predictive path integral control', 'sampling-based model predictive control']
 requires: [model-based-reinforcement-learning, model-predictive-control]
-related: [world-models-and-dreamer, linear-quadratic-regulator]
-references: []
-status: stub
-updated: 2026-10-17
+related: [world-models-and-dreamer, linear-quadratic-regulator, continuous-control-on-a-pendulum, aleatoric-and-epistemic-uncertainty, dyna, monte-carlo-tree-search]
+references: [chua2018, nagabandi2018, deboer2005, williams2017mppi, hafner2019, deisenroth2011pilco, janner2019, hansen2022, hansen2024]
+status: draft
+updated: 2026-12-05
 ---
 
+import { PlanWithLearnedModel } from './PlanWithLearnedModel'
+
 <Definition>
-To be written.
+**Model-predictive control with a learned model** chooses each action by planning in a dynamics model fitted to the
+agent's own transitions. At time $t$, in state $s_t$, it searches for the action sequence $a_t, \dots, a_{t+H-1}$ over a
+horizon of $H$ steps that maximises the return predicted by the model, applies only the first action, observes the next
+state and plans again. The search is usually by sampling: random shooting, the cross-entropy method or model predictive
+path integral control. **PETS** carries the model's uncertainty through the plan with an ensemble of probabilistic
+networks <Cite id="chua2018" />.
 </Definition>
 
 ## Problem
 
+<NoteLink to="model-predictive-control">Model-predictive control</NoteLink> (MPC) in engineering assumes a model written
+down from physics, often linear. Many systems a learning agent meets have no such model: a robot's contacts, a chemical
+process, a game. Model-free <Gloss name="rl">reinforcement learning</Gloss> needs no model, but it needs many
+interactions, because every improvement of the policy comes from observed returns.
+
+Learning a model turns each transition into supervised data about the dynamics, which generalises to states and actions
+the agent has not tried. <NoteLink to="model-based-reinforcement-learning">Model-based reinforcement learning</NoteLink>
+can use such a model in several ways. MPC uses it only at decision time and only over a short horizon. That limits the
+damage of the compounding errors of long imagined rollouts. Replanning at every step from the measured state corrects
+whatever the model got wrong at the last step.
+
 ## Mechanism
+
+### The planning problem
+
+Let $\hat f$ be a learned one-step model, so that $\hat s_{k+1} = \hat f(\hat s_k, a_k)$ predicts the next state, and
+let $r(s, a)$ be the reward, known or learned. From the current state, $\hat s_t = s_t$, the planner solves
+
+$$
+\max_{a_t, \dots, a_{t+H-1}}\ \sum_{k=t}^{t+H-1} r(\hat s_k, a_k) + V(\hat s_{t+H}),
+$$
+
+where $V$ is an optional terminal value that stands in for the return after the horizon (zero when there is none). The
+objective is a black box of the action sequence: no gradient is required, and the model may be any regressor. A
+sampling planner evaluates many candidate sequences in one batched rollout of the model. The first action of the best
+plan is applied. The rest of the plan, shifted by one step, initialises the search at the next state.
+
+### Random shooting
+
+The simplest planner draws $N$ action sequences uniformly from the action box, scores each by its predicted return and
+keeps the best. Nagabandi et al. used it with a neural-network model of simulated legged robots, and a model trained on
+random-action data alone let the controller follow arbitrary paths <Cite id="nagabandi2018" />. Its weakness is the
+dimension of the search: the sequence has $H \times m$ numbers for $m$-dimensional actions, and uniform samples rarely
+land near a good sequence when that number is large.
+
+### The cross-entropy method
+
+The cross-entropy method (CEM) samples from a Gaussian over action sequences and moves the Gaussian towards the best
+samples <Cite id="deboer2005" />. With a mean $\muvec \in \reals^{H \times m}$ and a standard deviation
+$\sigmavec \in \reals^{H \times m}$ per step and action dimension, one iteration:
+
+1. samples $N$ sequences $a^{(n)} = \muvec + \sigmavec \odot \epsilonvec^{(n)}$, with $\epsilonvec^{(n)}$ standard
+   normal, clipped to the action box;
+2. scores each by its predicted return $J^{(n)}$, in one batched rollout of the model;
+3. keeps the $E$ best sequences, the **elites**, and sets $\muvec$ and $\sigmavec$ to their mean and standard
+   deviation.
+
+A few iterations concentrate the Gaussian on a good region. The mean of the final Gaussian is the plan. CEM is the
+planner of PETS, which samples 500 candidates in each of 5 iterations <Cite id="chua2018" />, and of PlaNet, which
+samples 1,000 candidates, keeps the best 100 and runs 10 iterations over a horizon of 12 steps <Cite id="hafner2019" />.
+
+### Model predictive path integral control
+
+MPPI keeps the plan as a mean sequence $\muvec$ and samples perturbations around it. Instead of keeping only elites, it
+averages all samples with weights that grow exponentially with their return <Cite id="williams2017mppi" />:
+
+$$
+\muvec \leftarrow \sum_{n=1}^{N} w_n\, a^{(n)}, \qquad w_n = \frac{\exp\paren{J^{(n)}/\lambda}}{\sum_{n'}\exp\paren{J^{(n')}/\lambda}},
+$$
+
+with a temperature $\lambda > 0$. A small $\lambda$ approaches keeping the single best sample; a large one averages
+everything. One MPPI update per step, warm-started from the shifted previous plan, is common. TD-MPC and TD-MPC2 plan
+with MPPI in a learned latent model and use a learned value as the terminal term $V$ <Cite id="hansen2022" />
+<Cite id="hansen2024" />.
+
+### Learning the model
+
+The model is a supervised regression from $(s, a)$ to the change $s' - s$, usually a
+<NoteLink to="multilayer-perceptron">multilayer perceptron</NoteLink> on normalised inputs and targets. Predicting the
+change rather than $s'$ makes a near-identity map easy to represent. Training alternates with acting:
+
+1. collect transitions with random actions;
+2. fit the model to all transitions so far;
+3. act with MPC in the model for an episode, and add its transitions to the data;
+4. repeat from step 2.
+
+Step 3 matters because the planner sends the system to states that random actions never reach, such as a pendulum near
+upright. Data from the controller itself are where its model needs to be right.
+
+### Uncertainty: probabilistic ensembles
+
+A planner maximises over the model, so it seeks out the model's errors: any region where the model wrongly predicts a
+high reward attracts the plan. PETS limits this by modelling what the model does not know <Cite id="chua2018" />. Each
+of $B$ networks outputs a Gaussian over the next state, with a mean and a variance, and is trained by Gaussian negative
+log-likelihood on its own bootstrap resample of the data. The variance captures noise in the system, the
+<NoteLink to="aleatoric-and-epistemic-uncertainty">aleatoric uncertainty</NoteLink>. The disagreement between members
+captures the lack of data, the epistemic uncertainty. To score a candidate sequence, PETS propagates 20 particles
+through the ensemble, sampling each next state from a member's Gaussian, and averages the particles' returns. In the
+TS-1 variant each particle draws a new member at every step. In TS-$\infty$ each particle keeps one member for the whole
+horizon. A sequence that leads where the members disagree gets spread-out returns and a poor average. PETS matched the
+final performance of model-free methods on several continuous-control tasks, with 8 times fewer samples than
+<Gloss name="sac">soft actor-critic</Gloss> and 125 times fewer than <Gloss name="ppo" /> on the half-cheetah task
+<Cite id="chua2018" />.
+
+PILCO is the Gaussian-process ancestor of this line. It fits a <NoteLink to="gaussian-process">Gaussian
+process</NoteLink> to the dynamics, propagates a Gaussian state distribution through it analytically, and improves a
+parametric policy by gradients of the predicted expected return <Cite id="deisenroth2011pilco" />. It learns a policy
+rather than planning online, and its cost grows quickly with the amount of data.
+
+### Planning or a policy
+
+MPC spends computation at every step. A policy network can **amortise** the planner: trained once on imagined
+experience, it chooses an action in a single forward pass. MBPO trains a soft actor-critic on short model rollouts
+branched from real states <Cite id="janner2019" />. <NoteLink to="world-models-and-dreamer">Dreamer</NoteLink> trains an
+actor on trajectories imagined in a latent model. TD-MPC does both: it learns a policy, and uses it to propose
+candidates for MPPI and its value as the terminal term.
 
 ## Worked example
 
+**One CEM iteration by hand.** A one-dimensional system has state $x$ and action $u$. The learned model is
+$\hat x' = x + 0.8u$, while the true system is $x' = x + u$: the model underestimates the actuator's gain. The cost of a
+plan $(u_0, u_1)$ from $x_0 = 2$ is $x_0^2 + 0.1u_0^2 + x_1^2 + 0.1u_1^2 + x_2^2$, to be minimised. The sampling
+Gaussian starts with mean $(0, 0)$ and standard deviation 1 per step. Four samples are drawn, and the two best are kept.
+
+| Candidate | $(u_0, u_1)$ | $\hat x_1$ | $\hat x_2$ | Predicted cost |
+| --- | --- | --- | --- | --- |
+| A | $(-1, -1)$ | 1.2 | 0.4 | 5.80 |
+| B | $(-2, 0)$ | 0.4 | 0.4 | 4.72 |
+| C | $(-1, -2)$ | 1.2 | $-0.4$ | 6.10 |
+| D | $(0, -1)$ | 2 | 1.2 | 9.54 |
+
+1. **Score.** For A, $\hat x_1 = 2 + 0.8 \cdot (-1) = 1.2$ and $\hat x_2 = 1.2 - 0.8 = 0.4$, so the cost is
+   $4 + 0.1 + 1.44 + 0.1 + 0.16 = 5.80$. The other rows follow in the same way.
+2. **Select.** The elites are B (4.72) and A (5.80).
+3. **Refit.** The new mean is $(\tfrac{-2 - 1}{2}, \tfrac{0 - 1}{2}) = (-1.5, -0.5)$. The new standard deviation is 0.5
+   at both steps, since each pair of elite values lies 0.5 either side of its mean.
+
+Further iterations converge towards the model's optimal plan, $(u_0, u_1) = (-2.20, -0.26)$, with predicted cost 4.55.
+
+**Model error and replanning.** Applied to the true system, $u_0 = -2.20$ moves the state to $x_1 = 2 - 2.20 = -0.20$,
+where the model predicted $\hat x_1 = 2 - 1.76 = 0.24$. The true optimum would have been $u_0 = -1.83$. If the whole
+plan were executed open loop, its true cost would be 4.74 against the optimum of 4.37. MPC applies only $u_0$, measures
+$x_1 = -0.20$ and plans again from there, so the error of the first step does not carry into the second plan. Data from
+these steps also show the fitted gain to be too low, and the next fit of the model corrects it.
+
+## Swinging up a pendulum
+
+The figure runs the method on gymnasium's pendulum, which hangs at rest and must be swung up with a torque too weak to
+lift it directly. A cross-entropy planner (32 candidates, 3 iterations, horizon 15) plans either in the exact model or
+in a learned one. The learned model is an ensemble of two small networks fitted to transitions under random torques.
+
+<PlanWithLearnedModel />
+
+With the defaults, 300 transitions that all start near the hanging position, the learned controller swings the pendulum
+up and holds it from 3.5 s, against 3.45 s with the exact model. Its return is $-398.9$ against $-393.6$. The data never
+reach the top, yet the plans are good enough: the largest gap between a plan's predicted and actual distance from
+upright is 0.69 rad, and replanning absorbs it. With 30 transitions the controller never settles upright. At its 82nd
+decision, 4.05 s in, the learned model predicts that the plan will return $-4.8$, and the same torques return $-91.5$ on
+the true pendulum. The planner has found a sequence that is good only in the model.
+
 ## Cost
+
+A decision costs $N \times I \times H$ model steps for $N$ candidates, $I$ iterations and horizon $H$, times the number
+of particles and members for PETS. The figure's planner takes $32 \times 3 \times 15 = 1{,}440$ model steps per
+decision, in 45 batched calls. A neural model evaluated on a <Gloss name="gpu" /> in one batch makes thousands of
+candidates affordable at control rates of tens of hertz. Training the model costs ordinary
+<NoteLink to="supervised-learning">supervised learning</NoteLink> and can run between episodes.
 
 ## Trade-offs
 
+- **Horizon.** A short horizon cannot see delayed rewards. With the exact model, the figure's controller never settles
+  the pendulum with $H = 8$, settles it from 3.65 s with $H = 10$ and from 3.45 s with $H = 15$. A long horizon
+  compounds the model's errors and enlarges the search. A learned terminal value, as in TD-MPC, lets a short horizon see
+  further.
+- **Sampling or gradients.** CEM and MPPI need only forward passes and handle discontinuous costs. Gradient-based
+  planners such as iLQR need a differentiable model and converge in fewer iterations on smooth problems, as the
+  <NoteLink to="linear-quadratic-regulator">linear-quadratic regulator</NoteLink> does for linear ones.
+- **Planning or a policy.** Online planning adapts at once to a new reward or a refit model and needs no policy
+  training; an amortised policy acts faster and can be fine-tuned with real returns.
+- **Ensemble size.** More members estimate the epistemic uncertainty better, at a proportional cost per decision. PETS
+  found five members and 20 particles enough on all its tasks <Cite id="chua2018" />.
+
 ## Pitfalls
+
+- **Model exploitation.** The planner maximises over the model's errors, as the 30-transition run shows. Ensembles,
+  uncertainty penalties and data from the controller's own visits are the remedies.
+- **High-dimensional actions.** Sampling planners search a space of $H \times m$ numbers; with many actuators they need
+  far more candidates, a warm start or a proposal policy.
+- **Objective mismatch.** The model is trained for one-step accuracy over the data, while the planner needs accuracy
+  along the plans it considers. A model can have low training loss and still mislead the planner where it matters.
+- **Computation at every step.** A slow planner delays the action and the system moves on in the meantime. Real-time
+  use needs a fixed planning budget and warm starts from the previous plan.

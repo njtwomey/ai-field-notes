@@ -1,25 +1,28 @@
-import { useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
+import palette from '@design/palette.json'
+import { cartesian, heatmap, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  Figure,
-  float,
-  formatNumber,
-  Handle,
-  int,
-  Plot,
-  Points,
-  Raster,
-  Readout,
-  setting,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
-import { linspace, toFlat } from 'aifn-compute/foundation/tensor'
+  DraggablePoints,
+  FigureFrame,
+  inBox,
+  NumberField,
+  ResponsiveChart,
+  Toggle,
+  useColourMode,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { linspace, toFlat } from 'omai-engine/tensor'
 import { kernelMatrix, medianHeuristic, mmd2, twoDimensionalPair, witness } from '../_shared/twoSample'
 
 const BOX = 4
 const G = toFlat(linspace(-BOX, BOX, 41))
 const GRID = G.flatMap((y) => G.map((x) => [x, y]))
+const STEP = 0.05
 const clamp = (v: number) => Math.min(BOX - 0.5, Math.max(-BOX + 0.5, v))
+const snap = (v: number) => Number((Math.round(clamp(v) / STEP) * STEP).toFixed(2))
 
 /**
  * The MMD witness function for a sample from P = N(0, I) and a sample from Q, a unit-variance Gaussian with a
@@ -27,23 +30,25 @@ const clamp = (v: number) => Math.min(BOX - 0.5, Math.max(-BOX + 0.5, v))
  * negative where Q's does; MMD is the size of that difference.
  */
 export function WitnessField() {
-  const state = useFigureState({
-    mx: float(1, { min: -3, max: 3, step: 0.05, label: 'mean of Q, x₁', onChart: true }),
-    my: float(0, { min: -3, max: 3, step: 0.05, label: 'mean of Q, x₂', onChart: true }),
-    rho: float(0, { min: -0.95, max: 0.95, step: 0.05, label: 'correlation of Q, ρ' }),
-    median: setting(true, { label: 'kernel width by the median heuristic' }),
-    logSigma: float(0, { min: -1, max: 1, step: 0.02, label: 'log₁₀ kernel width σ' }),
-    n: int(100, { min: 10, max: 300, label: 'points in each sample', suggestions: [20, 100, 300] }),
-    seed: int(1, { min: 0, max: 999, label: 'seed' }),
+  const tokens = useTokens()
+  const mode = useColourMode()
+  const { values, set } = useParams({
+    mx: 1,
+    my: 0,
+    rho: 0,
+    median: true as boolean,
+    logSigma: 0,
+    n: 100,
+    seed: 1,
   })
 
   const data = useMemo(
-    () => twoDimensionalPair(state.seed, state.n, state.n, [state.mx, state.my], state.rho),
-    [state.seed, state.n, state.mx, state.my, state.rho],
+    () => twoDimensionalPair(values.seed, values.n, values.n, [values.mx, values.my], values.rho),
+    [values.seed, values.n, values.mx, values.my, values.rho],
   )
   const pooled = useMemo(() => [...data.x, ...data.y], [data])
   const heuristic = useMemo(() => medianHeuristic(pooled), [pooled])
-  const sigma = state.median ? heuristic : 10 ** state.logSigma
+  const sigma = values.median ? heuristic : 10 ** values.logSigma
 
   const stats = useMemo(() => {
     const K = kernelMatrix(pooled, sigma)
@@ -53,43 +58,128 @@ export function WitnessField() {
     return { unbiased: mmd2(K, N, ix, iy, true), biased: mmd2(K, N, ix, iy, false) }
   }, [pooled, sigma, data])
 
-  const field = useMemo(() => {
+  const surface = useMemo(() => {
     const w = witness(data.x, data.y, GRID, sigma)
-    return G.map((_, r) => w.slice(r * G.length, (r + 1) * G.length))
-  }, [data, sigma])
-  const top = Math.max(...field.flat().map(Math.abs))
+    const field = G.map((_, r) => w.slice(r * G.length, (r + 1) * G.length))
+    const top = Math.max(...w.map(Math.abs))
+    return heatmap(field, {
+      x: G,
+      y: G,
+      ramp: [...palette.diverging.negative, palette.diverging.midpoint[mode], ...palette.diverging.positive],
+      range: [-top, top],
+      centre: 0,
+      label: 'witness',
+      opacity: 0.8,
+    })
+  }, [data, sigma, mode])
 
-  const xa = useAxis({ label: 'x₁', range: [-BOX, BOX] })
-  const ya = useAxis({ label: 'x₂', range: [-BOX, BOX], equal: xa })
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          surface,
+          points([
+            {
+              name: 'sample from P',
+              x: data.x.map((p) => p[0]),
+              y: data.x.map((p) => p[1]),
+              colour: tokens.tab0,
+              size: 4,
+            },
+            {
+              name: 'sample from Q',
+              x: data.y.map((p) => p[0]),
+              y: data.y.map((p) => p[1]),
+              colour: tokens.tab1,
+              size: 4,
+            },
+          ]),
+        ],
+        {
+          figure: fig,
+          aspect: 'equal',
+          x: { label: 'x₁', limits: [-BOX, BOX] },
+          y: { label: 'x₂', limits: [-BOX, BOX] },
+        },
+      ),
+    [surface, data, tokens],
+  )
+
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="The witness function"
-      state={state}
       caption="A sample from P = N(0, I) and a sample from Q, over the witness function: the mean kernel similarity to P's points minus the mean similarity to Q's. Red marks where P is denser at the kernel's scale, blue where Q is. Drag the marker to move Q's mean. With the means equal, set ρ away from 0: both marginals stay N(0, 1), yet the witness picks out the diagonal along which Q stretches. A very narrow kernel makes the witness a set of spikes on single points; a very wide one smears it into a slope."
-      readouts={
+      controls={
         <>
-          <Readout label="σ" value={formatNumber(sigma)} />
-          <Readout label="median heuristic" value={formatNumber(heuristic)} />
-          <Readout label="MMD², unbiased" value={formatNumber(stats.unbiased)} />
-          <Readout label="MMD², biased" value={formatNumber(stats.biased)} />
+          <NumberField
+            label="correlation of Q, ρ"
+            value={values.rho}
+            onChange={(v) => set({ rho: v })}
+            min={-0.95}
+            max={0.95}
+            step={0.05}
+          />
+          <Toggle
+            label="kernel width by the median heuristic"
+            value={values.median}
+            onChange={(v) => set({ median: v })}
+          />
+          <NumberField
+            label="log₁₀ kernel width σ"
+            value={values.logSigma}
+            onChange={(v) => set({ logSigma: v })}
+            min={-1}
+            max={1}
+            step={0.02}
+          />
+          <NumberField
+            label="points in each sample"
+            value={values.n}
+            onChange={(v) => set({ n: v })}
+            min={10}
+            max={300}
+            step={1}
+            integer
+            ladder={[20, 100, 300]}
+          />
+          <NumberField
+            label="seed"
+            value={values.seed}
+            onChange={(v) => set({ seed: v })}
+            min={0}
+            max={999}
+            step={1}
+            integer
+          />
         </>
       }
+      readouts={[
+        { label: 'σ', value: formatNumber(sigma) },
+        { label: 'median heuristic', value: formatNumber(heuristic) },
+        { label: 'MMD², unbiased', value: formatNumber(stats.unbiased) },
+        { label: 'MMD², biased', value: formatNumber(stats.biased) },
+      ]}
     >
-      <Plot x={xa} y={ya} height={380}>
-        <Raster x={G} y={G} z={field} scale="diverging" range={[-top, top]} valueLabel="witness" fillOpacity={0.8} />
-        <Points name="sample from P" x={data.x.map((p) => p[0])} y={data.x.map((p) => p[1])} slot={0} thin />
-        <Points name="sample from Q" x={data.y.map((p) => p[0])} y={data.y.map((p) => p[1])} slot={1} thin />
-        <Handle
-          kind="point"
-          at={[state.mx, state.my]}
-          label="mean of Q"
-          slot={1}
-          onDrag={([x, y]) => {
-            state.set('mx', clamp(x))
-            state.set('my', clamp(y))
-          }}
+      <div className="mx-auto w-full max-w-xl">
+        <ResponsiveChart
+          square
+          build={build}
+          overlay={
+            <DraggablePoints
+              points={[[values.mx, values.my]]}
+              constrain={inBox([-BOX + 0.5, BOX - 0.5], [-BOX + 0.5, BOX - 0.5])}
+              onChange={(pts) => {
+                const p = pts[0]
+                if (p) set({ mx: snap(p[0]), my: snap(p[1]) })
+              }}
+              colour={tokens.tab1}
+              labels={['mean of Q']}
+            />
+          }
         />
-      </Plot>
-    </Figure>
+      </div>
+    </FigureFrame>
   )
 }

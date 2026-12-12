@@ -2,25 +2,140 @@
 title: 'Extreme multilabel classification'
 kind: concept
 summary: 'With $10^5$ to $10^7$ labels, one classifier per label is too slow to train and evaluate. Label trees route an input to a few leaves, sparse one-versus-rest prunes tiny weights, and embedding methods score labels by inner product; precision at $k$ is the usual metric.'
-tags: [classification, multi-label, scalability]
+tags: [classification, multi-label, scalability, worked-example]
 aliases: ['extreme classification', 'XMC', 'label tree classifier', 'Parabel']
 requires: [binary-relevance-and-classifier-chains, multilabel-evaluation]
-related: [maximum-inner-product-search, approximate-nearest-neighbour-search, nested-dichotomies-and-tree-reductions]
-references: []
-status: stub
-updated: 2026-10-17
+partOf: [multilabel-and-multioutput-prediction]
+related: [maximum-inner-product-search, approximate-nearest-neighbour-search, nested-dichotomies-and-tree-reductions, algorithm-adaptation-for-multilabel-learning]
+references: [prabhu2018parabel, babbar2017dismec, bhatia2015sleec, you2019attentionxml, jain2016extreme, xmlrepository]
+status: draft
+updated: 2026-12-05
 ---
 
+import { LabelTreeBeam } from './LabelTreeBeam'
+
 <Definition>
-To be written.
+**Extreme multilabel classification** (XMC) is multilabel classification with a label set so large, typically $10^5$ to
+$10^7$ labels, that training and evaluating one classifier per label is the main cost. Each input carries a handful of
+relevant labels, and the task is to return the $k$ most relevant ones, for small $k$ such as 1, 3 or 5. Methods avoid
+scoring every label: label trees descend to a few leaves, sparse <Gloss name="ovr">one-versus-rest</Gloss> keeps every
+classifier small, and embedding methods reduce prediction to a
+<NoteLink to="nearest-neighbour-search">nearest-neighbour search</NoteLink>. Quality is measured by precision at $k$ and
+its propensity-scored variant <Cite id="jain2016extreme" />.
 </Definition>
 
 ## Intuition
 
+Tagging a Wikipedia article with categories, matching a search query to the ads it should trigger, or recommending
+products from a catalogue of millions are multilabel problems with very many labels. Benchmark collections in the
+Extreme Classification Repository range up to several million labels <Cite id="xmlrepository" />. Three facts shape the
+methods.
+
+1. **Size.** <NoteLink to="binary-relevance-and-classifier-chains">Binary relevance</NoteLink> with a linear model
+   stores a weight vector per label. With $L = 10^6$ labels and $d = 10^5$ sparse features, dense weights take $10^{11}$
+   numbers, and scoring one input against every label costs $L$ inner products.
+2. **Long tail.** Label frequencies follow a power law. A few labels are carried by many rows; most labels are carried
+   by a handful, and a classifier for such a label has almost no positive examples <Cite id="babbar2017dismec" />.
+3. **Missing labels.** Annotations are incomplete. An absent tag is often a relevant tag nobody added, so a "negative"
+   is unreliable and precision measured against the given labels underrates predictions of rare labels
+   <Cite id="jain2016extreme" />.
+
+Only the top few labels are wanted for each input. A method may skip almost all labels as long as it finds the best few.
+
 ## Details
+
+**Sparse one-versus-rest.** DiSMEC trains one linear classifier per label, distributed over many machines, and sets to
+zero the weights whose magnitude falls below a small threshold after training. The pruning keeps the model compact
+without losing accuracy, and the per-label models make no low-rank assumption about the label matrix, which power-law
+label sets violate <Cite id="babbar2017dismec" />. Prediction still scores every label, but with sparse weights each
+score is cheap.
+
+**Label trees.** Parabel arranges the labels in a balanced binary tree <Cite id="prabhu2018parabel" />. Each label is
+represented by the normalised mean of the feature vectors of the training rows that carry it. The root's labels are
+split into two halves of equal size by 2-means clustering on these representations, and each half is split again until a
+leaf holds at most a fixed number $M$ of labels, about 100. Every internal node gets a binary classifier that predicts
+whether an input has a relevant label in each child; every leaf gets a one-versus-rest classifier for each of its
+labels, trained only on the rows that reach the leaf. The tree is a probabilistic label tree: the probability of a label
+is the product of the node probabilities along the path to its leaf.
+
+Prediction is a <NoteLink to="beam-search">beam search</NoteLink>. Starting at the root, keep the $b$ nodes with the
+highest path probability at each level, expand their children, and continue to the leaves; then score the labels in the
+$b$ leaves reached. A balanced tree over $L$ labels with leaves of $M$ has depth $\lceil \log_2 (L/M) \rceil$, so a
+query costs about $2b \log_2(L/M)$ node scores plus $bM$ label scores, logarithmic in $L$. Training is cheaper as well,
+because each classifier sees only the rows routed to its node. A tree is a
+<NoteLink to="nested-dichotomies-and-tree-reductions">tree reduction</NoteLink> of the label space; its errors come from
+true labels that fall in a branch the beam dropped.
+
+**Embedding methods.** SLEEC learns low-dimensional embeddings of the label vectors that preserve their distances to
+their nearest neighbours, and predicts by finding the training rows whose
+embeddings are nearest to the input's <Cite id="bhatia2015sleec" />. In deep methods, an encoder maps the input to a
+vector $\hvec$ and each label $l$ has a vector $\wvec_l$; the score is $\wvec_l\transpose\hvec$. Returning the top $k$
+labels is then <NoteLink to="maximum-inner-product-search">maximum inner-product search</NoteLink>, which
+<NoteLink to="approximate-nearest-neighbour-search">approximate nearest-neighbour</NoteLink> indexes answer in sublinear
+time. AttentionXML combines a shallow, wide label tree with a text encoder that attends to different words for each
+label <Cite id="you2019attentionxml" />.
+
+**Metrics.** For an input with relevant label vector $\yvec \in \{0, 1\}^L$ and the $k$ labels ranked highest,
+$\operatorname{rank}_k$, precision at $k$ is
+
+$$
+\text{P@}k = \frac{1}{k} \sum_{l \in \operatorname{rank}_k} y_l,
+$$
+
+averaged over inputs. <Gloss name="dcg">Discounted cumulative gain</Gloss> at $k$ weights the hits by their positions.
+Both reward predicting frequent labels, which are rarely missing. Propensity-scored precision divides each hit by the
+label's propensity $p_l$, the probability that a relevant label $l$ is actually annotated:
+
+$$
+\text{PSP@}k = \frac{1}{k} \sum_{l \in \operatorname{rank}_k} \frac{y_l}{p_l}.
+$$
+
+Jain et al. model the propensity as a function of the label's training frequency $N_l$ among $N$ rows,
+$p_l = 1/\paren{1 + C e^{-A \log(N_l + B)}}$ with $C = (\log N - 1)(B + 1)^A$ and constants $A$ and $B$ fitted per
+dataset <Cite id="jain2016extreme" />. Rare labels get small propensities, so a correct rare label counts for more.
+Under their missing-label model PSP@$k$ is an unbiased estimate of the precision that complete annotations would give.
 
 ## Worked example
 
+**Cost of a tree.** Take $L = 2^{20} = 1\,048\,576$ labels and leaves of $M = 64$ labels. The balanced tree has
+$2^{20}/2^6 = 2^{14} = 16\,384$ leaves at depth 14.
+
+1. With beam $b = 10$, each of the 14 levels scores the two children of 10 nodes: $14 \times 20 = 280$ node scores. (The
+   first levels have fewer nodes than the beam, so the true count is slightly smaller.)
+2. The 10 leaves reached hold $10 \times 64 = 640$ labels, each scored once.
+3. The query costs about $280 + 640 = 920$ scores against $1\,048\,576$ for one-versus-rest, about 1100 times fewer.
+
+**Precision at 3.** A model returns the ranked labels $(a, b, c)$ for an input whose given labels are $\{a, c, d\}$. P@1
+$= 1$ because $a$ is relevant. P@3 $= 2/3$ because two of the three are relevant. Suppose $a$ is a frequent label with
+propensity $p_a = 0.9$ and $c$ a rare one with $p_c = 0.2$. Then PSP@3 $= (1/0.9 + 1/0.2)/3 = (1.11 + 5.00)/3 = 2.04$.
+The rare hit contributes four and a half times as much as the frequent one. PSP@$k$ is usually reported divided by the
+best value achievable on the same input, so that it lies in $[0, 1]$.
+
+## Interactive: beam width against cost
+
+<LabelTreeBeam />
+
+With 2048 labels and leaves of 16, the tree has 255 nodes, depth 7 and 128 leaves. Scoring every label gives P@1 0.91
+and P@3 0.77. A beam of 1 computes 30 scores per query and reaches P@1 0.79 and P@3 0.53: it follows a single path, and
+a true label in a sibling leaf is lost. A beam of 8 computes 206 scores, a tenth of $L$, and reaches 0.90 and 0.72. With
+8192 labels a beam of 1 falls to P@1 0.64, because the path is two levels longer and each level is a chance to leave the
+true labels' branch; a beam of 64 recovers P@3 0.77 with 1534 scores, 19% of $L$.
+
 ## Assumptions
 
+- **Similar labels have similar representations.** A label tree groups labels by their representations. If the labels
+  relevant to one input are spread across many branches, a narrow beam misses them.
+- **A few relevant labels per input.** Precision at small $k$ assumes the user needs only the top of the ranking.
+- **A missing-label model.** Propensity-scored metrics assume that a relevant label is annotated with a probability
+  depending only on its frequency.
+
 ## Pitfalls
+
+- **Judging by precision on head labels.** P@$k$ can be high for a model that predicts only frequent labels. Report
+  PSP@$k$ or precision on tail labels as well.
+- **Greedy descent.** A beam of 1 cannot recover from one wrong turn. Widen the beam until precision stops improving; in
+  the figure that happens at 8 to 16 for 2048 labels.
+- **Training negatives.** Treating every unannotated label as negative trains classifiers against missing positives.
+  Propensity weighting or a loss that discounts easy negatives reduces the bias.
+- **Comparing on different label sets.** Results depend strongly on how labels were filtered and split. Use the standard
+  splits of the Extreme Classification Repository when comparing methods.

@@ -3,15 +3,16 @@ title: Tool use and agents
 kind: technique
 summary: 'A language model uses a tool by emitting a structured call that a runtime executes, and the result is appended to its context. An agent repeats this loop of reasoning, action and observation until the task is done. ReAct prompts the loop; Toolformer learns where calls help.'
 tags: [nlp, large-language-models, agents, tool-use, worked-example]
-aliases: [tool use, function calling, tool calling, LLM agents, language agents, ReAct, Toolformer, agent loop]
-requires: [prompting, autoregressive-transformer-language-model]
-related: [retrieval-augmented-generation, in-context-learning, hallucination-and-faithfulness, instruction-tuning-and-alignment]
-references: [yao2023, schick2023]
+aliases: [tool use, LLM agents, language agents, ReAct, Toolformer, agent loop]
+requires: [function-calling-and-structured-outputs]
+related: [language-model-agents, agent-memory-and-planning, multi-agent-language-model-systems, chain-of-thought, retrieval-augmented-generation, in-context-learning, hallucination-and-faithfulness, prompt-injection-and-jailbreaks, self-refinement-and-self-correction, instruction-tuning-and-alignment]
+references: [yao2023, schick2023, jimenez2024swebench, wang2023agentsurvey]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-05
 ---
 
 import { AgentLoopDiagram } from './AgentLoopDiagram'
+import { CompoundingErrors } from './CompoundingErrors'
 
 <Definition>
 Tool use lets a <Gloss name="language-model">language model</Gloss> call external functions, such as a calculator, a
@@ -28,22 +29,23 @@ document it was not given, check today's price, or run code. It is also unreliab
 multi-digit arithmetic, which simple programs do perfectly <Cite id="schick2023" />. Tools supply these abilities. The
 model has to decide when to call a tool, with what arguments, and how to use the result.
 
+One call is rarely enough. Answering "which of these two companies had the higher revenue growth last year" takes a
+search for each company, a read of each result and a comparison, and what to search next depends on what the first
+search returned. A fixed pipeline cannot know the steps in advance. An agent decides each step after seeing the result
+of the previous one.
+
 ## Mechanism
 
-### Function calling
+### One call
 
-1. **Declare tools.** Each tool is described in the prompt by a name, a natural-language description, and a schema for
-   its arguments, usually JSON Schema.
-2. **Emit a call.** The model generates a call in a reserved format, for example
-   `{"name": "get_weather", "arguments": {"city": "Cork"}}`, delimited by special tokens that the runtime detects.
-   Generation stops at the call.
-3. **Execute.** The runtime parses the call, validates the arguments against the schema and runs the function.
-4. **Observe.** The result is appended to the context as a tool message, and generation resumes.
-
-Models are fine-tuned on conversations that contain such calls, so that they produce well-formed calls and use results
-correctly. The model never executes anything itself: it only writes text that the runtime chooses to act on.
+A single call follows the contract of <NoteLink to="function-calling-and-structured-outputs" />. The runtime declares
+each tool by a name, a description and a schema for its arguments. The model writes a call as a separate message, the
+runtime validates and executes it, and the result returns as a tool message. The model never executes anything itself:
+it only writes text that the runtime chooses to act on.
 
 ### The agent loop
+
+The loop repeats single calls until the model answers:
 
 ```text
 context ← task description, tool declarations, user request
@@ -58,13 +60,33 @@ return failure
 <AgentLoopDiagram />
 
 **ReAct** prompts the loop with interleaved text of three kinds: *Thought* (free-text reasoning about what to do next),
-*Action* (a tool call) and *Observation* (the tool's result) <Cite id="yao2023" />. The thoughts play the role of a
-<NoteLink to="chain-of-thought">chain of thought</NoteLink>, but they are grounded by observations between steps. On the
-HotpotQA and FEVER <Gloss name="qa">question-answering</Gloss> and fact-verification tasks, with a simple Wikipedia
-search API, ReAct reduced the hallucination and error propagation seen in chain-of-thought reasoning alone. On the
-interactive ALFWorld and WebShop tasks, prompted with one or two examples, it exceeded imitation and
-<Gloss name="rl">reinforcement learning</Gloss> baselines by 34 and 10 percentage points of absolute success rate
-<Cite id="yao2023" />.
+*Action* (a tool call) and *Observation* (the tool's result) <Cite id="yao2023" />. A short trace on a question about
+two films reads:
+
+```text
+Thought: I need the release years of both films.
+Action: search("Alien film release year")
+Observation: Alien is a 1979 science fiction horror film directed by Ridley Scott.
+Thought: Alien was released in 1979. Now the second film.
+Action: search("Blade Runner film release year")
+Observation: Blade Runner is a 1982 science fiction film directed by Ridley Scott.
+Thought: 1979 is earlier than 1982.
+Answer: Alien was released first.
+```
+
+The thoughts play the role of a <NoteLink to="chain-of-thought">chain of thought</NoteLink>, but they are grounded by
+observations between steps. On the HotpotQA and FEVER <Gloss name="qa">question-answering</Gloss> and fact-verification
+tasks, with a simple Wikipedia search API, ReAct reduced the hallucination and error propagation seen in
+chain-of-thought reasoning alone. On the interactive ALFWorld and WebShop tasks, prompted with one or two examples, it
+exceeded imitation and <Gloss name="rl">reinforcement learning</Gloss> baselines by 34 and 10 percentage points of
+absolute success rate <Cite id="yao2023" />.
+
+Agents built today keep the ReAct loop but not its text format. The model writes native tool calls, and its reasoning
+goes in the assistant turn or in a separate reasoning block. Coding agents run the same loop with tools that read
+files, edit them and run tests. They are evaluated on tasks such as resolving real GitHub issues, where success means
+that the repository's tests pass after the agent's edit <Cite id="jimenez2024swebench" />. The loop stays the same
+across these systems; they differ in the tools, the memory and the planning around it
+<Cite id="wang2023agentsurvey" />, which <NoteLink to="agent-memory-and-planning" /> covers.
 
 ### Learning where calls help: Toolformer
 
@@ -90,30 +112,55 @@ information about the upcoming text. The model is then fine-tuned on text with t
 emit calls where they reduced loss. Toolformer used a calculator, a question-answering system, two search engines, a
 translation system and a calendar <Cite id="schick2023" />.
 
+Toolformer learns where to call by this test. Suppose a calculator call `Calculator(400 / 1400) → 0.29` is proposed
+before the text "29% of the participants passed", with made-up losses for illustration. With no call, the weighted loss
+of that text is $L_i(\varepsilon) = 6.3$ nats; with the call but no result, $5.9$; with the call and its result, $2.4$.
+Then $L_i^- = \min(6.3, 5.9) = 5.9$ and $L_i^- - L_i^+ = 3.5$, which passes a threshold $\tau_f = 1$, so the call is
+kept. A call whose result does not
+help predict the text, such as a calculator call before an ordinary sentence, leaves $L_i^+$ close to $L_i^-$ and is
+dropped.
+
+## Worked example
+
+An agent solves a task in $n = 20$ steps, and each step is right with probability $q$, independently of the others.
+The task succeeds only if every step is right, with probability $q^{n}$.
+
+1. **Without checks.** $q = 0.95$ gives $0.95^{20} = 0.358$. Raising the step accuracy to $q = 0.99$ gives
+   $0.99^{20} = 0.818$. A per-step error rate that looks small compounds over a long task.
+2. **A check with one retry.** After each step the agent checks the result, for example by running the tests or
+   reading the tool's output, and catches a wrong step with probability $d = 0.8$. A caught step is retried once. The
+   step ends right if the first attempt is right, with probability 0.95, or if it is wrong and caught and the retry is
+   right, with probability $0.05 \times 0.8 \times 0.95 = 0.038$. The step accuracy becomes $0.988$, and the task
+   succeeds with probability $0.988^{20} = 0.786$.
+3. **More retries.** With $r$ retries the step accuracy is $q \sum_{j=0}^{r} ((1 - q) d)^{j}$. Two retries give
+   $0.9895$ and $0.810$ for the task, and unlimited retries $0.95 / (1 - 0.04) = 0.9896$ and $0.811$. Almost all of the
+   gain comes from the first retry.
+4. **The ceiling.** A wrong step that the check misses is never retried. Each step stays wrong with probability about
+   $(1 - q)(1 - d) = 0.01$, so a better check raises the ceiling and more retries do not.
+5. **The price.** The expected number of attempts per step is $\sum_{j=0}^{r} ((1 - q) d)^{j}$, which is $1.04$ for
+   one retry: four extra model calls per hundred steps.
+
+<CompoundingErrors />
+
+The figure plots task success against the number of steps. The step accuracy with checks, not the raw accuracy, decides
+how long a task an agent can finish.
+
 ## Cost
 
 - **Context growth.** Each step appends the model's output and the tool's result. With $n$ steps adding $s$ tokens
   each to a prompt of $c_0$ tokens, the final context has $c_0 + ns$ tokens, and the total number of tokens read
   across all steps without caching is $n c_0 + s\,n(n+1)/2$, quadratic in $n$. Caching the keys and values of the
-  unchanged prefix removes the recomputation but not the growing attention cost.
-- **Latency.** Every step waits for a model call and a tool call in series.
-
-### Worked example
-
-An agent solves a task in 20 steps, and each step is correct independently with probability $q$. The task succeeds only
-if every step is correct, with probability $q^{20}$.
-
-- $q = 0.95$ gives $0.95^{20} = 0.358$.
-- $q = 0.99$ gives $0.99^{20} = 0.818$.
-
-A per-step error rate that looks small compounds over a long task. Agents that verify results and retry failed steps
-raise the effective $q$.
+  unchanged prefix removes the recomputation but not the growing attention cost. Memory management that keeps the
+  context bounded is the subject of <NoteLink to="agent-memory-and-planning" />.
+- **Latency.** Every step waits for a model call and a tool call in series. Independent calls written as parallel calls
+  in one step overlap their tool latencies.
 
 ## Trade-offs
 
 - **Tool outputs are untrusted input.** A web page or document returned by a tool enters the context with the same
-  standing as the user's request. Instructions embedded in it can redirect the agent (prompt injection). Actions with
-  side effects, such as sending messages or spending money, need confirmation or restricted permissions.
+  standing as the user's request. Instructions embedded in it can redirect the agent (see
+  <NoteLink to="prompt-injection-and-jailbreaks" />). Actions with side effects, such as sending messages or spending
+  money, need confirmation or restricted permissions.
 - **Termination.** An agent can loop, repeating a failing action. A step limit bounds cost, and failures must be
   reported rather than hidden.
 - **Grounding reduces but does not remove hallucination.** The model can misread a result, or answer from memory
@@ -121,3 +168,6 @@ raise the effective $q$.
   faithfulness</NoteLink>.
 - **Retrieval is a special case.** Calling a search tool and conditioning on what it returns is
   <NoteLink to="retrieval-augmented-generation">retrieval-augmented generation</NoteLink> performed step by step.
+- **Checks need a signal.** Retrying pays only when a wrong step can be detected: a test that fails, a tool error, a
+  result that contradicts the request. Asking the model to judge its own step without such a signal catches few errors
+  (see <NoteLink to="self-refinement-and-self-correction" />).

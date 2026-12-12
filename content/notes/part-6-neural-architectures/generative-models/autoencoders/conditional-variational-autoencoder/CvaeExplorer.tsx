@@ -1,86 +1,74 @@
-import { useMemo, useState } from 'react'
-import {
-  ControlRow,
-  Curve,
-  Figure,
-  Player,
-  Plot,
-  Plots,
-  Points,
-  Readout,
-  Select,
-  formatNumber,
-  useAxis,
-} from 'aifn-render'
-import {
-  autoencoderRun,
-  type AutoencoderCheckpoint,
-  type AutoencoderKind,
-  type AutoencoderRun,
-} from 'aifn-methods/generative/autoencoders'
-import { moons, pinwheel } from 'aifn-methods/data/synthetic'
-import { stream } from 'aifn-compute/foundation/random'
+import { useCallback, useMemo, useState } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { ControlPanel, FigureFrame, Player, ResponsiveChart, Select, useTokens } from 'omai-render/react'
+import { formatNumber, type Tokens } from 'omai-render/theme'
+import type { TrainInput } from '../_shared/autoencoder-run.stage'
+import type { CloudSpec } from '../_shared/data'
+import { ReadoutGroups, useAutoencoderRun, useCheckpointPlayer } from '../_shared/figure'
 
 const fmt = (v: number, digits = 3) => (Number.isFinite(v) ? formatNumber(Number(v.toPrecision(digits))) : '—')
 
-const DATASET_OPTIONS = [
+type DataChoice = 'moons' | 'pinwheel'
+type ModelChoice = 'cvae' | 'vae'
+
+const DATASET_OPTIONS: { value: DataChoice; label: string }[] = [
   { value: 'moons', label: 'Two interleaved moons (2 classes)' },
   { value: 'pinwheel', label: 'Pinwheel arms (3 classes)' },
 ]
 
-const MODEL_OPTIONS = [
+const MODEL_OPTIONS: { value: ModelChoice; label: string }[] = [
   { value: 'cvae', label: 'Conditional VAE (conditioned on label y)' },
   { value: 'vae', label: 'Unconditional VAE (latent must encode class)' },
 ]
 
-export function CvaeExplorer() {
-  const [dataChoice, setDataChoice] = useState<'moons' | 'pinwheel'>('moons')
-  const [modelChoice, setModelChoice] = useState<'cvae' | 'vae'>('cvae')
-  const [targetClass, setTargetClass] = useState<string>('all')
-  const [checkpointIndex, setCheckpointIndex] = useState(15)
+const CLOUDS: Record<DataChoice, CloudSpec> = {
+  moons: { kind: 'moons', n: 360, noise: 0.08, path: 'cvae-dataset' },
+  pinwheel: { kind: 'pinwheel', n: 360, arms: 3, noise: 0.05, path: 'cvae-dataset' },
+}
 
-  // Generate synthetic dataset with classes
-  const dataset = useMemo(() => {
-    const s = stream('cvae-dataset')
-    if (dataChoice === 'moons') {
-      const data = moons(s, { n: 360, noise: 0.08 })
-      return { x: data.x, y: data.y }
-    } else {
-      const data = pinwheel(s, { n: 360, arms: 3, noise: 0.05 })
-      return { x: data.x, y: data.y }
-    }
-  }, [dataChoice])
+const PANEL = 280
+const PRIOR_RING = Array.from({ length: 60 }, (_, i) => (2 * Math.PI * i) / 59)
+const classColour = (t: Tokens, c: number) => [t.tab0, t.tab1, t.tab2][c] ?? t.fg
+
+/** Points split by class, one set per class, so each class keeps its palette colour. */
+const byClass = (xs: number[], ys: number[], groups: number[], classes: number) =>
+  Array.from({ length: classes }, (_, c) => ({
+    x: xs.filter((_, i) => groups[i] === c),
+    y: ys.filter((_, i) => groups[i] === c),
+  }))
+
+export function CvaeExplorer() {
+  const tokens = useTokens()
+  const [dataChoice, setDataChoice] = useState<DataChoice>('moons')
+  const [modelChoice, setModelChoice] = useState<ModelChoice>('cvae')
+  const [targetClass, setTargetClass] = useState<string>('all')
 
   const numClasses = dataChoice === 'moons' ? 2 : 3
 
-  // Train autoencoder
-  const run: AutoencoderRun | null = useMemo(() => {
-    const kind: AutoencoderKind = modelChoice === 'cvae' ? 'cvae' : 'vae'
-    const gen = autoencoderRun(dataset, {
-      kind,
-      beta: 1.0,
-      latent: 2,
-      hidden: [32, 32],
-      steps: 220,
-      stepSize: 0.003,
-      batchSize: 64,
-      checkpoints: 16,
-      shown: 150,
-      samples: 150,
-      seed: 42,
-    })
-
-    let last: AutoencoderRun | null = null
-    for (const snapshot of gen) {
-      last = snapshot
-    }
-    return last
-  }, [dataset, modelChoice])
-
-  const checkpoints = run?.checkpoints ?? []
-  const numCheckpoints = checkpoints.length
-  const currentIdx = Math.min(checkpointIndex, Math.max(0, numCheckpoints - 1))
-  const currentCheckpoint: AutoencoderCheckpoint | null = checkpoints[currentIdx] ?? null
+  // Train in the stage worker; the drawing keeps the last finished run while a new one trains.
+  const input = useMemo(
+    (): TrainInput => ({
+      cloud: CLOUDS[dataChoice],
+      options: {
+        kind: modelChoice,
+        beta: 1.0,
+        latent: 2,
+        hidden: [32, 32],
+        steps: 220,
+        stepSize: 0.003,
+        batchSize: 64,
+        checkpoints: 16,
+        shown: 150,
+        samples: 150,
+        seed: 42,
+      },
+    }),
+    [dataChoice, modelChoice],
+  )
+  const { trained, stale, status } = useAutoencoderRun(input)
+  const run = trained?.run
+  const { playback, checkpoint: currentCheckpoint } = useCheckpointPlayer(run, 15)
 
   // Real data points and their labels
   const { dataX, dataY, dataLabels } = useMemo(() => {
@@ -199,40 +187,122 @@ export function CvaeExplorer() {
   const curRecon = lossIdx >= 0 ? reconLoss[lossIdx] : reconLoss[reconLoss.length - 1]
   const curKl = lossIdx >= 0 ? klLoss[lossIdx] : klLoss[klLoss.length - 1]
 
-  // Axes
-  const dataXAxis = useAxis({ label: 'feature x₁', range: [-2.6, 2.6] })
-  const dataYAxis = useAxis({ label: 'feature x₂', range: [-2.6, 2.6] })
-  const latentXAxis = useAxis({ label: 'latent coordinate z₁', range: [-3.2, 3.2] })
-  const latentYAxis = useAxis({ label: 'latent coordinate z₂', range: [-3.2, 3.2] })
-  const lossXAxis = useAxis({ label: 'training step', range: [0, 220] })
-  const lossYAxis = useAxis({ label: 'loss (nats)', range: [0, 6] })
-
-  const classNames =
-    dataChoice === 'moons' ? ['Class 0 (top moon)', 'Class 1 (bottom moon)'] : ['Class 0', 'Class 1', 'Class 2']
+  const classNames = useMemo(
+    () =>
+      dataChoice === 'moons' ? ['Class 0 (top moon)', 'Class 1 (bottom moon)'] : ['Class 0', 'Class 1', 'Class 2'],
+    [dataChoice],
+  )
 
   const CLASS_OPTIONS = [
     { value: 'all', label: 'All classes' },
     ...classNames.map((name, i) => ({ value: String(i), label: name })),
   ]
 
+  const opacity = stale ? 0.4 : 1
+  const buildData = useCallback(
+    (fig: Figure) => {
+      const real = byClass(filteredData.xs, filteredData.ys, filteredData.groups, numClasses)
+      const generated = byClass(sampleX, sampleY, sampleClass, numClasses)
+      return cartesian(
+        [
+          points(
+            real.map((g, c) => ({
+              name: `real data x: ${classNames[c]}`,
+              ...g,
+              colour: classColour(tokens, c),
+              size: 3,
+              opacity: 0.45 * opacity,
+            })),
+          ),
+          points(
+            generated.map((g, c) => ({
+              name: `generated x ~ p(x | z, y): ${classNames[c]}`,
+              ...g,
+              colour: classColour(tokens, c),
+              size: 6,
+              opacity,
+            })),
+          ),
+        ],
+        {
+          figure: fig,
+          title: 'data space & conditional generation',
+          x: { label: 'feature x₁', limits: [-2.6, 2.6] },
+          y: { label: 'feature x₂', limits: [-2.6, 2.6] },
+        },
+      )
+    },
+    [filteredData, sampleX, sampleY, sampleClass, numClasses, classNames, opacity, tokens],
+  )
+  const buildLatent = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          points(
+            byClass(filteredLatent.xs, filteredLatent.ys, filteredLatent.groups, numClasses).map((g, c) => ({
+              name: `latent codes z: ${classNames[c]}`,
+              ...g,
+              colour: classColour(tokens, c),
+              size: 5,
+              opacity,
+            })),
+          ),
+          lines([
+            {
+              name: 'prior 2σ unit contour',
+              x: PRIOR_RING.map((a) => 2 * Math.cos(a)),
+              y: PRIOR_RING.map((a) => 2 * Math.sin(a)),
+              colour: tokens.muted,
+              dash: 'dashed',
+              width: 1,
+              opacity: 0.45,
+            },
+          ]),
+        ],
+        {
+          figure: fig,
+          title: 'latent space q(z | x, y)',
+          x: { label: 'latent coordinate z₁', limits: [-3.2, 3.2] },
+          y: { label: 'latent coordinate z₂', limits: [-3.2, 3.2] },
+        },
+      ),
+    [filteredLatent, numClasses, classNames, opacity, tokens],
+  )
+  const buildLoss = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'reconstruction loss', x: lossSteps, y: reconLoss, colour: tokens.fg },
+            { name: 'KL divergence', x: lossSteps, y: klLoss, colour: tokens.tab1 },
+          ]),
+        ],
+        {
+          figure: fig,
+          title: 'training loss curves',
+          x: { label: 'training step', limits: [0, 220] },
+          y: { label: 'loss (nats)', limits: [0, 6] },
+        },
+      ),
+    [lossSteps, reconLoss, klLoss, tokens],
+  )
+
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Conditional VAE vs unconditional VAE: latent disentanglement"
       purpose="Contrasts how conditioning on side information y frees the latent space z ~ N(0, I) to capture style and continuous variation rather than categorical identity, enabling controlled one-to-many generation."
+      playback={playback}
       controls={
-        <>
-          <ControlRow label="Model & task">
-            <Select
-              label="Architecture"
-              value={modelChoice}
-              onChange={(v) => setModelChoice(v as 'cvae' | 'vae')}
-              options={MODEL_OPTIONS}
-            />
+        <div className="flex w-full flex-col gap-3">
+          <ControlPanel title="Model & task" columns={3} collapsible={false}>
+            <Select label="Architecture" value={modelChoice} onChange={setModelChoice} options={MODEL_OPTIONS} />
             <Select
               label="Synthetic dataset"
               value={dataChoice}
               onChange={(v) => {
-                setDataChoice(v as 'moons' | 'pinwheel')
+                setDataChoice(v)
                 setTargetClass('all')
               }}
               options={DATASET_OPTIONS}
@@ -243,85 +313,47 @@ export function CvaeExplorer() {
               onChange={setTargetClass}
               options={CLASS_OPTIONS}
             />
-          </ControlRow>
-          <ControlRow label="Training checkpoint">
-            <Player
-              className="col-span-full"
-              value={currentIdx}
-              onChange={setCheckpointIndex}
-              count={Math.max(1, numCheckpoints)}
-              label="training progress"
-              format={(idx) => `step ${checkpoints[idx]?.step ?? 0}`}
-            />
-          </ControlRow>
-        </>
+          </ControlPanel>
+          <Player
+            controller={playback}
+            stamp={(idx) => (run ? `step ${run.checkpoints[idx]?.step ?? 0}` : status || 'training…')}
+          />
+        </div>
       }
-      readouts={{
-        'loss values': (
-          <>
-            <Readout label="reconstruction loss" value={fmt(curRecon)} />
-            <Readout label="KL divergence" value={fmt(curKl)} />
-            <Readout label="total conditional ELBO" value={fmt(-(curRecon + curKl))} />
-          </>
-        ),
-        'latent space alignment': (
-          <>
-            <Readout label="centroid separation (class 0 vs 1)" value={`${fmt(classDist, 3)} units`} />
-            <Readout
-              label="latent structure"
-              value={
-                modelChoice === 'cvae' ? 'shared prior N(0, I) for all classes' : 'partitioned into separate clusters'
-              }
-            />
-          </>
-        ),
-      }}
-      caption={`Comparison of conditional and unconditional variational autoencoders. Left: data space showing real data points (small circles) and generated prior samples (larger points) for the selected class condition y. Middle: latent representation q(z | x, y). In the CVAE, the encoder receives the class label y alongside x, so the latent space z encodes only intra-class variation (such as position along the manifold); both classes overlap centrally around (0, 0). In the standard VAE, z must encode class identity, forcing the classes to separate into disconnected latent clusters. Right: training loss curves showing reconstruction error and KL divergence.`}
+      caption={`Comparison of conditional and unconditional variational autoencoders. Left: data space showing real data points (small circles) and generated prior samples (larger points) for the selected class condition y. Middle: latent representation q(z | x, y). In the CVAE, the encoder receives the class label y alongside x, so the latent space z encodes only intra-class variation (such as position along the manifold); both classes overlap centrally around (0, 0). In the standard VAE, z must encode class identity, forcing the classes to separate into disconnected latent clusters. Right: training loss curves showing reconstruction error and KL divergence.${status ? ` (${status})` : ''}`}
     >
-      <Plots cols={3}>
-        <Plot x={dataXAxis} y={dataYAxis} title="data space & conditional generation">
-          <Points
-            name="real data x"
-            x={filteredData.xs}
-            y={filteredData.ys}
-            group={filteredData.groups}
-            groupNames={classNames}
-            size={3}
-            muted
-          />
-          <Points
-            name="generated samples x ~ p(x | z, y)"
-            x={sampleX}
-            y={sampleY}
-            group={sampleClass}
-            groupNames={classNames}
-            size={6}
-            emphasis
-          />
-        </Plot>
-        <Plot x={latentXAxis} y={latentYAxis} title="latent space q(z | x, y)">
-          <Points
-            name="latent codes z"
-            x={filteredLatent.xs}
-            y={filteredLatent.ys}
-            group={filteredLatent.groups}
-            groupNames={classNames}
-            size={5}
-          />
-          <Curve
-            name="prior 2σ unit contour"
-            x={Float64Array.from({ length: 60 }, (_, i) => 2 * Math.cos((2 * Math.PI * i) / 59))}
-            y={Float64Array.from({ length: 60 }, (_, i) => 2 * Math.sin((2 * Math.PI * i) / 59))}
-            muted
-            dashed
-            thin
-          />
-        </Plot>
-        <Plot x={lossXAxis} y={lossYAxis} title="training loss curves">
-          <Curve name="reconstruction loss" x={lossSteps} y={reconLoss} emphasis />
-          <Curve name="KL divergence" x={lossSteps} y={klLoss} slot={1} />
-        </Plot>
-      </Plots>
-    </Figure>
+      <div className="flex flex-col gap-4">
+        <div className="grid gap-4 md:grid-cols-3">
+          <ResponsiveChart className="min-w-0" aspect={720 / PANEL} narrowAspect={350 / PANEL} build={buildData} />
+          <ResponsiveChart className="min-w-0" aspect={720 / PANEL} narrowAspect={350 / PANEL} build={buildLatent} />
+          <ResponsiveChart className="min-w-0" aspect={720 / PANEL} narrowAspect={350 / PANEL} build={buildLoss} />
+        </div>
+        <ReadoutGroups
+          groups={[
+            {
+              title: 'loss values',
+              items: [
+                { label: 'reconstruction loss', value: fmt(curRecon) },
+                { label: 'KL divergence', value: fmt(curKl) },
+                { label: 'total conditional ELBO', value: fmt(-(curRecon + curKl)) },
+              ],
+            },
+            {
+              title: 'latent space alignment',
+              items: [
+                { label: 'centroid separation (class 0 vs 1)', value: `${fmt(classDist, 3)} units` },
+                {
+                  label: 'latent structure',
+                  value:
+                    modelChoice === 'cvae'
+                      ? 'shared prior N(0, I) for all classes'
+                      : 'partitioned into separate clusters',
+                },
+              ],
+            },
+          ]}
+        />
+      </div>
+    </FigureFrame>
   )
 }

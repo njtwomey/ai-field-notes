@@ -1,90 +1,111 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
+import type { Point2 } from 'omai-engine/numerics/geometry'
+import { norm } from 'omai-engine/numerics/linalg'
+import { item, linspace, toFlat } from 'omai-engine/tensor'
+import { cartesian, type Curve, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  Figure,
-  float,
-  formatNumber,
-  Handle,
-  Plot,
-  Readout,
-  type Segment,
-  Segments,
-  seriesLayers,
-  type SeriesSpec,
-  setting,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
-import { linspace, toFlat } from 'aifn-compute/foundation/tensor'
+  chain,
+  DraggablePoints,
+  FigureFrame,
+  inBox,
+  NumberField,
+  onGrid,
+  ResponsiveChart,
+  Toggle,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
 
-type Vec = [number, number]
 const R = 2.2
-const clamp = (v: number) => Math.round(Math.min(Math.max(v, -R), R) * 20) / 20
+const keep = chain(onGrid(0.05), inBox([-R, R], [-R, R]))
 
-const pNorm = (v: Vec, p: number) =>
-  p === Infinity ? Math.max(Math.abs(v[0]), Math.abs(v[1])) : (Math.abs(v[0]) ** p + Math.abs(v[1]) ** p) ** (1 / p)
+/** The ℓp norm of a point (omai-engine). */
+const pNorm = (v: Point2, p: number) => item(norm(v, p))
 
 /** The sphere of radius r in the ℓp norm, traced by scaling each direction until its norm is r. */
 function sphere(p: number, r: number): { x: number[]; y: number[] } {
   const ts = toFlat(linspace(0, 2 * Math.PI, 721))
-  const pts = ts.map((t): Vec => {
-    const d: Vec = [Math.cos(t), Math.sin(t)]
-    const s = r / pNorm(d, p)
-    return [s * d[0], s * d[1]]
-  })
+  const dirs = ts.map((t): Point2 => [Math.cos(t), Math.sin(t)])
+  const norms = toFlat(norm(dirs, p, 1))
+  const pts = dirs.map((d, i): Point2 => [(r / norms[i]) * d[0], (r / norms[i]) * d[1]])
   return { x: pts.map((q) => q[0]), y: pts.map((q) => q[1]) }
 }
 
-const toSegments = ({ x, y }: { x: number[]; y: number[] }): Segment[] =>
-  x.slice(1).map((_, i) => ({ from: [x[i], y[i]], to: [x[i + 1], y[i + 1]] }))
-
 /** Unit balls of the ℓp norms, and the ℓp sphere through a draggable point. */
 export function UnitBalls() {
-  const state = useFigureState({
-    p: float(1.5, { min: 0.5, max: 8, step: 0.1, label: 'p' }),
-    infinite: setting(false, 'p = ∞'),
-  })
-  const [x, setX] = useState<Vec>([1.2, 0.6])
-  const pv = state.infinite ? Infinity : state.p
+  const { values: s, set } = useParams({ p: 1.5, infinite: false as boolean })
+  const [x, setX] = useState<Point2>([1.2, 0.6])
+  const t = useTokens()
+  const pv = s.infinite ? Infinity : s.p
 
   // The ℓ1, ℓ2 and ℓ∞ unit spheres as a faint reference, drawn once.
-  const references = useMemo(() => [1, 2, Infinity].flatMap((q) => toSegments(sphere(q, 1))), [])
+  const references = useMemo(
+    (): Curve[] => [1, 2, Infinity].map((q) => ({ ...sphere(q, 1), colour: t.muted, width: 1 })),
+    [t],
+  )
 
   const r = useMemo(() => {
-    const norm = pNorm(x, pv)
-    const series: SeriesSpec[] = [
-      { name: `unit ball, p = ${state.infinite ? '∞' : formatNumber(pv)}`, type: 'line', ...sphere(pv, 1), slot: 0 },
-      { name: 'ℓp sphere through x', type: 'line', ...sphere(pv, norm), slot: 1, dashed: true },
-      { name: 'x', type: 'scatter', x: [x[0]], y: [x[1]], slot: 1 },
+    const size = pNorm(x, pv)
+    const curves: Curve[] = [
+      { name: `unit ball, p = ${s.infinite ? '∞' : formatNumber(pv)}`, ...sphere(pv, 1), colour: t.tab0 },
+      { name: 'ℓp sphere through x', ...sphere(pv, size), colour: t.tab1, dash: 'dashed' },
     ]
-    return { norm, series }
-  }, [x, pv, state.infinite])
+    return { norm: size, curves }
+  }, [x, pv, s.infinite, t])
 
-  const xAxis = useAxis({ label: 'x₁', range: [-R, R] })
-  const yAxis = useAxis({ label: 'x₂', range: [-R, R], equal: xAxis })
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines(references),
+          lines(r.curves),
+          points([{ name: 'x', x: [x[0]], y: [x[1]], colour: t.tab1, labels: ['x'], labelOffset: [6, -10] }]),
+        ],
+        { figure: fig, aspect: 'equal', x: { label: 'x₁', limits: [-R, R] }, y: { label: 'x₂', limits: [-R, R] } },
+      ),
+    [references, r, x, t],
+  )
+
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="The shape of the unit ball"
-      state={state}
-      caption="The solid curve is the unit sphere of the ℓp norm, the points with ‖x‖ₚ = 1; the faint curves are the ℓ1 diamond, the ℓ2 circle and the ℓ∞ square. Raise p and the ball swells from the diamond towards the square. Below p = 1 the ball caves in and stops being convex: the formula is no longer a norm. Drag x; the dashed curve is the ℓp sphere through it, and its size is ‖x‖ₚ."
-
-      readouts={
+      controls={
         <>
-          <Readout label="‖x‖ₚ" value={formatNumber(r.norm)} />
-          <Readout label="‖x‖₁" value={formatNumber(pNorm(x, 1))} />
-          <Readout label="‖x‖₂" value={formatNumber(pNorm(x, 2))} />
-          <Readout label="‖x‖∞" value={formatNumber(pNorm(x, Infinity))} />
-          <Readout label="convex ball" value={pv >= 1 ? 'yes' : 'no'} />
+          <NumberField
+            label="p"
+            value={s.p}
+            onChange={(p) => set({ p })}
+            min={0.5}
+            max={8}
+            step={0.1}
+            disabled={s.infinite}
+          />
+          <Toggle label="p = ∞" value={s.infinite} onChange={(infinite) => set({ infinite })} />
         </>
       }
+      caption="The solid curve is the unit sphere of the ℓp norm, the points with ‖x‖ₚ = 1; the faint curves are the ℓ1 diamond, the ℓ2 circle and the ℓ∞ square. Raise p and the ball swells from the diamond towards the square. Below p = 1 the ball caves in and stops being convex: the formula is no longer a norm. Drag x; the dashed curve is the ℓp sphere through it, and its size is ‖x‖ₚ."
+      readouts={[
+        { label: '‖x‖ₚ', value: formatNumber(r.norm) },
+        { label: '‖x‖₁', value: formatNumber(pNorm(x, 1)) },
+        { label: '‖x‖₂', value: formatNumber(pNorm(x, 2)) },
+        { label: '‖x‖∞', value: formatNumber(pNorm(x, Infinity)) },
+        { label: 'convex ball', value: pv >= 1 ? 'yes' : 'no' },
+      ]}
     >
       {/* Equal-aspect charts take their height from their width; keep square plots a readable size. */}
       <div className="mx-auto w-full max-w-lg">
-        <Plot x={xAxis} y={yAxis}>
-          {seriesLayers(r.series)}
-          <Segments segments={references} />
-          <Handle kind="point" at={x} label="x" onDrag={([a, b]) => setX([clamp(a), clamp(b)])} />
-        </Plot>
+        <ResponsiveChart
+          square
+          build={build}
+          overlay={
+            <DraggablePoints points={[x]} onChange={([p]) => setX(p)} constrain={keep} colour={t.tab1} labels={['x']} />
+          }
+        />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

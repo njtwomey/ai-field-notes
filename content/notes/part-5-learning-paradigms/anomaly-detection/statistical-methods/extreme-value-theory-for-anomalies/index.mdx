@@ -6,18 +6,21 @@ tags: [anomaly-detection, extreme-value-theory, distributions, worked-example]
 aliases: [EVT, peaks over threshold, POT, generalised Pareto distribution, GPD, generalized extreme value distribution, GEV, block maxima, SPOT, DSPOT, Pickands–Balkema–de Haan theorem, Fisher–Tippett–Gnedenko theorem]
 requires: [gaussian-distribution]
 partOf: [anomaly-detection]
-related: [z-score-and-robust-outlier-detection, forecast-residual-anomaly-detection, student-t-distribution]
+related: [z-score-and-robust-outlier-detection, forecast-residual-anomaly-detection, student-t-distribution, histogram-based-and-copula-outlier-scores, grubbs-test]
 references: [coles2001, fisher1928, gnedenko1943, pickands1975, balkema1974, siffer2017]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-11
 ---
+
+import { TailFit } from './TailFit'
 
 <Definition>
 Extreme value theory (EVT) describes the distribution of the largest values of a <NoteLink to="random-variable">random
-variable</NoteLink> without assuming the form of the whole distribution. Two limit theorems give its models. Maxima of
-large blocks follow a generalised extreme value (GEV) distribution. Excesses over a high threshold follow a generalised
-Pareto distribution (GPD). In <NoteLink to="anomaly-detection">anomaly detection</NoteLink>, a GPD fitted to the largest
-anomaly scores gives the score threshold for a chosen false-alarm probability $q$.
+variable</NoteLink> without assuming the form of the whole distribution. Two limit
+theorems give its models. Maxima of large blocks follow a generalised extreme value (GEV) distribution.
+Excesses over a high threshold follow a generalised Pareto distribution (GPD). In
+<NoteLink to="anomaly-detection">anomaly detection</NoteLink>, a GPD fitted to the largest anomaly scores gives the
+score threshold for a chosen false-alarm probability $q$.
 </Definition>
 
 ## Intuition
@@ -126,17 +129,29 @@ batch and the quantile level that sets $t$, and DSPOT also takes the length of i
 Draw $n = 10{,}000$ values from Student's $t$ with 3 degrees of freedom, a heavy-tailed score distribution with true
 shape $\xi = 1/3$. The target is $q = 10^{-4}$, whose true quantile is $22.2$.
 
-In one sample, the 98th percentile is $t = 3.385$ with $N_t = 200$ excesses. The maximum-likelihood fit gives
-$\hat\xi = 0.473$ and $\hat\sigma = 1.194$. Then $qn/N_t = 0.005$ and
+In one sample, the 98th percentile is $t = 3.372$ with $N_t = 200$ excesses. The maximum-likelihood fit gives
+$\hat\xi = 0.447$ and $\hat\sigma = 1.221$. Then $qn/N_t = 0.005$ and
 
 $$
-z_q = 3.385 + \frac{1.194}{0.473}\paren{0.005^{-0.473} - 1} = 3.385 + 2.528 \times 11.22 = 31.8.
+z_q = 3.372 + \frac{1.221}{0.447}\paren{0.005^{-0.447} - 1} = 3.372 + 2.732 \times 9.680 = 29.8.
 $$
 
-The estimate is too high in this sample because $\hat\xi$ overshoots $1/3$. Across 200 independent samples, the median
-peaks-over-threshold estimate is $21.4$, and 80% of estimates fall between $16.7$ and $29.0$. A Gaussian model fitted to
-the same data puts the threshold at $6.3$, and would flag the normal tail of the distribution as anomalous. The
-empirical $1 - q$ quantile rests on the single largest value or two in the sample.
+The estimate is too high in this sample because $\hat\xi$ overshoots $1/3$. The <NoteLink to="standard-error">standard
+error</NoteLink> of $\hat\xi$ from the observed information is $0.11$, and the delta-method 95% interval for $z_q$ runs
+from $12.5$ to $47.0$, which contains the true $22.2$. Across 200 independent samples, the median peaks-over-threshold
+estimate is $21.3$, and 80% of estimates fall between $16.0$ and $28.3$. A Gaussian model fitted to the same data puts
+the threshold at $6.3$, and would flag the normal tail of the distribution as anomalous. The empirical $1 - q$ quantile
+rests on the single largest value or two in the sample, and it cannot exceed the largest value, so for $q < 1/n$ it has
+no answer.
+
+<TailFit />
+
+The figure opens on this sample. On the log scale, the Gaussian tail bends down away from the data: at $z = 5$ it
+gives an exceedance probability of $0.0026$ against the true $0.0077$. The generalised Pareto curve follows the
+largest values and extends past them to $z_q$. Dragging the threshold lower adds excesses and narrows the interval. At
+the 80th percentile ($t = 1.01$) the interval runs from $14.4$ to $21.6$ and excludes the true $22.2$, because the fit
+now follows the body of the distribution rather than its tail. For Gaussian or exponential scores the fitted shape
+comes out near $0$, the Gumbel type.
 
 ## Choosing the initial threshold
 
@@ -150,9 +165,9 @@ against $u$ and choosing $t$ where the plot becomes linear is the standard check
 
 ## Assumptions
 
-- **Independent, identically distributed scores.** Clustered exceedances, common in time series, violate
-  <NoteLink to="independence">independence</NoteLink> and make the fit overconfident. Declustering keeps one peak per
-  cluster.
+- **Independent, identically distributed scores.** Clustered exceedances, common in <NoteLink to="time-series">time
+  series</NoteLink>, violate <NoteLink to="independence">independence</NoteLink> and make the fit overconfident.
+  Declustering keeps one peak per cluster.
 - **A GEV limit exists.** This holds for almost every continuous distribution met in practice, but not for all
   distributions.
 - **A stationary tail.** The tail model is fitted to past scores. Drift in the score distribution needs a detrended

@@ -2,8 +2,13 @@
  * Dense associative memories. The energy E(s) = −Σ_μ F(ξ^μ · s) with F(x) = x² is the classical Hopfield network (up
  * to a constant and a factor 1/N); F(x) = x^n with n > 2 is the dense associative memory of Krotov and Hopfield;
  * F(x) = exp(x) is the exponential memory of Demircigil et al. The continuous modern Hopfield network of Ramsauer et
- * al. updates a real vector in one step: ξ ← X softmax(β Xᵀ ξ).
+ * al. updates a real vector in one step: ξ ← X softmax(β Xᵀ ξ); that update is the engine's `modernHopfieldUpdate`.
+ * `denseRecall` stays here: the engine's `denseAssociativeMemory` uses the rectified polynomial n (m₊)^a, while the
+ * note's F(x) = xⁿ is unrectified, which is what makes n = 2 the classical network (sketch under feedforward-networks-1
+ * in OMAI_ENGINE_GAPS.md).
  */
+import { modernHopfieldUpdate } from 'omai-engine/nn/blocks'
+import { matmul, mul, softmax, toFlat } from 'omai-engine/tensor'
 
 export type Uniform = () => number
 export type Separation = { kind: 'power'; n: number } | { kind: 'exp' }
@@ -59,25 +64,14 @@ export function denseRecall(
   return s
 }
 
+const rows = (patterns: ArrayLike<number>[]): number[][] => patterns.map((xi) => Array.from(xi))
+
 /** Attention weights p = softmax(β Xᵀ ξ) over the stored patterns. */
 export function attentionWeights(patterns: ArrayLike<number>[], query: ArrayLike<number>, beta: number): number[] {
-  const scores = patterns.map((xi) => {
-    let d = 0
-    for (let i = 0; i < query.length; i++) d += xi[i] * query[i]
-    return beta * d
-  })
-  const max = Math.max(...scores)
-  const e = scores.map((x) => Math.exp(x - max))
-  const z = e.reduce((s, x) => s + x, 0)
-  return e.map((x) => x / z)
+  return Array.from(toFlat(softmax(mul(matmul(rows(patterns), Array.from(query)), beta))), Number)
 }
 
 /** One update of the continuous modern Hopfield network: ξ_new = X p, with p the attention weights. */
 export function softmaxUpdate(patterns: ArrayLike<number>[], query: ArrayLike<number>, beta: number): Float64Array {
-  const p = attentionWeights(patterns, query, beta)
-  const out = new Float64Array(query.length)
-  patterns.forEach((xi, mu) => {
-    for (let i = 0; i < out.length; i++) out[i] += p[mu] * xi[i]
-  })
-  return out
+  return Float64Array.from(toFlat(modernHopfieldUpdate(rows(patterns), Array.from(query), beta)), Number)
 }

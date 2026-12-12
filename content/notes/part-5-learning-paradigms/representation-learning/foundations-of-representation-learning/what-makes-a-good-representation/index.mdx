@@ -2,25 +2,162 @@
 title: 'What makes a good representation'
 kind: concept
 summary: 'A representation maps inputs to feature vectors. A good one for a family of tasks keeps the information the tasks need (sufficiency), ignores nuisance changes (invariance) and makes the tasks simple, often linear. Bengio et al. list the priors that favour such maps.'
-tags: [representation-learning, foundations]
-aliases: ['good representation']
+tags: [representation-learning, foundations, worked-example]
+aliases: ['good representation', 'sufficient representation', 'minimal sufficient representation']
 requires: [classification]
-related: [symmetry-and-equivariance, distributed-representations, information-bottleneck, disentangled-representations]
-references: []
-status: stub
-updated: 2026-10-17
+related:
+  [
+    symmetry-and-equivariance,
+    distributed-representations,
+    information-bottleneck,
+    disentangled-representations,
+    invariance-and-equivariance,
+    manifold-hypothesis-and-intrinsic-dimension,
+    multi-view-representation-learning,
+    probing-classifiers,
+    embedding-evaluation,
+  ]
+references: [bengio2013, achille2018, tishby2000, alain2016, locatello2019]
+status: draft
+updated: 2026-12-05
 ---
 
+import { ProbeCurves } from './ProbeCurves'
+
 <Definition>
-To be written.
+A **representation** is a map $f$ from inputs $\xvec$ to vectors $\zvec = f(\xvec)$ that later models use in place of
+the inputs. A representation is good for a family of tasks when it keeps the information the tasks need
+(**sufficiency**), discards changes the tasks do not depend on (**invariance** to nuisances) and makes each task
+**simple** to learn from $\zvec$, often by a linear function fitted to few labelled examples.
 </Definition>
 
 ## Intuition
 
-## Details
+The same information can be easy or hard to use. Points in the plane that belong to a disc or to a ring around it are
+fully described by their two coordinates, yet no straight line separates the two classes in those coordinates. The
+distance from the centre separates them with a single threshold. Both descriptions contain the class; only one makes it
+simple to read.
+
+A good representation does the work that would otherwise fall on every model trained on top of it. A classifier reading
+the raw coordinates must discover that only the distance matters and that the angle does not. A classifier reading the
+distance starts from that knowledge. The second classifier needs fewer parameters, fewer labelled examples and less
+search. <NoteLink to="representation-learning">Representation learning</NoteLink> is the attempt to learn such maps from
+data, often without labels, so that many later tasks start from that knowledge.
+
+<ProbeCurves />
+
+In the figure every representation is read by the same linear probe. The raw coordinates stay near chance however many
+labels the probe sees. The angle alone is invariant to the wrong change and also stays at chance. The radius alone is
+sufficient, invariant to the angle and linearly readable: four labelled points give over 95% test accuracy. Radius and
+angle together contain the same information plus a nuisance, and need about eight labelled points to learn to ignore
+it; a generic quadratic expansion of the coordinates needs about 16 to pass 90%.
+
+## Sufficiency and minimality
+
+**Sufficiency.** Write $Y$ for a target. The representation depends on the target only through the input, so the
+<NoteLink to="mutual-information">mutual information</NoteLink> obeys $I(f(X); Y) \le I(X; Y)$: no representation
+knows more about $Y$ than the input does. The representation is **sufficient** for $Y$ when equality holds, so that a
+predictor of $Y$ from $\zvec$ can do as well as one from $\xvec$. The name follows the
+<NoteLink to="sufficient-statistic">sufficient statistic</NoteLink> of statistics.
+
+**Minimality.** The identity map is always sufficient and does nothing useful. Among sufficient representations, a
+**minimal** one keeps the least information about the input, the smallest $I(X; f(X))$. A minimal sufficient
+representation keeps exactly what predicts $Y$. The <NoteLink to="information-bottleneck" /> relaxes the two
+requirements into a trade-off, minimising $I(X; Z) - \beta I(Z; Y)$ <Cite id="tishby2000" />.
+
+**Invariance.** Call a factor of the input a **nuisance** when it carries no information about $Y$, such as the angle
+in the figure or the lighting of a photograph. Achille and Soatto showed that, among sufficient representations, the
+less information a representation keeps about the input, the more invariant it is to nuisances
+<Cite id="achille2018" />. Minimality and invariance are two descriptions of the same property.
+<NoteLink to="invariance-and-equivariance" /> covers how learnt representations acquire invariance and how it is
+measured.
+
+## Simplicity
+
+Information measures ignore how hard the information is to extract. Encrypting every input with a fixed secret key is
+invertible, so the encrypted input keeps every bit and is sufficient for every task, yet no simple predictor can read
+anything from it. What counts in practice is how well a chosen family of simple predictors, usually linear, does on the
+representation with a given number of labels.
+
+Alain and Bengio made this the standard test: train a linear classifier, a **probe**, on the frozen features of each
+layer of a network and report its accuracy <Cite id="alain2016" />. Linear probes,
+<NoteLink to="k-nearest-neighbours">nearest-neighbour classifiers</NoteLink> and fine-tuning with few labels are the
+usual measures of representation quality (<NoteLink to="probing-classifiers" />,
+<NoteLink to="embedding-evaluation" />). The figure's learning curves are this test at every labelled-set size: a better
+representation reaches a given accuracy with fewer labels.
+
+## Priors for unknown tasks
+
+A representation learnt without labels must serve tasks that are not known when it is learnt. It cannot be minimal for
+all of them, because what one task treats as a nuisance, another needs: colour is a nuisance for recognising cars and
+the signal for recognising flowers. Bengio, Courville and Vincent proposed instead that a good general-purpose
+representation captures the underlying factors that explain the data, and listed assumptions about the world that
+point to them <Cite id="bengio2013" />:
+
+- **Smoothness:** similar inputs have similar labels.
+- **Multiple explanatory factors:** the data arise from several factors that vary independently, so a code with a
+  separate feature for each factor generalises to unseen combinations (<NoteLink to="distributed-representations" />).
+- **Hierarchy:** abstract factors are composed of simpler ones, which favours deep encoders.
+- **Shared factors across tasks:** factors useful for one task are useful for others, which supports
+  <NoteLink to="multi-task-learning" /> and transfer.
+- **Manifolds:** the data concentrate near a low-dimensional set
+  (<NoteLink to="manifold-hypothesis-and-intrinsic-dimension" />).
+- **Natural clustering and semi-supervised structure:** classes correspond to regions of high density, so the
+  distribution of unlabelled inputs informs the classifier (<NoteLink to="semi-supervised-learning" />).
+- **Temporal and spatial coherence:** factors change slowly in time and space, so nearby observations share them, the
+  assumption behind learning from several views of one object (<NoteLink to="multi-view-representation-learning" />).
+- **Sparsity and simple dependencies:** few factors are relevant to each input, and factors relate to one another
+  simply, ideally linearly.
+
+Each prior becomes a training objective. Methods that predict one part of an input from another, that make augmented
+copies agree, or that reconstruct the input through a narrow code each encode some of these assumptions
+(<NoteLink to="self-supervised-learning" />). Recovering the true factors themselves, the goal of
+<NoteLink to="disentangled-representations" />, is impossible without such assumptions: Locatello et al. proved that
+<NoteLink to="unsupervised-learning">unsupervised learning</NoteLink> cannot identify the factors without
+<NoteLink to="inductive-bias">inductive biases</NoteLink> on the models and the data <Cite id="locatello2019" />.
 
 ## Worked example
 
+An input $X = (S, P)$ records a shape $S$, circle or square, and a position $P$, left, centre or right, all six
+combinations equally likely. The target is the shape, $Y = S$. Information is in bits.
+
+1. **What there is to keep.** $\entropy(X) = \log_2 6 = 2.585$ bits, of which $\entropy(S) = 1$ bit is the shape. The
+   input holds $I(X; Y) = 1$ bit about the target, and the position is a nuisance.
+2. **Four representations.** The identity $Z = (S, P)$ keeps $I(X; Z) = 2.585$ bits and $I(Z; Y) = 1$ bit. The
+   shape alone, $Z = S$, keeps 1 bit of the input and 1 bit of relevance. The position alone, $Z = P$, keeps 1.585 bits
+   of the input and nothing about the target. A constant keeps nothing.
+3. **Sufficiency.** The identity and the shape are sufficient; the position and the constant are not.
+4. **Minimality and invariance.** Among the two sufficient ones, the shape keeps less: it is minimal. It is also the
+   one that is invariant to the position: moving the object leaves the code unchanged.
+5. **Labels needed.** A classifier that stores one answer per code value needs one labelled example for each value
+   it must answer. The identity has 6 values and needs 6 labelled examples, one per shape and position. The shape has 2
+   values and needs 2: one circle and one square, at any positions.
+6. **The bottleneck's verdict.** With $\beta = 2$, the information bottleneck's objective $I(X; Z) - \beta I(Z; Y)$
+   is $2.585 - 2 = 0.585$ for the identity, $1 - 2 = -1$ for the shape, $1.585$ for the position and 0 for the
+   constant. The minimal sufficient representation has the lowest value.
+
+## The notes of this chapter
+
+The other notes of this chapter take the properties one at a time. <NoteLink to="invariance-and-equivariance" />
+covers what learnt representations ignore and track, and how both are measured.
+<NoteLink to="distributed-representations" /> explains why codes built from shared features generalise to unseen
+combinations. <NoteLink to="manifold-hypothesis-and-intrinsic-dimension" /> sets a lower bound on how many features a
+representation needs. <NoteLink to="information-bottleneck" /> makes the trade between sufficiency and minimality
+exact. <NoteLink to="multi-view-representation-learning" /> learns what several views of one object share, which is
+sufficient for any label they share.
+
 ## Assumptions
 
+- **A family of tasks.** Goodness is relative to the tasks a representation serves and to the models that read it. A
+  representation is not good or bad in itself.
+- **Nuisances that are nuisances for every task.** Discarding a factor helps only the tasks that do not need it.
+
 ## Pitfalls
+
+- **Mistaking information for usability.** A representation can keep everything and still be useless to a simple
+  reader, as encryption shows. Measure with the probes that later models will be.
+- **Probes that are too strong.** A flexible probe, such as a deep network, can extract what a representation hides
+  and so measures the probe more than the representation (<NoteLink to="probing-classifiers" />).
+- **Minimal for the wrong task.** A representation trained to discard a factor discards it for every later task.
+- **Evaluating on the training transformations.** Invariance and accuracy measured only on the augmentations used in
+  training overstate how well the representation transfers.

@@ -1,14 +1,24 @@
 ---
 title: 'Neural architectures'
 kind: overview
-summary: 'The main designs of neural network and how they are trained: multilayer perceptrons, convolutional and graph networks, recurrent networks, transformers and state-space models, large language models, deep generative models from VAEs to diffusion, and physics-informed networks.'
+summary: 'The main designs of neural network and how they are trained: multilayer perceptrons, convolutional, graph and symmetry-equivariant networks, recurrent networks, transformers and state-space models, large language models, deep generative models and scientific machine learning.'
 tags: [neural-networks, deep-learning, overview]
 aliases: [Part VI, deep learning architectures, neural network architectures]
 requires: [backpropagation, gradient-descent, logistic-regression]
-related: [feedforward-networks, transformers, deep-generative-models]
-references: [goodfellow2016, bronstein2021]
+related:
+  [
+    feedforward-networks,
+    convolutional-networks,
+    graph-neural-networks,
+    geometric-deep-learning,
+    transformers,
+    efficient-and-state-space-sequence-models,
+    deep-generative-models,
+    scientific-machine-learning,
+  ]
+references: [goodfellow2016, bronstein2021, gu2023mamba, karniadakis2021]
 status: draft
-updated: 2026-10-12
+updated: 2026-12-11
 ---
 
 <Definition>
@@ -21,16 +31,19 @@ lets them learn from realistic amounts of data <Cite id="bronstein2021" />.
 
 ## What it is for
 
-Neural networks are the dominant models for images, audio, text, molecules and any other data with rich internal
-structure, and they are increasingly used on tables and time series. A practitioner chooses an architecture by
-matching it to the data: a grid, a graph, a sequence or a set. The same building blocks recur across choices, so
-learning them once pays off everywhere. This Part covers the architectures, the methods that make them trainable, and
-the two largest applications of them: <Gloss name="language-model">language models</Gloss> and generative models.
+Neural networks are the standard models for images, audio, text, molecules and other data with rich internal structure,
+and they are increasingly used on tables, <NoteLink to="time-series">time series</NoteLink> and physical simulations. A
+practitioner chooses an architecture by matching it to the data: a grid, a graph, a set of points in space, a sequence
+or a field governed by an equation. The same building blocks recur across the choices: affine maps, nonlinearities,
+normalisation, residual connections and a gradient-based optimiser. This Part covers the architectures, the methods that
+make them trainable, and the three largest uses of them: <Gloss name="language-model">language models</Gloss>,
+generative models and models of physical systems.
 
 ## Main ideas
 
 **Fully connected layers and how to train them.** The <Gloss name="mlp">multilayer perceptron</Gloss> alternates affine
-maps and nonlinearities and can approximate any continuous function. Deep networks need careful initialisation,
+maps and nonlinearities and, with one wide enough hidden layer, approximates any continuous function on a closed and
+bounded set (<NoteLink to="universal-approximation-theorem" />). Deep networks need careful initialisation,
 normalisation, <NoteLink to="residual-connections">residual connections</NoteLink>, adaptive optimisers and
 regularisation to train well. <NoteLink to="feedforward-networks" /> covers both, and traces the older
 <NoteLink to="energy-based-networks">energy-based networks</NoteLink> from <NoteLink to="hopfield-network">Hopfield
@@ -39,42 +52,83 @@ nets</NoteLink> to <NoteLink to="boltzmann-machine">Boltzmann machines</NoteLink
 **Structure as an assumption.** Each later architecture restricts the fully connected layer to respect a symmetry of
 its input. <NoteLink to="convolutional-networks" /> share small filters across positions of a grid, so shifting the
 input shifts the output. <NoteLink to="graph-neural-networks" /> aggregate messages from neighbours without regard to
-order, so relabelling nodes relabels outputs. Attention treats its input as a set and adds position explicitly.
-
-**Sequences: recurrence, attention and linear recurrence.** <NoteLink to="sequence-models" /> introduces the recurrent
-family, which carries a hidden state forward one step at a time and uses gates to keep gradients alive.
+order, so relabelling the nodes relabels the outputs. Attention treats its input as a set and adds position
+explicitly.
+**Symmetry as a design rule.** <NoteLink to="geometric-deep-learning" /> turns the previous idea into a recipe. A group
+of transformations acts on the input, and a layer $f$ is equivariant when transforming the input and then applying $f$
+gives the same result as applying $f$ and then transforming the output. A stack of equivariant layers followed by one
+invariant pooling, such as a sum or a maximum, gives an invariant prediction <Cite id="bronstein2021" />. For cyclic
+shifts the equivariant linear layers are exactly the convolutions, so convolutional networks are one case of the
+recipe. <NoteLink to="deep-sets" /> and <NoteLink to="point-cloud-networks" /> apply it to permutations of a set,
+<NoteLink to="group-equivariant-convolutional-network">group-equivariant convolutions</NoteLink> to rotations of an
+image, and the <NoteLink to="euclidean-equivariant-graph-network" /> and
+<NoteLink to="se3-equivariant-networks" /> to rotations and translations of molecules and particles.
+**Sequences: recurrence and attention.** <NoteLink to="sequence-models" /> introduces the recurrent family, which
+carries a hidden state forward one step at a time and uses gates to keep gradients alive over long spans.
 <NoteLink to="transformers" /> replace recurrence with self-attention, which connects all positions in one step and
-trains in parallel, and the topic follows how the 2017 design has been changed since.
-<NoteLink to="efficient-and-state-space-sequence-models" /> recover linear cost in sequence length with sparse or
-<NoteLink to="linear-attention">linear attention</NoteLink> and structured state-space layers such as
-<Gloss name="mamba" />.
+trains in parallel over the sequence. A head of attention over $n$ tokens costs $O(n^2)$ time, and a decoder keeps a
+<NoteLink to="key-value-cache" /> that grows by one entry per generated token. The transformer topic follows the
+changes to the 2017 design since: relative positions, cache-saving attention and
+<NoteLink to="mixture-of-experts">mixture-of-experts</NoteLink> layers.
+
+**Linear-time sequence layers.** <NoteLink to="efficient-and-state-space-sequence-models" /> cut the quadratic cost in
+two ways. One keeps attention and scores fewer query-key pairs, by local windows, learned blocks or low-rank factors.
+The other compresses the past into a state of fixed size updated by a map linear in the state,
+$\hvec_t = \Amat_t\hvec_{t-1} + \bvec_t$, where $\hvec_t$ is the state after token $t$ and the transition $\Amat_t$
+and input term $\bvec_t$ depend at most on token $t$. Because the update is affine, a
+<NoteLink to="parallel-scan" /> computes all $n$ states in $O(\log n)$ parallel steps for training, and the same layer
+generates each new token at constant time and memory. <NoteLink to="linear-attention" />,
+<NoteLink to="gated-linear-recurrence">gated linear recurrences</NoteLink> and the
+<NoteLink to="delta-rule-and-test-time-training">delta rule</NoteLink> differ in how they write to the state.
+<NoteLink to="structured-state-space-models">S4</NoteLink> derives the transition from a continuous linear system, and
+<Gloss name="mamba" /> computes it from each token, so the layer keeps or forgets by content
+<Cite id="gu2023mamba" />. A fixed state cannot hold every token, so these layers fall behind attention on exact recall,
+and current language models such as Jamba and Nemotron-H interleave a few attention layers with many recurrent ones
+(<NoteLink to="hybrid-sequence-models" />).
 
 **Language models.** <NoteLink to="large-language-models" /> are <NoteLink to="decoder-only-transformers">decoder-only
-transformers</NoteLink> trained to predict the next token at scale. The topic covers decoding and evaluation,
-<NoteLink to="prompting">prompting</NoteLink> and retrieval, fine-tuning and preference optimisation, and
-<NoteLink to="decision-models">decision models</NoteLink> that read answers from a single forward pass.
+transformers</NoteLink> trained to predict the next token at scale. The topic covers decoding and evaluation, scaling
+laws, <NoteLink to="prompting">prompting</NoteLink> and retrieval, fine-tuning and preference optimisation, reasoning
+with extra compute at inference, tool-using agents, and <NoteLink to="decision-models">decision models</NoteLink> that
+read answers from a single forward pass.
 
 **Generative models.** <NoteLink to="deep-generative-models" /> fit a distribution over data and sample from it. The
 families differ in whether the likelihood is exact, how fast sampling is, and whether there is a useful latent space:
 <NoteLink to="autoencoders-and-variational-autoencoders" />, <Gloss name="ar">autoregressive models</Gloss>,
-<NoteLink to="normalising-flow">normalising flows</NoteLink>, <Gloss name="gan" plural /> and
-<Gloss name="energy-based-model">energy-based models</Gloss> in
-<NoteLink to="adversarial-flow-energy-based-and-autoregressive-models" />, and <NoteLink to="diffusion-models" />.
+<NoteLink to="normalising-flow">normalising flows</NoteLink>, <Gloss name="gan" plural />,
+<Gloss name="energy-based-model">energy-based models</Gloss>, <NoteLink to="diffusion-models" /> and
+<NoteLink to="flow-matching-and-fast-sampling" />.
 
-**Networks constrained by physics.** <NoteLink to="physics-informed-neural-networks" /> train a network to satisfy a
-differential equation as well as data, by adding the equation's residual to the loss.
+**Networks that obey known physics.** <NoteLink to="scientific-machine-learning" /> combines data with the equations,
+conservation laws and symmetries already known for a physical system <Cite id="karniadakis2021" />. The knowledge
+enters in four places. In the loss, a <NoteLink to="physics-informed-neural-networks">physics-informed
+network</NoteLink> adds the residual of a differential equation at unlabelled points, so the equation constrains the
+network where there are no data. In the training target, <NoteLink to="operator-learning" /> fits the map from an
+input function, such as an initial condition, to the solution, so a new instance costs one forward pass; the
+<NoteLink to="fourier-neural-operator" /> and <NoteLink to="deeponet">DeepONet</NoteLink> are its main designs. In the
+architecture, a <NoteLink to="hamiltonian-neural-network" /> learns an energy and takes the dynamics from Hamilton's
+equations, so the learned flow conserves that energy exactly. In the output,
+<NoteLink to="sparse-identification-of-nonlinear-dynamics">sparse regression on candidate terms</NoteLink> returns a
+short differential equation that can be checked against theory. The same ideas run at scale in
+<NoteLink to="machine-learning-weather-forecasting">weather forecasting</NoteLink>,
+<NoteLink to="protein-structure-prediction" /> and
+<NoteLink to="machine-learned-interatomic-potentials">interatomic potentials</NoteLink>.
 
 ## How the notes fit together
 
 Start with <NoteLink to="feedforward-networks" />; every other topic assumes the multilayer perceptron and its training
 methods. From there the topics branch.
 
-- Grids and graphs: <NoteLink to="convolutional-networks" />, then <NoteLink to="graph-neural-networks" />.
-- Sequences: <NoteLink to="sequence-models" />, then <NoteLink to="transformers" />, then
-  <NoteLink to="efficient-and-state-space-sequence-models" /> and <NoteLink to="large-language-models" />.
-- Generation: <NoteLink to="deep-generative-models" />, which uses the <NoteLink to="autoencoder">autoencoder</NoteLink>
-  and, for its autoregressive and latent models, the transformer.
-- <NoteLink to="physics-informed-neural-networks" /> need only the multilayer perceptron and differential equations.
+- **Grids, graphs and symmetry:** <NoteLink to="convolutional-networks" /> and <NoteLink to="graph-neural-networks" />,
+  in either order, then <NoteLink to="geometric-deep-learning" />, which generalises both and needs the convolutional
+  layer and message passing.
+- **Sequences:** <NoteLink to="sequence-models" />, then <NoteLink to="transformers" />, then
+  <NoteLink to="efficient-and-state-space-sequence-models" />, which assumes attention and the recurrent network, and
+  <NoteLink to="large-language-models" />, which assumes the decoder-only transformer.
+- **Generation:** <NoteLink to="deep-generative-models" />, which uses the
+  <NoteLink to="autoencoder">autoencoder</NoteLink> and, for its autoregressive and latent models, the transformer.
+- **Physics:** <NoteLink to="scientific-machine-learning" /> needs the multilayer perceptron and differential
+  equations. Its operator and simulator notes also draw on graph networks, equivariant layers and attention.
 
 ## Prerequisites and next steps
 
@@ -82,6 +136,9 @@ The Part assumes <NoteLink to="backpropagation" /> and <NoteLink to="gradient-de
 <NoteLink to="logistic-regression" /> and the losses of Parts IV and V, and probability for the generative models.
 <NoteLink to="signal-processing">Signal processing</NoteLink> in <NoteLink to="signals-systems-and-information" />
 explains convolution, downsampling and the linear systems behind <Gloss name="structured-state-space-model">state-space
-models</Gloss>. The applications of these architectures are in Part VII, in computer vision, <Gloss name="nlp">natural
+models</Gloss>, and the <NoteLink to="state-space-representation" /> of <NoteLink to="control-theory">control
+theory</NoteLink> gives their continuous-time form. <NoteLink to="ordinary-differential-equations" /> and
+<NoteLink to="partial-differential-equations" /> are needed for scientific machine learning. The applications of these
+architectures are in Part VII, in <NoteLink to="computer-vision">computer vision</NoteLink>, <Gloss name="nlp">natural
 language processing</Gloss>, time series and recommendation, and their deployment, from quantisation to serving, is in
 Part VIII.

@@ -1,22 +1,24 @@
 ---
 title: Exploration in reinforcement learning
 kind: concept
-summary: 'An RL agent must try actions whose value it does not know, and in an MDP useful information may lie many steps away. Dithering such as $\varepsilon$-greedy can need time exponential in that depth; optimism, count bonuses $\beta/\sqrt{N(s,a)}$ and intrinsic rewards direct exploration.'
+summary: 'An RL agent must try actions whose value it does not know, and in an MDP useful information may lie many steps away. Dithering such as $\varepsilon$-greedy can need time exponential in that depth; optimism, count bonuses and posterior sampling direct exploration instead.'
 tags: [reinforcement-learning, exploration, bandits, worked-example]
-aliases: [exploration–exploitation in RL, deep exploration, count-based exploration, exploration bonus, intrinsic motivation, curiosity-driven exploration, random network distillation, RND, R-max, optimism under uncertainty, noisy-TV problem]
+aliases: [exploration–exploitation in RL, deep exploration, directed exploration]
 requires: [markov-decision-process, q-learning]
 partOf: [reinforcement-learning]
-related: [multi-armed-bandit, epsilon-greedy, upper-confidence-bound-algorithm, thompson-sampling]
-references: [sutton2018, brafman2002, strehl2008, bellemare2016, pathak2017, burda2019, osband2016]
+related: [multi-armed-bandit, epsilon-greedy, upper-confidence-bound-algorithm, thompson-sampling, optimistic-exploration-in-markov-decision-processes, count-based-exploration-and-intrinsic-motivation, posterior-sampling-for-reinforcement-learning]
+references: [sutton2018, brafman2002, jaksch2010, azar2017, bellemare2016, burda2019, osband2013, osband2016, osband2019, fortunato2018, ecoffet2021]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-05
 ---
+
+import { DepthCost } from './DepthCost'
 
 <Definition>
 **Exploration** is the choice of actions for the information they yield about the environment, rather than for their
 estimated reward. An agent that only **exploits**, choosing $\argmax_a Q(s, a)$, never corrects an underestimated
-action. In a <NoteLink to="markov-decision-process">Markov decision process</NoteLink>, exploration must reach states
-as well as try actions, and the value of information depends on what the agent can do with it later.
+action. In a <NoteLink to="markov-decision-process">Markov decision process</NoteLink>, exploration must reach states as
+well as try actions, and the value of information depends on what the agent can do with it later.
 </Definition>
 
 ## Intuition
@@ -30,85 +32,97 @@ that decides afresh at each step whether to act randomly cannot plan such a sequ
 
 ## Dithering and its cost
 
-**$\varepsilon$-greedy** takes a uniformly random action with probability $\varepsilon$ and the greedy action
-otherwise. **Boltzmann** (softmax) exploration takes action $a$ with probability proportional to $\exp(Q(s, a)/\tau)$.
-Both perturb the greedy policy independently at every step; they are called dithering strategies.
+**$\varepsilon$-greedy** takes a uniformly random action with probability $\varepsilon$ and the greedy action otherwise.
+**Boltzmann** (softmax) exploration takes action $a$ with probability proportional to $\exp(Q(s, a)/\tau)$, with a
+temperature $\tau > 0$. Both perturb the greedy policy independently at every step; they are called **dithering**
+strategies.
 
-Consider a chain of $N$ states. From each state, action "right" moves one state right and action "left" returns to
-the start. Only the right end pays a reward. A uniformly random agent must choose "right" $N$ times in a row, which
-happens with probability $2^{-N}$ per attempt, so it needs about $2^N$ attempts to see the reward once. With $N = 20$
-that is a million attempts. Every value is zero until then, so $\varepsilon$-greedy on zero-initialised values behaves
-like the random agent. The number of steps needed grows exponentially with the depth of the reward.
-
-## Optimism
-
-An optimistic agent treats what it does not know as good. It then goes where it is uncertain because it expects reward
-there, and either finds reward or learns that the region is poor.
-
-- **Optimistic initial values.** Initialise $Q(s, a) = R_{\max}/(1 - \gamma)$, the largest possible value. Every
-  untried action looks best until tried. Unlike dithering, this makes the agent travel to unvisited states on purpose
-  <Cite id="sutton2018" />.
-- **R-max.** Learn a model of the MDP. Treat any state-action pair tried fewer than $m$ times as leading to a fictitious
-  state that pays $R_{\max}$ for ever, and act optimally in that optimistic model. Either the optimistic policy
-  collects near-optimal reward, or it visits an unknown pair and learns about it. R-max finds a near-optimal policy
-  with high probability within a number of steps polynomial in the numbers of states and actions, $1/(1 - \gamma)$
-  and the accuracy <Cite id="brafman2002" />.
-- **Count-based bonuses.** Add $\beta/\sqrt{N(s, a)}$ to the reward, where $N(s, a)$ counts visits. The bonus is the
-  width of a <NoteLink to="confidence-intervals">confidence interval</NoteLink> on the mean reward, as in upper
-  confidence bounds. MBIE-EB plans in the learned model with this bonus and has the same kind of polynomial guarantee
-  <Cite id="strehl2008" />.
-
-## Pseudo-counts and intrinsic rewards
-
-In large state spaces each exact state is seen once, and counts are useless. Three approaches generalise them.
-
-**Pseudo-counts.** Let $\rho_n(s)$ be the probability a density model trained on $n$ states assigns to $s$, and
-$\rho'_n(s)$ the probability after one more update on $s$. If the model behaved like an empirical frequency with a
-pseudo-count $\hat N$ out of a pseudo-total $\hat n$, then $\rho = \hat N/\hat n$ and
-$\rho' = (\hat N + 1)/(\hat n + 1)$. Solving the two equations gives
+Consider a chain of $N$ states. From each state, action "right" moves one state right and action "left" returns to the
+start. Only the right end pays a reward. Let a behaviour move right with probability $p$ in every state, and let $E_k$
+be the expected number of steps to reach the end from the $k$-th state, with $E_N = 0$. One step either advances or
+resets, so
 
 $$
-\hat N(s) = \frac{\rho_n(s)\,(1 - \rho'_n(s))}{\rho'_n(s) - \rho_n(s)}.
+E_k = 1 + p\,E_{k+1} + (1 - p)\,E_0, \qquad k = 0, \dots, N - 1.
 $$
 
-A state the model has learned well barely changes its probability after one more update, so $\hat N$ is large. A
-novel state changes it a lot, so $\hat N$ is small. The bonus $\beta/\sqrt{\hat N + 0.01}$ then generalises
-count-based exploration to images. It made progress on Montezuma's Revenge, an Atari game whose first reward requires
-a long sequence of precise moves <Cite id="bellemare2016" />.
+Unrolling from $k = 0$ gives $E_0 = (1 + p + \dots + p^{N-1}) + p^N E_N + (1 - p^N)E_0$, so
 
-**Prediction-error curiosity.** Train a model to predict something about the next state, and pay the agent its
-prediction error. The intrinsic curiosity module predicts learned features of $s'$ from $s$ and $a$
-<Cite id="pathak2017" />. **Random network distillation** trains a network to match the outputs of a fixed, randomly
-initialised network on visited states; the error is small on familiar states and large on novel ones
-<Cite id="burda2019" />.
+$$
+E_0 = \frac{1 + p + \dots + p^{N-1}}{p^N} = \frac{p^{-N} - 1}{1 - p}.
+$$
 
-A random-network target is deterministic, which avoids the **noisy-TV problem**: a predictor of genuinely random
-observations, such as a television showing static, never stops being surprised, and a curious agent watches it for
-ever.
+A uniformly random agent has $p = 1/2$ and needs $2^{N+1} - 2$ steps on average: 2,046 for $N = 10$ and about two
+million for $N = 20$. Every value is zero until the reward is first seen, so $\varepsilon$-greedy on zero-initialised
+values behaves like the random agent. Worse, if resting at the start pays a small reward, the greedy action becomes
+"left", and $\varepsilon$-greedy moves right only with probability $p = \varepsilon/2$. With $\varepsilon = 0.1$ and
+$N = 10$ that is about $10^{13}$ steps. An agent that goes right on purpose needs $N$.
 
-## Posterior sampling
+<DepthCost />
 
-Thompson sampling extends to MDPs. Sample a plausible MDP, or a plausible $Q$-function, from a posterior; act greedily
-with respect to the sample for a whole episode. Committing to one sample for many steps gives deep exploration, because
-a sample that is optimistic about a distant region makes the agent go there directly. Bootstrapped <Gloss name="dqn" />
-approximates the posterior with an ensemble of Q-network heads trained on <NoteLink to="bootstrap">bootstrap</NoteLink>
-resamples of the data, and follows one randomly chosen head per episode <Cite id="osband2016" />.
+The cost of dithering grows exponentially with the depth of the reward. Directed methods make the agent travel toward
+what it does not know, and their cost grows polynomially.
+
+## Directed exploration
+
+Three families direct exploration with a principled measure of what the agent does not know. Each has its own note.
+
+**Optimism.** Treat what is unknown as good, then plan. An optimistic agent goes where it is uncertain because it
+expects reward there, and either finds reward or learns that the region is poor. R-max sends every rarely tried pair to
+an imaginary state that pays the largest reward <Cite id="brafman2002" />; UCRL2 and UCB-VI plan with confidence bonuses
+and have regret that grows like $\sqrt T$ in the number of steps, the rate of the lower bound
+<Cite id="jaksch2010" /> <Cite id="azar2017" />. Initialising $Q$-values at their largest possible value is the
+simplest optimistic method <Cite id="sutton2018" />. See
+<NoteLink to="optimistic-exploration-in-markov-decision-processes">optimistic exploration in MDPs</NoteLink>.
+
+**Count bonuses and intrinsic rewards.** Add a reward for novelty, $\beta/\sqrt{N(s)}$ for a state visited $N(s)$ times,
+and let an ordinary learner maximise it together with the task reward. Pseudo-counts from density models
+<Cite id="bellemare2016" /> and prediction errors such as random network distillation <Cite id="burda2019" /> carry
+the idea to images, where exact counts are useless. See
+<NoteLink to="count-based-exploration-and-intrinsic-motivation">count-based exploration and intrinsic
+motivation</NoteLink>.
+
+**Posterior sampling.** Sample a plausible MDP, or a plausible $Q$-function, from a posterior and act greedily with
+respect to the sample for a whole episode <Cite id="osband2013" />. A sample that is optimistic about a distant region
+makes the agent go there directly; committing to it for many steps gives **deep exploration**. Bootstrapped
+<Gloss name="dqn" /> approximates the posterior with an ensemble of heads <Cite id="osband2016" />, and randomised value
+functions perturb the regression targets <Cite id="osband2019" />. See
+<NoteLink to="posterior-sampling-for-reinforcement-learning">posterior sampling for reinforcement learning</NoteLink>.
+
+Other methods change how the agent dithers rather than replacing dithering.
+<NoteLink to="deep-q-network-improvements">Noisy networks</NoteLink> learn the scale of perturbations of the network's
+weights, which makes the noise state-dependent <Cite id="fortunato2018" />.
+<NoteLink to="soft-actor-critic">Maximum-entropy methods</NoteLink> reward the entropy of the policy, so the agent keeps
+acting randomly where actions have similar values. <NoteLink to="hierarchical-reinforcement-learning">Hierarchical
+methods</NoteLink> explore in a space of temporally extended options, so one random choice moves the agent far.
+Go-Explore stores the states it has reached and returns to them before exploring further <Cite id="ecoffet2021" />.
+
+## Measuring exploration
+
+Two criteria compare exploration methods. **Regret** sums, over episodes, the gap between the optimal expected return
+and the return of the policy the agent used; good methods have regret that grows like $\sqrt T$ in the number of steps
+$T$, and dithering can have regret linear in $T$ for an exponentially long time. **Sample complexity** counts the steps
+on which the agent acts more than $\epsilon$ below optimal; methods with a polynomial bound are called PAC-MDP
+<Cite id="brafman2002" />. Both criteria are defined for tabular MDPs. In deep <Gloss name="rl" />, exploration is
+compared on hard-exploration benchmarks such as Montezuma's Revenge, where the first reward needs a long sequence of
+precise moves <Cite id="bellemare2016" />.
 
 ## Worked example
 
-**Count bonus.** With $\beta = 0.1$, a pair tried 4 times earns a bonus $0.1/\sqrt 4 = 0.05$, and one tried 100 times
+**Dithering on a chain.** With $N = 5$ and uniformly random actions, $E_0 = (2^5 - 1)/(1 - 1/2) = 62$ steps. With
+$\varepsilon = 0.1$ and a greedy action "left", $p = 0.05$ and $E_0 = (0.05^{-5} - 1)/0.95 \approx 3.4 \times 10^6$
+steps. The directed agent needs 5.
+
+**A count bonus.** With $\beta = 0.1$, a pair tried 4 times earns a bonus $0.1/\sqrt 4 = 0.05$, and one tried 100 times
 earns $0.01$. The bonus fades as $1/\sqrt{N}$, as fast as the <NoteLink to="standard-error">standard error</NoteLink> of
 a mean reward.
 
-**Pseudo-count.** A density model assigns a frame probability $\rho = 0.01$; after one update on it, $\rho' = 0.0102$.
-Then $\hat N = 0.01 \cdot 0.9898/0.0002 = 49.5$: the model treats the frame as seen about 50 times out of about 4,950
-frames.
-
 ## Pitfalls
 
-- **Bonuses change the objective.** An agent maximising reward plus bonus is not maximising reward. The bonus must
-  decay, or be removed at evaluation.
+- **Exploration changes the objective.** Bonuses and optimism make the agent maximise something other than the task
+  reward. The extra term must decay, or be removed at evaluation.
 - **Detachment.** An agent can leave a promising frontier, forget how to return to it, and have exhausted the bonus on
   the way.
-- **Stochastic distractions.** Prediction-error rewards are attracted to unpredictable noise; see the noisy-TV problem
-  above.
+- **Stochastic distractions.** Prediction-error rewards are attracted to unpredictable noise, the noisy-TV problem.
+- **Scale.** The guarantees of directed methods hold for tables. With function approximation, novelty estimates and
+  posteriors are approximate, and the methods can fail where their tabular versions would not.

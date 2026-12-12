@@ -3,13 +3,13 @@ title: Reinforcement learning from human feedback
 kind: concept
 summary: 'RLHF learns a reward $r_\phi$ from pairwise human preferences with the Bradley–Terry model $P(y_w \succ y_l) = \sigma(r(y_w) - r(y_l))$, then maximises it with PPO under a KL penalty to a reference policy. DPO solves that KL-regularised problem in closed form and fits the policy directly.'
 tags: [reinforcement-learning, policy-methods, alignment, language-models, preference-learning, worked-example]
-aliases: [preference-based reinforcement learning, reward learning from preferences, KL-regularised policy optimisation, reward overoptimisation, reward hacking]
-requires: [trust-region-and-proximal-policy-optimisation, kullback-leibler-divergence, logistic-regression]
+aliases: [KL-regularised policy optimisation]
+requires: [proximal-policy-optimisation, kullback-leibler-divergence, logistic-regression]
 partOf: [reinforcement-learning]
-related: [instruction-tuning-and-alignment, gumbel-max-trick, ranking-losses]
-references: [christiano2017, ziegler2019, stiennon2020, ouyang2022, rafailov2023, bradley1952]
+related: [reward-models, direct-preference-optimisation, group-relative-policy-optimisation, reinforcement-learning-with-verifiable-rewards, preference-based-reinforcement-learning, reward-design-and-shaping, instruction-tuning-and-alignment, constrained-reinforcement-learning]
+references: [christiano2017, ziegler2019, stiennon2020, ouyang2022, rafailov2023, bradley1952, gao2023overoptimisation, shao2024grpo]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-05
 ---
 
 import { RlhfDiagram } from './RlhfDiagram'
@@ -34,7 +34,7 @@ are therefore cheaper and more consistent than ratings. Christiano et al. used t
 agents tasks, such as a backflip, from under an hour of human time, by querying people on short clips where the reward
 model was most uncertain <Cite id="christiano2017" />. Applied to <Gloss name="language-model">language models</Gloss>,
 with $x$ a prompt and $y$ a response, the same recipe produced InstructGPT <Cite id="ouyang2022" />. The language-model
-side of the pipeline, including supervised fine-tuning, is in
+side of the pipeline, including <Gloss name="sft">supervised fine-tuning</Gloss>, is in
 <NoteLink to="instruction-tuning-and-alignment">instruction tuning and alignment</NoteLink>. This note covers the
 <Gloss name="rl">reinforcement-learning</Gloss> side.
 
@@ -42,9 +42,9 @@ side of the pipeline, including supervised fine-tuning, is in
 
 ## Reward models from preferences
 
-**The Bradley–Terry model.** Suppose a rater's judgement of response $y$ is a latent utility
-$u(y) = r(x, y) + \epsilon_y$, where $r$ is the true reward and the noise terms $\epsilon_y$ are independent standard
-Gumbel variables. The rater prefers the response with the larger utility. By the
+**The <Gloss name="bradley-terry">Bradley–Terry model</Gloss>.** Suppose a rater's judgement of response $y$ is a latent
+utility $u(y) = r(x, y) + \epsilon_y$, where $r$ is the true reward and the noise terms $\epsilon_y$ are independent
+standard Gumbel variables. The rater prefers the response with the larger utility. By the
 <NoteLink to="gumbel-max-trick">Gumbel-max trick</NoteLink>, the index of the largest of $r_i + \epsilon_i$ is
 distributed as $\operatorname{softmax}(r)$. For two responses this gives
 
@@ -65,15 +65,18 @@ $$
 
 which is <NoteLink to="logistic-regression">logistic regression</NoteLink> on the difference of two network outputs.
 For language models, $r_\phi$ is usually the pretrained model with its output layer replaced by a scalar head
-<Cite id="stiennon2020" />.
+<Cite id="stiennon2020" />. Their data, architectures and evaluation are covered in
+<NoteLink to="reward-models">reward models</NoteLink>. Learning rewards from comparisons of robot or game behaviour is
+<NoteLink to="preference-based-reinforcement-learning">preference-based reinforcement learning</NoteLink>.
 
 ## Policy optimisation with a KL penalty
 
 **Reward overoptimisation.** The reward model is accurate only near the responses it was trained on. A policy that
 maximises $r_\phi$ without restraint finds responses on which the model is wrong: text that scores highly but that
 people dislike. This is **reward overoptimisation**, an instance of Goodhart's law: past a point, true preference falls
-while the proxy reward keeps rising. The <Gloss name="kl" /> term keeps the policy near $\pi_{\text{ref}}$, the
-supervised model on whose outputs the preferences were collected <Cite id="stiennon2020" />.
+while the proxy reward keeps rising <Cite id="gao2023overoptimisation" />. The <Gloss name="kl" /> term keeps the policy
+near $\pi_{\text{ref}}$, the supervised model on whose outputs the preferences were collected
+<Cite id="stiennon2020" />.
 
 **As an RL problem.** A response is a sequence of tokens $y = (y_1, \dots, y_T)$, each an action in a state made of the
 prompt and the tokens so far. The KL divergence of sequence distributions is the expected sum of per-token
@@ -84,8 +87,9 @@ R_t = -\beta\log\frac{\pi_{\thetavec}(y_t \mid x, y_{<t})}{\pi_{\text{ref}}(y_t 
 $$
 
 a KL penalty at every token and the reward model's score at the last <Cite id="ziegler2019" />. PPO optimises it, with a
-value head on the policy network estimating the return for <NoteLink to="actor-critic">GAE</NoteLink> advantages, and
-clipped updates as in <NoteLink to="trust-region-and-proximal-policy-optimisation">PPO</NoteLink>. The episode is one
+value head on the policy network estimating the return for
+<NoteLink to="generalised-advantage-estimation">GAE</NoteLink> advantages, and
+clipped updates as in <NoteLink to="proximal-policy-optimisation">PPO</NoteLink>. The episode is one
 response, the horizon is its length, and $\gamma = 1$.
 
 ## The optimal policy in closed form
@@ -104,31 +108,25 @@ The KL divergence is non-negative and zero only at $\pi = \pi^*$, so $\pi^*$ is 
 policy reweights the reference by the exponentiated reward. $\beta$ sets the trade-off: small $\beta$ concentrates on
 the highest-reward responses, large $\beta$ stays near $\pi_{\text{ref}}$.
 
-## Direct preference optimisation
+## Direct preference optimisation and other optimisers
 
-The closed form can be inverted: any policy $\pi$ is optimal for the reward
-$r(x, y) = \beta\log(\pi(y \mid x)/\pi_{\text{ref}}(y \mid x)) + \beta\log Z(x)$. Substituting this into the
-Bradley–Terry likelihood, the intractable $\beta\log Z(x)$ appears in both rewards and cancels in their difference:
+**Direct preference optimisation.** The closed form can be inverted: a policy $\pi$ is optimal for the reward
+$r(x, y) = \beta\log(\pi(y \mid x)/\pi_{\text{ref}}(y \mid x)) + \beta\log Z(x)$. Substituted into the Bradley–Terry
+likelihood, the intractable $\beta\log Z(x)$ cancels in the difference of two rewards, which leaves a logistic loss on
+preference pairs in terms of the policy's own log-ratios. <NoteLink to="direct-preference-optimisation">Direct
+preference optimisation</NoteLink> (<Gloss name="dpo" />) minimises that loss on a fixed dataset, with no reward
+network, no sampling and no <Gloss name="value-function">value function</Gloss> <Cite id="rafailov2023" />. It solves
+the same KL-regularised problem offline. PPO-based RLHF instead samples fresh responses from the current policy and
+scores them with the reward model, which lets it improve on responses outside the preference data.
 
-$$
-P(y_w \succ y_l \mid x) = \sigma\paren{\beta\log\frac{\pi(y_w \mid x)}{\pi_{\text{ref}}(y_w \mid x)} - \beta\log\frac{\pi(y_l \mid x)}{\pi_{\text{ref}}(y_l \mid x)}}.
-$$
-
-**Direct preference optimisation** (DPO) fits the policy by maximising this likelihood, with the loss
-
-$$
-L_{\text{DPO}}(\thetavec) = -\expect\brack{\log\sigma\paren{\beta\log\frac{\pi_{\thetavec}(y_w \mid x)}{\pi_{\text{ref}}(y_w \mid x)} - \beta\log\frac{\pi_{\thetavec}(y_l \mid x)}{\pi_{\text{ref}}(y_l \mid x)}}}
-$$
-
-<Cite id="rafailov2023" />. The policy is its own reward model. DPO needs no separate reward network, no sampling from
-the policy during training and no <Gloss name="value-function">value function</Gloss>; it is a classification loss on
-the preference data. Its <NoteLink to="gradient">gradient</NoteLink> raises the log-probability of $y_w$ and lowers that
-of $y_l$, weighted by $\sigma$ of the implied reward margin in the wrong direction, so pairs the policy already ranks
-correctly contribute little.
-
-**Trade-off.** <Gloss name="dpo" /> optimises on a fixed dataset, so it is an offline method. PPO-based RLHF samples
-fresh responses from the current policy and scores them with the reward model, which lets it explore responses not in
-the data and lets the reward model generalise to them. Which is better depends on the task and the data.
+**Policy optimisation in practice.** The RL step of language-model fine-tuning no longer always uses PPO with a learned
+critic. <NoteLink to="group-relative-policy-optimisation">Group relative policy optimisation</NoteLink> samples several
+responses per prompt and uses each response's reward, standardised within its group, as the advantage, which removes the
+value network <Cite id="shao2024grpo" />. When the reward is a programmatic check, such as a unit test or the final
+answer of a maths problem, the reward model disappears as well:
+<NoteLink to="reinforcement-learning-with-verifiable-rewards">reinforcement learning with verifiable rewards</NoteLink>
+optimises the same KL-regularised objective against that check. The KL penalty to a reference policy remains in all of
+these.
 
 ## Worked example
 
@@ -136,16 +134,25 @@ the data and lets the reward model generalise to them. Which is better depends o
 that the preferred one wins is $\sigma(0.8) = 0.690$, and the loss for this pair is $-\log 0.690 = 0.371$. Training
 pushes the margin up.
 
-**DPO.** With $\beta = 0.1$, the policy has raised the log-probability of $y_w$ by 1.5 nats relative to the reference
-and lowered that of $y_l$ by 0.5 nats. The implied reward margin is $0.1\,(1.5 - (-0.5)) = 0.2$, the modelled
-preference probability is $\sigma(0.2) = 0.550$ and the loss is $0.598$. The gradient weight $\sigma(-0.2) = 0.450$ is
-still large: this pair keeps pushing until the margin grows.
+**The optimal policy.** A prompt has three responses with reference probabilities $\pi_{\text{ref}} = (0.5, 0.3, 0.2)$
+and rewards $r = (0, 1, 2)$. Under the reference policy the expected reward is $0.3 + 0.4 = 0.7$.
+
+- With $\beta = 1$, the weights $\pi_{\text{ref}}(y)e^{r(y)/\beta}$ are $(0.5, 0.815, 1.478)$, their sum is $Z = 2.793$,
+  and $\pi^* = (0.179, 0.292, 0.529)$. The expected reward rises to $1.350$ at a KL cost of
+  $\KL(\pi^* \,\|\, \pi_{\text{ref}}) = 0.323$. The objective $1.350 - 0.323 = 1.027$ equals $\beta\log Z$, as the
+  derivation says.
+- With $\beta = 0.5$, $\pi^* = (0.037, 0.163, 0.801)$: expected reward $1.764$, KL divergence $0.915$.
+- With $\beta = 2$, $\pi^* = (0.325, 0.322, 0.353)$: expected reward $1.028$, KL divergence $0.084$.
+
+Halving $\beta$ moves most of the probability to the best response and nearly triples the KL divergence spent. Every
+response keeps some probability, because the reference gives every response some.
 
 ## Pitfalls
 
 - **Reward hacking.** Policies exploit reward-model errors, for example by producing longer responses when raters
   tended to prefer longer ones. Monitor the KL divergence and evaluate with held-out human judgements, not the reward
-  model.
+  model. The general problem of proxy rewards is covered in
+  <NoteLink to="reward-design-and-shaping">reward design and shaping</NoteLink>.
 - **Rater disagreement.** Bradley–Terry assumes one latent reward. Preferences that differ systematically between
   raters are averaged into a reward nobody holds.
 - **Choosing $\beta$.** Too small overoptimises; too large learns nothing. The KL budget actually spent is a more

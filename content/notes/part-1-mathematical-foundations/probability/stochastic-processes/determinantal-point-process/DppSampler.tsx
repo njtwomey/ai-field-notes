@@ -1,51 +1,82 @@
-import { useState } from 'react'
+import { useCallback, useEffect, useMemo } from 'react'
+import { cartesian, heatmap, type Layer, points, polygons } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  Bars,
-  choice,
-  Figure,
-  float,
-  formatNumber,
-  Handle,
-  int,
+  DraggablePoints,
+  FigureFrame,
+  inBox,
+  NumberField,
   Player,
-  Plot,
-  Points,
-  Raster,
-  Readout,
-  setting,
-  slider,
-  useAxis,
-  useComputed,
-  useFigureState,
-} from 'aifn-render'
-import { eigh, inverse } from 'aifn-compute/numerics/linalg'
-import { tensor, toArray, toFlat } from 'aifn-compute/foundation/tensor'
-import { stream, uniform } from 'aifn-compute/foundation/random'
+  ResponsiveChart,
+  Select,
+  Toggle,
+  useParams,
+  usePlayback,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import palette from '@design/palette.json'
+import { gram, rbfKernel } from 'omai-engine/kernels'
+import { eigh } from 'omai-engine/numerics/linalg'
+import { Generator, keyFromPath } from 'omai-engine/random'
+import { marginalKernel } from 'omai-engine/stochastic'
+import { item, toArray, toFlat } from 'omai-engine/tensor'
 
 const G = 12
 const N = G * G
 const AXIS = Array.from({ length: G }, (_, k) => k / (G - 1))
 const PX = Array.from({ length: N }, (_, i) => AXIS[i % G])
 const PY = Array.from({ length: N }, (_, i) => AXIS[Math.floor(i / G)])
+const POINTS = PX.map((x, i) => [x, PY[i]])
 const SHOWN = 48
 const BAR_X = Array.from({ length: SHOWN }, (_, k) => k + 1)
+
+type Mode = 'sample' | 'rows' | 'sequential' | 'map'
+const MODES: { value: Mode; label: string }[] = [
+  { value: 'sample', label: 'sample: spectral, basis elimination' },
+  { value: 'rows', label: 'sample: spectral, row Gram–Schmidt' },
+  { value: 'sequential', label: 'sample: sequential, no eigendecomposition' },
+  { value: 'map', label: 'most likely set (greedy MAP)' },
+]
+const snap = (v: number) => Number((Math.round(v / 0.01) * 0.01).toFixed(2))
+
+/**
+ * Bars of heights ys at the integers xs, 0.8 wide, as one rectangle each under a shared name (so the legend toggles
+ * them together); heights may be negative. Null when there are no bars, since an empty layer has nothing to draw.
+ */
+function barLayer(xs: readonly number[], ys: readonly number[], name: string, colour: string): Layer | null {
+  if (xs.length === 0) return null
+  return polygons(
+    xs.map((x, i) => ({
+      name,
+      colour,
+      opacity: 0.85,
+      edges: false,
+      points: [
+        [x - 0.4, 0],
+        [x + 0.4, 0],
+        [x + 0.4, ys[i]],
+        [x - 0.4, ys[i]],
+      ] as [number, number][],
+    })),
+  )
+}
 
 type Kernel = { L: number[][]; lambda: number[]; V: number[][] }
 
 /** L_ij = α q_i q_j exp(−‖x_i − x_j‖² / 2σ²), with quality q_i either 1 or a bump centred at (cx, cy). */
 function kernel(sigma: number, alpha: number, hill: boolean, cx: number, cy: number): Kernel {
   const q = PX.map((x, i) => (hill ? 0.25 + 1.5 * Math.exp(-((x - cx) ** 2 + (PY[i] - cy) ** 2) / (2 * 0.2 ** 2)) : 1))
-  const L = Array.from({ length: N }, (_, i) =>
-    Array.from(
-      { length: N },
-      (_, j) => alpha * q[i] * q[j] * Math.exp(-((PX[i] - PX[j]) ** 2 + (PY[i] - PY[j]) ** 2) / (2 * sigma * sigma)),
-    ),
-  )
-  const { values, vectors } = eigh(tensor(L))
-  const lambda = toFlat(values).map((v) => Math.max(0, v))
-  const rows = toArray(vectors) as number[][]
-  // Columns of the eigenvector matrix, one array per eigenvector.
-  const V = lambda.map((_, n) => rows.map((row) => row[n]))
+  const similarity = toArray(gram(rbfKernel({ lengthScale: sigma }), POINTS)) as number[][]
+  const L = similarity.map((row, i) => row.map((s, j) => alpha * q[i] * q[j] * s))
+  const { eigenvalues, eigenvectors } = eigh(L)
+  // omai's eigh is ascending: reverse it so that the largest eigenvalue comes first.
+  const lambda = toFlat(eigenvalues)
+    .map((v) => Math.max(0, v))
+    .reverse()
+  const rows = toArray(eigenvectors) as number[][]
+  // Columns of the eigenvector matrix, one array per eigenvector, in the same (descending) order.
+  const V = lambda.map((_, n) => rows.map((row) => row[N - 1 - n]))
   return { L, lambda, V }
 }
 
@@ -80,12 +111,14 @@ function sampleTrace(
   seed: number,
   phase2: 'basis' | 'rows',
 ): { frames: Frame[]; kept: boolean[]; marginal: number[] } {
-  const r = stream(seed)
+  // Both phase-2 variants take the same draws in the same order: one per eigenvector, then one per pick.
+  const r = new Generator(keyFromPath(0, seed))
   const { lambda, V } = k
   const marginal = Array.from({ length: N }, (_, i) =>
     lambda.reduce((s, l, n) => s + (l / (l + 1)) * V[n][i] * V[n][i], 0),
   )
-  const kept = lambda.map((l) => uniform(r) < l / (l + 1))
+  const keep = toFlat(r.uniform([lambda.length]))
+  const kept = lambda.map((l, n) => keep[n] < l / (l + 1))
   const frames: Frame[] = [{ field: toGrid(marginal), picks: [], label: 'P(i ∈ Y)' }]
   const picks: number[] = []
   const label = 'P(next = i)'
@@ -99,7 +132,7 @@ function sampleTrace(
     const next = () => residual.map((v) => Math.max(0, v) / (size - picks.length))
     if (size) frames.push({ field: toGrid(next()), picks: [], label })
     while (picks.length < size) {
-      const i = draw(next(), uniform(r))
+      const i = draw(next(), item(r.uniform([])))
       picks.push(i)
       const e = [...rows[i]]
       for (const d of done) {
@@ -123,7 +156,7 @@ function sampleTrace(
   }
   if (basis.length) frames.push({ field: toGrid(next()), picks: [], label })
   while (basis.length) {
-    const i = draw(next(), uniform(r))
+    const i = draw(next(), item(r.uniform([])))
     picks.push(i)
     // Eliminate e_i: use the vector with the largest i-th entry to zero the others' i-th entries, then drop it.
     let j = 0
@@ -158,10 +191,10 @@ function sampleTrace(
  * outcome by one step of an LU factorisation whose pivot is A_jj if j joined and A_jj − 1 if it did not.
  */
 function sequentialTrace(k: Kernel, seed: number): { frames: Frame[]; visits: { p: number; joined: boolean }[] } {
-  const r = stream(seed)
-  // K = I − (L + I)⁻¹: one inverse, no eigendecomposition.
-  const inv = toArray(inverse(tensor(k.L.map((row, i) => row.map((v, j) => v + (i === j ? 1 : 0)))))) as number[][]
-  const A = inv.map((row, i) => row.map((v, j) => (i === j ? 1 : 0) - v))
+  // One uniform per visit, in visiting order.
+  const us = toFlat(new Generator(keyFromPath(0, seed)).uniform([N]))
+  // The marginal kernel K = I − (L + I)⁻¹: one inverse, no eigendecomposition.
+  const A = toArray(marginalKernel(k.L)) as number[][]
   const picks: number[] = []
   const visits: { p: number; joined: boolean }[] = []
   const label = 'P(i ∈ Y | so far)'
@@ -169,7 +202,7 @@ function sequentialTrace(k: Kernel, seed: number): { frames: Frame[]; visits: { 
   const frames: Frame[] = [{ field: toGrid(field(0)), picks: [], label }]
   for (let j = 0; j < N; j++) {
     const p = Math.min(1, Math.max(0, A[j][j]))
-    const joined = uniform(r) < p
+    const joined = us[j] < p
     visits.push({ p, joined })
     if (joined) picks.push(j)
     const pivot = joined ? A[j][j] : A[j][j] - 1
@@ -217,189 +250,257 @@ function mapTrace(k: Kernel, budget: number): { frames: Frame[]; gains: number[]
 }
 
 export function DppSampler() {
-  const state = useFigureState({
-    mode: choice(
-      [
-        { value: 'sample', label: 'sample: spectral, basis elimination' },
-        { value: 'rows', label: 'sample: spectral, row Gram–Schmidt' },
-        { value: 'sequential', label: 'sample: sequential, no eigendecomposition' },
-        { value: 'map', label: 'most likely set (greedy MAP)' },
-      ],
-      'sample',
-      { label: 'algorithm' },
-    ),
-    sigma: float(0.12, {
-      min: 0.04,
-      max: 0.4,
-      step: 0.01,
-      label: 'similarity length σ',
-      suggestions: [0.06, 0.12, 0.25],
-    }),
-    alpha: float(0.5, { min: 0.05, max: 50, label: 'kernel scale α', suggestions: [0.3, 1, 5, 20] }),
-    hill: setting(false, 'quality hill'),
-    cx: slider(0, 1, 0.3, { step: 0.01, onChart: true }),
-    cy: slider(0, 1, 0.65, { step: 0.01, onChart: true }),
-    seed: int(1, { min: 1, max: 9999, label: 'seed' }),
-    compare: setting(false, 'compare with independent points'),
+  const tk = useTokens()
+  const { values: state, set } = useParams({
+    mode: 'sample' as Mode,
+    sigma: 0.12,
+    alpha: 0.5,
+    hill: false as boolean,
+    cx: 0.3,
+    cy: 0.65,
+    seed: 1,
+    compare: false as boolean,
   })
   const { mode, sigma, alpha, hill, cx, cy, seed } = state
 
-  const k = useComputed(() => kernel(sigma, alpha, hill, cx, cy), [sigma, alpha, hill, cx, cy])
-  const run = useComputed(() => {
-    const kk = k.value
+  const k = useMemo(() => kernel(sigma, alpha, hill, cx, cy), [sigma, alpha, hill, cx, cy])
+  const run = useMemo(() => {
     return mode === 'map'
       ? {
-          ...mapTrace(kk, Math.max(1, Math.round(kk.lambda.reduce((t, l) => t + l / (l + 1), 0)))),
+          ...mapTrace(k, Math.max(1, Math.round(k.lambda.reduce((t, l) => t + l / (l + 1), 0)))),
           kind: 'map' as const,
         }
       : mode === 'sequential'
-        ? { ...sequentialTrace(kk, seed), kind: 'sequential' as const }
-        : { ...sampleTrace(kk, seed, mode === 'rows' ? 'rows' : 'basis'), kind: 'sample' as const }
-  }, [k.value, mode, seed])
-  const { frames } = run.value
+        ? { ...sequentialTrace(k, seed), kind: 'sequential' as const }
+        : { ...sampleTrace(k, seed, mode === 'rows' ? 'rows' : 'basis'), kind: 'sample' as const }
+  }, [k, mode, seed])
+  const { frames } = run
 
+  // A new trace opens at step 0.
+  const playback = usePlayback(frames.length, { fps: 60 })
+  const { reset } = playback
   const key = `${mode}|${sigma}|${alpha}|${hill}|${cx}|${cy}|${seed}`
-  const [pos, setPos] = useState({ key, step: 0 })
-  const step = pos.key === key ? Math.min(pos.step, frames.length - 1) : 0
+  useEffect(() => reset(), [key, reset])
+  const step = Math.min(playback.frame, frames.length - 1)
   const frame = frames[step]
 
-  const lambda = k.value.lambda
+  const lambda = k.lambda
   const expected = lambda.reduce((s, l) => s + l / (l + 1), 0)
   const inclusion = lambda.slice(0, SHOWN).map((l) => l / (l + 1))
-  const kept = run.value.kind === 'sample' ? run.value.kept : null
+  const kept = run.kind === 'sample' ? run.kept : null
   const keptX = kept && step >= 1 ? BAR_X.filter((_, n) => kept[n]) : []
   const keptY = kept && step >= 1 ? inclusion.filter((_, n) => kept[n]) : []
 
-  const indep = (() => {
-    if (!state.compare || run.value.kind !== 'sample') return { x: [] as number[], y: [] as number[] }
-    const r = stream(seed + 7919)
-    const m = run.value.marginal
-    const idx = m.map((p, i) => (uniform(r) < p ? i : -1)).filter((i) => i >= 0)
+  const indep = useMemo(() => {
+    if (!state.compare || run.kind !== 'sample') return { x: [] as number[], y: [] as number[] }
+    const us = toFlat(new Generator(keyFromPath(0, seed + 7919)).uniform([N]))
+    const m = run.marginal
+    const idx = m.map((p, i) => (us[i] < p ? i : -1)).filter((i) => i >= 0)
     return { x: idx.map((i) => PX[i]), y: idx.map((i) => PY[i]) }
-  })()
+  }, [state.compare, run, seed])
 
   // Anchor the colour scale at zero, so a near-uniform field reads as a level rather than as empty.
   const fieldMax = Math.max(1e-9, ...frame.field.flat().filter(Number.isFinite))
-  const fieldRange: [number, number] = [0, fieldMax]
   const last = frame.picks.at(-1)
-  const px = frame.picks.map((i) => PX[i])
-  const py = frame.picks.map((i) => PY[i])
-  const logdet =
-    run.value.kind === 'map' ? run.value.gains.slice(0, frame.picks.length).reduce((s, g) => s + Math.log(g), 0) : NaN
+  const logdet = run.kind === 'map' ? run.gains.slice(0, frame.picks.length).reduce((s, g) => s + Math.log(g), 0) : NaN
 
-  const gx = useAxis({ label: 'x₁', range: [-0.05, 1.05] })
-  const gy = useAxis({ label: 'x₂', range: [-0.05, 1.05], equal: gx })
-  const bx = useAxis({ label: 'eigenvector n (largest λ first)', range: [0, SHOWN + 1], integer: true })
-  const by = useAxis({ label: 'λₙ / (λₙ + 1)', range: [0, 1] })
-  const mx = useAxis({ label: 'pick', range: [0, undefined], integer: true })
-  const my = useAxis({ label: 'log gain, log d²' })
-  const vx = useAxis({ label: 'visit (row by row)', range: [0, N + 1], integer: true })
-  const vy = useAxis({ label: 'probability at the visit', range: [0, 1] })
-  const ix = useAxis({ label: 'x₁', range: [-0.05, 1.05] })
-  const iy = useAxis({ label: 'x₂', range: [-0.05, 1.05], equal: ix })
-
-  const total = frames.length - 1
-  const phase =
-    run.value.kind === 'map'
-      ? step === 0
+  const phaseOf = (s: number): string =>
+    run.kind === 'map'
+      ? s === 0
         ? 'gains before any pick'
-        : `pick ${step}: largest gain`
-      : run.value.kind === 'sequential'
-        ? step === 0
+        : `pick ${s}: largest gain`
+      : run.kind === 'sequential'
+        ? s === 0
           ? 'before any visit'
-          : `visited ${step} of ${N}: ${run.value.visits[step - 1].joined ? 'joined' : 'left out'}`
-        : step === 0
+          : `visited ${s} of ${N}: ${run.visits[s - 1].joined ? 'joined' : 'left out'}`
+        : s === 0
           ? 'the process: inclusion probabilities'
-          : step === 1
-            ? `phase 1: kept ${keptX.length} eigenvectors`
-            : `phase 2: pick ${step - 1} of ${total - 1}`
+          : s === 1
+            ? `phase 1: kept ${run.kept.filter(Boolean).length} eigenvectors`
+            : `phase 2: pick ${s - 1} of ${frames.length - 2}`
 
+  const buildGrid = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          heatmap(frame.field, {
+            x: AXIS,
+            y: AXIS,
+            smooth: 'cells',
+            ramp: palette.sequential,
+            range: [0, fieldMax],
+            label: frame.label,
+          }),
+          ...(frame.picks.length
+            ? [
+                points([
+                  {
+                    name: 'chosen',
+                    x: frame.picks.map((i) => PX[i]),
+                    y: frame.picks.map((i) => PY[i]),
+                    colour: tk.fg,
+                    size: 10,
+                  },
+                ]),
+              ]
+            : []),
+          ...(last !== undefined
+            ? [points([{ name: 'latest', x: [PX[last]], y: [PY[last]], colour: tk.tab1, size: 14 }])]
+            : []),
+        ],
+        {
+          figure: fig,
+          aspect: 'equal',
+          x: { label: 'x₁', limits: [-0.05, 1.05] },
+          y: { label: 'x₂', limits: [-0.05, 1.05] },
+        },
+      ),
+    [frame, fieldMax, last, tk],
+  )
+
+  const buildSide = useCallback(
+    (fig: Figure) => {
+      const drop = (ls: (Layer | null)[]) => ls.filter((l): l is Layer => l !== null)
+      if (run.kind === 'sample')
+        return cartesian(
+          drop([barLayer(BAR_X, inclusion, 'λ/(λ + 1)', tk.muted), barLayer(keptX, keptY, 'kept', tk.tab0)]),
+          {
+            figure: fig,
+            x: { label: 'eigenvector n (largest λ first)', limits: [0, SHOWN + 1] },
+            y: { label: 'λₙ / (λₙ + 1)', limits: [0, 1] },
+          },
+        )
+      if (run.kind === 'sequential') {
+        const seen = run.visits.slice(0, step)
+        return cartesian(
+          drop([
+            barLayer(
+              seen.flatMap((v, n) => (v.joined ? [] : [n + 1])),
+              seen.flatMap((v) => (v.joined ? [] : [v.p])),
+              'left out',
+              tk.muted,
+            ),
+            barLayer(
+              seen.flatMap((v, n) => (v.joined ? [n + 1] : [])),
+              seen.flatMap((v) => (v.joined ? [v.p] : [])),
+              'joined',
+              tk.tab0,
+            ),
+          ]),
+          {
+            figure: fig,
+            x: { label: 'visit (row by row)', limits: [0, N + 1] },
+            y: { label: 'probability at the visit', limits: [0, 1] },
+          },
+        )
+      }
+      const gains = run.gains.slice(0, frame.picks.length)
+      return cartesian(
+        drop([
+          barLayer(
+            gains.map((_, n) => n + 1),
+            gains.map((g) => Math.log(g)),
+            'log d² of each pick',
+            tk.tab0,
+          ),
+        ]),
+        {
+          figure: fig,
+          x: { label: 'pick', limits: [0, Math.max(run.gains.length, 1) + 1] },
+          y: { label: 'log gain, log d²' },
+        },
+      )
+    },
+    [run, inclusion, keptX, keptY, step, frame.picks.length, tk],
+  )
+
+  const buildIndependent = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        indep.x.length ? [points([{ name: 'independent', x: indep.x, y: indep.y, colour: tk.tab2, size: 8 }])] : [],
+        {
+          figure: fig,
+          aspect: 'equal',
+          x: { label: 'x₁', limits: [-0.05, 1.05] },
+          y: { label: 'x₂', limits: [-0.05, 1.05] },
+        },
+      ),
+    [indep, tk],
+  )
+
+  const comparing = state.compare && run.kind === 'sample'
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Sampling a determinantal point process, step by step"
-      defaultSize="L"
-      state={state}
+      playback={playback}
       caption={
-        run.value.kind === 'sample'
-          ? `A DPP over a 12 × 12 grid with a Gaussian similarity kernel. Step 0 colours each point by its inclusion probability. Step 1 is phase 1: each eigenvector of L is kept independently with probability λ/(λ + 1) (right, kept bars coloured), which fixes the sample size. Each later step picks one point with probability proportional to the colour, then projects away from it: the colour drains around every pick, so the next pick lands elsewhere. ${mode === 'rows' ? 'This version orthonormalises the picked points\u2019 rows of the eigenvector matrix instead of the kept vectors; switch between the two with the same seed and the samples are identical.' : 'The row Gram\u2013Schmidt version computes the same probabilities more cheaply; with the same seed it gives the same sample.'} Lengthen σ to widen the repulsion, raise α for larger samples, and switch on the quality hill (drag its centre) to trade quality against spread. Compare shows independent points with the same inclusion probabilities, which clump and leave gaps.`
-          : run.value.kind === 'sequential'
-            ? 'The sequential sampler needs no eigendecomposition. It visits the points row by row; the colour is each unvisited point\u2019s inclusion probability given what has been decided so far. The visited point joins with that probability (right: each visit\u2019s probability, coloured if it joined). Joining lowers the probabilities of similar points; being left out raises them. One LU-style update conditions the rest of the kernel on each outcome.'
+        run.kind === 'sample'
+          ? `A DPP over a 12 × 12 grid with a Gaussian similarity kernel. Step 0 colours each point by its inclusion probability. Step 1 is phase 1: each eigenvector of L is kept independently with probability λ/(λ + 1) (right, kept bars coloured), which fixes the sample size. Each later step picks one point with probability proportional to the colour, then projects away from it: the colour drains around every pick, so the next pick lands elsewhere. ${mode === 'rows' ? 'This version orthonormalises the picked points’ rows of the eigenvector matrix instead of the kept vectors; switch between the two with the same seed and the samples are identical.' : 'The row Gram–Schmidt version computes the same probabilities more cheaply; with the same seed it gives the same sample.'} Lengthen σ to widen the repulsion, raise α for larger samples, and switch on the quality hill (drag its centre) to trade quality against spread. Compare shows independent points with the same inclusion probabilities, which clump and leave gaps.`
+          : run.kind === 'sequential'
+            ? 'The sequential sampler needs no eigendecomposition. It visits the points row by row; the colour is each unvisited point’s inclusion probability given what has been decided so far. The visited point joins with that probability (right: each visit’s probability, coloured if it joined). Joining lowers the probabilities of similar points; being left out raises them. One LU-style update conditions the rest of the kernel on each outcome.'
             : 'Greedy MAP inference for the same kernel. The colour is the gain d_i², the factor by which adding point i multiplies det(L_S); it is the squared distance from the feature vector of point i to the span of those already chosen. Each step adds the largest gain, and the gains of nearby points collapse. The search stops after k picks, k the expected size of a sample, as diversified ranking fixes the length of a slate; a gain below 1 means the point lowers det(L_S) and would be skipped by an unconstrained MAP search.'
       }
       controls={
-        <Player
-          value={step}
-          onChange={(s) => setPos({ key, step: s })}
-          count={frames.length}
-          label="step"
-          format={() => phase}
-        />
-      }
-      readouts={
         <>
-          <Readout label="expected size Σ λ/(λ+1)" value={formatNumber(expected)} />
-          <Readout label="points chosen" value={String(frame.picks.length)} />
-          {run.value.kind === 'map' ? (
-            <Readout label="log det L_S" value={formatNumber(logdet)} />
-          ) : (
-            <Readout label="independent points" value={state.compare ? String(indep.x.length) : '—'} />
-          )}
+          <Select label="algorithm" value={state.mode} options={MODES} onChange={(v) => set({ mode: v })} />
+          <NumberField
+            label="similarity length σ"
+            value={state.sigma}
+            onChange={(v) => set({ sigma: v })}
+            min={0.04}
+            max={0.4}
+            step={0.01}
+            ladder={[0.06, 0.12, 0.25]}
+          />
+          <NumberField
+            label="kernel scale α"
+            value={state.alpha}
+            onChange={(v) => set({ alpha: v })}
+            min={0.05}
+            max={50}
+            ladder={[0.3, 1, 5, 20]}
+          />
+          <Toggle label="quality hill" value={state.hill} onChange={(v) => set({ hill: v })} />
+          <NumberField label="seed" value={state.seed} onChange={(v) => set({ seed: v })} min={1} max={9999} integer />
+          <Toggle label="compare with independent points" value={state.compare} onChange={(v) => set({ compare: v })} />
+          <div className="w-full">
+            <Player controller={playback} stamp={phaseOf} />
+          </div>
         </>
       }
+      readouts={[
+        { label: 'expected size Σ λ/(λ+1)', value: formatNumber(expected) },
+        { label: 'points chosen', value: String(frame.picks.length) },
+        run.kind === 'map'
+          ? { label: 'log det L_S', value: formatNumber(logdet) }
+          : { label: 'independent points', value: state.compare ? String(indep.x.length) : '—' },
+      ]}
     >
       <div className="grid gap-4 md:grid-cols-[2fr_1fr]">
-        <Plot x={gx} y={gy} height={440}>
-          <Raster
-            x={AXIS}
-            y={AXIS}
-            z={frame.field}
-            scale="sequential"
-            range={fieldRange}
-            valueLabel={frame.label}
-            stale={run.stale}
-          />
-          <Points name="chosen" x={px} y={py} emphasis size={10} />
-          {last !== undefined && <Points name="latest" x={[PX[last]]} y={[PY[last]]} slot={1} size={14} />}
-          {hill && <Handle {...state.handle(['cx', 'cy'], { label: 'quality peak' })} />}
-        </Plot>
+        <ResponsiveChart
+          square
+          build={buildGrid}
+          overlay={
+            hill ? (
+              <DraggablePoints
+                points={[[cx, cy]]}
+                labels={['quality peak']}
+                constrain={inBox([0, 1], [0, 1])}
+                onChange={(pts) => {
+                  const p = pts[0]
+                  if (p) set({ cx: snap(p[0]), cy: snap(p[1]) })
+                }}
+              />
+            ) : undefined
+          }
+        />
         <div className="grid gap-4">
-          {run.value.kind === 'sample' ? (
-            <Plot x={bx} y={by} height={state.compare ? 210 : 440}>
-              <Bars name="λ/(λ + 1)" x={BAR_X} y={inclusion} muted />
-              <Bars name="kept" x={keptX} y={keptY} slot={0} />
-            </Plot>
-          ) : run.value.kind === 'sequential' ? (
-            <Plot x={vx} y={vy} height={440}>
-              <Bars
-                name="left out"
-                x={run.value.visits.slice(0, step).flatMap((v, n) => (v.joined ? [] : [n + 1]))}
-                y={run.value.visits.slice(0, step).flatMap((v) => (v.joined ? [] : [v.p]))}
-                muted
-              />
-              <Bars
-                name="joined"
-                x={run.value.visits.slice(0, step).flatMap((v, n) => (v.joined ? [n + 1] : []))}
-                y={run.value.visits.slice(0, step).flatMap((v) => (v.joined ? [v.p] : []))}
-                slot={0}
-              />
-            </Plot>
-          ) : (
-            <Plot x={mx} y={my} height={440}>
-              <Bars
-                name="log d² of each pick"
-                x={run.value.gains.slice(0, frame.picks.length).map((_, n) => n + 1)}
-                y={run.value.gains.slice(0, frame.picks.length).map(Math.log)}
-                slot={0}
-              />
-            </Plot>
-          )}
-          {state.compare && run.value.kind === 'sample' && (
-            <Plot x={ix} y={iy} height={210}>
-              <Points name="independent" x={indep.x} y={indep.y} slot={2} size={8} />
-            </Plot>
-          )}
+          <ResponsiveChart aspect={comparing ? 1.15 : 0.55} narrowAspect={1.4} build={buildSide} />
+          {comparing && <ResponsiveChart square build={buildIndependent} />}
         </div>
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

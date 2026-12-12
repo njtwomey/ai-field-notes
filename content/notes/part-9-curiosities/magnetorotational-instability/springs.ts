@@ -10,21 +10,21 @@
  * (k/2) × separation, so the separation ξ = ξ₂ − ξ₁ feels −kξ: k (units Ω²) is the squared frequency at which the
  * pair would oscillate without rotation.
  */
-import type { Rhs } from 'aifn-compute/dynamics/ode'
-import { tensor, toFlat } from 'aifn-compute/foundation/tensor'
-import { lstsq } from 'aifn-compute/numerics/linalg'
+import type { OdeVectorField } from 'omai-engine/dynamics/ode'
+import { lstsq } from 'omai-engine/numerics/linalg'
+import { tensor, toFlat } from 'omai-engine/tensor'
 
 /** The state layout: positions of mass 1 and mass 2, then their velocities. */
 export type PairState = [x1: number, y1: number, x2: number, y2: number, u1: number, v1: number, u2: number, v2: number]
 
 /** The right-hand side f(t, ξ) of the two-mass system with spring constant `k` and angular velocity `omega`. */
-export function pairRhs(k: number, omega = 1): Rhs {
+export function pairRhs(k: number, omega = 1): OdeVectorField {
   const tidal = 3 * omega * omega
   return (_t, state) => {
     const [x1, y1, x2, y2, u1, v1, u2, v2] = toFlat(state)
     const fx = (k / 2) * (x2 - x1)
     const fy = (k / 2) * (y2 - y1)
-    return [
+    return tensor([
       u1,
       v1,
       u2,
@@ -33,7 +33,7 @@ export function pairRhs(k: number, omega = 1): Rhs {
       -2 * omega * u1 + fy,
       2 * omega * v2 + tidal * x2 - fx,
       -2 * omega * u2 - fy,
-    ]
+    ])
   }
 }
 
@@ -81,5 +81,5 @@ export function measuredRate(time: ArrayLike<number>, sep: ArrayLike<number>): n
     logs.push(l)
   }
   if (rows.length < 2) return NaN
-  return toFlat(lstsq(tensor(rows), tensor(logs)).x)[1]
+  return toFlat(lstsq(tensor(rows), tensor(logs)))[1]
 }

@@ -3,14 +3,15 @@ title: Spectral clustering
 kind: concept
 summary: 'Spectral clustering builds a similarity graph over the points and clusters the rows of the bottom eigenvectors of its normalised Laplacian. Those eigenvectors solve a continuous relaxation of the normalised cut, so it finds connected, non-convex clusters that k-means misses.'
 tags: [clustering, unsupervised, graphs, linear-algebra, worked-example]
-aliases: [normalised cut, normalized cut, Ncut, ratio cut, normalised graph Laplacian, Fiedler vector, Ng–Jordan–Weiss algorithm, Shi–Malik algorithm, similarity graph]
+aliases: [normalised cut, normalized cut, Ncut, ratio cut, normalised graph Laplacian, Fiedler vector, Ng–Jordan–Weiss algorithm, Shi–Malik algorithm, similarity graph, self-tuning spectral clustering, local scaling]
 requires: [eigendecomposition, k-means]
-related: [spectral-theorem, label-propagation, hierarchical-clustering, graph-convolutional-network]
-references: [vonluxburg2007, shi2000, ng2002b, belkin2003]
+related: [kernel-k-means, laplacian-eigenmaps, graph-laplacian-and-graph-fourier-transform, spectral-theorem, label-propagation, hierarchical-clustering, density-based-spatial-clustering, graph-convolutional-network]
+references: [vonluxburg2007, shi2000, ng2002b, zelnikmanor2004selftuning, dhillon2004, belkin2003]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-11
 ---
 
+import { SelfTuningAffinity } from './SelfTuningAffinity'
 import { SpectralExplorer } from './SpectralExplorer'
 
 <Definition>
@@ -45,10 +46,15 @@ Minimising Ncut exactly is NP-hard. Its relaxation leads to an eigenvector probl
 
 ## The Laplacian's quadratic form
 
+The graph Laplacian has a general theory, developed in
+<NoteLink to="graph-laplacian-and-graph-fourier-transform" />: its eigenvectors are the frequencies of signals on the
+graph, ordered from smooth to oscillating, and a filter scales each eigenvector's component by a function of its
+eigenvalue. Spectral clustering needs one identity from that theory and three facts that follow from it.
+
 For any vector $\fvec \in \reals^n$, which assigns a number $f_i$ to each node,
 
 $$
-\fvec^\top\Lmat\fvec = \sum_i d_i f_i^2 - \sum_{i,j} W_{ij} f_i f_j
+\fvec\transpose\Lmat\fvec = \sum_i d_i f_i^2 - \sum_{i,j} W_{ij} f_i f_j
 = \frac12 \sum_{i,j} W_{ij}\paren{f_i^2 + f_j^2 - 2f_i f_j} = \frac12 \sum_{i,j} W_{ij}(f_i - f_j)^2.
 $$
 
@@ -58,7 +64,7 @@ symmetry of $\Wmat$. Three facts follow:
 - $\Lmat$ is symmetric and <NoteLink to="positive-definite-matrices">positive semidefinite</NoteLink>, because the form
   is a sum of non-negative terms.
 - $\Lmat\ones = \zeros$, because each row of $\Lmat$ sums to $d_i - \sum_j W_{ij} = 0$. The smallest eigenvalue is 0.
-- $\fvec^\top\Lmat\fvec = 0$ exactly when $f_i = f_j$ for every edge with $W_{ij} > 0$, that is, when $\fvec$ is
+- $\fvec\transpose\Lmat\fvec = 0$ exactly when $f_i = f_j$ for every edge with $W_{ij} > 0$, that is, when $\fvec$ is
   constant on each connected component. The multiplicity of the eigenvalue 0 equals the number of connected
   components, and the indicator vectors of the components span its eigenspace.
 
@@ -77,34 +83,35 @@ $$
 Write $a = \operatorname{vol}(A)$, $b = \operatorname{vol}(\bar A)$ and $V = a + b$. Three quantities can be computed
 directly:
 
-- **Orthogonality.** $(\Dmat\fvec)^\top\ones = \sum_{i \in A} d_i\sqrt{b/a} - \sum_{i \in \bar A} d_i\sqrt{a/b} =
+- **Orthogonality.** $(\Dmat\fvec)\transpose\ones = \sum_{i \in A} d_i\sqrt{b/a} - \sum_{i \in \bar A} d_i\sqrt{a/b} =
   a\sqrt{b/a} - b\sqrt{a/b} = \sqrt{ab} - \sqrt{ab} = 0$.
-- **Scale.** $\fvec^\top\Dmat\fvec = a \cdot \frac{b}{a} + b \cdot \frac{a}{b} = V$.
+- **Scale.** $\fvec\transpose\Dmat\fvec = a \cdot \frac{b}{a} + b \cdot \frac{a}{b} = V$.
 - **Cut.** Only edges that cross the split contribute to $\frac12\sum_{i,j} W_{ij}(f_i - f_j)^2$, and each crossing
   edge appears twice in the double sum. For them $(f_i - f_j)^2 = \paren{\sqrt{b/a} + \sqrt{a/b}}^2 = \frac{b}{a} +
   \frac{a}{b} + 2 = \frac{(a + b)^2}{ab}$. So
 
 $$
-\fvec^\top\Lmat\fvec = \operatorname{cut}(A, \bar A)\,\frac{V^2}{ab} = V\operatorname{cut}(A, \bar A)
+\fvec\transpose\Lmat\fvec = \operatorname{cut}(A, \bar A)\,\frac{V^2}{ab} = V\operatorname{cut}(A, \bar A)
 \paren{\frac1a + \frac1b} = V \operatorname{Ncut}(A, \bar A).
 $$
 
-Dividing by the scale gives $\operatorname{Ncut}(A, \bar A) = \fvec^\top\Lmat\fvec / \fvec^\top\Dmat\fvec$. Minimising
-Ncut is therefore minimising this ratio over vectors $\fvec$ of the two-valued form, subject to
-$\Dmat\fvec \perp \ones$. The **relaxation** drops the two-valued form and lets $\fvec$ be any real vector:
+Dividing by the scale gives
+$\operatorname{Ncut}(A, \bar A) = \fvec\transpose\Lmat\fvec / \fvec\transpose\Dmat\fvec$. Minimising Ncut is
+therefore minimising this ratio over vectors $\fvec$ of the two-valued form, subject to $\Dmat\fvec \perp \ones$. The
+**relaxation** drops the two-valued form and lets $\fvec$ be any real vector:
 
 $$
-\min_{\fvec \in \reals^n} \frac{\fvec^\top\Lmat\fvec}{\fvec^\top\Dmat\fvec} \quad \text{subject to} \quad
-\fvec^\top\Dmat\ones = 0.
+\min_{\fvec \in \reals^n} \frac{\fvec\transpose\Lmat\fvec}{\fvec\transpose\Dmat\fvec} \quad \text{subject to} \quad
+\fvec\transpose\Dmat\ones = 0.
 $$
 
 This is a generalised Rayleigh quotient. Substitute $\gvec = \Dmat^{1/2}\fvec$. The objective becomes
-$\gvec^\top\Lmat_{\text{sym}}\gvec / \gvec^\top\gvec$ with the **symmetric normalised Laplacian**
+$\gvec\transpose\Lmat_{\text{sym}}\gvec / \gvec\transpose\gvec$ with the **symmetric normalised Laplacian**
 $\Lmat_{\text{sym}} = \Dmat^{-1/2}\Lmat\Dmat^{-1/2} = \Imat - \Dmat^{-1/2}\Wmat\Dmat^{-1/2}$, and the constraint becomes
-$\gvec \perp \Dmat^{1/2}\ones$. The vector $\Dmat^{1/2}\ones$ is the eigenvector of $\Lmat_{\text{sym}}$ with eigenvalue 0.
-By the <NoteLink to="spectral-theorem">spectral theorem</NoteLink>, the minimum of a Rayleigh quotient over the
-orthogonal complement of the bottom eigenvector is the second-smallest eigenvalue, attained at its eigenvector. In the
-original variables, $\fvec = \Dmat^{-1/2}\gvec$ solves the generalised eigenproblem
+$\gvec \perp \Dmat^{1/2}\ones$. The vector $\Dmat^{1/2}\ones$ is the eigenvector of $\Lmat_{\text{sym}}$ with
+eigenvalue 0. By the <NoteLink to="spectral-theorem">spectral theorem</NoteLink>, the minimum of a Rayleigh quotient
+over the orthogonal complement of the bottom eigenvector is the second-smallest eigenvalue, attained at its eigenvector.
+In the original variables, $\fvec = \Dmat^{-1/2}\gvec$ solves the generalised eigenproblem
 
 $$
 \Lmat\fvec = \lambda\Dmat\fvec
@@ -115,8 +122,8 @@ with the smallest Ncut, gives the clustering. The eigenvector for the second-sma
 called the **Fiedler vector**.
 
 For $k$ clusters the same argument applies to $k$ indicator-like vectors, collected as the columns of
-$\Hmat \in \reals^{n \times k}$. The relaxed problem minimises $\trace(\Hmat^\top\Lmat\Hmat)$ subject to
-$\Hmat^\top\Dmat\Hmat = \Imat$. Its solution is the $k$ generalised eigenvectors with the smallest eigenvalues
+$\Hmat \in \reals^{n \times k}$. The relaxed problem minimises $\trace(\Hmat\transpose\Lmat\Hmat)$ subject to
+$\Hmat\transpose\Dmat\Hmat = \Imat$. Its solution is the $k$ generalised eigenvectors with the smallest eigenvalues
 <Cite id="vonluxburg2007" />. The rows of $\Hmat$ are no longer exact indicators, so a final k-means step rounds them
 to clusters.
 
@@ -147,10 +154,57 @@ The result depends more on the graph than on the algorithm <Cite id="vonluxburg2
   eigenvectors are cheap to compute.
 - **ε-neighbourhood graph.** Connect points within distance $\varepsilon$.
 
+### Self-tuning affinities
+
+One global width $\sigma$ assumes that every cluster has the same scale. When a tight cluster sits near a wide one, no
+single $\sigma$ fits both. A $\sigma$ at the spacing of the tight cluster gives the points of the wide cluster
+affinities close to zero, so the wide cluster falls apart into small pieces. A $\sigma$ at the spacing of the wide
+cluster gives the tight cluster strong affinities to anything nearby, including a second tight cluster next to it.
+
+**Self-tuning spectral clustering** gives each point its own scale <Cite id="zelnikmanor2004selftuning" />. The local
+scale $\sigma_i$ is the distance from $\xvec_i$ to its $K$-th nearest neighbour, where $K$ is a neighbour count
+unrelated to the number of clusters $k$. The affinity divides the squared distance by the product of the two local
+scales:
+
+$$
+W_{ij} = \exp\paren{-\frac{\norm{\xvec_i - \xvec_j}^2}{\sigma_i\sigma_j}}, \qquad W_{ii} = 0.
+$$
+
+The distance from $\xvec_i$ to $\xvec_j$ measured in units of $\xvec_i$'s scale is $\norm{\xvec_i - \xvec_j}/\sigma_i$,
+and in units of $\xvec_j$'s scale it is $\norm{\xvec_i - \xvec_j}/\sigma_j$; the exponent is minus their product. Two
+neighbours in a dense region have small distances and small scales, and two neighbours in a sparse region have large
+distances and large scales, so both pairs get similar affinities. A pair that straddles a gap between a tight cluster
+and anything else has a distance much larger than the tight cluster's scale, so its affinity is small. Zelnik-Manor and
+Perona used $K = 7$ in all their experiments, on synthetic point sets and on images.
+
+The self-tuning affinity is a smooth relative of the $k$-nearest-neighbour graph: both measure closeness relative to
+the local density instead of in absolute units. Zelnik-Manor and Perona also chose the number of clusters by rotating
+the eigenvectors towards the most nearly indicator-shaped basis, which removes the k-means step.
+
+<SelfTuningAffinity />
+
+In the figure the global width does best at $\sigma \approx 0.11$, with an
+<NoteLink to="rand-index-and-adjusted-rand-index">adjusted Rand index</NoteLink> of 0.77: that $\sigma$ keeps the tight
+blobs apart but cuts pieces off the wide one. The self-tuning affinity with $K = 7$ reaches 0.99. Its local scales have
+a median of 0.062 in the tight blobs and 0.47 in the wide one, a ratio of about 8 that no global $\sigma$ can represent.
+
 The **eigengap** heuristic chooses the <NoteLink to="choosing-the-number-of-clusters">number of clusters</NoteLink>:
 pick $k$ so that the first $k$ eigenvalues are small and the $(k + 1)$-th is much larger. With $k$ perfectly separated
-components, $\lambda_1 = \dots = \lambda_k = 0 <
-\lambda_{k+1}$.
+components, $\lambda_1 = \dots = \lambda_k = 0 < \lambda_{k+1}$.
+
+## Relation to kernel k-means
+
+<NoteLink to="kernel-k-means" /> runs Lloyd's algorithm in the feature space of a kernel, using only the Gram matrix
+$\Kmat$. Its weighted form, in which point $i$ carries a weight $w_i$, has the same objective as the normalised cut up
+to a constant when the weights are the degrees, $w_i = d_i$, and the kernel is $\Kmat = \Dmat^{-1}\Wmat\Dmat^{-1}$
+<Cite id="dhillon2004" />. Both objectives then equal a constant minus
+$\trace\paren{\Ymat\transpose\Dmat^{-1/2}\Wmat\Dmat^{-1/2}\Ymat}$, maximised over a matrix $\Ymat$ with orthonormal
+columns built from the cluster indicators; the kernel k-means note derives the identity. The two methods optimise
+the same objective in different ways. Spectral clustering drops the indicator structure of $\Ymat$, solves the relaxed
+problem exactly by eigenvectors, and rounds the result with k-means. Weighted kernel k-means keeps the indicator
+structure and lowers the exact normalised cut by moving one point at a time, which reaches only a local minimum but
+needs no eigendecomposition. The two combine well: the spectral solution is a good start for kernel k-means, which then
+lowers the cut that the rounding step left above its minimum <Cite id="dhillon2004" />.
 
 ## Worked example
 
@@ -166,6 +220,26 @@ weights are 1. The degrees are $(2, 2, 3, 3, 2, 2)$.
 - The split cuts one edge, and each triangle has volume $2 + 2 + 3 = 7$, so
   $\operatorname{Ncut} = 1/7 + 1/7 = 0.286$.
 
+### Self-tuning on three groups
+
+Nine points on a line form three groups: $A = \set{0, 0.1, 0.2}$ and $B = \set{0.6, 0.7, 0.8}$, spaced 0.1 apart with a
+gap of 0.4 between them, and $C = \set{3, 4, 5}$, spaced 1 apart and 2.2 to the right of $B$. Take $K = 2$.
+
+- **Local scales.** The second-nearest neighbour of $0$ is $0.2$, so $\sigma = 0.2$; the middle point $0.1$ has both
+  neighbours at $0.1$, so $\sigma = 0.1$. The scales are $(0.2, 0.1, 0.2)$ in $A$ and in $B$, and $(2, 1, 2)$ in $C$.
+- **Self-tuning affinities.** Inside $A$, $W_{0, 0.1} = \exp\paren{-0.01/(0.2 \cdot 0.1)} = e^{-0.5} = 0.607$. Inside
+  $C$, $W_{3, 4} = \exp\paren{-1/(2 \cdot 1)} = 0.607$, the same value at ten times the distance. Across the gap
+  between $A$ and $B$, $W_{0.2, 0.6} = \exp\paren{-0.16/(0.2 \cdot 0.2)} = e^{-4} = 0.018$. Between $B$ and $C$,
+  $W_{0.8, 3} = \exp\paren{-4.84/(0.2 \cdot 2)} = e^{-12.1} = 5.6 \times 10^{-6}$.
+- **Global width for comparison.** With $\sigma = 0.3$, so $2\sigma^2 = 0.18$, the same pairs get $0.946$ inside $A$,
+  $0.0039$ inside $C$ and $0.411$ across the gap between $A$ and $B$. The link between the two tight groups is a
+  hundred times stronger than the links inside the wide group.
+- **Eigenvalues.** The four smallest eigenvalues of $\Lmat_{\text{sym}}$ are $0, 0, 0.403, 1.000$ with the global width
+  and $0, 0, 0.011, 1.365$ with the self-tuning affinity. The eigengap points to two clusters under the global width,
+  with $A$ and $B$ merged, and to three under self-tuning.
+- **Normalised cut.** The three-way split $\set{A, B, C}$ has $\operatorname{Ncut} = 0.430$ under the global width and
+  $0.012$ under the self-tuning affinity.
+
 ## Pitfalls
 
 - **Cost.** A dense eigendecomposition costs $O(n^3)$ time and $O(n^2)$ memory. Large problems need a sparse
@@ -173,6 +247,7 @@ weights are 1. The degrees are $(2, 2, 3, 3, 2, 2)$.
 - **The relaxation is not the cut.** The eigenvectors minimise a relaxed objective. There are graphs where the rounded
   solution is far from the minimum Ncut <Cite id="vonluxburg2007" />.
 - **Graph parameters.** $\sigma$, $k$ or $\varepsilon$ matter more than the choice of Laplacian and have no default
-  that suits all data.
+  that suits all data. Self-tuning or $k$-nearest-neighbour affinities remove the need for one global scale, but still
+  need a neighbour count.
 - **Disconnected graphs.** Isolated points or tiny components take up the bottom eigenvectors. Use the largest
   connected component, or a $k$-nearest-neighbour graph with $k$ large enough to connect every true cluster.

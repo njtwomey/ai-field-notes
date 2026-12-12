@@ -1,25 +1,27 @@
-import { useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
+import palette from '@design/palette.json'
+import { Button } from '@/components/ui/button'
+import { cartesian, heatmap } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  Button,
-  choice,
-  Figure,
-  formatNumber,
-  Handle,
-  int,
-  Plot,
-  Raster,
-  Readout,
-  slider,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
+  Choice,
+  DraggablePoints,
+  FigureFrame,
+  inBox,
+  NumberField,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
 import { addDiagonal, cholesky, forward, logDet, gridMaximum } from '../_shared/gp'
-import { linspace, toFlat } from 'aifn-compute/foundation/tensor'
-import { normal, stream, uniform } from 'aifn-compute/foundation/random'
+import { Generator, keyFromPath } from 'omai-engine/random'
+import { item, linspace, toFlat } from 'omai-engine/tensor'
 
+const ELL_RANGE: [number, number] = [-1, 2]
 const N = 40
 const NOISE = 0.2
-const LOG_ELL = toFlat(linspace(-1, 2, 36))
+const LOG_ELL = toFlat(linspace(ELL_RANGE[0], ELL_RANGE[1], 36))
 const DEPTH = 40
 
 type Target = 'x1' | 'both'
@@ -29,9 +31,11 @@ const TARGETS = [
 ]
 
 function makeData(seed: number, target: Target) {
-  const g = stream(seed)
-  const x = Array.from({ length: N }, () => [-2 + 4 * uniform(g), -2 + 4 * uniform(g)])
-  const y = x.map(([a, b]) => Math.sin(1.5 * a) + (target === 'both' ? 0.8 * Math.cos(1.5 * b) : 0) + NOISE * normal(g))
+  const g = new Generator(keyFromPath(0, seed))
+  const x = Array.from({ length: N }, () => [-2 + 4 * item(g.uniform([])), -2 + 4 * item(g.uniform([]))])
+  const y = x.map(
+    ([a, b]) => Math.sin(1.5 * a) + (target === 'both' ? 0.8 * Math.cos(1.5 * b) : 0) + NOISE * item(g.normal([])),
+  )
   return { x, y }
 }
 
@@ -45,20 +49,16 @@ function logEvidence(x: number[][], y: number[], ell1: number, ell2: number): nu
   return -0.5 * z.reduce((s, v) => s + v * v, 0) - 0.5 * logDet(l) - 0.5 * N * Math.log(2 * Math.PI)
 }
 
+/** Rounds a log₁₀ length-scale to the slider step of 0.01 and keeps it in its range. */
+const snap = (v: number) => Math.min(ELL_RANGE[1], Math.max(ELL_RANGE[0], Math.round(v * 100) / 100))
+
 /** The marginal likelihood over the two ARD length-scales of a GP on two inputs. */
 export function ArdSurface() {
+  const t = useTokens()
   const fmtPow = (v: number) => formatNumber(10 ** v)
-  const state = useFigureState({
-    target: choice<Target>(TARGETS, 'x1', { label: 'target depends on' }),
-    log1: slider(-1, 2, 0, { step: 0.01, label: 'length-scale ℓ₁', format: fmtPow }),
-    log2: slider(-1, 2, 0, { step: 0.01, label: 'length-scale ℓ₂', format: fmtPow }),
-    seed: int(2, { min: 1, max: 20, label: 'data seed' }),
-  })
-  const target = state.target
-  const seed = { value: state.seed }
-  const log1 = { value: state.log1, set: (v: number) => state.set('log1', v) }
-  const log2 = { value: state.log2, set: (v: number) => state.set('log2', v) }
-  const data = useMemo(() => makeData(seed.value, target), [seed.value, target])
+  const { values: state, set } = useParams({ target: 'x1' as Target, log1: 0, log2: 0, seed: 2 })
+  const { target, seed, log1, log2 } = state
+  const data = useMemo(() => makeData(seed, target), [seed, target])
 
   const surface = useMemo(() => {
     const z = LOG_ELL.map((l2) => LOG_ELL.map((l1) => logEvidence(data.x, data.y, 10 ** l1, 10 ** l2)))
@@ -67,55 +67,94 @@ export function ArdSurface() {
     return { z: z.map((row) => row.map((v) => Math.max(v, range[0]))), best, range }
   }, [data])
 
-  const here = useMemo(
-    () => logEvidence(data.x, data.y, 10 ** log1.value, 10 ** log2.value),
-    [data, log1.value, log2.value],
-  )
+  const here = useMemo(() => logEvidence(data.x, data.y, 10 ** log1, 10 ** log2), [data, log1, log2])
   const bestEll1 = LOG_ELL[surface.best.j]
   const bestEll2 = LOG_ELL[surface.best.i]
 
-  const xAxis = useAxis({ label: 'log₁₀ ℓ₁', hold: 'union' })
-  const yAxis = useAxis({ label: 'log₁₀ ℓ₂', hold: 'union' })
+  const raster = useMemo(
+    () =>
+      heatmap(surface.z, {
+        x: LOG_ELL,
+        y: LOG_ELL,
+        ramp: palette.sequential,
+        range: surface.range,
+        label: 'ln p(y | ℓ₁, ℓ₂)',
+      }),
+    [surface],
+  )
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian([raster], {
+        figure: fig,
+        x: { label: 'log₁₀ ℓ₁', limits: ELL_RANGE },
+        y: { label: 'log₁₀ ℓ₂', limits: ELL_RANGE },
+      }),
+    [raster],
+  )
+
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Switching off an irrelevant input"
-      state={state}
       caption="Forty points with two inputs in [−2, 2]². The target is sin 1.5x₁ plus noise, or, with the second choice, also depends on x₂. The heatmap is the log marginal likelihood of a GP with one length-scale per input, over log₁₀ ℓ₁ (horizontal) and log₁₀ ℓ₂ (vertical). Drag the point to set both. When the target ignores x₂, the surface keeps rising as ℓ₂ grows and flattens into a plateau at the top: the best model makes the kernel constant along x₂. When x₂ matters, the maximum moves to a finite ℓ₂."
       controls={
         <>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              log1.set(bestEll1)
-              log2.set(bestEll2)
-            }}
-          >
+          <Choice label="target depends on" value={target} options={TARGETS} onChange={(v) => set({ target: v })} />
+          <NumberField
+            label="length-scale ℓ₁"
+            value={10 ** log1}
+            onChange={(v) => set({ log1: snap(Math.log10(v)) })}
+            min={10 ** ELL_RANGE[0]}
+            max={10 ** ELL_RANGE[1]}
+            log
+          />
+          <NumberField
+            label="length-scale ℓ₂"
+            value={10 ** log2}
+            onChange={(v) => set({ log2: snap(Math.log10(v)) })}
+            min={10 ** ELL_RANGE[0]}
+            max={10 ** ELL_RANGE[1]}
+            log
+          />
+          <NumberField
+            label="data seed"
+            value={seed}
+            onChange={(v) => set({ seed: v })}
+            min={1}
+            max={20}
+            step={1}
+            integer
+          />
+          <Button variant="outline" size="sm" onClick={() => set({ log1: bestEll1, log2: bestEll2 })}>
             Go to the maximum
           </Button>
         </>
       }
-      readouts={
-        <>
-          <Readout label="ln p(y | ℓ₁, ℓ₂)" value={formatNumber(here)} />
-          <Readout label="grid maximum ℓ₁, ℓ₂" value={`${fmtPow(bestEll1)}, ${fmtPow(bestEll2)}`} />
-          <Readout label="relevance 1/ℓ₁, 1/ℓ₂" value={`${fmtPow(-log1.value)}, ${fmtPow(-log2.value)}`} />
-        </>
-      }
+      readouts={[
+        { label: 'ln p(y | ℓ₁, ℓ₂)', value: formatNumber(here) },
+        { label: 'grid maximum ℓ₁, ℓ₂', value: `${fmtPow(bestEll1)}, ${fmtPow(bestEll2)}` },
+        { label: 'relevance 1/ℓ₁, 1/ℓ₂', value: `${fmtPow(-log1)}, ${fmtPow(-log2)}` },
+      ]}
     >
       <div className="mx-auto w-full max-w-xl">
-        <Plot x={xAxis} y={yAxis} height={380}>
-          <Raster
-            x={LOG_ELL}
-            y={LOG_ELL}
-            z={surface.z}
-            scale={'sequential'}
-            range={surface.range}
-            valueLabel={'ln p(y | ℓ₁, ℓ₂)'}
-          />
-          <Handle {...state.handle(['log1', 'log2'], { label: '(ℓ₁, ℓ₂)' })} />
-        </Plot>
+        <ResponsiveChart
+          aspect={576 / 380}
+          build={build}
+          overlay={
+            <DraggablePoints
+              points={[[log1, log2]]}
+              constrain={inBox(ELL_RANGE, ELL_RANGE)}
+              onChange={(pts) => {
+                const p = pts[0]
+                if (p) set({ log1: snap(p[0]), log2: snap(p[1]) })
+              }}
+              colour={t.fg}
+              labels={['(ℓ₁, ℓ₂)']}
+            />
+          }
+        />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

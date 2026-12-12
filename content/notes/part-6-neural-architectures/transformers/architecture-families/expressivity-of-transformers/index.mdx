@@ -1,26 +1,164 @@
 ---
 title: 'What transformers can compute'
 kind: concept
-summary: 'A fixed-depth transformer with bounded precision computes only functions in a constant-depth circuit class, so it cannot track parity or long compositions as inputs grow. Intermediate chain-of-thought tokens add serial steps and enlarge the class.'
-tags: [transformer, learning-theory]
-aliases: ['expressive power of transformers', 'transformer expressivity']
+summary: 'A transformer of fixed depth computes in a constant-depth circuit class: $\mathrm{AC}^0$ with constant precision, which excludes parity, and $\mathrm{TC}^0$ with log precision, which cannot compose permutations unless $\mathrm{TC}^0 = \mathrm{NC}^1$. Chain-of-thought tokens add serial steps.'
+tags: [transformer, learning-theory, worked-example]
+aliases: ['expressive power of transformers', 'transformer expressivity', 'circuit complexity of transformers', 'transformers and TC0']
 requires: [multi-head-attention, causal-masking]
-related: [chain-of-thought, looped-and-universal-transformers, universal-approximation-theorem, expressiveness-of-linear-recurrences]
-references: []
-status: stub
-updated: 2026-10-17
+related: [chain-of-thought, looped-and-universal-transformers, universal-approximation-theorem, expressiveness-of-linear-recurrences, decoder-only-transformers, test-time-compute-scaling]
+references: [merrill2024illusion, hahn2020limitations, hao2022hard, merrill2023parallelism, li2024cot, merrill2024cot, feng2023cot, chiang2022parity, hahn2024sensitive, furst1984parity, liu2023shortcuts, yun2020universal, strobl2024survey, nye2021scratchpad]
+status: draft
+updated: 2026-12-05
 ---
 
+import { ParityScratchpad } from './ParityScratchpad'
+
 <Definition>
-To be written.
+The **expressivity** of transformers is the set of functions a transformer can compute exactly, for every input length
+$n$, with its depth $L$ and width fixed and its numbers held to a stated precision. The standard measure is a **circuit
+class**: a family of Boolean circuits, one per input length, with a bound on their size and depth. A transformer whose
+numbers have $O(\log n)$ bits is simulated by circuits of constant depth and polynomial size made of threshold gates,
+the class $\mathrm{TC}^0$ <Cite id="merrill2023parallelism" />. With a constant number of bits it lies in
+$\mathrm{AC}^0$, which cannot compute parity <Cite id="li2024cot" />. Writing $T$ intermediate tokens before the answer
+lets it compute anything that Boolean circuits of size $T$ compute <Cite id="li2024cot" />.
 </Definition>
 
 ## Intuition
 
+A forward pass of a transformer has a fixed number of layers. Each layer does a great deal of work in parallel,
+since every position attends to every other at once, but the number of steps that must happen one after another is $L$,
+whatever the length of the input. Problems whose solution needs a chain of dependent steps that grows with $n$ cannot
+fit into a fixed number of parallel rounds, however wide each round is.
+
+Running parity, composing a sequence of permutations, evaluating a nested formula and tracking the state of an automaton
+are such problems. Each step depends on the result of the previous one. A transformer that answers at once must compute
+them in $L$ rounds. A transformer that writes intermediate tokens, a <NoteLink to="chain-of-thought" /> or scratchpad
+<Cite id="nye2021scratchpad" />, feeds each result back as input, and every generated token adds another $L$ layers of
+serial computation.
+
+Expressivity is a different question from <NoteLink to="universal-approximation-theorem">approximation</NoteLink>. Yun
+et al. showed that transformers approximate any continuous sequence-to-sequence function on inputs of a fixed length to
+any accuracy <Cite id="yun2020universal" />. The network they build depends on the length and the accuracy. The circuit
+results ask what one network, with weights fixed, can do on inputs of every length.
+
 ## Details
+
+### Circuit classes
+
+A Boolean circuit for inputs of $n$ bits is a <Gloss name="dag">directed acyclic graph</Gloss> of gates. Its **size** is
+the number of gates and its **depth** the length of the longest path from an input to the output. A family has one
+circuit per $n$.
+
+- $\mathrm{AC}^0$: constant depth, polynomial size, gates AND, OR and NOT with unbounded fan-in.
+- $\mathrm{TC}^0$: as $\mathrm{AC}^0$, plus MAJORITY gates, which output 1 when more than half their inputs are 1.
+  Threshold gates can add $n$ numbers and compare the sum with a constant.
+- $\mathrm{NC}^1$: depth $O(\log n)$ with gates of fan-in 2.
+
+The known inclusions are $\mathrm{AC}^0 \subsetneq \mathrm{TC}^0 \subseteq \mathrm{NC}^1 \subseteq \mathrm{P}$. Parity
+is in $\mathrm{TC}^0$, because a threshold circuit can count the ones and read off the last bit of the count. Parity is
+not in $\mathrm{AC}^0$ <Cite id="furst1984parity" />. Composing permutations of five elements, the word problem of the
+group $S_5$, is complete for $\mathrm{NC}^1$: if $\mathrm{TC}^0 \ne \mathrm{NC}^1$, which is widely believed but
+unproved, no $\mathrm{TC}^0$ circuit family computes it <Cite id="merrill2024illusion" />.
+
+### Why a transformer is a constant-depth circuit
+
+Fix the depth $L$ and the width $d$. One layer computes, at each position, dot products of width $d$, a softmax over $n$
+scores, a weighted sum of $n$ value vectors, and a feed-forward layer of fixed size. With numbers of $O(\log n)$ bits,
+each of these is a sum of polynomially many terms followed by a fixed function. Iterated addition and division of such
+numbers are in $\mathrm{TC}^0$, so each layer is a $\mathrm{TC}^0$ circuit, and $L$ layers stacked are still of constant
+depth. Merrill and Sabharwal proved this with the further condition that the circuits can be built by a machine using
+logarithmic memory: log-precision transformers lie in uniform $\mathrm{TC}^0$ <Cite id="merrill2023parallelism" />. The
+consequence is conditional on complexity separations: unless they collapse, such a transformer cannot solve linear
+equalities or decide membership in an arbitrary context-free grammar, and cannot compose permutations of five
+elements.
+
+With fewer resources the class shrinks. A transformer whose attention puts all its weight on one position, **hard
+attention**, lies in $\mathrm{AC}^0$ <Cite id="hao2022hard" />. So does a soft-attention transformer with a constant
+number of bits per number <Cite id="li2024cot" />. Neither can compute parity at every length.
+
+### Chain of thought adds serial steps
+
+A decoder that generates tokens before answering runs its $L$ layers once per generated token, and each pass reads all
+tokens generated so far. Its serial depth becomes $L$ times the number of generated tokens.
+
+- With $T$ intermediate tokens, a constant-depth, constant-precision transformer with embeddings of $O(\log n)$ width
+  computes any function computed by Boolean circuits of size $T$ <Cite id="li2024cot" />.
+- With a number of steps linear in $n$, decoders recognise every regular language, which includes tracking any finite
+  automaton. With a polynomial number of steps they recognise exactly the problems solvable in polynomial time
+  <Cite id="merrill2024cot" />.
+- Arithmetic expressions and linear equations cannot be answered directly by a bounded-depth transformer unless its
+  size grows faster than any polynomial in the input length, under standard complexity conjectures. A transformer of
+  constant size solves both by writing out the steps of the derivation <Cite id="feng2023cot" />.
+
+The <NoteLink to="looped-and-universal-transformers">looped transformer</NoteLink> adds serial steps without writing
+tokens, by running its block more times. Both buy depth with compute.
+
+### Soft attention and sensitivity
+
+Parity has the highest possible sensitivity: flipping any one bit flips the answer. A soft-attention layer averages
+over positions, so a single bit enters each output with weight about $1/n$. Hahn showed that for a soft-attention
+transformer with fixed depth and bounded parameters, changing one input changes the final activations by $O(1/n)$.
+Its cross-entropy on parity therefore tends to that of guessing as $n$ grows <Cite id="hahn2020limitations" />.
+
+The limit concerns confidence, not correctness. Chiang and Cholak built a transformer that recognises parity exactly at
+every length, whose confidence still falls as the input grows, and used <NoteLink to="layer-normalisation">layer
+normalisation</NoteLink> to restore it and bring the cross-entropy close to zero <Cite id="chiang2022parity" />. Parity
+is therefore expressible. It is hard to learn: transformers whose output is sensitive to many input positions occupy
+isolated points in parameter space, which gradient-based training rarely reaches, so trained transformers lean towards
+functions of low sensitivity and fail on parity beyond short lengths <Cite id="hahn2024sensitive" />.
+
+### Shortcuts for automata
+
+An automaton with $Q$ states run for $n$ steps is a composition of $n$ transition maps. Composition is associative, so
+the maps can be combined in a balanced tree of depth $\log_2 n$. A transformer with $O(\log n)$ layers can carry out
+this tree, and for many automata, those whose transition maps generate a solvable group, a constant number of layers
+suffices <Cite id="liu2023shortcuts" />. The shortcut uses depth that grows with $n$ or exploits algebraic structure of
+the automaton. Shortcuts found by training are brittle: they fail on inputs that differ in distribution from the
+training data, such as longer sequences <Cite id="liu2023shortcuts" />.
+
+<ParityScratchpad />
 
 ## Worked example
 
+**Parity of 8 bits.** Take $x = 1\,1\,0\,1\,0\,0\,1\,1$, which has five ones, so its parity is 1.
+
+1. **At once.** A transformer that answers after reading the 8 bits must combine all of them in its $L$ layers. A single
+   <NoteLink to="multi-head-attention">attention head</NoteLink> that averages the bits gives $5/8 = 0.625$. Flipping
+   any one bit changes that average by $1/8 = 0.125$ and flips the parity, so the layers after it must separate 9 nearby
+   values of the average, $0, 1/8, \dots, 1$, into alternating classes. At $n = 1000$ the values are $0.001$ apart, and
+   the alternation has 1,001 segments.
+2. **With a scratchpad.** Write $s_1 = x_1$ and $s_t = s_{t-1} \oplus x_t$, where $\oplus$ is exclusive or. The running
+   parities are $s = 1\,0\,0\,1\,1\,1\,0\,1$. Steps 2 to 8 each combine one new bit with the previous token: 7
+   scratchpad steps. The answer is $s_8 = 1$.
+3. **What each step needs.** Writing $s_t$ needs the token just read and the token written before it, two positions at
+   fixed offsets. One attention layer to fetch them and one feed-forward layer to compute their exclusive or suffice, at
+   every length. The serial work grows with $n$ because the number of generated tokens does.
+
+**The figure's run.** With the defaults, 6 bits and 200 training steps, the scratchpad model answers every fresh
+string correctly from about step 40, and the model that answers at once stays near 50%, the rate of guessing.
+
 ## Assumptions
 
+- The results are worst-case statements over all inputs of each length, for one network with fixed weights.
+- Precision is part of the model: constant precision gives $\mathrm{AC}^0$, logarithmic precision $\mathrm{TC}^0$, and
+  unbounded precision with hard attention gives more power, up to Turing completeness with unbounded intermediate
+  steps <Cite id="strobl2024survey" />.
+- Separations such as $\mathrm{TC}^0 \ne \mathrm{NC}^1$ are conjectures. A result conditioned on one says that a
+  transformer cannot solve the problem unless a long-standing open question in complexity has an unexpected answer.
+
 ## Pitfalls
+
+- **Reading a limit as a practical ceiling.** Real inputs have bounded length, and for a fixed maximum length a
+  transformer with enough heads or layers can solve parity exactly <Cite id="hahn2020limitations" />. The limits say how
+  depth or width must grow with $n$.
+- **Confusing expressible with learnable.** A transformer can express parity at every length, yet
+  <NoteLink to="gradient-descent">gradient descent</NoteLink> rarely finds those weights
+  <Cite id="hahn2024sensitive" />. The figure shows the gap.
+- **Counting tokens instead of steps.** The serial depth a scratchpad adds is used when each written token records a
+  step of the computation, as the running parity does.
+- **Comparing with <NoteLink to="recurrent-networks">recurrent models</NoteLink> naively.** A nonlinear recurrent
+  network tracks parity with one step per token. A diagonal linear recurrence with positive decays cannot, at any depth;
+  see <NoteLink to="expressiveness-of-linear-recurrences" />. Both statements are about fixed-size computation per
+  token.
+- **Treating chain of thought as free.** Each extra step is another forward pass, so the serial depth bought by
+  $T$ tokens costs $T$ passes at inference; see <NoteLink to="test-time-compute-scaling" />.

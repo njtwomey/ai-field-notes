@@ -1,30 +1,33 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
-import { normal, stream } from 'aifn-compute/foundation/random'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { Generator } from 'omai-engine/random'
+import { item } from 'omai-engine/tensor'
+
+type Scenario = 'cooperative_spread' | 'predator_prey'
+
+const SCENARIO_OPTIONS: { value: Scenario; label: string }[] = [
+  { value: 'cooperative_spread', label: 'Cooperative Navigation: 3 agents cover 3 distinct landmarks' },
+  { value: 'predator_prey', label: 'Predator-Prey (Adversarial): 3 predators encircle 1 agile prey' },
+]
+
+type CoordinationRegime = 'independent' | 'centralized_ctde'
+
+const COORDINATION_REGIME_OPTIONS: { value: CoordinationRegime; label: string }[] = [
+  { value: 'centralized_ctde', label: 'Centralized Training Decentralized Execution (CTDE / QMIX)' },
+  { value: 'independent', label: 'Independent Learners (IQL: non-stationarity / collisions)' },
+]
 
 export function MultiAgentEnvironmentsVisualizer() {
-  const state = useFigureState({
-    scenario: choice<'cooperative_spread' | 'predator_prey'>(
-      [
-        { value: 'cooperative_spread', label: 'Cooperative Navigation: 3 agents cover 3 distinct landmarks' },
-        { value: 'predator_prey', label: 'Predator-Prey (Adversarial): 3 predators encircle 1 agile prey' },
-      ],
-      'cooperative_spread',
-      { label: 'multi-agent task' },
-    ),
-    coordinationRegime: choice<'independent' | 'centralized_ctde'>(
-      [
-        { value: 'centralized_ctde', label: 'Centralized Training Decentralized Execution (CTDE / QMIX)' },
-        { value: 'independent', label: 'Independent Learners (IQL: non-stationarity / collisions)' },
-      ],
-      'centralized_ctde',
-      { label: 'coordination regime' },
-    ),
-    collisionPenalty: slider(0.1, 2.0, 1.0, { step: 0.1, label: 'inter-agent collision penalty' }),
+  const { values: state, set } = useParams({
+    scenario: 'cooperative_spread' as Scenario,
+    coordinationRegime: 'centralized_ctde' as CoordinationRegime,
+    collisionPenalty: 1.0,
   })
 
   const results = useMemo(() => {
-    const rng = stream(66)
+    const rng = new Generator(66)
     const T = 50
 
     // Coordinates of landmarks
@@ -57,6 +60,7 @@ export function MultiAgentEnvironmentsVisualizer() {
       if (state.scenario === 'cooperative_spread') {
         if (state.coordinationRegime === 'centralized_ctde') {
           // Coordinated assignment: agent 0 -> landmark 0, agent 1 -> landmark 1, agent 2 -> landmark 2
+          // Coordinated assignment: agent 0 -> landmark 0, agent 1 -> landmark 1, agent 2 -> landmark 2
           cur0[0] += (landmarkX[0] - cur0[0]) * 0.08
           cur0[1] += (landmarkY[0] - cur0[1]) * 0.08
           cur1[0] += (landmarkX[1] - cur1[0]) * 0.08
@@ -65,10 +69,11 @@ export function MultiAgentEnvironmentsVisualizer() {
           cur2[1] += (landmarkY[2] - cur2[1]) * 0.08
         } else {
           // Independent: both agent 0 and agent 1 greedily race to nearest central landmark 1
-          cur0[0] += (landmarkX[1] - cur0[0]) * 0.08 + normal(rng, 0, 0.05)
-          cur0[1] += (landmarkY[1] - cur0[1]) * 0.08 + normal(rng, 0, 0.05)
-          cur1[0] += (landmarkX[1] - cur1[0]) * 0.08 + normal(rng, 0, 0.05)
-          cur1[1] += (landmarkY[1] - cur1[1]) * 0.08 + normal(rng, 0, 0.05)
+          // Independent: both agent 0 and agent 1 greedily race to nearest central landmark 1
+          cur0[0] += (landmarkX[1] - cur0[0]) * 0.08 + item(rng.normal([], 0, 0.05))
+          cur0[1] += (landmarkY[1] - cur0[1]) * 0.08 + item(rng.normal([], 0, 0.05))
+          cur1[0] += (landmarkX[1] - cur1[0]) * 0.08 + item(rng.normal([], 0, 0.05))
+          cur1[1] += (landmarkY[1] - cur1[1]) * 0.08 + item(rng.normal([], 0, 0.05))
           cur2[0] += (landmarkX[2] - cur2[2]) * 0.08
           cur2[1] += (landmarkY[2] - cur2[1]) * 0.08
 
@@ -81,7 +86,9 @@ export function MultiAgentEnvironmentsVisualizer() {
         }
       } else {
         // Predator-prey scenario
+        // Predator-prey scenario
         if (state.coordinationRegime === 'centralized_ctde') {
+          // Encirclement pincer movement around origin
           // Encirclement pincer movement around origin
           cur0[0] += (-0.6 - cur0[0]) * 0.07
           cur0[1] += (0.6 - cur0[1]) * 0.07
@@ -91,12 +98,13 @@ export function MultiAgentEnvironmentsVisualizer() {
           cur2[1] += (-0.8 - cur2[1]) * 0.07
         } else {
           // Simple chase behind prey without trapping
-          cur0[0] += normal(rng, 0.04, 0.08)
-          cur0[1] += normal(rng, 0.04, 0.08)
-          cur1[0] += normal(rng, 0.02, 0.08)
-          cur1[1] += normal(rng, 0.02, 0.08)
-          cur2[0] += normal(rng, -0.02, 0.08)
-          cur2[1] += normal(rng, 0.02, 0.08)
+          // Simple chase behind prey without trapping
+          cur0[0] += item(rng.normal([], 0.04, 0.08))
+          cur0[1] += item(rng.normal([], 0.04, 0.08))
+          cur1[0] += item(rng.normal([], 0.02, 0.08))
+          cur1[1] += item(rng.normal([], 0.02, 0.08))
+          cur2[0] += item(rng.normal([], -0.02, 0.08))
+          cur2[1] += item(rng.normal([], 0.02, 0.08))
         }
       }
     }
@@ -121,67 +129,101 @@ export function MultiAgentEnvironmentsVisualizer() {
     }
   }, [state.scenario, state.coordinationRegime, state.collisionPenalty])
 
-  const axis = useAxis({
-    label: 'multi-agent continuous 2D arena space',
-    range: [-2.5, 2.5],
-  })
+  const t = useTokens()
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          points([
+            {
+              name: 'target landmark locations (goals)',
+              x: results.landmarkX,
+              y: results.landmarkY,
+              colour: t.tab2,
+              size: 8,
+            },
+          ]),
+          lines([{ name: 'agent 1 trajectory (blue)', x: results.a0X, y: results.a0Y, colour: t.tab0, width: 2 }]),
+          lines([{ name: 'agent 2 trajectory (orange)', x: results.a1X, y: results.a1Y, colour: t.tab1, width: 2 }]),
+          lines([{ name: 'agent 3 trajectory (green)', x: results.a2X, y: results.a2Y, colour: t.tab3, width: 2 }]),
+          points([
+            {
+              name: 'agent current positions',
+              x: [
+                results.a0X[results.a0X.length - 1],
+                results.a1X[results.a1X.length - 1],
+                results.a2X[results.a2X.length - 1],
+              ],
+              y: [
+                results.a0Y[results.a0Y.length - 1],
+                results.a1Y[results.a1Y.length - 1],
+                results.a2Y[results.a2Y.length - 1],
+              ],
+              colour: t.tab0,
+              size: 6,
+            },
+          ]),
+        ],
+        {
+          figure: fig,
+          title: 'Agent trajectories and landmark destinations in 2D space',
+          x: { label: 'multi-agent continuous 2D arena space', limits: [-2.5, 2.5] },
+          y: { label: 'multi-agent continuous 2D arena space', limits: [-2.5, 2.5] },
+        },
+      ),
+    [results, t],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Multi-agent reinforcement learning: decentralized execution, credit assignment, and collision avoidance"
-      state={state}
-      hoverReadout={false}
       caption="Simulating multi-agent coordination in PettingZoo / Multi-Agent Particle Environments. Under Independent Q-Learning (IQL), agents treat others as passive environment noise; multiple agents greedily contest the same landmark, causing collisions and leaving distant targets uncovered. Under Centralized Training with Decentralized Execution (CTDE), agents learn factored joint-action values, achieving conflict-free target partitioning."
-      readouts={
+      controls={
         <>
-          <Readout label="team episodic return" value={results.teamReward.toFixed(1)} />
-          <Readout label="collision count" value={`${results.collisions} collisions`} />
-          <Readout
-            label="environmental stationarity"
-            value={
-              state.coordinationRegime === 'centralized_ctde'
-                ? 'Stationary (Joint Critic Factorization)'
-                : 'Non-Stationary (Independent Moving Targets)'
-            }
+          <Select
+            label="multi-agent task"
+            value={state.scenario}
+            options={SCENARIO_OPTIONS}
+            onChange={(v) => set({ scenario: v })}
           />
-          <Readout
-            label="coordination status"
-            value={
-              state.coordinationRegime === 'centralized_ctde'
-                ? 'Coordinated Partitioning'
-                : 'Greedy Congestion / Conflict'
-            }
+          <Select
+            label="coordination regime"
+            value={state.coordinationRegime}
+            options={COORDINATION_REGIME_OPTIONS}
+            onChange={(v) => set({ coordinationRegime: v })}
+          />
+          <NumberField
+            label="inter-agent collision penalty"
+            value={state.collisionPenalty}
+            onChange={(v) => set({ collisionPenalty: v })}
+            min={0.1}
+            max={2.0}
+            step={0.1}
           />
         </>
       }
+      readouts={[
+        { label: 'team episodic return', value: results.teamReward.toFixed(1) },
+        { label: 'collision count', value: `${results.collisions} collisions` },
+        {
+          label: 'environmental stationarity',
+          value:
+            state.coordinationRegime === 'centralized_ctde'
+              ? 'Stationary (Joint Critic Factorization)'
+              : 'Non-Stationary (Independent Moving Targets)',
+        },
+        {
+          label: 'coordination status',
+          value:
+            state.coordinationRegime === 'centralized_ctde'
+              ? 'Coordinated Partitioning'
+              : 'Greedy Congestion / Conflict',
+        },
+      ]}
     >
-      <Plot x={axis} y={axis} title="Agent trajectories and landmark destinations in 2D space">
-        <Points
-          name="target landmark locations (goals)"
-          x={results.landmarkX}
-          y={results.landmarkY}
-          slot={2}
-          size={8}
-        />
-        <Curve name="agent 1 trajectory (blue)" x={results.a0X} y={results.a0Y} slot={0} width={2} />
-        <Curve name="agent 2 trajectory (orange)" x={results.a1X} y={results.a1Y} slot={1} width={2} />
-        <Curve name="agent 3 trajectory (green)" x={results.a2X} y={results.a2Y} slot={3} width={2} />
-        <Points
-          name="agent current positions"
-          x={[
-            results.a0X[results.a0X.length - 1],
-            results.a1X[results.a1X.length - 1],
-            results.a2X[results.a2X.length - 1],
-          ]}
-          y={[
-            results.a0Y[results.a0Y.length - 1],
-            results.a1Y[results.a1Y.length - 1],
-            results.a2Y[results.a2Y.length - 1],
-          ]}
-          slot={0}
-          size={6}
-        />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

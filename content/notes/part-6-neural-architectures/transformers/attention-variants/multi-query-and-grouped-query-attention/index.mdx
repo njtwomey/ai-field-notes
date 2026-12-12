@@ -6,10 +6,12 @@ tags: [deep-learning, transformer, attention, inference, memory, worked-example]
 aliases: [MQA, GQA, multi-query attention, grouped-query attention, shared key-value heads, KV heads, uptraining]
 requires: [multi-head-attention, key-value-cache]
 related: [multi-head-latent-attention, llama-family, modern-decoder-block, flash-attention]
-references: [shazeer2019, ainslie2023, touvron2023, jiang2023mistral, gemmateam2024, pope2022]
+references: [shazeer2019, ainslie2023, touvron2023, jiang2023mistral, gemmateam2024, pope2022, grattafiori2024, nvidia2022h100]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-05
 ---
+
+import { KvHeadSweep } from './KvHeadSweep'
 
 <Definition>
 Grouped-query attention (GQA) with $h$ query heads and $g$ key–value heads, where $g$ divides $h$, computes head $i$ as
@@ -51,6 +53,23 @@ heads are computed once and broadcast to the $h/g$ query heads of their group.
 **Cache size.** Per token and layer, multi-head attention caches $2 h d_k$ numbers. GQA caches $2 g d_k$, a reduction by
 $h/g$. MQA caches $2 d_k$, a reduction by $h$.
 
+**Arithmetic per byte.** While decoding, one new token attends to every cached token. For each cached token, each of the
+$h$ query heads computes one score, a dot product of width $d_k$, and adds one value of width $d_k$ to its output. That
+is $4 h d_k$ <Gloss name="flop" plural />, counting a multiply-add as two. The cached token's keys and values are
+$2 g d_k$ numbers of $b$ bytes each, read once and shared by the $h/g$ query heads of each group. The attention over the
+cache therefore does
+
+$$
+\frac{4 h d_k}{2 g d_k b} = \frac{2h}{g b}
+$$
+
+FLOPs per byte it reads. With multi-head attention ($g = h$) in 16-bit precision ($b = 2$), the ratio is 1. An NVIDIA
+H100 performs about 295 FLOPs of 16-bit arithmetic in the time it reads one byte from memory (989 TFLOP/s against
+3.35 TB/s) <Cite id="nvidia2022h100" />. Grouping multiplies the ratio by $h/g$, and it stays below 295 for every
+practical group size, so the attention step remains memory-bound and its time falls in proportion to the bytes read.
+
+<KvHeadSweep />
+
 **Parameters.** The key and value projections shrink from $2 d \cdot h d_k$ to $2 d \cdot g d_k$ weights. Shazeer
 widened the feed-forward layers from 4096 to 5440 hidden units to keep the parameter count equal to the baseline's
 <Cite id="shazeer2019" />.
@@ -81,7 +100,10 @@ answering</Gloss> <Cite id="ainslie2023" />:
 GQA-8 is within 0.1 of multi-head quality at nearly the speed of MQA.
 
 **Adoption.** Llama 2 uses GQA in its 34B and 70B models <Cite id="touvron2023" />, Mistral 7B uses 8 key–value heads
-for 32 query heads <Cite id="jiang2023mistral" />, and Gemma 2 uses GQA throughout <Cite id="gemmateam2024" />.
+for 32 query heads <Cite id="jiang2023mistral" />, and Gemma 2 uses GQA throughout <Cite id="gemmateam2024" />. Llama 3
+uses 8 key–value heads at every size from 8B to 405B parameters <Cite id="grattafiori2024" />. GQA with about 8
+key–value heads has become the default for open dense decoders; DeepSeek's models replace it with
+<NoteLink to="multi-head-latent-attention">multi-head latent attention</NoteLink>.
 
 ## Worked example
 
@@ -93,6 +115,8 @@ Mistral 7B has $L = 32$ layers, $h = 32$ query heads of width $d_k = 128$ and $g
 - **GQA cache per token:** $2 L g d_k = 65{,}536$ numbers, 128 KiB. The reduction is $h/g = 4$.
 - **One sequence of 8192 tokens:** 4 GiB with multi-head attention, 1 GiB with GQA.
 - **MQA** would need $2 L d_k = 8192$ numbers per token, 16 KiB, another factor of 8.
+- **Arithmetic per byte of cache** in 16-bit precision: $2h / (g b) = 2 \times 32 / (8 \times 2) = 4$ FLOPs for GQA,
+  against 1 for multi-head attention and 32 for MQA.
 
 The four query heads in each group compute four different weight patterns over the same key head and value head. The 8
 key–value heads serve the 32 query heads in this way.

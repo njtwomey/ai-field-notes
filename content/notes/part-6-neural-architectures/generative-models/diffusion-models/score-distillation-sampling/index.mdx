@@ -2,27 +2,237 @@
 title: 'Score distillation sampling'
 kind: technique
 summary: 'Score distillation optimises the parameters of a renderer, such as a 3-D scene, so that its rendered images look likely to a frozen text-to-image diffusion model: the denoising residual at random noise levels acts as a gradient through the renderer.'
-tags: [generative-models, diffusion-models]
-aliases: ['SDS', 'DreamFusion', 'score distillation']
+tags: [generative-models, diffusion-models, optimisation, computer-vision, worked-example]
+aliases: ['SDS', 'DreamFusion', 'score distillation', 'variational score distillation', 'VSD']
 requires: [diffusion-guidance, score-based-generative-models]
-related: [diffusion-distillation]
-references: []
-status: stub
-updated: 2026-10-17
+related: [diffusion-distillation, kullback-leibler-divergence, variance-reduction, three-dimensional-data, latent-diffusion, reparameterisation-trick]
+references: [poole2023dreamfusion, wang2023prolificdreamer, wang2023sjc, hertz2023dds, yu2023csd, lin2023magic3d, shi2023mvdream, tang2023dreamgaussian, hong2024lrm, mildenhall2020, saharia2022imagen, yin2024dmd]
+status: draft
+updated: 2026-12-11
 ---
 
+import { ScoreDistillation } from './ScoreDistillation'
+
 <Definition>
-To be written.
+**Score distillation sampling** (<Gloss name="sds" />) optimises the parameters $\thetavec \in \reals^P$ of a
+differentiable renderer $\xvec = g(\thetavec) \in \reals^D$ so that the rendered image looks likely under a frozen,
+pretrained <Gloss name="diffusion-model" /> conditioned on a prompt $\cvec$. Each step renders an image, noises it to a
+random level $t$ as $\xvec_t = \alpha_t \xvec + \sigma_t \epsilonvec$ with $\epsilonvec \sim \Gauss(\zeros, \Imat)$, and
+moves $\thetavec$ against
+
+$$
+\nabla_{\thetavec} \Lcal_{\text{SDS}} = \expect_{t, \epsilonvec}\brack{w(t)\, \Jmat_g(\thetavec)\transpose \paren{\hat\epsilonvec_{\phivec}(\xvec_t; \cvec, t) - \epsilonvec}},
+$$
+
+where $\hat\epsilonvec_{\phivec}$ is the model's noise prediction, $\Jmat_g = \partial \xvec / \partial \thetavec$ is
+the $D \times P$ Jacobian of the renderer and $w(t) > 0$ weights the noise levels. The residual
+$\hat\epsilonvec_{\phivec} - \epsilonvec$ is treated as a constant: no gradient passes through the diffusion network
+<Cite id="poole2023dreamfusion" />.
 </Definition>
 
 ## Problem
 
+Text-to-image <NoteLink to="diffusion-models">diffusion models</NoteLink> are trained on billions of image-text pairs.
+No comparable collection of captioned 3-D scenes exists, so a text-to-3-D model cannot be trained the same way
+<Cite id="poole2023dreamfusion" />. A 3-D scene, such as a <Gloss name="nerf" /> <Cite id="mildenhall2020" />, is not an
+image: it is a set of parameters $\thetavec$ that produces an image for every camera through a renderer.
+Ancestral sampling of a diffusion model produces pixels. It has no way to
+produce scene parameters whose renderings from every camera match a prompt.
+
+Score distillation turns the frozen image model into a training signal for anything that renders images. The renderer
+may be a NeRF seen from a random camera, a mesh, a set of 3-D Gaussians, a vector drawing, or an image with a constraint
+such as left-right symmetry. Before it, text-to-3-D systems such as Dream Fields optimised a NeRF to raise its
+<Gloss name="clip" /> similarity with the prompt, and their objects lacked realism <Cite id="poole2023dreamfusion" />.
+
+Score distillation keeps the noise-predicting network and the noise-prediction loss of
+<NoteLink to="denoising-diffusion-probabilistic-models" />, and the <NoteLink to="diffusion-guidance">classifier-free
+guidance</NoteLink> of text-to-image models. It changes what is optimised. Training a diffusion model fits the network
+weights $\phivec$ to fixed images; score distillation fixes $\phivec$ and fits the image, through $\thetavec$. It also
+changes what comes out: one optimised point, not a draw from the model's distribution.
+
 ## Mechanism
+
+### From the diffusion loss to the SDS gradient
+
+The diffusion loss of one image $\xvec$ measures how well the frozen model denoises it:
+
+$$
+\Lcal_{\text{diff}}(\xvec) = \expect_{t, \epsilonvec}\brack{w(t) \norm{\hat\epsilonvec_{\phivec}(\alpha_t \xvec + \sigma_t \epsilonvec; \cvec, t) - \epsilonvec}^2}.
+$$
+
+An image that resembles the training data for prompt $\cvec$ is denoised well and has a low loss. Minimising
+$\Lcal_{\text{diff}}(g(\thetavec))$ over $\thetavec$ is the obvious objective. By the chain rule its gradient is
+
+$$
+\nabla_{\thetavec} \Lcal_{\text{diff}} = \expect_{t, \epsilonvec}\brack{2 \alpha_t\, w(t)\, \Jmat_g\transpose \paren{\frac{\partial \hat\epsilonvec_{\phivec}}{\partial \xvec_t}}\transpose \paren{\hat\epsilonvec_{\phivec} - \epsilonvec}}.
+$$
+
+The gradient has three factors: the noise residual, the $D \times D$ Jacobian of the denoising network, and the Jacobian
+of the renderer. The network Jacobian needs a backward pass through the full denoiser at every step. Poole et al. also
+found it poorly conditioned at small noise levels, where the network approximates a scaled Hessian of the log density.
+Dropping the network Jacobian and absorbing the constant $2 \alpha_t$ into $w(t)$ gives the SDS update of the definition
+<Cite id="poole2023dreamfusion" />.
+
+### The update is the gradient of a weighted KL divergence
+
+Dropping a Jacobian looks ad hoc. A short calculation shows that the result is the gradient of a well-defined objective.
+Write $q_t(\xvec_t \mid \thetavec) = \Gauss(\alpha_t g(\thetavec), \sigma_t^2 \Imat)$ for the distribution of the noised
+rendering, and $p_t$ for the model's marginal density at level $t$, whose score is
+$\nabla \log p_t(\xvec_t) = -\hat\epsilonvec_{\phivec}(\xvec_t; \cvec, t) / \sigma_t$ (the relation between noise
+prediction and score from <NoteLink to="score-based-generative-models" />).
+
+The <NoteLink to="kullback-leibler-divergence" /> is
+$\KL(q_t \,\|\, p_t) = \expect_{q_t}\brack{\log q_t(\xvec_t) - \log p_t(\xvec_t)}$. Sample $q_t$ by the
+<NoteLink to="reparameterisation-trick" />, $\xvec_t = \alpha_t g(\thetavec) + \sigma_t \epsilonvec$. Then
+$\log q_t(\xvec_t) = -\tfrac12 \norm{\epsilonvec}^2 + \text{const}$ does not depend on $\thetavec$, so only the second
+term has a gradient:
+
+$$
+\begin{aligned}
+\nabla_{\thetavec} \KL(q_t \,\|\, p_t) &= -\alpha_t\, \expect_{\epsilonvec}\brack{\Jmat_g\transpose \nabla \log p_t(\xvec_t)} \\
+&= \frac{\alpha_t}{\sigma_t}\, \expect_{\epsilonvec}\brack{\Jmat_g\transpose \hat\epsilonvec_{\phivec}(\xvec_t; \cvec, t)}.
+\end{aligned}
+$$
+
+The renderer Jacobian does not depend on $\epsilonvec$ and $\expect\brack{\epsilonvec} = \zeros$, so subtracting
+$\epsilonvec$ inside the expectation changes nothing. Comparing with the definition,
+
+$$
+\nabla_{\thetavec} \Lcal_{\text{SDS}} = \expect_{t}\brack{w(t)\, \frac{\sigma_t}{\alpha_t}\, \nabla_{\thetavec} \KL\paren{q_t(\xvec_t \mid \thetavec) \,\|\, p_t(\xvec_t; \cvec)}}.
+$$
+
+Score distillation is gradient descent on a weighted sum, over noise levels, of the divergence between the noised
+rendering and the model's noised data distribution <Cite id="poole2023dreamfusion" />. The identity is exact when
+$\hat\epsilonvec_{\phivec}$ is the exact score of $p_t$. With guidance, $p_t$ is the guided density.
+
+### It finds a mode, not a sample
+
+Each $q_t$ is a Gaussian of fixed covariance $\sigma_t^2 \Imat$; only its mean $\alpha_t g(\thetavec)$ moves. Minimising
+$\KL(q_t \,\|\, p_t)$ over the mean alone places the Gaussian over a region of high density of $p_t$. The objective
+seeks a mode, and no term rewards spread: two runs started in the same basin end at the same image. Poole et al. report
+that DreamFusion gives little diversity across random seeds <Cite id="poole2023dreamfusion" />. The name "sampling"
+refers to the limit $t \to 0$, where the noise of $q_t$ vanishes and its mean $g(\thetavec)$ is the output.
+
+### The injected noise is a control variate
+
+The term $-\epsilonvec$ has expectation zero, so it does not change the expected update. It changes the variance. At
+high noise levels the noised rendering is mostly noise, the model's prediction is close to the noise that was added, and
+$\hat\epsilonvec_{\phivec} - \epsilonvec$ is much smaller than $\hat\epsilonvec_{\phivec}$ alone. Poole et al. describe
+$\hat\epsilonvec_{\phivec}$ alone as high-variance and the difference as a low-variance update direction
+<Cite id="poole2023dreamfusion" />. Subtracting a correlated quantity of known mean is the control-variate idea of
+<NoteLink to="variance-reduction" />. The weight $w(t) = \sigma_t^2$ puts most of the weight on the high noise levels
+where the cancellation works best.
+
+### Guidance and the recipe
+
+In practice $\hat\epsilonvec_{\phivec}$ is the classifier-free guided prediction
+$(1 + \omega)\,\hat\epsilonvec_{\phivec}(\xvec_t; \cvec, t) - \omega\, \hat\epsilonvec_{\phivec}(\xvec_t; \varnothing, t)$
+with guidance weight $\omega \ge 0$. The residual then splits into two parts:
+
+$$
+\begin{aligned}
+\hat\epsilonvec_{\text{guided}} - \epsilonvec &= \underbrace{\paren{\hat\epsilonvec_{\phivec}(\xvec_t; \cvec, t) - \epsilonvec}}_{\text{generative term}} \\
+&\quad + \omega\, \underbrace{\paren{\hat\epsilonvec_{\phivec}(\xvec_t; \cvec, t) - \hat\epsilonvec_{\phivec}(\xvec_t; \varnothing, t)}}_{\text{classifier term}}.
+\end{aligned}
+$$
+
+The classifier term is $-\sigma_t$ times the gradient of the implicit classifier $\log p_t(\cvec \mid \xvec_t)$, as
+derived in the guidance note. DreamFusion set $\omega = 100$, far above the 5 to 30 of image sampling, because the
+mode-seeking objective gave oversmoothed results at small guidance weights <Cite id="poole2023dreamfusion" />. At
+$\omega = 100$ the classifier term dominates. Yu et al. found that the classifier term alone suffices for text-to-3-D
+generation <Cite id="yu2023csd" />.
+
+DreamFusion's full recipe used the $64 \times 64$ base model of Imagen <Cite id="saharia2022imagen" />, a NeRF rendered
+from a random camera under random lighting, prompts extended by "front view", "side view" or "back view" according to
+the camera angle, $t \sim \Unif(0.02, 0.98)$, $w(t) = \sigma_t^2$ and $\omega = 100$. A uniform weight performed
+similarly <Cite id="poole2023dreamfusion" />.
+
+<ScoreDistillation />
+
+The figure runs score distillation in two dimensions with the exact noise predictor of a three-class mixture, so every
+effect comes from the update and none from a network. Each particle is one parameter vector, rendered to a two-pixel
+"image". With $\omega = 0$ the particles converge to the mean of the prompt's class, while ancestral samples of the same
+model keep the class's spread. With no prompt the blurred mixture has one mode near the origin, and every particle goes
+there: the two-dimensional version of an oversmoothed grey image. Raising $\omega$ moves the mode away from the other
+classes until the bounded renderer pins the pixels at the edge of their range.
 
 ## Worked example
 
+One SDS step on a one-dimensional parameter $\theta$ with the identity renderer $x = g(\theta) = \theta$, so
+$\Jmat_g = 1$. The frozen model's data distribution is the mixture
+$\tfrac12 \Gauss(-1, 0.5^2) + \tfrac12 \Gauss(2, 0.5^2)$, and its noise prediction is exact. Take the noise level with
+$\alpha_t = 0.8$ and $\sigma_t = 0.6$ (so $\alpha_t^2 + \sigma_t^2 = 1$), the weight $w(t) = \sigma_t^2 = 0.36$, the
+learning rate $\eta = 0.5$, the current value $\theta = 0.5$ and the noise draw $\epsilon = 0.3$.
+
+1. **Render and noise.** $x_t = 0.8 \times 0.5 + 0.6 \times 0.3 = 0.4 + 0.18 = 0.58$.
+2. **Noised mixture.** Each component, of mean $\mu_k$ and standard deviation $s = 0.5$, becomes
+   $\Gauss(\alpha_t \mu_k, \alpha_t^2 s^2 + \sigma_t^2)$, with means $-0.8$ and $1.6$ and the shared variance
+   $0.64 \times 0.25 + 0.36 = 0.52$.
+3. **Responsibilities.** The unnormalised weights are $\exp(-(0.58 + 0.8)^2 / 1.04) = e^{-1.831} = 0.160$ and
+   $\exp(-(0.58 - 1.6)^2 / 1.04) = e^{-1.000} = 0.368$. Normalised, they are $0.303$ and $0.697$.
+4. **Score.** $\nabla \log p_t(x_t) = \brack{0.303 \times (-0.8 - 0.58) + 0.697 \times (1.6 - 0.58)} / 0.52$, which is
+   $(-0.419 + 0.711) / 0.52 = 0.561$.
+5. **Noise prediction.** $\hat\epsilon = -\sigma_t \times 0.561 = -0.337$.
+6. **Gradient.** $w(t)\,(\hat\epsilon - \epsilon) = 0.36 \times (-0.337 - 0.3) = 0.36 \times (-0.637) = -0.229$.
+7. **Step.** $\theta \leftarrow 0.5 - 0.5 \times (-0.229) = 0.615$.
+
+The parameter moves towards the mode at 2. The point $\theta = 0.5$ lies midway between the two modes, so by symmetry
+the expected update there is zero. This draw, with $\epsilon > 0$, pushed $x_t$ to the right, where the component at 2
+is more responsible, and the step followed it. Repeated steps carry $\theta$ to one of the modes, most likely the one at
+2 after this step, and hold it near there with a jitter that shrinks with the learning rate. A sample of the component
+would have a spread of 0.5. Without the control variate the gradient is $0.36 \times (-0.337) = -0.121$ and the step
+ends at $0.561$; both estimates have the same expectation.
+
 ## Cost
+
+Each step costs one rendering, one forward pass of the denoiser on a batch of two (with and without the prompt, for
+guidance) and one backward pass through the renderer alone. The denoiser's activations need not be stored for a backward
+pass, so its memory cost is that of inference. One asset needs thousands of steps. DreamFusion ran 15,000 iterations in
+about 1.5 hours on a TPUv4 machine with 4 chips, with the compute split evenly between rendering the NeRF and evaluating
+the diffusion model <Cite id="poole2023dreamfusion" />.
+
+Later systems cut the time by changing the renderer and the prior. Magic3D optimises a coarse NeRF with a low-resolution
+model, then a textured mesh at higher resolution with a <NoteLink to="latent-diffusion">latent diffusion</NoteLink>
+model, in 40 minutes <Cite id="lin2023magic3d" />. DreamGaussian replaces the NeRF with 3-D Gaussians and produces a
+textured mesh from a single image in 2 minutes <Cite id="tang2023dreamgaussian" />. Per-asset optimisation remains the
+price of the method. A feed-forward reconstruction model such as LRM, trained once on 3-D data, predicts an object from
+one image in 5 seconds <Cite id="hong2024lrm" />.
 
 ## Trade-offs
 
+- **Any renderer, one output.** Score distillation optimises any differentiable parameterisation, which ancestral
+  sampling cannot. It returns a single mode-seeking point, which ancestral sampling does not.
+- **Guidance weight.** A large $\omega$ gives sharp, prompt-faithful results with saturated colours; a small one gives
+  smooth, grey results. Score distillation needs weights near 100, where image samplers use 5 to 30
+  <Cite id="poole2023dreamfusion" />.
+- **Variational score distillation.** Wang et al. treat $\thetavec$ as a random variable with a distribution represented
+  by a few particles <Cite id="wang2023prolificdreamer" />. The noise term $\epsilonvec$ is replaced by the noise
+  prediction of a second diffusion model, a <NoteLink to="low-rank-adaptation" /> of the pretrained one, fitted online
+  to the particles' noised renderings. The update becomes the difference of two scores, that of the data and that of the
+  current renderings. SDS is the special case of a single particle, a Dirac distribution, whose noised rendering has the
+  exact noise $\epsilonvec$ as its noise prediction. Variational score distillation works with $\omega = 7.5$, as image
+  sampling does, and gives more diverse and detailed results.
+- **Related estimators.** Score Jacobian chaining derives a closely related update from the chain rule applied to the
+  score of rendered images <Cite id="wang2023sjc" />. Delta denoising score edits an image by subtracting the SDS
+  gradient of the source image under a prompt that describes it, which cancels the noisy component that blurs plain SDS
+  edits <Cite id="hertz2023dds" />. The difference-of-scores update of variational score distillation also trains
+  one-step image generators in distribution matching distillation (<NoteLink to="diffusion-distillation" />)
+  <Cite id="yin2024dmd" />.
+
 ## Pitfalls
+
+- **Low diversity.** Different seeds give near-identical objects, because the objective seeks a mode. Variational score
+  distillation addresses this with several particles and a learned score of their renderings.
+- **Oversaturation and oversmoothing.** At $\omega = 100$ colours saturate; at
+  small $\omega$ shapes are smooth and grey. Wang et al. reproduced both failures with the identity renderer, so they
+  come from the update, not the 3-D representation <Cite id="wang2023prolificdreamer" />.
+- **Multi-faced objects.** An image prior scores each view on its own and knows nothing of the other views, so the
+  optimisation can satisfy the prompt by painting the subject's front on several sides. DreamFusion without
+  view-dependent prompts produced a multi-faced dog <Cite id="poole2023dreamfusion" />. A prior that generates several
+  consistent views at once, such as MVDream, improves the consistency of score-distilled objects
+  <Cite id="shi2023mvdream" />.
+- **Noise-level range.** Very high and very low noise levels make the optimisation unstable, so DreamFusion draws $t$
+  from $[0.02, 0.98]$ <Cite id="poole2023dreamfusion" />. ProlificDreamer narrows the range to $[0.02, 0.5]$ later in
+  training, which improves visual quality <Cite id="wang2023prolificdreamer" />.
+- **No loss to monitor.** The update is not the gradient of the diffusion loss, and the weighted divergence it descends
+  is never computed. Progress is judged from the renderings.

@@ -1,37 +1,33 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+
+type Mode = 'centrality_profiles' | 'laplacian_pe' | 'rwpe_return'
+
+const MODES: { value: Mode; label: string }[] = [
+  {
+    value: 'centrality_profiles',
+    label: 'Centrality Metrics: Degree vs PageRank vs Betweenness Bridge Peaks (Page 1999)',
+  },
+  {
+    value: 'laplacian_pe',
+    label: 'Laplacian PE: Eigenvector Spatial Frequency Harmonics (Dwivedi 2020, Lim 2022)',
+  },
+  {
+    value: 'rwpe_return',
+    label: 'Random Walk PE: Step-k Return Probabilities P^k_ii & Subgraph Motifs',
+  },
+]
 
 export function GraphFeaturesVisualizer() {
-  const state = useFigureState({
-    featureMode: choice<'centrality_profiles' | 'laplacian_pe' | 'rwpe_return'>(
-      [
-        {
-          value: 'centrality_profiles',
-          label: 'Centrality Metrics: Degree vs PageRank vs Betweenness Bridge Peaks (Page 1999)',
-        },
-        {
-          value: 'laplacian_pe',
-          label: 'Laplacian PE: Eigenvector Spatial Frequency Harmonics (Dwivedi 2020, Lim 2022)',
-        },
-        {
-          value: 'rwpe_return',
-          label: 'Random Walk PE: Step-k Return Probabilities P^k_ii & Subgraph Motifs',
-        },
-      ],
-      'centrality_profiles',
-      { label: 'graph feature modality' },
-    ),
-    param1: slider(1, 10, 2, {
-      step: 1,
-      label: 'harmonic index k / probe node ID / walk steps',
-    }),
-    param2: slider(1, 10, 5, {
-      step: 1,
-      label: 'damping alpha / sign flip toggle / cycle density',
-    }),
+  const { values, set } = useParams({
+    featureMode: 'centrality_profiles' as Mode,
+    param1: 2,
+    param2: 5,
   })
 
-  const { featureMode, param1, param2 } = state
+  const { featureMode, param1, param2 } = values
 
   const results = useMemo(() => {
     if (featureMode === 'centrality_profiles') {
@@ -129,53 +125,91 @@ export function GraphFeaturesVisualizer() {
     }
   }, [featureMode, param1, param2])
 
-  const axisX = useAxis({ label: results.axisXLabel, range: results.xRange })
-  const axisY = useAxis({ label: results.axisYLabel, range: results.yRange })
+  const t = useTokens()
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name:
+                featureMode === 'centrality_profiles'
+                  ? 'Degree Centrality Distribution (%)'
+                  : featureMode === 'laplacian_pe'
+                    ? 'Fundamental Dipole Harmonic (k=1)'
+                    : 'Bipartite Grid Node Return Probability (%)',
+              x: results.x,
+              y: results.baseline,
+              colour: t.tab2,
+              width: 1.8,
+              dash: 'dashed',
+            },
+            {
+              name:
+                featureMode === 'centrality_profiles'
+                  ? 'Betweenness Centrality Bottleneck Peak (%)'
+                  : featureMode === 'laplacian_pe'
+                    ? 'Selected Eigenvector Wave Harmonic phi_k'
+                    : 'Triangle Clique Node Return Probability (%)',
+              x: results.x,
+              y: results.y,
+              colour: t.tab0,
+              width: 2.5,
+            },
+          ]),
+          points([{ name: 'Node / Step Evaluations', x: results.x, y: results.y, colour: t.tab0, size: 7 }]),
+        ],
+        {
+          figure: fig,
+          title: 'Graph Structural Invariants and Positional Encodings',
+          x: { label: results.axisXLabel, limits: results.xRange },
+          y: { label: results.axisYLabel, limits: results.yRange },
+        },
+      ),
+    [results, featureMode, t],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Graph Features: Centrality Metrics, Laplacian Spectral Harmonics, and Random Walk Motifs"
-      state={state}
-      hoverReadout={false}
-      readouts={
+      controls={
         <>
-          <Readout label="Feature Focus" value={results.stat1} />
-          <Readout label="Primary Structural Signal" value={results.stat2} />
-          <Readout label="Spectral / Topological Value" value={results.stat3} />
-          <Readout label="Representational Insight" value={results.warning} />
+          <Select
+            label="graph feature modality"
+            value={featureMode}
+            options={MODES}
+            onChange={(v) => set({ featureMode: v })}
+          />
+          <NumberField
+            label="harmonic index k / probe node ID / walk steps"
+            value={param1}
+            onChange={(v) => set({ param1: v })}
+            min={1}
+            max={10}
+            step={1}
+            integer
+          />
+          <NumberField
+            label="damping alpha / sign flip toggle / cycle density"
+            value={param2}
+            onChange={(v) => set({ param2: v })}
+            min={1}
+            max={10}
+            step={1}
+            integer
+          />
         </>
       }
+      readouts={[
+        { label: 'Feature Focus', value: results.stat1 },
+        { label: 'Primary Structural Signal', value: results.stat2 },
+        { label: 'Spectral / Topological Value', value: results.stat3 },
+        { label: 'Representational Insight', value: results.warning },
+      ]}
     >
-      <Plot x={axisX} y={axisY} title="Graph Structural Invariants and Positional Encodings">
-        <Curve
-          name={
-            featureMode === 'centrality_profiles'
-              ? 'Degree Centrality Distribution (%)'
-              : featureMode === 'laplacian_pe'
-                ? 'Fundamental Dipole Harmonic (k=1)'
-                : 'Bipartite Grid Node Return Probability (%)'
-          }
-          x={results.x}
-          y={results.baseline}
-          slot={2}
-          dashed
-          width={1.8}
-        />
-        <Curve
-          name={
-            featureMode === 'centrality_profiles'
-              ? 'Betweenness Centrality Bottleneck Peak (%)'
-              : featureMode === 'laplacian_pe'
-                ? 'Selected Eigenvector Wave Harmonic phi_k'
-                : 'Triangle Clique Node Return Probability (%)'
-          }
-          x={results.x}
-          y={results.y}
-          slot={0}
-          width={2.5}
-        />
-        <Points name="Node / Step Evaluations" x={results.x} y={results.y} slot={0} size={7} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

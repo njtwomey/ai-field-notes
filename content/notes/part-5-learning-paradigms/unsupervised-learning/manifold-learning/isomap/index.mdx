@@ -6,10 +6,10 @@ tags: [manifold-learning, dimensionality-reduction, unsupervised, graphs, worked
 aliases: [isometric feature mapping, geodesic distance, neighbourhood graph, short-circuit edges, landmark Isomap]
 requires: [multidimensional-scaling, k-nearest-neighbours]
 partOf: [dimensionality-reduction]
-related: [locally-linear-embedding, principal-component-analysis, spectral-clustering, diffusion-maps, kernel-principal-component-analysis, local-tangent-space-alignment-and-hessian-eigenmaps]
-references: [tenenbaum2000, borg2005]
+related: [locally-linear-embedding, principal-component-analysis, spectral-clustering, diffusion-maps, kernel-principal-component-analysis, local-tangent-space-alignment-and-hessian-eigenmaps, laplacian-eigenmaps, evaluating-embeddings]
+references: [tenenbaum2000, borg2005, desilva2003, ham2004]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-05
 ---
 
 import { IsomapSpiral } from './IsomapSpiral'
@@ -18,7 +18,8 @@ import { IsomapSpiral } from './IsomapSpiral'
 **Isomap** takes points $\xvec_1, \dots, \xvec_n \in \reals^D$ and a neighbourhood size $k$ (or radius
 $\varepsilon$) <Cite id="tenenbaum2000" />. It
 
-1. builds a graph that joins each point to its $k$ nearest neighbours, with edge lengths $\norm{\xvec_i - \xvec_j}$;
+1. builds a graph that joins each point to its $k$ <NoteLink to="nearest-neighbours">nearest neighbours</NoteLink>, with
+   edge lengths $\norm{\xvec_i - \xvec_j}$;
 2. computes the shortest-path distance $d_G(i, j)$ between every pair of points in the graph;
 3. applies classical <NoteLink to="multidimensional-scaling">multidimensional scaling</NoteLink> to the matrix of
    $d_G$ and keeps the top $m$ coordinates.
@@ -48,6 +49,45 @@ gaps between its folds <Cite id="tenenbaum2000" />. If the manifold is isometric
 geodesic distances are Euclidean in $m$ dimensions, and classical MDS recovers the coordinates up to rotation and
 translation.
 
+## From graph distances to coordinates
+
+Write $\Dmat_G^{(2)}$ for the $n \times n$ matrix of squared graph distances $d_G(i, j)^2$ and
+$\Jmat = \Imat - \frac1n\ones\ones\transpose$ for the centring matrix. Classical MDS double-centres the squared
+distances into $\Kmat = -\frac12\Jmat\Dmat_G^{(2)}\Jmat$, takes its eigenvalues $\lambda_1 \ge \lambda_2 \ge \dots$ and
+eigenvectors $\qvec_1, \qvec_2, \dots$, and returns the coordinates
+$\yvec_i = (\sqrt{\lambda_1}q_{1i}, \dots, \sqrt{\lambda_m}q_{mi})$. When the graph distances are exactly Euclidean in
+$m$ dimensions, $\Kmat$ is the Gram matrix of the unrolled points and has exactly $m$ nonzero eigenvalues.
+
+The eigenvalues are a diagnostic. A large gap after $\lambda_m$ says that $m$ dimensions hold the geodesic distances.
+Tenenbaum and colleagues used the **residual variance** $1 - R^2(d_G, d_Y)$, where $R$ is the correlation between the
+graph distances and the embedded distances over all pairs. Plotted against $m$, it shows the
+<NoteLink to="dimensionality-reduction">intrinsic dimension</NoteLink> as the point where it stops falling.
+
+$\Kmat$ is a kernel matrix built from the data, so Isomap is <NoteLink to="kernel-principal-component-analysis">kernel
+PCA</NoteLink> with a data-dependent kernel <Cite id="ham2004" />. Unlike a <Gloss name="rbf-kernel">Gaussian
+kernel</Gloss>, $\Kmat$ need not be positive semidefinite: graph distances on a manifold that cannot be flattened give
+negative eigenvalues, which classical MDS drops.
+
+## Worked example: the Swiss roll
+
+The Swiss roll used throughout this chapter is the spiral $(t\cos t, t\sin t)$ for $t$ from $\frac32\pi$ to
+$\frac92\pi$, extended along a third axis for its height. Its arc length from the origin is
+$s(t) = \frac12\paren{t\sqrt{1 + t^2} + \operatorname{arsinh} t}$, so the unrolled sheet is
+$s(\frac92\pi) - s(\frac32\pi) = 89.4$ long.
+
+- Take two points at the same height, at $t = \frac32\pi$ and $t = \frac72\pi$. They lie one turn apart on the same
+  ray, at radii $4.71$ and $11.00$, so their straight-line distance is $2\pi = 6.28$.
+- Their geodesic distance is $s(\frac72\pi) - s(\frac32\pi) = 62.25 - 12.48 = 49.77$, eight times longer. PCA and
+  classical MDS see the first number, which places the two points close together.
+- In the 200-point sample of the figure below (noise of standard deviation 0.2), the points nearest these two positions
+  are $6.29$ apart in a straight line and $48.72$ apart along the roll. With $k = 8$ neighbours, the shortest path
+  through the graph is $48.30$ long, within 1% of the arc length. Over all pairs more than 10 apart along the roll, the
+  ratio of graph distance to arc length has median $0.989$ and lies between $0.91$ and $1.07$.
+- Classical MDS on these graph distances gives $\lambda_1 = 130\,586$ and $\lambda_2 = 111$: one dimension holds
+  almost everything, as it should for a curve.
+- With $k = 13$, three edges jump between neighbouring turns. The same pair is now only $24.65$ apart in the graph, and
+  the top eigenvalues become $23\,660$, $16\,766$ and $9\,714$: no single dimension describes the distances any more.
+
 <IsomapSpiral />
 
 ## Choosing k
@@ -55,14 +95,17 @@ translation.
 The neighbourhood size trades two failures against each other:
 
 - **Too small.** The graph falls into disconnected pieces, and some geodesic distances are infinite. Isomap then embeds
-  each connected component separately, or fails.
+  each connected component separately, or fails. In the figure, $k \le 5$ leaves three or more components.
 - **Too large.** Edges jump across gaps between folds of the manifold. One such **short-circuit** edge makes many
-  shortest paths cut across, and the embedding collapses the folds.
+  shortest paths cut across, and the embedding collapses the folds. In
+  the figure, $k = 13$ adds three short circuits and the correlation between the Isomap coordinate and the arc length
+  drops from 1.000 to 0.07.
 
-The residual variance, $1 - R^2$ between $d_G$ and the embedded distances, plotted against the dimension $m$, shows the
-<NoteLink to="dimensionality-reduction">intrinsic dimension</NoteLink> as the point where it stops falling.
+The safe range is set by two lengths: the largest gap between consecutive samples along the manifold, which $k$ must
+bridge, and the smallest distance between folds, which no edge may cross. Noise shrinks the second, so noisy data
+leave a narrow range or none. A radius $\varepsilon$ in place of $k$ has the same two failures.
 
-## Worked example
+## Worked example: a semicircle
 
 Five points lie on a unit semicircle at angles $0°, 45°, 90°, 135°, 180°$. Join points closer than $\varepsilon = 0.8$.
 
@@ -74,13 +117,25 @@ Five points lie on a unit semicircle at angles $0°, 45°, 90°, 135°, 180°$. 
 - Classical MDS on the straight-line distances instead needs two dimensions (eigenvalues $3$ and $0.834$). Its first
   coordinate, $(-1, -0.707, 0, 0.707, 1)$, bunches the points near the ends.
 
+## In practice
+
+- **Scale.** All-pairs shortest paths and a dense $n \times n$ eigendecomposition limit plain Isomap to a few thousand
+  points. **Landmark Isomap** runs Dijkstra from $L \ll n$ landmark points only, embeds the landmarks by classical MDS,
+  and places every other point by triangulation from its distances to the landmarks, for $O(Ln\log n)$ time
+  <Cite id="desilva2003" />.
+- **Where it is used.** Isomap suits data that really are a sampled sheet or curve, such as images of one object under a
+  few continuous changes of pose or lighting. For visualising large, clustered data,
+  <NoteLink to="pacmap-trimap-and-largevis">neighbour embeddings</NoteLink> such as
+  <NoteLink to="uniform-manifold-approximation-and-projection">UMAP</NoteLink> have replaced it. Its geodesic distances
+  remain a common baseline when an embedding is checked for preserving global distances.
+- **New points** are placed by computing their graph distances through their neighbours and applying the same
+  triangulation as landmark Isomap.
+
 ## Pitfalls
 
 - **Short circuits.** A single edge across a fold changes the embedding globally. Noise makes short circuits more
   likely.
 - **Holes and non-convexity.** If the manifold has a hole, geodesics bend around it, and the distances are not
   Euclidean in any flat domain. The embedding is distorted.
-- **Cost.** All-pairs shortest paths and a dense $n \times n$ eigendecomposition limit plain Isomap to a few thousand
-  points. Landmark Isomap computes distances from a subset of landmark points only.
 - **Curvature.** A manifold that cannot be flattened without stretching, such as a sphere, has no distance-preserving
   map to the plane. Isomap then gives the best classical-MDS compromise.

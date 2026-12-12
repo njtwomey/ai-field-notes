@@ -4,27 +4,29 @@ kind: technique
 summary: Stochastic gradient descent fits ridge, lasso and elastic-net models one sample at a time, at O(d) cost per update and without holding the data in memory. It reaches the exact solution only approximately, and its L1 penalty needs a truncation step to produce exact zeros.
 tags: [regression, linear-models, optimisation, regularisation, stochastic-gradient-descent, worked-example]
 aliases: [SGDRegressor, stochastic gradient descent regression, online linear regression, truncated gradient, cumulative L1 penalty]
-requires: [gradient-descent, ridge-regression, lasso]
-related: [elastic-net, least-angle-regression, condition-number]
+requires: [gradient-descent, stochastic-gradient-descent-theory, ridge-regression, lasso]
+related: [elastic-net, least-angle-regression, coordinate-descent, condition-number, proximal-gradient-methods, learning-rate-schedules, variance-reduction, least-mean-squares-filter, online-learning-for-linear-models, implicit-regularisation, follow-the-regularised-leader]
 code: linear-models
-references: [bottou2010, tsuruoka2009, robbins1951, polyak1992, pedregosa2011]
+references: [bottou2010, tsuruoka2009, langford2009, mcmahan2013adclick, robbins1951, polyak1992, defazio2014, pedregosa2011]
 status: draft
-updated: 2026-10-12
+updated: 2026-12-11
 ---
 
 import { SgdTrajectories } from './SgdTrajectories'
 
 <Definition>
-<Gloss name="sgd">Stochastic gradient descent (SGD)</Gloss> for linear models minimises a penalised average loss
+<Gloss name="sgd">Stochastic gradient descent (SGD)</Gloss> for <NoteLink to="linear-models">linear models</NoteLink>
+minimises a penalised average loss
 
 $$
 F(\wvec, b) = \frac{1}{n}\sum_{i=1}^{n} \tfrac{1}{2}\bigl(y_i - \wvec^\top\xvec_i - b\bigr)^2 + \alpha R(\wvec)
 $$
 
 by visiting the samples one at a time and stepping against the <NoteLink to="gradient">gradient</NoteLink> of each
-sample's term. The penalty $R$ is $\frac{1}{2}\norm{\wvec}^2$ for ridge, $\norm{\wvec}_1$ for the lasso, or the
-<NoteLink to="elastic-net">elastic-net</NoteLink> mixture $\rho\norm{\wvec}_1 + \frac{1 - \rho}{2}\norm{\wvec}^2$
-<Cite id="pedregosa2011" />.
+sample's term. Here $\xvec_i \in \reals^d$ are the features of sample $i$, $y_i$ its target, $\wvec \in \reals^d$ the
+weights, $b$ the intercept and $\alpha \ge 0$ the penalty strength. The penalty $R$ is $\frac{1}{2}\norm{\wvec}^2$ for
+ridge, $\norm{\wvec}_1$ for the lasso, or the <NoteLink to="elastic-net">elastic-net</NoteLink> mixture
+$\rho\norm{\wvec}_1 + \frac{1 - \rho}{2}\norm{\wvec}^2$ with $\rho \in [0, 1]$ <Cite id="pedregosa2011" />.
 </Definition>
 
 ## Problem
@@ -41,88 +43,181 @@ The objective $F$ is the same as the exact solvers' up to scaling. The lasso and
 `Lasso` and `ElasticNet` with the same $\alpha$ and $\rho$. The ridge term $\frac{\alpha}{2}\norm{\wvec}^2$ matches
 `Ridge` with $\lambda = n\alpha$.
 
+The convergence theory of SGD, the step-size conditions and iterate averaging hold for any objective and are derived in
+<NoteLink to="stochastic-gradient-descent-theory">SGD theory</NoteLink>. Three things are specific to linear models. The
+update has a closed form, in which the L2 penalty acts as weight decay. The L1 penalty needs a truncation step to give
+exact zeros. The curvature constants that the theory needs are eigenvalues of the feature covariance, so they can be
+read off the data.
+
 ## Mechanism
 
-### The smooth part
+### The update
 
-For sample $i$ with residual $r_i = y_i - \wvec^\top\xvec_i - b$, the gradient of its loss term
-$\frac{1}{2}r_i^2$ is $-r_i\xvec_i$ with respect to $\wvec$ and $-r_i$ with respect to $b$. With step size $\eta_t$ at
-step $t$, the ridge update is
+For sample $i$ with residual $r_i = y_i - \wvec^\top\xvec_i - b$, the gradient of its loss term $\frac{1}{2}r_i^2$ is
+$-r_i\xvec_i$ with respect to $\wvec$ and $-r_i$ with respect to $b$. With step size $\eta_t$ at step $t$, the ridge
+update is
 
 $$
-\wvec \leftarrow \wvec - \eta_t(-r_i\xvec_i + \alpha\wvec) = (1 - \eta_t\alpha)\,\wvec + \eta_t r_i\xvec_i, \qquad b \leftarrow b + \eta_t r_i.
+\begin{aligned}
+\wvec &\leftarrow \wvec - \eta_t(-r_i\xvec_i + \alpha\wvec) = (1 - \eta_t\alpha)\,\wvec + \eta_t r_i\xvec_i, \\
+b &\leftarrow b + \eta_t r_i.
+\end{aligned}
 $$
 
 The penalty appears as **<Gloss name="weight-decay">weight decay</Gloss>**: every step first multiplies the weights by
-$1 - \eta_t\alpha$, then moves them towards fitting sample $i$. Because the <NoteLink to="expectation">expected
-value</NoteLink> of the sample gradient, over a uniformly chosen $i$, is the full gradient of $F$, each step is an
-unbiased estimate of a <NoteLink to="gradient-descent">gradient-descent</NoteLink> step.
+$1 - \eta_t\alpha$, then moves them towards fitting sample $i$. The intercept is not penalised. With $\alpha = 0$ the
+update $\wvec \leftarrow \wvec + \eta_t r_i\xvec_i$ is the Widrow–Hoff rule of the
+<NoteLink to="least-mean-squares-filter">least-mean-squares filter</NoteLink> in adaptive
+<NoteLink to="signal-processing">signal processing</NoteLink>. The <NoteLink to="expectation">expected value</NoteLink>
+of the sample gradient, over a uniformly chosen $i$, is the full gradient of $F$, so each step is an unbiased estimate
+of a <NoteLink to="gradient-descent">gradient-descent</NoteLink> step.
+
+**What one step does to its own sample.** Take $\alpha = 0$. The step changes the prediction on sample $i$ by
+$\eta_t r_i\norm{\xvec_i}^2$ through the weights and by $\eta_t r_i$ through the intercept. The residual on sample $i$
+after the step is therefore
+
+$$
+r_i' = \bigl(1 - \eta_t(\norm{\xvec_i}^2 + 1)\bigr)\,r_i.
+$$
+
+A step with $\eta_t(\norm{\xvec_i}^2 + 1) = 1$ fits sample $i$ exactly. A step with $\eta_t(\norm{\xvec_i}^2 + 1) > 2$
+overshoots and leaves a larger residual of the opposite sign. The largest safe step thus falls as $1/\norm{\xvec_i}^2$.
+For standardised features $\norm{\xvec_i}^2$ averages $d$, so the step must shrink roughly as $1/d$ as features are
+added. The normalised LMS filter divides each step by $\norm{\xvec_i}^2$ for this reason.
+
+**Worked example.** Take $d = 2$, weights $\wvec = (0.5, -0.2)$, intercept $b = 0$, a sample $\xvec_i = (1, 2)$ with
+$y_i = 1$, step $\eta = 0.1$ and ridge strength $\alpha = 0.5$.
+
+1. The prediction is $0.5 \cdot 1 - 0.2 \cdot 2 + 0 = 0.1$, so the residual is $r_i = 0.9$.
+2. Weight decay multiplies $\wvec$ by $1 - \eta\alpha = 0.95$, giving $(0.475, -0.19)$.
+3. The data step adds $\eta r_i\xvec_i = 0.09 \cdot (1, 2) = (0.09, 0.18)$, giving $\wvec = (0.565, -0.01)$. The
+   intercept becomes $b = 0.09$.
+4. The new prediction is $0.565 - 0.02 + 0.09 = 0.635$ and the new residual $0.365$. Without the decay the residual
+   would be $(1 - 0.1 \cdot 6) \cdot 0.9 = 0.36$, as the formula above gives with $\norm{\xvec_i}^2 = 5$. The decay
+   pulled the prediction back by $0.005$.
 
 ### The L1 part and exact zeros
 
 $\abs{w_j}$ has no gradient at zero. The naive **subgradient** step uses $\sgn(w_j)$:
-$w_j \leftarrow w_j + \eta_t r_i x_{ij} - \eta_t\alpha\,\sgn(w_j)$. It almost never lands exactly on zero. A weight
-near zero is pushed across it, then pushed back, and jitters around zero indefinitely.
+$w_j \leftarrow w_j + \eta_t r_i x_{ij} - \eta_t\alpha\,\sgn(w_j)$. It almost never lands exactly on zero. A weight near
+zero is pushed across it, then pushed back, and jitters around zero indefinitely.
 
-**Worked example.** Take $w_j = 0.004$, a data term $\eta_t r_i x_{ij} = 0$, and $\eta_t\alpha = 0.01$. The
-subgradient step gives $w_j = 0.004 - 0.01 = -0.006$. The next step pushes it to $+0.004$, and so on: it never
-settles at zero.
+**Worked example.** Take $w_j = 0.004$, a data term $\eta_t r_i x_{ij} = 0$, and $\eta_t\alpha = 0.01$. The subgradient
+step gives $w_j = 0.004 - 0.01 = -0.006$. The next step pushes it to $+0.004$, and so on: it never settles at zero.
 
-The fix is to **clip at zero**: apply the penalty step, but if it would cross zero, stop at zero. That is exactly the
+The fix is to **clip at zero**: apply the penalty step, but if it would cross zero, stop at zero. That is the
 <NoteLink to="proximal-gradient-methods">soft-thresholding operator</NoteLink>
 $S(v, \eta_t\alpha) = \sgn(v)\max(\abs{v} - \eta_t\alpha, 0)$ applied after the data step. It is the proximal operator
 of the <NoteLink to="vector-norms">L1 norm</NoteLink>, the same operation that gives the lasso its zeros in coordinate
 descent. In the example, the clipped step gives $w_j = 0$.
 
-Clipping each step on its own still misses many zeros, because a single noisy sample can push a weight away from zero
-again before the penalty has had a chance to act. The **cumulative penalty** method keeps track of the total L1
-penalty $u_t = \alpha\sum_{s \le t}\eta_s$ that each weight should have received so far, and the penalty $q_j$ it has
-actually received. After the data step it clips $w_j$ towards zero by up to $u_t + q_j$, the penalty still owed
-<Cite id="tsuruoka2009" />. scikit-learn's `SGDRegressor` uses this method for its L1 and elastic-net penalties.
+Clipping each step on its own still misses many zeros. A weight that was clipped received less than its full penalty in
+that step, and a single noisy sample can then push it away from zero before the shortfall is made up. The **cumulative
+penalty** method keeps the total L1 penalty $u_t = \alpha\sum_{s \le t}\eta_s$ that every weight could have received so
+far, and the signed total $q_j$ that weight $j$ has actually received <Cite id="tsuruoka2009" />. After the data step it
+moves $w_j$ towards zero by the penalty still owed, never past zero:
 
-For the elastic net, the update applies the decay $1 - \eta_t\alpha(1 - \rho)$ from the L2 part and then the clipped
+$$
+w_j \leftarrow
+\begin{cases}
+\max\bigl(0,\ w_j - (u_t + q_j)\bigr) & w_j > 0, \\
+\min\bigl(0,\ w_j + (u_t - q_j)\bigr) & w_j < 0,
+\end{cases}
+$$
+
+and adds the change in $w_j$ to $q_j$. scikit-learn's `SGDRegressor` uses this method for its L1 and elastic-net
+penalties.
+
+**Worked example.** Let the penalty per step be $\eta\alpha = 0.1$ and start from $w_j = 0$ with $q_j = 0$.
+
+1. The data step moves $w_j$ to $0.05$. Now $u_1 = 0.1$, and $\max(0, 0.05 - 0.1) = 0$. The weight is back at zero and
+   has received $0.05$ of its penalty, so $q_j = -0.05$.
+2. The data step moves $w_j$ from $0$ to $0.12$, and $u_2 = 0.2$. Per-step clipping would subtract $0.1$ and leave
+   $w_j = 0.02$. The cumulative method subtracts the owed $u_2 + q_j = 0.15$ and leaves
+   $w_j = \max(0, 0.12 - 0.15) = 0$.
+
+For the elastic net, the update applies the decay $1 - \eta_t\alpha(1 - \rho)$ from the L2 part and then the cumulative
 L1 step with strength $\alpha\rho$.
 
-### Step sizes
+Two other online methods give exact zeros. **Truncated gradient** shrinks small weights towards zero only every $K$
+steps, by $K$ times the per-step amount, and leaves weights larger than a threshold $\theta$ alone
+<Cite id="langford2009" />. **FTRL-Proximal** keeps a per-coordinate sum $z_j$ of past gradients and holds $w_j$ at
+exactly zero while $\abs{z_j}$ stays below the L1 strength. It uses a separate step size for each coordinate and was
+built for ad click prediction with very large sparse feature sets <Cite id="mcmahan2013adclick" />. Its derivation is in
+<NoteLink to="follow-the-regularised-leader">follow the regularised leader</NoteLink>.
 
-For SGD to converge to the minimiser, the step sizes must satisfy the
-<NoteLink to="stochastic-gradient-descent-theory">Robbins–Monro conditions</NoteLink> $\sum_t \eta_t = \infty$ and
-$\sum_t \eta_t^2 < \infty$ <Cite id="robbins1951" />. The first lets the iterates travel any distance; the second makes
-the noise from single samples die out. scikit-learn offers several schedules.
+### Curvature and step size
 
-- **invscaling** (the default for `SGDRegressor`): $\eta_t = \eta_0/t^{p}$ with $\eta_0 = 0.01$ and $p = 0.25$. Since
-  $\sum_t t^{-0.5}$ diverges, $\sum_t \eta_t^2 = \infty$, so the noise never fully dies out and the iterates keep
-  fluctuating near the minimiser.
-- **optimal**: $\eta_t = 1/(\alpha(t + t_0))$, which satisfies both conditions and is the rate theory recommends for
-  strongly convex problems <Cite id="bottou2010" />.
-- **constant**: $\eta_t = \eta_0$. The iterates never settle; they wander in a neighbourhood of the minimiser whose
-  size grows with $\eta_0$.
+The smooth part of $F$ is a quadratic in $\wvec$. For centred features its Hessian is $\hat\Sigmamat + \alpha_2\eye$,
+where $\hat\Sigmamat = \frac1n\Xmat^\top\Xmat$ is the $d \times d$ feature covariance and $\alpha_2 = \alpha(1 - \rho)$
+is the L2 strength ($\alpha$ for ridge, $0$ for the lasso). The strong-convexity constant $\mu$ and the smoothness
+constant $L$ of <NoteLink to="stochastic-gradient-descent-theory">SGD theory</NoteLink> are therefore
+
+$$
+\mu = \lambda_{\min}(\hat\Sigmamat) + \alpha_2, \qquad L = \lambda_{\max}(\hat\Sigmamat) + \alpha_2.
+$$
+
+On the standardised diabetes data ($n = 442$, $d = 10$) the eigenvalues of $\hat\Sigmamat$ run from $0.0086$ to $4.02$.
+The smooth part of the lasso objective has <NoteLink to="condition-number">condition number</NoteLink>
+$L/\mu \approx 470$. One combination of the features has variance 0.0086, against 1 for each standardised feature,
+because the blood-serum measurements are close to collinear (s1 and s2 alone have correlation 0.90). Ridge with
+$\alpha = 1$ lifts every eigenvalue by 1, giving $\mu = 1.0086$, $L = 5.02$ and a condition number of 5.0. Whatever the
+data, the ridge penalty guarantees $\mu \ge \alpha$.
+
+scikit-learn's `optimal` schedule $\eta_t = 1/(\alpha(t + t_0))$ uses this bound. It is the $1/(\mu t)$ schedule of the
+theory with $\alpha$ in place of $\mu$ <Cite id="bottou2010" />. Since $\alpha \le \mu$, its steps are at least as large
+as $1/(\mu t)$, and underestimating $\mu$ is the safe direction.
+
+A single step size serves every coefficient, so features on different scales need very different steps. A feature
+measured in large units contributes a large eigenvalue and makes the steps unstable; one in small units contributes a
+small eigenvalue and barely moves. Standardise the features before SGD. Even then, the slow directions of a correlated
+design converge last.
+
+### Step-size schedules and averaging
+
+The schedules and their convergence rates are general and covered in
+<NoteLink to="stochastic-gradient-descent-theory">SGD theory</NoteLink> and
+<NoteLink to="learning-rate-schedules">learning-rate schedules</NoteLink>. `SGDRegressor` offers four
+<Cite id="pedregosa2011" />.
+
+- **invscaling** (the default): $\eta_t = \eta_0/t^{p}$ with $\eta_0 = 0.01$ and $p = 0.25$. It fails the
+  <NoteLink to="stochastic-gradient-descent-theory">Robbins–Monro condition</NoteLink> $\sum_t\eta_t^2 < \infty$
+  <Cite id="robbins1951" />, so the iterates keep a small jitter near the minimiser.
+- **optimal**: $\eta_t = 1/(\alpha(t + t_0))$, the strongly convex rate with $\alpha$ for $\mu$, as above.
+- **constant**: $\eta_t = \eta_0$. The iterates wander in a neighbourhood of the minimiser whose size grows with
+  $\eta_0$.
 - **adaptive**: constant until the loss stops improving, then divided by five.
 
-**Averaging** reduces the fluctuation without shrinking the step. With `average=True` the reported weights are the
-average of all iterates, which converges at the optimal rate even with larger steps <Cite id="polyak1992" />.
+With `average=True` the reported weights are the running mean of all iterates. On a quadratic objective such as ridge,
+the average converges even with a constant step <Cite id="polyak1992" />. Averaging does not keep exact zeros. An
+averaged weight is a mean over every iterate, including those before the weight reached zero, so averaged lasso weights
+are small but almost never exactly zero.
 
-### Scale
+### Implicit regularisation without a penalty
 
-A single step size serves every coefficient, so features on different scales need very different steps: a feature
-measured in large units takes huge steps and diverges, one in small units barely moves. Standardise the features
-before SGD. Even then, convergence slows as the
-<NoteLink to="condition-number">condition number</NoteLink> of $\Xmat^\top\Xmat$ grows, because the loss surface is
-steep in some directions and nearly flat in others.
+With $\alpha = 0$, centred data and more features than samples ($d > n$), least squares has infinitely many
+interpolating solutions. Every SGD update adds a multiple of some $\xvec_i$ to $\wvec$, so iterates started at
+$\wvec = \zeros$ stay in the row space of $\Xmat$. The only interpolant in the row space is the minimum-norm solution
+$\Xmat^{+}\yvec$, the limit of ridge as $\lambda \to 0$. Unpenalised SGD from zero, when it converges to an interpolant,
+therefore converges to that solution, and stopping it early acts like a larger ridge penalty.
+<NoteLink to="implicit-regularisation">Implicit regularisation</NoteLink> derives both results.
 
 ## SGD against the exact solutions
 
-The figure runs the same SGD as scikit-learn's `SGDRegressor` on the standardised diabetes data (ten features, 442
-patients) at $\alpha = 1$, one point per epoch, for 60 epochs. The exact minimisers of the same objectives are 1923
-(ridge), 1534 (lasso) and 1779 (elastic net with $\rho = 0.5$).
+The figure runs the same SGD as scikit-learn's `SGDRegressor` on the standardised diabetes data at $\alpha = 1$, one
+point per epoch, for 60 epochs. The exact minimisers of the same objectives are 1923 (ridge), 1534 (lasso) and 1779
+(elastic net with $\rho = 0.5$).
 
-- With the default invscaling schedule, the objective gaps after 60 epochs are 0.46, 0.05 and 0.54: at most
-  $3 \times 10^{-4}$ of the objective. The weights are within about 0.3 of the exact values, which are of order 10.
-- With a constant step of 0.01, the lasso's gap swings between 5 and 99 from the tenth epoch on and is 75 at epoch
-  60: the iterates wander without converging.
-- The cumulative-penalty lasso finds exactly the exact solution's zero set, age, s2 and s4, but only from epoch 59.
-  Plain subgradient SGD with the same schedule ends with a gap of 0.62 and no exact zeros at all after 60 epochs; its
-  two smallest weights are 0.04 and 0.12 in absolute value.
+- With the default invscaling schedule, the objective gaps after 60 epochs are 0.95, 0.03 and 0.64: at most
+  $5 \times 10^{-4}$ of the objective. The weights are within 0.4 of the exact values, which are of order 10. The gaps
+  fluctuate from epoch to epoch rather than fall steadily.
+- With a constant step of 0.01, the lasso's gap swings between 6 and 98 from the tenth epoch on and is 35 at epoch 60.
+  The constant-step ridge run swings between 12 and 399 and ends at 27.
+- Averaging the iterates of the constant-step ridge run brings its gap at epoch 60 down to 0.012, with every weight
+  within 0.06 of the exact value.
+- The cumulative-penalty lasso finds the exact solution's zero set, age, s2 and s4, and keeps it from epoch 53 on. Plain
+  subgradient SGD with the same schedule ends with a gap of 0.63 and no exact zeros; its two smallest weights are 0.03
+  and 0.11 in absolute value.
 
 <SgdTrajectories />
 
@@ -139,10 +234,17 @@ patients) at $\alpha = 1$, one point per epoch, for 60 epochs. The exact minimis
 
 ## Trade-offs
 
-- **Use an exact solver when the data fit in memory.** On data sets of thousands to a few million rows, `Ridge`,
-  `Lasso` and `ElasticNet` are fast, exact and have fewer settings to tune.
-- **Use SGD at scale or online.** For very large or streaming data, or high-dimensional sparse features such as text,
-  SGD is often the only practical option, and its approximation error is small next to the statistical error.
+- **Use an exact solver when the data fit in memory.** On data sets of thousands to a few million rows, `Ridge`, `Lasso`
+  and `ElasticNet` are fast, exact and have fewer settings to tune.
+- **Use a variance-reduced method for large data in memory.** SAG and SAGA (scikit-learn's `solver="saga"`) converge to
+  the exact minimiser with a constant step. SAGA applies the L1 penalty by its proximal step and gives exact zeros
+  <Cite id="defazio2014" />. For a linear model each stored gradient is a scalar times $\xvec_i$, so the extra memory is
+  one number per sample (<NoteLink to="variance-reduction">variance reduction</NoteLink>).
+- **Use SGD at scale or online.** For streaming data, or high-dimensional sparse features such as text, SGD is often the
+  only practical option, and its approximation error is small next to the statistical error. FTRL-Proximal is the usual
+  choice when the model must also be sparse. <NoteLink to="online-learning-for-linear-models">Online learning for linear
+  models</NoteLink> covers the exact $O(d^2)$ alternative, <NoteLink to="recursive-least-squares-filter">recursive least
+  squares</NoteLink>.
 - **Tuning cost.** SGD adds a schedule, an initial step size, a number of epochs and a tolerance to the model's own
   $\alpha$ and $\rho$. The exact solvers need only the model's parameters.
 - **Selection.** If exact zeros matter, as in <NoteLink to="feature-selection">feature selection</NoteLink>, prefer an
@@ -150,11 +252,11 @@ patients) at $\alpha = 1$, one point per epoch, for 60 epochs. The exact minimis
 
 ## Pitfalls
 
-- **Unscaled features.** Without standardisation, SGD diverges or stalls. Scaling is not optional here, as it can be
-  for OLS.
-- **Reading an unconverged fit.** After a fixed number of epochs the weights still fluctuate. Compare against an exact
-  solver on a subsample, watch the training objective, or use averaging.
-- **Mismatched penalties.** `SGDRegressor(alpha=a, penalty="l2")` corresponds to `Ridge(alpha=n * a)`, not
-  `Ridge(alpha=a)`. The lasso and elastic-net scalings do match.
-- **Shuffling.** Samples sorted by time or label make consecutive updates correlated and the path biased. Shuffle each
-  epoch, which `SGDRegressor` does by default.
+- **Unscaled features.** Without standardisation, SGD diverges or stalls. Scaling is not optional here, as it can be for
+OLS. - **Reading an unconverged fit.** After a fixed number of epochs the weights still fluctuate. Compare against an
+exact solver on a subsample, watch the training objective, or use averaging. - **Averaging a lasso fit.** Averaged
+iterates lose the exact zeros of the cumulative-penalty update. Read the zero set from the last iterate, or refit the
+selected features. - **Mismatched penalties.** `SGDRegressor(alpha=a, penalty="l2")` corresponds to
+`Ridge(alpha=n * a)`, not `Ridge(alpha=a)`. The lasso and elastic-net scalings do match. - **Shuffling.** Samples sorted
+by time or label make consecutive updates correlated and the path biased. Shuffle each epoch, which `SGDRegressor` does
+by default.

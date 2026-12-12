@@ -1,393 +1,463 @@
-import { banana, funnel, nonCentredFunnel } from 'aifn-methods/data/targets'
+/**
+ * HMC on Neal's funnel (centred and non-centred) and a hard banana, leapfrog step by leapfrog step, and four chains
+ * each of random-walk Metropolis, MALA and HMC with their ESS and R̂ (omai-engine/sampling, run in `hmc.worker.ts`).
+ */
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { cartesian, heatmap, lines, points, polygons, type Curve, type Polygon } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { workerStage } from 'omai-render/producer'
 import {
-  effectiveSampleSize,
-  hmc,
-  mala,
-  randomWalkMetropolis,
-  sampleChains,
-  splitRhat,
-  type HmcState,
-  type LogDensity,
-} from 'aifn-compute/inference/stochastic'
-import { stream } from 'aifn-compute/foundation/random'
-import { linspace, tensor, toFlat, type Tensor } from 'aifn-compute/foundation/tensor'
-import type { Trace } from 'aifn-compute/foundation/trace'
-import { useMemo, useState } from 'react'
-import { Player, Switch } from 'aifn-render/controls'
-import { Dashboard, DashboardCell, DashboardRow, Figure } from 'aifn-render/layout'
-import { call, choice, row, slider, useComputed, useFigureState, variants, type Task } from 'aifn-render/state'
-import { Bars, Curve, Handle, Plot, Plots, Points, Raster, Readout, useAxis } from 'aifn-render/viz'
-import { formatValue } from '@lab/views'
-import { seriesColor, useTheme } from 'aifn-render/design'
-import { cn } from 'aifn-render/lib/utils'
+  ControlPanel,
+  DraggablePoints,
+  FigureFrame,
+  inBox,
+  NumberField,
+  Player,
+  ResponsiveChart,
+  Select,
+  useJob,
+  useParams,
+  usePlayback,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { slot } from '@lab/kit/plot/data'
+import {
+  CHAINS,
+  DRAWS,
+  ITERATIONS,
+  WARMUP,
+  targetOf,
+  type CompareInput,
+  type CompareRow,
+  type Iteration,
+  type TargetKey,
+  type TrajectoryInput,
+} from './hmc-study'
 
-const f3 = (v: number) => formatValue(Number(v.toPrecision(3)))
-const grid = (lo: number, hi: number, n: number) => toFlat(linspace(lo, hi, n))
+const f3 = (v: number) => formatNumber(Number(v.toPrecision(3)))
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
 type P2 = [number, number]
 
 // ── Targets, each drawn in plot coordinates ─────────────────────────────────────────────────────────────────────────
 //
-// The funnel's parameters are θ = (v, x) with v the log-variance; the plot puts x across and v up, the usual picture.
-// The non-centred funnel samples θ = (v, z) with x = z·e^{v/2}; its draws are mapped back by the target's `toOriginal`
-// and drawn on the same funnel, so the two parameterisations are compared on one picture.
+// The funnel's parameters are (v, x) with v the log-variance; the plot puts x across and v up, the usual picture. The
+// non-centred funnel samples two standard normals; its points come back constrained to (v, x) and are drawn on the same
+// funnel, so the two parameterisations are compared on one picture.
 
-type Target = {
-  /** What the sampler runs on. */
-  density: LogDensity
-  /** The same density as a worker task: its registry address and parameters. */
-  task: Task<LogDensity>
-  /** Sampler coordinates → plot coordinates. */
-  toPlot: (theta: ArrayLike<number>) => P2
-  /** Plot coordinates → sampler coordinates (for the draggable start). */
+type View = {
+  /** Constrained coordinates → plot coordinates. */
+  toPlot: (c: readonly number[]) => P2
+  /** Plot coordinates → constrained coordinates. */
   fromPlot: (p: P2) => number[]
-  /** The density drawn behind (always the centred model, in plot coordinates). */
-  shown: LogDensity
-  shownAt: (p: P2) => number[]
+  /** The density drawn behind (the centred model's, in plot coordinates). */
+  shown: TargetKey
   box: { x: P2; y: P2 }
   labels: { x: string; y: string; first: string; second: string }
   start: P2
 }
 
-const FUNNEL = funnel()
-const NC_FUNNEL = nonCentredFunnel()
-const BANANA_PARAMS = { a: 1, b: 2 }
-const HARD_BANANA = banana(BANANA_PARAMS)
-const FUNNEL_BOX = { x: [-12, 12] as P2, y: [-8, 8] as P2 }
-const funnelLabels = { x: 'x', y: 'v (log variance)', first: 'v', second: 'x' }
-
-const TARGETS: Record<'centred funnel' | 'non-centred funnel' | 'hard banana', Target> = {
-  'centred funnel': {
-    density: FUNNEL,
-    task: call('data/targets/funnel'),
-    toPlot: (t) => [t[1], t[0]],
-    fromPlot: ([x, v]) => [v, x],
-    shown: FUNNEL,
-    shownAt: ([x, v]) => [v, x],
-    box: FUNNEL_BOX,
-    labels: funnelLabels,
-    start: [0.2, -4.5],
-  },
-  'non-centred funnel': {
-    density: NC_FUNNEL,
-    task: call('data/targets/nonCentredFunnel'),
-    toPlot: (t) => {
-      const c = toFlat(NC_FUNNEL.toOriginal(tensor(Array.from(t))) as Tensor)
-      return [c[1], c[0]]
-    },
-    fromPlot: ([x, v]) => [v, x * Math.exp(-v / 2)],
-    shown: FUNNEL,
-    shownAt: ([x, v]) => [v, x],
-    box: FUNNEL_BOX,
-    labels: funnelLabels,
-    start: [0.2, -4.5],
-  },
+const FUNNEL_VIEW: Omit<View, 'shown'> = {
+  toPlot: (c) => [c[1] ?? 0, c[0] ?? 0],
+  fromPlot: ([x, v]) => [v, x],
+  box: { x: [-12, 12], y: [-8, 8] },
+  labels: { x: 'x', y: 'v (log variance)', first: 'v', second: 'x' },
+  start: [0.2, -4.5],
+}
+const VIEWS: Record<TargetKey, View> = {
+  'centred funnel': { ...FUNNEL_VIEW, shown: 'centred funnel' },
+  'non-centred funnel': { ...FUNNEL_VIEW, shown: 'centred funnel' },
   'hard banana': {
-    density: HARD_BANANA,
-    task: call('data/targets/banana', BANANA_PARAMS),
-    toPlot: (t) => [t[0], t[1]],
+    toPlot: (c) => [c[0] ?? 0, c[1] ?? 0],
     fromPlot: (p) => [...p],
-    shown: HARD_BANANA,
-    shownAt: (p) => [...p],
+    shown: 'hard banana',
     box: { x: [-4, 4], y: [-4, 22] },
     labels: { x: 'x', y: 'y', first: 'x', second: 'y' },
     start: [-2.5, 10],
   },
 }
-type TargetKey = keyof typeof TARGETS
-const TARGET_KEYS = Object.keys(TARGETS) as TargetKey[]
-
-/** Each target with its own start (placed on the chart, moved by its handle; each target keeps its own). */
-const startOf = (t: Target) => ({
-  sx: slider(t.box.x[0], t.box.x[1], t.start[0], { onChart: true, label: 'start x' }),
-  sy: slider(t.box.y[0], t.box.y[1], t.start[1], { onChart: true, label: 'start y' }),
-})
-const TARGET = variants(
-  {
-    'centred funnel': { label: 'centred funnel', params: startOf(TARGETS['centred funnel']) },
-    'non-centred funnel': { label: 'non-centred funnel', params: startOf(TARGETS['non-centred funnel']) },
-    'hard banana': { label: 'hard banana', params: startOf(TARGETS['hard banana']) },
-  },
-  { label: '1 · target', choiceLabel: 'target' },
-)
-const integrator = (label: string) =>
-  row(label, {
-    eps: slider(0.02, 1, 0.3, { label: 'step size ε', step: 0.01 }),
-    L: slider(2, 60, 25, { label: 'path length L (steps)', step: 1 }),
-  })
+const TARGET_OPTIONS: { value: TargetKey; label: string }[] = [
+  { value: 'centred funnel', label: 'centred funnel' },
+  { value: 'non-centred funnel', label: 'non-centred funnel (x = z·exp(v/2))' },
+  { value: 'hard banana', label: 'hard banana' },
+]
 
 /** log π of the shown density on a grid in plot coordinates, floored so that the funnel's neck does not wash out. */
-function logDensityGrid(t: Target, n = 110) {
-  const x = grid(t.box.x[0], t.box.x[1], n)
-  const y = grid(t.box.y[0], t.box.y[1], n)
-  const z = y.map((yi) => x.map((xj) => Math.max(-12, t.shown.logDensity(tensor(t.shownAt([xj, yi]))) as number)))
+function logDensityGrid(view: View, n = 110) {
+  const t = targetOf(view.shown)
+  const at = (lo: number, hi: number) => Array.from({ length: n }, (_, i) => lo + ((hi - lo) * i) / (n - 1))
+  const x = at(view.box.x[0], view.box.x[1])
+  const y = at(view.box.y[0], view.box.y[1])
+  const z = y.map((yi) => x.map((xj) => Math.max(-12, t.logDensity(view.fromPlot([xj, yi])))))
   return { x, y, z }
 }
 
-/** Rows of an (L + 1)×2 trajectory, mapped to plot coordinates. */
-function trajectoryPoints(traj: Tensor, t: Target): P2[] {
-  const flat = toFlat(traj)
-  return Array.from({ length: flat.length / 2 }, (_, i) => t.toPlot([flat[2 * i], flat[2 * i + 1]]))
+/** Keep the last finished value while a new one runs. */
+function useLastResult<R>(result: R | undefined, initial: R): R {
+  const [held, setHeld] = useState(initial)
+  if (result !== undefined && result !== held) setHeld(result)
+  return result ?? held
 }
 
-const ITERATIONS = 40
+const createWorker = () => new Worker(new URL('./hmc.worker.ts', import.meta.url), { type: 'module' })
 
-type Iteration = {
-  points: P2[]
-  dH: number[]
-  energyError: number
-  divergent: boolean
-  accepted: boolean
-  sample: P2
-}
+/** Bars from 0 at integer positions, as polygons (negative heights go down). */
+const barShapes = (xs: readonly number[], ys: readonly number[], name: string, colour: string): Polygon[] =>
+  xs.flatMap((x, i) => {
+    const y = ys[i]
+    if (y === undefined || !Number.isFinite(y)) return []
+    return [
+      {
+        name,
+        colour,
+        opacity: 0.85,
+        edges: false,
+        points: [
+          [x - 0.35, 0],
+          [x + 0.35, 0],
+          [x + 0.35, y],
+          [x - 0.35, y],
+        ],
+      },
+    ]
+  })
+
+const NO_ITERATIONS: Iteration[] = []
 
 export function HmcFunnelTrajectories() {
-  const state = useFigureState({ target: TARGET, integrator: integrator('2 · integrator') })
-  const key = state.target.key
-  const { eps, L } = state.integrator
-  // A new target starts from its first frame: the position is kept with the target it was played on.
-  const [played, setPlayed] = useState({ key, pos: 0 })
-  const pos = played.key === key ? played.pos : 0
-  const setPos = (p: number) => setPlayed({ key, pos: p })
-  const target = TARGETS[key]
-  const surface = useMemo(() => logDensityGrid(target), [target])
-  const { sx, sy } = state.target.values
-  const start = useMemo((): P2 => [sx, sy], [sx, sy])
-  const x0 = useMemo(() => target.fromPlot(start), [target, start])
+  const tk = useTokens()
+  const { values: v, set } = useParams({ target: 'centred funnel' as TargetKey, eps: 0.3, L: 25 })
+  const { target: key, eps } = v
+  const L = Math.max(2, Math.round(v.L))
+  const view = VIEWS[key]
+  // Each target keeps its own start, moved by its handle.
+  const [starts, setStarts] = useState<Record<TargetKey, P2>>(() => ({
+    'centred funnel': VIEWS['centred funnel'].start,
+    'non-centred funnel': VIEWS['non-centred funnel'].start,
+    'hard banana': VIEWS['hard banana'].start,
+  }))
+  const start = starts[key]
+  const surface = useMemo(() => logDensityGrid(view), [view])
 
-  // Frames: 0 is the start, then L leapfrog points per iteration.
-  const frameCount = ITERATIONS * L
-  const at = Math.min(pos, frameCount)
-  const need = at === 0 ? 0 : Math.floor((at - 1) / L) + 1
-  // The handle follows the pointer at once; the chain (all 40 trajectories, ≈ 15 ms) reruns in a Web Worker on every
-  // change, latest wins, so a drag never waits for it: the chain shows dimmed until the answer for the newest start
-  // lands. The task names aifn's exports by address with plain inputs; `then` maps the trace to plot coordinates.
-  const run = useComputed(
-    () =>
-      call<Trace<HmcState>>(
-        'foundation/trace/trace',
-        call('inference/stochastic/hmc', target.task, { stepSize: eps, steps: L }),
-        { x0 },
-        ITERATIONS,
-        { stream: call('foundation/random/stream', 'showcase-hmc') },
-      ),
-    [target, eps, L, x0],
-    {
-      mode: 'worker',
-      initial: [] as Iteration[],
-      then: (tr) =>
-        tr.steps.slice(1).map((s): Iteration => {
-          const H = toFlat(s.energies)
-          return {
-            points: trajectoryPoints(s.trajectory, target),
-            dH: H.map((h) => h - H[0]),
-            energyError: s.energyError,
-            divergent: s.divergent,
-            accepted: s.accepted,
-            sample: target.toPlot(toFlat(s.x)),
-          }
-        }),
-    },
+  // The handle follows the pointer at once; the chain (forty trajectories, tens of milliseconds) reruns in the worker on
+  // every change, latest wins, so a drag never waits for it: the chain shows dimmed until the newest answer lands.
+  const stages = useMemo(
+    () => [
+      workerStage<unknown, Iteration[]>({
+        name: 'running HMC',
+        createWorker,
+        input: (): TrajectoryInput => ({ kind: 'trajectories', target: key, eps, L, start: view.fromPlot(start) }),
+      }),
+    ],
+    [key, eps, L, start, view],
   )
-  const iterations = run.value
+  const job = useJob<Iteration[]>({ stages, inputs: [key, eps, L, start[0], start[1]] })
+  const iterations = useLastResult(job.phase === 'done' ? job.result : undefined, NO_ITERATIONS)
+  const stale = job.phase === 'running'
 
-  // The played frame as numbers (fi = −1 at the start), so the memos below key on values. A trajectory that turned
-  // non-finite stops early; its later frames show its last point.
+  // Frames: 0 is the start, then L leapfrog points per iteration. A new target starts from its first frame.
+  const frameCount = ITERATIONS * L
+  const pb = usePlayback(frameCount + 1, { fps: 60 })
+  const { pause, seek } = pb
+  useEffect(() => {
+    pause()
+    seek(0)
+  }, [key, pause, seek])
+  const at = Math.min(pb.frame, frameCount)
+  const need = at === 0 ? 0 : Math.floor((at - 1) / L) + 1
+
+  // The played frame as numbers (fi = −1 at the start). A trajectory that turned non-finite stops early; its later
+  // frames show its last point.
   const fi = need - 1
-  const current = fi >= 0 ? iterations[fi] : null
-  const fk = current ? Math.min(((at - 1) % L) + 1, current.points.length - 1) : 0
+  const current = fi >= 0 ? iterations[fi] : undefined
+  const currentPoints = useMemo(() => {
+    const pts: P2[] = []
+    const flat = current?.points ?? []
+    for (let j = 0; j + 1 < flat.length; j += 2) pts.push(view.toPlot([flat[j] ?? 0, flat[j + 1] ?? 0]))
+    return pts
+  }, [current, view])
+  const fk = current ? Math.min(((at - 1) % L) + 1, currentPoints.length - 1) : 0
   const finished = fi >= 0 && ((at - 1) % L) + 1 === L ? fi + 1 : Math.max(fi, 0)
   const done = useMemo(() => iterations.slice(0, finished), [iterations, finished])
 
   const layers = useMemo(() => {
-    const past = iterations.slice(0, Math.max(fi, 0)).flatMap((it) => [...it.points, [NaN, NaN] as P2])
-    const partial = current ? current.points.slice(0, fk + 1) : []
-    const samples = [start, ...done.map((d) => d.sample)]
-    const divergentStarts = done.flatMap((d, j) => (d.divergent ? [j === 0 ? start : done[j - 1].sample] : []))
+    const toPts = (flat: readonly number[]) => {
+      const pts: P2[] = []
+      for (let j = 0; j + 1 < flat.length; j += 2) pts.push(view.toPlot([flat[j] ?? 0, flat[j + 1] ?? 0]))
+      return pts
+    }
+    const past = iterations
+      .slice(0, Math.max(fi, 0))
+      .flatMap((it) => [...toPts(it.points), [Number.NaN, Number.NaN] as P2])
+    const partial = currentPoints.slice(0, fk + 1)
+    const samples = [start, ...done.map((d) => view.toPlot(d.sample))]
+    const divergentStarts = done.flatMap((d, j) => {
+      if (!d.divergent) return []
+      const prev = j === 0 ? undefined : done[j - 1]
+      return [prev ? view.toPlot(prev.sample) : start]
+    })
     const xy = (pts: P2[]) => ({ x: pts.map((p) => p[0]), y: pts.map((p) => p[1]) })
     return { past: xy(past), partial: xy(partial), samples: xy(samples), divergent: xy(divergentStarts) }
-  }, [iterations, fi, fk, current, done, start])
+  }, [iterations, fi, fk, currentPoints, done, start, view])
+
+  const surfaceLayer = useMemo(
+    () =>
+      heatmap(surface.z, {
+        x: surface.x,
+        y: surface.y,
+        ramp: 'blues',
+        colourBar: false,
+        opacity: 0.75,
+        label: 'log π',
+      }),
+    [surface],
+  )
+  const buildPlane = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          surfaceLayer,
+          lines([
+            { name: 'earlier trajectories', ...layers.past, colour: slot(tk, 1), width: 1, opacity: stale ? 0.4 : 0.8 },
+            {
+              name: 'current trajectory',
+              ...layers.partial,
+              colour: slot(tk, 2),
+              markers: true,
+              opacity: stale ? 0.4 : 1,
+            },
+          ]),
+          points([
+            { name: 'samples', ...layers.samples, colour: slot(tk, 3), size: 6, opacity: stale ? 0.4 : 1 },
+            ...(layers.divergent.x.length > 0
+              ? [{ name: 'divergent start', ...layers.divergent, colour: tk.fg, size: 11, symbol: 'diamond' }]
+              : []),
+          ]),
+        ],
+        {
+          figure: fig,
+          x: { label: view.labels.x, limits: view.box.x },
+          y: { label: view.labels.y, limits: view.box.y },
+        },
+      ),
+    [surfaceLayer, layers, stale, tk, view],
+  )
 
   const energy = useMemo(() => {
     const dH = current ? current.dH.slice(0, fk + 1) : [0]
     return { x: dH.map((_, k) => k), y: dH }
   }, [current, fk])
+  const buildEnergy = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'zero', x: [0, L], y: [0, 0], colour: tk.muted, dash: 'dashed', width: 1 },
+            { name: 'ΔH = H − H₀ along the trajectory', ...energy, colour: slot(tk, 2), markers: true },
+          ]),
+        ],
+        { figure: fig, x: { label: 'leapfrog step', limits: [0, L] }, y: { label: 'H − H₀', limits: [-3, 3] } },
+      ),
+    [energy, L, tk],
+  )
 
   const perIteration = useMemo(() => {
     const xs = done.map((_, j) => j + 1)
     return {
-      x: xs,
-      ok: done.map((d) => (d.divergent ? NaN : clamp(d.energyError, -3, 3))),
-      bad: done.map((d) => (d.divergent ? 3 : NaN)),
+      ok: barShapes(
+        xs,
+        done.map((d) => (d.divergent ? Number.NaN : clamp(d.energyError, -3, 3))),
+        'final ΔH (clipped to ±3)',
+        slot(tk, 0),
+      ),
+      bad: barShapes(
+        xs,
+        done.map((d) => (d.divergent ? 3 : Number.NaN)),
+        'divergent',
+        slot(tk, 3),
+      ),
     }
-  }, [done])
-  const px = useAxis({ label: target.labels.x, range: target.box.x, key: key === 'hard banana' ? 'banana' : 'funnel' })
-  const py = useAxis({ label: target.labels.y, range: target.box.y, key: key === 'hard banana' ? 'banana' : 'funnel' })
-  const stepAxis = useAxis({ label: 'leapfrog step', range: [0, L] })
-  const dhAxis = useAxis({ label: 'H − H₀', range: [-3, 3] })
-  const itAxis = useAxis({ label: 'iteration', range: [0, ITERATIONS + 1] })
-  const finalAxis = useAxis({ label: 'final ΔH', range: [-3, 3] })
+  }, [done, tk])
+  const buildFinal = useCallback(
+    (fig: Figure) =>
+      cartesian([polygons([...perIteration.ok, ...perIteration.bad])], {
+        figure: fig,
+        x: { label: 'iteration', limits: [0, ITERATIONS + 1] },
+        y: { label: 'final ΔH', limits: [-3, 3] },
+      }),
+    [perIteration],
+  )
+
+  const handle = (
+    <DraggablePoints
+      points={[start]}
+      constrain={inBox(view.box.x, view.box.y)}
+      colour={slot(tk, 3)}
+      radius={9}
+      labels={['start']}
+      onChange={(pts) => {
+        const p = pts[0]
+        if (p) setStarts((s) => ({ ...s, [key]: [p[0], p[1]] }))
+      }}
+    />
+  )
 
   const divergences = done.filter((d) => d.divergent).length
   const accepted = done.filter((d) => d.accepted).length
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="HMC on the funnel and a hard banana, leapfrog step by leapfrog step"
       purpose="A fixed step size that suits the funnel's mouth is unstable in its neck, so trajectories there blow up (divergences); the non-centred parameterisation turns the funnel into a Gaussian and the divergences vanish."
-      defaultSize="L"
-      state={state}
+      playback={pb}
       controls={
-        <>
-          <Switch
-            label="non-centred (x = z·exp(v/2))"
-            checked={key === 'non-centred funnel'}
-            disabled={key === 'hard banana'}
-            onChange={(on: boolean) => state.set('target', on ? 'non-centred funnel' : 'centred funnel')}
-          />
-          <Player
-            label="3 · play"
-            value={at}
-            onChange={setPos}
-            count={frameCount + 1}
-            format={(p) => (p === 0 ? 'start' : `iteration ${Math.floor((p - 1) / L) + 1}, step ${((p - 1) % L) + 1}`)}
-          />
-        </>
+        <div className="flex w-full flex-col gap-3">
+          <ControlPanel title="1 · target">
+            <Select
+              label="target"
+              value={key}
+              options={TARGET_OPTIONS}
+              onChange={(x: TargetKey) => set({ target: x })}
+            />
+          </ControlPanel>
+          <ControlPanel title="2 · integrator" columns={2}>
+            <NumberField
+              label="step size ε"
+              value={eps}
+              onChange={(x) => set({ eps: x })}
+              min={0.02}
+              max={1}
+              step={0.01}
+            />
+            <NumberField
+              label="path length L (steps)"
+              value={L}
+              onChange={(x) => set({ L: x })}
+              min={2}
+              max={60}
+              step={1}
+              integer
+            />
+          </ControlPanel>
+          <div className="w-full">
+            <Player
+              controller={pb}
+              stamp={(p) =>
+                `3 · ${p === 0 ? 'start' : `iteration ${Math.floor((p - 1) / L) + 1}, step ${((p - 1) % L) + 1}`}`
+              }
+            />
+          </div>
+        </div>
       }
-      readouts={{
-        'so far': (
-          <>
-            <Readout label="iteration" value={fi >= 0 ? `${fi + 1} of ${ITERATIONS}` : '0'} />
-            <Readout label="ΔH now" value={current ? f3(current.dH[fk]) : '0'} />
-            <Readout label="divergent trajectories" value={`${divergences} of ${done.length}`} />
-            <Readout label="accepted" value={`${accepted} of ${done.length}`} />
-          </>
-        ),
-      }}
-      caption="Drag the start (the large dot) to rerun the chain from there. Left: log π (floored at −12) with the finished trajectories (thin), the current one up to the played leapfrog step, the samples, and a diamond where each divergent trajectory began. Top right: the energy error H − H₀ along the current trajectory; an exact flow keeps it at 0. Bottom right: the final energy error of each finished trajectory, clipped to ±3; divergent ones (|ΔH| > 1000 or non-finite) are drawn at the top in their own colour. On the centred funnel, started in the neck at v = −4.5 with ε = 0.3, ε is above the neck's stable step (about 2·exp(v/2) ≈ 0.21 there), so most trajectories gain energy and are rejected, the chain sticks, and about a quarter diverge. Switch to non-centred and every trajectory keeps |ΔH| small, is accepted, and none diverge. On the non-centred funnel the sampler runs on (v, z) and every point is mapped back to (x, v)."
+      readouts={[
+        { label: 'iteration', value: fi >= 0 ? `${fi + 1} of ${ITERATIONS}` : '0' },
+        { label: 'ΔH now', value: current ? f3(current.dH[fk] ?? Number.NaN) : '0' },
+        { label: 'divergent trajectories', value: `${divergences} of ${done.length}` },
+        { label: 'accepted', value: `${accepted} of ${done.length}` },
+      ]}
+      caption="Drag the start (the large dot) to rerun the chain from there. Left: log π (floored at −12) with the finished trajectories (thin), the current one up to the played leapfrog step, the samples, and a diamond where each divergent trajectory began. Top right: the energy error H − H₀ along the current trajectory; an exact flow keeps it at 0. Bottom right: the final energy error of each finished trajectory, clipped to ±3; divergent ones (|ΔH| > 1000 or non-finite) are drawn at the top in their own colour. On the centred funnel, started in the neck at v = −4.5 with ε = 0.3, ε is above the neck's stable step (about 2·exp(v/2) ≈ 0.21 there), so trajectories that start there gain energy and are rejected (or diverge) and the chain sticks until one escapes; each return to the neck sticks again. Choose the non-centred funnel and every trajectory keeps |ΔH| small, is accepted, and none diverge. On the non-centred funnel the sampler runs on two standard normals (v = 3z₀, x = z₁·exp(v/2)) and every point is mapped back to (x, v)."
     >
-      <Dashboard>
-        <DashboardRow minHeight={380}>
-          <DashboardCell ratio={1.3}>
-            <Plot x={px} y={py} renderer="canvas">
-              <Raster {...surface} valueLabel="log π" colorBar={false} fillOpacity={0.75} />
-              {/* The chain's marks are live: patched as the start is dragged, the raster never resent. */}
-              <Curve name="earlier trajectories" {...layers.past} slot={1} thin live stale={run.stale} />
-              <Curve name="current trajectory" {...layers.partial} slot={2} showPoints live stale={run.stale} />
-              <Points name="samples" {...layers.samples} slot={3} live stale={run.stale} />
-              <Points name="divergent start" {...layers.divergent} emphasis shape={4} live stale={run.stale} />
-              <Handle {...state.handle(['target.sx', 'target.sy'], { label: 'start' })} />
-            </Plot>
-          </DashboardCell>
-          <DashboardCell>
-            <Plots rows={2}>
-              <Plot x={stepAxis} y={dhAxis} renderer="canvas">
-                <Curve name="ΔH = H − H₀ along the trajectory" {...energy} slot={2} showPoints live />
-                <Curve name="zero" x={[0, L]} y={[0, 0]} muted dashed />
-              </Plot>
-              <Plot x={itAxis} y={finalAxis} renderer="canvas">
-                <Bars name="final ΔH (clipped to ±3)" x={perIteration.x} y={perIteration.ok} slot={0} live />
-                <Bars name="divergent" x={perIteration.x} y={perIteration.bad} slot={3} live />
-              </Plot>
-            </Plots>
-          </DashboardCell>
-        </DashboardRow>
-      </Dashboard>
-    </Figure>
+      <div className="grid w-full grid-cols-1 gap-3 md:grid-cols-[1.3fr_1fr]">
+        <ResponsiveChart className="min-w-0" aspect={1} build={buildPlane} overlay={handle} />
+        <div className="flex min-w-0 flex-col gap-2">
+          <ResponsiveChart aspect={1.6} build={buildEnergy} />
+          <ResponsiveChart aspect={1.6} build={buildFinal} />
+        </div>
+      </div>
+    </FigureFrame>
   )
 }
 
 // ── Several chains: ESS and R̂ of random-walk MH, MALA and HMC ────────────────────────────────────────────────────────
 
-const SAMPLERS = ['random-walk MH', 'MALA', 'HMC'] as const
-const CHAINS = 4
-const DRAWS = 600
-const WARMUP = 100
-
-/** Per-coordinate draws of every chain, in plot coordinates (the funnel's (x, v), the banana's (x, y)). */
-function plotDraws(draws: Tensor, t: Target) {
-  const [m, n] = draws.shape
-  const flat = toFlat(draws)
-  const first: number[][] = []
-  const second: number[][] = []
-  for (let c = 0; c < m; c++) {
-    const a: number[] = []
-    const b: number[] = []
-    for (let i = 0; i < n; i++) {
-      const o = (c * n + i) * 2
-      const p = t.toPlot([flat[o], flat[o + 1]])
-      a.push(p[1])
-      b.push(p[0])
-    }
-    first.push(a)
-    second.push(b)
-  }
-  return { first, second }
-}
+const NO_ROWS: CompareRow[] = []
+const STEPS = Array.from({ length: DRAWS }, (_, i) => i + WARMUP + 1)
 
 export function HmcSamplerComparison() {
-  const state = useFigureState({
-    target: row('1 · target', { key: choice(TARGET_KEYS, 'centred funnel', { label: 'target' }) }),
-    integrator: integrator('2 · HMC'),
-  })
-  const key: TargetKey = state.target.key
-  const { eps, L } = state.integrator
-  const target = TARGETS[key]
-  // Twelve chains of 700 steps: rerun when a slider is released.
-  const computed = useComputed(
-    () => {
-      const starts = (k: number) => ({
-        x0: target.fromPlot([2 * Math.cos(k * 1.9), target === TARGETS['hard banana'] ? 2 : -1 + k]),
-      })
-      const algs = {
-        'random-walk MH': randomWalkMetropolis(target.density, { scale: 1 }),
-        MALA: mala(target.density, { stepSize: 0.1 }),
-        HMC: hmc(target.density, { stepSize: eps, steps: L }),
-      }
-      return SAMPLERS.map((name, j) => {
-        const res = sampleChains(algs[name], starts, {
-          chains: CHAINS,
-          steps: DRAWS + WARMUP,
-          warmup: WARMUP,
-          stream: stream(`showcase-compare-${j}`),
-          record: { divergent: (s) => ('divergent' in s && s.divergent ? 1 : 0) },
-        })
-        const d = plotDraws(res.draws, target)
-        const divergent = res.traces.reduce(
-          (acc, tr) => acc + toFlat(tr.series.divergent).reduce((a, b) => a + b, 0),
-          0,
-        )
-        return {
-          name,
-          essFirst: effectiveSampleSize(d.first),
-          essSecond: effectiveSampleSize(d.second),
-          rhatFirst: splitRhat(d.first),
-          rhatSecond: splitRhat(d.second),
-          trace: d.first[0],
-          divergent,
-          rate: res.traces.reduce((a, tr) => a + (tr.final as { acceptanceRate: number }).acceptanceRate, 0) / CHAINS,
-        }
+  const tk = useTokens()
+  const { values: v, set } = useParams({ target: 'centred funnel' as TargetKey, eps: 0.3, L: 25 })
+  const { target: key, eps } = v
+  const L = Math.max(2, Math.round(v.L))
+  // Twelve chains of 700 steps (seconds with HMC's L gradients per draw): in the worker, the last result held.
+  const stages = useMemo(
+    () => [
+      workerStage<unknown, CompareRow[]>({
+        name: 'running the chains',
+        createWorker,
+        input: (): CompareInput => ({ kind: 'compare', target: key, eps, L }),
+      }),
+    ],
+    [key, eps, L],
+  )
+  const job = useJob<CompareRow[]>({ stages, inputs: [key, eps, L] })
+  const results = useLastResult(job.phase === 'done' ? job.result : undefined, NO_ROWS)
+  const stale = job.phase === 'running'
+  const names = VIEWS[key].labels
+
+  const build = useCallback(
+    (fig: Figure) => {
+      const curves: Curve[] = results.map((r, j) => ({
+        name: r.name,
+        x: STEPS,
+        y: r.trace,
+        colour: slot(tk, j + 2),
+        width: 1,
+        opacity: stale ? 0.4 : 1,
+      }))
+      return cartesian([lines(curves)], {
+        figure: fig,
+        x: { label: 'step', limits: [WARMUP, WARMUP + DRAWS] },
+        y: { label: names.first },
       })
     },
-    [target, eps, L],
-    { mode: 'release' },
+    [results, stale, tk, names],
   )
-  const results = computed.value
-
-  const names = target.labels
-  const steps = useMemo(() => Array.from({ length: DRAWS }, (_, i) => i + WARMUP + 1), [])
-  const sx = useAxis({ label: 'step', range: [WARMUP, WARMUP + DRAWS] })
-  const sy = useAxis({ label: names.first, key })
-  const mode = useTheme().resolved
-  const ess = (v: number) => formatValue(Math.round(v))
-  const rhat = (v: number) => v.toFixed(3)
+  const ess = (x: number) => formatNumber(Math.round(x))
+  const rhat = (x: number) => x.toFixed(3)
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Four chains each: ESS and R̂ of random-walk MH, MALA and HMC"
       purpose="On the centred funnel every sampler under-explores v, which shows as a small bulk ESS and an R̂ above 1.01; the non-centred funnel is easy for all three, and HMC's long, gradient-guided moves give it the largest ESS per draw."
-      defaultSize="M"
-      state={state}
-      readouts={
-        <div className="max-w-full overflow-x-auto">
+      controls={
+        <div className="flex w-full flex-col gap-3">
+          <ControlPanel title="1 · target">
+            <Select
+              label="target"
+              value={key}
+              options={TARGET_OPTIONS}
+              onChange={(x: TargetKey) => set({ target: x })}
+            />
+          </ControlPanel>
+          <ControlPanel title="2 · HMC" columns={2}>
+            <NumberField
+              label="step size ε"
+              value={eps}
+              onChange={(x) => set({ eps: x })}
+              min={0.02}
+              max={1}
+              step={0.01}
+            />
+            <NumberField
+              label="path length L (steps)"
+              value={L}
+              onChange={(x) => set({ L: x })}
+              min={2}
+              max={60}
+              step={1}
+              integer
+            />
+          </ControlPanel>
+        </div>
+      }
+      readouts={stale ? [{ label: 'chains', value: `running ${Math.round(job.progress * 100)}%` }] : []}
+      caption={`Each sampler runs ${CHAINS} chains of ${DRAWS} draws after ${WARMUP} warm-up steps from dispersed starts: random-walk MH with proposal sd 1, MALA with step 0.1, HMC with the ε and L above (L gradient evaluations per draw, so HMC does L times the work of MALA). The table gives the bulk ESS (rank-normalised, split chains) of each coordinate out of ${CHAINS * DRAWS} draws and the rank-normalised split R̂, red above 1.01. The chart is chain 1's trace of ${names.first} for each sampler. On the funnel, v is the hard coordinate: the centred chains stick in the neck.`}
+    >
+      <div className="flex w-full flex-col gap-3">
+        <ResponsiveChart aspect={720 / 280} narrowAspect={1.6} build={build} />
+        <div className={`max-w-full overflow-x-auto ${stale ? 'opacity-50' : ''}`}>
           <table className="text-xs whitespace-nowrap">
             <thead className="text-muted-foreground">
               <tr>
@@ -407,16 +477,16 @@ export function HmcSamplerComparison() {
                     <span
                       aria-hidden
                       className="mr-1.5 inline-block size-2 rounded-full"
-                      style={{ background: seriesColor(mode, j + 2) }}
+                      style={{ background: slot(tk, j + 2) }}
                     />
                     {r.name}
                   </td>
                   <td className="px-2 text-right">{ess(r.essFirst)}</td>
                   <td className="px-2 text-right">{ess(r.essSecond)}</td>
-                  <td className={cn('px-2 text-right', r.rhatFirst > 1.01 && 'text-destructive')}>
+                  <td className={`px-2 text-right ${r.rhatFirst > 1.01 ? 'text-destructive' : ''}`}>
                     {rhat(r.rhatFirst)}
                   </td>
-                  <td className={cn('px-2 text-right', r.rhatSecond > 1.01 && 'text-destructive')}>
+                  <td className={`px-2 text-right ${r.rhatSecond > 1.01 ? 'text-destructive' : ''}`}>
                     {rhat(r.rhatSecond)}
                   </td>
                   <td className="px-2 text-right">{f3(r.rate)}</td>
@@ -426,14 +496,7 @@ export function HmcSamplerComparison() {
             </tbody>
           </table>
         </div>
-      }
-      caption={`Each sampler runs ${CHAINS} chains of ${DRAWS} draws after ${WARMUP} warm-up steps from dispersed starts: random-walk MH with proposal sd 1, MALA with step 0.1, HMC with the ε and L above (L gradient evaluations per draw, so HMC does L times the work of MALA). The table gives the bulk ESS (rank-normalised, split chains) of each coordinate out of ${CHAINS * DRAWS} draws and the rank-normalised split R̂, red above 1.01. The chart is chain 1's trace of ${names.first} for each sampler. On the funnel, v is the hard coordinate: the centred chains stick in the neck.`}
-    >
-      <Plot x={sx} y={sy}>
-        {results.map((r, j) => (
-          <Curve key={r.name} name={r.name} x={steps} y={r.trace} slot={j + 2} thin stale={computed.stale} />
-        ))}
-      </Plot>
-    </Figure>
+      </div>
+    </FigureFrame>
   )
 }

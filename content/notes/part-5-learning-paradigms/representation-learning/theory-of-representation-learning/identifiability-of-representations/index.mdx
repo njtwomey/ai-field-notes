@@ -1,26 +1,165 @@
 ---
 title: 'Identifiability of representations'
 kind: concept
-summary: 'A latent-variable model is identifiable up to a group of transformations, such as permutations or linear maps, if parameter settings with the same data distribution differ only by a member of the group. Nonlinear models with independent latents are not identifiable unaided.'
-tags: [representation-learning, learning-theory]
-aliases: ['identifiable representation', 'identifiability up to symmetry']
+summary: 'A latent-variable model is identifiable up to a set of transformations if any two models that fit the same data distribution have latents related by one of them. Nonlinear models with independent latents are not identifiable without extra structure.'
+tags: [representation-learning, learning-theory, worked-example]
+aliases: ['identifiable representation', 'identifiability up to symmetry', 'linear identifiability', 'Darmois construction']
 requires: [independent-component-analysis]
-related: [nonlinear-independent-component-analysis, disentangled-representations, causal-representation-learning]
-references: []
-status: stub
-updated: 2026-10-17
+related: [nonlinear-independent-component-analysis, disentangled-representations, causal-representation-learning, factor-analysis, principal-component-analysis, contrastive-learning]
+references: [comon1994, hyvarinen2000, hyvarinen1999nonlinear, locatello2019, hyvarinen2016, khemakhem2020, locatello2020weak, vonkugelgen2021, zimmermann2021, roeder2021, hyvarinen2023]
+status: draft
+updated: 2026-12-05
 ---
 
+import { LatentTwist } from './LatentTwist'
+
 <Definition>
-To be written.
+Let observations be generated as $\xvec = g(\zvec)$ from latents $\zvec \in \reals^d$ with distribution $p(\zvec)$ and
+an invertible decoder $g$. The model is **identifiable up to a set $\Acal$ of transformations** if any other pair
+$(\tilde{g}, \tilde{p})$ that generates the same distribution of $\xvec$ has latents related to the true ones by a
+member of $\Acal$: $\tilde{g}^{-1}(\xvec) = a\paren{g^{-1}(\xvec)}$ for some $a \in \Acal$. A representation is
+identifiable when the encoder that inverts the model is determined by the data up to $\Acal$. Typical sets are
+permutations with rescaling of each coordinate, permutations with invertible maps of each coordinate, orthogonal maps
+and invertible linear maps <Cite id="hyvarinen2023" />.
 </Definition>
 
 ## Intuition
 
-## Details
+A representation learnt from unlabelled data is useful to read only if it is determined by the data. If two encoders
+fit the data equally well and one of them mixes the true factors, nothing in the training data prefers the other, and
+a coordinate of the learnt code cannot be read as "the size" or "the position" of anything. Identifiability is the
+guarantee that rules this out, up to a stated set of harmless changes.
+
+The parameters of a neural network are never identifiable: permuting hidden units gives a different parameter vector
+and the same function. The question for representations is about the function: whether the map from inputs to codes
+is pinned down, and up to what.
+
+<NoteLink to="linear-models">Linear models</NoteLink> show the pattern. With Gaussian latents a rotation of the latent
+space changes nothing observable. With non-Gaussian latents a rotation changes the shape of the latent distribution, and
+<NoteLink to="independent-component-analysis">independent component analysis</NoteLink> can detect and undo it. Once the
+decoder may be any nonlinear function, even non-Gaussian latents cannot be recovered, because there are nonlinear maps
+that leave every factorised distribution unchanged while mixing its coordinates.
+
+## The linear case
+
+Let $\xvec = \Amat\zvec$ with $\zvec \sim \Gauss(\zeros, \eye)$ and an invertible mixing matrix $\Amat$. The data are
+Gaussian with covariance $\Amat\Amat\transpose$. For any orthogonal $\Rmat$, the model with mixing $\Amat\Rmat$ and
+latents $\Rmat\transpose\zvec \sim \Gauss(\zeros, \eye)$ has covariance $\Amat\Rmat\Rmat\transpose\Amat\transpose =
+\Amat\Amat\transpose$, so it generates exactly the same data. Gaussian latents are identifiable only up to rotation,
+which is the rotation indeterminacy of <NoteLink to="factor-analysis">factor analysis</NoteLink>.
+
+When the latents are independent and at most one is Gaussian, the rotation is no longer free. Comon proved that linear
+<Gloss name="ica" /> then recovers the latents up to permutation and scaling <Cite id="comon1994" />. A sum of
+independent non-Gaussian variables is closer to Gaussian than its terms, so the rotation that makes the outputs as
+non-Gaussian as possible is the one that unmixes them <Cite id="hyvarinen2000" />.
+
+## The nonlinear case
+
+Hyvärinen and Pajunen showed that nonlinear ICA has infinitely many solutions <Cite id="hyvarinen1999nonlinear" />.
+Locatello et al. restated the result for disentanglement: for $d > 1$ and any factorised $p(\zvec)$ there are
+infinitely many invertible maps $h$ that leave the distribution of $\zvec$ unchanged and whose every output depends on
+every input <Cite id="locatello2019" />. The construction is short enough to derive.
+
+**A twist that preserves the Gaussian.** Take $d = 2$ and $\zvec \sim \Gauss(\zeros, \eye)$, written in
+<NoteLink to="polar-coordinates">polar coordinates</NoteLink> $(r, \theta)$. The density $\frac{1}{2\pi} e^{-r^2/2}$
+depends only on $r$. Define $h$ by
+
+$$
+h(r, \theta) = (r,\; \theta + \alpha r),
+$$
+
+which turns each point about the origin by an angle proportional to its radius. The map keeps every radius, and its
+Jacobian in polar coordinates is $\begin{pmatrix} 1 & 0 \\ \alpha & 1 \end{pmatrix}$, with determinant 1. The area
+element $r\,dr\,d\theta$ is therefore preserved, and so is a density that depends on $r$ alone: $h(\zvec) \sim
+\Gauss(\zeros, \eye)$. Its first output, $\hat{z}_1 = r\cos(\theta + \alpha r)$, depends on both $z_1$ and $z_2$
+whenever $\alpha \ne 0$.
+
+**Two models, one distribution.** The data $\xvec = g(\zvec)$ can be written $\xvec = (g \circ h^{-1})(\hat{\zvec})$
+with $\hat{\zvec} = h(\zvec)$. The second model has the same prior and the decoder $g \circ h^{-1}$, so it generates
+the same distribution of $\xvec$. Its encoder $h \circ g^{-1}$ returns codes whose coordinates mix the true factors.
+Maximum likelihood, or any other criterion computed from $p(\xvec)$ alone, cannot prefer one model to the other.
+
+**Any factorised prior.** For a latent with marginal cumulative distributions $F_i$, the maps
+$u_i = \Phi^{-1}(F_i(z_i))$, with $\Phi$ the standard normal cumulative distribution, send it to $\Gauss(\zeros, \eye)$.
+Applying the twist there and mapping back gives a mixing map that preserves the original prior. No assumption on the
+shape of $p(\zvec)$ alone restores identifiability.
+
+<LatentTwist />
+
+## Routes to identifiability
+
+Every positive result adds structure beyond <Gloss name="iid" /> observations of $\xvec$ and a factorised prior.
+
+- **An auxiliary variable.** If the latents are independent given an observed variable $\uvec$, such as a time segment
+  or a label, and their distribution changes enough with $\uvec$, a nonlinear mixing is identifiable up to permutation
+  and per-coordinate maps. Time-contrastive learning <Cite id="hyvarinen2016" /> and the identifiable
+  <Gloss name="vae" /> <Cite id="khemakhem2020" /> are built on this;
+  <NoteLink to="nonlinear-independent-component-analysis">nonlinear ICA</NoteLink> covers them.
+- **Paired observations.** Pairs that share a random subset of factors identify the factors up to permutation and
+  per-coordinate maps, given knowledge of how many factors changed <Cite id="locatello2020weak" />. Augmentations that
+  change only "style" factors let contrastive learning recover the shared "content" block up to an invertible map of
+  that block <Cite id="vonkugelgen2021" />.
+- **A matched contrastive objective.** If the latents are uniform on a hypersphere, the positive of each latent is drawn
+  from a von Mises-Fisher distribution centred on it, and the decoder is injective, then encoders with outputs on the
+  sphere that minimise <Gloss name="infonce" /> recover the latents up to an orthogonal transformation
+  <Cite id="zimmermann2021" />.
+- **A discriminative model form.** Models whose logits are inner products $f(\xvec)\transpose g(\yvec)$ between an input
+  embedding and a target embedding, a form shared by classifiers,
+  <NoteLink to="contrastive-predictive-coding">contrastive predictive coding</NoteLink> and masked
+  <Gloss name="language-model">language models</Gloss>, learn $f$ uniquely up to an invertible linear map when the
+  targets are diverse enough <Cite id="roeder2021" />.
+
+The guarantees differ in what they allow. Permutation with per-coordinate maps is the strongest and supports reading
+single coordinates. Linear or orthogonal identifiability supports <NoteLink to="embedding-evaluation">linear
+probes</NoteLink> and comparison of runs after a linear alignment, but not reading single coordinates.
 
 ## Worked example
 
+**Rotation of Gaussian latents.** Let $\Amat = \diag(2, 1)$ and let $\Rmat$ rotate by $30°$, with
+$\cos 30° = 0.866$ and $\sin 30° = 0.5$.
+
+1. Multiplying out,
+
+   $$
+   \Amat\Rmat = \begin{pmatrix} 2(0.866) & 2(-0.5) \\ 0.5 & 0.866 \end{pmatrix} = \begin{pmatrix} 1.732 & -1 \\ 0.5 & 0.866 \end{pmatrix}.
+   $$
+
+2. Its rows have squared lengths $3 + 1 = 4$ and $0.25 + 0.75 = 1$, and their inner product is
+   $0.866 - 0.866 = 0$, so $(\Amat\Rmat)(\Amat\Rmat)\transpose = \diag(4, 1) = \Amat\Amat\transpose$.
+3. Both mixings give $\xvec \sim \Gauss(\zeros, \diag(4, 1))$. The data cannot reveal the $30°$.
+
+**Rotation of uniform latents.** Let $z_1$ and $z_2$ be independent and uniform with unit variance, so each has excess
+kurtosis $-1.2$. After a $45°$ rotation, $\hat{z}_1 = (z_1 - z_2)/\sqrt{2}$. The fourth cumulant of a sum of independent
+terms is the sum of their fourth cumulants, each scaled by the fourth power of its weight. The variance of $\hat{z}_1$
+is still 1, so its excess kurtosis is $-1.2 \times 2 \times (1/\sqrt2)^4 = -0.6$. The rotated latent is closer to
+Gaussian, which is the signal ICA uses to undo the rotation.
+
+**The twist.** With $\alpha = 0.8$, the point $(1, 0)$ moves to $(\cos 0.8, \sin 0.8) = (0.70, 0.72)$ and the point
+$(2, 0)$ moves to $(2\cos 1.6, 2\sin 1.6) = (-0.06, 2.00)$. Both points had $z_2 = 0$. The point further along $z_1$ now
+has the smaller first coordinate, so $\hat{z}_1$ no longer increases with $z_1$. Each point keeps its radius, so its
+Gaussian density is unchanged.
+
+## In practice
+
+Identifiability is measured on <NoteLink to="synthetic-data">synthetic data</NoteLink> with known factors. The usual
+score is the mean correlation coefficient: correlate each learnt coordinate with each true factor, match them one to one
+to maximise the total, and average the matched absolute correlations. For linear identifiability the score is the fit of
+the best linear map between two representations, for example by canonical correlation, across runs with different seeds
+<Cite id="roeder2021" />. On real data the true factors are unknown, and agreement between independent training runs is
+the available evidence.
+
 ## Assumptions
 
+- The decoder is invertible on the support of the latents, and the latent dimension is known. A renderer in which one
+  object can hide another breaks invertibility.
+- The results concern the population optimum of the objective. A finite-sample estimate can be far from it.
+- Each positive result rests on a modelling assumption about the data, such as conditional independence given an
+  auxiliary variable or a specific distribution of positive pairs. The guarantee is only as good as that assumption.
+
 ## Pitfalls
+
+- **Equating a good fit with a recovered latent.** A model with the best likelihood can still have mixed latents; the
+  twist above has the same likelihood as the truth.
+- **Assuming a non-Gaussian prior is enough.** It is enough for linear mixing and not for nonlinear mixing.
+- **Reading single coordinates under linear identifiability.** Only the subspace is determined. A coordinate of the
+  code can still be a combination of factors.

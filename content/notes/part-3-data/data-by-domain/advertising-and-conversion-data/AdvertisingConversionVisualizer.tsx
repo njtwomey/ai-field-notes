@@ -1,24 +1,18 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+
+type ModelingFocus = 'delayed_feedback' | 'negative_downsampling'
+
+const MODELING_FOCUS_OPTIONS: { value: ModelingFocus; label: string }[] = [
+  { value: 'delayed_feedback', label: 'Delayed Feedback Window (Attribution truncation: Chapelle 2014)' },
+  { value: 'negative_downsampling', label: 'Negative Downsampling Calibration (He et al. 2014, McMahan et al. 2013)' },
+]
 
 export function AdvertisingConversionVisualizer() {
-  const state = useFigureState({
-    modelingFocus: choice<'delayed_feedback' | 'negative_downsampling'>(
-      [
-        { value: 'delayed_feedback', label: 'Delayed Feedback Window (Attribution truncation: Chapelle 2014)' },
-        {
-          value: 'negative_downsampling',
-          label: 'Negative Downsampling Calibration (He et al. 2014, McMahan et al. 2013)',
-        },
-      ],
-      'delayed_feedback',
-      { label: 'ad data challenge' },
-    ),
-    parameter: slider(1, 30, 7, {
-      step: 1,
-      label: 'attribution window length (days) / downsample rate divisor',
-    }),
-  })
+  const tokens = useTokens()
+  const { values, set } = useParams({ modelingFocus: 'delayed_feedback' as ModelingFocus, parameter: 7 })
 
   const results = useMemo(() => {
     // Generate trade-off curves across day horizon d in [1, 30]
@@ -28,7 +22,7 @@ export function AdvertisingConversionVisualizer() {
     for (let d = 1; d <= 30; d += 1) {
       xGrid.push(d)
       let val = 0
-      if (state.modelingFocus === 'delayed_feedback') {
+      if (values.modelingFocus === 'delayed_feedback') {
         // Cumulative conversion percentage 1 - exp(-0.18 * d)
         val = 100.0 * (1.0 - Math.exp(-0.18 * d))
       } else {
@@ -41,12 +35,12 @@ export function AdvertisingConversionVisualizer() {
       yGrid.push(val)
     }
 
-    const currentParam = state.parameter
+    const currentParam = values.parameter
     let capturedConversionPct = 0
     let falseNegativeRate = 0
     let calibratedStatus = ''
 
-    if (state.modelingFocus === 'delayed_feedback') {
+    if (values.modelingFocus === 'delayed_feedback') {
       capturedConversionPct = 100.0 * (1.0 - Math.exp(-0.18 * currentParam))
       falseNegativeRate = 100.0 - capturedConversionPct
       calibratedStatus = `Window captures ${capturedConversionPct.toFixed(1)}% of all delayed conversions`
@@ -67,47 +61,79 @@ export function AdvertisingConversionVisualizer() {
       falseNegativeRate,
       calibratedStatus,
     }
-  }, [state.modelingFocus, state.parameter])
+  }, [values.modelingFocus, values.parameter])
 
-  const axisX = useAxis({
-    label:
-      state.modelingFocus === 'delayed_feedback' ? 'attribution window duration (days)' : 'downsampling factor (1 / w)',
-    range: [1, 30],
-  })
-  const axisY = useAxis({
-    label:
-      state.modelingFocus === 'delayed_feedback'
-        ? 'cumulative conversions captured (%)'
-        : 'calibrated probability distortion (%)',
-    range: [0, 105],
-  })
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([{ name: 'response curve', x: results.xGrid, y: results.yGrid, colour: tokens.tab0, width: 2.5 }]),
+          points([
+            {
+              name: 'current operating point',
+              x: [results.currentX],
+              y: [results.currentY],
+              colour: tokens.tab0,
+              size: 6,
+            },
+          ]),
+        ],
+        {
+          figure: fig,
+          title:
+            values.modelingFocus === 'delayed_feedback'
+              ? 'Conversion capture rate vs attribution window'
+              : 'Probability distortion vs downsampling rate',
+          x: {
+            label:
+              values.modelingFocus === 'delayed_feedback'
+                ? 'attribution window duration (days)'
+                : 'downsampling factor (1 / w)',
+            limits: [1, 30],
+          },
+          y: {
+            label:
+              values.modelingFocus === 'delayed_feedback'
+                ? 'cumulative conversions captured (%)'
+                : 'calibrated probability distortion (%)',
+            limits: [0, 105],
+          },
+        },
+      ),
+    [results, values, tokens],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Advertising and conversion data: delayed feedback horizons and negative downsampling"
-      state={state}
-      hoverReadout={false}
       caption="Evaluating conversion dynamics in ad ranking pipelines. Conversions arrive with substantial delays (hours to weeks) after ad impressions. Truncating the attribution window to 7 days captures only ~72% of true conversions, introducing false negative bias on recent clicks (Chapelle 2014). For massive negative impression logs, downsampling negatives by rate w accelerates training by 10-30x, requiring exact calibration correction p = p' / (p' + (1 - p')/w) to restore unbiased probabilities (He et al. 2014, McMahan et al. 2013)."
-      readouts={
+      controls={
         <>
-          <Readout label="conversion capture rate" value={`${results.capturedConversionPct.toFixed(1)}%`} />
-          <Readout label="censored false negative bias" value={`${results.falseNegativeRate.toFixed(1)}% uncaptured`} />
-          <Readout label="calibration contract" value={results.calibratedStatus} />
+          <Select
+            label="ad data challenge"
+            value={values.modelingFocus}
+            onChange={(v) => set({ modelingFocus: v })}
+            options={MODELING_FOCUS_OPTIONS}
+          />
+          <NumberField
+            label="attribution window length (days) / downsample rate divisor"
+            value={values.parameter}
+            onChange={(v) => set({ parameter: v })}
+            min={1}
+            max={30}
+            step={1}
+          />
         </>
       }
+      readouts={[
+        { label: 'conversion capture rate', value: `${results.capturedConversionPct.toFixed(1)}%` },
+        { label: 'censored false negative bias', value: `${results.falseNegativeRate.toFixed(1)}% uncaptured` },
+        { label: 'calibration contract', value: results.calibratedStatus },
+      ]}
     >
-      <Plot
-        x={axisX}
-        y={axisY}
-        title={
-          state.modelingFocus === 'delayed_feedback'
-            ? 'Conversion capture rate vs attribution window'
-            : 'Probability distortion vs downsampling rate'
-        }
-      >
-        <Curve name="response curve" x={results.xGrid} y={results.yGrid} slot={0} width={2.5} />
-        <Points name="current operating point" x={[results.currentX]} y={[results.currentY]} slot={0} size={6} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

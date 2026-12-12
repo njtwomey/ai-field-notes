@@ -1,249 +1,305 @@
-import { arRegimes, meanShifts, poissonShifts, varianceShifts } from 'aifn-methods/data/synthetic'
-import { coalMining } from 'aifn-methods/data/real'
-import type { Dataset } from 'aifn-methods/data'
+/**
+ * Bayesian online changepoint detection, one observation at a time (omai-engine/dynamics/filtering
+ * `bocpdAlgorithm`, `constantHazard`, `mapChangepoints`, `segmentOps`), on series from omai-engine/datasets
+ * `changepointSeries` or the coal-mining disaster counts.
+ */
+import { useCallback, useEffect, useMemo, useRef } from 'react'
+import { generate } from 'omai-engine/data'
+import { changepointSeries, coalMiningCounts } from 'omai-engine/datasets'
 import {
-  bocpd,
-  bocpdForecast,
-  bocpdPredictiveDensity,
+  bocpdAlgorithm,
   constantHazard,
-  laggedObservations,
   mapChangepoints,
-  normalGamma,
-  normalKnownVariance,
-  poissonGamma,
-  regressionNormalGamma,
-  runLengthMass,
-  runLengthRow,
-  type BocpdState,
-  type ConjugatePredictive,
-  type Regressed,
-  type RunStats,
-} from 'aifn-compute/inference/filtering'
-import { stream } from 'aifn-compute/foundation/random'
-import { toFlat } from 'aifn-compute/foundation/tensor'
-import { extend, seek, trace, type Trace } from 'aifn-compute/foundation/trace'
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { Player } from 'aifn-render/controls'
-import { Dashboard, DashboardCell, DashboardRow, Figure } from 'aifn-render/layout'
-import { slider, useFigureState, variants } from 'aifn-render/state'
-import { Bars, Curve, Handle, Plot, Plots, Raster, Readout, useAxis } from 'aifn-render/viz'
-import { formatValue } from '@lab/views'
+  segmentOps,
+  type BocpdHistory,
+  type BocpdHypothesis,
+  type ConjugateModel,
+} from 'omai-engine/dynamics/filtering'
+import { keyFromPath } from 'omai-engine/random'
+import { toFlat } from 'omai-engine/tensor'
+import { iterate } from 'omai-engine/trace'
+import { cartesian, heatmap, lines, type Curve } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import {
+  ControlPanel,
+  DraggableLine,
+  FigureFrame,
+  NumberField,
+  Player,
+  ResponsiveChart,
+  Select,
+  useParams,
+  usePlayback,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { slot, useHeldRange } from '@lab/kit/plot/data'
 
-const f3 = (v: number) => formatValue(Number(v.toPrecision(3)))
+const f3 = (v: number) => formatNumber(Number(v.toPrecision(3)))
 
-// ── Row 1: the data ─────────────────────────────────────────────────────────────────────────────────────────────────
+// ── The data ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-const n = slider(100, 400, 250, { step: 10, label: 'length n' })
-const meanGap = slider(20, 150, 60, { step: 5, label: 'mean gap between changes' })
-const seed = slider(1, 40, 1, { step: 1, label: 'seed' })
+type DataKey = 'mean' | 'variance' | 'rate' | 'ar' | 'trend' | 'coal'
+const DATA_OPTIONS: { value: DataKey; label: string }[] = [
+  { value: 'mean', label: 'mean shifts' },
+  { value: 'variance', label: 'variance shifts' },
+  { value: 'rate', label: 'Poisson rate shifts (counts)' },
+  { value: 'ar', label: 'AR(1) regimes' },
+  { value: 'trend', label: 'trend breaks' },
+  { value: 'coal', label: 'coal-mining disasters (1851–1962)' },
+]
+const COUNTS: readonly DataKey[] = ['rate', 'coal']
+/** The shortest segment the generator draws. */
+const MIN_SEGMENT = 5
 
-/** Each dataset's parameters (the row), and how it is made (DATASETS). */
-const DATA = variants(
-  {
-    mean: {
-      label: 'mean shifts',
-      params: {
-        n,
-        meanGap,
-        jump: slider(0.5, 5, 3, { label: 'spread of means' }),
-        sd: slider(0.2, 2, 1, { label: 'noise sd' }),
-        seed,
-      },
+type Series = { values: number[]; times: number[]; truth: number[] }
+type DataKnobs = { n: number; meanGap: number; shift: number; noise: number; meanRate: number; seed: number }
+
+/** A generated series (a new segment before each step with probability 1 / meanGap) or the coal-mining counts. */
+function seriesOf(key: DataKey, p: DataKnobs): Series {
+  if (key === 'coal') {
+    const c = coalMiningCounts()
+    const values = Array.from(toFlat(c.values))
+    return { values, times: c.times ? Array.from(toFlat(c.times)) : values.map((_, i) => i), truth: [] }
+  }
+  const g = generate(changepointSeries, {
+    knobs: {
+      n: p.n,
+      kind: key,
+      hazard: 1 / p.meanGap,
+      minSegment: MIN_SEGMENT,
+      noise: p.noise,
+      shift: p.shift,
+      meanRate: p.meanRate,
     },
-    variance: {
-      label: 'variance shifts',
-      params: { n, meanGap, minRatio: slider(1.2, 6, 2.5, { label: 'least sd ratio' }), seed },
-    },
-    poisson: {
-      label: 'Poisson shifts (counts)',
-      params: { n, meanGap, minRatio: slider(1.2, 6, 2, { label: 'least rate ratio' }), seed },
-    },
-    ar: {
-      label: 'AR regimes (a = 0.9, −0.7)',
-      params: { n, meanGap, sd: slider(0.2, 2, 1, { label: 'innovation sd' }), seed },
-    },
-    coal: { label: 'coal-mining disasters (1851–1962)', params: {} },
-  },
-  { label: 'data', choiceLabel: 'dataset' },
-)
-type Values = Readonly<Record<string, number>>
-const DATASETS: Record<DataKey, (p: Values) => Dataset> = {
-  mean: (p) =>
-    meanShifts(stream(`bocpd-${p.seed}`), { n: p.n, meanGap: p.meanGap, jump: p.jump, sd: p.sd, minJump: p.sd }),
-  variance: (p) => varianceShifts(stream(`bocpd-${p.seed}`), { n: p.n, meanGap: p.meanGap, minRatio: p.minRatio }),
-  poisson: (p) => poissonShifts(stream(`bocpd-${p.seed}`), { n: p.n, meanGap: p.meanGap, minRatio: p.minRatio }),
-  ar: (p) => arRegimes(stream(`bocpd-${p.seed}`), { n: p.n, meanGap: p.meanGap, sd: p.sd }),
-  coal: () => coalMining(),
-}
-type DataKey = 'mean' | 'variance' | 'poisson' | 'ar' | 'coal'
-const COUNTS: readonly DataKey[] = ['poisson', 'coal']
-const NATURAL: Record<DataKey, ModelKey> = {
-  mean: 'normal',
-  variance: 'normalGamma',
-  poisson: 'poisson',
-  ar: 'ar',
-  coal: 'poisson',
-}
-
-// ── Row 2: the segment model and the hazard ─────────────────────────────────────────────────────────────────────────
-
-/** Every model sees observations as `Regressed` records, so one trace type serves all (scalar models read `y`). */
-type Obs = Regressed
-function scalar<S extends RunStats>(m: ConjugatePredictive<number, S>): ConjugatePredictive<Obs, S> {
+    key: keyFromPath(0, 'lab/bocpd', p.seed),
+  })
+  const values = Array.from(toFlat(g.data.values))
   return {
-    name: m.name,
-    prior: () => m.prior(),
-    predictive: (s) => m.predictive(s),
-    update: (s, x) => m.update(s, x.y),
-    value: (x) => x.y,
+    values,
+    times: g.data.times ? Array.from(toFlat(g.data.times)) : values.map((_, i) => i),
+    truth: [...(g.truth.changepoints ?? [])],
   }
 }
 
-/** Each segment model's prior (the row), and the conjugate predictive it makes (SEGMENT_MODELS). */
-const MODELS = variants(
-  {
-    normal: {
-      label: 'normal, known sd',
-      params: {
-        mean: slider(-5, 5, 0, { label: 'prior mean μ₀' }),
-        priorSd: slider(0.5, 10, 3, { label: 'prior sd of the mean σ₀' }),
-        sd: slider(0.1, 3, 1, { label: 'noise sd σ' }),
-      },
-    },
-    normalGamma: {
-      label: 'normal–gamma',
-      params: {
-        mean: slider(-5, 5, 0, { label: 'prior mean μ₀' }),
-        kappa: slider(0.01, 5, 0.1, { label: 'prior strength κ₀' }),
-        alpha: slider(0.5, 10, 1, { label: 'precision shape α₀' }),
-        beta: slider(0.1, 10, 1, { label: 'precision rate β₀' }),
-      },
-    },
-    poisson: {
-      label: 'Poisson–gamma (counts only)',
-      params: {
-        shape: slider(0.2, 10, 1, { label: 'rate prior shape' }),
-        rate: slider(0.05, 5, 0.5, { label: 'rate prior rate' }),
-      },
-    },
-    ar: {
-      label: 'autoregression',
-      params: {
-        order: slider(1, 3, 1, { step: 1, label: 'order p' }),
-        priorScale: slider(0.1, 3, 1, { label: 'coefficient prior sd' }),
-        alpha: slider(0.5, 10, 1, { label: 'noise shape α' }),
-        beta: slider(0.1, 10, 1, { label: 'noise scale β' }),
-      },
-    },
-  },
-  {
-    label: 'model and hazard',
-    choiceLabel: 'predictive model',
-    shared: { lambda: slider(10, 400, 100, { step: 5, label: 'hazard: mean gap λ (H = 1/λ)' }) },
-  },
-)
-const SEGMENT_MODELS: Record<ModelKey, (p: Values) => ConjugatePredictive<Obs>> = {
-  normal: (p) => scalar(normalKnownVariance({ mean: p.mean, priorSd: p.priorSd, sd: p.sd })),
-  normalGamma: (p) => scalar(normalGamma({ mean: p.mean, kappa: p.kappa, alpha: p.alpha, beta: p.beta })),
-  poisson: (p) => scalar(poissonGamma({ shape: p.shape, rate: p.rate })),
-  ar: (p) => regressionNormalGamma({ dimension: p.order + 1, priorScale: p.priorScale, alpha: p.alpha, beta: p.beta }),
+// ── The segment model and the hazard ─────────────────────────────────────────────────────────────────────────────────
+
+type ModelKey = 'normal' | 'variance' | 'normalGamma' | 'poisson' | 'ar' | 'trend'
+const MODEL_OPTIONS: { value: ModelKey; label: string }[] = [
+  { value: 'normal', label: 'mean: normal, known sd' },
+  { value: 'variance', label: 'variance: normal, known mean' },
+  { value: 'normalGamma', label: 'mean and variance: normal–gamma' },
+  { value: 'poisson', label: 'rate: Poisson–gamma (counts only)' },
+  { value: 'ar', label: 'AR(1) coefficient, known noise' },
+  { value: 'trend', label: 'linear trend, known noise' },
+]
+const NATURAL: Record<DataKey, ModelKey> = {
+  mean: 'normal',
+  variance: 'variance',
+  rate: 'poisson',
+  ar: 'ar',
+  trend: 'trend',
+  coal: 'poisson',
 }
-type ModelKey = 'normal' | 'normalGamma' | 'poisson' | 'ar'
+type ModelKnobs = {
+  priorMean: number
+  priorStd: number
+  sigma: number
+  knownMean: number
+  kappa: number
+  alpha: number
+  beta: number
+  shape: number
+  rate: number
+  coefStd: number
+  interceptStd: number
+  slopeStd: number
+}
+
+/** The conjugate segment model of a choice and its prior's knobs. */
+function conjugate(key: ModelKey, p: ModelKnobs): ConjugateModel {
+  switch (key) {
+    case 'normal':
+      return { kind: 'normal-known-variance', sigma: p.sigma, priorMean: p.priorMean, priorStd: p.priorStd }
+    case 'variance':
+      return { kind: 'normal-known-mean', mean: p.knownMean, alpha: p.alpha, beta: p.beta }
+    case 'normalGamma':
+      return { kind: 'normal-gamma', mu0: p.priorMean, kappa0: p.kappa, alpha0: p.alpha, beta0: p.beta }
+    case 'poisson':
+      return { kind: 'poisson-gamma', shape: p.shape, rate: p.rate }
+    case 'ar':
+      return { kind: 'ar1-known-noise', sigma: p.sigma, priorStd: p.coefStd }
+    case 'trend':
+      return {
+        kind: 'trend-known-noise',
+        sigma: p.sigma,
+        priorMean: p.priorMean,
+        interceptStd: p.interceptStd,
+        slopeStd: p.slopeStd,
+      }
+  }
+}
 
 /** The run-length heatmap's floor: probabilities below 10⁻⁶ share the lightest colour. */
 const FLOOR = -6
+/** Hypotheses below e^THRESHOLD of the total are dropped, far under the heatmap's floor. */
+const THRESHOLD = Math.log(1e-9)
+
+type Run = {
+  /** The hypotheses before observation k (after k observations), k = 0 … N. */
+  hyps: (readonly BocpdHypothesis[])[]
+  history: BocpdHistory
+}
+
+/** The whole run, one state per observation: 400 observations take a few milliseconds. */
+function runBocpd(y: readonly number[], model: ConjugateModel, lambda: number): Run {
+  const alg = bocpdAlgorithm(y, model, constantHazard(lambda), { threshold: THRESHOLD })
+  const hyps: (readonly BocpdHypothesis[])[] = []
+  let history: BocpdHistory | undefined
+  for (const { state } of iterate(alg, { maxSteps: y.length })) {
+    hyps.push(state.hyps)
+    history = state.history
+  }
+  if (!history) throw new Error('bocpd: no state')
+  return { hyps, history }
+}
+
+const verticals = (at: readonly number[], [lo, hi]: readonly [number, number]) => ({
+  x: at.flatMap((c) => [c, c, Number.NaN]),
+  y: at.flatMap(() => [lo, hi, Number.NaN]),
+})
 
 export function BocpdShowcase() {
-  const state = useFigureState({ data: DATA, model: MODELS })
-  const data = state.data
-  const model = state.model
-  const counts = COUNTS.includes(data.key)
-  // A change of dataset brings its natural model; the reader can then pick any model that fits the data's type (the
-  // Poisson model only for counts).
-  const lastData = useRef(data.key)
-  const { set } = state
+  const tk = useTokens()
+  const { values: v, set } = useParams({
+    data: 'mean' as DataKey,
+    n: 250,
+    meanGap: 60,
+    shift: 3,
+    noise: 1,
+    meanRate: 5,
+    seed: 1,
+    model: 'normal' as ModelKey,
+    priorMean: 0,
+    priorStd: 3,
+    sigma: 1,
+    knownMean: 0,
+    kappa: 0.1,
+    alpha: 1,
+    beta: 1,
+    shape: 1,
+    rate: 0.5,
+    coefStd: 1,
+    interceptStd: 3,
+    slopeStd: 0.1,
+    lambda: 100,
+  })
+  const counts = COUNTS.includes(v.data)
+
+  // A change of dataset brings its natural model and starts again; the reader can then pick any model that fits the
+  // data's type (the Poisson model only for counts).
+  const lastData = useRef(v.data)
   useEffect(() => {
-    if (lastData.current !== data.key) {
-      lastData.current = data.key
-      set('model', NATURAL[data.key])
-      setPos(0)
-    } else if (model.key === 'poisson' && !counts) set('model', NATURAL[data.key])
-  }, [data.key, model.key, counts, set])
+    if (lastData.current !== v.data) {
+      lastData.current = v.data
+      set({ model: NATURAL[v.data] })
+    } else if (v.model === 'poisson' && !counts) set({ model: NATURAL[v.data] })
+  }, [v.data, v.model, counts, set])
 
-  const dataKey = `${data.key}:${JSON.stringify(data.values)}`
-  const ds = useMemo(() => DATASETS[data.key](data.values as unknown as Values), [dataKey]) // eslint-disable-line react-hooks/exhaustive-deps
-  const values = useMemo(() => Array.from(toFlat(ds.x)), [ds])
-  const times = useMemo(() => (ds.t ? Array.from(toFlat(ds.t)) : values.map((_, i) => i)), [ds, values])
-  const truth = useMemo(() => (ds.meta.truth?.task === 'changepoint' ? ds.meta.truth.changepoints : []), [ds])
-
-  const order = model.key === 'ar' ? (model.values as unknown as Values).order : 0
-  // Observation i is x[i + order]: an autoregression needs p lags before its first observation.
-  const obs = useMemo<Obs[]>(
-    () => (order > 0 ? laggedObservations(values, order) : values.map((y) => ({ y, z: [] as number[] }))) as Obs[],
-    [values, order],
+  const ds = useMemo(
+    () =>
+      seriesOf(v.data, {
+        n: v.n,
+        meanGap: v.meanGap,
+        shift: v.shift,
+        noise: v.noise,
+        meanRate: v.meanRate,
+        seed: v.seed,
+      }),
+    [v.data, v.n, v.meanGap, v.shift, v.noise, v.meanRate, v.seed],
   )
-  const modelKey = `${model.key}:${JSON.stringify(model.values)}`
-  const segmentModel = useMemo(
-    () => SEGMENT_MODELS[model.key](model.values as unknown as Values),
-    [modelKey.replace(/"lambda":[^,}]*/, '')], // eslint-disable-line react-hooks/exhaustive-deps
+  const { values, times, truth } = ds
+  const N = values.length
+  const model = useMemo(
+    () =>
+      conjugate(v.model, {
+        priorMean: v.priorMean,
+        priorStd: v.priorStd,
+        sigma: v.sigma,
+        knownMean: v.knownMean,
+        kappa: v.kappa,
+        alpha: v.alpha,
+        beta: v.beta,
+        shape: v.shape,
+        rate: v.rate,
+        coefStd: v.coefStd,
+        interceptStd: v.interceptStd,
+        slopeStd: v.slopeStd,
+      }),
+    [
+      v.model,
+      v.priorMean,
+      v.priorStd,
+      v.sigma,
+      v.knownMean,
+      v.kappa,
+      v.alpha,
+      v.beta,
+      v.shape,
+      v.rate,
+      v.coefStd,
+      v.interceptStd,
+      v.slopeStd,
+    ],
   )
-  const lambda = model.values.lambda
-  const alg = useMemo(
-    () => bocpd(segmentModel, obs, { hazard: constantHazard(lambda), threshold: 1e-4, maxRuns: 100 }),
-    [segmentModel, obs, lambda],
-  )
-  const N = obs.length
+  const ops = useMemo(() => segmentOps(model), [model])
+  // A new model or λ reruns the whole filter; the player keeps its place.
+  const run = useMemo(() => runBocpd(values, model, v.lambda), [values, model, v.lambda])
 
-  // ── Playback: extend the trace as the player advances; a new model or hazard retraces to the current position ──
-  const [pos, setPos] = useState(0)
-  const at = Math.min(pos, N)
-  const cache = useRef<{ alg: typeof alg; tr: Trace<BocpdState> } | null>(null)
-  const tr = useMemo(() => {
-    let c = cache.current
-    if (!c || c.alg !== alg) c = { alg, tr: trace(alg, undefined, at, { keep: 'all' }) }
-    else if (c.tr.meta.steps < at) c = { alg, tr: extend(c.tr, alg, at - c.tr.meta.steps) }
-    cache.current = c
-    return c.tr
-  }, [alg, at])
-  const bstate = useMemo(() => seek(alg, undefined, at, { checkpoints: tr }), [alg, at, tr])
-  const states = tr.steps.slice(1, at + 1)
+  // ── Playback: frame k has fed k observations ──
+  const pb = usePlayback(N + 1, { fps: 60 })
+  const { pause, seek } = pb
+  useEffect(() => {
+    pause()
+    seek(0)
+  }, [ds, pause, seek])
+  const at = Math.min(pb.frame, N)
+  const history = run.history
 
-  // ── The run-length posterior: rows appended as the trace grows, held on the full n × n grid ──
-  const rowsCache = useRef<{ alg: typeof alg; rows: number[][] } | null>(null)
-  const rows = useMemo(() => {
-    if (rowsCache.current?.alg !== alg) rowsCache.current = { alg, rows: [] }
-    const rows = rowsCache.current.rows
-    for (let t = rows.length; t < tr.steps.length - 1; t++)
-      rows.push(
-        Array.from(runLengthRow(tr.steps[t + 1], N + 1), (p) => (p > 0 ? Math.max(FLOOR, Math.log10(p)) : FLOOR)),
-      )
-    return rows
-  }, [alg, tr, N])
-  const obsTimes = useMemo(() => obs.map((_, i) => times[i + order]), [obs, times, order])
+  // ── The run-length posterior: log₁₀ rows for r = 1 … rMax, columns filled up to the current step ──
   // Held run-length axis: 1.6 × the longest true segment (room for a missed change), or every run length without truth.
   const rMax = useMemo(() => {
     if (!truth.length) return N
-    const cuts = [0, ...truth, values.length]
-    const longest = Math.max(...cuts.slice(1).map((c, i) => c - cuts[i]))
+    const cuts = [0, ...truth, N]
+    const longest = Math.max(...cuts.slice(1).map((c, i) => c - (cuts[i] ?? 0)))
     return Math.min(N, Math.ceil(1.6 * longest))
-  }, [truth, values, N])
-  const grid = useMemo(() => {
-    const z: number[][] = Array.from({ length: rMax + 1 }, () => new Array<number>(N).fill(NaN))
-    for (let t = 0; t < at; t++) for (let r = 0; r <= rMax; r++) z[r][t] = rows[t][r]
-    return { x: obsTimes, y: Array.from({ length: rMax + 1 }, (_, r) => r), z }
-  }, [rows, at, N, obsTimes, rMax])
-
-  const column = useMemo(() => {
-    const p = at > 0 ? runLengthRow(bstate, N + 1) : Float64Array.from({ length: N + 1 }, (_, r) => (r === 0 ? 1 : 0))
-    return { x: Array.from(p), y: Array.from(p, (_, r) => r) }
-  }, [bstate, at, N])
-  const maps = states.map((s) => s.map)
-  const detected = useMemo(() => mapChangepoints(maps), [maps.join(',')]) // eslint-disable-line react-hooks/exhaustive-deps
-  const mapPath = useMemo(
-    () => ({ x: obsTimes.slice(0, at), y: maps }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [obsTimes, at, maps.join(',')],
+  }, [truth, N])
+  const logRows = useMemo(
+    () =>
+      history.runLength.map((row) =>
+        Array.from({ length: rMax }, (_, k) => {
+          const p = row[k + 1] ?? 0
+          return p > 0 ? Math.max(FLOOR, Math.log10(p)) : FLOOR
+        }),
+      ),
+    [history, rMax],
   )
+  const runLengths = useMemo(() => Array.from({ length: rMax }, (_, k) => k + 1), [rMax])
+  const grid = useMemo(
+    () =>
+      runLengths.map((_, k) => Array.from({ length: N }, (_, t) => (t < at ? (logRows[t]?.[k] ?? FLOOR) : Number.NaN))),
+    [logRows, runLengths, at, N],
+  )
+  const row = at > 0 ? history.runLength[at - 1] : undefined
+  const column = useMemo(
+    () => ({ x: runLengths.map((r) => (row ? (row[r] ?? 0) : r === 1 ? 1 : 0)), y: runLengths }),
+    [row, runLengths],
+  )
+  const maps = history.mapRunLength
+
+  // Changepoints read off the MAP run lengths: those the posterior had committed to by the current step.
+  const detectedAll = useMemo(() => mapChangepoints(history), [history])
+  const detected = detectedAll.filter((c) => c.detectedAt < at)
 
   // ── The series so far, with the true (dashed) and detected (solid) changepoints ──
   const yRange = useMemo<[number, number]>(() => {
@@ -252,163 +308,255 @@ export function BocpdShowcase() {
     const pad = 0.08 * (hi - lo || 1)
     return [counts ? 0 : lo - pad, hi + pad]
   }, [values, counts])
-  const xRange: [number, number] = [times[0], times[times.length - 1]]
-  const verticals = (at: readonly number[], [lo, hi]: readonly [number, number] = yRange) => ({
-    x: at.flatMap((c) => [c, c, NaN]),
-    y: at.flatMap(() => [lo, hi, NaN]),
-  })
-  const series = useMemo(() => {
-    const seen = values.slice(0, at + order)
-    const from = Math.max(seen.length - 1, 0)
-    return {
-      // The observations still to come, faint, so the reader sees what the filter is about to meet.
-      ahead: { x: times.slice(from), y: values.slice(from) },
-      seen: { x: times.slice(0, seen.length), y: seen },
-      // Every true change from the start, so the reader can watch the filter approach each one.
-      truth: verticals(truth.map((c) => times[c])),
-      detected: verticals(detected.map((c) => obsTimes[c])),
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [values, times, at, order, truth, detected, obsTimes, yRange])
+  const xRange: [number, number] = [times[0] ?? 0, times[N - 1] ?? 1]
 
-  // The same true changes on the run-length posterior: a detected change starts a new diagonal ridge from r = 0 there.
-  const truthOnRuns = useMemo(
-    () =>
-      verticals(
-        truth.map((c) => times[c]),
-        [0, rMax],
-      ),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [truth, times, rMax],
-  )
-
-  // ── The time cursor: the last observation fed in; dragging it on either time plot moves the player ──
-  const cursor = at > 0 ? obsTimes[at - 1] : obsTimes[0]
-  const seekTo = (x: number) => {
-    // The number of observations at or before x: the cursor sits on the latest one fed.
-    let k = 0
-    while (k < N && obsTimes[k] <= x) k++
-    setPos(k)
-  }
-
-  // ── The one-step predictive p(xₜ₊₁ | x₁:ₜ), drawn sideways on the series' value axis ──
-  const next = useMemo(() => {
-    if (at < N) return obs[at]
-    if (order > 0 && values.length >= order) {
-      const z = Array.from({ length: order }, (_, k) => values[values.length - 1 - k])
-      z.push(1)
-      return { y: NaN, z } as unknown as Obs
-    }
-    return undefined
-  }, [at, N, obs, order, values])
+  // ── The one-step predictive p(xₜ₊₁ | x₁:ₜ): the mixture over run lengths, drawn sideways on the value axis ──
+  const next = at < N ? values[at] : undefined
   const predictive = useMemo(() => {
+    const hyps = run.hyps[at] ?? []
+    const input = { t: at, prev: at > 0 ? (values[at - 1] ?? 0) : 0 }
     const [lo, hi] = yRange
     const levels = counts
       ? Array.from({ length: Math.ceil(hi) + 1 }, (_, k) => k)
       : Array.from({ length: 161 }, (_, k) => lo + ((hi - lo) * k) / 160)
-    const dens = Array.from(bocpdPredictiveDensity(segmentModel, bstate, levels, next))
-    const peak = Math.max(...dens)
-    return {
-      levels,
-      dens,
-      next: next && Number.isFinite(next.y) ? { x: [0, peak * 1.05], y: [next.y, next.y] } : null,
+    const dens = levels.map((y) => hyps.reduce((a, h) => a + Math.exp(h.logp + ops.logPredictive(h, y, input)), 0))
+    let mean = 0
+    let second = 0
+    for (const h of hyps) {
+      const w = Math.exp(h.logp)
+      const m = ops.predictiveMean(h, input)
+      mean += w * m
+      second += w * (ops.predictiveVariance(h, input) + m * m)
     }
-  }, [segmentModel, bstate, next, yRange, counts])
+    return { levels, dens, peak: Math.max(...dens), mean, sd: Math.sqrt(Math.max(0, second - mean * mean)) }
+  }, [run, at, values, ops, yRange, counts])
+  const densityRange = useHeldRange([0, 1.1 * predictive.peak || 1], `${v.data}-${v.model}`)
 
-  const forecast = at > 0 ? bocpdForecast(segmentModel, bstate, next) : null
-  const prevMap = at > 1 ? states[at - 2].map : 0
-  const grows = at > 0 ? runLengthMass(bstate, prevMap + 1, prevMap + 2) : 1
-  const recent = at > 0 ? runLengthMass(bstate, 0, 6) : 1
-  const time = useAxis({ label: data.key === 'coal' ? 'year' : 'time', range: xRange })
-  const valueAxis = useAxis({ label: 'xₜ', range: yRange })
-  const densityAxis = useAxis({
-    label: 'density',
-    key: `${data.key}-${model.key}`,
-    range: [0, undefined],
-  })
-  const runAxis = useAxis({ label: 'run length rₜ', range: [0, rMax] })
-  const probAxis = useAxis({ label: 'p(rₜ | x₁:ₜ) now', range: [0, 1] })
-  const t = at === 0 ? '0' : `${at} of ${N}${data.key === 'coal' ? ` (${obsTimes[at - 1]})` : ''}`
+  const prevMap = at > 1 ? (maps[at - 2] ?? 0) : 0
+  const grows = row ? (row[prevMap + 1] ?? 0) : 1
+  const recent = row ? Array.from(row.slice(1, 6)).reduce((a, b) => a + b, 0) : 1
+
+  // ── The time cursor: the last observation fed in; dragging it on either time chart moves the player ──
+  const cursor = at > 0 ? (times[at - 1] ?? 0) : (times[0] ?? 0)
+  const seekTo = (x: number) => {
+    // The number of observations at or before x: the cursor sits on the latest one fed.
+    let k = 0
+    while (k < N && (times[k] ?? 0) <= x) k++
+    pause()
+    seek(k)
+  }
+  const cursorLine = (
+    <DraggableLine axis="x" value={cursor} onChange={seekTo} min={xRange[0]} max={xRange[1]} label="t" />
+  )
+  const timeAxis = { label: v.data === 'coal' ? 'year' : 'time', limits: xRange }
+  const truthTimes = useMemo(() => truth.map((c) => times[c] ?? 0), [truth, times])
+
+  const buildSeries = useCallback(
+    (fig: Figure) => {
+      const from = Math.max(at - 1, 0)
+      const curves: Curve[] = [
+        { name: 'to come', x: times.slice(from), y: values.slice(from), colour: tk.muted, width: 1 },
+        { name: 'series xₜ', x: times.slice(0, at), y: values.slice(0, at), colour: slot(tk, 0), markers: counts },
+        { name: 'true changepoints', ...verticals(truthTimes, yRange), colour: tk.fg, dash: 'dashed', width: 1.2 },
+        {
+          name: 'detected changepoints',
+          ...verticals(
+            detected.map((c) => times[c.index] ?? 0),
+            yRange,
+          ),
+          colour: slot(tk, 1),
+        },
+      ]
+      return cartesian([lines(curves)], { figure: fig, x: timeAxis, y: { label: 'xₜ', limits: yRange } })
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- timeAxis is made of xRange and the dataset key
+    [times, values, at, counts, truthTimes, detected.length, yRange, tk, xRange[0], xRange[1], v.data],
+  )
+
+  const buildPredictive = useCallback(
+    (fig: Figure) => {
+      const curves: Curve[] = counts
+        ? [
+            {
+              name: 'predictive',
+              x: predictive.levels.flatMap((_, k) => [0, predictive.dens[k] ?? 0, Number.NaN]),
+              y: predictive.levels.flatMap((l) => [l, l, Number.NaN]),
+              colour: slot(tk, 2),
+              width: 4,
+            },
+          ]
+        : [{ name: 'predictive', x: predictive.dens, y: predictive.levels, colour: slot(tk, 2) }]
+      if (next !== undefined && Number.isFinite(next))
+        curves.push({
+          name: 'next',
+          x: [0, densityRange[1]],
+          y: [next, next],
+          colour: tk.fg,
+          dash: 'dashed',
+          width: 1.2,
+        })
+      return cartesian([lines(curves)], {
+        figure: fig,
+        legend: false,
+        x: { label: 'density', limits: densityRange },
+        y: { label: 'xₜ₊₁', limits: yRange },
+      })
+    },
+    [predictive, next, densityRange, yRange, counts, tk],
+  )
+
+  const runLayer = useMemo(
+    () =>
+      heatmap(grid, {
+        x: times,
+        y: runLengths,
+        smooth: 'cells',
+        ramp: 'blues',
+        range: [FLOOR, 0],
+        colourBar: false,
+        label: 'log₁₀ p(rₜ | x₁:ₜ)',
+      }),
+    [grid, times, runLengths],
+  )
+  const buildRuns = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          runLayer,
+          lines([
+            { name: 'MAP run length', x: times.slice(0, at), y: maps.slice(0, at), colour: slot(tk, 1) },
+            {
+              name: 'true changepoints',
+              ...verticals(truthTimes, [0, rMax]),
+              colour: tk.fg,
+              dash: 'dashed',
+              width: 1.2,
+            },
+          ]),
+        ],
+        { figure: fig, x: timeAxis, y: { label: 'run length rₜ', limits: [0, rMax] } },
+      ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- timeAxis is made of xRange and the dataset key
+    [runLayer, times, maps, at, truthTimes, rMax, tk, xRange[0], xRange[1], v.data],
+  )
+  const buildColumn = useCallback(
+    (fig: Figure) =>
+      cartesian([lines([{ name: 'p(rₜ | x₁:ₜ)', ...column, colour: slot(tk, 1) }])], {
+        figure: fig,
+        legend: false,
+        x: { label: 'p(rₜ | x₁:ₜ) now', limits: [0, 1] },
+        y: { label: 'run length rₜ', limits: [0, rMax] },
+      }),
+    [column, rMax, tk],
+  )
+
+  const step = at === 0 ? '0' : `${at} of ${N}${v.data === 'coal' ? ` (${times[at - 1]})` : ''}`
+  const num = (key: keyof typeof v, label: string, min: number, max: number, stepSize: number, integer = false) => (
+    <NumberField
+      key={key}
+      label={label}
+      value={v[key] as number}
+      onChange={(x) => set({ [key]: x })}
+      min={min}
+      max={max}
+      step={stepSize}
+      {...(integer ? { integer: true } : {})}
+    />
+  )
+  const dataFields = {
+    mean: [num('shift', 'spread of segment means', 0.5, 10, 0.1), num('noise', 'noise sd', 0.2, 3, 0.05)],
+    variance: [],
+    rate: [num('meanRate', 'mean of segment rates', 0.5, 30, 0.5)],
+    ar: [num('noise', 'innovation sd', 0.2, 3, 0.05)],
+    trend: [num('noise', 'noise sd', 0.2, 3, 0.05)],
+    coal: [],
+  }[v.data]
+  const modelFields = {
+    normal: [
+      num('priorMean', 'prior mean μ₀', -10, 10, 0.1),
+      num('priorStd', 'prior sd of the mean σ₀', 0.5, 10, 0.1),
+      num('sigma', 'noise sd σ', 0.1, 3, 0.05),
+    ],
+    variance: [
+      num('knownMean', 'known mean', -10, 10, 0.1),
+      num('alpha', 'variance shape α', 0.5, 10, 0.1),
+      num('beta', 'variance scale β', 0.1, 10, 0.1),
+    ],
+    normalGamma: [
+      num('priorMean', 'prior mean μ₀', -10, 10, 0.1),
+      num('kappa', 'prior strength κ₀', 0.01, 5, 0.01),
+      num('alpha', 'precision shape α₀', 0.5, 10, 0.1),
+      num('beta', 'precision rate β₀', 0.1, 10, 0.1),
+    ],
+    poisson: [num('shape', 'rate prior shape', 0.2, 10, 0.1), num('rate', 'rate prior rate', 0.05, 5, 0.05)],
+    ar: [num('coefStd', 'coefficient prior sd', 0.1, 3, 0.05), num('sigma', 'innovation sd σ', 0.1, 3, 0.05)],
+    trend: [
+      num('priorMean', 'prior mean of the intercept', -10, 10, 0.1),
+      num('interceptStd', 'intercept prior sd', 0.1, 10, 0.1),
+      num('slopeStd', 'slope prior sd', 0.001, 1, 0.005),
+      num('sigma', 'noise sd σ', 0.1, 3, 0.05),
+    ],
+  }[v.model]
+  const models = MODEL_OPTIONS.filter((o) => counts || o.value !== 'poisson')
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Bayesian online changepoint detection, one observation at a time"
-      purpose="Each new observation either extends the current run or starts a new one; the run-length posterior keeps every hypothesis, so a change shows as mass falling back to r = 0 and a new diagonal ridge."
-      defaultSize="XL"
-      state={state}
+      purpose="Each new observation either extends the current run or starts a new one; the run-length posterior keeps every hypothesis, so a change shows as mass falling back to short runs and a new diagonal ridge."
+      playback={pb}
       controls={
-        <Player
-          label="feed observations"
-          value={at}
-          onChange={setPos}
-          count={N + 1}
-          format={(p) => (p === 0 ? 'none yet' : `t = ${p}`)}
-        />
+        <div className="flex w-full flex-col gap-3">
+          <ControlPanel title="1 · data" columns={3}>
+            <Select label="dataset" value={v.data} options={DATA_OPTIONS} onChange={(x: DataKey) => set({ data: x })} />
+            {v.data !== 'coal' && [
+              num('n', 'length n', 100, 400, 10, true),
+              num('meanGap', 'mean gap between changes', 20, 150, 5),
+              ...dataFields,
+              num('seed', 'seed', 1, 40, 1, true),
+            ]}
+          </ControlPanel>
+          <ControlPanel title="2 · model and hazard" columns={3}>
+            <Select
+              label="predictive model"
+              value={v.model}
+              options={models}
+              onChange={(x: ModelKey) => set({ model: x })}
+            />
+            {modelFields}
+            {num('lambda', 'hazard: mean gap λ (H = 1/λ)', 10, 400, 5)}
+          </ControlPanel>
+          <div className="w-full">
+            <Player controller={pb} stamp={(p) => `3 · feed observations: ${p === 0 ? 'none yet' : `t = ${p}`}`} />
+          </div>
+        </div>
       }
-      readouts={{
-        'at t': (
-          <>
-            <Readout label="observations t" value={t} />
-            <Readout label="xₜ" value={at > 0 ? f3(obs[at - 1].y) : '—'} />
-            <Readout label="MAP run length r̂ₜ" value={at > 0 ? bstate.map : 0} />
-            <Readout label="growth: P(rₜ = r̂ₜ₋₁ + 1)" value={f3(grows)} />
-            <Readout label="changepoint: P(rₜ ≤ 5)" value={f3(recent)} />
-            <Readout
-              label="forecast mean ± sd"
-              value={forecast ? `${f3(forecast.mean)} ± ${f3(Math.sqrt(forecast.variance))}` : '—'}
-            />
-            <Readout label="log p(xₜ | x₁:ₜ₋₁)" value={at > 0 ? f3(bstate.logPredictive) : '—'} />
-          </>
-        ),
-        changepoints: (
-          <>
-            <Readout
-              label="changepoints detected / true"
-              value={`${detected.length} / ${truth.filter((c) => c < at + order).length}`}
-            />
-          </>
-        ),
-      }}
-      caption={`Press play to feed the observations one at a time; the axes hold the whole series, so the picture fills in. Drag the time cursor t on the series or on the run-length posterior (or press anywhere on either) to jump to that observation: both time plots, the predictive density and the current run-length column follow. Top left: the series so far (the rest faint), with every true changepoint dashed in ink and those read from the MAP run lengths (backtracked) solid. Top right: the one-step predictive density of the next observation, a mixture over run lengths weighted by their posterior, drawn on the series' value axis; the dashed line is the value that actually comes next. Bottom: the run-length posterior p(rₜ | x₁:ₜ) on a log₁₀ scale (darkest at 1, lightest at 10⁻⁶ and below), one column per observation, with the MAP run length and the true changepoints dashed; beside it the current column on a linear scale. The run-length axis is held at 1.6 times the longest true segment (all run lengths for real data); mass above it is not drawn. rₜ counts the observations in the current run, so r = 0 is a change just after xₜ, which with a constant hazard always has probability H = 1/λ; the readout "P(rₜ ≤ 5)" is the probability of a change in the last five steps. Changing the model or λ re-runs the filter up to the current step.`}
+      readouts={[
+        { label: 'observations t', value: step },
+        { label: 'xₜ', value: at > 0 ? f3(values[at - 1] ?? 0) : '—' },
+        { label: 'MAP run length r̂ₜ', value: at > 0 ? (maps[at - 1] ?? 0) : 0 },
+        { label: 'growth: P(rₜ = r̂ₜ₋₁ + 1)', value: f3(grows) },
+        { label: 'recent start: P(rₜ ≤ 5)', value: f3(recent) },
+        { label: 'forecast mean ± sd', value: `${f3(predictive.mean)} ± ${f3(predictive.sd)}` },
+        { label: 'log p(xₜ | x₁:ₜ₋₁)', value: at > 0 ? f3(history.logPredictive[at - 1] ?? Number.NaN) : '—' },
+        {
+          label: 'changepoints detected / true',
+          value: `${detected.length} / ${truth.filter((c) => c < at).length}`,
+        },
+      ]}
+      caption={`Press play to feed the observations one at a time; the axes hold the whole series, so the picture fills in. Drag the time cursor t on the series or on the run-length posterior to jump to that observation: both time charts, the predictive density and the current run-length column follow. Top left: the series so far (the rest faint), with every true changepoint dashed in ink and the changepoints the posterior has committed to solid (the start of the MAP run, once its probability reaches one half). Top right: the one-step predictive density of the next observation, a mixture over run lengths weighted by their posterior, drawn on the series' value axis; the dashed line is the value that actually comes next. Bottom: the run-length posterior p(rₜ | x₁:ₜ) on a log₁₀ scale (darkest at 1, lightest at 10⁻⁶ and below), one column per observation, with the MAP run length and the true changepoints dashed; beside it the current column on a linear scale. The run-length axis is held at 1.6 times the longest true segment (all run lengths for real data); mass above it is not drawn. rₜ counts the observations of the current segment up to and including xₜ, so rₜ = 1 says a segment began at xₜ, and "P(rₜ ≤ 5)" is the probability that the current segment began in the last five steps. Changing the model or λ reruns the filter; the player keeps its place.`}
     >
-      <Dashboard>
-        <DashboardRow ratio={1} minHeight={240}>
-          <DashboardCell>
-            <Plots cols={2} widths={[4, 1]}>
-              <Plot x={time} y={valueAxis}>
-                <Curve name="to come" {...series.ahead} muted thin />
-                <Curve name="series xₜ" {...series.seen} slot={0} showPoints={counts} />
-                <Curve name="true changepoints" {...series.truth} dashed emphasis silent />
-                <Curve name="detected changepoints" {...series.detected} slot={1} />
-                <Handle kind="x" at={cursor} label="t" onDrag={seekTo} />
-              </Plot>
-              <Plot x={densityAxis} y={valueAxis}>
-                {counts ? (
-                  <Bars name="predictive" x={predictive.levels} y={predictive.dens} orient="y" width={0.6} slot={2} />
-                ) : (
-                  <Curve name="predictive" x={predictive.dens} y={predictive.levels} slot={2} />
-                )}
-                {predictive.next && <Curve name="next" {...predictive.next} emphasis dashed />}
-              </Plot>
-            </Plots>
-          </DashboardCell>
-        </DashboardRow>
-        <DashboardRow ratio={1.3} minHeight={300}>
-          <DashboardCell ratio={4}>
-            <Plot x={time} y={runAxis}>
-              <Raster {...grid} valueLabel="log₁₀ p(rₜ | x₁:ₜ)" range={[FLOOR, 0]} colorBar={false} />
-              <Curve name="MAP run length" {...mapPath} slot={1} />
-              <Curve name="true changepoints" {...truthOnRuns} dashed emphasis silent />
-              <Handle kind="x" at={cursor} label="t" onDrag={seekTo} />
-            </Plot>
-          </DashboardCell>
-          <DashboardCell ratio={1}>
-            <Plot x={probAxis} y={runAxis} legend={false}>
-              <Curve name="p(rₜ | x₁:ₜ)" {...column} slot={1} />
-            </Plot>
-          </DashboardCell>
-        </DashboardRow>
-      </Dashboard>
-    </Figure>
+      <div className="flex w-full flex-col gap-3">
+        <div className="grid w-full grid-cols-[4fr_1fr] gap-2">
+          <ResponsiveChart className="min-w-0" aspect={3} build={buildSeries} overlay={cursorLine} />
+          <ResponsiveChart className="min-w-0" aspect={0.75} build={buildPredictive} />
+        </div>
+        <div className="grid w-full grid-cols-[4fr_1fr] gap-2">
+          <ResponsiveChart className="min-w-0" aspect={2.4} build={buildRuns} overlay={cursorLine} />
+          <ResponsiveChart className="min-w-0" aspect={0.6} build={buildColumn} />
+        </div>
+      </div>
+    </FigureFrame>
   )
 }

@@ -1,37 +1,33 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+
+type Mode = 'temporal_splits' | 'snapshot_tradeoff' | 'metapath_attention'
+
+const MODES: { value: Mode; label: string }[] = [
+  {
+    value: 'temporal_splits',
+    label: 'Temporal Splits: Random vs Chronological Leakage Inflation (Rossi 2020)',
+  },
+  {
+    value: 'snapshot_tradeoff',
+    label: 'Snapshot Granularity: Window Delta t vs Graph Sparsity (Pareja 2020)',
+  },
+  {
+    value: 'metapath_attention',
+    label: 'Heterogeneous Metapaths: Semantic Path Attention Weights (Wang 2019)',
+  },
+]
 
 export function HeterogeneousAndTemporalGraphsVisualizer() {
-  const state = useFigureState({
-    graphMode: choice<'temporal_splits' | 'snapshot_tradeoff' | 'metapath_attention'>(
-      [
-        {
-          value: 'temporal_splits',
-          label: 'Temporal Splits: Random vs Chronological Leakage Inflation (Rossi 2020)',
-        },
-        {
-          value: 'snapshot_tradeoff',
-          label: 'Snapshot Granularity: Window Delta t vs Graph Sparsity (Pareja 2020)',
-        },
-        {
-          value: 'metapath_attention',
-          label: 'Heterogeneous Metapaths: Semantic Path Attention Weights (Wang 2019)',
-        },
-      ],
-      'temporal_splits',
-      { label: 'temporal/heterogeneous challenge' },
-    ),
-    param1: slider(0, 50, 15, {
-      step: 5,
-      label: 'temporal leakage fraction (%) / window delta t / path hops',
-    }),
-    param2: slider(1, 10, 4, {
-      step: 1,
-      label: 'historical window / event density / attention temperature',
-    }),
+  const { values, set } = useParams({
+    graphMode: 'temporal_splits' as Mode,
+    param1: 15,
+    param2: 4,
   })
 
-  const { graphMode, param1, param2 } = state
+  const { graphMode, param1, param2 } = values
 
   const results = useMemo(() => {
     if (graphMode === 'temporal_splits') {
@@ -129,53 +125,91 @@ export function HeterogeneousAndTemporalGraphsVisualizer() {
     }
   }, [graphMode, param1, param2])
 
-  const axisX = useAxis({ label: results.axisXLabel, range: results.xRange })
-  const axisY = useAxis({ label: results.axisYLabel, range: results.yRange })
+  const t = useTokens()
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name:
+                graphMode === 'temporal_splits'
+                  ? 'True Forward-in-Time Deployment AUC (%)'
+                  : graphMode === 'snapshot_tradeoff'
+                    ? 'Empty Snapshot Fraction (%)'
+                    : 'Semantic Divergence Baseline (%)',
+              x: results.x,
+              y: results.baseline,
+              colour: t.tab2,
+              width: 1.8,
+              dash: 'dashed',
+            },
+            {
+              name:
+                graphMode === 'temporal_splits'
+                  ? 'Inflated Test Evaluation AUC under Leakage (%)'
+                  : graphMode === 'snapshot_tradeoff'
+                    ? 'Temporal Kinematic Resolution Loss (%)'
+                    : 'Learned Metapath Semantic Attention (%)',
+              x: results.x,
+              y: results.y,
+              colour: t.tab0,
+              width: 2.5,
+            },
+          ]),
+          points([{ name: 'Evaluated Topologies', x: results.x, y: results.y, colour: t.tab0, size: 7 }]),
+        ],
+        {
+          figure: fig,
+          title: 'Temporal Generalization and Metapath Semantic Weights',
+          x: { label: results.axisXLabel, limits: results.xRange },
+          y: { label: results.axisYLabel, limits: results.yRange },
+        },
+      ),
+    [results, graphMode, t],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Heterogeneous and Temporal Graphs: Time-Respecting Splits, Snapshots, and Metapaths"
-      state={state}
-      hoverReadout={false}
-      readouts={
+      controls={
         <>
-          <Readout label="Temporal Parameter" value={results.stat1} />
-          <Readout label="Observed Benchmark Metric" value={results.stat2} />
-          <Readout label="Real-World Deployment Delta" value={results.stat3} />
-          <Readout label="Methodological Warning" value={results.warning} />
+          <Select
+            label="temporal/heterogeneous challenge"
+            value={graphMode}
+            options={MODES}
+            onChange={(v) => set({ graphMode: v })}
+          />
+          <NumberField
+            label="temporal leakage fraction (%) / window delta t / path hops"
+            value={param1}
+            onChange={(v) => set({ param1: v })}
+            min={0}
+            max={50}
+            step={5}
+            integer
+          />
+          <NumberField
+            label="historical window / event density / attention temperature"
+            value={param2}
+            onChange={(v) => set({ param2: v })}
+            min={1}
+            max={10}
+            step={1}
+            integer
+          />
         </>
       }
+      readouts={[
+        { label: 'Temporal Parameter', value: results.stat1 },
+        { label: 'Observed Benchmark Metric', value: results.stat2 },
+        { label: 'Real-World Deployment Delta', value: results.stat3 },
+        { label: 'Methodological Warning', value: results.warning },
+      ]}
     >
-      <Plot x={axisX} y={axisY} title="Temporal Generalization and Metapath Semantic Weights">
-        <Curve
-          name={
-            graphMode === 'temporal_splits'
-              ? 'True Forward-in-Time Deployment AUC (%)'
-              : graphMode === 'snapshot_tradeoff'
-                ? 'Empty Snapshot Fraction (%)'
-                : 'Semantic Divergence Baseline (%)'
-          }
-          x={results.x}
-          y={results.baseline}
-          slot={2}
-          dashed
-          width={1.8}
-        />
-        <Curve
-          name={
-            graphMode === 'temporal_splits'
-              ? 'Inflated Test Evaluation AUC under Leakage (%)'
-              : graphMode === 'snapshot_tradeoff'
-                ? 'Temporal Kinematic Resolution Loss (%)'
-                : 'Learned Metapath Semantic Attention (%)'
-          }
-          x={results.x}
-          y={results.y}
-          slot={0}
-          width={2.5}
-        />
-        <Points name="Evaluated Topologies" x={results.x} y={results.y} slot={0} size={7} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

@@ -5,22 +5,147 @@ summary: 'Logistic regression, the linear support vector machine, linear discrim
 tags: [classification, linear-models, worked-example]
 aliases: []
 requires: [logistic-regression, support-vector-machine, linear-discriminant-analysis]
-related: [perceptron, generative-vs-discriminative, surrogate-losses, class-imbalance]
-references: []
-status: stub
-updated: 2026-10-17
+related: [perceptron, generative-vs-discriminative, surrogate-losses, class-imbalance, bayes-decision-rule, bayesian-logistic-regression]
+references: [hastie2009, efron1975b, ng2002, freund1999, soudry2018, bartlett2006]
+status: draft
+updated: 2026-12-11
 ---
 
+import { FourBoundaries } from './FourBoundaries'
+
 <Definition>
-To be written.
+Two classes in the plane are Gaussian with a shared covariance: class 0 is $\Gauss(\muvec_0, \Sigmamat)$ and class 1 is
+$\Gauss(\muvec_1, \Sigmamat)$, with $\muvec_0 = (-1, 0)$, $\muvec_1 = (1, 0)$ and
+$\Sigmamat = \begin{bmatrix} 1 & 0.5 \\ 0.5 & 1 \end{bmatrix}$. The classes are equally likely. A sample of 200
+points is drawn, and four linear classifiers are fitted to it: logistic regression and the linear support vector
+machine, both with $C = 1$, linear discriminant analysis, and the perceptron. Find the Bayes boundary and its error,
+and compare each fitted boundary with it by the angle between the normals and by the error on fresh data.
 </Definition>
 
 ## Setup
 
+Every method returns a score $f(\xvec) = \wvec\transpose\xvec + b$ and predicts class 1 when $f(\xvec) \ge 0$. The
+boundary $f(\xvec) = 0$ is a line with normal $\wvec$. With the label written as $t = 2y - 1 \in \set{-1, +1}$, the
+**margin** of an example is $m = t f(\xvec)$. It is positive when the example is on the correct side.
+
+The four methods choose $\wvec$ and $b$ differently.
+
+- <NoteLink to="logistic-regression" /> minimises $\frac{1}{2}\norm{\wvec}^2 + C\sum_i \log(1 + e^{-m_i})$, the
+  penalised negative log-likelihood of a model in which the log-odds are $f(\xvec)$.
+- The linear <NoteLink to="support-vector-machine" /> minimises $\frac{1}{2}\norm{\wvec}^2 + C\sum_i \max(0, 1 - m_i)$.
+  The hinge is zero for every example with margin at least 1.
+- <NoteLink to="linear-discriminant-analysis" /> fits a model of the inputs. It estimates the class means
+  $\hat\muvec_k$, the pooled covariance $\hat\Sigmamat$ and the class shares $\hat\pi_k$, and plugs them into the Bayes
+  rule: $\wvec = \hat\Sigmamat^{-1}(\hat\muvec_1 - \hat\muvec_0)$ and
+  $b = -\frac{1}{2}(\hat\muvec_0 + \hat\muvec_1)\transpose\wvec + \log(\hat\pi_1/\hat\pi_0)$. For two classes the same
+  direction minimises the squared error $\sum_i (t_i - f(\xvec_i))^2 = \sum_i (1 - m_i)^2$; only the intercept differs
+  when the classes have unequal sizes <Cite id="hastie2009" />.
+- The <NoteLink to="perceptron" /> adds $t_i\xvec_i$ to $\wvec$ and $t_i$ to $b$ after each mistake. It is
+  <Gloss name="sgd">stochastic gradient descent</Gloss> on the loss $\max(0, -m_i)$. Here it makes 20 passes over the
+  data in shuffled order and keeps the last weights.
+
+The four losses as functions of the margin are the right panel of the figure below.
+
 ## Solution
+
+**The Bayes boundary.** With a shared covariance, the posterior log-odds are linear in $\xvec$:
+
+$$
+\begin{aligned}
+\log\frac{P(y = 1 \mid \xvec)}{P(y = 0 \mid \xvec)} &= (\wvec^\star)\transpose\xvec + b^\star, \\
+\wvec^\star &= \Sigmamat^{-1}(\muvec_1 - \muvec_0), \\
+b^\star &= -\tfrac{1}{2}(\muvec_0 + \muvec_1)\transpose\wvec^\star + \log\frac{\pi_1}{\pi_0}.
+\end{aligned}
+$$
+
+1. **The inverse covariance.** $\det\Sigmamat = 1 - 0.25 = 0.75$, and the inverse of a $2 \times 2$ matrix is its
+   adjugate divided by its determinant:
+   $$
+   \Sigmamat^{-1} = \frac{1}{0.75}\begin{bmatrix} 1 & -0.5 \\ -0.5 & 1 \end{bmatrix} = \begin{bmatrix} 4/3 & -2/3 \\ -2/3 & 4/3 \end{bmatrix}.
+   $$
+2. **The normal.** $\muvec_1 - \muvec_0 = (2, 0)$, so $\wvec^\star = (8/3, -4/3) = (2.667, -1.333)$.
+3. **The intercept.** The midpoint of the means is the origin and the priors are equal, so $b^\star = 0$.
+4. **The boundary.** $\frac{8}{3}x_1 - \frac{4}{3}x_2 = 0$ is the line $x_2 = 2x_1$. Its normal points
+   $\arctan(1.333/2.667) = 26.6°$ away from the mean difference $(1, 0)$: the correlation tilts it.
+5. **The Bayes error.** The <NoteLink to="mahalanobis-distance">Mahalanobis distance</NoteLink> between the means is
+   $\Delta = \sqrt{(\muvec_1 - \muvec_0)\transpose\Sigmamat^{-1}(\muvec_1 - \muvec_0)} = \sqrt{2 \times 8/3} = 2.31$.
+   Along the normal each class is a unit-variance Gaussian in units of $\Delta$, and the boundary sits halfway, so the
+   error is $\Phi(-\Delta/2) = \Phi(-1.155) = 0.124$.
+
+**What each method estimates.** The model behind logistic regression holds exactly here: the log-odds are linear. As $n$
+grows and the penalty's weight shrinks, logistic regression converges to $(\wvec^\star, b^\star)$. LDA's model holds
+too, so it converges to the same boundary. The <Gloss name="hinge-loss">hinge loss</Gloss> is classification-calibrated:
+over all functions, its expected value is minimised by a score with the sign of the Bayes rule
+<Cite id="bartlett2006" />. With equal priors the problem is symmetric about the origin, and the SVM's boundary also
+approaches $x_2 = 2x_1$. The perceptron's loss has no minimiser on overlapping data: every line misclassifies some
+points, and each mistake moves the line.
+
+**The fitted boundaries.** The figure's first sample (seed 1) gives these results on 20 000 fresh points, against a
+Bayes error of 0.119 on the same points.
+
+| Method | Angle to the Bayes normal | Test error |
+| --- | --- | --- |
+| Logistic regression | 0.9° | 0.121 |
+| Linear SVM | 0.3° | 0.121 |
+| LDA | 1.3° | 0.121 |
+| Perceptron, last weights | 13.7° | 0.133 |
+| Perceptron, averaged weights | 2.3° | 0.120 |
+
+Three of the four methods land within 1.5° of the Bayes normal and within 0.003 of its error. The perceptron's last
+weights are 13.7° off, because they record whichever mistakes happened last. The averaged perceptron keeps the mean of
+the weights over all steps, which cancels the last mistakes' noise <Cite id="freund1999" />, and lands with the others.
 
 ## Simulation
 
+<FourBoundaries />
+
+Changing the seed redraws the sample. Over 20 samples of 200 points at the default settings, the three convex methods
+average 2.6° to 2.7° from the Bayes normal and 0.002 above its error. The perceptron with its last weights averages
+13° and 0.046 above the Bayes error.
+
 ## What it illustrates
 
+- **The loss decides which points matter.** The hinge ignores every example with margin above 1, so the SVM depends
+  only on its support vectors. The logistic loss decays exponentially, so well-classified points contribute little.
+  The squared loss behind LDA's direction rises again for margins above 1, so it also penalises points that are
+  correct by a wide margin. The <NoteLink to="surrogate-losses" /> note compares these losses as stand-ins for the 0–1
+  loss.
+- **Generative against discriminative.** LDA models the inputs and uses every point through the means and the
+  covariance. Logistic regression and the SVM model only the boundary. When the Gaussian model is right, LDA estimates
+  the boundary with less variance <Cite id="efron1975b" />. When it is wrong, the discriminative methods are the safer
+  choice <Cite id="ng2002" />. See <NoteLink to="generative-vs-discriminative" />.
+- **Probabilities come from two of the four.** Logistic regression and LDA estimate $P(y = 1 \mid \xvec)$. The SVM's
+  score and the perceptron's are not probabilities and need a calibration step before a threshold can be set from
+  costs by the <NoteLink to="bayes-decision-rule" />.
+- **Convergence needs a minimiser.** The perceptron converges only on separable data. On overlapping data its last
+  iterate wanders, and averaging is the standard fix.
+
 ## Variations
+
+Each number below is an average over 20 samples of 200 points, with the error measured on 20 000 fresh points.
+
+**Imbalance.** With a share of 0.1 for class 1, $b^\star = \log(0.1/0.9) = -2.20$, and the Bayes boundary moves
+0.737 units along the normal towards class 1. Logistic regression and LDA estimate the shift (0.820 and 0.718 on
+average), and the SVM's boundary moves by a similar 0.789. All three stay within 0.002 of the Bayes error of 0.058. With
+a share of 0.03, a sample holds only 6 points of class 1. At $C = 1$ the SVM then returns $\wvec = \zeros$ and
+$b = -1$ in 9 of the 20 samples: the constant classifier pays a hinge of 2 for each of the 6 points, and no tilted
+line reaches a lower penalised objective. See <NoteLink to="class-imbalance" />.
+
+**Overlap.** At $\Delta = 1$ the Bayes error is 0.31. The three convex methods average 5° from the Bayes normal and
+0.003 above its error. The perceptron's last weights average 24° and 0.065 above it; the averaged perceptron is as good
+as the others.
+
+**Near separation.** At $\Delta = 6$ the Bayes error is 0.0013, and only a few points lie near the boundary. Logistic
+regression and the SVM, which learn from those points, average 8° from the Bayes normal. LDA, which learns from all of
+them through the means and the covariance, averages 2°. With no penalty on separable data, the direction of logistic
+regression fitted by <NoteLink to="gradient-descent">gradient descent</NoteLink> converges to that of the hard-margin
+SVM <Cite id="soudry2018" />.
+
+**Points far on the correct side.** Three extra class-1 points at $(5.5, -1)$, $(5.5, -2.5)$ and $(5, -4)$, far
+inside the class-1 region, leave logistic regression and the SVM unchanged. They shift LDA's class-1 mean and inflate
+its covariance, and LDA's angle grows from 2.6° to 6.4°.
+
+**Mislabelled points.** The same three points labelled class 1 but placed deep in class 0, at $(-4, 1)$, $(-4, 2)$ and
+$(-3.5, 2.5)$, pull every method. The SVM moves least (2.9°), logistic regression more (5.6°) and LDA most (7.5°). The
+hinge and logistic losses grow linearly with a negative margin, so each such point has a bounded pull. The squared loss
+grows quadratically.

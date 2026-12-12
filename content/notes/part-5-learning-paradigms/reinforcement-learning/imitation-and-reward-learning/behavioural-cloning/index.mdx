@@ -5,24 +5,162 @@ summary: 'Behavioural cloning fits a policy to expert state-action pairs by supe
 tags: [reinforcement-learning, imitation-learning, supervised, worked-example]
 aliases: ['behaviour cloning', 'behavior cloning', 'covariate shift in imitation']
 requires: [supervised-learning, markov-decision-process]
-related: [dagger, diffusion-policies, offline-reinforcement-learning]
-references: []
-status: stub
-updated: 2026-10-17
+partOf: [reinforcement-learning]
+related: [dagger, diffusion-policies, offline-reinforcement-learning, inverse-reinforcement-learning, generative-adversarial-imitation-learning]
+references: [pomerleau1989, ross2010, ross2011, osa2018, dehaan2019, laskey2017, brohan2022rt1, padalkar2023, chi2023, zhao2023act]
+status: draft
+updated: 2026-12-05
 ---
 
+import { PendulumCloning } from './PendulumCloning'
+
 <Definition>
-To be written.
+**Behavioural cloning** learns a policy $\pi_{\thetavec}(a \mid s)$ from demonstrations, a set of states $s$ paired with
+the actions $a$ an expert took in them. It treats each pair as a labelled example and fits $\thetavec$ by
+<NoteLink to="supervised-learning">supervised learning</NoteLink>, with no reward and no interaction with the
+environment <Cite id="pomerleau1989" />.
 </Definition>
 
 ## Problem
 
+An expert can perform a task but cannot write down a reward for it. A driver steers a car, a teleoperator folds a towel,
+a controller balances a pendulum. Recording the expert produces pairs $(s_i, a_i)$, $i = 1, \dots, N$. The goal is a
+policy that performs the task as well as the expert, learnt from these pairs alone. This is the simplest form of
+<Gloss name="imitation-learning" />.
+
+The pairs look like an ordinary regression or classification data set: inputs $s_i$, targets $a_i$. Behavioural cloning
+takes the resemblance literally. ALVINN mapped road images to steering directions with a small neural network and drove
+the Navlab test vehicle along a road in 1989 <Cite id="pomerleau1989" />. Robot manipulation policies trained since 2022
+on tens of thousands of teleoperated episodes are behavioural cloning at scale <Cite id="brohan2022rt1" />
+<Cite id="chi2023" />.
+
+The resemblance breaks at one point. In supervised learning, the test inputs come from the same distribution as the
+training inputs. In control, the policy's own actions choose the next state. A cloned policy that makes a small error
+reaches a state slightly off the expert's path. The demonstrations contain few or no examples near that state, so the
+next action is more likely to be wrong, and the drift grows. This feedback is called **compounding error**, or
+<NoteLink to="dataset-shift">covariate shift</NoteLink> in imitation.
+
 ## Mechanism
+
+Behavioural cloning minimises the average loss $\ell$ between the policy and the expert's action over the demonstrated
+states:
+
+$$
+\hat{\thetavec} = \argmin_{\thetavec} \frac{1}{N}\sum_{i=1}^{N} \ell\paren{\pi_{\thetavec}(s_i), a_i}.
+$$
+
+For discrete actions $\ell$ is the cross-entropy, $-\log \pi_{\thetavec}(a_i \mid s_i)$. For continuous actions it is
+usually the squared error <Gloss name="mse" /> between a deterministic output and $a_i$, or the negative log-likelihood
+of a Gaussian or mixture policy. The data are the states the expert visited, so the fit is good on the expert's state
+distribution $d_{\pi^*}$ and makes no promise elsewhere.
+
+**Why errors compound.** Take an episode of $T$ steps in a <Gloss name="mdp" /> with a cost $c(s, a) \in [0, 1]$ per
+step, and let $J(\pi)$ be the expected total cost of policy $\pi$ over the episode. Let $\varepsilon$ be the probability
+that the learner's action differs from the expert's, averaged over the expert's states at each step. Assume the worst
+case: once the learner has made one mistake, it is in states the expert never showed, it may pay cost 1 at every later
+step, and it never recovers. Ross and Bagnell showed that then <Cite id="ross2010" />
+
+$$
+J(\hat\pi) \le J(\pi^*) + T^2\varepsilon.
+$$
+
+The bound is tight: there are MDPs in which cloning reaches it. The derivation is short. The learner behaves like the
+expert up to its first mistake. The probability that the first mistake has happened by step $t$ is at most the sum of
+the per-step mistake probabilities on the expert's states up to $t$, and that sum is at most $t$ times their average.
+Once the first mistake has happened, each remaining step costs at most 1. Summing over steps,
+
+$$
+\begin{aligned}
+J(\hat\pi) - J(\pi^*) &\le \sum_{t=1}^{T} \pr(\text{a mistake by step } t) \\
+&\le \sum_{t=1}^{T} \sum_{i=1}^{t}\varepsilon_i \le T\sum_{i=1}^{T}\varepsilon_i = T^2\varepsilon,
+\end{aligned}
+$$
+
+where $\varepsilon_i$ is the mistake probability at step $i$ under the expert's state distribution and $\varepsilon$ is
+their mean. A learner trained on the states it visits itself, rather than the expert's, can bring this to
+$O(T\varepsilon)$: that is what <NoteLink to="dagger">DAgger</NoteLink> does <Cite id="ross2011" />. The quadratic
+factor is the price of training on one distribution and acting on another.
+
+<Derivation title="Why the per-step error is measured on the expert's states">
+The supervised loss is an average over $d_{\pi^*}$, the distribution of states the expert visits. Generalisation bounds
+therefore control the mistake rate $\varepsilon$ on $d_{\pi^*}$, and nothing else. At step $t$ the learner's state
+distribution $d_t^{\hat\pi}$ equals the expert's distribution at step $t$ only on the event that no mistake has happened
+before $t$. On the complementary event, of probability at most $\sum_{i<t}\varepsilon_i$, the learner can be anywhere,
+and its mistake rate there is not bounded by training. Writing $d_t^{\hat\pi} = (1 - p_t)\,d_t^{\pi^*} + p_t\,q_t$ with
+$p_t \le \sum_{i<t}\varepsilon_i$ and $q_t$ an arbitrary distribution gives the bound in the main text when the cost
+under $q_t$ is taken as 1.
+</Derivation>
 
 ## Worked example
 
+A corridor has $T = 4$ steps. The expert walks straight and pays nothing. The cloned policy takes the wrong action with
+probability $\varepsilon = 0.1$ at each state the expert visited. One wrong action puts it outside the corridor, where
+it has no data, pays 1 per step and never returns.
+
+The learner is still on the expert's path at step $t$ with probability $(1 - \varepsilon)^{t}$, so it has left by step
+$t$ with probability $1 - 0.9^{t}$:
+
+| Step $t$ | $\pr(\text{left by } t)$ | Expected cost at $t$ |
+| -------- | ------------------------ | --------------------- |
+| 1        | $1 - 0.9 = 0.1$          | 0.1                   |
+| 2        | $1 - 0.81 = 0.19$        | 0.19                  |
+| 3        | $1 - 0.729 = 0.271$      | 0.271                 |
+| 4        | $1 - 0.6561 = 0.3439$    | 0.3439                |
+
+The expected total cost is $0.1 + 0.19 + 0.271 + 0.3439 = 0.9049$. If each mistake cost 1 for that step only and the
+learner returned to the corridor, the cost would be $T\varepsilon = 0.4$. The worst-case bound $T^2\varepsilon$ is
+$1.6$. Doubling the horizon to $T = 8$ raises the expected cost to $8 - \sum_{t=1}^{8} 0.9^t = 8 - 5.13 = 2.87$, more
+than three times the cost at $T = 4$, while $T\varepsilon$ only doubles to 0.8.
+
+The figure shows the same effect on a continuous task. The expert swings the Pendulum-v1 pendulum up from hanging and
+balances it, with an energy-pumping rule far from the top and a <Gloss name="lqr" /> controller near it. Four expert
+episodes of 200 steps give 800 labelled states. A <Gloss name="mlp" /> with 64 units fits the torques with a mean
+squared error of about 0.09 on those states. Run on its own from 20 random starts, the clone costs about 940 per episode
+against the expert's 140, and it balances the pendulum from none of the starts. Its cumulative cost tracks the expert's
+for about 20 steps (one second). After that, a small torque error puts the pendulum on a swing the demonstrations never
+covered, and the clone never gets back.
+
+<PendulumCloning />
+
+The clone's training error is small, so the failure is not underfitting. It is the gap between the 800 states of the
+demonstrations and the states the clone visits once it errs. More demonstrations shrink that gap slowly: with 32
+episodes and 1000 training steps, the clone balances from about 5% of the starts.
+
 ## Cost
+
+Behavioural cloning costs one supervised training run. It needs no simulator, no reward and no interaction with the
+environment, so it works offline on logged data. The demonstrations cost the most: each is an expert's time on the real
+system. RT-1 was trained on about 130,000 teleoperated episodes collected with 13 robots over 17 months
+<Cite id="brohan2022rt1" />. The Open X-Embodiment collection pools more than a million episodes from 22 robot types
+<Cite id="padalkar2023" />.
 
 ## Trade-offs
 
+- Behavioural cloning is the cheapest and most stable imitation method, and it is the default first step: most later
+  methods start from a cloned policy.
+- It ignores the dynamics. It cannot tell a small error that the system absorbs from one that ends the episode, because
+  both have the same supervised loss.
+- Compounding error depends on the task. A system that returns to the expert's states after a perturbation keeps the
+  error near $T\varepsilon$. A system that diverges after one mistake reaches $T^2\varepsilon$.
+- The remedies attack the gap between the two state distributions. DAgger labels the learner's own states
+  <Cite id="ross2011" />. DART injects noise into the expert's actions during collection, so the demonstrations include
+  recoveries from small perturbations <Cite id="laskey2017" />. Predicting a short sequence of future actions at once,
+  called action chunking, reduces the number of decisions at which errors can enter <Cite id="zhao2023act" />.
+- Expressive policy classes help when the expert's actions are multimodal. A squared-error fit averages two valid
+  actions into an invalid one; <NoteLink to="diffusion-policies">diffusion policies</NoteLink> model the full action
+  distribution instead <Cite id="chi2023" />.
+
 ## Pitfalls
+
+- **Low training error, poor rollouts.** Validation loss on held-out demonstrations measures error on the expert's
+  distribution and says little about closed-loop performance. Evaluate by running the policy.
+- **Causal confusion.** A policy can latch onto a feature that predicts the expert's action in the data but does not
+  cause it, such as a brake light on the dashboard that turns on when the expert brakes. With more information in the
+  observation, the clone can do worse <Cite id="dehaan2019" />.
+- **Suboptimal or inconsistent demonstrators.** Cloning copies mistakes and averages between demonstrators who solve the
+  task differently. Filtering demonstrations, or weighting them by a learnt advantage as
+  <NoteLink to="offline-reinforcement-learning">offline reinforcement learning</NoteLink> does, addresses the first; a
+  multimodal policy addresses the second.
+- **No recovery data.** An expert who never makes mistakes never shows how to recover from them. Small, deliberate
+  perturbations during <NoteLink to="data-collection">data collection</NoteLink> supply those examples
+  <Cite id="laskey2017" />.

@@ -1,21 +1,24 @@
 ---
 title: Language model evaluation
 kind: concept
-summary: 'Language models are evaluated intrinsically, by held-out log-likelihood as perplexity or bits per byte, and extrinsically, by benchmarks. Multiple-choice items compare option log-likelihoods; code uses the unbiased pass@$k$ estimator $1 - \binom{n-c}{k}/\binom{n}{k}$.'
+summary: 'Language models are evaluated by held-out log-likelihood, as perplexity or bits per byte, by benchmarks with fixed items and scoring, and by pairwise preference votes fitted with a Bradley–Terry model. Code uses the unbiased pass@$k$ estimator $1 - \binom{n-c}{k}/\binom{n}{k}$.'
 tags: [nlp, language-models, evaluation, metrics, worked-example]
-aliases: [LLM evaluation, language model benchmarks, pass@k, benchmark contamination, data contamination, MMLU, HumanEval, few-shot evaluation]
+aliases: [LLM evaluation, language model benchmarks, pass@k, MMLU, HumanEval, few-shot evaluation, Chatbot Arena, arena ranking, pairwise model ranking]
 requires: [autoregressive-transformer-language-model, perplexity-as-a-metric]
-related: [cross-entropy-and-perplexity, bleu, rouge, squad-exact-match-and-f1, tokenisation, source-coding-theorem]
-references: [hendrycks2021, chen2021b, brown2020, jurafsky2025]
+related: [cross-entropy-and-perplexity, bleu, rouge, squad-exact-match-and-f1, tokenisation, source-coding-theorem, language-model-as-a-judge, benchmark-contamination, elo-rating, paired-comparison-models, item-response-theory-for-machine-learning, reinforcement-learning-with-verifiable-rewards]
+references: [hendrycks2021, chen2021b, brown2020, jurafsky2025, chiang2024, zheng2023judge, bradley1952, elo1978]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-05
 ---
+
+import { PassAtK } from './PassAtK'
 
 <Definition>
 Evaluating a <Gloss name="language-model">language model</Gloss> means measuring how well it predicts or performs on
 text it was not trained on. **Intrinsic** evaluation scores the model's probabilities on held-out text, as perplexity or
 bits per byte. **Extrinsic** evaluation scores the model's outputs on tasks, through benchmarks with a fixed set of
-items, a prompt format and a scoring rule <Cite id="jurafsky2025" />.
+items, a prompt format and a scoring rule <Cite id="jurafsky2025" />. **Pairwise** evaluation shows two models'
+responses to the same prompt to a human or a judge model and fits a rating to the votes <Cite id="chiang2024" />.
 </Definition>
 
 ## Intrinsic evaluation
@@ -75,8 +78,8 @@ that parsing step can change the score.
 ### Functional correctness and pass@k
 
 For code, a generated program is correct if it passes unit tests. HumanEval has 164 hand-written Python problems with
-tests <Cite id="chen2021b" />. The metric pass@$k$ is the probability that at least one of $k$ sampled programs passes.
-If one sample passes with probability $\rho$, then pass@$k = 1 - (1 - \rho)^k$.
+tests <Cite id="chen2021b" />. The metric <Gloss name="pass-at-k" /> is the probability that at least one of $k$ sampled
+programs passes. If one sample passes with probability $\rho$, then pass@$k = 1 - (1 - \rho)^k$.
 
 Estimating it from exactly $k$ samples per problem has high variance. Chen et al. draw $n \ge k$ samples, count the $c$
 that pass, and use
@@ -87,21 +90,85 @@ $$
 
 <Cite id="chen2021b" />. The ratio is the probability that a random subset of $k$ of the $n$ samples contains none of
 the $c$ correct ones. **The estimator is unbiased.** The $n$ samples are independent, so a subset of $k$ of them chosen
-at random is $k$ independent samples. The probability that all $k$ fail, averaged over the $n$ draws, is therefore $(1 -
-\rho)^k$, and the expected value of the estimator is $1 - (1 - \rho)^k$.
+at random is $k$ independent samples. The probability that all $k$ fail, averaged over the $n$ draws, is
+therefore $(1 - \rho)^k$, and the expected value of the estimator is $1 - (1 - \rho)^k$.
 
 The plug-in estimate $1 - (1 - c/n)^k$ is biased low: $1 - (1 - x)^k$ is concave in $x$, so by Jensen's inequality its
 value at the mean $c/n$ is at least its mean.
 
-**Worked example.** With $n = 10$ samples and $c = 3$ correct, pass@1 is $1 - 7/10 = 0.3$. For $k = 5$, $\binom{7}{5} =
-21$ and $\binom{10}{5} = 252$, so pass@5 $= 1 - 21/252 = 0.917$. The plug-in estimate would give $1 - 0.7^5 = 0.832$.
+**Worked example.** With $n = 10$ samples and $c = 3$ correct, pass@1 is $1 - 7/10 = 0.3$. For $k = 5$,
+$\binom{7}{5} = 21$ and $\binom{10}{5} = 252$, so pass@5 $= 1 - 21/252 = 0.917$. The plug-in estimate would give
+$1 - 0.7^5 = 0.832$.
+
+The estimate from one problem is noisy, because $c$ is a binomial count. If each sample passes with probability
+$\rho = 0.3$, the true pass@5 is $1 - 0.7^5 = 0.832$. Over repeated sets of $n = 10$ samples, the unbiased estimator
+averages exactly 0.832 with a standard deviation of 0.21. The plug-in estimate averages 0.760. Checking whether any of
+exactly 5 samples passed is also unbiased, but its standard deviation is $\sqrt{0.832 \times 0.168} = 0.37$. A
+benchmark averages over many problems, which shrinks all three spreads but leaves the plug-in's bias in place.
+
+<PassAtK />
+
+<Gloss name="rl">Reinforcement learning</Gloss> on code and mathematics uses the same quantities: pass@1 measures what a
+policy solves on its first try, and pass@$k$ for large $k$ measures what it can solve at all (see
+<NoteLink to="reinforcement-learning-with-verifiable-rewards" />).
+
+## Pairwise comparison and arenas
+
+Open-ended tasks such as chat have no reference answer to compare with. Pairwise evaluation instead asks a rater which
+of two responses to the same prompt is better. Chatbot Arena collects such votes from users who chat with two anonymous
+models side by side and then pick the better answer. By January 2024 it held over 240,000 votes on more than 50 models
+<Cite id="chiang2024" />.
+
+**The Bradley–Terry model.** Each model $i$ has a strength $\theta_i \in \reals$, and the probability that its response
+is preferred to model $j$'s is
+
+$$
+P(i \succ j) = \sigma(\theta_i - \theta_j) = \frac{1}{1 + e^{-(\theta_i - \theta_j)}}
+$$
+
+<Cite id="bradley1952" />. Only differences of strength matter, so the strengths are fixed to sum to zero. Fitting
+$\theta$ by maximum likelihood to all votes is logistic regression with one feature per model, $+1$ for the first
+model of a pair and $-1$ for the second (see <NoteLink to="paired-comparison-models" />). Leaderboards report
+$400\,\theta_i / \ln 10$ plus an offset, the scale of chess ratings, on which a gap of 400 points means odds of 10 to 1.
+
+**Elo against Bradley–Terry.** The <NoteLink to="elo-rating">Elo system</NoteLink> updates two ratings after each game,
+$r_i \leftarrow r_i + K (s - E)$, where $s = 1$ for a win and 0 for a loss, $E = 1 / (1 + 10^{(r_j - r_i)/400})$ is the
+expected score and $K$ is a step size <Cite id="elo1978" />. The update is one step of stochastic gradient ascent on the
+Bradley–Terry log-likelihood of that game. Its result depends on the order of the games and on $K$, which suits players
+whose strength changes over time. A released model does not change, so the batch fit uses every vote equally and gives
+<NoteLink to="confidence-intervals">confidence intervals</NoteLink>. Chatbot Arena reported Elo ratings at first and
+moved to Bradley–Terry coefficients for this reason <Cite id="chiang2024" />.
+
+**Worked example.** Three models collect 30 votes: A beats B in 6 of 10 comparisons, B beats C in 7 of 10 and A beats
+C in 8 of 10.
+
+1. **Fit.** Maximising the likelihood gives $\theta = (0.591, 0.149, -0.741)$ for A, B and C.
+2. **Fitted win rates.** $\sigma(0.442) = 0.609$ for A over B, $\sigma(0.890) = 0.709$ for B over C and
+   $\sigma(1.332) = 0.791$ for A over C. The observed rates have log-odds 0.405, 0.847 and 1.386, and
+   $0.405 + 0.847 \neq 1.386$, so no strengths match all three. The fit compromises.
+3. **Rating scale.** Multiplying by $400 / \ln 10 = 173.7$ and fixing C at 1000 gives A 1231, B 1155 and C 1000.
+4. **Elo on the same votes.** Starting every model at 1000 with $K = 32$, the 30 votes in one order give A 1041, B 1024
+   and C 936; in the reverse order, A 1113, B 1007 and C 881. The same data give different ratings, and both are
+   compressed towards 1000 because 30 small steps have not converged.
+
+**Judges in place of people.** Human votes are slow and costly, so a strong model often acts as the rater, a
+<Gloss name="llmaaj" /> (see <NoteLink to="language-model-as-a-judge" />). Zheng et al. found that GPT-4's pairwise
+judgements agreed with human preferences more than 80% of the time, about as often as humans agree with each other. They
+also found that judges favour the response shown first, the longer response and responses written by themselves
+<Cite id="zheng2023judge" />. Swapping the order of the two responses and averaging, and controlling for length, reduce
+the first two biases.
+
+**What arenas measure.** An arena rating summarises the preferences of its voters on their own prompts. Voters reward
+style, length and formatting as well as correctness, and a model can be tuned to the arena's prompt distribution. A
+rating is comparable only between models rated on the same pool of prompts and voters.
 
 ## Pitfalls
 
 - **Contamination.** Benchmark items published on the web end up in pretraining corpora, and a model that has seen the
   answers scores higher without being more capable. GPT-3's authors searched their training data for n-gram overlaps
-  with each benchmark and reported results on the clean subsets <Cite id="brown2020" />. Held-out or newly written
-  items are the only reliable defence.
+  with each benchmark and reported results on the clean subsets <Cite id="brown2020" />. Detection by n-gram overlap,
+  canary strings and benchmarks written after the training cut-off are covered in
+  <NoteLink to="benchmark-contamination" />.
 - **Prompt sensitivity.** The template, the order of the options, the number of examples and even whitespace can move
   benchmark accuracy by several points. Compare models only under the same harness.
 - **Saturation.** Once the best models approach a benchmark's ceiling, or its error rate in the labels, differences

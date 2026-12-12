@@ -1,28 +1,237 @@
 ---
 title: 'Circuit tracing with transcoders'
 kind: technique
-summary: 'A transcoder replaces a feed-forward layer by a sparse map from its input to its output. With transcoders in every layer, the computation on one prompt becomes a graph of sparse features joined by linear attributions, which is pruned to a circuit.'
-tags: [transformer, interpretability]
+summary: 'A transcoder replaces a feed-forward layer by a wide, sparse layer trained to reproduce its output from its input. With transcoders in place and attention frozen, a prompt''s computation becomes a graph of features joined by linear attributions, pruned to a circuit.'
+tags: [transformer, interpretability, worked-example]
 aliases: ['transcoder', 'attribution graph', 'cross-layer transcoder', 'replacement model']
 requires: [sparse-autoencoders-for-interpretability, activation-patching]
-related: [induction-heads-and-circuits]
-references: []
-status: stub
-updated: 2026-10-17
+related: [induction-heads-and-circuits, activation-steering, residual-stream-view, superposition-and-polysemanticity]
+references: [dunefsky2024, ameisen2025, lindsey2025, marks2024sfc, elhage2021]
+status: draft
+updated: 2026-12-05
 ---
 
+import { CircuitGraph } from './CircuitGraph'
+
 <Definition>
-To be written.
+A **transcoder** is a wide layer with sparse activations trained to imitate one feed-forward layer of a transformer: it
+reads the layer's input and is trained to write the layer's output <Cite id="dunefsky2024" />. **Circuit tracing**
+replaces the feed-forward layers of a model by transcoders, freezes the attention patterns on one prompt, and writes the
+computation on that prompt as an **attribution graph**. Its nodes are the token embeddings, the active transcoder
+features, error terms and the output logits. Each edge is the direct linear effect of one node on another, and pruning
+keeps the part of the graph that carries most of the effect on the output <Cite id="ameisen2025" />.
 </Definition>
 
 ## Problem
 
+A <NoteLink to="sparse-autoencoders-for-interpretability">sparse autoencoder</NoteLink> turns the activations at one
+site into interpretable features. It does not say how the features at one layer produce the features at the next.
+Between two sites sits a feed-forward layer, or <Gloss name="mlp" />, with thousands of dense neurons, and the effect of
+an input feature on an output feature passes through every one of them. A gradient gives that effect only locally, for
+one input, and it mixes all the neurons.
+
+<NoteLink to="activation-patching">Activation patching</NoteLink> finds which components matter, but its units are
+heads, layers and positions, which are polysemantic, and every site costs a forward pass. What is missing is a
+description of one prompt's computation in which every step joins two interpretable units by a number that can be read
+off.
+
+Transcoders supply it. A transcoder's features are sparse like a <Gloss name="sae">sparse autoencoder</Gloss>'s, but
+they connect the input of the layer to its output. The only nonlinearity left between two features is the activation
+function of the receiving feature. Once the attention patterns are frozen as well, every path from a token to a logit is
+a product of activations and fixed weights.
+
 ## Mechanism
+
+### Transcoders
+
+A transcoder for the feed-forward layer at layer $\ell$ reads the layer's input $\xvec \in \reals^d$ and computes
+
+$$
+\fvec(\xvec) = \sigma\paren{\Wmat_{\text{enc}}\,\xvec + \bvec_{\text{enc}}}, \qquad \operatorname{TC}(\xvec) = \Wmat_{\text{dec}}\,\fvec(\xvec) + \bvec_{\text{dec}},
+$$
+
+with $\Wmat_{\text{enc}} \in \reals^{F \times d}$, $\Wmat_{\text{dec}} \in \reals^{d \times F}$, $F \gg d$ features and
+$\sigma$ a <Gloss name="relu" />. It is trained on activations of the frozen model to minimise
+
+$$
+\Lcal = \expect_{\xvec}\left[\norm{\operatorname{MLP}(\xvec) - \operatorname{TC}(\xvec)}_2^2 + \lambda \norm{\fvec(\xvec)}_1\right],
+$$
+
+where the weight $\lambda > 0$ trades fidelity against sparsity <Cite id="dunefsky2024" />. The architecture is a sparse
+autoencoder's. The difference is the target: a sparse autoencoder reconstructs its own input, while a transcoder
+predicts a different vector, the layer's output. The sparsity variants of sparse autoencoders, such as top-$k$ and
+JumpReLU, carry over. Row $j$ of $\Wmat_{\text{enc}}$ is the feature's **encoder vector** $\evec_j$, the direction it
+reads, and column $j$ of $\Wmat_{\text{dec}}$ is its **decoder vector** $\dvec_j$, the direction it writes. On
+<Gloss name="gpt-2" /> small and Pythia models of 410 million and 1.4 billion parameters, transcoders matched or beat
+sparse autoencoders on the trade-off between sparsity and fidelity, and in a blind rating of 50 random features each, 41
+transcoder features and 38 sparse-autoencoder features were judged interpretable <Cite id="dunefsky2024" />.
+
+### Attribution between features
+
+Feature $j$ of a later transcoder reads the stream through its encoder vector. Its pre-activation is
+
+$$
+z_j = \evec_j\transpose\xvec + b_j = \sum_{s} \evec_j\transpose\,\wvec_s + b_j,
+$$
+
+where the stream $\xvec$ at its layer is written as the sum of everything earlier components wrote into it,
+$\xvec = \sum_s \wvec_s$, with the embedding as one of the writers (see the <NoteLink to="residual-stream-view">residual
+stream view</NoteLink>). An earlier feature $i$ with activation $a_i$ writes $\wvec_i = a_i\,\dvec_i$. Its share of
+$z_j$ is
+
+$$
+A_{i \to j} = a_i \,\paren{\dvec_i\transpose\evec_j}.
+$$
+
+The edge weight factorises into an **input-dependent** part, the activation $a_i$, and an **input-invariant** part, the
+virtual weight $\dvec_i\transpose\evec_j$, which depends only on the trained weights <Cite id="dunefsky2024" />. The
+virtual weight can be read once and reused on every prompt.
+
+A write at another position reaches $j$ through attention. With the attention pattern $\alpha^h_{ts}$ of head $h$ from
+target position $t$ to source position $s$ held fixed, the head is linear in its input, and the edge from feature $i$ at
+$s$ to feature $j$ at $t$ is $a_i\,\alpha^h_{ts}\,\dvec_i\transpose\Wmat_{OV}^h\evec_j$, with $\Wmat_{OV}^h$ the head's
+OV matrix <Cite id="dunefsky2024" />. The same holds for the normalisation layers once their scale factors are frozen.
+Summing over all sources gives back $z_j - b_j$ exactly, so the edges into a node decompose its pre-activation.
+
+### Error nodes and the local replacement model
+
+A transcoder does not reproduce its layer exactly. On one prompt the difference
+$\epsilonvec_\ell = \operatorname{MLP}(\xvec) - \operatorname{TC}(\xvec)$ at each layer and position is computed and
+added back as an **error node**. With the transcoders, the frozen attention patterns, the frozen normalisation factors
+and the error nodes, this **local replacement model** reproduces the original activations and logits on that prompt
+exactly. Error nodes have outgoing edges and no incoming ones: they mark computation that the features do not explain
+<Cite id="ameisen2025" />. Marks et al. built the same kind of graph from sparse-autoencoder features with error terms,
+estimating effects by linear approximations to patching <Cite id="marks2024sfc" />.
+
+### Cross-layer transcoders
+
+A feature written by one layer is often rewritten or amplified by the feed-forward layers after it. Per-layer
+transcoders then represent one step several times, and paths through the graph grow long. A **cross-layer transcoder**
+gives each layer $\ell$ features that read the stream at $\ell$ and write to the outputs of the feed-forward layers at
+$\ell$ and every later layer, through a separate decoder for each target layer. The output of the feed-forward layer at
+$\ell$ is reconstructed as $\sum_{\ell' \le \ell}\Wmat_{\text{dec}}^{\ell' \to \ell}\,\avec^{\ell'}$, where
+$\avec^{\ell'}$ holds the activations of the features at layer $\ell'$. The features use a JumpReLU, and the
+reconstruction errors of all layers are summed with a sparsity penalty <Cite id="ameisen2025" />. On an 18-layer model,
+a cross-layer transcoder with 10 million features gave an average path length of 2.3 on one example against 3.7 for
+per-layer transcoders of the same total size, and carried a larger share of the path strength from embeddings to logits
+through features, 0.61 against 0.37 <Cite id="ameisen2025" />.
+
+### Pruning the graph
+
+A graph of every active feature at every position has millions of edges <Cite id="ameisen2025" />. Pruning keeps the
+nodes and edges with the most influence on the output. Let $\Amat$ be the matrix of absolute edge weights, with each row
+rescaled so that the inputs of each node sum to 1. Entry $(t, s)$ of $\Amat^k$ is the share of node $t$'s input that
+comes from node $s$ along paths of exactly $k$ edges, so the total influence of $s$ on $t$ through paths of any length
+is
+
+$$
+\Bmat = \Amat + \Amat^2 + \Amat^3 + \dots = (\eye - \Amat)^{-1} - \eye .
+$$
+
+The influence of each node on the output is its column of $\Bmat$ in the rows of the output logits, averaged with the
+logits' probabilities as weights. Nodes are kept in order of influence until they account for a chosen share of it, 0.8
+by default, and edges are pruned in the same way. In Ameisen et al.'s experiments this reduced the number of nodes about
+tenfold and the explained behaviour by about 20% <Cite id="ameisen2025" />.
+
+<Derivation title="Why the influence series is finite">
+Order the nodes by layer and, within a layer, by position. Every edge goes from an earlier layer to a later one, or from
+an earlier position to a later one in the same layer through attention, so the graph has no cycles. In that order
+$\Amat$ is strictly triangular, and a strictly triangular matrix of size $n$ satisfies $\Amat^n = \zeros$. The series
+stops after at most $n - 1$ terms, $\eye - \Amat$ is invertible with determinant 1, and
+$(\eye - \Amat)(\eye + \Amat + \dots + \Amat^{n-1}) = \eye - \Amat^n = \eye$, which gives the closed form.
+</Derivation>
+
+### Testing a graph
+
+An attribution graph describes the replacement model, not the original, so it yields hypotheses. They are tested by
+intervening on features in the original model and checking that the output moves as the graph predicts: inhibiting a
+feature (adding its decoder vector with a negative scale) or swapping in the features of another prompt. In the methods
+paper, the influence of one feature on another predicted the measured effect of inhibiting it with Spearman correlation
+0.72 <Cite id="ameisen2025" />. On Claude 3.5 Haiku, the graph for "Fact: the capital of the state containing Dallas is"
+showed Dallas features activating Texas features, which together with "say a capital" features promoted Austin. It also
+showed a direct edge from Dallas to "say Austin". Replacing the Texas features with the California features from a
+prompt about Oakland made the model answer Sacramento <Cite id="lindsey2025" />.
 
 ## Worked example
 
+Take a single position with a three-dimensional stream whose coordinates stand for a city, a state and a capital. The
+prompt token is Dallas, with embedding $\xvec_0 = (1, 0, 0)$. Every feature has bias $-0.5$ and a ReLU.
+
+- **Transcoder 1** has a feature Texas with $\evec = (1.5, 0, 0)$ and $\dvec = (0, 1, 0)$, and a shortcut feature with
+  $\evec = (1, 0, 0)$ and $\dvec = (0, 0, 0.8)$.
+- **Transcoder 2** has a feature "say Austin" with $\evec = (0.3, 1.5, 0)$ and $\dvec = (0, 0, 2)$.
+- The output logit of Austin reads the third coordinate, $\uvec = (0, 0, 1)$.
+
+1. **Layer 1.** Texas has pre-activation $1.5 - 0.5 = 1$, so $a = 1$. The shortcut has $1 - 0.5 = 0.5$, so $a = 0.5$.
+   The stream becomes $\xvec_1 = \xvec_0 + 1 \cdot (0, 1, 0) + 0.5 \cdot (0, 0, 0.8) = (1, 1, 0.4)$.
+2. **Edges into "say Austin".** From the embedding: $\xvec_0\transpose\evec = 0.3$. From Texas:
+   $1 \times (\dvec_{\text{Texas}}\transpose\evec) = 1 \times 1.5 = 1.5$. From the shortcut: $0.5 \times 0 = 0$, since
+   it writes only the capital coordinate. The edges and the bias sum to the pre-activation, $0.3 + 1.5 - 0.5 = 1.3$, so
+   $a = 1.3$.
+3. **Error node.** Suppose the original feed-forward layer at layer 2 writes $(0, 0, 2.7)$, while the transcoder writes
+   $1.3 \times (0, 0, 2) = (0, 0, 2.6)$. The error node holds $(0, 0, 0.1)$.
+4. **Edges into the Austin logit.** From "say Austin": $1.3 \times 2 = 2.6$. From the shortcut: $0.5 \times 0.8 = 0.4$.
+   From the error node: $0.1$. From the embedding and from Texas: 0. The logit is $3.1$, the sum of the edges.
+5. **Shares.** Into "say Austin" the absolute inputs are 0.3 and 1.5, shares $0.17$ and $0.83$. Into Austin they are
+   2.6, 0.4 and 0.1, shares $0.84$, $0.13$ and $0.03$.
+6. **Prune at 0.1.** The error edge goes; the shortcut path and the edge from the embedding to "say Austin" stay.
+   **Prune at 0.2.** The edge from the embedding to "say Austin" and the shortcut's edge to Austin go, which leaves the
+   shortcut with no output, so it is dropped as well. What remains is the two-hop circuit Dallas, Texas, "say Austin",
+   Austin.
+
+The virtual weight from Texas to "say Austin", 1.5, does not depend on the prompt. For Houston, whose embedding also
+activates Texas, the same edge is 1.5 times Houston's Texas activation.
+
+The figure builds a larger version of this model. Six cities, three states and three capitals are 12 random unit
+directions in a 24-dimensional stream, so every read picks up a little of every direction. On Dallas the model gives
+Austin probability 0.997. At threshold 0 the graph has 4 features and 22 edges, including a weakly active New York
+feature that exists only because of overlap. At 0.2 it keeps 3 features and 7 edges: the two-hop path, the Dallas
+shortcut, and the inhibitory edges from "say Austin" to the other capitals. Inhibiting the Texas feature lowers Austin
+to 0.56, and swapping it for California makes Sacramento the top answer at 0.51. For Houston, which has no shortcut, the
+same swap gives Sacramento 0.94.
+
+<CircuitGraph />
+
 ## Cost
+
+Transcoders are trained once per model, like sparse autoencoders, on the activations of many tokens, one transcoder per
+layer or one cross-layer transcoder for all layers. Ameisen et al. trained cross-layer transcoders of 300,000 to 10
+million features on their 18-layer model and up to 30 million on Claude 3.5 Haiku. The largest left a normalised
+reconstruction error of 11.5% with about 88 active features per token on the 18-layer model and 21.7% with about 235 on
+Haiku <Cite id="ameisen2025" />.
+
+A graph for one prompt is then cheap compared with patching. With the attention patterns, the normalisation factors and
+the feature activations frozen, the gradient of one node's pre-activation with respect to every earlier node's
+activation gives all of that node's incoming virtual weights at once. A graph therefore costs one forward pass and about
+one backward pass per active feature and output node, followed by pruning.
 
 ## Trade-offs
 
+- **Transcoders against sparse autoencoders.** A sparse autoencoder on the output of a feed-forward layer describes what
+  the layer writes but cannot attribute through the layer's neurons. A transcoder connects the layer's input features to
+  its output features by fixed virtual weights, at the cost of an extra reconstruction target and its errors.
+- **Per-layer against cross-layer.** Cross-layer transcoders give shorter, more complete graphs but have a decoder for
+  every pair of layers, which multiplies the decoder parameters by up to the number of layers.
+- **Graphs against patching.** Patching measures effects in the original model but needs a run per site and works at the
+  level of components. A graph decomposes the whole prompt into features in one pass, but only for the replacement
+  model, and its claims need interventions to confirm.
+- **Threshold.** A low threshold keeps more of the computation and gives graphs too large to read. A high threshold
+  gives a readable circuit and drops weak paths, which can matter when many weak paths add up.
+
 ## Pitfalls
+
+- **Frozen attention.** The graph shows what attention moved, not why it attended there. The computation of the
+  attention pattern, through the QK circuits, is outside it. In an induction example the graph showed that a later name
+  was copied without explaining how the head found it <Cite id="ameisen2025" />.
+- **Dark matter in error nodes.** When an important step sits in the error nodes, the graph says little about it.
+  Reports should give the share of influence that passes through error nodes.
+- **Replacement mechanisms.** The replacement reproduces the model's outputs on the prompt, not necessarily its
+  mechanisms. One layer after a perturbation, the replacement and the original agreed with cosine similarity about 0.8,
+  and the gap grew over layers <Cite id="ameisen2025" />.
+- **Inactive features and inhibition.** Features that are off do not appear as nodes, yet a circuit can depend on
+  keeping them off. Such inhibitory mechanisms are hard to see in a graph of active features.
+- **One prompt.** A graph explains one input. A mechanism that generalises has to be checked on many prompts, and the
+  case studies in the literature are a selected sample: Lindsey et al. report
+  satisfying insight for about a quarter of the prompts they tried <Cite id="lindsey2025" />.
+- **Feature granularity.** Transcoder features inherit the feature splitting and absorption of sparse autoencoders, so a
+  node may be finer or coarser than the concept a reader looks for.

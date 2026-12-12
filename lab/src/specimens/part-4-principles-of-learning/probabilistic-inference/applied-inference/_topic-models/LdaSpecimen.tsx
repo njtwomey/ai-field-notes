@@ -1,112 +1,141 @@
-import { expandModel, nestedValues, sampleModel } from 'aifn-compute/inference/model'
-import { infer } from 'aifn-compute/inference/engines'
-import { ldaEngines, ldaEstimates, ldaModel, ldaOptions, type LdaState } from 'aifn-methods/inference/topic-models'
-import { child, stream } from 'aifn-compute/foundation/random'
-import { trace, type Algorithm } from 'aifn-compute/foundation/trace'
-import { toFlat, toRows } from 'aifn-compute/foundation/tensor'
-import { useMemo, useState } from 'react'
-import { Player } from 'aifn-render/controls'
-import { ControlRow, Dashboard, DashboardCell, DashboardRow, Figure } from 'aifn-render/layout'
-import { int, row, slider, useFigureState } from 'aifn-render/state'
-import { Curve, formatNumber, Plot, Plots, Points, Raster, Readout, useAxis } from 'aifn-render/viz'
+/**
+ * LDA on Griffiths and Steyvers' bars corpus by collapsed variational Bayes (CVB0, omai-engine/probprog
+ * `collapsedMixtureAlgorithm`, composed in ./bars): sweep by sweep the estimated topics turn into the bars.
+ */
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { cartesian, heatmap, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import {
+  FigureFrame,
+  NumberField,
+  Player,
+  ResponsiveChart,
+  useJob,
+  useParams,
+  usePlayback,
+  useTokens,
+  type ReadoutItem,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { slot } from '@lab/kit/plot/data'
+import { BARS, barsCorpus, K, ldaRun, type LdaRun } from './bars'
 
-const K = 6
-const V = 9
-/** Griffiths & Steyvers' bars: on a 3 × 3 grid of words, three row topics and three column topics. */
-const BARS = [
-  ...[0, 1, 2].map((r) => Array.from({ length: V }, (_, w) => (Math.floor(w / 3) === r ? 1 / 3 : 0))),
-  ...[0, 1, 2].map((c) => Array.from({ length: V }, (_, w) => (w % 3 === c ? 1 / 3 : 0))),
-]
-const MODEL = ldaModel()
+const SWEEPS = 150
 
 /** Topics side by side as 3 × 3 images, separated by empty columns: a 3 × (4K − 1) grid. */
-function mosaic(topics: number[][]): number[][] {
+function mosaic(topics: readonly (readonly number[])[]): number[][] {
   return [0, 1, 2].map((r) =>
-    topics.flatMap((t, k) => [...[0, 1, 2].map((c) => t[r * 3 + c]), ...(k < topics.length - 1 ? [NaN] : [])]),
+    topics.flatMap((t, k) => [
+      ...[0, 1, 2].map((c) => t[r * 3 + c] ?? Number.NaN),
+      ...(k < topics.length - 1 ? [Number.NaN] : []),
+    ]),
   )
 }
 const TRUE_MOSAIC = mosaic(BARS)
 const COLS = Array.from({ length: 4 * K - 1 }, (_, i) => i)
 const ROWS = [0, 1, 2]
 
-/** Collapsed Gibbs for LDA, chosen by `infer` from the model description, on a corpus drawn from the bars topics. */
-export function LdaSpecimen() {
-  const state = useFigureState({
-    corpus: row('1 · corpus', {
-      docs: slider(10, 200, 100, { label: 'documents', step: 10 }),
-      seed: int(1, { ge: 1, le: 20, label: 'seed' }),
-    }),
-  })
-  const { docs, seed } = state.corpus
-  const corpus = useMemo(() => {
-    const bindings = { sizes: { K, V, D: docs, N: 40 }, constants: { α: 0.3, β: 0.1 } }
-    const values = sampleModel(child(stream('bars'), seed), MODEL, { ...bindings, given: { φ: BARS } })
-    return nestedValues(expandModel(MODEL, bindings), 'w', values) as number[][]
-  }, [docs, seed])
-  const inference = useMemo(() => {
-    const bindings = { sizes: { K, V }, constants: { α: 0.3, β: 0.1 }, data: { w: corpus } }
-    // `infer` picks LDA's collapsed Gibbs engine from the model's shape when given LDA's engine table.
-    return { ...infer(MODEL, bindings, { engines: ldaEngines }), options: ldaOptions(MODEL, bindings) }
-  }, [corpus])
-  const run = useMemo(
-    () =>
-      trace(inference.algorithm as Algorithm<void, LdaState>, undefined, 150, {
-        stream: child(stream('lda'), seed),
-        record: { ll: (s) => s.logLikelihood },
-      }),
-    [inference, seed],
+/** One mosaic of topics as a heatmap of word probabilities. */
+function useMosaic(z: number[][], title: string) {
+  return useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [heatmap(z, { x: COLS, y: ROWS, smooth: 'cells', ramp: 'blues', range: [0, 0.4], label: 'p(word | topic)' })],
+        {
+          figure: fig,
+          title,
+          x: { label: title, show: false, limits: [-0.5, COLS.length - 0.5] },
+          y: { label: 'row', limits: [-0.5, 2.5], ticks: { interval: 1 } },
+          aspect: 'equal',
+        },
+      ),
+    [z, title],
   )
-  const [step, setStep] = useState(0)
-  const s = run.steps[Math.min(step, run.steps.length - 1)]
-  const phi = useMemo(() => mosaic(toRows(ldaEstimates(s, inference.options).topicWord) as number[][]), [s, inference])
-  const ll = useMemo(() => ({ x: Array.from(run.index), y: toFlat(run.series.ll) }), [run])
-  const now = { x: [step], y: [ll.y[Math.min(step, ll.y.length - 1)]] }
-  const tx = useAxis({ label: 'true topics' })
-  const ty = useAxis({ label: 'row', equal: tx })
-  const ex = useAxis({ label: 'estimated topics at this sweep' })
-  const ey = useAxis({ label: 'row', equal: ex })
-  const sweepAxis = useAxis({ label: 'sweep', hold: 'initial', key: run })
-  const llAxis = useAxis({ label: 'log p(w | z)', hold: 'initial', key: run })
+}
+
+/** Collapsed variational Bayes for LDA on a corpus drawn from the bars topics. */
+export function LdaSpecimen() {
+  const t = useTokens()
+  const { values: v, set } = useParams({ docs: 100, seed: 1 })
+  const corpus = useMemo(() => barsCorpus(v.docs, v.seed), [v.docs, v.seed])
+  const job = useJob<LdaRun>({
+    inputs: [corpus, v.seed],
+    stages: [{ name: 'CVB0 sweeps', run: () => ldaRun(corpus, SWEEPS, v.seed) }],
+  })
+  // The last finished run stays on screen while a new corpus is fitted.
+  const [run, setRun] = useState<LdaRun | null>(null)
+  if (job.phase === 'done' && job.result !== undefined && job.result !== run) setRun(job.result)
+  const count = run?.topics.length ?? 1
+  const pb = usePlayback(count, { fps: 60 })
+  const { pause, seek } = pb
+  useEffect(() => {
+    pause()
+    seek(0)
+  }, [run, pause, seek])
+  const step = Math.min(pb.frame, count - 1)
+  const phi = useMemo(() => mosaic(run?.topics[step] ?? []), [run, step])
+  const ll = run?.logLikelihood ?? []
+  const buildTrue = useMosaic(TRUE_MOSAIC, 'true topics')
+  const buildEstimate = useMosaic(phi, 'estimated topics at this sweep')
+  const sweeps = useMemo(() => ll.map((_, i) => i), [ll])
+  const buildLl = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([{ name: 'log p(w | θ̂, φ̂)', x: sweeps, y: ll, colour: slot(t, 0) }]),
+          points([{ name: 'this sweep', x: [step], y: [ll[step] ?? Number.NaN], colour: t.fg, size: 9 }]),
+        ],
+        { figure: fig, x: { label: 'sweep', limits: [0, SWEEPS] }, y: { label: 'log p(w | θ̂, φ̂)' }, legend: false },
+      ),
+    [sweeps, ll, step, t],
+  )
+  const running = job.phase === 'running'
+  const readouts: ReadoutItem[] = [
+    { label: 'engine', value: 'collapsedMixtureAlgorithm (CVB0)' },
+    { label: 'sweep', value: step },
+    { label: 'log p(w | θ̂, φ̂)', value: formatNumber(ll[step] ?? Number.NaN) },
+    ...(running ? [{ label: 'fitting', value: `${Math.round(job.progress * 100)}%` }] : []),
+  ]
   return (
-    <Figure
-      title="Collapsed Gibbs sampling for LDA on the bars corpus"
-      purpose="infer() recognises LDA's shape and runs its registered collapsed Gibbs engine; sweep by sweep the estimated topics turn into the bars."
-      state={state}
-      defaultSize="L"
+    <FigureFrame
+      width="fill"
+      height="auto"
+      playback={pb}
+      title="Collapsed variational Bayes for LDA on the bars corpus"
+      purpose="With the document mixtures and the topics integrated out, LDA's posterior is over the word topics alone; collapsed variational Bayes updates each word's topic probabilities from everyone else's expected counts, and sweep by sweep the estimated topics turn into the bars."
       controls={
-        <ControlRow label="2 · sweeps">
-          <Player label="sweep" value={step} onChange={setStep} count={run.steps.length} />
-        </ControlRow>
+        <div className="flex w-full flex-col gap-3">
+          <div className="flex flex-wrap items-end gap-3">
+            <span className="text-muted-foreground text-xs font-medium">1 · corpus</span>
+            <NumberField
+              label="documents"
+              value={v.docs}
+              onChange={(docs) => set({ docs })}
+              min={10}
+              max={200}
+              step={10}
+              integer
+            />
+            <NumberField label="seed" value={v.seed} onChange={(seed) => set({ seed })} min={1} max={20} integer />
+          </div>
+          <div className="w-full">
+            <Player controller={pb} stamp={(f) => `2 · sweep ${f}`} />
+          </div>
+        </div>
       }
-      readouts={
-        <>
-          <Readout label="engine" value={inference.engine} />
-          <Readout label="sweep" value={step} />
-          <Readout label="log p(w | z)" value={formatNumber(s.logLikelihood)} />
-        </>
-      }
-      caption="Left: the six true topics (top) and the estimates at this sweep (bottom), each a 3 × 3 image of word probabilities; right: log p(w | z) by sweep. Each document mixes the six bar topics with weights from Dir(0.3) and has 40 words, drawn by sampleModel from the LDA description with φ held at the bars. Each sweep resamples every word's topic from p(z = k | rest) ∝ (n_dk + α)(n_kw + β)/(n_k + Vβ). The topics are unordered, so the learned ones match the true ones up to a permutation."
+      readouts={readouts}
+      caption="Left: the six true topics (top) and the estimates at this sweep (bottom), each a 3 × 3 image of word probabilities; right: the log-likelihood of the words with the mixtures and topics at their expected counts, by sweep. Each document mixes the six bar topics with weights from Dir(0.3) and has 40 words. omai-engine's collapsedMixtureAlgorithm (CVB0) keeps a topic distribution per word and, each sweep, sets it to p(z = k | rest) ∝ (n_dk + α)(n_kw + β)/(n_k + Vβ) with the expected counts of every other word (the collapsed Gibbs conditional with counts in place of samples). The topics are unordered, so the learned ones match the true ones up to a permutation."
     >
-      <Dashboard>
-        <DashboardRow minHeight={320}>
-          <DashboardCell ratio={1.5}>
-            <Plots rows={2}>
-              <Plot x={tx} y={ty}>
-                <Raster x={COLS} y={ROWS} z={TRUE_MOSAIC} range={[0, 0.4]} valueLabel="p(word | topic)" />
-              </Plot>
-              <Plot x={ex} y={ey}>
-                <Raster x={COLS} y={ROWS} z={phi} range={[0, 0.4]} valueLabel="p(word | topic)" />
-              </Plot>
-            </Plots>
-          </DashboardCell>
-          <DashboardCell>
-            <Plot x={sweepAxis} y={llAxis} legend={false}>
-              <Curve name="log p(w | z)" x={ll.x} y={ll.y} slot={0} />
-              <Points name="this sweep" x={now.x} y={now.y} emphasis />
-            </Plot>
-          </DashboardCell>
-        </DashboardRow>
-      </Dashboard>
-    </Figure>
+      <div
+        className="grid w-full grid-cols-1 gap-3 md:grid-cols-[3fr_2fr]"
+        style={{ opacity: running && run !== null ? 0.6 : 1 }}
+      >
+        <div className="flex min-w-0 flex-col gap-1">
+          <ResponsiveChart aspect={3.4} narrowAspect={2.4} build={buildTrue} />
+          <ResponsiveChart aspect={3.4} narrowAspect={2.4} build={buildEstimate} />
+        </div>
+        <ResponsiveChart aspect={1.3} build={buildLl} />
+      </div>
+    </FigureFrame>
   )
 }

@@ -1,30 +1,24 @@
 /** The training figure of the stochastic vector field mixture pages. */
-import { useMemo, type ReactNode } from 'react'
-import type { SvfmRun } from 'aifn-methods/neural/ode-mixtures'
-import { Dashboard, DashboardCell, DashboardRow, Figure } from 'aifn-render/layout'
-import { Curve, Plot, useAxis } from 'aifn-render/viz'
+import { useCallback, useMemo, type ReactNode } from 'react'
+import { cartesian, lines, type Layer } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, ResponsiveChart, useTokens } from 'omai-render/react'
 import { meanOf, thin } from './shared'
+import type { SvfmRun } from './svfm-types'
 
 /** The training figure: the minibatch objective, the work of the realised paths and the path losses at checkpoints. */
 export function TrainingFigure({
-  id,
   run,
-  runKey,
   marker,
   lossLabel,
 }: {
-  id: string
   run: SvfmRun | null
-  runKey: unknown
+  /** The checkpoint marker (a DraggableLine on the iteration axis), drawn over every chart. */
   marker: ReactNode
   lossLabel: string
 }) {
+  const t = useTokens()
   const steps = run?.steps ?? 1
-  const it = useAxis({ label: 'iteration', range: [0, steps], key: [runKey, steps], integer: true })
-  const lossAxis = useAxis({ label: lossLabel, hold: 'union', key: runKey })
-  const nfeAxis = useAxis({ label: 'function evaluations', range: [0, undefined], hold: 'union', key: runKey })
-  const pathAxis = useAxis({ label: 'loss (log)', log: true, hold: 'union', key: runKey })
-  const l = useMemo(() => (run ? thin(run.loss) : null), [run])
   const series = useMemo(() => {
     if (!run) return null
     const c = run.checkpoints
@@ -36,52 +30,66 @@ export function TrainingFigure({
       v: c.map((k) => Math.max(1e-6, k.variance)),
     }
   }, [run])
+  const x = useMemo(() => ({ label: 'iteration', limits: [0, Math.max(1, steps)] as [number, number] }), [steps])
+  const buildLoss = useCallback(
+    (fig: Figure) =>
+      cartesian(run && run.loss.length > 0 ? [lines([{ name: lossLabel, ...thin(run.loss), colour: t.tab2 }])] : [], {
+        figure: fig,
+        title: 'objective (minibatch)',
+        legend: false,
+        x,
+        y: { label: lossLabel },
+      }),
+    [run, lossLabel, x, t],
+  )
+  const withSeries = (make: (s: NonNullable<typeof series>) => Layer[]) =>
+    series && series.x.length > 0 ? make(series) : []
+  const buildNfe = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        withSeries((s) => [
+          lines([
+            { name: 'mean per point', x: s.x, y: s.mean, colour: t.tab3, markers: true },
+            { name: 'all points as one system', x: s.x, y: s.batch, colour: t.tab4, dash: 'dashed', markers: true },
+          ]),
+        ]),
+        {
+          figure: fig,
+          title: 'NFE of the realised paths',
+          x,
+          y: { label: 'function evaluations', limits: { kind: 'auto', includeZero: true } },
+        },
+      ),
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- withSeries follows series
+    [series, x, t],
+  )
+  const buildPaths = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        withSeries((s) => [
+          lines([
+            { name: 'TLoss', x: s.x, y: s.t, colour: t.tab5, markers: true },
+            { name: 'VLoss', x: s.x, y: s.v, colour: t.tab6, dash: 'dashed', markers: true },
+          ]),
+        ]),
+        { figure: fig, title: 'TLoss and VLoss', x, y: { label: 'loss (log)', scale: 'log' } },
+      ),
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- withSeries follows series
+    [series, x, t],
+  )
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Training"
-      id={id}
       purpose="The objective over the run, the work of solving the realised paths, and the path losses; the marker picks the model shown above."
-      defaultSize="XL"
-      caption={
-        <>
-          Left: the minibatch objective. Middle: function evaluations (NFE) of the shown points&apos; realised paths at
-          each checkpoint, solved by Dormand–Prince (rtol 10⁻⁴): the mean over points solved one at a time, and all of
-          them solved as one system (the NFE usually reported, which the hardest points set). Right: TLoss (eq. 8) and
-          VLoss (eq. 9) on the whole set, whether or not they were trained on. Drag the iteration marker, or click a
-          chart, to show that checkpoint&apos;s model above; it starts at the last checkpoint.
-        </>
-      }
+      caption="Left: the minibatch objective. Middle: function evaluations (NFE) of the shown points' realised paths at each checkpoint, solved by Dormand–Prince (omai RK45, rtol 10⁻⁴): the mean over points solved one at a time, and all of them solved as one system (the NFE usually reported, which the hardest points set). Right: TLoss (eq. 8) and VLoss (eq. 9) on the whole set, whether or not they were trained on. Drag the iteration marker on any chart to show that checkpoint's model above; it starts at the last checkpoint."
     >
-      <Dashboard>
-        <DashboardRow>
-          <DashboardCell>
-            <Plot x={it} y={lossAxis} title="objective (minibatch)">
-              {l && <Curve name={lossLabel} x={l.x} y={l.y} slot={2} />}
-              {marker}
-            </Plot>
-          </DashboardCell>
-          <DashboardCell>
-            <Plot x={it} y={nfeAxis} title="NFE of the realised paths">
-              {series && series.x.length > 0 && (
-                <Curve name="mean per point" x={series.x} y={series.mean} slot={3} showPoints />
-              )}
-              {series && series.x.length > 0 && (
-                <Curve name="all points as one system" x={series.x} y={series.batch} slot={4} showPoints dashed />
-              )}
-              {marker}
-            </Plot>
-          </DashboardCell>
-          <DashboardCell>
-            <Plot x={it} y={pathAxis} title="TLoss and VLoss">
-              {series && series.x.length > 0 && <Curve name="TLoss" x={series.x} y={series.t} slot={5} showPoints />}
-              {series && series.x.length > 0 && (
-                <Curve name="VLoss" x={series.x} y={series.v} slot={6} showPoints dashed />
-              )}
-              {marker}
-            </Plot>
-          </DashboardCell>
-        </DashboardRow>
-      </Dashboard>
-    </Figure>
+      <div className="grid grid-cols-1 gap-2 md:grid-cols-3">
+        <ResponsiveChart aspect={1.3} build={buildLoss} overlay={marker} />
+        <ResponsiveChart aspect={1.3} build={buildNfe} overlay={marker} />
+        <ResponsiveChart aspect={1.3} build={buildPaths} overlay={marker} />
+      </div>
+    </FigureFrame>
   )
 }

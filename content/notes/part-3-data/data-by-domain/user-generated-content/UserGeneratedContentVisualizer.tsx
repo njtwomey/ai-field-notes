@@ -1,26 +1,23 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+
+type AnalysisView = 'queue_volume' | 'dialect_disparity'
+
+const ANALYSIS_VIEW_OPTIONS: { value: AnalysisView; label: string }[] = [
+  { value: 'queue_volume', label: 'Moderation Queue Load & Precision (Prevalence = 0.5%)' },
+  { value: 'dialect_disparity', label: 'False Flag Disparity (Standard vs Colloquial Dialect)' },
+]
 
 export function UserGeneratedContentVisualizer() {
-  const state = useFigureState({
-    analysisView: choice<'queue_volume' | 'dialect_disparity'>(
-      [
-        { value: 'queue_volume', label: 'Moderation Queue Load & Precision (Prevalence = 0.5%)' },
-        { value: 'dialect_disparity', label: 'False Flag Disparity (Standard vs Colloquial Dialect)' },
-      ],
-      'queue_volume',
-      { label: 'moderation metric' },
-    ),
-    threshold: slider(0.2, 0.8, 0.5, {
-      step: 0.05,
-      label: 'automated toxicity classifier operating threshold tau',
-    }),
-  })
+  const tokens = useTokens()
+  const { values, set } = useParams({ analysisView: 'queue_volume' as AnalysisView, threshold: 0.5 })
 
   const results = useMemo(() => {
     // 100,000 daily posts, 0.5% true violation base rate (500 true violations, 99,500 clean)
     // 85% Standard, 15% Colloquial/AAVE
-    const tau = state.threshold
+    const tau = values.threshold
 
     // Sweep across thresholds [0.15 .. 0.85]
     const tauGrid: number[] = []
@@ -72,61 +69,98 @@ export function UserGeneratedContentVisualizer() {
       curFprStd: curFprStd * 100.0,
       curFprAave: curFprAave * 100.0,
       disparityRatio,
-      currentY: state.analysisView === 'queue_volume' ? Math.round(curQueue) : curFprAave * 100.0,
+      currentY: values.analysisView === 'queue_volume' ? Math.round(curQueue) : curFprAave * 100.0,
     }
-  }, [state.analysisView, state.threshold])
+  }, [values.analysisView, values.threshold])
 
-  const axisX = useAxis({
-    label: 'Automated Moderation Filter Threshold (tau)',
-    range: [0.15, 0.85],
-  })
-
-  const axisY = useAxis({
-    label: state.analysisView === 'queue_volume' ? 'Daily Queue Volume (Posts/Day)' : 'False Positive Rate (%)',
-    range: state.analysisView === 'queue_volume' ? [0, 4000] : [0, 10],
-  })
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          ...(values.analysisView === 'queue_volume'
+            ? [
+                lines([
+                  {
+                    name: 'Human Review Queue Backlog',
+                    x: results.tauGrid,
+                    y: results.queueVolumeCurve,
+                    colour: tokens.tab0,
+                    width: 2.5,
+                  },
+                ]),
+              ]
+            : [
+                lines([
+                  {
+                    name: 'Colloquial / AAVE Dialect FPR',
+                    x: results.tauGrid,
+                    y: results.fprAaveCurve,
+                    colour: tokens.tab2,
+                    width: 2.5,
+                  },
+                  {
+                    name: 'Standard English FPR',
+                    x: results.tauGrid,
+                    y: results.fprStdCurve,
+                    colour: tokens.tab0,
+                    width: 2,
+                    dash: 'dashed',
+                  },
+                ]),
+              ]),
+          points([
+            { name: 'Operating Point', x: [values.threshold], y: [results.currentY], colour: tokens.tab1, size: 8 },
+          ]),
+        ],
+        {
+          figure: fig,
+          title: 'Operating Threshold Dynamics',
+          x: {
+            label: 'Automated Moderation Filter Threshold (tau)',
+            limits: [0.15, 0.85],
+          },
+          y: {
+            label:
+              values.analysisView === 'queue_volume' ? 'Daily Queue Volume (Posts/Day)' : 'False Positive Rate (%)',
+            limits: values.analysisView === 'queue_volume' ? [0, 4000] : [0, 10],
+          },
+        },
+      ),
+    [results, values, tokens],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Content Moderation Ingestion: Queue Saturation and Dialectal False Flags"
-      state={state}
-      hoverReadout={false}
       caption="In user-generated content, extreme class imbalance (0.5% violation rate) means false positives dominate moderation queues at low thresholds. Furthermore, non-standard dialects and colloquial speech suffer 2.5x higher false-positive rates due to lexical overlap with toxicity keywords."
-      readouts={
+      controls={
         <>
-          <Readout label="Violation Recall" value={`${results.currentRecall.toFixed(1)}%`} />
-          <Readout label="Queue Volume" value={`${results.curQueue} posts/day`} />
-          <Readout label="Queue Precision" value={`${results.curPrecision.toFixed(1)}% true violations`} />
-          <Readout
-            label="Dialect Disparity"
-            value={`${results.disparityRatio.toFixed(1)}x higher FPR in colloquial posts`}
+          <Select
+            label="moderation metric"
+            value={values.analysisView}
+            onChange={(v) => set({ analysisView: v })}
+            options={ANALYSIS_VIEW_OPTIONS}
+          />
+          <NumberField
+            label="automated toxicity classifier operating threshold tau"
+            value={values.threshold}
+            onChange={(v) => set({ threshold: v })}
+            min={0.2}
+            max={0.8}
+            step={0.05}
           />
         </>
       }
+      readouts={[
+        { label: 'Violation Recall', value: `${results.currentRecall.toFixed(1)}%` },
+        { label: 'Queue Volume', value: `${results.curQueue} posts/day` },
+        { label: 'Queue Precision', value: `${results.curPrecision.toFixed(1)}% true violations` },
+        { label: 'Dialect Disparity', value: `${results.disparityRatio.toFixed(1)}x higher FPR in colloquial posts` },
+      ]}
     >
-      <Plot x={axisX} y={axisY} title="Operating Threshold Dynamics">
-        {state.analysisView === 'queue_volume' ? (
-          <Curve
-            name="Human Review Queue Backlog"
-            x={results.tauGrid}
-            y={results.queueVolumeCurve}
-            slot={0}
-            width={2.5}
-          />
-        ) : (
-          <>
-            <Curve
-              name="Colloquial / AAVE Dialect FPR"
-              x={results.tauGrid}
-              y={results.fprAaveCurve}
-              slot={2}
-              width={2.5}
-            />
-            <Curve name="Standard English FPR" x={results.tauGrid} y={results.fprStdCurve} slot={0} width={2} dashed />
-          </>
-        )}
-        <Points name="Operating Point" x={[state.threshold]} y={[results.currentY]} slot={1} size={8} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

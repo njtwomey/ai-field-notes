@@ -2,27 +2,187 @@
 title: 'Multivariate kernel density estimation'
 kind: concept
 summary: 'In $d$ dimensions a kernel density estimate uses a bandwidth matrix $\Hmat$: a scalar, diagonal or full matrix that can follow the correlation of the data. Its error falls as $n^{-4/(d+4)}$, so the sample needed for a fixed accuracy grows exponentially with $d$.'
-tags: [density-estimation, nonparametric, high-dimensional]
-aliases: ['multivariate KDE', 'bandwidth matrix', 'product kernel density estimate']
+tags: [density-estimation, nonparametric, high-dimensional, worked-example]
+aliases: ['multivariate KDE', 'bandwidth matrix', 'product kernel density estimate', 'sphering for density estimation']
 requires: [kernel-density-estimation, multivariate-normal-distribution]
-related: [bandwidth-selection, k-nearest-neighbour-density-estimation]
-references: []
-status: stub
-updated: 2026-10-17
+related: [bandwidth-selection, k-nearest-neighbour-density-estimation, gaussian-mixture-model, mahalanobis-distance, curse-of-dimensionality-for-neighbours, mean-shift, normalising-flow]
+references: [scott2015, wand1995, chacon2018, silverman1986]
+status: draft
+updated: 2026-12-11
 ---
 
+import { BandwidthMatrices } from './BandwidthMatrices'
+
 <Definition>
-To be written.
+Given a sample $\xvec_1, \dots, \xvec_n \in \reals^d$, a kernel $K$ that is a density on $\reals^d$, and a symmetric
+positive definite **bandwidth matrix** $\Hmat \in \reals^{d \times d}$, the **multivariate kernel density estimate** is
+
+$$
+\hat f_{\Hmat}(\xvec) = \frac1n\sum_{i=1}^n \abs{\Hmat}^{-1/2} K\paren{\Hmat^{-1/2}(\xvec - \xvec_i)} ,
+$$
+
+with $\abs{\Hmat}$ the determinant. With the Gaussian kernel it is the average of $n$
+normal densities $\Gauss(\xvec;\, \xvec_i, \Hmat)$, one centred on each point, all with covariance $\Hmat$
+<Cite id="wand1995" />.
 </Definition>
 
 ## Intuition
 
+A one-dimensional <NoteLink to="kernel-density-estimation">kernel density estimate</NoteLink> places a bump of width $h$
+on every point. In two or more dimensions the bump has a shape as well as a size. With a Gaussian kernel the bump is a
+<NoteLink to="multivariate-normal-distribution">multivariate normal</NoteLink> density whose covariance is $\Hmat$, so
+its contours are ellipses with axes along the eigenvectors of $\Hmat$ and half-lengths proportional to the square
+roots of its eigenvalues. A round bump smooths equally in every direction. An elongated, tilted bump smooths more
+along one direction than across it.
+
+The shape should follow the data. For a sample stretched along a diagonal, a round bump wide enough to fill the long
+direction blurs the narrow one, and a round bump narrow enough for the narrow direction leaves gaps along the long
+one. A bump tilted with the data can be wide along the diagonal and narrow across it. The bandwidth matrix is the
+place where that shape is set, and it carries up to $d(d + 1)/2$ numbers instead of one.
+
 ## Bandwidth matrices
+
+Three classes are in use, in increasing order of freedom <Cite id="chacon2018" />.
+
+| Class | Form | Free numbers | Kernel contours |
+| --- | --- | --- | --- |
+| Scalar | $\Hmat = h^2\eye$ | 1 | circles |
+| Diagonal | $\Hmat = \diag(h_1^2, \dots, h_d^2)$ | $d$ | ellipses along the axes |
+| Full | any symmetric positive definite $\Hmat$ | $d(d + 1)/2$ | ellipses in any orientation |
+
+- **Scalar.** One width for every coordinate. It is reasonable only when the coordinates are on a common scale and
+  the data are not strongly correlated.
+- **Diagonal.** One width per coordinate. With a Gaussian kernel, $\Gauss(\xvec;\, \xvec_i, \diag(h_j^2))$ is a product
+  of one-dimensional kernels, so the estimate is a **product kernel** estimate:
+  $\hat f(\xvec) = n^{-1}\sum_i \prod_{j=1}^d h_j^{-1}K((x_j - x_{ij})/h_j)$. It adapts to different scales but not to
+  correlation.
+- **Full.** A rotated, stretched kernel that can lean with the data.
+
+A full matrix is equivalent to a scalar one applied after a linear <NoteLink to="change-of-variables">change of
+variables</NoteLink>. If $\Hmat = h^2\Amat\Amat\transpose$ for an invertible $\Amat$, then substituting
+$\zvec = \Amat^{-1}\xvec$ turns $\hat f_{\Hmat}$ into $\abs{\Amat}^{-1}$ times a scalar-bandwidth estimate of the
+transformed sample. **Sphering** takes $\Amat = \hat\Sigmamat^{1/2}$, the square root of the sample covariance, so that
+the transformed sample has identity covariance, and then uses one width. The resulting $\Hmat = h^2\hat\Sigmamat$ is
+what scipy's `gaussian_kde` uses, with $h$ from Scott's or Silverman's factor.
+
+### Normal reference bandwidths
+
+For a normal density with covariance $\Sigmamat$ and a Gaussian kernel, the bandwidth matrix proportional to $\Sigmamat$
+that minimises the asymptotic mean integrated squared error is
+
+$$
+\Hmat = c^2\Sigmamat, \qquad c = \paren{\frac{4}{(d + 2)\, n}}^{1/(d + 4)},
+$$
+
+Silverman's factor <Cite id="silverman1986" />. Scott's factor drops the constant, $c = n^{-1/(d + 4)}$
+<Cite id="scott2015" />. In two dimensions $4/(d + 2) = 1$, so the two factors agree: $c = n^{-1/6}$. Replacing
+$\Sigmamat$ by the sample covariance $\hat\Sigmamat$ gives the full rule; replacing it by $\diag(\hat\Sigmamat)$ gives
+the diagonal rule; replacing it by $(\trace\hat\Sigmamat/d)\,\eye$ gives a scalar rule. Like their one-dimensional
+counterparts, these rules oversmooth multimodal data. Plug-in and smoothed cross-validation selectors for full matrices
+extend <NoteLink to="bandwidth-selection" /> to $d$ dimensions <Cite id="chacon2018" />.
+
+<BandwidthMatrices />
 
 ## The rate in d dimensions
 
+Take the scalar class, $\Hmat = h^2\eye$, and a kernel with $\int\uvec\uvec\transpose K(\uvec)\,d\uvec = \mu_2\eye$ and
+$R(K) = \int K^2$.
+
+**Bias.** As in one dimension, substitute $\yvec = \xvec - h\uvec$ in the expectation and expand $f$ to second order:
+
+$$
+\expect\LB\hat f(\xvec)\RB = \int K(\uvec)\, f(\xvec - h\uvec)\,d\uvec = f(\xvec) + \frac{h^2\mu_2}{2}\,\nabla^2 f(\xvec) +
+o(h^2) ,
+$$
+
+where $\nabla^2 f = \sum_j \partial^2 f/\partial x_j^2$ is the Laplacian. The first-order term vanishes because $K$ is
+symmetric. The bias is of order $h^2$ in any dimension.
+
+**Variance.** Each term $h^{-d}K((\xvec - \xvec_i)/h)$ has second moment
+$h^{-d}\int K(\uvec)^2 f(\xvec - h\uvec)\,d\uvec \approx f(\xvec)R(K)/h^d$. The variance of the mean of $n$ such
+terms is $f(\xvec)R(K)/(nh^d)$. A window of width $h$ in $d$ dimensions has volume proportional to $h^d$, so it holds
+about $nh^d f(\xvec)$ points, and the variance is one over that count.
+
+**The trade-off.** Integrating the squared bias and the variance over $\xvec$ gives
+
+$$
+\operatorname{AMISE}(h) = \frac{h^4\mu_2^2}{4}\int\paren{\nabla^2 f}^2 + \frac{R(K)}{nh^d} .
+$$
+
+Setting the derivative $h^3\mu_2^2\int(\nabla^2 f)^2 - dR(K)/(nh^{d + 1})$ to zero gives $h^* \propto n^{-1/(d + 4)}$,
+and substituting back gives
+
+$$
+\operatorname{AMISE}(h^*) \propto n^{-4/(d + 4)} .
+$$
+
+The bias does not get worse with dimension; the variance does, because a window of fixed width holds a vanishing
+share of the sample as $d$ grows. A full matrix changes the constants but not the exponent.
+
+Ignoring constants, the sample size that matches the accuracy of $n = 100$ points in one dimension solves
+$n^{-4/(d + 4)} = 100^{-4/5}$, so $n = 100^{(d + 4)/5}$.
+
+| $d$ | 1 | 2 | 3 | 5 | 10 |
+| --- | --- | --- | --- | --- | --- |
+| $n$ | 100 | 251 | 631 | 3981 | 398,107 |
+
+Kernel density estimation is practical in two or three dimensions and rarely beyond five or six. In higher
+dimensions, density models with more structure take over: a <NoteLink to="gaussian-mixture-model" />, a
+<NoteLink to="normalising-flow" />, or a model of a few projections of the data.
+
 ## Worked example
+
+**One evaluation.** Take three points $\xvec_1 = (0, 0)$, $\xvec_2 = (1, 1)$, $\xvec_3 = (2, 0)$, a Gaussian kernel and
+the full bandwidth matrix
+
+$$
+\Hmat = \begin{pmatrix} 0.5 & 0.2 \\ 0.2 & 0.5 \end{pmatrix}, \qquad \abs{\Hmat} = 0.25 - 0.04 = 0.21, \qquad
+\Hmat^{-1} = \frac{1}{0.21}\begin{pmatrix} 0.5 & -0.2 \\ -0.2 & 0.5 \end{pmatrix} .
+$$
+
+Evaluate the estimate at $\xvec = (1, 0.5)$.
+
+1. **Differences.** $\xvec - \xvec_i$ is $(1, 0.5)$, $(0, -0.5)$ and $(-1, 0.5)$.
+2. **<NoteLink to="mahalanobis-distance">Mahalanobis distances</NoteLink>.** For $\vvec = (v_1, v_2)$,
+   $\vvec\transpose\Hmat^{-1}\vvec = (0.5v_1^2 + 0.5v_2^2 - 0.4v_1v_2)/0.21$. The three values are
+   $(0.5 + 0.125 - 0.2)/0.21 = 2.024$, $0.125/0.21 = 0.595$ and $(0.5 + 0.125 + 0.2)/0.21 =
+   3.929$.
+3. **Kernel values.** Each is $\exp(-\tfrac12 q)/(2\pi\sqrt{0.21})$, with $2\pi\sqrt{0.21} = 2.879$:
+   $0.3635/2.879 = 0.1262$, $0.7426/2.879 = 0.2579$ and $0.1403/2.879 = 0.0487$.
+4. **Average.** $\hat f_{\Hmat}(1, 0.5) = (0.1262 + 0.2579 + 0.0487)/3 = 0.1443$.
+
+The positive off-diagonal entry tilts every kernel along the direction $(1, 1)$. The second point lies straight below
+the query and contributes most. The first point lies along the tilt and contributes more than the third, which is
+just as far away in Euclidean distance but lies across the tilt.
+
+**Rules on a correlated sample.** The figure's first target is a normal density with unit variances and correlation 0.8.
+For 300 points (seed 5) the sample covariance is
+$\hat\Sigmamat = \begin{pmatrix} 0.874 & 0.750 \\ 0.750 & 1.025 \end{pmatrix}$ and Scott's factor is
+$300^{-1/6} = 0.387$, so $c^2 = 0.149$. The full rule gives $\Hmat = 0.149\,\hat\Sigmamat$, with entries $0.131$,
+$0.112$ and $0.153$. The diagonal rule keeps $0.131$ and $0.153$ and sets the off-diagonal entries to 0. The scalar rule
+uses $0.142$ on both diagonal entries. On 1000 held-out points the mean log density is $-2.397$ (scalar), $-2.399$
+(diagonal) and $-2.349$ (full), against $-2.299$ for the true density. On the banana-shaped target, whose correlation
+changes sign along the curve, the three rules score within $0.02$ of each other, because no single ellipse follows the
+bend.
 
 ## Assumptions
 
+- **A smooth density.** The rate needs bounded second derivatives. Densities on lower-dimensional sets, such as data
+  on a curve in the plane, violate it: the estimate smears the curve into a band of width $h$.
+- **Comparable coordinates.** With a scalar matrix, a coordinate measured in larger units gets relatively less
+  smoothing. Standardise, sphere, or use a diagonal or full matrix.
+- **Independent draws.** As in one dimension, dependent samples make the variance larger than $f R(K)/(nh^d)$.
+
 ## Pitfalls
+
+- **One ellipse for a curved density.** A full matrix follows a global correlation, not a curved one. Densities like
+  the banana, rings or spirals need a bandwidth that varies across space, as in the sample-point estimator of
+  <NoteLink to="k-nearest-neighbour-density-estimation" />, or a transformation that straightens the data.
+- **Sphering away the structure.** Sphering by the sample covariance makes clusters that are separated along a
+  low-variance direction look closer together. <NoteLink to="mahalanobis-distance-outliers">Robust covariance</NoteLink>
+  estimates help when outliers inflate $\hat\Sigmamat$.
+- **Many dimensions.** Beyond a handful of dimensions the estimate is dominated by variance at any bandwidth, and
+  held-out likelihoods are worse than those of simple parametric models.
+- **Cost.** Direct evaluation at $m$ points costs $O(nmd^2)$ with a full matrix. Binning onto a grid and the
+  <Gloss name="fft" /> make two- and three-dimensional estimates fast <Cite id="wand1995" />, but a grid has $M^d$
+  cells.

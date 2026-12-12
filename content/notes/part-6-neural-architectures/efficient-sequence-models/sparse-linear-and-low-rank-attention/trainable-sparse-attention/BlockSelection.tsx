@@ -1,31 +1,23 @@
-import { useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
+import palette from '@design/palette.json'
+import { attention } from 'omai-engine/nn'
+import { Generator } from 'omai-engine/random'
+import { fromStorage, toArray } from 'omai-engine/tensor'
+import { cartesian, heatmap, lines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  choice,
-  Curve,
-  Figure,
-  formatNumber,
-  Handle,
-  int,
-  Plot,
-  Plots,
-  Raster,
-  Readout,
-  Segments,
-  setting,
-  slider,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
-import { integers, normals, stream } from 'aifn-compute/foundation/random'
-import { tensor, type Tensor, toFlat, toRows } from 'aifn-compute/foundation/tensor'
-import {
-  attentionCost,
-  blockScores,
-  blockSparseMask,
-  capturedWeight,
-  scaledDotProductAttention,
-  selectBlocks,
-} from 'aifn-compute/nn/attention'
+  Choice,
+  DraggableLine,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  Toggle,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { attentionCost } from '../../_shared/attention-costs'
+import { blockScores, blockSparseMask, capturedWeight, selectBlocks } from '../../_shared/block-selection'
 
 const N = 64
 const D = 8
@@ -38,11 +30,11 @@ const LENGTHS = Array.from({ length: 41 }, (_, i) => Math.round(2 ** (10 + i / 4
  * key are its topic's centre plus noise, scaled to unit length, so a query attends mostly to earlier runs on its topic.
  */
 function tokens() {
-  const s = stream(31)
-  const centres = toRows(normals(s, [TOPICS, D]) as Tensor)
-  const topicOfRun = Array.from({ length: N / RUN }, () => integers(s, TOPICS) as number)
-  const noiseQ = toRows(normals(s, [N, D]) as Tensor)
-  const noiseK = toRows(normals(s, [N, D]) as Tensor)
+  const s = new Generator(31)
+  const centres = toArray(s.normal([TOPICS, D])) as number[][]
+  const topicOfRun = Array.from(s.integers(0, TOPICS, [N / RUN]).data)
+  const noiseQ = toArray(s.normal([N, D])) as number[][]
+  const noiseK = toArray(s.normal([N, D])) as number[][]
   const make = (z: number[], i: number) => {
     const v = z.map((x, t) => centres[topicOfRun[Math.floor(i / RUN)]][t] + 0.7 * x)
     const r = Math.hypot(...v)
@@ -51,56 +43,64 @@ function tokens() {
   return { q: noiseQ.map(make), k: noiseK.map(make) }
 }
 
-/** Grid lines between blocks of B positions over an N × N raster. */
+/**
+ * Grid lines between blocks of B positions over an N × N raster, as one NaN-broken curve in chart coordinates (rows are
+ * drawn with query 0 at the top: chart y = N − 1 − i).
+ */
 function blockLines(B: number) {
-  const lines: { from: [number, number]; to: [number, number] }[] = []
+  const x: number[] = []
+  const y: number[] = []
   for (let b = B; b < N; b += B) {
-    lines.push({ from: [b - 0.5, -0.5], to: [b - 0.5, N - 0.5] })
-    lines.push({ from: [-0.5, b - 0.5], to: [N - 0.5, b - 0.5] })
+    x.push(b - 0.5, b - 0.5, Number.NaN, -0.5, N - 0.5, Number.NaN)
+    y.push(-0.5, N - 0.5, Number.NaN, N - 0.5 - b, N - 0.5 - b, Number.NaN)
   }
-  return lines
+  return { x, y }
 }
+
+const BLOCK_SIZES: { value: 4 | 8 | 16; label: string }[] = [
+  { value: 4, label: '4' },
+  { value: 8, label: '8' },
+  { value: 16, label: '16' },
+]
+const POS = Array.from({ length: N }, (_, i) => i)
+const ROW_LABEL = (v: number) => formatNumber(N - 1 - v)
 
 /** Each query picks its blocks of keys from block scores; the kept blocks against the full attention weights. */
 export function BlockSelection() {
-  const state = useFigureState({
-    blockSize: choice<number>([4, 8, 16], 8, { label: 'block size B' }),
-    topK: int(2, { min: 0, max: 8, suggestions: [0, 1, 2, 4], label: 'blocks chosen k' }),
-    current: setting(true, 'always keep own block'),
-    first: setting(false, 'always keep first block'),
-    beta: slider(1, 12, 6, { step: 0.5, label: 'sharpness β' }),
-    query: int(60, { min: 0, max: N - 1, label: 'query i' }),
+  const t = useTokens()
+  const { values: state, set } = useParams({
+    blockSize: 8 as 4 | 8 | 16,
+    topK: 2,
+    current: true as boolean,
+    first: false as boolean,
+    beta: 6,
+    query: 60,
   })
   const { blockSize, topK, current, first, beta, query } = state
   const { q, k } = useMemo(() => tokens(), [])
 
   const full = useMemo(
-    () =>
-      toRows(
-        scaledDotProductAttention(tensor(q), tensor(k), tensor(k), { causal: true, scale: beta }).weights as Tensor,
-      ),
+    () => toArray(attention(q, k, k, { causal: true, scale: beta }).weights) as number[][],
     [q, k, beta],
   )
   const sel = useMemo(() => {
-    const scoreTensor = blockScores(q, k, blockSize, { scale: beta })
-    const scores = toRows(scoreTensor)
-    const kept = selectBlocks(scoreTensor, blockSize, { topK, current, first })
-    const mask = toRows(blockSparseMask(N, blockSize, kept))
+    const scores = blockScores(q, k, blockSize, { scale: beta })
+    const kept = selectBlocks(scores, blockSize, { topK, current, first })
+    const mask = blockSparseMask(N, blockSize, kept)
     // Rows with no kept key (own block off and nothing chosen) keep their own key, so the softmax is defined.
     for (let i = 0; i < N; i++) if (!mask[i].some((v) => v)) mask[i][i] = 1
-    const sparse = toRows(
-      scaledDotProductAttention(tensor(q), tensor(k), tensor(k), { mask: tensor(mask), scale: beta }).weights as Tensor,
-    )
-    const captured = toFlat(capturedWeight(full, mask))
+    const allowed = fromStorage(Uint8Array.from(mask.flat()), [N, N], 'bool')
+    const sparse = toArray(attention(q, k, k, { mask: allowed, scale: beta }).weights) as number[][]
+    const captured = capturedWeight(full, mask)
     const pairs = mask.reduce((a, row) => a + row.reduce((s, v) => s + v, 0), 0)
     return { scores, kept, mask, sparse, captured, pairs }
   }, [q, k, blockSize, topK, current, first, beta, full])
 
-  const pos = useMemo(() => Array.from({ length: N }, (_, i) => i), [])
-  const lines = useMemo(() => blockLines(blockSize), [blockSize])
-  const fullGrid = useMemo(() => full.map((row, i) => row.map((x, j) => (j > i ? Number.NaN : x))), [full])
+  const lines0 = useMemo(() => blockLines(blockSize), [blockSize])
+  // Rows bottom to top (query 0 at the top of a plain axis).
+  const fullGrid = useMemo(() => full.map((row, i) => row.map((x, j) => (j > i ? Number.NaN : x))).reverse(), [full])
   const sparseGrid = useMemo(
-    () => sel.sparse.map((row, i) => row.map((x, j) => (sel.mask[i][j] ? x : Number.NaN))),
+    () => sel.sparse.map((row, i) => row.map((x, j) => (sel.mask[i][j] ? x : Number.NaN))).reverse(),
     [sel],
   )
   const meanCaptured = sel.captured.reduce((a, b) => a + b, 0) / N
@@ -117,49 +117,127 @@ export function BlockSelection() {
     Number.isFinite(s) ? `${b}: ${formatNumber(Math.round(s * 100) / 100)}` : null,
   )
 
-  const keyAxis = useAxis({ label: 'key position j', integer: true })
-  const queryAxis = useAxis({ label: 'query position i', integer: true, inverse: true })
-  const posAxis = useAxis({ label: 'query position i', integer: true })
-  const shareAxis = useAxis({ label: 'share of full weight kept', range: [0, 1.05] })
-  const nAxis = useAxis({ label: 'sequence length n', log: true })
-  const costAxis = useAxis({ label: 'multiply–adds per head (d = 8)', log: true })
-  const pick = (y: number) => state.set('query', Math.round(Math.min(N - 1, Math.max(0, y))))
+  const fullSurface = useMemo(
+    () =>
+      heatmap(fullGrid, { x: POS, y: POS, smooth: 'cells', ramp: palette.sequential, range: [0, 1], label: 'weight' }),
+    [fullGrid],
+  )
+  const sparseSurface = useMemo(
+    () =>
+      heatmap(sparseGrid, {
+        x: POS,
+        y: POS,
+        smooth: 'cells',
+        ramp: palette.sequential,
+        range: [0, 1],
+        label: 'weight',
+      }),
+    [sparseGrid],
+  )
+  const raster = useCallback(
+    (surface: ReturnType<typeof heatmap>, title: string) => (fig: Figure) =>
+      cartesian([surface, lines([{ ...lines0, colour: t.muted, width: 1 }])], {
+        figure: fig,
+        title,
+        legend: false,
+        x: { label: 'key position j', limits: [-0.5, N - 0.5] },
+        y: { label: 'query position i', limits: [-0.5, N - 0.5], format: ROW_LABEL },
+      }),
+    [lines0, t],
+  )
+  const buildFull = useMemo(() => raster(fullSurface, 'full attention'), [raster, fullSurface])
+  const buildSparse = useMemo(() => raster(sparseSurface, 'kept blocks'), [raster, sparseSurface])
+  const buildShare = useCallback(
+    (fig: Figure) =>
+      cartesian([lines([{ name: 'share kept', x: POS, y: sel.captured, colour: t.tab0, markers: true }])], {
+        figure: fig,
+        title: 'weight kept per query',
+        x: { label: 'query position i', limits: [0, N - 1] },
+        y: { label: 'share of full weight kept', limits: [0, 1.05] },
+      }),
+    [sel, t],
+  )
+  const buildCost = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'full', x: LENGTHS, y: costs.full, colour: t.tab1 },
+            { name: 'window, same keys', x: LENGTHS, y: costs.window, colour: t.tab2 },
+            { name: 'block selection', x: LENGTHS, y: costs.block, colour: t.tab0 },
+          ]),
+        ],
+        {
+          figure: fig,
+          title: 'cost',
+          x: { label: 'sequence length n', scale: 'log', limits: [LENGTHS[0], LENGTHS[LENGTHS.length - 1]] },
+          y: { label: 'multiply–adds per head (d = 8)', scale: 'log' },
+        },
+      ),
+    [costs, t],
+  )
+  const pick = (
+    <DraggableLine
+      axis="y"
+      value={N - 1 - i}
+      min={0}
+      max={N - 1}
+      step={1}
+      label="query"
+      onChange={(y) => set({ query: Math.round(Math.min(N - 1, Math.max(0, N - 1 - y))) })}
+    />
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Choosing blocks of keys per query"
-      state={state}
-      caption="Sixty-four tokens in runs of eight, each run on one of four topics; a query attends mostly to earlier runs on its own topic. Top left: the full causal softmax weights, with the block grid. Top right: the weights after each query keeps its own block and the k blocks whose mean key scores highest against it, renormalised over the kept keys; empty cells are never scored. Bottom left: the share of each query's full softmax weight that falls in its kept blocks. Bottom right: the cost of one head against length for full attention, a window of the same number of keys, and block selection with blocks of 64 (the scoring of block summaries keeps a small n² term). Drag the horizontal line to pick a query; set the block size, the number of chosen blocks, the fixed blocks and the sharpness."
-      readouts={
+      controls={
         <>
-          <Readout label={`query ${i}: kept blocks`} value={sel.kept[i].join(', ')} />
-          <Readout label={`query ${i}: block scores`} value={visibleScores.filter((x) => x !== null).join(' · ')} />
-          <Readout label={`query ${i}: weight kept`} value={formatNumber(Math.round(sel.captured[i] * 1000) / 1000)} />
-          <Readout label="mean weight kept" value={formatNumber(Math.round(meanCaptured * 1000) / 1000)} />
-          <Readout label="scores computed" value={`${sel.pairs} of ${(N * (N + 1)) / 2} causal pairs`} />
+          <Choice
+            label="block size B"
+            value={blockSize}
+            options={BLOCK_SIZES}
+            onChange={(v) => set({ blockSize: v })}
+          />
+          <NumberField
+            label="blocks chosen k"
+            value={topK}
+            onChange={(v) => set({ topK: v })}
+            min={0}
+            max={8}
+            integer
+            ladder={[0, 1, 2, 4]}
+          />
+          <Toggle label="always keep own block" value={current} onChange={(v) => set({ current: v })} />
+          <Toggle label="always keep first block" value={first} onChange={(v) => set({ first: v })} />
+          <NumberField
+            label="sharpness β"
+            value={beta}
+            onChange={(v) => set({ beta: v })}
+            min={1}
+            max={12}
+            step={0.5}
+          />
+          <NumberField label="query i" value={query} onChange={(v) => set({ query: v })} min={0} max={N - 1} integer />
         </>
       }
+      caption="Sixty-four tokens in runs of eight, each run on one of four topics; a query attends mostly to earlier runs on its own topic. Top left: the full causal softmax weights, with the block grid. Top right: the weights after each query keeps its own block and the k blocks whose mean key scores highest against it, renormalised over the kept keys; empty cells are never scored. Bottom left: the share of each query's full softmax weight that falls in its kept blocks. Bottom right: the cost of one head against length for full attention, a window of the same number of keys, and block selection with blocks of 64 (the scoring of block summaries keeps a small n² term). Drag the horizontal line to pick a query; set the block size, the number of chosen blocks, the fixed blocks and the sharpness."
+      readouts={[
+        { label: `query ${i}: kept blocks`, value: sel.kept[i].join(', ') },
+        { label: `query ${i}: block scores`, value: visibleScores.filter((x) => x !== null).join(' · ') },
+        { label: `query ${i}: weight kept`, value: formatNumber(Math.round(sel.captured[i] * 1000) / 1000) },
+        { label: 'mean weight kept', value: formatNumber(Math.round(meanCaptured * 1000) / 1000) },
+        { label: 'scores computed', value: `${sel.pairs} of ${(N * (N + 1)) / 2} causal pairs` },
+      ]}
     >
-      <Plots cols={2} rows={2} heights={[3, 2]}>
-        <Plot x={keyAxis} y={queryAxis} title="full attention">
-          <Raster x={pos} y={pos} z={fullGrid} range={[0, 1]} valueLabel="weight" />
-          <Segments segments={lines} muted />
-          <Handle kind="y" at={i} label="query" onDrag={pick} />
-        </Plot>
-        <Plot x={keyAxis} y={queryAxis} title="kept blocks">
-          <Raster x={pos} y={pos} z={sparseGrid} range={[0, 1]} valueLabel="weight" />
-          <Segments segments={lines} muted />
-          <Handle kind="y" at={i} label="query" onDrag={pick} />
-        </Plot>
-        <Plot x={posAxis} y={shareAxis} title="weight kept per query">
-          <Curve name="share kept" x={pos} y={sel.captured} slot={0} showPoints />
-        </Plot>
-        <Plot x={nAxis} y={costAxis} title="cost">
-          <Curve name="full" x={LENGTHS} y={costs.full} slot={1} />
-          <Curve name="window, same keys" x={LENGTHS} y={costs.window} slot={2} />
-          <Curve name="block selection" x={LENGTHS} y={costs.block} slot={0} />
-        </Plot>
-      </Plots>
-    </Figure>
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <ResponsiveChart className="min-w-0" aspect={1.05} narrowAspect={1.2} build={buildFull} overlay={pick} />
+        <ResponsiveChart className="min-w-0" aspect={1.05} narrowAspect={1.2} build={buildSparse} overlay={pick} />
+        <ResponsiveChart className="min-w-0" aspect={1.6} narrowAspect={1.8} build={buildShare} />
+        <ResponsiveChart className="min-w-0" aspect={1.6} narrowAspect={1.8} build={buildCost} />
+      </div>
+    </FigureFrame>
   )
 }

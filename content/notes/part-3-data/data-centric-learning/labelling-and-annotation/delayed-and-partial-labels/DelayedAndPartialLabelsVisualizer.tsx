@@ -1,28 +1,24 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+
+type VisualizerMode = 'delayed_feedback' | 'pu_correction' | 'multilabel_mask'
+
+const VISUALIZER_MODE_OPTIONS: { value: VisualizerMode; label: string }[] = [
+  { value: 'delayed_feedback', label: 'Delayed Feedback Dynamics (Chapelle 2014)' },
+  { value: 'pu_correction', label: 'Positive-Unlabelled Calibration (Elkan-Noto 2008)' },
+  { value: 'multilabel_mask', label: 'Multi-Label Partial Masking vs Zero-Imputation' },
+]
 
 export function DelayedAndPartialLabelsVisualizer() {
-  const state = useFigureState({
-    visualizerMode: choice<'delayed_feedback' | 'pu_correction' | 'multilabel_mask'>(
-      [
-        { value: 'delayed_feedback', label: 'Delayed Feedback Dynamics (Chapelle 2014)' },
-        { value: 'pu_correction', label: 'Positive-Unlabelled Calibration (Elkan-Noto 2008)' },
-        { value: 'multilabel_mask', label: 'Multi-Label Partial Masking vs Zero-Imputation' },
-      ],
-      'delayed_feedback',
-      { label: 'investigation mode' },
-    ),
-    elapsedDays: slider(1, 30, 7, {
-      step: 1,
-      label: 'elapsed observation window (days)',
-    }),
-    labelFrequency: slider(0.1, 0.9, 0.35, {
-      step: 0.05,
-      label: 'PU label frequency c = P(s=1 | y=1)',
-    }),
+  const { values, set } = useParams({
+    visualizerMode: 'delayed_feedback' as VisualizerMode,
+    elapsedDays: 7,
+    labelFrequency: 0.35,
   })
 
-  const { visualizerMode, elapsedDays, labelFrequency } = state
+  const { visualizerMode, elapsedDays, labelFrequency } = values
 
   const results = useMemo(() => {
     if (visualizerMode === 'delayed_feedback') {
@@ -112,76 +108,119 @@ export function DelayedAndPartialLabelsVisualizer() {
     }
   }, [visualizerMode, elapsedDays, labelFrequency])
 
-  const axisX = useAxis({
-    label: results.axisXLabel,
-    range: results.xRange,
-  })
-
-  const axisY = useAxis({
-    label: results.axisYLabel,
-    range: results.yRange,
-  })
+  const t = useTokens()
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name:
+                visualizerMode === 'delayed_feedback'
+                  ? 'True Asymptotic Prevalence'
+                  : visualizerMode === 'pu_correction'
+                    ? 'Uncalibrated Apparent Line'
+                    : 'Unbiased Masked Loss Baseline',
+              x: results.x,
+              y: results.baseline,
+              colour: t.tab2,
+              width: 1.8,
+              dash: 'dashed',
+            },
+          ]),
+          lines([
+            {
+              name:
+                visualizerMode === 'delayed_feedback'
+                  ? 'Observed Conversion Rate'
+                  : visualizerMode === 'pu_correction'
+                    ? 'Calibrated True Posterior P(y=1|x)'
+                    : 'Zero-Imputation Gradient Distortion',
+              x: results.x,
+              y: results.y,
+              colour: t.tab0,
+              width: 2.5,
+            },
+          ]),
+          points([
+            {
+              name: 'Evaluation Points',
+              x: results.x,
+              y: results.y,
+              colour: visualizerMode === 'delayed_feedback' && elapsedDays < 5 ? t.tab1 : t.tab0,
+              size: 7,
+            },
+          ]),
+        ],
+        {
+          figure: fig,
+          title: 'Supervision Dynamics',
+          x: { label: results.axisXLabel, limits: results.xRange },
+          y: { label: results.axisYLabel, limits: results.yRange },
+        },
+      ),
+    [results, visualizerMode, elapsedDays, t],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Delayed Feedback & Partial Supervision Diagnostics"
-      state={state}
-      hoverReadout={false}
       caption="Interactive exploration of delayed conversion dynamics, positive-unlabelled (PU) probability rescaling, and multi-label partial annotation masking."
-      readouts={
+      controls={
         <>
-          <Readout label="Observed State" value={results.stat1} />
-          <Readout label="Calibration Metric" value={results.stat2} />
-          <Readout label="Latent Incompleteness" value={results.stat3} />
-          <Readout
-            label="Operational Warning"
-            value={results.warning}
-            color={
-              (visualizerMode === 'delayed_feedback' && elapsedDays < 5) ||
-              (visualizerMode === 'pu_correction' && labelFrequency < 0.25)
-                ? 'var(--red-600)'
-                : 'var(--blue-600)'
-            }
+          <Select
+            label="investigation mode"
+            value={values.visualizerMode}
+            options={VISUALIZER_MODE_OPTIONS}
+            onChange={(v) => set({ visualizerMode: v })}
+          />
+          <NumberField
+            label="elapsed observation window (days)"
+            value={values.elapsedDays}
+            onChange={(v) => set({ elapsedDays: v })}
+            min={1}
+            max={30}
+            step={1}
+            integer
+          />
+          <NumberField
+            label="PU label frequency c = P(s=1 | y=1)"
+            value={values.labelFrequency}
+            onChange={(v) => set({ labelFrequency: v })}
+            min={0.1}
+            max={0.9}
+            step={0.05}
           />
         </>
       }
+      readouts={[
+        { label: 'Observed State', value: results.stat1 },
+        { label: 'Calibration Metric', value: results.stat2 },
+        { label: 'Latent Incompleteness', value: results.stat3 },
+        {
+          label: (
+            <>
+              <span
+                aria-hidden
+                className="mr-1.5 inline-block size-2 rounded-full"
+                style={{
+                  background:
+                    (visualizerMode === 'delayed_feedback' && elapsedDays < 5) ||
+                    (visualizerMode === 'pu_correction' && labelFrequency < 0.25)
+                      ? t.tab7
+                      : t.tab0,
+                }}
+              />
+              Operational Warning
+            </>
+          ),
+          value: results.warning,
+        },
+      ]}
     >
-      <Plot x={axisX} y={axisY} title="Supervision Dynamics">
-        <Curve
-          name={
-            visualizerMode === 'delayed_feedback'
-              ? 'True Asymptotic Prevalence'
-              : visualizerMode === 'pu_correction'
-                ? 'Uncalibrated Apparent Line'
-                : 'Unbiased Masked Loss Baseline'
-          }
-          x={results.x}
-          y={results.baseline}
-          slot={2}
-          dashed
-          width={1.8}
-        />
-        <Curve
-          name={
-            visualizerMode === 'delayed_feedback'
-              ? 'Observed Conversion Rate'
-              : visualizerMode === 'pu_correction'
-                ? 'Calibrated True Posterior P(y=1|x)'
-                : 'Zero-Imputation Gradient Distortion'
-          }
-          x={results.x}
-          y={results.y}
-          slot={0}
-          width={2.5}
-        />
-        <Points
-          name="Evaluation Points"
-          x={results.x}
-          y={results.y}
-          slot={visualizerMode === 'delayed_feedback' && elapsedDays < 5 ? 1 : 0}
-          size={7}
-        />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

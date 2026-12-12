@@ -2,25 +2,220 @@
 title: 'Rainbow and DQN improvements'
 kind: concept
 summary: 'Rainbow combines six changes to DQN: double Q targets, a dueling value-advantage head, prioritised replay, $n$-step returns, a distributional head and noisy layers for exploration. In its Atari ablations, prioritised replay and multi-step returns mattered most.'
-tags: [reinforcement-learning, value-based-methods, deep-learning]
+tags: [reinforcement-learning, value-based-methods, deep-learning, worked-example]
 aliases: ['Rainbow', 'double DQN', 'dueling network', 'prioritised experience replay', 'noisy networks', 'NoisyNet']
 requires: [deep-q-network, expected-sarsa-and-double-q-learning]
-related: [distributional-reinforcement-learning, n-step-bootstrapping]
-references: []
-status: stub
-updated: 2026-10-17
+related: [distributional-reinforcement-learning, n-step-bootstrapping, function-approximation-and-the-deadly-triad, exploration-in-reinforcement-learning]
+references: [hessel2018, hasselt2016, wang2016, schaul2016, fortunato2018, bellemare2017, mnih2015, obandoceron2021, schwarzer2023]
+status: draft
+updated: 2026-12-05
 ---
 
+import { DuelingDiagram } from './DuelingDiagram'
+import { OverestimationFit } from './OverestimationFit'
+
 <Definition>
-To be written.
+**Rainbow** is the <NoteLink to="deep-q-network">deep Q-network</NoteLink> (<Gloss name="dqn" />) with six independent
+changes: **double Q targets**, which choose the next action with the online network and evaluate it with the target
+network; a **dueling head**, which splits $Q(s, a)$ into a state value and action advantages; **prioritised experience
+replay**, which replays transitions in proportion to a power of their TD error; **$n$-step returns**; a **distributional
+head**, which learns the return distribution rather than its mean; and **noisy networks**, which explore through learned
+weight noise instead of $\varepsilon$-greedy actions <Cite id="hessel2018" />. Each change targets a different weakness
+of DQN, and each can be used on its own.
 </Definition>
 
 ## Intuition
 
+DQN regresses $Q_{\thetavec}(s, a)$ on targets $r + \gamma\max_{a'}Q_{\thetavec^-}(s', a')$ from a frozen target network
+$Q_{\thetavec^-}$, with minibatches drawn uniformly from a replay buffer and actions chosen $\varepsilon$-greedily
+<Cite id="mnih2015" />. Every part of that sentence has a known weakness.
+
+- **The target overestimates.** The maximum over noisy network outputs is biased upwards, the
+  <NoteLink to="q-learning">maximisation bias</NoteLink> of <NoteLink to="expected-sarsa-and-double-q-learning">tabular
+  Q-learning</NoteLink> made worse by function approximation. Double Q targets remove most of it.
+- **Each update teaches one action.** A transition $(s, a, r, s')$ changes the output for action $a$ only, although most
+  of what it reveals is about the state $s$. The dueling head learns a shared state value from every transition.
+- **Uniform replay wastes updates.** Most stored transitions are already predicted well and give near-zero gradients.
+  Prioritised replay samples the surprising ones more often.
+- **One-step targets propagate reward slowly.** A reward reaches a state $k$ steps earlier only after $k$ rounds of
+  bootstrapping. $n$-step returns move it $n$ steps per round.
+- **The mean discards information.** Regressing on the mean return ignores the spread and shape of the outcomes. The
+  distributional head learns the whole distribution, which also gives the network a richer training signal.
+- **Dithering explores badly.** $\varepsilon$-greedy explores by random single actions, the same amount in every state.
+  Noisy layers make exploration a learned, state-dependent perturbation of the network itself.
+
+Because the six weaknesses are different, the fixes can be stacked. Hessel et al. combined them into one agent and then
+removed one component at a time to see which ones mattered <Cite id="hessel2018" />.
+
 ## The six components
+
+### Double Q targets
+
+**Double DQN** applies <NoteLink to="expected-sarsa-and-double-q-learning">double Q-learning</NoteLink> with the two
+networks DQN already has. The online network selects the next action and the target network evaluates it:
+
+$$
+y = r + \gamma\,Q_{\thetavec^-}\paren{s', \argmax_{a'}Q_{\thetavec}(s', a')}.
+$$
+
+The two networks are not independent, because $\thetavec^-$ is a recent copy of $\thetavec$, so the correction is
+partial. It costs nothing extra, reduced DQN's overestimation of values on Atari and improved its scores on most games
+<Cite id="hasselt2016" />. Overestimation with function approximation does not need noisy rewards: the fitted curves are
+wrong between the states they were fitted at, and the maximum picks whichever is wrong upwards.
+
+<OverestimationFit />
+
+### Dueling head
+
+The **advantage** of an action is $A(s, a) = Q(s, a) - V(s)$, how much better $a$ is than the state's average under the
+policy. The dueling network computes a shared representation of $s$ and splits it into a value stream, one number
+$V(s)$, and an advantage stream, one number per action. The head recombines them as
+
+$$
+Q(s, a) = V(s) + A(s, a) - \frac{1}{\abs{\Acal}}\sum_{a'}A(s, a'),
+$$
+
+with $\Acal$ the action set <Cite id="wang2016" />. Without the subtracted mean, adding a constant to $V$ and removing
+it from every $A(s, \cdot)$ would give the same $Q$, so the split would be unidentifiable. Subtracting the mean pins the
+advantages to average zero. The loss, targets and replay are DQN's; only the output layer changes. The value stream
+receives a gradient from every transition in state $s$, whichever action was taken, which helps most when many actions
+have similar values.
+
+<DuelingDiagram />
+
+### Prioritised experience replay
+
+Prioritised replay keeps a priority $p_i$ for each stored transition $i$, the magnitude of its last TD error $\delta_i$
+plus a small constant, and samples transition $i$ with probability
+
+$$
+P(i) = \frac{p_i^{\omega}}{\sum_k p_k^{\omega}},
+$$
+
+where the exponent $\omega \ge 0$ sets how strong the preference is ($\omega = 0$ is uniform replay). New transitions
+enter with the largest priority so far, so each is replayed at least once. Non-uniform sampling changes the distribution
+the loss averages over, which biases the solution. Each sampled transition's loss is therefore weighted by
+$w_i = (N P(i))^{-\beta}$, divided by the largest weight in the minibatch, where $N$ is the buffer size. The exponent
+$\beta$ is annealed to 1, the value at which the weights correct the bias exactly <Cite id="schaul2016" />. A sum tree
+over the priorities makes sampling and updating $O(\log N)$ per transition.
+
+### $n$-step returns
+
+The $n$-step target sums $n$ rewards before bootstrapping:
+
+$$
+y = \sum_{k=0}^{n-1}\gamma^k r_{t+k+1} + \gamma^n\max_{a'}Q_{\thetavec^-}(s_{t+n}, a'),
+$$
+
+with the double Q selection in place of the maximum when both are used. A reward now reaches $n$ earlier states per
+round of bootstrapping, and the target depends less on the network's own estimates. The price is bias: the $n - 1$
+intermediate actions came from an older, exploring policy, not the greedy one the target assumes, and Rainbow does not
+correct for that. See <NoteLink to="n-step-bootstrapping" /> for the trade-off between bias and speed in $n$.
+
+### Distributional head
+
+The distributional head outputs, for each action, a probability distribution over a fixed set of return values (51 atoms
+between $-10$ and 10 in C51 and Rainbow). The target distribution is the next state's distribution shifted by the
+reward, scaled by $\gamma$ and projected back onto the atoms; the loss is the cross-entropy to it. Actions are still
+ranked by their mean <Cite id="bellemare2017" />. In Rainbow the per-transition priority is this cross-entropy loss
+rather than the TD error. The mechanism and its theory are in <NoteLink to="distributional-reinforcement-learning" />.
+
+### Noisy networks
+
+A noisy linear layer replaces $\yvec = \Wmat\xvec + \bvec$ by
+
+$$
+\yvec = (\Wmat + \Sigmamat_W \odot \Emat_W)\xvec + \bvec + \sigmavec_b \odot \epsilonvec_b,
+$$
+
+where $\Sigmamat_W$ and $\sigmavec_b$ are learned noise scales, $\Emat_W$ and $\epsilonvec_b$ are fresh Gaussian noise
+drawn at each step, and $\odot$ is the elementwise product. Factorised noise builds $\Emat_W$ from one vector per input
+and one per output to save random numbers. The agent acts greedily on the noisy network, so exploration comes from the
+noise. The noise scales are learned by gradient descent with the other weights, so the network can reduce the noise
+where it raises the loss <Cite id="fortunato2018" />. Exploration becomes state-dependent and consistent over several
+steps, which dithering cannot provide. Rainbow initialises the scales with $\sigma_0 = 0.5$ and uses $\varepsilon = 0$
+<Cite id="hessel2018" />.
+
+### What the ablations showed
+
+On the 57 Atari games, Rainbow matched DQN's best final performance after 7 million frames and surpassed all six
+single-improvement baselines within 44 million <Cite id="hessel2018" />. Removing one component at a time showed:
+
+- **Prioritised replay and multi-step returns mattered most.** Removing either caused a large drop in median
+  performance, and removing multi-step returns hurt final performance too.
+- **The distributional head mattered next.** Without it the agent kept pace for the first 40 million frames, then fell
+  behind, mainly on games where Rainbow was at or above human level.
+- **Noisy networks helped the median score**, with large gains on some games and losses on others.
+- **Dueling and double Q made little difference in aggregate.** For double Q the authors attribute this to the
+  distributional head: the support clipped at 10 cannot represent the overestimated values, which counteracts the bias.
+
+The ranking depends on the environment. A re-run on classic-control tasks and MinAtar games found the components'
+effects uneven across environments but again found that combining all of them gave the best overall agent
+<Cite id="obandoceron2021" />.
 
 ## Worked example
 
+**A double, three-step target.** A transition stored with three steps of rewards $r_{t+1} = 0$, $r_{t+2} = 0$,
+$r_{t+3} = 1$ ends in state $s_{t+3}$ with two actions. The online network gives
+$Q_{\thetavec}(s_{t+3}, \cdot) = (2.0, 3.0)$ and the target network gives
+$Q_{\thetavec^-}(s_{t+3}, \cdot) = (2.5, 2.2)$. Take $\gamma = 0.9$.
+
+1. The reward part is $0 + 0.9 \cdot 0 + 0.9^2 \cdot 1 = 0.81$, and the bootstrap weight is $\gamma^3 = 0.729$.
+2. The DQN maximum uses the target network alone: $\max(2.5, 2.2) = 2.5$, so $y = 0.81 + 0.729 \cdot 2.5 = 2.6325$.
+3. The double target selects with the online network, whose larger output is the second action, and evaluates that
+   action with the target network: $y = 0.81 + 0.729 \cdot 2.2 = 2.4138$.
+
+The two networks disagree about the best action. The double target backs up the value of the action the online network
+prefers, as judged by the target network, instead of the largest number either network produced.
+
+**Priorities and importance weights.** A buffer holds $N = 4$ transitions with TD errors
+$\abs{\delta} = (2.0, 0.5, 0.5, 0.1)$. With $\omega = 0.5$ the priorities are the square roots,
+$(1.414, 0.707, 0.707, 0.316)$, which sum to 3.145.
+
+1. The sampling probabilities are $P = (0.450, 0.225, 0.225, 0.101)$. The transition with the largest error is drawn 4.5
+   times as often as the one with the smallest, against equal shares of 0.25 under uniform replay.
+2. With $\beta = 1$ the weights are $(N P(i))^{-1} = (0.556, 1.112, 1.112, 2.486)$. Dividing by the largest gives
+   $(0.224, 0.447, 0.447, 1)$. Each weight is inversely proportional to its sampling probability, so in expectation
+   every transition contributes to the gradient as under uniform replay.
+3. With $\beta = 0.4$, Rainbow's starting value, the normalised weights are $(0.549, 0.725, 0.725, 1)$. The correction
+   is partial, so frequent transitions still count more early in training.
+
+**A dueling head.** The value stream outputs $V(s) = 1.0$ and the advantage stream outputs $(0.3, -0.1, 0.4)$ for three
+actions. The mean advantage is 0.2, so $Q(s, \cdot) = 1.0 + (0.3, -0.1, 0.4) - 0.2 = (1.1, 0.7, 1.2)$. A transition that
+raises $V(s)$ by 0.1 raises all three action values by 0.1, including the two actions not taken.
+
 ## Assumptions
 
+- **Discrete actions.** Every component keeps DQN's maximum over a finite action set. Continuous control uses
+  <NoteLink to="deterministic-policy-gradients">actor-critic methods</NoteLink>, which borrow the double-critic idea and
+  replay but not the dueling head.
+- **Atari-scale hyperparameters.** The published settings ($n = 3$, $\omega = 0.5$, $\beta$ from 0.4 to 1, 51 atoms on
+  $[-10, 10]$, $\sigma_0 = 0.5$, Adam at a <Gloss name="learning-rate">learning rate</Gloss> of $6.25 \times 10^{-5}$)
+  were tuned with rewards clipped to $[-1, 1]$. With other reward scales the support of the distributional head must
+  change too <Cite id="hessel2018" />.
+- **A large replay buffer of old data.** Prioritisation and $n$-step returns both interact with how stale the buffer is:
+  the older the data, the more the uncorrected $n$-step bias grows.
+
 ## Pitfalls
+
+- **Reading one ablation as universal.** The importance of each component varies by game and by environment family, and
+  rankings from Atari do not transfer as they stand to small tasks <Cite id="obandoceron2021" />.
+- **Forgetting the importance weights.** Prioritised sampling without the weights converges to a different solution,
+  weighted towards high-error transitions.
+- **A support that does not cover the returns.** Returns outside the atoms of the distributional head are clipped to the
+  end atoms. Rainbow's own analysis found that this clipping hid the overestimation that double Q would otherwise fix,
+  which is why double Q looked unimportant there <Cite id="hessel2018" />.
+- **Large $n$ with stale data.** The $n$-step target assumes the stored actions are the current policy's; with very old
+  data and large $n$ it learns the value of a mixture of past policies.
+- **Acting on noise-free outputs.** A noisy network must sample fresh noise for acting. Acting on the mean weights
+  removes its exploration, and keeping an $\varepsilon$-greedy schedule on top adds exploration it does not need.
+
+## In practice
+
+Rainbow and its parts remain the standard toolkit for value-based deep <Gloss name="rl">reinforcement learning</Gloss>
+with discrete actions. Implementations expose each component as a switch, as in the original ablation, and quantile
+heads (<NoteLink to="distributional-reinforcement-learning">QR-DQN and IQN</NoteLink>) are a common replacement for the
+categorical one. Recent sample-efficient agents keep $n$-step returns and replay and get much of their further gain from
+larger value networks, with design choices that keep large networks trainable on little data. One such agent,
+BBF, reached human-level performance on the Atari
+100K benchmark, about two hours of play per game <Cite id="schwarzer2023" />.

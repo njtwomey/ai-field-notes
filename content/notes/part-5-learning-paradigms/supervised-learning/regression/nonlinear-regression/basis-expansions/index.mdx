@@ -2,14 +2,16 @@
 title: Basis expansions
 kind: concept
 summary: 'A basis expansion models a nonlinear function as a weighted sum $f(x) = \sum_m \beta_m h_m(x)$ of fixed transformations $h_m$ of the input. The model is linear in the weights $\beta_m$, so least squares, ridge penalties and GLM fitting apply unchanged.'
-tags: [regression, nonlinear-regression, linear-models, feature-engineering]
+tags: [regression, nonlinear-regression, linear-models, feature-engineering, worked-example]
 aliases: [basis function expansion, basis functions, derived features, polynomial regression, piecewise polynomials, linear basis function model]
 requires: [linear-regression]
-related: [ridge-regression, generalised-linear-model]
-references: [hastie2009, bishop2006]
+related: [ridge-regression, generalised-linear-model, regression-splines, kernel-ridge-regression, random-fourier-features, fourier-series, wavelets]
+references: [hastie2009, bishop2006, mallat2009]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-11
 ---
+
+import { BasisComparison } from './BasisComparison'
 
 <Definition>
 A **basis expansion** of an input $x$ is a vector of $M$ fixed functions $\paren{h_1(x), \dots, h_M(x)}$. A model built
@@ -34,9 +36,10 @@ $$
 $$
 
 exactly as in <NoteLink to="linear-regression">linear regression</NoteLink> with $\Hmat$ in place of the raw features.
-Every tool for linear models applies: <NoteLink to="standard-error">standard errors</NoteLink>, a ridge penalty, or a
-non-Gaussian response through a <NoteLink to="generalised-linear-model">generalised linear model</NoteLink>. The fitted
-values $\hat\yvec = \Smat\yvec$ come from the <NoteLink to="orthogonal-projection">hat matrix</NoteLink>
+Every tool for <NoteLink to="linear-models">linear models</NoteLink> applies: <NoteLink to="standard-error">standard
+errors</NoteLink>, a ridge penalty, or a non-Gaussian response through a
+<NoteLink to="generalised-linear-model">generalised linear model</NoteLink>. The fitted values $\hat\yvec = \Smat\yvec$
+come from the <NoteLink to="orthogonal-projection">hat matrix</NoteLink>
 $\Smat = \Hmat(\Hmat^\top\Hmat)^{-1}\Hmat^\top$. $\Smat$ is a projection of rank $M$, so its trace, the degrees of
 freedom of the fit, is $M$.
 
@@ -57,6 +60,55 @@ $\Hmat$ has full column rank.
 - **Fourier terms** $\sin(2\pi m x / P)$ and $\cos(2\pi m x / P)$ for periodic effects of period $P$, such as time of
   day.
 - **Radial basis functions** $\exp\paren{-(x - c_m)^2 / (2s^2)}$ centred at points $c_m$ with width $s$.
+- **Wavelets**, scaled and shifted copies $2^{j/2}\psi(2^jx - k)$ of one oscillating function $\psi$. The Haar
+  wavelet is $+1$ on $[0, \tfrac12)$ and $-1$ on $[\tfrac12, 1)$.
+
+## Four bases on one dataset
+
+The figure fits the same sample with $M$ functions from four bases on $[0, 1]$. The true curve has a linear trend, one
+slow wave and a narrow bump at $x = 0.7$. Each basis makes a different assumption about where the function varies, and
+the fits show which assumption the data break.
+
+- **Polynomials** of degree below $M$. The figure uses Legendre polynomials, which span the same functions as
+  $1, x, \dots, x^{M-1}$ with orthogonal columns. Every polynomial is nonzero almost everywhere, so the coefficients
+  that build the bump also bend the curve far from it. With $M = 16$ the fit ripples across the whole interval.
+- **Fourier terms** $1, \sin 2\pi kx, \cos 2\pi kx$ for $k = 1, 2, \dots$, all with period 1. A Fourier fit is
+  periodic, so it assumes $f(0) = f(1)$. The trend makes $f(1) - f(0) = 2$, and the fit oscillates near both ends to
+  close that gap: the Gibbs phenomenon of a <NoteLink to="fourier-series" /> at a jump. Fourier bases suit effects that
+  really repeat, such as hour of day or day of year with the matching period.
+- **Gaussian radial basis functions** centred on an even grid, each as wide as the grid spacing. Each function is
+  local, so the bump changes only the few coefficients near $x = 0.7$. Placing a centre at every data point and adding
+  a ridge penalty gives <NoteLink to="kernel-ridge-regression" />. Drawing the centres and frequencies at random gives
+  <NoteLink to="random-fourier-features" />.
+- **Haar wavelets** at $J$ levels: the constant, then $2^j$ wavelets of width $2^{-j}$ at level $j$. They span the step
+  functions on $2^J$ equal cells, so the least-squares fit is the mean of $y$ in each cell. The basis is local and
+  multiresolution: coarse wavelets carry the trend and fine ones the bump. Keeping only the large coefficients of a
+  larger wavelet basis adapts the resolution to the data, which is the idea behind
+  <NoteLink to="wavelet-denoising">wavelet shrinkage</NoteLink> <Cite id="mallat2009" />.
+
+At the defaults, $M = 16$ and 80 points, the radial basis has the smallest <Gloss name="mse">mean squared error</Gloss>
+against the true curve, the polynomial and Haar fits are next, and the Fourier fit is worst because of its ends. Raising
+$M$ to 24 leaves the Fourier fit the worst, and the polynomial and radial fits get slightly worse because they start to
+follow the noise.
+
+<BasisComparison />
+
+## Worked example: a Fourier basis
+
+Four points at $x = 0, 0.25, 0.5, 0.75$ have responses $\yvec = (1.2, 2.9, 0.7, -0.8)$. Fit the $M = 3$ functions
+$h_1 = 1$, $h_2 = \sin 2\pi x$ and $h_3 = \cos 2\pi x$.
+
+1. Evaluate the basis at the inputs. The rows of $\Hmat$ are $(1, 0, 1)$, $(1, 1, 0)$, $(1, 0, -1)$ and $(1, -1, 0)$.
+2. Form $\Hmat\transpose\Hmat = \diag(4, 2, 2)$. The columns are orthogonal because the inputs are equally spaced over
+   one period, so the normal equations decouple.
+3. Form $\Hmat\transpose\yvec = (4.0, 3.7, 0.5)$: the sum of $y$, then $2.9 - (-0.8)$, then $1.2 - 0.7$.
+4. Divide: $\hat\betavec = (1.0, 1.85, 0.25)$, so $\hat f(x) = 1 + 1.85\sin 2\pi x + 0.25\cos 2\pi x$.
+5. The fitted values are $(1.25, 2.85, 0.75, -0.85)$, the residuals alternate $\mp 0.05$, and the residual sum of
+   squares is $0.01$.
+
+Each coefficient is a correlation of $\yvec$ with one column, which is the <Gloss name="dft">discrete Fourier
+transform</Gloss> of the four responses. A raw polynomial basis on the same inputs has no such structure: the columns
+$1, x, x^2$ are positively correlated, and the normal equations mix all three coefficients.
 
 ## Counting parameters of a piecewise cubic
 
@@ -96,7 +148,8 @@ ways to control it:
 
 - **Ill-conditioning.** Raw polynomial and truncated-power columns are nearly collinear on an interval such as
   $[0, 100]$. Rescale the input, or use an orthogonal or <NoteLink to="b-splines">B-spline basis</NoteLink>, which spans
-  the same functions with a well-conditioned $\Hmat$.
+  the same functions with a well-conditioned $\Hmat$. On the figure's 80 inputs in $[0, 1]$, the 16 raw powers give a
+  design with condition number about $10^{11}$; the 16 Legendre polynomials give about 8.
 - **Extrapolation.** A basis fitted on $[a, b]$ says nothing reliable outside it. Polynomials diverge there; natural
   splines are constrained to be linear there.
 - **Choosing the basis on the test data.** The basis is part of the model. Choosing its size or knots by looking at

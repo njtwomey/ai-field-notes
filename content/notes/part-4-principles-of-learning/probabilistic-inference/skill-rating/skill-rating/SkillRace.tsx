@@ -1,18 +1,10 @@
-import { useMemo, useState } from 'react'
-import {
-  Figure,
-  float,
-  formatNumber,
-  Handle,
-  int,
-  Plot,
-  Readout,
-  seriesLayers,
-  type SeriesSpec,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
-import { TS_DEFAULTS, eloExpectedGaussian, simulateGames, trueSkill1v1, type Rating } from '../_shared/skill'
+import { useCallback, useMemo, useState } from 'react'
+import { cartesian, lines, MARKERS, points, type Curve } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { DraggableLine, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { trueskillUpdate } from 'omai-engine/pgm'
+import { TS_DEFAULTS, eloExpectedGaussian, simulateGames, type Rating } from '../_shared/skill'
 
 const NAMES = ['A', 'B', 'C', 'D']
 const N_GAMES = 200
@@ -20,7 +12,7 @@ const N_GAMES = 200
 const TRUE_BETA = TS_DEFAULTS.beta
 const MARKER_X = N_GAMES + 8
 const X_RANGE: [number, number] = [0, N_GAMES + 14]
-const Y_RANGE: [number | undefined, number | undefined] = [5, 45]
+const Y_RANGE: [number, number] = [5, 45]
 const SKILL_MIN = 8
 const SKILL_MAX = 42
 
@@ -46,13 +38,14 @@ function misordered(est: number[], truth: number[]): number {
 }
 
 export function SkillRace() {
+  const tk = useTokens()
   const [skills, setSkills] = useState([33, 28, 24, 19])
-  const state = useFigureState({
-    shown: float(N_GAMES, { min: 0, max: N_GAMES, step: 1, label: 'games played', format: (v) => String(v) }),
-    K: float(1.5, { min: 0.1, max: 6, step: 0.1, label: 'Elo K (skill units per game)' }),
-    beta: float(TS_DEFAULTS.beta, { min: 1, max: 12, step: 0.1, label: 'assumed performance noise β' }),
-    tau: float(TS_DEFAULTS.tau, { min: 0, max: 2, step: 0.01, label: 'TrueSkill dynamics τ' }),
-    seed: int(3, { min: 1, max: 30, step: 1, label: 'seed', format: (v) => String(v) }),
+  const { values: state, set } = useParams({
+    shown: N_GAMES,
+    K: 1.5,
+    beta: TS_DEFAULTS.beta,
+    tau: TS_DEFAULTS.tau,
+    seed: 3,
   })
 
   const run = useMemo(() => {
@@ -63,13 +56,15 @@ export function SkillRace() {
     const sd = Array.from({ length: m }, () => [TS_DEFAULTS.sigma])
     const r = Array(m).fill(TS_DEFAULTS.mu)
     const ts: Rating[] = Array.from({ length: m }, () => ({ mu: TS_DEFAULTS.mu, sigma: TS_DEFAULTS.sigma }))
+    const env = { beta: state.beta, tau: state.tau, drawProbability: 0 }
     for (const { i, j, y } of games) {
       const step = state.K * (y - eloExpectedGaussian(r[i], r[j], state.beta))
       r[i] += step
       r[j] -= step
-      const u = trueSkill1v1(ts[i], ts[j], y ? 'win' : 'loss', { beta: state.beta, tau: state.tau, eps: 0 })
-      ts[i] = u.p1
-      ts[j] = u.p2
+      const [win, lose] = y ? [i, j] : [j, i]
+      const [[pw], [pl]] = trueskillUpdate([ts[win]], [ts[lose]], false, env)
+      ts[win] = pw
+      ts[lose] = pl
       for (let p = 0; p < m; p++) {
         elo[p].push(r[p])
         mu[p].push(ts[p].mu)
@@ -81,60 +76,63 @@ export function SkillRace() {
 
   const g = state.shown
   const xs = useMemo(() => Array.from({ length: g + 1 }, (_, k) => k), [g])
+  const slots = useMemo(() => [tk.tab0, tk.tab1, tk.tab2, tk.tab3], [tk])
 
-  // One grouped scatter: each true skill takes its player's colour and a distinct marker shape.
-  const truthMarkers = useMemo<SeriesSpec[]>(
-    () => [
-      {
-        name: 'true skill',
-        type: 'scatter',
-        x: NAMES.map(() => MARKER_X),
-        y: skills,
-        group: NAMES.map((_, p) => p),
-        groupNames: NAMES,
-      },
-    ],
-    [skills],
+  const buildElo = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            ...NAMES.map((name, p): Curve => ({ name, x: xs, y: run.elo[p].slice(0, g + 1), colour: slots[p] })),
+            // True skills as dashed levels across the whole chart; each is also a drag handle.
+            ...NAMES.map((name, p): Curve => ({
+              name,
+              x: [0, N_GAMES],
+              y: [skills[p], skills[p]],
+              colour: slots[p],
+              dash: 'dashed',
+            })),
+          ]),
+        ],
+        { figure: fig, x: { label: 'game', limits: X_RANGE }, y: { label: 'rating', limits: Y_RANGE } },
+      ),
+    [run, xs, g, skills, slots],
   )
 
-  const eloSeries = useMemo<SeriesSpec[]>(
-    () => [
-      ...NAMES.map<SeriesSpec>((name, p) => ({ name, type: 'line', x: xs, y: run.elo[p].slice(0, g + 1), slot: p })),
-      // True skills as dashed levels across the whole chart; each is also a drag handle.
-      ...NAMES.map<SeriesSpec>((name, p) => ({
-        name,
-        type: 'line',
-        x: [0, N_GAMES],
-        y: [skills[p], skills[p]],
-        slot: p,
-        dashed: true,
-      })),
-    ],
-    [run, xs, g, skills],
-  )
-  const tsSeries = useMemo<SeriesSpec[]>(
-    () => [
-      ...NAMES.flatMap<SeriesSpec>((name, p) => {
-        const m = run.mu[p].slice(0, g + 1)
-        const s = run.sd[p].slice(0, g + 1)
-        return [
-          { name, type: 'line', x: xs, y: m, slot: p },
-          { name, type: 'line', x: xs, y: m.map((v, k) => v + s[k]), slot: p, dashed: true },
-          { name, type: 'line', x: xs, y: m.map((v, k) => v - s[k]), slot: p, dashed: true },
-        ]
-      }),
-      ...truthMarkers,
-    ],
-    [run, xs, g, truthMarkers],
+  const buildTs = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines(
+            NAMES.flatMap((name, p): Curve[] => {
+              const m = run.mu[p].slice(0, g + 1)
+              const s = run.sd[p].slice(0, g + 1)
+              return [
+                { name, x: xs, y: m, colour: slots[p] },
+                { name, x: xs, y: m.map((v, k) => v + s[k]), colour: slots[p], dash: 'dashed' },
+                { name, x: xs, y: m.map((v, k) => v - s[k]), colour: slots[p], dash: 'dashed' },
+              ]
+            }),
+          ),
+          // Each true skill takes its player's colour and a distinct marker shape.
+          points(
+            NAMES.map((name, p) => ({
+              name: `true skill ${name}`,
+              x: [MARKER_X],
+              y: [skills[p]],
+              colour: slots[p],
+              symbol: MARKERS[p],
+              size: 9,
+            })),
+          ),
+        ],
+        { figure: fig, x: { label: 'game', limits: X_RANGE }, y: { label: 'skill', limits: Y_RANGE } },
+      ),
+    [run, xs, g, skills, slots],
   )
 
-  const handles: Handle[] = NAMES.map((name, p) => ({
-    kind: 'y',
-    at: skills[p],
-    label: name,
-    onDrag: (y) =>
-      setSkills((prev) => prev.map((v, q) => (q === p ? Math.round(Math.min(SKILL_MAX, Math.max(SKILL_MIN, y))) : v))),
-  }))
+  const setSkill = (p: number, y: number) =>
+    setSkills((prev) => prev.map((v, q) => (q === p ? Math.round(Math.min(SKILL_MAX, Math.max(SKILL_MIN, y))) : v)))
 
   const eloNow = run.elo.map((e) => e[g])
   const muNow = run.mu.map((e) => e[g])
@@ -142,41 +140,95 @@ export function SkillRace() {
   // One unit of skill in logistic Elo points: Φ(x/(√2β)) ≈ σ(1.702 x/(√2β)) and Elo's logistic scale is 400/ln 10.
   const eloPoints = (state.K * (400 / Math.LN10) * 1.702) / (Math.SQRT2 * state.beta)
 
-  const xAxis = useAxis({ label: 'game', range: X_RANGE })
-  const yAxis = useAxis({ label: 'rating', range: Y_RANGE })
-  const xAxis2 = useAxis({ label: 'game', range: X_RANGE })
-  const yAxis2 = useAxis({ label: 'skill', range: Y_RANGE })
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Elo against TrueSkill on the same match stream"
-      state={state}
       caption="Four players with fixed true skills (the dashed levels in the top chart, which you can drag up and down, and the markers on the right of the bottom chart) play random pairings. Each game is decided by the Thurstone model with performance noise 25/6. Elo (top) keeps one number per player and moves it by K times the surprise. TrueSkill (bottom) keeps a mean and a standard deviation; the dashed lines are μ ± σ. Early on, TrueSkill's large σ makes big steps, and the steps shrink as σ narrows. A large K makes Elo fast but noisy; a small K makes it smooth but slow. τ stops σ from shrinking to zero."
-
-      readouts={
+      controls={
         <>
-          <Readout label="Elo: order right from game" value={games(run.eloSettled)} />
-          <Readout label="TrueSkill: order right from game" value={games(run.tsSettled)} />
-          <Readout
-            label="misordered pairs now, Elo / TrueSkill"
-            value={`${misordered(eloNow, skills)} / ${misordered(muNow, skills)}`}
+          <NumberField
+            label="games played"
+            value={state.shown}
+            onChange={(v) => set({ shown: v })}
+            min={0}
+            max={N_GAMES}
+            step={1}
+            integer
           />
-          <Readout label="K in logistic Elo points" value={formatNumber(eloPoints)} />
+          <NumberField
+            label="Elo K (skill units per game)"
+            value={state.K}
+            onChange={(v) => set({ K: v })}
+            min={0.1}
+            max={6}
+            step={0.1}
+          />
+          <NumberField
+            label="assumed performance noise β"
+            value={state.beta}
+            onChange={(v) => set({ beta: v })}
+            min={1}
+            max={12}
+            step={0.1}
+          />
+          <NumberField
+            label="TrueSkill dynamics τ"
+            value={state.tau}
+            onChange={(v) => set({ tau: v })}
+            min={0}
+            max={2}
+            step={0.01}
+          />
+          <NumberField
+            label="seed"
+            value={state.seed}
+            onChange={(v) => set({ seed: v })}
+            min={1}
+            max={30}
+            step={1}
+            integer
+          />
         </>
       }
+      readouts={[
+        { label: 'Elo: order right from game', value: games(run.eloSettled) },
+        { label: 'TrueSkill: order right from game', value: games(run.tsSettled) },
+        {
+          label: 'misordered pairs now, Elo / TrueSkill',
+          value: `${misordered(eloNow, skills)} / ${misordered(muNow, skills)}`,
+        },
+        { label: 'K in logistic Elo points', value: formatNumber(eloPoints) },
+      ]}
     >
       <div className="space-y-2">
         <p className="text-xs text-muted-foreground">Elo rating</p>
-        <Plot x={xAxis} y={yAxis} height={240}>
-          {seriesLayers(eloSeries)}
-          {(handles ?? []).map((h, i) => (
-            <Handle key={i} {...h} />
-          ))}
-        </Plot>
+        <ResponsiveChart
+          aspect={720 / 240}
+          build={buildElo}
+          overlay={
+            <>
+              {NAMES.map((name, p) => (
+                <DraggableLine
+                  key={name}
+                  axis="y"
+                  value={skills[p]}
+                  span={[0, N_GAMES]}
+                  min={SKILL_MIN}
+                  max={SKILL_MAX}
+                  step={1}
+                  label={name}
+                  colour={slots[p]}
+                  onChange={(y) => setSkill(p, y)}
+                />
+              ))}
+            </>
+          }
+        />
         <p className="text-xs text-muted-foreground">TrueSkill mean μ with μ ± σ</p>
-        <Plot x={xAxis2} y={yAxis2} height={280}>
-          {seriesLayers(tsSeries)}
-        </Plot>
+        <ResponsiveChart aspect={720 / 280} build={buildTs} />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

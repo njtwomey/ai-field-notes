@@ -1,72 +1,84 @@
 ---
 title: 'Working with large language models'
 kind: overview
-summary: 'Using a trained language model without changing its weights: prompting, in-context learning from demonstrations, chain-of-thought and self-consistency, retrieval-augmented generation, tool use and agent loops, and detecting hallucinations.'
+summary: 'Using a trained language model without changing its weights: prompts, system prompts and templates; in-context learning; retrieval-augmented generation and its retrieval pipeline; how much of a long context is used; hallucination; and prompt injection and jailbreaks.'
 tags: [large-language-models, prompting, retrieval, overview]
 aliases: [using large language models, LLM usage]
 requires: [autoregressive-transformer-language-model, decoding-strategies]
-related: [language-models-and-decoding, adapting-pretrained-language-models, decision-models]
-references: [liu2023, brown2020]
+related: [language-models-and-decoding, reasoning-and-test-time-compute, language-model-agents, adapting-pretrained-language-models, decision-models]
+references: [liu2023, brown2020, gao2023rag]
 status: draft
-updated: 2026-10-12
+updated: 2026-12-05
 ---
 
 <Definition>
-**Working with a large language model** means getting a task done by controlling what the model reads and what is
-done with what it writes, while its weights stay fixed. The input is a prompt, possibly with demonstrations, retrieved
-documents or the results of tool calls; the output is generated text or the most probable of a set of candidate
-answers <Cite id="liu2023" />.
+**Working with a large language model** means getting a task done by controlling what the model reads and what is done
+with what it writes, while its weights stay fixed. The model reads a prompt: instructions, demonstrations, retrieved
+documents and the results of tool calls. It writes text, or the most probable of a set of candidate answers
+<Cite id="liu2023" />. The notes here cover how to build that input, how the model uses it, and how its output can fail.
 </Definition>
 
 ## What it is for
 
 A pretrained model large enough can perform tasks it was never trained on, given a description and a few examples in its
-prompt <Cite id="brown2020" />. This makes the prompt a programming interface: classification, extraction,
-summarisation, <Gloss name="qa">question answering</Gloss> and code generation can all be set up without training. The
-methods here improve on a bare prompt by eliciting reasoning, supplying knowledge the model lacks, letting it act
-through tools, and checking whether its output can be trusted. They are cheaper and faster to change than fine-tuning,
-and they are usually tried first.
+prompt <Cite id="brown2020" />. Classification, extraction, summarisation, <Gloss name="qa">question answering</Gloss>
+and code generation can all be set up without training. Changing a prompt takes minutes, while fine-tuning takes data
+and compute, so the methods here are usually tried first. They decide what knowledge reaches the model, how reliably it
+is used, and how far its output can be trusted.
 
 ## Main ideas
 
-**The prompt specifies the task.** <NoteLink to="prompting" /> covers instructions, demonstrations and templates, and
-how the prediction is read from the output. Results depend on wording, format and the order of examples, so prompts are
-evaluated like any other model choice.
+**The prompt specifies the task.** <NoteLink to="prompting" /> covers instructions, demonstrations, templates, system
+prompts and roles, and structured prompts with delimiters and output formats. Results move with wording, format and the
+order of examples, so templates are chosen on development data and reported with their test score, like any other
+hyperparameter.
 
 **Demonstrations teach without gradient steps.** <NoteLink to="in-context-learning" /> is a model performing a task from
 examples in its prompt with fixed weights. One account treats it as <NoteLink to="bayesian-inference">Bayesian
-inference</NoteLink> of a latent task; one mechanism is the induction head, which copies what followed an earlier
-occurrence of a token.
+inference</NoteLink> of the task the examples share. One mechanism is the
+<NoteLink to="induction-heads-and-circuits">induction head</NoteLink>, which completes $[A][B] \dots [A] \to [B]$ and so
+copies the label of a repeated input from its demonstration.
 
-**Writing the steps helps.** <NoteLink to="chain-of-thought" /> prompts the model to write intermediate reasoning
-before its answer. Self-consistency samples several chains and returns the most common answer, an estimate of the
-most probable answer marginalised over reasoning paths.
+**Retrieval supplies knowledge the weights lack.** <NoteLink to="retrieval-augmented-generation" /> fetches passages
+relevant to the input and places them in the prompt, so the answer can use current or private documents and cite them.
+<NoteLink to="retrieval-pipelines-for-language-models" /> builds the retriever: chunking, lexical and dense search,
+reciprocal rank fusion, reranking, and evaluation of retrieval apart from the answer <Cite id="gao2023rag" />. The
+retriever's recall caps the accuracy of the whole system.
 
-**Retrieval supplies knowledge.** <NoteLink to="retrieval-augmented-generation" /> conditions generation on passages
-retrieved for the input, treating the passage as a latent variable. It grounds answers in sources the model can
-quote and keeps knowledge current without retraining.
+**A long context is not read evenly.** <NoteLink to="effective-context-length" /> shows that models recall facts at the
+start and end of a long input better than facts in the middle, and that the length a model uses well is shorter than the
+length it accepts. Needle tests and harder multi-fact tests measure it. Short, well-ordered contexts follow from it.
 
-**Tools and loops let the model act.** In <NoteLink to="tool-use-and-agents" /> the model emits structured calls that
-a runtime executes, and the results are appended to its context. An agent repeats this loop of reasoning, action and
-observation until the task is done.
+**Fluent output can be wrong.** <NoteLink to="hallucination-and-faithfulness" /> separates output that contradicts its
+source from output that adds unsupported content, and detects both by checking against sources, by agreement between
+samples and by the model's calibrated confidence.
 
-**Fluent output can be wrong.** <NoteLink to="hallucination-and-faithfulness" /> defines intrinsic and extrinsic
-hallucinations and the ways to detect them: checking outputs against sources, measuring agreement between samples, and
-using the model's calibrated confidence.
+**Text in the prompt can take control.** <NoteLink to="prompt-injection-and-jailbreaks" /> follows from one property:
+the model reads instructions and data as one sequence. Jailbreaks persuade a model to break its rules; indirect
+injection hides instructions in pages, emails and tool results. Training lowers the success rate of attacks, and
+limiting what the model may do bounds their damage.
 
 ## How the notes fit together
 
-Start with <NoteLink to="prompting" />, then <NoteLink to="in-context-learning" /> and
-<NoteLink to="chain-of-thought" />, which refine the prompt. <NoteLink to="retrieval-augmented-generation" /> and
-<NoteLink to="tool-use-and-agents" /> extend what goes into the context.
-<NoteLink to="hallucination-and-faithfulness" /> can be read at any point and applies to all of them.
+Start with <NoteLink to="prompting" />, then <NoteLink to="in-context-learning" />, which explains why demonstrations
+work. <NoteLink to="retrieval-augmented-generation" /> comes next, with
+<NoteLink to="retrieval-pipelines-for-language-models" /> as its engineering detail and
+<NoteLink to="effective-context-length" /> as the reason to keep retrieved context short.
+<NoteLink to="hallucination-and-faithfulness" /> and <NoteLink to="prompt-injection-and-jailbreaks" /> apply to every
+system built from the others: the first to what the model writes, the second to what it reads.
+
+Two neighbouring chapters take the same fixed model further. <NoteLink to="reasoning-and-test-time-compute" /> spends
+more inference on each answer: <Gloss name="cot">chain-of-thought</Gloss>, sampling several answers and voting, and
+<NoteLink to="search-over-reasoning-steps">search over reasoning steps</NoteLink>.
+<NoteLink to="language-model-agents" /> lets the model act: it calls tools through typed schemas, observes the results
+and repeats, with memory, planning and several cooperating agents.
 
 ## Prerequisites and next steps
 
 The notes assume the <NoteLink to="autoregressive-transformer-language-model" /> and
-<NoteLink to="decoding-strategies" />. When prompting is not enough,
+<NoteLink to="decoding-strategies" />. When prompting and retrieval are not enough,
 <NoteLink to="adapting-pretrained-language-models" /> changes the weights. <NoteLink to="decision-models" /> replace
-generated answers with a probability for every allowed answer read from a single
+generated answers with a probability for every allowed answer, read from a single
 forward pass. Retrieval draws on
-<NoteLink to="approximate-nearest-neighbour-search" /> and the retrieval methods of Part VII, and confidence estimates
-on <NoteLink to="classifier-calibration" />.
+<NoteLink to="approximate-nearest-neighbour-search" /> and <NoteLink to="text-embedding-models" />, and confidence
+estimates on <NoteLink to="classifier-calibration" />.

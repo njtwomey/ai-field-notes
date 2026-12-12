@@ -3,20 +3,21 @@ title: Latent diffusion
 kind: technique
 summary: Latent diffusion trains an autoencoder that compresses images into a smaller latent grid, then trains the diffusion model on the latents instead of the pixels. Sampling denoises in latent space and decodes once; cross-attention injects conditions such as text.
 tags: [deep-learning, generative-models, diffusion-models, conditional-generation, text-to-image, worked-example]
-aliases: [latent diffusion model, LDM, Stable Diffusion, diffusion in latent space, cross-attention conditioning]
+aliases: [latent diffusion model, LDM, Stable Diffusion, diffusion in latent space, latent scale factor]
 requires: [denoising-diffusion-probabilistic-models, autoencoder]
-related: [vector-quantised-variational-autoencoder, variational-autoencoder, diffusion-guidance, denoising-diffusion-implicit-models, perceptual-image-metrics]
-references: [rombach2022, esser2021, ho2022]
+related: [diffusion-conditioning-and-control, diffusion-transformers, diffusion-design-space, video-diffusion-models, vector-quantised-variational-autoencoder, variational-autoencoder, diffusion-guidance, denoising-diffusion-implicit-models, perceptual-image-metrics]
+references: [rombach2022, esser2021, ho2022, esser2024sd3, compvis2022stablediffusion, peebles2023dit]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-05
 ---
 
 import { LatentDiffusionDiagram } from './LatentDiffusionDiagram'
+import { LatentScale } from './LatentScale'
 
 <Definition>
-A **latent diffusion model** (LDM) is a two-stage generative model <Cite id="rombach2022" />. An encoder $\Ecal$ maps
-an image $\xvec \in \reals^{H \times W \times 3}$ to a latent $\zvec = \Ecal(\xvec) \in \reals^{h \times w \times c}$
-with $h = H/f$ and $w = W/f$ for a downsampling factor $f$, and a decoder $\Dcal$ maps latents back to images. A
+A **latent diffusion model** (LDM) is a two-stage generative model <Cite id="rombach2022" />. An encoder $\Ecal$ maps an
+image $\xvec \in \reals^{H \times W \times 3}$ to a latent $\zvec = \Ecal(\xvec) \in \reals^{h \times w \times c}$ with
+$h = H/f$ and $w = W/f$ for a downsampling factor $f$, and a decoder $\Dcal$ maps latents back to images. A
 <NoteLink to="denoising-diffusion-probabilistic-models">diffusion model</NoteLink> is then trained on the latents with
 the noise-prediction loss
 
@@ -44,11 +45,12 @@ models the content <Cite id="rombach2022" />.
 <LatentDiffusionDiagram />
 
 **Stage 1: the autoencoder.** The <NoteLink to="autoencoder">autoencoder</NoteLink> is trained once and then frozen. Its
-loss combines pixel reconstruction, a perceptual loss and a patch-based adversarial loss, as in VQGAN
-<Cite id="esser2021" />. The latent space is regularised lightly, either by a small <Gloss name="kl" /> penalty towards
-$\Gauss(\zeros, \Imat)$ as in a <NoteLink to="variational-autoencoder">VAE</NoteLink> or by a vector-quantisation layer
-as in a <NoteLink to="vector-quantised-variational-autoencoder">VQ-VAE</NoteLink>. The regularisation keeps the latents
-at a bounded scale; it is too weak for the autoencoder to be a good generative model by itself. The latent keeps a
+loss combines pixel reconstruction, a perceptual loss and a patch-based adversarial loss, as in
+<NoteLink to="autoregressive-image-generation-over-tokens">VQGAN</NoteLink> <Cite id="esser2021" />. The latent space is
+regularised lightly, either by a small <Gloss name="kl" /> penalty towards $\Gauss(\zeros, \Imat)$ as in a
+<NoteLink to="variational-autoencoder">VAE</NoteLink> or by a vector-quantisation layer as in a
+<NoteLink to="vector-quantised-variational-autoencoder">VQ-VAE</NoteLink>. The regularisation keeps the latents at a
+bounded scale; it is too weak for the autoencoder to be a good generative model by itself. The latent keeps a
 two-dimensional grid structure, unlike the one-dimensional token sequence of earlier two-stage models, so a
 convolutional U-Net can model it <Cite id="rombach2022" />.
 
@@ -57,22 +59,48 @@ whose data are the latents $\zvec = \Ecal(\xvec)$. Every result about DDPMs, fas
 <NoteLink to="denoising-diffusion-implicit-models">DDIM</NoteLink>, and
 <NoteLink to="diffusion-guidance">classifier-free guidance</NoteLink> applies unchanged.
 
-**Conditioning by cross-attention.** A domain-specific encoder $\tau_{\thetavec}$, such as a transformer over text
-tokens, turns the condition into a sequence of vectors. Cross-attention layers inside the U-Net let each spatial
-position attend to them: queries come from the U-Net's intermediate features $\varphi(\zvec_t)$, and keys and values
-from $\tau_{\thetavec}(\yvec)$,
+**Conditioning.** A domain-specific encoder $\tau_{\thetavec}$, such as a transformer over text tokens, turns the
+condition $\yvec$ into a sequence of vectors, and cross-attention layers inside the U-Net let every spatial position of
+the latent read them. Conditions that are images of the same size, such as a low-resolution input for super-resolution,
+are instead concatenated with $\zvec_t$ along the channel axis <Cite id="rombach2022" />.
+<NoteLink to="diffusion-conditioning-and-control">Conditioning and control of diffusion models</NoteLink> covers these
+routes and the adapters added to a trained model.
 
-$$
-\mathrm{Attention}(\Qmat, \Kmat, \Vmat) = \mathrm{softmax}\paren{\frac{\Qmat\Kmat^\top}{\sqrt{d}}}\Vmat, \qquad
-\Qmat = \varphi(\zvec_t)\Wmat_Q,\; \Kmat = \tau_{\thetavec}(\yvec)\Wmat_K,\; \Vmat = \tau_{\thetavec}(\yvec)\Wmat_V.
-$$
-
-The same mechanism handles text, semantic layouts and class labels <Cite id="rombach2022" />. Conditions that are
-images of the same size, such as a low-resolution input for super-resolution, are instead concatenated with
-$\zvec_t$ along the channel axis.
+**The denoiser.** Rombach et al. used a convolutional U-Net with attention layers. Because the latent is small, a
+transformer over patches of it is also affordable: <NoteLink to="diffusion-transformers">diffusion
+transformers</NoteLink> replace the U-Net in most large models from 2023 onwards, and the latent becomes a sequence of
+patch tokens.
 
 **Sampling.** Draw $\zvec_T \sim \Gauss(\zeros, \Imat)$, run the reverse diffusion with guidance to obtain $\zvec_0$,
 and decode once: $\hat{\xvec} = \Dcal(\zvec_0)$.
+
+## Choosing the latent space
+
+**KL against VQ regularisation.** The two regularisers lead to different latents. A KL-regularised autoencoder outputs a
+continuous Gaussian posterior and its weight on the KL term is tiny, so the latents are continuous but can have any
+scale. A VQ-regularised autoencoder snaps each latent vector to the nearest entry of a learned codebook. In latent
+diffusion the quantisation layer is absorbed into the decoder: the diffusion model works on the continuous vectors
+before quantisation, and the decoder quantises them first <Cite id="rombach2022" />. Rombach et al. found that
+VQ-regularised models sometimes gave better samples although their reconstructions were slightly worse than those of the
+KL models <Cite id="rombach2022" />. Most later systems use KL-regularised latents, which need no codebook and give the
+diffusion model a continuous target.
+
+**Channels against compression.** The downsampling factor $f$ sets how many positions remain; the channel count $c$ sets
+how much each position carries. Stable Diffusion v1 uses $f = 8$ and $c = 4$ <Cite id="compvis2022stablediffusion" />.
+Esser et al. kept $f = 8$ and compared 4, 8 and 16 channels: reconstruction improved with every increase (reconstruction
+<Gloss name="fid" /> 2.41, 1.56 and 1.06), and the 16-channel latent gave the best samples as the diffusion model grew
+<Cite id="esser2024sd3" />. Reconstruction quality is an upper bound on sample quality, because every sample passes
+through the decoder.
+
+**The scale of the latent.** A <NoteLink to="diffusion-design-space">noise schedule</NoteLink> is designed for data of
+unit variance. A KL-regularised latent with standard deviation $s$ meets noise as if its log
+<Gloss name="snr">signal-to-noise ratio</Gloss> were higher by $2\log s$ at every step, so the schedule removes the
+signal later than designed, and the final step still carries signal that the sampler's pure-noise start lacks. Rombach
+et al. therefore rescale the latents by their component-wise standard deviation before training
+<Cite id="rombach2022" />; Stable Diffusion v1 multiplies its latents by the fixed factor 0.18215
+<Cite id="compvis2022stablediffusion" />.
+
+<LatentScale />
 
 ## Worked example
 
@@ -83,11 +111,18 @@ which fall by a factor $f^2 = 64$. The cost of self-attention grows with the squ
 falls by a factor $64^2 = 4096$. A 50-step sampler therefore runs its 50 U-Net evaluations on $64 \times 64$ grids and
 one decoder pass at full resolution.
 
+**The latent scale.** The factor 0.18215 corresponds to a latent standard deviation of $s = 1/0.18215 = 5.49$. Unscaled,
+such latents would shift the log signal-to-noise ratio of the schedule by $2 \ln 5.49 = 3.41$. On the engine's linear
+variance-preserving schedule ($\beta$ from 0.1 to 20), signal and noise reach equal variance at $t = 0.26$ for
+unit-variance latents and at $t = 0.58$ for unscaled ones, and at the last step the unscaled latents keep
+$e^{3.41} \approx 30$ times more signal relative to noise.
+
 ## Cost
 
-Training the autoencoder is a one-time cost, and its latents can be reused for many diffusion models. Rombach et al.
-found that downsampling factors from 4 to 16 balanced efficiency and fidelity. $f = 1$ or 2 trained slowly, and
-$f = 32$ lost too much detail for the diffusion model to recover <Cite id="rombach2022" />.
+Training the autoencoder is a one-time cost, and its latents can be reused for many
+<NoteLink to="diffusion-models">diffusion models</NoteLink>. Rombach et al. found that downsampling factors from 4 to 16
+balanced efficiency and fidelity. $f = 1$ or 2 trained slowly, and $f = 32$ lost too much detail for the diffusion model
+to recover <Cite id="rombach2022" />.
 
 ## Trade-offs
 
@@ -96,6 +131,7 @@ $f = 32$ lost too much detail for the diffusion model to recover <Cite id="romba
 - **The latent is not perceptually uniform.** Squared error in latent space does not equal perceptual error in pixel
   space; the autoencoder's perceptual and adversarial losses are what make the latent meaningful.
 - **Latent scale.** The latents must have roughly unit variance to match the noise schedule. Implementations rescale
-  them by a constant estimated from the training data.
+  them by a constant estimated from the training data; the section on choosing the latent space shows what goes wrong
+  otherwise.
 - **Widely used.** Stable Diffusion is a latent diffusion model with $f = 8$, a text encoder for $\tau_{\thetavec}$ and
   classifier-free guidance <Cite id="ho2022" />.

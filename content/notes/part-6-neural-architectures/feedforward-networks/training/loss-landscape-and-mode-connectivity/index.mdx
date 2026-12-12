@@ -2,25 +2,165 @@
 title: 'Loss landscape and mode connectivity'
 kind: concept
 summary: 'Loss landscapes are drawn along random filter-normalised directions around a solution. Independently trained solutions are joined by low-loss curves (mode connectivity); runs sharing an early checkpoint are often joined by straight lines, so their weights can be averaged.'
-tags: [training, optimisation, generalisation]
-aliases: ['loss landscape visualisation', 'mode connectivity', 'linear mode connectivity', 'filter normalisation', 'weight averaging']
+tags: [training, optimisation, generalisation, worked-example]
+aliases: ['loss landscape visualisation', 'mode connectivity', 'linear mode connectivity', 'filter normalisation', 'weight averaging', 'loss barrier']
 requires: [flat-minima-and-sharpness, multilayer-perceptron]
-related: [implicit-regularisation, learning-rate-schedules, grokking]
-references: []
-status: stub
-updated: 2026-10-17
+related:
+  [
+    implicit-regularisation,
+    learning-rate-schedules,
+    grokking,
+    model-merging,
+    lottery-ticket-hypothesis,
+    residual-connections,
+  ]
+references:
+  [
+    goodfellow2015qualitative,
+    li2018visualizing,
+    garipov2018,
+    draxler2018,
+    frankle2020lmc,
+    entezari2022,
+    ainsworth2023rebasin,
+    izmailov2018swa,
+    wortsman2022soups,
+  ]
+status: draft
+updated: 2026-12-05
 ---
 
+import { ModeConnectivity } from './ModeConnectivity'
+
 <Definition>
-To be written.
+The **loss landscape** of a network is its training loss $L(\thetavec)$ as a function of the parameter vector
+$\thetavec \in \reals^P$. It is studied through low-dimensional slices: the loss along a path
+$\phi : [0, 1] \to \reals^P$, or over a plane $\thetavec + \alpha\,\dvec_1 + \beta\,\dvec_2$. Two solutions
+$\thetavec_A$ and $\thetavec_B$ are **mode connected** when a path between them keeps the loss close to the losses at
+its ends. The height of the worst point above the straight line between the end losses is the **barrier**,
+
+$$
+B(\phi) = \max_{t \in [0, 1]} \Big( L(\phi(t)) - \big[(1 - t)\,L(\thetavec_A) + t\,L(\thetavec_B)\big] \Big).
+$$
+
+They are **linearly mode connected** when the barrier of the straight path
+$\phi(t) = (1 - t)\thetavec_A + t\,\thetavec_B$ is close to zero <Cite id="frankle2020lmc" />.
 </Definition>
 
 ## Intuition
 
+A network has millions of parameters, and its loss surface cannot be drawn. A slice through it can: choose a line or a
+plane in parameter space and evaluate the loss at points on it. Each slice is a tiny fraction of the space, so what it
+shows depends on how the line or plane is chosen.
+
+Two questions have driven the study of these slices. The first is what the surface looks like around a solution: a wide,
+flat basin or a narrow, sharp one (see <NoteLink to="flat-minima-and-sharpness" />). The second is how different
+solutions relate. Training the same network twice from different random seeds gives two parameter vectors far apart,
+with similar loss. The straight segment between them usually passes through high loss, which suggests isolated basins.
+Yet a curved path between them along which the loss stays low can usually be found. The solutions found by training lie
+in one connected low-loss region with a complicated shape, not in separate basins <Cite id="garipov2018" />
+<Cite id="draxler2018" />.
+
 ## Details
+
+### Slicing along random directions
+
+Goodfellow et al. drew the loss along the straight line from the initialisation to the trained solution and found it
+fell steadily, with no barriers on the way, for a range of networks <Cite id="goodfellow2015qualitative" />. Li et al.
+drew two-dimensional slices around a solution along random directions <Cite id="li2018visualizing" />. A random
+direction has a problem: networks with <Gloss name="relu" /> units or normalisation layers can rescale the weights of a
+unit without changing the function, so a direction of fixed size moves a unit with small weights far and one with large
+weights barely at all. **Filter normalisation** rescales each filter (each row of a weight matrix, or each output
+channel of a convolution) of the random direction to the norm of the matching filter of $\thetavec$. Slices drawn this
+way can be compared between networks. With them Li et al. found that landscapes become chaotic as plain networks get
+deeper, and that <NoteLink to="residual-connections" /> keep them smooth.
+
+### Curves between solutions
+
+Garipov et al. and Draxler et al. showed independently that minima of image classifiers are connected by simple curves
+along which the training loss and test error stay almost constant <Cite id="garipov2018" /> <Cite id="draxler2018" />.
+Garipov et al. used a quadratic Bézier curve,
+
+$$
+\phi_{\thetavec_C}(t) = (1 - t)^2\,\thetavec_A + 2t(1 - t)\,\thetavec_C + t^2\,\thetavec_B ,
+$$
+
+which starts at $\thetavec_A$, ends at $\thetavec_B$ and bends towards a control point $\thetavec_C$. They train
+$\thetavec_C$ to minimise the loss averaged along the curve, $\expect_{t \sim \Unif(0, 1)}\,L(\phi_{\thetavec_C}(t))$,
+by stochastic gradient descent with a fresh $t$ at every step. The curve lies in the plane through $\thetavec_A$,
+$\thetavec_B$ and $\thetavec_C$, so that plane shows it whole.
+
+### Linear connectivity and shared history
+
+Frankle et al. trained two copies of a network from the same starting point with different minibatch orders, and
+measured the barrier of the straight path between the results <Cite id="frankle2020lmc" />. From a random initialisation
+the barrier was large for most networks. From a checkpoint taken a little way into training, it fell to about zero:
+after 3% of training for a ResNet-20 on <Gloss name="cifar-10" />, and after about 20% for a
+<NoteLink to="classic-convolutional-network-architectures">ResNet-50</NoteLink> on <Gloss name="imagenet" />. From then
+on the run is stable: whatever the remaining noise, it ends in the same linearly connected region.
+
+Linear connectivity is what lets weights be averaged. Points on a straight path with no barrier have low loss, so the
+average of two such solutions is itself a solution. Stochastic weight averaging averages points of one run's late
+trajectory <Cite id="izmailov2018swa" />, and model soups average models fine-tuned from the same pretrained checkpoint
+<Cite id="wortsman2022soups" />. Both rely on the shared history (see <NoteLink to="model-merging" />).
+
+### Permutation symmetry
+
+The hidden units of a layer can be reordered, with the rows and columns of the adjacent weight matrices permuted to
+match, without changing the network's function. Two independently trained networks may differ partly by such a
+permutation, and the straight path between two permuted copies of the same function passes through networks that compute
+something else. Entezari et al. conjectured that, once the permutation is accounted for, solutions found by
+<Gloss name="sgd" /> are linearly connected <Cite id="entezari2022" />. Ainsworth et al. found permutations that align
+the units of independently trained networks, after which wide networks were joined by straight paths with near-zero
+barriers <Cite id="ainsworth2023rebasin" />.
 
 ## Worked example
 
+**A barrier from permutation alone.** Take a network with one input $x$, two hidden <Gloss name="relu" /> units and
+output $f(x) = v_1\,\operatorname{relu}(w_1 x) + v_2\,\operatorname{relu}(w_2 x)$. It is trained to output $\abs{x}$ on
+the two points $x = -1$ and $x = 1$, and the loss is the mean of $\tfrac12(f(x) - \abs{x})^2$ over them.
+
+1. **Solution A.** $(w_1, w_2) = (1, -1)$ and $(v_1, v_2) = (1, 1)$: unit 1 computes $\operatorname{relu}(x)$, unit 2
+   computes $\operatorname{relu}(-x)$, and $f(x) = \abs{x}$. The loss is 0.
+2. **Solution B.** The same network with the units swapped: $(w_1, w_2) = (-1, 1)$, $(v_1, v_2) = (1, 1)$. It computes
+   the same function, with loss 0.
+3. **The straight path.** At position $t$, $w_1 = 1 - 2t$ and $w_2 = 2t - 1$ while $v$ stays $(1, 1)$. The output is
+   $\operatorname{relu}((1 - 2t)x) + \operatorname{relu}(-(1 - 2t)x) = \abs{1 - 2t}\,\abs{x}$.
+4. **The barrier.** At both data points the error is $\abs{1 - 2t} - 1$, so the loss is $\tfrac12(1 - \abs{1 - 2t})^2$.
+   It rises from 0 at $t = 0$ to 0.5 at $t = \tfrac12$, where both first-layer weights are 0 and the network outputs 0,
+   then falls back to 0. The barrier is 0.5.
+5. **Aligning first.** Permuting the units of B back to the order of A makes B equal to A, and the barrier is 0. The two
+   solutions were one solution all along.
+
+**A trained network.** The figure trains a network with two hidden layers of 16 units twice on 200 points of two moons.
+
+<ModeConnectivity />
+
+With independent initialisations (seed 1), the two solutions reach training losses of 0.028 and 0.009 and lie 15.0 apart
+in parameter space. The straight path between them has a barrier of 0.26: the loss at its midpoint is 0.28, ten to
+thirty times the losses at the ends. After 300 steps of training the control point, the Bézier curve's barrier is below
+0.001 and its highest loss is 0.028. Split from one run instead, the two copies lie closer and are linearly connected.
+Split at initialisation (same starting weights, different minibatch orders), they lie 5.2 apart with a straight-path
+barrier of 0.005; split after 5 epochs, 2.2 apart with a barrier of 0.001. With zero curve-training steps the control
+point is the midpoint of the segment, and the curve is the straight path.
+
 ## Assumptions
 
+- **Slices are not the landscape.** A plane is two directions out of $P$. A random plane through a solution almost never
+  contains another solution or the path to it, so a basin in a random slice says nothing about connectivity.
+- **Barriers depend on the loss and the data.** The barrier on training loss can be zero while the barrier on test error
+  is not, and the reverse. Frankle et al. measured test error; Garipov et al. report both <Cite id="frankle2020lmc" />
+  <Cite id="garipov2018" />.
+- **Normalisation state.** <NoteLink to="batch-normalisation">Batch-normalisation</NoteLink> statistics computed for the
+  end points do not match the interpolated weights. Recomputing them at each point of the path is needed, or the path
+  looks worse than it is.
+
 ## Pitfalls
+
+- **Reading width from a slice.** Rescaling layers can make a solution look sharp or flat without changing its function.
+  Comparisons of sharpness need filter-normalised directions or a measure invariant to rescaling
+  <Cite id="li2018visualizing" />.
+- **Averaging unrelated models.** Averaging the weights of two networks trained from different initialisations usually
+  gives a network with high loss, the barrier at $t = \tfrac12$. Averaging needs shared history or aligned permutations.
+- **Taking a low curve as an equivalence.** Points along a low-loss curve can compute different functions with similar
+  loss. Garipov et al. used that diversity to ensemble models sampled along one trajectory <Cite id="garipov2018" />.

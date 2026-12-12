@@ -1,5 +1,7 @@
-import { Diagram, Figure, MathText } from 'aifn-render'
-import type { DiagramSpec, FigureSize } from 'aifn-render'
+import { FigureFrame } from 'omai-render/react'
+import { Diagram } from '@/components/diagram/Diagram'
+import { MathText } from '@/components/content/MathText'
+import type { DiagramSpec } from '@/components/diagram/types'
 import { adapter, ia3, lora, overview, prefixTuning, promptTuning, reft, subsets } from './diagrams'
 
 function PeftFigure({
@@ -7,19 +9,16 @@ function PeftFigure({
   spec,
   aria,
   caption,
-  size,
 }: {
   title: string
   spec: DiagramSpec
   aria: string
   caption: string
-  size?: FigureSize
 }) {
-  // A diagram has no values under the pointer, so the hover readout line is switched off.
   return (
-    <Figure title={title} caption={<MathText text={caption} />} defaultSize={size} hoverReadout={false}>
+    <FigureFrame width="fill" height="auto" exportFormats={[]} title={title} caption={<MathText text={caption} />}>
       <Diagram spec={spec} ariaLabel={aria} />
-    </Figure>
+    </FigureFrame>
   )
 }
 
@@ -29,7 +28,6 @@ export function PeftOverview() {
     <PeftFigure
       title="Where each method attaches"
       spec={overview}
-      size="L"
       aria="A pre-norm transformer block: norm, query, key and value projections, attention, output projection and residual sum, then norm, gated feed-forward network and residual sum. Labels mark where prompt tuning, LoRA, IA3, prefix tuning, BitFit, adapters and ReFT attach."
       caption="One pre-norm transformer block with a gated feed-forward network: the attention sublayer on the top row and the feed-forward sublayer on the bottom row, each read left to right. Frozen parts are neutral and trainable parts are in the accent colour, here and in the diagrams below. Each label points to where a method's parameters act: prompt tuning at the input of the first block, LoRA beside a weight matrix (any of the seven), IA3 on the keys, values and feed-forward activation, prefix tuning on the keys and values inside attention, BitFit on the biases of every linear layer, adapters after each sublayer, and ReFT on the hidden state $\hvec$. A typical configuration uses one method."
     />

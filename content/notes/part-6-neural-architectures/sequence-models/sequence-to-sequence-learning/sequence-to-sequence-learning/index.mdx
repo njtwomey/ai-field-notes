@@ -5,20 +5,88 @@ summary: 'Recurrent models that map one sequence to another of a different lengt
 tags: [sequence-models, recurrent-networks, overview]
 aliases: ['sequence transduction']
 requires: [recurrent-neural-network, long-short-term-memory]
-related: [encoder-decoder-transformers, machine-translation]
-references: []
-status: stub
-updated: 2026-10-17
+related: [encoder-decoder-transformers, machine-translation, recurrent-networks, sequence-models, transformers]
+references: [goodfellow2016, jurafsky2025, sutskever2014, graves2006]
+status: draft
+updated: 2026-12-05
 ---
 
 <Definition>
-To be written.
+Sequence-to-sequence learning trains a model to map an input sequence $\xvec = (x_1, \dots, x_S)$ to an output sequence
+$\yvec = (y_1, \dots, y_T)$ whose length $T$ differs from $S$ and is not known in advance, from pairs of sequences with
+no record of which input elements produced which outputs. This chapter covers the
+<NoteLink to="recurrent-networks">recurrent models</NoteLink> built for it between 2006 and 2017: the encoder-decoder,
+attention, copying and connectionist temporal classification, and the training problems they share.
 </Definition>
 
 ## What it is for
 
+Machine translation maps a sentence to a sentence in another language, with its own length and word order. Summarisation
+maps a document to a short text that repeats some of its words. Speech recognition maps a hundred audio frames per
+second to a few characters per second, in the same order as the sound. Image captioning, dialogue and the translation of
+questions into database queries have the same shape. In each, a model must decide how long the output is, and must
+relate output positions to input positions without being told how.
+
+The recurrent models of this chapter solved these tasks end to end, replacing pipelines of aligners, phrase tables and
+hidden Markov models <Cite id="sutskever2014" /> <Cite id="graves2006" />. Their ideas, an encoder and a decoder,
+attention as soft alignment, and token-by-token generation trained on reference prefixes, carried over unchanged to the
+<NoteLink to="transformers">transformer models</NoteLink> used today.
+
 ## Main ideas
+
+**Encode, then decode.** The <NoteLink to="sequence-to-sequence">sequence-to-sequence model</NoteLink> reads the whole
+input with one recurrent network and writes the output with another, one token at a time, factorising
+$p(\yvec \mid \xvec)$ by the chain rule. Its decoder is a conditional <Gloss name="language-model">language
+model</Gloss>, and the output length is decided by when it emits an end token. Decoding searches for a likely output
+with greedy choice or <NoteLink to="beam-search">beam search</NoteLink>.
+
+**Training on reference prefixes.** The decoder is trained with <Gloss name="teacher-forcing">teacher forcing</Gloss>:
+each step sees the true previous tokens. Generation feeds it its own tokens instead, and an early mistake moves it into
+prefixes it never saw. <NoteLink to="teacher-forcing-and-exposure-bias">Teacher forcing and exposure bias</NoteLink>
+quantifies the compounding of errors and covers scheduled sampling and sequence-level training.
+
+**Attention as soft alignment.** A single vector summarising the input becomes a bottleneck for long inputs.
+<NoteLink to="bahdanau-attention">Bahdanau attention</NoteLink> gives the decoder a new weighted average of all encoder
+states at every step, with weights from a small scoring network. <NoteLink to="luong-attention">Luong
+attention</NoteLink> replaces the network by a dot product or a bilinear form and adds local windows; the dot-product
+form became the attention of the transformer.
+
+**Pointing at the input.** When outputs are positions of the input, or must reproduce input words outside the
+vocabulary, the attention weights themselves can be the output distribution.
+<NoteLink to="pointer-networks-and-copying">Pointer networks and copying</NoteLink> covers the pointer network and the
+pointer-generator, which mixes copying and generating through a learned gate.
+
+**Summing over alignments.** When the output is monotone in the input, as in speech and handwriting, a frame-level model
+can be trained without a decoder. <NoteLink to="connectionist-temporal-classification">Connectionist temporal
+classification</NoteLink> adds a blank symbol and sums the probability of every frame-level path that collapses to the
+target, with the forward algorithm of a hidden Markov model.
 
 ## How the notes fit together
 
+Start with <NoteLink to="sequence-to-sequence">the sequence-to-sequence model</NoteLink>, which fixes the notation of
+encoder states, decoder states and the <NoteLink to="autoregressive-generative-models">chain-rule
+factorisation</NoteLink>. Teacher forcing and exposure bias follows from its training section and applies to every
+autoregressive decoder in the chapter and beyond it.
+
+Bahdanau attention comes next and is required by the two notes after it: Luong attention changes how the alignment
+scores are computed, and pointer networks change what the alignment weights are used for. Connectionist temporal
+classification stands apart from the encoder-decoder line. It needs only a recurrent network and the forward algorithm
+of a <NoteLink to="hidden-markov-model">hidden Markov model</NoteLink>, and it is the frame-synchronous alternative to
+an attention decoder for monotone tasks.
+
 ## Prerequisites and next steps
+
+The chapter assumes <NoteLink to="recurrent-neural-network">recurrent neural networks</NoteLink>, trained by
+<NoteLink to="backpropagation-through-time">backpropagation through time</NoteLink>, and their gated forms, the
+<NoteLink to="long-short-term-memory">LSTM</NoteLink> and the <NoteLink to="gated-recurrent-unit">GRU</NoteLink>.
+Softmax and cross-entropy are used throughout.
+
+The transformer keeps the encoder-decoder structure and replaces recurrence by attention.
+<NoteLink to="encoder-decoder-transformers">Encoder-decoder transformers</NoteLink> and
+<NoteLink to="encoder-decoder-cross-attention">cross-attention</NoteLink> are the direct successors of the attention
+models here, and <NoteLink to="autoregressive-transformer-language-model">decoder-only language models</NoteLink>
+inherit teacher forcing and its exposure bias. The applications are in Part VII:
+<NoteLink to="machine-translation">machine translation</NoteLink>, <NoteLink to="summarisation">summarisation</NoteLink>
+and speech, where <NoteLink to="speech-transcripts-and-alignment">transcripts and alignment</NoteLink> use CTC for
+forced alignment. Textbook treatments are in Goodfellow, Bengio and Courville <Cite id="goodfellow2016" /> and Jurafsky
+and Martin <Cite id="jurafsky2025" />.

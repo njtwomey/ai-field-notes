@@ -100,8 +100,8 @@ Libraries such as TorchMetrics expose both the original computation and the Sacr
 - **No credit for synonyms or morphology.** "sat" and "sits" count as a miss. Character-level metrics such as
   <NoteLink to="chrf">chrF</NoteLink> and embedding-based ones such as <NoteLink to="bertscore">BERTScore</NoteLink>
   address this.
-- **Sentence-level scores are noisy.** Differences of a point or two on small test sets are often not significant;
-  <NoteLink to="bootstrap">bootstrap</NoteLink> resampling of the test set gives a
-  <NoteLink to="confidence-intervals">confidence interval</NoteLink>.
+- **Sentence-level scores are noisy.** Differences of a point or two on small <NoteLink to="test-sets">test
+  sets</NoteLink> are often not significant; <NoteLink to="bootstrap">bootstrap</NoteLink> resampling of the test set
+  gives a <NoteLink to="confidence-intervals">confidence interval</NoteLink>.
 - **Scores are not comparable across preprocessing.** Report the SacreBLEU signature, or at least the tokenisation and
   casing.

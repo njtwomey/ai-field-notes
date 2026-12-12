@@ -5,39 +5,70 @@ summary: 'Probabilistic latent semantic analysis models each word occurrence in 
 tags: [topic-models, unsupervised, latent-variable-models, nlp, expectation-maximisation, worked-example]
 aliases: [PLSA, pLSA, PLSI, probabilistic latent semantic indexing, aspect model, tempered EM]
 requires: [expectation-maximisation, categorical-distribution]
-related: [latent-semantic-analysis, kullback-leibler-divergence]
-references: [hofmann1999, hofmann1999b, hofmann2001, gaussier2005, blei2003]
+related: [latent-semantic-analysis, kullback-leibler-divergence, non-negative-matrix-factorisation, latent-dirichlet-allocation, multinomial-distribution]
+references: [hofmann1999, hofmann1999b, hofmann2001, gaussier2005, ding2008, lee2001, blei2003, girolami2003]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-11
 ---
 
+import { PlsaEm } from './PlsaEm'
+
 <Definition>
-**Probabilistic latent semantic analysis** (PLSA), or the **aspect model**, describes a corpus by the counts $n(d, w)$
-of word $w$ in document $d$ <Cite id="hofmann1999" />. Each word occurrence has an unobserved topic
-$z \in \set{1, \dots, K}$, and given the topic, the word is independent of the document:
+**Probabilistic latent semantic analysis** (<Gloss name="plsa" />), or the **aspect model**, describes a corpus of $D$
+documents over a vocabulary of $V$ words by the counts $n(d, w) \ge 0$ of word $w$ in document $d$
+<Cite id="hofmann1999" />. Each word occurrence has an unobserved topic $z \in \set{1, \dots, K}$, and given the topic,
+the word is independent of the document:
 
 $$
 P(w \mid d) = \sum_{z=1}^K P(z \mid d)\,P(w \mid z).
 $$
 
-The parameters are the topic–word distributions $P(w \mid z)$ and one topic mixture $P(z \mid d)$ per training
-document. They maximise the log-likelihood $\ell = \sum_{d,w} n(d, w)\log P(w \mid d)$.
+The parameters are $K$ topic–word distributions $P(w \mid z)$ over the $V$ words and one topic mixture $P(z \mid d)$
+over the $K$ topics per training document. They maximise the log-likelihood
+$\ell = \sum_{d,w} n(d, w)\log P(w \mid d)$.
 </Definition>
 
 ## From LSA to a probabilistic model
 
 <NoteLink to="latent-semantic-analysis">Latent semantic analysis</NoteLink> factorises the term–document matrix with a
-<NoteLink to="singular-value-decomposition">truncated SVD</NoteLink>. The factors can be negative and have no
-probabilistic meaning. PLSA keeps the idea of a low-rank factorisation but makes each factor a probability distribution.
-In matrix form, the $D \times V$ matrix of $P(w \mid d)$ is the product of a $D \times K$ matrix of topic mixtures and a
-$K \times V$ matrix of topics, both with non-negative rows that sum to 1. The fitting criterion is the likelihood of the
-observed counts, a <Gloss name="kl">KL divergence</Gloss> between the empirical word distributions and the model, rather
-than squared error.
+<NoteLink to="singular-value-decomposition">truncated SVD</NoteLink>. Its factors can be negative and have no
+probabilistic meaning, and its squared-error criterion treats counts as Gaussian. PLSA keeps the idea of a low-rank
+factorisation and makes each factor a probability distribution. In matrix form, the $D \times V$ matrix of
+$P(w \mid d)$ is the product of a $D \times K$ matrix of topic mixtures and a $K \times V$ matrix of topics, both with
+non-negative rows that sum to 1.
+
+The model generates one word occurrence of document $d$ in two steps: draw a topic $z$ from the
+<NoteLink to="categorical-distribution">categorical distribution</NoteLink> $P(z \mid d)$, then draw a word from
+$P(w \mid z)$. A **topic** is a distribution over the vocabulary, such as one that puts most of its mass on "car",
+"engine", "wheel" and "road". A document about car insurance mixes that topic with a money topic. Hofmann also wrote the
+model symmetrically, $P(d, w) = \sum_z P(z)\,P(d \mid z)\,P(w \mid z)$, which has the same maximum-likelihood topics.
+
+## The objective is a KL divergence
+
+Write $n(d) = \sum_w n(d, w)$ for the length of document $d$ and $\hat P(w \mid d) = n(d, w)/n(d)$ for its empirical
+word distribution. The log-likelihood splits by document:
+
+$$
+\begin{aligned}
+\ell &= \sum_d n(d)\sum_w \hat P(w \mid d)\log P(w \mid d) \\
+&= -\sum_d n(d)\,\mathrm{KL}\big(\hat P(\cdot \mid d) \,\big\|\, P(\cdot \mid d)\big) + c,
+\end{aligned}
+$$
+
+where $c = \sum_d n(d)\sum_w \hat P(w \mid d)\log\hat P(w \mid d)$ does not depend on the parameters. Maximising the
+likelihood therefore minimises the <NoteLink to="kullback-leibler-divergence">KL divergence</NoteLink> from each
+document's empirical word distribution to the model's, weighted by document length.
+
+Geometrically, each $P(\cdot \mid d)$ is a point in the probability simplex over $V$ words, and the model restricts it
+to the convex hull of the $K$ topic points. Fitting PLSA places $K$ topic points so that every document's empirical
+distribution is close, in KL divergence, to some mixture of them. The maximum is $\ell = c$, reached when every
+empirical distribution lies inside the hull, for example when $K \ge D$ and each document has its own topic.
 
 ## EM derivation
 
-Treat the topic of each occurrence as missing data. The **E-step** computes its posterior by
-<NoteLink to="bayes-theorem">Bayes' theorem</NoteLink>:
+The topic of each occurrence is missing data, so the fit uses
+<NoteLink to="expectation-maximisation">expectation–maximisation</NoteLink>. The **E-step** computes the posterior of
+the topic of an occurrence of $w$ in $d$ by <NoteLink to="bayes-theorem">Bayes' theorem</NoteLink>:
 
 $$
 P(z \mid d, w) = \frac{P(z \mid d)\,P(w \mid z)}{\sum_{z'}P(z' \mid d)\,P(w \mid z')}.
@@ -49,60 +80,145 @@ $$
 Q = \sum_{d,w} n(d, w)\sum_z P(z \mid d, w)\LB\log P(z \mid d) + \log P(w \mid z)\RB
 $$
 
-subject to $\sum_w P(w \mid z) = 1$ for each $z$ and $\sum_z P(z \mid d) = 1$ for each $d$. The two sets of parameters
-separate. For $P(w \mid z)$, the Lagrangian $\sum_{d,w} n(d, w)P(z \mid d, w)\log P(w \mid z) - \lambda_z(\sum_w P(w
-\mid z) - 1)$ is stationary where $P(w \mid z) = \sum_d n(d, w)P(z \mid d, w)/\lambda_z$. The constraint fixes
-$\lambda_z$ as the sum over $w$ of the numerator. The same argument applies to $P(z \mid d)$:
+subject to $\sum_w P(w \mid z) = 1$ for each $z$ and $\sum_z P(z \mid d) = 1$ for each $d$, with the posteriors held
+fixed. The two sets of parameters appear in separate terms. For $P(w \mid z)$, the
+<NoteLink to="lagrange-multipliers">Lagrangian</NoteLink>
+$\sum_{d,w} n(d, w)P(z \mid d, w)\log P(w \mid z) - \lambda_z\big(\sum_w P(w \mid z) - 1\big)$ is stationary where
+$P(w \mid z) = \sum_d n(d, w)P(z \mid d, w)/\lambda_z$. The constraint fixes $\lambda_z$ as the sum of the numerator
+over $w$. The same argument applies to $P(z \mid d)$:
 
 $$
-P(w \mid z) = \frac{\sum_d n(d, w)\,P(z \mid d, w)}{\sum_{d,w'} n(d, w')\,P(z \mid d, w')}, \qquad
-P(z \mid d) = \frac{\sum_w n(d, w)\,P(z \mid d, w)}{n(d)},
+\begin{aligned}
+P(w \mid z) &= \frac{\sum_d n(d, w)\,P(z \mid d, w)}{\sum_{d,w'} n(d, w')\,P(z \mid d, w')}, \\
+P(z \mid d) &= \frac{\sum_w n(d, w)\,P(z \mid d, w)}{n(d)}.
+\end{aligned}
 $$
 
-with $n(d) = \sum_w n(d, w)$ the length of document $d$. Each is an expected count, normalised. As with any
-<NoteLink to="expectation-maximisation">EM algorithm</NoteLink>, the likelihood never decreases, and the result depends
-on the initialisation.
-
-## Relation to non-negative matrix factorisation and latent Dirichlet allocation
-
-- **NMF.** PLSA's likelihood is, up to constants, the generalised KL divergence between the count matrix and a
-  non-negative product $\Wmat\Hmat$. Gaussier and Goutte showed that
-  <NoteLink to="non-negative-matrix-factorisation">non-negative matrix factorisation</NoteLink> with the KL divergence
-  and PLSA optimise the same objective, and that NMF's multiplicative updates, suitably normalised, are PLSA's EM
-  updates <Cite id="gaussier2005" />.
-- **LDA.** <NoteLink to="latent-dirichlet-allocation">Latent Dirichlet allocation</NoteLink> puts a Dirichlet prior on
-  each document's mixture and on each topic <Cite id="blei2003" />. PLSA's mixtures are free parameters, one set per
-  training document. Their number grows linearly with the corpus, which invites overfitting, and the model defines no
-  probability for a new document. LDA is a full generative model of documents and handles new ones by inference.
-
-## Tempered EM and new documents
-
-Hofmann reduced overfitting with **tempered EM**: the E-step posterior is raised to a power $0 < \tau \le 1$ and
-renormalised, which flattens it. $\tau$ is lowered until the likelihood of held-out data stops improving
-<Cite id="hofmann2001" />.
-
-To place a new document, **folding in** runs EM on that document alone, updating only its mixture $P(z \mid d)$ and
-keeping the topics fixed.
+The numerator of the first is the **expected count** of word $w$ produced by topic $z$; that of the second is the
+expected number of words of document $d$ produced by topic $z$. Each update normalises an expected count. As with any
+EM algorithm, the likelihood never decreases, and the result depends on the initialisation. One iteration costs
+$O(K \cdot \text{nnz})$, where nnz is the number of non-zero counts, because only pairs $(d, w)$ with $n(d, w) > 0$
+enter the sums.
 
 ## Worked example
 
 Two documents over three words, with counts $n(d_1, \cdot) = (2, 1, 0)$ and $n(d_2, \cdot) = (0, 1, 2)$, and $K = 2$.
 Start from $P(w \mid z_1) = (0.5, 0.3, 0.2)$, $P(w \mid z_2) = (0.2, 0.3, 0.5)$ and $P(z \mid d) = (0.5, 0.5)$ for
-both documents. The initial log-likelihood is $-6.607$.
+both documents. Then $P(w \mid d) = (0.35, 0.3, 0.35)$ for both documents, and the initial log-likelihood is
+$\ell = 2\log 0.35 + \log 0.3$ for each document, $-6.607$ in total.
 
-- **E-step.** For word 1 in either document, $P(z_1 \mid d, w_1) = \frac{0.5 \times 0.5}{0.5 \times 0.5 + 0.5 \times
-  0.2} = 0.714$. For word 2 it is $0.5$, and for word 3 it is $0.286$.
-- **M-step, topics.** The expected count of word 1 from topic 1 is $2 \times 0.714 = 1.429$; of word 2,
-  $1 \times 0.5 + 1 \times 0.5 = 1$; of word 3, $2 \times 0.286 = 0.571$. Normalising by their sum, 3, gives
-  $P(w \mid z_1) = (0.476, 0.333, 0.190)$. By symmetry $P(w \mid z_2) = (0.190, 0.333, 0.476)$.
-- **M-step, mixtures.** For $d_1$, the expected number of words from topic 1 is $2 \times 0.714 + 1 \times 0.5 =
-  1.929$ out of 3, so $P(z_1 \mid d_1) = 0.643$. By symmetry $P(z_1 \mid d_2) = 0.357$.
-- The log-likelihood rises to $-6.130$.
+1. **E-step.** The two documents have the same mixture, so the posterior depends only on the word. For word 1,
+   $P(z_1 \mid d, w_1) = \frac{0.5 \times 0.5}{0.5 \times 0.5 + 0.5 \times 0.2} = 0.714$. For word 2 it is
+   $\frac{0.15}{0.15 + 0.15} = 0.5$, and for word 3 it is $\frac{0.1}{0.1 + 0.25} = 0.286$.
+2. **M-step, topics.** The expected count of word 1 from topic 1 is $2 \times 0.714 = 1.429$, all from $d_1$. That of
+   word 2 is $1 \times 0.5 + 1 \times 0.5 = 1$, and that of word 3 is $2 \times 0.286 = 0.571$, all from $d_2$.
+   Normalising by their sum, 3, gives $P(w \mid z_1) = (0.476, 0.333, 0.190)$. By symmetry
+   $P(w \mid z_2) = (0.190, 0.333, 0.476)$.
+3. **M-step, mixtures.** For $d_1$, the expected number of words from topic 1 is
+   $2 \times 0.714 + 1 \times 0.5 = 1.929$ out of 3, so $P(z_1 \mid d_1) = 0.643$. By symmetry
+   $P(z_1 \mid d_2) = 0.357$.
+4. **Likelihood.** Mixing the new topics with the weights $0.643$ and $0.357$ gives
+   $P(w \mid d_1) = (0.374, 0.333, 0.293)$, and $\ell$ rises to $-6.130$.
+
+Further iterations give $\ell = -5.449$, then $-4.580$, and the fit converges within about 20 iterations to
+$P(w \mid z_1) = (2/3, 1/3, 0)$, $P(w \mid z_2) = (0, 1/3, 2/3)$, $P(z_1 \mid d_1) = 1$ and $P(z_2 \mid d_2) = 1$. Each
+document has taken a topic of its own, and each topic equals that document's empirical word distribution. The final
+$\ell = 2(2\log\tfrac{2}{3} + \log\tfrac{1}{3}) = -3.819$ is the largest value any model can reach on these counts, the
+constant $c$ of the KL form. The fitted model gives word 3 probability 0 in $d_1$: a further occurrence of word 3 in
+$d_1$ would have log-likelihood $-\infty$. With as many topics as documents, PLSA memorises the training counts.
+
+<PlsaEm />
+
+## Relation to non-negative matrix factorisation
+
+<NoteLink to="non-negative-matrix-factorisation">Non-negative matrix factorisation</NoteLink> (<Gloss name="nmf" />)
+approximates the $D \times V$ count matrix $\Nmat$, with entries $n(d, w)$, by a product $\Wmat\Hmat$ of non-negative
+factors $\Wmat \in \reals^{D \times K}$ and $\Hmat \in \reals^{K \times V}$. With the generalised KL divergence
+
+$$
+D(\Nmat \,\|\, \Wmat\Hmat) = \sum_{d,w}\LB n(d, w)\log\frac{n(d, w)}{(\Wmat\Hmat)_{dw}} - n(d, w) + (\Wmat\Hmat)_{dw}\RB
+$$
+
+as the loss, NMF and PLSA optimise the same objective <Cite id="gaussier2005" />. Set
+$W_{dz} = n(d)P(z \mid d)$ and $H_{zw} = P(w \mid z)$. Then $(\Wmat\Hmat)_{dw} = n(d)P(w \mid d)$, each row of
+$\Wmat\Hmat$ sums to $n(d)$, and $D(\Nmat \,\|\, \Wmat\Hmat) = c' - \ell$ for a constant $c'$. Conversely, any
+non-negative $\Wmat\Hmat$ can be rescaled into this form.
+
+Lee and Seung's multiplicative updates for the KL loss <Cite id="lee2001" />, applied to both factors from the same
+current values, are PLSA's EM updates. The update of $\Wmat$ gives $n(d)$ times the EM mixture exactly; the update
+of $\Hmat$ gives the EM topics up to a rescaling of each row. In the worked example, $\Wmat$ starts at $1.5$ in every
+entry, and its first update makes the row of $d_1$ equal to $(1.929, 1.071) = 3 \times (0.643, 0.357)$.
+
+The usual NMF implementation updates $\Wmat$ first and then updates $\Hmat$ from the new $\Wmat$, so its iterates
+differ from EM's, while its fixed points are the same. Ding, Li and Peng showed in experiments that the two algorithms
+reach different local optima from the same start, although they share the objective, and they alternated the two so
+that each escapes the other's local optima <Cite id="ding2008" />. The figure above runs both from one start: the
+curves differ early and meet.
+
+<Derivation title="The multiplicative updates are the EM updates">
+The KL multiplicative update of $\Wmat$ is
+$W_{dz} \leftarrow W_{dz}\sum_w H_{zw}\,n(d, w)/(\Wmat\Hmat)_{dw} \big/ \sum_w H_{zw}$. Substitute
+$W_{dz} = n(d)P(z \mid d)$, $H_{zw} = P(w \mid z)$, which gives $\sum_w H_{zw} = 1$ and
+$(\Wmat\Hmat)_{dw} = n(d)P(w \mid d)$:
+
+$$
+W_{dz} \leftarrow \sum_w n(d, w)\,\frac{P(z \mid d)\,P(w \mid z)}{P(w \mid d)}
+= \sum_w n(d, w)\,P(z \mid d, w),
+$$
+
+which is $n(d)$ times the EM update of $P(z \mid d)$. The update of $\Hmat$ is
+$H_{zw} \leftarrow H_{zw}\sum_d W_{dz}\,n(d, w)/(\Wmat\Hmat)_{dw} \big/ \sum_d W_{dz}$. The same substitution turns
+the numerator into $\sum_d n(d, w)P(z \mid d, w)$, the EM expected count, and the denominator into
+$\sum_d n(d)P(z \mid d)$, which does not depend on $w$. Normalising each row of the new $\Hmat$ to sum to 1 gives the
+EM update of $P(w \mid z)$.
+</Derivation>
+
+## Relation to latent Dirichlet allocation
+
+<NoteLink to="latent-dirichlet-allocation">Latent Dirichlet allocation</NoteLink>
+(<Gloss name="latent-dirichlet-allocation" />) puts a Dirichlet prior on each document's mixture and on each topic
+<Cite id="blei2003" />. PLSA's mixtures are free parameters, one vector per training document. The model has
+$K(V - 1) + D(K - 1)$ free parameters, a number that grows linearly with the corpus, which invites overfitting. PLSA
+also defines no probability for a document outside the training set, because such a document has no mixture parameter.
+LDA treats the mixture as a <NoteLink to="random-variable">random variable</NoteLink> drawn from the prior, so it is a
+full generative model of documents and handles new ones by posterior inference. Girolami and Kabán showed that PLSA is
+the <Gloss name="map-estimate">maximum a posteriori</Gloss> estimate of LDA's model under uniform Dirichlet priors
+<Cite id="girolami2003" />.
+
+## Overfitting, tempered EM and new documents
+
+The figure's corpus shows the overfitting directly. With $K = 6$ topics for data drawn from three, the model has
+$6 \times 11 + 40 \times 5 = 266$ parameters for 1600 training words. The training log-likelihood per word rises from
+$-2.60$ to $-2.16$ over 150 iterations. The held-out log-likelihood peaks at $-2.27$ after 20 iterations and falls to
+$-2.35$, as the topics specialise to the training words of individual documents and push the probability of other
+words towards 0.
+
+Hofmann reduced overfitting with **tempered EM** <Cite id="hofmann2001" />. The E-step posterior is raised to a power
+$\tau \in (0, 1]$ and renormalised, $P_\tau(z \mid d, w) \propto \LB P(z \mid d)\,P(w \mid z)\RB^\tau$, which flattens
+it and slows the specialisation. Hofmann lowered $\tau$ in steps for as long as the likelihood of held-out data kept
+improving. In the figure, $\tau = 0.8$ with $K = 6$ keeps the held-out log-likelihood at $-2.26$ through 150
+iterations, against $-2.23$ for the true model.
+
+To place a new document, **folding in** runs EM on that document alone. It updates only the document's mixture
+$P(z \mid d)$ and keeps the topics fixed. Folding in fits the mixture by maximum likelihood on the new document's own
+words, so it is not a prediction from the model, and it overfits short documents in the same way.
+
+## Practice
+
+PLSA itself is rarely fitted today. LDA, with its priors and inference for new documents, and
+<NoteLink to="neural-topic-models">neural topic models</NoteLink> replaced it for topic discovery. The same computation
+lives on as KL-divergence NMF, a standard option of NMF implementations, used for topic extraction from counts and for
+spectrogram decomposition in audio. PLSA's EM iteration is also a small, complete example of EM for a mixture whose
+components are shared across groups.
 
 ## Pitfalls
 
-- **Overfitting.** The number of parameters, $K(V - 1) + D(K - 1)$, grows with the corpus. Use tempered EM, held-out
-  data, or LDA.
-- **Local maxima.** Different initialisations give different topics. Run several and keep the best likelihood.
-- **No generative model for new documents.** Folding in is a heuristic step that fits a new document's mixture by
-  maximum likelihood.
+- **Overfitting.** The number of mixture parameters grows with the corpus. Use held-out words to stop EM, tempered EM,
+  or LDA.
+- **Zero probabilities.** EM drives $P(w \mid z)$ to 0 for words a topic never explains in training, and the
+  probability of a held-out word can then be 0. Smooth the topics, or evaluate with a prior as LDA does.
+- **Local maxima.** Different initialisations give different topics. Run several and keep the best likelihood, or
+  initialise from a deterministic factorisation such as non-negative double singular value decomposition (NNDSVD).
+- **Topic labels.** Topics are identified only up to permutation. Comparing fits needs a matching, as in the figure.
+- **No generative model for new documents.** Folding in is a separate maximum-likelihood fit for each new document, not
+  an inference under the trained model.

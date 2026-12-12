@@ -1,158 +1,139 @@
-import { useMemo } from 'react'
-import {
-  Curve,
-  Figure,
-  formatNumber,
-  int,
-  Plot,
-  Points,
-  Readout,
-  slider,
-  useAxis,
-  useFigureState,
-  type AxisModel,
-} from 'aifn-render'
-import {
-  evaluate,
-  makeBasis,
-  penalise,
-  smooth,
-  type Smoother,
-} from '../../regression/nonlinear-regression/_shared/splines'
-import { linspace, toFlat } from 'aifn-compute/foundation/tensor'
-import { normal, stream } from 'aifn-compute/foundation/random'
-import { normalCdf } from 'aifn-compute/numerics/special'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { linspace, toFlat } from 'omai-engine/tensor'
+import { TRUE_EFFECTS, backfitTrace, simulateTwoTerm, termEffect } from './additive-backfit'
 
 const mean = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0) / xs.length
 
 const N = 200
 const NOISE = 0.4
+const K = 12
 const MAX_SWEEPS = 30
-const KNOTS = Array.from({ length: 10 }, (_, i) => (i + 1) / 11)
 const GRID = toFlat(linspace(0, 1, 101))
-const TRUE: [(x: number) => number, (x: number) => number] = [
-  (x) => Math.sin(2 * Math.PI * x),
-  (x) => 4 * (x - 0.5) ** 2,
-]
-
-type Sweep = { coef: [number[], number[]]; shift: [number, number]; change: number }
-
-/** Backfitting for y = α + f₁(x₁) + f₂(x₂) + ε with one penalised spline smoother per term. Records every sweep. */
-function backfit(y: number[], S: [Smoother, Smoother]): Sweep[] {
-  const alpha = mean(y)
-  const f: [number[], number[]] = [Array(N).fill(0), Array(N).fill(0)]
-  const coef: [number[], number[]] = [[], []]
-  const shift: [number, number] = [0, 0]
-  const sweeps: Sweep[] = []
-  for (let s = 0; s < MAX_SWEEPS; s++) {
-    let change = 0
-    for (const j of [0, 1] as const) {
-      const other = f[1 - j]
-      const partial = y.map((yi, i) => yi - alpha - other[i])
-      const fit = smooth(S[j], partial)
-      // Centre each smooth to mean zero over the data so that the intercept is identifiable.
-      const m = mean(fit.fitted)
-      const next = fit.fitted.map((v) => v - m)
-      change += next.reduce((acc, v, i) => acc + (v - f[j][i]) ** 2, 0)
-      f[j] = next
-      coef[j] = fit.coef
-      shift[j] = m
-    }
-    sweeps.push({ coef: [[...coef[0]], [...coef[1]]], shift: [shift[0], shift[1]], change: Math.sqrt(change / N) })
-  }
-  return sweeps
-}
+const GRID_ROWS = GRID.map((g) => [g, g])
 
 export function AdditiveFit({ initialRho = 0 }: { initialRho?: number }) {
-  const state = useFigureState({
-    rho: slider(0, 0.95, initialRho, { step: 0.05, label: 'input correlation ρ' }),
-    logLambda: slider(-8, 0, -3, { step: 0.1, label: 'log₁₀ λ', format: (v) => v.toFixed(1) }),
-    sweep: slider(1, MAX_SWEEPS, MAX_SWEEPS, { step: 1, label: 'sweeps' }),
-    seed: int(2, { ge: 0, label: 'seed' }),
-  })
-  const { rho, logLambda, sweep, seed } = state
+  const { values, set } = useParams({ rho: initialRho, logLambda: -3, sweep: MAX_SWEEPS, seed: 2 })
+  const { rho, logLambda, sweep, seed } = values
+  const tk = useTokens()
 
-  const data = useMemo(() => {
-    const r = stream(seed)
-    const z = Array.from({ length: N }, () => [normal(r), normal(r)])
-    // Correlated latent normals mapped to [0, 1]: ρ controls how far x₂ is predictable from x₁ (concurvity).
-    const x1 = z.map(([a]) => normalCdf(a))
-    const x2 = z.map(([a, b]) => normalCdf(rho * a + Math.sqrt(1 - rho * rho) * b))
-    const eps = Array.from({ length: N }, () => normal(r))
-    const y = x1.map((a, i) => 1 + TRUE[0](a) + TRUE[1](x2[i]) + NOISE * eps[i])
-    return { x: [x1, x2] as [number[], number[]], y }
-  }, [rho, seed])
+  const data = useMemo(() => simulateTwoTerm(seed, rho, N, NOISE), [rho, seed])
+  const trace = useMemo(() => backfitTrace(data.x, data.y, K, 10 ** logLambda, MAX_SWEEPS), [data, logLambda])
+  const gridX = useMemo(() => trace.rowsAt(GRID_ROWS), [trace])
+  const current = trace.cycles[Math.min(Math.max(sweep, 1), MAX_SWEEPS) - 1]
+  const alpha = current.beta[0]
 
-  const bases = useMemo(() => data.x.map((x) => makeBasis(x, KNOTS, 0, 1)), [data])
-  const S = useMemo(() => bases.map((b) => penalise(b, 10 ** logLambda)) as [Smoother, Smoother], [bases, logLambda])
-  const sweeps = useMemo(() => backfit(data.y, S), [data, S])
-  const k = Math.min(sweep, MAX_SWEEPS) - 1
-  const current = sweeps[k]
-  const converged = sweeps.findIndex((s) => s.change < 1e-4) + 1
-  const alpha = mean(data.y)
-
-  const fitted = (j: 0 | 1, xs: number[]) => evaluate(S[j], current.coef[j], xs).map((v) => v - current.shift[j])
-  const fAtData: [number[], number[]] = [fitted(0, data.x[0]), fitted(1, data.x[1])]
+  const fAtData = useMemo(
+    () => trace.columns.map((cols) => termEffect(trace.X, trace.p, cols, current.beta)),
+    [trace, current],
+  )
+  const fOnGrid = useMemo(
+    () => trace.columns.map((cols) => termEffect(gridX, trace.p, cols, current.beta)),
+    [trace, gridX, current],
+  )
   const r2 = (() => {
-    const pred = data.y.map((_, i) => alpha + fAtData[0][i] + fAtData[1][i])
-    const rss = data.y.reduce((s, y, i) => s + (y - pred[i]) ** 2, 0)
-    const tss = data.y.reduce((s, y) => s + (y - alpha) ** 2, 0)
+    const ybar = mean(data.y)
+    const rss = data.y.reduce((s, y, i) => s + (y - alpha - fAtData[0][i] - fAtData[1][i]) ** 2, 0)
+    const tss = data.y.reduce((s, y) => s + (y - ybar) ** 2, 0)
     return 1 - rss / tss
   })()
-  const xCorr = (() => {
-    const [a, b] = data.x
-    const ma = mean(a)
-    const mb = mean(b)
-    const sab = a.reduce((s, v, i) => s + (v - ma) * (b[i] - mb), 0)
-    const saa = a.reduce((s, v) => s + (v - ma) ** 2, 0)
-    const sbb = b.reduce((s, v) => s + (v - mb) ** 2, 0)
-    return sab / Math.sqrt(saa * sbb)
-  })()
+  const gap = Math.max(...current.beta.map((b, i) => Math.abs(b - trace.joint[i])))
 
-  const axes: [AxisModel, AxisModel][] = [
-    [useAxis({ label: 'x₁', range: [0, 1] }), useAxis({ label: 'f₁(x₁)', range: [-2.5, 2.5] })],
-    [useAxis({ label: 'x₂', range: [0, 1] }), useAxis({ label: 'f₂(x₂)', range: [-2.5, 2.5] })],
-  ]
-  const panel = (j: 0 | 1) => {
-    const other = fAtData[1 - j]
-    const partial = data.y.map((y, i) => y - alpha - other[i])
-    const trueMean = mean(data.x[j].map(TRUE[j]))
-    return (
-      <Plot x={axes[j][0]} y={axes[j][1]} height={260}>
-        <Points name="partial residuals" x={data.x[j]} y={partial} muted />
-        <Curve name="true effect" x={GRID} y={GRID.map((g) => TRUE[j](g) - trueMean)} slot={2} dashed />
-        <Curve name={`f${j === 0 ? '₁' : '₂'}`} x={GRID} y={fitted(j, GRID)} slot={1} />
-      </Plot>
-    )
-  }
+  const panel = useCallback(
+    (j: 0 | 1) => (fig: Figure) => {
+      const xj = j === 0 ? data.x1 : data.x2
+      const other = fAtData[1 - j]
+      const partial = data.y.map((y, i) => y - alpha - other[i])
+      const trueMean = mean(xj.map(TRUE_EFFECTS[j]))
+      const sub = j === 0 ? '₁' : '₂'
+      return cartesian(
+        [
+          points([{ name: 'partial residuals', x: xj, y: partial, colour: tk.muted }]),
+          lines([
+            {
+              name: 'true effect',
+              x: GRID,
+              y: GRID.map((g) => TRUE_EFFECTS[j](g) - trueMean),
+              colour: tk.tab2,
+              dash: 'dashed',
+            },
+            { name: `f${sub}`, x: GRID, y: fOnGrid[j], colour: tk.tab1 },
+          ]),
+        ],
+        { figure: fig, x: { label: `x${sub}`, limits: [0, 1] }, y: { label: `f${sub}(x${sub})`, limits: [-2.5, 2.5] } },
+      )
+    },
+    [fAtData, fOnGrid, data, alpha, tk],
+  )
+  const build0 = useMemo(() => panel(0), [panel])
+  const build1 = useMemo(() => panel(1), [panel])
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Backfitting an additive model"
       caption={
         <>
-          Two hundred points from y = 1 + sin(2πx₁) + 4(x₂ − ½)² + noise. Each panel shows one fitted smooth, centred to
-          mean zero, over its partial residuals: y minus the intercept and the other smooth. The sweep slider shows the
-          fit after that many backfitting cycles. With independent inputs the first sweep is already close; as the
+          Two hundred points from y = 1 + sin(2πx₁) + 4(x₂ − ½)² + noise, fitted with one cubic regression spline of
+          dimension 12 per input at a fixed λ. Each panel shows one fitted smooth, centred to mean zero over the data,
+          over its partial residuals: y minus the intercept and the other smooth. The sweep field shows the fit after
+          that many backfitting cycles, and the gap readout is the largest difference from the coefficients of the joint
+          penalised fit, which backfitting converges to. With independent inputs a few sweeps suffice; as the
           correlation ρ between the inputs grows (concurvity), backfitting needs more sweeps and the two smooths trade
           signal between them.
         </>
       }
-      state={state}
-      readouts={
+      controls={
         <>
-          <Readout label="corr(x₁, x₂)" value={formatNumber(xCorr)} />
-          <Readout label="edf f₁, f₂" value={`${formatNumber(S[0].edf)}, ${formatNumber(S[1].edf)}`} />
-          <Readout label="change in this sweep" value={formatNumber(current.change)} />
-          <Readout label="sweeps to converge" value={converged > 0 ? String(converged) : `> ${MAX_SWEEPS}`} />
-          <Readout label="R²" value={formatNumber(r2)} />
+          <NumberField
+            label="input correlation ρ"
+            value={rho}
+            onChange={(v) => set({ rho: v })}
+            min={0}
+            max={0.95}
+            step={0.05}
+          />
+          <NumberField
+            label="log₁₀ λ"
+            value={logLambda}
+            onChange={(v) => set({ logLambda: v })}
+            min={-6}
+            max={2}
+            step={0.1}
+            format={(v) => v.toFixed(1)}
+          />
+          <NumberField
+            label="sweeps"
+            value={sweep}
+            onChange={(v) => set({ sweep: v })}
+            min={1}
+            max={MAX_SWEEPS}
+            step={1}
+            integer
+          />
+          <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={0} integer />
         </>
       }
+      readouts={[
+        { label: 'corr(x₁, x₂)', value: formatNumber(data.corr) },
+        { label: 'edf f₁, f₂', value: `${formatNumber(trace.edfTerms[0])}, ${formatNumber(trace.edfTerms[1])}` },
+        { label: 'largest change of η in this sweep', value: formatNumber(current.change) },
+        {
+          label: 'sweeps to converge',
+          value: trace.convergedAt > 0 ? String(trace.convergedAt) : `> ${MAX_SWEEPS}`,
+        },
+        { label: 'gap to joint fit', value: gap.toExponential(1) },
+        { label: 'R²', value: formatNumber(r2) },
+      ]}
     >
       <div className="grid gap-2 md:grid-cols-2">
-        {panel(0)}
-        {panel(1)}
+        <ResponsiveChart className="min-w-0" aspect={360 / 260} build={build0} />
+        <ResponsiveChart className="min-w-0" aspect={360 / 260} build={build1} />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

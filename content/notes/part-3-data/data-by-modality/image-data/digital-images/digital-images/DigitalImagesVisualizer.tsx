@@ -1,34 +1,37 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo, type ReactNode } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+
+type Mode = 'gamma_transfer' | 'jpeg_compression' | 'bitdepth_levels'
+
+const MODES: { value: Mode; label: string }[] = [
+  {
+    value: 'gamma_transfer',
+    label: 'Color Management: Physical Linear Flux vs sRGB Gamma Transfer (Gonzalez 2018)',
+  },
+  {
+    value: 'jpeg_compression',
+    label: 'Lossy Compression: JPEG Quality Q vs Compression Ratio & Artifacts (Wallace 1991)',
+  },
+  { value: 'bitdepth_levels', label: 'Quantization: Bit Depth B vs Gradient False Contouring Levels' },
+]
+
+/** A readout label led by a coloured dot (the mark aifn's Readout drew for its colour). */
+function dotted(label: ReactNode, colour: string): ReactNode {
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ background: colour }} />
+      {label}
+    </span>
+  )
+}
 
 export function DigitalImagesVisualizer() {
-  const state = useFigureState({
-    visualizerMode: choice<'gamma_transfer' | 'jpeg_compression' | 'bitdepth_levels'>(
-      [
-        {
-          value: 'gamma_transfer',
-          label: 'Color Management: Physical Linear Flux vs sRGB Gamma Transfer (Gonzalez 2018)',
-        },
-        {
-          value: 'jpeg_compression',
-          label: 'Lossy Compression: JPEG Quality Q vs Compression Ratio & Artifacts (Wallace 1991)',
-        },
-        { value: 'bitdepth_levels', label: 'Quantization: Bit Depth B vs Gradient False Contouring Levels' },
-      ],
-      'gamma_transfer',
-      { label: 'digital image property' },
-    ),
-    gammaValue: slider(1.0, 2.6, 2.2, {
-      step: 0.2,
-      label: 'gamma exponent value gamma',
-    }),
-    jpegQuality: slider(10, 95, 75, {
-      step: 5,
-      label: 'JPEG compression quality factor Q',
-    }),
-  })
+  const tk = useTokens()
+  const { values, set } = useParams({ visualizerMode: 'gamma_transfer' as Mode, gammaValue: 2.2, jpegQuality: 75 })
 
-  const { visualizerMode, gammaValue, jpegQuality } = state
+  const { visualizerMode, gammaValue, jpegQuality } = values
 
   const results = useMemo(() => {
     if (visualizerMode === 'gamma_transfer') {
@@ -112,71 +115,101 @@ export function DigitalImagesVisualizer() {
     }
   }, [visualizerMode, gammaValue, jpegQuality])
 
-  const axisX = useAxis({
-    label: results.axisXLabel,
-    range: results.xRange,
-  })
-
-  const axisY = useAxis({
-    label: results.axisYLabel,
-    range: results.yRange,
-  })
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name:
+                visualizerMode === 'gamma_transfer'
+                  ? 'Linear Identity Reference (1:1 Photon Flux)'
+                  : visualizerMode === 'jpeg_compression'
+                    ? '8x8 DCT Block Artifact Severity Index'
+                    : '8-Bit Standard Reference Dynamic Range (48 dB)',
+              x: results.x,
+              y: results.baseline,
+              colour: tk.tab2,
+              dash: 'dashed',
+              width: 1.8,
+            },
+          ]),
+          lines([
+            {
+              name:
+                visualizerMode === 'gamma_transfer'
+                  ? 'Gamma-Compressed Stored Value V = L^(1/gamma)'
+                  : visualizerMode === 'jpeg_compression'
+                    ? 'File Compression Ratio (:1)'
+                    : 'Dynamic Range (6.02 * B dB)',
+              x: results.x,
+              y: results.y,
+              colour: tk.tab0,
+              width: 2.5,
+            },
+          ]),
+          points([{ name: 'Operating Measurement', x: results.x, y: results.y, colour: tk.tab0, size: 7 }]),
+        ],
+        {
+          figure: fig,
+          title: 'Digital Image Encoding Profile',
+          x: { label: results.axisXLabel, limits: results.xRange },
+          y: { label: results.axisYLabel, limits: results.yRange },
+        },
+      ),
+    [results, tk, visualizerMode],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Digital Images: sRGB Gamma Transfer, JPEG Compression Dynamics, and Bit Depth Scaling"
-      state={state}
-      hoverReadout={false}
       caption="Foundations of digital image representations: Physical linear luminance vs sRGB gamma encoding, JPEG rate-distortion and 8x8 blocking artifacts, and dynamic range scaling across bit depths."
-      readouts={
+      controls={
         <>
-          <Readout label="Representation Metric" value={results.stat1} />
-          <Readout label="Dynamic Property" value={results.stat2} />
-          <Readout
-            label={
-              visualizerMode === 'gamma_transfer'
-                ? 'Encoding Mode'
-                : visualizerMode === 'jpeg_compression'
-                  ? 'Artifact Index'
-                  : 'Medical Standard'
-            }
-            value={results.stat3}
-            color={visualizerMode === 'jpeg_compression' ? 'var(--amber-600)' : 'var(--blue-600)'}
+          <Select
+            label="digital image property"
+            value={visualizerMode}
+            options={MODES}
+            onChange={(v) => set({ visualizerMode: v })}
           />
-          <Readout label="CV Practice Directive" value={results.warning} color="var(--red-600)" />
+          <NumberField
+            label="gamma exponent value gamma"
+            value={gammaValue}
+            onChange={(v) => set({ gammaValue: v })}
+            min={1.0}
+            max={2.6}
+            step={0.2}
+          />
+          <NumberField
+            label="JPEG compression quality factor Q"
+            value={jpegQuality}
+            onChange={(v) => set({ jpegQuality: v })}
+            min={10}
+            max={95}
+            step={5}
+          />
         </>
       }
+      readouts={[
+        { label: 'Representation Metric', value: results.stat1 },
+        { label: 'Dynamic Property', value: results.stat2 },
+        {
+          label: dotted(
+            visualizerMode === 'gamma_transfer'
+              ? 'Encoding Mode'
+              : visualizerMode === 'jpeg_compression'
+                ? 'Artifact Index'
+                : 'Medical Standard',
+            visualizerMode === 'jpeg_compression' ? tk.tab3 : tk.tab0,
+          ),
+          value: results.stat3,
+        },
+        { label: dotted('CV Practice Directive', tk.tab7), value: results.warning },
+      ]}
     >
-      <Plot x={axisX} y={axisY} title="Digital Image Encoding Profile">
-        <Curve
-          name={
-            visualizerMode === 'gamma_transfer'
-              ? 'Linear Identity Reference (1:1 Photon Flux)'
-              : visualizerMode === 'jpeg_compression'
-                ? '8x8 DCT Block Artifact Severity Index'
-                : '8-Bit Standard Reference Dynamic Range (48 dB)'
-          }
-          x={results.x}
-          y={results.baseline}
-          slot={2}
-          dashed
-          width={1.8}
-        />
-        <Curve
-          name={
-            visualizerMode === 'gamma_transfer'
-              ? 'Gamma-Compressed Stored Value V = L^(1/gamma)'
-              : visualizerMode === 'jpeg_compression'
-                ? 'File Compression Ratio (:1)'
-                : 'Dynamic Range (6.02 * B dB)'
-          }
-          x={results.x}
-          y={results.y}
-          slot={0}
-          width={2.5}
-        />
-        <Points name="Operating Measurement" x={results.x} y={results.y} slot={0} size={7} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={720 / 280} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

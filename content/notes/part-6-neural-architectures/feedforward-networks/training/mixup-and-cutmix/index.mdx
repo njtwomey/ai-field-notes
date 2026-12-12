@@ -1,28 +1,165 @@
 ---
 title: 'Mixup and CutMix'
 kind: technique
-summary: 'Mixup trains on convex combinations $\lambda\xvec_i+(1-\lambda)\xvec_j$ of input pairs with the same mix of their labels, $\lambda\sim\mathrm{Beta}(\alpha,\alpha)$. CutMix pastes a patch of one image into another and mixes labels by area. Both regularise and often calibrate.'
-tags: [training, regularisation, data-augmentation]
+summary: 'Mixup trains on convex combinations $\lambda\xvec_i+(1-\lambda)\xvec_j$ of input pairs with the same mix of their labels, $\lambda\sim\Beta(\alpha,\alpha)$. CutMix pastes a patch of one image into another and mixes labels by area. Both regularise and often calibrate.'
+tags: [training, regularisation, data-augmentation, worked-example]
 aliases: ['mixup', 'CutMix', 'manifold mixup', 'input interpolation']
 requires: [data-augmentation]
-related: [augmentation-principles, image-augmentation, label-smoothing, classifier-calibration]
-references: []
-status: stub
-updated: 2026-10-17
+related:
+  [
+    augmentation-principles,
+    image-augmentation,
+    label-smoothing,
+    classifier-calibration,
+    empirical-risk-minimisation,
+    tabular-augmentation,
+  ]
+references: [zhang2018mixup, yun2019cutmix, verma2019manifold, thulasidasan2019, touvron2021]
+status: draft
+updated: 2026-12-05
 ---
 
+import { MixedGlyphs } from './MixedGlyphs'
+import { MixupBoundary } from './MixupBoundary'
+
 <Definition>
-To be written.
+**Mixup** trains a classifier on random mixtures of pairs of training examples. For examples $(\xvec_i, \yvec_i)$ and
+$(\xvec_j, \yvec_j)$ with one-hot label vectors $\yvec$, and a weight $\lambda \sim \Beta(\alpha, \alpha)$ in $[0, 1]$,
+it trains on
+
+$$
+\tilde\xvec = \lambda\xvec_i + (1 - \lambda)\xvec_j, \qquad \tilde\yvec = \lambda\yvec_i + (1 - \lambda)\yvec_j
+$$
+
+<Cite id="zhang2018mixup" />. **CutMix** mixes images by area instead of by intensity: it replaces a rectangular box of
+image $\xvec_i$ with the same box of $\xvec_j$, and sets $\lambda$ to the fraction of pixels that still come from
+$\xvec_i$ <Cite id="yun2019cutmix" />. The concentration $\alpha > 0$ controls how strongly the pairs are mixed.
 </Definition>
 
 ## Problem
 
+<NoteLink to="empirical-risk-minimisation">Empirical risk minimisation</NoteLink> (<Gloss name="erm" />) fits a model to
+the training examples and says nothing about inputs between them. A large network can drive the training loss to zero by
+memorising every example, including mislabelled ones. Its outputs then change abruptly between training points, and its
+confidence stays close to 1 far from any data, where it has no grounds for it.
+
+<NoteLink to="data-augmentation" /> adds transformed copies of each example, such as crops and flips. Those
+transformations encode known invariances of one modality and keep each new example near its source. Mixup adds examples
+between different training points and needs no knowledge of the modality: any input that is a vector of numbers can be
+mixed.
+
 ## Mechanism
+
+### Training between the examples
+
+Zhang et al. describe mixup as vicinal risk minimisation: the empirical distribution, a point mass on each example, is
+replaced by a distribution spread over a neighbourhood of the examples, and the expected loss is taken under that
+<Cite id="zhang2018mixup" />. For mixup the neighbourhood of an example is the set of segments joining it to every other
+example, with the label varying linearly along each segment. Training on it asks the network to behave linearly between
+examples: $f(\lambda\xvec_i + (1 - \lambda)\xvec_j) \approx \lambda\yvec_i + (1 - \lambda)\yvec_j$. A network that does
+so changes its prediction gradually between classes, and its confidence falls between training points.
+
+### Implementation
+
+The cross-entropy $\ell(\pvec, \yvec) = -\sum_k y_k\log p_k$ is linear in the target $\yvec$. So the loss on a mixed
+target equals the mixture of the losses on the two original labels:
+
+$$
+\ell\paren{f(\tilde\xvec), \tilde\yvec}
+= \lambda\,\ell\paren{f(\tilde\xvec), \yvec_i} + (1 - \lambda)\,\ell\paren{f(\tilde\xvec), \yvec_j} .
+$$
+
+Implementations use integer labels and compute two ordinary losses. The partner of each example is the example a random
+permutation of the same minibatch assigns to it, so one data loader suffices; Zhang et al. found that this works as well
+as drawing partners from two loaders <Cite id="zhang2018mixup" />.
+
+### The mixing distribution
+
+$\Beta(\alpha, \alpha)$ is symmetric about $\tfrac12$. With $\alpha = 1$ it is uniform on $[0, 1]$, and 80% of draws lie
+in $[0.1, 0.9]$. With $\alpha = 0.2$ its density piles up near 0 and 1, and only 35% of draws lie in $[0.1, 0.9]$: most
+mixed examples are close to one of the two originals. As $\alpha \to 0$ mixup reduces to ERM. Zhang et al. used
+$\alpha \in [0.1, 0.4]$ on <Gloss name="imagenet" />, where larger values made the network underfit, and $\alpha = 1$ on
+<Gloss name="cifar-10" /> <Cite id="zhang2018mixup" />.
+
+### CutMix
+
+An image mixed by mixup is a ghostly overlay of two images, which no natural image resembles. CutMix keeps every pixel
+real. It draws $\lambda \sim \Beta(\alpha, \alpha)$, with $\alpha = 1$ by default, and a box of width
+$W\sqrt{1 - \lambda}$ and height $H\sqrt{1 - \lambda}$ for an image of $W \times H$ pixels, so the box covers a fraction
+$1 - \lambda$ of the image. The box's centre is uniform over the image, and the box is clipped at the border. The pixels
+inside the box are copied from the partner, and $\lambda$ is then recomputed as the fraction of pixels outside the
+clipped box <Cite id="yun2019cutmix" />.
+
+Removing a box of an image and asking for the label anyway also trains the network to use more than one region of an
+object, as occlusion augmentations do. Unlike occlusion with a blank box, the pasted pixels carry information that the
+target accounts for. Yun et al. reported higher ImageNet accuracy with CutMix than with mixup or blank-box occlusion,
+and better localisation of objects <Cite id="yun2019cutmix" />.
+
+### Mixing hidden states
+
+Manifold mixup mixes the activations of a randomly chosen hidden layer instead of the inputs, with the same mixed
+targets <Cite id="verma2019manifold" />. It applies where inputs cannot be interpolated, such as sequences of discrete
+tokens, by mixing their embeddings.
 
 ## Worked example
 
+**Mixup.** Take $\xvec_i = (0, 1)$ of class 0, $\xvec_j = (2, 0)$ of class 1, and a draw $\lambda = 0.7$.
+
+1. **Mixed input.** $\tilde\xvec = 0.7\,(0, 1) + 0.3\,(2, 0) = (0.6, 0.7)$, 30% of the way from $\xvec_i$ to $\xvec_j$.
+2. **Mixed target.** $\tilde\yvec = 0.7\,(1, 0) + 0.3\,(0, 1) = (0.7, 0.3)$.
+3. **Loss.** If the network predicts $\pvec = (0.6, 0.4)$ at $\tilde\xvec$, the loss is
+   $-(0.7\log 0.6 + 0.3\log 0.4) = 0.7 \times 0.511 + 0.3 \times 0.916 = 0.632$ nats. The two-loss form gives the same
+   number: $0.7\,\ell(\pvec, \yvec_i) + 0.3\,\ell(\pvec, \yvec_j)$ with $\ell(\pvec, \yvec_i) = 0.511$ and
+   $\ell(\pvec, \yvec_j) = 0.916$.
+4. **Optimum.** The loss at $\tilde\xvec$ is smallest when $\pvec = (0.7, 0.3)$, where it equals the target's entropy,
+   0.611 nats. A prediction of $(1, 0)$, the confident answer ERM rewards, would cost $-0.3\log 0 = \infty$.
+
+**CutMix.** Take $32 \times 32$ images and a draw $\lambda = 0.75$.
+
+1. **Box size.** $\sqrt{1 - 0.75} = 0.5$, so the box is $16 \times 16$ pixels, a quarter of the image.
+2. **Box position.** A centre drawn at column 28, row 10 puts the box over columns 20 to 35 and rows 2 to 17.
+3. **Clipping.** Columns stop at 31, so the clipped box is 12 columns by 16 rows, 192 pixels.
+4. **Corrected weight.** $\lambda = 1 - 192/1024 = 0.8125$, so the target is 0.8125 on the image's own label and 0.1875
+   on the partner's, not the drawn 0.75 and 0.25.
+
+The first figure mixes bitmap digits with the engine's image mixers.
+
+<MixedGlyphs />
+
+The second figure trains the same network on 60 points of two noisy moons with and without mixup.
+
+<MixupBoundary />
+
+With $\alpha = 0.4$ and the other defaults, both networks classify 92% of 2000 test points correctly, against 95% for
+the Bayes classifier. The plain network's mean confidence is 0.99 and its test negative log-likelihood 5.7 nats: it puts
+probability close to 0 on the true class of the test points it gets wrong. The mixup network's mean confidence is 0.91,
+slightly below its accuracy, and its negative log-likelihood is 0.20 nats. Its boundary bends less sharply around
+individual training points.
+
 ## Cost
+
+Mixup costs one permutation of the batch and one weighted sum of two inputs per example, negligible next to the forward
+and backward passes. CutMix copies one box per example. Neither adds parameters or inference cost. The training loss
+stays well above zero, since mixed targets cannot be fit exactly, so it no longer signals when the network has fit the
+data.
 
 ## Trade-offs
 
+- **Strength.** Larger $\alpha$ mixes more and regularises more; too large underfits <Cite id="zhang2018mixup" />.
+- **Calibration.** Thulasidasan et al. found that networks trained with mixup are better calibrated and less confident
+  on inputs unlike the training data <Cite id="thulasidasan2019" />. A network can also end up underconfident, as in the
+  figure, especially when mixup is combined with <NoteLink to="label-smoothing" />, which softens the targets again.
+- **Mixup against CutMix.** CutMix suits images, where a box of real pixels is a plausible partial view. Mixup applies
+  to any numerical input, including tabular features (see <NoteLink to="tabular-augmentation" />).
+  <Gloss name="vit">Vision-transformer</Gloss> recipes such as DeiT use both <Cite id="touvron2021" />.
+
 ## Pitfalls
+
+- **Mixing across the data.** A segment between two examples of the same class can pass through a region of another
+  class, as between the tips of one moon, and mixup then trains a wrong label there. Small $\alpha$ keeps most mixed
+  points close to an original.
+- **Reading training accuracy.** Accuracy on mixed batches has no clear meaning. Track accuracy and loss on unmixed
+  held-out data.
+- **Mixing at test time.** Mixup and CutMix are training-time augmentations; predictions are made on unmixed inputs.
+- **Dense prediction.** CutMix's single label weight is for classification. For segmentation or detection, the mixed
+  targets must be the per-pixel labels or boxes of each region.

@@ -1,28 +1,234 @@
 ---
 title: 'Partially observable Markov decision process'
 kind: concept
-summary: 'A POMDP adds observations $o \sim p(o \mid s'', a)$ to an MDP, so the agent never sees the state. The belief, the posterior over states, is a sufficient statistic updated by Bayes'' rule, and the optimal value is piecewise linear and convex in the belief.'
-tags: [reinforcement-learning, markov-decision-processes, bayesian, worked-example]
+summary: 'A POMDP is an MDP whose agent sees observations $o \sim p(o \mid s'', a)$ instead of the state. The belief, the posterior over states given the history, is a sufficient statistic updated by Bayes'' rule, and the optimal value is piecewise linear and convex in the belief.'
+tags: [reinforcement-learning, markov-decision-processes, bayesian, planning, worked-example]
 aliases: ['POMDP', 'belief state', 'belief MDP', 'tiger problem', 'alpha vectors']
 requires: [markov-decision-process, bayes-theorem]
-related: [hidden-markov-model, recurrent-neural-network, kalman-filter]
-references: []
-status: stub
-updated: 2026-10-17
+related: [hidden-markov-model, recurrent-neural-network, kalman-filter, particle-filter, monte-carlo-tree-search]
+references: [astrom1965, smallwood1973, kaelbling1998, cassandra1997, papadimitriou1987, pineau2003, silver2010, hausknecht2015, ni2022]
+status: draft
+updated: 2026-12-05
 ---
 
+import { TigerBelief } from './TigerBelief'
+
 <Definition>
-To be written.
+A **partially observable Markov decision process** (POMDP) is a <NoteLink to="markov-decision-process">Markov decision
+process</NoteLink> $(\Scal, \Acal, p, r, \gamma)$ whose agent does not see the state. After the agent takes action $a$
+and the state moves to $s'$, the agent receives an observation $o$ from a finite set $\Ocal$, drawn with probability
+$p(o \mid s', a)$. Its **belief** $b_t(s) = \prob(S_t = s \mid b_0, h_t)$ is the posterior probability of each state
+given a prior $b_0$ and the history $h_t = (A_0, O_1, \dots, A_{t-1}, O_t)$ of actions and observations. The belief is a
+sufficient statistic of the history for acting, so an optimal policy can
+be written as a function of the belief <Cite id="astrom1965" /> <Cite id="kaelbling1998" />.
 </Definition>
 
 ## Intuition
 
+An agent in an MDP reads the state and looks up an action. A robot with a noisy range sensor, a doctor choosing tests
+and a card player facing hidden hands cannot do that. Each receives a signal that depends on the state but does not
+identify it. The best action then depends on everything seen so far, and the history grows without bound.
+
+The belief compresses the history into one probability distribution over states. Two histories that lead to the same
+belief predict the same future observations and rewards for every sequence of future actions, so they call for the same
+action. The belief changes in a known way after each action and observation, by Bayes' rule. A POMDP is therefore an MDP
+whose state is the belief, the **belief MDP**. Its state space is the probability simplex over $\Scal$, which is
+continuous even when $\Scal$ is finite.
+
+An action in a POMDP has two effects. It changes the state, and it changes what the agent will observe next. An action
+that earns nothing can be worth taking because its observation sharpens the belief and improves later decisions. An
+optimal POMDP policy weighs acting on the current belief against gathering information, with no separate exploration
+rule.
+
 ## Beliefs and their update
+
+After action $a$ in belief $b$ and observation $o$, the new belief $b' = \tau(b, a, o)$ comes from two steps.
+
+1. **Predict.** Push the belief through the transition model: $\bar b(s') = \sum_s p(s' \mid s, a)\,b(s)$.
+2. **Correct.** Weight each state by the likelihood of the observation and renormalise, by
+   <NoteLink to="bayes-theorem">Bayes' theorem</NoteLink>:
+
+$$
+b'(s') = \frac{p(o \mid s', a)\,\bar b(s')}{p(o \mid b, a)}.
+$$
+
+The normaliser $p(o \mid b, a) = \sum_{s'} p(o \mid s', a)\,\bar b(s')$ is the probability of observing $o$. It is also
+the probability that the belief MDP moves from $b$ to $\tau(b, a, o)$. The two steps are the forward recursion of a
+<NoteLink to="hidden-markov-model">hidden Markov model</NoteLink>, with transitions that depend on the chosen action.
+With linear-Gaussian dynamics and observations the belief stays Gaussian, and the update is the
+<NoteLink to="kalman-filter">Kalman filter</NoteLink>. For large or continuous state spaces a
+<NoteLink to="particle-filter">particle filter</NoteLink> represents the belief by samples.
+
+**The belief MDP.** Given the belief $b_t$ and any future actions, the distribution of future states, observations and
+rewards does not depend on the history that produced $b_t$ <Cite id="astrom1965" />. The expected reward of action $a$
+in belief $b$ is $\rho(b, a) = \sum_s b(s)\,r(s, a)$. The belief MDP has states $b$, rewards $\rho(b, a)$, and
+transitions to $\tau(b, a, o)$ with probability $p(o \mid b, a)$. Its Bellman optimality equation is
+
+$$
+V_*(b) = \max_a\brack{\rho(b, a) + \gamma\sum_{o} p(o \mid b, a)\,V_*(\tau(b, a, o))}.
+$$
+
+The results of the <NoteLink to="bellman-equations">Bellman equations</NoteLink> note carry over. The operator on the
+right is a $\gamma$-contraction, $V_*$ is its unique fixed point, and acting greedily with respect to $V_*$ is optimal.
+The table of values does not carry over: a function on a continuous simplex cannot be stored one state at a time.
 
 ## Value functions over beliefs
 
+A **conditional plan** of depth $k$ names a first action and, for each possible observation, a plan of depth $k - 1$ to
+follow next. Executed from a known state $s$, a plan $\sigma$ has an expected discounted return $\alpha_\sigma(s)$. The
+vector $\alpha_\sigma \in \reals^{\abs{\Scal}}$ is the plan's **alpha vector**. From a belief $b$ the plan's expected
+return is the average $\sum_s b(s)\,\alpha_\sigma(s)$, which is linear in $b$.
+
+The best $k$-step value takes the best plan at each belief:
+
+$$
+V_k(b) = \max_{\alpha \in \Gamma_k}\sum_s b(s)\,\alpha(s),
+$$
+
+where $\Gamma_k$ is a finite set of alpha vectors. A maximum of finitely many linear functions is **piecewise linear and
+convex** (PWLC). Smallwood and Sondik proved that every finite-horizon <Gloss name="value-function">value
+function</Gloss> of a POMDP with finite states, actions and observations has this form <Cite id="smallwood1973" />. Each
+linear piece carries the first action of its plan. The maximising vector at $b$ therefore also gives the action to take,
+and the simplex splits into regions with one action each.
+
+Convexity has a direct reading. A belief $b = \lambda b_1 + (1 - \lambda)b_2$ with $\lambda \in [0, 1]$ describes a coin
+flip between $b_1$ and $b_2$ whose outcome the agent does not see. An agent that saw the outcome could follow the best
+plan for each case and obtain $\lambda V(b_1) + (1 - \lambda)V(b_2)$, which is at least $V(b)$. The gap is the value of
+seeing the outcome.
+
+**Exact <NoteLink to="value-iteration">value iteration</NoteLink>.** Value iteration on beliefs computes $\Gamma_{k+1}$
+from $\Gamma_k$. For each action $a$, observation $o$ and vector $\alpha \in \Gamma_k$, the back-projected vector
+
+$$
+g^\alpha_{a,o}(s) = \sum_{s'} p(s' \mid s, a)\,p(o \mid s', a)\,\alpha(s')
+$$
+
+is the value from state $s$ of taking $a$, observing $o$ and continuing with the plan of $\alpha$, weighted by the
+probability of observing $o$. A new vector chooses an action and one continuation $\alpha_o \in \Gamma_k$ for each
+observation:
+
+$$
+\alpha'(s) = r(s, a) + \gamma\sum_{o} g^{\alpha_o}_{a,o}(s).
+$$
+
+There are $\abs{\Acal}\,\abs{\Gamma_k}^{\abs{\Ocal}}$ such combinations. Most of them are the maximum nowhere and can be
+**pruned**, which in general takes one linear program per vector. Incremental pruning interleaves the pruning with the
+sum over observations, which keeps the intermediate sets small <Cite id="cassandra1997" />. Exact solution still scales
+badly: finding an optimal policy of a finite-horizon POMDP is PSPACE-complete, while the fully observed problem is
+P-complete <Cite id="papadimitriou1987" />.
+
+<Derivation title="Why the backup keeps the value piecewise linear and convex">
+Suppose $V_k(b') = \max_{\alpha \in \Gamma_k}\sum_{s'}\alpha(s')\,b'(s')$. The belief update, multiplied by its
+normaliser, reads
+
+$$
+p(o \mid b, a)\,b'(s') = p(o \mid s', a)\sum_s p(s' \mid s, a)\,b(s).
+$$
+
+Multiplying $V_k(b')$ by $p(o \mid b, a)$ multiplies each linear piece by it, so
+
+$$
+p(o \mid b, a)\,V_k(\tau(b, a, o)) = \max_{\alpha \in \Gamma_k}\sum_s g^\alpha_{a,o}(s)\,b(s).
+$$
+
+The normaliser of the update has cancelled against the weight $p(o \mid b, a)$ in the Bellman equation. The Bellman
+update becomes
+
+$$
+V_{k+1}(b) = \max_a\brack{\sum_s r(s, a)\,b(s) + \gamma\sum_o\max_{\alpha \in \Gamma_k}\sum_s g^\alpha_{a,o}(s)\,b(s)}.
+$$
+
+A sum over observations of maxima of linear functions equals the maximum, over one choice of $\alpha_o$ per observation,
+of the sums. So $V_{k+1}$ is the maximum of the linear functions $\sum_s \alpha'(s)\,b(s)$, with $\alpha'$ as in the
+main text. $V_0 = 0$ is linear, and induction gives the PWLC form at every horizon.
+</Derivation>
+
 ## Worked example
+
+The **tiger problem** has two states: a tiger is behind the left door or behind the right door
+<Cite id="kaelbling1998" />. The agent can listen, at a cost of 1, or open either door. Opening the door with the tiger
+behind it pays $-100$, and opening the other door pays $+10$. After a door is opened the tiger is placed behind a random
+door, and the belief returns to 1/2. Listening does not move the tiger and reports the correct side with probability
+0.85. Write $b = \prob(\text{tiger left})$ for the belief.
+
+**Step 1: one report.** Start from $b_0 = 0.5$ and listen. The prediction step changes nothing, because listening leaves
+the tiger where it is. A report of the tiger on the left gives
+
+$$
+b_1 = \frac{0.85 \cdot 0.5}{0.85 \cdot 0.5 + 0.15 \cdot 0.5} = 0.85.
+$$
+
+**Step 2: a second report.** A second report on the left gives
+$b_2 = 0.85 \cdot 0.85/(0.85 \cdot 0.85 + 0.15 \cdot 0.15) = 0.7225/0.745 = 0.970$. A report on the right instead
+returns the belief to 0.5, by symmetry. The belief depends only on the net count $n$, the number of left reports minus
+the number of right reports, through its odds $b/(1 - b) = (0.85/0.15)^n = 5.67^n$.
+
+**Step 3: the last decision.** With one step to go, the alpha vectors are the immediate rewards, listed as (tiger left,
+tiger right): listen $(-1, -1)$, open left $(-100, 10)$, open right $(10, -100)$. Opening the right door is worth
+$10b - 100(1 - b) = 110b - 100$, which beats listening when $b \ge 0.9$. By symmetry, opening the left door beats
+listening when $b \le 0.1$. At $b = 0.5$ opening either door is worth $-45$, so the agent listens.
+
+**Step 4: two steps to go, from $b = 0.85$.** Opening the right door now is worth $110 \cdot 0.85 - 100 = -6.5$, and the
+agent then listens at $b = 0.5$ for $-1$, a total of $-7.5$. Listening first costs 1. The agent then hears the tiger on
+the left with probability $0.85 \cdot 0.85 + 0.15 \cdot 0.15 = 0.745$; the belief becomes 0.970, and opening the right
+door is worth $110 \cdot 0.970 - 100 = 6.68$. With probability 0.255 it hears the tiger on the right; the belief returns
+to 0.5, and it listens again for $-1$. The total is $-1 + 0.745 \cdot 6.68 + 0.255 \cdot (-1) = 3.72$. Listening first
+is worth 11.2 more than opening now, although the listen itself earns nothing. The difference is the value of the
+information the listen provides.
+
+**Step 5: the infinite horizon.** With discount $\gamma = 0.95$, value iteration on beliefs converges to nine alpha
+vectors: one for each door and seven for listening. The policy opens the right door when $b > 0.960$, opens the left
+door when $b < 0.040$, and listens in between. One net report gives $b = 0.85$ and two give $b = 0.970$. The agent
+therefore listens until one side has been reported twice more than the other, then opens the opposite door. Each round
+takes $2/0.745 = 2.7$ listens on average and opens the tiger's door with probability $1 - 0.970 = 0.03$. The optimal
+value from $b = 0.5$ is $V_*(0.5) = 19.37$.
+
+<TigerBelief />
+
+## Solving larger problems
+
+**Point-based value iteration.** Exact pruning keeps every vector that is maximal somewhere in the simplex, including
+regions the agent never reaches. Point-based methods back up alpha vectors only at a finite set of beliefs reachable
+from $b_0$, keep at most one vector per belief, and add beliefs over time <Cite id="pineau2003" />. A backup then costs
+time polynomial in the number of beliefs, and the error depends on how densely those beliefs cover the reachable part of
+the simplex.
+
+**Online search.** Planning can start from the current belief only, instead of covering every belief. POMCP runs
+<NoteLink to="monte-carlo-tree-search">Monte Carlo tree search</NoteLink> over histories, draws start states from the
+belief, and represents the belief by a set of particles updated by simulation <Cite id="silver2010" />. It needs a
+simulator of the POMDP and no explicit probabilities.
+
+**Learned memory.** When the model is unknown, the belief cannot be computed. Model-free agents replace it with a
+learned summary of the history, usually the hidden state $h_t = f_\theta(h_{t-1}, a_{t-1}, o_t)$ of a
+<NoteLink to="recurrent-neural-network">recurrent network</NoteLink> with parameters $\theta$, and condition the policy
+or the action values on $h_t$. The deep recurrent Q-network replaced a fully connected layer of the
+<NoteLink to="deep-q-network">deep Q-network</NoteLink> with an <Gloss name="lstm" /> and played Pong when each frame
+was blanked with probability 0.5 <Cite id="hausknecht2015" />. Recurrent model-free agents with careful architecture and
+hyperparameter choices match or beat specialised POMDP methods on many benchmarks <Cite id="ni2022" />.
+Stacking the last few observations is the fixed-window special case, and it fails
+when the relevant evidence is older than the window.
 
 ## Assumptions
 
+- **Known model for planning.** Belief updates and alpha vectors need $p(s' \mid s, a)$, $p(o \mid s', a)$ and $r$. A
+  wrong observation model produces confident beliefs about the wrong state.
+- **Markov hidden state.** The state, if it were observed, would satisfy the Markov property. Only the observations fail
+  it.
+- **Finite sets for exact methods.** Alpha vectors need finite $\Scal$, $\Acal$ and $\Ocal$. Continuous problems use
+  Gaussian or particle beliefs and approximate values.
+- **A known prior.** The belief starts from $b_0$. An error in the prior fades only as informative observations
+  accumulate.
+
 ## Pitfalls
+
+- **Acting on the most probable state.** Treating $\argmax_s b(s)$ as the true state ignores the rest of the belief. In
+  the tiger problem it opens the right door at $b = 0.6$, for an expected reward of $110 \cdot 0.6 - 100 = -34$, where
+  one more listen costs 1.
+- **Memoryless policies.** A policy that sees only the latest observation cannot count reports. To open a door at all in
+  the tiger problem it must open after a single report, and it then opens the tiger's door with probability 0.15 instead
+  of 0.03.
+- **Gridding the simplex.** A grid with $m$ points per axis has about $m^{\abs{\Scal} - 1}$ beliefs, which is infeasible
+  beyond a few states. Point-based and particle methods sample the beliefs that matter instead.
+- **Unpruned vector sets.** Without pruning, $\abs{\Gamma_k}$ grows doubly exponentially with the horizon. Rounding also
+  produces near-duplicate vectors, so practical implementations prune vectors whose gain over the others is below a
+  tolerance.

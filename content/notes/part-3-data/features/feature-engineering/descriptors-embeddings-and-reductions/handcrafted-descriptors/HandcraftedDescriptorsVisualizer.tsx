@@ -1,23 +1,23 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
-import { normal, stream } from 'aifn-compute/foundation/random'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { Generator } from 'omai-engine/random'
+import { item } from 'omai-engine/tensor'
+
+type SignalTypeOption = 'harmonic' | 'transient_shock' | 'chaotic_drift'
+
+const SIGNAL_TYPE_OPTIONS: { value: SignalTypeOption; label: string }[] = [
+  { value: 'harmonic', label: 'Periodic harmonic vibration (motor/bearing)' },
+  { value: 'transient_shock', label: 'Transient shock impulse (impact/fault)' },
+  { value: 'chaotic_drift', label: 'Stochastic random walk (drift/wear)' },
+]
 
 export function HandcraftedDescriptorsVisualizer() {
-  const state = useFigureState({
-    signalType: choice<'harmonic' | 'transient_shock' | 'chaotic_drift'>(
-      [
-        { value: 'harmonic', label: 'Periodic harmonic vibration (motor/bearing)' },
-        { value: 'transient_shock', label: 'Transient shock impulse (impact/fault)' },
-        { value: 'chaotic_drift', label: 'Stochastic random walk (drift/wear)' },
-      ],
-      'harmonic',
-      { label: 'signal source' },
-    ),
-    noiseLevel: slider(0.0, 0.5, 0.1, { step: 0.05, label: 'additive noise sigma' }),
-  })
+  const { values, set } = useParams({ signalType: 'harmonic' as SignalTypeOption, noiseLevel: 0.1 })
 
   const results = useMemo(() => {
-    const rng = stream(99)
+    const rng = new Generator(99)
     const N = 80
     const tValues: number[] = []
     const signalValues: number[] = []
@@ -26,17 +26,17 @@ export function HandcraftedDescriptorsVisualizer() {
       const t = (i / (N - 1)) * 4 * Math.PI
       let val = 0
 
-      if (state.signalType === 'harmonic') {
+      if (values.signalType === 'harmonic') {
         val = Math.sin(2.0 * t) + 0.3 * Math.sin(4.0 * t)
-      } else if (state.signalType === 'transient_shock') {
+      } else if (values.signalType === 'transient_shock') {
         const dt = t - 1.5 * Math.PI
         val = 2.5 * Math.exp(-0.8 * dt * dt) * Math.cos(5.0 * dt)
       } else {
         const prev = signalValues.length > 0 ? signalValues[signalValues.length - 1] : 0
-        val = 0.85 * prev + normal(rng, 0, 0.4)
+        val = 0.85 * prev + item(rng.normal([], 0, 0.4))
       }
 
-      const noisyVal = val + normal(rng, 0, state.noiseLevel)
+      const noisyVal = val + item(rng.normal([], 0, values.noiseLevel))
       tValues.push(i)
       signalValues.push(noisyVal)
     }
@@ -85,44 +85,76 @@ export function HandcraftedDescriptorsVisualizer() {
       peakToPeak,
       lag1AutoCorr,
     }
-  }, [state.signalType, state.noiseLevel])
+  }, [values.signalType, values.noiseLevel])
 
-  const xAxis = useAxis({
-    label: 'discrete time sample index t',
-    range: [0, 80],
-  })
-  const yAxis = useAxis({
-    label: 'sensor waveform amplitude',
-    range: [-3.0, 3.0],
-  })
+  const tk = useTokens()
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name: 'continuous waveform interpolation',
+              x: results.tValues,
+              y: results.signalValues,
+              colour: tk.tab0,
+              width: 2,
+            },
+          ]),
+          points([
+            {
+              name: 'discrete telemetry observations',
+              x: results.tValues,
+              y: results.signalValues,
+              colour: tk.tab0,
+              size: 3,
+            },
+          ]),
+        ],
+        {
+          figure: fig,
+          title: 'Raw continuous signal and discrete sample points',
+          x: { label: 'discrete time sample index t', limits: [0, 80] as [number, number] },
+          y: { label: 'sensor waveform amplitude', limits: [-3.0, 3.0] as [number, number] },
+        },
+      ),
+    [results, tk],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Deterministic hand-built statistical and dynamical signal descriptors"
-      state={state}
-      hoverReadout={false}
       caption="Interactive calculation of hand-built time-series descriptors (statistical moments, zero-crossing rate, peak-to-peak amplitude, and lag-1 autocorrelation). These deterministic transforms reduce high-dimensional raw telemetry into lightweight, interpretable features that separate signal dynamics without requiring neural training."
-      readouts={
+      controls={
         <>
-          <Readout label="standard deviation (scale)" value={results.std.toFixed(2)} />
-          <Readout label="skewness (asymmetry)" value={results.skewness.toFixed(2)} />
-          <Readout label="excess kurtosis (peakedness)" value={results.kurtosis.toFixed(2)} />
-          <Readout label="zero-crossing count" value={`${results.zeroCrossings} crossings`} />
-          <Readout label="peak-to-peak amplitude" value={results.peakToPeak.toFixed(2)} />
-          <Readout label="lag-1 autocorrelation" value={results.lag1AutoCorr.toFixed(2)} />
+          <Select
+            label="signal source"
+            value={values.signalType}
+            options={SIGNAL_TYPE_OPTIONS}
+            onChange={(v) => set({ signalType: v })}
+          />
+          <NumberField
+            label="additive noise sigma"
+            value={values.noiseLevel}
+            onChange={(v) => set({ noiseLevel: v })}
+            min={0.0}
+            max={0.5}
+            step={0.05}
+          />
         </>
       }
+      readouts={[
+        { label: 'standard deviation (scale)', value: results.std.toFixed(2) },
+        { label: 'skewness (asymmetry)', value: results.skewness.toFixed(2) },
+        { label: 'excess kurtosis (peakedness)', value: results.kurtosis.toFixed(2) },
+        { label: 'zero-crossing count', value: `${results.zeroCrossings} crossings` },
+        { label: 'peak-to-peak amplitude', value: results.peakToPeak.toFixed(2) },
+        { label: 'lag-1 autocorrelation', value: results.lag1AutoCorr.toFixed(2) },
+      ]}
     >
-      <Plot x={xAxis} y={yAxis} title="Raw continuous signal and discrete sample points">
-        <Curve
-          name="continuous waveform interpolation"
-          x={results.tValues}
-          y={results.signalValues}
-          slot={0}
-          width={2}
-        />
-        <Points name="discrete telemetry observations" x={results.tValues} y={results.signalValues} slot={0} size={3} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

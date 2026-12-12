@@ -2,25 +2,227 @@
 title: 'The linear representation hypothesis'
 kind: concept
 summary: 'The linear representation hypothesis holds that networks encode many concepts as directions in activation space, read by a linear probe and changed by adding a vector. Word analogies, concept activation vectors and steering vectors support it; superposition limits it.'
-tags: [representation-learning, evaluation, interpretability]
-aliases: ['linear representation hypothesis', 'steering vectors', 'concept directions']
+tags: [representation-learning, evaluation, interpretability, worked-example]
+aliases: ['linear representation hypothesis', 'steering vectors', 'concept directions', 'difference-of-means probe', 'mass-mean probe', 'causal inner product']
 requires: [probing-classifiers]
-related: [concept-based-explanations, word-embeddings]
-references: []
-status: stub
-updated: 2026-10-17
+related: [concept-based-explanations, word-embeddings, activation-steering, superposition-and-polysemanticity, sparse-autoencoders-for-interpretability, linear-discriminant-analysis, mahalanobis-distance, residual-stream-view]
+references: [park2024, mikolov2013, bolukbasi2016, kim2018tcav, marks2024, turner2023, zou2023, gurnee2023, li2023othello, nanda2023othello, elhage2022, engels2025]
+status: draft
+updated: 2026-12-05
 ---
 
+import { ConceptDirections } from './ConceptDirections'
+
 <Definition>
-To be written.
+The **linear representation hypothesis** states that a neural network represents a concept, such as the sentiment of a
+sentence, the gender of a word or the truth of a statement, as a direction in the activation space of one of its layers.
+A direction represents a concept in two senses. It *measures* the concept when a linear function of the activation
+$\hvec \in \reals^d$, a probe $\wvec\transpose \hvec + b$, reads the concept's value. It *controls* the concept when
+adding a multiple $\alpha \vvec$ of a vector $\vvec$ to the activation changes the concept in the network's later
+computation and leaves other concepts unchanged <Cite id="park2024" />.
 </Definition>
 
 ## Intuition
 
+<NoteLink to="word-embeddings">Word vectors</NoteLink> gave the first evidence. In word2vec embeddings, the vector
+closest to king − man + woman is the vector for queen, so one offset carries the change from male to female across
+different word pairs <Cite id="mikolov2013" />. Bolukbasi et al. found that gender in word embeddings is captured by a
+direction, and reduced gender stereotypes by removing that direction from words that should be gender-neutral
+<Cite id="bolukbasi2016" />.
+
+If concepts are directions, four operations become <NoteLink to="linear-algebra">linear algebra</NoteLink>. A probe
+finds the direction from labelled examples. Projection onto the direction reads the concept. Adding the direction writes
+the concept. Removing the direction erases the concept. Each operation can be tested separately, and each can fail
+separately. A concept can be readable by a <NoteLink to="embedding-evaluation">linear probe</NoteLink> but not changed
+by adding a vector, and a vector that changes the output can be a poor probe.
+
 ## Details
+
+### Three forms of the hypothesis
+
+Park et al. distinguish three forms <Cite id="park2024" />.
+
+- **Subspace.** The differences between the representations of counterfactual pairs, inputs that differ only in the
+  concept (such as the male and female forms of a word), all point along one direction. Word analogies test this form.
+- **Measurement.** A linear probe predicts the concept from the representation.
+  <NoteLink to="probing-classifiers">Probing classifiers</NoteLink> test this form.
+- **Intervention.** Adding a vector to the representation changes the concept in the output and nothing else. Steering
+  tests this form.
+
+Park et al. defined the subspace form both for the output (unembedding) space and for the input (context embedding)
+space of a <Gloss name="language-model">language model</Gloss>, and showed that the output-space form gives linear
+probes and the input-space form gives steering vectors <Cite id="park2024" />.
+
+### Finding a direction
+
+Two estimators are common. Both start from activations $\hvec_i$ labelled with a binary concept $c_i \in \set{0, 1}$.
+
+The **difference of means** is $\deltavec = \bar{\hvec}_1 - \bar{\hvec}_0$, the mean activation of inputs with the
+concept minus the mean activation of inputs without it. A **probe normal** is the weight vector $\wvec$ of a linear
+classifier for $c$, such as <NoteLink to="logistic-regression">logistic regression</NoteLink> or the linear
+discriminant. <NoteLink to="concept-based-explanations">Concept activation vectors</NoteLink> are probe normals: Kim et
+al. trained a linear classifier to separate the activations of examples of a concept from those of random examples and
+took the normal to its decision boundary <Cite id="kim2018tcav" />.
+
+The two estimators differ when the activations also vary in directions unrelated to the concept. If the activations
+within each class have the same covariance $\Sigmamat$, the <NoteLink to="linear-discriminant-analysis">linear
+discriminant</NoteLink> has normal $\wvec = \Sigmamat^{-1} \deltavec$. The probe normal tilts away from the difference
+of means towards directions of small within-class variance, because a shift along such a direction separates the classes
+reliably. For a fixed length, the probe normal is the vector that changes its own probe's logit the most, by the
+Cauchy-Schwarz inequality. The difference of means is the change that turns the average input without the concept into
+the average input with it. Marks and Tegmark found that difference-of-means probes for the truth of statements
+generalised across datasets as well as other probes, and found directions more causally implicated in the language
+model's outputs <Cite id="marks2024" />.
+
+### Steering
+
+Steering adds $\alpha \vvec$ to the activation at one layer during the forward pass, where $\vvec$ is a concept
+direction and $\alpha$ a scale. Turner et al. computed steering vectors by contrasting the activations of a pair of
+prompts, such as "Love" and "Hate", and added them at inference time. The vectors changed the sentiment and topic of
+generated text without changing any weight <Cite id="turner2023" />. Zou et al. read directions for honesty,
+harmlessness and power-seeking from the activations of contrasting prompts and used them to monitor and to control a
+language model <Cite id="zou2023" />. The <NoteLink to="activation-steering">activation steering</NoteLink> note covers
+the methods.
+
+### Which inner product
+
+A steering vector for one concept should leave every other concept unchanged. Let a second concept be read by a probe
+with normal $\wvec_2$. Adding $\alpha \vvec_1$ to the activation changes that probe's logit by $\alpha \wvec_2\transpose
+\vvec_1$. Let $\Sigmamat$ now be the covariance of the activations among inputs that share the values of both concepts,
+and let each concept's probe be the linear discriminant fitted among inputs that share the other concept's value, so
+$\wvec_k = \Sigmamat^{-1} \deltavec_k$. Steering along the difference of means, $\vvec_1 = \deltavec_1$, then changes
+the second probe's logit by
+
+$$
+\alpha \, \deltavec_2\transpose \Sigmamat^{-1} \deltavec_1.
+$$
+
+The change is zero exactly when $\deltavec_1$ and $\deltavec_2$ are orthogonal in the inner product
+$\inner{\avec}{\bvec}_{\Sigmamat^{-1}} = \avec\transpose \Sigmamat^{-1} \bvec$. The Euclidean angle between the two
+directions does not decide it. A probe fitted on all inputs, with the other concept's variation included in its
+covariance, has the same condition.
+
+<Derivation title="The pooled probe has the same condition">
+When the probe for $c_2$ is fitted on all inputs, its within-class covariance also contains the variation of $c_1$. With
+$c_1$ equally often 0 and 1, $c_1$ has variance $\tfrac14$, so the within-class covariance is
+$\Sigmamat_2 = \Sigmamat + k \deltavec_1 \deltavec_1\transpose$ with $k = \tfrac14$. The Sherman-Morrison formula gives
+
+$$
+\Sigmamat_2^{-1} = \Sigmamat^{-1} - \frac{k \, \Sigmamat^{-1} \deltavec_1 \deltavec_1\transpose \Sigmamat^{-1}}{1 + k \, \deltavec_1\transpose \Sigmamat^{-1} \deltavec_1}.
+$$
+
+The pooled probe's normal is $\wvec_2 = \Sigmamat_2^{-1} \deltavec_2$, and steering by $\deltavec_1$ changes its logit
+by
+
+$$
+\begin{aligned}
+\deltavec_2\transpose \Sigmamat_2^{-1} \deltavec_1
+&= \deltavec_2\transpose \Sigmamat^{-1} \deltavec_1 - \frac{k \, (\deltavec_2\transpose \Sigmamat^{-1} \deltavec_1)(\deltavec_1\transpose \Sigmamat^{-1} \deltavec_1)}{1 + k \, \deltavec_1\transpose \Sigmamat^{-1} \deltavec_1} \\
+&= \frac{\deltavec_2\transpose \Sigmamat^{-1} \deltavec_1}{1 + k \, \deltavec_1\transpose \Sigmamat^{-1} \deltavec_1}.
+\end{aligned}
+$$
+
+The denominator is positive, so the change is zero exactly when $\deltavec_2\transpose \Sigmamat^{-1} \deltavec_1 = 0$.
+</Derivation>
+
+Park et al. found the same structure in a language model. They defined a causal inner product, one under which concepts
+that can vary independently of each other are orthogonal. They showed that, under assumptions about the concepts,
+$\inner{\gammavec}{\gammavec'}_C = \gammavec\transpose \cov(\gammavec)^{-1} \gammavec'$ is such an inner product, where
+$\cov(\gammavec)$ is the covariance of the unembedding vectors of words drawn uniformly from the vocabulary. The same
+inner product maps a concept's output-space direction, a probe, to its input-space direction, a steering vector. Under
+the estimated causal inner product, most pairs of causally separable concepts in LLaMA-2-7B were close to orthogonal. In
+that model most were also close to orthogonal under the Euclidean inner product. The causal inner product improved on
+it: the frequent-to-infrequent concept had large Euclidean inner products with many separable concepts and much smaller
+causal ones <Cite id="park2024" />. In the toy
+model below, the covariance of the activation noise plays both roles: it relates probe normals to differences of means,
+and it decides which concept directions count as orthogonal.
+
+<ConceptDirections />
+
+At the defaults the two concept directions are perpendicular but the noise is correlated, with correlation 0.6. Steering
+the query point along the difference of means for $c_1$ moves the logit of $c_2$'s probe by about −2. Dragging $\uvec_2$
+to about 59° makes the two directions orthogonal under the inverse noise covariance, and the side effect falls to about 0.
+Steering along $c_1$'s probe normal at that angle moves $c_2$'s logit by about −6. The exclusive-or of the two concepts
+is a function of the activation, but no line separates its two values, and its probe stays near an accuracy of 0.5.
+
+### Evidence and limits
+
+Linear probes recover the latitude and longitude of places and the dates of historical figures, artworks and news
+headlines from the activations of Llama-2 models <Cite id="gurnee2023" />. Marks and Tegmark found that
+<Gloss name="llm" plural /> linearly represent whether a factual statement is true: the representations show linear
+structure, probes transfer between datasets, and adding the direction makes the model treat false statements as true and
+true ones as false <Cite id="marks2024" />.
+
+Whether a concept looks linear depends on how the concept is defined. Li et al. trained a GPT-style model on sequences
+of legal Othello moves and found a nonlinear representation of the board, with each square's state as black, white or
+empty <Cite id="li2023othello" />. Nanda et al. found a linear representation of the same model's board once each square
+was described relative to the player about to move, as mine, theirs or empty, and steered the model with vector
+arithmetic on it <Cite id="nanda2023othello" />.
+
+Two findings limit the hypothesis. Elhage et al. showed in toy models that networks store more sparse features than they
+have dimensions, as directions that cannot all be orthogonal. This superposition explains why single neurons respond to
+several unrelated concepts, and it makes reading or writing one feature disturb others <Cite id="elhage2022" />. Engels
+et al. found features that are not one-dimensional at all: circles that represent the days of the week and the months of
+the year in <Gloss name="gpt-2" /> and Mistral 7B, which models use for modular arithmetic on days and months
+<Cite id="engels2025" />. The <NoteLink to="superposition-and-polysemanticity">superposition</NoteLink> and
+<NoteLink to="sparse-autoencoders-for-interpretability">sparse autoencoder</NoteLink> notes cover how features in
+superposition are found.
 
 ## Worked example
 
+Two binary concepts $c_1, c_2 \in \set{0, 1}$ move a two-dimensional activation by $\pm 1$ along the unit directions
+$\uvec_1 = (1, 0)$ and $\uvec_2 = (0, 1)$, and correlated noise is added:
+
+$$
+\hvec = (2 c_1 - 1) \uvec_1 + (2 c_2 - 1) \uvec_2 + \epsilonvec, \qquad \epsilonvec \sim \Gauss(\zeros, \Sigmamat), \qquad
+\Sigmamat = \begin{pmatrix} 1 & 0.6 \\ 0.6 & 1 \end{pmatrix}.
+$$
+
+1. **Differences of means.** Each concept moves the mean activation by 2 along its direction:
+   $\deltavec_1 = (2, 0)$ and $\deltavec_2 = (0, 2)$.
+2. **Inverse covariance.** $\det \Sigmamat = 1 - 0.36 = 0.64$, so
+   $\Sigmamat^{-1} = \frac{1}{0.64} \begin{pmatrix} 1 & -0.6 \\ -0.6 & 1 \end{pmatrix} = \begin{pmatrix} 1.5625 & -0.9375 \\ -0.9375 & 1.5625 \end{pmatrix}$.
+3. **Probe normals.** $\wvec_1 = \Sigmamat^{-1} \deltavec_1 = (3.125, -1.875)$, which points 31.0° below $\deltavec_1$.
+   Likewise $\wvec_2 = \Sigmamat^{-1} \deltavec_2 = (-1.875, 3.125)$.
+4. **Steer $c_1$.** Adding $\deltavec_1$ to an activation with $c_1 = 0$ moves it from the mean of its class to the mean
+   of the class with $c_1 = 1$. The logit of the probe for $c_1$ rises by $\wvec_1\transpose \deltavec_1 = 3.125 \times 2
+   = 6.25$.
+5. **Side effect on $c_2$.** The logit of the probe for $c_2$ changes by $\wvec_2\transpose \deltavec_1 = -1.875 \times 2
+   = -3.75$, although $\uvec_1$ and $\uvec_2$ are perpendicular. Under the inverse covariance, their cosine is
+   $-0.9375 / 1.5625 = -0.6$. A probe for $c_2$ fitted on all inputs changes by
+   $-3.75 / (1 + \tfrac14 \times 6.25) = -1.46$, by the derivation above.
+6. **Orthogonal in the right inner product.** Rotate $\uvec_2$ to $(0.6, 1) / \norm{(0.6, 1)} = (0.514, 0.857)$, at
+   59.0° from $\uvec_1$. Then
+   $\Sigmamat^{-1} \uvec_2 = (1.5625 \times 0.514 - 0.9375 \times 0.857, \dots) = (0, 0.857)$, so $\wvec_2 = (0, 1.715)$
+   and steering by $\deltavec_1$ changes $c_2$'s logit by $\wvec_2\transpose \deltavec_1 = 0$. The Euclidean cosine of
+   the two directions is 0.514.
+7. **Steer along the probe normal instead.** Scale $\wvec_1$ to the length of $\deltavec_1$:
+   $\vvec = 2 \wvec_1 / \norm{\wvec_1} = 2 (3.125, -1.875) / 3.644 = (1.715, -1.029)$. The logit for $c_1$ rises by
+   $\wvec_1\transpose \vvec = 2 \norm{\wvec_1} = 7.29$, more than 6.25. With $\uvec_2$ at 59.0°, the logit for $c_2$
+   changes by $\wvec_2\transpose \vvec = 1.715 \times (-1.029) = -1.76$.
+
+The probe normal changes its own probe the most. The difference of means leaves the second concept's probe unchanged
+exactly when the two concepts are orthogonal under $\Sigmamat^{-1}$.
+
 ## Assumptions
 
+- The concept has labelled examples of each value, or counterfactual pairs that differ only in the concept.
+- The direction belongs to one layer. A concept can be linear in one layer and not in another.
+- The linear discriminant's normal $\Sigmamat^{-1} \deltavec$ assumes one within-class covariance shared by the classes.
+- Steering assumes that the later layers respond to an added vector as they respond to natural variation along it. A
+  large scale $\alpha$ moves the activation away from the activations seen in training, where this need not hold.
+
 ## Pitfalls
+
+- **Readable is not used.** A linear probe can read a concept that the network never uses. An intervention along the
+  direction tests whether the network uses it.
+- **Euclidean angles.** The cosine of two concept directions does not measure how much steering one disturbs the other.
+  The inner product of the inverse within-class covariance, or a direct steering test, does.
+- **Probe normals as steering vectors.** A probe normal is tilted by the covariance of unrelated variation, and steering
+  along it changes concepts that the difference of means leaves alone.
+- **The concept's definition.** A concept that is not linear in one description, such as black and white squares, can
+  be linear in another, such as mine and theirs.
+- **Combinations are not linear.** Two linearly represented binary concepts do not make their exclusive-or linearly
+  readable.
+- **More concepts than dimensions.** In superposition, concept directions overlap, and reading or steering one concept
+  interferes with others.

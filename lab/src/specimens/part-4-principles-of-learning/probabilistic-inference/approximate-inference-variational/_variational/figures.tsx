@@ -1,371 +1,586 @@
-import { banana, gaussianMixtureTarget, gaussianTarget } from 'aifn-methods/data/targets'
-import { type LogDensity } from 'aifn-compute/inference/stochastic'
-import { child, normal, stream } from 'aifn-compute/foundation/random'
-import { histogram } from 'aifn-compute/probability/stats'
-import { linspace, tensor, toFlat } from 'aifn-compute/foundation/tensor'
-import { trace } from 'aifn-compute/foundation/trace'
+/**
+ * Variational inference on omai-engine: black-box VI with pathwise and score-function ELBO gradients and Adam, and the
+ * variance of those gradients (vi-study.ts, run in vi.worker.ts); CAVI on a Bayesian Gaussian mixture with
+ * `variationalMixtureAlgorithm` (mixture-study.ts); and CAVI for a Gaussian with unknown mean and precision
+ * (cavi-normal-gamma.ts).
+ */
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { cartesian, contours, heatmap, histogram, lines, points } from 'omai-render/charts'
+import { extentOf, type Figure, type Range } from 'omai-render/figure'
+import { workerStage } from 'omai-render/producer'
 import {
-  bbvi,
-  elbo,
-  fullRankGaussian,
-  gradientVariance,
-  meanFieldGaussian,
-  type Baseline,
-  type GradientEstimator,
-} from 'aifn-compute/inference/variational'
-import { caviGaussianMixture, mixturePredictiveDensity } from 'aifn-methods/inference/mixture-models'
-import { caviNormalGamma, normalGammaPosterior } from 'aifn-methods/inference/conjugate-models'
-import { useMemo, useState } from 'react'
-import { Player } from 'aifn-render/controls'
-import { Figure } from 'aifn-render/layout'
-import { choice, row, slider, useComputed, useFigureState } from 'aifn-render/state'
-import { Bars, Contours, Curve, Plot, Plots, Points, Raster, Readout, useAxis } from 'aifn-render/viz'
-import { ElboPanel, formatValue, histogramBars } from '@lab/views'
+  ControlPanel,
+  FigureFrame,
+  NumberField,
+  Player,
+  ResponsiveChart,
+  Select,
+  useJob,
+  usePlayback,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { Generator, keyFromPath } from 'omai-engine/random'
+import { linspace, toFlat } from 'omai-engine/tensor'
+import { useHeldRange } from '@lab/kit/plot/data'
+import { formatValue } from '@lab/views/format'
+import { caviRun, exactPosterior, logEvidence, type Prior, statistics } from './cavi-normal-gamma'
+import { caviMixture, mixtureData } from './mixture-study'
+import {
+  type BbviRun,
+  densityGrid,
+  type Estimator,
+  type Family,
+  parametersOf,
+  qOf,
+  S_GRID,
+  STEPS,
+  TARGET_NAMES,
+  TARGETS,
+  type TargetName,
+  VARIANCE_ESTIMATORS,
+  type VarianceLine,
+  type ViJob,
+  type ViResult,
+} from './vi-study'
 
-const f3 = (v: number) => formatValue(Number(v.toPrecision(3)))
-const grid = (lo: number, hi: number, n: number) => toFlat(linspace(lo, hi, n))
+const fmt = (v: number, digits = 3) => (Number.isFinite(v) ? formatValue(Number(v.toPrecision(digits))) : '—')
+const f3 = (v: number) => fmt(v, 3)
+const f4 = (v: number) => fmt(v, 4)
 
-type Box = { x: [number, number]; y: [number, number] }
-const TARGET_NAMES = ['correlated Gaussian', 'banana', 'two-mode mixture'] as const
-const TARGETS: Record<string, { target: LogDensity; box: Box }> = {
-  'correlated Gaussian': {
-    target: gaussianTarget(
-      [0.5, -0.5],
-      [
-        [1, 0.85],
-        [0.85, 1],
-      ],
-    ),
-    box: { x: [-3.5, 4], y: [-4, 3.5] },
-  },
-  banana: { target: banana({ a: 1, b: 0.7 }), box: { x: [-3.5, 3.5], y: [-2.5, 6] } },
-  'two-mode mixture': {
-    target: gaussianMixtureTarget(
-      [
-        [-1.8, -1],
-        [1.8, 1],
-      ],
-      0.7,
-    ),
-    box: { x: [-4.5, 4.5], y: [-3.5, 3.5] },
-  },
+/** The value, once it has stopped changing for `ms`: heavy work runs when a control settles. */
+function useSettled<T>(value: T, ms = 250): T {
+  const [settled, setSettled] = useState(value)
+  useEffect(() => {
+    const id = setTimeout(() => setSettled(value), ms)
+    return () => clearTimeout(id)
+  }, [value, ms])
+  return settled
 }
+
+/** Keep the last finished value while a new one runs. */
+function useLastResult<R>(result: R | undefined, initial: R): R {
+  const [held, setHeld] = useState(initial)
+  if (result !== undefined && result !== held) setHeld(result)
+  return result ?? held
+}
+
+/** A job for vi.worker.ts, started once its input settles; `stale` while a newer input waits or runs. */
+function useViJob(input: ViJob, name: string): { result: ViResult | undefined; stale: boolean } {
+  const settled = useSettled(input)
+  const stages = useMemo(
+    () => [
+      workerStage<unknown, ViResult>({
+        name,
+        createWorker: () => new Worker(new URL('./vi.worker.ts', import.meta.url), { type: 'module' }),
+        input: (): ViJob => settled,
+      }),
+    ],
+    [settled, name],
+  )
+  const job = useJob<ViResult>({ stages, inputs: [settled] })
+  return { result: job.phase === 'done' ? job.result : undefined, stale: job.phase === 'running' || settled !== input }
+}
+
+const option = <T extends string>(value: T) => ({ value, label: value })
 
 // ── Black-box VI ───────────────────────────────────────────────────────────────────────────────────────────────────
 
-const MEAN = meanFieldGaussian(2)
-const FULL = fullRankGaussian(2)
-const familyOf = (kind: 'mean-field' | 'full-rank') => (kind === 'full-rank' ? FULL : MEAN)
-
-const STEPS = 600
-const EVERY = 10
+const FAMILIES: Family[] = ['mean-field', 'full-rank']
+const ESTIMATORS: Estimator[] = ['reparameterisation', 'score']
+const BBVI_DEFAULTS = {
+  target: 'correlated Gaussian' as TargetName,
+  family: 'mean-field' as Family,
+  estimator: 'reparameterisation' as Estimator,
+  samples: 4,
+  lr: 0.05,
+}
+const START: BbviRun = {
+  input: BBVI_DEFAULTS,
+  index: [0],
+  lambdas: [parametersOf('mean-field', [0, 0])],
+  means: [[0, 0]],
+  noisy: [Number.NaN],
+  accurate: [Number.NaN],
+}
 
 export function BlackBoxVi() {
-  const state = useFigureState({
-    model: row('1 · target and family', {
-      which: choice(TARGET_NAMES, 'correlated Gaussian', { label: 'target' }),
-      family: choice(['mean-field', 'full-rank'], 'mean-field', { label: 'family' }),
-    }),
-    optimiser: row('2 · gradient estimator and optimiser', {
-      estimator: choice(['reparameterisation', 'score'], 'reparameterisation', { label: 'estimator' }),
-      samples: slider(1, 50, 4, { label: 'draws per gradient S', step: 1 }),
-      lr: slider(0.005, 0.2, 0.05, { label: 'Adam learning rate η₀ (η₀/(1 + t/100))', step: 0.005 }),
-    }),
-  })
-  const { which, family } = state.model
-  const { samples, lr } = state.optimiser
-  const estimator = state.optimiser.estimator as GradientEstimator
-  const [at, setAt] = useState(0)
-  const spec = TARGETS[which]
-  const surface = useMemo(() => {
-    const x = grid(spec.box.x[0], spec.box.x[1], 80)
-    const y = grid(spec.box.y[0], spec.box.y[1], 80)
-    return { x, y, z: y.map((yi) => x.map((xj) => Math.exp(spec.target.logDensity(tensor([xj, yi])) as number))) }
-  }, [spec])
-  // 600 Adam steps plus a 500-draw ELBO at every kept step: rerun on release.
-  const run = useComputed(
-    () => {
-      const tr = trace(
-        bbvi(spec.target, { family, estimator, samples, stepSize: (t: number) => lr / (1 + t / 100) }),
-        { mean0: [0, 0], sd0: 1 },
-        STEPS,
-        { stream: stream('bbvi'), every: EVERY, record: { elbo: (s) => s.elbo } },
-      )
-      // A low-noise ELBO at every kept step (500 draws each; the targets are normalised, so log Z = 0 and −ELBO = KL).
-      const accurate = tr.steps.map(
-        (s, i) => elbo(child(stream('elbo'), i), spec.target, familyOf(family), s.lambda, { samples: 500 }).value,
-      )
-      return { tr, accurate, noisy: toFlat(tr.series.elbo) }
-    },
-    [spec, family, estimator, samples, lr],
-    { mode: 'release' },
+  const tk = useTokens()
+  const { values: v, set } = useParams(BBVI_DEFAULTS)
+  const { target, family, estimator, samples, lr } = v
+  const input = useMemo<ViJob>(
+    () => ({ kind: 'bbvi', target, family, estimator, samples, lr }),
+    [target, family, estimator, samples, lr],
   )
-  const { tr, accurate, noisy } = run.value
-  const k = Math.min(at, tr.steps.length - 1)
-  const st = tr.steps[k]
-  const qField = useMemo(
-    () => surface.y.map((yi) => surface.x.map((xj) => Math.exp(familyOf(family).logDensity(st.lambda, [xj, yi])))),
-    [surface, st, family],
-  )
+  const job = useViJob(input, 'black-box VI')
+  const run = useLastResult(job.result?.kind === 'bbvi' ? job.result.run : undefined, START)
+  const opacity = job.stale ? 0.5 : 1
+  const playback = usePlayback(run.index.length, { fps: 60 })
+  const { pause, seek } = playback
+  useEffect(() => {
+    pause()
+    seek(0)
+  }, [run, pause, seek])
+  const k = Math.min(playback.frame, run.index.length - 1)
+  const box = TARGETS[run.input.target].box
+  const surface = useMemo(() => densityGrid(TARGETS[run.input.target].logProb, box), [run.input.target, box])
+  const qField = useMemo(() => {
+    const q = qOf(run.input.family, run.lambdas[k])
+    return densityGrid((x) => q.logProb(x), box)
+  }, [run, k, box])
   const levels = useMemo(() => {
-    const peak = Math.max(...qField.flat())
+    const peak = Math.max(...qField.z.flat())
     return [0.1 * peak, 0.5 * peak, 0.9 * peak]
   }, [qField])
-  const meanPath = useMemo(() => {
-    const ms = tr.steps.slice(0, k + 1).map((s) => toFlat(s.mean))
-    return { x: ms.map((m) => m[0]), y: ms.map((m) => m[1]) }
-  }, [tr, k])
-  const tx = useAxis({ label: 'θ₀', range: spec.box.x })
-  const ty = useAxis({ label: 'θ₁', range: spec.box.y, equal: tx })
-  const sx = useAxis({ label: 'step', range: [0, STEPS] })
-  const ey = useAxis({ label: 'ELBO', key: `${which}${family}${estimator}`, hold: 'union' })
+  const path = useMemo(() => run.means.slice(0, k + 1), [run, k])
+  const mean = run.means[k]
+  const elboRange = useHeldRange(
+    extentOf([0, ...run.accurate, ...run.noisy].filter(Number.isFinite)) ?? [-1, 0],
+    `${run.input.target}/${run.input.family}/${run.input.estimator}`,
+  )
+
+  const buildTarget = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          heatmap(surface.z, { x: surface.x, y: surface.y, ramp: 'blues', colourBar: false, opacity: 0.7, name: 'p' }),
+          contours(qField.z, {
+            x: qField.x,
+            y: qField.y,
+            levels,
+            labels: false,
+            colour: tk.fg,
+            width: 1.5,
+            opacity,
+            name: 'q',
+          }),
+          lines([
+            {
+              name: 'mean of q',
+              x: path.map((m) => m[0]),
+              y: path.map((m) => m[1]),
+              colour: tk.tab1,
+              width: 2,
+              opacity,
+            },
+          ]),
+          points([{ name: 'mean of q now', x: [mean[0]], y: [mean[1]], colour: tk.tab1, size: 9 }]),
+        ],
+        {
+          figure: fig,
+          title: `target p and q at step ${run.index[k]}`,
+          aspect: 'equal',
+          x: { label: 'θ₀', limits: box.x },
+          y: { label: 'θ₁', limits: box.y },
+        },
+      ),
+    [surface, qField, levels, path, mean, box, run, k, opacity, tk],
+  )
+  const buildElbo = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'log Z = 0', x: [0, STEPS], y: [0, 0], colour: tk.fg, dash: 'dashed', width: 1 },
+            { name: 'ELBO (S draws)', x: run.index, y: run.noisy, colour: tk.tab0, width: 1, opacity: 0.7 * opacity },
+            { name: 'ELBO (500 draws)', x: run.index, y: run.accurate, colour: tk.tab1, width: 2, opacity },
+          ]),
+          points([{ name: 'current', x: [run.index[k]], y: [run.accurate[k]], colour: tk.fg, size: 9 }]),
+        ],
+        {
+          figure: fig,
+          title: 'ELBO against step',
+          legend: true,
+          x: { label: 'step', limits: [0, STEPS] },
+          y: { label: 'ELBO', limits: elboRange },
+        },
+      ),
+    [run, k, elboRange, opacity, tk],
+  )
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Black-box VI fits a Gaussian to a posterior"
       purpose="Adam on stochastic ELBO gradients moves q towards the target; minimising KL(q ‖ p) makes q under-cover: too narrow along correlations with mean field, and on one mode of a mixture."
-      defaultSize="L"
-      state={state}
       controls={
-        <Player
-          label="3 · step"
-          value={k}
-          onChange={setAt}
-          count={tr.steps.length}
-          format={(i) => String(tr.index[i])}
-        />
+        <div className="flex w-full flex-col gap-2">
+          <ControlPanel title="1 · target and family" columns={2}>
+            <Select
+              label="target"
+              value={target}
+              options={TARGET_NAMES.map(option)}
+              onChange={(c) => set({ target: c })}
+            />
+            <Select label="family" value={family} options={FAMILIES.map(option)} onChange={(c) => set({ family: c })} />
+          </ControlPanel>
+          <ControlPanel title="2 · gradient estimator and optimiser" columns={3}>
+            <Select
+              label="estimator"
+              value={estimator}
+              options={ESTIMATORS.map(option)}
+              onChange={(c) => set({ estimator: c })}
+            />
+            <NumberField
+              label="draws per gradient S"
+              value={samples}
+              onChange={(c) => set({ samples: c })}
+              min={2}
+              max={50}
+              integer
+              ladder={[2, 4, 10, 50]}
+            />
+            <NumberField
+              label="Adam learning rate η₀ (η₀/(1 + t/100))"
+              value={lr}
+              onChange={(c) => set({ lr: c })}
+              min={0.005}
+              max={0.2}
+              step={0.005}
+              ladder={[0.01, 0.05, 0.1, 0.2]}
+            />
+          </ControlPanel>
+          <Player controller={playback} stamp={(i) => `3 · step ${run.index[i] ?? 0}`} />
+        </div>
       }
-      readouts={{
-        'at this step': (
-          <>
-            <Readout label="ELBO (500 draws)" value={f3(accurate[k])} />
-            <Readout label="KL(q ‖ p) = −ELBO" value={f3(-accurate[k])} />
-            <Readout label="mean of q" value={toFlat(st.mean).map(f3).join(', ')} />
-          </>
-        ),
-      }}
-      caption="Play from the initial q = N(0, I). Left: the target density with contours of q at 10%, 50% and 90% of its peak and the path of q's mean. Right: the noisy ELBO the optimiser sees and a 500-draw estimate every 10 steps; the targets are normalised, so the gap to 0 is KL(q ‖ p). With the score estimator and S = 4 the path wanders; the reparameterisation estimator converges with S = 1."
+      playback={playback}
+      readouts={[
+        { label: 'ELBO (500 draws)', value: f3(run.accurate[k]) },
+        { label: 'KL(q ‖ p) = −ELBO', value: f3(-run.accurate[k]) },
+        { label: 'mean of q', value: mean.map(f3).join(', ') },
+      ]}
+      caption="Play from the initial q = N(0, I). Left: the target density with contours of q at 10%, 50% and 90% of its peak and the path of q's mean. Right: the ELBO from S fresh draws, as noisy as the optimiser's view, and a 500-draw estimate every 10 steps; the targets are normalised, so the gap to 0 is KL(q ‖ p). With the score estimator and S = 4 the path wanders; the reparameterisation estimator converges with S = 2, the fewest draws omai-engine's estimators take."
     >
-      <Plots cols={2} widths={[1.2, 1]}>
-        <Plot x={tx} y={ty}>
-          <Raster {...surface} valueLabel="p" colorBar={false} fillOpacity={0.7} />
-          <Contours x={surface.x} y={surface.y} z={qField} levels={levels} labels={false} stale={run.stale} />
-          <Curve name="mean of q" {...meanPath} slot={1} stale={run.stale} />
-        </Plot>
-        <Plot x={sx} y={ey}>
-          <Curve name="ELBO (optimiser’s estimate)" x={tr.index} y={noisy} slot={0} thin stale={run.stale} />
-          <Curve name="ELBO (500 draws)" x={tr.index} y={accurate} slot={1} stale={run.stale} />
-          <Curve name="log Z = 0" x={[0, STEPS]} y={[0, 0]} emphasis dashed />
-          <Points name="current" x={[tr.index[k]]} y={[accurate[k]]} emphasis live />
-        </Plot>
-      </Plots>
-    </Figure>
+      <div className="grid w-full gap-2 md:grid-cols-[1.2fr_1fr]">
+        <ResponsiveChart aspect={1.2} build={buildTarget} />
+        <ResponsiveChart aspect={1} build={buildElbo} />
+      </div>
+    </FigureFrame>
   )
 }
 
 // ── Gradient variance ──────────────────────────────────────────────────────────────────────────────────────────────
 
-const S_GRID = [1, 2, 3, 4, 8, 16, 32, 64]
-const ESTIMATORS: { name: string; estimator: GradientEstimator; baseline: Baseline; min: number }[] = [
-  { name: 'reparameterisation', estimator: 'reparameterisation', baseline: 'none', min: 1 },
-  { name: 'score, no baseline', estimator: 'score', baseline: 'none', min: 1 },
-  { name: 'score, leave-one-out baseline', estimator: 'score', baseline: 'leave-one-out', min: 2 },
-  { name: 'score, control variate', estimator: 'score', baseline: 'control-variate', min: 8 },
-]
+const VARIANCE_DEFAULTS = { target: 'correlated Gaussian' as TargetName, shift: 1 }
+const NO_LINES: VarianceLine[] = VARIANCE_ESTIMATORS.map((e) => ({ name: e.name, x: [], y: [] }))
+
+/** Whole decades about the positive values, for a log axis. */
+const decades = (values: readonly number[]): Range => {
+  const [lo, hi] = extentOf(values.filter((v) => v > 0 && Number.isFinite(v))) ?? [0.1, 10]
+  return [10 ** Math.floor(Math.log10(lo)), 10 ** Math.ceil(Math.log10(hi))]
+}
 
 export function GradientVariance() {
-  const state = useFigureState({
-    setup: row('1 · target and q', {
-      which: choice(TARGET_NAMES, 'correlated Gaussian', { label: 'target' }),
-      shift: slider(0, 3, 1, { label: "offset of q's mean (±s, ∓s)", step: 0.1 }),
-    }),
-  })
-  const { which, shift } = state.setup
-  // 100 repeats × 8 draw counts × 4 estimators: rerun on release.
-  const computed = useComputed(
-    () => {
-      const target = TARGETS[which].target
-      const lambda = MEAN.parameters([shift, -shift], 1)
-      return ESTIMATORS.map((e, slot) => {
-        const xs = S_GRID.filter((S) => S >= e.min)
-        return {
-          name: e.name,
-          slot,
-          x: xs,
-          y: xs.map(
-            (S) =>
-              gradientVariance(child(stream('grad-var'), e.name, S), target, MEAN, lambda, {
-                estimator: e.estimator,
-                baseline: e.baseline,
-                samples: S,
-                repeats: 100,
-              }).totalVariance,
+  const tk = useTokens()
+  const { values: v, set } = useParams(VARIANCE_DEFAULTS)
+  const input = useMemo<ViJob>(() => ({ kind: 'variance', target: v.target, shift: v.shift }), [v.target, v.shift])
+  const job = useViJob(input, 'gradient variance')
+  const curves = useLastResult(job.result?.kind === 'variance' ? job.result.lines : undefined, NO_LINES)
+  const opacity = job.stale ? 0.5 : 1
+  const yRange = useHeldRange(decades(curves.flatMap((l) => l.y)), v.target)
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines(
+            curves.map((l, i) => ({
+              name: l.name,
+              x: l.x,
+              y: l.y,
+              colour: [tk.tab0, tk.tab1, tk.tab2][i],
+              markers: true,
+              opacity,
+            })),
           ),
-        }
-      })
-    },
-    [which, shift],
-    { mode: 'release' },
+        ],
+        {
+          figure: fig,
+          title: 'total variance of the ELBO gradient',
+          legend: true,
+          x: { label: 'draws per estimate S', scale: 'log', limits: [S_GRID[0], S_GRID[S_GRID.length - 1]] },
+          y: { label: 'total variance', scale: 'log', limits: yRange },
+        },
+      ),
+    [curves, yRange, opacity, tk],
   )
-  const x = useAxis({ label: 'draws per estimate S', log: true })
-  const y = useAxis({ label: 'total variance', log: true })
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="The variance of the two ELBO gradient estimators"
-      purpose="Both estimators are unbiased, but the reparameterisation gradient uses ∇ log p and has a variance several times below the score function's at every S; baselines close part of the gap."
-      state={state}
-      caption="Total variance Σᵢ Var ĝᵢ of each estimator of the ELBO gradient at a mean-field q = N((s, −s), I), from 100 repeats per point, against the number of draws S (both axes logarithmic). Every line falls like 1/S; the offsets between them are the point. The leave-one-out baseline needs S ≥ 2; the control variate estimates its scale from the other S − 1 draws, which is unstable below S = 8, so it starts there."
+      purpose="Both estimators are unbiased, but the reparameterisation gradient uses ∇ log p and has a variance several times below the score function's at every S; a baseline closes part of the gap."
+      controls={
+        <ControlPanel title="1 · target and q" columns={2}>
+          <Select
+            label="target"
+            value={v.target}
+            options={TARGET_NAMES.map(option)}
+            onChange={(c) => set({ target: c })}
+          />
+          <NumberField
+            label="offset of q's mean (±s, ∓s)"
+            value={v.shift}
+            onChange={(c) => set({ shift: c })}
+            min={0}
+            max={3}
+            step={0.1}
+          />
+        </ControlPanel>
+      }
+      caption="Total variance Σᵢ Var ĝᵢ of each estimator of the ELBO gradient at a mean-field q = N((s, −s), I), from 100 repeats per point, against the number of draws S (both axes logarithmic); at S = 1 it is the single-draw variance, from 1000 draws. Every line falls like 1/S; the offsets between them are the point. The leave-one-out baseline needs S ≥ 2."
     >
-      <Plot x={x} y={y}>
-        {computed.value.map((l) => (
-          <Curve key={l.name} name={l.name} x={l.x} y={l.y} slot={l.slot} showPoints stale={computed.stale} />
-        ))}
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={720 / 280} build={build} />
+    </FigureFrame>
   )
 }
 
 // ── CAVI on a Gaussian mixture ─────────────────────────────────────────────────────────────────────────────────────
 
-const ITERS = 80
-
-const XS = grid(-7, 9, 321)
+const XS = Array.from(toFlat(linspace(-7, 9, 321)))
+const ALPHAS = ['0.001', '0.1', '1', '10'] as const
+const MIXTURE_DEFAULTS = { n: 300, K: 6, alpha0: '0.001' as (typeof ALPHAS)[number] }
+const BINS = 50
 
 export function CaviMixture() {
-  const state = useFigureState({
-    setup: row('1 · data and model', {
-      n: slider(30, 1000, 300, { label: 'data points', step: 10 }),
-      K: slider(1, 10, 6, { label: 'components K', step: 1 }),
-      alpha0: choice([0.001, 0.1, 1, 10], 0.001, { label: 'Dirichlet concentration α₀' }),
-    }),
-  })
-  const { n, K, alpha0 } = state.setup
-  const [at, setAt] = useState(0)
-  const data = useMemo(() => {
-    const s = stream('mixture-data')
-    const centres = [-3, 0.5, 4]
-    const sds = [0.7, 0.5, 1]
-    return Array.from({ length: n }, (_, i) => normal(child(s, i), centres[i % 3], sds[i % 3]))
-  }, [n])
-  const tr = useMemo(
-    () =>
-      trace(caviGaussianMixture(data, K, { alpha0 }), undefined, ITERS, {
-        stream: stream('cavi-init'),
-        record: { elbo: (s) => s.elbo },
-      }),
-    [data, K, alpha0],
+  const tk = useTokens()
+  const { values: v, set } = useParams(MIXTURE_DEFAULTS)
+  const settled = useSettled(`${v.n}/${v.K}/${v.alpha0}`)
+  const [n, K, alpha0] = settled.split('/').map(Number)
+  const data = useMemo(() => mixtureData(n), [n])
+  // 80 sweeps over n points and K components, on the page's thread (a fraction of a second at n = 1000, K = 10).
+  const run = useMemo(() => caviMixture(data, K, alpha0, XS), [data, K, alpha0])
+  const playback = usePlayback(run.steps.length, { fps: 60 })
+  const { pause, seek } = playback
+  useEffect(() => {
+    pause()
+    seek(0)
+  }, [run, pause, seek])
+  const i = Math.min(playback.frame, run.steps.length - 1)
+  const st = run.steps[i]
+  const histTop = useMemo(() => {
+    const counts = new Array<number>(BINS).fill(0)
+    for (const x of data) if (x >= -7 && x <= 9) counts[Math.min(BINS - 1, Math.floor(((x + 7) / 16) * BINS))]++
+    return Math.max(...counts) / (data.length * (16 / BINS))
+  }, [data])
+  const densityRange = useHeldRange([0, Math.max(histTop, ...run.steps.flatMap((s) => s.density)) * 1.05], String(n))
+  const used = st.weights.filter((w) => w > 0.01).length
+  const elbos = useMemo(() => run.steps.map((s) => s.elbo), [run])
+  const iterations = useMemo(() => run.steps.map((_, t) => t), [run])
+  const buildDensity = useCallback(
+    (fig: Figure) => {
+      const tabs = [tk.tab0, tk.tab1, tk.tab2, tk.tab3, tk.tab4, tk.tab5, tk.tab6, tk.tab7, tk.tab8, tk.tab9]
+      return cartesian(
+        [
+          histogram(data, { bins: BINS, range: [-7, 9], density: true, name: 'data', colour: tk.muted, opacity: 0.5 }),
+          lines([
+            { name: 'predictive density', x: XS, y: st.density, colour: tk.fg, width: 2.5 },
+            ...st.weights.flatMap((w, j) =>
+              w > 0.005
+                ? [{ name: `component ${j} (E[π] = ${f3(w)})`, x: XS, y: st.components[j], colour: tabs[j % 10] }]
+                : [],
+            ),
+          ]),
+        ],
+        {
+          figure: fig,
+          title: `data and predictive density at iteration ${i}`,
+          x: { label: 'x', limits: [-7, 9] },
+          y: { label: 'density', limits: densityRange },
+        },
+      )
+    },
+    [data, st, i, densityRange, tk],
   )
-  const i = Math.min(at, tr.steps.length - 1)
-  const st = tr.steps[i]
-  const hist = useMemo(() => histogramBars(histogram(data, { bins: 50, range: [-7, 9] })), [data])
-  const top = useMemo(() => {
-    const pred = mixturePredictiveDensity(st, XS)
-    const comps = toFlat(pred.components)
-    const w = toFlat(st.weights)
-    const components: { name: string; slot: number; y: number[] }[] = []
-    for (let k = 0; k < K; k++)
-      if (w[k] > 0.005)
-        components.push({
-          name: `component ${k} (E[π] = ${f3(w[k])})`,
-          slot: k % 8,
-          y: comps.slice(k * XS.length, (k + 1) * XS.length),
-        })
-    return { density: toFlat(pred.density), components }
-  }, [st, K])
-  const elbos = useMemo(() => toFlat(tr.series.elbo), [tr])
-  const used = toFlat(st.weights).filter((w) => w > 0.01).length
-  const x = useAxis({ label: 'x', range: [-7, 9] })
-  const d = useAxis({ label: 'density', hold: 'union', key: n })
-  const it = useAxis({ label: 'iteration' })
-  const ey = useAxis({ label: 'ELBO' })
+  const buildElbo = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([{ name: 'ELBO', x: iterations, y: elbos, colour: tk.tab0, markers: true }]),
+          points([{ name: 'current', x: [i], y: [st.elbo], colour: tk.fg, size: 9 }]),
+        ],
+        { figure: fig, title: 'ELBO', x: { label: 'iteration' }, y: { label: 'ELBO' } },
+      ),
+    [iterations, elbos, i, st, tk],
+  )
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="CAVI on a Bayesian Gaussian mixture"
       purpose="Coordinate ascent alternates responsibilities and component posteriors; the ELBO rises at every iteration, and with a small Dirichlet concentration α₀ surplus components empty out."
-      defaultSize="L"
-      state={state}
-      controls={<Player label="2 · iteration" value={i} onChange={setAt} count={tr.steps.length} />}
-      readouts={{
-        'at this iteration': (
-          <>
-            <Readout label="ELBO" value={f3(st.elbo)} />
-            <Readout label="components with E[π] > 0.01" value={used} />
-          </>
-        ),
-        run: <Readout label="stopped" value={`${tr.meta.stopped} after ${tr.meta.steps} iterations`} />,
-      }}
-      caption="Data from three Gaussians (means −3, 0.5, 4). Play from the random initialisation. Top: the data histogram, the predictive density (a mixture of Student t, Bishop eq. 10.81) and each component weighted by E[πₖ], at the player's iteration. Bottom: the ELBO, which never decreases. With α₀ = 0.001 and K = 6, three components carry the data; with α₀ = 10 all six stay in use."
+      controls={
+        <div className="flex w-full flex-col gap-2">
+          <ControlPanel title="1 · data and model" columns={3}>
+            <NumberField
+              label="data points"
+              value={v.n}
+              onChange={(c) => set({ n: c })}
+              min={30}
+              max={1000}
+              step={10}
+              integer
+              ladder={[100, 300, 1000]}
+            />
+            <NumberField label="components K" value={v.K} onChange={(c) => set({ K: c })} min={1} max={10} integer />
+            <Select
+              label="Dirichlet concentration α₀"
+              value={v.alpha0}
+              options={ALPHAS.map(option)}
+              onChange={(c) => set({ alpha0: c })}
+            />
+          </ControlPanel>
+          <Player controller={playback} stamp={(t) => `2 · iteration ${t}`} />
+        </div>
+      }
+      playback={playback}
+      readouts={[
+        { label: 'ELBO', value: f3(st.elbo) },
+        { label: 'components with E[π] > 0.01', value: used },
+        { label: 'stopped', value: `${run.status} after ${run.steps.length - 1} iterations` },
+      ]}
+      caption="Data from three Gaussians (means −3, 0.5, 4). Play from the initialisation, which assigns each point to the nearest of K random data points. Top: the data histogram, the predictive density (a mixture of Student t, Bishop eq. 10.81) and each component weighted by E[πₖ], at the player's iteration. Bottom: the ELBO, which never decreases. With α₀ = 0.001 and K = 6, three components carry the data; with α₀ = 10 all six stay in use. The priors on the means and precisions are set from the data, as scikit-learn sets them."
     >
-      <Plots rows={2} heights={[2, 1.2]}>
-        <Plot x={x} y={d}>
-          <Bars name="data" x={hist.x} y={hist.density} edges={hist.edges} muted />
-          <Curve name="predictive density" x={XS} y={top.density} emphasis />
-          {top.components.map((c) => (
-            <Curve key={c.name} name={c.name} x={XS} y={c.y} slot={c.slot} />
-          ))}
-        </Plot>
-        <Plot x={it} y={ey}>
-          <Curve name="ELBO" x={tr.index} y={elbos} slot={0} showPoints />
-          <Points name="current" x={[tr.index[i]]} y={[st.elbo]} emphasis live />
-        </Plot>
-      </Plots>
-    </Figure>
+      <div className="flex w-full flex-col gap-2">
+        <ResponsiveChart aspect={720 / 280} build={buildDensity} />
+        <ResponsiveChart aspect={720 / 170} build={buildElbo} />
+      </div>
+    </FigureFrame>
   )
 }
 
 // ── CAVI for the Gaussian with unknown mean and precision ───────────────────────────────────────────────────────────
 
+const PRIOR: Prior = { mu0: 0, lambda0: 1, a0: 1, b0: 1 }
+const NG_MAX = 100
+let ngDraws: number[] | undefined
+/** The first n of 100 draws from N(1.5, 0.8²), so a larger N adds points. */
+const ngData = (n: number) => {
+  ngDraws ??= Array.from(toFlat(new Generator(keyFromPath(0, 'ng')).normal([NG_MAX])), (z) => 1.5 + 0.8 * z)
+  return ngDraws.slice(0, n)
+}
+
 export function CaviNormalGamma() {
-  const state = useFigureState({
-    data: row('1 · data', { n: slider(2, 100, 10, { label: 'data points N', step: 1 }) }),
-    start: row('2 · start', { tau0: slider(0.01, 5, 0.05, { label: 'starting E[τ]', step: 0.01 }) }),
-  })
-  const { n } = state.data
-  const { tau0 } = state.start
-  const x = useMemo(() => Array.from({ length: n }, (_, i) => normal(child(stream('ng'), i), 1.5, 0.8)), [n])
-  const exact = useMemo(() => normalGammaPosterior(x), [x])
-  const tr = useMemo(
-    () => trace(caviNormalGamma(x), { expectedTau0: tau0 }, 30, { record: { elbo: (s) => s.elbo } }),
-    [x, tau0],
+  const tk = useTokens()
+  const { values: v, set } = useParams({ n: 10, tau0: 0.05 })
+  const x = useMemo(() => ngData(v.n), [v.n])
+  const exact = useMemo(() => {
+    const s = statistics(x)
+    const post = exactPosterior(s, PRIOR)
+    return {
+      meanOfMu: post.mu,
+      varianceOfMu: post.b / ((post.a - 1) * post.lambda),
+      meanOfTau: post.a / post.b,
+      logEvidence: logEvidence(s, PRIOR),
+    }
+  }, [x])
+  const steps = useMemo(() => caviRun(x, PRIOR, v.tau0, 30), [x, v.tau0])
+  const last = steps[steps.length - 1]
+  const path = useMemo(() => steps.flatMap((s, t) => (t === 0 ? [s.at] : [s.half, s.at])), [steps])
+  const elbos = useMemo(() => steps.map((s) => s.elbo), [steps])
+  const index = useMemo(() => steps.map((_, t) => t), [steps])
+  const buildPath = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name: 'CAVI (E[μ], E[τ])',
+              x: path.map((p) => p[0]),
+              y: path.map((p) => p[1]),
+              colour: tk.tab0,
+              markers: true,
+            },
+          ]),
+          points([
+            {
+              name: 'exact posterior means',
+              x: [exact.meanOfMu],
+              y: [exact.meanOfTau],
+              colour: tk.fg,
+              size: 11,
+              symbol: 'diamond',
+            },
+          ]),
+        ],
+        { figure: fig, title: 'the CAVI path', legend: true, x: { label: 'E[μ]' }, y: { label: 'E[τ]' } },
+      ),
+    [path, exact, tk],
   )
-  const last = tr.steps[tr.steps.length - 1]
-  const path = useMemo(() => {
-    const pts = tr.steps.flatMap((s) => [
-      [s.halfStep.muMean, s.halfStep.expectedTau],
-      [s.muMean, s.expectedTau],
-    ])
-    return { x: pts.map((p) => p[0]), y: pts.map((p) => p[1]) }
-  }, [tr])
-  const elbos = useMemo(() => toFlat(tr.series.elbo), [tr])
-  const mu = useAxis({ label: 'E[μ]' })
-  const tau = useAxis({ label: 'E[τ]' })
+  const buildElbo = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'ELBO', x: index, y: elbos, colour: tk.tab0, markers: true },
+            {
+              name: 'log p(x)',
+              x: [0, index[index.length - 1]],
+              y: [exact.logEvidence, exact.logEvidence],
+              colour: tk.fg,
+              dash: 'dashed',
+              width: 1,
+            },
+          ]),
+        ],
+        { figure: fig, title: 'ELBO and log evidence', legend: true, x: { label: 'step' }, y: { label: 'ELBO' } },
+      ),
+    [index, elbos, exact, tk],
+  )
   return (
     <>
-      <Figure
+      <FigureFrame
+        width="fill"
+        height="auto"
         title="CAVI for a Gaussian with unknown mean and precision"
         purpose="The mean-field updates of q(μ) and q(τ) alternate along the axes of (E[μ], E[τ]) and settle on the exact posterior means."
-        state={state}
-        readouts={{
-          'q against the exact posterior': (
-            <>
-              <Readout label="E_q[μ] / exact" value={`${f3(last.muMean)} / ${f3(exact.meanOfMu)}`} />
-              <Readout label="Var_q[μ] / exact" value={`${f3(1 / last.muPrecision)} / ${f3(exact.varianceOfMu)}`} />
-              <Readout label="E_q[τ] / exact" value={`${f3(last.expectedTau)} / ${f3(exact.meanOfTau)}`} />
-            </>
-          ),
-        }}
+        controls={
+          <div className="flex w-full flex-col gap-2">
+            <ControlPanel title="1 · data" columns={1}>
+              <NumberField
+                label="data points N"
+                value={v.n}
+                onChange={(c) => set({ n: c })}
+                min={2}
+                max={NG_MAX}
+                integer
+                ladder={[2, 10, 100]}
+              />
+            </ControlPanel>
+            <ControlPanel title="2 · start" columns={1}>
+              <NumberField
+                label="starting E[τ]"
+                value={v.tau0}
+                onChange={(c) => set({ tau0: c })}
+                min={0.01}
+                max={5}
+                step={0.01}
+                ladder={[0.05, 0.5, 5]}
+              />
+            </ControlPanel>
+          </div>
+        }
+        readouts={[
+          { label: 'E_q[μ] / exact', value: `${f3(last.q.mu)} / ${f3(exact.meanOfMu)}` },
+          { label: 'Var_q[μ] / exact', value: `${f3(1 / last.q.lambda)} / ${f3(exact.varianceOfMu)}` },
+          { label: 'E_q[τ] / exact', value: `${f3(last.q.a / last.q.b)} / ${f3(exact.meanOfTau)}` },
+        ]}
         caption="Data: N draws from N(1.5, 0.8²); prior μ₀ = 0, λ₀ = 1, a₀ = b₀ = 1. The first update sets E[μ] (horizontal move), the second E[τ] (vertical move). The factorised q matches E[μ] exactly and under-states Var[μ], most visibly for small N."
       >
-        <Plot x={mu} y={tau}>
-          <Curve name="CAVI (E[μ], E[τ])" {...path} slot={0} showPoints />
-          <Points name="exact posterior means" x={[exact.meanOfMu]} y={[exact.meanOfTau]} emphasis />
-        </Plot>
-      </Figure>
-      <Figure
+        <ResponsiveChart aspect={720 / 320} build={buildPath} />
+      </FigureFrame>
+      <FigureFrame
+        width="fill"
+        height="auto"
         title="Its ELBO rises to log p(x)"
         purpose="The ELBO climbs to just below log p(x); the gap is KL(q ‖ p(μ, τ | x)), which stays positive because the posterior does not factorise."
+        readouts={[
+          { label: 'final ELBO', value: f4(last.elbo) },
+          { label: 'log p(x)', value: f4(exact.logEvidence) },
+          { label: 'KL(q ‖ p) = log p(x) − ELBO', value: f4(exact.logEvidence - last.elbo) },
+        ]}
       >
-        <ElboPanel elbo={elbos} steps={tr.index} logEvidence={exact.logEvidence} />
-      </Figure>
+        <ResponsiveChart aspect={720 / 240} build={buildElbo} />
+      </FigureFrame>
     </>
   )
 }

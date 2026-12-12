@@ -1,120 +1,184 @@
-import { useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points as pointLayer } from 'omai-render/charts'
+import { niceRange, type Figure } from 'omai-render/figure'
 import {
-  Button,
-  Curve,
-  Figure,
-  float,
-  formatNumber,
-  Handle,
-  int,
-  Plot,
-  Points,
-  Readout,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
-import { eigSymmetric, type Matrix } from '../../_shared/linalg'
-import { linspace, toFlat } from 'aifn-compute/foundation/tensor'
-import { normal, stream } from 'aifn-compute/foundation/random'
+  DraggableLine,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  Select,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { Button } from '@/components/ui/button'
+import { covarianceEstimator, quadraticInverseShrinkage } from 'omai-engine/covariance'
+import { linspace, toFlat } from 'omai-engine/tensor'
+import { useHeldRange } from '../../_shared/charts'
+import { ar1Covariance, eigenvalues, gaussianRows, scaledFrobenius, type Matrix } from '../_shared/covariance'
 
 const P = 40
-const RHO = 0.5
-/** True covariance Σ_ij = 0.5^|i−j|, an AR(1) process: eigenvalues between about 0.33 and 2.97. */
-const SIGMA: Matrix = Array.from({ length: P }, (_, i) => Array.from({ length: P }, (_, j) => RHO ** Math.abs(i - j)))
-/** Cholesky factor of an AR(1) covariance in closed form: x_i = ρ x_{i−1} + √(1 − ρ²) ε_i. */
-function draw(n: number, seed: number): Matrix {
-  const r = stream(seed)
-  return Array.from({ length: n }, () => {
-    const x = new Array<number>(P)
-    x[0] = normal(r)
-    for (let i = 1; i < P; i++) x[i] = RHO * x[i - 1] + Math.sqrt(1 - RHO * RHO) * normal(r)
-    return x
-  })
+const TRUTHS = [
+  { value: 'ar1', label: 'AR(1), ρ = 0.5' },
+  { value: 'clusters', label: 'two clusters of eigenvalues' },
+] as const
+type Truth = (typeof TRUTHS)[number]['value']
+/** Σ_ij = 0.5^|i−j|, eigenvalues between about 0.33 and 2.97; or eight eigenvalues of 10 and thirty-two of 1. */
+const SIGMAS: Record<Truth, Matrix> = {
+  ar1: ar1Covariance(P, 0.5),
+  clusters: Array.from({ length: P }, (_, i) =>
+    Array.from({ length: P }, (_, j) => (i === j ? (i < P / 5 ? 10 : 1) : 0)),
+  ),
 }
+const INDEX = Array.from({ length: P }, (_, i) => i + 1)
+const DELTAS = toFlat(linspace(0, 1, 51))
 
-/** Squared Frobenius norm divided by p, the loss Ledoit and Wolf use. */
-const loss = (a: Matrix, b: Matrix) =>
-  a.reduce((s, row, i) => s + row.reduce((t, v, j) => t + (v - b[i][j]) ** 2, 0), 0) / P
-
-/** Sample covariance (mean known to be zero, divisor n) and the Ledoit–Wolf shrinkage intensity toward mI. */
+/**
+ * Sample covariance (mean known to be zero, divisor n), its mean eigenvalue m, the Ledoit–Wolf and OAS intensities
+ * toward mI, and the analytical nonlinear (quadratic-inverse) shrinkage, all from omai's covariance estimators.
+ */
 function fit(x: Matrix) {
-  const n = x.length
-  const s: Matrix = Array.from({ length: P }, (_, a) =>
-    Array.from({ length: P }, (_, b) => x.reduce((t, row) => t + row[a] * row[b], 0) / n),
-  )
+  const s = covarianceEstimator({ method: 'empirical', assumeCentered: true }).fit({ x }).params.covariance
   const m = s.reduce((t, row, i) => t + row[i], 0) / P
-  const target = s.map((row, i) => row.map((_, j) => (i === j ? m : 0)))
-  const d2 = loss(s, target)
-  // b̄² = (1/n²) Σ_k ‖x_k x_kᵀ − S‖², the estimated sampling variance of S.
-  const bBar2 =
-    x.reduce(
-      (t, row) => t + s.reduce((u, srow, a) => u + srow.reduce((v, sab, b) => v + (row[a] * row[b] - sab) ** 2, 0), 0),
-      0,
-    ) /
-    (P * n * n)
-  const b2 = Math.min(bBar2, d2)
-  return { s, m, delta: d2 > 0 ? b2 / d2 : 1 }
+  const lw = covarianceEstimator({ method: 'ledoit-wolf', assumeCentered: true }).fit({ x }).params.shrinkage
+  const oas = covarianceEstimator({ method: 'oas', assumeCentered: true }).fit({ x }).params.shrinkage
+  const nonlinear = quadraticInverseShrinkage(x, { assumeCentered: true })
+  return { s, m, lw, oas, nonlinear }
 }
 
 const shrink = (s: Matrix, m: number, delta: number): Matrix =>
   s.map((row, i) => row.map((v, j) => (1 - delta) * v + (i === j ? delta * m : 0)))
 
-const TRUE_EIG = eigSymmetric(SIGMA).values
-const INDEX = Array.from({ length: P }, (_, i) => i + 1)
-const DELTAS = toFlat(linspace(0, 1, 51))
-
 export function ShrinkageExplorer() {
-  const state = useFigureState({
-    n: int(50, { min: 10, max: 400, step: 5, label: 'observations n' }),
-    delta: float(0.3, { min: 0, max: 1, step: 0.01, label: 'shrinkage δ' }),
-  })
-  const sample = useMemo(() => fit(draw(state.n, 9)), [state.n])
-  const sampleEig = useMemo(() => eigSymmetric(sample.s).values, [sample])
+  const t = useTokens()
+  const { values, set } = useParams({ truth: 'ar1' as Truth, n: 50, delta: 0.3 })
+  const { truth, n, delta } = values
+  const sigma = SIGMAS[truth]
+  const trueEig = useMemo(() => eigenvalues(sigma), [sigma])
+  const sample = useMemo(() => fit(gaussianRows(9, n, sigma)), [n, sigma])
+  const sampleEig = useMemo(() => eigenvalues(sample.s), [sample])
+  const nonlinearEig = useMemo(() => [...sample.nonlinear.shrunkEigenvalues].sort((a, b) => b - a), [sample])
   // Shrinkage keeps the eigenvectors and maps each eigenvalue λ to (1 − δ)λ + δm.
-  const shrunkEig = sampleEig.map((l) => (1 - state.delta) * l + state.delta * sample.m)
-  const curve = useMemo(() => DELTAS.map((d) => loss(shrink(sample.s, sample.m, d), SIGMA)), [sample])
-  const current = loss(shrink(sample.s, sample.m, state.delta), SIGMA)
+  const shrunkEig = sampleEig.map((l) => (1 - delta) * l + delta * sample.m)
+  const curve = useMemo(() => DELTAS.map((d) => scaledFrobenius(shrink(sample.s, sample.m, d), sigma)), [sample, sigma])
+  const current = scaledFrobenius(shrink(sample.s, sample.m, delta), sigma)
+  const nonlinearError = useMemo(() => scaledFrobenius(sample.nonlinear.covariance, sigma), [sample, sigma])
   const oracle = DELTAS[curve.indexOf(Math.min(...curve))]
   const cond = (e: number[]) => (e[P - 1] > 1e-9 ? formatNumber(e[0] / e[P - 1]) : '∞')
 
-  const xAxis = useAxis({ label: 'eigenvalue rank', hold: 'union' })
-  const yAxis = useAxis({ label: 'eigenvalue', range: [0, undefined], hold: 'union' })
-  const xAxis2 = useAxis({ label: 'shrinkage δ', range: [0, 1] })
-  const yAxis2 = useAxis({ label: '‖Σ̂ − Σ‖² / p', range: [0, undefined], hold: 'union' })
+  const eigRange = useHeldRange(niceRange([0, Math.max(...sampleEig, ...trueEig)]), truth)
+  const errorRange = useHeldRange(niceRange([0, Math.max(...curve)]), truth)
+
+  const buildEig = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'true Σ', x: INDEX, y: trueEig, colour: t.tab2, width: 2, dash: 'dashed' },
+            { name: 'sample S', x: INDEX, y: sampleEig, colour: t.tab0, width: 2 },
+            { name: 'linear shrinkage', x: INDEX, y: shrunkEig, colour: t.tab1, width: 2 },
+            { name: 'nonlinear shrinkage', x: INDEX, y: nonlinearEig, colour: t.tab4, width: 2 },
+          ]),
+        ],
+        {
+          figure: fig,
+          x: { label: 'eigenvalue rank', limits: [1, P] },
+          y: { label: 'eigenvalue', limits: eigRange },
+        },
+      ),
+    [trueEig, sampleEig, shrunkEig, nonlinearEig, eigRange, t],
+  )
+
+  const buildError = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'linear shrinkage', x: DELTAS, y: curve, colour: t.tab1, width: 2 },
+            {
+              name: 'nonlinear shrinkage',
+              x: [0, 1],
+              y: [nonlinearError, nonlinearError],
+              colour: t.tab4,
+              width: 1.5,
+              dash: 'dotted',
+            },
+          ]),
+          pointLayer([{ name: 'current δ', x: [delta], y: [current], colour: t.fg, symbol: 'diamond', size: 16 }]),
+        ],
+        {
+          figure: fig,
+          x: { label: 'shrinkage δ', limits: [0, 1] },
+          y: { label: '‖Σ̂ − Σ‖² / p', limits: errorRange },
+        },
+      ),
+    [curve, nonlinearError, delta, current, errorRange, t],
+  )
+
   return (
-    <Figure
-      title="Shrinking the sample covariance toward a multiple of the identity"
-      state={state}
-      caption="Forty variables with covariance 0.5^|i−j|. Left: the sorted eigenvalues of the true covariance (dashed), the sample covariance and the shrunk estimate. With few observations the sample eigenvalues spread far beyond the true range, and below n = 40 the smallest are zero. Right: the estimation error for every shrinkage intensity δ. Drag the line labelled δ, use the slider, or apply the Ledoit–Wolf estimate, which lands near the minimum without knowing the truth."
+    <FigureFrame
+      width="fill"
+      height="auto"
+      title="Shrinking the sample covariance: one intensity for all, or one per eigenvalue"
+      caption="Forty variables. Left: the sorted eigenvalues of the true covariance (dashed), the sample covariance, the linear shrinkage estimate at δ and the nonlinear (quadratic-inverse) shrinkage estimate. With few observations the sample eigenvalues spread far beyond the true range, and below n = 40 the smallest are zero. Right: the estimation error of linear shrinkage for every intensity δ, and the error of nonlinear shrinkage (dotted). Drag the line labelled δ, use the field, or apply the Ledoit–Wolf or OAS estimate, which land near the minimum without knowing the truth. With two clusters of true eigenvalues, linear shrinkage cannot pull both clusters to their own centres; nonlinear shrinkage can."
       controls={
         <>
-          <Button variant="outline" size="sm" onClick={() => state.set('delta', sample.delta)}>
+          <Select label="truth" value={truth} options={TRUTHS} onChange={(v) => set({ truth: v })} />
+          <NumberField
+            label="observations n"
+            value={n}
+            onChange={(v) => set({ n: v })}
+            min={10}
+            max={400}
+            step={5}
+            integer
+            ladder={[20, 50, 200]}
+          />
+          <NumberField
+            label="shrinkage δ"
+            value={delta}
+            onChange={(v) => set({ delta: v })}
+            min={0}
+            max={1}
+            step={0.01}
+          />
+          <Button variant="outline" size="sm" onClick={() => set({ delta: sample.lw })}>
             Ledoit–Wolf δ
+          </Button>
+          <Button variant="outline" size="sm" onClick={() => set({ delta: sample.oas })}>
+            OAS δ
           </Button>
         </>
       }
-      readouts={
-        <>
-          <Readout label="Ledoit–Wolf δ" value={formatNumber(sample.delta)} />
-          <Readout label="best δ for this sample" value={formatNumber(oracle)} />
-          <Readout label="error of S" value={formatNumber(curve[0])} />
-          <Readout label="error at δ" value={formatNumber(current)} />
-          <Readout label="condition number: S, shrunk" value={`${cond(sampleEig)}, ${cond(shrunkEig)}`} />
-        </>
-      }
+      readouts={[
+        { label: 'Ledoit–Wolf δ, OAS δ', value: `${formatNumber(sample.lw)}, ${formatNumber(sample.oas)}` },
+        { label: 'best δ for this sample', value: formatNumber(oracle) },
+        { label: 'error of S', value: formatNumber(curve[0]) },
+        { label: 'error at δ', value: formatNumber(current) },
+        { label: 'error of nonlinear shrinkage', value: formatNumber(nonlinearError) },
+        { label: 'condition number: S, shrunk', value: `${cond(sampleEig)}, ${cond(shrunkEig)}` },
+      ]}
     >
       <div className="grid gap-4 md:grid-cols-2">
-        <Plot x={xAxis} y={yAxis} height={320}>
-          <Curve name="true Σ" x={INDEX} y={TRUE_EIG} dashed slot={2} />
-          <Curve name="sample S" x={INDEX} y={sampleEig} slot={0} />
-          <Curve name="shrunk" x={INDEX} y={shrunkEig} slot={1} />
-        </Plot>
-        <Plot x={xAxis2} y={yAxis2} height={320}>
-          <Curve name="error" x={DELTAS} y={curve} slot={1} />
-          <Points name="current δ" x={[state.delta]} y={[current]} emphasis />
-          <Handle {...state.handle('delta', { label: 'δ' })} />
-        </Plot>
+        <ResponsiveChart className="min-w-0" aspect={720 / 320} narrowAspect={350 / 320} build={buildEig} />
+        <ResponsiveChart
+          className="min-w-0"
+          aspect={720 / 320}
+          narrowAspect={350 / 320}
+          build={buildError}
+          overlay={
+            <DraggableLine
+              axis="x"
+              value={delta}
+              min={0}
+              max={1}
+              step={0.01}
+              label="δ"
+              onChange={(v) => set({ delta: v })}
+            />
+          }
+        />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

@@ -1,22 +1,27 @@
-import { useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  Curve,
-  Figure,
-  float,
-  formatNumber,
-  Handle,
-  int,
-  Plot,
-  Plots,
-  Points,
-  Readout,
-  setting,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
-import { child, normal, stream } from 'aifn-compute/foundation/random'
-import { complex, realPart, type Tensor, tensor, toFlat, toRows } from 'aifn-compute/foundation/tensor'
-import { lruConvolve, lruEigenvalues, lruKernel, lruRingInit, lruScan, type LruReadout } from 'aifn-compute/nn/sequence'
+  DraggableLine,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  Toggle,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import {
+  causalConvolution,
+  type LRUParams,
+  lruEigenvalues,
+  lruInit,
+  lruScan,
+  parallelScanComplex,
+} from 'omai-engine/nn'
+import { Generator, keyFromPath } from 'omai-engine/random'
+import { absComplex, complex, exp, mul, ones, tensor, toArray, toFlat, zeros } from 'omai-engine/tensor'
+import { fitRange, useHeldRange } from '../../../_shared/axis-helpers'
 
 const T = 256
 const STEPS = Array.from({ length: T }, (_, k) => k)
@@ -24,11 +29,16 @@ const CIRCLE = Array.from({ length: 181 }, (_, i) => (2 * Math.PI * i) / 180)
 
 /** A burst of seeded noise for 32 steps, then silence, so the output shows how long the layer remembers. */
 const U = (() => {
-  const r = stream(5)
-  return STEPS.map((k) => (k < 32 ? normal(r) : 0))
+  const burst = toFlat(new Generator(5).normal([32]))
+  return STEPS.map((k) => (k < 32 ? burst[k] : 0))
 })()
-const U_TENSOR = tensor(U)
-const IMPULSE = tensor(STEPS.map((k) => (k === 0 ? 1 : 0)))
+/** The input and a unit impulse as one sequence of one channel, [1, T, 1]. */
+const U_SEQUENCE = [U.map((u) => [u])]
+const IMPULSE = STEPS.map((k) => (k === 0 ? 1 : 0))
+const IMPULSE_SEQUENCE = [IMPULSE.map((u) => [u])]
+const IMPULSE_COLUMN = tensor(IMPULSE.map((u) => [u]))
+
+const snap = (v: number, step: number) => Number((Math.round(v / step) * step).toFixed(4))
 
 const ring = (radius: number) => ({
   x: CIRCLE.map((a) => radius * Math.cos(a)),
@@ -41,42 +51,47 @@ const ring = (radius: number) => ({
  * the parallel scan and by convolution with the layer's kernel.
  */
 export function LruRing() {
-  const state = useFigureState({
-    rMin: float(0.9, { min: 0, max: 0.999, step: 0.001, label: 'r_min', onChart: true }),
-    rMax: float(0.99, { min: 0.01, max: 0.9999, step: 0.0001, label: 'r_max', onChart: true }),
-    phase: float(2, { min: 0.02, max: 2, step: 0.01, label: 'max phase (× π)', suggestions: [0.1, 1, 2] }),
-    n: int(16, { min: 1, max: 64, label: 'states n', suggestions: [4, 16, 64] }),
-    normalise: setting(true, 'normalise inputs by γ = √(1 − |λ|²)'),
-    seed: int(0, { min: 0, max: 99, label: 'seed', suggestions: [0, 1, 2] }),
+  const tk = useTokens()
+  const { values, set } = useParams({
+    rMin: 0.9,
+    rMax: 0.99,
+    phase: 2,
+    n: 16,
+    normalise: true as boolean,
+    seed: 0,
   })
-  const { rMin, rMax, phase, n, normalise, seed } = state
+  const { rMin, rMax, phase, n, normalise, seed } = values
   const lo = Math.min(rMin, rMax)
   const hi = Math.max(rMin, rMax)
-
   const model = useMemo(() => {
-    const root = stream(seed)
-    const params = lruRingInit(n, { rMin: lo, rMax: hi, maxPhase: phase * Math.PI }, child(root, 0))
-    const rc = child(root, 1)
+    const init = lruInit(keyFromPath(0, seed, 0), n, 1, { rMin: lo, rMax: hi, maxPhase: phase * Math.PI })
+    const rc = new Generator(keyFromPath(0, seed, 1))
     const scale = 1 / Math.sqrt(n)
-    const cRe = Array.from({ length: n }, () => scale * normal(rc))
-    const cIm = Array.from({ length: n }, () => scale * normal(rc))
-    const ones = tensor(Array(n).fill(1))
-    const zeros = tensor(Array(n).fill(0))
-    const readout: LruReadout = { B: complex(ones, zeros), C: complex(tensor(cRe), tensor(cIm)), normalise }
+    // One input and one output: B = 1 for every state, complex normal C, no skip; γ = 1 without the normalisation.
+    const params: LRUParams = {
+      ...init,
+      gammaLog: normalise ? init.gammaLog : zeros([n]),
+      bRe: ones([n, 1]),
+      bIm: zeros([n, 1]),
+      cRe: rc.normal([1, n], 0, scale),
+      cIm: rc.normal([1, n], 0, scale),
+      d: zeros([1]),
+    }
     const eigen = lruEigenvalues(params)
     const ev = {
-      re: toFlat(eigen.re as Tensor),
-      im: toFlat(eigen.im as Tensor),
-      modulus: toFlat(eigen.modulus as Tensor),
+      re: toFlat(eigen.re),
+      im: toFlat(eigen.im),
+      modulus: toFlat(absComplex(complex(eigen.re, eigen.im))),
     }
-    const scanY = toFlat(lruScan(U_TENSOR, params, readout).y as Tensor)
-    const conv = toFlat(lruConvolve(U_TENSOR, params, readout) as Tensor)
-    const kernel = toFlat(lruKernel(params, readout, T) as Tensor)
-    // Impulse response of each state, Re(γ_j λ_j^k), from the scan of a unit impulse.
-    const impulse = lruScan(IMPULSE, params, { ...readout, C: complex(ones, zeros) })
-    const stateRows = toRows(realPart(impulse.states as Tensor))
+    const scanY = toFlat(lruScan(params, U_SEQUENCE).y)
+    // The kernel K_k is the layer's response to a unit impulse; the convolution with it gives the scan's output.
+    const kernel = toFlat(lruScan(params, IMPULSE_SEQUENCE).y)
+    const conv = toFlat(causalConvolution(U, kernel))
+    // Impulse response of each state, Re(γ_j λ_j^k): the scan of h_k = λ h_{k−1} + γ δ_k.
+    const impulse = parallelScanComplex(eigen, { re: mul(IMPULSE_COLUMN, exp(params.gammaLog)), im: zeros([T, n]) })
+    const stateRows = toArray(impulse.re) as number[][]
     const responses = Array.from({ length: n }, (_, j) => stateRows.map((row) => row[j]))
-    const gammaLog = toFlat(params.gammaLog)
+    const gammaLog = toFlat(init.gammaLog)
     const halfLives = ev.modulus.map((r) => Math.log(0.5) / Math.log(r)).sort((a, b) => a - b)
     const gains = ev.modulus.map((r, j) => (normalise ? Math.exp(2 * gammaLog[j]) : 1) / (1 - r * r))
     const error = Math.max(...scanY.map((v, k) => Math.abs(v - conv[k])))
@@ -88,49 +103,154 @@ export function LruRing() {
   const outer = useMemo(() => ring(hi), [hi])
   const median = model.halfLives[Math.floor(model.halfLives.length / 2)]
 
-  const reAxis = useAxis({ label: 'Re λ', range: [-1.1, 1.1] })
-  const imAxis = useAxis({ label: 'Im λ', range: [-1.1, 1.1], equal: reAxis })
-  const kAxis = useAxis({ label: 'step k', range: [0, T - 1] })
-  const respAxis = useAxis({ label: 'Re(γ λ^k)', hold: 'union', key: `${normalise}` })
-  const yAxis = useAxis({ label: 'y_k', hold: 'union', key: `${normalise}-${seed}` })
-  const kerAxis = useAxis({ label: 'kernel K_k', hold: 'union', key: `${normalise}-${seed}` })
+  const joined = useMemo(
+    () => ({
+      x: model.responses.flatMap(() => [...STEPS, NaN]),
+      y: model.responses.flatMap((r) => [...r, NaN]),
+    }),
+    [model.responses],
+  )
+  const respRange = useHeldRange(fitRange(joined.y), `${normalise}`)
+  const yRange = useHeldRange(fitRange([...U, ...model.scan]), `${normalise}-${seed}`)
+  const kerRange = useHeldRange(fitRange(model.kernel), `${normalise}-${seed}`)
+
+  const buildPlane = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'unit circle', ...unit, colour: tk.muted, width: 1, opacity: 0.7 },
+            { name: 'ring', ...inner, colour: tk.muted, width: 1, opacity: 0.7, dash: 'dashed' },
+            { name: 'ring', ...outer, colour: tk.muted, width: 1, opacity: 0.7, dash: 'dashed' },
+          ]),
+          points([{ name: 'eigenvalue λ', x: model.ev.re, y: model.ev.im, colour: tk.tab0 }]),
+        ],
+        {
+          figure: fig,
+          aspect: 'equal',
+          x: { label: 'Re λ', limits: [-1.1, 1.1] },
+          y: { label: 'Im λ', limits: [-1.1, 1.1] },
+        },
+      ),
+    [unit, inner, outer, model.ev, tk],
+  )
+  const buildResponses = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [lines([{ name: 'state impulse response', ...joined, colour: tk.tab0, width: 1, opacity: 0.45 }])],
+        { figure: fig, x: { label: 'step k', limits: [0, T - 1] }, y: { label: 'Re(γ λ^k)', limits: respRange } },
+      ),
+    [joined, respRange, tk],
+  )
+  const buildKernel = useCallback(
+    (fig: Figure) =>
+      cartesian([lines([{ name: 'kernel K_k = Re Σ C γ λ^k B', x: STEPS, y: model.kernel, colour: tk.tab3 }])], {
+        figure: fig,
+        x: { label: 'step k', limits: [0, T - 1] },
+        y: { label: 'kernel K_k', limits: kerRange },
+      }),
+    [model.kernel, kerRange, tk],
+  )
+  const buildOutput = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'input u', x: STEPS, y: U, colour: tk.muted, width: 1, opacity: 0.7 },
+            { name: 'scan', x: STEPS, y: model.scan, colour: tk.tab1 },
+          ]),
+          points([{ name: 'convolution', x: STEPS, y: model.conv, colour: tk.tab2, size: 5 }]),
+        ],
+        { figure: fig, x: { label: 'step k', limits: [0, T - 1] }, y: { label: 'y_k', limits: yRange } },
+      ),
+    [model.scan, model.conv, yRange, tk],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Eigenvalues on a ring set the memory of a linear recurrence"
-      state={state}
       caption="The linear recurrent unit draws n eigenvalues uniformly on the ring r_min ≤ |λ| ≤ r_max of the complex plane, with phases from 0 to the maximum. Drag the lines labelled r_min and r_max along the real axis. Each state's impulse response Re(γλ^k) decays by |λ| per step and rotates by the phase. The input is 32 steps of noise followed by silence: the output keeps ringing for as long as the slowest eigenvalue remembers. The kernel K_k sums the responses with the output weights C. The scan (line) and the convolution with that kernel (dots) give the same output. Switch off the normalisation to see the state gain 1/(1 − |λ|²) blow up as r_max approaches 1."
-      readouts={
+      controls={
         <>
-          <Readout label="median half-life ln ½ / ln|λ|" value={`${formatNumber(median)} steps`} />
-          <Readout label="mean white-noise state gain" value={formatNumber(model.gain)} />
-          <Readout label="max |scan − convolution|" value={model.error.toExponential(1)} />
+          <NumberField
+            label="max phase (× π)"
+            value={phase}
+            onChange={(v) => set({ phase: v })}
+            min={0.02}
+            max={2}
+            step={0.01}
+            ladder={[0.1, 1, 2]}
+            slider={false}
+          />
+          <NumberField
+            label="states n"
+            value={n}
+            onChange={(v) => set({ n: v })}
+            min={1}
+            max={64}
+            step={1}
+            integer
+            ladder={[4, 16, 64]}
+            slider={false}
+          />
+          <Toggle
+            label="normalise inputs by γ = √(1 − |λ|²)"
+            value={normalise}
+            onChange={(v) => set({ normalise: v })}
+          />
+          <NumberField
+            label="seed"
+            value={seed}
+            onChange={(v) => set({ seed: v })}
+            min={0}
+            max={99}
+            step={1}
+            integer
+            ladder={[0, 1, 2]}
+            slider={false}
+          />
         </>
       }
+      readouts={[
+        { label: 'median half-life ln ½ / ln|λ|', value: `${formatNumber(median)} steps` },
+        { label: 'mean white-noise state gain', value: formatNumber(model.gain) },
+        { label: 'max |scan − convolution|', value: model.error.toExponential(1) },
+      ]}
     >
-      <Plots rows={2} cols={2} heights={[1, 1]}>
-        <Plot x={reAxis} y={imAxis}>
-          <Curve name="unit circle" x={unit.x} y={unit.y} muted />
-          <Curve name="ring" x={inner.x} y={inner.y} muted dashed />
-          <Curve name="ring" x={outer.x} y={outer.y} muted dashed />
-          <Points name="eigenvalue λ" x={model.ev.re} y={model.ev.im} slot={0} />
-          <Handle {...state.handle('rMin', { label: 'r_min' })} />
-          <Handle {...state.handle('rMax', { label: 'r_max' })} />
-        </Plot>
-        <Plot x={kAxis} y={respAxis}>
-          {model.responses.map((r, j) => (
-            <Curve key={j} id={`resp-${j}`} name="state impulse response" x={STEPS} y={r} slot={0} thin silent />
-          ))}
-        </Plot>
-        <Plot x={kAxis} y={kerAxis}>
-          <Curve name="kernel K_k = Re Σ C γ λ^k B" x={STEPS} y={model.kernel} slot={3} />
-        </Plot>
-        <Plot x={kAxis} y={yAxis}>
-          <Curve name="input u" x={STEPS} y={U} muted />
-          <Curve name="scan" x={STEPS} y={model.scan} slot={1} />
-          <Points name="convolution" x={STEPS} y={model.conv} slot={2} size={3} />
-        </Plot>
-      </Plots>
-    </Figure>
+      <div className="grid gap-2 md:grid-cols-2">
+        <ResponsiveChart
+          className="min-w-0"
+          square
+          build={buildPlane}
+          overlay={
+            <>
+              <DraggableLine
+                axis="x"
+                value={rMin}
+                onChange={(v) => set({ rMin: snap(v, 0.001) })}
+                min={0}
+                max={0.999}
+                step={0.001}
+                label="r_min"
+              />
+              <DraggableLine
+                axis="x"
+                value={rMax}
+                onChange={(v) => set({ rMax: snap(v, 0.0001) })}
+                min={0.01}
+                max={0.9999}
+                step={0.0001}
+                label="r_max"
+              />
+            </>
+          }
+        />
+        <ResponsiveChart className="min-w-0" aspect={1} build={buildResponses} />
+        <ResponsiveChart className="min-w-0" aspect={1.6} build={buildKernel} />
+        <ResponsiveChart className="min-w-0" aspect={1.6} build={buildOutput} />
+      </div>
+    </FigureFrame>
   )
 }

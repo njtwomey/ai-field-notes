@@ -1,7 +1,16 @@
-import { useMemo } from 'react'
-import { Figure, Plot, Readout, seriesLayers, type SeriesSpec, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { Choice, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { nms as hardNms, softNms } from 'omai-engine/vision'
 
 type Box = { object: string; box: [number, number, number, number]; score: number }
+type Method = 'hard' | 'soft'
+
+const METHODS: { value: Method; label: string }[] = [
+  { value: 'hard', label: 'greedy (delete)' },
+  { value: 'soft', label: 'soft (Gaussian decay)' },
+]
 
 // Ten candidate detections of three objects. A and B are two people standing close together; C stands alone.
 const BOXES: Box[] = [
@@ -16,34 +25,36 @@ const BOXES: Box[] = [
   { object: 'C', box: [7.7, 2.2, 10.3, 4.8], score: 0.6 },
   { object: 'C', box: [7.2, 1.8, 9.8, 4.3], score: 0.3 },
 ]
+const XYXY = BOXES.map((b) => b.box)
+const SCORES = BOXES.map((b) => b.score)
 
-const area = ([x1, y1, x2, y2]: Box['box']) => (x2 - x1) * (y2 - y1)
-
-function iou(a: Box['box'], b: Box['box']): number {
-  const w = Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0]))
-  const h = Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1]))
-  const inter = w * h
-  return inter / (area(a) + area(b) - inter)
-}
-
-/** Greedy non-maximum suppression: returns a kept flag per box. */
-function nms(boxes: Box[], iouThreshold: number, scoreThreshold: number): boolean[] {
-  const order = boxes
-    .map((_, i) => i)
-    .filter((i) => boxes[i].score >= scoreThreshold)
-    .sort((i, j) => boxes[j].score - boxes[i].score)
-  const kept = boxes.map(() => false)
-  const removed = boxes.map(() => false)
-  for (const i of order) {
-    if (removed[i]) continue
-    kept[i] = true
-    for (const j of order)
-      if (!kept[j] && !removed[j] && iou(boxes[i].box, boxes[j].box) > iouThreshold) removed[j] = true
+/**
+ * The score of every box after suppression and whether it is kept. Greedy NMS (the engine's `nms`) runs on the boxes
+ * scoring at least `scoreThreshold` and sets deleted boxes to 0. Soft-NMS (the engine's `softNms`, Gaussian) decays
+ * every score by its overlap with each box kept before it; a box is kept when its decayed score reaches the threshold.
+ */
+function suppress(method: Method, iouThreshold: number, sigma: number, scoreThreshold: number) {
+  if (method === 'soft') {
+    const decayed = BOXES.map(() => 0)
+    const run = softNms(XYXY, SCORES, { method: 'gaussian', sigma, scoreThreshold: 0.001 })
+    run.indices.forEach((i, k) => {
+      decayed[i] = run.scores[k]
+    })
+    return { scores: decayed, kept: decayed.map((s) => s >= scoreThreshold) }
   }
-  return kept
+  const candidates = BOXES.map((_, i) => i).filter((i) => SCORES[i] >= scoreThreshold)
+  const kept = BOXES.map(() => false)
+  if (candidates.length > 0)
+    for (const k of hardNms(
+      candidates.map((i) => XYXY[i]),
+      candidates.map((i) => SCORES[i]),
+      iouThreshold,
+    ))
+      kept[candidates[k]] = true
+  return { scores: SCORES.map((s, i) => (kept[i] ? s : 0)), kept }
 }
 
-/** Box outlines joined into one series, separated by NaN so that ECharts breaks the line between boxes. */
+/** Box outlines joined into one series, separated by NaN so that the line breaks between boxes. */
 function outlines(boxes: Box[]): { x: number[]; y: number[] } {
   const x: number[] = []
   const y: number[] = []
@@ -55,48 +66,123 @@ function outlines(boxes: Box[]): { x: number[]; y: number[] } {
   return { x, y }
 }
 
-/** Greedy non-maximum suppression on ten candidate boxes around three objects. */
+/** Greedy and soft non-maximum suppression on ten candidate boxes around three objects. */
 export function NmsExplorer() {
-  const state = useFigureState({
-    iouThreshold: slider(0.1, 0.9, 0.5, { step: 0.05, label: 'IoU threshold', format: (v) => v.toFixed(2) }),
-    scoreThreshold: slider(0, 0.9, 0.35, { step: 0.05, label: 'score threshold', format: (v) => v.toFixed(2) }),
-  })
-  const kept = useMemo(
-    () => nms(BOXES, state.iouThreshold, state.scoreThreshold),
-    [state.iouThreshold, state.scoreThreshold],
+  const tk = useTokens()
+  const { values, set } = useParams({ method: 'hard' as Method, iouThreshold: 0.5, sigma: 0.5, scoreThreshold: 0.35 })
+  const { method, iouThreshold, sigma, scoreThreshold } = values
+  const result = useMemo(
+    () => suppress(method, iouThreshold, sigma, scoreThreshold),
+    [method, iouThreshold, sigma, scoreThreshold],
   )
 
-  const series = useMemo<SeriesSpec[]>(() => {
-    const keptBoxes = BOXES.filter((_, i) => kept[i])
-    const dropped = BOXES.filter((_, i) => !kept[i])
-    return [
-      { name: 'suppressed or below score', type: 'line', ...outlines(dropped), muted: true, dashed: true },
-      { name: 'kept', type: 'line', ...outlines(keptBoxes), slot: 0 },
-    ]
-  }, [kept])
+  const keptList = BOXES.map((b, i) => ({ b, i }))
+    .filter(({ i }) => result.kept[i])
+    .sort((p, q) => result.scores[q.i] - result.scores[p.i])
+    .map(
+      ({ b, i }) => `${b.object} ${b.score.toFixed(2)}${method === 'soft' ? ` → ${result.scores[i].toFixed(2)}` : ''}`,
+    )
 
-  const keptList = BOXES.filter((_, i) => kept[i])
-    .map((b) => `${b.object} ${b.score.toFixed(2)}`)
-    .join(', ')
+  const build = useCallback(
+    (fig: Figure) => {
+      const shown = BOXES.map((b, i) => ({ b, i })).filter(({ i }) => result.kept[i])
+      return cartesian(
+        [
+          lines([
+            {
+              name: 'suppressed or below score',
+              ...outlines(BOXES.filter((_, i) => !result.kept[i])),
+              colour: tk.muted,
+              width: 1,
+              opacity: 0.7,
+              dash: 'dashed',
+            },
+            { name: 'kept', ...outlines(BOXES.filter((_, i) => result.kept[i])), colour: tk.tab0 },
+          ]),
+          ...(shown.length > 0
+            ? [
+                points([
+                  {
+                    name: 'score',
+                    x: shown.map(({ b }) => b.box[0]),
+                    y: shown.map(({ b }) => b.box[3]),
+                    labels: shown.map(({ b, i }) => `${b.object} ${result.scores[i].toFixed(2)}`),
+                    labelPosition: 'top',
+                    labelColour: tk.tab0,
+                    symbol: 'none',
+                  },
+                ]),
+              ]
+            : []),
+        ],
+        {
+          figure: fig,
+          aspect: 'equal',
+          legend: false,
+          x: { label: 'x', limits: [0, 11] },
+          y: { label: 'y', limits: [0, 7.5] },
+        },
+      )
+    },
+    [result, tk],
+  )
 
-  const xAxis = useAxis({ label: 'x', range: [0, 11] })
-  const yAxis = useAxis({ label: 'y', range: [0, 7.5], equal: xAxis })
   return (
-    <Figure
-      title="Greedy non-maximum suppression"
-      state={state}
-      caption="Ten candidate boxes around three objects. People A and B stand close together, so their best boxes overlap with IoU 0.35. NMS keeps the highest-scoring box, deletes every remaining box whose IoU with it exceeds the threshold, and repeats. At a threshold of 0.3 the best box for B is deleted by A's box, and a worse box for B survives instead. At 0.7 duplicates of A and C survive."
-
-      readouts={
+    <FigureFrame
+      width="fill"
+      height="auto"
+      title="Greedy and soft non-maximum suppression"
+      caption="Ten candidate boxes around three objects; kept boxes are drawn solid with their score. People A and B stand close together, so their best boxes overlap with IoU 0.35. Greedy NMS keeps the highest-scoring box, deletes every remaining box whose IoU with it exceeds the IoU threshold, and repeats. At a threshold of 0.3 the best box for B is deleted by A's box, and a worse box for B survives instead. At 0.7 duplicates of A and C survive. Soft-NMS deletes nothing: it multiplies each remaining score by exp(−IoU² / σ) for every box kept before it, and the score threshold then removes the duplicates. B's best box falls only from 0.90 to 0.70, while the duplicates of A, B and C fall below 0.25."
+      controls={
         <>
-          <Readout label="boxes kept" value={String(keptList ? keptList.split(', ').length : 0)} />
-          <Readout label="kept (object, score)" value={keptList || 'none'} />
+          <Choice
+            label="suppression"
+            value={method}
+            options={METHODS}
+            onChange={(v) => set({ method: v as Method })}
+            width="auto"
+          />
+          {method === 'hard' ? (
+            <NumberField
+              label="IoU threshold"
+              value={iouThreshold}
+              onChange={(v) => set({ iouThreshold: v })}
+              min={0.1}
+              max={0.9}
+              step={0.05}
+              format={(v) => v.toFixed(2)}
+            />
+          ) : (
+            <NumberField
+              label="decay width σ"
+              value={sigma}
+              onChange={(v) => set({ sigma: v })}
+              min={0.05}
+              max={2}
+              step={0.05}
+              format={(v) => v.toFixed(2)}
+            />
+          )}
+          <NumberField
+            label="score threshold"
+            value={scoreThreshold}
+            onChange={(v) => set({ scoreThreshold: v })}
+            min={0}
+            max={0.9}
+            step={0.05}
+            format={(v) => v.toFixed(2)}
+          />
         </>
       }
+      readouts={[
+        { label: 'boxes kept', value: String(keptList.length) },
+        {
+          label: method === 'soft' ? 'kept (object, score → decayed)' : 'kept (object, score)',
+          value: keptList.join(', ') || 'none',
+        },
+      ]}
     >
-      <Plot x={xAxis} y={yAxis} ariaLabel={'Candidate boxes, kept and suppressed'}>
-        {seriesLayers(series)}
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={1.5} label="Candidate boxes, kept and suppressed" build={build} />
+    </FigureFrame>
   )
 }

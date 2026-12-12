@@ -2,27 +2,189 @@
 title: 'Soft actor-critic'
 kind: technique
 summary: 'Soft actor-critic maximises reward plus $\alpha$ times policy entropy. It learns two soft Q-functions with a clipped double target and a squashed Gaussian policy by the reparameterisation trick, and tunes the temperature $\alpha$ toward a target entropy; it learns off-policy from replay.'
-tags: [reinforcement-learning, policy-methods, continuous-control, off-policy]
+tags: [reinforcement-learning, policy-methods, continuous-control, off-policy, worked-example]
 aliases: ['SAC', 'maximum entropy reinforcement learning', 'soft Bellman equation', 'soft Q-learning', 'entropy-regularised reinforcement learning']
 requires: [deterministic-policy-gradients, reparameterisation-trick, entropy]
-related: [policy-gradient-theorem, continuous-control-on-a-pendulum]
-references: []
-status: stub
-updated: 2026-10-17
+partOf: [reinforcement-learning]
+related: [policy-gradient-theorem, continuous-control-on-a-pendulum, softmax-and-log-sum-exp, deep-q-network, proximal-policy-optimisation]
+references: [haarnoja2018, haarnoja2018apps, haarnoja2017, fujimoto2018, christodoulou2019]
+status: draft
+updated: 2026-12-05
 ---
 
+import { SoftPolicyTemperature } from './SoftPolicyTemperature'
+
 <Definition>
-To be written.
+**Maximum-entropy reinforcement learning** seeks a policy $\pi$ that maximises the expected return plus the policy's
+<NoteLink to="entropy">entropy</NoteLink> in every state visited:
+
+$$
+J(\pi) = \expect_\pi\brack{\sum_{t \ge 0}\gamma^t\paren{R_{t+1} + \alpha\,\entropy\brack{\pi(\cdot \mid S_t)}}},
+$$
+
+with a temperature $\alpha > 0$ that sets the weight of the entropy. **Soft actor-critic** (<Gloss name="sac" />)
+optimises this objective off-policy. It learns two soft action-value functions with
+a clipped double-Q target and a stochastic actor through the <NoteLink to="reparameterisation-trick">reparameterisation
+trick</NoteLink>. It tunes $\alpha$ so that the policy's entropy stays near a target <Cite id="haarnoja2018" />
+<Cite id="haarnoja2018apps" />.
 </Definition>
 
 ## Problem
 
+On-policy methods such as <NoteLink to="proximal-policy-optimisation">PPO</NoteLink> discard each batch after a few
+epochs, so they need many environment steps. Off-policy actor-critics such as DDPG and TD3, described in
+<NoteLink to="deterministic-policy-gradients">deterministic policy gradients</NoteLink>, replay all past data. Their
+policy is deterministic, though, so exploration relies on noise added by hand, and their results depend heavily on its
+scale and on the other hyperparameters.
+
+The entropy term addresses both. A policy rewarded for its entropy keeps exploring without added noise and stops only
+where the reward outweighs the entropy. It keeps probability on every action that is nearly as good as the best, so it
+can represent several good ways to act. Because the policy is stochastic and its objective is a smoothed version of the
+return, its learning is less sensitive to hyperparameters.
+
 ## Mechanism
+
+**The best policy in one state is a softmax.** In a state with action values $Q(a)$, choose the action distribution
+$\pi$ to maximise $\sum_a\pi(a)Q(a) + \alpha\entropy[\pi]$ subject to $\sum_a\pi(a) = 1$. Setting the derivative of the
+Lagrangian to zero, $Q(a) - \alpha(\log\pi(a) + 1) - \mu = 0$, gives
+
+$$
+\pi(a) = \frac{\exp(Q(a)/\alpha)}{\sum_b\exp(Q(b)/\alpha)}.
+$$
+
+The maximum value is the **soft value** $\alpha\log\sum_a\exp(Q(a)/\alpha)$, a smooth maximum that tends to
+$\max_a Q(a)$ as $\alpha \to 0$; see <NoteLink to="softmax-and-log-sum-exp">softmax and log-sum-exp</NoteLink>. A small
+temperature gives a nearly greedy policy and a large one a nearly uniform policy.
+
+**Soft Bellman equations.** For the entropy-augmented return, the action
+values $q_\pi$ and state values $v_\pi$ of a policy satisfy
+
+$$
+\begin{aligned}
+q_\pi(s, a) &= r(s, a) + \gamma\,\expect_{s'}\brack{v_\pi(s')}, \\
+v_\pi(s) &= \expect_{a \sim \pi}\brack{q_\pi(s, a) - \alpha\log\pi(a \mid s)}.
+\end{aligned}
+$$
+
+The second line is the state's expected action value plus $\alpha$ times its entropy. **Soft policy iteration**
+alternates evaluating $q_\pi$ with these equations and improving the policy by
+$\pi_{\text{new}}(\cdot \mid s) \propto \exp(q_{\pi_{\text{old}}}(s, \cdot)/\alpha)$. Each improvement gives
+$q_{\pi_{\text{new}}} \ge q_{\pi_{\text{old}}}$, and the iteration converges to the optimal maximum-entropy policy in
+the tabular case <Cite id="haarnoja2018" />. Soft Q-learning, its predecessor,
+learned the soft values with an energy-based policy sampled by a separate network <Cite id="haarnoja2017" />.
+
+**Critics.** SAC learns two action-value networks $Q_{\phivec_1}$ and $Q_{\phivec_2}$ from a
+replay buffer of transitions $(s, a, r, s', d)$, where $d = 1$ marks a terminal
+$s'$. Each regresses on the shared target
+
+$$
+\begin{aligned}
+y &= r + \gamma(1 - d)\paren{\min_{j = 1, 2}Q_{\bar\phivec_j}(s', a') - \alpha\log\pi_{\thetavec}(a' \mid s')}, \\
+a' &\sim \pi_{\thetavec}(\cdot \mid s'),
+\end{aligned}
+$$
+
+where $\bar\phivec_j$ are target networks updated by Polyak averaging,
+$\bar\phivec_j \leftarrow \tau\phivec_j + (1 - \tau)\bar\phivec_j$ with $\tau = 0.005$. Taking the smaller of two
+estimates is TD3's clipped double Q-learning <Cite id="fujimoto2018" />. It counters the overestimation that an actor
+maximising a critic would otherwise exploit.
+
+**Actor.** The policy is a Gaussian over pre-squashing actions, with mean $\muvec_{\thetavec}(s)$ and standard deviation
+$\sigmavec_{\thetavec}(s)$ output by a network, squashed by $\tanh$ into the action bounds. A sampled action is
+
+$$
+\tilde a = \tanh\paren{\muvec_{\thetavec}(s) + \sigmavec_{\thetavec}(s) \odot \epsilonvec}, \qquad \epsilonvec \sim \Gauss(\zeros, \eye),
+$$
+
+a differentiable function of $\thetavec$ for fixed noise $\epsilonvec$. The actor minimises
+
+$$
+L_\pi(\thetavec) = \expect_{s \sim \mathcal{D},\, \epsilonvec}\brack{\alpha\log\pi_{\thetavec}(\tilde a \mid s) - \min_{j = 1, 2}Q_{\phivec_j}(s, \tilde a)},
+$$
+
+over states $s$ from the buffer $\mathcal{D}$. This is the KL divergence from the policy to $\exp(Q/\alpha)$ up to a
+constant, so the actor approximates the soft policy improvement. Gradients flow through $\tilde a$ into $\thetavec$ by
+the reparameterisation trick, as in the deterministic policy gradient.
+The squashing changes the density: with $\uvec$ the pre-squashing sample,
+$\log\pi(\tilde a \mid s) = \log\Gauss(\uvec; \muvec, \diag(\sigmavec^2)) - \sum_i\log(1 - \tanh^2 u_i)$.
+
+**Temperature.** A fixed $\alpha$ must be retuned for every task, because the useful entropy depends on the scale of the
+rewards. SAC instead treats $\alpha$ as a parameter and minimises
+
+$$
+L(\alpha) = \expect_{s \sim \mathcal{D},\, a \sim \pi}\brack{-\alpha\paren{\log\pi(a \mid s) + \bar{\entropy}}},
+$$
+
+with a target entropy $\bar{\entropy}$, set to $-\dim\mathcal{A}$ for continuous actions <Cite id="haarnoja2018apps" />.
+Its gradient in $\alpha$ is $\entropy[\pi] - \bar{\entropy}$ estimated from samples. A gradient step therefore lowers
+$\alpha$ while the policy is more random than the target and raises it while the policy is less random. Implementations
+optimise $\log\alpha$, which keeps $\alpha$ positive.
+
+**One step of the loop.**
+
+1. Sample $a \sim \pi_{\thetavec}(\cdot \mid s)$, step the environment and store $(s, a, r, s', d)$ in the buffer.
+2. Draw a minibatch from the buffer.
+3. Take one gradient step on each critic towards the target $y$.
+4. Take one gradient step on the actor loss and one on the temperature loss.
+5. Update the target networks by Polyak averaging.
+
+The original settings were Adam with <Gloss name="learning-rate">learning rate</Gloss> $3 \times 10^{-4}$,
+$\gamma = 0.99$, a buffer of $10^6$ transitions, minibatches of 256, networks of two hidden layers of 256 units, and one
+gradient step per environment step <Cite id="haarnoja2018apps" />. For discrete actions, the critics output one value
+per action and the expectations over actions are computed exactly instead of sampled <Cite id="christodoulou2019" />.
+
+<SoftPolicyTemperature />
 
 ## Worked example
 
+**The soft policy.** One state has three actions with $Q = (1, 2, 3)$.
+
+- **$\alpha = 1$.** The soft policy is $\exp(Q)/\sum\exp(Q) = (0.090, 0.245, 0.665)$. Its expected action value is
+  $0.090 + 0.490 + 1.995 = 2.575$ and its entropy $0.832$ nats. The soft value is
+  $\log(e + e^2 + e^3) = 3.41 = 2.575 + 1 \cdot 0.832$: the expected value plus the entropy bonus.
+- **$\alpha = 0.5$.** The policy sharpens to $\exp(2Q)/\sum\exp(2Q) = (0.016, 0.117, 0.867)$, with entropy $0.441$. The
+  soft value falls to $0.5\log(e^2 + e^4 + e^6) = 3.07$, closer to $\max_a Q(a) = 3$.
+
+**Tuning the temperature.** Take a target entropy $\bar{\entropy} = 0.5$ nats and start from $\alpha = 1$. The policy's
+entropy is $0.832$, above the target, so the gradient of $L$ in $\alpha$ is $0.832 - 0.5 = 0.332 > 0$ and
+<NoteLink to="gradient-descent">gradient descent</NoteLink> lowers $\alpha$. At $\alpha = 0.5$ the entropy is $0.441$,
+below the target, and the gradient $-0.059$ raises $\alpha$. The temperature settles where the entropy equals the
+target, at $\alpha = 0.549$, with policy $(0.022, 0.136, 0.842)$.
+
+**The squashing correction.** One action dimension has pre-squashing sample $u = 0.5$. The action is
+$\tanh(0.5) = 0.462$, and $1 - \tanh^2(0.5) = 0.786$. The log-density of the action is the Gaussian log-density of $u$
+minus $\log 0.786 = -0.240$, so $0.240$ higher. The squashing compresses the interval near $u = 0.5$, which concentrates
+probability.
+
 ## Cost
+
+- **Per environment step:** one minibatch update of two critics, the actor and the temperature, about three forward and
+  backward passes over the minibatch, plus a target-network average.
+- **Memory:** the replay buffer, up to $10^6$ transitions, and five networks: two critics, two targets and the actor.
+- **Samples:** replay makes SAC far more sample-efficient than on-policy methods on continuous control. It pays in
+  computation per environment step, which is many times that of PPO.
 
 ## Trade-offs
 
+- **Against DDPG and TD3.** SAC's stochastic policy explores by its own entropy, so there is no exploration-noise scale
+  to tune, and its learning is more stable across seeds <Cite id="haarnoja2018" />. It shares TD3's twin critics. It
+  needs the temperature, which automatic tuning replaces by a target entropy.
+- **Against PPO.** SAC reuses every transition many times and needs fewer environment steps. PPO needs no replay buffer,
+  works with discrete and continuous actions alike, and is cheaper per step, which matters when simulation is cheap and
+  parallel.
+- **Fixed against tuned temperature.** A fixed $\alpha$ defines a fixed objective; a tuned $\alpha$ defines a constraint
+  on entropy and lets the bonus shrink as the critic's values grow.
+- **What the entropy changes.** The maximum-entropy optimum is not the optimum of the plain return. With $\alpha$ near 0
+  the two agree; the deterministic mean action is used for evaluation.
+
 ## Pitfalls
+
+- **Forgetting the squashing correction.** Without the $\log(1 - \tanh^2 u_i)$ term the log-probabilities are wrong near
+  the action bounds, the entropy estimate is biased upward, and the temperature tuning drives $\alpha$ the wrong way.
+- **Reward scale with a fixed temperature.** Multiplying the rewards by 10 is equivalent to dividing $\alpha$ by 10. A
+  fixed $\alpha$ copied from another task gives either a nearly random or a nearly deterministic policy.
+- **The target entropy for discrete actions.** $-\dim\mathcal{A}$ is meaningless for a discrete action set, whose
+  entropy is between 0 and $\log\abs{\mathcal{A}}$. Discrete SAC targets a fraction of $\log\abs{\mathcal{A}}$ instead,
+  such as 0.98 <Cite id="christodoulou2019" />.
+- **Using one critic in the actor loss.** The actor should use the minimum of the two critics, as the target does. A
+  single critic lets the actor exploit its overestimates.

@@ -1,20 +1,10 @@
-import { useMemo } from 'react'
-import {
-  choice,
-  Curve,
-  Figure,
-  float,
-  formatNumber,
-  int,
-  Plot,
-  Points,
-  Readout,
-  Segments,
-  useAxis,
-  useFigureState,
-  useScaleColor,
-} from 'aifn-render'
-import { FixedHeight, drawingRange, useSlicedRun } from '../_shared/figure-helpers'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { formatNumber, type Tokens } from 'omai-render/theme'
+import { bareChart, colouredNodes, divergingColour, segmentsCurve, slotColour } from '../../_shared/graph-drawing'
+import { drawingRange, useSlicedRun } from '../_shared/figure-helpers'
 import {
   fingerprintModel,
   gnnRun,
@@ -24,8 +14,10 @@ import {
   type Setup,
   type SplitKind,
 } from './molecule-run'
+import type { Molecule } from './molecules'
 
-const PANEL = 250
+/** Panels 250 px high at a half-page width. */
+const ASPECT = 352 / 250
 const SPLITS: { value: SplitKind; label: string }[] = [
   { value: 'scaffold', label: 'scaffold: test on five-rings' },
   { value: 'random', label: 'random, same test size' },
@@ -33,113 +25,200 @@ const SPLITS: { value: SplitKind; label: string }[] = [
 /** Contributions beyond ±LIMIT take the ends of the colour scale. */
 const LIMIT = 1
 
+/** One molecule drawn with its atoms coloured by a value each and labelled with the value. */
+function moleculeChart(fig: Figure, mol: Molecule, values: readonly number[], title: string, t: Tokens) {
+  const segments = (order: number) =>
+    mol.bonds.filter((b) => b[2] === order).map(([a, b]) => ({ from: mol.pos[a], to: mol.pos[b] }))
+  const singles = segments(1)
+  const doubles = segments(2)
+  const tone = (v: number) => divergingColour(t.mode, 0.5 + Math.max(-1, Math.min(1, v / LIMIT)) / 2)
+  const label = (v: number, value: number) =>
+    `${mol.atoms[v]}${mol.hydrogens[v] ? `H${mol.hydrogens[v] > 1 ? mol.hydrogens[v] : ''}` : ''} ${formatNumber(value)}`
+  return bareChart(
+    fig,
+    [
+      lines([
+        { name: 'single bond', ...segmentsCurve(singles), colour: t.muted, width: 1.5 },
+        ...(doubles.length > 0 ? [{ name: 'double bond', ...segmentsCurve(doubles), colour: t.muted, width: 4 }] : []),
+      ]),
+      points(
+        colouredNodes(mol.pos, values.map(tone), {
+          name: 'atoms',
+          size: 16,
+          labels: values.map((v, i) => label(i, v)),
+          labelColour: t.fg,
+        }),
+      ),
+    ],
+    drawingRange([{ pos: mol.pos, edges: [] }], 0.7),
+    { title },
+  )
+}
+
 /** Message passing against fingerprints on synthetic molecules with an additive property. */
 export function MoleculeRegression() {
-  const state = useFigureState({
-    split: choice(SPLITS, 'scaffold', { label: 'split' }),
-    radius: int(2, { ge: 0, le: 3, label: 'fingerprint radius' }),
-    steps: int(150, { ge: 10, le: 3000, suggestions: [50, 150, 1000], label: 'Adam steps' }),
-    rate: float(0.02, { gt: 0, le: 0.5, suggestions: [0.005, 0.02, 0.05], label: 'learning rate' }),
-    seed: int(1, { ge: 1, le: 999, label: 'seed' }),
-    molecule: int(1, { ge: 1, le: 50, label: 'test molecule' }),
+  const { values: state, set } = useParams({
+    split: 'scaffold' as SplitKind,
+    radius: 2,
+    steps: 150,
+    rate: 0.02,
+    seed: 1,
+    molecule: 1,
   })
   const { split, radius, steps, rate, seed } = state
+  const t = useTokens()
   const setup = useMemo<Setup>(() => ({ split, steps, rate, seed }), [split, steps, rate, seed])
   const run = useSlicedRun(setup, gnnRun)
-  const last: Checkpoint | undefined = run.checkpoints.at(-1)
+  const cps = run.checkpoints
+  const last: Checkpoint | undefined = cps.at(-1)
   const fp = useMemo(() => fingerprintModel(split, radius), [split, radius])
   const test = useMemo(() => splitOf(split).test, [split])
-  const truth = test.map((i) => MOLECULES[i].property)
+  const truth = useMemo(() => test.map((i) => MOLECULES[i].property), [test])
   const pick = Math.min(state.molecule, test.length) - 1
   const mol = MOLECULES[test[pick]]
-
-  const colour = useScaleColor('diverging')
-  const tone = (v: number) => colour(0.5 + Math.max(-1, Math.min(1, v / LIMIT)) / 2)
-  const drawing = { pos: mol.pos, edges: mol.bonds.map(([a, b]) => [a, b] as const) }
-  const range = drawingRange([drawing], 0.7)
-  const singles = mol.bonds.filter((b) => b[2] === 1).map(([a, b]) => ({ from: mol.pos[a], to: mol.pos[b] }))
-  const doubles = mol.bonds.filter((b) => b[2] === 2).map(([a, b]) => ({ from: mol.pos[a], to: mol.pos[b] }))
-  const atomLabel = (v: number, value: number) =>
-    `${mol.atoms[v]}${mol.hydrogens[v] ? `H${mol.hydrogens[v] > 1 ? mol.hydrogens[v] : ''}` : ''} ${formatNumber(value)}`
-
-  const px = useAxis({ label: 'true property', range: [-1.5, 4.5], nice: false })
-  const py = useAxis({ label: 'predicted', range: [-1.5, 4.5], nice: false, equal: px })
-  const sx = useAxis({ label: 'Adam step', range: [0, steps], nice: false })
-  const ey = useAxis({ label: 'test RMSE', range: [0.03, 3], log: true, nice: false })
-  const mx = useAxis({ range: range.x, nice: false, zoom: false })
-  const my = useAxis({ range: range.y, nice: false, zoom: false, equal: mx })
-  const mx2 = useAxis({ range: range.x, nice: false, zoom: false })
-  const my2 = useAxis({ range: range.y, nice: false, zoom: false, equal: mx2 })
-
-  const molecule = (values: readonly number[], title: string, x: typeof mx, y: typeof my) => (
-    <Plot x={x} y={y} bare title={title} legend={false}>
-      <Segments id="single" name="single bond" segments={singles} width={1.5} />
-      {doubles.length > 0 && <Segments id="double" name="double bond" segments={doubles} width={4} />}
-      <Points
-        name="atoms"
-        x={mol.pos.map((p) => p[0])}
-        y={mol.pos.map((p) => p[1])}
-        colors={values.map(tone)}
-        labels={values.map((v, i) => atomLabel(i, v))}
-        size={16}
-      />
-    </Plot>
-  )
   const gnnAtoms = last?.atomsTest[pick]
 
+  const buildScatter = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([{ name: 'perfect prediction', x: [-1.5, 4.5], y: [-1.5, 4.5], colour: t.muted, dash: 'dashed' }]),
+          points([
+            { name: `fingerprint, radius ${radius}`, x: truth, y: fp.predictTest, colour: slotColour(t, 1), size: 5 },
+            ...(last
+              ? [{ name: 'message passing network', x: truth, y: last.predictTest, colour: slotColour(t, 0), size: 5 }]
+              : []),
+          ]),
+        ],
+        {
+          figure: fig,
+          title: 'test molecules',
+          aspect: 'equal',
+          x: { label: 'true property', limits: [-1.5, 4.5] },
+          y: { label: 'predicted', limits: [-1.5, 4.5] },
+        },
+      ),
+    [truth, fp, last, radius, t],
+  )
+  const buildError = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            ...(cps.length > 0
+              ? [
+                  {
+                    name: 'message passing network',
+                    x: cps.map((c) => c.step),
+                    y: cps.map((c) => Math.min(3, Math.max(0.03, c.testRmse))),
+                    colour: slotColour(t, 0),
+                  },
+                ]
+              : []),
+            {
+              name: `fingerprint, radius ${radius}`,
+              x: [0, steps],
+              y: [fp.testRmse, fp.testRmse],
+              colour: slotColour(t, 1),
+              dash: 'dashed' as const,
+            },
+          ]),
+        ],
+        {
+          figure: fig,
+          title: 'error on the test molecules',
+          x: { label: 'Adam step', limits: [0, steps] },
+          y: { label: 'test RMSE', scale: 'log', limits: [0.03, 3] },
+        },
+      ),
+    [cps, steps, fp, radius, t],
+  )
+  const buildTrue = useCallback(
+    (fig: Figure) => moleculeChart(fig, mol, mol.contributions, 'true contribution per atom', t),
+    [mol, t],
+  )
+  const buildNetwork = useCallback(
+    (fig: Figure) => moleculeChart(fig, mol, gnnAtoms ?? [], 'network output per atom', t),
+    [mol, gnnAtoms, t],
+  )
+
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="A message passing network against fingerprints"
-      state={state}
-      defaultSize="XL"
-      caption={`${MOLECULES.length} synthetic molecules: a six-ring, five-ring or four-carbon chain of carbons with one to four groups (methyl, ethyl, hydroxyl, methoxy, amine, carbonyl). The property is a sum of per-atom contributions fixed by element, hydrogen count and double bond, plus 0.5 for every pair of N or O atoms three bonds apart, plus noise of standard deviation 0.05. The scaffold split tests on the five-ring molecules, a scaffold never seen in training. The message passing network has three layers of width 12 with one weight matrix per bond order, a linear output per atom and a sum readout, trained by full-batch Adam. The fingerprint model is ridge regression on unhashed Morgan-style counts of every atom environment up to the chosen radius. Top left: predicted against true property on the test molecules. Top right: the network's test error during training against the fingerprint model's (dashed). Bottom: one test molecule, coloured by each atom's true contribution (left) and by the network's per-atom output (right), which sum to the true and the predicted property. Bond lines are thick for double bonds.`}
-      readouts={
+      controls={
         <>
-          <Readout label="GNN test RMSE" value={last ? formatNumber(last.testRmse) : '…'} />
-          <Readout label={`fingerprint (radius ${radius}) test RMSE`} value={formatNumber(fp.testRmse)} />
-          <Readout label="fingerprint identifiers" value={String(fp.vocabulary)} />
-          <Readout
-            label={`molecule ${pick + 1}: true, GNN, fingerprint`}
-            value={`${formatNumber(mol.property)}, ${last ? formatNumber(last.predictTest[pick]) : '…'}, ${formatNumber(fp.predictTest[pick])}`}
+          <Select label="split" value={split} options={SPLITS} onChange={(v) => set({ split: v })} />
+          <NumberField
+            label="fingerprint radius"
+            value={radius}
+            onChange={(v) => set({ radius: v })}
+            min={0}
+            max={3}
+            step={1}
+            integer
           />
-          <Readout label="step" value={last ? `${last.step}${run.done ? '' : ', training…'}` : '…'} />
+          <NumberField
+            label="Adam steps"
+            value={steps}
+            onChange={(v) => set({ steps: v })}
+            min={10}
+            max={3000}
+            step={1}
+            integer
+            ladder={[50, 150, 1000]}
+          />
+          <NumberField
+            label="learning rate"
+            value={rate}
+            onChange={(v) => set({ rate: v })}
+            min={0.0001}
+            max={0.5}
+            ladder={[0.005, 0.02, 0.05]}
+          />
+          <NumberField
+            label="seed"
+            value={seed}
+            onChange={(v) => set({ seed: v })}
+            min={1}
+            max={999}
+            step={1}
+            integer
+          />
+          <NumberField
+            label="test molecule"
+            value={state.molecule}
+            onChange={(v) => set({ molecule: v })}
+            min={1}
+            max={50}
+            step={1}
+            integer
+          />
         </>
       }
+      caption={`${MOLECULES.length} synthetic molecules: a six-ring, five-ring or four-carbon chain of carbons with one to four groups (methyl, ethyl, hydroxyl, methoxy, amine, carbonyl). The property is a sum of per-atom contributions fixed by element, hydrogen count and double bond, plus 0.5 for every pair of N or O atoms three bonds apart, plus noise of standard deviation 0.05. The scaffold split tests on the five-ring molecules, a scaffold never seen in training. The message passing network has three layers of width 12 with one weight matrix per bond order, a linear output per atom and a sum readout, trained by full-batch Adam. The fingerprint model is ridge regression on unhashed Morgan-style counts of every atom environment up to the chosen radius. Top left: predicted against true property on the test molecules. Top right: the network's test error during training against the fingerprint model's (dashed). Bottom: one test molecule, coloured by each atom's true contribution (left) and by the network's per-atom output (right), which sum to the true and the predicted property. Bond lines are thick for double bonds.`}
+      readouts={[
+        { label: 'GNN test RMSE', value: last ? formatNumber(last.testRmse) : '…' },
+        { label: `fingerprint (radius ${radius}) test RMSE`, value: formatNumber(fp.testRmse) },
+        { label: 'fingerprint identifiers', value: String(fp.vocabulary) },
+        {
+          label: `molecule ${pick + 1}: true, GNN, fingerprint`,
+          value: `${formatNumber(mol.property)}, ${last ? formatNumber(last.predictTest[pick]) : '…'}, ${formatNumber(fp.predictTest[pick])}`,
+        },
+        { label: 'step', value: last ? `${last.step}${run.done ? '' : ', training…'}` : '…' },
+      ]}
     >
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <FixedHeight height={PANEL}>
-          <Plot x={px} y={py} title="test molecules">
-            <Curve name="perfect prediction" x={[-1.5, 4.5]} y={[-1.5, 4.5]} dashed muted />
-            <Points name={`fingerprint, radius ${radius}`} x={truth} y={fp.predictTest} slot={1} thin />
-            {last && <Points name="message passing network" x={truth} y={last.predictTest} slot={0} thin />}
-          </Plot>
-        </FixedHeight>
-        <FixedHeight height={PANEL}>
-          <Plot x={sx} y={ey} title="error on the test molecules">
-            <Curve
-              name="message passing network"
-              slot={0}
-              x={run.checkpoints.map((c) => c.step)}
-              y={run.checkpoints.map((c) => Math.min(3, Math.max(0.03, c.testRmse)))}
-            />
-            <Curve
-              name={`fingerprint, radius ${radius}`}
-              slot={1}
-              x={[0, steps]}
-              y={[fp.testRmse, fp.testRmse]}
-              dashed
-            />
-          </Plot>
-        </FixedHeight>
-        <FixedHeight height={PANEL}>{molecule(mol.contributions, 'true contribution per atom', mx, my)}</FixedHeight>
-        <FixedHeight height={PANEL}>
-          {gnnAtoms ? (
-            molecule(gnnAtoms, 'network output per atom', mx2, my2)
-          ) : (
-            <div className="p-4 text-sm text-muted-foreground">Training…</div>
-          )}
-        </FixedHeight>
+        <ResponsiveChart className="min-w-0" aspect={ASPECT} build={buildScatter} />
+        <ResponsiveChart className="min-w-0" aspect={ASPECT} build={buildError} />
+        <ResponsiveChart className="min-w-0" aspect={ASPECT} build={buildTrue} />
+        {gnnAtoms ? (
+          <ResponsiveChart className="min-w-0" aspect={ASPECT} build={buildNetwork} />
+        ) : (
+          <div className="p-4 text-sm text-muted-foreground">Training…</div>
+        )}
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

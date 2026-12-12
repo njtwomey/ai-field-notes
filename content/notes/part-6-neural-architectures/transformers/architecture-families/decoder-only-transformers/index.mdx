@@ -14,11 +14,32 @@ related:
     modern-decoder-block,
     in-context-learning,
     key-value-cache,
+    transformer-parameter-and-flop-accounting,
+    compute-optimal-training,
+    mixture-of-experts,
   ]
-references: [radford2018, radford2019, brown2020, touvron2023b, raffel2020, wang2022architecture, devlin2019]
+references:
+  [
+    radford2018,
+    radford2019,
+    brown2020,
+    touvron2023b,
+    touvron2023,
+    hoffmann2022,
+    chowdhery2022,
+    jiang2023mistral,
+    grattafiori2024,
+    deepseek2024,
+    kaplan2020,
+    raffel2020,
+    wang2022architecture,
+    devlin2019,
+  ]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-05
 ---
+
+import { DecoderLineage } from './DecoderLineage'
 
 <Definition>
   A decoder-only <NoteLink to="transformer">transformer</NoteLink> is a stack of $L$ transformer blocks whose
@@ -29,14 +50,16 @@ updated: 2026-09-27
 
 ## Intuition
 
-An encoder–decoder uses one network to read and another to write. A decoder-only model reads and writes with the same
-network, and reading the prompt is the same operation as having written it. Any task that can be stated as text, such as
-translation, <Gloss name="qa">question answering</Gloss> or classification, becomes the continuation of a prompt.
+An <Gloss name="seq2seq">encoder–decoder</Gloss> uses one network to read and another to write. A decoder-only model
+reads and writes with the same network, and reading the prompt is the same operation as having written it. Any task that
+can be stated as text, such as translation, <Gloss name="qa">question answering</Gloss> or classification, becomes the
+continuation of a prompt.
 
 ## The lineage
 
-The training objective and the scaling results are in <NoteLink to="autoregressive-transformer-language-model">the
-autoregressive transformer language model</NoteLink>. The architecture changed as follows.
+The training objective is in <NoteLink to="autoregressive-transformer-language-model">the autoregressive transformer
+language model</NoteLink>, and the scaling results in <NoteLink to="neural-scaling-laws" />. The architecture changed as
+follows.
 
 | Model | Year | Size   | Layers, width | Context | Architectural changes                                                                                      |
 | ----- | ---- | ------ | ------------- | ------- | ---------------------------------------------------------------------------------------------------------- |
@@ -44,14 +67,41 @@ autoregressive transformer language model</NoteLink>. The architecture changed a
 | <Gloss name="gpt-2" /> | 2019 | 1.5B   | 48, 1600      | 1,024   | pre-norm plus a final norm; residual weights scaled by $1/\sqrt N$ at initialisation                       |
 | <Gloss name="gpt-3" /> | 2020 | 175B   | 96, 12,288    | 2,048   | as GPT-2, with alternating dense and locally banded sparse attention layers                                |
 | <Gloss name="llama" /> | 2023 | 7B–65B | 32–80         | 2,048   | <Gloss name="rmsnorm" />, <Gloss name="swiglu" />, rotary positions; see <NoteLink to="modern-decoder-block">modern decoder block</NoteLink> |
+| Llama 3 | 2024 | 8B–405B | 32–126, 4,096–16,384 | 8,192, then 128K | grouped-query attention with 8 key-value heads; a 128,000-token vocabulary |
+| DeepSeek-V3 | 2024 | 671B, 37B active | 61, 7,168 | 128K | <NoteLink to="mixture-of-experts">mixture of experts</NoteLink>; <NoteLink to="multi-head-latent-attention">latent attention</NoteLink> |
 
 GPT fine-tuned a 12-layer decoder on each downstream task <Cite id="radford2018" />. GPT-2 moved
 <NoteLink to="layer-normalisation">layer normalisation</NoteLink> to the input of each sub-block, added one after the
 last block, and scaled the weights of residual layers at initialisation by $1/\sqrt N$ for $N$ residual layers
-<Cite id="radford2019" />. GPT-3 kept that architecture, with the sparse attention layers as the exception
+<Cite id="radford2019" />. GPT-3 kept that architecture, with the
+<NoteLink to="sliding-window-and-sparse-attention">sparse attention</NoteLink> layers as the exception
 <Cite id="brown2020" />, and showed that a large enough model performs tasks from a few examples in its prompt; see
 <NoteLink to="in-context-learning">in-context learning</NoteLink>. LLaMA replaced the block's components
-<Cite id="touvron2023b" />.
+<Cite id="touvron2023b" />. Llama 2 added <NoteLink to="multi-query-and-grouped-query-attention">grouped-query
+attention</NoteLink> to its two largest models and doubled the context to 4,096 tokens <Cite id="touvron2023" />. Llama
+3 405B kept the same block at 126 layers of width 16,384, with 8 key-value heads, and was trained on 15.6 trillion
+tokens <Cite id="grattafiori2024" />. DeepSeek-V3 replaced the dense feed-forward layer with a mixture of experts and
+compressed the cached keys and values into a latent vector; each token uses 37 billion of its 671 billion parameters
+<Cite id="deepseek2024" />.
+
+From 2022 the growth moved from parameters to data. Chinchilla, a 70-billion-parameter model trained on 1.4 trillion
+tokens, outperformed larger models trained on fewer tokens for the same compute <Cite id="hoffmann2022" />, and later
+models were trained on tens of tokens per parameter or more. The figure follows size, data, compute and context across
+ten models.
+
+<DecoderLineage />
+
+### Parameters and compute
+
+A dense decoder block of width $d$ holds about $12d^2$ parameters: $4d^2$ in the attention projections and $8d^2$ in a
+feed-forward layer of width $4d$, or of width $8d/3$ when it is gated. A stack of $L$ blocks holds $N \approx 12Ld^2$
+<Cite id="kaplan2020" />. For GPT-3, $12 \times 96 \times 12{,}288^2 = 1.74 \times 10^{11}$, close to the published 175
+billion. Training on $D$ tokens costs about $6ND$ <Gloss name="flop" plural />: each weight takes part in one
+multiply-add per token in the forward pass and two in the backward pass. GPT-3's 300 billion tokens cost
+$6 \times 1.75 \times 10^{11} \times 3 \times 10^{11} = 3.15 \times 10^{23}$ FLOPs. Generating one token reads every
+weight and the whole KV cache to do about $2N$ FLOPs, so decoding is limited by memory bandwidth, not by arithmetic.
+The derivations, the attention term that $6ND$ leaves out and the arithmetic of the cache are in
+<NoteLink to="transformer-parameter-and-flop-accounting" />.
 
 ## Why decoder-only models became the default
 

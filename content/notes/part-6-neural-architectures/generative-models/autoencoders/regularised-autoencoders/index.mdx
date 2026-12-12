@@ -1,26 +1,30 @@
 ---
-title: Denoising, sparse and contractive autoencoders
+title: Denoising and contractive autoencoders
 kind: concept
-summary: Regularised autoencoders learn useful codes even when the code is as wide as the input. A denoising autoencoder reconstructs clean inputs from corrupted ones, a sparse autoencoder penalises active code units, and a contractive autoencoder penalises the encoder Jacobian $\norm{\partial \hvec / \partial \xvec}_F^2$.
+summary: Regularised autoencoders learn useful codes even when the code is as wide as the input. A denoising autoencoder reconstructs clean inputs from corrupted ones; a contractive autoencoder penalises the encoder Jacobian $\norm{\partial \hvec / \partial \xvec}_F^2$, so the code ignores directions off the data.
 tags: [deep-learning, generative-models, representation-learning, regularisation, unsupervised-learning, worked-example]
-aliases: [denoising autoencoder, DAE, sparse autoencoder, contractive autoencoder, CAE, regularised autoencoder, regularized autoencoder]
+aliases: [denoising autoencoder, DAE, contractive autoencoder, CAE, regularised autoencoder, regularized autoencoder, 'Denoising, sparse and contractive autoencoders']
 requires: [autoencoder]
-related: [score-based-generative-models, jacobian, kullback-leibler-divergence, lasso]
+related: [sparse-autoencoder, score-based-generative-models, tweedies-formula, jacobian]
 references: [vincent2008, vincent2011, ng2011, rifai2011, bengio2013]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-05
 ---
+
+import { DenoisingField } from './DenoisingField'
 
 <Definition>
 A **regularised autoencoder** adds a constraint or penalty to the reconstruction objective of an
 <NoteLink to="autoencoder">autoencoder</NoteLink>, so that the identity map is no longer optimal even when the code
-dimension $k$ is at least the input dimension $d$. Three classical forms are:
+dimension $k$ is at least the input dimension $d$. Two classical forms are the subject of this note:
 
 - **denoising**: reconstruct $\xvec$ from a corrupted copy $\tilde{\xvec} \sim C(\tilde{\xvec} \mid \xvec)$
   <Cite id="vincent2008" />;
-- **sparse**: penalise the average activation of each code unit <Cite id="ng2011" />;
 - **contractive**: penalise the squared <NoteLink to="matrix-norms">Frobenius norm</NoteLink> of the encoder's Jacobian
   <Cite id="rifai2011" />.
+
+A third form, the <NoteLink to="sparse-autoencoder">sparse autoencoder</NoteLink>, penalises the activity of the code
+units <Cite id="ng2011" />.
 </Definition>
 
 ## Capacity control without a bottleneck
@@ -28,7 +32,8 @@ dimension $k$ is at least the input dimension $d$. Three classical forms are:
 An undercomplete autoencoder limits capacity through the code width $k < d$. That is a blunt constraint: a width large
 enough for good reconstructions may also be large enough to memorise. A regularised autoencoder can use a wide code and
 instead restricts how the code may depend on the input. Each method below states a different property that a good
-code should have.
+code should have: robustness to corruption for the denoising autoencoder, insensitivity to small input changes for the
+contractive autoencoder, and few active units for the sparse autoencoder.
 
 ## Denoising autoencoder
 
@@ -61,6 +66,15 @@ precise: training a denoising autoencoder with Gaussian noise is equivalent to s
 <Cite id="vincent2011" />. This equivalence is the basis of <NoteLink to="score-based-generative-models">score-based
 generative models</NoteLink> and <Gloss name="diffusion-model">diffusion models</Gloss>.
 
+<DenoisingField />
+
+The figure computes the optimal denoiser of a two-moons data set exactly, so it shows what a denoising autoencoder with
+unlimited capacity converges to. Each arrow moves a corrupted point towards the data along the score. The Jacobian of
+the denoiser at a point, $\partial\, \expect\brack{\xvec \mid \tilde{\xvec}} / \partial \tilde{\xvec}$, equals the
+posterior covariance $\operatorname{Cov}\brack{\xvec \mid \tilde{\xvec}}$ divided by $\sigma^2$. Near the data this
+covariance is long along the moon and short across it, so the reconstruction is contractive across the data and
+follows it along the data.
+
 <Derivation title="Tweedie's formula for Gaussian noise">
 Write $p_\sigma(\tilde{\xvec}) = \int p(\xvec)\, \Gauss(\tilde{\xvec}; \xvec, \sigma^2\Imat)\, d\xvec$. The
 <NoteLink to="gradient">gradient</NoteLink> of the Gaussian density with respect to $\tilde{\xvec}$ is $\Gauss(\tilde{\xvec}; \xvec, \sigma^2\Imat)\,(\xvec -
@@ -82,25 +96,14 @@ $$
 Rearranging gives the formula in the text.
 </Derivation>
 
-## Sparse autoencoder
+## Sparse autoencoders
 
-**Objective.** Let $h_j(\xvec) \in (0, 1)$ be the activation of code unit $j$, e.g. a sigmoid, and
-$\hat{\rho}_j = \frac1n \sum_i h_j(\xvec_i)$ its average over the training set. Choose a small target activation $\rho$,
-such as $0.05$. The sparse autoencoder adds a penalty that keeps every $\hat{\rho}_j$ near $\rho$
-<Cite id="ng2011" />:
-
-$$
-L_{\text{sparse}} = \frac1n \sum_i \norm{\xvec_i - \hat{\xvec}_i}^2 + \beta \sum_{j=1}^k \KL(\rho \,\|\, \hat{\rho}_j),
-\qquad \KL(\rho \,\|\, \hat{\rho}) = \rho \log\frac{\rho}{\hat{\rho}} + (1 - \rho)\log\frac{1 - \rho}{1 - \hat{\rho}}.
-$$
-
-The penalty is the <NoteLink to="kullback-leibler-divergence">Kullback-Leibler (KL) divergence</NoteLink> between two
-<NoteLink to="bernoulli-distribution">Bernoulli distributions</NoteLink> with means $\rho$ and $\hat{\rho}_j$. It is
-zero when $\hat{\rho}_j = \rho$ and grows steeply as $\hat{\rho}_j$ approaches 1. The weight $\beta > 0$ sets its
-strength. An $\ell_1$ penalty $\lambda \sum_j \abs{h_j}$ on <Gloss name="relu" /> activations is a common alternative.
-
-**Effect.** Each input activates only a few code units. Units specialise on features that occur in a small part of the
-data, similar to sparse coding. On natural image patches, sparse autoencoders learn localised, oriented edge detectors.
+A sparse autoencoder keeps the reconstruction loss and adds a penalty that keeps few code units active on each input:
+a KL divergence between each unit's mean activation and a small target $\rho$ <Cite id="ng2011" />, an L1 penalty on
+<Gloss name="relu" /> activations, or a hard limit of $k$ active units. With an overcomplete code, the decoder columns
+become a dictionary of directions, each input is rebuilt from a few of them, and on natural image patches they come out
+as localised, oriented edge detectors. The <NoteLink to="sparse-autoencoder">sparse autoencoder</NoteLink> note derives
+why a ReLU encoder computes a sparse code and treats its trade-offs.
 
 ## Contractive autoencoder
 
@@ -148,6 +151,5 @@ would shrink its slope and the penalty.
   generative use comes indirectly, e.g. through the score interpretation of denoising.
 - **Noise level.** A denoising autoencoder with tiny noise is nearly an identity map; with very large noise it learns
   little more than the data mean. The noise scale is a hyperparameter to tune.
-- **Dead units.** A strong sparsity penalty can switch some units off for every input.
 - **Cost of the contractive penalty in deep encoders.** For a deep encoder the Jacobian no longer has the cheap
   closed form above, and its exact Frobenius norm costs one backward pass per code dimension.

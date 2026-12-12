@@ -1,5 +1,7 @@
-import { Diagram, Figure, link, Readout, setting, useFigureState, variable } from 'aifn-render'
-import type { DiagramEdge, DiagramSpec } from 'aifn-render'
+import { FigureFrame, Toggle, useParams } from 'omai-render/react'
+import { link, variable } from '@/components/diagram/components'
+import { Diagram } from '@/components/diagram/Diagram'
+import type { DiagramEdge, DiagramSpec } from '@/components/diagram/types'
 
 type Structure = { name: string; edges: DiagramEdge[]; blockedWhenObserved: boolean }
 
@@ -23,9 +25,7 @@ const STRUCTURES: Structure[] = [
 
 /** The three canonical structures, with c observed or not, and whether a path between a and b is open. */
 export function CanonicalStructures() {
-  const state = useFigureState({
-    observed: setting(false, 'observe c'),
-  })
+  const { values: state, set } = useParams({ observed: false as boolean })
   const spec = (s: Structure, open: boolean): DiagramSpec => {
     // Chains read left to right; forks and colliders put c between a and b, above or below them.
     const collider = !s.blockedWhenObserved
@@ -43,14 +43,16 @@ export function CanonicalStructures() {
     }
   }
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
+      exportFormats={[]}
       title="Chain, fork and collider"
-      state={state}
+      controls={<Toggle label="observe c" value={state.observed} onChange={(v) => set({ observed: v })} />}
       caption="Each structure links a and b through c. A shaded node is observed. Observing c blocks the chain and the fork, so a and b become independent given c; observing c opens the collider, so a and b, independent a priori, become dependent given c."
-
       readouts={STRUCTURES.map((s) => {
         const open = state.observed ? !s.blockedWhenObserved : s.blockedWhenObserved
-        return <Readout key={s.name} label={s.name.split(' ')[0]} value={open ? 'a and b dependent' : 'a ⫫ b'} />
+        return { label: s.name.split(' ')[0], value: open ? 'a and b dependent' : 'a ⫫ b' }
       })}
     >
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
@@ -66,6 +68,6 @@ export function CanonicalStructures() {
           )
         })}
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

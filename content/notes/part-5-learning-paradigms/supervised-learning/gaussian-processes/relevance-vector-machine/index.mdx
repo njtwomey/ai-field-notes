@@ -1,14 +1,14 @@
 ---
 title: Relevance vector machine
 kind: concept
-summary: The relevance vector machine is a Bayesian linear model on one kernel basis function per training point, with a separate prior precision $\alpha_i$ for each weight. Maximising the marginal likelihood drives most $\alpha_i$ to infinity, leaving a sparse model with probabilistic predictions.
+summary: The relevance vector machine is a Bayesian linear model on one kernel basis function per training point, with its own prior precision $\alpha_i$ for each weight. Maximising the marginal likelihood drives most $\alpha_i$ to infinity, leaving a sparse model with probabilistic predictions.
 tags: [sparse-bayesian-learning, kernels, bayesian, sparsity, regression, classification]
 aliases: [RVM, sparse Bayesian learning, SBL, relevance vectors]
 requires: [bayesian-linear-regression, automatic-relevance-determination]
 related: [support-vector-machine, kernel-ridge-regression, lasso, gaussian-process]
-references: [tipping2001, tipping2003, mackay1992, rasmussen2005]
+references: [tipping2001, tipping2003, mackay1992, rasmussen2005, sklearn-ard-regression]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-12
 ---
 
 import { RvmFit } from './RvmFit'
@@ -151,8 +151,17 @@ or delete one basis function using $s_i$ and $q_i$, so the matrices stay as smal
 Tipping's paper places gamma hyperpriors on each $\alpha_i$ and lets them become flat on $\ln\alpha_i$. Integrating
 $\alpha_i$ out of $\Gauss(w_i \mid 0, \alpha_i^{-1})$ under the flat limit gives the
 <NoteLink to="prior-choice">improper prior</NoteLink> $p(w_i) \propto 1/\abs{w_i}$, which is sharply peaked at zero and
-heavy-tailed <Cite id="tipping2001" />. Type-II maximum likelihood on $\alpha_i$ is a way of using this
-sparsity-favouring prior without having to compute with it directly.
+heavy-tailed <Cite id="tipping2001" />. <NoteLink to="empirical-bayes-for-hyperparameters">Type-II maximum
+likelihood</NoteLink> on $\alpha_i$ is a way of using this sparsity-favouring prior without having to compute with it
+directly.
+
+Library implementations keep the gamma hyperpriors small but not flat. Scikit-learn's `ARDRegression` updates
+$\alpha_i = (\gamma_i + 2a)/(\mu_i^2 + 2b)$ with shape $a = 10^{-6}$ and rate $b = 10^{-6}$, and prunes a weight once
+$\alpha_i$ exceeds $10^4$ <Cite id="sklearn-ard-regression" />. Since $\gamma_i \le 1$, the rate caps the update at
+$\alpha_i \le (1 + 2a)/(2b) \approx 5 \times 10^5$. A weight the data do not need then settles at a large finite
+precision instead of diverging, and the threshold decides whether it is pruned. On the figure's default data (50
+points, noise 0.1, bump width 2), these settings keep 42 of the 50 bumps. Flat hyperpriors with a pruning threshold of
+$10^6$ keep 6. The figure uses flat hyperpriors.
 
 ## Classification
 
@@ -186,9 +195,9 @@ points near the decision boundary.
 
 - **Overconfident predictions away from the data.** The prior over functions is a finite sum of basis functions centred
   on the relevance vectors. Far from all of them every $\phi_i(\xvec_*) \approx 0$, so the predictive variance collapses
-  to the noise level $\beta^{-1}$, exactly where uncertainty should be largest. A <Gloss name="gp">Gaussian
-  process</Gloss> does not have this defect. Adding a basis function at the test point repairs it
-  <Cite id="rasmussen2005" />.
+  to the noise level $\beta^{-1}$, plus the posterior variance of the bias weight when the bias survives. That is
+  exactly where uncertainty should be largest. A <Gloss name="gp">Gaussian process</Gloss> does not have this defect.
+  Adding a basis function at the test point repairs it <Cite id="rasmussen2005" />.
 - **Local optima.** The marginal likelihood over $(\alphavec, \beta)$ is not concave. Different initialisations can
   prune different basis functions.
 - **Cubic early cost.** The re-estimation updates start with all $N + 1$ basis functions and need an

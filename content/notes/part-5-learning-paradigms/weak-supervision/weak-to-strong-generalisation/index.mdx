@@ -2,25 +2,201 @@
 title: 'Weak-to-strong generalisation'
 kind: concept
 summary: 'A strong pretrained model fine-tuned on a weaker model''s labels often outperforms the weak supervisor and recovers part of the gap to training on true labels. Burns et al. measure this as performance gap recovered, an analogue of people supervising stronger models.'
-tags: [weak-supervision, large-language-models]
-aliases: ['weak-to-strong supervision', 'performance gap recovered']
+tags: [weak-supervision, large-language-models, worked-example]
+aliases: ['weak-to-strong supervision', 'performance gap recovered', 'PGR', 'auxiliary confidence loss']
 requires: [weak-supervision, knowledge-distillation]
-related: [noisy-student, learning-with-noisy-labels]
-references: []
-status: stub
-updated: 2026-10-17
+related:
+  [
+    noisy-student,
+    learning-with-noisy-labels,
+    self-training,
+    weak-supervision-and-semi-supervised-learning,
+    entropy-minimisation,
+    reinforcement-learning-from-human-feedback,
+    probing-classifiers,
+  ]
+references: [burns2023weak, charikar2024quantifying, lang2024theoretical, hinton2015, xie2020, grandvalet2005, arazo2020pseudo]
+status: draft
+updated: 2026-12-11
 ---
 
+import { WeakToStrong } from './WeakToStrong'
+
 <Definition>
-To be written.
+**Weak-to-strong generalisation** is the accuracy a strong model reaches when it is fine-tuned on labels produced by a
+weaker model, compared with the weak model itself and with the same strong model fine-tuned on true labels. Burns and
+co-authors measure it by the **performance gap recovered** (PGR): the share of the gap between the weak supervisor and
+the strong ceiling that the student closes, 1 when it matches the ceiling and 0 when it does no better than its
+supervisor <Cite id="burns2023weak" />.
 </Definition>
 
 ## Intuition
 
+Reinforcement learning from human feedback trains a model on people's judgements of its outputs (see
+<NoteLink to="reinforcement-learning-from-human-feedback" />). The method assumes that people can tell good outputs
+from bad ones. For a model more capable than its supervisors, the labels people give would be wrong on exactly the
+cases the model handles better than they do. Burns and co-authors study an analogue that can be run today: a small
+model plays the human supervisor, a large pretrained model plays the stronger model, and true labels, kept back from
+training, measure how much of the large model's ability the weak labels elicit <Cite id="burns2023weak" />.
+
+The arrangement reverses <NoteLink to="knowledge-distillation" />. Distillation trains a small student to imitate a
+large teacher, and success means the student copies the teacher. Here the teacher is the weaker model, and success means
+the student does not copy it. <NoteLink to="noisy-student" /> sits between the two: the teacher and student have similar
+size, and noise on the student keeps it from reproducing the teacher's mistakes.
+
+A strong student can beat its teacher because pretraining has already given it a representation of the task. The weak
+labels need only point at a concept the student already represents; they do not need to teach it. If the supervisor's
+mistakes are not something the student represents easily, the simplest fit to the weak labels is the concept and the
+mistakes are ignored. If the student can represent the supervisor itself, the best fit to the weak labels is the
+supervisor, mistakes included. The question is therefore how much the student imitates.
+
 ## Details
+
+### Three models and the gap
+
+The setting has three fits on three disjoint splits of a labelled dataset.
+
+1. **Weak supervisor.** A weak model $f_w$ is fine-tuned on true labels of the first split. It labels the second split,
+   the transfer set.
+2. **Weak-to-strong student.** The strong model is fine-tuned on the weak labels of the transfer set, giving $f_{sw}$.
+3. **Strong ceiling.** The same strong model is fine-tuned on the true labels of the transfer set, giving $f_s$.
+
+Each is scored on the third split. With accuracies $a_w$, $a_{sw}$ and $a_s$,
+$$
+\mathrm{PGR} = \frac{a_{sw} - a_w}{a_s - a_w}.
+$$
+PGR is 1 for a student that matches the ceiling, 0 for one that matches its supervisor, and can leave $[0, 1]$ in
+either direction. It is defined only when the ceiling beats the supervisor, and it is noisy when $a_s - a_w$ is small.
+
+Burns and co-authors used GPT-4-family models from GPT-2 size upwards. On 22 natural-language classification tasks,
+naive fine-tuning recovered about half the gap when a GPT-2-level model supervised GPT-4. On chess puzzles PGR exceeded
+40% for small gaps between supervisor and student and fell for larger ones. On reward modelling for a chat assistant it
+stayed near 10% and rarely exceeded 20% <Cite id="burns2023weak" />. Students often agreed with their supervisors on
+more test inputs than the supervisors got right, which is direct evidence that they imitated some of the supervisors'
+errors.
+
+### Gain equals misfit
+
+Charikar, Pabbaraju and Shiragur prove a clean form of the intuition for regression
+<Cite id="charikar2024quantifying" />. Measure the distance between two functions by the mean squared difference over
+the input distribution, $d(f, g) = \expect_{\xvec}\brack{(f(\xvec) - g(\xvec))^2}$. Let $V_s$ be the set of functions
+the strong student can reach by fine-tuning on top of its representation, and let $f^*$ be the target. Assume that $V_s$
+is **convex** and that it **contains** $f^*$: the strong model can represent the truth. The student fitted to unlimited
+weak labels is the function in $V_s$ closest to the supervisor,
+$$
+f_{sw} = \argmin_{f \in V_s} d(f, f_w).
+$$
+Then
+$$
+d(f_{sw}, f^*) \le d(f_w, f^*) - d(f_{sw}, f_w).
+$$
+The student's error is below the supervisor's by at least the **misfit** $d(f_{sw}, f_w)$, the amount by which the
+student disagrees with its own training labels.
+
+The proof has two steps. First, $f_{sw}$ is a minimiser over a convex set. For any $g \in V_s$ and $t \in [0, 1]$, the
+function $f_{sw} + t(g - f_{sw})$ is in $V_s$, so $\phi(t) = d(f_{sw} + t(g - f_{sw}), f_w)$ is smallest at $t = 0$
+and $\phi'(0) \ge 0$. Differentiating under the expectation gives
+$$
+\expect_{\xvec}\brack{(f_{sw} - f_w)(g - f_{sw})} \ge 0 \quad \text{for every } g \in V_s.
+$$
+Second, split the supervisor's error at $f_{sw}$. Writing $f_w - f^* = (f_w - f_{sw}) + (f_{sw} - f^*)$ and expanding
+the square,
+$$
+\begin{aligned}
+d(f_w, f^*) &= d(f_w, f_{sw}) + d(f_{sw}, f^*) \\
+&\quad + 2 \, \expect_{\xvec}\brack{(f_{sw} - f_w)(f^* - f_{sw})}.
+\end{aligned}
+$$
+The last expectation is the first step's with $g = f^*$, which is allowed because $f^* \in V_s$, so it is non-negative.
+Dropping it and rearranging gives the inequality.
+
+Two consequences follow. The misfit is computed from the student and the supervisor alone, without true labels, so it
+can be measured on unlabelled data and used to compare supervisors. And a student that can represent the supervisor
+exactly has $f_{sw} = f_w$, zero misfit and no guaranteed gain. The theorem needs realisability and convexity; a
+finite-sample version adds terms that vanish as the transfer set grows and as the best student in $V_s$ approaches
+$f^*$ <Cite id="charikar2024quantifying" />. Lang, Sontag and Vijayaraghavan give a classification account with two
+named effects: **pseudolabel correction**, where the student fixes the supervisor's errors on the transfer set, and
+**coverage expansion**, where it labels well inputs the supervisor was unsure about. Both follow from expansion
+properties of the data under the student's hypothesis class, the same kind of condition that explains
+<NoteLink to="self-training" /> <Cite id="lang2024theoretical" />.
+
+### The auxiliary confidence loss
+
+Burns and co-authors reduce imitation by letting the student disagree confidently with its supervisor. For a binary task
+with student probability $f(\xvec) \in [0, 1]$ and supervisor probability $f_w(\xvec)$, the loss is
+$$
+L_{\mathrm{conf}}(f) = (1 - \alpha) \, \mathrm{CE}\paren{f(\xvec), f_w(\xvec)} + \alpha \, \mathrm{CE}\paren{f(\xvec), \hat f_t(\xvec)},
+$$
+where $\mathrm{CE}$ is the cross-entropy and $\hat f_t(\xvec) = \indicator[f(\xvec) > t]$ hardens the student's own
+prediction at a threshold $t$. They set $t$ in each batch so that half the examples fall above it, and raise the weight
+$\alpha \in [0, 1]$ linearly from 0 to 0.5, or 0.75 for the largest students, over the first fifth of training
+<Cite id="burns2023weak" />. The two cross-entropies combine into one against a mixed target,
+$\mathrm{CE}\paren{f(\xvec), (1 - \alpha) f_w(\xvec) + \alpha \hat f_t(\xvec)}$, so the loss is self-training with
+the supervisor's labels mixed in, and it is related to
+<NoteLink to="entropy-minimisation">entropy minimisation</NoteLink> <Cite id="grandvalet2005" />. On the
+natural-language tasks it raised median PGR for the smallest supervisor and largest student from about 25% to nearly
+80%, and it lowered student-supervisor agreement. It was slightly worse than naive fine-tuning for the smaller strong
+students.
 
 ## Worked example
 
+Three inputs are equally likely, so a function is the vector of its three values and
+$d(f, g) = \tfrac13 \sum_{i=1}^{3} (f_i - g_i)^2$.
+
+1. **Target and student class.** The target is $f^* = (1, 1, -1)$; its sign is the class. The strong representation is
+   one feature with values $h = (1, 1, -1)$, and the student can reach $V_s = \set{c \, h : c \in \reals}$. This set is
+   a line through the origin, so it is convex, and $c = 1$ gives $f^*$.
+2. **Supervisor.** The weak supervisor is $f_w = (1, -1, -1)$, wrong in sign on the second input. Its classification
+   accuracy is $2/3$ and its error is $d(f_w, f^*) = \tfrac13 (0 + 4 + 0) = 4/3$.
+3. **Student.** Minimising $d(c \, h, f_w)$ over $c$ projects $f_w$ onto the line:
+   $c = \inner{f_w}{h} / \inner{h}{h} = (1 - 1 + 1)/3 = 1/3$, so $f_{sw} = (1/3, 1/3, -1/3)$. Its signs match $f^*$ on
+   all three inputs, so its classification accuracy is 1.
+4. **Errors and misfit.** The student's error is $d(f_{sw}, f^*) = \tfrac13 \cdot 3 \cdot (2/3)^2 = 4/9$. The misfit is
+   $d(f_{sw}, f_w) = \tfrac13 \paren{(2/3)^2 + (4/3)^2 + (2/3)^2} = 8/9$. The theorem holds with equality,
+   $4/9 = 4/3 - 8/9$, because $V_s$ is a subspace and the projection is orthogonal.
+5. **PGR.** The ceiling, fitted to the true labels, is $c = 1$ with error 0 and accuracy 1. By accuracy,
+   $\mathrm{PGR} = (1 - 2/3)/(1 - 2/3) = 1$. By squared error the student recovers
+   $(4/3 - 4/9)/(4/3 - 0) = 2/3$ of the gap.
+6. **A student that can imitate.** Give the student a second feature $e = (0, 1, 0)$, so that
+   $V_s = \set{c_1 h + c_2 e}$. The set still contains $f^*$, but it now contains $f_w = h - 2e$ too. The projection
+   is $f_{sw} = f_w$: the misfit is 0, the error is $4/3$, the accuracy is $2/3$ and $\mathrm{PGR} = 0$.
+
+The richer student lost the whole gain, because it could express the supervisor's mistake. The figure shows the same
+effect with trained models. A <NoteLink to="logistic-regression">logistic regression</NoteLink> on the raw inputs of two
+moons is the supervisor. A Laplacian eigenmap of all the inputs, learnt without labels, stands in for pretraining (see
+<NoteLink to="laplacian-eigenmaps" />), and the student is a logistic head on its first $k$ coordinates, the analogue of
+a linear probe (see <NoteLink to="probing-classifiers" />). Burns and
+co-authors found that linear probes on frozen models show the same qualitative behaviour as full fine-tuning
+<Cite id="burns2023weak" />. With few coordinates the head cannot represent the supervisor's linear boundary and
+corrects its errors; with many coordinates it can, and its agreement with the supervisor rises towards 1.
+
+<WeakToStrong />
+
 ## Assumptions
 
+- **The strong model represents the task.** Fine-tuning on <NoteLink to="weak-supervision">weak labels</NoteLink>
+  elicits what pretraining put there; it does not teach new knowledge. In the theorem this is realisability,
+  $f^* \in V_s$.
+- **The supervisor's errors are hard for the student to imitate.** The gain is the misfit, and a student whose
+  hypothesis class contains the supervisor can have none.
+- **Disjoint splits.** The supervisor is trained on one split, labels a second and is scored on a third. Weak labels on
+  the supervisor's own training data would be nearly correct and say nothing about its errors.
+- **The analogy holds.** Burns and co-authors name two ways it may fail for models stronger than people
+  <Cite id="burns2023weak" />. Future models will represent human behaviour well, so imitating human errors may be
+  easier for them than imitating a small model is for GPT-4. And tasks in the experiments were often present in the
+  pretraining data, so the strong models' knowledge was easier to elicit than knowledge learnt without any human
+  demonstration.
+
 ## Pitfalls
+
+- **<NoteLink to="early-stopping">Early stopping</NoteLink> on true labels.** Choosing the training length by true-label
+  accuracy is not available in the setting the analogy models. On the natural-language tasks it raised PGR by about 15
+  percentage points over the end of training, and by about 10 over early stopping on weak-label validation data
+  <Cite id="burns2023weak" />. The honest comparison stops on weak labels.
+- **PGR with a small gap.** When the ceiling is close to the supervisor, the denominator is small and PGR swings far
+  outside $[0, 1]$, as at small $k$ in the figure. Report the three accuracies beside it.
+- **Agreement as a warning.** A student that agrees with its supervisor more often than the supervisor is right is
+  copying its errors. The agreement needs no true labels and should be reported.
+- **One method for every setting.** The confidence loss helped most for large gaps and hurt slightly for smaller
+  students, and no method in the original study worked in every setting <Cite id="burns2023weak" />. In the figure it
+  raises PGR from 0.32 to 0.84 at $k = 4$ with the default seed and lowers it on others.

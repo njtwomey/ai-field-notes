@@ -1,49 +1,51 @@
-import { useMemo, useState, type ReactNode } from 'react'
-import { stream } from 'aifn-compute/foundation/random'
-import { precisionRecallCurve } from 'aifn-compute/learning/metrics'
+/**
+ * Showcase: hyphenation by four methods on omai-engine's Moby sample (hyphenationWords, one word in five held out):
+ * Liang's published TeX patterns (hyphenate), a window MLP and a BiLSTM tagger trained in a worker (./tagger.ts), and
+ * the CRF page's linear-chain CRF (./crf.worker.ts). Scores count every gap of the held-out words; a typed word shows
+ * every method's hyphens, Liang's matching in the classic layout, and the networks' probabilities and saliency.
+ */
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { fbetaScore, precisionRecallCurve } from 'omai-engine/metrics'
+import type { HyphenationPatterns, PatternMatch } from 'omai-engine/text'
+import { toFlat } from 'omai-engine/tensor'
+import { cartesian, heatmap, lines, points, polygons } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { workerStage } from 'omai-render/producer'
 import {
-  hyphenationPatterns,
-  liangHyphenate,
-  liangResult,
-  liangSteps,
-  markHyphens,
-  type HyphenationPatterns,
-  type LiangState,
-  type PatgenPass,
-} from 'aifn-compute/text/hyphenation'
-import { mobyHyphenation, type HyphenationData } from 'aifn-methods/data/real/hyphenation'
+  DraggableLine,
+  FigureFrame,
+  NumberField,
+  Player,
+  ResponsiveChart,
+  useJob,
+  usePlayback,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { slot } from '@lab/kit/plot/data'
+import { gapScores, type CrfRunResult } from './crf-run'
+import { createCrfWorker, crfHyphens, DEFAULT_CRF, reviveCrf, type CrfSettings } from './crf-tasks'
 import {
-  BiRnnTagger,
-  crfHyphenate,
-  gapLabels,
-  hyphenScores,
+  type RnnParams,
+  type TaggerRun,
+  type WindowParams,
+  RADIUS,
+  reviveRnn,
+  reviveWindow,
   rnnProbabilities,
-  rnnSaliency,
-  thresholdScores,
-  WindowTagger,
+  saliency,
   windowProbabilities,
-  windowSaliency,
-  type BiRnnTaggerParams,
-  type CrfHyphenationSnapshot,
-  type HyphenScores,
-  type LiangSnapshot,
-  type TaggerSnapshot,
-  type WindowTaggerParams,
-} from 'aifn-methods/text/hyphenation'
-import { Button, Player, Slider } from 'aifn-render/controls'
-import { ControlRow, Figure } from 'aifn-render/layout'
-import { seriesColor } from 'aifn-render/design'
-import { useTheme } from 'aifn-render/design'
-import { cn } from 'aifn-render/lib/utils'
-import { choice, int, row, useFigureState, type FigureState } from 'aifn-render/state'
-import { Input } from 'aifn-render/ui/input'
-import { TrainControls, useTrainedRun } from '@lab/views'
-import { crfTask, DEFAULT_CRF } from './crf-tasks'
-import { liangTask, MARGINS, SPLIT_SEED, taggerTask, type LiangSettings, type TaggerSettings } from './tasks'
-import { Bars, Curve, Handle, Plot, Plots, Points, Raster, Readout, useAxis } from 'aifn-render/viz'
+} from './tagger'
+import {
+  createTaggerWorker,
+  hyphenationData,
+  liangHyphens,
+  liangPatterns,
+  type HyphenationData,
+  type TaggerSettings,
+} from './tasks'
 
 const LONGEST = 15
-
 const pct = (v: number) => (Number.isFinite(v) ? `${(100 * v).toFixed(1)}%` : '—')
 const LIANG_SLOT = 0
 const WINDOW_SLOT = 1
@@ -51,14 +53,47 @@ const RNN_SLOT = 2
 const CRF_SLOT = 3
 const EXAMPLES = ['hyphenation', 'computer', 'information', 'probability', 'beautiful', 'understanding', 'monkey']
 
-/** The patterns after `step` passes: the union of every pass's additions so far, merged. */
-function patternsAt(passes: readonly PatgenPass[], step: number): HyphenationPatterns {
-  return hyphenationPatterns(passes.slice(0, step).flatMap((p) => p.added))
+/** Held-out scores of a method: precision, recall, F₀.₅ and F₁ over every gap, with wrong and missed hyphens. */
+export interface HyphenScores {
+  readonly precision: number
+  readonly recall: number
+  readonly fHalf: number
+  readonly f1: number
+  readonly fp: number
+  readonly fn: number
 }
 
-const fHalfOf = (c: { tp: number; fp: number; fn: number }) => (1.25 * c.tp) / (1.25 * c.tp + 0.25 * c.fn + c.fp)
-const precisionOf = (c: { tp: number; fp: number }) => (c.tp + c.fp > 0 ? c.tp / (c.tp + c.fp) : NaN)
-const recallOf = (c: { tp: number; fn: number }) => (c.tp + c.fn > 0 ? c.tp / (c.tp + c.fn) : NaN)
+/** Scores of predicted hyphens (letters a hyphen follows) against the dictionary tags of the same words. */
+function hyphenScores(truth: readonly (readonly number[])[], hyphens: readonly (readonly number[])[]): HyphenScores {
+  const predicted = truth.map((t, w) => {
+    const on = new Set(hyphens[w] ?? [])
+    return t.map((_, i) => (on.has(i) ? 1 : 0))
+  })
+  const s = gapScores(truth, predicted)
+  const yt: number[] = []
+  const yp: number[] = []
+  let fp = 0
+  let fn = 0
+  truth.forEach((t, w) => {
+    for (let i = 0; i + 1 < t.length; i++) {
+      const a = t[i] ?? 0
+      const b = predicted[w]?.[i] ?? 0
+      yt.push(a)
+      yp.push(b)
+      if (b === 1 && a === 0) fp++
+      if (b === 0 && a === 1) fn++
+    }
+  })
+  const f1 = fbetaScore(yt, yp, { beta: 1, zeroDivision: 0 }).estimate.value
+  return { ...s, f1, fp, fn }
+}
+
+/** Hyphens where the probability of each gap reaches the threshold. */
+const cut = (p: readonly number[], threshold: number) => p.flatMap((v, i) => (v >= threshold ? [i] : []))
+
+/** A word with hyphens inserted after the given letters. */
+const markHyphens = (word: string, hyphens: readonly number[]) =>
+  [...word].map((c, i) => (hyphens.includes(i) && i < word.length - 1 ? c + '-' : c)).join('')
 
 // ── Small views ──────────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -82,13 +117,13 @@ export function Marked({
         if (!last && on.has(i))
           mark = (
             <span
-              className={cn(
+              className={
                 truth === null
                   ? 'text-foreground'
                   : want.has(i)
                     ? 'text-success'
-                    : 'rounded-sm bg-destructive/15 text-destructive',
-              )}
+                    : 'rounded-sm bg-destructive/15 text-destructive'
+              }
             >
               -
             </span>
@@ -105,79 +140,71 @@ export function Marked({
   )
 }
 
+/** Liang's matching after the first `step` start positions of ".word.": the matches so far and the gap values. */
+function liangStateAt(word: string, matches: readonly PatternMatch[], patterns: HyphenationPatterns, step: number) {
+  const dotted = ['.', ...word, '.']
+  const shown = matches.filter((m) => m.at < step)
+  const slots = new Array<number>(dotted.length + 1).fill(0)
+  const placed = shown.map((m) => {
+    const offset = patterns.patterns.get(m.pattern)?.offset ?? 0
+    const digits = m.values.map((v, k) => ({ gap: m.at + offset + k, v }))
+    for (const d of digits) if (d.v > (slots[d.gap] ?? 0)) slots[d.gap] = d.v
+    return { ...m, digits, fresh: m.at === step - 1 }
+  })
+  return { dotted, placed, slots }
+}
+
 /**
  * The classic layout of Liang's matching (Liang 1983; the TeXbook, appendix H): the dotted word, each pattern that
  * matched on its own line under the letters it covers with its digits in the gaps, and the gap values (the largest
- * digit per gap) at the bottom. Odd values inside the margins are hyphens. Patterns that fired at the last step are
- * outlined.
+ * digit per gap) at the bottom. Odd values inside the margins are hyphens. Patterns from the current start are shaded.
  */
-function LiangLayout({ state, hyphens }: { state: LiangState; hyphens: readonly number[] }) {
-  const chars = [...state.dotted]
+function LiangLayout({ state, hyphens }: { state: ReturnType<typeof liangStateAt>; hyphens: readonly number[] }) {
+  const chars = state.dotted
   const cols = 2 * chars.length + 1
-  const fresh = new Set(state.fired.map((m) => `${m.pattern}@${m.at}`))
   const hyphenSlots = new Set(hyphens.map((i) => i + 2))
   // Every cell is placed explicitly (row and column): auto-placement would wrap a digit left of a letter onto a new row.
-  const cell = (key: string, row: number, col: number, content: ReactNode, className?: string) => (
-    <span key={key} style={{ gridRow: row, gridColumn: col + 1 }} className={cn('text-center leading-5', className)}>
+  const cell = (key: string, row: number, col: number, content: ReactNode, className = '') => (
+    <span key={key} style={{ gridRow: row, gridColumn: col + 1 }} className={'text-center leading-5 ' + className}>
       {content}
     </span>
   )
-  const charRow = (prefix: string, row: number, from: number, to: number, className?: string) =>
-    chars.slice(from, to).map((c, j) => cell(`${prefix}c${from + j}`, row, 2 * (from + j) + 1, c, className))
-  const last = state.matches.length + 2
+  const last = state.placed.length + 2
   return (
     <div className="max-h-80 overflow-auto rounded border border-border p-2">
       <div
         className="grid w-max gap-x-0 font-mono text-sm"
         style={{ gridTemplateColumns: `repeat(${cols}, minmax(0.75rem, auto))` }}
       >
-        <div className="contents">{charRow('w', 1, 0, chars.length, 'font-semibold')}</div>
-        {state.matches.map((m, r) => (
-          <div
-            key={`${m.pattern}@${m.at}`}
-            className={cn('contents', fresh.has(`${m.pattern}@${m.at}`) ? 'text-foreground' : 'text-muted-foreground')}
-          >
-            {charRow(
-              `m${r}`,
-              r + 2,
-              m.at,
-              m.at + m.letters.length,
-              fresh.has(`${m.pattern}@${m.at}`) ? 'bg-muted' : undefined,
-            )}
-            {m.values.map((v, j) =>
-              v > 0
-                ? cell(
-                    `m${r}d${j}`,
-                    r + 2,
-                    2 * (m.at + j),
-                    v,
-                    cn('text-xs', v % 2 === 1 ? 'text-primary' : '', fresh.has(`${m.pattern}@${m.at}`) && 'bg-muted'),
-                  )
+        {chars.map((c, j) => cell(`w${j}`, 1, 2 * j + 1, c, 'font-semibold'))}
+        {state.placed.map((m, r) => {
+          const tone = m.fresh ? 'bg-muted text-foreground' : 'text-muted-foreground'
+          return [
+            ...[...m.pattern].map((c, j) => cell(`m${r}c${j}`, r + 2, 2 * (m.at + j) + 1, c, tone)),
+            ...m.digits.map((d, j) =>
+              d.v > 0
+                ? cell(`m${r}d${j}`, r + 2, 2 * d.gap, d.v, 'text-xs ' + (d.v % 2 === 1 ? 'text-primary ' : '') + tone)
                 : null,
-            )}
-          </div>
-        ))}
-        <div className="contents border-t">
-          {chars.map((c, k) => cell(`fc${k}`, last, 2 * k + 1, c, 'border-t border-border font-semibold'))}
-          {state.slots.map((v, k) =>
-            k >= 2 && k <= chars.length - 2
-              ? cell(
-                  `fs${k}`,
-                  last,
-                  2 * k,
-                  hyphenSlots.has(k) ? '-' : v,
-                  cn(
-                    'border-t border-border text-xs',
-                    hyphenSlots.has(k)
-                      ? 'font-bold text-success'
-                      : v % 2 === 1
-                        ? 'text-primary'
-                        : 'text-muted-foreground',
-                  ),
-                )
-              : cell(`fs${k}`, last, 2 * k, '', 'border-t border-border'),
-          )}
-        </div>
+            ),
+          ]
+        })}
+        {chars.map((c, k) => cell(`fc${k}`, last, 2 * k + 1, c, 'border-t border-border font-semibold'))}
+        {state.slots.map((v, k) =>
+          k >= 2 && k <= chars.length - 2
+            ? cell(
+                `fs${k}`,
+                last,
+                2 * k,
+                hyphenSlots.has(k) ? '-' : v,
+                'border-t border-border text-xs ' +
+                  (hyphenSlots.has(k)
+                    ? 'font-bold text-success'
+                    : v % 2 === 1
+                      ? 'text-primary'
+                      : 'text-muted-foreground'),
+              )
+            : cell(`fs${k}`, last, 2 * k, '', 'border-t border-border'),
+        )}
       </div>
     </div>
   )
@@ -188,7 +215,7 @@ export function ScoreTable({
 }: {
   rows: { name: string; slot: number; scores: HyphenScores | null; note?: string }[]
 }) {
-  const mode = useTheme().resolved
+  const t = useTokens()
   return (
     <table className="w-full text-sm">
       <thead>
@@ -206,10 +233,7 @@ export function ScoreTable({
         {rows.map((r) => (
           <tr key={r.name} className="border-t border-border">
             <td className="py-0.5 pr-3">
-              <span
-                className="mr-1.5 inline-block size-2 rounded-full"
-                style={{ background: seriesColor(mode, r.slot) }}
-              />
+              <span className="mr-1.5 inline-block size-2 rounded-full" style={{ background: slot(t, r.slot) }} />
               {r.name}
               {r.note && <span className="ml-1 text-xs text-muted-foreground">{r.note}</span>}
             </td>
@@ -226,88 +250,148 @@ export function ScoreTable({
   )
 }
 
-/** Picks the checkpoint of a run: the one picked on this run, else step 0. */
-function usePicked<R>(run: R | null) {
-  const [picked, setPicked] = useState<{ run: R | null; index: number } | null>(null)
-  const index = picked && picked.run === run ? picked.index : 0
-  return [index, (i: number) => setPicked({ run, index: i })] as const
+/** A run made on demand in a worker: `train` snapshots the settings; `shown` is the last finished run. */
+function useTrainedRun<S, R>(settings: S, createWorker: () => Worker, name: string) {
+  const [trained, setTrained] = useState<S | null>(null)
+  const job = useJob<R>({
+    inputs: [trained],
+    active: trained !== null,
+    stages: [workerStage<unknown, R>({ name, createWorker, input: () => trained })],
+  })
+  const [shown, setShown] = useState<{ settings: S; result: R } | null>(null)
+  if (trained !== null && job.result !== undefined && shown?.result !== job.result)
+    setShown({ settings: trained, result: job.result })
+  return {
+    running: job.phase === 'running',
+    progress: job.progress,
+    error: job.error,
+    shown,
+    stale: shown !== null && JSON.stringify(shown.settings) !== JSON.stringify(settings),
+    train: () => setTrained({ ...settings }),
+    stop: () => setTrained(null),
+  }
 }
+type TrainedRun = ReturnType<typeof useTrainedRun>
+
+function TrainBar({ run, label = 'Train', status }: { run: TrainedRun; label?: string; status: string }) {
+  return (
+    <div className="flex w-full flex-wrap items-center gap-3 text-xs">
+      <button
+        type="button"
+        className="rounded-md border border-input px-3 py-1 font-medium hover:bg-muted"
+        onClick={run.running ? run.stop : run.train}
+      >
+        {run.running ? 'Stop' : label}
+      </button>
+      {run.running && <progress className="h-1.5 w-32" value={run.progress} max={1} />}
+      <span className="text-muted-foreground">
+        {run.error ? String(run.error) : status}
+        {run.stale && !run.running ? ` · settings changed: press ${label} to rerun` : ''}
+      </span>
+    </div>
+  )
+}
+
+/** Vertical bars as rectangles centred on xs. */
+const vbars = (xs: readonly number[], ys: readonly number[], width: number, colour: string, name: string) =>
+  polygons(
+    ys.map((y, k) => {
+      const x = xs[k] ?? 0
+      const corners: [number, number][] = [
+        [x - width / 2, 0],
+        [x + width / 2, 0],
+        [x + width / 2, y],
+        [x - width / 2, y],
+      ]
+      return { name, colour, opacity: 1, edges: false, points: corners }
+    }),
+  )
 
 // ── The page ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 export function HyphenationShowcase() {
-  const data = useMemo(() => mobyHyphenation(stream(SPLIT_SEED)), [])
-  const testLabels = useMemo(() => gapLabels(data.test.words), [data])
-
-  // Liang: PATGEN pass by pass.
-  const liangState = useFigureState({
-    run: row('1 · pattern learning', {
-      budget: choice(
-        [
-          { value: 250, label: '250' },
-          { value: 500, label: '500' },
-          { value: 1000, label: '1000' },
-          { value: 0, label: 'no limit' },
-        ],
-        1000,
-        { label: 'pattern budget' },
-      ),
-    }),
-  })
-  const liangSettings: LiangSettings = { budget: Number(liangState.run.budget) }
-  const liang = useTrainedRun(liangSettings, liangTask)
-  const liangRun = liang.run.value
-  const [liangIndex, pickPass] = usePicked(liang.trained)
-  const passIndex = Math.min(liangIndex, liangRun?.step ?? 0)
-  const patterns = useMemo(() => (liangRun ? patternsAt(liangRun.passes, passIndex) : null), [liangRun, passIndex])
-
-  // Neural taggers: both trained side by side.
-  const taggerState = useFigureState({
-    run: row('1 · training run', {
-      steps: int(600, { ge: 1, suggestions: [200, 400, 600, 900], label: 'Adam steps (each model)' }),
-      seed: int(0, { label: 'seed', ge: 0, le: 9999 }),
-    }),
-  })
-  const taggerSettings: TaggerSettings = { steps: Number(taggerState.run.steps), seed: taggerState.run.seed }
-  const tagger = useTrainedRun(taggerSettings, taggerTask)
-  const taggerRun = tagger.run.value
-  const shots = useMemo(() => taggerRun?.checkpoints ?? [], [taggerRun])
-  const [shotPicked, pickShot] = usePicked(tagger.trained)
-  const shotIndex = Math.min(shotPicked, Math.max(0, shots.length - 1))
-  const shot = shots[shotIndex]
-  const [threshold, setThreshold] = useState(0.5)
-  const windowModel = useMemo(() => (taggerRun ? WindowTagger(taggerRun.windowConfig) : null), [taggerRun])
-  const rnnModel = useMemo(() => (taggerRun ? BiRnnTagger(taggerRun.rnnConfig) : null), [taggerRun])
-
-  // Held-out scores of all three.
+  const data = useMemo(() => hyphenationData(), [])
+  const patterns = useMemo(() => liangPatterns(), [])
+  const testLabels = useMemo(() => data.testTags.flatMap((t) => t.slice(0, -1)), [data])
   const liangScores = useMemo(
     () =>
-      patterns
-        ? hyphenScores(
-            data.test.words,
-            data.test.words.map((w) => liangHyphenate(patterns, w.word, MARGINS).hyphens),
-          )
-        : null,
-    [patterns, data],
+      hyphenScores(
+        data.testTags,
+        data.testWords.map((w) => liangHyphens(patterns, w).hyphens),
+      ),
+    [data, patterns],
+  )
+
+  // The neural taggers, both trained side by side in the worker.
+  const { values, set } = useParams({ steps: 600, seed: 0, threshold: 0.5 })
+  const taggerSettings: TaggerSettings = { steps: values.steps, seed: values.seed }
+  const tagger = useTrainedRun<TaggerSettings, TaggerRun>(taggerSettings, createTaggerWorker, 'training')
+  const taggerRun = tagger.shown?.result ?? null
+  const shots = useMemo(() => taggerRun?.checkpoints ?? [], [taggerRun])
+  const playback = usePlayback(Math.max(1, shots.length), { fps: 3 })
+  const { pause, seek } = playback
+  useEffect(() => {
+    pause()
+    seek(0)
+  }, [taggerRun, pause, seek])
+  const shotIndex = Math.min(playback.frame, Math.max(0, shots.length - 1))
+  const shot = shots[shotIndex]
+  const threshold = values.threshold
+  const setThreshold = (v: number) => set({ threshold: Math.round(100 * Math.max(0.05, Math.min(0.95, v))) / 100 })
+  const windowParams = useMemo(() => (shot ? reviveWindow(shot.window) : null), [shot])
+  const rnnParams = useMemo(() => (shot ? reviveRnn(shot.rnn) : null), [shot])
+
+  // Held-out probabilities of the checkpoint, split back into words.
+  const byWord = useCallback(
+    (flat: readonly number[]) => {
+      let at = 0
+      return data.testWords.map((w) => {
+        const k = Math.max(0, w.length - 1)
+        const out = flat.slice(at, at + k)
+        at += k
+        return out
+      })
+    },
+    [data],
   )
   const windowScores = useMemo(
-    () => (shot ? thresholdScores(testLabels, shot.windowTest, threshold) : null),
-    [shot, testLabels, threshold],
+    () =>
+      shot
+        ? hyphenScores(
+            data.testTags,
+            byWord(shot.windowTest).map((p) => cut(p, threshold)),
+          )
+        : null,
+    [shot, data, byWord, threshold],
   )
   const rnnScores = useMemo(
-    () => (shot ? thresholdScores(testLabels, shot.rnnTest, threshold) : null),
-    [shot, testLabels, threshold],
+    () =>
+      shot
+        ? hyphenScores(
+            data.testTags,
+            byWord(shot.rnnTest).map((p) => cut(p, threshold)),
+          )
+        : null,
+    [shot, data, byWord, threshold],
   )
+
   // The linear-chain CRF (classic CRF++ templates, L-BFGS), the fourth method; its own page varies the settings.
-  const crf = useTrainedRun(DEFAULT_CRF, crfTask)
-  const crfSnap = crf.run.value ?? null
+  const crfRun = useTrainedRun<CrfSettings, CrfRunResult>(DEFAULT_CRF, createCrfWorker, 'training the CRF')
+  const crfShown = crfRun.shown
+  const crfModel = useMemo(() => (crfShown ? reviveCrf(crfShown.settings, crfShown.result.params) : null), [crfShown])
+  const crfScores = useMemo(
+    () =>
+      crfModel
+        ? hyphenScores(
+            data.testTags,
+            data.testWords.map((w) => crfHyphens(crfModel, w)),
+          )
+        : null,
+    [crfModel, data],
+  )
+
   const scoreRows = [
-    {
-      name: "Liang's patterns",
-      slot: LIANG_SLOT,
-      scores: liangScores,
-      note: liangRun ? `(pass ${passIndex}, ${patterns?.patterns.length ?? 0} patterns)` : '(press Train above)',
-    },
+    { name: "Liang's patterns", slot: LIANG_SLOT, scores: liangScores, note: '(TeX hyph-en-us)' },
     {
       name: 'window MLP',
       slot: WINDOW_SLOT,
@@ -323,271 +407,76 @@ export function HyphenationShowcase() {
     {
       name: 'linear-chain CRF',
       slot: CRF_SLOT,
-      scores: crfSnap?.testScores ?? null,
-      note: crfSnap ? `(Viterbi, iteration ${crfSnap.scoredAt})` : '(press Train in row 4)',
+      scores: crfScores,
+      note: crfShown ? `(Viterbi, iteration ${crfShown.result.iterations})` : '(press Train in row 4)',
     },
   ]
 
   return (
     <>
-      <LiangFigure
-        state={liangState}
-        liang={liang}
-        run={liangRun}
-        passIndex={passIndex}
-        pickPass={pickPass}
-        patterns={patterns}
-        budget={liangSettings.budget}
-        data={data}
-      />
       <TaggerFigure
-        state={taggerState}
+        steps={values.steps}
+        seed={values.seed}
+        set={set}
         tagger={tagger}
         run={taggerRun}
         shotIndex={shotIndex}
-        pickShot={pickShot}
+        playback={playback}
         threshold={threshold}
         setThreshold={setThreshold}
         testLabels={testLabels}
-        liangScores={liangScores}
         scoreRows={scoreRows}
-        steps={taggerSettings.steps}
-        crf={crf}
+        crf={crfRun}
+        crfIterations={crfShown?.result.iterations ?? null}
       />
       <WordFigure
         data={data}
         patterns={patterns}
-        passIndex={passIndex}
-        windowModel={windowModel}
-        windowParams={(shot?.window as WindowTaggerParams | undefined) ?? null}
-        rnnModel={rnnModel}
-        rnnParams={(shot?.rnn as BiRnnTaggerParams | undefined) ?? null}
+        windowParams={windowParams}
+        rnnParams={rnnParams}
         step={shot?.step ?? null}
         threshold={threshold}
         setThreshold={setThreshold}
-        crf={crfSnap}
+        crfHyphensOf={crfModel ? (w: string) => crfHyphens(crfModel, w) : null}
+        crfIterations={crfShown?.result.iterations ?? null}
       />
     </>
   )
 }
 
-// ── Figure 1: PATGEN ─────────────────────────────────────────────────────────────────────────────────────────────────
-
-function LiangFigure({
-  state,
-  liang,
-  run,
-  passIndex,
-  pickPass,
-  patterns,
-  budget,
-  data,
-}: {
-  state: FigureState<any> // oxlint-disable-line typescript/no-explicit-any -- the figure only passes it on
-  liang: ReturnType<typeof useTrainedRun<LiangSettings, LiangSnapshot>>
-  run: LiangSnapshot | null | undefined
-  passIndex: number
-  pickPass: (i: number) => void
-  patterns: HyphenationPatterns | null
-  budget: number
-  data: HyphenationData
-}) {
-  const steps = run?.steps ?? 20
-  const curves = useMemo(() => {
-    if (!run) return null
-    const x = run.history.map((_, k) => k)
-    return {
-      x,
-      testP: run.history.map((h) => precisionOf(h.test)),
-      testR: run.history.map((h) => recallOf(h.test)),
-      trainP: run.history.map((h) => precisionOf(h.train)),
-      trainR: run.history.map((h) => recallOf(h.train)),
-      oddX: run.passes.flatMap((p, k) => (p.level % 2 === 1 ? [k + 1] : [])),
-      oddY: run.passes.flatMap((p) => (p.level % 2 === 1 ? [p.added.length] : [])),
-      evenX: run.passes.flatMap((p, k) => (p.level % 2 === 0 ? [k + 1] : [])),
-      evenY: run.passes.flatMap((p) => (p.level % 2 === 0 ? [p.added.length] : [])),
-    }
-  }, [run])
-  const passAxis = useAxis({ label: 'pass (level × pattern length)', range: [0, steps], key: steps, integer: true })
-  const rateAxis = useAxis({ label: 'precision / recall', range: [0, 1] })
-  const countAxis = useAxis({ label: 'patterns added', hold: 'union', key: liang.trained, range: [0, undefined] })
-  const pass = run && passIndex > 0 ? run.passes[passIndex - 1] : null
-  const counts = run?.history[passIndex]
-  const marker = run ? (
-    <Handle
-      kind="x"
-      at={passIndex}
-      onDrag={(x) => pickPass(Math.max(0, Math.min(run.step, Math.round(x))))}
-      label={`pass ${passIndex}`}
-    />
-  ) : null
-  const done = run?.step ?? 0
-  return (
-    <Figure
-      title="Liang's patterns, learned by PATGEN"
-      purpose="TeX hyphenates by patterns with priorities, learned from a hyphenated word list level by level: odd levels add hyphens, even levels inhibit the wrong ones. Watch precision and recall on held-out words move pass by pass."
-      state={state}
-      defaultSize="XL"
-      controls={
-        <>
-          <TrainControls run={liang as never} progress={done / steps} progressText={`${done} / ${steps} passes`} />
-          {run && (
-            <ControlRow label="2 · pass">
-              <Player
-                label="pass"
-                value={passIndex}
-                onChange={pickPass}
-                count={run.step + 1}
-                format={(k) => (k === 0 ? 'no patterns' : `pass ${k}`)}
-              />
-            </ControlRow>
-          )}
-        </>
-      }
-      readouts={{
-        pass: (
-          <>
-            <Readout label="pass" value={run ? `${passIndex} / ${run.step}` : '—'} />
-            <Readout
-              label="level"
-              value={
-                pass
-                  ? `${pass.level} (${pass.level % 2 === 1 ? 'hyphenating' : 'inhibiting'}), length ${pass.length}`
-                  : '—'
-              }
-            />
-            <Readout label="patterns" value={patterns ? patterns.patterns.length : '—'} />
-          </>
-        ),
-        'held-out words': (
-          <>
-            <Readout label="precision" value={counts ? pct(precisionOf(counts.test)) : '—'} />
-            <Readout label="recall" value={counts ? pct(recallOf(counts.test)) : '—'} />
-            <Readout label="F₀.₅" value={counts ? pct(fHalfOf(counts.test)) : '—'} />
-            <Readout
-              label="train precision / recall"
-              value={counts ? `${pct(precisionOf(counts.train))} / ${pct(recallOf(counts.train))}` : '—'}
-            />
-          </>
-        ),
-      }}
-      caption={
-        <>
-          aifn <code>patgenSteps</code> (in <code>aifn/text/hyphenation</code>) learns from the{' '}
-          {data.train.words.length} training words of <code>mobyHyphenation</code>, one pass per step: at level k and
-          pattern length L, every substring of a dotted training word with a digit in one gap is a candidate, counted
-          good where digit k would fix that gap and bad where it would break it, and kept when good·w₊ − bad·w₋ ≥ the
-          level&apos;s threshold. Five levels, lengths 2–7, about 20 passes in all (a second in the worker). The budget
-          caps the pattern count: a pass keeps its best candidates until the set is full. Precision and recall are
-          counted over every gap of the {data.test.words.length} held-out words (solid) and the training words (thin).
-          Drag the pass marker on either chart or play the passes; the word figure below hyphenates with the patterns of
-          the pass shown.
-          {budget > 0 && ` Budget: ${budget} patterns.`}
-        </>
-      }
-    >
-      <Plots cols={2} scale={0.5}>
-        <Plot x={passAxis} y={rateAxis} title="precision and recall by pass">
-          {curves && <Curve name="train precision" x={curves.x} y={curves.trainP} muted thin />}
-          {curves && <Curve name="train recall" x={curves.x} y={curves.trainR} muted thin dashed />}
-          {curves && <Curve name="test precision" x={curves.x} y={curves.testP} slot={LIANG_SLOT} showPoints />}
-          {curves && <Curve name="test recall" x={curves.x} y={curves.testR} slot={LIANG_SLOT} dashed showPoints />}
-          {marker}
-        </Plot>
-        <Plot x={passAxis} y={countAxis} title="patterns added per pass">
-          {curves && <Bars name="hyphenating (odd level)" x={curves.oddX} y={curves.oddY} slot={3} />}
-          {curves && <Bars name="inhibiting (even level)" x={curves.evenX} y={curves.evenY} slot={4} />}
-          {marker}
-        </Plot>
-      </Plots>
-      {run ? (
-        <div className="mt-2 grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-          <div className="max-h-64 overflow-auto">
-            <table className="w-full text-xs">
-              <thead>
-                <tr className="text-left text-muted-foreground">
-                  <th className="py-1 pr-2 font-medium">pass</th>
-                  <th className="py-1 pr-2 font-medium">level</th>
-                  <th className="py-1 pr-2 font-medium">length</th>
-                  <th className="py-1 pr-2 font-medium">candidates</th>
-                  <th className="py-1 pr-2 font-medium">kept</th>
-                  <th className="py-1 pr-2 font-medium">good</th>
-                  <th className="py-1 font-medium">bad</th>
-                </tr>
-              </thead>
-              <tbody>
-                {run.passes.map((p, k) => (
-                  <tr
-                    key={k}
-                    onClick={() => pickPass(k + 1)}
-                    className={cn('cursor-pointer border-t border-border', k + 1 === passIndex && 'bg-muted')}
-                  >
-                    <td className="py-0.5 pr-2">{k + 1}</td>
-                    <td className="py-0.5 pr-2">
-                      {p.level} {p.level % 2 === 1 ? 'hyphenate' : 'inhibit'}
-                    </td>
-                    <td className="py-0.5 pr-2">{p.length}</td>
-                    <td className="py-0.5 pr-2">{p.candidates.toLocaleString()}</td>
-                    <td className="py-0.5 pr-2">{p.added.length}</td>
-                    <td className="py-0.5 pr-2">{p.good}</td>
-                    <td className="py-0.5">{p.bad}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <div className="text-xs">
-            <div className="mb-1 text-muted-foreground">
-              {pass
-                ? `patterns kept at pass ${passIndex} (best first${pass.added.length > 60 ? ', first 60' : ''}):`
-                : 'Pick a pass (or click a row) to list the patterns it kept.'}
-            </div>
-            {pass && (
-              <div className="flex flex-wrap gap-1 font-mono">
-                {pass.added.slice(0, 60).map((p) => (
-                  <span key={p} className="rounded border border-border px-1">
-                    {p}
-                  </span>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
-      ) : null}
-    </Figure>
-  )
-}
-
-// ── Figure 2: neural taggers ─────────────────────────────────────────────────────────────────────────────────────────
+// ── Figure 1: neural taggers ─────────────────────────────────────────────────────────────────────────────────────────
 
 function TaggerFigure({
-  state,
+  steps,
+  seed,
+  set,
   tagger,
   run,
   shotIndex,
-  pickShot,
+  playback,
   threshold,
   setThreshold,
   testLabels,
-  liangScores,
   scoreRows,
-  steps,
   crf,
+  crfIterations,
 }: {
-  state: FigureState<any> // oxlint-disable-line typescript/no-explicit-any -- the figure only passes it on
-  tagger: ReturnType<typeof useTrainedRun<TaggerSettings, TaggerSnapshot>>
-  run: TaggerSnapshot | null | undefined
+  steps: number
+  seed: number
+  set: (patch: { steps?: number; seed?: number }) => void
+  tagger: TrainedRun
+  run: TaggerRun | null
   shotIndex: number
-  pickShot: (i: number) => void
+  playback: ReturnType<typeof usePlayback>
   threshold: number
   setThreshold: (t: number) => void
   testLabels: readonly number[]
-  liangScores: HyphenScores | null
   scoreRows: { name: string; slot: number; scores: HyphenScores | null; note?: string }[]
-  steps: number
-  crf: ReturnType<typeof useTrainedRun<typeof DEFAULT_CRF, CrfHyphenationSnapshot>>
+  crf: TrainedRun
+  crfIterations: number | null
 }) {
-  const shots = run?.checkpoints ?? []
+  const t = useTokens()
+  const shots = useMemo(() => run?.checkpoints ?? [], [run])
   const shot = shots[shotIndex]
   const losses = useMemo(() => {
     if (!run) return null
@@ -597,206 +486,257 @@ function TaggerFigure({
     const w: number[] = []
     const r: number[] = []
     for (let i = 0; i < n; i += stride) {
-      x.push(i)
-      w.push(run.windowLosses[i])
-      r.push(run.rnnLosses[i])
+      x.push(i + 1)
+      w.push(run.windowLosses[i] ?? Number.NaN)
+      r.push(run.rnnLosses[i] ?? Number.NaN)
     }
     return { x, w, r }
   }, [run])
   // Precision and recall against the threshold, and the precision–recall curve, at the checkpoint shown.
   const sweeps = useMemo(() => {
     if (!shot) return null
-    const of = (p: Float64Array) => {
-      const c = precisionRecallCurve([...testLabels], p, { positive: 1 })
-      const t = Array.from(c.thresholds.data as Float64Array)
-      const P = Array.from(c.y.data as Float64Array)
-      const R = Array.from(c.x.data as Float64Array)
-      // Thin to about 300 points, keeping the order (thresholds decrease).
-      const stride = Math.max(1, Math.floor(t.length / 300))
-      const keep = t.map((_, i) => i).filter((i) => i % stride === 0 && Number.isFinite(t[i]))
-      return { t: keep.map((i) => t[i]), P: keep.map((i) => P[i]), R: keep.map((i) => R[i]) }
+    const of = (p: readonly number[]) => {
+      const c = precisionRecallCurve([...testLabels], [...p])
+      const th = Array.from(toFlat(c.thresholds), Number)
+      const P = Array.from(toFlat(c.precision), Number)
+      const R = Array.from(toFlat(c.recall), Number)
+      // Thin to about 300 points, keeping the order (thresholds increase).
+      const stride = Math.max(1, Math.floor(th.length / 300))
+      const keep = th.map((_, i) => i).filter((i) => i % stride === 0)
+      return { t: keep.map((i) => th[i] ?? 0), P: keep.map((i) => P[i] ?? 0), R: keep.map((i) => R[i] ?? 0) }
     }
     return { window: of(shot.windowTest), rnn: of(shot.rnnTest) }
   }, [shot, testLabels])
-  const stepAxis = useAxis({ label: 'step', range: [0, run?.steps ?? steps], key: run?.steps })
-  const lossAxis = useAxis({
-    label: 'loss (nats per letter)',
-    hold: 'union',
-    key: tagger.trained,
-    range: [0, undefined],
-  })
-  const thresholdAxis = useAxis({ label: 'threshold on P(hyphen)', range: [0, 1] })
-  const rateAxis = useAxis({ label: 'precision / recall', range: [0, 1] })
-  const recallAxis = useAxis({ label: 'recall', range: [0, 1] })
-  const precisionAxis = useAxis({ label: 'precision', range: [0, 1] })
-  const stepMarker = shot ? (
-    <Handle
-      kind="x"
-      at={shot.step}
-      onDrag={(s) => {
-        let best = 0
-        shots.forEach((c, i) => {
-          if (Math.abs(c.step - s) < Math.abs(shots[best].step - s)) best = i
-        })
-        pickShot(best)
-      }}
-      label={`step ${shot.step}`}
-    />
-  ) : null
-  const done = run?.step ?? 0
-  const total = tagger.trained?.steps ?? steps
-  const [ws, rs] = [scoreRows[1].scores, scoreRows[2].scores]
+  const [ws, rs] = [scoreRows[1]?.scores ?? null, scoreRows[2]?.scores ?? null]
+  const others = scoreRows.filter((r) => r.slot === CRF_SLOT || r.slot === LIANG_SLOT)
+  const { pause, seek } = playback
+
+  const buildLoss = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        losses
+          ? [
+              lines([
+                { name: 'window MLP', x: losses.x, y: losses.w, colour: slot(t, WINDOW_SLOT), width: 1 },
+                { name: 'BiLSTM', x: losses.x, y: losses.r, colour: slot(t, RNN_SLOT), width: 1 },
+              ]),
+            ]
+          : [],
+        {
+          figure: fig,
+          title: 'training loss',
+          x: { label: 'step', limits: [0, Math.max(1, run?.steps ?? steps)] },
+          y: {
+            label: 'loss (nats per letter)',
+            limits: [0, Math.max(0.1, ...(losses?.w ?? []), ...(losses?.r ?? []).filter(Number.isFinite)) * 1.05],
+          },
+        },
+      ),
+    [losses, t, run, steps],
+  )
+  const buildSweep = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        sweeps
+          ? [
+              lines([
+                { name: 'window precision', x: sweeps.window.t, y: sweeps.window.P, colour: slot(t, WINDOW_SLOT) },
+                {
+                  name: 'window recall',
+                  x: sweeps.window.t,
+                  y: sweeps.window.R,
+                  colour: slot(t, WINDOW_SLOT),
+                  dash: 'dashed',
+                },
+                { name: 'BiLSTM precision', x: sweeps.rnn.t, y: sweeps.rnn.P, colour: slot(t, RNN_SLOT) },
+                { name: 'BiLSTM recall', x: sweeps.rnn.t, y: sweeps.rnn.R, colour: slot(t, RNN_SLOT), dash: 'dashed' },
+              ]),
+            ]
+          : [],
+        {
+          figure: fig,
+          title: 'precision and recall against the threshold',
+          x: { label: 'threshold on P(hyphen)', limits: [0, 1] },
+          y: { label: 'precision / recall', limits: [0, 1] },
+        },
+      ),
+    [sweeps, t],
+  )
+  const buildPr = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          ...(sweeps
+            ? [
+                lines([
+                  { name: 'window MLP', x: sweeps.window.R, y: sweeps.window.P, colour: slot(t, WINDOW_SLOT) },
+                  { name: 'BiLSTM', x: sweeps.rnn.R, y: sweeps.rnn.P, colour: slot(t, RNN_SLOT) },
+                ]),
+              ]
+            : []),
+          points(
+            [
+              ...(ws ? [{ name: 'window MLP at the threshold', s: ws, k: WINDOW_SLOT }] : []),
+              ...(rs ? [{ name: 'BiLSTM at the threshold', s: rs, k: RNN_SLOT }] : []),
+              ...others.flatMap((o) => (o.scores ? [{ name: o.name, s: o.scores, k: o.slot }] : [])),
+            ].map((p) => ({ name: p.name, x: [p.s.recall], y: [p.s.precision], colour: slot(t, p.k), size: 10 })),
+          ),
+        ],
+        {
+          figure: fig,
+          title: 'precision–recall on held-out words',
+          x: { label: 'recall', limits: [0, 1] },
+          y: { label: 'precision', limits: [0, 1] },
+        },
+      ),
+    [sweeps, ws, rs, others, t],
+  )
+  const done = Math.round((tagger.progress ?? 0) * steps)
+
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Neural taggers: a window MLP and a BiLSTM"
       purpose="Two networks learn P(hyphen after this letter) from the same training words: a NETtalk-style MLP that sees seven letters, and a bidirectional LSTM that reads the whole word. A threshold turns probabilities into hyphens; raising it trades recall for precision."
-      state={state}
-      defaultSize="XL"
       controls={
-        <>
-          <TrainControls run={tagger as never} progress={done / total} progressText={`${done} / ${total} steps`} />
-          {shots.length > 0 && (
-            <ControlRow label="2 · checkpoint">
-              <Player
-                label="checkpoint"
-                value={shotIndex}
-                onChange={pickShot}
-                count={shots.length}
-                format={(k) => `step ${shots[k]?.step ?? 0}`}
-              />
-            </ControlRow>
-          )}
-          <ControlRow label="3 · threshold">
-            <Slider label="hyphen if P ≥" value={threshold} onChange={setThreshold} min={0.05} max={0.95} step={0.01} />
-          </ControlRow>
-          <TrainControls
-            label="4 · a linear-chain CRF (classic CRF++ templates, L-BFGS, -c 1)"
-            run={crf as never}
-            progress={crf.run.value ? crf.run.value.step / crf.run.value.maxSteps : 0}
-            progressText={`${crf.run.value?.step ?? 0} / ${crf.run.value?.maxSteps ?? DEFAULT_CRF.maxSteps} iterations`}
+        <div className="flex w-full flex-col gap-3">
+          <div className="flex flex-wrap items-end gap-3">
+            <NumberField
+              label="Adam steps (each model)"
+              value={steps}
+              onChange={(v) => set({ steps: v })}
+              min={1}
+              max={5000}
+              step={1}
+              integer
+              ladder={[200, 400, 600, 900]}
+            />
+            <NumberField
+              label="seed"
+              value={seed}
+              onChange={(v) => set({ seed: v })}
+              min={0}
+              max={9999}
+              step={1}
+              integer
+            />
+            <NumberField
+              label="hyphen if P ≥"
+              value={threshold}
+              onChange={setThreshold}
+              min={0.05}
+              max={0.95}
+              step={0.01}
+            />
+          </div>
+          <TrainBar
+            run={tagger}
+            status={tagger.running ? `${done} / ${steps} steps` : run ? `${run.steps} steps trained` : 'not trained'}
           />
-        </>
+          {shots.length > 0 && <Player controller={playback} stamp={(k) => `step ${shots[k]?.step ?? 0}`} />}
+          <div className="flex flex-col gap-1">
+            <span className="text-xs text-muted-foreground">
+              4 · a linear-chain CRF (classic CRF++ templates, L-BFGS, -c 1)
+            </span>
+            <TrainBar
+              run={crf}
+              status={
+                crf.running
+                  ? `${Math.round((crf.progress ?? 0) * DEFAULT_CRF.maxIterations)} / ${DEFAULT_CRF.maxIterations} iterations`
+                  : crfIterations !== null
+                    ? `${crfIterations} iterations`
+                    : 'not trained'
+              }
+            />
+          </div>
+        </div>
       }
-      readouts={{
-        'window MLP': (
-          <>
-            <Readout label="precision" value={ws ? pct(ws.precision) : '—'} />
-            <Readout label="recall" value={ws ? pct(ws.recall) : '—'} />
-            <Readout label="F₀.₅" value={ws ? pct(ws.fHalf) : '—'} />
-          </>
-        ),
-        BiLSTM: (
-          <>
-            <Readout label="precision" value={rs ? pct(rs.precision) : '—'} />
-            <Readout label="recall" value={rs ? pct(rs.recall) : '—'} />
-            <Readout label="F₀.₅" value={rs ? pct(rs.fHalf) : '—'} />
-          </>
-        ),
-      }}
-      caption={
-        <>
-          aifn-methods <code>taggerTrainingRun</code> trains both models in the worker, one Adam step of each per step:
-          the window MLP (7 letters × 8-dimensional embeddings → 32 tanh units → 1 logit; 256 windows a step) and a
-          bidirectional LSTM (12-dimensional embeddings, 24 units each way, forget-gate bias 1; 32 words a step) over{' '}
-          <code>.word.</code>, both by binary cross-entropy on the dictionary labels, using <code>aifn/nn/layers</code>{' '}
-          and <code>trainingLoop</code>. Scores count every gap of the held-out words. A wrong hyphen is worse than a
-          missed one in typesetting, so precision and F₀.₅ (precision weighted four times as heavily as recall) lead the
-          table. Drag the threshold line on the middle chart, or the step marker on the loss chart, or play the
-          checkpoints. On the precision–recall chart, the dots are each model at the threshold and Liang&apos;s patterns
-          at their pass. The default run (600 steps) takes about 30–60 s in the browser. Row 4 trains a fourth method, a
-          linear-chain CRF over CRF++ templates (letters −2 … +3 around the gap, n-grams across it, the vowel/consonant
-          pattern) by L-BFGS, about 15–30 s; its hyphens are its Viterbi path, so it is one point on the
-          precision–recall chart. The CRF page next to this one varies its templates, regularisation and optimiser.
-        </>
-      }
+      playback={playback}
+      readouts={[
+        { label: 'window MLP precision', value: ws ? pct(ws.precision) : '—' },
+        { label: 'recall', value: ws ? pct(ws.recall) : '—' },
+        { label: 'F₀.₅', value: ws ? pct(ws.fHalf) : '—' },
+        { label: 'BiLSTM precision', value: rs ? pct(rs.precision) : '—' },
+        { label: 'recall', value: rs ? pct(rs.recall) : '—' },
+        { label: 'F₀.₅', value: rs ? pct(rs.fHalf) : '—' },
+      ]}
+      caption="Both models are composed from omai-engine modules (Embedding, mlp with Tanh, a bidirectional LSTM, Linear) and trained in the worker, one Adam step of each per step: the window MLP (7 letters × 8-dimensional embeddings → 32 tanh units → 1 logit; 256 windows a step) and a bidirectional LSTM (12-dimensional embeddings, 24 units each way; 32 words of one length a step) over .word., both by binary cross-entropy on the dictionary labels. Scores count every gap of the held-out words. A wrong hyphen is worse than a missed one in typesetting, so precision and F₀.₅ (precision weighted four times as heavily as recall) lead the table. Drag the threshold line on the middle chart, or the step line on the loss chart, or play the checkpoints. On the precision–recall chart, the dots are each model at the threshold, Liang's published patterns and the CRF. The default run (600 steps) takes about a minute in the worker. Row 4 trains a fourth method, the CRF page's linear-chain CRF over CRF++ templates (letters −2 … +3 around the gap, n-grams across it, the vowel/consonant pattern) by L-BFGS; its hyphens are its Viterbi path, so it is one point on the precision–recall chart."
     >
-      <Plots cols={3} scale={0.5}>
-        <Plot x={stepAxis} y={lossAxis} title="training loss">
-          {losses && <Curve name="window MLP" x={losses.x} y={losses.w} slot={WINDOW_SLOT} thin />}
-          {losses && <Curve name="BiLSTM" x={losses.x} y={losses.r} slot={RNN_SLOT} thin />}
-          {stepMarker}
-        </Plot>
-        <Plot x={thresholdAxis} y={rateAxis} title="precision and recall against the threshold">
-          {sweeps && <Curve name="window precision" x={sweeps.window.t} y={sweeps.window.P} slot={WINDOW_SLOT} />}
-          {sweeps && <Curve name="window recall" x={sweeps.window.t} y={sweeps.window.R} slot={WINDOW_SLOT} dashed />}
-          {sweeps && <Curve name="BiLSTM precision" x={sweeps.rnn.t} y={sweeps.rnn.P} slot={RNN_SLOT} />}
-          {sweeps && <Curve name="BiLSTM recall" x={sweeps.rnn.t} y={sweeps.rnn.R} slot={RNN_SLOT} dashed />}
-          <Handle
-            kind="x"
-            at={threshold}
-            onDrag={(t) => setThreshold(Math.round(100 * Math.max(0.05, Math.min(0.95, t))) / 100)}
-            label={`threshold ${threshold.toFixed(2)}`}
-          />
-        </Plot>
-        <Plot x={recallAxis} y={precisionAxis} title="precision–recall on held-out words">
-          {sweeps && <Curve name="window MLP" x={sweeps.window.R} y={sweeps.window.P} slot={WINDOW_SLOT} />}
-          {sweeps && <Curve name="BiLSTM" x={sweeps.rnn.R} y={sweeps.rnn.P} slot={RNN_SLOT} />}
-          {ws && rs && (
-            <Points
-              name="at the threshold"
-              x={[ws.recall, rs.recall]}
-              y={[ws.precision, rs.precision]}
-              group={[WINDOW_SLOT, RNN_SLOT]}
-              size={9}
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+        <ResponsiveChart
+          aspect={1.1}
+          build={buildLoss}
+          overlay={
+            shot && shots.length > 1 ? (
+              <DraggableLine
+                axis="x"
+                value={shot.step}
+                onChange={(s) => {
+                  let best = 0
+                  shots.forEach((c, i) => {
+                    if (Math.abs(c.step - s) < Math.abs((shots[best]?.step ?? 0) - s)) best = i
+                  })
+                  pause()
+                  seek(best)
+                }}
+                min={0}
+                max={run?.steps ?? steps}
+                step={1}
+                label={`step ${shot.step}`}
+              />
+            ) : undefined
+          }
+        />
+        <ResponsiveChart
+          aspect={1.1}
+          build={buildSweep}
+          overlay={
+            <DraggableLine
+              axis="x"
+              value={threshold}
+              onChange={setThreshold}
+              min={0.05}
+              max={0.95}
+              step={0.01}
+              label={`threshold ${threshold.toFixed(2)}`}
             />
-          )}
-          {scoreRows[3].scores && (
-            <Points
-              name="linear-chain CRF (Viterbi)"
-              x={[scoreRows[3].scores.recall]}
-              y={[scoreRows[3].scores.precision]}
-              slot={CRF_SLOT}
-              size={10}
-            />
-          )}
-          {liangScores && (
-            <Points
-              name="Liang's patterns"
-              x={[liangScores.recall]}
-              y={[liangScores.precision]}
-              slot={LIANG_SLOT}
-              size={10}
-            />
-          )}
-        </Plot>
-      </Plots>
+          }
+        />
+        <ResponsiveChart aspect={1.1} build={buildPr} />
+      </div>
       <div className="mt-2 overflow-x-auto">
         <ScoreTable rows={scoreRows} />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }
 
-// ── Figure 3: any word ───────────────────────────────────────────────────────────────────────────────────────────────
+// ── Figure 2: any word ───────────────────────────────────────────────────────────────────────────────────────────────
 
 function WordFigure({
   data,
   patterns,
-  passIndex,
-  windowModel,
   windowParams,
-  rnnModel,
   rnnParams,
   step,
   threshold,
   setThreshold,
-  crf,
+  crfHyphensOf,
+  crfIterations,
 }: {
   data: HyphenationData
-  patterns: HyphenationPatterns | null
-  passIndex: number
-  windowModel: WindowTagger | null
-  windowParams: WindowTaggerParams | null
-  rnnModel: BiRnnTagger | null
-  rnnParams: BiRnnTaggerParams | null
+  patterns: HyphenationPatterns
+  windowParams: WindowParams | null
+  rnnParams: RnnParams | null
   step: number | null
   threshold: number
   setThreshold: (t: number) => void
-  crf: CrfHyphenationSnapshot | null
+  crfHyphensOf: ((word: string) => number[]) | null
+  crfIterations: number | null
 }) {
-  const mode = useTheme().resolved
+  const t = useTokens()
   const [typed, setTyped] = useState('hyphenation')
-  // A memo, so the React compiler can treat the word as a stable value in the memos below.
   const word = useMemo(
     () =>
       typed
@@ -806,157 +746,217 @@ function WordFigure({
     [typed],
   )
   const valid = word.length >= 2
-  const truth = valid ? data.truth.hyphens(word) : null
-  const split = !truth
-    ? 'not in the list'
-    : data.test.words.some((w) => w.word === word)
-      ? 'a held-out word'
-      : 'a training word'
+  const truth = valid ? (data.truth.get(word) ?? null) : null
+  const split = !truth ? 'not in the list' : data.testSet.has(word) ? 'a held-out word' : 'a training word'
 
-  // Liang's matching, step by step through the start positions of .word.
-  const liangStates = useMemo(() => {
-    if (!patterns || !valid) return null
-    const alg = liangSteps(patterns, word)
-    const states: LiangState[] = [alg.init(undefined, stream(0))]
-    while (!states.at(-1)!.done) states.push(alg.step(states.at(-1)!, { t: states.length - 1, stream: stream(0) }))
-    return states
-  }, [patterns, word, valid])
-  const [liangStep, setLiangStep] = useState<{ word: string; step: number } | null>(null)
-  const lastStep = (liangStates?.length ?? 1) - 1
-  const at = liangStep && liangStep.word === word ? Math.min(liangStep.step, lastStep) : lastStep
-  const liangState = liangStates?.[at] ?? null
-  const liangFinal = liangStates ? liangResult(liangStates[lastStep], MARGINS) : null
-  const liangNow = liangState ? liangResult(liangState, MARGINS) : null
+  // Liang's matching, step by step through the start positions of .word. (opening fully matched).
+  const liang = useMemo(() => (valid ? liangHyphens(patterns, word) : null), [patterns, word, valid])
+  const starts = valid ? word.length + 2 : 1
+  const playback = usePlayback(starts, { fps: 2 })
+  const { pause, seek } = playback
+  useEffect(() => {
+    pause()
+    seek(starts - 1)
+  }, [word, starts, pause, seek])
+  const at = Math.min(playback.frame, starts - 1)
+  const liangState = useMemo(
+    () => (liang ? liangStateAt(word, liang.matches, patterns, at) : null),
+    [liang, word, patterns, at],
+  )
+  const liangNow = useMemo(() => {
+    if (!liangState) return null
+    // Odd gap values inside the margins (leftMin = rightMin = 1) are hyphens; the exceptions override at the end.
+    const n = word.length
+    return liangState.slots.flatMap((v, g) => (v % 2 === 1 && g - 2 >= 0 && g - 2 <= n - 2 ? [g - 2] : []))
+  }, [liangState, word])
 
   const probs = useMemo(() => {
-    if (!valid || !windowModel || !windowParams || !rnnModel || !rnnParams) return null
+    if (!valid || !windowParams || !rnnParams) return null
     return {
-      window: windowProbabilities(windowModel, windowParams, [word])[0],
-      rnn: rnnProbabilities(rnnModel, rnnParams, [word])[0],
-      windowSaliency: windowSaliency(windowModel, windowParams, word),
-      rnnSaliency: rnnSaliency(rnnModel, rnnParams, word),
+      window: windowProbabilities(windowParams, [word])[0] ?? [],
+      rnn: rnnProbabilities(rnnParams, [word])[0] ?? [],
     }
-  }, [valid, word, windowModel, windowParams, rnnModel, rnnParams])
-  const cut = (p: readonly number[]) => p.flatMap((v, i) => (v >= threshold ? [i] : []))
+  }, [valid, word, windowParams, rnnParams])
 
-  // Saliency as letters (across) × gaps (down): the window's slots mapped onto the word's letters.
+  // Saliency for one gap: by default the gap the BiLSTM is surest of.
   const [gap, setGap] = useState<{ word: string; gap: number } | null>(null)
   const n = word.length
-  // By default the gap the BiLSTM is surest of.
   const surest = probs && probs.rnn.length > 0 ? probs.rnn.indexOf(Math.max(...probs.rnn)) : 0
   const focus = gap && gap.word === word ? Math.min(gap.gap, n - 2) : surest
-  const radius = windowModel?.config.radius ?? 3
-  const windowRow = probs
-    ? Array.from({ length: n }, (_, j) => {
-        const slot = j - focus + radius
-        return slot >= 0 && slot < 2 * radius + 1 ? probs.windowSaliency[focus][slot] : NaN
-      })
-    : null
-  const rnnRow = probs ? probs.rnnSaliency[focus] : null
-
-  const gapLabelsOf = Array.from({ length: Math.max(0, n - 1) }, (_, i) => `${word[i]}|${word[i + 1]}`)
-  const gapAxis = useAxis({ label: 'gap', categories: gapLabelsOf })
-  const probAxis = useAxis({ label: 'P(hyphen)', range: [0, 1] })
-  const letterAxis = useAxis({ label: 'letter', categories: [...word].map((c, j) => `${j} ${c}`) })
-  const rowsAxis = useAxis({ label: 'model', categories: ['BiLSTM', 'MLP'] })
+  const sal = useMemo(
+    () => (probs && windowParams && rnnParams ? saliency(windowParams, rnnParams, word, focus) : null),
+    [probs, windowParams, rnnParams, word, focus],
+  )
+  const gapLabels = Array.from({ length: Math.max(0, n - 1) }, (_, i) => `${word[i]}|${word[i + 1]}`)
 
   const methods: { name: string; slot: number; hyphens: readonly number[] | null; note: string }[] = [
-    {
-      name: "Liang's patterns",
-      slot: LIANG_SLOT,
-      hyphens: liangFinal?.hyphens ?? null,
-      note: patterns ? `pass ${passIndex}, ${patterns.patterns.length} patterns` : 'train the patterns above',
-    },
+    { name: "Liang's patterns", slot: LIANG_SLOT, hyphens: liang?.hyphens ?? null, note: 'TeX hyph-en-us' },
     {
       name: 'window MLP',
       slot: WINDOW_SLOT,
-      hyphens: probs ? cut(probs.window) : null,
+      hyphens: probs ? cut(probs.window, threshold) : null,
       note: probs ? `step ${step}, P ≥ ${threshold.toFixed(2)}` : 'train the taggers above',
     },
     {
       name: 'BiLSTM',
       slot: RNN_SLOT,
-      hyphens: probs ? cut(probs.rnn) : null,
+      hyphens: probs ? cut(probs.rnn, threshold) : null,
       note: probs ? `step ${step}, P ≥ ${threshold.toFixed(2)}` : 'train the taggers above',
     },
     {
       name: 'linear-chain CRF',
       slot: CRF_SLOT,
-      hyphens: crf && valid ? crfHyphenate(crf.crf, word).hyphens : null,
-      note: crf ? `Viterbi, iteration ${crf.step}` : 'train the CRF above (row 4)',
+      hyphens: crfHyphensOf && valid ? crfHyphensOf(word) : null,
+      note: crfIterations !== null ? `Viterbi, iteration ${crfIterations}` : 'train the CRF above (row 4)',
     },
   ]
 
+  const buildBars = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          ...(probs
+            ? [
+                vbars(
+                  gapLabels.map((_, i) => i - 0.18),
+                  probs.window,
+                  0.34,
+                  slot(t, WINDOW_SLOT),
+                  'window MLP',
+                ),
+                vbars(
+                  gapLabels.map((_, i) => i + 0.18),
+                  probs.rnn,
+                  0.34,
+                  slot(t, RNN_SLOT),
+                  'BiLSTM',
+                ),
+              ]
+            : []),
+          ...(truth && truth.length > 0
+            ? [
+                points([
+                  {
+                    name: 'dictionary point',
+                    x: [...truth],
+                    y: truth.map(() => 0.98),
+                    colour: t.fg,
+                    size: 7,
+                    symbol: 'diamond',
+                  },
+                ]),
+              ]
+            : []),
+        ],
+        {
+          figure: fig,
+          title: 'P(hyphen) per gap',
+          x: {
+            label: 'gap',
+            limits: [-0.5, Math.max(0.5, gapLabels.length - 0.5)],
+            ticks: { interval: 1 },
+            format: (v: number) => (Number.isInteger(v) ? (gapLabels[v] ?? '') : ''),
+          },
+          y: { label: 'P(hyphen)', limits: [0, 1] },
+        },
+      ),
+    [probs, gapLabels, truth, t],
+  )
+  const buildSaliency = useCallback(
+    (fig: Figure) => {
+      if (!sal) return cartesian([], { figure: fig })
+      const all = [...sal.rnn, ...sal.window].filter(Number.isFinite).map(Math.abs)
+      const m = Math.max(1e-6, ...all)
+      return cartesian(
+        [
+          heatmap([sal.rnn, sal.window], {
+            x: [...word].map((_, j) => j),
+            y: [0, 1],
+            smooth: 'cells',
+            ramp: 'rdbu',
+            centre: 0,
+            range: [-m, m],
+            label: 'Δ logit',
+          }),
+        ],
+        {
+          figure: fig,
+          title: `which letters decide the gap ${gapLabels[focus] ?? ''}`,
+          x: {
+            label: 'letter',
+            ticks: { interval: 1 },
+            format: (v: number) => (Number.isInteger(v) ? `${v} ${word[v] ?? ''}` : ''),
+          },
+          y: {
+            ticks: { interval: 1 },
+            format: (v: number) => (v === 0 ? 'BiLSTM' : v === 1 ? 'MLP' : ''),
+          },
+        },
+      )
+    },
+    [sal, word, gapLabels, focus],
+  )
+
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Type any word"
       purpose="Each method's hyphenation of a word you type, side by side with the dictionary's when the word is listed; the patterns that fire at every gap, in the classic layout; and each network's probability and which letters it relied on."
-      defaultSize="XL"
-      hoverReadout={false}
       controls={
-        <>
-          <ControlRow label="word">
-            <div className="flex flex-wrap items-center gap-2">
-              <Input
-                value={typed}
-                onChange={(e) => setTyped(e.target.value)}
-                className="max-w-48 font-mono"
-                aria-label="word"
-              />
-              {EXAMPLES.map((w) => (
-                <Button key={w} size="sm" variant="outline" onClick={() => setTyped(w)}>
-                  {w}
-                </Button>
-              ))}
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => setTyped(data.test.words[(word.length * 37 + 11) % data.test.words.length].word)}
+        <div className="flex w-full flex-col gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              aria-label="word"
+              value={typed}
+              onChange={(e) => setTyped(e.target.value)}
+              className="h-8 max-w-48 rounded-md border border-input bg-transparent px-2 font-mono"
+            />
+            {EXAMPLES.map((w) => (
+              <button
+                key={w}
+                type="button"
+                className="rounded-md border border-input px-2 py-0.5 text-xs hover:bg-muted"
+                onClick={() => setTyped(w)}
               >
-                a held-out word
-              </Button>
-            </div>
-          </ControlRow>
-          {liangStates && (
-            <ControlRow label="Liang, start position">
-              <Player
-                label="start"
-                value={at}
-                onChange={(k) => setLiangStep({ word, step: k })}
-                count={liangStates.length}
-                format={(k) => (k === 0 ? 'nothing matched' : `patterns from “${liangStates[k].dotted[k - 1]}” (${k})`)}
-                startReason="the word opens fully matched, so the comparison above it is complete; step back to replay"
-              />
-            </ControlRow>
+                {w}
+              </button>
+            ))}
+            <button
+              type="button"
+              className="rounded-md border border-input px-2 py-0.5 text-xs hover:bg-muted"
+              onClick={() => setTyped(data.testWords[(word.length * 37 + 11) % data.testWords.length] ?? 'hyphenation')}
+            >
+              a held-out word
+            </button>
+          </div>
+          {valid && (
+            <Player
+              controller={playback}
+              stamp={(k) => (k === 0 ? 'nothing matched' : `patterns from “${liangState?.dotted[k - 1] ?? ''}” (${k})`)}
+            />
           )}
-          <ControlRow label="threshold">
-            <Slider label="hyphen if P ≥" value={threshold} onChange={setThreshold} min={0.05} max={0.95} step={0.01} />
-          </ControlRow>
-        </>
+          <NumberField
+            label="hyphen if P ≥"
+            value={threshold}
+            onChange={setThreshold}
+            min={0.05}
+            max={0.95}
+            step={0.01}
+          />
+        </div>
       }
+      playback={playback}
       readouts={
-        valid ? (
-          <>
-            <Readout label="word" value={`${word} (${split})`} />
-            <Readout label="dictionary" value={truth ? markHyphens(word, truth) : '—'} />
-            {liangNow && <Readout label="Liang at this start" value={markHyphens(word, liangNow.hyphens)} />}
-          </>
-        ) : undefined
+        valid
+          ? [
+              { label: 'word', value: `${word} (${split})` },
+              { label: 'dictionary', value: truth ? markHyphens(word, truth) : '—' },
+              ...(liangNow ? [{ label: 'Liang at this start', value: markHyphens(word, liangNow) }] : []),
+            ]
+          : []
       }
-      caption={
-        <>
-          Hyphens are marked against the Moby dictionary when the word is listed: green where the dictionary agrees, red
-          where it does not, and a dot where the dictionary has a point the method missed. Dictionary points are not the
-          only acceptable ones: Moby splits by syllable (&quot;man-y&quot;, &quot;a-bout&quot;), where a typesetter
-          would not break, and some &quot;wrong&quot; hyphens are defensible breaks. Liang&apos;s layout lists every
-          pattern that matched <code>.word.</code> under the letters it covers, its digits in the gaps (odd in the
-          primary colour); the bottom row is the largest digit per gap, with odd ones hyphenated. The player steps
-          through the start positions of <code>liangSteps</code>; the patterns starting at the current position are
-          shaded. The bars are each network&apos;s P(hyphen) per gap, the line the threshold (drag it). The saliency
-          chart shows, for the gap picked below the bars, how much the logit drops when each letter is replaced by
-          padding (occlusion): the window MLP sees only three letters each side.
-        </>
-      }
+      caption='Hyphens are marked against the Moby dictionary when the word is listed: green where the dictionary agrees, red where it does not, and a dot where the dictionary has a point the method missed. Dictionary points are not the only acceptable ones: Moby splits by syllable ("man-y", "a-bout"), where a typesetter would not break, and some "wrong" hyphens are defensible breaks. Liang&apos;s layout lists every pattern of TeX&apos;s published US English set (omai hyphenationPatternsEnUs, matched by hyphenate) that matched .word. under the letters it covers, its digits in the gaps (odd in the primary colour); the bottom row is the largest digit per gap, with odd ones hyphenated. The player steps through the start positions of the matching, opening fully matched; the patterns starting at the current position are shaded. The bars are each network&apos;s P(hyphen) per gap at the checkpoint shown above, the line the threshold (drag it). The saliency chart shows, for the gap picked below the bars, how much the logit drops when each letter is replaced by padding (occlusion): the window MLP sees only three letters each side.'
     >
       {!valid ? (
         <div className="py-6 text-center text-sm text-muted-foreground">Type a word of at least two letters a–z.</div>
@@ -978,10 +978,7 @@ function WordFigure({
               {methods.map((m) => (
                 <tr key={m.name} className="border-b border-border">
                   <td className="py-1 pr-3">
-                    <span
-                      className="mr-1.5 inline-block size-2 rounded-full"
-                      style={{ background: seriesColor(mode, m.slot) }}
-                    />
+                    <span className="mr-1.5 inline-block size-2 rounded-full" style={{ background: slot(t, m.slot) }} />
                     {m.name}
                   </td>
                   <td className="py-1 pr-3">
@@ -1001,88 +998,55 @@ function WordFigure({
               <div className="mb-1 text-xs text-muted-foreground">
                 Liang&apos;s patterns that matched, and the gap values
               </div>
-              {liangState && liangNow ? (
-                <LiangLayout state={liangState} hyphens={liangNow.hyphens} />
-              ) : (
-                <div className="py-6 text-center text-sm text-muted-foreground">
-                  Train the patterns in the first figure.
-                </div>
-              )}
+              {liangState && liangNow ? <LiangLayout state={liangState} hyphens={liangNow} /> : null}
             </div>
-            <div>
-              <Plots cols={1} scale={0.4}>
-                <Plot x={gapAxis} y={probAxis} title="P(hyphen) per gap">
-                  {probs && (
-                    <Bars
-                      name="window MLP"
-                      x={gapLabelsOf.map((_, i) => i - 0.18)}
-                      y={probs.window}
-                      width={0.34}
-                      slot={WINDOW_SLOT}
+            <div className="flex flex-col gap-1">
+              <ResponsiveChart
+                aspect={720 / 260}
+                build={buildBars}
+                overlay={
+                  probs ? (
+                    <DraggableLine
+                      axis="y"
+                      value={threshold}
+                      onChange={setThreshold}
+                      min={0.05}
+                      max={0.95}
+                      step={0.01}
+                      label={`threshold ${threshold.toFixed(2)}`}
                     />
-                  )}
-                  {probs && (
-                    <Bars
-                      name="BiLSTM"
-                      x={gapLabelsOf.map((_, i) => i + 0.18)}
-                      y={probs.rnn}
-                      width={0.34}
-                      slot={RNN_SLOT}
-                    />
-                  )}
-                  {truth && (
-                    <Points
-                      name="dictionary point"
-                      x={truth.map((i) => i)}
-                      y={truth.map(() => 0.98)}
-                      emphasis
-                      size={7}
-                    />
-                  )}
-                  <Handle
-                    kind="y"
-                    at={threshold}
-                    onDrag={(t) => setThreshold(Math.round(100 * Math.max(0.05, Math.min(0.95, t))) / 100)}
-                    label={`threshold ${threshold.toFixed(2)}`}
-                  />
-                </Plot>
-              </Plots>
+                  ) : undefined
+                }
+              />
               {probs && (
                 <>
-                  <div className="mt-1 flex flex-wrap items-center gap-1 text-xs">
+                  <div className="flex flex-wrap items-center gap-1 text-xs">
                     <span className="text-muted-foreground">saliency for gap</span>
-                    {gapLabelsOf.map((g, i) => (
+                    {gapLabels.map((g, i) => (
                       <button
                         key={i}
                         type="button"
                         aria-label={`gap ${g}`}
                         onClick={() => setGap({ word, gap: i })}
-                        className={cn(
-                          'rounded border px-1 font-mono',
-                          i === focus ? 'border-foreground bg-muted' : 'border-border',
-                        )}
+                        className={
+                          'rounded border px-1 font-mono ' +
+                          (i === focus ? 'border-foreground bg-muted' : 'border-border')
+                        }
                       >
                         {g}
                       </button>
                     ))}
                   </div>
-                  <Plots cols={1} scale={0.32}>
-                    <Plot x={letterAxis} y={rowsAxis} title={`which letters decide the gap ${gapLabelsOf[focus]}`}>
-                      <Raster
-                        x={[...word].map((_, j) => j)}
-                        y={[0, 1]}
-                        z={[rnnRow ?? [], windowRow ?? []]}
-                        scale="diverging"
-                        valueLabel="Δ logit"
-                      />
-                    </Plot>
-                  </Plots>
+                  <ResponsiveChart aspect={720 / 180} build={buildSaliency} />
+                  <span className="text-xs text-muted-foreground">
+                    the window MLP sees {RADIUS} letters each side; blank cells lie outside its window
+                  </span>
                 </>
               )}
             </div>
           </div>
         </div>
       )}
-    </Figure>
+    </FigureFrame>
   )
 }

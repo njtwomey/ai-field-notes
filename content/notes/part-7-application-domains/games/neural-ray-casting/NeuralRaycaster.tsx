@@ -1,23 +1,14 @@
-import { useContext, useEffect, useMemo, useRef, useState } from 'react'
-import {
-  choice,
-  Curve,
-  Figure,
-  float,
-  formatNumber,
-  FrameContext,
-  int,
-  Plot,
-  Readout,
-  useAxis,
-  useElementSize,
-  useFigureState,
-} from 'aifn-render'
-import { chrome, seriesColor, useTheme } from 'aifn-render/design'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { cartesian, lines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
 import { Button } from '@/components/ui/button'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
-import { ravel, type Params } from 'aifn-compute/foundation/pytree'
+import type { Params } from 'omai-engine/nn'
+import { ravel } from 'omai-engine/tensor'
 import { drawMap, drawView, prepareCanvas } from '../_shared/render'
+import { useElementSize } from '../_shared/useElementSize'
 import { useGame } from '../_shared/useGame'
 import { castFan, rayOffsets, WORLDS, worldById } from '../_shared/world'
 import { initialParams, network, predict, type ModelOptions } from './neural'
@@ -26,7 +17,27 @@ import type { InferenceSession } from 'onnxruntime-web/wasm'
 import type { Checkpoint, FromWorker, ToWorker } from './train.worker'
 
 const FOV = (66 * Math.PI) / 180
-const training = (v: Readonly<Record<string, unknown>>) => v.mode === 'train'
+type Mode = 'use' | 'train'
+type Form = ModelOptions['form']
+type Target = ModelOptions['target']
+type Encoding = ModelOptions['encoding']
+const MODES: { value: Mode; label: string }[] = [
+  { value: 'use', label: 'use a trained model (ONNX)' },
+  { value: 'train', label: 'train a network here' },
+]
+const MAPS = WORLDS.map((w) => ({ value: w.id, label: w.label }))
+const FORMS: { value: Form; label: string }[] = [
+  { value: 'ray', label: 'one ray: (x, y, φ) → d' },
+  { value: 'fan', label: 'whole view: (x, y, θ) → R distances' },
+]
+const TARGETS: { value: Target; label: string }[] = [
+  { value: 'log', label: 'log distance' },
+  { value: 'distance', label: 'distance' },
+]
+const ENCODINGS: { value: Encoding; label: string }[] = [
+  { value: 'fourier', label: 'Fourier features' },
+  { value: 'raw', label: 'raw (x, y, cos, sin)' },
+]
 
 /** The model classes, each with its trained models in the manifest's order. */
 const CLASSES = [...new Set(TRAINED.map((m) => m.family))].map((family) => {
@@ -76,76 +87,21 @@ function ButtonRow({
 }
 
 export function NeuralRaycaster() {
-  const state = useFigureState({
-    mode: choice(
-      [
-        { value: 'use', label: 'use a trained model (ONNX)' },
-        { value: 'train', label: 'train a network here' },
-      ],
-      'use',
-      { label: 'mode' },
-    ),
-    world: choice(
-      WORLDS.map((w) => ({ value: w.id, label: w.label })),
-      'tiny-maze',
-      { label: 'map', when: training },
-    ),
-    form: choice(
-      [
-        { value: 'ray', label: 'one ray: (x, y, φ) → d' },
-        { value: 'fan', label: 'whole view: (x, y, θ) → R distances' },
-      ],
-      'ray',
-      { label: 'network', when: training },
-    ),
-    target: choice(
-      [
-        { value: 'log', label: 'log distance' },
-        { value: 'distance', label: 'distance' },
-      ],
-      'log',
-      { label: 'output', when: training },
-    ),
-    encoding: choice(
-      [
-        { value: 'fourier', label: 'Fourier features' },
-        { value: 'raw', label: 'raw (x, y, cos, sin)' },
-      ],
-      'fourier',
-      { label: 'input encoding', when: training },
-    ),
-    octaves: int(6, {
-      ge: 1,
-      le: 10,
-      suggestions: [2, 4, 6, 8],
-      label: 'octaves L',
-      when: (v) => v.mode === 'train' && v.encoding === 'fourier',
-    }),
-    width: int(64, { ge: 8, le: 256, suggestions: [32, 64, 128], label: 'hidden width', when: training }),
-    depth: int(2, { ge: 1, le: 5, suggestions: [1, 2, 3], label: 'hidden layers', when: training }),
-    learningRate: float(0.01, {
-      gt: 0,
-      le: 0.1,
-      suggestions: [0.001, 0.003, 0.01],
-      label: 'learning rate',
-      when: training,
-    }),
-    batchSize: int(1024, {
-      ge: 16,
-      le: 4096,
-      suggestions: [64, 256, 1024],
-      label: 'batch size (rays)',
-      when: training,
-    }),
-    rays: int(48, { ge: 4, le: 128, suggestions: [16, 32, 48, 96], label: 'rays R' }),
-    every: int(100, {
-      ge: 1,
-      le: 10000,
-      suggestions: [1, 10, 100, 1000],
-      label: 'update the network view every (steps)',
-      when: training,
-    }),
+  const { values: state, set } = useParams({
+    mode: 'use' as Mode,
+    world: 'tiny-maze' as string,
+    form: 'ray' as Form,
+    target: 'log' as Target,
+    encoding: 'fourier' as Encoding,
+    octaves: 6,
+    width: 64,
+    depth: 2,
+    learningRate: 0.01,
+    batchSize: 1024,
+    rays: 48,
+    every: 100,
   })
+  const training = state.mode === 'train'
   const using = state.mode === 'use'
   // A trained model is chosen first, then one of the maps it was trained on.
   const [modelName, setModelName] = useState('walls')
@@ -186,7 +142,7 @@ export function NeuralRaycaster() {
   const net = useMemo(() => network(options), [options])
   const start = useMemo(() => initialParams(world, options), [world, options])
   const unravel = useMemo(() => ravel(start).unravel, [start])
-  const params = useRef<Params[]>(start)
+  const params = useRef<Params>(start)
 
   const [running, setRunning] = useState(false)
   const [history, setHistory] = useState<Checkpoint[]>([])
@@ -255,11 +211,11 @@ export function NeuralRaycaster() {
   const [viewScore, setViewScore] = useState<number | null>(null)
   const lastScore = useRef(0)
 
-  const mode = useTheme().resolved
-  const dark = mode === 'dark'
-  const colours = chrome(mode)
-  const truthColour = seriesColor(mode, 3)
-  const netColour = seriesColor(mode, 0)
+  const tk = useTokens()
+  const dark = tk.mode === 'dark'
+  const colours = { ink: tk.fg, grid: tk.grid, surface: tk.bg }
+  const truthColour = tk.tab3
+  const netColour = tk.tab0
 
   const [viewBox, viewSize] = useElementSize<HTMLDivElement>()
   const [mapBox, mapSize] = useElementSize<HTMLDivElement>()
@@ -320,8 +276,6 @@ export function NeuralRaycaster() {
     }
   })
 
-  const tAxis = useAxis({ label: 'training step' })
-  const eAxis = useAxis({ label: 'RMS error (cells)', log: true })
   const curves = useMemo(
     () => ({
       t: history.map((c) => c.t),
@@ -331,54 +285,160 @@ export function NeuralRaycaster() {
     [history],
   )
   const last = history.at(-1)
-  // A chart inside a Figure takes its height from the frame; this one is a short strip under the views.
-  const frame = useContext(FrameContext)
+  const buildErrors = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'training poses', x: curves.t, y: curves.train, colour: tk.tab1, width: 1.5 },
+            { name: 'held-out poses', x: curves.t, y: curves.test, colour: tk.tab0, width: 1.5 },
+          ]),
+        ],
+        {
+          figure: fig,
+          x: { label: 'training step' },
+          // A log axis needs a positive range before the first checkpoint arrives.
+          y: { label: 'RMS error (cells)', scale: 'log', ...(curves.t.length ? {} : { limits: [0.01, 10] }) },
+        },
+      ),
+    [curves, tk],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
+      exportFormats={[]}
       title="A network that sees the world"
-      state={state}
-      defaultSize="XL"
       caption="The figure opens on models trained offline (the Code tab) and run in the browser with ONNX Runtime Web: pick a model, then one of the maps it was trained on; maps it was not trained on are greyed out. The wall-line classifiers pick the grid line each ray stops on and compute its distance exactly, so their walls are straight and their edges sharp. Switch the mode to train a network in the page. Top left: the ray caster's view, each column coloured by its distance alone. Bottom left: the network's view, the same columns drawn from the distances the network predicts at the camera's pose. Right: the map with the true hits (yellow) and the network's rays and hits (blue). Below: the root-mean-square error of the predicted distances, over the whole field of view, at 200 training poses and 200 held-out poses. Training runs in a background thread at full speed; the network's view, its rays on the map and the readouts take the newest weights every N steps (update the network view every), and the errors are measured at most every 100 steps, since one measurement costs about fifteen training steps. Press Train, then walk with the arrow keys or W A S D after clicking the views, or press and drag on the map. Early on the network predicts a smooth average room; the columns' edges, which are jumps in distance, appear last. Compare raw inputs with Fourier features, and log distance with distance."
+      controls={
+        <>
+          <Select label="mode" value={state.mode} options={MODES} onChange={(v) => set({ mode: v })} />
+          {training && (
+            <>
+              <Select label="map" value={state.world} options={MAPS} onChange={(v) => set({ world: v })} />
+              <Select label="network" value={state.form} options={FORMS} onChange={(v) => set({ form: v })} />
+              <Select label="output" value={state.target} options={TARGETS} onChange={(v) => set({ target: v })} />
+              <Select
+                label="input encoding"
+                value={state.encoding}
+                options={ENCODINGS}
+                onChange={(v) => set({ encoding: v })}
+              />
+              {state.encoding === 'fourier' && (
+                <NumberField
+                  label="octaves L"
+                  value={state.octaves}
+                  onChange={(v) => set({ octaves: v })}
+                  min={1}
+                  max={10}
+                  step={1}
+                  integer
+                  ladder={[2, 4, 6, 8]}
+                />
+              )}
+              <NumberField
+                label="hidden width"
+                value={state.width}
+                onChange={(v) => set({ width: v })}
+                min={8}
+                max={256}
+                step={1}
+                integer
+                ladder={[32, 64, 128]}
+              />
+              <NumberField
+                label="hidden layers"
+                value={state.depth}
+                onChange={(v) => set({ depth: v })}
+                min={1}
+                max={5}
+                step={1}
+                integer
+                ladder={[1, 2, 3]}
+              />
+              <NumberField
+                label="learning rate"
+                value={state.learningRate}
+                onChange={(v) => set({ learningRate: v })}
+                min={0.0001}
+                max={0.1}
+                log
+                ladder={[0.001, 0.003, 0.01]}
+              />
+              <NumberField
+                label="batch size (rays)"
+                value={state.batchSize}
+                onChange={(v) => set({ batchSize: v })}
+                min={16}
+                max={4096}
+                step={1}
+                integer
+                ladder={[64, 256, 1024]}
+              />
+            </>
+          )}
+          <NumberField
+            label="rays R"
+            value={state.rays}
+            onChange={(v) => set({ rays: v })}
+            min={4}
+            max={128}
+            step={1}
+            integer
+            ladder={[16, 32, 48, 96]}
+          />
+          {training && (
+            <NumberField
+              label="update the network view every (steps)"
+              value={state.every}
+              onChange={(v) => set({ every: v })}
+              min={1}
+              max={10000}
+              step={1}
+              integer
+              ladder={[1, 10, 100, 1000]}
+            />
+          )}
+        </>
+      }
       readouts={
-        using ? (
-          <>
-            <Readout label="model" value={trained ? `${trained.familyLabel}, ${trained.label}` : '–'} />
-            {trained && (
-              <>
-                <Readout label="parameters" value={trained.params.toLocaleString()} />
-                <Readout
-                  label="held-out rays within 10 % (offline test)"
-                  value={`${(100 * trained.within10).toFixed(1)}%`}
-                />
-                <Readout
-                  label="held-out median relative error"
-                  value={`${(100 * trained.medianRelative).toFixed(1)}%`}
-                />
-              </>
-            )}
-            <Readout
-              label="this view: rays within 10 %"
-              value={viewScore === null ? '–' : `${(100 * viewScore).toFixed(0)}%`}
-            />
-          </>
-        ) : (
-          <>
-            <Readout
-              label="this view: rays within 10 %"
-              value={viewScore === null ? '–' : `${(100 * viewScore).toFixed(0)}%`}
-            />
-            <Readout label="steps" value={String(steps)} />
-            <Readout label="training RMS error" value={last ? formatNumber(last.train) : '–'} />
-            <Readout label="held-out RMS error" value={last ? formatNumber(last.test) : '–'} />
-            <Readout
-              label="held-out median relative error"
-              value={last ? `${(100 * last.relative).toFixed(1)}%` : '–'}
-            />
-            <Readout label="held-out rays within 10 %" value={last ? `${(100 * last.within10).toFixed(0)}%` : '–'} />
-            <Readout label="steps per second" value={rate ? rate.toFixed(0) : '–'} />
-          </>
-        )
+        using
+          ? [
+              { label: 'model', value: trained ? `${trained.familyLabel}, ${trained.label}` : '–' },
+              ...(trained
+                ? [
+                    { label: 'parameters', value: trained.params.toLocaleString() },
+                    {
+                      label: 'held-out rays within 10 % (offline test)',
+                      value: `${(100 * trained.within10).toFixed(1)}%`,
+                    },
+                    {
+                      label: 'held-out median relative error',
+                      value: `${(100 * trained.medianRelative).toFixed(1)}%`,
+                    },
+                  ]
+                : []),
+              {
+                label: 'this view: rays within 10 %',
+                value: viewScore === null ? '–' : `${(100 * viewScore).toFixed(0)}%`,
+              },
+            ]
+          : [
+              {
+                label: 'this view: rays within 10 %',
+                value: viewScore === null ? '–' : `${(100 * viewScore).toFixed(0)}%`,
+              },
+              { label: 'steps', value: String(steps) },
+              { label: 'training RMS error', value: last ? formatNumber(last.train) : '–' },
+              { label: 'held-out RMS error', value: last ? formatNumber(last.test) : '–' },
+              {
+                label: 'held-out median relative error',
+                value: last ? `${(100 * last.relative).toFixed(1)}%` : '–',
+              },
+              { label: 'held-out rays within 10 %', value: last ? `${(100 * last.within10).toFixed(0)}%` : '–' },
+              { label: 'steps per second', value: rate ? rate.toFixed(0) : '–' },
+            ]
       }
     >
       <div className="flex flex-col gap-3">
@@ -464,15 +524,8 @@ export function NeuralRaycaster() {
             />
           </div>
         </div>
-        {!using && (
-          <FrameContext.Provider value={{ ...frame, height: 200 }}>
-            <Plot x={tAxis} y={eAxis}>
-              <Curve name="training poses" x={curves.t} y={curves.train} slot={1} width={1.5} />
-              <Curve name="held-out poses" x={curves.t} y={curves.test} slot={0} width={1.5} />
-            </Plot>
-          </FrameContext.Provider>
-        )}
+        {!using && <ResponsiveChart aspect={720 / 200} narrowAspect={350 / 200} build={buildErrors} />}
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

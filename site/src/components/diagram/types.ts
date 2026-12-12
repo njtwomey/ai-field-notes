@@ -9,6 +9,13 @@ export type Tone = number | 'neutral' | 'ink'
 
 export type Side = 'n' | 's' | 'e' | 'w'
 
+/**
+ * Where an element is in a process the diagram steps through: `idle` (not reached: dimmed), `active` (the current
+ * step: drawn in its tone, or the accent colour when it has none, with a heavier outline and fill) or `done`
+ * (reached: drawn plainly). Unset means no process.
+ */
+export type ElementState = 'idle' | 'active' | 'done'
+
 export type Shape =
   | 'box' // rounded rectangle, tinted with its tone
   | 'pill' // fully rounded rectangle
@@ -49,6 +56,10 @@ export type DiagramNode = {
   labelSide?: Side
   /** Smaller label text, e.g. for annotations. */
   small?: boolean
+  /** Step state; see `ElementState`. */
+  state?: ElementState
+  /** The node the reader has chosen: an ink ring around it. */
+  selected?: boolean
 }
 
 export type DiagramGroup = {
@@ -93,6 +104,8 @@ export type DiagramEdge = {
   arrow?: 'end' | 'start' | 'both' | 'none'
   tone?: Tone
   highlight?: boolean
+  /** Step state; see `ElementState`. */
+  state?: ElementState
 }
 
 export type DiagramSpec = {

@@ -5,20 +5,20 @@ summary: 'Iteratively reweighted least squares fits a generalised linear model b
 tags: [generalised-linear-models, optimisation, maximum-likelihood, least-squares, worked-example]
 aliases: [IRLS, IWLS, Fisher scoring, working response, iteratively reweighted least-squares]
 requires: [generalised-linear-model]
-related: [logistic-regression, linear-regression]
-references: [nelder1972, mccullagh1989, green1984]
+related: [logistic-regression, linear-regression, newtons-method, regularised-generalised-linear-models, penalised-iteratively-reweighted-least-squares]
+references: [nelder1972, mccullagh1989, green1984, friedman2010]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-05
 ---
 
-import { GlmExplorer } from '../_shared/GlmExplorer'
+import { IrlsContour } from './IrlsContour'
 
 <Definition>
 **Iteratively reweighted least squares** (IRLS) computes the maximum-likelihood coefficients $\hat\betavec$ of a
 <NoteLink to="generalised-linear-model">generalised linear model</NoteLink>. From the current linear predictor
-$\eta_i = \xvec_i^\top\betavec$ and mean $\mu_i = g^{-1}(\eta_i)$ it forms a working response $z_i$ and a weight
-$w_i$, and sets the next $\betavec$ to the weighted least-squares fit of $\zvec$ on $\Xmat$. It repeats until the
-coefficients stop changing <Cite id="nelder1972" />.
+$\eta_i = \xvec_i^\top\betavec$ and mean $\mu_i = g^{-1}(\eta_i)$ it forms a working response $z_i$ and a weight $w_i$,
+and sets the next $\betavec$ to the <NoteLink to="heteroscedastic-regression">weighted least-squares</NoteLink> fit of
+$\zvec$ on $\Xmat$. It repeats until the coefficients stop changing <Cite id="nelder1972" />.
 </Definition>
 
 ## Problem
@@ -77,24 +77,54 @@ $$
 using $\etavec = \Xmat\betavec^{(t)}$. This is the weighted least-squares solution for response $\zvec$ and weights
 $\Wmat$ <Cite id="mccullagh1989" />.
 
-**Canonical link.** With the canonical link $\theta_i = \eta_i$, the log-likelihood is $\sum_i (y_i\eta_i -
-b(\eta_i))/a(\phi)$, and its Hessian $-\Xmat^\top\diag(b''(\eta_i))\Xmat/a(\phi)$ contains no $y_i$. The observed and
-expected information are equal, so Fisher scoring is Newton's method. Here $w_i = b''(\eta_i) = V(\mu_i)$, since
-$d\mu/d\eta = b''(\theta)$. For <NoteLink to="logistic-regression">logistic regression</NoteLink>,
-$w_i = \mu_i(1 - \mu_i)$.
+**Canonical link.** With the canonical link $\theta_i = \eta_i$, the log-likelihood is
+$\sum_i (y_i\eta_i - b(\eta_i))/a(\phi)$, and its Hessian $-\Xmat^\top\diag(b''(\eta_i))\Xmat/a(\phi)$ contains no
+$y_i$. The observed and expected information are equal, so Fisher scoring is Newton's method. Here
+$w_i = b''(\eta_i) = V(\mu_i)$, since $d\mu/d\eta = b''(\theta)$. For <NoteLink to="logistic-regression">logistic
+regression</NoteLink>, $w_i = \mu_i(1 - \mu_i)$.
 
 **Starting values.** The iteration needs a starting $\etavec$, not a starting $\betavec$. A common choice sets
 $\mu_i^{(0)} = y_i$, adjusted away from the boundary, for example $(y_i + 0.5)/2$ for binary data, and
 $\eta_i^{(0)} = g(\mu_i^{(0)})$.
 
-<GlmExplorer initialFamily="binomial" />
+## Worked example: a Newton trace on five binary outcomes
+
+Five outcomes $\yvec = (0, 1, 0, 1, 1)$ are observed at doses $x = (-2, -1, 0, 1, 2)$. Fit the logistic regression
+$\operatorname{logit}\mu_i = \beta_0 + \beta_1 x_i$, so $\Xmat$ has rows $(1, x_i)$. The logit is the canonical link of
+the Bernoulli family, so $w_i = \mu_i(1 - \mu_i)$, $d\eta/d\mu = 1/(\mu(1 - \mu))$ and each step is a Newton step.
+
+1. **Start** at $\betavec^{(0)} = (0, 0)$. Every $\mu_i = 0.5$, every $w_i = 0.25$, and the working response is
+   $z_i = 0 + (y_i - 0.5)/0.25 = \pm 2$, that is $\zvec = (-2, 2, -2, 2, 2)$. The deviance is $10\log 2 = 6.931$.
+2. **First step.** The weights are equal, so weighted least squares is <Gloss name="ols">ordinary least squares</Gloss>
+   of $\zvec$ on $(1, x)$. The doses are centred, so the intercept is the mean of $\zvec$, $0.4$, and the slope is
+   $\sum_i x_i z_i / \sum_i x_i^2 = 8/10 = 0.8$. So $\betavec^{(1)} = (0.4, 0.8)$ and the deviance falls to 4.959.
+3. **Second step.** At $\betavec^{(1)}$ the means are $(0.231, 0.401, 0.599, 0.769, 0.881)$ and the weights are
+   $(0.178, 0.240, 0.240, 0.178, 0.105)$. The observation at $x = 2$, already fitted with probability 0.881, gets less
+   than half the weight of the central ones. The working response becomes $(-2.50, 2.09, -2.09, 2.50, 3.14)$, and the
+   weighted fit gives $\betavec^{(2)} = (0.580, 1.040)$ with deviance 4.847.
+4. **Convergence.** The next iterates are $(0.621, 1.089)$ and $(0.623, 1.090)$, with deviance 4.8439 at both to four
+   decimals.
+
+| $t$ | $\beta_0^{(t)}$ | $\beta_1^{(t)}$ | deviance | weight at $x = 2$ |
+| --- | --- | --- | --- | --- |
+| 0 | 0 | 0 | 6.931 | 0.250 |
+| 1 | 0.400 | 0.800 | 4.959 | 0.105 |
+| 2 | 0.580 | 1.040 | 4.847 | 0.061 |
+| 3 | 0.621 | 1.089 | 4.8439 | 0.054 |
+| 4 | 0.623 | 1.090 | 4.8439 | 0.054 |
+
+The figure runs the same iteration on the deviance surface. Moving the start shows that the iterates reach the same
+maximum from anywhere in the window for the logit link, and that a start far from it costs one or two extra steps.
+Switching to separable outcomes $(0, 0, 0, 1, 1)$ shows the divergence described under trade-offs.
+
+<IrlsContour />
 
 ## Worked example: an intercept-only Poisson model
 
-Fit $\log\mu = \beta$ to counts with sample mean $\bar y = 3$. The maximum-likelihood answer is $\hat\beta = \log 3 =
-1.0986$. With the log link, $d\mu/d\eta = \mu = e^\beta$, $V(\mu) = \mu$, so $w_i = \mu$ and
-$z_i = \beta + (y_i - \mu)/\mu$. All weights are equal, and weighted least squares on a column of ones returns the
-mean of $\zvec$:
+Fit $\log\mu = \beta$ to counts with sample mean $\bar y = 3$. The maximum-likelihood answer is
+$\hat\beta = \log 3 = 1.0986$. With the log link, $d\mu/d\eta = \mu = e^\beta$, $V(\mu) = \mu$, so $w_i = \mu$ and
+$z_i = \beta + (y_i - \mu)/\mu$. All weights are equal, and weighted least squares on a column of ones returns the mean
+of $\zvec$:
 
 $$
 \beta^{(t+1)} = \beta^{(t)} + \frac{\bar y - e^{\beta^{(t)}}}{e^{\beta^{(t)}}}.
@@ -119,8 +149,8 @@ for any Newton method.
 Each iteration forms $\Xmat^\top\Wmat\Xmat$ in $O(np^2)$ time and solves a $p \times p$ system in $O(p^3)$, for $n$
 observations and $p$ coefficients. A <Gloss name="qr">QR decomposition</Gloss> of $\Wmat^{1/2}\Xmat$ is more stable than
 the normal equations and costs the same order. Typical fits converge in 4 to 10 iterations, so IRLS is fast for moderate
-$p$. For very large $p$ or $n$, first-order methods such as <Gloss name="sgd">stochastic gradient descent</Gloss> avoid
-forming the $p \times p$ matrix.
+$p$. For very large $p$ or $n$, <NoteLink to="first-order-methods">first-order methods</NoteLink> such as
+<Gloss name="sgd">stochastic gradient descent</Gloss> avoid forming the $p \times p$ matrix.
 
 ## Trade-offs
 
@@ -135,4 +165,7 @@ forming the $p \times p$ matrix.
 - **Reuse.** The same scheme, with other weights, fits robust M-estimators and quasi-likelihood models
   <Cite id="green1984" />. Adding a <NoteLink to="smoothing-penalties-and-curvature">penalty matrix</NoteLink> to
   $\Xmat^\top\Wmat\Xmat$ gives penalised IRLS, the inner loop of <NoteLink to="generalised-additive-model">generalised
-  additive model</NoteLink> fitting.
+  additive model</NoteLink> fitting. With an L1 penalty, <NoteLink to="coordinate-descent">coordinate descent</NoteLink>
+  solves each penalised weighted least-squares step, which is how
+  <NoteLink to="regularised-generalised-linear-models">regularised GLMs</NoteLink> are fitted
+  <Cite id="friedman2010" />.

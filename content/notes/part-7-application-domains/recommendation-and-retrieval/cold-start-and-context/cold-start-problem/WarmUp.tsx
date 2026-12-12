@@ -1,5 +1,8 @@
-import { useMemo } from 'react'
-import { Curve, Figure, float, formatNumber, Handle, int, Plot, Readout, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { DraggableLine, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
 
 const N_MAX = 60
 const NS = Array.from({ length: N_MAX + 1 }, (_, n) => n)
@@ -15,48 +18,98 @@ const posterior = (prior: number, n: number, sigma2: number) => 1 / (1 / prior +
 
 /** ID-only, content-only and hybrid item embeddings as ratings accumulate for a new item. */
 export function WarmUp() {
-  const state = useFigureState({
-    quality: float(0.6, { min: 0, max: 0.95, step: 0.05, label: 'variance explained by item features' }),
-    noise: float(0.5, { min: 0.1, max: 1.5, step: 0.05, label: 'rating noise σ' }),
-    count: int(5, { min: 0, max: N_MAX, step: 1, label: 'ratings observed for the item', format: (v) => String(v) }),
-  })
-  const s2 = (1 - state.quality) * TAU2
-  const sigma2 = state.noise ** 2
+  const t = useTokens()
+  const { values, set } = useParams({ quality: 0.6, noise: 0.5, count: 5 })
+  const { quality, noise, count: n } = values
+  const s2 = (1 - quality) * TAU2
+  const sigma2 = noise ** 2
 
-  const series = useMemo(() => {
-    const id = NS.map((n) => Math.sqrt(posterior(TAU2, n, sigma2)))
-    const content = NS.map(() => Math.sqrt(s2))
-    const hybrid = NS.map((n) => Math.sqrt(posterior(s2, n, sigma2)))
-    return [
-      { name: 'ID embedding only (collaborative)', x: NS, y: id, slot: 0 },
-      { name: 'content features only', x: NS, y: content, slot: 1 },
-      { name: 'hybrid: content prior + ID updates', x: NS, y: hybrid, slot: 2 },
-    ] as const
-  }, [s2, sigma2])
+  const curves = useMemo(
+    () => ({
+      id: NS.map((k) => Math.sqrt(posterior(TAU2, k, sigma2))),
+      content: NS.map(() => Math.sqrt(s2)),
+      hybrid: NS.map((k) => Math.sqrt(posterior(s2, k, sigma2))),
+    }),
+    [s2, sigma2],
+  )
 
-  const n = state.count
-  const xAxis = useAxis({ label: 'ratings observed for the new item', range: [0, N_MAX] })
-  const yAxis = useAxis({ label: 'expected prediction error (RMS)', range: [0, 1.05] })
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'ID embedding only (collaborative)', x: NS, y: curves.id, colour: t.tab0, width: 2 },
+            { name: 'content features only', x: NS, y: curves.content, colour: t.tab1, width: 2 },
+            { name: 'hybrid: content prior + ID updates', x: NS, y: curves.hybrid, colour: t.tab2, width: 2 },
+          ]),
+        ],
+        {
+          figure: fig,
+          x: { label: 'ratings observed for the new item', limits: [0, N_MAX] },
+          y: { label: 'expected prediction error (RMS)', limits: [0, 1.05] },
+        },
+      ),
+    [curves, t],
+  )
+
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Warming up a new item"
-      state={state}
       caption="An idealised linear-Gaussian model of a new item's latent vector. A collaborative ID embedding starts at the prior (it knows nothing) and improves as ratings arrive. A pure content embedding is available at once but never improves, because it does not use the item's ratings; its error is the part of the item's taste profile the features cannot explain. A hybrid starts from the content estimate and refines it with the ratings, so it is best at every count. Raise the feature quality to shrink the content error; step the number of ratings with the arrows."
-
-      readouts={
+      controls={
         <>
-          <Readout label="ID-only error" value={formatNumber(series[0].y[n])} />
-          <Readout label="content-only error" value={formatNumber(series[1].y[n])} />
-          <Readout label="hybrid error" value={formatNumber(series[2].y[n])} />
+          <NumberField
+            label="variance explained by item features"
+            value={quality}
+            onChange={(v) => set({ quality: v })}
+            min={0}
+            max={0.95}
+            step={0.05}
+          />
+          <NumberField
+            label="rating noise σ"
+            value={noise}
+            onChange={(v) => set({ noise: v })}
+            min={0.1}
+            max={1.5}
+            step={0.05}
+          />
+          <NumberField
+            label="ratings observed for the item"
+            value={n}
+            onChange={(v) => set({ count: v })}
+            min={0}
+            max={N_MAX}
+            step={1}
+            integer
+            format={(v) => String(v)}
+          />
         </>
       }
+      readouts={[
+        { label: 'ID-only error', value: formatNumber(curves.id[n]) },
+        { label: 'content-only error', value: formatNumber(curves.content[n]) },
+        { label: 'hybrid error', value: formatNumber(curves.hybrid[n]) },
+      ]}
     >
-      <Plot x={xAxis} y={yAxis}>
-        <Curve {...series[0]} />
-        <Curve {...series[1]} />
-        <Curve {...series[2]} />
-        <Handle kind="x" at={n} label="n" onDrag={(x) => state.set('count', x)} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart
+        aspect={720 / 280}
+        narrowAspect={1.4}
+        build={build}
+        overlay={
+          <DraggableLine
+            axis="x"
+            value={n}
+            onChange={(x) => set({ count: Math.min(N_MAX, Math.max(0, Math.round(x))) })}
+            min={0}
+            max={N_MAX}
+            step={1}
+            label="n"
+          />
+        }
+      />
+    </FigureFrame>
   )
 }

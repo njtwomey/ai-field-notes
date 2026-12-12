@@ -5,10 +5,10 @@ summary: DDIM samples from a trained diffusion model in tens of steps instead of
 tags: [deep-learning, generative-models, diffusion-models, sampling, ordinary-differential-equations, worked-example]
 aliases: [DDIM, denoising diffusion implicit models, deterministic diffusion sampler, DDIM inversion, fast diffusion sampling, eta parameter]
 requires: [denoising-diffusion-probabilistic-models]
-related: [score-based-generative-models, diffusion-guidance, latent-diffusion]
-references: [song2021b, song2021, karras2022]
+related: [score-based-generative-models, probability-flow-ode, higher-order-diffusion-samplers, consistency-models, diffusion-distillation, diffusion-design-space, diffusion-guidance, latent-diffusion]
+references: [song2021b, song2021, karras2022, lin2024schedules]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-11
 ---
 
 import { DiffusionSamplers } from './DiffusionSamplers'
@@ -31,16 +31,17 @@ short subsequence of the training steps.
 
 ## Problem
 
-A <NoteLink to="denoising-diffusion-probabilistic-models">DDPM</NoteLink> sampler reverses the forward chain one step
-at a time. Each step is valid only because it is small, so sampling needs all $T$ steps, often $T = 1000$ network
+A <NoteLink to="denoising-diffusion-probabilistic-models">DDPM</NoteLink> sampler reverses the forward chain one step at
+a time. Each step is valid only because it is small, so sampling needs all $T$ steps, often $T = 1000$ network
 evaluations per sample. Skipping steps in the DDPM update gives poor samples.
 
 ## Mechanism
 
-**The training loss depends only on the marginals.** The DDPM objective $L_{\text{simple}}$ uses only $q(\xvec_t \mid
-\xvec_0) = \Gauss(\sqrt{\bar\alpha_t}\,\xvec_0, (1 - \bar\alpha_t)\Imat)$. It never uses the step-to-step transitions
-$q(\xvec_t \mid \xvec_{t-1})$. Any other forward process with the same marginals leads to the same objective and the
-same trained network. DDIM picks a process whose reverse steps can be large <Cite id="song2021b" />.
+**The training loss depends only on the marginals.** The DDPM objective $L_{\text{simple}}$ uses only
+$q(\xvec_t \mid \xvec_0) = \Gauss(\sqrt{\bar\alpha_t}\,\xvec_0, (1 - \bar\alpha_t)\Imat)$. It never uses the
+step-to-step transitions $q(\xvec_t \mid \xvec_{t-1})$. Any other forward process with the same marginals leads to the
+same objective and the same trained network. DDIM picks a process whose reverse steps can be large
+<Cite id="song2021b" />.
 
 **A family of reverse steps that preserves the marginals.** For $s < t$ define
 
@@ -49,22 +50,23 @@ q_\sigma(\xvec_s \mid \xvec_t, \xvec_0) = \Gauss\paren{\sqrt{\bar\alpha_s}\,\xve
 \sigma^2}\;\frac{\xvec_t - \sqrt{\bar\alpha_t}\,\xvec_0}{\sqrt{1 - \bar\alpha_t}},\; \sigma^2\Imat}.
 $$
 
-Check that it is consistent with the marginals. Suppose $\xvec_t = \sqrt{\bar\alpha_t}\,\xvec_0 + \sqrt{1 -
-\bar\alpha_t}\,\epsilonvec$ with $\epsilonvec \sim \Gauss(\zeros, \Imat)$. The fraction in the mean is then exactly
-$\epsilonvec$, so
+Check that it is consistent with the marginals. Suppose
+$\xvec_t = \sqrt{\bar\alpha_t}\,\xvec_0 + \sqrt{1 - \bar\alpha_t}\,\epsilonvec$ with
+$\epsilonvec \sim \Gauss(\zeros, \Imat)$. The fraction in the mean is then exactly $\epsilonvec$, so
 
 $$
 \xvec_s = \sqrt{\bar\alpha_s}\,\xvec_0 + \sqrt{1 - \bar\alpha_s - \sigma^2}\;\epsilonvec + \sigma\zvec.
 $$
 
-The last two terms are independent zero-mean Gaussians with total variance $(1 - \bar\alpha_s - \sigma^2) + \sigma^2 =
-1 - \bar\alpha_s$. Hence $\xvec_s \mid \xvec_0 \sim \Gauss(\sqrt{\bar\alpha_s}\,\xvec_0, (1 - \bar\alpha_s)\Imat)$,
-the required marginal, for every $\sigma^2 \le 1 - \bar\alpha_s$ and every pair $s < t$.
+The last two terms are independent zero-mean Gaussians with total variance
+$(1 - \bar\alpha_s - \sigma^2) + \sigma^2 = 1 - \bar\alpha_s$. Hence
+$\xvec_s \mid \xvec_0 \sim \Gauss(\sqrt{\bar\alpha_s}\,\xvec_0, (1 - \bar\alpha_s)\Imat)$, the required marginal, for
+every $\sigma^2 \le 1 - \bar\alpha_s$ and every pair $s < t$.
 
-**Sampling.** The true $\xvec_0$ and $\epsilonvec$ are unknown when sampling. Replacing them by the network's
-estimates $\hat{\xvec}_0$ and $\hat{\epsilonvec}$ gives the update in the definition. Choose a decreasing subsequence
-$\tau_S > \dots > \tau_1$ of $\set{1, \dots, T}$, start from $\xvec_{\tau_S} \sim \Gauss(\zeros, \Imat)$, and apply
-the update from each $\tau_i$ to $\tau_{i-1}$, ending with $\hat{\xvec}_0$.
+**Sampling.** The true $\xvec_0$ and $\epsilonvec$ are unknown when sampling. Replacing them by the network's estimates
+$\hat{\xvec}_0$ and $\hat{\epsilonvec}$ gives the update in the definition. Choose a decreasing subsequence
+$\tau_S > \dots > \tau_1$ of $\set{1, \dots, T}$, start from $\xvec_{\tau_S} \sim \Gauss(\zeros, \Imat)$, and apply the
+update from each $\tau_i$ to $\tau_{i-1}$, ending with $\hat{\xvec}_0$.
 
 **The noise level.** Song et al. parameterise $\sigma$ by $\eta \ge 0$:
 
@@ -102,8 +104,8 @@ and $\bar\alpha_{250} = 0.524$. A one-dimensional sample is $x_{500} = 1.2$, and
 $\hat\epsilon = 0.5$.
 
 - Predicted clean value: $\hat{x}_0 = (1.2 - \sqrt{0.921} \times 0.5) / \sqrt{0.0786} = (1.2 - 0.480) / 0.280 = 2.569$.
-- Deterministic update ($\eta = 0$): $x_{250} = \sqrt{0.524} \times 2.569 + \sqrt{0.476} \times 0.5 = 1.860 + 0.345 =
-  2.204$.
+- Deterministic update ($\eta = 0$):
+  $x_{250} = \sqrt{0.524} \times 2.569 + \sqrt{0.476} \times 0.5 = 1.860 + 0.345 = 2.204$.
 
 A 50-step DDIM sampler repeats this with jumps of 20 training steps.
 
@@ -121,6 +123,28 @@ small numbers of steps, and a 10× to 50× reduction in wall-clock sampling time
   editing methods use this: invert, change the condition, regenerate.
 - **Consistent latents.** Because the map from $\xvec_T$ to $\xvec_0$ is fixed, the same noise gives the same sample,
   and interpolating two noise vectors gives a smooth path between two samples <Cite id="song2021b" />.
-- **Better solvers.** Euler is a first-order method. Higher-order solvers cut steps further; Karras et al. used Heun's
-  second-order method on the <NoteLink to="probability-flow-ode">probability flow ODE</NoteLink>
-  <Cite id="karras2022" />. Distillation methods train a student network to take large steps directly.
+- **Better solvers.** Euler is a first-order method: its error falls in proportion to the step size. Karras et al. used
+  Heun's second-order method on the <NoteLink to="probability-flow-ode">probability flow ODE</NoteLink>, at two network
+  evaluations a step <Cite id="karras2022" />. <NoteLink to="higher-order-diffusion-samplers" /> such as Heun's method,
+  DPM-Solver and UniPC integrate the same ODE as DDIM with an error that falls faster with the step size, so they reach
+  good samples in 10 to 20 network evaluations. They need no retraining.
+- **Trained large steps.** Below about ten evaluations a better solver is not enough, and the network itself has to take
+  large steps. A <NoteLink to="consistency-models">consistency model</NoteLink> maps any point of a probability-flow
+  trajectory straight to its endpoint and samples in one to a few evaluations. <NoteLink to="diffusion-distillation" />
+  trains a student to match many DDIM steps of a teacher in few steps, halving the step count round by round in
+  progressive distillation.
+
+## Pitfalls
+
+- **Too few steps average the modes.** The first step's clean-data estimate $\hat{\xvec}_0$ from pure noise is close to
+  the mean of the data. With only two or three steps the sampler cannot move far from it, and samples land between the
+  modes of a multimodal distribution. The figure above shows this at two or three DDIM steps.
+- **The subsequence must start at the last training step.** Some implementations space the visited steps so that the
+  first one falls short of $T$, and still start it from pure noise. The model then receives pure noise at a step where
+  it was trained to expect some signal. Lin et al. traced generated images of only medium brightness to this and to
+  schedules whose last step keeps some signal, and fixed both by starting at the last step of a schedule that reaches
+  zero signal <Cite id="lin2024schedules" />. The noise-level choices are covered in
+  <NoteLink to="diffusion-design-space" />.
+- **Inversion is approximate.** Running the $\eta = 0$ update forwards evaluates $\hat{\epsilonvec}$ at the start of
+  each step, not at the end that the reverse step will use. The reconstruction is exact only in the limit of small
+  steps, and its error grows with the step size.

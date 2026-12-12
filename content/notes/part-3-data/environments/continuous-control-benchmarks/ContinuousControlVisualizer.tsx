@@ -1,31 +1,34 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
-import { normal, stream } from 'aifn-compute/foundation/random'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { Generator } from 'omai-engine/random'
+import { item } from 'omai-engine/tensor'
+
+type BenchmarkTask = 'half_cheetah' | 'hopper' | 'ant'
+
+const BENCHMARK_TASK_OPTIONS: { value: BenchmarkTask; label: string }[] = [
+  { value: 'half_cheetah', label: 'HalfCheetah-v4 (17-d state, 6-d action: continuous locomotion)' },
+  { value: 'hopper', label: 'Hopper-v4 (11-d state, 3-d action: unstable monopod balance)' },
+  { value: 'ant', label: 'Ant-v4 (27-d state, 8-d action: 3D multi-contact quadruped)' },
+]
+
+type PolicyCoordination = 'coordinated' | 'uncoordinated'
+
+const POLICY_COORDINATION_OPTIONS: { value: PolicyCoordination; label: string }[] = [
+  { value: 'coordinated', label: 'Coordinated rhythmic gait (trained actor-critic policy)' },
+  { value: 'uncoordinated', label: 'Uncoordinated joint chatter (high torque / low progress)' },
+]
 
 export function ContinuousControlVisualizer() {
-  const state = useFigureState({
-    benchmarkTask: choice<'half_cheetah' | 'hopper' | 'ant'>(
-      [
-        { value: 'half_cheetah', label: 'HalfCheetah-v4 (17-d state, 6-d action: continuous locomotion)' },
-        { value: 'hopper', label: 'Hopper-v4 (11-d state, 3-d action: unstable monopod balance)' },
-        { value: 'ant', label: 'Ant-v4 (27-d state, 8-d action: 3D multi-contact quadruped)' },
-      ],
-      'half_cheetah',
-      { label: 'continuous benchmark' },
-    ),
-    policyCoordination: choice<'coordinated' | 'uncoordinated'>(
-      [
-        { value: 'coordinated', label: 'Coordinated rhythmic gait (trained actor-critic policy)' },
-        { value: 'uncoordinated', label: 'Uncoordinated joint chatter (high torque / low progress)' },
-      ],
-      'coordinated',
-      { label: 'motor coordination' },
-    ),
-    ctrlPenalty: slider(0.01, 0.3, 0.1, { step: 0.02, label: 'torque penalty coefficient c_ctrl' }),
+  const { values: state, set } = useParams({
+    benchmarkTask: 'half_cheetah' as BenchmarkTask,
+    policyCoordination: 'coordinated' as PolicyCoordination,
+    ctrlPenalty: 0.1,
   })
 
   const results = useMemo(() => {
-    const rng = stream(82)
+    const rng = new Generator(82)
     const T = 60
     const timeIndices: number[] = []
     const forwardX: number[] = []
@@ -59,23 +62,28 @@ export function ContinuousControlVisualizer() {
       if (state.policyCoordination === 'coordinated') {
         if (state.benchmarkTask === 'half_cheetah') {
           // Steady forward gallop
-          stepVx = 3.5 + 0.4 * Math.sin(0.4 * t) + normal(rng, 0, 0.1)
+          // Steady forward gallop
+          stepVx = 3.5 + 0.4 * Math.sin(0.4 * t) + item(rng.normal([], 0, 0.1))
           stepTorqueNorm = 0.8 + 0.2 * Math.cos(0.4 * t)
         } else if (state.benchmarkTask === 'hopper') {
+          // Periodic jumping contact
           // Periodic jumping contact
           const inAir = Math.sin(0.6 * t) > 0.2
           stepVx = inAir ? 2.8 : 0.8
           stepTorqueNorm = inAir ? 0.4 : 1.6
         } else {
           // Quadruped trot
-          stepVx = 2.4 + normal(rng, 0, 0.15)
+          // Quadruped trot
+          stepVx = 2.4 + item(rng.normal([], 0, 0.15))
           stepTorqueNorm = 1.2
         }
       } else {
         // Uncoordinated motor chattering: high energy, low forward progress
-        stepVx = 0.3 + normal(rng, 0, 0.2)
-        stepTorqueNorm = 2.8 + normal(rng, 0, 0.3)
+        // Uncoordinated motor chattering: high energy, low forward progress
+        stepVx = 0.3 + item(rng.normal([], 0, 0.2))
+        stepTorqueNorm = 2.8 + item(rng.normal([], 0, 0.3))
         if (state.benchmarkTask === 'hopper' && t > 18) {
+          // Hopper falls over without balance
           // Hopper falls over without balance
           survived = false
           stepVx = 0
@@ -107,38 +115,67 @@ export function ContinuousControlVisualizer() {
     }
   }, [state.benchmarkTask, state.policyCoordination, state.ctrlPenalty])
 
-  const xAxis = useAxis({
-    label: 'simulation time step t (delta_t = 0.05s)',
-    range: [0, 60],
-  })
-  const yAxis = useAxis({
-    label: 'forward displacement x (meters)',
-    range: [0, 12],
-  })
+  const t = useTokens()
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'forward distance x(t)', x: results.timeIndices, y: results.forwardX, colour: t.tab0, width: 2.5 },
+          ]),
+          points([
+            { name: 'locomotion phase steps', x: results.timeIndices, y: results.forwardX, colour: t.tab0, size: 3 },
+          ]),
+        ],
+        {
+          figure: fig,
+          title: 'Forward body displacement over time',
+          x: { label: 'simulation time step t (delta_t = 0.05s)', limits: [0, 60] },
+          y: { label: 'forward displacement x (meters)', limits: [0, 12] },
+        },
+      ),
+    [results, t],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Continuous control locomotion benchmarks: state dimensions, forward velocity, and torque penalty"
-      state={state}
-      hoverReadout={false}
       caption="Evaluating continuous control locomotion benchmarks across the MuJoCo suite. The reward function balances forward progress against energy expenditure: r = v_forward - c_ctrl ||a||². A coordinated policy achieves steady forward velocity (v_x > 3 m/s) with modest torque effort, maximizing return. In contrast, uncoordinated motor chattering expends high torque with negligible forward displacement, and causes unstable systems like Hopper to collapse."
-      readouts={
+      controls={
         <>
-          <Readout label="state space" value={`${results.stateDim}-d continuous vector`} />
-          <Readout label="action space" value={`${results.actionDim}-d continuous torques`} />
-          <Readout label="average forward velocity" value={`${results.avgSpeed.toFixed(2)} m/s`} />
-          <Readout label="net episode return" value={results.netEpisodeReturn.toFixed(1)} />
-          <Readout
-            label="survival status"
-            value={results.survived ? 'Survived horizon' : 'Terminated early (Torso fell)'}
+          <Select
+            label="continuous benchmark"
+            value={state.benchmarkTask}
+            options={BENCHMARK_TASK_OPTIONS}
+            onChange={(v) => set({ benchmarkTask: v })}
+          />
+          <Select
+            label="motor coordination"
+            value={state.policyCoordination}
+            options={POLICY_COORDINATION_OPTIONS}
+            onChange={(v) => set({ policyCoordination: v })}
+          />
+          <NumberField
+            label="torque penalty coefficient c_ctrl"
+            value={state.ctrlPenalty}
+            onChange={(v) => set({ ctrlPenalty: v })}
+            min={0.01}
+            max={0.3}
+            step={0.02}
           />
         </>
       }
+      readouts={[
+        { label: 'state space', value: `${results.stateDim}-d continuous vector` },
+        { label: 'action space', value: `${results.actionDim}-d continuous torques` },
+        { label: 'average forward velocity', value: `${results.avgSpeed.toFixed(2)} m/s` },
+        { label: 'net episode return', value: results.netEpisodeReturn.toFixed(1) },
+        { label: 'survival status', value: results.survived ? 'Survived horizon' : 'Terminated early (Torso fell)' },
+      ]}
     >
-      <Plot x={xAxis} y={yAxis} title="Forward body displacement over time">
-        <Curve name="forward distance x(t)" x={results.timeIndices} y={results.forwardX} slot={0} width={2.5} />
-        <Points name="locomotion phase steps" x={results.timeIndices} y={results.forwardX} slot={0} size={3} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

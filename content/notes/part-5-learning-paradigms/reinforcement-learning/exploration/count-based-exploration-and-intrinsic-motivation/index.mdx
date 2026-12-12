@@ -3,26 +3,195 @@ title: 'Count-based exploration and intrinsic motivation'
 kind: concept
 summary: 'An intrinsic reward added to the task reward drives an agent toward novel states. Count bonuses $\beta/\sqrt{N(s)}$ generalise to pseudo-counts from density models, to prediction-error curiosity and to random network distillation; random distractors can trap curiosity.'
 tags: [reinforcement-learning, exploration, worked-example]
-aliases: ['count-based exploration', 'exploration bonus', 'intrinsic motivation', 'intrinsic reward', 'curiosity-driven exploration', 'intrinsic curiosity module', 'ICM', 'random network distillation', 'RND', 'pseudo-count exploration', 'noisy-TV problem']
+aliases: ['count-based exploration', 'exploration bonus', 'intrinsic motivation', 'intrinsic reward', 'curiosity-driven exploration', 'intrinsic curiosity module', 'ICM', 'random network distillation', 'RND', 'pseudo-count exploration', 'noisy-TV problem', 'SimHash exploration']
 requires: [exploration-in-reinforcement-learning, q-learning]
-related: [upper-confidence-bound-algorithm, reward-design-and-shaping]
-references: []
-status: stub
-updated: 2026-10-17
+related: [upper-confidence-bound-algorithm, reward-design-and-shaping, optimistic-exploration-in-markov-decision-processes, posterior-sampling-for-reinforcement-learning, density-estimation]
+references: [strehl2008, bellemare2016, ostrovski2017, tang2017, pathak2017, burda2019, burda2019large, badia2020, ecoffet2021, sutton2018]
+status: draft
+updated: 2026-12-05
 ---
 
+import { CountBonusGrid } from './CountBonusGrid'
+
 <Definition>
-To be written.
+**Count-based exploration** adds an **intrinsic reward** $b_t$ to the task reward $r_t$, so that the agent learns from
+$r_t + b_t$. The bonus is large for states the agent has rarely seen and shrinks as it sees them; the classic form is
+$b = \beta/\sqrt{N(s)}$, where $N(s)$ counts visits to state $s$ and $\beta > 0$ sets the scale
+<Cite id="strehl2008" />. **Intrinsic motivation** names the wider family in which the bonus comes from the agent's own
+learning: pseudo-counts from a density model <Cite id="bellemare2016" />, the error of a learned forward model
+<Cite id="pathak2017" />, or the error of predicting a fixed random network <Cite id="burda2019" />.
 </Definition>
 
 ## Intuition
 
-## Counts and pseudo-counts
+A sparse-reward task pays nothing until the agent does something specific, often far from where it starts. A learner
+that sees only zeros has no reason to prefer one action over another, and its
+<NoteLink to="exploration-in-reinforcement-learning">dithering</NoteLink> covers ground slowly. An intrinsic reward
+gives it a reason: unfamiliar states pay. A <NoteLink to="q-learning">Q-learning</NoteLink> agent trained on this reward
+learns values that point toward the frontier of what it has seen, and follows them there on purpose, several steps at a
+time.
+
+The bonus is a substitute for the reward the agent does not yet know about. It also borrows the logic of
+<NoteLink to="upper-confidence-bound-algorithm">upper confidence bounds</NoteLink>: a reward estimated from $N$ samples
+has a <NoteLink to="standard-error">standard error</NoteLink> proportional to $1/\sqrt N$, so $\beta/\sqrt N$ is the
+width of a confidence interval. Adding it plays optimistically. The idea generalises beyond tables by replacing the
+count with any signal that is large on unfamiliar inputs and small on familiar ones.
+
+## Counts and the bonus
+
+In a table, count each state (or each state-action pair, or each next state) and pay $b = \beta/\sqrt{N}$ on entering
+it. Model-based interval estimation with exploration bonus (MBIE-EB) plans in the estimated model with this bonus added
+to every reward, and finds a near-optimal policy in a number of steps polynomial in the size of the <Gloss name="mdp" />
+<Cite id="strehl2008" />. The model-free version adds the bonus to the reward that Q-learning learns from.
+
+The model-free version has a trap. Q-learning starts with every value at 0. The first time the agent takes action $a_1$
+in state $s$, it collects a positive bonus, and $Q(s, a_1)$ rises above 0. Every untried action keeps the value 0. A
+greedy agent now prefers $a_1$, the action it has already taken, and the bonus reinforces repetition. The fix is to
+start the values where an unexplored path would put them. A path that enters a fresh cell at every step collects $\beta$
+per step, so its discounted value is
+
+$$
+\sum_{t=0}^{\infty}\gamma^t\beta = \frac{\beta}{1 - \gamma}.
+$$
+
+Initialising every $Q(s, a)$ at $\beta/(1 - \gamma)$ makes untried actions exactly as attractive as a path of new cells.
+Tried actions fall below that value as their next states become familiar, so the agent goes elsewhere. A model-based
+learner avoids the trap differently: its planner assigns unvisited pairs their optimistic value directly, as in
+<NoteLink to="optimistic-exploration-in-markov-decision-processes">R-max and UCB-VI</NoteLink>.
+
+## Pseudo-counts and hashing
+
+In a large state space, such as the frames of a video game, almost every state is new, every count is 0 or 1, and the
+bonus is the same everywhere. Two methods restore a count that generalises.
+
+**Pseudo-counts.** Let $\rho_n(s)$ be the probability that a <NoteLink to="density-estimation">density model</NoteLink>
+trained on the first $n$ states assigns to $s$, and $\rho'_n(s)$ the probability after one more update on $s$. If the
+model behaved like an empirical frequency with a pseudo-count $\hat N(s)$ out of a pseudo-total $\hat n$, then
+$\rho_n(s) = \hat N/\hat n$ and $\rho'_n(s) = (\hat N + 1)/(\hat n + 1)$. Solving the two equations for $\hat N$:
+
+$$
+\hat N(s) = \frac{\rho_n(s)\,\paren{1 - \rho'_n(s)}}{\rho'_n(s) - \rho_n(s)}.
+$$
+
+A state the model already predicts well barely changes its probability after one more update, so the denominator is
+small and $\hat N$ is large. A novel state changes it a lot, so $\hat N$ is small. The bonus $\beta/\sqrt{\hat N}$ then
+behaves like a count bonus over similar frames <Cite id="bellemare2016" />. Bellemare and colleagues used a simple pixel
+density model; Ostrovski and colleagues replaced it with a neural one <Cite id="ostrovski2017" />.
+
+<Derivation title="Solving for the pseudo-count">
+From $\rho = \hat N/\hat n$, $\hat n = \hat N/\rho$. Substituting into $\rho' = (\hat N + 1)/(\hat n + 1)$ gives
+$\rho'(\hat N/\rho + 1) = \hat N + 1$, so $\hat N(\rho'/\rho - 1) = 1 - \rho'$. Multiplying by $\rho$ gives
+$\hat N(\rho' - \rho) = \rho(1 - \rho')$, which is the formula. It needs $\rho' > \rho$: a model that learns from the
+update must raise the probability of what it was just shown.
+</Derivation>
+
+**Hashing.** Map each state to a short binary code and count codes in a table.
+<NoteLink to="locality-sensitive-hashing">SimHash</NoteLink> takes the signs of $k$
+<NoteLink to="random-projections">random projections</NoteLink> of the state, so nearby states share a code and the
+count of a code acts as a count of a neighbourhood. With a suitable granularity this simple bonus reaches results close
+to more elaborate methods on continuous-control and Atari benchmarks <Cite id="tang2017" />.
 
 ## Prediction-error bonuses
 
+A different route measures novelty by how badly the agent predicts it. Train a model on the agent's experience and pay
+the agent its prediction error. Familiar inputs are predicted well and pay little.
+
+**The intrinsic curiosity module** (ICM) learns features $\phi(s)$ with an inverse model that predicts the action $a$
+from $\phi(s)$ and $\phi(s')$, and a forward model that predicts $\phi(s')$ from $\phi(s)$ and $a$. The bonus is the
+forward model's error, $\frac{\eta}{2}{\norm{\hat\phi(s') - \phi(s')}}^2$. Training the features through the inverse
+model keeps only what the agent's actions affect, so the bonus ignores parts of the screen the agent cannot influence
+<Cite id="pathak2017" />.
+
+**Random network distillation** (RND) fixes a randomly initialised target
+network $f$ and trains a predictor $\hat f$ to match it on visited states. The bonus of a state $s'$ is
+${\norm{\hat f(s') - f(s')}}^2$. The predictor learns the target where the agent has been, so the error is small there
+and large on states unlike any visited one. RND normalises observations and bonuses with running statistics, and learns
+separate value heads for the intrinsic and the extrinsic reward. With these, it was the first method to beat average
+human performance on Montezuma's Revenge without demonstrations <Cite id="burda2019" />.
+
+**The noisy-TV problem.** A prediction error has two sources: the agent has not learned the input yet, or the input is
+random. Only the first shrinks with experience. A forward model that predicts a television showing random static never
+stops being wrong, so a curious agent watches it for ever. Agents trained on pure curiosity do get stuck on random
+distractors in this way <Cite id="burda2019large" />. RND's target is a deterministic function of the current
+observation, so RND removes the error that comes from unpredictable transitions: a screen that flips between a few
+familiar images becomes predictable, and so does its count. A screen that shows a new random image at every step still
+fools RND and counts alike, because each image is a state never seen before.
+
 ## Worked example
+
+**Count bonuses.** With $\beta = 0.1$, a pair tried 4 times earns $0.1/\sqrt 4 = 0.05$, and one tried 100 times earns
+$0.01$. The bonus falls as $1/\sqrt N$, the rate of the standard error of a mean.
+
+**The zero-initialisation trap.** Take $\beta = 0.02$, $\gamma = 0.95$ and step size $\alpha = 0.5$. In state $s$ the
+agent takes action $a_1$ into a cell it has never entered, which pays the bonus $0.02/\sqrt 1 = 0.02$. With values
+starting at 0, the update is
+
+$$
+Q(s, a_1) \leftarrow 0 + 0.5\paren{0.02 + 0.95 \times 0 - 0} = 0.01,
+$$
+
+and the untried $a_2$ keeps $Q(s, a_2) = 0$, so the greedy choice repeats $a_1$. With values starting at
+$\beta/(1 - \gamma) = 0.4$, the same update gives
+
+$$
+Q(s, a_1) \leftarrow 0.4 + 0.5\paren{0.02 + 0.95 \times 0.4 - 0.4} = 0.4,
+$$
+
+because the target $0.02 + 0.38$ equals the starting value. The second entry into that cell pays
+$0.02/\sqrt 2 = 0.0141$, the target becomes $0.394$, and $Q(s, a_1)$ drops to $0.397$, below the untried $a_2$. The
+agent now tries $a_2$.
+
+**A pseudo-count.** A density model gives a frame probability $\rho = 0.01$; after one update on it, $\rho' = 0.0102$.
+Then $\hat N = 0.01 \times 0.9898/0.0002 = 49.5$, and $\hat n = \hat N/\rho \approx 4949$: the model treats the frame as
+seen about 50 times in about 4949 frames.
+
+**An RND error.** Let the states be $x \in \set{0, 1, 2, 3}$, the target $f(x) = \tanh(2x - 3)$, and the predictor a
+line fitted to the visited states 0 and 1. The target values are $-0.995$, $-0.762$, $0.762$ and $0.995$. The line
+through the first two predicts $-0.528$ at $x = 2$ and $-0.295$ at $x = 3$. The squared errors are 0 at the two visited
+states and 1.66 at each unvisited one, so the bonus sends the agent to $x = 2$ and $x = 3$.
+
+## On a grid with a distant goal
+
+<CountBonusGrid />
+
+At the defaults ($\beta = 0.02$, $\varepsilon = 0.1$, 150 episodes, 5 runs), $\varepsilon$-greedy Q-learning first
+reaches the goal after 79 episodes on average and almost never returns to it: the single reward it collects spreads back
+one step per visit. The bonus learner sweeps the grid, first reaches the goal after 10 episodes, and from about episode
+100 reaches it in every run. With $\beta = 0.1$ the bonus is worth more than the goal and the agent keeps touring the
+grid. With the optimistic start turned off, the bonus learner sees 78% of the cells and never finds the goal.
+
+## Practice
+
+Intrinsic rewards are the standard tool for sparse-reward deep <Gloss name="rl" />. Common choices and what they need:
+
+- **RND with an on-policy learner** such as <NoteLink to="proximal-policy-optimisation">PPO</NoteLink> is a common
+  baseline for hard-exploration games: one extra network, no density model, and two value heads <Cite id="burda2019" />.
+- **Episodic novelty.** A lifelong bonus fades once the whole environment is familiar. Never Give Up adds an episodic
+  bonus from a nearest-neighbour memory of the current episode's embeddings, which rewards revisiting every state within
+  each episode, and learns a family of policies with different bonus weights <Cite id="badia2020" />.
+- **Returning before exploring.** Bonus-driven agents can abandon a frontier and forget how to get back to it
+  (detachment), or fail to reach it again before exploring (derailment). Go-Explore stores promising states and returns
+  to them before exploring from them <Cite id="ecoffet2021" />.
+- **Scales and decay.** The bonus weight is tuned per task, normalised by a running standard deviation, and often
+  decayed or dropped at evaluation.
 
 ## Assumptions
 
+- **Novelty is useful.** The bonus assumes that unfamiliar states lead toward reward. In a task whose reward lies in a
+  familiar place reached by a precise sequence, novelty does not help.
+- **A meaningful similarity.** Pseudo-counts, hashes and prediction errors all decide which states count as the same. A
+  hash that separates states by irrelevant pixels makes everything novel; one that merges distinct situations hides
+  novelty.
+- **The task reward is eventually found.** The bonus only changes how the agent explores. If the bonus outweighs the
+  reward after it is found, the agent keeps exploring instead of exploiting.
+
 ## Pitfalls
+
+- **Bonuses change the objective.** An agent maximising $r + b$ is not maximising $r$. The bonus must fade or be removed
+  for the final policy.
+- **Non-stationary reward.** The bonus of a state changes every time it is visited, so the values chase a moving target.
+  Separate value heads and slow decay help.
+- **Stochastic distractions.** Prediction-error bonuses are drawn to inputs that are random rather than new: the
+  noisy-TV problem.
+- **Repetition with zero-initialised values.** In a table, a positive bonus with values starting at 0 makes tried
+  actions look better than untried ones, as in the worked example.

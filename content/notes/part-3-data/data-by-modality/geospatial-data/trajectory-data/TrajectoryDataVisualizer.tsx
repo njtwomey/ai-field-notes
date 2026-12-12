@@ -1,37 +1,33 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+
+type Mode = 'hmm_map_matching' | 'douglas_peucker' | 'stay_point_detection'
+
+const MODES: { value: Mode; label: string }[] = [
+  {
+    value: 'hmm_map_matching',
+    label: 'HMM Map Matching: Emission Noise vs Network Route Transition (Newson 2009)',
+  },
+  {
+    value: 'douglas_peucker',
+    label: 'Trajectory Simplification: Douglas-Peucker Epsilon vs Point Retention (Zheng 2015)',
+  },
+  {
+    value: 'stay_point_detection',
+    label: 'Stay-Point Discovery: Spatial Radius D_max vs Dwell Time T_min',
+  },
+]
 
 export function TrajectoryDataVisualizer() {
-  const state = useFigureState({
-    mode: choice<'hmm_map_matching' | 'douglas_peucker' | 'stay_point_detection'>(
-      [
-        {
-          value: 'hmm_map_matching',
-          label: 'HMM Map Matching: Emission Noise vs Network Route Transition (Newson 2009)',
-        },
-        {
-          value: 'douglas_peucker',
-          label: 'Trajectory Simplification: Douglas-Peucker Epsilon vs Point Retention (Zheng 2015)',
-        },
-        {
-          value: 'stay_point_detection',
-          label: 'Stay-Point Discovery: Spatial Radius D_max vs Dwell Time T_min',
-        },
-      ],
-      'hmm_map_matching',
-      { label: 'trajectory processing analysis' },
-    ),
-    param1: slider(5, 50, 20, {
-      step: 5,
-      label: 'GPS measurement noise sigma_z (m) / tolerance epsilon (m) / radius D_max (m)',
-    }),
-    param2: slider(10, 100, 40, {
-      step: 10,
-      label: 'network discrepancy scale beta (m) / path length / min duration T_min (min)',
-    }),
+  const { values, set } = useParams({
+    mode: 'hmm_map_matching' as Mode,
+    param1: 20,
+    param2: 40,
   })
 
-  const { mode, param1, param2 } = state
+  const { mode, param1, param2 } = values
 
   const results = useMemo(() => {
     if (mode === 'hmm_map_matching') {
@@ -129,53 +125,91 @@ export function TrajectoryDataVisualizer() {
     }
   }, [mode, param1, param2])
 
-  const axisX = useAxis({ label: results.axisXLabel, range: results.xRange })
-  const axisY = useAxis({ label: results.axisYLabel, range: results.yRange })
+  const t = useTokens()
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name:
+                mode === 'hmm_map_matching'
+                  ? 'HMM Emission Probability p(z|r) (%)'
+                  : mode === 'douglas_peucker'
+                    ? 'Retained Trajectory Points (%)'
+                    : 'Stay-Point Discovery Confidence (%)',
+              x: results.x,
+              y: results.y1,
+              colour: t.tab0,
+              width: 2.5,
+            },
+            {
+              name:
+                mode === 'hmm_map_matching'
+                  ? 'HMM Route Transition Probability p(r_k|r_j) (%)'
+                  : mode === 'douglas_peucker'
+                    ? 'Maximum Perpendicular Distance Error Bound (m)'
+                    : 'Observed Spatial Wandering Envelope (m)',
+              x: results.x,
+              y: results.y2,
+              colour: t.tab1,
+              width: 2.0,
+              dash: 'dashed',
+            },
+          ]),
+          points([{ name: 'Evaluated Regimes', x: results.x, y: results.y1, colour: t.tab0, size: 7 }]),
+        ],
+        {
+          figure: fig,
+          title: 'Trajectory Transformation Dynamics and Algorithmic Responses',
+          x: { label: results.axisXLabel, limits: results.xRange },
+          y: { label: results.axisYLabel, limits: results.yRange },
+        },
+      ),
+    [results, mode, t],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Trajectory Data: HMM Map Matching, Douglas-Peucker Simplification, and Stay-Point Discovery"
-      state={state}
-      hoverReadout={false}
-      readouts={
+      controls={
         <>
-          <Readout label="Pipeline Setting" value={results.stat1} />
-          <Readout label="Primary Metric" value={results.stat2} />
-          <Readout label="Performance / Scale" value={results.stat3} />
-          <Readout label="Kinematic Insight" value={results.insight} />
+          <Select
+            label="trajectory processing analysis"
+            value={mode}
+            options={MODES}
+            onChange={(v) => set({ mode: v })}
+          />
+          <NumberField
+            label="GPS measurement noise sigma_z (m) / tolerance epsilon (m) / radius D_max (m)"
+            value={param1}
+            onChange={(v) => set({ param1: v })}
+            min={5}
+            max={50}
+            step={5}
+            integer
+          />
+          <NumberField
+            label="network discrepancy scale beta (m) / path length / min duration T_min (min)"
+            value={param2}
+            onChange={(v) => set({ param2: v })}
+            min={10}
+            max={100}
+            step={10}
+            integer
+          />
         </>
       }
+      readouts={[
+        { label: 'Pipeline Setting', value: results.stat1 },
+        { label: 'Primary Metric', value: results.stat2 },
+        { label: 'Performance / Scale', value: results.stat3 },
+        { label: 'Kinematic Insight', value: results.insight },
+      ]}
     >
-      <Plot x={axisX} y={axisY} title="Trajectory Transformation Dynamics and Algorithmic Responses">
-        <Curve
-          name={
-            mode === 'hmm_map_matching'
-              ? 'HMM Emission Probability p(z|r) (%)'
-              : mode === 'douglas_peucker'
-                ? 'Retained Trajectory Points (%)'
-                : 'Stay-Point Discovery Confidence (%)'
-          }
-          x={results.x}
-          y={results.y1}
-          slot={0}
-          width={2.5}
-        />
-        <Curve
-          name={
-            mode === 'hmm_map_matching'
-              ? 'HMM Route Transition Probability p(r_k|r_j) (%)'
-              : mode === 'douglas_peucker'
-                ? 'Maximum Perpendicular Distance Error Bound (m)'
-                : 'Observed Spatial Wandering Envelope (m)'
-          }
-          x={results.x}
-          y={results.y2}
-          slot={1}
-          dashed
-          width={2.0}
-        />
-        <Points name="Evaluated Regimes" x={results.x} y={results.y1} slot={0} size={7} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

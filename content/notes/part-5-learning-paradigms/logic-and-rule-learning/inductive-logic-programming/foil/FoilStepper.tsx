@@ -1,24 +1,11 @@
-import { useMemo, useState } from 'react'
-import { trace } from 'aifn-compute/foundation/trace'
-import { foilProblem, foilSteps, type FoilState } from 'aifn-compute/logic/induction'
-import {
-  choice,
-  cn,
-  Diagram,
-  Figure,
-  Player,
-  Readout,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-  toggle,
-  useFigureState,
-  type DiagramEdge,
-} from 'aifn-render'
+import { useEffect, useMemo } from 'react'
+import { FigureFrame, Player, Select, Toggle, usePlayback, useParams } from 'omai-render/react'
+import { Diagram } from '@/components/diagram/Diagram'
+import type { DiagramEdge } from '@/components/diagram/types'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { cn } from '@/lib/utils'
 import { FAMILY_TEXT, familyDiagram } from '../_shared/family'
+import { foilProblem, foilSteps, type FoilState } from '../_shared/foil'
 
 const TASKS = {
   grandparent: 'grandparent(ann, dee). grandparent(ann, eve). grandparent(ann, fay). grandparent(bob, gus).',
@@ -28,10 +15,8 @@ const TASKS = {
     'ancestor(ann, dee). ancestor(ann, eve). ancestor(ann, fay). ancestor(bob, gus). ancestor(ann, gus).',
 } as const
 
-const schema = {
-  task: choice(['grandparent', 'daughter', 'ancestor'] as const, 'grandparent', { label: 'target relation' }),
-  recursion: toggle(true, { label: 'allow the target in bodies' }),
-}
+type TaskName = keyof typeof TASKS
+const TASK_NAMES: TaskName[] = ['grandparent', 'daughter', 'ancestor']
 
 const fmt = (g: number) => (Number.isFinite(g) ? g.toFixed(2) : '−∞')
 
@@ -53,19 +38,20 @@ function explain(s: FoilState): string {
 
 /** FOIL learning a family relation: the candidate literals of each step with their gains, and the clause grown. */
 export function FoilStepper() {
-  const state = useFigureState(schema)
-  const key = `${state.task}-${state.recursion}`
-  const [pos, setPos] = useState({ key, step: 0 })
+  const { values: state, set } = useParams({ task: 'grandparent' as TaskName, recursion: true as boolean })
 
   const run = useMemo(() => {
     const problem = foilProblem(FAMILY_TEXT, TASKS[state.task])
-    const states = trace(foilSteps(problem, { recursion: state.recursion }), undefined, 40, { keep: 'all' })
-      .steps as FoilState[]
-    const end = states.findIndex((s) => s.terminated)
-    return { problem, states: end >= 0 ? states.slice(0, end + 1) : states }
+    return { problem, states: foilSteps(problem, { recursion: state.recursion }, 40) }
   }, [state.task, state.recursion])
   const last = run.states.length - 1
-  const t = pos.key === key ? Math.min(pos.step, last) : 0
+  const playback = usePlayback(run.states.length, { fps: 60 })
+  const { pause, seek } = playback
+  useEffect(() => {
+    pause()
+    seek(0)
+  }, [run, pause, seek])
+  const t = Math.min(playback.frame, last)
   const s = run.states[t]
   // The candidates scored at this step (empty at the start and when a clause is committed).
   const scored = s.candidates
@@ -87,7 +73,7 @@ export function FoilStepper() {
         arrow: 'end' as const,
         tone: 2,
         dashed: !covP.has(i),
-        highlight: covP.has(i),
+        // Faded once an earlier clause covers the example.
         state: uncovered.has(i) ? undefined : ('idle' as const),
       })),
       // At most 12 covered negatives are drawn, so the tree stays readable at the first steps.
@@ -105,36 +91,38 @@ export function FoilStepper() {
   }, [run, s])
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
+      exportFormats={[]}
       title="FOIL growing clauses literal by literal"
-      state={state}
-      defaultSize="L"
-      hoverReadout={false}
+      playback={playback}
       controls={
-        <Player
-          label="step"
-          value={t}
-          onChange={(k) => setPos({ key, step: k })}
-          count={run.states.length}
-          format={(k) => `${k} of ${last}`}
-        />
-      }
-      equation={
-        <div className="grid gap-2 text-left text-sm">
-          <div className="font-mono">{s.currentText}</div>
-          <div className="font-prose text-[15px] leading-snug">{explain(s)}</div>
-        </div>
-      }
-      readouts={
         <>
-          <Readout label="learnt clauses" value={s.clauses.map((c) => c.text).join('  ') || 'none yet'} />
-          <Readout label="positives left" value={`${s.uncovered.length} of ${run.problem.positives.length}`} />
-          <Readout label="closed-world negatives" value={run.problem.negatives.length} />
+          <Select
+            label="target relation"
+            value={state.task}
+            options={TASK_NAMES.map((k) => ({ value: k, label: k }))}
+            onChange={(v) => set({ task: v })}
+          />
+          <Toggle label="allow the target in bodies" value={state.recursion} onChange={(v) => set({ recursion: v })} />
+          <div className="w-full">
+            <Player controller={playback} stamp={(k) => `step ${Math.min(k, last)} of ${last}`} />
+          </div>
         </>
       }
+      readouts={[
+        { label: 'learnt clauses', value: s.clauses.map((c) => c.text).join('  ') || 'none yet' },
+        { label: 'positives left', value: `${s.uncovered.length} of ${run.problem.positives.length}` },
+        { label: 'closed-world negatives', value: run.problem.negatives.length },
+      ]}
       caption="Background knowledge: the family's parent facts (arrows) and female facts (shaded). Negatives are every pair of people that is not a positive (closed world). Step through the search. At each step FOIL scores every literal that uses at least one variable of the clause; the table lists the best eight with the positive tuples p and negative tuples n after the literal, the positive tuples t it extends, and the gain, and the chosen literal is bold. In the tree, curves in the third colour are positive examples (solid when covered by the clause being grown, faded once an earlier clause covers them), and curves in the second colour are negatives the clause still covers (at most 12 drawn)."
     >
-      <div className="grid h-full gap-3 md:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
+      <div className="mb-3 grid gap-2 text-left text-sm">
+        <div className="font-mono">{s.currentText}</div>
+        <div className="font-prose text-[15px] leading-snug">{explain(s)}</div>
+      </div>
+      <div className="grid gap-3 md:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
         <div className="min-h-56">
           <Diagram spec={spec} ariaLabel="Family tree with the examples covered by the clause being grown" />
         </div>
@@ -174,6 +162,6 @@ export function FoilStepper() {
           )}
         </div>
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

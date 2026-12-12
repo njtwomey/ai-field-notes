@@ -1,5 +1,7 @@
-import { Diagram, Figure, MathText } from 'aifn-render'
-import type { DiagramEdge, DiagramNode, DiagramSpec } from 'aifn-render'
+import { FigureFrame } from 'omai-render/react'
+import { Diagram } from '@/components/diagram/Diagram'
+import { MathText } from '@/components/content/MathText'
+import type { DiagramEdge, DiagramNode, DiagramSpec } from '@/components/diagram/types'
 
 type Column = { id: string; title: string; models: string[]; tone: number }
 
@@ -55,13 +57,16 @@ const spec: DiagramSpec = { nodes, edges }
 
 export function FamilyMap() {
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
+      exportFormats={[]}
       title="The topic model family"
       caption={
         <MathText text="LDA adds Dirichlet priors to pLSA. Each extension below it changes one assumption of LDA, grouped by what it changes: when a document was written, who or what produced it, how topics co-occur, how many topics there are and how they are arranged, how long documents are, and how the posterior is computed." />
       }
     >
       <Diagram spec={spec} ariaLabel="LDA and the families of models that extend it" />
-    </Figure>
+    </FigureFrame>
   )
 }

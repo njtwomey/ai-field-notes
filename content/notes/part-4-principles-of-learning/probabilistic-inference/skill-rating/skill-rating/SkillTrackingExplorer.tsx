@@ -1,41 +1,50 @@
-import { useMemo, useState } from 'react'
-import { focalPlayerStream, type SkillPath } from 'aifn-methods/data/synthetic'
+import { useCallback, useMemo, useState } from 'react'
+import { band, cartesian, lines, points, type Band, type Curve } from 'omai-render/charts'
+import { extentOf, niceRange, padRange, type Figure, type Range } from 'omai-render/figure'
+import {
+  ControlPanel,
+  DraggablePoints,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  Select,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { useHeldRange } from '../../_shared/figure'
+import { ReadoutGroups } from '../_shared/ReadoutGroups'
 import {
   THURSTONE_BETA,
+  focalPlayerStream,
   rateStream,
+  trackingMetrics,
   trueSkillThroughTime,
   type RaterSpec,
   type RatingTrace,
-} from 'aifn-methods/inference/rating-models'
-import { trackingMetrics, type TrackingMetrics } from 'aifn-compute/inference/filtering'
-import { stream } from 'aifn-compute/foundation/random'
-import {
-  Area,
-  ControlRow,
-  Curve,
-  Figure,
-  Handle,
-  Plot,
-  Plots,
-  Readout,
-  Select,
-  Slider,
-  formatNumber,
-  useAxis,
-} from 'aifn-render'
+  type SkillPath,
+  type TrackingMetrics,
+} from '../_shared/ratingStreams'
 
 const fmt = (v: number, digits = 3) => (Number.isFinite(v) ? formatNumber(Number(v.toPrecision(digits))) : '—')
 
-const PATH_OPTIONS = [
+type PathKind = 'step' | 'drift' | 'random-walk' | 'constant'
+const PATH_OPTIONS: { value: PathKind; label: string }[] = [
   { value: 'step', label: 'abrupt step jump' },
   { value: 'drift', label: 'continuous linear drift' },
   { value: 'random-walk', label: 'Brownian random walk' },
   { value: 'constant', label: 'constant latent skill' },
 ]
 
-const OPPONENT_OPTIONS = [
+type Opponents = 'close' | 'field'
+const OPPONENT_OPTIONS: { value: Opponents; label: string }[] = [
   { value: 'close', label: 'matched opponents (close in skill)' },
   { value: 'field', label: 'fixed pool of opponents (~1500)' },
+]
+
+type Smoother = 'yes' | 'no'
+const SMOOTHER_OPTIONS: { value: Smoother; label: string }[] = [
+  { value: 'yes', label: 'Include TrueSkill Through Time' },
+  { value: 'no', label: 'Online raters only' },
 ]
 
 const NAMES = ['Elo', 'Glicko', 'Glicko-2', 'TrueSkill', 'TrueSkill Through Time'] as const
@@ -48,14 +57,15 @@ type Run = {
 }
 
 export function SkillTrackingExplorer() {
-  const [path, setPath] = useState<'step' | 'drift' | 'random-walk' | 'constant'>('step')
+  const tk = useTokens()
+  const [path, setPath] = useState<PathKind>('step')
   const [games, setGames] = useState(300)
   const [changeAt, setChangeAt] = useState(150)
   const [stepSize, setStepSize] = useState(200)
   const [driftRate, setDriftRate] = useState(2)
   const [walkSd, setWalkSd] = useState(10)
   const [pauseDays, setPauseDays] = useState(0)
-  const [opponents, setOpponents] = useState<'close' | 'field'>('close')
+  const [opponents, setOpponents] = useState<Opponents>('close')
   const [kElo, setKElo] = useState(32)
   const [cDrift, setCDrift] = useState(15)
   const [tau2, setTau2] = useState(0.5)
@@ -74,7 +84,7 @@ export function SkillTrackingExplorer() {
 
   const sim = useMemo(() => {
     const seed = 2
-    const f = focalPlayerStream(stream(`tracking/${seed}`), {
+    const f = focalPlayerStream(seed, {
       games,
       start,
       path: skillPathSpec,
@@ -106,10 +116,7 @@ export function SkillTrackingExplorer() {
         name: NAMES[i],
         mean,
         sd,
-        metrics: trackingMetrics(mean, f.truth, sd, {
-          change: path === 'step' ? change : undefined,
-          burnIn,
-        }),
+        metrics: trackingMetrics(mean, f.truth, sd, { change: path === 'step' ? change : undefined, burnIn }),
       }
     })
 
@@ -117,66 +124,125 @@ export function SkillTrackingExplorer() {
   }, [games, path, change, skillPathSpec, opponents, pauseDays, kElo, cDrift, tau2, tauTs, smoother])
 
   const { truth, runs } = sim
-  const xs = useMemo(() => Float64Array.from({ length: truth.length }, (_, g) => g + 1), [truth])
+  const xs = useMemo(() => Array.from({ length: truth.length }, (_, g) => g + 1), [truth])
+  const slots = useMemo(() => [tk.tab0, tk.tab1, tk.tab2, tk.tab3, tk.tab4], [tk])
 
   const lo = Math.min(start, start + (path === 'step' ? stepSize : 0)) - 400
   const hi = Math.max(start, start + (path === 'step' ? stepSize : 0)) + 400
+  const fit: Range = niceRange(
+    padRange(extentOf([lo, hi, ...truth, ...runs.flatMap((r) => Array.from(r.mean))]) ?? [lo, hi], 0.02),
+  )
+  const ratingRange = useHeldRange(fit, `${path}/${games}/${stepSize}`)
 
-  const gameAxis = useAxis({ label: 'games played', range: [0, games], key: games })
-  const ratingAxis = useAxis({
-    label: 'rating (Elo scale)',
-    hold: 'union',
-    range: [lo, hi],
-    key: `${path}/${games}/${stepSize}`,
-  })
-  const errorAxis = useAxis({ label: 'estimate − true skill (error)', range: [-400, 400] })
+  const errors = useMemo(() => runs.map((r) => Array.from(r.mean, (v, g) => v - truth[g])), [runs, truth])
 
-  const errors = useMemo(() => runs.map((r) => Float64Array.from(r.mean, (v, g) => v - truth[g])), [runs, truth])
+  const buildRatings = useCallback(
+    (fig: Figure) => {
+      const bands: Band[] = runs.flatMap((r, i) =>
+        r.sd
+          ? [
+              {
+                name: `${r.name} ± 2 SD`,
+                x: xs,
+                lower: Array.from(r.mean, (v, g) => v - 2 * r.sd![g]),
+                upper: Array.from(r.mean, (v, g) => v + 2 * r.sd![g]),
+                colour: slots[i],
+                opacity: 0.08,
+              },
+            ]
+          : [],
+      )
+      const curves: Curve[] = [
+        ...runs.map((r, i): Curve => ({ name: r.name, x: xs, y: r.mean, colour: slots[i] })),
+        { name: 'true latent skill', x: xs, y: truth, colour: tk.fg, width: 2 },
+      ]
+      return cartesian(
+        [
+          ...(bands.length ? [band(bands)] : []),
+          lines(curves),
+          ...(path === 'step'
+            ? [
+                points([
+                  {
+                    x: [change + 1],
+                    y: [start + stepSize],
+                    labels: [`jump at #${change + 1}, ${stepSize > 0 ? '+' : ''}${stepSize}`],
+                    symbol: 'none',
+                    labelOffset: [8, -12] as const,
+                    labelColour: tk.fg,
+                  },
+                ]),
+              ]
+            : []),
+        ],
+        {
+          figure: fig,
+          title: 'skill estimates over true trajectory',
+          x: { label: 'games played', limits: [0, games] },
+          y: { label: 'rating (Elo scale)', limits: ratingRange },
+        },
+      )
+    },
+    [runs, xs, slots, truth, tk, path, change, stepSize, games, ratingRange],
+  )
+
+  const buildErrors = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'zero error', x: [0, games], y: [0, 0], colour: tk.muted, dash: 'dashed', width: 1 },
+            ...errors.map((e, i): Curve => ({ name: runs[i].name, x: xs, y: e, colour: slots[i], width: 1 })),
+          ]),
+        ],
+        {
+          figure: fig,
+          title: 'estimation error (estimate − true skill)',
+          x: { label: 'games played', limits: [0, games] },
+          y: { label: 'estimate − true skill (error)', limits: [-400, 400] },
+        },
+      ),
+    [errors, runs, xs, slots, games, tk],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Tracking non-stationary skill: Elo, Glicko, TrueSkill, and smoothing"
       purpose="Compares how online rating algorithms adapt when a competitor's true skill changes over time, contrasting causal online filters (which inevitably lag behind abrupt shifts) with acausal smoothers (which incorporate subsequent match evidence)."
       controls={
-        <>
-          <ControlRow label="Skill trajectory dynamics">
-            <Select
-              label="Skill evolution"
-              value={path}
-              onChange={(v) => setPath(v as 'step' | 'drift' | 'random-walk' | 'constant')}
-              options={PATH_OPTIONS}
-            />
-            <Select
-              label="Matchmaking"
-              value={opponents}
-              onChange={(v) => setOpponents(v as 'close' | 'field')}
-              options={OPPONENT_OPTIONS}
-            />
-            <Slider label="Total games" value={games} onChange={setGames} min={100} max={500} step={50} />
-          </ControlRow>
-          <ControlRow label="Change parameters">
+        <div className="flex w-full flex-col gap-3">
+          <ControlPanel title="Skill trajectory dynamics" columns={3} collapsible={false}>
+            <Select label="Skill evolution" value={path} onChange={setPath} options={PATH_OPTIONS} />
+            <Select label="Matchmaking" value={opponents} onChange={setOpponents} options={OPPONENT_OPTIONS} />
+            <NumberField label="Total games" value={games} onChange={setGames} min={100} max={500} step={50} integer />
+          </ControlPanel>
+          <ControlPanel title="Change parameters" columns={3} collapsible={false}>
             {(path === 'step' || path === 'drift') && (
-              <Slider
+              <NumberField
                 label="Change point (game)"
                 value={changeAt}
                 onChange={setChangeAt}
                 min={20}
                 max={games - 20}
                 step={10}
+                integer
               />
             )}
             {path === 'step' && (
-              <Slider
+              <NumberField
                 label="Step size (points)"
                 value={stepSize}
                 onChange={setStepSize}
                 min={-400}
                 max={400}
                 step={20}
+                integer
               />
             )}
             {path === 'drift' && (
-              <Slider
+              <NumberField
                 label="Drift rate (points/game)"
                 value={driftRate}
                 onChange={setDriftRate}
@@ -186,90 +252,105 @@ export function SkillTrackingExplorer() {
               />
             )}
             {path === 'random-walk' && (
-              <Slider label="Walk innovation SD" value={walkSd} onChange={setWalkSd} min={2} max={25} step={1} />
+              <NumberField
+                label="Walk innovation SD"
+                value={walkSd}
+                onChange={setWalkSd}
+                min={2}
+                max={25}
+                step={1}
+                integer
+              />
             )}
             {(path === 'step' || path === 'drift') && (
-              <Slider
+              <NumberField
                 label="Inactivity break before jump (days)"
                 value={pauseDays}
                 onChange={setPauseDays}
                 min={0}
                 max={180}
                 step={15}
+                integer
               />
             )}
-          </ControlRow>
-          <ControlRow label="Algorithm tuning">
+          </ControlPanel>
+          <ControlPanel title="Algorithm tuning" columns={3} collapsible={false}>
             <Select
               label="Retrospective smoother"
               value={smoother ? 'yes' : 'no'}
               onChange={(v) => setSmoother(v === 'yes')}
-              options={[
-                { value: 'yes', label: 'Include TrueSkill Through Time' },
-                { value: 'no', label: 'Online raters only' },
-              ]}
+              options={SMOOTHER_OPTIONS}
             />
-            <Slider label="Elo K-factor" value={kElo} onChange={setKElo} min={8} max={64} step={4} />
-            <Slider label="Glicko drift c/day" value={cDrift} onChange={setCDrift} min={0} max={30} step={2} />
-            <Slider label="Glicko-2 volatility τ" value={tau2} onChange={setTau2} min={0.2} max={1.2} step={0.1} />
-            <Slider label="TrueSkill dynamics τ/day" value={tauTs} onChange={setTauTs} min={5} max={40} step={5} />
-          </ControlRow>
-        </>
+            <NumberField label="Elo K-factor" value={kElo} onChange={setKElo} min={8} max={64} step={4} integer />
+            <NumberField
+              label="Glicko drift c/day"
+              value={cDrift}
+              onChange={setCDrift}
+              min={0}
+              max={30}
+              step={2}
+              integer
+            />
+            <NumberField label="Glicko-2 volatility τ" value={tau2} onChange={setTau2} min={0.2} max={1.2} step={0.1} />
+            <NumberField
+              label="TrueSkill dynamics τ/day"
+              value={tauTs}
+              onChange={setTauTs}
+              min={5}
+              max={40}
+              step={5}
+              integer
+            />
+          </ControlPanel>
+        </div>
       }
-      readouts={Object.fromEntries(
-        runs.map((r) => [
-          r.name,
-          <>
-            {path === 'step' && <Readout label="lag (games to 90%)" value={fmt(r.metrics.lag)} />}
-            {path === 'step' && <Readout label="overshoot" value={fmt(r.metrics.overshoot)} />}
-            {path === 'step' && <Readout label="noise once settled" value={fmt(r.metrics.noise)} />}
-            <Readout label={path === 'step' ? 'RMSE before' : 'RMSE'} value={fmt(r.metrics.rmseBefore)} />
-            {path === 'step' && <Readout label="RMSE after" value={fmt(r.metrics.rmseAfter)} />}
-            <Readout label="±2 SD coverage" value={r.sd ? `${fmt(100 * r.metrics.coverage)}%` : 'point estimate'} />
-          </>,
-        ]),
-      )}
       caption="Tracking non-stationary skill under noisy Bradley–Terry outcomes. Left: true latent skill path (heavy black curve) alongside Elo, Glicko-1, Glicko-2, TrueSkill, and TrueSkill Through Time (with shaded ±2 SD credible intervals where tracked). Right: tracking errors (estimate − true skill). When skill jumps abruptly, online filters lag because they must accumulate evidence game by game; a large learning rate (K, c, or τ) catches up rapidly but amplifies steady-state variance. If an inactivity break precedes the jump, Bayesian models (Glicko and TrueSkill) widen their uncertainty during the lull, enabling a swift initial update upon resumption, whereas Elo maintains a rigid constant K. TrueSkill Through Time uses full retrospective expectation propagation to smooth past the jump symmetrically without lag."
     >
-      <Plots cols={2}>
-        <Plot x={gameAxis} y={ratingAxis} title="skill estimates over true trajectory">
-          {runs.map((r, i) =>
-            r.sd ? (
-              <Area
-                key={`band${i}`}
-                name={`${r.name} ± 2 SD`}
-                slot={i}
-                x={xs}
-                y={Float64Array.from(r.mean, (v, g) => v + 2 * r.sd![g])}
-                base={Float64Array.from(r.mean, (v, g) => v - 2 * r.sd![g])}
-                opacity={0.08}
-                line={false}
+      <div className="grid gap-4 md:grid-cols-2">
+        <ResponsiveChart
+          className="min-w-0"
+          aspect={360 / 280}
+          build={buildRatings}
+          overlay={
+            path === 'step' ? (
+              <DraggablePoints
+                points={[[change + 1, start + stepSize]]}
+                labels={[`jump at #${change + 1}`]}
+                colour={tk.fg}
+                onChange={(p) => {
+                  const q = p[0]
+                  if (!q) return
+                  setChangeAt(Math.max(20, Math.min(games - 20, Math.round(q[0] - 1))))
+                  setStepSize(Math.max(-400, Math.min(400, Math.round((q[1] - start) / 20) * 20)))
+                }}
               />
-            ) : null,
-          )}
-          {runs.map((r, i) => (
-            <Curve key={i} name={r.name} slot={i} x={xs} y={r.mean} />
-          ))}
-          <Curve name="true latent skill" x={xs} y={truth} emphasis />
-          {path === 'step' && (
-            <Handle
-              kind="point"
-              at={[change + 1, start + stepSize]}
-              onDrag={([x, y]) => {
-                setChangeAt(Math.max(20, Math.min(games - 20, Math.round(x - 1))))
-                setStepSize(Math.max(-400, Math.min(400, Math.round((y - start) / 20) * 20)))
-              }}
-              label={`jump at #${change + 1}, ${stepSize > 0 ? '+' : ''}${stepSize}`}
-            />
-          )}
-        </Plot>
-        <Plot x={gameAxis} y={errorAxis} title="estimation error (estimate − true skill)">
-          <Curve name="zero error" x={[0, games]} y={[0, 0]} muted dashed thin />
-          {errors.map((e, i) => (
-            <Curve key={i} name={runs[i].name} slot={i} x={xs} y={e} thin />
-          ))}
-        </Plot>
-      </Plots>
-    </Figure>
+            ) : undefined
+          }
+        />
+        <ResponsiveChart className="min-w-0" aspect={360 / 280} build={buildErrors} />
+      </div>
+      <div className="mt-3">
+        <ReadoutGroups
+          groups={runs.map((r) => ({
+            title: r.name,
+            items: [
+              ...(path === 'step'
+                ? [
+                    { label: 'lag (games to 90%)', value: fmt(r.metrics.lag) },
+                    { label: 'overshoot', value: fmt(r.metrics.overshoot) },
+                    { label: 'noise once settled', value: fmt(r.metrics.noise) },
+                  ]
+                : []),
+              { label: path === 'step' ? 'RMSE before' : 'RMSE', value: fmt(r.metrics.rmseBefore) },
+              ...(path === 'step' ? [{ label: 'RMSE after', value: fmt(r.metrics.rmseAfter) }] : []),
+              {
+                label: '±2 SD coverage',
+                value: r.sd ? `${fmt(100 * r.metrics.coverage)}%` : 'point estimate',
+              },
+            ],
+          }))}
+        />
+      </div>
+    </FigureFrame>
   )
 }

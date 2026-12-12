@@ -5,11 +5,13 @@ summary: 'Few-shot classifiers are evaluated on episodes of $N$ unseen classes w
 tags: [transfer-learning, meta-learning, few-shot-learning, evaluation, worked-example]
 aliases: [few-shot benchmarks, miniImageNet, Omniglot, Meta-Dataset, cross-domain few-shot learning, episodic evaluation]
 requires: [meta-learning]
-related: [metric-based-few-shot-learning, transfer-learning-and-fine-tuning, confidence-intervals, test-time-adaptation]
+related: [metric-based-few-shot-learning, comparing-few-shot-learning-methods, transfer-learning-and-fine-tuning, confidence-intervals, test-time-adaptation, standard-error]
 references: [lake2015, vinyals2016, ravi2017, triantafillou2020, guo2020cdfsl, chen2019closer, tian2020rethinking, dhillon2020, nichol2018reptile]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-11
 ---
+
+import { EpisodeIntervals } from './EpisodeIntervals'
 
 <Definition>
 **Few-shot evaluation** measures how well a method learns classes it has not seen. The classes of a dataset are split
@@ -31,11 +33,12 @@ more, with a 95% confidence interval <Cite id="vinyals2016" /> <Cite id="ravi201
   }}
 />
 
-Omniglot was introduced as a test of human-like concept learning <Cite id="lake2015" />; miniImageNet by Vinyals et al.
-<Cite id="vinyals2016" />, with the class split of Ravi and Larochelle now standard <Cite id="ravi2017" />. Meta-Dataset
-varies the number of classes and examples per episode and draws them from ten sources, so a method cannot tune to one
-configuration <Cite id="triantafillou2020" />. The cross-domain benchmark of Guo et al. measures what happens when the
-new classes come from a different kind of image <Cite id="guo2020cdfsl" />.
+Omniglot was introduced as a test of human-like concept
+learning <Cite id="lake2015" />; miniImageNet by Vinyals et al. <Cite id="vinyals2016" />, with the class
+split of Ravi and Larochelle now standard <Cite id="ravi2017" />. Meta-Dataset varies the number of classes and examples
+per episode and draws them from ten sources, so a method cannot tune to one configuration
+<Cite id="triantafillou2020" />. The cross-domain benchmark of Guo et al. measures what happens when the new classes
+come from a different kind of image <Cite id="guo2020cdfsl" />.
 
 ## Reporting uncertainty
 
@@ -58,6 +61,44 @@ and $60.8 \pm 0.6$ are not distinguished by these intervals. Evaluating both met
 the interval of the per-episode difference is more sensitive, because the difficulty of an episode affects both
 methods alike.
 
+### Comparing two methods on the same episodes
+
+Let $a_e$ and $b_e$ be the accuracies of two methods on episode $e$, with per-episode standard deviations $s_a$ and
+$s_b$ and correlation $\rho$ across episodes. The per-episode difference $d_e = a_e - b_e$ has variance
+$$
+s_d^2 = s_a^2 + s_b^2 - 2 \rho \, s_a s_b ,
+$$
+and the paired interval for the mean difference is $\bar d \pm 1.96 \, s_d / \sqrt{E}$. Comparing two separate
+intervals ignores the last term, which is the same as assuming $\rho = 0$. With $s_a = s_b = s$ the paired standard
+error is $\sqrt{1 - \rho}$ times the unpaired one. Few-shot episodes vary mostly in how hard their classes and support
+examples are, which affects every method, so $\rho$ is large and pairing narrows the interval several times.
+
+### Where the episode variance comes from
+
+An episode's accuracy varies for two reasons. Its $NQ$ query examples, $Q$ per class, are a finite sample, which gives
+binomial noise of standard deviation $\sqrt{p(1 - p)/(NQ)}$ around the episode's true accuracy $p$. The episodes also
+differ in which classes and which support examples they draw, and that variation does not shrink with $Q$. At $p = 0.82$
+with $N = 5$ and $Q = 15$, the binomial part is $\sqrt{0.82 \times 0.18 / 75} = 4.4$ points. If the total is $10$
+points, the between-episode part is $\sqrt{10^2 - 4.4^2} = 9.0$ points, so more queries per episode barely narrow the
+interval and more episodes are the remedy.
+
+With few episodes the $1.96$ should be the $97.5$th percentile of a Student $t$ distribution with $E - 1$ degrees of
+freedom: $2.26$ for $E = 10$, $1.98$ for $E = 100$ and $1.96$ for $E = 600$.
+
+### Simulation
+
+The figure scores two learners on the same 5-way episodes of held-out synthetic classes: nearest class mean in an
+embedding pretrained by ordinary classification of the 64 training classes, and in an embedding trained as a
+<NoteLink to="metric-based-few-shot-learning">prototypical network</NoteLink> (the setting of
+<NoteLink to="comparing-few-shot-learning-methods" />). At $K = 5$ shots, $Q = 15$ queries per class and $E = 600$
+episodes, the pretrained embedding scores $82.0 \pm 0.8$ and the prototypical network $81.5 \pm 0.8$. The two intervals
+overlap. The per-episode standard deviations are $10.0$ points each, the differences have standard deviation $3.9$
+points, and so $\rho = 0.92$. The paired interval of the difference is $0.50 \pm 0.31$ points, which excludes zero,
+while the unpaired half-width is $1.13$ points. Tripling the queries to $Q = 50$ lowers the per-episode standard
+deviation only from $10.0$ to $9.6$ points.
+
+<EpisodeIntervals />
+
 ## Baselines that must be reported
 
 Several studies found that elaborate meta-learning was matched by simple transfer.
@@ -68,12 +109,13 @@ Several studies found that elaborate meta-learning was matched by simple transfe
   compared favourably with meta-learning methods <Cite id="chen2019closer" />.
 - **Pretrain and use <NoteLink to="logistic-regression">logistic regression</NoteLink>.** Tian et al. found that a
   representation learnt by supervised or self-supervised training on the meta-training set, followed by logistic
-  regression on the support set, outperformed the meta-learning methods of the time <Cite id="tian2020rethinking" />.
+  regression on the support set, outperformed the <NoteLink to="meta-learning">meta-learning</NoteLink> methods of the
+  time <Cite id="tian2020rethinking" />.
 - **Fine-tune.** Dhillon et al. showed that fine-tuning a network trained with cross-entropy is a strong baseline, and
   that fine-tuning transductively, using the unlabelled query examples as well, beat the published results on four
   benchmarks with one set of hyperparameters <Cite id="dhillon2020" />.
-- **Under domain shift.** On the cross-domain benchmark, all meta-learning methods tested underperformed simple
-  fine-tuning, by $12.8$ points of accuracy on average <Cite id="guo2020cdfsl" />.
+- **Under <NoteLink to="dataset-shift">domain shift</NoteLink>.** On the cross-domain benchmark, all meta-learning
+  methods tested underperformed simple fine-tuning, by $12.8$ points of accuracy on average <Cite id="guo2020cdfsl" />.
 
 These results do not show that meta-learning is useless. They show that the representation matters more than the
 adaptation rule on current benchmarks, and that a method must beat a well-tuned transfer baseline with the same backbone

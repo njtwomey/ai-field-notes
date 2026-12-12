@@ -1,20 +1,19 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+
+type Regularization = 'vanilla_impala' | 'augmented_regularized'
+
+const REGULARIZATION_OPTIONS: { value: Regularization; label: string }[] = [
+  { value: 'augmented_regularized', label: 'Data augmentation + L2 weight decay (Crop / Cutout)' },
+  { value: 'vanilla_impala', label: 'Vanilla Impala CNN (prone to level memorization)' },
+]
 
 export function ProceduralGenerationVisualizer() {
-  const state = useFigureState({
-    numTrainingLevels: slider(10, 500, 50, {
-      step: 20,
-      label: 'training level seed count (K levels)',
-    }),
-    regularization: choice<'vanilla_impala' | 'augmented_regularized'>(
-      [
-        { value: 'augmented_regularized', label: 'Data augmentation + L2 weight decay (Crop / Cutout)' },
-        { value: 'vanilla_impala', label: 'Vanilla Impala CNN (prone to level memorization)' },
-      ],
-      'vanilla_impala',
-      { label: 'training regularization' },
-    ),
+  const { values: state, set } = useParams({
+    numTrainingLevels: 50,
+    regularization: 'vanilla_impala' as Regularization,
   })
 
   const results = useMemo(() => {
@@ -78,60 +77,91 @@ export function ProceduralGenerationVisualizer() {
     }
   }, [state.numTrainingLevels, state.regularization])
 
-  const xAxis = useAxis({
-    label: 'training set diversity: number of unique procedural seeds K',
-    range: [0, 500],
-  })
-  const yAxis = useAxis({
-    label: 'mean benchmark score (max 10.0)',
-    range: [0, 10.5],
-  })
+  const t = useTokens()
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name: 'training level performance (memorized)',
+              x: results.kGrid,
+              y: results.trainScores,
+              colour: t.tab0,
+              width: 2.5,
+            },
+          ]),
+          lines([
+            {
+              name: 'unseen test level performance (generalization)',
+              x: results.kGrid,
+              y: results.testScores,
+              colour: t.tab1,
+              width: 2.5,
+            },
+          ]),
+          points([
+            {
+              name: 'current operating point (training)',
+              x: [results.currentK],
+              y: [results.currentTrain],
+              colour: t.tab0,
+              size: 6,
+            },
+          ]),
+          points([
+            {
+              name: 'current operating point (test)',
+              x: [results.currentK],
+              y: [results.currentTest],
+              colour: t.tab1,
+              size: 6,
+            },
+          ]),
+        ],
+        {
+          figure: fig,
+          title: 'Training score vs unseen test score as a function of training seeds',
+          x: { label: 'training set diversity: number of unique procedural seeds K', limits: [0, 500] },
+          y: { label: 'mean benchmark score (max 10.0)', limits: [0, 10.5] },
+        },
+      ),
+    [results, t],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Procedural generation in reinforcement learning: training seeds versus generalization gap"
-      state={state}
-      hoverReadout={false}
       caption="Evaluating the generalization gap in procedurally generated environments (Procgen benchmark). When trained on a small number of levels (K < 50), deep neural policies achieve near-perfect training return by memorizing level-specific obstacle placements and textures, but fail completely on unseen test seeds. Scaling training diversity to K > 200 and applying visual data augmentations forces the policy to learn invariant semantic features, closing the generalization gap."
-      readouts={
+      controls={
         <>
-          <Readout label="training set score" value={results.currentTrain.toFixed(2)} />
-          <Readout label="unseen test score" value={results.currentTest.toFixed(2)} />
-          <Readout label="generalization gap (Δ)" value={results.genGap.toFixed(2)} />
-          <Readout label="generalization status" value={results.diagnosis} />
+          <NumberField
+            label="training level seed count (K levels)"
+            value={state.numTrainingLevels}
+            onChange={(v) => set({ numTrainingLevels: v })}
+            min={10}
+            max={500}
+            step={20}
+            integer
+          />
+          <Select
+            label="training regularization"
+            value={state.regularization}
+            options={REGULARIZATION_OPTIONS}
+            onChange={(v) => set({ regularization: v })}
+          />
         </>
       }
+      readouts={[
+        { label: 'training set score', value: results.currentTrain.toFixed(2) },
+        { label: 'unseen test score', value: results.currentTest.toFixed(2) },
+        { label: 'generalization gap (Δ)', value: results.genGap.toFixed(2) },
+        { label: 'generalization status', value: results.diagnosis },
+      ]}
     >
-      <Plot x={xAxis} y={yAxis} title="Training score vs unseen test score as a function of training seeds">
-        <Curve
-          name="training level performance (memorized)"
-          x={results.kGrid}
-          y={results.trainScores}
-          slot={0}
-          width={2.5}
-        />
-        <Curve
-          name="unseen test level performance (generalization)"
-          x={results.kGrid}
-          y={results.testScores}
-          slot={1}
-          width={2.5}
-        />
-        <Points
-          name="current operating point (training)"
-          x={[results.currentK]}
-          y={[results.currentTrain]}
-          slot={0}
-          size={6}
-        />
-        <Points
-          name="current operating point (test)"
-          x={[results.currentK]}
-          y={[results.currentTest]}
-          slot={1}
-          size={6}
-        />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

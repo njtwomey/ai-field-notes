@@ -1,20 +1,12 @@
-import { useContext, useMemo, type ReactNode } from 'react'
-import {
-  Figure,
-  formatNumber,
-  FrameContext,
-  int,
-  Plot,
-  Points,
-  Raster,
-  Readout,
-  Segments,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
-import { tensor, toFlat, type Tensor } from 'aifn-compute/foundation/tensor'
-import { fromEdges } from 'aifn-compute/graph'
-import { graphConv } from 'aifn-compute/nn/graph'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points, polygons, type PointSet, type Polygon } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { degree, graph } from 'omai-engine/graph'
+import { gcnConv } from 'omai-engine/nn'
+import { toFlat } from 'omai-engine/tensor'
+import { bareChart, cellEdges, columnAxis, matrixAxis, segmentsCurve, slotColour } from '../../_shared/graph-drawing'
 
 type Small = { name: string; edges: [number, number][]; positions: [number, number][] }
 
@@ -64,11 +56,6 @@ const GRAPHS: Small[] = [
 ]
 const SPACING = 1.6
 
-function FixedHeight({ height, children }: { height: number; children: ReactNode }) {
-  const frame = useContext(FrameContext)
-  return <FrameContext.Provider value={{ ...frame, height }}>{children}</FrameContext.Provider>
-}
-
 /** The first `count` graphs as one disconnected graph: offsets, the block-diagonal adjacency and the batch vector. */
 function batch(count: number) {
   const parts = GRAPHS.slice(0, count)
@@ -82,23 +69,26 @@ function batch(count: number) {
   const membership = parts.flatMap((p, b) => p.positions.map(() => b))
   const xs = parts.flatMap((p, b) => p.positions.map(([x]) => x + b * SPACING))
   const ys = parts.flatMap((p) => p.positions.map(([, y]) => y))
-  // A categorical matrix: the graph's slot where A_ij = 1, unassigned (−1) elsewhere.
-  const z = Array.from({ length: total }, () => new Array<number>(total).fill(-1))
-  for (const [i, j] of edges) z[i][j] = z[j][i] = membership[i]
   const segments = edges.map(([i, j]) => ({ from: [xs[i], ys[i]] as const, to: [xs[j], ys[j]] as const }))
-  return { parts, offsets, total, edges, membership, xs, ys, z, segments }
+  return { parts, offsets, total, edges, membership, xs, ys, segments }
 }
 
 /** A graph convolution with symmetric normalisation on one scalar feature (the node's degree). */
 function gcn(nodes: number, edges: [number, number][]): number[] {
-  const g = fromEdges(nodes, edges, { directed: false })
-  const degree = new Array<number>(nodes).fill(0)
-  for (const [i, j] of edges) {
-    degree[i]++
-    degree[j]++
-  }
-  const h = tensor(degree.map((d) => [d]))
-  return Array.from(toFlat(graphConv(g, h, tensor([[1]])) as Tensor))
+  const h = degree(graph(edges, { nodes })).map((d) => [d])
+  // Messages run both ways along each undirected edge: the edge index lists every edge in each direction.
+  const edgeIndex = [
+    [...edges.map(([i]) => i), ...edges.map(([, j]) => j)],
+    [...edges.map(([, j]) => j), ...edges.map(([i]) => i)],
+  ]
+  return toFlat(gcnConv(h, edgeIndex, [[1]]))
+}
+
+/** Panels 260 px high at a half-page width. */
+const ASPECT = 352 / 260
+const GRAPH_RANGE = {
+  x: [-0.3, GRAPHS.length * SPACING - 0.3] as [number, number],
+  y: [-0.3, 1.3] as [number, number],
 }
 
 /**
@@ -106,89 +96,112 @@ function gcn(nodes: number, edges: [number, number][]): number[] {
  * matrix is block diagonal, so one layer call processes all of them and gives each graph the output it would get alone.
  */
 export function BlockDiagonalBatch() {
-  const state = useFigureState({
-    graphs: int(3, { ge: 1, le: GRAPHS.length, label: 'graphs in the batch' }),
-  })
-  const b = useMemo(() => batch(state.graphs), [state.graphs])
+  const { values, set } = useParams({ graphs: 3 })
+  const t = useTokens()
+  const b = useMemo(() => batch(values.graphs), [values.graphs])
   const together = useMemo(() => gcn(b.total, b.edges), [b])
   const separately = useMemo(() => b.parts.flatMap((p) => gcn(p.positions.length, p.edges)), [b])
   const gap = Math.max(...together.map((v, i) => Math.abs(v - separately[i])))
-  const index = Array.from({ length: b.total }, (_, i) => i + 1)
-  const grid = useMemo(
-    () =>
-      Array.from({ length: b.total + 1 }, (_, k) => k + 0.5).flatMap((v) => [
-        { from: [v, 0.5] as const, to: [v, b.total + 0.5] as const },
-        { from: [0.5, v] as const, to: [b.total + 0.5, v] as const },
-      ]),
-    [b],
-  )
-  const blocks = useMemo(
-    () =>
-      b.offsets
-        .map((o, k) => {
-          const lo = o + 0.5
-          const hi = o + b.parts[k].positions.length + 0.5
-          return [
-            { from: [lo, lo] as const, to: [hi, lo] as const },
-            { from: [hi, lo] as const, to: [hi, hi] as const },
-            { from: [hi, hi] as const, to: [lo, hi] as const },
-            { from: [lo, hi] as const, to: [lo, lo] as const },
-          ]
-        })
-        .flat(),
-    [b],
-  )
 
-  const gx = useAxis({ label: '', range: [-0.3, GRAPHS.length * SPACING - 0.3], nice: false })
-  const gy = useAxis({ label: '', range: [-0.3, 1.3], nice: false, equal: gx })
-  const ax = useAxis({ label: 'column j', range: [0.5, b.total + 0.5], nice: false, integer: true })
-  const ay = useAxis({ label: 'row i', range: [0.5, b.total + 0.5], nice: false, integer: true, inverse: true })
+  const buildGraphs = useCallback(
+    (fig: Figure) => {
+      const sets: PointSet[] = b.parts.map((p, k) => {
+        const nodes = b.membership.flatMap((m, v) => (m === k ? [v] : []))
+        return {
+          name: p.name,
+          x: nodes.map((v) => b.xs[v]),
+          y: nodes.map((v) => b.ys[v]),
+          colour: slotColour(t, k),
+          labels: nodes.map((v) => String(v + 1)),
+          labelColour: t.fg,
+          size: 14,
+        }
+      })
+      return bareChart(
+        fig,
+        [lines([{ name: 'edges', ...segmentsCurve(b.segments), colour: t.muted, width: 2 }]), points(sets)],
+        GRAPH_RANGE,
+        { title: 'the graphs, numbered as one batch', legend: true },
+      )
+    },
+    [b, t],
+  )
+  const buildMatrix = useCallback(
+    (fig: Figure) => {
+      const n = b.total
+      // Row i of the matrix sits at y = n − 1 − i (row 1 at the top), column j at x = j.
+      const cell = (i: number, j: number, k: number): Polygon => ({
+        name: b.parts[k].name,
+        colour: slotColour(t, k),
+        opacity: 1,
+        edges: false,
+        points: [
+          [j - 0.5, n - 1 - i - 0.5],
+          [j + 0.5, n - 1 - i - 0.5],
+          [j + 0.5, n - 1 - i + 0.5],
+          [j - 0.5, n - 1 - i + 0.5],
+        ],
+      })
+      const cells = b.edges.flatMap(([i, j]) => [cell(i, j, b.membership[i]), cell(j, i, b.membership[i])])
+      const blocks = b.offsets.flatMap((o, k) => {
+        const lo = o - 0.5
+        const hi = o + b.parts[k].positions.length - 0.5
+        const [top, bottom] = [n - 1 - lo, n - 1 - hi]
+        return [
+          { from: [lo, top] as const, to: [hi, top] as const },
+          { from: [hi, top] as const, to: [hi, bottom] as const },
+          { from: [hi, bottom] as const, to: [lo, bottom] as const },
+          { from: [lo, bottom] as const, to: [lo, top] as const },
+        ]
+      })
+      return cartesian(
+        [
+          polygons(cells),
+          lines([
+            { ...cellEdges(n, n), colour: t.muted, width: 1 },
+            { ...segmentsCurve(blocks), colour: t.fg, width: 2 },
+          ]),
+        ],
+        {
+          figure: fig,
+          title: 'batch adjacency matrix',
+          aspect: 'equal',
+          x: columnAxis(n, 'column j', 1),
+          y: matrixAxis(n, 'row i', 1),
+        },
+      )
+    },
+    [b, t],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="A batch of graphs is one block-diagonal graph"
-      state={state}
-      hoverReadout={false}
-      caption={`A batch of up to ${GRAPHS.length} small graphs (a triangle, a path and a star). The batch numbers their nodes consecutively and keeps every edge inside its own graph, so the batch is one graph with one connected component per input graph. Its adjacency matrix (right) is block diagonal: each coloured block is one graph's adjacency matrix and every entry between graphs is zero. A batch vector records which graph each node belongs to, for the readout. A graph convolution applied once to the batch gives every node the value it gets when its graph is processed alone; the readout reports the largest difference.`}
-      readouts={
-        <>
-          <Readout label="nodes / edges in the batch" value={`${b.total} / ${b.edges.length}`} />
-          <Readout label="batch vector" value={b.membership.join(' ')} />
-          <Readout
-            label="non-zero entries of the batch adjacency"
-            value={`${2 * b.edges.length} of ${b.total * b.total}`}
-          />
-          <Readout label="max |batched − separate| GCN output" value={formatNumber(gap)} />
-        </>
+      controls={
+        <NumberField
+          label="graphs in the batch"
+          value={values.graphs}
+          onChange={(v) => set({ graphs: v })}
+          min={1}
+          max={GRAPHS.length}
+          step={1}
+          integer
+        />
       }
+      caption={`A batch of up to ${GRAPHS.length} small graphs (a triangle, a path and a star). The batch numbers their nodes consecutively and keeps every edge inside its own graph, so the batch is one graph with one connected component per input graph. Its adjacency matrix (right) is block diagonal: each coloured block is one graph's adjacency matrix and every entry between graphs is zero. A batch vector records which graph each node belongs to, for the readout. A graph convolution applied once to the batch gives every node the value it gets when its graph is processed alone; the readout reports the largest difference.`}
+      readouts={[
+        { label: 'nodes / edges in the batch', value: `${b.total} / ${b.edges.length}` },
+        { label: 'batch vector', value: b.membership.join(' ') },
+        { label: 'non-zero entries of the batch adjacency', value: `${2 * b.edges.length} of ${b.total * b.total}` },
+        { label: 'max |batched − separate| GCN output', value: formatNumber(gap) },
+      ]}
     >
-      <FixedHeight height={260}>
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <Plot x={gx} y={gy} title="the graphs, numbered as one batch" bare>
-            <Segments segments={b.segments} muted width={2} />
-            <Points
-              x={b.xs}
-              y={b.ys}
-              group={b.membership}
-              groupNames={b.parts.map((p) => p.name)}
-              labels={index.map(String)}
-              size={14}
-            />
-          </Plot>
-          <Plot x={ax} y={ay} title="batch adjacency matrix">
-            <Raster
-              x={index}
-              y={index}
-              z={b.z}
-              scale="categorical"
-              categoryNames={b.parts.map((p) => p.name)}
-              valueLabel="edge of"
-            />
-            <Segments segments={grid} muted width={1} />
-            <Segments segments={blocks} emphasis width={2} />
-          </Plot>
-        </div>
-      </FixedHeight>
-    </Figure>
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <ResponsiveChart className="min-w-0" aspect={ASPECT} build={buildGraphs} />
+        <ResponsiveChart className="min-w-0" aspect={ASPECT} build={buildMatrix} />
+      </div>
+    </FigureFrame>
   )
 }

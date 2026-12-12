@@ -5,20 +5,147 @@ summary: 'Prediction of the time until an event from features when some times ar
 tags: [survival-analysis, regression]
 aliases: ['machine learning for survival analysis', 'time-to-event prediction']
 requires: [survival-analysis, cox-proportional-hazards, censoring]
-related: [survival-datasets, gradient-boosting, random-forest]
-references: []
-status: stub
-updated: 2026-10-17
+related: [survival-datasets, gradient-boosting, random-forest, supervised-learning, ordinal-regression, time-to-event-data]
+references: [wang2019survival, kalbfleisch2002, ishwaran2008, polsterl2020]
+status: draft
+updated: 2026-12-11
 ---
 
+import { LinearOrFlexible } from './LinearOrFlexible'
+
 <Definition>
-To be written.
+**Survival and time-to-event learning** predicts when an event will happen to a subject with features
+$\xvec \in \reals^p$, from training data $(t_i, \delta_i, \xvec_i)$, $i = 1, \dots, n$, in which $t_i$ is the observed
+time and $\delta_i = 1$ marks an observed event; subjects with $\delta_i = 0$ are right-censored and known only to
+survive past $t_i$. A model outputs a risk score that ranks subjects, a survival curve
+$S(t \mid \xvec) = \prob(T > t \mid \xvec)$ for each subject, or a hazard for each time interval. The methods keep a
+likelihood or loss from classical <NoteLink to="survival-analysis">survival analysis</NoteLink> that handles
+<NoteLink to="censoring">censoring</NoteLink> correctly, and replace the linear predictor with a penalised linear model,
+trees or a neural network <Cite id="wang2019survival" />.
 </Definition>
 
 ## What it is for
 
+Time-to-event questions come up wherever a subject is followed until something happens: death or relapse after a
+diagnosis, cancellation of a subscription, failure of a machine part, default on a loan, the return of a user to an app.
+The training data stop at a snapshot, so the subjects still event-free at that date are censored. Regression on the
+observed times treats a censoring time as an event time and underestimates survival. Classification at a fixed horizon
+must drop every subject censored before the horizon, and the subjects it drops are those with long follow-up still to
+come.
+
+The classical models of Part I handle censoring with a few covariates and a linear predictor. The
+<NoteLink to="cox-proportional-hazards">Cox model</NoteLink> sets the hazard to $h_0(t)\exp(\betavec\transpose\xvec)$, a
+shared baseline $h_0$ scaled by a per-subject relative risk. Machine-learning data break it in three ways. The features
+can outnumber the events, as with gene expression or behavioural logs. Features can act nonlinearly or through
+interactions. And a feature can change the shape of the hazard over time, so that survival curves of two subjects cross,
+which no constant hazard ratio represents. Each method in this chapter addresses one or more of these while keeping the
+censored likelihood.
+
 ## Main ideas
+
+**The loss carries the censoring; the model is free.** Every method here fits a model $f(\xvec)$ by minimising a loss
+that uses a censored subject only for the time it was observed. The Cox partial log-likelihood with a general risk
+score,
+
+$$
+\ell(f) = \sum_{j:\,\delta_j = 1}\brack{f(\xvec_j) - \log\sum_{k \in R_j}e^{f(\xvec_k)}},
+$$
+
+compares each subject with an event at $t_j$ against its risk set $R_j$, the subjects still under observation at $t_j$.
+A censored subject enters the risk sets of the events before its censoring time and no others. With
+$f(\xvec) = \betavec\transpose\xvec$ this is the Cox model; with $f$ a sum of trees it is a boosted Cox model; with $f$
+a network it is DeepSurv. The censored log-likelihood of <NoteLink to="parametric-survival-models">accelerated failure
+time models</NoteLink> and the log-rank statistic used to split trees play the same role for the other families.
+
+**What the model predicts decides what it can represent.** A single risk score with a shared baseline, as in every
+Cox-type model, gives survival curves $S(t \mid \xvec) = S_0(t)^{\exp(f(\xvec))}$ that never cross. A model that
+predicts a separate hazard per time interval, or a separate cumulative hazard per region of feature space, lets the
+shape of the curve depend on $\xvec$. Ranking subjects needs only the score; a decision at a horizon, such as whether to
+follow up a customer at 12 months, needs the curve.
+
+**Survival as classification.** Cutting follow-up into intervals and writing one row per subject and interval entered,
+with target 1 in the interval of the event, turns a censored data set into a binary classification data set. The
+predicted probability in each row is the <NoteLink to="discrete-time-hazard-models">discrete hazard</NoteLink>, and
+survival is the product of one minus the hazards. Any classifier then becomes a survival model, and a feature that
+changes during follow-up takes its current value in each row. <NoteLink to="logistic-regression">Logistic
+regression</NoteLink> with one intercept per interval is the discrete counterpart of the Cox model.
+
+**Penalties for many features.** The information in the partial likelihood grows with the number of events, not of
+subjects; a common rule of thumb asks for about ten events per coefficient.
+<NoteLink to="penalised-cox-regression">Penalised Cox regression</NoteLink> adds a
+<NoteLink to="lasso">lasso</NoteLink>, ridge or <NoteLink to="elastic-net">elastic net</NoteLink> penalty to
+$-\ell(\betavec)$, traces the coefficients along a path of penalty strengths, and chooses the strength by
+cross-validated partial likelihood. It is the default when $p$ is close to or above the number of events.
+
+**Trees and networks for nonlinear effects.** A <NoteLink to="random-survival-forests">random survival forest</NoteLink>
+grows trees whose splits maximise the <NoteLink to="log-rank-test">log-rank test</NoteLink> statistic between the
+children and whose leaves store a <NoteLink to="nelson-aalen-estimator">Nelson–Aalen</NoteLink> cumulative hazard;
+averaging the leaves gives a curve per subject with no proportional-hazards assumption <Cite id="ishwaran2008" />.
+<NoteLink to="gradient-boosted-survival-models">Gradient-boosted survival models</NoteLink> fit trees to the gradient of
+the Cox or accelerated-failure-time loss and learn nonlinear and interaction effects in the risk score.
+<NoteLink to="neural-survival-models">Neural survival models</NoteLink> put a network in place of the linear predictor
+(DeepSurv), of the interval hazards (logistic-hazard networks) or of the whole distribution of event times and causes
+(DeepHit).
+
+**Evaluation must also handle censoring.** A test set is censored too. <NoteLink to="survival-model-evaluation">Survival
+metrics</NoteLink> either use only the pairs of subjects whose order of events is known, as Harrell's
+<Gloss name="c-index" /> does, or reweight observed subjects by the inverse probability of remaining uncensored
+(<Gloss name="ipcw" />), as Uno's C, the time-dependent AUC and the integrated Brier score do. Concordance judges a
+ranking; the Brier score judges the predicted probabilities and so the whole curve.
+
+**Several kinds of event.** When follow-up can end in one of several events, such as death from cancer or from another
+cause, treating the other events as censoring overstates each cause's probability. Methods for
+<NoteLink to="competing-risks">competing risks</NoteLink> replace one minus Kaplan–Meier by the <Gloss name="cif" /> and
+model cause-specific or subdistribution hazards.
+
+<LinearOrFlexible />
+
+The figure fits a linear Cox model and a random survival forest of 50 trees to one simulated cohort of 300 subjects and
+scores both, and the true survival curves, on a fresh cohort of the same size. With proportional hazards and a linear
+effect, the Cox model is the true model: its test integrated Brier score is 0.154, equal to that of the true curves, and
+the forest scores 0.159. With an effect that is U-shaped in $x_1$, or an interaction $x_1 x_2$ with no main effects, the
+forest is closer to the truth (integrated Brier 0.136 against 0.142 for Cox in the first case, 0.168 against 0.172 in
+the second), and on the interaction Cox's Harrell's C of 0.52 is close to a coin flip, against 0.58 for the forest. With
+crossing curves, Harrell's C ranks the models in the wrong order: 0.61 for Cox, 0.57 for the forest and 0.56 for the
+true curves, while the integrated Brier score ranks them 0.179, 0.173 and 0.166. No single risk number orders subjects
+whose curves cross at every horizon, so concordance alone cannot choose between models there.
+
+**Practice.** For tabular data with a few dozen features, a penalised Cox model is the usual baseline, with a random
+survival forest or boosted Cox trees as the nonlinear alternatives; neural survival models pay off with images, text,
+sequences or many thousands of subjects. Models are compared on held-out data by a concordance index together with the
+integrated Brier score. R's `survival`, `glmnet` and `randomForestSRC`, Python's scikit-survival
+<Cite id="polsterl2020" /> and pycox, and <Gloss name="xgboost" />'s Cox and accelerated-failure-time objectives
+implement the methods of this chapter. Benchmarks such as METABRIC, SUPPORT and GBSG2 are described in
+<NoteLink to="survival-datasets">survival datasets</NoteLink>.
 
 ## How the notes fit together
 
+Start with <NoteLink to="discrete-time-hazard-models">discrete-time hazard models</NoteLink>, which turns survival into
+classification and introduces the per-interval hazard that later notes reuse. <NoteLink to="penalised-cox-regression" />
+keeps the linear Cox model and adds penalties for many features. The three flexible families follow:
+<NoteLink to="random-survival-forests">random survival forests</NoteLink>,
+<NoteLink to="gradient-boosted-survival-models">gradient-boosted survival models</NoteLink> and
+<NoteLink to="neural-survival-models">neural survival models</NoteLink>, the last of which needs the discrete-time note
+for its logistic-hazard and probability-mass networks. <NoteLink to="survival-model-evaluation" /> applies to every
+model in the chapter and explains the scores the figures quote. <NoteLink to="competing-risks" /> extends the setting to
+several event types and comes last.
+
 ## Prerequisites and next steps
+
+The chapter assumes Part I's survival analysis: <NoteLink to="survival-and-hazard-functions">survival and hazard
+functions</NoteLink>, <NoteLink to="censoring">censoring</NoteLink>, the <NoteLink to="kaplan-meier-estimator" /> and
+<NoteLink to="nelson-aalen-estimator" />, the <NoteLink to="log-rank-test">log-rank test</NoteLink>, the
+<NoteLink to="cox-proportional-hazards" /> and <NoteLink to="parametric-survival-models">parametric survival
+models</NoteLink> <Cite id="kalbfleisch2002" />. On the learning side it uses
+<NoteLink to="logistic-regression">logistic regression</NoteLink>, the <NoteLink to="lasso">lasso</NoteLink>,
+<NoteLink to="decision-tree">decision trees</NoteLink>, the <NoteLink to="random-forest">random forest</NoteLink>,
+<NoteLink to="gradient-boosting">gradient boosting</NoteLink> and the <NoteLink to="multilayer-perceptron">multilayer
+perceptron</NoteLink>. For evaluation it builds on <NoteLink to="log-loss-and-brier-score">log loss and Brier
+score</NoteLink> and the <NoteLink to="receiver-operating-characteristic-curve-and-area">ROC curve</NoteLink>.
+
+The discrete-time hazard model with a logit link is the
+<NoteLink to="continuation-ratio-and-adjacent-category-models">continuation-ratio model</NoteLink> of
+<NoteLink to="ordinal-regression">ordinal regression</NoteLink>, with time intervals as the ordered categories. A
+<NoteLink to="generalised-additive-model">generalised additive model</NoteLink> with a Cox likelihood gives smooth
+nonlinear effects with a proportional-hazards baseline, between the linear Cox model and the trees. The hazard reappears
+in <NoteLink to="bayesian-online-changepoint-detection" />, where it is the prior probability that the current run ends.

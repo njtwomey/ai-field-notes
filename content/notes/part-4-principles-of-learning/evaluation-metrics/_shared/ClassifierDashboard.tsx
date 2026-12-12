@@ -1,62 +1,59 @@
-import { useMemo, useState } from 'react'
-import { recipe, type ClassificationTruth } from 'aifn-methods/data'
-import { gpClassifier } from 'aifn-methods/learning/gaussian-processes'
+import { useCallback, useMemo, useState } from 'react'
+import { gradientBoostingClassifier, randomForestClassifier } from 'omai-engine/ensembles'
+import { gpClassifier } from 'omai-engine/gp'
+import { rbfKernel, scaleKernel } from 'omai-engine/kernels'
 import {
   gaussianNaiveBayes,
+  kNeighboursClassifier,
   linearDiscriminant,
+  makePipeline,
   quadraticDiscriminant,
-} from 'aifn-methods/learning/generative-classifiers'
-import { logisticRegression } from 'aifn-methods/learning/generalised/glm'
-import { supportVectorMachine } from 'aifn-methods/learning/kernel-methods'
-import { kNearestNeighbours } from 'aifn-methods/learning/neighbours'
-import { polynomialFeatures, splineFeatures, standardScaler } from 'aifn-methods/learning/preprocessing'
-import { decisionTree } from 'aifn-methods/learning/trees-and-ensembles'
-import { randomForest } from 'aifn-methods/learning/trees-and-ensembles/bagging'
-import { gradientBoosting } from 'aifn-methods/learning/trees-and-ensembles/boosting'
-import { type Params } from 'aifn-compute/foundation/pytree'
-import { stream } from 'aifn-compute/foundation/random'
-import { fromData, toFlat, toRows, unwrap, type Tensor } from 'aifn-compute/foundation/tensor'
-import { trace } from 'aifn-compute/foundation/trace'
-import { pipeline } from 'aifn-compute/learning/compose'
-import { classProbabilities, dataset, type Distribution, type Supervised } from 'aifn-compute/learning/estimators'
-import { rbf } from 'aifn-compute/learning/kernels'
-import { binaryCrossEntropyWithLogits } from 'aifn-compute/learning/losses'
+} from 'omai-engine/learn'
+import { polynomialFeatures, splineFeatures, standardScaler } from 'omai-engine/learn/preprocessing'
+import { linearModel } from 'omai-engine/linear'
 import {
-  binaryRates,
-  brierScore,
-  countsAtThreshold,
+  accuracyScore,
+  averagePrecisionScore,
+  balancedAccuracyScore,
+  brierScoreLoss,
+  cohenKappaScore,
+  confusionMatrix,
+  f1Score,
   logLoss,
+  matthewsCorrcoef,
   precisionRecallCurve,
+  precisionScore,
+  recallScore,
+  rocAucScore,
   rocCurve,
-} from 'aifn-compute/learning/metrics'
-import { Mlp } from 'aifn-compute/nn/layers'
-import { xavierUniform } from 'aifn-compute/nn/init'
-import { trainingLoop } from 'aifn-compute/nn/training'
-import { contourLines, grid2d } from 'aifn-compute/numerics/geometry'
-import { logit, sigmoid } from 'aifn-compute/numerics/special'
-import { adamRule } from 'aifn-compute/optim/first-order'
-import { histogram } from 'aifn-compute/probability/stats'
+  specificityScore,
+} from 'omai-engine/metrics'
+import { contourLines } from 'omai-engine/numerics/geometry'
+import { expit, logit } from 'omai-engine/numerics/special'
+import { keyFromPath } from 'omai-engine/random'
+import { histogram } from 'omai-engine/stats'
+import { svc } from 'omai-engine/svm'
+import { clip, item, linspace, take, toArray, toFlat, type Tensor } from 'omai-engine/tensor'
+import { decisionTreeClassifier } from 'omai-engine/trees'
+import { cartesian, heatmap, histogram as histogramLayer, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  Bars,
-  ControlGroup,
-  Curve,
-  Dashboard,
-  DashboardCell,
-  DashboardRow,
-  Figure,
-  Handle,
-  NumberSelector,
-  Plot,
-  Points,
-  Raster,
-  Readout,
+  ControlPanel,
+  DraggableLine,
+  DraggablePoints,
+  FigureFrame,
+  NumberField,
+  Readouts,
+  ResponsiveChart,
   Select,
-  useAxis,
-} from 'aifn-render'
+  useColourMode,
+  useTokens,
+} from 'omai-render/react'
+import palette from '@design/palette.json'
+import { classifierData, type DatasetKey } from './classifier-data'
+import { fitMlpProbability } from './classifier-models'
 
 // ── Datasets ──
-
-type DatasetKey = 'moons' | 'blobs' | 'circles' | 'xor' | 'spirals' | 'anisotropic' | 'checkerboard'
 
 const DATASETS: { value: DatasetKey; label: string }[] = [
   { value: 'moons', label: 'Two Interlocking Moons' },
@@ -101,26 +98,27 @@ const MODELS: { value: ModelKey; label: string }[] = [
   { value: 'mlp', label: 'Multilayer Perceptron (2-layer Tanh)' },
 ]
 
+type Rows = number[][]
+
 type Scorer = {
   kind: 'log-odds' | 'margin'
-  score: (x: Tensor) => Float64Array
-  probability?: (x: Tensor) => Float64Array
+  score: (x: Rows) => number[]
+  probability?: (x: Rows) => number[]
 }
 
 const EPS = 1e-3
 
-function fromProbability(p: (x: Tensor) => Float64Array): Scorer {
+function fromProbability(p: (x: Rows) => number[]): Scorer {
   return {
     kind: 'log-odds',
     probability: p,
-    score: (x) => p(x).map((v) => logit(Math.min(1 - EPS, Math.max(EPS, v)))),
+    score: (x) => toFlat(logit(clip(p(x), EPS, 1 - EPS))),
   }
 }
 
-const predictiveScorer = (m: { predictive(x: Tensor): Distribution }) =>
-  fromProbability((x) => Float64Array.from(toRows(classProbabilities(m.predictive(x))), (r) => r[1]))
-
-type Fit = Supervised<Tensor, Tensor>
+/** A classifier scored by its probability of class 1 (the second column of predictProba). */
+const probaScorer = (m: { predictProba: (x: Rows) => Tensor }) =>
+  fromProbability((x) => toFlat(take(m.predictProba(x), [1], 1)))
 
 function nearest(x: ArrayLike<number>, y: ArrayLike<number>, p: readonly [number, number]): [number, number] {
   let best = 0
@@ -135,11 +133,11 @@ function nearest(x: ArrayLike<number>, y: ArrayLike<number>, p: readonly [number
   return [best, distance]
 }
 
-function polylines(lines: Tensor[]): { x: number[]; y: number[] } {
+function polylines(lines: [number, number][][]): { x: number[]; y: number[] } {
   const x: number[] = []
   const y: number[] = []
   for (const line of lines) {
-    for (const [a, b] of toRows(line)) {
+    for (const [a, b] of line) {
       x.push(a)
       y.push(b)
     }
@@ -175,102 +173,71 @@ export function ClassifierDashboard() {
   const [threshold, setThreshold] = useState<number>(0)
 
   // ── Generate Data ──
-  const datasetObj = useMemo(() => {
-    let r: any
-    if (datasetKey === 'moons') {
-      r = { base: 'moons', knobs: { noise, spacing: 'random' } }
-    } else if (datasetKey === 'blobs') {
-      r = { base: 'blobs', knobs: { centers: 2, sd: 1, layout: 'polygon', separation: 2.2 } }
-    } else if (datasetKey === 'circles') {
-      r = { base: 'circles', knobs: { noise, factor: 0.5 } }
-    } else if (datasetKey === 'xor') {
-      r = { base: 'xor', knobs: { kind: 'gaussian', sd: noise + 0.2 } }
-    } else if (datasetKey === 'spirals') {
-      r = { base: 'spirals', knobs: { noise: noise * 0.4, arms: 2, turns: 1 } }
-    } else if (datasetKey === 'anisotropic') {
-      r = {
-        base: 'blobs',
-        knobs: { centers: 2, sd: 1, layout: 'polygon', separation: 2.5 },
-        modifiers: [{ op: 'withTransform', params: { rotation: -Math.PI / 4, shear: 1, stretch: 0.6 } }],
-      }
-    } else {
-      r = { base: 'checkerboard', knobs: { tiles: 3 } }
-    }
-    const d = recipe({ ...r, seed: 1, knobs: { ...r.knobs, n: pointCount, prevalence } })
-    const truth = d.meta.truth?.task === 'classification' ? (d.meta.truth as ClassificationTruth) : null
-    return { x: d.x, y: d.y!, truth }
-  }, [datasetKey, pointCount, prevalence, noise])
+  const datasetObj = useMemo(
+    () => classifierData(datasetKey, pointCount, prevalence, noise),
+    [datasetKey, pointCount, prevalence, noise],
+  )
 
-  const yFlat = useMemo(() => Array.from(toFlat(datasetObj.y)), [datasetObj])
+  const yFlat = datasetObj.y
   const n = yFlat.length
 
   // ── Train / Fit Model ──
   const scorer = useMemo((): Scorer => {
-    const d: Fit = dataset(datasetObj.x, datasetObj.y)
+    const d = { x: datasetObj.x, y: datasetObj.y }
+    // aifn's penalties l2 on the summed log loss are omai's per-sample alpha = l2 / n.
     switch (modelKey) {
-      case 'logistic':
-        return predictiveScorer(logisticRegression({ l2: 1.0 }).fit(d))
-      case 'polynomial':
-        return predictiveScorer(
-          pipeline(
-            standardScaler(),
-            polynomialFeatures({ degree: 3, includeBias: false }),
-            logisticRegression({ l2: 0.1 }),
-          ).fit(d),
-        )
-      case 'spline':
-        return predictiveScorer(
-          pipeline(
-            splineFeatures({ knots: 6, degree: 3, extrapolation: 'continue', includeBias: false }),
-            logisticRegression({ l2: 0.1 }),
-          ).fit(d),
-        )
-      case 'knn':
-        return predictiveScorer(kNearestNeighbours({ k: Math.min(knnNeighbors, n) }).fit(d))
-      case 'lda':
-        return predictiveScorer(linearDiscriminant().fit(d))
-      case 'qda':
-        return predictiveScorer(quadraticDiscriminant({ regularisation: 0.01 }).fit(d))
-      case 'bayes':
-        return predictiveScorer(gaussianNaiveBayes().fit(d))
-      case 'svm': {
-        const kernel = rbf({ lengthscale: 1 / Math.sqrt(2 * svmGamma) })
-        const m = supportVectorMachine({ C: svmC, kernel }).fit(d)
-        return { kind: 'margin', score: (x) => Float64Array.from(toFlat(m.score(x))) }
+      case 'logistic': {
+        const m = linearModel({ family: 'binomial', alpha: 1.0 / n }).fit(d)
+        return fromProbability((x) => toFlat(m.predict(x)))
       }
-      case 'tree':
-        return predictiveScorer(decisionTree({ maxDepth: treeDepth }).fit(d))
-      case 'forest':
-        return predictiveScorer(
-          randomForest({ trees: forestTrees, maxDepth: treeDepth, maxFeatures: 1 }).fit(d, {
-            stream: stream('dash/forest'),
-          }),
-        )
+      case 'polynomial': {
+        const m = makePipeline(
+          standardScaler(),
+          polynomialFeatures({ degree: 3, includeBias: false }),
+          linearModel({ family: 'binomial', alpha: 0.1 / n }),
+        ).fit(d)
+        return fromProbability((x) => toFlat(m.predict!(x)))
+      }
+      case 'spline': {
+        const m = makePipeline(
+          splineFeatures({ nKnots: 6, degree: 3, extrapolation: 'continue', includeBias: false }),
+          linearModel({ family: 'binomial', alpha: 0.1 / n }),
+        ).fit(d)
+        return fromProbability((x) => toFlat(m.predict!(x)))
+      }
+      case 'knn':
+        return probaScorer(kNeighboursClassifier({ nNeighbors: Math.min(knnNeighbors, n) }).fit(d))
+      case 'lda':
+        return probaScorer(linearDiscriminant().fit(d))
+      case 'qda':
+        return probaScorer(quadraticDiscriminant({ regParam: 0.01 }).fit(d))
+      case 'bayes':
+        return probaScorer(gaussianNaiveBayes().fit(d))
+      case 'svm': {
+        const m = svc.with({ C: svmC, kernel: 'rbf', gamma: svmGamma }).fit(d)
+        return { kind: 'margin', score: (x) => toFlat(m.decisionFunction(x)) }
+      }
+      case 'tree': {
+        const m = decisionTreeClassifier({ maxDepth: treeDepth }).fit(d)
+        return fromProbability((x) => toFlat(take(m.predictProba!(x), [1], 1)))
+      }
+      case 'forest': {
+        const m = randomForestClassifier({ nEstimators: forestTrees, maxDepth: treeDepth, maxFeatures: 1 }).fit(d, {
+          key: keyFromPath(0, 'dash/forest'),
+        })
+        return fromProbability((x) => toFlat(take(m.predictProba!(x), [1], 1)))
+      }
       case 'boosting': {
-        const m = gradientBoosting({ loss: 'logistic', stages: 60, learningRate: 0.2, tree: { maxDepth: 2 } }).fit(d)
-        return predictiveScorer({ predictive: (x) => m.predictive!(x) })
+        const m = gradientBoostingClassifier({ nEstimators: 60, learningRate: 0.2, maxDepth: 2 }).fit(d)
+        return fromProbability((x) => toFlat(take(m.predictProba!(x), [1], 1)))
       }
       case 'gp':
-        return predictiveScorer(gpClassifier({ kernel: rbf({ lengthscale: 0.7, variance: 4 }) }).fit(d))
-      case 'mlp': {
-        const scaler = standardScaler().fit({ x: d.x })
-        const net = Mlp([2, mlpWidth, mlpWidth, 1], { activation: 'tanh', init: xavierUniform() })
-        const yMat = fromData(Float64Array.from(toFlat(d.y)), [d.y.shape[0], 1])
-        const run = trace(
-          trainingLoop({
-            loss: (w: Params[], b: { x: Tensor; y: Tensor }) => binaryCrossEntropyWithLogits(net.apply(w, b.x), b.y),
-            data: { x: scaler.transform(d.x), y: yMat },
-            optimizer: adamRule({ stepSize: 0.03, weightDecay: 1e-4, decoupled: true }),
-          }),
-          { params: net.init(stream('dash/mlp')) },
-          250,
-          { every: 250 },
+        return probaScorer(
+          gpClassifier.with({ kernel: scaleKernel(rbfKernel({ lengthScale: 0.7 }), 4), optimise: false }).fit(d),
         )
-        const w = run.steps[run.steps.length - 1].params
-        return fromProbability((x) =>
-          Float64Array.from(toFlat(unwrap(sigmoid(net.apply(w, scaler.transform(x)))) as Tensor)),
-        )
-      }
+      case 'mlp':
+        // Two tanh hidden layers on standardised inputs, full-batch AdamW for 250 epochs.
+        return fromProbability(fitMlpProbability(d.x, d.y, mlpWidth))
     }
   }, [modelKey, datasetObj, knnNeighbors, n, svmGamma, svmC, treeDepth, forestTrees, mlpWidth])
 
@@ -278,26 +245,30 @@ export function ClassifierDashboard() {
   const scores = useMemo(() => scorer.score(datasetObj.x), [scorer, datasetObj])
 
   const plane = useMemo(() => {
-    const rows = toRows(datasetObj.x)
+    const rows = datasetObj.x
     const span = (a: number): [number, number] => {
       const v = rows.map((r) => r[a])
       const [lo, hi] = [Math.min(...v), Math.max(...v)]
       const pad = 0.08 * (hi - lo || 1)
       return [lo - pad, hi + pad]
     }
-    const g = grid2d(span(0), span(1), GRID)
-    const gy = toFlat(g.y)
+    // The grid row by row, x varying fastest.
+    const [x0, x1] = span(0)
+    const [y0, y1] = span(1)
+    const gx = toFlat(linspace(x0, x1, GRID))
+    const gy = toFlat(linspace(y0, y1, GRID))
+    const points: Rows = gy.flatMap((y) => gx.map((x) => [x, y]))
     const toGrid = (s: ArrayLike<number>) => gy.map((_, i) => Array.from({ length: GRID }, (_, j) => s[i * GRID + j]))
-    return { g, gx: toFlat(g.x), gy, rows, toGrid }
+    return { points, gx, gy, rows, toGrid }
   }, [datasetObj])
 
-  const field = useMemo(() => plane.toGrid(scorer.score(plane.g.points)), [scorer, plane])
+  const field = useMemo(() => plane.toGrid(scorer.score(plane.points)), [scorer, plane])
 
   const bayes = useMemo(() => {
     const truth = datasetObj.truth
     if (!truth) return null
-    const onGrid = plane.toGrid(toFlat(truth.score(plane.g.points)))
-    const truthScores = Float64Array.from(toFlat(truth.score(datasetObj.x)))
+    const onGrid = plane.toGrid(truth.score(plane.points))
+    const truthScores = truth.score(datasetObj.x)
     return { onGrid, scores: truthScores, error: truth.bayesError }
   }, [datasetObj, plane])
 
@@ -311,38 +282,73 @@ export function ClassifierDashboard() {
   }, [scores, field])
 
   // ── ROC, PR Curves and Operating Metrics ──
-  const roc = useMemo(() => rocCurve(yFlat, scores), [yFlat, scores])
-  const pr = useMemo(() => precisionRecallCurve(yFlat, scores), [yFlat, scores])
+  // Every distinct score as a threshold, from +∞ at (0, 0); x is the FPR and y the TPR.
+  const roc = useMemo(() => {
+    const c = rocCurve(yFlat, scores, { dropIntermediate: false })
+    return {
+      x: toFlat(c.fpr),
+      y: toFlat(c.tpr),
+      thresholds: toFlat(c.thresholds),
+      area: rocAucScore(yFlat, scores).estimate.value,
+    }
+  }, [yFlat, scores])
+  // x is the recall and y the precision; the last point (recall 0, precision 1) has no threshold.
+  const pr = useMemo(() => {
+    const c = precisionRecallCurve(yFlat, scores)
+    return {
+      x: toFlat(c.recall),
+      y: toFlat(c.precision),
+      thresholds: toFlat(c.thresholds),
+      area: averagePrecisionScore(yFlat, scores).estimate.value,
+    }
+  }, [yFlat, scores])
 
   const bayesCurves = useMemo(() => {
     if (!bayes) return null
-    const r = rocCurve(yFlat, bayes.scores)
+    const r = rocCurve(yFlat, bayes.scores, { dropIntermediate: false })
+    const p = precisionRecallCurve(yFlat, bayes.scores)
     return {
-      auroc: r.area,
-      roc: { x: toFlat(r.x), y: toFlat(r.y) },
-      pr: {
-        x: toFlat(precisionRecallCurve(yFlat, bayes.scores).x),
-        y: toFlat(precisionRecallCurve(yFlat, bayes.scores).y),
-      },
+      auroc: rocAucScore(yFlat, bayes.scores).estimate.value,
+      roc: { x: toFlat(r.fpr), y: toFlat(r.tpr) },
+      pr: { x: toFlat(p.recall), y: toFlat(p.precision) },
     }
   }, [bayes, yFlat])
 
-  const counts = countsAtThreshold(yFlat, scores, threshold)
-  const rates = binaryRates(counts)
+  // Cases with score at least t are predicted positive; undefined ratios are NaN.
+  const { counts, rates } = useMemo(() => {
+    const pred = scores.map((s) => (s >= threshold ? 1 : 0))
+    const [[tn, fp], [fn, tp]] = toArray(confusionMatrix(yFlat, pred, { labels: [0, 1] }).matrix) as Rows
+    const ratio = { zeroDivision: NaN }
+    const specificity = specificityScore(yFlat, pred, ratio).estimate.value
+    const recall = recallScore(yFlat, pred, ratio).estimate.value
+    const rates = {
+      accuracy: accuracyScore(yFlat, pred).estimate.value,
+      balancedAccuracy: balancedAccuracyScore(yFlat, pred).estimate.value,
+      precision: precisionScore(yFlat, pred, ratio).estimate.value,
+      recall,
+      falseNegativeRate: 1 - recall,
+      specificity,
+      falsePositiveRate: 1 - specificity,
+      f1: f1Score(yFlat, pred, ratio).estimate.value,
+      matthewsCorrelation: matthewsCorrcoef(yFlat, pred).estimate.value,
+      cohensKappa: cohenKappaScore(yFlat, pred).estimate.value,
+    }
+    return { counts: { tp, fp, fn, tn }, rates }
+  }, [yFlat, scores, threshold])
 
   const probabilistic = useMemo(() => {
     if (!scorer.probability) return null
     const p = scorer.probability(datasetObj.x)
-    return { logLoss: logLoss(yFlat, p), brier: brierScore(yFlat, p) }
+    return { logLoss: logLoss(yFlat, p).estimate.value, brier: brierScoreLoss(yFlat, p).estimate.value }
   }, [scorer, datasetObj, yFlat])
 
   // Decision boundary lines at threshold
   const boundary = useMemo(
-    () => polylines(contourLines(plane.gx, plane.gy, field, threshold)),
+    () => polylines(contourLines(field, threshold, { x: plane.gx, y: plane.gy })),
     [plane, field, threshold],
   )
   const bayesBoundary = useMemo(
-    () => (bayes ? polylines(contourLines(plane.gx, plane.gy, bayes.onGrid, 0)) : null),
+    () => (bayes ? polylines(contourLines(bayes.onGrid, 0, { x: plane.gx, y: plane.gy })) : null),
     [plane, bayes],
   )
 
@@ -350,12 +356,13 @@ export function ClassifierDashboard() {
   const histograms = useMemo(() => {
     const bars = (c: 0 | 1) => {
       const h = histogram(
-        Array.from(scores).filter((_, i) => yFlat[i] === c),
+        scores.filter((_, i) => yFlat[i] === c),
         { bins: BINS, range: scoreRange },
       )
       const edges = toFlat(h.edges)
       return {
         x: edges.slice(0, -1).map((e, i) => (e + edges[i + 1]) / 2),
+        edges,
         counts: toFlat(h.counts),
       }
     }
@@ -363,338 +370,412 @@ export function ClassifierDashboard() {
   }, [scores, yFlat, scoreRange])
 
   // Synchronise threshold drag on ROC or PR
-  const fromCurve = (i: number, thresholds: Tensor) => {
-    const v = toFlat(thresholds)[i]
+  const fromCurve = (i: number, thresholds: readonly number[]) => {
+    const v = thresholds[i]
     if (Number.isFinite(v)) setThreshold(v)
   }
 
   const px = useMemo(() => plane.rows.map((r) => r[0]), [plane])
   const py = useMemo(() => plane.rows.map((r) => r[1]), [plane])
 
-  // Axes
-  const fx1 = useAxis({ label: 'x₁', nice: false })
-  const fx2 = useAxis({ label: 'x₂', equal: fx1, nice: false })
-  const sx = useAxis({
-    label: scorer.kind === 'log-odds' ? 'Log-Odds Score' : 'SVM Margin Score',
-    range: scoreRange,
-    nice: false,
-  })
-  const sy = useAxis({ label: 'Count', nice: true })
-  const rocX = useAxis({ label: 'False Positive Rate (FPR)', range: [0, 1], nice: false })
-  const rocY = useAxis({ label: 'True Positive Rate (TPR / Recall)', range: [0, 1], nice: false })
-  const prX = useAxis({ label: 'Recall (TPR)', range: [0, 1], nice: false })
-  const prY = useAxis({ label: 'Precision (PPV)', range: [0, 1], nice: false })
-
+  const tk = useTokens()
+  const mode = useColourMode()
   const scoreName = scorer.kind === 'log-odds' ? 'log-odds' : 'margin'
+  const featureLimits = useMemo(
+    () => ({
+      x: [plane.gx[0], plane.gx[plane.gx.length - 1]] as [number, number],
+      y: [plane.gy[0], plane.gy[plane.gy.length - 1]] as [number, number],
+    }),
+    [plane],
+  )
+
+  // Panel 1: the score field, the decision boundary at t, the Bayes boundary and the cases by class.
+  const surface = useMemo(
+    () =>
+      heatmap(field, {
+        x: plane.gx,
+        y: plane.gy,
+        ramp: [...palette.diverging.negative, palette.diverging.midpoint[mode], ...palette.diverging.positive],
+        centre: 0,
+        range: scoreRange,
+        label: scoreName,
+        opacity: 0.4,
+      }),
+    [field, plane, scoreRange, scoreName, mode],
+  )
+  const buildFeature = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          surface,
+          lines([
+            ...(bayesBoundary
+              ? [
+                  {
+                    name: 'Bayes Boundary',
+                    ...bayesBoundary,
+                    colour: tk.muted,
+                    dash: 'dashed' as const,
+                    width: 1.5,
+                    opacity: 0.7,
+                  },
+                ]
+              : []),
+            { name: 'Decision Boundary', ...boundary, colour: tk.tab6, width: 2.5 },
+          ]),
+          points(
+            (['Class 0 (Negative)', 'Class 1 (Positive)'] as const).flatMap((name, c) => {
+              const idx = yFlat.flatMap((v, i) => (v === c ? [i] : []))
+              return idx.length === 0
+                ? []
+                : [
+                    {
+                      name,
+                      x: idx.map((i) => px[i]),
+                      y: idx.map((i) => py[i]),
+                      colour: c === 0 ? tk.tab0 : tk.tab1,
+                      size: 7,
+                    },
+                  ]
+            }),
+          ),
+        ],
+        {
+          figure: fig,
+          title: '1 · Decision Boundary in Feature Space',
+          aspect: 'equal',
+          x: { label: 'x₁', limits: featureLimits.x },
+          y: { label: 'x₂', limits: featureLimits.y },
+        },
+      ),
+    [surface, bayesBoundary, boundary, yFlat, px, py, featureLimits, tk],
+  )
+
+  // Panel 2: the score histograms of the two classes and the threshold.
+  const countTop = Math.max(...histograms[0].counts, ...histograms[1].counts, 1)
+  const buildScores = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          ...histograms.map((h, c) =>
+            histogramLayer(h.x, {
+              bins: h.edges,
+              weights: h.counts,
+              name: c === 0 ? 'Class 0 Scores' : 'Class 1 Scores',
+              colour: c === 0 ? tk.tab0 : tk.tab7,
+              opacity: 0.6,
+            }),
+          ),
+          lines([
+            {
+              name: 'Threshold t',
+              x: [threshold, threshold],
+              y: [0, countTop],
+              colour: tk.tab6,
+              width: 2,
+              dash: 'dashed',
+            },
+          ]),
+        ],
+        {
+          figure: fig,
+          title: '2 · Class Score Distributions & Threshold',
+          x: { label: scorer.kind === 'log-odds' ? 'Log-Odds Score' : 'SVM Margin Score', limits: scoreRange },
+          y: { label: 'Count' },
+        },
+      ),
+    [histograms, threshold, countTop, scorer.kind, scoreRange, tk],
+  )
+
+  // Panels 3 and 4: ROC and precision-recall curves with the operating point.
+  const prPoint: [number, number] = [rates.recall, Number.isFinite(rates.precision) ? rates.precision : 1]
+  const buildRoc = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'Chance Baseline', x: [0, 1], y: [0, 1], colour: tk.muted, dash: 'dashed', width: 1, opacity: 0.7 },
+            ...(bayesCurves
+              ? [
+                  {
+                    name: 'Bayes-Optimal',
+                    ...bayesCurves.roc,
+                    colour: tk.muted,
+                    dash: 'dashed' as const,
+                    width: 1.5,
+                    opacity: 0.7,
+                  },
+                ]
+              : []),
+            { name: 'ROC', x: roc.x, y: roc.y, colour: tk.tab6, width: 2.5 },
+          ]),
+          points([
+            { name: 'Operating Point', x: [rates.falsePositiveRate], y: [rates.recall], colour: tk.fg, size: 11 },
+          ]),
+        ],
+        {
+          figure: fig,
+          title: `3 · ROC Curve (AUROC = ${fmt(roc.area)})`,
+          x: { label: 'False Positive Rate (FPR)', limits: [0, 1] },
+          y: { label: 'True Positive Rate (TPR / Recall)', limits: [0, 1] },
+        },
+      ),
+    [bayesCurves, roc, rates.falsePositiveRate, rates.recall, tk],
+  )
+  const buildPr = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name: 'Prevalence Baseline',
+              x: [0, 1],
+              y: [prevalence, prevalence],
+              colour: tk.muted,
+              dash: 'dashed',
+              width: 1,
+              opacity: 0.7,
+            },
+            ...(bayesCurves
+              ? [
+                  {
+                    name: 'Bayes-Optimal',
+                    ...bayesCurves.pr,
+                    colour: tk.muted,
+                    dash: 'dashed' as const,
+                    width: 1.5,
+                    opacity: 0.7,
+                  },
+                ]
+              : []),
+            { name: 'PR', x: pr.x, y: pr.y, colour: tk.tab6, width: 2.5 },
+          ]),
+          points([{ name: 'Operating Point', x: [prPoint[0]], y: [prPoint[1]], colour: tk.fg, size: 11 }]),
+        ],
+        {
+          figure: fig,
+          title: `4 · Precision-Recall Curve (AP = ${fmt(pr.area)})`,
+          x: { label: 'Recall (TPR)', limits: [0, 1] },
+          y: { label: 'Precision (PPV)', limits: [0, 1] },
+        },
+      ),
+    [bayesCurves, pr, prevalence, prPoint[0], prPoint[1], tk], // eslint-disable-line react-hooks/exhaustive-deps
+  )
+
+  const readoutGroups: { title: string; items: { label: string; value: string }[] }[] = [
+    {
+      title: `Threshold Metrics at t = ${fmt(threshold)} (P = ${scorer.kind === 'log-odds' ? fmt(item(expit(threshold))) : '—'})`,
+      items: [
+        { label: 'Accuracy', value: fmt(rates.accuracy) },
+        { label: 'Balanced Accuracy', value: fmt(rates.balancedAccuracy) },
+        { label: 'Precision (PPV)', value: fmt(rates.precision) },
+        { label: 'Recall (TPR)', value: fmt(rates.recall) },
+        { label: 'Specificity (TNR)', value: fmt(rates.specificity) },
+        { label: 'F₁ Score', value: fmt(rates.f1) },
+        { label: 'MCC', value: fmt(rates.matthewsCorrelation) },
+        { label: "Cohen's κ", value: fmt(rates.cohensKappa) },
+      ],
+    },
+    {
+      title: 'Ranking & Discrimination Metrics (all t)',
+      items: [
+        { label: 'AUROC', value: fmt(roc.area) },
+        { label: 'Average Precision (AP)', value: fmt(pr.area) },
+        ...(bayesCurves ? [{ label: 'Bayes-Optimal AUROC', value: fmt(bayesCurves.auroc) }] : []),
+      ],
+    },
+    {
+      title: 'Probabilistic Calibration Metrics',
+      items: [
+        ...(probabilistic
+          ? [
+              { label: 'Log Loss (Cross-Entropy)', value: fmt(probabilistic.logLoss) },
+              { label: 'Brier Score', value: fmt(probabilistic.brier) },
+            ]
+          : [{ label: 'Probabilities', value: 'N/A (SVM provides geometric margins)' }]),
+        ...(bayes ? [{ label: 'Bayes Error Rate', value: fmt(bayes.error) }] : []),
+      ],
+    },
+  ]
+
+  const typed = (
+    label: string,
+    value: number,
+    onChange: (v: number) => void,
+    min: number,
+    max: number,
+    step: number,
+    ladder: number[],
+    integer = false,
+  ) => (
+    <NumberField
+      label={label}
+      value={value}
+      onChange={onChange}
+      min={min}
+      max={max}
+      step={step}
+      ladder={ladder}
+      integer={integer}
+      slider={false}
+    />
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Classifier Evaluation Dashboard: Decisions, Scores, and Curves"
       purpose="Explore how a classifier's decision threshold simultaneously shapes the boundary in feature space, divides the score distributions, sets the confusion matrix, and determines the operating point on both the ROC and Precision-Recall curves."
-      defaultSize="XL"
       controls={
-        <div className="flex flex-col gap-3">
-          <ControlGroup title="1 · Data Generation">
-            <Select
-              label="Synthetic Dataset"
-              value={datasetKey}
-              onChange={(v) => setDatasetKey(v as DatasetKey)}
-              options={DATASETS}
-            />
-            <NumberSelector
-              label="Cases n"
-              value={pointCount}
-              onChange={setPointCount}
-              min={60}
-              max={600}
-              step={20}
-              suggestions={[120, 240, 400]}
-            />
-            <NumberSelector
-              label="Prevalence π (Class 1)"
-              value={prevalence}
-              onChange={setPrevalence}
-              min={0.05}
-              max={0.9}
-              step={0.05}
-              suggestions={[0.1, 0.3, 0.5]}
-            />
-            <NumberSelector
-              label="Noise Standard Dev"
-              value={noise}
-              onChange={setNoise}
-              min={0.05}
-              max={0.6}
-              step={0.05}
-              suggestions={[0.1, 0.25, 0.4]}
-            />
-          </ControlGroup>
+        <div className="flex w-full flex-col gap-3">
+          <ControlPanel title="1 · Data Generation" columns={4}>
+            <Select label="Synthetic Dataset" value={datasetKey} onChange={setDatasetKey} options={DATASETS} />
+            {typed('Cases n', pointCount, setPointCount, 60, 600, 20, [120, 240, 400], true)}
+            {typed('Prevalence π (Class 1)', prevalence, setPrevalence, 0.05, 0.9, 0.05, [0.1, 0.3, 0.5])}
+            {typed('Noise Standard Dev', noise, setNoise, 0.05, 0.6, 0.05, [0.1, 0.25, 0.4])}
+          </ControlPanel>
 
-          <ControlGroup title="2 · Classifier & Architecture">
-            <Select
-              label="Classifier Algorithm"
-              value={modelKey}
-              onChange={(v) => setModelKey(v as ModelKey)}
-              options={MODELS}
-            />
-            {modelKey === 'knn' && (
-              <NumberSelector
-                label="Neighbours k"
-                value={knnNeighbors}
-                onChange={setKnnNeighbors}
-                min={1}
-                max={51}
-                step={2}
-                suggestions={[5, 15, 25]}
-              />
-            )}
-            {(modelKey === 'tree' || modelKey === 'forest') && (
-              <NumberSelector
-                label="Tree Max Depth"
-                value={treeDepth}
-                onChange={setTreeDepth}
-                min={1}
-                max={10}
-                step={1}
-                suggestions={[2, 4, 6]}
-              />
-            )}
-            {modelKey === 'forest' && (
-              <NumberSelector
-                label="Ensemble Trees"
-                value={forestTrees}
-                onChange={setForestTrees}
-                min={5}
-                max={100}
-                step={5}
-                suggestions={[20, 40, 80]}
-              />
-            )}
+          <ControlPanel title="2 · Classifier & Architecture" columns={3}>
+            <Select label="Classifier Algorithm" value={modelKey} onChange={setModelKey} options={MODELS} />
+            {modelKey === 'knn' && typed('Neighbours k', knnNeighbors, setKnnNeighbors, 1, 51, 2, [5, 15, 25], true)}
+            {(modelKey === 'tree' || modelKey === 'forest') &&
+              typed('Tree Max Depth', treeDepth, setTreeDepth, 1, 10, 1, [2, 4, 6], true)}
+            {modelKey === 'forest' &&
+              typed('Ensemble Trees', forestTrees, setForestTrees, 5, 100, 5, [20, 40, 80], true)}
             {modelKey === 'svm' && (
               <>
-                <NumberSelector
-                  label="SVM Penalty C"
-                  value={svmC}
-                  onChange={setSvmC}
-                  min={0.1}
-                  max={20}
-                  step={0.5}
-                  suggestions={[0.5, 1, 5]}
-                />
-                <NumberSelector
-                  label="RBF Gamma γ"
-                  value={svmGamma}
-                  onChange={setSvmGamma}
-                  min={0.1}
-                  max={10}
-                  step={0.2}
-                  suggestions={[0.5, 1.4, 3]}
-                />
+                {typed('SVM Penalty C', svmC, setSvmC, 0.1, 20, 0.5, [0.5, 1, 5])}
+                {typed('RBF Gamma γ', svmGamma, setSvmGamma, 0.1, 10, 0.2, [0.5, 1.4, 3])}
               </>
             )}
-            {modelKey === 'mlp' && (
-              <NumberSelector
-                label="Hidden Layer Units"
-                value={mlpWidth}
-                onChange={setMlpWidth}
-                min={4}
-                max={32}
-                step={2}
-                suggestions={[8, 12, 20]}
-              />
-            )}
-          </ControlGroup>
+            {modelKey === 'mlp' && typed('Hidden Layer Units', mlpWidth, setMlpWidth, 4, 32, 2, [8, 12, 20], true)}
+          </ControlPanel>
 
-          <ControlGroup title="3 · Decision Threshold">
-            <NumberSelector
-              label={`Threshold t on ${scoreName}`}
-              value={threshold}
-              onChange={setThreshold}
-              min={scoreRange[0]}
-              max={scoreRange[1]}
-              step={0.05}
-              suggestions={[-1, 0, 1]}
-            />
-          </ControlGroup>
+          <ControlPanel title="3 · Decision Threshold">
+            {typed(
+              `Threshold t on ${scoreName}`,
+              threshold,
+              setThreshold,
+              scoreRange[0],
+              scoreRange[1],
+              0.05,
+              [-1, 0, 1],
+            )}
+          </ControlPanel>
         </div>
       }
-      readouts={{
-        [`Threshold Metrics at t = ${fmt(threshold)} (P = ${scorer.kind === 'log-odds' ? fmt(sigmoid(threshold)) : '—'})`]:
-          (
-            <>
-              <Readout label="Accuracy" value={fmt(rates.accuracy)} />
-              <Readout label="Balanced Accuracy" value={fmt(rates.balancedAccuracy)} />
-              <Readout label="Precision (PPV)" value={fmt(rates.precision)} />
-              <Readout label="Recall (TPR)" value={fmt(rates.recall)} />
-              <Readout label="Specificity (TNR)" value={fmt(rates.specificity)} />
-              <Readout label="F₁ Score" value={fmt(rates.f1)} />
-              <Readout label="MCC" value={fmt(rates.matthewsCorrelation)} />
-              <Readout label="Cohen's κ" value={fmt(rates.cohensKappa)} />
-            </>
-          ),
-        'Ranking & Discrimination Metrics (all t)': (
-          <>
-            <Readout label="AUROC" value={fmt(roc.area)} />
-            <Readout label="Average Precision (AP)" value={fmt(pr.area)} />
-            {bayesCurves && <Readout label="Bayes-Optimal AUROC" value={fmt(bayesCurves.auroc)} />}
-          </>
-        ),
-        'Probabilistic Calibration Metrics': (
-          <>
-            {probabilistic ? (
-              <>
-                <Readout label="Log Loss (Cross-Entropy)" value={fmt(probabilistic.logLoss)} />
-                <Readout label="Brier Score" value={fmt(probabilistic.brier)} />
-              </>
-            ) : (
-              <Readout label="Probabilities" value="N/A (SVM provides geometric margins)" />
-            )}
-            {bayes && <Readout label="Bayes Error Rate" value={fmt(bayes.error)} />}
-          </>
-        ),
-      }}
       caption="Interactive evaluation dashboard comparing model behavior across feature space, score distributions, ROC, PR, and the confusion matrix. Drag threshold handle on the score distribution or operating points on the ROC/PR curves to watch the decision boundary and confusion matrix update in unison."
     >
-      <Dashboard>
-        <DashboardRow ratio={1.15} minHeight={300}>
-          {/* Panel 1: Feature Space Decision Boundary */}
-          <DashboardCell ratio={1.2}>
-            <Plot x={fx1} y={fx2} title="1 · Decision Boundary in Feature Space">
-              <Raster
-                x={plane.gx}
-                y={plane.gy}
-                z={field}
-                scale="diverging"
-                range={scoreRange}
-                valueLabel={scoreName}
-                fillOpacity={0.4}
-              />
-              {bayesBoundary && (
-                <Curve name="Bayes Boundary" x={bayesBoundary.x} y={bayesBoundary.y} muted dashed width={1.5} />
-              )}
-              <Curve name="Decision Boundary" x={boundary.x} y={boundary.y} slot={6} width={2.5} />
-              <Points
-                name="Data Cases"
-                x={px}
-                y={py}
-                group={yFlat}
-                groupNames={['Class 0 (Negative)', 'Class 1 (Positive)']}
-                size={7}
-              />
-            </Plot>
-          </DashboardCell>
-
-          {/* Panel 2: Score Distributions */}
-          <DashboardCell ratio={1.0}>
-            <Plot x={sx} y={sy} title="2 · Class Score Distributions & Threshold">
-              <Bars name="Class 0 Scores" x={histograms[0].x} y={histograms[0].counts} slot={0} opacity={0.6} />
-              <Bars name="Class 1 Scores" x={histograms[1].x} y={histograms[1].counts} slot={7} opacity={0.6} />
-              <Curve
-                name="Threshold t"
-                x={[threshold, threshold]}
-                y={[0, Math.max(...histograms[0].counts, ...histograms[1].counts, 1)]}
-                slot={6}
-                width={2}
-                dashed
-              />
-              <Handle kind="x" at={threshold} onDrag={setThreshold} label="t" />
-            </Plot>
-          </DashboardCell>
-        </DashboardRow>
-
-        <DashboardRow ratio={1.0} minHeight={280}>
-          {/* Panel 3: ROC Curve */}
-          <DashboardCell ratio={1.0}>
-            <Plot x={rocX} y={rocY} title={`3 · ROC Curve (AUROC = ${fmt(roc.area)})`}>
-              <Curve name="Chance Baseline" x={[0, 1]} y={[0, 1]} muted dashed width={1} />
-              {bayesCurves && (
-                <Curve name="Bayes-Optimal" x={bayesCurves.roc.x} y={bayesCurves.roc.y} muted dashed width={1.5} />
-              )}
-              <Curve name="ROC" x={toFlat(roc.x)} y={toFlat(roc.y)} slot={6} width={2.5} />
-              <Points name="Operating Point" x={[rates.falsePositiveRate]} y={[rates.recall]} emphasis size={11} />
-              <Handle
-                kind="point"
-                at={[rates.falsePositiveRate, rates.recall]}
+      <div className="flex flex-col gap-4">
+        <div className="grid gap-4 md:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+          <ResponsiveChart className="min-w-0" aspect={1.15} build={buildFeature} />
+          <ResponsiveChart
+            className="min-w-0"
+            aspect={1.15}
+            build={buildScores}
+            overlay={
+              <DraggableLine
+                axis="x"
+                value={threshold}
+                onChange={setThreshold}
+                min={scoreRange[0]}
+                max={scoreRange[1]}
                 label="t"
-                onDrag={(p) => fromCurve(nearest(toFlat(roc.x), toFlat(roc.y), p)[0], roc.thresholds)}
               />
-            </Plot>
-          </DashboardCell>
+            }
+          />
+        </div>
 
-          {/* Panel 4: Precision-Recall Curve */}
-          <DashboardCell ratio={1.0}>
-            <Plot x={prX} y={prY} title={`4 · Precision-Recall Curve (AP = ${fmt(pr.area)})`}>
-              <Curve name="Prevalence Baseline" x={[0, 1]} y={[prevalence, prevalence]} muted dashed width={1} />
-              {bayesCurves && (
-                <Curve name="Bayes-Optimal" x={bayesCurves.pr.x} y={bayesCurves.pr.y} muted dashed width={1.5} />
-              )}
-              <Curve name="PR" x={toFlat(pr.x)} y={toFlat(pr.y)} slot={6} width={2.5} />
-              <Points
-                name="Operating Point"
-                x={[rates.recall]}
-                y={[Number.isFinite(rates.precision) ? rates.precision : 1]}
-                emphasis
-                size={11}
+        <div className="grid gap-4 md:grid-cols-3">
+          <ResponsiveChart
+            className="min-w-0"
+            aspect={1}
+            build={buildRoc}
+            overlay={
+              <DraggablePoints
+                points={[[rates.falsePositiveRate, rates.recall]]}
+                onChange={(pts) => {
+                  const p = pts[0]
+                  if (p) fromCurve(nearest(roc.x, roc.y, p)[0], roc.thresholds)
+                }}
+                colour={tk.fg}
+                labels={['t']}
               />
-              <Handle
-                kind="point"
-                at={[rates.recall, Number.isFinite(rates.precision) ? rates.precision : 1]}
-                label="t"
-                onDrag={(p) => fromCurve(nearest(toFlat(pr.x), toFlat(pr.y), p)[0], pr.thresholds)}
+            }
+          />
+          <ResponsiveChart
+            className="min-w-0"
+            aspect={1}
+            build={buildPr}
+            overlay={
+              <DraggablePoints
+                points={[prPoint]}
+                onChange={(pts) => {
+                  const p = pts[0]
+                  if (p) fromCurve(nearest(pr.x, pr.y, p)[0], pr.thresholds)
+                }}
+                colour={tk.fg}
+                labels={['t']}
               />
-            </Plot>
-          </DashboardCell>
+            }
+          />
+          <div className="flex h-full flex-col justify-center rounded-lg border border-border/70 bg-card p-3 shadow-2xs">
+            <div className="mb-2 text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+              5 · Confusion Matrix (Counts & Rates)
+            </div>
+            <div className="grid grid-cols-3 gap-1.5 text-center text-xs">
+              <div className="p-1"></div>
+              <div className="rounded bg-muted/60 p-1 font-semibold">Pred Pos</div>
+              <div className="rounded bg-muted/60 p-1 font-semibold">Pred Neg</div>
 
-          {/* Panel 5: Confusion Matrix Contingency Table */}
-          <DashboardCell ratio={1.0}>
-            <div className="flex h-full flex-col justify-center rounded-lg border border-border/70 bg-card p-3 shadow-2xs">
-              <div className="mb-2 text-xs font-semibold tracking-wider text-muted-foreground uppercase">
-                5 · Confusion Matrix (Counts & Rates)
+              <div className="flex items-center justify-end pr-1 font-semibold">Act Pos</div>
+              <div className="flex flex-col items-center justify-center rounded border border-emerald-500/40 bg-emerald-500/10 p-2">
+                <span className="font-mono text-[10px] text-muted-foreground">TP</span>
+                <span className="font-mono text-base font-bold text-foreground">{counts.tp}</span>
+                <span className="text-[10px] text-muted-foreground">TPR: {fmt(rates.recall)}</span>
               </div>
-              <div className="grid grid-cols-3 gap-1.5 text-center text-xs">
-                <div className="p-1"></div>
-                <div className="rounded bg-muted/60 p-1 font-semibold">Pred Pos</div>
-                <div className="rounded bg-muted/60 p-1 font-semibold">Pred Neg</div>
-
-                <div className="flex items-center justify-end pr-1 font-semibold">Act Pos</div>
-                <div className="flex flex-col items-center justify-center rounded border border-emerald-500/40 bg-emerald-500/10 p-2">
-                  <span className="font-mono text-[10px] text-muted-foreground">TP</span>
-                  <span className="font-mono text-base font-bold text-foreground">{counts.tp}</span>
-                  <span className="text-[10px] text-muted-foreground">TPR: {fmt(rates.recall)}</span>
-                </div>
-                <div className="flex flex-col items-center justify-center rounded border border-destructive/30 bg-destructive/10 p-2">
-                  <span className="font-mono text-[10px] text-muted-foreground">FN</span>
-                  <span className="font-mono text-base font-bold text-foreground">{counts.fn}</span>
-                  <span className="text-[10px] text-muted-foreground">FNR: {fmt(rates.falseNegativeRate)}</span>
-                </div>
-
-                <div className="flex items-center justify-end pr-1 font-semibold">Act Neg</div>
-                <div className="flex flex-col items-center justify-center rounded border border-destructive/30 bg-destructive/10 p-2">
-                  <span className="font-mono text-[10px] text-muted-foreground">FP</span>
-                  <span className="font-mono text-base font-bold text-foreground">{counts.fp}</span>
-                  <span className="text-[10px] text-muted-foreground">FPR: {fmt(rates.falsePositiveRate)}</span>
-                </div>
-                <div className="flex flex-col items-center justify-center rounded border border-emerald-500/40 bg-emerald-500/10 p-2">
-                  <span className="font-mono text-[10px] text-muted-foreground">TN</span>
-                  <span className="font-mono text-base font-bold text-foreground">{counts.tn}</span>
-                  <span className="text-[10px] text-muted-foreground">TNR: {fmt(rates.specificity)}</span>
-                </div>
+              <div className="flex flex-col items-center justify-center rounded border border-destructive/30 bg-destructive/10 p-2">
+                <span className="font-mono text-[10px] text-muted-foreground">FN</span>
+                <span className="font-mono text-base font-bold text-foreground">{counts.fn}</span>
+                <span className="text-[10px] text-muted-foreground">FNR: {fmt(rates.falseNegativeRate)}</span>
               </div>
-              <div className="mt-3 flex justify-between border-t border-border/50 pt-2 text-[11px] text-muted-foreground">
-                <span>
-                  Precision (PPV): <strong className="text-foreground">{fmt(rates.precision)}</strong>
-                </span>
-                <span>
-                  Accuracy: <strong className="text-foreground">{fmt(rates.accuracy)}</strong>
-                </span>
-                <span>
-                  F1: <strong className="text-foreground">{fmt(rates.f1)}</strong>
-                </span>
+
+              <div className="flex items-center justify-end pr-1 font-semibold">Act Neg</div>
+              <div className="flex flex-col items-center justify-center rounded border border-destructive/30 bg-destructive/10 p-2">
+                <span className="font-mono text-[10px] text-muted-foreground">FP</span>
+                <span className="font-mono text-base font-bold text-foreground">{counts.fp}</span>
+                <span className="text-[10px] text-muted-foreground">FPR: {fmt(rates.falsePositiveRate)}</span>
+              </div>
+              <div className="flex flex-col items-center justify-center rounded border border-emerald-500/40 bg-emerald-500/10 p-2">
+                <span className="font-mono text-[10px] text-muted-foreground">TN</span>
+                <span className="font-mono text-base font-bold text-foreground">{counts.tn}</span>
+                <span className="text-[10px] text-muted-foreground">TNR: {fmt(rates.specificity)}</span>
               </div>
             </div>
-          </DashboardCell>
-        </DashboardRow>
-      </Dashboard>
-    </Figure>
+            <div className="mt-3 flex justify-between border-t border-border/50 pt-2 text-[11px] text-muted-foreground">
+              <span>
+                Precision (PPV): <strong className="text-foreground">{fmt(rates.precision)}</strong>
+              </span>
+              <span>
+                Accuracy: <strong className="text-foreground">{fmt(rates.accuracy)}</strong>
+              </span>
+              <span>
+                F1: <strong className="text-foreground">{fmt(rates.f1)}</strong>
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div className="grid gap-3 md:grid-cols-3">
+          {readoutGroups.map((g) => (
+            <div key={g.title} className="flex flex-col gap-1.5">
+              <span className="text-xs font-medium text-muted-foreground">{g.title}</span>
+              <Readouts items={g.items} />
+            </div>
+          ))}
+        </div>
+      </div>
+    </FigureFrame>
   )
 }

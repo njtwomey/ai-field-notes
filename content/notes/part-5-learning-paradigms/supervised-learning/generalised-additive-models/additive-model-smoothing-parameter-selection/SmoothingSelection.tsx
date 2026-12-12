@@ -1,118 +1,160 @@
-import { useMemo } from 'react'
-import {
-  Curve,
-  Figure,
-  float,
-  formatNumber,
-  Handle,
-  int,
-  Plot,
-  Points,
-  Readout,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
-import { evaluate, logDet, makeBasis, penalise, smooth } from '../../regression/nonlinear-regression/_shared/splines'
-import { linspace, toFlat } from 'aifn-compute/foundation/tensor'
-import { normal, stream, uniform } from 'aifn-compute/foundation/random'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { DraggableLine, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { Generator, keyFromPath } from 'omai-engine/random'
+import { item, linspace, toFlat } from 'omai-engine/tensor'
+import { criteriaAt, fitAt, splineProblem } from '../_shared/smoothing-selection'
 
 const N = 100
-const KNOTS = Array.from({ length: 16 }, (_, i) => (i + 1) / 17)
+const K = 20
 const LOG_LAMBDAS = toFlat(linspace(-8, 1, 37))
 const GRID = toFlat(linspace(0, 1, 101))
 const truth = (x: number) => Math.sin(2 * Math.PI * x)
 
-/** Rescale a criterion to [0, 1] over the grid so that GCV and REML share one axis. */
+/** Rescale a criterion to [0, 1] over the grid so that the criteria share one axis. */
 const unit = (v: number[]) => {
   const lo = Math.min(...v)
   const hi = Math.max(...v)
   return v.map((x) => (x - lo) / (hi - lo || 1))
 }
+const argmin = (v: number[]) => LOG_LAMBDAS[v.indexOf(Math.min(...v))]
 
 export function SmoothingSelection() {
-  const state = useFigureState({
-    logLambda: float(-3, { min: -8, max: 1, step: 0.05, label: 'log₁₀ λ', format: (v) => v.toFixed(2) }),
-    noise: float(0.3, { min: 0.05, max: 1.5, step: 0.05, label: 'noise σ' }),
-    seed: int(5, { ge: 0, label: 'seed' }),
-  })
+  const { values, set } = useParams({ logLambda: -3, noise: 0.3, gamma: 1, seed: 5 })
+  const tk = useTokens()
 
   const data = useMemo(() => {
-    const r = stream(state.seed)
-    const x = Array.from({ length: N }, () => uniform(r))
-    const eps = Array.from({ length: N }, () => normal(r))
-    return { x, y: x.map((xi, i) => truth(xi) + state.noise * eps[i]) }
-  }, [state.seed, state.noise])
-  const basis = useMemo(() => makeBasis(data.x, KNOTS, 0, 1), [data])
-  const p = basis.BtB.length
+    const r = new Generator(keyFromPath(0, values.seed))
+    const x = Array.from({ length: N }, () => item(r.uniform([])))
+    const eps = Array.from({ length: N }, () => item(r.normal([])))
+    return { x, y: x.map((xi, i) => truth(xi) + values.noise * eps[i]) }
+  }, [values.seed, values.noise])
+  const problem = useMemo(() => splineProblem(data.x, data.y, K), [data])
 
-  // Both criteria over the λ grid. The penalty's null space (straight lines) has dimension 2.
+  // GCV, REML and exact leave-one-out CV over the λ grid, one penalised solve per λ.
   const curves = useMemo(() => {
-    const gcv: number[] = []
-    const reml: number[] = []
-    for (const lg of LOG_LAMBDAS) {
-      const lambda = 10 ** lg
-      const s = penalise(basis, lambda)
-      const f = smooth(s, data.y)
-      const rss = data.y.reduce((acc, y, i) => acc + (y - f.fitted[i]) ** 2, 0)
-      const pen =
-        lambda * f.coef.reduce((acc, c, j) => acc + c * f.coef.reduce((q, d, k) => q + basis.omega[j][k] * d, 0), 0)
-      gcv.push((N * rss) / (N - s.edf) ** 2)
-      reml.push((N - 2) * Math.log(rss + pen) + logDet(s.A) - (p - 2) * Math.log(lambda))
+    const c = LOG_LAMBDAS.map((lg) => criteriaAt(problem, lg, values.gamma))
+    const gcv = c.map((v) => v.gcv)
+    const reml = c.map((v) => v.reml)
+    const cv = c.map((v) => v.cv)
+    return {
+      gcv: unit(gcv),
+      reml: unit(reml),
+      cv: unit(cv),
+      gcvBest: argmin(gcv),
+      remlBest: argmin(reml),
+      cvBest: argmin(cv),
     }
-    const best = (v: number[]) => LOG_LAMBDAS[v.indexOf(Math.min(...v))]
-    return { gcv: unit(gcv), reml: unit(reml), gcvBest: best(gcv), remlBest: best(reml) }
-  }, [basis, data, p])
+  }, [problem, values.gamma])
 
-  const smoother = useMemo(() => penalise(basis, 10 ** state.logLambda), [basis, state.logLambda])
-  const fit = useMemo(() => smooth(smoother, data.y), [smoother, data])
+  const fit = useMemo(() => fitAt(problem, values.logLambda, GRID), [problem, values.logLambda])
 
-  const criteria = [
-    { name: 'GCV', x: LOG_LAMBDAS, y: curves.gcv, slot: 0 },
-    { name: 'REML', x: LOG_LAMBDAS, y: curves.reml, slot: 1 },
-  ] as const
-  const fitSeries = [
-    { name: 'data', x: data.x, y: data.y, muted: true },
-    { name: 'true curve', x: GRID, y: GRID.map(truth), slot: 2, dashed: true },
-    { name: 'fit at chosen λ', x: GRID, y: evaluate(smoother, fit.coef, GRID), slot: 3 },
-  ] as const
+  const buildCriteria = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'leave-one-out CV', x: LOG_LAMBDAS, y: curves.cv, colour: tk.muted, dash: 'dashed' },
+            { name: 'GCV', x: LOG_LAMBDAS, y: curves.gcv, colour: tk.tab0 },
+            { name: 'REML', x: LOG_LAMBDAS, y: curves.reml, colour: tk.tab1 },
+          ]),
+        ],
+        {
+          figure: fig,
+          x: { label: 'log₁₀ λ', limits: [-8, 1] },
+          y: { label: 'criterion (rescaled)', limits: [0, 1] },
+        },
+      ),
+    [curves, tk],
+  )
+  const buildFit = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          points([{ name: 'data', x: data.x, y: data.y, colour: tk.muted }]),
+          lines([
+            { name: 'true curve', x: GRID, y: GRID.map(truth), colour: tk.tab2, dash: 'dashed' },
+            { name: 'fit at chosen λ', x: GRID, y: fit.curve, colour: tk.tab3 },
+          ]),
+        ],
+        { figure: fig, x: { label: 'x', limits: [0, 1] }, y: { label: 'y', limits: [-3, 3] } },
+      ),
+    [data, fit, tk],
+  )
 
-  const xAxis = useAxis({ label: 'log₁₀ λ', range: [-8, 1] })
-  const yAxis = useAxis({ label: 'criterion (rescaled)', range: [0, 1] })
-  const xAxis2 = useAxis({ label: 'x', range: [0, 1] })
-  const yAxis2 = useAxis({ label: 'y', range: [-3, 3] })
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Choosing λ by GCV and REML"
-      state={state}
       caption={
         <>
-          A penalised cubic spline with 20 basis functions fitted to 100 noisy points. The left panel plots both
-          criteria against log₁₀ λ, each rescaled to run from 0 at its minimum to 1. Drag the vertical line, or use the
-          slider, to fit at any λ. Draw new samples: the GCV choice jumps around more than the REML choice, and now and
-          then lands on a much smaller λ that follows the noise.
+          A cubic regression spline with 20 basis functions and the penalty λ∫f″², fitted to 100 noisy points. The left
+          panel plots three criteria against log₁₀ λ, each rescaled to run from 0 at its minimum to 1: exact
+          leave-one-out cross-validation, GCV and REML. Drag the vertical line to fit at any λ. Draw new samples with
+          the seed: the GCV choice jumps around more than the REML choice, and on some samples (seeds 17 and 29) lands
+          on a much smaller λ whose fit follows the noise. Raising γ above 1 counts each effective degree of freedom γ
+          times in GCV and moves its choice towards smoother fits.
         </>
       }
-
-      readouts={
+      controls={
         <>
-          <Readout label="effective df" value={formatNumber(smoother.edf)} />
-          <Readout label="GCV best log₁₀ λ" value={curves.gcvBest.toFixed(2)} />
-          <Readout label="REML best log₁₀ λ" value={curves.remlBest.toFixed(2)} />
+          <NumberField
+            label="log₁₀ λ"
+            value={values.logLambda}
+            onChange={(v) => set({ logLambda: v })}
+            min={-8}
+            max={1}
+            step={0.05}
+            format={(v) => v.toFixed(2)}
+          />
+          <NumberField
+            label="noise σ"
+            value={values.noise}
+            onChange={(v) => set({ noise: v })}
+            min={0.05}
+            max={1.5}
+            step={0.05}
+          />
+          <NumberField
+            label="GCV γ"
+            value={values.gamma}
+            onChange={(v) => set({ gamma: v })}
+            min={1}
+            max={2}
+            step={0.1}
+          />
+          <NumberField label="seed" value={values.seed} onChange={(v) => set({ seed: v })} min={0} integer />
         </>
       }
+      readouts={[
+        { label: 'effective df', value: formatNumber(fit.edf) },
+        { label: 'GCV best log₁₀ λ', value: curves.gcvBest.toFixed(2) },
+        { label: 'REML best log₁₀ λ', value: curves.remlBest.toFixed(2) },
+        { label: 'CV best log₁₀ λ', value: curves.cvBest.toFixed(2) },
+      ]}
     >
       <div className="grid gap-2 md:grid-cols-2">
-        <Plot x={xAxis} y={yAxis} height={260}>
-          <Curve {...criteria[0]} />
-          <Curve {...criteria[1]} />
-          <Handle {...state.handle('logLambda', { label: 'λ' })} />
-        </Plot>
-        <Plot x={xAxis2} y={yAxis2} height={260}>
-          <Points {...fitSeries[0]} />
-          <Curve {...fitSeries[1]} />
-          <Curve {...fitSeries[2]} />
-        </Plot>
+        <ResponsiveChart
+          className="min-w-0"
+          aspect={360 / 260}
+          build={buildCriteria}
+          overlay={
+            <DraggableLine
+              axis="x"
+              value={values.logLambda}
+              onChange={(v) => set({ logLambda: v })}
+              min={-8}
+              max={1}
+              step={0.05}
+              label="λ"
+            />
+          }
+        />
+        <ResponsiveChart className="min-w-0" aspect={360 / 260} build={buildFit} />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

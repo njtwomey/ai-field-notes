@@ -1,14 +1,14 @@
 ---
 title: 'Training deep networks'
 kind: overview
-summary: 'The methods that make deep networks trainable and keep them from overfitting: momentum, RMSProp and Adam, learning-rate schedules, initialisation, batch and layer normalisation, residual connections, weight decay, early stopping, dropout and data augmentation.'
+summary: 'The recipe that makes deep networks train and generalise: scaled initialisation and residual connections, normalisation layers, momentum or Adam with a warmup-and-decay schedule, gradient clipping, and weight decay, dropout, augmentation and early stopping.'
 tags: [deep-learning, optimisation, regularisation, overview]
-aliases: [deep network training, neural network training]
+aliases: [deep network training, neural network training, training recipe]
 requires: [multilayer-perceptron, backpropagation, gradient-descent]
 related: [foundations-of-feedforward-networks, regularisation, first-order-methods]
-references: [goodfellow2016]
+references: [goodfellow2016, goyal2017, wightman2021resnet]
 status: draft
-updated: 2026-10-12
+updated: 2026-12-05
 ---
 
 <Definition>
@@ -21,65 +21,75 @@ propagation, optimisation and regularisation <Cite id="goodfellow2016" />.
 
 ## What it is for
 
-A deep network defined on paper is useless until its weights are found, and plain <Gloss name="sgd">stochastic gradient
-descent</Gloss> on a deep, freshly initialised network often fails. It can stall, diverge, or reach a low training loss
-with a high test loss. The techniques here are the standard recipe that makes training reliable: an adaptive optimiser
-with a warmup and decay schedule, scaled initialisation, normalisation layers, residual connections and some form of
-regularisation. Every architecture in this Part, from <NoteLink to="convolutional-networks">convolutional
-networks</NoteLink> to <Gloss name="llm">large language models</Gloss>, is trained with a combination of them.
+Plain <Gloss name="sgd">stochastic gradient descent</Gloss> on a deep, freshly initialised network often fails. It can
+stall, diverge, or reach a low training loss with a high test loss. The notes here give the standard recipe that makes
+training reliable. Every architecture in this Part, from <NoteLink to="convolutional-networks">convolutional
+networks</NoteLink> to <Gloss name="llm">large language models</Gloss>, is trained with a combination of its steps.
 
-## Main ideas
+## The recipe, in order
 
-**Signals must keep their scale through depth.** The gradient at a layer is a product of one Jacobian per layer above
-it, so it vanishes or explodes geometrically unless each factor stays near one;
+The steps below follow the order in which a training run is set up. Each fixes a failure that the earlier steps leave.
+
+**1. Initialise so that signals keep their scale.** The gradient at a layer is a product of one Jacobian per layer
+above it, so it vanishes or explodes geometrically unless each factor stays near one;
 <NoteLink to="vanishing-and-exploding-gradients" /> derives this. <NoteLink to="weight-initialisation" /> chooses each
 layer's weight variance, Xavier for tanh and He for <Gloss name="relu" />, so that activations and gradients keep a
-constant scale at the start of training. <NoteLink to="residual-connections" /> add each layer's input to its output,
-giving the gradient an identity path to every layer.
+constant scale at the first step. <NoteLink to="residual-connections" /> add each block's input to its output, which
+gives the gradient an identity path to every layer and lets networks of hundreds of layers train.
 
-**Normalisation keeps activations well scaled during training.** <NoteLink to="batch-normalisation" /> standardises each
-feature over the mini-batch, then applies a learned scale and shift, which permits larger
-<Gloss name="learning-rate">learning rates</Gloss>. <NoteLink to="layer-normalisation" /> standardises over the features
-of one example, so it does not depend on the batch; it and its variant <Gloss name="rmsnorm" /> are the normalisation of
-<NoteLink to="transformers">transformers</NoteLink>.
+**2. Normalise to keep the scale during training.** Initialisation fixes the scale only at the start.
+<NoteLink to="batch-normalisation" /> standardises each feature over the minibatch and permits larger
+<Gloss name="learning-rate">learning rates</Gloss>, at the cost of a dependence on the batch.
+<NoteLink to="layer-normalisation" /> standardises over the features of one example instead; it and its variant
+<Gloss name="rmsnorm" /> are the normalisation of <NoteLink to="transformers">transformers</NoteLink>.
+<NoteLink to="weight-and-spectral-normalisation" /> normalise the weights rather than the activations.
 
-**Optimisers adapt the step.** <NoteLink to="momentum-and-nesterov" /> accumulates a velocity so that consistent
-gradient directions build up and oscillating ones cancel. <NoteLink to="adagrad-and-rmsprop" /> rescale each coordinate
-by the root of its accumulated squared gradient. <NoteLink to="adam" /> combines the two, with bias correction, and is
-the default optimiser for most deep networks.
+**3. Choose an optimiser and a schedule.** <NoteLink to="momentum-and-nesterov" /> accumulates a velocity so that
+consistent gradient directions build up and oscillating ones cancel. <NoteLink to="adagrad-and-rmsprop" /> rescale each
+coordinate by the root of its accumulated squared gradient, and <NoteLink to="adam" /> combines the two with bias
+correction. Momentum $0.9$ with a step size scaled to the batch size remains the recipe for convolutional networks on
+<Gloss name="imagenet" /> <Cite id="goyal2017" />; Adam with <NoteLink to="decoupled-weight-decay" />, AdamW, is the
+default for transformers. <NoteLink to="lion-and-sign-based-optimisers" /> and <NoteLink to="shampoo-and-muon" /> are
+newer alternatives that use less memory or precondition whole weight matrices. <NoteLink to="learning-rate-schedules" />
+explains why large early steps and small late steps work best: a linear warmup protects the first steps, and a cosine or
+linear decay lowers the noise floor at the end.
 
-**The step size should change over training.** <NoteLink to="learning-rate-schedules" /> explains why large early
-steps make fast progress and small late steps lower the noise floor of stochastic gradients. Linear warmup protects the
-first steps, when adaptive optimisers' statistics are unreliable, and cosine decay is a common shape for the rest.
+**4. Clip the gradient.** A single batch can produce a gradient many times larger than usual, especially in
+<NoteLink to="recurrent-networks">recurrent networks</NoteLink> and early in training.
+<NoteLink to="gradient-clipping" /> rescales any gradient whose norm exceeds a threshold, so one bad step cannot undo
+the run.
 
-**Regularisation trades training fit for generalisation.** <NoteLink to="decoupled-weight-decay" /> shrinks weights
-outside the gradient step, which differs from an L2 penalty under Adam and gives AdamW.
-<NoteLink to="early-stopping" /> returns the parameters with the best validation loss and acts like an L2 penalty.
-<NoteLink to="dropout" /> zeroes random units during training and approximates an average over many subnetworks.
-<NoteLink to="data-augmentation" /> trains on label-preserving transformations of each example, encoding known
-invariances.
+**5. Regularise.** A network that fits its training set needs a reason to fit it smoothly.
+<NoteLink to="decoupled-weight-decay" /> shrinks every weight by a fixed fraction per step. <NoteLink to="dropout" />
+zeroes random units during training. <NoteLink to="data-augmentation" /> trains on transformed copies of each example,
+which encodes known invariances; <NoteLink to="mixup-and-cutmix" /> train on mixtures of examples and their labels, and
+<NoteLink to="label-smoothing" /> softens the targets. <NoteLink to="early-stopping" /> returns the parameters with
+the best validation loss. Current image-classification recipes combine several of these at once, with strengths tuned
+to the model size <Cite id="wightman2021resnet" />.
 
-**Generalisation can arrive long after fitting.** <NoteLink to="grokking" /> describes networks that reach zero training
-loss early, stay at chance on held-out data, and then generalise abruptly after many more steps under
-<Gloss name="weight-decay">weight decay</Gloss>.
+## What training finds
+
+Three notes study the result of training rather than a step of the recipe.
+<NoteLink to="loss-landscape-and-mode-connectivity" /> shows that independently trained solutions are joined by paths
+of low loss. The <NoteLink to="lottery-ticket-hypothesis" /> finds sparse subnetworks that train as well as the dense
+network from the same initial weights. <NoteLink to="grokking" /> describes networks that fit their training set early
+and generalise abruptly many steps later under <Gloss name="weight-decay">weight decay</Gloss>.
 
 ## How the notes fit together
 
-The notes form three groups that can be read in any order after the foundations.
-
-- Signal propagation: <NoteLink to="vanishing-and-exploding-gradients" />, then
-  <NoteLink to="weight-initialisation" />, <NoteLink to="residual-connections" />,
-  <NoteLink to="batch-normalisation" /> and <NoteLink to="layer-normalisation" />.
-- Optimisation: <NoteLink to="momentum-and-nesterov" />, <NoteLink to="adagrad-and-rmsprop" />,
-  <NoteLink to="adam" />, then <NoteLink to="learning-rate-schedules" />.
-- Regularisation: <NoteLink to="decoupled-weight-decay" /> (which needs Adam), <NoteLink to="early-stopping" />,
-  <NoteLink to="dropout" /> and <NoteLink to="data-augmentation" />, with <NoteLink to="grokking" /> last.
+- **Start with** <NoteLink to="vanishing-and-exploding-gradients" />: it explains why the first two steps of the
+  recipe exist, and the notes on initialisation, residual connections and normalisation build on it.
+- **Optimisers** read in order: momentum, then AdaGrad and RMSProp, then Adam, which combines them. Decoupled weight
+  decay needs Adam; Lion, Shampoo and Muon compare themselves with it.
+- **Regularisation** notes stand alone, except that mixup and CutMix extend data augmentation.
+- **The last three** notes assume the recipe and use trained networks as their object of study.
 
 ## Prerequisites and next steps
 
 The notes assume the <NoteLink to="multilayer-perceptron" />, <NoteLink to="backpropagation" /> and
 <NoteLink to="gradient-descent" />. Several regularisation results compare a method with
 <NoteLink to="ridge-regression" />. The general theory of first-order optimisation is in
-<NoteLink to="first-order-methods" />, and of regularisation in <NoteLink to="regularisation" />. For transformers, the
-same ideas are refined in <NoteLink to="pre-norm-and-post-norm" />, <NoteLink to="training-stability-at-scale" /> and
+<NoteLink to="first-order-methods" />, and of regularisation in <NoteLink to="regularisation" />. Sparse networks for
+deployment are in <NoteLink to="pruning-and-sparsity" />. For transformers, the same ideas are refined in
+<NoteLink to="pre-norm-and-post-norm" />, <NoteLink to="training-stability-at-scale" /> and
 <NoteLink to="maximal-update-parameterisation" />, which transfers learning rates across model sizes.

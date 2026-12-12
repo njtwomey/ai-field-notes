@@ -4,10 +4,10 @@ kind: overview
 summary: 'Online learning predicts on a sequence one round at a time: the learner commits to $\wvec_t$, then sees the loss $f_t$. Its guarantees bound the regret $\sum_t f_t(\wvec_t) - \min_{\uvec}\sum_t f_t(\uvec)$ for every sequence, including sequences chosen by an adversary.'
 tags: [online-learning, regret, learning-theory]
 aliases: [online prediction, sequential prediction, prediction of individual sequences, regret minimisation, no-regret learning, Hannan consistency]
-related: [multi-armed-bandit, stochastic-gradient-descent-theory, probably-approximately-correct-learning, bayesian-inference, kalman-filter, dataset-shift, online-transfer-learning]
+related: [multi-armed-bandit, exp3, stochastic-gradient-descent-theory, probably-approximately-correct-learning, bayesian-inference, kalman-filter, dataset-shift, online-transfer-learning]
 references: [cesabianchi2006, shalevshwartz2012, hazan2016, orabona2019, hoi2021]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-11
 ---
 
 <Definition>
@@ -68,8 +68,13 @@ With **full information** the learner sees the whole function $f_t$, or at least
 says otherwise. With **bandit feedback** the learner sees only the number $f_t(\wvec_t)$. Bandit problems need
 exploration and pay for it in the rate: with $N$ actions the minimax regret is of order $\sqrt{TN}$ under bandit
 feedback and $\sqrt{T\log N}$ under full information. The bandit setting has its own chapter, starting at the
-<NoteLink to="multi-armed-bandit" /> and the adversarial algorithm <NoteLink to="exp3">EXP3</NoteLink>. Partial
-monitoring and label-efficient prediction lie between the two, and <NoteLink to="selective-sampling" /> is one instance.
+<NoteLink to="multi-armed-bandit" />. Its adversarial algorithm, <NoteLink to="exp3">EXP3</NoteLink>, runs Hedge on
+importance-weighted estimates of the losses it did not see and has regret at most $\sqrt{2TN\ln N}$
+<Cite id="auer2002b" />. With a convex decision set and convex losses, <NoteLink to="bandit-convex-optimisation" />
+turns the single observed value into a gradient estimate by perturbing the played point at random. One evaluation per
+round gives regret $O(T^{3/4})$ <Cite id="flaxman2005" />, and two evaluations per round give $O(\sqrt{dT})$ for a
+decision set in $\reals^d$. Partial monitoring and label-efficient prediction lie between full information and bandit
+feedback, and <NoteLink to="selective-sampling" /> is one instance.
 
 ## Notions of regret
 
@@ -95,31 +100,68 @@ Regret against the best fixed decision is weak when the best decision changes; d
 that. Regret against a very rich comparator class, such as all functions, cannot be sublinear; the comparator class
 plays the role of the hypothesis class in batch learning.
 
-## Components
+## Regret rates by setting
 
+The setting decides the best rate a learner can reach. The table lists the standard algorithm for each setting and its
+regret bound. In it, $D$ is the diameter of $\Wcal$, $G$ bounds the gradient norms, $d$ is the dimension of $\Wcal$,
+$\lambda$ is the strong-convexity modulus, $\alpha$ the exp-concavity constant, $\eta_t$ the step size in round $t$,
+$\eta$ the mixability constant, $m$ the number of switches of the best expert, and $\gvec_{1:T,i}$ the vector of the
+$i$th gradient coordinates over the $T$ rounds.
 
+| Setting | Algorithm | Regret |
+| --- | --- | --- |
+| Convex $G$-Lipschitz losses | <NoteLink to="online-gradient-descent" />, $\eta_t = D/(G\sqrt t)$ | $\tfrac32 DG\sqrt T$ |
+| $\lambda$-strongly convex losses | Online gradient descent, $\eta_t = 1/(\lambda t)$ | $O((G^2/\lambda)\log T)$ |
+| $\alpha$-exp-concave losses | <NoteLink to="online-newton-step-and-exp-concavity">Online Newton step</NoteLink> | $O(d(1/\alpha + GD)\log T)$ |
+| Linear losses in $[0, 1]$ on $N$ experts | <NoteLink to="hedge-and-exponential-weights">Hedge</NoteLink> | $\sqrt{(T\ln N)/2}$ |
+| $\eta$-mixable losses, such as log loss | <NoteLink to="aggregating-algorithm-and-mixability">Aggregating algorithm</NoteLink> | $(\ln N)/\eta$ |
+| Sparse gradients on a box of width $D_\infty$ | <NoteLink to="adaptive-online-methods">Diagonal AdaGrad</NoteLink> | $\sqrt2 D_\infty\sum_i{\norm{\gvec_{1:T,i}}}_2$ |
+| Unbounded $\Wcal$, no step size to tune | <NoteLink to="parameter-free-online-learning">Coin betting</NoteLink> | $O(\norm{\uvec}\sqrt{T\log(1 + \norm{\uvec}T)})$ |
+| Best expert switches $m$ times | <NoteLink to="tracking-the-best-expert">Fixed share</NoteLink> | $O(\sqrt{T((m+1)\ln N + m\ln(T/m))})$ |
+| Bandit feedback on $N$ actions | <NoteLink to="exp3">EXP3</NoteLink> | $\sqrt{2TN\ln N}$ |
+| Bandit feedback, convex losses | <NoteLink to="bandit-convex-optimisation">One-point gradient estimates</NoteLink> | $O(T^{3/4})$ |
 
-- **<NoteLink to="online-convex-optimisation" />.** Convex losses over a convex set. <NoteLink
-  to="online-gradient-descent" /> has regret $O(DG\sqrt{T})$, and $O(\log T)$ on strongly convex losses.
-  <NoteLink to="follow-the-regularised-leader" /> is the unifying algorithm, <NoteLink
-  to="online-newton-step-and-exp-concavity">the online Newton step</NoteLink> exploits exp-concavity, and <NoteLink
-  to="adaptive-online-methods" /> tune their geometry to the data. <NoteLink to="online-to-batch-conversion" /> links
-  regret to statistical risk.
-- **Prediction with expert advice.** Combine $N$ forecasters. <NoteLink to="weighted-majority" /> has a mistake
-  bound, <NoteLink to="hedge-and-exponential-weights">Hedge</NoteLink> has regret $\sqrt{(T\ln N)/2}$, and <NoteLink
-  to="lower-bounds-for-online-learning" /> shows that rate cannot be improved. Mixable losses such as log loss give
-  constant regret $\ln N$ with the <NoteLink to="aggregating-algorithm-and-mixability">aggregating
-  algorithm</NoteLink>. <NoteLink to="tracking-the-best-expert" /> handles a best expert that changes.
-- **Streaming and incremental learning.** Practical learners that see each example once: <NoteLink
-  to="online-learning-for-linear-models" />, <NoteLink to="sequential-bayesian-updating" />, <NoteLink
-  to="concept-drift-adaptation" /> and <NoteLink to="streaming-algorithms-for-learning" /> such as reservoir sampling
-  and Hoeffding trees.
+Three patterns run through the table. Curvature buys speed: strong convexity and exp-concavity bring the rate down from
+$\sqrt T$ to $\log T$, and mixability brings it down to a constant. Geometry matters: on the simplex,
+<NoteLink to="online-mirror-descent" /> with the negative entropy as mirror map has regret $\sqrt{2T\ln N}$, where
+Euclidean steps have $\sqrt{TN}$. The entropy measures each loss vector in the max-norm, which is at most 1 for losses
+in $[0, 1]$, while its Euclidean norm can reach $\sqrt N$. Less feedback costs rate: EXP3 pays a factor of order
+$\sqrt N$ over Hedge, and one-point bandit convex optimisation pays $T^{3/4}$ against $\sqrt T$.
+<NoteLink to="follow-the-regularised-leader" /> derives most rows from one bound, with the regulariser chosen to match
+the geometry of $\Wcal$ and the losses.
+
+## How the notes fit together
+
+- **<NoteLink to="online-convex-optimisation" />.** Convex losses over a convex set, with gradient feedback. Start with
+  <NoteLink to="online-gradient-descent" />. <NoteLink to="follow-the-regularised-leader" /> is the unifying algorithm,
+  and <NoteLink to="online-mirror-descent" /> fits the step to the geometry of $\Wcal$ through a mirror map.
+  <NoteLink to="adaptive-online-methods" /> learn the geometry from the gradients,
+  <NoteLink to="parameter-free-online-learning" /> removes the step size, and the
+  <NoteLink to="online-newton-step-and-exp-concavity">online Newton step</NoteLink> exploits exp-concavity.
+  <NoteLink to="bandit-convex-optimisation" /> keeps convex losses but replaces the gradient by the loss value alone.
+  <NoteLink to="online-to-batch-conversion" /> turns a regret bound into a risk bound. <NoteLink
+  to="comparing-online-learners" /> runs online gradient descent, AdaGrad, the online Newton step and
+  follow-the-regularised-leader on one stream of logistic losses with sparse and drifting features.
+- **<NoteLink to="prediction-with-expert-advice" />.** Combine $N$ forecasters. <NoteLink to="weighted-majority" /> has
+  a mistake bound, Hedge has regret $\sqrt{(T\ln N)/2}$, and <NoteLink to="lower-bounds-for-online-learning" /> shows
+  that rate cannot be improved. Mixable losses such as log loss give constant regret $\ln N$ with the aggregating
+  algorithm. <NoteLink to="tracking-the-best-expert" /> handles a best expert that changes.
+  <NoteLink to="online-learning-in-games" /> puts a no-regret learner in every seat of a repeated game, and the average
+  play then approaches an equilibrium.
+- **<NoteLink to="streaming-and-incremental-learning" />.** Practical learners that see each example once, in memory
+  that does not grow with the stream: <NoteLink to="sequential-bayesian-updating" />,
+  <NoteLink to="online-learning-for-linear-models" />, <NoteLink to="online-kernel-learning" />,
+  <NoteLink to="streaming-algorithms-for-learning" /> such as reservoir sampling and Hoeffding trees, and
+  <NoteLink to="online-bagging-and-boosting" />. <NoteLink to="concept-drift-adaptation" /> follows a changing
+  distribution, and <NoteLink to="evaluating-learners-on-data-streams" /> measures error prequentially, predicting each
+  example before training on it.
 - **Online active learning.** The label of each example costs something, and the learner decides whether to ask for
   it: <NoteLink to="selective-sampling" /> and <NoteLink to="stream-based-active-learning" />.
 - **Continual learning.** A neural network trained on a sequence of tasks forgets earlier ones. <NoteLink
   to="continual-learning" /> sets out the scenarios, and <NoteLink to="regularisation-based-continual-learning" />,
   <NoteLink to="replay-and-architectural-methods" /> and <NoteLink to="evaluating-continual-learners" /> cover methods
-  and metrics.
+  and metrics. <NoteLink to="continual-learning-with-pretrained-models" /> keeps a pretrained backbone frozen and learns
+  each task in a few parameters, so forgetting can occur only in those.
 
 ## Lineage
 
@@ -131,22 +173,29 @@ plays the role of the hypothesis class in batch learning.
 | Vovk | 1990 | The aggregating algorithm and mixable losses, with regret independent of $T$ |
 | Littlestone and Warmuth | 1994 | Weighted majority, with a mistake bound relative to the best expert |
 | Freund and Schapire | 1997 | Hedge, exponential weights with regret $O(\sqrt{T\ln N})$, and its use in boosting |
+| Kivinen and Warmuth | 1997 | Exponentiated gradient, the multiplicative update that mirror descent generalises |
 | Herbster and Warmuth | 1998 | Fixed share, for tracking a best expert that changes |
+| Hart and Mas-Colell | 2000 | Regret matching, whose joint play converges to correlated equilibria |
+| Auer, Cesa-Bianchi, Freund and Schapire | 2002 | EXP3, exponential weights under bandit feedback |
 | Zinkevich | 2003 | Online convex optimisation and online gradient descent |
 | Cesa-Bianchi, Conconi and Gentile | 2004 | Online-to-batch conversion of regret bounds into risk bounds |
+| Flaxman, Kalai and McMahan | 2005 | Bandit convex optimisation by one-point gradient estimates |
 | Cesa-Bianchi and Lugosi | 2006 | *Prediction, Learning, and Games*, the unified treatment |
 | Hazan, Agarwal and Kale | 2007 | Regret $O(\log T)$ for strongly convex and exp-concave losses |
 | Duchi, Hazan and Singer | 2011 | AdaGrad: per-coordinate learning rates with regret guarantees |
 | Shalev-Shwartz | 2012 | Follow-the-regularised-leader as the common frame for online algorithms |
+| Orabona and Pál | 2016 | Coin betting, with regret against every comparator and no step size to tune |
 | Hazan; Orabona | 2016; 2019 | Textbooks on online convex optimisation and parameter-free online learning |
 
 The references are Blackwell <Cite id="blackwell1956" />, Hannan <Cite id="hannan1957" />, Littlestone <Cite
 id="littlestone1988" />, Vovk <Cite id="vovk1998" />, Littlestone and Warmuth <Cite id="littlestone1994" />, Freund and
-Schapire <Cite id="freund1997" />, Herbster and Warmuth <Cite id="herbster1998" />, Zinkevich <Cite
-id="zinkevich2003" />, Cesa-Bianchi, Conconi and Gentile <Cite id="cesabianchi2004" />, Cesa-Bianchi and Lugosi <Cite
-id="cesabianchi2006" />, Hazan, Agarwal and Kale <Cite id="hazan2007" />, Duchi, Hazan and Singer <Cite
-id="duchi2011" />, Shalev-Shwartz <Cite id="shalevshwartz2012" />, Hazan <Cite id="hazan2016" /> and Orabona <Cite
-id="orabona2019" />.
+Schapire <Cite id="freund1997" />, Kivinen and Warmuth <Cite id="kivinen1997" />, Herbster and Warmuth
+<Cite id="herbster1998" />, Hart and Mas-Colell <Cite id="hart2000" />, Auer, Cesa-Bianchi, Freund and Schapire
+<Cite id="auer2002b" />, Zinkevich <Cite id="zinkevich2003" />, Cesa-Bianchi, Conconi and Gentile
+<Cite id="cesabianchi2004" />, Flaxman, Kalai and McMahan <Cite id="flaxman2005" />, Cesa-Bianchi and Lugosi
+<Cite id="cesabianchi2006" />, Hazan, Agarwal and Kale <Cite id="hazan2007" />, Duchi, Hazan and Singer
+<Cite id="duchi2011" />, Shalev-Shwartz <Cite id="shalevshwartz2012" />, Orabona and Pál <Cite id="orabona2016" />,
+Hazan <Cite id="hazan2016" /> and Orabona <Cite id="orabona2019" />.
 
 ## Relation to neighbouring topics
 
@@ -159,9 +208,13 @@ id="orabona2019" />.
   mass of that model. <NoteLink
   to="sequential-bayesian-updating" /> treats the streaming form, and the <NoteLink to="kalman-filter" /> is its
   linear-Gaussian case with a moving state.
-- **Game theory.** Two no-regret learners playing a zero-sum game against each other have average strategies that
-  converge to a minimax equilibrium. Boosting is one application: <NoteLink to="adaboost" /> was derived from Hedge
-  <Cite id="freund1997" />.
+- **Game theory.** When every player of a repeated game runs a no-regret learner, the average joint play approaches
+  the set of coarse correlated equilibria, and in a two-player zero-sum game the average strategies approach a minimax
+  pair <Cite id="freund1999games" />. <NoteLink to="online-learning-in-games" /> derives both results and shows that
+  optimistic learners, which predict the next payoff from the last one, converge faster <Cite id="syrgkanis2015" />.
+  <NoteLink to="counterfactual-regret-minimisation" /> runs regret matching <Cite id="hart2000" /> at every
+  information set of a sequential game with hidden information, such as poker. Boosting is another application:
+  <NoteLink to="adaboost" /> was derived from Hedge <Cite id="freund1997" />.
 - **<NoteLink to="transfer-learning">Transfer learning</NoteLink>.** When a source model exists and target data arrive
   as a stream, the learner can combine the two with expert-advice methods: see
   <NoteLink to="online-transfer-learning" /> and <NoteLink

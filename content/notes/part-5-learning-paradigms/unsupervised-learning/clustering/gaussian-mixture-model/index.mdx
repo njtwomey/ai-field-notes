@@ -1,14 +1,15 @@
 ---
 title: Gaussian mixture model
 kind: concept
-summary: A Gaussian mixture model describes data as drawn from one of k Gaussian distributions, chosen at random for each point. Expectation-maximisation fits it by maximising a lower bound on the likelihood; AIC or BIC choose k.
+summary: 'A Gaussian mixture model draws each point from one of $k$ Gaussians, chosen with probabilities $\pi_j$, so $p(\xvec) = \sum_j \pi_j \Gauss(\xvec \mid \muvec_j, \Sigma_j)$. Expectation-maximisation fits it by alternating soft assignments and responsibility-weighted Gaussian fits.'
 tags: [clustering, unsupervised, probabilistic, em, model-selection]
 aliases: [GMM, mixture of Gaussians]
-related: [k-means]
+requires: [expectation-maximisation, multivariate-normal-distribution]
+related: [k-means, fuzzy-c-means, choosing-the-number-of-clusters, bayesian-and-dirichlet-process-mixtures]
 code: gaussian-mixture-model
-references: [hastie2009]
+references: [hastie2009, dempster1977, neal1998, bishop2006, akaike1974, schwarz1978]
 status: draft
-updated: 2026-09-26
+updated: 2026-12-05
 ---
 
 import { GmmEmExplorer } from './GmmEmExplorer'
@@ -177,50 +178,24 @@ several starts and keeping the highest likelihood is standard practice.
 
 ## Choosing k
 
-### The likelihood always improves
-
-Adding a component never lowers the maximised likelihood. A model with $k + 1$ components can reproduce any model
-with $k$ by giving the extra component zero weight. The likelihood alone therefore always prefers more components.
-
-The plot of $-2\ell$ against $k$ falls steeply until $k$ reaches the true
-<NoteLink to="choosing-the-number-of-clusters">number of clusters</NoteLink>, then flattens. This is the same bend that
-the elbow method looks for in the <NoteLink to="k-means">k-means</NoteLink> inertia curve. The elbow method reads the
-bend by eye. <NoteLink to="information-criteria">Information criteria</NoteLink> locate it by adding an explicit cost
-per parameter.
-
-### AIC and BIC
-
-Both criteria add a penalty to $-2\ell$, the deviance. Lower is better. With $p$ free parameters and $n$ points:
+Adding a component never lowers the maximised likelihood, because a model with $k + 1$ components can give the extra
+component zero weight, so the likelihood alone cannot choose $k$. <NoteLink to="information-criteria">Information
+criteria</NoteLink> add a cost per parameter to the deviance $-2\ell$; lower is better. With $p$ free parameters and $n$
+points,
 
 $$
-\AIC = -2\ell + 2p, \qquad \BIC = -2\ell + p \log n
+\AIC = -2\ell + 2p, \qquad \BIC = -2\ell + p \log n,
 $$
 
-For a diagonal GMM in $d$ dimensions, $p = 2kd + (k - 1)$: $kd$ means, $kd$ variances and $k - 1$ free weights.
-
-- **AIC** estimates how well the fitted model will predict new data <Cite id="akaike1974" />. Its penalty does not
-  grow with $n$.
-- **BIC** approximates $-2 \log p(\Xmat \mid k)$, the log evidence for the model with $k$ components
-  <Cite id="schwarz1978" />. Its penalty grows with $\log n$. It exceeds AIC's penalty once $n > e^2 \approx 7.4$.
-
-A new component is accepted when it lowers $-2\ell$ by more than its own penalty. Each diagonal component in two
-dimensions adds 5 parameters. AIC therefore requires a drop of 10. BIC requires $5 \log n$, which is 30 for
-$n = 400$.
+and a diagonal GMM in $d$ dimensions has $p = 2kd + (k - 1)$ <Cite id="akaike1974" /> <Cite id="schwarz1978" />.
+<Gloss name="bic" /> approximates $-2 \log p(\Xmat \mid k)$ and its penalty grows with $n$; <Gloss name="aic" /> targets
+prediction and its penalty does not. In the figure, with 3 restarts per $k$, BIC selects the true $k = 3$ at 37 of 38
+sample sizes from 30 to 400, while AIC selects between 4 and 8 components at 20 of them, fitting noise that its fixed
+penalty does not outweigh. The <NoteLink to="choosing-the-number-of-clusters" /> note compares BIC with the elbow,
+silhouette and gap statistic. A <NoteLink to="bayesian-and-dirichlet-process-mixtures">Bayesian or Dirichlet process
+mixture</NoteLink> chooses $k$ within one fit instead, by switching off unneeded components.
 
 <ModelSelection />
-
-On this data, with 3 restarts per $k$, BIC selects the true $k = 3$ at 37 of the 38 sample sizes from 30 to 400. AIC
-selects between 4 and 8 components at 20 of the 38 sample sizes, because small improvements from fitting noise exceed
-its fixed penalty. Its choice changes from one $n$ to the next, because its curve is almost flat beyond $k = 3$. AIC
-favours prediction. BIC favours identifying the true number of components when one exists.
-
-### Connection to the ELBO
-
-BIC and the ELBO both target the <NoteLink to="bayes-factors-and-model-comparison">model evidence</NoteLink>
-$p(\Xmat \mid k)$. BIC approximates it for large $n$ from the maximised likelihood and a parameter count. Variational
-Bayesian GMMs place priors on the parameters and maximise an ELBO on $\log p(\Xmat \mid k)$ directly. That ELBO can
-compare values of $k$. It also tends to drive the weights of unneeded components toward zero, which selects $k$ within a
-single fit <Cite id="bishop2006" />.
 
 ## Pitfalls
 

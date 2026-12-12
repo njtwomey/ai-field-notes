@@ -1,9 +1,9 @@
-import type { SeriesSpec } from 'aifn-render'
+import { lines, points, type Layer } from 'omai-render/charts'
+import type { Tokens } from 'omai-render/theme'
 import type { Point } from './solver'
 
 /** The plotting window shared by the figures: every point of the example with room for the margins. */
 export const BOX = { x: [0, 5] as [number, number], y: [0, 4] as [number, number] }
-export const Y_RANGE: [number | undefined, number | undefined] = [BOX.y[0], BOX.y[1]]
 
 /** The part of the line wᵀx + b = c inside the plotting window, or nothing if the line misses it. */
 export function clipLine(w: Point, b: number, c: number): { x: number[]; y: number[] } {
@@ -27,49 +27,53 @@ export function clipLine(w: Point, b: number, c: number): { x: number[]; y: numb
   return pts.length >= 2 ? { x: [pts[0][0], pts.at(-1)![0]], y: [pts[0][1], pts.at(-1)![1]] } : { x: [], y: [] }
 }
 
-/** Points coloured by class, the boundary wᵀx + b = 0 and the margins wᵀx + b = ±1 (omitted while w = 0). */
-export function svmSeries(x: Point[], y: number[], w: Point, b: number): SeriesSpec[] {
-  const out: SeriesSpec[] = [
-    {
-      name: 'points',
-      type: 'scatter',
-      x: x.map((p) => p[0]),
-      y: x.map((p) => p[1]),
-      group: y.map((v) => (v > 0 ? 1 : 0)),
-      groupNames: ['class −1', 'class +1'],
-    },
+/** The points of each class: class −1 as circles in slot 0, class +1 as squares in slot 1 (one set per class). */
+export function classPoints(x: Point[], y: number[], t: Tokens): Layer {
+  const of = (s: number) => x.filter((_, i) => (y[i] > 0 ? 1 : -1) === s)
+  const neg = of(-1)
+  const pos = of(1)
+  return points([
+    { name: 'class −1', x: neg.map((p) => p[0]), y: neg.map((p) => p[1]), colour: t.tab0 },
+    { name: 'class +1', x: pos.map((p) => p[0]), y: pos.map((p) => p[1]), colour: t.tab1, symbol: 'rect' },
+  ])
+}
+
+/** The boundary wᵀx + b = 0 and the margins wᵀx + b = ±1 (none while w = 0), then the points coloured by class. */
+export function svmLayers(x: Point[], y: number[], w: Point, b: number, t: Tokens): Layer[] {
+  if (Math.hypot(w[0], w[1]) < 1e-9) return [classPoints(x, y, t)]
+  return [
+    lines([
+      { name: 'f = 0', ...clipLine(w, b, 0), colour: t.fg, width: 2 },
+      { name: 'f = +1', ...clipLine(w, b, 1), colour: t.tab1, dash: 'dashed' },
+      { name: 'f = −1', ...clipLine(w, b, -1), colour: t.tab0, dash: 'dashed' },
+    ]),
+    classPoints(x, y, t),
   ]
-  if (Math.hypot(w[0], w[1]) < 1e-9) return out
-  out.push(
-    { name: 'f = 0', type: 'line', ...clipLine(w, b, 0), emphasis: true },
-    { name: 'f = +1', type: 'line', ...clipLine(w, b, 1), slot: 1, dashed: true },
-    { name: 'f = −1', type: 'line', ...clipLine(w, b, -1), slot: 0, dashed: true },
-  )
-  return out
 }
 
 /**
  * Each point's slack as a segment to its own margin line, along the normal w: moving x by y ξ w/‖w‖² raises y f(x) by
  * ξ, to exactly 1. Segments of points inside the margin (0 < ξ ≤ 1) and misclassified points (ξ > 1) are separate
- * series; NaN breaks a line between segments.
+ * curves; NaN breaks a line between segments.
  */
-export function slackSeries(x: Point[], y: number[], w: Point, b: number): SeriesSpec[] {
+export function slackLayers(x: Point[], y: number[], w: Point, b: number, t: Tokens): Layer[] {
   const n2 = w[0] * w[0] + w[1] * w[1]
   const inside = { x: [] as number[], y: [] as number[] }
   const across = { x: [] as number[], y: [] as number[] }
   if (n2 < 1e-12) return []
-  x.forEach((p, t) => {
-    const xi = Math.max(0, 1 - y[t] * (w[0] * p[0] + w[1] * p[1] + b))
+  x.forEach((p, s) => {
+    const xi = Math.max(0, 1 - y[s] * (w[0] * p[0] + w[1] * p[1] + b))
     if (xi < 1e-9) return
-    const to: Point = [p[0] + (y[t] * xi * w[0]) / n2, p[1] + (y[t] * xi * w[1]) / n2]
-    const s = xi > 1 + 1e-9 ? across : inside
-    s.x.push(p[0], to[0], NaN)
-    s.y.push(p[1], to[1], NaN)
+    const to: Point = [p[0] + (y[s] * xi * w[0]) / n2, p[1] + (y[s] * xi * w[1]) / n2]
+    const seg = xi > 1 + 1e-9 ? across : inside
+    seg.x.push(p[0], to[0], NaN)
+    seg.y.push(p[1], to[1], NaN)
   })
-  const out: SeriesSpec[] = []
-  if (inside.x.length) out.push({ name: 'slack (inside)', type: 'line', ...inside, slot: 2 })
-  if (across.x.length) out.push({ name: 'slack (misclassified)', type: 'line', ...across, slot: 3 })
-  return out
+  const curves = [
+    ...(inside.x.length ? [{ name: 'slack (inside)', ...inside, colour: t.tab2, width: 2 }] : []),
+    ...(across.x.length ? [{ name: 'slack (misclassified)', ...across, colour: t.tab3, width: 2 }] : []),
+  ]
+  return curves.length ? [lines(curves)] : []
 }
 
 /** A number as a short fraction when it is one (1/4, −9/4, 5/4), otherwise to three decimals. */

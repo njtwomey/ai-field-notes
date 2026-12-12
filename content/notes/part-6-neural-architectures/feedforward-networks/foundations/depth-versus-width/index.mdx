@@ -3,14 +3,15 @@ title: Depth versus width
 kind: concept
 summary: 'Some functions that a deep ReLU network computes with $O(k)$ units need $2^k$ units in one hidden layer. On one input, a network of width $m$ and depth $L$ has at most $(2m)^L$ linear pieces, so pieces grow exponentially with depth but only polynomially with width.'
 tags: [neural-networks, deep-learning, expressivity, approximation-theory, worked-example]
-aliases: [depth separation, benefits of depth, sawtooth function, Telgarsky sawtooth, linear regions]
+aliases: [depth separation, benefits of depth, sawtooth function, Telgarsky sawtooth, linear regions, activation pattern, tent map]
 requires: [multilayer-perceptron, universal-approximation-theorem]
-related: [activation-functions, residual-connections]
-references: [telgarsky2016, eldan2016, montufar2014, lu2017, goodfellow2016]
+related: [activation-functions, residual-connections, double-descent]
+references: [telgarsky2016, telgarsky2015representation, eldan2016, montufar2014, serra2018bounding, hanin2019complexity, hanin2019patterns, zaslavsky1975, lu2017, goodfellow2016]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-11
 ---
 
+import { LinearRegions } from './LinearRegions'
 import { Sawtooth } from './Sawtooth'
 
 <Definition>
@@ -66,11 +67,136 @@ million.
 
 <Sawtooth />
 
-Exact representation is a strong requirement, but the separation survives approximation. A function with few pieces
-cannot follow many oscillations: between two breakpoints it is linear, so it misses most of the teeth it spans.
-Telgarsky proved that for every $k$ some network with $O(k^3)$ layers and $O(1)$ units per layer cannot be approximated
-within a constant error in $L^1([0,1])$ by any network with $O(k)$ layers and fewer than $2^k$ units
-<Cite id="telgarsky2016" />.
+A function with few pieces cannot follow many oscillations: between two breakpoints it is linear, so it misses most of
+the teeth it spans. Telgarsky proved that for every $k$ some network with $O(k^3)$ layers and $O(1)$ units per layer
+cannot be approximated within a constant error in $L^1([0,1])$ by any network with $O(k)$ layers and fewer than $2^k$
+units <Cite id="telgarsky2016" />.
+## Worked example: the tent-map network
+
+**The weights.** One tent layer has two hidden units with input weights $(1, 1)$ and biases $(0, -\tfrac12)$, so
+$u_1 = \max(0, x)$ and $u_2 = \max\paren{0, x - \tfrac12}$, and an output $T(x) = 2u_1 - 4u_2$. To stack $k$ tent
+layers, the output weights $(2, -4)$ of each layer are folded into the input weights of the next: hidden layer
+$\ell + 1$ receives
+
+$
+\avec^{(\ell+1)} = \begin{pmatrix} 2 & -4 \\ 2 & -4 \end{pmatrix} \hvec^{(\ell)} + \begin{pmatrix} 0 \\ -\tfrac12
+\end{pmatrix},
+$
+
+because both of its units read the same value $T^{\ell}(x)$. The network has $k$ hidden layers of 2 units, $6k + 1$
+weights and biases in all, counting the final output layer $(2, -4)$ with bias 0.
+
+**A forward pass.** Take $x = 0.3$.
+
+1. Layer 1: $u_1 = 0.3$, $u_2 = \max(0, -0.2) = 0$, so $T(0.3) = 0.6$.
+2. Layer 2 reads 0.6: $u_1 = 0.6$, $u_2 = 0.1$, so $T^2(0.3) = 1.2 - 0.4 = 0.8$.
+3. Layer 3 reads 0.8: $u_1 = 0.8$, $u_2 = 0.3$, so $T^3(0.3) = 1.6 - 1.2 = 0.4$.
+
+On $[0, \tfrac12]$ the map doubles its input; on $[\tfrac12, 1]$ it reflects $2x$ about 1. In binary, $T$ drops the
+first digit of $x$ and, when that digit is 1, flips every remaining digit. So $T^k(x)$ is the number formed by the
+digits of $x$ after the $k$-th, possibly all flipped, and it sweeps $[0, 1]$ once on each of the $2^k$ intervals of
+length $2^{-k}$.
+
+**The approximation lower bound.** Exact representation is a strong requirement, so the separation is proved for
+approximation. Let $f$ be continuous and piecewise linear with $t$ pieces on $[0, 1]$. The claim is
+
+$
+\int_0^1 \abs{f(x) - T^k(x)}\,dx \ \ge\ \frac18\paren{1 - \frac{2t + 2}{2^k}}.
+$
+
+The argument compares both functions with the level $\tfrac12$.
+
+1. $T^k$ crosses $\tfrac12$ at the midpoint of each of its $2^k$ pieces, so the crossings are $2^{-k}$ apart. Between
+   consecutive crossings the graph of $T^k$ and the line $y = \tfrac12$ bound a triangle of base $2^{-k}$ and height
+   $\tfrac12$, of area $2^{-k}/4$. There are $2^k - 1$ such triangles, alternately above and below the line.
+2. On each linear piece, $f - \tfrac12$ changes sign at most once, so it changes sign at most $t$ times on $[0, 1]$.
+3. A triangle on whose base $f - \tfrac12$ keeps one sign, opposite to the sign of $T^k - \tfrac12$, contributes its
+   whole area to the integral: there $\abs{f - T^k} \ge \abs{T^k - \tfrac12}$.
+4. Set aside the at most $t$ triangles whose bases contain a sign change of $f$, counting a change at a shared corner
+   in the triangle to its right. The remaining at least
+   $2^k - 1 - t$ triangles fall into at most $t + 1$ runs of consecutive triangles over which $f - \tfrac12$ keeps one
+   sign. In a run of $n$ alternating triangles at least $(n - 1)/2$ have the sign opposite to $f
+## Other separations
+
+- **Depth 3 against depth 2.** Eldan and Shamir constructed a radial function on $\reals^d$ that a 3-layer network
+  approximates with a number of units polynomial in $d$, while any 2-layer network needs a number exponential in $d$
+  <Cite id="eldan2016" />.
+- **Width cannot be removed entirely.** ReLU networks of width at most $d$ on
+  $\reals^d$ are not universal approximators, whatever their depth, while width $d + 4$ suffices for $L^1$
+  approximation <Cite id="lu2017" />.
+
+## Consequences in practice
+
+Deep networks reach a given accuracy with fewer parameters than shallow ones on functions with compositional
+structure, such as images built from edges, parts and objects <Cite id="goodfellow2016" />. Depth also makes training
+harder: <NoteLink to="gradient">gradients</NoteLink> pass through more layers, so deep networks need careful
+<NoteLink to="weight-initialisation">initialisation</NoteLink>, normalisation and
+<NoteLink to="residual-connections">residual connections</NoteLink> to train at all.
+
+Expressivity does not predict generalisation. Networks with far more parameters, and far more possible regions, than
+training examples often generalise well, and test error can fall again as the parameter count grows past the point of
+interpolating the training set; see <NoteLink to="double-descent">double descent</NoteLink>.
+
+## Assumptions
+
+- The piece-counting results are for ReLU and other piecewise-linear activations. Smooth activations have analogous
+  results in terms of oscillations and polynomial degree.
+- The separations are worst case over functions. They show that some functions favour depth, not that every task does.
+
+## Pitfalls
+
+- **Counting pieces is not measuring accuracy.** The $(2m)^L$ bound is an upper limit. Trained networks typically use
+  far fewer regions than the maximum.
+- **Oscillating constructions are fragile.** The sawtooth has exponentially large
+  <NoteLink to="derivative">derivative</NoteLink>, $2^k$, so a tiny change of a weight in an early layer changes its
+  output substantially. Functions that need depth for this reason are not necessarily those that deep networks learn
+  well from data.
+s.
+5. Summing over the runs, at least $\paren{2^k - 1 - t - (t + 1)}/2 = 2^{k-1} - t - 1$ triangles contribute, each
+   with area $2^{-k}/4$, which gives the bound.
+
+Now combine it with fact 3. One hidden layer of $m$ units has $t \le m + 1$ pieces. If $m + 1 \le 2^k/8$, then
+$(2t + 2)/2^k \le 4t/2^k \le \tfrac12$ and the error is at least $\tfrac1{16}$. For $k = 20$, every one-hidden-layer
+network with at most $2^{17} - 1 = 131071$ units has an $L^1$ error of at least $\tfrac1{16}$, while 20 layers of 2
+units compute $T^{20}$ exactly. More generally, a network of $L$ layers of width $m$ has at most $(2m)^L$ pieces, so it
+needs $L \log_2(2m) > k - 3$ to get below error $\tfrac1{16}$: shallow networks pay for the missing depth with
+exponentially more units <Cite id="telgarsky2015representation" /> <Cite id="telgarsky2016" />.
+
+## Linear regions with several inputs
+
+With $d$ inputs, a ReLU network is affine on each **linear region**: a connected set of inputs on which the same units
+are active. The pattern of active units, one bit per unit, is the **activation pattern**, and each region has one.
+
+**One hidden layer.** Each of $m$ first-layer units switches on one side of a hyperplane $\wvec_j^\top\xvec + b_j = 0$.
+The regions of the network are the cells of this arrangement of $m$ hyperplanes. In general position they cut
+$\reals^d$ into at most $\sum_{i=0}^{d} \binom{m}{i}$ cells <Cite id="zaslavsky1975" />, a polynomial of degree $d$ in
+$m$. In the plane that is $1 + m + m(m - 1)/2$: 8 lines give at most 37 regions and 32 lines at most 529.
+
+**Deep networks.** A deeper layer applies the same hyperplane construction to the output of the layers below. Its
+hyperplanes, pulled back to the input, are bent at every boundary they cross, so one deeper unit can cut many existing
+regions at once. Montúfar and coauthors constructed networks with $L$ hidden layers of width $m \ge d$ that have at
+least
+
+$
+\paren{\prod_{\ell=1}^{L-1} \left\lfloor \frac{m}{d} \right\rfloor^{d}} \sum_{i=0}^{d} \binom{m}{i}
+$
+
+regions <Cite id="montufar2014" />, exponential in $L$. For $d = 2$, $m = 8$ and $L = 4$ this is
+$4^{6} \cdot 37 = 151552$, against at most 529 for one hidden layer of the same 32 units. Tighter upper and lower
+bounds, and exact counting of the regions of a trained network by mixed-integer programming, are due to Serra,
+Tjandraatmadja and Ramalingam <Cite id="serra2018bounding" />.
+
+**Typical networks.** The maxima need carefully chosen weights. At random initialisation, and during training, the
+average number of regions that meet a line grows linearly with the total number of units, not exponentially with depth
+<Cite id="hanin2019complexity" />, and the number of distinct activation patterns per unit of input volume is bounded by
+a function of the total number of units that does not depend on depth <Cite id="hanin2019patterns" />. The figure shows
+this. Counted on a $160 \times 160$ grid of $[-1, 1]^2$ with the engine's default initialisation (three seeds), one
+hidden layer of 32 units has 185, 206 and 232 regions in the square, while 4 hidden layers of 8 units have 63, 33 and 89.
+On a $200 \times 200$ grid, 8 layers of 8 units give 53 to 78 regions against 613 to 868 for one layer of 64. A random
+deep network uses far fewer regions than its depth allows, and fewer than a shallow network of the same size. Depth
+makes many regions possible; training has to find weights that use them.
+
+<LinearRegions />
 
 ## Other separations
 

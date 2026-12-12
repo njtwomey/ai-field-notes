@@ -2,27 +2,186 @@
 title: 'Echo state networks'
 kind: technique
 summary: 'An echo state network keeps a large random recurrent reservoir fixed and trains only a linear readout by ridge regression. Recurrent weights scaled to a spectral radius below about 1 make the state forget its initial condition (the echo state property).'
-tags: [sequence-models, recurrent-networks]
-aliases: ['reservoir computing', 'echo state property', 'liquid state machine']
+tags: [sequence-models, recurrent-networks, time-series, worked-example]
+aliases: ['reservoir computing', 'echo state property', 'liquid state machine', 'ESN']
 requires: [recurrent-neural-network, ridge-regression]
-related: [linear-recurrent-models, spectral-theorem]
-references: []
-status: stub
-updated: 2026-10-17
+related: [linear-recurrent-models, spectral-theorem, eigendecomposition, random-fourier-features, backpropagation-through-time, bifurcations-and-chaos]
+references: [jaeger2001, jaeger2004, lukosevicius2012, maass2002, yildiz2012, gauthier2021]
+status: draft
+updated: 2026-12-06
 ---
 
+import { ReservoirForecast } from './ReservoirForecast'
+
 <Definition>
-To be written.
+An echo state network (ESN) is a <NoteLink to="recurrent-neural-network">recurrent network</NoteLink> whose input and
+recurrent weights are drawn at random and never trained. Only a linear readout from the hidden state, called the
+reservoir state, to the output is learned, by <NoteLink to="ridge-regression">ridge regression</NoteLink> on states
+collected while the network is driven by training inputs <Cite id="jaeger2001" />. The recurrent weights are scaled so
+that the network has the **echo state property**: after a transient, its state depends only on the input history and not
+on the state it started from. Echo state networks and the spiking liquid state machines of Maass and colleagues form the
+family called reservoir computing <Cite id="maass2002" />.
 </Definition>
 
 ## Problem
 
+Training a recurrent network by <NoteLink to="backpropagation-through-time">backpropagation through time</NoteLink> is
+slow and fragile. Gradients through many steps vanish or explode, training needs many passes over the data, and the loss
+is non-convex in the recurrent weights. Around 2000 these problems made <NoteLink to="recurrent-networks">recurrent
+networks</NoteLink> hard to use for <NoteLink to="time-series">time series</NoteLink>.
+
+Echo state networks rest on an observation: a large random recurrent network, driven by an input, already computes a
+rich set of nonlinear functions of the recent input history. Each unit's activity mixes the inputs of the last few dozen
+steps in a different way. If the desired output is close to a linear combination of those activities, it is enough to
+learn the combination. Learning a linear readout is a least-squares problem: it has one global solution, computed in one
+pass over the data with no gradient through time.
+
 ## Mechanism
+
+**Reservoir.** The reservoir has $N$ units with state $\xvec_t \in \reals^N$, driven by inputs $\uvec_t \in \reals^m$.
+Draw a recurrent matrix $\Wmat \in \reals^{N \times N}$ (often sparse) and input weights
+$\Wmat_{\text{in}} \in \reals^{N \times (1 + m)}$ at random, and keep them fixed. The leaky update is
+
+$$
+\xvec_t = (1 - \alpha)\, \xvec_{t-1} + \alpha \tanh\paren{\Wmat_{\text{in}} [1; \uvec_t] + \Wmat \xvec_{t-1}},
+$$
+
+with leak rate $\alpha \in (0, 1]$. The leak averages each new value with the old state: $\alpha = 1$ is an ordinary
+recurrent network, and a small $\alpha$ makes the state change slowly, which suits slowly varying signals.
+
+**Readout.** The output is linear in the extended state $\zvec_t = [1; \uvec_t; \xvec_t] \in \reals^{D}$ with
+$D = 1 + m + N$:
+
+$$
+\hat\yvec_t = \Wmat_{\text{out}}\, \zvec_t, \qquad \Wmat_{\text{out}} \in \reals^{p \times D}.
+$$
+
+**Training.** Drive the reservoir with the training inputs and discard the first $T_0$ states, the washout, while the
+arbitrary initial state is forgotten. Stack the remaining extended states as the rows of $\Zmat \in \reals^{T \times D}$
+and the targets as the rows of $\Ymat \in \reals^{T \times p}$. The readout minimises
+$\lVert \Zmat \Wmat_{\text{out}}\transpose - \Ymat \rVert_F^2 + \lambda \lVert \Wmat_{\text{out}} \rVert_F^2$, whose
+solution is
+
+$$
+\Wmat_{\text{out}}\transpose = {\paren{\Zmat\transpose \Zmat + \lambda \eye}}^{-1} \Zmat\transpose \Ymat.
+$$
+
+**Scaling the reservoir.** The recipe draws $\Wmat$ at random and rescales it to a chosen spectral radius $\rho$, the
+largest modulus of its eigenvalues: $\Wmat \leftarrow \rho\, \Wmat / \rho(\Wmat)$ <Cite id="lukosevicius2012" />. The
+other settings are the input scale of $\Wmat_{\text{in}}$, the leak $\alpha$, the ridge penalty $\lambda$ and the size
+$N$.
+
+**The echo state property.** The spectral radius matters because of a contraction argument. Run the reservoir twice on
+the same inputs from two initial states $\xvec_0$ and $\xvec'_0$. With $\alpha = 1$, the difference after one step is
+
+$
+\begin{aligned}
+\norm{\xvec_t - \xvec'_t}
+&= \norm{\tanh(\avec_t + \Wmat \xvec_{t-1}) - \tanh(\avec_t + \Wmat \xvec'_{t-1})} \\
+&\le \norm{\Wmat (\xvec_{t-1} - \xvec'_{t-1})}
+\le \sigma_{\max}(\Wmat)\, \norm{\xvec_{t-1} - \xvec'_{t-1}},
+\end{aligned}
+$
+
+where $\avec_t = \Wmat_{\text{in}} [1; \uvec_t]$ is the same in both runs, the first inequality holds because $\tanh$
+changes by at most the change of its argument, and $\sigma_{\max}(\Wmat)$ is the largest singular value. If
+$\sigma_{\max}(\Wmat) < 1$, the difference shrinks geometrically,
+$\norm{\xvec_t - \xvec'_t} \le \sigma_{\max}^t \norm{\xvec_0 - \xvec'_0}$, so the state is asymptotically a function of
+the inputs alone <Cite id="jaeger2001" />. With a leak the factor is $(1 - \alpha) + \alpha \sigma_{\max}$, which is
+below 1 under the same condition.
+
+The singular-value condition is sufficient but strict. Practice scales the spectral radius instead, which is never
+larger than $\sigma_{\max}$. For zero input, $\rho(\Wmat) < 1$ is necessary: with $\rho > 1$ the zero state is unstable
+and the reservoir can sustain activity of its own. With input, $\rho < 1$ is neither necessary nor sufficient, because
+strong inputs push units into saturation, where $\tanh$ is flat and the effective gain is smaller
+<Cite id="yildiz2012" />. The spectral radius is therefore a tuning knob: larger values give longer memory and richer
+dynamics, until the reservoir starts to ignore its input.
 
 ## Worked example
 
+Take a two-unit reservoir with leak $\alpha = 1$, no bias, input weights $\wvec_{\text{in}} = (1, 0.5)$ and the
+recurrent matrix
+
+$$
+\Wmat = \begin{pmatrix} 0 & 0.5 \\ -0.5 & 0 \end{pmatrix},
+$$
+
+a rotation by a quarter turn scaled by 0.5, so both its spectral radius and its largest singular value are 0.5. Feed the
+input $u = (1, 0, 0, 0)$ from $\xvec_0 = \zeros$.
+
+**States.** Step 1: $\xvec_1 = \tanh(1, 0.5) = (0.762, 0.462)$. Step 2: $\Wmat \xvec_1 = (0.231, -0.381)$, so
+$\xvec_2 = (0.227, -0.363)$. Step 3: $\xvec_3 = \tanh(-0.182, -0.114) = (-0.180, -0.113)$. Step 4:
+$\xvec_4 = (-0.057, 0.090)$. The pulse at step 1 rotates through the two units and shrinks by about half per step: the
+state is an echo of the input.
+
+**Echo state property.** Start a second run from $\xvec'_0 = (0.9, -0.9)$ with the same inputs. The distance between the
+two runs is 1.27 at the start and 0.488, 0.234, 0.116 and 0.058 after steps 1 to 4. Each step multiplies it by at most
+$\sigma_{\max} = 0.5$, as the bound says, and after a few steps the starting state no longer matters.
+
+**Readout.** Train the reservoir to output the previous input, $y_t = u_{t-1}$, so the targets are $(0, 1, 0, 0)$. With
+the two states as features, no intercept and $\lambda = 0.01$, ridge regression gives
+$\wvec_{\text{out}} = (1.087, -1.788)$. The predictions are $(0.00, 0.90, 0.01, -0.22)$. The readout recovers the
+delayed pulse from a reservoir that was never trained; with two units and four samples, the fit is rough at step 4.
+
+**At the size of the figure.** A reservoir of $N = 100$ units with one input has $D = 102$ readout features. Fitting the
+readout to 1000 states solves one $102 \times 102$ linear system. Training a recurrent network of the same size by
+backpropagation through time would take thousands of passes over the sequence.
+
+<ReservoirForecast />
+
+With the defaults, $N = 100$, $\rho = 0.9$, $\alpha = 0.3$, $\lambda = 10^{-4}$ and 1000 training steps, the
+teacher-forced one-step forecast has a normalised <Gloss name="rmse">root mean squared error</Gloss> of 0.002 on the
+test span. Repeating the last value, $\hat u_{t+1} = u_t$, scores 0.13, so the reservoir does far more than copy its
+input. Run free, feeding back its own predictions, the network follows the Lorenz trajectory for 123 steps before its
+error exceeds 0.4 standard deviations: 2.5 time units, or about 2.2 Lyapunov times, the time over which errors in a
+chaotic system grow by a factor $e^{2.2} \approx 9$. With $\lambda = 10^{-8}$ it lasts 23 steps, with $\lambda = 1$ 7
+steps, and with $\rho = 0.3$ 26 steps.
+
 ## Cost
+
+Training is one forward pass over the data and one linear solve. The forward pass costs $O(T N^2)$ for a dense
+reservoir, or $O(T N k)$ with $k$ non-zero weights per row of a sparse one. Accumulating $\Zmat\transpose \Zmat$ costs
+$O(T D^2)$ and the solve $O(D^3)$. There is no backward pass and no iteration, and $\Zmat\transpose \Zmat$ can be
+accumulated one step at a time, so the training sequence need not be stored.
+<NoteLink to="recursive-least-squares-filter">Recursive least squares</NoteLink> updates the readout online.
+
+Prediction costs one reservoir step and one readout per output. Free-running generation feeds each prediction back as
+the next input.
 
 ## Trade-offs
 
+- **Fast and convex against untuned.** The reservoir is not adapted to the task, so it needs many more units than a
+  trained network: hundreds to thousands where a trained <Gloss name="lstm" /> might use tens. Results vary between
+  random seeds of the same settings.
+- **Few knobs, all sensitive.** The spectral radius, input scale, leak and ridge penalty interact, and the best values
+  depend on the time scales of the task. They are usually chosen by grid or <NoteLink to="random-search">random
+  search</NoteLink> on a validation span <Cite id="lukosevicius2012" />.
+- **Chaotic time series.** On a benchmark chaotic time series, an echo state network improved prediction accuracy by a
+  factor of 2400 over earlier techniques <Cite id="jaeger2004" />. Forecasting and reconstructing chaotic dynamics
+  remains their strongest use.
+- **Physical reservoirs.** Because the reservoir is never trained, any physical system with fading memory and nonlinear
+  response can serve: photonic, spintronic, mechanical and analogue electronic reservoirs only need their outputs to be
+  read and combined linearly.
+- **Next-generation reservoir computing** replaces the random reservoir with the time-delayed inputs and their
+  polynomial products, followed by the same ridge readout <Cite id="gauthier2021" />. It has fewer settings and needs
+  shorter warm-up and training data. The same idea, a fixed nonlinear feature
+  map with a trained linear output, appears for static data as <NoteLink to="random-fourier-features">random
+  features</NoteLink>.
+- **Against trained recurrent models.** On language, speech and tasks that need memory to be selective, trained gated
+  networks and transformers are far more accurate. Echo state networks keep a niche where data is small, training must
+  be cheap or online, or the reservoir is hardware.
+
 ## Pitfalls
+
+- **No washout.** States from the first steps still depend on the arbitrary initial state. Including them in $\Zmat$
+  fits the readout to a transient that never recurs.
+- **Ridge penalty too small.** With $\lambda$ near zero the readout weights grow to fit small details of the states, and
+  a free-running network amplifies its own errors through them. The norm of $\Wmat_{\text{out}}$ is a useful warning
+  sign.
+- **Judging only teacher-forced error.** One-step prediction of a smooth, finely sampled signal is easy, and even
+  repeating the last value does well. Free-running generation, or prediction many steps ahead, tests whether the network
+  has learned the dynamics.
+- **Treating $\rho < 1$ as a guarantee.** The spectral radius neither guarantees nor rules out the echo state property
+  for a given input. Check that two runs from different initial states converge on the training inputs.
+- **Saturated reservoirs.** Input weights that are too large drive every unit to $\pm 1$, where $\tanh$ is flat. The
+  states then carry little information about the input, and the memory of the reservoir collapses.

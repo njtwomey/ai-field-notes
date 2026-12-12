@@ -1,28 +1,150 @@
 ---
 title: 'Instance transfer and TrAdaBoost'
 kind: technique
-summary: 'Instance transfer reuses the source examples whose labels still hold in the target. TrAdaBoost trains on source data and a few labelled target examples, raising the weight of misclassified target examples as AdaBoost does and lowering that of misclassified source examples.'
-tags: [transfer-learning, domain-adaptation, ensembles]
-aliases: ['TrAdaBoost', 'instance-based transfer', 'instance reweighting for transfer']
+summary: 'Instance transfer reuses the source examples whose labels still hold in the target. TrAdaBoost boosts on source data and a few labelled target examples, raising the weight of misclassified target examples as AdaBoost does and lowering that of misclassified source examples.'
+tags: [transfer-learning, domain-adaptation, ensembles, worked-example]
+aliases: ['TrAdaBoost', 'instance-based transfer', 'instance reweighting for transfer', 'transfer AdaBoost']
 requires: [adaboost, transfer-learning]
-related: [importance-weighting-for-covariate-shift, negative-transfer]
-references: []
-status: stub
-updated: 2026-10-17
+related: [importance-weighting-for-covariate-shift, negative-transfer, domain-adaptation, comparing-domain-adaptation-methods, hedge-and-exponential-weights]
+references: [dai2007tradaboost, pan2010survey, freund1997, alstouhi2011dynamic, shimodaira2000]
+status: draft
+updated: 2026-12-05
 ---
 
+import { TrAdaBoostRounds } from './TrAdaBoostRounds'
+
 <Definition>
-To be written.
+**Instance transfer** trains a target predictor on source examples that are weighted or selected according to how well
+they serve the target task <Cite id="pan2010survey" />. **TrAdaBoost** is an instance-transfer form of
+<NoteLink to="adaboost" /> for the case where a few target examples are labelled <Cite id="dai2007tradaboost" />. It
+boosts a base learner on the union of $n$ source examples and $m$ labelled target examples. Misclassified target
+examples gain weight by AdaBoost's rule. Misclassified source examples lose weight by a fixed factor $\beta < 1$, so a
+source example whose label keeps contradicting what the target examples teach fades out of training.
 </Definition>
 
 ## Problem
 
+A target task often comes with a handful of labels and a large labelled source dataset from an older or related
+collection. Three plain options exist, and each fails in a typical way.
+
+- **Train on the target labels alone.** With $m$ in the tens, the predictor has high variance.
+- **Train on the source alone.** Where the source labelling rule differs from the target's, the predictor learns the
+  wrong rule.
+- **Pool the two.** The source dominates by numbers, so the pooled predictor learns mostly the source rule; the
+  contradicting source examples act as <NoteLink to="label-noise">label noise</NoteLink> against the target.
+
+Instance transfer sits between these. It assumes that the source contains examples whose labels the target would
+agree with and examples whose labels it would not, and it tries to keep the first kind.
+<NoteLink to="importance-weighting-for-covariate-shift" /> is the unsupervised member of the family: it reweights source
+examples by $p_T(\xvec)/p_S(\xvec)$ and needs no target labels, but it assumes that $p(y \mid \xvec)$ is shared
+<Cite id="shimodaira2000" />. TrAdaBoost needs target labels and makes no such assumption. A source example can be
+down-weighted because its *label* disagrees with the target, not only because its input is rare in the target.
+
 ## Mechanism
+
+Index the training rows so that $i = 1, \dots, n$ are the source examples $(\xvec_i, y_i)$ and
+$i = n + 1, \dots, n + m$ are the labelled target examples, with $y_i \in \set{0, 1}$. Each row has a weight $w_i^t > 0$
+in round $t = 1, \dots, N$. Let $h_t : \Xcal \to \set{0, 1}$ be the base classifier fitted in round $t$, and write
+$\ell_i^t = \abs{h_t(\xvec_i) - y_i} \in \set{0, 1}$ for its loss on row $i$.
+
+1. **Normalise.** $p_i^t = w_i^t / \sum_k w_k^t$.
+2. **Fit.** Train $h_t$ on all $n + m$ rows with weights $p^t$.
+3. **Error on the target only.**
+   $$
+   \epsilon_t = \frac{\sum_{i = n+1}^{n+m} w_i^t\, \ell_i^t}{\sum_{i = n+1}^{n+m} w_i^t} ,
+   $$
+   which must be below $1/2$. The source rows do not enter $\epsilon_t$: the round is judged by the target alone.
+4. **Two update factors.** $\beta_t = \epsilon_t / (1 - \epsilon_t)$ for the target, as in AdaBoost, and a fixed
+   $$
+   \beta = \frac{1}{1 + \sqrt{2 \ln n / N}}
+   $$
+   for the source.
+5. **Update.**
+   $$
+   w_i^{t+1} = \begin{cases} w_i^t\, \beta^{\ell_i^t} & i \le n \text{ (source)}, \\ w_i^t\, \beta_t^{-\ell_i^t} & i > n \text{ (target)}. \end{cases}
+   $$
+
+A misclassified target row is multiplied by $1/\beta_t > 1$, so the next classifier works harder on it. A misclassified
+source row is multiplied by $\beta < 1$. A correctly classified row of either kind keeps its weight, which normalisation
+then shrinks slightly.
+
+The prediction is a weighted vote of the classifiers of the second half of the rounds,
+$$
+h_f(\xvec) = 1 \iff \sum_{t = \lceil N/2 \rceil}^{N} \ln\frac{1}{\beta_t}\, h_t(\xvec) \ge \frac{1}{2} \sum_{t = \lceil N/2 \rceil}^{N} \ln\frac{1}{\beta_t} .
+$$
+Early classifiers are trained while contradicting source rows still carry weight, and are left out.
+
+### Why the source factor is fixed
+
+The source update is the Hedge rule of <NoteLink to="online-learning">online learning</NoteLink> with experts
+(<NoteLink to="hedge-and-exponential-weights" />), with the source rows as experts and $\ell_i^t$ as their loss in round
+$t$. Freund and Schapire show that Hedge with $\beta = 1/(1 + \sqrt{2 \ln n / N})$ keeps the weighted average loss over
+$N$ rounds within $\sqrt{2 \ln n / N} + \ln n / N$ per round of the loss of the best single row
+<Cite id="freund1997" />. Dai et al. use this to show that the weighted source loss converges to that of the source rows
+that agree best with the classifiers being fitted for the target <Cite id="dai2007tradaboost" />. A source row whose
+label keeps contradicting those classifiers is, in Hedge's terms, a bad expert, and its
+weight decays geometrically: after $k$ misclassifications it is $\beta^k$ times that
+of a row that was never misclassified.
 
 ## Worked example
 
+Take $n = 4$ source rows, $m = 4$ target rows and $N = 10$ rounds, with equal starting weights $w_i^1 = 1/8$.
+
+1. **Source factor.** $\beta = 1/(1 + \sqrt{2 \ln 4 / 10}) = 1/(1 + \sqrt{0.277}) = 1/1.527 = 0.655$.
+2. **Round 1.** Suppose $h_1$ misclassifies source row 4 and target row 5 and gets the other six right. The target
+   error is $\epsilon_1 = (1/8)/(4/8) = 0.25$, so $\beta_1 = 0.25/0.75 = 1/3$.
+3. **Update.** Row 4 becomes $0.125 \times 0.655 = 0.082$. Row 5 becomes $0.125 \times 3 = 0.375$. The other six stay at
+   $0.125$.
+4. **Normalise.** The total is $6 \times 0.125 + 0.082 + 0.375 = 1.207$. The six unchanged rows get $0.104$, row 4 gets
+   $0.068$ and row 5 gets $0.311$. The source rows now hold $3 \times 0.104 + 0.068 = 0.379$ of the weight, down from
+   $0.5$.
+5. **Persistence.** If row 4 is misclassified in each of the next four rounds as well, its weight relative to a source
+   row that is always right falls to $0.655^5 = 0.12$. If its label was simply wrong for the target, it has dropped out
+   of training.
+
+## Figure
+
+The figure draws two moons (engine dataset `moons`, noise 0.15). The source has 150 rows whose labels follow an old
+rule: every source row with $x_1$ above a cut has its label flipped. The target has the true labels, 10 of them for
+training and 400 for testing. The base learner is a depth-2 engine <NoteLink to="decision-tree">decision
+tree</NoteLink>, boosting runs for 20 rounds, and the target rows start with half of the total weight.
+
+<TrAdaBoostRounds />
+
+At the defaults, 33 of the 150 source rows lie beyond the cut and carry the wrong label. In round 1 they hold 22% of the
+source weight. By round 10 they hold 3%, and TrAdaBoost reaches 88% target accuracy. Engine AdaBoost with the same trees
+reaches 81% on the 10 target rows alone, 74% on the pooled data, and 95% on the target rows plus the 117 agreeing source
+rows, an oracle that knows which rows to drop. Over ten seeds the averages are 82% for TrAdaBoost, 80% for the target
+alone, 71% for pooling and 93% for the oracle.
+
 ## Cost
+
+Each round fits one base classifier on $n + m$ weighted rows and updates $n + m$ weights, so $N$ rounds cost $N$ times a
+weighted fit. Prediction evaluates $\lceil N/2 \rceil$ classifiers. Nothing is computed beyond AdaBoost's own work.
 
 ## Trade-offs
 
+- **Labels against assumptions.** TrAdaBoost needs labelled target examples; importance
+  weighting needs none but assumes covariate shift. With target labels and a source whose labelling rule
+  differs in places, TrAdaBoost is the one that can detect the difference.
+- **Few target labels.** The method helps most when $m$ is small. As $m$ grows, a classifier trained on the target alone
+  catches up: with 40 target labels in the figure's setting, target-only AdaBoost is ahead on average.
+- **Starting weights.** Dai et al. allow any starting weights <Cite id="dai2007tradaboost" />. Weighting every row
+  equally lets 150 source rows drown 10 target rows: in the figure's setting the
+  average accuracy falls from 82% to 63%.
+
 ## Pitfalls
+
+- **Weight drain.** Target rows gain weight by $1/\beta_t$, which is large when $\epsilon_t$ is small, while correctly
+  classified source rows never gain. After normalisation the source can lose almost all its weight within a few rounds,
+  and the late classifiers that make up the vote are then trained on the target rows alone. In the figure, seed 1 shows
+  this: the source holds 0.1% of the weight by round 10 and accuracy is 67%. Al-Stouhi and Reddy correct the drift by
+  multiplying the source weights by $C_t = 2(1 - \epsilon_t)$ each round <Cite id="alstouhi2011dynamic" />.
+- **A target error of one half or more.** The update needs $\epsilon_t < 1/2$. When the source outweighs the target, a
+  weak base learner (a decision stump, say) fits the source and scores near chance on the target. Then
+  $\beta_t \approx 1$, no weight moves, and boosting stalls.
+- **A target error of zero.** When the trees classify every labelled target row correctly, $\beta_t = 0$ and the vote
+  weights are infinite. Implementations clamp $\epsilon_t$ away from $0$, as the figure does at $0.001$.
+- **Reading weights as truth.** A small source weight means the row disagreed with the target classifiers, which were
+  fitted to $m$ labels. With very few target labels, the method can discard correct source rows that lie where no
+  target label constrains the classifier. See <NoteLink to="negative-transfer" />.

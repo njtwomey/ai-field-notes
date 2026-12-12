@@ -1,42 +1,45 @@
-import { useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
+import palette from '@design/palette.json'
+import { cartesian, type Curve, lines, points, type PointSet } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  choice,
-  Curve,
-  Figure,
-  formatNumber,
-  Handle,
-  int,
-  Plot,
-  Plots,
-  Points,
-  Readout,
-  Segments,
-  slider,
-  useAxis,
-  useFigureState,
-  useScaleColor,
-  when,
-} from 'aifn-render'
-import { toFlat, toRows } from 'aifn-compute/foundation/tensor'
-import type { Graph } from 'aifn-compute/graph'
-import { randomWalkMatrix } from 'aifn-compute/graph/propagation'
-import { cheegerConstant } from 'aifn-compute/graph/measures'
-import { fosrRewire, withVirtualNode } from 'aifn-compute/graph/rewiring'
-import { barbellGraph } from 'aifn-compute/graph/structures'
-import { unweightedShortestPaths } from 'aifn-compute/graph/traversal'
-import { propagationSensitivity } from 'aifn-compute/nn/graph'
-import { spectralGap } from 'aifn-compute/probability/markov'
+  DraggablePoints,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  Select,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber, interpolateColours } from 'omai-render/theme'
+import {
+  barbellGraph,
+  cheegerConstant,
+  dijkstra,
+  graph,
+  normalisedAdjacency,
+  spectralGap,
+  type Graph,
+} from 'omai-engine/graph'
+import { matrixPower } from 'omai-engine/numerics/linalg'
+import { toArray } from 'omai-engine/tensor'
+import { fosrRewire, withVirtualNode } from '../_shared/rewiring'
 
 const CLIQUE = 5
 const PATH = 3
 const BARBELL = barbellGraph(CLIQUE, PATH)
-const N = BARBELL.nodes
-const EDGES = BARBELL.edges.map((e): [number, number] => [e.from, e.to])
+const N = BARBELL.n
+const EDGES = BARBELL.edges.map((e): [number, number] => [e.source, e.target])
 const MAX_DEPTH = 16
 const VIRTUAL_POS: [number, number] = [0, 1.9]
 /** log10 sensitivities below this are drawn at the pale end of the scale. */
 const FLOOR = -6
 type Repair = 'none' | 'virtual' | 'fosr'
+const REPAIRS: { value: Repair; label: string }[] = [
+  { value: 'none', label: 'original graph' },
+  { value: 'virtual', label: 'add a virtual node' },
+  { value: 'fosr', label: 'add edges by FoSR' },
+]
 
 /**
  * A left-to-right drawing of the barbell: each clique on a unit circle with its attachment node facing the path,
@@ -56,50 +59,62 @@ function barbellLayout(c: number, p: number): [number, number][] {
 }
 const POS = barbellLayout(CLIQUE, PATH)
 
-/** The spectral gap 1 − λ₂ of the random walk on a graph. */
-const gapOf = (g: Graph) => spectralGap(randomWalkMatrix(g)).gap
+/** The barbell with a virtual node N joined to every node. */
+const WITH_VIRTUAL = withVirtualNode(EDGES, N)
+
+/**
+ * The powers Â⁰ … Â^MAX_DEPTH of the symmetric GCN matrix with self-loops: entry (v, u) of Âʳ is the sensitivity of
+ * node v to node u through r layers.
+ */
+const gcnPowers = (g: Graph) => {
+  const a = normalisedAdjacency(g, { selfLoops: true })
+  return Array.from({ length: MAX_DEPTH + 1 }, (_, r) => toArray(matrixPower(a, r)) as number[][])
+}
+
+/** Edges as one curve, each segment followed by a break. */
+const segments = (es: readonly (readonly [number, number])[], at: (i: number) => [number, number]) => ({
+  x: es.flatMap(([a, b]) => [at(a)[0], at(b)[0], NaN]),
+  y: es.flatMap(([a, b]) => [at(a)[1], at(b)[1], NaN]),
+})
+
+/** The drawn node nearest a point. */
+const nearest = (p: readonly [number, number]) => {
+  let best = 0
+  for (let i = 1; i < N; i++)
+    if (Math.hypot(POS[i][0] - p[0], POS[i][1] - p[1]) < Math.hypot(POS[best][0] - p[0], POS[best][1] - p[1])) best = i
+  return best
+}
 
 /** Sensitivity of one node to every other through the powers of Â, on a barbell, with and without repairs. */
 export function SquashingSensitivity() {
-  const state = useFigureState({
-    repair: choice<Repair>(
-      [
-        { value: 'none', label: 'original graph' },
-        { value: 'virtual', label: 'add a virtual node' },
-        { value: 'fosr', label: 'add edges by FoSR' },
-      ],
-      'none',
-      { label: 'repair' },
-    ),
-    added: int(2, { min: 1, max: 8, label: 'FoSR edges added', when: when('repair', 'fosr') }),
-    depth: slider(1, MAX_DEPTH, 6, { step: 1, label: 'layers r' }),
-    target: slider(0, N - 1, N - 1, { step: 1, onChart: true, label: 'target node v' }),
-  })
-  const scale = useScaleColor('sequential')
+  const { values: state, set } = useParams({ repair: 'none' as Repair, added: 2, depth: 6, target: N - 1 })
+  const t = useTokens()
 
   const versions = useMemo(() => {
-    const fosr = fosrRewire(BARBELL, state.added)
+    const added = fosrRewire(EDGES, N, state.added)
     const graphs: Record<Repair, Graph> = {
       none: BARBELL,
-      virtual: withVirtualNode(BARBELL),
-      fosr: fosr.graph,
+      virtual: WITH_VIRTUAL,
+      fosr: graph([...EDGES, ...added], { nodes: N }),
     }
+    // The spectral gap 1 − λ₂ of the random walk on each graph.
     const gaps = {
-      none: gapOf(graphs.none),
-      virtual: gapOf(graphs.virtual),
-      fosr: gapOf(graphs.fosr),
+      none: spectralGap(graphs.none),
+      virtual: spectralGap(graphs.virtual),
+      fosr: spectralGap(graphs.fosr),
     }
     const cheeger = {
       none: cheegerConstant(graphs.none).value,
       virtual: cheegerConstant(graphs.virtual).value,
       fosr: cheegerConstant(graphs.fosr).value,
     }
-    return { graphs, added: fosr.added, gaps, cheeger }
+    const powers = { none: gcnPowers(graphs.none), virtual: gcnPowers(graphs.virtual), fosr: gcnPowers(graphs.fosr) }
+    return { graphs, added, gaps, cheeger, powers }
   }, [state.added])
 
   const v = Math.round(state.target)
   const far = useMemo(() => {
-    const d = toFlat(unweightedShortestPaths(BARBELL, v).distance)
+    const d = Array.from(dijkstra(BARBELL, v, { weighted: false }).distance)
     const max = Math.max(...d)
     return { node: d.indexOf(max), distance: max }
   }, [v])
@@ -107,105 +122,163 @@ export function SquashingSensitivity() {
   const curves = useMemo(() => {
     const out = {} as Record<Repair, number[]>
     for (const r of ['none', 'virtual', 'fosr'] as Repair[]) {
-      const s = toRows(propagationSensitivity(versions.graphs[r], v, MAX_DEPTH))
-      out[r] = s.map((row) => (row[far.node] > 0 ? row[far.node] : NaN))
+      out[r] = versions.powers[r].map((p) => (p[v][far.node] > 0 ? p[v][far.node] : NaN))
     }
     return out
   }, [versions, v, far.node])
 
-  const shown = useMemo(
-    () => toRows(propagationSensitivity(versions.graphs[state.repair], v, state.depth))[state.depth],
-    [versions, state.repair, v, state.depth],
+  const shown = useMemo(() => versions.powers[state.repair][state.depth][v], [versions, state.repair, v, state.depth])
+
+  const buildGraph = useCallback(
+    (fig: Figure) => {
+      const at = (i: number): [number, number] => (i === N ? VIRTUAL_POS : POS[i])
+      const logs = Array.from({ length: N }, (_, u) => (shown[u] > 0 ? Math.log10(shown[u]) : -Infinity))
+      const colourOf = (l: number) =>
+        interpolateColours(palette.sequential, Number.isFinite(l) ? Math.min(1, Math.max(0, (l - FLOOR) / -FLOOR)) : 0)
+      const edgeCurves: Curve[] = [{ name: 'edges', ...segments(EDGES, at), colour: t.fgSecondary, width: 1.5 }]
+      if (state.repair === 'virtual')
+        edgeCurves.push({
+          name: 'virtual edges',
+          ...segments(
+            Array.from({ length: N }, (_, i) => [i, N] as const),
+            at,
+          ),
+          colour: t.muted,
+          width: 1,
+          dash: 'dashed',
+        })
+      if (state.repair === 'fosr' && versions.added.length > 0)
+        edgeCurves.push({
+          name: 'added edges',
+          ...segments(versions.added, at),
+          colour: t.tab1,
+          width: 2,
+          dash: 'dashed',
+        })
+      const sets: PointSet[] = []
+      if (state.repair === 'virtual')
+        sets.push({
+          name: 'virtual node',
+          x: [VIRTUAL_POS[0]],
+          y: [VIRTUAL_POS[1]],
+          colour: t.muted,
+          size: 14,
+          labels: ['virtual'],
+        })
+      // The target: an ink disc under its node, so it shows as a ring.
+      sets.push({ name: 'target', x: [POS[v][0]], y: [POS[v][1]], colour: t.fg, size: 24 })
+      POS.forEach((p, u) =>
+        sets.push({
+          name: 'nodes',
+          x: [p[0]],
+          y: [p[1]],
+          colour: colourOf(logs[u]),
+          labels: [Number.isFinite(logs[u]) ? logs[u].toFixed(1) : '0'],
+          labelColour: t.fg,
+          size: 15,
+        }),
+      )
+      return cartesian([lines(edgeCurves), points(sets)], {
+        figure: fig,
+        title:
+          state.repair === 'fosr'
+            ? `FoSR, ${state.added} edges`
+            : state.repair === 'virtual'
+              ? 'virtual node'
+              : 'original',
+        aspect: 'equal',
+        legend: false,
+        x: { show: false, splitLine: false, limits: [-4.6, 4.6] },
+        y: { show: false, splitLine: false, limits: [-1.5, 2.4] },
+      })
+    },
+    [shown, state.repair, state.added, versions, v, t],
+  )
+  const buildCurves = useCallback(
+    (fig: Figure) => {
+      const depths = Array.from({ length: MAX_DEPTH + 1 }, (_, r) => r)
+      const all = [...curves.none, ...curves.virtual, ...curves.fosr].filter((x) => x > 0)
+      const lo = all.length ? 10 ** Math.floor(Math.log10(Math.min(...all))) : 1e-6
+      const hi = all.length ? 10 ** Math.ceil(Math.log10(Math.max(...all))) : 1
+      return cartesian(
+        [
+          lines([
+            { name: 'original', x: depths, y: curves.none, colour: t.tab0, markers: true },
+            { name: 'virtual node', x: depths, y: curves.virtual, colour: t.tab1, markers: true },
+            { name: `FoSR, ${state.added} edges`, x: depths, y: curves.fosr, colour: t.tab2, markers: true },
+          ]),
+        ],
+        {
+          figure: fig,
+          title: `sensitivity of node ${v} to node ${far.node}`,
+          x: { label: 'layers r', limits: [0, MAX_DEPTH] },
+          y: { label: '(Âʳ)ᵥᵤ', scale: 'log', limits: [lo, hi] },
+        },
+      )
+    },
+    [curves, state.added, v, far.node, t],
   )
 
-  const pos = POS
-  const logs = Array.from({ length: N }, (_, u) => (shown[u] > 0 ? Math.log10(shown[u]) : -Infinity))
-  const colors = logs.map((l) => scale(Number.isFinite(l) ? Math.min(1, Math.max(0, (l - FLOOR) / -FLOOR)) : 0))
-  const labels = logs.map((l) => (Number.isFinite(l) ? l.toFixed(1) : '0'))
-  const seg = (es: readonly (readonly [number, number])[], p: (i: number) => [number, number]) =>
-    es.map(([a, b]) => ({ from: p(a), to: p(b) }))
-  const at = (i: number): [number, number] => (i === N ? VIRTUAL_POS : pos[i])
-  const nearest = (p: [number, number]) => {
-    let best = 0
-    for (let i = 1; i < N; i++)
-      if (Math.hypot(pos[i][0] - p[0], pos[i][1] - p[1]) < Math.hypot(pos[best][0] - p[0], pos[best][1] - p[1]))
-        best = i
-    return best
-  }
-
-  const gx = useAxis({ range: [-4.6, 4.6], nice: false, zoom: false })
-  const gy = useAxis({ range: [-1.5, 2.4], nice: false, zoom: false, equal: gx })
-  const rx = useAxis({ label: 'layers r', range: [0, MAX_DEPTH], integer: true })
-  const ry = useAxis({ label: '(Âʳ)ᵥᵤ', log: true })
-  const depths = Array.from({ length: MAX_DEPTH + 1 }, (_, r) => r)
-  const repairName: Record<Repair, string> = {
-    none: 'original',
-    virtual: 'virtual node',
-    fosr: `FoSR, ${state.added} edges`,
-  }
-
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Oversquashing on a barbell graph"
-      state={state}
-      defaultSize="L"
-      readouts={
+      controls={
         <>
-          <Readout label="farthest node u from v (original graph)" value={`${far.node} at distance ${far.distance}`} />
-          <Readout label={`(Âʳ)ᵥᵤ at r = ${state.depth}`} value={formatNumber(shown[far.node])} />
-          <Readout label="spectral gap λ₁" value={formatNumber(versions.gaps[state.repair])} />
-          <Readout label="Cheeger constant h" value={formatNumber(versions.cheeger[state.repair])} />
+          <Select label="repair" value={state.repair} options={REPAIRS} onChange={(r) => set({ repair: r })} />
           {state.repair === 'fosr' && (
-            <Readout label="added edges" value={versions.added.map(([a, b]) => `${a}–${b}`).join(', ')} />
+            <NumberField
+              label="FoSR edges added"
+              value={state.added}
+              onChange={(k) => set({ added: k })}
+              min={1}
+              max={8}
+              step={1}
+              integer
+            />
           )}
+          <NumberField
+            label="layers r"
+            value={state.depth}
+            onChange={(r) => set({ depth: r })}
+            min={1}
+            max={MAX_DEPTH}
+            step={1}
+            integer
+          />
         </>
       }
+      readouts={[
+        { label: 'farthest node u from v (original graph)', value: `${far.node} at distance ${far.distance}` },
+        { label: `(Âʳ)ᵥᵤ at r = ${state.depth}`, value: formatNumber(shown[far.node]) },
+        { label: 'spectral gap λ₁', value: formatNumber(versions.gaps[state.repair]) },
+        { label: 'Cheeger constant h', value: formatNumber(versions.cheeger[state.repair]) },
+        ...(state.repair === 'fosr'
+          ? [{ label: 'added edges', value: versions.added.map(([a, b]) => `${a}–${b}`).join(', ') }]
+          : []),
+      ]}
       caption="Two 5-node cliques joined by a path of three nodes. Each node u is labelled and coloured by log₁₀ of (Âʳ)ᵥᵤ, the entry of the r-th power of the GCN matrix that bounds how much the input at u can change the output of an r-layer network at the target node v (pale: insensitive, '0': out of reach). Drag the ringed target to another node. Right: the entry for the node farthest from v against depth, for the original graph and both repairs. On the original graph the far clique enters only at r equal to the distance, with a value near 2·10⁻⁴, and grows slowly because every message crosses the single path. A virtual node joined to all 13 nodes brings every pair within two hops; FoSR adds edges between the two sides of the weakest cut, chosen from the second eigenvector of the normalised adjacency, and raises the spectral gap."
     >
-      <Plots cols={2} widths={[3, 2]}>
-        <Plot x={gx} y={gy} bare legend={false} title={repairName[state.repair]}>
-          <Segments name="edges" segments={seg(EDGES, at)} width={1.5} />
-          {state.repair === 'virtual' && (
-            <Segments
-              name="virtual edges"
-              segments={seg(
-                Array.from({ length: N }, (_, i) => [i, N] as const),
-                at,
-              )}
-              dashed
-              muted
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-[3fr_2fr]">
+        <ResponsiveChart
+          className="min-w-0"
+          aspect={430 / 300}
+          build={buildGraph}
+          overlay={
+            <DraggablePoints
+              points={[POS[v]]}
+              colour={t.fg}
+              labels={['v']}
+              onChange={(pts) => {
+                const p = pts[0]
+                if (p) set({ target: nearest(p) })
+              }}
             />
-          )}
-          {state.repair === 'fosr' && versions.added.length > 0 && (
-            <Segments name="added edges" segments={seg(versions.added, at)} width={2} slot={1} dashed />
-          )}
-          {state.repair === 'virtual' && (
-            <Points
-              name="virtual node"
-              x={[VIRTUAL_POS[0]]}
-              y={[VIRTUAL_POS[1]]}
-              muted
-              size={14}
-              labels={['virtual']}
-            />
-          )}
-          <Points name="target" x={[pos[v][0]]} y={[pos[v][1]]} emphasis size={24} />
-          <Points
-            name="nodes"
-            x={pos.map((p) => p[0])}
-            y={pos.map((p) => p[1])}
-            colors={colors}
-            labels={labels}
-            size={15}
-          />
-          <Handle kind="point" at={pos[v]} onDrag={(p) => state.set('target', nearest(p))} label="v" />
-        </Plot>
-        <Plot x={rx} y={ry} title={`sensitivity of node ${v} to node ${far.node}`}>
-          <Curve name="original" x={depths} y={curves.none} slot={0} showPoints />
-          <Curve name="virtual node" x={depths} y={curves.virtual} slot={1} showPoints />
-          <Curve name={`FoSR, ${state.added} edges`} x={depths} y={curves.fosr} slot={2} showPoints />
-        </Plot>
-      </Plots>
-    </Figure>
+          }
+        />
+        <ResponsiveChart className="min-w-0" aspect={290 / 300} build={buildCurves} />
+      </div>
+    </FigureFrame>
   )
 }

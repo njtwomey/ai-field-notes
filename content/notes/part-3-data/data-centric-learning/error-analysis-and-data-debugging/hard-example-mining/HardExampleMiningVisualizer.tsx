@@ -1,28 +1,20 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+
+type VisualizerMode = 'triplet_zones' | 'ohem_selection' | 'false_negative_hazard'
+
+const VISUALIZER_MODE_OPTIONS: { value: VisualizerMode; label: string }[] = [
+  { value: 'triplet_zones', label: 'Triplet Mining Geometry & Semi-Hard Zones (Schroff 2015)' },
+  { value: 'ohem_selection', label: 'OHEM Batch Pruning & Gradient Concentration (Shrivastava 2016)' },
+  { value: 'false_negative_hazard', label: 'Hard Negative Similarity vs False-Negative Contamination' },
+]
 
 export function HardExampleMiningVisualizer() {
-  const state = useFigureState({
-    visualizerMode: choice<'triplet_zones' | 'ohem_selection' | 'false_negative_hazard'>(
-      [
-        { value: 'triplet_zones', label: 'Triplet Mining Geometry & Semi-Hard Zones (Schroff 2015)' },
-        { value: 'ohem_selection', label: 'OHEM Batch Pruning & Gradient Concentration (Shrivastava 2016)' },
-        { value: 'false_negative_hazard', label: 'Hard Negative Similarity vs False-Negative Contamination' },
-      ],
-      'triplet_zones',
-      { label: 'mining architecture' },
-    ),
-    margin: slider(0.2, 0.8, 0.4, {
-      step: 0.05,
-      label: 'triplet margin alpha',
-    }),
-    miningTopK: slider(8, 64, 32, {
-      step: 4,
-      label: 'OHEM selected hard samples K (from 128 proposals)',
-    }),
-  })
+  const { values, set } = useParams({ visualizerMode: 'triplet_zones' as VisualizerMode, margin: 0.4, miningTopK: 32 })
 
-  const { visualizerMode, margin, miningTopK } = state
+  const { visualizerMode, margin, miningTopK } = values
 
   const results = useMemo(() => {
     if (visualizerMode === 'triplet_zones') {
@@ -111,69 +103,111 @@ export function HardExampleMiningVisualizer() {
     }
   }, [visualizerMode, margin, miningTopK])
 
-  const axisX = useAxis({
-    label: results.axisXLabel,
-    range: results.xRange,
-  })
-
-  const axisY = useAxis({
-    label: results.axisYLabel,
-    range: results.yRange,
-  })
+  const t = useTokens()
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name:
+                visualizerMode === 'triplet_zones'
+                  ? 'Zero Loss Boundary'
+                  : visualizerMode === 'ohem_selection'
+                    ? 'Selection Cutoff Rank'
+                    : 'Acceptable Contamination Baseline',
+              x: results.x,
+              y: results.baseline,
+              colour: t.tab2,
+              width: 1.8,
+              dash: 'dashed',
+            },
+          ]),
+          lines([
+            {
+              name:
+                visualizerMode === 'triplet_zones'
+                  ? 'Triplet Margin Loss'
+                  : visualizerMode === 'ohem_selection'
+                    ? 'Proposal Loss Curve'
+                    : 'False Negative Contamination',
+              x: results.x,
+              y: results.y,
+              colour: t.tab0,
+              width: 2.5,
+            },
+          ]),
+          points([{ name: 'Operating Samples', x: results.x, y: results.y, colour: t.tab0, size: 7 }]),
+        ],
+        {
+          figure: fig,
+          title: 'Mining Characteristics',
+          x: { label: results.axisXLabel, limits: results.xRange },
+          y: { label: results.axisYLabel, limits: results.yRange },
+        },
+      ),
+    [results, visualizerMode, t],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Hard-Example Mining & Negative Sampling Dynamics"
-      state={state}
-      hoverReadout={false}
       caption="Interactive exploration of metric learning margin geometries, online hard example mining (OHEM) loss pruning, and the false negative contamination hazard in aggressive negative mining."
-      readouts={
+      controls={
         <>
-          <Readout label="Operating Metric" value={results.stat1} />
-          <Readout label="Mining Profile" value={results.stat2} />
-          <Readout label="Gradient / Hazard" value={results.stat3} />
-          <Readout
-            label="Optimization Notice"
-            value={results.warning}
-            color={
-              (visualizerMode === 'ohem_selection' && miningTopK < 16) || visualizerMode === 'false_negative_hazard'
-                ? 'var(--red-600)'
-                : 'var(--blue-600)'
-            }
+          <Select
+            label="mining architecture"
+            value={values.visualizerMode}
+            options={VISUALIZER_MODE_OPTIONS}
+            onChange={(v) => set({ visualizerMode: v })}
+          />
+          <NumberField
+            label="triplet margin alpha"
+            value={values.margin}
+            onChange={(v) => set({ margin: v })}
+            min={0.2}
+            max={0.8}
+            step={0.05}
+          />
+          <NumberField
+            label="OHEM selected hard samples K (from 128 proposals)"
+            value={values.miningTopK}
+            onChange={(v) => set({ miningTopK: v })}
+            min={8}
+            max={64}
+            step={4}
+            integer
           />
         </>
       }
+      readouts={[
+        { label: 'Operating Metric', value: results.stat1 },
+        { label: 'Mining Profile', value: results.stat2 },
+        { label: 'Gradient / Hazard', value: results.stat3 },
+        {
+          label: (
+            <>
+              <span
+                aria-hidden
+                className="mr-1.5 inline-block size-2 rounded-full"
+                style={{
+                  background:
+                    (visualizerMode === 'ohem_selection' && miningTopK < 16) ||
+                    visualizerMode === 'false_negative_hazard'
+                      ? t.tab7
+                      : t.tab0,
+                }}
+              />
+              Optimization Notice
+            </>
+          ),
+          value: results.warning,
+        },
+      ]}
     >
-      <Plot x={axisX} y={axisY} title="Mining Characteristics">
-        <Curve
-          name={
-            visualizerMode === 'triplet_zones'
-              ? 'Zero Loss Boundary'
-              : visualizerMode === 'ohem_selection'
-                ? 'Selection Cutoff Rank'
-                : 'Acceptable Contamination Baseline'
-          }
-          x={results.x}
-          y={results.baseline}
-          slot={2}
-          dashed
-          width={1.8}
-        />
-        <Curve
-          name={
-            visualizerMode === 'triplet_zones'
-              ? 'Triplet Margin Loss'
-              : visualizerMode === 'ohem_selection'
-                ? 'Proposal Loss Curve'
-                : 'False Negative Contamination'
-          }
-          x={results.x}
-          y={results.y}
-          slot={0}
-          width={2.5}
-        />
-        <Points name="Operating Samples" x={results.x} y={results.y} slot={0} size={7} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

@@ -1,26 +1,196 @@
 ---
 title: 'Multimodal embedding spaces'
 kind: concept
-summary: 'A multimodal embedding space puts several modalities in one vector space so that matching items are close. ImageBind aligns audio, depth, thermal and motion data to images only; pairs never seen together, such as audio and text, align through the image space.'
-tags: [representation-learning, multimodal]
-aliases: ['ImageBind', 'emergent cross-modal alignment']
+summary: 'A multimodal embedding space maps several modalities into one vector space where matching items are close. ImageBind aligns audio, depth, thermal and motion data to images only; pairs never seen together, such as audio and text, then align through the image space.'
+tags: [representation-learning, multimodal, worked-example]
+aliases: ['ImageBind', 'emergent cross-modal alignment', 'emergent zero-shot classification', 'LanguageBind', 'VLM2Vec', 'joint embedding space']
 requires: [clip]
-related: [modality-tokenisation, multi-view-representation-learning]
-references: []
-status: stub
-updated: 2026-10-17
+related:
+  [
+    modality-gap,
+    contrastive-language-image-pretraining-variants,
+    multi-view-representation-learning,
+    modality-tokenisation,
+    audio-and-speech-representations,
+    text-embedding-models,
+  ]
+references: [girdhar2023, zhu2024languagebind, jiang2024vlm2vec, huh2024, radford2021, elizalde2023]
+status: draft
+updated: 2026-12-05
 ---
 
+import { BindingThroughImages } from './BindingThroughImages'
+
 <Definition>
-To be written.
+A multimodal embedding space is one vector space $\reals^D$ shared by several modalities, each with its own encoder that
+maps an input to a unit vector. An input and its counterpart in another modality, such as an image and its caption or a
+video and its soundtrack, have high cosine similarity, and unrelated inputs low. Each encoder is trained with a
+<NoteLink to="contrastive-learning">contrastive loss</NoteLink> on pairs that share an anchor modality. Any two
+modalities can then be compared directly, including pairs of modalities that never appear together in training.
 </Definition>
 
 ## Intuition
 
-## Details
+<NoteLink to="clip">CLIP</NoteLink> builds a space for two modalities, images and text, from 400 million image–caption
+pairs <Cite id="radford2021" />. Adding audio, depth images, thermal images and motion-sensor readings in the same way
+would need paired data for every combination: audio with captions, depth with captions, audio with depth. Most of these
+pairs are scarce. Each of these modalities, however, occurs naturally alongside images: a video has a soundtrack, a
+depth camera records a colour image with every depth map, and head-mounted cameras record video alongside motion
+sensors.
+
+ImageBind uses images as the hub <Cite id="girdhar2023" />. It starts from a CLIP-style image–text space and trains one
+new encoder per modality to match images only. Each new modality lands next to the images it was paired with, and those
+images already lie next to the text that describes them. Audio and text therefore become comparable without a single
+audio–text pair, much as two languages can be translated through a third. Abilities that appear this way, such as
+classifying sounds by their names, are called emergent.
+
+## Building a space around an anchor
+
+The anchor modality has a trained, frozen encoder $f_A$. A new modality $M$ comes with $n$ pairs $(a_i, m_i)$ of an
+anchor input and a new-modality input that occur together. Its encoder $f_M$ is trained so that $\wvec_i = f_M(m_i)$
+matches $\uvec_i = f_A(a_i)$, with the symmetric InfoNCE loss of CLIP over each batch of $N$ pairs. The anchor-to-new
+half is
+
+$$
+\mathcal{L}_{A \to M} = -\frac{1}{N} \sum_{i=1}^{N} \log \frac{e^{\uvec_i^{\tr} \wvec_i / \tau}}{\sum_{j=1}^{N} e^{\uvec_i^{\tr} \wvec_j / \tau}},
+$$
+
+where $\tau$ is a temperature. The new-to-anchor half $\mathcal{L}_{M \to A}$ sums over anchors $\uvec_j$ in the
+denominator instead, and the loss is $\mathcal{L} = (\mathcal{L}_{A \to M} + \mathcal{L}_{M \to A}) / 2$. Only $f_M$ is
+updated. Keeping $f_A$ fixed keeps the anchor embeddings where the earlier modalities were aligned to them, so every
+modality bound to the anchor stays comparable with every other.
+
+ImageBind binds six modalities: images and video, text, audio, depth, thermal images and inertial motion readings
+<Cite id="girdhar2023" />. Its image and text encoders come from OpenCLIP's ViT-H model and stay frozen. The audio
+encoder is trained on video–audio pairs from AudioSet, the depth encoder on image–depth pairs from SUN RGB-D, the
+thermal encoder on image–thermal pairs from LLVIP, and the motion encoder on video–motion pairs from Ego4D. Audio enters
+as a <NoteLink to="mel-spectrogram">mel spectrogram</NoteLink>, and depth and thermal maps enter as one-channel images.
+
+## Why alignment transfers through the anchor
+
+The angle $\theta(\avec, \bvec) = \arccos(\avec^{\tr} \bvec)$ between unit vectors is a distance on the sphere, so it
+obeys the triangle inequality. Suppose that after training, every new-modality embedding $\wvec_k$ of object $k$ lies
+within angle $\theta_M$ of the anchor embedding $\uvec_k$ of the same object, every caption embedding $\vvec_k$ lies
+within angle $\theta_T$ of $\uvec_k$, and the anchor embeddings of different objects are at least $\Delta$ apart. Then
+the matching caption is close to $\wvec_k$:
+
+$$
+\theta(\wvec_k, \vvec_k) \le \theta(\wvec_k, \uvec_k) + \theta(\uvec_k, \vvec_k) \le \theta_M + \theta_T.
+$$
+
+The caption of any other object $j$ is far from it:
+
+$$
+\begin{aligned}
+\theta(\wvec_k, \vvec_j) &\ge \theta(\uvec_k, \uvec_j) - \theta(\uvec_j, \vvec_j) - \theta(\wvec_k, \uvec_k) \\
+&\ge \Delta - \theta_T - \theta_M.
+\end{aligned}
+$$
+
+The nearest caption is the right one whenever $\theta_M + \theta_T < \Delta - \theta_M - \theta_T$, that is, whenever
+
+$$
+2 (\theta_M + \theta_T) < \Delta.
+$$
+
+Retrieval between two modalities that were each aligned only to the anchor works when their two alignment errors
+together stay below half the separation between objects. The errors add, so emergent retrieval is weaker than retrieval
+between a modality and its anchor. The bound is a worst case, in which the two errors point in opposite directions.
+Errors that point the same way for every object shift all candidates alike and leave the ranking intact. CLIP's
+image–caption offsets are large but share a common direction, the <NoteLink to="modality-gap">modality gap</NoteLink>,
+so the bound, which ignores direction, is far from tight there.
+
+<BindingThroughImages />
+
+The figure binds a third modality, the sound each toy object makes, to a tiny image–caption space. Sound-to-caption
+retrieval rises with sound-to-image retrieval while the image tower is frozen, although no sound was paired with a
+caption. Without a trained image–caption space, sounds land next to images but not next to captions. When the image
+tower keeps training on the sound pairs, the images move away from the captions they were aligned with, and the emergent
+alignment decays.
+
+## What emergent alignment buys
+
+**Emergent zero-shot classification.** Zero-shot classification works for any bound modality by the CLIP recipe: embed a
+caption for each class name and pick the nearest. ImageBind classified the 50 environmental sound classes of ESC-50 with
+66.9% accuracy this way, close to the 68.6% of AudioCLIP, which was trained on audio–text pairs
+<Cite id="girdhar2023" />. Emergent accuracy rose with the strength of the image encoder <Cite id="girdhar2023" />.
+
+**Any-to-any retrieval.** A query in one modality retrieves items in any other: text retrieves audio clips, audio
+retrieves images, depth maps retrieve video. Each modality is best kept in its own
+<NoteLink to="approximate-nearest-neighbour-search">nearest-neighbour index</NoteLink>: when modalities are separated by
+a gap, a mixed index returns items of the query's own modality first.
+
+**Composition.** Embeddings of different modalities can be added. The sum of an image embedding and an audio embedding
+retrieves images that show the content of both. ImageBind also fed its audio embeddings to an image generator built for
+CLIP text embeddings, generating images from sounds <Cite id="girdhar2023" />.
+
+## Other anchors and single-model spaces
+
+The anchor need not be images. LanguageBind makes language the hub: a frozen language encoder anchors video, infrared,
+depth and audio encoders, trained on VIDAL-10M, 10 million items of video, infrared, depth and audio data paired with
+language <Cite id="zhu2024languagebind" />. Binding to text ties every modality directly to the words used to query it.
+Direct two-modality spaces remain the alternative when pairs exist: contrastive language–audio pretraining aligns audio
+with text from audio–caption pairs <Cite id="elizalde2023" />, as described in
+<NoteLink to="audio-and-speech-representations">audio and speech representations</NoteLink>.
+
+A different design replaces the separate towers with one model. VLM2Vec turns a
+vision–<Gloss name="language-model">language model</Gloss> into an <NoteLink to="text-embedding-models">embedding
+model</NoteLink>: it reads any combination of images and text together with an instruction that names the task, and its
+last hidden state is the embedding <Cite id="jiang2024vlm2vec" />. It is trained contrastively on MMEB, a benchmark of
+36 datasets in four kinds of task (classification, visual <Gloss name="qa">question answering</Gloss>, retrieval and
+visual grounding), 20 of them for training and 16 held out. One model then embeds an image, a caption or an image with a
+question into the same space.
+
+Huh et al. argue that models trained on different modalities converge, as they grow, towards similar representations of
+the world they observe, which they call the platonic representation hypothesis <Cite id="huh2024" />. If it holds,
+spaces bound through an anchor become easier to align as encoders improve, which fits ImageBind's gains from a stronger
+image encoder.
 
 ## Worked example
 
+Three objects have image embeddings on a circle at angles 0°, 120° and 240°, so the separation between objects is
+$\Delta = 120^\circ$. Training has placed each object's sound 20° anticlockwise from its image and each caption 25°
+clockwise from its image, so $\theta_M = 20^\circ$ and $\theta_T = 25^\circ$.
+
+**Step 1: emergent retrieval.** The sound of object 1 sits at 20°. The captions sit at $-25^\circ$, 95° and 215°. The
+angles from the sound to the captions are 45°, 75° and 165°, with cosines 0.707, 0.259 and $-0.966$. The nearest caption
+is object 1's, so retrieval is correct.
+
+**Step 2: the bound.** The condition is $2 (\theta_M + \theta_T) = 2 \times 45^\circ = 90^\circ < 120^\circ$, so correct
+retrieval was guaranteed. The margin between the right caption and the nearest wrong one is
+$75^\circ - 45^\circ = 30^\circ$, which equals $\Delta - 2(\theta_M + \theta_T)$: the two offsets point in opposite
+directions, the worst case of the bound.
+
+**Step 3: a worse sound encoder.** Suppose the sounds sit 40° from their images, so object 1's sound is at 40°. Its
+angles to the captions are now 65°, 55° and 175°. The caption of object 2, at 95°, is nearer than object 1's own
+caption, and retrieval fails. The condition gives $2 (40^\circ + 25^\circ) = 130^\circ$, above 120°.
+
+**Step 4: the trained pair still works.** The same sound at 40° is 40° from its own image and 80° from object 2's image,
+so sound-to-image retrieval is still correct. Emergent retrieval fails first, because it adds the sound's error to the
+caption's.
+
+**Step 5: consistent offsets.** If the captions instead sat 25° anticlockwise from their images, at 25°, 145° and 265°,
+the sound at 40° would be 15° from its own caption and 105° from the nearest other. Offsets in the same direction for
+every object cancel, as with the modality gap.
+
 ## Assumptions
 
+- Every new modality co-occurs with the anchor in enough natural pairs, and a pair's two inputs describe the same
+  content.
+- The anchor encoder stays fixed while new modalities are bound to it. A modality bound to an earlier version of the
+  anchor is not comparable with one bound to a later version.
+- What two non-anchor modalities share passes through the anchor. A property that the anchor cannot express, such as the
+  words spoken in a recording for an image anchor, cannot be aligned between them.
+
 ## Pitfalls
+
+- **Expecting emergent alignment to match direct training.** Errors to the anchor add up, so emergent retrieval and
+  classification are weaker than the anchor-paired tasks, and usually weaker than a model trained on direct pairs when
+  such pairs exist.
+- **Fine-tuning the anchor.** Updating the anchor encoder for one modality moves its embeddings away from every other
+  bound modality. Freeze it, or re-bind every modality afterwards.
+- **Comparing absolute similarities across modalities.** Each bound modality keeps its own region of the space, so a
+  cosine of 0.3 between audio and text and one of 0.3 between images and text mean different things. Compare rankings
+  within one pair of modalities.
+- **Mixing encoder versions.** Embeddings from two releases of a space, or from two spaces with different anchors, are
+  not comparable even when their dimensions agree.

@@ -3,13 +3,13 @@ title: Deep Q-network
 kind: technique
 summary: 'A deep Q-network trains a neural network $Q_{\thetavec}(s,a)$ by Q-learning, regressing on targets $r + \gamma \max_{a''} Q_{\thetavec^-}(s'', a'')$ from a frozen target network, with minibatches drawn from a replay buffer of past transitions. Both devices make divergence of the regression less likely.'
 tags: [reinforcement-learning, value-based-methods, deep-learning, off-policy, worked-example]
-aliases: [DQN, deep Q-learning, experience replay, replay buffer, target network, double DQN, dueling network, prioritised experience replay, Rainbow, deadly triad]
+aliases: [DQN, deep Q-learning, experience replay, replay buffer, target network]
 requires: [q-learning, multilayer-perceptron]
 partOf: [reinforcement-learning]
-related: [convolutional-layer, adagrad-and-rmsprop, gradient-descent]
-references: [mnih2015, mnih2013, lin1992, hasselt2016, wang2016, schaul2016, hessel2018, sutton2018]
+related: [deep-q-network-improvements, fitted-q-iteration, function-approximation-and-the-deadly-triad, convolutional-layer, adagrad-and-rmsprop, gradient-descent]
+references: [mnih2015, mnih2013, lin1992, hasselt2016, hessel2018, sutton2018]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-05
 ---
 
 import { DqnDiagram } from './DqnDiagram'
@@ -22,7 +22,10 @@ buffer** $\Dcal$, and each <NoteLink to="gradient">gradient</NoteLink> step uses
 come from a **target network** $Q_{\thetavec^-}$, a copy of the online network updated only every $C$ steps. The loss is
 
 $$
-L(\thetavec) = \expect_{(s, a, r, s') \sim \Dcal}\brack{\paren{r + \gamma\max_{a'}Q_{\thetavec^-}(s', a') - Q_{\thetavec}(s, a)}^2}
+\begin{aligned}
+L(\thetavec) &= \expect_{(s, a, r, s') \sim \Dcal}\brack{\paren{y - Q_{\thetavec}(s, a)}^2}, \\
+y &= r + \gamma\max_{a'}Q_{\thetavec^-}(s', a')
+\end{aligned}
 $$
 
 <Cite id="mnih2015" />.
@@ -35,14 +38,12 @@ is astronomically large and most states are seen once or never. A function appro
 states. The naive combination, one semi-gradient Q-learning step per observed transition, is unstable: the estimates
 oscillate or diverge.
 
-Three ingredients cause the instability when combined, the **deadly triad** <Cite id="sutton2018" />:
-
-- **function approximation**, so an update at one state changes the values of others;
-- **bootstrapping**, so targets are built from the model's own estimates;
-- **off-policy data**, so the states updated are not distributed as under the policy being evaluated.
-
-Q-learning with a neural network has all three. The DQN devices do not remove the triad; they make its failure much
-less likely in practice.
+Three ingredients cause the instability when combined: function approximation, so an update at one state changes the
+values of others; bootstrapping, so targets are built from the model's own estimates; and off-policy data, so the
+states updated are not distributed as under the policy being evaluated <Cite id="sutton2018" />. Q-learning with a
+neural network has all three, the combination that
+<NoteLink to="function-approximation-and-the-deadly-triad">function approximation and the deadly triad</NoteLink>
+analyses. The DQN devices do not remove it; they make its failure much less likely in practice.
 
 ## Mechanism
 
@@ -55,7 +56,8 @@ $$
 $$
 
 and the gradient does not flow into $y$. DQN approximates **fitted Q-iteration**: each period between target updates
-performs one approximate application of the Bellman optimality operator, by regression.
+performs one approximate application of the Bellman optimality operator, by regression; see
+<NoteLink to="fitted-q-iteration" />.
 
 <DqnDiagram />
 
@@ -81,21 +83,10 @@ the exploration rate $\varepsilon$ from 1 to 0.1 over the first million frames <
 
 ## Improvements
 
-- **Double DQN.** The max in the target overestimates, as the <NoteLink to="q-learning">Q-learning</NoteLink> note
-  shows. Double DQN selects the action with the online network and evaluates it with the target network:
-  $y = r + \gamma Q_{\thetavec^-}(s', \argmax_{a'}Q_{\thetavec}(s', a'))$. It reduced overestimation and improved
-  scores on most Atari games <Cite id="hasselt2016" />.
-- **Dueling architecture.** The network splits into a state-value stream $V(s)$ and an advantage stream $A(s, a)$,
-  combined as $Q(s, a) = V(s) + A(s, a) - \frac{1}{\abs{\Acal}}\sum_{a'}A(s, a')$. Subtracting the mean makes the split
-  identifiable. $V$ is learned from every transition, whatever action was taken, which improves the value estimates in
-  states where the values of the actions differ little <Cite id="wang2016" />.
-- **Prioritised experience replay.** Sample transition $i$ with probability $P(i) \propto \abs{\delta_i}^\alpha$, where
-  $\delta_i$ is its last TD error, so surprising transitions are replayed more. Non-uniform sampling biases the
-  gradient; importance weights $w_i = (N\,P(i))^{-\beta}$, with $\beta$ annealed to 1, correct it
-  <Cite id="schaul2016" />.
-- **Rainbow.** Double Q-learning, dueling heads, prioritised replay, multi-step returns, a distributional value head
-  and noisy-network exploration, combined in one agent. Each component contributed, and prioritised replay and
-  multi-step returns contributed most <Cite id="hessel2018" />.
+Each part of DQN has since been improved: double Q targets against overestimation, a dueling value-advantage head,
+prioritised replay, $n$-step returns, a distributional value head and noisy layers for exploration. Rainbow combines all
+six, and in its Atari ablations prioritised replay and multi-step returns contributed most <Cite id="hessel2018" />.
+<NoteLink to="deep-q-network-improvements" /> covers each component and the ablations.
 
 ## Worked example
 
@@ -103,8 +94,8 @@ A transition has reward $r = 1$ and discount $\gamma = 0.99$. The next state has
 $Q_{\thetavec}(s', \cdot) = (2.0, 3.0)$ and the target network gives $Q_{\thetavec^-}(s', \cdot) = (2.5, 2.2)$.
 
 - **DQN target:** $1 + 0.99 \max(2.5, 2.2) = 1 + 0.99 \cdot 2.5 = 3.475$.
-- **Double DQN target:** the online network selects action 2, and the target network evaluates it:
-  $1 + 0.99 \cdot 2.2 = 3.178$.
+- **<NoteLink to="deep-q-network-improvements">Double DQN</NoteLink> target:** the online network selects action 2,
+  and the target network evaluates it: $1 + 0.99 \cdot 2.2 = 3.178$ <Cite id="hasselt2016" />.
 
 The two networks disagree about which action is best. That disagreement is a sign the high value 2.5 may be noise,
 and the double DQN target backs up 2.2 instead of 2.5.

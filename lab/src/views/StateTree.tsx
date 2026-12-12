@@ -1,11 +1,12 @@
 import { ChevronRight } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
-import { cn } from 'aifn-render/lib/utils'
+import { isKey } from 'omai-engine/random'
+import { isTensor, toFlat, type Tensor } from 'omai-engine/tensor'
 import { formatValue } from './format'
 
 /**
- * A collapsible, typed tree of any plain value: numbers, strings, arrays, typed arrays, tensors (anything with
- * `shape`, `data` and `dtype`), streams (`key` and `uniform`), functions and nested objects. Each node shows its type
+ * A collapsible, typed tree of any plain value: numbers, strings, arrays, typed arrays, omai-engine tensors and random
+ * keys, functions and nested objects. Each node shows its type
  * and size. Leaves that differ from `previous` at the same path are highlighted, so scrubbing a trace shows what a
  * step changed. Expansion is keyed by path and may be controlled, so it survives a change of `value`.
  */
@@ -76,19 +77,8 @@ type NodeProps = {
 const PAGE = 100
 const MAX_DEPTH = 16
 
-type TensorLike = {
-  shape: readonly number[]
-  data: ArrayLike<number>
-  dtype: string
-  strides?: readonly number[]
-  offset?: number
-}
 const isTypedArray = (v: unknown): v is ArrayLike<number> & { constructor: { name: string } } =>
   ArrayBuffer.isView(v) && !(v instanceof DataView)
-const isTensor = (v: unknown): v is TensorLike =>
-  typeof v === 'object' && v !== null && 'shape' in v && 'data' in v && 'dtype' in v
-const isStream = (v: unknown): v is { key: string } =>
-  typeof v === 'object' && v !== null && typeof (v as { uniform?: unknown }).uniform === 'function' && 'key' in v
 
 /** Shallow difference for highlighting: numbers by value (NaN equals NaN), everything else by identity or JSON. */
 function differs(a: unknown, b: unknown): boolean {
@@ -101,7 +91,7 @@ function subtreeChanged(a: unknown, b: unknown, budget = { left: 5000 }): boolea
   if (budget.left-- <= 0) return false
   if (a === b) return false
   if (typeof a !== 'object' || a === null || typeof b !== 'object' || b === null) return differs(a, b)
-  if (isTensor(a) && isTensor(b)) return subtreeChanged(a.data, b.data, budget)
+  if (isTensor(a) && isTensor(b)) return subtreeChanged(toFlat(a), toFlat(b), budget)
   const ka = Object.keys(a)
   if (ka.length !== Object.keys(b).length) return true
   return ka.some((k) => subtreeChanged((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k], budget))
@@ -121,7 +111,9 @@ function Leaf({
   return (
     <div className="flex items-baseline gap-2 pl-4">
       <span className="text-muted-foreground">{label}</span>
-      <span className={cn('rounded px-0.5 tabular-nums', changed && 'bg-primary/15 text-foreground')}>{children}</span>
+      <span className={`rounded px-0.5 tabular-nums ${changed ? 'bg-primary/15 text-foreground' : ''}`}>
+        {children}
+      </span>
       <span className="text-[10px] text-muted-foreground/70">{type}</span>
     </div>
   )
@@ -141,7 +133,7 @@ function Node(props: NodeProps) {
   if (typeof value === 'number')
     return (
       <Leaf label={label} type="number" changed={changed}>
-        <span className={cn(!Number.isFinite(value) && 'text-destructive')}>{formatValue(value)}</span>
+        <span className={Number.isFinite(value) ? undefined : 'text-destructive'}>{formatValue(value)}</span>
       </Leaf>
     )
   if (typeof value === 'boolean')
@@ -168,10 +160,14 @@ function Node(props: NodeProps) {
         <span className="text-muted-foreground">ƒ {value.name || 'anonymous'}()</span>
       </Leaf>
     )
-  if (isStream(value))
+  if (isKey(value))
     return (
-      <Leaf label={label} type="Stream" changed={hasPrevious && (previous as { key?: string })?.key !== value.key}>
-        &quot;{value.key}&quot;
+      <Leaf
+        label={label}
+        type="Key"
+        changed={hasPrevious && (!isKey(previous) || previous.words.some((w, i) => w !== value.words[i]))}
+      >
+        [{value.words.join(', ')}]
       </Leaf>
     )
   if (typeof value !== 'object')
@@ -194,8 +190,7 @@ function Node(props: NodeProps) {
   const prev = previous as Record<string, unknown> | undefined
   if (isTensor(value)) {
     type = `Tensor ${value.dtype} [${value.shape.join(', ')}]`
-    const flat = Array.from(value.data as ArrayLike<number>)
-    preview = numericPreview(flat)
+    preview = numericPreview(toFlat(value))
     const previousRows = isTensor(previous) ? tensorRows(previous) : undefined
     entries = tensorRows(value).map((row, i) => [value.shape.length > 1 ? `[${i}]` : String(i), row, previousRows?.[i]])
   } else if (isTypedArray(value)) {
@@ -234,7 +229,7 @@ function Node(props: NodeProps) {
         className="flex w-full items-baseline gap-2 rounded text-left hover:bg-muted"
         aria-expanded={open}
       >
-        <ChevronRight className={cn('size-3 shrink-0 self-center transition-transform', open && 'rotate-90')} />
+        <ChevronRight className={`size-3 shrink-0 self-center transition-transform ${open ? 'rotate-90' : ''}`} />
         <span className="text-muted-foreground">{label}</span>
         <span className="text-[10px] text-muted-foreground/70">{type}</span>
         {!open && preview && <span className="truncate tabular-nums">{preview}</span>}
@@ -277,13 +272,14 @@ function numericPreview(values: ArrayLike<number>): string {
   return `[${head.join(', ')}${n > 6 ? ', …' : ''}]`
 }
 
-/** The rows of a tensor along its first axis, as plain nested arrays (read through strides). */
-function tensorRows(t: TensorLike): unknown[] {
-  const strides = t.strides ?? t.shape.map((_, d) => t.shape.slice(d + 1).reduce((a, b) => a * b, 1))
+/** The rows of a tensor along its first axis, as plain nested arrays (row-major over `toFlat`). */
+function tensorRows(t: Tensor): unknown[] {
+  const flat = toFlat(t)
+  if (t.shape.length === 0) return [flat[0]]
+  const strides = t.shape.map((_, d) => t.shape.slice(d + 1).reduce((a, b) => a * b, 1))
   const build = (d: number, offset: number): unknown =>
     d === t.shape.length
-      ? t.data[offset]
-      : Array.from({ length: t.shape[d] }, (_, i) => build(d + 1, offset + i * strides[d]))
-  if (t.shape.length === 0) return [t.data[t.offset ?? 0]]
-  return build(0, t.offset ?? 0) as unknown[]
+      ? flat[offset]
+      : Array.from({ length: t.shape[d] ?? 0 }, (_, i) => build(d + 1, offset + i * (strides[d] ?? 1)))
+  return build(0, 0) as unknown[]
 }

@@ -1,28 +1,24 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+
+type VisualizerMode = 'imputation_strategies' | 'grud_decay' | 'lookahead_leakage'
+
+const VISUALIZER_MODES: { value: VisualizerMode; label: string }[] = [
+  { value: 'imputation_strategies', label: 'Imputation Profiles: Forward Fill vs Bounded Staleness' },
+  { value: 'grud_decay', label: 'GRU-D Temporal Decay: Elapsed Time Delta vs Mean Reversion (Che 2018)' },
+  { value: 'lookahead_leakage', label: 'Look-Ahead Bias: Bidirectional Spline vs Causal Evaluation Gap' },
+]
 
 export function TimeSeriesGapsVisualizer() {
-  const state = useFigureState({
-    visualizerMode: choice<'imputation_strategies' | 'grud_decay' | 'lookahead_leakage'>(
-      [
-        { value: 'imputation_strategies', label: 'Imputation Profiles: Forward Fill vs Bounded Staleness' },
-        { value: 'grud_decay', label: 'GRU-D Temporal Decay: Elapsed Time Delta vs Mean Reversion (Che 2018)' },
-        { value: 'lookahead_leakage', label: 'Look-Ahead Bias: Bidirectional Spline vs Causal Evaluation Gap' },
-      ],
-      'imputation_strategies',
-      { label: 'gap processing paradigm' },
-    ),
-    gapDuration: slider(2, 10, 5, {
-      step: 1,
-      label: 'missing gap length delta_t',
-    }),
-    stalenessThreshold: slider(1, 8, 3, {
-      step: 1,
-      label: 'max allowed staleness tau_max',
-    }),
+  const { values, set } = useParams({
+    visualizerMode: 'imputation_strategies' as VisualizerMode,
+    gapDuration: 5,
+    stalenessThreshold: 3,
   })
 
-  const { visualizerMode, gapDuration, stalenessThreshold } = state
+  const { visualizerMode, gapDuration, stalenessThreshold } = values
 
   const results = useMemo(() => {
     if (visualizerMode === 'imputation_strategies') {
@@ -127,71 +123,118 @@ export function TimeSeriesGapsVisualizer() {
     }
   }, [visualizerMode, gapDuration, stalenessThreshold])
 
-  const axisX = useAxis({
-    label: results.axisXLabel,
-    range: results.xRange,
-  })
-
-  const axisY = useAxis({
-    label: results.axisYLabel,
-    range: results.yRange,
-  })
+  const t = useTokens()
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name:
+                visualizerMode === 'imputation_strategies'
+                  ? 'Unbounded LOCF (Indefinite Carry-Forward)'
+                  : visualizerMode === 'grud_decay'
+                    ? 'Global Empirical Baseline Weight (1 - gamma)'
+                    : 'Acausal Bidirectional Interpolation (Look-Ahead Leakage)',
+              x: results.x,
+              y: results.baseline,
+              colour: t.tab2,
+              dash: 'dashed',
+              width: 1.8,
+            },
+            {
+              name:
+                visualizerMode === 'imputation_strategies'
+                  ? 'Bounded Staleness Imputation Trajectory'
+                  : visualizerMode === 'grud_decay'
+                    ? 'Last-Observation Carry Weight gamma'
+                    : 'Causal Online Forecast Error (Realistic)',
+              x: results.x,
+              y: results.y,
+              colour: t.tab0,
+              width: 2.5,
+            },
+          ]),
+          points([{ name: 'Discrete Observations', x: results.x, y: results.y, colour: t.tab0, size: 7 }]),
+        ],
+        {
+          figure: fig,
+          title: 'Gap Imputation Profile',
+          x: { label: results.axisXLabel, limits: results.xRange },
+          y: { label: results.axisYLabel, limits: results.yRange },
+        },
+      ),
+    [results, visualizerMode, t],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Gaps in Time Series: Imputation Dynamics, Temporal Decay, and Look-Ahead Leakage"
-      state={state}
-      hoverReadout={false}
-      caption="Evaluating missingness in temporal series: Forward fill bounded by maximum staleness, continuous decay toward population baselines in GRU-D, and the catastrophic validation gap induced by acausal interpolation."
-      readouts={
+      caption={
+        'Evaluating missingness in temporal series: Forward fill bounded by maximum staleness, continuous decay toward population baselines in GRU-D, and the catastrophic validation gap induced by acausal interpolation.'
+      }
+      controls={
         <>
-          <Readout label="Temporal Span" value={results.stat1} />
-          <Readout label="Freshness Policy" value={results.stat2} />
-          <Readout
-            label={
-              visualizerMode === 'imputation_strategies'
+          <Select
+            label="gap processing paradigm"
+            value={visualizerMode}
+            options={VISUALIZER_MODES}
+            onChange={(v) => set({ visualizerMode: v })}
+          />
+          <NumberField
+            label="missing gap length delta_t"
+            value={gapDuration}
+            onChange={(v) => set({ gapDuration: v })}
+            min={2}
+            max={10}
+            step={1}
+            integer
+          />
+          <NumberField
+            label="max allowed staleness tau_max"
+            value={stalenessThreshold}
+            onChange={(v) => set({ stalenessThreshold: v })}
+            min={1}
+            max={8}
+            step={1}
+            integer
+          />
+        </>
+      }
+      readouts={[
+        { label: 'Temporal Span', value: results.stat1 },
+        { label: 'Freshness Policy', value: results.stat2 },
+        {
+          label: (
+            <>
+              <span
+                aria-hidden
+                className="mr-1.5 inline-block size-2 rounded-full"
+                style={{ background: visualizerMode === 'lookahead_leakage' ? t.tab7 : t.tab0 }}
+              />
+              {visualizerMode === 'imputation_strategies'
                 ? 'Freshness Status'
                 : visualizerMode === 'grud_decay'
                   ? 'Mean Reversion'
-                  : 'Evaluation Gap'
-            }
-            value={results.stat3}
-            color={visualizerMode === 'lookahead_leakage' ? 'var(--red-600)' : 'var(--blue-600)'}
-          />
-          <Readout label="Pipeline Directive" value={results.warning} color="var(--amber-600)" />
-        </>
-      }
+                  : 'Evaluation Gap'}
+            </>
+          ),
+          value: results.stat3,
+        },
+        {
+          label: (
+            <>
+              <span aria-hidden className="mr-1.5 inline-block size-2 rounded-full" style={{ background: t.tab3 }} />
+              Pipeline Directive
+            </>
+          ),
+          value: results.warning,
+        },
+      ]}
     >
-      <Plot x={axisX} y={axisY} title="Gap Imputation Profile">
-        <Curve
-          name={
-            visualizerMode === 'imputation_strategies'
-              ? 'Unbounded LOCF (Indefinite Carry-Forward)'
-              : visualizerMode === 'grud_decay'
-                ? 'Global Empirical Baseline Weight (1 - gamma)'
-                : 'Acausal Bidirectional Interpolation (Look-Ahead Leakage)'
-          }
-          x={results.x}
-          y={results.baseline}
-          slot={2}
-          dashed
-          width={1.8}
-        />
-        <Curve
-          name={
-            visualizerMode === 'imputation_strategies'
-              ? 'Bounded Staleness Imputation Trajectory'
-              : visualizerMode === 'grud_decay'
-                ? 'Last-Observation Carry Weight gamma'
-                : 'Causal Online Forecast Error (Realistic)'
-          }
-          x={results.x}
-          y={results.y}
-          slot={0}
-          width={2.5}
-        />
-        <Points name="Discrete Observations" x={results.x} y={results.y} slot={0} size={7} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

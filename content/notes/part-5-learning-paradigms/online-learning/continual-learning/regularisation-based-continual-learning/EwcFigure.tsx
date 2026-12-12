@@ -1,18 +1,23 @@
-import { useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  Figure,
-  float,
-  formatNumber,
-  Handle,
-  Plot,
-  Readout,
-  seriesLayers,
-  type SeriesSpec,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
-import { eigh2, type Vec2 } from 'aifn-compute/numerics/linalg'
+  chain,
+  DraggablePoints,
+  FigureFrame,
+  inBox,
+  NumberField,
+  onGrid,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber, type Tokens } from 'omai-render/theme'
+import { covarianceEllipse } from 'omai-engine/numerics/geometry'
+import { inv, solve } from 'omai-engine/numerics/linalg'
+import { toArray, toFlat } from 'omai-engine/tensor'
 
+type Vec2 = [number, number]
 type Sym = [number, number, number] // [[p, q], [q, r]]
 
 const A: Vec2 = [1, 1]
@@ -29,23 +34,23 @@ const quad = ([p, q, r]: Sym, c: Vec2, t: Vec2) => {
   return 0.5 * (p * dx * dx + 2 * q * dx * dy + r * dy * dy)
 }
 
-/** The level set ½(θ − c)ᵀH(θ − c) = level, as a closed polyline. */
+/**
+ * The level set ½(θ − c)ᵀH(θ − c) = level, as a closed polyline: the engine's covariance ellipse with covariance H⁻¹
+ * at √(2 · level) standard deviations.
+ */
 function ellipse(h: Sym, c: Vec2, level: number): { x: number[]; y: number[] } {
   const [p, q, r] = h
-  const { values, vectors } = eigh2([
-    [p, q],
-    [q, r],
-  ])
-  const x: number[] = []
-  const y: number[] = []
-  for (let k = 0; k <= 96; k++) {
-    const phi = (2 * Math.PI * k) / 96
-    const s0 = Math.sqrt((2 * level) / values[0]) * Math.cos(phi)
-    const s1 = Math.sqrt((2 * level) / values[1]) * Math.sin(phi)
-    x.push(c[0] + s0 * vectors[0][0] + s1 * vectors[1][0])
-    y.push(c[1] + s0 * vectors[0][1] + s1 * vectors[1][1])
-  }
-  return { x, y }
+  const { points } = covarianceEllipse(
+    c,
+    inv([
+      [p, q],
+      [q, r],
+    ]),
+    { nStd: Math.sqrt(2 * level), points: 96 },
+  )
+  const rows = toArray(points) as number[][]
+  const closed = [...rows, rows[0] ?? [c[0], c[1]]]
+  return { x: closed.map((v) => v[0] ?? 0), y: closed.map((v) => v[1] ?? 0) }
 }
 
 /** Minimiser of L_B(θ) + λ/2 (θ − a)ᵀF(θ − a): solve (H_B + λF)θ = H_B b + λF a. */
@@ -57,95 +62,153 @@ function ewc(f: Sym, b: Vec2, lambda: number): Vec2 {
     H_B[0] * b[0] + H_B[1] * b[1] + lambda * (f[0] * A[0] + f[1] * A[1]),
     H_B[1] * b[0] + H_B[2] * b[1] + lambda * (f[1] * A[0] + f[2] * A[1]),
   ]
-  const d = p * r - q * q
-  return [(r * rhs[0] - q * rhs[1]) / d, (p * rhs[1] - q * rhs[0]) / d]
+  const t = toFlat(
+    solve(
+      [
+        [p, q],
+        [q, r],
+      ],
+      rhs,
+    ),
+  )
+  return [t[0], t[1]]
 }
+
+/** Palette slot k of the site's tokens (aifn `slot: k`). */
+const slotColour = (t: Tokens, k: number): string =>
+  [t.tab0, t.tab1, t.tab2, t.tab3, t.tab4, t.tab5, t.tab6, t.tab7][k] ?? t.fg
+
+/** Level sets of one quadratic, joined with NaN breaks into one curve (one legend entry). */
+function contourCurve(h: Sym, c: Vec2): { x: number[]; y: number[] } {
+  const x: number[] = []
+  const y: number[] = []
+  LEVELS.forEach((lv, k) => {
+    const e = ellipse(h, c, lv)
+    if (k > 0) {
+      x.push(Number.NaN)
+      y.push(Number.NaN)
+    }
+    x.push(...e.x)
+    y.push(...e.y)
+  })
+  return { x, y }
+}
+
+const CONTOURS_A = contourCurve(H_A, A)
+const snap = (v: number) => Number((Math.round(v / 0.05) * 0.05).toFixed(2))
 
 /** Two quadratic tasks; EWC with the exact curvature of task A against its diagonal approximation. */
 export function EwcFigure() {
-  const state = useFigureState({
-    logLambda: float(0, {
-      min: -2,
-      max: 2,
-      step: 0.05,
-      label: 'penalty strength λ',
-      points_per_decade: 2,
-      logTransform: 'value-is-log',
-      format: (v) => formatNumber(10 ** v),
-    }),
-    b1: float(-1, { min: -2.5, max: 2.5, step: 0.05, label: 'task B optimum, θ₁' }),
-    b2: float(0.5, { min: -2.5, max: 2.5, step: 0.05, label: 'task B optimum, θ₂' }),
-  })
-  const lambda = 10 ** state.logLambda
-  const b: Vec2 = useMemo(() => [state.b1, state.b2], [state.b1, state.b2])
+  const tokens = useTokens()
+  const { values, set } = useParams({ lambda: 1, b1: -1, b2: 0.5 })
+  const lambda = values.lambda
+  const b: Vec2 = useMemo(() => [values.b1, values.b2], [values.b1, values.b2])
 
   const paths = useMemo(() => {
     const full = LAMBDAS.map((l) => ewc(H_A, b, l))
     const diag = LAMBDAS.map((l) => ewc(DIAG_A, b, l))
-    return { full, diag }
+    return { full, diag, contoursB: contourCurve(H_B, b) }
   }, [b])
   const full = ewc(H_A, b, lambda)
   const diag = ewc(DIAG_A, b, lambda)
 
-  const series: SeriesSpec[] = [
-    ...LEVELS.map((lv): SeriesSpec => {
-      const e = ellipse(H_A, A, lv)
-      return { name: 'task A loss contours', type: 'line', x: e.x, y: e.y, slot: SLOTS.a }
-    }),
-    ...LEVELS.map((lv): SeriesSpec => {
-      const e = ellipse(H_B, b, lv)
-      return { name: 'task B loss contours', type: 'line', x: e.x, y: e.y, slot: SLOTS.b }
-    }),
-    {
-      name: 'EWC path, exact curvature',
-      type: 'line',
-      x: paths.full.map((p) => p[0]),
-      y: paths.full.map((p) => p[1]),
-      slot: SLOTS.full,
-      dashed: true,
-    },
-    {
-      name: 'EWC path, diagonal',
-      type: 'line',
-      x: paths.diag.map((p) => p[0]),
-      y: paths.diag.map((p) => p[1]),
-      slot: SLOTS.diag,
-      dashed: true,
-    },
-    { name: 'EWC solution, exact', type: 'scatter', x: [full[0]], y: [full[1]], slot: SLOTS.full },
-    { name: 'EWC solution, diagonal', type: 'scatter', x: [diag[0]], y: [diag[1]], slot: SLOTS.diag },
-    { name: 'task optima', type: 'scatter', x: [A[0], b[0]], y: [A[1], b[1]], emphasis: true },
-  ]
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'task A loss contours', ...CONTOURS_A, colour: slotColour(tokens, SLOTS.a) },
+            { name: 'task B loss contours', ...paths.contoursB, colour: slotColour(tokens, SLOTS.b) },
+            {
+              name: 'EWC path, exact curvature',
+              x: paths.full.map((p) => p[0]),
+              y: paths.full.map((p) => p[1]),
+              colour: slotColour(tokens, SLOTS.full),
+              dash: 'dashed',
+            },
+            {
+              name: 'EWC path, diagonal',
+              x: paths.diag.map((p) => p[0]),
+              y: paths.diag.map((p) => p[1]),
+              colour: slotColour(tokens, SLOTS.diag),
+              dash: 'dashed',
+            },
+          ]),
+          points([
+            { name: 'EWC solution, exact', x: [full[0]], y: [full[1]], colour: slotColour(tokens, SLOTS.full) },
+            { name: 'EWC solution, diagonal', x: [diag[0]], y: [diag[1]], colour: slotColour(tokens, SLOTS.diag) },
+            { name: 'task optima', x: [A[0], b[0]], y: [A[1], b[1]], colour: tokens.fg },
+          ]),
+        ],
+        {
+          figure: fig,
+          aspect: 'equal',
+          x: { label: 'θ₁', limits: [-3, 3] },
+          y: { label: 'θ₂', limits: [-3, 3] },
+        },
+      ),
+    [paths, full, diag, b, tokens],
+  )
 
-  const xAxis = useAxis({ label: 'θ₁', range: [-3, 3] })
-  const yAxis = useAxis({ label: 'θ₂', range: [-3, 3], equal: xAxis })
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Elastic weight consolidation on two quadratic tasks"
-      state={state}
       caption="Task A has its minimum at (1, 1) with correlated curvature; task B's minimum can be dragged. Training on B alone would move the weights to B's minimum and raise A's loss. EWC adds the penalty λ/2 (θ − θ_A)ᵀF(θ − θ_A). With the exact curvature of A (the Laplace approximation, exact for a quadratic) and λ = 1, the solution is the joint minimiser of both losses. The diagonal approximation ignores the correlation between the two weights, so at λ = 1 it misses the joint minimiser: with the initial optima the summed loss is 1.40 against 1.08. Large λ pins the weights to θ_A; small λ lets them go to B's minimum."
-
-      readouts={
+      controls={
         <>
-          <Readout label="exact: L_A" value={formatNumber(quad(H_A, A, full))} />
-          <Readout label="L_B" value={formatNumber(quad(H_B, b, full))} />
-          <Readout label="diagonal: L_A" value={formatNumber(quad(H_A, A, diag))} />
-          <Readout label="L_B" value={formatNumber(quad(H_B, b, diag))} />
+          <NumberField
+            label="penalty strength λ"
+            value={lambda}
+            onChange={(v) => set({ lambda: v })}
+            min={0.01}
+            max={100}
+            log
+          />
+          <NumberField
+            label="task B optimum, θ₁"
+            value={values.b1}
+            onChange={(v) => set({ b1: v })}
+            min={-2.5}
+            max={2.5}
+            step={0.05}
+          />
+          <NumberField
+            label="task B optimum, θ₂"
+            value={values.b2}
+            onChange={(v) => set({ b2: v })}
+            min={-2.5}
+            max={2.5}
+            step={0.05}
+          />
         </>
       }
+      readouts={[
+        { label: 'exact: L_A', value: formatNumber(quad(H_A, A, full)) },
+        { label: 'L_B', value: formatNumber(quad(H_B, b, full)) },
+        { label: 'diagonal: L_A', value: formatNumber(quad(H_A, A, diag)) },
+        { label: 'L_B', value: formatNumber(quad(H_B, b, diag)) },
+      ]}
     >
-      <Plot x={xAxis} y={yAxis} height={380}>
-        {seriesLayers(series)}
-        <Handle
-          kind="point"
-          at={b}
-          label="task B optimum"
-          onDrag={([x, y]) => {
-            state.set('b1', x)
-            state.set('b2', y)
-          }}
+      <div className="mx-auto w-full max-w-[460px]">
+        <ResponsiveChart
+          square
+          build={build}
+          overlay={
+            <DraggablePoints
+              points={[b]}
+              labels={['task B optimum']}
+              colour={tokens.fg}
+              constrain={chain(onGrid(0.05), inBox([-2.5, 2.5], [-2.5, 2.5]))}
+              onChange={(pts) => {
+                const p = pts[0]
+                if (p) set({ b1: snap(p[0]), b2: snap(p[1]) })
+              }}
+            />
+          }
         />
-      </Plot>
-    </Figure>
+      </div>
+    </FigureFrame>
   )
 }

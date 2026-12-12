@@ -1,11 +1,57 @@
-import { useMemo, useState } from 'react'
-import { Bars, ControlRow, Figure, Plot, Plots, Points, Readout, Select, formatNumber, useAxis } from 'aifn-render'
-import { stream } from 'aifn-compute/foundation/random'
-import { toFlat } from 'aifn-compute/foundation/tensor'
-import { labellingFunctions } from 'aifn-methods/data/synthetic'
-import { labelModelReport } from 'aifn-methods/learning/weak-supervision'
+import { useCallback, useMemo, useState } from 'react'
+import { cartesian, histogram, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, ResponsiveChart, Select, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { generate } from 'omai-engine/data'
+import { labellingFunctions } from 'omai-engine/datasets'
+import { dawidSkene, labelModel, labellingMatrixSummary, majorityVote } from 'omai-engine/learn'
+import { keyFromPath } from 'omai-engine/random'
+import { toArray, toFlat } from 'omai-engine/tensor'
 
-const NOISE_PRESETS = [
+/** The share of items whose label matches the truth; an item left at -1 (a tie or no votes) counts 1 / classes. */
+const accuracyOf = (labels: ArrayLike<number>, truth: readonly number[], classes: number) =>
+  truth.reduce((s, y, i) => s + (labels[i] < 0 ? 1 / classes : labels[i] === y ? 1 : 0), 0) / truth.length
+
+/**
+ * Majority vote, 25 Dawid–Skene EM steps from the majority-vote start and the data-programming label model on the
+ * same votes: each one's accuracy against the truth, the label model's estimated accuracy of every function and every
+ * function's empirical accuracy.
+ */
+function labelModelReport(votes: number[][], classes: number, truth: number[], steps: number) {
+  const labels = Array.from({ length: classes }, (_, c) => c)
+  const majority = majorityVote(votes, { classes: labels })
+  const ds = dawidSkene({ mode: 'full', classes: labels, maxIter: steps, tol: 0 }).fit({ x: votes })
+  const lm = labelModel({ classes: labels }).fit({ x: votes })
+  return {
+    accuracy: {
+      majority: accuracyOf(majority.labels, truth, classes),
+      dawidSkene: accuracyOf(ds.labels, truth, classes),
+      labelModel: accuracyOf(toFlat(lm.predict(votes)), truth, classes),
+    },
+    labelModelAccuracy: [...lm.accuracies],
+    empiricalAccuracy: labellingMatrixSummary(votes, { classes: labels, truth }).accuracy ?? [],
+  }
+}
+
+type NoisePreset = 'clean' | 'noisy' | 'adversarial'
+
+/** Bars of the given width centred on integer positions, as a histogram with one weighted bin per bar. */
+const barBins = (xs: readonly number[], width: number) => xs.flatMap((k) => [k - width / 2, k + width / 2])
+
+const LF_OPTIONS: { value: number; label: string }[] = [
+  { value: 6, label: '6 LFs' },
+  { value: 10, label: '10 LFs' },
+  { value: 16, label: '16 LFs' },
+]
+const COPY_OPTIONS: { value: number; label: string }[] = [
+  { value: 0, label: '0 (independent)' },
+  { value: 2, label: '2 duplicates' },
+  { value: 4, label: '4 duplicates' },
+]
+const METHODS = [0, 1, 2]
+
+const NOISE_PRESETS: { value: NoisePreset; label: string }[] = [
   { value: 'clean', label: 'High quality LFs (accuracy 70% – 95%)' },
   { value: 'noisy', label: 'Noisy LFs (accuracy 55% – 80%)' },
   { value: 'adversarial', label: 'Near-random LFs (accuracy 48% – 70%)' },
@@ -13,11 +59,12 @@ const NOISE_PRESETS = [
 
 export function LabelModelExplorer() {
   const [numLfs, setNumLfs] = useState(10)
-  const [noisePreset, setNoisePreset] = useState<'clean' | 'noisy' | 'adversarial'>('noisy')
+  const t = useTokens()
+  const [noisePreset, setNoisePreset] = useState<NoisePreset>('noisy')
   const [correlatedCopies, setCorrelatedCopies] = useState(0)
 
   const report = useMemo(() => {
-    const s = stream(`snorkel-lf-${noisePreset}-${correlatedCopies}-${numLfs}`)
+    const key = keyFromPath(0, 'snorkel-lf', noisePreset, correlatedCopies, numLfs)
     const n = 400
     const classes = 2
 
@@ -31,16 +78,24 @@ export function LabelModelExplorer() {
       high = 0.7
     }
 
-    const data = labellingFunctions(s, {
-      n,
-      classes,
-      functions: numLfs,
-      copies: correlatedCopies,
-      accuracy: [low, high],
+    // Coverages uniform on [0.2, 0.8]; the copies repeat the first function's votes.
+    const generated = generate(labellingFunctions, {
+      knobs: {
+        n,
+        classes,
+        functions: numLfs,
+        duplicates: correlatedCopies,
+        minAccuracy: low,
+        maxAccuracy: high,
+        minCoverage: 0.2,
+        maxCoverage: 0.8,
+      },
+      key,
     })
+    const data = { votes: toArray(generated.data.x) as number[][] }
 
-    const truth = Array.from(toFlat(data.y))
-    const res = labelModelReport(data.votes, classes, truth, { steps: 25 })
+    const truth = toFlat(generated.data.y)
+    const res = labelModelReport(data.votes, classes, truth, 25)
     return { data, report: res, truth }
   }, [numLfs, noisePreset, correlatedCopies])
 
@@ -51,88 +106,110 @@ export function LabelModelExplorer() {
 
   const empiricalAccuracies = res.empiricalAccuracy
   const estimatedAccuracies = res.labelModelAccuracy
+  const overallAccuracies = useMemo(
+    () => [res.accuracy.majority, res.accuracy.dawidSkene, res.accuracy.labelModel],
+    [res],
+  )
 
-  const methodIndices = [0, 1, 2]
-  const overallAccuracies = [res.accuracy.majority, res.accuracy.dawidSkene, res.accuracy.labelModel]
+  const buildLfs = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          histogram(lfIndices, {
+            bins: barBins(lfIndices, 0.5),
+            weights: estimatedAccuracies,
+            name: 'Snorkel estimated',
+            colour: t.tab1,
+            opacity: 1,
+          }),
+          points([{ name: 'empirical', x: lfIndices, y: empiricalAccuracies, colour: t.tab0, size: 6 }]),
+        ],
+        {
+          figure: fig,
+          title: 'LF accuracy: true (dots) vs Snorkel estimated (bars)',
+          x: { label: 'Labelling Function Index', limits: [-0.5, totalFunctions - 0.5], ticks: { interval: 1 } },
+          y: { label: 'Estimated vs Empirical Accuracy', limits: [0.4, 1.0] },
+        },
+      ),
+    [t, lfIndices, estimatedAccuracies, empiricalAccuracies, totalFunctions],
+  )
 
-  const accAxisX = useAxis({ label: 'Labelling Function Index', range: [-0.5, totalFunctions - 0.5] })
-  const accAxisY = useAxis({ label: 'Estimated vs Empirical Accuracy', range: [0.4, 1.0] })
-
-  const methodAxisX = useAxis({ label: 'Method (0: Majority, 1: Dawid-Skene, 2: Snorkel LM)', range: [-0.5, 2.5] })
-  const methodAxisY = useAxis({ label: 'Training Label Accuracy', range: [0.5, 1.0] })
+  const buildMethods = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          histogram(METHODS, {
+            bins: barBins(METHODS, 0.6),
+            weights: overallAccuracies,
+            name: 'training label accuracy',
+            colour: t.tab0,
+            opacity: 1,
+          }),
+        ],
+        {
+          figure: fig,
+          title: 'End training label accuracy: Majority vs DS vs Snorkel',
+          x: {
+            label: 'Method (0: Majority, 1: Dawid-Skene, 2: Snorkel LM)',
+            limits: [-0.5, 2.5],
+            ticks: { interval: 1 },
+          },
+          y: { label: 'Training Label Accuracy', limits: [0.5, 1.0] },
+        },
+      ),
+    [t, overallAccuracies],
+  )
 
   const labelDensity = useMemo(() => {
-    const flatVotes = toFlat(report.data.votes)
+    const flatVotes = report.data.votes.flat()
     let nonAbstain = 0
     for (let i = 0; i < flatVotes.length; i++) {
       if (flatVotes[i] >= 0) nonAbstain++
     }
-    return nonAbstain / report.data.votes.shape[0]
+    return nonAbstain / report.data.votes.length
   }, [report])
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Snorkel Data Programming Label Model"
       purpose="Compare generative covariance label modeling against majority voting and Dawid-Skene aggregation under noisy and correlated labeling functions."
       caption={
         'Snorkel generative label model vs Majority Vote and Dawid–Skene (Ratner et al., 2017; Ratner et al., 2020). Left: true empirical LF accuracy (blue) against Snorkel’s unsupervised estimates (gold) learned purely from mutual agreements and disagreements without ground truth. Right: resulting accuracy of training labels. When correlated copies exist, majority vote is duped by redundancy, whereas the generative model downweights correlated functions.'
       }
+      controls={
+        <>
+          <Select label="Total LFs" value={numLfs} options={LF_OPTIONS} onChange={setNumLfs} />
+          <Select label="LF accuracy range" value={noisePreset} options={NOISE_PRESETS} onChange={setNoisePreset} />
+          <Select
+            label="Correlated duplicate copies"
+            value={correlatedCopies}
+            options={COPY_OPTIONS}
+            onChange={setCorrelatedCopies}
+          />
+        </>
+      }
+      readouts={[
+        {
+          label: 'Snorkel label accuracy',
+          value: formatNumber(Number((res.accuracy.labelModel * 100).toFixed(1))) + '%',
+        },
+        {
+          label: 'Majority vote accuracy',
+          value: formatNumber(Number((res.accuracy.majority * 100).toFixed(1))) + '%',
+        },
+        {
+          label: 'Modelling advantage',
+          value: formatNumber(Number(((res.accuracy.labelModel - res.accuracy.majority) * 100).toFixed(1))) + '%',
+        },
+        { label: 'Label density d_Λ', value: formatNumber(Number(labelDensity.toFixed(2))) + ' votes/item' },
+      ]}
     >
-      <ControlRow label="Labelling functions">
-        <Select
-          label="Total LFs"
-          value={String(numLfs)}
-          options={[
-            { value: '6', label: '6 LFs' },
-            { value: '10', label: '10 LFs' },
-            { value: '16', label: '16 LFs' },
-          ]}
-          onChange={(v) => setNumLfs(Number(v))}
-        />
-        <Select
-          label="LF accuracy range"
-          value={noisePreset}
-          options={NOISE_PRESETS}
-          onChange={(v) => setNoisePreset(v as 'clean' | 'noisy' | 'adversarial')}
-        />
-        <Select
-          label="Correlated duplicate copies"
-          value={String(correlatedCopies)}
-          options={[
-            { value: '0', label: '0 (independent)' },
-            { value: '2', label: '2 duplicates' },
-            { value: '4', label: '4 duplicates' },
-          ]}
-          onChange={(v) => setCorrelatedCopies(Number(v))}
-        />
-      </ControlRow>
-
-      <Plots>
-        <Plot x={accAxisX} y={accAxisY} title="LF accuracy: true (dots) vs Snorkel estimated (bars)">
-          <Bars x={lfIndices} y={estimatedAccuracies} slot={1} width={0.5} />
-          <Points x={lfIndices} y={empiricalAccuracies} slot={0} size={6} />
-        </Plot>
-
-        <Plot x={methodAxisX} y={methodAxisY} title="End training label accuracy: Majority vs DS vs Snorkel">
-          <Bars x={methodIndices} y={overallAccuracies} slot={0} width={0.6} />
-        </Plot>
-      </Plots>
-
-      <ControlRow label="Diagnostics">
-        <Readout
-          label="Snorkel label accuracy"
-          value={formatNumber(Number((res.accuracy.labelModel * 100).toFixed(1))) + '%'}
-        />
-        <Readout
-          label="Majority vote accuracy"
-          value={formatNumber(Number((res.accuracy.majority * 100).toFixed(1))) + '%'}
-        />
-        <Readout
-          label="Modelling advantage"
-          value={formatNumber(Number(((res.accuracy.labelModel - res.accuracy.majority) * 100).toFixed(1))) + '%'}
-        />
-        <Readout label="Label density d_Λ" value={formatNumber(Number(labelDensity.toFixed(2))) + ' votes/item'} />
-      </ControlRow>
-    </Figure>
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <ResponsiveChart className="min-w-0" aspect={720 / 280} narrowAspect={350 / 280} build={buildLfs} />
+        <ResponsiveChart className="min-w-0" aspect={720 / 280} narrowAspect={350 / 280} build={buildMethods} />
+      </div>
+    </FigureFrame>
   )
 }

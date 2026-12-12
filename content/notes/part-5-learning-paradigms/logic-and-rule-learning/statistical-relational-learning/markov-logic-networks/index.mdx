@@ -1,28 +1,201 @@
 ---
 title: 'Markov logic networks'
 kind: technique
-summary: 'A Markov logic network is a set of weighted first-order formulas. Grounded over a set of constants, it is a Markov random field over ground atoms where a world has probability proportional to $\exp(\sum_i w_i n_i)$, with $n_i$ the true groundings of formula $i$.'
-tags: [logic, statistical-relational-learning, graphical-models]
+summary: 'A Markov logic network is a set of weighted first-order formulas. Grounded over a set of constants, it is a Markov random field over ground atoms in which a world has probability proportional to $\exp(\sum_i w_i n_i)$, with $n_i$ the number of true groundings of formula $i$.'
+tags: [logic, statistical-relational-learning, graphical-models, worked-example]
 aliases: ['MLN', 'Markov logic']
 requires: [statistical-relational-learning]
-related: [probabilistic-soft-logic, gibbs-sampling]
-references: []
-status: stub
-updated: 2026-10-17
+related: [learning-markov-logic-networks, probabilistic-soft-logic, probabilistic-logic-programming, probabilistic-relational-models, gibbs-sampling, markov-random-field, exponential-family, knowledge-graph-embeddings]
+references: [richardson2006mln, domingos2009markovlogic, poon2006mcsat, deraedt2016starai, koller2009, niu2011tuffy, qu2019plogicnet, zhang2020expressgnn]
+status: draft
+updated: 2026-12-05
 ---
 
+import { SmokersNetwork } from './SmokersNetwork'
+
 <Definition>
-To be written.
+A **Markov logic network** $L$ is a finite set of pairs $(F_i, w_i)$, where $F_i$ is a formula of first-order logic and
+$w_i \in \reals$ is its **weight** <Cite id="richardson2006mln" />. Together with a finite set $C$ of constants, $L$
+defines a <NoteLink to="markov-random-field">Markov random field</NoteLink> with one binary variable for each ground
+atom over $C$ and one feature for each grounding of each formula. A **world** $\xvec \in \set{0, 1}^N$ assigns a truth
+value to each of the $N$ ground atoms, and its probability is
+
+$$
+\begin{aligned}
+p_{\wvec}(\xvec) &= \frac{1}{Z(\wvec)} \exp\paren{\sum_i w_i \, n_i(\xvec)}, \\
+Z(\wvec) &= \sum_{\xvec'} \exp\paren{\sum_i w_i \, n_i(\xvec')},
+\end{aligned}
+$$
+
+where $n_i(\xvec)$ is the number of groundings of $F_i$ that are true in $\xvec$ and the sum in $Z$ runs over all $2^N$
+worlds.
 </Definition>
 
 ## Problem
 
+A first-order knowledge base states rules that hold everywhere: "smoking causes cancer", "friends of friends are
+friends". Real rules have exceptions. In pure logic one exception makes a world impossible, so a knowledge base of
+useful but imperfect rules is inconsistent with almost any real database. A <NoteLink to="markov-random-field">Markov
+random field</NoteLink> handles exceptions with soft potentials, but its variables are fixed in advance. It cannot say
+"for every pair of friends" once and apply it to a population of any size.
+
+Markov logic keeps the syntax of first-order logic and softens its semantics. A world that violates a grounding of a
+formula is less probable by a factor $e^{w_i}$, not impossible. The formulas are templates, so the same model applies to
+3 people or 3,000. It is the undirected member of the family of
+<NoteLink to="statistical-relational-learning">statistical relational</NoteLink> models: where a
+<NoteLink to="probabilistic-relational-models">probabilistic relational model</NoteLink> grounds to a
+<NoteLink to="bayesian-network">Bayesian network</NoteLink>, a Markov logic network grounds to a Markov random field.
+
 ## Mechanism
+
+### Grounding
+
+Grounding replaces the variables of each formula by constants in every possible way. A predicate of arity $k$ over
+$c = \abs{C}$ constants gives $c^k$ ground atoms, and a formula with $v$ distinct variables gives $c^v$ groundings. The
+classic example has two formulas over people <Cite id="richardson2006mln" />:
+
+$$
+\begin{aligned}
+F_1 &: \; \text{smokes}(X) \rightarrow \text{cancer}(X), && w_1 = 1.5, \\
+F_2 &: \; \text{friends}(X, Y) \rightarrow \paren{\text{smokes}(X) \leftrightarrow \text{smokes}(Y)}, && w_2 = 1.1.
+\end{aligned}
+$$
+
+Over $c$ people there are $2c + c^2$ ground atoms (smokes, cancer and friends) and $c + c^2$ ground formulas. Two ground
+atoms are neighbours in the Markov random field when they appear together in some ground formula, and each ground
+formula is a clique potential $\exp(w_i)$ when true and $1$ when false.
+
+The model makes three assumptions about the domain <Cite id="richardson2006mln" />. Different constants name different
+objects (unique names). The constants are all the objects there are (domain closure). Function symbols, if any, have
+known values, so each ground term stands for a known constant. Under these assumptions every world is a
+<NoteLink to="propositional-and-first-order-logic-for-learning">Herbrand interpretation</NoteLink> over $C$, and the
+distribution is over finitely many worlds.
+
+### What a weight means
+
+Take two worlds that differ only in whether one grounding of $F_i$ holds, with every other grounding unchanged. The
+ratio of their probabilities is $e^{w_i}$, so $w_i$ is the log odds of the grounding holding, all else equal. A weight
+of $0$ removes the formula. A negative weight makes worlds that satisfy it less likely. As $w_i \to \infty$, worlds that
+violate a grounding of $F_i$ get probability approaching $0$: a formula of infinite weight is a hard constraint. When
+every weight goes to infinity together and the formulas are satisfiable, the distribution becomes uniform over the
+models of the knowledge base, and Markov logic reduces to first-order logic.
+
+The exponent $\sum_i w_i n_i(\xvec)$ is linear in the weights. A Markov logic network is a log-linear model, an
+<NoteLink to="exponential-family">exponential family</NoteLink> whose <NoteLink to="sufficient-statistic">sufficient
+statistics</NoteLink> are the counts $n_i(\xvec)$ and whose features are tied: every grounding of $F_i$ shares the
+weight $w_i$. Any discrete log-linear model is a Markov logic network whose formulas are its features, so the family
+contains the discrete Markov random fields.
+
+### Inference
+
+Two questions are asked of a ground network. The **MAP** question asks for the most probable world given evidence
+$\evec$, which maximises $\sum_i w_i n_i(\xvec)$. That is weighted maximum satisfiability: each ground formula is a
+clause whose violation costs its weight. The **marginal** question asks for $P(x_l = 1 \mid \evec)$ for a query atom
+$x_l$, which needs a sum over worlds.
+
+Marginals are estimated by <NoteLink to="gibbs-sampling">Gibbs sampling</NoteLink>, which needs the conditional
+distribution of one atom given all the others. Write $\xvec_{[l \leftarrow 1]}$ for the world $\xvec$ with atom $l$ set
+true and $\xvec_{[l \leftarrow 0]}$ with it set false. The two worlds have the same $Z$, which cancels from the ratio:
+
+$$
+\begin{aligned}
+P(x_l = 1 \mid \xvec_{-l})
+&= \frac{e^{\sum_i w_i n_i(\xvec_{[l \leftarrow 1]})}}{e^{\sum_i w_i n_i(\xvec_{[l \leftarrow 1]})} + e^{\sum_i w_i n_i(\xvec_{[l \leftarrow 0]})}} \\
+&= \sigma\paren{\sum_i w_i \, \Delta_{il}(\xvec)},
+\end{aligned}
+$$
+
+where $\Delta_{il}(\xvec) = n_i(\xvec_{[l \leftarrow 1]}) - n_i(\xvec_{[l \leftarrow 0]})$ and
+$\sigma(z) = 1/(1 + e^{-z})$. Only groundings that contain atom $l$ can change their truth value when $l$ flips, so
+$\Delta_{il}$ is computed from the ground formulas that mention $l$: its <Gloss name="markov-blanket">Markov
+blanket</Gloss>. A Gibbs sweep resamples every unobserved atom from this conditional. The same quantity is the feature
+vector of the pseudo-likelihood that <NoteLink to="learning-markov-logic-networks">learns the weights</NoteLink>.
+
+Gibbs sampling mixes slowly when weights are large, because flipping one atom then violates heavily weighted groundings,
+and it cannot cross between modes that hard formulas separate. MC-SAT replaces single-atom moves by slice sampling: at
+each step it keeps each currently satisfied ground formula as a hard constraint with probability $1 - e^{-w_i}$ and
+samples a new world nearly uniformly from the worlds that satisfy the kept constraints <Cite id="poon2006mcsat" />.
+Inference engines also ground lazily, building only the part of the network that the query and evidence connect, and
+lifted inference reasons about groups of interchangeable constants without grounding them one by one
+<Cite id="deraedt2016starai" />.
 
 ## Worked example
 
+Take two people, anna and bob, and the two formulas above with $w_1 = 1.5$ and $w_2 = 1.1$.
+
+1. **Ground.** The domain gives 8 ground atoms: smokes and cancer for each person, and four friends atoms including
+   $\text{friends}(\text{anna}, \text{anna})$. $F_1$ has 2 groundings and $F_2$ has 4.
+2. **Evidence.** Anna and bob are friends in both directions, the two reflexive friends atoms are false, and anna
+   smokes. Three atoms remain unknown: $\text{smokes}(\text{bob})$, $\text{cancer}(\text{anna})$ and
+   $\text{cancer}(\text{bob})$, so there are $2^3 = 8$ worlds.
+3. **Count true groundings.** The reflexive groundings of $F_2$ have a false antecedent, so both are true in every
+   world. The two cross groundings are true exactly when bob's smoking matches anna's. Writing
+   $s = \text{smokes}(\text{bob})$, $a = \text{cancer}(\text{anna})$ and $b = \text{cancer}(\text{bob})$, $n_2 = 2 + 2s$
+   and $n_1 = a + [s \rightarrow b]$.
+4. **Factorise.** The unnormalised weight is $e^{1.5 a} \cdot e^{1.5 [s \rightarrow b] + 2.2 s}$ times the constant
+   $e^{2.2}$. The atom $a$ appears in its own factor, so
+   $P(\text{cancer}(\text{anna})) = e^{1.5} / (1 + e^{1.5}) = 4.48 / 5.48 = 0.818$.
+5. **Tabulate $(s, b)$.** The four weights are $e^{2.2 + 1.5} = 40.45$ for $(1, 1)$, $e^{2.2} = 9.03$ for $(1, 0)$, and
+   $e^{1.5} = 4.48$ for each of $(0, 1)$ and $(0, 0)$, since a non-smoker satisfies $F_1$ either way. They sum to
+   $58.44$.
+6. **Marginals.** $P(\text{smokes}(\text{bob})) = (40.45 + 9.03) / 58.44 = 0.847$, and
+   $P(\text{cancer}(\text{bob})) = (40.45 + 4.48) / 58.44 = 0.769$.
+
+Bob's probability of smoking comes from anna through the friendship, and his probability of cancer comes from his
+probable smoking. With $w_2 = 0$ the friendship carries nothing, and $P(\text{smokes}(\text{bob}))$ falls to
+$(e^{1.5} + 1)/(3 e^{1.5} + 1) = 0.379$, below one half (see Pitfalls). The figure grounds the same formulas over up to
+five people and computes every marginal exactly by enumeration.
+
+<SmokersNetwork />
+
 ## Cost
+
+- **Grounding.** A formula with $v$ variables over $c$ constants has $c^v$ groundings. The friends formula over 1,000
+  people has $10^6$ groundings, and a transitivity formula
+  $\text{friends}(X, Y) \land \text{friends}(Y, Z) \rightarrow \text{friends}(X, Z)$ has $10^9$.
+- **<NoteLink to="exact-inference">Exact inference</NoteLink>.** Enumeration costs $2^N$ for $N$ unobserved atoms, and
+  the partition function is #P-hard in general, as for any <NoteLink to="markov-random-field">Markov random
+  field</NoteLink>. Exact computation is limited to toy domains such as the figure's.
+- **Approximate inference.** A Gibbs sweep costs time proportional to the total size of the ground formulas. MAP by
+  weighted MaxSAT is NP-hard; local search such as MaxWalkSAT finds good worlds without a guarantee.
+- **Scaling in practice.** Tuffy grounds the formulas with relational database joins and splits the ground network into
+  components that are searched separately <Cite id="niu2011tuffy" />.
 
 ## Trade-offs
 
+- **Expressiveness against tractability.** Any first-order formula can carry a weight, including cyclic and symmetric
+  dependencies that a Bayesian network cannot hold without an ordering. The price is a global normalising constant:
+  probabilities, weight learning and conditional queries all need inference over the whole ground network.
+- **Against probabilistic soft logic.** <NoteLink to="probabilistic-soft-logic">Probabilistic soft logic</NoteLink>
+  relaxes truth values to $[0, 1]$ and makes MAP inference a convex problem. It scales to far larger domains and gives
+  up the discrete semantics.
+- **Against ProbLog.** <NoteLink to="probabilistic-logic-programming">ProbLog</NoteLink> places probabilities on
+  independent facts and derives everything else by rules, so its parameters are probabilities and a query's probability
+  needs no partition function. A Markov logic network states soft constraints among atoms in both directions, which
+  ProbLog expresses only through evidence.
+- **Against embeddings.** <NoteLink to="knowledge-graph-embeddings">Knowledge-graph embeddings</NoteLink> scale to
+  millions of entities and learn similarity, but they state no rules. Since about 2019, models such as pLogicNet
+  <Cite id="qu2019plogicnet" /> and ExpressGNN <Cite id="zhang2020expressgnn" /> keep a Markov logic network as the
+  joint distribution over knowledge-graph triples and train an embedding
+  model or a <Gloss name="gnn">graph neural network</Gloss> to approximate its posterior by variational
+  <Gloss name="em-algorithm">expectation-maximisation</Gloss>.
+
 ## Pitfalls
+
+- **Weights are not probabilities.** A weight is a log odds with everything else held fixed, and formulas that share
+  atoms interact. With $F_1$ alone and no evidence, each person's four smokes-cancer configurations have weights
+  $e^{1.5}, 1, e^{1.5}, e^{1.5}$ for (smokes, cancer) $= (1, 1), (1, 0), (0, 1), (0, 0)$. Smoking then has probability
+  $0.379$: the formula about cancer lowers the probability of smoking, because a smoker risks violating it and a
+  non-smoker cannot. A unit formula $\text{smokes}(X)$ with its own weight sets the base rate.
+- **Weights depend on the domain size.** In the conditional of $\text{smokes}(x)$, each friend of $x$ contributes
+  $\pm w_2$. A person with 20 friends has a conditional dominated by the friends formula, one with 1 friend does not.
+  Weights fitted on a small database therefore change their effect when the model is grounded over a larger one.
+- **Existential quantifiers and long formulas blow up.** $\exists Y\, \text{friends}(X, Y)$ grounds to a disjunction
+  over every constant. A formula with four variables over $10^4$ constants has $10^{16}$ groundings.
+- **Gibbs sampling stalls on near-deterministic formulas.** A flip that violates one grounding of weight $w$ is accepted
+  with probability about $\sigma(-w)$, once in 150 tries at $w = 5$, so estimated marginals reflect the starting world.
+  MC-SAT, or MAP inference when only the best world is needed, avoids this.
+- **The closed world.** The domain-closure assumption treats the constants as all the objects there are. A database that
+  omits a person also omits every grounding about that person. Atoms left out of the evidence are unknowns to be
+  inferred, so a database read under the closed-world assumption, with every unlisted friends atom false, asserts many
+  negative facts that were never observed.

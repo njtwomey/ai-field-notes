@@ -1,34 +1,42 @@
 ---
 title: Factor analysis
 kind: concept
-summary: 'Factor analysis models $\xvec = \muvec + \Wmat\zvec + \epsilonvec$ with $q$ standard-normal factors $\zvec$ and independent noise of diagonal covariance $\Psimat$, so $\cov(\xvec) = \Wmat\Wmat^\top + \Psimat$. Unlike probabilistic PCA, each feature has its own noise variance; EM fits it.'
-tags: [dimensionality-reduction, unsupervised, latent-variable-models, probabilistic, gaussian, expectation-maximisation, worked-example]
-aliases: [FA, common factor analysis, factor loadings, uniqueness, communality, varimax rotation, Heywood case]
+summary: 'Factor analysis models $\xvec = \muvec + \Wmat\zvec + \epsilonvec$ with $q$ standard-normal factors $\zvec$ and independent noise of diagonal covariance $\Psimat$, so $\cov(\xvec) = \Wmat\Wmat^\top + \Psimat$. Each feature has its own noise variance; the loadings $\Wmat$ are fixed only up to rotation.'
+tags: [dimensionality-reduction, unsupervised, latent-variable-models, probabilistic, gaussian, expectation-maximisation, identifiability, worked-example]
+aliases: [FA, common factor analysis, exploratory factor analysis, EFA, factor loadings, uniqueness, communality, varimax rotation, factor rotation, simple structure, Heywood case]
 requires: [multivariate-normal-distribution, expectation-maximisation]
 partOf: [dimensionality-reduction]
-related: [probabilistic-principal-component-analysis, principal-component-analysis, linear-gaussian-state-space-models, independent-component-analysis, canonical-correlation-analysis]
-references: [spearman1904b, rubin1982, bishop2006, roweis1999]
+related: [probabilistic-principal-component-analysis, principal-component-analysis, sparse-principal-component-analysis, independent-component-analysis, linear-gaussian-state-space-models, canonical-correlation-analysis, factor-model-covariance-estimation, item-response-theory, identifiability-of-representations]
+references: [spearman1904b, rubin1982, bishop2006, roweis1999, barber2012, ledermann1937, kaiser1958, hendrickson1964, horn1965, fabrigar1999]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-12
 ---
 
 import { FactorAnalysisExplorer } from './FactorAnalysisExplorer'
+import { VarimaxRotation } from './VarimaxRotation'
 
 <Definition>
 **Factor analysis** models an observation $\xvec \in \reals^d$ as a linear function of $q < d$ unobserved **factors**
 $\zvec$ plus independent noise:
 
 $$
-\zvec \sim \Gauss(\zeros, \Imat_q), \qquad \xvec = \muvec + \Wmat\zvec + \epsilonvec, \qquad
-\epsilonvec \sim \Gauss(\zeros, \Psimat), \qquad \Psimat = \diag(\psi_1, \dots, \psi_d).
+\begin{aligned}
+\zvec &\sim \Gauss(\zeros, \Imat_q), \qquad \xvec = \muvec + \Wmat\zvec + \epsilonvec, \\
+\epsilonvec &\sim \Gauss(\zeros, \Psimat), \qquad \Psimat = \diag(\psi_1, \dots, \psi_d).
+\end{aligned}
 $$
 
-$\Wmat$ is the $d \times q$ matrix of **loadings**, and $\psi_m$ is the **uniqueness** of feature $m$: its variance not
-shared with other features. The marginal distribution is $\xvec \sim \Gauss(\muvec, \Wmat\Wmat^\top + \Psimat)$
+$\Wmat$ is the $d \times q$ matrix of **loadings**, and $\psi_m > 0$ is the **uniqueness** of feature $m$: its variance
+not shared with other features. The marginal distribution is $\xvec \sim \Gauss(\muvec, \Wmat\Wmat^\top + \Psimat)$
 <Cite id="bishop2006" />.
 </Definition>
 
 ## What the model says
+
+Factor analysis explains the correlations among $d$ measured variables by a few unmeasured common causes. A battery of
+school tests correlates because one ability, or a few, drives all the scores. A panel of car measurements correlates
+because engine size drives horsepower, weight and fuel consumption together. The model keeps the part of each variable
+that the common causes explain and sets the rest aside as noise specific to that variable.
 
 Because $\Psimat$ is diagonal, the noise terms of different features are independent. Every correlation between
 features must come through the factors: given $\zvec$, the features are independent. The covariance splits into a
@@ -39,7 +47,9 @@ $$
 \var(x_m) = \underbrace{\sum_{k=1}^q W_{mk}^2}_{\text{communality}} + \psi_m.
 $$
 
-The **communality** is the part of a feature's variance explained by the factors. Spearman introduced the model with a
+The **communality** $h_m^2 = \sum_k W_{mk}^2$ is the part of a feature's variance explained by the factors. On
+standardised data every variance is 1, so $h_m^2 + \psi_m = 1$, each loading is the correlation between a feature and a
+factor, and each loading row $(W_{m1}, \dots, W_{mq})$ lies inside the unit ball. Spearman introduced the model with a
 single factor, general intelligence, to explain the positive correlations among school test scores
 <Cite id="spearman1904b" />.
 
@@ -52,9 +62,9 @@ $\Psimat = \sigma^2\Imat$. The difference changes what the models are invariant 
   factor model still holds with loadings $\Amat\Wmat$ and noise $\Amat\Psimat\Amat$, which is still diagonal. The
   factor-analysis fit rescales with the data. PPCA's noise $\sigma^2\Amat^2$ is no longer isotropic, so PPCA's fit
   changes in substance, as <Gloss name="pca" />'s does.
-- **Rotating the data.** Multiply the data by an orthogonal matrix $\Qmat$. PPCA's noise $\sigma^2\Qmat\Qmat^\top =
-  \sigma^2\Imat$ stays isotropic, so its fit rotates with the data. Factor analysis's noise $\Qmat\Psimat\Qmat^\top$
-  is no longer diagonal.
+- **Rotating the data.** Multiply the data by an orthogonal matrix $\Qmat$. PPCA's noise
+  $\sigma^2\Qmat\Qmat^\top = \sigma^2\Imat$ stays isotropic, so its fit rotates with the data. Factor analysis's
+  noise $\Qmat\Psimat\Qmat^\top$ is no longer diagonal.
 - **Noisy features.** A feature with large independent noise has a large variance. PCA and PPCA treat that variance
   as structure and may devote a component to it. Factor analysis assigns it to $\psi_m$.
 
@@ -65,15 +75,18 @@ where directions in feature space have meaning.
 
 ## Posterior over the factors
 
-The factors and the observation are jointly Gaussian. Up to constants,
+The factors and the observation are jointly Gaussian. With $\tilde\xvec = \xvec - \muvec$ and up to constants,
 
 $$
-\log p(\zvec \mid \xvec) = -\tfrac12\zvec^\top\zvec - \tfrac12(\tilde\xvec - \Wmat\zvec)^\top\Psimat^{-1}(\tilde\xvec -
-\Wmat\zvec) = -\tfrac12\zvec^\top\paren{\Imat + \Wmat^\top\Psimat^{-1}\Wmat}\zvec + \zvec^\top\Wmat^\top\Psimat^{-1}
-\tilde\xvec + \text{const},
+\begin{aligned}
+\log p(\zvec \mid \xvec)
+&= -\tfrac12\zvec^\top\zvec - \tfrac12(\tilde\xvec - \Wmat\zvec)^\top\Psimat^{-1}(\tilde\xvec - \Wmat\zvec) \\
+&= -\tfrac12\zvec^\top\paren{\Imat + \Wmat^\top\Psimat^{-1}\Wmat}\zvec
+   + \zvec^\top\Wmat^\top\Psimat^{-1}\tilde\xvec + \text{const}.
+\end{aligned}
 $$
 
-with $\tilde\xvec = \xvec - \muvec$. <NoteLink to="completing-the-square">Completing the square</NoteLink> gives
+<NoteLink to="completing-the-square">Completing the square</NoteLink> gives
 
 $$
 \zvec \mid \xvec \sim \Gauss\paren{\Gmat\Wmat^\top\Psimat^{-1}\tilde\xvec,\; \Gmat}, \qquad
@@ -87,14 +100,21 @@ $\Psimat^{-1}$ is diagonal.
 
 The maximum-likelihood estimate of $\muvec$ is the sample mean. For $\Wmat$ and $\Psimat$ there is no closed form.
 <Gloss name="em-algorithm">Expectation–maximisation</Gloss> treats the factors as missing data <Cite id="rubin1982" />.
-With centred data $\tilde\xvec_i = \xvec_i - \bar\xvec$ and sample covariance $\Smat$:
+With centred data $\tilde\xvec_i = \xvec_i - \bar\xvec$ for $i = 1, \dots, n$ and sample covariance $\Smat$:
 
 **E-step.** For each point, $\expect[\zvec_i] = \Gmat\Wmat^\top\Psimat^{-1}\tilde\xvec_i$ and
 $\expect[\zvec_i\zvec_i^\top] = \Gmat + \expect[\zvec_i]\expect[\zvec_i]^\top$.
 
-**M-step.** The expected complete-data log-likelihood is $-\frac12\sum_i\expect\LB(\tilde\xvec_i - \Wmat\zvec_i)^\top\Psimat^{-1}(\tilde\xvec_i - \Wmat\zvec_i)\RB -
-\frac n2\log\abs{\Psimat}$. Its <NoteLink to="gradient">gradient</NoteLink> in $\Wmat$ is $\Psimat^{-1}\sum_i\paren{\tilde\xvec_i\expect[\zvec_i]^\top -
-\Wmat\expect[\zvec_i\zvec_i^\top]}$, which vanishes at
+**M-step.** The expected complete-data log-likelihood is, up to constants,
+
+$$
+Q(\Wmat, \Psimat) = -\frac12\sum_{i=1}^n\expect\LB(\tilde\xvec_i - \Wmat\zvec_i)^\top\Psimat^{-1}
+(\tilde\xvec_i - \Wmat\zvec_i)\RB - \frac n2\log\abs{\Psimat}.
+$$
+
+Its <NoteLink to="gradient">gradient</NoteLink> in $\Wmat$ is
+$\Psimat^{-1}\sum_i\paren{\tilde\xvec_i\expect[\zvec_i]^\top - \Wmat\expect[\zvec_i\zvec_i^\top]}$, which
+vanishes at
 
 $$
 \Wmat_{\text{new}} = \paren{\sum_i\tilde\xvec_i\expect[\zvec_i]^\top}\paren{\sum_i\expect[\zvec_i\zvec_i^\top]}^{-1}.
@@ -108,19 +128,134 @@ $$
 $$
 
 Each iteration increases the likelihood, as EM always does. Convergence can be slow when a uniqueness approaches zero.
+Scikit-learn and omai use a different fixed-point iteration: each step takes the
+<NoteLink to="singular-value-decomposition">singular value decomposition</NoteLink> of the data scaled by
+$\Psimat^{-1/2}$, sets $\Wmat$ from its leading $q$ singular values and vectors, and updates $\Psimat$ from the residual
+variances <Cite id="barber2012" />. Both iterations climb the same likelihood; the figure above steps through the
+second.
 
-## Rotation and identifiability
+## Identifiability
 
-For any $q \times q$ orthogonal matrix $\Rmat$, the loadings $\Wmat\Rmat$ give the same covariance
-$\Wmat\Rmat\Rmat^\top\Wmat^\top + \Psimat$. The likelihood cannot distinguish them. Practitioners choose a rotation
-that makes the loadings easy to read. **Varimax** maximises the variance of the squared loadings within each column,
-which pushes each loading toward 0 or toward a large value, so that each factor involves few features.
+A parameter is **identifiable** when different values of it give different distributions of the data. Factor analysis
+fails this in two ways: the loadings can be rotated freely, and for large $q$ even the split into common and unique
+variance is not determined.
+
+**Rotation.** For any $q \times q$ orthogonal matrix $\Rmat$ ($\Rmat\Rmat^\top = \Imat_q$), the loadings
+$\Wmat\Rmat$ give the same covariance:
+
+$$
+(\Wmat\Rmat)(\Wmat\Rmat)^\top + \Psimat = \Wmat\Rmat\Rmat^\top\Wmat^\top + \Psimat = \Wmat\Wmat^\top + \Psimat.
+$$
+
+The data distribution depends on the parameters only through this covariance, so the likelihood is the same for
+every $\Rmat$. The reason is the factor prior: if $\zvec \sim \Gauss(\zeros, \Imat_q)$, then
+$\Rmat^\top\zvec$ has the same distribution, and $\Wmat\zvec = (\Wmat\Rmat)(\Rmat^\top\zvec)$. Flipping the
+sign of a factor and reordering the factors are special cases. With $q = 1$ the only freedom left is the sign of
+$\Wmat$. For $q \ge 2$ there is a $q(q-1)/2$-dimensional family of equally good loading matrices.
+<NoteLink to="independent-component-analysis">Independent component analysis</NoteLink> removes this freedom by making
+the factors non-Gaussian, since a rotation of independent non-Gaussian variables is no longer independent.
+
+**Counting.** The covariance has $d(d+1)/2$ distinct entries. The model has $dq$ loadings and $d$ uniquenesses, less
+$q(q-1)/2$ rotation directions that change nothing. The difference is
+
+$$
+s = \frac{d(d+1)}{2} - \paren{dq + d - \frac{q(q-1)}{2}} = \frac{(d-q)^2 - (d+q)}{2}.
+$$
+
+When $s < 0$ the model has more free parameters than the covariance has entries, and a continuum of different
+$(\Wmat, \Psimat)$ pairs, not related by rotation, fits any covariance it fits at all. Requiring $s \ge 0$ bounds the
+number of factors: $q$ can be at most the largest integer with $(d-q)^2 \ge d + q$ <Cite id="ledermann1937" />. For
+$d = 3$ that is $q = 1$ with $s = 0$; for $d = 4$, $q = 2$ gives $s = -1$, so two factors on four variables are not
+identified even up to rotation. $s \ge 0$ is necessary and not sufficient: if only one feature loads on a factor, only
+the sum $W_{mk}^2 + \psi_m$ of that feature enters the covariance, and its split is undetermined. When the model is
+identified, $s$ is also the number of degrees of freedom of the likelihood-ratio test of the $q$-factor model against an
+unrestricted covariance.
+
+### Identifiability in numbers
+
+Six standardised tests have two factors. The first three tests load only on factor 1 and the last three only on factor
+2:
+
+$$
+\Wmat = \begin{pmatrix} 0.8 & 0.7 & 0.6 & 0 & 0 & 0 \\ 0 & 0 & 0 & 0.8 & 0.7 & 0.6 \end{pmatrix}^{\!\top},
+\qquad \psi = (0.36, 0.51, 0.64, 0.36, 0.51, 0.64).
+$$
+
+1. **The covariance.** Within the first block, $\sigma_{12} = 0.8 \times 0.7 = 0.56$, $\sigma_{13} = 0.48$ and
+   $\sigma_{23} = 0.42$. The second block has the same values. Every covariance across the blocks is 0, and every
+   variance is $w^2 + \psi = 1$.
+2. **A rotation.** Turn the factor axes by $\theta = 30°$, with $\cos\theta = 0.866$ and $\sin\theta = 0.5$. Row
+   $(a, b)$ of $\Wmat$ becomes $(a\cos\theta + b\sin\theta,\ -a\sin\theta + b\cos\theta)$. Test 1 moves from
+   $(0.8, 0)$ to $(0.693, -0.400)$, test 2 to $(0.606, -0.350)$ and test 4 from $(0, 0.8)$ to $(0.400, 0.693)$.
+3. **The same covariance.** $\sigma_{12} = 0.693 \times 0.606 + (-0.400)(-0.350) = 0.420 + 0.140 = 0.560$, as before.
+   $\sigma_{14} = 0.693 \times 0.400 + (-0.400)(0.693) = 0$, as before. All 21 entries agree, so the two loading
+   matrices have the same likelihood on any data set.
+4. **The count.** With $d = 6$ and $q = 2$ the covariance has 21 entries and the model $12 + 6 - 1 = 17$ free
+   parameters, so $s = 4$. The rotation is the only ambiguity.
+
+The rotated loadings describe the same model, but they read worse: every test now loads on both factors. Choosing
+among the equivalent loading matrices is the job of a rotation criterion.
+
+## Rotation to simple structure
+
+Thurstone's **simple structure** asks that each feature load strongly on few factors and each factor on few features.
+Such loadings let each factor be named after the features it carries. Rotation criteria turn this wish into an
+objective over orthogonal $\Rmat$, evaluated on the rotated loadings $\Bmat = \Wmat\Rmat$ with entries $b_{mk}$.
+
+**Varimax** maximises the variance, within each column, of the squared loadings <Cite id="kaiser1958" />:
+
+$$
+V(\Bmat) = \sum_{k=1}^q \LB\frac1d\sum_{m=1}^d b_{mk}^4 - \paren{\frac1d\sum_{m=1}^d b_{mk}^2}^2\RB.
+$$
+
+A rotation keeps each row's sum of squared loadings, the communality $h_m^2$, so it can only move a feature's explained
+variance between factors. A column's squared loadings have the largest variance when a few are large and the rest near
+zero. Varimax therefore pushes each loading towards 0 or towards its largest possible size. Kaiser's original criterion
+first divides each row by $h_m$, so features with small communality count as much as the others, and multiplies back
+afterwards. Scikit-learn and omai maximise the raw criterion above. **Quartimax** maximises the variance of the squared
+loadings within each row instead; it tends to produce one general factor that loads on everything.
+
+On the six tests, the simple-structure loadings give, for column 1, squared loadings $0.64, 0.49, 0.36, 0, 0, 0$ with
+mean $0.248$ and mean square $0.130$, so a variance of $0.130 - 0.248^2 = 0.068$. Column 2 is the same, and
+$V = 0.136$. The loadings turned by $30°$ give $V = 0.039$. As a function of the turning angle, $V$ is $0.136$ at
+$0°$, $0.104$ at $15°$, $0.039$ at $30°$ and $0.0065$ at $45°$, where every loading has the same size within its row.
+Varimax started from the $30°$ loadings returns the simple structure to three decimals.
+
+<VarimaxRotation />
+
+<Derivation title="The varimax iteration">
+Write $\bar{b^2_k} = \frac1d\sum_m b_{mk}^2$ for the mean squared loading of column $k$. The derivative of $V$ in an
+entry of $\Bmat$ is
+
+$$
+\frac{\partial V}{\partial b_{mk}} = \frac4d\paren{b_{mk}^3 - b_{mk}\,\bar{b^2_k}}.
+$$
+
+Since $\Bmat = \Wmat\Rmat$, the gradient in $\Rmat$ is $\Mmat = \Wmat^\top \Dmat$, where $\Dmat$ holds these
+derivatives. Over orthogonal matrices, the linear function $\operatorname{tr}(\Rmat^\top\Mmat)$ is largest at
+$\Rmat = \Umat\Vmat^\top$, where $\Mmat = \Umat\Lambdamat\Vmat^\top$ is a singular value decomposition: this is the
+<NoteLink to="procrustes-analysis">orthogonal Procrustes problem</NoteLink>. The varimax iteration repeats this step:
+compute $\Bmat = \Wmat\Rmat$, form $\Mmat$, set $\Rmat = \Umat\Vmat^\top$, and stop when the sum of the singular values
+stops growing. It starts from $\Rmat = \Imat_q$. At a stationary point of $V$ the gradient already points along the
+current $\Rmat$, so loadings that start exactly at one (the $45°$ turn of the six tests is a minimum) come back
+unchanged.
+</Derivation>
+
+**Oblique rotations** let the factors correlate. With factor correlation matrix $\Phimat$ the covariance is
+$\Wmat\Phimat\Wmat^\top + \Psimat$, and any invertible $\Tmat$ maps $(\Wmat, \Phimat)$ to
+$(\Wmat\Tmat, \Tmat^{-1}\Phimat\Tmat^{-\top})$ without changing it. Promax raises the varimax loadings to a power,
+usually 4, keeping their signs, and fits an oblique $\Tmat$ that brings the loadings closest to that sharpened target
+by least squares <Cite id="hendrickson1964" />. Oblimin minimises cross-products of squared loadings directly. An
+oblique solution reports a pattern matrix (the coefficients of the factors in each feature's equation) and the factor
+correlations.
 
 ## Worked example
 
 Three standardised test scores have correlations $r_{12} = 0.72$, $r_{13} = 0.63$ and $r_{23} = 0.56$. Fit one factor,
 $q = 1$, with loadings $w_1, w_2, w_3$.
 
+- **Identifiability.** With $d = 3$ and $q = 1$, the covariance has 6 entries and the model 6 parameters, so $s = 0$.
+  The fit is exactly determined, up to the sign of $\wvec$.
 - **Loadings.** The model gives $r_{mm'} = w_m w_{m'}$ for $m \ne m'$. Then
   $w_1^2 = \frac{r_{12}\,r_{13}}{r_{23}} = \frac{0.72 \times 0.63}{0.56} = 0.81$, so $w_1 = 0.9$. In the same way
   $w_2^2 = r_{12}r_{23}/r_{13} = 0.64$ and $w_3^2 = r_{13}r_{23}/r_{12} = 0.49$, so $w_2 = 0.8$ and $w_3 = 0.7$.
@@ -133,20 +268,46 @@ $q = 1$, with loadings $w_1, w_2, w_3$.
 Scikit-learn's `FactorAnalysis` on 200,000 samples drawn from this correlation matrix recovers loadings
 $0.903, 0.803, 0.703$ and uniquenesses $0.190, 0.361, 0.509$.
 
+## In practice
+
+In psychometrics and the social sciences, exploratory factor analysis fits the model by maximum likelihood or by
+minimum residuals on the correlation matrix. The number of factors comes from parallel analysis, which keeps the
+factors whose eigenvalues exceed those of random data of the same size <Cite id="horn1965" />, or from
+<Gloss name="bic" /> and held-out likelihood. Oblique rotations (oblimin, promax) are the usual default, because the
+constructs being measured are expected to correlate <Cite id="fabrigar1999" />. Confirmatory factor analysis fixes
+chosen loadings to zero in advance, which removes the rotation freedom and turns the model into a testable hypothesis.
+R's `psych` package and Python's `factor_analyzer` provide these rotations; scikit-learn's `FactorAnalysis` offers
+varimax and quartimax.
+
+In machine learning, factor analysis is mostly a density model and a covariance estimator. It describes $d$ features
+with $dq + d$ parameters instead of $d(d+1)/2$, and its covariance $\Wmat\Wmat^\top + \Psimat$ is always positive
+definite. The <NoteLink to="factor-model-covariance-estimation">factor-model covariance estimator</NoteLink> uses this
+structure when $d$ is comparable to $n$. Rotation does not matter for these uses, because the likelihood ignores it.
+
 ## Relatives
 
 - A <NoteLink to="linear-gaussian-state-space-models">linear-Gaussian state-space model</NoteLink> is factor analysis
   whose factors evolve over time by linear dynamics <Cite id="roweis1999" />.
 - <NoteLink to="independent-component-analysis">Independent component analysis</NoteLink> keeps the linear mixing but
   replaces the Gaussian factors by non-Gaussian ones, which removes the rotational ambiguity.
+- <NoteLink to="sparse-principal-component-analysis">Sparse PCA</NoteLink> reaches interpretable loadings by a
+  penalty that sets loadings exactly to zero, instead of by rotating a dense solution.
+- <NoteLink to="item-response-theory">Item response theory</NoteLink> is factor analysis for binary or ordinal answers,
+  with a logistic or probit link from the factors to each answer.
+- <NoteLink to="identifiability-of-representations">Identifiability of representations</NoteLink> asks the same
+  question of learned nonlinear encoders: which transformations of the latent space leave the data distribution
+  unchanged.
 
 ## Pitfalls
 
 - **Heywood cases.** The maximum-likelihood $\psi_m$ can reach zero or become negative, meaning a feature is claimed
   to be explained perfectly by the factors. Constrain $\psi_m$ to be at least a small positive value.
 - **Rotation is a choice.** Interpretations of individual factors depend on the rotation, which the data do not
-  determine.
+  determine. Varimax, quartimax and oblique rotations of the same fit can name the factors differently.
+- **Too many factors.** When $s < 0$ the model is not identified even up to rotation, and the fitted uniquenesses depend
+  on the starting point.
 - **Choosing q.** The number of factors is a model-selection problem. Use
-  <NoteLink to="neyman-pearson-lemma">likelihood-ratio tests</NoteLink>, <Gloss name="bic" /> or held-out likelihood.
+  <NoteLink to="neyman-pearson-lemma">likelihood-ratio tests</NoteLink>, <Gloss name="bic" />, parallel analysis or
+  held-out likelihood.
 - **Linear and Gaussian.** Nonlinear relations between features and factors, or strongly non-Gaussian data, violate
   the model.

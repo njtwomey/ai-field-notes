@@ -2,27 +2,150 @@
 title: 'AlphaZero and MuZero'
 kind: concept
 summary: 'AlphaZero replaces rollouts with a network that outputs a policy prior and a value, searches with PUCT, and trains on self-play targets: the search''s visit distribution and the game result. MuZero learns latent dynamics, reward and value, so it plans without the rules.'
-tags: [reinforcement-learning, model-based, planning, self-play]
+tags: [reinforcement-learning, model-based, planning, self-play, worked-example]
 aliases: ['AlphaZero', 'MuZero', 'AlphaGo', 'AlphaGo Zero', 'PUCT', 'policy-value network', 'EfficientZero']
 requires: [monte-carlo-tree-search, multilayer-perceptron]
-related: [self-play-and-population-based-training, world-models-and-dreamer]
-references: []
-status: stub
-updated: 2026-10-17
+related: [self-play-and-population-based-training, world-models-and-dreamer, policy-iteration, model-based-reinforcement-learning]
+references: [silver2016, silver2017, silver2018, schrittwieser2020, rosin2011, ye2021]
+status: draft
+updated: 2026-12-05
 ---
 
+import { PriorAndValue } from './PriorAndValue'
+
 <Definition>
-To be written.
+**AlphaZero** plays a two-player game with <NoteLink to="monte-carlo-tree-search">Monte Carlo tree search</NoteLink>
+guided by one neural network $f_{\thetavec}(s) = (\pvec, v)$, which maps a position $s$ to a prior $\pvec$ over legal
+moves and a value $v \in [-1, 1]$, the expected result for the player to move. The search uses $\pvec$ to decide which
+moves to explore and $v$ in place of rollouts. The network is trained on games the program plays against itself, towards
+the search's visit distribution and the game's result <Cite id="silver2018" />. **MuZero** runs the same search inside a
+learned model: a representation function maps observations to a latent state, a dynamics function maps a latent state
+and an action to the next latent state and a reward, and a prediction function maps a latent state to $(\pvec, v)$.
+MuZero needs no rules of the environment <Cite id="schrittwieser2020" />.
 </Definition>
 
 ## Intuition
 
+Monte Carlo tree search with random rollouts spends its simulations evenly at first and evaluates positions by random
+play, which is a poor guide to the value under good play. A network that has learned which moves strong play chooses,
+and who wins from a position, fixes both. Its prior narrows the search to plausible moves, and its value replaces a long
+noisy rollout with one evaluation.
+
+The search in turn improves on the network. A search that combines the prior with the values of many positions a few
+moves ahead chooses better moves than the prior alone. Training the network to imitate the search's choices, and to
+predict the results of games played with search, makes the next search better. This is
+<NoteLink to="policy-iteration">policy iteration</NoteLink> in which the search is the policy-improvement step and the
+training of the network is the policy-evaluation step.
+
 ## AlphaZero
+
+**Search.** Every node stores, for each move $a$, a visit count $N(s, a)$, a mean value $Q(s, a)$ and the prior
+$P(s, a)$ from the network. Selection picks
+
+$$
+\argmax_a\brack{Q(s, a) + c\,P(s, a)\,\frac{\sqrt{\sum_b N(s, b)}}{1 + N(s, a)}},
+$$
+
+the PUCT rule, a variant of a bandit rule with a predictor <Cite id="rosin2011" />. The
+<NoteLink to="exploration-in-reinforcement-learning">exploration bonus</NoteLink> is large for moves with a high prior
+and few visits, and fades as visits accumulate, so the search starts where the network points and moves away only when
+the values disagree. A leaf is expanded and evaluated by one call of $f_{\thetavec}$; its value $v$ is backed up the
+path with the sign alternating between the players. In self-play, AlphaZero ran 800 simulations per move
+<Cite id="silver2018" />.
+
+**Self-play and targets.** At each position of a self-play game, the search's visit counts give a policy
+$\pivec_s(a) \propto N(s, a)^{1/T}$, with temperature $T = 1$ for the first moves of a game, to vary the openings, and
+close to 0 afterwards. A move is sampled from $\pivec_s$ and played. Dirichlet noise added to the prior at the root
+makes every self-play search try moves the network dismisses. When the game ends with result $z \in \set{-1, 0, 1}$ from
+the point of view of the player to move at $s$, every position contributes the loss
+
+$$
+\ell(\thetavec) = (z - v)^2 - \pivec_s\transpose\log\pvec + c_{\text{reg}}{\norm{\thetavec}}^2,
+$$
+
+a squared error for the value, a cross-entropy between the search policy and the network's prior, and
+<Gloss name="weight-decay">weight decay</Gloss> with coefficient $c_{\text{reg}}$.
+
+**Lineage.** AlphaGo combined a policy network trained on human games and refined by self-play, a value network, and
+rollouts with a fast policy, and defeated a professional Go player <Cite id="silver2016" />. AlphaGo Zero dropped the
+human data and the rollouts, learning from self-play alone with one network <Cite id="silver2017" />. AlphaZero applied
+the same algorithm, with the same settings, to chess, shogi and Go, and defeated the strongest existing program in each
+<Cite id="silver2018" />.
+
+<PriorAndValue />
+
+The figure isolates what the network contributes. A stand-in network gives PUCT a prior that favours one chosen move and
+a value equal to the exact game value plus noise. With the prior on the right move, PUCT puts most of its visits there
+within ten simulations. With the prior on a losing move, PUCT first spends visits on that move, and then moves away as
+the values of its replies come back negative. In both cases the learned value ends the search's dependence on random
+rollouts.
 
 ## MuZero
 
+MuZero keeps AlphaZero's search and training scheme but learns the model it searches with
+<Cite id="schrittwieser2020" />. Three functions share the parameters $\thetavec$:
+
+- the **representation** $s^0 = h_{\thetavec}(o_1, \dots, o_t)$ maps past observations to a latent state;
+- the **dynamics** $(r^k, s^k) = g_{\thetavec}(s^{k-1}, a^k)$ predicts a reward and the next latent state;
+- the **prediction** $(\pvec^k, v^k) = f_{\thetavec}(s^k)$ gives a prior and a value.
+
+The search starts from $s^0$ and expands nodes by calling $g$, so it never consults the environment. Training unrolls
+the model for $K$ steps (5 in the paper) along the actions actually taken from each sampled position $t$, and sums three
+losses at each unrolled step $k$: the predicted reward $r^k$ against the observed reward $u_{t+k}$, the value $v^k$
+against a target $z_{t+k}$, and the prior $\pvec^k$ against the search policy $\pivec_{t+k}$. In board games $z$ is the
+game result; in Atari it is an $n$-step return that bootstraps from the value of a recent copy of the network.
+
+Nothing in the loss asks the latent state to reconstruct the observation. The latent model only has to predict rewards,
+values and search policies accurately along the actions taken, which is all the search uses. MuZero matched AlphaZero in
+chess, shogi and Go without the rules, and set a new state of the art on the 57 Atari games
+<Cite id="schrittwieser2020" />. EfficientZero added a self-supervised loss that makes the predicted next latent state
+agree with the representation of the next observation, and reached above human-level median performance on Atari with
+100,000 environment steps, about two hours of play <Cite id="ye2021" />.
+
 ## Worked example
+
+**Selection with PUCT.** A node has been visited 100 times in total, so $\sqrt{\sum_b N(s, b)} = 10$. Move $a$ has
+$Q = 0.6$ from 40 visits and prior $P = 0.2$; move $b$ has $Q = 0.5$ from 10 visits and prior $P = 0.7$. With $c = 1.5$:
+
+1. Move $a$ scores $0.6 + 1.5 \cdot 0.2 \cdot 10/41 = 0.6 + 0.07 = 0.67$.
+2. Move $b$ scores $0.5 + 1.5 \cdot 0.7 \cdot 10/11 = 0.5 + 0.95 = 1.45$.
+3. The search descends through $b$. Compared with UCT on the same counts (1.08 against 1.46 in the
+   <NoteLink to="monte-carlo-tree-search">Monte Carlo tree search</NoteLink> note), the prior has cut $a$'s bonus from
+   0.48 to 0.07 and widened the gap in $b$'s favour.
+
+**One training example.** Suppose a position's search gave visit counts $(60, 30, 10)$ to three moves, so
+$\pivec = (0.6, 0.3, 0.1)$ at $T = 1$; the network's prior was $\pvec = (0.2, 0.7, 0.1)$ and its value $v = 0.2$; and
+the player to move went on to win, $z = 1$.
+
+1. The value loss is $(1 - 0.2)^2 = 0.64$.
+2. The policy loss is $-\paren{0.6\ln 0.2 + 0.3\ln 0.7 + 0.1\ln 0.1} = 0.966 + 0.107 + 0.230 = 1.30$.
+3. The gradient of the policy loss with respect to the prior's logits is $\pvec - \pivec = (-0.4, 0.4, 0)$, so training
+   raises the first move's prior and lowers the second's, moving the network towards what the search found.
+
+In the figure's default setting, with the prior weight $\lambda = 0.6$ on a losing move and value noise $\sigma = 0.3$,
+PUCT has 33% of its visits on the saving move after 10 simulations and 90% after 300, against 29% and 80% for UCT with
+random rollouts.
 
 ## Assumptions
 
+- **AlphaZero needs a perfect simulator.** It searches with the true rules, so it applies to games and to problems with
+  exact, cheap models.
+- **Deterministic, fully observed, two-player, zero-sum.** The search and the targets assume that the next state is a
+  function of the move and that results are $\pm 1$ or 0. MuZero handles single-agent rewards and partial observation
+  through its representation function, but its dynamics function is deterministic; stochastic environments need
+  extensions.
+- **Large compute.** AlphaZero generated its self-play games on 5,000 first-generation <Gloss name="tpu">tensor
+  processing units</Gloss>, and its chess training ran for 9 hours on them <Cite id="silver2018" />. The algorithms are
+  simple; their cost lies in the number of games and simulations.
+
 ## Pitfalls
+
+- **Search without exploration noise.** Without root noise and early-move temperature, self-play repeats the same games,
+  and the network never learns about moves its prior dismissed.
+- **Value scale.** PUCT adds $Q$ and a bonus on the same scale. Rewards outside $[-1, 1]$, as in Atari, have to be
+  normalised, and MuZero rescales $Q$ by the smallest and largest values seen in the tree.
+- **A latent model is trusted only where trained.** MuZero's dynamics are trained along the actions taken in self-play;
+  a search that follows long sequences of actions never taken can reach latent states where the predictions are
+  meaningless.
+- **Self-play blind spots.** A program trained only against itself can have weaknesses that its own play never exposes,
+  because its training data contains only the positions it chooses to reach.

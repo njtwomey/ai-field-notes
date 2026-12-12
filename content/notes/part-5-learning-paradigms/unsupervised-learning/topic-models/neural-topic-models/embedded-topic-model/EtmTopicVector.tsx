@@ -1,17 +1,19 @@
-import { useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
+import { cartesian, points, vectorField } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  Figure,
-  float,
-  formatNumber,
-  Handle,
-  MathText,
-  Plot,
-  Points,
-  Readout,
-  useAxis,
-  useFigureState,
-  Vectors,
-} from 'aifn-render'
+  DraggablePoints,
+  FigureFrame,
+  inBox,
+  NumberField,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { entropy } from 'omai-engine/information'
+import { item, softmax, toFlat } from 'omai-engine/tensor'
+import { MathText } from '@/components/content/MathText'
 
 type Word = { w: string; x: number; y: number; g: number }
 
@@ -45,81 +47,106 @@ const WORDS: Word[] = [
 const GROUPS = ['sport', 'finance', 'weather', 'function words']
 const RANGE: [number, number] = [-4, 4]
 const TOP = 5
+const STEP = 0.05
+const snap = (v: number) => Number((Math.round(Math.min(4, Math.max(-4, v)) / STEP) * STEP).toFixed(2))
 
 /** ETM topic–word distribution: β_kv ∝ exp(ρ_vᵀ α_k), here with a two-dimensional topic vector α_k. */
 export function EtmTopicVector() {
-  const state = useFigureState({
-    ax: float(2.2, { min: -4, max: 4, step: 0.05, label: 'α₁' }),
-    ay: float(1.8, { min: -4, max: 4, step: 0.05, label: 'α₂' }),
-  })
+  const t = useTokens()
+  const { values, set } = useParams({ ax: 2.2, ay: 1.8 })
+  const { ax, ay } = values
 
-  const beta = useMemo(() => {
-    const logits = WORDS.map((d) => d.x * state.ax + d.y * state.ay)
-    const m = Math.max(...logits)
-    const e = logits.map((l) => Math.exp(l - m))
-    const s = e.reduce((a, b) => a + b, 0)
-    return e.map((v) => v / s)
-  }, [state.ax, state.ay])
+  const beta = useMemo(() => toFlat(softmax(WORDS.map((d) => d.x * ax + d.y * ay))), [ax, ay])
 
   const order = beta.map((p, i) => [p, i] as const).sort((a, b) => b[0] - a[0])
   const top = order.slice(0, TOP).map(([, i]) => i)
-  const entropy = -beta.reduce((h, p) => (p > 0 ? h + p * Math.log(p) : h), 0)
+  const h = item(entropy(beta))
 
-  const series = [
-    {
-      name: 'words',
-      x: WORDS.map((d) => d.x),
-      y: WORDS.map((d) => d.y),
-      group: WORDS.map((d) => d.g),
-      groupNames: GROUPS,
+  const build = useCallback(
+    (fig: Figure) => {
+      const slots = [t.tab0, t.tab1, t.tab2, t.tab3]
+      const groupShapes = ['circle', 'rect', 'triangle', 'diamond']
+      return cartesian(
+        [
+          points(
+            GROUPS.map((name, g) => {
+              const ws = WORDS.filter((d) => d.g === g)
+              return {
+                name,
+                x: ws.map((d) => d.x),
+                y: ws.map((d) => d.y),
+                colour: slots[g],
+                symbol: groupShapes[g],
+                size: 8,
+              }
+            }),
+          ),
+          points([
+            {
+              name: `top ${TOP} words`,
+              x: top.map((i) => WORDS[i].x),
+              y: top.map((i) => WORDS[i].y),
+              colour: t.fg,
+              symbol: 'diamond',
+              size: 16,
+            },
+          ]),
+          vectorField([{ from: [0, 0], to: [ax, ay], magnitude: 1 }], { colour: t.fg, width: 2, head: 10 }),
+        ],
+        {
+          figure: fig,
+          aspect: 'equal',
+          x: { label: 'embedding dimension 1', limits: RANGE },
+          y: { label: 'embedding dimension 2', limits: RANGE },
+        },
+      )
     },
-    {
-      name: `top ${TOP} words`,
-      x: top.map((i) => WORDS[i].x),
-      y: top.map((i) => WORDS[i].y),
-      emphasis: true,
-    },
-  ] as const
+    [t, top, ax, ay],
+  )
 
-  const xAxis = useAxis({ label: 'embedding dimension 1', range: RANGE })
-  const yAxis = useAxis({ label: 'embedding dimension 2', range: RANGE, equal: xAxis })
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="A topic is a vector in word-embedding space"
-      state={state}
+      controls={
+        <>
+          <NumberField label="α₁" value={ax} onChange={(v) => set({ ax: v })} min={-4} max={4} step={STEP} />
+          <NumberField label="α₂" value={ay} onChange={(v) => set({ ay: v })} min={-4} max={4} step={STEP} />
+        </>
+      }
       caption={
         <MathText text="Each point is a word embedding $\rhovec_v$; the arrow is a topic embedding $\alphavec_k$. Topic $k$ gives word $v$ probability $\beta_{kv} \propto \exp(\rhovec_v^\top\alphavec_k)$, so the top words (ink diamonds) are those furthest along the arrow's direction. Drag the arrow's tip. A longer arrow makes the topic sharper; a short one spreads it over the whole vocabulary. Function words sit near the origin, so their inner product with any topic vector is near zero and they rarely top a topic." />
       }
-
-      readouts={
-        <>
-          <Readout
-            label="top words"
-            value={order
-              .slice(0, TOP)
-              .map(([p, i]) => `${WORDS[i].w} ${p.toFixed(3)}`)
-              .join(', ')}
-          />
-          <Readout label="perplexity of the topic" value={formatNumber(Math.exp(entropy))} />
-        </>
-      }
+      readouts={[
+        {
+          label: 'top words',
+          value: order
+            .slice(0, TOP)
+            .map(([p, i]) => `${WORDS[i].w} ${p.toFixed(3)}`)
+            .join(', '),
+        },
+        { label: 'perplexity of the topic', value: formatNumber(Math.exp(h)) },
+      ]}
     >
       <div className="mx-auto w-full max-w-md">
-        <Plot x={xAxis} y={yAxis}>
-          <Points {...series[0]} />
-          <Points {...series[1]} />
-          <Vectors vectors={[{ from: [0, 0], to: [state.ax, state.ay] }]} />
-          <Handle
-            kind="point"
-            at={[state.ax, state.ay]}
-            label="topic vector α"
-            onDrag={([x, y]) => {
-              state.set('ax', x)
-              state.set('ay', y)
-            }}
-          />
-        </Plot>
+        <ResponsiveChart
+          square
+          build={build}
+          overlay={
+            <DraggablePoints
+              points={[[ax, ay]]}
+              constrain={inBox(RANGE, RANGE)}
+              onChange={(pts) => {
+                const p = pts[0]
+                if (p) set({ ax: snap(p[0]), ay: snap(p[1]) })
+              }}
+              colour={t.fg}
+              labels={['topic vector α']}
+            />
+          }
+        />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

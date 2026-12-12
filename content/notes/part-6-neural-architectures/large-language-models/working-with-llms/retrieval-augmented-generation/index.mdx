@@ -1,49 +1,111 @@
 ---
 title: Retrieval-augmented generation
 kind: technique
-summary: 'Retrieval-augmented generation conditions a text generator on passages retrieved for the input. Lewis et al. treat the passage $z$ as a latent variable: RAG-sequence marginalises it once per output, $\sum_z p(z \mid x)\,p(y \mid x, z)$; RAG-token marginalises it separately for every token.'
+summary: 'Retrieval-augmented generation answers from documents fetched at query time: a retriever finds passages relevant to the input, and a language model reads them in its prompt and answers, citing them. Lewis et al. first trained both together, with the passage as a latent variable.'
 tags: [nlp, large-language-models, retrieval, latent-variable-models, worked-example]
-aliases: [RAG, RAG-sequence, RAG-token, retrieval augmentation, retrieval-augmented language model, grounded generation, non-parametric memory]
-requires: [sequence-to-sequence, bayes-theorem]
-related: [sentence-embeddings, term-frequency-inverse-document-frequency, prompting, autoregressive-transformer-language-model, expectation-maximisation]
-references: [lewis2020, liu2024b, chen2017]
+aliases: [RAG, RAG-sequence, RAG-token, retrieval augmentation, retrieval-augmented language model, grounded generation, non-parametric memory, retrieve-then-read]
+requires: [autoregressive-transformer-language-model, bayes-theorem]
+related: [retrieval-pipelines-for-language-models, effective-context-length, hallucination-and-faithfulness, prompting, tool-use-and-agents, prompt-injection-and-jailbreaks, sentence-embeddings, term-frequency-inverse-document-frequency, expectation-maximisation]
+references: [lewis2020, ram2023, gao2023rag, liu2024b, chen2017]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-05
 ---
 
 import { RagDiagram } from './RagDiagram'
 
 <Definition>
-Retrieval-augmented generation (RAG) produces an output $y$ for an input $x$ in two stages. A **retriever** returns
-the top $k$ passages $z$ from a document collection with relevance probabilities $p_\eta(z \mid x)$. A **generator**
-$p_\theta(y \mid x, z)$ produces text conditioned on the input and the passages. The collection is a non-parametric
-memory: it can be updated or inspected without retraining the generator <Cite id="lewis2020" />.
+Retrieval-augmented generation (RAG) produces an output $y$ for an input $x$ in two stages. A **retriever** returns $k$
+passages $z_1, \dots, z_k$ from a document collection, ranked by relevance to $x$. A **generator**, a
+<Gloss name="language-model">language model</Gloss>, reads the passages and the input and produces
+$y \sim p_{\thetavec}(y \mid x, z_1, \dots, z_k)$. The collection is a non-parametric memory: it can be updated or
+inspected without retraining the generator, and the answer can cite the passages it used <Cite id="lewis2020" />.
 </Definition>
 
 ## Problem
 
-A <Gloss name="language-model">language model</Gloss> stores knowledge in its weights. That knowledge is fixed at
-training time, cannot be traced to a source, and is unreliable for facts that appeared rarely in training data.
-Knowledge-intensive tasks, such as open-domain question answering and fact verification, need facts the model may not
-have and answers that can be traced to evidence. Retrieval supplies relevant text at inference time, and the generator
-reads it.
+A language model stores knowledge in its weights $\thetavec$. That knowledge is fixed at training time, cannot be traced
+to a source, and is unreliable for facts that appeared rarely in the training data. Many uses need facts the model never
+saw: a company's internal documents, this week's news, the clauses of one contract. They also need answers that can be
+checked against evidence. Retrieval supplies relevant text at inference time, and the generator reads it.
 
-How the retriever finds passages, whether by sparse term matching as in
-<NoteLink to="term-frequency-inverse-document-frequency">TF-IDF</NoteLink> or by nearest neighbours of dense
-<NoteLink to="sentence-embeddings">embeddings</NoteLink>, is a separate subject and is not covered here. This note
-treats the retriever as given and covers how the generator uses what it returns.
+The design goes back to open-domain <Gloss name="qa">question answering</Gloss>, where a retriever found Wikipedia
+paragraphs and a reader model extracted an answer span from them <Cite id="chen2017" />. Retrieval-augmented generation
+replaces the span extractor with a generator, so the answer can combine and rephrase what the passages say.
 
 ## Mechanism
 
 <RagDiagram />
 
-### The passage as a latent variable
+### Retrieve, then read
+
+The form used with current <Gloss name="llm">large language models</Gloss> keeps the two stages separate. Offline, every
+document is split into chunks and indexed. Per input:
+
+1. **Retrieve.** The retriever scores chunks against $x$ and returns the top $k$. How it does so (lexical search, dense
+   embeddings, fusion and reranking) is the subject of <NoteLink to="retrieval-pipelines-for-language-models" />.
+2. **Build the prompt.** A template places an instruction, the $k$ chunks with an identifier each, and the question into
+   one prompt $c(x, z_1, \dots, z_k)$. The instruction typically says to answer only from the chunks, to cite the
+   identifiers of the chunks used, and to say so when the chunks do not contain the answer.
+3. **Read.** The language model generates $y$ from $p_{\thetavec}(y \mid c)$ in one pass. Attention reads all chunks at
+   once, so the answer can combine facts from several of them.
+
+Nothing is trained jointly. The generator is any instruction-following model, and the retriever is any search system.
+Prepending retrieved documents to the input of a frozen language model, with no further training, lowered its perplexity
+substantially across model sizes and corpora <Cite id="ram2023" />. The two parts can be improved, replaced and
+evaluated separately.
+
+### When to retrieve
+
+The simplest system retrieves once for every input. Two extensions are common <Cite id="gao2023rag" />.
+
+- **Retrieval as a tool.** The model is given a search tool and decides when to call it and with what query, as in
+  <NoteLink to="tool-use-and-agents" />. Questions that the model can answer from its weights skip retrieval.
+- **Iterative retrieval.** For questions that need several facts in sequence ("Who directed the film that won the award
+  in the year the bridge opened?"), the model reads the first results, writes a new query, and retrieves again until it
+  can answer.
+
+### How the generator uses the context
+
+Long contexts are not read uniformly. Liu et al. placed the passage containing an answer at different positions among 19
+distractor passages; accuracy was highest with the answer first or last and lowest in the middle <Cite id="liu2024b" />.
+The order of the chunks in the prompt therefore matters, and fewer, better chunks often beat more chunks (see
+<NoteLink to="effective-context-length" />).
+
+A retrieved passage can contradict what the model learned in training. Which source the model follows depends on the
+model and the prompt, and neither choice is right in every case: the passage may be newer than the weights, or it may be
+wrong.
+
+## Worked example
+
+Recall bounds accuracy. Let $R$ be the recall at $k$ of the retriever, the probability that a chunk holding the answer
+is among the $k$ chunks in the prompt. Let $a_{\text{in}}$ be the generator's accuracy when it is, and $a_{\text{out}}$
+its accuracy when it is not, which comes from its weights alone. By the law of total probability, the accuracy of the
+system is
+
+$$
+a = R\, a_{\text{in}} + (1 - R)\, a_{\text{out}}.
+$$
+
+1. **A typical system.** With $R = 0.80$, $a_{\text{in}} = 0.90$ and $a_{\text{out}} = 0.30$, the accuracy is
+   $0.80 \times 0.90 + 0.20 \times 0.30 = 0.72 + 0.06 = 0.78$.
+2. **A better reader.** Raising $a_{\text{in}}$ to 0.95 gives $0.76 + 0.06 = 0.82$, a gain of 0.04.
+3. **A better retriever.** Raising $R$ to 0.95 instead gives $0.855 + 0.015 = 0.87$, a gain of 0.09.
+4. **The ceiling.** Even a perfect reader ($a_{\text{in}} = 1$) reaches only $0.80 + 0.06 = 0.86$ at $R = 0.80$.
+
+The decomposition also explains a measured failure. For GPT-3.5-Turbo with 20 documents, $a_{\text{out}}$ was 56.1%
+(closed-book) while $a_{\text{in}}$ with the answer in the middle position was 53.8% <Cite id="liu2024b" />. There,
+retrieval lowered accuracy, because the reader did worse with the evidence buried in distractors than without it.
+
+## The original model: the passage as a latent variable
+
+Lewis et al. introduced the name for a model trained end to end <Cite id="lewis2020" />. It reads one passage at a time
+and sums over passages, a design that predates prompts long enough to hold many passages.
 
 Lewis et al. used a dense retriever that scores a passage by the <NoteLink to="dot-product">inner product</NoteLink> of
 a query embedding $\qvec(x)$ and a passage embedding $\dvec(z)$, and normalises over the retrieved top $k$ passages:
-$p_\eta(z \mid x) \propto \exp\big(\dvec(z)^\top \qvec(x)\big)$. The generator was a pretrained
-<Gloss name="seq2seq">sequence-to-sequence model</Gloss> (BART) that reads the input and one passage concatenated
-<Cite id="lewis2020" />.
+$p_\eta(z \mid x) \propto \exp\big(\dvec(z)\transpose \qvec(x)\big)$. The generator was a pretrained
+<Gloss name="seq2seq">sequence-to-sequence model</Gloss> (<NoteLink to="encoder-decoder-transformers">BART</NoteLink>)
+that reads the input and one passage concatenated <Cite id="lewis2020" />.
 
 Which passage is the right one is not observed. Treating it as a latent variable and summing it out gives two models,
 which differ in how often the passage may change.
@@ -73,7 +135,7 @@ RAG-token can take one fact from one passage and the next fact from another. RAG
 with one passage, but it effectively reweights the passages by how well each explains the output: the posterior
 $p(z \mid x, y) \propto p_\eta(z \mid x)\, p_\theta(y \mid x, z)$ sharpens as the output grows.
 
-### Worked example
+### Worked example: two passages
 
 Two passages are retrieved with $p_\eta(z \mid x) = (0.7, 0.3)$. The output has two tokens. Under passage 1 their
 probabilities are $0.9$ and $0.8$; under passage 2, $0.2$ and $0.1$.
@@ -94,8 +156,8 @@ al. kept the passage encoder and its index fixed and fine-tuned the query encode
 RAG-token's per-token marginal is a proper next-token distribution, so standard <Gloss name="beam-search">beam
 search</Gloss> applies. RAG-sequence's likelihood does not factor over tokens. Lewis et al. ran beam search under each
 passage separately, pooled the hypotheses, and scored each by the marginal $p_{\text{seq}}$. Scoring a hypothesis under
-passages whose beams did not produce it needs extra forward passes; a faster approximation sets those terms to zero
-<Cite id="lewis2020" />.
+passages whose beams did not produce it needs extra forward passes; a
+faster approximation sets those terms to zero <Cite id="lewis2020" />.
 
 <Derivation title="What gradient the retriever receives">
 For RAG-sequence, write $p(y \mid x) = \sum_z p_\eta(z \mid x)\, p_\theta(y \mid x, z)$. Differentiating the log with
@@ -113,32 +175,30 @@ relevance from the generator's success without relevance labels. This is the sam
 <NoteLink to="expectation-maximisation">expectation-maximisation</NoteLink>.
 </Derivation>
 
-### Retrieval in the prompt of a large language model
-
-With a large decoder-only model, the usual form of RAG places all $k$ retrieved passages in the prompt, followed by the
-question, and generates once: $p(y \mid x, z_1, \dots, z_k)$. There is no explicit marginalisation. Attention reads all
-passages in one forward pass and can combine facts from several, as RAG-token can. The model needs no fine-tuning, and
-the retriever and generator can be changed independently. Instructions typically ask the model to answer only from the
-passages and to cite them. See <NoteLink to="prompting">prompting</NoteLink>.
-
-Long contexts are not read uniformly. Liu et al. placed the passage containing an answer at different positions among
-distractor passages. Accuracy was highest when the relevant passage came first or last, and dropped when it was in the
-middle <Cite id="liu2024b" />.
-
 ## Cost
 
-Retrieval adds a query-encoding step and an index lookup per input. For
-RAG-sequence and RAG-token, the generator runs once per passage, $k$ times per input. For in-prompt RAG, the prompt
-grows by $k$ passage lengths, and attention cost grows with it.
+Retrieval adds a query encoding and an index lookup per input; <NoteLink to="retrieval-pipelines-for-language-models" />
+details the cost of indexing and reranking. In retrieve-then-read, the prompt grows by $k$ chunk lengths, and the
+generator's attention cost and the size of its <NoteLink to="key-value-cache" /> grow with it. In RAG-sequence and
+RAG-token, the generator runs once per passage, $k$ times per input.
 
 ## Trade-offs
 
 - **Updatable knowledge.** Replacing the collection updates the system's facts without retraining. Lewis et al. swapped
-  a 2016 Wikipedia index for a 2018 one and the model's answers to questions about world leaders changed accordingly
+  a 2016 Wikipedia index for a 2018 one, and the model's answers to questions about world leaders changed accordingly
   <Cite id="lewis2020" />.
 - **Provenance.** Generated claims can be traced to the passages that supported them, which makes them checkable.
-- **Retrieval errors propagate.** If the retriever misses the relevant passage, the generator either answers from its
-  weights or says it cannot answer. The earlier retriever-reader pipeline for open-domain <Gloss name="qa" /> had the
-  same dependence <Cite id="chen2017" />.
-- **Context can conflict with the weights.** A retrieved passage can contradict what the model learned in training.
-  Which source the model follows depends on the model and the prompt, and neither choice is right in every case.
+- **Retrieval errors propagate.** If the retriever misses the relevant passage, the generator answers from its weights
+  or says it cannot answer. The worked example shows how recall caps accuracy.
+- **Retrieval against fine-tuning.** Retrieval suits facts that change or must be cited. Fine-tuning suits formats,
+  styles and skills that apply to every input (see <NoteLink to="adapting-pretrained-language-models" />).
+
+## Pitfalls
+
+- **Unfaithful answers.** A model given the right passage can still add claims the passage does not support; see
+  <NoteLink to="hallucination-and-faithfulness" />. Measure faithfulness separately from retrieval recall.
+- **Too much context.** Passing many chunks raises recall and can lower accuracy, by burying the answer in distractors.
+- **Retrieved text is untrusted.** Instructions planted in a retrieved page can redirect the model; see
+  <NoteLink to="prompt-injection-and-jailbreaks" />.
+- **Leaking restricted documents.** A shared index answers every user from every document in it. Access control belongs
+  in the retriever, before text reaches the prompt.

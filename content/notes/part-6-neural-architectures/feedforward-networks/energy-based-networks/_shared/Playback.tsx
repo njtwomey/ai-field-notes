@@ -1,5 +1,5 @@
 import { Pause, Play } from 'lucide-react'
-import { Button } from 'aifn-render'
+import { Button } from '@/components/ui/button'
 
 export function PlayButton({
   playing,

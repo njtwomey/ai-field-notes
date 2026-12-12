@@ -3,12 +3,12 @@ title: KV caching
 kind: technique
 summary: A KV cache stores the attention keys and values of every earlier token during autoregressive decoding, so each new token computes only its own. Attention per generated token drops from $O(t^2 d)$ to $O(t d)$ at length $t$, at a memory cost of $2 L h_{kv} d_h$ values per token.
 tags: [deep-learning, transformer, inference, memory, worked-example]
-aliases: [KV cache, key-value cache, incremental decoding, PagedAttention, paged attention, prefix caching, KV cache quantisation]
+aliases: [KV cache, key-value cache, incremental decoding, KV cache quantisation]
 requires: [causal-masking]
-related: [positional-encoding]
+related: [positional-encoding, paged-attention, batching-and-serving-throughput, multi-query-and-grouped-query-attention]
 references: [pope2022, shazeer2019, ainslie2023, kwon2023, zheng2024, liu2024, touvron2023, deepseek2024]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-05
 ---
 
 import { CacheMemory } from './CacheMemory'
@@ -134,23 +134,26 @@ reduce $h_{kv}$ while keeping $h$ query heads.
 ### Paged memory
 
 A sequence's final length is unknown when it starts. A server that reserves a contiguous region for the maximum length
-of each request wastes most of it on short outputs, and cannot fit as many requests in a batch. PagedAttention stores
-each sequence's cache in fixed-size blocks of a few tokens, placed anywhere in memory, with a per-sequence block table
-that maps logical positions to physical blocks, as virtual memory maps pages <Cite id="kwon2023" />. Only the last block
-of each sequence can be partly empty. Several sequences can point to the same physical blocks, with copy-on-write, so
-parallel samples and <Gloss name="beam-search">beam-search</Gloss> candidates share the cache of their common prompt.
-The vLLM system built on it raised serving throughput 2–4× over earlier systems at the same latency
+of each request wastes most of it on short outputs, and cannot fit as many requests in a batch.
+<NoteLink to="paged-attention">Paged attention</NoteLink> stores each sequence's cache in fixed-size blocks of a few
+tokens, placed anywhere in memory, with a per-sequence block table that maps logical positions to physical blocks, as
+virtual memory maps pages <Cite id="kwon2023" />. Only the last block of each sequence can be partly empty. Several
+sequences can point to the same physical blocks, with copy-on-write, so parallel samples and
+<Gloss name="beam-search">beam-search</Gloss> candidates share the cache of their common prompt. The vLLM system built
+on it raised serving throughput 2–4× over earlier systems at the same latency, because the memory saved holds a larger
+batch (see <NoteLink to="batching-and-serving-throughput">batching and serving throughput</NoteLink>)
 <Cite id="kwon2023" />. The attention kernel must gather keys and values through the block table, which costs some speed
 per step.
 
 ### Prefix caching
 
-Many requests begin with the same tokens: a system prompt, few-shot examples, a shared document, or the earlier turns
-of a conversation. Because the cache entry at position $j$ depends only on $x_1, \dots, x_j$, two requests with the same
-first $p$ tokens have identical cache entries for positions $1$ to $p$. A server can keep the cache after a request
-ends and reuse it for any later request with a matching prefix, skipping that part of prefill. SGLang's RadixAttention
-indexes cached prefixes in a radix tree over token sequences and evicts the least recently used entries
-<Cite id="zheng2024" />. Reuse requires an exact token match from the first position: the same text tokenised
+Many requests begin with the same tokens: a system prompt, few-shot examples, a shared document, or the earlier turns of
+a conversation. Because the cache entry at position $j$ depends only on $x_1, \dots, x_j$, two requests with the same
+first $p$ tokens have identical cache entries for positions $1$ to $p$. A server can keep the cache after a request ends
+and reuse it for any later request with a matching prefix, skipping that part of prefill; paged storage makes this a
+matter of keeping blocks and sharing them by reference (see <NoteLink to="paged-attention">paged attention</NoteLink>).
+SGLang's RadixAttention indexes cached prefixes in a radix tree over token sequences and evicts the least recently used
+entries <Cite id="zheng2024" />. Reuse requires an exact token match from the first position: the same text tokenised
 differently, or a change early in the prompt, invalidates everything after it.
 
 ### Quantised caches

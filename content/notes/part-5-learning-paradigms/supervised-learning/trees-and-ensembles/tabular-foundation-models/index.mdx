@@ -2,25 +2,168 @@
 title: 'Tabular foundation models'
 kind: concept
 summary: 'A tabular foundation model such as TabPFN is a transformer pretrained on millions of synthetic tables to predict test labels from a training set given in its context. On small datasets it classifies in one forward pass, with no tuning, about as well as tuned gradient boosting.'
-tags: [deep-learning, tabular-data, ensembles]
-aliases: ['TabPFN', 'prior-data fitted network']
+tags: [deep-learning, tabular-data, ensembles, worked-example]
+aliases: ['TabPFN', 'prior-data fitted network', 'PFN']
 requires: [gradient-boosting, transformer]
-related: [in-context-learning, tabular-data, tabular-benchmark-datasets]
-references: []
-status: stub
-updated: 2026-10-17
+related: [in-context-learning, tabular-data, tabular-benchmark-datasets, amortised-inference, bayesian-inference, gaussian-process, meta-learning, xgboost-lightgbm-catboost]
+references: [muller2022pfn, hollmann2023tabpfn, hollmann2025tabpfn, grinsztajn2022, priorlabstabpfn]
+status: draft
+updated: 2026-12-05
 ---
 
+import { PosteriorPredictive } from './PosteriorPredictive'
+
 <Definition>
-To be written.
+A **tabular foundation model** is a neural network, pretrained once, that takes a whole labelled training table and a
+set of unlabelled test rows as its input and returns predictions for the test rows, with no gradient steps on the new
+data. **TabPFN** is the main example: a <NoteLink to="transformer">transformer</NoteLink> trained as a **prior-data
+fitted network** (PFN) on millions of synthetic datasets drawn from a prior over data-generating processes. Its training
+objective makes its output approximate the **<NoteLink to="bayesian-inference">posterior predictive
+distribution</NoteLink>** $p(y \mid \xvec, \Dcal)$ of a test label given the training set $\Dcal$ under that prior
+<Cite id="muller2022pfn" /> <Cite id="hollmann2025tabpfn" />.
 </Definition>
 
 ## Intuition
 
+A learning algorithm maps a training set to a predictor. <NoteLink to="gradient-boosting">Gradient boosting</NoteLink>
+does it by growing trees, a <NoteLink to="gaussian-process">Gaussian process</NoteLink> by conditioning a prior, and
+both need choices, such as depth, <Gloss name="learning-rate">learning rate</Gloss> or kernel, that are tuned per
+dataset. A tabular foundation model learns the map itself. It is shown many small prediction tasks, each a table with
+some labels hidden, and trained to fill in the hidden labels from the visible rows. After training it is applied to a
+real table in the same way: the training rows go in as context, as a prompt does in
+<NoteLink to="in-context-learning">in-context learning</NoteLink>, and the test rows' predictions come out of one
+forward pass.
+
+Where the training tasks come from decides what the network learns. TabPFN never sees a real dataset in pretraining.
+Its tasks are sampled from a **prior**: a random generator of tables, which in TabPFN draws a random causal graph,
+pushes noise through random functions along its edges, and reads features and a target off its nodes
+<Cite id="hollmann2025tabpfn" />. A network that predicts hidden labels well on average over such tasks has learnt to
+do Bayesian prediction under that prior. On a real table it behaves as a Bayesian model whose prior is the generator,
+with inference amortised over all datasets at once (see <NoteLink to="amortised-inference">amortised
+inference</NoteLink>).
+
+The family's case rests on small data. On tables of up to a few thousand rows, tuned boosted trees are the usual
+baseline (<NoteLink to="xgboost-lightgbm-catboost">XGBoost, LightGBM and CatBoost</NoteLink>) and deep networks trained
+per dataset rarely beat them <Cite id="grinsztajn2022" />. TabPFN replaces the tuning loop, often hours of search, with
+a forward pass of seconds.
+
 ## Details
+
+### The training objective
+
+Let $p(\Dcal)$ be the prior over datasets: draw a data-generating process, then draw rows from it. Each training step
+of a PFN samples a dataset, splits it into a context $\Dcal = \set{(\xvec_i, y_i)}_{i=1}^n$ and held-out rows, and
+penalises the network's predictive distribution $q_{\phivec}(y \mid \xvec, \Dcal)$ with weights $\phivec$ by its log
+loss on a held-out row $(\xvec, y)$:
+
+$$
+\ell(\phivec) = \expect_{(\Dcal, \xvec, y) \sim p}\brack{-\log q_{\phivec}(y \mid \xvec, \Dcal)}.
+$$
+
+This is ordinary <NoteLink to="supervised-learning">supervised learning</NoteLink> with the dataset as part of the input
+<Cite id="muller2022pfn" />.
+
+Its minimiser is the posterior predictive distribution. Fix a context $\Dcal$ and a query $\xvec$, and write
+$p(y \mid \xvec, \Dcal)$ for the true posterior predictive under the prior: the distribution of the held-out label given
+everything the network sees. The expected loss at that input is a cross-entropy, which splits as
+
+$$
+\expect_{y \sim p(\cdot \mid \xvec, \Dcal)}\brack{-\log q(y)} = \entropy\paren{p(\cdot \mid \xvec, \Dcal)} + \KL\paren{p(\cdot \mid \xvec, \Dcal) \,\|\, q}.
+$$
+
+The entropy does not depend on $q$, and the <Gloss name="kl">Kullback-Leibler divergence</Gloss> is non-negative and
+zero only at $q = p(\cdot \mid \xvec, \Dcal)$. Averaging over contexts and queries, $\ell(\phivec)$ equals a constant
+plus the expected divergence from the posterior predictive, so a network that drives $\ell$ to its minimum outputs the
+posterior predictive for every context the prior produces <Cite id="muller2022pfn" />. The network never computes a
+likelihood or a posterior over parameters; it only has to produce their consequence for the held-out label.
+
+For classification the output is a softmax over classes. For regression, PFNs output a histogram over a fixed grid of
+bins of the target, a discretised density trained with the same log loss <Cite id="muller2022pfn" />.
+
+### The architecture
+
+The PFN of Müller et al. embeds each row, features and label, as one token, and each test row, features only, as
+another. Attention is masked so that training tokens attend to each other and test tokens attend only to training
+tokens. Without <NoteLink to="positional-encoding">positional encodings</NoteLink> the output does not depend on the
+order of the training rows, as the posterior predictive of exchangeable rows should not <Cite id="muller2022pfn" />. The
+first TabPFN uses this layout for classification <Cite id="hollmann2023tabpfn" />.
+
+The 2025 TabPFN gives every cell of the table its own representation. Each layer applies attention across the features
+of each row, then attention across the rows of each feature, then an <Gloss name="mlp" />. The model is invariant to the
+order of both rows and features. Its compute grows quadratically with the number of rows and with the number of
+features, and its memory linearly with the number of cells. Keys and values of the training rows can be cached, so
+fitting is storing the context and prediction is one pass for any number of test rows <Cite id="hollmann2025tabpfn" />.
+
+### The prior
+
+The prior is the model. The first TabPFN mixed Bayesian neural networks and <Gloss name="scm">structural causal
+models</Gloss> <Cite id="hollmann2023tabpfn" />. The 2025 version samples high-level hyperparameters, builds a
+structural causal model as a computational graph, propagates random noise through it, reads the features and the target
+off chosen nodes, and post-processes them into numeric, categorical and missing values. It was trained on more than 100
+million synthetic tasks <Cite id="hollmann2025tabpfn" />. What the prior makes likely, such as smooth functions, few
+relevant features or interactions of a particular kind, is what the trained network assumes about a real table.
+
+### Reported performance
+
+The first TabPFN handled up to 1000 training rows, 100 numerical features without missing values and 10 classes. On 18
+such datasets from OpenML-CC18 it outperformed boosted trees and matched <Gloss name="automl" /> systems, with up to 230
+times less time on a <Gloss name="cpu" /> <Cite id="hollmann2023tabpfn" />. The 2025 version supports regression,
+categorical features and missing values, and targets datasets of up to 10,000 rows and 500 features. On its benchmarks,
+TabPFN in 2.8 seconds outperformed an ensemble of the strongest baselines tuned for 4 hours in classification
+<Cite id="hollmann2025tabpfn" />. Later releases of the TabPFN family list larger supported tables
+<Cite id="priorlabstabpfn" />.
+
+<PosteriorPredictive />
 
 ## Worked example
 
+**A prior with no features.** Let each synthetic dataset be a sequence of binary labels with an unknown rate $\theta$,
+drawn uniformly on $[0, 1]$, and labels independent Bernoulli($\theta$). A PFN trained on this prior sees $n$ labels as
+context and predicts the next. The posterior of $\theta$ after $k$ ones in $n$ labels is Beta($k + 1$, $n - k + 1$), and
+the posterior predictive probability of a one is its mean,
+
+$$
+p(y = 1 \mid \Dcal) = \frac{k + 1}{n + 2},
+$$
+
+Laplace's rule of succession. With the context $(1, 1, 0)$, $k = 2$ and $n = 3$, so the trained network should output
+$3/5 = 0.6$. Its expected loss at that context is the entropy of Bernoulli(0.6),
+$-(0.6\log 0.6 + 0.4\log 0.4) = 0.673$ nats. A network that instead output the context frequency $2/3$, the
+maximum-likelihood estimate, would score $-(0.6\log\tfrac{2}{3} + 0.4\log\tfrac{1}{3}) = 0.683$ nats, worse by the
+divergence $0.0094$ nats. Training on many such sequences pushes the output to $0.6$, not $2/3$. With an empty context
+the network outputs $0.5$, the prior mean.
+
+**A Gaussian-process prior.** Let the prior draw functions from a Gaussian process with kernel
+$k(x, x') = \exp\paren{-(x - x')^2/2}$ and add noise of variance $0.01$. The context is one point,
+$(x, y) = (0, 1)$. The posterior predictive at $x = 1$ is normal with mean
+$k(1, 0)\,(k(0, 0) + 0.01)^{-1} \cdot 1 = 0.6065/1.01 = 0.600$ and variance
+$k(1, 1) - k(1, 0)^2/(1.01) + 0.01 = 1 - 0.3679/1.01 + 0.01 = 0.646$, a standard deviation of $0.804$. A PFN trained on
+this prior outputs approximately $\Ncal(0.600, 0.804^2)$ for this context; Müller et al. report that PFNs trained on
+Gaussian-process priors closely match the exact posterior <Cite id="muller2022pfn" />. The figure shows the same
+computation for six context points.
+
 ## Assumptions
 
+- **The prior covers the data.** The network approximates Bayesian prediction under its training prior. A real table
+  whose structure the prior makes unlikely, such as a target that depends on a precise arithmetic combination of
+  features, or extrapolation far outside the inputs, gets the prior's guess.
+- **Exchangeable rows.** The architecture ignores row order. <NoteLink to="time-series">Time series</NoteLink>, grouped
+  rows and rows with leakage between them need the same care as with any <Gloss name="iid" /> learner.
+- **Sizes within training range.** The network was trained on tables up to a maximum number of rows, features and
+  classes. Larger tables need subsampling, ensembling over feature subsets or a later model; performance outside the
+  trained range is not guaranteed.
+
 ## Pitfalls
+
+- **Cost at prediction time.** A tree ensemble predicts in microseconds per row. A tabular foundation model processes
+  the whole training set with every batch of test rows, unless the training rows' keys and values are cached, and needs
+  a <Gloss name="gpu" /> for the larger tables.
+- **Large data.** The advantage is reported for small and medium tables. With hundreds of thousands of rows, tuned
+  boosted trees remain the strong default and cost far less to run.
+- **No per-dataset model to inspect.** The predictor is the network plus the context. Feature importances and
+  explanations must come from model-agnostic tools, such as permutation importance or
+  Shapley values computed through the network.
+- **Benchmark claims.** Comparisons depend on the datasets, the baselines' tuning budget and the metric. A small-data
+  advantage averaged over a benchmark can hide datasets where boosted trees win clearly.
+- **Licence of the weights.** The TabPFN code is open, and the licences of the weights differ between releases; check
+  them before commercial use <Cite id="priorlabstabpfn" />.

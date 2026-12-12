@@ -1,17 +1,9 @@
-import { useMemo } from 'react'
-import {
-  Figure,
-  float,
-  formatNumber,
-  Handle,
-  Plot,
-  Readout,
-  seriesLayers,
-  type SeriesSpec,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
-import { linspace, toFlat } from 'aifn-compute/foundation/tensor'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { DraggableLine, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { formatNumber, type Tokens } from 'omai-render/theme'
+import { linspace, toFlat } from 'omai-engine/tensor'
 
 // Rubin's (1981) eight schools: estimated coaching effects y_j and their standard errors σ_j, in SAT points.
 const Y = [28, 8, -3, 7, -1, 1, 18, 12]
@@ -34,6 +26,11 @@ function atTau(tau: number) {
   return { mu, shrink, theta, logPost }
 }
 
+/** The site palette's colour of categorical slot k, from the theme tokens. */
+const slotColour = (t: Tokens, k: number): string =>
+  [t.tab0, t.tab1, t.tab2, t.tab3, t.tab4, t.tab5, t.tab6, t.tab7][k] ?? t.fg
+const snap = (v: number) => Math.round(v / 0.5) * 0.5
+
 const PATHS = TAUS.map(atTau)
 const LOG_MAX = Math.max(...PATHS.map((p) => p.logPost))
 
@@ -42,46 +39,70 @@ const LOG_MAX = Math.max(...PATHS.map((p) => p.logPost))
  * varies. At τ = 0 every school gets the pooled mean; as τ grows each estimate returns to its own y_j.
  */
 export function Shrinkage() {
-  const state = useFigureState({
-    tau: float(8, { min: 0, max: TAU_MAX, step: 0.5, label: 'between-school sd τ' }),
-  })
+  const tk = useTokens()
+  const { values: state, set } = useParams({ tau: 8 })
   const now = useMemo(() => atTau(state.tau), [state.tau])
 
-  const series = useMemo<SeriesSpec[]>(
+  const curves = useMemo(
     () => [
       ...NAMES.map((name, j) => ({
         name: `school ${name}`,
-        type: 'line' as const,
         x: TAUS,
         y: PATHS.map((p) => p.theta[j]),
-        slot: j,
+        colour: slotColour(tk, j),
       })),
-      { name: 'grand mean μ̂(τ)', type: 'line', x: TAUS, y: PATHS.map((p) => p.mu), emphasis: true, dashed: true },
+      { name: 'grand mean μ̂(τ)', x: TAUS, y: PATHS.map((p) => p.mu), colour: tk.fg, dash: 'dashed' as const },
     ],
-    [],
+    [tk],
   )
-
-  const xAxis = useAxis({ label: 'between-school standard deviation τ', range: [0, TAU_MAX] })
-  const yAxis = useAxis({ label: 'E[θ_j | τ, y]', range: [-5, 30] })
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian([lines(curves)], {
+        figure: fig,
+        x: { label: 'between-school standard deviation τ', limits: [0, TAU_MAX] },
+        y: { label: 'E[θ_j | τ, y]', limits: [-5, 30] },
+      }),
+    [curves],
+  )
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Partial pooling in the eight schools"
-      state={state}
-      caption="Each line is one school's conditional posterior mean effect as a function of the between-school standard deviation τ. At τ = 0 the model pools completely and every school gets the precision-weighted mean 7.7. As τ grows the shrinkage factor B_j = σ_j²/(σ_j² + τ²) falls and each estimate returns to the school's own result. Schools with large standard errors (A, C, H) are pulled hardest. Drag the τ line or use the slider."
-
-      readouts={
-        <>
-          <Readout label="grand mean μ̂(τ)" value={formatNumber(now.mu)} />
-          <Readout label="school A: y = 28 →" value={formatNumber(now.theta[0])} />
-          <Readout label="shrinkage B_A" value={formatNumber(now.shrink[0])} />
-          <Readout label="p(τ | y) relative to its maximum" value={formatNumber(Math.exp(now.logPost - LOG_MAX))} />
-        </>
+      caption="Each line is one school's conditional posterior mean effect as a function of the between-school standard deviation τ. At τ = 0 the model pools completely and every school gets the precision-weighted mean 7.7. As τ grows the shrinkage factor B_j = σ_j²/(σ_j² + τ²) falls and each estimate returns to the school's own result. Schools with large standard errors (A, C, H) are pulled hardest. Drag the τ line or use the field."
+      controls={
+        <NumberField
+          label="between-school sd τ"
+          value={state.tau}
+          onChange={(v) => set({ tau: v })}
+          min={0}
+          max={TAU_MAX}
+          step={0.5}
+        />
       }
+      readouts={[
+        { label: 'grand mean μ̂(τ)', value: formatNumber(now.mu) },
+        { label: 'school A: y = 28 →', value: formatNumber(now.theta[0]) },
+        { label: 'shrinkage B_A', value: formatNumber(now.shrink[0]) },
+        { label: 'p(τ | y) relative to its maximum', value: formatNumber(Math.exp(now.logPost - LOG_MAX)) },
+      ]}
     >
-      <Plot x={xAxis} y={yAxis} height={320}>
-        {seriesLayers(series)}
-        <Handle {...state.handle('tau', { label: 'τ' })} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart
+        aspect={720 / 320}
+        narrowAspect={1.4}
+        build={build}
+        overlay={
+          <DraggableLine
+            axis="x"
+            value={state.tau}
+            onChange={(v) => set({ tau: snap(v) })}
+            min={0}
+            max={TAU_MAX}
+            step={0.5}
+            label="τ"
+          />
+        }
+      />
+    </FigureFrame>
   )
 }

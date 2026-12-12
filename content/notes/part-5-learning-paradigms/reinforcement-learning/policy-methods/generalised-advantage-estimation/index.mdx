@@ -5,22 +5,145 @@ summary: 'GAE estimates the advantage as $\hat A_t = \sum_{l \ge 0} (\gamma\lamb
 tags: [reinforcement-learning, policy-methods, variance-reduction, worked-example]
 aliases: ['GAE', 'generalized advantage estimation', 'λ-advantage']
 requires: [actor-critic, eligibility-traces]
-related: [proximal-policy-optimisation, n-step-bootstrapping]
-references: []
-status: stub
-updated: 2026-10-17
+partOf: [reinforcement-learning]
+related: [proximal-policy-optimisation, trust-region-policy-optimisation, n-step-bootstrapping, policy-gradient-theorem]
+references: [schulman2016, sutton2018, mnih2016]
+status: draft
+updated: 2026-12-05
 ---
 
+import { GaeBiasVariance } from './GaeBiasVariance'
+
 <Definition>
-To be written.
+Given a trajectory of states $s_t$, actions $a_t$ and rewards $r_t$ (the reward received after taking $a_t$), a value
+estimate $V$ and a discount $\gamma \in [0, 1]$, the **temporal-difference error** at step $t$ is
+$\delta_t = r_t + \gamma V(s_{t+1}) - V(s_t)$. **Generalised advantage estimation** (<Gloss name="gae" />) estimates the
+advantage of $a_t$ in $s_t$ by the exponentially weighted sum
+
+$$
+\hat A_t^{\text{GAE}(\gamma, \lambda)} = \sum_{l \ge 0}(\gamma\lambda)^l\,\delta_{t+l},
+$$
+
+with $\lambda \in [0, 1]$, the sum stopping at the end of the episode <Cite id="schulman2016" />. $\lambda = 0$ gives
+the one-step estimate $\delta_t$; $\lambda = 1$ gives the <NoteLink to="markov-decision-process">discounted
+return</NoteLink> minus $V(s_t)$.
 </Definition>
 
 ## Intuition
 
+A policy-gradient method weights the score $\nabla\log\pi(a_t \mid s_t)$ of each action by an estimate of how much
+better the action was than the policy's average, its **advantage** $A(s_t, a_t) = q(s_t, a_t) - v(s_t)$. The
+<NoteLink to="actor-critic">actor-critic</NoteLink> family estimates it from a learned
+<Gloss name="value-function">value function</Gloss> $V$, the critic. There are two extreme estimates, and they fail in
+opposite ways.
+
+The **Monte Carlo estimate** $\sum_{l \ge 0}\gamma^l r_{t+l} - V(s_t)$ uses every reward to the end of the episode. It
+is unbiased for the gradient whatever the critic, because $V(s_t)$ depends only on the state and acts as a baseline. Its
+variance is that of the whole remaining episode, every later action and transition adding noise.
+
+The **one-step estimate** $\delta_t = r_t + \gamma V(s_{t+1}) - V(s_t)$ uses one reward and then trusts the critic. Its
+variance comes from one action and one transition. It is biased whenever $V(s_{t+1})$ is wrong, and early in training
+the critic is always wrong.
+
+Between them lie the $k$-step estimates, which use $k$ rewards and then the critic. GAE averages all of them with
+weights that decay geometrically in $k$, controlled by one number $\lambda$. It is the
+<NoteLink to="eligibility-traces">λ-return</NoteLink> of TD($\lambda$), applied to advantages
+instead of values <Cite id="sutton2018" />.
+
 ## Details
+
+**The $k$-step estimates telescope.** The $k$-step advantage estimate is
+
+$$
+\begin{aligned}
+\hat A_t^{(k)} &= \sum_{l = 0}^{k - 1}\gamma^l r_{t+l} + \gamma^k V(s_{t+k}) - V(s_t) \\
+&= \sum_{l = 0}^{k - 1}\gamma^l\delta_{t+l},
+\end{aligned}
+$$
+
+because the intermediate values cancel in pairs: the $+\gamma^{l+1}V(s_{t+l+1})$ of $\delta_{t+l}$, weighted by
+$\gamma^l$, meets the $-\gamma^{l+1}V(s_{t+l+1})$ of $\gamma^{l+1}\delta_{t+l+1}$. A $k$-step estimate is a discounted
+sum of $k$ TD errors.
+
+**GAE is their geometric average.** Weight $\hat A_t^{(k)}$ by $(1 - \lambda)\lambda^{k - 1}$ for $k = 1, 2, \dots$; the
+weights sum to 1. Collecting the coefficient of each $\delta_{t+l}$, which appears in every $\hat A_t^{(k)}$ with
+$k > l$, gives $\gamma^l(1 - \lambda)\sum_{k > l}\lambda^{k - 1} = (\gamma\lambda)^l$. This is the definition. In an
+episode that ends, the weight of every $k$ past the end falls on the full Monte Carlo estimate.
+
+**Computation.** Working backwards from the end of a rollout of length $T$,
+
+$$
+\hat A_t = \delta_t + \gamma\lambda\,(1 - d_t)\,\hat A_{t+1},
+$$
+
+where $d_t = 1$ if the episode ended at step $t$ and 0 otherwise, and $\hat A_T = 0$. One pass over the rollout costs
+$O(T)$. If the rollout stops before the episode ends, $\delta_{T-1}$ bootstraps from $V(s_T)$, so the estimate needs no
+rewards beyond the rollout. The critic's regression targets are usually $\hat A_t + V(s_t)$, the λ-return.
+
+**Bias.** If $V = v_\pi$ exactly, then $\expect[\delta_t \mid s_t, a_t] = A(s_t, a_t)$, and every $\hat A_t^{(k)}$ is
+unbiased, so GAE is unbiased for every $\lambda$. With an inaccurate critic, every $\lambda < 1$ is biased, by an amount
+that shrinks as $\lambda \to 1$. The error of $V(s_t)$ itself does not bias the policy gradient, because it is a
+baseline: only the errors in $V(s_{t+1}), V(s_{t+2}), \dots$ that the estimate bootstraps from do, weighted by
+$\gamma\lambda$ per step.
+
+**Two discounts.** $\gamma$ and $\lambda$ play different roles. $\gamma < 1$ shortens the horizon of the objective
+itself: it biases the gradient relative to the undiscounted return whatever the critic. $\lambda$ trades bias for
+variance only through the critic's errors. Schulman et al. found the best $\lambda$ well below the best $\gamma$, with
+$\gamma$ in $[0.96, 0.99]$ and $\lambda$ in $[0.92, 0.99]$ on cart-pole <Cite id="schulman2016" />. $\lambda = 0.95$ is
+the usual default in <NoteLink to="proximal-policy-optimisation">PPO</NoteLink>, and the $n$-step advantage of A3C is
+the special case of a fixed $k$ <Cite id="mnih2016" />.
+
+<GaeBiasVariance />
+
+In the figure the critic is the true value plus a fixed error per cell. With an exact critic the bias is zero for every
+$\lambda$ and the variance grows with $\lambda$, so $\lambda = 0$ is best. With 300 episodes and seed 1, a critic error
+of standard deviation $0.2$ moves the best $\lambda$ to about $0.15$, $0.4$ to about $0.3$, and $0.8$ to about $0.5$.
+The worse the critic, the more weight the best estimate puts on real rewards.
 
 ## Worked example
 
+An episode has three steps with rewards $r = (0, 0, 1)$ and ends after the third. The critic gives
+$V(s_0, s_1, s_2) = (0.5, 0.6, 0.8)$, and the terminal state has value 0. Take $\gamma = 0.9$.
+
+**Step 1: TD errors.**
+
+- $\delta_0 = 0 + 0.9 \cdot 0.6 - 0.5 = 0.04$.
+- $\delta_1 = 0 + 0.9 \cdot 0.8 - 0.6 = 0.12$.
+- $\delta_2 = 1 + 0.9 \cdot 0 - 0.8 = 0.2$.
+
+**Step 2: $\lambda = 0$.** The estimates are the TD errors, $\hat A = (0.04, 0.12, 0.2)$.
+
+**Step 3: $\lambda = 1$.** The recursion with $\gamma\lambda = 0.9$ gives $\hat A_2 = 0.2$,
+$\hat A_1 = 0.12 + 0.9 \cdot 0.2 = 0.3$ and $\hat A_0 = 0.04 + 0.9 \cdot 0.3 = 0.31$. These equal the discounted returns
+minus the values: $0.81 - 0.5 = 0.31$, $0.9 - 0.6 = 0.3$ and $1 - 0.8 = 0.2$.
+
+**Step 4: $\lambda = 0.5$.** Now $\gamma\lambda = 0.45$: $\hat A_2 = 0.2$, $\hat A_1 = 0.12 + 0.45 \cdot 0.2 = 0.21$ and
+$\hat A_0 = 0.04 + 0.45 \cdot 0.21 = 0.1345$.
+
+**Step 5: the average of $k$-step estimates.** At $t = 0$ the $k$-step estimates are $\hat A_0^{(1)} = 0.04$,
+$\hat A_0^{(2)} = 0.04 + 0.9 \cdot 0.12 = 0.148$ and, from $k = 3$ on, the Monte Carlo value $0.31$. With
+$\lambda = 0.5$ the weights are $0.5$, $0.25$ and the remaining $0.25$, and
+$0.5 \cdot 0.04 + 0.25 \cdot 0.148 + 0.25 \cdot 0.31 = 0.1345$, as the recursion gave.
+
+The critic undervalues the early states, so the one-step estimates are small. Raising $\lambda$ lets the final reward
+reach the first step, at the price of carrying the noise of every later step.
+
 ## Assumptions
 
+- **A critic for the current policy.** The TD errors use $V$ as an estimate of $v_\pi$. A critic fitted to an older
+  policy biases every $\lambda < 1$.
+- **A Markov state.** Bootstrapping from $V(s_{t+1})$ assumes the state summarises the past.
+- **The discounted objective.** GAE with $\gamma < 1$ estimates the advantage of the discounted problem, a biased guide
+  for an undiscounted objective whatever $\lambda$ is.
+
 ## Pitfalls
+
+- **Treating a time limit as termination.** An episode cut off by a time limit has not reached a terminal state. Setting
+  $d_t = 1$ there drops the bootstrap $V(s_{t+1})$, so the last steps look worse than they are. Bootstrap from the value
+  of the cut-off state instead.
+- **Mixing up $\gamma$ and $\lambda$.** Lowering $\gamma$ changes the objective; lowering $\lambda$ changes only the
+  estimator. A short effective horizon $1/(1 - \gamma\lambda)$ can come from either.
+- **Values from the updated critic.** The advantages of a batch must use the critic's values from before the batch's
+  updates. Recomputing them mid-update mixes estimates from different critics.
+- **Normalisation hides scale.** PPO implementations standardise the advantages of each minibatch. This rescales the
+  gradient but does not remove the bias of a poor critic.

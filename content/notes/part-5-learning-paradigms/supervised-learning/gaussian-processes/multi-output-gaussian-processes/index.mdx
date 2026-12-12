@@ -2,25 +2,157 @@
 title: 'Multi-output Gaussian processes'
 kind: concept
 summary: 'A multi-output Gaussian process models several related functions with one joint covariance. The intrinsic coregionalisation model multiplies an input kernel by an output covariance matrix $\Bmat$; the linear model of coregionalisation sums several such terms.'
-tags: [gaussian-process, kernels, regression]
-aliases: ['coregionalisation', 'linear model of coregionalisation', 'intrinsic coregionalisation model', 'cokriging']
+tags: [gaussian-process, kernels, regression, multi-task, worked-example]
+aliases: ['coregionalisation', 'linear model of coregionalisation', 'intrinsic coregionalisation model', 'cokriging', 'multi-task Gaussian process', 'ICM', 'LMC']
 requires: [gaussian-process, covariance-functions]
-related: [multioutput-regression, multi-task-learning]
-references: []
-status: stub
-updated: 2026-10-17
+related: [multioutput-regression, multi-task-learning, gaussian-process-hyperparameter-learning, hierarchical-gaussian-process, sparse-gaussian-processes]
+references: [alvarez2012, bonilla2008, teh2005, rasmussen2006]
+status: draft
+updated: 2026-12-11
 ---
 
+import { Coregionalisation } from './Coregionalisation'
+
 <Definition>
-To be written.
+A multi-output Gaussian process models $P$ functions $f_1, \dots, f_P$ on a common input space as one Gaussian process
+over pairs $(\xvec, p)$ of an input and an output index. Its covariance function
+$k((\xvec, p), (\xvec', p')) = \cov[f_p(\xvec), f_{p'}(\xvec')]$ sets how each output varies and how the outputs covary
+<Cite id="alvarez2012" />. The intrinsic coregionalisation model (ICM) takes
+$k((\xvec, p), (\xvec', p')) = B_{pp'}\,k(\xvec, \xvec')$ for a <Gloss name="positive-semi-definite">positive
+semi-definite</Gloss> $P \times P$ output covariance matrix $\Bmat$. The linear model of coregionalisation (LMC) sums
+$Q$ such terms with different input kernels.
 </Definition>
 
 ## Intuition
 
+Related quantities are often measured together but not everywhere: the concentrations of several metals in soil
+samples, the temperature at neighbouring weather stations, the expression of genes in one pathway, the sales of related
+products. Fitting a separate <NoteLink to="gaussian-process">Gaussian process</NoteLink> to each output ignores what the
+other outputs say. Where one output has a gap, its independent fit reverts to the prior mean, even when a correlated
+output was observed densely there.
+
+A multi-output GP shares statistical strength through the covariance. If $f_1$ and $f_2$ are positively correlated
+at the same input, an observation of $f_1$ at $\xvec$ moves the prediction of $f_2$ at $\xvec$, and at nearby inputs.
+The prediction formulas are the ordinary GP formulas; only the Gram matrix changes, to include covariances between
+outputs. In geostatistics the same predictor is called cokriging.
+
+<Coregionalisation />
+
 ## Details
+
+### One Gaussian process over outputs
+
+Stack the observations of all outputs into one vector $\yvec$ of length $N = \sum_p N_p$, where output $p$ is observed
+at $N_p$ inputs. Each entry has an input $\xvec_i$ and an output label $p_i$. The joint prior is
+$\yvec \sim \Gauss(\zeros, \Kmat + \Sigmamat)$ with $K_{ij} = k((\xvec_i, p_i), (\xvec_j, p_j))$ and $\Sigmamat$ the
+diagonal of per-output noise variances $\sigma_{p_i}^2$. Prediction for output $p$ at $\xvec_*$ uses the
+cross-covariance vector $\kvec_*$ with entries $k((\xvec_*, p), (\xvec_i, p_i))$:
+
+$$
+\expect[f_p(\xvec_*) \mid \yvec] = \kvec_*\transpose(\Kmat + \Sigmamat)^{-1}\yvec, \qquad
+\var[f_p(\xvec_*) \mid \yvec] = k((\xvec_*, p), (\xvec_*, p)) - \kvec_*\transpose(\Kmat + \Sigmamat)^{-1}\kvec_*.
+$$
+
+The only requirement on $k$ is that every Gram matrix over pairs is positive semi-definite. The rest of this section
+builds such kernels.
+
+### The intrinsic coregionalisation model
+
+The simplest construction draws one latent function $u \sim \GP(0, k)$ and scales it per output, plus independent parts.
+Let $\Bmat = \Wmat\Wmat\transpose + \diag(\kappavec)$, with $\Wmat \in \reals^{P \times R}$ and $\kappavec \ge 0$. The
+ICM kernel is
+
+$$
+k((\xvec, p), (\xvec', p')) = B_{pp'}\,k(\xvec, \xvec').
+$$
+
+Over inputs where every output is observed, the Gram matrix is the Kronecker product $\Bmat \otimes \Kmat$, which is
+positive semi-definite because both factors are. The model says that all outputs share the same smoothness and
+length-scale, set by $k$, and differ only in their variances $B_{pp}$ and correlations
+$B_{pp'}/\sqrt{B_{pp}B_{p'p'}}$. Multi-task GP prediction learns $\Bmat$ as a free-form task covariance in exactly this
+way <Cite id="bonilla2008" />. The rank $R$ of $\Wmat\Wmat\transpose$ is the number of shared latent functions;
+$\kappavec$ gives each output an independent component of its own.
+
+The structure has a computational payoff. When all $P$ outputs are observed at the same $n$ inputs with equal noise
+$\sigma^2$, the matrix $\Bmat \otimes \Kmat + \sigma^2\eye$ is diagonalised by the eigendecompositions of $\Bmat$ and
+$\Kmat$, at a cost of $O(P^3 + n^3)$ instead of $O(P^3 n^3)$. The same case has a limitation: with noise-free
+observations of every output at the same inputs, the ICM predictive mean of each output depends only on that output's
+own data, so there is no transfer <Cite id="bonilla2008" />. Transfer comes from outputs observed at different inputs,
+as in the figure, where output 1 is observed inside output 2's gap.
+
+### The linear model of coregionalisation
+
+Outputs often mix components of different smoothness: a slow trend shared by every output and a fast fluctuation shared
+by some. The LMC sums $Q$ ICM terms, each with its own input kernel:
+
+$$
+k((\xvec, p), (\xvec', p')) = \sum_{q=1}^{Q} B^{(q)}_{pp'}\,k_q(\xvec, \xvec').
+$$
+
+Each term corresponds to $R_q$ latent functions drawn from $\GP(0, k_q)$, and each output is a linear combination of all
+the latent functions. The semiparametric latent factor
+model is the case where every $\Bmat^{(q)}$ has rank one, $f_p = \sum_q w_{pq} u_q$ with independent latent
+processes $u_q$ <Cite id="teh2005" />. The LMC is the standard family: most multi-output kernels in current libraries
+are LMC kernels, often with $Q$ between 1 and 5.
+
+### Beyond linear mixing
+
+The LMC mixes latent functions at the same input, so it cannot express an output that is a shifted or smoothed copy
+of another. Process convolutions build each output as a latent process convolved with its own smoothing kernel,
+$f_p(\xvec) = \int G_p(\xvec - \zvec)\,u(\zvec)\,d\zvec$, which allows delays and different smoothness per output
+<Cite id="alvarez2012" />. The output covariances then come from convolving the smoothing kernels with the latent
+covariance. In the figure, output 2 is output 1 shifted by 0.5, which an ICM can describe only through a correlation
+below one.
+
+### Learning $\Bmat$
+
+The entries of $\Wmat$, $\kappavec$, the input kernel's hyperparameters and the noise variances are fitted together by
+maximising the log marginal likelihood, as for any GP (see
+<NoteLink to="gaussian-process-hyperparameter-learning" />). The figure's lower panel shows the evidence as a function
+of one correlation $\rho$ with everything else held fixed. It rises from negative $\rho$, peaks below 1 because the
+outputs are not identical, and falls steeply as $\rho \to 1$, where the model insists that both outputs are the same
+function.
 
 ## Worked example
 
+Take two outputs with a squared exponential input kernel, $\ell = 1$ and unit variance, output covariance
+$\Bmat = \begin{bmatrix} 1 & 0.8 \\ 0.8 & 1 \end{bmatrix}$ and noise variance $0.1$. The observations are $y = 1$ for
+output 1 at $x = 0$ and $y = 0.2$ for output 2 at $x = 1$. The goal is $f_2(0.5)$.
+
+1. **Gram matrix.** The two observations are of different outputs one unit apart, so their covariance is
+   $B_{12}\,k(0, 1) = 0.8 \times e^{-1/2} = 0.485$. Adding the noise to the diagonal gives
+   $\Kmat + \Sigmamat = \begin{bmatrix} 1.1 & 0.485 \\ 0.485 & 1.1 \end{bmatrix}$ and
+   $\alphavec = (\Kmat + \Sigmamat)^{-1}\yvec = (1.029, -0.272)$.
+2. **Cross-covariances.** The test point $(0.5, \text{output } 2)$ has covariance
+   $B_{21}\,k(0, 0.5) = 0.8 \times 0.8825 = 0.706$ with the first observation and $B_{22}\,k(1, 0.5) = 0.8825$ with the
+   second.
+3. **Prediction.** The mean is $0.706 \times 1.029 + 0.8825 \times (-0.272) = 0.486$ and the variance is
+   $1 - \kvec_*\transpose(\Kmat + \Sigmamat)^{-1}\kvec_* = 0.179$.
+4. **Without coregionalisation.** With $\rho = 0$ only the output-2 observation counts: the mean is
+   $0.8825 \times 0.2/1.1 = 0.160$ and the variance $1 - 0.8825^2/1.1 = 0.292$.
+
+The observation of output 1 at $x = 0$ triples the predicted value of output 2 halfway between the observations and
+cuts its variance by 39%. The second weight of $\alphavec$ is negative: the output-2 observation is lower than the
+output-1 observation predicts, and the model corrects for it.
+
 ## Assumptions
 
+- **Shared input kernels.** In the ICM all outputs have the same smoothness and length-scale. The LMC relaxes this to
+  a few shared length-scales. Outputs with different and unrelated smoothness gain little from either.
+- **Instantaneous linear relations.** Coregionalisation correlates outputs at the same input. Delays, smoothing and
+  nonlinear relations between outputs need process convolutions or a nonlinear model.
+- **Stationary output correlation.** $\Bmat$ is the same everywhere in the input space. Outputs whose relation changes
+  across the inputs need input-dependent mixing weights.
+
 ## Pitfalls
+
+- **Expecting transfer from isotopic data.** When every output is observed at the same inputs, a multi-output GP
+  improves predictions mostly through the noise and the hyperparameters, not through the means. The benefit is largest
+  when outputs have gaps or different sampling.
+- **Overparameterised $\Bmat$.** A full-rank $\Bmat$ has $P(P + 1)/2$ free entries. With many outputs and little data,
+  use a low rank $R$ and a small $\kappavec$, or a prior on $\Bmat$.
+- **Cubic cost in all outputs.** Without structure, inference costs $O(N^3)$ in the total number of observations
+  $N = \sum_p N_p$. Kronecker structure, inducing points shared across outputs, or variational approximations are
+  needed for many outputs (see <NoteLink to="sparse-gaussian-processes" />).
+- **Unscaled outputs.** Outputs on different scales distort $\Bmat$ and the shared kernel. Standardise each output
+  before fitting.

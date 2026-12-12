@@ -2,27 +2,163 @@
 title: 'Natural policy gradient'
 kind: concept
 summary: 'The natural policy gradient preconditions the policy gradient by the inverse Fisher information matrix, $\Fmat^{-1}\nabla J$: the steepest ascent direction when step length is measured by the KL divergence between policies. It does not depend on how the policy is parameterised.'
-tags: [reinforcement-learning, policy-methods, optimisation]
-aliases: ['natural actor-critic', 'Fisher information matrix of a policy', 'Kakade''s natural policy gradient']
+tags: [reinforcement-learning, policy-methods, optimisation, worked-example]
+aliases: ['natural actor-critic', 'Fisher information matrix of a policy', 'Kakade''s natural policy gradient', 'NPG']
 requires: [policy-gradient-theorem, kullback-leibler-divergence]
-related: [trust-region-policy-optimisation, newtons-method]
-references: []
-status: stub
-updated: 2026-10-17
+partOf: [reinforcement-learning]
+related: [trust-region-policy-optimisation, trust-region-and-proximal-policy-optimisation, newtons-method]
+references: [kakade2001, amari1998, schulman2015, agarwal2021pg]
+status: draft
+updated: 2026-12-05
 ---
 
+import { NaturalGradientPaths } from './NaturalGradientPaths'
+
 <Definition>
-To be written.
+For a stochastic policy $\pi_{\thetavec}(a \mid s)$ with parameters $\thetavec \in \reals^n$ and expected return
+$J(\thetavec)$, the **Fisher information matrix of the policy** is
+
+$$
+\Fmat(\thetavec) = \expect_{s \sim \rho_{\thetavec},\, a \sim \pi_{\thetavec}(\cdot \mid s)}\brack{\nabla_{\thetavec}\log\pi_{\thetavec}(a \mid s)\,\nabla_{\thetavec}\log\pi_{\thetavec}(a \mid s)\transpose},
+$$
+
+an $n \times n$ <Gloss name="positive-semi-definite">positive semi-definite</Gloss> matrix, where $\rho_{\thetavec}$ is
+the policy's normalised discounted state distribution. The **natural policy gradient** is
+$\tilde\nabla J(\thetavec) = \Fmat(\thetavec)^{-1}\nabla_{\thetavec}J(\thetavec)$, and natural policy-gradient ascent
+updates $\thetavec \leftarrow \thetavec + \eta\,\Fmat^{-1}\nabla_{\thetavec}J$ with step size $\eta > 0$
+<Cite id="kakade2001" />.
 </Definition>
 
 ## Intuition
 
+The <NoteLink to="policy-gradient-theorem">policy gradient</NoteLink> $\nabla_{\thetavec}J$ is the steepest-ascent
+direction when the length of a step is the Euclidean length of the change in parameters. That length has no meaning for
+the policy. Near a uniform softmax policy, a change of 1 in a logit changes the action probabilities a lot. Near a
+deterministic policy, the same change barely moves them. The gradient inherits this distortion: it is large where the
+policy is sensitive and vanishes where the policy is nearly deterministic, even when the return could still rise a great
+deal.
+
+The natural gradient measures a step by how much it changes the policy's action distributions, through the
+<NoteLink to="kullback-leibler-divergence">KL divergence</NoteLink> between the old and new policies. It asks which
+small change in the policy raises the return most, and then finds the parameter change that produces it. Amari
+introduced the natural gradient for statistical models in general <Cite id="amari1998" />; Kakade applied it to policies
+<Cite id="kakade2001" />.
+
 ## The Fisher metric
+
+**KL divergence to second order.** For a small parameter change $\Delta$, expand the expected KL divergence between the
+policies at $\thetavec$ and $\thetavec + \Delta$:
+
+$$
+\expect_s\brack{\KL\paren{\pi_{\thetavec}(\cdot \mid s) \,\|\, \pi_{\thetavec + \Delta}(\cdot \mid s)}} = \frac12\Delta\transpose\Fmat(\thetavec)\Delta + O\paren{{\norm{\Delta}}^3}.
+$$
+
+The zeroth-order term vanishes because the divergence of a distribution from itself is zero. The first-order term
+vanishes because the expected score is zero:
+$\sum_a \pi_{\thetavec}(a \mid s)\nabla\log\pi_{\thetavec}(a \mid s) = \nabla\sum_a \pi_{\thetavec}(a \mid s) = \zeros$.
+At $\Delta = \zeros$, the Hessian of $-\log\pi_{\thetavec + \Delta}$ averaged over $a \sim \pi_{\thetavec}$ is the
+Fisher matrix, by the same identity applied to second derivatives. The Fisher matrix is therefore a local metric on
+policies: $\frac12\Delta\transpose\Fmat\Delta$ is the KL divergence a step $\Delta$ causes.
+
+**Steepest ascent in that metric.** Maximise the linear model of the return, $\nabla J\transpose\Delta$, over steps of
+fixed divergence $\frac12\Delta\transpose\Fmat\Delta = \epsilon$. The Lagrangian
+$\nabla J\transpose\Delta - \mu(\frac12\Delta\transpose\Fmat\Delta - \epsilon)$ has zero gradient at
+$\nabla J = \mu\Fmat\Delta$, so
+
+$$
+\Delta = \frac{1}{\mu}\Fmat^{-1}\nabla J.
+$$
+
+The natural gradient is the steepest-ascent direction in the Fisher metric. Fixing $\epsilon$ instead of $\eta$ gives
+the step $\sqrt{2\epsilon/(\nabla J\transpose\Fmat^{-1}\nabla J)}\,\Fmat^{-1}\nabla J$, which is the step of
+<NoteLink to="trust-region-policy-optimisation">trust region policy optimisation</NoteLink> <Cite id="schulman2015" />.
+
+**Compatible function approximation.** Kakade showed a second reading of the same vector. Fit the advantage
+$A_{\thetavec}(s, a)$ by a linear function of the score,
+$\wvec\transpose\nabla_{\thetavec}\log\pi_{\thetavec}(a \mid s)$, minimising the squared error under the policy's
+state-action distribution. The best weights are $\wvec^\star = \Fmat^{-1}\nabla J$ <Cite id="kakade2001" />. The normal
+equations of the fit have $\Fmat$ as their matrix and, by the policy-gradient theorem, $\nabla J$ (up to the normalising
+factor $1/(1 - \gamma)$) as their right-hand side. **Natural actor-critic** methods use this: they fit a critic with
+these compatible features and step the policy along its weights.
+
+**Tabular softmax policies.** For a softmax policy with one logit per state and action, the natural gradient step adds
+to each logit a multiple of the action's advantage. The update is
+$\pi_{\text{new}}(a \mid s) \propto \pi_{\text{old}}(a \mid s)\exp(\eta A(s, a)/(1 - \gamma))$, a soft version of
+<NoteLink to="policy-iteration">policy iteration</NoteLink>. With a large enough step size, its gap to the optimal
+return shrinks as $O(1/T)$ after $T$ updates, with no dependence on the number of states or actions
+<Cite id="agarwal2021pg" />.
 
 ## Invariance
 
+The natural gradient changes the policy in the same way however the policy is parameterised, to first order. Let
+$\thetavec = \phi(\psivec)$ be a smooth reparameterisation with an invertible Jacobian
+$\Jmat = \partial\thetavec/\partial\psivec$. The chain rule gives the gradient
+$\nabla_{\psivec}J = \Jmat\transpose\nabla_{\thetavec}J$ and the Fisher matrix
+$\Fmat_{\psivec} = \Jmat\transpose\Fmat_{\thetavec}\Jmat$, since each score transforms by $\Jmat\transpose$. The natural
+step in $\psivec$ is
+
+$$
+\Delta\psivec = \Fmat_{\psivec}^{-1}\nabla_{\psivec}J = \Jmat^{-1}\Fmat_{\thetavec}^{-1}\Jmat^{-\top}\Jmat\transpose\nabla_{\thetavec}J = \Jmat^{-1}\Fmat_{\thetavec}^{-1}\nabla_{\thetavec}J.
+$$
+
+It changes $\thetavec$ by $\Jmat\Delta\psivec = \Fmat_{\thetavec}^{-1}\nabla_{\thetavec}J$, the natural step in
+$\thetavec$. The plain gradient does not have this property:
+$\Jmat\nabla_{\psivec}J = \Jmat\Jmat\transpose\nabla_{\thetavec}J$, which differs from $\nabla_{\thetavec}J$ unless
+$\Jmat$ is orthogonal. Scaling a logit by 10, for example, changes the plain gradient step's effect on the policy by a
+factor of 100 and leaves the natural step's effect unchanged.
+
+<NaturalGradientPaths />
+
 ## Worked example
+
+A three-armed bandit pays $(1, 0, 0.5)$. The policy is a softmax of the logits $(\theta_1, \theta_2, 0)$. A bandit has
+one state, so $J(\thetavec) = \sum_k \pi_k r_k$ and the Fisher matrix is the covariance of the score.
+
+**Step 1: the gradient.** The score of arm $k$ is $\nabla_{\thetavec}\log\pi_k = \evec_k - \pi_{1:2}$, where $\evec_k$
+is the indicator of arm $k$ among the two free logits ($\zeros$ for arm 3) and $\pi_{1:2} = (\pi_1, \pi_2)$. Averaging
+the score times $r_k$ gives $\partial J/\partial\theta_k = \pi_k(r_k - J)$.
+
+**Step 2: the Fisher matrix.** The covariance of the score is $\Fmat = \diag(\pi_{1:2}) - \pi_{1:2}\pi_{1:2}\transpose$.
+
+**Step 3: at the uniform policy.** At $\thetavec = (0, 0)$, $\pi = (1/3, 1/3, 1/3)$ and $J = 0.5$. The gradient is
+$(\frac13 \cdot 0.5, \frac13 \cdot (-0.5)) = (0.167, -0.167)$ and
+
+$$
+\Fmat = \begin{pmatrix} 2/9 & -1/9 \\ -1/9 & 2/9 \end{pmatrix}.
+$$
+
+Solving $\Fmat\xvec = \nabla J$ gives $\xvec = (0.5, -0.5)$. Check: $\frac29 \cdot 0.5 + \frac19 \cdot 0.5 = 0.167$.
+
+**Step 4: the natural gradient is constant.** For any $\thetavec$, the vector $\dvec = (r_1 - r_3, r_2 - r_3)$ solves
+$\Fmat\dvec = \nabla J$. Component $k$ of $\Fmat\dvec$ is
+$\pi_k d_k - \pi_k\sum_{j = 1, 2}\pi_j d_j = \pi_k\paren{r_k - r_3 - (J - r_3)} = \pi_k(r_k - J)$, using
+$\sum_{j = 1, 2}\pi_j(r_j - r_3) = J - r_3$. The natural gradient here is $(0.5, -0.5)$ everywhere.
+
+**Step 5: a poor start.** At $\thetavec = (-2.5, 2.5)$ the policy is $(0.006, 0.918, 0.075)$ and $J = 0.044$: it nearly
+always pulls the worthless arm. The plain gradient is $(0.006, -0.040)$, because every component carries a factor
+$\pi_k$ or the small spread of the score. With step size $0.5$, plain gradient ascent needs 132 steps to raise $J$ above
+$0.9$. Natural gradient ascent moves the logits by $(0.25, -0.25)$ per step and passes $J = 0.9$ after 17 steps.
 
 ## Assumptions
 
+- **An estimated Fisher matrix.** $\Fmat$ is an expectation over the policy's states and actions, estimated from the
+  same samples as the gradient. The estimate needs many more samples than parameters to be invertible.
+- **Small steps.** The Fisher metric is the second-order term of the KL divergence. A large natural step can change the
+  policy far more than the quadratic model predicts.
+- **<NoteLink to="linear-algebra">Linear algebra</NoteLink> at scale.** For a network with $n$ parameters, $\Fmat$ has
+  $n^2$ entries. Practical methods solve $\Fmat\xvec = \nabla J$ by <Gloss name="cg">conjugate gradient</Gloss> on
+  Fisher-vector products, or approximate $\Fmat$ by a block-diagonal or Kronecker-factored matrix.
+
 ## Pitfalls
+
+- **A singular Fisher matrix.** Redundant parameters, such as a logit for every action of a softmax, make $\Fmat$
+  singular, and a sample estimate is often nearly singular. Add damping, $(\Fmat + \lambda\eye)^{-1}$, or remove the
+  redundant direction.
+- **Unbounded parameters.** The natural gradient keeps its size as the policy approaches a deterministic one, so the
+  logits grow without limit. In the worked example they move by $0.5\eta$ per step forever. A fixed step size can then
+  overshoot when the rewards are noisy.
+- **Invariance is first-order.** Two parameterisations give the same change in policy only in the limit of small steps.
+  Finite steps along the natural gradient still depend on the parameterisation.
+- **The empirical Fisher.** In <NoteLink to="supervised-learning">supervised learning</NoteLink>, averaging the squared
+  gradients of the loss at the observed labels gives a different matrix. For policies, the actions are sampled from the
+  policy itself, so the averaged outer product of the scores estimates the true Fisher matrix.

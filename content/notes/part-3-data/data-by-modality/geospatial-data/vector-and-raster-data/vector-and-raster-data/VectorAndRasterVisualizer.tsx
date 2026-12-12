@@ -1,37 +1,33 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+
+type Mode = 'resolution_quantization' | 'rtree_efficiency' | 'zonal_overlap'
+
+const MODES: { value: Mode; label: string }[] = [
+  {
+    value: 'resolution_quantization',
+    label: 'Raster GSD vs Vector Boundary: Quantization Error & Mixed Pixels',
+  },
+  {
+    value: 'rtree_efficiency',
+    label: 'Spatial Join Scaling: Naive Pairwise O(N·M) vs R-Tree Indexed O(N·log M)',
+  },
+  {
+    value: 'zonal_overlap',
+    label: 'Zonal Statistics: Cell Overlap Coverage vs Polygon Area Estimation',
+  },
+]
 
 export function VectorAndRasterVisualizer() {
-  const state = useFigureState({
-    mode: choice<'resolution_quantization' | 'rtree_efficiency' | 'zonal_overlap'>(
-      [
-        {
-          value: 'resolution_quantization',
-          label: 'Raster GSD vs Vector Boundary: Quantization Error & Mixed Pixels',
-        },
-        {
-          value: 'rtree_efficiency',
-          label: 'Spatial Join Scaling: Naive Pairwise O(N·M) vs R-Tree Indexed O(N·log M)',
-        },
-        {
-          value: 'zonal_overlap',
-          label: 'Zonal Statistics: Cell Overlap Coverage vs Polygon Area Estimation',
-        },
-      ],
-      'resolution_quantization',
-      { label: 'geospatial data structure' },
-    ),
-    param1: slider(1, 50, 10, {
-      step: 1,
-      label: 'ground sampling distance GSD (m) / query points N (x100) / cell size',
-    }),
-    param2: slider(10, 100, 50, {
-      step: 10,
-      label: 'parcel boundary radius (m) / target polygon count M / threshold (%)',
-    }),
+  const { values, set } = useParams({
+    mode: 'resolution_quantization' as Mode,
+    param1: 10,
+    param2: 50,
   })
 
-  const { mode, param1, param2 } = state
+  const { mode, param1, param2 } = values
 
   const results = useMemo(() => {
     if (mode === 'resolution_quantization') {
@@ -136,53 +132,86 @@ export function VectorAndRasterVisualizer() {
     }
   }, [mode, param1, param2])
 
-  const axisX = useAxis({ label: results.axisXLabel, range: results.xRange })
-  const axisY = useAxis({ label: results.axisYLabel, range: results.yRange })
+  const t = useTokens()
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name:
+                mode === 'resolution_quantization'
+                  ? 'Mixed Perimeter Pixels (%)'
+                  : mode === 'rtree_efficiency'
+                    ? 'Naive Pairwise Operations O(N·M) (Millions)'
+                    : 'Selected Raster Cell Count (%)',
+              x: results.x,
+              y: results.y1,
+              colour: t.tab0,
+              width: 2.5,
+            },
+            {
+              name:
+                mode === 'resolution_quantization'
+                  ? 'Boundary Discretization Error (%)'
+                  : mode === 'rtree_efficiency'
+                    ? 'R-Tree Indexed Operations O(N·log M) (Millions)'
+                    : 'Zonal Metric Area Estimation Fidelity (%)',
+              x: results.x,
+              y: results.y2,
+              colour: t.tab1,
+              width: 2.0,
+              dash: 'dashed',
+            },
+          ]),
+          points([{ name: 'Evaluated Configurations', x: results.x, y: results.y1, colour: t.tab0, size: 7 }]),
+        ],
+        {
+          figure: fig,
+          title: 'Spatial Data Model Computational and Discretization Behavior',
+          x: { label: results.axisXLabel, limits: results.xRange },
+          y: { label: results.axisYLabel, limits: results.yRange },
+        },
+      ),
+    [results, mode, t],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Vector and Raster Geospatial Data: Resolution, Spatial Joins, and Zonal Aggregation"
-      state={state}
-      hoverReadout={false}
-      readouts={
+      controls={
         <>
-          <Readout label="Geospatial Setting" value={results.stat1} />
-          <Readout label="Raw Scale / Baseline" value={results.stat2} />
-          <Readout label="Indexed / Fidelity Metric" value={results.stat3} />
-          <Readout label="Spatial Data Insight" value={results.insight} />
+          <Select label="geospatial data structure" value={mode} options={MODES} onChange={(v) => set({ mode: v })} />
+          <NumberField
+            label="ground sampling distance GSD (m) / query points N (x100) / cell size"
+            value={param1}
+            onChange={(v) => set({ param1: v })}
+            min={1}
+            max={50}
+            step={1}
+            integer
+          />
+          <NumberField
+            label="parcel boundary radius (m) / target polygon count M / threshold (%)"
+            value={param2}
+            onChange={(v) => set({ param2: v })}
+            min={10}
+            max={100}
+            step={10}
+            integer
+          />
         </>
       }
+      readouts={[
+        { label: 'Geospatial Setting', value: results.stat1 },
+        { label: 'Raw Scale / Baseline', value: results.stat2 },
+        { label: 'Indexed / Fidelity Metric', value: results.stat3 },
+        { label: 'Spatial Data Insight', value: results.insight },
+      ]}
     >
-      <Plot x={axisX} y={axisY} title="Spatial Data Model Computational and Discretization Behavior">
-        <Curve
-          name={
-            mode === 'resolution_quantization'
-              ? 'Mixed Perimeter Pixels (%)'
-              : mode === 'rtree_efficiency'
-                ? 'Naive Pairwise Operations O(N·M) (Millions)'
-                : 'Selected Raster Cell Count (%)'
-          }
-          x={results.x}
-          y={results.y1}
-          slot={0}
-          width={2.5}
-        />
-        <Curve
-          name={
-            mode === 'resolution_quantization'
-              ? 'Boundary Discretization Error (%)'
-              : mode === 'rtree_efficiency'
-                ? 'R-Tree Indexed Operations O(N·log M) (Millions)'
-                : 'Zonal Metric Area Estimation Fidelity (%)'
-          }
-          x={results.x}
-          y={results.y2}
-          slot={1}
-          dashed
-          width={2.0}
-        />
-        <Points name="Evaluated Configurations" x={results.x} y={results.y1} slot={0} size={7} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

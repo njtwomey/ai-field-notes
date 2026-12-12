@@ -1,37 +1,33 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+
+type Mode = 'knn_topology' | 'epsilon_rbf' | 'bipartite_projection'
+
+const MODES: { value: Mode; label: string }[] = [
+  {
+    value: 'knn_topology',
+    label: 'k-NN Topology: Giant Component vs Oversmoothing (Tenenbaum 2000, Kipf 2017)',
+  },
+  {
+    value: 'epsilon_rbf',
+    label: 'Similarity Thresholds: Epsilon Radius vs Gaussian RBF Bandwidth (von Luxburg 2007)',
+  },
+  {
+    value: 'bipartite_projection',
+    label: 'Interaction Graphs: Bipartite Projection Edge Explosion & Hub Cliques',
+  },
+]
 
 export function GraphConstructionVisualizer() {
-  const state = useFigureState({
-    graphMode: choice<'knn_topology' | 'epsilon_rbf' | 'bipartite_projection'>(
-      [
-        {
-          value: 'knn_topology',
-          label: 'k-NN Topology: Giant Component vs Oversmoothing (Tenenbaum 2000, Kipf 2017)',
-        },
-        {
-          value: 'epsilon_rbf',
-          label: 'Similarity Thresholds: Epsilon Radius vs Gaussian RBF Bandwidth (von Luxburg 2007)',
-        },
-        {
-          value: 'bipartite_projection',
-          label: 'Interaction Graphs: Bipartite Projection Edge Explosion & Hub Cliques',
-        },
-      ],
-      'knn_topology',
-      { label: 'graph construction perspective' },
-    ),
-    param1: slider(1, 25, 6, {
-      step: 1,
-      label: 'nearest neighbors k / distance radius epsilon / hub degree',
-    }),
-    param2: slider(1, 10, 4, {
-      step: 1,
-      label: 'cluster separation / RBF bandwidth sigma / user count',
-    }),
+  const { values, set } = useParams({
+    graphMode: 'knn_topology' as Mode,
+    param1: 6,
+    param2: 4,
   })
 
-  const { graphMode, param1, param2 } = state
+  const { graphMode, param1, param2 } = values
 
   const results = useMemo(() => {
     if (graphMode === 'knn_topology') {
@@ -126,53 +122,91 @@ export function GraphConstructionVisualizer() {
     }
   }, [graphMode, param1, param2])
 
-  const axisX = useAxis({ label: results.axisXLabel, range: results.xRange })
-  const axisY = useAxis({ label: results.axisYLabel, range: results.yRange })
+  const t = useTokens()
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name:
+                graphMode === 'knn_topology'
+                  ? 'Algebraic Connectivity / Fiedler Eigenvalue (x100)'
+                  : graphMode === 'epsilon_rbf'
+                    ? 'Hard Epsilon Neighborhood Step Function (%)'
+                    : 'Original Bipartite Edge Count (x10)',
+              x: results.x,
+              y: results.baseline,
+              colour: t.tab2,
+              width: 1.8,
+              dash: 'dashed',
+            },
+            {
+              name:
+                graphMode === 'knn_topology'
+                  ? 'Giant Connected Component Node Fraction (%)'
+                  : graphMode === 'epsilon_rbf'
+                    ? 'Smooth Gaussian RBF Kernel Weight (%)'
+                    : 'Projected One-Mode Clique Edges (Quadratic)',
+              x: results.x,
+              y: results.y,
+              colour: t.tab0,
+              width: 2.5,
+            },
+          ]),
+          points([{ name: 'Evaluated Graph Topologies', x: results.x, y: results.y, colour: t.tab0, size: 7 }]),
+        ],
+        {
+          figure: fig,
+          title: 'Graph Adjacency Structure and Topological Response',
+          x: { label: results.axisXLabel, limits: results.xRange },
+          y: { label: results.axisYLabel, limits: results.yRange },
+        },
+      ),
+    [results, graphMode, t],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Graph Construction: k-NN Manifold Topology, Similarity Kernels, and Interaction Projections"
-      state={state}
-      hoverReadout={false}
-      readouts={
+      controls={
         <>
-          <Readout label="Construction Parameter" value={results.stat1} />
-          <Readout label="Connectivity Metric" value={results.stat2} />
-          <Readout label="Spectral / Topological Property" value={results.stat3} />
-          <Readout label="Inductive Bias Insight" value={results.warning} />
+          <Select
+            label="graph construction perspective"
+            value={graphMode}
+            options={MODES}
+            onChange={(v) => set({ graphMode: v })}
+          />
+          <NumberField
+            label="nearest neighbors k / distance radius epsilon / hub degree"
+            value={param1}
+            onChange={(v) => set({ param1: v })}
+            min={1}
+            max={25}
+            step={1}
+            integer
+          />
+          <NumberField
+            label="cluster separation / RBF bandwidth sigma / user count"
+            value={param2}
+            onChange={(v) => set({ param2: v })}
+            min={1}
+            max={10}
+            step={1}
+            integer
+          />
         </>
       }
+      readouts={[
+        { label: 'Construction Parameter', value: results.stat1 },
+        { label: 'Connectivity Metric', value: results.stat2 },
+        { label: 'Spectral / Topological Property', value: results.stat3 },
+        { label: 'Inductive Bias Insight', value: results.warning },
+      ]}
     >
-      <Plot x={axisX} y={axisY} title="Graph Adjacency Structure and Topological Response">
-        <Curve
-          name={
-            graphMode === 'knn_topology'
-              ? 'Algebraic Connectivity / Fiedler Eigenvalue (x100)'
-              : graphMode === 'epsilon_rbf'
-                ? 'Hard Epsilon Neighborhood Step Function (%)'
-                : 'Original Bipartite Edge Count (x10)'
-          }
-          x={results.x}
-          y={results.baseline}
-          slot={2}
-          dashed
-          width={1.8}
-        />
-        <Curve
-          name={
-            graphMode === 'knn_topology'
-              ? 'Giant Connected Component Node Fraction (%)'
-              : graphMode === 'epsilon_rbf'
-                ? 'Smooth Gaussian RBF Kernel Weight (%)'
-                : 'Projected One-Mode Clique Edges (Quadratic)'
-          }
-          x={results.x}
-          y={results.y}
-          slot={0}
-          width={2.5}
-        />
-        <Points name="Evaluated Graph Topologies" x={results.x} y={results.y} slot={0} size={7} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

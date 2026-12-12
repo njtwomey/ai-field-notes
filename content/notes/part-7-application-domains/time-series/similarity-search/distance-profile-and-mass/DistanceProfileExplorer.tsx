@@ -1,37 +1,42 @@
-import { useMemo } from 'react'
-import {
-  Figure,
-  formatNumber,
-  Handle,
-  int,
-  Plot,
-  Readout,
-  seriesLayers,
-  type SeriesSpec,
-  slider,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
+import { useCallback, useMemo, useState } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import { extentOf, type Figure, niceRange, padRange, type Range, unionRange } from 'omai-render/figure'
+import { DraggableLine, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
 import { exclusionZone, mass, movingStats } from '../_shared/matrix-profile'
 import { beats } from '../_shared/synthetic'
 
 const N = 480
+const TIMES = Array.from({ length: N }, (_, i) => i)
+
+/** An axis range that only grows (aifn `hold: 'union'`), and starts again when `key` changes. */
+function useHeldRange(fit: Range, key = ''): Range {
+  const [held, setHeld] = useState<{ key: string; range: Range }>({ key, range: fit })
+  const next = held.key === key ? (unionRange([held.range, fit]) ?? fit) : fit
+  if (held.key !== key || next[0] !== held.range[0] || next[1] !== held.range[1]) setHeld({ key, range: next })
+  return next
+}
+
+const fitted = (values: Iterable<number>): Range => niceRange(padRange(extentOf([...values]) ?? [-1, 1], 0.04))
+
+/** Windows of length m starting at each start, as one curve broken by NaN (one legend entry). */
+const windows = (x: readonly number[], starts: readonly number[], m: number) => ({
+  x: starts.flatMap((s, k) => [...(k === 0 ? [] : [Number.NaN]), ...Array.from({ length: m }, (_, j) => s + j)]),
+  y: starts.flatMap((s, k) => [...(k === 0 ? [] : [Number.NaN]), ...Array.from({ length: m }, (_, j) => x[s + j])]),
+})
 
 /**
  * One query against a whole series. The query is the length-m subsequence starting at q; MASS computes its distance to
  * every subsequence with one FFT convolution. Minima are its matches; the exclusion zone around q hides trivial ones.
  */
 export function DistanceProfileExplorer() {
-  const state = useFigureState({
-    m: int(40, { ge: 8, le: 80, step: 4, suggestions: [8, 20, 40, 80], label: 'subsequence length m' }),
-    q: slider(0, N - 8, 130, { step: 1, label: 'query start q (at most N − m)' }),
-    seed: int(2, { ge: 0, label: 'seed' }),
-  })
-  const { m, seed } = state
+  const tk = useTokens()
+  const { values, set } = useParams({ m: 40, q: 130, seed: 2 })
+  const { m, seed } = values
 
   const data = useMemo(() => beats(N, seed, 0.04, [7]), [seed])
   const r = useMemo(() => {
-    const start = Math.min(state.q, N - m)
+    const start = Math.min(values.q, N - m)
     const query = data.x.slice(start, start + m)
     const profile = mass(query, data.x, movingStats(data.x, m))
     const e = exclusionZone(m)
@@ -39,54 +44,67 @@ export function DistanceProfileExplorer() {
     profile.forEach((d, i) => {
       if (Math.abs(i - start) > e && (best < 0 || d < profile[best])) best = i
     })
-    return { start, profile, best, e }
-  }, [data, m, state.q])
+    return { start, profile: Array.from(profile), best, e }
+  }, [data, m, values.q])
 
-  const t = data.x.map((_, i) => i)
-  const span = (s: number) => Array.from({ length: m }, (_, k) => s + k)
-  const top: SeriesSpec[] = [
-    { name: 'series', type: 'line', x: t, y: data.x, muted: true },
-    { name: 'query', type: 'line', x: span(r.start), y: span(r.start).map((i) => data.x[i]), slot: 1 },
-    { name: 'nearest match', type: 'line', x: span(r.best), y: span(r.best).map((i) => data.x[i]), slot: 2 },
-  ]
-  const profileX = Array.from(r.profile, (_, i) => i)
-  const bottom: SeriesSpec[] = [
-    { name: 'distance profile', type: 'line', x: profileX, y: Array.from(r.profile), slot: 0 },
-    { name: 'nearest match', type: 'scatter', x: [r.best], y: [r.profile[r.best]], slot: 2 },
-  ]
-  const xAxis = useAxis({ label: 'time', range: [0, N - 1] })
-  const yAxis = useAxis({ label: 'x', hold: 'union', key: seed })
-  const xAxis2 = useAxis({ label: 'subsequence start i', range: [0, N - 1] })
-  const yAxis2 = useAxis({ label: 'distance', range: [0, undefined], hold: 'union' })
+  const yRange = useHeldRange(fitted(data.x), String(seed))
+  const dRange = useHeldRange(fitted([0, ...r.profile]))
+  const buildSeries = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'series', x: TIMES, y: data.x, colour: tk.muted, width: 1, opacity: 0.7 },
+            { name: 'query', ...windows(data.x, [r.start], m), colour: tk.tab1, width: 2 },
+            { name: 'nearest match', ...windows(data.x, [r.best], m), colour: tk.tab2, width: 2 },
+          ]),
+        ],
+        { figure: fig, x: { label: 'time', limits: [0, N - 1] }, y: { label: 'x', limits: yRange } },
+      ),
+    [data, r, m, tk, yRange],
+  )
+  const buildProfile = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([{ name: 'distance profile', x: r.profile.map((_, i) => i), y: r.profile, colour: tk.tab0, width: 2 }]),
+          points([{ name: 'nearest match', x: [r.best], y: [r.profile[r.best]], colour: tk.tab2, size: 9 }]),
+        ],
+        { figure: fig, x: { label: 'subsequence start i', limits: [0, N - 1] }, y: { label: 'distance', limits: [0, dRange[1]] } },
+      ),
+    [r, tk, dRange],
+  )
+  const setQuery = (v: number) => set({ q: Math.round(Math.min(Math.max(v, 0), N - m)) })
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="The distance profile of one query"
-      state={state}
       caption="Top: a heartbeat-like series with one abnormal beat; the query is the highlighted subsequence starting at the dashed line (drag it). Bottom: the distance profile, the z-normalised distance from the query to every subsequence, computed by MASS with one FFT convolution. It dips to near 0 wherever another beat aligns with the query and rises between them. The profile is exactly 0 at the query itself; matches inside the exclusion zone around it are trivial and ignored. Drag the query onto the abnormal beat and every other position is far away."
-      readouts={
+      controls={
         <>
-          <Readout label="query at" value={r.start} />
-          <Readout label="nearest non-trivial match at" value={r.best} />
-          <Readout label="its distance" value={formatNumber(r.profile[r.best])} />
-          <Readout label="largest possible, 2√m" value={formatNumber(2 * Math.sqrt(m))} />
+          <NumberField label="subsequence length m" value={m} onChange={(v) => set({ m: v })} min={8} max={80} step={4} ladder={[8, 20, 40, 80]} integer />
+          <NumberField label="query start q (at most N − m)" value={values.q} onChange={setQuery} min={0} max={N - 8} step={1} integer />
+          <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={0} step={1} integer />
         </>
       }
+      readouts={[
+        { label: 'query at', value: String(r.start) },
+        { label: 'nearest non-trivial match at', value: String(r.best) },
+        { label: 'its distance', value: formatNumber(r.profile[r.best]) },
+        { label: 'largest possible, 2√m', value: formatNumber(2 * Math.sqrt(m)) },
+      ]}
     >
       <div className="space-y-4">
-        <Plot x={xAxis} y={yAxis} height={200}>
-          {seriesLayers(top)}
-          <Handle
-            kind="x"
-            at={r.start}
-            label="query"
-            onDrag={(v) => state.set('q', Math.round(Math.min(Math.max(v, 0), N - m)))}
-          />
-        </Plot>
-        <Plot x={xAxis2} y={yAxis2} height={200}>
-          {seriesLayers(bottom)}
-        </Plot>
+        <ResponsiveChart
+          aspect={720 / 200}
+          narrowAspect={2}
+          build={buildSeries}
+          overlay={<DraggableLine axis="x" value={r.start} onChange={setQuery} min={0} max={N - m} step={1} label="query" />}
+        />
+        <ResponsiveChart aspect={720 / 200} narrowAspect={2} build={buildProfile} />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

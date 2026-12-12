@@ -3,14 +3,16 @@ title: Canonical correlation analysis
 kind: concept
 summary: 'CCA finds pairs of directions $\avec$, $\bvec$ for two sets of variables such that $\avec^\top\xvec$ and $\bvec^\top\yvec$ are maximally correlated. The directions solve $\Sigmamat_{xy}\Sigmamat_{yy}^{-1}\Sigmamat_{yx}\avec = \rho^2\Sigmamat_{xx}\avec$, a generalised eigenproblem, or equivalently an SVD of the whitened cross-covariance.'
 tags: [dimensionality-reduction, unsupervised, multivariate-statistics, linear-algebra, worked-example]
-aliases: [CCA, canonical correlations, canonical variates, canonical directions, kernel CCA, regularised CCA]
+aliases: [CCA, canonical correlations, canonical variates, canonical directions, kernel CCA, regularised CCA, canonical ridge, deep CCA]
 requires: [variance-and-covariance, eigendecomposition, pearson-correlation]
 partOf: [dimensionality-reduction]
-related: [principal-component-analysis, singular-value-decomposition, linear-discriminant-analysis, positive-definite-matrices]
-references: [hotelling1936, hardoon2004, hastie2009]
+related: [principal-component-analysis, singular-value-decomposition, linear-discriminant-analysis, positive-definite-matrices, whitening-and-decorrelation, principal-component-and-partial-least-squares-regression, multi-view-representation-learning, representation-similarity-measures, ridge-regression, sparse-principal-component-analysis]
+references: [hotelling1936, hardoon2004, hastie2009, vinod1976, andrew2013, witten2009pmd]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-11
 ---
+
+import { CcaViews } from './CcaViews'
 
 <Definition>
 Let $\xvec \in \reals^p$ and $\yvec \in \reals^q$ be two random vectors observed on the same items, with covariances
@@ -91,7 +93,9 @@ $\avec_j = \Sigmamat_{xx}^{-1/2}\tilde\avec_j$, $\bvec_j = \Sigmamat_{yy}^{-1/2}
 later pairs: $\cov(u_j, u_k) = \avec_j^\top\Sigmamat_{xx}\avec_k = \tilde\avec_j^\top\tilde\avec_k = 0$ for $j \ne k$.
 Every canonical correlation lies in $[0, 1]$, since $\Kmat$'s singular values are correlations.
 
-In practice the covariances are replaced by their sample estimates. Each whitening step is a
+Multiplying by $\Sigmamat_{xx}^{-1/2}$ is the <NoteLink to="whitening-and-decorrelation">whitening</NoteLink> of view
+$\xvec$: the whitened features are uncorrelated with unit variance. CCA is therefore the SVD of the cross-covariance
+of the two whitened views. In practice the covariances are replaced by their sample estimates. Each whitening step is a
 <NoteLink to="positive-definite-matrices">positive-definite</NoteLink> square root or a
 <NoteLink to="cholesky-decomposition">Cholesky factor</NoteLink>.
 
@@ -119,13 +123,49 @@ $y_1$ or $y_2$ alone, whose correlation is $0.6$.
 $\Kmat = \Sigmamat_{xx}^{-1/2}\Sigmamat_{xy}$ are $0.579$ and $0.279$. The first canonical correlation, $0.579$, exceeds
 the largest correlation between any single $x_i$ and $y_j$, which is $0.5$.
 
-## Regularised and nonlinear CCA
+## Paired views and regularisation
 
-With fewer items than features, the sample $\Sigmamat_{xx}$ or $\Sigmamat_{yy}$ is singular and CCA can find perfect
-spurious correlations. **Regularised CCA** replaces $\Sigmamat_{xx}$ by $\Sigmamat_{xx} + \kappa\Imat$, and likewise for
-$\yvec$. **Kernel CCA** applies CCA in the feature spaces of two kernels and needs regularisation for the same reason
-<Cite id="hardoon2004" />. Deep CCA replaces the <NoteLink to="matrix-vector-product">linear maps</NoteLink> by neural
-networks.
+<CcaViews />
+
+The figure shows what CCA does that PCA does not. In each view a loud nuisance factor dominates the variance, so the
+first principal axis of each view follows its own nuisance and the two views' principal scores are nearly
+uncorrelated. CCA ignores variance within a view and looks only at correlation between views. Its direction $\avec$
+in view $\xvec$ is almost perpendicular to the nuisance: the projection $\avec\transpose\xvec$ cancels the nuisance and
+keeps the shared signal. A canonical direction is a filter that removes what the other view cannot predict, not a
+pattern that points along the signal.
+
+With fewer items than features, or with nearly collinear features, the sample $\Sigmamat_{xx}$ or $\Sigmamat_{yy}$ is
+singular or close to it. The whitening $\Sigmamat_{xx}^{-1/2}$ then amplifies directions of tiny sample variance, and
+CCA finds linear combinations that are perfectly correlated on the sample by chance. In the figure's study with 20
+features per view and 40 items, plain CCA reaches a training correlation of 1.00 while the same directions give a
+correlation near 0 on new items.
+
+**Regularised CCA**, also called canonical ridge, replaces $\Sigmamat_{xx}$ by $\Sigmamat_{xx} + \kappa\Imat$ and
+$\Sigmamat_{yy}$ by $\Sigmamat_{yy} + \kappa\Imat$ with $\kappa \ge 0$ <Cite id="vinod1976" />. The whitened
+cross-covariance becomes $\Kmat_\kappa = (\Sigmamat_{xx} + \kappa\Imat)^{-1/2}\Sigmamat_{xy}(\Sigmamat_{yy} +
+\kappa\Imat)^{-1/2}$, and the directions come from its singular vectors as before. The ridge bounds the amplification
+of each direction by $1/\sqrt\kappa$. The two limits are familiar methods.
+
+- **$\kappa \to 0$** gives plain CCA.
+- **$\kappa \to \infty$** makes both whitening factors close to $\kappa^{-1/2}\Imat$, so $\Kmat_\kappa \propto
+  \Sigmamat_{xy}$. The directions become the top singular vectors of the cross-covariance, which maximise the
+  covariance $\avec\transpose\Sigmamat_{xy}\bvec$ over unit vectors: the PLS-SVD form of partial least squares (see
+  <NoteLink to="principal-component-and-partial-least-squares-regression">PLS regression</NoteLink>).
+
+Regularised CCA interpolates between correlation and covariance. The figure's arrows turn from the canonical filter
+toward the cross-covariance direction as $\kappa$ grows. The held-out correlation is the honest criterion for
+choosing $\kappa$: choose it by cross-validation on held-out pairs, as the study curve does. In the study the best
+$\kappa$ is about 0.25, and its held-out correlation, 0.85, approaches the population value 0.87.
+
+**Kernel CCA** applies CCA in the feature spaces of two kernels. With $n$ items, each view's feature space contains an
+exactly correlated pair for almost any data, so kernel CCA without regularisation always reports correlation 1;
+the ridge is what makes it meaningful <Cite id="hardoon2004" />. **Deep CCA** replaces the two linear maps by neural
+networks $f(\xvec)$ and $g(\yvec)$ and trains them to maximise the total canonical correlation of their outputs, with
+a ridge on the output covariances <Cite id="andrew2013" />. Contrastive objectives for paired data, such as image and
+caption embeddings, follow the same idea of agreement between views; see
+<NoteLink to="multi-view-representation-learning">multi-view representation learning</NoteLink>. CCA between two
+networks' activations on the same inputs is also a standard measure of how similar the representations are; see
+<NoteLink to="representation-similarity-measures">representation similarity measures</NoteLink>.
 
 ## Pitfalls
 
@@ -134,5 +174,7 @@ networks.
   <NoteLink to="permutation-tests">permutation tests</NoteLink>.
 - **Directions are hard to read.** Canonical weights $\avec$ change a lot when features are correlated. The
   correlations between each feature and the canonical variates, called loadings or structure coefficients, are more
-  stable to interpret.
+  stable to interpret. Sparse CCA adds $\ell_1$ penalties on $\avec$ and $\bvec$ so that each direction uses a few
+  features, in the same way as <NoteLink to="sparse-principal-component-analysis">sparse PCA</NoteLink>
+  <Cite id="witten2009pmd" />.
 - **Linear and second-order.** CCA captures only linear relations and depends on the data only through covariances.

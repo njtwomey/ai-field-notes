@@ -1,14 +1,14 @@
 ---
 title: 'Model-based and offline reinforcement learning'
 kind: overview
-summary: 'Planning with a model and learning from logged experience: Dyna, Monte Carlo tree search, AlphaZero and MuZero; importance-sampling and doubly robust off-policy evaluation; offline RL with conservative Q-learning and behaviour regularisation.'
+summary: 'Planning with learned or given models (Dyna, Monte Carlo tree search, AlphaZero and MuZero, world models, model-predictive control), off-policy evaluation by importance sampling and doubly robust estimators, and offline RL by conservative, in-sample and sequence methods.'
 tags: [reinforcement-learning, model-based, offline-reinforcement-learning]
 aliases: []
 requires: [markov-decision-process, q-learning]
-related: [value-based-methods, policy-methods]
-references: [sutton2018, levine2020]
+related: [value-based-methods, policy-methods, imitation-and-reward-learning]
+references: [sutton2018, moerland2023, levine2020]
 status: draft
-updated: 2026-10-12
+updated: 2026-12-05
 ---
 
 <Definition>
@@ -29,27 +29,56 @@ before it is deployed <Cite id="levine2020" />.
 
 ## Main ideas
 
-**Plan with a model.** <NoteLink to="model-based-reinforcement-learning" /> uses a model in two ways. Dyna generates
-simulated transitions from a learnt model and feeds them to an ordinary value-based learner. Monte Carlo tree search
-looks ahead from the current state, and AlphaZero combines it with learnt policy and value networks. One-step model
-errors compound over a long horizon, so MuZero learns only the quantities that planning needs.
+**Learn a model, and keep its use short.** A learned model is a supervised regression from a state and an action to the
+next state and the reward. One-step errors compound over a rollout, so practical methods use a model over short
+horizons, replan often, or bootstrap from a learned value <Cite id="moerland2023" />.
+<NoteLink to="model-based-reinforcement-learning" /> develops model learning, compounding error and the uses of a model.
+
+**Simulate experience.** <NoteLink to="dyna">Dyna</NoteLink> makes extra Q-learning updates on transitions replayed from
+a learned model after every real step. <NoteLink to="world-models-and-dreamer">World models</NoteLink> such as Dreamer
+learn a latent dynamics model from observations and train an actor and a critic entirely on trajectories imagined in it.
+
+**Search at decision time.** <NoteLink to="monte-carlo-tree-search">Monte Carlo tree search</NoteLink> grows a search
+tree from the current position with an <Gloss name="ucb">upper confidence bound</Gloss> and random play-outs.
+<NoteLink to="alphazero-and-muzero">AlphaZero</NoteLink> guides the search with a learned policy prior and value, and
+MuZero runs it inside a learned latent model, without the rules. In continuous control,
+<NoteLink to="model-predictive-control-with-learned-models">model-predictive control with a learned model</NoteLink>
+samples action sequences, rolls them through the model, applies the first action of the best and replans at every step.
 
 **Evaluate without deploying.** <NoteLink to="off-policy-evaluation-in-reinforcement-learning" /> estimates a target
 policy's return from trajectories of a different behaviour policy. Importance sampling reweights rewards by products
 of probability ratios, which is unbiased but has variance that grows with the horizon. Doubly robust estimators
-subtract a learnt value function as a control variate.
+subtract a learnt value function as a control variate, and fitted Q evaluation estimates the value directly.
 
-**Stay near the data.** <NoteLink to="offline-reinforcement-learning" /> explains why off-policy methods fail on a
-fixed dataset: bootstrapped targets query actions that the data never contain, and the maximum in Q-learning picks out
-exactly those overestimated values. Conservative Q-learning penalises the values of unseen actions, and behaviour
-regularisation keeps the policy close to the one that collected the data.
+**Stay near the data.** <NoteLink to="offline-reinforcement-learning" /> explains why off-policy methods fail on a fixed
+dataset: bootstrapped targets query actions that the data never contain, and the maximum in Q-learning picks out exactly
+those overestimated values. Conservative Q-learning penalises the values of unseen actions, and BCQ, BEAR and TD3+BC
+keep the policy near the one that collected the data. <NoteLink to="implicit-q-learning">Implicit Q-learning</NoteLink>
+never queries an unseen action, and the <NoteLink to="decision-transformer">decision transformer</NoteLink> replaces the
+<Gloss name="value-function">value function</Gloss> with a sequence model conditioned on the return.
 
 ## How the notes fit together
 
-- <NoteLink to="model-based-reinforcement-learning" /> stands alone after <NoteLink to="q-learning" />.
-- Read <NoteLink to="off-policy-evaluation-in-reinforcement-learning">off-policy evaluation in reinforcement
-  learning</NoteLink> before <NoteLink to="offline-reinforcement-learning">offline reinforcement learning</NoteLink>,
-  since offline methods need off-policy evaluation to be compared without deployment.
+- **Start** with <NoteLink to="model-based-reinforcement-learning" /> after <NoteLink to="q-learning" />. It sets out
+  model learning and compounding error, which every planning note relies on.
+- **Simulated experience:** <NoteLink to="dyna" /> is the tabular case and needs only Q-learning.
+  <NoteLink to="world-models-and-dreamer" /> scales the idea to images with latent models and needs the
+  <NoteLink to="variational-autoencoder">variational autoencoder</NoteLink> and
+  <NoteLink to="actor-critic">actor-critic</NoteLink> methods.
+- **Search in discrete games:** read <NoteLink to="monte-carlo-tree-search" /> before
+  <NoteLink to="alphazero-and-muzero" />, which replaces its play-outs with a network and, in MuZero, its rules with a
+  learned model.
+- **Planning in continuous control:** <NoteLink to="model-predictive-control-with-learned-models" /> brings the
+  receding-horizon <NoteLink to="model-predictive-control">model-predictive control</NoteLink> of
+  <NoteLink to="control-theory">control theory</NoteLink> to learned models. It shares the short-horizon reasoning of
+  Dreamer and of MuZero's search.
+- **Evaluation before learning offline:** read <NoteLink to="off-policy-evaluation-in-reinforcement-learning" /> before
+  <NoteLink to="offline-reinforcement-learning" />, since offline methods need off-policy evaluation to be compared
+  without deployment.
+- **Offline learners:** <NoteLink to="offline-reinforcement-learning" /> covers the failure and the value-penalty and
+  policy-constraint families, and introduces model-based offline methods that penalise a learned model's uncertainty.
+  <NoteLink to="implicit-q-learning" /> and <NoteLink to="decision-transformer" /> each take one alternative in depth
+  and are read after it.
 
 ## Prerequisites and next steps
 
@@ -62,4 +91,6 @@ Planning with a known model is the dynamic programming of <NoteLink to="value-it
 <NoteLink to="policy-iteration">policy iteration</NoteLink>. Off-policy evaluation in its one-step form is
 <NoteLink to="counterfactual-evaluation-of-recommenders">counterfactual evaluation of recommenders</NoteLink> and other
 logged bandit systems. <NoteLink to="dataset-shift" /> describes the mismatch between the data's distribution and the
-policy's, which offline reinforcement learning must control.
+policy's, which offline reinforcement learning must control. Learning from demonstrations without rewards, as in
+<NoteLink to="behavioural-cloning">behavioural cloning</NoteLink>, continues in
+<NoteLink to="imitation-and-reward-learning">imitation and reward learning</NoteLink>.

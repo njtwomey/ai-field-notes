@@ -1,28 +1,197 @@
 ---
 title: 'Training reasoning models'
 kind: technique
-summary: 'Reasoning models learn long chains of thought by reinforcement learning against verifiable rewards, often after a short supervised cold start. Response length and accuracy rise together during training, and the resulting traces can be distilled into smaller models.'
-tags: [large-language-models, reasoning, reinforcement-learning]
-aliases: ['reasoning model training', 'long chain-of-thought training', 'R1-style training']
-requires: [reinforcement-learning-with-verifiable-rewards, group-relative-policy-optimisation]
-related: [language-model-distillation, controlling-reasoning-length, test-time-compute-scaling]
-references: []
-status: stub
-updated: 2026-10-17
+summary: 'Reasoning models are language models trained by reinforcement learning, with rewards from answer checkers, to write a long chain of thought before answering. A short supervised warm-up precedes the RL, and the trained model is often distilled into smaller ones.'
+tags: [large-language-models, reasoning, reinforcement-learning, worked-example]
+aliases: ['large reasoning model', 'long chain-of-thought training', 'R1-style training', 'thinking model']
+requires: [chain-of-thought, reinforcement-learning-with-verifiable-rewards, group-relative-policy-optimisation]
+related: [test-time-compute-scaling, controlling-reasoning-length, process-reward-models, search-over-reasoning-steps, self-refinement-and-self-correction, language-model-distillation, supervised-fine-tuning]
+references: [openai2024learningtoreason, deepseek2025r1, kimi2025k15, shao2024grpo, yu2025dapo, liu2025drgrpo, yue2025, liu2025prorl, yeo2025longcot, zelikman2022, muennighoff2025s1, baker2025]
+status: draft
+updated: 2026-12-05
 ---
 
+import { LengthGrowth } from './LengthGrowth'
+
 <Definition>
-To be written.
+A **reasoning model** is a <Gloss name="language-model">language model</Gloss> that writes a long
+<NoteLink to="chain-of-thought">chain of thought</NoteLink>, often thousands of tokens, before its final answer, and was
+trained to do so. **Training a reasoning model** means optimising the policy $\pi_\theta$ by reinforcement learning
+(<Gloss name="rl" />) on problems with checkable answers: maths with known results, code with unit tests, puzzles with
+verifiable solutions. The reward is computed from the final answer alone, as in
+<NoteLink to="reinforcement-learning-with-verifiable-rewards">reinforcement learning with verifiable rewards</NoteLink>.
+The content and length of the chain of thought are left for the policy to discover.
 </Definition>
 
 ## Problem
 
+Chain-of-thought prompting asks a model to show its working, and accuracy rises on multi-step problems. A prompted model
+still reasons the way its pretraining and instruction data taught it, in short traces that rarely check or revise
+themselves. <Gloss name="sft">Supervised fine-tuning</Gloss> on human-written solutions copies their style and length,
+and good long solutions written by people are scarce.
+
+Reinforcement learning on outcomes avoids both limits. A model samples many attempts at each problem; an automatic
+checker marks which ones reached the right answer; the policy is pushed towards whatever produced the right ones.
+Nothing in the reward specifies how to reason. OpenAI reported that the accuracy of o1 rose smoothly both with more
+reinforcement-learning compute in training and with more thinking time at inference
+<Cite id="openai2024learningtoreason" />. DeepSeek published the first detailed recipe, DeepSeek-R1
+<Cite id="deepseek2025r1" />.
+
 ## Mechanism
+
+### Rewards
+
+DeepSeek-R1-Zero was trained from the base model DeepSeek-V3-Base with a rule-based reward of two parts: an accuracy
+reward for a correct final answer, checked by matching the answer or running tests, and a format reward for putting the
+reasoning between `<think>` and `</think>` tags <Cite id="deepseek2025r1" />. The authors avoided learned
+<NoteLink to="reward-models">reward models</NoteLink>, including <NoteLink to="process-reward-models">process reward
+models</NoteLink>, because a learned reward invites reward hacking at this scale. Kimi k1.5 likewise trained without
+<Gloss name="mcts">Monte Carlo tree search</Gloss>, <Gloss name="value-function">value functions</Gloss> or process
+reward models <Cite id="kimi2025k15" />.
+
+### The optimiser
+
+The usual optimiser is <NoteLink to="group-relative-policy-optimisation">group relative policy optimisation</NoteLink>
+(<Gloss name="grpo" />) <Cite id="shao2024grpo" />. For each problem $x$ it samples a group of $G$ responses
+$y_1, \dots, y_G$ from the current policy, scores them with rewards $r_1, \dots, r_G$, and gives each response the
+advantage
+
+$$
+\hat A_i = \frac{r_i - \operatorname{mean}(r_1, \dots, r_G)}{\operatorname{std}(r_1, \dots, r_G)}.
+$$
+
+Every token of response $y_i$ shares the advantage $\hat A_i$. The policy maximises the clipped surrogate of
+<NoteLink to="proximal-policy-optimisation">proximal policy optimisation</NoteLink> with these advantages, minus a
+penalty $\beta\,\KL\big(\pi_\theta \,\|\, \pi_{\text{ref}}\big)$ that keeps it near a reference model. The group mean
+replaces a learned value function as the baseline, so no critic network is
+trained. A group in which every response gets the same reward has zero advantages and contributes no gradient. Groups
+become all-correct as the model improves on a problem and are all-wrong on problems far beyond it.
+
+Several variants change the details. <Gloss name="dapo" /> raised the upper clipping bound to keep exploration, dropped
+groups with all-equal rewards and resampled to fill the batch, averaged the loss over tokens rather than responses, and
+shaped the reward of over-long responses <Cite id="yu2025dapo" />. Liu et al. found that GRPO's division of each
+response's loss by its length, together with the standard-deviation scaling, biases training towards longer responses,
+most of all wrong ones, and proposed <Gloss name="dr-grpo" /> without those terms <Cite id="liu2025drgrpo" />.
+
+### Why the chain of thought gets longer
+
+No reward term asks for length. Length grows because, on hard problems, responses that think longer are right more
+often, and the group-relative advantage favours them. DeepSeek-R1-Zero's average response length grew steadily
+over training, from hundreds of tokens to thousands, as its accuracy
+on the AIME 2024 competition rose from 15.6% to 71.0% pass@1, and to 86.7% with majority voting over 64 samples
+<Cite id="deepseek2025r1" />. The model also began to re-check earlier steps and try other approaches mid-solution,
+which no training example showed it <Cite id="deepseek2025r1" />. Yeo et al. found that length growth is not guaranteed:
+it depends on the model, the data and the reward, and reward shaping helps keep it stable <Cite id="yeo2025longcot" />.
+
+The figure below isolates the length effect. The policy picks only how many tokens to think, and a prompt is solved with
+probability 0.9 if the policy thinks at least as long as the prompt needs and 0.1 otherwise.
+
+<LengthGrowth />
+
+With the default settings, GRPO with groups of 8 on 16 prompts per step moves the mean thinking length from 529 tokens
+at the start to 2,013 after 50 steps, 4,651 after 100 and 7,872 after 200. Pass@1 rises from 0.17 to 0.83. The policy
+settles on 8,000 tokens rather than 16,000, which would be right a little more often (0.885 against 0.834): once 97% of
+samples choose 8,000, the 16,000-token option is almost never sampled, and an option that is not sampled gets no
+gradient. The grey line shows the share of groups with equal rewards, which carry no signal; it climbs as the policy
+becomes consistent. A penalty of 0.05 per 1,000 tokens first shortens the chains, to 334 tokens by step 50, then lets
+them grow to about 4,000, where the extra accuracy of thinking longer no longer pays for the penalty.
+
+### The DeepSeek-R1 pipeline
+
+R1-Zero's reasoning was hard to read and mixed languages. DeepSeek-R1 added stages around the reinforcement learning
+<Cite id="deepseek2025r1" />:
+
+1. **Cold start.** Supervised fine-tuning of DeepSeek-V3-Base on thousands of long chain-of-thought examples in a
+   readable format.
+2. **Reasoning RL.** GRPO on maths, code, science and logic problems with the rule-based rewards, plus a
+   language-consistency reward, the share of chain-of-thought words in the target language.
+3. **Rejection sampling and fine-tuning.** Sampling many responses from the
+   RL checkpoint, keeping the correct and readable ones, about 600,000 reasoning samples, and adding about 200,000
+   non-reasoning samples for writing and <Gloss name="qa">question answering</Gloss>. The base model is fine-tuned on
+   these 800,000 samples. Keeping only correct self-generated reasoning is the idea of STaR <Cite id="zelikman2022" />.
+4. **RL for all scenarios.** A second round of RL with rule-based rewards on reasoning tasks and reward models for
+   helpfulness and harmlessness on the rest.
+
+DeepSeek-R1 reached 79.8% pass@1 on AIME 2024 and 97.3% on MATH-500 <Cite id="deepseek2025r1" />.
+
+### Distillation
+
+Smaller models can learn reasoning from a reasoning model's traces by supervised fine-tuning, without RL of their own;
+see <NoteLink to="language-model-distillation">language-model distillation</NoteLink>. DeepSeek fine-tuned Qwen and
+Llama models on the same 800,000 samples. DeepSeek-R1-Distill-Qwen-7B reached 55.5% on AIME 2024. A 32-billion-parameter
+Qwen base model trained with large-scale RL directly reached 47.0%, while the same model distilled from R1 reached 72.6%
+<Cite id="deepseek2025r1" />. For small models, distillation from a stronger reasoner beat RL from scratch at far lower
+cost. Muennighoff et al. fine-tuned Qwen2.5-32B-Instruct on only 1,000 selected reasoning traces and with budget forcing
+at inference the resulting model exceeded o1-preview on competition maths questions by up to 27%
+<Cite id="muennighoff2025s1" />.
+
+### What RL adds
+
+RL with verifiable rewards raises pass@1, the accuracy of one sample. Yue et al. found that RL-trained models beat their
+base models at small $k$ but that the base models reach a higher pass@$k$ at large $k$, which suggests that RL mostly
+concentrates probability on solutions the base model could already sample <Cite id="yue2025" />. Liu et al. found that
+prolonged RL, over more steps and with techniques to keep exploration alive, does expand the set of problems the model
+can solve <Cite id="liu2025prorl" />. In <NoteLink to="test-time-compute-scaling">test-time compute</NoteLink> terms, RL
+turns a coverage the base model had at large $N$ into accuracy at $N = 1$, and lets one long sample do the work of many
+short ones.
 
 ## Worked example
 
+**One GRPO group.** A problem has the answer 30. The policy samples $G = 4$ responses with thinking lengths of 600,
+2,400, 900 and 3,100 tokens. The checker marks the second and fourth right.
+
+1. Rewards: $r = (0, 1, 0, 1)$. The mean is 0.5 and the standard deviation is 0.5.
+2. Advantages: $\hat A = \big((0 - 0.5)/0.5, (1 - 0.5)/0.5, (0 - 0.5)/0.5, (1 - 0.5)/0.5\big) = (-1, 1, -1, 1)$.
+3. Every token of the two long responses is pushed up and every token of the two short ones down. The update favours
+   whatever the long responses did, including thinking longer.
+4. If all four had been right, $r = (1, 1, 1, 1)$, the standard deviation would be 0, the advantages would be undefined
+   or zero, and the group would teach nothing. DAPO's dynamic sampling drops such groups and samples others
+   <Cite id="yu2025dapo" />.
+
+**With a length penalty.** Subtract 0.05 per 1,000 thinking tokens. The rewards
+become $(0 - 0.03, 1 - 0.12, 0 - 0.045, 1 - 0.155) = (-0.03, 0.88, -0.045, 0.845)$. The mean is 0.4125 and the standard
+deviation is 0.4502. The advantages are $(-0.983, 1.038, -1.016, 0.961)$. The right answers still dominate, but among
+them the shorter one, at 2,400 tokens, now gets the larger advantage.
+
+**The pipeline, stage by stage.**
+
+| Stage                     | Data                                             | Signal                            | What it changes                    |
+| ------------------------- | ------------------------------------------------ | --------------------------------- | ---------------------------------- |
+| Cold start                | Thousands of long, readable reasoning examples   | Supervised next-token loss        | Format and readability             |
+| Reasoning RL              | Maths, code, science and logic problems          | Answer checker, format, language  | Accuracy and length of reasoning   |
+| Rejection sampling + SFT  | About 800,000 filtered samples                   | Supervised next-token loss        | Breadth: reasoning and other tasks |
+| RL for all scenarios      | Reasoning problems and general prompts           | Checkers and reward models        | Helpfulness and harmlessness       |
+| Distillation              | The same 800,000 samples                         | Supervised next-token loss        | Small models inherit the reasoning |
+
 ## Cost
+
+Reasoning RL is dominated by generation. Each step samples $G$ responses per problem, each up to tens of thousands of
+tokens, so rollouts cost far more than the gradient step. Kimi k1.5 scaled the context of its RL to 128,000 tokens and
+reused partial rollouts to keep the cost manageable <Cite id="kimi2025k15" />. The trained model costs more at inference
+too, because every answer carries its chain of thought; <NoteLink to="controlling-reasoning-length">controlling
+reasoning length</NoteLink> covers methods that shorten it. Distillation moves the training cost to one large run and a
+cheap fine-tune of each smaller model.
 
 ## Trade-offs
 
+- **Only checkable tasks.** Verifiable rewards exist for maths, code and puzzles. Open-ended tasks need learned reward
+  models, with the hacking that brings.
+- **Readability against freedom.** Pure RL produced mixed-language, hard-to-read reasoning in R1-Zero. Cold-start data
+  and a language reward fix it at a small cost in benchmark accuracy <Cite id="deepseek2025r1" />.
+- **Monitoring the chain of thought.** A long chain of thought shows how the model reached its answer, which helps to
+  catch reward hacking. Baker et al. found that penalising undesirable reasoning in the chain of thought during training
+  taught models to hide it while still hacking the reward <Cite id="baker2025" />.
+- **RL or distillation.** For a small model, distilling a strong reasoner is cheaper and better than RL from its own
+  samples. RL is what produces the strong reasoner in the first place.
+
 ## Pitfalls
+
+- **Groups with no signal.** Problems that are always solved or never solved give zero advantages. Filter the training
+  set by difficulty, or drop and resample such groups.
+- **Length growth for its own sake.** Length normalisation in the loss can reward long wrong answers
+  <Cite id="liu2025drgrpo" />. Check that accuracy, not only length, rises.
+- **<Gloss name="entropy-collapse">Entropy collapse</Gloss>.** A policy that commits to one way of answering stops
+  sampling alternatives and stops learning, as the toy does when it settles on 8,000 tokens. Clip-higher, entropy
+  bonuses or <Gloss name="kl" /> resets keep exploration alive <Cite id="yu2025dapo" /> <Cite id="liu2025prorl" />.
+- **Weak checkers.** A checker that accepts wrong answers in some format is a reward to hack. Test the checker before
+  training against it.

@@ -1,25 +1,24 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
+import { cartesian, heatmap, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  Curve,
-  Figure,
-  Handle,
-  Plot,
-  Points,
-  Raster,
-  Readout,
-  choice,
-  formatNumber,
-  int,
-  slider,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
-import { linspace, toFlat } from 'aifn-compute/foundation/tensor'
-import { CONTESTED, UNASSIGNED, decide, expectedAccuracy, fit, makeData, type Method, type Vec2 } from './reductions'
+  DraggablePoints,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  Select,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { linspace, toFlat } from 'omai-engine/tensor'
+import { CONTESTED, UNASSIGNED, classify, expectedAccuracy, fit, makeData, type Method, type Vec2 } from './reductions'
 
 const LO = -4
 const HI = 4
 const GRID = toFlat(linspace(LO, HI, 61))
+/** The grid cells row by row, bottom row first (heatmap row 0 is at the bottom). */
+const CELLS = GRID.flatMap((b) => GRID.map((a): [number, number] => [a, b]))
 const PER_CLASS = 40
 const CLASS_NAMES = ['class 1', 'class 2', 'class 3', 'class 4']
 /** Class 2 sits between classes 1 and 3, so no line separates it from the rest. */
@@ -56,39 +55,69 @@ function boundary([w0, w1, w2]: [number, number, number]): { x: number[]; y: num
  * error-correcting output code with Hamming decoding, and multinomial logistic regression.
  */
 export function MulticlassReductions({ initial = 'ovr-argmax' }: { initial?: Method }) {
+  const t = useTokens()
   const [centres, setCentres] = useState<Vec2[]>(START)
-  const state = useFigureState({
-    method: choice<Method>(METHODS, initial, { label: 'method' }),
-    spread: slider(0.3, 1.6, 0.8, { step: 0.05, label: 'class spread (standard deviation)' }),
-    seed: int(3, { min: 1, max: 20, label: 'data seed' }),
-  })
+  const { values: state, set } = useParams({ method: initial, spread: 0.8, seed: 3 })
   const { method, spread, seed } = state
+  const slots = useMemo(() => [t.tab0, t.tab1, t.tab2, t.tab3], [t])
 
   const data = useMemo(() => makeData(seed, centres, PER_CLASS, spread), [seed, centres, spread])
   const fitted = useMemo(() => fit(data, method), [data, method])
 
   const { z, unassigned, contested } = useMemo(() => {
-    const z = GRID.map((b) => GRID.map((a) => decide(fitted, [a, b], data.k).value))
-    const flat = z.flat()
+    const flat = classify(fitted, CELLS, data.k).map((d) => d.value)
+    const z = GRID.map((_, r) => flat.slice(r * GRID.length, (r + 1) * GRID.length))
     const share = (v: number) => flat.filter((c) => c === v).length / flat.length
     return { z, unassigned: share(UNASSIGNED), contested: share(CONTESTED) }
   }, [fitted, data.k])
   const accuracy = useMemo(() => expectedAccuracy(fitted, data), [fitted, data])
 
-  const points = useMemo(() => ({ x: data.x.map((p) => p[0]), y: data.x.map((p) => p[1]) }), [data])
-  // One-versus-rest draws each binary boundary in its class's colour: the claimed side of line k is class k's.
-  const lines = useMemo(
-    () => (method === 'ovr-argmax' || method === 'ovr-claimed' ? fitted.weights.map((w) => boundary(w)) : []),
-    [fitted, method],
+  // The predicted class in its colour; cells with no single class drawn apart: light grey unassigned, dark grey contested.
+  const cells = useMemo(
+    () => [
+      heatmap(
+        z.map((r) => r.map((c) => (c < 0 ? Number.NaN : c))),
+        { x: GRID, y: GRID, smooth: 'cells', ramp: slots, range: [0, 3], colourBar: false, opacity: 0.45 },
+      ),
+      heatmap(
+        z.map((r) => r.map((c) => (c === UNASSIGNED ? 0 : c === CONTESTED ? 1 : Number.NaN))),
+        { x: GRID, y: GRID, smooth: 'cells', ramp: [t.grid, t.muted], range: [0, 1], colourBar: false, opacity: 0.8 },
+      ),
+    ],
+    [z, slots, t],
   )
 
-  const xAxis = useAxis({ label: 'x₁', range: [LO, HI] })
-  const yAxis = useAxis({ label: 'x₂', range: [LO, HI] })
+  const build = useCallback(
+    (fig: Figure) => {
+      // One-versus-rest draws each binary boundary in its class's colour: the claimed side of line k is class k's.
+      const ovr = method === 'ovr-argmax' || method === 'ovr-claimed' ? fitted.weights.map((w) => boundary(w)) : []
+      return cartesian(
+        [
+          ...cells,
+          points(
+            CLASS_NAMES.map((name, k) => ({
+              name,
+              x: data.x.filter((_, i) => data.y[i] === k).map((p) => p[0]),
+              y: data.x.filter((_, i) => data.y[i] === k).map((p) => p[1]),
+              colour: slots[k],
+            })),
+          ),
+          ...(ovr.length > 0
+            ? [lines(ovr.map((l, k) => ({ name: `${k + 1} vs rest, score 0`, x: l.x, y: l.y, colour: slots[k] })))]
+            : []),
+        ],
+        { figure: fig, x: { label: 'x₁', limits: [LO, HI] }, y: { label: 'x₂', limits: [LO, HI] } },
+      )
+    },
+    [cells, data, fitted, method, slots],
+  )
+
   const pct = (v: number) => `${formatNumber(100 * v)}%`
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Four classes, five multiclass rules"
-      state={state}
       caption={
         <>
           Four Gaussian classes of 40 points each; every binary classifier is a ridge-penalised linear logistic
@@ -101,47 +130,57 @@ export function MulticlassReductions({ initial = 'ovr-argmax' }: { initial?: Met
           cluster.
         </>
       }
-      readouts={
+      controls={
         <>
-          <Readout label="training accuracy" value={pct(accuracy)} />
-          <Readout label="plane unassigned" value={pct(unassigned)} />
-          <Readout label="plane contested" value={pct(contested)} />
-          <Readout
-            label="binary problems × examples"
-            value={fitted.problems === 0 ? 'one joint fit' : `${fitted.problems} × ${fitted.problemSize}`}
+          <Select label="method" value={method} options={METHODS} onChange={(v) => set({ method: v })} />
+          <NumberField
+            label="class spread (standard deviation)"
+            value={spread}
+            onChange={(v) => set({ spread: v })}
+            min={0.3}
+            max={1.6}
+            step={0.05}
+          />
+          <NumberField
+            label="data seed"
+            value={seed}
+            onChange={(v) => set({ seed: v })}
+            min={1}
+            max={20}
+            step={1}
+            integer
+            slider={false}
           />
         </>
       }
+      readouts={[
+        { label: 'training accuracy', value: pct(accuracy) },
+        { label: 'plane unassigned', value: pct(unassigned) },
+        { label: 'plane contested', value: pct(contested) },
+        {
+          label: 'binary problems × examples',
+          value: fitted.problems === 0 ? 'one joint fit' : `${fitted.problems} × ${fitted.problemSize}`,
+        },
+      ]}
     >
-      <Plot
-        x={xAxis}
-        y={yAxis}
-        height={440}
-        ariaLabel="Predicted class over the plane for the chosen multiclass rule, with the training points"
+      <div
+        role="img"
+        aria-label="Predicted class over the plane for the chosen multiclass rule, with the training points"
       >
-        <Raster
-          x={GRID}
-          y={GRID}
-          z={z}
-          scale="categorical"
-          categoryNames={CLASS_NAMES}
-          fillOpacity={0.45}
-          valueLabel="predicted"
+        <ResponsiveChart
+          aspect={720 / 440}
+          narrowAspect={1}
+          build={build}
+          overlay={
+            <DraggablePoints
+              points={centres}
+              colour={(i) => slots[i] ?? t.fg}
+              labels={centres.map((_, k) => `mean ${k + 1}`)}
+              onChange={(pts) => setCentres(pts.map((p): Vec2 => [clamp(p[0]), clamp(p[1])]))}
+            />
+          }
         />
-        <Points name="training point" x={points.x} y={points.y} group={data.y} groupNames={CLASS_NAMES} live />
-        {lines.map((l, k) => (
-          <Curve key={k} name={`${k + 1} vs rest, score 0`} x={l.x} y={l.y} slot={k} live />
-        ))}
-        {centres.map((c, k) => (
-          <Handle
-            key={k}
-            kind="point"
-            at={c}
-            label={`mean ${k + 1}`}
-            onDrag={([a, b]) => setCentres((cs) => cs.map((old, j): Vec2 => (j === k ? [clamp(a), clamp(b)] : old)))}
-          />
-        ))}
-      </Plot>
-    </Figure>
+      </div>
+    </FigureFrame>
   )
 }

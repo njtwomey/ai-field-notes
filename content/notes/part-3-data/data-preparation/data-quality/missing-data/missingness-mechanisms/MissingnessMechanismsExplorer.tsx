@@ -1,33 +1,34 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, int, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
-import { normal, stream, uniform } from 'aifn-compute/foundation/random'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { linearModel } from 'omai-engine/linear'
+import { mean } from 'omai-engine/stats'
+import { Generator, keyFromPath } from 'omai-engine/random'
+import { item } from 'omai-engine/tensor'
 
 const SAMPLE_SIZE = 160
 
+type Mechanism = 'mcar' | 'mar' | 'mnar'
+
+const MECHANISM_OPTIONS: { value: Mechanism; label: string }[] = [
+  { value: 'mcar', label: 'MCAR (independent coin flip)' },
+  { value: 'mar', label: 'MAR (missingness depends on X)' },
+  { value: 'mnar', label: 'MNAR (missingness depends on Y)' },
+]
+
 export function MissingnessMechanismsExplorer() {
-  const state = useFigureState({
-    mechanism: choice<'mcar' | 'mar' | 'mnar'>(
-      [
-        { value: 'mcar', label: 'MCAR (independent coin flip)' },
-        { value: 'mar', label: 'MAR (missingness depends on X)' },
-        { value: 'mnar', label: 'MNAR (missingness depends on Y)' },
-      ],
-      'mcar',
-      { label: 'mechanism' },
-    ),
-    missingRate: slider(0.1, 0.7, 0.4, { step: 0.05, label: 'missingness fraction' }),
-    seed: int(3, { min: 1, max: 20, label: 'sample seed' }),
-  })
+  const { values, set } = useParams({ mechanism: 'mcar' as Mechanism, missingRate: 0.4, seed: 3 })
 
   const data = useMemo(() => {
-    const rng = stream(state.seed)
+    const rng = new Generator(keyFromPath(0, values.seed))
     const xs: number[] = []
     const ys: number[] = []
 
     // Generate bivariate normal data: X ~ N(0, 1), Y = 0.75 * X + eps, eps ~ N(0, 0.6^2)
     for (let i = 0; i < SAMPLE_SIZE; i++) {
-      const x = normal(rng, 0, 1)
-      const eps = normal(rng, 0, 0.6)
+      const x = item(rng.normal([], 0, 1))
+      const eps = item(rng.normal([], 0, 0.6))
       const y = 0.75 * x + eps
       xs.push(x)
       ys.push(y)
@@ -37,34 +38,40 @@ export function MissingnessMechanismsExplorer() {
     // R = 1 means observed, R = 0 means missing
     const isObserved: boolean[] = []
 
-    if (state.mechanism === 'mcar') {
+    if (values.mechanism === 'mcar') {
       for (let i = 0; i < SAMPLE_SIZE; i++) {
-        isObserved.push(uniform(rng) >= state.missingRate)
+        isObserved.push(item(rng.uniform([])) >= values.missingRate)
       }
-    } else if (state.mechanism === 'mar') {
+    } else if (values.mechanism === 'mar') {
+      // Missingness in Y depends on X: sort or score by X
+      // Sigmoid probability of missingness: P(missing) = sigmoid(k * (X - c))
+      // Adjust shift so expected missing rate aligns with target
       // Missingness in Y depends on X: sort or score by X
       // Sigmoid probability of missingness: P(missing) = sigmoid(k * (X - c))
       // Adjust shift so expected missing rate aligns with target
       const scores = xs.map((x) => x)
       const sorted = [...scores].sort((a, b) => a - b)
-      const cutIdx = Math.floor((1 - state.missingRate) * SAMPLE_SIZE)
+      const cutIdx = Math.floor((1 - values.missingRate) * SAMPLE_SIZE)
       const cutoff = sorted[Math.min(SAMPLE_SIZE - 1, Math.max(0, cutIdx))]
       for (let i = 0; i < SAMPLE_SIZE; i++) {
         // Points with X > cutoff have higher probability of being missing
+        // Points with X > cutoff have higher probability of being missing
         const probMis =
-          xs[i] > cutoff ? Math.min(0.95, state.missingRate * 1.8) : Math.max(0.05, state.missingRate * 0.2)
-        isObserved.push(uniform(rng) >= probMis)
+          xs[i] > cutoff ? Math.min(0.95, values.missingRate * 1.8) : Math.max(0.05, values.missingRate * 0.2)
+        isObserved.push(item(rng.uniform([])) >= probMis)
       }
     } else {
       // MNAR: Missingness in Y depends on Y itself!
       // Points with high Y are hidden (e.g. high earners omitting salary)
+      // MNAR: Missingness in Y depends on Y itself!
+      // Points with high Y are hidden (e.g. high earners omitting salary)
       const sorted = [...ys].sort((a, b) => a - b)
-      const cutIdx = Math.floor((1 - state.missingRate) * SAMPLE_SIZE)
+      const cutIdx = Math.floor((1 - values.missingRate) * SAMPLE_SIZE)
       const cutoff = sorted[Math.min(SAMPLE_SIZE - 1, Math.max(0, cutIdx))]
       for (let i = 0; i < SAMPLE_SIZE; i++) {
         const probMis =
-          ys[i] > cutoff ? Math.min(0.95, state.missingRate * 1.8) : Math.max(0.05, state.missingRate * 0.2)
-        isObserved.push(uniform(rng) >= probMis)
+          ys[i] > cutoff ? Math.min(0.95, values.missingRate * 1.8) : Math.max(0.05, values.missingRate * 0.2)
+        isObserved.push(item(rng.uniform([])) >= probMis)
       }
     }
 
@@ -84,24 +91,17 @@ export function MissingnessMechanismsExplorer() {
     }
 
     // Population true stats
-    const trueMeanY = ys.reduce((a, b) => a + b, 0) / ys.length
+    const trueMeanY = mean(ys)
 
     // Observed sample stats (complete case analysis)
     const nObs = obsY.length
-    const obsMeanY = nObs > 0 ? obsY.reduce((a, b) => a + b, 0) / nObs : 0
-    const obsMeanX = nObs > 0 ? obsX.reduce((a, b) => a + b, 0) / nObs : 0
+    const obsMeanY = nObs > 0 ? mean(obsY) : 0
+    const obsMeanX = nObs > 0 ? mean(obsX) : 0
 
-    // OLS slope on observed cases: beta1 = sum((x - meanX) * (y - meanY)) / sum((x - meanX)^2)
-    let sxy = 0
-    let sxx = 0
-    for (let i = 0; i < nObs; i++) {
-      const dx = obsX[i] - obsMeanX
-      const dy = obsY[i] - obsMeanY
-      sxy += dx * dy
-      sxx += dx * dx
-    }
-    const obsSlope = sxx > 1e-6 ? sxy / sxx : 0.75
-    const obsIntercept = obsMeanY - obsSlope * obsMeanX
+    // OLS fit on the observed cases
+    const ols = nObs >= 2 ? linearModel({ alpha: 0 }).fit({ x: obsX.map((x) => [x]), y: obsY }).params : undefined
+    const obsSlope = ols?.coef[0] ?? 0.75
+    const obsIntercept = ols?.intercept ?? obsMeanY - obsSlope * obsMeanX
 
     // Regression curves from -3 to 3
     const curveX = [-3, -2, -1, 0, 1, 2, 3]
@@ -122,39 +122,86 @@ export function MissingnessMechanismsExplorer() {
       trueLineY,
       obsLineY,
     }
-  }, [state.mechanism, state.missingRate, state.seed])
-
-  const xAxis = useAxis({ label: 'feature X (fully observed)', range: [-3, 3] })
-  const yAxis = useAxis({ label: 'target Y (subject to missingness)', range: [-3, 3] })
+  }, [values.mechanism, values.missingRate, values.seed])
 
   const meanBias = Math.abs(data.obsMeanY - data.trueMeanY)
   const slopeBias = Math.abs(data.obsSlope - data.trueSlope)
 
+  const t = useTokens()
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          points([
+            { name: 'observed points (complete cases)', x: data.obsX, y: data.obsY, colour: t.tab0, size: 5 },
+            { name: 'missing values in Y (unobserved)', x: data.misX, y: data.misY, colour: t.tab1, size: 5 },
+          ]),
+          lines([
+            {
+              name: 'true population line (β₁ = 0.75)',
+              x: data.curveX,
+              y: data.trueLineY,
+              colour: t.tab2,
+              dash: 'dashed',
+              width: 2,
+            },
+            { name: 'complete-case OLS fit', x: data.curveX, y: data.obsLineY, colour: t.tab0, width: 2.5 },
+          ]),
+        ],
+        {
+          figure: fig,
+          title: 'Observed vs unobserved observations',
+          x: { label: 'feature X (fully observed)', limits: [-3, 3] },
+          y: { label: 'target Y (subject to missingness)', limits: [-3, 3] },
+        },
+      ),
+    [data, t],
+  )
+
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Rubin missingness mechanisms and estimation bias"
-      state={state}
-      hoverReadout={false}
       caption="Simulated bivariate Gaussian sample with missingness introduced in Y. Under MCAR, missingness is independent of all variables: observed cases form an unbiased sample of the population. Under MAR, missingness depends only on observed X: the marginal mean of Y is shifted, but the conditional regression slope beta_1 remains asymptotically unbiased. Under MNAR, missingness depends directly on unobserved Y: truncation induces severe attenuation bias in both the marginal mean and the regression slope."
-      readouts={
+      controls={
         <>
-          <Readout label="missing fraction" value={`${(data.actualMisRate * 100).toFixed(0)}%`} />
-          <Readout
-            label="marginal mean Y (obs vs true)"
-            value={`${data.obsMeanY.toFixed(2)} vs ${data.trueMeanY.toFixed(2)}`}
+          <Select
+            label="mechanism"
+            value={values.mechanism}
+            options={MECHANISM_OPTIONS}
+            onChange={(v) => set({ mechanism: v })}
           />
-          <Readout label="mean bias |Δμ|" value={meanBias.toFixed(2)} />
-          <Readout label="OLS slope β₁ (obs vs true)" value={`${data.obsSlope.toFixed(2)} vs 0.75`} />
-          <Readout label="slope bias |Δβ|" value={slopeBias.toFixed(2)} />
+          <NumberField
+            label="missingness fraction"
+            value={values.missingRate}
+            onChange={(v) => set({ missingRate: v })}
+            min={0.1}
+            max={0.7}
+            step={0.05}
+          />
+          <NumberField
+            label="sample seed"
+            value={values.seed}
+            onChange={(v) => set({ seed: v })}
+            min={1}
+            max={20}
+            integer
+          />
         </>
       }
+      readouts={[
+        { label: 'missing fraction', value: `${(data.actualMisRate * 100).toFixed(0)}%` },
+        {
+          label: 'marginal mean Y (obs vs true)',
+          value: `${data.obsMeanY.toFixed(2)} vs ${data.trueMeanY.toFixed(2)}`,
+        },
+        { label: 'mean bias |Δμ|', value: meanBias.toFixed(2) },
+        { label: 'OLS slope β₁ (obs vs true)', value: `${data.obsSlope.toFixed(2)} vs 0.75` },
+        { label: 'slope bias |Δβ|', value: slopeBias.toFixed(2) },
+      ]}
     >
-      <Plot x={xAxis} y={yAxis} title="Observed vs unobserved observations">
-        <Points name="observed points (complete cases)" x={data.obsX} y={data.obsY} slot={0} size={5} />
-        <Points name="missing values in Y (unobserved)" x={data.misX} y={data.misY} slot={1} size={5} />
-        <Curve name="true population line (β₁ = 0.75)" x={data.curveX} y={data.trueLineY} dashed slot={2} width={2} />
-        <Curve name="complete-case OLS fit" x={data.curveX} y={data.obsLineY} slot={0} width={2.5} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

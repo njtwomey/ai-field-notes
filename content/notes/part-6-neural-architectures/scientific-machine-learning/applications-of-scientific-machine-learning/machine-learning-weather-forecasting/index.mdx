@@ -2,25 +2,207 @@
 title: 'Machine-learning weather forecasting'
 kind: case-study
 summary: 'Pangu-Weather (3-D transformer), GraphCast (message passing on an icosahedral mesh), FourCastNet (Fourier operator) and GenCast (diffusion ensemble) learn to step the global atmosphere from ERA5 reanalysis and are scored against numerical weather prediction.'
-tags: [scientific-machine-learning, graph-neural-networks, case-study]
-aliases: ['GraphCast', 'Pangu-Weather', 'FourCastNet', 'GenCast', 'data-driven weather prediction']
+tags: [scientific-machine-learning, graph-neural-networks, case-study, worked-example]
+aliases: ['GraphCast', 'Pangu-Weather', 'FourCastNet', 'GenCast', 'data-driven weather prediction', 'machine learning weather prediction', 'MLWP']
 requires: [message-passing-neural-network, operator-learning]
-related: [weather-and-climate-datasets, fourier-neural-operator, graph-and-mesh-neural-operators, latent-diffusion]
-references: []
-status: stub
-updated: 2026-10-17
+related: [weather-and-climate-datasets, graph-and-mesh-neural-operators, fourier-neural-operator, diffusion-models, continuous-ranked-probability-score-and-interval-scores, bifurcations-and-chaos, surrogate-models-and-emulators, vision-transformer]
+references: [lam2023graphcast, bi2023pangu, pathak2022fourcastnet, price2025gencast, hersbach2020era5, rasp2024weatherbench2, keisler2022, bonev2023sfno, kochkov2024neuralgcm, lang2024aifs]
+status: draft
+updated: 2026-12-05
 ---
 
+import { EnsembleMeanBlur } from './EnsembleMeanBlur'
+import { GraphCastDiagram } from './GraphCastDiagram'
+
 <Definition>
-To be written.
+**Machine-learning weather prediction** trains a network $\Phi_{\thetavec}$ to advance the state of the global
+atmosphere by one time step $\Delta$, usually 6 or 12 hours. The state $\Xmat^{t}$ holds a few hundred variables
+(temperature, wind, humidity and geopotential at several pressure levels, plus surface fields) at every point of a
+global grid. The network reads the latest states, such as $\Xmat^{t-\Delta}$ and $\Xmat^{t}$, and outputs
+$\hat\Xmat^{t+\Delta}$. A forecast for lead time $k\Delta$ applies the network $k$ times, each time feeding its own
+output back as input. The parameters are fitted to decades of reanalysis, the best estimate of the past atmosphere, and
+the forecasts are scored against <Gloss name="nwp" /> on the same verification data <Cite id="lam2023graphcast" />.
 </Definition>
 
 ## At a glance
 
+<SpecTable
+  columns={['Pangu-Weather', 'GraphCast', 'FourCastNet', 'GenCast']}
+  rows={{
+    'First preprint': ['2022', '2022', '2022', '2023'],
+    'Processor': ['3-D windowed transformer', 'message passing on a multi-mesh', 'Fourier mixing in a vision transformer', 'graph transformer inside a diffusion model'],
+    'Grid': ['0.25°, 13 pressure levels', '0.25°, 37 pressure levels', '0.25°, 20 variables', '0.25°, 13 pressure levels'],
+    'Time step': ['1, 3, 6 and 24 h (four models)', '6 h', '6 h', '12 h'],
+    'Output': ['one forecast', 'one forecast', 'one forecast', 'a sample; repeated draws form an ensemble'],
+    'Benchmark': ['IFS high-resolution forecast', 'IFS high-resolution forecast', 'IFS high-resolution forecast', 'IFS ensemble (ENS)'],
+  }}
+/>
+
+All four learn from ERA5, the European Centre for Medium-Range Weather Forecasts (ECMWF) reanalysis: hourly global
+fields from 1979 onwards (since extended back to 1940) on a 0.25° latitude-longitude grid, with 37 pressure levels
+<Cite id="hersbach2020era5" />. The grid has $721 \times 1440 = 1{,}038{,}240$ points. The benchmark is ECMWF's
+Integrated Forecasting System (IFS), the physics-based model that ERA5 itself was made with.
+
+## The problem
+
+A numerical weather prediction system solves the equations of fluid motion and thermodynamics on a grid, with
+parameterisations for processes the grid cannot resolve, such as clouds and turbulence. Each forecast starts from an
+analysis: an estimate of the current state that data assimilation combines from observations and a short previous
+forecast. A 10-day high-resolution forecast takes about an hour on a supercomputer <Cite id="lam2023graphcast" />, and
+an ensemble of 50 forecasts multiplies that cost.
+
+A learned model replaces only the time stepper. It keeps the analysis as its starting point and keeps the target: the
+state 6 or 12 hours later. It changes where the dynamics come from. The equations are not written down; the map from one
+state to the next is fitted to about 40 years of reanalysis, in which observations have already corrected the errors of
+the physics. The trained network runs in seconds to minutes on one accelerator: GraphCast produces a 10-day forecast in
+under one minute <Cite id="lam2023graphcast" />, and FourCastNet a week-long forecast in under two seconds
+<Cite id="pathak2022fourcastnet" />.
+
+Written as a learning problem, the model is a one-step <NoteLink to="operator-learning">operator</NoteLink> on functions
+on the sphere. GraphCast predicts the change rather than the new state,
+
+$$
+\hat\Xmat^{t+\Delta} = \Xmat^{t} + \Phi_{\thetavec}\paren{\Xmat^{t-\Delta}, \Xmat^{t}},
+$$
+
+because the change over 6 hours is small next to the state and has a more uniform scale across variables. A forecast of
+lead time $k\Delta$ is the composition $\hat\Xmat^{t+k\Delta} = F(\hat\Xmat^{t+(k-1)\Delta}, \dots)$ with $F$ the
+one-step map. A 10-day forecast at $\Delta = 6$ hours is 40 calls.
+
 ## Architecture
+
+The four systems share an encode-process-decode shape. An encoder maps the grid to an internal representation, a
+processor mixes information across the globe, and a decoder maps back to the grid. They differ in how the processor
+moves information between distant points, which a 6-hour step needs: a jet stream carries air about 1,000 km in that
+time, which is about 36 grid cells of 28 km at the equator.
+
+<GraphCastDiagram />
+
+**GraphCast** is a <NoteLink to="graph-and-mesh-neural-operators">mesh neural operator</NoteLink>
+<Cite id="lam2023graphcast" />. Its processor works on a multi-mesh built from a regular icosahedron. Each refinement
+splits every triangle into four, so refinement $r$ has $10 \cdot 4^{r} + 2$ nodes: 12 for the icosahedron, 162 after two
+refinements and 40,962 after six. The multi-mesh has the nodes of the finest mesh and the edges of all seven meshes
+together. Edges of the coarsest mesh are thousands of kilometres long, so one round of
+<NoteLink to="message-passing-neural-network">message passing</NoteLink> moves information across an ocean, while the
+finest edges are about 110 km long. The encoder sends messages from each grid point to nearby mesh nodes, the processor
+applies 16 rounds of <Gloss name="gnn">message passing</Gloss> with separate weights per round, and the decoder sends
+messages from mesh nodes back to grid points. The model has 36.7 million parameters. Keisler's earlier model used the
+same design at 1° resolution <Cite id="keisler2022" />.
+
+**Pangu-Weather** cuts the 3-D atmosphere into patches over pressure level, latitude and longitude, and applies a 3-D
+windowed transformer <Cite id="bi2023pangu" />. Attention within local windows, with windows shifted between layers,
+mixes neighbouring patches. A grid on the sphere is not the same at every latitude, so each window's attention bias
+depends on its absolute latitude and pressure level; the authors call this an Earth-specific positional bias.
+Pangu-Weather trains four separate models with steps of 1, 3, 6 and 24 hours. A 7-day forecast uses the 24-hour model 7
+times instead of the 6-hour model 28 times, and fewer steps accumulate less error.
+
+**FourCastNet** is a <Gloss name="vit">vision transformer</Gloss> whose token mixing
+is a <NoteLink to="fourier-neural-operator">Fourier neural operator</NoteLink> layer: the patch tokens are Fourier
+transformed over the grid, each frequency is processed by a small shared network, and the result is transformed back
+<Cite id="pathak2022fourcastnet" />. One such layer couples every pair of points on the globe. A
+<NoteLink to="fourier-transform">Fourier transform</NoteLink> over latitude treats the poles as neighbours of each
+other, which they are not; the spherical Fourier neural operator replaces it with a spherical harmonic transform and
+gives stabler long rollouts <Cite id="bonev2023sfno" />.
+
+**GenCast** is a conditional <NoteLink to="diffusion-models">diffusion model</NoteLink> <Cite id="price2025gencast" />.
+It does not output one next state. It starts from noise on the grid and removes it in a sequence of denoising steps,
+each conditioned on the two previous states, so its output is a sample from a learned distribution of the next state.
+The denoiser is an encoder-processor-decoder with a <NoteLink to="graph-transformer">graph transformer</NoteLink> on a
+refined icosahedral mesh as processor. Drawing $M$ samples with different noise, and rolling each out with fresh noise
+at every 12-hour step, gives an ensemble of $M$ forecasts.
 
 ## Training
 
+**Loss.** The deterministic models minimise a weighted squared error over grid points, variables and rollout steps:
+
+$$
+L(\thetavec) = \frac{1}{K}\sum_{k=1}^{K}\ \frac{1}{N}\sum_{i=1}^{N} a_i \sum_{v} w_v\,{\paren{\hat x^{t+k\Delta}_{i v} - x^{t+k\Delta}_{i v}}}^2 .
+$$
+
+Here $N$ is the number of grid points, $a_i$ is the area of grid cell $i$ divided by the mean cell area, $w_v$ weights
+variable $v$ (a pressure level counts as part of the variable), and $K$ is the number of rollout steps in the loss. A
+0.25° cell at latitude 60° covers half the area of a cell at the equator, so $a_i \propto \cos(\text{latitude}_i)$ gives
+it half the weight. GraphCast scales each variable's error by the inverse variance of its 6-hour change, so that slowly
+varying fields count as much as fast ones <Cite id="lam2023graphcast" />.
+
+**Data.** GraphCast trains on ERA5 from 1979 to 2017 and is tested on 2018 onwards, so no test year was seen in
+training. Every input and output variable is standardised to zero mean and unit variance.
+
+**Rollout training.** A one-step model applied 40 times reads its own errors as inputs it never saw in training, and the
+errors grow. GraphCast is first trained with $K = 1$ and then fine-tuned with $K$ increased step by step to 12 (3 days),
+back-propagating through the whole rollout <Cite id="lam2023graphcast" />. The model learns to correct the errors its
+own earlier steps make. The same rollout loss pushes the forecast towards the mean of the possible futures, which is the
+blurring described below.
+
+**Diffusion training.** GenCast is trained with the denoising loss of a diffusion model: noise of a random level is
+added to the true next state, and the denoiser predicts the clean state from the noisy one and the conditioning states
+<Cite id="price2025gencast" />. The loss has no rollout, and the samples keep the sharpness of real weather at every
+lead time.
+
 ## What is distinctive
 
+**A squared-error forecast becomes the ensemble mean.** The atmosphere is chaotic: small errors in the analysis grow
+until, beyond about two weeks, the detailed state is unpredictable. For a forecast that minimises expected squared
+error, the best output at a long lead time is the mean of all the states the true atmosphere could be in, by the
+property that the <NoteLink to="squared-and-absolute-error-metrics">mean squared error</NoteLink> is minimised by the
+conditional mean. That mean is smooth. It has lower error than any single plausible state, but it shows no storm where
+every possible future has a storm in a slightly different place. The figure shows the effect on the Lorenz equations, a
+three-variable model of convection.
+
+<EnsembleMeanBlur />
+
+GraphCast's forecasts lose small-scale detail as lead time grows for this reason, and the loss of detail improves its
+root-mean-square error. GenCast avoids it by modelling the distribution instead of its mean. Its ensembles are scored
+with the <NoteLink to="continuous-ranked-probability-score-and-interval-scores">continuous ranked probability
+score</NoteLink> (<Gloss name="crps" />), which rewards a forecast distribution for being both sharp and calibrated.
+GenCast had better skill than the ECMWF ensemble on 97.2% of 1,320 combinations of variable, level and lead time
+<Cite id="price2025gencast" />.
+
+**The analysis still comes from physics.** Every model above starts from an analysis that a numerical system produced by
+data assimilation, and learns from a reanalysis made the same way. The learned model replaces the forecast step, not the
+observing system or the assimilation.
+
+**No conservation is built in.** The networks are not constrained to conserve mass or energy. Errors that a physics
+model would never make, such as slow drifts of global mean quantities, can build up over long rollouts. NeuralGCM is a
+hybrid that keeps a differentiable solver for the large-scale dynamics and learns only the small-scale physics
+<Cite id="kochkov2024neuralgcm" />. It is stable over decades of simulated climate, which purely learned medium-range
+models are not designed for.
+
+**Speed makes large ensembles affordable.** One learned forecast takes seconds to minutes on one accelerator, against
+about an hour on a supercomputer for the physics model. Ensembles of hundreds or thousands of members become practical,
+which helps for rare events whose probability a 50-member ensemble cannot resolve.
+
+**Operational use.** ECMWF's own learned model, AIFS, uses a graph encoder and decoder around a transformer processor,
+is trained on ERA5 and on ECMWF's operational analyses, and runs four times a day alongside the physics-based model
+<Cite id="lang2024aifs" />.
+
 ## Comparison
+
+**How models are scored.** WeatherBench 2 fixes the verification so that models from different groups can be compared
+<Cite id="rasp2024weatherbench2" />. Deterministic forecasts are scored by latitude-weighted root-mean-square error and
+anomaly correlation against ERA5 or against each centre's own analysis; ensembles by CRPS and by the match between
+ensemble spread and ensemble-mean error. The details matter: a model verified against the analysis it was initialised
+from is favoured at short lead times, and a smooth forecast is favoured by root-mean-square error at long lead times.
+
+**Against the physics model.** Pangu-Weather reported lower latitude-weighted root-mean-square error than the IFS
+high-resolution forecast for its headline variables at lead times up to a week <Cite id="bi2023pangu" />. GraphCast
+outperformed it on 90% of 1,380 verification targets <Cite id="lam2023graphcast" />. FourCastNet matched it at short
+lead times for large-scale variables <Cite id="pathak2022fourcastnet" />. GenCast was the first learned ensemble to beat
+the operational physics ensemble <Cite id="price2025gencast" />.
+
+**Between processors.** The processors encode different assumptions about how information moves on the sphere.
+
+<SpecTable
+  columns={['Long-range coupling', 'Built-in geometry', 'Main weakness']}
+  rows={{
+    'Windowed transformer (Pangu-Weather)': ['many layers of shifted windows', 'latitude-dependent attention bias', 'four models; error grows between them'],
+    'Multi-mesh message passing (GraphCast)': ['long edges of the coarse meshes', 'quasi-uniform nodes on the sphere', 'smooth at long lead times'],
+    'Fourier mixing (FourCastNet)': ['every layer is global', 'periodic grid; spherical harmonics in SFNO', 'less accurate than the later models'],
+    'Diffusion with a graph denoiser (GenCast)': ['as GraphCast', 'as GraphCast', 'tens of denoising steps per forecast step'],
+  }}
+/>
+
+**Where they fail.** The models inherit the reanalysis's biases, including its smoothing of extremes and its weak
+representation of small-scale precipitation. They extrapolate poorly to states outside the training climate, so a
+warming climate moves the test distribution away from the training one. Deterministic models underestimate the intensity
+of extreme events at long lead times, as the figure's ensemble mean does.

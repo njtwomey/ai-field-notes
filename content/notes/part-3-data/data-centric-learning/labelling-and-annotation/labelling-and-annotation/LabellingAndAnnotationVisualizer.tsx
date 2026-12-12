@@ -1,28 +1,24 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+
+type Strategy = 'economics' | 'active_learning' | 'dawid_skene'
+
+const STRATEGY_OPTIONS: { value: Strategy; label: string }[] = [
+  { value: 'active_learning', label: 'Active Learning (Uncertainty Sampling Efficiency)' },
+  { value: 'economics', label: 'Label Economics (Quality vs Cost per Strategy)' },
+  { value: 'dawid_skene', label: 'Dawid-Skene Aggregation vs Majority Vote' },
+]
 
 export function LabellingAndAnnotationVisualizer() {
-  const state = useFigureState({
-    strategy: choice<'economics' | 'active_learning' | 'dawid_skene'>(
-      [
-        { value: 'active_learning', label: 'Active Learning (Uncertainty Sampling Efficiency)' },
-        { value: 'economics', label: 'Label Economics (Quality vs Cost per Strategy)' },
-        { value: 'dawid_skene', label: 'Dawid-Skene Aggregation vs Majority Vote' },
-      ],
-      'active_learning',
-      { label: 'annotation evaluation lens' },
-    ),
-    labelBudget: slider(500, 5000, 2000, {
-      step: 500,
-      label: 'annotated sample count budget',
-    }),
-    annotatorNoise: slider(0.05, 0.45, 0.15, {
-      step: 0.05,
-      label: 'annotator error rate (1 - accuracy)',
-    }),
+  const { values, set } = useParams({
+    strategy: 'active_learning' as Strategy,
+    labelBudget: 2000,
+    annotatorNoise: 0.15,
   })
 
-  const { strategy, labelBudget, annotatorNoise } = state
+  const { strategy, labelBudget, annotatorNoise } = values
 
   const results = useMemo(() => {
     if (strategy === 'active_learning') {
@@ -92,92 +88,140 @@ export function LabellingAndAnnotationVisualizer() {
     }
   }, [strategy, labelBudget, annotatorNoise])
 
-  const axisX = useAxis({
-    label:
-      strategy === 'active_learning'
-        ? 'Number of Human Labels Acquired'
-        : strategy === 'economics'
-          ? 'Workflow (1: 1x Human, 2: 3x Crowd Vote, 3: Model-Assisted, 4: Active + Adjudication)'
-          : 'Individual Annotator Error Rate (%)',
-    range: strategy === 'active_learning' ? [400, 5100] : strategy === 'economics' ? [0.5, 4.5] : [4, 46],
-  })
-
-  const axisY = useAxis({
-    label: strategy === 'economics' ? 'Consensus Accuracy (%) / Cost Scale' : 'Model Validation Accuracy (%)',
-    range: strategy === 'economics' ? [60, 102] : [50, 100],
-  })
+  const t = useTokens()
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name:
+                strategy === 'active_learning'
+                  ? 'Active Learning Curve'
+                  : strategy === 'dawid_skene'
+                    ? 'Dawid-Skene Aggregation'
+                    : 'Quality Metric',
+              x: results.x,
+              y: results.y,
+              colour: t.tab0,
+              width: 2.5,
+            },
+          ]),
+          lines([
+            {
+              name:
+                strategy === 'active_learning'
+                  ? 'Uniform Random Sampling'
+                  : strategy === 'dawid_skene'
+                    ? 'Majority Vote Baseline'
+                    : 'Cost Scale',
+              x: results.x,
+              y: results.baseline,
+              colour: t.tab2,
+              width: 1.8,
+              dash: 'dashed',
+            },
+          ]),
+          points([
+            {
+              name: 'Operating Point',
+              x: [strategy === 'active_learning' ? labelBudget : strategy === 'dawid_skene' ? annotatorNoise * 100 : 4],
+              y: [results.activeVal],
+              colour: t.tab1,
+              size: 8,
+            },
+          ]),
+        ],
+        {
+          figure: fig,
+          title: 'Annotation Strategy Profile',
+          x: {
+            label:
+              strategy === 'active_learning'
+                ? 'Number of Human Labels Acquired'
+                : strategy === 'economics'
+                  ? 'Workflow (1: 1x Human, 2: 3x Crowd Vote, 3: Model-Assisted, 4: Active + Adjudication)'
+                  : 'Individual Annotator Error Rate (%)',
+            limits: strategy === 'active_learning' ? [400, 5100] : strategy === 'economics' ? [0.5, 4.5] : [4, 46],
+          },
+          y: {
+            label: strategy === 'economics' ? 'Consensus Accuracy (%) / Cost Scale' : 'Model Validation Accuracy (%)',
+            limits: strategy === 'economics' ? [60, 102] : [50, 100],
+          },
+        },
+      ),
+    [results, strategy, labelBudget, annotatorNoise, t],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Data Annotation Architecture & Efficiency Explorer"
-      state={state}
-      hoverReadout={false}
       caption="Evaluating data labeling architectures: Active learning achieves higher model accuracy with far fewer labels than random sampling; Dawid-Skene probabilistic aggregation outperforms majority vote under noisy crowds."
-      readouts={
+      controls={
         <>
-          {strategy === 'active_learning' && (
-            <>
-              <Readout label="Active Learning Accuracy" value={`${results.activeVal.toFixed(1)}%`} />
-              <Readout label="Random Baseline Accuracy" value={`${results.randomVal.toFixed(1)}%`} />
-              <Readout
-                label="Sample Efficiency Gain"
-                value={`+${results.gain.toFixed(1)}% pts`}
-                color="var(--blue-600)"
-              />
-            </>
-          )}
-          {strategy === 'economics' && (
-            <>
-              <Readout label="Top Strategy Quality" value="96.0% (Active + Adjudication)" />
-              <Readout label="Cost Optimization" value="Model-assisted pre-labeling halves multi-annotator cost" />
-            </>
-          )}
-          {strategy === 'dawid_skene' && (
-            <>
-              <Readout label="Dawid-Skene Consensus" value={`${results.activeVal.toFixed(1)}% accuracy`} />
-              <Readout label="Simple Majority Vote" value={`${results.randomVal.toFixed(1)}% accuracy`} />
-              <Readout label="Aggregation Advantage" value={`+${results.gain.toFixed(1)}% pts`} />
-            </>
-          )}
+          <Select
+            label="annotation evaluation lens"
+            value={values.strategy}
+            options={STRATEGY_OPTIONS}
+            onChange={(v) => set({ strategy: v })}
+          />
+          <NumberField
+            label="annotated sample count budget"
+            value={values.labelBudget}
+            onChange={(v) => set({ labelBudget: v })}
+            min={500}
+            max={5000}
+            step={500}
+            integer
+          />
+          <NumberField
+            label="annotator error rate (1 - accuracy)"
+            value={values.annotatorNoise}
+            onChange={(v) => set({ annotatorNoise: v })}
+            min={0.05}
+            max={0.45}
+            step={0.05}
+          />
         </>
       }
+      readouts={[
+        ...(strategy === 'active_learning'
+          ? [
+              { label: 'Active Learning Accuracy', value: `${results.activeVal.toFixed(1)}%` },
+              { label: 'Random Baseline Accuracy', value: `${results.randomVal.toFixed(1)}%` },
+              {
+                label: (
+                  <>
+                    <span
+                      aria-hidden
+                      className="mr-1.5 inline-block size-2 rounded-full"
+                      style={{ background: t.tab0 }}
+                    />
+                    Sample Efficiency Gain
+                  </>
+                ),
+                value: `+${results.gain.toFixed(1)}% pts`,
+              },
+            ]
+          : []),
+        ...(strategy === 'economics'
+          ? [
+              { label: 'Top Strategy Quality', value: '96.0% (Active + Adjudication)' },
+              { label: 'Cost Optimization', value: 'Model-assisted pre-labeling halves multi-annotator cost' },
+            ]
+          : []),
+        ...(strategy === 'dawid_skene'
+          ? [
+              { label: 'Dawid-Skene Consensus', value: `${results.activeVal.toFixed(1)}% accuracy` },
+              { label: 'Simple Majority Vote', value: `${results.randomVal.toFixed(1)}% accuracy` },
+              { label: 'Aggregation Advantage', value: `+${results.gain.toFixed(1)}% pts` },
+            ]
+          : []),
+      ]}
     >
-      <Plot x={axisX} y={axisY} title="Annotation Strategy Profile">
-        <Curve
-          name={
-            strategy === 'active_learning'
-              ? 'Active Learning Curve'
-              : strategy === 'dawid_skene'
-                ? 'Dawid-Skene Aggregation'
-                : 'Quality Metric'
-          }
-          x={results.x}
-          y={results.y}
-          slot={0}
-          width={2.5}
-        />
-        <Curve
-          name={
-            strategy === 'active_learning'
-              ? 'Uniform Random Sampling'
-              : strategy === 'dawid_skene'
-                ? 'Majority Vote Baseline'
-                : 'Cost Scale'
-          }
-          x={results.x}
-          y={results.baseline}
-          slot={2}
-          dashed
-          width={1.8}
-        />
-        <Points
-          name="Operating Point"
-          x={[strategy === 'active_learning' ? labelBudget : strategy === 'dawid_skene' ? annotatorNoise * 100 : 4]}
-          y={[results.activeVal]}
-          slot={1}
-          size={8}
-        />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

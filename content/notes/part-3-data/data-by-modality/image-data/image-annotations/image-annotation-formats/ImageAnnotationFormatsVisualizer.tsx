@@ -1,34 +1,37 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo, type ReactNode } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+
+type Mode = 'bbox_formats' | 'mask_compression' | 'keypoint_loss'
+
+const MODES: { value: Mode; label: string }[] = [
+  {
+    value: 'bbox_formats',
+    label: 'Bounding Box Conventions: VOC vs COCO vs YOLO Formats (Lin 2014, Redmon 2016)',
+  },
+  { value: 'mask_compression', label: 'Segmentation Masks: Dense Bitmap vs Polygon vs RLE Memory Footprint' },
+  {
+    value: 'keypoint_loss',
+    label: 'Keypoint Annotations: Visibility Flags (v=0, 1, 2) vs Loss Gradient Masking',
+  },
+]
+
+/** A readout label led by a coloured dot (the mark aifn's Readout drew for its colour). */
+function dotted(label: ReactNode, colour: string): ReactNode {
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ background: colour }} />
+      {label}
+    </span>
+  )
+}
 
 export function ImageAnnotationFormatsVisualizer() {
-  const state = useFigureState({
-    visualizerMode: choice<'bbox_formats' | 'mask_compression' | 'keypoint_loss'>(
-      [
-        {
-          value: 'bbox_formats',
-          label: 'Bounding Box Conventions: VOC vs COCO vs YOLO Formats (Lin 2014, Redmon 2016)',
-        },
-        { value: 'mask_compression', label: 'Segmentation Masks: Dense Bitmap vs Polygon vs RLE Memory Footprint' },
-        {
-          value: 'keypoint_loss',
-          label: 'Keypoint Annotations: Visibility Flags (v=0, 1, 2) vs Loss Gradient Masking',
-        },
-      ],
-      'bbox_formats',
-      { label: 'annotation format perspective' },
-    ),
-    canvasSize: slider(512, 2048, 1024, {
-      step: 256,
-      label: 'canvas image resolution W = H (pixels)',
-    }),
-    vertexCount: slider(6, 120, 30, {
-      step: 6,
-      label: 'polygon boundary vertices K',
-    }),
-  })
+  const tk = useTokens()
+  const { values, set } = useParams({ visualizerMode: 'bbox_formats' as Mode, canvasSize: 1024, vertexCount: 30 })
 
-  const { visualizerMode, canvasSize, vertexCount } = state
+  const { visualizerMode, canvasSize, vertexCount } = values
 
   const results = useMemo(() => {
     if (visualizerMode === 'bbox_formats') {
@@ -107,71 +110,101 @@ export function ImageAnnotationFormatsVisualizer() {
     }
   }, [visualizerMode, canvasSize, vertexCount])
 
-  const axisX = useAxis({
-    label: results.axisXLabel,
-    range: results.xRange,
-  })
-
-  const axisY = useAxis({
-    label: results.axisYLabel,
-    range: results.yRange,
-  })
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name:
+                visualizerMode === 'bbox_formats'
+                  ? 'Normalized Bounding Box Area (%)'
+                  : visualizerMode === 'mask_compression'
+                    ? 'Polygon Vector Representation Footprint (KB)'
+                    : 'Loss Supervision Mask Weight (%)',
+              x: results.x,
+              y: results.baseline,
+              colour: tk.tab2,
+              dash: 'dashed',
+              width: 1.8,
+            },
+          ]),
+          lines([
+            {
+              name:
+                visualizerMode === 'bbox_formats'
+                  ? 'Absolute Pixel Dimension (VOC Format)'
+                  : visualizerMode === 'mask_compression'
+                    ? 'Run-Length Encoded (RLE) Compressed Footprint (KB)'
+                    : 'Expected Keypoint Heatmap Confidence (%)',
+              x: results.x,
+              y: results.y,
+              colour: tk.tab0,
+              width: 2.5,
+            },
+          ]),
+          points([{ name: 'Format Presets', x: results.x, y: results.y, colour: tk.tab0, size: 7 }]),
+        ],
+        {
+          figure: fig,
+          title: 'Annotation Format Transformation Profile',
+          x: { label: results.axisXLabel, limits: results.xRange },
+          y: { label: results.axisYLabel, limits: results.yRange },
+        },
+      ),
+    [results, tk, visualizerMode],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Image Annotations: Bounding Box Coordinate Standards, Mask Encoding, and Keypoints"
-      state={state}
-      hoverReadout={false}
       caption="Common computer vision annotation formats: Discrepancies between VOC, COCO, and YOLO bounding box coordinate systems, compression efficiency of polygons and RLE, and keypoint loss masking."
-      readouts={
+      controls={
         <>
-          <Readout label="Format Setup" value={results.stat1} />
-          <Readout label="Coordinate Rule" value={results.stat2} />
-          <Readout
-            label={
-              visualizerMode === 'bbox_formats'
-                ? 'Target Format'
-                : visualizerMode === 'mask_compression'
-                  ? 'RLE Footprint'
-                  : 'Supervision Rule'
-            }
-            value={results.stat3}
-            color={visualizerMode === 'mask_compression' ? 'var(--blue-600)' : 'var(--amber-600)'}
+          <Select
+            label="annotation format perspective"
+            value={visualizerMode}
+            options={MODES}
+            onChange={(v) => set({ visualizerMode: v })}
           />
-          <Readout label="Engineering Warning" value={results.warning} color="var(--red-600)" />
+          <NumberField
+            label="canvas image resolution W = H (pixels)"
+            value={canvasSize}
+            onChange={(v) => set({ canvasSize: v })}
+            min={512}
+            max={2048}
+            step={256}
+          />
+          <NumberField
+            label="polygon boundary vertices K"
+            value={vertexCount}
+            onChange={(v) => set({ vertexCount: v })}
+            min={6}
+            max={120}
+            step={6}
+          />
         </>
       }
+      readouts={[
+        { label: 'Format Setup', value: results.stat1 },
+        { label: 'Coordinate Rule', value: results.stat2 },
+        {
+          label: dotted(
+            visualizerMode === 'bbox_formats'
+              ? 'Target Format'
+              : visualizerMode === 'mask_compression'
+                ? 'RLE Footprint'
+                : 'Supervision Rule',
+            visualizerMode === 'mask_compression' ? tk.tab0 : tk.tab3,
+          ),
+          value: results.stat3,
+        },
+        { label: dotted('Engineering Warning', tk.tab7), value: results.warning },
+      ]}
     >
-      <Plot x={axisX} y={axisY} title="Annotation Format Transformation Profile">
-        <Curve
-          name={
-            visualizerMode === 'bbox_formats'
-              ? 'Normalized Bounding Box Area (%)'
-              : visualizerMode === 'mask_compression'
-                ? 'Polygon Vector Representation Footprint (KB)'
-                : 'Loss Supervision Mask Weight (%)'
-          }
-          x={results.x}
-          y={results.baseline}
-          slot={2}
-          dashed
-          width={1.8}
-        />
-        <Curve
-          name={
-            visualizerMode === 'bbox_formats'
-              ? 'Absolute Pixel Dimension (VOC Format)'
-              : visualizerMode === 'mask_compression'
-                ? 'Run-Length Encoded (RLE) Compressed Footprint (KB)'
-                : 'Expected Keypoint Heatmap Confidence (%)'
-          }
-          x={results.x}
-          y={results.y}
-          slot={0}
-          width={2.5}
-        />
-        <Points name="Format Presets" x={results.x} y={results.y} slot={0} size={7} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={720 / 280} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

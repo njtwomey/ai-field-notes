@@ -2,25 +2,252 @@
 title: 'Mutual information maximisation'
 kind: concept
 summary: 'InfoMax chooses the encoder that maximises the mutual information $I(X;Z)$ between input and code. InfoNCE and MINE bound it from below; InfoNCE cannot exceed $\log N$ for $N$ candidates, and tighter bounds do not give better features.'
-tags: [representation-learning, learning-theory, information-theory]
-aliases: ['infomax principle', 'MINE', 'mutual information neural estimation', 'InfoNCE bound']
+tags: [representation-learning, learning-theory, information-theory, worked-example]
+aliases: ['infomax principle', 'MINE', 'mutual information neural estimation', 'InfoNCE bound', 'Donsker-Varadhan bound', 'NWJ bound', 'Deep InfoMax']
 requires: [mutual-information, contrastive-learning]
-related: [information-bottleneck, theory-of-contrastive-learning, contrastive-predictive-coding]
-references: []
-status: stub
-updated: 2026-10-17
+related: [information-bottleneck, theory-of-contrastive-learning, contrastive-predictive-coding, kullback-leibler-divergence, independent-component-analysis]
+references: [linsker1988, bell1995, belghazi2018, nguyen2010, poole2019, oord2018, hjelm2019, mcallester2020, song2020, tschannen2020]
+status: draft
+updated: 2026-12-05
 ---
 
+import { MiBounds } from './MiBounds'
+
 <Definition>
-To be written.
+The **InfoMax principle** chooses an encoder $f$ that maximises the <NoteLink to="mutual-information">mutual
+information</NoteLink> $I(X; Z)$ between an input $X$ and its code $Z = f(X)$, or, in its multi-view form, the mutual
+information $I\paren{f(X^{(1)}); f(X^{(2)})}$ between the codes of two views of one input <Cite id="linsker1988" />.
+Mutual information cannot be computed from samples, so methods maximise a
+**variational lower bound** instead: a quantity computed from a learnt
+critic $T(\xvec, \zvec)$ that is never larger than the true mutual information. The Donsker-Varadhan bound (used by
+<Gloss name="mine" />), the NWJ bound and the <Gloss name="infonce" /> bound are the three in use.
 </Definition>
 
 ## Intuition
 
-## Details
+A representation should keep what the input says about the things a later task needs. Mutual information measures
+exactly how much one variable says about another, in nats, and it does not depend on how either variable is encoded.
+Maximising it is therefore an appealing objective for learning features without labels.
+
+Two problems appear at once. For a continuous input and a deterministic invertible encoder, $I(X; f(X))$ is infinite,
+so the single-view objective cannot rank encoders. And mutual information cannot be computed from data: it needs the
+joint density and the product of the marginals, which are unknown.
+
+Modern methods address the first problem with two views. Two augmented crops of one image, or a context and a future
+time step, share some information and differ in the rest. By the data-processing inequality the codes can share at
+most what the views share, $I\paren{f(X^{(1)}); f(X^{(2)})} \le I(X^{(1)}; X^{(2)})$, and this quantity is finite. They
+address the second problem with a critic network trained to tell joint pairs from shuffled pairs, whose success gives a
+lower bound on the mutual information. The encoder and the critic are trained together to push the bound up.
+
+The bounds turn out to be poor measurements of mutual information, and maximising them is not what makes the features
+good. Both facts are the subject of this note.
+
+## The InfoMax principle
+
+Linsker proposed InfoMax for a layer of noisy linear units: choose the weights so that the outputs transmit as much
+information as possible about the inputs <Cite id="linsker1988" />. Bell and Sejnowski applied it to a layer with
+sigmoid outputs and no noise. There $I(X; Z)$ differs from the output entropy $\entropy(Z)$ by a term that does not
+depend on the weights, so InfoMax maximises the output entropy. When each sigmoid matches the cumulative distribution
+of a source, the entropy is largest for weights that separate independent sources; this is the infomax form of
+<NoteLink to="independent-component-analysis">independent component analysis</NoteLink> <Cite id="bell1995" />.
+
+Deep InfoMax (DIM) brought the principle to deep encoders. It maximises an estimate of the mutual information between a
+global code of an image and the local features of each of its patches, so the code must summarise what is common to
+all locations <Cite id="hjelm2019" />. <NoteLink to="contrastive-predictive-coding">Contrastive predictive
+coding</NoteLink> maximises it between a context summary and the encodings of future steps <Cite id="oord2018" />. Both
+rely on a lower bound and a critic.
+
+## Variational lower bounds
+
+Write $p(\xvec, \zvec)$ for the joint density of input and code and $p(\xvec)\,p(\zvec)$ for the product of its
+marginals, so that $I(X; Z) = \KL\paren{p(\xvec, \zvec) \,\|\, p(\xvec)\,p(\zvec)}$. A critic is any function
+$T : (\xvec, \zvec) \mapsto \reals$, in practice a network with parameters $\phivec$.
+
+**Donsker-Varadhan.** For any critic,
+
+$$
+\begin{aligned}
+I(X; Z) &\ge \expect_{p(\xvec, \zvec)}\brack{T(\xvec, \zvec)} - \log \expect_{p(\xvec)\,p(\zvec)}\brack{e^{T(\xvec, \zvec)}} \\
+&= I_{\text{DV}}(T),
+\end{aligned}
+$$
+
+with equality when $T = \log \frac{p(\xvec, \zvec)}{p(\xvec)\,p(\zvec)} + c$ for any constant $c$.
+
+To derive it, write $P = p(\xvec, \zvec)$ and $Q = p(\xvec)\,p(\zvec)$ and tilt $Q$ by the critic: the density
+$q_T = Q\, e^{T} / \expect_Q[e^{T}]$ integrates to 1. Then
+
+$$
+\begin{aligned}
+\KL(P \,\|\, Q) - I_{\text{DV}}(T) &= \expect_P\brack{\log \frac{P}{Q} - T + \log \expect_Q[e^T]} \\
+&= \expect_P\brack{\log \frac{P}{q_T}} = \KL(P \,\|\, q_T) \ge 0.
+\end{aligned}
+$$
+
+The gap is the <NoteLink to="kullback-leibler-divergence">KL divergence</NoteLink> from the joint to the tilted product,
+which vanishes when $q_T = P$, that is when $T$ is the log <NoteLink to="density-ratio-estimation">density
+ratio</NoteLink> plus a constant.
+
+**MINE.** The neural estimator maximises $I_{\text{DV}}(T_{\phivec})$ over a neural critic, with the two expectations
+replaced by averages over a batch: positive pairs $(\xvec_i, \zvec_i)$ for the first, and shuffled pairs
+$(\xvec_i, \zvec_j)$ for the second <Cite id="belghazi2018" />. The logarithm of a batch average is a biased estimate of
+the logarithm of the expectation, so the gradient of the batch objective is biased; MINE corrects it with a moving
+average of the denominator <Cite id="belghazi2018" />.
+
+**NWJ.** The inequality $\log u \le u / e$ for $u > 0$ (the tangent of $\log$ at $u = e$) gives
+$-\log \expect_Q[e^T] \ge -e^{-1}\expect_Q[e^T]$, so
+
+$$
+I_{\text{DV}}(T) \ge \expect_P[T] - e^{-1}\expect_Q\brack{e^{T}} = I_{\text{NWJ}}(T).
+$$
+
+$I_{\text{NWJ}}$ is looser than $I_{\text{DV}}$ for the same critic, but it is linear in the expectations, so a batch
+average gives an unbiased estimate <Cite id="nguyen2010" />. It is tight when $T = 1 + \log \frac{P}{Q}$.
+
+**InfoNCE.** The <NoteLink to="contrastive-learning">contrastive</NoteLink> loss over a batch of $N$ pairs, with the
+critic scoring every anchor against every candidate, gives $I(X; Z) \ge \log N - \mathcal{L}_{\text{NCE}} =
+I_{\text{NCE}}(T)$ <Cite id="oord2018" />. The proof tilts the product of the candidates' marginals by the critic, as
+the Donsker-Varadhan proof tilts $Q$. The loss is a cross-entropy and is never negative, so $I_{\text{NCE}} \le \log N$
+for every critic <Cite id="poole2019" />.
+
+<Derivation title="The InfoNCE bound">
+Draw an input $\xvec$ and its code $\zvec_1$ from $p(\xvec, \zvec)$, and $N - 1$ further codes $\zvec_2, \dots, \zvec_N$
+independently from $p(\zvec)$. Write $\zvec_{1:N}$ for the $N$ candidates and
+$\mathcal{L}_{\text{NCE}} = -\expect\brack{\log \paren{e^{T(\xvec, \zvec_1)} / \sum_{j} e^{T(\xvec, \zvec_j)}}}$. The
+proof follows Poole et al. <Cite id="poole2019" />.
+
+**Step 1: the extra candidates carry no information.** The codes $\zvec_2, \dots, \zvec_N$ are independent of
+$(\xvec, \zvec_1)$, so $I(X; Z_{1:N}) = I(X; Z_1) = I(X; Z)$.
+
+**Step 2: any normalised guess gives a lower bound.** For any conditional density $q(\zvec_{1:N} \mid \xvec)$,
+
+$$
+\begin{aligned}
+I(X; Z_{1:N}) - \expect\brack{\log \frac{q(\zvec_{1:N} \mid \xvec)}{p(\zvec_{1:N})}}
+&= \expect\brack{\log \frac{p(\zvec_{1:N} \mid \xvec)}{q(\zvec_{1:N} \mid \xvec)}} \\
+&= \expect_{\xvec}\brack{\KL\paren{p(\zvec_{1:N} \mid \xvec) \,\|\, q(\zvec_{1:N} \mid \xvec)}} \ge 0.
+\end{aligned}
+$$
+
+**Step 3: build $q$ from the critic.** Let $m(\xvec, \zvec_{1:N}) = \frac{1}{N} \sum_{j=1}^{N} e^{T(\xvec, \zvec_j)}$ and set
+
+$$
+q(\zvec_{1:N} \mid \xvec) = p(\zvec_{1:N}) \, \frac{e^{T(\xvec, \zvec_1)}}{m(\xvec, \zvec_{1:N})}, \qquad
+p(\zvec_{1:N}) = \prod_{j=1}^{N} p(\zvec_j).
+$$
+
+Under $p(\zvec_{1:N})$ the candidates are exchangeable, so each ratio $e^{T(\xvec, \zvec_i)} / m$ has the same
+expectation. The $N$ ratios sum to $N$ by the definition of $m$, so each has expectation 1, and $q$ integrates to 1.
+
+**Step 4: substitute.** The ratio $q / p(\zvec_{1:N})$ is $e^{T(\xvec, \zvec_1)} / m$, so
+
+$$
+\begin{aligned}
+I(X; Z) &\ge \expect\brack{\log \frac{e^{T(\xvec, \zvec_1)}}{\frac{1}{N} \sum_{j} e^{T(\xvec, \zvec_j)}}} \\
+&= \log N - \mathcal{L}_{\text{NCE}}.
+\end{aligned}
+$$
+
+**The optimal critic.** The loss is the cross-entropy of an $N$-way classifier that names the index $i$ of the true code.
+Given $\xvec$, the candidates have density $p(\zvec_i \mid \xvec) \prod_{l \ne i} p(\zvec_l)$ when index $i$ is the true
+one. With a uniform prior over $i$, Bayes' rule gives the posterior
+
+$$
+\pr(i \mid \xvec, \zvec_{1:N}) = \frac{p(\zvec_i \mid \xvec) / p(\zvec_i)}{\sum_{j} p(\zvec_j \mid \xvec) / p(\zvec_j)},
+$$
+
+so the best critic is $T^*(\xvec, \zvec) = \log \frac{p(\zvec \mid \xvec)}{p(\zvec)} + c(\xvec)$ for any $c(\xvec)$, the
+same log density ratio that makes the Donsker-Varadhan bound tight <Cite id="oord2018" />.
+</Derivation>
+
+## What the bounds can measure
+
+The three bounds trade bias against variance <Cite id="poole2019" />.
+
+- **InfoNCE has low variance and a ceiling.** Its batch estimate is an average of bounded terms, so it fluctuates
+  little. It can never report more than $\log N$ nats. With $N = 4096$ that is 8.3 nats, while two views of a
+  high-resolution image can share far more.
+- **NWJ and DV have no ceiling and high variance.** Their second term averages $e^{T}$ over shuffled pairs. Under the
+  optimal critic, $e^T$ is the density ratio $r = P / Q$ up to a constant factor. By Jensen's inequality
+  $\expect_Q[r^2] = \expect_P[r] \ge e^{\expect_P[\log r]} = e^{I}$, so the variance of $r$ over shuffled pairs is at
+  least $e^{I} - 1$. The batch average therefore fluctuates more and more as the true mutual information grows
+  <Cite id="song2020" />.
+
+The ceiling is not a flaw of one estimator. McAllester and Stratos proved that any distribution-free high-confidence
+lower bound on mutual information estimated from $N$ samples cannot exceed $O(\log N)$ <Cite id="mcallester2020" />. A
+lower bound that must hold for every distribution cannot certify more information than a logarithmic number of samples
+could reveal.
+
+<MiBounds />
+
+The figure uses the case where the truth is known. For a standard Gaussian pair with correlation $\rho$,
+$I = -\tfrac12 \log(1 - \rho^2)$, and the optimal critic is the exact log density ratio, so all of the error comes
+from finite $N$. InfoNCE follows the truth while $I \ll \log N$ and then flattens below $\log N$. NWJ stays right on
+average, and its band widens rapidly with $I$.
 
 ## Worked example
 
+Take a batch of $N = 3$ pairs and a critic whose scores $T(\xvec_i, \zvec_j)$ form the matrix
+
+$$
+\Tmat = \begin{pmatrix} 2 & 0 & 0 \\ 0 & 2 & 0 \\ 1 & 0 & 2 \end{pmatrix},
+$$
+
+with the positive pairs on the diagonal. Each bound is a different summary of the same nine numbers.
+
+1. **InfoNCE.** For each row, subtract the log-sum-exp of the row from the diagonal score. Rows 1 and 2 give
+   $2 - \log(e^2 + 2) = 2 - 2.240 = -0.240$. Row 3 has a confusable candidate and gives
+   $2 - \log(e + 1 + e^2) = 2 - 2.408 = -0.408$. The mean is $-0.295$, and adding $\log 3 = 1.099$ gives
+   $I_{\text{NCE}} = 0.803$ nats, below the ceiling of 1.099.
+2. **DV.** The mean diagonal score is 2. The six off-diagonal scores stand in for shuffled pairs; their exponentials
+   are five ones and one $e$, with mean $7.718 / 6 = 1.286$ and logarithm $0.252$. So $I_{\text{DV}} = 2 - 0.252 =
+   1.748$ nats, above $\log 3$.
+3. **NWJ.** With the same terms, $I_{\text{NWJ}} = 2 - e^{-1} \times 1.286 = 2 - 0.473 = 1.527$ nats, below DV as the
+   inequality $\log u \le u / e$ requires.
+
+The ceiling matters in practice. A Gaussian pair with $\rho = 0.999$ has $I = -\tfrac12 \log(0.001999) = 3.11$ nats. A
+batch of $N = 16$ has $\log 16 = 2.77$, so no critic can make InfoNCE on that batch report the truth.
+
+## Mutual information does not pick the representation
+
+Mutual information is invariant under invertible maps: for invertible $g_1$ and $g_2$,
+$I\paren{g_1(X^{(1)}); g_2(X^{(2)})} = I(X^{(1)}; X^{(2)})$. Every invertible encoder is therefore a global maximiser
+of the multi-view objective, including encoders that scramble the input so that no linear classifier can read it.
+Tschannen et al. trained encoders that are invertible by construction, RealNVP flows, so that the true mutual
+information was the same for every parameter setting <Cite id="tschannen2020" />. Maximising the estimators still
+changed the encoders, and linear classifiers on their features improved. The improvement came from the bias of the
+estimators and the architecture of the critic, not from mutual information. In the same study, maximising the
+tighter NWJ bound gave worse features than maximising the looser InfoNCE bound <Cite id="tschannen2020" />.
+
+Tschannen et al. argued that InfoNCE with a bilinear or cosine critic is better read as a metric-learning loss: it
+pulls the codes of positive pairs together and pushes the others apart. The <NoteLink
+to="theory-of-contrastive-learning">theory of contrastive learning</NoteLink> develops this reading through
+alignment, uniformity and bounds on downstream error.
+
+## In practice
+
+Contrastive methods since 2020 use InfoNCE as a loss, with a cosine critic, a temperature between about 0.05 and 0.5,
+and batches or queues of thousands of negatives, and do not report the bound as an estimate of mutual information.
+MINE-style estimators survive in analysis, for example to track how much a layer keeps about its input, where the
+caveats above apply. When mutual information itself must be measured, the honest options are problems with small true
+values, a known closed form, or a discrete code whose entropy bounds it.
+
 ## Assumptions
 
+- Positive pairs are drawn from the joint and negative pairs from the product of the marginals. In-batch negatives
+  satisfy this only approximately, since they share the batch and can come from the same class.
+- The critic family contains, or approximates, the log density ratio. A weak critic gives a loose bound however
+  large the batch.
+- The quantity worth maximising is the information shared by two views. That makes the choice of views, not the
+  estimator, the main modelling decision.
+
 ## Pitfalls
+
+- **Reading InfoNCE as an estimate.** A value close to $\log N$ means the bound has saturated, not that the codes share
+  $\log N$ nats.
+- **Comparing estimates across batch sizes.** InfoNCE grows with $N$ even for a fixed encoder, because its ceiling
+  grows.
+- **Trusting NWJ or MINE at large values.** Above a few nats the estimates swing between batches by more than the
+  differences being compared.
+- **Equating more information with better features.** An invertible scrambling of the input keeps all of the mutual
+  information and is useless to a <NoteLink to="embedding-evaluation">linear probe</NoteLink>.

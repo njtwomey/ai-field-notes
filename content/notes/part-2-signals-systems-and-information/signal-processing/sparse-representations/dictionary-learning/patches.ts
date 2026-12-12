@@ -1,6 +1,6 @@
-import { dctMatrix } from 'aifn-compute/foundation/fourier'
-import { permutation, type Stream } from 'aifn-compute/foundation/random'
-import { toFlat } from 'aifn-compute/foundation/tensor'
+import { dct } from 'omai-engine/numerics/fourier'
+import { type Generator } from 'omai-engine/random'
+import { eye, toFlat } from 'omai-engine/tensor'
 
 /** The patch side in pixels; a patch is a vector of P² values. */
 export const P = 6
@@ -62,10 +62,10 @@ function patchesAt(img: Float64Array, at: readonly (readonly [number, number])[]
  * n training patches at distinct positions drawn at random from the image, skipping flat ones (pixel standard deviation
  * below 0.02): with the mean removed they are zero and would give zero atoms to start from.
  */
-export function trainingPatches(img: Float64Array, n: number, s: Stream): Patches {
+export function trainingPatches(img: Float64Array, n: number, s: Generator): Patches {
   const side = W - P + 1
   const at: (readonly [number, number])[] = []
-  for (const p of toFlat(permutation(s, side * side))) {
+  for (const p of toFlat(s.permutation(side * side))) {
     const corner = [Math.floor(p / side), p % side] as const
     const { Y } = patchesAt(img, [corner])
     if (Y.reduce((sum, [v]) => sum + v * v, 0) / (P * P) >= 0.02 ** 2) at.push(corner)
@@ -105,7 +105,7 @@ export function fromTiles(D: number[][], X: number[][], means: readonly number[]
  * ordered by total frequency.
  */
 export function dctDictionary(): number[][] {
-  const C = toFlat(dctMatrix(P))
+  const C = toFlat(dct(eye(P), 2, { norm: 'ortho', axis: 0 }))
   const pairs: [number, number][] = []
   for (let a = 0; a < P; a++) for (let b = 0; b < P; b++) if (a + b > 0) pairs.push([a, b])
   pairs.sort((x, y) => x[0] + x[1] - (y[0] + y[1]) || x[0] - y[0])

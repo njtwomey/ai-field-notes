@@ -1,38 +1,25 @@
-import { useMemo } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { cartesian, contours, lines, points, polygons } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  choice,
-  Curve,
-  Figure,
-  float,
-  Handle,
-  int,
+  DraggablePoints,
+  FigureFrame,
+  NumberField,
   Player,
-  Plot,
-  Points,
-  Raster,
-  Readout,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
-import type { Params } from 'aifn-compute/foundation/pytree'
-import { normals, stream } from 'aifn-compute/foundation/random'
-import { float64Data, fromData, toFlat, type Tensor } from 'aifn-compute/foundation/tensor'
-import { live } from 'aifn-compute/foundation/trace'
-import { adamRule } from 'aifn-compute/optim/first-order'
-import { moons, semiSupervisedSplit } from 'aifn-methods/data/synthetic'
-import {
-  classAndFakeProbabilities,
-  complementSampler,
-  generatedPoints,
-  initSemiSupervisedGan,
-  semiSupervisedGan,
-  semiSupervisedGanTraining,
-  type CriticParams,
-  type FakeSource,
-  type SemiSupervisedGan,
-  type SemiSupervisedGanProblem,
-} from 'aifn-methods/generative/gan'
-import { argmaxField, grid, percent, pointsOf, usePlayerPosition, useSlicedRun } from '../_shared/figure-helpers'
+  ResponsiveChart,
+  Select,
+  useJob,
+  useParams,
+  usePlayback,
+  useTokens,
+} from 'omai-render/react'
+import { contentStage } from '@/workers/stage'
+import { generate } from 'omai-engine/data'
+import { moons } from 'omai-engine/datasets'
+import { keyFromPath } from 'omai-engine/random'
+import { toArray, toFlat } from 'omai-engine/tensor'
+import { cellShapes, grid, gridRows, labelPerClass, percent, pointsOf } from '../_shared/figure-helpers'
+import type { SganCheckpoint, SganInput } from './sgan.stage'
 
 const BOX = { x: [-1.5, 2.5] as const, y: [-1, 1.5] as const }
 const GRID = grid(BOX.x, BOX.y, 51, 33)
@@ -47,54 +34,31 @@ const SOURCES = [
 ] as const
 type Source = (typeof SOURCES)[number]['value']
 
-type Problem = SemiSupervisedGanProblem & { truth: Int32Array; rows: Float64Array; cls: number[]; allX: Tensor }
+const NONE: SganCheckpoint[] = []
 
-type Setup = { problem: Problem; source: Source; radius: number; steps: number; rate: number; seed: number }
-
-type Checkpoint = { step: number; net: SemiSupervisedGan; critic: CriticParams; fakes: Float64Array; accuracy: number }
-
-function accuracy(net: SemiSupervisedGan, critic: CriticParams, p: Problem): number {
-  const q = classAndFakeProbabilities(net, critic, p.unlabelledX)
-  let right = 0
-  p.truth.forEach((c, i) => {
-    if ((q[3 * i + 1] > q[3 * i] ? 1 : 0) === c) right++
-  })
-  return right / p.truth.length
+/** The last value that was defined, kept while a new one is computed. */
+function useLastResult<R>(result: R | undefined, initial: R): R {
+  const [held, setHeld] = useState(initial)
+  if (result !== undefined && result !== held) setHeld(result)
+  return result ?? held
 }
 
-/** Trains the semi-supervised GAN and yields a checkpoint every EVERY steps, from step 0. */
-function* sganRun(s: Setup): Generator<Checkpoint> {
-  const net = semiSupervisedGan({})
-  const all = s.problem.allX
-  const sampler = complementSampler(all, BOX, s.radius)
-  const fakes: FakeSource = s.source === 'complement' ? { kind: 'fixed', sampler } : ({ kind: s.source } as FakeSource)
-  const rule = () => adamRule({ stepSize: s.rate, beta1: 0.5 })
-  const alg = semiSupervisedGanTraining(s.problem, {
-    net,
-    fakes,
-    criticOptimizer: rule(),
-    generatorOptimizer: rule(),
-  })
-  const z = normals(stream(`gssl/sgan/shown/${s.seed}`), [SHOWN, net.latent])
-  const shownFixed =
-    s.source === 'complement' ? Float64Array.from(float64Data(sampler(stream('gssl/sgan/shown'), SHOWN))) : null
-  const it = live(alg, initSemiSupervisedGan(net, stream(`gssl/sgan/init/${s.seed}`)))
-  for (let k = 0; k <= s.steps; k++) {
-    const next = it.next()
-    if (next.done) return
-    const st = next.value.state
-    const critic = st.critic as unknown as CriticParams
-    if (k % EVERY === 0 || k === s.steps || st.diverged)
-      yield {
-        step: k,
-        net,
-        critic,
-        fakes:
-          s.source === 'none' ? new Float64Array(0) : (shownFixed ?? generatedPoints(net, st.generator as Params[], z)),
-        accuracy: accuracy(net, critic, s.problem),
-      }
-    if (st.diverged) return
-  }
+/** A training run of the semi-supervised GAN in the site's stage worker. */
+function useSganRun(input: SganInput) {
+  const stages = useMemo(
+    () => [
+      contentStage<undefined, SganCheckpoint[]>({
+        name: 'training',
+        module: 'semi-supervised-generative-adversarial-networks/sgan',
+        fn: 'trainSgan',
+        input: () => input,
+      }),
+    ],
+    [input],
+  )
+  const job = useJob<SganCheckpoint[]>({ stages, inputs: [stages] })
+  const checkpoints = useLastResult(job.phase === 'done' ? job.result : undefined, NONE)
+  return { job, checkpoints }
 }
 
 /** A circle of radius r around a centre, as a closed polyline. */
@@ -108,156 +72,219 @@ function circle(c: readonly [number, number], r: number) {
  * and the accuracy against the same classifier trained on the labels alone, for three sources of generated points.
  */
 export function SganExplorer() {
-  const state = useFigureState({
-    source: choice(SOURCES, 'feature-matching', { label: 'generated points' }),
-    perClass: int(4, { ge: 1, le: 20, label: 'labels per class', suggestions: [1, 2, 4, 10] }),
-    radius: float(0.25, {
-      gt: 0,
-      le: 0.8,
-      label: 'complement: distance from the data r',
-      suggestions: [0.1, 0.25, 0.4],
-      onChart: true,
-    }),
-    steps: int(500, { ge: 10, le: 2000, label: 'training steps', suggestions: [200, 500, 1000] }),
-    rate: float(0.003, { gt: 0, le: 0.05, label: 'Adam step size', suggestions: [0.001, 0.003, 0.01] }),
-    seed: int(1, { ge: 1, le: 999, label: 'data seed' }),
+  const { values: state, set } = useParams({
+    source: 'feature-matching' as Source,
+    perClass: 4,
+    radius: 0.25,
+    steps: 500,
+    rate: 0.003,
+    seed: 1,
   })
-  const source = state.source as Source
-  const { perClass, radius, steps, rate, seed } = state
+  const { source, perClass, radius, steps, rate, seed } = state
+  const t = useTokens()
 
   const problem = useMemo(() => {
-    const d = moons(stream(`gssl/sgan/moons/${seed}`), { n: 200, noise: 0.1 })
+    const d = generate(moons, { knobs: { n: 200, noise: 0.1 }, key: keyFromPath(0, seed, 'gssl-sgan', 'moons') }).data
+    const rows = toArray(d.x) as number[][]
     const y = toFlat(d.y)
-    const sp = semiSupervisedSplit(stream(`gssl/sgan/split/${seed}`), y, perClass, {
-      x: d.x,
-      draw: 'global',
-      strict: true,
-    })
-    const cls = y.map((c) => -1 - c)
-    sp.labelled.forEach((i) => (cls[i] = y[i]))
-    return {
-      labelledX: sp.labelledX,
-      labelledY: sp.labelledY,
-      unlabelledX: sp.unlabelledX,
-      classes: 2,
-      truth: sp.unlabelledTruth,
-      rows: Float64Array.from(float64Data(d.x)),
-      cls,
-      allX: d.x,
-    }
+    const sp = labelPerClass(y, perClass, keyFromPath(0, seed, 'gssl-sgan', 'split'))
+    // Labelled points keep their class; unlabelled point i of class c is marked −1 − c.
+    const cls = y.map((c, i) => (sp.labels[i] >= 0 ? c : -1 - c))
+    return { rows, y, sp, cls }
   }, [seed, perClass])
 
   // The radius matters only to the complement generator, so other runs do not restart when it moves.
   const r = source === 'complement' ? radius : 0
-  const setup = useMemo<Setup>(
-    () => ({ problem, source, radius: r, steps, rate, seed }),
-    [problem, source, r, steps, rate, seed],
-  )
-  const baseSetup = useMemo<Setup>(
-    () => ({ problem, source: 'none', radius: 0, steps, rate, seed }),
+  const base = useMemo(
+    () => ({
+      labelledX: problem.sp.labelled.map((i) => problem.rows[i]),
+      labelledY: problem.sp.labelled.map((i) => problem.y[i]),
+      unlabelledX: problem.sp.unlabelled.map((i) => problem.rows[i]),
+      truth: problem.sp.unlabelled.map((i) => problem.y[i]),
+      avoid: problem.rows,
+      box: BOX,
+      steps,
+      rate,
+      seed,
+      grid: GRID.points,
+      shown: SHOWN,
+      every: EVERY,
+    }),
     [problem, steps, rate, seed],
   )
-  const run = useSlicedRun(setup, sganRun)
-  const base = useSlicedRun(baseSetup, sganRun)
-  const [pos, setPos] = usePlayerPosition(setup)
-  const count = run.checkpoints.length
-  const at = Math.min(pos, Math.max(0, count - 1))
+  const input = useMemo<SganInput>(() => ({ ...base, source, radius: r }), [base, source, r])
+  const baseInput = useMemo<SganInput>(() => ({ ...base, source: 'none', radius: 0 }), [base])
+  const run = useSganRun(input)
+  const baseline = useSganRun(baseInput)
+  const training = run.job.phase === 'running'
+
+  const count = Math.max(1, run.checkpoints.length)
+  const walk = usePlayback(count, { fps: 60 })
+  const { pause, seek } = walk
+  useEffect(() => {
+    pause()
+    seek(0)
+  }, [run.checkpoints, pause, seek])
+  const at = Math.min(walk.frame, count - 1)
   const cp = run.checkpoints[at]
-  const baseCp = base.checkpoints[Math.min(at, base.checkpoints.length - 1)]
+  const baseCp = baseline.checkpoints[Math.min(at, baseline.checkpoints.length - 1)]
 
-  const field = useMemo(
-    () => (cp ? argmaxField(classAndFakeProbabilities(cp.net, cp.critic, GRID.points), 3, GRID) : null),
-    [cp],
-  )
-  // The share of the shown generated points that the discriminator labels "generated".
-  const fakeShare = useMemo(() => {
-    if (!cp || cp.fakes.length === 0) return NaN
-    const n = cp.fakes.length / 2
-    const p = classAndFakeProbabilities(cp.net, cp.critic, fromData(cp.fakes, [n, 2]))
-    let fake = 0
-    for (let i = 0; i < n; i++) if (p[3 * i + 2] > p[3 * i] && p[3 * i + 2] > p[3 * i + 1]) fake++
-    return fake / n
-  }, [cp])
-
-  const centre: [number, number] = [problem.rows[0], problem.rows[1]]
+  const centre: [number, number] = [problem.rows[0][0], problem.rows[0][1]]
   const rim = circle(centre, radius)
-  const xa = useAxis({ label: 'x₁', range: BOX.x })
-  const ya = useAxis({ label: 'x₂', range: BOX.y, equal: xa })
+  const regions = useMemo(() => {
+    if (!cp) return []
+    const styles = {
+      0: { name: 'class 0', colour: t.tab0, opacity: training ? 0.15 : 0.35 },
+      1: { name: 'class 1', colour: t.tab1, opacity: training ? 0.15 : 0.35 },
+      2: { name: 'generated', colour: t.tab2, opacity: training ? 0.15 : 0.35 },
+    }
+    // Region boundaries: the half level of each region's indicator.
+    const edges = [0, 1, 2].map((k) =>
+      contours(
+        gridRows(cp.regions, GRID, (v) => (v === k ? 1 : 0)),
+        {
+          x: GRID.xs,
+          y: GRID.ys,
+          levels: [0.5],
+          colour: t.fg,
+          labels: false,
+          width: 1,
+        },
+      ),
+    )
+    return [polygons(cellShapes(cp.regions, GRID, styles)), ...edges]
+  }, [cp, training, t])
+  const build = useCallback(
+    (f: Figure) => {
+      const slot = (c: number) => (c === 0 ? t.tab0 : t.tab1)
+      return cartesian(
+        [
+          ...regions,
+          points(
+            [
+              ...[0, 1].flatMap((c) => [
+                {
+                  name: `class ${c}, unlabelled`,
+                  ...pointsOf(problem.rows, problem.cls, -1 - c),
+                  colour: slot(c),
+                  size: 4,
+                  opacity: 0.6,
+                },
+                {
+                  name: `class ${c}, labelled`,
+                  ...pointsOf(problem.rows, problem.cls, c),
+                  colour: slot(c),
+                  size: 11,
+                  outline: true,
+                },
+              ]),
+              ...(cp && cp.fakes.length > 0
+                ? [
+                    {
+                      name: 'generated',
+                      x: cp.fakes.map((p) => p[0]),
+                      y: cp.fakes.map((p) => p[1]),
+                      colour: t.tab2,
+                      size: 5,
+                      opacity: 0.6,
+                      symbol: 'triangle',
+                    },
+                  ]
+                : []),
+            ].filter((p) => p.x.length > 0),
+          ),
+          lines(
+            source === 'complement' ? [{ x: rim.x, y: rim.y, colour: t.fg, width: 1.5, dash: 'dashed' as const }] : [],
+          ),
+        ],
+        { figure: f, aspect: 'equal', x: { label: 'x₁', limits: [...BOX.x] }, y: { label: 'x₂', limits: [...BOX.y] } },
+      )
+    },
+    [regions, problem, cp, source, rim, t],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="A K + 1 discriminator on two moons"
-      state={state}
-      defaultSize="L"
       caption={`Two moons, 200 points with noise of sd 0.1, of which ${perClass} per class are labelled (large marks); small marks are unlabelled points coloured by their true class. The discriminator is a classifier with two hidden layers of 32 leaky-ReLU units and two logits; a third logit, fixed at 0, stands for "generated". It is trained on the cross-entropy of the labelled points plus the GAN loss: unlabelled points should look real, generated points (third colour) generated. The colours show which of the three classes the discriminator picks at each point of the plane. A generator trained by feature matching matches the mean of the discriminator's last hidden layer on real and generated points; the non-saturating generator tries to make its points look real; the complement generator does not learn and draws uniformly from the box, keeping points farther than r from every data point. Drag the handle on the dashed circle to set r. The baseline is the same classifier trained on the labels alone.`}
       controls={
-        <Player
-          value={at}
-          onChange={setPos}
-          count={Math.max(1, count)}
-          label="checkpoint"
-          format={(a) => `step ${run.checkpoints[a]?.step ?? 0}`}
-        />
-      }
-      readouts={
         <>
-          <Readout label="step" value={cp ? `${cp.step}${run.done ? '' : ', training…'}` : '…'} />
-          <Readout label="accuracy on unlabelled points" value={percent(cp?.accuracy)} />
-          <Readout label="labels only, same network" value={percent(baseCp?.accuracy)} />
-          <Readout label="generated points called generated" value={percent(fakeShare)} />
+          <Select label="generated points" value={source} options={SOURCES} onChange={(v) => set({ source: v })} />
+          <NumberField
+            label="labels per class"
+            value={perClass}
+            onChange={(v) => set({ perClass: v })}
+            min={1}
+            max={20}
+            step={1}
+            integer
+            ladder={[1, 2, 4, 10]}
+          />
+          <NumberField
+            label="training steps"
+            value={steps}
+            onChange={(v) => set({ steps: v })}
+            min={10}
+            max={2000}
+            step={1}
+            integer
+            ladder={[200, 500, 1000]}
+          />
+          <NumberField
+            label="Adam step size"
+            value={rate}
+            onChange={(v) => set({ rate: v })}
+            min={1e-5}
+            max={0.05}
+            log
+            ladder={[0.001, 0.003, 0.01]}
+          />
+          <NumberField
+            label="data seed"
+            value={seed}
+            onChange={(v) => set({ seed: v })}
+            min={1}
+            max={999}
+            step={1}
+            integer
+          />
+          <div className="w-full">
+            <Player controller={walk} stamp={(a) => `step ${run.checkpoints[a]?.step ?? 0}`} />
+          </div>
         </>
       }
+      readouts={[
+        {
+          label: 'step',
+          value: training ? `training… ${Math.round(100 * run.job.progress)}%` : cp ? String(cp.step) : '…',
+        },
+        { label: 'accuracy on unlabelled points', value: percent(cp?.accuracy) },
+        { label: 'labels only, same network', value: percent(baseCp?.accuracy) },
+        { label: 'generated points called generated', value: percent(cp?.fakeShare) },
+      ]}
     >
-      <Plot x={xa} y={ya}>
-        {field && (
-          <Raster
-            x={GRID.xs}
-            y={GRID.ys}
-            z={field}
-            scale="categorical"
-            categoryNames={['class 0', 'class 1', 'generated']}
-            boundary
-            fillOpacity={0.35}
-            stale={!run.done}
-          />
-        )}
-        {[0, 1].map((c) => {
-          const p = pointsOf(problem.rows, problem.cls, -1 - c)
-          return (
-            p.x.length > 0 && <Points key={`u${c}`} name={`class ${c}, unlabelled`} x={p.x} y={p.y} slot={c} thin />
-          )
-        })}
-        {[0, 1].map((c) => {
-          const p = pointsOf(problem.rows, problem.cls, c)
-          return (
-            p.x.length > 0 && (
-              <Points key={`l${c}`} name={`class ${c}, labelled`} x={p.x} y={p.y} slot={c} emphasis size={11} />
-            )
-          )
-        })}
-        {cp && cp.fakes.length > 0 && (
-          <Points
-            name="generated"
-            x={Array.from({ length: cp.fakes.length / 2 }, (_, i) => cp.fakes[2 * i])}
-            y={Array.from({ length: cp.fakes.length / 2 }, (_, i) => cp.fakes[2 * i + 1])}
-            slot={2}
-            shape={2}
-            thin
-          />
-        )}
-        {source === 'complement' && <Curve name="distance r" x={rim.x} y={rim.y} emphasis dashed silent />}
-        {source === 'complement' && (
-          <Handle
-            kind="point"
-            at={[centre[0] + radius, centre[1]]}
-            label="r"
-            onDrag={([x, y]) => {
-              const r = Math.hypot(x - centre[0], y - centre[1])
-              state.set('radius', Math.round(Math.max(0.05, Math.min(0.8, r)) * 100) / 100)
-            }}
-          />
-        )}
-      </Plot>
-    </Figure>
+      <ResponsiveChart
+        aspect={720 / 470}
+        narrowAspect={1.3}
+        build={build}
+        overlay={
+          source === 'complement' ? (
+            <DraggablePoints
+              points={[[centre[0] + radius, centre[1]]]}
+              labels={['r']}
+              colour={t.fg}
+              onChange={(pts) => {
+                const p = pts[0]
+                if (!p) return
+                const d = Math.hypot(p[0] - centre[0], p[1] - centre[1])
+                set({ radius: Math.round(Math.max(0.05, Math.min(0.8, d)) * 100) / 100 })
+              }}
+            />
+          ) : undefined
+        }
+      />
+    </FigureFrame>
   )
 }

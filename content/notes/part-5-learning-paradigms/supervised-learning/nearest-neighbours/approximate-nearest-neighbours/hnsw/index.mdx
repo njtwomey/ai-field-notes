@@ -109,15 +109,16 @@ pruned with the same selection rule.
 
 The **neighbour selection heuristic** takes candidates closest first and keeps a candidate $\evec$ only if $\evec$ is
 closer to the new point than to every link already kept. A candidate that is closer to a kept neighbour lies roughly
-behind it, in a direction that neighbour already covers. Rejecting it spends the $M$ links on different directions.
-On clustered data this keeps links between clusters that the $M$ plain nearest neighbours, all inside one cluster,
-would omit. The rule is the pruning test of the relative neighbourhood graph (see
-<NoteLink to="graph-based-approximate-nearest-neighbours">graph-based search</NoteLink>).
+behind it, in a direction that neighbour already covers. Rejecting it spends the $M$ links on different directions. On
+clustered data this keeps links between clusters that the $M$ plain nearest
+neighbours, all inside one cluster, would omit. The rule is the pruning test of the relative neighbourhood
+graph (see <NoteLink to="graph-based-approximate-nearest-neighbours">graph-based search</NoteLink>).
 
 ## Worked example
 
 On the synthetic benchmark of the <NoteLink to="faiss">FAISS</NoteLink> note ($10^5$ vectors of dimension 64, 1000
-queries, one <Gloss name="cpu" /> thread), `HNSW32` gives the following. Exhaustive search runs at 1 828
+queries, one <Gloss name="cpu" /> thread), `HNSW32` gives the following.
+<NoteLink to="nearest-neighbour-search">Exhaustive search</NoteLink> runs at 1 828
 <NoteLink to="approximate-nearest-neighbour-benchmarking">queries per second</NoteLink>.
 
 | efSearch | 1-recall@1 | 10-recall@10 | queries per second |

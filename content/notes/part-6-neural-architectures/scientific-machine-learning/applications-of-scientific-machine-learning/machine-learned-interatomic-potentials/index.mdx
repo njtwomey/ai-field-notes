@@ -2,25 +2,190 @@
 title: 'Machine-learned interatomic potentials'
 kind: concept
 summary: 'A machine-learned potential predicts the energy $E(\Rmat)$ of atomic positions as a sum of per-atom terms and takes forces as $-\nabla E$, so forces are conservative. SchNet, NequIP and MACE use invariant or equivariant message passing within a distance cut-off.'
-tags: [scientific-machine-learning, graph-neural-networks, geometric-deep-learning]
-aliases: ['interatomic potential', 'neural network potential', 'SchNet', 'MACE', 'force field learning']
+tags: [scientific-machine-learning, graph-neural-networks, geometric-deep-learning, worked-example]
+aliases: ['interatomic potential', 'neural network potential', 'SchNet', 'MACE', 'force field learning', 'machine-learned force field', 'Behler-Parrinello network']
 requires: [euclidean-equivariant-graph-network]
-related: [se3-equivariant-networks, chemistry-and-materials-datasets, molecular-representations, hamiltonian-neural-network]
-references: []
-status: stub
-updated: 2026-10-17
+related: [se3-equivariant-networks, chemistry-and-materials-datasets, molecular-representations, hamiltonian-neural-network, symplectic-integrators-and-energy-drift, gaussian-process, kernel-ridge-regression, automatic-differentiation, uncertainty-quantification, protein-structure-prediction]
+references: [behler2007, bartok2010gap, chmiela2017, schutt2017schnet, batzner2022nequip, batatia2022mace, batatia2023macemp0, fu2023forces, unke2021mlff]
+status: draft
+updated: 2026-12-05
 ---
 
+import { LennardJonesFit } from './LennardJonesFit'
+
 <Definition>
-To be written.
+A **machine-learned interatomic potential** is a parametric function $E_{\thetavec}(\zvec, \Rmat)$ that returns the
+potential energy of $N$ atoms with atomic numbers $\zvec \in {\set{1, 2, \dots}}^N$ at positions
+$\Rmat \in \reals^{N \times 3}$, whose row $\rvec_i$ is the position of atom $i$. The energy is a sum of per-atom terms,
+$E_{\thetavec} = \sum_{i} \varepsilon_{\thetavec}(\Ncal_i)$, each depending only on the neighbours of atom $i$ within a
+cut-off radius $r_c$. The force on atom $i$ is $\Fvec_i = -\nabla_{\rvec_i} E_{\thetavec}$, computed by automatic
+differentiation. The parameters are fitted to energies and forces from quantum-mechanical calculations, and the
+potential replaces those calculations inside molecular dynamics <Cite id="unke2021mlff" />.
 </Definition>
 
 ## Intuition
 
+Molecular dynamics moves atoms by Newton's laws: at each step of about one femtosecond ($10^{-15}$ s), compute the force
+on every atom and update velocities and positions. A nanosecond of simulated time is a million steps. Quantum-mechanical
+forces, usually from density functional theory, cost minutes per step for a few hundred atoms, and the cost grows
+roughly as the cube of the number of electrons. Classical force fields write the energy as a fixed formula of springs,
+angles and pair terms; they are fast but cannot describe bonds breaking or the many environments of an atom in a
+material.
+
+A machine-learned potential sits between them. It learns the quantum energy surface from a few thousand reference
+calculations and evaluates it at the cost of a neural network. Three choices make this work.
+
+1. **Locality.** The energy is a sum over atoms of terms that see only neighbours within $r_c$, typically 4 to 6 Å. The
+   cost is then linear in $N$, and a model trained on small cells applies to large ones.
+2. **Symmetry.** The energy does not change when the system is translated or rotated, or when two atoms of the same
+   element swap labels. The per-atom terms are built to have these invariances, so the model never has to learn them.
+3. **Forces as a gradient.** The forces are the negative gradient of one scalar energy. Such a force field is
+   conservative: the work done around any closed path is zero, and a simulation with a symplectic integrator conserves
+   total energy up to small bounded fluctuations (<NoteLink to="symplectic-integrators-and-energy-drift">symplectic
+   integrators and energy drift</NoteLink>).
+
+The figure applies the third choice to the smallest case, a pair of atoms. The learned energy is a linear combination of
+basis functions of the distance, and the learned force is minus its derivative, so the same weights fit both.
+
+<LennardJonesFit />
+
+With the default four distances and force labels on, the energy error is about 0.004 ε and the force error about 0.2
+ε/σ. Without force labels the energy error nearly triples and the force error nearly doubles. Dragging the shortest
+training distance out to 1.2σ removes the information about the repulsive wall: at $r = \sigma$ the learned force is
+then about a fifth of the true $24\,\varepsilon/\sigma$, and near $1.15\sigma$ it can point the wrong way.
+
 ## Details
+
+**Energy decomposition.** Write $\Ncal_i = \set{(z_j, \rvec_j - \rvec_i) : 0 < \norm{\rvec_j - \rvec_i} < r_c}$ for the
+environment of atom $i$: the elements and relative positions of its neighbours. Then
+
+$$
+E_{\thetavec}(\zvec, \Rmat) = \sum_{i=1}^{N} \varepsilon_{\thetavec}\paren{z_i, \Ncal_i}.
+$$
+
+The total is extensive: two distant copies of a system have twice its energy. The environments use relative positions
+only, so the energy is invariant to translations. Invariance to rotations and to the labelling of neighbours is the job
+of the model for $\varepsilon_{\thetavec}$. A smooth cut-off function, such as
+$f_c(r) = \tfrac12\paren{\cos(\pi r/r_c) + 1}$ for $r < r_c$ and 0 beyond <Cite id="behler2007" />, multiplies every
+interaction so that the energy and its derivatives stay continuous as an atom crosses the cut-off sphere.
+
+**Forces and stress.** The force on atom $i$ is $\Fvec_i = -\nabla_{\rvec_i} E_{\thetavec}$, a vector in $\reals^3$.
+Reverse-mode <NoteLink to="automatic-differentiation">automatic differentiation</NoteLink> gives all $N$ forces for
+about the cost of two energy evaluations. Translation invariance implies $\sum_i \Fvec_i = \zeros$, which is Newton's
+third law, and rotation invariance implies zero net torque.
+
+<Derivation title="Zero net force and torque from invariance">
+Translate every atom by the same vector $\avec \in \reals^3$. The energy does not change, so
+$E(\rvec_1 + \avec, \dots, \rvec_N + \avec) = E(\rvec_1, \dots, \rvec_N)$ for all $\avec$. Differentiate with respect to
+$\avec$ at $\avec = \zeros$ by the chain rule: $\sum_i \nabla_{\rvec_i} E = \zeros$, that is $\sum_i \Fvec_i = \zeros$.
+
+Rotate every atom by a small angle $\epsilon$ about a unit axis $\uvec$:
+$\rvec_i \mapsto \rvec_i + \epsilon\, \uvec \times \rvec_i + O(\epsilon^2)$. The energy does not change, so its
+derivative in $\epsilon$ at 0 vanishes: $\sum_i \nabla_{\rvec_i} E \cdot (\uvec \times \rvec_i) = 0$. By the cyclic
+property of the triple product this is $\uvec \cdot \sum_i \rvec_i \times \nabla_{\rvec_i} E = 0$ for every axis
+$\uvec$, so the net torque $\sum_i \rvec_i \times \Fvec_i$ is zero.
+</Derivation>
+
+**Training.** A reference configuration $c$ with $N_c$ atoms gives an energy $E_c$ and forces $\Fvec_{c,i}$. The usual
+loss weighs both:
+
+$$
+\begin{aligned}
+L(\thetavec) = \sum_{c} \Bigg[ &\lambda_E {\paren{\frac{E_{\thetavec}(\Rmat_c) - E_c}{N_c}}}^2 \\
+&+ \frac{\lambda_F}{3N_c} \sum_{i=1}^{N_c} {\norm{\nabla_{\rvec_i} E_{\thetavec}(\Rmat_c) + \Fvec_{c,i}}}^2 \Bigg].
+\end{aligned}
+$$
+
+Dividing the energy error by $N_c$ puts small and large cells on the same per-atom scale. One configuration gives one
+energy and $3N_c$ force components, so forces carry most of the information, and $\lambda_F$ is usually set larger than
+$\lambda_E$. The gradient of this loss with respect to $\thetavec$ differentiates a gradient, which automatic
+differentiation handles by differentiating twice.
+
+**Model families.** The families differ in how $\varepsilon_{\thetavec}$ sees the environment.
+
+- *Descriptor and regressor.* Behler and Parrinello summarised each environment by symmetry functions, sums over
+  neighbours of Gaussians in distance and in angle times the cut-off, which are invariant by construction, and fed them
+  to one small network per element <Cite id="behler2007" />. Gaussian approximation potentials use
+  <NoteLink to="gaussian-process">Gaussian process</NoteLink> regression on such descriptors
+  <Cite id="bartok2010gap" />, and sGDML fits a kernel model to forces directly with energy conservation built into the
+  kernel <Cite id="chmiela2017" />.
+- *Invariant <Gloss name="gnn">message passing</Gloss>.* SchNet learns the descriptors. Each atom carries a feature
+  vector, updated by $\hvec_i \leftarrow \hvec_i + \sum_{j \in \Ncal_i} \hvec_j \odot \Wmat(\norm{\rvec_i - \rvec_j})$,
+  where $\Wmat$ is a network applied to an expansion of the distance in Gaussian radial basis functions
+  <Cite id="schutt2017schnet" />. Distances are invariant, so every layer is invariant. Distances alone cannot tell some
+  different configurations apart, because they discard the angles between neighbours.
+- *Equivariant message passing.* NequIP passes features that rotate with the system, scalars, vectors and higher-order
+  tensors, and combines them with tensor products (<NoteLink to="se3-equivariant-networks">SE(3)-equivariant
+  networks</NoteLink>). It matched or beat invariant models with up to three orders of magnitude less training data
+  <Cite id="batzner2022nequip" />. MACE builds messages that depend on several neighbours at once, four-body messages,
+  so two <NoteLink to="message-passing-layers">message passing layers</NoteLink> suffice <Cite id="batatia2022mace" />.
+  The <NoteLink to="euclidean-equivariant-graph-network">E(n)-equivariant graph network</NoteLink> is a lighter member
+  of this family that uses only distances and relative vectors.
+
+**Range.** With $T$ message passing layers, information travels $T$ cut-off radii, so the energy of atom $i$ depends on
+atoms up to $T r_c$ away. Interactions that decay slowly, such as electrostatics between charged groups, still reach
+further and need explicit long-range terms.
 
 ## Worked example
 
+Three atoms in a plane interact through the Lennard-Jones pair energy $\phi(r) = 4\paren{r^{-12} - r^{-6}}$, with
+distances in units of $\sigma$ and energies in units of $\varepsilon$. Atom A is at $(0, 0)$, B at $(1, 0)$ and C at
+$(0, 1.5)$.
+
+1. **Distances.** $r_{AB} = 1$, $r_{AC} = 1.5$ and $r_{BC} = \sqrt{1^2 + 1.5^2} = 1.803$.
+2. **Pair energies.** $\phi(1) = 4(1 - 1) = 0$. $\phi(1.5) = 4(0.00771 - 0.08779) = -0.320$. $\phi(1.803) = -0.113$.
+3. **Per-atom energies.** Split each pair energy equally between its two atoms:
+   $\varepsilon_A = (0 - 0.320)/2 = -0.160$, $\varepsilon_B = (0 - 0.113)/2 = -0.057$ and
+   $\varepsilon_C = (-0.320 - 0.113)/2 = -0.217$. The total is $E = -0.434$.
+4. **Pair forces.** The force along a bond is $-\phi'(r) = 24\paren{2r^{-13} - r^{-7}}$, positive when the pair repels:
+   $24$ for AB, $-1.158$ for AC (attraction) and $-0.365$ for BC.
+5. **Forces on atoms.** The force on atom $i$ from atom $j$ is $-\phi'(r_{ij})$ times the unit vector from $j$ to $i$.
+   On A: $24 \cdot (-1, 0) - 1.158 \cdot (0, -1) = (-24.000, 1.158)$. On B:
+   $24 \cdot (1, 0) - 0.365 \cdot (0.555, -0.832) = (23.797, 0.304)$. On C:
+   $-1.158 \cdot (0, 1) - 0.365 \cdot (-0.555, 0.832) = (0.203, -1.462)$.
+6. **Checks.** The forces sum to $(0, 0)$. The net torque $\sum_i (x_i F_{i,y} - y_i F_{i,x})$ is
+   $0 + 1 \cdot 0.304 - 1.5 \cdot 0.203 = 0.000$. Moving B by $10^{-6}$ along $x$ changes $E$ by
+   $-2.380 \times 10^{-5}$, so $-\partial E/\partial x_B = 23.80$, which agrees with step 5.
+7. **What the labels say.** The AB pair has energy 0, the same as two atoms far apart, but a force of 24. A model
+   trained on this configuration's energy alone learns nothing about the steep repulsion at $r = 1$; its force labels
+   pin it down.
+
+## Practice
+
+Training sets come from density functional theory: molecular datasets of small organic molecules along molecular
+dynamics trajectories, and materials datasets of relaxation trajectories from the Materials Project and similar
+databases (<NoteLink to="chemistry-and-materials-datasets">chemistry and materials datasets</NoteLink>). Equivariant
+message passing models such as NequIP and MACE are the default for accuracy per training example. Since 2023, foundation
+potentials trained on millions of configurations across most of the periodic table run stable dynamics for many
+materials out of the box; MACE-MP-0 is one, and fine-tuning it on a few application-specific calculations brings it to
+the accuracy of the reference method <Cite id="batatia2023macemp0" />.
+
+Datasets for a new system are usually built by <Gloss name="active-learning">active learning</Gloss>. Train a committee
+of models, run molecular dynamics with one of them, compute reference energies and forces where the committee disagrees
+most, add them and retrain. Committee disagreement is the usual
+<NoteLink to="uncertainty-quantification">uncertainty</NoteLink> estimate, because reference calculations are too
+expensive to check every step.
+
 ## Assumptions
 
+- The electrons stay in their ground state, so the energy is a function of the nuclear positions alone. Excited states,
+  charge transfer and magnetism need extra inputs.
+- Interactions beyond $r_c$, or $T r_c$ with message passing, are negligible or modelled separately.
+- The training configurations cover the configurations the simulation visits. A potential trained on a crystal at room
+  temperature knows nothing about its melt.
+- The reference method is accurate enough. The potential reproduces the reference, including its errors; it does not
+  correct density functional theory towards experiment.
+
 ## Pitfalls
+
+- **Holes in the data.** Regions without training data, such as atoms closer than any training pair, get arbitrary
+  energies. A repulsive wall learned from too few short distances is too weak, so atoms come closer than they physically
+  can and the simulation fails; the figure shows the weak wall when the shortest training distance moves out.
+- **Low test error, unstable dynamics.** Force errors on held-out configurations do not predict whether a simulation
+  stays physical over nanoseconds. Fu et al. found models with similar force errors that differed widely in stability
+  and in the observables the simulation was meant to compute <Cite id="fu2023forces" />. Test the potential by running
+  the simulation and comparing its observables.
+- **Direct force prediction.** A network that outputs forces without an energy is faster but not conservative. Its
+  simulations gain or lose energy steadily, and constant-temperature runs hide the drift behind the thermostat.
+- **Inconsistent references.** Energies from different codes, functionals or settings differ by offsets per element.
+  Mixing them without a common reference adds systematic error that no model can remove.

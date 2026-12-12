@@ -1,28 +1,236 @@
 ---
 title: 'Topic modelling with large language models'
 kind: technique
-summary: 'Language models enter topic modelling in two ways: as embedders whose document vectors are clustered and then labelled, and as generators prompted to propose, merge and assign topics, as in TopicGPT. Labels read well, but coverage and stability across runs need checking.'
-tags: [topic-models, nlp, language-models]
-aliases: ['LLM topic modelling', 'TopicGPT', 'prompt-based topic modelling']
+summary: 'Language models enter topic modelling in two ways: they name clusters of document embeddings, or, as in TopicGPT, they read documents one at a time to grow a topic list, merge it and assign every document. Labels read well; coverage and run-to-run stability need checking.'
+tags: [topic-models, nlp, language-models, clustering, worked-example]
+aliases: ['LLM topic modelling', 'TopicGPT', 'prompt-based topic modelling', 'LLM topic labelling']
 requires: [clustering-based-topic-models, prompting]
-related: [topic-model-evaluation, latent-dirichlet-allocation]
-references: []
-status: stub
-updated: 2026-10-17
+partOf: [neural-topic-models]
+related: [topic-model-evaluation, latent-dirichlet-allocation, sentence-embeddings, clustering-tendency-and-cluster-stability, information-theoretic-clustering-metrics, language-model-as-a-judge, hallucination-and-faithfulness, text-classification]
+references: [pham2024topicgpt, grootendorst2022bertopic, bertopic2024llm, mu2024llmtopics, wan2024tntllm, lam2024lloom, stammbach2023llmeval, chang2009tealeaves]
+status: draft
+updated: 2026-12-05
 ---
 
+import { LlmTopicPipelines } from './LlmTopicPipelines'
+import { PromptTopicRuns } from './PromptTopicRuns'
+
 <Definition>
-To be written.
+**Topic modelling with large language models** uses a <Gloss name="llm" /> in one of two roles. In the first, an encoder
+embeds the documents, the embeddings are clustered as in <NoteLink to="clustering-based-topic-models">clustering-based
+topic models</NoteLink>, and a <Gloss name="language-model">language model</Gloss> writes a name for each cluster from
+its keywords and a few representative documents <Cite id="bertopic2024llm" />. In the second, the language model is the
+clusterer: **TopicGPT** prompts it to read a sample of documents one at a time and add a topic to a growing list or
+reuse one, merges near-duplicate topics, and then prompts it to assign every document to a topic with a supporting quote
+<Cite id="pham2024topicgpt" />. In both roles a topic reaches the reader as a short label, with a one-sentence
+description in TopicGPT, rather than as a ranked list of words.
 </Definition>
 
 ## Problem
 
+A topic from <NoteLink to="latent-dirichlet-allocation">LDA</NoteLink> or BERTopic is a ranked list of words, such as
+(rate, bank, inflation, cut, policy). A person has to read the list, guess the subject, and check the guess against
+documents. Word lists are hard to read when the top words are generic, when two topics share most of their words, or
+when the subject is an argument rather than a vocabulary. A toxic-comments corpus gave the BERTopic topic (women, power,
+female), where a reader wanted a statement such as "criticism of traditional gender roles" <Cite id="lam2024lloom" />.
+
+A language model writes such statements directly. It also follows instructions about granularity ("topics as broad as
+the sections of a newspaper"), accepts seed topics, and can quote the passage behind each assignment. The cost is a
+model call per document, a pipeline whose output depends on the prompt and on the order in which documents are read, and
+no likelihood to fit or compare.
+
 ## Mechanism
+
+<LlmTopicPipelines />
+
+### Embed, cluster, then label
+
+The partition comes from the embeddings. Each document $d = 1, \dots, D$ is embedded as a unit vector
+$\svec_d \in \reals^p$ by a <NoteLink to="sentence-embeddings">sentence encoder</NoteLink> or by an embedding endpoint
+of a language model. The vectors are reduced with <Gloss name="umap" /> and clustered with
+<NoteLink to="density-based-spatial-clustering">HDBSCAN</NoteLink>, and each cluster $k$ is described by its class-based
+<Gloss name="tf-idf" /> keywords. The language model is called once per cluster. Its prompt holds the keywords and a few
+documents of the cluster, four by default in BERTopic, chosen as the documents most similar to the cluster's keyword
+vector and truncated to a fixed number of tokens <Cite id="bertopic2024llm" />. The model returns a short label, and
+optionally a summary.
+
+The language model never sees most of the documents and cannot move a document between clusters. A cluster that mixes
+two subjects gets a label for the subject of its representative documents.
+
+### Prompt, merge, assign (TopicGPT)
+
+TopicGPT has three stages <Cite id="pham2024topicgpt" />.
+
+1. **Generation.** A uniform random sample of $n$ documents is read in sequence. The prompt holds the instructions, two
+   example topics that fix the format, the current topic list $\mathcal{T}$ and one document. The model either names an
+   existing topic of $\mathcal{T}$ or returns a new one, a label with a one-sentence description such as "Trade:
+   Mentions the exchange of capital, goods, and services". New topics are appended to $\mathcal{T}$, so every later
+   prompt sees them. The original work used GPT-4 and samples of about 1,000 documents.
+2. **Refinement.** Topic descriptions are embedded with a sentence encoder. Pairs whose
+   <NoteLink to="dot-product">cosine similarity</NoteLink> is at least $0.5$ are shown to the model, five pairs at a
+   time, and it merges the ones it judges to be duplicates. Topics that were chosen for fewer than $\nu$ sample
+   documents are dropped; $\nu$ was 5 and 10 on the two evaluation corpora.
+3. **Assignment.** Every document $d$ is sent to a cheaper model with the refined list. The model returns a topic, a
+   description of the topic as it appears in $d$, and a quote from $d$ that supports the choice. A parser rejects
+   answers that name no listed topic and re-prompts with the error, up to ten times.
+
+Running generation again inside each top-level topic gives a two-level hierarchy. Mu et al. describe a variant that
+feeds up to 20 documents per prompt and then asks the model to summarise the raw topics into a fixed number of final
+topics <Cite id="mu2024llmtopics" />.
+
+### Why the topic list depends on the reading order
+
+The generation stage is an online clustering rule. Write $\operatorname{fits}(d, t)$ for the model's judgement that
+document $d$ belongs to topic $t$. Generation assigns $d$ to an existing topic that it fits, and otherwise makes $d$ the
+seed of a new topic. To analyse the rule, replace the model's judgement by a threshold on similarity:
+$\operatorname{fits}(d, t)$ holds when $\operatorname{sim}(\svec_d, \svec_t) \ge \tau$, where $\svec_t$ is the embedding
+of the document that created $t$, $\operatorname{sim}(\uvec, \vvec) = \uvec\transpose\vvec/(\norm{\uvec}\norm{\vvec})$,
+and $\tau \in [-1, 1]$ is the threshold. This rule is the leader algorithm of classical clustering, and it has two
+properties.
+
+**Topic seeds are pairwise dissimilar.** A document becomes a seed only if its similarity to every earlier seed is below
+$\tau$. The seeds therefore form a set of sample documents whose pairwise similarities are all below $\tau$, so the
+number of generated topics is at most the size of the largest such set. Lowering $\tau$ shrinks that bound; raising it
+lets more topics appear.
+
+**The result is order-free exactly when "fits" groups the sample.** Suppose the sample splits into groups such that
+documents in the same group have similarity at least $\tau$ and documents in different groups have similarity below
+$\tau$. The relation "similarity at least $\tau$" is then transitive. The first document read from a group finds no seed
+it fits, because every existing seed lies in another group, so it becomes a seed. Every later document of the group fits
+that seed and no other. Each group yields exactly one topic, whatever the order.
+
+When the relation is not transitive, the order matters. Take three documents with $\operatorname{sim}(a, b) \ge \tau$,
+$\operatorname{sim}(b, c) \ge \tau$ and $\operatorname{sim}(a, c) \lt \tau$. Read in the order $b, a, c$, document $b$
+becomes a seed and both $a$ and $c$ fit it: one topic. Read in the order $a, b, c$, document $a$ becomes a seed, $b$
+joins it, and $c$ does not fit $a$ and becomes a second seed: two topics. The two orders end generation with $a$ and $c$
+in one topic and in two, whatever documents follow, so the grouping condition is necessary as well as sufficient. A
+bridging document such as $b$, one that shares something with two subjects, is common in real text. The merge stage
+repairs duplicates whose descriptions are close, but it cannot undo a topic boundary that the first documents drew.
+
+A language model's judgement is not a fixed threshold, but it has the same structure: one decision per document, given
+the list built so far. The figure below simulates the three stages with the threshold rule in place of the model. The
+top panel shows the similarities of document pairs from the same topic and from different topics. Where the two
+histograms overlap, no threshold separates them, "fits" is not transitive, and runs that read different samples in
+different orders produce different topic lists.
+
+<PromptTopicRuns />
 
 ## Worked example
 
+Six short documents have known topics: football (F), storms (S) and interest rates (R).
+
+| document | text | known topic |
+| --- | --- | --- |
+| $d_1$ | The striker scored twice before half-time. | F |
+| $d_2$ | The keeper saved a penalty in stoppage time. | F |
+| $d_3$ | The final was postponed after the pitch flooded. | F |
+| $d_4$ | Overnight rain flooded the riverside streets. | S |
+| $d_5$ | Gale-force winds brought down power lines. | S |
+| $d_6$ | The central bank held interest rates at 4%. | R |
+
+Document $d_3$ is the bridge: it is about football and mentions a flood. The model decisions below are illustrative; the
+scores computed from them are exact.
+
+**Run A reads $d_1, d_2, d_6, d_4, d_3, d_5$.** The list starts empty.
+
+1. $d_1$: no topics yet, so the model adds "Football: matches, players and results".
+2. $d_2$ fits Football.
+3. $d_6$ fits nothing and the model adds "Monetary policy: central-bank decisions on interest rates".
+4. $d_4$ fits neither and the model adds "Severe weather: storms, floods and wind damage".
+5. $d_3$ fits Football and Severe weather. The model picks Football, the subject of the sentence.
+6. $d_5$ fits Severe weather.
+
+No pair of descriptions is close enough to merge. Assignment reproduces the known topics, so the partition is
+$\{d_1, d_2, d_3\}, \{d_4, d_5\}, \{d_6\}$.
+
+**Run B reads $d_3, d_4, d_5, d_1, d_2, d_6$.**
+
+1. $d_3$ comes first, and the model adds "Flooding: floods and their effect on places and events".
+2. $d_4$ fits Flooding.
+3. $d_5$ is about wind, not water, and the model adds "Severe weather: storms and wind damage".
+4. $d_1$ adds Football, $d_2$ fits Football, and $d_6$ adds Monetary policy.
+
+Generation ends with four topics. Suppose the description embeddings of Flooding and Severe weather have cosine
+similarity $0.62$, above the threshold of $0.5$, and every other pair is below it. The model sees that pair and merges
+it into "Severe weather: storms, floods and wind". Assignment then sends $d_3$ to Severe weather, quoting "the pitch
+flooded", because the merged topic now names floods. The partition is $\{d_1, d_2\}, \{d_3, d_4, d_5\}, \{d_6\}$.
+
+**Scoring against the known topics.** Purity is the fraction of documents that belong to the majority known topic of
+their assigned topic. Inverse purity is the fraction that lie in the assigned topic holding most of their known topic.
+TopicGPT reports their harmonic mean, $P_1$ <Cite id="pham2024topicgpt" />.
+
+- Run A matches the known topics: purity $1$, inverse purity $1$, $P_1 = 1$.
+- Run B: Football $\{d_1, d_2\}$ is all F (2 documents), Severe weather $\{d_3, d_4, d_5\}$ holds 2 S, and Monetary
+  policy holds 1 R, so purity is $(2 + 2 + 1)/6 = 0.833$. The known topic F has 2 of its 3 documents in one topic, S has
+  2 of 2 and R 1 of 1, so inverse purity is $5/6 = 0.833$ and $P_1 = 0.833$. The normalised
+  <NoteLink to="information-theoretic-clustering-metrics">mutual information</NoteLink> with the known topics is
+  $0.685$.
+
+Run A and run B used the same model, the same prompts and the same documents. They differ only in order.
+
+**Coverage.** Suppose the refinement drops topics chosen for fewer than $\nu = 2$ sample documents. In run B, Monetary
+policy was chosen once and is dropped. At assignment, $d_6$ must go to a remaining topic, say Football. Purity falls to
+$(2 + 2)/6 = 0.667$, inverse purity stays at $5/6$, $P_1 = 2 \times 0.667 \times 0.833/(0.667 + 0.833) = 0.741$, and the
+normalised mutual information falls to $0.440$. A rare subject vanishes from the topic list, and its documents inflate
+another topic.
+
+**The other pipeline on the same documents.** An encoder embeds $d_1, \dots, d_6$ and a clustering with three clusters
+places $d_3$ once, by its embedding. The model then reads each cluster's keywords and documents and writes a name, for
+example "Severe weather" for a cluster holding $d_3, d_4, d_5$. Rerunning the labelling step can change the names but
+not the partition.
+
 ## Cost
+
+Take $D = 10{,}000$ documents of 250 tokens, 40 topics described in about 1,000 tokens, and 500 tokens of instructions
+and examples per prompt.
+
+- **Embed, cluster, label.** The encoder reads $10{,}000 \times 250 = 2.5$ million tokens. A sentence encoder with about
+  $10^8$ parameters does this on one machine. The language model is called 40 times with about 650 input tokens each
+  (four truncated documents of 100 tokens, keywords and instructions): about $26{,}000$ tokens.
+- **TopicGPT.** Generation on a sample of $n = 1{,}000$ reads at most $1{,}000 \times (250 + 1{,}000 + 500) = 1.75$
+  million tokens. Assignment reads $10{,}000 \times 1{,}750 = 17.5$ million input tokens and writes a label and a quote
+  for each document. Assignment dominates, and it grows with $D$ times the length of the topic list.
+
+The prompt pipeline passes roughly 700 times as many tokens through a language model. TopicGPT's runs on its two
+evaluation corpora cost about \$88 and \$155 in API fees, of which generation was \$30 and \$90
+<Cite id="pham2024topicgpt" />. The usual savings are a smaller model for assignment, which TopicGPT already uses, and
+labelling only a sample with the language model and training a light <NoteLink to="text-classification">text
+classifier</NoteLink> on those labels to assign the rest, as in TnT-LLM <Cite id="wan2024tntllm" />.
 
 ## Trade-offs
 
+- **Readable topics against reproducible ones.** Labels, descriptions and quotes are easier to check than word lists. On
+  a Wikipedia corpus with human topic labels, TopicGPT reached $P_1 = 0.74$ against $0.64$ for the best baseline
+  <Cite id="pham2024topicgpt" />. Two runs with identical settings agreed with each other at $P_1 = 0.95$ and normalised
+  mutual information $0.92$, not $1$; the authors trace the gap to self-correction and to non-determinism of the model
+  API.
+- **Steerable granularity.** Instructions and seed topics set how broad topics are. The same freedom lets the prompt
+  author impose categories on the corpus. A bag-of-words model finds only what the co-occurrence statistics support.
+- **One topic per document.** TopicGPT assigns one topic by default, and clustering pipelines do the same. LDA gives
+  every document a proportion vector $\thetavec_d$ over all topics. Multi-label prompts recover several topics per
+  document at a higher cost.
+- **No likelihood.** There is no perplexity, no posterior and no principled choice of the number of topics. Evaluation
+  needs known labels, human judgement or a second model used as a judge (see
+  <NoteLink to="topic-model-evaluation">evaluating topic models</NoteLink>). Language models rate topics in closer
+  agreement with people than automated coherence does <Cite id="stammbach2023llmeval" />, but a model judging topics
+  that a model wrote is not an independent check.
+- **Strong generation model required.** In TopicGPT, Mistral-7B-Instruct and GPT-3.5-turbo failed to
+  keep to the output format during generation and returned 1,418 and 151 topics. Mistral-7B-Instruct for assignment
+  lowered $P_1$ on one corpus from $0.57$ to $0.51$ <Cite id="pham2024topicgpt" />.
+
 ## Pitfalls
+
+- **Order and sample dependence.** The first documents read set the granularity of the list. Report the sample, its
+  order and the seed topics, and rerun with other orders before reading meaning into a single topic.
+- **Rare topics dropped.** A subject that appears in fewer sample documents than the removal threshold disappears, and
+  its documents are forced into other topics. Read the documents assigned with weak or generic quotes.
+- **Near-duplicate topics.** Without instructions against broad or overlapping topics, models produce many paraphrases
+  of the same topic; one study extracted about 2,500 raw topics, of which 60% were distinct
+  <Cite id="mu2024llmtopics" />.
+- **Unsupported labels.** A label written from four representative documents describes the centre of a cluster, not its
+  tail. An assignment can name a topic that the document does not support; the quote requirement makes this checkable
+  (see <NoteLink to="hallucination-and-faithfulness">hallucination</NoteLink>).
+- **Prompt sensitivity.** Adding more example topics to the generation prompt lowered TopicGPT's $P_1$ from $0.57$ to
+  $0.50$ on one corpus <Cite id="pham2024topicgpt" />. Fix and report the prompts.
+- **Truncation.** Documents longer than the context budget are cut, so topics describe their beginnings.
+- **Data governance.** Sending a corpus to a hosted model sends every document to a third party.

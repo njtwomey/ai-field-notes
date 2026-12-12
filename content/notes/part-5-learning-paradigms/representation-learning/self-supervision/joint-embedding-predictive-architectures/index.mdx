@@ -1,28 +1,244 @@
 ---
-title: 'Joint-embedding predictive architectures'
+title: Joint-embedding predictive architectures
 kind: technique
-summary: 'A joint-embedding predictive architecture predicts the representation of a masked target region from a context region, not its pixels. I-JEPA does this for images and V-JEPA for video; a moving-average encoder gives the targets, so unpredictable detail need not be modelled.'
-tags: [representation-learning, self-supervised-learning, computer-vision]
-aliases: ['JEPA', 'I-JEPA', 'V-JEPA']
+summary: A joint-embedding predictive architecture predicts the representation of a masked target region from a context region, not its pixels. I-JEPA does this for images and V-JEPA for video; a moving-average encoder gives the targets, so unpredictable detail need not be modelled.
+tags: [deep-learning, representation-learning, self-supervised-learning, computer-vision, worked-example]
+aliases: [JEPA, I-JEPA, V-JEPA, V-JEPA 2, image-based joint-embedding predictive architecture]
 requires: [masked-image-modelling, self-distillation-and-dino]
-related: [non-contrastive-learning, masked-image-modelling]
-references: []
-status: stub
-updated: 2026-10-17
+related:
+  [
+    non-contrastive-learning,
+    masked-image-modelling,
+    self-distillation-and-dino,
+    data-augmentation-for-self-supervision,
+    vision-transformer,
+    comparing-self-supervised-methods,
+    embedding-evaluation,
+  ]
+references: [assran2023, bardes2024, assran2025, littwin2024, he2022, baevski2022, grill2020, zhou2022]
+status: draft
+updated: 2026-12-05
 ---
 
+import { JepaFeatureBias } from './JepaFeatureBias'
+
 <Definition>
-To be written.
+A joint-embedding predictive architecture (<Gloss name="jepa" form="short" />) trains an encoder by prediction in
+representation space. A context encoder $f_{\thetavec}$ reads a visible part $\xvec$ of an input, a target encoder
+$f_{\xivec}$ reads the whole input, and a predictor $g_{\phivec}$ maps the context encoder's output, together with the
+positions of a masked target region $\yvec$, to a prediction of the target encoder's output on that region. The loss is
+a distance between predicted and target representations. The target encoder is not trained by gradient: its parameters
+are an <Gloss name="ema">exponential moving average</Gloss> of the context encoder's. I-JEPA applies this to image
+patches and V-JEPA to video <Cite id="assran2023" /> <Cite id="bardes2024" />.
 </Definition>
 
 ## Problem
 
+Self-supervised methods for images fall into two groups, and each has a cost.
+<NoteLink to="masked-image-modelling">Masked image modelling</NoteLink> hides patches and reconstructs their pixels. Its
+loss weighs every pixel's error equally, so the encoder is pushed to model whatever has large pixel variance, including
+texture and noise that no amount of context could predict. Its frozen features trail those of other methods under a
+linear probe <Cite id="he2022" />. Joint-embedding methods such as
+<NoteLink to="self-distillation-and-dino">DINO</NoteLink> and <Gloss name="byol" /> compare the embeddings of two
+augmented views of an image. They give strong frozen features, but the augmentations decide what the representation
+ignores (<NoteLink to="data-augmentation-for-self-supervision">data augmentation for self-supervised
+learning</NoteLink>), and hand-made augmentations for images do not carry over to video, audio or other data
+<Cite id="assran2023" />.
+
+A JEPA keeps one thing from each group. From masked image modelling it keeps the task: predict a hidden region from a
+visible one, with no augmentations. From BYOL and DINO it keeps the target: the output of a moving-average encoder, read
+through a predictor, with a stop-gradient on the target branch. It changes what is predicted, from pixels to
+representations. The target encoder can map unpredictable detail to the same representation, so the predictor is not
+asked to guess it <Cite id="assran2023" />.
+
 ## Mechanism
 
+### I-JEPA
+
+I-JEPA works on a <Gloss name="vit">vision transformer</Gloss> that cuts an image into $N$ patches
+<Cite id="assran2023" />.
+
+1. **Targets.** The target encoder $f_{\xivec}$ reads the full image and outputs one vector $\svec_j \in \reals^D$ per
+   patch $j$. Four target blocks $B_1, \dots, B_4$ are sampled, each covering 15% to 20% of the image with aspect ratio
+   between 0.75 and 1.5. The targets are the target encoder's outputs on those patches, so the masking acts on the
+   output, not the input.
+2. **Context.** One context block covering 85% to 100% of the image is sampled, and every patch that lies in a target
+   block is removed from it. The context encoder $f_{\thetavec}$ reads only the remaining patches.
+3. **Prediction.** For each target block $B_i$, the predictor $g_{\phivec}$, a narrow transformer of width 384, reads
+   the context encoder's outputs together with one learned mask token per target patch, each carrying that patch's
+   position embedding. It returns a prediction $\hat{\svec}_j$ for every $j \in B_i$.
+4. **Loss.** The loss $\mathcal{L}$ below is the squared distance between predicted and target representations, averaged
+   over the $M = 4$ target blocks. Only $\thetavec$ and $\phivec$ receive gradients.
+5. **Target update.** After each step, $\xivec \leftarrow m\, \xivec + (1 - m)\, \thetavec$, with the momentum $m$
+   raised linearly from 0.996 to 1 over training.
+
+$$
+\mathcal{L}(\thetavec, \phivec) = \frac{1}{M} \sum_{i=1}^{M} \sum_{j \in B_i} \norm{\hat{\svec}_j - \svec_j}^2
+$$
+
+After pretraining the predictor and the target encoder are discarded, and the context encoder, run on whole images,
+gives the representation. No data augmentation is used in pretraining <Cite id="assran2023" />.
+
+The masking strategy decides what the task asks. Large target blocks hold object parts, so predicting them needs the
+layout of the object; a context block spread over most of the image supplies that layout. With a ViT-B/16 trained for
+300 epochs and evaluated by a linear probe on 1% of <Gloss name="imagenet" /> labels, multi-block masking reached
+54.2%, against 20.2% for a single large block, 17.6% for random patches and 15.5% for predicting one image quadrant from
+the other three <Cite id="assran2023" />.
+
+### Why the target is a representation
+
+A pixel loss and a representation loss favour different features even when everything is linear. Littwin et al.
+analyse one feature at a time <Cite id="littwin2024" />. Let $x$ and $y$ be the values of one feature in the context and
+the target, with zero mean, $\expect[x^2] = \sigma^2$ and $\expect[xy] = \lambda$. The cross-covariance $\lambda$ is the
+variance the two regions share, and the regression coefficient $\rho = \lambda / \sigma^2$, between 0 and 1 here, says
+how predictable $y$ is from $x$. A depth-$L$ linear encoder multiplies the feature by its gain $w = a_1 a_2 \cdots a_L$,
+and a linear head multiplies the code by $v$.
+
+- **Reconstruction.** The MAE loss is $\ell_{\text{MAE}} = \tfrac12 \expect\brack{(v w x - y)^2}$. It is minimised when
+  $v w = \rho$, the least-squares regression of $y$ on $x$.
+- **Prediction of the target embedding.** The JEPA loss is $\ell_{\text{JEPA}} = \tfrac12 \expect\brack{(v w x -
+  \bar{w} y)^2}$, where $\bar{w}$ is the target encoder's gain, treated as a constant. With $\bar{w} = w$ its
+  derivatives are $\partial \ell / \partial v = w^2 \sigma^2 (v - \rho)$ and
+  $\partial \ell / \partial w = v w \sigma^2 (v - \rho)$. Both vanish when $v = \rho$, whatever $w$ is: the predictor
+  learns the regression coefficient, and the loss alone does not fix the encoder's gain.
+
+The training dynamics fix it. Under gradient flow, each factor $a_k$ and the head $v$ change in a way that keeps
+$a_k^2 - v^2$ constant, so a small balanced start, $a_k = v$, stays balanced and $v = w^{1/L}$ throughout. At the
+JEPA fixed point $w^{1/L} = \rho$, so the encoder's gain is $\rho^L$. At the MAE fixed point $w^{1/L} w = \rho$, so the
+gain is $\rho^{L/(L+1)}$. For a feature with $\rho < 1$,
+
+$$
+w_{\text{JEPA}} = \rho^{L} \;<\; w_{\text{MAE}} = \rho^{L/(L+1)}.
+$$
+
+A noisy feature, with small $\rho$, keeps a sizeable gain under reconstruction and almost none under embedding
+prediction, and the gap grows with depth. The order in which features are learnt differs too. Under reconstruction the
+time to learn a feature depends at leading order on $\lambda$ alone, so high-variance features come first. Under
+embedding prediction a correction that grows with $1/\rho$ and with depth delays the noisy ones
+<Cite id="littwin2024" />.
+
+<Derivation title="The gain dynamics">
+Write $\ell$ for either loss. For the factor $a_k$ of the encoder, $\partial \ell / \partial a_k = (w / a_k)\, \partial
+\ell / \partial w$, so under gradient flow $\tfrac{d}{dt} a_k^2 = -2 w\, \partial \ell / \partial w$. For the head,
+$\tfrac{d}{dt} v^2 = -2 v\, \partial \ell / \partial v$.
+
+**JEPA.** From the derivatives above, $w\, \partial \ell / \partial w = v w^2 \sigma^2 (v - \rho) = v\, \partial \ell /
+\partial v$, so every $a_k^2 - v^2$ is constant in time. Starting balanced, $a_k = v = w^{1/L}$, and
+
+$$
+\begin{aligned}
+\dot a_k &= -\frac{w}{a_k}\, v w \sigma^2 (v - \rho) = -w^2 \sigma^2 \paren{w^{1/L} - \rho}, \\
+\dot w &= \sum_{k=1}^{L} \frac{w}{a_k}\, \dot a_k = L \paren{\lambda\, w^{3 - 1/L} - \frac{\lambda}{\rho}\, w^3}.
+\end{aligned}
+$$
+
+**MAE.** Here $\partial \ell / \partial v = w (v w \sigma^2 - \lambda)$ and $\partial \ell / \partial w = v (v w \sigma^2 -
+\lambda)$, so again $w\, \partial \ell / \partial w = v\, \partial \ell / \partial v$, the start stays balanced, and
+
+$$
+\dot w = L \paren{\lambda\, w^{2 - 1/L} - \frac{\lambda}{\rho}\, w^3}.
+$$
+
+The two equations differ only in the power of $w$ in the growth term, the form given by Littwin et al. up to the
+constant factor $L$ in time <Cite id="littwin2024" />. Setting $\dot w = 0$ gives the fixed points $\rho^L$ and
+$\rho^{L/(L+1)}$. Near the start, the JEPA growth term carries the factor $1 - w^{1/L} / \rho$, which is small or
+negative for a feature whose $\rho$ is close to $w^{1/L}$.
+</Derivation>
+
+<JepaFeatureBias />
+
+### Collapse
+
+A constant target encoder makes every target equal and the loss zero, as in any method without negatives. JEPA avoids
+it the way BYOL does, by asymmetry: a predictor on one branch, a stop-gradient and a slowly moving target on the other
+<Cite id="grill2020" />. The collapsed solution still exists; the dynamics do not reach it
+(<NoteLink to="non-contrastive-learning">non-contrastive learning</NoteLink>). In the linear analysis, a feature with
+$\rho = 0$ has gain $\rho^L = 0$: the method collapses exactly the directions that cannot be predicted, and keeps the
+others.
+
+### Video: V-JEPA
+
+V-JEPA applies the same recipe to video clips cut into spatio-temporal patches <Cite id="bardes2024" />. Target regions
+are blocks that span the whole clip in time: eight small blocks covering 15% of each frame, or two large ones covering
+70%, for an average mask ratio of about 90%. The loss is an $\ell_1$ distance, which Bardes et al. found more stable,
+and the target encoder's momentum rises from 0.998 to 1. Trained on VideoMix2M, about 2 million public videos, a frozen
+ViT-H/16 reached 81.9% on Kinetics-400, 72.2% on Something-Something-v2 and 77.9% on ImageNet-1K under an attentive
+probe. In the same setting with a ViT-L/16, predicting features instead of pixels raised Kinetics-400 accuracy from
+68.6% to 73.7% and ImageNet accuracy from 73.3% to 74.8%.
+
+V-JEPA 2 scales the data to over a million hours of internet video and reaches 77.3% on Something-Something-v2
+<Cite id="assran2025" />. Its action-conditioned variant, V-JEPA 2-AC, adds a predictor of future representations given
+robot actions, trained on under 62 hours of unlabelled robot video. It planned pick-and-place motions on robot arms in
+new labs from image goals, with no robot data from those labs and no reward <Cite id="assran2025" />.
 ## Worked example
+
+Two features of an image, each split between a context region $x$ and a target region $y$ that share a signal and add
+their own noise: $x = s + n$ and $y = s + n'$, with the shared signal of variance $\lambda$ and each noise of variance
+$\nu$. Object shape has $\lambda = 1$ and $\nu = 0.1$. Pixel texture has $\lambda = 3$ and $\nu = 9$. The encoder has
+depth $L = 3$ and starts with gain $\varepsilon = 0.01$ on each feature. These are the figure's defaults.
+
+1. **Variances and regression coefficients.** Shape has $\sigma^2 = 1 + 0.1 = 1.1$ and $\rho = 1 / 1.1 = 0.909$.
+   Texture has $\sigma^2 = 3 + 9 = 12$ and $\rho = 3 / 12 = 0.25$. Texture has 11 times the variance of shape and is
+   only a quarter predictable.
+2. **Reconstruction limits.** $w = \rho^{3/4}$ gives $0.909^{0.75} = 0.931$ for shape and $0.25^{0.75} = 0.354$ for
+   texture. Texture keeps 28% of the encoder's total gain, $0.354 / (0.931 + 0.354)$.
+3. **Embedding-prediction limits.** $w = \rho^{3}$ gives $0.909^3 = 0.751$ for shape and $0.25^3 = 0.0156$ for texture.
+   Texture keeps 2% of the total gain, $0.0156 / (0.751 + 0.0156)$, and its gain hardly moves from the start at 0.01.
+4. **Who grows first under reconstruction.** At $w = 0.01$ the growth term $\lambda w^{2 - 1/3}$ is $1 \times 0.01^{5/3}
+   = 4.6 \times 10^{-4}$ for shape and three times that for texture, while the decay term $(\lambda/\rho) w^3$ is at
+   least a hundred times smaller. Texture, with the larger $\lambda$, is learnt first.
+5. **Who grows first under embedding prediction.** The rate is $\lambda w^{3 - 1/3} (1 - w^{1/3}/\rho)$, with
+   $0.01^{1/3} = 0.215$. The bracket is $1 - 0.215 / 0.909 = 0.763$ for shape and $1 - 0.215 / 0.25 = 0.138$ for
+   texture. Multiplied by $\lambda$, shape's rate is $0.763$ and texture's $3 \times 0.138 = 0.415$, in units of
+   $w^{8/3}$, so shape grows 1.8 times faster even though texture has three times its shared variance.
+
+Reconstruction spends the encoder on the large, mostly unpredictable feature; embedding prediction spends it on the
+small, predictable one. The reversal of order needs depth. With $L = 2$ the brackets are $1 - 0.1/0.909 = 0.89$ and
+$1 - 0.1/0.25 = 0.6$, so texture's rate $3 \times 0.6 = 1.8$ still beats shape's 0.89. With $L = 4$,
+$0.01^{1/4} = 0.316$ exceeds texture's $\rho = 0.25$, the bracket is negative, and the texture gain shrinks from the
+first step.
 
 ## Cost
 
+- **No pixel decoder.** The loss is computed on $D$-dimensional patch representations, and the predictor is narrower
+  than the encoder (width 384 against 1280 for ViT-H) <Cite id="assran2023" />.
+- **One view.** There is no second augmented view and no multi-crop. The target encoder runs a forward pass on the full
+  image each step but needs no backward pass.
+- **Measured.** I-JEPA is about 7% slower per iteration than MAE but needed about 5 times fewer iterations. Pretraining
+  a ViT-H/14 took under 72 hours on 16 A100 <Gloss name="gpu" plural />, under 1200 GPU hours, which Assran et al.
+  report as over 10 times less than a ViT-H/14 trained with MAE <Cite id="assran2023" />.
+
 ## Trade-offs
 
+- **Against masked image modelling.** Frozen I-JEPA features are better under a linear probe: 79.3% ImageNet top-1 for
+  ViT-H/14 after 300 epochs and 81.1% for ViT-H/16 at resolution 448, against 77.2% for an MAE ViT-H/14 and 77.3% for a
+  data2vec ViT-L/16 after 1600 epochs <Cite id="assran2023" />. In an ablation that changed only the target, predicting
+  the target encoder's outputs gave 66.9% on 1% of ImageNet labels and predicting pixels 40.7%, with ViT-L/16. MAE has
+  a decoder that reconstructs images; a JEPA has nothing to look at.
+- **Against view-invariance methods.** I-JEPA is competitive with DINO and iBOT on semantic tasks, which they win with
+  hand-made augmentations: iBOT ViT-L/16 reaches 81.0% and DINO ViT-B/8 80.1% in the same table. It is better on
+  low-level tasks, where those augmentations remove the information: predicting object distances on CLEVR, I-JEPA
+  reached 72.4%, against 53.4% for DINO and 62.8% for iBOT <Cite id="assran2023" />.
+- **Relation to data2vec and iBOT.** data2vec predicts a moving-average teacher's features at masked positions, from an
+  input with mask tokens, and averages the teacher's top layers into the target <Cite id="baevski2022" />. iBOT predicts
+  the teacher's distribution over prototypes at masked patches <Cite id="zhou2022" />. All three predict a teacher's
+  representation of a masked region; I-JEPA predicts whole blocks from a separate context, with no mask tokens in the
+  encoder.
+
 ## Pitfalls
+
+- **Collapse.** A target encoder that follows the context encoder too fast, or a predictor too weak to absorb the
+  difference between context and target, lets the representation collapse, as in BYOL. The training loss is no guide,
+  since the targets move; monitor the spread of the representations across a batch
+  (<NoteLink to="dimensional-collapse">dimensional collapse</NoteLink>).
+- **Small or random targets.** Targets of a few scattered patches can be predicted from their neighbours by
+  interpolation, and the representation stays local. The 1% ImageNet probe fell from 54.2% to 17.6% with random
+  masking <Cite id="assran2023" />.
+- **Predictor depth.** The predictor absorbs part of the work. A 12-layer predictor gave 66.9% on 1% of ImageNet labels
+  and a 6-layer one 64.0%, with ViT-L/16 <Cite id="assran2023" />.
+- **Probe protocol.** V-JEPA reports attentive probes, which learn a small cross-attention pooling, and I-JEPA linear
+  probes on pooled patch features. Numbers from different protocols are not comparable
+  (<NoteLink to="embedding-evaluation">embedding evaluation</NoteLink>).
+- **The linear theory is a guide, not a proof.** It assumes that the context and target covariances share their
+  eigenvectors, which Littwin et al. list as its main limitation, and it says nothing about the nonlinear encoders used
+  in practice <Cite id="littwin2024" />.

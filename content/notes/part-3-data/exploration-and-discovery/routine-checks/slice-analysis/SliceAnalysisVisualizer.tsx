@@ -1,28 +1,24 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+
+type AnalysisModeOption = 'disparity' | 'shrinkage' | 'simpsons'
+
+const ANALYSIS_MODE_OPTIONS: { value: AnalysisModeOption; label: string }[] = [
+  { value: 'disparity', label: 'Disaggregated Error Rates (Aggregate vs Subgroups)' },
+  { value: 'shrinkage', label: 'Thin Slices & Empirical Bayes Shrinkage' },
+  { value: 'simpsons', label: 'Simpson’s Paradox (Aggregate Inversion)' },
+]
 
 export function SliceAnalysisVisualizer() {
-  const state = useFigureState({
-    analysisMode: choice<'disparity' | 'shrinkage' | 'simpsons'>(
-      [
-        { value: 'disparity', label: 'Disaggregated Error Rates (Aggregate vs Subgroups)' },
-        { value: 'shrinkage', label: 'Thin Slices & Empirical Bayes Shrinkage' },
-        { value: 'simpsons', label: 'Simpson’s Paradox (Aggregate Inversion)' },
-      ],
-      'disparity',
-      { label: 'slice analysis lens' },
-    ),
-    thinSampleSize: slider(5, 80, 15, {
-      step: 5,
-      label: 'thin subgroup sample size (N_c)',
-    }),
-    intersectionalDifficulty: slider(1.0, 3.5, 2.4, {
-      step: 0.2,
-      label: 'minority subgroup relative difficulty multiplier',
-    }),
+  const { values, set } = useParams({
+    analysisMode: 'disparity' as AnalysisModeOption,
+    thinSampleSize: 15,
+    intersectionalDifficulty: 2.4,
   })
 
-  const { analysisMode, thinSampleSize, intersectionalDifficulty } = state
+  const { analysisMode, thinSampleSize, intersectionalDifficulty } = values
 
   const results = useMemo(() => {
     if (analysisMode === 'disparity') {
@@ -97,82 +93,138 @@ export function SliceAnalysisVisualizer() {
     }
   }, [analysisMode, thinSampleSize, intersectionalDifficulty])
 
-  const axisX = useAxis({
-    label:
-      analysisMode === 'disparity'
-        ? 'Data Slices (1: Majority A, 2: Majority B, 3: Small Enterprise, 4: Intersectional Cohort)'
-        : analysisMode === 'shrinkage'
-          ? 'Subgroup Sample Size (N)'
-          : 'Demographic Group (1: Group Alpha, 2: Group Beta)',
-    range: analysisMode === 'disparity' ? [0.5, 4.5] : analysisMode === 'shrinkage' ? [0, 105] : [0.5, 2.5],
-  })
-
-  const axisY = useAxis({
-    label:
-      analysisMode === 'disparity'
-        ? 'Error Rate (%)'
-        : analysisMode === 'shrinkage'
-          ? 'Estimated Subgroup Error Rate (%)'
-          : 'Positive Outcome Rate (%)',
-    range: [0, 60],
-  })
+  const t = useTokens()
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name: analysisMode === 'disparity' ? 'Global Aggregate Error' : 'Baseline / Stratum Reference',
+              x: results.x,
+              y: results.benchmark,
+              colour: t.tab2,
+              width: 1.8,
+              dash: 'dashed',
+            },
+          ]),
+          points([
+            {
+              name: 'Disaggregated Slice Metrics',
+              x: results.x,
+              y: results.y,
+              colour: results.gap > 15 && analysisMode === 'disparity' ? t.tab1 : t.tab0,
+              size: 8,
+            },
+          ]),
+          ...(analysisMode === 'shrinkage'
+            ? [
+                lines([
+                  { name: 'Empirical Bayes Shrinkage Curve', x: results.x, y: results.y, colour: t.tab0, width: 2.5 },
+                ]),
+              ]
+            : []),
+        ],
+        {
+          figure: fig,
+          title: 'Slice Analysis Profile',
+          x: {
+            label:
+              analysisMode === 'disparity'
+                ? 'Data Slices (1: Majority A, 2: Majority B, 3: Small Enterprise, 4: Intersectional Cohort)'
+                : analysisMode === 'shrinkage'
+                  ? 'Subgroup Sample Size (N)'
+                  : 'Demographic Group (1: Group Alpha, 2: Group Beta)',
+            limits: (analysisMode === 'disparity'
+              ? [0.5, 4.5]
+              : analysisMode === 'shrinkage'
+                ? [0, 105]
+                : [0.5, 2.5]) as [number, number],
+          },
+          y: {
+            label:
+              analysisMode === 'disparity'
+                ? 'Error Rate (%)'
+                : analysisMode === 'shrinkage'
+                  ? 'Estimated Subgroup Error Rate (%)'
+                  : 'Positive Outcome Rate (%)',
+            limits: [0, 60] as [number, number],
+          },
+        },
+      ),
+    [analysisMode, results, t],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Disaggregated Subgroup and Slice Analysis Explorer"
-      state={state}
-      hoverReadout={false}
       caption="Evaluating models across disaggregated data slices exposes masked disparities where strong aggregate metrics conceal severe error rates in intersectional minority cohorts and thin slices."
-      readouts={
+      controls={
         <>
-          {analysisMode === 'disparity' && (
-            <>
-              <Readout label="Aggregate Error Rate" value={`${results.aggError.toFixed(1)}%`} />
-              <Readout label="Intersectional Slice Error (S4)" value={`${results.s4Error.toFixed(1)}%`} />
-              <Readout
-                label="Disparity Gap"
-                value={`+${results.gap.toFixed(1)}% pts`}
-                color={results.gap > 15 ? 'var(--red-600)' : 'var(--blue-600)'}
-              />
-            </>
-          )}
-          {analysisMode === 'shrinkage' && (
-            <>
-              <Readout label="Raw Slice Mean (N=15)" value="24.0% (Uncertain)" />
-              <Readout label="Empirical Bayes Shrunk Mean" value={`${results.s4Error.toFixed(1)}%`} />
-              <Readout label="Shrinkage toward Prior" value={`-${results.gap.toFixed(1)}% pts`} />
-            </>
-          )}
-          {analysisMode === 'simpsons' && (
-            <>
-              <Readout label="Aggregate Group Alpha" value="18.0% positive" />
-              <Readout label="Aggregate Group Beta" value="45.0% positive" />
-              <Readout label="Paradox Status" value="Inversion caused by unequal case complexity mix" />
-            </>
-          )}
+          <Select
+            label="slice analysis lens"
+            value={analysisMode}
+            options={ANALYSIS_MODE_OPTIONS}
+            onChange={(v) => set({ analysisMode: v })}
+          />
+          <NumberField
+            label="thin subgroup sample size (N_c)"
+            value={thinSampleSize}
+            onChange={(v) => set({ thinSampleSize: v })}
+            min={5}
+            max={80}
+            step={5}
+            integer
+          />
+          <NumberField
+            label="minority subgroup relative difficulty multiplier"
+            value={intersectionalDifficulty}
+            onChange={(v) => set({ intersectionalDifficulty: v })}
+            min={1.0}
+            max={3.5}
+            step={0.2}
+          />
         </>
       }
+      readouts={[
+        ...(analysisMode === 'disparity'
+          ? [
+              { label: 'Aggregate Error Rate', value: `${results.aggError.toFixed(1)}%` },
+              { label: 'Intersectional Slice Error (S4)', value: `${results.s4Error.toFixed(1)}%` },
+              {
+                label: (
+                  <span className="inline-flex items-center gap-1.5">
+                    <span
+                      aria-hidden
+                      className="size-2 shrink-0 rounded-full"
+                      style={{ background: results.gap > 15 ? t.tab7 : t.tab0 }}
+                    />
+                    {'Disparity Gap'}
+                  </span>
+                ),
+                value: `+${results.gap.toFixed(1)}% pts`,
+              },
+            ]
+          : []),
+        ...(analysisMode === 'shrinkage'
+          ? [
+              { label: 'Raw Slice Mean (N=15)', value: '24.0% (Uncertain)' },
+              { label: 'Empirical Bayes Shrunk Mean', value: `${results.s4Error.toFixed(1)}%` },
+              { label: 'Shrinkage toward Prior', value: `-${results.gap.toFixed(1)}% pts` },
+            ]
+          : []),
+        ...(analysisMode === 'simpsons'
+          ? [
+              { label: 'Aggregate Group Alpha', value: '18.0% positive' },
+              { label: 'Aggregate Group Beta', value: '45.0% positive' },
+              { label: 'Paradox Status', value: 'Inversion caused by unequal case complexity mix' },
+            ]
+          : []),
+      ]}
     >
-      <Plot x={axisX} y={axisY} title="Slice Analysis Profile">
-        <Curve
-          name={analysisMode === 'disparity' ? 'Global Aggregate Error' : 'Baseline / Stratum Reference'}
-          x={results.x}
-          y={results.benchmark}
-          slot={2}
-          dashed
-          width={1.8}
-        />
-        <Points
-          name="Disaggregated Slice Metrics"
-          x={results.x}
-          y={results.y}
-          slot={results.gap > 15 && analysisMode === 'disparity' ? 1 : 0}
-          size={8}
-        />
-        {analysisMode === 'shrinkage' && (
-          <Curve name="Empirical Bayes Shrinkage Curve" x={results.x} y={results.y} slot={0} width={2.5} />
-        )}
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

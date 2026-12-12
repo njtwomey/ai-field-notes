@@ -5,10 +5,10 @@ summary: Bahdanau attention gives a sequence-to-sequence decoder a new context v
 tags: [deep-learning, sequence-models, nlp, attention, worked-example]
 aliases: [additive attention, alignment model, soft alignment, RNNsearch, content-based attention]
 requires: [sequence-to-sequence, softmax-and-log-sum-exp]
-related: [scaled-dot-product-attention, transformer]
+related: [luong-attention, pointer-networks-and-copying, neural-turing-machines-and-memory-networks, scaled-dot-product-attention, transformer]
 references: [bahdanau2015, luong2015]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-05
 ---
 
 import { AttentionDiagram } from './AttentionDiagram'
@@ -95,15 +95,23 @@ reorderings, such as French adjective–noun order.
 
 ## Variants
 
-Luong et al. compared scoring functions <Cite id="luong2015" />:
+<NoteLink to="luong-attention">Luong et al.</NoteLink> compared scoring functions <Cite id="luong2015" />:
 
 - **Dot:** $e_{ij} = \svec_i^{\tr} \hvec_j$.
 - **General (multiplicative):** $e_{ij} = \svec_i^{\tr} \Wmat_a \hvec_j$.
 - **Concat (additive):** Bahdanau's form.
 
-They also used the current decoder state $\svec_i$ rather than the previous one. The dot form, with scaling, became the
-<NoteLink to="scaled-dot-product-attention">scaled dot-product attention</NoteLink> of the
-<NoteLink to="transformer">transformer</NoteLink>.
+They also used the current decoder state $\svec_i$ rather than the previous one, and added
+local attention over a window of source positions. The dot
+form, with scaling, became the <NoteLink to="scaled-dot-product-attention">scaled dot-product attention</NoteLink> of
+the <NoteLink to="transformer">transformer</NoteLink>.
+
+Two other designs reuse the weights $\alpha_{ij}$ rather than the context. A
+<NoteLink to="pointer-networks-and-copying">pointer network</NoteLink> outputs the weights themselves as a distribution
+over input positions, and copy mechanisms mix that distribution with the decoder's vocabulary distribution, so source
+words can be copied into the output. <NoteLink to="neural-turing-machines-and-memory-networks">Neural Turing machines
+and memory networks</NoteLink> read and write an external memory with the same content-based weighting, scoring each
+memory slot against a key emitted by a controller.
 
 ## Assumptions
 

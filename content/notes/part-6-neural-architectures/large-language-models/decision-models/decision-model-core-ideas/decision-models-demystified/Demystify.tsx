@@ -1,11 +1,17 @@
-import { useMemo } from 'react'
-import { Bars, choice, Figure, formatNumber, Plot, Readout, setting, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, histogram } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, ResponsiveChart, Select, Toggle, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { softmax as softmaxOf, toFlat } from 'omai-engine/tensor'
+import { barBins } from '../../../../_shared/axis-helpers'
 
 type Option = { name: string; score: number }
 type Scenario = { text: string; question: string; options: Option[]; none: number; rating?: boolean }
 
 /** Made-up scores a fine-tuned model might give each answer's letter; they follow the option, not its letter. */
-const SCENARIOS: Record<string, Scenario> = {
+type ScenarioName = 'yesno' | 'categories' | 'rating' | 'nofit'
+const SCENARIOS: Record<ScenarioName, Scenario> = {
   yesno: {
     text: 'Hi, I was charged twice this month. Can you refund one of the payments?',
     question: 'Is the customer asking for a refund?',
@@ -59,27 +65,29 @@ const OTHER = [
   { token: 'I', score: 0.5 },
 ]
 
-const softmax = (z: number[]) => {
-  const m = Math.max(...z)
-  const e = z.map((v) => Math.exp(v - m))
-  const s = e.reduce((a, b) => a + b, 0)
-  return e.map((v) => v / s)
-}
+const softmax = (z: number[]): number[] => [...toFlat(softmaxOf(z))]
+
+const SCENARIO_OPTIONS: { value: ScenarioName; label: string }[] = [
+  { value: 'yesno', label: 'a yes-or-no question' },
+  { value: 'categories', label: 'pick one of several categories' },
+  { value: 'rating', label: 'a rating from 0 to 4' },
+  { value: 'nofit', label: 'a message no category fits' },
+]
+
+/** A numeric category axis: integer positions labelled by `labels`. */
+const categoryAxis = (label: string, labels: readonly string[]) => ({
+  label,
+  limits: [-0.5, labels.length - 0.5] as [number, number],
+  ticks: { interval: 1 },
+  format: (v: number) => (Number.isInteger(v) ? (labels[v] ?? '') : ''),
+})
 
 export function Demystify() {
-  const state = useFigureState({
-    scenario: choice(
-      [
-        { value: 'yesno', label: 'a yes-or-no question' },
-        { value: 'categories', label: 'pick one of several categories' },
-        { value: 'rating', label: 'a rating from 0 to 4' },
-        { value: 'nofit', label: 'a message no category fits' },
-      ],
-      'categories',
-      { label: 'scenario' },
-    ),
-    none: setting(false, 'offer "none of these"'),
-    reverse: setting(false, 'list the options in reverse order'),
+  const t = useTokens()
+  const { values: state, set } = useParams({
+    scenario: 'categories' as ScenarioName,
+    none: false as boolean,
+    reverse: false as boolean,
   })
   const sc = SCENARIOS[state.scenario]
 
@@ -99,32 +107,74 @@ export function Demystify() {
   const n = options.length
   const letterX = useMemo(() => options.map((_, i) => i), [options])
   const otherX = useMemo(() => OTHER.map((_, i) => n + i), [n])
-  const ax = useAxis({
-    label: 'what the model could write next',
-    categories: [...options.map((o) => o.letter), ...OTHER.map((o) => o.token)],
-    key: n,
-  })
-  const ay = useAxis({ label: 'chance (whole vocabulary)', range: [0, 1] })
-  const bx = useAxis({
-    label: 'answer',
-    categories: options.map((o) => `${o.letter} = ${o.name}`),
-    key: options.map((o) => o.name).join(),
-  })
-  const by = useAxis({ label: 'probability', range: [0, 1] })
+  const nextLabels = useMemo(() => [...options.map((o) => o.letter), ...OTHER.map((o) => o.token)], [options])
+  const answerLabels = useMemo(() => options.map((o) => `${o.letter} = ${o.name}`), [options])
+
+  const buildNext = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          histogram(letterX, {
+            ...barBins(letterX, all.slice(0, n), 0.35),
+            name: 'answer letters',
+            colour: t.tab0,
+            opacity: 1,
+          }),
+          histogram(otherX, {
+            ...barBins(otherX, all.slice(n), 0.35),
+            name: 'other words',
+            colour: t.muted,
+            opacity: 1,
+          }),
+        ],
+        {
+          figure: fig,
+          x: categoryAxis('what the model could write next', nextLabels),
+          y: { label: 'chance (whole vocabulary)', limits: [0, 1] },
+        },
+      ),
+    [letterX, otherX, all, n, nextLabels, t],
+  )
+  const buildAnswer = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [histogram(letterX, { ...barBins(letterX, q, 0.35), name: 'probability', colour: t.tab0, opacity: 1 })],
+        {
+          figure: fig,
+          x: categoryAxis('answer', answerLabels),
+          y: { label: 'probability', limits: [0, 1] },
+        },
+      ),
+    [letterX, q, answerLabels, t],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="One question, from prompt to answer"
-      state={state}
-      defaultSize="L"
-      caption="Top: what the model reads, simplified. The allowed answers are written into the prompt as plain text, each with a letter, and the prompt stops where the reply would start. Left: how much the model wants to write each possible next word (a few of about 250,000); the letters are coloured. Right: keep only the letters, rescale them to add up to 1, and look each letter up in the list. Nothing is generated. Turn on 'none of these' in the scenario no category fits; reverse the order and see the letters move while each answer keeps its probability."
-      readouts={
+      controls={
         <>
-          <Readout label="answer" value={sc.rating ? `${formatNumber(expected)} (average level)` : options[k].name} />
-          <Readout label="probability" value={formatNumber(q[k])} />
-          <Readout label="share of the model's next-word chance on the letters" value={formatNumber(onLetters)} />
+          <Select
+            label="scenario"
+            value={state.scenario}
+            options={SCENARIO_OPTIONS}
+            onChange={(scenario) => set({ scenario })}
+          />
+          <Toggle label={'offer "none of these"'} value={state.none} onChange={(none) => set({ none })} />
+          <Toggle
+            label="list the options in reverse order"
+            value={state.reverse}
+            onChange={(reverse) => set({ reverse })}
+          />
         </>
       }
+      caption="Top: what the model reads, simplified. The allowed answers are written into the prompt as plain text, each with a letter, and the prompt stops where the reply would start. Left: how much the model wants to write each possible next word (a few of about 250,000); the letters are coloured. Right: keep only the letters, rescale them to add up to 1, and look each letter up in the list. Nothing is generated. Turn on 'none of these' in the scenario no category fits; reverse the order and see the letters move while each answer keeps its probability."
+      readouts={[
+        { label: 'answer', value: sc.rating ? `${formatNumber(expected)} (average level)` : options[k].name },
+        { label: 'probability', value: formatNumber(q[k]) },
+        { label: "share of the model's next-word chance on the letters", value: formatNumber(onLetters) },
+      ]}
     >
       <pre className="mb-4 rounded-md border bg-muted/40 p-3 font-mono text-xs leading-relaxed whitespace-pre-wrap">
         {`Choose the best answer. Reply with its letter only.\n\nText: ${sc.text}\nQuestion: ${sc.question}\n`}
@@ -133,14 +183,9 @@ export function Demystify() {
         <span className="rounded-sm border border-dashed border-primary px-1 text-primary">? (read, not written)</span>
       </pre>
       <div className="grid gap-4 md:grid-cols-2">
-        <Plot x={ax} y={ay} height={240}>
-          <Bars name="answer letters" x={letterX} y={all.slice(0, n)} slot={0} />
-          <Bars name="other words" x={otherX} y={all.slice(n)} muted />
-        </Plot>
-        <Plot x={bx} y={by} height={240}>
-          <Bars name="probability" x={letterX} y={q} slot={0} />
-        </Plot>
+        <ResponsiveChart aspect={360 / 240} narrowAspect={1.3} build={buildNext} />
+        <ResponsiveChart aspect={360 / 240} narrowAspect={1.3} build={buildAnswer} />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

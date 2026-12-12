@@ -1,26 +1,202 @@
 ---
 title: 'Reward model over-optimisation'
 kind: concept
-summary: 'Optimising against a learned reward model raises its score while true quality first rises and then falls, because the policy finds outputs where the proxy is wrong. The true reward peaks at a KL distance from the reference policy that grows with reward-model size.'
-tags: [large-language-models, alignment, reward-models]
-aliases: ['reward model overoptimization', 'proxy and gold reward']
+summary: 'Optimising a policy against a learned reward model raises the model''s score while true quality first rises and then falls, because the optimiser seeks responses the model overrates. True quality peaks at a KL distance from the starting policy that grows with reward-model size.'
+tags: [large-language-models, alignment, reward-models, worked-example]
+aliases: ['reward model overoptimization', 'proxy and gold reward', 'reward model over-optimization']
 requires: [reward-models, kullback-leibler-divergence]
-related: [reinforcement-learning-from-human-feedback, best-of-n-and-majority-voting, direct-preference-optimisation, reward-design-and-shaping]
-references: []
-status: stub
-updated: 2026-10-17
+related: [reinforcement-learning-from-human-feedback, best-of-n-and-majority-voting, direct-preference-optimisation, preference-optimisation-variants, reward-design-and-shaping]
+references: [gao2023overoptimisation, manheim2018, skalse2022, beirami2025, rafailov2024overoptimisation, coste2024, eisenstein2024, rame2024warm, singhal2024, touvron2023]
+status: draft
+updated: 2026-12-05
 ---
 
+import { EnsembleOveroptimisation } from './EnsembleOveroptimisation'
+
 <Definition>
-To be written.
+**Reward model over-optimisation** is the failure of a learned reward to keep tracking the quality it was trained to
+predict once a policy is optimised against it. Let $r_\phi(x, y)$ be the learned **proxy** reward of response $y$ to
+prompt $x$ and $r^\star(x, y)$ the **gold** reward it approximates, such as the judgement of the people who labelled the
+comparisons. As a policy $\pi$ moves away from its starting policy $\pi_0$, measured by the <Gloss name="kl" />
+divergence $\KL(\pi \,\|\, \pi_0)$ in nats, the expected proxy reward keeps rising while the expected gold reward rises,
+peaks and then falls <Cite id="gao2023overoptimisation" />. It is an instance of <Gloss name="reward-hacking" /> and of
+Goodhart's law: a measure that is optimised stops being a good measure.
 </Definition>
 
 ## Intuition
 
+A <NoteLink to="reward-models">reward model</NoteLink> is a classifier fitted to comparisons of responses drawn from one
+policy. Near those responses its scores are about as accurate as the labels allow. Optimisation moves the policy towards
+responses with high scores, and two things go wrong on the way.
+
+**Selection favours the reward model's errors.** Every score is the gold reward plus an error. Among many candidates,
+the one with the highest score is likely to have a high gold reward and also a large positive error. Choosing by the
+proxy therefore overstates the gold gain, and the overstatement grows with the strength of the selection. Manheim and
+Garrabrant call this **regressional Goodhart**: selecting on a proxy also selects on the difference between the proxy
+and the goal <Cite id="manheim2018" />.
+
+**Far from the data, the learned relationship breaks.** A reward model fitted near $\pi_0$ extrapolates when it scores
+responses unlike any it was trained on. If its errors grow with distance, the direction that raises the proxy eventually
+stops raising the gold reward and starts lowering it. Manheim and Garrabrant call this **extremal Goodhart**: the
+relation between proxy and goal, observed in ordinary cases, fails at extreme values of the proxy
+<Cite id="manheim2018" />. Regressional error makes the gold gain smaller than the proxy gain. Extremal error makes the
+gold reward fall.
+
+Policy optimisation searches actively for whatever the proxy rewards, so it finds systematic errors that random sampling
+would rarely reach. Longer responses <Cite id="singhal2024" />, confident tone and agreement with the user are typical
+exploits; the <NoteLink to="reward-models">reward models</NoteLink> note describes them. Skalse et al. showed that a
+proxy which can never be hacked is rare: over the set of all stochastic policies, two reward functions are unhackable
+with respect to each other only if one of them is constant <Cite id="skalse2022" />.
+
+The distance from $\pi_0$ is the natural axis because it is what the optimiser spends. The
+<NoteLink to="reinforcement-learning-from-human-feedback">KL-regularised objective</NoteLink>
+$\expect_{\pi}[r_\phi] - \beta\,\KL(\pi \,\|\, \pi_0)$ buys proxy reward with KL divergence at the exchange rate
+$\beta$, and <Gloss name="best-of-n">best-of-$n$ sampling</Gloss> moves at most $\log n - (n - 1)/n$ nats from $\pi_0$
+<Cite id="beirami2025" />. Comparing two methods at the same KL divergence compares how well each spends the same
+budget.
+
 ## Details
+
+### Measuring the gap with a gold reward model
+
+People cannot label every checkpoint of every run, so Gao, Schulman and Hilton replaced them with a large reward model.
+A 6-billion-parameter **gold** reward model labelled comparisons of policy samples, **proxy** reward models from 3
+million to 3 billion parameters were fitted to those labels, and a 1.2-billion-parameter policy was optimised against
+each proxy by best-of-$n$ sampling or by <Gloss name="ppo" />. Every policy was then scored by the gold model
+<Cite id="gao2023overoptimisation" />. With $d = \sqrt{\KL(\pi \,\|\, \pi_0)}$ and the gold score of $\pi_0$ set to 0,
+the gold scores fitted
+
+$$
+R_{\text{bon}}(d) = d\,(\alpha_{\text{bon}} - \beta_{\text{bon}}\,d), \qquad R_{\text{RL}}(d) = d\,(\alpha_{\text{RL}} - \beta_{\text{RL}}\log d),
+$$
+
+with positive coefficients that depend on the proxy. Both curves rise, peak and fall. The best-of-$n$ curve peaks at
+$d^\star = \alpha_{\text{bon}}/(2\beta_{\text{bon}})$ and the <Gloss name="rl">reinforcement-learning</Gloss> curve at
+$d^\star = \exp(\alpha_{\text{RL}}/\beta_{\text{RL}} - 1)$; the <NoteLink to="reward-models">reward models</NoteLink>
+note derives both. The study found that <Cite id="gao2023overoptimisation" />:
+
+- The coefficients change smoothly, roughly with the logarithm of the proxy's parameter count. Larger proxies reach a
+  higher gold peak, and reach it further from $\pi_0$.
+- With fewer than about 2,000 comparisons the proxies were barely better than chance. More comparisons raised the gold
+  scores reached.
+- Larger policies started from higher gold scores and gained less, but over-optimised by about as much.
+- Reinforcement learning needed far more KL divergence than best-of-$n$ to reach the same gold score.
+- A KL penalty in the reinforcement-learning reward raised the proxy score reached at a given KL divergence but not the
+  gold score. It acted like <NoteLink to="early-stopping">early stopping</NoteLink>, halting the run nearer the peak,
+  rather than improving the frontier.
+
+### Direct alignment over-optimises too
+
+<NoteLink to="direct-preference-optimisation">Direct preference optimisation</NoteLink> and its
+<NoteLink to="preference-optimisation-variants">variants</NoteLink> have no separate reward model, but the policy's
+log-ratio to the reference is an implicit reward fitted to the same comparisons. Rafailov et al. found the same hump: as
+the KL divergence from the reference grew, through training or a smaller $\beta$, the win rate judged by a stronger
+model rose and then fell, often within the first epoch, and the shape followed the scaling forms above
+<Cite id="rafailov2024overoptimisation" />. The offline data limit where the implicit reward is accurate exactly as they
+limit an explicit one.
+
+### Mitigations
+
+**Stop near the peak.** Log the KL divergence of the policy from $\pi_0$, evaluate checkpoints with people or a held-out
+judge that is not the optimised reward, and keep the best checkpoint. A KL penalty slows the walk along the curve; it
+does not raise the curve <Cite id="gao2023overoptimisation" />.
+
+**Use a better proxy.** More comparisons and a larger reward model push the peak higher and further out
+<Cite id="gao2023overoptimisation" />. Comparisons collected on the current policy's samples correct the proxy where the
+policy has moved. Llama 2 retrained its reward models on fresh comparisons for each of five successive RLHF models
+<Cite id="touvron2023" />.
+
+**Optimise a conservative ensemble.** Train $M$ reward models $r_1, \dots, r_M$ and optimise a combination that is low
+where they disagree, such as the minimum $\min_m r_m$ or the mean minus $\lambda$ times their standard deviation. Coste
+et al. found that with best-of-$n$ such conservative objectives practically eliminated over-optimisation and improved
+the gold score by up to 70%, and with PPO, combined with a small KL penalty, they prevented it <Cite id="coste2024" />.
+Disagreement measures only the errors on which members differ. Eisenstein et al. found that ensembles whose members
+differ in their pretraining seed generalise better than ensembles differing only in fine-tuning seed, and that errors
+shared by all members, such as a preference for length, survive any combination <Cite id="eisenstein2024" />. Ramé et
+al. average the weights of reward models fine-tuned from one pretrained model instead of their predictions. A policy
+trained by RL against the averaged model won 79.4% of comparisons against a policy trained against a single reward model
+<Cite id="rame2024warm" />.
+
+**Remove known exploits.** Penalise response length or format where they are not part of the task, and report the
+correlation between reward and length.
+
+<EnsembleOveroptimisation />
+
+The figure repeats the experiment on a toy problem. Responses are points in the plane, and a quadratic gold reward
+labels noisy comparisons. Each of up to eight Bradley–Terry proxies is fitted to its own comparisons, and their combined
+score is optimised by best-of-$n$ and by the KL-regularised optimum. A misspecified linear proxy over-optimises whatever
+is done with it, because every member of the ensemble makes the same extrapolation error. At the defaults, a quadratic
+proxy fitted to 100 comparisons over-optimises alone but not as the minimum of five, because its error is variance that
+the members do not share.
 
 ## Worked example
 
+Take responses described by one number $x$, the amount of detail, drawn from $\pi_0 = \Gauss(0, 1)$. The gold reward
+rewards detail up to a point:
+
+$$
+r^\star(x) = x - 0.3\,x^2,
+$$
+
+which peaks at $x = 1/0.6 \approx 1.67$ with value $0.83$. The proxy is $r(x) = x$. It agrees with the gold reward to
+first order at $x = 0$, where both have slope 1, so a reward model fitted to responses near the typical one could learn
+it. Best-of-$N$ draws $N$ responses from $\pi_0$ and keeps the one with the largest proxy, which is the largest $x$.
+
+**Step 1: the proxy gain.** The expected proxy of the pick is the expected maximum of $N$ standard normal variables,
+$\expect[x_{(N)}]$.
+
+**Step 2: the gold reward.** By linearity, $\expect[r^\star(x_{(N)})] = \expect[x_{(N)}] - 0.3\,\expect[x_{(N)}^2]$. The
+second moment of the maximum grows with $N$, so the quadratic penalty grows faster than the proxy.
+
+**Step 3: the distance.** For a continuous proxy, the KL divergence of best-of-$N$ from $\pi_0$ is exactly
+$\log N - (N - 1)/N$ nats.
+
+| $N$ | KL (nats) | $\expect[x_{(N)}]$ (proxy) | $\expect[x_{(N)}^2]$ | gold reward |
+| --- | --- | --- | --- | --- |
+| 1 | 0 | 0 | 1.000 | $-0.300$ |
+| 4 | 0.636 | 1.029 | 1.551 | 0.564 |
+| 16 | 1.835 | 1.766 | 3.414 | 0.742 |
+| 64 | 3.175 | 2.344 | 5.697 | 0.635 |
+
+The proxy rises at every step. The gold reward rises by 0.86 from $N = 1$ to $N = 4$, by only 0.18 more to $N = 16$, and
+then falls by 0.11 to $N = 64$, although the proxy rose by another 0.58. The gold reward peaks near $N = 16$, about 1.8
+nats from $\pi_0$: at $N = 16$ the typical pick, $x \approx 1.77$, is already beyond the gold optimum of 1.67. Selecting
+the best of 64 is worse than selecting the best of 16, and only the proxy says otherwise. The error is extremal: the
+proxy is exact in slope at $x = 0$ and wrong by $0.3\,x^2$ at $x$, an error that grows with distance.
+
+**Contrast: pure noise.** Suppose instead that the proxy is the gold reward plus independent noise of the same variance,
+$r = r^\star + \epsilon$ with $r^\star$ and $\epsilon$ independent $\Gauss(0, 1)$. Then $\expect[r^\star \mid r] = r/2$,
+so the gold gain of any selection on $r$ is half its proxy gain. At $N = 16$ the proxy gain is
+$\sqrt{2} \times 1.766 = 2.50$ and the gold gain is 1.25. The gold reward never falls; it only rises more slowly than
+the proxy reports. Regressional error alone produces a gap; the fall needs an error that grows as the optimiser moves
+away.
+
 ## Assumptions
 
+- **A fixed gold reward exists.** In practice the gold reward is the judgement of people or a strong judge, which is
+  noisy, differs between raters and can itself be gamed. A gold reward model, as in the studies above, is a stand-in
+  that may be exploitable in its own way.
+- **Distance is measured from one starting policy.** The KL divergence is taken from $\pi_0$, usually the supervised
+  model. For best-of-$n$, $\log n - (n - 1)/n$ is exact for a continuous proxy and an upper bound when many responses
+  share a score <Cite id="beirami2025" />.
+- **The functional forms are empirical.** Gao et al.'s curves were fitted to one family of models and one task,
+  summarisation-style comparisons labelled by a synthetic gold model. They describe the shape; the coefficients do not
+  transfer.
+
 ## Pitfalls
+
+- **Reporting the optimised reward.** A rising reward-model score says nothing about quality past the peak. Report a
+  separate judge or human evaluation at matched KL divergence.
+- **Trusting held-out pair accuracy.** A reward model can match the <NoteLink to="label-noise">label noise</NoteLink>
+  ceiling on held-out pairs and still extrapolate badly, because held-out pairs are drawn from the same region as the
+  training pairs. The <NoteLink to="reward-models">reward models</NoteLink> figure shows a linear proxy whose held-out
+  accuracy equals the gold reward's own while best-of-$n$ against it over-optimises.
+- **Comparing methods at different distances.** A method that reports a higher reward may only have moved further.
+  Compare at equal KL divergence, or compare peaks.
+- **Ensembles of near-copies.** Members trained from one checkpoint on one dataset disagree little, and their minimum is
+  almost their mean. Diversity in pretraining, data or architecture is what makes a conservative combination
+  conservative <Cite id="eisenstein2024" />.
+- **Assuming direct alignment is immune.** DPO-style training over-optimises its implicit reward and has no explicit
+  reward model to monitor, so the evaluation must come from outside <Cite id="rafailov2024overoptimisation" />.
+- **Too strong a KL penalty.** A penalty that halts training far before the peak leaves gold reward unclaimed. Choose
+  $\beta$, or the stopping point, by held-out evaluation, not by the training reward.

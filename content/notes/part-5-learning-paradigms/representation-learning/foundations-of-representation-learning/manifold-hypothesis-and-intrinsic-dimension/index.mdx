@@ -2,25 +2,214 @@
 title: 'The manifold hypothesis and intrinsic dimension'
 kind: concept
 summary: 'The manifold hypothesis holds that high-dimensional data lie near a low-dimensional manifold. Its dimension, the intrinsic dimension, is estimated from ratios of nearest-neighbour distances (TwoNN, maximum likelihood) and bounds how few features a representation needs.'
-tags: [representation-learning, manifold-learning, geometry]
-aliases: ['manifold hypothesis', 'intrinsic dimensionality', 'TwoNN estimator']
+tags: [representation-learning, manifold-learning, geometry, worked-example]
+aliases:
+  [
+    'manifold hypothesis',
+    'intrinsic dimensionality',
+    'TwoNN estimator',
+    'TwoNN',
+    'Levina-Bickel estimator',
+    'maximum-likelihood intrinsic dimension',
+  ]
 requires: [principal-component-analysis]
-related: [manifold-learning, riemannian-geometry-and-manifolds, effective-rank-and-representation-geometry]
-references: []
-status: stub
-updated: 2026-10-17
+related:
+  [
+    manifold-learning,
+    riemannian-geometry-and-manifolds,
+    effective-rank-and-representation-geometry,
+    k-nearest-neighbours,
+    curse-of-dimensionality-for-neighbours,
+    what-makes-a-good-representation,
+  ]
+references: [fefferman2016, levina2004, mackay2005, facco2017, pope2021, ansuini2019, kpotufe2011, bengio2013, li2018intrinsic]
+status: draft
+updated: 2026-12-05
 ---
 
+import { IntrinsicDimension } from './IntrinsicDimension'
+
 <Definition>
-To be written.
+The **manifold hypothesis** states that data in a high-dimensional space $\reals^D$ concentrate near a set $\Mcal$ of
+much lower dimension $d \ll D$ that looks like $\reals^d$ in a small enough neighbourhood of each of its points: a
+$d$-dimensional manifold. The **intrinsic dimension** of the data is
+$d$, the number of coordinates needed to locate a point on $\Mcal$, while $D$, the number of measured features, is the
+**ambient** or **extrinsic** dimension.
 </Definition>
 
 ## Intuition
 
-## Details
+A grey-scale photograph of $64 \times 64$ pixels is a point in $\reals^{4096}$. Setting each pixel at random almost
+never produces a face, a digit or any natural scene; the images people collect occupy a thin subset of the space. A
+set of photographs of one face under changing pose and lighting varies along a handful of directions: two angles of
+the head, the direction of the light, the expression. Moving a little along any of them changes the image a little, so
+the photographs trace a smooth surface with a few degrees of freedom inside the 4096-dimensional pixel space.
+
+The hypothesis matters for <NoteLink to="representation-learning">representation learning</NoteLink> in three ways. A
+representation that keeps every distinction among points of $\Mcal$ needs at least $d$ features, since no continuous
+one-to-one map takes a $d$-dimensional patch into fewer than $d$ numbers. Learning is easier when $d$ is small: the
+error of nonparametric methods such as <NoteLink to="k-nearest-neighbours">k-nearest-neighbour</NoteLink> regression
+shrinks at a rate set by $d$, not $D$ <Cite id="kpotufe2011" />. And methods that exploit the hypothesis directly,
+<NoteLink to="manifold-learning" /> among them, need $d$ as an input. Bengio, Courville and Vincent list concentration
+on a manifold among the priors that a <NoteLink to="what-makes-a-good-representation">good representation</NoteLink>
+should exploit <Cite id="bengio2013" />.
+
+Intrinsic dimension is not the number of principal components. <NoteLink to="principal-component-analysis" /> counts
+the directions of the flat subspace that holds the data. A circle in the plane has intrinsic dimension 1, yet it fills
+two principal directions equally. A curve or sheet that bends through many ambient directions needs many components
+while keeping its own dimension. Estimating $d$ therefore needs local information: how the data look within small
+neighbourhoods, where the manifold is nearly flat.
+
+## Counting neighbours
+
+In $d$ dimensions the volume of a ball of radius $r$ grows as $r^d$. If points are spread with roughly constant density
+near $\xvec$, the number of points within distance $r$ of $\xvec$ also grows as $r^d$, so doubling the radius multiplies
+the count by $2^d$. On a sheet ($d = 2$) the count quadruples; along a curve ($d = 1$) it doubles; the ambient dimension
+does not enter. Every estimator below turns this scaling into a number. The estimators use distances to
+<NoteLink to="nearest-neighbours">nearest neighbours</NoteLink> because neighbours are the smallest scale at which the
+data can be measured.
+
+Let $T_1(\xvec) < T_2(\xvec) < \dots$ be the distances from $\xvec$ to its nearest, second-nearest and further
+neighbours in the sample. The central fact is a distribution of ratios of these distances.
+
+**Claim.** Suppose the points near $\xvec$ have constant density on a $d$-dimensional manifold out to distance $T_k$.
+Then the logarithmic ratios
+
+$$
+u_j = \log \frac{T_k(\xvec)}{T_j(\xvec)}, \qquad j = 1, \dots, k - 1,
+$$
+
+are independent and exponentially distributed with rate $d$: $\prob(u_j > u) = e^{-d u}$.
+
+**Proof.** Given the distance $T_k$ to the $k$-th neighbour, the $k - 1$ closer points are spread uniformly over the
+ball of radius $T_k$, because the density is constant there. A uniform point in a $d$-dimensional ball of radius $T_k$
+lies within radius $t$ with probability equal to the ratio of the volumes, $(t / T_k)^d$. So
+
+$$
+\prob(u_j > u) = \prob\paren{T_j < T_k e^{-u}} = \paren{e^{-u}}^d = e^{-d u}.
+$$
+
+The density, the volume constant of the ball and the ambient dimension have all cancelled. Only ratios of distances
+remain, and their spread is set by $d$ alone. A larger $d$ concentrates the ratios near 1: the mean of $u_j$ is $1/d$.
+
+## Two estimators
+
+**Maximum likelihood.** The rate of an <NoteLink to="exponential-distribution">exponential distribution</NoteLink>,
+estimated by maximum likelihood from $k - 1$ draws, is the reciprocal of their mean. Applied at one point, this gives
+the estimator of Levina and Bickel <Cite id="levina2004" />:
+
+$$
+\hat d_k(\xvec) = \brack{\frac{1}{k - 1} \sum_{j=1}^{k-1} \log \frac{T_k(\xvec)}{T_j(\xvec)}}^{-1}.
+$$
+
+One point gives a noisy estimate. Levina and Bickel averaged $\hat d_k(\xvec_i)$ over the $N$ points of the sample.
+MacKay and Ghahramani pointed out that the likelihood argument calls for averaging the inverses, the means of the
+$u_j$, and inverting once <Cite id="mackay2005" />:
+
+$$
+\hat d_k = \brack{\frac{1}{N} \sum_{i=1}^{N} \hat d_k(\xvec_i)^{-1}}^{-1}.
+$$
+
+The neighbourhood size $k$ sets the scale: small $k$ looks at the closest neighbours only, large $k$ at a wider ball.
+
+**TwoNN.** Facco et al. use only the two nearest neighbours of each point <Cite id="facco2017" />. With $k = 2$ the
+claim says that $\mu = T_2 / T_1$ has $\prob(\log \mu > u) = e^{-du}$, so
+
+$$
+\prob(\mu > m) = m^{-d}, \qquad F(\mu) = 1 - \mu^{-d}, \qquad -\log\paren{1 - F(\mu)} = d \log \mu,
+$$
+
+where $F$ is the <Gloss name="cdf">cumulative distribution function</Gloss> of $\mu$. TwoNN sorts the $N$ ratios, gives
+the $i$-th smallest the empirical value $F = i/N$, and fits a line through the origin to the points
+$\paren{\log \mu, -\log(1 - F)}$. Its slope is $\hat d$. The largest 10% of ratios are left out of the fit: they come
+from points whose second neighbour lies far away, where the density is least likely to be constant. Needing only two
+neighbours keeps the scale as small as the sample allows, which limits the effect of curvature and of changes in
+density.
+
+<IntrinsicDimension />
+
+The figure runs both estimators on two manifolds. On the Swiss roll, a two-dimensional sheet rolled up in three
+dimensions, 1000 noiseless points give a TwoNN estimate of 1.91 and maximum-likelihood estimates between 1.93 and 2.04
+for every $k$ from 3 to 40, while principal components need all three directions to hold 95% of the variance. On the
+curved sheet with $d = 3$ in 20 dimensions, the local estimates sit between 2.7 and 2.9, and PCA needs six components.
+Adding noise of standard deviation 0.05 to every coordinate of that sheet raises the estimate at $k = 3$ to 6.5: at
+the scale of the noise the points fill all 20 ambient directions. As $k$ grows past the noise scale the estimate falls
+back to 3.5 at $k = 39$.
 
 ## Worked example
 
+Ten points of the noiseless Swiss roll sample in the figure give ten ratios $\mu = T_2 / T_1$. This example runs TwoNN
+on those ten alone, then looks at one maximum-likelihood estimate.
+
+1. **Sort the ratios.** They are 1.02, 1.06, 1.13, 1.53, 1.55, 1.57, 1.85, 2.10, 2.44 and 7.25. For $d = 2$ the
+   median of $\mu$ solves $m^{-2} = 1/2$, so it is $\sqrt 2 = 1.41$; five of the ten lie above it.
+2. **Assign empirical quantiles.** The $i$-th smallest ratio gets $F = i/10$, so the largest gets $F = 1$ and
+   $-\log(1 - F) = \infty$. It is the 10% left out of the fit.
+3. **Transform the nine kept ratios.** The horizontal coordinates $x = \log \mu$ are 0.018, 0.057, 0.121, 0.422,
+   0.441, 0.451, 0.614, 0.743 and 0.894. The vertical coordinates $y = -\log(1 - F)$ for $F = 0.1, \dots, 0.9$ are
+   0.105, 0.223, 0.357, 0.511, 0.693, 0.916, 1.204, 1.609 and 2.303.
+4. **Fit the slope through the origin.** Least squares through the origin gives
+   $\hat d = \sum x y / \sum x^2 = 4.98 / 2.32 = 2.15$. With all 1000 points the same procedure gives 1.91.
+5. **One maximum-likelihood estimate.** One point of the sample has its five nearest neighbours at distances 0.0251,
+   0.0713, 0.0923, 0.1034 and 0.1134. With $k = 5$ the logarithmic ratios to the fifth distance are
+   $\log(0.1134/0.0251) = 1.508$, then 0.464, 0.206 and 0.092. Their mean is $2.270 / 4 = 0.567$, so this point's
+   estimate is $1/0.567 = 1.76$.
+6. **Average the inverses.** Doing the same at all 1000 points and averaging the 1000 values of $1/\hat d_5(\xvec_i)$
+   before inverting gives $\hat d_5 = 2.00$.
+7. **Compare with PCA.** The three principal components of the roll hold 39.7%, 32.1% and 28.2% of the variance. Two
+   components hold 71.8%, so a 95% threshold keeps all three. The roll curls through all three ambient directions
+   while being a two-dimensional sheet.
+
+## Evidence for the hypothesis
+
+Fefferman, Mitter and Narayanan turned the hypothesis into a test: given independent samples, decide whether they lie
+near a manifold of dimension $d$ with volume at most $V$ and reach at least $\tau$, the reach bounding the curvature
+<Cite id="fefferman2016" />. The samples may lie in a Hilbert space of infinite dimension, so the number the test needs
+is bounded in terms of $d$, $V$ and $\tau$ alone, with no dependence on the ambient dimension.
+
+Pope et al. estimated the intrinsic dimension of image datasets with the maximum-likelihood estimator and averaged
+inverses <Cite id="pope2021" />. <Gloss name="mnist" />, whose images have 784 pixels, gave estimates between 7 and 13
+for $k$ from 3 to 20; <Gloss name="cifar-10" />, with 3072 pixel values, between 13 and 26;
+<Gloss name="imagenet" /> between 26 and 43. They checked the estimator on images generated by a
+<Gloss name="gan" /> with only some of its latent inputs free, where the true dimension is known. On their datasets,
+networks learnt faster and generalised better when the intrinsic dimension was lower.
+
+Ansuini et al. measured the TwoNN dimension of the hidden layers of trained image classifiers <Cite id="ansuini2019" />.
+The dimension rose over the first layers, then fell towards the output, ending in the last hidden layer between about 10
+and 25 while that layer had thousands of units. Across networks, a lower dimension in the last hidden layer went with
+higher test accuracy. Linear estimates from principal components showed neither the rise and fall nor the link to
+accuracy, so the learnt representations lie on curved manifolds.
+
+## In practice
+
+TwoNN is the usual first estimate: it needs no tuning beyond the share of ratios to discard and runs in the time of a
+<NoteLink to="nearest-neighbour-search">nearest-neighbour search</NoteLink>. The maximum-likelihood estimator is
+reported at several values of $k$, typically 5 to 20, and a curve over $k$ shows whether the estimate depends on scale.
+Both are implemented in the scikit-dimension and DADApy libraries. Duplicate points give $T_1 = 0$ and must be removed
+first. When the data hold several manifolds of different dimension, per-point estimates $\hat d_k(\xvec_i)$, averaged
+within groups, show the difference.
+
 ## Assumptions
 
+- **Constant density at the scale of the neighbours.** The cancellation of the density in the claim requires it.
+  Sharp changes in density within the neighbourhood bias the estimates.
+- **A neighbourhood that is flat and free of noise.** The neighbours must be close enough that the manifold is nearly
+  flat over the ball, and far enough that noise off the manifold is small against their distances.
+- **Enough points.** The sample must be dense enough on $\Mcal$ for the nearest neighbours to be close. The number of
+  points needed grows exponentially with $d$.
+
 ## Pitfalls
+
+- **Noise inflates the estimate at small scales.** Within the noise radius, points fill all $D$ ambient directions,
+  and estimates from the closest neighbours rise towards $D$. A curve over $k$, or a TwoNN estimate on subsamples of
+  decreasing size, shows the plateau where the manifold dominates.
+- **Large dimensions are underestimated.** In high dimensions nearest-neighbour ratios crowd towards 1, boundary and
+  curvature effects grow, and finite samples give estimates below $d$. The figure's sheet with $d = 8$ in 20
+  dimensions gives a TwoNN estimate of 7.3.
+- **PCA counts are not intrinsic dimensions.** A threshold on explained variance measures the linear span, which
+  exceeds $d$ for any curved manifold.
+- **One number for mixed data.** A dataset can mix manifolds of different dimension, and a single global estimate
+  averages them.
+- **The parameter-space sense.** The intrinsic dimension of an objective landscape, the size of the smallest random
+  subspace of parameters in which training still succeeds, is a different quantity with the same name
+  <Cite id="li2018intrinsic" />.

@@ -3,8 +3,8 @@
  * convention: frozen pretrained parts are neutral, trainable parts are drawn in the accent colour with a heavier
  * outline (`highlight`), and operations without parameters (sums, products, the nonlinearity) are plain.
  */
-import { op, projector } from 'aifn-render'
-import type { DiagramEdge, DiagramNode, DiagramSpec } from 'aifn-render'
+import { op, projector } from '@/components/diagram/components'
+import type { DiagramEdge, DiagramNode, DiagramSpec } from '@/components/diagram/types'
 
 type Extra = Partial<DiagramNode>
 
@@ -220,14 +220,14 @@ export const adapter: DiagramSpec = {
     {
       ...projector('encoder', 'down', 6.9, 0, '$\\Wmat_{\\text{down}}$', { w: 1.4, h: 1.6 }),
       highlight: true,
-      notes: { s: '$d \\to m$' },
     },
+    text('downNote', 6.9, 1.15, '$d \\to m$', { w: 1.2, small: true }),
     frozen('f', 8.5, 0, '$f$', { w: 0.6 }),
     {
       ...projector('decoder', 'up', 10.1, 0, '$\\Wmat_{\\text{up}}$', { w: 1.4, h: 1.6 }),
       highlight: true,
-      notes: { s: '$m \\to d$' },
     },
+    text('upNote', 10.1, 1.15, '$m \\to d$', { w: 1.2, small: true }),
     op('adda', 11.5, 0, '$+$'),
     op('addr', 12.6, 0, '$+$'),
     text('out', 13.5, 0, 'output', { w: 1.1 }),
@@ -268,7 +268,8 @@ export const promptTuning: DiagramSpec = {
   unit: 40,
   nodes: [
     trainable('enc', 0, -0.72, 'prompt encoder\n(P-tuning only)', { w: 2.1, h: 0.9, small: true }),
-    trainable('P', 2.7, -0.72, 'soft prompt $\\Pmat$', { w: 2, notes: { n: '$\\ell$ vectors of width $d$' } }),
+    trainable('P', 2.7, -0.72, 'soft prompt $\\Pmat$', { w: 2 }),
+    text('PNote', 2.7, -1.37, '$\\ell$ vectors of width $d$', { w: 2.6, small: true }),
     text('tok', 0, 0.54, '$x_1, \\dots, x_n$', { w: 1.6 }),
     frozen('emb', 2.7, 0.54, 'embedding', { w: 2 }),
     ...cells('c', 4.75, -1.08, 7, 3),
@@ -437,17 +438,18 @@ export const lora: DiagramSpec = {
   nodes: [
     text('in', 0, 0, '$\\xvec$', { w: 0.6 }),
     dot('d', 0.7, 0),
-    frozen('W0', 3.3, -1.1, '$\\Wmat_0$', { w: 2.6, h: 0.8, notes: { n: '$d \\times k$' } }),
+    frozen('W0', 3.3, -1.1, '$\\Wmat_0$', { w: 2.6, h: 0.8 }),
+    text('W0Note', 3.3, -1.85, '$d \\times k$', { w: 1.2, small: true }),
     {
       ...projector('encoder', 'A', 2.4, 1.1, '$\\Amat$', { w: 1.1, h: 1.3 }),
       highlight: true,
-      notes: { s: '$r \\times k$' },
     },
+    text('ANote', 2.4, 2.1, '$r \\times k$', { w: 1.2, small: true }),
     {
       ...projector('decoder', 'B', 4.1, 1.1, '$\\Bmat$', { w: 1.1, h: 1.3 }),
       highlight: true,
-      notes: { s: '$d \\times r$' },
     },
+    text('BNote', 4.1, 2.1, '$d \\times r$', { w: 1.2, small: true }),
     frozen('sc', 5.6, 1.1, '$\\times\\, \\alpha / r$', { w: 1 }),
     op('add', 6.9, 0, '$+$'),
     text('out', 7.7, 0, '$\\hvec$', { w: 0.6 }),

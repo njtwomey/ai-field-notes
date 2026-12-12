@@ -1,35 +1,25 @@
-import type { Dataset } from 'aifn-methods/data'
 import { useCallback, useMemo, useState } from 'react'
-import { correlation, extent, histogram, kde } from 'aifn-compute/probability/stats'
-import { toFlat } from 'aifn-compute/foundation/tensor'
-import { seriesColor } from 'aifn-render/design'
-import { useTheme } from 'aifn-render/design'
-import { Button, MultiCombobox, Select, Switch } from 'aifn-render/controls'
-import { ControlRow, PanelSlot } from 'aifn-render/layout'
+import { gaussianKde, histogramBinEdges, pearson } from 'omai-engine/stats'
+import { linspace, toFlat } from 'omai-engine/tensor'
+import { cartesian, histogram, lines, points, type PointSet } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { Brush, Controls, Readouts, ResponsiveChart, Select, Toggle, useTokens, type DataRect } from 'omai-render/react'
+import { divergingRamp, sampleRamp } from 'omai-render/theme'
 import {
-  Area,
-  AxisModel,
-  Bars,
-  Curve,
-  formatNumber,
-  Plot,
-  Plots,
-  Points,
-  Readout,
-  Segments,
-  useScaleColor,
-  type PlotPointer,
-  type Range,
-  type SegmentsProps,
-} from 'aifn-render/viz'
-import { toggled, useClassTable, type ClassTable, type ClassTableInput } from './class-table'
-import { ClassLegend } from './ClassLegend'
-import { registerView } from './registry'
+  isTabularData,
+  toggled,
+  useClassTable,
+  type ClassTable,
+  type ClassTableInput,
+  type TabularData,
+} from './class-table'
+import { ClassLegend, classColour } from './ClassLegend'
+import { registerKind, registerView } from './registry'
 
 export type PairPlotPanelProps = ClassTableInput & {
   /** The features drawn first (column indices); default the first `maxFeatures`. */
   features?: readonly number[]
-  /** The most features drawn at once (default 8); with more, a picker chooses them. */
+  /** The most features drawn at once (default 8); with more, chips choose them. */
   maxFeatures?: number
   /** Rows drawn; above this a class-stratified sample is drawn and the readouts say so (default 2000). */
   maxRows?: number
@@ -39,18 +29,20 @@ export type PairPlotPanelProps = ClassTableInput & {
   upper?: 'scatter' | 'correlation'
 }
 
-type Selection = { x: number; y: number; rx: Range; ry: Range }
+type Range = readonly [number, number]
+type Selection = { x: number; y: number; rect: DataRect }
 
-/** A hovered point is found within this fraction of each axis's span. */
-const HOVER_RADIUS = 0.04
 const KDE_POINTS = 80
+/** The diverging ramp sampled at 21 steps of r from −1 to 1. */
+const TINTS = sampleRamp(divergingRamp('rdbu'), 21)
 
 /**
- * A scatter matrix of a labelled dataset: per-class histograms (or KDE curves) of each feature down the diagonal, the
- * pairwise scatters below it, and above it either the mirrored scatters or the correlations. Columns share x and rows
- * share y, so a feature has one scale down its column and across its row. Drag a rectangle in any scatter to select the
- * rows inside it: they keep their class colour in every panel and the rest fade. Hovering a point marks the same row
- * everywhere; the class chips hide or show a class in every panel.
+ * A scatter matrix of a labelled dataset: per-class histograms (or KDE curves, omai-engine `gaussianKde`) of each
+ * feature down the diagonal, the pairwise scatters below it, and above it either the mirrored scatters or the
+ * correlations (omai-engine `pearson`). Columns share x and rows share y, so a feature has one scale down its column
+ * and across its row. Drag a rectangle in any scatter to select the rows inside it: they keep their class colour in
+ * every panel and the rest fade; press without dragging to clear it. The class chips hide or show a class in every
+ * panel.
  */
 export function PairPlotPanel({
   data,
@@ -64,8 +56,8 @@ export function PairPlotPanel({
   diagonal = 'histogram',
   upper = 'correlation',
 }: PairPlotPanelProps) {
+  const t = useTokens()
   const table = useClassTable({ data, x, y, featureNames, labelNames }, maxRows)
-  const { resolved: mode } = useTheme()
   const [chosen, setChosen] = useState<number[]>(() =>
     (initialFeatures ?? Array.from({ length: table.d }, (_, j) => j)).slice(0, maxFeatures),
   )
@@ -74,322 +66,308 @@ export function PairPlotPanel({
   const [top, setTop] = useState(upper)
   const [hidden, setHidden] = useState<ReadonlySet<number>>(() => new Set())
   const [selection, setSelection] = useState<Selection | null>(null)
-  const [hovered, setHovered] = useState<number | null>(null)
 
   const { columns, labels, n, k } = table
   // Rows shown (class not hidden) and selected (inside the brushed rectangle); selected is null with no brush.
   const shown = useMemo(() => Uint8Array.from(labels, (c) => (hidden.has(c) ? 0 : 1)), [labels, hidden])
   const selected = useMemo(() => {
     if (!selection) return null
-    const [a, b] = [columns[selection.x], columns[selection.y]]
-    return Uint8Array.from(shown, (s, i) =>
-      s && a[i] >= selection.rx[0] && a[i] <= selection.rx[1] && b[i] >= selection.ry[0] && b[i] <= selection.ry[1]
-        ? 1
-        : 0,
-    )
+    const a = columns[selection.x]
+    const b = columns[selection.y]
+    const { x: rx, y: ry } = selection.rect
+    return Uint8Array.from(shown, (s, i) => {
+      const u = a?.[i] ?? Number.NaN
+      const v = b?.[i] ?? Number.NaN
+      return s && u >= rx[0] && u <= rx[1] && v >= ry[0] && v <= ry[1] ? 1 : 0
+    })
   }, [selection, columns, shown])
   const active = selected ?? shown
   const counts = useMemo(() => {
     const out = new Array<number>(k).fill(0)
-    labels.forEach((c, i) => active[i] && out[c]++)
+    labels.forEach((c, i) => {
+      if (active[i]) out[c] = (out[c] ?? 0) + 1
+    })
     return out
   }, [labels, active, k])
 
-  // Shared bins per feature, from every drawn row, so hiding a class or brushing never moves them.
-  const edges = useMemo(() => columns.map((c) => toFlat(histogram(c, { bins: 'sturges' }).edges)), [columns])
-  const spans = useMemo(() => columns.map((c) => extent(c)), [columns])
-
-  // Each feature's axis range: its drawn rows' extent, padded, fixed while classes are hidden or rows brushed.
+  // Shared bins per feature (Sturges' rule, omai-engine `histogramBinEdges`) from every drawn row, so hiding a class
+  // or brushing never moves them; each feature's axis range is its rows' extent, padded.
+  const edges = useMemo(
+    () => columns.map((c) => (c.length ? toFlat(histogramBinEdges(c, { bins: 'sturges' })) : [0, 1])),
+    [columns],
+  )
   const ranges = useMemo(
     () =>
-      spans.map(([lo, hi]): Range => {
+      edges.map((e): Range => {
+        const lo = e[0] ?? 0
+        const hi = e[e.length - 1] ?? 1
         const pad = 0.05 * (hi - lo || 1)
         return [lo - pad, hi + pad]
       }),
-    [spans],
+    [edges],
   )
-
-  // The diagonal panels draw on their row's axis (the feature's own scale), as seaborn does: counts and densities are
-  // scaled so the tallest bar or curve of a panel reaches 90% of the axis. They are left out of hover (`live`), since
-  // their heights are not in the axis's units.
-  const diagonalSeries = useMemo(
-    () =>
-      features.map((f) => {
-        const e = edges[f]
-        const width = e[1] - e[0]
-        const values = (keep: (i: number) => boolean) => columns[f].filter((_, i) => keep(i))
-        const out: DiagonalLayer[] = []
-        // Under a brush, every shown row as a muted histogram, so the selection reads as a part of the whole.
-        if (selected)
-          out.push({
-            kind: 'bars',
-            name: 'all shown',
-            x: e,
-            y: toFlat(
-              histogram(
-                values((i) => !!shown[i]),
-                { bins: e },
-              ).counts,
-            ),
-            muted: true,
-          })
-        for (let c = 0; c < k; c++) {
-          if (hidden.has(c)) continue
-          const v = values((i) => labels[i] === c && !!active[i])
-          const name = table.labelNames[c]
-          if (diag === 'histogram')
-            out.push({ kind: 'bars', name, x: e, y: toFlat(histogram(v, { bins: e }).counts), slot: c })
-          else if (v.length > 1) {
-            // Counts per bin (density × rows × bin width), so the curves read like the histogram.
-            const [lo, hi] = [e[0] - width, e[e.length - 1] + width]
-            const at = Array.from({ length: KDE_POINTS }, (_, j) => lo + ((hi - lo) * j) / (KDE_POINTS - 1))
-            const { density, degenerate } = kde(v, at)
-            if (!degenerate)
-              out.push({ kind: 'area', name, x: at, y: toFlat(density).map((p) => p * v.length * width), slot: c })
-          }
-        }
-        let peak = 0
-        for (const l of out) for (const h of l.y) peak = Math.max(peak, h)
-        const [lo, hi] = ranges[f]
-        const scale = peak > 0 ? (0.9 * (hi - lo)) / peak : 0
-        return {
-          base: lo,
-          top: lo + peak * scale,
-          layers: out.map((l) => ({ ...l, y: l.y.map((h) => lo + h * scale) })),
-        }
-      }),
-    [features, edges, columns, selected, shown, hidden, labels, active, diag, k, table.labelNames, ranges],
-  )
-
-  const scatterSeries = useCallback(
-    (fx: number, fy: number) => {
-      const pick = (keep: (i: number) => boolean) => {
-        const idx: number[] = []
-        for (let i = 0; i < n; i++) if (keep(i)) idx.push(i)
-        return {
-          x: idx.map((i) => columns[fx][i]),
-          y: idx.map((i) => columns[fy][i]),
-          group: idx.map((i) => labels[i]),
-        }
-      }
-      const rest = selected ? pick((i) => !!shown[i] && !selected[i]) : null
-      return { rest, on: pick((i) => !!active[i]) }
-    },
-    [n, columns, labels, selected, shown, active],
-  )
-
-  const cells = useMemo(
-    () =>
-      features.flatMap((fy, r) =>
-        features.map((fx, c) =>
-          r === c ? null : r < c && top === 'correlation' ? null : { fx, fy, series: scatterSeries(fx, fy) },
-        ),
-      ),
-    [features, top, scatterSeries],
-  )
-
-  const onPointer = useCallback(
-    (fx: number, fy: number) => (e: PlotPointer) => {
-      if (e.type === 'leave') return setHovered(null)
-      if (e.type !== 'move') return
-      const [sx, sy] = [spans[fx], spans[fy]]
-      const [wx, wy] = [sx[1] - sx[0] || 1, sy[1] - sy[0] || 1]
-      let best = -1
-      let bestD = HOVER_RADIUS ** 2
-      for (let i = 0; i < n; i++) {
-        if (!shown[i]) continue
-        const d = ((columns[fx][i] - e.point[0]) / wx) ** 2 + ((columns[fy][i] - e.point[1]) / wy) ** 2
-        if (d < bestD) [best, bestD] = [i, d]
-      }
-      setHovered((h) => (h === (best < 0 ? null : best) ? h : best < 0 ? null : best))
-    },
-    [spans, n, shown, columns],
-  )
-  const onBrush = useCallback(
-    (fx: number, fy: number) => (rect: { x: Range; y: Range } | null) =>
-      setSelection(rect ? { x: fx, y: fy, rx: rect.x, ry: rect.y } : null),
-    [],
-  )
-
-  // The committed brush, drawn as a rectangle on the panel it was drawn in (memoised: a new array redraws the panel).
-  const brushSegments = useMemo((): SegmentsProps['segments'] => {
-    if (!selection) return NO_SEGMENTS
-    const [[x0, x1], [y0, y1]] = [selection.rx, selection.ry]
-    return [
-      { from: [x0, y0], to: [x1, y0] },
-      { from: [x1, y0], to: [x1, y1] },
-      { from: [x1, y1], to: [x0, y1] },
-      { from: [x0, y1], to: [x0, y0] },
-    ]
-  }, [selection])
-  const brushBox = (fx: number, fy: number) =>
-    selection && selection.x === fx && selection.y === fy ? brushSegments : NO_SEGMENTS
 
   const m = features.length
-  const renderer = n * m * m > 40000 ? 'canvas' : 'svg'
-  // One axis per feature, shared down its column (x) and across its row (y), fixed at the feature's range.
-  const axes = useMemo(
-    () =>
-      ranges.map((range, f) => ({
-        x: new AxisModel({ label: table.featureNames[f], range, zoom: false }),
-        y: new AxisModel({ label: table.featureNames[f], range, zoom: false }),
-      })),
-    [ranges, table.featureNames],
-  )
-  const featureOptions = useMemo(
-    () => table.featureNames.map((name, j) => ({ value: String(j), label: name })),
-    [table.featureNames],
-  )
-  // The bottom row also holds the x tick labels and names: a larger share keeps its plots as tall as the others'.
-  const rowHeights = useMemo(() => Array.from({ length: m }, (_, r) => (r === m - 1 ? 1.35 : 1)), [m])
   const selectedCount = selected ? selected.reduce((a, b) => a + b, 0) : null
 
   return (
-    <>
-      <PanelSlot slot="controls">
-        <>
-          {table.d > maxFeatures && (
-            <MultiCombobox
-              label={`features (up to ${maxFeatures})`}
-              value={features.map(String)}
-              onChange={(v) => {
-                setChosen(v.map(Number))
-                setSelection(null)
-              }}
-              options={featureOptions}
-              max={maxFeatures}
-              min={2}
-            />
-          )}
-          <ControlRow label="panels">
-            <Switch
-              label="KDE curves on the diagonal"
-              checked={diag === 'kde'}
-              onChange={(on) => setDiag(on ? 'kde' : 'histogram')}
-            />
-            <Select
-              label="upper triangle"
-              value={top}
-              onChange={setTop}
-              options={[
-                { value: 'correlation', label: 'correlation (r)' },
-                { value: 'scatter', label: 'scatter (mirrored)' },
-              ]}
-            />
-            <Button variant="outline" size="sm" disabled={!selection} onClick={() => setSelection(null)}>
-              Clear selection
-            </Button>
-          </ControlRow>
-          {table.labelled && (
-            <ControlRow label="classes (click to hide or show)">
-              <ClassLegend
-                names={table.labelNames}
-                counts={counts}
-                hidden={hidden}
-                onToggle={(c) => setHidden((h) => toggled(h, c))}
-              />
-            </ControlRow>
-          )}
-        </>
-      </PanelSlot>
-      <PanelSlot slot="readouts">
-        <>
-          <Readout
-            label="rows"
-            value={table.total > n ? `${n} drawn of ${table.total} (stratified sample)` : String(n)}
+    <div className="flex min-w-0 flex-col gap-3">
+      <Controls>
+        <Toggle
+          label="KDE curves on the diagonal"
+          value={diag === 'kde'}
+          onChange={(on) => setDiag(on ? 'kde' : 'histogram')}
+        />
+        <Select
+          label="upper triangle"
+          value={top}
+          onChange={setTop}
+          options={[
+            { value: 'correlation', label: 'correlation (r)' },
+            { value: 'scatter', label: 'scatter (mirrored)' },
+          ]}
+        />
+        <button
+          type="button"
+          className="rounded-md border border-border px-2 py-1 text-xs disabled:opacity-40"
+          disabled={!selection}
+          onClick={() => setSelection(null)}
+        >
+          Clear selection
+        </button>
+      </Controls>
+      {table.d > maxFeatures && (
+        <div className="flex flex-col gap-1">
+          <div className="text-xs text-muted-foreground">features (2 to {maxFeatures})</div>
+          <div className="flex flex-wrap gap-1">
+            {table.featureNames.map((name, j) => {
+              const on = features.includes(j)
+              const blocked = on ? features.length <= 2 : features.length >= maxFeatures
+              return (
+                <button
+                  key={name}
+                  type="button"
+                  aria-pressed={on}
+                  disabled={blocked}
+                  className={`rounded-full border px-2 py-0.5 text-xs ${on ? 'border-foreground' : 'border-border text-muted-foreground'} disabled:cursor-not-allowed`}
+                  onClick={() => {
+                    setChosen(on ? features.filter((f) => f !== j) : [...features, j].sort((a, b) => a - b))
+                    setSelection(null)
+                  }}
+                >
+                  {name}
+                </button>
+              )
+            })}
+          </div>
+        </div>
+      )}
+      {table.labelled && (
+        <div className="flex flex-col gap-1">
+          <div className="text-xs text-muted-foreground">classes (click to hide or show)</div>
+          <ClassLegend
+            names={table.labelNames}
+            counts={counts}
+            hidden={hidden}
+            onToggle={(c) => setHidden((h) => toggled(h, c))}
           />
-          {selectedCount !== null && <Readout label="selected" value={`${selectedCount} of ${n}`} />}
-          {hovered !== null && (
-            <Readout
-              label={`row ${hovered}`}
-              color={seriesColor(mode, labels[hovered])}
-              value={`${table.labelled ? `${table.labelNames[labels[hovered]]} · ` : ''}${features
-                .map((f) => `${table.featureNames[f]} ${formatNumber(columns[f][hovered])}`)
-                .join(', ')}`}
-            />
-          )}
-        </>
-      </PanelSlot>
-      <Plots rows={m} cols={m} heights={rowHeights} toolbar={false}>
+        </div>
+      )}
+      <div className="grid gap-1" style={{ gridTemplateColumns: `repeat(${m}, minmax(0, 1fr))` }}>
         {features.flatMap((fy, r) =>
           features.map((fx, c) => {
             const key = `${fy}-${fx}`
-            const [xAxis, yAxis] = [axes[fx].x, axes[fy].y]
-            if (r === c) {
-              const d = diagonalSeries[r]
-              const at = hovered === null ? null : columns[fx][hovered]
+            const outer = { x: r === m - 1, y: c === 0 }
+            if (r === c)
               return (
-                <Plot key={key} x={xAxis} y={yAxis} legend={false}>
-                  {d.layers.map((l) =>
-                    l.kind === 'bars' ? (
-                      <Bars
-                        key={l.name}
-                        id={l.name}
-                        name={l.name}
-                        x={l.x}
-                        y={l.y}
-                        edges={l.x}
-                        base={d.base}
-                        slot={l.slot}
-                        muted={l.muted}
-                        live
-                      />
-                    ) : (
-                      <Area key={l.name} id={l.name} name={l.name} x={l.x} y={l.y} base={d.base} slot={l.slot} live />
-                    ),
-                  )}
-                  <Curve
-                    id="hovered"
-                    name="hovered"
-                    x={at === null ? NO_VALUES : [at, at]}
-                    y={at === null ? NO_VALUES : [d.base, d.top]}
-                    emphasis
-                    dashed
-                    live
-                  />
-                </Plot>
-              )
-            }
-            const cell = cells[r * m + c]
-            if (!cell)
-              return <CorrelationCell key={key} table={table} fx={fx} fy={fy} active={active} hidden={hidden} />
-            const { rest, on } = cell.series
-            return (
-              <Plot
-                key={key}
-                x={xAxis}
-                y={yAxis}
-                legend={false}
-                renderer={renderer}
-                onBrush={onBrush(fx, fy)}
-                onPointer={onPointer(fx, fy)}
-              >
-                {rest && <Points id="rest" name="not selected" x={rest.x} y={rest.y} muted thin />}
-                <Points id="rows" name="rows" x={on.x} y={on.y} group={on.group} groupNames={table.labelNames} thin />
-                <Segments id="brush" segments={brushBox(fx, fy)} emphasis dashed />
-                <Points
-                  id="hovered"
-                  name="hovered"
-                  x={hovered === null ? NO_VALUES : [columns[fx][hovered]]}
-                  y={hovered === null ? NO_VALUES : [columns[fy][hovered]]}
-                  emphasis
-                  thin
-                  live
+                <DiagonalCell
+                  key={key}
+                  table={table}
+                  f={fx}
+                  edges={edges[fx] ?? []}
+                  range={ranges[fx] ?? [0, 1]}
+                  kde={diag === 'kde'}
+                  hidden={hidden}
+                  active={active}
+                  shown={selected ? shown : null}
+                  showX={outer.x}
                 />
-              </Plot>
+              )
+            if (r < c && top === 'correlation')
+              return <CorrelationCell key={key} table={table} fx={fx} fy={fy} active={active} hidden={hidden} />
+            return (
+              <ScatterCell
+                key={key}
+                table={table}
+                fx={fx}
+                fy={fy}
+                xRange={ranges[fx] ?? [0, 1]}
+                yRange={ranges[fy] ?? [0, 1]}
+                hidden={hidden}
+                active={active}
+                rest={selected ? shown : null}
+                showX={outer.x}
+                showY={outer.y}
+                brush={selection && selection.x === fx && selection.y === fy ? selection.rect : null}
+                onBrush={(rect) => setSelection(rect ? { x: fx, y: fy, rect } : null)}
+                muted={t.muted}
+              />
             )
           }),
         )}
-      </Plots>
-    </>
+      </div>
+      <Readouts
+        items={[
+          { label: 'rows', value: table.total > n ? `${n} drawn of ${table.total} (stratified sample)` : String(n) },
+          ...(selectedCount !== null ? [{ label: 'selected', value: `${selectedCount} of ${n}` }] : []),
+        ]}
+      />
+    </div>
   )
 }
 
-const NO_SEGMENTS: SegmentsProps['segments'] = []
-const NO_VALUES: number[] = []
+/** A feature's per-class histograms on shared bins, or KDE curves scaled to counts per bin, on the feature's range. */
+function DiagonalCell({
+  table,
+  f,
+  edges,
+  range,
+  kde,
+  hidden,
+  active,
+  shown,
+  showX,
+}: {
+  table: ClassTable
+  f: number
+  edges: readonly number[]
+  range: Range
+  kde: boolean
+  hidden: ReadonlySet<number>
+  active: Uint8Array
+  /** Under a brush: every shown row, drawn muted so the selection reads as part of the whole. */
+  shown: Uint8Array | null
+  showX: boolean
+}) {
+  const t = useTokens()
+  const build = useCallback(
+    (fig: Figure) => {
+      const column = table.columns[f] ?? new Float64Array(0)
+      const values = (keep: (i: number) => boolean) => Array.from(column).filter((_, i) => keep(i))
+      const width = (edges[1] ?? 1) - (edges[0] ?? 0)
+      const layers = []
+      if (shown)
+        layers.push(
+          histogram(
+            values((i) => !!shown[i]),
+            { bins: edges, name: 'all shown', colour: t.muted, opacity: 0.35 },
+          ),
+        )
+      for (let c = 0; c < table.k; c++) {
+        if (hidden.has(c)) continue
+        const v = values((i) => table.labels[i] === c && !!active[i])
+        const name = table.labelNames[c] ?? `class ${c}`
+        const colour = classColour(t, c)
+        if (!kde) {
+          if (v.length) layers.push(histogram(v, { bins: edges, name, colour, opacity: 0.55 }))
+          continue
+        }
+        if (v.length < 2) continue
+        const grid = toFlat(linspace(range[0], range[1], KDE_POINTS))
+        try {
+          // Counts per bin (density × rows × bin width), so the curves read like the histogram.
+          const density = toFlat(gaussianKde(v).evaluate(grid)).map((p) => p * v.length * width)
+          layers.push(lines([{ name, x: grid, y: density, colour, width: 1.6, area: true, opacity: 0.9 }]))
+        } catch {
+          // A class with no spread (all values equal) has no kernel estimate.
+        }
+      }
+      return cartesian(layers, {
+        figure: fig,
+        legend: false,
+        tooltip: false,
+        x: { label: showX ? (table.featureNames[f] ?? '') : '', limits: range, show: showX, splitLine: false },
+        y: { show: false, splitLine: false },
+      })
+    },
+    [table, f, edges, range, kde, hidden, active, shown, showX, t],
+  )
+  return <ResponsiveChart square build={build} />
+}
 
-/** A diagonal panel's layer before scaling: histogram counts on bin edges (x one longer than y), or a KDE curve. */
-type DiagonalLayer = { kind: 'bars' | 'area'; name: string; x: number[]; y: number[]; slot?: number; muted?: boolean }
+/** Two features as a scatter by class (explicit class colours), brushable; rows outside a selection faded. */
+function ScatterCell({
+  table,
+  fx,
+  fy,
+  xRange,
+  yRange,
+  hidden,
+  active,
+  rest,
+  showX,
+  showY,
+  brush,
+  onBrush,
+  muted,
+}: {
+  table: ClassTable
+  fx: number
+  fy: number
+  xRange: Range
+  yRange: Range
+  hidden: ReadonlySet<number>
+  active: Uint8Array
+  /** Under a brush: the shown rows, of which those not selected are drawn faded. */
+  rest: Uint8Array | null
+  showX: boolean
+  showY: boolean
+  brush: DataRect | null
+  onBrush: (rect: DataRect | null) => void
+  muted: string
+}) {
+  const t = useTokens()
+  const build = useCallback(
+    (fig: Figure) => {
+      const a = table.columns[fx] ?? new Float64Array(0)
+      const b = table.columns[fy] ?? new Float64Array(0)
+      const pick = (keep: (i: number) => boolean) => {
+        const xs: number[] = []
+        const ys: number[] = []
+        for (let i = 0; i < table.n; i++)
+          if (keep(i)) {
+            xs.push(a[i] ?? 0)
+            ys.push(b[i] ?? 0)
+          }
+        return { x: xs, y: ys }
+      }
+      const sets: PointSet[] = []
+      if (rest)
+        sets.push({
+          name: 'not selected',
+          ...pick((i) => !!rest[i] && !active[i]),
+          colour: muted,
+          opacity: 0.25,
+          size: 3,
+        })
+      for (let c = 0; c < table.k; c++) {
+        if (hidden.has(c)) continue
+        const on = pick((i) => table.labels[i] === c && !!active[i])
+        if (on.x.length)
+          sets.push({ name: table.labelNames[c] ?? `class ${c}`, ...on, colour: classColour(t, c), size: 4 })
+      }
+      return cartesian(sets.length ? [points(sets)] : [], {
+        figure: fig,
+        legend: false,
+        tooltip: false,
+        x: { label: showX ? (table.featureNames[fx] ?? '') : '', limits: xRange, show: showX, splitLine: false },
+        y: { label: showY ? (table.featureNames[fy] ?? '') : '', limits: yRange, show: showY, splitLine: false },
+      })
+    },
+    [table, fx, fy, xRange, yRange, hidden, active, rest, showX, showY, muted, t],
+  )
+  return <ResponsiveChart square build={build} overlay={<Brush value={brush} onChange={onBrush} />} />
+}
 
 /** Pearson's r of two features over the shown (or selected) rows: overall, then per class in its colour. */
 function CorrelationCell({
@@ -405,18 +383,17 @@ function CorrelationCell({
   active: Uint8Array
   hidden: ReadonlySet<number>
 }) {
-  const { resolved: mode } = useTheme()
-  const tint = useScaleColor('diverging')
+  const t = useTokens()
   const { overall, perClass } = useMemo(() => {
     const r = (keep: (i: number) => boolean) => {
       const a: number[] = []
       const b: number[] = []
       for (let i = 0; i < table.n; i++)
         if (keep(i)) {
-          a.push(table.columns[fx][i])
-          b.push(table.columns[fy][i])
+          a.push(table.columns[fx]?.[i] ?? 0)
+          b.push(table.columns[fy]?.[i] ?? 0)
         }
-      return a.length > 2 ? correlation(a, b) : NaN
+      return a.length > 2 ? pearson(a, b).statistic : Number.NaN
     }
     return {
       overall: r((i) => !!active[i]),
@@ -426,14 +403,15 @@ function CorrelationCell({
     }
   }, [table, fx, fy, active, hidden])
   const show = (v: number) => (Number.isFinite(v) ? v.toFixed(2) : '–')
-  const background = Number.isFinite(overall)
-    ? `color-mix(in srgb, ${tint((overall + 1) / 2)} ${Math.round(25 * Math.abs(overall))}%, transparent)`
+  const tint = Number.isFinite(overall) ? TINTS[Math.round((overall + 1) * 10)] : undefined
+  const background = tint
+    ? `color-mix(in srgb, ${tint} ${Math.round(25 * Math.abs(overall))}%, transparent)`
     : undefined
   return (
     <div
-      className="@container flex h-full flex-col items-center justify-center gap-0.5 overflow-hidden rounded-sm border border-border/60 p-1 text-center"
-      style={{ background, margin: 5, height: 'calc(100% - 10px)' }}
-      title={`Pearson's r between ${table.featureNames[fx]} and ${table.featureNames[fy]}`}
+      className="@container flex aspect-square flex-col items-center justify-center gap-0.5 overflow-hidden rounded-sm border border-border/60 p-1 text-center"
+      style={{ background }}
+      title={`Pearson's r between ${table.featureNames[fx] ?? ''} and ${table.featureNames[fy] ?? ''}`}
     >
       <div className="font-mono text-xs font-medium tabular-nums @[7rem]:text-base">r = {show(overall)}</div>
       {perClass.map((v, c) =>
@@ -441,7 +419,7 @@ function CorrelationCell({
           <div
             key={c}
             className="max-w-full truncate font-mono text-[10px] tabular-nums @[7rem]:text-xs"
-            style={{ color: seriesColor(mode, c) }}
+            style={{ color: classColour(t, c) }}
           >
             <span className="hidden @[9rem]:inline">{table.labelNames[c]} </span>
             {show(v)}
@@ -452,10 +430,11 @@ function CorrelationCell({
   )
 }
 
-registerView<Dataset>({
+registerKind('dataset', isTabularData)
+registerView<TabularData>({
   key: 'dataset/pairs',
   kind: 'dataset',
   description: 'A scatter matrix: per-class histograms on the diagonal, pairwise scatters below, correlations above.',
-  title: (d) => `Pair plot: ${d.meta.name ?? 'data'}`,
+  title: (d) => `Pair plot: ${d.meta.name || 'data'}`,
   render: (d) => <PairPlotPanel data={d} />,
 })

@@ -1,28 +1,233 @@
 ---
-title: 'Self-distillation and DINO'
+title: Self-distillation and DINO
 kind: technique
-summary: 'DINO trains a student network to match a teacher, the exponential moving average of the student, on different crops of an image. Centring and sharpening the teacher''s outputs prevent collapse, and the attention maps learnt this way segment objects without labels.'
-tags: [representation-learning, self-supervised-learning, computer-vision]
-aliases: ['DINO', 'DINOv2', 'self-distillation with no labels', 'iBOT']
+summary: DINO trains a student network to match a teacher, the exponential moving average of the student, on different crops of an image. Centring and sharpening the teacher's outputs prevent collapse, and the attention maps learnt this way segment objects without labels.
+tags: [deep-learning, representation-learning, self-supervised-learning, computer-vision, worked-example]
+aliases: [DINO, DINOv2, DINOv3, self-distillation with no labels, iBOT]
 requires: [non-contrastive-learning, knowledge-distillation]
-related: [vision-transformer, dimensional-collapse, joint-embedding-predictive-architectures, mean-teacher]
-references: []
-status: stub
-updated: 2026-10-17
+related:
+  [
+    vision-transformer,
+    dimensional-collapse,
+    clustering-based-self-supervision,
+    joint-embedding-predictive-architectures,
+    masked-image-modelling,
+    mean-teacher,
+    data-augmentation-for-self-supervision,
+  ]
+references: [caron2021, oquab2024, zhou2022, simeoni2025, darcet2024, grill2020, hinton2015, caron2020]
+status: draft
+updated: 2026-12-05
 ---
 
+import { DinoCollapse } from './DinoCollapse'
+
 <Definition>
-To be written.
+DINO (self-distillation with no labels) trains a student network $g_{\thetavec_s}$ to reproduce the output of a teacher
+network $g_{\thetavec_t}$ on a different view of the same image. Both networks have the same architecture and end in a
+softmax over $K$ output dimensions. The teacher is not trained by gradient: its parameters are an
+<Gloss name="ema">exponential moving average</Gloss> of the student's. Before its softmax the teacher's output is
+**centred**, by subtracting a running mean over batches, and **sharpened**, by a temperature lower than the student's.
+The loss is the cross-entropy from the teacher's distribution on one view to the student's distribution on another
+<Cite id="caron2021" />.
 </Definition>
 
 ## Problem
 
+A joint-embedding method trains an encoder so that two augmented views of one image get similar outputs. Agreement
+alone is satisfied by an encoder that ignores its input, so every method needs a device against this collapse
+(<NoteLink to="non-contrastive-learning">non-contrastive learning</NoteLink>). Contrastive methods use negatives, BYOL
+an asymmetric predictor and a moving-average target, Barlow Twins and VICReg a penalty on batch statistics.
+
+DINO keeps BYOL's moving-average target and its lack of negatives, and changes the rest. It has no predictor. Its
+outputs are probability distributions over $K$ dimensions rather than vectors compared by cosine similarity, and the
+loss is a cross-entropy, as in <NoteLink to="knowledge-distillation">knowledge distillation</NoteLink>
+<Cite id="hinton2015" />. Distillation normally copies a fixed, pretrained teacher. Here the teacher is built from the
+student's own past, so the target moves as the student learns. A moving target admits two collapsed states: every
+image gets the same one-hot output, or every image gets the uniform output. Centring rules out the first and
+sharpening the second.
+
 ## Mechanism
+
+### Outputs and loss
+
+Each network maps an image $\xvec$ to $K$ logits $g(\xvec) \in \reals^K$. The student's distribution is
+
+$$
+P_s(\xvec)_k = \frac{\exp\paren{g_{\thetavec_s}(\xvec)_k / \tau_s}}{\sum_{k'=1}^{K} \exp\paren{g_{\thetavec_s}(\xvec)_{k'} / \tau_s}},
+$$
+
+with student temperature $\tau_s > 0$. The teacher's distribution subtracts a centre $\cvec \in \reals^K$ and uses its
+own temperature $\tau_t$:
+
+$$
+P_t(\xvec) = \operatorname{softmax}\paren{\frac{g_{\thetavec_t}(\xvec) - \cvec}{\tau_t}}.
+$$
+
+For two views $\xvec_1$ and $\xvec_2$ of one image, the student minimises
+$H\paren{P_t(\xvec_1), P_s(\xvec_2)} + H\paren{P_t(\xvec_2), P_s(\xvec_1)}$, where
+$H(\avec, \bvec) = -\sum_k a_k \log b_k$ is the <NoteLink to="entropy">cross-entropy</NoteLink>. Gradients flow only
+into the student. The derivative of one term with respect to the student's logits is
+
+$$
+\frac{\partial H\paren{P_t, P_s}}{\partial g_{\thetavec_s}} = \frac{P_s - P_t}{\tau_s},
+$$
+
+so each step moves the student's distribution towards the teacher's target.
+
+### The teacher
+
+After each student step the teacher moves a fraction $1 - \lambda$ of the way to the student:
+
+$$
+\thetavec_t \leftarrow \lambda \thetavec_t + (1 - \lambda)\thetavec_s.
+$$
+
+Caron et al. raise $\lambda$ from 0.996 to 1 on a cosine schedule <Cite id="caron2021" />. The teacher is then an
+average of recent students, an ensemble over training time, and it outperforms the student throughout training. The
+average matters. A teacher copied from the current student, or from the student of the previous iteration, collapsed:
+its k-nearest-neighbour accuracy on <Gloss name="imagenet" /> was 0.1%, chance for 1000 classes. The moving average
+reached 72.8% in the same setting <Cite id="caron2021" />.
+
+### Centring and sharpening
+
+The centre is a moving average of the teacher's batch-mean logits, with rate $m$ (0.9 in the paper):
+
+$$
+\cvec \leftarrow m\,\cvec + (1 - m)\,\frac{1}{B}\sum_{i=1}^{B} g_{\thetavec_t}(\xvec_i),
+$$
+
+for a batch of $B$ images. The two operations act on the two ways a distribution can stop depending on its input.
+
+- **Centring removes what every input shares.** Suppose the teacher's logits are the same vector $\bvec$ for every
+  image. The centre converges to $\bvec$, the centred logits to zero, and $P_t$ to the uniform distribution. A single
+  dimension can no longer win for every image, but the uniform output becomes the attractor.
+- **Sharpening amplifies what differs.** Dividing by $\tau_t < \tau_s$ makes each target more peaked than the
+  student's own output. A teacher whose logits differ even slightly between dimensions hands the student a confident
+  target, which works against the uniform output. Alone, it drives every image to the same one-hot output.
+
+Decompose the loss as $H(P_t, P_s) = h(P_t) + \KL\paren{P_t \,\|\, P_s}$, with $h$ the entropy. At collapse the
+student copies the input-independent teacher, so the <NoteLink to="kullback-leibler-divergence">KL
+divergence</NoteLink> falls to 0. The entropy tells the two collapses apart: $h(P_t) = 0$ for the shared one-hot output
+and $h(P_t) = \log K$ for the uniform one. Caron et al. observed exactly this: with only one of the two operations the
+KL term went to 0, and the entropy went to 0 without centring and to $\log K$ without sharpening
+<Cite id="caron2021" />. With both, the teacher's output is confident for each image and different across images.
+
+### Multi-crop
+
+The views come from **multi-crop** augmentation. Each image gives two global crops at $224 \times 224$ pixels, each
+covering a large part of the image, and several local crops at $96 \times 96$ covering small parts. The teacher sees
+only the global crops. The student sees all of them, and the loss sums over every pair of a teacher crop and a
+different student crop. Predicting the teacher's output for the whole image from a small patch trains local-to-global
+correspondence <Cite id="caron2021" />. The augmentations themselves (crops, colour jitter, blur, solarisation) set what
+the representation ignores, as in <NoteLink to="data-augmentation-for-self-supervision">data augmentation for
+self-supervised learning</NoteLink>.
+
+### Architecture and what emerges
+
+The backbone is a <Gloss name="vit">vision transformer</Gloss> or a <Gloss name="resnet" />, followed by a projection
+head: a three-layer <Gloss name="mlp" /> with hidden width 2048, then $\ell_2$ normalisation and a weight-normalised
+linear layer with $K = 65{,}536$ outputs. The head is discarded after training; the representation is the backbone's
+class token.
+
+The $K$ outputs act as soft prototypes. The teacher assigns each image a confident distribution over them, and the
+centre keeps the assignments spread across prototypes. This is the clustering view of
+<NoteLink to="clustering-based-self-supervision">clustering-based self-supervision</NoteLink>, with the centre doing the
+balancing that SwAV does with an explicit transport step.
+
+With a ViT backbone the self-attention of the class token in the last layer concentrates on the foreground object,
+without any segmentation labels. Thresholding this attention to keep 60% of its mass gave masks with a Jaccard
+similarity of 45.9 to the PASCAL VOC 2012 object masks for ViT-S/16, against 27.3 for the same architecture trained with
+labels <Cite id="caron2021" />. The features also classify well: a <NoteLink to="embedding-evaluation">linear
+probe</NoteLink> on ViT-B/8 features reached 80.1% top-1 on ImageNet and a k-nearest-neighbour classifier 77.4%
+<Cite id="caron2021" />.
+
+<DinoCollapse />
 
 ## Worked example
 
+Take $K = 3$ outputs, $\tau_s = 0.1$ and a batch of two images whose teacher logits are $\avec = (1.0, 0.6, 0.2)$ and
+$\bvec = (1.0, 0.2, 0.6)$.
+
+**Step 1: without centring.** At $\tau_t = 0.04$ the logits of image $\avec$ become $(25, 15, 5)$, and the softmax is
+$(1.0000, 0.0000, 0.0000)$ to four decimals. Image $\bvec$ gives the same. Both images receive the same one-hot target,
+because dimension 1 has the largest logit for every image. Training on these targets is the start of the one-hot
+collapse.
+
+**Step 2: centre.** Take the centre equal to this batch's mean, $\cvec = (1.0, 0.4, 0.4)$. The centred logits are
+$(0, 0.2, -0.2)$ for $\avec$ and $(0, -0.2, 0.2)$ for $\bvec$. The shared preference for dimension 1 is gone, and the
+two images now prefer different dimensions.
+
+**Step 3: sharpen.** Dividing by $\tau_t = 0.04$ gives $(0, 5, -5)$ for $\avec$, and the softmax
+$P_t(\avec) = (0.0067, 0.9933, 0.0000)$. Image $\bvec$ gets $(0.0067, 0.0000, 0.9933)$. Without sharpening, at
+$\tau_t = 0.1$, image $\avec$'s target would be $(0.117, 0.867, 0.016)$, with entropy 0.44 nats instead of 0.04.
+
+**Step 4: the student's loss.** Let the student's logits on another view of image $\avec$ be $(0.9, 0.7, 0.3)$. Dividing
+by $\tau_s = 0.1$ and applying the softmax gives $P_s = (0.879, 0.119, 0.002)$. The cross-entropy is
+
+$$
+H\paren{P_t, P_s} = -(0.0067 \log 0.879 + 0.9933 \log 0.119 + 0.0000 \log 0.002) = 2.116 \text{ nats}.
+$$
+
+The target's entropy is 0.041 nats, so almost all of the loss is the KL divergence, 2.075 nats.
+
+**Step 5: the gradient.** The derivative with respect to the student's logits is
+$(P_s - P_t)/\tau_s = (8.72, -8.74, 0.02)$. <NoteLink to="gradient-descent">Gradient descent</NoteLink> lowers logit 1
+and raises logit 2: the student learns to put image $\avec$ in the dimension its centred, sharpened teacher chose.
+
+**Step 6: the uniform fixed point.** If the teacher's logits were the same for both images, the centre would equal
+them, the centred logits would be $(0, 0, 0)$, and the target would be uniform with entropy $\log 3 = 1.099$ nats
+whatever $\tau_t$ is. Centring prevents the one-hot collapse of step 1 and leaves this one; sharpening is what makes
+small differences between images large enough to escape it.
+
 ## Cost
+
+- **Two networks, one gradient.** The teacher costs a forward pass on the two global crops and a parameter average
+  per step. It holds a second copy of the weights but no activations for backpropagation.
+- **Multi-crop is cheap.** A $96 \times 96$ crop with $16 \times 16$ patches is $(96/16)^2 = 36$ tokens, against 196
+  for a $224 \times 224$ crop, so each local crop costs under a fifth of a global one in the linear layers of a ViT.
+- **The head is large.** Its last layer maps the bottleneck vector to $K = 65{,}536$ outputs, so it holds 65,536
+  weights per bottleneck dimension: 16.8 million at a bottleneck width of 256.
+- **Batch statistics are light.** The centre needs only the batch mean of the teacher's logits. Caron et al. trained
+  ViT-S/16 with batches of 1024 images on 16 <Gloss name="gpu" plural /> <Cite id="caron2021" />, smaller than the
+  batches contrastive methods of the time needed.
 
 ## Trade-offs
 
+**DINO against its relatives.** BYOL regresses one normalised vector onto another and needs a predictor
+<Cite id="grill2020" />. DINO classifies each view into $K$ soft prototypes and needs centring and sharpening instead.
+SwAV also predicts one view's prototype assignment from another view, but balances the assignments with Sinkhorn
+iterations and has no moving-average teacher <Cite id="caron2020" />. Contrastive methods need negatives and large
+batches; DINO needs neither.
+
+**Self-distillation of patches.** iBOT adds a masked-image-modelling loss in the same teacher–student form: the student
+sees an image with patches masked and predicts the teacher's output distribution for each masked patch, so the teacher
+acts as an online tokeniser <Cite id="zhou2022" />. This links DINO to
+<NoteLink to="masked-image-modelling">masked image modelling</NoteLink> and to
+<NoteLink to="joint-embedding-predictive-architectures">joint-embedding predictive architectures</NoteLink>, which
+predict representations of masked regions directly.
+
+**Practice today.** DINOv2 combines the DINO image-level loss and the iBOT patch-level loss with separate heads,
+replaces the teacher's softmax centring by three Sinkhorn–Knopp iterations, and adds the
+<NoteLink to="meta-vector-search-research">KoLeo regulariser</NoteLink>, which spreads the features of a batch. It
+trains a ViT-g with 1.1 billion parameters on LVD-142M, 142 million images retrieved from a pool of about 1.2 billion
+uncurated images for their closeness to curated datasets, and distils the smaller models from it
+<Cite id="oquab2024" />. A linear probe on its frozen ViT-g/14 features reaches 86.5% top-1 on ImageNet. DINOv2
+backbones are a common default for frozen image features in retrieval, depth estimation and segmentation. DINOv3 scales
+data and model further and adds Gram anchoring, a term that stops the dense patch features from degrading during long
+training <Cite id="simeoni2025" />.
+
 ## Pitfalls
+
+- **Collapse from the temperatures or the centre.** Removing centring, or setting $\tau_t \ge \tau_s$, collapses
+  training. Monitor the teacher's entropy per image and the entropy of its batch-mean output, as in the figure.
+  The KL term between teacher and student falling towards 0 is the sign of either collapse.
+- **A teacher that moves too fast.** A momentum $\lambda$ near 0 makes the teacher a copy of the current student,
+  which collapsed in the paper. Too slow a teacher gives stale targets early in training; the schedule from 0.996 to 1
+  addresses both.
+- **Batch composition.** The centre is a batch statistic. A batch dominated by one kind of image shifts it, and small
+  batches make it noisy.
+- **Attention artefacts in large models.** Large ViTs trained this way, and supervised ones, develop a few tokens of
+  very large norm in background patches, which the model uses for internal computation. They spoil attention maps and
+  dense features. Adding a few extra learnable "register" tokens to the input removes them <Cite id="darcet2024" />.
+- **Evaluate the backbone, not the head.** The $K$-way head is specialised to the pretext task and is discarded.

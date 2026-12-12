@@ -1,34 +1,27 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
+import palette from '@design/palette.json'
+import { cartesian, contours, heatmap, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  Curve,
-  Figure,
-  float,
-  formatNumber,
-  Handle,
-  int,
-  Plot,
-  Points,
-  Raster,
-  Readout,
-  Segments,
-  slider,
-  useAxis,
-  useComputed,
-  useFigureState,
-  variants,
-} from 'aifn-render'
-import { entropyMinimisationPath, entropyMinimisationProbabilities } from 'aifn-methods/learning/semi-supervised'
+  DraggablePoints,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  Select,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
 import {
   centredMoons,
-  FixedHeight,
   gridField,
   labelledByAnchors,
   predictionGrid,
   randomFeatureMap,
   twoClusters,
 } from '../_shared/figure-helpers'
+import { entropyMinimisationPath, softmaxProbabilities } from '../_shared/methods'
 
-const PANEL = 340
 const NX = 41
 const NY = 31
 const L2 = 0.01
@@ -40,6 +33,10 @@ const MOON_FEATURES = randomFeatureMap(40, 0.5, 1)
 const LINEAR = (rows: readonly (readonly number[])[]) => rows.map((r) => [r[0], r[1]])
 
 type DataKey = 'moons' | 'clusters'
+const DATA = [
+  { value: 'moons', label: 'two moons (random-feature logistic regression)' },
+  { value: 'clusters', label: 'two clusters (linear logistic regression)' },
+] as const
 type Anchors = [number, number][][]
 
 const SETUP: Record<DataKey, { x: [number, number]; y: [number, number]; anchors: Anchors; features: typeof LINEAR }> =
@@ -83,31 +80,19 @@ const LN2 = Math.log(2)
  * the mean entropy of the unlabelled predictions and the unlabelled accuracy along the path of λ.
  */
 export function EntropyBoundary() {
-  const state = useFigureState({
-    data: variants(
-      {
-        moons: {
-          label: 'two moons (random-feature logistic regression)',
-          params: {
-            noise: float(0.1, { ge: 0, le: 0.5, label: 'noise sd', suggestions: [0.05, 0.1, 0.2, 0.3] }),
-          },
-        },
-        clusters: {
-          label: 'two clusters (linear logistic regression)',
-          params: {
-            noise: float(0.55, { gt: 0, le: 1.5, label: 'cluster sd', suggestions: [0.3, 0.55, 0.8, 1.1] }),
-          },
-        },
-      },
-      { choiceLabel: 'data set' },
-    ),
-    lambda: slider(0, LAMBDA_MAX, 1, { step: LAMBDA_STEP, label: 'entropy weight λ' }),
-    seed: int(3, { ge: 1, le: 999, label: 'data seed' }),
+  const { values: state, set } = useParams({
+    data: 'moons' as DataKey,
+    moonNoise: 0.1,
+    clusterSd: 0.55,
+    lambda: 1,
+    seed: 3,
   })
-  const key = state.data.key as DataKey
-  const { noise } = state.data.values
+  const key = state.data
+  const noise = key === 'moons' ? state.moonNoise : state.clusterSd
   const setup = SETUP[key]
   const lambdaIndex = Math.min(LAMBDAS.length - 1, Math.max(0, Math.round(state.lambda / LAMBDA_STEP)))
+  const t = useTokens()
+  const slots = useMemo(() => [t.tab0, t.tab1, t.tab2], [t])
 
   const [anchors, setAnchors] = useState<Record<DataKey, Anchors>>({
     moons: SETUP.moons.anchors,
@@ -125,36 +110,32 @@ export function EntropyBoundary() {
   }, [setup])
   const split = useMemo(() => labelledByAnchors(data, anchors[key]), [data, anchors, key])
 
-  const path = useComputed(
-    () => {
-      const fits = entropyMinimisationPath(
-        {
-          labelled: split.labelled.map((i) => features[i]),
-          labels: split.classes,
-          unlabelled: split.unlabelled.map((i) => features[i]),
-          classes: 2,
-        },
-        { lambdas: LAMBDAS, l2: L2, maxSteps: 400 },
-      )
-      const unlabelledFeatures = split.unlabelled.map((i) => features[i])
-      const accuracy = fits.map((fit) => {
-        const p = entropyMinimisationProbabilities(unlabelledFeatures, fit)
-        let right = 0
-        split.unlabelled.forEach((i, j) => {
-          if ((p[2 * j + 1] > 0.5 ? 1 : 0) === data.y[i]) right++
-        })
-        return right / split.unlabelled.length
+  // The whole path of λ (about 50 ms on the main thread).
+  const run = useMemo(() => {
+    const unlabelledFeatures = split.unlabelled.map((i) => features[i])
+    const fits = entropyMinimisationPath(
+      {
+        labelled: split.labelled.map((i) => features[i]),
+        labels: split.classes,
+        unlabelled: unlabelledFeatures,
+        classes: 2,
+      },
+      { lambdas: LAMBDAS, l2: L2, maxSteps: 400 },
+    )
+    const accuracy = fits.map((fit) => {
+      const p = softmaxProbabilities(unlabelledFeatures, fit)
+      let right = 0
+      split.unlabelled.forEach((i, j) => {
+        if ((p[2 * j + 1] > 0.5 ? 1 : 0) === data.y[i]) right++
       })
-      return { fits, accuracy, entropyBits: fits.map((f) => f.entropy / LN2) }
-    },
-    [features, split, data],
-    { mode: 'release' },
-  )
-  const run = path.value
-  const fit = run?.fits[lambdaIndex]
+      return right / split.unlabelled.length
+    })
+    return { fits, accuracy, entropyBits: fits.map((f) => f.entropy / LN2) }
+  }, [features, split, data])
+  const fit = run.fits[lambdaIndex]
   const p1 = useMemo(() => {
     if (!fit) return null
-    const p = entropyMinimisationProbabilities(grid.features, fit)
+    const p = softmaxProbabilities(grid.features, fit)
     return gridField(
       Float64Array.from({ length: NX * NY }, (_, i) => p[2 * i + 1]),
       NX,
@@ -162,106 +143,175 @@ export function EntropyBoundary() {
       (v) => v - 0.5,
     )
   }, [fit, grid])
-
-  const xa = useAxis({ label: 'x₁', range: setup.x })
-  const ya = useAxis({ label: 'x₂', range: setup.y, equal: xa })
-  const la = useAxis({ label: 'entropy weight λ', range: [0, LAMBDA_MAX] })
-  const va = useAxis({ label: 'value', range: [0, 1.02] })
-
-  const byClass = [0, 1].map((c) => split.unlabelled.filter((i) => data.y[i] === c))
   const lambda = LAMBDAS[lambdaIndex]
 
+  const surface = useMemo(
+    () =>
+      p1
+        ? [
+            heatmap(p1, {
+              x: grid.gx,
+              y: grid.gy,
+              ramp: [...palette.diverging.negative, palette.diverging.midpoint[t.mode], ...palette.diverging.positive],
+              centre: 0,
+              range: [-0.5, 0.5],
+              label: 'P(class 1) − ½',
+              opacity: 0.5,
+            }),
+            contours(p1, { x: grid.gx, y: grid.gy, levels: [0], colour: t.fg, labels: false, width: 1.5 }),
+          ]
+        : [],
+    [p1, grid, t.mode, t.fg],
+  )
+  const buildData = useCallback(
+    (f: Figure) => {
+      const byClass = [0, 1].map((c) => split.unlabelled.filter((i) => data.y[i] === c))
+      return cartesian(
+        [
+          ...surface,
+          points(
+            byClass
+              .map((rows, c) => ({
+                name: `class ${c}, unlabelled`,
+                x: rows.map((i) => data.rows[i][0]),
+                y: rows.map((i) => data.rows[i][1]),
+                colour: slots[c],
+                size: 4,
+                opacity: 0.6,
+              }))
+              .filter((s) => s.x.length > 0),
+          ),
+          points(
+            [0, 1]
+              .map((c) => {
+                const rows = split.labelled.filter((_, j) => split.classes[j] === c)
+                return {
+                  name: `class ${c}, labelled`,
+                  x: rows.map((i) => data.rows[i][0]),
+                  y: rows.map((i) => data.rows[i][1]),
+                  colour: slots[c],
+                  size: 12,
+                  outline: true,
+                }
+              })
+              .filter((s) => s.x.length > 0),
+          ),
+        ],
+        { figure: f, aspect: 'equal', x: { label: 'x₁', limits: setup.x }, y: { label: 'x₂', limits: setup.y } },
+      )
+    },
+    [surface, split, data, setup, slots],
+  )
+  const buildPath = useCallback(
+    (f: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'mean entropy (bits)', x: LAMBDAS, y: run.entropyBits, colour: slots[2], width: 2 },
+            { name: 'unlabelled accuracy', x: LAMBDAS, y: run.accuracy, colour: t.fg, width: 2 },
+            { name: 'chosen λ', x: [lambda, lambda], y: [0, 1.02], colour: t.muted, width: 1, opacity: 0.7 },
+          ]),
+        ],
+        {
+          figure: f,
+          x: { label: 'entropy weight λ', limits: [0, LAMBDA_MAX] },
+          y: { label: 'value', limits: [0, 1.02] },
+        },
+      ),
+    [run, lambda, slots, t],
+  )
+
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Entropy minimisation moves the boundary into the gap"
-      state={state}
-      defaultSize="L"
       caption="Left: two hundred points, two per class labelled (large markers); small markers show the true class of the unlabelled points, and the shading is the model's P(class 1) − ½ with the boundary in ink. Drag any labelled point: it snaps to the nearest point of its class. The slider sets the weight λ of the mean entropy of the unlabelled predictions; λ = 0 is plain L2-penalised logistic regression on the four labels. Each λ is fitted by L-BFGS from the solution at the previous λ, increasing λ in steps of 0.1. Right: along that path, the mean entropy of the unlabelled predictions in bits (falling) and the accuracy on the unlabelled points. With the default labels the boundary leaves the moons' tips and settles in the gap. Move a labelled point of each class onto the far ends of the moons and the path stalls in a boundary that cuts each moon: the entropy is low there too, because only a few points lie near it."
-      readouts={
+      controls={
         <>
-          <Readout label="λ" value={formatNumber(lambda)} />
-          <Readout label="unlabelled accuracy" value={run ? formatNumber(run.accuracy[lambdaIndex]) : '…'} />
-          <Readout label="mean entropy (bits)" value={run ? formatNumber(run.entropyBits[lambdaIndex]) : '…'} />
-          <Readout label="labelled cross-entropy (nats)" value={fit ? formatNumber(fit.crossEntropy) : '…'} />
+          <Select label="data set" value={key} options={DATA} onChange={(v) => set({ data: v })} />
+          {key === 'moons' ? (
+            <NumberField
+              label="noise sd"
+              value={state.moonNoise}
+              onChange={(v) => set({ moonNoise: v })}
+              min={0}
+              max={0.5}
+              step={0.01}
+              ladder={[0.05, 0.1, 0.2, 0.3]}
+            />
+          ) : (
+            <NumberField
+              label="cluster sd"
+              value={state.clusterSd}
+              onChange={(v) => set({ clusterSd: v })}
+              min={0.01}
+              max={1.5}
+              step={0.01}
+              ladder={[0.3, 0.55, 0.8, 1.1]}
+            />
+          )}
+          <NumberField
+            label="entropy weight λ"
+            value={state.lambda}
+            onChange={(v) => set({ lambda: v })}
+            min={0}
+            max={LAMBDA_MAX}
+            step={LAMBDA_STEP}
+          />
+          <NumberField
+            label="data seed"
+            value={state.seed}
+            onChange={(v) => set({ seed: v })}
+            min={1}
+            max={999}
+            step={1}
+            integer
+          />
         </>
       }
+      readouts={[
+        { label: 'λ', value: formatNumber(lambda) },
+        { label: 'unlabelled accuracy', value: formatNumber(run.accuracy[lambdaIndex]) },
+        { label: 'mean entropy (bits)', value: formatNumber(run.entropyBits[lambdaIndex]) },
+        { label: 'labelled cross-entropy (nats)', value: fit ? formatNumber(fit.crossEntropy) : '…' },
+      ]}
     >
       <div className="grid grid-cols-1 gap-4 md:grid-cols-[3fr_2fr]">
-        <FixedHeight height={PANEL}>
-          <Plot x={xa} y={ya}>
-            {p1 && (
-              <Raster
-                x={grid.gx}
-                y={grid.gy}
-                z={p1}
-                scale="diverging"
-                range={[-0.5, 0.5]}
-                valueLabel="P(class 1) − ½"
-                boundary
-                fillOpacity={0.5}
-                stale={path.stale}
-              />
-            )}
-            {byClass.map(
-              (rows, c) =>
-                rows.length > 0 && (
-                  <Points
-                    key={c}
-                    name={`class ${c}, unlabelled`}
-                    x={rows.map((i) => data.rows[i][0])}
-                    y={rows.map((i) => data.rows[i][1])}
-                    slot={c}
-                    thin
-                  />
-                ),
-            )}
-            {split.labelled.map((i, j) => (
-              <Points
-                key={`l${j}`}
-                name={`class ${split.classes[j]}, labelled`}
-                x={[data.rows[i][0]]}
-                y={[data.rows[i][1]]}
-                slot={split.classes[j]}
-                emphasis
-                size={12}
-              />
-            ))}
-            {anchors[key].flatMap((list, c) =>
-              list.map((_, a) => {
-                const i = split.byAnchor[c][a]
-                if (i < 0) return null
-                return (
-                  <Handle
-                    key={`h${c}-${a}`}
-                    kind="point"
-                    at={[data.rows[i][0], data.rows[i][1]]}
-                    slot={c}
-                    label={`label ${c}`}
-                    onDrag={(p) =>
-                      setAnchors((all) => {
-                        const next = all[key].map((l) => l.map((q) => [q[0], q[1]] as [number, number]))
-                        next[c][a] = [p[0], p[1]]
-                        return { ...all, [key]: next }
-                      })
-                    }
-                  />
-                )
-              }),
-            )}
-          </Plot>
-        </FixedHeight>
-        <FixedHeight height={PANEL}>
-          <Plot x={la} y={va}>
-            {run && (
-              <>
-                <Curve name="mean entropy (bits)" x={LAMBDAS} y={run.entropyBits} slot={2} stale={path.stale} />
-                <Curve name="unlabelled accuracy" x={LAMBDAS} y={run.accuracy} emphasis stale={path.stale} />
-                <Segments name="chosen λ" segments={[{ from: [lambda, 0], to: [lambda, 1.02] }]} muted />
-              </>
-            )}
-          </Plot>
-        </FixedHeight>
+        <ResponsiveChart
+          className="min-w-0"
+          aspect={430 / 340}
+          build={buildData}
+          overlay={
+            <>
+              {anchors[key].flatMap((list, c) =>
+                list.map((_, a) => {
+                  const i = split.byAnchor[c][a]
+                  if (i < 0) return null
+                  return (
+                    <DraggablePoints
+                      key={`h${c}-${a}`}
+                      points={[[data.rows[i][0], data.rows[i][1]]]}
+                      labels={[`label ${c}`]}
+                      colour={slots[c]}
+                      onChange={(pts) => {
+                        const p = pts[0]
+                        if (!p) return
+                        setAnchors((all) => {
+                          const next = all[key].map((l) => l.map((q) => [q[0], q[1]] as [number, number]))
+                          next[c][a] = [p[0], p[1]]
+                          return { ...all, [key]: next }
+                        })
+                      }}
+                    />
+                  )
+                }),
+              )}
+            </>
+          }
+        />
+        <ResponsiveChart className="min-w-0" aspect={290 / 340} build={buildPath} />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

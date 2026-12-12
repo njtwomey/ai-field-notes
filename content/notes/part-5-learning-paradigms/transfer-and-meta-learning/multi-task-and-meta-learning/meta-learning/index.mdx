@@ -1,17 +1,16 @@
 ---
 title: Meta-learning
 kind: concept
-summary: 'Meta-learning trains on many tasks so that a new task can be learnt from few examples. MAML learns an initialisation from which one gradient step fits a new task, differentiating through the step; first-order MAML and Reptile drop the second derivatives.'
+summary: 'Meta-learning trains on many tasks so that a new task can be learnt from few examples. An inner learner adapts to each task and an outer loop tunes what it starts from or how it works. Methods are optimisation-based, metric-based or black-box.'
 tags: [transfer-learning, meta-learning, few-shot-learning, deep-learning, optimisation]
-aliases: [learning to learn, MAML, model-agnostic meta-learning, first-order MAML, FOMAML, Reptile, gradient-based meta-learning, bilevel optimisation, iMAML, ANIL]
-requires: [gradient-descent, backpropagation, hessian]
-related: [metric-based-few-shot-learning, few-shot-learning-evaluation, hierarchical-bayesian-transfer, multi-task-learning, domain-generalisation, transfer-learning-and-fine-tuning, taylor-series]
-references: [thrun1998, hospedales2021, finn2017maml, nichol2018reptile, grant2018, raghu2020anil, rajeswaran2019imaml, baxter2000, ravi2017]
+aliases: [learning to learn, gradient-based meta-learning, optimisation-based meta-learning, bilevel optimisation, episodic training]
+requires: [gradient-descent, backpropagation]
+related: [model-agnostic-meta-learning, reptile, metric-based-few-shot-learning, black-box-meta-learning, bayesian-meta-learning, few-shot-learning-evaluation, hierarchical-bayesian-transfer, multi-task-learning, domain-generalisation, transfer-learning-and-fine-tuning, in-context-learning]
+references: [thrun1998, hospedales2021, finn2017maml, nichol2018reptile, grant2018, baxter2000, ravi2017, hochreiter2001learning, santoro2016mann, snell2017]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-11
 ---
 
-import { MamlLoopDiagram } from './MamlLoopDiagram'
 import { MetaSine } from './MetaSine'
 
 <Definition>
@@ -32,124 +31,91 @@ $$
 Ordinary training learns one function from many examples. Meta-learning learns *how to learn* a function from few
 examples, by practising on many small problems. The training data are tasks, and each task is split the way it will be
 at test time: a few labelled examples to learn from and some held-out examples to be scored on. What is learnt is
-whatever makes learning fast: a starting point, a metric, a learning rule or an architecture.
+whatever makes learning fast: a starting point, a metric, a learning rule or a network that reads the examples.
+
+Sine-wave regression shows the difference from pretraining <Cite id="finn2017maml" />. Each task is a sine wave
+$y = A \sin(x - \varphi)$ with its own amplitude $A$ and phase $\varphi$, observed at $K$ points. A network trained on
+all tasks pooled learns their average, which is close to the zero function because the phases cancel. A few gradient
+steps from there fit a new wave slowly. A meta-learned starting point is not a good fit for any wave, but a few steps
+from it fit any of them.
+
+<MetaSine />
+
+## The bilevel problem
+
+Meta-learning is a **bilevel optimisation**: an inner problem per task nested inside an outer problem across tasks.
+With task parameters $\phivec_i$ and meta-parameters $\thetavec$,
+$$
+\begin{aligned}
+\min_{\thetavec} \;& \sum_{i=1}^{B} L_i^{\text{val}}\paren{\phivec_i^*(\thetavec)} \\
+\text{subject to } \;& \phivec_i^*(\thetavec) = \text{Adapt}\paren{\thetavec, \Dcal_i^{\text{tr}}}, \quad i = 1, \dots, B,
+\end{aligned}
+$$
+where $B$ is the number of tasks in a meta-batch. The inner level fits each task from its support set; the outer level
+scores the fits on the query sets and changes $\thetavec$. Splitting each task into support and query sets is what
+makes the outer objective measure generalisation from few examples, not memorisation: the query loss is the test error
+of the inner learner. Training in this form, one task at a time, is called **episodic training**.
+
+Three things distinguish methods: what $\thetavec$ is (an initialisation, an embedding, the weights of a sequence
+model), what $\text{Adapt}$ does with the support set, and how the gradient of the outer loss with respect to
+$\thetavec$ is obtained.
 
 ## Three families
 
-Hospedales et al. classify methods by what $\text{Adapt}$ is <Cite id="hospedales2021" />.
+Hospedales et al. classify methods by the form of $\text{Adapt}$ <Cite id="hospedales2021" />.
 
 1. **Optimisation-based.** Adaptation is <NoteLink to="gradient-descent">gradient descent</NoteLink> on the support set,
-   and $\thetavec$ is the initialisation or the optimiser's hyperparameters. Model-agnostic meta-learning (MAML) and
-   Reptile are the main examples. A learnt <Gloss name="lstm" /> optimiser is another <Cite id="ravi2017" />.
-2. **Metric-based.** Adaptation is nearest-neighbour or kernel classification in a learnt embedding, so it involves no
-   <NoteLink to="gradient">gradient</NoteLink> steps. See <NoteLink to="metric-based-few-shot-learning" />.
-3. **Model-based.** A network reads the support set and outputs predictions for the query set in one forward pass, so
-   $\text{Adapt}$ is a black box.
+   and $\thetavec$ is the initialisation, the step sizes or the optimiser itself. The outer gradient passes through the
+   inner steps. MAML and Reptile are the main examples; a learnt <Gloss name="lstm" /> optimiser is another <Cite
+   id="ravi2017" />.
+2. **Metric-based.** Adaptation compares query examples with support examples in a learnt embedding, by nearest
+   neighbour, nearest class mean or a learnt similarity. It takes no gradient steps. Prototypical networks are the
+   standard example <Cite id="snell2017" />; see <NoteLink to="metric-based-few-shot-learning" />.
+3. **Black-box.** A sequence model reads the support set and outputs predictions for the query set in one forward pass,
+   so $\text{Adapt}$ is computed in activations rather than weights. Hochreiter et al. trained a recurrent network this
+   way <Cite id="hochreiter2001learning" />, and memory-augmented networks <Cite id="santoro2016mann" /> and in-context
+   learning in transformers are later forms; see <NoteLink to="black-box-meta-learning" />.
+
+The families trade generality for cost. An optimisation-based learner keeps improving with more support data, because
+gradient descent does, but each adaptation costs gradient steps. A metric-based learner adapts in one forward pass but
+can only express what a distance in its embedding can. A black-box learner can represent any adaptation rule but must
+learn it from data and may not extrapolate to more examples than it was trained with.
 
 ## Model-agnostic meta-learning
 
-MAML takes $\text{Adapt}$ to be one or a few steps of gradient descent from $\thetavec$ <Cite id="finn2017maml" />. With
-one step of size $\alpha$,
+MAML takes $\text{Adapt}$ to be $k$ steps of gradient descent of size $\alpha$ from the initialisation $\thetavec$
+<Cite id="finn2017maml" />. With one step,
 $$
 \phivec_i = \thetavec - \alpha \nabla_{\thetavec} L_i^{\text{tr}}(\thetavec),
 \qquad
-\min_{\thetavec} \sum_{\Tcal_i} L_i^{\text{val}}\paren{\thetavec - \alpha \nabla_{\thetavec} L_i^{\text{tr}}(\thetavec)} .
+\min_{\thetavec} \sum_{i} L_i^{\text{val}}\paren{\thetavec - \alpha \nabla_{\thetavec} L_i^{\text{tr}}(\thetavec)} .
 $$
-It applies to any model trained by gradient descent, which is what *model-agnostic* means. The meta-parameters are an
-initialisation that is not good for any task by itself but is a short step from a good solution for every task.
+Its outer gradient is the query gradient at $\phivec_i$ multiplied by
+$\eye - \alpha \nabla^2 L_i^{\text{tr}}(\thetavec)$, the Jacobian of the inner step, which contains the Hessian of the
+support loss. First-order MAML drops that factor, and iMAML obtains the exact gradient from the optimality condition of
+a regularised inner problem. The derivation, the variants and a worked example are in
+<NoteLink to="model-agnostic-meta-learning" />.
 
-<MamlLoopDiagram />
+## Reptile
 
-### The meta-gradient
-
-The outer objective depends on $\thetavec$ through $\phivec_i$, so the chain rule gives
-$$
-\nabla_{\thetavec} L_i^{\text{val}}(\phivec_i) = \paren{\frac{\partial \phivec_i}{\partial \thetavec}}\transpose
-\nabla_{\phivec} L_i^{\text{val}}(\phivec_i) .
-$$
-The Jacobian of the inner step is
-$$
-\frac{\partial \phivec_i}{\partial \thetavec} = \eye - \alpha \nabla^2_{\thetavec} L_i^{\text{tr}}(\thetavec),
-$$
-which is symmetric because the <NoteLink to="hessian" /> is. Hence
-$$
-\nabla_{\thetavec} L_i^{\text{val}}(\phivec_i) = \paren{\eye - \alpha \nabla^2 L_i^{\text{tr}}(\thetavec)}
-\nabla L_i^{\text{val}}(\phivec_i) .
-$$
-The query gradient is evaluated at the adapted parameters and then corrected by the curvature of the support loss at
-the initialisation. The correction accounts for how moving $\thetavec$ changes where the inner step lands. For $k$ inner
-steps with iterates $\phivec^{(0)} = \thetavec, \phivec^{(1)}, \dots, \phivec^{(k)}$, the Jacobian is the product
-$\prod_{j=0}^{k-1} \paren{\eye - \alpha \nabla^2 L_i^{\text{tr}}(\phivec^{(j)})}$, taken in reverse order.
-
-The outer update over a batch of $B$ tasks is $\thetavec \leftarrow \thetavec - \beta \sum_{i=1}^{B}
-\nabla_{\thetavec} L_i^{\text{val}}(\phivec_i)$. Automatic differentiation computes the Hessian–vector product without
-forming the Hessian, at the cost of keeping the inner computation graph in memory and roughly one extra backward pass
-per inner step.
-
-### First-order MAML
-
-Dropping the second-derivative term gives **first-order MAML**:
-$\nabla_{\thetavec} L_i^{\text{val}}(\phivec_i) \approx \nabla_{\phivec} L_i^{\text{val}}(\phivec_i)$, the query
-gradient at the adapted parameters, applied to $\thetavec$. Finn et al. report that it performs nearly as well as full
-MAML on their few-shot image benchmarks, and suggest that ReLU networks are locally almost linear, so their Hessians
-contribute little <Cite id="finn2017maml" />.
-
-### Reptile
-
-**Reptile** removes the query set altogether <Cite id="nichol2018reptile" />. Sample a task, run $k$ steps of stochastic
-gradient descent from $\thetavec$ to reach $\tilde\phivec$, and move the initialisation towards the result:
-$$
-\thetavec \leftarrow \thetavec + \epsilon \paren{\tilde\phivec - \thetavec} .
-$$
-With $k = 1$ this is ordinary SGD on the pooled tasks, which learns the average task. With $k > 1$ it is not.
-
-### Why first-order methods work
-
-Nichol et al. expand the updates to second order in the inner step size $\alpha$ <Cite id="nichol2018reptile" />. Take
-two inner steps on minibatches 1 and 2 of one task, with gradients $\gvec_1, \gvec_2$ at the iterates and gradients
-$\bar\gvec_j$ and Hessians $\bar\Hmat_j$ of minibatch $j$'s loss at the initialisation. By a first-order <NoteLink
-to="taylor-series" /> expansion around $\thetavec$,
-$$
-\gvec_2 = \nabla L_2(\thetavec - \alpha \gvec_1) \approx \bar\gvec_2 - \alpha \bar\Hmat_2 \bar\gvec_1 .
-$$
-The update directions are then, to order $\alpha$,
-$$
-\begin{aligned}
-\text{MAML:} &\quad \bar\gvec_2 - \alpha \bar\Hmat_2 \bar\gvec_1 - \alpha \bar\Hmat_1 \bar\gvec_2, \\
-\text{first-order MAML:} &\quad \gvec_2 \approx \bar\gvec_2 - \alpha \bar\Hmat_2 \bar\gvec_1, \\
-\text{Reptile:} &\quad (\gvec_1 + \gvec_2) \approx \bar\gvec_1 + \bar\gvec_2 - \alpha \bar\Hmat_2 \bar\gvec_1 .
-\end{aligned}
-$$
-Take expectations over tasks and minibatches. The minibatches are exchangeable, so $\expect[\bar\gvec_1] =
-\expect[\bar\gvec_2]$, call it **AvgGrad**, and $\expect[\bar\Hmat_2 \bar\gvec_1] = \expect[\bar\Hmat_1 \bar\gvec_2]$,
-call it **AvgGradInner**. AvgGradInner is half the gradient of $\expect[\bar\gvec_1\transpose \bar\gvec_2]$, because
-$\nabla(\bar\gvec_1\transpose \bar\gvec_2) = \bar\Hmat_1 \bar\gvec_2 + \bar\Hmat_2 \bar\gvec_1$. So, in expectation,
-$$
-\text{MAML} \approx \text{AvgGrad} - 2\alpha\, \text{AvgGradInner}, \qquad
-\text{FOMAML} \approx \text{AvgGrad} - \alpha\, \text{AvgGradInner}, \qquad
-\text{Reptile} \approx 2\, \text{AvgGrad} - \alpha\, \text{AvgGradInner} .
-$$
-Descending along $-\text{AvgGradInner}$ increases the inner product between gradients from different minibatches of the
-same task. When those gradients agree, a step on one minibatch also lowers the loss on another: the model generalises
-within the task from few examples. All three methods contain this term with a positive coefficient; they differ in its
-weight relative to the ordinary joint-training term. Plain pooled training has no such term.
-
-<MetaSine />
+Reptile drops the query set and the second derivatives <Cite id="nichol2018reptile" />. It runs $k$ steps of stochastic
+gradient descent on a sampled task, from $\thetavec$ to $\tilde\phivec$, and moves the initialisation part of the way
+there, $\thetavec \leftarrow \thetavec + \epsilon(\tilde\phivec - \thetavec)$. With one inner step this is joint
+training on the pooled tasks. With more steps, a Taylor expansion shows that the update contains the same term as MAML's
+gradient, which favours initialisations where gradients from different batches of one task agree. See
+<NoteLink to="reptile" />.
 
 ## Other views
 
 - **Hierarchical Bayes.** A few gradient steps from $\thetavec$ with early stopping approximate the maximum a posteriori
   estimate under a Gaussian prior centred at $\thetavec$. MAML is then empirical Bayes: it learns the prior mean of a
-  hierarchical model across tasks <Cite id="grant2018" />. See <NoteLink to="hierarchical-bayesian-transfer" />.
-- **Implicit gradients.** iMAML defines adaptation as the minimiser of $L_i^{\text{tr}}(\phivec) + \frac{\lambda}{2}
-  \norm{\phivec - \thetavec}^2$. The implicit function theorem gives the meta-gradient $\paren{\eye + \frac{1}{\lambda}
-  \nabla^2 L_i^{\text{tr}}(\phivec_i)}^{-1} \nabla L_i^{\text{val}}(\phivec_i)$, which depends only on the solution, not
-  on the path, so memory does not grow with the number of inner steps <Cite id="rajeswaran2019imaml" />.
-- **Feature reuse.** Raghu et al. found that on standard few-shot image benchmarks the representations of a
-  MAML-trained network barely change in the inner loop; adapting only the final layer (ANIL) matched MAML
-  <Cite id="raghu2020anil" />. On those benchmarks, MAML's benefit comes mostly from learning good features.
+  hierarchical model across tasks <Cite id="grant2018" />. See <NoteLink to="hierarchical-bayesian-transfer" /> and
+  <NoteLink to="bayesian-meta-learning" />.
 - **Bias learning.** Baxter's environment of tasks is the statistical model behind all of these: tasks are draws from
-  one distribution, and what is learnt is a bias for that distribution <Cite id="baxter2000" />.
+  one distribution, and what is learnt is a bias for that distribution <Cite id="baxter2000" />. The more tasks, the
+  less each task pays for learning the bias.
+- **Multi-task learning.** <NoteLink to="multi-task-learning" /> fits all training tasks well at once; meta-learning
+  fits the *adaptation* to new tasks. When test tasks are the training tasks, the two coincide.
 - **Algorithm selection.** An older sense of meta-learning learns which algorithm suits which dataset from meta-features
   of datasets; at the level of single examples, <NoteLink to="instance-hardness" /> and <NoteLink
   to="item-response-theory-for-machine-learning">item response theory over many models</NoteLink> describe which
@@ -157,15 +123,20 @@ weight relative to the ordinary joint-training term. Plain pooled training has n
 
 ## Assumptions
 
-- Meta-test tasks come from the same distribution as meta-training tasks. Meta-learnt initialisations are specialised
-  and can adapt worse than a generic one to tasks unlike any seen.
-- The inner-loop step size and number of steps at meta-test time match those used in meta-training.
+- Meta-test tasks come from the same distribution as meta-training tasks. Meta-learnt initialisations and embeddings
+  are specialised and can adapt worse than a generic one to tasks unlike any seen.
+- The inner learner at meta-test time matches the one used in meta-training: the same step size and number of steps,
+  or the same number of support examples for a black-box learner.
+- There are many training tasks. With few tasks the outer level overfits them, as an ordinary model overfits few
+  examples.
 
 ## Pitfalls
 
 - **Weak baselines.** A network pretrained on the pooled meta-training classes and fine-tuned, or used with a linear
   classifier on its features, is a strong baseline for few-shot classification. See <NoteLink
-  to="few-shot-learning-evaluation" />.
-- **Instability.** Second-order meta-gradients through several steps can explode or vanish. First-order methods and
-  per-step learning rates are common remedies.
-- **Memory.** Full MAML stores the inner computation graph for every task in the meta-batch.
+  to="few-shot-learning-evaluation" /> and <NoteLink to="comparing-few-shot-learning-methods" />.
+- **Leaking the query set.** Any statistic computed over a task's query set during adaptation, such as
+  <NoteLink to="batch-normalisation">batch normalisation</NoteLink> over the query batch, makes the evaluation
+  transductive.
+- **Cost of the outer gradient.** Optimisation-based methods differentiate through the inner loop, which costs memory
+  linear in the number of inner steps. First-order variants and implicit gradients avoid it.

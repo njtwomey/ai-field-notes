@@ -5,24 +5,156 @@ summary: 'Inverse RL infers a reward under which demonstrations are optimal. The
 tags: [reinforcement-learning, imitation-learning, reward-learning, worked-example]
 aliases: ['IRL', 'inverse optimal control', 'maximum entropy inverse reinforcement learning', 'MaxEnt IRL', 'apprenticeship learning', 'feature expectation matching']
 requires: [markov-decision-process, value-iteration]
-related: [generative-adversarial-imitation-learning, behavioural-cloning, entropy]
-references: []
-status: stub
-updated: 2026-10-17
+partOf: [reinforcement-learning]
+related: [generative-adversarial-imitation-learning, behavioural-cloning, entropy, reward-design-and-shaping, preference-based-reinforcement-learning]
+references: [ng2000, abbeel2004, ziebart2008, ng1999, arora2021, fu2018, osa2018]
+status: draft
+updated: 2026-12-05
 ---
 
+import { MaxEntIrlGrid } from './MaxEntIrlGrid'
+
 <Definition>
-To be written.
+**Inverse reinforcement learning** (<Gloss name="irl" />) takes demonstrations of a behaviour and a model of the
+environment, and returns a reward function under which the demonstrated behaviour is optimal or close to optimal
+<Cite id="ng2000" />. <Gloss name="rl">Reinforcement learning</Gloss> maps a reward to a policy; inverse reinforcement
+learning maps a policy, seen through its demonstrations, back to a reward.
 </Definition>
 
 ## Intuition
 
+<NoteLink to="behavioural-cloning">Behavioural cloning</NoteLink> copies what an expert does. Inverse reinforcement
+learning asks why. A driver who slows near schools, keeps to the right lane and avoids potholes could be described by
+thousands of state-action pairs, or by a few weights on features such as speed near a school, lane and road surface. The
+weights are a compact description of the task. They transfer: a planner can optimise them on a road the driver never
+drove, or in a car with different dynamics, where copied actions would be wrong.
+
+The reward is also easier to check than a policy. A person can read "mud costs 2, the goal is worth 2" and see whether
+it matches the intent, which is the reason IRL was proposed as a way to describe animal and human behaviour before it
+was used to build controllers <Cite id="ng2000" />.
+
 ## Ambiguity of rewards
+
+The inverse problem has many solutions. The reward $r(s) = 0$ makes every policy optimal, so it explains any
+demonstration. Scaling a reward by a positive constant leaves the optimal policy unchanged. Adding a potential-based
+shaping term $\gamma\Phi(s') - \Phi(s)$, for any function $\Phi$ of the state, also leaves every optimal policy
+unchanged <Cite id="ng1999" />. Demonstrations therefore identify a reward at best up to these transformations, and in
+practice up to many more, because a finite set of demonstrations visits only part of the state space.
+
+Every IRL method adds a criterion that picks one reward. Ng and Russell chose the reward that makes the demonstrated
+policy beat the alternatives by the largest margin <Cite id="ng2000" />. Abbeel and Ng restricted rewards to a linear
+form and asked only for a policy that does as well as the expert under every reward of that form
+<Cite id="abbeel2004" />. Ziebart and colleagues chose the most uncertain distribution over behaviour consistent with
+the demonstrations <Cite id="ziebart2008" />.
+
+**Feature expectations.** Let the reward be linear in a feature vector $\phivec(s) \in \reals^k$, with weights
+$\thetavec$: $r(s) = \thetavec\transpose\phivec(s)$. The expected discounted return of a policy $\pi$ is then linear in
+its **feature expectations**
+
+$$
+\muvec(\pi) = \expect_{\pi}\LB \sum_{t=0}^{\infty} \gamma^t \phivec(s_t) \RB, \qquad V_{\thetavec}(\pi) = \thetavec\transpose\muvec(\pi),
+$$
+
+with discount $\gamma \in [0, 1)$. If a learner's feature expectations match the expert's within $\epsilon$ in Euclidean
+norm, then for every $\thetavec$ with $\norm{\thetavec} \le 1$ the learner's return is within $\epsilon$ of the
+expert's, by the Cauchy–Schwarz inequality. Matching $\muvec$ is therefore enough to perform as well as the expert under
+the unknown reward, whichever it is <Cite id="abbeel2004" />. Many policies match $\muvec$, and that residual ambiguity
+is what maximum entropy resolves.
 
 ## Maximum-entropy IRL
 
+Among all distributions over trajectories $\zeta$ whose expected feature counts match the demonstrations,
+maximum-entropy IRL picks the one of largest <NoteLink to="entropy">entropy</NoteLink>. It commits to nothing the
+demonstrations do not show. The solution of this constrained problem is an <NoteLink to="exponential-family">exponential
+family</NoteLink>:
+
+$$
+p_{\thetavec}(\zeta) = \frac{\exp\paren{\thetavec\transpose\fvec_\zeta}}{Z(\thetavec)}, \qquad \fvec_\zeta = \sum_{s \in \zeta}\phivec(s),
+$$
+
+where $\fvec_\zeta$ is the feature count of trajectory $\zeta$ and $Z(\thetavec)$ normalises over all trajectories. A
+trajectory's probability grows exponentially with its return $\thetavec\transpose\fvec_\zeta$. Two trajectories with
+equal return are equally likely. This form holds exactly for deterministic dynamics; with stochastic dynamics the same
+idea gives a policy that picks action $a$ in state $s$ with probability proportional to $\exp Q(s, a)$, where $Q$ is
+computed by **soft value iteration**, the <NoteLink to="bellman-equations">Bellman backup</NoteLink> with a log-sum-exp
+in place of the max <Cite id="ziebart2008" />.
+
+The weights are fitted by maximum likelihood. For $M$ demonstrations $\zeta_1, \dots, \zeta_M$ the average
+log-likelihood is $L(\thetavec) = \thetavec\transpose\bar\fvec - \log Z(\thetavec)$, with
+$\bar\fvec = \frac{1}{M}\sum_m \fvec_{\zeta_m}$ the demonstrations' mean feature count. The derivative of $\log Z$ is
+the model's expected feature count, so
+
+$$
+\nabla_{\thetavec} L = \bar\fvec - \expect_{p_{\thetavec}}\LB \fvec_\zeta \RB = \bar\fvec - \sum_{s} D_{\thetavec}(s)\,\phivec(s),
+$$
+
+where $D_{\thetavec}(s)$ is the expected number of visits to state $s$ under the current maximum-entropy policy. $L$ is
+concave in $\thetavec$, and its gradient is zero exactly when the model's feature counts match the demonstrations'.
+Maximum likelihood in this family and feature-expectation matching are the same condition. Each gradient step needs two
+passes through the <Gloss name="mdp" />: a backward pass of soft value iteration for the policy, and a forward pass that
+propagates the start distribution through that policy to get $D_{\thetavec}$.
+
+<Derivation title="Why the maximum-entropy distribution is exponential in the return">
+Maximise $-\sum_\zeta p(\zeta)\log p(\zeta)$ subject to $\sum_\zeta p(\zeta)\fvec_\zeta = \bar\fvec$ and
+$\sum_\zeta p(\zeta) = 1$. With multipliers $\thetavec$ for the feature constraint and $\lambda$ for normalisation, the
+Lagrangian's derivative with respect to $p(\zeta)$ is $-\log p(\zeta) - 1 + \thetavec\transpose\fvec_\zeta + \lambda$.
+Setting it to zero gives $p(\zeta) \propto \exp(\thetavec\transpose\fvec_\zeta)$. The dual of the problem is the
+log-likelihood $L(\thetavec)$, so the multipliers that satisfy the constraints are the maximum-likelihood weights.
+</Derivation>
+
 ## Worked example
+
+Three routes lead from a start. Route A reaches the goal on dry ground, with feature count $\fvec_A = (1, 0)$ for (goal,
+mud). Route B reaches the goal through mud, $\fvec_B = (1, 1)$. Route C stops short of the goal, $\fvec_C = (0, 0)$.
+Among 10 demonstrations, 7 take A, 1 takes B and 2 take C.
+
+**Step 1: write the model.** With weights $\thetavec = (\theta_g, \theta_m)$ the route probabilities are proportional to
+$e^{\theta_g}$, $e^{\theta_g + \theta_m}$ and $e^{0} = 1$.
+
+**Step 2: match the frequencies.** In this small example the maximum-likelihood model reproduces the demonstrated
+frequencies exactly. The ratio of A to C gives $e^{\theta_g} = 0.7 / 0.2 = 3.5$, so $\theta_g = \ln 3.5 = 1.25$. The
+ratio of B to A gives $e^{\theta_m} = 0.1 / 0.7$, so $\theta_m = \ln(1/7) = -1.95$.
+
+**Step 3: check feature matching.** The model's expected feature counts are
+$0.7(1, 0) + 0.1(1, 1) + 0.2(0, 0) = (0.8, 0.1)$, equal to the demonstrations' mean. The gradient is zero.
+
+**Step 4: see the ambiguity.** Suppose no demonstrator ever took route B. The mud feature then never appears in the
+data, its target count is 0, and the likelihood keeps increasing as $\theta_m \to -\infty$. The data show that mud is
+avoided but not how strongly. A finite answer needs a prior on $\thetavec$ or a stopping rule.
+
+The figure runs maximum-entropy IRL on a $5 \times 5$ grid with the reward
+$r(s) = 2 \cdot [s \text{ is the goal}] - 2 \cdot [s \text{ is mud}]$, a discount of 0.9, and an expert that acts
+soft-optimally under that reward. Each gradient step solves the current soft-optimal policy and moves $\thetavec$ by the
+gap between the demonstrations' discounted feature counts and the policy's.
+
+<MaxEntIrlGrid />
+
+With 10 demonstrations of 40 steps and 60 steps of size 0.5, the recovered weights are about 1.8 for the goal and $-3.1$
+for mud. The goal weight is close to the truth. The mud weight overshoots, as step 4 predicts: the expert rarely enters
+mud, so there is little data to say how bad mud is. With 100 demonstrations the weights reach about $(1.9, -1.9)$. With
+1 demonstration they are about $(0.6, -3.2)$. The recovered reward's policy, drawn as arrows, avoids mud and heads for
+the goal even when the weights are off, because many rewards share that policy.
 
 ## Assumptions
 
+- The demonstrator is optimal or noisily optimal under some reward in the chosen class. Maximum-entropy IRL assumes the
+  noise has the Boltzmann form, action probabilities proportional to $\exp Q$.
+- The features are given and the reward is linear in them. Deep variants replace $\thetavec\transpose\phivec(s)$ by a
+  neural network and lose concavity.
+- The dynamics are known, or can be simulated, because each gradient step solves a forward reinforcement-learning
+  problem. <NoteLink to="generative-adversarial-imitation-learning">Adversarial imitation</NoteLink> replaces the exact
+  inner solve by a few policy-gradient steps.
+- Demonstrations cover the features that matter. A feature never varied in the data has an unidentified weight.
+
 ## Pitfalls
+
+- **Treating the recovered reward as the true one.** It is one reward consistent with the data. Weights on rarely
+  visited features are unreliable, and a shaping term may be mixed in, so the reward can fail when the dynamics change.
+  Adversarial IRL constrains the reward to depend on the state only, to recover a reward that transfers
+  <Cite id="fu2018" />.
+- **Cost.** Each gradient step solves an MDP. Tabular solves scale with the number of states times actions times
+  iterations, which limits exact maximum-entropy IRL to small or structured state spaces.
+- **Misspecified features.** If the true reward depends on something outside $\phivec$, IRL returns the best linear
+  proxy, and its optimal policy can differ from the expert's in states the demonstrations did not cover.
+- **Suboptimal experts.** Systematic biases, such as a demonstrator who cannot see part of the state, are read as
+  preferences. The recovered reward then encodes the bias.

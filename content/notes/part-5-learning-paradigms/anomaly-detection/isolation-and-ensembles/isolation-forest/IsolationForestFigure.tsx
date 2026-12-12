@@ -1,110 +1,163 @@
-import { useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
+import palette from '@design/palette.json'
+import { cartesian, heatmap, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  Figure,
-  formatNumber,
-  Handle,
-  int,
-  Plot,
-  Points,
-  Raster,
-  Readout,
-  Segments,
-  slider,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
-import { avgPathLength, buildForest, isolationScore, type Box, type Pt } from './iforest'
-import { linspace, toFlat } from 'aifn-compute/foundation/tensor'
-import { normal, stream, uniform } from 'aifn-compute/foundation/random'
+  DraggablePoints,
+  FigureFrame,
+  inBox,
+  NumberField,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { linspace, toFlat } from 'omai-engine/tensor'
+import {
+  avgPathLength,
+  clusteredData,
+  cutPolyline,
+  fitForest,
+  probeScore,
+  scoreGrid,
+  treeCuts,
+  type Pt,
+} from './iforest'
 
-const REGION: Box = { x0: -3, x1: 8, y0: -3, y1: 7 }
+const REGION = { x0: -3, x1: 8, y0: -3, y1: 7 }
+const REGION_POLYGON: Pt[] = [
+  [REGION.x0, REGION.y0],
+  [REGION.x1, REGION.y0],
+  [REGION.x1, REGION.y1],
+  [REGION.x0, REGION.y1],
+]
 const X_RANGE: [number, number] = [REGION.x0, REGION.x1]
 const Y_RANGE: [number, number] = [REGION.y0, REGION.y1]
 const GX = toFlat(linspace(REGION.x0, REGION.x1, 40))
 const GY = toFlat(linspace(REGION.y0, REGION.y1, 36))
+const STEP = 0.05
+const snap = (v: number, lo: number, hi: number) =>
+  Number((Math.round(Math.min(hi, Math.max(lo, v)) / STEP) * STEP).toFixed(2))
 
 /** Two Gaussian clusters of different spread and a dozen points scattered uniformly over the plane. */
-const POINTS: Pt[] = (() => {
-  const g = stream(11)
-  const pts: Pt[] = []
-  for (let i = 0; i < 150; i++) pts.push([0.6 * normal(g), 0.6 * normal(g)])
-  for (let i = 0; i < 130; i++) pts.push([4 + normal(g), 3 + normal(g)])
-  for (let i = 0; i < 12; i++) pts.push([-3 + 11 * uniform(g), -3 + 10 * uniform(g)])
-  return pts
-})()
-
-const OVERLAY = [{ name: 'data', x: POINTS.map((p) => p[0]), y: POINTS.map((p) => p[1]) }] as const
+const POINTS: Pt[] = clusteredData()
+const DATA_X = POINTS.map((p) => p[0])
+const DATA_Y = POINTS.map((p) => p[1])
 
 export function IsolationForestFigure() {
-  const state = useFigureState({
-    nTrees: int(100, { min: 1, max: 200, step: 1, label: 'trees t', format: (v) => String(v) }),
-    psi: int(256, { min: 4, max: 256, step: 4, label: 'subsample size ψ', format: (v) => String(v) }),
-    seed: int(1, { min: 1, max: 30, step: 1, label: 'seed', format: (v) => String(v) }),
-    px: slider(REGION.x0, REGION.x1, 2.5, { step: 0.05, onChart: true }),
-    py: slider(REGION.y0, REGION.y1, -1.5, { step: 0.05, onChart: true }),
-  })
+  const t = useTokens()
+  const { values, set } = useParams({ nTrees: 100, psi: 256, seed: 1, px: 2.5, py: -1.5 })
 
   const forest = useMemo(
-    () => buildForest(POINTS, state.nTrees, state.psi, state.seed, REGION),
-    [state.nTrees, state.psi, state.seed],
+    () => fitForest(POINTS, { nTrees: values.nTrees, psi: values.psi, seed: values.seed, extended: false }),
+    [values.nTrees, values.psi, values.seed],
   )
-  const z = useMemo(() => GY.map((y) => GX.map((x) => isolationScore(forest, [x, y]).score)), [forest])
-
-  const probe: Pt = [state.px, state.py]
-  const probeScore = isolationScore(forest, probe)
-
-  const treeSeries = useMemo(
+  // The score map is the slow layer: built once per forest, so dragging the probe does not repaint it.
+  const surface = useMemo(
     () =>
-      [
-        { name: 'all data', x: POINTS.map((p) => p[0]), y: POINTS.map((p) => p[1]), muted: true },
-        {
-          name: 'subsample of tree 1',
-          x: forest.firstSample.map((i) => POINTS[i][0]),
-          y: forest.firstSample.map((i) => POINTS[i][1]),
-          slot: 0,
-        },
-      ] as const,
+      heatmap(scoreGrid(forest, GX, GY), {
+        x: GX,
+        y: GY,
+        ramp: palette.sequential,
+        range: [0.35, 0.8],
+        label: 'score s',
+      }),
     [forest],
   )
+  const firstCuts = useMemo(() => cutPolyline(treeCuts(forest.trees[0] ?? [], REGION_POLYGON)), [forest])
 
-  const xAxis = useAxis({ label: 'x₁' })
-  const yAxis = useAxis({ label: 'x₂' })
-  const xAxis2 = useAxis({ label: 'x₁', range: X_RANGE })
-  const yAxis2 = useAxis({ label: 'x₂', range: Y_RANGE })
+  const probe: Pt = [values.px, values.py]
+  const probed = probeScore(forest, probe)
+
+  const buildScores = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          surface,
+          points([{ name: 'data', x: DATA_X, y: DATA_Y, colour: t.tab0, size: 4 }]),
+          points([{ x: [values.px], y: [values.py], symbol: 'none', labels: ['probe'], labelOffset: [8, -10] }]),
+        ],
+        { figure: fig, x: { label: 'x₁', limits: X_RANGE }, y: { label: 'x₂', limits: Y_RANGE } },
+      ),
+    [surface, values.px, values.py, t],
+  )
+  const buildTree = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          points([{ name: 'data', x: DATA_X, y: DATA_Y, colour: t.tab0, size: 4 }]),
+          lines([{ x: firstCuts.x, y: firstCuts.y, colour: t.fg, width: 1 }]),
+        ],
+        { figure: fig, x: { label: 'x₁', limits: X_RANGE }, y: { label: 'x₂', limits: Y_RANGE } },
+      ),
+    [firstCuts, t],
+  )
+
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Isolation forest scores"
-      state={state}
-      caption="Left: the anomaly score s(x) = 2^(−E[h(x)]/c(ψ)) of a new point at each place; darker is more anomalous. Right: the cuts of the first tree, grown on its subsample of ψ points and stopped at depth ⌈log₂ ψ⌉. Points in sparse regions sit in large cells that few cuts reach. Drag the probe to read its mean path length. One tree gives a blocky, noisy score; averaging a hundred smooths it. Lowering ψ to 32 changes the map little."
-
-      readouts={
+      caption="Left: the anomaly score s(x) = 2^(−E[h(x)]/c(ψ)) of a new point at each place; darker is more anomalous. Right: the cuts of the first tree, grown on its own random subsample of ψ of the 292 points and stopped at depth ⌈log₂ ψ⌉. Points in sparse regions sit in large cells that few cuts reach. Drag the probe to read its mean path length. One tree gives a blocky, noisy score; averaging a hundred smooths it. Lowering ψ to 32 changes the map little."
+      controls={
         <>
-          <Readout label="probe mean path length E[h]" value={formatNumber(probeScore.meanPath)} />
-          <Readout label="c(ψ)" value={formatNumber(avgPathLength(forest.psi))} />
-          <Readout label="probe score s" value={formatNumber(probeScore.score)} />
+          <NumberField
+            label="trees t"
+            value={values.nTrees}
+            onChange={(v) => set({ nTrees: v })}
+            min={1}
+            max={200}
+            step={1}
+            integer
+            slider={false}
+          />
+          <NumberField
+            label="subsample size ψ"
+            value={values.psi}
+            onChange={(v) => set({ psi: v })}
+            min={4}
+            max={256}
+            step={4}
+            integer
+            slider={false}
+          />
+          <NumberField
+            label="seed"
+            value={values.seed}
+            onChange={(v) => set({ seed: v })}
+            min={1}
+            max={30}
+            step={1}
+            integer
+            slider={false}
+          />
         </>
       }
+      readouts={[
+        { label: 'probe mean path length E[h]', value: formatNumber(probed.meanPath) },
+        { label: 'c(ψ)', value: formatNumber(avgPathLength(forest.psi)) },
+        { label: 'probe score s', value: formatNumber(probed.score) },
+      ]}
     >
       <div className="grid gap-4 md:grid-cols-2">
-        <Plot x={xAxis} y={yAxis} height={360}>
-          <Raster x={GX} y={GY} z={z} range={[0.35, 0.8]} valueLabel={'score s'} />
-          <Points {...OVERLAY[0]} live />
-          <Handle
-            kind="point"
-            at={probe}
-            label="probe"
-            onDrag={([a, b]) => {
-              state.set('px', a)
-              state.set('py', b)
-            }}
-          />
-        </Plot>
-        <Plot x={xAxis2} y={yAxis2} height={360}>
-          <Points {...treeSeries[0]} />
-          <Points {...treeSeries[1]} />
-          <Segments segments={forest.firstCuts} />
-        </Plot>
+        <ResponsiveChart
+          aspect={1}
+          build={buildScores}
+          overlay={
+            <DraggablePoints
+              points={[probe]}
+              constrain={inBox(X_RANGE, Y_RANGE)}
+              onChange={(pts) => {
+                const p = pts[0]
+                if (p) set({ px: snap(p[0], REGION.x0, REGION.x1), py: snap(p[1], REGION.y0, REGION.y1) })
+              }}
+              colour={t.fg}
+              labels={['probe']}
+            />
+          }
+        />
+        <ResponsiveChart aspect={1} build={buildTree} />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

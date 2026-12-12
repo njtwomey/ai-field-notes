@@ -1,16 +1,8 @@
-import { useMemo } from 'react'
-import {
-  Figure,
-  float,
-  formatNumber,
-  Plot,
-  Readout,
-  seriesLayers,
-  type SeriesSpec,
-  slider,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, type Curve, lines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
 
 type Vec = [number, number]
 type Mat = [[number, number], [number, number]]
@@ -46,11 +38,8 @@ const trace = (m: Mat) => {
 
 /** AB and BA applied to the same shape, for a rotation A and a stretch-and-shear B. */
 export function Composition() {
-  const state = useFigureState({
-    angle: slider(-180, 180, 60, { step: 5, label: 'rotation angle of A (degrees)' }),
-    stretch: float(1.5, { min: 0.25, max: 2, step: 0.05, label: 'stretch of B' }),
-    shear: float(0.5, { min: -1, max: 1, step: 0.05, label: 'shear of B' }),
-  })
+  const tk = useTokens()
+  const { values: state, set } = useParams({ angle: 60, stretch: 1.5, shear: 0.5 })
 
   const r = useMemo(() => {
     const t = (state.angle * Math.PI) / 180
@@ -64,46 +53,78 @@ export function Composition() {
     ]
     const AB = mul(A, B)
     const BA = mul(B, A)
-    const series: SeriesSpec[] = [
+    const curves: Curve[] = [
       {
         name: 'shape',
-        type: 'line',
         ...trace([
           [1, 0],
           [0, 1],
         ]),
-        slot: 0,
-        dashed: true,
+        colour: tk.tab0,
+        dash: 'dashed',
       },
-      { name: 'A B (B first, then A)', type: 'line', ...trace(AB), slot: 1 },
-      { name: 'B A (A first, then B)', type: 'line', ...trace(BA), slot: 2 },
+      { name: 'A B (B first, then A)', ...trace(AB), colour: tk.tab1 },
+      { name: 'B A (A first, then B)', ...trace(BA), colour: tk.tab2 },
     ]
     const gap = Math.max(...AB.flat().map((v, i) => Math.abs(v - BA.flat()[i])))
-    return { A, B, AB, BA, gap, series }
-  }, [state.angle, state.stretch, state.shear])
+    return { A, B, AB, BA, gap, curves }
+  }, [state.angle, state.stretch, state.shear, tk])
 
-  const xAxis = useAxis({ label: 'x₁', range: [-R, R] })
-  const yAxis = useAxis({ label: 'x₂', range: [-R, R], equal: xAxis })
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian([lines(r.curves)], {
+        figure: fig,
+        aspect: 'equal',
+        x: { label: 'x₁', limits: [-R, R] },
+        y: { label: 'x₂', limits: [-R, R] },
+      }),
+    [r],
+  )
+
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Order matters"
-      state={state}
-      caption="A rotates by the chosen angle. B stretches the first coordinate and shears. The dashed letter F is the input. A B applies B first and then A; B A applies them the other way round. The two images differ unless the angle is a multiple of 180° or B is the identity (stretch 1, shear 0), the only cases here in which the two maps commute."
-
-      readouts={
+      controls={
         <>
-          <Readout label="A B" value={show(r.AB)} />
-          <Readout label="B A" value={show(r.BA)} />
-          <Readout label="largest entry difference" value={f(r.gap)} />
+          <NumberField
+            label="rotation angle of A (degrees)"
+            value={state.angle}
+            onChange={(angle) => set({ angle })}
+            min={-180}
+            max={180}
+            step={5}
+          />
+          <NumberField
+            label="stretch of B"
+            value={state.stretch}
+            onChange={(stretch) => set({ stretch })}
+            min={0.25}
+            max={2}
+            step={0.05}
+          />
+          <NumberField
+            label="shear of B"
+            value={state.shear}
+            onChange={(shear) => set({ shear })}
+            min={-1}
+            max={1}
+            step={0.05}
+          />
         </>
       }
+      caption="A rotates by the chosen angle. B stretches the first coordinate and shears. The dashed letter F is the input. A B applies B first and then A; B A applies them the other way round. The two images differ unless the angle is a multiple of 180° or B is the identity (stretch 1, shear 0), the only cases here in which the two maps commute."
+      readouts={[
+        { label: 'A B', value: show(r.AB) },
+        { label: 'B A', value: show(r.BA) },
+        { label: 'largest entry difference', value: f(r.gap) },
+      ]}
     >
       {/* Equal-aspect charts take their height from their width; keep square plots a readable size. */}
       <div className="mx-auto w-full max-w-lg">
-        <Plot x={xAxis} y={yAxis}>
-          {seriesLayers(r.series)}
-        </Plot>
+        <ResponsiveChart square build={build} />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

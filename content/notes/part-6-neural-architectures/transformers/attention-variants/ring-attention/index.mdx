@@ -1,28 +1,161 @@
 ---
 title: 'Ring attention'
 kind: technique
-summary: 'Ring attention shards a long sequence over $P$ devices. Each device keeps its query block and passes key and value blocks around a ring, merging partial results with the online-softmax statistics of flash attention, so exact attention fits a context $P$ times longer.'
-tags: [transformer, attention, long-context, distributed-training]
-aliases: ['context parallelism']
+summary: 'Ring attention shards a long sequence over $P$ devices. Each device keeps its query block and passes key and value blocks around a ring, merging partial results with the online-softmax statistics of FlashAttention, so exact attention fits a context $P$ times longer.'
+tags: [transformer, attention, long-context, distributed-training, worked-example]
+aliases: ['context parallelism', 'RingAttention', 'striped attention', 'ring self-attention']
 requires: [flash-attention, long-context-methods]
-related: [model-parallelism, key-value-cache]
-references: []
-status: stub
-updated: 2026-10-17
+related: [model-parallelism, key-value-cache, data-parallelism, sliding-window-and-sparse-attention]
+references: [liu2024ring, li2021sequence, brandon2023, grattafiori2024, jacobs2023ulysses, dao2022]
+status: draft
+updated: 2026-12-05
 ---
 
+import { RingSteps } from './RingSteps'
+
 <Definition>
-To be written.
+Ring attention computes exact self-attention over a sequence of $n$ tokens split into $P$ blocks of $c = n/P$ tokens,
+one block per device. Each device keeps the queries of its block for the whole computation. The keys and values travel:
+at each of $P$ steps, every device attends from its queries to the key–value block it currently holds, then passes that
+block to the next device on a ring and receives one from the previous device. Partial results are merged with the
+running maximum and normaliser of an online softmax, so after $P$ steps every query has attended to every key
+<Cite id="liu2024ring" />.
 </Definition>
 
 ## Problem
 
+<NoteLink to="flash-attention">FlashAttention</NoteLink> removes the $n \times n$ score matrix from memory, but the
+activations of every layer still hold $n$ rows of width $d$, and training stores them for the backward pass. Liu et al.
+estimate that a model of hidden size 1024 needs more than 1000 GB of activation memory for one sequence of 100 million
+tokens, against less than 100 GB of memory on one accelerator <Cite id="liu2024ring" />. Splitting the model across
+devices does not help, because the problem is the length of one sequence, not the
+size of the weights.
+
+Splitting the sequence across devices helps every part of a transformer layer except attention. The projections,
+normalisation and feed-forward network act on each token separately, so each device can process its own $c$ tokens.
+Attention mixes tokens: the queries on device $i$ need the keys and values of every other device. Gathering all keys and
+values on every device would bring back the memory that splitting saved. Ring attention moves them through the devices
+one block at a time instead.
+
 ## Mechanism
+
+**The merge rule.** For one query with scores $s_j$ against keys $j$ and values $\vvec_j$, keep three running
+quantities over the keys seen so far: the maximum score $m$, the normaliser $\ell = \sum_j e^{s_j - m}$ and the
+unnormalised output $\avec = \sum_j e^{s_j - m} \vvec_j$. A new block of keys with scores $s_j$ updates them as
+
+$$
+\begin{aligned}
+m' &= \max\paren{m, \max_j s_j}, \\
+\ell' &= e^{m - m'} \ell + \sum_j e^{s_j - m'}, \\
+\avec' &= e^{m - m'} \avec + \sum_j e^{s_j - m'} \vvec_j .
+\end{aligned}
+$$
+
+After all keys, the output is $\ovec = \avec / \ell$, exactly the softmax-weighted average of the values. The order in
+which blocks arrive does not matter, because each update rescales the old sums to the new maximum before adding the new
+terms. The derivation is in <NoteLink to="flash-attention">FlashAttention</NoteLink>, which applies the same rule to
+tiles in on-chip memory <Cite id="dao2022" />.
+
+**The ring.** Number the devices $0$ to $P - 1$ and give device $i$ tokens $ic$ to $(i + 1)c - 1$. Device $i$ holds the
+queries $\Qmat_i$ and, at the start, the keys and values $\Kmat_i, \Vmat_i$ of its own block. At each step $t$, from
+$t = 0$ to $t = P - 1$:
+
+1. device $i$ holds the key–value block of device $(i - t) \bmod P$;
+2. it computes the $c \times c$ scores of $\Qmat_i$ against those keys and applies the merge rule to every query row;
+3. at the same time it sends the block it holds to device $(i + 1) \bmod P$ and receives the next one from device
+   $(i - 1) \bmod P$.
+
+Every query block meets every key–value block exactly once, so the result is exact attention, identical to one device
+computing it alone up to floating-point rounding. The feed-forward network then runs on each block locally. The
+backward pass circulates the key–value blocks and their gradients around the ring in the same way
+<Cite id="liu2024ring" />.
+
+**Hiding the communication.** One step computes $4 d c^2$ <Gloss name="flop" plural /> for the scores and the weighted
+values, and sends a key block and a value block of $c d$ numbers each. Let a device do $F$ FLOP/s and send $W$ bytes/s
+to its neighbour. With 16-bit numbers the transfer takes $4cd / W$ seconds and the computation $4dc^2 / F$. The transfer
+hides behind the computation when
+
+$$
+\frac{4 d c^2}{F} \ge \frac{4 c d}{W} \iff c \ge \frac{F}{W},
+$$
+
+a block size of at least the device's FLOPs per byte of link bandwidth <Cite id="liu2024ring" />. The condition does not
+depend on $d$ or on $P$. Each device stores about six blocks: its queries, the key and value blocks it computes with,
+the two it is receiving, and its output block. Its memory therefore grows with $c$, not with $n$, and adding devices
+lengthens the context that fits by the same factor.
+
+<RingSteps />
 
 ## Worked example
 
+A sequence of 4 tokens runs on $P = 4$ devices, one token per device, with scalar queries, keys and values ($d = 1$) and
+no <NoteLink to="causal-masking">causal mask</NoteLink>. Every query is 1, the keys are $(1, 3, 2, 5)$ and the values
+$(10, 20, 30, 40)$, so with the scale $1/\sqrt{d} = 1$ the scores of every query are the keys. Follow device 0. It
+receives the key–value blocks of devices 0, 3, 2 and 1, in that order.
+
+| Step | Block held | Score $s$ | $m$ | $\ell$ | $a$ | $a / \ell$ |
+| ---- | ---------- | --------- | --- | ------ | --- | ---------- |
+| 0    | 0          | 1         | 1   | 1      | 10      | 10     |
+| 1    | 3          | 5         | 5   | 1.0183 | 40.183  | 39.46  |
+| 2    | 2          | 2         | 5   | 1.0681 | 41.677  | 39.02  |
+| 3    | 1          | 3         | 5   | 1.2034 | 44.383  | 36.88  |
+
+At step 1 the new score 5 exceeds the running maximum 1, so the old sums are rescaled by $e^{1 - 5} = 0.0183$:
+$\ell = 0.0183 \times 1 + e^{0} = 1.0183$ and $a = 0.0183 \times 10 + 40 = 40.183$. At steps 2 and 3 the maximum stays
+5, so the new terms are $e^{2 - 5} = 0.0498$ and $e^{3 - 5} = 0.1353$, weighted by their values. The final
+$a / \ell = 36.88$ equals $\operatorname{softmax}(1, 3, 2, 5) \cdot (10, 20, 30, 40)$, the result FlashAttention gives
+for the same row when it processes the keys in their original order.
+
+The other devices compute their own query in parallel with the same four blocks in a different order, and finish after
+the same four steps.
+
 ## Cost
+
+- **Memory per device:** about $6c$ rows of width $d$ per layer for attention, plus the local feed-forward
+  activations. A context of $n$ tokens needs $P \ge n / c$ devices, and the largest context grows linearly in $P$.
+- **Communication per layer:** each device sends $P - 1$ key–value blocks, $2(P - 1) c d = 2(n - c) d$ numbers, the same
+  volume as gathering all keys and values once, spread over $P$ steps and overlapped with computation.
+- **Minimum block size:** $c \ge F / W$. Liu et al. give about 1000 tokens for A100 <Gloss name="gpu" plural /> over
+  NVLink (312 TFLOP/s, 300 GB/s) and about 24,500 tokens over InfiniBand at 12.5 GB/s, so slow links need long blocks
+  before the communication hides <Cite id="liu2024ring" />.
 
 ## Trade-offs
 
+**Causal masking unbalances the ring.** Under a causal mask, query $i$ attends only to keys $j \le i$. With contiguous
+blocks, device 0 holds the first tokens and has work only at the step when it holds its own block; the last device has a
+full block of work at every step. The steps run in lockstep, so the ring runs at the pace of its busiest device and
+takes about twice the time that an even split of the work would. In the figure's 16 tokens on 4 devices, the busiest
+device computes 58 query–key pairs over the four steps while an even split would give each device 34, a slowdown of
+1.71. **Striped attention** assigns token $t$ to device $t \bmod P$ instead, so every device holds tokens from the whole
+sequence and the causal mask removes about half of every block's pairs on every device. In the same example the busiest
+device then computes 40 pairs, a slowdown of 1.18. Brandon et al. report up to 1.45 times the end-to-end throughput of
+ring attention for causal training at 256K tokens
+<Cite id="brandon2023" />. Llama 3 balances the load another way: the sequence is cut into $2P$ chunks and device $i$
+takes chunks $i$ and $2P - 1 - i$, one early and one late <Cite id="grattafiori2024" />.
+
+**Ring or all-gather.** Llama 3's context parallelism gathers all keys and values on every device and then computes
+attention for the local queries, instead of passing blocks round a ring <Cite id="grattafiori2024" />. With
+<NoteLink to="multi-query-and-grouped-query-attention">grouped-query attention</NoteLink> the keys and values are much
+smaller than the queries, so the gather is cheap, and arbitrary masks, such as those that keep packed documents apart,
+are simpler to apply when all keys are present.
+
+**Splitting heads instead.** DeepSpeed Ulysses keeps the sequence split for the token-wise layers but uses an all-to-all
+exchange before attention so that each device holds the whole sequence for a subset of the heads
+<Cite id="jacobs2023ulysses" />. The number of heads, not the sequence length, then limits how many devices can share
+the work.
+
+**Earlier ring designs.** Li et al.'s ring self-attention also passed keys and values round a ring, but its
+communication was not overlapped with computation <Cite id="li2021sequence" /> <Cite id="liu2024ring" />. Ring
+attention's blockwise computation makes the overlap possible.
+
 ## Pitfalls
+
+- **Blocks too small.** Below $c = F / W$, each step waits for its neighbour, and adding devices adds communication time
+  instead of hiding it.
+- **Masks and positions are global.** The causal mask and the rotary angles must use each token's position in the whole
+  sequence, not its index within the device's block. A striped layout makes this mistake easy to miss, because local
+  index and global position differ for every token.
+- **Load balance is per mask.** A layout balanced for a causal mask is not balanced for a sliding-window or
+  document mask; the work per step must be counted for the mask in use.
+- **Exactness is up to rounding.** The merge rule is exact in real arithmetic, but blocks merged in a different order
+  give results that differ in the last bits, so runs on different numbers of devices are not bitwise identical.

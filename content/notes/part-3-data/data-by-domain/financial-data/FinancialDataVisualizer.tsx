@@ -1,21 +1,18 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+
+type AnalysisType = 'bars' | 'survivorship'
+
+const ANALYSIS_TYPE_OPTIONS: { value: AnalysisType; label: string }[] = [
+  { value: 'bars', label: 'Sampling Bars: Time vs Dollar Bars (López de Prado 2018)' },
+  { value: 'survivorship', label: 'Survivorship Bias in Backtests (Survivors-only vs Point-in-Time universe)' },
+]
 
 export function FinancialDataVisualizer() {
-  const state = useFigureState({
-    analysisType: choice<'bars' | 'survivorship'>(
-      [
-        { value: 'bars', label: 'Sampling Bars: Time vs Dollar Bars (López de Prado 2018)' },
-        { value: 'survivorship', label: 'Survivorship Bias in Backtests (Survivors-only vs Point-in-Time universe)' },
-      ],
-      'bars',
-      { label: 'financial data regime' },
-    ),
-    sliderParam: slider(1, 10, 5, {
-      step: 1,
-      label: 'information threshold scale / historical backtest horizon (years)',
-    }),
-  })
+  const tokens = useTokens()
+  const { values, set } = useParams({ analysisType: 'bars' as AnalysisType, sliderParam: 5 })
 
   const results = useMemo(() => {
     // Generate trade-off curves across horizon or threshold t in [1, 10]
@@ -25,7 +22,7 @@ export function FinancialDataVisualizer() {
     for (let t = 1; t <= 10; t += 1) {
       xGrid.push(t)
       let val = 0
-      if (state.analysisType === 'bars') {
+      if (values.analysisType === 'bars') {
         // Return kurtosis (excess kurtosis / fat tails) drops from 12.0 down toward ~3.2 under dollar bars
         val = 12.0 * Math.exp(-0.25 * t) + 3.1
       } else {
@@ -36,14 +33,14 @@ export function FinancialDataVisualizer() {
       yGrid.push(val)
     }
 
-    const currentT = state.sliderParam
+    const currentT = values.sliderParam
     let readoutLabelA = ''
     let readoutValA = ''
     let readoutLabelB = ''
     let readoutValB = ''
     let statusText = ''
 
-    if (state.analysisType === 'bars') {
+    if (values.analysisType === 'bars') {
       const kurtosis = 12.0 * Math.exp(-0.25 * currentT) + 3.1
       readoutLabelA = 'return distribution kurtosis'
       readoutValA = `${kurtosis.toFixed(2)} (Gaussian = 3.0)`
@@ -70,58 +67,85 @@ export function FinancialDataVisualizer() {
       readoutValB,
       statusText,
     }
-  }, [state.analysisType, state.sliderParam])
+  }, [values.analysisType, values.sliderParam])
 
-  const axisX = useAxis({
-    label: state.analysisType === 'bars' ? 'information sampling threshold scale' : 'backtest time horizon (years)',
-    range: [1, 10],
-  })
-  const axisY = useAxis({
-    label:
-      state.analysisType === 'bars'
-        ? 'empirical return distribution kurtosis'
-        : 'cumulative backtest return overstatement (%)',
-    range: [0, state.analysisType === 'bars' ? 14 : 50],
-  })
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name: 'financial quantitative curve',
+              x: results.xGrid,
+              y: results.yGrid,
+              colour: values.analysisType === 'survivorship' ? tokens.tab1 : tokens.tab0,
+              width: 2.5,
+            },
+          ]),
+          points([
+            {
+              name: 'current quantitative configuration',
+              x: [results.currentX],
+              y: [results.currentY],
+              colour: values.analysisType === 'survivorship' ? tokens.tab1 : tokens.tab0,
+              size: 6,
+            },
+          ]),
+        ],
+        {
+          figure: fig,
+          title:
+            values.analysisType === 'bars'
+              ? 'Return kurtosis vs information bar sampling threshold'
+              : 'Cumulative return overstatement vs backtest horizon',
+          x: {
+            label:
+              values.analysisType === 'bars' ? 'information sampling threshold scale' : 'backtest time horizon (years)',
+            limits: [1, 10],
+          },
+          y: {
+            label:
+              values.analysisType === 'bars'
+                ? 'empirical return distribution kurtosis'
+                : 'cumulative backtest return overstatement (%)',
+            limits: [0, values.analysisType === 'bars' ? 14 : 50],
+          },
+        },
+      ),
+    [results, values, tokens],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Financial data: information-driven bars, return kurtosis, and survivorship bias"
-      state={state}
-      hoverReadout={false}
       caption="Evaluating quantitative financial data engineering principles (López de Prado 2018, Cont 2001). Traditional fixed-time bars (e.g. 5-minute bars) oversample quiet market periods and undersample volatile market openings, causing severe excess kurtosis and heteroskedasticity. Dollar bars sample fixed increments of transacted market value, recovering near-Gaussian returns. In backtesting, filtering on modern index constituents without point-in-time delisting history creates survivorship bias, artificially inflating annualized returns by 300-400 basis points."
-      readouts={
+      controls={
         <>
-          <Readout label={results.readoutLabelA} value={results.readoutValA} />
-          <Readout label={results.readoutLabelB} value={results.readoutValB} />
-          <Readout label="quantitative audit status" value={results.statusText} />
+          <Select
+            label="financial data regime"
+            value={values.analysisType}
+            onChange={(v) => set({ analysisType: v })}
+            options={ANALYSIS_TYPE_OPTIONS}
+          />
+          <NumberField
+            label="information threshold scale / historical backtest horizon (years)"
+            value={values.sliderParam}
+            onChange={(v) => set({ sliderParam: v })}
+            min={1}
+            max={10}
+            step={1}
+          />
         </>
       }
+      readouts={[
+        { label: results.readoutLabelA, value: results.readoutValA },
+        { label: results.readoutLabelB, value: results.readoutValB },
+        { label: 'quantitative audit status', value: results.statusText },
+      ]}
     >
-      <Plot
-        x={axisX}
-        y={axisY}
-        title={
-          state.analysisType === 'bars'
-            ? 'Return kurtosis vs information bar sampling threshold'
-            : 'Cumulative return overstatement vs backtest horizon'
-        }
-      >
-        <Curve
-          name="financial quantitative curve"
-          x={results.xGrid}
-          y={results.yGrid}
-          slot={state.analysisType === 'survivorship' ? 1 : 0}
-          width={2.5}
-        />
-        <Points
-          name="current quantitative configuration"
-          x={[results.currentX]}
-          y={[results.currentY]}
-          slot={state.analysisType === 'survivorship' ? 1 : 0}
-          size={6}
-        />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

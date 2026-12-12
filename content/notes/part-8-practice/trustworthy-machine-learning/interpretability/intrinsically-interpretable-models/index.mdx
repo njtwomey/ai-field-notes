@@ -6,17 +6,35 @@ tags: [interpretability, explainability, time-series, worked-example]
 aliases: [interpretable model, glass-box model, white-box model, MIL pooling for interpretability]
 requires: [logistic-regression]
 partOf: [interpretability]
-related: [lasso, generalised-additive-model, explainable-boosting-machines, decision-tree, interpreting-generalised-additive-models, shapelets, millet, multiple-instance-learning]
-references: [caruana2015, rudin2019, tibshirani1996, lou2013, nori2019, letham2015, angelino2017, early2024, ilse2018, zhou2016]
+related:
+  [
+    lasso,
+    generalised-additive-model,
+    explainable-boosting-machines,
+    decision-tree,
+    interpreting-generalised-additive-models,
+    decision-lists-and-rule-sets,
+    bayesian-rule-lists,
+    certifiably-optimal-rule-lists,
+    explanation-by-rules,
+    anchors,
+    shapelets,
+    millet,
+    multiple-instance-learning,
+  ]
+references: [caruana2015, rudin2019, tibshirani1996, lou2013, nori2019, wolberg1993breastcancer, early2024, ilse2018, zhou2016]
 status: draft
-updated: 2026-10-17
+updated: 2026-12-11
 ---
 
+import { GlassBoxAccuracy } from './GlassBoxAccuracy'
+
 <Definition>
-An **intrinsically interpretable model** is a model whose form is restricted so that a person can read from it how
-each prediction is made, without a second explanation model. Common forms are sparse linear models, generalised
-additive models, decision trees, rule lists and scoring systems. The restriction is on the model class; the fitted
-parameters or rules are the explanation, so the explanation is faithful by construction <Cite id="rudin2019" />.
+An **intrinsically interpretable model** is a model whose form is restricted so that a person can read from it how each
+prediction is made, without a second explanation model. Common forms are sparse <NoteLink to="linear-models">linear
+models</NoteLink>, generalised additive models, decision trees, rule lists and scoring systems. The restriction is on
+the model class; the fitted parameters or rules are the explanation, so the explanation is faithful by construction
+<Cite id="rudin2019" />.
 </Definition>
 
 ## Why constrain the model
@@ -50,17 +68,37 @@ few pairwise terms $f_{jk}(x_j, x_k)$, each shown as a heatmap <Cite id="lou2013
 
 ## Trees and rule lists
 
-A <NoteLink to="decision-tree">decision tree</NoteLink> explains a prediction by the path from the root to a leaf. A
-**rule list** is an ordered chain "if $r_1$ then $\hat y_1$, else if $r_2$ then $\hat y_2$, …, else $\hat y_0$", where
-each $r_k$ is a conjunction of conditions on the features and the first rule that holds decides the prediction (see
-<NoteLink to="decision-lists-and-rule-sets">decision lists and rule sets</NoteLink>). Greedy learners build such lists
-one rule at a time (<NoteLink to="sequential-covering">sequential covering</NoteLink>,
-<NoteLink to="ripper">RIPPER</NoteLink>). <NoteLink to="bayesian-rule-lists">Bayesian rule lists</NoteLink> sample
-short lists from a posterior and report a probability per rule. On stroke prediction for patients with atrial
-fibrillation, Letham et al. obtained a list as interpretable as the clinical CHADS2 score but more accurate
-<Cite id="letham2015" />. <NoteLink to="certifiably-optimal-rule-lists">Certifiably optimal rule lists</NoteLink>
-minimise training error plus a penalty $\lambda$ per rule by branch and bound, and prove that no list of the candidate
-rules does better <Cite id="angelino2017" />.
+A <NoteLink to="decision-tree">decision tree</NoteLink> explains a prediction by the path from the root to a leaf, and a
+rule list by the first of its ordered if-then rules that holds. The <NoteLink to="logic-and-rule-learning">logic and
+rule learning</NoteLink> chapter treats rule models in full: <NoteLink to="decision-lists-and-rule-sets">decision lists
+and rule sets</NoteLink> defines lists and sets and their greedy learners, <NoteLink to="bayesian-rule-lists">Bayesian
+rule lists</NoteLink> samples short lists from a posterior, and
+<NoteLink to="certifiably-optimal-rule-lists">certifiably optimal rule lists</NoteLink> finds the list that minimises
+training error plus a penalty per rule and proves that no list of the candidate rules does better. Rules also describe
+models that are not rules: <NoteLink to="explanation-by-rules">explanation by rules</NoteLink> fits rule surrogates to a
+black box, and <NoteLink to="anchors">anchors</NoteLink> finds a rule under which a black box keeps its prediction for
+one input. Such rules are post-hoc explanations and inherit their limits; a rule list fitted to the labels is the model
+itself.
+
+## What the constraint costs
+
+Rudin's claim can be checked on a standard tabular task. The figure fits two families of glass-box models to the
+Wisconsin breast cancer data <Cite id="wolberg1993breastcancer" />: 569 breast masses, each described by 30 measurements
+of its cell nuclei and labelled malignant or benign. <NoteLink to="logistic-regression">Logistic regressions</NoteLink>
+with a lasso penalty trade accuracy for fewer nonzero coefficients, and CART trees trade it for fewer leaves. A
+<NoteLink to="random-forest">random forest</NoteLink> and <NoteLink to="gradient-boosting">gradient boosting</NoteLink>
+are the black boxes.
+
+<GlassBoxAccuracy />
+
+On the default split, the random forest and gradient boosting each classify 95.8% of the 189 test masses correctly. A
+logistic regression with two features, worst concave points and worst radius, reaches 94.2%. With seven features it
+reaches 96.8% to 97.9%, as accurate as either black box or more. A tree with three leaves, which splits on the same two
+features, reaches 94.7%, and larger trees do no better: 92.1% from ten leaves on. The seven-feature model is a sum of
+seven terms that can be checked by hand. Its largest coefficients, per standard deviation of the feature, are $-2.58$ on
+worst radius and $-1.33$ on worst concave points, so larger nuclei with more concave points on their contour lower the
+log-odds of a benign mass. One test mass is about half a point of accuracy, so differences of a point or two are within
+the noise of one split. Other seeds of the split give the same picture.
 
 ## Multiple instance pooling for time series
 
@@ -70,11 +108,12 @@ average the embeddings over time (<NoteLink to="pooling-and-strides">global aver
 classifier $\psi_{CLF}$: $\hat\Ymat_i = \psi_{CLF}\big(\frac1t\sum_{j} \zvec_i^j\big)$. The averaging discards which
 time points mattered.
 
-**MILLET** (multiple instance learning for locally explainable time-series classification) treats each series as a bag
-in the sense of <NoteLink to="multiple-instance-learning">multiple instance learning</NoteLink>, with the time points as
-its instances, and replaces the averaging by a pooling that produces a prediction for each time point
-<Cite id="early2024" />. The weakly supervised side of the method is in <NoteLink to="millet">MILLET</NoteLink>. With an
-attention head $a_i^j = \psi_{ATTN}(\zvec_i^j) \in [0, 1]$, the four poolings are:
+**MILLET** (multiple instance learning for locally explainable <NoteLink to="time-series-classification">time-series
+classification</NoteLink>) treats each series as a bag in the sense of
+<NoteLink to="multiple-instance-learning">multiple instance learning</NoteLink>, with the time points as its instances,
+and replaces the averaging by a pooling that produces a prediction for each time point <Cite id="early2024" />. The
+weakly supervised side of the method is in <NoteLink to="millet">MILLET</NoteLink>. With an attention head
+$a_i^j = \psi_{ATTN}(\zvec_i^j) \in [0, 1]$, the four poolings are:
 
 | pooling | time-point output | series prediction $\hat\Ymat_i$ |
 | --- | --- | --- |
@@ -95,9 +134,9 @@ matter.
 The additivity is over time points, not over raw inputs: each embedding $\zvec_i^j$ depends on a window of the series
 through the convolutions, so a time point's score describes that window. The constraint does not cost accuracy here:
 replacing global average pooling by Conjunctive pooling kept or slightly raised accuracy on standard time-series
-benchmarks <Cite id="early2024" />. By comparison, class activation mapping <Cite id="zhou2016" /> also reads
-time-point scores from one forward pass, but post hoc, from the weights of a model trained with global average
-pooling.
+benchmarks <Cite id="early2024" />. By comparison, <NoteLink to="class-activation-mapping">class activation
+mapping</NoteLink> <Cite id="zhou2016" /> also reads time-point scores from one forward pass, but post hoc, from the
+weights of a model trained with global average pooling.
 
 **Worked example.** A series of $t = 4$ time points has attention $\avec = (0.1, 0.9, 0.8, 0.1)$ and time-point scores
 for class $c$ of $(-0.5, 2.0, 1.5, 0.2)$. Conjunctive pooling gives contributions

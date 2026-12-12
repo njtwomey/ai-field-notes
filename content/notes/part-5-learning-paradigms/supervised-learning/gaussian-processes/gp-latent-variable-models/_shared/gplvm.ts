@@ -1,11 +1,16 @@
 /**
  * A small Gaussian process latent variable model for the figures in this category: squared exponential kernel,
- * a standard normal prior on the latent points, optional back constraints, and Adam on the log posterior. Matrices
- * are at most a few dozen rows, so dense loops are enough; the data may have thousands of columns, which enter only
- * through YYᵀ and the predictive mean.
+ * a standard normal prior on the latent points, optional back constraints, and omai-engine's `adam` on the log
+ * posterior, with its gradient written out by hand. The PCA start is the engine's `pca`; the Cholesky factor,
+ * inverse and products are engine calls. The data may have thousands of columns, which enter only through YYᵀ and the
+ * predictive mean.
  */
 import { cholesky, cholSolve, logDet, type Matrix } from '../../_shared/gp'
-import { normal, stream } from 'aifn-compute/foundation/random'
+import { pca } from 'omai-engine/decomposition'
+import { choInverse } from 'omai-engine/numerics/linalg'
+import { adam, applyUpdates } from 'omai-engine/optim'
+import { Generator, keyFromPath } from 'omai-engine/random'
+import { fromStorage, item, matmul, toArray, toFlat, type Value } from 'omai-engine/tensor'
 
 export type Point = [number, number]
 
@@ -54,71 +59,10 @@ export function outer(Y: Matrix): Matrix {
   return out
 }
 
-/** A⁻¹ from the Cholesky factor of A. */
-function inverse(l: Matrix): Matrix {
-  const n = l.length
-  const cols = Array.from({ length: n }, (_, j) =>
-    cholSolve(
-      l,
-      Array.from({ length: n }, (_, i) => (i === j ? 1 : 0)),
-    ),
-  )
-  return cols[0].map((_, i) => cols.map((c) => c[i]))
-}
+/** A⁻¹ from the Cholesky factor of A (engine `choInverse`). */
+const inverse = (l: Matrix): Matrix => toArray(choInverse(l)) as Matrix
 
-function matMul(a: Matrix, b: Matrix): Matrix {
-  const m = b[0].length
-  return a.map((row) => {
-    const out = new Array<number>(m).fill(0)
-    for (let k = 0; k < row.length; k++) {
-      const v = row[k]
-      const bk = b[k]
-      for (let j = 0; j < m; j++) out[j] += v * bk[j]
-    }
-    return out
-  })
-}
-
-/** Eigenvalues (descending) and eigenvectors (columns) of a symmetric matrix, by cyclic Jacobi rotations. */
-export function eigSymmetric(a: Matrix): { values: number[]; vectors: Matrix } {
-  const n = a.length
-  const m = a.map((r) => [...r])
-  const v: Matrix = Array.from({ length: n }, (_, i) => Array.from({ length: n }, (_, j) => (i === j ? 1 : 0)))
-  for (let sweep = 0; sweep < 60; sweep++) {
-    let off = 0
-    for (let p = 0; p < n; p++) for (let q = p + 1; q < n; q++) off += m[p][q] ** 2
-    if (off < 1e-20) break
-    for (let p = 0; p < n; p++) {
-      for (let q = p + 1; q < n; q++) {
-        if (Math.abs(m[p][q]) < 1e-300) continue
-        const theta = (m[q][q] - m[p][p]) / (2 * m[p][q])
-        const t = Math.sign(theta || 1) / (Math.abs(theta) + Math.sqrt(theta * theta + 1))
-        const c = 1 / Math.sqrt(t * t + 1)
-        const s = t * c
-        for (let k = 0; k < n; k++) {
-          const mkp = m[k][p]
-          const mkq = m[k][q]
-          m[k][p] = c * mkp - s * mkq
-          m[k][q] = s * mkp + c * mkq
-        }
-        for (let k = 0; k < n; k++) {
-          const mpk = m[p][k]
-          const mqk = m[q][k]
-          m[p][k] = c * mpk - s * mqk
-          m[q][k] = s * mpk + c * mqk
-        }
-        for (let k = 0; k < n; k++) {
-          const vkp = v[k][p]
-          const vkq = v[k][q]
-          v[k][p] = c * vkp - s * vkq
-          v[k][q] = s * vkp + c * vkq
-        }
-      }
-    }
-  }
-  const order = m.map((r, i) => [r[i], i] as const).sort((x, y) => y[0] - x[0])
-  return { values: order.map(([val]) => val), vectors: v.map((row) => order.map(([, i]) => row[i])) }
-}
+const matMul = (a: Matrix, b: Matrix): Matrix => toArray(matmul(a, b)) as Matrix
 
 /** Centres the columns of Y. */
 export function centre(Y: Matrix): { Y: Matrix; mean: number[] } {
@@ -126,17 +70,17 @@ export function centre(Y: Matrix): { Y: Matrix; mean: number[] } {
   return { Y: Y.map((r) => r.map((v, j) => v - mean[j])), mean }
 }
 
-/** The first two principal component scores of centred Y, scaled so that the first has unit standard deviation. */
+/** The first two principal component scores of Y (engine `pca`), scaled so that the first has unit standard deviation. */
 export function pcaScores(Y: Matrix): Point[] {
-  const { values, vectors } = eigSymmetric(outer(Y))
-  const scores = vectors.map((r): Point => [r[0] * Math.sqrt(values[0]), r[1] * Math.sqrt(Math.max(values[1], 0))])
+  const model = pca.with({ nComponents: 2 }).fit({ x: Y })
+  const scores = (toArray(model.transform(Y)) as number[][]).map((r): Point => [r[0], r[1]])
   const sd = Math.sqrt(scores.reduce((s, p) => s + p[0] * p[0], 0) / scores.length)
   return scores.map(([a, b]) => [a / sd, b / sd])
 }
 
 export function randomLatent(n: number, seed: number, scale = 0.3): Point[] {
-  const g = stream(seed)
-  return Array.from({ length: n }, (): Point => [scale * normal(g), scale * normal(g)])
+  const g = new Generator(keyFromPath(0, seed))
+  return Array.from({ length: n }, (): Point => [scale * item(g.normal([])), scale * item(g.normal([]))])
 }
 
 /** Log posterior and its gradients in X and in the log hyperparameters. */
@@ -221,9 +165,10 @@ export function gplvmFitter(Y: Matrix, X0: Point[], opts: FitterOptions = {}): G
       ? Kbc.map((r): Point => [r.reduce((s, v, m) => s + v * P[m][0], 0), r.reduce((s, v, m) => s + v * P[m][1], 0)])
       : P
   let h = [0, 0, Math.log(0.1)]
-  const size = 2 * n + 3
-  const m1 = new Array<number>(size).fill(0)
-  const m2 = new Array<number>(size).fill(0)
+  // All parameters in one vector: the free points P (row by row), then ln ℓ, ln σ_f and ln σ_n.
+  const optimiser = adam({ learningRate, b1: 0.9, b2: 0.999, eps: 1e-8 })
+  const pack = () => fromStorage(Float64Array.from([...P.flat(), ...h]), [2 * n + 3], 'float64')
+  let state = optimiser.init(pack())
   let t = 0
   const evaluate = () => {
     const X = latent()
@@ -236,18 +181,18 @@ export function gplvmFitter(Y: Matrix, X0: Point[], opts: FitterOptions = {}): G
           r.reduce((s, v, m) => s + v * o.gX[m][1], 0),
         ])
       : o.gX
-    const grad = [...gP.flat(), o.gEll, o.gSf, o.gSn]
-    const params = [...P.flat(), ...h]
-    const step = t + 1
-    for (let k = 0; k < size; k++) {
-      m1[k] = 0.9 * m1[k] + 0.1 * grad[k]
-      m2[k] = 0.999 * m2[k] + 0.001 * grad[k] * grad[k]
-      const mh = m1[k] / (1 - 0.9 ** step)
-      const vh = m2[k] / (1 - 0.999 ** step)
-      params[k] += (learningRate * mh) / (Math.sqrt(vh) + 1e-8)
-    }
+    // Adam minimises, so it is handed the gradient of the negative log posterior.
+    const grad = fromStorage(
+      Float64Array.from([...gP.flat(), o.gEll, o.gSf, o.gSn], (g) => -g),
+      [2 * n + 3],
+      'float64',
+    )
+    const packed = pack()
+    const step = optimiser.update(grad, state, packed)
+    state = step.state
+    const params = toFlat(applyUpdates(packed, step.updates) as Value)
     P = Array.from({ length: n }, (_, i): Point => [params[2 * i], params[2 * i + 1]])
-    h = params.slice(2 * n)
+    h = Array.from(params.slice(2 * n))
     t++
   }
   let current = evaluate()

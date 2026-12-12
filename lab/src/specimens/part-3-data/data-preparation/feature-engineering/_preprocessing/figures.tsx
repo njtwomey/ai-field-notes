@@ -1,161 +1,234 @@
-import { useMemo } from 'react'
-import { boxCox, powerTransform, splineFeatures, yeoJohnson } from 'aifn-methods/learning/preprocessing'
-import { normals, stream } from 'aifn-compute/foundation/random'
-import { fromData, linspace, toFlat, toRows } from 'aifn-compute/foundation/tensor'
-import { Dashboard, DashboardCell, DashboardRow, Figure } from 'aifn-render/layout'
-import { choice, row, slider, useFigureState } from 'aifn-render/state'
-import { Annotation, Curve, Histogram, Plot, Readout, useAxis } from 'aifn-render/viz'
-import { formatValue } from '@lab/views'
+/**
+ * Preprocessing specimens on omai-engine: power transforms with λ by maximum likelihood (`powerTransformer`, with the
+ * profile log-likelihood from `boxcoxLlf` / `yeojohnsonLlf`) and B-spline features (`splineFeatures`).
+ */
+import { useCallback, useMemo } from 'react'
+import { powerTransformer, splineFeatures } from 'omai-engine/learn/preprocessing'
+import { keyFromPath, normal } from 'omai-engine/random'
+import { boxcoxLlf, yeojohnsonLlf } from 'omai-engine/stats'
+import { linspace, toArray, toFlat } from 'omai-engine/tensor'
+import { cartesian, histogram, lines, points, type Curve } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import {
+  Choice,
+  ControlPanel,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { slot, useHeldRange } from '@lab/kit/plot/data'
+import { formatValue } from '@lab/views/format'
 
 const grid = (lo: number, hi: number, n: number) => toFlat(linspace(lo, hi, n))
 
-/** Population variance. */
-function variance(v: readonly number[]): number {
-  const m = v.reduce((a, b) => a + b, 0) / v.length
-  return v.reduce((a, b) => a + (b - m) ** 2, 0) / v.length
-}
-
 type Method = 'box-cox' | 'yeo-johnson'
+const METHODS: { value: Method; label: string }[] = [
+  { value: 'box-cox', label: 'box-cox' },
+  { value: 'yeo-johnson', label: 'yeo-johnson' },
+]
+
+/** 400 standard normal draws, fixed for the page. */
+const Z = toFlat(normal(keyFromPath(0, 'lab/preprocessing/power'), [400]))
 
 export function PowerTransformSpecimen() {
-  const state = useFigureState({
-    data: row('1 · data', {
-      sigma: slider(0.05, 1.5, 0.8, { label: 'log-normal σ (skew)' }),
-      shift: slider(-3, 3, 0, { label: 'shift' }),
-    }),
-    transform: row('2 · transform', {
-      method: choice(['box-cox', 'yeo-johnson'] as Method[], 'box-cox', { label: 'method' }),
-    }),
-  })
-  const { sigma, shift } = state.data
-  const method = state.transform.method as Method
-  const x = useMemo(
-    () => toFlat(normals(stream('power'), [400])).map((z) => Math.exp(0.5 + sigma * z) + shift),
-    [sigma, shift],
-  )
+  const t = useTokens()
+  const { values, set } = useParams({ sigma: 0.8, shift: 0, method: 'box-cox' as Method })
+  const { sigma, shift, method } = values
+  const x = useMemo(() => Z.map((z) => Math.exp(0.5 + sigma * z) + shift), [sigma, shift])
   const usable = method === 'yeo-johnson' || Math.min(...x) > 0
   const fitted = useMemo(
-    () => (usable ? powerTransform({ method }).fit({ x: fromData(Float64Array.from(x), [x.length, 1]) }) : null),
+    () => (usable ? powerTransformer({ method }).fit({ x: x.map((v) => [v]) }) : null),
     [x, method, usable],
   )
   const lambdas = useMemo(() => grid(-1.5, 2, 141), [])
-  const profile = useMemo(() => {
-    if (!usable) return []
-    // The profile log-likelihood the fit maximises (up to a constant). TODO(aifn): aifn's λ searches keep this
-    // function private; the lab should evaluate it from aifn (component request in phase5c-3.md).
-    const jac =
-      method === 'box-cox'
-        ? x.reduce((a, v) => a + Math.log(v), 0)
-        : x.reduce((a, v) => a + Math.sign(v) * Math.log1p(Math.abs(v)), 0)
-    return lambdas.map((l) => {
-      const t = x.map((v) => (method === 'box-cox' ? boxCox(v, l) : yeoJohnson(v, l)))
-      return (l - 1) * jac - (x.length / 2) * Math.log(variance(t))
-    })
-  }, [x, method, usable, lambdas])
-  const z = useMemo(
-    () => (fitted ? toFlat(fitted.transform(fromData(Float64Array.from(x), [x.length, 1]))) : []),
-    [fitted, x],
+  // The profile log-likelihood the fit maximises (scipy's boxcox_llf / yeojohnson_llf).
+  const profile = useMemo(
+    () => (usable ? lambdas.map((l) => (method === 'box-cox' ? boxcoxLlf(l, x) : yeojohnsonLlf(l, x))) : []),
+    [x, method, usable, lambdas],
   )
-  const lambda = fitted?.lambdas[0] ?? NaN
+  const z = useMemo(() => (fitted ? toFlat(fitted.transform(x.map((v) => [v]))) : []), [fitted, x])
+  const lambda = fitted?.params.lambdas[0] ?? Number.NaN
+  const atLambda = usable ? (method === 'box-cox' ? boxcoxLlf(lambda, x) : yeojohnsonLlf(lambda, x)) : Number.NaN
   const best = profile.length ? Math.max(...profile) : 0
-  const xa = useAxis({ label: 'x' })
-  const da = useAxis({ label: 'density' })
-  const za = useAxis({ label: 'transformed, standardised', range: [-4, 4] })
-  const dz = useAxis({ label: 'density', range: [0, 0.6] })
-  const la = useAxis({ label: 'λ', range: [-1.5, 2] })
-  const ll = useAxis({ label: 'log-likelihood', range: [best - 50, best + 5] })
+  const buildX = useCallback(
+    (fig: Figure) =>
+      cartesian([histogram(x, { name: 'x', bins: 30, density: true, colour: slot(t, 0), opacity: 0.6 })], {
+        figure: fig,
+        legend: false,
+        x: { label: 'x' },
+        y: { label: 'density' },
+      }),
+    [x, t],
+  )
+  const buildZ = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        z.length
+          ? [histogram(z, { name: 'transformed', bins: 30, density: true, colour: slot(t, 1), opacity: 0.6 })]
+          : [],
+        {
+          figure: fig,
+          legend: false,
+          x: { label: 'transformed, standardised', limits: [-4, 4] },
+          y: { label: 'density', limits: [0, 0.6] },
+        },
+      ),
+    [z, t],
+  )
+  const buildProfile = useCallback(
+    (fig: Figure) => {
+      const lo = best - 50
+      const hi = best + 5
+      return cartesian(
+        [
+          lines([{ name: 'profile log-likelihood', x: lambdas, y: profile, colour: slot(t, 2) }]),
+          ...(usable
+            ? [
+                lines([{ name: 'maximum', x: [lambda, lambda], y: [lo, hi], colour: t.fg, dash: 'dashed', width: 1 }]),
+                points([
+                  { x: [lambda], y: [hi], symbol: 'none', labels: ['maximum'], labelOffset: [6, 8], colour: t.fg },
+                ]),
+              ]
+            : []),
+        ],
+        {
+          figure: fig,
+          legend: false,
+          x: { label: 'λ', limits: [-1.5, 2] },
+          y: { label: 'log-likelihood', limits: [lo, hi] },
+        },
+      )
+    },
+    [lambdas, profile, lambda, usable, best, t],
+  )
   return (
-    <Figure
-      purpose="A power transform with λ chosen by maximum likelihood makes skewed data look Gaussian: for log-normal data Box–Cox picks λ ≈ 0, the log."
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Power transforms with λ by maximum likelihood"
-      state={state}
-      defaultSize="L"
-      readouts={
-        <>
-          <Readout label="λ" value={formatValue(lambda)} />
-          <Readout label="Brent iterations" value={fitted?.searches[0].iterations ?? '–'} />
-          {!usable && <Readout label="Box–Cox" value="needs positive data: use Yeo–Johnson" />}
-        </>
+      purpose="A power transform with λ chosen by maximum likelihood makes skewed data look Gaussian: for log-normal data Box–Cox picks λ ≈ 0, the log."
+      controls={
+        <div className="flex w-full flex-col gap-3">
+          <ControlPanel title="1 · data" columns={2}>
+            <NumberField
+              label="log-normal σ (skew)"
+              value={sigma}
+              onChange={(v) => set({ sigma: v })}
+              min={0.05}
+              max={1.5}
+              step={0.01}
+            />
+            <NumberField label="shift" value={shift} onChange={(v) => set({ shift: v })} min={-3} max={3} step={0.01} />
+          </ControlPanel>
+          <ControlPanel title="2 · transform">
+            <Choice label="method" value={method} options={METHODS} onChange={(m) => set({ method: m })} />
+          </ControlPanel>
+        </div>
       }
+      readouts={[
+        { label: 'λ', value: formatValue(lambda) },
+        { label: 'log-likelihood at λ', value: formatValue(atLambda) },
+        ...(usable ? [] : [{ label: 'Box–Cox', value: 'needs positive data: use Yeo–Johnson' }]),
+      ]}
       caption="Top: 400 draws of exp(0.5 + σZ) + shift before and after the transform (standardised). Bottom: the profile log-likelihood over λ, with the maximum found by Brent's method (the vertical line). A negative shift makes Box–Cox inapplicable; Yeo–Johnson still applies."
     >
-      <Dashboard>
-        <DashboardRow minHeight={220}>
-          <DashboardCell>
-            <Plot x={xa} y={da}>
-              <Histogram name="x" values={x} bins={30} slot={0} />
-            </Plot>
-          </DashboardCell>
-          <DashboardCell>
-            <Plot x={za} y={dz}>
-              {z.length > 0 && <Histogram name="transformed" values={z} bins={30} slot={1} />}
-            </Plot>
-          </DashboardCell>
-        </DashboardRow>
-        <DashboardRow ratio={0.8} minHeight={200}>
-          <DashboardCell>
-            <Plot x={la} y={ll}>
-              <Curve name="profile log-likelihood" x={lambdas} y={profile} slot={2} />
-              {usable && <Annotation x={lambda} text="maximum" />}
-            </Plot>
-          </DashboardCell>
-        </DashboardRow>
-      </Dashboard>
-    </Figure>
+      <div className="flex flex-col gap-2">
+        <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
+          <ResponsiveChart aspect={360 / 220} build={buildX} />
+          <ResponsiveChart aspect={360 / 220} build={buildZ} />
+        </div>
+        <ResponsiveChart aspect={720 / 220} narrowAspect={1.4} build={buildProfile} />
+      </div>
+    </FigureFrame>
   )
 }
 
 type Extrapolation = 'constant' | 'continue'
+const EXTRAPOLATIONS: { value: Extrapolation; label: string }[] = [
+  { value: 'constant', label: 'constant' },
+  { value: 'continue', label: 'continue' },
+]
+const XS = grid(-0.4, 1.4, 361)
 
 export function SplineBasisSpecimen() {
-  const state = useFigureState({
-    basis: row('1 · basis', {
-      knots: slider(2, 12, 5, { label: 'knots', step: 1 }),
-      degree: slider(0, 5, 3, { label: 'degree', step: 1 }),
-    }),
-    outside: row('2 · outside [0, 1]', {
-      extrapolation: choice(['constant', 'continue'] as Extrapolation[], 'constant', { label: 'extrapolation' }),
-    }),
-  })
-  const { knots, degree } = state.basis
-  const extrapolation = state.outside.extrapolation as Extrapolation
-  const xs = useMemo(() => grid(-0.4, 1.4, 361), [])
+  const t = useTokens()
+  const { values, set } = useParams({ knots: 5, degree: 3, extrapolation: 'constant' as Extrapolation })
+  const { knots, degree, extrapolation } = values
   const { columns, sum, model } = useMemo(() => {
-    const model = splineFeatures({ knots, degree, extrapolation }).fit({ x: fromData(Float64Array.of(0, 1), [2, 1]) })
-    const B = toRows(model.transform(fromData(Float64Array.from(xs), [xs.length, 1]))) as number[][]
+    const model = splineFeatures({ nKnots: knots, degree, extrapolation }).fit({ x: [[0], [1]] })
+    const B = toArray(model.transform(XS.map((v) => [v]))) as number[][]
     const k = B[0].length
     return {
       columns: Array.from({ length: k }, (_, j) => B.map((r) => r[j])),
       sum: B.map((r) => r.reduce((a, b) => a + b, 0)),
       model,
     }
-  }, [knots, degree, extrapolation, xs])
-  const xa = useAxis({ label: 'x', range: [-0.4, 1.4] })
-  const ya = useAxis({ label: 'B(x)', hold: 'union', key: extrapolation })
+  }, [knots, degree, extrapolation])
+  const fit = useMemo(() => {
+    const all = [...columns.flat(), ...sum]
+    return [Math.min(0, ...all), Math.max(1, ...all) * 1.05] as const
+  }, [columns, sum])
+  const yRange = useHeldRange(fit, extrapolation)
+  const build = useCallback(
+    (fig: Figure) => {
+      const curves: Curve[] = columns.map((c, j) => ({ name: `B${j}`, x: XS, y: c, colour: slot(t, j % 8) }))
+      curves.push({ name: 'Σ B', x: XS, y: sum, colour: t.fg, dash: 'dashed' })
+      return cartesian([lines(curves)], {
+        figure: fig,
+        legend: false,
+        x: { label: 'x', limits: [-0.4, 1.4] },
+        y: { label: 'B(x)', limits: yRange },
+      })
+    },
+    [columns, sum, yRange, t],
+  )
   return (
-    <Figure
-      purpose="B-spline features turn one column into knots + degree − 1 local bumps that sum to one on the training range, so a linear model on them fits a smooth curve."
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="B-spline features"
-      state={state}
-      readouts={
-        <>
-          <Readout label="features per column" value={model.perColumn} />
-          <Readout
-            label="knot vector"
-            value={toFlat(model.knots)
-              .map((v) => formatValue(v))
-              .join(', ')}
-          />
-        </>
+      purpose="B-spline features turn one column into knots + degree − 1 local bumps that sum to one on the training range, so a linear model on them fits a smooth curve."
+      controls={
+        <div className="flex w-full flex-col gap-3">
+          <ControlPanel title="1 · basis" columns={2}>
+            <NumberField
+              label="knots"
+              value={knots}
+              onChange={(v) => set({ knots: v })}
+              min={2}
+              max={12}
+              step={1}
+              integer
+            />
+            <NumberField
+              label="degree"
+              value={degree}
+              onChange={(v) => set({ degree: v })}
+              min={0}
+              max={5}
+              step={1}
+              integer
+            />
+          </ControlPanel>
+          <ControlPanel title="2 · outside [0, 1]">
+            <Choice
+              label="extrapolation"
+              value={extrapolation}
+              options={EXTRAPOLATIONS}
+              onChange={(e) => set({ extrapolation: e })}
+            />
+          </ControlPanel>
+        </div>
       }
+      readouts={[
+        { label: 'features per column', value: String(model.params.nSplines) },
+        { label: 'knot vector', value: (model.params.knots[0] ?? []).map((v) => formatValue(v)).join(', ') },
+      ]}
       caption="splineFeatures fitted on [0, 1]: each coloured curve is one feature Bⱼ(x); the dashed line is their sum. Outside the training range, 'constant' holds the boundary values and 'continue' extends the end polynomials."
     >
-      <Plot x={xa} y={ya} legend={false}>
-        {columns.map((c, j) => (
-          <Curve key={j} name={`B${j}`} x={xs} y={c} slot={j % 8} />
-        ))}
-        <Curve name="Σ B" x={xs} y={sum} emphasis dashed />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={720 / 280} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

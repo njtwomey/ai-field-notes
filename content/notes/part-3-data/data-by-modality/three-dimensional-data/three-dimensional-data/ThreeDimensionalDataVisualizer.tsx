@@ -1,37 +1,29 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+
+type Mode = 'voxel_scaling' | 'lidar_decay' | 'volume_rendering'
+
+const MODES: { value: Mode; label: string }[] = [
+  {
+    value: 'voxel_scaling',
+    label: '3D Representations: Dense Voxel R³ Memory Blowout vs Sparse Point Sets (Qi 2017)',
+  },
+  {
+    value: 'lidar_decay',
+    label: 'Point Clouds: Range Distance vs Surface Point Density Decay ~ 1/d² (PointNet)',
+  },
+  {
+    value: 'volume_rendering',
+    label: 'Implicit NeRF: Transmittance T(t) & Accumulated Opacity vs Depth t (Mildenhall 2020)',
+  },
+]
 
 export function ThreeDimensionalDataVisualizer() {
-  const state = useFigureState({
-    mode: choice<'voxel_scaling' | 'lidar_decay' | 'volume_rendering'>(
-      [
-        {
-          value: 'voxel_scaling',
-          label: '3D Representations: Dense Voxel R³ Memory Blowout vs Sparse Point Sets (Qi 2017)',
-        },
-        {
-          value: 'lidar_decay',
-          label: 'Point Clouds: Range Distance vs Surface Point Density Decay ~ 1/d² (PointNet)',
-        },
-        {
-          value: 'volume_rendering',
-          label: 'Implicit NeRF: Transmittance T(t) & Accumulated Opacity vs Depth t (Mildenhall 2020)',
-        },
-      ],
-      'voxel_scaling',
-      { label: '3d modality analysis' },
-    ),
-    param1: slider(16, 256, 64, {
-      step: 16,
-      label: 'voxel grid resolution R / beam divergence / scene density sigma',
-    }),
-    param2: slider(1, 10, 4, {
-      step: 1,
-      label: 'sparsity factor (% occupied) / sensor scan rate / ray sample count',
-    }),
-  })
+  const { values, set } = useParams({ mode: 'voxel_scaling' as Mode, param1: 64, param2: 4 })
 
-  const { mode, param1, param2 } = state
+  const { mode, param1, param2 } = values
 
   const results = useMemo(() => {
     if (mode === 'voxel_scaling') {
@@ -140,53 +132,86 @@ export function ThreeDimensionalDataVisualizer() {
     }
   }, [mode, param1, param2])
 
-  const axisX = useAxis({ label: results.axisXLabel, range: results.xRange })
-  const axisY = useAxis({ label: results.axisYLabel, range: results.yRange })
+  const t = useTokens()
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name:
+                mode === 'voxel_scaling'
+                  ? 'Dense 3D Voxel Grid Tensor Memory (MB)'
+                  : mode === 'lidar_decay'
+                    ? 'LiDAR Surface Point Density (pts/m²)'
+                    : 'Ray Transmittance T(t) (%)',
+              x: results.x,
+              y: results.y1,
+              colour: t.tab0,
+              width: 2.5,
+            },
+            {
+              name:
+                mode === 'voxel_scaling'
+                  ? 'Sparse Submanifold Hash Grid Memory (MB)'
+                  : mode === 'lidar_decay'
+                    ? 'LiDAR Point-to-Point Spacing (x5 cm)'
+                    : 'Accumulated Surface Opacity 1 - T(t) (%)',
+              x: results.x,
+              y: results.y2,
+              colour: t.tab1,
+              dash: 'dashed',
+              width: 2.0,
+            },
+          ]),
+          points([{ name: 'Evaluated Regimes', x: results.x, y: results.y1, colour: t.tab0, size: 7 }]),
+        ],
+        {
+          figure: fig,
+          title: 'Computational and Discretization Profile Across 3D Formats',
+          x: { label: results.axisXLabel, limits: results.xRange },
+          y: { label: results.axisYLabel, limits: results.yRange },
+        },
+      ),
+    [results, mode, t],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Three-Dimensional Data: Representations, Memory Footprint, and Geometric Symmetries"
-      state={state}
-      hoverReadout={false}
-      readouts={
+      controls={
         <>
-          <Readout label="Representation Mode" value={results.stat1} />
-          <Readout label="Primary Metric / Scale" value={results.stat2} />
-          <Readout label="Efficiency / Symmetry" value={results.stat3} />
-          <Readout label="Geometric Insight" value={results.insight} />
+          <Select label="3d modality analysis" value={mode} options={MODES} onChange={(v) => set({ mode: v })} />
+          <NumberField
+            label="voxel grid resolution R / beam divergence / scene density sigma"
+            value={param1}
+            onChange={(v) => set({ param1: v })}
+            min={16}
+            max={256}
+            step={16}
+            integer
+          />
+          <NumberField
+            label="sparsity factor (% occupied) / sensor scan rate / ray sample count"
+            value={param2}
+            onChange={(v) => set({ param2: v })}
+            min={1}
+            max={10}
+            step={1}
+            integer
+          />
         </>
       }
+      readouts={[
+        { label: 'Representation Mode', value: results.stat1 },
+        { label: 'Primary Metric / Scale', value: results.stat2 },
+        { label: 'Efficiency / Symmetry', value: results.stat3 },
+        { label: 'Geometric Insight', value: results.insight },
+      ]}
     >
-      <Plot x={axisX} y={axisY} title="Computational and Discretization Profile Across 3D Formats">
-        <Curve
-          name={
-            mode === 'voxel_scaling'
-              ? 'Dense 3D Voxel Grid Tensor Memory (MB)'
-              : mode === 'lidar_decay'
-                ? 'LiDAR Surface Point Density (pts/m²)'
-                : 'Ray Transmittance T(t) (%)'
-          }
-          x={results.x}
-          y={results.y1}
-          slot={0}
-          width={2.5}
-        />
-        <Curve
-          name={
-            mode === 'voxel_scaling'
-              ? 'Sparse Submanifold Hash Grid Memory (MB)'
-              : mode === 'lidar_decay'
-                ? 'LiDAR Point-to-Point Spacing (x5 cm)'
-                : 'Accumulated Surface Opacity 1 - T(t) (%)'
-          }
-          x={results.x}
-          y={results.y2}
-          slot={1}
-          dashed
-          width={2.0}
-        />
-        <Points name="Evaluated Regimes" x={results.x} y={results.y1} slot={0} size={7} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

@@ -3,28 +3,174 @@ title: 'Parametric density estimation'
 kind: concept
 summary: 'A parametric estimate fits a family $p_{\thetavec}$ by maximising the log-likelihood of the sample. In an exponential family the fitted model matches the sample means of the sufficient statistics. QQ plots and held-out likelihood check whether the family fits.'
 tags: [density-estimation, statistics, worked-example]
-aliases: ['maximum-likelihood density estimation', 'density estimation by maximum likelihood']
+aliases: ['maximum-likelihood density estimation', 'density estimation by maximum likelihood', 'distribution fitting']
 requires: [exponential-family, sufficient-statistic]
-related: [gaussian-mixture-model, kernel-density-estimation, normalising-flow]
-references: []
-status: stub
-updated: 2026-10-17
+related: [gaussian-mixture-model, kernel-density-estimation, normalising-flow, kullback-leibler-divergence, akaike-information-criterion, gamma-distribution, log-normal-distribution, kolmogorov-smirnov-test]
+references: [casella2002, wasserman2004, wilk1968]
+status: draft
+updated: 2026-12-11
 ---
 
+import { ParametricFits } from './ParametricFits'
+
 <Definition>
-To be written.
+A **parametric density estimate** chooses a family of densities $\set{p_{\thetavec} : \thetavec \in \Theta}$ indexed by
+a parameter vector $\thetavec \in \reals^q$, and fits it to a sample $x_1, \dots, x_n$ by maximum likelihood:
+
+$$
+\hat\thetavec = \argmax_{\thetavec \in \Theta} \ell(\thetavec), \qquad \ell(\thetavec) = \sum_{i=1}^n \log
+p_{\thetavec}(x_i) .
+$$
+
+The estimate of the density is $p_{\hat\thetavec}$ <Cite id="casella2002" />.
 </Definition>
 
 ## Intuition
 
+A nonparametric estimate such as a <NoteLink to="histogram-density-estimation">histogram</NoteLink> or a
+<NoteLink to="kernel-density-estimation">kernel density estimate</NoteLink> lets the data decide the shape, and pays for
+that freedom with a slow rate: its mean integrated squared error falls as $n^{-4/5}$ at best in one dimension. A
+parametric estimate fixes the shape up to a few numbers. If the family contains the true density, those few numbers
+are learned at the rate $n^{-1}$, and the whole curve, tails included, comes with them. If the family is wrong, the
+estimate converges to the wrong curve however large the sample.
+
+The choice of family is a modelling assumption that carries knowledge the sample does not. Waiting times are
+positive and skewed, so a <NoteLink to="gamma-distribution">gamma</NoteLink> or
+<NoteLink to="log-normal-distribution">log-normal</NoteLink> family suits them; counts suit a Poisson or negative
+binomial family; a sum of many small effects suits a normal family. The estimate then has a closed form or a short
+iteration, it can be evaluated and sampled at any point, and its parameters have meanings.
+
 ## Maximum likelihood
+
+Divide the log-likelihood by $n$. By the <Gloss name="lln">law of large numbers</Gloss>, for each fixed $\thetavec$,
+
+$$
+\frac1n\ell(\thetavec) \to \expect_f\LB\log p_{\thetavec}(X)\RB = -\entropy(f) - \KL(f \,\|\, p_{\thetavec}),
+$$
+
+where $f$ is the true density, $\entropy(f) = -\expect_f[\log f(X)]$ its entropy and $\KL$ the
+<NoteLink to="kullback-leibler-divergence" />. The entropy does not depend on $\thetavec$. Maximising the average
+log-likelihood therefore minimises the divergence from the truth to the model. Under regularity conditions,
+$\hat\thetavec$ converges to
+
+$$
+\thetavec^* = \argmin_{\thetavec \in \Theta} \KL(f \,\|\, p_{\thetavec}),
+$$
+
+the member of the family closest to $f$ in this divergence <Cite id="wasserman2004" />. When $f$ belongs to the family,
+$p_{\thetavec^*} = f$ and the estimate is consistent. When it does not, $p_{\thetavec^*}$ is the best approximation the
+family allows, and the gap $\KL(f \,\|\, p_{\thetavec^*})$ is a bias that no sample size removes.
+
+The divergence $\KL(f \,\|\, p)$ weights the log ratio by $f$. It is large wherever $f$ has mass and $p$ has little,
+so a maximum-likelihood fit spreads $p_{\thetavec}$ to cover all the data, including outliers, rather than fitting the
+bulk sharply.
 
 ## Exponential families
 
+In an <NoteLink to="exponential-family" /> with natural parameter $\etavec$, sufficient statistic $T(x)$, base measure
+$h(x)$ and log-partition function $A(\etavec)$,
+
+$$
+p_{\etavec}(x) = h(x)\exp\paren{\etavec\transpose T(x) - A(\etavec)} .
+$$
+
+The log-likelihood is $\ell(\etavec) = \etavec\transpose \sum_i T(x_i) - nA(\etavec) + \text{const}$. Its gradient is
+$\sum_i T(x_i) - n\nabla A(\etavec)$, and $\nabla A(\etavec) = \expect_{\etavec}[T(X)]$. Setting the gradient to zero
+gives the **moment-matching** equations
+
+$$
+\expect_{\hat\etavec}\LB T(X)\RB = \frac1n\sum_{i=1}^n T(x_i) .
+$$
+
+The fitted model reproduces the sample means of the <NoteLink to="sufficient-statistic">sufficient statistics</NoteLink>
+and nothing else of the sample matters. The Hessian of $\ell$ is $-n\nabla^2 A(\etavec) = -n\cov_{\etavec}[T(X)]$,
+which is negative definite, so the log-likelihood is concave in $\etavec$ and the solution is unique when it exists.
+
+| Family | $T(x)$ | Fitted by matching |
+| --- | --- | --- |
+| Normal $\Gauss(\mu, \sigma^2)$ | $(x, x^2)$ | the sample mean and mean square: $\hat\mu = \bar x$, $\hat\sigma^2 = \frac1n\sum(x_i - \bar x)^2$ |
+| Exponential, rate $\lambda$ | $x$ | the sample mean: $\hat\lambda = 1/\bar x$ |
+| Log-normal, $\log X \sim \Gauss(\mu, \sigma^2)$ | $(\log x, \log^2 x)$ | the mean and mean square of $\log x$ |
+| Gamma, shape $\alpha$, rate $\beta$ | $(x, \log x)$ | $\alpha/\beta = \bar x$ and $\psi(\alpha) - \log\beta = \overline{\log x}$ |
+
+The gamma equations have no closed form, because the digamma function $\psi = \Gamma'/\Gamma$ appears. Eliminating
+$\beta = \alpha/\bar x$ leaves one equation in $\alpha$, $\log\alpha - \psi(\alpha) = \log\bar x - \overline{\log x}$,
+which <NoteLink to="newtons-method">Newton's method</NoteLink> solves in a few steps.
+
+Families outside the exponential class, such as the Student $t$ with unknown degrees of freedom, the Weibull or a
+<NoteLink to="gaussian-mixture-model">Gaussian mixture</NoteLink>, have no moment-matching shortcut. Their
+log-likelihoods are maximised numerically, by Newton's method or by
+<Gloss name="em-algorithm">expectation–maximisation</Gloss>, and they can have several local maxima.
+
 ## Checking the fit
+
+A fitted model always exists, so the question is whether the family is right. Three checks are standard.
+
+- **Quantile–quantile plot.** Sort the sample, $x_{(1)} \le \dots \le x_{(n)}$, and plot $x_{(i)}$ against the fitted
+  quantile $F_{\hat\thetavec}^{-1}((i - \tfrac12)/n)$. Under a correct family the points lie near the diagonal
+  <Cite id="wilk1968" />. A curve that bends above the diagonal at the right end means the sample's right tail is
+  longer than the model's; a bend below means it is shorter. An S shape means the model's tails are both too light or
+  both too heavy.
+- **Held-out log-likelihood.** Fit on one sample and average $\log p_{\hat\thetavec}$ over a second sample from the same
+  source. The average estimates $-\entropy(f) - \KL(f \,\|\, p_{\hat\thetavec})$, so the larger average belongs to the
+  fit closer to the truth in divergence. The same score compares parametric and nonparametric estimates.
+- **<NoteLink to="information-criteria">Information criteria</NoteLink>.** Without held-out data, the
+  <NoteLink to="akaike-information-criterion" /> $\AIC = -2\ell(\hat\thetavec) + 2q$ penalises the in-sample
+  log-likelihood for its optimism, with $q$ the number of parameters. The smaller value wins.
+
+Goodness-of-fit tests such as the <NoteLink to="kolmogorov-smirnov-test" /> give a $p$-value. With parameters fitted to
+the same sample, the standard tables are wrong: the fitted model is closer to the sample than the true one, so the
+test rejects too rarely unless its null distribution is recomputed, for example by a parametric bootstrap.
 
 ## Worked example
 
+Five waiting times, $\set{0.5, 1.2, 1.9, 2.4, 4.0}$, are fitted by four families. The sample mean is $\bar x = 2.0$ and
+the mean of the logarithms is $\overline{\log x} = 0.479$.
+
+1. **Normal.** $\hat\mu = 2.0$. The squared deviations are $2.25, 0.64, 0.01, 0.16, 4.00$, with mean $1.412$, so
+   $\hat\sigma = 1.188$. The maximised log-likelihood is $-\tfrac n2(\log(2\pi\hat\sigma^2) + 1) = -2.5 \times
+   (2.183 + 1) = -7.957$.
+2. **Exponential.** $\hat\lambda = 1/\bar x = 0.5$. The log-likelihood is $n\log\hat\lambda - \hat\lambda\sum x_i = 5\log
+   0.5 - 0.5 \times 10 = -8.466$.
+3. **Log-normal.** The logarithms are $-0.693, 0.182, 0.642, 0.875, 1.386$, with mean $\hat\mu = 0.479$ and standard
+   deviation (divisor $n$) $\hat\sigma = 0.703$. The log-likelihood is $-7.723$.
+4. **Gamma.** The equation $\log\alpha - \psi(\alpha) = \log 2.0 - 0.479 = 0.214$ gives $\hat\alpha = 2.484$, and
+   $\hat\beta = \hat\alpha/\bar x = 1.242$. Check the moment matching: $\hat\alpha/\hat\beta = 2.0 = \bar x$, and
+   $\psi(2.484) - \log 1.242 = 0.479 = \overline{\log x}$. The log-likelihood is $-7.545$, the largest of the four.
+
+The AIC values are $19.91$ (normal, $q = 2$), $18.93$ (exponential, $q = 1$), $19.45$ (log-normal) and $19.09$
+(gamma). The exponential fit has the lowest likelihood but the lowest AIC: with five points, one parameter fewer is
+worth more than a gain of 0.9 in log-likelihood. The normal fit gives $\Phi(-2.0/1.188) = 0.046$ of its probability to
+negative waiting times, which cannot occur.
+
+The figure repeats the comparison on a sample from a gamma distribution with shape 2 and rate 1. At the default seed,
+with 100 points, the mean held-out log density is $-1.631$ nats for the gamma fit, $-1.668$ for the log-normal fit and
+$-1.854$ for the normal fit; the true density scores $-1.618$. With 20 points the AICs of the gamma and log-normal fits
+differ by 1.5, too little to choose between them; with 1000 points they differ by 121.
+
+<ParametricFits />
+
 ## Assumptions
 
+- **Independent draws from one distribution.** The likelihood is a product over points. Dependent or drifting data
+  make the fitted spread too small and the <NoteLink to="standard-error">standard errors</NoteLink> too optimistic.
+- **The family contains, or nearly contains, the truth.** Otherwise the fit converges to the closest member in
+  $\KL(f \,\|\, p)$, which can misplace the mode, the tails or both.
+- **Regularity.** The usual large-sample results (asymptotic normality, standard errors from the inverse
+  <Gloss name="fisher-information">Fisher information</Gloss>) need a support that does not depend on $\thetavec$ and a
+  true parameter inside $\Theta$. The uniform and Pareto families, whose support moves with a parameter, converge faster
+  than $n^{-1/2}$ in that parameter and have non-normal limits.
+
 ## Pitfalls
+
+- **Unbounded likelihoods.** In a Gaussian mixture, a component centred on one point with variance shrinking to zero
+  sends the likelihood to infinity. The maximiser does not exist; implementations floor the variances or use a prior.
+- **Heavy tails and outliers.** A normal fit chases outliers with its variance, because $\KL(f \,\|\, p)$ punishes any
+  point the model calls impossible. A Student $t$ family absorbs them in its tails instead.
+- **Support.** A normal fit to positive data puts mass below zero, and a log-normal or gamma fit to data with zeros
+  has a log-likelihood of $-\infty$. Match the family's support to the data's.
+- **Judging the fit in-sample.** The in-sample log-likelihood always prefers the family with more parameters. Compare
+  families on held-out data or by an information criterion.
+- **Many dimensions.** A full-covariance normal in $d$ dimensions has $d(d + 3)/2$ parameters, which exceeds $n$ once
+  $d$ is large; the sample covariance is then singular and the likelihood unbounded
+  (<NoteLink to="covariance-estimation" />).

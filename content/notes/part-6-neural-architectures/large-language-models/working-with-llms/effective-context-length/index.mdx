@@ -2,25 +2,147 @@
 title: 'Effective context length'
 kind: concept
 summary: 'A model uses well only part of its nominal context window. Facts placed mid-context are recalled less often than facts at either end (lost in the middle), and needle-in-a-haystack and multi-hop tests measure the effective length that remains.'
-tags: [large-language-models, long-context, evaluation]
-aliases: ['lost in the middle', 'needle in a haystack', 'long-context evaluation']
+tags: [large-language-models, long-context, evaluation, worked-example]
+aliases: ['lost in the middle', 'needle in a haystack', 'long-context evaluation', 'usable context length', 'needle-in-a-haystack test']
 requires: [long-context-methods, language-model-evaluation]
-related: [retrieval-pipelines-for-language-models, attention-sinks, long-range-and-recall-benchmarks]
-references: []
-status: stub
-updated: 2026-10-17
+related: [retrieval-pipelines-for-language-models, attention-sinks, long-range-and-recall-benchmarks, rotary-position-embedding, retrieval-augmented-generation, key-value-cache]
+references: [liu2024b, hsieh2024ruler, kamradt2023, modarressi2025]
+status: draft
+updated: 2026-12-05
 ---
 
+import { NeedleMap } from './NeedleMap'
+
 <Definition>
-To be written.
+The **nominal context length** of a <Gloss name="language-model">language model</Gloss> is the number of tokens it
+accepts as input. Its **effective context length** for a task is the longest input length at which its score on that
+task stays above a set standard. RULER sets the standard at the score of a reference model on short inputs and calls the
+longest length that still passes it the effective length <Cite id="hsieh2024ruler" />. The effective length is shorter
+than the nominal one for most models, and it depends on the task: finding one quoted sentence is easier than combining
+several facts.
 </Definition>
 
 ## Intuition
 
+<NoteLink to="long-context-methods" /> extend the number of tokens a model can process, by rescaling rotary positions
+and by spreading attention across devices. Accepting a token is not the same as using it. A model reads its context
+through attention, and the weights of one query sum to one over all earlier tokens. Every added token is one more
+competitor for that weight. Training text also contains few documents in which a fact on page one decides a question on
+page two hundred, so long-range use is rarely rewarded.
+
+The use that remains is uneven in position. Models attend strongly to the first tokens of the context (see
+<NoteLink to="attention-sinks" />) and to the most recent ones, which are what most next-token predictions depend on. A
+fact in the middle of a long context gets neither advantage. Measured accuracy against the position of the relevant text
+is therefore often U-shaped: high when the text is first or last, lowest in the middle.
+
 ## Details
+
+### Lost in the middle
+
+Liu et al. gave models a question and 20 retrieved documents, exactly one of which held the answer, and moved that
+document from the first position to the last <Cite id="liu2024b" />. GPT-3.5-Turbo answered 75.8% correctly with the
+answer in the first document, 53.8% with it in the tenth and 63.2% with it in the last. Without any documents it
+answered 56.1% from its weights alone, so with the answer in the middle the documents lowered its accuracy. A base model
+without instruction tuning (MPT-30B) showed the same U shape, and so did a synthetic task of retrieving the value of one
+key from a list of key-value pairs.
+
+### Needle in a haystack
+
+The needle-in-a-haystack test inserts one sentence, the needle, at a depth $d \in [0, 1]$ of a filler text of $L$ tokens
+and asks a question that the needle answers <Cite id="kamradt2023" />. Repeating it over a grid of $L$ and $d$ gives a
+map of recall. The test became the standard first check of a long-context model in 2023 and 2024.
+
+The literal test is easy. The question and the needle share their key words, so a single attention head that matches
+those words can find the needle, and the filler (essays unrelated to the needle) offers no distractors. Models that
+score almost perfectly on it can still fail harder long-context tasks <Cite id="hsieh2024ruler" />.
+
+### Harder tests
+
+RULER adds tasks with several needles, several keys with similar distractors, variable tracking across the context,
+aggregation of frequent words, and question answering over long documents <Cite id="hsieh2024ruler" />. It evaluated 17
+models that all claimed a context of at least 32K tokens; only about half kept a satisfactory score at 32K. With the
+threshold set at the 85.6% that Llama 2 7B scores at 4K tokens, the effective length of GPT-4 was 64K tokens against a
+nominal 128K, and that of Yi-34B was 32K against a nominal 200K.
+
+NoLiMa removes the literal overlap: the question and the needle share no key words, so finding the needle needs one step
+of inference, such as knowing which city a named landmark is in <Cite id="modarressi2025" />. Of 13 models that claimed
+at least 128K tokens, 11 fell below half of their short-context score at 32K. GPT-4o fell from 99.3% to 69.7%.
+
+### Measuring the effective length
+
+A measurement fixes a task, a set of lengths and a set of depths, averages the score over depths at each length, and
+reports the longest length that passes the threshold with every shorter length passing too. Four choices change the
+answer: the task (literal retrieval, inference, aggregation), the distractors, the threshold, and whether the depths are
+averaged or the worst depth is reported. A curve of score against length conveys more than the single number.
+
+<NeedleMap />
+
+The figure's reader is a toy with the two effects built in, not a transformer. It picks one passage of 250 tokens by a
+softmax over scores. The needle's passage scores its salience $s$ above the rest, and a passage at relative position
+$u \in [0, 1]$ gains a bonus
+
+$$
+b(u) = a_{\text{start}}\, e^{-u / w} + a_{\text{end}}\, e^{-(1 - u) / w},
+$$
+
+where $a_{\text{start}}$ and $a_{\text{end}}$ are the bonuses at the two ends in logits and $w$ is their width as a
+fraction of the context. Recall at length $L$ and depth $d$ is the probability of picking the needle's passage among the
+$n = L / 250$ passages:
+
+$$
+r(L, d) = \frac{e^{s + b(u_\star)}}{e^{s + b(u_\star)} + \sum_{i \ne \star} e^{b(u_i)}},
+$$
+
+where $\star$ indexes the needle's passage and $u_i$ is the centre of passage $i$. Doubling $L$ doubles the number of
+terms in the sum, and passages far from both ends lose the bonus.
+
+### What practitioners do about it
+
+- **Place what matters at the edges.** Instructions go at the start and are often repeated at the end; the most relevant
+  retrieved passages go first.
+- **Retrieve instead of stuffing.** A <NoteLink to="retrieval-pipelines-for-language-models">retrieval
+  pipeline</NoteLink> that passes a few relevant chunks keeps the evidence in a short context where position matters
+  less.
+- **Test at the length used.** A model's score on the task at the deployment length, with realistic distractors, is the
+  relevant number, not its nominal window.
 
 ## Worked example
 
+Take the figure's defaults: salience $s = 7$, end bonuses $a_{\text{start}} = 3$ and $a_{\text{end}} = 4$, width
+$w = 0.1$, and a context of $L = 32{,}768$ tokens, which holds $n = 131$ passages.
+
+1. **Needle in the middle ($d = 0.5$).** The needle's passage sits at $u = 0.5$, where the bonus is
+   $3e^{-5} + 4e^{-5} = 0.047$. Its weight is $e^{7.047} = 1150$. The other 130 passages, most of them far from both
+   ends, have weights summing to 469. Recall is $1150 / (1150 + 469) = 0.710$.
+2. **Needle at the start ($d = 0$).** The first passage sits at $u = 0.0038$, with bonus $3e^{-0.038} = 2.888$ and
+   weight $e^{9.888} = 19{,}690$. The others sum to 452. Recall is $19{,}690 / (19{,}690 + 452) = 0.978$.
+3. **Needle at the end ($d = 1$).** The last passage has bonus $4e^{-0.038} = 3.850$ and weight $e^{10.85} = 51{,}550$;
+   the others sum to 423. Recall is $0.992$.
+4. **Other lengths.** At 4K tokens (16 passages) the middle recall is 0.958; at 128K tokens (524 passages) it is 0.379,
+   while the ends stay above 0.92.
+5. **Effective length.** Averaged over 21 depths, recall is 0.889 at 16K tokens, 0.852 at 23K and 0.805 at 32K. With a
+   pass mark of 0.85, the effective length is about 23K tokens, under a fifth of the 128K the toy reader accepts.
+
+The middle carries the loss: the ends keep their bonus at every length, while the middle competes with every added
+passage on equal terms.
+
 ## Assumptions
 
+- **One retrievable fact.** Needle tests and the toy model measure the retrieval of a single fact. Tasks that combine
+  facts from several places, or that need inference from the needle, have shorter effective lengths
+  <Cite id="modarressi2025" />.
+- **A fixed model and prompt.** Effective lengths are measured for one model version and one prompt format. Long-context
+  training, position rescaling and prompt layout all move them.
+- **Position as the only bias.** Real models also favour text that resembles the question, repeated text and recent
+  instructions; the toy reader has only position and salience.
+
 ## Pitfalls
+
+- **Reading the nominal window as usable.** A window of a million tokens states what the model accepts, not what it
+  uses.
+- **Trusting the literal needle test.** Near-perfect needle maps coexist with large drops on multi-key, aggregation and
+  inference tasks <Cite id="hsieh2024ruler" />.
+- **Averaging over depth only.** The mean over depths can pass a threshold while the middle fails it. Report the worst
+  depth as well.
+- **Ignoring cost.** Attention and the <NoteLink to="key-value-cache" /> grow with every token in the context, whether
+  or not the model uses it.

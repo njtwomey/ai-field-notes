@@ -1,26 +1,167 @@
 ---
 title: 'Discrete-time hazard models'
 kind: concept
-summary: 'Splitting follow-up into intervals and expanding each subject into one row per interval at risk turns survival into binary classification of whether the event happens in that interval. Any classifier then estimates the hazard, and time-varying covariates enter as row features.'
+summary: 'Splitting follow-up into intervals and expanding each subject into one row per interval it enters turns survival into binary classification of whether the event happens in that interval. Any classifier then estimates the hazard; time-varying features enter as row features.'
 tags: [survival-analysis, classification, worked-example]
-aliases: ['person-period data', 'discrete-time survival model', 'logistic hazard model', 'pooled logistic regression']
+aliases: ['person-period data', 'discrete-time survival model', 'logistic hazard model', 'pooled logistic regression', 'grouped proportional hazards model']
 requires: [logistic-regression, survival-and-hazard-functions, censoring]
-related: [kaplan-meier-estimator, neural-survival-models]
-references: []
-status: stub
-updated: 2026-10-17
+related: [kaplan-meier-estimator, cox-proportional-hazards, neural-survival-models, survival-model-evaluation, generalised-linear-model]
+references: [singer1993, allison1982, prentice1978, tutz2016, gensheimer2019, kvamme2021]
+status: draft
+updated: 2026-12-05
 ---
 
+import { PersonPeriod } from './PersonPeriod'
+
 <Definition>
-To be written.
+Divide follow-up into intervals $I_k = [\tau_{k-1}, \tau_k)$, $k = 1, \dots, K$, with $\tau_0 = 0$. The **discrete
+hazard** of a subject with features $\xvec$ in interval $k$ is
+$h_k(\xvec) = \prob(T \in I_k \mid T \ge \tau_{k-1}, \xvec)$, the probability of the event in that interval given that
+the subject entered it. A **discrete-time hazard model** sets $g(h_k(\xvec)) = \alpha_k + \betavec^\top\xvec$ for a link
+$g$, such as the logit or the complementary log-log, and fits it as a binary classifier on **person-period data**: one
+row per subject and interval entered, with target 1 in the interval of an observed event and 0 otherwise
+<Cite id="singer1993" /> <Cite id="allison1982" />.
 </Definition>
 
 ## Intuition
 
+A survival time can be read as a sequence of yes-or-no questions: did the event happen in the first month, given that
+the subject was event-free at its start; did it happen in the second month, given survival through the first; and so on.
+Each question is a binary classification problem with its own base rate. A subject followed for five months without an
+event answers "no" five times and then leaves the data; that is all <NoteLink to="censoring">censoring</NoteLink> means
+in this view. Nothing about the subject's later months is guessed or dropped.
+
+Writing one row per question turns a censored survival data set into an ordinary classification data set, and every
+classifier becomes a survival model. <NoteLink to="logistic-regression">Logistic regression</NoteLink> with one
+intercept per interval is the discrete counterpart of the <NoteLink to="cox-proportional-hazards">Cox model</NoteLink>.
+A gradient-boosted classifier or a neural network on the same rows gives a nonlinear hazard. A feature that changes over
+follow-up, such as a lab value or a customer's monthly spend, takes its current value in each row, which in continuous
+time needs the counting-process form of the Cox model.
+
 ## Details
+
+**From hazards to survival.** Surviving past $\tau_k$ means surviving each interval up to and including $I_k$, so
+
+$$
+S(\tau_k \mid \xvec) = \prob(T \ge \tau_k \mid \xvec) = \prod_{j=1}^{k}\paren{1 - h_j(\xvec)},
+$$
+
+and the probability that the event falls in $I_k$ is $f_k(\xvec) = h_k(\xvec)\,S(\tau_{k-1} \mid \xvec)$. These are the
+discrete versions of $S(t) = \exp(-H(t))$ and $f(t) = h(t)S(t)$ in <NoteLink to="survival-and-hazard-functions">survival
+and hazard functions</NoteLink>; the <NoteLink to="kaplan-meier-estimator">Kaplan–Meier estimator</NoteLink> is the same
+product with each $h_j$ replaced by an observed fraction.
+
+**The likelihood factorises into Bernoulli terms.** Let subject $i$ leave the data in interval $k_i$, with
+$\delta_i = 1$ if its event was observed there. Under independent censoring, and taking a subject censored inside
+$I_{k_i}$ to have survived that whole interval, its likelihood contribution is
+
+$$
+L_i = h_{k_i}(\xvec_i)^{\delta_i}\paren{1 - h_{k_i}(\xvec_i)}^{1 - \delta_i}\prod_{j=1}^{k_i - 1}\paren{1 - h_j(\xvec_i)}.
+$$
+
+Define the person-period targets $y_{ij} = \delta_i\,\indicator[j = k_i]$ for $j = 1, \dots, k_i$. Then every factor of
+$L_i$ is $h_j^{y_{ij}}(1 - h_j)^{1 - y_{ij}}$, so
+
+$$
+\log L = \sum_{i=1}^n\sum_{j=1}^{k_i}\brack{y_{ij}\log h_j(\xvec_i) + (1 - y_{ij})\log\paren{1 - h_j(\xvec_i)}}.
+$$
+
+This is exactly the log-likelihood of independent Bernoulli observations $y_{ij}$ with probabilities $h_j(\xvec_i)$, the
+negative of the <Gloss name="bce">binary cross-entropy</Gloss> over the expanded rows. The rows of one subject are not
+independent draws, yet the likelihood is the same as if they were, because the hazard conditions on survival to the
+start of each interval. Maximum-likelihood estimates, <NoteLink to="standard-error">standard errors</NoteLink> and
+likelihood-ratio tests from a logistic regression on the expanded rows are therefore those of the survival model
+<Cite id="allison1982" />.
+
+**Two links.** The logit link, $\log\frac{h_k}{1 - h_k} = \alpha_k + \betavec^\top\xvec$, makes $e^{\beta_m}$ an odds
+ratio of the hazard in each interval. The complementary log-log link has a sharper meaning. Suppose the event time is
+continuous with proportional hazards, $h(t \mid \xvec) = h_0(t)e^{\betavec^\top\xvec}$, but is only recorded to the
+interval. The probability of surviving $I_k$ given entry is
+
+$$
+1 - h_k(\xvec) = \exp\paren{-\int_{\tau_{k-1}}^{\tau_k} h_0(u)e^{\betavec^\top\xvec}\,du} = \exp\paren{-e^{\gamma_k + \betavec^\top\xvec}},
+$$
+
+where $\gamma_k = \log\int_{I_k}h_0(u)\,du$. Taking logs twice gives
+
+$$
+\log\paren{-\log\paren{1 - h_k(\xvec)}} = \gamma_k + \betavec^\top\xvec,
+$$
+
+so the <NoteLink to="binomial-and-probit-regression">complementary log-log model</NoteLink> with interval effects
+$\gamma_k$ is the Cox model observed on a grid, and its $\betavec$ estimates the Cox log hazard ratios whatever the
+interval width <Cite id="prentice1978" />. The logit coefficient matches the Cox coefficient only when the hazards per
+interval are small, because $\log\frac{h}{1 - h} \approx \log h \approx \log(-\log(1 - h))$ when $h \to 0$.
+
+**Interval effects and time-varying effects.** One free $\alpha_k$ per interval leaves the baseline hazard unrestricted,
+as in the Cox model; a smooth function of $\tau_k$, such as a spline, uses fewer parameters when intervals are many
+<Cite id="tutz2016" />. Adding products of a feature with the interval index lets its effect change over time, which
+relaxes proportional hazards. A time-varying feature enters as $x_{ij}$, its value in interval $j$, with no change to
+the likelihood.
+
+**Any classifier.** The likelihood above is the binary cross-entropy of a classifier that takes the features and the
+interval as input. A tree ensemble or a neural network trained with that loss on the expanded rows is a nonlinear
+discrete-time survival model. The logistic-hazard network of <NoteLink to="neural-survival-models">neural survival
+models</NoteLink> is this construction with a network that outputs all $K$ logits at once <Cite id="gensheimer2019" />
+<Cite id="kvamme2021" />.
+
+<PersonPeriod />
 
 ## Worked example
 
+Four subjects are followed in years: A has an event at 2.5 and is treated; B is censored at 1.2; C has an event at 3.7;
+D is treated and censored at 3.6. With unit intervals $[0, 1), [1, 2), [2, 3), [3, 4)$ the expansion has 13 rows.
+
+1. **A** enters $[0, 1)$, $[1, 2)$ and $[2, 3)$; its event falls in $[2, 3)$, so its targets are $0, 0, 1$.
+2. **B** enters $[0, 1)$ and $[1, 2)$ and is censored in $[1, 2)$; its targets are $0, 0$, and the convention counts it
+   at risk for the whole of $[1, 2)$.
+3. **C** enters all four intervals with targets $0, 0, 0, 1$.
+4. **D** enters all four intervals, censored in $[3, 4)$, with targets $0, 0, 0, 0$.
+
+Fit the model with interval effects only. Its maximum-likelihood hazard in each interval is the share of that interval's
+rows with target 1, because the Bernoulli log-likelihood of one probability is maximised by the sample mean.
+
+1. $[0, 1)$: 4 rows, no event, $\hat h_1 = 0$.
+2. $[1, 2)$: 4 rows (A, B, C, D), no event, $\hat h_2 = 0$.
+3. $[2, 3)$: 3 rows (A, C, D), one event, $\hat h_3 = 1/3$.
+4. $[3, 4)$: 2 rows (C, D), one event, $\hat h_4 = 1/2$.
+
+The survival at the interval ends is $\hat S = 1, 1, 2/3, 1/3$. Kaplan–Meier on the exact times agrees at 3: one event
+at 2.5 among the three subjects at risk gives $2/3$. It differs after 3.6: D is censored at 3.6, before C's event at
+3.7, so Kaplan–Meier has one subject at risk at 3.7 and drops to 0, while the discrete model keeps D at risk for all of
+$[3, 4)$ and stops at $1/3$. With intervals of width 2 the expansion has 7 rows, $\hat h = 0, 2/3$ on $[0, 2)$ and
+$[2, 4)$, and $\hat S(4) = 1/3$ again. Widening the intervals coarsens the curve but does not change the survival at the
+shared grid point here.
+
+The figure applies the same expansion to 400 simulated subjects with a treatment indicator. On its default data the Cox
+log hazard ratio is 0.874. The complementary log-log coefficient stays between 0.84 and 0.89 as the interval width goes
+from 0.5 to 3 years, while the logit coefficient grows from 0.93 to 1.12, because wider intervals have larger hazards
+and the odds ratio departs from the hazard ratio.
+
 ## Assumptions
 
+- **Independent censoring**, as for every survival estimator: being censored in an interval carries no information about
+  the hazard there.
+- **Censoring at the end of the interval.** A subject censored inside $I_k$ counts as at risk for all of it. With wide
+  intervals and much censoring this overstates the number at risk; a common correction counts such a row with weight one
+  half, the actuarial life-table convention.
+- **Fixed intervals.** The intervals are chosen before fitting. Quantiles of the observed event times give intervals
+  with similar numbers of events, which keeps every $\alpha_k$ estimable <Cite id="kvamme2021" />.
+- **The link's structure.** A shared $\betavec$ across intervals is proportional hazards under the complementary log-log
+  link and proportional odds under the logit; interactions with the interval relax either.
+
 ## Pitfalls
+
+- **Splitting rows instead of subjects.** <NoteLink to="cross-validation">Cross-validation</NoteLink> and train-test
+  splits must assign whole subjects to folds. Splitting person-period rows puts a subject's early intervals in training
+  and its event row in the test set.
+- **Reading the logit coefficient as a hazard ratio.** It is a hazard odds ratio, and it changes with the interval
+  width; the complementary log-log coefficient is the one that compares with a Cox model.
+- **Empty intervals.** An interval with no events has $\hat\alpha_k = -\infty$ under maximum likelihood. Merge
+  intervals, smooth $\alpha_k$ over time, or add a small penalty.
+- **Many rows.** The expansion has about $n$ times the mean number of intervals entered. Fine grids on large cohorts
+  multiply memory; the likelihood with a network that outputs every interval's hazard at once avoids materialising the
+  rows <Cite id="gensheimer2019" />.
+- **Treating the rows as a <NoteLink to="class-imbalance">class-imbalance problem</NoteLink>.** Most targets are 0
+  because most intervals pass without an event. Resampling the rows changes the hazards the model estimates; the
+  imbalance is part of the model, not a defect of the data.

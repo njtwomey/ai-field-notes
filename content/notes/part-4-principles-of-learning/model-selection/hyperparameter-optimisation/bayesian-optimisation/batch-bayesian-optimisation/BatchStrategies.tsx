@@ -1,34 +1,30 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo } from 'react'
+import { band, cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  Area,
-  choice,
-  Curve,
-  Figure,
-  formatNumber,
-  int,
+  FigureFrame,
+  NumberField,
   Player,
-  Plot,
-  Plots,
-  Points,
-  Readout,
-  Segments,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
-import { bayesianOptimisationSteps, type BatchStrategy } from 'aifn-methods/optimisation/bayesian'
-import { forrester } from 'aifn-methods/data/objectives'
-import { stream } from 'aifn-compute/foundation/random'
-import { tensor, toArray, toFlat } from 'aifn-compute/foundation/tensor'
-import { run } from 'aifn-compute/foundation/trace'
-import { FixedHeight } from '../_shared/FixedHeight'
+  ResponsiveChart,
+  Select,
+  usePlayback,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { argmax, toFlat } from 'omai-engine/tensor'
+import { iterate } from 'omai-engine/trace'
+import { bayesianOptimisationAlgorithm, type BatchStrategy } from 'omai-engine/tune'
+import { FORRESTER_BOX, FORRESTER_KERNEL, forresterCurve, forresterObjective } from '../../_shared/forrester'
+import { useHeldRange } from '../_shared/held'
+import { localPenalisation } from '../_shared/localPenalisation'
 
-/** The objective: Forrester, Sóbester and Keane's function on [0, 1], minimum −6.0207 at 0.7572. */
-const F = forrester()
+/** The objective: Forrester, Sóbester and Keane's function on [0, 1], minimum −6.0207 at 0.7572 (from omai). */
 const GRID = 201
 const Y_RANGE = [-12, 20] as const
 
-type Strategy = 'none' | BatchStrategy
-const STRATEGIES = [
+type Strategy = 'none' | 'local-penalisation' | BatchStrategy
+const STRATEGIES: { value: Strategy; label: string }[] = [
   { value: 'none', label: 'none (EI q times)' },
   { value: 'kriging-believer', label: 'kriging believer (lie μₜ)' },
   { value: 'constant-liar-min', label: 'constant liar, L = min y' },
@@ -36,7 +32,7 @@ const STRATEGIES = [
   { value: 'constant-liar-max', label: 'constant liar, L = max y' },
   { value: 'local-penalisation', label: 'local penalisation' },
   { value: 'thompson', label: 'Thompson sampling, q draws' },
-] as const
+]
 const SCORE_LABEL: Record<Strategy, string> = {
   none: 'EI',
   'kriging-believer': 'EI after the lies',
@@ -46,56 +42,84 @@ const SCORE_LABEL: Record<Strategy, string> = {
   'local-penalisation': 'penalised EI',
   thompson: 'negated posterior draw',
 }
+const isLiar = (s: Strategy) => s.startsWith('constant-liar') || s === 'kriging-believer'
 
 /**
- * One batch of q evaluations chosen by the engine's batch loop (Ginsbourger, Le Riche and Carraro, 2010; González et
- * al., 2016): the Gaussian process is fitted to the real evaluations, then each point of the batch is chosen by the
- * score left after the points before it, which a strategy changes by a pretended value, a penaliser or a fresh draw.
+ * One batch of q evaluations (Ginsbourger, Le Riche and Carraro, 2010; González et al., 2016): the Gaussian process is
+ * fitted to the real evaluations, then each point of the batch is chosen by the score left after the points before
+ * it, which a strategy changes by a pretended value (omai's batch loop), a penaliser or a fresh draw.
  */
 export function BatchStrategies() {
-  const state = useFigureState({
-    strategy: choice<Strategy>(STRATEGIES, 'constant-liar-min', { label: 'pending points are handled by' }),
-    q: int(4, { label: 'batch size q', min: 1, max: 8, suggestions: [2, 4, 6, 8] }),
-    init: int(5, { label: 'evaluations so far', min: 3, max: 12, suggestions: [4, 5, 8] }),
-    seed: int(4, { label: 'seed (design)', min: 0, max: 99, suggestions: [3, 4, 5, 7] }),
-  })
-  const { strategy, q, init, seed } = state
+  const t = useTokens()
+  const { values, set } = useParams({ strategy: 'constant-liar-min' as Strategy, q: 4, init: 5, seed: 4 })
+  const { strategy, q, init, seed } = values
 
   const batch = useMemo(() => {
-    const alg = bayesianOptimisationSteps(F.value, F, {
+    const inLoop = strategy !== 'none' && strategy !== 'local-penalisation'
+    const alg = bayesianOptimisationAlgorithm(forresterObjective, FORRESTER_BOX, {
       init,
       grid: GRID,
-      ...(strategy === 'none' ? {} : { batch: { size: q, strategy } }),
+      kernel: FORRESTER_KERNEL,
+      acquisition: strategy === 'thompson' ? 'thompson' : 'ei',
+      ...(inLoop && q > 1 ? { batch: { size: q, strategy } } : {}),
     })
-    const s = run(alg, undefined, 0, { stream: stream(seed) })
-    const grid = Array.from(toFlat(alg.grid))
-    const mean = Array.from(toFlat(s.mean))
-    const sd = toFlat(s.sd)
-    // Without a strategy every slot sees the same acquisition, so all q points are its maximiser.
-    const scores = s.batchAcquisition
-      ? (toArray(s.batchAcquisition) as number[][])
-      : Array.from({ length: q }, () => Array.from(toFlat(s.acquisition)))
-    const indices = s.batchIndices ?? Array.from({ length: q }, () => s.nextIndex)
-    const fantasies = s.fantasies ? Array.from(toFlat(s.fantasies)) : null
+    const s = Array.from(iterate(alg, { maxSteps: 0, seed }), (x) => x.state)[0]
+    const grid = s.grid.map((p) => p[0])
+    const mean = [...s.mean]
+    const ei = [...s.acquisition]
+    let scores: number[][]
+    let indices: number[]
+    if (strategy === 'local-penalisation') {
+      // Penalise the first score around every point already in the batch, then take its maximum.
+      scores = []
+      indices = []
+      for (let j = 0; j < q; j++) {
+        const row = localPenalisation(ei, grid, mean, s.sd, indices, s.best)
+        scores.push(row)
+        indices.push(toFlat(argmax(row))[0])
+      }
+    } else if (s.batchAcquisition && s.batchIndices) {
+      scores = s.batchAcquisition.map((row) => [...row])
+      indices = [...s.batchIndices]
+    } else {
+      // Without a strategy every slot sees the same acquisition, so all q points are its maximiser.
+      scores = Array.from({ length: q }, () => ei)
+      indices = Array.from({ length: q }, () => s.nextIndex)
+    }
+    const fantasies = s.fantasies ? [...s.fantasies] : null
+    const lie =
+      strategy === 'constant-liar-min'
+        ? Math.min(...s.y)
+        : strategy === 'constant-liar-max'
+          ? Math.max(...s.y)
+          : strategy === 'constant-liar-mean'
+            ? s.y.reduce((a, b) => a + b, 0) / s.y.length
+            : NaN
     return {
       grid,
-      truth: grid.map((x) => F.value(tensor([x]))),
+      truth: forresterCurve(grid),
       mean,
-      upper: mean.map((m, i) => m + 2 * sd[i]),
-      lower: mean.map((m, i) => m - 2 * sd[i]),
-      x: Array.from(toFlat(s.x)),
-      y: Array.from(toFlat(s.y)),
+      upper: mean.map((m, i) => m + 2 * s.sd[i]),
+      lower: mean.map((m, i) => m - 2 * s.sd[i]),
+      x: s.x.map((p) => p[0]),
+      y: [...s.y],
       best: s.best,
       scores,
       indices,
       // A pending point is drawn at its pretended value, or at the posterior mean when it has none.
-      shown: indices.map((k, j) => (fantasies ? fantasies[j] : mean[k])),
+      shown: indices.map((k, j) => fantasies?.[j] ?? (Number.isFinite(lie) ? lie : mean[k])),
+      pretended: indices.map((_, j) => fantasies?.[j] ?? lie),
     }
   }, [strategy, q, init, seed])
 
   const key = `${strategy}|${q}|${init}|${seed}`
-  const [cursor, setCursor] = useState({ key, step: 0 })
-  const step = Math.min(cursor.key === key ? cursor.step : 0, q - 1)
+  const pb = usePlayback(q, { fps: 60 })
+  const { pause, seek } = pb
+  useEffect(() => {
+    pause()
+    seek(0)
+  }, [key, pause, seek])
+  const step = Math.min(pb.frame, q - 1)
   const score = batch.scores[step]
   const index = batch.indices[step]
   const next = batch.grid[index]
@@ -103,81 +127,176 @@ export function BatchStrategies() {
   const draw = strategy === 'thompson' ? score.map((v) => -v) : null
   const label = SCORE_LABEL[strategy]
   const floor = Math.min(0, ...score)
+  const aRange = useHeldRange([floor, ...score], key)
 
-  const lam = useAxis({ label: 'hyperparameter λ', range: [0, 1] })
-  const fAxis = useAxis({ label: 'f(λ)', range: Y_RANGE })
-  const aAxis = useAxis({ label, hold: 'union', key })
+  const buildPosterior = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          band([
+            { name: 'μ ± 2σ', x: batch.grid, lower: batch.lower, upper: batch.upper, colour: t.tab0, opacity: 0.18 },
+          ]),
+          lines([
+            {
+              name: 'objective f',
+              x: batch.grid,
+              y: batch.truth,
+              colour: t.muted,
+              width: 1,
+              opacity: 0.7,
+              dash: 'dashed',
+            },
+            { name: 'posterior mean μ', x: batch.grid, y: batch.mean, colour: t.tab0, width: 2 },
+            ...(draw ? [{ name: 'posterior draw', x: batch.grid, y: draw, colour: t.tab2, width: 1.5 }] : []),
+            {
+              name: 'next point of the batch',
+              x: [next, next],
+              y: [Y_RANGE[0], Y_RANGE[1]],
+              colour: t.fg,
+              width: 1,
+              dash: 'dashed',
+            },
+          ]),
+          points([
+            { name: 'evaluations', x: batch.x, y: batch.y, colour: t.tab1, size: 8 },
+            ...(pending.length > 0 && strategy !== 'none'
+              ? [
+                  {
+                    name: 'pending points',
+                    x: pending.map((k) => batch.grid[k]),
+                    y: batch.shown.slice(0, step),
+                    colour: t.tab2,
+                    size: 9,
+                  },
+                ]
+              : []),
+          ]),
+        ],
+        {
+          figure: fig,
+          title: 'posterior and pending points',
+          x: { label: 'hyperparameter λ', limits: [0, 1] },
+          y: { label: 'f(λ)', limits: Y_RANGE },
+        },
+      ),
+    [batch, draw, next, pending, strategy, step, t],
+  )
+  const buildScore = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          band([
+            {
+              name: label,
+              x: batch.grid,
+              lower: batch.grid.map(() => floor),
+              upper: score,
+              colour: t.tab3,
+              opacity: 0.25,
+            },
+          ]),
+          lines([
+            ...(step > 0
+              ? [
+                  {
+                    name: 'score of point 1',
+                    x: batch.grid,
+                    y: batch.scores[0],
+                    colour: t.muted,
+                    width: 1,
+                    opacity: 0.7,
+                  },
+                ]
+              : []),
+            { x: batch.grid, y: score, colour: t.tab3, width: 2 },
+          ]),
+          points([{ name: 'its maximum', x: [next], y: [score[index]], colour: t.fg, size: 9 }]),
+        ],
+        {
+          figure: fig,
+          title: label,
+          x: { label: 'hyperparameter λ', limits: [0, 1] },
+          y: { label, limits: aRange },
+        },
+      ),
+    [batch, label, floor, score, step, next, index, aRange, t],
+  )
+
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
+      playback={pb}
       title="Filling a batch: lies, penalties and draws"
-      state={state}
       caption="Top: the Forrester objective (dashed), the evaluations so far (orange), the Gaussian-process posterior fitted to them with its ±2 sd band, and the points already in the batch (green), drawn at the value a liar pretends they returned or, without a lie, at the posterior mean. Bottom: the score that chooses the next point, after the points before it, with the first point's score (grey) for comparison; its maximum (ink) joins the batch. Step through the batch with the player. With no strategy all q points coincide. A constant liar with L = min y keeps the batch near the incumbent; L = max y pushes it into unexplored regions. Local penalisation multiplies EI by a factor that is near 0 next to each pending point and leaves the posterior alone. Thompson sampling minimises a fresh posterior draw (green curve) for each point."
       controls={
-        <Player
-          value={step}
-          onChange={(v) => setCursor({ key, step: v })}
-          count={q}
-          label="point"
-          format={(v) => `point ${v + 1} of ${q}`}
-        />
+        <div className="flex w-full flex-col gap-3">
+          <div className="flex flex-wrap gap-3">
+            <Select
+              label="pending points are handled by"
+              value={strategy}
+              options={STRATEGIES}
+              onChange={(v) => set({ strategy: v })}
+            />
+            <NumberField
+              label="batch size q"
+              value={q}
+              onChange={(v) => set({ q: v })}
+              min={1}
+              max={8}
+              integer
+              slider={false}
+              ladder={[2, 4, 6, 8]}
+            />
+            <NumberField
+              label="evaluations so far"
+              value={init}
+              onChange={(v) => set({ init: v })}
+              min={3}
+              max={12}
+              integer
+              slider={false}
+              ladder={[4, 5, 8]}
+            />
+            <NumberField
+              label="seed (design)"
+              value={seed}
+              onChange={(v) => set({ seed: v })}
+              min={0}
+              max={99}
+              integer
+              slider={false}
+              ladder={[3, 4, 5, 7]}
+            />
+          </div>
+          <Player controller={pb} stamp={(f) => `point ${f + 1} of ${q}`} />
+        </div>
       }
-      readouts={
-        <>
-          <Readout label="incumbent" value={formatNumber(batch.best)} />
-          <Readout label={`point ${step + 1} at λ`} value={formatNumber(next)} />
-          <Readout label={`its ${label}`} value={formatNumber(score[index])} />
-          {strategy.startsWith('constant-liar') || strategy === 'kriging-believer' ? (
-            <Readout label="pretended value" value={formatNumber(batch.shown[step])} />
-          ) : null}
-          <Readout
-            label="batch so far"
-            value={batch.indices
-              .slice(0, step + 1)
-              .map((k) => formatNumber(batch.grid[k]))
-              .join(', ')}
-          />
-        </>
-      }
+      readouts={[
+        { label: 'incumbent', value: formatNumber(batch.best) },
+        { label: `point ${step + 1} at λ`, value: formatNumber(next) },
+        { label: `its ${label}`, value: formatNumber(score[index]) },
+        ...(isLiar(strategy)
+          ? [
+              {
+                label: 'pretended value',
+                value: Number.isFinite(batch.pretended[step]) ? formatNumber(batch.pretended[step]) : '—',
+              },
+            ]
+          : []),
+        {
+          label: 'batch so far',
+          value: batch.indices
+            .slice(0, step + 1)
+            .map((k) => formatNumber(batch.grid[k]))
+            .join(', '),
+        },
+      ]}
     >
-      <FixedHeight height={520}>
-        <Plots rows={2} heights={[3, 2]}>
-          <Plot x={lam} y={fAxis} title="posterior and pending points">
-            <Area
-              name="μ ± 2σ"
-              x={batch.grid}
-              y={batch.upper}
-              base={batch.lower}
-              slot={0}
-              opacity={0.18}
-              line={false}
-            />
-            <Curve name="objective f" x={batch.grid} y={batch.truth} muted dashed />
-            <Curve name="posterior mean μ" x={batch.grid} y={batch.mean} slot={0} />
-            {draw && <Curve name="posterior draw" x={batch.grid} y={draw} slot={2} width={1.5} />}
-            <Points name="evaluations" x={batch.x} y={batch.y} slot={1} size={8} />
-            {pending.length > 0 && strategy !== 'none' && (
-              <Points
-                name="pending points"
-                x={pending.map((k) => batch.grid[k])}
-                y={batch.shown.slice(0, step)}
-                slot={2}
-                size={9}
-              />
-            )}
-            <Segments
-              name="next point of the batch"
-              segments={[{ from: [next, Y_RANGE[0]], to: [next, Y_RANGE[1]] }]}
-              emphasis
-              dashed
-            />
-          </Plot>
-          <Plot x={lam} y={aAxis} title={label}>
-            {step > 0 && <Curve name="score of point 1" x={batch.grid} y={batch.scores[0]} muted />}
-            <Area name={label} x={batch.grid} y={score} base={floor} slot={3} />
-            <Points name="its maximum" x={[next]} y={[score[index]]} emphasis size={9} />
-          </Plot>
-        </Plots>
-      </FixedHeight>
-    </Figure>
+      <div className="flex flex-col gap-2">
+        <ResponsiveChart aspect={720 / 312} narrowAspect={1.5} build={buildPosterior} />
+        <ResponsiveChart aspect={720 / 208} narrowAspect={2.2} build={buildScore} />
+      </div>
+    </FigureFrame>
   )
 }

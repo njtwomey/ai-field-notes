@@ -17,7 +17,7 @@ import { DataViewsFigures } from './DataViewsDemos'
 
 /**
  * The UI kit: a review page for the v2 building blocks. Every control, chart type, zoom and pan, hover, handles, figure
- * sizing, data export and both themes appear here, against seeded data from aifn.
+ * sizing, data export and both themes appear here, against seeded data from omai-engine.
  */
 export function UiKit() {
   return (

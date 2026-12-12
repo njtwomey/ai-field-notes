@@ -1,26 +1,149 @@
 ---
 title: 'Open-set and partial domain adaptation'
 kind: concept
-summary: 'Label spaces need not match across domains. In partial domain adaptation the target lacks some source classes, and aligning whole feature distributions maps target points onto them; in open-set adaptation the target has new classes, which must be rejected as unknown.'
-tags: [transfer-learning, domain-adaptation]
-aliases: ['partial domain adaptation', 'open-set domain adaptation', 'universal domain adaptation']
+summary: 'Domain adaptation when the label sets differ. In partial adaptation the target lacks some source classes, and aligning whole feature distributions maps target points onto them; in open-set adaptation the target has new classes, which must be rejected as unknown.'
+tags: [transfer-learning, domain-adaptation, worked-example]
+aliases: ['partial domain adaptation', 'open-set domain adaptation', 'universal domain adaptation', 'PADA', 'selective adversarial network']
 requires: [domain-adversarial-training, domain-adaptation-theory]
-related: [out-of-distribution-detection, label-shift-and-target-shift]
-references: []
-status: stub
-updated: 2026-10-17
+related: [out-of-distribution-detection, label-shift-and-target-shift, negative-transfer, feature-alignment-methods, comparing-domain-adaptation-methods]
+references: [cao2018san, cao2018pada, busto2017openset, saito2018osbp, you2019universal, zhao2019invariant, hendrycks2017baseline, ganin2016]
+status: draft
+updated: 2026-12-05
 ---
 
+import { LabelSpaceShift } from './LabelSpaceShift'
+
 <Definition>
-To be written.
+Let $\Ycal_S$ be the set of classes in the labelled source domain and $\Ycal_T$ the set of classes in the unlabelled
+target domain. Standard, or **closed-set**, <NoteLink to="domain-adaptation">domain adaptation</NoteLink> assumes
+$\Ycal_T = \Ycal_S$. **Partial domain adaptation** has $\Ycal_T \subset \Ycal_S$: some source classes never occur in the
+target <Cite id="cao2018san" />. **Open-set domain adaptation** has target classes outside $\Ycal_S$, which the
+predictor must label *unknown* rather than force into a source class <Cite id="busto2017openset" />
+<Cite id="saito2018osbp" />. **Universal domain adaptation** makes no assumption about how the two sets overlap
+<Cite id="you2019universal" />.
 </Definition>
 
 ## Intuition
 
+Alignment methods make the distribution of target features match the distribution of source features. Those
+distributions are mixtures over classes, so matching them also matches how much mass each class carries. When both
+domains contain the same classes in similar proportions, the mixture components can pair up class by class. When the
+label sets differ, the mass has nowhere correct to go.
+
+- **Partial.** A source with three classes and a target with two. If the target features match the three-component
+  source mixture, roughly a third of the target must land on the features of the absent class. The aligned classifier
+  then predicts a class that does not exist in the target for those points. This is
+  <NoteLink to="negative-transfer" /> caused by the alignment itself.
+- **Open set.** A target with the three source classes and a fourth, unknown one. Alignment pulls the unknown points
+  onto source classes, and a classifier then predicts one of them with high confidence. The adaptation step erases the
+  very signal, low confidence far from the training data, that would have flagged the unknown points.
+
 ## Details
+
+### Why weighting the source classes fixes partial alignment
+
+Write $\zvec = G_f(\xvec)$ for the features and $p_S(\zvec \mid k)$, $p_T(\zvec \mid k)$ for the class-conditional
+feature distributions of class $k \in \Ycal_S$. Assume the conditionals agree after alignment,
+$p_S(\zvec \mid k) = p_T(\zvec \mid k)$, and let $\pi^S_k$ and $\pi^T_k$ be the class proportions, with $\pi^T_k = 0$
+for the classes missing from the target. The two marginals are
+$$
+p_S(\zvec) = \sum_{k} \pi^S_k\, p(\zvec \mid k), \qquad p_T(\zvec) = \sum_{k} \pi^T_k\, p(\zvec \mid k) .
+$$
+They differ whenever the proportions do, so a perfect adversary forces $p_S(\zvec) = p_T(\zvec)$ only by distorting the
+conditionals. Reweight each source example of class $k$ by $\gamma_k \propto \pi^T_k / \pi^S_k$. The weighted source
+marginal becomes
+$$
+\frac{\sum_k \gamma_k \pi^S_k\, p(\zvec \mid k)}{\sum_k \gamma_k \pi^S_k} = \sum_k \pi^T_k\, p(\zvec \mid k) = p_T(\zvec),
+$$
+so aligning the weighted source with the target is consistent with aligned conditionals. Classes with $\gamma_k = 0$
+drop out of both the classification loss and the domain loss.
+
+The target proportions are unknown, because the target is unlabelled. **Partial adversarial domain adaptation** (PADA)
+estimates them with the classifier's own average prediction on the target,
+$$
+\hat\gamma_k = \frac{1}{n'} \sum_{j=1}^{n'} \hat p(k \mid \xvec'_j), \qquad \gamma_k = \hat\gamma_k / \max_{k'} \hat\gamma_{k'},
+$$
+and weights both the source classification loss and the source half of the domain classifier's loss by $\gamma_{y_i}$
+<Cite id="cao2018pada" />. With a balanced source, $\pi^S_k$ is constant and $\gamma_k \propto \pi^T_k$ as required. The
+estimate is refreshed periodically as the classifier improves; the figure below refreshes it every 25 steps. The
+**selective adversarial network** (SAN) uses one domain classifier per source class and weights each by the predicted
+probability of its class, which achieves the same effect at the level of individual examples <Cite id="cao2018san" />.
+
+The same correction appears in closed-set adaptation under <NoteLink to="label-shift-and-target-shift">label
+shift</NoteLink>, where every target proportion is positive but different from the source's. Partial adaptation is the
+extreme case in which some proportions are zero. Zhao et al. prove that invariant features with different label
+proportions force a positive joint error, which is the formal version of the argument above
+<Cite id="zhao2019invariant" />.
+
+### Rejecting unknown classes
+
+Open-set methods add an output for *unknown* and decide, for each target point, whether it belongs to a source class.
+
+- **Confidence thresholds.** Call a point unknown when its largest predicted class probability falls below a threshold
+  $\tau$. This is the baseline of <NoteLink to="out-of-distribution-detection" /> <Cite id="hendrycks2017baseline" />.
+  It works only if the unknown points stay in regions where the classifier is unsure, which alignment undoes.
+- **Assignment.** Busto and Gall assign target points to source classes or to *unknown* by solving an assignment problem
+  on distances to the class centres, then learn a map between the domains from the assigned points only
+  <Cite id="busto2017openset" />.
+- **Adversarial boundary.** Open-set backpropagation (OSBP) trains a classifier with $K + 1$ outputs to give every
+  target point probability $t = 0.5$ of being unknown, while the feature extractor, through a gradient reversal layer,
+  pushes each target point's probability towards $0$ or $1$ <Cite id="saito2018osbp" />. Target points that the features
+  can make look like a source class are aligned; the rest are rejected.
+- **Universal adaptation.** The universal adaptation network weights every source and target example by a
+  transferability score built from the <NoteLink to="density-ratio-by-classification">domain classifier</NoteLink>'s
+  output and the entropy of the class prediction, so that examples of shared classes are aligned and the others are not
+  <Cite id="you2019universal" />.
 
 ## Worked example
 
+Take a balanced source with three classes, $\pi^S = (1/3, 1/3, 1/3)$, and a target with only the first two,
+$\pi^T = (1/2, 1/2, 0)$.
+
+1. **Unweighted alignment.** If the target marginal is matched exactly to the source marginal, a third of the target
+   mass sits on features that the classifier assigns to class 2. Every such point is an error, so the target error is
+   at least $1/3$ for a classifier that is perfect on the source.
+2. **Estimating the weights.** Suppose a source-trained classifier, averaged over the target, predicts proportions
+   $\hat\gamma = (0.48, 0.49, 0.03)$. Dividing by the largest gives $\gamma = (0.98, 1.00, 0.06)$.
+3. **The weighted source.** The weighted class proportions are
+   $\gamma_k \pi^S_k / \sum_{k'} \gamma_{k'} \pi^S_{k'} = (0.48, 0.49, 0.03)$, close to $\pi^T$. Class 2 carries 3% of
+   the weighted source mass instead of 33%, so alignment has almost no target mass to push onto it.
+
+The figure runs this experiment. The source classes are Gaussian blobs of standard deviation 0.45 at $(-1.5, 0)$,
+$(0, 1.5)$ and $(1.5, 0)$, 60 points each. The target is the same classes moved by $(0.5, 0)$. A network with two tanh
+layers of 16 units is trained for 300 steps with Adam (<Gloss name="learning-rate">learning rate</Gloss> 0.01) on the
+source cross-entropy alone, with a domain-adversarial term of weight $\lambda = 3$
+(<NoteLink to="domain-adversarial-training" />), and with the same term plus PADA's <NoteLink to="class-weights">class
+weights</NoteLink>. The domain-adversarial term ramps up over training as in Ganin et al. <Cite id="ganin2016" />.
+
+<LabelSpaceShift />
+
+In the partial setting at the defaults, the source-only network labels 96% of the 120 target points correctly.
+Adversarial alignment lowers this to 83%: 19 points of class 1 are moved into the region of class 2, which has no target
+points. With class weights the estimate converges to $\gamma = (0.96, 1.00, 0.00)$, class 2 drops out, and accuracy
+rises to 99%.
+
+In the open-set setting, a fourth target class sits at $(0.5, -1.5)$. The source-only network is less confident on the
+unknown points than on the known ones: the largest class probability separates them with an <Gloss name="auroc">area
+under the ROC curve</Gloss> of 0.91, and a threshold of 0.95 rejects 48% of the unknown points while keeping 93% of the
+known ones. After adversarial alignment the same score separates them with an area of 0.59, and the threshold rejects 7%
+of the unknown points. Alignment has made the unknown class look like a known one.
+
 ## Assumptions
 
+- **Shared classes keep their conditionals.** Weighting fixes the class proportions only. If $p(\zvec \mid k)$ itself
+  differs between domains in a way the features cannot remove, no class weight helps.
+- **The classifier's target predictions are informative.** PADA's weights come from the model being trained. If the
+  source-only predictions on the target are poor, the weights mark the wrong classes as absent, and the error feeds
+  back into training.
+- **Unknown classes are separable from known ones** in some representation that can be learnt without their labels.
+  Unknown points that resemble a known class are indistinguishable from it.
+
 ## Pitfalls
+
+- **Assuming the closed set.** Running a closed-set method such as DANN on data where classes are missing or added is
+  the most common failure; the figure shows both cases. Check the target's predicted class proportions before trusting
+  alignment.
+- **Tuning the threshold with unknown examples.** A threshold or a fraction of unknowns chosen on labelled target data
+  uses information the setting does not have. Report the choice rule along with the result.
+- **Reporting accuracy on known classes only.** Open-set results need both the accuracy on known classes and the
+  rejection rate of unknown ones; a method can raise either by sacrificing the other.

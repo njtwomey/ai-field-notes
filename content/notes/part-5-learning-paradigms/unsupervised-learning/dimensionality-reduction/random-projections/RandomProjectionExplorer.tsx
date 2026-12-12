@@ -1,26 +1,13 @@
-import { useMemo, useState } from 'react'
-import {
-  Figure,
-  ControlGroup,
-  Select,
-  NumberSelector,
-  Plots,
-  Plot,
-  Area,
-  Curve,
-  Points,
-  Histogram,
-  Handle,
-  Readout,
-  useAxis,
-} from 'aifn-render'
-import { normals, stream } from 'aifn-compute/foundation/random'
-import {
-  distanceDistortion,
-  johnsonLindenstraussDimension,
-  johnsonLindenstraussEpsilon,
-  randomProjection,
-} from 'aifn-compute/numerics/factorisation'
+import { useCallback, useMemo, useState } from 'react'
+import { band, cartesian, histogram, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { DraggableLine, FigureFrame, NumberField, ResponsiveChart, Select, useTokens } from 'omai-render/react'
+import { pdist } from 'omai-engine/numerics/geometry'
+import { johnsonLindenstraussDim, randomProjectionMatrix } from 'omai-engine/numerics/linalg'
+import { Generator, keyFromPath } from 'omai-engine/random'
+import { abs, div, item, matmul, max, sub, toFlat, transpose, type Tensor, type Value } from 'omai-engine/tensor'
+import { slotColour, useHeldRange } from '../../_shared/charts'
+import { jlEpsilon } from './jl'
 
 const KINDS = [
   { value: 'gaussian', label: 'Gaussian N(0, 1/k)' },
@@ -38,12 +25,39 @@ const quantile = (sorted: Float64Array, p: number) => {
 
 const KS = [4, 8, 16, 32, 64, 100, 150, 200, 300, 400, 600]
 
+/** The JL target dimension (sklearn's johnson_lindenstrauss_min_dim). */
+const johnsonLindenstraussDimension = johnsonLindenstraussDim
+
+/**
+ * Project the rows of X (n × d) to kk dimensions with a random matrix keyed by (kind, seed, kk), and the ratio of every squared
+ * pairwise distance after to before (pairs i < j in condensed order), with the largest |ratio − 1|.
+ */
+function distortion(
+  X: Tensor,
+  before: Value,
+  kk: number,
+  kind: string,
+  seed: number,
+  options: { kind?: 'sparse'; density?: number },
+) {
+  const R = randomProjectionMatrix(keyFromPath(0, 'jl', kind, seed, kk), kk, X.shape[1], options)
+  const ratios = div(pdist(matmul(X, transpose(R)), 'sqeuclidean'), before)
+  return { ratios: toFlat(ratios), maxDistortion: item(max(abs(sub(ratios, 1)))) }
+}
+
+const KIND_OPTIONS = KINDS.map((x) => ({ value: x.value, label: x.label }))
+const BOUND_K = Array.from({ length: 120 }, (_, i) => 4 * (600 / 4) ** (i / 119))
+const NS = Array.from({ length: 50 }, (_, i) => 10 * 10 ** ((5 * i) / 49))
+const EPSILONS = [0.1, 0.25, 0.5]
+const HIST_RANGE: [number, number] = [0, 3]
+
 export function RandomProjectionExplorer() {
   const [kind, setKind] = useState<MatrixKind>('gaussian')
   const [k, setK] = useState(100)
   const [n, setN] = useState(80)
   const [d, setD] = useState(1000)
   const seed = 0
+  const tk = useTokens()
 
   const options = (knd: string) =>
     knd === 'sparse'
@@ -53,10 +67,10 @@ export function RandomProjectionExplorer() {
         : {}
 
   const sweep = useMemo(() => {
-    const X = normals(stream(`jl-points-${seed}`), [n, d])
+    const X = new Generator(keyFromPath(0, 'jl-points', seed)).normal([n, d])
+    const before = pdist(X, 'sqeuclidean')
     const rows = KS.map((kk) => {
-      const { projected } = randomProjection(X, kk, stream(`jl-${kind}-${seed}-${kk}`), options(kind))
-      const r = distanceDistortion(X, projected)
+      const r = distortion(X, before, kk, kind, seed, options(kind))
       const sorted = Float64Array.from(r.ratios).sort()
       return {
         k: kk,
@@ -68,160 +82,222 @@ export function RandomProjectionExplorer() {
         worst: r.maxDistortion,
       }
     })
-    return { X, rows }
+    return { X, before, rows }
   }, [n, d, seed, kind])
 
-  const at = useMemo(() => {
-    const { projected } = randomProjection(sweep.X, k, stream(`jl-${kind}-${seed}-${k}`), options(kind))
-    return distanceDistortion(sweep.X, projected)
-  }, [sweep.X, k, kind, seed])
+  const at = useMemo(() => distortion(sweep.X, sweep.before, k, kind, seed, options(kind)), [sweep, k, kind, seed])
 
-  const boundK = Array.from({ length: 120 }, (_, i) => 4 * (600 / 4) ** (i / 119))
-  const boundEps = boundK.map((kk) => johnsonLindenstraussEpsilon(n, kk))
-  const epsNow = johnsonLindenstraussEpsilon(n, k)
+  const boundEps = useMemo(() => BOUND_K.map((kk) => jlEpsilon(n, kk)), [n])
+  const epsNow = jlEpsilon(n, k)
   const rows = sweep.rows
+  const ks = rows.map((r) => r.k)
 
-  const kAxis = useAxis({ label: 'target dimension k', log: true, range: [1, 1000] })
-  const ratioAxis = useAxis({ label: '‖Rxᵢ − Rxⱼ‖² / ‖xᵢ − xⱼ‖²', range: [0, 3] })
-  const histAxis = useAxis({ label: `ratio at k = ${k}`, range: [0, 3] })
-  const countAxis = useAxis({ label: 'density of pairs', hold: 'union', key: `${n}-${d}-${kind}-${seed}` })
-  const worstAxis = useAxis({ label: '1 + largest |ratio − 1|', range: [1, 3] })
-  const nAxis = useAxis({ label: 'points n', log: true, range: [10, 1e6] })
-  const dimAxis = useAxis({ label: 'JL dimension k', log: true, range: [10, 1e6] })
+  const setKClamped = (v: number) => setK(Math.max(4, Math.min(600, Math.round(v))))
 
-  const ns = Array.from({ length: 50 }, (_, i) => 10 * 10 ** ((5 * i) / 49))
-  const epsilons = [0.1, 0.25, 0.5]
-  const ok = (v: number) => (Number.isFinite(v) ? v : null)
+  const buildRatios = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          band([
+            {
+              name: '2.5%–97.5% quantile band',
+              x: ks,
+              lower: rows.map((r) => r.lo),
+              upper: rows.map((r) => r.hi),
+              colour: tk.tab0,
+              opacity: 0.2,
+            },
+          ]),
+          lines([
+            { name: 'median ratio', x: ks, y: rows.map((r) => r.mid), colour: tk.tab0, width: 2 },
+            {
+              name: '1 + ε (JL bound)',
+              x: BOUND_K,
+              y: boundEps.map((e) => 1 + e),
+              colour: tk.fg,
+              width: 1.5,
+              dash: 'dashed',
+            },
+            {
+              name: '1 - ε (JL bound)',
+              x: BOUND_K,
+              y: boundEps.map((e) => 1 - e),
+              colour: tk.fg,
+              width: 1.5,
+              dash: 'dashed',
+            },
+          ]),
+          points([
+            {
+              name: 'min and max ratios',
+              x: [...ks, ...ks],
+              y: [...rows.map((r) => r.min), ...rows.map((r) => r.max)],
+              colour: tk.tab0,
+              size: 6,
+            },
+          ]),
+        ],
+        {
+          figure: fig,
+          title: 'Distance ratio vs target dimension k',
+          x: { label: 'target dimension k', scale: 'log', limits: [1, 1000] },
+          y: { label: '‖Rxᵢ − Rxⱼ‖² / ‖xᵢ − xⱼ‖²', limits: [0, 3] },
+        },
+      ),
+    [rows, ks, boundEps, tk],
+  )
+  const buildDimension = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines(
+            EPSILONS.map((e, i) => ({
+              name: `ε = ${e}`,
+              x: NS,
+              y: NS.map((m) => johnsonLindenstraussDimension(Math.round(m), e)),
+              colour: slotColour(tk, i + 2),
+              width: 2,
+            })),
+          ),
+          points([
+            {
+              name: 'current n',
+              x: EPSILONS.map(() => n),
+              y: EPSILONS.map((e) => johnsonLindenstraussDimension(n, e)),
+              colour: tk.fg,
+              symbol: 'diamond',
+              size: 16,
+            },
+          ]),
+        ],
+        {
+          figure: fig,
+          title: 'Theoretical JL dimension k vs n',
+          x: { label: 'points n', scale: 'log', limits: [10, 1e6] },
+          y: { label: 'JL dimension k', scale: 'log', limits: [10, 1e6] },
+        },
+      ),
+    [n, tk],
+  )
+  const ratioHistogram = useMemo(
+    () =>
+      histogram(Array.from(at.ratios), {
+        bins: 60,
+        range: HIST_RANGE,
+        density: true,
+        name: 'pairs',
+        colour: tk.tab0,
+        opacity: 0.45,
+      }),
+    [at, tk],
+  )
+  const countTop = useHeldRange([0, ratioHistogram.extent.y?.[1] ?? 1], `${n}-${d}-${kind}-${seed}`)
+  const buildHistogram = useCallback(
+    (fig: Figure) =>
+      cartesian([ratioHistogram], {
+        figure: fig,
+        title: `Pairwise ratios at k = ${k}`,
+        x: { label: `ratio at k = ${k}`, limits: HIST_RANGE },
+        y: { label: 'density of pairs', limits: [0, countTop[1] * 1.05] },
+      }),
+    [ratioHistogram, k, countTop],
+  )
+  const buildWorst = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name: 'largest |ratio − 1|',
+              x: ks,
+              y: rows.map((r) => 1 + r.worst),
+              colour: tk.tab1,
+              width: 2,
+              markers: true,
+            },
+            {
+              name: '1 + ε (JL)',
+              x: BOUND_K,
+              y: boundEps.map((e) => 1 + e),
+              colour: tk.fg,
+              width: 1.5,
+              dash: 'dashed',
+            },
+          ]),
+        ],
+        {
+          figure: fig,
+          title: 'Worst-case distortion vs JL bound',
+          x: { label: 'target dimension k', scale: 'log', limits: [1, 1000] },
+          y: { label: '1 + largest |ratio − 1|', limits: [1, 3] },
+        },
+      ),
+    [rows, ks, boundEps, tk],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Random projections and the Johnson–Lindenstrauss lemma"
       purpose="A random k × d projection matrix preserves all pairwise squared Euclidean distances within 1 ± ε with high probability once k = O(log n / ε²), completely independent of the ambient dimension d."
-      defaultSize="L"
       controls={
-        <ControlGroup title="Projection configuration">
-          <Select
-            label="random matrix distribution"
-            value={kind}
-            onChange={(v) => setKind(v as MatrixKind)}
-            options={KINDS.map((x) => ({ value: x.value, label: x.label }))}
-          />
-          <NumberSelector
+        <>
+          <Select label="random matrix distribution" value={kind} onChange={setKind} options={KIND_OPTIONS} />
+          <NumberField
             label="target dimension k"
             value={k}
-            onChange={(val) => setK(Math.max(4, Math.min(600, Math.round(val))))}
+            onChange={setKClamped}
             min={4}
             max={600}
             step={10}
-            suggestions={[20, 50, 100, 200, 400]}
+            integer
+            ladder={[20, 50, 100, 200, 400]}
           />
-          <NumberSelector
+          <NumberField
             label="points n"
             value={n}
             onChange={setN}
             min={20}
             max={150}
             step={10}
-            suggestions={[40, 80, 120]}
+            integer
+            ladder={[40, 80, 120]}
           />
-          <NumberSelector
+          <NumberField
             label="input dimension d"
             value={d}
             onChange={setD}
             min={100}
             max={3000}
             step={100}
-            suggestions={[500, 1000, 2000]}
+            integer
+            ladder={[500, 1000, 2000]}
           />
-        </ControlGroup>
-      }
-      readouts={
-        <>
-          <Readout label="largest |ratio − 1| at k" value={at.maxDistortion.toFixed(3)} />
-          <Readout
-            label="JL theoretical bound ε"
-            value={Number.isFinite(epsNow) ? epsNow.toFixed(3) : 'none (k < 24 ln n)'}
-          />
-          <Readout label="evaluated pairs" value={String(at.ratios.length)} />
-          <Readout label={`k for ε = 0.25 (n = ${n})`} value={String(johnsonLindenstraussDimension(n, 0.25))} />
         </>
       }
+      readouts={[
+        { label: 'largest |ratio − 1| at k', value: at.maxDistortion.toFixed(3) },
+        { label: 'JL theoretical bound ε', value: Number.isFinite(epsNow) ? epsNow.toFixed(3) : 'none (k < 24 ln n)' },
+        { label: 'evaluated pairs', value: String(at.ratios.length) },
+        { label: `k for ε = 0.25 (n = ${n})`, value: String(johnsonLindenstraussDimension(n, 0.25)) },
+      ]}
       caption="Top-left: 2.5%–97.5% quantile band (shaded), median, and extremes of squared distance ratios after projection vs before over all pairs, alongside the theoretical 1 ± ε(k, n) envelope (dashed). Drag the vertical handle k to inspect the ratio histogram (bottom-left) and worst-case distortion (bottom-right). Top-right: Theoretical target dimension k as a function of n for ε ∈ {0.1, 0.25, 0.5}, illustrating logarithmic scaling in n."
     >
-      <Plots rows={2} cols={2} heights={[55, 45]} widths={[60, 40]}>
-        <Plot x={kAxis} y={ratioAxis} title="Distance ratio vs target dimension k">
-          <Area
-            name="2.5%–97.5% quantile band"
-            x={rows.map((r) => r.k)}
-            y={rows.map((r) => r.hi)}
-            base={rows.map((r) => r.lo)}
-            slot={0}
-            opacity={0.2}
-            line={false}
-          />
-          <Curve name="median ratio" x={rows.map((r) => r.k)} y={rows.map((r) => r.mid)} slot={0} />
-          <Points
-            name="min and max ratios"
-            x={[...rows.map((r) => r.k), ...rows.map((r) => r.k)]}
-            y={[...rows.map((r) => r.min), ...rows.map((r) => r.max)]}
-            slot={0}
-            size={6}
-          />
-          <Curve
-            name="1 + ε (JL bound)"
-            x={boundK}
-            y={boundEps.map((e) => ok(1 + e) ?? NaN)}
-            emphasis
-            dashed
-            width={1.5}
-          />
-          <Curve
-            name="1 - ε (JL bound)"
-            x={boundK}
-            y={boundEps.map((e) => ok(1 - e) ?? NaN)}
-            emphasis
-            dashed
-            width={1.5}
-          />
-          <Handle
-            kind="x"
-            at={k}
-            label={`k = ${k}`}
-            onDrag={(xVal) => setK(Math.max(4, Math.min(600, Math.round(xVal))))}
-          />
-        </Plot>
-        <Plot x={nAxis} y={dimAxis} title="Theoretical JL dimension k vs n">
-          {epsilons.map((e, i) => (
-            <Curve
-              key={e}
-              name={`ε = ${e}`}
-              x={ns}
-              y={ns.map((m) => johnsonLindenstraussDimension(Math.round(m), e))}
-              slot={i + 2}
-            />
-          ))}
-          <Points
-            name="current n"
-            x={epsilons.map(() => n)}
-            y={epsilons.map((e) => johnsonLindenstraussDimension(n, e))}
-            emphasis
-          />
-        </Plot>
-        <Plot x={histAxis} y={countAxis} title={`Pairwise ratios at k = ${k}`}>
-          <Histogram values={Array.from(at.ratios)} name="pairs" slot={0} />
-        </Plot>
-        <Plot x={kAxis} y={worstAxis} title="Worst-case distortion vs JL bound">
-          <Curve
-            name="largest |ratio − 1|"
-            x={rows.map((r) => r.k)}
-            y={rows.map((r) => 1 + r.worst)}
-            slot={1}
-            showPoints
-          />
-          <Curve name="1 + ε (JL)" x={boundK} y={boundEps.map((e) => ok(1 + e) ?? NaN)} emphasis dashed width={1.5} />
-        </Plot>
-      </Plots>
-    </Figure>
+      <div className="grid gap-3 md:grid-cols-[3fr_2fr]">
+        <ResponsiveChart
+          className="min-w-0"
+          aspect={1.5}
+          build={buildRatios}
+          overlay={
+            <DraggableLine axis="x" value={k} onChange={setKClamped} min={4} max={600} step={1} label={`k = ${k}`} />
+          }
+        />
+        <ResponsiveChart className="min-w-0" aspect={1} build={buildDimension} />
+        <ResponsiveChart className="min-w-0" aspect={1.85} build={buildHistogram} />
+        <ResponsiveChart className="min-w-0" aspect={1.25} build={buildWorst} />
+      </div>
+    </FigureFrame>
   )
 }
 

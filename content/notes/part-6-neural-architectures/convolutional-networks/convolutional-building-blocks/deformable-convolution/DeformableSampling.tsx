@@ -1,22 +1,18 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
+import { cartesian, heatmap, lines, points, vectorField } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  choice,
-  Figure,
-  formatNumber,
-  Handle,
-  int,
-  Plot,
-  Points,
-  Raster,
-  Readout,
-  Segments,
-  useAxis,
-  useFigureState,
-  Vectors,
-  when,
-  type Vec2,
-} from 'aifn-render'
-import { deformableConvolutionAt } from 'aifn-methods/neural/convolutional'
+  DraggablePoints,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  Select,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { deformableConvolutionAt, type Vec2 } from '../_shared/deformable-sampling'
+import { columnAxis, rowAxis, rowY, SEQUENTIAL, topRowFirst, yRow } from '../_shared/grid-chart'
 
 const K = 3
 type KernelName = 'mean' | 'line'
@@ -30,7 +26,7 @@ const KERNEL_OPTIONS = [
   { value: 'line' as const, label: 'line detector (middle row minus outer rows)' },
 ]
 /** Regular offsets p_n = (u − 1, v − 1), row-major over the kernel. */
-const GRID: Vec2[] = Array.from({ length: K * K }, (_, n) => [Math.floor(n / K) - 1, (n % K) - 1])
+const GRID: Vec2[] = Array.from({ length: K * K }, (_, n): Vec2 => [Math.floor(n / K) - 1, (n % K) - 1])
 const ZEROS: Vec2[] = GRID.map(() => [0, 0])
 
 /** The worked example: a 5 × 5 image with a bright anti-diagonal ridge. */
@@ -93,7 +89,7 @@ function presetOffsets(preset: Preset, p0: Vec2): Vec2[] {
   }
   return GRID.map((q, n): Vec2 => {
     let target: Vec2 = q
-    if (preset === 'worked') return RIDGE_OFFSETS[n]
+    if (preset === 'worked') return RIDGE_OFFSETS[n] ?? [0, 0]
     if (preset === 'dilated') target = [2 * q[0], 2 * q[1]]
     if (preset === 'scaled') target = [1.5 * q[0], 1.5 * q[1]]
     if (preset === 'rotated') target = rotate(q, -Math.PI / 4)
@@ -103,65 +99,65 @@ function presetOffsets(preset: Preset, p0: Vec2): Vec2[] {
 
 const range = (n: number) => Array.from({ length: n }, (_, i) => i)
 
+const KERNEL_LABELS = KERNEL_OPTIONS
+const RIDGE_PRESETS: { value: Preset; label: string }[] = [
+  { value: 'regular', label: 'regular grid' },
+  { value: 'worked', label: 'worked-example offsets' },
+  { value: 'dilated', label: 'dilation 2' },
+  { value: 'scaled', label: 'scaled by 1.5' },
+  { value: 'rotated', label: 'rotated by 45°' },
+]
+const RING_PRESETS: { value: Preset; label: string }[] = [
+  { value: 'regular', label: 'regular grid' },
+  { value: 'dilated', label: 'dilation 2' },
+  { value: 'scaled', label: 'scaled by 1.5' },
+  { value: 'rotated', label: 'rotated by 45°' },
+  { value: 'bent', label: 'bent along the ring' },
+]
+
 /**
  * A 3 × 3 kernel at one output position, its regular sampling grid and its deformed one, with every tap
  * draggable; the tap last dragged shows its four bilinear neighbours and weights.
  */
 export function DeformableSampling() {
-  const state = useFigureState({
-    image: choice<'ridge' | 'ring'>(
-      [
-        { value: 'ridge', label: 'diagonal ridge, 5 × 5 (worked example)' },
-        { value: 'ring', label: 'ring, 15 × 15' },
-      ],
-      'ridge',
-      { label: 'image' },
-    ),
-    ridgePreset: choice<Preset>(
-      [
-        { value: 'regular', label: 'regular grid' },
-        { value: 'worked', label: 'worked-example offsets' },
-        { value: 'dilated', label: 'dilation 2' },
-        { value: 'scaled', label: 'scaled by 1.5' },
-        { value: 'rotated', label: 'rotated by 45°' },
-      ],
-      'worked',
-      { label: 'offsets', when: when('image', 'ridge') },
-    ),
-    ringPreset: choice<Preset>(
-      [
-        { value: 'regular', label: 'regular grid' },
-        { value: 'dilated', label: 'dilation 2' },
-        { value: 'scaled', label: 'scaled by 1.5' },
-        { value: 'rotated', label: 'rotated by 45°' },
-        { value: 'bent', label: 'bent along the ring' },
-      ],
-      'bent',
-      { label: 'offsets', when: when('image', 'ring') },
-    ),
-    ridgeKernel: choice<KernelName>(KERNEL_OPTIONS, 'mean', { label: 'kernel', when: when('image', 'ridge') }),
-    ringKernel: choice<KernelName>(KERNEL_OPTIONS, 'line', { label: 'kernel', when: when('image', 'ring') }),
-    row: int(11, { ge: 1, le: RING_SIZE - 2, label: 'output row', when: when('image', 'ring') }),
-    col: int(11, { ge: 1, le: RING_SIZE - 2, label: 'output column', when: when('image', 'ring') }),
+  const tk = useTokens()
+  const { values, set } = useParams({
+    image: 'ridge' as 'ridge' | 'ring',
+    ridgePreset: 'worked' as Preset,
+    ringPreset: 'bent' as Preset,
+    ridgeKernel: 'mean' as KernelName,
+    ringKernel: 'line' as KernelName,
+    row: 11,
+    col: 11,
   })
-  const ridge = state.image === 'ridge'
+  const ridge = values.image === 'ridge'
   const image = ridge ? RIDGE : RING
-  const preset = ridge ? state.ridgePreset : state.ringPreset
-  const kernel = KERNELS[ridge ? state.ridgeKernel : state.ringKernel]
-  const p0: Vec2 = ridge ? [2, 2] : [state.row, state.col]
-  const key = `${state.image}:${preset}:${p0[0]}:${p0[1]}`
+  const preset = ridge ? values.ridgePreset : values.ringPreset
+  const kernel = KERNELS[ridge ? values.ridgeKernel : values.ringKernel]
+  const r0 = ridge ? 2 : values.row
+  const c0 = ridge ? 2 : values.col
+  const key = `${values.image}:${preset}:${r0}:${c0}`
 
   // Dragged offsets belong to one image, preset and position; any change of those opens at the preset again.
   const [dragged, setDragged] = useState<{ key: string; offsets: Vec2[] } | null>(null)
   const [selected, setSelected] = useState(0)
-  const [r0, c0] = p0
   const offsets = useMemo(
     () => (dragged !== null && dragged.key === key ? dragged.offsets : presetOffsets(preset, [r0, c0])),
     [dragged, key, preset, r0, c0],
   )
 
   const n = image.size
-  const z = useMemo(() => range(n).map((r) => range(n).map((c) => image.pixels[r * n + c])), [image, n])
+  const surface = useMemo(
+    () =>
+      heatmap(topRowFirst(range(n).map((r) => range(n).map((c) => image.pixels[r * n + c] ?? 0))), {
+        x: range(n),
+        y: range(n),
+        smooth: 'cells',
+        ramp: SEQUENTIAL,
+        label: 'pixel',
+      }),
+    [image, n],
+  )
   const regular = useMemo(
     () => deformableConvolutionAt(image.pixels, n, n, kernel, K, [r0, c0], ZEROS),
     [image, n, kernel, r0, c0],
@@ -171,7 +167,7 @@ export function DeformableSampling() {
     [image, n, kernel, r0, c0, offsets],
   )
 
-  const tap = deformed.taps[selected]
+  const tap = deformed.taps[selected] ?? deformed.taps[0]
   // Effective dilation (Dai et al., table 2): the mean distance between horizontally or vertically adjacent taps.
   const pairs: [number, number][] = []
   for (let u = 0; u < K; u++) {
@@ -182,93 +178,196 @@ export function DeformableSampling() {
   }
   const dilation =
     pairs.reduce((acc, [a, b]) => {
-      const pa = deformed.taps[a].position
-      const pb = deformed.taps[b].position
+      const pa = deformed.taps[a]?.position ?? [0, 0]
+      const pb = deformed.taps[b]?.position ?? [0, 0]
       return acc + Math.hypot(pa[0] - pb[0], pa[1] - pb[1])
     }, 0) / pairs.length
 
-  const drag = (index: number, [x, y]: Vec2) => {
+  // Chart coordinates are (column, n − 1 − row): row 0 at the top.
+  const xy = (p: readonly [number, number]): [number, number] => [p[1], rowY(p[0], n)]
+  const neighbours = useMemo(
+    () => (tap?.neighbours ?? []).filter((q) => q.row >= 0 && q.row < n && q.col >= 0 && q.col < n),
+    [tap, n],
+  )
+  const build = useCallback(
+    (fig: Figure) => {
+      const at = (p: readonly [number, number]): [number, number] => [p[1], rowY(p[0], n)]
+      const moved = deformed.taps.filter(
+        (q) => Math.hypot(q.position[0] - q.regular[0], q.position[1] - q.regular[1]) > 0.05,
+      )
+      return cartesian(
+        [
+          surface,
+          points([
+            {
+              name: 'regular grid p0 + p_n',
+              x: deformed.taps.map((q) => q.regular[1]),
+              y: deformed.taps.map((q) => rowY(q.regular[0], n)),
+              size: 7,
+              colour: tk.muted,
+            },
+          ]),
+          ...(moved.length > 0
+            ? [
+                vectorField(
+                  moved.map((q) => ({ from: at(q.regular), to: at(q.position), magnitude: 1 })),
+                  { colour: tk.muted, head: 6, width: 1.5 },
+                ),
+              ]
+            : []),
+          ...(neighbours.length > 0 && tap !== undefined
+            ? [
+                lines([
+                  {
+                    x: neighbours.flatMap((q) => [tap.position[1], q.col, Number.NaN]),
+                    y: neighbours.flatMap((q) => [rowY(tap.position[0], n), rowY(q.row, n), Number.NaN]),
+                    colour: tk.fg,
+                    dash: 'dashed',
+                    width: 1,
+                  },
+                ]),
+                points([
+                  {
+                    name: 'bilinear neighbours of the selected tap',
+                    x: neighbours.map((q) => q.col),
+                    y: neighbours.map((q) => rowY(q.row, n)),
+                    labels: neighbours.map((q) => formatNumber(q.weight)),
+                    size: 6,
+                    colour: tk.fg,
+                  },
+                ]),
+              ]
+            : []),
+          points([
+            {
+              name: 'sampled positions p0 + p_n + Δp_n',
+              x: deformed.taps.map((q) => q.position[1]),
+              y: deformed.taps.map((q) => rowY(q.position[0], n)),
+              size: 9,
+              colour: tk.tab1,
+            },
+          ]),
+        ],
+        { figure: fig, aspect: 'equal', x: columnAxis('column', n), y: rowAxis('row', n) },
+      )
+    },
+    [surface, deformed, neighbours, tap, n, tk],
+  )
+
+  const drag = (pts: readonly (readonly [number, number])[]) => {
     const clamp = (v: number) => Math.min(Math.max(v, -0.5), n - 0.5)
-    const regularPosition = deformed.taps[index].regular
-    const next = offsets.map((o, m): Vec2 =>
-      m === index ? [clamp(y) - regularPosition[0], clamp(x) - regularPosition[1]] : o,
-    )
+    // The tap that moved: the point that is no longer where its tap was drawn.
+    const index = pts.findIndex((p, m) => {
+      const was = deformed.taps[m]?.position
+      return was !== undefined && Math.hypot(p[0] - was[1], yRow(p[1], n) - was[0]) > 1e-9
+    })
+    const p = pts[index]
+    const reg = deformed.taps[index]?.regular
+    if (index < 0 || p === undefined || reg === undefined) return
+    const next = offsets.map((o, m): Vec2 => (m === index ? [clamp(yRow(p[1], n)) - reg[0], clamp(p[0]) - reg[1]] : o))
     setDragged({ key, offsets: next })
     setSelected(index)
   }
-
-  const xAxis = useAxis({ label: 'column', range: [-0.5, n - 0.5], key: n })
-  const yAxis = useAxis({ label: 'row', range: [-0.5, n - 0.5], inverse: true, equal: xAxis, key: n })
-  // Plot coordinates are (column, row).
-  const xy = (p: readonly [number, number]): Vec2 => [p[1], p[0]]
-  const neighbours = tap.sample.taps.filter((t) => t.row >= 0 && t.row < n && t.col >= 0 && t.col < n)
+  if (tap === undefined) return null
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Sampling positions of a deformable 3 × 3 kernel"
-      state={state}
       caption="The image with the regular 3 × 3 grid around one output position (grey) and the deformed sampling positions (coloured), each joined to its regular position by its offset. Drag any coloured point to change its offset; the tap you dragged last shows its four integer neighbours with their bilinear weights. With the mean kernel the output is the average brightness the taps see: on the diagonal ridge the worked-example offsets pull six taps towards the ridge and raise the output from 4.67 to 6.43. The line detector responds when its middle row lies on a bright line and its outer rows do not: on the ridge, rotating the grid by 45° raises it from 2.0 to 8.2. On the ring, type other output positions on the ring, such as (3, 11) or (11, 3): the fixed rotation fits only at (3, 3) and (11, 11), where the ring runs along the rotated rows, while the grid bent along the ring keeps its middle row on the ring everywhere. A deformable layer predicts a different set of offsets at every position, which is what the bent grid needs."
-      readouts={
+      controls={
         <>
-          <Readout label="regular output y(p0)" value={formatNumber(regular.value)} />
-          <Readout label="deformable output y(p0)" value={formatNumber(deformed.value)} />
-          <Readout label="effective dilation" value={formatNumber(dilation)} />
-          <Readout
-            label={`tap ${selected + 1}: offset Δp`}
-            value={`(${formatNumber(offsets[selected][0])}, ${formatNumber(offsets[selected][1])})`}
+          <Select
+            label="image"
+            value={values.image}
+            options={[
+              { value: 'ridge' as const, label: 'diagonal ridge, 5 × 5 (worked example)' },
+              { value: 'ring' as const, label: 'ring, 15 × 15' },
+            ]}
+            onChange={(v) => set({ image: v })}
           />
-          <Readout
-            label={`tap ${selected + 1}: x at (${formatNumber(tap.position[0])}, ${formatNumber(tap.position[1])})`}
-            value={formatNumber(tap.sample.value)}
-          />
-          <Readout label="bilinear weights" value={tap.sample.taps.map((t) => formatNumber(t.weight)).join(', ')} />
-          <Readout
-            label="∂y / ∂Δp (row, column)"
-            value={`(${formatNumber(deformed.offsetGradient[selected][0])}, ${formatNumber(deformed.offsetGradient[selected][1])})`}
-          />
+          {ridge ? (
+            <>
+              <Select
+                label="offsets"
+                value={values.ridgePreset}
+                options={RIDGE_PRESETS}
+                onChange={(v) => set({ ridgePreset: v })}
+              />
+              <Select
+                label="kernel"
+                value={values.ridgeKernel}
+                options={KERNEL_LABELS}
+                onChange={(v) => set({ ridgeKernel: v })}
+              />
+            </>
+          ) : (
+            <>
+              <Select
+                label="offsets"
+                value={values.ringPreset}
+                options={RING_PRESETS}
+                onChange={(v) => set({ ringPreset: v })}
+              />
+              <Select
+                label="kernel"
+                value={values.ringKernel}
+                options={KERNEL_LABELS}
+                onChange={(v) => set({ ringKernel: v })}
+              />
+              <NumberField
+                label="output row"
+                value={values.row}
+                onChange={(v) => set({ row: v })}
+                min={1}
+                max={RING_SIZE - 2}
+                integer
+              />
+              <NumberField
+                label="output column"
+                value={values.col}
+                onChange={(v) => set({ col: v })}
+                min={1}
+                max={RING_SIZE - 2}
+                integer
+              />
+            </>
+          )}
         </>
       }
+      readouts={[
+        { label: 'regular output y(p0)', value: formatNumber(regular.value) },
+        { label: 'deformable output y(p0)', value: formatNumber(deformed.value) },
+        { label: 'effective dilation', value: formatNumber(dilation) },
+        {
+          label: `tap ${selected + 1}: offset Δp`,
+          value: `(${formatNumber(offsets[selected]?.[0] ?? 0)}, ${formatNumber(offsets[selected]?.[1] ?? 0)})`,
+        },
+        {
+          label: `tap ${selected + 1}: x at (${formatNumber(tap.position[0])}, ${formatNumber(tap.position[1])})`,
+          value: formatNumber(tap.value),
+        },
+        { label: 'bilinear weights', value: tap.neighbours.map((q) => formatNumber(q.weight)).join(', ') },
+        {
+          label: '∂y / ∂Δp (row, column)',
+          value: `(${formatNumber(deformed.offsetGradient[selected]?.[0] ?? 0)}, ${formatNumber(deformed.offsetGradient[selected]?.[1] ?? 0)})`,
+        },
+      ]}
     >
-      <Plot x={xAxis} y={yAxis} ariaLabel="Image with regular and deformed sampling positions">
-        <Raster x={range(n)} y={range(n)} z={z} valueLabel="pixel" />
-        <Points
-          name="regular grid p0 + p_n"
-          x={deformed.taps.map((t) => t.regular[1])}
-          y={deformed.taps.map((t) => t.regular[0])}
-          size={7}
-          muted
+      <div className="mx-auto max-w-lg">
+        <ResponsiveChart
+          square
+          build={build}
+          overlay={
+            <DraggablePoints
+              points={deformed.taps.map((q) => xy(q.position))}
+              colour={tk.tab1}
+              onActive={(i) => setSelected(i)}
+              onChange={drag}
+            />
+          }
         />
-        <Vectors
-          vectors={deformed.taps
-            .filter((t) => Math.hypot(t.position[0] - t.regular[0], t.position[1] - t.regular[1]) > 0.05)
-            .map((t) => ({ from: xy(t.regular), to: xy(t.position), head: 6, muted: true }))}
-        />
-        {neighbours.length > 0 && (
-          <Segments
-            segments={neighbours.map((t) => ({ from: xy(tap.position), to: [t.col, t.row] as [number, number] }))}
-            dashed
-          />
-        )}
-        {neighbours.length > 0 && (
-          <Points
-            name="bilinear neighbours of the selected tap"
-            x={neighbours.map((t) => t.col)}
-            y={neighbours.map((t) => t.row)}
-            labels={neighbours.map((t) => formatNumber(t.weight))}
-            size={6}
-            emphasis
-          />
-        )}
-        <Points
-          name="sampled positions p0 + p_n + Δp_n"
-          x={deformed.taps.map((t) => t.position[1])}
-          y={deformed.taps.map((t) => t.position[0])}
-          size={9}
-          slot={1}
-        />
-        {deformed.taps.map((t) => (
-          <Handle key={t.index} kind="point" at={xy(t.position)} onDrag={(p) => drag(t.index, p)} />
-        ))}
-      </Plot>
-    </Figure>
+      </div>
+    </FigureFrame>
   )
 }

@@ -1,24 +1,19 @@
-import { useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
+import { cartesian, histogram, lines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  Bars,
-  choice,
-  Curve,
-  Figure,
-  formatNumber,
-  Handle,
-  int,
-  Plot,
-  Readout,
-  seriesLayers,
-  type SeriesSpec,
-  slider,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
+  Choice,
+  DraggableLine,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
 import {
   T_END,
   forwardParticles,
-  histogram,
   joinPaths,
   normals,
   reverseParticles,
@@ -26,14 +21,22 @@ import {
   vpMixture,
   type ReverseKind,
 } from '../_shared/sde'
-import { linspace, toFlat } from 'aifn-compute/foundation/tensor'
+import { linspace, toFlat } from 'omai-engine/tensor'
 
 const STEPS = 250
 const PARTICLES = 2000
-/** Forward paths are simulated for the largest count once, so the slider only chooses how many to draw. */
+/** Forward paths are simulated for the largest count once, so the field only chooses how many to draw. */
 const MAX_PATHS = 50
 const H = T_END / STEPS
 const XS = toFlat(linspace(-4.5, 4.5, 181))
+const BINS = 60
+
+type Kind = Exclude<ReverseKind, 'ode'>
+const KINDS: { value: Kind; label: string }[] = [
+  { value: 'sde', label: 'f − g² ∇log p_t' },
+  { value: 'noscore', label: 'f only (no score)' },
+]
+const snapT = (v: number) => Number((Math.round(v / (5 * H)) * 5 * H).toFixed(4))
 
 /**
  * Forward noising of a two-mode density by dX = −½X dt + dW, and generation by the reverse-time SDE with the exact
@@ -41,23 +44,13 @@ const XS = toFlat(linspace(-4.5, 4.5, 181))
  * exact marginal p_t.
  */
 export function ReverseDiffusion() {
-  const state = useFigureState({
-    kind: choice<Exclude<ReverseKind, 'ode'>>(
-      [
-        { value: 'sde', label: 'f − g² ∇log p_t' },
-        { value: 'noscore', label: 'f only (no score)' },
-      ],
-      'sde',
-      { label: 'reverse drift' },
-    ),
-    t: slider(0, T_END, 1, { step: H * 5, label: 'time t' }),
-    count: int(14, { min: 1, max: MAX_PATHS, step: 1, label: 'paths', format: (v) => String(v) }),
-  })
+  const tk = useTokens()
+  const { values: state, set } = useParams({ kind: 'sde' as Kind, t: 1, count: 14 })
 
   const forward = useMemo(() => forwardParticles(sampleMixture(MAX_PATHS, 31), STEPS, 32), [])
   const reverse = useMemo(() => reverseParticles(state.kind, normals(PARTICLES, 33), STEPS, 34), [state.kind])
 
-  const pathSeries = useMemo<SeriesSpec[]>(() => {
+  const pathCurves = useMemo(() => {
     const fTimes = forward.map((_, k) => k * H)
     const rTimes = reverse.map((_, k) => T_END - k * H)
     // Draw the first `count` of the simulated particles, so raising the count adds paths and keeps the others.
@@ -65,19 +58,27 @@ export function ReverseDiffusion() {
     const fw = joinPaths(Array.from({ length: n }, (_, i) => ({ x: fTimes, y: forward.map((s) => s[i]) })))
     const rv = joinPaths(Array.from({ length: n }, (_, i) => ({ x: rTimes, y: reverse.map((s) => s[i]) })))
     return [
-      { name: 'forward: data → noise', type: 'line', ...fw, muted: true, thin: n > 1 },
-      { name: 'reverse: noise → data', type: 'line', ...rv, slot: 0, thin: n > 1 },
+      { name: 'forward: data → noise', ...fw, colour: tk.muted, width: 1, opacity: n > 1 ? 0.45 : 0.7 },
+      { name: 'reverse: noise → data', ...rv, colour: tk.tab0, ...(n > 1 ? { width: 1, opacity: 0.45 } : {}) },
     ]
-  }, [forward, reverse, state.count])
+  }, [forward, reverse, state.count, tk])
 
   const k = Math.round((T_END - state.t) / H)
-  const densitySeries = useMemo(() => {
-    const hist = histogram(reverse[k], -4.5, 4.5, 60)
+  const densityLayers = useMemo(() => {
+    const xs = Array.from(reverse[k])
+    // Scaled by all the particles, so those outside [−4.5, 4.5] still count in the total.
+    const weight = BINS / (xs.length * 9)
     return [
-      { name: 'reverse particles', x: hist.x, y: hist.y, slot: 0 },
-      { name: 'exact p_t', x: XS, y: XS.map((x) => vpMixture(x, state.t).p), emphasis: true },
-    ] as const
-  }, [reverse, k, state.t])
+      histogram(xs, {
+        bins: BINS,
+        range: [-4.5, 4.5],
+        weights: xs.map(() => weight),
+        name: 'reverse particles',
+        colour: tk.tab0,
+      }),
+      lines([{ name: 'exact p_t', x: XS, y: XS.map((x) => vpMixture(x, state.t).p), colour: tk.fg }]),
+    ]
+  }, [reverse, k, state.t, tk])
 
   const right = useMemo(() => reverse[k].reduce((s, x) => s + (x > -0.25 ? 1 : 0), 0) / PARTICLES, [reverse, k])
   const target = useMemo(() => {
@@ -86,31 +87,77 @@ export function ReverseDiffusion() {
     return s
   }, [state.t])
 
-  const xAxis = useAxis({ label: 't', range: [0, T_END] })
-  const yAxis = useAxis({ label: 'x', range: [-4.5, 4.5] })
-  const xAxis2 = useAxis({ label: 'x', range: [-4.5, 4.5] })
-  const yAxis2 = useAxis({ label: 'density', range: [0, 0.9] })
-  return (
-    <Figure
-      title="Running a diffusion backwards with the score"
-      state={state}
-      caption="Grey: the forward process dX = −½X dt + dW carries data from a two-mode density (35% near −2, 65% near 1.5) to N(0, 1) by t = 5. Colour: particles drawn from N(0, 1) at t = 5 and moved backwards by the reverse-time SDE, whose drift adds g²∇log p_t, with the exact score of the noised mixture. The paths slider sets how many paths of each kind are drawn, as light lines when there are several. The lower panel shows the reverse particles at the time on the slider against the exact p_t. Without the score term the reverse particles never find the data: their spread grows instead. Drag the vertical line to move in time."
+  const buildPaths = useCallback(
+    (fig: Figure) =>
+      cartesian([lines(pathCurves)], {
+        figure: fig,
+        x: { label: 't', limits: [0, T_END] },
+        y: { label: 'x', limits: [-4.5, 4.5] },
+      }),
+    [pathCurves],
+  )
+  const buildDensity = useCallback(
+    (fig: Figure) =>
+      cartesian(densityLayers, {
+        figure: fig,
+        x: { label: 'x', limits: [-4.5, 4.5] },
+        y: { label: 'density', limits: [0, 0.9] },
+      }),
+    [densityLayers],
+  )
 
-      readouts={
+  return (
+    <FigureFrame
+      width="fill"
+      height="auto"
+      title="Running a diffusion backwards with the score"
+      caption="Grey: the forward process dX = −½X dt + dW carries data from a two-mode density (35% near −2, 65% near 1.5) to N(0, 1) by t = 5. Colour: particles drawn from N(0, 1) at t = 5 and moved backwards by the reverse-time SDE, whose drift adds g²∇log p_t, with the exact score of the noised mixture. The paths field sets how many paths of each kind are drawn, as light lines when there are several. The lower panel shows the reverse particles at the chosen time against the exact p_t. Without the score term the reverse particles never find the data: their spread grows instead. Drag the vertical line to move in time."
+      controls={
         <>
-          <Readout label="share of particles right of −0.25" value={formatNumber(right)} />
-          <Readout label="same share under p_t" value={formatNumber(target)} />
+          <Choice label="reverse drift" value={state.kind} options={KINDS} onChange={(v) => set({ kind: v })} />
+          <NumberField
+            label="time t"
+            value={state.t}
+            onChange={(v) => set({ t: snapT(v) })}
+            min={0}
+            max={T_END}
+            step={H * 5}
+          />
+          <NumberField
+            label="paths"
+            value={state.count}
+            onChange={(v) => set({ count: v })}
+            min={1}
+            max={MAX_PATHS}
+            step={1}
+            integer
+          />
         </>
       }
+      readouts={[
+        { label: 'share of particles right of −0.25', value: formatNumber(right) },
+        { label: 'same share under p_t', value: formatNumber(target) },
+      ]}
     >
-      <Plot x={xAxis} y={yAxis} height={260}>
-        {seriesLayers(pathSeries)}
-        <Handle {...state.handle('t', { label: 't' })} />
-      </Plot>
-      <Plot x={xAxis2} y={yAxis2} height={200}>
-        <Bars {...densitySeries[0]} />
-        <Curve {...densitySeries[1]} />
-      </Plot>
-    </Figure>
+      <div className="flex flex-col gap-2">
+        <ResponsiveChart
+          aspect={720 / 260}
+          narrowAspect={1.6}
+          build={buildPaths}
+          overlay={
+            <DraggableLine
+              axis="x"
+              value={state.t}
+              onChange={(v) => set({ t: snapT(v) })}
+              min={0}
+              max={T_END}
+              step={H * 5}
+              label="t"
+            />
+          }
+        />
+        <ResponsiveChart aspect={720 / 200} narrowAspect={2} build={buildDensity} />
+      </div>
+    </FigureFrame>
   )
 }

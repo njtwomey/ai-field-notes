@@ -1,7 +1,11 @@
-import { useMemo } from 'react'
-import { Curve, Figure, formatNumber, Handle, int, Plot, Readout, useAxis, useFigureState } from 'aifn-render'
-import { eloExpected } from '../_shared/skill'
-import { stream, uniform } from 'aifn-compute/foundation/random'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { DraggableLine, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { eloExpected, eloUpdate } from 'omai-engine/pgm'
+import { Generator, keyFromPath } from 'omai-engine/random'
+import { item } from 'omai-engine/tensor'
 
 const N = 400
 const JUMP_AT = 150
@@ -14,13 +18,13 @@ const GAMES = Array.from({ length: N + 1 }, (_, g) => g)
  * 150 and `after` from then on. Every game is a Bernoulli draw from the logistic Elo model with the true ratings.
  */
 function simulate(K: number, after: number, seed: number): number[] {
-  const r = stream(seed)
+  const r = new Generator(keyFromPath(0, seed))
   const out = [BASE]
   let R = BASE
   for (let g = 1; g <= N; g++) {
     const truth = g <= JUMP_AT ? BASE : after
-    const s = uniform(r) < eloExpected(truth, BASE) ? 1 : 0
-    R += K * (s - eloExpected(R, BASE))
+    const s = item(r.uniform([])) < eloExpected(truth, BASE) ? 1 : 0
+    R = eloUpdate(R, BASE, s, K)[0]
     out.push(R)
   }
   return out
@@ -28,12 +32,12 @@ function simulate(K: number, after: number, seed: number): number[] {
 
 /** Standard deviation of the rating over a long run at a fixed true rating equal to the opponents'. */
 function stationarySd(K: number, seed: number, games = 5000): number {
-  const r = stream(seed + 1000)
+  const r = new Generator(keyFromPath(0, seed + 1000))
   let R = BASE
   let sum = 0
   let sum2 = 0
   for (let g = 0; g < games; g++) {
-    R += K * ((uniform(r) < 0.5 ? 1 : 0) - eloExpected(R, BASE))
+    R = eloUpdate(R, BASE, item(r.uniform([])) < 0.5 ? 1 : 0, K)[0]
     sum += R
     sum2 += R * R
   }
@@ -47,18 +51,15 @@ function meanPathTime(K: number, after: number): number {
   const target = BASE + 0.632 * (after - BASE)
   let R = BASE
   for (let g = 1; g <= 10000; g++) {
-    R += K * (p - eloExpected(R, BASE))
+    R = eloUpdate(R, BASE, p, K)[0]
     if (after >= BASE ? R >= target : R <= target) return g
   }
   return Infinity
 }
 
 export function EloLearningRate() {
-  const state = useFigureState({
-    K: int(32, { min: 2, max: 64, step: 1, label: 'K', format: (v) => String(v) }),
-    after: int(1700, { min: 1300, max: 1900, step: 10, label: 'true rating after game 150', format: (v) => String(v) }),
-    seed: int(1, { min: 1, max: 30, step: 1, label: 'seed', format: (v) => String(v) }),
-  })
+  const t = useTokens()
+  const { values: state, set } = useParams({ K: 32, after: 1700, seed: 1 })
 
   const res = useMemo(() => {
     const path = simulate(state.K, state.after, state.seed)
@@ -74,45 +75,80 @@ export function EloLearningRate() {
     }
   }, [state.K, state.after, state.seed])
 
-  const series = useMemo(
-    () =>
-      [
-        {
-          name: 'true rating',
-          x: [0, JUMP_AT, JUMP_AT, N],
-          y: [BASE, BASE, state.after, state.after],
-          emphasis: true,
-          dashed: true,
-        },
-        { name: 'K = 10', x: GAMES, y: res.slow, muted: true },
-        { name: `K = ${state.K}`, x: GAMES, y: res.path, slot: 0 },
-      ] as const,
-    [res, state.after, state.K],
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name: 'true rating',
+              x: [0, JUMP_AT, JUMP_AT, N],
+              y: [BASE, BASE, state.after, state.after],
+              colour: t.fg,
+              dash: 'dashed',
+              width: 2,
+            },
+            { name: 'K = 10', x: GAMES, y: res.slow, colour: t.muted, width: 1, opacity: 0.7 },
+            { name: `K = ${state.K}`, x: GAMES, y: res.path, colour: t.tab0, width: 2 },
+          ]),
+        ],
+        { figure: fig, x: { label: 'game', limits: [0, N] }, y: { label: 'rating', limits: [1200, 2000] } },
+      ),
+    [res, state.after, state.K, t],
   )
 
-  const xAxis = useAxis({ label: 'game', range: [0, N] })
-  const yAxis = useAxis({ label: 'rating', range: [1200, 2000] })
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="The K-factor is a learning rate"
-      state={state}
       caption="A player meets opponents rated at their true 1500. The player's true rating jumps at game 150; drag the dashed line after the jump to set the new level. A large K follows the jump quickly but jitters around the truth; a small K is smooth but slow. The rating noise grows like the square root of K, and the time to adapt shrinks like 1/K."
-
-      readouts={
+      controls={
         <>
-          <Readout label="rating sd over 5000 games at a fixed truth" value={formatNumber(res.noise)} />
-          <Readout label="theory √(K s / 2)" value={formatNumber(res.theoryNoise)} />
-          <Readout label="expected path: games to cover 63% of the jump" value={String(res.reach)} />
-          <Readout label="theory s / (K p(1 − p))" value={formatNumber(res.theoryTime)} />
+          <NumberField label="K" value={state.K} onChange={(v) => set({ K: v })} min={2} max={64} step={1} integer />
+          <NumberField
+            label="true rating after game 150"
+            value={state.after}
+            onChange={(v) => set({ after: v })}
+            min={1300}
+            max={1900}
+            step={10}
+            integer
+          />
+          <NumberField
+            label="seed"
+            value={state.seed}
+            onChange={(v) => set({ seed: v })}
+            min={1}
+            max={30}
+            step={1}
+            integer
+          />
         </>
       }
+      readouts={[
+        { label: 'rating sd over 5000 games at a fixed truth', value: formatNumber(res.noise) },
+        { label: 'theory √(K s / 2)', value: formatNumber(res.theoryNoise) },
+        { label: 'expected path: games to cover 63% of the jump', value: String(res.reach) },
+        { label: 'theory s / (K p(1 − p))', value: formatNumber(res.theoryTime) },
+      ]}
     >
-      <Plot x={xAxis} y={yAxis} height={300}>
-        <Curve {...series[0]} />
-        <Curve {...series[1]} />
-        <Curve {...series[2]} />
-        <Handle {...state.handle('after', { axis: 'y' })} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart
+        aspect={720 / 300}
+        build={build}
+        overlay={
+          <DraggableLine
+            axis="y"
+            value={state.after}
+            span={[JUMP_AT, N]}
+            min={1300}
+            max={1900}
+            step={10}
+            label="after"
+            onChange={(v) => set({ after: Math.round(Math.min(1900, Math.max(1300, v)) / 10) * 10 })}
+          />
+        }
+      />
+    </FigureFrame>
   )
 }

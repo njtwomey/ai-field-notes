@@ -1,28 +1,24 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+
+type VisualizerMode = 'pseudo_threshold' | 'anchoring_bias' | 'soft_temperature'
+
+const VISUALIZER_MODE_OPTIONS: { value: VisualizerMode; label: string }[] = [
+  { value: 'pseudo_threshold', label: 'Confidence Thresholding & Confirmation Bias (Lee 2013)' },
+  { value: 'anchoring_bias', label: 'Human-in-the-Loop Anchoring Distortion (Tversky 1974)' },
+  { value: 'soft_temperature', label: 'Distillation Soft Labels & Dark Knowledge (Hinton 2015)' },
+]
 
 export function ModelGeneratedLabelsVisualizer() {
-  const state = useFigureState({
-    visualizerMode: choice<'pseudo_threshold' | 'anchoring_bias' | 'soft_temperature'>(
-      [
-        { value: 'pseudo_threshold', label: 'Confidence Thresholding & Confirmation Bias (Lee 2013)' },
-        { value: 'anchoring_bias', label: 'Human-in-the-Loop Anchoring Distortion (Tversky 1974)' },
-        { value: 'soft_temperature', label: 'Distillation Soft Labels & Dark Knowledge (Hinton 2015)' },
-      ],
-      'pseudo_threshold',
-      { label: 'diagnostic mode' },
-    ),
-    threshold: slider(0.5, 0.98, 0.85, {
-      step: 0.02,
-      label: 'confidence acceptance threshold tau',
-    }),
-    temperature: slider(1.0, 8.0, 3.0, {
-      step: 0.5,
-      label: 'distillation temperature tau',
-    }),
+  const { values, set } = useParams({
+    visualizerMode: 'pseudo_threshold' as VisualizerMode,
+    threshold: 0.85,
+    temperature: 3.0,
   })
 
-  const { visualizerMode, threshold, temperature } = state
+  const { visualizerMode, threshold, temperature } = values
 
   const results = useMemo(() => {
     if (visualizerMode === 'pseudo_threshold') {
@@ -119,75 +115,117 @@ export function ModelGeneratedLabelsVisualizer() {
     }
   }, [visualizerMode, threshold, temperature])
 
-  const axisX = useAxis({
-    label: results.axisXLabel,
-    range: results.xRange,
-  })
-
-  const axisY = useAxis({
-    label: results.axisYLabel,
-    range: results.yRange,
-  })
+  const t = useTokens()
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name:
+                visualizerMode === 'pseudo_threshold'
+                  ? 'Label Error Rate'
+                  : visualizerMode === 'anchoring_bias'
+                    ? 'Blank-Slate Human Error Baseline'
+                    : 'Hard One-Hot Ground Truth',
+              x: results.x,
+              y: results.baseline,
+              colour: t.tab2,
+              width: 1.8,
+              dash: 'dashed',
+            },
+          ]),
+          lines([
+            {
+              name:
+                visualizerMode === 'pseudo_threshold'
+                  ? 'Retained Data Coverage'
+                  : visualizerMode === 'anchoring_bias'
+                    ? 'Anchored Review Error Rate'
+                    : 'Soft Teacher Target Probabilities',
+              x: results.x,
+              y: results.y,
+              colour: t.tab0,
+              width: 2.5,
+            },
+          ]),
+          points([
+            {
+              name: 'Sample Points',
+              x: results.x,
+              y: results.y,
+              colour: visualizerMode === 'anchoring_bias' ? t.tab1 : t.tab0,
+              size: 7,
+            },
+          ]),
+        ],
+        {
+          figure: fig,
+          title: 'Model-Generated Label Profiles',
+          x: { label: results.axisXLabel, limits: results.xRange },
+          y: { label: results.axisYLabel, limits: results.yRange },
+        },
+      ),
+    [results, visualizerMode, t],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Model-Generated Supervision & Human Anchoring Inspector"
-      state={state}
-      hoverReadout={false}
       caption="Quantifying model-generated label dynamics: self-training confidence threshold trade-offs, human cognitive anchoring during pre-filled QA review, and temperature-scaled knowledge distillation."
-      readouts={
+      controls={
         <>
-          <Readout label="Operating State" value={results.stat1} />
-          <Readout label="Yield / Accuracy" value={results.stat2} />
-          <Readout label="Distortion Metric" value={results.stat3} />
-          <Readout
-            label="Methodological Notice"
-            value={results.warning}
-            color={
-              (visualizerMode === 'pseudo_threshold' && threshold < 0.75) || visualizerMode === 'anchoring_bias'
-                ? 'var(--red-600)'
-                : 'var(--blue-600)'
-            }
+          <Select
+            label="diagnostic mode"
+            value={values.visualizerMode}
+            options={VISUALIZER_MODE_OPTIONS}
+            onChange={(v) => set({ visualizerMode: v })}
+          />
+          <NumberField
+            label="confidence acceptance threshold tau"
+            value={values.threshold}
+            onChange={(v) => set({ threshold: v })}
+            min={0.5}
+            max={0.98}
+            step={0.02}
+          />
+          <NumberField
+            label="distillation temperature tau"
+            value={values.temperature}
+            onChange={(v) => set({ temperature: v })}
+            min={1.0}
+            max={8.0}
+            step={0.5}
           />
         </>
       }
+      readouts={[
+        { label: 'Operating State', value: results.stat1 },
+        { label: 'Yield / Accuracy', value: results.stat2 },
+        { label: 'Distortion Metric', value: results.stat3 },
+        {
+          label: (
+            <>
+              <span
+                aria-hidden
+                className="mr-1.5 inline-block size-2 rounded-full"
+                style={{
+                  background:
+                    (visualizerMode === 'pseudo_threshold' && threshold < 0.75) || visualizerMode === 'anchoring_bias'
+                      ? t.tab7
+                      : t.tab0,
+                }}
+              />
+              Methodological Notice
+            </>
+          ),
+          value: results.warning,
+        },
+      ]}
     >
-      <Plot x={axisX} y={axisY} title="Model-Generated Label Profiles">
-        <Curve
-          name={
-            visualizerMode === 'pseudo_threshold'
-              ? 'Label Error Rate'
-              : visualizerMode === 'anchoring_bias'
-                ? 'Blank-Slate Human Error Baseline'
-                : 'Hard One-Hot Ground Truth'
-          }
-          x={results.x}
-          y={results.baseline}
-          slot={2}
-          dashed
-          width={1.8}
-        />
-        <Curve
-          name={
-            visualizerMode === 'pseudo_threshold'
-              ? 'Retained Data Coverage'
-              : visualizerMode === 'anchoring_bias'
-                ? 'Anchored Review Error Rate'
-                : 'Soft Teacher Target Probabilities'
-          }
-          x={results.x}
-          y={results.y}
-          slot={0}
-          width={2.5}
-        />
-        <Points
-          name="Sample Points"
-          x={results.x}
-          y={results.y}
-          slot={visualizerMode === 'anchoring_bias' ? 1 : 0}
-          size={7}
-        />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

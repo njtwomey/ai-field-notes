@@ -1,20 +1,11 @@
-import { useMemo } from 'react'
-import {
-  Curve,
-  Figure,
-  float,
-  formatNumber,
-  Handle,
-  Plot,
-  Points,
-  Readout,
-  seriesLayers,
-  type SeriesSpec,
-  slider,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { DraggablePoints, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
 import { averagePrecision, binormalAuc, binormalEer, curves, nearestIndex, rates } from './binormal'
+
+const clampT = (t: number) => Math.min(8, Math.max(-4, t))
 
 /**
  * ROC and precision-recall curves of the binormal model side by side. Prevalence changes the PR curve and leaves the
@@ -33,75 +24,127 @@ export function RocPrCurves({
   separation?: number
   showEer?: boolean
 }) {
-  const state = useFigureState({
-    pi: slider(0.01, 0.5, prevalence, { step: 0.01, label: 'prevalence π' }),
-    d: float(separation, { min: 0, max: 4, step: 0.1, label: 'separation d' }),
-    t: slider(-4, 8, separation / 2, { step: 0.01, label: 'threshold t' }),
-  })
+  const tk = useTokens()
+  const { values, set } = useParams({ pi: prevalence, d: separation, t: separation / 2 })
+  const { pi, d, t } = values
 
-  const c = useMemo(() => curves(state.d, state.pi), [state.d, state.pi])
-  const ap = useMemo(() => averagePrecision(state.d, state.pi), [state.d, state.pi])
-  const at = rates(state.t, state.d)
-  const precisionAt = (state.pi * at.tpr) / (state.pi * at.tpr + (1 - state.pi) * at.fpr || 1)
-  const eer = binormalEer(state.d)
+  const c = useMemo(() => curves(d, pi), [d, pi])
+  const ap = useMemo(() => averagePrecision(d, pi), [d, pi])
+  const at = rates(t, d)
+  const precisionAt = (pi * at.tpr) / (pi * at.tpr + (1 - pi) * at.fpr || 1)
+  const eer = binormalEer(d)
 
-  const roc: SeriesSpec[] = [
-    { name: 'chance', type: 'line', x: [0, 1], y: [0, 1], dashed: true, muted: true },
-    { name: 'ROC curve', type: 'line', x: c.fpr, y: c.tpr, slot: 0 },
-    ...(showEer
-      ? [
-          { name: 'FPR = FNR', type: 'line' as const, x: [0, 1], y: [1, 0], dashed: true, slot: 2 },
-          { name: 'equal error rate', type: 'scatter' as const, x: [eer], y: [1 - eer], slot: 2 },
-        ]
-      : []),
-  ]
-  const pr = [
-    { name: 'chance (precision = π)', x: [0, 1], y: [state.pi, state.pi], dashed: true, muted: true },
-    { name: 'PR curve', x: c.tpr, y: c.precision, slot: 1 },
-    { name: 'operating point', x: [at.tpr], y: [precisionAt], emphasis: true },
-  ] as const
-  // The operating point is a location on the ROC curve: dragging moves it along the curve, which sets the threshold.
+  const buildRoc = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'chance', x: [0, 1], y: [0, 1], colour: tk.muted, dash: 'dashed', width: 1, opacity: 0.7 },
+            { name: 'ROC curve', x: c.fpr, y: c.tpr, colour: tk.tab0, width: 2 },
+            ...(showEer
+              ? [{ name: 'FPR = FNR', x: [0, 1], y: [1, 0], colour: tk.tab2, dash: 'dashed' as const, width: 2 }]
+              : []),
+          ]),
+          ...(showEer ? [points([{ name: 'equal error rate', x: [eer], y: [1 - eer], colour: tk.tab2 }])] : []),
+          points([{ x: [at.fpr], y: [at.tpr], labels: ['operating point'], symbol: 'none', labelOffset: [8, 10] }]),
+        ],
+        {
+          figure: fig,
+          aspect: 'equal',
+          x: { label: 'false-positive rate', limits: [0, 1] },
+          y: { label: 'true-positive rate', limits: [0, 1] },
+        },
+      ),
+    [c, showEer, eer, at.fpr, at.tpr, tk],
+  )
 
-  const xAxis = useAxis({ label: 'false-positive rate', range: [0, 1] })
-  const yAxis = useAxis({ label: 'true-positive rate', range: [0, 1], equal: xAxis })
-  const xAxis2 = useAxis({ label: 'recall', range: [0, 1] })
-  const yAxis2 = useAxis({ label: 'precision', range: [0, 1], equal: xAxis2 })
+  const buildPr = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name: 'chance (precision = π)',
+              x: [0, 1],
+              y: [pi, pi],
+              colour: tk.muted,
+              dash: 'dashed',
+              width: 1,
+              opacity: 0.7,
+            },
+            { name: 'PR curve', x: c.tpr, y: c.precision, colour: tk.tab1, width: 2 },
+          ]),
+          points([{ name: 'operating point', x: [at.tpr], y: [precisionAt], colour: tk.fg }]),
+        ],
+        {
+          figure: fig,
+          aspect: 'equal',
+          x: { label: 'recall', limits: [0, 1] },
+          y: { label: 'precision', limits: [0, 1] },
+        },
+      ),
+    [c, pi, at.tpr, precisionAt, tk],
+  )
+
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title={title}
-      state={state}
       caption={
         caption ??
         'Scores are N(0, 1) for negatives and N(d, 1) for positives. Left: the ROC curve, true-positive rate against false-positive rate over all thresholds. Right: precision against recall. Drag the operating point along the ROC curve to move the threshold. Lower the prevalence: the ROC curve and AUROC do not move, while precision and average precision fall.'
       }
-
-      readouts={
+      controls={
         <>
-          <Readout label="AUROC" value={formatNumber(binormalAuc(state.d))} />
-          <Readout label="average precision" value={formatNumber(ap)} />
-          <Readout label="TPR" value={formatNumber(at.tpr)} />
-          <Readout label="FPR" value={formatNumber(at.fpr)} />
-          <Readout label="precision" value={formatNumber(precisionAt)} />
-          {showEer && <Readout label="EER" value={formatNumber(eer)} />}
+          <NumberField
+            label="prevalence π"
+            value={pi}
+            onChange={(v) => set({ pi: v })}
+            min={0.01}
+            max={0.5}
+            step={0.01}
+          />
+          <NumberField
+            label="separation d"
+            value={d}
+            onChange={(v) => set({ d: v })}
+            min={0}
+            max={4}
+            step={0.1}
+            slider={false}
+          />
+          <NumberField label="threshold t" value={t} onChange={(v) => set({ t: v })} min={-4} max={8} step={0.01} />
         </>
       }
+      readouts={[
+        { label: 'AUROC', value: formatNumber(binormalAuc(d)) },
+        { label: 'average precision', value: formatNumber(ap) },
+        { label: 'TPR', value: formatNumber(at.tpr) },
+        { label: 'FPR', value: formatNumber(at.fpr) },
+        { label: 'precision', value: formatNumber(precisionAt) },
+        ...(showEer ? [{ label: 'EER', value: formatNumber(eer) }] : []),
+      ]}
     >
       <div className="grid gap-4 md:grid-cols-2">
-        <Plot x={xAxis} y={yAxis}>
-          {seriesLayers(roc)}
-          <Handle
-            kind="point"
-            at={[at.fpr, at.tpr]}
-            label="operating point"
-            onDrag={(p) => state.set('t', c.thresholds[nearestIndex(c.fpr, c.tpr, p)])}
-          />
-        </Plot>
-        <Plot x={xAxis2} y={yAxis2}>
-          <Curve {...pr[0]} />
-          <Curve {...pr[1]} />
-          <Points {...pr[2]} />
-        </Plot>
+        <ResponsiveChart
+          className="min-w-0"
+          square
+          build={buildRoc}
+          overlay={
+            <DraggablePoints
+              points={[[at.fpr, at.tpr]]}
+              onChange={(pts) => {
+                const p = pts[0]
+                if (p) set({ t: clampT(c.thresholds[nearestIndex(c.fpr, c.tpr, [p[0], p[1]])]) })
+              }}
+              colour={tk.fg}
+              labels={['operating point']}
+            />
+          }
+        />
+        <ResponsiveChart className="min-w-0" square build={buildPr} />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

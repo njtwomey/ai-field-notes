@@ -1,7 +1,12 @@
-import { useMemo } from 'react'
-import { choice, Figure, float, formatNumber, int, Plot, Raster, Readout, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import palette from '@design/palette.json'
+import { cartesian, heatmap } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
 import { stft } from '../_shared/audio'
-import { normal, stream } from 'aifn-compute/foundation/random'
+import { Generator } from 'omai-engine/random'
+import { item } from 'omai-engine/tensor'
 
 const FS = 8000
 const LENGTH = 2 * FS
@@ -10,6 +15,10 @@ const HOP = 128
 const LEAD = 0.3 // seconds of noise before the tone, used to estimate the noise spectrum
 
 type Method = 'subtraction' | 'wiener'
+const METHODS: { value: Method; label: string }[] = [
+  { value: 'subtraction', label: 'power subtraction' },
+  { value: 'wiener', label: 'Wiener, decision-directed' },
+]
 
 /**
  * Magnitude-domain speech enhancement on a gliding harmonic tone in white noise. The noise power spectrum is averaged
@@ -17,22 +26,10 @@ type Method = 'subtraction' | 'wiener'
  * Wiener rule applies SNR/(1+SNR) with the decision-directed a priori SNR.
  */
 export function SpectralSubtraction() {
-  const state = useFigureState({
-    method: choice<Method>(
-      [
-        { value: 'subtraction', label: 'power subtraction' },
-        { value: 'wiener', label: 'Wiener, decision-directed' },
-      ],
-      'subtraction',
-      { label: 'method' },
-    ),
-    snrDb: int(0, { min: -10, max: 15, step: 1, label: 'input SNR (dB)' }),
-    alpha: float(2, { min: 1, max: 5, step: 0.1, label: 'over-subtraction α' }),
-    floor: float(0.02, { min: 0, max: 0.3, step: 0.01, label: 'spectral floor β' }),
-  })
+  const { values, set } = useParams({ method: 'subtraction' as Method, snrDb: 0, alpha: 2, floor: 0.02 })
 
   const r = useMemo(() => {
-    const g = stream(8)
+    const g = new Generator(8)
     // A tone gliding from 200 to 300 Hz with 8 harmonics, silent for the first LEAD seconds.
     const clean = Array.from({ length: LENGTH }, (_, n) => {
       const t = n / FS
@@ -44,8 +41,8 @@ export function SpectralSubtraction() {
       return s
     })
     const cleanPower = clean.reduce((a, v) => a + v * v, 0) / (LENGTH * (1 - LEAD / (LENGTH / FS)))
-    const sigma = Math.sqrt(cleanPower / 10 ** (state.snrDb / 10))
-    const noisy = clean.map((v) => v + sigma * normal(g))
+    const sigma = Math.sqrt(cleanPower / 10 ** (values.snrDb / 10))
+    const noisy = clean.map((v) => v + sigma * item(g.normal([])))
     const X = stft(noisy, SIZE, HOP).frames
     const S = stft(clean, SIZE, HOP).frames
     const leadFrames = Math.floor((LEAD * FS - SIZE) / HOP) + 1
@@ -59,7 +56,8 @@ export function SpectralSubtraction() {
       const prevClean = enhanced.at(-1) ?? new Array<number>(bins).fill(0)
       const out = Array.from(frame, (m, k) => {
         const p = m * m
-        if (state.method === 'subtraction') return Math.sqrt(Math.max(p - state.alpha * noisePower[k], state.floor * p))
+        if (values.method === 'subtraction')
+          return Math.sqrt(Math.max(p - values.alpha * noisePower[k], values.floor * p))
         // Decision-directed a priori SNR (Ephraim–Malah), then the Wiener gain.
         const post = p / noisePower[k]
         const prio = 0.98 * ((prevClean[k] * prevClean[k]) / noisePower[k]) + 0.02 * Math.max(post - 1, 0)
@@ -86,33 +84,87 @@ export function SpectralSubtraction() {
       before: snr(Xarr),
       after: snr(enhanced),
     }
-  }, [state.method, state.snrDb, state.alpha, state.floor])
+  }, [values.method, values.snrDb, values.alpha, values.floor])
 
-  const xAxis = useAxis({ label: 'time (s)' })
-  const yAxis = useAxis({ label: 'frequency (Hz)' })
-  const xAxis2 = useAxis({ label: 'time (s)' })
-  const yAxis2 = useAxis({ label: 'frequency (Hz)' })
+  const noisyLayer = useMemo(
+    () =>
+      heatmap(r.noisyDb, {
+        x: r.times,
+        y: r.freqs,
+        smooth: 'cells',
+        ramp: palette.sequential,
+        range: [-60, 0],
+        label: 'dB',
+      }),
+    [r],
+  )
+  const enhancedLayer = useMemo(
+    () =>
+      heatmap(r.enhancedDb, {
+        x: r.times,
+        y: r.freqs,
+        smooth: 'cells',
+        ramp: palette.sequential,
+        range: [-60, 0],
+        label: 'dB',
+      }),
+    [r],
+  )
+  const top = useCallback(
+    (fig: Figure) => cartesian([noisyLayer], { figure: fig, x: { label: 'time (s)' }, y: { label: 'frequency (Hz)' } }),
+    [noisyLayer],
+  )
+  const bottom = useCallback(
+    (fig: Figure) =>
+      cartesian([enhancedLayer], { figure: fig, x: { label: 'time (s)' }, y: { label: 'frequency (Hz)' } }),
+    [enhancedLayer],
+  )
+
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Spectral subtraction and the Wiener rule"
-      state={state}
       caption="A gliding harmonic tone in white noise; the first 0.3 s is noise only and gives the noise estimate. Top: the noisy spectrogram. Bottom: after enhancement. Plain subtraction (α = 1, no floor) leaves isolated random peaks wherever the noise happened to exceed its average: musical noise. Over-subtraction and a spectral floor suppress them at the cost of thinning the signal. The Wiener rule with a decision-directed a priori SNR smooths the gain over time and gives much less musical noise. The readouts compare magnitudes with the clean signal's."
-
-      readouts={
+      controls={
         <>
-          <Readout label="magnitude SNR, noisy" value={`${formatNumber(r.before)} dB`} />
-          <Readout label="magnitude SNR, enhanced" value={`${formatNumber(r.after)} dB`} />
+          <Select label="method" value={values.method} options={METHODS} onChange={(v) => set({ method: v })} />
+          <NumberField
+            label="input SNR (dB)"
+            value={values.snrDb}
+            onChange={(v) => set({ snrDb: v })}
+            min={-10}
+            max={15}
+            step={1}
+            integer
+          />
+          <NumberField
+            label="over-subtraction α"
+            value={values.alpha}
+            onChange={(v) => set({ alpha: v })}
+            min={1}
+            max={5}
+            step={0.1}
+          />
+          <NumberField
+            label="spectral floor β"
+            value={values.floor}
+            onChange={(v) => set({ floor: v })}
+            min={0}
+            max={0.3}
+            step={0.01}
+          />
         </>
       }
+      readouts={[
+        { label: 'magnitude SNR, noisy', value: `${formatNumber(r.before)} dB` },
+        { label: 'magnitude SNR, enhanced', value: `${formatNumber(r.after)} dB` },
+      ]}
     >
-      <div className="space-y-4">
-        <Plot x={xAxis} y={yAxis} height={220}>
-          <Raster x={r.times} y={r.freqs} z={r.noisyDb} range={[-60, 0]} valueLabel={'dB'} />
-        </Plot>
-        <Plot x={xAxis2} y={yAxis2} height={220}>
-          <Raster x={r.times} y={r.freqs} z={r.enhancedDb} range={[-60, 0]} valueLabel={'dB'} />
-        </Plot>
+      <div className="flex flex-col gap-4">
+        <ResponsiveChart aspect={720 / 220} narrowAspect={1.8} build={top} />
+        <ResponsiveChart aspect={720 / 220} narrowAspect={1.8} build={bottom} />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

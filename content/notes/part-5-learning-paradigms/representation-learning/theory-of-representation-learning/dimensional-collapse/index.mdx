@@ -1,26 +1,175 @@
 ---
 title: 'Dimensional collapse'
 kind: concept
-summary: 'Dimensional collapse is when embeddings span a subspace of far lower dimension than their width without collapsing to a point. The singular values of the embedding covariance diagnose it; variance and covariance penalties (VICReg) and whitening prevent it.'
-tags: [representation-learning, learning-theory]
-aliases: ['embedding collapse', 'complete collapse', 'partial collapse']
+summary: 'Dimensional collapse: embeddings that vary only within a subspace of far lower dimension than their width. Strong augmentation and the implicit bias of deep encoders cause it, the spectrum of the embedding covariance diagnoses it, and decorrelation and whitening prevent it.'
+tags: [representation-learning, learning-theory, self-supervised-learning, worked-example]
+aliases: ['embedding collapse', 'complete collapse', 'partial collapse', 'DirectCLR']
 requires: [non-contrastive-learning, singular-value-decomposition]
-related: [effective-rank-and-representation-geometry, whitening-and-decorrelation, self-distillation-and-dino]
-references: []
-status: stub
-updated: 2026-10-17
+related: [effective-rank-and-representation-geometry, whitening-and-decorrelation, self-distillation-and-dino, contrastive-learning, implicit-regularisation, theory-of-contrastive-learning]
+references: [jing2022, hua2021, garrido2023, ermolov2021, bardes2022, zbontar2021, tian2021, chen2020]
+status: draft
+updated: 2026-12-05
 ---
 
+import { CollapseSpectrum } from './CollapseSpectrum'
+
 <Definition>
-To be written.
+Let an encoder map $n$ inputs to embeddings $\zvec_1, \dots, \zvec_n \in \reals^d$ with mean $\bar{\zvec}$, and let
+$\Cmat = \frac1n \sum_i (\zvec_i - \bar{\zvec})(\zvec_i - \bar{\zvec})\transpose$ be their $d \times d$ covariance.
+**Complete collapse** is $\Cmat = \zeros$: every input gets the same embedding. **Dimensional collapse** is the case
+where $\Cmat$ is nonzero but has only $r \ll d$ eigenvalues that are not negligible: the embeddings vary, but only
+within an $r$-dimensional subspace <Cite id="jing2022" /> <Cite id="hua2021" />. The eigenvalue spectrum of $\Cmat$,
+or a summary of it such as the effective rank, measures how far a representation has collapsed.
 </Definition>
 
 ## Intuition
 
-## Details
+Joint-embedding methods learn by making two augmented views of one input map to nearby embeddings. The trivial
+solution maps every input to one point, and every method adds something against it: negatives in
+<NoteLink to="contrastive-learning">contrastive learning</NoteLink>, or a stop-gradient, a variance penalty or a
+redundancy penalty in <NoteLink to="non-contrastive-learning">non-contrastive learning</NoteLink>.
+
+Preventing the single point is not enough. A direction of the embedding space is useful only if the encoder can keep
+the two views close along it. Directions along which augmentation moves inputs a lot are expensive to keep, and an
+objective that does not require them lets them die. The result is a representation that varies along a few cheap
+directions and is constant along the rest. A <NoteLink to="probing-classifiers">linear probe</NoteLink> can then use
+only those few directions, and information that the downstream task needs may be gone.
+
+## Why a variance floor alone collapses dimensions
+
+A linear encoder shows the mechanism exactly. Let the data be $\xvec \sim \Gauss(\zeros, \eye_d)$ and let each view
+add independent noise $\nvec \sim \Gauss(\zeros, \diag(\sigma_1^2, \dots, \sigma_d^2))$, with the coordinates ordered
+so that $\sigma_1 < \sigma_2 < \dots < \sigma_d$. Output $k$ of the encoder is $z_k = \wvec_k\transpose(\xvec + \nvec)$.
+
+The invariance term for this output is the expected squared difference between the two views,
+
+$$
+\expect\brack{\paren{\wvec_k\transpose(\nvec - \nvec')}^2} = 2 \sum_i w_{ki}^2 \sigma_i^2,
+$$
+
+and the variance of the output on one view is $\sum_i w_{ki}^2 (1 + \sigma_i^2)$.
+
+- **Invariance alone.** The first expression is zero at $\wvec_k = \zeros$. Every output becomes constant: complete
+  collapse.
+- **Invariance with a variance floor.** VICReg's variance term is a hinge that asks each output's standard deviation to
+  be at least 1 <Cite id="bardes2022" />. Write $a_i = w_{ki}^2 (1 + \sigma_i^2) \ge 0$ for the share of variance the
+  output draws from input direction $i$. The problem becomes: minimise $\sum_i c_i a_i$ subject to $\sum_i a_i \ge 1$,
+  with cost per unit of variance
+
+  $$
+  c_i = \frac{2\sigma_i^2}{1 + \sigma_i^2}.
+  $$
+
+  The objective is linear in the shares, so the minimum puts all the variance on the cheapest direction, the least
+  noisy one, $i = 1$. Every output solves the same problem independently, so every row of the encoder points along
+  the same direction. The embeddings have full variance and rank 1: dimensional collapse.
+- **Adding a covariance penalty.** VICReg's third term penalises the squared off-diagonal entries of the embedding
+  covariance <Cite id="bardes2022" />. Uncorrelated outputs with unit variance must draw on different input directions,
+  and each extra direction costs a larger $c_i$. The trade-off between the invariance weight and the covariance weight
+  decides how many directions survive. Barlow Twins drives the cross-correlation matrix of the two views towards the
+  identity and has the same effect <Cite id="zbontar2021" />.
+
+The cost $c_i$ grows with the noise, so the directions that collapse first are those the augmentation disturbs most.
+
+## Strong augmentation in contrastive learning
+
+Negatives push embeddings apart, so contrastive learning has no single-point solution. It still collapses dimensions.
+Jing et al. analysed <Gloss name="infonce" /> with a linear encoder $\zvec = \Wmat\xvec$ <Cite id="jing2022" />. Under
+gradient flow the weights evolve as
+
+$$
+\dot{\Wmat} = \Wmat\Xmat, \qquad \Xmat = \hat{\Sigmamat}_0 - \hat{\Sigmamat}_1,
+$$
+
+where $\hat{\Sigmamat}_0$ is a weighted covariance of the differences between embeddings of different inputs and
+$\hat{\Sigmamat}_1$ a weighted covariance of the differences between the two views of one input. The weights are the
+softmax probabilities of the InfoNCE loss, so they depend on the temperature.
+
+Treat $\Xmat$ as fixed, with eigenpairs $(\lambda_j, \vvec_j)$. The solution is $\Wmat(t) = \Wmat(0)\, e^{\Xmat t}$, so
+the component of each row of $\Wmat$ along $\vvec_j$ is multiplied by $e^{\lambda_j t}$. A direction in which the
+augmentation spreads the views more than the data spreads different inputs has $\lambda_j < 0$, and the encoder's
+response along it decays exponentially. The embedding covariance $\Wmat\, \Sigmamat_x \Wmat\transpose$ then loses
+those directions. Strong augmentation is what makes contrastive learning work, and it is also what makes some
+dimensions collapse.
+
+## Implicit regularisation in deep encoders
+
+Jing et al. found a second mechanism that needs no strong augmentation <Cite id="jing2022" />. In an encoder with two or
+more linear layers, <NoteLink to="gradient-descent">gradient descent</NoteLink> aligns the singular vectors of adjacent
+layers. Each singular value then grows at a rate that increases with its current size. Directions that start small grow
+slowly and stay small within any finite training run. This bias towards low-rank solutions is a form of <NoteLink
+to="implicit-regularisation">implicit regularisation</NoteLink>, and it collapses dimensions even when every eigenvalue
+of $\Xmat$ is positive.
+
+The projector of SimCLR is such a multi-layer map. Jing et al. argue that it absorbs the collapse, so the backbone
+representation before the projector keeps more dimensions than the embedding after it. Their **DirectCLR** drops the
+trainable projector and applies InfoNCE to the first $d_0$ coordinates of the backbone representation. On
+<Gloss name="imagenet" /> with a ResNet-50 and 100 epochs, DirectCLR reached 62.7% linear-probe accuracy, against 61.1%
+for SimCLR with a trainable linear projector and 51.5% with no projector. SimCLR's standard two-layer projector reached
+66.5% <Cite id="jing2022" />.
+
+<CollapseSpectrum />
 
 ## Worked example
 
+**Cost of each direction.** Take the figure's noise levels for three input directions: $\sigma = 0.2, 1.0, 1.6$.
+
+1. $c = 2(0.04) / 1.04 = 0.077$ for the least noisy direction.
+2. $c = 2(1.00) / 2.00 = 1.000$ for the middle one.
+3. $c = 2(2.56) / 3.56 = 1.438$ for the noisiest.
+
+An output with unit variance pays 0.077 in invariance loss if it uses the first direction and 1.438 if it uses the
+third. With a variance floor and no covariance term, every output takes the first, as the derivation predicts.
+
+**Measuring the collapse.** Four centred embeddings in $\reals^3$ form the rows of
+
+$$
+\Zmat = \begin{pmatrix} 2 & 0 & 0 \\ -2 & 0 & 0 \\ 0 & 1 & 0 \\ 0 & -1 & 0 \end{pmatrix}.
+$$
+
+1. **<NoteLink to="singular-value-decomposition">Singular values</NoteLink>.** The columns are orthogonal, with norms
+   $\sqrt{8} = 2.83$, $\sqrt{2} = 1.41$ and 0, so these are the singular values. The third coordinate has collapsed.
+2. **Normalise.** Divide by their sum $3\sqrt2 = 4.24$: $p = (2/3, 1/3, 0)$.
+3. **Entropy.** $H = -\tfrac23 \log \tfrac23 - \tfrac13 \log \tfrac13 = 0.270 + 0.366 = 0.637$ nats.
+4. **Effective rank.** $e^{H} = 1.89$, between 1 (one direction) and 2 (two equal directions), against a width of 3.
+
+This is the effective rank of Roy and Vetterli, which RankMe applies to the embeddings of a trained network
+<Cite id="garrido2023" />. The <NoteLink to="effective-rank-and-representation-geometry">effective rank</NoteLink> note
+treats it in detail.
+
+## Preventing and detecting it
+
+- **Decorrelate or whiten the embeddings.** The covariance terms of VICReg and Barlow Twins penalise redundant outputs.
+  W-MSE whitens each batch of embeddings, so their covariance is the identity, before it compares the views, which
+  leaves no direction free to collapse <Cite id="ermolov2021" />. Hua et al. traced dimensional collapse to strong
+  correlations between embedding axes and prevented it with decorrelated <NoteLink to="batch-normalisation">batch
+  normalisation</NoteLink> <Cite id="hua2021" />.
+- **Keep a projector and probe before it.** The collapse concentrates in the projector's output, so features are taken
+  from the backbone <Cite id="chen2020" />.
+- **Choose the augmentation strength.** Augmentation that is too strong along a direction removes that direction from
+  the representation. That is wanted for nuisance factors and harmful for factors the downstream task needs.
+- **Monitor the spectrum.** Garrido et al. found that the effective rank of the embeddings tracks downstream accuracy
+  across hyperparameters, and proposed RankMe to select hyperparameters without labels <Cite id="garrido2023" />.
+
+In non-contrastive methods the asymmetric architecture of BYOL and SimSiam prevents complete collapse, and the
+eigenvalues of the embedding correlation matrix decide which directions the predictor keeps <Cite id="tian2021" />.
+
 ## Assumptions
 
+- The analyses are for linear encoders, or deep linear ones, trained by gradient flow, with the weighting matrix
+  $\Xmat$ treated as fixed. Real networks are nonlinear and $\Xmat$ changes during training. The mechanisms are
+  borrowed as explanations, and the experiments of Jing et al. on <Gloss name="resnet" plural /> agree with them.
+- Effective rank does not depend on the scale of the embeddings, so a representation that is shrinking towards a
+  point still reports the rank of what is left. The figure reports 0 once the total variance has fallen by a factor of
+  a million.
+
 ## Pitfalls
+
+- **Checking only for complete collapse.** A loss that stays finite and a nonzero embedding variance are both
+  compatible with a rank-1 representation.
+- **Measuring the wrong layer.** The projector's output can be collapsed while the backbone is not, so a spectrum
+  measured on one layer says little about the other.
+- **Reading low rank as failure.** A downstream task that depends on few factors can be solved from a low-rank
+  representation. Collapse is harmful when the lost directions carry information that the task needs.
+- **Comparing effective ranks across widths.** The effective rank is bounded by the width, so compare it as a fraction
+  of $d$ or at a fixed width.

@@ -4,11 +4,13 @@ kind: overview
 summary: 'Transfer learning improves a learner on a target domain or task by reusing knowledge from a different source domain or task. Settings differ in which of domain and task change and where labels exist; methods in what is transferred: instances, features, parameters or relations.'
 tags: [transfer-learning, domain-adaptation, generalisation]
 aliases: [knowledge transfer, inductive transfer, transductive transfer learning, heterogeneous transfer learning]
-related: [transfer-learning-and-fine-tuning, dataset-shift, robustness-to-distribution-shift, multi-task-learning, meta-learning]
-references: [pan2010survey, weiss2016survey, zhuang2021survey, caruana1997, thrun1998, baxter2000, shimodaira2000, bendavid2007, huang2007kmm, pan2011tca, yosinski2014, ganin2016, sun2016coral, finn2017maml, snell2017, wang2019negative, gulrajani2021, zhao2010otl, wang2021tent, diethe2016active]
+related: [transfer-learning-and-fine-tuning, parameter-efficient-fine-tuning, zero-shot-learning, foundation-models, dataset-shift, robustness-to-distribution-shift, multi-task-learning, meta-learning]
+references: [pan2010survey, weiss2016survey, zhuang2021survey, caruana1997, thrun1998, baxter2000, shimodaira2000, raina2007selftaught, mihalkova2007tamar, bendavid2007, huang2007kmm, dai2008selftaught, pan2011tca, yosinski2014, ganin2016, sun2016coral, finn2017maml, snell2017, li2018l2sp, houlsby2019, wang2019negative, radford2021, lampert2014attributes, gulrajani2021, zhao2010otl, wang2021tent, hu2022, kumar2022, diethe2016active]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-12
 ---
+
+import { SourceUses } from './SourceUses'
 
 <Definition>
 A **domain** $\Dcal = \set{\Xcal, p(\xvec)}$ is an input space $\Xcal$ with a marginal distribution $p(\xvec)$ over it.
@@ -55,6 +57,9 @@ Pan and Yang classify transfer problems by whether the task changes and where la
 transfer** keeps the task and changes the domain; the target provides unlabelled inputs only. The name follows the
 older use of *transductive* for methods that see the test inputs during training. Unsupervised domain adaptation is the
 main transductive problem. **Unsupervised transfer** has no labels anywhere and is the least studied of the three.
+Self-taught learning, in the inductive row, learns features from unlabelled source data whose classes differ from the
+target's <Cite id="raina2007selftaught" />. Self-taught clustering, in the unsupervised row, clusters a small target set
+with the help of a large unlabelled auxiliary set <Cite id="dai2008selftaught" />.
 
 Later surveys add the distinction between homogeneous and heterogeneous transfer, and between a single source and
 several <Cite id="weiss2016survey" /> <Cite id="zhuang2021survey" />. Multi-task learning is inductive transfer in
@@ -73,9 +78,104 @@ Methods also differ in the form in which knowledge moves from source to target <
 3. **Parameters.** The source and target models share parameters, or the source parameters become a prior or a
    starting point for the target. Fine-tuning a pretrained network, hierarchical Bayesian priors and meta-learned
    initialisations all transfer parameters. See <NoteLink to="transfer-learning-and-fine-tuning" />, <NoteLink
-   to="hierarchical-bayesian-transfer" /> and <NoteLink to="meta-learning" />.
+   to="parameter-efficient-fine-tuning" />, <NoteLink to="hierarchical-bayesian-transfer" /> and <NoteLink
+   to="meta-learning" />.
 4. **Relations.** Relational structure, such as which entities interact, is mapped from one domain to another. This
-   form applies to relational data such as social networks, and has the fewest methods.
+   form applies to relational data such as social networks, and has the fewest methods. TAMAR, for example, maps the
+   predicates of a Markov logic network learnt on one relational domain to those of another and then revises its
+   clauses on the target data <Cite id="mihalkova2007tamar" />.
+
+## Settings and forms together
+
+The two classifications are independent, so each method sits in one cell of a grid: the form of what it transfers
+against the setting it needs. The table places the notes of this chapter and their neighbours.
+
+| What is transferred | Inductive: target labels | Transductive: unlabelled target | Unsupervised: no labels |
+| --- | --- | --- | --- |
+| Instances | <NoteLink to="instance-transfer-and-tradaboost" /> | <NoteLink to="importance-weighting-for-covariate-shift" />, <NoteLink to="label-shift-and-target-shift" /> | none |
+| Features | <NoteLink to="multi-task-learning" />, <NoteLink to="transfer-learning-and-fine-tuning">linear probing</NoteLink>, <NoteLink to="self-supervised-learning" />, <NoteLink to="zero-shot-learning" />, <NoteLink to="metric-based-few-shot-learning" /> | <NoteLink to="feature-alignment-methods" />, <NoteLink to="domain-adversarial-training" />, <NoteLink to="optimal-transport-for-domain-adaptation" /> | self-taught clustering |
+| Parameters | <NoteLink to="transfer-learning-and-fine-tuning">fine-tuning</NoteLink>, <NoteLink to="parameter-efficient-fine-tuning" />, <NoteLink to="hierarchical-bayesian-transfer" />, <NoteLink to="model-agnostic-meta-learning" /> | <NoteLink to="test-time-adaptation" /> | none |
+| Relations | mapped logic programs, see <NoteLink to="markov-logic-networks" /> | none | none |
+
+Instance transfer needs labels somewhere, because a reweighted example carries its label into the target. Feature
+transfer is the only form that works in all three settings, because a representation can be learnt without labels.
+Parameter transfer was originally inductive only <Cite id="pan2010survey" />. Test-time adaptation added a
+transductive form: a source model updates some of its own parameters on unlabelled target batches.
+
+Zero-shot learning has no labelled target examples, but each target class comes with a description, such as an
+attribute vector or a class name. The task changes, because the classes are new, so it is inductive transfer in which
+descriptions stand in for labels. Self-supervised pretraining, the first step of most
+transfer today, learns features from unlabelled source data; the transfer itself happens when those features meet the
+labelled target.
+
+## Transfer from pretrained models
+
+Most transfer in current practice starts from a network pretrained on broad source data, usually by self-supervision,
+and adapts it to a labelled target. The adaptation routes differ in what they move from source to target.
+
+- A **linear probe** trains a new output layer on the frozen pretrained features. It is feature transfer.
+- **Full fine-tuning** starts from the pretrained weights and trains all of them on the target. It is parameter
+  transfer, with the starting point as an implicit prior. L2-SP makes the prior explicit by penalising the squared
+  distance from the pretrained weights <Cite id="li2018l2sp" />. Fine-tuning can distort features that a probe keeps,
+  and probing first and then fine-tuning (LP-FT) preserves more of them <Cite id="kumar2022" />. Both routes are
+  compared in <NoteLink to="transfer-learning-and-fine-tuning" />.
+- <Gloss name="peft" /> freezes the pretrained weights and trains a small added or selected set, such as adapters
+  <Cite id="houlsby2019" /> or low-rank updates <Cite id="hu2022" />. It confines parameter transfer to a small
+  subspace, so one frozen model serves many targets. See <NoteLink to="parameter-efficient-fine-tuning" /> and
+  <NoteLink to="low-rank-adaptation" />.
+- **Zero-shot prediction** uses no target labels. A model that maps inputs and class descriptions into one space, such
+  as an attribute classifier <Cite id="lampert2014attributes" /> or <Gloss name="clip" /> with its paired image and
+  text encoders <Cite id="radford2021" />, classifies a new class from its description. See
+  <NoteLink to="zero-shot-learning" />. <NoteLink to="in-context-learning" /> in a large language model conditions on a
+  few target examples in the prompt and changes no weight.
+
+The amount of target data decides between the routes. With no target labels, zero-shot prediction or prompting is the
+only option. With a few labels, a probe or a parameter-efficient method has fewer parameters to overfit. Full
+fine-tuning pays off when target labels are plentiful and the target is far from the pretraining data.
+
+## One source, three uses
+
+The value of a source depends on the number of target labels. The figure shows this for the simplest model that
+transfers parameters. Each task has two classes, unit-variance Gaussians in the plane whose means lie a distance
+$\Delta$ apart. The target task is the source task turned through an angle $\varphi$ about the origin, so both
+$p(\xvec)$ and $p(y \mid \xvec)$ change. Every method fits a logistic regression with weights $\wvec \in \reals^2$
+and intercept $b$, collected in $\thetavec = (\wvec, b)$, and is scored by its exact error on the target distribution.
+
+**Target only** fits the $n_t$ labelled target examples and ignores the source. **Source only** fits the $n_s$ source
+labels and ignores the target; it is the answer when no target label exists. **Pooling** fits the union of the two
+samples with equal weight per example. It is instance transfer without reweighting, and it fixes the source's share of
+the fit at $n_s / (n_s + n_t)$.
+
+**Pulling towards the source** fits the target labels with a penalty centred on the source fit $\thetavec_S$,
+$$
+\hat\thetavec = \argmin_{\thetavec} \; \frac{1}{n_t} \sum_{i=1}^{n_t} \ell\paren{y_i, \wvec\transpose \xvec_i + b} + \frac{\lambda}{2 n_t} {\norm{\thetavec - \thetavec_S}}^2 ,
+$$
+where $\ell$ is the logistic loss and $\lambda \ge 0$ sets the strength of the pull. Multiplying by $n_t$ shows that
+$\hat\thetavec$ is the maximum a posteriori fit under a Gaussian prior with mean $\thetavec_S$ and precision $\lambda$.
+The prior's weight does not grow with $n_t$, so the target labels overrule it as they accumulate. The value
+$\lambda = 0$ gives the target-only fit, and $\lambda \to \infty$ gives the source fit. This is parameter transfer in
+its plainest form. L2-SP fine-tuning applies the same penalty to the weights of a deep network
+<Cite id="li2018l2sp" />.
+
+<SourceUses />
+
+At the figure's defaults ($\varphi = 30^\circ$, $\Delta = 2.5$, $n_s = 500$, $\lambda = 10$, 30 draws) the Bayes
+error of the target is $\Phi(-\Delta/2) = 0.106$, where $\Phi$ is the standard normal distribution function. The source
+fit alone has target error $0.139$.
+
+- With $n_t = 8$ target labels, the target-only fit has error $0.139$, pooling $0.138$ and the pulled fit $0.135$.
+- With $n_t = 256$, the target-only fit has error $0.107$, pooling $0.119$ and the pulled fit $0.109$.
+- Pooling is first worse than the target alone at $n_t = 16$, with error $0.137$ against $0.133$.
+
+Pooling barely moves from the source fit, because 500 source rows outweigh every target sample on the axis. Once the
+target labels alone do better, pooling is <NoteLink to="negative-transfer">negative transfer</NoteLink>. The pulled fit
+starts at the source error and moves towards the target-only curve as $n_t$ grows. No fixed $\lambda$ is best at every
+$n_t$: at 32 labels the pulled fit ($0.124$) trails the target-only fit ($0.116$), so in practice $\lambda$ is tuned on
+held-out target labels. At $\varphi = 0^\circ$ the source fit, pooling and the pulled fit stay within $0.001$ of the
+Bayes error from the first target label. At $\varphi = 90^\circ$ the source fit is no better than chance and every use
+of it hurts. The figure is the classification counterpart of the mean example in
+<NoteLink to="when-does-transfer-help" />, where pooling helps only while the source bias is below the
+<NoteLink to="standard-error">standard error</NoteLink> of the target-only estimate.
 
 ## When transfer fails
 
@@ -96,8 +196,11 @@ most source error plus a divergence between the domains plus the error of the be
     'Thrun and Pratt': ['1998', 'Learning to learn: a learner improves with the number of tasks it has seen.'],
     'Baxter': ['2000', 'A PAC model of bias learning across an environment of related tasks.'],
     'Shimodaira': ['2000', 'Importance-weighted likelihood corrects covariate shift.'],
+    'Raina et al.': ['2007', 'Self-taught learning: features learnt from unlabelled data of other classes help a labelled target task.'],
+    'Mihalkova et al.': ['2007', 'TAMAR: a Markov logic network mapped and revised from one relational domain to another.'],
     'Ben-David et al.': ['2007', 'A bound on target error through a divergence between domains.'],
     'Huang et al.': ['2007', 'Kernel mean matching estimates importance weights without density estimation.'],
+    'Dai et al.': ['2008', 'Self-taught clustering: auxiliary unlabelled data improve the clustering of a small target set.'],
     'Pan and Yang': ['2010', 'The domain and task definitions and the inductive, transductive and unsupervised settings.'],
     'Zhao and Hoi': ['2010', 'Online transfer learning with a mistake bound.'],
     'Pan et al.': ['2011', 'Transfer component analysis: a kernel projection that matches domain means.'],
@@ -107,9 +210,14 @@ most source error plus a divergence between the domains plus the error of the be
     'Sun and Saenko': ['2016', 'CORAL: aligning second-order statistics, in closed form and as a deep loss.'],
     'Finn et al.': ['2017', 'Model-agnostic meta-learning of an initialisation.'],
     'Snell et al.': ['2017', 'Prototypical networks for few-shot classification.'],
+    'Li et al.': ['2018', 'L2-SP: fine-tuning penalised by the squared distance from the pretrained weights.'],
+    'Houlsby et al.': ['2019', 'Adapters: small trained modules inside a frozen pretrained network.'],
     'Wang et al.': ['2019', 'A formal definition and measure of negative transfer.'],
     'Gulrajani and Lopez-Paz': ['2021', 'Under fair model selection, ERM matches domain-generalisation methods.'],
+    'Radford et al.': ['2021', 'CLIP: zero-shot image classification from paired image and text encoders.'],
     'Wang et al. (Tent)': ['2021', 'Test-time adaptation by entropy minimisation of batch-normalisation parameters.'],
+    'Hu et al.': ['2022', 'LoRA: low-rank updates of frozen pretrained weights.'],
+    'Kumar et al.': ['2022', 'Fine-tuning distorts pretrained features; probing first and then fine-tuning keeps more of them.'],
   }}
 />
 
@@ -117,15 +225,18 @@ most source error plus a divergence between the domains plus the error of the be
 
 - **Foundations.** <NoteLink to="negative-transfer" /> and <NoteLink to="when-does-transfer-help" /> cover the
   conditions under which using the source makes the target learner better than ignoring it.
-- **Domain adaptation.** <NoteLink to="domain-adaptation-theory" /> derives the target-error bound.
-  <NoteLink to="importance-weighting-for-covariate-shift" />, <NoteLink to="feature-alignment-methods" /> and
-  <NoteLink to="domain-adversarial-training" /> are the three main families of methods. <NoteLink
+- **<NoteLink to="domain-adaptation">Domain adaptation</NoteLink>.** <NoteLink to="domain-adaptation-theory" /> derives
+  the target-error bound. <NoteLink to="importance-weighting-for-covariate-shift" />,
+  <NoteLink to="feature-alignment-methods" /> and <NoteLink to="domain-adversarial-training" /> are the three main
+  families of methods. <NoteLink
   to="domain-generalisation" /> removes the target data altogether, and <NoteLink to="label-shift-and-target-shift" />
   handles a change in the class balance.
-- **Multi-task and meta-learning.** <NoteLink to="multi-task-learning" /> and <NoteLink
+- **<NoteLink to="multi-task-and-meta-learning">Multi-task and meta-learning</NoteLink>.**
+  <NoteLink to="multi-task-learning" /> and <NoteLink
   to="hierarchical-bayesian-transfer" /> share structure across tasks learnt together. <NoteLink to="meta-learning" />,
-  <NoteLink to="metric-based-few-shot-learning" /> and <NoteLink to="few-shot-learning-evaluation" /> learn how to
-  learn a new task from few examples.
+  <NoteLink to="metric-based-few-shot-learning" /> and <NoteLink to="few-shot-learning-evaluation" /> learn how to learn
+  a new task from few examples. <NoteLink to="zero-shot-learning" /> recognises classes with no examples from their
+  descriptions.
 - **Active and Bayesian transfer.** <NoteLink to="active-transfer-learning" />, <NoteLink
   to="bayesian-active-learning" /> and <NoteLink to="context-modulation-and-sensor-transfer" /> combine a transferred
   model with a budget of target labels, with activity recognition in smart homes as the running application.
@@ -133,6 +244,8 @@ most source error plus a divergence between the domains plus the error of the be
   <NoteLink to="lifelong-and-continual-transfer" /> treat target data that arrive as a stream. The general theory of
   learning from streams is in <NoteLink to="online-learning" />.
 
-Fine-tuning of pretrained networks and parameter-efficient methods such as <Gloss name="lora" /> are covered in <NoteLink
-to="transfer-learning-and-fine-tuning" />. The empirical side of distribution shift, including benchmarks, is covered in
-<NoteLink to="robustness-to-distribution-shift" />.
+Probing and fine-tuning of pretrained networks are covered in <NoteLink to="transfer-learning-and-fine-tuning" />, in
+the representation-learning chapter. Parameter-efficient methods such as <Gloss name="lora" /> are covered in
+<NoteLink to="parameter-efficient-fine-tuning" />, in the chapter on
+<NoteLink to="adapting-pretrained-language-models">fine-tuning large language models</NoteLink>. The empirical side of
+distribution shift, including benchmarks, is covered in <NoteLink to="robustness-to-distribution-shift" />.

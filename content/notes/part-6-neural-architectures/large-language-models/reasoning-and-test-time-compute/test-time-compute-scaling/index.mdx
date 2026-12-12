@@ -2,25 +2,233 @@
 title: 'Test-time compute scaling'
 kind: concept
 summary: 'Accuracy of a language model also rises with compute spent at inference: more samples, search over steps or longer reasoning. With $N$ independent samples of success rate $p$ and a perfect verifier, coverage is $1 - (1-p)^N$; an imperfect verifier caps the gain.'
-tags: [large-language-models, reasoning, scaling]
+tags: [large-language-models, reasoning, scaling, worked-example]
 aliases: ['inference-time compute', 'inference scaling', 'test-time scaling']
 requires: [chain-of-thought, binomial-distribution]
-related: [best-of-n-and-majority-voting, search-over-reasoning-steps, compute-optimal-training, neural-scaling-laws]
-references: []
-status: stub
-updated: 2026-10-17
+related: [best-of-n-and-majority-voting, search-over-reasoning-steps, training-reasoning-models, controlling-reasoning-length, compute-optimal-training, neural-scaling-laws, language-model-evaluation]
+references: [snell2024testtime, brown2024monkeys, wu2024inferencescaling, openai2024learningtoreason, deepseek2025r1, muennighoff2025s1, stroebl2024resampling, chen2024morecalls, li2022alphacode, wang2023]
+status: draft
+updated: 2026-12-05
 ---
 
+import { TestTimeScaling } from './TestTimeScaling'
+
 <Definition>
-To be written.
+**Test-time compute** is the computation a trained
+<Gloss name="llm" /> spends on one input at inference, measured in generated tokens or in
+<Gloss name="flop">floating-point operations (FLOPs)</Gloss>. **Test-time compute scaling** is the growth of accuracy as
+that budget grows with the weights held fixed. The budget is spent by sampling more answers, by searching over partial
+solutions, by revising an answer, or by writing a longer <NoteLink to="chain-of-thought">chain of thought</NoteLink>
+before answering. Each route has its own curve of accuracy against compute, and a method that picks the answer turns the
+samples into a single response.
 </Definition>
 
 ## Intuition
 
+A model that solves a problem with probability $p = 0.2$ on one attempt fails four times in five. The same model, asked
+eight times, writes at least one correct solution with probability $1 - 0.8^8 = 0.83$. The weights did not change; the
+extra attempts searched more of the model's own distribution over solutions. Whether that 0.83 becomes accuracy depends
+on picking the right attempt. A unit-test suite or an exact answer check picks it almost for free. A
+<NoteLink to="reward-models">reward model</NoteLink> picks it with errors. A vote picks the most common answer, which is
+right only when the correct answer is the most likely one.
+
+<NoteLink to="neural-scaling-laws">Neural scaling laws</NoteLink> describe how loss falls with parameters, data and
+training compute. Test-time compute is a separate axis. A fixed model can trade inference cost for accuracy on each
+problem, and the trade can be chosen per problem: easy problems need one sample, hard ones need many. OpenAI reported in
+2024 that the accuracy of its o1 model rose both with more <Gloss name="rl">reinforcement-learning</Gloss> compute in
+training and with more time spent thinking at inference <Cite id="openai2024learningtoreason" />. On the AIME 2024
+competition, o1 solved 74% of problems with one sample, 83% with a consensus of 64 samples and 93% when a learned
+scoring function re-ranked 1,000 samples <Cite id="openai2024learningtoreason" />.
+
 ## Details
+
+### Four ways to spend compute at inference
+
+- **Parallel sampling.** Draw $N$ independent responses and select one: by a verifier, a reward model or a vote.
+  <NoteLink to="best-of-n-and-majority-voting">Best-of-N and majority voting</NoteLink> covers the selectors.
+- **Search over steps.** Grow partial solutions step by step and keep the promising ones, scored by a
+  <NoteLink to="process-reward-models">process reward model</NoteLink>.
+  <NoteLink to="search-over-reasoning-steps">Search over reasoning steps</NoteLink> covers
+  beam search and tree search.
+- **Sequential revision.** Ask the model to critique and rewrite its own answer.
+  <NoteLink to="self-refinement-and-self-correction">Self-refinement</NoteLink> covers when that helps.
+- **Longer reasoning.** Let one response think for more tokens. Models trained by reinforcement learning to reason
+  produce chains of thousands of tokens <Cite id="deepseek2025r1" />; <NoteLink to="training-reasoning-models">training
+  reasoning models</NoteLink> covers how, and <NoteLink to="controlling-reasoning-length">controlling reasoning
+  length</NoteLink> covers how the length is capped or extended.
+
+The first three wrap a fixed model in an outer procedure. The fourth changes what one sample does, and it is learned in
+training. The routes combine: a reasoning model can also be sampled many times and voted.
+
+### Coverage: what repeated sampling can reach
+
+Let $p in [0, 1]$ be the probability that one sample from the model solves a given problem. Samples drawn at a
+temperature above zero are independent given the problem, so the number of correct samples among $N$ follows a
+<NoteLink to="binomial-distribution">binomial distribution</NoteLink>, $C sim \Binom(N, p)$. **Coverage** is the
+probability that at least one sample is correct:
+
+$$
+\operatorname{coverage}(N) = \pr(C \ge 1) = 1 - (1 - p)^N.
+$$
+
+Coverage is <Gloss name="pass-at-k" /> with $k = N$. It is the accuracy of a perfect selector, one that recognises a
+correct sample whenever there is one. It approaches 1 for any $p > 0$, and the number of samples it needs grows like
+$1/p$: reaching coverage $c$ takes $N = \log(1 - c)/\log(1 - p)$ samples. Brown et al. found coverage rising over four
+orders of magnitude of samples. On SWE-bench Lite, a benchmark of real GitHub issues, DeepSeek-Coder-V2-Instruct solved
+15.9% of issues with one sample and 56% with 250, against a single-sample state of the art of 43%
+<Cite id="brown2024monkeys" />.
+
+### Selection: turning coverage into accuracy
+
+Coverage is an upper bound. The accuracy actually delivered depends on the selector.
+
+**Majority vote.** The model's final answers are compared and the most common one is returned, as in self-consistency
+<Cite id="wang2023" />. Suppose a wrong sample gives one of $m$ distinct wrong answers, each with probability
+$(1 - p)/m$. As $N$ grows, the share of each answer among the samples converges to its probability, so the vote
+converges to the correct answer when $p > (1 - p)/m$ and to a wrong one when $p < (1 - p)/m$. The vote needs no
+verifier, but it cannot recover a correct answer that the model gives less often than some wrong answer, however many
+samples it draws. The exact accuracy at finite $N$ is derived in <NoteLink to="chain-of-thought">chain-of-thought
+prompting</NoteLink>.
+
+**An imperfect verifier.** A verifier accepts a correct sample with probability $\alpha$, its
+<Gloss name="tpr">true-positive rate</Gloss>, and a wrong one with probability $\beta$, its
+<Gloss name="fpr">false-positive rate</Gloss>. Unit tests with poor coverage are such a verifier: some wrong programs
+pass them. Consider the selector that returns a random accepted sample, or a random sample when none is accepted. Each
+sample, independently, is correct and accepted with probability $a = p\alpha$, wrong and accepted with probability
+$b = (1 - p)\beta$, and rejected with probability $1 - a - b$. Given that a sample is accepted, it is correct with
+probability $a/(a + b)$, whatever the other samples did. So, conditional on at least one acceptance, the random accepted
+sample is correct with probability $a/(a + b)$, and the selector's accuracy $A(N)$ with $N$ samples is
+
+$$
+A(N) = \big(1 - (1 - a - b)^N\big)\,\frac{a}{a + b} + (1 - a - b)^N\,\frac{p(1 - \alpha)}{1 - a - b}.
+$$
+
+The second term is the fallback when no sample is accepted; at $N = 1$ the two terms add to $p$. As $N \to \infty$ the
+fallback vanishes and the accuracy tends to
+
+$$
+A(\infty) = \frac{p\alpha}{p\alpha + (1 - p)\beta},
+$$
+
+the verifier's precision on this problem. More samples cannot push accuracy past it, because every extra sample adds
+accepted wrong answers in the same proportion as accepted right ones. Stroebl et al. made this argument for coding
+benchmarks with limited unit tests: resampling until the tests pass is capped by the tests' false-positive rate, and a
+weaker model resampled cannot match the single-sample accuracy of a sufficiently stronger one
+<Cite id="stroebl2024resampling" />.
+
+<TestTimeScaling />
+
+### Averaging over problems
+
+A benchmark mixes problems with different $p$. Its coverage curve is the average of $1 - (1 - p)^N$ over the
+distribution of $p$, and the shape of that distribution near $p = 0$ sets how fast the curve rises. Problems with
+$p = 0$ are never solved. Problems with small $p$ are solved only at large $N$. If the per-problem success rates follow
+a $\Beta(\kappa, \lambda)$ distribution, the share of problems still unsolved after $N$ samples falls like
+$N^{-\kappa}$, a power law rather than the exponential decay of a single problem. A thin left tail, large $\kappa$,
+makes coverage rise fast; many near-impossible problems, small $\kappa$, make it crawl.
+
+<Derivation title="Unsolved fraction under a beta distribution of success rates">
+Let $p \sim \Beta(\kappa, \lambda)$ with density $p^{\kappa - 1}(1 - p)^{\lambda - 1}/B(\kappa, \lambda)$, where $B$ is
+the beta function. The expected chance that all $N$ samples fail is
+
+$$
+\begin{aligned}
+\expect\big[(1 - p)^N\big] &= \frac{1}{B(\kappa, \lambda)}\int_0^1 p^{\kappa - 1}(1 - p)^{\lambda + N - 1}\,dp \\
+&= \frac{B(\kappa, \lambda + N)}{B(\kappa, \lambda)}.
+\end{aligned}
+$$
+
+Writing $B(\kappa, \lambda + N) = \Gamma(\kappa)\Gamma(\lambda + N)/\Gamma(\kappa + \lambda + N)$ and using
+$\Gamma(x + \kappa)/\Gamma(x) \sim x^{\kappa}$ as $x \to \infty$ gives
+
+$$
+\expect\big[(1 - p)^N\big] \sim \frac{\Gamma(\kappa + \lambda)}{\Gamma(\lambda)}\,N^{-\kappa}.
+$$
+
+The mean coverage is one minus this, so the unsolved fraction decays as a power of $N$ with exponent $\kappa$.
+</Derivation>
+
+Voting behaves differently across a mixture. On a problem with $p$ above the largest wrong answer's share, more samples
+help; on one below it, more samples hurt. Chen et al. found that majority-vote accuracy on a task can first rise and
+then fall as the number of calls grows, because the task mixes easy problems, which voting fixes, with hard ones, which
+voting locks into the wrong answer <Cite id="chen2024morecalls" />.
+
+### Accounting for compute
+
+A dense transformer with $M$ parameters spends about $2M$ FLOPs per generated token. A response of $T$ tokens drawn $N$
+times therefore costs about $2MNT$ FLOPs, plus the scoring cost of the verifier or reward model. Comparisons between a
+small model with many samples and a large model with one are made at matched FLOPs. Snell et al. allocated a fixed
+inference budget across parallel sampling, sequential revision and search with a process reward model, choosing the mix
+per problem from an estimate of its difficulty. The compute-optimal allocation was more than four times as efficient as
+best-of-N with the same verifier. At matched FLOPs, test-time compute let a smaller model beat one 14 times larger, on
+problems where the smaller model already had a non-trivial success rate <Cite id="snell2024testtime" />. Wu et al. found
+the same shape of result on the MATH benchmark: Llemma-7B with tree search outperformed Llemma-34B across inference
+strategies, so a smaller model with a better inference procedure sat on the cost-accuracy frontier
+<Cite id="wu2024inferencescaling" />.
+
+Snell et al. also found that the best route depends on difficulty. On easier problems, sequential revision beat parallel
+sampling, and beam search with a process reward model got worse as its budget grew. On harder problems, beam search beat
+best-of-N. On the hardest problems neither made much progress <Cite id="snell2024testtime" />. Test-time compute
+amplifies what the model can already do; it does not add a capability the model lacks.
+
+### Longer reasoning as test-time compute
+
+A reasoning model spends its test-time compute inside one response. DeepSeek-R1-Zero's responses grew from hundreds to
+thousands of tokens during reinforcement-learning training, and its accuracy grew with them
+<Cite id="deepseek2025r1" />. The length of a reasoning chain can also be set at inference. Muennighoff et al.
+fine-tuned Qwen2.5-32B-Instruct on 1,000 reasoning traces and controlled the length by **budget forcing**: ending the
+thinking early, or appending "Wait" when the model tried to stop. Forcing longer thinking raised accuracy on AIME 2024
+from 50% to 57% <Cite id="muennighoff2025s1" />. Sequential tokens cost the same FLOPs as parallel ones but add latency,
+because a chain of $T$ tokens takes $T$ serial decoding steps while $N$ parallel samples decode as a batch.
 
 ## Worked example
 
+A problem is solved by one sample with probability $p = 0.2$. Wrong samples spread over $m = 5$ wrong answers, each with
+probability $0.8/5 = 0.16$.
+
+1. **Coverage.** With $N = 1$, coverage is 0.2. With $N = 8$ it is $1 - 0.8^8 = 1 - 0.168 = 0.832$. With $N = 64$ it is
+   $1 - 0.8^{64} = 1 - 6.3 \times 10^{-7}$, which rounds to 1.000. Reaching 0.99 takes
+   $N = \log 0.01 / \log 0.8 = 20.6$, so 21 samples.
+2. **Majority vote.** The correct answer, at 0.20, beats each wrong answer, at 0.16, by a margin of 0.04. The vote
+   therefore converges to the correct answer, but slowly. Its exact accuracy, computed with the plurality formula of
+   <NoteLink to="chain-of-thought">chain-of-thought prompting</NoteLink>, is 0.200 at $N = 1$, 0.234 at $N = 8$, 0.377
+   at $N = 64$ and 0.623 at $N = 256$.
+3. **Verifier.** A verifier with true-positive rate $\alpha = 0.95$ and false-positive rate $\beta = 0.05$ accepts a
+   sample that is correct with probability $a = 0.2 \times 0.95 = 0.19$ and one that is wrong with probability
+   $b = 0.8 \times 0.05 = 0.04$. Its precision is $0.19/0.23 = 0.826$. At $N = 8$, the chance that no sample is accepted
+   is $0.77^8 = 0.124$, and the accuracy is $0.876 \times 0.826 + 0.124 \times 0.01/0.77 = 0.726$. At $N = 64$ it is
+   0.826, the ceiling. More samples change nothing after that.
+4. **Cost.** Let each response be 1,000 tokens. Sixty-four samples from an 8-billion-parameter model cost
+   $2 \times 8 \times 10^{9} \times 64 \times 1{,}000 = 1.0 \times 10^{15}$ FLOPs. One sample from a
+   70-billion-parameter model costs $2 \times 7 \times 10^{10} \times 1{,}000 = 1.4 \times 10^{14}$ FLOPs. The small
+   model's 64 samples cost 7.3 times as much. The larger model is the better buy unless its single-sample accuracy is
+   below the 0.826 that the small model reaches with the verifier.
+
 ## Assumptions
 
+- **Independent samples.** Coverage $1 - (1 - p)^N$ assumes the samples are independent given the problem. Samples from
+  one model share its systematic errors, and samples at low temperature repeat each other, so real coverage grows more
+  slowly.
+- **A fixed success rate per problem.** The analysis treats $p$ as a property of the problem and the model. Prompt
+  wording, temperature and sampling settings change it.
+- **A known selector.** The accuracy curve belongs to a model and a selector together. A verifier's true- and
+  false-positive rates are themselves estimated, and they differ between problems.
+- **Compute measured in FLOPs or tokens.** Latency, memory and serving cost do not scale the same way. Parallel samples
+  share the prompt's attention cache; a long sequential chain does not parallelise.
+
 ## Pitfalls
+
+- **Reporting coverage as accuracy.** pass@$k$ at large $k$ measures what a perfect selector could reach. Without a
+  verifier that recognises correct answers, the deliverable accuracy is the selector's, not the coverage.
+- **Ignoring the verifier's <Gloss name="fp">false positives</Gloss>.** Resampling until the tests pass reaches the
+  tests' precision, not 100%, and on code benchmarks the best number of attempts can be below 10
+  <Cite id="stroebl2024resampling" />.
+- **Comparing at unmatched compute.** A best-of-64 result should be compared with a larger model or a longer chain at
+  the same FLOPs, not with one sample of the same model.
+- **One budget for every problem.** Easy problems waste a large budget and hard problems may need search rather than
+  more samples. Allocating per problem is what made the compute-optimal strategy four times as efficient
+  <Cite id="snell2024testtime" />.
+- **Expecting new capability.** Problems with $p = 0$ stay unsolved at any $N$. AlphaCode sampled programs at large
+  scale for each competitive-programming problem and filtered them by their behaviour down to a few submissions
+  <Cite id="li2022alphacode" />. Sampling searched the programs the model could already write; the filter chose among
+  them.

@@ -1,26 +1,310 @@
 ---
 title: 'Variational and domain-decomposition physics-informed networks'
 kind: concept
-summary: 'Weak-form losses (VPINN, the deep Ritz method) integrate the residual against test functions or minimise an energy, lowering the derivative order needed. Domain decomposition (cPINN, XPINN) trains one network per subdomain with interface conditions, in parallel.'
-tags: [scientific-machine-learning, differential-equations]
-aliases: ['VPINN', 'deep Ritz method', 'cPINN', 'XPINN', 'weak-form PINN']
+summary: 'Variational physics-informed networks replace the pointwise residual by its integrals against test functions (VPINN) or by an energy (deep Ritz), so the network needs fewer derivatives. Domain decomposition (cPINN, XPINN, FBPINN) gives each subdomain its own network.'
+tags: [scientific-machine-learning, differential-equations, worked-example]
+aliases: ['VPINN', 'variational physics-informed neural network', 'hp-VPINN', 'deep Ritz method', 'weak-form PINN', 'cPINN', 'conservative physics-informed neural network', 'XPINN', 'extended physics-informed neural network', 'FBPINN', 'finite basis physics-informed neural network', 'weak adversarial network']
 requires: [physics-informed-neural-networks, euler-lagrange-equation]
-related: [hard-constraints-for-physics-informed-networks]
-references: []
-status: stub
-updated: 2026-10-17
+related: [hard-constraints-for-physics-informed-networks, loss-balancing-for-physics-informed-networks, failure-modes-of-physics-informed-networks, integration-by-parts, functionals-and-functional-derivatives, numerical-integration, monte-carlo-integration, penalty-and-barrier-methods, partial-differential-equations, implicit-neural-representation]
+references: [kharazmi2019vpinn, kharazmi2021hpvpinn, e2018ritz, zang2020wan, jagtap2020cpinn, jagtap2020xpinn, shukla2021parallel, moseley2023fbpinn, raissi2019, evans2010]
+status: draft
+updated: 2026-12-11
 ---
 
+import { InterfaceComparison } from './InterfaceComparison'
+
 <Definition>
-To be written.
+A **variational physics-informed network** trains a network $u_{\thetavec}$ on an integral form of a differential
+equation instead of its pointwise residual. In the **weak form** the residual is multiplied by test functions
+$v_1, \dots, v_K$ and integrated over the domain, and derivatives are moved onto the test functions by integration by
+parts; a **VPINN** minimises the squared weak residuals <Cite id="kharazmi2019vpinn" />. The **deep Ritz method**
+minimises an energy functional whose Euler–Lagrange equation is the differential equation <Cite id="e2018ritz" />. A
+**domain-decomposition** network splits the domain into subdomains, gives each its own network, and joins the networks
+by interface penalties (**cPINN**, **XPINN**) or by smooth windows on overlapping subdomains (**FBPINN**)
+<Cite id="jagtap2020cpinn" /> <Cite id="jagtap2020xpinn" /> <Cite id="moseley2023fbpinn" />.
 </Definition>
 
 ## Intuition
 
+The loss of a <NoteLink to="physics-informed-neural-networks">physics-informed network</NoteLink> asks the equation to
+hold at collocation points. For $-u'' = f$ that means evaluating the network's second derivative at every point. Two
+costs follow. A residual of order $p$ needs $p$ nested input derivatives of the network, and each one multiplies the
+work of a training step. A solution with a kink, such as the temperature in a rod made of two materials, has no second
+derivative at the kink, and the pointwise equation says nothing about how the two sides connect.
+
+An integral form addresses both. Multiply $-u'' = f$ by a smooth test function $v$ that vanishes at the ends, integrate
+over the domain and <NoteLink to="integration-by-parts">integrate by parts</NoteLink>: the result is
+$\int u'v'\,dx = \int fv\,dx$. The network now needs only its first derivative, and the test function carries the other.
+The equation holds on average against $v$. Requiring it for more and more test functions recovers the pointwise equation
+in the limit.
+
+Some equations are the <NoteLink to="euler-lagrange-equation">Euler–Lagrange equation</NoteLink> of an energy. For those
+the network can minimise the energy directly. The solution is the minimiser, no residual is formed, and the energy
+reaches its smallest value exactly at the solution.
+
+A single network on a large domain, or on a solution with several scales, must represent everything at once, and
+<NoteLink to="implicit-neural-representation">spectral bias</NoteLink> makes the fine parts slow to learn. Domain
+decomposition gives each piece of the domain its own small network, with that piece's coordinates rescaled to $[-1, 1]$,
+so each network sees a simpler function. The pieces must agree where they meet. The interface conditions state what the
+equation requires there, such as continuity of the solution and of its flux.
+
 ## Details
+
+### Strong, weak and energy forms
+
+Take steady diffusion on the interval $(0, 1)$:
+
+$$
+-\paren{k(x)\, u'(x)}' = f(x), \qquad u(0) = u(1) = 0,
+$$
+
+with conductivity $k(x) > 0$, source $f(x)$ and temperature $u(x)$. The product $k u'$ is the heat flux up to sign. The
+**strong form** is this equation at every $x$, and a standard physics-informed network enforces it at collocation
+points.
+
+**Weak form.** Multiply by a test function $v$ with $v(0) = v(1) = 0$ and integrate. Integration by parts gives
+$\int_0^1 -(ku')'v\,dx = \Big[-ku'v\Big]_0^1 + \int_0^1 ku'v'\,dx$, and the boundary term vanishes because $v$ does. The
+weak form is
+
+$$
+\int_0^1 k\, u'\, v'\, dx = \int_0^1 f\, v\, dx \qquad \text{for every admissible } v.
+$$
+
+Every solution of the strong form satisfies the weak form. The weak form needs only $u'$, and it makes sense when $k$
+jumps. At a jump of $k$ the weak form forces the flux $ku'$ to be continuous, a condition the pointwise equation cannot
+express.
+
+<Derivation title="Why the weak form imposes flux continuity">
+Let $k$ jump at $s \in (0, 1)$ and let $u$ be smooth on each side. Split the left integral at $s$ and integrate by parts
+on each side separately. For a test function $v$ that is zero at both ends,
+
+$$
+\int_0^1 k u' v'\, dx = \int_0^1 -(ku')' v\, dx + \paren{(ku')(s^-) - (ku')(s^+)}\, v(s).
+$$
+
+If $u$ satisfies the equation on each side, the integral on the right equals $\int fv\,dx$, so the weak form reduces to
+$\paren{(ku')(s^-) - (ku')(s^+)}\, v(s) = 0$. A test function with $v(s) \neq 0$ then forces $(ku')(s^-) = (ku')(s^+)$:
+the flux is continuous across the interface.
+</Derivation>
+
+**Energy form.** The energy functional is
+
+$$
+J[u] = \int_0^1 \paren{\tfrac12 k\, u'^2 - f\, u}\, dx .
+$$
+
+Its Lagrangian $L = \tfrac12 k u'^2 - fu$ has $\partial L / \partial u = -f$ and $\partial L / \partial u' = ku'$, so
+the Euler–Lagrange equation $\partial L / \partial u - \tfrac{d}{dx}\, \partial L / \partial u' = 0$ is
+$-f - (ku')' = 0$, the diffusion equation. The derivative of $J[u + \epsilon v]$ at $\epsilon = 0$ is
+$\int (ku'v' - fv)\,dx$, so a stationary point of $J$ satisfies the weak form.
+
+The energy also measures the error. Let $u^\star$ be the solution and $w$ any admissible function, and write
+$e = w - u^\star$. Expanding $J[u^\star + e]$ gives
+
+$$
+J[w] - J[u^\star] = \int_0^1 \paren{k\, u^{\star\prime} e' - f e}\, dx + \tfrac12 \int_0^1 k\, e'^2\, dx .
+$$
+
+The first integral is zero by the weak form with $v = e$. Therefore
+
+$$
+J[w] - J[u^\star] = \tfrac12 {\norm{w - u^\star}}_E^2, \qquad {\norm{e}}_E^2 = \int_0^1 k\, e'^2\, dx,
+$$
+
+where ${\norm{\cdot}}_E$ is the **energy norm**. Minimising $J$ over any family of trial functions minimises the
+energy-norm error over that family. This is the Ritz method. With piecewise-linear trial functions it is the
+finite-element method <Cite id="evans2010" />.
+
+An energy exists only when the differential operator is symmetric, as for diffusion, the Poisson equation and linear
+elasticity. Convection and Burgers' equation
+have weak forms but no energy whose minimiser is the solution.
+
+### Variational physics-informed networks
+
+A VPINN uses the network as the trial function and fixed functions $v_1, \dots, v_K$ as tests, a Petrov–Galerkin method
+in the language of finite elements. Its loss for the diffusion problem is
+
+$$
+\begin{aligned}
+L(\thetavec) &= \frac{1}{K} \sum_{j=1}^{K} R_j(\thetavec)^2, \\
+R_j(\thetavec) &= \int_0^1 k\, u_{\thetavec}'\, v_j'\, dx - \int_0^1 f\, v_j\, dx,
+\end{aligned}
+$$
+
+plus a boundary penalty, or no boundary term when the end values are built into the network as a
+<NoteLink to="hard-constraints-for-physics-informed-networks">hard constraint</NoteLink>. The integrals are taken by
+Gauss quadrature (<NoteLink to="numerical-integration">numerical integration</NoteLink>). An $n$-point Gauss rule is
+exact for polynomials of degree $2n - 1$; the network is not a polynomial, so the rule must be fine relative to how fast
+the network and the test functions vary.
+
+The original VPINN uses Legendre polynomials on the whole domain as test functions <Cite id="kharazmi2019vpinn" />. The
+hp-VPINN keeps one network on the whole domain and splits the domain into elements, with piecewise polynomials on each
+element as the tests. Refinement is by more elements ($h$) or a higher polynomial degree ($p$)
+<Cite id="kharazmi2021hpvpinn" />.
+
+$K$ test functions constrain $K$ numbers. A network has far more parameters, and any component of $u_{\thetavec}$ that
+all the tests miss is left free by the loss. The number of tests must therefore grow with the resolution wanted. Weak
+adversarial networks remove the fixed test set: a second network supplies the test function and is trained to maximise
+the normalised weak residual, in a min–max game with the solution network <Cite id="zang2020wan" />.
+
+### The deep Ritz method
+
+The deep Ritz loss is the energy of the network plus a penalty with weight $\beta > 0$ on the boundary values:
+
+$$
+L(\thetavec) = J[u_{\thetavec}] + \beta \paren{u_{\thetavec}(0)^2 + u_{\thetavec}(1)^2} .
+$$
+
+On a domain in several dimensions the penalty is an integral over the boundary. E and Yu estimate the integral in $J$ by
+<NoteLink to="monte-carlo-integration">Monte Carlo integration</NoteLink> with fresh uniform points at every step, which
+makes training <Gloss name="sgd">stochastic gradient descent</Gloss> on the energy <Cite id="e2018ritz" />. The loss
+takes negative values and its minimum is $J[u^\star]$, not zero. The identity
+$J[w] - J[u^\star] = \tfrac12 {\norm{w - u^\star}}_E^2$ means a decrease of the loss is a decrease of the energy-norm
+error, although the loss alone does not reveal how far it is from its minimum.
+
+<NoteLink to="partial-differential-equations">Boundary conditions</NoteLink> split into two kinds. A Neumann condition,
+on $u'$, is natural: the minimiser of the energy satisfies it without any term in the loss. A Dirichlet condition, on
+$u$, is essential: it needs the penalty or a trial function that meets it exactly.
+
+### Domain decomposition
+
+Split the domain $\Omega$ into subdomains $\Omega_1, \dots, \Omega_Q$ and give subdomain $q$ its own network $u_q$, with
+the coordinates of $\Omega_q$ mapped onto $[-1, 1]$. The loss sums, over the subdomains, the residual at points of
+$\Omega_q$ and the boundary terms on the part of $\partial\Omega$ that $\Omega_q$ touches, and adds interface terms.
+
+- **cPINN** (conservative physics-informed network) targets conservation laws on non-overlapping subdomains. Its
+  interface terms penalise the jump of the flux across each interface and the distance of each network from the average
+  of the two networks there <Cite id="jagtap2020cpinn" />. Flux continuity is what conservation requires: what leaves
+  one subdomain enters the next.
+- **XPINN** (extended physics-informed network) applies to any equation and to subdomains in space and time of any
+  shape. Its interface terms penalise the distance from the average solution and the jump of the residual, and further
+  conditions such as flux continuity are added when the equation needs them <Cite id="jagtap2020xpinn" />
+  <Cite id="shukla2021parallel" />.
+- **FBPINN** (finite basis physics-informed network) uses overlapping subdomains. Each network is multiplied by a smooth
+  window function that is near zero outside its subdomain, and the solution is the sum of the windowed networks. The sum
+  is continuous by construction, so the loss has no interface terms <Cite id="moseley2023fbpinn" />.
+
+Decomposition helps training in two ways. Each network sees its subdomain normalised to $[-1, 1]$, so a solution that
+oscillates many times over the whole domain oscillates a few times over each subdomain. Moseley et al. observe that,
+after normalisation, widening the domain 15-fold at a fixed frequency poses the same problem as raising the frequency
+15-fold on the original domain <Cite id="moseley2023fbpinn" />. The networks also train in parallel: each runs on its
+own processor and only the values on the interfaces are exchanged <Cite id="shukla2021parallel" />. Each subdomain can
+have its own width, depth, activation and number of points, with more where the solution varies fast.
+
+A second-order equation in one dimension needs two conditions at each interface: the value and the flux. The worked
+example shows what is lost with only one. Penalised interface conditions hold only approximately, and the trained
+solution keeps small jumps across the interfaces, the drawback FBPINN's construction removes
+<Cite id="moseley2023fbpinn" />.
 
 ## Worked example
 
+### Strong, weak and energy forms on one trial family
+
+Solve $-u'' = 1$ on $[0, 1]$ with $u(0) = u(1) = 0$. The solution is $u^\star = x(1 - x)/2$, with
+$u^\star(\tfrac12) = 0.125$ and energy norm ${\norm{u^\star}}_E = 1/\sqrt{12} = 0.2887$. Restrict the trial function to
+the one-parameter family $u_a = a \sin \pi x$, which meets both end values for every $a$.
+
+**Strong form, one point.** The residual is $r(x) = -u_a'' - 1 = a\pi^2 \sin \pi x - 1$. Setting $r(\tfrac12) = 0$ gives
+$a = 1/\pi^2 = 0.1013$.
+
+**Strong form, three points.** At $x = \tfrac14, \tfrac12, \tfrac34$ the values of $\sin \pi x$ are
+$s = (0.7071, 1, 0.7071)$. Minimising $\sum_i (a\pi^2 s_i - 1)^2$ gives
+$a = \sum_i s_i / (\pi^2 \sum_i s_i^2) = 2.4142 / (2\pi^2) = 0.1223$.
+
+**Weak form.** With $v = \sin \pi x$, the left side is
+$\int_0^1 u_a' v'\,dx = a\pi^2 \int_0^1 \cos^2 \pi x\,dx = a\pi^2/2$ and the right side is
+$\int_0^1 \sin \pi x\,dx = 2/\pi$. Equating them gives $a = 4/\pi^3 = 0.1290$. With the test function $v = x(1 - x)$
+instead, the left side is $\int_0^1 a\pi \cos(\pi x)(1 - 2x)\,dx = 4a/\pi$ and the right side is $1/6$, so
+$a = \pi/24 = 0.1309$. The answer depends on the test function.
+
+**Energy.** On the family,
+$J(a) = \int_0^1 \paren{\tfrac12 a^2\pi^2 \cos^2 \pi x - a \sin \pi x}\,dx = \pi^2 a^2/4 - 2a/\pi$. Setting
+$J'(a) = \pi^2 a/2 - 2/\pi$ to zero gives $a = 4/\pi^3 = 0.1290$, the weak-form answer with $v = \sin \pi x$. The two
+agree because that test function is $\partial u_a / \partial a$: the weak equation with the trial direction as test is
+$J'(a) = 0$. This is the Galerkin choice.
+
+| Loss | $a = u_a(\tfrac12)$ | Error at $x = \tfrac12$ | Energy-norm error |
+| --- | --- | --- | --- |
+| strong, 1 point | 0.1013 | −18.9% | 0.0706 |
+| strong, 3 points | 0.1223 | −2.2% | 0.0378 |
+| weak, $v = x(1 - x)$ | 0.1309 | +4.7% | 0.0350 |
+| energy, or weak with $v = \sin \pi x$ | 0.1290 | +3.2% | 0.0347 |
+
+The energy minimiser has the smallest energy-norm error in the family, as the identity of the previous section requires.
+Its energy $J(4/\pi^3) = -4/\pi^4 = -0.04106$ lies above $J[u^\star] = -1/24 = -0.04167$, and the gap of 0.00060 is half
+the squared error $0.0347^2$. The three-point collocation is closer at $x = \tfrac12$ and further in energy norm, which
+weighs the slope over the whole interval.
+
+### Two subdomains at an interface
+
+Take $f = 1$, $k = 1$ on $[0, \tfrac12)$ and $k = 10$ on $(\tfrac12, 1]$, the default of the figure below. The exact
+flux is $ku' = C - x$ with $C = 13/44 = 0.2955$, and $u^\star(\tfrac12) = 1/44 = 0.0227$. Give each side a quadratic
+that meets its outer end value: $u_1 = x(\alpha + \beta x)$ on $[0, \tfrac12]$ and
+$u_2 = (1 - x)\paren{\gamma + \delta(1 - x)}$ on $[\tfrac12, 1]$.
+
+1. **Residual on each side.** $-u_1'' = -2\beta = 1$ gives $\beta = -\tfrac12$, and $-10\,u_2'' = -20\delta = 1$ gives
+   $\delta = -\tfrac{1}{20}$. Both residuals now vanish for every $\alpha$ and $\gamma$.
+2. **Value at the interface.** $u_1(\tfrac12) = \tfrac12(\alpha - \tfrac14)$ and
+   $u_2(\tfrac12) = \tfrac12(\gamma - \tfrac{1}{40})$. Equating them gives $\alpha = \gamma + 0.225$. One parameter is
+   still free: every $\gamma$ gives zero residual and a continuous $u$, and only one $\gamma$ gives the solution.
+3. **Flux at the interface.** $1 \cdot u_1'(\tfrac12) = \alpha - \tfrac12$ and
+   $10\, u_2'(\tfrac12) = 10(\tfrac{1}{20} - \gamma) = \tfrac12 - 10\gamma$. Equating them and substituting
+   $\alpha = \gamma + 0.225$ gives $11\gamma = 0.775$, so $\gamma = 0.0705$ and $\alpha = 0.2955 = C$.
+
+The two quadratics are the exact solution, with $u(\tfrac12) = \tfrac12(0.2955 - 0.25) = 0.0227$. One smooth network
+trained in strong form on the whole interval meets the residual $u'' = -1/k$ on each side, and keeps $u'$ continuous
+because it is smooth. That function has $u(\tfrac12) = 11/160 = 0.0688$, three times the true value: the strong form
+with a smooth network has imposed the wrong interface condition.
+
+## Simulation
+
+<InterfaceComparison />
+
+The figure trains four networks of two hidden layers of 16 hyperbolic tangent units on the interface problem, each from
+the same starting weights and with the end values built in, for 500 <NoteLink to="adam">Adam</NoteLink> steps at
+<Gloss name="learning-rate">learning rate</Gloss> 0.01 and 200 <Gloss name="l-bfgs" /> steps. The integrals and the
+collocation points use 24 Gauss–Legendre points on each side of the interface. The weak form uses the 16 test functions
+$v_j = \sin(j\pi x)/(j\pi)$. The decomposed model penalises the jumps of $u$ and of $ku'$ at the interface with
+weight 10. Training all four takes about 1.3 seconds.
+
+At contrast $k_2/k_1 = 10$ the relative $L^2$ errors at the end of training are 91.5% for the strong form, 2.5% for the
+deep Ritz network, 8.6% for the weak form and 0.06% for the two-network model. The strong-form error grows during
+training, from 24% at step 100: the network converges towards the smooth function of the worked example. Linear finite
+elements with 8 elements and the interface as a node reach 3.8%, with nodal values exact, and the error falls by a
+factor of 4 each time the mesh is halved. At contrast 1 all four networks are below 0.01%. At contrast 3 the strong form
+is at 23% and the other three below 0.4%.
+
+The deep Ritz and weak-form networks get the flux right away from the interface and round the kink, because one smooth
+network cannot bend sharply. The two-network model has a separate network on each side and reproduces the kink. The
+weak-form error does not fall steadily with the number of test functions at a fixed training length: it is 33% with 2
+tests, 6.7% with 8 and 10% with 32.
+
 ## Assumptions
 
+- **Weak form.** The equation can be multiplied by test functions and integrated by parts, which holds for equations in
+  divergence form such as diffusion and conservation laws.
+- **Energy form.** The operator is symmetric and positive, so that an energy exists and the solution minimises it.
+- **Quadrature.** The integrals are computed accurately enough for the network and the test functions, by a fine Gauss
+  rule or by enough Monte Carlo points.
+- **Decomposition.** The interfaces are placed by the modeller, and the interface conditions are those the equation
+  requires: two per interface point for a second-order equation.
+
 ## Pitfalls
+
+- **Strong form across a material interface.** A smooth network keeps $u'$ continuous where the solution keeps $ku'$
+  continuous. Training then converges to a wrong solution with a small residual. The figure's strong-form network ends
+  92% from the solution at contrast 10.
+- **Too few test functions.** A VPINN loss of zero says only that $K$ weighted integrals vanish. Components of the
+  network that no test function sees are not controlled.
+- **Overfitting the quadrature.** With a fixed, coarse rule the network can exploit the points: a function that is large
+  at the nodes with zero slope there has a very negative discrete energy, whatever it does between them. Fresh points at
+  each step, as in the deep Ritz method, or a rule much finer than the network's variation, prevent it.
+- **Reading the energy as an error.** The deep Ritz loss is negative and its minimum is unknown. The error must be
+  measured against a reference.
+- **No energy for the equation.** Convection, Burgers' and other non-symmetric equations have no energy to minimise; the
+  deep Ritz method does not apply, and the weak form does.
+- **Soft interfaces.** Interface penalties are one more set of loss weights to balance
+  (<NoteLink to="loss-balancing-for-physics-informed-networks">loss balancing</NoteLink>). At contrast 30 the figure's
+  two-network model reaches only 3.7%, and the trained solution keeps a small jump at the interface.
+- **Missing interface conditions.** Continuity of the value alone leaves a family of solutions for a second-order
+  equation, as step 2 of the worked example shows.

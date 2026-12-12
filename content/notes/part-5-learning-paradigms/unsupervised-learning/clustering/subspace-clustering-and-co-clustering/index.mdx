@@ -2,27 +2,188 @@
 title: 'Subspace clustering and co-clustering'
 kind: concept
 summary: 'Subspace clustering finds groups that lie in different low-dimensional subspaces; sparse subspace clustering writes each point from others in its subspace. Co-clustering groups the rows and columns of a matrix at once, revealing the blocks of a permuted data matrix.'
-tags: [clustering, unsupervised, high-dimensional]
+tags: [clustering, unsupervised, high-dimensional, worked-example]
 aliases: ['subspace clustering', 'sparse subspace clustering', 'SSC', 'biclustering', 'co-clustering', 'spectral co-clustering']
 requires: [k-means, spectral-clustering]
 related: [non-negative-matrix-factorisation, clustering-in-high-dimensions, lasso]
-references: []
-status: stub
-updated: 2026-10-17
+references: [vidal2011, elhamifar2013, parsons2004, agrawal1998, dhillon2001, madeira2004]
+status: draft
+updated: 2026-12-11
 ---
 
+import { SparseSubspaces } from './SparseSubspaces'
+import { CoclusterBlocks } from './CoclusterBlocks'
+
 <Definition>
-To be written.
+**Subspace clustering** partitions points $\xvec_1, \dots, \xvec_n \in \reals^D$ that lie near a union of $k$
+subspaces $S_1, \dots, S_k$ of dimensions $d_j < D$ into groups, one per subspace, and estimates the subspaces. The
+groups are defined by which low-dimensional subspace a point lies in, not by which centre it is near
+<Cite id="vidal2011" />. **Co-clustering**, or **biclustering**, clusters the rows and the columns of a data matrix at
+the same time, so that each cluster is a submatrix: a set of rows that behave alike on a set of columns
+<Cite id="madeira2004" />.
 </Definition>
 
 ## Intuition
 
+<NoteLink to="k-means" /> and its relatives assume that a cluster is a compact cloud around a centre, measured with
+all coordinates at once. Two other structures are common in high-dimensional data.
+
+- **Points along subspaces.** Images of one face under varying light lie close to a 9-dimensional subspace of pixel
+  space; the trajectories of points on one rigid object in a video lie in a subspace of dimension at most 4
+  <Cite id="elhamifar2013" />. A cluster is then a flat set through the origin (or an affine one) that can stretch
+  arbitrarily far. Two subspaces meet at the origin, so points of different clusters can be closer to each other than to
+  most points of their own cluster, and any method built on distances to centres fails.
+- **Groups visible in some features.** In a matrix of genes by conditions, a set of genes may rise together under a
+  subset of the conditions and behave independently elsewhere. In a matrix of documents by words, a topic is a set of
+  documents that share a set of words. Clustering the rows with all columns dilutes the signal with the columns that
+  carry none, and clustering the columns separately loses the link between the two.
+
+Subspace clustering addresses the first structure; co-clustering the second. Both sit between clustering and
+dimension reduction: each cluster comes with its own low-dimensional description.
+
 ## Subspace clustering
+
+### Axis-parallel subspaces
+
+The earliest methods look for clusters that are dense in a subset of the original features. CLIQUE divides each feature
+into intervals, finds dense cells in single features, and joins them bottom-up into dense cells in pairs, triples and
+larger sets of features, an a-priori search like that of frequent itemsets; a cluster is a connected set of dense cells
+in some subset of features <Cite id="agrawal1998" />. Top-down methods instead start from full-dimensional clusters and
+learn per-cluster feature weights. Parsons, Haque and Liu survey both families <Cite id="parsons2004" />. These methods
+suit tabular data where each feature has meaning and only some features are relevant to each group.
+
+### Sparse subspace clustering
+
+For clusters along general subspaces, the **self-expressiveness** property is the key. A point on a $d$-dimensional
+subspace $S_j$ is a linear combination of any $d$ other points of $S_j$ in general position. Among all ways of writing
+$\xvec_i$ as a combination of the other points, the sparsest uses only points from its own subspace, provided the
+subspaces are independent (the dimension of their sum is the sum of their dimensions) or, more generally, far enough
+apart in angle <Cite id="elhamifar2013" />.
+
+**Sparse subspace clustering** (SSC) makes this a procedure <Cite id="elhamifar2013" />. Stack the points as the
+columns of $\Xmat \in \reals^{D \times n}$.
+
+1. **Sparse codes.** For each $i$, solve the <NoteLink to="lasso">lasso</NoteLink>
+   $\min_{\cvec}\ \tfrac12\norm{\xvec_i - \Xmat\cvec}^2 + \lambda\norm{\cvec}_1$ subject to $c_i = 0$. The
+   constraint forbids the trivial code $\xvec_i = \xvec_i$. The weight $\lambda > 0$ trades fit, which absorbs noise,
+   against sparsity. Collect the codes as the columns of $\Cmat \in \reals^{n \times n}$.
+2. **Affinity.** Set $\Wmat = \abs{\Cmat} + \abs{\Cmat}\transpose$, so that $W_{il}$ is large when either point uses
+   the other in its code.
+3. **Cut.** Apply <NoteLink to="spectral-clustering" /> to the graph with weights $\Wmat$ to obtain $k$ groups.
+
+When every code uses only points of its own subspace, a property called **subspace preserving**, $\Wmat$ is block
+diagonal after sorting the points by subspace, and the spectral step separates the blocks exactly as long as each block
+is connected. Elhamifar and Vidal give conditions on the angles between subspaces and the spread of the points within
+each under which the codes are subspace preserving, also when subspaces intersect <Cite id="elhamifar2013" />.
+
+The figure runs SSC on points near three lines through the origin of 3-D space. The lines cross at the origin, so
+k-means splits the plane into angular sectors and mixes the lines; the sparse codes keep to their own line.
+
+<SparseSubspaces />
+
+### Other approaches
+
+Algebraic methods fit a polynomial that vanishes on the union of subspaces; iterative methods alternate between
+assigning points to subspaces and fitting each subspace by <Gloss name="pca" />, as k-means alternates between
+assignments and centres; low-rank representation replaces the $\ell_1$ penalty on $\Cmat$ by the nuclear norm. Vidal's
+tutorial compares them <Cite id="vidal2011" />.
 
 ## Co-clustering
 
+### Biclusters
+
+A **bicluster** of a matrix $\Amat \in \reals^{m \times p}$ is a pair $(I, J)$ of a row set and a column set whose
+submatrix $\Amat_{IJ}$ has a pattern: constant values, constant rows, constant columns, or rows that rise and fall
+together <Cite id="madeira2004" />. Biclusters may overlap and need not cover the matrix. Methods search for one
+pattern, often greedily, one bicluster at a time. Madeira and Oliveira classify the patterns and the search strategies
+for gene expression data <Cite id="madeira2004" />.
+
+### Spectral co-clustering
+
+When every row and every column belongs to exactly one of $k$ co-clusters, and $\Amat$ is non-negative, co-clustering is
+a graph cut. Dhillon treats rows and columns as the two sides of a bipartite graph, with an edge of weight $A_{rc}$
+between row $r$ and column $c$ <Cite id="dhillon2001" />. A co-clustering is a partition of both sides into $k$ parts,
+and a good one cuts little weight between rows of one part and columns of another. Minimising the normalised cut of this
+graph is relaxed, as in spectral clustering, to an eigenvector problem, which reduces to a <Gloss name="svd">singular
+value decomposition</Gloss> of the scaled matrix
+
+$$
+\Amat_n = \Dmat_1^{-1/2}\Amat\Dmat_2^{-1/2},
+$$
+
+where $\Dmat_1$ and $\Dmat_2$ are the diagonal matrices of row sums and column sums. The leading pair of singular
+vectors is trivial. With $\ell = \lceil \log_2 k\rceil$, the next $\ell$ left singular vectors $\Umat$ and right
+singular vectors $\Vmat$ give an embedding
+
+$$
+\Zmat = \begin{pmatrix} \Dmat_1^{-1/2}\Umat \\ \Dmat_2^{-1/2}\Vmat \end{pmatrix}
+\in \reals^{(m + p) \times \ell},
+$$
+
+one row per matrix row and one per matrix column, and k-means on the $m + p$ rows of $\Zmat$ assigns rows and columns
+to co-clusters together <Cite id="dhillon2001" />. Sorting the rows and columns of $\Amat$ by co-cluster then shows the
+blocks on the diagonal.
+
+<CoclusterBlocks />
+
 ## Worked example
+
+**A sparse code across lines.** Three lines through the origin of the plane run along $(1, 0)$, $(0, 1)$ and
+$(1, 1)$. The point $\avec = (1, 0)$ is to be written from the points $\avec' = (2, 0)$ on its own line,
+$\bvec = (0, 2)$ and $\cvec = (1, 1)$, with the smallest sum of absolute coefficients and no error (the limit
+$\lambda \to 0$).
+
+1. Its own line offers $\avec = 0.5\,\avec'$, with $\ell_1$ cost 0.5.
+2. The other lines offer $\avec = \cvec - 0.5\,\bvec$, with cost $1 + 0.5 = 1.5$.
+3. Every exact code is $\avec = \alpha\avec' + \beta\bvec + \gamma\cvec$ with $2\alpha + \gamma = 1$ and
+   $2\beta + \gamma = 0$. Writing $\gamma = -2\beta$ and $\alpha = (1 + 2\beta)/2$, the cost is
+   $\abs{1 + 2\beta}/2 + 3\abs{\beta}$, smallest at $\beta = 0$ with value 0.5.
+
+The sparsest code uses only $\avec'$: it is subspace preserving. Now move the point on $\avec$'s line closer to the
+origin, $\avec' = (0.2, 0)$. Its own-line code becomes $\avec = 5\,\avec'$ with cost 5, while the cross-line code
+still costs 1.5, so the lasso links $\avec$ to the other lines. Points near the origin, where the subspaces meet, are
+where SSC goes wrong.
+
+**Spectral co-clustering of a 4 × 4 matrix.** Let four documents (rows) and four words (columns) have counts
+
+$$
+\Amat = \begin{pmatrix} 9 & 8 & 0 & 1 \\ 8 & 9 & 1 & 0 \\ 0 & 1 & 9 & 8 \\ 1 & 0 & 8 & 9 \end{pmatrix}.
+$$
+
+1. **Scale.** Every row and column sums to 18, so $\Dmat_1 = \Dmat_2 = 18\,\Imat$ and $\Amat_n = \Amat/18$.
+2. **Singular vectors.** $\Amat_n$ is symmetric. $\Amat(1, 1, 1, 1)\transpose = 18\,(1, 1, 1, 1)\transpose$ gives the
+   trivial singular value 1. $\Amat(1, 1, -1, -1)\transpose = (16, 16, -16, -16)\transpose$ gives the second,
+   $16/18 = 0.889$, with $\uvec_2 = \vvec_2 = \tfrac12(1, 1, -1, -1)$. The remaining two singular values are $2/18$ and
+   0.
+3. **Embed.** With $k = 2$, $\ell = 1$, and every row and column gets the coordinate
+   $\pm\tfrac12/\sqrt{18} = \pm 0.118$: positive for documents 1 and 2 and words 1 and 2, negative for the rest.
+4. **Cluster.** k-means with $k = 2$ on these eight numbers returns the co-clusters
+   $\set{\text{documents } 1, 2;\ \text{words } 1, 2}$ and $\set{\text{documents } 3, 4;\ \text{words } 3, 4}$. The
+   cut between them carries weight $2 + 2 = 4$ of the total 72.
 
 ## Assumptions
 
+- **Subspace clustering** assumes that each cluster lies near a linear (or affine) subspace of low dimension, that the
+  subspaces are separated by enough angle, and that each holds enough points in general position to write its members
+  from one another: at least $d_j + 1$ for a $d_j$-dimensional subspace, in practice several times that.
+- **Spectral co-clustering** assumes a non-negative matrix with $k$ diagonal blocks after permutation, every row and
+  column in exactly one, and blocks heavier than the off-block entries. A checkerboard, where every row group has its
+  own level in every column group, needs spectral biclustering instead.
+- **Bicluster search** assumes the pattern it looks for: a method for constant blocks finds nothing in a bicluster of
+  rows that rise and fall together with different offsets.
+
 ## Pitfalls
+
+- **The lasso weight.** Too small a $\lambda$ lets codes absorb noise by using many points from every subspace. Too
+  large a $\lambda$ empties codes, so some points have no edges and the affinity graph falls apart, and spectral
+  clustering then splits along the gaps instead of the subspaces. Both show in the figure.
+- **Connectivity.** Subspace preserving codes are not enough: the points of one subspace must form a connected graph.
+  Sparse codes link each point to few others, and a subspace can split into pieces that the spectral step treats as
+  separate clusters.
+- **Cost.** SSC solves $n$ lasso problems over $n - 1$ atoms each, $O(n^2 D)$ per sweep of
+  <NoteLink to="coordinate-descent">coordinate descent</NoteLink> and $O(n^2)$ memory for $\Cmat$, which limits it to
+  some thousands of points without subsampling.
+- **Nonnegativity and scale.** Spectral co-clustering needs non-negative entries; centred data or log ratios must be
+  shifted or split into positive and negative parts. Rows with very large sums dominate the scaling.
+- **Many biclusters from noise.** Greedy bicluster search on a large matrix finds submatrices with apparent structure by
+  chance. Compare the scores of found biclusters with those found in shuffled copies of the matrix.

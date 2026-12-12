@@ -1,6 +1,10 @@
-import { useMemo } from 'react'
-import { Figure, Plot, Readout, seriesLayers, type SeriesSpec, useAxis } from 'aifn-render'
-import { stream, uniform } from 'aifn-compute/foundation/random'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, ResponsiveChart, useTokens } from 'omai-render/react'
+import { Generator, keyFromPath } from 'omai-engine/random'
+import { item } from 'omai-engine/tensor'
+import { slotColour } from '../../../_shared/axis-helpers'
 import { corrupt, randomPattern } from '../_shared/spins'
 import { denseRecall, softmaxUpdate } from './dense'
 
@@ -11,8 +15,8 @@ const SIZES = [2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 25, 30, 40, 60, 80, 100, 150,
 
 /** Seeded uniform draws. */
 function draws(seed: number) {
-  const g = stream(seed)
-  return () => uniform(g)
+  const g = new Generator(keyFromPath(0, seed))
+  return () => item(g.uniform([]))
 }
 
 const MEMORIES: {
@@ -43,6 +47,7 @@ const exact = (s: ArrayLike<number>, xi: ArrayLike<number>) => {
  * for N = 100 neurons. Computed once in the browser; the classical curve stops once it has reached zero.
  */
 export function CapacityCurves() {
+  const tk = useTokens()
   const curves = useMemo(
     () =>
       MEMORIES.map((memory) => {
@@ -66,17 +71,29 @@ export function CapacityCurves() {
       }),
     [],
   )
-  const series = useMemo((): SeriesSpec[] => {
-    const out: SeriesSpec[] = MEMORIES.map((m, k) => ({ name: m.name, type: 'line', ...curves[k], slot: m.slot }))
-    const limit = Math.log10(0.138 * N)
-    out.push({ name: 'K = 0.138 N', type: 'line', x: [limit, limit], y: [0, 1], dashed: true, muted: true })
-    return out
-  }, [curves])
-
-  const xAxis = useAxis({ label: 'log₁₀ K (stored patterns)', range: [0, Math.log10(400)] })
-  const yAxis = useAxis({ label: 'fraction recalled', range: [0, 1.05] })
+  const build = useCallback(
+    (fig: Figure) => {
+      const limit = Math.log10(0.138 * N)
+      return cartesian(
+        [
+          lines([
+            ...MEMORIES.map((m, k) => ({ name: m.name, ...curves[k], colour: slotColour(tk, m.slot) })),
+            { name: 'K = 0.138 N', x: [limit, limit], y: [0, 1], colour: tk.muted, dash: 'dashed' as const },
+          ]),
+        ],
+        {
+          figure: fig,
+          x: { label: 'log₁₀ K (stored patterns)', limits: [0, Math.log10(400)] },
+          y: { label: 'fraction recalled', limits: [0, 1.05] },
+        },
+      )
+    },
+    [curves, tk],
+  )
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Capacity: classical against dense memories"
       caption={
         <>
@@ -86,16 +103,11 @@ export function CapacityCurves() {
           number of neurons.
         </>
       }
-      readouts={<Readout label="neurons N" value={N} />}
+      readouts={[{ label: 'neurons N', value: String(N) }]}
     >
-      <Plot
-        x={xAxis}
-        y={yAxis}
-        height={280}
-        ariaLabel={'Fraction of patterns recalled against the number stored, for three memories'}
-      >
-        {seriesLayers(series)}
-      </Plot>
-    </Figure>
+      <div role="img" aria-label="Fraction of patterns recalled against the number stored, for three memories">
+        <ResponsiveChart className="min-w-0" aspect={2.6} narrowAspect={1.4} build={build} />
+      </div>
+    </FigureFrame>
   )
 }

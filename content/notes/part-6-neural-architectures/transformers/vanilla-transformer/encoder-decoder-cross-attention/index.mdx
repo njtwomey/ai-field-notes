@@ -7,10 +7,12 @@ aliases: [cross-attention, encoder-decoder attention, source attention, memory a
 requires: [scaled-dot-product-attention]
 partOf: [transformer]
 related: [bahdanau-attention, sequence-to-sequence, causal-masking, key-value-cache, latent-diffusion, encoder-decoder-transformers]
-references: [vaswani2017, bahdanau2015]
+references: [vaswani2017, bahdanau2015, jain2019]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-06
 ---
+
+import { CrossAttentionMap } from './CrossAttentionMap'
 
 <Definition>
 Let $\Smat \in \reals^{m \times d}$ hold the $m$ decoder states entering a cross-attention sublayer and
@@ -60,6 +62,28 @@ while the target grows. They are computed once and reused for every generated to
 with $d = h\, d_k$ summed over heads. Each new token then costs $O(n d)$ per layer for its cross-attention. This cache
 is separate from the growing self-attention <NoteLink to="key-value-cache">key–value cache</NoteLink>.
 
+## The weight matrix on a translation pair
+
+The figure shows the $m \times n$ weights of one cross-attention head for three short sentence pairs. Rows are target
+words, columns are source positions, and each row sums to 1. A clean word-for-word alignment puts one bright cell in
+each row. Word order differences show up as cells off the diagonal: French "chat noir" reverses English "black cat",
+and German "gesehen" at the end of the sentence reads English "seen" in the middle.
+
+The queries and keys are built by hand rather than trained. Each source word has a random unit vector for its meaning,
+and each position has a sinusoidal position code. A target word's query is the meaning and position of the source word
+it translates. This stands in for what training produces through $\Wmat_Q$ and $\Wmat_K$, and it makes three properties
+of cross-attention visible.
+
+- **Content alone cannot separate repeated words.** With position weight 0, the two occurrences of "the" have the same
+  key. Each "le" then splits its weight equally between them, since attention sees only the keys. Positional
+  information in the keys and queries breaks the tie.
+- **The score scale sets the sharpness.** Multiplying every score by a larger factor, as larger query and key norms do,
+  concentrates each row on its best match. A small factor spreads every row towards uniform.
+- **Padding must be masked.** The source batch is padded to 9 positions. A padding position has a key built from its
+  position code alone. Without the mask, every row gives it some weight, which grows as the scale falls.
+
+<CrossAttentionMap />
+
 ## Worked example
 
 Take $d_k = d_v = 2$, identity projections, two decoder queries and three source positions:
@@ -105,7 +129,7 @@ per source token. A 50-token source sentence needs $307{,}200$ numbers, $0.61$ M
   attends to padding vectors.
 - **Attention weights as alignments.** Cross-attention weights often look like word alignments, but a layer can route
   information through positions with low weight and high-norm values. The weights alone do not prove which source word
-  caused an output.
+  caused an output <Cite id="jain2019" />.
 - **<NoteLink to="decoder-only-transformers">Decoder-only models</NoteLink> have none.** A decoder-only model places the
   source in the prompt and reads it with causal self-attention. There is no separate cross-attention sublayer and no
   separate source cache.

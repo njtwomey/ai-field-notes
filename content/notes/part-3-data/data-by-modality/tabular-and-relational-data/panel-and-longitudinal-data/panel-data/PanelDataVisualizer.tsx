@@ -1,31 +1,34 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo, type ReactNode } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+
+type Mode = 'within_vs_between' | 'attrition_dynamics' | 'splitting_paradigms'
+
+const MODES: { value: Mode; label: string }[] = [
+  {
+    value: 'within_vs_between',
+    label: 'Variance Decomposition: Within vs Between Unit Variation (Wooldridge 2010)',
+  },
+  { value: 'attrition_dynamics', label: 'Unbalanced Panels: Non-Random Cohort Attrition & Missingness' },
+  { value: 'splitting_paradigms', label: 'Splitting Strategy: Entity Group vs Temporal Cutoff Generalization' },
+]
+
+/** A readout label led by a coloured dot (the mark aifn's Readout drew for its colour). */
+function dotted(label: ReactNode, colour: string): ReactNode {
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ background: colour }} />
+      {label}
+    </span>
+  )
+}
 
 export function PanelDataVisualizer() {
-  const state = useFigureState({
-    visualizerMode: choice<'within_vs_between' | 'attrition_dynamics' | 'splitting_paradigms'>(
-      [
-        {
-          value: 'within_vs_between',
-          label: 'Variance Decomposition: Within vs Between Unit Variation (Wooldridge 2010)',
-        },
-        { value: 'attrition_dynamics', label: 'Unbalanced Panels: Non-Random Cohort Attrition & Missingness' },
-        { value: 'splitting_paradigms', label: 'Splitting Strategy: Entity Group vs Temporal Cutoff Generalization' },
-      ],
-      'within_vs_between',
-      { label: 'panel analysis perspective' },
-    ),
-    entityCount: slider(50, 500, 200, {
-      step: 25,
-      label: 'cross-sectional entities N',
-    }),
-    timePeriods: slider(2, 12, 6, {
-      step: 1,
-      label: 'repeated observation periods T',
-    }),
-  })
+  const tk = useTokens()
+  const { values, set } = useParams({ visualizerMode: 'within_vs_between' as Mode, entityCount: 200, timePeriods: 6 })
 
-  const { visualizerMode, entityCount, timePeriods } = state
+  const { visualizerMode, entityCount, timePeriods } = values
 
   const results = useMemo(() => {
     if (visualizerMode === 'within_vs_between') {
@@ -117,71 +120,101 @@ export function PanelDataVisualizer() {
     }
   }, [visualizerMode, entityCount, timePeriods])
 
-  const axisX = useAxis({
-    label: results.axisXLabel,
-    range: results.xRange,
-  })
-
-  const axisY = useAxis({
-    label: results.axisYLabel,
-    range: results.yRange,
-  })
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name:
+                visualizerMode === 'within_vs_between'
+                  ? 'Within-Entity Variance Share (%)'
+                  : visualizerMode === 'attrition_dynamics'
+                    ? 'Balanced Panel Ideal (100% Retention)'
+                    : 'Group-Entity Partition Benchmark (0% Leakage)',
+              x: results.x,
+              y: results.baseline,
+              colour: tk.tab2,
+              dash: 'dashed',
+              width: 1.8,
+            },
+          ]),
+          lines([
+            {
+              name:
+                visualizerMode === 'within_vs_between'
+                  ? 'Between-Entity Variance Share (%)'
+                  : visualizerMode === 'attrition_dynamics'
+                    ? 'Observed Unbalanced Cohort Retention'
+                    : 'Naive Row-Split Cross-Contamination Rate',
+              x: results.x,
+              y: results.y,
+              colour: tk.tab0,
+              width: 2.5,
+            },
+          ]),
+          points([{ name: 'Operating Coordinate', x: results.x, y: results.y, colour: tk.tab0, size: 7 }]),
+        ],
+        {
+          figure: fig,
+          title: 'Panel Data Structural Trajectory',
+          x: { label: results.axisXLabel, limits: results.xRange },
+          y: { label: results.axisYLabel, limits: results.yRange },
+        },
+      ),
+    [results, tk, visualizerMode],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Panel & Longitudinal Data: Variance Decomposition, Cohort Attrition, and Split Leakage"
-      state={state}
-      hoverReadout={false}
       caption="Structural properties of longitudinal panels: Intraclass variance decomposition between entities and time periods, cumulative attrition creating unbalanced panels, and evaluation leakage under naive row-splitting."
-      readouts={
+      controls={
         <>
-          <Readout label="Panel Scale" value={results.stat1} />
-          <Readout label="Longitudinal Metric" value={results.stat2} />
-          <Readout
-            label={
-              visualizerMode === 'within_vs_between'
-                ? 'Within-Unit Var'
-                : visualizerMode === 'attrition_dynamics'
-                  ? 'Active Units'
-                  : 'Split Integrity'
-            }
-            value={results.stat3}
-            color={visualizerMode === 'splitting_paradigms' ? 'var(--blue-600)' : 'var(--amber-600)'}
+          <Select
+            label="panel analysis perspective"
+            value={visualizerMode}
+            options={MODES}
+            onChange={(v) => set({ visualizerMode: v })}
           />
-          <Readout label="Methodological Caution" value={results.warning} color="var(--red-600)" />
+          <NumberField
+            label="cross-sectional entities N"
+            value={entityCount}
+            onChange={(v) => set({ entityCount: v })}
+            min={50}
+            max={500}
+            step={25}
+          />
+          <NumberField
+            label="repeated observation periods T"
+            value={timePeriods}
+            onChange={(v) => set({ timePeriods: v })}
+            min={2}
+            max={12}
+            step={1}
+          />
         </>
       }
+      readouts={[
+        { label: 'Panel Scale', value: results.stat1 },
+        { label: 'Longitudinal Metric', value: results.stat2 },
+        {
+          label: dotted(
+            visualizerMode === 'within_vs_between'
+              ? 'Within-Unit Var'
+              : visualizerMode === 'attrition_dynamics'
+                ? 'Active Units'
+                : 'Split Integrity',
+            visualizerMode === 'splitting_paradigms' ? tk.tab0 : tk.tab3,
+          ),
+          value: results.stat3,
+        },
+        { label: dotted('Methodological Caution', tk.tab7), value: results.warning },
+      ]}
     >
-      <Plot x={axisX} y={axisY} title="Panel Data Structural Trajectory">
-        <Curve
-          name={
-            visualizerMode === 'within_vs_between'
-              ? 'Within-Entity Variance Share (%)'
-              : visualizerMode === 'attrition_dynamics'
-                ? 'Balanced Panel Ideal (100% Retention)'
-                : 'Group-Entity Partition Benchmark (0% Leakage)'
-          }
-          x={results.x}
-          y={results.baseline}
-          slot={2}
-          dashed
-          width={1.8}
-        />
-        <Curve
-          name={
-            visualizerMode === 'within_vs_between'
-              ? 'Between-Entity Variance Share (%)'
-              : visualizerMode === 'attrition_dynamics'
-                ? 'Observed Unbalanced Cohort Retention'
-                : 'Naive Row-Split Cross-Contamination Rate'
-          }
-          x={results.x}
-          y={results.y}
-          slot={0}
-          width={2.5}
-        />
-        <Points name="Operating Coordinate" x={results.x} y={results.y} slot={0} size={7} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={720 / 280} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

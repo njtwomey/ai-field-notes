@@ -1,19 +1,13 @@
-import { useMemo } from 'react'
-import {
-  Bars,
-  Figure,
-  formatNumber,
-  int,
-  Pixels,
-  Plot,
-  Readout,
-  setting,
-  slider,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
-import { stream, uniform } from 'aifn-compute/foundation/random'
+import { useCallback, useMemo } from 'react'
+import { cartesian, histogram } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Toggle, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { Generator, keyFromPath } from 'omai-engine/random'
+import { item } from 'omai-engine/tensor'
+import { barBins } from '../../../_shared/axis-helpers'
 import { GLYPH_SIZE, LETTERS, glyph } from '../_shared/glyphs'
+import { PixelImage } from '../_shared/PixelImage'
 import { corrupt, overlap } from '../_shared/spins'
 import { attentionWeights, denseRecall, softmaxUpdate, type Separation } from './dense'
 
@@ -32,22 +26,15 @@ function verdict(state: ArrayLike<number>, letters: string[], patterns: Int8Arra
 
 /** Seeded uniform draws. */
 function draws(seed: number) {
-  const g = stream(seed)
-  return () => uniform(g)
+  const g = new Generator(keyFromPath(0, seed))
+  return () => item(g.uniform([]))
 }
 
-const PIXEL_RANGE: [number, number] = [-1, 1]
-
 function Panel({ title, values, note }: { title: string; values: ArrayLike<number>; note: string }) {
-  // Row 0 at the top and square pixels.
-  const x = useAxis({ range: [-0.5, GLYPH_SIZE - 0.5], nice: false })
-  const y = useAxis({ range: [-0.5, GLYPH_SIZE - 0.5], nice: false, inverse: true, equal: x })
   return (
     <div className="flex min-w-0 flex-col gap-1">
       <span className="text-xs text-muted-foreground">{title}</span>
-      <Plot x={x} y={y} bare height={160} ariaLabel={title}>
-        <Pixels width={GLYPH_SIZE} height={GLYPH_SIZE} values={values} scale="diverging" range={PIXEL_RANGE} />
-      </Plot>
+      <PixelImage width={GLYPH_SIZE} height={GLYPH_SIZE} values={values} ariaLabel={title} className="mx-auto w-full max-w-[160px]" />
       <span className="text-xs">{note}</span>
     </div>
   )
@@ -59,26 +46,17 @@ function Panel({ title, values, note }: { title: string; values: ArrayLike<numbe
  * Hopfield network, whose weights over the stored letters are shown as attention weights.
  */
 export function ModernHopfield() {
-  const state = useFigureState({
-    K: int(10, {
-      min: 1,
-      max: LETTERS.length,
-      step: 1,
-      label: 'stored letters K',
-      format: (v) => (v === 1 ? 'A' : `${v} (A–${LETTERS[v - 1]})`),
-    }),
-    cue: slider(0, LETTERS.length - 1, 3, {
-      step: 1,
-      label: 'cue letter (within the stored ones)',
-      format: (v) => LETTERS[v],
-    }),
-    noise: slider(0, 0.4, 0.15, { step: 0.01, label: 'fraction of pixels flipped' }),
-    n: int(4, { min: 2, max: 8, step: 1, label: 'dense exponent n' }),
-    beta: slider(0, 0.3, 0.1, { step: 0.005, label: 'inverse temperature β' }),
-    hideHalf: setting(false, 'blank the lower half'),
-    seed: int(1, { ge: 0, label: 'noise seed' }),
+  const tk = useTokens()
+  const { values: p, set } = useParams({
+    K: 10,
+    cueIndex: 3,
+    noise: 0.15,
+    n: 4,
+    beta: 0.1,
+    hideHalf: false as boolean,
+    seed: 1,
   })
-  const { K, cue: cueIndex, noise, n, beta, hideHalf, seed } = state
+  const { K, cueIndex, noise, n, beta, hideHalf, seed } = p
 
   const letters = useMemo(() => LETTERS.slice(0, K), [K])
   const patterns = useMemo(() => LETTERS.slice(0, K).map(glyph), [K])
@@ -104,7 +82,7 @@ export function ModernHopfield() {
 
   const positions = useMemo(() => letters.map((_, k) => k), [letters])
   const ranked = weights
-    .map((p, k) => [p, k] as const)
+    .map((w, k) => [w, k] as const)
     .sort((a, b) => b[0] - a[0])
     .slice(0, 3)
 
@@ -113,12 +91,30 @@ export function ModernHopfield() {
     return v.ok ? `recalls ${v.text}` : v.text
   }
 
-  const xAxis = useAxis({ label: 'stored letter', categories: letters })
-  const yAxis = useAxis({ label: 'softmax weight', range: [0, 1] })
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [histogram(positions, { ...barBins(positions, weights), name: 'attention weight', colour: tk.tab0, opacity: 1 })],
+        {
+          figure: fig,
+          legend: false,
+          x: {
+            label: 'stored letter',
+            limits: [-0.5, letters.length - 0.5],
+            ticks: { interval: 1 },
+            format: (v) => (Number.isInteger(v) ? (letters[v] ?? '') : ''),
+          },
+          y: { label: 'softmax weight', limits: [0, 1] },
+        },
+      ),
+    [positions, weights, letters, tk],
+  )
+
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Classical and modern Hopfield networks recall a letter"
-      state={state}
       caption={
         <>
           The first K capital letters are stored as 10 × 10 patterns of ±1 (red +1, blue −1). The cue is one of them
@@ -130,15 +126,61 @@ export function ModernHopfield() {
           over many letters and the update returns their average; at large β one letter takes all the weight.
         </>
       }
-      readouts={
+      controls={
         <>
-          <Readout
-            label="largest weights"
-            value={ranked.map(([p, k]) => `${letters[k]} ${formatNumber(p)}`).join(', ')}
+          <NumberField
+            label="stored letters K"
+            value={K}
+            onChange={(v) => set({ K: v })}
+            min={1}
+            max={LETTERS.length}
+            step={1}
+            integer
+            format={(v) => (v === 1 ? 'A' : `${v} (A–${LETTERS[v - 1]})`)}
           />
-          <Readout label="β × N" value={formatNumber(beta * N)} />
+          <NumberField
+            label="cue letter (within the stored ones)"
+            value={cueIndex}
+            onChange={(v) => set({ cueIndex: v })}
+            min={0}
+            max={LETTERS.length - 1}
+            step={1}
+            integer
+            format={(v) => LETTERS[v] ?? ''}
+          />
+          <NumberField
+            label="fraction of pixels flipped"
+            value={noise}
+            onChange={(v) => set({ noise: v })}
+            min={0}
+            max={0.4}
+            step={0.01}
+          />
+          <NumberField label="dense exponent n" value={n} onChange={(v) => set({ n: v })} min={2} max={8} step={1} integer />
+          <NumberField
+            label="inverse temperature β"
+            value={beta}
+            onChange={(v) => set({ beta: v })}
+            min={0}
+            max={0.3}
+            step={0.005}
+          />
+          <Toggle label="blank the lower half" value={hideHalf} onChange={(v) => set({ hideHalf: v })} />
+          <NumberField
+            label="noise seed"
+            value={seed}
+            onChange={(v) => set({ seed: v })}
+            min={0}
+            step={1}
+            integer
+            slider={false}
+          />
         </>
       }
+      readouts={[
+        { label: 'largest weights', value: ranked.map(([w, k]) => `${letters[k]} ${formatNumber(w)}`).join(', ') },
+        { label: 'β × N', value: formatNumber(beta * N) },
+      ]}
     >
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
         <Panel title="cue" values={cue} note={`${LETTERS[cueAt]}, corrupted`} />
@@ -147,9 +189,9 @@ export function ModernHopfield() {
         <Panel title="exponential, F(x) = eˣ" values={exponential} note={describe(exponential)} />
         <Panel title="softmax, one step" values={attended} note={describe(attended)} />
       </div>
-      <Plot x={xAxis} y={yAxis} height={200} ariaLabel="Softmax weights of the cue on each stored letter">
-        <Bars name="attention weight" x={positions} y={weights} slot={0} />
-      </Plot>
-    </Figure>
+      <div role="img" aria-label="Softmax weights of the cue on each stored letter" className="mt-3">
+        <ResponsiveChart className="min-w-0" aspect={3.6} narrowAspect={2} build={build} />
+      </div>
+    </FigureFrame>
   )
 }

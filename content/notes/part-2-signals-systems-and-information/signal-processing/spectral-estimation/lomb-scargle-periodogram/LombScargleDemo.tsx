@@ -1,8 +1,11 @@
-import { useMemo } from 'react'
-import { Curve, Figure, float, formatNumber, int, Plot, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
 import { periodogram, powerDb } from '../_shared/spectra'
-import { linspace, toFlat } from 'aifn-compute/foundation/tensor'
-import { normal, stream, uniform } from 'aifn-compute/foundation/random'
+import { Generator, keyFromPath } from 'omai-engine/random'
+import { item, linspace, toFlat } from 'omai-engine/tensor'
 
 const N = 240
 const W1 = 0.3 * Math.PI
@@ -44,20 +47,18 @@ const localPeak = (x: number[], y: number[], x0: number, width: number) =>
  * 1 s). Lomb–Scargle fits sinusoids at the sample times; the alternative interpolates to a grid first.
  */
 export function LombScargleDemo() {
-  const state = useFigureState({
-    jitter: float(0.45, { min: 0, max: 0.5, step: 0.05, label: 'timing jitter (× mean spacing)' }),
-    gap: slider(0, 0.5, 0.2, { step: 0.05, label: 'gap (fraction of record)' }),
-    seed: int(2, { min: 1, max: 30, step: 1, label: 'seed', format: (v) => String(v) }),
-  })
+  const tk = useTokens()
+  const { values, set } = useParams({ jitter: 0.45, gap: 0.2, seed: 2 })
+  const { jitter, gap, seed } = values
 
   const r = useMemo(() => {
-    const g = stream(state.seed)
+    const g = new Generator(keyFromPath(0, seed))
     // Nominal times 0..N−1, jittered, then a contiguous gap removed from the middle of the record.
-    const all = Array.from({ length: N }, (_, j) => j + state.jitter * (2 * uniform(g) - 1))
-    const gapStart = Math.floor((N * (1 - state.gap)) / 2)
-    const gapEnd = gapStart + Math.floor(N * state.gap)
+    const all = Array.from({ length: N }, (_, j) => j + jitter * (2 * item(g.uniform([])) - 1))
+    const gapStart = Math.floor((N * (1 - gap)) / 2)
+    const gapEnd = gapStart + Math.floor(N * gap)
     const t = all.filter((_, j) => j < gapStart || j >= gapEnd).sort((a, b) => a - b)
-    const raw = t.map((tj) => Math.cos(W1 * tj) + 0.5 * Math.cos(W2 * tj) + 0.2 * normal(g))
+    const raw = t.map((tj) => Math.cos(W1 * tj) + 0.5 * Math.cos(W2 * tj) + 0.2 * item(g.normal([])))
     const mean = raw.reduce((s, v) => s + v, 0) / raw.length
     const y = raw.map((v) => v - mean)
     const ls = lombScargle(t, y, GRID)
@@ -80,34 +81,70 @@ export function LombScargleDemo() {
     const pPi = p.omega.map((w) => w / Math.PI)
     const ratio = (x: number[], v: number[]) => localPeak(x, v, 0.8, 0.03) - localPeak(x, v, 0.3, 0.03)
     return { gridPi, lsDb, pPi, pDb, count: t.length, lsRatio: ratio(gridPi, lsDb), interpRatio: ratio(pPi, pDb) }
-  }, [state.jitter, state.gap, state.seed])
+  }, [jitter, gap, seed])
 
-  const series = [
-    { name: 'periodogram of interpolated signal', x: r.pPi, y: r.pDb, slot: 2 },
-    { name: 'Lomb–Scargle', x: r.gridPi, y: r.lsDb, slot: 0 },
-  ] as const
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'periodogram of interpolated signal', x: r.pPi, y: r.pDb, colour: tk.tab2 },
+            { name: 'Lomb–Scargle', x: r.gridPi, y: r.lsDb, colour: tk.tab0 },
+          ]),
+        ],
+        {
+          figure: fig,
+          x: { label: 'ω / π (rad/s)', limits: [0, 1.2] },
+          y: { label: 'normalised power (dB)', limits: [-50, 5] },
+        },
+      ),
+    [r, tk],
+  )
 
-  const xAxis = useAxis({ label: 'ω / π (rad/s)', range: [0, 1.2] })
-  const yAxis = useAxis({ label: 'normalised power (dB)', range: [-50, 5] })
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Irregular samples: fit, don't interpolate"
-      state={state}
       caption="Samples at jittered times with a gap, mean spacing 1 s, of cos(0.3πt) + 0.5 cos(0.8πt) plus noise; the 0.8π component should sit 6 dB below the 0.3π one. Lomb–Scargle fits sinusoids at the actual sample times and keeps that ratio. Interpolating onto a regular grid first acts as a low-pass filter, attenuating the high-frequency component, and invents data in the gap. Lomb–Scargle is also defined above the pseudo-Nyquist frequency π rad/s, where it shows aliases whose strength depends on how irregular the sampling is."
-
-      readouts={
+      controls={
         <>
-          <Readout label="samples" value={r.count} />
-          <Readout label="0.8π vs 0.3π, Lomb–Scargle" value={`${formatNumber(r.lsRatio)} dB`} />
-          <Readout label="0.8π vs 0.3π, interpolated" value={`${formatNumber(r.interpRatio)} dB`} />
-          <Readout label="true" value="−6.0 dB" />
+          <NumberField
+            label="timing jitter (× mean spacing)"
+            value={jitter}
+            onChange={(v) => set({ jitter: v })}
+            min={0}
+            max={0.5}
+            step={0.05}
+          />
+          <NumberField
+            label="gap (fraction of record)"
+            value={gap}
+            onChange={(v) => set({ gap: v })}
+            min={0}
+            max={0.5}
+            step={0.05}
+          />
+          <NumberField
+            label="seed"
+            value={seed}
+            onChange={(v) => set({ seed: v })}
+            min={1}
+            max={30}
+            step={1}
+            integer
+            format={(v) => String(v)}
+          />
         </>
       }
+      readouts={[
+        { label: 'samples', value: r.count },
+        { label: '0.8π vs 0.3π, Lomb–Scargle', value: `${formatNumber(r.lsRatio)} dB` },
+        { label: '0.8π vs 0.3π, interpolated', value: `${formatNumber(r.interpRatio)} dB` },
+        { label: 'true', value: '−6.0 dB' },
+      ]}
     >
-      <Plot x={xAxis} y={yAxis} height={320}>
-        <Curve {...series[0]} />
-        <Curve {...series[1]} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2.25} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

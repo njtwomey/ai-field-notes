@@ -2,25 +2,174 @@
 title: 'Subword and character representations'
 kind: concept
 summary: 'fastText represents a word as the sum of vectors for its character n-grams, so a misspelt or unseen word still gets a vector built from its pieces. Character-level and byte-level encoders go further and drop the fixed vocabulary.'
-tags: [representation-learning, embeddings, nlp]
+tags: [representation-learning, embeddings, nlp, worked-example]
 aliases: ['fastText', 'subword embeddings', 'character n-gram embeddings']
 requires: [word-embeddings, character-n-grams-and-shingles]
-related: [byte-pair-encoding, tokenisation, wordpiece-and-unigram-tokenisation]
-references: []
-status: stub
-updated: 2026-10-17
+related:
+  [
+    byte-pair-encoding,
+    tokenisation,
+    wordpiece-and-unigram-tokenisation,
+    feature-hashing,
+    contextual-word-embeddings,
+  ]
+references: [bojanowski2017, mu2018, kim2016character, pinter2017, sennrich2016, clark2022, xue2022, pagnoni2025]
+status: draft
+updated: 2026-12-05
 ---
 
+import { SubwordNeighbours } from './SubwordNeighbours'
+
 <Definition>
-To be written.
+A subword representation builds the vector of a word from vectors of pieces smaller than the word: character
+$n$-grams, subword tokens, single characters or bytes. Every string then has a vector, and words that share pieces share
+parameters. fastText represents a word as the sum of vectors for its character $n$-grams and trains those vectors with
+the skip-gram objective <Cite id="bojanowski2017" />.
 </Definition>
 
 ## Intuition
 
+A word-level embedding table gives every word type its own row, learned only from that word's occurrences. "walk",
+"walks", "walked" and "walking" get four unrelated rows, and each row sees a quarter of the evidence about walking. A
+word seen twice gets a noisy row. A word never seen gets no row, so a misspelling, a new compound or a rare inflection
+falls outside the model.
+
+Spelling carries much of what those rows have to learn. The ending "-ing" marks the same grammatical role on thousands
+of verbs. The stem "walk" carries the same meaning in each of its forms. A model that builds words from pieces learns
+the vector for the ending `ing>` from every `-ing` word it reads. It then assembles a vector for `climbing` from pieces
+seen in "climbed" and "running", even if "climbing" itself never occurred.
+
+The gain is largest in languages where one stem has many forms. German nouns decline through four cases and Russian
+nouns through six, and German writes long compounds as single words. Character $n$-grams improved word similarity more
+for Arabic, German and Russian than for English, French or Spanish <Cite id="bojanowski2017" />.
+
 ## Details
+
+### fastText
+
+fastText writes each word between boundary markers, so `where` becomes `<where>`, and collects every character $n$-gram
+of the marked word with $3 \le n \le 6$. The markers separate a prefix or a suffix from the same letters inside a word:
+`<wh` can only start a word, and the `her` inside `<where>` is a different $n$-gram from the word `<her>`. The whole
+marked word joins the set as one more $n$-gram, so a frequent word also keeps a vector of its own
+<Cite id="bojanowski2017" />.
+
+Let $\Gcal_w$ be that set for word $w$ and $\zvec_g \in \reals^d$ the vector of $n$-gram $g$. The vector of the word
+is the sum
+
+$$
+\vvec_w = \sum_{g \in \Gcal_w} \zvec_g .
+$$
+
+Training is skip-gram with negative sampling, unchanged except that $\vvec_w$ is this sum. A context word $c$ has its
+own vector $\uvec_c \in \reals^d$, and the score of a pair is $\uvec_c^{\tr} \vvec_w$. The gradient of the loss with
+respect to $\vvec_w$ reaches every $\zvec_g$ with $g \in \Gcal_w$ in full. Each $n$-gram vector is therefore trained by
+every word that contains the $n$-gram. fastText's code averages the $n$-gram vectors instead of summing them. For fixed
+$n$-gram vectors, averaging rescales $\vvec_w$ by $1 / \abs{\Gcal_w}$ and leaves cosine similarities unchanged.
+
+The distinct $n$-grams of a large corpus far outnumber its words, and fastText does not store a row for each. It hashes
+every $n$-gram with the FNV-1a function into one of $K = 2 \times 10^6$ buckets, and $n$-grams that land in the same
+bucket share a row <Cite id="bojanowski2017" />. This is the <NoteLink to="feature-hashing">hashing trick</NoteLink>
+applied to an embedding table. At $d = 300$ and 4 bytes per number, the bucket rows alone take
+$2 \times 10^6 \times 300 \times 4$ bytes, or 2.4 GB.
+
+A word outside the vocabulary gets the sum of the rows of its $n$-grams. Bojanowski et al. scored each word-similarity
+test set twice: once with null vectors for unseen words, and once with $n$-gram sums. The $n$-gram sums were always at
+least as good <Cite id="bojanowski2017" />.
+
+### Vectors for words never seen
+
+The figure trains fastText on a planted corpus of inflected verbs and asks where a word it never read lands. Five forms
+never occur: "climbing", "roasted", "polisher", "crawls" and "toasting". The other queries are misspellings and
+derivations no training word has. The left panel shows the trained vectors of the 70 training forms in their first two
+<Gloss name="pca">principal components</Gloss>, with the query as an ink diamond. The right panel ranks the nearest
+training forms by cosine similarity, coloured by whether they share the query's stem, share only its group, or neither.
+
+<SubwordNeighbours />
+
+At the defaults ($n$-grams of length 3 to 5, $d = 16$, 10 epochs), the four nearest training forms to "climbing" are
+"climbs", "climb", "climber" and "climbed": every form of "climb" the model read. Over the four held-out forms with
+seeds 1 to 3, on average 3 of the 5 nearest share the query's stem. Each held-out stem has only 4 training forms, so 4
+is the most possible.
+
+Misspellings do as well as the $n$-grams they keep. "climbng" keeps 10 of its 18 $n$-grams, and 4 of its 5 nearest are
+forms of "climb". "marhced" keeps 4 of 18 and lands among the verbs of moving, with one form of "march" in its 5
+nearest. New derivations land in the right group of verbs but seldom beside their own stem. Their extra $n$-grams
+(`<ov`, `ers>`, `<un`) never occurred in training, so those rows hold their initial values or the vector of whichever
+trained $n$-gram shares their bucket.
+
+The length range trades robustness against specificity. With $n$-grams of length 5 and 6 only, a misspelling keeps at
+most 3 of its 9 $n$-grams. Its 5 nearest then hold on average 0.25 forms of its stem, against 2.0 at lengths 3 to 5.
+With trigrams only, misspellings hold 2.25 forms of their stem among their 5 nearest, and the held-out forms fall from 3
+to 2.
+
+### Characters and bytes inside the encoder
+
+fastText keeps a word-level model and adds pieces to it. Later designs move the pieces into the network.
+
+- **Composing words from characters.** Kim et al. ran a <Gloss name="cnn" /> with highway layers over the characters of
+  each word and fed its output to an <Gloss name="lstm" /> <Gloss name="language-model">language model</Gloss>. It
+  matched the state of the art on the English Penn Treebank with 60% fewer parameters, and beat word-level and
+  morpheme-level baselines on six morphologically rich languages <Cite id="kim2016character" />. MIMICK learns a
+  function from a word's spelling to an existing pretrained vector. Unseen words then get vectors without retraining on
+  the corpus <Cite id="pinter2017" />.
+- **Subword tokens.** <NoteLink to="byte-pair-encoding">Byte-pair encoding</NoteLink>
+  <Cite id="sennrich2016" />, <NoteLink to="wordpiece-and-unigram-tokenisation">WordPiece and unigram</NoteLink>
+  tokenisers split each word into pieces from a fixed vocabulary learned from frequencies. Unlike fastText's $n$-grams,
+  the pieces do not overlap. A word becomes a short sequence of tokens, and a contextual encoder composes them into a
+  representation, as in <NoteLink to="contextual-word-embeddings">contextual word embeddings</NoteLink>. Almost every
+  transformer language model reads subword tokens (<NoteLink to="tokenisation">tokenisation</NoteLink>).
+- **Token-free models.** CANINE reads Unicode characters, shortens the sequence with a strided convolution, and runs a
+  deep transformer on the shorter sequence. It beat a comparable multilingual <Gloss name="bert" /> by 2.8 F1 on the
+  TyDi <Gloss name="qa" /> benchmark with 28% fewer parameters <Cite id="clark2022" />. ByT5 feeds UTF-8 bytes to a
+  standard <Gloss name="t5" /> transformer with minimal changes. It is competitive with token-level models, more robust
+  to noise, and better on tasks sensitive to spelling and pronunciation <Cite id="xue2022" />. The Byte Latent
+  Transformer groups bytes into patches of varying length and starts a new patch where the next byte is hard to predict.
+  In a compute-matched scaling study up to 8 billion parameters and 4 trillion training bytes, it matched models trained
+  on tokens <Cite id="pagnoni2025" />.
 
 ## Worked example
 
+Take $n = 3$ only and compare four words by spelling alone, before any training. Suppose every trigram has its own unit
+vector, orthogonal to all others, as random vectors in many dimensions nearly are. The sum of $a$ such vectors has
+length $\sqrt{a}$. The dot product of two sums counts the trigrams they share. The cosine similarity of two words with
+$a$ and $b$ trigrams, $s$ of them shared, is therefore $s / \sqrt{ab}$.
+
+1. `<climbing>` has 8 trigrams: `<cl`, `cli`, `lim`, `imb`, `mbi`, `bin`, `ing`, `ng>`.
+2. `<climbed>` has 7: `<cl`, `cli`, `lim`, `imb`, `mbe`, `bed`, `ed>`. It shares 4 with `climbing`, so the cosine is
+   $4 / \sqrt{8 \times 7} = 4 / 7.48 = 0.53$.
+3. The misspelling `<climbng>` has 7: `<cl`, `cli`, `lim`, `imb`, `mbn`, `bng`, `ng>`. It shares 5 with `climbing`,
+   including the ending `ng>`, so the cosine is $5 / 7.48 = 0.67$.
+4. `<walking>` has 7: `<wa`, `wal`, `alk`, `lki`, `kin`, `ing`, `ng>`. It shares the 2 ending trigrams, so the cosine is
+   $2 / 7.48 = 0.27$.
+
+Before training, the misspelling sits closer to "climbing" than the real word "climbed" does, and "walking" sits close
+only through its ending. Training moves the trigram vectors so that words with shared contexts point the same way. In
+the figure, the trained vectors put all four "climb" forms nearest to "climbing", whatever their endings. The trigram
+"ing" carries the context words of every "-ing" form, and the stem trigrams carry the context words of "climb".
+
 ## Assumptions
 
+- **Meaning composes from contiguous pieces.** Stems, prefixes, suffixes and compounds are strings inside the word.
+  Suppletive forms such as "go" and "went" share no $n$-grams, and fastText learns their relation only from contexts,
+  as skip-gram does.
+- **Shared spelling means shared meaning.** `<unwashed>` shares 5 of its 8 trigrams with `<washed>`, a cosine of 0.72
+  in the worked example's terms, although the prefix reverses the meaning. Training pulls the two apart only as far as
+  their contexts differ.
+- **Collisions are rare enough to ignore.** Two unrelated $n$-grams in one bucket share a vector. With $K$ much larger
+  than the number of frequent $n$-grams, few frequent $n$-grams share a row. A rare $n$-gram that shares a row with a
+  frequent one inherits the frequent one's vector.
+- **One vector per string.** A fastText vector is still static: "bank" gets one vector for the river and the money.
+
 ## Pitfalls
+
+- **Raw cosines all look high.** Skip-gram vectors share a large common component, so raw cosines between words crowd
+  towards 1. Subtracting the mean vector, and optionally the top few principal directions, restores contrast before
+  comparing <Cite id="mu2018" />. The figure centres the vectors on the mean training form.
+- **Few surviving pieces.** A badly misspelt word keeps few known $n$-grams, and its vector comes from a handful of
+  generic pieces such as `ed>`. Report how many of a query's $n$-grams were seen before trusting its neighbours.
+- **Long $n$-grams break on typos.** One wrong character destroys every $n$-gram that covers it, so an $n$-gram of
+  length 6 is lost more often than a trigram. Keep $n = 3$ in the range when the input is noisy.
+- **Subword tokenisers are brittle in a different way.** One typo can change a word's whole segmentation into rarer
+  tokens. Byte-level models degrade less under such noise <Cite id="xue2022" />.
+- **Memory.** The bucket table dominates the model's size. Fewer buckets or a smaller $d$ shrinks it at the cost of
+  more collisions or less capacity.

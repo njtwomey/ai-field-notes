@@ -1,5 +1,6 @@
-import { Diagram, Figure } from 'aifn-render'
-import type { DiagramNode, DiagramSpec } from 'aifn-render'
+import { FigureFrame } from 'omai-render/react'
+import { Diagram } from '@/components/diagram/Diagram'
+import type { DiagramNode, DiagramSpec } from '@/components/diagram/types'
 
 const IN: [string, number, string][] = [
   ['q', 1, 'Q'],
@@ -50,7 +51,10 @@ const spec: DiagramSpec = {
 /** Multi-head attention: h projected attentions in parallel, concatenated and mixed by one output projection. */
 export function MultiHeadDiagram() {
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
+      exportFormats={[]}
       title="Multi-head attention"
       caption="Read from the bottom. Each head projects the queries, keys and values into its own subspace with its own matrices and runs scaled dot-product attention there, so each head produces its own attention weights. The h head outputs are concatenated back to width h times d_v and mixed by the output projection."
     >
@@ -58,6 +62,6 @@ export function MultiHeadDiagram() {
         spec={spec}
         ariaLabel="Multi-head attention: Q, K and V each projected per head, scaled dot-product attention per head, heads concatenated and multiplied by W_O"
       />
-    </Figure>
+    </FigureFrame>
   )
 }

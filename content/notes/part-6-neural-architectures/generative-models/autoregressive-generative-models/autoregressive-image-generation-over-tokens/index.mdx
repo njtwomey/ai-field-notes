@@ -1,26 +1,182 @@
 ---
 title: 'Autoregressive image models over discrete tokens'
 kind: concept
-summary: 'An image tokeniser such as VQGAN (a VQ-VAE trained with perceptual and adversarial losses) turns an image into a grid of codebook indices, and a decoder-only transformer generates the grid token by token, as a language model generates text.'
-tags: [generative-models, autoregressive-models, transformer]
-aliases: ['VQGAN', 'image tokeniser', 'autoregressive image transformer']
+summary: 'An image tokeniser such as VQGAN turns an image into a short grid of codebook indices, and a decoder-only transformer generates the grid token by token, as a language model generates text; a 256 by 256 image becomes 256 tokens instead of 196,608 colour values.'
+tags: [generative-models, autoregressive-models, transformer, worked-example]
+aliases: ['VQGAN', 'image tokeniser', 'autoregressive image transformer', 'next-token image generation', 'next-scale prediction', 'LlamaGen', 'Parti']
 requires: [vector-quantised-variational-autoencoder, decoder-only-transformers]
-related: [masked-generative-image-transformers, native-multimodal-models, generative-adversarial-network]
-references: []
-status: stub
-updated: 2026-10-17
+related:
+  [
+    masked-generative-image-transformers,
+    pixelcnn-and-masked-convolution,
+    native-multimodal-models,
+    modality-tokenisation,
+    generative-adversarial-network,
+    residual-quantised-variational-autoencoder,
+    latent-diffusion,
+    decoding-strategies,
+  ]
+references:
+  [
+    esser2021,
+    oord2017,
+    razavi2019,
+    chen2020igpt,
+    ramesh2021dalle,
+    yu2022vitvqgan,
+    yu2022parti,
+    sun2024llamagen,
+    tian2024var,
+    li2024mar,
+    mentzer2024fsq,
+    yu2024magvit2,
+    lee2022rqvae,
+    chameleon2024,
+    wang2024emu3,
+  ]
+status: draft
+updated: 2026-12-05
 ---
 
+import { RasterTokenDecoding } from './RasterTokenDecoding'
+import { TokenBudget } from './TokenBudget'
+
 <Definition>
-To be written.
+An **autoregressive image model over tokens** generates an image in two stages. An image tokeniser, such as
+<Gloss name="vqgan" />, encodes an $H \times W$ image into an $h \times w$ grid of integers $s_j \in \set{1, \dots, K}$,
+the indices of the nearest vectors in a learnt codebook of $K$ entries, with $h = H/f$ and $w = W/f$ for a downsampling
+factor $f$. A <NoteLink to="decoder-only-transformers">decoder-only transformer</NoteLink> then models the grid, read in
+raster order as a sequence of $N = hw$ tokens, with the chain rule $p(\svec) = \prod_{j=1}^{N} p(s_j \mid s_{<j})$, and
+the tokeniser's decoder turns a sampled grid back into pixels <Cite id="esser2021" />.
 </Definition>
 
 ## Intuition
 
+A pixel-level model such as <NoteLink to="pixelcnn-and-masked-convolution">PixelCNN</NoteLink> spends its capacity and
+its sampling steps on colour values. A $256 \times 256$ RGB image has $196\,608$ of them, so sampling takes $196\,608$
+sequential steps, and most of the log-likelihood goes to texture that a viewer does not notice. The global layout of the
+image, which a viewer does notice, carries few bits. Image GPT trained transformers directly on pixels, each reduced to
+one of 512 colours, and was limited to images of at most $64 \times 64$ because every pixel is a token
+<Cite id="chen2020igpt" />.
+
+A tokeniser removes the texture from the problem. Its encoder maps each $f \times f$ patch to one of $K$ codes; its
+decoder learns to draw plausible texture for every code. The sequence model then works on a few hundred tokens that
+describe what is where, at the scale where layout lives. This is the same division of labour as a VQ-VAE with a PixelCNN
+prior <Cite id="oord2017" /> and its hierarchical successor VQ-VAE-2 <Cite id="razavi2019" />, with two changes that
+made it work at scale: a tokeniser whose decoder produces sharp images from a coarse grid, and a transformer prior that
+attends to every earlier token instead of a local window.
+
+Once an image is a sequence of integers, everything built for <Gloss name="language-model">language models</Gloss>
+applies: the training loss is next-token cross-entropy, the sampler is a <NoteLink to="decoding-strategies">decoding
+strategy</NoteLink> with temperature and top-$k$, conditioning on a class or a caption is a prefix, and text and image
+tokens can share one sequence.
+
 ## Details
+
+### The tokeniser
+
+VQGAN is a <NoteLink to="vector-quantised-variational-autoencoder">VQ-VAE</NoteLink> with a convolutional encoder $E$,
+decoder $G$ and codebook $\set{\evec_1, \dots, \evec_K}$. Each spatial position of $E(\xvec)$ is replaced by its nearest
+codebook vector to give $\zvec_q$, and the reconstruction is $\hat\xvec = G(\zvec_q)$. The VQ-VAE losses train the
+encoder, codebook and decoder <Cite id="oord2017" />:
+
+$$
+\begin{aligned}
+\Lcal_{\text{VQ}} = {} & \Lcal_{\text{rec}}(\xvec, \hat\xvec)
++ \norm{\operatorname{sg}[E(\xvec)] - \zvec_q}^2 \\
+& + \beta \norm{\operatorname{sg}[\zvec_q] - E(\xvec)}^2,
+\end{aligned}
+$$
+
+where $\operatorname{sg}$ stops the gradient and $\beta$ weights the commitment term. VQGAN makes two changes
+<Cite id="esser2021" />. The reconstruction loss $\Lcal_{\text{rec}}$ adds a perceptual loss, a distance between deep
+features of $\xvec$ and $\hat\xvec$, to the pixel error. A patch-based discriminator adds an adversarial loss, as in a
+<NoteLink to="generative-adversarial-network">GAN</NoteLink>, so that the decoder draws realistic texture instead of the
+blurred average that a squared error rewards. With both losses a grid at $f = 16$ still decodes to a recognisable image.
+Esser et al. found $f = 16$ the critical factor: smaller factors left the transformer too long a sequence to see the
+whole image, larger ones lost too much detail <Cite id="esser2021" />.
+
+Later tokenisers improved the codebook. ViT-VQGAN replaced the convolutions by <Gloss name="vit">vision
+transformers</Gloss> and looked up codes in a low-dimensional, normalised space, which raised codebook usage
+<Cite id="yu2022vitvqgan" />. Residual quantisation stacks several codes per position
+(<NoteLink to="residual-quantised-variational-autoencoder">RQ-VAE</NoteLink>) <Cite id="lee2022rqvae" />. Finite scalar
+quantisation (FSQ) drops the learnt codebook: it projects each position to a few dimensions and rounds each to a few
+levels, so the codebook is the grid of level combinations and cannot collapse <Cite id="mentzer2024fsq" />. MAGVIT-v2's
+lookup-free quantisation takes the sign of each of 18 dimensions, a vocabulary of $2^{18}$ codes
+<Cite id="yu2024magvit2" />.
+
+### The sequence model
+
+The prior is a transformer with a <NoteLink to="causal-masking">causal mask</NoteLink>, trained with cross-entropy on
+token sequences from the frozen tokeniser. Conditioning information goes in front: a class token, or the tokens of a
+caption. Sampling draws $s_1$, appends it, and repeats $N$ times with a <NoteLink to="key-value-cache">key-value
+cache</NoteLink>; VQGAN sampled with top-$k$ = 100 at temperature 1 <Cite id="esser2021" />.
+
+The figure runs the same pipeline at toy scale. A $k$-means codebook of $K$ codes over $4 \times 4$ patches tokenises
+$64 \times 64$ images of shapes into $16 \times 16$ grids; the prior is a small table model that predicts a token from
+its left and upper neighbours, the context a raster-order model always has. Each frame adds one token in raster order.
+
+<RasterTokenDecoding />
+
+### Systems
+
+- **DALL-E** encoded $256 \times 256$ images as $32 \times 32$ grids from 8192 codes and trained a 12-billion-parameter
+  sparse transformer on up to 256 caption tokens followed by the 1024 image tokens <Cite id="ramesh2021dalle" />.
+- **Parti** scaled the same recipe to 20 billion parameters on ViT-VQGAN tokens, with an encoder-decoder transformer
+  that reads the caption with the encoder <Cite id="yu2022parti" />.
+- **LlamaGen** used an unmodified Llama-style language model, from 111 million to 3.1 billion parameters, on tokens from
+  a VQGAN-style tokeniser with $f = 16$, and reached a <Gloss name="fid">Fréchet inception distance (FID)</Gloss> of
+  2.18 on class-conditional <Gloss name="imagenet" /> $256 \times 256$ <Cite id="sun2024llamagen" />.
+- **Chameleon** and **Emu3** put image tokens and text tokens in one sequence and train one next-token model on both
+  (<NoteLink to="native-multimodal-models">native multimodal models</NoteLink>) <Cite id="chameleon2024" />
+  <Cite id="wang2024emu3" />.
+
+Two variants change the order or the token. **Visual autoregressive modelling** (VAR) predicts
+token maps from coarse to fine, $1 \times 1$, $2 \times 2$, up to $16 \times 16$, with every token of a scale generated
+in parallel from all coarser scales; it reported FID 1.73 on ImageNet $256 \times 256$ and about 20 times faster
+sampling than a raster model <Cite id="tian2024var" />. **MAR** keeps the tokens continuous: the transformer outputs a
+vector per position, and a small diffusion model conditioned on that vector draws the token, so no quantisation is
+needed <Cite id="li2024mar" />.
 
 ## Worked example
 
+Tokenise a $256 \times 256$ RGB image with $f = 16$ and $K = 1024$ codes.
+
+1. **Grid.** $256 / 16 = 16$, so the grid is $16 \times 16$ and $N = 256$ tokens.
+2. **Bits.** Each token is one of $1024 = 2^{10}$ values, so the grid holds $256 \times 10 = 2560$ bits.
+3. **Compression.** The raw image holds $256 \times 256 \times 3 \times 8 = 1\,572\,864$ bits, so the tokens are $614$
+   times smaller. The tokeniser's decoder supplies the missing detail; it does not store it.
+4. **Sampling steps.** The prior needs 256 sequential steps, against $196\,608$ for a model over colour values.
+5. **Attention.** With a causal mask, token $j$ attends to $j$ positions, so one sequence has
+   $\sum_{j=1}^{256} j = 32\,896$ query-key pairs per head and layer. At $f = 8$ the grid is $32 \times 32$, $N = 1024$,
+   and the count is $524\,800$, sixteen times more for four times the tokens.
+6. **One step of top-$k$ sampling.** Suppose the prior gives the next token probabilities $0.50$, $0.30$, $0.15$ and
+   $0.05$ over four codes. Top-$k$ with $k = 2$ keeps the first two and renormalises them to $0.50/0.80 = 0.625$ and
+   $0.30/0.80 = 0.375$; the two rare codes cannot be drawn.
+
+The figure below computes the same budget for other image sides, factors and codebook sizes.
+
+<TokenBudget />
+
 ## Assumptions
 
+- **The tokeniser is good enough.** The generator can be no better than the decoder's reconstructions; a tokeniser with
+  poor reconstruction FID caps the sample quality whatever the prior.
+- **Raster order is acceptable.** Each token is predicted from the rows above and its left neighbours. Nothing in an
+  image makes the top-left corner a natural start; the order is a convenience inherited from text.
+- **The prior is trained after the tokeniser.** The two stages are trained separately, so the tokens are optimised for
+  reconstruction, not for being easy to predict.
+
 ## Pitfalls
+
+- **Codebook collapse.** A learnt codebook can end with most codes unused, which wastes vocabulary and lowers
+  reconstruction quality. LlamaGen reported 97% usage only after normalising and shrinking the code vectors
+  <Cite id="sun2024llamagen" />; FSQ avoids the problem by construction <Cite id="mentzer2024fsq" />.
+- **Sequence length grows with area.** Doubling the image side quadruples $N$ and multiplies the attention cost by about
+  16. High resolutions need a larger $f$, a sliding attention window as VQGAN used, or a coarse-to-fine order.
+- **Sampling settings change the samples.** Temperature, top-$k$ and <NoteLink to="diffusion-guidance">classifier-free
+  guidance</NoteLink> trade diversity against quality; reported FIDs depend on them as much as on the model.
+- **Errors at the start persist.** A raster model cannot revise a token once sampled. A wrong early token in the sky
+  region stays and later tokens must agree with it.
+- **Token likelihood is not image likelihood.** The cross-entropy of the prior measures how well the tokens are
+  predicted, not the probability of the image, because the tokeniser is not invertible.

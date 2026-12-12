@@ -2,25 +2,178 @@
 title: 'Invariance and equivariance of learnt representations'
 kind: concept
 summary: 'A learnt encoder is invariant to a transformation when its output does not change and equivariant when the output changes by a matching map. Augmentation-based objectives teach invariance; predicting the transformation, as in equivariant self-supervision, keeps it recoverable.'
-tags: [representation-learning, geometry]
-aliases: ['learnt invariance', 'equivariant self-supervised learning', 'E-SSL']
+tags: [representation-learning, geometry, worked-example]
+aliases:
+  [
+    'learnt invariance',
+    'equivariant self-supervised learning',
+    'E-SSL',
+    'measuring equivariance',
+    'split invariant-equivariant representations',
+  ]
 requires: [what-makes-a-good-representation, symmetry-and-equivariance]
-related: [data-augmentation-for-self-supervision, data-augmentation, disentangled-representations]
-references: []
-status: stub
-updated: 2026-10-17
+related:
+  [
+    data-augmentation-for-self-supervision,
+    data-augmentation,
+    disentangled-representations,
+    contrastive-learning,
+    probing-classifiers,
+    information-bottleneck,
+    convolutional-layer,
+  ]
+references: [lenc2015, azulay2019, achille2018, chen2020, gidaris2018, dangovski2022, garrido2023sie, xiao2021, bronstein2021]
+status: draft
+updated: 2026-12-05
 ---
 
+import { ShiftProbe } from './ShiftProbe'
+
 <Definition>
-To be written.
+Let a group $G$ of transformations act on inputs, $\xvec \mapsto g \cdot \xvec$, and let $f$ map inputs to
+representations. The representation is **invariant** to $G$ when $f(g \cdot \xvec) = f(\xvec)$ for every $g$ and
+$\xvec$. It is **equivariant** when a matching action on representations, $\zvec \mapsto \rho(g)\, \zvec$, exists such
+that $f(g \cdot \xvec) = \rho(g)\, f(\xvec)$. For a learnt encoder both properties hold only approximately and are
+measured from data.
 </Definition>
 
 ## Intuition
 
-## Details
+Many changes to an input leave its label unchanged: a photograph shifted, cropped, recoloured or seen under other
+light shows the same object. A representation that ignores such changes lets a classifier learn the label from fewer
+examples, because each labelled example stands for every transformed copy of itself. A representation that tracks
+the changes in a predictable way keeps them available for tasks that need them, such as estimating an object's pose.
+
+<NoteLink to="symmetry-and-equivariance" /> covers the architectural route: a <NoteLink to="convolutional-layer" /> is
+equivariant to shifts by construction, and pooling over positions makes it invariant <Cite id="bronstein2021" />. This
+note covers the other route. Most representations today are learnt from data, and their symmetries come from the
+training objective and the augmentations it uses. A contrastive method such as SimCLR is trained to give two augmented
+copies of an image the same code, which pushes the encoder towards invariance to cropping, colour change and blur <Cite
+id="chen2020" />. Learnt symmetries hold only approximately, only near the training data and only for the
+transformations the training used, so they are measured instead of assumed.
+
+## Measuring invariance and equivariance
+
+Three measurements cover most uses. Each takes a trained encoder $f$, a set of inputs $\xvec_1, \dots, \xvec_N$ and a
+set of transformations.
+
+**Invariance error.** Compare each code with the code of the transformed input,
+
+$$
+e_{\text{inv}}(g) = \frac{\frac{1}{N} \sum_i \norm{f(g \cdot \xvec_i) - f(\xvec_i)}^2}{2 \trace \Sigmamat_f},
+$$
+
+where $\Sigmamat_f$ is the covariance of the codes, so that the error is 0 for an invariant code and about 1 when the
+transformed code is as far from the original as an unrelated input's code. The normalisation matters: an encoder that
+maps everything to nearly one point has a small numerator and is invariant for a useless reason.
+
+**Equivariance error.** Lenc and Vedaldi asked whether the change in the code is predictable <Cite id="lenc2015" />.
+For each transformation $g$ they fitted a map $M_g$, linear plus an offset, so that $f(g \cdot \xvec) \approx M_g
+f(\xvec) + \bvec_g$ on training pairs, and measured the error of the fit on held-out pairs. A small error means the
+code carries the transformation in a form a linear map can undo or apply. An exactly equivariant code with a linear
+action has zero error at $M_g = \rho(g)$. An invariant code is the special case $M_g = \I$. A code that changes
+unpredictably has a large error.
+
+**Probes.** A <NoteLink to="probing-classifiers">probe</NoteLink> is a simple classifier trained on frozen codes. A
+probe for the label measures what the code keeps for the task. A probe for the transformation itself, such as the
+rotation angle, measures what the code keeps about the nuisance.
+
+**What invariance removes.** An invariant code cannot report the transformation. Suppose an input is generated as
+$\xvec = g \cdot \xvec_0$, with the transformation $g$ drawn independently of the untransformed input $\xvec_0$. If $f$
+is invariant, $f(\xvec) = f(\xvec_0)$, which depends on $\xvec_0$ alone, so $f(\xvec)$ is independent of $g$ and the
+<NoteLink to="mutual-information">mutual information</NoteLink> $I(f(\xvec); g)$ is zero. No probe, however flexible,
+recovers $g$ from the code. The same argument shows that an invariant code merges every input with its transformed
+copies: if two inputs that differ only by $g$ have different labels, such as a 6 and a rotated 9, invariance to $g$
+destroys the label. Achille and Soatto showed the converse for the information the task does not need: for a code that
+keeps the task information, the less it keeps about the input, the more invariant it is to nuisances
+<Cite id="achille2018" />.
+
+<ShiftProbe />
+
+The figure applies the three measurements to encoders whose symmetries are known. The raw signal and the convolution
+move with the shift and are equivariant: a fitted linear map, a permutation of features, predicts the shifted code
+exactly. Their nearest-neighbour shift probe is perfect and their class probe, given five labelled signals per class at
+random positions, is near 0.5 at the default noise. Pooling over positions makes the code invariant: the shift probe
+falls to chance, 1/12, and the class probe rises to 0.93, because each labelled signal now stands for its twelve
+shifted copies. The dense layer shares no weights across positions, and no linear map fully predicts its shifted code.
+The split code keeps an invariant part for the class and an equivariant part, the phase of the first Fourier
+coefficient, for the shift.
+
+## Learnt invariance in practice
+
+Lenc and Vedaldi applied the equivariance test to the layers of an image classifier <Cite id="lenc2015" />. The early
+layers were equivariant to transformations such as flips, rotations by multiples of 90° and rescaling: a fitted map on
+the features of a transformed image recovered most of the classification accuracy that the transformation had
+destroyed. Deeper layers were close to invariant to horizontal flips and rescaling, which training had made
+irrelevant, and less able to undo vertical flips and rotations, which do not occur in the training images.
+
+Learnt invariance can be weaker than its training suggests. Azulay and Weiss found that shifting an image by a single
+pixel often changed the predictions of standard <NoteLink to="convolutional-networks">convolutional networks</NoteLink>
+<Cite id="azulay2019" />. Strided subsampling breaks the exact shift equivariance of convolution, and training with
+shifted images taught invariance only for images close to the training distribution.
+
+Self-supervised objectives choose their invariances through their augmentations. Invariance to an augmentation
+discards what the augmentation changes, which helps tasks that do not need it and hurts tasks that do:
+<NoteLink to="data-augmentation-for-self-supervision" /> gives measured examples, such as colour invariance and
+flower classification <Cite id="xiao2021" />.
+
+## Keeping the transformation: equivariant self-supervision
+
+Predicting the transformation turns it into a learning signal instead of something to ignore. Gidaris et al. trained
+networks only to predict which of four rotations had been applied to an image, and the learnt features served object
+recognition <Cite id="gidaris2018" />. Dangovski et al. combined the two approaches in **equivariant
+<NoteLink to="self-supervised-learning">self-supervised learning</NoteLink>** (E-SSL): an invariance objective, such as
+<Gloss name="simclr" />'s, for augmentations that preserve the content, and a prediction head that classifies the
+four-fold rotation applied to the image <Cite id="dangovski2022" />. Adding the rotation as one more invariance hurt: on
+<Gloss name="cifar-10" /> a SimCLR encoder trained to be invariant to rotation reached 86.3% linear-probe accuracy.
+Predicting the rotation instead reached 94.1%, and on <Gloss name="imagenet" /> the rotation head raised SimCLR's
+linear-probe accuracy after 100 epochs from 67.3% to 68.3%.
+
+Garrido, Najman and LeCun split the representation into two parts <Cite id="garrido2023sie" />. One part is trained to
+be invariant to the transformation. The other is trained to be equivariant: a predictor, given the code of an input and
+the parameters of the transformation, must produce the code of the transformed input. The split keeps the two kinds of
+information apart, so a probe for the object reads one part and a probe for the pose reads the other, as in the
+figure's split code.
 
 ## Worked example
 
+A signal on a ring of four sensors is $\xvec = (3, 1, 0, 0)$. The shift $g$ moves every reading one sensor along, so
+$g \cdot \xvec = (0, 3, 1, 0)$.
+
+1. **The raw code moves.** $\norm{g \cdot \xvec - \xvec}^2 = 3^2 + 2^2 + 1^2 + 0^2 = 14$. The raw code is not
+   invariant, but it is equivariant: the permutation matrix that moves each coordinate one place along maps $\xvec$ to
+   $g \cdot \xvec$ for every input, so a fitted linear map has zero error.
+2. **The mean is invariant.** Both signals have mean $1$, and so does every shift of $\xvec$. A probe that reads the
+   mean cannot tell the four shifts apart. It also cannot tell $\xvec$ from $(1, 1, 1, 1)$, a different shape with the
+   same mean: this invariant code discards more than the shift.
+3. **A Fourier coefficient is equivariant.** The first Fourier coefficient is $F_1(\xvec) = \sum_{n=0}^{3} x_n e^{-2\pi
+   i n / 4} = \sum_n x_n (-i)^n$. For $\xvec$ it is $3 + 1 \cdot (-i) = 3 - i$. For $g \cdot \xvec$ it is $3(-i) + 1
+   \cdot (-1) = -1 - 3i$, which equals $(3 - i)(-i)$. The shift multiplies the coefficient by $-i$, a rotation by
+   $-90°$.
+4. **The action as a matrix.** Write the coefficient as the real pair $(\text{Re}, \text{Im})$. The shift maps
+   $(3, -1)$ to $(-1, -3)$, and the matrix $\rho(g) = \begin{pmatrix} 0 & 1 \\ -1 & 0 \end{pmatrix}$ does this for every
+   input. Four shifts return the ring to its start, and $\rho(g)^4 = \I$, so the fitted action respects the group.
+5. **Splitting the coefficient.** The magnitude $\abs{F_1} = \sqrt{10}$ is the same for every shift: an invariant
+   feature. The phase, $-18.4°$ for $\xvec$ and $-108.4°$ for $g \cdot \xvec$, moves by $-90°$ per shift: an
+   equivariant feature that records the position. The code $(\abs{F_1}, \text{phase})$ keeps the shape information in
+   one part and the position in the other.
+
 ## Assumptions
 
+- **A known set of transformations.** The measurements need the transformations to apply. Many nuisances, such as
+  lighting or background, have no simple parametrisation.
+- **Transformations that preserve the label.** Training for invariance to $g$ assumes $g$ never changes the label.
+- **Held-out pairs.** The fitted map in the equivariance test is judged on inputs it was not fitted to; with codes of
+  high dimension and few pairs, a linear map fits anything.
+
 ## Pitfalls
+
+- **Invariance by collapse.** An encoder whose codes all lie close together has a small invariance error. The error
+  must be normalised by the spread of the codes, and probes for the task must stay high.
+- **Invariance near the data only.** A learnt invariance holds for inputs like the training inputs and for the
+  magnitudes of transformation used in training.
+- **Too much invariance.** Invariance to a transformation that can change the label, or that a later task needs, loses
+  the information for good. Equivariant objectives and split codes keep it.
+- **Equivariance without structure.** A fitted map for each $g$ separately need not compose, $M_{gh} \ne M_g M_h$. A
+  representation with a group action satisfies the composition law, and checking it tests more than a fit per
+  transformation.

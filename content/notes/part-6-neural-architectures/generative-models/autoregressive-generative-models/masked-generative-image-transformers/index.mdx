@@ -2,27 +2,169 @@
 title: 'Masked generative image transformers'
 kind: technique
 summary: 'MaskGIT generates an image''s token grid in a few parallel rounds: a bidirectional transformer predicts all masked tokens, the most confident are kept and the rest re-masked on a cosine schedule, so 8 to 12 rounds replace hundreds of sequential steps.'
-tags: [generative-models, transformer]
-aliases: ['MaskGIT', 'masked visual token modelling', 'iterative parallel decoding']
+tags: [generative-models, transformer, worked-example]
+aliases: ['MaskGIT', 'masked visual token modelling', 'iterative parallel decoding', 'Muse', 'confidence-based decoding', 'mask schedule']
 requires: [autoregressive-image-generation-over-tokens, masked-language-modelling]
-related: [discrete-diffusion, encoder-only-transformers]
-references: []
-status: stub
-updated: 2026-10-17
+related:
+  [
+    discrete-diffusion,
+    encoder-only-transformers,
+    masked-image-modelling,
+    decoding-strategies,
+    gumbel-max-trick,
+    vector-quantised-variational-autoencoder,
+  ]
+references: [chang2022maskgit, chang2023muse, esser2021, li2024mar, yu2024magvit2, tian2024var]
+status: draft
+updated: 2026-12-05
 ---
 
+import { ParallelDecoding } from './ParallelDecoding'
+
 <Definition>
-To be written.
+A **masked generative image transformer** (<Gloss name="maskgit" />) generates the token grid of an image tokeniser in a
+fixed number of rounds $T$, typically 8 to 12. A bidirectional transformer is trained to predict the tokens at masked
+positions of a grid from the visible ones. Generation starts from a fully masked grid of $N$ positions. Each round
+predicts every masked position at once, keeps the predictions the model is most confident in, and masks the rest again;
+a decreasing schedule $\gamma$ fixes how many positions stay masked after each round <Cite id="chang2022maskgit" />.
 </Definition>
 
 ## Problem
 
+An <NoteLink to="autoregressive-image-generation-over-tokens">autoregressive model over image tokens</NoteLink> samples
+one token per step in raster order. A $16 \times 16$ grid takes 256 sequential network passes, and a $32 \times 32$ grid
+1024, whatever the content. The raster order also limits what each prediction sees: a token in the top row is chosen
+before anything below it exists, and once chosen it cannot change. Text has a natural left-to-right order; an image does
+not.
+
+<NoteLink to="masked-language-modelling">Masked language modelling</NoteLink>, as in BERT, trains a model that sees
+context on all sides. BERT masks a fixed 15% of tokens, which teaches it to fill small gaps in a mostly known sequence,
+not to generate from nothing. MaskGIT trains the same kind of model on every masking ratio from almost none to all, and
+turns it into a sampler by filling the grid over a few rounds, many tokens per round <Cite id="chang2022maskgit" />.
+
 ## Mechanism
+
+### Training
+
+Let $\svec = (s_1, \dots, s_N)$ be the token grid of a training image, flattened, with $s_j \in \set{1, \dots, K}$ from
+a VQGAN tokeniser. Sample a ratio $r$ uniformly from $[0, 1)$ and mask $n = \lceil \gamma(r)\, N \rceil$ positions
+chosen at random, replacing their tokens by a special mask token. $\gamma : [0, 1] \to [0, 1]$ is the **mask schedule**,
+decreasing from $\gamma(0) = 1$ to $\gamma(1) = 0$. With $\Mcal$ the set of masked positions and $\svec_{\bar\Mcal}$ the
+visible tokens, the loss is the cross-entropy on the masked positions only:
+
+$$
+\Lcal(\thetavec) = -\expect\brack{\sum_{j \in \Mcal} \log p_{\thetavec}(s_j \mid \svec_{\bar\Mcal})}.
+$$
+
+The transformer has no <NoteLink to="causal-masking">causal mask</NoteLink>; every position attends to every other. A
+class label or text embedding is added as conditioning. Because $r$ is drawn afresh for each example, the model sees
+grids that are almost empty, half full and almost complete, which are the states it meets during generation.
+
+### Iterative decoding
+
+Generation starts with all $N$ positions masked and runs rounds $t = 1, \dots, T$:
+
+1. **Predict.** One forward pass gives a distribution $p_{\thetavec}(s_j \mid \text{visible tokens})$ at every masked
+   position $j$.
+2. **Sample.** Draw a token at every masked position from its distribution. Its **confidence** $c_j$ is the probability
+   the model gave to the drawn token. Positions fixed in earlier rounds get confidence 1.
+3. **Keep.** The schedule says that $n_t = \lceil \gamma(t/T)\, N \rceil$ positions stay masked after round $t$. Keep
+   the $N - n_t$ positions with the highest confidence and mask the other $n_t$ again.
+
+After round $T$, $\gamma(1) = 0$, so every position is fixed. Tokens fixed in an earlier round are never re-masked,
+because their confidence of 1 ranks first.
+
+Two choices decide quality. The **schedule** $\gamma$ decides how many tokens are fixed per round. Chang et al. compared
+linear, concave and convex functions and found the cosine schedule $\gamma(r) = \cos(\pi r / 2)$ best
+<Cite id="chang2022maskgit" />. The cosine schedule fixes few tokens in the first rounds, when there is little context
+and predictions are uncertain, and many in the last, when most of the image is known. Tokens fixed in the same round are
+sampled independently of each other given the visible ones; fixing few at the start keeps early independent choices from
+contradicting each other.
+
+The **selection** is by confidence with noise. Pure confidence picks the easiest tokens first, typically flat
+background, and produces bland images. MaskGIT adds Gumbel noise to the log-confidence, $\log c_j + \tau(1 - t/T)\, g_j$
+with $g_j$ a standard Gumbel draw, and keeps the highest scores. The temperature $\tau$ falls linearly to 0 over the
+rounds, so early choices are more random and late ones follow the model. The <NoteLink to="gumbel-max-trick">Gumbel-max
+trick</NoteLink> explains why: adding Gumbel noise to log-probabilities and taking the largest is sampling.
+
+The figure decodes a $16 \times 16$ grid with a small stand-in for the transformer, a table model that predicts each
+token from its known neighbours on all four sides. Compare the cosine and linear schedules, confidence and random
+selection, and a low and high temperature.
+
+<ParallelDecoding />
+
+### Relation to diffusion and autoregression
+
+MaskGIT is a case of masked, or absorbing-state, <NoteLink to="discrete-diffusion">discrete diffusion</NoteLink>: the
+forward process replaces tokens by the mask token, and generation reverses it in $T$ steps. The training objective is
+the same up to how the masking ratios are weighted; MaskGIT's sampler differs in choosing which tokens to unmask by
+confidence rather than at random. It is also an autoregressive model in a learnt, content-dependent order that commits
+several tokens per step. MAR uses the same random-order, many-tokens-per-step decoding with continuous tokens
+<Cite id="li2024mar" />.
 
 ## Worked example
 
+**Schedule.** Take a $4 \times 4$ grid, $N = 16$, and $T = 4$ rounds with the cosine schedule.
+
+1. Round 1: $n_1 = \lceil \cos(\pi/8) \cdot 16 \rceil = \lceil 14.78 \rceil = 15$ stay masked, so 1 token is fixed.
+2. Round 2: $n_2 = \lceil \cos(\pi/4) \cdot 16 \rceil = \lceil 11.31 \rceil = 12$, so 3 more are fixed.
+3. Round 3: $n_3 = \lceil \cos(3\pi/8) \cdot 16 \rceil = \lceil 6.12 \rceil = 7$, so 5 more are fixed.
+4. Round 4: $n_4 = \lceil \cos(\pi/2) \cdot 16 \rceil = 0$, so the last 7 are fixed.
+
+The rounds fix 1, 3, 5 and 7 tokens. A linear schedule $\gamma(r) = 1 - r$ fixes 4 in every round, so the first round
+commits four tokens chosen with no context at all.
+
+**One round of selection.** In round 2 of the same grid, 15 positions are masked. Suppose the sampled tokens at five of
+them have confidences 0.95, 0.90, 0.72, 0.40 and 0.31, and the other ten lower. Without noise, the three most confident,
+0.95, 0.90 and 0.72, are kept and the other twelve are masked again. With noise at $\tau = 2$, the noise scale in round
+2 is $\tau(1 - 2/4) = 1$, and a Gumbel draw of 1.2 adds 1.2 to $\log 0.40 = -0.92$, giving $0.28$, which beats
+$\log 0.72 + 1 \cdot g$ for any draw $g < 0.61$: the less likely token can be kept instead.
+
+**At scale.** For a $16 \times 16$ grid, $N = 256$, and $T = 8$, the masked counts after each round are 252, 237, 213,
+182, 143, 98, 50 and 0. The rounds fix 4, 15, 24, 31, 39, 45, 48 and 50 tokens.
+
 ## Cost
+
+- **Passes.** $T$ forward passes, against $N$ for raster decoding: 8 against 256 for a $16 \times 16$ grid, and 8 to 12
+  against 1024 for $32 \times 32$. Chang et al. report decoding up to 64 times faster than an autoregressive transformer
+  <Cite id="chang2022maskgit" />.
+- **Compute per pass.** Each pass is a full bidirectional pass over all $N$ positions, $O(N^2)$ attention per layer. A
+  raster model with a <Gloss name="kv-cache">key-value cache</Gloss> spends about one full pass of compute in total,
+  spread over $N$ steps, so MaskGIT spends more arithmetic overall. It wins on latency, because
+  <Gloss name="gpu" plural /> run one large pass faster than many small ones.
+- **No cache.** Visible tokens change every round and every position attends to every other, so there is nothing to
+  cache between rounds.
+- **Training.** One pass per example, the same as masked language modelling.
 
 ## Trade-offs
 
+On class-conditional <Gloss name="imagenet" /> $256 \times 256$, MaskGIT with 227 million parameters and 8 rounds
+reached <Gloss name="fid" /> 6.18. A VQGAN raster transformer <Cite id="esser2021" /> of 1.4 billion parameters on the
+same kind of tokens, sampled in 256 steps, had 15.78 <Cite id="chang2022maskgit" />. The bidirectional model also edits
+images without retraining: mask a region and decode it, which gives inpainting, outpainting and class-conditional
+editing of one region.
+
+Muse applied the recipe to text-to-image generation, conditioning on a frozen large text encoder, and added a
+super-resolution transformer that predicts a finer token grid from the coarse one. Its 3-billion-parameter model reached
+a zero-shot FID of 7.88 on <Gloss name="coco" /> <Cite id="chang2023muse" />. MAGVIT-v2 used masked decoding on its
+video and image tokens <Cite id="yu2024magvit2" />. In current image generation, masked and coarse-to-fine token models
+<Cite id="tian2024var" /> compete with <NoteLink to="diffusion-models">diffusion models</NoteLink> in latent space;
+masked token decoding also underlies masked diffusion language models, covered under
+<NoteLink to="discrete-diffusion">discrete diffusion</NoteLink>.
+
+What MaskGIT gives up is the exact likelihood. A raster model's product of conditionals is the probability of the
+sequence; the order in which MaskGIT fixes tokens depends on the sample, and no simple product gives $p(\svec)$.
+
 ## Pitfalls
+
+- **Too many tokens per round.** Tokens fixed in the same round are sampled independently. Fixing many at once with
+  little context produces inconsistent images, such as two objects where one was meant. Few rounds or a linear schedule
+  makes this worse.
+- **Noise-free confidence.** Selecting by raw confidence fills easy, uniform regions first and lowers diversity. The
+  Gumbel temperature is a tuning parameter, not an optional extra.
+- **Train and sample mismatch.** The masking ratios seen in training should cover those met in sampling. A model trained
+  with a fixed ratio, as in BERT, is poor at the first rounds, when almost everything is masked.
+- **No revision.** Once fixed, a token stays. Errors from early rounds persist; variants that re-mask low-confidence
+  fixed tokens trade extra rounds for correction.
+- **Comparing rounds across papers.** A round of MaskGIT, a step of a diffusion sampler and a step of a raster model
+  cost different amounts of compute. Compare wall-clock time or arithmetic, not step counts.

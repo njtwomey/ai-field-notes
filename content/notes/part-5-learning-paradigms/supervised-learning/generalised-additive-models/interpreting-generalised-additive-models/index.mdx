@@ -2,17 +2,18 @@
 title: Interpreting generalised additive models
 kind: concept
 summary: 'Each smooth $f_j$ of a GAM is the partial effect of $x_j$ on the link scale with the other features held fixed, and equals its partial dependence up to a constant. Plots with partial residuals and confidence bands show it; concurvity among features makes the smooths unstable.'
-tags: [generalised-additive-models, interpretability, diagnostics, smoothing]
+tags: [generalised-additive-models, interpretability, diagnostics, smoothing, worked-example]
 aliases: [GAM partial effects, partial residual plot, concurvity, smooth term plots, GAM confidence bands]
 requires: [generalised-additive-model]
 partOf: [generalised-additive-model]
-related: [additive-model-inference-and-effective-degrees-of-freedom, additive-model-checking-and-term-selection, shapley-additive-explanations-for-trees]
-references: [hastie1990, wood2017, buja1989]
+related: [additive-model-inference-and-effective-degrees-of-freedom, additive-model-checking-and-term-selection, shapley-additive-explanations-for-trees, explainable-boosting-machines, feature-attribution-methods]
+references: [hastie1990, wood2017, buja1989, friedman2001, marra2012]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-11
 ---
 
 import { AdditiveFit } from '../_shared/AdditiveFit'
+import { TermPlots } from './TermPlots'
 
 <Definition>
 In a <NoteLink to="generalised-additive-model">generalised additive model</NoteLink> $g(\mu) = \alpha + \sum_j
@@ -45,17 +46,55 @@ Each term plot usually carries two more layers:
   misses points to too much smoothing or a missing interaction.
 - **Credible bands.** Pointwise bands $\hat f_j(x) \pm 1.96\,\operatorname{se}(x)$ come from the Bayesian posterior
   covariance of the coefficients. They allow for smoothing bias, and their coverage averaged across the function is
-  close to nominal. Their derivation and their limits are in
+  close to nominal <Cite id="marra2012" />. Their derivation and their limits are in
   <NoteLink to="additive-model-inference-and-effective-degrees-of-freedom">GAM inference</NoteLink>.
 
 The **<NoteLink to="effective-degrees-of-freedom">effective degrees of freedom</NoteLink>** of each term summarise its
 complexity. A value near 1 means the term is close to a straight line; a value near the number of
 <NoteLink to="basis-expansions">basis functions</NoteLink> means the basis may be too small.
 
+## Worked example: one difference on three scales
+
+A difference $\hat f_j(b) - \hat f_j(a) = 0.9$ on the link scale reads differently under each link.
+
+- **Identity link.** The predicted mean is 0.9 higher at $x_j = b$ than at $x_j = a$, whatever the other features.
+- **Log link.** The predicted mean is multiplied by $e^{0.9} = 2.46$ when $x_j$ moves from $a$ to $b$. A mean of 2.0
+  becomes 4.92, and a mean of 10 becomes 24.6.
+- **Logit link.** The odds are multiplied by $e^{0.9} = 2.46$. The change in probability depends on the rest of the
+  predictor. Suppose $\hat f_j(a) = -0.3$ and $\hat f_j(b) = 0.6$. If the intercept and the other terms sum to $-2$,
+  the probability rises from $\sigma(-2.3) = 0.091$ to $\sigma(-1.4) = 0.198$, a change of 0.107, where $\sigma$ is
+  the logistic function. If they sum to 0, it rises from $\sigma(-0.3) = 0.426$ to $\sigma(0.6) = 0.646$, a change of
+  0.220.
+
+For a family other than the Gaussian, the partial residual adds the working residual to the smooth. Take a Poisson
+observation with $y_i = 7$ and fitted mean $\hat\mu_i = 4$ under the log link. The working residual is
+$z_i - \hat\eta_i = (y_i - \hat\mu_i)/\hat\mu_i = 0.75$. If $\hat f_j(x_{ij}) = 0.3$, the partial residual is
+$0.3 + 0.75 = 1.05$, plotted at $x_{ij}$ on the link scale of the term plot.
+
+## Term plots of a fitted model
+
+<TermPlots />
+
+The figure fits a Poisson GAM with a log link to 300 counts whose true predictor is
+$0.8 + 0.8\sin(2\pi x_1) + 1.2(2x_2 - 1)^2$. Its smoothing parameters are chosen by
+<NoteLink to="additive-model-smoothing-parameter-selection">REML</NoteLink>. At the default seed the fitted difference
+between $x_1 = 0.75$ and $x_1 = 0.25$ is $\hat f_1(0.75) - \hat f_1(0.25) = -1.68$, with 95% interval
+$[-1.91, -1.46]$. The true difference is $0.8\sin(1.5\pi) - 0.8\sin(0.5\pi) = -1.60$. On the response scale the
+estimate is a rate ratio: the expected count at $x_1 = 0.75$ is $e^{-1.68} = 0.19$ times the count at $x_1 = 0.25$,
+with interval $[0.15, 0.23]$, whatever the value of $x_2$.
+
+A difference needs its own <NoteLink to="standard-error">standard error</NoteLink>, because both values are estimated
+from the same coefficients. Its variance is $\cvec\transpose\Vmat_\beta\cvec$, where $\cvec$ is the difference of the
+two rows of the term's basis and $\Vmat_\beta$ the posterior covariance of the coefficients. In the example the standard
+error of the difference is 0.116, against 0.104 if the pointwise standard errors 0.063 and 0.083 were combined as
+independent: the two estimates are negatively correlated, so an error that raises one tends to lower the other. With
+input correlation $\rho = 0.9$ the same difference is estimated as $-1.74$ with interval $[-2.11, -1.38]$ and standard
+error 0.187.
+
 ## Partial dependence of an additive model
 
 The partial dependence function of a fitted model $\hat F$ with respect to $x_j$ averages predictions over the observed
-values of the other features:
+values of the other features <Cite id="friedman2001" />:
 
 $$
 \operatorname{PD}_j(x) = \frac1n\sum_{i=1}^n \hat F(x, \xvec_{i,-j}).
@@ -70,7 +109,9 @@ $$
 
 because each centred $\hat f_k$ averages to zero over the data. So the plotted smooth is the partial dependence, up to
 the intercept. For black-box models the two differ, and the difference measures interaction. For a GAM there are no
-interactions to hide, and the term plot shows everything the model knows about $x_j$ (on the link scale).
+interactions to hide, and the term plot shows everything the model knows about $x_j$ (on the link scale). In the
+figure the partial-dependence points, computed by brute-force averaging over the 300 rows, lie on $\hat f_1$ to within
+$10^{-14}$.
 
 ## Concurvity
 
@@ -86,13 +127,15 @@ many ways with almost the same fitted values. The data cannot tell these apart, 
 
 <AdditiveFit initialRho={0.8} />
 
-In the figure the inputs start with correlation $\rho = 0.8$ on the latent scale. Compare the number of backfitting
-sweeps with $\rho = 0$, and resample to see the smooths change shape.
+In the figure the inputs start with correlation $\rho = 0.8$ on the latent scale. At the default seed backfitting
+converges in 27 sweeps; with $\rho = 0$ it converges in 6. Resample to see the smooths change shape.
 
 Concurvity is measured by how much of $\hat f_j$ lies in the space spanned by the other terms' bases. mgcv reports, for
 each term, the ratio $\norm{\Pmat_{-j}\hat\fvec_j}^2/\norm{\hat\fvec_j}^2$ and worst-case versions of it, where
 $\Pmat_{-j}$ projects onto the span of the other terms <Cite id="wood2017" />. A value near 1 means $\hat f_j$ lies
-almost entirely in the span of the other terms, so the individual smooths are poorly determined. The remedies are the
+almost entirely in the span of the other terms, so the individual smooths are poorly determined. In the term-plot
+figure above, raising $\rho$ from 0 to 0.9 raises the worst-case concurvity of each term from 0.07 to 0.82 and the
+observed concurvity, the ratio for the fitted $\hat f_j$, from about 0.02 to 0.55. The remedies are the
 same as for collinearity: drop or combine terms, replace the pair by a two-dimensional smooth $f(x_1, x_2)$, or accept
 that only the sum is well determined.
 

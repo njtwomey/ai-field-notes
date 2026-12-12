@@ -1,23 +1,14 @@
-import { useMemo } from 'react'
-import {
-  Curve,
-  Figure,
-  float,
-  formatNumber,
-  Handle,
-  int,
-  Plot,
-  Plots,
-  Points,
-  Readout,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
-import { moons } from 'aifn-methods/data'
-import { harmonicLabels, labelSpreading, pointAffinity } from 'aifn-compute/graph/propagation'
-import { child, stream } from 'aifn-compute/foundation/random'
-import { toFlat } from 'aifn-compute/foundation/tensor'
-import { semiSupervisedSplit } from 'aifn-methods/data/synthetic'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { DraggableLine, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { generate, semiSupervisedSplit, xyClasses } from 'omai-engine/data'
+import { moons } from 'omai-engine/datasets'
+import { harmonicLabels, spreadLabels } from 'omai-engine/learn'
+import { keyFromPath } from 'omai-engine/random'
+import { toArray, toFlat } from 'omai-engine/tensor'
+import { pointAffinity } from '../_shared/graphs'
 
 const N = 200
 const SIGMA = 0.2
@@ -36,134 +27,164 @@ function accuracyOf(pred: number[], truth: number[], rows: readonly number[]): n
  * harmonic solution keeps every given label, label spreading may overrule one when α is near 1.
  */
 export function NoisyLabels() {
-  const fig = useFigureState({
-    alpha: float(0.99, { min: 0.01, max: 0.999, step: 0.001, label: 'α', onChart: true }),
-    perClass: int(10, { min: 1, max: 30, label: 'labels per class', suggestions: [3, 10, 20] }),
-    flips: int(4, { min: 0, max: 10, label: 'wrong labels', suggestions: [0, 2, 4, 8] }),
-    seed: int(2, { min: 1, max: 999, label: 'data seed' }),
-  })
+  const { values: fig, set } = useParams({ alpha: 0.99, perClass: 10, flips: 4, seed: 2 })
   const { alpha, perClass, flips, seed } = fig
+  const t = useTokens()
 
   const data = useMemo(() => {
-    const d = moons(stream(seed), { n: N, noise: 0.1, spacing: 'random' })
+    const d = generate(moons, { knobs: { n: N, noise: 0.1, spacing: 'random' }, key: keyFromPath(0, seed) }).data
+    const rows = toArray(d.x) as number[][]
     const y = toFlat(d.y)
-    const xy = toFlat(d.x)
-    const W = pointAffinity(d.x, { gamma: 1 / (2 * SIGMA * SIGMA), neighbours: K })
-    return { y, W, px: y.map((_, i) => xy[2 * i]), py: y.map((_, i) => xy[2 * i + 1]) }
+    const W = pointAffinity(rows, { gamma: 1 / (2 * SIGMA * SIGMA), neighbours: K })
+    return { rows, y, W, px: rows.map((r) => r[0]), py: rows.map((r) => r[1]) }
   }, [seed])
 
   // The given labels: perClass per class, then `flips` of them (spread over the labelled list) set to the other class.
   const given = useMemo(() => {
-    const split = semiSupervisedSplit(child(stream(seed), 'split'), data.y, perClass)
-    const labels = Array.from(split.labels)
-    const count = Math.min(flips, split.labelled.length)
-    const stride = count > 0 ? Math.floor(split.labelled.length / count) : 1
-    const flipped = Array.from({ length: count }, (_, r) => split.labelled[r * stride])
+    // The moons are balanced, so a stratified split of 2 perClass rows labels perClass of each class.
+    const s = semiSupervisedSplit(xyClasses(data.rows, data.y), {
+      labelled: 2 * perClass,
+      key: keyFromPath(0, seed, 'split'),
+    })
+    const labelled = [...s.labelledIndices].sort((a, b) => a - b)
+    const labels = data.y.map(() => -1)
+    for (const i of labelled) labels[i] = data.y[i]
+    const count = Math.min(flips, labelled.length)
+    const stride = count > 0 ? Math.floor(labelled.length / count) : 1
+    const flipped = Array.from({ length: count }, (_, r) => labelled[r * stride])
     for (const i of flipped) labels[i] = 1 - labels[i]
-    return { labels, labelled: split.labelled, unlabelled: split.unlabelled, flipped }
+    return { labels, labelled, unlabelled: [...s.unlabelledIndices].sort((a, b) => a - b), flipped }
   }, [data, seed, perClass, flips])
 
   const accuracy = (pred: number[]) => accuracyOf(pred, data.y, given.unlabelled)
   const corrected = (pred: number[]) => given.flipped.filter((i) => pred[i] === data.y[i]).length
 
-  const harmonic = useMemo(() => toFlat(harmonicLabels(data.W, given.labels, { classes: 2 }).labels), [data, given])
+  const harmonic = useMemo(() => harmonicLabels(data.W, given.labels).labels, [data, given])
   const sweep = useMemo(
     () =>
-      ALPHAS.map((a) => {
-        const p = toFlat(labelSpreading(data.W, given.labels, { alpha: a, classes: 2 }).labels)
-        return accuracyOf(p, data.y, given.unlabelled)
-      }),
+      ALPHAS.map((a) => accuracyOf(spreadLabels(data.W, given.labels, { alpha: a }).labels, data.y, given.unlabelled)),
     [data, given],
   )
-  const spread = useMemo(
-    () => toFlat(labelSpreading(data.W, given.labels, { alpha, classes: 2 }).labels),
-    [data, given, alpha],
+  const spread = useMemo(() => spreadLabels(data.W, given.labels, { alpha }).labels, [data, given, alpha])
+
+  const axes = { x: { label: 'x₁', limits: X_RANGE }, y: { label: 'x₂', limits: Y_RANGE } }
+  const panel = useCallback(
+    (pred: number[], title: string) => (f: Figure) => {
+      const at = (rows: number[]) => ({ x: rows.map((i) => data.px[i]), y: rows.map((i) => data.py[i]) })
+      const byClass = [0, 1].map((k) => given.unlabelled.filter((i) => pred[i] === k))
+      const right = given.labelled.filter((i) => !given.flipped.includes(i))
+      const fixedNow = given.flipped.filter((i) => pred[i] === data.y[i])
+      const stillWrong = given.flipped.filter((i) => pred[i] !== data.y[i])
+      const sets = [
+        ...byClass.map((rows, k) => ({
+          name: `predicted ${k}`,
+          ...at(rows),
+          colour: k === 0 ? t.tab0 : t.tab1,
+          size: 4,
+        })),
+        { name: 'correct given label', ...at(right), colour: t.fg, size: 8 },
+        { name: 'wrong label, overruled', ...at(fixedNow), colour: t.tab2, size: 11 },
+        { name: 'wrong label, kept', ...at(stillWrong), colour: t.tab7, size: 11 },
+      ].filter((s) => s.x.length > 0)
+      return cartesian([points(sets)], { figure: f, title, aspect: 'equal', ...axes })
+    },
+    [data, given, t],
+  )
+  const harmonicAccuracy = accuracy(harmonic)
+  const buildHarmonic = useMemo(() => panel(harmonic, 'harmonic (labels clamped)'), [panel, harmonic])
+  const buildSpread = useMemo(() => panel(spread, `label spreading, α = ${alpha}`), [panel, spread, alpha])
+  const buildSweep = useCallback(
+    (f: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'label spreading', x: ALPHAS, y: sweep, colour: t.tab2, width: 2, markers: true },
+            {
+              name: 'harmonic',
+              x: [0, 1],
+              y: [harmonicAccuracy, harmonicAccuracy],
+              colour: t.muted,
+              width: 1,
+              opacity: 0.7,
+              dash: 'dashed',
+            },
+          ]),
+        ],
+        {
+          figure: f,
+          title: 'accuracy against α',
+          x: { label: 'α', limits: [0, 1] },
+          y: { label: 'accuracy on unlabelled points', limits: [0.5, 1.01] },
+        },
+      ),
+    [sweep, harmonicAccuracy, t],
   )
 
-  const xa = useAxis({ label: 'x₁', range: X_RANGE })
-  const ya = useAxis({ label: 'x₂', range: Y_RANGE, equal: xa })
-  const xb = useAxis({ label: 'α', range: [0, 1] })
-  const yb = useAxis({ label: 'accuracy on unlabelled points', range: [0.5, 1.01] })
-
-  const panel = (pred: number[], title: string) => {
-    const byClass = [0, 1].map((k) => given.unlabelled.filter((i) => pred[i] === k))
-    const right = given.labelled.filter((i) => !given.flipped.includes(i))
-    const fixedNow = given.flipped.filter((i) => pred[i] === data.y[i])
-    const stillWrong = given.flipped.filter((i) => pred[i] !== data.y[i])
-    return (
-      <Plot x={xa} y={ya} title={title}>
-        {byClass.map(
-          (rows, k) =>
-            rows.length > 0 && (
-              <Points
-                key={k}
-                name={`predicted ${k}`}
-                x={rows.map((i) => data.px[i])}
-                y={rows.map((i) => data.py[i])}
-                slot={k}
-                thin
-              />
-            ),
-        )}
-        {right.length > 0 && (
-          <Points
-            name="correct given label"
-            x={right.map((i) => data.px[i])}
-            y={right.map((i) => data.py[i])}
-            emphasis
-            size={8}
-          />
-        )}
-        {fixedNow.length > 0 && (
-          <Points
-            name="wrong label, overruled"
-            x={fixedNow.map((i) => data.px[i])}
-            y={fixedNow.map((i) => data.py[i])}
-            tone="success"
-            size={11}
-          />
-        )}
-        {stillWrong.length > 0 && (
-          <Points
-            name="wrong label, kept"
-            x={stillWrong.map((i) => data.px[i])}
-            y={stillWrong.map((i) => data.py[i])}
-            tone="destructive"
-            size={11}
-          />
-        )}
-      </Plot>
-    )
-  }
-
-  const harmonicAccuracy = accuracy(harmonic)
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Label spreading overrules wrong labels"
-      state={fig}
       caption={`Two hundred points on two moons, joined by a ${K}-nearest-neighbour graph with Gaussian weights (σ = ${SIGMA}). A few labels per class are given, and some of them are set to the wrong class (large red or green marks). Left: the harmonic solution clamps every given label, so each wrong label claims the points around it. Middle: label spreading with the chosen α; a wrong label turns green when the scores spread from its correctly labelled neighbours outweigh its own label. Right: accuracy on the unlabelled points against α, with the harmonic solution dashed. Drag the vertical line to set α. With α near 0.99, as Zhou et al. used, the wrong labels are overruled; small α keeps every label and spreads the scores only a few steps.`}
-      readouts={
+      controls={
         <>
-          <Readout label="harmonic accuracy" value={formatNumber(harmonicAccuracy)} />
-          <Readout label="spreading accuracy" value={formatNumber(accuracy(spread))} />
-          <Readout label="wrong labels overruled" value={`${corrected(spread)} of ${given.flipped.length}`} />
+          <NumberField
+            label="labels per class"
+            value={perClass}
+            onChange={(v) => set({ perClass: v })}
+            min={1}
+            max={30}
+            step={1}
+            integer
+            ladder={[3, 10, 20]}
+          />
+          <NumberField
+            label="wrong labels"
+            value={flips}
+            onChange={(v) => set({ flips: v })}
+            min={0}
+            max={10}
+            step={1}
+            integer
+            ladder={[0, 2, 4, 8]}
+          />
+          <NumberField
+            label="data seed"
+            value={seed}
+            onChange={(v) => set({ seed: v })}
+            min={1}
+            max={999}
+            step={1}
+            integer
+          />
         </>
       }
+      readouts={[
+        { label: 'harmonic accuracy', value: formatNumber(harmonicAccuracy) },
+        { label: 'spreading accuracy', value: formatNumber(accuracy(spread)) },
+        { label: 'wrong labels overruled', value: `${corrected(spread)} of ${given.flipped.length}` },
+      ]}
     >
-      <Plots cols={3}>
-        {panel(harmonic, 'harmonic (labels clamped)')}
-        {panel(spread, `label spreading, α = ${alpha}`)}
-        <Plot x={xb} y={yb} title="accuracy against α">
-          <Curve name="label spreading" x={ALPHAS} y={sweep} slot={2} showPoints />
-          <Curve name="harmonic" x={[0, 1]} y={[harmonicAccuracy, harmonicAccuracy]} dashed muted />
-          <Handle
-            kind="x"
-            at={alpha}
-            label="α"
-            onDrag={(v) => fig.set('alpha', Math.round(Math.min(0.999, Math.max(0.01, v)) * 1000) / 1000)}
-          />
-        </Plot>
-      </Plots>
-    </Figure>
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+        <ResponsiveChart className="min-w-0" aspect={240 / 220} build={buildHarmonic} />
+        <ResponsiveChart className="min-w-0" aspect={240 / 220} build={buildSpread} />
+        <ResponsiveChart
+          className="min-w-0"
+          aspect={240 / 220}
+          build={buildSweep}
+          overlay={
+            <DraggableLine
+              axis="x"
+              value={alpha}
+              onChange={(v) => set({ alpha: Math.round(Math.min(0.999, Math.max(0.01, v)) * 1000) / 1000 })}
+              min={0.01}
+              max={0.999}
+              step={0.001}
+              label="α"
+            />
+          }
+        />
+      </div>
+    </FigureFrame>
   )
 }

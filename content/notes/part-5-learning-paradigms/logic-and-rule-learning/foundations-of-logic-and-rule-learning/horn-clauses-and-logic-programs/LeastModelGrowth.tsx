@@ -1,29 +1,15 @@
-import { useMemo, useState } from 'react'
-import {
-  clauseToString,
-  parseProgram,
-  PrologSyntaxError,
-  substitutionToString,
-  type Clause,
-} from 'aifn-compute/logic/terms'
-import {
-  Button,
-  circleLayout,
-  cn,
-  CodeEditor,
-  Diagram,
-  Figure,
-  Player,
-  Readout,
-  Select,
-  seriesColor,
-  StatusText,
-  useTheme,
-  type DiagramEdge,
-  type DiagramSpec,
-  type Tone,
-} from 'aifn-render'
-import { herbrandBaseSize, leastHerbrandModel, type DerivedFact } from 'aifn-compute/logic/resolution'
+import { useEffect, useMemo, useState, type KeyboardEvent } from 'react'
+import { OmaiError } from 'omai-engine/base'
+import { parseProgram, type Clause } from 'omai-engine/logic'
+import { circularLayout } from 'omai-render/layout'
+import { FigureFrame, Player, Select, usePlayback, useTokens } from 'omai-render/react'
+import { Diagram } from '@/components/diagram/Diagram'
+import type { DiagramEdge, DiagramSpec, Tone } from '@/components/diagram/types'
+import { Button } from '@/components/ui/button'
+import { Textarea } from '@/components/ui/textarea'
+import { cn } from '@/lib/utils'
+import { showBindings, showClause } from '../../_shared/prolog-text'
+import { herbrandBaseSize, leastHerbrandModel, type DerivedFact } from '../_shared/least-model'
 
 const PRESETS = {
   family: {
@@ -67,7 +53,7 @@ type Model =
   | { ok: false; message: string; line?: number; column?: number }
   | {
       ok: true
-      clauses: Clause[]
+      clauses: readonly Clause[]
       facts: readonly DerivedFact[]
       rounds: number
       fixpoint: boolean
@@ -88,12 +74,16 @@ function modelOf(source: string): Model {
 }
 
 function compute(source: string): Model {
-  let clauses: Clause[]
+  let clauses: readonly Clause[]
   try {
     clauses = parseProgram(source).clauses
   } catch (e) {
-    if (e instanceof PrologSyntaxError) return { ok: false, message: e.message, line: e.line, column: e.column }
-    throw e
+    // omai-engine reports a syntax error with its character offset; the line and column are counted from it.
+    const offset = e instanceof OmaiError ? e.details.offset : undefined
+    if (typeof offset !== 'number') throw e
+    const before = source.slice(0, offset)
+    const message = e instanceof Error ? e.message : String(e)
+    return { ok: false, message, line: before.split('\n').length, column: offset - before.lastIndexOf('\n') }
   }
   const m = leastHerbrandModel(clauses, { maxRounds: 30, maxFacts: 600 })
   const hb = herbrandBaseSize(clauses)
@@ -102,8 +92,7 @@ function compute(source: string): Model {
 
 const args = (f: DerivedFact) => (f.term.kind === 'compound' ? f.term.args : [])
 const name = (f: DerivedFact) => (f.term.kind === 'compound' ? f.term.functor : f.text)
-const constantName = (t: DerivedFact['term']) =>
-  t.kind === 'atom' ? t.name : t.kind === 'number' ? String(t.value) : ''
+const constantName = (t: DerivedFact['term']) => (t.kind === 'atom' ? t.name : t.kind === 'num' ? String(t.value) : '')
 
 /** Positions of the constants: layered by the first binary relation when it has no cycle, else on a circle. */
 function placeConstants(constants: string[], facts: readonly DerivedFact[]): Record<string, { x: number; y: number }> {
@@ -126,8 +115,13 @@ function placeConstants(constants: string[], facts: readonly DerivedFact[]): Rec
     if (pass === constants.length) acyclic = false
   }
   if (!acyclic || edges.length === 0) {
-    const pts = circleLayout(constants.length, Math.max(1.6, constants.length * 0.45))
-    return Object.fromEntries(constants.map((c, i) => [c, pts[i]]))
+    // Grid units: nodes 1.5 by 0.8 on a circle of radius at least 1.6 (the diagram is fitted to its nodes, so the
+    // layout's offset does not matter).
+    const ring = circularLayout(
+      { nodes: constants.map((id) => ({ id, width: 1.5, height: 0.8 })), edges: [] },
+      { radius: Math.max(1.6, constants.length * 0.45), margin: 0 },
+    )
+    return Object.fromEntries(constants.map((c) => [c, { x: ring.nodes[c].x, y: ring.nodes[c].y }]))
   }
   const levels = new Map<number, string[]>()
   for (const c of constants) levels.set(depth[c], [...(levels.get(depth[c]) ?? []), c])
@@ -138,17 +132,24 @@ function placeConstants(constants: string[], facts: readonly DerivedFact[]): Rec
 
 /** Forward chaining: the least Herbrand model of a program, built one application of T_P at a time. */
 export function LeastModelGrowth() {
+  const tokens = useTokens()
   const [preset, setPreset] = useState<PresetName>('family')
   const [source, setSource] = useState<string>(PRESETS.family.program)
   const [committed, setCommitted] = useState<string>(PRESETS.family.program)
-  const [round, setRound] = useState(0)
   const [selected, setSelected] = useState<number | null>(null)
-  const { resolved: mode } = useTheme()
 
   const model = modelOf(committed)
+  const facts = model.ok ? model.facts : []
+  const last = model.ok ? model.rounds + (model.fixpoint ? 1 : 0) : 0
+  // One position per round, from T_P ↑ 0 = ∅; a new program goes back to round 0.
+  const playback = usePlayback(last + 1, { fps: 60 })
+  const { pause, seek } = playback
+  useEffect(() => {
+    pause()
+    seek(0)
+  }, [committed, pause, seek])
   const commit = (src: string) => {
     setCommitted(src)
-    setRound(0)
     setSelected(null)
   }
   const pick = (p: PresetName) => {
@@ -156,10 +157,14 @@ export function LeastModelGrowth() {
     setSource(PRESETS[p].program)
     commit(PRESETS[p].program)
   }
+  const onEditorKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+      e.preventDefault()
+      commit(source)
+    }
+  }
 
-  const facts = model.ok ? model.facts : []
-  const last = model.ok ? model.rounds + (model.fixpoint ? 1 : 0) : 0
-  const t = Math.min(round, last)
+  const t = Math.min(playback.frame, last)
   const visible = useMemo(() => facts.filter((f) => f.round <= t), [facts, t])
   const predicates = useMemo(() => [...new Set(facts.filter((f) => args(f).length === 2).map(name))], [facts])
   const tone = (p: string): Tone => {
@@ -210,16 +215,22 @@ export function LeastModelGrowth() {
     if (f.round <= t) byRound.set(f.round, [...(byRound.get(f.round) ?? []), { f, i }])
   })
   const newNow = facts.filter((f) => f.round === t).length
+  const SLOTS = [tokens.tab0, tokens.tab1, tokens.tab2]
   const colour = (p: string) => {
     const k = tone(p)
-    return typeof k === 'number' ? seriesColor(mode, k) : undefined
+    return typeof k === 'number' ? SLOTS[k] : undefined
   }
+  const syntaxError = model.ok
+    ? null
+    : `${model.message}${model.line !== undefined ? ` (line ${model.line}${model.column !== undefined ? `, column ${model.column}` : ''})` : ''}`
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
+      exportFormats={[]}
       title="The least Herbrand model, one round at a time"
-      defaultSize="L"
-      hoverReadout={false}
+      playback={playback}
       controls={
         <>
           <Select
@@ -228,117 +239,115 @@ export function LeastModelGrowth() {
             onChange={pick}
             options={(Object.keys(PRESETS) as PresetName[]).map((k) => ({ value: k, label: PRESETS[k].label }))}
           />
-          <Player
-            label="round"
-            value={t}
-            onChange={setRound}
-            count={last + 1}
-            format={(r) => (r === 0 ? 'T_P ↑ 0 = ∅' : `T_P ↑ ${r}`)}
-          />
-        </>
-      }
-      equation={
-        <div className="grid gap-3 text-left md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-          <div className="flex flex-col gap-2">
-            <CodeEditor
-              value={source}
-              onChange={setSource}
-              language="prolog"
-              label="logic program"
-              onRun={() => commit(source)}
-              errors={model.ok ? [] : [{ message: model.message, line: model.line, column: model.column }]}
+          <div className="w-full">
+            <Player
+              controller={playback}
+              stamp={(k) => {
+                const r = Math.min(k, last)
+                return r === 0 ? 'round: T_P ↑ 0 = ∅' : `round: T_P ↑ ${r}`
+              }}
             />
-            <div className="flex items-center gap-2">
-              <Button size="sm" variant={source !== committed ? 'default' : 'outline'} onClick={() => commit(source)}>
-                Run (⌘↵)
-              </Button>
-              {!model.ok && <StatusText tone="error">{model.message}</StatusText>}
-              {model.ok && model.error && <StatusText tone="error">{model.error}</StatusText>}
-            </div>
           </div>
-          <div className="flex max-h-80 flex-col gap-2 overflow-y-auto text-xs">
-            {t === 0 && <div className="text-muted-foreground">Round 0: no facts yet. Step forward to apply T_P.</div>}
-            {model.ok && model.fixpoint && t > model.rounds && (
-              <div className="font-semibold">
-                Round {t}: T_P adds nothing new, so T_P ↑ {model.rounds} is a fixpoint: the least Herbrand model.
-              </div>
-            )}
-            {[...byRound.entries()].map(([r, list]) => (
-              <div key={r}>
-                <div className="mb-0.5 text-muted-foreground">
-                  round {r}: {r === 1 ? 'the facts of the program' : `${list.length} new from the rules`}
-                </div>
-                <div className="flex flex-wrap gap-1">
-                  {list.map(({ f, i }) => (
-                    <button
-                      key={i}
-                      type="button"
-                      onClick={() => setSelected(selected === i ? null : i)}
-                      className={cn(
-                        'rounded border px-1.5 py-0.5 font-mono',
-                        r === t && 'font-semibold',
-                        selected === i && 'bg-muted',
-                      )}
-                      style={{ borderColor: colour(name(f)) }}
-                    >
-                      {f.text}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            ))}
-            {chosen && model.ok && (
-              <div className="mt-1 rounded border p-2">
-                <div className="font-mono font-semibold">{chosen.text}</div>
-                {chosen.premises.length === 0 ? (
-                  <div>a fact of the program (clause {chosen.clause + 1})</div>
-                ) : (
-                  <>
-                    <div>
-                      clause {chosen.clause + 1}:{' '}
-                      <span className="font-mono">{clauseToString(model.clauses[chosen.clause])}</span>
-                    </div>
-                    <div>
-                      substitution: <span className="font-mono">{substitutionToString(chosen.substitution)}</span>
-                    </div>
-                    <div>
-                      from: <span className="font-mono">{chosen.premises.map((p) => facts[p].text).join(', ')}</span>{' '}
-                      (rounds {chosen.premises.map((p) => facts[p].round).join(', ')})
-                    </div>
-                  </>
-                )}
-              </div>
-            )}
-          </div>
-        </div>
-      }
-      readouts={
-        <>
-          <Readout label="facts in T_P ↑ round" value={visible.length} />
-          <Readout label="new this round" value={t === 0 ? 0 : newNow} />
-          <Readout label="Herbrand base" value={model.ok ? model.base : '—'} />
-          <Readout
-            label="status"
-            value={
-              !model.ok || model.error
-                ? 'stopped'
-                : t === last && model.fixpoint
-                  ? 'fixpoint: the least model'
-                  : 'growing'
-            }
-          />
         </>
       }
+      readouts={[
+        { label: 'facts in T_P ↑ round', value: visible.length },
+        { label: 'new this round', value: t === 0 ? 0 : newNow },
+        { label: 'Herbrand base', value: model.ok ? model.base : '—' },
+        {
+          label: 'status',
+          value:
+            !model.ok || model.error
+              ? 'stopped'
+              : t === last && model.fixpoint
+                ? 'fixpoint: the least model'
+                : 'growing',
+        },
+      ]}
       caption="Choose a program, or edit it and press Run. Round 0 is the empty interpretation. Each round applies every rule to the facts known before it and adds the instances of the rule heads whose bodies are all known facts. The diagram draws the constants and the facts of two-place predicates as arrows; the first relation is solid and derived relations are curved and dashed, with this round's facts emphasised. Click a fact to see the clause, the substitution and the earlier facts that derived it. The run stops when a round adds nothing: that set is the least Herbrand model."
     >
+      <div className="mb-3 grid gap-3 text-left md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <div className="flex flex-col gap-2">
+          <Textarea
+            value={source}
+            onChange={(e) => setSource(e.target.value)}
+            onKeyDown={onEditorKey}
+            aria-label="logic program"
+            spellCheck={false}
+            rows={12}
+            className="font-mono text-xs"
+          />
+          <div className="flex items-center gap-2">
+            <Button size="sm" variant={source !== committed ? 'default' : 'outline'} onClick={() => commit(source)}>
+              Run (⌘↵)
+            </Button>
+            {syntaxError && <span className="text-xs text-destructive">{syntaxError}</span>}
+            {model.ok && model.error && <span className="text-xs text-destructive">{model.error}</span>}
+          </div>
+        </div>
+        <div className="flex max-h-80 flex-col gap-2 overflow-y-auto text-xs">
+          {t === 0 && <div className="text-muted-foreground">Round 0: no facts yet. Step forward to apply T_P.</div>}
+          {model.ok && model.fixpoint && t > model.rounds && (
+            <div className="font-semibold">
+              Round {t}: T_P adds nothing new, so T_P ↑ {model.rounds} is a fixpoint: the least Herbrand model.
+            </div>
+          )}
+          {[...byRound.entries()].map(([r, list]) => (
+            <div key={r}>
+              <div className="mb-0.5 text-muted-foreground">
+                round {r}: {r === 1 ? 'the facts of the program' : `${list.length} new from the rules`}
+              </div>
+              <div className="flex flex-wrap gap-1">
+                {list.map(({ f, i }) => (
+                  <button
+                    key={i}
+                    type="button"
+                    onClick={() => setSelected(selected === i ? null : i)}
+                    className={cn(
+                      'rounded border px-1.5 py-0.5 font-mono',
+                      r === t && 'font-semibold',
+                      selected === i && 'bg-muted',
+                    )}
+                    style={{ borderColor: colour(name(f)) }}
+                  >
+                    {f.text}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ))}
+          {chosen && model.ok && (
+            <div className="mt-1 rounded border p-2">
+              <div className="font-mono font-semibold">{chosen.text}</div>
+              {chosen.premises.length === 0 ? (
+                <div>a fact of the program (clause {chosen.clause + 1})</div>
+              ) : (
+                <>
+                  <div>
+                    clause {chosen.clause + 1}:{' '}
+                    <span className="font-mono">{showClause(model.clauses[chosen.clause])}</span>
+                  </div>
+                  <div>
+                    substitution: <span className="font-mono">{showBindings(chosen.substitution)}</span>
+                  </div>
+                  <div>
+                    from: <span className="font-mono">{chosen.premises.map((p) => facts[p].text).join(', ')}</span>{' '}
+                    (rounds {chosen.premises.map((p) => facts[p].round).join(', ')})
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
       {spec ? (
         <Diagram
           spec={spec}
           ariaLabel="The constants of the program, with arrows for the two-place facts derived so far"
         />
       ) : (
-        <StatusText>No constants to draw.</StatusText>
+        <p className="text-sm text-muted-foreground">No constants to draw.</p>
       )}
-    </Figure>
+    </FigureFrame>
   )
 }

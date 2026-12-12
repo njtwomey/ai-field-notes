@@ -1,28 +1,20 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+
+type MetricLens = 'kappa_paradox' | 'iou_overlap' | 'human_ceiling'
+
+const METRIC_LENS_OPTIONS: { value: MetricLens; label: string }[] = [
+  { value: 'kappa_paradox', label: 'Kappa Prevalence Paradox (High Agreement, Low Kappa)' },
+  { value: 'iou_overlap', label: 'Bounding Box & Span Overlap (IoU Thresholds)' },
+  { value: 'human_ceiling', label: 'Agreement as Model Performance Ceiling' },
+]
 
 export function AnnotatorAgreementVisualizer() {
-  const state = useFigureState({
-    metricLens: choice<'kappa_paradox' | 'iou_overlap' | 'human_ceiling'>(
-      [
-        { value: 'kappa_paradox', label: 'Kappa Prevalence Paradox (High Agreement, Low Kappa)' },
-        { value: 'iou_overlap', label: 'Bounding Box & Span Overlap (IoU Thresholds)' },
-        { value: 'human_ceiling', label: 'Agreement as Model Performance Ceiling' },
-      ],
-      'kappa_paradox',
-      { label: 'agreement evaluation lens' },
-    ),
-    prevalence: slider(50, 98, 85, {
-      step: 2,
-      label: 'majority class prevalence (%)',
-    }),
-    boundaryJitter: slider(0.0, 0.45, 0.15, {
-      step: 0.05,
-      label: 'annotator boundary jitter fraction',
-    }),
-  })
+  const { values, set } = useParams({ metricLens: 'kappa_paradox' as MetricLens, prevalence: 85, boundaryJitter: 0.15 })
 
-  const { metricLens, prevalence, boundaryJitter } = state
+  const { metricLens, prevalence, boundaryJitter } = values
 
   const results = useMemo(() => {
     if (metricLens === 'kappa_paradox') {
@@ -99,62 +91,114 @@ export function AnnotatorAgreementVisualizer() {
     }
   }, [metricLens, prevalence, boundaryJitter])
 
-  const axisX = useAxis({
-    label:
-      metricLens === 'kappa_paradox'
-        ? 'Majority Class Prevalence (%)'
-        : metricLens === 'iou_overlap'
-          ? 'Boundary Spatial / Token Jitter (%)'
-          : 'Inter-Annotator Consensus Rate (%)',
-    range: metricLens === 'kappa_paradox' ? [48, 100] : metricLens === 'iou_overlap' ? [0, 48] : [58, 98],
-  })
-
-  const axisY = useAxis({
-    label:
-      metricLens === 'kappa_paradox'
-        ? 'Cohen’s Kappa Metric Scale (κ × 100)'
-        : metricLens === 'iou_overlap'
-          ? 'Intersection over Union (IoU %)'
-          : 'Model Validation Test Accuracy (%)',
-    range: [0, 102],
-  })
+  const t = useTokens()
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'Observed Metric / Model Trajectory', x: results.x, y: results.y, colour: t.tab0, width: 2.5 },
+          ]),
+          lines([
+            {
+              name: 'Baseline / Theoretical Ceiling Line',
+              x: results.x,
+              y: results.baseline,
+              colour: t.tab2,
+              width: 1.8,
+              dash: 'dashed',
+            },
+          ]),
+          points([
+            {
+              name: 'Operating Diagnostic State',
+              x: [
+                metricLens === 'kappa_paradox' ? prevalence : metricLens === 'iou_overlap' ? boundaryJitter * 100 : 85,
+              ],
+              y: [metricLens === 'kappa_paradox' ? Number(results.readout2.split(' ')[2]) * 100 || 50 : 80],
+              colour: t.tab1,
+              size: 8,
+            },
+          ]),
+        ],
+        {
+          figure: fig,
+          title: 'Agreement Diagnostic Profile',
+          x: {
+            label:
+              metricLens === 'kappa_paradox'
+                ? 'Majority Class Prevalence (%)'
+                : metricLens === 'iou_overlap'
+                  ? 'Boundary Spatial / Token Jitter (%)'
+                  : 'Inter-Annotator Consensus Rate (%)',
+            limits: metricLens === 'kappa_paradox' ? [48, 100] : metricLens === 'iou_overlap' ? [0, 48] : [58, 98],
+          },
+          y: {
+            label:
+              metricLens === 'kappa_paradox'
+                ? 'Cohen’s Kappa Metric Scale (κ × 100)'
+                : metricLens === 'iou_overlap'
+                  ? 'Intersection over Union (IoU %)'
+                  : 'Model Validation Test Accuracy (%)',
+            limits: [0, 102],
+          },
+        },
+      ),
+    [results, metricLens, prevalence, boundaryJitter, t],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Annotator Agreement & Reliability Explorer"
-      state={state}
-      hoverReadout={false}
       caption="Evaluating inter-rater agreement: Feinstein's prevalence paradox where high observed agreement produces paradoxically low kappa, spatial/span IoU degradation, and human agreement as an empirical model ceiling."
-      readouts={
+      controls={
         <>
-          <Readout label="Agreement Metric" value={results.readout1} />
-          <Readout label="Reliability Index" value={results.readout2} />
-          <Readout
-            label="Methodological Warning"
-            value={results.warning}
-            color={metricLens === 'kappa_paradox' && prevalence > 90 ? 'var(--amber-600)' : 'var(--blue-600)'}
+          <Select
+            label="agreement evaluation lens"
+            value={values.metricLens}
+            options={METRIC_LENS_OPTIONS}
+            onChange={(v) => set({ metricLens: v })}
+          />
+          <NumberField
+            label="majority class prevalence (%)"
+            value={values.prevalence}
+            onChange={(v) => set({ prevalence: v })}
+            min={50}
+            max={98}
+            step={2}
+            integer
+          />
+          <NumberField
+            label="annotator boundary jitter fraction"
+            value={values.boundaryJitter}
+            onChange={(v) => set({ boundaryJitter: v })}
+            min={0.0}
+            max={0.45}
+            step={0.05}
           />
         </>
       }
+      readouts={[
+        { label: 'Agreement Metric', value: results.readout1 },
+        { label: 'Reliability Index', value: results.readout2 },
+        {
+          label: (
+            <>
+              <span
+                aria-hidden
+                className="mr-1.5 inline-block size-2 rounded-full"
+                style={{ background: metricLens === 'kappa_paradox' && prevalence > 90 ? t.tab3 : t.tab0 }}
+              />
+              Methodological Warning
+            </>
+          ),
+          value: results.warning,
+        },
+      ]}
     >
-      <Plot x={axisX} y={axisY} title="Agreement Diagnostic Profile">
-        <Curve name="Observed Metric / Model Trajectory" x={results.x} y={results.y} slot={0} width={2.5} />
-        <Curve
-          name="Baseline / Theoretical Ceiling Line"
-          x={results.x}
-          y={results.baseline}
-          slot={2}
-          dashed
-          width={1.8}
-        />
-        <Points
-          name="Operating Diagnostic State"
-          x={[metricLens === 'kappa_paradox' ? prevalence : metricLens === 'iou_overlap' ? boundaryJitter * 100 : 85]}
-          y={[metricLens === 'kappa_paradox' ? Number(results.readout2.split(' ')[2]) * 100 || 50 : 80]}
-          slot={1}
-          size={8}
-        />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

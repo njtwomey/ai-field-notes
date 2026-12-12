@@ -2,27 +2,191 @@
 title: 'Sparse autoencoders for interpretability'
 kind: technique
 summary: 'A sparse autoencoder trained on a model''s activations, with an L1 or top-$k$ penalty and many more latents than dimensions, learns a dictionary whose directions are often single interpretable features. Dead latents, feature splitting and reconstruction error limit it.'
-tags: [transformer, interpretability, autoencoders]
+tags: [transformer, interpretability, autoencoders, worked-example]
 aliases: ['SAE', 'dictionary learning for interpretability', 'top-k sparse autoencoder', 'monosemantic features']
 requires: [sparse-autoencoder, superposition-and-polysemanticity]
-related: [circuit-tracing-with-transcoders, activation-steering, dictionary-learning, linear-representation-hypothesis]
-references: []
-status: stub
-updated: 2026-10-17
+related: [circuit-tracing-with-transcoders, activation-steering, dictionary-learning, linear-representation-hypothesis, lasso]
+references: [bricken2023, cunningham2023, templeton2024, gao2024sae, rajamanoharan2024, lieberum2024, chanin2024, elhage2022, olshausen1996]
+status: draft
+updated: 2026-12-05
 ---
 
+import { SaeRecovery } from './SaeRecovery'
+
 <Definition>
-To be written.
+A **sparse autoencoder** for interpretability is a one-hidden-layer <NoteLink to="autoencoder">autoencoder</NoteLink>
+trained to reconstruct activation vectors $\xvec \in \reals^d$ taken from one site of a trained model, through a code
+$\fvec(\xvec) \in \reals^F$ with $F \gg d$ latents of which only a few are non-zero on any input. Each latent $j$ has a
+decoder direction $\dvec_j \in \reals^d$, and the reconstruction is a sparse non-negative combination
+$\hat\xvec = \bvec_{\text{dec}} + \sum_j f_j(\xvec)\,\dvec_j$. The decoder directions form a learned dictionary, and
+each latent is read as a candidate feature of the model <Cite id="bricken2023" /> <Cite id="cunningham2023" />.
 </Definition>
 
 ## Problem
 
+The units of a model are a poor basis for explaining it. Under
+<NoteLink to="superposition-and-polysemanticity">superposition</NoteLink> a layer of width $d$ stores more than $d$
+features as overlapping directions, so each neuron mixes several features and each feature is spread over many neurons.
+The <NoteLink to="residual-connections">residual stream</NoteLink> has no privileged basis at all. Principal components
+do not help either: they give at most $d$ orthogonal directions ordered by variance, and the features are neither
+orthogonal nor fewer than $d$.
+
+The superposition hypothesis says what a better basis looks like. Each activation is approximately a sparse non-negative
+combination of many feature directions,
+
+$$
+\xvec \approx \bvec + \sum_{j=1}^{F} f_j\,\dvec_j, \qquad f_j \ge 0, \qquad \text{few } f_j \ne 0,
+$$
+
+with $F$ larger than $d$. Recovering the $\dvec_j$ from samples of $\xvec$ is sparse
+<NoteLink to="dictionary-learning">dictionary learning</NoteLink>, the problem that sparse coding solved for natural
+images <Cite id="olshausen1996" />. A sparse autoencoder solves it with an encoder that computes the code in one forward
+pass, which scales to millions of latents and billions of activation vectors.
+
 ## Mechanism
+
+### Architecture
+
+The encoder and decoder are
+
+$$
+\begin{aligned}
+\fvec(\xvec) &= \sigma\paren{\Wmat_{\text{enc}}(\xvec - \bvec_{\text{dec}}) + \bvec_{\text{enc}}}, \\
+\hat\xvec &= \Wmat_{\text{dec}}\,\fvec(\xvec) + \bvec_{\text{dec}},
+\end{aligned}
+$$
+
+with $\Wmat_{\text{enc}} \in \reals^{F \times d}$, $\bvec_{\text{enc}} \in \reals^F$,
+$\Wmat_{\text{dec}} \in \reals^{d \times F}$ whose columns are the $\dvec_j$, and $\bvec_{\text{dec}} \in \reals^d$. The
+activation $\sigma$ is a <Gloss name="relu" /> or one of the sparsifying functions below. The ratio $F/d$ is the
+**expansion factor**; values from 1 to 256 are common, and some dictionaries hold tens of millions of latents.
+
+### Sparsity by penalty
+
+The original recipe adds an L1 penalty on the code to the squared reconstruction error:
+
+$$
+\Lcal = \expect_{\xvec}\left[\norm{\xvec - \hat\xvec}_2^2 + \lambda \sum_{j=1}^F f_j(\xvec)\,\norm{\dvec_j}_2\right].
+$$
+
+The weight $\lambda > 0$ sets how sparse the code is. Multiplying $f_j$ by $\norm{\dvec_j}_2$, or fixing every
+$\norm{\dvec_j}_2 = 1$, stops the model from shrinking the code and growing the decoder to evade the penalty
+<Cite id="bricken2023" /> <Cite id="templeton2024" />.
+
+The L1 penalty biases every code value downward. For a single latent with unit decoder direction and an input
+$\xvec = a\,\dvec$ with $a > 0$, the loss for code value $f$ is $(a - f)^2 + \lambda f$. Setting its derivative
+$-2(a - f) + \lambda$ to zero gives
+
+$$
+f^\star = a - \frac{\lambda}{2},
+$$
+
+so the code underestimates the feature by $\lambda/2$. This bias is called **shrinkage**, and its reconstruction error
+grows with $\lambda$.
+
+### Sparsity by construction
+
+Two later variants control sparsity directly and remove shrinkage.
+
+- **Top-$k$.** The encoder keeps the $k$ largest pre-activations and zeroes the rest,
+  $\fvec = \mathrm{ReLU}(\mathrm{TopK}(\zvec))$ with $\zvec$ the pre-activation vector. The loss is the reconstruction
+  error alone, and $k$ is the number of active latents. Gao et al. trained a top-$k$ SAE with 16 million latents on
+  <Gloss name="gpt" />-4 activations <Cite id="gao2024sae" />.
+- **JumpReLU.** Each latent has a threshold $\theta_j > 0$, and $f_j = z_j$ if $z_j > \theta_j$ and 0 otherwise. A
+  latent either stays silent or passes its full pre-activation. The thresholds and an $L_0$ penalty on the number of
+  active latents are trained with straight-through
+  estimators of the gradient of the step function <Cite id="rajamanoharan2024" />.
+
+### Dead latents
+
+A latent whose pre-activation is never positive on the training data receives no gradient and never recovers. Such
+**dead latents** waste capacity and grow with the dictionary. Remedies include re-initialising dead latents on badly
+reconstructed inputs, initialising the encoder as the transpose of the decoder, and an auxiliary loss that asks the dead
+latents to reconstruct the residual error <Cite id="bricken2023" /> <Cite id="gao2024sae" />.
+
+### Evaluation
+
+No single number says that an SAE has found the model's features. Four measurements are standard.
+
+- **$L_0$**: the mean number of active latents per input.
+- **Fraction of variance unexplained**: $\expect\norm{\xvec - \hat\xvec}_2^2 / \expect\norm{\xvec - \expect\xvec}_2^2$.
+- **Downstream loss**: the model's next-token loss when $\hat\xvec$ replaces $\xvec$ at the site, compared with the
+  original loss and with the loss when the site is zeroed.
+- **Interpretability**: how well a description of each latent, written from its top-activating examples by a person or a
+  <Gloss name="language-model">language model</Gloss>, predicts where the latent fires.
 
 ## Worked example
 
+Take $d = 2$ and a dictionary of three unit directions, $\dvec_1 = (1, 0)$, $\dvec_2 = (0, 1)$ and
+$\dvec_3 = (0.6, 0.8)$, with zero biases. The input is one instance of feature 3, $\xvec = 1.2\,\dvec_3 = (0.72, 0.96)$.
+
+1. **Two codes reconstruct $\xvec$ exactly.** The dense code $(0.72, 0.96, 0)$ uses the two axis directions and has L1
+   norm $1.68$. The sparse code $(0, 0, 1.2)$ uses the feature's own direction and has L1 norm $1.2$. The penalty
+   prefers the sparse code, which is the one that names the feature.
+2. **The penalty shrinks the code.** With $\lambda = 0.2$ the best code is $(0, 0, 1.1)$, smaller than $1.2$ by
+   $\lambda/2 = 0.1$. Its residual is $0.1\,\dvec_3 = (0.06, 0.08)$, the reconstruction error is $0.01$ and the loss is
+   $0.01 + 0.2 \times 1.1 = 0.23$. No other latent should switch on: turning on latent $j$ lowers the error at rate
+   $2\,\dvec_j\transpose\text{residual}$, which is $0.12$ for $\dvec_1$ and $0.16$ for $\dvec_2$, both below the penalty
+   rate $\lambda = 0.2$.
+3. **A ReLU encoder has to trade selection against size.** Let the encoder rows equal the decoder directions. The
+   pre-activations are $\dvec_j\transpose\xvec = (0.72, 0.96, 1.2)$, because the feature direction overlaps both axes. A
+   common bias $-b$ gives the code $\mathrm{ReLU}(0.72 - b,\ 0.96 - b,\ 1.2 - b)$. Silencing latent 2 needs
+   $b \ge 0.96$, which leaves latent 3 at most $0.24$ instead of $1.2$. The trained encoder can reduce this conflict by
+   learning rows that differ from the decoder directions, but it cannot remove it for every input.
+4. **Top-$k$ and JumpReLU separate the two jobs.** Top-1 keeps the largest pre-activation, $1.2$ on latent 3, and
+   outputs $(0, 0, 1.2)$, which is exact. A JumpReLU with thresholds $\theta_j = 1$ does the same: $0.72$ and $0.96$
+   fall below the threshold and $1.2$ passes unchanged.
+
+<SaeRecovery />
+
+The figure trains an SAE on synthetic activations whose features are known: sixteen random unit directions in eight
+dimensions, with each vector a sparse non-negative sum of them. With 24 latents and $\lambda = 0.5$ the default run
+gives 14 of the 16 planted directions a latent at $|\cos| > 0.9$, with mean best match 0.96 against 0.70 for a random
+dictionary of the same size, and leaves 15% of the variance unexplained. With $\lambda = 0.02$ it reconstructs almost
+perfectly (0.2% unexplained) with about 11 active latents per vector and recovers none of the features. Top-$k$ with
+$k = 2$ recovers 13 and leaves 5 latents dead.
+
 ## Cost
+
+An SAE with $F$ latents on a $d$-dimensional site has about $2dF$ weights, and encoding one vector costs about $2dF$
+multiply-adds. Training needs activation vectors from many tokens: Bricken et al. used 8 billion activation vectors for
+SAEs of up to 131,072 latents on a 512-dimensional layer <Cite id="bricken2023" />, and Gao et al. trained their
+16-million-latent SAE on 40 billion tokens <Cite id="gao2024sae" />. Activations are either cached to disk, which costs
+storage proportional to tokens times $d$, or regenerated by running the model during SAE training. One SAE covers one
+site, so covering every layer of a model multiplies the cost by the number of sites; Gemma Scope released SAEs for all
+layers and sublayers of Gemma 2 2B and 9B <Cite id="lieberum2024" />.
 
 ## Trade-offs
 
+- **Sparsity against reconstruction.** Lower $L_0$ gives latents that are easier to describe and worse reconstruction.
+  SAEs are compared by the frontier of $L_0$ against downstream loss, not at one point.
+- **L1 against top-$k$ and JumpReLU.** L1 is simple and differentiable but shrinks every code value and fixes sparsity
+  only indirectly through $\lambda$. Top-$k$ fixes $L_0$ exactly and has no shrinkage, but forces exactly $k$ latents on
+  every input, however simple. JumpReLU lets $L_0$ vary per input and needs straight-through gradient estimates.
+- **Dictionary size.** A larger dictionary finds rarer features and splits common ones into finer variants: a feature
+  for one concept in a small dictionary becomes several related features in a larger one <Cite id="bricken2023" />. No
+  size is the correct one; each describes the activations at a different resolution.
+- **Site.** The residual stream holds everything the model has computed so far, and an SAE there sees features written
+  by many layers. An SAE on one <Gloss name="mlp" /> layer sees only what that layer writes. Transcoders, which predict
+  a layer's output from its input, are used for tracing circuits across layers (see
+  <NoteLink to="circuit-tracing-with-transcoders">circuit tracing with transcoders</NoteLink>).
+
 ## Pitfalls
+
+- **Reading a latent from its top activations alone.** The strongest activations of a latent are often clean while its
+  weak activations are not. A description must be checked across the whole range of activation values and against inputs
+  where it should fire and does not.
+- **Feature absorption.** When features form a hierarchy, such as a general feature "starts with S" and a specific
+  feature for the token `short`, sparsity rewards folding the general direction into the specific latent, which saves
+  one active latent. The "starts with S" latent then fails to fire on `short`, so it looks like a clean detector with
+  unexplained gaps <Cite id="chanin2024" />.
+- **Treating the reconstruction as the model.** The unexplained variance can carry much of the behaviour. A circuit
+  described in SAE latents explains the reconstruction, and the error term must be kept in the analysis or its share of
+  the downstream loss reported.
+- **Assuming the dictionary is unique.** Different seeds, sizes and sparsity settings give different dictionaries of the
+  same activations. A latent is a candidate feature until an intervention, such as
+  <NoteLink to="activation-steering">steering</NoteLink> with its decoder direction, shows that the model uses it.
+- **Features of the data, not the model.** An SAE can find structure in the activations that reflects the data
+  distribution, including features the model never reads. Bricken et al. tested this by training SAEs on a copy of their
+  model with the entries of each weight matrix shuffled; its latents were mostly single-token detectors or fired on
+  arbitrary sets of tokens, unlike the latents of the trained model <Cite id="bricken2023" />.

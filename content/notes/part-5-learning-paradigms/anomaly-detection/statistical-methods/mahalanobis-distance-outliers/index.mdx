@@ -3,14 +3,16 @@ title: Mahalanobis distance for outliers
 kind: concept
 summary: 'The squared Mahalanobis distance $(\xvec - \muvec)^\top \Sigmamat^{-1} (\xvec - \muvec)$ measures distance from the centre in units of the data''s covariance. For Gaussian data it follows $\ChiSq(p)$, which sets the threshold. A robust fit such as the minimum covariance determinant prevents masking.'
 tags: [anomaly-detection, robust-statistics, multivariate, worked-example]
-aliases: [Mahalanobis outlier detection, minimum covariance determinant, MCD, FAST-MCD, robust Mahalanobis distance, chi-square outlier threshold, robust covariance]
+aliases: [Mahalanobis outlier detection, robust Mahalanobis distance, chi-square outlier threshold]
 requires: [multivariate-normal-distribution, chi-squared-distribution]
 partOf: [anomaly-detection]
-related: [z-score-and-robust-outlier-detection, principal-component-reconstruction-error, pairwise-distances-and-cosine-similarity]
+related: [robust-covariance-estimation, z-score-and-robust-outlier-detection, histogram-based-and-copula-outlier-scores, principal-component-reconstruction-error, pairwise-distances-and-cosine-similarity]
 references: [mahalanobis1936, rousseeuw1984, rousseeuw1999, hubert2010]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-11
 ---
+
+import { MaskedCluster } from './MaskedCluster'
 
 <Definition>
 For a $p$-dimensional observation $\xvec$ and a distribution with mean $\muvec$ and covariance $\Sigmamat$, the squared
@@ -30,9 +32,9 @@ Euclidean distance treats every direction alike. Correlated data spread out alon
 others. A point that is a short Euclidean distance from the centre, but lies across the thin direction, is more
 unusual than a point far out along the long direction.
 
-The Mahalanobis distance measures distance in standard deviations along each principal direction of the data. Its
-contours are the ellipses of constant Gaussian density <Cite id="mahalanobis1936" />. For $p = 1$ it reduces to the
-absolute z-score, $d = \abs{x - \mu}/\sigma$.
+The <NoteLink to="mahalanobis-distance">Mahalanobis distance</NoteLink> measures distance in standard deviations along
+each principal direction of the data. Its contours are the ellipses of constant Gaussian density
+<Cite id="mahalanobis1936" />. For $p = 1$ it reduces to the absolute z-score, $d = \abs{x - \mu}/\sigma$.
 
 **Example.** Take $\muvec = \zeros$ and unit variances with correlation $0.8$, so
 $\Sigmamat = \begin{pmatrix} 1 & 0.8 \\ 0.8 & 1 \end{pmatrix}$. The point $(2, 2)$ lies along the long axis. Its
@@ -75,13 +77,23 @@ cluster of outliers pulls the mean toward itself and stretches the covariance el
 have moderate distances and are not flagged. This is masking.
 
 **Worked example.** Draw 170 points from the Gaussian above (correlation $0.8$) and add 30 outliers in a tight cluster
-at $(2, -2)$, across the short axis. The outliers' true Mahalanobis distance is $d = 6.3$, far beyond the threshold
-$2.72$. With the classical estimates from all 200 points, the sample correlation falls from about $0.8$ to $0.08$ and
-none of the 30 outliers exceeds the $\chi^2_{2,\,0.975}$ threshold. With the minimum covariance
-<NoteLink to="determinant">determinant</NoteLink> estimate below, all 30 exceed it, along with 7 of the 170 normal
-points. At a false-alarm rate of 2.5%, about 4 of 170 are expected.
+at $(2, -2)$, across the short axis, with standard deviation $0.2$ about that centre. The outliers' true Mahalanobis
+distance is $d = 6.3$, far beyond the threshold $2.72$. With the classical estimates from all 200 points, the sample
+correlation falls from about $0.8$ to $0.08$ and none of the 30 outliers exceeds the $\chi^2_{2,\,0.975}$ threshold.
+With the minimum covariance <NoteLink to="determinant">determinant</NoteLink> estimate below, whose correlation is
+$0.82$, all 30 exceed it, along with 3 of the 170 normal points. At a false-alarm rate of 2.5%, about 4 of 170 are
+expected.
+
+<MaskedCluster />
+
+The figure opens on this example. The classical ellipse is almost round and leans toward the cluster; the robust
+ellipse follows the clean data. Dragging the cluster toward the long axis of the clean data, inside the dashed
+ellipse, hides it from both fits, since no fit of an elliptical bulk can flag points that lie inside that bulk.
 
 ## Minimum covariance determinant
+
+<NoteLink to="robust-covariance-estimation" /> treats robust estimates of covariance in full: breakdown points, the
+reweighted MCD, M-estimators and Tyler's estimator. This section keeps the parts that the Mahalanobis distance needs.
 
 The minimum covariance determinant (MCD) estimator of Rousseeuw <Cite id="rousseeuw1984" /> fits the mean and
 covariance to the most concentrated part of the data. For a subset size $h$ with $n/2 \le h < n$, it finds the subset
@@ -143,7 +155,8 @@ Hence $\det\Smat_2 \le \det\Smat_1$.
 - **Classical estimates on contaminated data.** A non-robust fit hides clustered outliers, as the worked example
   shows. Use the MCD or another robust estimator whenever the data may contain outliers.
 - **Swamping.** A robust fit can also flag too many normal points, because the consistency correction is exact only
-  for Gaussian data. The worked example flagged 7 normal points where 4 were expected.
+  for Gaussian data and the robust estimate is noisier than the classical one. Over the seeds 1 to 8 of the figure's
+  experiment, the reweighted MCD flags between 0 and 11 of the 170 normal points, where about 4 are expected.
 - **High dimension.** In high dimension the chi-square quantiles grow and distances concentrate. A few directions carry
   the signal; <NoteLink to="principal-component-reconstruction-error" /> splits the distance into a part inside a
   principal subspace and a residual part.

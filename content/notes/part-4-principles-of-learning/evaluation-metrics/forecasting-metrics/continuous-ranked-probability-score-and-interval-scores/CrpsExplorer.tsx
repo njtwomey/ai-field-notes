@@ -1,96 +1,144 @@
-import { useMemo } from 'react'
-import { Area, Curve, Figure, float, formatNumber, Handle, Plot, Readout, useAxis, useFigureState } from 'aifn-render'
-import { linspace, toFlat } from 'aifn-compute/foundation/tensor'
-import { normalCdf } from 'aifn-compute/numerics/special'
+import { useCallback, useMemo } from 'react'
+import { normal } from 'omai-engine/dists'
+import { crpsNormal, logScore } from 'omai-engine/metrics'
+import { ndtr } from 'omai-engine/numerics/special'
+import { linspace, toFlat } from 'omai-engine/tensor'
+import { cartesian, lines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { DraggableLine, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
 
 const Z = toFlat(linspace(-4, 4, 401))
 const SIGMAS = toFlat(linspace(0.1, 3, 146))
-const pdf = (z: number) => Math.exp(-0.5 * z * z) / Math.sqrt(2 * Math.PI)
 
 /** CRPS of N(0, σ²) at observation y, in closed form. */
-function crpsGaussian(sigma: number, y: number): number {
-  const z = y / sigma
-  return sigma * (z * (2 * normalCdf(z) - 1) + 2 * pdf(z) - 1 / Math.sqrt(Math.PI))
-}
-const logScore = (sigma: number, y: number) =>
-  0.5 * Math.log(2 * Math.PI * sigma * sigma) + (y * y) / (2 * sigma * sigma)
+const crpsGaussian = (sigma: number, y: number) => crpsNormal([y], [0], [sigma]).estimate.value
+/** Log score −log p(y) of N(0, σ²). */
+const logScoreOf = (sigma: number, y: number) => logScore(normal(0, sigma), [y]).estimate.value
 
 /**
  * Left: the predictive cdf F and the observation's step function; the CRPS is the area of their squared gap. Right: CRPS
  * and log score against the forecast's spread for the current observation.
  */
 export function CrpsExplorer() {
-  const state = useFigureState({
-    sigma: float(1, { min: 0.1, max: 3, step: 0.05, label: 'forecast spread σ' }),
-    obs: float(0.8, { min: -3.5, max: 3.5, step: 0.05, label: 'observation y' }),
-  })
-  const s = state.sigma
-  const y = state.obs
+  const tk = useTokens()
+  const { values, set } = useParams({ sigma: 1, obs: 0.8 })
+  const s = values.sigma
+  const y = values.obs
 
   const left = useMemo(() => {
-    const cdf = Z.map((z) => normalCdf(z / s))
-    return [
-      {
-        name: 'squared gap (area = CRPS)',
-        x: Z,
-        y: Z.map((z, i) => (cdf[i] - (z >= y ? 1 : 0)) ** 2),
-        slot: 2,
-      },
-      { name: 'forecast cdf F(z)', x: Z, y: cdf, slot: 0 },
-      { name: 'observation step', x: [-4, y, y, 4], y: [0, 0, 1, 1], slot: 1, dashed: true },
-    ] as const
+    const cdf = toFlat(ndtr(Z.map((z) => z / s)))
+    return { cdf, gap: Z.map((z, i) => (cdf[i] - (z >= y ? 1 : 0)) ** 2) }
   }, [s, y])
 
   const right = useMemo(
-    () =>
-      [
-        { name: 'CRPS', x: SIGMAS, y: SIGMAS.map((v) => crpsGaussian(v, y)), slot: 0 },
-        { name: 'log score', x: SIGMAS, y: SIGMAS.map((v) => logScore(v, y)), slot: 1 },
-      ] as const,
+    () => ({ crps: SIGMAS.map((v) => crpsGaussian(v, y)), log: SIGMAS.map((v) => logScoreOf(v, y)) }),
     [y],
   )
 
-  const xAxis = useAxis({ label: 'z', range: [-4, 4] })
-  const yAxis = useAxis({ label: 'probability', range: [0, 1.05] })
-  const xAxis2 = useAxis({ label: 'forecast spread σ', range: [0.1, 3] })
-  const yAxis2 = useAxis({ label: 'score (lower is better)', range: [0, 6] })
-  return (
-    <Figure
-      title="The continuous ranked probability score"
-      state={state}
-      caption="The forecast is a normal distribution centred at 0. Left: its cdf, and the step function that jumps at the observed value; the CRPS is the area under their squared difference. Drag the observation. Right: both scores as the forecast's spread changes, for the current observation. The log score punishes a forecast too narrow for the observation far more sharply; the CRPS changes gently and stays in the units of the data."
+  const buildLeft = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'squared gap (area = CRPS)', x: Z, y: left.gap, colour: tk.tab2, width: 2, area: true },
+            { name: 'forecast cdf F(z)', x: Z, y: left.cdf, colour: tk.tab0, width: 2 },
+            { name: 'observation step', x: [-4, y, y, 4], y: [0, 0, 1, 1], colour: tk.tab1, width: 2, dash: 'dashed' },
+          ]),
+        ],
+        { figure: fig, x: { label: 'z', limits: [-4, 4] }, y: { label: 'probability', limits: [0, 1.05] } },
+      ),
+    [left, y, tk],
+  )
 
-      readouts={
+  const buildRight = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'CRPS', x: SIGMAS, y: right.crps, colour: tk.tab0, width: 2 },
+            { name: 'log score', x: SIGMAS, y: right.log, colour: tk.tab1, width: 2 },
+          ]),
+        ],
+        {
+          figure: fig,
+          x: { label: 'forecast spread σ', limits: [0.1, 3] },
+          y: { label: 'score (lower is better)', limits: [0, 6] },
+        },
+      ),
+    [right, tk],
+  )
+
+  return (
+    <FigureFrame
+      width="fill"
+      height="auto"
+      title="The continuous ranked probability score"
+      caption="The forecast is a normal distribution centred at 0. Left: its cdf, and the step function that jumps at the observed value; the CRPS is the area under their squared difference. Drag the observation. Right: both scores as the forecast's spread changes, for the current observation. The log score punishes a forecast too narrow for the observation far more sharply; the CRPS changes gently and stays in the units of the data."
+      controls={
         <>
-          <Readout label="CRPS" value={formatNumber(crpsGaussian(s, y))} />
-          <Readout label="log score" value={formatNumber(logScore(s, y))} />
-          <Readout label="absolute error of the mean" value={formatNumber(Math.abs(y))} />
+          <NumberField
+            label="forecast spread σ"
+            value={s}
+            onChange={(v) => set({ sigma: v })}
+            min={0.1}
+            max={3}
+            step={0.05}
+            slider={false}
+          />
+          <NumberField
+            label="observation y"
+            value={y}
+            onChange={(v) => set({ obs: v })}
+            min={-3.5}
+            max={3.5}
+            step={0.05}
+            slider={false}
+          />
         </>
       }
+      readouts={[
+        { label: 'CRPS', value: formatNumber(crpsGaussian(s, y)) },
+        { label: 'log score', value: formatNumber(logScoreOf(s, y)) },
+        { label: 'absolute error of the mean', value: formatNumber(Math.abs(y)) },
+      ]}
     >
       <div className="grid gap-4 md:grid-cols-2">
-        <Plot x={xAxis} y={yAxis} height={300}>
-          <Area {...left[0]} />
-          <Curve {...left[1]} />
-          <Curve {...left[2]} />
-          <Handle
-            kind="x"
-            at={y}
-            label="observation"
-            onDrag={(x) => state.set('obs', Math.min(3.5, Math.max(-3.5, x)))}
-          />
-        </Plot>
-        <Plot x={xAxis2} y={yAxis2} height={300}>
-          <Curve {...right[0]} />
-          <Curve {...right[1]} />
-          <Handle
-            kind="x"
-            at={s}
-            label="forecast spread"
-            onDrag={(x) => state.set('sigma', Math.min(3, Math.max(0.1, x)))}
-          />
-        </Plot>
+        <ResponsiveChart
+          className="min-w-0"
+          aspect={720 / 300}
+          narrowAspect={350 / 300}
+          build={buildLeft}
+          overlay={
+            <DraggableLine
+              axis="x"
+              value={y}
+              onChange={(x) => set({ obs: Math.min(3.5, Math.max(-3.5, x)) })}
+              min={-3.5}
+              max={3.5}
+              keyStep={0.05}
+              label="observation"
+            />
+          }
+        />
+        <ResponsiveChart
+          className="min-w-0"
+          aspect={720 / 300}
+          narrowAspect={350 / 300}
+          build={buildRight}
+          overlay={
+            <DraggableLine
+              axis="x"
+              value={s}
+              onChange={(x) => set({ sigma: Math.min(3, Math.max(0.1, x)) })}
+              min={0.1}
+              max={3}
+              keyStep={0.05}
+              label="forecast spread"
+            />
+          }
+        />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

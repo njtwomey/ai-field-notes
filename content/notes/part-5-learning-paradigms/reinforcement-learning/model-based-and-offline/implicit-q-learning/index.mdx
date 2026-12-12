@@ -2,27 +2,154 @@
 title: 'Implicit Q-learning'
 kind: technique
 summary: 'Implicit Q-learning never evaluates actions outside the dataset. It fits $V$ by expectile regression on dataset $Q$-values, an upper expectile standing in for the in-sample maximum, regresses $Q$ on $r + \gamma V(s'')$, and extracts a policy by advantage-weighted regression.'
-tags: [reinforcement-learning, offline-rl, off-policy]
+tags: [reinforcement-learning, offline-rl, off-policy, worked-example]
 aliases: ['IQL', 'advantage-weighted regression', 'AWR', 'in-sample offline RL']
 requires: [offline-reinforcement-learning]
-related: [decision-transformer, behavioural-cloning]
-references: []
-status: stub
-updated: 2026-10-17
+related: [decision-transformer, behavioural-cloning, quantile-regression, fitted-q-iteration, q-learning]
+references: [kostrikov2022, levine2020, fujimoto2019, kumar2020, brandfonbrener2021, newey1987, peng2019, nair2020, fu2020d4rl]
+status: draft
+updated: 2026-12-05
 ---
 
+import { ExpectileValue } from './ExpectileValue'
+import { OfflineBridge } from './OfflineBridge'
+
 <Definition>
-To be written.
+**Implicit Q-learning** (<Gloss name="iql" />) learns a policy from a fixed dataset $\Dcal$ of transitions
+$(s, a, r, s')$ without ever evaluating an action that $\Dcal$ does not contain <Cite id="kostrikov2022" />. It trains
+three functions. A state value $V_{\psivec}$ is fitted by
+**expectile regression** to the action values of the
+dataset's pairs,
+
+$$
+\begin{aligned}
+L_V(\psivec) &= \expect_{(s, a) \sim \Dcal}\brack{L_2^\tau\paren{Q_{\thetavec}(s, a) - V_{\psivec}(s)}}, \\
+L_2^\tau(u) &= \abs{\tau - \indicator(u < 0)}\,u^2,
+\end{aligned}
+$$
+
+with $\tau \in [0.5, 1)$. An action value $Q_{\thetavec}$ is regressed on one-step targets that bootstrap from $V$,
+$L_Q(\thetavec) = \expect_{\Dcal}\brack{\paren{r + \gamma V_{\psivec}(s') - Q_{\thetavec}(s, a)}^2}$. A policy
+$\pi_{\phivec}$ is extracted by **advantage-weighted regression**, maximising
+$\expect_{(s, a) \sim \Dcal}\brack{\exp\paren{\beta\,(Q_{\thetavec}(s, a) - V_{\psivec}(s))}\log\pi_{\phivec}(a \mid s)}$
+with inverse temperature $\beta > 0$.
 </Definition>
 
 ## Problem
 
+<NoteLink to="offline-reinforcement-learning">Offline reinforcement learning</NoteLink> learns from data collected by
+some other policy, with no further interaction. The <NoteLink to="q-learning">Q-learning</NoteLink> target
+$r + \gamma\max_{a'}Q(s', a')$ takes a maximum over all actions at $s'$, including actions the data never tried there.
+The value of such an action is whatever the function approximator extrapolates, and the maximum selects exactly the
+actions whose values are overestimated. The error then propagates backwards through the
+<NoteLink to="bellman-equations">Bellman backups</NoteLink>, and the greedy policy steers into the unknown
+<Cite id="fujimoto2019" /> <Cite id="levine2020" />.
+
+Earlier methods handle the problem by constraining the policy to stay near the data, or by penalising the values of
+out-of-data actions, as in conservative Q-learning <Cite id="kumar2020" />. Both still query the
+<Gloss name="value-function">Q-function</Gloss> at actions sampled from a learned policy. The simplest safe alternative
+evaluates only dataset actions: a SARSA-style target $r + \gamma Q(s', a')$ with the dataset's own $a'$. That learns the
+value of the behaviour policy, and one step of <NoteLink to="policy-iteration">policy improvement</NoteLink> on it
+already does well on many benchmarks <Cite id="brandfonbrener2021" />. It cannot, however, chain together the best
+actions of several trajectories, because its values average over everything the behaviour policy did.
+
+IQL takes a maximum, but only over the actions present in the data, and it does so without ever writing a $\max$.
+
 ## Mechanism
+
+**Expectiles.** The $\tau$-expectile of a <NoteLink to="random-variable">random variable</NoteLink> $X$ is the minimiser
+$m_\tau$ of $\expect\brack{L_2^\tau(X - m)}$ <Cite id="newey1987" />. At $\tau = 0.5$ the two sides of the loss have
+equal weight and $m_{0.5}$ is the mean. For $\tau > 0.5$, values above the fit are penalised more than values below it,
+so the fit moves up; as $\tau \to 1$, $m_\tau$ approaches the largest value in the support of $X$. Expectiles are to
+squared error what quantiles are to absolute error, and the loss is smooth, so it trains well by
+<NoteLink to="gradient-descent">gradient descent</NoteLink>.
+
+**The value as an in-sample maximum.** For a fixed state $s$, the expectile loss of $V$ averages over the actions $a$
+that the dataset pairs with $s$. Its minimiser $V_\tau(s)$ is the $\tau$-expectile of $Q(s, a)$ under the behaviour
+policy's action distribution. At $\tau = 0.5$ it is the behaviour policy's value. As $\tau \to 1$ it tends to
+$\max_{a : \pi_\beta(a \mid s) > 0}Q(s, a)$, the value of the best action the data contains at $s$. An action that the
+data never tried at $s$ has no weight in the loss and cannot raise $V$.
+
+<ExpectileValue />
+
+**Why a separate value function.** One could fit $Q$ directly by expectile regression on targets $r + \gamma Q(s', a')$.
+The expectile would then also be taken over the randomness of the next state, and a large $\tau$ would favour lucky
+transitions, an optimistic bias in stochastic environments. IQL takes the expectile over actions only, in $L_V$, and
+fits $Q$ by ordinary squared error, which averages over next states. With deterministic transitions the iteration
+converges, as $\tau \to 1$, to the optimal values among policies whose actions stay in the support of the data
+<Cite id="kostrikov2022" />.
+
+**Policy extraction.** $Q$ and $V$ say which dataset actions are good, but acting needs a policy. Advantage-weighted
+regression clones the dataset's actions with weights $\exp(\beta A)$, where $A = Q - V$ is the advantage
+<Cite id="peng2019" /> <Cite id="nair2020" />. Its solution is
+$\pi(a \mid s) \propto \pi_\beta(a \mid s)\exp(\beta A(s, a))$: the behaviour policy reweighted towards better actions.
+$\beta \to 0$ gives <NoteLink to="behavioural-cloning">behavioural cloning</NoteLink>; large $\beta$ approaches the best
+dataset action. Since only dataset actions are weighted, the policy also never leaves the data's support. In practice
+the weights are clipped, at 100 in the original implementation, to keep the regression stable.
+
+**The algorithm.** Each gradient step samples a minibatch from $\Dcal$ and takes a step on $L_V$, on $L_Q$ (with $Q$ in
+$L_V$ from a slowly updated target copy), and on the policy loss. The policy loss does not feed back into $Q$ or $V$, so
+the policy can be trained after the values or alongside them. On the D4RL benchmarks the original paper used
+$\tau = 0.7$ for locomotion and $\tau = 0.9$ for the AntMaze navigation tasks, where trajectories have to be stitched
+together <Cite id="kostrikov2022" /> <Cite id="fu2020d4rl" />.
+
+<OfflineBridge />
+
+The figure runs a tabular version of IQL on a gridworld with a bridge between two rows of traps. The behaviour policy
+follows the optimal route only some of the time and often falls off the bridge. At low $\tau$ the values are those of
+the behaviour policy, under which the bridge is dangerous, and IQL takes the safe 14-step detour. At $\tau = 0.99$ the
+values approach those of the best in-data actions, under which the bridge is safe, and IQL walks the 8-step bridge.
+Naive offline <NoteLink to="value-iteration">value iteration</NoteLink> assigns invented values to untried actions and
+gets stuck pursuing them.
 
 ## Worked example
 
+A state $s$ appears four times in the dataset: three times with action $a_1$, whose value is $Q(s, a_1) = 1$, and once
+with $a_2$, $Q(s, a_2) = 3$. A third action $a_3$ never appears; an extrapolating network might give it
+$Q(s, a_3) = 10$.
+
+1. **$\tau = 0.5$.** The expectile is the count-weighted mean, $V = (3 \cdot 1 + 1 \cdot 3)/4 = 1.5$.
+2. **$\tau = 0.9$.** The minimiser balances the weighted residuals:
+   $\tau\sum_{q > V}w(q - V) = (1 - \tau)\sum_{q < V}w(V - q)$. With $V$ between 1 and 3 this reads
+   $0.9 \cdot 1 \cdot (3 - V) = 0.1 \cdot 3 \cdot (V - 1)$, so $2.7 - 0.9V = 0.3V - 0.3$ and $V = 2.5$.
+3. **$\tau = 0.99$.** The same balance gives $0.99(3 - V) = 0.03(V - 1)$, so $V = 3.0/1.02 = 2.94$, close to the
+   in-sample maximum of 3. The value 10 of $a_3$ appears in no step.
+4. **Advantages at $\tau = 0.9$.** $A(s, a_1) = 1 - 2.5 = -1.5$ and $A(s, a_2) = 3 - 2.5 = 0.5$.
+5. **Policy weights with $\beta = 3$.** Each dataset occurrence gets weight $\exp(3A)$: $\exp(-4.5) = 0.011$ for each of
+   the three $a_1$ samples and $\exp(1.5) = 4.48$ for the $a_2$ sample. The extracted policy puts probability
+   $4.48/(4.48 + 3 \cdot 0.011) = 0.99$ on $a_2$, although the data chose $a_1$ three times as often.
+
+In the figure's default setting ($q = 0.3$, 100 episodes per dataset, 10 datasets), tabular IQL returns $-14$ (the
+detour) for every $\tau$ up to 0.95, $-12.2$ at 0.97 and $-8$ (the bridge, optimal) at 0.99. Behavioural cloning
+averages $-28.6$, naive offline value iteration $-43.2$, and the behaviour policy itself $-55.9$.
+
 ## Cost
+
+IQL costs about as much as an off-policy actor-critic step per minibatch: one forward and backward pass each for $V$,
+$Q$ (usually two Q-networks, taking the smaller) and the policy, with no sampling of actions from the policy inside the
+value updates. It is cheaper than conservative Q-learning, which needs the log-sum-exp of $Q$ over sampled actions, and
+simpler than methods that train a generative model of the behaviour policy.
 
 ## Trade-offs
 
+- **$\tau$.** Low $\tau$ gives stable, behaviour-like values that cannot stitch trajectories; high $\tau$ approaches
+  in-sample Q-learning and stitches, but the expectile loss becomes nearly one-sided, its gradients are dominated by the
+  few largest values, and estimates become noisy.
+- **$\beta$.** Small $\beta$ stays close to behavioural cloning; large $\beta$ follows the advantage but concentrates
+  the regression on a few samples, whose weights are clipped.
+- **In-sample against constrained.** In-sample learning never extrapolates, which is safe, but it also never exploits
+  actions the data lacks, even when a model of the dynamics could predict them. Policy-constrained and model-based
+  offline methods can go further when the data is narrow.
+- **Online fine-tuning.** Because the losses do not depend on the dataset being fixed, IQL can continue training on new
+  experience, and it fine-tunes online well compared with methods tied to the behaviour policy
+  <Cite id="kostrikov2022" />.
+
 ## Pitfalls
+
+- **Stochastic environments with $\tau$ near 1.** The expectile over actions still sees $Q$-values that average over
+  next states, but with few samples per pair those averages are noisy, and a large $\tau$ picks the luckiest estimate.
+- **Unclipped weights.** $\exp(\beta A)$ overflows or lets a handful of samples dominate the policy update.
+- **Poor coverage.** IQL can only choose among actions in the data. If the data never takes the good action at a state,
+  no $\tau$ will find it.
+- **Reading $V$ as the optimal value.** $V_\tau$ is a value of the best in-data behaviour, softened by $\tau$, not the
+  optimal value of the environment.

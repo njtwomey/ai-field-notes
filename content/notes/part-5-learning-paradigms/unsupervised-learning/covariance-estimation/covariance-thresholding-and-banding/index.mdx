@@ -2,27 +2,182 @@
 title: 'Covariance thresholding and banding'
 kind: technique
 summary: 'When most true covariances are near zero, setting small sample covariances to zero (thresholding), or keeping only entries near the diagonal for ordered variables (banding), gives estimates consistent in operator norm as long as $\log p / n \to 0$.'
-tags: [covariance-estimation, high-dimensional, sparsity]
-aliases: ['covariance thresholding', 'banded covariance estimator', 'tapering estimator', 'Bickel–Levina estimator']
+tags: [covariance-estimation, high-dimensional, sparsity, worked-example]
+aliases: ['covariance thresholding', 'banded covariance estimator', 'tapering estimator', 'Bickel–Levina estimator', 'generalised thresholding', 'adaptive thresholding of covariance']
 requires: [variance-and-covariance, matrix-norms]
-related: [graphical-lasso, shrinkage-covariance-estimation]
-references: []
-status: stub
-updated: 2026-10-17
+related: [graphical-lasso, shrinkage-covariance-estimation, sample-covariance-in-high-dimensions, factor-model-covariance-estimation]
+references: [bickel2008regularized, bickel2008thresholding, rothman2009, cai2010rates, cai2011adaptive, wainwright2019]
+status: draft
+updated: 2026-12-05
 ---
 
+import { ThresholdBand } from './ThresholdBand'
+
 <Definition>
-To be written.
+Let $\Smat$ be the $p \times p$ sample covariance of $n$ observations. **Thresholding** at level $t \ge 0$ keeps the
+diagonal and the off-diagonal entries larger than $t$ in absolute value and sets the rest to zero:
+$[T_t(\Smat)]_{ij} = s_{ij}\,\indicator\set{\abs{s_{ij}} > t}$ for $i \ne j$. **Banding** at bandwidth $k$ keeps the
+entries within $k$ of the diagonal: $[B_k(\Smat)]_{ij} = s_{ij}\,\indicator\set{\abs{i - j} \le k}$. **Tapering**
+replaces the hard cut-off of banding by weights that fall from 1 to 0 <Cite id="bickel2008regularized" />
+<Cite id="bickel2008thresholding" />.
 </Definition>
 
 ## Problem
 
+In the proportional regime the sample covariance is inconsistent in operator norm: its error
+${\norm{\Smat - \Sigmamat}}_2$ is of order $\sqrt{p/n}$, and its eigenvalues
+<NoteLink to="sample-covariance-in-high-dimensions">spread</NoteLink> around the true ones. With $p > n$ it is singular.
+The cause is the number of entries: $p(p+1)/2$ quantities, each estimated with <NoteLink to="standard-error">standard
+error</NoteLink> about $1/\sqrt n$, and the operator norm adds their errors along a row.
+
+Many covariance matrices have few large entries. Genes interact with a few others; sensors on a line correlate with
+their neighbours; a <NoteLink to="time-series">time series</NoteLink> at lag 20 is almost uncorrelated with the present.
+When most $\sigma_{ij}$ are zero or tiny, the corresponding $s_{ij}$ are pure noise. Setting them to zero removes their
+error and costs little bias.
+
+Thresholding and banding keep the sample covariance's entries where the signal is and zero the rest. They change no
+entry they keep, except soft thresholding, which shrinks them. They differ in how they decide where the signal is:
+thresholding looks at the size of each entry; banding looks at its position, which requires an ordering of the
+variables.
+
 ## Mechanism
+
+### Why the threshold is $\sqrt{\log p / n}$
+
+The argument has three steps, for Gaussian data with $\sigma_{ii} \le 1$ and at most $s_0$ nonzero entries in each row
+of $\Sigmamat$.
+
+**Every entry is accurate at once.** Each $s_{ij} - \sigma_{ij}$ is an average of $n$ independent terms with mean zero
+and exponential tails, so $\prob(\abs{s_{ij} - \sigma_{ij}} > u) \le 2e^{-cnu^2}$ for small $u$ and a constant $c$
+<Cite id="wainwright2019" />. A <NoteLink to="union-bound">union bound</NoteLink> over the $p^2$ entries gives
+
+$$
+\prob\paren{\max_{i,j}\abs{s_{ij} - \sigma_{ij}} > u} \le 2p^2 e^{-cnu^2},
+$$
+
+which is small once $u = C\sqrt{\log p / n}$ for a large enough $C$. The worst entry of $p^2$ is only $\sqrt{\log p}$
+times worse than a typical one.
+
+**Thresholding at $t = 2u$ sorts the entries.** On the event that every error is below $u$, an entry with
+$\sigma_{ij} = 0$ has $\abs{s_{ij}} \le u < t$ and is set to zero, with no error left. An entry that survives has error
+below $u$. An entry with $\sigma_{ij} \ne 0$ that is zeroed had $\abs{s_{ij}} \le t$, so $\abs{\sigma_{ij}} \le t + u$,
+and zeroing it costs at most $3u$. Each row of $T_t(\Smat) - \Sigmamat$ therefore has at most $s_0$ nonzero entries,
+each at most $3u$ in size.
+
+**A row bound controls the operator norm.** For a symmetric matrix $\Amat$,
+${\norm{\Amat}}_2 \le \max_i \sum_j\abs{a_{ij}}$, the largest absolute row sum (see <NoteLink to="matrix-norms">matrix
+norms</NoteLink>). Hence
+
+$$
+{\norm{T_t(\Smat) - \Sigmamat}}_2 \le 3 s_0 u = O\paren{s_0\sqrt{\frac{\log p}{n}}}.
+$$
+
+The error depends on the dimension only through $\log p$. Thresholding is consistent whenever
+$s_0\sqrt{\log p / n} \to 0$, even with $p$ far larger than $n$. Bickel and Levina prove the same rate for
+approximately sparse matrices whose rows have small $\ell_q$ norms, $q < 1$ <Cite id="bickel2008thresholding" />.
+
+### Thresholding rules
+
+- **Hard thresholding** keeps $s_{ij}$ unchanged when $\abs{s_{ij}} > t$.
+- **Soft thresholding** moves every entry $t$ toward zero:
+  $\sgn(s_{ij})\max(\abs{s_{ij}} - t, 0)$, as in the <NoteLink to="lasso">lasso</NoteLink>. Kept entries are
+  biased toward zero, but the estimate changes continuously with $t$.
+- **Generalised thresholding** covers both and penalties such as <Gloss name="scad" /> between them, with the same rates
+  <Cite id="rothman2009" />.
+- **Adaptive thresholding** uses a threshold for each entry proportional to the standard error of $s_{ij}$, so
+  variables with large variances are not penalised more than others <Cite id="cai2011adaptive" />.
+
+Thresholding is invariant to the order of the variables. Relabelling the variables permutes the estimate.
+
+### Banding and tapering
+
+For variables with a natural order, such as times, positions on a chromosome or wavelengths, covariances often decay
+with the distance $\abs{i - j}$. Bickel and Levina's **bandable** class assumes
+$\sum_{j:\abs{i-j} > k}\abs{\sigma_{ij}} \le Ck^{-\alpha}$ for every row $i$: the mass outside a band of half-width $k$
+falls like $k^{-\alpha}$ <Cite id="bickel2008regularized" />.
+
+The error of $B_k(\Smat)$ splits into two parts. The **bias** is the part of $\Sigmamat$ outside the band, at most
+$Ck^{-\alpha}$ in operator norm by the row bound. The **variance** comes from the $2k + 1$ entries kept in each row,
+each with error of order $\sqrt{\log p / n}$, so it is of order $k\sqrt{\log p / n}$. Balancing the two gives
+$k \asymp (n / \log p)^{1/(2(\alpha + 1))}$ and an error of order $(\log p / n)^{\alpha/(2(\alpha+1))}$.
+
+**Tapering** multiplies $s_{ij}$ by a weight $w_{\abs{i-j}}$ that is 1 near the diagonal, falls linearly to 0 between
+$k/2$ and $k$, and is 0 beyond. The smooth cut-off reduces the variance of the boundary entries. Cai, Zhang and Zhou
+showed that tapering with the right $k$ attains the minimax rate over the bandable class, which banding does not
+<Cite id="cai2010rates" />.
+
+### Choosing the level
+
+The theory gives the order of $t$ or $k$ but not the constant. Bickel and Levina choose it by random splitting: split
+the rows in two, threshold the sample covariance of one half, and pick the level that minimises its Frobenius distance
+to the sample covariance of the other half, averaged over many splits <Cite id="bickel2008thresholding" />.
+
+<ThresholdBand />
 
 ## Worked example
 
+**Three variables by hand.** Take
+
+$$
+\Smat = \begin{pmatrix} 1 & 0.75 & 0.45 \\ 0.75 & 1 & 0.75 \\ 0.45 & 0.75 & 1 \end{pmatrix},
+$$
+
+with eigenvalues $2.309$, $0.550$ and $0.141$. It is positive definite.
+
+1. **Hard threshold at $t = 0.5$.** The entry $0.45$ is below $t$ and becomes 0; the two $0.75$ entries stay. The
+   result is tridiagonal with off-diagonal $0.75$. Its eigenvalues are $1$ and $1 \pm 0.75\sqrt2$, that is $2.061$,
+   $1$ and $-0.061$. The estimate is not positive semidefinite.
+2. **Band at $k = 1$.** The entries with $\abs{i - j} = 2$ are the two $0.45$ entries, so banding gives the same
+   tridiagonal matrix and the same negative eigenvalue.
+3. **Soft threshold at $t = 0.5$.** The $0.75$ entries become $0.25$ and the $0.45$ entries become 0. The eigenvalues
+   are $1$ and $1 \pm 0.25\sqrt2$, that is $1.354$, $1$ and $0.646$. The estimate is positive definite, but its
+   correlations are a third of the sample values.
+
+Zeroing an entry changes the matrix by a symmetric perturbation whose eigenvalues can be negative. When the smallest
+eigenvalue of $\Smat$ is close to 0, as it is in high dimension, a small perturbation is enough to cross it.
+
+**Thirty variables.** In the figure the truth has unit variances, $0.5$ at lag 1, $0.25$ at lag 2 and zeros
+elsewhere, with eigenvalues between $0.26$ and $2.49$. With $n = 50$ observations (seed 1):
+
+- the sample covariance has spectral-norm error $1.98$, and Ledoit–Wolf shrinkage $1.37$;
+- hard thresholding is best near $t = 0.24$, with error $1.25$, close to $\sqrt{\log 30 / 50} = 0.26$; its smallest
+  eigenvalue there is $-0.17$;
+- banding is best at $k = 2$, the true bandwidth, with error $0.88$; tapering at $k = 4$ gives $0.87$.
+
+Shuffle the variables and the matrix is just as sparse but no longer banded. Hard thresholding still reaches $0.98$ at
+$t = 0.34$; the best band is $k = 0$, the diagonal alone, with error $1.47$.
+
 ## Cost
+
+Thresholding and banding cost $O(p^2)$ after the $O(np^2)$ sample covariance. The estimate is sparse, so later products
+and solves can use sparse linear algebra. Choosing the level by $m$ random
+splits costs $m$ more sample covariances. No optimisation is involved, which makes these the cheapest regularised
+estimators.
 
 ## Trade-offs
 
+- **Position against size.** Banding uses the order of the variables and nothing else. It needs no threshold on noisy
+  entries and achieves faster rates on bandable matrices, but fails when the order carries no information.
+  Thresholding needs no order.
+- **Sparse covariance against sparse precision.** Thresholding assumes many zero covariances, that is many marginally
+  uncorrelated pairs. The <NoteLink to="graphical-lasso">graphical lasso</NoteLink> assumes many zero partial
+  correlations. A chain of dependent variables has a sparse <Gloss name="precision-matrix">precision matrix</Gloss> and
+  a dense covariance.
+- **Sparsity against shrinkage.** <NoteLink to="shrinkage-covariance-estimation">Shrinkage</NoteLink> assumes
+  nothing about sparsity and always returns a positive definite matrix, but cannot remove noise from individual
+  entries.
+- **Hard against soft.** Hard thresholding has no bias on the kept entries but jumps as $t$ changes; soft thresholding
+  is continuous and positive definite more often, at the cost of shrinking every kept entry.
+
 ## Pitfalls
+
+- **Losing positive definiteness.** Hard thresholding and banding can return a matrix with negative eigenvalues, as the
+  worked example shows. Clip the negative eigenvalues, project onto the nearest positive definite matrix, or use a
+  positive-definite-constrained variant before inverting.
+- **Thresholding on the wrong scale.** A single $t$ penalises the covariances of high-variance variables less. Threshold
+  the correlation matrix, or use adaptive thresholds.
+- **Banding without an order.** Banding variables whose order is arbitrary, such as columns of a feature table, removes
+  real covariances. The shuffled truth in the figure shows the loss.
+- **Dense structure.** Data driven by common factors, such as asset returns, have no small covariances to remove.
+  Remove the factors first and threshold the residual, as
+  <NoteLink to="factor-model-covariance-estimation">factor-model estimators</NoteLink> do.

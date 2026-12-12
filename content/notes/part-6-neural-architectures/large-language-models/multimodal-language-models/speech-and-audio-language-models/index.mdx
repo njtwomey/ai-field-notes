@@ -2,25 +2,169 @@
 title: 'Speech and audio language models'
 kind: concept
 summary: 'Audio enters a language model either as continuous encoder features through a projector or as discrete codec tokens. Discrete tokens let one model transcribe, understand and generate speech; full-duplex models listen and speak at the same time.'
-tags: [large-language-models, multimodal, audio]
+tags: [large-language-models, multimodal, audio, worked-example]
 aliases: ['speech language model', 'audio language model', 'spoken dialogue model']
 requires: [vision-language-connectors, residual-quantised-variational-autoencoder]
-related: [audio-and-speech-data, connectionist-temporal-classification, audio-and-speech-representations]
-references: []
-status: stub
-updated: 2026-10-17
+related:
+  [
+    audio-and-speech-data,
+    connectionist-temporal-classification,
+    audio-and-speech-representations,
+    mel-spectrogram,
+    native-multimodal-models,
+    modality-tokenisation,
+  ]
+references:
+  [
+    radford2023,
+    chu2023qwenaudio,
+    grattafiori2024,
+    zeghidour2021soundstream,
+    defossez2022encodec,
+    borsos2022audiolm,
+    wang2023valle,
+    nguyen2024spiritlm,
+    defossez2024moshi,
+    hsu2021hubert,
+  ]
+status: draft
+updated: 2026-12-05
 ---
 
+import { AudioTokenRates } from './AudioTokenRates'
+
 <Definition>
-To be written.
+A speech or audio <Gloss name="language-model">language model</Gloss> is a transformer language model whose inputs,
+outputs or both include audio. Audio reaches it by one of two routes. On the continuous route, an audio encoder turns a
+<NoteLink to="mel-spectrogram" /> into feature vectors and a projector maps them into the model's token space, as a
+<NoteLink to="vision-language-connectors">vision connector</NoteLink> does for images; the model then reads audio and
+writes text. On the discrete route, a neural audio codec turns the waveform into tokens from a few codebooks per frame;
+the model predicts these tokens like text and a decoder turns its predictions back into sound, so it can also speak.
 </Definition>
 
 ## Intuition
 
+Speech is a dense signal. A second of 16 kHz audio is 16,000 samples, while its transcript is about 3 to 4 text tokens
+<Cite id="defossez2024moshi" />. Whatever enters the language model must sit between these extremes: short enough for
+the context window and the attention cost, rich enough to keep what the task needs. Recognising words needs the phonetic
+content. Answering "is the speaker angry?" needs prosody. Speaking back in a given voice needs everything a decoder
+requires to rebuild the waveform.
+
+The two routes split along that line. Encoder features through a projector keep what an encoder trained for recognition
+found useful, at about 25 vectors per second, and are a strong input for understanding. They are continuous, so the
+model cannot output them. Codec tokens are discrete and decodable, so the model can generate audio by
+<NoteLink to="autoregressive-transformer-language-model">next-token prediction</NoteLink>, but they encode acoustics,
+and a second of audio costs tens to hundreds of them.
+
 ## Details
+
+### Continuous features through a projector
+
+Qwen-Audio initialises its encoder from Whisper-large-v2. Audio is resampled to 16 kHz and turned into an 80-channel mel
+spectrogram with 25 ms windows and a 10 ms hop, 100 frames per second; the encoder's convolutional stem strides by 2,
+and a pooling layer with stride 2 shortens the output again, so each output frame covers about 40 ms
+<Cite id="chu2023qwenaudio, radford2023" />. A projector maps the frames to the language model's width, and training
+follows the two-stage pattern of image models. Llama 3 integrates its speech encoder the same way, through an adapter
+that turns speech encodings into token representations fed directly to the language model <Cite id="grattafiori2024" />.
+These models transcribe, translate and answer questions about speech and other sounds; to talk back they need a separate
+text-to-speech system.
+
+### Discrete codec tokens
+
+A neural codec is an <NoteLink to="autoencoder">autoencoder</NoteLink> whose latent sequence is quantised by
+<NoteLink to="additive-and-residual-quantisation">residual vector quantisation</NoteLink>, the scheme of the
+<NoteLink to="residual-quantised-variational-autoencoder">RQ-VAE</NoteLink>. An encoder of
+<NoteLink to="pooling-and-strides">strided convolutions</NoteLink> maps the waveform to $f$ latent vectors per second.
+Each latent is quantised in $Q$ stages, stage $q$ choosing a codeword from a codebook of $K$ entries for what stages $1$
+to $q - 1$ left, so a frame becomes $Q$ indices from coarse to fine. One second of audio costs $Qf$ tokens and
+$Qf \log_2 K$ bits. SoundStream introduced this design and trained it with quantiser
+dropout, a random number of stages per batch, so one model serves several bit rates
+<Cite id="zeghidour2021soundstream" />. EnCodec at 24 kHz emits 75 frames per second with up to 32 codebooks of 1024
+entries, 10 bits each, for 1.5 to 24 kbit/s <Cite id="defossez2022encodec" />.
+
+Codec tokens capture sound, not meaning. AudioLM pairs them with semantic tokens: k-means clusters of w2v-BERT features
+at 25 Hz, one every 40 ms. It generates semantic tokens first, for long-term structure, then the codec tokens
+conditioned on them, for fidelity <Cite id="borsos2022audiolm" />. Clustering the features of a self-supervised speech
+encoder is the HuBERT recipe for discrete units (see <NoteLink to="audio-and-speech-representations" />)
+<Cite id="hsu2021hubert" />.
+
+### Generating several levels per frame
+
+A frame has $Q$ tokens, so a model of audio must order $Q$ tokens per time step. With $a_{t,q}$ the token of level $q$
+at frame $t$ and $\avec$ the array of all of them, the joint distribution factorises as
+
+$$
+p(\avec) = \prod_{t} \prod_{q=1}^{Q} p\left(a_{t,q} \mid a_{t,<q},\, a_{<t}\right).
+$$
+
+- **Flattening** writes all $Q$ tokens of each frame into the sequence: exact, but $Q$ times as many steps.
+- **Coarse first, fine in parallel.** VALL-E, a text-to-speech model over EnCodec tokens, predicts the first level
+  autoregressively from the phonemes and a 3-second recording of the target speaker, then predicts levels 2 to 8 with a
+  non-autoregressive model <Cite id="wang2023valle" />.
+- **A depth transformer.** Moshi runs a large temporal transformer once per frame over the past, and a small depth
+  transformer that predicts the $Q$ levels of the current frame one after another. The sequence has $f$ steps per second
+  instead of $Qf$ <Cite id="defossez2024moshi" />.
+
+### Speech and text in one model
+
+Spirit LM continues the pretraining of Llama 2 on sequences in which speech units and text alternate at word boundaries,
+so that one model continues speech with text and text with speech <Cite id="nguyen2024spiritlm" />. Moshi's Mimi codec
+runs at 12.5 frames per second with 8 codebooks of 2048 entries, 1.1 kbit/s. Its first level is distilled from WavLM, a
+self-supervised speech model, so it carries semantic content, and its other levels carry acoustics. Moshi predicts
+time-aligned text tokens of its own speech before the audio tokens of each frame, an "inner monologue" that improved the
+factuality and linguistic quality of the generated speech <Cite id="defossez2024moshi" />.
+
+### Full duplex
+
+A cascade of <Gloss name="asr">speech recognition</Gloss>, a text model and text-to-speech waits for the user to finish,
+loses tone of voice at the first step, and adds the latencies of three systems. A full-duplex model listens and speaks
+at once. Moshi models two audio streams in parallel, the user's and its own, at every frame, so it can be interrupted,
+interject and back-channel without explicit turns. Its theoretical latency is 160 ms and about 200 ms in practice,
+against 230 ms on average between turns in human conversation <Cite id="defossez2024moshi" />.
 
 ## Worked example
 
+Take one second of speech sampled at 16 kHz: 16,000 samples, 256,000 bits at 16 bits each.
+
+1. **Mel frames.** A 25 ms window (400 samples) every 10 ms (160 samples) gives 100 frames of 80 mel channels, 8000
+   numbers.
+2. **Encoder.** Whisper's stem strides by 2: 50 frames per second <Cite id="radford2023" />.
+3. **Projector tokens.** Pooling with stride 2 leaves 25 frames, each projected to one token. A 30-second clip,
+   Whisper's window, costs 750 tokens.
+4. **Codec at 50 Hz.** A 16 kHz codec that strides by 320 samples emits 50 frames per second, as SoundStream does in
+   AudioLM <Cite id="borsos2022audiolm" />. With $Q = 8$ levels of $K = 1024$ codewords, a second costs
+   $8 \cdot 50 = 400$ tokens and $400 \cdot 10 = 4000$ bits, 64 times fewer than the raw samples.
+5. **Mimi.** At 12.5 frames per second with 8 codebooks of 2048 entries, a second costs $8 \cdot 12.5 = 100$ tokens and
+   $100 \cdot 11 = 1100$ bits. Flattened, 30 seconds is 3000 tokens; with a depth transformer the temporal model takes
+   375 steps.
+6. **Text.** The transcript of the same second is about 3 to 4 tokens, about 7 times fewer than the projector route and
+   25 to 100 times fewer than the codecs.
+
+<AudioTokenRates />
+
 ## Assumptions
 
+- The codec's reconstruction is good enough that errors in the generated tokens, not the codec, limit quality. At about
+  1 kbit/s, fine detail of music and noisy recordings is the first to go.
+- Speech can be cut into fixed-rate frames. Codecs and encoders use a fixed hop, while speaking rate varies by a factor
+  of several between and within speakers.
+- Paired speech and text exist at scale for alignment, or self-supervised units carry enough content to learn language
+  from audio alone.
+
 ## Pitfalls
+
+- **Weaker language in speech than in text.** A second of audio spends most of its tokens on acoustics, so the same
+  model handles language less well in speech than in text. On the StoryCloze test, Spirit LM continues a spoken story
+  about 5 points more accurately when it writes the continuation as text than when it speaks it
+  <Cite id="nguyen2024spiritlm" />. Joint text and speech training, as in Spirit LM's interleaving and Moshi's inner
+  monologue, transfers what a text model knows <Cite id="nguyen2024spiritlm, defossez2024moshi" />.
+- **Long sequences.** At 100 to 600 codec tokens per second, a five-minute dialogue reaches tens of thousands of
+  positions; Moshi's authors count 30,000 steps for five minutes of flattened Mimi tokens
+  <Cite id="defossez2024moshi" />.
+- **Errors in the first level.** The coarse level decides content and the fine levels add detail, so a wrong first-level
+  token cannot be repaired by the later ones.
+- **Cascade latency.** Systems that transcribe, think in text and then synthesise add the delay of each stage and lose
+  emotion and emphasis in the transcript.
+- **Voice cloning.** A model that continues a 3-second recording in the same voice can spoof voice identification or
+  impersonate a speaker; VALL-E's authors propose a detector that tells synthesised speech from real speech as a
+  mitigation <Cite id="wang2023valle" />.

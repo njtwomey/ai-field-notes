@@ -15,13 +15,23 @@ aliases:
   ]
 requires: [cumulative-link-model]
 partOf: [ordinal-regression]
-related: [multinomial-logistic-regression, cox-proportional-hazards, item-response-theory, proportional-odds-assumption]
-references: [agresti2010, anderson1984, mccullagh1980]
+related:
+  [
+    multinomial-logistic-regression,
+    logistic-regression,
+    cox-proportional-hazards,
+    discrete-time-hazard-models,
+    item-response-theory,
+    proportional-odds-assumption,
+    deviance-and-generalised-linear-model-diagnostics,
+  ]
+references: [agresti2010, anderson1984, mccullagh1980, laara1985]
 status: draft
-updated: 2026-09-29
+updated: 2026-12-11
 ---
 
 import { OrdinalModelLab } from '../_shared/OrdinalModelLab'
+import { FamilyEffects } from './FamilyEffects'
 import { LinkFamilies } from './LinkFamilies'
 
 <Definition>
@@ -76,10 +86,25 @@ logistic regressions on nested subsets. With a shared weight vector, the same $K
 level indicator and fitted as one logistic regression <Cite id="agresti2010" />.
 
 **Sequential processes.** The continuation ratio suits outcomes reached in stages: a patient who has reached stage 3 of
-a disease has passed stages 1 and 2. It is the discrete-time analogue of a hazard model. With the complementary
-log–log link in place of the logit, the continuation-ratio model and the cumulative model give the same class
-probabilities, both being grouped versions of a continuous proportional hazards model <Cite id="agresti2010" />. See
-<NoteLink to="cox-proportional-hazards" />.
+a disease has passed stages 1 and 2. The stopping probability $h_k$ is a discrete-time hazard: the probability of the
+event at time $k$ given survival to $k$. The continuation-ratio model is therefore the discrete-time hazard model of
+<NoteLink to="discrete-time-hazard-models" /> with one row per subject and stage, and the same stacked-data fit.
+
+**The complementary log–log link makes two families one.** Replace the logistic $\sigma$ by the complementary log–log
+inverse link $F(z) = 1 - \exp(-e^{z})$, so that $h_k = F(\theta_k - \eta)$. The probability of passing level $j$ is
+$1 - h_j = \exp(-e^{\theta_j - \eta})$, and the probability of passing every level up to $k$ is the product:
+
+$$
+P(y > k \mid \xvec) = \prod_{j \le k} \exp\big(-e^{\theta_j - \eta}\big) = \exp\Big(-e^{-\eta} \sum_{j \le k} e^{\theta_j}\Big).
+$$
+
+Define $\theta^*_k = \log \sum_{j \le k} e^{\theta_j}$. Then
+$P(y \le k \mid \xvec) = 1 - \exp(-e^{\theta^*_k - \eta}) = F(\theta^*_k - \eta)$, which is a cumulative link model with
+the same link, the same $\wvec$ and thresholds $\theta^*_k$. The $\theta^*_k$ increase with $k$ automatically, because
+each adds a positive term to the sum. The two models are one model in two parametrisations, with equal likelihoods at
+their optima <Cite id="laara1985" />. Both are grouped versions of a continuous-time proportional hazards model
+<Cite id="agresti2010" />; see <NoteLink to="cox-proportional-hazards" />. The equivalence holds for the complementary
+log–log link only: with the logit link the two families give different fits.
 
 **Reversing the order changes the continuation-ratio model.** Reversing the order of the classes turns "stop at $k$
 given at least $k$" into "stop at $k$ given at most $k$", which is a different model with a different fit. The
@@ -106,16 +131,16 @@ vectors lie on a line and are equally spaced along it. The class scores are line
 order enters. The model has $D + K - 1$ parameters in place of $(K - 1)(D + 1)$.
 
 **The stereotype model** relaxes the equal spacing. Anderson's stereotype model sets
-$\log P(y = k)/P(y = 1) = \alpha_k - \phi_k \wvec^\top\xvec$ with learnt scores $0 = \phi_1 \le \phi_2 \le \dots \le
-\phi_K = 1$ <Cite id="anderson1984" />. The weight vectors still lie on one line, but their spacing is learnt. Equal
-spacing $\phi_k = (k - 1)/(K - 1)$ gives back the adjacent-category model. Stereotype models with several score
-directions instead of one reach the full multinomial logit when the number of directions is $K - 1$
-<Cite id="anderson1984" />.
+$\log P(y = k)/P(y = 1) = \alpha_k - \phi_k \wvec^\top\xvec$ with learnt scores
+$0 = \phi_1 \le \phi_2 \le \dots \le \phi_K = 1$ <Cite id="anderson1984" />. The weight vectors still lie on one line,
+but their spacing is learnt. Equal spacing $\phi_k = (k - 1)/(K - 1)$ gives back the adjacent-category model. Stereotype
+models with several score directions instead of one reach the full multinomial logit when the number of directions is
+$K - 1$ <Cite id="anderson1984" />.
 
 The adjacent-category form also appears in psychometrics: the rating-scale and partial-credit models of item response
 theory are adjacent-category logits in a latent ability. See <NoteLink to="item-response-theory" />.
 
-### Worked example
+## Worked example: the same intercepts in three families
 
 Take $K = 3$, $\eta = 0$ and intercepts $\theta = (-1, 1)$.
 
@@ -128,6 +153,105 @@ Take $K = 3$, $\eta = 0$ and intercepts $\theta = (-1, 1)$.
 
 The same intercepts mean different things in each family. The cumulative and adjacent-category answers are symmetric
 about the middle class; the continuation-ratio answer is not, because its comparisons run in one direction.
+
+## Worked example: fitting a table by hand
+
+A trial records an ordered outcome with $K = 3$ classes (1 = no response, 2 = partial, 3 = full) for 40 controls
+($x = 0$) and 40 treated patients ($x = 1$). The input is the single indicator $x$, so $\eta = w x$ with one slope $w$.
+
+| group         | class 1 | class 2 | class 3 | total |
+| ------------- | ------- | ------- | ------- | ----- |
+| control, $x = 0$ | 20      | 15      | 5       | 40    |
+| treated, $x = 1$ | 10      | 15      | 15      | 40    |
+
+### Continuation ratio, level by level
+
+The likelihood splits into one <NoteLink to="logistic-regression">logistic regression</NoteLink> per level, so the fit
+can be done level by level.
+
+1. **Level 1 uses all 80 patients.** "Stop" means class 1. The stopping proportions are $20/40 = 0.5$ for controls and
+   $10/40 = 0.25$ for treated patients, with logits $0$ and $\log(1/3) = -1.099$. The model sets these logits to
+   $\theta_1$ and $\theta_1 - w$, so $\theta_1 = 0$ and $w = 1.099$.
+2. **Level 2 uses the 50 patients with $y \ge 2$:** 20 controls and 30 treated. "Stop" now means class 2. The stopping
+   proportions are $15/20 = 0.75$ and $15/30 = 0.5$, with logits $\log 3 = 1.099$ and $0$. Setting these to $\theta_2$
+   and $\theta_2 - w$ gives $\theta_2 = 1.099$ and again $w = 1.099$.
+3. **The two levels agree on the slope.** Both give $w = \log 3$, so the shared-slope model reproduces every cell of the
+   table. Its fitted probabilities are the observed proportions, $(0.5, 0.375, 0.125)$ and $(0.25, 0.375, 0.375)$.
+4. **The log-likelihood is the sum over levels.** Level 1 contributes
+   $20 \log 0.5 + 20 \log 0.5 + 10 \log 0.25 + 30 \log 0.75 = -50.219$ and level 2 contributes
+   $15 \log 0.75 + 5 \log 0.25 + 30 \log 0.5 = -32.041$, a total of $-82.260$. That is the log-likelihood of the
+   saturated model, which gives each group its own proportions, so the deviance is $0$.
+
+The stacked dataset behind the shared fit has $80 + 50 = 130$ binary rows. The fitted slope reads as a ratio of odds
+of continuing: at each level, $e^{w} = 3$. Controls pass level 1 with odds $20/20 = 1$ and treated patients with odds
+$30/10 = 3$; at level 2 the odds are $5/15 = 1/3$ and $15/15 = 1$. Treatment triples the odds of moving past each stage.
+
+### Standard error of the shared slope
+
+Each level estimates $w$ by a log odds ratio of a $2 \times 2$ table of stop and continue counts. The variance of a log
+odds ratio is the sum of the reciprocals of its four counts. At level 1 the counts are 20, 20, 10 and 30, so
+$v_1 = 1/20 + 1/20 + 1/10 + 1/30 = 0.233$. At level 2 they are 15, 5, 15 and 15, so $v_2 = 0.400$. The shared slope
+pools the two estimates with inverse-variance weights. Its variance is $1 / (1/v_1 + 1/v_2) = 0.147$, a
+<NoteLink to="standard-error">standard error</NoteLink> of $0.384$, and a Wald statistic $z = 1.099 / 0.384 = 2.86$. The
+95% interval for the odds multiplier $e^{w}$ is $(1.41, 6.37)$. Level 2 has the larger variance because only 50 patients
+reach it and one of its counts is 5.
+
+<Derivation title="Why the information of the shared slope adds over levels">
+At level $j$, let group $g \in \set{0, 1}$ have $n_{gj}$ patients at risk and fitted stopping probability $p_{gj}$, and
+write $a_{gj} = n_{gj}\, p_{gj} (1 - p_{gj})$. The level-$j$ logistic regression has intercept $\theta_j$ and slope $w$.
+Its <Gloss name="fisher-information">Fisher information</Gloss> is
+
+$$
+\begin{pmatrix} a_{0j} + a_{1j} & a_{1j} \\ a_{1j} & a_{1j} \end{pmatrix}
+$$
+
+in the order $(\theta_j, w)$, because only group 1 has $x = 1$. Profiling out $\theta_j$ leaves the information
+$a_{1j} - a_{1j}^2 / (a_{0j} + a_{1j}) = 1 / (1/a_{0j} + 1/a_{1j})$ about $w$. Since
+$1 / a_{gj} = 1 / (n_{gj} p_{gj}) + 1 / (n_{gj}(1 - p_{gj}))$, the reciprocal of the level's information is the sum of
+the reciprocal stop and continue counts, $v_j$. The levels have separate intercepts and share only $w$, so the total
+information about $w$ is $\sum_j 1 / v_j$. At the fit of the example the fitted counts equal the observed ones, which
+gives the numbers above. The engine's Newton fit reports the same standard error, $0.384$.
+</Derivation>
+
+### The other two families on the same table
+
+Each family asks its own binary question at each level. The table fits a family exactly when the effect of $x$ on that
+question is the same at both levels.
+
+- **Cumulative logit.** The cumulative logits are $\operatorname{logit}(20/40) = 0$ and
+  $\operatorname{logit}(35/40) = 1.946$ for controls, and $\operatorname{logit}(10/40) = -1.099$ and
+  $\operatorname{logit}(25/40) = 0.511$ for treated patients. The effects are $1.099$ at level 1 and $1.435$ at level 2.
+  No single slope matches both. The maximum-likelihood fit is a compromise, $w = 1.225$ with thresholds
+  $(0.041, 1.793)$, and its deviance is $0.333$.
+- **Adjacent category.** The adjacent log-ratios are $\log(15/20) = -0.288$ and $\log(5/15) = -1.099$ for controls,
+  and $\log(15/10) = 0.405$ and $\log(15/15) = 0$ for treated patients. The effects are $\log 2 = 0.693$ and
+  $\log 3 = 1.099$. The fit is $w = 0.873$ with intercepts $(0.368, 0.957)$, and its deviance is $0.174$.
+
+The adjacent-category fit has a check that can be done by hand. Its score equation for $w$ sets the fitted mean class
+of the treated group equal to the observed one, $(10 + 2 \times 15 + 3 \times 15)/40 = 2.125$. The fitted
+probabilities $(0.239, 0.396, 0.364)$ give $0.239 + 2 \times 0.396 + 3 \times 0.364 = 2.125$.
+
+Each model has 3 parameters and the saturated model has 4, so each deviance has 1 degree of freedom. The p-values are
+1.00 for the continuation ratio, 0.56 for the cumulative logit and 0.68 for the adjacent-category model. Eighty
+patients cannot tell the three families apart. Multiplying every count by 10 keeps every proportion and every effect,
+and multiplies each deviance by 10: the cumulative logit's becomes $3.33$ ($p = 0.068$) and the adjacent-category
+model's $1.74$ ($p = 0.19$).
+
+### Reversing the order
+
+Fit the continuation ratio to the same table with the classes in reverse order, so that level 1 asks "full response,
+or less?" and level 2 asks "partial response, or none?" among the rest. The fit has $w = -1.047$ and deviance $0.904$,
+against $0$ for the forward direction. The cumulative logit fitted to the reversed table has the same log-likelihood
+as before and slope $-1.225$: only the sign changes.
+
+### Complementary log–log: two models, one fit
+
+With the complementary log–log link, the continuation-ratio fit to the table has $w = 0.785$, intercepts
+$(-0.400, 0.375)$ and log-likelihood $-82.318$. The cumulative fit with the same link has the same $w$ and the same
+log-likelihood, with thresholds $(-0.400, 0.754)$. The second threshold is
+$\log(e^{-0.400} + e^{0.375}) = \log 2.125 = 0.754$, as the equivalence above requires.
+
+<FamilyEffects />
 
 ## Comparing the families on shared data
 
@@ -142,6 +266,18 @@ All three single-score families produce parallel boundaries in the input plane, 
 depend on $\xvec$ only through $\eta$. On the linear and sine datasets their held-out errors are within
 a few hundredths of each other. The choice between them rests more on which comparison has a meaning for the problem
 than on fit.
+
+## In practice
+
+- **Fitting.** Both families are <Gloss name="glm">generalised linear models</Gloss> with concave log-likelihoods,
+  fitted by <NoteLink to="newtons-method">Newton's method</NoteLink> or <Gloss name="irls">iteratively reweighted least
+  squares</Gloss>. A continuation-ratio fit is a logistic regression on the stacked data, so any logistic regression
+  code fits it. R's VGAM package provides both families (`cratio`, `sratio`, `acat`), and brms provides them as Bayesian
+  families of the same names.
+- **Choosing the family.** Use the continuation ratio when the classes are stages reached in order (disease stages,
+  education levels, rounds of a selection process), and state its direction. Use the adjacent-category model when the
+  comparisons of neighbouring classes carry the meaning, as in rating scales. On a small table the deviance rarely
+  separates the families, as the worked example shows.
 
 ## Assumptions
 
@@ -159,3 +295,6 @@ than on fit.
   and adjacent-category intercepts need not be ordered, and comparing them with cumulative cut points is meaningless.
 - **Direction of the continuation ratio.** State whether the model stops upwards or downwards; the two give different
   fits and different interpretations of $\wvec$.
+- **Few examples at late levels.** Level $k$ of a continuation-ratio fit uses only the examples with $y \ge k$. The
+  last levels can rest on few examples and have large standard errors: in the worked example level 2 uses 50 of the 80
+  patients and its log odds ratio has variance $0.400$ against $0.233$ at level 1.

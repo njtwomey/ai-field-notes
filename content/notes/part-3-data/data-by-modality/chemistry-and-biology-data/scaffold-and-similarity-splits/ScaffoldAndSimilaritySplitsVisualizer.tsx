@@ -1,37 +1,33 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+
+type Mode = 'split_generalization' | 'cluster_distribution' | 'distance_separation'
+
+const MODES: { value: Mode; label: string }[] = [
+  {
+    value: 'split_generalization',
+    label: 'Generalization Gap: Random vs Bemis-Murcko Scaffold vs Butina (Wu 2018)',
+  },
+  {
+    value: 'cluster_distribution',
+    label: 'Scaffold Heavy Tail: Cluster Size Distribution & Greedy Allocation (Bemis 1996)',
+  },
+  {
+    value: 'distance_separation',
+    label: 'Chemical Distance: Max Train-Test Tanimoto Similarity Distribution',
+  },
+]
 
 export function ScaffoldAndSimilaritySplitsVisualizer() {
-  const state = useFigureState({
-    mode: choice<'split_generalization' | 'cluster_distribution' | 'distance_separation'>(
-      [
-        {
-          value: 'split_generalization',
-          label: 'Generalization Gap: Random vs Bemis-Murcko Scaffold vs Butina (Wu 2018)',
-        },
-        {
-          value: 'cluster_distribution',
-          label: 'Scaffold Heavy Tail: Cluster Size Distribution & Greedy Allocation (Bemis 1996)',
-        },
-        {
-          value: 'distance_separation',
-          label: 'Chemical Distance: Max Train-Test Tanimoto Similarity Distribution',
-        },
-      ],
-      'split_generalization',
-      { label: 'split evaluation' },
-    ),
-    param1: slider(20, 80, 50, {
-      step: 10,
-      label: 'similarity cutoff threshold tau (%) / super-scaffold proportion (%)',
-    }),
-    param2: slider(1, 5, 3, {
-      step: 1,
-      label: 'library scaffold diversity index / test holdout budget (%)',
-    }),
+  const { values, set } = useParams({
+    mode: 'split_generalization' as Mode,
+    param1: 50,
+    param2: 3,
   })
 
-  const { mode, param1, param2 } = state
+  const { mode, param1, param2 } = values
 
   const results = useMemo(() => {
     if (mode === 'split_generalization') {
@@ -130,53 +126,86 @@ export function ScaffoldAndSimilaritySplitsVisualizer() {
     }
   }, [mode, param1, param2])
 
-  const axisX = useAxis({ label: results.axisXLabel, range: results.xRange })
-  const axisY = useAxis({ label: results.axisYLabel, range: results.yRange })
+  const t = useTokens()
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name:
+                mode === 'split_generalization'
+                  ? 'Random Train-Test Split (Inflated Test ROC-AUC %)'
+                  : mode === 'cluster_distribution'
+                    ? 'Cluster Size (Count of Molecules)'
+                    : 'Random Split Nearest-Neighbor Cumulative CDF (%)',
+              x: results.x,
+              y: results.y1,
+              colour: t.tab0,
+              width: 2.5,
+            },
+            {
+              name:
+                mode === 'split_generalization'
+                  ? 'Bemis-Murcko Scaffold Split (Honest Generalization %)'
+                  : mode === 'cluster_distribution'
+                    ? 'Cumulative Library Fraction (%)'
+                    : 'Scaffold Split Nearest-Neighbor Cumulative CDF (%)',
+              x: results.x,
+              y: results.y2,
+              colour: t.tab1,
+              width: 2.0,
+              dash: 'dashed',
+            },
+          ]),
+          points([{ name: 'Evaluated Regimes', x: results.x, y: results.y1, colour: t.tab0, size: 7 }]),
+        ],
+        {
+          figure: fig,
+          title: 'Evaluation Fidelity and Chemical Cluster Partitioning Dynamics',
+          x: { label: results.axisXLabel, limits: results.xRange },
+          y: { label: results.axisYLabel, limits: results.yRange },
+        },
+      ),
+    [results, mode, t],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Scaffold and Similarity Splits: Performance Leakage, Power-Law Scaffolds, and Chemical Distances"
-      state={state}
-      hoverReadout={false}
-      readouts={
+      controls={
         <>
-          <Readout label="Split Criterion" value={results.stat1} />
-          <Readout label="Random Baseline" value={results.stat2} />
-          <Readout label="Rigorous Split Metric" value={results.stat3} />
-          <Readout label="Generalization Insight" value={results.insight} />
+          <Select label="split evaluation" value={mode} options={MODES} onChange={(v) => set({ mode: v })} />
+          <NumberField
+            label="similarity cutoff threshold tau (%) / super-scaffold proportion (%)"
+            value={param1}
+            onChange={(v) => set({ param1: v })}
+            min={20}
+            max={80}
+            step={10}
+            integer
+          />
+          <NumberField
+            label="library scaffold diversity index / test holdout budget (%)"
+            value={param2}
+            onChange={(v) => set({ param2: v })}
+            min={1}
+            max={5}
+            step={1}
+            integer
+          />
         </>
       }
+      readouts={[
+        { label: 'Split Criterion', value: results.stat1 },
+        { label: 'Random Baseline', value: results.stat2 },
+        { label: 'Rigorous Split Metric', value: results.stat3 },
+        { label: 'Generalization Insight', value: results.insight },
+      ]}
     >
-      <Plot x={axisX} y={axisY} title="Evaluation Fidelity and Chemical Cluster Partitioning Dynamics">
-        <Curve
-          name={
-            mode === 'split_generalization'
-              ? 'Random Train-Test Split (Inflated Test ROC-AUC %)'
-              : mode === 'cluster_distribution'
-                ? 'Cluster Size (Count of Molecules)'
-                : 'Random Split Nearest-Neighbor Cumulative CDF (%)'
-          }
-          x={results.x}
-          y={results.y1}
-          slot={0}
-          width={2.5}
-        />
-        <Curve
-          name={
-            mode === 'split_generalization'
-              ? 'Bemis-Murcko Scaffold Split (Honest Generalization %)'
-              : mode === 'cluster_distribution'
-                ? 'Cumulative Library Fraction (%)'
-                : 'Scaffold Split Nearest-Neighbor Cumulative CDF (%)'
-          }
-          x={results.x}
-          y={results.y2}
-          slot={1}
-          dashed
-          width={2.0}
-        />
-        <Points name="Evaluated Regimes" x={results.x} y={results.y1} slot={0} size={7} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

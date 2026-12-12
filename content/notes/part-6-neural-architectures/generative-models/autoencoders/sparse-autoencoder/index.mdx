@@ -1,28 +1,238 @@
 ---
 title: 'Sparse autoencoder'
 kind: technique
-summary: 'A sparse autoencoder penalises its code to be sparse, by an L1 term, a KL penalty on mean activations or by keeping only the top $k$ units, so an overcomplete code learns a dictionary of parts. It joins autoencoders to sparse coding and to interpretability.'
-tags: [autoencoders, generative-models, representation-learning]
+summary: 'A sparse autoencoder adds a sparsity penalty or constraint to its code (an L1 term, a KL penalty on mean activations, or keeping the $k$ largest units), so that an overcomplete code rebuilds each input from a few learned dictionary directions.'
+tags: [autoencoders, generative-models, representation-learning, sparsity, worked-example]
 aliases: ['k-sparse autoencoder', 'overcomplete sparse autoencoder']
 requires: [regularised-autoencoders, lasso]
-related: [dictionary-learning, sparse-autoencoders-for-interpretability, sparse-approximation]
-references: []
-status: stub
-updated: 2026-10-17
+related: [dictionary-learning, sparse-autoencoders-for-interpretability, sparse-approximation, autoencoder, matching-pursuit, sparsity-inducing-penalties]
+references: [olshausen1996, ng2011, lee2008sparse, makhzani2013, gao2024sae, bricken2023, bengio2013]
+status: draft
+updated: 2026-12-05
 ---
 
+import { SparseCodes } from './SparseCodes'
+
 <Definition>
-To be written.
+A **sparse autoencoder** (<Gloss name="sae" />) is an <NoteLink to="autoencoder">autoencoder</NoteLink> whose objective
+penalises or constrains the number of code units active on each input. With a code $\hvec(\xvec) \in \reals^k$ at least
+as wide as the input $\xvec \in \reals^d$, each decoder column $\wvec_j \in \reals^d$ becomes a dictionary direction,
+and the reconstruction $\hat{\xvec} = \bvec + \sum_j h_j(\xvec)\,\wvec_j$ uses only a few of them. Three forms are
+common: a <NoteLink to="kullback-leibler-divergence">Kullback-Leibler (KL)</NoteLink> penalty on each unit's mean
+activation <Cite id="ng2011" />, an L1 penalty on the activations, and the **k-sparse** autoencoder, which keeps only
+the $k$ largest units of each code <Cite id="makhzani2013" />.
 </Definition>
 
 ## Problem
 
+A plain autoencoder controls capacity through the code width $k$. A code narrower than the input compresses, and every
+unit takes part in every reconstruction. A code at least as wide as the input can copy the input and learns nothing.
+Many kinds of data are better described differently: each item combines a few parts drawn from a large repertoire. A
+natural image patch contains one or two edges out of many possible orientations and positions. A sentence mentions a few
+topics out of thousands.
+
+Sparse coding states this as a model. Each input is approximately a sparse combination of the columns of a dictionary
+$\Wmat \in \reals^{d \times k}$, with $k$ possibly larger than $d$:
+
+$$
+\xvec \approx \Wmat\hvec, \qquad \text{few } h_j \ne 0.
+$$
+
+Olshausen and Field fitted such a dictionary to natural image patches and obtained localised, oriented, band-pass
+filters resembling the receptive fields of simple
+cells in the visual cortex <Cite id="olshausen1996" />. Their method finds each code by an inner optimisation, which
+costs many iterations per input. A sparse autoencoder keeps the autoencoder's encoder and decoder and changes only the
+capacity control: from width to activity. The encoder then computes an approximate sparse code in one forward pass, and
+the decoder holds the dictionary. Undercomplete, denoising and contractive autoencoders are its siblings in the
+<NoteLink to="regularised-autoencoders">regularised autoencoder</NoteLink> family.
+
 ## Mechanism
+
+### Architecture
+
+The common modern form subtracts a decoder bias $\bvec_{\text{dec}} \in \reals^d$ before encoding and adds it back after
+decoding:
+
+$$
+\begin{aligned}
+\hvec(\xvec) &= \mathrm{ReLU}\paren{\Wmat_{\text{enc}}(\xvec - \bvec_{\text{dec}}) + \bvec_{\text{enc}}}, \\
+\hat{\xvec} &= \Wmat_{\text{dec}}\,\hvec(\xvec) + \bvec_{\text{dec}},
+\end{aligned}
+$$
+
+with $\Wmat_{\text{enc}} \in \reals^{k \times d}$, $\bvec_{\text{enc}} \in \reals^k$ and
+$\Wmat_{\text{dec}} \in \reals^{d \times k}$, whose columns $\wvec_j$ are the dictionary. The <Gloss name="relu" />
+makes every code value non-negative, so a unit is either silent or contributes a positive multiple of its direction. A
+negative encoder bias $b_{\text{enc},j}$ acts as a threshold: unit $j$ fires only when the projection of the input on
+its encoder row exceeds $-b_{\text{enc},j}$.
+
+### Three ways to make the code sparse
+
+**KL penalty on mean activations.** The original recipe uses sigmoid units, $h_j \in (0, 1)$, and their mean
+$\hat{\rho}_j = \frac1n \sum_i h_j(\xvec_i)$ over the $n$ training inputs. A target activation $\rho$, such as $0.05$,
+is fixed, and the penalty keeps every $\hat{\rho}_j$ near it <Cite id="ng2011" /> <Cite id="lee2008sparse" />:
+
+$$
+\begin{aligned}
+L_{\text{KL}} &= \frac1n \sum_{i=1}^n \norm{\xvec_i - \hat{\xvec}_i}^2 +
+\beta \sum_{j=1}^k \KL(\rho \,\|\, \hat{\rho}_j), \\
+\KL(\rho \,\|\, \hat{\rho}) &= \rho \log\frac{\rho}{\hat{\rho}} + (1 - \rho)\log\frac{1 - \rho}{1 - \hat{\rho}}.
+\end{aligned}
+$$
+
+The penalty is the KL divergence between two <NoteLink to="bernoulli-distribution">Bernoulli distributions</NoteLink>
+with means $\rho$ and $\hat{\rho}_j$. It is zero at $\hat{\rho}_j = \rho$ and grows steeply as $\hat{\rho}_j$
+approaches 1. The weight $\beta > 0$ sets its strength. The penalty constrains how often each unit fires over the data
+set, called lifetime sparsity, and not how many units fire on one input.
+
+**L1 penalty on activations.** With ReLU units the penalty is the sum of the code values,
+
+$$
+L_{\text{L1}} = \frac1n \sum_{i=1}^n \paren{\norm{\xvec_i - \hat{\xvec}_i}^2 +
+\lambda \sum_{j=1}^k h_j(\xvec_i)\,\norm{\wvec_j}}.
+$$
+
+The factor $\norm{\wvec_j}$, or equivalently fixing every $\norm{\wvec_j} = 1$, closes a loophole. Without it the model
+halves every $h_j$ and doubles every $\wvec_j$, which leaves the reconstruction unchanged and halves the penalty,
+without limit <Cite id="bricken2023" />.
+
+**Top-$k$.** The k-sparse autoencoder keeps the $k$ largest pre-activations of each code and sets the others to zero,
+$\hvec = \mathrm{ReLU}(\mathrm{TopK}_k(\uvec))$ with $\uvec$ the pre-activation vector <Cite id="makhzani2013" />. The
+loss is the reconstruction error alone. Every input uses at most $k$ units, a constraint on population sparsity that
+needs no weight to tune. Gao et al. adopted this form to train autoencoders with millions of units on
+<Gloss name="language-model">language-model</Gloss> activations <Cite id="gao2024sae" />.
+
+### Why a ReLU encoder computes a sparse code
+
+For a fixed decoder, the best sparse code of an input under the L1 objective solves a non-negative
+<NoteLink to="lasso">lasso</NoteLink> problem. Write $\rvec = \xvec - \bvec_{\text{dec}}$ for the centred input. The
+code is
+
+$$
+\hvec^\star(\xvec) = \arg\min_{\hvec \ge \zeros} \; \norm{\rvec - \Wmat_{\text{dec}}\hvec}^2 + \lambda \sum_{j=1}^k h_j.
+$$
+
+The problem has a closed form when the dictionary columns are orthonormal,
+$\Wmat_{\text{dec}}\transpose \Wmat_{\text{dec}} = \Imat$. Expanding the square,
+
+$$
+\norm{\rvec - \Wmat_{\text{dec}}\hvec}^2 + \lambda \sum_j h_j =
+\norm{\rvec}^2 + \sum_{j=1}^k \paren{h_j^2 - 2 h_j u_j + \lambda h_j},
+$$
+
+with $u_j = \wvec_j\transpose \rvec$ the projection of the centred input on direction $j$, because
+$\hvec\transpose \Wmat_{\text{dec}}\transpose \Wmat_{\text{dec}} \hvec = \norm{\hvec}^2$. The sum separates over
+units. Each term $h_j^2 - (2u_j - \lambda) h_j$ is a parabola in $h_j$ with its minimum at $h_j = u_j - \lambda/2$. The
+constraint $h_j \ge 0$ clips that minimum at zero, so
+
+$$
+h_j^\star = \max\paren{0,\; \wvec_j\transpose \rvec - \tfrac{\lambda}{2}}.
+$$
+
+This is exactly a ReLU unit with encoder row $\wvec_j\transpose$ and bias $-\lambda/2$. The encoder of a sparse
+autoencoder is therefore the exact sparse coder for an orthonormal dictionary and an approximation for any other. Two
+facts follow. Every active code value is shrunk by $\lambda/2$ below the projection, so the reconstruction undershoots
+the input; this bias is called shrinkage. An overcomplete dictionary ($k > d$) cannot be orthonormal, so its directions
+overlap, and a single ReLU pass lets each unit respond to the other units' directions. The trained encoder compensates
+with its biases and with encoder rows that differ from the decoder columns, but it remains a one-step approximation of
+the iterative solvers of <NoteLink to="sparse-approximation">sparse approximation</NoteLink>. Top-$k$ replaces the
+threshold by a selection of the $k$ largest projections, the first step of <NoteLink to="matching-pursuit">matching
+pursuit</NoteLink>, and applies no shrinkage to the units it keeps.
+
+<SparseCodes />
+
+The figure trains the L1 and top-$k$ forms on 2-dimensional points drawn along four directions, with eight code units.
+The code is overcomplete by a factor of four, yet the penalty makes the decoder directions line up with the data.
 
 ## Worked example
 
+Take four unit directions in the plane at angles $20^\circ$, $80^\circ$, $150^\circ$ and $250^\circ$:
+
+$$
+\begin{aligned}
+\wvec_1 &= (0.940, 0.342), & \wvec_2 &= (0.174, 0.985), \\
+\wvec_3 &= (-0.866, 0.500), & \wvec_4 &= (-0.342, -0.940).
+\end{aligned}
+$$
+
+Four directions in two dimensions overlap. Their inner products are $\wvec_1\transpose\wvec_2 = 0.500$,
+$\wvec_1\transpose\wvec_3 = \wvec_1\transpose\wvec_4 = -0.643$, $\wvec_2\transpose\wvec_3 = 0.342$,
+$\wvec_2\transpose\wvec_4 = -0.985$ and $\wvec_3\transpose\wvec_4 = -0.174$. The input uses the first two directions,
+
+$$
+\xvec = 1.2\,\wvec_1 + 0.8\,\wvec_2 = (1.267, 1.198).
+$$
+
+Use the decoder $\Wmat_{\text{dec}} = (\wvec_1, \ldots, \wvec_4)$, the encoder rows $\wvec_j\transpose$ and
+$\bvec_{\text{dec}} = \zeros$.
+
+1. **Pre-activations.** Unit $j$ computes
+   $u_j = \wvec_j\transpose\xvec = 1.2\,\wvec_j\transpose\wvec_1 + 0.8\,\wvec_j\transpose\wvec_2$. This gives
+   $\uvec = (1.600, 1.400, -0.498, -1.559)$.
+2. **No threshold.** The ReLU code is $\hvec = (1.6, 1.4, 0, 0)$. Two of the four units are active, and they are the
+   right two. Both values are too large: unit 1 adds $0.8 \times 0.5 = 0.4$ from the overlap with $\wvec_2$, and unit 2
+   adds $1.2 \times 0.5 = 0.6$. The reconstruction error is
+   $\norm{0.4\,\wvec_1 + 0.6\,\wvec_2}^2 = 0.16 + 0.36 + 2 \times 0.4 \times 0.6 \times 0.5 = 0.76$.
+3. **Threshold 0.5.** An encoder bias of $-0.5$ on every unit gives $\hvec = (1.1, 0.9, 0, 0)$, with error
+   $\norm{-0.1\,\wvec_1 + 0.1\,\wvec_2}^2 = 0.01$. The threshold has absorbed most of the interference.
+4. **The same threshold on another input.** For $\xvec' = 1.2\,\wvec_1$ alone, the pre-activations are
+   $(1.200, 0.600, -0.771, -0.771)$ and the code is $(0.7, 0.1, 0, 0)$. Unit 2 now fires spuriously, and unit 1
+   undershoots by $0.5$. One threshold per unit cannot cancel interference that depends on which other units are active.
+   This is the price of computing the code in one pass.
+5. **Top-$k$ with $k = 1$.** Keeping the largest pre-activation of $\xvec$ gives $\hvec = (1.6, 0, 0, 0)$ and error
+   $\norm{-0.4\,\wvec_1 + 0.8\,\wvec_2}^2 = 0.16 + 0.64 - 2 \times 0.4 \times 0.8 \times 0.5 = 0.48$. One active unit
+   cannot represent an input built from two directions.
+6. **KL penalty.** Suppose unit 1 fires on a quarter of the training inputs, $\hat{\rho}_1 = 0.25$, against a target
+   $\rho = 0.05$. Its penalty is $0.05 \log(0.05/0.25) + 0.95 \log(0.95/0.75) = -0.080 + 0.225 = 0.144$ nats, multiplied
+   by $\beta$.
+
 ## Cost
+
+A sparse autoencoder costs the same as a plain autoencoder of the same width: a forward and backward pass of $O(kd)$
+operations per input for one encoder and one decoder layer. The L1 and KL
+penalties add $O(k)$. Top-$k$ adds a selection of the $k$ largest of $k$ values per input, which takes $O(k)$ time with
+a selection algorithm and $O(k \log k)$ with a sort. Encoding a new input costs one pass, against tens to hundreds of
+iterations of $O(kd)$ each for an iterative sparse coder.
+
+The width is the main cost. The code is overcomplete, so a dictionary with an expansion factor $k/d$ of 8 to 64
+multiplies the parameter count and the compute of a plain autoencoder by that factor.
 
 ## Trade-offs
 
+- **Penalty or constraint.** The KL penalty controls how often each unit fires over the data. The L1 penalty pushes
+  every code value towards zero and trades sparsity against reconstruction through one weight $\lambda$, at the cost of
+  shrinkage. Top-$k$ fixes the number of active units per input exactly and removes shrinkage, but every input uses the
+  same number of units whether it is simple or complex.
+- **Width.** A wider dictionary can hold more specific directions. It also splits a direction across several units, as
+  the figure shows with two units sharing one planted direction, and leaves more units dead.
+- **Amortisation.** A one-pass encoder is fast, but its codes are worse than those of an iterative sparse coder for the
+  same dictionary, as step 4 of the worked example shows. <NoteLink to="dictionary-learning">Dictionary
+  learning</NoteLink> with an iterative coder gives better codes at a higher price per input.
+- **Against PCA.** <NoteLink to="principal-component-analysis">Principal component analysis</NoteLink> gives at most $d$
+  orthogonal directions ordered by variance, and every component is active on almost every input. A sparse autoencoder
+  gives more directions than dimensions, not orthogonal, each used by few inputs. The sparse directions match the data
+  when the data are a union of a few low-dimensional pieces, such as the rays in the figure.
+
+## Practice
+
+Between 2006 and 2012 sparse autoencoders were used to pretrain deep networks layer by layer and to learn features from
+unlabelled images <Cite id="bengio2013" />. Supervised training with ReLU networks made that use rare. Since 2023 the
+main use is the reading of large models: an overcomplete sparse autoencoder trained on a model's activations finds
+directions that often correspond to single interpretable features.
+<NoteLink to="sparse-autoencoders-for-interpretability">Sparse autoencoders for interpretability</NoteLink> covers that
+practice, where top-$k$ and thresholded variants have replaced the L1 penalty.
+
 ## Pitfalls
+
+- **Dead units.** A unit whose pre-activation is negative for every input gets no gradient and never recovers. Strong
+  penalties, small $k$ and wide codes produce more of them. Common remedies re-initialise dead units on badly
+  reconstructed inputs.
+- **Shrinkage.** Under the L1 penalty every active code value is biased low by about $\lambda/2$, so a sparse code that
+  looks right still reconstructs the input too small.
+- **The decoder-norm loophole.** An L1 penalty on the code without normalised decoder columns is minimised by shrinking
+  the code and growing the decoder. The penalty then stops producing sparsity.
+- **Mean activation is not per-input sparsity.** A KL penalty on $\hat{\rho}_j$ is satisfied by a unit that fires weakly
+  on every input as well as by one that fires strongly on a few. With sigmoid units the code values of silent units are
+  small but never exactly zero.
+- **Not a generative model.** A sparse autoencoder has no prior over codes, so it cannot draw new samples. A
+  <NoteLink to="variational-autoencoder">variational autoencoder</NoteLink> adds the prior.

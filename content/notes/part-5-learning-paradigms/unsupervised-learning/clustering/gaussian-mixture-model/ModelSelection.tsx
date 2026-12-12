@@ -1,20 +1,26 @@
-import { useEffect, useMemo, useReducer, useState } from 'react'
+import { useCallback, useEffect, useMemo, useReducer, useState } from 'react'
+import { cartesian, lines, points as pointLayer, type Curve, type Layer, type PointSet } from 'omai-render/charts'
+import { extentOf, niceRange, padRange, type Figure, type Range } from 'omai-render/figure'
 import {
-  Figure,
-  Handle,
-  int,
-  Plot,
-  Readout,
-  seriesLayers,
-  type SeriesSpec,
-  setting,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
-import { covarianceEllipse } from 'aifn-compute/numerics/geometry'
-import { toRows } from 'aifn-compute/foundation/tensor'
+  DraggableLine,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  Toggle,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import type { Tokens } from 'omai-render/theme'
+import { covarianceEllipse } from 'omai-engine/numerics/geometry'
+import { toArray } from 'omai-engine/tensor'
 import { blobData } from './data'
 import { bestFits, fitNext, labelsOf, pending, restartsDone, type KFit } from './selection'
+
+/** Palette slot k of the site's categorical palette. */
+const slotColour = (t: Tokens, k: number): string =>
+  [t.tab0, t.tab1, t.tab2, t.tab3, t.tab4, t.tab5, t.tab6, t.tab7][k % 8] ?? t.fg
+
+const K_MAX = 8
 
 /** k means and k diagonal variances in 2-D, plus k − 1 free weights. */
 const parameters = (k: number) => 4 * k + (k - 1)
@@ -63,15 +69,11 @@ function useProgressiveFits(n: number, restarts: number): Shown | null {
  * current n and restart budget only; the penalties are added here.
  */
 export function ModelSelection() {
-  const state = useFigureState({
-    k: int(3, { min: 1, max: 8, step: 1, label: 'k shown' }),
-    n: int(400, { min: 30, max: 400, step: 10, label: 'points n' }),
-    restarts: int(3, { min: 1, max: 5, step: 1, label: 'restarts per k' }),
-    zoom: setting(true, 'zoom on k ≥ 3'),
-  })
-  const shown = useProgressiveFits(state.n, state.restarts)
-  // The n the curves were fitted on, which lags behind the slider until the first restart at a new n is done.
-  const n = shown?.n ?? state.n
+  const t = useTokens()
+  const { values, set } = useParams({ k: 3, n: 400, restarts: 3, zoom: true as boolean })
+  const shown = useProgressiveFits(values.n, values.restarts)
+  // The n the curves were fitted on, which lags behind the field until the first restart at a new n is done.
+  const n = shown?.n ?? values.n
 
   const result = useMemo(() => {
     if (!shown) return null
@@ -82,100 +84,178 @@ export function ModelSelection() {
     return { ks, deviance, aic, bic, fits: shown.fits }
   }, [shown])
 
-  const series = useMemo((): SeriesSpec[] => {
-    if (!result) return []
-    // A marker at each criterion's minimum, sharing the line's name so the legend toggles both.
-    const minimum = (name: string, ys: number[], slot: number): SeriesSpec => ({
-      name,
-      type: 'scatter',
-      x: [result.ks[argmin(ys)]],
-      y: [Math.min(...ys)],
-      slot,
-    })
-    return [
-      { name: '−2 log L', type: 'line', x: result.ks, y: result.deviance, slot: 0, dashed: true },
-      { name: 'AIC', type: 'line', x: result.ks, y: result.aic, slot: 1 },
-      { name: 'BIC', type: 'line', x: result.ks, y: result.bic, slot: 2 },
-      minimum('AIC', result.aic, 1),
-      minimum('BIC', result.bic, 2),
-    ]
-  }, [result])
-
   // Zoomed: fit the y-axis to k ≥ 3, where the criteria differ. k = 1 and 2 run off the top.
-  const yRange = useMemo((): [number, number] | undefined => {
-    if (!result || !state.zoom) return undefined
+  const yRange = useMemo((): Range | undefined => {
+    if (!result || !values.zoom) return undefined
     const tail = [...result.deviance, ...result.aic, ...result.bic].filter((_, i) => i % result.ks.length >= 2)
     const lo = Math.min(...tail)
     const hi = Math.max(...tail)
     const pad = (hi - lo) * 0.15
     // Round to multiples of 50 so the axis ends on tidy tick labels.
     return [Math.floor((lo - pad) / 50) * 50, Math.ceil((hi + pad) / 50) * 50]
-  }, [result, state.zoom])
+  }, [result, values.zoom])
+
+  const buildCriteria = useCallback(
+    (fig: Figure) => {
+      const layers: Layer[] = []
+      if (result) {
+        layers.push(
+          lines([
+            { name: '−2 log L', x: result.ks, y: result.deviance, colour: t.tab0, width: 2, dash: 'dashed' },
+            { name: 'AIC', x: result.ks, y: result.aic, colour: t.tab1, width: 2 },
+            { name: 'BIC', x: result.ks, y: result.bic, colour: t.tab2, width: 2 },
+          ]),
+        )
+        // A marker at each criterion's minimum, sharing the line's name so the legend toggles both.
+        const minimum = (name: string, ys: number[], colour: string): PointSet => ({
+          name,
+          x: [result.ks[argmin(ys)]],
+          y: [Math.min(...ys)],
+          colour,
+          size: 10,
+        })
+        layers.push(pointLayer([minimum('AIC', result.aic, t.tab1), minimum('BIC', result.bic, t.tab2)]))
+      }
+      return cartesian(layers, {
+        figure: fig,
+        x: { label: 'k', limits: [1, K_MAX], ticks: { interval: 1 } },
+        y: { label: 'criterion (lower is better)', ...(yRange ? { limits: yRange } : {}) },
+      })
+    },
+    [result, yRange, t],
+  )
+
+  // Axis limits over all 400 points, so the view holds as n changes.
+  const limits = useMemo(() => {
+    const all = blobData()
+    const fit = (v: number[]): Range => niceRange(padRange(extentOf(v) ?? [-1, 1], 0.04))
+    return { x: fit(all.x), y: fit(all.y) }
+  }, [])
 
   // The best fit at the chosen k on the same first n points: colour by most likely component, 1σ and 2σ ellipses.
-  const scatter = useMemo((): SeriesSpec[] => {
-    const xs = blobData().x.slice(0, n)
-    const ys = blobData().y.slice(0, n)
-    if (!result) return [{ name: 'points', type: 'scatter', x: xs, y: ys }]
-    const fit = result.fits[state.k - 1]
-    const names = fit.means.map((_, j) => `component ${j + 1}`)
-    return [
-      { name: 'points', type: 'scatter', x: xs, y: ys, group: labelsOf(fit, n), groupNames: names },
-      ...fit.means.flatMap((mean, j) =>
-        [1, 2].map((radius): SeriesSpec => {
-          const outline = toRows(covarianceEllipse(mean, fit.covariances[j], { k: radius, points: 64 }).points)
+  const buildScatter = useCallback(
+    (fig: Figure) => {
+      const xs = blobData().x.slice(0, n)
+      const ys = blobData().y.slice(0, n)
+      const axes = { figure: fig, x: { label: 'x₁', limits: limits.x }, y: { label: 'x₂', limits: limits.y } }
+      if (!result) return cartesian([pointLayer([{ name: 'points', x: xs, y: ys, colour: t.tab0, size: 6 }])], axes)
+      const fit: KFit = result.fits[values.k - 1]
+      const labels = labelsOf(fit, n)
+      const names = fit.means.map((_, j) => `component ${j + 1}`)
+      const sets: PointSet[] = names.flatMap((name, j) => {
+        const idx = xs.flatMap((_, i) => (labels[i] === j ? [i] : []))
+        return idx.length > 0
+          ? [{ name, x: idx.map((i) => xs[i]), y: idx.map((i) => ys[i]), colour: slotColour(t, j), size: 6 }]
+          : []
+      })
+      const rings: Curve[] = fit.means.flatMap((mean, j) =>
+        [1, 2].map((radius): Curve => {
+          const ring = toArray(
+            covarianceEllipse(mean, fit.covariances[j], { nStd: radius, points: 64 }).points,
+          ) as number[][]
+          // Close the outline, as before (the first point repeated at the end).
+          const outline = [...ring, ring[0]]
           return {
             name: names[j],
-            type: 'line',
             x: outline.map((p) => p[0]),
             y: outline.map((p) => p[1]),
-            slot: j,
-            dashed: radius === 2,
+            colour: slotColour(t, j),
+            width: 2,
+            ...(radius === 2 ? { dash: 'dashed' as const } : {}),
           }
         }),
-      ),
-      {
-        name: 'means',
-        type: 'scatter',
-        x: fit.means.map((m) => m[0]),
-        y: fit.means.map((m) => m[1]),
-        emphasis: true,
-      },
-    ]
-  }, [result, n, state.k])
+      )
+      return cartesian(
+        [
+          ...(sets.length > 0 ? [pointLayer(sets)] : []),
+          lines(rings),
+          pointLayer([
+            {
+              name: 'means',
+              x: fit.means.map((m) => m[0]),
+              y: fit.means.map((m) => m[1]),
+              colour: t.fg,
+              symbol: 'diamond',
+              size: 16,
+            },
+          ]),
+        ],
+        axes,
+      )
+    },
+    [result, n, values.k, limits, t],
+  )
 
-  const xAxis = useAxis({ label: 'k', hold: 'union' })
-  const yAxis = useAxis({ label: 'criterion (lower is better)', range: yRange })
-  const xAxis2 = useAxis({ label: 'x₁', hold: 'union' })
-  const yAxis2 = useAxis({ label: 'x₂', hold: 'union' })
   const fitted = shown?.restarts ?? 0
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Choosing k: likelihood, AIC and BIC"
-      state={state}
       caption="Each k is fitted by EM from several k-means++ starts, keeping the best. The dashed line is −2 log L. It only falls, so on its own it always prefers more components; its bend at k = 3 is the elbow. AIC adds 2 per parameter and BIC adds log n per parameter, turning the elbow into a minimum. Lower is better. Change n: BIC's penalty grows with n, AIC's does not. Drag the line labelled k, or use its slider, to see the fitted mixture at that k on the right: beyond k = 3, extra components split real clusters or cover a few stray points. The fits are made a few at a time after the page loads, one restart of every k before the next, and the curves update as each restart finishes."
-      readouts={
+      controls={
         <>
-          <Readout label="AIC picks k" value={result ? result.ks[argmin(result.aic)] : '—'} />
-          <Readout label="BIC picks k" value={result ? result.ks[argmin(result.bic)] : '—'} />
-          <Readout label="true k" value={3} />
-          <Readout label="BIC penalty per parameter" value={Math.log(n).toFixed(2)} />
-          <Readout
-            label="restarts fitted"
-            value={shown && shown.n === state.n ? `${fitted} of ${state.restarts}` : 'fitting…'}
+          <NumberField
+            label="k shown"
+            value={values.k}
+            onChange={(v) => set({ k: v })}
+            min={1}
+            max={K_MAX}
+            step={1}
+            integer
           />
+          <NumberField
+            label="points n"
+            value={values.n}
+            onChange={(v) => set({ n: v })}
+            min={30}
+            max={400}
+            step={10}
+            integer
+          />
+          <NumberField
+            label="restarts per k"
+            value={values.restarts}
+            onChange={(v) => set({ restarts: v })}
+            min={1}
+            max={5}
+            step={1}
+            integer
+          />
+          <Toggle label="zoom on k ≥ 3" value={values.zoom} onChange={(v) => set({ zoom: v })} />
         </>
       }
+      readouts={[
+        { label: 'AIC picks k', value: result ? String(result.ks[argmin(result.aic)]) : '—' },
+        { label: 'BIC picks k', value: result ? String(result.ks[argmin(result.bic)]) : '—' },
+        { label: 'true k', value: '3' },
+        { label: 'BIC penalty per parameter', value: Math.log(n).toFixed(2) },
+        {
+          label: 'restarts fitted',
+          value: shown && shown.n === values.n ? `${fitted} of ${values.restarts}` : 'fitting…',
+        },
+      ]}
     >
       <div className="grid gap-4 md:grid-cols-2">
-        <Plot x={xAxis} y={yAxis} height={340}>
-          {seriesLayers(series)}
-          <Handle kind="x" at={state.k} label="k" onDrag={(x) => state.set('k', Math.round(x))} />
-        </Plot>
-        <Plot x={xAxis2} y={yAxis2} height={340}>
-          {seriesLayers(scatter)}
-        </Plot>
+        <ResponsiveChart
+          className="min-w-0"
+          aspect={720 / 340}
+          narrowAspect={350 / 340}
+          build={buildCriteria}
+          overlay={
+            <DraggableLine
+              axis="x"
+              value={values.k}
+              min={1}
+              max={K_MAX}
+              step={1}
+              label="k"
+              onChange={(v) => set({ k: Math.round(v) })}
+            />
+          }
+        />
+        <ResponsiveChart className="min-w-0" aspect={720 / 340} narrowAspect={350 / 340} build={buildScatter} />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

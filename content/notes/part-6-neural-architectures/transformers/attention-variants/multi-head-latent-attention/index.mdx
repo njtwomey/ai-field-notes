@@ -6,10 +6,12 @@ tags: [deep-learning, transformer, attention, inference, memory, language-models
 aliases: [MLA, latent attention, low-rank key-value compression, decoupled RoPE, decoupled rotary key, weight absorption]
 requires: [multi-head-attention, key-value-cache, rotary-position-embedding]
 related: [multi-query-and-grouped-query-attention, gpt-2-vs-deepseek-v3, singular-value-decomposition]
-references: [deepseek2024v2, deepseek2024, ainslie2023, su2021]
+references: [deepseek2024v2, deepseek2024, ainslie2023, su2021, nvidia2022h100]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-05
 ---
+
+import { LatentWidthSweep } from './LatentWidthSweep'
 
 <Definition>
 For the hidden state $\hvec_t \in \reals^{d}$ of token $t$, MLA computes a latent vector
@@ -90,7 +92,24 @@ Compared with DeepSeek 67B, DeepSeek-V2 reduced the KV cache by 93.3% and raised
 With absorption, each head's score against a cached token is a dot product of width $d_c + d_h^R = 576$ rather than
 $d_h + d_h^R = 192$. MLA spends more arithmetic per cached token to read far fewer bytes. Decoding is memory-bound (see
 <NoteLink to="multi-query-and-grouped-query-attention">multi-query and grouped-query attention</NoteLink>), so the trade
-favours MLA at long contexts. During training, when keys and values are formed for all tokens at once, the
+favours MLA at long contexts.
+
+**Arithmetic per byte.** For every cached token, each of the $n_h$ heads computes one score of width $d_c + d_h^R$
+against the cached latent and rotary key, and adds the $d_c$-wide latent, weighted, to its output sum. That is
+$2 n_h (2 d_c + d_h^R)$ <Gloss name="flop" plural />, counting a multiply-add as two, for $(d_c + d_h^R)\, b$ bytes read
+at $b$ bytes per number. The ratio is
+
+$$
+\frac{2 n_h (2 d_c + d_h^R)}{(d_c + d_h^R)\, b} \approx \frac{4 n_h}{b} \quad \text{for } d_h^R \ll d_c,
+$$
+
+almost independent of $d_c$: every head reuses every cached number. For DeepSeek-V2 in 16-bit precision the ratio is
+$2 \times 128 \times 1088 / (576 \times 2) = 242$ FLOPs per byte, against $2 n_h / (g b) = 16$ for GQA with 8 groups
+and 1 for multi-head attention. An NVIDIA H100 performs about 295 FLOPs per byte it reads (989 TFLOP/s against
+3.35 TB/s) <Cite id="nvidia2022h100" />, so the attention over an MLA cache comes close to being limited by arithmetic
+rather than by memory.
+
+<LatentWidthSweep /> During training, when keys and values are formed for all tokens at once, the
 up-projections can be applied explicitly instead.
 
 ## Trade-offs

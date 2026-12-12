@@ -1,7 +1,9 @@
 import { useMemo } from 'react'
-import { formatNumber, Readout, slider, useFigureState } from 'aifn-render'
+import { NumberField, useParams } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { lstsq } from 'omai-engine/numerics/linalg'
+import { toFlat } from 'omai-engine/tensor'
 import { ConstrainedExplorer, type ConstrainedProblem } from './ConstrainedExplorer'
-import { tField } from './t-field'
 
 type Vec3 = [number, number, number]
 
@@ -42,11 +44,13 @@ function decompose(x: Vec3, a: Vec3) {
   const gf: Vec3 = [0, 1, 2].map((i) => 2 * (x[i] - a[i])) as Vec3
   const g1: Vec3 = [1, 1, 1]
   const g2: Vec3 = [2 * x[0], 2 * x[1], 2 * x[2]]
-  const [p, q, r] = [dot3(g1, g1), dot3(g1, g2), dot3(g2, g2)]
-  const [b1, b2] = [dot3(g1, gf), dot3(g2, gf)]
-  const det = p * r - q * q
-  const l1 = (r * b1 - q * b2) / det
-  const l2 = (p * b2 - q * b1) / det
+  // Least squares for [∇g₁ ∇g₂] λ = ∇f by omai-engine's lstsq.
+  const [l1, l2] = toFlat(
+    lstsq(
+      [0, 1, 2].map((i) => [g1[i], g2[i]]),
+      gf,
+    ),
+  )
   const res = [0, 1, 2].map((i) => gf[i] - l1 * g1[i] - l2 * g2[i])
   return { gf, l1, l2, residual: Math.hypot(...res) }
 }
@@ -54,13 +58,10 @@ function decompose(x: Vec3, a: Vec3) {
 /** Rounds float noise such as 1e-17 to 0. */
 const fmt3 = (v: Vec3) => `(${v.map((x) => formatNumber(Math.abs(x) < 1e-9 ? 0 : x)).join(', ')})`
 
+const ENTRY = { min: -2, max: 2, step: 0.05 }
+
 export function CircleInSpace() {
-  const state = useFigureState({
-    t: tField([0, 360], 140, 0.5, 'angle θ (degrees)', (v) => `${formatNumber(v)}°`),
-    a1: slider(-2, 2, 2, { step: 0.05, label: 'a₁' }),
-    a2: slider(-2, 2, 1, { step: 0.05, label: 'a₂' }),
-    a3: slider(-2, 2, 0, { step: 0.05, label: 'a₃' }),
-  })
+  const { values: state, set } = useParams({ t: 140, a1: 2, a2: 1, a3: 0 })
   const a: Vec3 = [state.a1, state.a2, state.a3]
   const rel: Vec3 = [a[0] - CENTRE[0], a[1] - CENTRE[1], a[2] - CENTRE[2]]
   const alpha0 = dot3(rel, U)
@@ -73,7 +74,16 @@ export function CircleInSpace() {
   )
   return (
     <ConstrainedExplorer
-      state={state}
+      t={state.t}
+      onT={(t) => set({ t })}
+      tStep={0.5}
+      controls={
+        <>
+          <NumberField label="a₁" value={state.a1} onChange={(a1) => set({ a1 })} {...ENTRY} />
+          <NumberField label="a₂" value={state.a2} onChange={(a2) => set({ a2 })} {...ENTRY} />
+          <NumberField label="a₃" value={state.a3} onChange={(a3) => set({ a3 })} {...ENTRY} />
+        </>
+      }
       problem={p}
       title="Two constraints: the closest point to a on a circle in space"
       caption="The plane x₁ + x₂ + x₃ = 1 meets the unit sphere in a circle. Left: the plane seen face on, with contours of f(x) = ‖x − a‖² (grey), the circle, and the in-plane parts of ∇f (arrow) and of the sphere's normal (thin line); the plane's own normal points out of the page. Drag the point around the circle, and move a with the sliders. Right: f along the circle. The readouts fit ∇f by λ₁∇g₁ + λ₂∇g₂ in three dimensions; the residual vanishes only at the closest and farthest points."
@@ -87,15 +97,13 @@ export function CircleInSpace() {
       readout={({ point }) => {
         const x = lift(point[0], point[1])
         const d = decompose(x, a)
-        return (
-          <>
-            <Readout label="x" value={fmt3(x)} />
-            <Readout label="∇f = 2(x − a)" value={fmt3(d.gf)} />
-            <Readout label="λ₁ (plane)" value={formatNumber(d.l1)} />
-            <Readout label="λ₂ (sphere)" value={formatNumber(d.l2)} />
-            <Readout label="‖∇f − λ₁∇g₁ − λ₂∇g₂‖" value={formatNumber(d.residual)} />
-          </>
-        )
+        return [
+          { label: 'x', value: fmt3(x) },
+          { label: '∇f = 2(x − a)', value: fmt3(d.gf) },
+          { label: 'λ₁ (plane)', value: formatNumber(d.l1) },
+          { label: 'λ₂ (sphere)', value: formatNumber(d.l2) },
+          { label: '‖∇f − λ₁∇g₁ − λ₂∇g₂‖', value: formatNumber(d.residual) },
+        ]
       }}
     />
   )

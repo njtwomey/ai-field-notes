@@ -1,38 +1,26 @@
-import { useMemo } from 'react'
-import {
-  Curve,
-  Figure,
-  formatNumber,
-  int,
-  Plot,
-  Plots,
-  Points,
-  Raster,
-  Readout,
-  slider,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
-import { normals, stream } from 'aifn-compute/foundation/random'
+import { useCallback, useMemo } from 'react'
+import palette from '@design/palette.json'
+import { decayedLinearAttention } from 'omai-engine/nn'
+import { Generator } from 'omai-engine/random'
 import {
   add,
   arange,
   cumsum,
-  einsum,
   exp,
   expandDims,
   greaterEqual,
-  matmul,
   mul,
   neg,
+  reshape,
   sub,
-  type Tensor,
+  toArray,
   toFlat,
-  toRows,
-  transpose,
   where,
-} from 'aifn-compute/foundation/tensor'
-import { linearRecurrence } from 'aifn-compute/nn/sequence'
+} from 'omai-engine/tensor'
+import { cartesian, heatmap, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
 
 const DK = 4
 const DV = 2
@@ -43,68 +31,129 @@ const DV = 2
  * ((Q Kᵀ) ∘ D) V with D_nm = a_{m+1} ⋯ a_n, and the recurrence S_t = a_t S_{t−1} + k_t v_tᵀ, o_t = S_tᵀ q_t.
  */
 function forms(n: number, gamma: number, spread: number) {
-  const s = stream(3)
-  const q = normals(s, [n, DK], 0, 0.5)
-  const k = normals(s, [n, DK], 0, 0.5)
-  const v = normals(s, [n, DV])
-  const z = normals(s, [n])
+  const s = new Generator(3)
+  const q = s.normal([n, DK], 0, 0.5)
+  const k = s.normal([n, DK], 0, 0.5)
+  const v = s.normal([n, DV])
+  const z = s.normal([n])
   const logDecay = neg(exp(add(Math.log(-Math.log(gamma)), mul(spread, z))))
   // Cumulative log decays L_t; the mask is exp(L_n − L_m) on and below the diagonal.
   const L = cumsum(logDecay)
   const steps = arange(n)
   const causal = greaterEqual(expandDims(steps, -1), expandDims(steps, 0))
-  const mask = where(causal, exp(sub(expandDims(L, -1), expandDims(L, 0))), 0) as Tensor
-  const parallel = matmul(mul(matmul(q, transpose(k)), mask), v) as Tensor
-  const states = linearRecurrence(expandDims(expandDims(exp(logDecay), -1), -1), einsum('tk,tv->tkv', k, v))
-  const recurrent = einsum('tk,tkv->tv', q, states) as Tensor
-  const a = toFlat(exp(logDecay) as Tensor)
-  return { mask: toRows(mask), parallel: toFlat(parallel), recurrent: toFlat(recurrent), a }
+  const mask = where(causal, exp(sub(expandDims(L, -1), expandDims(L, 0))), 0)
+  // Both forms for one head: [batch 1, head 1, n, d].
+  const input = {
+    q: reshape(q, [1, 1, n, DK]),
+    k: reshape(k, [1, 1, n, DK]),
+    v: reshape(v, [1, 1, n, DV]),
+    logDecay: reshape(logDecay, [1, 1, n]),
+  }
+  const parallel = decayedLinearAttention(input, 'parallel').output
+  const recurrent = decayedLinearAttention(input, 'recurrent').output
+  const a = toFlat(exp(logDecay))
+  return { mask: toArray(mask) as number[][], parallel: toFlat(parallel), recurrent: toFlat(recurrent), a }
 }
 
 /** The decay mask of retention and its parallel and recurrent forms, with a fixed or an input-dependent decay. */
 export function DecayMaskForms() {
-  const state = useFigureState({
-    gamma: slider(0.5, 0.99, 0.8, { step: 0.01, label: 'decay γ' }),
-    spread: slider(0, 1.5, 0, { step: 0.05, label: 'input dependence s (0 = RetNet)' }),
-    n: int(24, { min: 4, max: 64, suggestions: [8, 16, 24, 48, 64], label: 'sequence length n' }),
-  })
+  const t = useTokens()
+  const { values: state, set } = useParams({ gamma: 0.8, spread: 0, n: 24 })
   const { gamma, spread, n } = state
   const r = useMemo(() => forms(n, gamma, spread), [n, gamma, spread])
-  const grid = useMemo(() => r.mask.map((row, i) => row.map((x, j) => (j > i ? Number.NaN : x))), [r.mask])
+  // Rows bottom to top so query 1 sits at the top of a plain axis (chart y = n + 1 − query); ticks labelled back.
+  const grid = useMemo(() => r.mask.map((row, i) => row.map((x, j) => (j > i ? Number.NaN : x))).reverse(), [r.mask])
   const pos = useMemo(() => Array.from({ length: n }, (_, i) => i + 1), [n])
-  const out1 = (f: number[]) => pos.map((_, t) => f[t * DV])
-  const gap = Math.max(...r.parallel.map((x, i) => Math.abs(x - r.recurrent[i])))
+  const out1 = useMemo(
+    () => ({
+      parallel: pos.map((_, k) => r.parallel[k * DV]),
+      recurrent: pos.map((_, k) => r.recurrent[k * DV]),
+    }),
+    [r, pos],
+  )
+  const gap = Math.max(...Array.from(r.parallel, (x, i) => Math.abs(x - r.recurrent[i])))
   const minA = Math.min(...r.a)
   const maxA = Math.max(...r.a)
 
-  const keyAxis = useAxis({ label: 'key position m', integer: true })
-  const queryAxis = useAxis({ label: 'query position n', integer: true, inverse: true })
-  const tAxis = useAxis({ label: 'position t', integer: true })
-  const yAxis = useAxis({ label: 'output, channel 1' })
+  const buildMask = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          heatmap(grid, {
+            x: pos,
+            y: pos,
+            smooth: 'cells',
+            ramp: palette.sequential,
+            range: [0, 1],
+            label: 'weight Dₙₘ',
+          }),
+        ],
+        {
+          figure: fig,
+          x: { label: 'key position m', limits: [0.5, n + 0.5] },
+          y: { label: 'query position n', limits: [0.5, n + 0.5], format: (v) => formatNumber(n + 1 - v) },
+        },
+      ),
+    [grid, pos, n],
+  )
+  const buildOutputs = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([{ name: 'parallel form', x: pos, y: out1.parallel, colour: t.tab0 }]),
+          points([{ name: 'recurrent form', x: pos, y: out1.recurrent, colour: t.tab1 }]),
+        ],
+        { figure: fig, x: { label: 'position t', limits: [1, n] }, y: { label: 'output, channel 1' } },
+      ),
+    [out1, pos, n, t],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="One retention layer, two ways"
-      state={state}
-      caption="Left: the decay mask D. Row n is a query, column m a key, and the cell is the weight a_{m+1}⋯a_n that the key's value still has when query n reads the state; the upper triangle is empty because the layer is causal. With s = 0 every step decays by γ, the mask is Toeplitz (constant along diagonals) and its weights fall as γ^(n−m): this is RetNet. Raising s makes the per-step decay depend on a token-level signal, as in RWKV-6 (Finch), Mamba-2 and gated linear attention, and the bands break up where a strong decay erases the past. Right: the first output channel computed by the parallel form ((QKᵀ) ∘ D)V (line) and by the recurrence Sₜ = aₜ Sₜ₋₁ + kₜvₜᵀ (points). They agree to rounding for every setting."
-      readouts={
+      controls={
         <>
-          <Readout label="per-step decay aₜ" value={`${formatNumber(minA)} to ${formatNumber(maxA)}`} />
-          <Readout label="memory 1 / (1 − γ)" value={`${formatNumber(1 / (1 - gamma))} tokens`} />
-          <Readout label="largest |parallel − recurrent|" value={formatNumber(gap)} />
-          <Readout label="state per head" value={`${DK} × ${DV} numbers`} />
+          <NumberField
+            label="decay γ"
+            value={gamma}
+            onChange={(v) => set({ gamma: v })}
+            min={0.5}
+            max={0.99}
+            step={0.01}
+          />
+          <NumberField
+            label="input dependence s (0 = RetNet)"
+            value={spread}
+            onChange={(v) => set({ spread: v })}
+            min={0}
+            max={1.5}
+            step={0.05}
+          />
+          <NumberField
+            label="sequence length n"
+            value={n}
+            onChange={(v) => set({ n: v })}
+            min={4}
+            max={64}
+            integer
+            ladder={[8, 16, 24, 48, 64]}
+          />
         </>
       }
+      caption="Left: the decay mask D. Row n is a query, column m a key, and the cell is the weight a_{m+1}⋯a_n that the key's value still has when query n reads the state; the upper triangle is empty because the layer is causal. With s = 0 every step decays by γ, the mask is Toeplitz (constant along diagonals) and its weights fall as γ^(n−m): this is RetNet. Raising s makes the per-step decay depend on a token-level signal, as in RWKV-6 (Finch), Mamba-2 and gated linear attention, and the bands break up where a strong decay erases the past. Right: the first output channel computed by the parallel form ((QKᵀ) ∘ D)V (line) and by the recurrence Sₜ = aₜ Sₜ₋₁ + kₜvₜᵀ (points). They agree to rounding for every setting."
+      readouts={[
+        { label: 'per-step decay aₜ', value: `${formatNumber(minA)} to ${formatNumber(maxA)}` },
+        { label: 'memory 1 / (1 − γ)', value: `${formatNumber(1 / (1 - gamma))} tokens` },
+        { label: 'largest |parallel − recurrent|', value: formatNumber(gap) },
+        { label: 'state per head', value: `${DK} × ${DV} numbers` },
+      ]}
     >
-      <Plots cols={2}>
-        <Plot x={keyAxis} y={queryAxis}>
-          <Raster x={pos} y={pos} z={grid} range={[0, 1]} valueLabel="weight Dₙₘ" />
-        </Plot>
-        <Plot x={tAxis} y={yAxis}>
-          <Curve name="parallel form" x={pos} y={out1(r.parallel)} slot={0} />
-          <Points name="recurrent form" x={pos} y={out1(r.recurrent)} slot={1} />
-        </Plot>
-      </Plots>
-    </Figure>
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <ResponsiveChart className="min-w-0" aspect={360 / 280} narrowAspect={1} build={buildMask} />
+        <ResponsiveChart className="min-w-0" aspect={360 / 280} narrowAspect={720 / 280} build={buildOutputs} />
+      </div>
+    </FigureFrame>
   )
 }

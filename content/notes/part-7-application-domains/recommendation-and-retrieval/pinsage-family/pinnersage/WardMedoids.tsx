@@ -1,29 +1,23 @@
-import { useMemo } from 'react'
-import {
-  choice,
-  Figure,
-  formatNumber,
-  MathText,
-  Plot,
-  Readout,
-  seriesLayers,
-  type SeriesSpec,
-  slider,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
-import { normal, stream, uniform } from 'aifn-compute/foundation/random'
+import { useCallback, useMemo } from 'react'
+import { cartesian, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { Choice, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { linkageMatrix } from 'omai-engine/cluster'
+import { Generator } from 'omai-engine/random'
+import { item } from 'omai-engine/tensor'
+import { MathText } from '@/components/content/MathText'
 
 type Point = { x: number; y: number; age: number }
 
 /** A user's action pins in a 2-D stand-in for embedding space: three interests of different recency, plus strays. */
 function actions(): Point[] {
-  const r = stream(20)
+  const r = new Generator(20)
   const blob = (cx: number, cy: number, sd: number, n: number, age0: number, age1: number) =>
     Array.from({ length: n }, () => ({
-      x: cx + sd * normal(r),
-      y: cy + sd * normal(r),
-      age: Math.round(age0 + (age1 - age0) * uniform(r)),
+      x: cx + sd * item(r.normal([])),
+      y: cy + sd * item(r.normal([])),
+      age: Math.round(age0 + (age1 - age0) * item(r.uniform([]))),
     }))
   return [
     ...blob(-2.2, 1.2, 0.35, 9, 0, 15),
@@ -41,40 +35,21 @@ const MAX_CLUSTERS = 8
 
 type Merge = { a: number[]; b: number[]; d: number }
 
-/** Ward clustering with the Lance–Williams update on squared Euclidean distances. Returns the merge history. */
+/**
+ * Ward clustering (omai-engine's linkage matrix) as a merge history of member lists. Heights are squared, the Ward
+ * criterion on squared Euclidean distances.
+ */
 function wardMerges(points: Point[]): Merge[] {
   const members = new Map<number, number[]>(points.map((_, i) => [i, [i]]))
-  const dist = new Map<string, number>()
-  const key = (i: number, j: number) => (i < j ? `${i},${j}` : `${j},${i}`)
-  for (let i = 0; i < points.length; i++)
-    for (let j = i + 1; j < points.length; j++)
-      dist.set(key(i, j), (points[i].x - points[j].x) ** 2 + (points[i].y - points[j].y) ** 2)
-  const merges: Merge[] = []
-  let next = points.length
-  while (members.size > 1) {
-    const active = [...members.keys()]
-    let best: [number, number, number] = [-1, -1, Infinity]
-    for (let s = 0; s < active.length; s++)
-      for (let t = s + 1; t < active.length; t++) {
-        const d = dist.get(key(active[s], active[t]))!
-        if (d < best[2]) best = [active[s], active[t], d]
-      }
-    const [i, j, dij] = best
-    const ni = members.get(i)!.length
-    const nj = members.get(j)!.length
-    for (const k of active) {
-      if (k === i || k === j) continue
-      const nk = members.get(k)!.length
-      const dk = ((ni + nk) * dist.get(key(i, k))! + (nj + nk) * dist.get(key(j, k))! - nk * dij) / (ni + nj + nk)
-      dist.set(key(next, k), dk)
-    }
-    merges.push({ a: members.get(i)!, b: members.get(j)!, d: dij })
-    members.set(next, [...members.get(i)!, ...members.get(j)!])
-    members.delete(i)
-    members.delete(j)
-    next++
-  }
-  return merges
+  return linkageMatrix(
+    points.map((p) => [p.x, p.y]),
+    'ward',
+  ).map(([left, right, height], k) => {
+    const a = members.get(left) ?? []
+    const b = members.get(right) ?? []
+    members.set(points.length + k, [...a, ...b])
+    return { a, b, d: height ** 2 }
+  })
 }
 
 const MERGES = wardMerges(POINTS)
@@ -107,94 +82,125 @@ const medoidOf = (c: number[]) =>
 
 type Lambda = '0' | '0.01' | '0.1'
 
+const LAMBDAS: { value: Lambda; label: string }[] = [
+  { value: '0', label: '0' },
+  { value: '0.01', label: '0.01' },
+  { value: '0.1', label: '0.1' },
+]
+/** The merge index whose distance is closest to a typed threshold. */
+const nearestStep = (alpha: number) =>
+  HEIGHTS.reduce(
+    (best, h, i) => (i >= FIRST && Math.abs(h - alpha) < Math.abs(HEIGHTS[best] - alpha) ? i : best),
+    FIRST,
+  )
+
 /** Ward clustering of one user's action pins at a merge threshold, with medoids and time-decayed importance. */
 export function WardMedoids() {
-  const state = useFigureState({
-    step: slider(FIRST, HEIGHTS.length - 1, START, {
-      step: 1,
-      label: 'merge threshold α (index into merge distances)',
-      format: (v) => formatNumber(HEIGHTS[v]),
-    }),
-    lambda: choice<Lambda>(
-      [
-        { value: '0', label: '0' },
-        { value: '0.01', label: '0.01' },
-        { value: '0.1', label: '0.1' },
-      ],
-      '0.01',
-      { label: 'decay λ per day' },
-    ),
-  })
-  const alpha = HEIGHTS[state.step]
+  const t = useTokens()
+  const { values, set } = useParams({ step: START, lambda: '0.01' as Lambda })
+  const alpha = HEIGHTS[values.step]
   const clusters = useMemo(() => clustersAt(alpha), [alpha])
 
-  const { series, ranked, stray } = useMemo(() => {
+  const { groups, strays, medoids, ranked } = useMemo(() => {
     const group = new Array<number>(M).fill(-1)
     clusters.forEach((c, g) => c.forEach((i) => (group[i] = g)))
-    const inAny = POINTS.map((_, i) => i).filter((i) => group[i] >= 0)
     const out = POINTS.map((_, i) => i).filter((i) => group[i] < 0)
-    const medoids = clusters.map(medoidOf)
-    const l = Number(state.lambda)
+    const l = Number(values.lambda)
     const importance = clusters.map((c) => c.reduce((s, i) => s + Math.exp(-l * POINTS[i].age), 0))
-    const s: SeriesSpec[] = [
-      {
-        name: 'action pin',
-        type: 'scatter',
-        x: inAny.map((i) => POINTS[i].x),
-        y: inAny.map((i) => POINTS[i].y),
-        group: inAny.map((i) => group[i]),
-        groupNames: clusters.map((_, g) => `cluster ${g + 1}`),
-      },
-      {
-        name: 'in no cluster',
-        type: 'scatter',
-        x: out.map((i) => POINTS[i].x),
-        y: out.map((i) => POINTS[i].y),
-        muted: true,
-      },
-      {
-        name: 'medoid',
-        type: 'scatter',
-        x: medoids.map((i) => POINTS[i].x),
-        y: medoids.map((i) => POINTS[i].y),
-        emphasis: true,
-      },
-    ]
     const order = clusters.map((c, g) => ({ g, n: c.length, w: importance[g] })).sort((a, b) => b.w - a.w)
-    return { series: s, ranked: order, stray: out.length }
-  }, [clusters, state.lambda])
+    return { groups: clusters, strays: out, medoids: clusters.map(medoidOf), ranked: order }
+  }, [clusters, values.lambda])
 
-  const xAxis = useAxis({ label: 'embedding dimension 1', range: [-4, 4] })
-  const yAxis = useAxis({ label: 'embedding dimension 2', range: [-3.5, 3.5], equal: xAxis })
+  const build = useCallback(
+    (fig: Figure) => {
+      const slots = [t.tab0, t.tab1, t.tab2, t.tab3, t.tab4, t.tab5, t.tab6, t.tab7]
+      const sets = [
+        ...groups.map((c, g) => ({
+          name: `cluster ${g + 1}`,
+          x: c.map((i) => POINTS[i].x),
+          y: c.map((i) => POINTS[i].y),
+          colour: slots[g % slots.length],
+          size: 8,
+        })),
+        ...(strays.length
+          ? [
+              {
+                name: 'in no cluster',
+                x: strays.map((i) => POINTS[i].x),
+                y: strays.map((i) => POINTS[i].y),
+                colour: t.muted,
+                size: 8,
+              },
+            ]
+          : []),
+        ...(medoids.length
+          ? [
+              {
+                name: 'medoid',
+                x: medoids.map((i) => POINTS[i].x),
+                y: medoids.map((i) => POINTS[i].y),
+                colour: t.fg,
+                symbol: 'diamond' as const,
+                size: 13,
+              },
+            ]
+          : []),
+      ]
+      return cartesian(sets.length ? [points(sets)] : [], {
+        figure: fig,
+        aspect: 'equal',
+        x: { label: 'embedding dimension 1', limits: [-4, 4] },
+        y: { label: 'embedding dimension 2', limits: [-3.5, 3.5] },
+      })
+    },
+    [groups, strays, medoids, t],
+  )
+
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Ward clusters, medoids and importance"
-      state={state}
-      caption={
-        <MathText text="Points are one user's action pins in a two-dimensional stand-in for the embedding space: a recent interest on the left, an old one on the right, a mixed one below and three strays. Step the threshold $\alpha$ through the merge distances with the arrows. The clusters are the largest groups merged at distance at most $\alpha$; large ink points are their medoids. As in the published algorithm, a pin that merges only above $\alpha$ joins no cluster (grey). Importance sums $e^{-\lambda \cdot \mathrm{age}}$ over a cluster's pins, with age in days." />
-      }
-
-      readouts={
+      controls={
         <>
-          <Readout label="clusters" value={clusters.length} />
-          <Readout label="pins in no cluster" value={stray} />
-          <Readout
-            label="importance, highest first"
-            value={ranked
-              .slice(0, 4)
-              .map((r) => `cluster ${r.g + 1} (${r.n} pins): ${formatNumber(r.w)}`)
-              .join('; ')}
+          <NumberField
+            label="merge threshold α (index into merge distances)"
+            value={values.step}
+            onChange={(v) => set({ step: Math.min(HEIGHTS.length - 1, Math.max(FIRST, Math.round(v))) })}
+            min={FIRST}
+            max={HEIGHTS.length - 1}
+            step={1}
+            integer
+            format={(v) => formatNumber(HEIGHTS[v] ?? 0)}
+            parse={(s) => {
+              const typed = Number(s)
+              return Number.isFinite(typed) ? nearestStep(typed) : null
+            }}
+          />
+          <Choice
+            label="decay λ per day"
+            value={values.lambda}
+            options={LAMBDAS}
+            onChange={(v) => set({ lambda: v })}
           />
         </>
       }
+      readouts={[
+        { label: 'clusters', value: clusters.length },
+        { label: 'pins in no cluster', value: strays.length },
+        {
+          label: 'importance, highest first',
+          value: ranked
+            .slice(0, 4)
+            .map((r) => `cluster ${r.g + 1} (${r.n} pins): ${formatNumber(r.w)}`)
+            .join('; '),
+        },
+      ]}
+      caption={
+        <MathText text="Points are one user's action pins in a two-dimensional stand-in for the embedding space: a recent interest on the left, an old one on the right, a mixed one below and three strays. Step the threshold $\alpha$ through the merge distances with the arrows. The clusters are the largest groups merged at distance at most $\alpha$; large ink points are their medoids. As in the published algorithm, a pin that merges only above $\alpha$ joins no cluster (grey). Importance sums $e^{-\lambda \cdot \mathrm{age}}$ over a cluster's pins, with age in days." />
+      }
     >
-      <Plot
-        x={xAxis}
-        y={yAxis}
-        ariaLabel={"Scatter of a user's action pins coloured by Ward cluster, with medoids marked"}
-      >
-        {seriesLayers(series)}
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={720 / 280} narrowAspect={1.1} build={build} />
+    </FigureFrame>
   )
 }

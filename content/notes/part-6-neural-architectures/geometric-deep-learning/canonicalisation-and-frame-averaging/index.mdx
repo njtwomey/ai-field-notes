@@ -1,26 +1,315 @@
 ---
 title: 'Canonicalisation and frame averaging'
 kind: concept
-summary: 'An unconstrained network becomes invariant or equivariant if each input is first mapped to a canonical pose (canonicalisation), or if its outputs are averaged over a small set of group elements computed from the input (frame averaging). Augmentation only approximates either.'
-tags: [geometric-deep-learning, deep-learning]
-aliases: ['canonical pose', 'frame averaging', 'group averaging', 'symmetrisation of networks']
+summary: 'An unconstrained network becomes exactly invariant or equivariant if each input is first turned to a canonical pose (canonicalisation), or if its outputs are averaged over a small input-dependent set of group elements called a frame (frame averaging).'
+tags: [geometric-deep-learning, deep-learning, worked-example]
+aliases:
+  [
+    'canonical pose',
+    'frame averaging',
+    'group averaging',
+    'symmetrisation of networks',
+    'learned canonicalisation',
+    'PCA frame',
+  ]
 requires: [symmetry-and-equivariance]
-related: [data-augmentation, point-cloud-networks, euclidean-equivariant-graph-network]
-references: []
-status: stub
-updated: 2026-10-17
+related:
+  [
+    data-augmentation,
+    point-cloud-networks,
+    euclidean-equivariant-graph-network,
+    group-equivariant-convolutional-network,
+    principal-component-analysis,
+    deep-sets,
+  ]
+references:
+  [
+    puny2022frame,
+    kaba2023canonicalization,
+    mondal2023adaptation,
+    dym2024frames,
+    murphy2019janossy,
+    kim2023symmetrization,
+    duval2023faenet,
+    jaderberg2015stn,
+    qi2017pointnet,
+    abramson2024alphafold3,
+  ]
+status: draft
+updated: 2026-12-05
 ---
 
+import { SymmetrisedClassifier } from './SymmetrisedClassifier'
+
 <Definition>
-To be written.
+A group $G$ acts on the inputs and outputs of a network $f$. A **canonicaliser** assigns each input $x$ a pose
+$h(x) \in G$ that turns with the input, $h(g \cdot x) = g\, h(x)$, and the network sees the canonical form
+$h(x)^{-1} \cdot x$, which is the same for every transformed copy of $x$. **Frame averaging** replaces the single pose
+by a small set of poses $F(x) \subseteq G$, the frame, that turns with the input as a set, and averages
+$g \cdot f(g^{-1} \cdot x)$ over $g \in F(x)$. Either construction makes any network $f$ exactly invariant or
+equivariant without constraining its layers.
 </Definition>
 
 ## Intuition
 
-## Details
+A classifier of point clouds, molecules or microscope images should give the same answer when its input is turned.
+Equivariant layers, as in the <NoteLink to="group-equivariant-convolutional-network" /> or the
+<NoteLink to="euclidean-equivariant-graph-network" />, guarantee this by restricting every layer. The restriction rules
+out off-the-shelf architectures, such as a pretrained <Gloss name="vit" /> or a
+<NoteLink to="point-cloud-networks">PointNet</NoteLink>. <NoteLink to="data-augmentation">Data augmentation</NoteLink>
+keeps the architecture and shows the network turned copies of each example. The network then becomes invariant only
+approximately, and only near the data it saw.
+
+Canonicalisation removes the symmetry from the input instead. Before the network sees a point cloud, a fixed rule
+shifts the cloud so that its centroid sits at the origin and turns it so that its longest direction lies along the
+first coordinate axis. Every turned copy of the cloud then reaches the network in the same pose, so the output cannot
+depend on the turn. The network behind the rule is unconstrained: any architecture, trained from scratch or
+pretrained, can serve.
+
+The rule that picks the pose carries the whole burden. It must turn with the input: when the cloud turns by $30°$,
+the chosen pose must turn by $30°$. Some inputs have no single pose with this property. A square has no longest
+direction and four corners that look alike, so a rule that picks one corner depends on how the square happens to be
+stored. Frame averaging handles such ties by keeping every candidate pose, running the network once per candidate,
+and averaging.
+
+The two methods are the ends of one family. The group average of <NoteLink to="symmetry-and-equivariance" /> runs the
+network on every transformed copy of the input. Canonicalisation runs it on one copy. Frame averaging runs it on a
+few copies chosen from the input: 2 for a planar point cloud under rotations, 8 for a cloud in space under rotations
+and reflections.
+
+## Canonicalisation
+
+A group $G$ acts on inputs $x \in \Xcal$ and outputs $y \in \Ycal$, written $g \cdot x$ and $g \cdot y$, as in
+<NoteLink to="symmetry-and-equivariance" />. A canonicaliser is a map $h : \Xcal \to G$ that is equivariant:
+
+$$
+h(g \cdot x) = g\, h(x) \quad \text{for every } g \in G \text{ and every } x.
+$$
+
+The element $h(x)$ is the pose of $x$. The canonical form $c(x) = h(x)^{-1} \cdot x$ is the input moved from its pose
+back to the standard one.
+
+**The canonical form is invariant.** For every $g$, using $(ab)^{-1} = b^{-1}a^{-1}$,
+
+$$
+c(g \cdot x) = h(g \cdot x)^{-1} \cdot (g \cdot x) = h(x)^{-1} g^{-1} g \cdot x = c(x).
+$$
+
+So $f(c(x))$ is invariant for every function $f$, whatever its architecture or weights.
+
+**Equivariant outputs are moved back.** An output that should turn with the input, such as a force on each atom or a
+surface normal at each point, is computed in the standard pose and then posed: $\tilde f(x) = h(x) \cdot f(c(x))$.
+Then $\tilde f(g \cdot x) = h(g \cdot x) \cdot f(c(g \cdot x)) = g\, h(x) \cdot f(c(x)) = g \cdot \tilde f(x)$.
+
+Neither result constrains $f$. Only $h$ must be equivariant, and $h$ is usually small: a closed-form rule, or a small
+equivariant network trained with $f$.
+
+**The PCA canonicaliser of a point cloud.** A cloud of $n$ points $\xvec_i \in \reals^d$ undergoes a rigid motion
+$\xvec_i \mapsto \Qmat\xvec_i + \bvec$, with $\Qmat \in \reals^{d \times d}$ orthogonal and
+$\bvec \in \reals^d$. Its centroid $\bar\xvec = \frac1n \sum_i \xvec_i$ moves to $\Qmat\bar\xvec + \bvec$. Its
+covariance
+
+$$
+\Cmat = \frac1n \sum_{i=1}^{n} (\xvec_i - \bar\xvec)(\xvec_i - \bar\xvec)\transpose \in \reals^{d \times d}
+$$
+
+becomes $\Qmat\Cmat\Qmat\transpose$, so each unit eigenvector $\uvec$ of $\Cmat$ becomes $\pm\Qmat\uvec$. The
+eigenvectors, ordered by eigenvalue, give axes that turn with the cloud, apart from one sign per axis. A
+<Gloss name="pca" /> solver returns some sign by a convention of its own. The canonicaliser must fix each sign from the
+data instead. The third moment along an axis, $m_3 = \frac1n \sum_i \paren{(\xvec_i - \bar\xvec) \cdot \uvec}^3$,
+changes sign with $\uvec$ and is unchanged by the motion, so choosing the sign that makes $m_3$ positive gives an axis
+that turns with the cloud. In the plane with rotations only, the second axis is the first turned by a quarter turn,
+and one sign decides the pose. The canonical cloud has the points $\Rmat\transpose (\xvec_i - \bar\xvec)$, where
+$\Rmat$ has the chosen axes as its columns.
+
+**Symmetric inputs have no canonical pose.** Suppose $g \cdot x = x$ for some $g$ other than the identity $e$, as for
+a square under a quarter turn. An equivariant canonicaliser would give $h(x) = h(g \cdot x) = g\, h(x)$, so $g = e$,
+a contradiction. No equivariant $h$ exists at such inputs. The PCA canonicaliser fails in the same way at nearby
+inputs: when two eigenvalues are equal, every direction in their plane is an eigenvector, and when $m_3 = 0$, neither
+sign is preferred. Near such inputs the pose jumps under small changes of the input. Dym, Lawrence and Siegel prove
+the jumps unavoidable: no continuous canonicaliser exists for rotations of planar point clouds with two or more
+points, or for permutations of point clouds in two or more dimensions <Cite id="dym2024frames" />.
+
+## Frame averaging
+
+A **frame** is a map $F$ from inputs to non-empty finite subsets of $G$ that turns with the input as a set:
+$F(g \cdot x) = g F(x)$, where $g F(x) = \set{g g' : g' \in F(x)}$. The frame average of a function $f$ is
+
+$$
+\langle f \rangle_F(x) = \frac{1}{\abs{F(x)}} \sum_{g \in F(x)} g \cdot f(g^{-1} \cdot x).
+$$
+
+Each term moves the input back by one candidate pose $g$, applies $f$, and moves the output forward by the same pose.
+For an invariant output, $G$ acts trivially on $\Ycal$ and the outer $g \cdot$ drops out.
+
+**The frame average is equivariant.** Take any $k \in G$. The frame of $k \cdot x$ is $k F(x)$, so its elements are
+$k g'$ for $g' \in F(x)$, and it has $\abs{F(x)}$ elements. Substituting $g = k g'$ and using
+$(k g')^{-1} k = g'^{-1}$,
+
+$$
+\begin{aligned}
+\langle f \rangle_F(k \cdot x)
+&= \frac{1}{\abs{F(x)}} \sum_{g' \in F(x)} (k g') \cdot f\paren{g'^{-1} \cdot x} \\
+&= k \cdot \frac{1}{\abs{F(x)}} \sum_{g' \in F(x)} g' \cdot f\paren{g'^{-1} \cdot x}
+= k \cdot \langle f \rangle_F(x).
+\end{aligned}
+$$
+
+The second line uses that $k$ acts linearly on outputs. No property of $f$ entered the argument
+<Cite id="puny2022frame" />.
+
+The frame $F(x) = G$ for every $x$ gives the group average, exact but costing $\abs{G}$ evaluations of $f$. A frame
+with one element is a canonicaliser. Frames in between absorb the ties that break canonicalisation: a frame need not
+choose between equal candidates, because it keeps them all. At a symmetric input the frame must contain at least as
+many elements as there are symmetries $g$ with $g \cdot x = x$, and the average treats them alike
+<Cite id="puny2022frame" />.
+
+**PCA frames.** For a cloud $\Xmat \in \reals^{n \times d}$ whose rows are the points, with unit eigenvectors
+$\uvec_1, \dots, \uvec_d$ of distinct eigenvalues, Puny et al. take the centroid and every sign choice of the
+eigenvectors: $F(\Xmat) = \set{\paren{[s_1\uvec_1, \dots, s_d\uvec_d],\, \bar\xvec} : s_k \in \set{-1, +1}}$. The frame
+has $2^d$ elements under rotations and reflections, 4 in the plane and 8 in space, and $2^{d-1}$ under rotations alone,
+where the determinant must be $+1$: 2 in the plane and 4 in space. Frame averaging over an infinite group then costs 2
+to 8 forward passes. The centroid and covariance are sums over points, so the frame ignores the order of the points, and
+a permutation-invariant backbone such as PointNet stays permutation invariant after averaging. The frame needs no sign
+rule, so it has no jumps where $m_3$ changes sign; it still needs distinct eigenvalues.
+
+**Expressive power.** Equivariant layers restrict the functions a network can represent. Frame averaging does not:
+if the backbone can approximate any continuous function, its frame average can approximate any continuous
+equivariant function <Cite id="puny2022frame" />.
+
+<Derivation title="Frame averaging keeps the backbone's expressive power">
+Let $\psi$ be a continuous equivariant target. Each term of its frame average is
+$g \cdot \psi(g^{-1} \cdot x) = g g^{-1} \cdot \psi(x) = \psi(x)$, so $\langle \psi \rangle_F = \psi$. Because the
+action on outputs is linear,
+
+$$
+\langle f \rangle_F(x) - \psi(x) = \frac{1}{\abs{F(x)}} \sum_{g \in F(x)} g \cdot \paren{f(g^{-1} \cdot x) - \psi(g^{-1} \cdot x)}.
+$$
+
+Suppose every frame element acts on outputs with operator norm at most $c$; rotations and reflections have norm 1. Then
+$\norm{\langle f \rangle_F(x) - \psi(x)} \le c \max_{g \in F(x)} \norm{f(g^{-1} \cdot x) - \psi(g^{-1} \cdot x)}$. The
+inputs $g^{-1} \cdot x$ are inputs in frame coordinates: centred clouds turned into one of their frames. For inputs in
+a bounded set, they stay in a bounded set. A backbone within $\varepsilon$ of $\psi$ on that set, such as a wide
+enough PointNet or <Gloss name="mlp" />, gives a frame average within $c\varepsilon$ of $\psi$. A universal backbone
+therefore gives a universal equivariant network <Cite id="puny2022frame" />.
+</Derivation>
 
 ## Worked example
 
+Take four points in the plane, $A = (1, 0)$, $B = (2, 1)$, $C = (2, 3)$ and $D = (3, 0)$, an arrow pointing up. The
+group is rotations and translations of the plane.
+
+**Centroid.** $\bar\xvec = \paren{\frac{1 + 2 + 2 + 3}{4}, \frac{0 + 1 + 3 + 0}{4}} = (2, 1)$. The centred points are
+$(-1, -1)$, $(0, 0)$, $(0, 2)$ and $(1, -1)$.
+
+**Covariance.** The entries are $C_{11} = \frac{1 + 0 + 0 + 1}{4} = 0.5$,
+$C_{22} = \frac{1 + 0 + 4 + 1}{4} = 1.5$ and $C_{12} = \frac{1 + 0 + 0 - 1}{4} = 0$. The matrix is diagonal, with
+eigenvalues $1.5$ along $\pm(0, 1)$ and $0.5$ along $\pm(1, 0)$. The principal axis is vertical.
+
+**Sign.** Along $\uvec = (0, 1)$ the centred points have coordinates $-1, 0, 2, -1$, so
+$m_3 = \frac{-1 + 0 + 8 - 1}{4} = 1.5 > 0$. The axis $\uvec = (0, 1)$ is kept. The second axis is $\uvec$ turned a
+quarter turn anticlockwise, $\uvec^\perp = (-1, 0)$.
+
+**Canonical form.** Each centred point $\pvec$ maps to $(\pvec \cdot \uvec, \pvec \cdot \uvec^\perp)$:
+$A \mapsto (-1, 1)$, $B \mapsto (0, 0)$, $C \mapsto (2, 0)$ and $D \mapsto (-1, -1)$. The arrow now points along
+the first axis.
+
+**Turn the input.** A quarter turn anticlockwise, $\Qmat(a, b) = (-b, a)$, moves the points to $(0, 1)$, $(-1, 2)$,
+$(-3, 2)$ and $(0, 3)$. The centroid is $(-1, 2) = \Qmat(2, 1)$. The centred points are $(1, -1)$, $(0, 0)$,
+$(-2, 0)$ and $(1, 1)$, with $C_{11} = 1.5$, $C_{22} = 0.5$ and $C_{12} = 0$. The principal axis is now $\pm(1, 0)$.
+Along $(1, 0)$ the third moment is $\frac{1 + 0 - 8 + 1}{4} = -1.5$, so the sign rule picks $\uvec = (-1, 0)$, which is
+$\Qmat(0, 1)$. The second axis is $(0, -1)$. The canonical points are $(-1, 1)$, $(0, 0)$, $(2, 0)$ and $(-1, -1)$,
+the same as before.
+
+**A coordinate convention fails.** A solver that returns each eigenvector with its largest entry positive gives
+$\uvec = (0, 1)$ for the original arrow and $\uvec = (1, 0)$ for the turned one. The turned arrow then canonicalises
+to $(1, -1)$, $(0, 0)$, $(-2, 0)$ and $(1, 1)$: the first canonical form turned by $180°$. A network sees two different
+inputs, and the composition is not invariant.
+
+**Frame averaging.** Take the backbone $f(\Ymat) = \max_i y_{i1}$, the largest first coordinate over the points
+$(y_{i1}, y_{i2})$ of a cloud $\Ymat$: a PointNet with one channel. On the raw inputs it gives $3$ for the arrow and $0$
+for the turned arrow. The rotation frame has two elements, $(\uvec, \uvec^\perp)$ and $(-\uvec, -\uvec^\perp)$. In the
+first the arrow has coordinates $(-1, 1)$, $(0, 0)$, $(2, 0)$, $(-1, -1)$ and $f = 2$. In the second every coordinate
+changes sign and $f = \max(1, 0, -2, 1) = 1$. The frame average is $(2 + 1)/2 = 1.5$. The turned arrow has the frame
+$\set{\pm(-1, 0)}$ as a set, the same two coordinate lists, and the same average $1.5$, whatever sign the solver
+returns.
+
+**A square.** The points $(1, 0)$, $(0, 1)$, $(-1, 0)$ and $(0, -1)$ have covariance $0.5\,\I$. Every direction is a
+principal axis, and neither the canonicaliser nor the PCA frame is defined. The square is unchanged by a quarter turn,
+so by the argument above no equivariant canonicaliser exists for it.
+
+## Comparing the four routes
+
+The figure trains one small PointNet four ways on 30 upright outlines of bars, ellipses and pins, and tests each on
+outlines turned by random angles. At the defaults, the network trained on upright outlines alone classifies 42% of
+the turned test outlines correctly, close to the 33% of guessing. Augmentation with 4 turned copies of each outline
+reaches 93%. Canonicalisation and frame averaging reach 100%, and their predicted probabilities do not change as an
+outline turns. With the solver's sign convention in place of the third moment, canonicalisation falls to 83%: a pin's
+canonical pose flips by $180°$ at two angles, and the pins between them reach the network in a pose it never saw.
+
+<SymmetrisedClassifier />
+
+## In practice
+
+**Learned canonicalisers.** A hand-written rule such as PCA is brittle near ties and blind to what the backbone needs.
+Kaba et al. learn the canonicaliser instead: a small equivariant network, such as a shallow group-equivariant CNN for
+image rotations, scores candidate poses, the best-scoring pose defines $h(x)$, and a plain backbone reads the canonical
+input <Cite id="kaba2023canonicalization" />. On rotated handwritten digits, a plain <Gloss name="cnn" /> had 4.90% test
+error, the same CNN trained with rotation augmentation 3.30%, the CNN behind a PCA canonicaliser 3.35%, and the CNN
+behind a learned canonicaliser 1.99%, against 2.28% for a $p4$ group-equivariant CNN
+<Cite id="kaba2023canonicalization" />. A prior that pulls the learned pose towards the poses of the pretraining data
+lets a large pretrained image model be made equivariant while keeping its accuracy <Cite id="mondal2023adaptation" />.
+
+**Frame averaging of existing networks.** On normal estimation for point clouds sampled from CAD models, a
+<NoteLink to="point-cloud-networks">DGCNN</NoteLink> trained and tested on upright shapes had an error of 0.070, which
+rose to 0.193 on rotated test shapes and to 0.121 when it was trained with rotations. The frame-averaged DGCNN had
+0.067, 0.069 and 0.071 in the same three settings <Cite id="puny2022frame" />. Augmentation spent capacity on learning
+the rotations; frame averaging kept the upright accuracy at every rotation. FAENet, a graph network for materials,
+samples one of the 8 frame elements per input at each forward pass, which costs no more than a plain network. The
+sampled model is nearly invariant, and averaging over all 8 elements makes it exactly so <Cite id="duval2023faenet" />.
+
+**Other groups.** For the $n!$ permutations of a set, Janossy pooling averages a permutation-sensitive network over
+sampled orderings during training, or sorts the elements into a canonical order <Cite id="murphy2019janossy" />. Sorting
+is a canonicaliser, and ties in the sort key are where it fails. For graphs, Puny et al. sort the nodes by quantities
+computed from the eigenspaces of the <NoteLink to="graph-laplacian-and-graph-fourier-transform">graph
+Laplacian</NoteLink> and average over the orderings that tie; a graph with many automorphisms needs a large frame
+<Cite id="puny2022frame" />. Probabilistic symmetrisation averages the backbone over group elements drawn from a
+distribution that a small equivariant network computes from the input. The average is equivariant, and the backbone can
+be an <Gloss name="mlp" /> or a <NoteLink to="transformer" /> <Cite id="kim2023symmetrization" />.
+
+**Alignment without equivariance.** Spatial transformer networks
+<Cite id="jaderberg2015stn" /> and PointNet's T-net <Cite id="qi2017pointnet" /> predict a transformation of the input
+from the input, as a canonicaliser does, but nothing makes the prediction turn with the input, so the result is not
+exactly invariant. With abundant data, augmentation alone is common:
+<NoteLink to="protein-structure-prediction">AlphaFold 3</NoteLink> trains a non-equivariant network on randomly rotated
+and translated structures <Cite id="abramson2024alphafold3" />.
+
 ## Assumptions
 
+- **The action on inputs is known and computable.** The canonicaliser and the frame transform inputs explicitly:
+  positions of points, pixels of an image, rows of a node-feature matrix.
+- **The canonicaliser or frame is itself equivariant.** It may use only quantities that move with the input, such as
+  the centroid, the covariance, moments or an equivariant network. Any convention tied to the coordinate axes breaks
+  it.
+- **Inputs are generic.** PCA frames need distinct eigenvalues, and a PCA canonicaliser also needs nonzero third
+  moments. Symmetric inputs need frames that contain all their symmetric poses.
+- **The frame is small.** Frame averaging costs $\abs{F(x)}$ forward passes, 2 to 8 for PCA frames of point clouds and
+  up to $n!$ for permutations without a good sort key.
+
 ## Pitfalls
+
+- **Coordinate-dependent tie-breaking.** An eigenvector sign, a sort order or an argmax that depends on how the input
+  is stored makes the composition non-invariant without any error message. The check is cheap: turn a test input and
+  compare outputs, as the figure does with the solver's sign convention.
+- **Near-ties make the pose unstable.** Shapes with nearly equal principal variances, such as near-squares, near-spheres
+  or ring molecules, change pose by a large angle under small noise, so the backbone sees very different inputs for
+  nearly identical shapes. Outliers can dominate the covariance and swing the axes.
+- **The canonical pose is not the familiar one.** A canonicaliser that turns upright photographs away from upright
+  hands a pretrained backbone poses it never saw <Cite id="mondal2023adaptation" />.
+- **Forgetting to pose the output.** For equivariant targets, such as forces or normals, the backbone's output lives in
+  the canonical frame and must be turned back by $h(x)$ before it is used or compared with a target.
+- **Hard frames are discontinuous.** Averaging a smooth backbone over a PCA frame gives a function that can jump where
+  eigenvalues cross. Weighted frames, which give each pose a weight that varies continuously with the input, keep the
+  average continuous <Cite id="dym2024frames" />.
+- **Test-time augmentation is not frame averaging.** Averaging predictions over a few random rotations at test time
+  estimates the group average, so the result is invariant only in expectation.

@@ -5,11 +5,21 @@ summary: 'SHAP values attribute a prediction $f(\xvec)$ minus the average predic
 tags: [interpretability, trees, ensembles, worked-example]
 aliases: [SHAP, TreeSHAP, Shapley values, Shapley additive explanations, feature attribution, SHAP interaction values]
 requires: [decision-tree]
-related: [random-forest, gradient-boosting, xgboost-lightgbm-catboost, expectation]
+related:
+  [
+    feature-attribution-methods,
+    random-forest-importance-and-out-of-bag-estimates,
+    random-forest,
+    gradient-boosting,
+    xgboost-lightgbm-catboost,
+    expectation,
+  ]
 references: [lundberg2017, lundberg2020, strobl2007]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-11
 ---
+
+import { TreeShapProxy } from './TreeShapProxy'
 
 <Definition>
 For a model $f$, an input $\xvec$ with $M$ features and a **<Gloss name="value-function">value function</Gloss>** $v(S)$
@@ -31,6 +41,10 @@ A prediction of 50 against an average of 21 needs an explanation: how much of th
 account for? When features interact, the answer depends on the order in which features are revealed. Revealing
 $x_1$ first might move the expected prediction by 11, while revealing it after $x_2$ moves it by 20. The Shapley value,
 from cooperative game theory, resolves this by averaging a feature's contribution over every order of revelation.
+
+SHAP is one of the <NoteLink to="feature-attribution-methods">feature attribution methods</NoteLink>, which also include
+saliency maps, LIME and integrated gradients. For trees, the <NoteLink to="expectation">expectations</NoteLink> that
+define the Shapley value can be computed exactly from the tree's own structure, which is what this note covers.
 
 ## Where the weights come from
 
@@ -65,7 +79,7 @@ Two choices are in use.
   predictions. This breaks correlations between features, answering "what if I changed $\xvec_S$ alone".
 
 The two differ when features are correlated, in the same way that conditional and marginal
-<NoteLink to="random-forest">permutation importances</NoteLink> differ.
+<NoteLink to="random-forest-importance-and-out-of-bag-estimates">permutation importances</NoteLink> differ.
 
 ### Worked example
 
@@ -103,12 +117,32 @@ size, the total weight of the subsets of that size that would reach the current 
 numbers in $O(D)$ time as it descends each split and unwinds them when a feature's contribution is read off at a
 leaf. The recursion is exact; there is no sampling <Cite id="lundberg2020" />.
 
+## A forest that uses a proxy
+
+The figure fits a <NoteLink to="random-forest">random forest</NoteLink> of 50 trees to 600 rows with three standard
+normal features. The target is $y = 2\max(0, x_1) + x_3 + \varepsilon$ with $\varepsilon \sim \Gauss(0, 0.3^2)$, and
+$x_2 = \rho x_1 + \sqrt{1 - \rho^2}\,z$ is a proxy of $x_1$ that the target never uses. With $\rho = 0.9$ and all three
+features tried at each split, the trees split mostly on $x_1$ and $x_3$, and the mean $\abs{\phi_2}$ is $0.04$ against
+$0.94$ for $x_1$ (path-dependent values). Trying one random feature per split forces about a third of the splits onto
+$x_2$. Its mean $\abs{\phi_2}$ rises to $0.23$ and that of $x_1$ falls to $0.69$: the forest now predicts partly
+through the proxy, and SHAP reports how the forest predicts. With $\rho = 0$ the same share of splits falls on $x_2$,
+but those splits separate rows of nearly equal target, and $x_2$'s mean $\abs{\phi_2}$ is $0.05$.
+
+Path-dependent and interventional values agree to within about $0.1$ in this example. Their base values differ: the
+path-dependent base is each tree's cover-weighted mean leaf value, averaged over the trees, and the interventional base
+is the mean prediction over the 80 background rows. Both satisfy
+efficiency to rounding error.
+
+<TreeShapProxy />
+
 ## Uses
 
 - **Local explanation.** The $\phi_j$ of one prediction show which features pushed it above or below the average.
 - **Global importance.** The mean of $\abs{\phi_j}$ over a data set ranks features. Unlike split-count or impurity
   importances, it is **consistent**: if a model changes so that a feature's contribution increases for every input,
-  its SHAP importance does not decrease <Cite id="lundberg2020" />.
+  its SHAP importance does not decrease <Cite id="lundberg2020" />. Impurity importances, one of a forest's own
+  <NoteLink to="random-forest-importance-and-out-of-bag-estimates">importance measures</NoteLink>, also favour
+  features with many candidate split points <Cite id="strobl2007" />.
 - **Interaction values.** A generalisation of the Shapley value to pairs splits each $\phi_j$ into a
   <NoteLink to="factorial-designs">main effect</NoteLink> and pairwise interaction effects, also computable in
   polynomial time for trees <Cite id="lundberg2020" />.

@@ -1,28 +1,254 @@
 ---
 title: 'Anchors'
 kind: technique
-summary: 'An anchor is an if-then rule on an input''s features under which a black-box model''s prediction stays the same with high probability, such as on 95% of perturbed samples. Anchors are found by beam search with precision estimated by the KL-LUCB bandit (Ribeiro et al.).'
-tags: [interpretability, rule-learning, bandits]
+summary: 'An anchor is an if-then rule on an input''s features under which a black-box model keeps its prediction with high probability, such as on 95% of perturbed inputs. Anchors are found by beam search over predicates, with precision estimated by KL-LUCB bandit sampling.'
+tags: [interpretability, rule-learning, bandits, worked-example]
 aliases: ['anchor explanations', 'scoped rules']
 requires: [interpretability, multi-armed-bandit]
-related: [explanation-by-rules, feature-attribution-methods, kullback-leibler-upper-confidence-bound, decision-lists-and-rule-sets]
-references: []
-status: stub
-updated: 2026-10-17
+partOf: [interpretability]
+related:
+  [
+    explanation-by-rules,
+    feature-attribution-methods,
+    kullback-leibler-upper-confidence-bound,
+    best-arm-identification,
+    decision-lists-and-rule-sets,
+    counterfactual-explanations,
+    intrinsically-interpretable-models,
+  ]
+references: [ribeiro2018anchors, kaufmann2013, ribeiro2016, garivier2011, hofmann1994statlog, molnar2022]
+status: draft
+updated: 2026-12-11
 ---
 
+import { AnchorSearch } from './AnchorSearch'
+
 <Definition>
-To be written.
+An **anchor** for a model $f$ at an input $\xvec_0$ is a rule $A$, a conjunction of predicates on interpretable features
+that $\xvec_0$ satisfies, under which the model keeps the prediction $f(\xvec_0)$ with probability at least a threshold
+$\tau$. The probability is taken over a perturbation distribution $\Dcal$ restricted to inputs that satisfy the rule,
+and is the anchor's **precision**. The share of draws from $\Dcal$ that satisfy the rule is its **coverage**. The
+anchors method of Ribeiro, Singh and Guestrin returns a rule of largest coverage among those certified, with confidence
+$1 - \delta$, to have precision at least $\tau$; it finds the rule by beam search
+and estimates precision with the KL-LUCB bandit algorithm <Cite id="ribeiro2018anchors" />.
 </Definition>
 
 ## Problem
 
+Local explanations such as <Gloss name="lime" /> and <Gloss name="shap" /> describe one prediction by a weight per
+feature (<NoteLink to="feature-attribution-methods">feature attribution methods</NoteLink>). The weights say how much
+each feature moved this prediction. They do not say for which other inputs the same weights hold. Ribeiro et al. call
+this the unclear coverage of linear explanations: a reader who saw the word "not" push one review towards positive may
+expect it to do so in the next review, where the model treats it differently <Cite id="ribeiro2018anchors" />.
+
+An anchor states its own scope. The rule "if the loan lasts at most 12 months, the amount is at most 1369 DM and the
+instalment rate is at most 2, the model rates the applicant good" applies exactly to the applicants who meet the three
+conditions and promises nothing about the others. Within its scope the model almost always agrees with it. The method
+keeps the setting of LIME <Cite id="ribeiro2016" />, a black box queried on perturbations of one input, and replaces the
+fitted linear surrogate by a rule whose precision is estimated by sampling and certified by a confidence bound. It is
+local like an attribution and written as a rule like a global surrogate (<NoteLink to="explanation-by-rules">explanation
+by rules</NoteLink>).
+
 ## Mechanism
+
+### Precision and coverage
+
+A predicate is a condition on one interpretable feature that $\xvec_0$ satisfies: "the word _not_ is present" for text,
+or "$x_j$ lies in the same quantile bin as $x_{0j}$" for a tabular feature $j$. A rule $A$ is a set of predicates, and
+$A(\zvec) = 1$ when an input $\zvec$ satisfies all of them. With $\Dcal(\cdot \mid A)$ the perturbation distribution
+conditioned on the rule holding,
+
+$$
+\begin{aligned}
+\operatorname{prec}(A) &= \expect_{\zvec \sim \Dcal(\cdot \mid A)}\big[\indicator[f(\zvec) = f(\xvec_0)]\big], \\
+\operatorname{cov}(A) &= \expect_{\zvec \sim \Dcal}\big[A(\zvec)\big].
+\end{aligned}
+$$
+
+Both are numbers in $[0, 1]$. The empty rule covers every input, and its precision is the share of perturbations that
+the model assigns the class $f(\xvec_0)$. Adding a predicate never raises coverage, since every input that satisfies the
+longer rule satisfied the shorter one. Precision usually rises as predicates pin down more of the input. A rule that
+fixes every feature to the exact value in $\xvec_0$ has precision 1 and coverage near 0. With coarse predicates such as
+quantile bins, even the rule with every feature can fall short of $\tau$.
+
+### The search problem
+
+Precision under an arbitrary model and distribution has no closed form, so it is estimated from samples and the
+requirement is stated with a confidence level <Cite id="ribeiro2018anchors" />:
+
+$$
+\max_{A \,:\, A(\xvec_0) = 1} \operatorname{cov}(A) \quad \text{subject to} \quad \prob\big(\operatorname{prec}(A) \ge \tau\big) \ge 1 - \delta.
+$$
+
+Ribeiro et al. use $\tau = 0.95$ and $\delta = 0.05$. Coverage needs no model calls: it is the share of data rows that
+satisfy the rule. Precision needs a model call per sample, so the search spends its budget on precision.
+
+For tabular data, $\Dcal$ is built from a held-out set of rows. A sample from $\Dcal(\cdot \mid A)$ keeps the predicates
+of $A$ and takes the rest of the row, as a whole, from a data row <Cite id="ribeiro2018anchors" />. Continuous features
+are discretised first, so a predicate fixes a feature to the bin that holds $x_{0j}$.
+
+### Beam search
+
+The number of rules grows exponentially with the number of features, so the search builds rules bottom up. It starts
+from the empty rule. At rule length $\ell$, every rule in the beam is extended by one predicate it does not yet contain,
+giving the candidates of length $\ell$. The $B$ candidates with the highest precision form the next beam. Every
+candidate whose precision is certified above $\tau$ is an anchor, and the search keeps the anchor of largest coverage
+found so far. Since coverage only falls as rules grow, a candidate whose coverage is already below that of the best
+anchor is dropped. With $B = 1$ the search is greedy and returns the shortest anchor it meets. Ribeiro et al. use
+$B = 10$.
+
+### Choosing the beam with a bandit
+
+Picking the $B$ most precise candidates from samples is a pure-exploration bandit problem
+(<NoteLink to="best-arm-identification">best-arm identification</NoteLink>). Each candidate $A$ is an arm. A pull draws
+$\zvec \sim \Dcal(\cdot \mid A)$ and returns the reward $\indicator[f(\zvec) = f(\xvec_0)]$, a
+<NoteLink to="bernoulli-distribution">Bernoulli</NoteLink> draw with mean $\operatorname{prec}(A)$. KL-LUCB
+<Cite id="kaufmann2013" /> keeps for each arm, after $n$ pulls with sample mean $\hat p$, the confidence interval
+
+$$
+\begin{aligned}
+U &= \max\set{q \ge \hat p : n \operatorname{kl}(\hat p, q) \le \beta}, \\
+L &= \min\set{q \le \hat p : n \operatorname{kl}(\hat p, q) \le \beta},
+\end{aligned}
+$$
+
+where $\operatorname{kl}(p, q) = p\log\frac{p}{q} + (1 - p)\log\frac{1 - p}{1 - q}$ is the <Gloss name="kl">KL
+divergence</Gloss> between Bernoulli distributions and $\beta$ is an exploration level that grows like
+$\log(K t^\alpha / \delta)$ with the round $t$, for $K$ arms and some $\alpha > 1$. Each round, KL-LUCB samples two
+arms: among the current top $B$ by $\hat p$, the one with the lowest $L$, and among the rest, the one with the highest
+$U$. It stops when the upper bound of the second arm exceeds the lower bound of the first by less than a tolerance
+$\varepsilon$, set to 0.1 in the paper. With probability at least $1 - \delta$, the weakest arm kept is then within
+$\varepsilon$ of the weakest of the true top $B$ <Cite id="ribeiro2018anchors" />.
+
+A kept candidate is sampled further until it is decided: it is an anchor once $L \ge \tau$ and is ruled out once
+$U < \tau$. The interval is the Chernoff bound inverted, as in
+<NoteLink to="kullback-leibler-upper-confidence-bound">KL-UCB</NoteLink> <Cite id="garivier2011" />. It is much tighter
+than <NoteLink to="hoeffdings-inequality">Hoeffding's</NoteLink> interval near 0 and 1, which is exactly where the
+precision of an anchor lies. When all $n$ samples agree with the prediction, $\hat p = 1$ and
+$\operatorname{kl}(1, q) = -\log q$, so the lower bound has the closed form
+
+$$
+L = e^{-\beta / n}.
+$$
+
+Certifying $L \ge \tau$ then takes $n \ge \beta / (-\log \tau)$ samples. Hoeffding's lower bound
+$1 - \sqrt{\beta / (2n)}$ needs $n \ge \beta / (2(1 - \tau)^2)$. At $\tau = 0.95$ the first is $19.5\,\beta$ and the
+second $200\,\beta$, ten times more.
 
 ## Worked example
 
+A loan model has three binary features of an applicant: high income $H$, low debt $D$ and a guarantor $G$. It approves
+when $H \wedge (D \vee G)$. The applicant $\xvec_0$ has $H = 1$, $D = 1$ and $G = 0$, so $f(\xvec_0)$ is approve. Under
+$\Dcal$ the three features are independent with $\prob(H = 1) = 0.5$, $\prob(D = 1) = 0.6$ and $\prob(G = 1) = 0.3$. The
+predicates that $\xvec_0$ satisfies are $H$, $D$ and $\neg G$. The beam keeps $B = 2$ rules, $\tau = 0.95$ and
+$\varepsilon = 0.1$. The bounds below use a fixed level $\beta = \log(1.1 \cdot 3 / 0.05) = 4.19$, the first-round level
+of the implementation in the figure for $K = 3$ predicates.
+
+**Exact precision and coverage.** Conditioning on a predicate fixes that feature and leaves the others at their
+marginals.
+
+| rule | precision | coverage |
+| --- | --- | --- |
+| $H$ | $\prob(D \vee G) = 1 - 0.4 \cdot 0.7 = 0.72$ | 0.5 |
+| $D$ | $\prob(H) = 0.5$ | 0.6 |
+| $\neg G$ | $\prob(H \wedge D) = 0.3$ | 0.7 |
+| $H \wedge D$ | 1 | 0.3 |
+| $H \wedge \neg G$ | $\prob(D) = 0.6$ | 0.35 |
+| $D \wedge \neg G$ | $\prob(H) = 0.5$ | 0.42 |
+
+The predicate with the largest coverage, $\neg G$, has the lowest precision: most applicants without a guarantor are
+refused. The anchor the search should find is $H \wedge D$, with precision 1 and coverage 0.3.
+
+**Length 1.** The search draws 32 samples for each candidate and observes 23, 16 and 10 approvals: $\hat p = 0.72$,
+$0.50$ and $0.31$. The KL intervals with $n = 32$ are $[0.47, 0.90]$, $[0.26, 0.74]$ and $[0.12, 0.57]$. The top two by
+$\hat p$ are $H$ and $D$. The weakest of them, $D$, has $L = 0.26$, and the strongest of the rest, $\neg G$, has
+$U = 0.57$. The gap $0.57 - 0.26 = 0.31$ exceeds $\varepsilon$, so KL-LUCB samples $D$ and $\neg G$ again. With 96
+samples each and sample means at the true values 0.50 and 0.30, the bounds are $L = 0.355$ for $D$ and $U = 0.444$ for
+$\neg G$. The gap 0.089 is below $\varepsilon$, so the beam becomes $\set{H, D}$. Neither is an anchor: the upper bound
+of $H$, 0.90, is already below $\tau$.
+
+**Length 2.** The candidates are $H \wedge D$, $H \wedge \neg G$ and $D \wedge \neg G$. After 32 samples, $H \wedge D$
+has 32 approvals, so $L = e^{-4.19/32} = 0.877$, below $\tau$, and the rule is undecided. The certificate needs
+$n \ge 4.19 / (-\log 0.95) = 81.7$, so after three batches of 32 the bound is $e^{-4.19/96} = 0.957 \ge 0.95$. The
+anchor is $H \wedge D$, "income high and debt low", with coverage 0.3. With Hoeffding's interval the same certificate
+would need 838 samples.
+
+## Anchors for a credit model
+
+The figure explains a <NoteLink to="random-forest">random forest</NoteLink> trained on the Statlog German credit data
+<Cite id="hofmann1994statlog" />: 1000 loan applicants with twelve attributes, each labelled a good or bad credit risk.
+The forest is trained on 700 applicants, and the anchor search of the omai engine explains its prediction for one of the
+300 others. Each feature is cut at the quartiles of the training rows, and a perturbed applicant is a training row whose
+anchored features are redrawn from training values in the explained applicant's bins.
+
+<AnchorSearch />
+
+With the defaults, the forest of 50 trees rates 77% of the test applicants correctly, against 72% for always predicting
+good. Applicant 2 asks for 1361 DM over 6 months and is rated good. At length 1 the leading rule is "duration at most 12
+months", with precision 0.88 and bounds $[0.82, 0.93]$, covering 36% of the training applicants. Adding "amount at most
+1369 DM" raises the precision to 0.93 with bounds $[0.91, 0.95]$ and halves the coverage to 18%. Adding "instalment rate
+at most 2" gives precision 0.97 with lower bound 0.956, which certifies the anchor at $\tau = 0.95$. It covers 4.3% of
+the training applicants, and the whole search drew 17,280 perturbed applicants. Among the 300 test applicants, the
+anchor covers 14, and the forest rates all 14 good.
+
+The threshold sets the trade between precision and coverage. For applicant 2, $\tau = 0.8$ gives the one-predicate
+anchor with coverage 36%, $\tau = 0.9$ the two-predicate rule with 18%, and $\tau = 0.99$ a rule of seven predicates
+that covers none of the training applicants. Applicant 3 shows the sample budget at work. The rule "checking account at
+least 200 DM or none" has estimated precision 0.957 after the cap of 2048 samples, but its lower bound is 0.940, so it
+is not certified at 0.95 and the search adds a predicate on the amount. Certifying a precision of 0.957 against
+$\tau = 0.95$ would take about 10,000 samples. At $\tau = 0.9$ the same rule is the anchor, with coverage 47%.
+
+Applicants the forest rates bad need longer anchors. Applicant 0 needs five predicates and covers 0.6% of the training
+rows. Applicant 20 has no anchor at all: no rule the search tries, up to the rule with all twelve bins, gets above a
+precision of about 0.83, because the forest's prediction changes within the applicant's own bins.
+
 ## Cost
+
+The cost of an anchor is the number of model calls. Each length evaluates up to $B \cdot d$ candidates for $d$ features,
+and each candidate needs enough samples to separate it from its rivals and then to decide it against $\tau$. A candidate
+whose true precision $p$ lies just above $\tau$ needs about $\beta / \operatorname{kl}(p, \tau)$ samples, which grows
+without bound as $p$ approaches $\tau$. Implementations therefore cap the samples per candidate (2048 in the figure) and
+accept the tolerance $\varepsilon$. In the figure a search takes 4,000 to 70,000 model calls and well under a second for
+a forest of 50 trees. Ribeiro et al. report a few seconds to a few minutes per explanation for their text, image and
+tabular models <Cite id="ribeiro2018anchors" />.
+
+The search is embarrassingly parallel within a round: the samples of one candidate are independent model calls on a
+batch of perturbed inputs. Coverage is computed on data rows and costs no model calls.
 
 ## Trade-offs
 
+- **Precision against coverage.** A higher $\tau$ gives a rule that is right more often about the model, on a smaller
+  part of the input space. Near the decision boundary, high precision is reachable only with very specific rules.
+- **Rules against weights.** In simulations on three tabular datasets with three model classes each, anchors kept their
+  promised precision on unseen test instances, between 93.4% and 99.7%. Applying the LIME explanation of a validation
+  instance to every test instance gave between 65.7% and 81.0% <Cite id="ribeiro2018anchors" />. In a user study with 26
+  participants, users shown anchors predicted the model's behaviour on new instances with higher precision in most
+  conditions, and in less time, than users shown LIME weights, and 21 of the 26 preferred anchors
+  <Cite id="ribeiro2018anchors" />. A weight explanation still applies everywhere and ranks every feature, while an
+  anchor says nothing outside its rule and names only the predicates it needed.
+- **Local against global.** An anchor explains one prediction. A <NoteLink to="explanation-by-rules">global rule
+  surrogate</NoteLink> describes the whole model with lower precision per rule. Ribeiro et al. select a small set of
+  anchors that together cover as many validation instances as possible, by a greedy submodular pick, to give an overview
+  of the model <Cite id="ribeiro2018anchors" />.
+- **Sufficient against necessary.** An anchor names conditions under which the prediction stays. A
+  <NoteLink to="counterfactual-explanations">counterfactual explanation</NoteLink> names a change under which it flips.
+  The two answer different questions and can be shown together.
+
 ## Pitfalls
+
+- **The anchor is about $\Dcal$, not about real inputs.** Perturbed rows mix values from different applicants and can be
+  implausible, such as a 60-month loan of 250 DM. The precision guarantee holds for the model on those rows. The figure
+  therefore also counts the test applicants the anchor covers and how many of them the model gives the same class.
+- **The discretisation is the vocabulary.** An anchor can only use the predicates it is offered. Quartile bins of a
+  binary feature can merge both values into one bin, giving a predicate such as `foreign worker ∈ {no, yes}` that every
+  row satisfies. Too coarse a binning hides the model's thresholds; too fine a binning makes every predicate cover
+  little.
+- **Overly specific anchors.** Predictions near the decision boundary or of a rare class need long rules with tiny
+  coverage, and such an anchor reports mainly that the input is near the boundary <Cite id="ribeiro2018anchors" />. When
+  no rule reaches $\tau$, the method has no explanation to give.
+- **Confidence is per decision.** The bound $1 - \delta$ holds for each comparison KL-LUCB makes, and a search makes
+  many. A capped candidate whose estimate exceeds $\tau$ but whose lower bound does not is rejected, as with applicant
+  3, so the threshold and the budget shape the anchor as much as the model does.
+- **Not causal.** An anchor describes the model's behaviour, not the world. A predicate on a protected attribute in an
+  anchor is evidence that the model uses it, which is how Ribeiro et al. found race and sex in anchors of a recidivism
+  model <Cite id="ribeiro2018anchors" />.

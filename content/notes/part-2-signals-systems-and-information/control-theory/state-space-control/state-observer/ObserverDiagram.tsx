@@ -1,5 +1,6 @@
-import { Diagram, Figure } from 'aifn-render'
-import type { DiagramSpec } from 'aifn-render'
+import { FigureFrame } from 'omai-render/react'
+import { Diagram } from '@/components/diagram/Diagram'
+import type { DiagramSpec } from '@/components/diagram/types'
 
 const spec: DiagramSpec = {
   nodes: [
@@ -59,7 +60,10 @@ const spec: DiagramSpec = {
 /** An observer-based controller: the plant, the observer that estimates its state, and state feedback. */
 export function ObserverDiagram() {
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
+      exportFormats={[]}
       title="Observer-based state feedback"
       caption="The observer runs a copy of the plant model on the same input u. It compares the predicted output ŷ = Cx̂ with the measured output y and feeds the difference back through the observer gain L. The controller applies the state-feedback gain K to the estimate x̂ instead of the unmeasured state x."
     >
@@ -67,6 +71,6 @@ export function ObserverDiagram() {
         spec={spec}
         ariaLabel="The input u drives both the plant and a model copy; the output error y minus y-hat is fed back into the model through L, and the estimate x-hat is fed through minus K to form u"
       />
-    </Figure>
+    </FigureFrame>
   )
 }

@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
-import { convolve } from 'aifn-compute/foundation/convolution'
-import { stream } from 'aifn-compute/foundation/random'
-import { toFlat, type Tensor } from 'aifn-compute/foundation/tensor'
-import { syntheticEcg, type SyntheticEcgOptions } from 'aifn-methods/data/signals'
+import { convolve } from 'omai-engine/numerics/convolution'
+import { keyFromPath } from 'omai-engine/random'
+import { toFlat } from 'omai-engine/tensor'
+import { syntheticEcg, type SyntheticEcgOptions } from './synthetic-ecg'
 
 /** A beat in a trace: where it is (its start for synthetic beats, its R peak for recorded ones) and whether it is ectopic. */
 export type Beat = { start: number; ectopic: boolean }
@@ -12,19 +12,15 @@ export type HeartbeatTrace = { x: number[]; clean: number[] | null; beats: Beat[
 
 /**
  * A synthetic trace of n samples from `syntheticEcg` (beats of 54 to 66 samples at 60 Hz, a fraction ectopic, plus
- * baseline wander and noise). The stream key keeps the traces these figures have always drawn.
+ * baseline wander and noise), drawn from the key of the seed.
  */
 export function syntheticTrace(
   n: number,
   seed: number,
   options: Pick<SyntheticEcgOptions, 'ectopic' | 'noise' | 'wander'>,
 ): HeartbeatTrace {
-  const ecg = syntheticEcg(stream(`dictionary-learning/heartbeat/${seed}`), { n, ...options })
-  return {
-    x: Array.from(toFlat(ecg.y)),
-    clean: Array.from(toFlat(ecg.clean)),
-    beats: ecg.beats.filter((b) => b.start < n),
-  }
+  const ecg = syntheticEcg(keyFromPath(0, `dictionary-learning/heartbeat/${seed}`), { n, ...options })
+  return { x: ecg.y, clean: ecg.clean, beats: ecg.beats.filter((b) => b.start < n) }
 }
 
 /** The recording is decimated by this factor, from 360 Hz to 90 Hz: about 53 samples per beat, like the synthetic trace. */
@@ -37,13 +33,13 @@ export type Recording = { x: number[]; beats: Beat[] }
 
 let recording: Promise<Recording> | null = null
 
-/** Loads the recording the first time it is asked for: its module holds the whole record (294 KB). */
+/** Loads the recording the first time it is asked for: its module holds the whole record (290 KB). */
 function loadRecording(): Promise<Recording> {
-  recording ??= import('aifn-methods/data/real/ecg')
-    .then(({ mitBihEcg }) => {
-      const ecg = mitBihEcg({ decimate: RECORDED_DECIMATE })
+  recording ??= import('./mit-bih-208')
+    .then(({ mitBihRecord208 }) => {
+      const ecg = mitBihRecord208(RECORDED_DECIMATE)
       return {
-        x: Array.from(toFlat(ecg.signal.data)),
+        x: ecg.x,
         // Premature ventricular beats ('V') are the ectopic beats; the few fusion and unclassified beats are not.
         beats: ecg.beats.map((b) => ({ start: b.sample, ectopic: b.symbol === 'V' })),
       }
@@ -124,6 +120,6 @@ export function overlapAdd(n: number, L: number, starts: readonly number[], mean
  */
 export function removeWander(x: readonly number[], width: number): number[] {
   const half = (width - 1) / 2
-  const sums = toFlat(convolve(Array.from(x), new Array<number>(width).fill(1), { mode: 'same' }) as Tensor)
+  const sums = toFlat(convolve(x, new Array<number>(width).fill(1), 'same'))
   return x.map((v, n) => v - sums[n] / (Math.min(n + half, x.length - 1) - Math.max(n - half, 0) + 1))
 }

@@ -1,19 +1,17 @@
-import { useContext, useMemo, type ReactNode } from 'react'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  Annotation,
-  choice,
-  Curve,
-  Figure,
-  formatNumber,
-  FrameContext,
-  Handle,
-  Plot,
-  Readout,
-  Segments,
-  slider,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
+  DraggableLine,
+  DraggablePoints,
+  FigureFrame,
+  onGraph,
+  ResponsiveChart,
+  Select,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
 
 type Fn = {
   label: string
@@ -55,37 +53,27 @@ type Name = keyof typeof FUNCTIONS
 
 const DOMAIN: [number, number] = [-3, 3]
 const H_MAX = 1
-const PANEL = 320
 const XS = Array.from({ length: 301 }, (_, i) => DOMAIN[0] + ((DOMAIN[1] - DOMAIN[0]) * i) / 300)
 /** Steps for the quotient panel; h = 0 is left out (the quotient is 0/0 there), which breaks the curve. */
 const HS = Array.from({ length: 401 }, (_, i) => -H_MAX + (2 * H_MAX * i) / 400)
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
 
-/** Plots inside a Figure take the frame's height; this gives the plots inside it a fixed height instead. */
-function FixedHeight({ height, children }: { height: number; children: ReactNode }) {
-  const frame = useContext(FrameContext)
-  return <FrameContext.Provider value={{ ...frame, height }}>{children}</FrameContext.Provider>
-}
+/** A value kept on its slider's grid of `step`. */
+const snap = (v: number, step: number) => Number((Math.round(v / step) * step).toFixed(2))
 
 /**
  * The secant through P = (a, f(a)) and Q = (a + h, f(a + h)) turning into the tangent as h shrinks. The right panel
  * plots the secant's slope against h: the derivative is the height that curve approaches at h = 0.
  */
 export function SecantTangent() {
-  const state = useFigureState({
-    name: choice<Name>(
-      (Object.keys(FUNCTIONS) as Name[]).map((value) => ({ value, label: FUNCTIONS[value].label })),
-      'square',
-      { label: 'function f(x)' },
-    ),
-    a: slider(-2, 2, 1, { step: 0.05, label: 'point a', onChart: true }),
-    h: slider(-H_MAX, H_MAX, 1, { step: 0.01, label: 'step h', onChart: true }),
-  })
-  const fn: Fn = FUNCTIONS[state.name]
-  const { a, h } = state
-  const setA = state.bind('a').set
-  const setH = state.bind('h').set
+  // a and h are set on the chart only: drag P and Q on the left, or the h line on the right.
+  const { values, set } = useParams({ name: 'square' as Name, a: 1, h: 1 })
+  const tokens = useTokens()
+  const fn: Fn = FUNCTIONS[values.name]
+  const { a, h } = values
+  const setA = (v: number) => set({ a: snap(clamp(v, -2, 2), 0.05) })
+  const setH = (v: number) => set({ h: snap(clamp(v, -H_MAX, H_MAX), 0.01) })
 
   const fa = fn.f(a)
   const fq = fn.f(a + h)
@@ -95,7 +83,6 @@ export function SecantTangent() {
   const vertical = fn.vertical?.(a) ?? false
 
   const curve = useMemo(() => XS.map(fn.f), [fn])
-  const line = (m: number) => DOMAIN.map((x) => fa + m * (x - a))
 
   // The quotient as a function of h at this a, with a gap at h = 0 where it is undefined.
   const quotient = useMemo(() => HS.map((s) => (Math.abs(s) < 1e-9 ? NaN : (fn.f(a + s) - fn.f(a)) / s)), [fn, a])
@@ -112,10 +99,80 @@ export function SecantTangent() {
     return [lo - pad, hi + pad]
   }, [quotient, fn, a])
 
-  const x = useAxis({ label: 'x', range: DOMAIN })
-  const y = useAxis({ label: 'y = f(x)', range: fn.range })
-  const hx = useAxis({ label: 'step h', range: [-H_MAX, H_MAX] })
-  const qy = useAxis({ label: 'secant slope', range: qRange })
+  const buildSecant = useCallback(
+    (fig: Figure) => {
+      const line = (m: number) => DOMAIN.map((x) => fa + m * (x - a))
+      return cartesian(
+        [
+          lines([
+            { name: `f(x) = ${fn.label}`, x: XS, y: curve, colour: tokens.fg },
+            ...(slope !== undefined ? [{ name: 'secant', x: DOMAIN, y: line(slope), colour: tokens.tab0 }] : []),
+            ...(derivative !== undefined
+              ? [{ name: 'tangent', x: DOMAIN, y: line(derivative), colour: tokens.tab1, dash: 'dashed' as const }]
+              : []),
+            ...(vertical
+              ? [{ name: 'tangent', x: [a, a], y: fn.range, colour: tokens.tab1, dash: 'dashed' as const, width: 2 }]
+              : []),
+            // The run h and the rise, one curve broken between the two legs.
+            ...(!zeroStep
+              ? [
+                  {
+                    name: 'run and rise',
+                    x: [a, a + h, NaN, a + h, a + h],
+                    y: [fa, fa, NaN, fa, fq],
+                    colour: tokens.fg,
+                    dash: 'dashed' as const,
+                    width: 1,
+                  },
+                ]
+              : []),
+          ]),
+        ],
+        {
+          figure: fig,
+          title: 'secant and tangent',
+          x: { label: 'x', limits: DOMAIN },
+          y: { label: 'y = f(x)', limits: fn.range },
+        },
+      )
+    },
+    [fn, curve, a, h, fa, fq, slope, derivative, vertical, zeroStep, tokens],
+  )
+  const buildQuotient = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'secant slope (f(a + h) − f(a)) / h', x: HS, y: quotient, colour: tokens.tab0 },
+            ...(derivative !== undefined
+              ? [{ x: [-H_MAX, H_MAX], y: [derivative, derivative], colour: tokens.tab1, dash: 'dashed' as const }]
+              : []),
+          ]),
+          ...(derivative !== undefined
+            ? [
+                points([
+                  {
+                    x: [H_MAX],
+                    y: [derivative],
+                    symbol: 'none',
+                    labels: ["f'(a)"],
+                    labelPosition: 'left',
+                    labelOffset: [0, -10],
+                    labelColour: tokens.tab1,
+                  },
+                ]),
+              ]
+            : []),
+        ],
+        {
+          figure: fig,
+          title: 'secant slope against h',
+          x: { label: 'step h', limits: [-H_MAX, H_MAX] },
+          y: { label: 'secant slope', limits: qRange },
+        },
+      ),
+    [quotient, derivative, qRange, tokens],
+  )
 
   const verdict = vertical
     ? 'does not exist (vertical tangent)'
@@ -124,9 +181,10 @@ export function SecantTangent() {
       : formatNumber(derivative)
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="From secant to tangent"
-      state={state}
       caption={
         <>
           Left: the secant (solid) is the straight line through P = (a, f(a)) and Q = (a + h, f(a + h)). Its slope is
@@ -137,60 +195,71 @@ export function SecantTangent() {
           +1, so there is no limit; for ∛x at a = 0 both sides shoot up and the tangent is vertical.
         </>
       }
-      readouts={
-        <>
-          <Readout
-            label="secant slope"
-            value={slope === undefined ? '0/0 (undefined at h = 0)' : formatNumber(slope)}
-          />
-          <Readout label="f'(a)" value={verdict} />
-          <Readout
-            label="gap"
-            value={slope === undefined || derivative === undefined ? '—' : formatNumber(Math.abs(slope - derivative))}
-          />
-          {derivative === undefined && fn.why && <Readout label="why" value={fn.why} />}
-        </>
+      controls={
+        <Select
+          label="function f(x)"
+          value={values.name}
+          onChange={(v) => set({ name: v })}
+          options={(Object.keys(FUNCTIONS) as Name[]).map((value) => ({ value, label: FUNCTIONS[value].label }))}
+        />
       }
+      readouts={[
+        { label: 'secant slope', value: slope === undefined ? '0/0 (undefined at h = 0)' : formatNumber(slope) },
+        { label: "f'(a)", value: verdict },
+        {
+          label: 'gap',
+          value: slope === undefined || derivative === undefined ? '—' : formatNumber(Math.abs(slope - derivative)),
+        },
+        ...(derivative === undefined && fn.why ? [{ label: 'why', value: fn.why }] : []),
+      ]}
     >
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <FixedHeight height={PANEL}>
-          <Plot x={x} y={y} title="secant and tangent">
-            <Curve name={`f(x) = ${fn.label}`} x={XS} y={curve} emphasis />
-            {slope !== undefined && <Curve name="secant" x={DOMAIN} y={line(slope)} slot={0} live />}
-            {derivative !== undefined && <Curve name="tangent" x={DOMAIN} y={line(derivative)} slot={1} dashed live />}
-            {vertical && (
-              <Segments
-                name="tangent"
-                segments={[{ from: [a, fn.range[0]], to: [a, fn.range[1]] }]}
-                slot={1}
-                dashed
-                width={2}
-                live
+        <ResponsiveChart
+          aspect={1.1}
+          narrowAspect={1.3}
+          build={buildSecant}
+          overlay={
+            <>
+              <DraggablePoints
+                points={[[a + h, fq]]}
+                labels={['Q']}
+                colour={tokens.fg}
+                constrain={onGraph(fn.f)}
+                onChange={(pts) => {
+                  const p = pts[0]
+                  if (p !== undefined) setH(p[0] - a)
+                }}
               />
-            )}
-            {!zeroStep && (
-              <Segments
-                name="run and rise"
-                segments={[
-                  { from: [a, fa], to: [a + h, fa] },
-                  { from: [a + h, fa], to: [a + h, fq] },
-                ]}
-                dashed
-                live
+              <DraggablePoints
+                points={[[a, fa]]}
+                labels={['P']}
+                colour={tokens.fg}
+                constrain={onGraph(fn.f, [-2, 2])}
+                onChange={(pts) => {
+                  const p = pts[0]
+                  if (p !== undefined) setA(p[0])
+                }}
               />
-            )}
-            <Handle kind="point" at={[a + h, fq]} label="Q" onDrag={([px]) => setH(clamp(px - a, -H_MAX, H_MAX))} />
-            <Handle kind="point" at={[a, fa]} label="P" onDrag={([px]) => setA(clamp(px, -2, 2))} />
-          </Plot>
-        </FixedHeight>
-        <FixedHeight height={PANEL}>
-          <Plot x={hx} y={qy} title="secant slope against h">
-            <Curve name="secant slope (f(a + h) − f(a)) / h" x={HS} y={quotient} slot={0} />
-            {derivative !== undefined && <Annotation y={derivative} text="f'(a)" slot={1} dashed live />}
-            <Handle {...state.handle('h', { label: 'h' })} />
-          </Plot>
-        </FixedHeight>
+            </>
+          }
+        />
+        <ResponsiveChart
+          aspect={1.1}
+          narrowAspect={1.3}
+          build={buildQuotient}
+          overlay={
+            <DraggableLine
+              axis="x"
+              value={h}
+              onChange={(v) => set({ h: v })}
+              min={-H_MAX}
+              max={H_MAX}
+              step={0.01}
+              label="h"
+            />
+          }
+        />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

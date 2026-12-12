@@ -1,6 +1,7 @@
 /** Toy data for the GP-LVM figures. */
 import { centre } from './gplvm'
-import { normal, stream } from 'aifn-compute/foundation/random'
+import { Generator } from 'omai-engine/random'
+import { item } from 'omai-engine/tensor'
 
 export const LOOP_N = 40
 
@@ -10,11 +11,11 @@ export const LOOP_N = 40
  * carry most of the variance, trace a figure of eight; the third separates the two branches where they cross.
  */
 export function loopData(): number[][] {
-  const g = stream(3)
+  const g = new Generator(3)
   const Y = Array.from({ length: LOOP_N }, (_, n) => {
     const t = (2 * Math.PI * n) / LOOP_N
     return [Math.sin(t), 0.8 * Math.sin(2 * t), 0.6 * Math.cos(t), 0.3 * Math.cos(3 * t)].map(
-      (v) => v + 0.03 * normal(g),
+      (v) => v + 0.03 * item(g.normal([])),
     )
   })
   return centre(Y).Y

@@ -1,22 +1,21 @@
-import { useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
+import { cartesian, type Curve, heatmap, histogram, lines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  choice,
-  Figure,
-  float,
-  formatNumber,
-  Handle,
-  int,
-  Plot,
-  Raster,
-  Readout,
-  seriesLayers,
-  type SeriesSpec,
-  slider,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
-import { gaussPdf, histogram } from '../_shared/sde'
-import { normal, stream } from 'aifn-compute/foundation/random'
+  DraggableLine,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  Select,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import palette from '@design/palette.json'
+import { gaussPdf, joinPaths } from '../_shared/sde'
+import { Generator, keyFromPath } from 'omai-engine/random'
+import { fokkerPlanck } from 'omai-engine/dynamics/pde'
+import { item, toFlat } from 'omai-engine/tensor'
 
 type Model = 'heat' | 'ou' | 'well'
 const DRIFTS: Record<Model, { f: (x: number) => number; label: string; potential: ((x: number) => number) | null }> = {
@@ -36,56 +35,46 @@ const PARTICLES = 3000
 const START_SD = 0.15
 const DENSITY_RANGE: [number, number] = [0, 1.2]
 const TIMES = Array.from({ length: FRAMES + 1 }, (_, k) => k * FRAME)
+const BINS = 64
+const MODELS: { value: Model; label: string }[] = (Object.keys(DRIFTS) as Model[]).map((m) => ({
+  value: m,
+  label: DRIFTS[m].label,
+}))
+const snap = (v: number, step: number) => Number((Math.round(v / step) * step).toFixed(2))
 /** Every second grid point, for the density map under the trajectories. */
 const MAP_ROWS = GRID.map((_, i) => i).filter((i) => i % 2 === 0)
 const MAP_Y = MAP_ROWS.map((i) => GRID[i])
 
 /**
- * Solve ∂p/∂t = −∂(f p)/∂x + ½σ² ∂²p/∂x² on [−4, 4] with no-flux walls: a conservative finite-volume scheme with
- * central or upwind drift flux, explicit in time, with the step chosen for stability. Returns one density per frame.
+ * Solve ∂p/∂t = −∂(f p)/∂x + ½σ² ∂²p/∂x² on [−4, 4] with no-flux walls: the engine's Scharfetter–Gummel finite volumes
+ * (one cell per grid point) stepped by Crank–Nicolson, ten steps per frame. Returns one density per frame.
  */
 function solveFokkerPlanck(f: (x: number) => number, sigma: number, x0: number): Float64Array[] {
-  const D = (sigma * sigma) / 2
-  const mids = GRID.slice(1).map((x) => x - DX / 2)
-  const fm = mids.map(f)
-  const fmax = Math.max(...fm.map(Math.abs), 1e-9)
-  const central = fm.map((v) => Math.abs(v) * DX < 1.5 * D)
-  const dtMax = Math.min(D > 0 ? (0.4 * DX * DX) / (2 * D) : Infinity, (0.5 * DX) / fmax)
-  const perFrame = Math.max(1, Math.ceil(FRAME / dtMax))
-  const dt = FRAME / perFrame
-  let p = Float64Array.from(GRID, (x) => gaussPdf(x, x0, START_SD ** 2))
-  const out = [p]
-  const J = new Float64Array(N + 1)
-  for (let frame = 0; frame < FRAMES; frame++) {
-    for (let s = 0; s < perFrame; s++) {
-      for (let i = 0; i < N - 1; i++) {
-        // Central differences where diffusion dominates the cell (accurate); upwind where drift does (stable).
-        const drift = central[i] ? (fm[i] * (p[i] + p[i + 1])) / 2 : fm[i] > 0 ? fm[i] * p[i] : fm[i] * p[i + 1]
-        J[i + 1] = drift - (D * (p[i + 1] - p[i])) / DX
-      }
-      const next = new Float64Array(N)
-      for (let i = 0; i < N; i++) next[i] = p[i] - (dt * (J[i + 1] - J[i])) / DX
-      p = next
-    }
-    out.push(p)
-  }
-  return out
+  const evolution = fokkerPlanck(
+    { drift: f, sigma: () => sigma },
+    (x) => gaussPdf(x, x0, START_SD ** 2),
+    [-L - DX / 2, L + DX / 2],
+    N,
+    { dt: FRAME / 10, tEnd: T_MAX, theta: 0.5, every: 10 },
+  )
+  const flat = Float64Array.from(toFlat(evolution.p))
+  return Array.from({ length: evolution.t.length }, (_, k) => flat.subarray(k * N, (k + 1) * N))
 }
 
 /** Euler–Maruyama particles with reflection at ±4, recorded at every frame. */
 function simulateParticles(f: (x: number) => number, sigma: number, x0: number, seed: number): Float64Array[] {
-  const rs = stream(seed)
+  const rs = new Generator(keyFromPath(0, seed))
   const sub = 10
   const h = FRAME / sub
   const sq = sigma * Math.sqrt(h)
-  let x = Float64Array.from({ length: PARTICLES }, () => x0 + START_SD * normal(rs))
+  let x = Float64Array.from({ length: PARTICLES }, () => x0 + START_SD * item(rs.normal([])))
   const out = [x]
   for (let frame = 0; frame < FRAMES; frame++) {
     const next = Float64Array.from(x)
     for (let i = 0; i < PARTICLES; i++) {
       let xi = next[i]
       for (let s = 0; s < sub; s++) {
-        xi += f(xi) * h + sq * normal(rs)
+        xi += f(xi) * h + sq * item(rs.normal([]))
         if (xi > L) xi = 2 * L - xi
         if (xi < -L) xi = -2 * L - xi
       }
@@ -112,84 +101,168 @@ function moments(xs: ArrayLike<number>, weights?: ArrayLike<number>) {
 }
 
 export function ParticlesAndDensity() {
-  const state = useFigureState({
-    model: choice<Model>(
-      (Object.keys(DRIFTS) as Model[]).map((m) => ({ value: m, label: DRIFTS[m].label })),
-      'ou',
-      { label: 'drift f(x)' },
-    ),
-    t: slider(0, T_MAX, 0.5, { step: FRAME, label: 'time t' }),
-    sigma: float(1, { min: 0.4, max: 1.5, step: 0.05, label: 'noise σ' }),
-    x0: float(2.5, { min: -3, max: 3, step: 0.05, label: 'start x₀' }),
-    count: int(20, { min: 1, max: 50, step: 1, label: 'paths', format: (v) => String(v) }),
-  })
+  const tk = useTokens()
+  const { values: state, set } = useParams({ model: 'ou' as Model, t: 0.5, sigma: 1, x0: 2.5, count: 20 })
 
   const { f, potential } = DRIFTS[state.model]
   const pde = useMemo(() => solveFokkerPlanck(f, state.sigma, state.x0), [f, state.sigma, state.x0])
   const particles = useMemo(() => simulateParticles(f, state.sigma, state.x0, 12), [f, state.sigma, state.x0])
 
   const frame = Math.round(state.t / FRAME)
-  const series = useMemo<SeriesSpec[]>(() => {
-    const hist = histogram(particles[frame], -L, L, 64)
-    const out: SeriesSpec[] = [
-      { name: '3,000 particles', type: 'bar', x: hist.x, y: hist.y, slot: 0 },
-      { name: 'Fokker–Planck density', type: 'line', x: GRID, y: Array.from(pde[frame]), emphasis: true },
-    ]
+  const densityLayers = useMemo(() => {
+    const xs = Array.from(particles[frame])
+    const curves: Curve[] = [{ name: 'Fokker–Planck density', x: GRID, y: Array.from(pde[frame]), colour: tk.fg }]
     if (potential) {
       // Stationary density ∝ exp(−2U/σ²).
       const un = GRID.map((x) => Math.exp((-2 * potential(x)) / state.sigma ** 2))
       const z = un.reduce((a, b) => a + b, 0) * DX
-      out.push({ name: 'stationary density', type: 'line', x: GRID, y: un.map((u) => u / z), dashed: true, slot: 1 })
+      curves.push({ name: 'stationary density', x: GRID, y: un.map((u) => u / z), colour: tk.tab1, dash: 'dashed' })
     }
-    return out
-  }, [particles, pde, frame, potential, state.sigma])
+    return [
+      histogram(xs, {
+        bins: BINS,
+        range: [-L, L],
+        weights: xs.map(() => BINS / (xs.length * 2 * L)),
+        name: '3,000 particles',
+        colour: tk.tab0,
+      }),
+      lines(curves),
+    ]
+  }, [particles, pde, frame, potential, state.sigma, tk])
 
   // The Fokker–Planck density over (t, x), with the first particles' trajectories drawn over it. The particles share one
   // random stream, so raising the count adds trajectories without changing the ones already drawn.
-  const densityMap = useMemo(() => MAP_ROWS.map((i) => pde.map((p) => p[i])), [pde])
-  const trajectories = useMemo<SeriesSpec[]>(
+  const densityMap = useMemo(
     () =>
-      Array.from({ length: state.count }, (_, i) => ({
-        name: 'particle trajectories',
-        type: 'line',
-        x: TIMES,
-        y: particles.map((frameStates) => frameStates[i]),
-        slot: 2,
-        thin: state.count > 1,
-      })),
-    [particles, state.count],
+      heatmap(
+        MAP_ROWS.map((i) => pde.map((p) => p[i])),
+        { x: TIMES, y: MAP_Y, ramp: palette.sequential, range: DENSITY_RANGE, label: 'density p_t(x)' },
+      ),
+    [pde],
+  )
+  const trajectories = useMemo(
+    () =>
+      lines([
+        {
+          name: 'particle trajectories',
+          ...joinPaths(
+            Array.from({ length: state.count }, (_, i) => ({
+              x: TIMES,
+              y: particles.map((frameStates) => frameStates[i]),
+            })),
+          ),
+          colour: tk.tab2,
+          ...(state.count > 1 ? { width: 1, opacity: 0.45 } : {}),
+        },
+      ]),
+    [particles, state.count, tk],
   )
 
   const pm = moments(particles[frame])
   const dm = moments(GRID, pde[frame])
-  const xAxis = useAxis({ label: 'x', range: [-L, L] })
-  const yAxis = useAxis({ label: 'density p_t(x)', range: [0, 1.2] })
-  const xAxis2 = useAxis({ label: 't' })
-  const yAxis2 = useAxis({ label: 'x' })
+  const buildDensity = useCallback(
+    (fig: Figure) =>
+      cartesian(densityLayers, {
+        figure: fig,
+        x: { label: 'x', limits: [-L, L] },
+        y: { label: 'density p_t(x)', limits: [0, 1.2] },
+      }),
+    [densityLayers],
+  )
+  const buildMap = useCallback(
+    (fig: Figure) =>
+      cartesian([densityMap, trajectories], {
+        figure: fig,
+        x: { label: 't', limits: [0, T_MAX] },
+        y: { label: 'x', limits: [-L, L] },
+      }),
+    [densityMap, trajectories],
+  )
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Particles and the density they follow"
-      state={state}
-      caption="Bars: a histogram of 3,000 particles simulated from the SDE dX = f(X) dt + σ dW, all released near x₀. Line: the density obtained by solving the Fokker–Planck equation numerically from the same start, with no simulation at all. The two agree at every time. With no drift the density spreads as the heat equation dictates; the spring pulls it to a fixed Gaussian; the double well splits it between two wells, and the dashed stationary density exp(−2U/σ²) is reached slowly when σ is small. Below, the numerical density over time and x, with the trajectories of some of the particles drawn over it as light lines; the paths slider sets how many. Each trajectory is rough, but together they fill the density. Drag the vertical line at x₀ to release the particles elsewhere, or the vertical line in the lower panel to move in time."
-
-      readouts={
+      caption="Bars: a histogram of 3,000 particles simulated from the SDE dX = f(X) dt + σ dW, all released near x₀. Line: the density obtained by solving the Fokker–Planck equation numerically from the same start, with no simulation at all. The two agree at every time. With no drift the density spreads as the heat equation dictates; the spring pulls it to a fixed Gaussian; the double well splits it between two wells, and the dashed stationary density exp(−2U/σ²) is reached slowly when σ is small. Below, the numerical density over time and x, with the trajectories of some of the particles drawn over it as light lines; the paths field sets how many. Each trajectory is rough, but together they fill the density. Drag the vertical line at x₀ to release the particles elsewhere, or the vertical line in the lower panel to move in time."
+      controls={
         <>
-          <Readout label="particle mean" value={formatNumber(pm.mean)} />
-          <Readout label="PDE mean" value={formatNumber(dm.mean)} />
-          <Readout label="particle variance" value={formatNumber(pm.variance)} />
-          <Readout label="PDE variance" value={formatNumber(dm.variance)} />
+          <Select label="drift f(x)" value={state.model} options={MODELS} onChange={(v) => set({ model: v })} />
+          <NumberField
+            label="time t"
+            value={state.t}
+            onChange={(v) => set({ t: snap(v, FRAME) })}
+            min={0}
+            max={T_MAX}
+            step={FRAME}
+          />
+          <NumberField
+            label="noise σ"
+            value={state.sigma}
+            onChange={(v) => set({ sigma: v })}
+            min={0.4}
+            max={1.5}
+            step={0.05}
+          />
+          <NumberField
+            label="start x₀"
+            value={state.x0}
+            onChange={(v) => set({ x0: v })}
+            min={-3}
+            max={3}
+            step={0.05}
+          />
+          <NumberField
+            label="paths"
+            value={state.count}
+            onChange={(v) => set({ count: v })}
+            min={1}
+            max={50}
+            step={1}
+            integer
+          />
         </>
       }
+      readouts={[
+        { label: 'particle mean', value: formatNumber(pm.mean) },
+        { label: 'PDE mean', value: formatNumber(dm.mean) },
+        { label: 'particle variance', value: formatNumber(pm.variance) },
+        { label: 'PDE variance', value: formatNumber(dm.variance) },
+      ]}
     >
-      <Plot x={xAxis} y={yAxis} height={320}>
-        {seriesLayers(series)}
-        <Handle {...state.handle('x0', { label: 'x₀' })} />
-      </Plot>
-      <Plot x={xAxis2} y={yAxis2} height={260}>
-        <Raster x={TIMES} y={MAP_Y} z={densityMap} range={DENSITY_RANGE} valueLabel={'density p_t(x)'} />
-        {seriesLayers(trajectories, { live: true })}
-        <Handle {...state.handle('t', { label: 't' })} />
-      </Plot>
-    </Figure>
+      <div className="flex flex-col gap-2">
+        <ResponsiveChart
+          aspect={720 / 320}
+          narrowAspect={1.4}
+          build={buildDensity}
+          overlay={
+            <DraggableLine
+              axis="x"
+              value={state.x0}
+              onChange={(v) => set({ x0: snap(v, 0.05) })}
+              min={-3}
+              max={3}
+              step={0.05}
+              label="x₀"
+            />
+          }
+        />
+        <ResponsiveChart
+          aspect={720 / 260}
+          narrowAspect={1.6}
+          build={buildMap}
+          overlay={
+            <DraggableLine
+              axis="x"
+              value={state.t}
+              onChange={(v) => set({ t: snap(v, FRAME) })}
+              min={0}
+              max={T_MAX}
+              step={FRAME}
+              label="t"
+            />
+          }
+        />
+      </div>
+    </FigureFrame>
   )
 }

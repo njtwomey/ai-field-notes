@@ -1,53 +1,90 @@
-import { useMemo } from 'react'
-import { Curve, Figure, formatNumber, Handle, int, Plot, Readout, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useState } from 'react'
+import { cartesian, lines } from 'omai-render/charts'
+import { extentOf, type Figure, niceRange, padRange, type Range, unionRange } from 'omai-render/figure'
+import { DraggableLine, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
 
 const EXPONENTS = Array.from({ length: 21 }, (_, i) => i + 2)
+const DIRECT = EXPONENTS.map((e) => 2 * e)
+const FAST = EXPONENTS.map((e) => e - 1 + Math.log2(e))
+
+/** An axis range that grows with the data and never shrinks (restarting when `key` changes). */
+function useHeld(values: readonly number[], key = ''): Range {
+  const fit = niceRange(padRange(extentOf(values) ?? [0, 1], 0.04))
+  const [held, setHeld] = useState({ key, range: fit })
+  const next = held.key === key ? (unionRange([held.range, fit]) ?? fit) : fit
+  if (held.key !== key || next[0] !== held.range[0] || next[1] !== held.range[1]) setHeld({ key, range: next })
+  return next
+}
 
 /** Complex multiplications for a length-N DFT: N² computed directly, (N/2) log₂ N with a radix-2 FFT. */
 export function OperationCount() {
-  const state = useFigureState({
-    p: int(10, { min: 2, max: 22, step: 1, label: 'log₂ N', format: (v) => String(v) }),
-  })
-  const n = 2 ** state.p
-
-  const series = useMemo(
-    () =>
-      [
-        { name: 'direct DFT: N²', x: EXPONENTS, y: EXPONENTS.map((e) => 2 * e), slot: 0 },
-        {
-          name: 'radix-2 FFT: (N/2) log₂ N',
-          x: EXPONENTS,
-          y: EXPONENTS.map((e) => e - 1 + Math.log2(e)),
-          slot: 1,
-        },
-      ] as const,
-    [],
-  )
+  const tk = useTokens()
+  const { values, set } = useParams({ p: 10 })
+  const n = 2 ** values.p
   const direct = n * n
-  const fast = (n / 2) * state.p
+  const fast = (n / 2) * values.p
 
-  const xAxis = useAxis({ label: 'log₂ N', range: [2, 22] })
-  const yAxis = useAxis({ label: 'log₂ (multiplications)', hold: 'union' })
+  const yRange = useHeld([...DIRECT, ...FAST])
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'direct DFT: N²', x: EXPONENTS, y: DIRECT, colour: tk.tab0 },
+            { name: 'radix-2 FFT: (N/2) log₂ N', x: EXPONENTS, y: FAST, colour: tk.tab1 },
+          ]),
+        ],
+        {
+          figure: fig,
+          x: { label: 'log₂ N', limits: [2, 22] },
+          y: { label: 'log₂ (multiplications)', limits: yRange },
+        },
+      ),
+    [yRange, tk],
+  )
+
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="How much the FFT saves"
-      state={state}
       caption="Complex multiplications for a length-N transform, on a log₂ scale on both axes. The direct DFT grows as N², the radix-2 FFT as (N/2) log₂ N. The gap is the speed-up, and it widens without bound. Drag N or use the slider."
-
-      readouts={
-        <>
-          <Readout label="N" value={n.toLocaleString()} />
-          <Readout label="direct" value={direct.toExponential(2)} />
-          <Readout label="FFT" value={fast.toExponential(2)} />
-          <Readout label="speed-up" value={`${formatNumber(direct / fast)}×`} />
-        </>
+      controls={
+        <NumberField
+          label="log₂ N"
+          value={values.p}
+          onChange={(v) => set({ p: v })}
+          min={2}
+          max={22}
+          step={1}
+          integer
+          format={(v) => String(v)}
+        />
       }
+      readouts={[
+        { label: 'N', value: n.toLocaleString() },
+        { label: 'direct', value: direct.toExponential(2) },
+        { label: 'FFT', value: fast.toExponential(2) },
+        { label: 'speed-up', value: `${formatNumber(direct / fast)}×` },
+      ]}
     >
-      <Plot x={xAxis} y={yAxis} height={260}>
-        <Curve {...series[0]} />
-        <Curve {...series[1]} />
-        <Handle kind="x" at={state.p} label="N" onDrag={(v) => state.set('p', Math.round(v))} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart
+        aspect={720 / 260}
+        narrowAspect={1.4}
+        build={build}
+        overlay={
+          <DraggableLine
+            axis="x"
+            value={values.p}
+            onChange={(v) => set({ p: Math.round(v) })}
+            min={2}
+            max={22}
+            step={1}
+            label="N"
+          />
+        }
+      />
+    </FigureFrame>
   )
 }

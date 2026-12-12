@@ -1,36 +1,26 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+
+type ProbeModeOption = 'distribution' | 'temporal' | 'screening'
+
+const PROBE_MODE_OPTIONS: { value: ProbeModeOption; label: string }[] = [
+  { value: 'distribution', label: 'Distribution & Skew (Zero-Inflation & Long Tails)' },
+  { value: 'temporal', label: 'Temporal Stability (Drift, Seasonality, Policy Shifting)' },
+  { value: 'screening', label: 'Single-Feature Screening (Predictive Power vs Leakage)' },
+]
 
 export function TargetExplorationVisualizer() {
-  const state = useFigureState({
-    probeMode: choice<'distribution' | 'temporal' | 'screening'>(
-      [
-        { value: 'distribution', label: 'Distribution & Skew (Zero-Inflation & Long Tails)' },
-        { value: 'temporal', label: 'Temporal Stability (Drift, Seasonality, Policy Shifting)' },
-        { value: 'screening', label: 'Single-Feature Screening (Predictive Power vs Leakage)' },
-      ],
-      'distribution',
-      { label: 'diagnostic lens' },
-    ),
-    zeroInflation: slider(0, 70, 30, {
-      step: 5,
-      label: 'zero-inflation % (point mass at y=0)',
-    }),
-    skewness: slider(0.4, 2.5, 1.4, {
-      step: 0.1,
-      label: 'continuous right-tail skewness',
-    }),
-    policyShift: slider(-25, 25, 12, {
-      step: 2,
-      label: 'week-6 policy step jump (% pts)',
-    }),
-    leakStrength: slider(0.0, 1.0, 0.7, {
-      step: 0.1,
-      label: 'post-outcome leakage in feature 3',
-    }),
+  const { values, set } = useParams({
+    probeMode: 'distribution' as ProbeModeOption,
+    zeroInflation: 30,
+    skewness: 1.4,
+    policyShift: 12,
+    leakStrength: 0.7,
   })
 
-  const { probeMode, zeroInflation, skewness, policyShift, leakStrength } = state
+  const { probeMode, zeroInflation, skewness, policyShift, leakStrength } = values
 
   const results = useMemo(() => {
     if (probeMode === 'distribution') {
@@ -89,80 +79,152 @@ export function TargetExplorationVisualizer() {
     }
   }, [probeMode, zeroInflation, skewness, policyShift, leakStrength])
 
-  const axisX = useAxis({
-    label:
-      probeMode === 'distribution'
-        ? 'Target Variable Value (y)'
-        : probeMode === 'temporal'
-          ? 'Time Period (Calendar Weeks)'
-          : 'Feature Index (1: Tenure, 2: Activity, 3: Suspect Flag, 4: Device, 5: Noise)',
-    range: probeMode === 'distribution' ? [-0.5, 10.5] : probeMode === 'temporal' ? [0.5, 12.5] : [0.5, 5.5],
-  })
-
-  const axisY = useAxis({
-    label:
-      probeMode === 'distribution'
-        ? 'Density / Frequency (%)'
-        : probeMode === 'temporal'
-          ? 'Positive Class Rate (%)'
-          : 'Univariate ROC-AUC (%)',
-    range: probeMode === 'distribution' ? [0, 80] : probeMode === 'temporal' ? [0, 50] : [45, 102],
-  })
+  const t = useTokens()
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([{ name: 'Observed Target Pattern', x: results.x, y: results.y, colour: t.tab0, width: 2.5 }]),
+          points([
+            {
+              name: 'Data Points',
+              x: results.x,
+              y: results.y,
+              colour: results.f3Auc > 85 && probeMode === 'screening' ? t.tab1 : t.tab0,
+              size: 7,
+            },
+          ]),
+          ...(probeMode === 'screening'
+            ? [
+                lines([
+                  {
+                    name: 'Leakage Threshold (85% AUC)',
+                    x: results.x,
+                    y: results.threshold,
+                    colour: t.tab2,
+                    width: 2,
+                    dash: 'dashed',
+                  },
+                ]),
+              ]
+            : []),
+        ],
+        {
+          figure: fig,
+          title: 'Target Diagnostics Profile',
+          x: {
+            label:
+              probeMode === 'distribution'
+                ? 'Target Variable Value (y)'
+                : probeMode === 'temporal'
+                  ? 'Time Period (Calendar Weeks)'
+                  : 'Feature Index (1: Tenure, 2: Activity, 3: Suspect Flag, 4: Device, 5: Noise)',
+            limits: (probeMode === 'distribution'
+              ? [-0.5, 10.5]
+              : probeMode === 'temporal'
+                ? [0.5, 12.5]
+                : [0.5, 5.5]) as [number, number],
+          },
+          y: {
+            label:
+              probeMode === 'distribution'
+                ? 'Density / Frequency (%)'
+                : probeMode === 'temporal'
+                  ? 'Positive Class Rate (%)'
+                  : 'Univariate ROC-AUC (%)',
+            limits: (probeMode === 'distribution' ? [0, 80] : probeMode === 'temporal' ? [0, 50] : [45, 102]) as [
+              number,
+              number,
+            ],
+          },
+        },
+      ),
+    [results, probeMode, t],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Target Variable Diagnostic Explorer"
-      state={state}
-      hoverReadout={false}
       caption="Interactive exploration of target characteristics: zero-inflation & skewness transformations, temporal base-rate regime shifts, and single-feature leakage screening."
-      readouts={
+      controls={
         <>
-          {probeMode === 'distribution' && (
-            <>
-              <Readout label="Zero Spike Mass" value={`${zeroInflation}%`} />
-              <Readout
-                label="Hurdle Recommendation"
-                value={zeroInflation > 20 ? 'Two-stage hurdle or Tweedie loss' : 'Standard regression suffices'}
-              />
-              <Readout label="Tail Skewness" value={`${skewness.toFixed(1)}`} />
-            </>
-          )}
-          {probeMode === 'temporal' && (
-            <>
-              <Readout label="Policy Step Jump" value={`${policyShift > 0 ? '+' : ''}${policyShift}% pts`} />
-              <Readout
-                label="Stationarity Status"
-                value={
-                  Math.abs(policyShift) > 10 ? 'Non-stationary regime shift (use time split)' : 'Stationary trajectory'
-                }
-              />
-            </>
-          )}
-          {probeMode === 'screening' && (
-            <>
-              <Readout label="Feature 3 Univariate AUC" value={`${results.f3Auc.toFixed(1)}%`} />
-              <Readout
-                label="Leakage Status"
-                value={results.f3Auc > 85 ? 'CRITICAL LEAKAGE DETECTED (Feature 3)' : 'Plausible predictor'}
-              />
-            </>
-          )}
+          <Select
+            label="diagnostic lens"
+            value={probeMode}
+            options={PROBE_MODE_OPTIONS}
+            onChange={(v) => set({ probeMode: v })}
+          />
+          <NumberField
+            label="zero-inflation % (point mass at y=0)"
+            value={zeroInflation}
+            onChange={(v) => set({ zeroInflation: v })}
+            min={0}
+            max={70}
+            step={5}
+            integer
+          />
+          <NumberField
+            label="continuous right-tail skewness"
+            value={skewness}
+            onChange={(v) => set({ skewness: v })}
+            min={0.4}
+            max={2.5}
+            step={0.1}
+          />
+          <NumberField
+            label="week-6 policy step jump (% pts)"
+            value={policyShift}
+            onChange={(v) => set({ policyShift: v })}
+            min={-25}
+            max={25}
+            step={2}
+            integer
+          />
+          <NumberField
+            label="post-outcome leakage in feature 3"
+            value={leakStrength}
+            onChange={(v) => set({ leakStrength: v })}
+            min={0.0}
+            max={1.0}
+            step={0.1}
+          />
         </>
       }
+      readouts={[
+        ...(probeMode === 'distribution'
+          ? [
+              { label: 'Zero Spike Mass', value: `${zeroInflation}%` },
+              {
+                label: 'Hurdle Recommendation',
+                value: zeroInflation > 20 ? 'Two-stage hurdle or Tweedie loss' : 'Standard regression suffices',
+              },
+              { label: 'Tail Skewness', value: `${skewness.toFixed(1)}` },
+            ]
+          : []),
+        ...(probeMode === 'temporal'
+          ? [
+              { label: 'Policy Step Jump', value: `${policyShift > 0 ? '+' : ''}${policyShift}% pts` },
+              {
+                label: 'Stationarity Status',
+                value:
+                  Math.abs(policyShift) > 10 ? 'Non-stationary regime shift (use time split)' : 'Stationary trajectory',
+              },
+            ]
+          : []),
+        ...(probeMode === 'screening'
+          ? [
+              { label: 'Feature 3 Univariate AUC', value: `${results.f3Auc.toFixed(1)}%` },
+              {
+                label: 'Leakage Status',
+                value: results.f3Auc > 85 ? 'CRITICAL LEAKAGE DETECTED (Feature 3)' : 'Plausible predictor',
+              },
+            ]
+          : []),
+      ]}
     >
-      <Plot x={axisX} y={axisY} title="Target Diagnostics Profile">
-        <Curve name="Observed Target Pattern" x={results.x} y={results.y} slot={0} width={2.5} />
-        <Points
-          name="Data Points"
-          x={results.x}
-          y={results.y}
-          slot={results.f3Auc > 85 && probeMode === 'screening' ? 1 : 0}
-          size={7}
-        />
-        {probeMode === 'screening' && (
-          <Curve name="Leakage Threshold (85% AUC)" x={results.x} y={results.threshold} slot={2} dashed width={2} />
-        )}
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

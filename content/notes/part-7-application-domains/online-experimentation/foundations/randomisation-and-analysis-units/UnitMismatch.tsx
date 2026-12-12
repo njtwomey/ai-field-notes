@@ -1,21 +1,24 @@
-import { useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  choice,
-  Curve,
-  Figure,
-  formatNumber,
-  Handle,
-  int,
-  Plot,
-  Readout,
-  slider,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
-import { normalCdf, normalQuantile } from 'aifn-compute/numerics/special'
+  Choice,
+  DraggableLine,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { ndtr, ndtri } from 'omai-engine/numerics/special'
+import { item } from 'omai-engine/tensor'
+import { fitRange, useHeldRange } from '../../_shared/figure-helpers'
+
+type Alpha = '0.01' | '0.05' | '0.1'
 
 const M_MAX = 50
-const ALPHAS = [
+const ALPHAS: { value: Alpha; label: string }[] = [
   { value: '0.01', label: '0.01' },
   { value: '0.05', label: '0.05' },
   { value: '0.1', label: '0.10' },
@@ -24,7 +27,7 @@ const ALPHAS = [
 /** Probability that a test which ignores within-unit correlation rejects a true null: |N(0, D)| ≥ z_{1−α/2}. */
 function falsePositiveRate(m: number, rho: number, alpha: number): number {
   const deff = 1 + (m - 1) * rho
-  return 2 * (1 - normalCdf(normalQuantile(1 - alpha / 2) / Math.sqrt(deff)))
+  return 2 * (1 - item(ndtr(item(ndtri(1 - alpha / 2)) / Math.sqrt(deff))))
 }
 
 /**
@@ -33,47 +36,87 @@ function falsePositiveRate(m: number, rho: number, alpha: number): number {
  * is N(0, D) under the null rather than N(0, 1).
  */
 export function UnitMismatch() {
-  const state = useFigureState({
-    m: int(10, { min: 1, max: M_MAX, step: 1, label: 'page views per user, m' }),
-    rho: slider(0, 0.5, 0.1, { step: 0.01, label: 'intra-user correlation ρ' }),
-    alpha: choice(ALPHAS, '0.05', { label: 'α' }),
-  })
+  const t = useTokens()
+  const { values, set } = useParams({ m: 10, rho: 0.1, alpha: '0.05' as Alpha })
+  const { m, rho, alpha } = values
 
-  const series = useMemo(() => {
-    const a = Number(state.alpha)
+  const curve = useMemo(() => {
+    const a = Number(alpha)
     const ms = Array.from({ length: M_MAX }, (_, i) => i + 1)
-    return [
-      { name: 'false-positive rate', x: ms, y: ms.map((k) => falsePositiveRate(k, state.rho, a)), slot: 0 },
-      { name: 'α', x: [1, M_MAX], y: [a, a], slot: 1, dashed: true },
-    ] as const
-  }, [state.rho, state.alpha])
+    return { ms, rate: ms.map((k) => falsePositiveRate(k, rho, a)), a }
+  }, [rho, alpha])
 
-  const deff = 1 + (state.m - 1) * state.rho
+  const deff = 1 + (m - 1) * rho
 
-  const xAxis = useAxis({ label: 'page views per user, m', range: [1, M_MAX] })
-  const yAxis = useAxis({ label: 'P(significant A/A test)', range: [0, undefined], hold: 'union' })
+  const yRange = useHeldRange(fitRange([...curve.rate, curve.a], { zero: true }))
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'false-positive rate', x: curve.ms, y: curve.rate, colour: t.tab0, width: 2 },
+            { name: 'α', x: [1, M_MAX], y: [curve.a, curve.a], colour: t.tab1, dash: 'dashed', width: 2 },
+          ]),
+        ],
+        {
+          figure: fig,
+          x: { label: 'page views per user, m', limits: [1, M_MAX] },
+          y: { label: 'P(significant A/A test)', limits: yRange },
+        },
+      ),
+    [curve, yRange, t],
+  )
+
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="A/A false positives when the analysis unit is finer than the randomisation unit"
-      state={state}
       caption="Users are randomised, but the test treats each of a user's m page views as an independent observation. Views of one user are correlated with intra-user correlation ρ, so the naive standard error is too small by a factor √(1 + (m − 1)ρ). The curve is the resulting probability that an A/A test is declared significant. Drag the line labelled m, or use its slider, to change the number of views per user."
-
-      readouts={
+      controls={
         <>
-          <Readout label="design effect 1 + (m − 1)ρ" value={formatNumber(deff)} />
-          <Readout label="naive se ÷ true se" value={formatNumber(1 / Math.sqrt(deff))} />
-          <Readout
-            label="A/A false-positive rate"
-            value={formatNumber(falsePositiveRate(state.m, state.rho, Number(state.alpha)))}
+          <NumberField
+            label="page views per user, m"
+            value={m}
+            onChange={(v) => set({ m: v })}
+            min={1}
+            max={M_MAX}
+            step={1}
+            integer
           />
+          <NumberField
+            label="intra-user correlation ρ"
+            value={rho}
+            onChange={(v) => set({ rho: v })}
+            min={0}
+            max={0.5}
+            step={0.01}
+          />
+          <Choice label="α" value={alpha} options={ALPHAS} onChange={(v) => set({ alpha: v })} />
         </>
       }
+      readouts={[
+        { label: 'design effect 1 + (m − 1)ρ', value: formatNumber(deff) },
+        { label: 'naive se ÷ true se', value: formatNumber(1 / Math.sqrt(deff)) },
+        { label: 'A/A false-positive rate', value: formatNumber(falsePositiveRate(m, rho, Number(alpha))) },
+      ]}
     >
-      <Plot x={xAxis} y={yAxis} height={300}>
-        <Curve {...series[0]} />
-        <Curve {...series[1]} />
-        <Handle kind="x" at={state.m} label="m" onDrag={(x) => state.set('m', Math.round(x))} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart
+        aspect={720 / 300}
+        narrowAspect={1.4}
+        build={build}
+        overlay={
+          <DraggableLine
+            axis="x"
+            value={m}
+            onChange={(x) => set({ m: Math.min(M_MAX, Math.max(1, Math.round(x))) })}
+            min={1}
+            max={M_MAX}
+            step={1}
+            label="m"
+          />
+        }
+      />
+    </FigureFrame>
   )
 }

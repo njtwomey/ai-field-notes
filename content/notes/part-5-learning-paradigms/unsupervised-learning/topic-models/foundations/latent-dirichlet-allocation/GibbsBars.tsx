@@ -1,17 +1,10 @@
-import { useMemo, useState } from 'react'
-import {
-  Curve,
-  Figure,
-  formatNumber,
-  int,
-  Player,
-  Plot,
-  Raster,
-  Readout,
-  slider,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import palette from '@design/palette.json'
+import { cartesian, heatmap, lines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, Player, ResponsiveChart, useParams, usePlayback, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { fitRange, useHeldRange } from '../../../_shared/charts'
 import { K, TRUE_TOPICS, V, corpus, distanceToTruth, initialise, logLikelihood, sweep, topicWord } from './gibbs'
 
 const WORDS = Array.from({ length: V }, (_, w) => w + 1)
@@ -38,14 +31,16 @@ function alignToTruth(phi: number[][]): number[][] {
 /** What the figure shows after each sweep: the aligned topic–word table, the log-likelihood, the distance to the truth. */
 type Snapshot = { shown: number[][]; ll: number; distance: number }
 
+/** A topic–word table as cells: words across, topics up. */
+const table = (z: number[][]) =>
+  heatmap(z, { x: WORDS, y: TOPICS, smooth: 'cells', ramp: palette.sequential, range: [0, 0.4], label: 'φ' })
+const TRUE_TABLE = table(TRUE_TOPICS)
+
 export function GibbsBars() {
-  const docs = useMemo(() => corpus(200, 40, 5), [])
-  const state = useFigureState({
-    alpha: slider(0.05, 2, 0.3, { step: 0.05, label: 'α (document–topic prior)' }),
-    beta: slider(0.01, 1, 0.1, { step: 0.01, label: 'β (topic–word prior)' }),
-    seed: int(1, { ge: 0, label: 'seed' }),
-  })
+  const docs = useMemo(() => corpus(200, 40, 0), [])
+  const { values: state, set } = useParams({ alpha: 0.3, beta: 0.1, seed: 1 })
   const { alpha, beta, seed } = state
+  const tk = useTokens()
   const trace = useMemo(() => {
     const snap = (s: ReturnType<typeof initialise>): Snapshot => {
       const phi = topicWord(s, beta)
@@ -60,44 +55,80 @@ export function GibbsBars() {
     return out
   }, [docs, seed, alpha, beta])
   // Sweeps made: the walk-through position. It counts sweeps, so it keeps its meaning when the priors change.
-  const [step, setStep] = useState(0)
+  const walk = usePlayback(SWEEPS + 1, { fps: 60 })
+  const step = walk.frame
   const now = trace[step]
-  const sweeps = useMemo(() => trace.slice(0, step + 1).map((_, i) => i), [trace, step])
-  const history = useMemo(() => trace.slice(0, step + 1).map((t) => t.ll), [trace, step])
+  const learned = useMemo(() => table(now.shown), [now])
+  const llRange = useHeldRange(fitRange(trace.slice(0, step + 1).map((t) => t.ll)))
 
-  const xAxis = useAxis({ label: 'word' })
-  const yAxis = useAxis({ label: 'true topic' })
-  const xAxis2 = useAxis({ label: 'word' })
-  const yAxis2 = useAxis({ label: 'learned topic' })
-  const xAxis3 = useAxis({ label: 'sweep', range: [0, SWEEPS] })
-  const yAxis3 = useAxis({ label: 'log p(w | z)', hold: 'union' })
+  const buildTrue = useCallback(
+    (fig: Figure) => cartesian([TRUE_TABLE], { figure: fig, x: { label: 'word' }, y: { label: 'true topic' } }),
+    [],
+  )
+  const buildLearned = useCallback(
+    (fig: Figure) => cartesian([learned], { figure: fig, x: { label: 'word' }, y: { label: 'learned topic' } }),
+    [learned],
+  )
+  const buildLl = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name: 'log-likelihood',
+              x: trace.slice(0, step + 1).map((_, i) => i),
+              y: trace.slice(0, step + 1).map((t) => t.ll),
+              colour: tk.tab0,
+              width: 2,
+            },
+          ]),
+        ],
+        { figure: fig, x: { label: 'sweep', limits: [0, SWEEPS] }, y: { label: 'log p(w | z)', limits: llRange } },
+      ),
+    [trace, step, llRange, tk],
+  )
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Collapsed Gibbs sampling recovers the bars topics"
-      state={state}
-      caption="The vocabulary is nine words on a 3 × 3 grid. The six true topics (left) are the three rows and three columns of the grid. 200 documents of 40 words were generated from them. Starting from random assignments, each sweep resamples every token's topic. Play through the first sweeps: the learned topic–word distributions (middle, matched to the true topics for display) sharpen into bars within about 20 sweeps, and the log-likelihood (right) levels off."
+      playback={walk}
       controls={
-        <Player value={step} onChange={setStep} count={SWEEPS + 1} label="sweeps" format={(k) => `${k} of ${SWEEPS}`} />
+        <div className="flex w-full flex-col gap-3">
+          <div className="flex flex-wrap gap-2">
+            <NumberField
+              label="α (document–topic prior)"
+              value={alpha}
+              onChange={(v) => set({ alpha: v })}
+              min={0.05}
+              max={2}
+              step={0.05}
+            />
+            <NumberField
+              label="β (topic–word prior)"
+              value={beta}
+              onChange={(v) => set({ beta: v })}
+              min={0.01}
+              max={1}
+              step={0.01}
+            />
+            <NumberField label="seed" value={seed} onChange={(v) => set({ seed: v })} min={0} integer />
+          </div>
+          <Player controller={walk} stamp={(k) => `sweeps ${k} of ${SWEEPS}`} />
+        </div>
       }
-      readouts={
-        <>
-          <Readout label="sweeps" value={step} />
-          <Readout label="log p(w | z)" value={formatNumber(now.ll)} />
-          <Readout label="mean distance to nearest true topic" value={formatNumber(now.distance)} />
-        </>
-      }
+      caption="The vocabulary is nine words on a 3 × 3 grid. The six true topics (left) are the three rows and three columns of the grid. 200 documents of 40 words were generated from them. Starting from random assignments, each sweep resamples every token's topic. Play through the first sweeps: the learned topic–word distributions (middle, matched to the true topics for display) sharpen into bars within about 20 sweeps, and the log-likelihood (right) levels off."
+      readouts={[
+        { label: 'sweeps', value: String(step) },
+        { label: 'log p(w | z)', value: formatNumber(now.ll) },
+        { label: 'mean distance to nearest true topic', value: formatNumber(now.distance) },
+      ]}
     >
       <div className="grid gap-4 lg:grid-cols-3">
-        <Plot x={xAxis} y={yAxis} height={280}>
-          <Raster x={WORDS} y={TOPICS} z={TRUE_TOPICS} range={[0, 0.4]} valueLabel={'φ'} />
-        </Plot>
-        <Plot x={xAxis2} y={yAxis2} height={280}>
-          <Raster x={WORDS} y={TOPICS} z={now.shown} range={[0, 0.4]} valueLabel={'φ'} />
-        </Plot>
-        <Plot x={xAxis3} y={yAxis3} height={280}>
-          <Curve name="log-likelihood" x={sweeps} y={history} slot={0} />
-        </Plot>
+        <ResponsiveChart className="min-w-0" aspect={720 / 280} narrowAspect={240 / 280} build={buildTrue} />
+        <ResponsiveChart className="min-w-0" aspect={720 / 280} narrowAspect={240 / 280} build={buildLearned} />
+        <ResponsiveChart className="min-w-0" aspect={720 / 280} narrowAspect={240 / 280} build={buildLl} />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

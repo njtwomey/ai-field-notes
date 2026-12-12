@@ -3,12 +3,20 @@ title: CLIP
 kind: concept
 summary: CLIP trains an image encoder and a text encoder so that matching image–caption pairs have high cosine similarity, with a symmetric InfoNCE loss over each batch. A new class set is then classified zero-shot by embedding a caption for each class and picking the most similar one.
 tags: [deep-learning, representation-learning, multimodal, computer-vision, nlp, worked-example]
-aliases: [contrastive language-image pretraining, contrastive language-image pre-training, image-text contrastive learning, prompt ensembling, ALIGN, SigLIP, dual encoder]
+aliases: [contrastive language-image pretraining, contrastive language-image pre-training, image-text contrastive learning, prompt ensembling, dual encoder]
 requires: [contrastive-learning]
-related: [clip-score, transfer-learning-and-fine-tuning]
+related:
+  [
+    clip-score,
+    transfer-learning-and-fine-tuning,
+    contrastive-language-image-pretraining-variants,
+    modality-gap,
+    multimodal-embedding-spaces,
+    vision-language-connectors,
+  ]
 references: [radford2021, jia2021, zhai2023, oord2018, yuksekgonul2023]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-05
 ---
 
 import { ClipDiagram } from './ClipDiagram'
@@ -49,8 +57,9 @@ $$
 <ClipExplorer />
 
 Each half is the InfoNCE loss of <NoteLink to="contrastive-learning">contrastive learning</NoteLink> with $N$
-candidates. By the InfoNCE bound, each half gives $I(\text{image}; \text{text}) \ge \log N - \mathcal{L}_{\text{half}}$
-<Cite id="oord2018" />. The loss trains both encoders to keep the information that images and their captions share.
+candidates. By the <NoteLink to="mutual-information-maximisation">InfoNCE bound</NoteLink>, each half gives
+$I(\text{image}; \text{text}) \ge \log N - \mathcal{L}_{\text{half}}$ <Cite id="oord2018" />. The loss trains both
+encoders to keep the information that images and their captions share.
 
 CLIP used batches of 32,768 pairs, so each image is contrasted with 32,767 texts. The temperature is learned as a
 log-parameterised scale, initialised to $\tau = 0.07$ and clipped so that $1/\tau$ never exceeds 100
@@ -96,21 +105,27 @@ $$
 At $\tau = 0.07$, the value at initialisation, the logits are 4.43, 3.71 and 3.14, and the probabilities are 0.566,
 0.277 and 0.157. The ranking is the same; the learned temperature decides how confident the model is.
 
-## Related models
+## Variants
 
-- **ALIGN** trains the same dual-encoder objective on 1.8 billion noisy image–alt-text pairs with minimal filtering,
-  and shows that scale compensates for noise <Cite id="jia2021" />.
-- **SigLIP** replaces the softmax with an independent binary classification of every image–text pair in the batch,
-  $-\log \sigma\paren{z_{ij} (\uvec_i^{\tr} \vvec_j / \tau + b)}$ with $z_{ij} = 1$ for matching pairs and $-1$
-  otherwise <Cite id="zhai2023" />. The loss has no normaliser over the batch, so it needs no all-to-all communication
-  of embeddings across devices and works well at smaller <NoteLink to="minibatching-and-batch-size">batch
-  sizes</NoteLink>.
+ALIGN trains the same objective on 1.8 billion noisy image–alt-text pairs <Cite id="jia2021" />. SigLIP replaces the
+softmax with an independent sigmoid loss for every image–text pair, which needs no normalisation over the batch and
+works well at smaller <NoteLink to="minibatching-and-batch-size">batch sizes</NoteLink> <Cite id="zhai2023" />. These
+and other variants, which lock a pretrained image tower, mask image patches or add a captioning loss, are compared in
+<NoteLink to="contrastive-language-image-pretraining-variants">variants of contrastive language–image
+pretraining</NoteLink>.
 
 ## Uses
 
 CLIP embeddings serve image search by text and text search by image, zero-shot classification, and as a frozen image
-encoder for other models. The <NoteLink to="dot-product">cosine similarity</NoteLink> between an image and a caption
-also serves as an evaluation metric for generated images, <NoteLink to="clip-score">CLIPScore</NoteLink>.
+encoder for other models, including <NoteLink to="multimodal-language-models">multimodal language models</NoteLink>,
+which read CLIP's image features through <NoteLink to="vision-language-connectors">vision–language
+connectors</NoteLink>. The <NoteLink to="dot-product">cosine similarity</NoteLink> between an image and a caption also
+serves as an evaluation metric for generated images, <NoteLink to="clip-score">CLIPScore</NoteLink>.
+
+In the trained space, image embeddings and text embeddings occupy two separate cones, offset by the
+<NoteLink to="modality-gap">modality gap</NoteLink>, so an image is closer to other images than to its own caption.
+Further modalities, such as audio and depth, can be bound to the same space through its images, which turns it into a
+<NoteLink to="multimodal-embedding-spaces">multimodal embedding space</NoteLink>.
 
 ## Assumptions
 

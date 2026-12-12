@@ -1,24 +1,21 @@
-import { useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
+import { cartesian, histogram as barsLayer, lines, rug } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  Bars,
-  choice,
-  Curve,
-  Figure,
-  float,
-  formatNumber,
-  Handle,
-  int,
-  Plot,
-  Readout,
-  Rug,
-  Segments,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
-import { Normal } from 'aifn-compute/probability/distributions'
-import { linspace, toFlat } from 'aifn-compute/foundation/tensor'
-import { histogram } from 'aifn-compute/probability/stats'
-import { drawSamples, logP, logQ, logRatio, type Shift } from '../_shared/ratio'
+  DraggablePoints,
+  FigureFrame,
+  NumberField,
+  onGraph,
+  ResponsiveChart,
+  Select,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { normal } from 'omai-engine/dists'
+import { histogram } from 'omai-engine/stats'
+import { item, linspace, toFlat } from 'omai-engine/tensor'
+import { drawSamples, logP, logPAt, logQAt, logRatioAt, type Shift } from '../_shared/ratio'
 
 const LO = -4
 const HI = 5
@@ -33,13 +30,17 @@ const TARGETS = {
   tail: { label: '1{x > 1.5}', f: (x: number) => (x > 1.5 ? 1 : 0) },
 } as const
 type Target = keyof typeof TARGETS
+const TARGET_OPTIONS = (Object.keys(TARGETS) as Target[]).map((value) => ({ value, label: TARGETS[value].label }))
 
-/** E_p[f] for p = N(m, s²), from the engine's normal distribution. */
+/** Snap to the old slider's step of 0.05 and keep the mean in [−2, 3]. */
+const snapMean = (x: number) => Number((Math.round(Math.min(3, Math.max(-2, x)) / 0.05) * 0.05).toFixed(2))
+
+/** E_p[f] for p = N(m, s²), from omai's normal distribution. */
 function expectation(target: Target, s: Shift) {
-  const p = Normal(s.mean, s.sd)
-  if (target === 'x') return p.mean() as number
-  if (target === 'square') return (p.variance() as number) + (p.mean() as number) ** 2
-  return 1 - (p.cdf(1.5) as number)
+  const p = normal(s.mean, s.sd)
+  if (target === 'x') return item(p.mean())
+  if (target === 'square') return item(p.variance()) + item(p.mean()) ** 2
+  return 1 - item(p.cdf(1.5))
 }
 
 /**
@@ -47,38 +48,30 @@ function expectation(target: Target, s: Shift) {
  * p = N(m, s²): its weighted histogram follows p, and weighted averages estimate expectations under p.
  */
 export function ReweightingDemo() {
-  const state = useFigureState({
-    mean: float(1, { min: -2, max: 3, step: 0.05, label: 'mean of p', onChart: true }),
-    sd: float(0.6, { min: 0.3, max: 1.6, step: 0.05, label: 'standard deviation of p' }),
-    n: int(300, { min: 20, max: 2000, label: 'points drawn from q', suggestions: [50, 300, 2000] }),
-    target: choice(
-      (Object.keys(TARGETS) as Target[]).map((value) => ({ value, label: TARGETS[value].label })),
-      'x',
-      { label: 'average of' },
-    ),
-    seed: int(1, { min: 0, max: 999, label: 'seed' }),
-  })
-  const shift: Shift = useMemo(() => ({ mean: state.mean, sd: state.sd }), [state.mean, state.sd])
+  const t = useTokens()
+  const { values, set } = useParams({ mean: 1, sd: 0.6, n: 300, target: 'x' as Target, seed: 1 })
+  const { mean, sd, target } = values
+  const shift: Shift = useMemo(() => ({ mean, sd }), [mean, sd])
 
-  const xq = useMemo(() => drawSamples(state.seed, 1, state.n, { mean: 0, sd: 1 }).xq, [state.seed, state.n])
-  const weights = useMemo(() => xq.map((x) => Math.exp(logRatio(x, shift))), [xq, shift])
+  const xq = useMemo(() => drawSamples(values.seed, 1, values.n, { mean: 0, sd: 1 }).xq, [values.seed, values.n])
+  const weights = useMemo(() => logRatioAt(xq, shift).map(Math.exp), [xq, shift])
 
   const curves = useMemo(
     () => ({
-      p: X.map((x) => Math.exp(logP(x, shift))),
-      q: X.map((x) => Math.exp(logQ(x))),
-      r: X.map((x) => Math.exp(logRatio(x, shift))),
+      p: logPAt(X, shift).map(Math.exp),
+      q: logQAt(X).map(Math.exp),
+      r: logRatioAt(X, shift).map(Math.exp),
     }),
     [shift],
   )
 
   const bars = useMemo(() => {
-    const plain = histogram(xq, { bins: EDGES })
-    const weighted = histogram(xq, { bins: EDGES, weights })
-    return { plain: toFlat(plain.density), weighted: toFlat(weighted.density) }
+    const plain = histogram(xq, { bins: EDGES, density: true })
+    const weighted = histogram(xq, { bins: EDGES, weights, density: true })
+    return { plain: toFlat(plain.counts), weighted: toFlat(weighted.counts) }
   }, [xq, weights])
 
-  const f = TARGETS[state.target].f
+  const f = TARGETS[target].f
   const n = xq.length
   const sumW = weights.reduce((a, w) => a + w, 0)
   const sumW2 = weights.reduce((a, w) => a + w * w, 0)
@@ -87,55 +80,128 @@ export function ReweightingDemo() {
   const selfNormalised = xq.reduce((a, x, i) => a + weights[i] * f(x), 0) / sumW
   const ess = (sumW * sumW) / sumW2
 
+  // Each point's weight as a stem from 0 to r(x), one curve broken by NaN.
   const stems = useMemo(
-    () => xq.map((x, i) => ({ from: [x, 0] as const, to: [x, weights[i]] as const })),
+    () => ({
+      x: xq.flatMap((x) => [x, x, Number.NaN]),
+      y: xq.flatMap((_, i) => [0, weights[i], Number.NaN]),
+    }),
     [xq, weights],
   )
+  const peak = Math.exp(logP(mean, shift))
 
-  const xa = useAxis({ label: 'x', range: [LO, HI] })
-  const ya = useAxis({ label: 'density', range: [0, undefined] })
-  const xb = useAxis({ label: 'x', range: [LO, HI] })
-  const yb = useAxis({ label: 'r(x) = p(x) / q(x)', range: [0, undefined] })
-  const peak = Math.exp(logP(state.mean, shift))
+  const buildDensities = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          barsLayer(MIDS, { bins: EDGES, weights: bars.plain, name: 'q sample', colour: t.tab0, opacity: 0.25 }),
+          barsLayer(MIDS, {
+            bins: EDGES,
+            weights: bars.weighted,
+            name: 'q sample weighted by r',
+            colour: t.tab1,
+            opacity: 0.35,
+          }),
+          lines([
+            { name: 'q(x)', x: X, y: curves.q, colour: t.tab0, width: 2 },
+            { name: 'p(x)', x: X, y: curves.p, colour: t.tab1, width: 2 },
+          ]),
+        ],
+        {
+          figure: fig,
+          x: { label: 'x', limits: [LO, HI] },
+          y: { label: 'density', limits: { kind: 'auto', includeZero: true } },
+        },
+      ),
+    [bars, curves, t],
+  )
+
+  const buildWeights = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'weight of each point', x: stems.x, y: stems.y, colour: t.tab1, width: 1 },
+            { name: 'r(x)', x: X, y: curves.r, colour: t.fg, width: 2 },
+          ]),
+          rug(xq, { name: 'q sample', colour: t.tab0 }),
+        ],
+        {
+          figure: fig,
+          x: { label: 'x', limits: [LO, HI] },
+          y: { label: 'r(x) = p(x) / q(x)', limits: { kind: 'auto', includeZero: true } },
+        },
+      ),
+    [stems, curves, xq, t],
+  )
+
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Reweighting a sample from q into a sample from p"
-      state={state}
       caption="Left: the denominator q = N(0, 1), the numerator p, a histogram of the sample from q, and the same histogram with each point weighted by r(x). The weighted histogram follows p. Drag the peak of p to move it. Right: the ratio r(x) and the weight it gives each point of the sample, as a stem. When p is narrower than q the weights are bounded; when p is wider, or moved far from q, a few points in the tail of q carry most of the weight and the effective sample size collapses."
-      readouts={
+      controls={
         <>
-          <Readout
-            label={`E_p[${TARGETS[state.target].label}], exact`}
-            value={formatNumber(expectation(state.target, shift))}
+          <NumberField
+            label="standard deviation of p"
+            value={sd}
+            onChange={(v) => set({ sd: v })}
+            min={0.3}
+            max={1.6}
+            step={0.05}
           />
-          <Readout label="plain average over the q sample" value={formatNumber(plainMean)} />
-          <Readout label="weighted average (1/n) Σ r f" value={formatNumber(weightedMean)} />
-          <Readout label="self-normalised Σ r f / Σ r" value={formatNumber(selfNormalised)} />
-          <Readout label="effective sample size" value={`${formatNumber(ess)} of ${n}`} />
-          <Readout label="largest weight" value={formatNumber(Math.max(...weights))} />
+          <NumberField
+            label="points drawn from q"
+            value={values.n}
+            onChange={(v) => set({ n: v })}
+            min={20}
+            max={2000}
+            integer
+            ladder={[50, 300, 2000]}
+          />
+          <Select label="average of" value={target} options={TARGET_OPTIONS} onChange={(v) => set({ target: v })} />
+          <NumberField
+            label="seed"
+            value={values.seed}
+            onChange={(v) => set({ seed: v })}
+            min={0}
+            max={999}
+            integer
+            slider={false}
+          />
         </>
       }
+      readouts={[
+        { label: `E_p[${TARGETS[target].label}], exact`, value: formatNumber(expectation(target, shift)) },
+        { label: 'plain average over the q sample', value: formatNumber(plainMean) },
+        { label: 'weighted average (1/n) Σ r f', value: formatNumber(weightedMean) },
+        { label: 'self-normalised Σ r f / Σ r', value: formatNumber(selfNormalised) },
+        { label: 'effective sample size', value: `${formatNumber(ess)} of ${n}` },
+        { label: 'largest weight', value: formatNumber(Math.max(...weights)) },
+      ]}
     >
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <Plot x={xa} y={ya} height={300}>
-          <Bars name="q sample" x={MIDS} y={bars.plain} edges={EDGES} slot={0} opacity={0.25} />
-          <Bars name="q sample weighted by r" x={MIDS} y={bars.weighted} edges={EDGES} slot={1} opacity={0.35} />
-          <Curve name="q(x)" x={X} y={curves.q} slot={0} />
-          <Curve name="p(x)" x={X} y={curves.p} slot={1} />
-          <Handle
-            kind="point"
-            at={[state.mean, peak]}
-            label="p"
-            slot={1}
-            onDrag={([x]) => state.set('mean', Math.min(3, Math.max(-2, x)))}
-          />
-        </Plot>
-        <Plot x={xb} y={yb} height={300}>
-          <Segments name="weight of each point" segments={stems} slot={1} />
-          <Curve name="r(x)" x={X} y={curves.r} emphasis />
-          <Rug name="q sample" values={xq} slot={0} />
-        </Plot>
+        <ResponsiveChart
+          className="min-w-0"
+          aspect={720 / 300}
+          narrowAspect={350 / 300}
+          build={buildDensities}
+          overlay={
+            <DraggablePoints
+              points={[[mean, peak]]}
+              colour={t.tab1}
+              labels={['p']}
+              constrain={onGraph(() => peak, [-2, 3])}
+              onChange={(pts) => {
+                const p = pts[0]
+                if (p) set({ mean: snapMean(p[0]) })
+              }}
+            />
+          }
+        />
+        <ResponsiveChart className="min-w-0" aspect={720 / 300} narrowAspect={350 / 300} build={buildWeights} />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

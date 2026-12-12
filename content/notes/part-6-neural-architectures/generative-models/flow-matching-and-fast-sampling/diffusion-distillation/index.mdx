@@ -1,28 +1,175 @@
 ---
-title: 'Distilling diffusion samplers'
+title: 'Diffusion distillation'
 kind: technique
-summary: 'Distillation trains a student to match a many-step diffusion sampler in a few steps: progressive distillation halves the steps each round, guidance distillation folds guidance into the student, and adversarial or distribution-matching losses train one-step generators.'
-tags: [generative-models, diffusion-models, distillation]
-aliases: ['progressive distillation', 'adversarial diffusion distillation', 'distribution matching distillation', 'guidance distillation']
-requires: [consistency-models]
-related: [knowledge-distillation, generative-adversarial-network, score-distillation-sampling]
-references: []
-status: stub
-updated: 2026-10-17
+summary: 'Diffusion distillation trains a student network to sample in one to a few steps by imitating a pretrained diffusion teacher that needs tens to hundreds: by regressing on the teacher''s ODE outputs, halving its steps round by round, or matching its distribution.'
+tags: [generative-models, diffusion-models, knowledge-distillation, worked-example]
+aliases: ['progressive distillation', 'distribution matching distillation', 'DMD', 'adversarial diffusion distillation', 'ADD', 'guided distillation', 'step distillation']
+requires: [denoising-diffusion-implicit-models, probability-flow-ode]
+related: [consistency-models, rectified-flow, higher-order-diffusion-samplers, knowledge-distillation, generative-adversarial-network, mean-flows-and-shortcut-models]
+references: [salimans2022progressive, luhman2021, meng2023guided, sauer2023add, yin2024dmd, yin2024dmd2, song2023consistency, liu2024instaflow, hinton2015]
+status: draft
+updated: 2026-12-05
 ---
 
+import { ProgressiveDistillation } from './ProgressiveDistillation'
+
 <Definition>
-To be written.
+**Diffusion distillation** trains a student network that generates samples in one to a few network evaluations from a
+pretrained diffusion model, the teacher, that needs tens to hundreds. The student is trained on signals computed from
+the teacher, not from the data alone. Three families of signal are common: the teacher's <Gloss name="ode" /> solution
+for a given noise (direct and progressive distillation <Cite id="luhman2021" /> <Cite id="salimans2022progressive" />),
+agreement along the teacher's trajectories (<NoteLink to="consistency-models">consistency distillation</NoteLink>
+<Cite id="song2023consistency" />), and the teacher's score as a measure of how far the student's samples are from the
+data distribution (distribution matching and adversarial distillation <Cite id="yin2024dmd" />
+<Cite id="sauer2023add" />).
 </Definition>
 
 ## Problem
 
+A trained diffusion model defines a deterministic map from noise to data, the solution of its
+<NoteLink to="probability-flow-ode">probability-flow ODE</NoteLink>. Evaluating the map costs one network evaluation per
+solver step, and even <NoteLink to="higher-order-diffusion-samplers">higher-order solvers</NoteLink> need 10 to 30
+evaluations for good samples. Below that, the solvers' discretisation error dominates: a deterministic
+<Gloss name="ddim" /> sampler with one or two steps returns little more than the data mean.
+
+The map itself is just a function from noise to data. A network with enough capacity can represent it directly, or
+represent a coarse version of it in a few steps. Distillation transfers the map from the many-step teacher to such a
+network, in the spirit of <NoteLink to="knowledge-distillation">knowledge distillation</NoteLink>
+<Cite id="hinton2015" />, which trains a small classifier on a large classifier's outputs.
+
 ## Mechanism
+
+This note uses the noise-level form of diffusion: $\xvec_\sigma = \xvec_0 + \sigma\epsilonvec$, a denoiser
+$D(\xvec; \sigma) \approx \expect[\xvec_0 \mid \xvec_\sigma = \xvec]$, and the deterministic DDIM step from $\sigma$ to
+a lower $\sigma'$,
+
+$$
+\xvec_{\sigma'} = D(\xvec; \sigma) + \frac{\sigma'}{\sigma}\paren{\xvec - D(\xvec; \sigma)},
+$$
+
+which moves to the denoised estimate and keeps the fraction $\sigma'/\sigma$ of the noise.
+
+### Direct distillation
+
+Luhman and Luhman sampled many noise vectors $\zvec$, ran the teacher's full DDIM sampler on each to get its output
+$\xvec(\zvec)$, and trained a student $G_{\thetavec}$ by regression, minimising
+$\expect\norm{G_{\thetavec}(\zvec) - \xvec(\zvec)}^2$ <Cite id="luhman2021" />. Training needs a full teacher solve per
+pair, and the student must learn the whole, highly nonlinear map in one step. One-step samples were blurrier than the
+teacher's.
+
+### Progressive distillation
+
+The central idea of progressive distillation is to halve the number of steps at a time, so that each student only learns
+to cover two of its teacher's steps <Cite id="salimans2022progressive" />. Start with a teacher sampler of $N$ DDIM
+steps on a grid $\sigma_0 > \sigma_1 > \dots > \sigma_N$. One round is as follows.
+
+1. Draw a data point $\xvec_0$, a step index $i$ of the coarse grid, and noise, and set
+   $\xvec = \xvec_0 + \sigma_{2i}\epsilonvec$.
+2. Take two teacher DDIM steps, from $\sigma_{2i}$ to $\sigma_{2i+1}$ and on to $\sigma_{2i+2}$, giving $\xvec''$.
+3. Compute the denoised value $\tilde\xvec_0$ for which one DDIM step from $\sigma_{2i}$ to $\sigma_{2i+2}$ lands
+   exactly on $\xvec''$. With $r = \sigma_{2i+2}/\sigma_{2i}$, solving the DDIM step for the denoised value gives
+   $\tilde\xvec_0 = (\xvec'' - r\,\xvec)/(1 - r)$.
+4. Train the student's denoiser $D_{\thetavec}(\xvec; \sigma_{2i})$ by regression on $\tilde\xvec_0$.
+
+The student, initialised from the teacher, then samples with $N/2$ steps on the coarse grid. It becomes the teacher of
+the next round. Salimans and Ho distilled samplers of up to 8,192 steps down to 4, reaching <Gloss name="fid" /> 3.0 on
+<Gloss name="cifar-10" /> with 4 steps, with a total distillation cost no larger than training the original model
+<Cite id="salimans2022progressive" />.
+
+Meng et al. extended the method to <NoteLink to="diffusion-guidance">classifier-free guidance</NoteLink>. A first stage
+trains a single student to match the combination of the conditional and unconditional teacher outputs at a given
+guidance weight, removing the second evaluation per step; a second stage distils it progressively. On
+<Gloss name="imagenet" /> $64 \times 64$ in pixel space the 4-step student matched the teacher's FID, and latent models
+gave comparable images in 1 to 4 steps <Cite id="meng2023guided" />.
+
+<ProgressiveDistillation />
+
+### Distribution matching
+
+Regression on single trajectories asks the student to reproduce each output exactly, which a small step count cannot do,
+and the student averages the possibilities. Distribution matching distillation drops the pairing and asks only that the
+student's outputs have the teacher's distribution <Cite id="yin2024dmd" />. A one-step generator $G_{\thetavec}(\zvec)$
+is trained to lower the <Gloss name="kl" /> divergence between its output distribution and the data distribution, both
+noised to a level $\sigma$. The gradient of this divergence needs only two scores at the noised generator output
+$\xvec_\sigma = G_{\thetavec}(\zvec) + \sigma\epsilonvec$:
+
+$$
+\begin{aligned}
+\nabla_{\thetavec}\,\text{KL} = -\expect\Big[&\paren{s_{\text{real}}(\xvec_\sigma, \sigma) - s_{\text{fake}}(\xvec_\sigma, \sigma)}\transpose \\
+&\times \frac{\partial G_{\thetavec}(\zvec)}{\partial\thetavec}\Big].
+\end{aligned}
+$$
+
+The real score $s_{\text{real}}$ is the frozen teacher. The fake score $s_{\text{fake}}$ is a second diffusion model
+trained online on the generator's own samples. Their difference points from where the generator puts its samples to
+where the data are. The first version added a regression loss on teacher outputs to prevent
+mode collapse and reached FID 2.62 on ImageNet $64 \times 64$
+and 11.49 on zero-shot COCO-30k, generating at 20 frames per second <Cite id="yin2024dmd" />. DMD2 replaced the
+regression loss with an adversarial loss and reached FID 1.28 on ImageNet $64 \times 64$ <Cite id="yin2024dmd2" />.
+
+### Adversarial distillation
+
+Adversarial diffusion distillation trains a few-step student with two losses: a
+<NoteLink to="generative-adversarial-network">GAN</NoteLink> loss from a discriminator built on a frozen pretrained
+image encoder, and a score-distillation loss that pulls the student's outputs towards the teacher's denoised predictions
+<Cite id="sauer2023add" />. The adversarial loss keeps single-step samples sharp; the distillation loss keeps them
+faithful to the teacher. The resulting SDXL-Turbo samples in 1 to 4 steps and matched its teacher SDXL in a user study
+at 4 steps <Cite id="sauer2023add" />.
 
 ## Worked example
 
+Take one-dimensional data $x_0 \sim \Gauss(0, 0.5^2)$, whose exact denoiser is $D(x; \sigma) = 0.25x/(0.25 + \sigma^2)$.
+A teacher with the grid $4, 2, 1$ is distilled into a student with the single step $4 \to 1$, from $x = 4$ at
+$\sigma = 4$.
+
+1. **First teacher step.** $D(4; 4) = 1/16.25 = 0.0615$. The step to $\sigma = 2$ gives
+   $0.0615 + \tfrac{2}{4}(4 - 0.0615) = 2.0308$.
+2. **Second teacher step.** $D(2.0308; 2) = 0.5077/4.25 = 0.1195$. The step to $\sigma = 1$ gives
+   $0.1195 + \tfrac12(2.0308 - 0.1195) = 1.0751$.
+3. **The student's target.** With $r = 1/4$, $\tilde x_0 = (1.0751 - 0.25 \times 4)/(1 - 0.25) = 0.1002$. A student that
+   outputs $0.1002$ at $(4, \sigma = 4)$ reproduces the two teacher steps with one:
+   $0.1002 + 0.25(4 - 0.1002) = 1.0751$.
+4. **Against the teacher's own single step.** One teacher step from 4 to 1 gives $0.0615 + 0.25(4 - 0.0615) = 1.0462$.
+   The exact ODE solution is $4\sqrt{1.25}/\sqrt{16.25} = 1.1094$. The student's one step has the error $-0.034$ of two
+   teacher steps, not the error $-0.063$ of one.
+5. **The target is not a denoised value.** The teacher's denoiser, here the exact posterior mean, outputs $0.0615$ at
+   the same point. The student outputs $0.1002$: a distilled student stops being a denoiser and becomes a step predictor
+   on its grid.
+
 ## Cost
+
+- **Progressive distillation.** Each round is a training run with two teacher evaluations per example; $\log_2 N$ rounds
+  take $N$ steps to one. The total is comparable to the cost of training the teacher
+  <Cite id="salimans2022progressive" />.
+- **Direct distillation.** One full teacher solve per training pair, generated once.
+- **Distribution matching and adversarial distillation.** Each step evaluates the generator, the teacher score and the
+  online fake score or a discriminator, and updates two networks. Memory holds three large networks.
+- **Sampling.** One to eight student evaluations, against 20 to 50 for the teacher with a good solver.
 
 ## Trade-offs
 
+- **Trajectory matching or distribution matching.** Progressive and consistency distillation keep the student close to
+  the teacher's deterministic map, so a noise vector gives roughly the same image before and after distillation.
+  Distribution matching and adversarial losses give sharper one-step samples but lose that correspondence and can drop
+  modes.
+- **Accumulated error.** Each round of progressive distillation adds its error to the previous rounds'. In the figure
+  the students degrade gradually from 8 steps to 1, and the one-step student remains behind the teacher with 16 steps.
+- **Distillation or a better model.** <NoteLink to="rectified-flow">Rectified flow</NoteLink> straightens the teacher's
+  ODE before distilling, so the student learns an easier map <Cite id="liu2024instaflow" />.
+  <NoteLink to="mean-flows-and-shortcut-models">Mean flows and shortcut models</NoteLink> train a few-step model from
+  scratch with no teacher.
+- **Flexibility.** A distilled student fixes the guidance weight, the step count and sometimes the resolution it was
+  distilled for. The teacher can be sampled with any of them.
+
 ## Pitfalls
+
+- **Wrong parameterisation at large steps.** A noise-prediction student cannot express a large step from pure noise,
+  where the noise prediction carries almost no information about the data. Salimans and Ho switched to predicting the
+  data or the velocity for this reason <Cite id="salimans2022progressive" />.
+- **Grid mismatch.** A progressive student is trained for its grid. Sampling it on another grid, or with another solver,
+  breaks the correspondence with its teacher.
+- **Evaluating with the training metric.** A student that matches the teacher's outputs closely can still have worse
+  sample diversity. Distribution-level metrics such as FID, or the figure's Wasserstein distance, measure what matters.
+- **Direct regression blurs.** Regressing one step on a many-to-one map averages over the outputs the student cannot
+  separate. Direct one-step students are blurrier than progressive ones; the figure's direct student is the worst of the
+  one-step samplers.

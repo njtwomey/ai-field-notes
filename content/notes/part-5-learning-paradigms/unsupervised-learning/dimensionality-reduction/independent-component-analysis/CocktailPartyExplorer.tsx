@@ -1,25 +1,28 @@
-import { useMemo, useState } from 'react'
-import { Figure, ControlGroup, NumberSelector, Player, Plots, Plot, Curve, Readout, useAxis } from 'aifn-render'
-import { cocktailParty } from 'aifn-methods/data/synthetic'
-import { fastIca, pca } from 'aifn-methods/unsupervised/embedding/linear'
-import { dataset } from 'aifn-compute/learning/estimators'
-import { stream } from 'aifn-compute/foundation/random'
-import { toFlat } from 'aifn-compute/foundation/tensor'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { cartesian, lines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import {
+  ControlPanel,
+  FigureFrame,
+  NumberField,
+  Player,
+  ResponsiveChart,
+  usePlayback,
+  useTokens,
+} from 'omai-render/react'
+import { fastIca, pca } from 'omai-engine/decomposition'
+import { keyFromPath } from 'omai-engine/random'
+import { pearson, zscore } from 'omai-engine/stats'
+import { toFlat } from 'omai-engine/tensor'
+import { fitRange, slotColour, useHeldRange } from '../../_shared/charts'
+import { cocktailParty } from '../_shared/synthetic'
 
 const column = (v: ArrayLike<number>, n: number, d: number, c: number) =>
   Array.from({ length: n }, (_, i) => v[i * d + c])
 
-const standardise = (a: number[]) => {
-  const m = a.reduce((s, u) => s + u, 0) / a.length
-  const sd = Math.sqrt(a.reduce((s, u) => s + (u - m) ** 2, 0) / a.length) || 1
-  return a.map((u) => (u - m) / sd)
-}
+const standardise = (a: number[]) => toFlat(zscore(a))
 
-const correlation = (a: number[], b: number[]) => {
-  const x = standardise(a)
-  const y = standardise(b)
-  return x.reduce((s, u, i) => s + u * y[i], 0) / x.length
-}
+const correlation = (a: number[], b: number[]) => pearson(a, b).statistic
 
 function align(estimates: number[][], truth: number[][]) {
   const used = new Set<number>()
@@ -56,138 +59,193 @@ export function CocktailPartyExplorer() {
   const [n, setN] = useState(400)
   const [noise, setNoise] = useState(0.0)
   const [seed, setSeed] = useState(0)
-  const [step, setStep] = useState(25)
   const maxIterations = 30
+  const tk = useTokens()
 
   const run = useMemo(() => {
-    const party = cocktailParty(stream(`cocktail-${seed}`), { n, noise })
-    const x = dataset(party.mixed)
-    const truth = [0, 1, 2].map((c) => column(toFlat(party.sources), n, 3, c))
+    const party = cocktailParty(seed, { n, noise })
+    const mixed = party.mixed
+    const x = { x: mixed }
+    const truth = [0, 1, 2].map((c) => party.sources.map((s) => s[c]))
 
+    // One FastICA session of maxIterations fixed-point steps (tol 0, so it never stops early), read at every step.
+    const ica = fastIca
+      .with({ nComponents: 3, tol: 0, maxIter: maxIterations })
+      .session(x, { key: keyFromPath(0, 'ica', seed), mode: 'eager', steps: maxIterations })
     const steps = Array.from({ length: maxIterations + 1 }, (_, t) => {
-      const m = fastIca({ maxSteps: t, tolerance: 0 }).fit(x, { stream: stream(`ica-${seed}`) })
-      const s = toFlat(m.transform(party.mixed))
+      const s = toFlat(ica.fittedAt(t).transform(mixed))
       return {
         aligned: align(
           [0, 1, 2].map((c) => column(s, n, 3, c)),
           truth,
         ),
-        change: m.training.final.change,
       }
     })
 
-    const p = toFlat(pca({ components: 3 }).fit(x).transform(party.mixed))
+    const p = toFlat(pca.with({ nComponents: 3 }).fit(x).transform(mixed))
     const principal = align(
       [0, 1, 2].map((c) => column(p, n, 3, c)),
       truth,
     )
 
     return {
-      t: Array.from(toFlat(party.t)),
-      mixed: [0, 1, 2].map((c) => column(toFlat(party.mixed), n, 3, c)),
+      t: party.t,
+      mixed: [0, 1, 2].map((c) => mixed.map((r) => r[c])),
       truth: truth.map(standardise),
       steps,
       principal,
     }
   }, [n, noise, seed])
 
-  const currentStep = Math.min(step, run.steps.length - 1)
+  // The walk-through opens at iteration 25, as before: the unmixing has converged there.
+  const walk = usePlayback(run.steps.length, { fps: 60 })
+  const { seek } = walk
+  const opened = useRef(false)
+  useEffect(() => {
+    if (opened.current) return
+    opened.current = true
+    seek(25)
+  }, [seek])
+  const currentStep = Math.min(walk.frame, run.steps.length - 1)
   const now = run.steps[currentStep]
 
-  const tAxis = useAxis({ label: 'time t', range: [0, 8] })
-  const micAxis = useAxis({ label: 'microphones x(t)', hold: 'union', key: `${n}-${noise}-${seed}` })
-  const srcAxis = useAxis({ label: 'FastICA y(t)', range: [-2.6, 2.6] })
-  const pcAxis = useAxis({ label: 'PCA z(t)', range: [-2.6, 2.6] })
+  const micRange = useHeldRange(fitRange(run.mixed.flat()), `${n}-${noise}-${seed}`)
+
+  const buildMics = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines(
+            run.mixed.map((m, k) => ({
+              name: `microphone ${k + 1}`,
+              x: run.t,
+              y: m,
+              colour: slotColour(tk, k + 3),
+              width: 1.5,
+            })),
+          ),
+        ],
+        {
+          figure: fig,
+          title: 'Microphone recordings',
+          x: { label: 'time t', limits: [0, 8] },
+          y: { label: 'microphones x(t)', limits: micRange },
+        },
+      ),
+    [run, micRange, tk],
+  )
+  const buildIca = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            ...run.truth.map((s, k) => ({
+              name: SOURCE_NAMES[k],
+              x: run.t,
+              y: s,
+              colour: slotColour(tk, k),
+              dash: 'dashed' as const,
+              width: 1,
+            })),
+            ...now.aligned.map((a) => ({
+              name: `FastICA ${SOURCE_NAMES[a.source]}`,
+              x: run.t,
+              y: a.y,
+              colour: slotColour(tk, a.source),
+              width: 1.5,
+            })),
+          ]),
+        ],
+        {
+          figure: fig,
+          title: 'FastICA recovered sources (dashed: ground truth)',
+          x: { label: 'time t', limits: [0, 8] },
+          y: { label: 'FastICA y(t)', limits: [-2.6, 2.6] },
+        },
+      ),
+    [run, now, tk],
+  )
+  const buildPca = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines(
+            run.principal.map((a) => ({
+              name: `PC ${a.source + 1}`,
+              x: run.t,
+              y: a.y,
+              colour: slotColour(tk, a.source),
+              width: 1.5,
+            })),
+          ),
+        ],
+        {
+          figure: fig,
+          title: 'PCA principal components',
+          x: { label: 'time t', limits: [0, 8] },
+          y: { label: 'PCA z(t)', limits: [-2.6, 2.6] },
+        },
+      ),
+    [run, tk],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="FastICA unmixing a cocktail party: independent components vs PCA"
       purpose="Linear mixtures of independent non-Gaussian signals are more Gaussian than the sources by the central limit theorem; FastICA rotates whitened signals until non-Gaussianity is maximised, recovering the true sources, whereas PCA only decorrelates."
-      defaultSize="L"
+      playback={walk}
       controls={
-        <>
-          <ControlGroup title="1 · Signal and noise setup">
-            <NumberSelector
+        <div className="flex w-full flex-col gap-3">
+          <ControlPanel title="1 · Signal and noise setup" columns={3}>
+            <NumberField
               label="sample count n"
               value={n}
               onChange={setN}
               min={100}
               max={1500}
               step={50}
-              suggestions={[200, 400, 800, 1200]}
+              integer
+              ladder={[200, 400, 800, 1200]}
             />
-            <NumberSelector
+            <NumberField
               label="sensor noise sd"
               value={noise}
               onChange={setNoise}
               min={0}
               max={0.4}
               step={0.02}
-              suggestions={[0, 0.05, 0.1, 0.2]}
+              ladder={[0, 0.05, 0.1, 0.2]}
             />
-            <NumberSelector
+            <NumberField
               label="mixing seed"
               value={seed}
               onChange={setSeed}
               min={0}
               max={20}
               step={1}
-              suggestions={[0, 1, 2, 3, 5]}
+              integer
+              ladder={[0, 1, 2, 3, 5]}
             />
-          </ControlGroup>
-          <ControlGroup title="2 · FastICA fixed-point iteration">
-            <Player value={currentStep} onChange={setStep} count={run.steps.length} label="iteration" />
-          </ControlGroup>
-        </>
+          </ControlPanel>
+          <ControlPanel title="2 · FastICA fixed-point iteration">
+            <Player controller={walk} stamp={(k) => `iteration ${k} of ${maxIterations}`} />
+          </ControlPanel>
+        </div>
       }
-      readouts={
-        <>
-          <Readout label="FastICA iteration" value={`${currentStep} of ${maxIterations}`} />
-          {now.aligned.map((a) => (
-            <Readout
-              key={`ica-${a.source}`}
-              label={`FastICA |corr| with ${SOURCE_NAMES[a.source]}`}
-              value={a.r.toFixed(3)}
-            />
-          ))}
-          {run.principal.map((a) => (
-            <Readout
-              key={`pca-${a.source}`}
-              label={`PCA |corr| with ${SOURCE_NAMES[a.source]}`}
-              value={a.r.toFixed(3)}
-            />
-          ))}
-        </>
-      }
+      readouts={[
+        { label: 'FastICA iteration', value: `${currentStep} of ${maxIterations}` },
+        ...now.aligned.map((a) => ({ label: `FastICA |corr| with ${SOURCE_NAMES[a.source]}`, value: a.r.toFixed(3) })),
+        ...run.principal.map((a) => ({ label: `PCA |corr| with ${SOURCE_NAMES[a.source]}`, value: a.r.toFixed(3) })),
+      ]}
       caption="Top panel: 3 microphone signals x₁(t), x₂(t), x₃(t) recording arbitrary linear combinations of 3 independent sources (sine, square, sawtooth) with optional sensor noise. Middle panel: FastICA outputs y(t) (solid) overlaid on true sources (dashed); play the iteration slider to watch the unmixing matrix rotate from a random starting orientation to isolate each voice. Bottom panel: PCA outputs z(t), which remain linear cross-talk mixtures because orthogonal variance alignment cannot unmix non-Gaussian sources."
     >
-      <Plots rows={3}>
-        <Plot x={tAxis} y={micAxis} title="Microphone recordings">
-          {run.mixed.map((m, k) => (
-            <Curve key={k} name={`microphone ${k + 1}`} x={run.t} y={m} slot={k + 3} width={1.5} />
-          ))}
-        </Plot>
-        <Plot x={tAxis} y={srcAxis} title="FastICA recovered sources (dashed: ground truth)">
-          {run.truth.map((s, k) => (
-            <Curve key={`t${k}`} name={SOURCE_NAMES[k]} x={run.t} y={s} slot={k} dashed width={1} />
-          ))}
-          {now.aligned.map((a) => (
-            <Curve
-              key={a.source}
-              name={`FastICA ${SOURCE_NAMES[a.source]}`}
-              x={run.t}
-              y={a.y}
-              slot={a.source}
-              width={1.5}
-            />
-          ))}
-        </Plot>
-        <Plot x={tAxis} y={pcAxis} title="PCA principal components">
-          {run.principal.map((a) => (
-            <Curve key={a.source} name={`PC ${a.source + 1}`} x={run.t} y={a.y} slot={a.source} width={1.5} />
-          ))}
-        </Plot>
-      </Plots>
-    </Figure>
+      <div className="flex flex-col gap-2">
+        <ResponsiveChart aspect={720 / 220} narrowAspect={1.6} build={buildMics} />
+        <ResponsiveChart aspect={720 / 220} narrowAspect={1.6} build={buildIca} />
+        <ResponsiveChart aspect={720 / 220} narrowAspect={1.6} build={buildPca} />
+      </div>
+    </FigureFrame>
   )
 }

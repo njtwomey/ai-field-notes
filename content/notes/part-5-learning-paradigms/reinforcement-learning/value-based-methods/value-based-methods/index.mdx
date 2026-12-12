@@ -1,14 +1,14 @@
 ---
 title: 'Value-based methods'
 kind: overview
-summary: 'Learning action values from experience and acting greedily on them: temporal-difference learning, on-policy SARSA, off-policy Q-learning and its overestimation, exploration by optimism and bonuses, and deep Q-networks with replay and target networks.'
+summary: 'Learning action values from sampled transitions and acting greedily on them: on-policy SARSA, off-policy Q-learning, expected SARSA and double Q-learning, fitted Q-iteration, deep Q-networks with the Rainbow improvements, and distributional value learning.'
 tags: [reinforcement-learning, temporal-difference-learning, q-learning]
 aliases: []
-requires: [bellman-equations]
-related: [markov-decision-processes-and-dynamic-programming, policy-methods]
-references: [sutton2018, mnih2015]
+requires: [bellman-equations, temporal-difference-learning]
+related: [markov-decision-processes-and-dynamic-programming, monte-carlo-and-temporal-difference-learning, exploration-in-reinforcement-learning, policy-methods]
+references: [sutton2018, mnih2015, hessel2018, bellemare2017]
 status: draft
-updated: 2026-10-12
+updated: 2026-12-05
 ---
 
 <Definition>
@@ -29,34 +29,55 @@ learning</Gloss>.
 
 ## Main ideas
 
-**Bootstrap from the next estimate.** <NoteLink to="temporal-difference-learning" /> moves $V(S_t)$ towards
-$R_{t+1} + \gamma V(S_{t+1})$, a target built from the current estimate of the next state. It is stochastic
-approximation of the Bellman equation: biased by its own estimates, but with far lower variance than waiting for the
-full return.
+**Bootstrap from the next estimate.** Every method here moves an action value towards a target built from the current
+estimate of the next state, as <NoteLink to="temporal-difference-learning">temporal-difference learning</NoteLink> does
+for state values. That chapter, <NoteLink to="monte-carlo-and-temporal-difference-learning" />, covers the prediction
+side: TD(0), $n$-step returns, eligibility traces and the divergence of off-policy bootstrapping with function
+approximation.
 
 **On-policy and off-policy control.** <NoteLink to="sarsa">SARSA</NoteLink> updates towards the value of the action the
 agent actually takes next, so it learns the value of the exploring policy it follows.
 <NoteLink to="q-learning" /> updates towards the best next action's value, $\max_{a'} Q(S', a')$, so it learns the
-optimal values while following any policy that keeps exploring. The maximum over noisy estimates is biased upwards,
-which double Q-learning corrects.
+optimal values while following any policy that keeps exploring.
 
-**Exploration.** An agent learns nothing about actions it never tries.
-<NoteLink to="exploration-in-reinforcement-learning" /> shows that $\varepsilon$-greedy dithering can need time
-exponential in how far away useful information lies, and covers directed alternatives: optimism in the face of
-uncertainty, count-based bonuses and intrinsic rewards.
+**Better one-step targets.** SARSA's target carries the noise of sampling the next action, and Q-learning's maximum over
+noisy estimates is biased upwards. <NoteLink to="expected-sarsa-and-double-q-learning" /> fixes each: expected SARSA
+averages the next action out, and double Q-learning selects the next action with one table and evaluates it with
+another.
 
-**Function approximation.** Large state spaces need a parameterised $Q_{\thetavec}$. The
-<NoteLink to="deep-q-network">deep Q-network</NoteLink> fits a neural network by Q-learning on minibatches from a replay
-buffer of past transitions, with targets from a frozen copy of the network. Both devices reduce the risk that
-bootstrapping, off-policy data and function approximation together make the regression diverge.
+**Function approximation.** Large state spaces need a parameterised $Q_{\thetavec}$.
+<NoteLink to="fitted-q-iteration" /> turns value iteration into a sequence of regressions on a fixed batch of
+transitions. The <NoteLink to="deep-q-network">deep Q-network</NoteLink> runs that regression online with a neural
+network, minibatches from a replay buffer and targets from a frozen copy of the network. Both devices reduce the risk
+that bootstrapping, off-policy data and function approximation together make the regression diverge.
+
+**Improving and enriching the deep Q-network.** <NoteLink to="deep-q-network-improvements" /> covers the six changes
+that Rainbow combines: double Q targets, a dueling head, prioritised replay, $n$-step returns, a distributional head and
+noisy layers <Cite id="hessel2018" />. <NoteLink to="distributional-reinforcement-learning" /> learns the whole
+distribution of the return instead of its mean, with its own Bellman equation and categorical or quantile
+representations <Cite id="bellemare2017" />.
+
+**Exploration.** An agent learns nothing about actions it never tries. The exploration chapter, starting from
+<NoteLink to="exploration-in-reinforcement-learning" />, shows that $\varepsilon$-greedy dithering can need time
+exponential in how far away useful information lies, and covers the directed alternatives:
+<NoteLink to="optimistic-exploration-in-markov-decision-processes">optimism</NoteLink>,
+<NoteLink to="count-based-exploration-and-intrinsic-motivation">count bonuses and intrinsic rewards</NoteLink>, and
+<NoteLink to="posterior-sampling-for-reinforcement-learning">posterior sampling</NoteLink>.
 
 ## How the notes fit together
 
-- Start with <NoteLink to="temporal-difference-learning">temporal-difference learning</NoteLink>, then
-  <NoteLink to="sarsa">SARSA</NoteLink> and <NoteLink to="q-learning" />.
-- <NoteLink to="exploration-in-reinforcement-learning" /> and <NoteLink to="deep-q-network">deep Q-network</NoteLink>
-  both build on Q-learning and are independent of each other.
-- <NoteLink to="solving-a-maze" /> compares SARSA and Q-learning on one problem.
+- Start with <NoteLink to="sarsa">SARSA</NoteLink> and <NoteLink to="q-learning" />, which assume
+  <NoteLink to="temporal-difference-learning">TD learning</NoteLink> and the
+  <NoteLink to="bellman-equations">Bellman equations</NoteLink>. Their cliff-walking figure compares the two.
+- <NoteLink to="expected-sarsa-and-double-q-learning" /> needs both and refines their targets.
+- <NoteLink to="fitted-q-iteration" /> is the batch, regression view of Q-learning and leads into the
+  <NoteLink to="deep-q-network">deep Q-network</NoteLink>.
+- <NoteLink to="deep-q-network-improvements" /> builds on the deep Q-network and on double Q-learning.
+  <NoteLink to="distributional-reinforcement-learning" /> needs only the deep Q-network and can be read before or after
+  it.
+- The exploration chapter runs alongside: <NoteLink to="exploration-in-reinforcement-learning" /> needs only
+  Q-learning.
+- <NoteLink to="solving-a-maze" /> runs SARSA and Q-learning on one problem.
 
 ## Prerequisites and next steps
 

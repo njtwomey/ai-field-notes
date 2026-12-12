@@ -1,25 +1,21 @@
-import { useMemo, type ReactNode } from 'react'
-import { tField } from './t-field'
+import { useCallback, useMemo, useState, type ReactNode } from 'react'
+import { fminbound } from 'omai-engine/optim'
+import { linspace, toFlat } from 'omai-engine/tensor'
+import { cartesian, contours, type Layer, lines, type PointSet, points, vectorField } from 'omai-render/charts'
+import { extentOf, type Figure, niceRange, padRange, type Range, unionRange } from 'omai-render/figure'
 import {
-  Figure,
-  formatNumber,
-  Handle,
-  type FigureState,
-  type NumberDef,
-  type Param,
-  Plot,
-  Readout,
-  type Segment,
-  Segments,
-  seriesLayers,
-  type SeriesSpec,
-  useAxis,
-  useFigureState,
-  type Vec2,
-  Vectors,
-} from 'aifn-render'
-import { contour, contours, quantileLevels, sampleGrid } from './contours'
-import { linspace, toFlat } from 'aifn-compute/foundation/tensor'
+  DraggableLine,
+  DraggablePoints,
+  FigureFrame,
+  NumberField,
+  type ReadoutItem,
+  ResponsiveChart,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { quantileLevels, sampleGrid } from './contours'
+
+export type Vec2 = [number, number]
 
 /**
  * One objective f(x, y) and one constraint curve g(x, y) = 0 in the plane. The curve is given by a parametrisation
@@ -55,8 +51,25 @@ export type PointState = {
 }
 
 const SAMPLES = 2001
+/** The width of one chart column in pixels, to turn the original plot heights into aspect ratios. */
+const COLUMN = 360
 const dot = (a: Vec2, b: Vec2) => a[0] * b[0] + a[1] * b[1]
 const norm = (a: Vec2) => Math.hypot(a[0], a[1])
+/** Round to the field's step, as the slider would. */
+const snapTo = (v: number, step: number | undefined) =>
+  step === undefined ? v : Number((Math.round(v / step) * step).toFixed(6))
+
+/**
+ * An axis range that fits the data and never shrinks while the figure is open: the union of
+ * every range shown so far, kept in state (React's derived-state pattern).
+ */
+export function useHeldRange(values: readonly number[]): Range {
+  const fit = niceRange(padRange(extentOf(values) ?? [0, 1], 0.04))
+  const [held, setHeld] = useState<Range>(fit)
+  const next = unionRange([held, fit]) ?? fit
+  if (next[0] !== held[0] || next[1] !== held[1]) setHeld(next)
+  return next
+}
 
 /** Everything that depends on the problem only: samples of the curve, f along it, stationary points and contours. */
 function analyse(problem: ConstrainedProblem) {
@@ -72,11 +85,10 @@ function analyse(problem: ConstrainedProblem) {
     const n = closed ? SAMPLES - 1 : SAMPLES
     const at = (i: number) => values[closed ? (i + n) % n : i]
     const h = ts[1] - ts[0]
-    // Parabolic interpolation through three samples places the stationary point between them.
+    // omai-engine's bounded Brent search between the neighbouring samples places the stationary point between them.
     const refine = (i: number, kind: 'min' | 'max'): Stationary => {
-      const curvature = at(i + 1) - 2 * at(i) + at(i - 1)
-      const shift = Math.abs(curvature) > 0 ? (-0.5 * (at(i + 1) - at(i - 1))) / curvature : 0
-      const raw = ts[i] + Math.max(-1, Math.min(1, shift)) * h
+      const sign = kind === 'min' ? 1 : -1
+      const raw = fminbound((s) => sign * f(...curve(s)), { bounds: [ts[i] - h, ts[i] + h], tol: 1e-9 * h }).x
       const period = tRange[1] - tRange[0]
       const t = closed ? tRange[0] + ((((raw - tRange[0]) % period) + period) % period) : raw
       const point = curve(t)
@@ -96,7 +108,7 @@ function analyse(problem: ConstrainedProblem) {
   const optima = stationary.filter((s) => Math.abs(s.value - target) <= tolerance)
   const best = optima[0] ?? null
   const grid = sampleGrid(f, xRange, yRange)
-  const background = contours(grid, problem.levels ?? quantileLevels(grid))
+  const levels = problem.levels ?? quantileLevels(grid)
   const step = Math.max(1, Math.floor(SAMPLES / 500))
   const drawn = points.filter((_, i) => i % step === 0 || i === SAMPLES - 1)
   return {
@@ -106,15 +118,16 @@ function analyse(problem: ConstrainedProblem) {
     stationary,
     best,
     optima,
+    others: stationary.filter((s) => !optima.includes(s)),
     grid,
-    background,
+    levels,
     curveX: drawn.map((p) => p[0]),
     curveY: drawn.map((p) => p[1]),
   }
 }
 
 /** The sample of the curve nearest to a point, for dragging along the curve. */
-function nearestT(ts: number[], points: Vec2[], [x, y]: Vec2): number {
+function nearestT(ts: number[], points: Vec2[], [x, y]: readonly [number, number]): number {
   let best = 0
   let bestD = Infinity
   points.forEach(([px, py], i) => {
@@ -131,8 +144,9 @@ export type ConstrainedExplorerProps = {
   problem: ConstrainedProblem
   title: string
   caption: ReactNode
-  /** The opening t and its step, for the explorer's own state (unused when `state` is given). */
+  /** The opening t, for the explorer's own state (unused when `t` is given). */
   initialT?: number
+  /** The step of the t field and of dragging. */
   tStep?: number
   xLabel: string
   yLabel: string
@@ -142,12 +156,15 @@ export type ConstrainedExplorerProps = {
   fLabel: string
   formatT?: (t: number) => string
   /**
-   * The figure's state when the caller adds its own fields (the parameters that reshape the problem): it must hold
-   * `t: tField(…)`. Omitted, the explorer keeps a state with `t` alone.
+   * The position t when the caller holds it (beside the parameters that reshape the problem), with `onT` to set it.
+   * Omitted, the explorer keeps t itself.
    */
-  state?: FigureState<{ t: NumberDef }>
+  t?: number
+  onT?: (t: number) => void
+  /** The caller's own controls, drawn after the t field. */
+  controls?: ReactNode
   /** Extra readouts computed from the dragged point. */
-  readout?: (s: PointState) => ReactNode
+  readout?: (s: PointState) => readonly ReadoutItem[]
   /** Fixed reference points on the main chart, e.g. an unconstrained optimum. */
   markers?: { name: string; points: Vec2[] }
   /** An extra chart under the profile, e.g. the optimal value against the constraint level. */
@@ -171,18 +188,22 @@ export function ConstrainedExplorer({
   tLabel,
   tSymbol,
   fLabel,
-  formatT = formatNumber,
+  formatT = (v) => formatNumber(v),
   readout,
   markers,
   extra,
   profileHeight = 320,
-  state: shared,
+  t: sharedT,
+  onT,
+  controls,
 }: ConstrainedExplorerProps) {
-  const own = useFigureState({ t: tField(problem.tRange, initialT ?? problem.tRange[0], tStep, tLabel, formatT) })
-  const state = shared ?? own
+  const tokens = useTokens()
+  const [ownT, setOwnT] = useState(initialT ?? problem.tRange[0])
+  const t = sharedT ?? ownT
+  const setT = onT ?? setOwnT
   const a = useMemo(() => analyse(problem), [problem])
-  const { f, gradF, gradG, curve, xRange, yRange } = problem
-  const [px, py] = curve(state.t)
+  const { f, gradF, gradG, curve, xRange, yRange, tRange } = problem
+  const [px, py] = curve(t)
   const value = f(px, py)
   const gf = gradF(px, py)
   const gg = gradG(px, py)
@@ -193,46 +214,14 @@ export function ConstrainedExplorer({
   const residual: Vec2 = [gf[0] - lambda * gg[0], gf[1] - lambda * gg[1]]
   const cosAngle = regular && norm(gf) > 1e-12 ? dot(gf, gg) / (norm(gf) * ggNorm) : NaN
   const angle = (Math.acos(Math.max(-1, Math.min(1, cosAngle))) * 180) / Math.PI
-  const h = (problem.tRange[1] - problem.tRange[0]) * 1e-5
-  const slope = (f(...curve(state.t + h)) - f(...curve(state.t - h))) / (2 * h)
+  const h = (tRange[1] - tRange[0]) * 1e-5
+  const slope = (f(...curve(t + h)) - f(...curve(t - h))) / (2 * h)
 
-  const series = useMemo((): SeriesSpec[] => {
-    const level = contour(a.grid, value)
-    const others = a.stationary.filter((s) => !a.optima.includes(s))
-    const out: SeriesSpec[] = [
-      { name: '__contours', type: 'line', x: a.background.x, y: a.background.y, muted: true },
-      { name: 'constraint', type: 'line', x: a.curveX, y: a.curveY, slot: 0 },
-      { name: 'level set', type: 'line', x: level.x, y: level.y, slot: 1, dashed: true },
-    ]
-    if (markers) {
-      out.push({
-        name: markers.name,
-        type: 'scatter',
-        x: markers.points.map((p) => p[0]),
-        y: markers.points.map((p) => p[1]),
-        muted: true,
-      })
-    }
-    if (others.length) {
-      out.push({
-        name: 'stationary',
-        type: 'scatter',
-        x: others.map((s) => s.point[0]),
-        y: others.map((s) => s.point[1]),
-        slot: 2,
-      })
-    }
-    if (a.best) {
-      out.push({
-        name: problem.goal === 'min' ? 'minimum' : 'maximum',
-        type: 'scatter',
-        x: a.optima.map((s) => s.point[0]),
-        y: a.optima.map((s) => s.point[1]),
-        emphasis: true,
-      })
-    }
-    return out
-  }, [a, value, markers, problem.goal])
+  // The contours of f depend on the problem only, so a drag does not redraw them.
+  const background = useMemo(
+    () => contours(a.grid.z, { x: a.grid.xs, y: a.grid.ys, levels: a.levels, colour: tokens.muted, labels: false }),
+    [a, tokens],
+  )
 
   // Both guides have the same length, a fixed fraction of the window, so only their directions carry information.
   const length = 0.13 * (xRange[1] - xRange[0])
@@ -240,103 +229,213 @@ export function ConstrainedExplorer({
   const gfy = gf[1]
   const ggx = gg[0]
   const ggy = gg[1]
-  const vectors = useMemo((): Segment[] => {
-    const n = Math.hypot(gfx, gfy)
-    return n > 1e-12 ? [{ from: [px, py], to: [px + (length * gfx) / n, py + (length * gfy) / n] }] : []
-  }, [px, py, gfx, gfy, length])
-  const normal = useMemo((): Segment[] => {
-    const n = Math.hypot(ggx, ggy)
-    if (n <= 1e-9) return []
-    const [ux, uy] = [(length * ggx) / n, (length * ggy) / n]
-    return [{ from: [px - 1.2 * ux, py - 1.2 * uy], to: [px + 1.2 * ux, py + 1.2 * uy] }]
-  }, [px, py, ggx, ggy, length])
-
-  const profile = useMemo((): SeriesSpec[] => {
-    const others = a.stationary.filter((s) => !a.optima.includes(s))
-    const out: SeriesSpec[] = [{ name: fLabel, type: 'line', x: a.ts, y: a.values, slot: 0 }]
-    if (others.length) {
-      out.push({
-        name: 'stationary',
-        type: 'scatter',
-        x: others.map((s) => s.t),
-        y: others.map((s) => s.value),
-        slot: 2,
+  const buildMain = useCallback(
+    (fig: Figure) => {
+      const optimumName = problem.goal === 'min' ? 'minimum' : 'maximum'
+      const layers: Layer[] = [
+        background,
+        lines([{ name: 'constraint', x: a.curveX, y: a.curveY, colour: tokens.tab0 }]),
+        contours(a.grid.z, {
+          x: a.grid.xs,
+          y: a.grid.ys,
+          levels: [value],
+          colour: tokens.tab1,
+          dash: 'dashed',
+          width: 2,
+          labels: false,
+          name: 'level set',
+        }),
+      ]
+      const n = Math.hypot(ggx, ggy)
+      if (n > 1e-9) {
+        // The normal line of the constraint through the point: thin and muted.
+        const [ux, uy] = [(1.2 * length * ggx) / n, (1.2 * length * ggy) / n]
+        layers.push(lines([{ x: [px - ux, px + ux], y: [py - uy, py + uy], colour: tokens.muted, width: 1 }]))
+      }
+      const sets: PointSet[] = []
+      if (markers) {
+        sets.push({
+          name: markers.name,
+          x: markers.points.map((p) => p[0]),
+          y: markers.points.map((p) => p[1]),
+          colour: tokens.muted,
+        })
+      }
+      if (a.others.length) {
+        sets.push({
+          name: 'stationary',
+          x: a.others.map((s) => s.point[0]),
+          y: a.others.map((s) => s.point[1]),
+          colour: tokens.tab2,
+        })
+      }
+      if (a.best) {
+        sets.push({
+          name: optimumName,
+          x: a.optima.map((s) => s.point[0]),
+          y: a.optima.map((s) => s.point[1]),
+          colour: tokens.fg,
+        })
+      }
+      if (sets.length) layers.push(points(sets))
+      const m = Math.hypot(gfx, gfy)
+      if (m > 1e-12) {
+        layers.push(
+          vectorField([{ from: [px, py], to: [px + (length * gfx) / m, py + (length * gfy) / m], magnitude: 1 }], {
+            colour: tokens.fg,
+            head: 10,
+            width: 2,
+          }),
+        )
+      }
+      return cartesian(layers, {
+        figure: fig,
+        aspect: 'equal',
+        x: { label: xLabel, limits: xRange },
+        y: { label: yLabel, limits: yRange },
       })
-    }
-    if (a.best) {
-      const name = problem.goal === 'min' ? 'minimum' : 'maximum'
-      out.push({
-        name,
-        type: 'scatter',
-        x: a.optima.map((s) => s.t),
-        y: a.optima.map((s) => s.value),
-        emphasis: true,
-      })
-    }
-    out.push({ name: 'point', type: 'scatter', x: [state.t], y: [value], slot: 1 })
-    return out
-  }, [a, state.t, value, fLabel, problem.goal])
+    },
+    [
+      a,
+      background,
+      value,
+      markers,
+      problem.goal,
+      tokens,
+      px,
+      py,
+      gfx,
+      gfy,
+      ggx,
+      ggy,
+      length,
+      xLabel,
+      yLabel,
+      xRange,
+      yRange,
+    ],
+  )
 
-  const xAxis = useAxis({ label: xLabel, range: xRange })
-  const yAxis = useAxis({ label: yLabel, range: yRange, equal: xAxis })
-  const xAxis2 = useAxis({ label: tLabel, range: problem.tRange })
-  const yAxis2 = useAxis({ label: fLabel, hold: 'union' })
+  const fRange = useHeldRange(a.values)
+  const buildProfile = useCallback(
+    (fig: Figure) => {
+      const sets: PointSet[] = []
+      if (a.others.length) {
+        sets.push({
+          name: 'stationary',
+          x: a.others.map((s) => s.t),
+          y: a.others.map((s) => s.value),
+          colour: tokens.tab2,
+        })
+      }
+      if (a.best) {
+        sets.push({
+          name: problem.goal === 'min' ? 'minimum' : 'maximum',
+          x: a.optima.map((s) => s.t),
+          y: a.optima.map((s) => s.value),
+          colour: tokens.fg,
+        })
+      }
+      sets.push({ name: 'point', x: [t], y: [value], colour: tokens.tab1 })
+      return cartesian([lines([{ name: fLabel, x: a.ts, y: a.values, colour: tokens.tab0 }]), points(sets)], {
+        figure: fig,
+        x: { label: tLabel, limits: tRange },
+        y: { label: fLabel, limits: fRange },
+      })
+    },
+    [a, t, value, fLabel, tLabel, tRange, fRange, problem.goal, tokens],
+  )
+
+  const readouts: ReadoutItem[] = [
+    { label: '(x, y)', value: `(${formatNumber(px)}, ${formatNumber(py)})` },
+    { label: fLabel, value: formatNumber(value) },
+    { label: `slope of ${fLabel} in ${tSymbol}`, value: formatNumber(slope) },
+    ...(regular
+      ? [
+          { label: 'angle between ∇f and ∇g', value: `${formatNumber(angle)}°` },
+          { label: 'λ = ∇f·∇g / ‖∇g‖²', value: formatNumber(lambda) },
+          { label: '‖∇f − λ∇g‖', value: formatNumber(norm(residual)) },
+        ]
+      : [{ label: '∇g', value: '0: no normal, no multiplier' }]),
+    ...(a.best
+      ? [
+          {
+            label: problem.goal === 'min' ? 'minimum' : 'maximum',
+            value: `${formatNumber(a.best.value)} at ${tSymbol} = ${formatT(a.best.t)}`,
+          },
+        ]
+      : []),
+    ...(readout?.({ t, point: [px, py], value, lambda, gradF: gf, gradG: gg, stationary: a.stationary }) ?? []),
+  ]
+
+  const mainAspect = Math.min(1.4, Math.max(0.9, (xRange[1] - xRange[0]) / (yRange[1] - yRange[0])))
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title={title}
-      state={state}
       caption={caption}
-      readouts={
+      controls={
         <>
-          <Readout label="(x, y)" value={`(${formatNumber(px)}, ${formatNumber(py)})`} />
-          <Readout label={fLabel} value={formatNumber(value)} />
-          <Readout label={`slope of ${fLabel} in ${tSymbol}`} value={formatNumber(slope)} />
-          {regular ? (
-            <>
-              <Readout label="angle between ∇f and ∇g" value={`${formatNumber(angle)}°`} />
-              <Readout label="λ = ∇f·∇g / ‖∇g‖²" value={formatNumber(lambda)} />
-              <Readout label="‖∇f − λ∇g‖" value={formatNumber(norm(residual))} />
-            </>
-          ) : (
-            <Readout label="∇g" value="0: no normal, no multiplier" />
-          )}
-          {a.best && (
-            <Readout
-              label={problem.goal === 'min' ? 'minimum' : 'maximum'}
-              value={`${formatNumber(a.best.value)} at ${tSymbol} = ${formatT(a.best.t)}`}
-            />
-          )}
-          {readout?.({ t: state.t, point: [px, py], value, lambda, gradF: gf, gradG: gg, stationary: a.stationary })}
+          <NumberField
+            label={tLabel}
+            value={t}
+            onChange={setT}
+            min={tRange[0]}
+            max={tRange[1]}
+            step={tStep}
+            format={formatT}
+          />
+          {controls}
         </>
       }
+      readouts={readouts}
     >
       <div className="grid gap-4 md:grid-cols-2">
-        <Plot x={xAxis} y={yAxis}>
-          {seriesLayers(series)}
-          <Segments segments={normal} />
-          <Vectors vectors={vectors} />
-          <Handle
-            kind="point"
-            at={[px, py]}
-            label="point on the constraint"
-            onDrag={(p) => state.set('t', nearestT(a.ts, a.points, p))}
-          />
-        </Plot>
+        <ResponsiveChart
+          aspect={mainAspect}
+          build={buildMain}
+          overlay={
+            <DraggablePoints
+              points={[[px, py]]}
+              onChange={(pts) => {
+                const p = pts[0]
+                if (p) setT(snapTo(nearestT(a.ts, a.points, p), tStep))
+              }}
+              colour={tokens.fg}
+              labels={['point on the constraint']}
+            />
+          }
+        />
         <div className="flex flex-col gap-4">
-          <Plot x={xAxis2} y={yAxis2} height={profileHeight}>
-            {seriesLayers(profile)}
-            <Handle {...state.handle('t', { label: tSymbol })} />
-          </Plot>
+          <ResponsiveChart
+            aspect={COLUMN / profileHeight}
+            build={buildProfile}
+            overlay={
+              <DraggableLine
+                axis="x"
+                value={t}
+                onChange={setT}
+                min={tRange[0]}
+                max={tRange[1]}
+                step={tStep}
+                label={tSymbol}
+              />
+            }
+          />
           {extra}
         </div>
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }
 
+/** A constraint level held by the caller: its value, its range and step (as its field), and its setter. */
+export type LevelParam = { value: number; min: number; max: number; step?: number; set: (v: number) => void }
+
 export type SensitivityPanelProps = {
-  /** The constraint level c, shared with the slider that sets it. */
-  param: Param
+  /** The constraint level c, shared with the field that sets it. */
+  param: LevelParam
   /** Optimal value f*(c). Must be stable (module level), because the curve is computed once. */
   optimum: (c: number) => number
   /** The multiplier λ(c), which is the slope d(f*)/dc. */
@@ -361,34 +460,52 @@ export function SensitivityPanel({
   yLabel,
   height = 220,
 }: SensitivityPanelProps) {
+  const tokens = useTokens()
   const curve = useMemo(() => {
     const x = toFlat(linspace(param.min, param.max, 201))
     return { x, y: x.map(optimum) }
   }, [param.min, param.max, optimum])
   const c = param.value
-  const series = useMemo((): SeriesSpec[] => {
-    const f0 = optimum(c)
-    const slope = multiplier(c)
-    const half = 0.18 * (param.max - param.min)
-    return [
-      { name: yLabel, type: 'line', x: curve.x, y: curve.y, slot: 0 },
-      {
-        name: 'slope λ',
-        type: 'line',
-        x: [c - half, c + half],
-        y: [f0 - slope * half, f0 + slope * half],
-        slot: 1,
-        dashed: true,
-      },
-      { name: 'level', type: 'scatter', x: [c], y: [f0], slot: 1 },
-    ]
-  }, [curve, c, optimum, multiplier, param.min, param.max, yLabel])
-  const xAxis = useAxis({ label: xLabel, range: [param.min, param.max] })
-  const yAxis = useAxis({ label: yLabel, hold: 'union' })
+  const yRange = useHeldRange(curve.y)
+  const build = useCallback(
+    (fig: Figure) => {
+      const f0 = optimum(c)
+      const slope = multiplier(c)
+      const half = 0.18 * (param.max - param.min)
+      return cartesian(
+        [
+          lines([
+            { name: yLabel, x: curve.x, y: curve.y, colour: tokens.tab0 },
+            {
+              name: 'slope λ',
+              x: [c - half, c + half],
+              y: [f0 - slope * half, f0 + slope * half],
+              colour: tokens.tab1,
+              dash: 'dashed',
+            },
+          ]),
+          points([{ name: 'level', x: [c], y: [f0], colour: tokens.tab1 }]),
+        ],
+        { figure: fig, x: { label: xLabel, limits: [param.min, param.max] }, y: { label: yLabel, limits: yRange } },
+      )
+    },
+    [curve, c, optimum, multiplier, param.min, param.max, xLabel, yLabel, yRange, tokens],
+  )
   return (
-    <Plot x={xAxis} y={yAxis} height={height}>
-      {seriesLayers(series)}
-      <Handle kind="x" at={c} label={symbol} onDrag={param.set} />
-    </Plot>
+    <ResponsiveChart
+      aspect={COLUMN / height}
+      build={build}
+      overlay={
+        <DraggableLine
+          axis="x"
+          value={c}
+          onChange={param.set}
+          min={param.min}
+          max={param.max}
+          step={param.step}
+          label={symbol}
+        />
+      }
+    />
   )
 }

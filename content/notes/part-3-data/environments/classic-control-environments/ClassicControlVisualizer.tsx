@@ -1,31 +1,34 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
-import { normal, stream } from 'aifn-compute/foundation/random'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { Generator } from 'omai-engine/random'
+import { item } from 'omai-engine/tensor'
+
+type Env = 'cartpole' | 'mountain_car' | 'pendulum'
+
+const ENV_OPTIONS: { value: Env; label: string }[] = [
+  { value: 'cartpole', label: 'CartPole-v1: Inverted pendulum balancing' },
+  { value: 'mountain_car', label: 'MountainCar-v0: Momentum accumulation' },
+  { value: 'pendulum', label: 'Pendulum-v1: Non-linear continuous torque swing-up' },
+]
+
+type Policy = 'random' | 'heuristic'
+
+const POLICY_OPTIONS: { value: Policy; label: string }[] = [
+  { value: 'heuristic', label: 'Stabilizing / Energy-pumping feedback policy' },
+  { value: 'random', label: 'Random action policy (uncontrolled baseline)' },
+]
 
 export function ClassicControlVisualizer() {
-  const state = useFigureState({
-    env: choice<'cartpole' | 'mountain_car' | 'pendulum'>(
-      [
-        { value: 'cartpole', label: 'CartPole-v1: Inverted pendulum balancing' },
-        { value: 'mountain_car', label: 'MountainCar-v0: Momentum accumulation' },
-        { value: 'pendulum', label: 'Pendulum-v1: Non-linear continuous torque swing-up' },
-      ],
-      'cartpole',
-      { label: 'benchmark environment' },
-    ),
-    policy: choice<'random' | 'heuristic'>(
-      [
-        { value: 'heuristic', label: 'Stabilizing / Energy-pumping feedback policy' },
-        { value: 'random', label: 'Random action policy (uncontrolled baseline)' },
-      ],
-      'heuristic',
-      { label: 'control policy' },
-    ),
-    simulationSteps: slider(20, 100, 60, { step: 5, label: 'trajectory horizon (steps)' }),
+  const { values: state, set } = useParams({
+    env: 'cartpole' as Env,
+    policy: 'heuristic' as Policy,
+    simulationSteps: 60,
   })
 
   const results = useMemo(() => {
-    const rng = stream(17)
+    const rng = new Generator(17)
     const steps = state.simulationSteps
     const timeSteps: number[] = []
     const primaryTrajectory: number[] = []
@@ -52,6 +55,7 @@ export function ClassicControlVisualizer() {
 
         if (Math.abs(theta) > 0.209 || Math.abs(x) > 2.4) {
           // Fallen over
+          // Fallen over
           break
         }
         reward += 1.0
@@ -60,9 +64,10 @@ export function ClassicControlVisualizer() {
         let force = 0
         if (state.policy === 'heuristic') {
           // PD feedback: push toward falling direction
+          // PD feedback: push toward falling direction
           force = theta + 0.1 * thetaDot > 0 ? 10.0 : -10.0
         } else {
-          force = normal(rng, 0, 1) > 0 ? 10.0 : -10.0
+          force = item(rng.normal([], 0, 1)) > 0 ? 10.0 : -10.0
         }
 
         const costheta = Math.cos(theta)
@@ -100,9 +105,10 @@ export function ClassicControlVisualizer() {
         let act = 0 // -1, 0, 1
         if (state.policy === 'heuristic') {
           // Energy pumping: push in direction of velocity
+          // Energy pumping: push in direction of velocity
           act = vel >= 0 ? 1 : -1
         } else {
-          act = (Math.floor(normal(rng, 1, 1)) % 3) - 1
+          act = (Math.floor(item(rng.normal([], 1, 1))) % 3) - 1
         }
 
         vel += (act - 1) * 0.001 - 0.0025 * Math.cos(3 * pos)
@@ -112,6 +118,7 @@ export function ClassicControlVisualizer() {
         if (pos === -1.2 && vel < 0) vel = 0
       }
     } else {
+      // Inverted Pendulum
       // Inverted Pendulum
       stateDim = 3 // [cos(theta), sin(theta), theta_dot]
       actionSpace = 'Box(-2.0, 2.0, (1,)): Continuous Torque'
@@ -132,11 +139,12 @@ export function ClassicControlVisualizer() {
         let u = 0
         if (state.policy === 'heuristic') {
           // Energy shaping swing-up controller
+          // Energy shaping swing-up controller
           const energy = 0.5 * 0.33 * thDot * thDot - 9.8 * Math.cos(th)
           const targetEnergy = 9.8
           u = Math.max(-2.0, Math.min(2.0, -1.5 * (energy - targetEnergy) * thDot))
         } else {
-          u = Math.max(-2.0, Math.min(2.0, normal(rng, 0, 1.2)))
+          u = Math.max(-2.0, Math.min(2.0, item(rng.normal([], 0, 1.2))))
         }
 
         const thAcc = ((-3 * 9.8) / 2) * Math.sin(th + Math.PI) + (3 / (1 * 1)) * u
@@ -172,48 +180,92 @@ export function ClassicControlVisualizer() {
         ? 'car position x (goal >= 0.5)'
         : 'pendulum angle (rad, upright = 0)'
 
-  const xAxis = useAxis({
-    label: 'simulation time step t',
-    range: [0, state.simulationSteps],
-  })
-  const yAxis = useAxis({
-    label: yLabel,
-    range: state.env === 'cartpole' ? [-15, 15] : state.env === 'mountain_car' ? [-1.3, 0.7] : [-3.5, 3.5],
-  })
+  const t = useTokens()
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name: 'reference equilibrium baseline',
+              x: results.zeroLineX,
+              y: results.zeroLineY,
+              colour: t.tab2,
+              width: 1,
+              dash: 'dashed',
+            },
+          ]),
+          lines([
+            {
+              name: 'system state trajectory',
+              x: results.timeSteps,
+              y: results.primaryTrajectory,
+              colour: t.tab0,
+              width: 2.5,
+            },
+          ]),
+          points([
+            {
+              name: 'discrete step states',
+              x: results.timeSteps,
+              y: results.primaryTrajectory,
+              colour: t.tab0,
+              size: 3,
+            },
+          ]),
+        ],
+        {
+          figure: fig,
+          title: 'Trajectory of primary state variable over time',
+          x: { label: 'simulation time step t', limits: [0, state.simulationSteps] },
+          y: {
+            label: yLabel,
+            limits: state.env === 'cartpole' ? [-15, 15] : state.env === 'mountain_car' ? [-1.3, 0.7] : [-3.5, 3.5],
+          },
+        },
+      ),
+    [state, results, yLabel, t],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Classic control benchmarks: state dynamics, feedback policies, and physical constraints"
-      state={state}
-      hoverReadout={false}
       caption="Simulating classic control environments from the Gymnasium benchmark suite. In CartPole, the agent must balance an inherently unstable inverted pendulum. In MountainCar, the motor cannot climb the hill directly and must accumulate gravitational potential energy by rocking. In Pendulum, continuous torque must swing up and stabilize non-linear rotational dynamics."
-      readouts={
+      controls={
         <>
-          <Readout label="state space" value={`${results.stateDim}-dimensional vector`} />
-          <Readout label="action space" value={results.actionSpace} />
-          <Readout label="episode return" value={results.reward.toFixed(1)} />
-          <Readout label="goal achieved" value={results.success ? 'Success (Stabilized)' : 'Failed / Incomplete'} />
+          <Select
+            label="benchmark environment"
+            value={state.env}
+            options={ENV_OPTIONS}
+            onChange={(v) => set({ env: v })}
+          />
+          <Select
+            label="control policy"
+            value={state.policy}
+            options={POLICY_OPTIONS}
+            onChange={(v) => set({ policy: v })}
+          />
+          <NumberField
+            label="trajectory horizon (steps)"
+            value={state.simulationSteps}
+            onChange={(v) => set({ simulationSteps: v })}
+            min={20}
+            max={100}
+            step={5}
+            integer
+          />
         </>
       }
+      readouts={[
+        { label: 'state space', value: `${results.stateDim}-dimensional vector` },
+        { label: 'action space', value: results.actionSpace },
+        { label: 'episode return', value: results.reward.toFixed(1) },
+        { label: 'goal achieved', value: results.success ? 'Success (Stabilized)' : 'Failed / Incomplete' },
+      ]}
     >
-      <Plot x={xAxis} y={yAxis} title="Trajectory of primary state variable over time">
-        <Curve
-          name="reference equilibrium baseline"
-          x={results.zeroLineX}
-          y={results.zeroLineY}
-          slot={2}
-          dashed
-          width={1}
-        />
-        <Curve
-          name="system state trajectory"
-          x={results.timeSteps}
-          y={results.primaryTrajectory}
-          slot={0}
-          width={2.5}
-        />
-        <Points name="discrete step states" x={results.timeSteps} y={results.primaryTrajectory} slot={0} size={3} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

@@ -5,11 +5,13 @@ summary: 'The graphical lasso estimates a sparse precision matrix $\Thetamat = \
 tags: [covariance-estimation, graphical-models, sparsity, high-dimensional, regularisation, worked-example]
 aliases: [glasso, sparse inverse covariance estimation, Gaussian graphical model, GGM, precision matrix estimation, partial correlation, neighbourhood selection, covariance selection]
 requires: [multivariate-normal-distribution, lasso, matrix-inverse]
-related: [shrinkage-covariance-estimation, schur-complement, conditional-random-field, independence]
-references: [friedman2008, meinshausen2006, banerjee2008, yuan2007, dempster1972]
+related: [shrinkage-covariance-estimation, covariance-thresholding-and-banding, sample-covariance-in-high-dimensions, schur-complement, conditional-random-field, independence]
+references: [friedman2008, meinshausen2006, banerjee2008, yuan2007, dempster1972, foygel2010, liu2010stars]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-05
 ---
+
+import { GlassoPath } from './GlassoPath'
 
 <Definition>
 Let $\Smat$ be the sample covariance of $n$ observations of $\xvec \in \reals^p$, assumed Gaussian with
@@ -29,9 +31,9 @@ off-diagonal entries of $\hat\Thetamat$ exactly to zero. Some formulations also 
 
 For a Gaussian vector, split the variables into a pair $A = \set{i, j}$ and the rest $B$. The
 <NoteLink to="conditional-probability">conditional distribution</NoteLink> of $\xvec_A$ given $\xvec_B$ is Gaussian with
-covariance equal to the <NoteLink to="schur-complement">Schur complement</NoteLink> $\Sigmamat_{AA} - \Sigmamat_{AB}\Sigmamat_{BB}^{-1}
-\Sigmamat_{BA}$. The block-inverse formula shows that this Schur complement is exactly $(\Thetamat_{AA})^{-1}$, the
-inverse of the $2 \times 2$ block of the precision matrix. So
+covariance equal to the <NoteLink to="schur-complement">Schur complement</NoteLink>
+$\Sigmamat_{AA} - \Sigmamat_{AB}\Sigmamat_{BB}^{-1}\Sigmamat_{BA}$. The block-inverse formula shows that this Schur
+complement is exactly $(\Thetamat_{AA})^{-1}$, the inverse of the $2 \times 2$ block of the precision matrix. So
 
 $$
 \cov(\xvec_A \mid \xvec_B) = \begin{pmatrix} \theta_{ii} & \theta_{ij} \\ \theta_{ij} & \theta_{jj} \end{pmatrix}^{-1}
@@ -46,21 +48,22 @@ $$
 \theta_{ij} = 0 \iff x_i \perp x_j \mid \text{all other variables}.
 $$
 
-The conditional correlation, or **partial correlation**, is $\rho_{ij \cdot \text{rest}} = -\theta_{ij}/
-\sqrt{\theta_{ii}\theta_{jj}}$, read off the matrix above. A **Gaussian graphical model** draws an edge between $i$ and
-$j$ when $\theta_{ij} \ne 0$. Estimating which entries are zero is **covariance selection** <Cite id="dempster1972" />.
+The conditional correlation, or **partial correlation**, is
+$\rho_{ij \cdot \text{rest}} = -\theta_{ij}/ \sqrt{\theta_{ii}\theta_{jj}}$, read off the matrix above. A **Gaussian
+graphical model** draws an edge between $i$ and $j$ when $\theta_{ij} \ne 0$. Estimating which entries are zero is
+**covariance selection** <Cite id="dempster1972" />.
 
 A zero in $\Thetamat$ does not imply a zero in $\Sigmamat$. In a chain $x_1 \to x_2 \to x_3$, $x_1$ and $x_3$ are
 correlated through $x_2$ but independent given it.
 
 ## Why a penalty
 
-The Gaussian log-likelihood of $\Thetamat$, up to constants, is $\frac n2\LB\log\det\Thetamat - \trace(\Smat
-\Thetamat)\RB$. Its maximiser is $\Smat^{-1}$. That estimate has no exact zeros, so it never reports a conditional
-independence, and it does not exist when $p \ge n$. The $\ell_1$ penalty, as in the
-<NoteLink to="lasso">lasso</NoteLink>, makes the problem well posed for any $p$ and produces exact zeros. The objective
-is concave in $\Thetamat$: $\log\det$ is concave on <NoteLink to="positive-definite-matrices">positive definite
-matrices</NoteLink>, the trace is linear, and the penalty is convex.
+The Gaussian log-likelihood of $\Thetamat$, up to constants, is
+$\frac n2\LB\log\det\Thetamat - \trace(\Smat \Thetamat)\RB$. Its maximiser is $\Smat^{-1}$. That estimate has no exact
+zeros, so it never reports a conditional independence, and it does not exist when $p \ge n$. The $\ell_1$ penalty, as in
+the <NoteLink to="lasso">lasso</NoteLink>, makes the problem well posed for any $p$ and produces exact zeros. The
+objective is concave in $\Thetamat$: $\log\det$ is concave on <NoteLink to="positive-definite-matrices">positive
+definite matrices</NoteLink>, the trace is linear, and the penalty is convex.
 
 ## Optimality conditions
 
@@ -90,41 +93,74 @@ $$
 \Thetamat = \begin{pmatrix} \Thetamat_{11} & \thetavec_{12} \\ \thetavec_{12}^\top & \theta_{22} \end{pmatrix}.
 $$
 
-The upper right block of $\Wmat\Thetamat = \Imat$ reads $\Wmat_{11}\thetavec_{12} + \wvec_{12}\theta_{22} = \zeros$,
-so $\wvec_{12} = \Wmat_{11}\betavec$ with $\betavec = -\thetavec_{12}/\theta_{22}$. Since $\theta_{22} > 0$,
-$\sgn(\thetavec_{12}) = -\sgn(\betavec)$. The optimality condition for the last column, $\wvec_{12} - \svec_{12} -
-\lambda\gammavec_{12} = \zeros$, becomes
+The upper right block of $\Wmat\Thetamat = \Imat$ reads $\Wmat_{11}\thetavec_{12} + \wvec_{12}\theta_{22} = \zeros$, so
+$\wvec_{12} = \Wmat_{11}\betavec$ with $\betavec = -\thetavec_{12}/\theta_{22}$. Since $\theta_{22} > 0$,
+$\sgn(\thetavec_{12}) = -\sgn(\betavec)$. The optimality condition for the last column,
+$\wvec_{12} - \svec_{12} - \lambda\gammavec_{12} = \zeros$, becomes
 
 $$
 \Wmat_{11}\betavec - \svec_{12} + \lambda\,\sgn(\betavec) = \zeros.
 $$
 
-This is the optimality condition of the lasso problem $\min_{\betavec} \tfrac12\betavec^\top\Wmat_{11}\betavec -
-\betavec^\top\svec_{12} + \lambda\norm{\betavec}_1$. The algorithm cycles through the columns. For each, it solves this
-lasso by <NoteLink to="coordinate-descent">coordinate descent</NoteLink>, sets $\wvec_{12} = \Wmat_{11}\betavec$, and
-moves on. At convergence the precision matrix follows from the same block identity:
-$\theta_{22} = 1/(w_{22} - \wvec_{12}^\top\betavec)$ and $\thetavec_{12} = -\betavec\,\theta_{22}$. Each sweep costs
-about $O(p^3)$, less when the solution is sparse.
+This is the optimality condition of the lasso problem
+$\min_{\betavec} \tfrac12\betavec^\top\Wmat_{11}\betavec - \betavec^\top\svec_{12} + \lambda{\norm{\betavec}}_1$. The
+algorithm cycles through the columns. For each, it solves this lasso by <NoteLink to="coordinate-descent">coordinate
+descent</NoteLink>, sets $\wvec_{12} = \Wmat_{11}\betavec$, and moves on. At convergence the precision matrix follows
+from the same block identity: $\theta_{22} = 1/(w_{22} - \wvec_{12}^\top\betavec)$ and
+$\thetavec_{12} = -\betavec\,\theta_{22}$. Each sweep costs about $O(p^3)$, less when the solution is sparse.
 
 **Neighbourhood selection** is a cheaper approximation. Regress each variable on all others with the lasso and join
 $i$ and $j$ when either regression selects the other. Meinshausen and Bühlmann showed that it recovers the graph
 consistently in high dimensions under suitable conditions <Cite id="meinshausen2006" />. It estimates the graph but not
 $\Thetamat$ itself.
 
+## The regularisation path
+
+The penalty $\lambda$ runs from a value that gives the empty graph down to zero, where the estimate is $\Smat^{-1}$
+when that exists. The optimality conditions fix the top of the path: at $\lambda_{\max} = \max_{i \ne j}\abs{s_{ij}}$
+no entry of $\hat\Thetamat$ off the diagonal is active. As $\lambda$ falls below $\lambda_{\max}$, edges enter one at a
+time, and the nonzero partial correlations grow toward their unpenalised values. The sequence of graphs is the
+**regularisation path**.
+
+Path algorithms fit a decreasing grid of penalties, typically 30 to 100 values log-spaced from $\lambda_{\max}$ down to
+$0.01\lambda_{\max}$. Each fit starts from the previous solution. Neighbouring solutions differ in few entries, so warm
+starts make the whole path cost a few single fits.
+
+The path is not a ranking of edges by the size of the true partial correlation. An edge enters when its entry of the
+estimated covariance reaches the constraint $\abs{w_{ij} - s_{ij}} = \lambda$, which depends on all other active
+entries. Pairs joined by a path of strong edges have large marginal correlations and can enter before a weak true edge.
+
+<GlassoPath />
+
+In the figure, $n = 200$ observations are drawn from a ten-variable ring with two chords, 12 true edges among 45 pairs.
+The empty graph lasts down to $\lambda_{\max} = 0.495$. At $\lambda = 0.43$ seven true edges have entered and no false
+ones. At $\lambda = 0.25$ all 12 true edges are present with one false edge. Below $\lambda = 0.04$ more than 30 of the
+45 pairs are connected. No penalty on this grid gives exactly the true graph.
+
 ## Choosing λ
 
-- **Cross-validation** of the Gaussian log-likelihood on held-out data targets prediction, and tends to select too many
-  edges.
-- **<Gloss name="bic" />** and its extended version, which adds a penalty for the number of possible graphs, target the
-  correct graph.
-- **Stability selection** refits on subsamples and keeps edges selected in a large fraction of them.
+- **Cross-validation** of the Gaussian log-likelihood on held-out data targets prediction. Weak false edges barely hurt
+  the likelihood, and smaller penalties reduce the shrinkage of the true ones, so it tends to select too many edges.
+- **<Gloss name="bic" />** and the **extended BIC** target the correct graph. The extended BIC of a fit with edge set
+  $E$ is $-2\ell(\hat\Thetamat) + \abs{E}(\log n + 4\gamma\log p)$, where $\ell$ is the Gaussian log-likelihood and
+  $\gamma \in [0, 1]$ adds a charge for the number of possible graphs <Cite id="foygel2010" />. $\gamma = 0$ is the BIC;
+  $\gamma = 0.5$ is the usual default.
+- **Stability selection** refits on subsamples and keeps edges selected in a large fraction of them. StARS chooses the
+  smallest penalty whose graph is still stable across subsamples <Cite id="liu2010stars" />.
+
+The criteria disagree. In the figure, the extended BIC with $\gamma = 0.5$ chooses $\lambda = 0.075$, which keeps all 12
+true edges and 11 false ones; with $\gamma = 1$ it chooses $\lambda = 0.19$ and 4 false edges. The likelihood in the
+criterion is evaluated at the shrunk estimate, so smaller penalties look better than they are. When the graph is the
+goal, prefer the larger penalties of a stability criterion, or refit the selected graph without penalty and compare
+the refits.
 
 ## Worked example
 
-**A chain.** Let $x_1, x_2, x_3$ have precision $\Thetamat = \begin{pmatrix} 2 & -1 & 0 \\ -1 & 2 & -1 \\ 0 & -1 & 2
-\end{pmatrix}$. Its inverse is $\Sigmamat = \begin{pmatrix} 0.75 & 0.5 & 0.25 \\ 0.5 & 1 & 0.5 \\ 0.25 & 0.5 & 0.75
-\end{pmatrix}$. The correlation of $x_1$ and $x_3$ is $0.25/0.75 = 0.333$. Their partial correlation is
-$-\theta_{13}/\sqrt{\theta_{11}\theta_{33}} = 0$. The partial correlation of neighbours is $1/\sqrt{2 \cdot 2} = 0.5$.
+**A chain.** Let $x_1, x_2, x_3$ have precision
+$\Thetamat = \begin{pmatrix} 2 & -1 & 0 \\ -1 & 2 & -1 \\ 0 & -1 & 2 \end{pmatrix}$. Its inverse is
+$\Sigmamat = \begin{pmatrix} 0.75 & 0.5 & 0.25 \\ 0.5 & 1 & 0.5 \\ 0.25 & 0.5 & 0.75 \end{pmatrix}$. The correlation of
+$x_1$ and $x_3$ is $0.25/0.75 = 0.333$. Their partial correlation is $-\theta_{13}/\sqrt{\theta_{11}\theta_{33}} = 0$.
+The partial correlation of neighbours is $1/\sqrt{2 \cdot 2} = 0.5$.
 
 **From a sample.** For 200 draws from this distribution (NumPy seed 0), the inverse sample covariance has
 $(\Smat^{-1})_{13} = -0.021$: small, but not zero. The graphical lasso with $\lambda = 0.15$ (scikit-learn,
@@ -135,8 +171,9 @@ $$
 $$
 
 The zero recovers the missing edge. The estimated covariance satisfies the optimality conditions: $w_{13} = 0.145$ and
-$s_{13} = 0.292$ differ by $0.147 < \lambda$, so $\theta_{13}$ is inactive, while $w_{12} - s_{12} = 0.383 - 0.533 =
--0.15$ sits on the boundary. The nonzero entries are shrunk toward zero, the usual lasso bias.
+$s_{13} = 0.292$ differ by $0.147 < \lambda$, so $\theta_{13}$ is inactive, while
+$w_{12} - s_{12} = 0.383 - 0.533 = -0.15$ sits on the boundary. The nonzero entries are shrunk toward zero, the usual
+lasso bias.
 
 ## Pitfalls
 

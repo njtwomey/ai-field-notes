@@ -1,19 +1,18 @@
-import { useMemo } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import { extentOf, padRange, type Figure } from 'omai-render/figure'
 import {
-  Curve,
-  Figure,
-  float,
-  Handle,
-  int,
-  Plot,
-  Points,
-  Readout,
-  useAxis,
-  useComputed,
-  useFigureState,
-} from 'aifn-render'
-import { linspace, reshape, tensor, type Tensor } from 'aifn-compute/foundation/tensor'
-import { psisLoo, waic } from 'aifn-compute/learning/selection'
+  chain,
+  DraggablePoints,
+  FigureFrame,
+  inBox,
+  NumberField,
+  onGrid,
+  ResponsiveChart,
+  useTokens,
+} from 'omai-render/react'
+import { psisLoo, waic } from 'omai-engine/probprog'
+import { linspace, reshape, tensor, type Tensor } from 'omai-engine/tensor'
 import {
   drawData,
   flat,
@@ -27,122 +26,252 @@ import {
 const GRID = reshape(linspace(-1, 1, 161), [161, 1]) as Tensor
 const GRID_X = flat(GRID)
 const column = (v: number[]) => tensor(v.map((u) => [u]))
+/** The moved point stays in the data box, on a grid of 0.01. */
+const MOVED = chain(onGrid(0.01, 0.01), inBox([-1, 1], [-3, 3]))
+const snap = (v: number) => Math.round(v * 100) / 100
+
+/** The value once it has stopped changing for `ms` milliseconds: heavy work runs once a control is released. */
+function useSettled<T>(value: T, ms = 200): T {
+  const [settled, setSettled] = useState(value)
+  useEffect(() => {
+    const id = setTimeout(() => setSettled(value), ms)
+    return () => clearTimeout(id)
+  }, [value, ms])
+  return settled
+}
+
+/** A range that only grows while `key` stays the same, and starts again from `fit` when it changes. */
+function useHeldRange(fit: readonly [number, number], key: string): [number, number] {
+  const [held, setHeld] = useState({ key, range: [fit[0], fit[1]] as [number, number] })
+  const next: [number, number] =
+    held.key === key ? [Math.min(held.range[0], fit[0]), Math.max(held.range[1], fit[1])] : [fit[0], fit[1]]
+  if (held.key !== key || next[0] !== held.range[0] || next[1] !== held.range[1]) setHeld({ key, range: next })
+  return next
+}
 
 /**
  * PSIS-LOO on a Bayesian polynomial regression with one draggable point: each point's Pareto k̂, and each point's
  * PSIS estimate of its leave-one-out log predictive density against the exact value from refitting without it.
  */
 export function PsisAgainstExactLoo() {
-  const state = useFigureState({
-    degree: int(5, { ge: 1, le: 12, suggestions: [1, 3, 5, 9], label: 'polynomial degree' }),
-    alpha: float(1, {
-      min: 0.001,
-      max: 100,
-      scale: 'log10',
-      suggestions: [0.01, 0.1, 1, 10],
-      label: 'prior precision α of each weight',
-    }),
-    n: int(30, { ge: 10, le: 200, suggestions: [15, 30, 100], label: 'data points n' }),
-    noise: float(0.3, { min: 0.05, max: 1, step: 0.05, label: 'noise σ (known to the model)' }),
-    draws: int(2000, { ge: 100, le: 8000, suggestions: [500, 2000, 8000], label: 'posterior draws S' }),
-    seed: int(1, { ge: 1, le: 999, label: 'dataset' }),
-    ox: float(0.95, { min: -1, max: 1, step: 0.01, label: 'moved point x' }),
-    oy: float(-1.5, { min: -3, max: 3, step: 0.01, label: 'moved point y' }),
-  })
-  const { degree, alpha, n, noise, draws, seed, ox, oy } = state
+  const tk = useTokens()
+  const [degree, setDegree] = useState(5)
+  const [alpha, setAlpha] = useState(1)
+  const [n, setN] = useState(30)
+  const [noise, setNoise] = useState(0.3)
+  const [draws, setDraws] = useState(2000)
+  const [seed, setSeed] = useState(1)
+  const [ox, setOx] = useState(0.95)
+  const [oy, setOy] = useState(-1.5)
   const base = useMemo(() => {
     const d = drawData(`psis/${seed}`, n, noise)
     return { x: flat(d.x), y: flat(d.y) }
   }, [n, noise, seed])
-  const run = useComputed(
-    () => {
-      const xs = [...base.x, ox]
-      const ys = [...base.y, oy]
-      const beta = 1 / (noise * noise)
-      const { X, map, ev } = polynomialEvidence(column(xs), tensor(ys), degree, alpha, beta)
-      const L = logLikDraws(ev, X, tensor(ys), draws, `psis/draws/${seed}`)
-      const loo = psisLoo(L)
-      const exact = xs.map((_, i) => {
-        const keep = xs.map((_, j) => j).filter((j) => j !== i)
-        const fit = polynomialEvidence(
-          column(keep.map((j) => xs[j])),
-          tensor(keep.map((j) => ys[j])),
-          degree,
-          alpha,
-          beta,
-        )
-        return flat(predictiveLogDensity(fit.ev, map(column([xs[i]])), tensor([ys[i]])))[0]
-      })
-      return {
-        xs,
-        ys,
-        khat: flat(loo.khat),
-        psis: flat(loo.pointwise.elpd),
-        exact,
-        elpd: loo.elpd,
-        exactTotal: exact.reduce((a, b) => a + b, 0),
-        waic: waic(L).elpd,
-        threshold: loo.khatThreshold,
-        bad: loo.bad,
-        curve: flat(posteriorMean(ev, map(GRID))),
-      }
-    },
+  const latest = useMemo(
+    () => ({ base, ox, oy, degree, alpha, draws, noise, seed }),
     [base, ox, oy, degree, alpha, draws, noise, seed],
-    { mode: 'release' },
   )
-  const v = run.value
+  const settled = useSettled(latest)
+  const stale = settled !== latest
+  const v = useMemo(() => {
+    const { base, ox, oy, degree, alpha, draws, noise, seed } = settled
+    const xs = [...base.x, ox]
+    const ys = [...base.y, oy]
+    const beta = 1 / (noise * noise)
+    const { X, map, ev } = polynomialEvidence(column(xs), tensor(ys), degree, alpha, beta)
+    const L = logLikDraws(ev, X, tensor(ys), draws, `psis/draws/${seed}`)
+    const loo = psisLoo(L)
+    const khat = Array.from(loo.paretoK ?? [])
+    // ArviZ's reliability threshold min(1 - 1/log10 S, 0.7), the one psisLoo applies by default.
+    const threshold = Math.min(1 - 1 / Math.log10(draws), 0.7)
+    const exact = xs.map((_, i) => {
+      const keep = xs.map((_, j) => j).filter((j) => j !== i)
+      const fit = polynomialEvidence(
+        column(keep.map((j) => xs[j])),
+        tensor(keep.map((j) => ys[j])),
+        degree,
+        alpha,
+        beta,
+      )
+      return flat(predictiveLogDensity(fit.ev, map(column([xs[i]])), tensor([ys[i]])))[0]
+    })
+    return {
+      xs,
+      ys,
+      khat,
+      psis: Array.from(loo.pointwise),
+      exact,
+      elpd: loo.elpd,
+      exactTotal: exact.reduce((a, b) => a + b, 0),
+      waic: waic(L).elpd,
+      threshold,
+      bad: khat.filter((kh) => !(kh <= threshold)).length,
+      curve: flat(posteriorMean(ev, map(GRID))),
+    }
+  }, [settled])
   const last = v.xs.length - 1
   const lo = Math.min(...v.exact, ...v.psis)
   const hi = Math.max(...v.exact, ...v.psis)
   const key = `${degree}/${alpha}/${n}/${noise}/${seed}`
-  const xx = useAxis({ label: 'x', range: [-1.05, 1.05], nice: false })
-  const yy = useAxis({ label: 'y', range: [-3, 3] })
-  const ky = useAxis({ label: 'Pareto k̂', hold: 'union', key })
-  const ex = useAxis({ label: 'exact leave-one-out log density', hold: 'union', key: `e/${key}` })
-  const ey = useAxis({ label: 'PSIS estimate', hold: 'union', key: `p/${key}` })
+  const kRange = useHeldRange(padRange(extentOf([...v.khat, v.threshold]) ?? [0, 1], 0.05), key)
+  const exRange = useHeldRange(padRange([lo, hi], 0.05), `e/${key}`)
+  const eyRange = useHeldRange(padRange([lo, hi], 0.05), `p/${key}`)
+  const opacity = stale ? 0.4 : 1
+  const buildData = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          points([{ name: 'data', x: v.xs.slice(0, last), y: v.ys.slice(0, last), colour: tk.tab0 }]),
+          lines([{ name: 'posterior mean', x: GRID_X, y: v.curve, colour: tk.tab1, opacity }]),
+          points([
+            { x: [ox], y: [oy], symbol: 'none', labels: ['moved point'], labelOffset: [8, -12], labelColour: tk.fg },
+          ]),
+        ],
+        {
+          figure: fig,
+          title: 'data and posterior mean',
+          x: { label: 'x', limits: [-1.05, 1.05] },
+          y: { label: 'y', limits: [-3, 3] },
+        },
+      ),
+    [v, last, ox, oy, opacity, tk],
+  )
+  const buildK = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          points([
+            { name: 'k̂', x: v.xs, y: v.khat, colour: tk.tab0, opacity },
+            { name: 'moved point', x: [v.xs[last]], y: [v.khat[last]], colour: tk.fg },
+          ]),
+          lines([
+            { name: 'threshold', x: [-1.05, 1.05], y: [v.threshold, v.threshold], colour: tk.fg, dash: 'dashed' },
+          ]),
+        ],
+        {
+          figure: fig,
+          title: 'Pareto k̂ of each point',
+          x: { label: 'x', limits: [-1.05, 1.05] },
+          y: { label: 'Pareto k̂', limits: kRange },
+        },
+      ),
+    [v, last, kRange, opacity, tk],
+  )
+  const buildExact = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([{ name: 'equal', x: [lo, hi], y: [lo, hi], colour: tk.fg, dash: 'dashed' }]),
+          points([
+            { name: 'points', x: v.exact, y: v.psis, colour: tk.tab0, opacity },
+            { name: 'moved point', x: [v.exact[last]], y: [v.psis[last]], colour: tk.fg },
+          ]),
+        ],
+        {
+          figure: fig,
+          title: 'PSIS against exact',
+          x: { label: 'exact leave-one-out log density', limits: exRange },
+          y: { label: 'PSIS estimate', limits: eyRange },
+        },
+      ),
+    [v, last, lo, hi, exRange, eyRange, opacity, tk],
+  )
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="PSIS leave-one-out against exact refits"
-      state={state}
-      hoverReadout={false}
       caption="A Bayesian polynomial regression with a N(0, 1/α) prior on each coefficient, fitted to n points of y = sin(πx) + σε and one more point that can be dragged. Left: the data, the moved point (the handle) and the posterior mean. Middle: each point's Pareto k̂ from S posterior draws, with the reliability threshold dashed. Right: each point's PSIS estimate of log p(yᵢ | the other points) against the exact value from refitting without it; points on the diagonal are estimated well. Drag the point to an edge of the range and away from the curve: its k̂ rises past the threshold and its estimate leaves the diagonal. A high degree with a weak prior (small α) raises k̂ at the ends of the range even for ordinary points, because each end point there determines the fit near it."
-      readouts={
+      controls={
         <>
-          <Readout
-            label="elpd: PSIS-LOO / exact LOO / WAIC"
-            value={`${fmt(v.elpd, 4)} / ${fmt(v.exactTotal, 4)} / ${fmt(v.waic, 4)}`}
+          <NumberField
+            label="polynomial degree"
+            value={degree}
+            onChange={setDegree}
+            min={1}
+            max={12}
+            integer
+            ladder={[1, 3, 5, 9]}
+            slider={false}
           />
-          <Readout label="k̂ of the moved point" value={fmt(v.khat[last])} />
-          <Readout label="moved point: PSIS / exact" value={`${fmt(v.psis[last])} / ${fmt(v.exact[last])}`} />
-          <Readout label={`points with k̂ > ${fmt(v.threshold, 2)}`} value={`${v.bad} of ${v.xs.length}`} />
+          <NumberField
+            label="prior precision α of each weight"
+            value={alpha}
+            onChange={setAlpha}
+            min={0.001}
+            max={100}
+            log
+            ladder={[0.01, 0.1, 1, 10]}
+            slider={false}
+          />
+          <NumberField
+            label="data points n"
+            value={n}
+            onChange={setN}
+            min={10}
+            max={200}
+            integer
+            ladder={[15, 30, 100]}
+            slider={false}
+          />
+          <NumberField
+            label="noise σ (known to the model)"
+            value={noise}
+            onChange={setNoise}
+            min={0.05}
+            max={1}
+            step={0.05}
+            slider={false}
+          />
+          <NumberField
+            label="posterior draws S"
+            value={draws}
+            onChange={setDraws}
+            min={100}
+            max={8000}
+            integer
+            ladder={[500, 2000, 8000]}
+            slider={false}
+          />
+          <NumberField label="dataset" value={seed} onChange={setSeed} min={1} max={999} integer slider={false} />
+          <NumberField label="moved point x" value={ox} onChange={setOx} min={-1} max={1} step={0.01} slider={false} />
+          <NumberField label="moved point y" value={oy} onChange={setOy} min={-3} max={3} step={0.01} slider={false} />
         </>
       }
+      readouts={[
+        {
+          label: 'elpd: PSIS-LOO / exact LOO / WAIC',
+          value: `${fmt(v.elpd, 4)} / ${fmt(v.exactTotal, 4)} / ${fmt(v.waic, 4)}`,
+        },
+        { label: 'k̂ of the moved point', value: fmt(v.khat[last]) },
+        { label: 'moved point: PSIS / exact', value: `${fmt(v.psis[last])} / ${fmt(v.exact[last])}` },
+        { label: `points with k̂ > ${fmt(v.threshold, 2)}`, value: `${v.bad} of ${v.xs.length}` },
+      ]}
     >
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-        <Plot x={xx} y={yy} title="data and posterior mean">
-          <Points name="data" x={v.xs.slice(0, last)} y={v.ys.slice(0, last)} slot={0} />
-          <Curve name="posterior mean" x={GRID_X} y={v.curve} slot={1} stale={run.stale} />
-          <Handle
-            kind="point"
-            at={[ox, oy]}
-            label="moved point"
-            onDrag={([px, py]) => {
-              state.set('ox', Math.max(-1, Math.min(1, Math.round(px * 100) / 100)))
-              state.set('oy', Math.max(-3, Math.min(3, Math.round(py * 100) / 100)))
-            }}
-          />
-        </Plot>
-        <Plot x={xx} y={ky} title="Pareto k̂ of each point">
-          <Points name="k̂" x={v.xs} y={v.khat} slot={0} stale={run.stale} />
-          <Points name="moved point" x={[v.xs[last]]} y={[v.khat[last]]} emphasis />
-          <Curve name="threshold" x={[-1.05, 1.05]} y={[v.threshold, v.threshold]} emphasis dashed />
-        </Plot>
-        <Plot x={ex} y={ey} title="PSIS against exact">
-          <Curve name="equal" x={[lo, hi]} y={[lo, hi]} emphasis dashed />
-          <Points name="points" x={v.exact} y={v.psis} slot={0} stale={run.stale} />
-          <Points name="moved point" x={[v.exact[last]]} y={[v.psis[last]]} emphasis />
-        </Plot>
+        <ResponsiveChart
+          className="min-w-0"
+          aspect={720 / 280}
+          narrowAspect={0.95}
+          build={buildData}
+          overlay={
+            <DraggablePoints
+              points={[[ox, oy]]}
+              constrain={MOVED}
+              colour={tk.fg}
+              labels={['moved point']}
+              onChange={(pts) => {
+                const p = pts[0]
+                if (!p) return
+                setOx(snap(p[0]))
+                setOy(snap(p[1]))
+              }}
+            />
+          }
+        />
+        <ResponsiveChart className="min-w-0" aspect={720 / 280} narrowAspect={0.95} build={buildK} />
+        <ResponsiveChart className="min-w-0" aspect={720 / 280} narrowAspect={0.95} build={buildExact} />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

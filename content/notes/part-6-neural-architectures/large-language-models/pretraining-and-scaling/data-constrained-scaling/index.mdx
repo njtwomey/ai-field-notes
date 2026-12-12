@@ -1,26 +1,129 @@
 ---
 title: 'Scaling with limited data'
 kind: concept
-summary: 'When unique tokens run out, repeated epochs are worth less than fresh data: a few epochs cost little, after which returns decay quickly. A data-constrained scaling law discounts repeated tokens and moves the optimal split towards more parameters.'
-tags: [large-language-models, scaling]
+summary: 'When unique tokens run out, training repeats them, and a repeated token is worth less than a fresh one: four epochs cost almost nothing, after which returns decay. A data-constrained law discounts repeats and favours a smaller model trained for more epochs.'
+tags: [large-language-models, scaling, worked-example]
 aliases: ['data-constrained scaling laws', 'repeated data in pretraining', 'multi-epoch pretraining']
 requires: [compute-optimal-training]
-related: [language-model-corpora, augmentation-and-synthetic-data, deduplication-and-record-linkage]
-references: []
-status: stub
-updated: 2026-10-17
+related: [neural-scaling-laws, language-model-corpora, curricula-and-data-mixtures, augmentation-and-synthetic-data, deduplication-and-record-linkage, benchmark-contamination]
+references: [muennighoff2023dataconstrained, villalobos2024, hoffmann2022, lee2022dedup]
+status: draft
+updated: 2026-12-05
 ---
 
+import { RepeatedData } from './RepeatedData'
+
 <Definition>
-To be written.
+A training run is data-constrained when its number of unique tokens $U$ is smaller than the number of tokens $D$ that
+the compute-optimal allocation asks for, so that the data is repeated for $D / U$ epochs. The data-constrained scaling
+law of Muennighoff et al. replaces $D$ in the loss law by an effective token count $D'$. Fresh tokens count fully, and
+each further repetition counts less, with a characteristic number of repetitions $R^*_D \approx 15$
+<Cite id="muennighoff2023dataconstrained" />.
 </Definition>
 
 ## Intuition
 
+The compute-optimal recipe grows training tokens about as fast as parameters (see
+<NoteLink to="compute-optimal-training" />). At 20 tokens per parameter, a 500-billion-parameter model wants 10 trillion
+tokens, and over-trained models want far more. The supply of good text does not grow on that schedule. Villalobos et al.
+project that, if current trends continue, the datasets used for training will reach the size of the stock of public
+human-written text between 2026 and 2032 <Cite id="villalobos2024" />. For particular languages and domains the limit is
+already reached.
+
+A second pass over the same text is not worthless. A model that has seen a document once has not memorised it, and the
+second pass still lowers the loss on unseen text. A tenth pass teaches less, because the model has already extracted
+most of what the document holds and begins to memorise it. The value of a repeated token therefore starts near that of a
+fresh token and decays with the number of times it has been seen.
+
 ## Details
+
+### Effective data
+
+Muennighoff et al. trained about 400 models of up to 9 billion parameters on up to 900 billion tokens, varying the
+number of epochs at fixed compute <Cite id="muennighoff2023dataconstrained" />. They modelled the worth of repeated data
+as an exponential decay. Let $U$ be the number of unique tokens, $D \ge U$ the number of tokens trained on, and
+$R_D = D / U - 1$ the number of repetitions, one less than the number of epochs. The effective number of tokens is
+
+$$
+D' = U + U R^*_D \left( 1 - e^{-R_D / R^*_D} \right),
+$$
+
+with $R^*_D = 15.4$ fitted to their runs. Three properties follow.
+
+- **Early repeats are nearly free.** The derivative of $D'$ with respect to $D$ is $e^{-R_D / R^*_D}$: the marginal
+  worth of a token in its $(R_D + 1)$-th epoch. It is 0.82 in the fourth epoch, 0.38 in the sixteenth and 0.08 in the
+  fortieth.
+- **There is a ceiling.** As $R_D \to \infty$, $D' \to U (1 + R^*_D)$. However long the run, the data is worth at most
+  16.4 epochs of fresh text.
+- **$R^*_D$ sets the rate of decay.** After $R^*_D$ repetitions the marginal worth has fallen to $e^{-1} = 37\%$.
+  Muennighoff et al. call $R^*_D$ a half-life, although it is the time constant of an exponential decay.
+
+Up to about four epochs the loss barely changes compared with unique data. An 8.7-billion-parameter model trained for
+four epochs ended with a validation loss 0.5% higher than the same model trained on unique data
+<Cite id="muennighoff2023dataconstrained" />.
+
+### Excess parameters
+
+The same decay applies to parameters. Let $U_N$ be the compute-optimal model size for $U$ unique tokens. Parameters
+beyond $U_N$ are discounted with their own constant, $N' = U_N + U_N R^*_N (1 - e^{-R_N / R^*_N})$ with
+$R_N = N / U_N - 1$ and $R^*_N = 5.3$. The loss is then the Chinchilla form evaluated at the effective quantities,
+$L = E + A {N'}^{-\alpha} + B {D'}^{-\beta}$.
+
+Since $R^*_N < R^*_D$, excess parameters lose value faster than repeated tokens. The data-constrained optimum therefore
+spends extra compute mostly on more epochs. Compared with the allocation that counts every repeated token as fresh, it
+trains a smaller model for more epochs <Cite id="muennighoff2023dataconstrained" />. With 100 billion unique tokens and
+$10^{23}$ FLOPs, the allocation that ignores repetition picks $2.9 \times 10^{10}$ parameters and 5.7 epochs; the
+data-constrained law picks $2.3 \times 10^{10}$ parameters and 7.2 epochs.
+
+<RepeatedData />
+
+### Other ways to stretch the data
+
+Muennighoff et al. also tested what to add when the text runs out. Filling up to half the training data with code did
+not hurt natural-language tasks, and worked like about twice as many effective tokens. Perplexity filtering helped.
+Deduplication did not improve their downstream results, which led them to keep filtering for noisy corpora. Their
+recommended combination, doubling the data with code and then repeating it for four epochs, matched about eight times as
+much unique data <Cite id="muennighoff2023dataconstrained" />. Other responses are
+<NoteLink to="augmentation-and-synthetic-data">synthetic data</NoteLink>, data in other languages, and mixtures that
+repeat small high-quality sources more often than large web sources (see <NoteLink to="curricula-and-data-mixtures" />).
 
 ## Worked example
 
+Take $U = 10^{11}$ unique tokens and a model of $N = 5 \times 10^{9}$ parameters, small enough that no parameter is in
+excess ($U_N \approx 0.051 U = 5.1 \times 10^{9}$ with the constants of Muennighoff et al.: $E = 1.87$, $A = 521$,
+$B = 1488$, $\alpha = \beta = 0.353$).
+
+1. **One epoch.** $D = U$, so $D' = 10^{11}$. The model term is $521 / (5 \times 10^{9})^{0.353} = 0.196$ and the data
+   term $1488 / (10^{11})^{0.353} = 0.195$. The loss is $1.87 + 0.196 + 0.195 = 2.261$ nats per token.
+2. **Four epochs.** $D = 4 \times 10^{11}$ and $R_D = 3$. Then $1 - e^{-3/15.4} = 0.177$, and
+   $D' = 10^{11} (1 + 15.4 \times 0.177) = 3.73 \times 10^{11}$: the 400 billion tokens are worth 373 billion fresh
+   ones, 93%.
+3. **Its loss.** The data term falls to $1488 / (3.73 \times 10^{11})^{0.353} = 0.123$, and the loss to 2.189. Four
+   epochs of fresh data would give 2.186: the repetition costs 0.003 nats.
+4. **Sixteen epochs.** $R_D = 15$ gives $1 - e^{-15/15.4} = 0.623$ and $D' = 1.06 \times 10^{12}$, 66% of the 1.6
+   trillion tokens. The loss is 2.151 against 2.140 for fresh data.
+5. **The ceiling.** No number of epochs takes $D'$ past $16.4 \times 10^{11} = 1.64 \times 10^{12}$, or the loss below
+   $1.87 + 0.196 + 1488 / (1.64 \times 10^{12})^{0.353} = 2.139$. A fresh corpus of 6.4 trillion tokens would reach
+   2.111.
+
 ## Assumptions
 
+- **Uniform repetition.** The law was fitted on runs that repeat one corpus as a whole. A mixture that repeats a small
+  domain many times while a large one is seen once has a different discount per domain.
+- **The fitted range.** The constants come from models of up to 9 billion parameters and up to 900 billion tokens,
+  trained on one English web corpus.
+- **Clean data.** Near-duplicate documents in the corpus are already repeated within one epoch, so one nominal epoch is
+  more than one effective repetition for them (see <NoteLink to="deduplication-and-record-linkage" />). Deduplication
+  also removes memorised passages that a model would otherwise emit verbatim <Cite id="lee2022dedup" />.
+
 ## Pitfalls
+
+- **Many epochs can fail outright.** Some runs at around 44 epochs saw their loss rise midway through training, and the
+  fitted law underestimated their final loss <Cite id="muennighoff2023dataconstrained" />. The law describes diminishing
+  returns, not divergence.
+- **Counting repeats as fresh.** Applying the Chinchilla allocation to repeated data overstates the value of the extra
+  epochs and picks too large a model.
+- **Repeating the evaluation data.** A corpus that contains benchmark items teaches them a little more with every epoch
+  (see <NoteLink to="benchmark-contamination" />).
+- **Repeated rare data.** A small high-quality source repeated dozens of times in a mixture is memorised long before the
+  main corpus finishes its first epoch.

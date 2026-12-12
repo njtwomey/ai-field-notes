@@ -2,25 +2,155 @@
 title: 'Disentanglement metrics'
 kind: concept
 summary: 'Scores of how far each latent captures a single ground-truth factor: the BetaVAE and FactorVAE scores, the mutual information gap (MIG), DCI disentanglement, completeness and informativeness, and SAP. On the same latent they can disagree, because each tests a different property.'
-tags: [representation-learning, learning-theory, metrics]
-aliases: ['mutual information gap', 'DCI disentanglement', 'SAP score', 'FactorVAE score']
+tags: [representation-learning, learning-theory, metrics, worked-example]
+aliases: ['mutual information gap', 'MIG', 'DCI disentanglement', 'DCI completeness', 'SAP score', 'FactorVAE score', 'BetaVAE score']
 requires: [disentangled-representations]
-related: [beta-variational-autoencoder]
-references: []
-status: stub
-updated: 2026-10-17
+related: [beta-variational-autoencoder, mutual-information, lasso, random-forest, identifiability-of-representations]
+references: [higgins2017, kim2018factor, chen2018isolating, eastwood2018, kumar2018, locatello2019, carbonneau2022, matthey2017]
+status: draft
+updated: 2026-12-05
 ---
 
+import { DisentanglementScores } from './DisentanglementScores'
+
 <Definition>
-To be written.
+A **disentanglement metric** scores a learnt code $\zvec \in \reals^D$ against known ground-truth factors
+$v_1, \dots, v_K$ on a dataset where the factors are labelled. The scores in common use test three properties
+<Cite id="eastwood2018" /> <Cite id="carbonneau2022" />:
+
+- **modularity** (called disentanglement by Eastwood and Williams): each code coordinate depends on at most one factor;
+- **compactness** (completeness): each factor is captured by one coordinate rather than spread over several;
+- **explicitness** (informativeness): the factors can be predicted from the code by a simple model.
+
+The BetaVAE and FactorVAE scores intervene on the factors and classify which one was held fixed. The mutual
+information gap (MIG) and the SAP score measure how much better the best coordinate predicts a factor than the second
+best. DCI reads all three properties from a matrix of feature importances.
 </Definition>
 
 ## Intuition
 
-## Details
+A latent traversal shows whether one coordinate changes one factor, but only for a few hand-picked images. A metric
+summarises the whole code in one number, so that thousands of trained models can be compared. The factors must be
+known, so metrics are computed on synthetic datasets such as dSprites, whose images are rendered from five labelled
+factors <Cite id="matthey2017" />.
+
+The difficulty is that "disentangled" names several properties at once. A code can be modular but not compact, for
+example when a factor is copied into two coordinates. A code can be compact for some factors and miss others
+entirely. Each metric was proposed with one failure mode in mind, and each misses some other failure. The figure
+below applies all six scores to codes with one defect each.
+
+## Intervention-based scores
+
+**BetaVAE score.** Choose a factor $k$ at random. Draw $L$ pairs of inputs that share the value of $v_k$ and differ in
+all other factors. Average the absolute code differences over the pairs,
+$\bar{\dvec} = \frac1L \sum_{l} \abs{\zvec^{(l,1)} - \zvec^{(l,2)}}$, coordinate by coordinate. A linear classifier
+learns to predict $k$ from $\bar{\dvec}$, and its test accuracy is the score <Cite id="higgins2017" />. In a
+disentangled code the coordinate of the fixed factor has a small average difference, so the classifier succeeds.
+
+Kim and Mnih noted that the score is 100% when only $K - 1$ factors are disentangled <Cite id="kim2018factor" />. If a
+factor is not encoded at all, fixing it leaves every coordinate varying, which no other factor does, and the
+classifier recognises that pattern by elimination.
+
+**FactorVAE score.** Divide each coordinate by its standard deviation over the dataset. Choose a factor $k$, fix its
+value, draw $L$ inputs, and find the coordinate $j^*$ with the smallest variance over them. Each such draw is a vote
+$(j^*, k)$. A majority-vote classifier maps each coordinate to the factor it was most often the least variable
+coordinate for, and its accuracy on fresh votes is the score <Cite id="kim2018factor" />. A lost factor now costs
+accuracy, because its votes scatter across coordinates.
+
+Both scores ask only whether the fixed factor can be identified from the code. A code that rotates two factors by
+$30°$ still has a distinct least-variable coordinate for each of them, so both scores stay near 1.
+
+## Information and prediction gaps
+
+**Mutual information gap.** For each factor, compute the <NoteLink to="mutual-information">mutual information</NoteLink>
+$I(z_j; v_k)$ with every coordinate, after discretising the coordinates into bins. Let $j^{(1)}$ and $j^{(2)}$ be the
+two coordinates with the largest values. The MIG is
+
+$$
+\operatorname{MIG} = \frac{1}{K} \sum_{k=1}^{K} \frac{I(z_{j^{(1)}}; v_k) - I(z_{j^{(2)}}; v_k)}{\entropy(v_k)}
+$$
+
+<Cite id="chen2018isolating" />. Dividing by the entropy $\entropy(v_k)$ puts each term in $[0, 1]$, since no
+coordinate can carry more information about $v_k$ than $v_k$ has. A factor split over two coordinates has a small
+gap, and so does a rotated pair. A coordinate that encodes two factors is not penalised, because MIG looks at each
+factor's column only.
+
+**SAP score.** Replace the mutual information with the score $S_{jk}$ of predicting $v_k$ from $z_j$ alone: the $R^2$ of
+a <NoteLink to="linear-regression">linear regression</NoteLink> for a continuous factor, or the balanced accuracy of a
+threshold classifier for a discrete one. The SAP score is the average over factors of the gap between the two best
+scores <Cite id="kumar2018" />.
+
+## DCI
+
+Eastwood and Williams train a regressor from the whole code to each factor and read off an **importance matrix**
+$\Rmat \in \reals^{D \times K}$, with $R_{jk} \ge 0$ the importance of coordinate $j$ for factor $k$
+<Cite id="eastwood2018" />. They used the absolute weights of a <NoteLink to="lasso">lasso</NoteLink> or the feature
+importances of a <NoteLink to="random-forest">random forest</NoteLink>.
+
+- **Disentanglement.** Normalise row $j$ into a distribution $P_{jk} = R_{jk} / \sum_{k'} R_{jk'}$ over factors. Then
+  $D_j = 1 - \entropy_K(P_{j\cdot})$, with the entropy in base $K$, is 1 when the coordinate serves one factor and 0
+  when it serves all equally. The overall score weights each coordinate by its share of the total importance,
+  $\rho_j = \sum_k R_{jk} / \sum_{j',k} R_{j'k}$, so unused coordinates count little: $D = \sum_j \rho_j D_j$.
+- **Completeness.** Normalise column $k$ over coordinates instead, and use the entropy in base $D$:
+  $C_k = 1 - \entropy_D(\tilde{P}_{\cdot k})$. The score is the average over factors.
+- **Informativeness.** The prediction error of the regressor, which measures explicitness.
+
+<DisentanglementScores />
 
 ## Worked example
 
+**MIG.** Two factors with four equally likely levels have $\entropy(v_k) = \log 4 = 1.386$ nats. A two-coordinate code
+has mutual informations $I(z_1; v_1) = 1.2$, $I(z_2; v_1) = 0.3$, $I(z_1; v_2) = 0.1$ and $I(z_2; v_2) = 0.9$ nats.
+
+1. Factor 1: the gap is $1.2 - 0.3 = 0.9$, and $0.9 / 1.386 = 0.649$.
+2. Factor 2: the gap is $0.9 - 0.1 = 0.8$, and $0.8 / 1.386 = 0.577$.
+3. The MIG is the mean, $0.613$.
+
+**DCI.** Take the importance matrix with rows for coordinates and columns for factors,
+
+$$
+\Rmat = \begin{pmatrix} 0.8 & 0.1 \\ 0.2 & 0.6 \end{pmatrix}.
+$$
+
+1. Row 1 normalises to $(0.889, 0.111)$. Its base-2 entropy is $0.503$, so $D_1 = 0.497$.
+2. Row 2 normalises to $(0.25, 0.75)$, with entropy $0.811$, so $D_2 = 0.189$.
+3. The rows carry $0.9$ and $0.8$ of the total $1.7$, so $\rho = (0.529, 0.471)$ and
+   $D = 0.529 \times 0.497 + 0.471 \times 0.189 = 0.352$.
+4. Column 1 normalises to $(0.8, 0.2)$, with entropy $0.722$, so $C_1 = 0.278$. Column 2 normalises to
+   $(0.143, 0.857)$, with entropy $0.592$, so $C_2 = 0.408$. Completeness is $0.343$.
+
+Coordinate 2 is the less modular one: it serves factor 2 but also carries a quarter of its importance for factor 1.
+
+## What the metrics agree on
+
+Locatello et al. computed six metrics on more than 12,000 trained models <Cite id="locatello2019" />. Apart from the
+modularity score of Ridgeway and Mozer, the scores were correlated, strongly on three variants of dSprites and mildly
+on the other datasets. The BetaVAE and FactorVAE scores agreed closely with each other, as did MIG and DCI
+disentanglement. Carbonneau et al. surveyed the supervised metrics, grouped them into intervention-based,
+predictor-based and information-based families, and tested which properties of a representation each responds to
+<Cite id="carbonneau2022" />. The estimator choices, such as bins, regressor, classifier and sample sizes, also change
+the values.
+
+## In practice
+
+Report several metrics, together with the estimator settings, because a single score can rank two codes in the
+opposite order to another. Compute the metrics on held-out factor combinations when the claim is generalisation.
+Choosing the seed or hyperparameters with the best score uses the factor labels, so it is not an unsupervised method;
+Locatello et al. found no reliable way to select disentangled models without them <Cite id="locatello2019" />.
+
 ## Assumptions
 
+- The factors are known, discrete or discretisable, and sampled independently, so that one factor can be fixed while
+  the others vary.
+- One coordinate per factor is the target. Factors with circular or multi-dimensional structure, such as orientation,
+  need adapted versions.
+- For MIG, the plug-in mutual information depends on the number of bins. For DCI and SAP, the scores depend on the
+  regressor.
+
 ## Pitfalls
+
+- **Trusting the intervention scores alone.** The BetaVAE score cannot see a missing factor, and both intervention
+  scores miss rotations short of $45°$ and factors copied across coordinates.
+- **Comparing across estimator settings.** MIG with 20 bins and MIG with 50 bins are different numbers.
+- **Reading a high score on <NoteLink to="synthetic-data">synthetic data</NoteLink> as disentanglement on natural
+  data.** The metrics need factor labels that natural datasets do not have.

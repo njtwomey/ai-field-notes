@@ -8,8 +8,10 @@ requires: [decision-tree]
 related: [random-forest, early-stopping]
 references: [breiman1984, hastie2009, quinlan1986]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-05
 ---
+
+import { PruningPath } from './PruningPath'
 
 <Definition>
 **Pruning** replaces a subtree of a fitted <NoteLink to="decision-tree">decision tree</NoteLink> by a single leaf.
@@ -40,9 +42,11 @@ colleagues therefore grow the tree fully and prune it back <Cite id="breiman1984
 ### Cost-complexity
 
 Measure $R(T)$ as the training loss summed over leaves and divided by the training size $n$: the misclassification rate
-for classification, the <Gloss name="mse">mean squared error</Gloss> for regression. The penalty $\alpha\abs{T}$ charges
-$\alpha$ per leaf. At $\alpha = 0$ the full tree $T_0$ minimises $R_\alpha$. As $\alpha$ grows, smaller subtrees win. At
-a large enough $\alpha$ the root alone, a single leaf, wins.
+for classification, the <Gloss name="mse">mean squared error</Gloss> for regression. Software such as scikit-learn
+measures $R(T)$ for classification by the total leaf impurity instead: each leaf's Gini impurity or entropy, weighted by
+its share of the training points. The penalty $\alpha\abs{T}$ charges $\alpha$ per leaf. At $\alpha = 0$ the full tree
+$T_0$ minimises $R_\alpha$. As $\alpha$ grows, smaller subtrees win. At a large enough $\alpha$ the root alone, a single
+leaf, wins.
 
 ### The critical penalty of one node
 
@@ -119,16 +123,30 @@ The full tree has $\abs{T_0} = 4$ leaves and $R(T_0) = 0.05 + 0.10 + 0.07 + 0.02
 So $T_0$ is optimal for $\alpha < 0.01$, $T_1$ for $0.01 \le \alpha < 0.05$, $T_2$ for $0.05 \le \alpha < 0.10$ and the
 root for $\alpha \ge 0.10$. At $\alpha = 0.03$ the penalised losses are $0.36$ for $T_0$, $0.34$ for $T_1$, $0.36$ for
 $T_2$ and $0.43$ for the root, confirming $T_1$. The subtree that collapses only $t_2$, with $R = 0.29$ and 3 leaves,
-scores $0.38$ and is never optimal, which is why the sequence can skip it.
+scores $0.38$ and is never optimal, which is why the sequence can skip it. Running omai's `costComplexityPath` on
+this tree returns the same penalties $0, 0.01, 0.05, 0.10$ and the same losses $0.24, 0.25, 0.30, 0.40$.
 
 ### Choosing the penalty
 
 The training loss always prefers $T_0$, so $\alpha$ is chosen on held-out data. With $V$-fold cross-validation, grow and
 prune a tree on each training fold, evaluate each fold's pruned sequence on its held-out fold at a grid of $\alpha$
-values, and average the errors. The final tree is the member of the full-data sequence at the chosen $\alpha$. The
-**one-standard-error rule** picks the largest $\alpha$ whose cross-validated error is within one
-<NoteLink to="standard-error">standard error</NoteLink> of the minimum, which gives a smaller tree with statistically
-indistinguishable error <Cite id="breiman1984" />.
+values, and average the errors. Breiman et al. use one value per subtree of the full-data sequence, the geometric mean
+$\sqrt{\alpha_k\alpha_{k+1}}$ of the ends of its interval. The final tree is the member of the full-data sequence at the
+chosen $\alpha$. The **<NoteLink to="one-standard-error-rule">one-standard-error rule</NoteLink>** picks the largest
+$\alpha$ whose cross-validated error is within one <NoteLink to="standard-error">standard error</NoteLink> of the
+minimum, which gives a smaller tree with statistically indistinguishable error <Cite id="breiman1984" />.
+
+### A grown tree
+
+The figure below grows a classification tree to purity on 200 two-moons points whose coordinates carry Gaussian noise of
+standard deviation 0.35. With seed 1 the full tree has 23 leaves and fits the training points exactly. Its path has ten
+subtrees, with 23, 21, 18, 14, 10, 7, 4, 3, 2 and 1 leaves, entered at penalties from $\alpha_1 = 0.0049$ to
+$\alpha_9 = 0.233$. Test error on 2000 fresh points is $0.144$ for the full tree, falls to $0.129$ at 7 leaves and
+$0.131$ at 4 leaves, then rises to $0.162$ at 3 leaves and $0.5$ at the root. Five-fold cross-validation on the 200
+training points alone puts its minimum, $0.150 \pm 0.026$, at the 4-leaf tree, and the one-standard-error rule keeps
+that tree. The pruned tree loses 0.105 of training accuracy and gains 0.013 of test accuracy over the full tree.
+
+<PruningPath />
 
 ### Other pruning rules
 
@@ -153,4 +171,5 @@ folds.
   their trees unpruned: averaging removes the variance that pruning would, without the bias.
 - In <NoteLink to="gradient-boosting">gradient boosting</NoteLink>, each tree is small by design, and the penalty on
   leaves reappears as the $\gamma$ term in the split gain of
+  <NoteLink to="second-order-boosting">second-order boosting</NoteLink>, the objective of
   <NoteLink to="xgboost-lightgbm-catboost">XGBoost</NoteLink>.

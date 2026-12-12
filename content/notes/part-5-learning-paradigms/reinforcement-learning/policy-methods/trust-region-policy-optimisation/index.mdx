@@ -2,27 +2,173 @@
 title: 'Trust region policy optimisation'
 kind: technique
 summary: 'TRPO maximises the importance-weighted surrogate advantage subject to an average KL divergence of at most $\delta$ from the old policy. It finds a natural-gradient step by conjugate gradient on Fisher-vector products, then backtracks until the surrogate improves within the constraint.'
-tags: [reinforcement-learning, policy-methods, trust-region]
+tags: [reinforcement-learning, policy-methods, trust-region, worked-example]
 aliases: ['TRPO', 'trust region policy optimization', 'KL-constrained policy update']
 requires: [trust-region-and-proximal-policy-optimisation, natural-policy-gradient]
-related: [proximal-policy-optimisation, trust-region-methods]
-references: []
-status: stub
-updated: 2026-10-17
+partOf: [reinforcement-learning]
+related: [proximal-policy-optimisation, trust-region-methods, iterative-linear-solvers, generalised-advantage-estimation]
+references: [schulman2015, kakade2001, schulman2016, nocedal2006, engstrom2020]
+status: draft
+updated: 2026-12-05
 ---
 
+import { TrpoUpdate } from './TrpoUpdate'
+
 <Definition>
-To be written.
+**Trust region policy optimisation** (<Gloss name="trpo" />) updates a stochastic policy $\pi_{\thetavec}$ by solving,
+on each batch of data collected by the current policy $\pi_{\text{old}} = \pi_{\thetavec_{\text{old}}}$,
+
+$$
+\begin{aligned}
+\max_{\thetavec}\ & \expect_t\brack{r_t(\thetavec)\hat A_t} \\
+\text{subject to}\ & \expect_t\brack{\KL\paren{\pi_{\text{old}}(\cdot \mid s_t) \,\|\, \pi_{\thetavec}(\cdot \mid s_t)}} \le \delta,
+\end{aligned}
+$$
+
+where $r_t(\thetavec) = \pi_{\thetavec}(a_t \mid s_t)/\pi_{\text{old}}(a_t \mid s_t)$ is the probability ratio of the
+action taken at step $t$, $\hat A_t$ an estimate of its advantage, $\expect_t$ the average over the batch and $\delta$
+the trust-region radius <Cite id="schulman2015" />. It solves a linear-quadratic model of the problem by conjugate
+gradient and then checks the exact constraint with a <NoteLink to="line-search">line search</NoteLink>.
 </Definition>
 
 ## Problem
 
+The objective is the surrogate of <NoteLink to="trust-region-and-proximal-policy-optimisation">trust-region policy
+optimisation</NoteLink>: the old policy's advantages reweighted to the new policy's action probabilities. It predicts
+the change in return only for new policies close to the old one. A plain
+<NoteLink to="policy-gradient-theorem">policy-gradient</NoteLink> step with a fixed <Gloss name="learning-rate">learning
+rate</Gloss> has no control over how far the policy moves. The theory bounds the true change in return below by the
+surrogate minus a large constant times the largest KL divergence over states. That penalty certifies only tiny steps.
+
+TRPO replaces the penalty by a constraint on the average <Gloss name="kl" /> divergence, with a radius $\delta$ chosen
+by hand, typically $0.01$. The constraint is expressed on the policy's action distributions, so it means the same thing
+however the policy is parameterised. Each accepted step satisfies it on the batch.
+
 ## Mechanism
+
+**The local model.** Write $\Delta = \thetavec - \thetavec_{\text{old}}$. Near $\thetavec_{\text{old}}$ the surrogate is
+linear, $\gvec\transpose\Delta$, where $\gvec$ is the policy gradient. The average KL divergence is quadratic,
+$\frac12\Delta\transpose\Fmat\Delta$, where $\Fmat$ is the <Gloss name="fisher-information">Fisher information</Gloss>
+matrix of the policy averaged over the batch's states. The quadratic has no constant or linear term because the
+divergence and its gradient are zero at $\Delta = \zeros$. The Fisher matrix is therefore the Hessian of the average KL
+divergence at $\thetavec_{\text{old}}$.
+
+**The step.** Maximising $\gvec\transpose\Delta$ subject to $\frac12\Delta\transpose\Fmat\Delta \le \delta$ gives a step
+along the <NoteLink to="natural-policy-gradient">natural policy gradient</NoteLink> $\Fmat^{-1}\gvec$, scaled to reach
+the boundary:
+
+$$
+\Delta = \beta\,\Fmat^{-1}\gvec, \qquad \beta = \sqrt{\frac{2\delta}{\gvec\transpose\Fmat^{-1}\gvec}}.
+$$
+
+<Derivation title="The constrained step">
+The Lagrangian is $\gvec\transpose\Delta - \mu\paren{\frac12\Delta\transpose\Fmat\Delta - \delta}$ with multiplier
+$\mu \ge 0$. Setting its gradient in $\Delta$ to zero gives $\gvec = \mu\Fmat\Delta$, so
+$\Delta = \mu^{-1}\Fmat^{-1}\gvec$. The objective is linear, so the constraint is active at the optimum. Substituting
+$\Delta$ into $\frac12\Delta\transpose\Fmat\Delta = \delta$ gives
+$\frac{1}{2\mu^2}\gvec\transpose\Fmat^{-1}\gvec = \delta$, so
+$\mu^{-1} = \sqrt{2\delta/(\gvec\transpose\Fmat^{-1}\gvec)}$.
+</Derivation>
+
+**Conjugate gradient on Fisher-vector products.** A policy network has $n$ parameters, from thousands to millions, so
+$\Fmat$ has $n^2$ entries and cannot be formed or inverted. <Gloss name="cg" /> solves $\Fmat\xvec = \gvec$ using only
+products $\Fmat\vvec$ with vectors $\vvec$ <Cite id="nocedal2006" />. Each product is the gradient of a directional
+derivative:
+
+$$
+\Fmat\vvec = \nabla_{\thetavec}\paren{\nabla_{\thetavec}\overline{\KL}(\thetavec)\transpose\vvec}\Big|_{\thetavec_{\text{old}}},
+$$
+
+where $\overline{\KL}$ is the average KL divergence over the batch. Two passes of reverse-mode
+<NoteLink to="automatic-differentiation">automatic differentiation</NoteLink> compute it, at about the cost of two
+gradient evaluations. TRPO stops after $k = 10$ iterations, which gives a direction close to $\Fmat^{-1}\gvec$ in the
+directions of largest curvature. The CG solution $\xvec \approx \Fmat^{-1}\gvec$ also gives
+$\gvec\transpose\Fmat^{-1}\gvec \approx \xvec\transpose\Fmat\xvec$ for the scale $\beta$, at the cost of one more
+product. Fisher-vector products may use a subsample of the batch, 10% in the original experiments
+<Cite id="schulman2015" />. Adding a damping term, $(\Fmat + \lambda\eye)\vvec$ with $\lambda$ around $0.1$, keeps the
+system well conditioned.
+
+**Line search.** The model is only a model: the exact KL divergence of the full step may exceed $\delta$, and the
+surrogate may fall. TRPO tries $\thetavec_{\text{old}} + \kappa^j\Delta$ for $j = 0, 1, 2, \dots$ with a shrink factor
+$\kappa \in (0, 1)$, often $0.5$ or $0.8$. It accepts the first step whose exact average KL divergence is at most
+$\delta$ and whose surrogate improves. If no trial passes within a fixed number, the parameters stay where they are.
+
+**The <Gloss name="value-function">value function</Gloss>.** The advantages come from a critic. TRPO fits a separate
+value network by regression on the batch's returns, and <NoteLink to="generalised-advantage-estimation">generalised
+advantage estimation</NoteLink> combines it with the rewards into $\hat A_t$ <Cite id="schulman2016" />.
+
+**One update.**
+
+1. Run $\pi_{\text{old}}$ to collect a batch of steps, and compute $\hat A_t$ with the current critic.
+2. Compute $\gvec$, the gradient of the surrogate at $\thetavec_{\text{old}}$.
+3. Run $k$ conjugate-gradient iterations on $\Fmat\xvec = \gvec$ with Fisher-vector products.
+4. Scale $\xvec$ by $\beta = \sqrt{2\delta/(\xvec\transpose\Fmat\xvec)}$.
+5. Backtrack along the step until the exact average KL divergence is at most $\delta$ and the surrogate improves.
+6. Fit the critic to the batch.
+
+<TrpoUpdate />
 
 ## Worked example
 
+A three-armed bandit pays rewards $(1, 0, 0.5)$. The policy is a softmax of the logits $(\theta_1, \theta_2, 0)$, so
+$\thetavec = (\theta_1, \theta_2)$ has two parameters. A bandit has one state, so the surrogate equals the true change
+in expected reward $J$. Take $\thetavec_{\text{old}} = (-1.5, 1)$ and $\delta = 0.3$, large enough to show the line
+search.
+
+**Step 1: the policy.** The softmax of $(-1.5, 1, 0)$ is $\pi_{\text{old}} = (0.057, 0.690, 0.254)$, and
+$J = 0.057 \cdot 1 + 0.254 \cdot 0.5 = 0.184$. The policy mostly pulls arm 2, which pays nothing.
+
+**Step 2: the gradient.** For a softmax, $\partial J/\partial\theta_k = \pi_k(r_k - J)$, so
+$\gvec = (0.057 \cdot 0.816, 0.690 \cdot (-0.184)) = (0.046, -0.127)$.
+
+**Step 3: the Fisher matrix.** For a softmax, $\Fmat = \diag(\pi_{1:2}) - \pi_{1:2}\pi_{1:2}\transpose$ over the two
+free logits, with $\pi_{1:2} = (0.057, 0.690)$:
+
+$$
+\Fmat = \begin{pmatrix} 0.053 & -0.039 \\ -0.039 & 0.214 \end{pmatrix}.
+$$
+
+**Step 4: conjugate gradient.** The first CG iterate lies along $\gvec$. The second solves the $2 \times 2$ system
+exactly: $\Fmat^{-1}\gvec = (0.5, -0.5)$. Check:
+$\Fmat(0.5, -0.5) = (0.0267 + 0.0195, -0.0195 - 0.107) = (0.046, -0.127)$. The natural direction moves the two logits
+equally and oppositely, while the gradient moves $\theta_2$ almost three times as far as $\theta_1$.
+
+**Step 5: the scale.** $\gvec\transpose\Fmat^{-1}\gvec = 0.5 \cdot 0.046 + 0.5 \cdot 0.127 = 0.086$, so
+$\beta = \sqrt{0.6/0.086} = 2.64$ and the full step is $\Delta = (1.32, -1.32)$.
+
+**Step 6: line search.** At $\thetavec_{\text{old}} + \Delta = (-0.18, -0.32)$ the exact KL divergence is $0.403$, above
+$\delta = 0.3$. The quadratic model underestimates it this far from $\thetavec_{\text{old}}$, so the step is rejected.
+The next trial, $0.8\Delta$, reaches $(-0.45, -0.05)$ with KL divergence $0.247$ and an improvement of $0.257$. It is
+accepted. The new policy is $(0.247, 0.366, 0.386)$ and $J$ rises from $0.184$ to $0.441$.
+
 ## Cost
+
+- **Per update:** one batch of environment steps, one gradient, $k$ Fisher-vector products (about $2k$ gradient
+  evaluations on the subsample) and a few forward passes for the line search.
+- **Memory:** $O(n)$ for $n$ parameters, as for a gradient step; $\Fmat$ is never stored.
+- **Samples:** each batch is used for one update and then discarded, so TRPO needs more environment steps than
+  off-policy methods that replay old data.
 
 ## Trade-offs
 
+- **Against a plain policy gradient.** TRPO sets the step by its effect on the policy, not by a learning rate, so one
+  value of $\delta$ works across problems and over the course of training. It costs the CG iterations and the line
+  search.
+- **Against PPO.** <NoteLink to="proximal-policy-optimisation">Proximal policy optimisation</NoteLink> drops the
+  second-order machinery for a clipped first-order objective and reuses each batch for several epochs. It is simpler and
+  fits networks that share layers between policy and value. Engstrom et al. found that code-level details, not the
+  clipped objective, account for much of PPO's advantage over TRPO in common benchmarks <Cite id="engstrom2020" />.
+- **Against the natural policy gradient.** The <NoteLink to="natural-policy-gradient">natural policy gradient</NoteLink>
+  takes the same direction with a fixed step size <Cite id="kakade2001" />. TRPO chooses the size from $\delta$ and
+  verifies it, which keeps large steps safe.
+
 ## Pitfalls
+
+- **Too few CG iterations or no damping.** A poor solution of $\Fmat\xvec = \gvec$ gives a direction close to the plain
+  gradient. Without damping, a nearly singular $\Fmat$ gives a huge $\xvec$ in directions the batch barely measures.
+- **The wrong KL direction.** The constraint uses $\KL(\pi_{\text{old}} \,\|\, \pi_{\thetavec})$, an average over
+  actions the old policy chose. Its Hessian at $\thetavec_{\text{old}}$ is the Fisher matrix.
+- **A line search that never accepts.** If every trial fails, the update is lost. Persistent failures mean the
+  advantages are noisy, the batch is too small or $\delta$ is too large.
+- **Large $\delta$.** The quadratic model fails far from $\thetavec_{\text{old}}$, as in the worked example. The line
+  search then shrinks most steps and the guarantee of the constraint covers less of the change in return.

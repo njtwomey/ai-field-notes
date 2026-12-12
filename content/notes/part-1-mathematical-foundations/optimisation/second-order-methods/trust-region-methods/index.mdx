@@ -117,5 +117,5 @@ A rejected step costs one function evaluation and a new subproblem.
   escape saddle points that a line search along a modified Newton direction can approach.
 - **Scale.** The region is a ball in the <NoteLink to="vector-norms">Euclidean norm</NoteLink>, so badly scaled
   variables shrink the useful radius. Scaled versions use an ellipsoidal region $\norm{\Dmat\pvec} \le \Delta$.
-- **In reinforcement learning,** <NoteLink to="trust-region-and-proximal-policy-optimisation">TRPO</NoteLink> applies
+- **In reinforcement learning,** <NoteLink to="trust-region-policy-optimisation">TRPO</NoteLink> applies
   the same idea with a KL divergence between policies in place of the Euclidean norm.

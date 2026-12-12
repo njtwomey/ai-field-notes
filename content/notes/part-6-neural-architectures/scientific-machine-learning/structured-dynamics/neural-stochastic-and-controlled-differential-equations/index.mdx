@@ -1,26 +1,200 @@
 ---
 title: 'Neural SDEs and neural CDEs'
 kind: concept
-summary: 'A neural SDE $d\xvec=f_\theta(\xvec)\,dt+g_\theta(\xvec)\,dW$ learns drift and diffusion and so models noisy dynamics. A neural CDE $d\zvec=f_\theta(\zvec)\,dX$ is driven by an interpolated input path $X$, which handles irregularly sampled time series.'
-tags: [scientific-machine-learning, differential-equations, sequence-models]
-aliases: ['neural SDE', 'neural stochastic differential equation', 'neural CDE', 'neural controlled differential equation', 'latent SDE']
+summary: 'A neural SDE gives a stochastic differential equation drift and diffusion networks, fitted by likelihood, variational inference or as a GAN. A neural CDE drives a hidden state by an interpolated input path: a continuous-time recurrent network for irregular series.'
+tags: [scientific-machine-learning, differential-equations, time-series, worked-example]
+aliases:
+  ['neural SDE', 'neural stochastic differential equation', 'neural CDE', 'neural controlled differential equation', 'latent SDE', 'SDE-GAN']
 requires: [neural-ordinary-differential-equations, stochastic-differential-equations]
-related: [deep-state-space-models, cubic-spline-interpolation, recurrent-neural-network]
-references: []
-status: stub
-updated: 2026-10-17
+related:
+  [
+    euler-maruyama-method,
+    ornstein-uhlenbeck-process,
+    deep-state-space-models,
+    cubic-spline-interpolation,
+    recurrent-neural-network,
+    variational-autoencoder,
+    generative-adversarial-network,
+    girsanov-theorem,
+    score-based-generative-models,
+  ]
+references: [tzen2019neuralsde, li2020sdeadjoint, kidger2021sdegan, kidger2020ncde, morrill2021nrde, kidger2022]
+status: draft
+updated: 2026-12-05
 ---
 
+import { NeuralSdeFit } from './NeuralSdeFit'
+
 <Definition>
-To be written.
+A **neural stochastic differential equation** is an Itô SDE whose coefficients are neural networks,
+
+$$
+dX_t = f_{\thetavec}(X_t, t)\,dt + g_{\thetavec}(X_t, t)\,dW_t,
+$$
+
+with state $X_t \in \reals^n$, a drift network $f_{\thetavec}$ with values in $\reals^n$, a diffusion network
+$g_{\thetavec}$ with values in $\reals^{n \times m}$, and an $m$-dimensional <NoteLink to="brownian-motion">Brownian
+motion</NoteLink> $W_t$ <Cite id="tzen2019neuralsde" />. A **neural controlled differential equation** evolves a hidden
+state $\zvec_t \in \reals^h$ driven by a path $X_t \in \reals^c$ built from the observations of a
+<NoteLink to="time-series">time series</NoteLink>,
+
+$$
+\zvec_t = \zvec_{t_0} + \int_{t_0}^t \fvec_{\thetavec}(\zvec_s)\,dX_s,
+$$
+
+where $\fvec_{\thetavec}(\zvec) \in \reals^{h \times c}$ is a network <Cite id="kidger2020ncde" />.
 </Definition>
 
 ## Intuition
 
-## Details
+A <NoteLink to="neural-ordinary-differential-equations">neural ODE</NoteLink> turns a starting state into one future.
+Many systems do not have one future. A stock price, a cell population or a patient's vital signs, started from the same
+state, spread into a distribution of paths, and a model that predicts only their average misses the spread, the tails
+and the chance of rare events. A neural SDE adds learned noise: the drift network says where the state tends to go and
+the diffusion network says how much it jitters on the way. Sampling the model many times gives a distribution over
+paths, which is a generative model of time series.
 
-## Worked example
+A neural CDE answers a different question. A neural ODE is fixed once its starting state is chosen, so it cannot react
+to data that arrive along the way. A <NoteLink to="recurrent-neural-network">recurrent network</NoteLink> reacts to each
+new observation but takes them as a sequence of steps, ignoring when they happened. A neural CDE lets the observations
+steer the hidden state continuously: between two observations the state moves in proportion to how much the interpolated
+input changed, and a long gap with a large change moves it further than a short gap with a small one. That makes it a
+natural model for irregularly sampled and partially observed series, such as medical records.
+
+## Neural SDEs
+
+**Simulation.** The <NoteLink to="euler-maruyama-method">Euler–Maruyama method</NoteLink> steps the equation over an
+interval $\Delta t$ with a Gaussian increment $\Delta W \sim \Gauss(\zeros, \Delta t\,\eye)$:
+
+$$
+X_{k+1} = X_k + f_{\thetavec}(X_k, t_k)\,\Delta t + g_{\thetavec}(X_k, t_k)\,\Delta W_k.
+$$
+
+The noise is drawn from a seeded generator, and with the noise held fixed every step is a differentiable function of
+$\thetavec$, so gradients of any function of the paths flow back to the parameters by backpropagation through the
+solver. An adjoint method for SDEs computes the same gradients with memory that does not grow with the number of steps,
+by solving a second SDE backwards in time with the same Brownian path <Cite id="li2020sdeadjoint" />.
+
+**Fitting to densely observed paths.** When the full state is observed every $\Delta t$, the Euler–Maruyama step itself
+is a likelihood. Given $X_k$, the next observation is Gaussian with mean $X_k + f_{\thetavec}(X_k)\Delta t$ and
+covariance $g_{\thetavec}(X_k)g_{\thetavec}(X_k)\transpose\Delta t$. For a scalar state, the negative log-likelihood of
+the observed transitions is
+
+$$
+\begin{aligned}
+\Lcal(\thetavec) = \sum_{k} \Bigg[ &\tfrac12\log\paren{2\pi g_{\thetavec}(X_k)^2\Delta t} \\
+&+ \frac{\paren{X_{k+1} - X_k - f_{\thetavec}(X_k)\Delta t}^2}{2\,g_{\thetavec}(X_k)^2\Delta t}\Bigg].
+\end{aligned}
+$$
+
+The second term is a squared error on the increments, weighted by the predicted variance. The first term stops the
+diffusion from growing to make every residual cheap. Minimising $\Lcal$ over the diffusion at a fixed drift sets
+$g^2\Delta t$ equal to the mean squared residual, so the diffusion network learns the local size of the jitter, and the
+drift network learns the local mean of the increments divided by $\Delta t$. The approximation is good when $\Delta t$
+is small compared with the time scale of the drift.
+
+**Latent SDEs.** When observations are sparse or noisy, the SDE describes an unobserved latent state, and the
+observations are noisy readouts of it. Training then follows the <NoteLink to="variational-autoencoder">variational
+autoencoder</NoteLink>: an encoder proposes a posterior SDE with its own drift, which shares the prior's diffusion, and
+the loss is the <NoteLink to="evidence-lower-bound">evidence lower bound</NoteLink>. By
+<NoteLink to="girsanov-theorem">Girsanov's theorem</NoteLink>, the KL divergence between two SDEs with the same
+diffusion is $\expect\int \tfrac12\norm{u_t}^2\,dt$, where $u_t$ solves $g\,u_t = f_{\text{post}} - f_{\text{prior}}$,
+so it is computed along sampled posterior paths <Cite id="tzen2019neuralsde" /> <Cite id="li2020sdeadjoint" />.
+
+**SDE-GANs.** A neural SDE is also a generator of paths in the sense of a
+<NoteLink to="generative-adversarial-network">generative adversarial network</NoteLink>. Kidger and colleagues train it
+against a discriminator that is itself a neural CDE reading the generated or real path, which needs no likelihood and
+matches the distribution of whole paths <Cite id="kidger2021sdegan" />.
+
+<NeuralSdeFit />
+
+At the defaults (16 paths over two time units, $\Delta t = 0.02$, $\sigma = 0.5$, 300
+<NoteLink to="adam">Adam</NoteLink> steps), the learned diffusion is close to 0.5 across the observed states, and minus
+the slope of the learned drift is 1.95, against the true $\theta = 2$. The drift curve itself is off by up to about 1 at
+some states, for example 3.05 against the true 2 at $x = 0$. The drift is estimated from the total time observed, 32
+time units here, while the diffusion is estimated from the number of increments, 1600 here. With $\Delta t = 0.2$ the
+estimate of $\theta$ falls to 1.57 and the diffusion to about 0.4. The Euler–Maruyama likelihood treats each transition
+as if the drift stayed constant over $\Delta t$. For the <NoteLink to="ornstein-uhlenbeck-process">Ornstein–Uhlenbeck
+process</NoteLink> the best it can do is $\hat\theta = (1 - e^{-\theta\Delta t})/\Delta t$, which is 1.65 at
+$\Delta t = 0.2$.
+
+## Neural CDEs
+
+**The control path.** The observations of a time series are pairs $(t_i, \xvec_i)$ at times that need not be evenly
+spaced. A neural CDE first builds a continuous path $X_t$ through them, with time as one of its channels:
+$X_{t_i} = (t_i, \xvec_i)$. Natural <NoteLink to="cubic-spline-interpolation">cubic splines</NoteLink> give a smooth
+path, which an adaptive solver handles efficiently. Linear interpolation, or cubic Hermite interpolation with backward
+differences, keeps the path up to each observation time $t_i$ independent of later observations, which online prediction
+needs <Cite id="kidger2022" />. Missing channels are filled by interpolating each channel separately, and a cumulative
+count of observations per channel is added as a further channel, so that the model knows what was missing.
+
+**The equation as an <Gloss name="ode" />.** When $X$ is differentiable, $dX_s = \dot X_s\,ds$, and the CDE becomes the
+ODE
+
+$$
+\frac{d\zvec_t}{dt} = \fvec_{\thetavec}(\zvec_t)\,\dot X_t,
+$$
+
+a matrix of size $h \times c$ times a vector of size $c$. Any ODE solver integrates it, and gradients come from
+backpropagation through the solver or the adjoint method, as for a neural ODE. The initial state is a network of the
+first observation, $\zvec_{t_0} = \zeta_{\thetavec}(t_0, \xvec_0)$, and a prediction is a linear map of $\zvec_T$ or of
+$\zvec_t$ at each time.
+
+**Relation to <NoteLink to="recurrent-networks">recurrent networks</NoteLink>.** An explicit Euler step of the CDE
+between two observations is $\zvec_{i+1} = \zvec_i + \fvec_{\thetavec}(\zvec_i)(X_{t_{i+1}} - X_{t_i})$, a residual
+recurrent update driven by the change in the input rather than by the input. A neural CDE is the continuous-time limit
+of such a network, and it is a <NoteLink to="universal-approximation-theorem">universal approximator</NoteLink> of
+functions of the input path <Cite id="kidger2020ncde" />. For long series, neural rough differential equations replace
+the input over each window by its log-signature, a summary of the path's increments and their interactions, and take one
+solver step per window <Cite id="morrill2021nrde" />.
+
+## Worked examples
+
+**One Euler–Maruyama likelihood term.** Take the Ornstein–Uhlenbeck process with $\theta = 2$, $\mu = 1$ and
+$\sigma = 0.5$, so $f(x) = 2(1 - x)$ and $g = 0.5$, observed at $X_k = 0$ and, $\Delta t = 0.1$ later, at
+$X_{k+1} = 0.3$.
+
+1. The predicted mean is $X_k + f(X_k)\Delta t = 0 + 2 \cdot 0.1 = 0.2$.
+2. The predicted variance is $g^2\Delta t = 0.25 \cdot 0.1 = 0.025$.
+3. The negative log-likelihood is
+   $\tfrac12\log(2\pi \cdot 0.025) + (0.3 - 0.2)^2/(2 \cdot 0.025) = -0.926 + 0.200 = -0.726$.
+
+The exact transition of this process is Gaussian with mean $\mu + (X_k - \mu)e^{-\theta\Delta t} = 1 - e^{-0.2} = 0.181$
+and variance $\sigma^2(1 - e^{-2\theta\Delta t})/(2\theta) = 0.0206$, which gives $-0.680$. The Euler–Maruyama mean is
+too large by 0.019 because it holds the drift at its starting value 2 over the whole step, while the true drift falls as
+the state approaches $\mu$.
+
+**Two steps of a CDE.** Take a hidden state $z \in \reals$ and the control path $X_t = (t, x_t)$ with two channels, and
+the fixed vector field $\fvec(z) = (-z, 1)$, so that $dz = -z\,dt + dx$: the state decays at rate 1 and moves one for
+one with the input. Three observations arrive at irregular times: $x = 0$ at $t = 0$, $x = 1$ at $t = 0.5$, and
+$x = 1.5$ at $t = 2$. With linear interpolation, $x$ changes at a constant slope $s$ between observations, so
+$dz/dt = -z + s$, whose exact solution over a gap of length $\Delta$ is $z \mapsto s + (z - s)e^{-\Delta}$.
+
+1. From $t = 0$ to $0.5$ the slope is $s = 1/0.5 = 2$, so $z = 2 + (0 - 2)e^{-0.5} = 2 - 2(0.607) = 0.787$.
+2. From $t = 0.5$ to $2$ the slope is $s = 0.5/1.5 = 0.333$, so
+   $z = 0.333 + (0.787 - 0.333)e^{-1.5} = 0.333 + 0.454(0.223) = 0.435$.
+
+If the third observation had arrived at $t = 1$ instead, with the same value, the second step would have slope 1 and
+length 0.5, giving $z = 1 + (0.787 - 1)e^{-0.5} = 0.871$. The same sequence of values gives two different states because
+the gaps differ. A recurrent network that reads only the values, with no time channel, cannot tell the two cases apart.
 
 ## Assumptions
 
+- A neural SDE with the Euler–Maruyama likelihood assumes the full state is observed at intervals short compared with
+  the drift's time scale. Otherwise a latent SDE with an observation model is needed.
+- The diffusion must be identifiable from the data: with one path observed at few times, drift and diffusion trade off
+  against each other.
+- A neural CDE assumes the interpolated path is a fair stand-in for the unobserved input between observations. Linear or
+  spline interpolation is a modelling choice, not a fact about the data.
+
 ## Pitfalls
+
+- **Discretisation bias.** At coarse $\Delta t$ the Euler–Maruyama likelihood shrinks the estimated drift and diffusion,
+  as the figure shows. Simulating finer steps between observations and treating the intermediate states as latent
+  removes the bias at extra cost.
+- **Diffusion collapse.** Without the variance term, or with a diffusion network free to reach zero, the fit can put all
+  the variation into a wiggly drift. A softplus output with a floor keeps the diffusion positive.
+- **Interpolation that looks ahead.** A cubic spline through all observations lets the state at time $t$ depend on
+  observations after $t$, which leaks the future in forecasting tasks. Online use needs a causal interpolation.
+- **Cost.** Each sampled path of a neural SDE needs its own solve, and training by GAN or ELBO needs many paths per
+  step, so neural SDEs cost far more than a neural ODE of the same size.

@@ -1,33 +1,64 @@
-import type { Graph, GraphNode } from 'aifn-compute/foundation/autodiff'
-import { toFlat, type Tensor } from 'aifn-compute/foundation/tensor'
-import { useContext, useMemo, useState, type ReactNode } from 'react'
-import { Player } from 'aifn-render/controls'
-import { Diagram, layeredLayout, type DiagramEdge, type DiagramSpec, type ElementState } from 'aifn-render/diagram'
-import { PanelSlot, Tex } from 'aifn-render/layout'
-import { FrameContext, Readout } from 'aifn-render/viz'
+import { useEffect, useMemo, type ReactNode } from 'react'
+import { computationGraph, grad } from 'omai-engine/autodiff'
+import { structure, type Paint, type Structure, type StructureEdge, type StructureNode } from 'omai-engine/scene'
+import {
+  abs,
+  add,
+  cos,
+  div,
+  exp,
+  expm1,
+  isTensor,
+  log,
+  log1p,
+  mul,
+  neg,
+  relu,
+  sigmoid,
+  sin,
+  softplus,
+  sqrt,
+  square,
+  sub,
+  tanh,
+  tensor,
+  toFlat,
+  treePaths,
+  type Value,
+} from 'omai-engine/tensor'
+import { layered } from 'omai-render/layout'
+import { Player, Readouts, StructureView, Tex, usePlayback } from 'omai-render/react'
 import { formatValue } from './format'
 import { registerKind, registerView } from './registry'
 
 export type ComputationGraphPanelProps = {
-  /** A graph from `traceGraph` in `aifn/foundation/autodiff`. */
-  graph: Graph
+  /**
+   * A computation graph: omai-engine `computationGraph(f, input)` (`omai-engine/autodiff`) of a function with a scalar
+   * output, with its values and gradients (the default), or `traceComputation` below, which names inputs by path.
+   */
+  graph: Structure
   /** The function being differentiated, as TeX, set large above the diagram, e.g. `L = \log(1 + e^{wx + b})`. */
   expression?: string
   /** TeX symbol of the output node (default `f`). */
   outputSymbol?: string
   /**
-   * TeX symbols by node id, overriding the defaults: inputs are named from their path in x (`x.w` → `w`, `x[1]` →
-   * `x_{1}`), intermediates v₁, v₂, … in evaluation order, the output `outputSymbol`.
+   * TeX symbols by node id, overriding the defaults: inputs are named from their label (`w` → `w`, `x0` → `x_{0}`,
+   * `x[1]` → `x_{1}`), intermediates v₁, v₂, … in evaluation order, the output `outputSymbol`.
    */
-  symbols?: Record<number, string>
-  /** Controlled step (0 … count − 1; see the player); uncontrolled when omitted. */
+  symbols?: Readonly<Record<string, string>>
+  /** Controlled step (0 … count − 1); the player follows it, and reports its own steps through `onStep`. */
   step?: number
   onStep?: (step: number) => void
-  /**
-   * Open at the last step (everything propagated), saying why the finished pass is the point. Without it the player
-   * opens at the first step, as every walk-through does.
-   */
-  startReason?: string
+  /** Open at the last step (everything propagated) instead of the first. */
+  startAtEnd?: boolean
+}
+
+/**
+ * The computation graph of `f` at `input` (omai-engine `computationGraph`), with the inputs named by their pytree
+ * paths (`{ w, x, b }` gives `w`, `x`, `b`; a bare value gives `x`), for {@link ComputationGraphPanel}.
+ */
+export function traceComputation<P>(f: (input: P) => unknown, input: P): Structure {
+  return computationGraph(f, input, { inputNames: Object.keys(treePaths(input)) })
 }
 
 // ── Symbols and local rules ──────────────────────────────────────────────────────────────────────────────────────────
@@ -41,38 +72,22 @@ function num(v: number): string {
   return s.includes('e') ? formatValue(v) : s
 }
 
-/** A value as TeX: a number, or a tensor as its shape and first entries. */
-function tex(v: number | Tensor | null): string {
-  if (v === null) return '\\cdot'
-  if (typeof v === 'number') return num(v)
-  const flat = toFlat(v)
-  if (v.shape.length === 0) return num(flat[0])
-  const head = flat.slice(0, 3).map(num).join(', ')
-  return `[${head}${flat.length > 3 ? ', \\dots' : ''}]`
-}
-
 /** A value set inside an expression: negatives in parentheses. */
-const arg = (v: number | Tensor | null) => {
-  const t = tex(v)
-  return t.startsWith('-') ? `(${t})` : t
-}
+const arg = (t: string) => (t.startsWith('-') ? `(${t})` : t)
 
 /** An argument without its parentheses, e.g. in an exponent. */
 const bare = (t: string) => t.replace(/^\(([^()]*)\)$/, '$1')
 
-/** A readable TeX symbol for an input's path in x. */
-function inputSymbol(label: string | undefined, i: number): string {
-  const path = (label ?? `x[${i}]`).replace(/^x\.?/, '') || 'x'
-  const index = /^\[(\d+)\]$/.exec(path)
-  if (index) return `x_{${index[1]}}`
-  const name =
-    path
-      .split(/[.[\]]+/)
-      .filter(Boolean)
-      .at(-1) ?? 'x'
-  const digits = /^([a-zA-Z])(\d+)$/.exec(name)
+const mathName = (s: string) => (s.length === 1 ? s : `\\mathrm{${s}}`)
+
+/** A readable TeX symbol for an input's name (a pytree path or `x0`, `x1`, …). */
+function inputSymbol(label: string): string {
+  const parts = label.split(/[.[\]]+/).filter(Boolean)
+  const last = parts.at(-1) ?? 'x'
+  if (/^\d+$/.test(last)) return `${mathName(parts.at(-2) ?? 'x')}_{${last}}`
+  const digits = /^([a-zA-Z])(\d+)$/.exec(last)
   if (digits) return `${digits[1]}_{${digits[2]}}`
-  return name.length === 1 ? name : `\\mathrm{${name}}`
+  return mathName(last)
 }
 
 /** The adjoint symbol v̄ of a symbol: `v_{3}` → `\bar{v}_{3}`. */
@@ -89,14 +104,19 @@ type Rule = { label: string; expr: (a: string[]) => string; partial?: (i: number
 const RULES: Record<string, Rule> = {
   add: { label: '+', expr: (a) => `${a[0]} + ${a[1]}`, partial: () => '1' },
   sub: { label: '-', expr: (a) => `${a[0]} - ${a[1]}`, partial: (i) => (i === 0 ? '1' : '-1') },
-  mul: { label: '\\times', expr: (a) => `${a[0]} \\cdot ${a[1]}`, partial: (i, a) => a[1 - i] },
+  mul: { label: '\\times', expr: (a) => `${a[0]} \\cdot ${a[1]}`, partial: (i, a) => a[1 - i] ?? '' },
   div: {
     label: '\\div',
     expr: (a) => `\\frac{${a[0]}}{${a[1]}}`,
     partial: (i, a) => (i === 0 ? `\\frac{1}{${a[1]}}` : `-\\frac{${a[0]}}{${a[1]}^2}`),
   },
   neg: { label: '-', expr: (a) => `-${a[0]}`, partial: () => '-1' },
-  exp: { label: '\\exp', expr: (a) => `e^{${bare(a[0])}}`, partial: (_i, a) => `e^{${bare(a[0])}}` },
+  exp: { label: '\\exp', expr: (a) => `e^{${bare(a[0] ?? '')}}`, partial: (_i, a) => `e^{${bare(a[0] ?? '')}}` },
+  expm1: {
+    label: '\\exp - 1',
+    expr: (a) => `e^{${bare(a[0] ?? '')}} - 1`,
+    partial: (_i, a) => `e^{${bare(a[0] ?? '')}}`,
+  },
   log: { label: '\\log', expr: (a) => `\\log ${a[0]}`, partial: (_i, a) => `\\frac{1}{${a[0]}}` },
   log1p: { label: '\\log(1+\\cdot)', expr: (a) => `\\log(1 + ${a[0]})`, partial: (_i, a) => `\\frac{1}{1 + ${a[0]}}` },
   square: { label: '(\\cdot)^2', expr: (a) => `${a[0]}^2`, partial: (_i, a) => `2 \\cdot ${a[0]}` },
@@ -104,35 +124,146 @@ const RULES: Record<string, Rule> = {
   sin: { label: '\\sin', expr: (a) => `\\sin ${a[0]}`, partial: (_i, a) => `\\cos ${a[0]}` },
   cos: { label: '\\cos', expr: (a) => `\\cos ${a[0]}`, partial: (_i, a) => `-\\sin ${a[0]}` },
   tanh: { label: '\\tanh', expr: (a) => `\\tanh ${a[0]}`, partial: (_i, _a, out) => `1 - ${out}^2` },
+  abs: { label: '|\\cdot|', expr: (a) => `|${a[0]}|`, partial: (_i, a) => `\\operatorname{sign} ${a[0]}` },
+  relu: {
+    label: '\\operatorname{relu}',
+    expr: (a) => `\\operatorname{relu}(${a[0]})`,
+    partial: (_i, a) => `[${a[0]} > 0]`,
+  },
   softplus: {
     label: '\\operatorname{softplus}',
     expr: (a) => `\\operatorname{softplus}(${a[0]})`,
     partial: (_i, a) => `\\sigma(${a[0]})`,
   },
-  sigmoid: {
-    label: '\\sigma',
-    expr: (a) => `\\sigma(${a[0]})`,
-    partial: (_i, _a, out) => `${out}(1 - ${out})`,
-  },
+  sigmoid: { label: '\\sigma', expr: (a) => `\\sigma(${a[0]})`, partial: (_i, _a, out) => `${out}(1 - ${out})` },
 }
 
 function ruleOf(op: string): Rule {
-  return (
-    RULES[op] ?? {
-      label: `\\operatorname{${op}}`,
-      expr: (a) => `\\operatorname{${op}}(${a.join(', ')})`,
-    }
+  return RULES[op] ?? { label: `\\operatorname{${op}}`, expr: (a) => `\\operatorname{${op}}(${a.join(', ')})` }
+}
+
+/** The primitives whose local partials are taken numerically, by omai-engine `grad` of the primitive alone. */
+const x0 = (a: readonly Value[]): Value => a[0] ?? tensor(0)
+const x1 = (a: readonly Value[]): Value => a[1] ?? tensor(0)
+const PRIMITIVES: Record<string, (a: readonly Value[]) => Value> = {
+  add: (a) => add(x0(a), x1(a)),
+  sub: (a) => sub(x0(a), x1(a)),
+  mul: (a) => mul(x0(a), x1(a)),
+  div: (a) => div(x0(a), x1(a)),
+  neg: (a) => neg(x0(a)),
+  exp: (a) => exp(x0(a)),
+  expm1: (a) => expm1(x0(a)),
+  log: (a) => log(x0(a)),
+  log1p: (a) => log1p(x0(a)),
+  square: (a) => square(x0(a)),
+  sqrt: (a) => sqrt(x0(a)),
+  sin: (a) => sin(x0(a)),
+  cos: (a) => cos(x0(a)),
+  tanh: (a) => tanh(x0(a)),
+  abs: (a) => abs(x0(a)),
+  relu: (a) => relu(x0(a)),
+  softplus: (a) => softplus(x0(a)),
+  sigmoid: (a) => sigmoid(x0(a)),
+}
+
+/** ∂op/∂(argument i) at scalar arguments, from omai-engine `grad`; null where an argument is not a scalar. */
+function localPartials(op: string, values: readonly (number | null)[]): (number | null)[] {
+  const f = PRIMITIVES[op]
+  if (!f || values.some((v) => v === null)) return values.map(() => null)
+  try {
+    const g = grad((xs: Value[]) => f(xs))(values.map((v) => tensor(v ?? 0)))
+    return g.map((v) => (isTensor(v) ? (toFlat(v)[0] ?? null) : null))
+  } catch {
+    return values.map(() => null)
+  }
+}
+
+// ── The trace read from the graph ────────────────────────────────────────────────────────────────────────────────────
+
+type Arg = { id: string; constant: boolean; value: number | null; text: string }
+type Op = {
+  id: string
+  name: string
+  args: Arg[]
+  /** The output's value as TeX. */
+  text: string
+  /** ∂output/∂(this op's value), from the graph's gradient badge. */
+  adjoint: number | null
+  /** ∂(this op)/∂(argument i). */
+  partials: (number | null)[]
+  /** The adjoint each argument receives from this op: adjoint × partial. */
+  messages: (number | null)[]
+}
+type Trace = {
+  /** Inputs and operations (constants are written into their factor's label). */
+  variables: StructureNode[]
+  ops: Op[]
+  output: string
+  text: ReadonlyMap<string, string>
+  grads: ReadonlyMap<string, number | null>
+}
+
+const scalarOf = (n: StructureNode | undefined): number | null => {
+  const v = n?.badges?.value
+  return typeof v === 'number' ? v : null
+}
+const textOf = (n: StructureNode | undefined): string => {
+  const v = scalarOf(n)
+  if (v !== null) return num(v)
+  const s = n?.badges?.shape
+  return s === undefined ? '\\cdot' : `\\text{[${String(s)}]}`
+}
+
+function traceOf(g: Structure): Trace {
+  const byId = new Map(g.nodes.map((n) => [n.id, n]))
+  const ops = g.nodes
+    .filter((n) => n.role === 'operation')
+    .map((n): Op => {
+      const args = g.edges
+        .filter((e) => e.to === n.id)
+        .map((e): Arg => {
+          const a = byId.get(e.from)
+          return { id: e.from, constant: a?.role === 'constant', value: scalarOf(a), text: textOf(a) }
+        })
+      const g0 = n.badges?.grad
+      const adjoint = typeof g0 === 'number' ? g0 : null
+      const partials = localPartials(
+        n.label,
+        args.map((a) => a.value),
+      )
+      return {
+        id: n.id,
+        name: n.label,
+        args,
+        text: textOf(n),
+        adjoint,
+        partials,
+        messages: partials.map((p) => (p === null || adjoint === null ? null : adjoint * p)),
+      }
+    })
+  const grads = new Map(
+    g.nodes.map((n) => {
+      const v = n.badges?.grad
+      return [n.id, typeof v === 'number' ? v : null] as const
+    }),
   )
+  return {
+    variables: g.nodes.filter((n) => n.role !== 'constant'),
+    ops,
+    output: g.nodes.at(-1)?.id ?? '',
+    text: new Map(g.nodes.map((n) => [n.id, textOf(n)])),
+    grads,
+  }
 }
 
 /** The factor's label: the primitive, with any constant argument written in (`+\,1`, `\times(-1)`). */
-function factorLabel(node: GraphNode): string {
-  const rule = ruleOf(node.op)
-  const constants = node.inputs.map((input) => ('constant' in input ? arg(input.constant) : null))
-  if (!constants.some((c) => c !== null)) return rule.label
-  if (node.inputs.length === 2)
-    return constants[0] !== null ? `${constants[0]}\\,${rule.label}` : `${rule.label}\\,${constants[1]}`
-  return rule.label
+function factorLabel(op: Op): string {
+  const rule = ruleOf(op.name)
+  const constants = op.args.map((a) => (a.constant ? arg(a.text) : null))
+  if (!constants.some((c) => c !== null) || op.args.length !== 2) return rule.label
+  return constants[0] !== null && constants[0] !== undefined
+    ? `${constants[0]}\\,${rule.label}`
+    : `${rule.label}\\,${constants[1] ?? ''}`
 }
 
 // ── Steps ────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -143,25 +274,29 @@ function factorLabel(node: GraphNode): string {
  */
 type Phase =
   | { kind: 'inputs' }
-  | { kind: 'forward'; op: number; index: number }
+  | { kind: 'forward'; op: Op; index: number }
   | { kind: 'seed' }
-  | { kind: 'backward'; op: number; index: number }
+  | { kind: 'backward'; op: Op; index: number }
 
-function phaseOf(step: number, ops: number[]): Phase {
+function phaseOf(step: number, ops: readonly Op[]): Phase {
   const F = ops.length
+  const op = (i: number) => ops[i]
   if (step <= 0) return { kind: 'inputs' }
-  if (step <= F) return { kind: 'forward', op: ops[step - 1], index: step - 1 }
+  const forward = op(step - 1)
+  if (step <= F && forward) return { kind: 'forward', op: forward, index: step - 1 }
   if (step === F + 1) return { kind: 'seed' }
   const index = step - F - 2
-  return { kind: 'backward', op: ops[F - 1 - index], index }
+  const back = op(F - 1 - index)
+  return back ? { kind: 'backward', op: back, index } : { kind: 'seed' }
 }
 
 /**
  * Backpropagation drawn as a factor graph and stepped node by node. Variables (circles) are the inputs, the
  * intermediate values and the output; factors (small squares) are the primitive operations between them. The forward
  * band, on top, computes values left to right; the backward band below mirrors it column by column and pulls the
- * adjoints v̄ = ∂output/∂v back right to left, each edge carrying its local partial. The function is set large above
- * the diagram and the current step's equation, with numbers substituted, below it.
+ * adjoints v̄ = ∂output/∂v back right to left, each edge carrying its local partial (omai-engine `grad` of the
+ * primitive at its arguments). The function is set large above the diagram and the current step's equation, with
+ * numbers substituted, below it.
  */
 export function ComputationGraphPanel({
   graph,
@@ -170,63 +305,61 @@ export function ComputationGraphPanel({
   symbols: given,
   step,
   onStep,
-  startReason,
+  startAtEnd,
 }: ComputationGraphPanelProps) {
-  const ops = useMemo(() => graph.nodes.filter((n) => n.op !== 'input').map((n) => n.id), [graph])
-  const count = 2 * ops.length + 2
-  const [own, setOwn] = useState(startReason ? count - 1 : 0)
-  const current = Math.min(Math.max(step ?? own, 0), count - 1)
-  const setStep = (s: number) => (onStep ? onStep(s) : setOwn(s))
+  const trace = useMemo(() => traceOf(graph), [graph])
+  const count = 2 * trace.ops.length + 2
+  const playback = usePlayback(count, { fps: 60 })
+  const { seek, frame } = playback
+  useEffect(() => {
+    if (startAtEnd) seek(count - 1)
+  }, [startAtEnd, count, seek])
+  useEffect(() => {
+    if (step !== undefined) seek(step)
+  }, [step, seek])
+  useEffect(() => {
+    onStep?.(frame)
+  }, [frame, onStep])
+  const current = Math.min(Math.max(frame, 0), count - 1)
 
   const symbols = useMemo(() => {
-    const out: Record<number, string> = {}
+    const out: Record<string, string> = {}
     let k = 0
-    for (const node of graph.nodes) {
-      if (node.op === 'input') out[node.id] = inputSymbol(node.label, graph.inputs.indexOf(node.id))
-      else out[node.id] = node.id === graph.output ? outputSymbol : `v_{${++k}}`
+    for (const node of trace.variables) {
+      if (node.role === 'input') out[node.id] = inputSymbol(node.label)
+      else out[node.id] = node.id === trace.output ? outputSymbol : `v_{${++k}}`
     }
     return { ...out, ...given }
-  }, [graph, outputSymbol, given])
+  }, [trace, outputSymbol, given])
 
-  const phase = phaseOf(current, ops)
-  const spec = useMemo(() => bands(graph, ops, symbols, current), [graph, ops, symbols, current])
-  const equation = stepEquation(graph, symbols, phase, outputSymbol)
-  const lines = Math.max(1, ...ops.map((id) => graph.nodes[id].inputs.filter((i) => 'node' in i).length))
-  const describe =
-    phase.kind === 'inputs'
+  const layout = useMemo(() => forwardLayout(trace), [trace])
+  const phase = phaseOf(current, trace.ops)
+  const s = useMemo(() => bands(trace, layout, symbols, current), [trace, layout, symbols, current])
+  const equation = stepEquation(trace, symbols, phase, outputSymbol)
+  const lines = Math.max(1, ...trace.ops.map((op) => op.args.filter((a) => !a.constant).length))
+  const describe = (p: Phase) =>
+    p.kind === 'inputs'
       ? 'inputs set'
-      : phase.kind === 'forward'
-        ? `forward ${phase.index + 1} of ${ops.length}: ${graph.nodes[phase.op].op}`
-        : phase.kind === 'seed'
+      : p.kind === 'forward'
+        ? `forward ${p.index + 1} of ${trace.ops.length}: ${p.op.name}`
+        : p.kind === 'seed'
           ? 'backward: seed the output adjoint'
-          : `backward ${phase.index + 1} of ${ops.length}: through ${graph.nodes[phase.op].op}`
+          : `backward ${p.index + 1} of ${trace.ops.length}: through ${p.op.name}`
 
   return (
-    <>
-      <PanelSlot slot="controls">
-        <>
-          <div className="col-span-full">
-            <Player
-              label="step (forward, then backward)"
-              value={current}
-              onChange={setStep}
-              count={count}
-              startReason={startReason}
-            />
-          </div>
-        </>
-      </PanelSlot>
-      <PanelSlot slot="readouts">
-        <Readout label="step" value={describe} />
-      </PanelSlot>
-      <Body top={expression && <Tex display>{expression}</Tex>} bottom={<Tex display>{equation}</Tex>} lines={lines}>
-        <Diagram
-          spec={spec}
-          height="fill"
-          ariaLabel="Factor graph of the computation: the forward pass above, the backward pass below"
-        />
+    <div className="flex min-w-0 flex-col gap-3">
+      <Player controller={playback} stamp={(f) => `step ${f} of ${count - 1}`} />
+      <Body
+        top={expression && <Tex display>{expression}</Tex>}
+        bottom={equation ? <Tex display>{equation}</Tex> : null}
+        lines={lines}
+      >
+        <div role="img" aria-label="Factor graph of the computation: the forward pass above, the backward pass below">
+          <StructureView structure={s} layout="manual" frame={false} details={false} zoomControls={false} />
+        </div>
       </Body>
-    </>
+      <Readouts items={[{ label: 'step', value: describe(phase) }]} />
+    </div>
   )
 }
 
@@ -235,11 +368,14 @@ registerKind(
   (o) =>
     typeof o === 'object' &&
     o !== null &&
-    Array.isArray((o as Graph).nodes) &&
-    Array.isArray((o as Graph).inputs) &&
-    typeof (o as Graph).output === 'number',
+    'type' in o &&
+    o.type === 'computation-graph' &&
+    'nodes' in o &&
+    Array.isArray(o.nodes) &&
+    'edges' in o &&
+    Array.isArray(o.edges),
 )
-registerView<Graph>({
+registerView<Structure>({
   key: 'computation-graph/backprop',
   kind: 'computation-graph',
   description:
@@ -248,7 +384,7 @@ registerView<Graph>({
   render: (g) => <ComputationGraphPanel graph={g} />,
 })
 
-/** The chart area: the function on top, the diagram filling the middle, the step's equation below. */
+/** The function on top, the diagram in the middle, the step's equation below (with room for the longest step). */
 function Body({
   top,
   bottom,
@@ -260,11 +396,10 @@ function Body({
   lines: number
   children: ReactNode
 }) {
-  const { height } = useContext(FrameContext)
   return (
-    <div className="flex flex-col gap-2" style={{ height }}>
+    <div className="flex flex-col gap-2">
       {top && <div className="shrink-0 overflow-x-auto text-2xl">{top}</div>}
-      <div className="min-h-0 flex-1">{children}</div>
+      <div className="min-h-0">{children}</div>
       {/* Room for the longest step, so the diagram does not jump as the reader steps. */}
       <div
         className="flex shrink-0 items-center justify-center overflow-x-auto text-xl"
@@ -277,36 +412,44 @@ function Body({
 }
 
 /** The current step as TeX, with numbers substituted. */
-function stepEquation(graph: Graph, symbols: Record<number, string>, phase: Phase, outputSymbol: string): string {
-  const argsOf = (node: GraphNode, numeric: boolean) =>
-    node.inputs.map((input) =>
-      'constant' in input ? arg(input.constant) : numeric ? arg(graph.nodes[input.node].value) : symbols[input.node],
-    )
+function stepEquation(
+  trace: Trace,
+  symbols: Readonly<Record<string, string>>,
+  phase: Phase,
+  outputSymbol: string,
+): string {
+  const sym = (id: string) => symbols[id] ?? id
+  const argsOf = (op: Op, numeric: boolean) => op.args.map((a) => (a.constant || numeric ? arg(a.text) : sym(a.id)))
   if (phase.kind === 'inputs')
-    return graph.inputs.map((id) => `${symbols[id]} = ${tex(graph.nodes[id].value)}`).join(',\\quad ')
-  if (phase.kind === 'seed') {
-    const L = outputSymbol
-    return `${bar(L)} = \\frac{\\partial ${L}}{\\partial ${L}} = 1`
-  }
-  const node = graph.nodes[phase.op]
-  const rule = ruleOf(node.op)
-  const out = symbols[node.id]
+    return trace.variables
+      .filter((n) => n.role === 'input')
+      .map((n) => `${sym(n.id)} = ${trace.text.get(n.id) ?? '\\cdot'}`)
+      .join(',\\quad ')
+  if (phase.kind === 'seed')
+    return `${bar(outputSymbol)} = \\frac{\\partial ${outputSymbol}}{\\partial ${outputSymbol}} = 1`
+  const op = phase.op
+  const rule = ruleOf(op.name)
+  const out = sym(op.id)
   if (phase.kind === 'forward')
-    return `${out} = ${rule.expr(argsOf(node, false))} = ${rule.expr(argsOf(node, true))} = ${tex(node.value)}`
+    return `${out} = ${rule.expr(argsOf(op, false))} = ${rule.expr(argsOf(op, true))} = ${op.text}`
   // Backward: one chain-rule update per input edge.
-  const rows = node.inputs.flatMap((input, i) => {
-    if (!('node' in input)) return []
-    const v = symbols[input.node]
+  const adjoint = op.adjoint === null ? bar(out) : arg(num(op.adjoint))
+  const rows = op.args.flatMap((a, i) => {
+    if (a.constant) return []
+    const v = sym(a.id)
     const local = `\\frac{\\partial ${out}}{\\partial ${v}}`
-    const symbolic = rule.partial ? rule.partial(i, argsOf(node, false), out) : null
-    const numeric = rule.partial ? rule.partial(i, argsOf(node, true), arg(node.value)) : null
+    const symbolic = rule.partial ? rule.partial(i, argsOf(op, false), out) : null
+    const numeric = rule.partial ? rule.partial(i, argsOf(op, true), arg(op.text)) : null
+    const partial = op.partials[i]
+    const message = op.messages[i]
     const chain: string[] = []
     if (symbolic !== null) chain.push(`${bar(out)} \\cdot ${wrap(symbolic)}`)
-    if (numeric !== null) chain.push(`${arg(node.adjoint)} \\cdot ${wrap(numeric)}`)
-    chain.push(`${arg(node.adjoint)} \\cdot ${arg(input.partial)}`, tex(input.message))
+    if (numeric !== null) chain.push(`${adjoint} \\cdot ${wrap(numeric)}`)
+    if (partial !== null && partial !== undefined) chain.push(`${adjoint} \\cdot ${arg(num(partial))}`)
+    if (message !== null && message !== undefined) chain.push(num(message))
     // Drop steps that repeat the one before (e.g. when the partial is a constant).
     const steps = chain.filter((p, k) => k === 0 || p !== chain[k - 1])
-    return [`${bar(v)} \\mathrel{+}= ${bar(out)} \\cdot ${local} &= ${steps.join(' = ')}`]
+    return steps.length ? [`${bar(v)} \\mathrel{+}= ${bar(out)} \\cdot ${local} &= ${steps.join(' = ')}`] : []
   })
   return rows.length ? `\\begin{aligned}${rows.join(' \\\\ ')}\\end{aligned}` : ''
 }
@@ -319,190 +462,198 @@ function wrap(t: string): string {
 
 // ── The two bands ────────────────────────────────────────────────────────────────────────────────────────────────────
 
-const VAR = (id: number) => `v${id}`
-const FAC = (id: number) => `f${id}`
-const BACK = (id: string) => `b${id}`
+const VAR = (id: string) => `v:${id}`
+const FAC = (id: string) => `f:${id}`
+const BACK = (id: string) => `b:${id}`
+
+/** The forward graph laid out in ranks, left to right (omai-render `layered`): variables and factors alternate. */
+function forwardLayout(trace: Trace) {
+  const edges = trace.ops.flatMap((op) => [
+    ...op.args.filter((a) => !a.constant).map((a) => ({ from: VAR(a.id), to: FAC(op.id) })),
+    { from: FAC(op.id), to: VAR(op.id) },
+  ])
+  return layered(
+    {
+      nodes: [
+        ...trace.variables.map((n) => ({ id: VAR(n.id), width: 44, height: 44 })),
+        ...trace.ops.map((op) => ({ id: FAC(op.id), width: 16, height: 16 })),
+      ],
+      edges,
+    },
+    { direction: 'right', rankSep: 48, nodeSep: 64 },
+  )
+}
+
+type State = 'idle' | 'active' | 'done'
+const nodeLook = (state: State, stroke: Paint, extra: Partial<NonNullable<StructureNode['look']>> = {}) => ({
+  ...extra,
+  stroke: state === 'active' ? ('accent' as const) : stroke,
+  strokeWidth: state === 'active' ? 2.5 : 1.4,
+  ...(state === 'idle' ? { opacity: 0.35 } : {}),
+})
+const edgeLook = (state: State, stroke: Paint) => ({
+  stroke: state === 'active' ? ('accent' as const) : stroke,
+  strokeWidth: state === 'active' ? 2.5 : 1.4,
+  ...(state === 'idle' ? { opacity: 0.3 } : {}),
+})
 
 /**
- * The diagram spec for one step: the forward graph laid out in layers (variables and factors alternate across the
- * columns), and the same graph again below it for the backward pass, aligned column by column, arrows reversed.
+ * The structure for one step: the forward graph in its layered positions, and the same graph again below it for the
+ * backward pass, aligned column by column, arrows reversed.
  */
-function bands(graph: Graph, ops: number[], symbols: Record<number, string>, step: number): DiagramSpec {
+function bands(
+  trace: Trace,
+  layout: ReturnType<typeof forwardLayout>,
+  symbols: Readonly<Record<string, string>>,
+  step: number,
+): Structure {
+  const { ops, output } = trace
   const phase = phaseOf(step, ops)
-  const opIndex = new Map(ops.map((id, i) => [id, i]))
+  const opIndex = new Map(ops.map((op, i) => [op.id, i]))
   const F = ops.length
+  const sym = (id: string) => symbols[id] ?? id
 
   // Forward states: an operation is done once computed, active while being computed.
-  const forwardState = (id: number): ElementState => {
-    if (graph.nodes[id].op === 'input') return phase.kind === 'inputs' ? 'active' : 'done'
-    const i = opIndex.get(id)!
+  const forwardState = (id: string): State => {
+    const i = opIndex.get(id)
+    if (i === undefined) return phase.kind === 'inputs' ? 'active' : 'done'
     const reached = phase.kind === 'inputs' ? -1 : phase.kind === 'forward' ? phase.index : F
     return i < reached ? 'done' : i === reached ? 'active' : 'idle'
   }
   // Backward: operations are processed from the last; `pulled` counts those finished, including the current one.
   const pulled = phase.kind === 'backward' ? phase.index + 1 : 0
-  const processed = (id: number) => {
+  const processed = (id: string) => {
     const i = opIndex.get(id)
     return i !== undefined && F - 1 - i < pulled
   }
-  const backwardFactorState = (id: number): ElementState =>
-    phase.kind === 'backward' && phase.op === id ? 'active' : processed(id) ? 'done' : 'idle'
+  const backwardFactorState = (id: string): State =>
+    phase.kind === 'backward' && phase.op.id === id ? 'active' : processed(id) ? 'done' : 'idle'
   // The adjoint so far: the seed at the output, plus every message from the operations already processed.
-  const adjointSoFar = new Map<number, number | Tensor>()
-  if (phase.kind === 'seed' || phase.kind === 'backward') {
-    const out = graph.nodes[graph.output]
-    if (out?.adjoint !== undefined && out.adjoint !== null) adjointSoFar.set(graph.output, out.adjoint)
+  const adjointSoFar = new Map<string, number | null>()
+  if (phase.kind === 'seed' || phase.kind === 'backward') adjointSoFar.set(output, trace.grads.get(output) ?? 1)
+  const receiving = new Set<string>()
+  for (const op of ops) {
+    if (!processed(op.id)) continue
+    op.args.forEach((a, i) => {
+      if (a.constant) return
+      const prev = adjointSoFar.get(a.id)
+      const m = op.messages[i] ?? null
+      adjointSoFar.set(a.id, m === null || prev === null ? null : (prev ?? 0) + m)
+      if (phase.kind === 'backward' && phase.op.id === op.id) receiving.add(a.id)
+    })
   }
-  const receiving = new Set<number>()
-  for (const node of graph.nodes) {
-    if (!processed(node.id)) continue
-    for (const input of node.inputs) {
-      if (!('node' in input) || input.message === null) continue
-      const prev = adjointSoFar.get(input.node)
-      const m = input.message
-      adjointSoFar.set(
-        input.node,
-        prev === undefined ? m : typeof prev === 'number' && typeof m === 'number' ? prev + m : m,
-      )
-      if (phase.kind === 'backward' && phase.op === node.id) receiving.add(input.node)
-    }
-  }
-  const backwardVarState = (id: number): ElementState =>
-    receiving.has(id) || (phase.kind === 'seed' && id === graph.output)
-      ? 'active'
-      : adjointSoFar.has(id)
-        ? 'done'
-        : 'idle'
+  const backwardVarState = (id: string): State =>
+    receiving.has(id) || (phase.kind === 'seed' && id === output) ? 'active' : adjointSoFar.has(id) ? 'done' : 'idle'
 
-  // Forward band: laid out once from the graph's structure.
-  const forward = layeredLayout({
-    layout: 'layered',
-    layered: { layerGap: 1.9, nodeGap: 1.8 },
-    nodes: [
-      ...graph.nodes.map((n) => ({ id: VAR(n.id), shape: 'circle' as const })),
-      ...ops.map((id) => ({ id: FAC(id), shape: 'factor' as const })),
-    ],
-    edges: ops.flatMap((id) => [
-      ...graph.nodes[id].inputs.flatMap((input) =>
-        'node' in input ? [{ from: VAR(input.node), to: FAC(id), route: 'straight' as const }] : [],
-      ),
-      { from: FAC(id), to: VAR(id), route: 'straight' as const },
-    ]),
-  })
-  const at = new Map(forward.nodes.map((n) => [n.id, n]))
-  const ys = forward.nodes.map((n) => n.y)
-  const span = Math.max(...ys) - Math.min(...ys)
-  // Room between the bands for both groups' padding, the backward group's label and the circles.
-  const offset = span + 3.6
-  const via = new Map((forward.edges ?? []).map((e) => [`${e.from}>${e.to}`, e.via]))
+  const box = (id: string) => layout.nodes[id] ?? { x: 0, y: 0, width: 0, height: 0 }
+  const ys = Object.values(layout.nodes).map((b) => b.y)
+  const span = ys.length ? Math.max(...ys) - Math.min(...ys) : 0
+  // Room between the bands for both groups' frames and labels and the notes.
+  const offset = span + 150
+  const via = new Map(layout.edges.map((e) => [`${e.from}>${e.to}`, e.points.slice(1, -1)]))
+  const shifted = (key: string) => (via.get(key) ?? []).map(([x, y]): [number, number] => [x, y + offset]).reverse()
 
-  const nodes: DiagramSpec['nodes'] = []
-  const edges: DiagramEdge[] = []
-  const valueNote = (id: number) => (forwardState(id) === 'idle' ? '$\\cdot$' : `$${tex(graph.nodes[id].value)}$`)
-  const adjointNote = (id: number) => {
-    const a = adjointSoFar.get(id)
-    return a === undefined ? '$\\cdot$' : `$${tex(a)}$`
-  }
-  for (const node of graph.nodes) {
-    const p = at.get(VAR(node.id))!
-    const isInput = node.op === 'input'
-    const common = { shape: 'circle' as const, tone: isInput ? 1 : 0, filled: node.id === graph.output }
+  const nodes: StructureNode[] = []
+  const edges: StructureEdge[] = []
+  for (const node of trace.variables) {
+    const p = box(VAR(node.id))
+    const isInput = node.role === 'input'
+    const stroke: Paint = isInput ? 'tab1' : 'tab0'
+    const filled = node.id === output
+    const fState = forwardState(node.id)
     nodes.push({
-      ...common,
       id: VAR(node.id),
-      x: p.x,
-      y: p.y,
-      label: `$${symbols[node.id]}$`,
-      state: forwardState(node.id),
-      notes: { n: valueNote(node.id) },
+      label: `$${sym(node.id)}$`,
+      role: isInput ? 'input' : 'operation',
+      group: 'forward',
+      position: [p.x, p.y],
+      note: { text: fState === 'idle' ? '$\\cdot$' : `$${trace.text.get(node.id) ?? '\\cdot'}$`, position: 'above' },
+      look: nodeLook(fState, stroke, {
+        shape: 'circle',
+        fill: filled ? 'tab0' : 'bg',
+        fillOpacity: filled ? 0.3 : 1,
+      }),
     })
+    const a = adjointSoFar.get(node.id)
+    const adjointText = a === undefined ? '\\cdot' : a === null ? `${trace.grads.get(node.id) ?? '\\cdot'}` : num(a)
     nodes.push({
-      ...common,
       id: BACK(VAR(node.id)),
-      x: p.x,
-      y: p.y + offset,
-      label: `$${bar(symbols[node.id])}$`,
-      tone: 2,
-      state: backwardVarState(node.id),
-      notes: { s: adjointNote(node.id) },
+      label: `$${bar(sym(node.id))}$`,
+      role: isInput ? 'input' : 'operation',
+      group: 'backward',
+      position: [p.x, p.y + offset],
+      note: { text: `$${adjointText}$`, position: 'below' },
+      look: nodeLook(backwardVarState(node.id), 'tab2', {
+        shape: 'circle',
+        fill: filled ? 'tab2' : 'bg',
+        fillOpacity: filled ? 0.3 : 1,
+      }),
     })
   }
-  for (const id of ops) {
-    const p = at.get(FAC(id))!
-    const node = graph.nodes[id]
-    const label = `$${factorLabel(node)}$`
-    nodes.push({ id: FAC(id), shape: 'factor', x: p.x, y: p.y, label, labelSide: 'n', state: forwardState(id) })
+  for (const op of ops) {
+    const p = box(FAC(op.id))
+    const label = `$${factorLabel(op)}$`
+    const fState = forwardState(op.id)
+    const bState = backwardFactorState(op.id)
+    const factor = { shape: 'square' as const, fillOpacity: 1 }
     nodes.push({
-      id: BACK(FAC(id)),
-      shape: 'factor',
-      x: p.x,
-      y: p.y + offset,
-      label,
-      labelSide: 's',
-      tone: 2,
-      state: backwardFactorState(id),
+      id: FAC(op.id),
+      label: '',
+      role: 'factor',
+      group: 'forward',
+      position: [p.x, p.y],
+      note: { text: label, position: 'above' },
+      look: nodeLook(fState, 'fg', { ...factor, fill: 'fg' }),
     })
-    const fState = forwardState(id)
-    const bState = backwardFactorState(id)
-    const shift = (pts: [number, number][] | undefined) => pts?.map(([x, y]): [number, number] => [x, y + offset])
-    for (const input of node.inputs) {
-      if (!('node' in input)) continue
-      const key = `${VAR(input.node)}>${FAC(id)}`
+    nodes.push({
+      id: BACK(FAC(op.id)),
+      label: '',
+      role: 'factor',
+      group: 'backward',
+      position: [p.x, p.y + offset],
+      note: { text: label, position: 'below' },
+      look: nodeLook(bState, 'tab2', { ...factor, fill: 'tab2' }),
+    })
+    op.args.forEach((a, i) => {
+      if (a.constant) return
+      const key = `${VAR(a.id)}>${FAC(op.id)}`
+      const forwardVia = via.get(key) ?? []
       edges.push({
-        from: VAR(input.node),
-        to: FAC(id),
-        route: 'straight',
-        arrow: 'mid',
-        via: via.get(key),
-        state: fState,
+        from: VAR(a.id),
+        to: FAC(op.id),
+        directed: true,
+        kind: 'data',
+        ...(forwardVia.length ? { via: forwardVia } : {}),
+        look: edgeLook(fState, 'fg'),
       })
+      const back = shifted(key)
+      const partial = op.partials[i]
       edges.push({
-        from: BACK(VAR(input.node)),
-        to: BACK(FAC(id)),
-        route: 'straight',
-        arrow: 'mid',
-        reverse: true,
-        tone: 2,
-        via: shift(via.get(key)),
-        state: bState,
+        from: BACK(FAC(op.id)),
+        to: BACK(VAR(a.id)),
+        directed: true,
+        kind: 'data',
+        ...(back.length ? { via: back } : {}),
         // The local partial the adjoint is multiplied by on its way to this input.
-        note:
-          input.partial === null || bState === 'idle'
-            ? undefined
-            : { text: `$\\times\\,${arg(input.partial)}$`, at: 0.45 },
+        ...(partial === null || partial === undefined || bState === 'idle'
+          ? {}
+          : { label: `$\\times\\,${arg(num(partial))}$`, labelAt: 0.45 }),
+        look: edgeLook(bState, 'tab2'),
       })
-    }
-    edges.push({ from: FAC(id), to: VAR(id), route: 'straight', arrow: 'mid', state: fState })
+    })
+    edges.push({ from: FAC(op.id), to: VAR(op.id), directed: true, kind: 'data', look: edgeLook(fState, 'fg') })
     edges.push({
-      from: BACK(FAC(id)),
-      to: BACK(VAR(id)),
-      route: 'straight',
-      arrow: 'mid',
-      reverse: true,
-      tone: 2,
-      state: bState,
+      from: BACK(VAR(op.id)),
+      to: BACK(FAC(op.id)),
+      directed: true,
+      kind: 'data',
+      look: edgeLook(bState, 'tab2'),
     })
   }
-  return {
-    nodes,
-    edges,
+  return structure('computation-graph', nodes, edges, {
     groups: [
-      {
-        id: 'forward',
-        label: 'forward: values',
-        around: forward.nodes.map((n) => n.id),
-        pad: 0.8,
-        tone: 0,
-        dashed: true,
-      },
-      {
-        id: 'backward',
-        label: `backward: adjoints $\\bar v = \\partial ${symbols[graph.output] ?? 'f'} / \\partial v$`,
-        around: forward.nodes.map((n) => BACK(n.id)),
-        pad: 0.8,
-        tone: 2,
-        dashed: true,
-      },
+      { id: 'forward', label: 'forward: values', kind: 'block', look: { stroke: 'tab0', dash: [6, 4] } },
+      { id: 'backward', label: 'backward: adjoints ∂output/∂v', kind: 'block', look: { stroke: 'tab2', dash: [6, 4] } },
     ],
-  }
+  })
 }

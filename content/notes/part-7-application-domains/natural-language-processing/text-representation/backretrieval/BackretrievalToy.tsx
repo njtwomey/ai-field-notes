@@ -1,27 +1,17 @@
-import { useMemo, useState } from 'react'
-import {
-  Curve,
-  Figure,
-  float,
-  formatNumber,
-  Handle,
-  int,
-  Plot,
-  Points,
-  Readout,
-  type Segment,
-  Segments,
-  slider,
-  useAxis,
-  useFigureState,
-  type Vec2,
-  Vectors,
-} from 'aifn-render'
-import { normal, stream } from 'aifn-compute/foundation/random'
+import { useCallback, useMemo, useState } from 'react'
+import { pearson as pearsonTest, spearman as spearmanTest } from 'omai-engine/stats'
+import { cartesian, lines, points, vectorField } from 'omai-render/charts'
+import { type Figure, niceRange } from 'omai-render/figure'
+import { DraggablePoints, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { Generator, keyFromPath } from 'omai-engine/random'
+import { item as tensorItem } from 'omai-engine/tensor'
 
 const RANGE: [number, number] = [-3.5, 3.5]
 const UNIT: [number, number] = [0, 1]
-const Y_FIT: [number | undefined, number | undefined] = [0, undefined]
+const SYMBOLS = ['circle', 'rect', 'triangle', 'diamond']
+
+type Vec2 = [number, number]
 // The swept "models": every combination of a rotation and a noise level between the two languages' embeddings.
 const SWEEP_ANGLES = [0, 5, 10, 15, 20, 30, 45, 60, 90]
 const SWEEP_NOISE = [0, 0.15, 0.3, 0.6]
@@ -49,8 +39,8 @@ type Embedded = {
 const d2 = (u: Vec2, v: Vec2) => (u[0] - v[0]) ** 2 + (u[1] - v[1]) ** 2
 
 function makeWorld(n: number, seed: number): World {
-  const r = stream(seed)
-  const draw = (): Vec2[] => Array.from({ length: n }, () => [normal(r), normal(r)])
+  const r = new Generator(keyFromPath(0, seed))
+  const draw = (): Vec2[] => Array.from({ length: n }, () => [tensorItem(r.normal([])), tensorItem(r.normal([]))])
   return { zS: draw(), zT: draw(), eTarget: draw(), eTranslation: draw(), eImageS: draw(), eImageT: draw() }
 }
 
@@ -97,34 +87,9 @@ function metrics(e: Embedded, k: number) {
   return { xlr: xlr / n, bkr: bkr / n }
 }
 
-function pearson(x: number[], y: number[]): number {
-  const mx = x.reduce((a, b) => a + b, 0) / x.length
-  const my = y.reduce((a, b) => a + b, 0) / y.length
-  let sxy = 0
-  let sxx = 0
-  let syy = 0
-  x.forEach((xi, i) => {
-    sxy += (xi - mx) * (y[i] - my)
-    sxx += (xi - mx) ** 2
-    syy += (y[i] - my) ** 2
-  })
-  return sxx === 0 || syy === 0 ? NaN : sxy / Math.sqrt(sxx * syy)
-}
-
-/** Ranks with ties given their average rank, as Spearman's coefficient requires. */
-function ranks(x: number[]): number[] {
-  const order = x.map((v, i) => [v, i] as const).sort((a, b) => a[0] - b[0])
-  const out = new Array<number>(x.length)
-  for (let i = 0; i < order.length;) {
-    let j = i
-    while (j + 1 < order.length && order[j + 1][0] === order[i][0]) j++
-    for (let m = i; m <= j; m++) out[order[m][1]] = (i + j) / 2 + 1
-    i = j + 1
-  }
-  return out
-}
-
-const spearman = (x: number[], y: number[]) => pearson(ranks(x), ranks(y))
+/** Pearson's and Spearman's (average ranks for ties) coefficients from omai-engine; NaN for a constant input. */
+const pearson = (x: number[], y: number[]) => pearsonTest(x, y).statistic
+const spearman = (x: number[], y: number[]) => spearmanTest(x, y).statistic
 
 /**
  * A toy world of image–text pairs in two languages. Each item has a latent meaning in the plane. Source texts sit at
@@ -133,14 +98,8 @@ const spearman = (x: number[], y: number[]) => pearson(ranks(x), ranks(y))
  * describe different items, as in a non-parallel corpus.
  */
 export function BackretrievalToy() {
-  const state = useFigureState({
-    angle: slider(0, 90, 10, { step: 1, label: 'rotation between languages (°)' }),
-    textNoise: float(0.2, { min: 0, max: 1, step: 0.05, label: 'cross-lingual noise' }),
-    imageNoise: float(0.3, { min: 0, max: 1.2, step: 0.05, label: 'image-feature noise' }),
-    n: int(120, { min: 20, max: 200, step: 10, label: 'items per language N' }),
-    k: int(5, { min: 1, max: 20, step: 1, label: 'cut-off K' }),
-    seed: int(1, { min: 1, max: 30, step: 1, label: 'seed' }),
-  })
+  const tk = useTokens()
+  const { values: state, set } = useParams({ angle: 10, textNoise: 0.2, imageNoise: 0.3, n: 120, k: 5, seed: 1 })
   const [query, setQuery] = useState(0)
 
   const world = useMemo(() => makeWorld(state.n, state.seed), [state.n, state.seed])
@@ -169,133 +128,220 @@ export function BackretrievalToy() {
     return { retrieved, from, topK, rank: rankOf(from, e.imageS, q) }
   }, [e, q, state.k])
 
-  const textSeries = useMemo(
-    () =>
-      [
-        {
-          name: 'source texts (language A)',
-          x: e.textS.map((p) => p[0]),
-          y: e.textS.map((p) => p[1]),
-          slot: 0,
-        },
-        {
-          name: 'target texts (language B)',
-          x: e.textT.map((p) => p[0]),
-          y: e.textT.map((p) => p[1]),
-          slot: 1,
-        },
-        {
-          name: 'true translation of the query (unused)',
-          x: [e.translation[q][0]],
-          y: [e.translation[q][1]],
-          slot: 2,
-        },
-        { name: 'query', x: [e.textS[q][0]], y: [e.textS[q][1]], emphasis: true },
-      ] as const,
-    [e, q],
-  )
-  const textArrow: Segment[] = useMemo(() => [{ from: e.textS[q], to: e.textT[path.retrieved] }], [e, q, path])
-
-  const imageSeries = useMemo(
-    () =>
-      [
-        { name: 'source images', x: e.imageS.map((p) => p[0]), y: e.imageS.map((p) => p[1]), slot: 0 },
-        { name: 'target images', x: e.imageT.map((p) => p[0]), y: e.imageT.map((p) => p[1]), slot: 1 },
-        { name: "query's image", x: [e.imageS[q][0]], y: [e.imageS[q][1]], emphasis: true },
-      ] as const,
-    [e, q],
-  )
-  const topKSegments: Segment[] = useMemo(() => path.topK.map((i) => ({ from: path.from, to: e.imageS[i] })), [path, e])
-  const imageArrow: Segment[] = useMemo(() => [{ from: path.from, to: e.imageS[q] }], [path, e, q])
-
-  const sweepSeries = useMemo(
-    () =>
-      [
-        {
-          name: 'random embedding: K / N',
-          x: [0, 1],
-          y: [state.k / state.n, state.k / state.n],
-          muted: true,
-          dashed: true,
-        },
-        {
-          name: 'swept models',
-          x: sweep.points.map((p) => p.xlr),
-          y: sweep.points.map((p) => p.bkr),
-          group: sweep.points.map((p) => p.g),
-          groupNames: SWEEP_NOISE.map((s) => `noise ${s}`),
-        },
-        { name: 'current setting', x: [current.xlr], y: [current.bkr], emphasis: true },
-      ] as const,
-    [sweep, current, state.k, state.n],
+  const buildText = useCallback(
+    (fig: Figure) => {
+      const to = e.textT[path.retrieved]
+      return cartesian(
+        [
+          points([
+            {
+              name: 'source texts (language A)',
+              x: e.textS.map((p) => p[0]),
+              y: e.textS.map((p) => p[1]),
+              colour: tk.tab0,
+            },
+            {
+              name: 'target texts (language B)',
+              x: e.textT.map((p) => p[0]),
+              y: e.textT.map((p) => p[1]),
+              colour: tk.tab1,
+            },
+            {
+              name: 'true translation of the query (unused)',
+              x: [e.translation[q][0]],
+              y: [e.translation[q][1]],
+              colour: tk.tab2,
+            },
+            { name: 'query', x: [e.textS[q][0]], y: [e.textS[q][1]], colour: tk.fg, symbol: 'diamond', size: 16 },
+          ]),
+          vectorField([{ from: e.textS[q], to, magnitude: 1 }], { colour: tk.fg, head: 8, width: 1.5 }),
+        ],
+        { figure: fig, aspect: 'equal', x: { limits: RANGE }, y: { limits: RANGE } },
+      )
+    },
+    [e, q, path, tk],
   )
 
-  const xAxis = useAxis({ range: RANGE })
-  const yAxis = useAxis({ range: RANGE, equal: xAxis })
-  const xAxis2 = useAxis({ range: RANGE })
-  const yAxis2 = useAxis({ range: RANGE, equal: xAxis2 })
-  const xAxis3 = useAxis({ label: 'ground truth Recall@K (true translations)', range: UNIT })
-  const yAxis3 = useAxis({ label: 'Backretrieval@K', range: Y_FIT })
+  const buildImage = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              x: path.topK.flatMap((i) => [path.from[0], e.imageS[i][0], NaN]),
+              y: path.topK.flatMap((i) => [path.from[1], e.imageS[i][1], NaN]),
+              colour: tk.muted,
+              width: 1,
+              opacity: 0.7,
+            },
+          ]),
+          points([
+            { name: 'source images', x: e.imageS.map((p) => p[0]), y: e.imageS.map((p) => p[1]), colour: tk.tab0 },
+            { name: 'target images', x: e.imageT.map((p) => p[0]), y: e.imageT.map((p) => p[1]), colour: tk.tab1 },
+            {
+              name: "query's image",
+              x: [e.imageS[q][0]],
+              y: [e.imageS[q][1]],
+              colour: tk.fg,
+              symbol: 'diamond',
+              size: 16,
+            },
+          ]),
+          vectorField([{ from: path.from, to: e.imageS[q], magnitude: 1 }], { colour: tk.fg, head: 8, width: 1.5 }),
+        ],
+        { figure: fig, aspect: 'equal', x: { limits: RANGE }, y: { limits: RANGE } },
+      ),
+    [e, q, path, tk],
+  )
+
+  const buildSweep = useCallback(
+    (fig: Figure) => {
+      const chance = state.k / state.n
+      const top = niceRange([0, Math.max(chance, current.bkr, ...sweep.points.map((p) => p.bkr)) * 1.04])[1]
+      return cartesian(
+        [
+          lines([
+            {
+              name: 'random embedding: K / N',
+              x: [0, 1],
+              y: [chance, chance],
+              colour: tk.muted,
+              width: 1,
+              opacity: 0.7,
+              dash: 'dashed',
+            },
+          ]),
+          points([
+            ...SWEEP_NOISE.map((noise, g) => {
+              const group = sweep.points.filter((p) => p.g === g)
+              return {
+                name: `noise ${noise}`,
+                x: group.map((p) => p.xlr),
+                y: group.map((p) => p.bkr),
+                colour: tk.tab0,
+                symbol: SYMBOLS[g],
+              }
+            }),
+            { name: 'current setting', x: [current.xlr], y: [current.bkr], colour: tk.fg, symbol: 'diamond', size: 16 },
+          ]),
+        ],
+        {
+          figure: fig,
+          x: { label: 'ground truth Recall@K (true translations)', limits: UNIT },
+          y: { label: 'Backretrieval@K', limits: [0, top] },
+        },
+      )
+    },
+    [sweep, current, state.k, state.n, tk],
+  )
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Backretrieval in a toy world of captioned images"
-      state={state}
       caption="Each item has a latent meaning in the plane. Source texts (language A) sit at their meanings. Target texts (language B) describe different items, and the embedding model under test rotates and perturbs them. Images are the meanings plus image-feature noise; similarity is negative squared distance. Drag the query (or press anywhere in the left panel) to pick the nearest source text. Left: the arrow goes from the query to its nearest target text. Right: from that text's image, thin lines reach the K most similar source images, and the arrow reaches the query's own image; the query scores a hit when its image is among those K. Bottom: each point is one model from a grid of rotations and noise levels, with the current setting in ink. Backretrieval never sees the true translation, yet it ranks the models almost as the ground truth does."
-
-      readouts={
+      controls={
         <>
-          <Readout label="ground truth Recall@K" value={formatNumber(current.xlr)} />
-          <Readout label="Backretrieval@K" value={formatNumber(current.bkr)} />
-          <Readout label="random K / N" value={formatNumber(state.k / state.n)} />
-          <Readout label="query image rank" value={path.rank} />
-          <Readout label="Pearson over models" value={formatNumber(sweep.pearson)} />
-          <Readout label="Spearman over models" value={formatNumber(sweep.spearman)} />
+          <NumberField
+            label="rotation between languages (°)"
+            value={state.angle}
+            onChange={(v) => set({ angle: v })}
+            min={0}
+            max={90}
+            step={1}
+          />
+          <NumberField
+            label="cross-lingual noise"
+            value={state.textNoise}
+            onChange={(v) => set({ textNoise: v })}
+            min={0}
+            max={1}
+            step={0.05}
+          />
+          <NumberField
+            label="image-feature noise"
+            value={state.imageNoise}
+            onChange={(v) => set({ imageNoise: v })}
+            min={0}
+            max={1.2}
+            step={0.05}
+          />
+          <NumberField
+            label="items per language N"
+            value={state.n}
+            onChange={(v) => set({ n: v })}
+            min={20}
+            max={200}
+            step={10}
+            integer
+          />
+          <NumberField
+            label="cut-off K"
+            value={state.k}
+            onChange={(v) => set({ k: v })}
+            min={1}
+            max={20}
+            step={1}
+            integer
+          />
+          <NumberField
+            label="seed"
+            value={state.seed}
+            onChange={(v) => set({ seed: v })}
+            min={1}
+            max={30}
+            step={1}
+            integer
+          />
         </>
       }
+      readouts={[
+        { label: 'ground truth Recall@K', value: formatNumber(current.xlr) },
+        { label: 'Backretrieval@K', value: formatNumber(current.bkr) },
+        { label: 'random K / N', value: formatNumber(state.k / state.n) },
+        { label: 'query image rank', value: path.rank },
+        { label: 'Pearson over models', value: formatNumber(sweep.pearson) },
+        { label: 'Spearman over models', value: formatNumber(sweep.spearman) },
+      ]}
     >
       <div className="flex flex-col gap-4">
         <div className="grid gap-4 md:grid-cols-2">
-          <div>
+          <div
+            className="min-w-0"
+            role="group"
+            aria-label="Source and target text embeddings with the query and its retrieved target text"
+          >
             <div className="text-xs text-muted-foreground">Text embeddings f (steps 1–2)</div>
-            <Plot
-              x={xAxis}
-              y={yAxis}
-              ariaLabel={'Source and target text embeddings with the query and its retrieved target text'}
-            >
-              <Points {...textSeries[0]} />
-              <Points {...textSeries[1]} />
-              <Points {...textSeries[2]} />
-              <Points {...textSeries[3]} />
-              <Vectors vectors={textArrow} />
-              <Handle kind="point" at={e.textS[q]} label="query" onDrag={(p) => setQuery(nearest(p, e.textS))} />
-            </Plot>
+            <ResponsiveChart
+              aspect={1}
+              build={buildText}
+              overlay={
+                <DraggablePoints
+                  points={[e.textS[q]]}
+                  labels={['query']}
+                  colour={tk.fg}
+                  place
+                  onChange={(pts) => {
+                    const p = pts[0]
+                    if (p) setQuery(nearest([p[0], p[1]], e.textS))
+                  }}
+                />
+              }
+            />
           </div>
-          <div>
+          <div
+            className="min-w-0"
+            role="group"
+            aria-label="Image features, the K source images nearest the retrieved image, and the query's image"
+          >
             <div className="text-xs text-muted-foreground">Image features g (steps 3–4)</div>
-            <Plot
-              x={xAxis2}
-              y={yAxis2}
-              ariaLabel={"Image features, the K source images nearest the retrieved image, and the query's image"}
-            >
-              <Points {...imageSeries[0]} />
-              <Points {...imageSeries[1]} />
-              <Points {...imageSeries[2]} />
-              <Segments segments={topKSegments} />
-              <Vectors vectors={imageArrow} />
-            </Plot>
+            <ResponsiveChart aspect={1} build={buildImage} />
           </div>
         </div>
-        <Plot
-          x={xAxis3}
-          y={yAxis3}
-          height={300}
-          ariaLabel={'Backretrieval against ground-truth recall for a grid of models'}
-        >
-          <Curve {...sweepSeries[0]} />
-          <Points {...sweepSeries[1]} />
-          <Points {...sweepSeries[2]} />
-        </Plot>
+        <div role="group" aria-label="Backretrieval against ground-truth recall for a grid of models">
+          <ResponsiveChart aspect={720 / 300} narrowAspect={1.2} build={buildSweep} />
+        </div>
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

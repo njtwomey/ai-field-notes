@@ -1,25 +1,25 @@
-import { useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  choice,
-  Figure,
-  formatNumber,
-  Handle,
-  int,
-  Plot,
-  Readout,
-  seriesLayers,
-  slider,
-  type SeriesSpec,
-  useAxis,
-  useFigureState,
-  when,
-} from 'aifn-render'
+  alongAxis,
+  chain,
+  Choice,
+  DraggablePoints,
+  FigureFrame,
+  inBox,
+  NumberField,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
 import { joinPaths } from '../_shared/sde'
-import { linspace, toFlat } from 'aifn-compute/foundation/tensor'
-import { normalCdf } from 'aifn-compute/numerics/special'
-import { normal, stream } from 'aifn-compute/foundation/random'
+import { Generator } from 'omai-engine/random'
+import { ndtr } from 'omai-engine/numerics/special'
+import { item, linspace, toFlat } from 'omai-engine/tensor'
 
-/** Brownian paths simulated once; the paths slider draws the first few. */
+/** Brownian paths simulated once; the paths field draws the first few. */
 const MAX_PATHS = 50
 const STEPS = 250
 const T = 5
@@ -27,6 +27,14 @@ const TIMES = toFlat(linspace(0, T, STEPS + 1))
 const Z90 = 1.6449 // 95th percentile of N(0, 1)
 
 type Model = 'drift' | 'gbm'
+const MODELS: { value: Model; label: string }[] = [
+  { value: 'drift', label: 'dX = μ dt + σ dW' },
+  { value: 'gbm', label: 'dX = μX dt + σX dW' },
+]
+/** The start x₀ of each model: its range and step. */
+const START = { drift: { min: -3, max: 3, step: 0.1 }, gbm: { min: 0.2, max: 3, step: 0.05 } } as const
+const Y_RANGE: Record<Model, [number, number]> = { drift: [-6, 8], gbm: [0, 6] }
+const snap = (v: number, step: number) => Number((Math.round(v / step) * step).toFixed(2))
 
 /**
  * Exact solutions of two SDEs driven by the same Brownian paths. Brownian motion with drift, X = x₀ + μt + σW, has a
@@ -34,53 +42,46 @@ type Model = 'drift' | 'gbm'
  * that separate as noise grows.
  */
 export function DriftAndNoise() {
-  const state = useFigureState({
-    model: choice<Model>(
-      [
-        { value: 'drift', label: 'dX = μ dt + σ dW' },
-        { value: 'gbm', label: 'dX = μX dt + σX dW' },
-      ],
-      'drift',
-      { label: 'SDE' },
-    ),
-    count: int(25, { min: 1, max: MAX_PATHS, step: 1, label: 'paths', suggestions: [1, 5, 25, 50] }),
-    mu: slider(-1, 1, 0.3, { step: 0.05, label: 'drift μ', when: when('model', 'drift') }),
-    sigma: slider(0, 1.5, 0.8, { step: 0.05, label: 'noise σ', when: when('model', 'drift') }),
-    x0: slider(-3, 3, 0, { step: 0.1, label: 'start x₀', when: when('model', 'drift') }),
-    gmu: slider(-0.3, 0.4, 0.1, { step: 0.01, label: 'drift μ', when: when('model', 'gbm') }),
-    gsigma: slider(0, 0.8, 0.5, { step: 0.01, label: 'noise σ', when: when('model', 'gbm') }),
-    gx0: slider(0.2, 3, 1, { step: 0.05, label: 'start x₀', when: when('model', 'gbm') }),
+  const tk = useTokens()
+  const { values: state, set } = useParams({
+    model: 'drift' as Model,
+    count: 25,
+    mu: 0.3,
+    sigma: 0.8,
+    x0: 0,
+    gmu: 0.1,
+    gsigma: 0.5,
+    gx0: 1,
   })
   const x0 = state.model === 'drift' ? state.x0 : state.gx0
   const mu = state.model === 'drift' ? state.mu : state.gmu
   const sigma = state.model === 'drift' ? state.sigma : state.gsigma
 
   const w = useMemo(() => {
-    const rs = stream(5)
+    const rs = new Generator(5)
     const sd = Math.sqrt(T / STEPS)
     return Array.from({ length: MAX_PATHS }, () => {
       const out = [0]
-      for (let k = 1; k <= STEPS; k++) out.push(out[k - 1] + sd * normal(rs))
+      for (let k = 1; k <= STEPS; k++) out.push(out[k - 1] + sd * item(rs.normal([])))
       return out
     })
   }, [])
 
-  const series = useMemo<SeriesSpec[]>(() => {
+  const curves = useMemo(() => {
     const drawn = w.slice(0, state.count)
-    const thin = state.count > 1
+    const thin = state.count > 1 ? { width: 1, opacity: 0.45 } : {}
     if (state.model === 'drift') {
       const paths = joinPaths(drawn.map((wp) => ({ x: TIMES, y: wp.map((wk, k) => x0 + mu * TIMES[k] + sigma * wk) })))
       return [
-        { name: 'paths', type: 'line', ...paths, slot: 3, thin },
-        { name: 'mean x₀ + μt', type: 'line', x: TIMES, y: TIMES.map((t) => x0 + mu * t), slot: 0 },
+        { name: 'paths', ...paths, colour: tk.tab3, ...thin },
+        { name: 'mean x₀ + μt', x: TIMES, y: TIMES.map((t) => x0 + mu * t), colour: tk.tab0 },
         {
           name: '5% and 95% quantiles',
-          type: 'line',
           ...joinPaths(
             [-1, 1].map((s) => ({ x: TIMES, y: TIMES.map((t) => x0 + mu * t + s * Z90 * sigma * Math.sqrt(t)) })),
           ),
-          slot: 1,
-          dashed: true,
+          colour: tk.tab1,
+          dash: 'dashed' as const,
         },
       ]
     }
@@ -89,68 +90,150 @@ export function DriftAndNoise() {
       drawn.map((wp) => ({ x: TIMES, y: wp.map((wk, k) => x0 * Math.exp(drift * TIMES[k] + sigma * wk)) })),
     )
     return [
-      { name: 'paths', type: 'line', ...paths, slot: 3, thin },
-      { name: 'mean x₀e^{μt}', type: 'line', x: TIMES, y: TIMES.map((t) => x0 * Math.exp(mu * t)), slot: 0 },
+      { name: 'paths', ...paths, colour: tk.tab3, ...thin },
+      { name: 'mean x₀e^{μt}', x: TIMES, y: TIMES.map((t) => x0 * Math.exp(mu * t)), colour: tk.tab0 },
       {
         name: 'median x₀e^{(μ − σ²/2)t}',
-        type: 'line',
         x: TIMES,
         y: TIMES.map((t) => x0 * Math.exp(drift * t)),
-        slot: 2,
+        colour: tk.tab2,
       },
       {
         name: '5% and 95% quantiles',
-        type: 'line',
         ...joinPaths(
           [-1, 1].map((s) => ({
             x: TIMES,
             y: TIMES.map((t) => x0 * Math.exp(drift * t + s * Z90 * sigma * Math.sqrt(t))),
           })),
         ),
-        slot: 1,
-        dashed: true,
+        colour: tk.tab1,
+        dash: 'dashed' as const,
       },
     ]
-  }, [state.model, w, x0, mu, sigma, state.count])
+  }, [state.model, w, x0, mu, sigma, state.count, tk])
 
   const lossProb = useMemo(() => {
     // P(X_T < x₀) for GBM: Φ(−(μ − σ²/2)√T / σ).
     if (state.model !== 'gbm' || sigma === 0) return null
     const z = (-(mu - (sigma * sigma) / 2) * Math.sqrt(T)) / sigma
-    return normalCdf(z)
+    return item(ndtr(z))
   }, [state.model, mu, sigma])
 
-  const xAxis = useAxis({ label: 't', range: [0, T] })
-  const yAxis = useAxis({ label: 'X_t', range: state.model === 'drift' ? [-6, 8] : [0, 6] })
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian([lines(curves), points([{ x: [0], y: [x0], symbol: 'none', labels: ['x₀'], labelOffset: [8, -10] }])], {
+        figure: fig,
+        x: { label: 't', limits: [0, T] },
+        y: { label: 'X_t', limits: Y_RANGE[state.model] },
+      }),
+    [curves, x0, state.model],
+  )
+
+  const range = START[state.model]
+  const handle = (
+    <DraggablePoints
+      points={[[0, x0]]}
+      labels={['x₀']}
+      constrain={chain(alongAxis('y', 0), inBox([0, 0], [range.min, range.max]))}
+      onChange={(pts) => {
+        const p = pts[0]
+        if (!p) return
+        const v = snap(p[1], range.step)
+        set(state.model === 'drift' ? { x0: v } : { gx0: v })
+      }}
+    />
+  )
+
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Drift plus noise"
-      state={state}
-      caption="Paths of each SDE, drawn as light lines and driven by the same Brownian paths; the paths slider sets how many (25 by default). Brownian motion with drift moves its mean in a straight line and its 90% band widens like √t. Geometric Brownian motion multiplies the noise by the current value: its mean grows like e^{μt}, but its median grows only like e^{(μ − σ²/2)t}, and with σ²/2 > μ most paths decay while the mean still grows. Drag the start point at t = 0."
+      caption="Paths of each SDE, drawn as light lines and driven by the same Brownian paths; the paths field sets how many (25 by default). Brownian motion with drift moves its mean in a straight line and its 90% band widens like √t. Geometric Brownian motion multiplies the noise by the current value: its mean grows like e^{μt}, but its median grows only like e^{(μ − σ²/2)t}, and with σ²/2 > μ most paths decay while the mean still grows. Drag the start point at t = 0."
+      controls={
+        <>
+          <Choice label="SDE" value={state.model} options={MODELS} onChange={(v) => set({ model: v })} />
+          <NumberField
+            label="paths"
+            value={state.count}
+            onChange={(v) => set({ count: v })}
+            min={1}
+            max={MAX_PATHS}
+            step={1}
+            integer
+            ladder={[1, 5, 25, 50]}
+          />
+          {state.model === 'drift' ? (
+            <>
+              <NumberField
+                label="drift μ"
+                value={state.mu}
+                onChange={(v) => set({ mu: v })}
+                min={-1}
+                max={1}
+                step={0.05}
+              />
+              <NumberField
+                label="noise σ"
+                value={state.sigma}
+                onChange={(v) => set({ sigma: v })}
+                min={0}
+                max={1.5}
+                step={0.05}
+              />
+              <NumberField
+                label="start x₀"
+                value={state.x0}
+                onChange={(v) => set({ x0: v })}
+                min={-3}
+                max={3}
+                step={0.1}
+              />
+            </>
+          ) : (
+            <>
+              <NumberField
+                label="drift μ"
+                value={state.gmu}
+                onChange={(v) => set({ gmu: v })}
+                min={-0.3}
+                max={0.4}
+                step={0.01}
+              />
+              <NumberField
+                label="noise σ"
+                value={state.gsigma}
+                onChange={(v) => set({ gsigma: v })}
+                min={0}
+                max={0.8}
+                step={0.01}
+              />
+              <NumberField
+                label="start x₀"
+                value={state.gx0}
+                onChange={(v) => set({ gx0: v })}
+                min={0.2}
+                max={3}
+                step={0.05}
+              />
+            </>
+          )}
+        </>
+      }
       readouts={
-        state.model === 'drift' ? (
-          <>
-            <Readout label="mean at t = 5" value={formatNumber(x0 + mu * T)} />
-            <Readout label="sd at t = 5" value={formatNumber(sigma * Math.sqrt(T))} />
-          </>
-        ) : (
-          <>
-            <Readout label="mean at t = 5" value={formatNumber(x0 * Math.exp(mu * T))} />
-            <Readout label="median at t = 5" value={formatNumber(x0 * Math.exp((mu - (sigma * sigma) / 2) * T))} />
-            <Readout label="P(X₅ < x₀)" value={lossProb === null ? '–' : formatNumber(lossProb)} />
-          </>
-        )
+        state.model === 'drift'
+          ? [
+              { label: 'mean at t = 5', value: formatNumber(x0 + mu * T) },
+              { label: 'sd at t = 5', value: formatNumber(sigma * Math.sqrt(T)) },
+            ]
+          : [
+              { label: 'mean at t = 5', value: formatNumber(x0 * Math.exp(mu * T)) },
+              { label: 'median at t = 5', value: formatNumber(x0 * Math.exp((mu - (sigma * sigma) / 2) * T)) },
+              { label: 'P(X₅ < x₀)', value: lossProb === null ? '–' : formatNumber(lossProb) },
+            ]
       }
     >
-      <Plot x={xAxis} y={yAxis} height={320}>
-        {seriesLayers(series)}
-        <Handle
-          kind="point"
-          at={[0, x0]}
-          label="x₀"
-          onDrag={([, y]) => state.set(state.model === 'drift' ? 'x0' : 'gx0', y)}
-        />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={720 / 320} narrowAspect={1.4} build={build} overlay={handle} />
+    </FigureFrame>
   )
 }

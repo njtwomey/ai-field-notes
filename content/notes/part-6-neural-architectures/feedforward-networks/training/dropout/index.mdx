@@ -3,13 +3,15 @@ title: Dropout
 kind: technique
 summary: 'Dropout zeroes each unit''s output with probability $p$ in training and scales the rest by $1/(1 - p)$, keeping each activation''s expected value. At test time the network is unchanged. Each step trains one of $2^n$ weight-sharing subnetworks; the test network approximates their average.'
 tags: [deep-learning, training, regularisation, worked-example]
-aliases: [inverted dropout, dropout rate, drop probability, weight scaling inference rule, Monte Carlo dropout, MC dropout]
+aliases: [inverted dropout, dropout rate, drop probability, weight scaling inference rule, Monte Carlo dropout, MC dropout, DropConnect, DropBlock, spatial dropout, stochastic depth, drop path]
 requires: [multilayer-perceptron, bernoulli-distribution]
-related: [ridge-regression, data-augmentation, early-stopping, batch-normalisation, regularisation]
-references: [srivastava2014, hinton2012, gal2016, goodfellow2016]
+related: [ridge-regression, data-augmentation, early-stopping, batch-normalisation, regularisation, residual-connections, bias-terms-and-dropout-in-modern-transformers, uncertainty-quantification]
+references: [srivastava2014, hinton2012, wan2013dropconnect, tompson2015spatialdropout, ghiasi2018dropblock, gal2016rnn, huang2016stochastic, gal2016, lakshminarayanan2017, ovadia2019, bishop1995, vaswani2017, goodfellow2016]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-11
 ---
+
+import { DropoutFit } from './DropoutFit'
 
 <Definition>
 During training, **dropout** replaces a layer's activations $\hvec \in \reals^n$ by
@@ -49,7 +51,8 @@ $\var(\tilde h_k) = h_k^2\,\var(m_k)/(1 - p)^2 = h_k^2\,p/(1 - p)$: equal to $h_
 
 A layer of $n$ units has $2^n$ possible masks. Each mask defines a thinned subnetwork, and all subnetworks share the
 same weights. Each training step trains one randomly sampled subnetwork on one example. Dropout is therefore bagging
-over an exponential number of models with complete weight sharing <Cite id="srivastava2014" />.
+over an exponential number of models with complete weight sharing
+<Cite id="srivastava2014" />.
 
 The ensemble's prediction would average all $2^n$ subnetworks. Running the full network with unscaled weights, the
 **weight scaling inference rule**, approximates this average in one pass. For some architectures it is exact.
@@ -65,9 +68,9 @@ The ensemble's prediction would average all $2^n$ subnetworks. Running the full 
   \frac{1}{2^n}\sum_{\mvec}\log\sum_{c'} e^{z_{\mvec,c'}}.
   $$
 
-  The second term is the same for every class $c$ and disappears in the renormalisation. The first is the average
-  logit, $\Wmat\,\expect[\mvec \odot \hvec] = \Wmat\,(1 - p)\hvec$ for $p = 1/2$, where every mask is equally likely.
-  The renormalised geometric mean is therefore the softmax of the logits of the weight-scaled network
+  The second term is the same for every class $c$ and disappears in the renormalisation. The first is the average logit,
+  $\Wmat\,\expect[\mvec \odot \hvec] = \Wmat\,(1 - p)\hvec$ for $p = 1/2$, where every mask is equally likely. The
+  renormalised geometric mean is therefore the softmax of the logits of the weight-scaled network
   <Cite id="hinton2012" />.
 - **Deeper nonlinear networks.** The rule is an approximation, and the test network is not the exact ensemble average.
   Srivastava et al. compared it with averaging over sampled masks and found the two agreed closely once about 50 masks
@@ -93,16 +96,107 @@ Summed over the training set, the penalty on $w_j$ is weighted by $\sum_i x_{ij}
 moment, and with strength $p/(1 - p)$ <Cite id="srivastava2014" />.
 </Derivation>
 
+The penalty grows with $p/(1 - p)$: 0.11 at $p = 0.1$, 1 at $p = 0.5$ and 4 at $p = 0.8$. Bishop showed the same
+correspondence for additive input noise, which is equivalent to a Tikhonov penalty to first order in the noise variance
+<Cite id="bishop1995" />. Dropout is multiplicative noise, so its penalty scales with each feature's own size.
+
+## Dropout on a small regression
+
+The figure fits twelve noisy points of a sine with a network of two hidden layers of 64 <Gloss name="relu" /> units,
+once without dropout and once with dropout after each hidden layer. Both runs start from the same weights and take the
+same 1500 full-batch <NoteLink to="adam">Adam</NoteLink> steps. The thin lines are the dropout network in training mode,
+each under its own mask.
+
+<DropoutFit />
+
+The noise has variance $0.25^2 = 0.0625$, so a training error below that means the network is fitting noise. At the
+defaults, without dropout the training error is 0.014 and the mean squared distance from the true function is 0.194.
+With $p = 0.3$ the training error rises to 0.021 and the distance falls to 0.099; with $p = 0.5$ they are 0.047 and
+0.080. At $p = 0.7$ the training error is 0.124, twice the noise variance, and the distance rises again to 0.134: the
+network underfits. The best $p$ depends on the data. With seeds 2 and 3, where the network without dropout already fits
+well (distances 0.054 and 0.040), $p = 0.5$ raises the distance to about 0.09.
+
+The thin lines show what each training step sees: a thinned subnetwork that is much rougher than the test network. Their
+mean, the Monte Carlo dropout predictive, is close to the test network. The root mean square gap between the two is
+0.061 for 12 draws and 0.036 for 50, which is mostly the Monte Carlo error of the average.
+
 ## Worked example
 
 A layer outputs $\hvec = (2, 0, 1, 3)$ and uses $p = 0.5$, so survivors are scaled by 2.
 
 - The mask $\mvec = (1, 0, 0, 1)$ gives $\tilde\hvec = (4, 0, 0, 6)$.
 - Averaged over all 16 masks, each entry of $\tilde\hvec$ equals the corresponding entry of $\hvec$.
+- A unit of the next layer with weights $\wvec = (1, -2, 0.5, 1)$ receives $\wvec^\top\tilde\hvec = 4 + 6 = 10$ under
+  this mask, and $\wvec^\top\hvec = 2 + 0.5 + 3 = 5.5$ at test time. Averaged over the 16 masks it receives 5.5 in
+  training too.
+- In the original formulation the same mask gives the unscaled $\mvec \odot \hvec = (2, 0, 0, 3)$ and the input 5 in
+  training. At test time the weights are multiplied by $1 - p = 0.5$, so the unit receives
+  $0.5\,\wvec^\top\hvec = 2.75$, again the average over masks. The two formulations differ by a factor of 2 in the scale
+  of the weights they learn, and give the same predictions. Inverted dropout is the one libraries use, because the test
+  network needs no change.
 - For a linear regression with weights $\wvec = (1, -2, 0.5, 1)$, input $\xvec = (2, 0, 1, 3)$ and target $y = 3$, the
   prediction without dropout is $\wvec^\top\xvec = 5.5$ and the squared error is $6.25$. The penalty is
   $\frac{0.5}{0.5}(1 \cdot 4 + 4 \cdot 0 + 0.25 \cdot 1 + 1 \cdot 9) = 13.25$. The expected squared error under dropout
   is $6.25 + 13.25 = 19.5$. Averaging the squared error over all 16 masks directly gives $19.5$.
+
+## Variants
+
+Dropping single units suits fully connected layers, whose units carry separate features. Other layers carry redundant or
+structured signals, and dropout variants change what is dropped.
+
+- **DropConnect** drops individual weights instead of activations: each weight $W_{jk}$ is kept with probability
+  $1 - p$, so each output unit sees its own random subset of inputs <Cite id="wan2013dropconnect" />. A layer with $n$
+  inputs and $m$ outputs has $2^{nm}$ masks instead of $2^n$. At test time the authors replace the average over masks by
+  a Gaussian approximation of each unit's input, which costs sampling at inference.
+- **Spatial dropout** zeroes whole channels of a convolutional feature map. Neighbouring positions of one channel are
+  strongly correlated, so dropping single positions removes almost no information: the network reads the missing value
+  from the neighbours. Dropping a channel at every position forces the network to work without that feature
+  <Cite id="tompson2015spatialdropout" />.
+- **DropBlock** zeroes contiguous square regions of a feature map, of side `block_size`, at random positions in each
+  channel <Cite id="ghiasi2018dropblock" />. With a block of one pixel it is dropout, and with a block the size of the
+  map it is spatial dropout. Its authors used blocks of 7 on
+  <NoteLink to="classic-convolutional-network-architectures">ResNet-50</NoteLink> and raised the drop rate linearly
+  during training, because a high rate from the start hurt learning.
+- **<NoteLink to="recurrent-networks">Recurrent networks</NoteLink>.** Fresh masks at each time step inject noise that
+  accumulates along the sequence. Gal and Ghahramani reuse one mask for every time step of a sequence, on the inputs,
+  the outputs and the recurrent connections <Cite id="gal2016rnn" />.
+- **Stochastic depth** (drop path) drops whole residual branches. In a block $\hvec + f(\hvec)$ the branch $f$ is
+  skipped with probability $p_l$ during training, so the network trained at each step is shallower
+  <Cite id="huang2016stochastic" />. Huang et al. raised $p_l$ linearly with depth, from 0 at the input to 0.5 at the
+  last block. It needs <NoteLink to="residual-connections">residual connections</NoteLink>, because the identity path
+  carries the signal when the branch is dropped. <Gloss name="vit">Vision transformers</Gloss> and modern convolutional
+  networks are trained with it; see <NoteLink to="modern-convolutional-networks">modern convolutional
+  networks</NoteLink>.
+- **Gaussian dropout** multiplies each activation by noise from $\mathcal{N}(1, p/(1 - p))$ instead of the scaled
+  Bernoulli mask. It has the same mean and variance, and Srivastava et al. found it worked as well or better
+  <Cite id="srivastava2014" />.
+
+## Monte Carlo dropout
+
+Keeping dropout on at test time turns a trained network into a random function. Running $T$ passes with fresh masks
+gives predictions $\hat y_1, \dots, \hat y_T$, whose mean is a prediction and whose spread is a measure of uncertainty.
+Gal and Ghahramani showed that training a network with dropout before every weight layer and with weight decay optimises
+a variational objective for an approximation of a deep <Gloss name="gp">Gaussian process</Gloss>, so the spread
+estimates that model's predictive uncertainty <Cite id="gal2016" />. It costs $T$ forward passes and no change to
+training.
+
+The spread depends on $p$, which was chosen for regularisation, not for calibration. Deep ensembles of independently
+trained networks gave better-calibrated uncertainty than Monte Carlo dropout in comparisons across tasks and under
+<NoteLink to="dataset-shift">dataset shift</NoteLink> <Cite id="lakshminarayanan2017" /> <Cite id="ovadia2019" />. See
+<NoteLink to="uncertainty-quantification">uncertainty quantification</NoteLink> for the alternatives.
+
+## In practice
+
+- **Transformers** apply dropout with $p = 0.1$ to each sublayer output and to the sum of the embeddings and
+  <NoteLink to="positional-encoding">positional encodings</NoteLink> <Cite id="vaswani2017" />. <Gloss name="llm">Large
+  language models</Gloss> trained for about one pass over their data usually use none, because they never see an example
+  often enough to memorise it; see <NoteLink to="bias-terms-and-dropout-in-modern-transformers">bias terms and dropout
+  in modern transformers</NoteLink>. Fine-tuning on a small set reintroduces it.
+- **<NoteLink to="convolutional-networks">Convolutional networks</NoteLink>** with batch normalisation use little
+  dropout in the convolutional layers. Dropout, if any, sits before the final classifier, and stochastic depth
+  regularises the <NoteLink to="residual-network">residual blocks</NoteLink>.
+- **Small tabular and scientific models**, where data are scarce and epochs many, are where dropout at $p = 0.1$ to 0.5
+  helps most. The best $p$ is found on a validation set, like any other regulariser.
 
 ## Cost
 
@@ -116,13 +210,12 @@ three times as many steps to converge <Cite id="srivastava2014" />.
   <Cite id="srivastava2014" />. They also suggested widening a layer by the factor $1/(1 - p)$ when adding dropout, so
   that the expected number of active units stays the same.
 - **Train and test modes differ.** A network left in training mode at test time makes random predictions.
-- **Uncertainty.** Keeping dropout on at test time and averaging $T$ stochastic passes gives a predictive mean and a
-  spread. Gal and Ghahramani interpret this Monte Carlo dropout as approximate
-  <NoteLink to="bayesian-inference">Bayesian inference</NoteLink> in a <Gloss name="gp">Gaussian process</Gloss>
-  <Cite id="gal2016" />.
+- **Uncertainty.** Monte Carlo dropout gives a cheap spread of predictions, interpreted as approximate Bayesian
+  inference, whose size is set by a $p$ chosen for another purpose; see <NoteLink to="bayesian-inference">Bayesian
+  inference</NoteLink>.
 - **Recurrent and convolutional layers.** Dropping independent entries of a feature map removes little information,
-  because neighbouring positions are correlated. Variants drop whole channels, or reuse one mask across time steps in a
-  recurrent network.
+  because neighbouring positions are correlated. The variants above drop channels, blocks, or one mask across time
+  steps.
 - **Other regularisers.** Dropout combines with <NoteLink to="data-augmentation">data augmentation</NoteLink>,
   <NoteLink to="early-stopping">early stopping</NoteLink> and <Gloss name="weight-decay">weight decay</Gloss>. Networks
   with <NoteLink to="batch-normalisation">batch normalisation</NoteLink> often need less of it, because batch noise

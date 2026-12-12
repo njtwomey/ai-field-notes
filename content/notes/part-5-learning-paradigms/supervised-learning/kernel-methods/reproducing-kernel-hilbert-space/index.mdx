@@ -5,10 +5,19 @@ summary: A reproducing kernel Hilbert space is a Hilbert space of functions in w
 tags: [kernels, functional-analysis, linear-algebra, worked-example]
 aliases: [RKHS, reproducing property, Moore–Aronszajn theorem, Mercer's theorem, RKHS norm, native space]
 requires: [kernel-trick, positive-definite-matrices]
-related: [gaussian-process, kernel-ridge-regression, eigendecomposition, fourier-transform]
-references: [aronszajn1950, mercer1909, scholkopf2002, rasmussen2006, hofmann2008]
+related:
+  [
+    gaussian-process,
+    kernel-ridge-regression,
+    eigendecomposition,
+    fourier-transform,
+    kernels-for-structured-data,
+    kernel-approximation,
+    maximum-mean-discrepancy,
+  ]
+references: [aronszajn1950, mercer1909, scholkopf2002, rasmussen2006, hofmann2008, gretton2012, muandet2017]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-11
 ---
 
 import { MinNormInterpolant } from './MinNormInterpolant'
@@ -74,6 +83,10 @@ the Gram matrix:
 $$
 \norm{\textstyle\sum_i a_i k_{\xvec_i}}_{\Hcal}^2 = \avec^\top\Kmat\avec.
 $$
+
+The construction uses only the values of $k$, never any structure of $\Xcal$. A positive semi-definite kernel on
+strings, trees or graphs therefore defines an RKHS of functions on those objects, which is how kernel methods learn on
+them (<NoteLink to="kernels-for-structured-data">kernels for structured data</NoteLink>).
 
 ## Examples
 
@@ -141,13 +154,34 @@ $$
 k(\xvec, \xvec') = \sum_{i} \lambda_i\, e_i(\xvec)\, e_i(\xvec'),
 $$
 
-with absolute and uniform convergence <Cite id="mercer1909" />. The RKHS is then the set of $f = \sum_i c_i e_i$ with
-$\sum_i c_i^2/\lambda_i < \infty$ (over $i$ with $\lambda_i > 0$), with $\norm{f}_{\Hcal}^2 = \sum_i c_i^2/\lambda_i$.
-The reproducing property checks directly: $k_{\xvec}$ has coefficients $\lambda_i e_i(\xvec)$, so
-$\inner{f}{k_{\xvec}}_{\Hcal} = \sum_i c_i\lambda_i e_i(\xvec)/\lambda_i = f(\xvec)$. The feature map
-$\xvec \mapsto (\sqrt{\lambda_i}\, e_i(\xvec))_i$ realises the kernel as an inner product in $\ell^2$. A coefficient
-$c_i$ along $e_i$ contributes $c_i^2/\lambda_i$ to the squared norm, so components along eigenfunctions with small
-eigenvalues have large norm, which is how the RKHS norm encodes smoothness.
+with absolute and uniform convergence <Cite id="mercer1909" />. The RKHS
+is then the set of $f = \sum_i c_i e_i$ with $\sum_i c_i^2/\lambda_i < \infty$ (over $i$ with $\lambda_i > 0$), with
+$\norm{f}_{\Hcal}^2 = \sum_i c_i^2/\lambda_i$. The reproducing property checks directly: $k_{\xvec}$ has coefficients
+$\lambda_i e_i(\xvec)$, so $\inner{f}{k_{\xvec}}_{\Hcal} = \sum_i c_i\lambda_i e_i(\xvec)/\lambda_i = f(\xvec)$. The
+feature map $\xvec \mapsto (\sqrt{\lambda_i}\, e_i(\xvec))_i$ realises the kernel as an inner product in $\ell^2$. A
+coefficient $c_i$ along $e_i$ contributes $c_i^2/\lambda_i$ to the squared norm, so components along eigenfunctions with
+small eigenvalues have large norm, which is how the RKHS norm encodes smoothness.
+
+Truncating the expansion after $m$ terms gives an $m$-dimensional feature map and a rank-$m$ approximation of every
+Gram matrix. The Nyström method estimates the leading eigenfunctions from the Gram matrix of $m$ landmark points, and
+<NoteLink to="random-fourier-features">random Fourier features</NoteLink> sample $m$ frequencies of a stationary
+kernel instead (<NoteLink to="kernel-approximation">kernel approximation</NoteLink>).
+
+## Distributions in the RKHS
+
+The RKHS also represents probability distributions. For a distribution $P$ on $\Xcal$ with
+$\expect_{\xvec \sim P}\sqrt{k(\xvec, \xvec)} < \infty$, the mean embedding $\mu_P = \expect_{\xvec \sim P}[k_{\xvec}]$
+is an element of $\Hcal$. The reproducing property passes through the expectation:
+$\inner{f}{\mu_P}_{\Hcal} = \expect_{\xvec \sim P}[f(\xvec)]$ for every $f \in \Hcal$. The distance between two
+embeddings is the <NoteLink to="maximum-mean-discrepancy">maximum mean discrepancy</NoteLink>,
+
+$$
+\mathrm{MMD}(P, Q) = \norm{\mu_P - \mu_Q}_{\Hcal} = \sup_{\norm{f}_{\Hcal} \le 1}\paren{\expect_P[f] - \expect_Q[f]},
+$$
+
+the largest difference in expectation over the unit ball of $\Hcal$ <Cite id="gretton2012" />. For a characteristic
+kernel, such as the Gaussian kernel on $\reals^D$, the embedding is injective and the discrepancy is zero only when
+$P = Q$ <Cite id="muandet2017" />.
 
 ## Assumptions
 

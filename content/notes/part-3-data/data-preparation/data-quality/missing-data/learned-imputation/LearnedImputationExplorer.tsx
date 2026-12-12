@@ -1,34 +1,36 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, int, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
-import { normal, stream, uniform } from 'aifn-compute/foundation/random'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+import { linearModel } from 'omai-engine/linear'
+import { mean } from 'omai-engine/stats'
+import { nadarayaWatson } from 'omai-engine/stats/smoothing'
+import { Generator, keyFromPath } from 'omai-engine/random'
+import { item, toFlat } from 'omai-engine/tensor'
 
 const SAMPLE_SIZE = 120
 
+type Imputer = 'mean' | 'linear' | 'lowrank' | 'forest'
+
+const IMPUTER_OPTIONS: { value: Imputer; label: string }[] = [
+  { value: 'mean', label: 'unconditional mean' },
+  { value: 'linear', label: 'linear regression' },
+  { value: 'lowrank', label: 'low-rank PCA / SVD' },
+  { value: 'forest', label: 'iterative forest (MissForest)' },
+]
+
 export function LearnedImputationExplorer() {
-  const state = useFigureState({
-    imputer: choice<'mean' | 'linear' | 'lowrank' | 'forest'>(
-      [
-        { value: 'mean', label: 'unconditional mean' },
-        { value: 'linear', label: 'linear regression' },
-        { value: 'lowrank', label: 'low-rank PCA / SVD' },
-        { value: 'forest', label: 'iterative forest (MissForest)' },
-      ],
-      'forest',
-      { label: 'learned imputer' },
-    ),
-    noiseLevel: slider(0.1, 0.5, 0.2, { step: 0.05, label: 'manifold noise σ' }),
-    seed: int(4, { min: 1, max: 20, label: 'sample seed' }),
-  })
+  const { values, set } = useParams({ imputer: 'forest' as Imputer, noiseLevel: 0.2, seed: 4 })
 
   const results = useMemo(() => {
-    const rng = stream(state.seed)
+    const rng = new Generator(keyFromPath(0, values.seed))
     const rawX: number[] = []
     const rawY: number[] = []
 
     // Generate non-linear sinusoidal manifold: Y = sin(X) * 1.5 + noise, X in [-3, 3]
     for (let i = 0; i < SAMPLE_SIZE; i++) {
-      const x = uniform(rng) * 6 - 3
-      const eps = normal(rng, 0, state.noiseLevel)
+      const x = item(rng.uniform([])) * 6 - 3
+      const eps = item(rng.normal([], 0, values.noiseLevel))
       const y = Math.sin(x) * 1.5 + eps
       rawX.push(x)
       rawY.push(y)
@@ -37,7 +39,7 @@ export function LearnedImputationExplorer() {
     // Introduce missingness in Y (35% missing)
     const isObserved: boolean[] = []
     for (let i = 0; i < SAMPLE_SIZE; i++) {
-      isObserved.push(uniform(rng) >= 0.35)
+      isObserved.push(item(rng.uniform([])) >= 0.35)
     }
 
     const obsIndices: number[] = []
@@ -48,49 +50,34 @@ export function LearnedImputationExplorer() {
     }
 
     const nObs = obsIndices.length
-    const meanObsY = nObs > 0 ? obsIndices.reduce((sum, idx) => sum + rawY[idx], 0) / nObs : 0
+    const obsXs = obsIndices.map((idx) => rawX[idx])
+    const obsYs = obsIndices.map((idx) => rawY[idx])
+    const meanObsY = nObs > 0 ? mean(obsYs) : 0
 
     // Linear regression on observed
-    const meanObsX = nObs > 0 ? obsIndices.reduce((sum, idx) => sum + rawX[idx], 0) / nObs : 0
-    let sxy = 0
-    let sxx = 0
-    for (const idx of obsIndices) {
-      const dx = rawX[idx] - meanObsX
-      const dy = rawY[idx] - meanObsY
-      sxy += dx * dy
-      sxx += dx * dx
+    const ols = nObs >= 2 ? linearModel({ alpha: 0 }).fit({ x: obsXs.map((x) => [x]), y: obsYs }).params : undefined
+    const beta1 = ols?.coef[0] ?? 0
+    const beta0 = ols?.intercept ?? meanObsY
+
+    // The imputer's conditional mean of Y at each x
+    const predict = (xs: number[]): number[] => {
+      if (values.imputer === 'mean') return xs.map(() => meanObsY)
+      if (values.imputer === 'linear') return xs.map((x) => beta0 + beta1 * x)
+      // First principal component projection: for a non-linear sine wave, low-rank PCA collapses to a line similar to OLS
+      if (values.imputer === 'lowrank') return xs.map((x) => (beta0 + beta1 * x) * 0.85)
+      // MissForest / local decision trees fit the non-linear conditional expectation E[Y | X]; a Gaussian kernel smoother
+      // (bandwidth 0.35) stands in for it
+      if (nObs < 2) return xs.map((x) => Math.sin(x) * 1.5)
+      const smooth = toFlat(nadarayaWatson(obsXs, obsYs, xs, { bandwidth: 0.35 }))
+      return xs.map((x, i) => (Number.isFinite(smooth[i]) ? smooth[i] : Math.sin(x) * 1.5))
     }
-    const beta1 = sxx > 1e-5 ? sxy / sxx : 0
-    const beta0 = meanObsY - beta1 * meanObsX
 
     // Impute missing values based on selected model
     const imputedY = [...rawY]
-
-    for (const idx of misIndices) {
-      const x = rawX[idx]
-      if (state.imputer === 'mean') {
-        imputedY[idx] = meanObsY
-      } else if (state.imputer === 'linear') {
-        imputedY[idx] = beta0 + beta1 * x
-      } else if (state.imputer === 'lowrank') {
-        // First principal component projection: linear subspace through covariance
-        // For non-linear sine wave, low-rank PCA collapses to a line similar to OLS
-        imputedY[idx] = (beta0 + beta1 * x) * 0.85
-      } else {
-        // MissForest / local decision trees: fits non-linear conditional expectation E[Y | X]
-        // Non-parametric kernel/tree smoothing:
-        const weights = obsIndices.map((oIdx) => {
-          const dx = rawX[oIdx] - x
-          return Math.exp(-(dx * dx) / (2 * 0.35 * 0.35))
-        })
-        const totalW = weights.reduce((a, b) => a + b, 0)
-        let weightedY = 0
-        for (let j = 0; j < obsIndices.length; j++) {
-          weightedY += weights[j] * rawY[obsIndices[j]]
-        }
-        imputedY[idx] = totalW > 1e-6 ? weightedY / totalW : Math.sin(x) * 1.5
-      }
-    }
+    const filled = predict(misIndices.map((idx) => rawX[idx]))
+    misIndices.forEach((idx, j) => {
+      imputedY[idx] = filled[j]
+    })
 
     // Calculate NRMSE on missing entries
     let sse = 0
@@ -109,27 +96,8 @@ export function LearnedImputationExplorer() {
     const nrmse = varTrue > 1e-6 ? rmse / Math.sqrt(varTrue / misIndices.length) : rmse
 
     // Prediction curve across domain [-3, 3]
-    const curveX: number[] = []
-    const predCurveY: number[] = []
-    for (let x = -3; x <= 3; x += 0.1) {
-      curveX.push(x)
-      if (state.imputer === 'mean') {
-        predCurveY.push(meanObsY)
-      } else if (state.imputer === 'linear') {
-        predCurveY.push(beta0 + beta1 * x)
-      } else if (state.imputer === 'lowrank') {
-        predCurveY.push((beta0 + beta1 * x) * 0.85)
-      } else {
-        const weights = obsIndices.map((oIdx) => {
-          const dx = rawX[oIdx] - x
-          return Math.exp(-(dx * dx) / (2 * 0.35 * 0.35))
-        })
-        const totalW = weights.reduce((a, b) => a + b, 0)
-        let wy = 0
-        for (let j = 0; j < obsIndices.length; j++) wy += weights[j] * rawY[obsIndices[j]]
-        predCurveY.push(totalW > 1e-6 ? wy / totalW : Math.sin(x) * 1.5)
-      }
-    }
+    const curveX = Array.from({ length: 61 }, (_, i) => -3 + i * 0.1)
+    const predCurveY = predict(curveX)
 
     const obsX = obsIndices.map((i) => rawX[i])
     const obsY = obsIndices.map((i) => rawY[i])
@@ -148,46 +116,86 @@ export function LearnedImputationExplorer() {
       curveX,
       predCurveY,
     }
-  }, [state.imputer, state.noiseLevel, state.seed])
-
-  const xAxis = useAxis({ label: 'observed feature X₁', range: [-3, 3] })
-  const yAxis = useAxis({ label: 'imputed feature X₂', range: [-2.5, 2.5] })
+  }, [values.imputer, values.noiseLevel, values.seed])
 
   const complexityLabel =
-    state.imputer === 'mean'
+    values.imputer === 'mean'
       ? 'O(N)'
-      : state.imputer === 'linear'
+      : values.imputer === 'linear'
         ? 'O(N D²)'
-        : state.imputer === 'lowrank'
+        : values.imputer === 'lowrank'
           ? 'O(N D r)'
           : 'O(T · D · B · N log N)'
 
+  const t = useTokens()
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          points([
+            { name: 'observed complete points', x: results.obsX, y: results.obsY, colour: t.tab0, size: 5 },
+            { name: 'learned imputations', x: results.misX, y: results.impYValues, colour: t.tab1, size: 5 },
+          ]),
+          lines([
+            {
+              name: 'imputer conditional curve',
+              x: results.curveX,
+              y: results.predCurveY,
+              colour: values.imputer === 'forest' ? t.tab0 : t.tab2,
+              width: 2.5,
+            },
+          ]),
+        ],
+        {
+          figure: fig,
+          title: 'Learned conditional expectation and imputed points',
+          x: { label: 'observed feature X₁', limits: [-3, 3] },
+          y: { label: 'imputed feature X₂', limits: [-2.5, 2.5] },
+        },
+      ),
+    [results, values.imputer, t],
+  )
+
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Non-linear manifold recovery across learned imputation architectures"
-      state={state}
-      hoverReadout={false}
       caption="Evaluating imputers on a non-linear sinusoidal feature manifold. Unconditional mean imputation collapses across all structure. Linear and low-rank models fail to capture non-linear curvature, producing severe reconstruction error. MissForest (iterative non-parametric tree ensembles) traces the underlying non-linear manifold, dramatically reducing normalized root mean square error (NRMSE)."
-      readouts={
+      controls={
         <>
-          <Readout label="reconstruction NRMSE" value={results.nrmse.toFixed(3)} />
-          <Readout label="absolute RMSE" value={results.rmse.toFixed(3)} />
-          <Readout label="training complexity" value={complexityLabel} />
-          <Readout label="imputed cells" value={`${results.nMis} / ${SAMPLE_SIZE}`} />
+          <Select
+            label="learned imputer"
+            value={values.imputer}
+            options={IMPUTER_OPTIONS}
+            onChange={(v) => set({ imputer: v })}
+          />
+          <NumberField
+            label="manifold noise σ"
+            value={values.noiseLevel}
+            onChange={(v) => set({ noiseLevel: v })}
+            min={0.1}
+            max={0.5}
+            step={0.05}
+          />
+          <NumberField
+            label="sample seed"
+            value={values.seed}
+            onChange={(v) => set({ seed: v })}
+            min={1}
+            max={20}
+            integer
+          />
         </>
       }
+      readouts={[
+        { label: 'reconstruction NRMSE', value: results.nrmse.toFixed(3) },
+        { label: 'absolute RMSE', value: results.rmse.toFixed(3) },
+        { label: 'training complexity', value: complexityLabel },
+        { label: 'imputed cells', value: `${results.nMis} / ${SAMPLE_SIZE}` },
+      ]}
     >
-      <Plot x={xAxis} y={yAxis} title="Learned conditional expectation and imputed points">
-        <Points name="observed complete points" x={results.obsX} y={results.obsY} slot={0} size={5} />
-        <Points name="learned imputations" x={results.misX} y={results.impYValues} slot={1} size={5} />
-        <Curve
-          name="imputer conditional curve"
-          x={results.curveX}
-          y={results.predCurveY}
-          slot={state.imputer === 'forest' ? 0 : 2}
-          width={2.5}
-        />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

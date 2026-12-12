@@ -1,6 +1,6 @@
-import { Figure } from 'aifn-render'
-import { Diagram } from 'aifn-render'
-import type { DiagramNode, DiagramSpec } from 'aifn-render'
+import { FigureFrame } from 'omai-render/react'
+import { Diagram } from '@/components/diagram/Diagram'
+import type { DiagramNode, DiagramSpec } from '@/components/diagram/types'
 
 const stage = (id: string, x: number, label: string, tone: number | 'neutral' = 'neutral'): DiagramNode => ({
   id,
@@ -59,7 +59,10 @@ const spec: DiagramSpec = {
 /** The monitoring loop around a deployed model. */
 export function MonitoringLoop() {
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
+      exportFormats={[]}
       title="The monitoring loop"
       purpose="Follow the signals a deployed model logs, from service health to delayed accuracy, and where each one triggers action."
       caption="Signals are logged at each stage of the serving path (dashed). Service health and data checks are available immediately, prediction distributions within a window, and accuracy only once the true outcomes arrive. A measurement outside its expected range raises an alert, and the response feeds back into training or deployment."
@@ -68,6 +71,6 @@ export function MonitoringLoop() {
         spec={spec}
         ariaLabel="A training pipeline deploys a model to serving, which produces predictions and later outcomes; monitors on each stage feed an alert that triggers a rollback, retraining or a pipeline fix"
       />
-    </Figure>
+    </FigureFrame>
   )
 }

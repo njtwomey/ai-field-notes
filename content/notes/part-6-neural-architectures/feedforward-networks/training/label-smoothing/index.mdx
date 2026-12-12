@@ -1,28 +1,185 @@
 ---
 title: 'Label smoothing'
 kind: technique
-summary: 'Label smoothing trains on targets $(1-\epsilon)$ on the true class and $\epsilon/K$ on every class. The loss is then minimised at finite logits, so logits stay bounded; calibration often improves and features cluster more tightly, which can hurt distillation.'
-tags: [training, regularisation, worked-example]
-aliases: ['smoothed labels', 'label smoothing regularisation']
+summary: 'Label smoothing trains on targets $1-\epsilon+\epsilon/K$ on the true class and $\epsilon/K$ on each other class. The loss is then minimised at a finite logit gap, so logits stay bounded and confidence is capped; calibration often improves, and tight feature clusters hurt distillation.'
+tags: [training, regularisation, classification, worked-example]
+aliases: ['smoothed labels', 'label smoothing regularisation', 'LSR']
 requires: [cross-entropy-and-perplexity]
-related: [classifier-calibration, knowledge-distillation, inception-networks, noise-robust-losses]
-references: []
-status: stub
-updated: 2026-10-17
+related:
+  [
+    classifier-calibration,
+    knowledge-distillation,
+    inception-networks,
+    noise-robust-losses,
+    mixup-and-cutmix,
+    softmax-and-log-sum-exp,
+    dropout,
+  ]
+references: [szegedy2016, muller2019, pereyra2017, vaswani2017, guo2017, hinton2015, touvron2021]
+status: draft
+updated: 2026-12-05
 ---
 
+import { SmoothingCalibration } from './SmoothingCalibration'
+import { SmoothingOptimum } from './SmoothingOptimum'
+
 <Definition>
-To be written.
+**Label smoothing** replaces the one-hot target of a $K$-class classifier by a mixture of the one-hot vector and the
+uniform distribution. For an example of class $y$ and a smoothing parameter $\epsilon \in [0, 1)$, the target is
+
+$$
+\tilde q_k = (1 - \epsilon)\,\indicator[k = y] + \frac{\epsilon}{K}, \qquad k = 1, \dots, K,
+$$
+
+so the true class gets $1 - \epsilon + \epsilon/K$ and every other class gets $\epsilon/K$. Training minimises the
+cross-entropy $-\sum_k \tilde q_k \log p_k$ between this target and the predicted probabilities $p_k$
+<Cite id="szegedy2016" />.
 </Definition>
 
 ## Problem
 
+A classifier with a softmax output computes probabilities $p_k = e^{z_k}/\sum_j e^{z_j}$ from logits
+$\zvec \in \reals^K$ (see <NoteLink to="softmax-and-log-sum-exp" />). Trained with the
+<NoteLink to="cross-entropy-and-perplexity">cross-entropy</NoteLink> on one-hot targets, its loss on one example is
+$-\log p_y$. This loss is positive for every finite logit vector and approaches 0 only as $p_y \to 1$, that is as the
+true logit pulls away from all others without bound. A network that can fit its training set therefore keeps growing its
+logits after every training example is classified correctly.
+
+Two things go wrong. The predicted probabilities on new inputs become overconfident: a network that is right on 75% of
+test points reports 97% confidence. And the gradient keeps pushing weights to grow, so the model's output scale is set
+by how long it trained rather than by the data. Szegedy et al. proposed label smoothing for
+<NoteLink to="inception-networks">Inception</NoteLink> to stop the largest logit from growing much larger than all the
+others <Cite id="szegedy2016" />.
+
 ## Mechanism
+
+### The optimal logits are finite
+
+Take one example and let the true class's logit be $\Delta$ and the other $K - 1$ logits be 0, so $\Delta$ is the logit
+gap. Then $p_y = e^\Delta/(e^\Delta + K - 1)$ and each other class has $p_k = 1/(e^\Delta + K - 1)$. The gradient of the
+cross-entropy with respect to a logit is the predicted probability minus the target,
+$\partial\ell/\partial z_k = p_k - \tilde q_k$.
+
+- With one-hot targets, $\partial\ell/\partial z_y = p_y - 1 < 0$ for every finite $\Delta$.
+  <NoteLink to="gradient-descent">Gradient descent</NoteLink> always raises the true logit.
+- With smoothed targets, $\partial\ell/\partial z_y = p_y - (1 - \epsilon + \epsilon/K)$, which is zero when the
+  predicted probabilities equal the targets. At that point the ratio of the true class's probability to any other's is
+  $e^\Delta$, and it must equal the ratio of the targets:
+
+$$
+\Delta^* = \log\frac{1 - \epsilon + \epsilon/K}{\epsilon/K} = \log\paren{1 + \frac{K(1 - \epsilon)}{\epsilon}}.
+$$
+
+For $\Delta > \Delta^*$ the gradient on the true logit is positive and descent lowers it again. The loss at $\Delta^*$
+equals the entropy of the smoothed target, its smallest possible value. The largest probability the network is rewarded
+for is $1 - \epsilon + \epsilon/K$.
+
+<SmoothingOptimum />
+
+### A penalty towards the uniform distribution
+
+The smoothed target is a mixture, so the smoothed cross-entropy splits into two cross-entropies:
+
+$$
+-\sum_k \tilde q_k \log p_k = (1 - \epsilon)\paren{-\log p_y} + \epsilon\paren{-\frac1K\sum_{k=1}^K \log p_k}.
+$$
+
+The second bracket is the cross-entropy from the uniform distribution $u_k = 1/K$ to $\pvec$. Writing it as entropy plus
+divergence, $-\frac1K\sum_k \log p_k = \log K + \KL(\uvec \,\|\, \pvec)$. Therefore
+
+$$
+-\sum_k \tilde q_k \log p_k = (1 - \epsilon)\paren{-\log p_y} + \epsilon\,\KL(\uvec \,\|\, \pvec) + \epsilon\log K .
+$$
+
+Label smoothing is the ordinary cross-entropy, scaled by $1 - \epsilon$, plus a penalty
+$\epsilon\,\KL(\uvec\,\|\,\pvec)$ on predictions far from uniform; the last term is a constant. The penalty grows
+without bound as any $p_k \to 0$, so it forbids the network from ruling a class out entirely. Pereyra et al. proposed
+the related confidence penalty, which subtracts a multiple of the entropy $\entropy(\pvec)$ and so penalises
+$\KL(\pvec\,\|\,\uvec)$, the divergence in the other direction <Cite id="pereyra2017" />.
+
+### What it does to the network
+
+The penultimate layer of a classifier produces a feature vector $\hvec$, and the logits are
+$z_k = \wvec_k\transpose\hvec$ for class templates $\wvec_k$. With smoothed targets the optimal logit gap is the same
+fixed $\Delta^*$ for every example and every wrong class. Müller et al. showed that the features respond by forming
+tight clusters, one per class, with each example roughly equidistant from the templates of all wrong classes
+<Cite id="muller2019" />. Three consequences follow from that geometry.
+
+- **Calibration.** The capped confidence and the penalty towards uniform make the predicted probabilities track the
+  accuracy more closely, enough to make <NoteLink to="temperature-scaling">temperature scaling</NoteLink> after training
+  unnecessary in their experiments <Cite id="muller2019" />.
+- **Accuracy.** The effect on accuracy is small and usually positive in <NoteLink to="image-classification">image
+  classification</NoteLink> and translation. Szegedy et al. reported about 0.2 percentage points lower top-1 and top-5
+  error on <Gloss name="imagenet" /> with $K = 1000$ and $\epsilon = 0.1$ <Cite id="szegedy2016" />.
+- **Distillation.** The relative sizes of the wrong-class logits carry information about which classes resemble each
+  other, the information <NoteLink to="knowledge-distillation">knowledge distillation</NoteLink> transfers to a student
+  <Cite id="hinton2015" />. Smoothing erases it by making all wrong-class logits nearly equal, and students trained from
+  a smoothed teacher are worse <Cite id="muller2019" />.
 
 ## Worked example
 
+Let $K = 3$, $\epsilon = 0.1$ and the true class be the first.
+
+1. **Targets.** $\tilde\qvec = (1 - 0.1 + 0.1/3,\; 0.1/3,\; 0.1/3) = (0.9333, 0.0333, 0.0333)$.
+2. **Optimal gap.** $\Delta^* = \log(0.9333/0.0333) = \log 28 = 3.33$. Logits $(3.33, 0, 0)$ give
+   $p_1 = 28/(28 + 2) = 0.9333$: the predictions equal the targets.
+3. **Smallest loss.** It is the entropy of the target,
+   $-(0.9333\log 0.9333 + 2 \times 0.0333\log 0.0333) = 0.0644 + 0.2267 = 0.291$ nats.
+4. **One-hot targets at the same logits.** The loss is $-\log 0.9333 = 0.069$ nats and its gradient on the true logit is
+   $0.9333 - 1 = -0.067$: descent keeps pushing the gap up.
+5. **Overshooting.** At $\Delta = 6$, $p_1 = e^6/(e^6 + 2) = 0.9951$. The smoothed gradient on the true logit is
+   $0.9951 - 0.9333 = +0.062$, and descent pulls the gap back towards $3.33$. The one-hot loss there is $0.0049$ nats
+   and still falling.
+6. **Many classes.** With $K = 1000$ and $\epsilon = 0.1$, each wrong class gets $10^{-4}$, the true class $0.9001$, and
+   $\Delta^* = \log(1 + 9000) = 9.11$. The cap on confidence depends on $\epsilon$ and hardly on $K$; the logit gap
+   grows with $\log K$.
+
+The figure below trains the same network on three overlapping Gaussian classes from 90 points, once with one-hot targets
+and once with $\epsilon = 0.1$, for 400 epochs of full-batch <NoteLink to="adam">Adam</NoteLink>, and tests it on 3000
+points.
+
+<SmoothingCalibration />
+
+With the default settings both networks are right on about 73% of test points. The one-hot network's mean confidence is
+0.96, its <Gloss name="ece" /> is 0.23 and its test negative log-likelihood is 3.38 nats, because its few confident
+mistakes are very confident. With smoothing the mean confidence falls to 0.86, the calibration error to 0.14 and the
+negative log-likelihood to 1.00 nats. Smoothing alone does not make this network calibrated, since the training set is
+small and the classes overlap; it removes most of the overconfidence. Raising $\epsilon$ to 0.3 moves the reliability
+curve further towards the diagonal.
+
 ## Cost
+
+None at inference and almost none in training: the target vector is mixed with a constant before the loss. Most
+libraries take $\epsilon$ as an argument of the cross-entropy loss.
 
 ## Trade-offs
 
+- **Choice of $\epsilon$.** $\epsilon = 0.1$ is the common default, used by Inception, by <NoteLink to="transformer">the
+  original Transformer</NoteLink> and by the DeiT recipe for <Gloss name="vit">vision transformers</Gloss>
+  <Cite id="szegedy2016" /> <Cite id="vaswani2017" /> <Cite id="touvron2021" />. Larger values give more regularisation
+  and lower confidence.
+- **Likelihood.** Smoothing caps the probability of the correct class at $1 - \epsilon + \epsilon/K$, so it raises the
+  achievable log-likelihood floor. Vaswani et al. noted that it hurts perplexity while improving <Gloss name="bleu" />
+  <Cite id="vaswani2017" />. <NoteLink to="language-model-pretraining">Language-model pretraining</NoteLink>, which is
+  judged by perplexity, usually leaves it out.
+- **Calibration against post-hoc fixes.** Temperature scaling on held-out data calibrates a trained network without
+  changing its features (see <NoteLink to="classifier-calibration" />). Label smoothing changes training, so its effect
+  on features, good or bad for later uses, comes with it <Cite id="guo2017" /> <Cite id="muller2019" />.
+- **Relation to other regularisers.** <NoteLink to="mixup-and-cutmix">Mixup</NoteLink> also trains on soft targets,
+  mixed between pairs of examples rather than towards uniform. Combining the two softens targets twice.
+
 ## Pitfalls
+
+- **Distilling from a smoothed teacher.** A teacher trained with label smoothing transfers less to a student; train the
+  teacher on one-hot targets <Cite id="muller2019" />.
+- **Reading the training loss.** The smoothed loss cannot fall below the entropy of the targets, $0.29$ nats for $K = 3$
+  and $\epsilon = 0.1$ and 1.01 nats for $K = 1000$ and $\epsilon = 0.1$. A flat training loss at that level is a fit,
+  not a plateau.
+- **Evaluating with the smoothed loss.** Validation loss and likelihood should use the unsmoothed cross-entropy, or
+  models trained with different $\epsilon$ cannot be compared.
+- **Using confidence as a feature.** Smoothing compresses the confidences of correct predictions into a narrow band near
+  $1 - \epsilon$. Rankings that rely on confidence, such as selective prediction or detecting unfamiliar inputs, can get
+  worse even when calibration improves.
+- **Noisy or ambiguous labels.** Smoothing spreads the same mass $\epsilon/K$ on every class, whatever the confusion
+  between classes. When labels are wrong in structured ways, losses designed for <NoteLink to="label-noise">label
+  noise</NoteLink> model it better (see <NoteLink to="noise-robust-losses" />).

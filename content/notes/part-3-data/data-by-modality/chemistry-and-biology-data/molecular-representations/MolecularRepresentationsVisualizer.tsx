@@ -1,37 +1,33 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+
+type Mode = 'fingerprint_collision' | 'conformational_energy' | 'information_tradeoff'
+
+const MODES: { value: Mode; label: string }[] = [
+  {
+    value: 'fingerprint_collision',
+    label: 'Morgan / ECFP: Bit Collisions vs Bit-Vector Size B & Substructure Count M (Rogers 2010)',
+  },
+  {
+    value: 'conformational_energy',
+    label: '3D Conformers: Lennard-Jones Potential & SE(3) Invariance vs Distance r (Gilmer 2017)',
+  },
+  {
+    value: 'information_tradeoff',
+    label: 'Modality Tradeoffs: Graph vs 3D Point Cloud vs Fingerprint vs SMILES',
+  },
+]
 
 export function MolecularRepresentationsVisualizer() {
-  const state = useFigureState({
-    mode: choice<'fingerprint_collision' | 'conformational_energy' | 'information_tradeoff'>(
-      [
-        {
-          value: 'fingerprint_collision',
-          label: 'Morgan / ECFP: Bit Collisions vs Bit-Vector Size B & Substructure Count M (Rogers 2010)',
-        },
-        {
-          value: 'conformational_energy',
-          label: '3D Conformers: Lennard-Jones Potential & SE(3) Invariance vs Distance r (Gilmer 2017)',
-        },
-        {
-          value: 'information_tradeoff',
-          label: 'Modality Tradeoffs: Graph vs 3D Point Cloud vs Fingerprint vs SMILES',
-        },
-      ],
-      'fingerprint_collision',
-      { label: 'representation analysis' },
-    ),
-    param1: slider(512, 4096, 1024, {
-      step: 512,
-      label: 'fingerprint bit length B / equilibrium radius r_0 / feature dimension',
-    }),
-    param2: slider(1, 4, 2, {
-      step: 1,
-      label: 'ECFP radius r (1=ECFP2, 2=ECFP4, 3=ECFP6) / well depth epsilon / model complexity',
-    }),
+  const { values, set } = useParams({
+    mode: 'fingerprint_collision' as Mode,
+    param1: 1024,
+    param2: 2,
   })
 
-  const { mode, param1, param2 } = state
+  const { mode, param1, param2 } = values
 
   const results = useMemo(() => {
     if (mode === 'fingerprint_collision') {
@@ -123,53 +119,86 @@ export function MolecularRepresentationsVisualizer() {
     }
   }, [mode, param1, param2])
 
-  const axisX = useAxis({ label: results.axisXLabel, range: results.xRange })
-  const axisY = useAxis({ label: results.axisYLabel, range: results.yRange })
+  const t = useTokens()
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name:
+                mode === 'fingerprint_collision'
+                  ? 'Hash Bit Collision Probability (%)'
+                  : mode === 'conformational_energy'
+                    ? 'Lennard-Jones Potential V(r) (kcal/mol)'
+                    : 'Conformational Spatial Awareness (%)',
+              x: results.x,
+              y: results.y1,
+              colour: t.tab0,
+              width: 2.5,
+            },
+            {
+              name:
+                mode === 'fingerprint_collision'
+                  ? 'Bit Vector Density (Fraction of 1s, %)'
+                  : mode === 'conformational_energy'
+                    ? 'Interatomic Restoring Force -dV/dr'
+                    : 'Small-Dataset Sample Efficiency (%)',
+              x: results.x,
+              y: results.y2,
+              colour: t.tab1,
+              width: 2.0,
+              dash: 'dashed',
+            },
+          ]),
+          points([{ name: 'Operating Points', x: results.x, y: results.y1, colour: t.tab0, size: 7 }]),
+        ],
+        {
+          figure: fig,
+          title: 'Molecular Feature Behaviour and Physical Invariance Response',
+          x: { label: results.axisXLabel, limits: results.xRange },
+          y: { label: results.axisYLabel, limits: results.yRange },
+        },
+      ),
+    [results, mode, t],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Molecular Representations: Fingerprint Bit Collisions, 3D Potentials, and Modality Trade-offs"
-      state={state}
-      hoverReadout={false}
-      readouts={
+      controls={
         <>
-          <Readout label="Representation Config" value={results.stat1} />
-          <Readout label="Dimensionality / Equilibrium" value={results.stat2} />
-          <Readout label="Primary Metric / Symmetry" value={results.stat3} />
-          <Readout label="Inductive Bias Insight" value={results.insight} />
+          <Select label="representation analysis" value={mode} options={MODES} onChange={(v) => set({ mode: v })} />
+          <NumberField
+            label="fingerprint bit length B / equilibrium radius r_0 / feature dimension"
+            value={param1}
+            onChange={(v) => set({ param1: v })}
+            min={512}
+            max={4096}
+            step={512}
+            integer
+          />
+          <NumberField
+            label="ECFP radius r (1=ECFP2, 2=ECFP4, 3=ECFP6) / well depth epsilon / model complexity"
+            value={param2}
+            onChange={(v) => set({ param2: v })}
+            min={1}
+            max={4}
+            step={1}
+            integer
+          />
         </>
       }
+      readouts={[
+        { label: 'Representation Config', value: results.stat1 },
+        { label: 'Dimensionality / Equilibrium', value: results.stat2 },
+        { label: 'Primary Metric / Symmetry', value: results.stat3 },
+        { label: 'Inductive Bias Insight', value: results.insight },
+      ]}
     >
-      <Plot x={axisX} y={axisY} title="Molecular Feature Behaviour and Physical Invariance Response">
-        <Curve
-          name={
-            mode === 'fingerprint_collision'
-              ? 'Hash Bit Collision Probability (%)'
-              : mode === 'conformational_energy'
-                ? 'Lennard-Jones Potential V(r) (kcal/mol)'
-                : 'Conformational Spatial Awareness (%)'
-          }
-          x={results.x}
-          y={results.y1}
-          slot={0}
-          width={2.5}
-        />
-        <Curve
-          name={
-            mode === 'fingerprint_collision'
-              ? 'Bit Vector Density (Fraction of 1s, %)'
-              : mode === 'conformational_energy'
-                ? 'Interatomic Restoring Force -dV/dr'
-                : 'Small-Dataset Sample Efficiency (%)'
-          }
-          x={results.x}
-          y={results.y2}
-          slot={1}
-          dashed
-          width={2.0}
-        />
-        <Points name="Operating Points" x={results.x} y={results.y1} slot={0} size={7} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

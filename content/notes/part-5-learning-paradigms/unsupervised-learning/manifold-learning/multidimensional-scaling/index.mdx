@@ -6,11 +6,13 @@ tags: [manifold-learning, dimensionality-reduction, unsupervised, linear-algebra
 aliases: [MDS, classical MDS, Torgerson scaling, principal coordinates analysis, PCoA, double centring, stress, metric MDS, non-metric MDS, SMACOF]
 requires: [eigendecomposition, pairwise-distances-and-cosine-similarity]
 partOf: [dimensionality-reduction]
-related: [procrustes-analysis, positive-definite-matrices, kernel-principal-component-analysis, isomap]
-references: [torgerson1952, kruskal1964, borg2005]
+related: [procrustes-analysis, positive-definite-matrices, kernel-principal-component-analysis, isomap, isotonic-regression, t-distributed-stochastic-neighbour-embedding, evaluating-embeddings]
+references: [torgerson1952, kruskal1964, borg2005, deleeuw2009smacof]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-05
 ---
+
+import { SmacofStepper } from './SmacofStepper'
 
 <Definition>
 **Multidimensional scaling** (MDS) takes an $n \times n$ matrix of dissimilarities $\delta_{ij}$ between $n$ items and
@@ -87,28 +89,107 @@ negative eigenvalues. Classical MDS keeps the largest positive ones. The size of
 the positive ones, measures how far the dissimilarities are from Euclidean. <NoteLink to="isomap">Isomap</NoteLink>
 applies classical MDS to shortest-path distances in a neighbourhood graph.
 
-## Metric and non-metric MDS
+## Metric MDS: stress
 
-**Metric MDS** minimises a stress function directly, for example
+Classical MDS fits inner products, not distances. It also needs every dissimilarity. **Metric MDS** instead fits the
+distances directly by minimising the **stress**
 
 $$
-\operatorname{Stress}(\Ymat) = \sum_{i < j} w_{ij}\paren{\delta_{ij} - \norm{\yvec_i - \yvec_j}}^2,
+\sigma(\Ymat) = \sum_{i < j} w_{ij}\paren{\delta_{ij} - d_{ij}(\Ymat)}^2, \qquad d_{ij}(\Ymat) = \norm{\yvec_i - \yvec_j},
 $$
 
-with weights $w_{ij}$, often 1 or $\delta_{ij}^{-2}$. Unlike strain, stress compares distances rather than inner
-products, and it allows missing dissimilarities ($w_{ij} = 0$). It has no closed form. The SMACOF algorithm minimises it
-by majorisation: at each step it minimises a quadratic upper bound that touches the stress at the current configuration
-<Cite id="borg2005" />.
+over configurations $\Ymat \in \reals^{n \times k}$. The weights $w_{ij} \ge 0$ are usually 1. A weight of 0 marks a
+missing dissimilarity, and $w_{ij} = \delta_{ij}^{-2}$ turns absolute errors into relative ones, so that small distances
+count as much as large ones. Sammon's mapping takes the intermediate choice $w_{ij} = \delta_{ij}^{-1}$. The stress is
+in squared units of $\delta$. Comparisons across data sets use the **normalised stress**
+$\sqrt{\sigma(\Ymat)/\sum_{i < j} w_{ij}\delta_{ij}^2}$, which is 0 for a perfect fit and 1 for the configuration that
+puts every point at the origin.
+
+The stress has no closed-form minimiser. Plain <NoteLink to="gradient-descent">gradient descent</NoteLink> works but
+needs a step size, and $d_{ij}$ is not differentiable where two points coincide. SMACOF (scaling by majorising a
+complicated function) avoids both problems <Cite id="deleeuw2009smacof" />.
+
+## SMACOF: majorisation and the Guttman transform
+
+A **majorising function** for $\sigma$ at the current configuration $\Zmat$ is a function $\tau(\Ymat, \Zmat)$ that is
+never below the stress and touches it at $\Zmat$: $\tau(\Ymat, \Zmat) \ge \sigma(\Ymat)$ for all $\Ymat$, with equality
+at $\Ymat = \Zmat$. If $\Ymat^+$ minimises $\tau(\cdot, \Zmat)$, then
+
+$$
+\sigma(\Ymat^+) \le \tau(\Ymat^+, \Zmat) \le \tau(\Zmat, \Zmat) = \sigma(\Zmat).
+$$
+
+The stress therefore never increases. SMACOF picks a quadratic $\tau$, whose minimiser has a closed form.
+
+**Expand the stress.** With unit weights, squaring out the stress gives three terms:
+
+$$
+\sigma(\Ymat) = \sum_{i < j}\delta_{ij}^2 + \sum_{i < j} d_{ij}^2(\Ymat) - 2\sum_{i < j}\delta_{ij}d_{ij}(\Ymat).
+$$
+
+The first is a constant. The second is a quadratic, $\sum_{i < j} d_{ij}^2(\Ymat) = \trace(\Ymat\transpose\Vmat\Ymat)$
+with $\Vmat = n\Imat - \ones\ones\transpose$. Only the third term, $-2\rho(\Ymat)$ with
+$\rho(\Ymat) = \sum_{i < j}\delta_{ij}d_{ij}(\Ymat)$, is not quadratic.
+
+**Bound the cross term.** By the Cauchy–Schwarz inequality,
+$d_{ij}(\Ymat)\,d_{ij}(\Zmat) \ge (\yvec_i - \yvec_j)\transpose(\zvec_i - \zvec_j)$, with equality when $\Ymat = \Zmat$.
+Dividing by $d_{ij}(\Zmat)$ and summing gives the linear lower bound
+
+$$
+\rho(\Ymat) \ge \trace\paren{\Ymat\transpose\Bmat(\Zmat)\Zmat},
+$$
+
+where $\Bmat(\Zmat)$ has off-diagonal entries $b_{ij} = -\delta_{ij}/d_{ij}(\Zmat)$ (0 when $d_{ij}(\Zmat) = 0$) and
+diagonal entries $b_{ii} = -\sum_{j \ne i} b_{ij}$. Replacing $\rho$ by this lower bound gives the quadratic majoriser
+
+$$
+\tau(\Ymat, \Zmat) = \sum_{i < j}\delta_{ij}^2 + \trace(\Ymat\transpose\Vmat\Ymat) - 2\trace\paren{\Ymat\transpose\Bmat(\Zmat)\Zmat}.
+$$
+
+**Minimise the majoriser.** Its <NoteLink to="gradient">gradient</NoteLink> in $\Ymat$ is
+$2\Vmat\Ymat - 2\Bmat(\Zmat)\Zmat$. $\Vmat$ is singular along $\ones$, because a translation changes no distance.
+Among centred configurations, $\Vmat\Ymat = n\Ymat$, so the minimiser is the **Guttman transform**
+
+$$
+\Ymat^+ = \tfrac1n\Bmat(\Zmat)\Zmat.
+$$
+
+Each SMACOF step computes the current distances, builds $\Bmat(\Zmat)$ and multiplies. A step costs $O(n^2k)$, and the
+stress decreases at every step. The iteration stops when the relative decrease falls below a tolerance. Like any descent
+method on a non-convex function, it converges to a stationary point that depends on the start.
+
+<Derivation title="The Cauchy–Schwarz bound, term by term">
+For one pair write $\avec = \yvec_i - \yvec_j$ and $\bvec = \zvec_i - \zvec_j$, so $d_{ij}(\Ymat) = \norm{\avec}$ and
+$d_{ij}(\Zmat) = \norm{\bvec}$. The Cauchy–Schwarz inequality states
+$\norm{\avec}\norm{\bvec} \ge \avec\transpose\bvec$. If $\norm{\bvec} > 0$, divide by it and multiply by
+$\delta_{ij} \ge 0$:
+
+$$
+\delta_{ij}\norm{\avec} \ge \frac{\delta_{ij}}{\norm{\bvec}}\avec\transpose\bvec,
+$$
+
+with equality when $\avec = \bvec$. If $\norm{\bvec} = 0$ the right-hand side is replaced by 0, which is still a lower
+bound. Summing over pairs, $\sum_{i < j} c_{ij}(\yvec_i - \yvec_j)\transpose(\zvec_i - \zvec_j)$ with
+$c_{ij} = \delta_{ij}/d_{ij}(\Zmat)$ equals $\trace(\Ymat\transpose\Bmat(\Zmat)\Zmat)$. The identity is the same one
+that writes a weighted sum of squared differences as a quadratic form in a graph Laplacian: $\Bmat(\Zmat)$ is the
+Laplacian of the complete graph with edge weights $c_{ij}$.
+</Derivation>
+
+## Non-metric MDS
 
 **Non-metric MDS** assumes only that larger dissimilarities should map to larger distances. Kruskal's algorithm
-alternates between fitting a monotone (isotonic) regression of the distances on the dissimilarities and moving the
-points to reduce the stress against the fitted values <Cite id="kruskal1964" />. It suits ordinal data such as
-similarity ratings.
+alternates two steps <Cite id="kruskal1964" />. It fits a monotone
+(<NoteLink to="isotonic-regression">isotonic</NoteLink>) regression of the current distances on the dissimilarities,
+which gives the **disparities** $\hat d_{ij}$. It then moves the points to reduce the stress against the disparities,
+$\sum_{i < j}(\hat d_{ij} - d_{ij})^2$, for example by one Guttman transform with $\hat d_{ij}$ in place of
+$\delta_{ij}$. The stress is normalised by $\sum_{i < j} d_{ij}^2$, because otherwise shrinking the whole configuration
+would drive it to zero. Non-metric MDS suits ordinal data such as similarity ratings, where only the order of the
+numbers carries meaning.
 
-## Worked example
+## Worked examples
 
-Four points at the corners of a unit square, in cyclic order. Adjacent corners have squared distance 1 and opposite
-corners 2:
+**Classical MDS of a square.** Four points at the corners of a unit square, in cyclic order. Adjacent corners have
+squared distance 1 and opposite corners 2:
 
 $$
 \Dmat^{(2)} = \begin{pmatrix} 0 & 1 & 2 & 1 \\ 1 & 0 & 1 & 2 \\ 2 & 1 & 0 & 1 \\ 1 & 2 & 1 & 0 \end{pmatrix}.
@@ -122,11 +203,57 @@ $$
   $(0.707, 0)$: a square of side 1 centred at the origin, rotated by $45°$. Its squared distances are 1 for adjacent
   and 2 for opposite corners, as required.
 
+**SMACOF on a 3-4-5 triangle.** Three items have dissimilarities $\delta_{12} = 3$, $\delta_{13} = 4$ and
+$\delta_{23} = 5$. SMACOF starts from the small right triangle $\zvec_1 = (0, 0)$, $\zvec_2 = (1, 0)$,
+$\zvec_3 = (0, 1)$.
+
+The current distances are $d_{12} = 1$, $d_{13} = 1$ and $d_{23} = \sqrt2 = 1.414$. The stress is
+$(3 - 1)^2 + (4 - 1)^2 + (5 - 1.414)^2 = 4 + 9 + 12.86 = 25.86$. The off-diagonal entries of $\Bmat(\Zmat)$ are
+$-\delta_{ij}/d_{ij}$: $b_{12} = -3$, $b_{13} = -4$ and $b_{23} = -5/1.414 = -3.536$. The diagonal makes each row sum
+to zero, so
+
+$$
+\Bmat(\Zmat) = \begin{pmatrix} 7 & -3 & -4 \\ -3 & 6.536 & -3.536 \\ -4 & -3.536 & 7.536 \end{pmatrix}.
+$$
+
+- The Guttman transform $\frac13\Bmat(\Zmat)\Zmat$ gives $\yvec_1 = (-1, -1.333)$, $\yvec_2 = (2.179, -1.179)$ and
+  $\yvec_3 = (-1.179, 2.512)$. For example, the first row is
+  $\frac13\paren{7(0, 0) - 3(1, 0) - 4(0, 1)} = (-1, -1.333)$.
+- The new distances are $3.182$, $3.849$ and $4.989$, and the stress has fallen from $25.86$ to $0.056$ in one step.
+  The next three steps give $0.0063$, $0.0007$ and $0.0001$, a factor of about 9 per step, and the configuration
+  approaches an exact 3-4-5 triangle.
+
+## Seeing SMACOF work
+
+The figure runs SMACOF on the iris data: 150 flowers, each described by four measurements in centimetres. The
+dissimilarities are the Euclidean distances between the measurement vectors, so classical MDS is the same as PCA here.
+Metric SMACOF can only improve on it slightly, because the stress of the PCA projection is already low. From a random
+start it needs about 20 steps to find the shape and hundreds more to settle the details, and a different random start
+can stop in a worse local minimum.
+
+<SmacofStepper />
+
+## In practice
+
+- **Start from classical MDS.** It costs one eigendecomposition, and in the figure it starts SMACOF at a normalised
+  stress of 0.042, which a random start reaches only after about 70 steps (seed 1). Otherwise run several random starts
+  and keep the configuration with the lowest stress.
+- **Check the <NoteLink to="evaluating-embeddings">Shepard diagram</NoteLink>.** Plotting embedded distance against
+  dissimilarity shows which pairs the map distorts: points far below the diagonal are pairs drawn too close.
+- **Choose $k$ from the stress.** Stress falls as $k$ grows. A sharp bend in stress against $k$, like the bend in a
+  scree plot, suggests the dimension.
+- **Relatives.** <NoteLink to="isomap">Isomap</NoteLink> runs classical MDS on graph distances.
+  <NoteLink to="t-distributed-stochastic-neighbour-embedding">t-SNE</NoteLink> and its successors keep the idea of
+  placing points to match a table of pairwise relations, but they match neighbourhood probabilities instead of
+  distances.
+
 ## Pitfalls
 
 - **Only relative positions.** The configuration is unique only up to rotation, reflection and translation. Use
   <NoteLink to="procrustes-analysis">Procrustes analysis</NoteLink> to compare two MDS solutions.
 - **Large distances dominate.** Squared errors weight large dissimilarities most, so classical MDS preserves the global
   layout and can distort local neighbourhoods.
+- **Local minima.** SMACOF descends to the nearest stationary point. Two starts can end at different stresses, as
+  seeds 1 and 2 do in the figure (0.033 and 0.043).
 - **Quadratic memory.** The dissimilarity matrix has $n^2$ entries. Landmark methods embed a subset and place the rest
   by triangulation.

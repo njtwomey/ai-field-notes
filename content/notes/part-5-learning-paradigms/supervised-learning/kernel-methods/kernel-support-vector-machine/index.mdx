@@ -5,13 +5,23 @@ summary: A kernel SVM replaces every inner product in the SVM dual with a kernel
 tags: [classification, kernels, max-margin, nonlinear-models, worked-example]
 aliases: [kernel SVM, nonlinear SVM, RBF SVM, Gaussian kernel SVM, kernelised SVM]
 requires: [support-vector-machine, kernel-trick]
-related: [random-fourier-features, gaussian-process-classification, representer-theorem]
-references: [boser1992, cortes1995, scholkopf2002, hofmann2008, platt1998]
+related:
+  [
+    random-fourier-features,
+    gaussian-process-classification,
+    representer-theorem,
+    median-heuristic,
+    kernel-approximation,
+    support-vector-regression,
+    grid-search,
+  ]
+references: [boser1992, cortes1995, scholkopf2002, hofmann2008, platt1998, hsu2003, keerthi2003, cawley2010]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-05
 ---
 
 import { KernelSvm } from './KernelSvm'
+import { KernelSvmGrid } from './KernelSvmGrid'
 
 <Definition>
 A kernel support vector machine solves the dual of the soft-margin SVM with the <NoteLink to="dot-product">inner
@@ -77,14 +87,6 @@ $\Kmat\cvec = \yvec$ has a solution. The function $f(\xvec) = \sum_j c_j k(\xvec
 $f(\xvec_i) = y_i$, so $y_i f(\xvec_i) = 1$ for every $i$, and the hard-margin constraints hold with $b = 0$. With a
 short length-scale and a large $C$ the SVM can fit any labels, including noise.
 
-### Kernel and $C$ together
-
-For the Gaussian kernel the two hyperparameters interact. A short length-scale $\ell$ makes each bump narrow, so the
-boundary can follow individual points. A large $C$ makes violations expensive, so the boundary will follow them. Both
-push toward overfitting, and the good settings lie along a diagonal ridge in the $(\ln\ell, \ln C)$ plane. The standard
-practice is a <NoteLink to="hyperparameter-search">grid search</NoteLink> over both on logarithmic scales, scored by
-cross-validation, after standardising the features. Libraries often write the kernel as
-$\exp(-\gamma\norm{\xvec - \xvec'}^2)$, with $\gamma = 1/(2\ell^2)$.
 
 ### Worked example: XOR with a polynomial kernel
 
@@ -107,13 +109,64 @@ with $b = 0$, since $f$ is already $\pm 1$ on every point. All four points are s
 boundary is the pair of axes $x_1x_2 = 0$, and $\norm{\wvec}^2 = 32/64 = 1/2$, so the margin width in feature space is
 $2/\norm{\wvec} = 2\sqrt 2$.
 
+## Choosing the kernel and $C$
+
+### Which kernel
+
+The kernel fixes what "similar" means, and the soft margin then decides how many violations to buy. The common
+choices for vector data:
+
+| kernel | $k(\xvec, \xvec')$ | parameters | typical use |
+| --- | --- | --- | --- |
+| linear | $\xvec^\top\xvec'$ | none | many features relative to points, such as text |
+| polynomial | $(\xvec^\top\xvec' + c)^d$ | degree $d$, offset $c$ | interactions of a known order |
+| Gaussian (RBF) | $\exp(-\gamma\norm{\xvec - \xvec'}^2)$ | width $\gamma > 0$ | the default for low-dimensional dense data |
+| Laplacian | $\exp(-\gamma\norm{\xvec - \xvec'}_1)$ | width $\gamma > 0$ | rougher boundaries, heavy-tailed features |
+
+The Gaussian kernel is written here with $\gamma = 1/(2\ell^2)$, the form most libraries use. It is the usual first
+choice: it has one parameter, it can separate any labelling of distinct points, and with a large length-scale and a
+matching $C$ it behaves like a linear SVM. As $\gamma \to 0$ with $C = \tilde C/(2\gamma)$, the Gaussian-kernel SVM
+converges to the linear SVM with penalty $\tilde C$ <Cite id="keerthi2003" />, so a search over $(C, \gamma)$ includes
+the linear model as a limit. The linear kernel is still the better choice when the number of features is comparable to
+or larger than the number of points: the data are then usually close to linearly separable already, and a linear
+solver on the primal is far faster <Cite id="hsu2003" />. Strings, graphs and other non-vector data need their own
+<NoteLink to="kernels-for-structured-data">structured kernels</NoteLink>.
+
+### $C$ and $\gamma$ together
+
+For the Gaussian kernel the two hyperparameters interact. A large $\gamma$, a short length-scale, makes each bump
+narrow, so the boundary can follow individual points. A large $C$ makes violations expensive, so the boundary will
+follow them. Both push toward overfitting. A small $\gamma$ flattens the bumps until the boundary is nearly straight,
+and a small $C$ buys violations cheaply until every point sits at $\alpha_i = C$. Both push toward underfitting.
+
+The good settings therefore lie along a diagonal ridge: a smaller $\gamma$ needs a larger $C$ to keep the same
+flexibility. Searching one hyperparameter with the other fixed can stay off the ridge. The standard practice is a
+<NoteLink to="grid-search">grid search</NoteLink> over both on logarithmic scales, scored by
+<NoteLink to="cross-validation">cross-validation</NoteLink> after standardising the features. A common starting grid is
+$C \in \set{2^{-5}, 2^{-3}, \dots, 2^{15}}$ and $\gamma \in \set{2^{-15}, 2^{-13}, \dots, 2^{3}}$, refined around the
+best cell <Cite id="hsu2003" />. The <NoteLink to="median-heuristic">median heuristic</NoteLink> gives a starting
+$\gamma$ from the pairwise distances of the data.
+
+<KernelSvmGrid />
+
+The figure scores 81 machines on two noisy moons, each trained on 100 points and tested on 500 fresh ones. The
+underfitting corner, $C = 0.1$ and $\gamma = 0.01$, reaches 81% accuracy: every training point is a support vector at
+$\alpha_i = C$ and the boundary is almost straight. At $\gamma = 100$ and $C = 1000$, 96 of the 100 points are support
+vectors, the training error is zero and held-out accuracy falls to 89%. The best cells, 94% to 96%, run diagonally from
+$(C, \gamma) = (1, 3.2)$ through $(10, 1)$ and $(100, 0.32)$ to $(1000, 0.1)$.
+
+Choosing $(C, \gamma)$ by the held-out score and then quoting that same score overstates the accuracy, because the
+maximum of 81 noisy estimates is biased upward. Report the accuracy of the chosen machine on data the search never saw,
+or use <NoteLink to="nested-cross-validation">nested cross-validation</NoteLink> <Cite id="cawley2010" />.
+
 ## Cost
 
 Training with <Gloss name="smo">sequential minimal optimisation</Gloss> <Cite id="platt1998" /> needs kernel values on
 demand. Its cost grows between quadratically and cubically in $N$ in practice, and caching the $N \times N$ kernel
 matrix needs $O(N^2)$ memory. Prediction costs one kernel evaluation per support vector. Beyond a few hundred thousand
-points, approximate the kernel with <NoteLink to="random-fourier-features">random Fourier features</NoteLink> or a
-Nyström basis and train a linear SVM on the explicit features.
+points, <NoteLink to="kernel-approximation">approximate the kernel</NoteLink> with
+<NoteLink to="random-fourier-features">random Fourier features</NoteLink> or a Nyström basis and train a linear SVM on
+the explicit features.
 
 ## Assumptions
 

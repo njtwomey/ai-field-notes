@@ -1,18 +1,11 @@
-import { useMemo } from 'react'
-import {
-  choice,
-  Figure,
-  float,
-  formatNumber,
-  Plot,
-  Points,
-  Readout,
-  type Segment,
-  Segments,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
-import { stream, uniform } from 'aifn-compute/foundation/random'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { Choice, FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { Generator } from 'omai-engine/random'
+import { item } from 'omai-engine/tensor'
+import { type Segment, segmentCurve } from '../../_shared/charts'
 
 const STEPS = 4000
 const EVERY = 100
@@ -37,15 +30,15 @@ function schedule(step: number, sigma0: number): { eta: number; sigma: number } 
 }
 
 function train(kind: Lattice) {
-  const r = stream(7)
-  const data = Array.from({ length: N_DATA }, () => [uniform(r), uniform(r)] as [number, number])
+  const r = new Generator(7)
+  const data = Array.from({ length: N_DATA }, () => [item(r.uniform([])), item(r.uniform([]))] as [number, number])
   const grid = lattice(kind)
   const sigma0 = kind === 'chain' ? 10 : 4
   // Start every unit near the centre, so that training has to unfold the lattice.
-  const w = grid.map(() => [0.5 + 0.05 * (uniform(r) - 0.5), 0.5 + 0.05 * (uniform(r) - 0.5)])
+  const w = grid.map(() => [0.5 + 0.05 * (item(r.uniform([])) - 0.5), 0.5 + 0.05 * (item(r.uniform([])) - 0.5)])
   const snapshots: number[][][] = [w.map((p) => [...p])]
   for (let step = 1; step <= STEPS; step++) {
-    const x = data[Math.floor(uniform(r) * N_DATA)]
+    const x = data[Math.floor(item(r.uniform([])) * N_DATA)]
     let c = 0
     let best = Infinity
     w.forEach((p, j) => {
@@ -82,13 +75,11 @@ function quality(data: [number, number][], w: number[][], grid: [number, number]
 }
 
 export function SomUnfolding() {
-  const state = useFigureState({
-    kind: choice<Lattice>(LATTICES, 'grid', { label: 'lattice' }),
-    step: float(STEPS, { min: 0, max: STEPS, step: EVERY, label: 'training step' }),
-  })
+  const { values: state, set } = useParams({ kind: 'grid' as Lattice, step: STEPS })
+  const tk = useTokens()
   const run = useMemo(() => train(state.kind), [state.kind])
   const w = run.snapshots[state.step / EVERY]
-  const segments = useMemo(() => {
+  const latticeCurve = useMemo(() => {
     const index = new Map(run.grid.map((g, j) => [`${g[0]},${g[1]}`, j]))
     const out: Segment[] = []
     run.grid.forEach((g, j) => {
@@ -100,33 +91,66 @@ export function SomUnfolding() {
         if (k !== undefined) out.push({ from: [w[j][0], w[j][1]], to: [w[k][0], w[k][1]] })
       }
     })
-    return out
+    return segmentCurve(out)
   }, [run, w])
   const q = useMemo(() => quality(run.data, w, run.grid), [run, w])
   const { eta, sigma } = schedule(state.step, run.sigma0)
 
-  const xAxis = useAxis({ label: 'x₁', range: [-0.05, 1.05] })
-  const yAxis = useAxis({ label: 'x₂', range: [-0.05, 1.05], equal: xAxis })
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          points([
+            {
+              name: 'data',
+              x: run.data.map((p) => p[0]),
+              y: run.data.map((p) => p[1]),
+              colour: tk.muted,
+              opacity: 0.7,
+            },
+            { name: 'units', x: w.map((p) => p[0]), y: w.map((p) => p[1]), colour: tk.tab0 },
+          ]),
+          lines([{ ...latticeCurve, colour: tk.tab0, width: 1 }]),
+        ],
+        {
+          figure: fig,
+          aspect: 'equal',
+          x: { label: 'x₁', limits: [-0.05, 1.05] },
+          y: { label: 'x₂', limits: [-0.05, 1.05] },
+        },
+      ),
+    [run, w, latticeCurve, tk],
+  )
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="A self-organising map unfolds over the data"
-      state={state}
-      caption="400 points uniform in the unit square (grey) and the prototypes of the units (blue), joined along the lattice. All units start near the centre. Step through training: while the neighbourhood is wide, each update drags large parts of the lattice together and the map unfolds; as it narrows, units spread to cover the square. A chain of 40 units folds into a curve that fills the square while keeping its order. The topographic error counts points whose two nearest units are not lattice neighbours."
-
-      readouts={
+      controls={
         <>
-          <Readout label="learning rate η" value={formatNumber(eta)} />
-          <Readout label="neighbourhood width σ (lattice units)" value={formatNumber(sigma)} />
-          <Readout label="quantisation error" value={formatNumber(q.qe)} />
-          <Readout label="topographic error" value={formatNumber(q.te)} />
+          <Choice label="lattice" value={state.kind} options={LATTICES} onChange={(kind) => set({ kind })} />
+          <NumberField
+            label="training step"
+            value={state.step}
+            onChange={(v) => set({ step: Math.round(v / EVERY) * EVERY })}
+            min={0}
+            max={STEPS}
+            step={EVERY}
+            integer
+          />
         </>
       }
+      caption="400 points uniform in the unit square (grey) and the prototypes of the units (blue), joined along the lattice. All units start near the centre. Step through training: while the neighbourhood is wide, each update drags large parts of the lattice together and the map unfolds; as it narrows, units spread to cover the square. A chain of 40 units folds into a curve that fills the square while keeping its order. The topographic error counts points whose two nearest units are not lattice neighbours."
+      readouts={[
+        { label: 'learning rate η', value: formatNumber(eta) },
+        { label: 'neighbourhood width σ (lattice units)', value: formatNumber(sigma) },
+        { label: 'quantisation error', value: formatNumber(q.qe) },
+        { label: 'topographic error', value: formatNumber(q.te) },
+      ]}
     >
-      <Plot x={xAxis} y={yAxis}>
-        <Points name="data" x={run.data.map((p) => p[0])} y={run.data.map((p) => p[1])} muted />
-        <Points name="units" x={w.map((p) => p[0])} y={w.map((p) => p[1])} slot={0} />
-        <Segments segments={segments} />
-      </Plot>
-    </Figure>
+      <div className="mx-auto w-full max-w-lg">
+        <ResponsiveChart square build={build} />
+      </div>
+    </FigureFrame>
   )
 }

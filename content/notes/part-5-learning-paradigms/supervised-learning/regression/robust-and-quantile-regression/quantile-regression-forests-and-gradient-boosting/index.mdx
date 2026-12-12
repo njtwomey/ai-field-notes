@@ -2,27 +2,154 @@
 title: 'Quantile regression forests and quantile boosting'
 kind: technique
 summary: 'Trees give nonlinear conditional quantiles in two ways. A quantile regression forest keeps every training target in its leaves and reads quantiles off the forest-weighted sample; quantile boosting fits each tree to the gradient of the pinball loss.'
-tags: [regression, quantile-regression, trees, ensembles]
-aliases: ['quantile regression forest', 'quantile random forest', 'quantile gradient boosting']
+tags: [regression, quantile-regression, trees, ensembles, worked-example]
+aliases: ['quantile regression forest', 'quantile random forest', 'quantile gradient boosting', 'QRF']
 requires: [quantile-regression, random-forest, gradient-boosting]
-related: [probabilistic-boosting, conformalised-quantile-regression]
-references: []
-status: stub
-updated: 2026-10-17
+related: [probabilistic-boosting, conformalised-quantile-regression, heteroscedastic-regression, xgboost-lightgbm-catboost]
+references: [meinshausen2006quantile, friedman2001, breiman2001]
+status: draft
+updated: 2026-12-11
 ---
 
+import { TreeQuantileBands } from './TreeQuantileBands'
+
 <Definition>
-To be written.
+A **quantile regression forest** grows an ordinary <NoteLink to="random-forest">random forest</NoteLink> and, for a new
+input $\xvec$, gives each training target $y_i$ a weight $w_i(\xvec)$ that measures how often $\xvec$ and $\xvec_i$
+share a leaf. The predicted $\tau$-quantile is the $\tau$-quantile of the training targets under those weights
+<Cite id="meinshausen2006quantile" />. **Quantile boosting** is <NoteLink to="gradient-boosting">gradient
+boosting</NoteLink> with the pinball loss $\rho_\tau$: each tree is fitted to the negative gradient of the loss and each
+leaf takes the $\tau$-quantile of the residuals in it <Cite id="friedman2001" />.
 </Definition>
 
 ## Problem
 
+<NoteLink to="quantile-regression">Linear quantile regression</NoteLink> fits a straight line for each level $\tau$.
+When the median curves or the spread changes non-linearly with $\xvec$, or when many features interact, a line per level
+misses the shape. A basis expansion can bend the lines, but the analyst must choose the basis. Trees choose their own
+partition of the input space and handle interactions and mixed feature types without preprocessing, which is why they
+are the default for tabular regression. The question is how to make them output quantiles instead of means.
+
+A <NoteLink to="decision-tree">regression tree</NoteLink> already stores more than a mean: each leaf holds the training
+targets that fell into it. A forest averages leaf means and discards the rest. The two techniques below keep the
+distribution in different ways. The forest keeps the targets and reads quantiles from them afterwards. The booster
+changes the loss, so the trees are built for one quantile from the start.
+
 ## Mechanism
+
+### Quantile regression forests
+
+Grow $B$ trees exactly as for a random forest: bootstrap samples, a random subset of features at each split, splits
+chosen by reduction in squared error <Cite id="breiman2001" />. Let $\ell_b(\xvec)$ be the leaf of tree $b$ that
+contains $\xvec$, and $\abs{\ell_b(\xvec)}$ the number of training points in it. Define the weights
+
+$$
+w_i(\xvec) = \frac{1}{B}\sum_{b=1}^B \frac{\indicator\brack{\xvec_i \in \ell_b(\xvec)}}{\abs{\ell_b(\xvec)}}, \qquad i = 1, \dots, n.
+$$
+
+Each tree spreads weight $1/B$ evenly over the training points in the leaf with $\xvec$, so the weights are non-negative
+and sum to 1. The ordinary forest prediction is the weighted mean $\sum_i w_i(\xvec)\,y_i$, the average of the leaf
+means. The quantile forest uses the whole weighted sample instead. Its estimate of the conditional distribution function
+is
+
+$$
+\hat F(y \mid \xvec) = \sum_{i=1}^n w_i(\xvec)\,\indicator[y_i \le y],
+$$
+
+and its $\tau$-quantile is $\hat Q_\tau(\xvec) = \inf\set{y : \hat F(y \mid \xvec) \ge \tau}$, the smallest training
+target whose cumulative weight reaches $\tau$.
+
+Meinshausen proved that $\hat F$ converges to the true conditional distribution function when the leaves shrink in
+volume but keep a growing number of points <Cite id="meinshausen2006quantile" />. Every level comes from the same
+weights, so one forest serves all $\tau$ and its quantiles cannot cross. The Python `quantile-forest` package and R's
+`quantregForest` implement it.
+
+### Quantile boosting
+
+Gradient boosting builds $F_M(\xvec) = F_0 + \nu\sum_{m=1}^M h_m(\xvec)$ by adding trees $h_m$ that follow the negative
+gradient of the loss, with shrinkage $\nu \in (0, 1]$. For the pinball loss $\rho_\tau(y - F)$ the derivative in $F$ is
+$-\tau$ when $y > F$ and $1 - \tau$ when $y < F$. The pseudo-residuals at stage $m$ are therefore
+
+$$
+g_i = \begin{cases} \tau, & y_i > F_{m-1}(\xvec_i), \\ -(1 - \tau), & y_i < F_{m-1}(\xvec_i), \end{cases}
+$$
+
+two values only, as for absolute error. A regression tree fitted to the $g_i$ separates regions where the current fit is
+too low (many $+\tau$) from regions where it is too high. Each leaf $R_j$ then gets the value that minimises the pinball
+loss of the residuals in it,
+
+$$
+\gamma_j = \argmin_\gamma \sum_{\xvec_i \in R_j} \rho_\tau\paren{y_i - F_{m-1}(\xvec_i) - \gamma},
+$$
+
+which is the $\tau$-quantile of those residuals. The start $F_0$ is the $\tau$-quantile of all targets
+<Cite id="friedman2001" />.
+
+One model is fitted per level. Scikit-learn's `GradientBoostingRegressor` and `HistGradientBoostingRegressor` with
+`loss='quantile'`, LightGBM's `quantile` objective and <Gloss name="xgboost" />'s `reg:quantileerror` implement it;
+omai's `gradientBoostingRegressor` takes `loss: 'quantile'` and the level as `alpha`.
 
 ## Worked example
 
+**Forest weights.** Six training points have targets $y = (2, 5, 3, 8, 4, 6)$. A forest has two trees. A new input
+$\xvec$ lands in a leaf of tree 1 that holds points $\set{1, 2, 3}$, and in a leaf of tree 2 that holds points
+$\set{2, 3, 4, 5}$. Each tree gives weight $\frac12$, split evenly over its leaf:
+
+| point $i$ | 1 | 2 | 3 | 4 | 5 | 6 |
+| --- | --- | --- | --- | --- | --- | --- |
+| $y_i$ | 2 | 5 | 3 | 8 | 4 | 6 |
+| tree 1 share | $\frac16$ | $\frac16$ | $\frac16$ | 0 | 0 | 0 |
+| tree 2 share | 0 | $\frac18$ | $\frac18$ | $\frac18$ | $\frac18$ | 0 |
+| $w_i(\xvec)$ | 0.167 | 0.292 | 0.292 | 0.125 | 0.125 | 0 |
+
+The forest mean is $\sum_i w_i y_i = 4.17$, the average of the leaf means $10/3$ and $5$. Sort the targets with their
+weights and accumulate: $y = 2$ reaches $0.167$, $y = 3$ reaches $0.458$, $y = 4$ reaches $0.583$, $y = 5$ reaches
+$0.875$ and $y = 8$ reaches $1$. The 0.1-quantile is 2, the median is 4 (the first target whose cumulative weight
+reaches 0.5) and the 0.9-quantile is 8. Point 6 never shares a leaf with $\xvec$ and plays no part.
+
+**One boosting stage at $\tau = 0.8$.** On the same six targets, $F_0$ is their 0.8-quantile. Five of the six values are
+at most 6, a fraction $0.83 \ge 0.8$, and only four are at most 5, so $F_0 = 6$. The pseudo-residuals are $+0.8$ for the
+target 8, which lies above, and $-0.2$ for the four targets below; the target 6 sits on the fit. Suppose the first tree
+splits the points into leaf A $= \set{1, 2, 3}$ and leaf B $= \set{4, 5, 6}$. The residuals $y_i - 6$ are $-4, -1, -3$
+in A and $2, -2, 0$ in B. Their 0.8-quantiles are $-1$ and $2$. With $\nu = 1$ the fit becomes 5 in leaf A and 8 in leaf
+B, the 0.8-quantiles of each leaf's targets. With $\nu = 0.1$ it moves to $5.9$ and $6.2$, and later stages continue the
+move.
+
+<TreeQuantileBands />
+
 ## Cost
+
+A quantile forest trains exactly like a random forest. Prediction needs, for each tree, the training points in the
+query's leaf: storing the leaf index of every training point costs $O(nB)$ memory, and a query visits about $B$ times
+the leaf size points before a weighted sort. Leaves of 5 to 20 points keep this cheap for any number of levels.
+
+Quantile boosting costs one boosted model per level. Ten levels cost ten times the training of a single booster, and
+each model has its own <Gloss name="learning-rate">learning rate</Gloss>, depth and number of trees to tune.
+Histogram-based boosters train each model in seconds on hundreds of thousands of rows.
 
 ## Trade-offs
 
+- **One model or one per level.** The forest answers every level at once and its quantiles never cross. Boosted models
+  are fitted independently and can cross; sort their predictions at each $\xvec$.
+- **Splits built for the mean.** The forest's splits reduce squared error, so a feature that changes only the spread of
+  $y$, not its mean, is rarely split on. The weights then ignore it and the bands do not widen where they should.
+  Quantile boosting splits on the pinball gradient of the level in question and does pick up such features.
+- **Shape of the curves.** Forest quantiles are values of observed targets, so they are step functions in $\xvec$, never
+  leave the range of the training targets, and flatten beyond the edge of the data. Boosted curves are sums of many
+  small steps and are smoother.
+- **Extreme levels.** For $\tau$ near 1 a forest needs leaves with enough points above the quantile; small leaves give
+  jagged, under-dispersed upper curves. A booster's gradients are $+\tau$ for the few points above and $-(1 - \tau)$ for
+  the many below, and its leaf values chase those few points, so the extreme curves overfit as trees are added. In the
+  figure's defaults the boosted 90% band covers about 83% of new points and the forest's about 88%.
+
 ## Pitfalls
+
+- **In-sample bands are too narrow.** A training point always shares its leaves with itself, so forest quantiles
+  evaluated on the training inputs cover their own targets too often. Evaluate on held-out data or with out-of-bag
+  weights.
+- **Leaf size sets the resolution.** With one point per leaf, each tree contributes a single target, and quantiles come
+  from at most $B$ values that are themselves noisy. Use a minimum leaf size of about 5 to 20.
+- **No coverage guarantee.** Neither method promises that a 90% band covers 90% of new points. Calibrate the band on
+  held-out data with <NoteLink to="conformalised-quantile-regression">conformalised quantile regression</NoteLink>.
+- **Means from quantile models.** Averaging the 0.1-, 0.5- and 0.9-quantile predictions does not give the conditional
+  mean. Fit the mean separately, or average the forest's weighted targets.

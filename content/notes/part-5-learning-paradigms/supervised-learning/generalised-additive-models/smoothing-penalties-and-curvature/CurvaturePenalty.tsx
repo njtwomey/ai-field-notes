@@ -1,23 +1,17 @@
-import { useMemo } from 'react'
+import { useCallback, useMemo, useState } from 'react'
+import palette from '@design/palette.json'
+import { cartesian, heatmap, histogram, lines, points } from 'omai-render/charts'
+import { extentOf, niceRange, padRange, unionRange, type Figure, type Range } from 'omai-render/figure'
 import {
-  Bars,
-  choice,
-  Curve,
-  Figure,
-  float,
-  formatNumber,
-  Handle,
-  int,
-  Plot,
-  Points,
-  Raster,
-  Readout,
-  seriesLayers,
-  type SeriesSpec,
-  useAxis,
-  slider,
-  useFigureState,
-} from 'aifn-render'
+  Choice,
+  DraggableLine,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
 import {
   basisSize,
   crossProduct,
@@ -28,8 +22,8 @@ import {
   transposeTimes,
   uniformKnots,
 } from '../_shared/core-smoothing'
-import { linspace, toFlat } from 'aifn-compute/foundation/tensor'
-import { normal, stream, uniform } from 'aifn-compute/foundation/random'
+import { Generator, keyFromPath } from 'omai-engine/random'
+import { item, linspace, toFlat } from 'omai-engine/tensor'
 
 type Order = '1' | '2' | '3'
 const ORDER_OPTIONS = [
@@ -46,42 +40,98 @@ const P = basisSize(KNOTS)
 /** Greville abscissa of B-spline k: the mean of its interior knots, where it peaks for equally spaced knots. */
 const greville = (t: number[], k: number, q = 3) => t.slice(k + 1, k + q + 1).reduce((a, b) => a + b, 0) / q
 
+/** A y range that only grows, so the axis holds the union of every range shown. */
+function useHeldRange(fit: Range): Range {
+  const [held, setHeld] = useState<Range>(fit)
+  const next = unionRange([held, fit]) ?? fit
+  if (next[0] !== held[0] || next[1] !== held[1]) setHeld(next)
+  return next
+}
+const fitRange = (ys: number[]): Range => niceRange(padRange(extentOf(ys) ?? [-1, 1], 0.04))
+
+/** Several curves on the grid as one NaN-broken curve, so they share one legend entry. */
+const joined = (ys: number[][]) => ({
+  x: ys.flatMap((_, i) => (i === 0 ? GRID : [NaN, ...GRID])),
+  y: ys.flatMap((y, i) => (i === 0 ? y : [NaN, ...y])),
+})
+
 /** Eight cubic B-splines, their m-th derivatives and the penalty matrix S_kl = ∫ B_k^(m) B_l^(m) dx. */
 export function PenaltyMatrix() {
-  const state = useFigureState({
-    order: choice<Order>(ORDER_OPTIONS, '2', { label: 'penalised derivative' }),
-    k: slider(1, P, 4, { step: 1, label: 'basis function k', format: (v) => String(v) }),
-  })
+  const { values: state, set } = useParams({ order: '2' as Order, k: 4 })
   const { order, k } = state
+  const tk = useTokens()
   const m = Number(order)
   const t = KNOTS
   const p = P
-  const values = useMemo(() => designMatrix(GRID, t), [t])
+  const basisValues = useMemo(() => designMatrix(GRID, t), [t])
   const derivs = useMemo(() => designMatrix(GRID, t, 3, m), [t, m])
   const S = useMemo(() => derivativePenalty(t, 3, m, 0, 1), [t, m])
   const scale = Math.max(...S.flat().map(Math.abs))
-  const idx = Array.from({ length: p }, (_, i) => i + 1)
+  const idx = useMemo(() => Array.from({ length: p }, (_, i) => i + 1), [p])
 
-  const lines = (M: number[][]): SeriesSpec[] =>
-    idx.map((j) => ({
-      name: j === k ? `B${j}` : 'other B-splines',
-      type: 'line',
-      x: GRID,
-      y: M.map((row) => row[j - 1]),
-      ...(j === k ? { slot: 0 } : { muted: true }),
-    }))
+  const basisLines = useCallback(
+    (M: number[][]) => {
+      const column = (j: number) => M.map((row) => row[j - 1])
+      const others = idx.filter((j) => j !== k).map(column)
+      return lines([
+        { name: 'other B-splines', ...joined(others), colour: tk.muted, width: 1, opacity: 0.7 },
+        { name: `B${k}`, x: GRID, y: column(k), colour: tk.tab0 },
+      ])
+    },
+    [idx, k, tk],
+  )
   const row = S[k - 1]
   const rank = p - m
   const rowSum = row.reduce((a, b) => a + b, 0)
+  const derivRange = useHeldRange(fitRange(derivs.flat()))
+  const surface = useMemo(
+    () =>
+      heatmap(
+        S.map((r) => r.map((v) => v / scale)),
+        {
+          x: idx,
+          y: idx,
+          smooth: 'cells',
+          ramp: [...palette.diverging.negative, palette.diverging.midpoint[tk.mode], ...palette.diverging.positive],
+          range: [-1, 1],
+          label: 'S_kl / max|S|',
+        },
+      ),
+    [S, scale, idx, tk],
+  )
 
-  const xAxis = useAxis({ label: 'x', range: [0, 1] })
-  const yAxis = useAxis({ label: 'B_k(x)', range: [0, 0.7] })
-  const xAxis2 = useAxis({ label: 'x', range: [0, 1] })
-  const yAxis2 = useAxis({ label: `B_k${PRIME[order]}(x)`, hold: 'union' })
-  const xAxis3 = useAxis({ label: 'l' })
-  const yAxis3 = useAxis({ label: 'k' })
+  const buildValues = useCallback(
+    (fig: Figure) =>
+      cartesian([basisLines(basisValues)], {
+        figure: fig,
+        x: { label: 'x', limits: [0, 1] },
+        y: { label: 'B_k(x)', limits: [0, 0.7] },
+      }),
+    [basisLines, basisValues],
+  )
+  const buildDerivs = useCallback(
+    (fig: Figure) =>
+      cartesian([basisLines(derivs)], {
+        figure: fig,
+        x: { label: 'x', limits: [0, 1] },
+        y: { label: `B_k${PRIME[order]}(x)`, limits: derivRange },
+      }),
+    [basisLines, derivs, order, derivRange],
+  )
+  const buildMatrix = useCallback(
+    (fig: Figure) =>
+      cartesian([surface, points([{ x: [k], y: [k], colour: tk.fg, symbol: 'diamond', size: 16 }])], {
+        figure: fig,
+        x: { label: 'l', limits: [0.5, p + 0.5] },
+        y: { label: 'k', limits: [0.5, p + 0.5] },
+      }),
+    [surface, k, p, tk],
+  )
+
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="From basis functions to the penalty matrix"
       caption={
         <>
@@ -91,46 +141,56 @@ export function PenaltyMatrix() {
           derivative, and S has rank p − m.
         </>
       }
-      state={state}
-      readouts={
+      controls={
         <>
-          <Readout label={`S_kk`} value={formatNumber(row[k - 1])} />
-          <Readout label="row sum of S" value={formatNumber(Math.abs(rowSum) < 1e-9 * scale ? 0 : rowSum)} />
-          <Readout label="rank of S" value={`${rank} of ${p}`} />
-          <Readout label="null space" value={m === 1 ? 'constants' : m === 2 ? 'lines' : 'quadratics'} />
+          <Choice
+            label="penalised derivative"
+            value={order}
+            options={ORDER_OPTIONS}
+            onChange={(v) => set({ order: v })}
+          />
+          <NumberField
+            label="basis function k"
+            value={k}
+            onChange={(v) => set({ k: v })}
+            min={1}
+            max={P}
+            step={1}
+            integer
+          />
         </>
       }
+      readouts={[
+        { label: 'S_kk', value: formatNumber(row[k - 1]) },
+        { label: 'row sum of S', value: formatNumber(Math.abs(rowSum) < 1e-9 * scale ? 0 : rowSum) },
+        { label: 'rank of S', value: `${rank} of ${p}` },
+        { label: 'null space', value: m === 1 ? 'constants' : m === 2 ? 'lines' : 'quadratics' },
+      ]}
     >
       <div className="grid gap-2 lg:grid-cols-3">
-        <Plot x={xAxis} y={yAxis} height={240}>
-          {seriesLayers(lines(values))}
-          <Handle
-            kind="x"
-            at={greville(t, k - 1)}
-            label={`B${k}`}
-            onDrag={(x) => {
-              // Pick the basis function whose peak is nearest the pointer.
-              const dist = idx.map((j) => Math.abs(greville(t, j - 1) - x))
-              state.set('k', dist.indexOf(Math.min(...dist)) + 1)
-            }}
-          />
-        </Plot>
-        <Plot x={xAxis2} y={yAxis2} height={240}>
-          {seriesLayers(lines(derivs))}
-        </Plot>
-        <Plot x={xAxis3} y={yAxis3} height={240}>
-          <Raster
-            x={idx}
-            y={idx}
-            z={S.map((r) => r.map((v) => v / scale))}
-            scale={'diverging'}
-            range={[-1, 1]}
-            valueLabel={'S_kl / max|S|'}
-          />
-          <Points x={[k]} y={[k]} emphasis live />
-        </Plot>
+        <ResponsiveChart
+          className="min-w-0"
+          aspect={240 / 240}
+          build={buildValues}
+          overlay={
+            <DraggableLine
+              axis="x"
+              value={greville(t, k - 1)}
+              min={0}
+              max={1}
+              label={`B${k}`}
+              onChange={(x) => {
+                // Pick the basis function whose peak is nearest the pointer.
+                const dist = idx.map((j) => Math.abs(greville(t, j - 1) - x))
+                set({ k: dist.indexOf(Math.min(...dist)) + 1 })
+              }}
+            />
+          }
+        />
+        <ResponsiveChart className="min-w-0" aspect={240 / 240} build={buildDerivs} />
+        <ResponsiveChart className="min-w-0" aspect={240 / 240} build={buildMatrix} />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }
 
@@ -140,19 +200,16 @@ const truth = (x: number) => Math.sin(2 * Math.PI * x) + 0.6 * x
 
 /** A penalised cubic spline in the Demmler–Reinsch basis: the fit, its m-th derivative and the shrinkage factors. */
 export function PenaltyShrinkage() {
-  const state = useFigureState({
-    order: choice<Order>(ORDER_OPTIONS, '2', { label: 'penalised derivative' }),
-    logLambda: float(-4, { min: -10, max: 4, step: 0.1, label: 'log₁₀ λ', format: (v) => v.toFixed(1) }),
-    seed: int(3, { ge: 0, label: 'seed' }),
-  })
-  const m = Number(state.order)
-  const lambda = 10 ** state.logLambda
+  const { values, set } = useParams({ order: '2' as Order, logLambda: -4, seed: 3 })
+  const tk = useTokens()
+  const m = Number(values.order)
+  const lambda = 10 ** values.logLambda
 
   const data = useMemo(() => {
-    const r = stream(state.seed)
-    const x = Array.from({ length: N }, () => uniform(r))
-    return { x, y: x.map((xi) => truth(xi) + 0.3 * normal(r)) }
-  }, [state.seed])
+    const r = new Generator(keyFromPath(0, values.seed))
+    const x = Array.from({ length: N }, () => item(r.uniform([])))
+    return { x, y: x.map((xi) => truth(xi) + 0.3 * item(r.normal([]))) }
+  }, [values.seed])
   const t = useMemo(() => uniformKnots(K, 0, 1), [])
   const B = useMemo(() => designMatrix(data.x, t), [data, t])
   const BtB = useMemo(() => crossProduct(B), [B])
@@ -181,25 +238,61 @@ export function PenaltyShrinkage() {
   const penalty = dr.d.reduce((acc, d, k) => acc + (k < nullDim ? 0 : d) * (s[k] * shrink[k]) ** 2, 0)
   const edf = shrink.reduce((a, b) => a + b, 0)
 
-  const fitSeries = [
-    { name: 'data', x: data.x, y: data.y, muted: true },
-    { name: 'λ → ∞ limit', x: GRID, y: times(gridB, limit), slot: 1, dashed: true },
-    { name: 'fit', x: GRID, y: times(gridB, beta), slot: 0 },
-  ] as const
-  const derivSeries = [{ name: `f${PRIME[state.order]}`, x: GRID, y: times(gridD, beta), slot: 0 }] as const
   const ks = shrink.map((_, k) => k + 1)
-  const shrinkSeries = [{ name: '1 / (1 + λ d_k)', x: ks, y: shrink, slot: 0 }] as const
+  const limitCurve = times(gridB, limit)
+  const fitCurve = times(gridB, beta)
+  const derivCurve = times(gridD, beta)
+  const derivRange = useHeldRange(fitRange(derivCurve))
 
-  const xAxis = useAxis({ label: 'x', range: [0, 1] })
-  const yAxis = useAxis({ label: 'y', range: [-2, 2.5] })
-  const xAxis2 = useAxis({ label: 'x', range: [0, 1] })
-  const yAxis2 = useAxis({ label: `f${PRIME[state.order]}(x)`, hold: 'union' })
-  const xAxis3 = useAxis({ label: 'k', range: [0.5, ks.length + 0.5] })
-  const yAxis3 = useAxis({ label: 'shrinkage', range: [0, 1] })
+  const buildFit = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          points([{ name: 'data', x: data.x, y: data.y, colour: tk.muted }]),
+          lines([
+            { name: 'λ → ∞ limit', x: GRID, y: limitCurve, colour: tk.tab1, dash: 'dashed' },
+            { name: 'fit', x: GRID, y: fitCurve, colour: tk.tab0 },
+          ]),
+        ],
+        { figure: fig, x: { label: 'x', limits: [0, 1] }, y: { label: 'y', limits: [-2, 2.5] } },
+      ),
+    [data, limitCurve, fitCurve, tk],
+  )
+  const buildDeriv = useCallback(
+    (fig: Figure) =>
+      cartesian([lines([{ name: `f${PRIME[values.order]}`, x: GRID, y: derivCurve, colour: tk.tab0 }])], {
+        figure: fig,
+        x: { label: 'x', limits: [0, 1] },
+        y: { label: `f${PRIME[values.order]}(x)`, limits: derivRange },
+      }),
+    [derivCurve, values.order, derivRange, tk],
+  )
+  const buildShrink = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          histogram(ks, {
+            bins: ks.flatMap((k) => [k - 0.4, k + 0.4]),
+            weights: shrink,
+            name: '1 / (1 + λ d_k)',
+            colour: tk.tab0,
+            opacity: 1,
+          }),
+        ],
+        {
+          figure: fig,
+          x: { label: 'k', limits: [0.5, ks.length + 0.5] },
+          y: { label: 'shrinkage', limits: [0, 1] },
+        },
+      ),
+    [ks, shrink, tk],
+  )
+
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="The penalty as shrinkage"
-      state={state}
       caption={
         <>
           Eighty noisy points and a penalised cubic spline with 23 basis functions. The centre chart shows the m-th
@@ -209,29 +302,38 @@ export function PenaltyShrinkage() {
           grows the fit tends to the dashed least-squares polynomial.
         </>
       }
-
-      readouts={
+      controls={
         <>
-          <Readout label="edf = Σ 1/(1 + λd_k)" value={formatNumber(edf)} />
-          <Readout label={`∫ f${PRIME[state.order]}(x)² dx`} value={formatNumber(penalty)} />
-          <Readout label="RSS" value={formatNumber(rss)} />
-          <Readout label="zero eigenvalues d_k" value={String(nullDim)} />
+          <Choice
+            label="penalised derivative"
+            value={values.order}
+            options={ORDER_OPTIONS}
+            onChange={(v) => set({ order: v })}
+          />
+          <NumberField
+            label="log₁₀ λ"
+            value={values.logLambda}
+            onChange={(v) => set({ logLambda: v })}
+            min={-10}
+            max={4}
+            step={0.1}
+            format={(v) => v.toFixed(1)}
+          />
+          <NumberField label="seed" value={values.seed} onChange={(v) => set({ seed: v })} min={0} integer />
         </>
       }
+      readouts={[
+        { label: 'edf = Σ 1/(1 + λd_k)', value: formatNumber(edf) },
+        { label: `∫ f${PRIME[values.order]}(x)² dx`, value: formatNumber(penalty) },
+        { label: 'RSS', value: formatNumber(rss) },
+        { label: 'zero eigenvalues d_k', value: String(nullDim) },
+      ]}
     >
       <div className="grid gap-2 lg:grid-cols-3">
-        <Plot x={xAxis} y={yAxis} height={250}>
-          <Points {...fitSeries[0]} />
-          <Curve {...fitSeries[1]} />
-          <Curve {...fitSeries[2]} />
-        </Plot>
-        <Plot x={xAxis2} y={yAxis2} height={250}>
-          <Curve {...derivSeries[0]} />
-        </Plot>
-        <Plot x={xAxis3} y={yAxis3} height={250}>
-          <Bars {...shrinkSeries[0]} />
-        </Plot>
+        <ResponsiveChart className="min-w-0" aspect={240 / 250} build={buildFit} />
+        <ResponsiveChart className="min-w-0" aspect={240 / 250} build={buildDeriv} />
+        <ResponsiveChart className="min-w-0" aspect={240 / 250} build={buildShrink} />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

@@ -1,241 +1,190 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import palette from '@design/palette.json'
+import { cartesian, heatmap, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  ControlRow,
-  Curve,
-  Figure,
+  FigureFrame,
   Player,
-  Plot,
-  Plots,
-  Points,
-  Raster,
-  Readout,
+  ResponsiveChart,
   Select,
-  formatNumber,
-  useAxis,
-} from 'aifn-render'
-import { normals, stream } from 'aifn-compute/foundation/random'
-import { moons, pinwheel } from 'aifn-methods/data/synthetic'
-import { jemRun, type JemCheckpoint, type JemRun, type JemTrack } from 'aifn-methods/generative/energy'
+  useJob,
+  useParams,
+  usePlayback,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { contentStage } from '@/workers/stage'
+import { expit } from 'omai-engine/numerics/special'
+import { fromStorage, logsumexp, neg, sub, take, toFlat } from 'omai-engine/tensor'
+import type { JemDataset, JemInput, JemResult } from './jem.stage'
 
-const DATASETS = [
+type Model = 'jem' | 'ce'
+type View = 'energy' | 'prob'
+
+const DATASETS: { value: JemDataset; label: string }[] = [
   { value: 'moons', label: 'Two moons (non-linear separation)' },
   { value: 'pinwheel', label: 'Pinwheel (multi-modal petals)' },
 ]
 
-const MODELS = [
+const MODELS: { value: Model; label: string }[] = [
   { value: 'jem', label: 'JEM (Cross-Entropy + Contrastive Divergence)' },
   { value: 'ce', label: 'Standard Cross-Entropy Classifier' },
 ]
 
-const VIEWS = [
+const VIEWS: { value: View; label: string }[] = [
   { value: 'energy', label: 'Energy surface E(x) = -logsumexp f(x)' },
   { value: 'prob', label: 'Predictive confidence P(y = 1 | x)' },
 ]
 
+const STEPS = 150
+
+/** The last finished result of a job, kept while a new one runs. */
+function useLastResult<R>(result: R | undefined): R | undefined {
+  const [held, setHeld] = useState(result)
+  if (result !== undefined && result !== held) setHeld(result)
+  return result ?? held
+}
+
 export function JemExplorer() {
-  const [dataChoice, setDataChoice] = useState<'moons' | 'pinwheel'>('moons')
-  const [modelType, setModelType] = useState<'jem' | 'ce'>('jem')
-  const [viewType, setViewType] = useState<'energy' | 'prob'>('energy')
-  const [checkpointIndex, setCheckpointIndex] = useState(0)
+  const { values, set } = useParams({ dataset: 'moons' as JemDataset, model: 'jem' as Model, view: 'energy' as View })
+  const t = useTokens()
 
-  const steps = 150
-
-  // Run the JEM simulation
-  const runResult = useMemo(() => {
-    const s = stream(`jem-${dataChoice}`)
-    const sTest = stream(`jem-${dataChoice}-test`)
-    const sOod = stream(`jem-${dataChoice}-ood`)
-
-    let rawData
-    let testData
-    if (dataChoice === 'moons') {
-      rawData = moons(s, { n: 300, noise: 0.1 })
-      testData = moons(sTest, { n: 100, noise: 0.1 })
-    } else {
-      rawData = pinwheel(s, { n: 300, arms: 2, noise: 0.05 })
-      testData = pinwheel(sTest, { n: 100, arms: 2, noise: 0.05 })
-    }
-    const ood = { x: normals(sOod, [100, 2]) }
-
-    const gen = jemRun(rawData, testData, ood, {
-      steps,
-      hidden: [32, 32],
-      grid: 36,
-      checkpoints: 10,
-      seed: 42,
-    })
-
-    let last: JemRun | null = null
-    for (const snap of gen) {
-      last = snap
-    }
-    return last
-  }, [dataChoice, steps])
-
-  const run = runResult
-  const track: JemTrack | null = useMemo(() => {
-    if (!run) return null
-    return (modelType === 'jem' ? (run as any).jem : (run as any).ce) ?? null
-  }, [run, modelType])
-
+  // Both models train in the stage worker; a new dataset replaces the run.
+  const dataset = values.dataset
+  const stages = useMemo(() => {
+    const input: JemInput = { dataset, steps: STEPS, seed: 42 }
+    return [
+      contentStage<undefined, JemResult>({
+        name: 'training both classifiers',
+        module: 'joint-energy-models/jem',
+        fn: 'trainJem',
+        input: () => input,
+      }),
+    ]
+  }, [dataset])
+  const job = useJob<JemResult>({ stages, inputs: [dataset] })
+  const run = useLastResult(job.phase === 'done' ? job.result : undefined)
+  const track = run ? (values.model === 'jem' ? run.jem : run.ce) : undefined
   const checkpoints = track?.checkpoints ?? []
-  const numCheckpoints = checkpoints.length
-  const currentIdx = Math.min(checkpointIndex, Math.max(0, numCheckpoints - 1))
-  const currentCheckpoint: JemCheckpoint | null = checkpoints[currentIdx] ?? null
 
-  const box = run?.box ?? 3.5
-  const gridAxis = useMemo(() => (run ? Array.from(run.gridX) : []), [run])
+  const playback = usePlayback(Math.max(1, checkpoints.length), { fps: 60 })
+  const { pause, seek } = playback
+  useEffect(() => {
+    pause()
+    seek(0)
+  }, [run, pause, seek])
+  const current = checkpoints[Math.min(playback.frame, checkpoints.length - 1)]
 
-  // Training data points
-  const trainPoints = useMemo(() => {
-    if (!run) return { c0: { x: [], y: [] }, c1: { x: [], y: [] } }
-    const flat = (run as any).data ?? new Float64Array()
-    const labels = (run as any).labels ?? new Int32Array()
-    const n = Math.min(200, flat.length / 2)
-    const c0X: number[] = []
-    const c0Y: number[] = []
-    const c1X: number[] = []
-    const c1Y: number[] = []
-
-    for (let i = 0; i < n; i++) {
-      const x = flat[2 * i]
-      const y = flat[2 * i + 1]
-      const l = labels[i]
-      if (l === 0) {
-        c0X.push(x)
-        c0Y.push(y)
-      } else {
-        c1X.push(x)
-        c1Y.push(y)
-      }
-    }
-    return { c0: { x: c0X, y: c0Y }, c1: { x: c1X, y: c1Y } }
-  }, [run])
-
-  // Negative samples generated by Langevin dynamics (SGLD)
-  const negativeSamples = useMemo(() => {
-    if (!currentCheckpoint || !currentCheckpoint.samples || modelType === 'ce') {
-      return { x: [], y: [] }
-    }
-    const flat = currentCheckpoint.samples
-    const n = flat.length / 2
-    const xs: number[] = []
-    const ys: number[] = []
-    for (let i = 0; i < n; i++) {
-      xs.push(flat[2 * i])
-      ys.push(flat[2 * i + 1])
-    }
-    return { x: xs, y: ys }
-  }, [currentCheckpoint, modelType])
-
-  // Raster surface (Energy E(x) or probability p(y=1 | x))
-  const surfaceMatrix = useMemo(() => {
-    if (!currentCheckpoint || !run) return []
+  // E(x) = -logsumexp(f0, f1) or p(y = 1 | x) = sigmoid(f1 - f0) on the grid, as a memoised heatmap layer.
+  const surface = useMemo(() => {
+    if (!run || !current) return null
     const g = run.gridX.length
-    const logits = currentCheckpoint.logits
-    const K = run.classes ?? 2
-    const m: number[][] = []
+    const f = take(fromStorage(Float64Array.from(current.logits), [g * g, run.classes], 'float64'), [0, 1], 1)
+    const flat = toFlat(values.view === 'energy' ? neg(logsumexp(f, 1)) : expit(sub(take(f, 1, 1), take(f, 0, 1))))
+    const z = Array.from({ length: g }, (_, i) => Array.from(flat.slice(i * g, (i + 1) * g)))
+    const centre = values.view === 'energy' ? (Math.min(...flat) + Math.max(...flat)) / 2 : 0.5
+    const half = Math.max(1e-9, ...Array.from(flat, (v) => Math.abs(v - centre)))
+    return heatmap(z, {
+      x: run.gridX,
+      y: run.gridX,
+      ramp: [...palette.diverging.negative, palette.diverging.midpoint[t.mode], ...palette.diverging.positive],
+      centre,
+      range: [centre - half, centre + half],
+      label: values.view === 'energy' ? 'E(x)' : 'P(y = 1 | x)',
+    })
+  }, [run, current, values.view, t.mode])
 
-    for (let i = 0; i < g; i++) {
-      const row: number[] = []
-      for (let j = 0; j < g; j++) {
-        const offset = (i * g + j) * K
-        const f0 = logits[offset] ?? 0
-        const f1 = logits[offset + 1] ?? 0
+  const buildPlane = useCallback(
+    (fig: Figure) => {
+      const box = run?.box ?? 3.5
+      const shown = (run?.data ?? []).slice(0, 200)
+      const labels = run?.labels ?? []
+      const cls = (c: number) => shown.filter((_, i) => labels[i] === c)
+      const negatives = values.model === 'jem' ? (current?.samples ?? []) : []
+      const sets = [
+        { name: 'class 1', pts: cls(0), colour: t.tab0, size: 4 },
+        { name: 'class 2', pts: cls(1), colour: t.tab1, size: 4 },
+        { name: 'SGLD samples', pts: negatives, colour: t.tab2, size: 5 },
+      ]
+        .filter((s) => s.pts.length > 0)
+        .map((s) => ({
+          name: s.name,
+          x: s.pts.map((p) => p[0]),
+          y: s.pts.map((p) => p[1]),
+          colour: s.colour,
+          size: s.size,
+        }))
+      return cartesian([...(surface ? [surface] : []), ...(sets.length ? [points(sets)] : [])], {
+        figure: fig,
+        title: 'State space, energy surface & SGLD negative samples',
+        aspect: 'equal',
+        x: { label: 'x₁', limits: [-box, box] },
+        y: { label: 'x₂', limits: [-box, box] },
+      })
+    },
+    [run, current, surface, values.model, t],
+  )
+  const buildLoss = useCallback(
+    (fig: Figure) => {
+      const ce = track?.crossEntropy ?? []
+      return cartesian(
+        [
+          lines([
+            { name: 'cross-entropy', x: ce.map((_, i) => i + 1), y: ce, colour: t.tab0 },
+            ...(current
+              ? [{ x: [current.step, current.step], y: [0, 2], colour: t.muted, dash: 'dashed' as const, width: 1 }]
+              : []),
+          ]),
+        ],
+        {
+          figure: fig,
+          title: 'Classification Cross-Entropy Loss',
+          legend: false,
+          x: { label: 'Update step', limits: [0, Math.max(1, ce.length)] },
+          y: { label: 'Cross-entropy loss', limits: [0, 2] },
+        },
+      )
+    },
+    [track, current, t],
+  )
 
-        if (viewType === 'energy') {
-          // E(x) = -log(e^f0 + e^f1) = -max(f0, f1) - log(1 + exp(-|f0 - f1|))
-          const maxF = Math.max(f0, f1)
-          const energy = -(maxF + Math.log(1 + Math.exp(-Math.abs(f0 - f1))))
-          row.push(energy)
-        } else {
-          // p(y=1 | x) = sigmoid(f1 - f0)
-          const diff = f1 - f0
-          const prob = 1 / (1 + Math.exp(-diff))
-          row.push(prob)
-        }
-      }
-      m.push(row)
-    }
-    return m
-  }, [currentCheckpoint, run, viewType])
-
-  const planeAxisX = useAxis({ label: 'x₁', range: [-box, box] })
-  const planeAxisY = useAxis({ label: 'x₂', range: [-box, box] })
-
-  const lossSteps = useMemo(() => {
-    const len = track?.crossEntropy.length ?? 0
-    return Array.from({ length: len }, (_, i) => i + 1)
-  }, [track])
-
-  const ceLoss = useMemo(() => {
-    if (!track) return []
-    return Array.from(track.crossEntropy)
-  }, [track])
-
-  const lossX = useAxis({ label: 'Update step', range: [0, Math.max(1, lossSteps.length)] })
-  const lossY = useAxis({ label: 'Cross-entropy loss', range: [0, 2] })
-
-  const meanDataEnergy = track && track.dataEnergy ? track.dataEnergy[track.dataEnergy.length - 1] : NaN
+  const meanDataEnergy = track?.dataEnergy.at(-1)
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Joint Energy-Based Models (JEM) & SGLD Sampling"
-      purpose="Compare JEM and Softmax Cross-Entropy on energy landscape calibration, OOD detection, and SGLD Langevin sampling."
-      caption={
-        'Joint Energy-based Model vs standard Cross-Entropy Classifier (Grathwohl et al., 2020). JEM trains the classifier logits f(x)[y] as an unnormalised energy model E(x) = -logsumexp f(x) alongside the classification cross-entropy. A standard classifier assigns confident probabilities far away from data, while JEM assigns high energy to out-of-distribution regions and samples data modes via Langevin dynamics (SGLD).'
+      playback={playback}
+      controls={
+        <>
+          <Select label="Dataset" value={values.dataset} options={DATASETS} onChange={(v) => set({ dataset: v })} />
+          <Select label="Model" value={values.model} options={MODELS} onChange={(v) => set({ model: v })} />
+          <Select
+            label="Surface visualisation"
+            value={values.view}
+            options={VIEWS}
+            onChange={(v) => set({ view: v })}
+          />
+          <div className="w-full">
+            <Player controller={playback} stamp={(f) => `step ${checkpoints[f]?.step ?? 0}`} />
+          </div>
+        </>
       }
+      readouts={[
+        { label: 'Accuracy', value: current ? `${formatNumber(100 * current.accuracy)}%` : '—' },
+        { label: 'Calibration (ECE)', value: current ? formatNumber(current.ece) : '—' },
+        { label: 'Mean Data Energy', value: meanDataEnergy === undefined ? '—' : formatNumber(meanDataEnergy) },
+        { label: 'OOD AUROC', value: current ? formatNumber(current.oodAuroc) : '—' },
+        ...(job.phase === 'running' ? [{ label: 'training', value: `${Math.round(100 * job.progress)}%` }] : []),
+        ...(job.phase === 'error' ? [{ label: 'error', value: String(job.error) }] : []),
+      ]}
+      caption="Joint Energy-based Model vs standard Cross-Entropy Classifier (Grathwohl et al., 2020). JEM trains the classifier logits f(x)[y] as an unnormalised energy model E(x) = -logsumexp f(x) alongside the classification cross-entropy. A standard classifier assigns confident probabilities far away from data, while JEM assigns high energy to out-of-distribution regions and samples data modes via Langevin dynamics (SGLD)."
     >
-      <ControlRow label="Model & view">
-        <Select label="Dataset" value={dataChoice} options={DATASETS} onChange={(v) => setDataChoice(v as any)} />
-        <Select label="Model" value={modelType} options={MODELS} onChange={(v) => setModelType(v as any)} />
-        <Select
-          label="Surface visualisation"
-          value={viewType}
-          options={VIEWS}
-          onChange={(v) => setViewType(v as any)}
-        />
-      </ControlRow>
-
-      <ControlRow label="Training progression">
-        <Player count={Math.max(1, numCheckpoints)} value={currentIdx} onChange={setCheckpointIndex} />
-      </ControlRow>
-
-      <Plots>
-        <Plot x={planeAxisX} y={planeAxisY} title="State space, energy surface & SGLD negative samples">
-          {surfaceMatrix.length > 0 && gridAxis.length > 0 && (
-            <Raster x={gridAxis} y={gridAxis} z={surfaceMatrix} scale="diverging" />
-          )}
-          <Points x={trainPoints.c0.x} y={trainPoints.c0.y} slot={0} size={4} />
-          <Points x={trainPoints.c1.x} y={trainPoints.c1.y} slot={1} size={4} />
-          {negativeSamples.x.length > 0 && (
-            <Points x={negativeSamples.x} y={negativeSamples.y} slot={2} size={5} thin={true} />
-          )}
-        </Plot>
-
-        <Plot x={lossX} y={lossY} title="Classification Cross-Entropy Loss">
-          <Curve x={lossSteps} y={ceLoss} slot={0} />
-        </Plot>
-      </Plots>
-
-      <ControlRow label="Diagnostics">
-        <Readout
-          label="Accuracy"
-          value={currentCheckpoint ? `${formatNumber(Number((currentCheckpoint.accuracy * 100).toFixed(1)))}%` : '—'}
-        />
-        <Readout
-          label="Calibration (ECE)"
-          value={currentCheckpoint ? formatNumber(Number(currentCheckpoint.ece.toFixed(3))) : '—'}
-        />
-        <Readout
-          label="Mean Data Energy"
-          value={!Number.isNaN(meanDataEnergy) ? formatNumber(Number(meanDataEnergy.toFixed(2))) : '—'}
-        />
-        <Readout
-          label="OOD AUROC"
-          value={currentCheckpoint ? formatNumber(Number(currentCheckpoint.oodAuroc.toFixed(2))) : '—'}
-        />
-      </ControlRow>
-    </Figure>
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <ResponsiveChart className="min-w-0" aspect={360 / 300} build={buildPlane} />
+        <ResponsiveChart className="min-w-0" aspect={360 / 300} build={buildLoss} />
+      </div>
+    </FigureFrame>
   )
 }

@@ -1,28 +1,265 @@
 ---
 title: 'Fitted Q-iteration'
 kind: technique
-summary: 'Fitted Q-iteration repeats value iteration on a fixed batch of transitions, regressing $Q_{k+1}$ on the targets $r + \gamma\max_{a''} Q_k(s'', a'')$ with any supervised learner. Tree ensembles give stable fits; neural fitted Q-iteration led to DQN and to offline RL.'
-tags: [reinforcement-learning, value-based-methods, function-approximation]
+summary: 'Fitted Q-iteration runs Q-value iteration on a fixed batch of transitions: iteration $k$ fits a regressor to the targets $r + \gamma\max_{a''} Q_k(s'', a'')$ at the logged pairs, giving $Q_{k+1}$. Tree ensembles make it stable; with neural networks it led to DQN and offline RL.'
+tags: [reinforcement-learning, value-based-methods, function-approximation, offline-rl, worked-example]
 aliases: ['FQI', 'neural fitted Q-iteration', 'NFQ', 'approximate value iteration', 'batch Q-learning']
 requires: [value-iteration, q-learning]
-related: [deep-q-network, offline-reinforcement-learning, function-approximation-and-the-deadly-triad]
-references: []
-status: stub
-updated: 2026-10-17
+partOf: [reinforcement-learning]
+related: [deep-q-network, offline-reinforcement-learning, function-approximation-and-the-deadly-triad, off-policy-evaluation-in-reinforcement-learning, extremely-randomised-trees, decision-tree]
+references: [ernst2005batch, riedmiller2005nfq, gordon1995stable, munos2008fvi, lange2012batch, chen2019batch, murphy2005qlearning, mnih2015, le2019batch, fujimoto2019, levine2020]
+status: draft
+updated: 2026-12-11
 ---
 
+import { FittedQCartPole } from './FittedQCartPole'
+
 <Definition>
-To be written.
+**Fitted Q-iteration** (FQI) learns an <Gloss name="value-function">action-value function</Gloss> from a fixed batch of
+transitions $\Dcal = \{(s_i, a_i, r_i, s_i', d_i)\}_{i=1}^n$, where $d_i \in \{0, 1\}$ marks a transition into a
+terminal state. It starts from $Q_0 = 0$ and repeats, for $k = 0, 1, \dots, K - 1$: compute the targets
+$y_i = r_i + \gamma(1 - d_i)\max_{a'}Q_k(s_i', a')$, then fit a regressor to the pairs $((s_i, a_i), y_i)$ and call the
+fit $Q_{k+1}$. The policy is greedy with respect to the last iterate, $\pi_K(s) = \argmax_a Q_K(s, a)$
+<Cite id="ernst2005batch" />.
 </Definition>
 
 ## Problem
 
+<NoteLink to="value-iteration">Value iteration</NoteLink> computes $q_*$ by applying the Bellman optimality operator
+$\Hcal$, $(\Hcal Q)(s, a) = r(s, a) + \gamma\sum_{s'}p(s' \mid s, a)\max_{a'}Q(s', a')$, to a table of action values
+until it stops changing. It needs the model $p$ and $r$, and one entry per state-action pair. Continuous states, such as
+the position, velocity, angle and angular velocity of a cart-pole, have no finite table.
+<NoteLink to="q-learning">Q-learning</NoteLink> drops the model by replacing the expectation with one sampled
+transition, and moves one entry a small step $\alpha$ towards each sample.
+
+Many problems come with a log of transitions and no further access to the system: a plant's control history, a clinic's
+treatment records, a game's replays. Incremental Q-learning uses such a log poorly. Each transition informs one update
+with a small step, and in the order of the log, reward information travels back one transition per pass. Running
+Q-learning with a function approximator on top makes it unstable: bootstrapping, off-policy data and generalisation
+together can make the estimates diverge, the combination that <NoteLink to="function-approximation-and-the-deadly-triad"
+/> analyses.
+
+Fitted Q-iteration keeps value iteration's structure and replaces both of its missing pieces with supervised learning.
+The expectation over next states becomes an average over the logged transitions, and the table becomes a regressor
+that generalises between nearby states. Each iteration is an ordinary regression problem with fixed targets, so any
+supervised learner and its whole toolbox (cross-validation, early stopping, ensembles) can be used.
+
 ## Mechanism
+
+**One iteration is one regression.** Fix $Q_k$. For a single pair $(s, a)$, each logged transition from it gives a
+target $y_i = r_i + \gamma(1 - d_i)\max_{a'}Q_k(s_i', a')$ whose conditional expectation is $(\Hcal Q_k)(s, a)$. A
+regressor fitted by least squares estimates the conditional mean of its targets given its inputs. So the fit
+
+$$
+Q_{k+1} = \argmin_{f \in \Fcal}\sum_{i=1}^n\paren{f(s_i, a_i) - y_i}^2
+$$
+
+over a function class $\Fcal$ estimates $\Hcal Q_k$. Fitted Q-iteration is value iteration with each application of
+$\Hcal$ replaced by its estimate from the data, $Q_{k+1} \approx \Hcal Q_k$. With exact fits it inherits value
+iteration's properties: $Q_k$ is the optimal $k$-step action value, and the error to $q_*$ shrinks by a factor $\gamma$
+per iteration.
+
+**Why the maximum is inside the target.** The target uses the next state's best action, not the action logged next.
+The Bellman optimality equation holds for each pair separately, whatever policy chose the actions, so the batch may come
+from any behaviour policy: random play, a human operator or an old controller. This is the same argument that makes
+Q-learning off-policy.
+
+**The tabular case.** Let the regressor be a lookup table that predicts, for each pair, the mean of its targets. The
+mean of $r_i + \gamma\max_{a'}Q_k(s_i', a')$ over the transitions from $(s, a)$ is $\Hcal Q_k$ in the **empirical
+MDP**, whose transition probabilities are the observed frequencies and whose rewards are the observed means. Tabular
+fitted Q-iteration is therefore exact value iteration on the empirical MDP, and it converges to that MDP's optimal
+action values. Its policy is the certainty-equivalent one: optimal for the model the data imply.
+
+**Function approximation and the averager condition.** With a general regressor, the fit is a map $\Pi$ from target
+vectors to functions, and the iteration is $Q_{k+1} = \Pi\Hcal Q_k$. $\Hcal$ is a $\gamma$-contraction in the sup norm.
+If $\Pi$ never increases sup-norm distances, the composite $\Pi\Hcal$ is also a $\gamma$-contraction, and the
+iterates converge to its unique fixed point from any start. Gordon called such regressors **averagers**: each
+prediction is a weighted average of the training targets with non-negative weights that sum to 1 and do not depend on
+the targets <Cite id="gordon1995stable" />. $k$-nearest neighbours, kernel smoothers with fixed bandwidths and
+regression trees whose structure is frozen after the first iteration are averagers. Least-squares linear regression and
+neural networks are not: they can extrapolate beyond the range of their targets, and the iteration can then diverge.
+
+<Derivation title="The fixed point of an averager iteration and its distance to the optimum">
+Let $\Pi$ be a non-expansion in the sup norm, $\norm{\Pi u - \Pi v}_\infty \le \norm{u - v}_\infty$. Then
+
+$$
+\norm{\Pi\Hcal Q - \Pi\Hcal Q'}_\infty \le \norm{\Hcal Q - \Hcal Q'}_\infty \le \gamma\norm{Q - Q'}_\infty,
+$$
+
+so $\Pi\Hcal$ is a $\gamma$-contraction with a unique fixed point $\hat Q = \Pi\Hcal\hat Q$, reached from any $Q_0$
+at rate $\gamma^k$. To bound its distance from $q_*$, use $q_* = \Hcal q_*$ and add and subtract $\Pi\Hcal q_*$:
+
+$$
+\hat Q - q_* = \paren{\Pi\Hcal\hat Q - \Pi\Hcal q_*} + \paren{\Pi q_* - q_*}.
+$$
+
+The first bracket has sup norm at most $\gamma\norm{\hat Q - q_*}_\infty$. Rearranging gives
+
+$$
+\norm{\hat Q - q_*}_\infty \le \frac{\norm{\Pi q_* - q_*}_\infty}{1 - \gamma}.
+$$
+
+The fixed point is as close to $q_*$ as the regressor can represent $q_*$, inflated by the effective horizon
+$1/(1 - \gamma)$.
+</Derivation>
+
+**Error propagation for any regressor.** Without the averager property, each fit still has an error
+$\varepsilon_k = Q_{k+1} - \Hcal Q_k$. Writing $e_k = \norm{Q_k - q_*}_\infty$ and using the contraction,
+
+$$
+\begin{aligned}
+e_{k+1} &\le \norm{Q_{k+1} - \Hcal Q_k}_\infty + \norm{\Hcal Q_k - \Hcal q_*}_\infty \\
+&\le \norm{\varepsilon_k}_\infty + \gamma e_k,
+\end{aligned}
+$$
+
+so if every fit is within $\varepsilon$ in the sup norm, $e_K \le \gamma^Ke_0 + \varepsilon/(1 - \gamma)$. The greedy
+policy of $Q_K$ then loses at most $2e_K/(1 - \gamma)$ of return in every state. Regression controls a squared error
+under the data distribution, not a sup norm; Munos and Szepesvári give the corresponding bounds for fitted value
+iteration in weighted $L_p$ norms. Those bounds carry a **concentrability coefficient**, which is finite only when the
+batch covers the state-action distributions that the candidate policies visit <Cite id="munos2008fvi" />. Chen and Jiang
+analyse fitted Q-iteration under two assumptions, data that cover the distributions policies visit and a function class
+closed under $\Hcal$, and show why each is needed beyond the class containing $q_*$ <Cite id="chen2019batch" />.
+
+<Derivation title="The loss of the greedy policy of an approximate Q">
+Let $\pi$ be greedy with respect to $Q$, let $\delta = \norm{Q - q_*}_\infty$, and let $a^*$ be an optimal action in
+state $s$. Split the loss as
+
+$$
+\begin{aligned}
+v_*(s) - v_\pi(s) = {} &\brack{q_*(s, a^*) - q_*(s, \pi(s))} \\
+&+ \brack{q_*(s, \pi(s)) - q_\pi(s, \pi(s))}.
+\end{aligned}
+$$
+
+In the first bracket, $q_*(s, a^*) \le Q(s, a^*) + \delta \le Q(s, \pi(s)) + \delta \le q_*(s, \pi(s)) + 2\delta$,
+because $\pi(s)$ maximises $Q(s, \cdot)$. The second bracket is
+$\gamma\expect\brack{v_*(S') - v_\pi(S') \mid s, \pi(s)} \le \gamma\norm{v_* - v_\pi}_\infty$. Taking the maximum over
+$s$ gives $\norm{v_* - v_\pi}_\infty \le 2\delta + \gamma\norm{v_* - v_\pi}_\infty$, so
+$\norm{v_* - v_\pi}_\infty \le 2\delta/(1 - \gamma)$.
+</Derivation>
+
+**Choice of regressor.** Ernst, Geurts and Wehenkel compared regression trees for fitted Q-iteration <Cite
+id="ernst2005batch" />. Tree predictions are averages of training targets. If every reward satisfies $|r_i| \le B_r$,
+every target and so every iterate satisfies $|Q_k| \le B_r/(1 - \gamma)$, and nothing diverges to infinity. Ensembles of
+<NoteLink to="extremely-randomised-trees">extremely randomised trees</NoteLink> gave the most accurate policies in their
+experiments, even though their splits depend on the targets and so change from one iteration to the next, which voids
+the averager guarantee. Totally randomised trees, whose splits ignore the targets, can be grown once and only refreshed,
+which keeps the guarantee, at some loss of accuracy. Riedmiller's **neural fitted Q-iteration** (NFQ) used a <NoteLink
+to="multilayer-perceptron">multilayer perceptron</NoteLink> retrained on the whole pattern set at every iteration with
+the Rprop optimiser <Cite id="riedmiller2005nfq" />.
 
 ## Worked example
 
+Two states, $A$ and $B$, each with actions left ($L$) and right ($R$), and $\gamma = 0.9$. The batch has five
+transitions:
+
+| $i$ | $s_i$ | $a_i$ | $r_i$ | $s_i'$ | terminal |
+| --- | --- | --- | --- | --- | --- |
+| 1 | $A$ | $R$ | 0 | $B$ | no |
+| 2 | $A$ | $L$ | 0 | $A$ | no |
+| 3 | $B$ | $R$ | 1 | end | yes |
+| 4 | $B$ | $R$ | 0 | end | yes |
+| 5 | $B$ | $L$ | 0 | $A$ | no |
+
+Right at $B$ ends the episode and paid 1 once and 0 once, so its expected reward is estimated at $0.5$. The regressor is
+a table that predicts the mean target of each pair, which is what a <NoteLink to="decision-tree">regression
+tree</NoteLink> with one leaf per pair computes.
+
+1. **Iteration 1.** With $Q_0 = 0$ every target is the reward: $y = (0, 0, 1, 0, 0)$. The fit averages transitions 3
+   and 4, so $Q_1(B, R) = 0.5$ and the other three pairs are 0. $Q_1$ is the best expected one-step reward.
+2. **Iteration 2.** Transition 1 lands in $B$, where $\max_{a'}Q_1(B, a') = 0.5$, so $y_1 = 0 + 0.9 \cdot 0.5 = 0.45$.
+   Transitions 2 and 5 land in $A$, where $Q_1$ is still 0. The fit gives $Q_2(A, R) = 0.45$ and leaves
+   $Q_2(B, R) = 0.5$.
+3. **Iteration 3.** Transitions 2 and 5 now see $\max_{a'}Q_2(A, a') = 0.45$, so $y_2 = y_5 = 0.9 \cdot 0.45 = 0.405$.
+   The fit is $Q_3(A, L) = Q_3(B, L) = 0.405$, $Q_3(A, R) = 0.45$, $Q_3(B, R) = 0.5$.
+4. **Iteration 4.** Every target equals the previous one, and the largest change of the fitted values is 0. The
+   iteration has converged after three regressions, because each value is fixed by a chain of at most three logged
+   transitions back from the reward: $(B, R)$, then $(A, R)$, then $(A, L)$ and $(B, L)$. The greedy policy chooses
+   $R$ in both states.
+
+These are the optimal action values of the empirical <Gloss name="mdp" />. Building the count model of the batch and
+solving it by value iteration gives the same table, as the tabular case above says.
+
+**Against one pass of Q-learning.** Replay the same five transitions once, in order, with Q-learning and $\alpha = 0.5$.
+Transition 1 updates $Q(A, R)$ towards $0 + 0.9 \cdot 0 = 0$, because $Q(B, \cdot)$ has not been updated yet.
+Transitions 3 and 4 give $Q(B, R) = 0.5$ and then $0.5 + 0.5(0 - 0.5) = 0.25$, so the estimate depends on the order in
+which the two rewards arrive. After the pass, $Q(A, R) = 0$ and $Q(B, R) = 0.25$. Fitted Q-iteration uses every
+transition in every iteration and averages repeated pairs exactly, so neither the order of the log nor a step size
+enters the result.
+
+## Cart-pole from random play
+
+<FittedQCartPole />
+
+The figure runs fitted Q-iteration on the cart-pole task, with the batch logged by a policy that pushes left or right at
+random. Random play keeps the pole up for about 21 steps on average and never shows what balancing for hundreds of
+steps looks like. The reward is 1 per step, so $Q_k(s, a)$ is the discounted number of steps the pole survives over the
+next $k$, and it cannot exceed $(1 - \gamma^k)/(1 - \gamma)$. The first iterates carry little information: $Q_1$ equals
+1 at every pair, and its greedy policy pushes one way and fails after about 9 steps.
+
+With an ensemble of six extremely randomised trees and 100 episodes of random play (about 2,100 transitions), the
+greedy policy passes 100 steps within about five iterations and reaches 200 to 400 steps after 15 to 20, with large
+swings from one iteration to the next. A single
+regression tree on the same inputs improves more slowly and less reliably: its piecewise-constant fit has larger
+variance, and the error is passed on to every later target. A linear model with one weight vector per action fails. The
+value of a cart-pole state is highest near upright and falls off on both sides, a function of the absolute angle that no
+linear function of the state represents. The best linear fit is close to a constant per action, and its greedy policy
+pushes in one direction and drops the pole faster than random play. Riedmiller's pole-balancing experiments used a
+similar set-up, transitions from random control and $\gamma = 0.95$, and NFQ found policies that balanced for the whole
+test period in 23 of 50 runs from 50 random episodes <Cite id="riedmiller2005nfq" />.
+
 ## Cost
+
+Each iteration fits one regressor to $n$ examples and predicts at the $n|\Acal|$ pairs $(s_i', a')$ to form the next
+targets, where $|\Acal|$ is the number of actions. A forest of $M$ trees costs about $O(Mn\log n)$ per fit, so $K$
+iterations cost $O(KMn\log n)$. Ernst and colleagues used $M = 50$ trees and found $M = 10$ already sufficient for extra
+trees <Cite id="ernst2005batch" />. The number of iterations follows from the horizon. With exact fits, $K$ iterations
+give a policy within $2\gamma^KB_r/(1 - \gamma)^2$ of optimal, where $B_r$ bounds $|r|$ <Cite id="ernst2005batch" />.
+Reaching a tolerance $\epsilon$ therefore needs $K \ge \log\paren{2B_r/((1 - \gamma)^2\epsilon)}/\log(1/\gamma)$
+iterations, about $(1 - \gamma)^{-1}$ times a logarithm. The batch is stored in full and reused at every iteration; no
+new interaction with the environment is needed.
 
 ## Trade-offs
 
+- **Batch against online.** Fitted Q-iteration solves each regression completely on the whole batch, which is stable
+  and data-efficient but cannot collect new data on its own. The usual pattern is to alternate: collect a batch with
+  the current greedy policy plus exploration, run fitted Q-iteration on all data so far, and repeat
+  <Cite id="lange2012batch" />.
+- **The deep Q-network as approximate fitted Q-iteration.** The
+  <NoteLink to="deep-q-network">deep Q-network</NoteLink> freezes a target network for $C$ steps, which fixes the
+  targets as fitted Q-iteration does, and takes $C$ minibatch gradient steps on the regression instead of solving it.
+  Its replay buffer is a sliding batch <Cite id="mnih2015" />. Each target-network period is one inexact iteration.
+- **Regressor.** Tree ensembles need no feature design and no learning rate, and their averaging keeps the iterates
+  bounded, but they scale poorly to images and to millions of transitions. Neural networks scale and share structure
+  across actions, at the price of possible divergence and of tuning.
+- **Control and evaluation.** Replacing $\max_{a'}$ by an average over a fixed target policy $\pi_e$,
+  $\sum_{a'}\pi_e(a' \mid s')Q_k(s', a')$, turns the method into fitted Q evaluation, the direct method of
+  <NoteLink to="off-policy-evaluation-in-reinforcement-learning">off-policy evaluation</NoteLink>
+  <Cite id="le2019batch" />.
+- **Finite horizons.** With a fixed horizon of $T$ decisions, one regression per stage, fitted backwards from the last,
+  gives the time-indexed optimal action values exactly in $T$ iterations. Statistics calls this form Q-learning and uses
+  it to estimate multi-stage treatment rules from trial data <Cite id="murphy2005qlearning" />.
+
 ## Pitfalls
+
+- **Actions the batch never tried.** The target takes $\max_{a'}Q_k(s', a')$ over all actions, including actions the
+  behaviour policy never took near $s'$. The regressor's prediction there is extrapolation, and the maximum picks out
+  the largest errors. Bootstrapping then carries the overestimate to earlier states. This **extrapolation error** is the
+  central difficulty of <NoteLink to="offline-reinforcement-learning">offline reinforcement learning</NoteLink>, whose
+  methods constrain or penalise the maximum to stay near the data <Cite id="fujimoto2019" /> <Cite id="levine2020" />.
+- **Policy quality is not monotone in $k$.** The greedy return in the figure jumps between iterations, because a small
+  change of a fitted value can flip the argmax over a whole region of states. Stopping when $Q_k$ stops changing is
+  unreliable for regressors that carry no convergence guarantee <Cite id="ernst2005batch" />. Choosing the iterate needs
+  an evaluation of each candidate policy, by a few test episodes where the system allows it or by
+  <Gloss name="ope">off-policy evaluation</Gloss> where it does not.
+- **Poor coverage.** Random play near upright never visits the states that a good controller reaches, such as a cart far
+  along the track with the pole balanced. The fitted values there are extrapolation, and the learned policy can fail
+  where it differs most from the behaviour policy. More data from the same behaviour policy does not fix a coverage gap.
+- **Time limits are not terminal states.** A transition cut short by a time limit must bootstrap from its next state,
+  $d_i = 0$; marking it terminal teaches the regressor that the state before the limit has no future, and biases every
+  value that leads to it.
+- **Value error is not decision error.** Least squares spends its capacity on the level of $Q$, which varies across
+  states far more than the gap between actions. A regressor can fit the values well and still rank the actions wrongly,
+  as the linear model on cart-pole does. Separate inputs per action, or one model per action, make the action gap
+  easier to represent.

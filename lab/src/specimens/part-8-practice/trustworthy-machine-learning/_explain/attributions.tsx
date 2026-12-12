@@ -1,39 +1,52 @@
 /**
- * Attributions compared and evaluated (`aifn/learning/explain`): an MLP trained on noise images (or sequences) in which
+ * Attributions compared and evaluated (omai-engine/explain): an MLP trained on noise images (or sequences) in which
  * class 1 carries a planted motif. A test example is explained by seven methods beside the motif's true cells; deletion
  * and insertion curves rank them by faithfulness; cascading model randomisation and a model trained on random labels
- * check whether each explanation depends on the model at all (Adebayo et al.'s sanity checks).
+ * check whether each explanation depends on the model at all (Adebayo et al.'s sanity checks). The MLPs train in the
+ * explanation pages' worker; the averaged curves and the sanity checks run in `attributions.worker.ts`.
  */
-import { useMemo, useState } from 'react'
-import { plantedMask, plantedPatterns, plantedShape } from 'aifn-methods/data/synthetic'
-import { normal, stream } from 'aifn-compute/foundation/random'
-import { fromData, mean, toFlat, type Tensor } from 'aifn-compute/foundation/tensor'
+import { useCallback, useMemo, useState } from 'react'
+import { bars, cartesian, heatmap, lines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  deepLift,
-  deletionCurve,
-  denseFunction,
-  denseOutput,
-  expectedGradients,
-  explanationSimilarity,
-  inputGradient,
-  integratedGradients,
-  occlusion,
-  randomiseNetwork,
-  relevanceMass,
-  smoothGrad,
-  type DenseNetwork,
-} from 'aifn-compute/learning/explain'
-import { sigmoid } from 'aifn-compute/numerics/special'
-import { Figure } from 'aifn-render/layout'
-import { call, choice, int, row, slider, toggle, useComputed, useFigureState } from 'aifn-render/state'
-import { Bars, Curve, Plot, Plots, Raster, Readout, useAxis } from 'aifn-render/viz'
+  Choice,
+  ControlPanel,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  Select,
+  Toggle,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { slot } from '@lab/kit/plot/data'
+import {
+  attribute,
+  deletion,
+  motifMask,
+  motifShare,
+  plantedData,
+  randomLabels,
+  shapeOf,
+  type DeletionInput,
+  type DeletionResult,
+  type Kind,
+  type Maps,
+  type MethodKey,
+  type SanityInput,
+  type SanityResult,
+} from './attributions-study'
+import { fmt, imageRows, useTrainedMlp } from './mlp'
+import type { Mlp, MlpSetup } from './network'
 import { TrainRow } from './training'
-import { fmt, imageRows, useTrainedMlp, type MlpSetup } from './mlp'
+import { useWorkerJob } from './use-worker-job'
 
-type Kind = 'image' | 'sequence'
+const createWorker = () => new Worker(new URL('./attributions.worker.ts', import.meta.url), { type: 'module' })
+
+type Baseline = 'zero' | 'mean' | 'noise'
 type Setup = { kind: Kind; n: number; noise: number; seed: number; width: number; steps: number }
 
-const METHODS = [
+const METHODS: { key: MethodKey; label: string; slot: number }[] = [
   { key: 'gradient', label: 'gradient', slot: 0 },
   { key: 'gxi', label: 'gradient × (x − x′)', slot: 1 },
   { key: 'ig', label: 'integrated gradients', slot: 2 },
@@ -42,211 +55,249 @@ const METHODS = [
   { key: 'expected', label: 'expected gradients', slot: 5 },
   { key: 'occlusion', label: 'occlusion', slot: 6 },
   { key: 'random', label: 'random', slot: 7 },
-] as const
-type MethodKey = (typeof METHODS)[number]['key']
+]
+const KINDS = [
+  { value: 'image' as Kind, label: '8 × 8 images, planted plus' },
+  { value: 'sequence' as Kind, label: 'length-32 sequences, planted bump' },
+]
+const BASELINES = [
+  { value: 'zero' as Baseline, label: 'zero (the noise mean)' },
+  { value: 'mean' as Baseline, label: 'mean training input' },
+  { value: 'noise' as Baseline, label: 'a class-0 test example' },
+]
 
-/** Every method's attribution of the network's logit at x. */
-function attribute(
-  net: DenseNetwork,
-  x: number[],
-  baseline: number[],
-  background: Tensor,
-  kind: Kind,
-  seed: string,
-): Record<MethodKey, Float64Array> {
-  const f = denseFunction(net)
-  const model = (Z: Tensor) => denseOutput(net, Z)
-  const g = inputGradient(f, x)
-  const shape = plantedShape(kind)
-  return {
-    gradient: g.gradient,
-    gxi: Float64Array.from(g.gradient, (v, i) => v * (x[i] - baseline[i])),
-    ig: integratedGradients(f, x, { baseline, steps: 32 }).values,
-    smooth: smoothGrad(f, x, stream(`sg-${seed}`), { samples: 32, noise: 0.3 }).values,
-    deeplift: deepLift(net, x, { baseline }).values,
-    expected: expectedGradients(f, x, background, stream(`eg-${seed}`), { samples: 128 }).values,
-    occlusion: occlusion(model, x, {
-      shape: kind === 'image' ? shape : [shape[1]],
-      window: kind === 'image' ? [2, 2] : [3],
-      baseline,
-    }).values,
-    random: Float64Array.from(toFlat(normal(stream(`random-${seed}`), 0, 1, { shape: [x.length] }))),
-  }
+/** One attribution map as a heatmap panel: signed maps on a diverging scale about 0, each scaled to its own largest value. */
+function MapPanel({
+  title,
+  map,
+  kind,
+  signed,
+  stale,
+}: {
+  title: string
+  map: readonly number[] | null
+  kind: Kind
+  signed: boolean
+  stale: boolean
+}) {
+  const [h, w] = shapeOf(kind)
+  const build = useCallback(
+    (fig: Figure) => {
+      const top = map ? Math.max(1e-9, ...map.map(Math.abs)) : 1
+      return cartesian(
+        map
+          ? [
+              heatmap(imageRows(map, h, w), {
+                x: Array.from({ length: w }, (_, c) => c),
+                y: Array.from({ length: h }, (_, r) => r),
+                smooth: 'cells',
+                ramp: signed ? 'rdbu' : 'blues',
+                range: signed ? [-top, top] : [Math.min(0, ...map), top],
+                colourBar: false,
+                opacity: stale ? 0.5 : 1,
+              }),
+            ]
+          : [],
+        {
+          figure: fig,
+          title,
+          x: { show: false, limits: [-0.5, w - 0.5] },
+          y: { show: false, limits: [-0.5, h - 0.5] },
+          legend: false,
+          ...(kind === 'image' ? { aspect: 'equal' as const } : {}),
+        },
+      )
+    },
+    [map, h, w, signed, stale, title, kind],
+  )
+  return <ResponsiveChart className="min-w-0" aspect={kind === 'image' ? 1 : 2.2} build={build} />
 }
 
 export function AttributionsShowcase() {
-  const state = useFigureState({
-    data: row('1 · data and model', {
-      kind: choice(
-        [
-          { value: 'image', label: '8 × 8 images, planted plus' },
-          { value: 'sequence', label: 'length-32 sequences, planted bump' },
-        ],
-        'image',
-        { label: 'inputs' },
-      ),
-      n: int(1200, { ge: 100, le: 10000, suggestions: [600, 1200, 3000], label: 'training rows' }),
-      noise: slider(0.1, 1, 0.35, { step: 0.05, label: 'noise sd' }),
-      seed: slider(0, 20, 0, { step: 1, label: 'seed' }),
-      width: int(32, { ge: 4, le: 128, suggestions: [16, 32, 64], label: 'hidden units' }),
-      steps: int(800, { ge: 1, le: 10000, suggestions: [400, 800, 2000], label: 'Adam steps' }),
-    }),
-    explain: row('2 · explain', {
-      example: slider(0, 19, 0, { step: 1, label: 'test example (class 1)' }),
-      baseline: choice(
-        [
-          { value: 'zero', label: 'zero (the noise mean)' },
-          { value: 'mean', label: 'mean training input' },
-          { value: 'noise', label: 'a class-0 test example' },
-        ],
-        'zero',
-        { label: 'baseline' },
-      ),
-    }),
+  const { values: v, set } = useParams({
+    kind: 'image' as Kind,
+    n: 1200,
+    noise: 0.35,
+    seed: 0,
+    width: 32,
+    steps: 800,
+    example: 0,
+    baseline: 'zero' as Baseline,
   })
-  const current: Setup = { ...state.data, kind: state.data.kind as Kind }
+  const current: Setup = {
+    kind: v.kind,
+    n: Math.max(100, Math.round(v.n)),
+    noise: v.noise,
+    seed: Math.round(v.seed),
+    width: Math.max(4, Math.round(v.width)),
+    steps: Math.max(1, Math.round(v.steps)),
+  }
   const [trained, setTrained] = useState<Setup | null>(null)
   const stale = trained !== null && JSON.stringify(trained) !== JSON.stringify(current)
   const shown = trained ?? current
   const kind = shown.kind
-  const [h, w] = plantedShape(kind)
+  const [h, w] = shapeOf(kind)
   const d = h * w
-  const dataTask = (t: Setup) =>
-    call('data/synthetic/plantedPatterns', call('foundation/random/stream', `attr-${t.seed}`), {
-      n: t.n,
-      kind: t.kind,
-      noise: t.noise,
-    })
-  const setup = useMemo(
-    (): MlpSetup | null =>
-      trained && {
-        data: dataTask(trained),
-        inputs: plantedShape(trained.kind)[0] * plantedShape(trained.kind)[1],
-        width: trained.width,
-        depth: 2,
-        activation: 'relu',
-        steps: trained.steps,
-        rate: 0.01,
-        l2: 1e-3,
-        seed: trained.seed,
-      },
-    [trained],
-  )
+  const setup = useMemo((): MlpSetup | null => {
+    if (!trained) return null
+    const data = plantedData(trained.kind, trained.n, trained.noise, trained.seed, 'train')
+    const [th, tw] = shapeOf(trained.kind)
+    return {
+      data: { x: data.x, y: data.y },
+      inputs: th * tw,
+      width: trained.width,
+      depth: 2,
+      activation: 'relu',
+      steps: trained.steps,
+      rate: 0.01,
+      l2: 1e-3,
+      seed: trained.seed,
+    }
+  }, [trained])
   // The same network trained on labels flipped at random with probability ½ (labels independent of the inputs).
   const randomSetup = useMemo(
-    (): MlpSetup | null =>
-      setup && {
-        ...setup,
-        data: call(
-          'data/synthetic/withLabelNoise',
-          call('foundation/random/stream', `attr-shuffle-${trained!.seed}`),
-          setup.data,
-          { rate: 0.5 },
-        ),
-      },
+    (): MlpSetup | null => (setup && trained ? { ...setup, data: randomLabels(setup.data, trained.seed) } : null),
     [setup, trained],
   )
   const mlp = useTrainedMlp(setup)
   const randomMlp = useTrainedMlp(randomSetup, { latest: true })
   const train = useMemo(
-    () => plantedPatterns(stream(`attr-${shown.seed}`), { n: shown.n, kind, noise: shown.noise }),
-    [shown.seed, shown.n, kind, shown.noise],
+    () => plantedData(kind, shown.n, shown.noise, shown.seed, 'train'),
+    [kind, shown.n, shown.noise, shown.seed],
   )
-  const test = useMemo(
-    () => plantedPatterns(stream(`attr-test-${shown.seed}`), { n: 200, kind, noise: shown.noise }),
-    [shown.seed, kind, shown.noise],
-  )
-  const testX = useMemo(() => Float64Array.from(toFlat(test.x)), [test])
-  const positives = useMemo(() => {
-    const y = toFlat(test.y!)
-    return Array.from({ length: 200 }, (_, i) => i).filter((i) => y[i] === 1)
-  }, [test])
-  const negative = useMemo(() => Array.from(toFlat(test.y!)).indexOf(0), [test])
-  const index = positives[Math.min(state.explain.example, positives.length - 1)]
-  const x = useMemo(() => Array.from(testX.slice(index * d, (index + 1) * d)), [testX, index, d])
-  const mask = useMemo(() => plantedMask(kind, toFlat(test.t!)[index]), [kind, test, index])
-  const background = useMemo(() => {
-    const rows = Math.min(100, train.x.shape[0])
-    return fromData(Float64Array.from(toFlat(train.x).slice(0, rows * d)), [rows, d])
-  }, [train, d])
+  const test = useMemo(() => plantedData(kind, 200, shown.noise, shown.seed, 'test'), [kind, shown.noise, shown.seed])
+  const positives = useMemo(() => test.y.map((_, i) => i).filter((i) => test.y[i] === 1), [test])
+  const negative = useMemo(() => test.y.indexOf(0), [test])
+  const example = Math.min(Math.max(0, Math.round(v.example)), positives.length - 1)
+  const index = positives[example] ?? 0
+  const x = useMemo(() => test.x[index] ?? new Array<number>(d).fill(0), [test, index, d])
+  const mask = useMemo(() => motifMask(kind, test.anchor[index] ?? 0), [kind, test, index])
+  const background = useMemo(() => train.x.slice(0, 100), [train])
   const baseline = useMemo(() => {
-    if (state.explain.baseline === 'mean') return Array.from(toFlat(mean(train.x, 0) as Tensor))
-    if (state.explain.baseline === 'noise') return Array.from(testX.slice(negative * d, (negative + 1) * d))
+    if (v.baseline === 'mean')
+      return Array.from({ length: d }, (_, j) => train.x.reduce((a, r) => a + (r[j] ?? 0), 0) / train.x.length)
+    if (v.baseline === 'noise') return test.x[negative] ?? new Array<number>(d).fill(0)
     return new Array<number>(d).fill(0)
-  }, [state.explain.baseline, train, testX, negative, d])
+  }, [v.baseline, train, test, negative, d])
+
+  const others = useMemo(() => positives.slice(0, 20).map((i) => test.x[i] ?? []), [positives, test])
 
   const net = mlp.net
-  const maps = useComputed(
-    () => (net ? attribute(net, x, baseline, background, kind, `${index}`) : null),
+  // Eight maps of one input take tens of milliseconds: computed on the page.
+  const maps = useMemo(
+    () => (net ? attribute(net, x, baseline, background, kind, String(index)) : null),
     [net, x, baseline, background, kind, index],
-    { mode: 'release' },
   )
-  const m = maps.value
-  const px = useAxis({ label: '', range: [-0.5, w - 0.5], nice: false })
-  const py = useAxis({ label: '', range: [-0.5, h - 0.5], nice: false, ...(kind === 'image' ? { equal: px } : {}) })
-  const panel = (title: string, v: ArrayLike<number> | null, signed: boolean) => {
-    const top = v ? Math.max(1e-9, ...Array.from(v, Math.abs)) : 1
-    return (
-      <Plot key={title} x={px} y={py} bare title={title}>
-        {v && (
-          <Raster
-            x={Array.from({ length: w }, (_, c) => c)}
-            y={Array.from({ length: h }, (_, r) => r)}
-            z={imageRows(v, h, w)}
-            scale={signed ? 'diverging' : 'sequential'}
-            range={signed ? [-top, top] : [Math.min(0, ...Array.from(v)), top]}
-            colorBar={false}
-            stale={maps.stale}
-          />
-        )}
-      </Plot>
-    )
-  }
   return (
     <>
-      <Figure
+      <FigureFrame
+        width="fill"
+        height="auto"
         title="Seven attributions of a planted motif"
         purpose="Each method assigns the network's logit to the input cells; on this task the right answer is known (the motif's cells), so the maps can be compared with it and with each other."
-        state={state}
-        defaultSize="XL"
         controls={
-          <TrainRow
-            label="3 · train"
-            trained={trained !== null}
-            stale={stale}
-            mlp={mlp}
-            onTrain={() => setTrained({ ...current })}
-            note={randomMlp.run.running ? 'random-label model training…' : undefined}
-          />
+          <div className="flex w-full flex-col gap-3">
+            <ControlPanel title="1 · data and model" columns={3}>
+              <Select label="inputs" value={v.kind} options={KINDS} onChange={(u: Kind) => set({ kind: u })} />
+              <NumberField
+                label="training rows"
+                value={current.n}
+                onChange={(u) => set({ n: u })}
+                min={100}
+                max={10000}
+                step={100}
+                integer
+              />
+              <NumberField
+                label="noise sd"
+                value={v.noise}
+                onChange={(u) => set({ noise: u })}
+                min={0.1}
+                max={1}
+                step={0.05}
+              />
+              <NumberField
+                label="seed"
+                value={current.seed}
+                onChange={(u) => set({ seed: u })}
+                min={0}
+                max={20}
+                step={1}
+                integer
+              />
+              <NumberField
+                label="hidden units"
+                value={current.width}
+                onChange={(u) => set({ width: u })}
+                min={4}
+                max={128}
+                step={4}
+                integer
+              />
+              <NumberField
+                label="Adam steps"
+                value={current.steps}
+                onChange={(u) => set({ steps: u })}
+                min={1}
+                max={10000}
+                step={100}
+                integer
+              />
+            </ControlPanel>
+            <ControlPanel title="2 · explain" columns={2}>
+              <NumberField
+                label="test example (class 1)"
+                value={example}
+                onChange={(u) => set({ example: u })}
+                min={0}
+                max={Math.max(0, positives.length - 1)}
+                step={1}
+                integer
+              />
+              <Select
+                label="baseline"
+                value={v.baseline}
+                options={BASELINES}
+                onChange={(u: Baseline) => set({ baseline: u })}
+              />
+            </ControlPanel>
+            <TrainRow
+              label="3 · train"
+              trained={trained !== null}
+              stale={stale}
+              mlp={mlp}
+              onTrain={() => setTrained({ ...current })}
+              note={randomMlp.run.running ? 'random-label model training…' : undefined}
+            />
+          </div>
         }
-        readouts={{
-          [`test example ${index}: share of |attribution| on the motif`]: (
-            <>
-              {METHODS.map((k) => (
-                <Readout key={k.key} label={k.label} value={m ? fmt(relevanceMass(m[k.key], mask), 2) : '—'} />
-              ))}
-              <Readout label="motif's share of cells" value={fmt(mask.filter((v) => v > 0).length / d, 2)} />
-            </>
-          ),
-        }}
-        caption={`Data: aifn plantedPatterns (seeded): ${shown.n} ${kind === 'image' ? '8 × 8 images' : 'length-32 sequences'} of Gaussian noise (sd ${shown.noise}); half carry a motif of height 1.2 at a random place (${kind === 'image' ? 'a 3 × 3 plus' : 'a five-step bump'}). Press Train to fit a ${d} → ${shown.width} → ${shown.width} → 1 ReLU MLP by Adam in the worker (a second copy is trained at the same time on labels flipped with probability ½, for the sanity check below). The panels show the chosen class-1 test example, the motif's true cells and each attribution of the logit (red positive, blue negative, each scaled to its own largest value). Gradients and SmoothGrad (32 noisy copies, sd 0.3) are local slopes; gradient × (x − baseline x′), integrated gradients (32 steps), DeepLIFT (rescale rule) and occlusion (2 × 2 windows set to the baseline) measure change from the baseline; expected gradients averages integrated gradients over 100 training inputs as baselines. Change the baseline to see the baseline-dependent methods move: from the mean input, cells that are typical carry nothing. The readout is each map's share of absolute mass on the motif.`}
+        readouts={[
+          ...METHODS.map((m) => ({
+            label: `${m.label}: share of |attribution| on the motif`,
+            value: maps ? fmt(motifShare(maps[m.key], mask), 2) : '—',
+          })),
+          { label: "motif's share of cells", value: fmt(mask.filter(Boolean).length / d, 2) },
+        ]}
+        caption={`Data (seeded, composed from omai-engine's normal and randint draws): ${shown.n} ${kind === 'image' ? '8 × 8 images' : 'length-32 sequences'} of Gaussian noise (sd ${shown.noise}); every other one (class 1) carries a motif of height 1.2 at a random place (${kind === 'image' ? 'a 3 × 3 plus' : 'a five-step bump'}). Press Train to fit a ${d} → ${shown.width} → ${shown.width} → 1 ReLU MLP by Adam in the worker (a second copy is trained at the same time on labels flipped with probability ½ by omai's withLabelNoise, for the sanity check below). The panels show the chosen class-1 test example (test row ${index}), the motif's true cells and each attribution of the logit (red positive, blue negative, each scaled to its own largest value). Gradients and SmoothGrad (32 noisy copies, sd 0.3) are local slopes; gradient × (x − baseline x′), integrated gradients (32 steps), DeepLIFT (rescale rule) and occlusion (${kind === 'image' ? '2 × 2' : 'width-3'} windows set to the baseline) measure change from the baseline; expected gradients averages integrated gradients over the first 100 training inputs as baselines. Change the baseline to see the baseline-dependent methods move: from the mean input, cells that are typical carry nothing. The readout is each map's share of absolute mass on the motif (omai's localisation of |attribution|).`}
       >
-        <Plots rows={2} cols={5}>
-          {panel('input', x, true)}
-          {panel('motif (truth)', mask, false)}
-          {METHODS.map((k) => panel(k.label, m ? m[k.key] : null, true))}
-        </Plots>
-      </Figure>
+        <div className="grid w-full grid-cols-2 gap-2 sm:grid-cols-5">
+          <MapPanel title="input" map={x} kind={kind} signed stale={false} />
+          <MapPanel title="motif (truth)" map={mask.map((m) => (m ? 1 : 0))} kind={kind} signed={false} stale={false} />
+          {METHODS.map((m) => (
+            <MapPanel key={m.key} title={m.label} map={maps ? maps[m.key] : null} kind={kind} signed stale={false} />
+          ))}
+        </div>
+      </FigureFrame>
       <DeletionFigure
         net={net}
         x={x}
         baseline={baseline}
-        maps={m}
-        positives={positives}
-        testX={testX}
-        d={d}
+        maps={maps}
+        others={others}
         background={background}
         kind={kind}
+        index={index}
+        d={d}
       />
       <SanityFigure
         net={net}
@@ -263,125 +314,126 @@ export function AttributionsShowcase() {
 
 // ── Deletion and insertion ───────────────────────────────────────────────────────────────────────────────────────────
 
+type Mode = 'deletion' | 'insertion'
+const MODES = [
+  { value: 'deletion' as Mode, label: 'deletion (most important first)' },
+  { value: 'insertion' as Mode, label: 'insertion (from the baseline)' },
+]
+
 function DeletionFigure({
   net,
   x,
   baseline,
   maps,
-  positives,
-  testX,
-  d,
+  others,
   background,
   kind,
+  index,
+  d,
 }: {
-  net: DenseNetwork | null
+  net: Mlp | null
   x: number[]
   baseline: number[]
-  maps: Record<MethodKey, Float64Array> | null
-  positives: number[]
-  testX: Float64Array
-  d: number
-  background: Tensor
+  maps: Maps | null
+  others: number[][]
+  background: number[][]
   kind: Kind
+  index: number
+  d: number
 }) {
-  const state = useFigureState({
-    curve: row('1 · curve', {
-      mode: choice(
-        [
-          { value: 'deletion', label: 'deletion (most important first)' },
-          { value: 'insertion', label: 'insertion (from the baseline)' },
-        ],
-        'deletion',
-        { label: 'curve' },
-      ),
-      average: toggle(false, 'average area over 20 test examples'),
-    }),
-  })
-  const mode = state.curve.mode as 'deletion' | 'insertion'
-  // P(class 1), so every curve and area lies in [0, 1].
-  const model = (Z: Tensor) =>
-    net ? Float64Array.from(denseOutput(net, Z), (z) => sigmoid(z) as number) : new Float64Array(Z.shape[0])
-  const curves = useMemo(() => {
-    if (!maps || !net) return null
-    return METHODS.map((k) =>
-      deletionCurve(model, x, maps[k.key], { mode, baseline, step: Math.max(1, Math.round(d / 32)) }),
-    )
-  }, [maps, net, x, mode, baseline, d]) // eslint-disable-line react-hooks/exhaustive-deps
-  const averages = useComputed(
-    () => {
-      if (!net || !state.curve.average) return null
-      const areas = METHODS.map(() => 0)
-      const rows = positives.slice(0, 20)
-      for (const i of rows) {
-        const xi = Array.from(testX.slice(i * d, (i + 1) * d))
-        const a = attribute(net, xi, baseline, background, kind, `avg-${i}`)
-        METHODS.forEach((k, j) => {
-          areas[j] +=
-            deletionCurve(model, xi, a[k.key], { mode, baseline, step: Math.max(1, Math.round(d / 16)) }).area /
-            rows.length
-        })
-      }
-      return areas
-    },
-    [net, state.curve.average, positives, testX, d, baseline, background, kind, mode],
-    { mode: 'release' },
+  const tk = useTokens()
+  const { values: v, set } = useParams({ mode: 'deletion' as Mode, average: false as boolean })
+  const mode = v.mode
+  // One input's curves are cheap (the page); the average over 20 inputs reruns every attribution (the worker).
+  const one = useMemo(
+    (): DeletionResult | null =>
+      net && maps
+        ? deletion({ job: 'deletion', net, x, baseline, background, kind, index, mode, maps, others: [] })
+        : null,
+    [net, maps, x, baseline, background, kind, index, mode],
   )
-  const fAxis = useAxis({
-    label: mode === 'deletion' ? 'fraction of cells removed' : 'fraction of cells restored',
-    range: [0, 1],
-  })
-  const oAxis = useAxis({
-    label: 'P(class 1)',
-    range: [0, 1],
-    hold: 'union',
-    key: `${mode}-${x.join(',').slice(0, 40)}`,
-  })
-  const mAxis = useAxis({
-    label: 'method',
-    range: [0.4, METHODS.length + 0.6],
-    integer: true,
-    format: (v) => METHODS[v - 1]?.label.split(' ')[0] ?? '',
-  })
-  const aAxis = useAxis({ label: `area under the ${mode} curve`, range: [0, 1] })
-  const shownAreas = averages.value ?? curves?.map((c) => c.area) ?? null
+  const averaged = useWorkerJob<DeletionInput, DeletionResult | null>(
+    createWorker,
+    'averaging over 20 inputs',
+    net && maps && v.average
+      ? { job: 'deletion', net, x, baseline, background, kind, index, mode, maps, others }
+      : null,
+    [net, maps, x, baseline, background, kind, index, mode, others, v.average],
+    null,
+  )
+  const areas = v.average ? averaged.value?.areas : one?.areas
+  const buildCurves = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines(
+            one
+              ? METHODS.map((m) => ({
+                  name: m.label,
+                  x: one.fractions,
+                  y: one.curves[m.key],
+                  colour: slot(tk, m.slot),
+                  ...(m.key === 'random' ? { dash: 'dashed' as const } : {}),
+                }))
+              : [],
+          ),
+        ],
+        {
+          figure: fig,
+          x: {
+            label: mode === 'deletion' ? 'fraction of cells removed' : 'fraction of cells restored',
+            limits: [0, 1],
+          },
+          y: { label: 'P(class 1)', limits: [0, 1] },
+        },
+      ),
+    [one, mode, tk],
+  )
+  const buildAreas = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          bars(
+            METHODS.map((m) => m.label.split(' ')[0] ?? m.label),
+            [{ name: 'area', values: METHODS.map((m) => areas?.[m.key] ?? 0), colour: slot(tk, 2) }],
+          ),
+        ],
+        {
+          figure: fig,
+          x: { label: 'method', ticks: { rotate: 30, interval: 0 } },
+          y: { label: `area under the ${mode} curve`, limits: [0, 1] },
+          legend: false,
+        },
+      ),
+    [areas, mode, tk],
+  )
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Deletion and insertion curves"
       purpose="A faithful attribution names the cells the output depends on: removing them in its order should drop the class probability fastest (a small area under the deletion curve), and restoring them from the baseline should raise it fastest (a large area under the insertion curve); a random order is the reference."
-      state={state}
-      defaultSize="L"
-      readouts={{
-        [`area under the curve (${averages.value ? 'mean over 20 examples' : 'this example'})`]: (
-          <>
-            {METHODS.map((k, j) => (
-              <Readout key={k.key} label={k.label} value={shownAreas ? fmt(shownAreas[j]) : '—'} />
-            ))}
-          </>
-        ),
-      }}
-      caption={`Uses the network, test example and baseline chosen above. Left: the network's P(class 1) as cells are set to the baseline in each method's order (or, for insertion, as they are restored from it), ${Math.max(1, Math.round(d / 32))} at a time. Right: the area under each curve, for this example or averaged over 20 class-1 test examples (toggle; recomputed on release). For deletion lower is better, for insertion higher. The random order (dashed) is the reference every method should beat.`}
+      controls={
+        <ControlPanel title="1 · curve" columns={2}>
+          <Choice label="curve" value={mode} options={MODES} onChange={(u) => set({ mode: u })} />
+          <Toggle label="average area over 20 test examples" value={v.average} onChange={(u) => set({ average: u })} />
+        </ControlPanel>
+      }
+      readouts={METHODS.map((m) => ({
+        label: `${m.label}: area (${v.average ? 'mean over 20 examples' : 'this example'})`,
+        value: areas
+          ? fmt(areas[m.key])
+          : v.average && averaged.running
+            ? `computing… ${Math.round(100 * averaged.progress)}%`
+            : '—',
+      }))}
+      caption={`Uses the network, test example and baseline chosen above. Left: the network's P(class 1) as cells are set to the baseline in each method's order (or, for insertion, as they are restored from it), at 33 points from none to all ${d} cells (omai's deletionCurve). Right: the area under each curve, for this example or averaged over 20 class-1 test examples (toggle; computed in a worker). For deletion lower is better, for insertion higher. The random order (dashed) is the reference every method should beat.`}
     >
-      <Plots cols={2} widths={[60, 40]}>
-        <Plot x={fAxis} y={oAxis}>
-          {curves &&
-            METHODS.map((k, j) => (
-              <Curve
-                key={k.key}
-                name={k.label}
-                x={Array.from(curves[j].fraction)}
-                y={Array.from(curves[j].output)}
-                slot={k.slot}
-                dashed={k.key === 'random'}
-              />
-            ))}
-        </Plot>
-        <Plot x={mAxis} y={aAxis}>
-          {shownAreas && (
-            <Bars name="area" x={METHODS.map((_, j) => j + 1)} y={shownAreas} slot={2} stale={averages.stale} />
-          )}
-        </Plot>
-      </Plots>
-    </Figure>
+      <div className="grid w-full grid-cols-1 gap-3 md:grid-cols-[60fr_40fr]">
+        <ResponsiveChart className="min-w-0" aspect={1.35} build={buildCurves} />
+        <ResponsiveChart className="min-w-0" aspect={1} build={buildAreas} />
+      </div>
+    </FigureFrame>
   )
 }
 
@@ -396,80 +448,77 @@ function SanityFigure({
   kind,
   index,
 }: {
-  net: DenseNetwork | null
-  randomNet: DenseNetwork | null
+  net: Mlp | null
+  randomNet: Mlp | null
   x: number[]
   baseline: number[]
-  background: Tensor
+  background: number[][]
   kind: Kind
   index: number
 }) {
-  const state = useFigureState({
-    check: row('1 · check', {
-      seed: slider(0, 20, 0, { step: 1, label: 'randomisation seed' }),
-    }),
-  })
-  const result = useComputed(
-    () => {
-      if (!net) return null
-      const nets = randomiseNetwork(net, stream(`sanity-${state.check.seed}`))
-      const maps = nets.map((nn) => attribute(nn, x, baseline, background, kind, `${index}`))
-      const cascade = METHODS.map((k) =>
-        maps.map((mp) => explanationSimilarity(maps[0][k.key], mp[k.key]).spearmanAbsolute),
-      )
-      const data = randomNet
-        ? METHODS.map(
-            (k) =>
-              explanationSimilarity(
-                maps[0][k.key],
-                attribute(randomNet, x, baseline, background, kind, `${index}`)[k.key],
-              ).spearmanAbsolute,
-          )
-        : null
-      return { cascade, data, layers: nets.length - 1 }
-    },
-    [net, randomNet, x, baseline, background, kind, index, state.check.seed],
-    { mode: 'release' },
+  const tk = useTokens()
+  const { values: v, set } = useParams({ seed: 0 })
+  const seed = Math.round(v.seed)
+  const result = useWorkerJob<SanityInput, SanityResult | null>(
+    createWorker,
+    'randomising',
+    net ? { job: 'sanity', net, randomNet, x, baseline, background, kind, index, seed } : null,
+    [net, randomNet, x, baseline, background, kind, index, seed],
+    null,
   )
   const r = result.value
-  const kAxis = useAxis({
-    label: 'layers re-initialised from the top',
-    range: [-0.2, (r?.layers ?? 3) + 0.2],
-    integer: true,
-  })
-  const sAxis = useAxis({ label: 'rank correlation of |attribution| with the original', range: [-0.4, 1.05] })
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines(
+            r
+              ? METHODS.map((m) => ({
+                  name: m.label,
+                  x: (r.cascade[m.key] ?? []).map((_, s) => s),
+                  y: r.cascade[m.key] ?? [],
+                  colour: slot(tk, m.slot),
+                  markers: true,
+                  opacity: result.stale ? 0.4 : 1,
+                  ...(m.key === 'random' ? { dash: 'dashed' as const } : {}),
+                }))
+              : [],
+          ),
+        ],
+        {
+          figure: fig,
+          x: { label: 'layers re-initialised from the top', limits: [-0.2, (r?.layers ?? 3) + 0.2] },
+          y: { label: 'rank correlation of |attribution| with the original', limits: [-0.4, 1.05] },
+        },
+      ),
+    [r, result.stale, tk],
+  )
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Sanity checks: randomise the model, then the labels"
       purpose="An explanation of a model should change when the model does: re-initialising the network's layers from the top down, or training it on random labels, should destroy the attribution's agreement with the original; a method whose map survives is showing the input, not the model."
-      state={state}
-      defaultSize="L"
-      readouts={{
-        'random-label model: rank correlation with the original': (
-          <>
-            {METHODS.map((k, j) => (
-              <Readout key={k.key} label={k.label} value={r?.data ? fmt(r.data[j], 2) : '—'} />
-            ))}
-          </>
-        ),
-      }}
-      caption="Uses the network, example and baseline above. Cascading randomisation (Adebayo et al., 2018): step k redraws the weights and biases of the top k layers from normals with each layer's own weight spread, and every method explains the same example again; the curves are Spearman's rank correlation of the absolute attributions with the original's. A method that passes falls towards 0; one that stays high is reading the input rather than the model. The random map (dashed) never depends on the model, so it stays at 1: the failing reference. The readouts compare each method with the same network trained on random labels (trained beside the first when you press Train)."
+      controls={
+        <ControlPanel title="1 · check">
+          <NumberField
+            label="randomisation seed"
+            value={seed}
+            onChange={(u) => set({ seed: u })}
+            min={0}
+            max={20}
+            step={1}
+            integer
+          />
+        </ControlPanel>
+      }
+      readouts={METHODS.map((m) => ({
+        label: `random-label model: ${m.label}`,
+        value: r?.data ? fmt(r.data[m.key], 2) : result.running ? 'computing…' : '—',
+      }))}
+      caption="Uses the network, example and baseline above; computed in a worker. Cascading randomisation (Adebayo et al., 2018; omai's modelRandomisationTest): step k replaces the weights and biases of the top k layers with random draws, and every method explains the same example again; the curves are Spearman's rank correlation of the absolute attributions with the original's. A method that passes falls towards 0; one that stays high is reading the input rather than the model. The random map (dashed) never depends on the model, so it stays at 1: the failing reference. The readouts compare each method with the same network trained on random labels (trained beside the first when you press Train)."
     >
-      <Plot x={kAxis} y={sAxis}>
-        {r &&
-          METHODS.map((k, j) => (
-            <Curve
-              key={k.key}
-              name={k.label}
-              x={r.cascade[j].map((_, s) => s)}
-              y={r.cascade[j]}
-              slot={k.slot}
-              showPoints
-              dashed={k.key === 'random'}
-              stale={result.stale}
-            />
-          ))}
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={720 / 340} narrowAspect={1.3} build={build} />
+    </FigureFrame>
   )
 }

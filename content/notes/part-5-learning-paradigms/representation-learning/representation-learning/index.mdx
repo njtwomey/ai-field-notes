@@ -1,78 +1,160 @@
 ---
 title: 'Representation learning'
 kind: overview
-summary: 'Learning features that make later tasks easy, mostly from unlabelled data: word embeddings, contrastive and non-contrastive self-supervision, CLIP, masked language and image modelling, transfer by fine-tuning, and probes that evaluate the features.'
-tags: [representation-learning, self-supervised-learning, deep-learning]
-aliases: []
-requires: [self-supervised-learning]
-related: [manifold-learning, transfer-learning, topic-models]
-references: [bengio2013]
+summary: 'Learning encoders from mostly unlabelled data whose features make later tasks easy: contrastive, distillation and masked self-supervision, the theory of collapse and identifiability, graph, text, audio and image–text embeddings, foundation models and probes.'
+tags: [representation-learning, self-supervised-learning, embeddings, overview]
+aliases: ['feature learning']
+requires: [training-deep-networks]
+related:
+  [
+    unsupervised-learning,
+    semi-supervised-learning,
+    transfer-learning,
+    contrastive-and-metric-learning-losses,
+    manifold-learning,
+    large-language-models,
+  ]
+references: [bengio2013, goodfellow2016, balestriero2023]
 status: draft
-updated: 2026-10-12
+updated: 2026-12-05
 ---
 
 <Definition>
-**Representation learning** trains a function $f : \Xcal \to \reals^m$, the encoder, whose output vectors make
-downstream tasks easy to solve, often with a linear model or a few labelled examples. The features are learnt rather
-than designed by hand. Most methods learn them from unlabelled data, by a pretext task whose targets come from the data
-itself, and then reuse them across many tasks <Cite id="bengio2013" />.
+**Representation learning** trains an encoder $f : \Xcal \to \reals^d$ that maps an input from a set $\Xcal$, such as
+images, sentences or the nodes of a graph, to a vector of $d$ learnt features, the representation or embedding. A good
+representation makes later tasks easier to learn <Cite id="goodfellow2016" />, often with a linear model and few labels.
+Most methods learn the encoder from unlabelled data, with a training target built from the data itself, and reuse it for
+many tasks <Cite id="bengio2013" />.
 </Definition>
 
 ## What it is for
 
-Labelled data are scarce and expensive; raw text, images and audio are plentiful. A representation learnt once from the
-plentiful data can be reused for search, <NoteLink to="classification">classification</NoteLink>,
-<NoteLink to="clustering">clustering</NoteLink> and generation, which is how pretrained language and vision models are
-used. Embeddings also turn discrete objects such as words, products and users into vectors that a distance can compare,
-which <NoteLink to="nearest-neighbour-search">nearest-neighbour search</NoteLink> and recommendation rely on.
+Hand-designed features, such as word counts for text or histograms of gradient orientations for images, encode what
+their designer thought mattered and must be redesigned for each kind of data. A learnt encoder replaces them, and one
+encoder trained on plentiful unlabelled data serves many tasks with few labels. A
+<NoteLink to="logistic-regression">logistic regression</NoteLink> on its frozen features learns a new classifier.
+<NoteLink to="nearest-neighbour-search">Nearest-neighbour search</NoteLink> over its vectors ranks passages for
+<NoteLink to="retrieval-augmented-generation">retrieval-augmented generation</NoteLink>. Fine-tuning starts each new
+task from the pretrained weights. Embeddings also give a geometry to discrete objects, such as words, products, the
+nodes of a graph and the entities of a knowledge base, so that
+<NoteLink to="recommender-systems">recommendation</NoteLink> and link prediction can compare them by distance.
+
+The revival of deep networks in 2006 began with greedy layer-wise unsupervised pretraining. By 2016 that use had been
+largely abandoned outside <Gloss name="nlp">natural language processing</Gloss> <Cite id="goodfellow2016" />.
+Self-supervised objectives trained at scale, such as the masked language modelling of <Gloss name="bert" />, have since
+made unlabelled pretraining the first stage of most models of text, images and speech.
+
+<NoteLink to="semi-supervised-learning">Semi-supervised learning</NoteLink> also uses unlabelled data, but to fit a
+predictor for one task fixed in advance. Representation learning fits the features before any task is chosen.
 
 ## Main ideas
 
-**Similar contexts, similar vectors.** <NoteLink to="word-embeddings" /> give each word a vector so that words used in
-similar contexts lie close together. Skip-gram with negative sampling and GloVe both factorise word co-occurrence
-statistics.
+**Sufficient, invariant and simple to read.** A representation is good for a family of tasks when it keeps the
+information the tasks need, ignores changes they do not depend on, and makes each task simple, often linear
+(<NoteLink to="what-makes-a-good-representation">what makes a good representation</NoteLink>). Information alone does
+not settle quality: an invertible encryption of the input keeps every bit and defeats a linear classifier. The
+foundations chapter covers <NoteLink to="distributed-representations">distributed codes</NoteLink>, learnt
+<NoteLink to="invariance-and-equivariance">invariance and equivariance</NoteLink>, the
+<NoteLink to="manifold-hypothesis-and-intrinsic-dimension">manifold hypothesis</NoteLink>, the trade-off between
+compression and relevance in the <NoteLink to="information-bottleneck">information bottleneck</NoteLink>, and
+<NoteLink to="multi-view-representation-learning">learning what two views share</NoteLink>.
 
-**Self-supervision supplies the labels.** <NoteLink to="self-supervised-learning" /> trains an encoder on a pretext task
-built from unlabelled data. Its three families each need a mechanism that stops the encoder collapsing to a constant
-output.
+**Targets made from the data, with a guard against collapse.** <NoteLink to="self-supervised-learning">Self-supervised
+learning</NoteLink> builds a supervised task from unlabelled inputs. Masked prediction hides part of an input and
+predicts it, as in <NoteLink to="masked-language-modelling">masked language modelling</NoteLink>,
+<NoteLink to="masked-image-modelling">masked image modelling</NoteLink> and
+<NoteLink to="autoregressive-pretraining-as-representation-learning">next-token prediction</NoteLink>.
+<NoteLink to="contrastive-learning">Contrastive learning</NoteLink> trains the encoder to pick the partner of a view out
+of $N$ candidates with the <Gloss name="infonce" /> loss. <NoteLink to="non-contrastive-learning">Non-contrastive
+learning</NoteLink> uses positive pairs alone. An objective that only asks two views to agree is minimised by a constant
+encoder, so each family needs a guard against this collapse: targets that vary, negatives, a batch regulariser, a
+moving-average teacher (<NoteLink to="self-distillation-and-dino">DINO</NoteLink>) or balanced clusters. Balestriero et
+al. sort the image methods into four families along these lines: deep metric learning, self-distillation, canonical
+correlation and masked image modelling <Cite id="balestriero2023" />. The augmentations that make the views decide what
+the encoder learns to ignore (<NoteLink to="data-augmentation-for-self-supervision">data augmentation for
+self-supervision</NoteLink>).
 
-- <NoteLink to="contrastive-learning" /> picks the matching view of an input out of many candidates, with the InfoNCE
-  loss. Negatives prevent collapse.
-- <NoteLink to="non-contrastive-learning" /> uses only positive pairs and prevents collapse by an asymmetric
-  architecture or by penalising correlated features.
-- <NoteLink to="masked-language-modelling" /> and <NoteLink to="masked-image-modelling">masked image
-  modelling</NoteLink> hide part of the input and predict it from the rest.
+**Objectives with many optima.** A training loss rarely pins down one encoder. Mutual information is unchanged by
+invertible maps, so every invertible encoder maximises the mutual information between input and code
+(<NoteLink to="mutual-information-maximisation">mutual information maximisation</NoteLink>). Contrastive losses bound
+downstream error only under assumptions about the data (<NoteLink to="theory-of-contrastive-learning">theory of
+contrastive learning</NoteLink>). An embedding can avoid collapse to a point yet vary along only a few of its $d$
+directions (<NoteLink to="dimensional-collapse">dimensional collapse</NoteLink>). A nonlinear mixture of independent
+factors is not <NoteLink to="identifiability-of-representations">identifiable</NoteLink> from independent samples, and
+<NoteLink to="nonlinear-independent-component-analysis">auxiliary variables</NoteLink>, paired observations or
+interventions are needed to recover the factors (<NoteLink to="disentangled-representations">disentangled
+representations</NoteLink>, <NoteLink to="causal-representation-learning">causal representation learning</NoteLink>).
 
-**Align two modalities.** <NoteLink to="clip">CLIP</NoteLink> trains an image encoder and a text encoder contrastively
-on image–caption pairs. The shared space classifies images zero-shot, by comparing them with an embedded caption for
-each class.
+**One recipe across kinds of data.** Skip-gram fits <NoteLink to="word-embeddings">word embeddings</NoteLink> by
+predicting the words around each word, and <NoteLink to="random-walk-embeddings">random-walk embeddings</NoteLink> run
+the same model on walks over a graph. <NoteLink to="knowledge-graph-embeddings">Knowledge-graph embeddings</NoteLink>
+score (head, relation, tail) triples. <NoteLink to="text-embedding-models">Text embedding models</NoteLink> train one
+vector per passage contrastively for search. Encoders of <NoteLink to="time-series-representation-learning">time
+series</NoteLink> and <NoteLink to="audio-and-speech-representations">speech</NoteLink> contrast or mask windows in
+time.
 
-**Reuse by probing or fine-tuning.** <NoteLink to="transfer-learning-and-fine-tuning" /> either freezes the encoder and
-trains a new output head, or updates all the weights, or trains a small low-rank update such as LoRA.
-<NoteLink to="embedding-evaluation" /> measures representations by linear and nearest-neighbour probes and by the
-alignment and uniformity of the embedding.
+**One space for several modalities.** <NoteLink to="clip">CLIP</NoteLink> trains an image encoder and a text encoder so
+that a photograph and its caption have high cosine similarity, which lets it classify images into classes named by text
+at test time. <NoteLink to="multimodal-embedding-spaces">ImageBind</NoteLink> joins audio, depth, thermal and motion
+data to the same space through images alone. Image and text embeddings still fill separate cones of the unit sphere,
+offset by the <NoteLink to="modality-gap">modality gap</NoteLink>.
+
+**Reuse and measurement.** A <NoteLink to="foundation-models">foundation model</NoteLink> is pretrained once and adapted
+by a <NoteLink to="embedding-evaluation">linear probe</NoteLink>, fine-tuning, a small added module or a prompt.
+Fine-tuning changes the features only along the directions that the target training inputs span, which can cost
+robustness under <NoteLink to="dataset-shift">distribution shift</NoteLink>
+(<NoteLink to="transfer-learning-and-fine-tuning">transfer learning and fine-tuning</NoteLink>). The pretraining loss
+says little about downstream use, so frozen features are scored directly, by linear and nearest-neighbour probes,
+similarity indices between networks and label-free geometry such as effective rank
+(<NoteLink to="evaluating-representations">evaluating representations</NoteLink>).
 
 ## How the notes fit together
 
-- Start with <NoteLink to="self-supervised-learning">self-supervised learning</NoteLink>, which maps the families and
-  the collapse problem.
-- <NoteLink to="word-embeddings" /> stands alone and is the oldest method here.
-- Read <NoteLink to="contrastive-learning">contrastive learning</NoteLink> before
-  <NoteLink to="non-contrastive-learning">non-contrastive learning</NoteLink> and <NoteLink to="clip">CLIP</NoteLink>.
-  The two masked-modelling notes are independent of the contrastive ones.
-- <NoteLink to="transfer-learning-and-fine-tuning" /> and <NoteLink to="embedding-evaluation">embedding
-  evaluation</NoteLink> apply to every representation and come last.
+Each row links a chapter's first note.
+
+| Chapter | What it covers | Builds on |
+| --- | --- | --- |
+| <NoteLink to="what-makes-a-good-representation">Foundations of representation learning</NoteLink> | sufficiency and invariance, distributed codes, manifolds and <NoteLink to="dimensionality-reduction">intrinsic dimension</NoteLink>, the information bottleneck, multiple views | <NoteLink to="classification">classification</NoteLink> |
+| <NoteLink to="self-supervised-learning">Self-supervised learning</NoteLink> | <NoteLink to="pretext-tasks">pretext tasks</NoteLink>, contrastive and non-contrastive methods, DINO, clustering targets, masked modelling, <Gloss name="jepa" />, autoregressive pretraining | foundations |
+| <NoteLink to="theory-of-representation-learning">Theory of representation learning</NoteLink> | mutual-information bounds, contrastive bounds, dimensional collapse, identifiability, disentanglement, causal representations | self-supervised learning |
+| <NoteLink to="embeddings-of-structured-data">Embeddings of structured data</NoteLink> | <NoteLink to="node-embeddings">node embeddings</NoteLink>, <NoteLink to="random-walk">random walks</NoteLink>, graph self-supervision, knowledge-graph models, hyperbolic embeddings | word embeddings, <NoteLink to="graph-and-network-data">graph data</NoteLink> |
+| <NoteLink to="text-and-sequence-representations">Text and sequence representations</NoteLink> | word, subword and <NoteLink to="contextual-word-embeddings">contextual embeddings</NoteLink>, text embedding models, <NoteLink to="time-series">time series</NoteLink>, speech | self-supervised learning |
+| <NoteLink to="multimodal-representations">Multimodal representations</NoteLink> | CLIP and its variants, spaces of several modalities, the modality gap | contrastive learning |
+| <NoteLink to="foundation-models">Foundation models</NoteLink> | adaptation by probing and fine-tuning, robustness and calibration under shift | self-supervised learning, <NoteLink to="transfer-learning">transfer learning</NoteLink> |
+| <NoteLink to="evaluating-representations">Evaluating representations</NoteLink> | probes, similarity indices, effective rank, <NoteLink to="linear-representation-hypothesis">the linear representation hypothesis</NoteLink> | self-supervised learning |
+
+Start with the foundations and then <NoteLink to="self-supervised-learning">self-supervised learning</NoteLink>, the
+trunk of the topic; its <NoteLink to="contrastive-learning">contrastive learning</NoteLink> note is the one most other
+chapters require. The theory chapter reads best after the methods it explains. The chapters on structured data, text and
+sequences, and several modalities can be read in any order, except that skip-gram in <NoteLink to="word-embeddings">word
+embeddings</NoteLink> comes before random walks on graphs. Foundation models and evaluation apply to any encoder and
+come last.
+
+Several methods that learn representations are covered in other chapters. The
+<NoteLink to="autoencoder">autoencoder</NoteLink> reconstructs its input through a narrow code, which with linear maps
+and squared error spans the principal subspace of <NoteLink to="principal-component-analysis">principal component
+analysis</NoteLink>. The <NoteLink to="variational-autoencoder">variational autoencoder</NoteLink> makes the code a
+latent variable with a prior. The <NoteLink to="sparse-autoencoder">sparse autoencoder</NoteLink> penalises active code
+units so that a wide code learns a dictionary of parts, and
+<NoteLink to="sparse-autoencoders-for-interpretability">sparse autoencoders for interpretability</NoteLink> fit one to a
+transformer's activations to find interpretable features. <NoteLink to="metric-learning">Metric learning</NoteLink> and
+<NoteLink to="triplet-and-margin-losses">triplet and margin losses</NoteLink> train embeddings from labelled similarity.
+<NoteLink to="tokenisation">Tokenisation</NoteLink>, which splits text into the units a
+<Gloss name="language-model">language model</Gloss> reads, and <NoteLink to="sentence-embeddings">sentence
+embeddings</NoteLink>, which map a whole text to one vector, are in natural language processing.
+<NoteLink to="laplacian-eigenmaps">Laplacian eigenmaps</NoteLink> embed a <NoteLink to="isomap">neighbourhood
+graph</NoteLink> with eigenvectors of its Laplacian, the spectral relative of random-walk node embeddings.
 
 ## Prerequisites and next steps
 
-The notes assume <NoteLink to="training-deep-networks">neural network training</NoteLink>, the
-<NoteLink to="transformer">transformer</NoteLink> for masked modelling, <NoteLink to="data-augmentation">data
-augmentation</NoteLink> for contrastive views, and <NoteLink to="mutual-information">mutual information</NoteLink> for
-the InfoNCE bound.
+The notes assume <NoteLink to="training-deep-networks">training deep networks</NoteLink>, the
+<NoteLink to="transformer">transformer</NoteLink>, <NoteLink to="data-augmentation">data augmentation</NoteLink> and
+<NoteLink to="mutual-information">mutual information</NoteLink>. Bengio, Courville and Vincent review the field as it
+stood in 2013 <Cite id="bengio2013" />, and Balestriero et al. collect current self-supervised recipes
+<Cite id="balestriero2023" />.
 
-Representation learning connects across the notes. <NoteLink to="principal-component-analysis" />,
-<NoteLink to="topic-models">topic models</NoteLink> and the <NoteLink to="autoencoder">autoencoder</NoteLink> are
-earlier ways to learn features without labels, and <NoteLink to="manifold-learning">manifold learning</NoteLink> methods
-visualise learnt embeddings. <NoteLink to="transfer-learning" /> studies when features learnt on one task help on
-another. <NoteLink to="sentence-embeddings" /> and <NoteLink to="parameter-efficient-fine-tuning">parameter-efficient
-fine-tuning</NoteLink> carry these ideas into <Gloss name="language-model">language models</Gloss>.
+<NoteLink to="transfer-learning">Transfer learning</NoteLink> frames reuse across domains and tasks.
+<NoteLink to="large-language-models">Large language models</NoteLink> are the largest case of autoregressive
+pretraining. <NoteLink to="graph-neural-networks">Graph neural networks</NoteLink> train graph encoders on labelled
+tasks. <NoteLink to="interpreting-transformers">Interpreting transformers</NoteLink> reads the features inside language
+models, and <NoteLink to="manifold-learning">manifold learning</NoteLink> draws learnt embeddings in two dimensions.

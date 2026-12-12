@@ -1,26 +1,169 @@
 ---
 title: 'Time-series representation learning'
 kind: concept
-summary: 'Self-supervised time-series encoders build positive pairs from neighbouring windows (TNC), augmented copies (TS-TCC) or overlapping crops at several scales (TS2Vec) and train contrastively. Their vectors feed classification, forecasting and anomaly detection.'
-tags: [representation-learning, embeddings, time-series, self-supervised-learning]
-aliases: ['TS2Vec', 'TS-TCC', 'temporal neighbourhood coding', 'time-series embeddings']
+summary: 'Time-series representation learning trains an encoder without labels to map windows of a series to vectors. Positive pairs come from neighbouring windows (TNC), augmented copies (TS-TCC) or overlapping crops (TS2Vec); masked reconstruction is the other route.'
+tags: [representation-learning, embeddings, time-series, self-supervised-learning, worked-example]
+aliases: ['TS2Vec', 'TS-TCC', 'temporal neighbourhood coding', 'time-series embeddings', 'T-Loss', 'TNC']
 requires: [contrastive-learning, time-series-classification]
-related: [contrastive-predictive-coding, forecasting-foundation-models, self-supervised-anomaly-detection]
-references: []
-status: stub
-updated: 2026-10-17
+related: [contrastive-predictive-coding, forecasting-foundation-models, self-supervised-anomaly-detection, positive-unlabelled-learning, masked-language-modelling, stationarity]
+references: [franceschi2019, tonekaboni2021, eldele2021, yue2022, zhang2022tfc, zerveas2021, nie2023, oord2018]
+status: draft
+updated: 2026-12-05
 ---
 
+import { TemporalNeighbours } from './TemporalNeighbours'
+
 <Definition>
-To be written.
+Time-series <NoteLink to="representation-learning">representation learning</NoteLink> trains an encoder $f$ that maps a
+window of $w$ consecutive observations, each in $\reals^D$, to a vector $\zvec \in \reals^M$, or to one vector per time
+step, without labels. The training signal comes from the structure of time: windows close in time, two transformed
+copies of one window, or a hidden part of a window predicted from the rest. A classifier, regressor or
+<NoteLink to="anomaly-detection">anomaly score</NoteLink> then works on the vectors and needs few labels.
 </Definition>
 
 ## Intuition
 
+Labelled time series are scarce, because labelling a heartbeat or a machine fault takes an expert. Unlabelled recordings
+are plentiful. A recording also carries a weak signal of its own: most processes change state slowly compared with the
+sampling rate, so two windows a few seconds apart usually come from the same state, such as one sleep stage, one
+activity or one operating regime. An encoder that maps such windows close together, and windows from random times apart,
+has to keep what persists over the neighbourhood: the rhythm, the frequency content, the shape of recurring motifs. It
+has to discard what changes from one window to the next: the phase and the noise.
+
+Raw windows are a poor representation for this. Two windows of the same oscillation shifted by half a period are far
+apart in Euclidean distance, and two windows of different oscillations at matching phase can be close. Hand-built
+features such as spectra or autocorrelations remove the phase for known kinds of signal. A learned encoder finds such
+invariances from the data.
+
 ## Details
+
+### Positive pairs from time
+
+The contrastive methods share the recipe of <NoteLink to="contrastive-learning">contrastive learning</NoteLink>: an
+encoder, a positive pair that should map close together, negatives that should not, and a loss such as
+<Gloss name="infonce" />. They differ in where the positive pairs come from.
+
+- **Sub-series (T-Loss).** Franceschi, Dieuleveut and Jaggi take a random sub-series of a series as the reference, a
+  random sub-series of the reference as the positive, and random sub-series of other series as negatives. A causal
+  dilated convolutional encoder is trained with a triplet loss in the style of word2vec's negative sampling
+  <Cite id="franceschi2019" />.
+- **Temporal neighbourhoods (TNC).** Temporal neighbourhood coding takes windows within $\eta$ steps of a window $W_t$
+  as its positives. It sets $\eta$ for each window by growing it until an
+  <Gloss name="augmented-dickey-fuller">augmented Dickey-Fuller test</Gloss> no longer supports
+  <NoteLink to="stationarity">stationarity</NoteLink>. A discriminator predicts whether two encoded windows share a
+  neighbourhood. Windows outside the neighbourhood are treated as unlabelled rather than negative, with
+  <NoteLink to="positive-unlabelled-learning">positive-unlabelled learning</NoteLink>, because a signal can return to an
+  earlier state <Cite id="tonekaboni2021" />.
+- **Augmented views (TS-TCC).** TS-TCC makes two views of each window. The weak view adds jitter and rescales the
+  signal. The strong view cuts the window into segments, shuffles them and adds jitter. A transformer summarises each
+  view's past into a context, and the context of one view predicts the future time steps of the other view, as in
+  <NoteLink to="contrastive-predictive-coding">contrastive predictive coding</NoteLink> <Cite id="oord2018" />. The two
+  contexts of one window are also a positive pair, against the other windows of the batch <Cite id="eldele2021" />.
+- **Overlapping crops (TS2Vec).** TS2Vec gives a vector to every time step. It crops two overlapping segments of a
+  series and masks the latent vectors at random time steps, each with probability 0.5. The vectors of one time step in
+  the two crops are a positive pair. Its negatives are the other time steps of the same series and the same time step in
+  the other series of the batch. Max pooling along time then halves the length, and the losses repeat at every scale.
+  The vector of any sub-series is the max pool of its time steps <Cite id="yue2022" />.
+- **Time and frequency (TF-C).** TF-C encodes each sample once from its values and once from its frequency spectrum, and
+  trains the two vectors of one sample to lie closer to each other than to the vectors of other samples
+  <Cite id="zhang2022tfc" />.
+
+### Masked reconstruction
+
+Instead of contrasting pairs, a model can hide part of a window and predict it from the rest, as
+<NoteLink to="masked-language-modelling">masked language modelling</NoteLink> does for text. Zerveas et al. trained a
+transformer encoder to reconstruct the masked values of a multivariate series. Each variable is masked in runs whose
+lengths are geometric with mean 3, covering 15% of the values. A single masked value could be filled in by copying a
+neighbour, which teaches the model little <Cite id="zerveas2021" />. <Gloss name="patchtst" /> cuts each univariate
+series into patches that serve as transformer tokens, sets randomly chosen patches to zero, and trains the model to
+reconstruct them <Cite id="nie2023" />. <NoteLink to="forecasting-foundation-models">Forecasting foundation
+models</NoteLink> extend pre-training to large collections of series.
+
+### Using the vectors
+
+The encoder is frozen, and a small model is trained on its vectors with the labelled data. T-Loss and TS2Vec classify
+with a <Gloss name="svm">support vector machine</Gloss> with a <Gloss name="rbf-kernel">radial basis function
+kernel</Gloss> <Cite id="franceschi2019" />. TS2Vec forecasts with <NoteLink to="ridge-regression">ridge
+regression</NoteLink> on the vector of the last time step. It scores an anomaly at a time step by how far that step's
+vector moves when its observation is masked <Cite id="yue2022" />. On 125 univariate datasets of the
+<Gloss name="ucr-archive" /> and 29 multivariate datasets of the UEA archive, TS2Vec raised the average classification
+accuracy by 2.4% and 3.0% over the best earlier unsupervised representation <Cite id="yue2022" />.
+
+## Neighbours in time
+
+The figure trains a window encoder in the manner of TNC and T-Loss on a synthetic series. The series switches between
+three noisy sine waves with periods of 8, 11 and 15 steps. Each regime lasts a geometric number of steps, 100 on
+average, and starts with a random phase. All three regimes have mean 0 and the same variance, so a window's mean and
+spread say nothing about its regime. The encoder is a two-layer <Gloss name="mlp" /> from 24 steps to 8 numbers. Its
+InfoNCE loss treats a window and another window starting at most a set number of steps away as a positive pair, and the
+other 63 windows of the batch, taken at random times, as negatives. A held-out series is cut into windows every 4 steps.
+A nearest-centroid probe predicts each window's regime, scored by leave-one-out over the windows that lie inside one
+regime.
+
+<TemporalNeighbours />
+
+At the defaults (a neighbourhood of 16 steps and 300 training steps), the probe on the learned vectors is right for 1.00
+of the held-out windows. The same probe scores 0.51 on the untrained encoder, 0.37 on each window's mean and standard
+deviation, and 0.32 on the raw windows. The commonest regime covers 0.46 of the windows. Raw windows fail because the
+phase is random: the centroid of each regime's windows lies near zero, so the nearest centroid is decided by noise. The
+learned vectors form three clusters in the left panel; the raw windows in the right panel overlap.
+
+A wider neighbourhood admits positive pairs from different regimes. The probe scores 0.98 at 2 steps, 0.99 at 128, 0.81
+at 512 and 0.61 at 4000. Noise matters as well: at a noise standard deviation of 1 the probe scores 0.90, and at 1.5 it
+scores 0.40. One hundred training steps already reach 0.97.
 
 ## Worked example
 
+Two calculations explain the figure.
+
+1. **Switching.** The figure's series leaves its regime with probability $q = 1/100$ at each step, for either of the two
+   other regimes with equal probability. Two time steps $k$ apart then share a regime with probability
+   $\tfrac13 + \tfrac23 (1 - \tfrac32 q)^k$, derived below. With $q = 0.01$, the factor $1 - \tfrac32 q$ is 0.985.
+2. **A small neighbourhood.** At an offset of $k = 8$ steps, $0.985^8 = 0.886$, so the two windows share a regime with
+   probability $\tfrac13 + \tfrac23 \times 0.886 = 0.924$. Averaged over offsets 1 to 16, the default neighbourhood, a
+   positive pair crosses into another regime 7.9% of the time.
+3. **A large neighbourhood.** Averaged over offsets 1 to 512, the share of wrong positive pairs is 58%. Over offsets 1
+   to 4000 it is 66%, close to the $\tfrac23$ of two random time steps. The loss then mostly pulls together windows of
+   different regimes, and the probe falls to 0.61.
+4. **A negative from the same regime.** Negatives come from random times, so about a third of them share the anchor's
+   regime. Take temperature $\tau = 0.1$, a positive at cosine similarity 0.95 to the anchor, one negative from another
+   regime at 0.1, and one from the same regime at 0.9. The logits, cosine over $\tau$, are 9.5, 1.0 and 9.0. Relative to
+   the positive, the softmax denominator is $1 + e^{-8.5} + e^{-0.5} = 1 + 0.0002 + 0.607 = 1.607$. The positive's
+   probability is $1 / 1.607 = 0.622$, and the loss is $\log 1.607 = 0.474$.
+5. **Where the push goes.** InfoNCE pushes each negative away from the anchor in proportion to its softmax probability.
+   The same-regime negative gets $0.607 / 1.607 = 0.377$, and the other-regime negative gets $0.0002 / 1.607 = 0.0001$.
+   Without the same-regime negative the loss would be $\log(1 + e^{-8.5}) = 0.0002$. Almost all of the loss pushes apart
+   two windows of one regime. TNC's positive-unlabelled weighting exists to shrink this push
+   <Cite id="tonekaboni2021" />. The figure still learns the regimes, because every positive at a small neighbourhood
+   comes from the anchor's regime while only a third of the negatives do.
+
+<Derivation title="The chance that two time steps share a regime">
+Write the transition matrix of the three regimes as $\Pmat = a \Imat + b \Jmat$, where $\Imat$ is the $3 \times 3$
+identity, $\Jmat$ the $3 \times 3$ matrix of ones, $a = 1 - \tfrac32 q$ and $b = \tfrac12 q$. The diagonal is
+$a + b = 1 - q$, the chance of staying, and each off-diagonal entry is $b = \tfrac12 q$. Because $\Jmat^2 = 3\Jmat$,
+every power has the form $\Pmat^k = a^k \Imat + c_k \Jmat$. Each row of $\Pmat^k$ sums to 1, so $a^k + 3c_k = 1$ and
+$c_k = (1 - a^k)/3$. The diagonal entry of $\Pmat^k$, the chance of being in the same regime $k$ steps later, is
+$a^k + c_k = \tfrac13 + \tfrac23 a^k$.
+</Derivation>
+
 ## Assumptions
 
+- **The state changes slowly.** Neighbouring windows share the property of interest only if it persists over the
+  neighbourhood. Labels that change within a few steps, or that belong to single time steps, need a smaller
+  neighbourhood or a per-step method such as TS2Vec.
+- **Augmentations keep the label.** Jitter and scaling leave many sensor signals' classes unchanged. Shuffling segments
+  destroys the order of events, so it suits only tasks whose label does not depend on that order.
+- **A window contains the pattern.** A window shorter than one cycle of a rhythm cannot show it. The figure's windows of
+  24 steps hold between 1.6 and 3 cycles of its oscillations.
 ## Pitfalls
+
+- **A neighbourhood wider than the regimes.** Most positive pairs then come from different states, and the encoder
+  learns little; in the figure the probe falls from 1.00 to 0.61.
+- **False negatives from one series.** Random windows of one long recording often share the
+  anchor's state, and the loss pushes them apart, as in step 5 of the worked example.
+- **Overlap as a shortcut.** Positive windows that overlap heavily can be matched by their shared raw values instead of
+  their state. TNC chooses its neighbourhood with this in mind: too small, and the encoder learns only the overlapping
+  information; too large, and a neighbourhood spans several states <Cite id="tonekaboni2021" />.
+- **Leaky evaluation.** Windows cut from one recording are correlated. A probe tested on windows of the recordings it
+  was trained on overstates accuracy, so the split must be by recording or by time. The figure tests on a separate
+  series.

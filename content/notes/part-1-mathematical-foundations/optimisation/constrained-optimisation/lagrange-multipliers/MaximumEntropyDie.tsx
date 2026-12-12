@@ -1,8 +1,15 @@
-import { useMemo } from 'react'
-import { Bars, Curve, Figure, float, formatNumber, Plot, Readout, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { brentq } from 'omai-engine/numerics/roots'
+import { cartesian, histogram, lines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
 import { SensitivityPanel } from './ConstrainedExplorer'
 
 const FACES = [1, 2, 3, 4, 5, 6]
+/** Bars 0.8 wide centred on the faces, with empty gaps between them. */
+const EDGES = FACES.flatMap((k) => [k - 0.4, k + 0.4])
+const MU = { min: 1.2, max: 5.8, step: 0.05 }
 
 /** The Gibbs distribution pₖ ∝ exp(−λ₁k) on the faces, with its normaliser Z. */
 function gibbs(l1: number) {
@@ -12,17 +19,8 @@ function gibbs(l1: number) {
 }
 const meanOf = (p: number[]) => p.reduce((s, v, i) => s + v * FACES[i], 0)
 
-/** The multiplier λ₁ whose Gibbs distribution has the target mean. The mean falls as λ₁ rises, so bisect. */
-function multiplierFor(mu: number): number {
-  let lo = -30
-  let hi = 30
-  for (let i = 0; i < 80; i++) {
-    const mid = (lo + hi) / 2
-    if (meanOf(gibbs(mid).p) > mu) lo = mid
-    else hi = mid
-  }
-  return (lo + hi) / 2
-}
+/** The multiplier λ₁ whose Gibbs distribution has the target mean: the root of mean(λ₁) − μ, which falls in λ₁. */
+const multiplierFor = (mu: number): number => brentq((l1) => meanOf(gibbs(l1).p) - mu, -30, 30).root
 
 /** The maximum entropy H*(μ) = log Z + λ₁μ, in nats. */
 const maxEntropy = (mu: number) => {
@@ -31,44 +29,50 @@ const maxEntropy = (mu: number) => {
 }
 
 export function MaximumEntropyDie() {
-  const state = useFigureState({
-    mu: float(4.5, { min: 1.2, max: 5.8, step: 0.05, label: 'target mean μ' }),
-  })
+  const tokens = useTokens()
+  const { values: state, set } = useParams({ mu: 4.5 })
   const l1 = multiplierFor(state.mu)
   const { p, z } = gibbs(l1)
   const entropy = Math.log(z) + l1 * state.mu
-  const series = useMemo(() => {
-    const probs = gibbs(multiplierFor(state.mu)).p
-    return [
-      { name: 'maximum-entropy pₖ', x: FACES, y: probs, slot: 0 },
-      { name: 'uniform 1/6', x: [0.5, 6.5], y: [1 / 6, 1 / 6], muted: true, dashed: true },
-    ] as const
-  }, [state.mu])
-  const xAxis = useAxis({ label: 'face k', range: [0, 7] })
-  const yAxis = useAxis({ label: 'pₖ', range: [0, 1] })
+  const probs = useMemo(() => gibbs(multiplierFor(state.mu)).p, [state.mu])
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          histogram(FACES, {
+            bins: EDGES,
+            weights: probs,
+            name: 'maximum-entropy pₖ',
+            colour: tokens.tab0,
+            opacity: 1,
+          }),
+          lines([
+            { name: 'uniform 1/6', x: [0.5, 6.5], y: [1 / 6, 1 / 6], colour: tokens.muted, dash: 'dashed', width: 1 },
+          ]),
+        ],
+        { figure: fig, x: { label: 'face k', limits: [0, 7] }, y: { label: 'pₖ', limits: [0, 1] } },
+      ),
+    [probs, tokens],
+  )
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Maximum entropy on a die with a known mean"
-      state={state}
       caption="Left: the distribution on the faces 1 to 6 with the largest entropy among those with mean μ. It has the form pₖ ∝ exp(−λ₁k), where λ₁ is the multiplier of the mean constraint. Set μ with the slider, or drag the vertical line on the right. Right: the maximum entropy H*(μ); the dashed tangent has slope λ₁. At μ = 3.5 the constraint costs nothing, λ₁ = 0, and the answer is uniform."
-
-      readouts={
-        <>
-          <Readout label="p" value={`(${p.map((v) => v.toFixed(3)).join(', ')})`} />
-          <Readout label="λ₁ (mean)" value={formatNumber(l1)} />
-          <Readout label="λ₀ = log Z − 1 (normalisation)" value={formatNumber(Math.log(z) - 1)} />
-          <Readout label="H* (nats)" value={formatNumber(entropy)} />
-          <Readout label="log 6" value={formatNumber(Math.log(6))} />
-        </>
-      }
+      controls={<NumberField label="target mean μ" value={state.mu} onChange={(mu) => set({ mu })} {...MU} />}
+      readouts={[
+        { label: 'p', value: `(${p.map((v) => v.toFixed(3)).join(', ')})` },
+        { label: 'λ₁ (mean)', value: formatNumber(l1) },
+        { label: 'λ₀ = log Z − 1 (normalisation)', value: formatNumber(Math.log(z) - 1) },
+        { label: 'H* (nats)', value: formatNumber(entropy) },
+        { label: 'log 6', value: formatNumber(Math.log(6)) },
+      ]}
     >
       <div className="grid gap-4 md:grid-cols-2">
-        <Plot x={xAxis} y={yAxis} height={300}>
-          <Bars {...series[0]} />
-          <Curve {...series[1]} />
-        </Plot>
+        <ResponsiveChart aspect={1.2} build={build} />
         <SensitivityPanel
-          param={state.bind('mu')}
+          param={{ value: state.mu, ...MU, set: (mu) => set({ mu }) }}
           optimum={maxEntropy}
           multiplier={multiplierFor}
           xLabel="target mean μ"
@@ -77,6 +81,6 @@ export function MaximumEntropyDie() {
           height={300}
         />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

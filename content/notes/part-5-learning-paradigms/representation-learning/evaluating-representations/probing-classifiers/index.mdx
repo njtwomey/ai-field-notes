@@ -2,25 +2,214 @@
 title: 'Probing classifiers'
 kind: concept
 summary: 'A probing classifier is a small model trained on frozen features to predict a property such as part of speech. High accuracy shows the property is decodable, not that the network uses it; control tasks and description-length probes separate encoding from probe capacity.'
-tags: [representation-learning, evaluation, interpretability]
-aliases: ['diagnostic classifier', 'probing classifier', 'control task', 'MDL probing']
+tags: [representation-learning, evaluation, interpretability, worked-example]
+aliases: ['diagnostic classifier', 'probing classifier', 'control task', 'MDL probing', 'probe selectivity', 'structural probe']
 requires: [embedding-evaluation]
-related: [linear-representation-hypothesis, concept-based-explanations, autoregressive-pretraining-as-representation-learning]
-references: []
-status: stub
-updated: 2026-10-17
+related:
+  [
+    linear-representation-hypothesis,
+    concept-based-explanations,
+    autoregressive-pretraining-as-representation-learning,
+    minimum-description-length,
+    representation-similarity-measures,
+  ]
+references:
+  [alain2016, belinkov2022, hewitt2019, voita2020, tenney2019, hewittmanning2019, pimentel2020, ravichander2021, elazar2021]
+status: draft
+updated: 2026-12-05
 ---
 
+import { ProbeCapacity } from './ProbeCapacity'
+
 <Definition>
-To be written.
+A probing classifier, or probe, is a model $g$ trained to predict a property $y$ of an input $x$ from a network's frozen
+representation $\hvec = f_\ell(x)$ at layer $\ell$ <Cite id="alain2016" /> <Cite id="belinkov2022" />. The probe's
+accuracy on held-out examples measures how easily the property can be read from the layer. A **control task** gives
+every word type a random label, so a probe can fit it only by memorising types, and the **selectivity** of a probe is
+its accuracy on the property minus its accuracy on the control <Cite id="hewitt2019" />. A **description-length probe**
+reports the number of bits needed to transmit the labels given the representations <Cite id="voita2020" />.
 </Definition>
 
 ## Intuition
 
+A <Gloss name="language-model">language model</Gloss> is trained to predict the next word, and nobody tells it what a
+noun is. Suppose a logistic regression trained on the vectors of one layer predicts each word's part of speech with 97%
+accuracy. Then the layer holds that information in a form that a linear map can read. Probing turns a vague question
+about what a network knows into a <NoteLink to="supervised-learning">supervised learning</NoteLink> problem with a test
+score.
+
+The test score has two authors: the representation and the probe. Every layer is a function of the input, so no layer
+contains more information about $y$ than the input itself, by the data-processing inequality for
+<NoteLink to="mutual-information">mutual information</NoteLink> <Cite id="pimentel2020" />. A layer that gives each word
+type its own distinct vector lets a large enough probe memorise any property of word types. High accuracy from such a
+probe says more about the probe than about the layer.
+
+The useful question is how easily the property can be extracted. Control tasks answer it by measuring what the same
+probe achieves on labels with no linguistic content. Description length answers it by counting the bits the probe needs,
+which grow with the number of examples and the complexity of the rule it must learn.
+
 ## Details
+
+### The probing protocol
+
+Fix a layer $\ell$ and a labelled set $\set{(x_i, y_i)}_{i=1}^{n}$. Compute the representations
+$\hvec_i = f_\ell(x_i) \in \reals^D$ once, with the network frozen. Fit the probe on a training split and report its
+accuracy on a held-out split. The probe is usually multinomial <NoteLink to="logistic-regression">logistic
+regression</NoteLink>, $p(y = c \mid \hvec) \propto \exp(\wvec_c^{\tr} \hvec + b_c)$ with one weight vector
+$\wvec_c \in \reals^D$ and bias $b_c$ per class $c$, or an <Gloss name="mlp" /> with one hidden layer.
+
+Three baselines put the score in context. The first is the accuracy of always predicting the commonest class. The second
+is the same probe on the input embeddings, layer 0. The third is the same probe on a network of the same architecture
+with random weights. A property that depends only on word identity is decodable from all three.
+
+Probing every layer gives a curve of accuracy against depth. Alain and Bengio found that the linear separability of the
+classes in image classifiers increases monotonically with depth <Cite id="alain2016" />. Tenney et al. probed
+<Gloss name="bert" /> for a sequence of linguistic tasks. <Gloss name="pos-tagging" /> was best decoded in lower layers,
+then parsing, named entities and semantic roles, with coreference highest, in the order of a classical language
+processing pipeline <Cite id="tenney2019" />.
+
+Probes need not be classifiers. The structural probe of Hewitt and Manning learns a matrix $\Bmat$ such that the squared
+distance $\norm{\Bmat(\hvec_i - \hvec_j)}^2$ between two words of a sentence approximates the number of edges between
+them in the sentence's parse tree <Cite id="hewittmanning2019" />. Its success shows that parse trees are embedded, up
+to a linear map, in the geometry of <Gloss name="elmo" /> and BERT vectors.
+
+### Control tasks and selectivity
+
+Hewitt and Liang built a control task for each linguistic task <Cite id="hewitt2019" />. Every word type $v$ in the
+vocabulary is assigned a label $C(v)$ at random; for part-of-speech tagging the labels are drawn from the empirical
+distribution of the tags. Every token of type $v$ gets the label $C(v)$, whatever its context. The control task has the
+same inputs and output space as the real task, and its labels are fixed by word identity. A probe can fit it only by
+memorising which type has which label.
+
+The selectivity of a probe is
+
+$$
+\text{selectivity} = \text{accuracy on the property} - \text{accuracy on the control task}.
+$$
+
+A selective probe reads the property and fails to memorise the control. On part-of-speech tagging with ELMo, an MLP
+probe reached 97.3% on the task and 92.8% on the control, a selectivity of 4.5 points. A
+<NoteLink to="embedding-evaluation">linear probe</NoteLink> reached 97.2% and 71.2%, a selectivity of 26.0 points. The
+MLP's extra 0.1 points of accuracy came with a large capacity to memorise. Dropout did not consistently make MLP probes
+more selective, while very small hidden layers of 10 units, fewer training examples and
+<Gloss name="weight-decay">weight decay</Gloss> did <Cite id="hewitt2019" />.
+
+Selectivity also changes comparisons between layers. Probes on ELMo's first layer scored slightly higher on
+part-of-speech tagging than probes on its second layer, and the second-layer probes were substantially more selective
+<Cite id="hewitt2019" />. Accuracy alone favours the layer where memorisation is easiest.
+
+### Description length
+
+Voita and Titov replace accuracy with the length of a code for the labels <Cite id="voita2020" />. A sender holds the
+pairs $(\hvec_i, y_i)$ and transmits the labels to a receiver who holds only the $\hvec_i$. With a probe $p$ known to
+both sides, the labels cost
+
+$$
+L_p = -\sum_{i=1}^{n} \log_2 p(y_i \mid \hvec_i) \text{ bits},
+$$
+
+which is the cross-entropy loss in base 2. With $K$ classes, the uniform code costs $n \log_2 K$ bits and needs no
+probe. The receiver does not know the trained probe, so the cost of conveying the probe must be added. Choosing the
+probe that minimises the total is the <Gloss name="mdl" /> principle (see
+<NoteLink to="minimum-description-length">minimum description length</NoteLink>).
+
+The **online code** pays for the probe implicitly. Pick block ends $1 = t_0 < t_1 < \dots < t_S = n$ in a fixed order of
+the examples. The first $t_1$ labels are sent with the uniform code. Both sides then train the same probe
+$p_{\theta_1}$ on the first $t_1$ examples, and the sender codes the next block with it. Repeating this for every block
+gives the online codelength
+
+$$
+L_{\text{online}} = t_1 \log_2 K - \sum_{s=1}^{S-1} \sum_{i=t_s+1}^{t_{s+1}} \log_2 p_{\theta_s}(y_i \mid \hvec_i).
+$$
+
+Voita and Titov put the block ends at 0.1, 0.2, 0.4, 0.8, 1.6, 3.2, 6.25, 12.5, 25, 50 and 100% of the data. A probe
+that learns the property from a few examples codes the later blocks cheaply, so the online codelength is related to the
+area under the learning curve. **Compression** is the ratio $n \log_2 K / L_{\text{online}}$. The **variational code**
+sends the weights of a Bayesian probe explicitly instead. The two codes agreed in their conclusions, and those
+conclusions were more stable across probe settings than accuracy <Cite id="voita2020" />.
+
+Description length separates a property from its control without tuning the probe's capacity. Memorising a word type's
+label needs examples of that type. A type first seen late in the ordering is coded at close to the uniform cost, however
+large the probe. The control task therefore keeps a long code even for a probe that finally fits it well.
+
+<ProbeCapacity />
+
+The figure reproduces both effects on synthetic token vectors. Appending random <Gloss name="relu" /> features to a
+softmax probe raises its capacity in steps, in the manner of <NoteLink to="random-fourier-features">random
+features</NoteLink>. The property's accuracy hardly moves, the control's rises from 0.52 to 0.93, and the selectivity
+falls from 0.43 to 0.05. The online codelengths of the two tasks stay between 0.97 and 1.22 bits per token apart at
+every capacity.
+
+### What probing does not show
+
+A decodable property is not necessarily a used one. A network can encode a property that its training task never needs,
+and a probe will find it <Cite id="ravichander2021" />. Amnesic probing tests use rather than presence
+<Cite id="elazar2021" />. It removes the property from the representation by repeatedly training a linear probe and
+projecting the representation onto the probe's null space. It then measures how much the network's own predictions
+change. Elazar et al. found that probing accuracy did not predict how much removing a property changed the network's
+predictions.
+
+Interventions connect probing to the <NoteLink to="linear-representation-hypothesis">linear representation
+hypothesis</NoteLink>, in which a probe's weight vector becomes a direction to add or remove, and to
+<NoteLink to="activation-steering">activation steering</NoteLink>.
 
 ## Worked example
 
+### Selectivity of a linear and a nonlinear probe
+
+Four word types $a, b, c, d$ have the two-dimensional representations $\hvec_a = (0, 0)$, $\hvec_b = (1, 0)$,
+$\hvec_c = (0, 1)$ and $\hvec_d = (1, 1)$. Every token of a type has the type's vector, and every type has the same
+number of tokens. The property is $y = 1$ for $b$ and $d$ and $y = 0$ for $a$ and $c$, so it equals the first coordinate
+$h_1$.
+
+1. A linear probe with the rule "predict 1 when $h_1 > 0.5$" classifies every token correctly. Its accuracy on the
+   property is 1.
+2. The control task draws the labels $C(a) = 0$, $C(b) = 1$, $C(c) = 1$ and $C(d) = 0$. These labels are the
+   exclusive-or of the two coordinates. No line separates $\set{b, c}$ from $\set{a, d}$, and the best linear probe gets
+   three of the four types right. Its control accuracy is 0.75.
+3. The linear probe's selectivity is $1 - 0.75 = 0.25$.
+4. An MLP probe with two hidden units can represent exclusive-or. Its control accuracy is 1 and its selectivity is
+   $1 - 1 = 0$. The representation is the same in both cases; only the probe changed.
+
+Four types in two dimensions make memorisation easy even for a linear probe. Of the $2^4 = 16$ possible control
+labellings, only the exclusive-or and its complement are not linearly separable, so a linear probe fits the other 14
+perfectly. With 60 types in 12 dimensions, as in the figure, a linear probe reaches only about 0.5 on the control.
+
+### Online codelength
+
+Take $K = 2$ classes, $n = 8$ tokens and block ends $t_1 = 2$, $t_2 = 4$ and $t_3 = 8$.
+
+1. Both label sets send their first two labels with the uniform code, at $2 \log_2 2 = 2$ bits.
+2. Property: the probe trained on 2 tokens gives the true labels of tokens 3 and 4 probability 0.8 each. They cost
+   $-2 \log_2 0.8 = 2 \times 0.322 = 0.644$ bits.
+3. Property: the probe trained on 4 tokens gives tokens 5 to 8 probability 0.95 each. They cost
+   $-4 \log_2 0.95 = 4 \times 0.074 = 0.296$ bits.
+4. The property's online codelength is $2 + 0.644 + 0.296 = 2.94$ bits. The uniform code costs $8 \log_2 2 = 8$ bits, so
+   the compression is $8 / 2.94 = 2.72$.
+5. Control: tokens 3 and 4 belong to types absent from the first block, so the probe gives each label probability 0.5.
+   They cost 2 bits.
+6. Control: of tokens 5 to 8, two repeat earlier types and get probability 0.9 each, costing
+   $-2 \log_2 0.9 = 0.304$ bits. The other two are new types at 1 bit each.
+7. The control's online codelength is $2 + 2 + 0.304 + 2 = 6.30$ bits, a compression of $8 / 6.30 = 1.27$.
+
+A probe trained on all eight tokens can fit both label sets perfectly, so its final training accuracy does not tell them
+apart. The codelengths differ by 3.36 bits because the property generalises to new types and the control does not.
+
 ## Assumptions
 
+- Every probed input has a reliable label for the property, from an annotated corpus or a known generator.
+- The network is frozen, and the probe sees the representations exactly as the next layer does.
+- A control task assumes that memorising word types is the main way a probe could succeed without the property. Other
+  shortcuts, such as reading the identity of neighbouring words, need controls of their own.
+- Codelengths are comparable only with the same data, ordering, block ends and probe family.
+
 ## Pitfalls
+
+- **Larger probes inflate accuracy.** A probe with more capacity scores at least as well on the training data, and part
+  of the gain is memorisation. Report selectivity or codelength alongside accuracy.
+- **Ranking layers by accuracy.** Layers differ in how easily a probe can memorise from them, so the most accurate layer
+  need not encode the property best.
+- **Decodable is not used.** A probe shows that information is present. A claim that the network relies on it needs an
+  intervention, such as amnesic probing or <NoteLink to="activation-steering">steering</NoteLink>.
+- **Missing baselines.** Probes on the input embeddings or on a randomly initialised network often decode properties
+  tied to word identity well. Without those baselines, that accuracy is wrongly credited to training.

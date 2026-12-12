@@ -1,179 +1,210 @@
-import { useMemo, useState } from 'react'
-import { stream } from 'aifn-compute/foundation/random'
-import { trace } from 'aifn-compute/foundation/trace'
-import { expectedTokensPerCall, speculativeDecoding } from 'aifn-compute/nn/decoding'
-import { charCorpus, decodeChars, encodeChars, kneserNey } from 'aifn-methods/neural/language-models'
-import {
-  Annotation,
-  Bars,
-  ControlRow,
-  Curve,
-  Figure,
-  NumberSelector,
-  Player,
-  Plot,
-  Plots,
-  Readout,
-  formatNumber,
-  useAxis,
-} from 'aifn-render'
+import { useCallback, useEffect, useMemo } from 'react'
+import { cartesian, histogram, lines, points, referenceLines, type Layer } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, Player, ResponsiveChart, usePlayback, useParams, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { speculativeAlgorithm, type SpeculativeState } from 'omai-engine/nn'
+import { keyFromPath } from 'omai-engine/random'
+import { iterate } from 'omai-engine/trace'
+import { barBins } from '../../../_shared/axis-helpers'
+import { CHARS, characterModel, decode, encode, showChar } from '../_shared/character-language-model'
+import { expectedTokensPerCall } from '../_shared/speculative-throughput'
 
-const fmt = (v: number) => formatNumber(v)
+const PROMPT = 'the '
+const MAX_TOKENS = 80
+const SEED = 0
 const range = (n: number) => Array.from({ length: n }, (_, i) => i)
-const CORPUS = charCorpus()
-const show = (c: string) => (c === ' ' ? '␣' : c === '\n' ? '⏎' : c)
 
 export function SpeculativeDecodingExplorer() {
-  const [targetOrder, setTargetOrder] = useState(6)
-  const [draftOrder, setDraftOrder] = useState(2)
-  const [lookahead, setLookahead] = useState(4)
-  const [temperature, setTemperature] = useState(1.0)
-  const [position, setPosition] = useState(1)
+  const t = useTokens()
+  const { values: state, set } = useParams({ targetOrder: 6, draftOrder: 2, lookahead: 4, temperature: 1.0 })
+  const { targetOrder, draftOrder, lookahead, temperature } = state
 
-  const seed = 0
+  const prompt = useMemo(() => encode(PROMPT), [])
 
-  const models = useMemo(
-    () => ({
-      target: kneserNey({ order: targetOrder }).fit(CORPUS),
-      draft: kneserNey({ order: draftOrder }).fit(CORPUS),
-    }),
-    [targetOrder, draftOrder],
-  )
+  // Every round up front (the prompt first), for the player to scrub.
+  const steps = useMemo((): SpeculativeState[] => {
+    const alg = speculativeAlgorithm(characterModel(targetOrder), characterModel(draftOrder), prompt, {
+      gamma: lookahead,
+      maxNewTokens: MAX_TOKENS,
+      temperature,
+      eosId: null,
+      key: keyFromPath(SEED, 'speculative'),
+    })
+    return Array.from(iterate(alg, { maxSteps: MAX_TOKENS }), (s) => s.state)
+  }, [targetOrder, draftOrder, lookahead, temperature, prompt])
 
-  const prompt = useMemo(() => encodeChars(CORPUS, 'the '), [])
-
-  const tr = useMemo(
-    () =>
-      trace(
-        speculativeDecoding(models.target.logits, models.draft.logits, {
-          prompt,
-          maxTokens: 80,
-          lookahead,
-          temperature,
-        }),
-        undefined,
-        80,
-        { keep: 'all', stream: stream(`spec-${seed}`) },
-      ),
-    [models, prompt, lookahead, temperature, seed],
-  )
-
-  const pos = Math.max(0, Math.min(position, tr.steps.length - 1))
-  const at = tr.steps[pos]
+  const playback = usePlayback(steps.length, { fps: 60 })
+  const { pause, seek } = playback
+  useEffect(() => {
+    pause()
+    seek(0)
+  }, [steps, pause, seek])
+  const pos = Math.max(0, Math.min(playback.frame, steps.length - 1))
+  const at = steps[pos]
   const round = at.round
-  const alpha = at.proposed > 0 ? at.acceptedTotal / at.proposed : NaN
+  const alpha = at.proposed > 0 ? at.accepted / at.proposed : Number.NaN
 
-  const calls = useMemo(() => tr.steps.map((s) => s.targetCalls), [tr])
-  const generated = useMemo(() => tr.steps.map((s) => s.generated), [tr])
+  const calls = useMemo(() => steps.map((s) => s.targetCalls), [steps])
+  const generated = useMemo(() => steps.map((s) => s.generated.length), [steps])
 
-  const ax = useAxis({
-    label: 'draft token',
-    categories: round ? round.drafted.map((t, i) => `${i + 1}: ${show(CORPUS.vocabulary.tokens[t])}`) : [],
-  })
-  const ay = useAxis({ label: 'acceptance min(1, p/q)', range: [0, 1] })
-  const cx = useAxis({ label: 'target model calls' })
-  const cy = useAxis({ label: 'tokens generated' })
+  const buildAcceptance = useCallback(
+    (fig: Figure) => {
+      const layers: Layer[] = []
+      if (round) {
+        const xs = range(round.acceptance.length)
+        const accepted = xs.filter((i) => i < round.accepted)
+        const rejected = xs.filter((i) => i >= round.accepted)
+        if (accepted.length)
+          layers.push(
+            histogram(accepted, {
+              ...barBins(
+                accepted,
+                accepted.map((i) => round.acceptance[i]),
+                0.35,
+              ),
+              name: 'accepted',
+              colour: t.tab0,
+              opacity: 1,
+            }),
+          )
+        if (rejected.length)
+          layers.push(
+            histogram(rejected, {
+              ...barBins(
+                rejected,
+                rejected.map((i) => round.acceptance[i]),
+                0.35,
+              ),
+              name: 'rejected',
+              colour: t.muted,
+              opacity: 1,
+            }),
+          )
+      }
+      const labels = round ? round.drafted.map((k, i) => `${i + 1}: ${showChar(CHARS[k] ?? '')}`) : []
+      return cartesian(layers, {
+        figure: fig,
+        x: {
+          label: 'draft token',
+          limits: [-0.5, Math.max(lookahead, 1) - 0.5],
+          ticks: { interval: 1 },
+          format: (v: number) => (Number.isInteger(v) ? (labels[v] ?? '') : ''),
+        },
+        y: { label: 'acceptance min(1, p/q)', limits: [0, 1] },
+      })
+    },
+    [round, lookahead, t],
+  )
 
-  const acceptedBars = round ? round.acceptance.map((a, i) => (i < round.accepted ? a : NaN)) : []
-  const rejectedBars = round ? round.acceptance.map((a, i) => (i >= round.accepted ? a : NaN)) : []
+  const buildCalls = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'standard autoregressive (1:1)', x: calls, y: calls, colour: t.muted, width: 1.5, dash: 'dashed' },
+            { name: 'speculative decoding', x: calls, y: generated, colour: t.tab0, width: 2 },
+          ]),
+          points([{ x: calls, y: generated, colour: t.tab0, size: 4 }]),
+          referenceLines({ x: [{ value: at.targetCalls, label: 'current step' }] }, { colour: t.fg, dash: 'dashed' }),
+        ],
+        {
+          figure: fig,
+          x: { label: 'target model calls', limits: { kind: 'auto', includeZero: true } },
+          y: { label: 'tokens generated', limits: { kind: 'auto', includeZero: true } },
+        },
+      ),
+    [calls, generated, at.targetCalls, t],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Speculative decoding in action"
-      purpose="A smaller draft model proposes γ tokens in parallel, and the large target model evaluates them in a single forward pass, accepting each with probability min(1, p/q). One target forward pass produces multiple tokens with zero distribution shift."
+      playback={playback}
+      caption="Speculative decoding of nursery-rhyme text from the prompt 'the ', with a small character n-gram model (order 2 by default) drafting for a larger one (order 6). Left: the acceptance probability min(1, p/q) of each draft token in the current round; coloured bars were accepted, grey bars rejected or never checked. Right: tokens generated against target-model calls; plain decoding follows the dashed line, one token per call, and every point above it is a call saved. The predicted tokens per call assume that each draft is accepted independently at the measured rate α̂."
       controls={
-        <>
-          <ControlRow label="Model orders">
-            <NumberSelector
+        <div className="flex w-full flex-col gap-3">
+          <div className="flex flex-wrap gap-3">
+            <NumberField
               label="Target n-gram order"
               value={targetOrder}
-              onChange={setTargetOrder}
+              onChange={(v) => set({ targetOrder: v })}
               min={3}
               max={7}
               step={1}
-              suggestions={[4, 5, 6]}
+              integer
+              ladder={[4, 5, 6]}
+              slider={false}
             />
-            <NumberSelector
+            <NumberField
               label="Draft n-gram order"
               value={draftOrder}
-              onChange={setDraftOrder}
+              onChange={(v) => set({ draftOrder: v })}
               min={1}
               max={4}
               step={1}
-              suggestions={[1, 2, 3]}
+              integer
+              ladder={[1, 2, 3]}
+              slider={false}
             />
-          </ControlRow>
-          <ControlRow label="Speculation parameters">
-            <NumberSelector
+            <NumberField
               label="Lookahead window γ"
               value={lookahead}
-              onChange={setLookahead}
+              onChange={(v) => set({ lookahead: v })}
               min={1}
               max={8}
               step={1}
-              suggestions={[2, 4, 6]}
+              integer
+              ladder={[2, 4, 6]}
+              slider={false}
             />
-            <NumberSelector
+            <NumberField
               label="Sampling temperature"
               value={temperature}
-              onChange={setTemperature}
+              onChange={(v) => set({ temperature: v })}
               min={0.3}
               max={1.5}
               step={0.1}
-              suggestions={[0.7, 1.0, 1.2]}
+              ladder={[0.7, 1.0, 1.2]}
+              slider={false}
             />
-            <Player
-              value={pos}
-              onChange={setPosition}
-              count={tr.steps.length}
-              label="Speculation round"
-              format={(k) => `${k} of ${tr.steps.length - 1}`}
-            />
-          </ControlRow>
-        </>
+          </div>
+          <Player controller={playback} stamp={(k) => `round ${k} of ${steps.length - 1}`} />
+        </div>
       }
-      readouts={{
-        'current round': round ? (
-          <>
-            <Readout label="Drafted tokens" value={String(round.drafted.length)} />
-            <Readout label="Accepted tokens" value={String(round.accepted)} />
-            <Readout
-              label="Correction/bonus"
-              value={`${round.rejected ? 'resampled' : 'bonus'} “${show(CORPUS.vocabulary.tokens[round.correction])}”`}
-            />
-          </>
-        ) : (
-          <Readout label="Round" value="prompt" />
-        ),
-        cumulative: (
-          <>
-            <Readout label="Acceptance rate α̂" value={fmt(alpha)} />
-            <Readout label="Tokens per target call" value={fmt(at.generated / Math.max(1, at.targetCalls))} />
-            <Readout
-              label="Theoretical speedup"
-              value={Number.isFinite(alpha) ? fmt(expectedTokensPerCall(alpha, lookahead)) : '—'}
-            />
-          </>
-        ),
-      }}
-      caption="Draft tokens from a fast 2-gram model verified by a 6-gram model from prompt 'the '. Left: acceptance probabilities min(1, p/q) per draft token; green bars were accepted, grey rejected or skipped. Right: cumulative generated tokens vs target calls; above the dashed line demonstrates acceleration over standard autoregressive decoding."
+      readouts={[
+        ...(round
+          ? [
+              { label: 'Drafted tokens', value: String(round.drafted.length) },
+              { label: 'Accepted tokens', value: String(round.accepted) },
+              {
+                label: 'Correction/bonus',
+                value:
+                  round.correction === undefined
+                    ? '—'
+                    : `${round.bonus ? 'bonus' : 'resampled'} “${showChar(CHARS[round.correction] ?? '')}”`,
+              },
+            ]
+          : [{ label: 'Round', value: 'prompt' }]),
+        { label: 'Acceptance rate α̂', value: formatNumber(alpha) },
+        { label: 'Tokens per target call', value: formatNumber(at.generated.length / Math.max(1, at.targetCalls)) },
+        {
+          label: 'Predicted tokens per call',
+          value: Number.isFinite(alpha) ? formatNumber(expectedTokensPerCall(alpha, lookahead)) : '—',
+        },
+      ]}
     >
       <div className="mb-3 rounded border border-border bg-muted/30 px-3 py-2 font-mono text-sm leading-relaxed break-words whitespace-pre-wrap">
         <span className="font-semibold text-muted-foreground">Prompt: </span>
-        <span className="text-muted-foreground">{decodeChars(CORPUS, prompt)}</span>
-        <span>{decodeChars(CORPUS, at.tokens.slice(prompt.length))}</span>
+        <span className="text-muted-foreground">{decode(prompt)}</span>
+        <span>{decode(at.tokens.slice(prompt.length))}</span>
       </div>
-      <Plots cols={2}>
-        <Plot x={ax} y={ay} title="Draft acceptance probabilities">
-          <Bars name="accepted" x={range(acceptedBars.length)} y={acceptedBars} slot={0} />
-          <Bars name="rejected or skipped" x={range(rejectedBars.length)} y={rejectedBars} muted />
-        </Plot>
-        <Plot x={cx} y={cy} title="Tokens per target call">
-          <Curve name="speculative decoding" x={calls} y={generated} slot={0} showPoints />
-          <Curve name="standard autoregressive (1:1)" x={calls} y={calls} dashed muted />
-          <Annotation x={at.targetCalls} text="current step" dashed />
-        </Plot>
-      </Plots>
-    </Figure>
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <ResponsiveChart aspect={360 / 280} narrowAspect={1.2} build={buildAcceptance} />
+        <ResponsiveChart aspect={360 / 280} narrowAspect={1.2} build={buildCalls} />
+      </div>
+    </FigureFrame>
   )
 }

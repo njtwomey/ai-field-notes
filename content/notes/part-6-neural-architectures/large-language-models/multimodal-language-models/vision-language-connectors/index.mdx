@@ -2,27 +2,210 @@
 title: 'Connecting vision encoders to language models'
 kind: technique
 summary: 'A vision encoder turns an image into patch embeddings, and a connector maps them into the language model''s token space. A linear or MLP projector keeps every patch (LLaVA); a resampler or Q-Former compresses them to a fixed number of query tokens (Flamingo, BLIP-2).'
-tags: [large-language-models, multimodal, computer-vision]
+tags: [large-language-models, multimodal, computer-vision, worked-example]
 aliases: ['vision-language connector', 'multimodal projector', 'Q-Former', 'Perceiver resampler', 'LLaVA']
 requires: [vision-transformer, autoregressive-transformer-language-model, encoder-decoder-cross-attention]
-related: [clip, perceiver-and-latent-bottlenecks, rotary-position-embedding-variants]
-references: []
-status: stub
-updated: 2026-10-17
+related:
+  [
+    clip,
+    perceiver-and-latent-bottlenecks,
+    rotary-position-embedding-variants,
+    training-multimodal-language-models,
+    multimodal-data-layouts,
+    key-value-cache,
+  ]
+references:
+  [
+    liu2023visual,
+    liu2024llava15,
+    li2023blip2,
+    alayrac2022,
+    mckinzie2024mm1,
+    wang2024qwen2vl,
+    chen2024internvl15,
+    grattafiori2024,
+    karamcheti2024prismatic,
+  ]
+status: draft
+updated: 2026-12-05
 ---
 
+import { ConnectorDiagram } from './ConnectorDiagram'
+import { VisualTokenBudget } from './VisualTokenBudget'
+
 <Definition>
-To be written.
+A vision-language connector is the trained module that turns the output of a pretrained image encoder into inputs a
+pretrained <Gloss name="language-model">language model</Gloss> can read. The encoder maps an image to $N$ patch vectors
+of width $d_v$; the connector maps them to $T$ vectors of the language model's width $d$, which the model reads as
+visual tokens. A projector keeps $T = N$, a learned-query resampler fixes $T = M$ whatever the image, and a
+cross-attention connector feeds the vectors to new attention layers inside the language model instead of its input
+sequence.
 </Definition>
 
 ## Problem
 
+A <NoteLink to="vision-transformer" /> trained by <Gloss name="clip" /> or <Gloss name="siglip" /> describes an image as
+a grid of patch vectors that live in the encoder's own space. A
+<NoteLink to="autoregressive-transformer-language-model">decoder-only language model</NoteLink> reads only vectors from
+its token-embedding table, of a different width and with a different meaning per coordinate. The two models were trained
+separately, often by different groups, and training either one again from scratch costs millions of accelerator hours. A
+connector joins them with a small new module, so that one image-understanding model can be built from the two pretrained
+parts. LLaVA-1.5 finishes its whole training in about one day on one machine with eight A100 accelerators
+<Cite id="liu2024llava15" />.
+
+The connector decides three things: how many positions an image occupies in the language model, how much of the
+encoder's detail survives, and how many parameters are new. Those three choices set the cost of every later prompt that
+contains an image.
+
+<ConnectorDiagram />
+
 ## Mechanism
+
+Let $g$ be the image encoder and $\Zmat = g(\xvec) \in \reals^{N \times d_v}$ its output for an image $\xvec$: one row
+per patch, $N = (H/P)(W/P)$ for an $H \times W$ image cut into $P \times P$ patches. LLaVA takes the grid of patch
+outputs before or after the encoder's last layer, one vector per patch, not the pooled image vector
+<Cite id="liu2023visual" />. The connector $f$ produces visual tokens $\Hmat_v = f(\Zmat) \in \reals^{T \times d}$. In
+the first two designs the rows of $\Hmat_v$ are placed in the input sequence where the image appears, between the
+embeddings of the text tokens, and the language model processes them with the same causal attention as text.
+
+### Projector
+
+LLaVA used one linear map, $\Hmat_v = \Zmat \Wmat\transpose$ with $\Wmat \in \reals^{d \times d_v}$
+<Cite id="liu2023visual" />. LLaVA-1.5 replaced it with a two-layer <Gloss name="mlp" />,
+
+$$
+\Hmat_v = \operatorname{GELU}\left(\Zmat \Wmat_1\transpose + \ones \bvec_1\transpose\right) \Wmat_2\transpose + \ones \bvec_2\transpose,
+$$
+
+with $\Wmat_1 \in \reals^{d \times d_v}$ and $\Wmat_2 \in \reals^{d \times d}$, and found that the extra layer improved
+its results <Cite id="liu2024llava15" />. A projector acts on each patch separately, so $T = N$ and the visual tokens
+keep the patch order. The language model sees the image at the encoder's full spatial resolution.
+
+Merging keeps the projector but shortens the sequence. The vectors of each $m \times m$ block of neighbouring patches
+are concatenated into one vector of width $m^2 d_v$ before the projector, so $T = N / m^2$. Qwen2-VL merges $2 \times 2$
+blocks with an MLP, and a $224 \times 224$ image with 14-pixel patches reaches the language model as 64 tokens plus two
+markers, 66 in all <Cite id="wang2024qwen2vl" />. InternVL 1.5 does the same rearrangement, which it calls pixel
+shuffle, and represents a $448 \times 448$ tile by 256 tokens <Cite id="chen2024internvl15" />.
+
+### Learned-query compression
+
+A resampler holds $M$ learned query vectors $\Qmat \in \reals^{M \times d_q}$ and lets them read the patch vectors by
+<NoteLink to="encoder-decoder-cross-attention">cross-attention</NoteLink>:
+
+$$
+\operatorname{softmax}\left(\frac{\Qmat \Wmat_q\transpose\, \Wmat_k \Zmat\transpose}{\sqrt{d_k}}\right) \Zmat \Wmat_v\transpose \in \reals^{M \times d_q},
+$$
+
+with $\Wmat_q \in \reals^{d_k \times d_q}$, $\Wmat_k \in \reals^{d_k \times d_v}$ and
+$\Wmat_v \in \reals^{d_q \times d_v}$. Each output row is a weighted average of the projected patch vectors, with
+weights set by how well the patch matches that query. Several such layers, with self-attention among the queries and
+feed-forward layers between them, form the module; a final linear map takes its $M$ outputs to width $d$. The number of
+visual tokens is $T = M$, fixed in advance and independent of $N$. This is the latent bottleneck of the
+<NoteLink to="perceiver-and-latent-bottlenecks">Perceiver</NoteLink>.
+
+BLIP-2's Q-Former uses 32 queries of width 768 and has 188 million parameters, initialised from BERT-base. Its
+$32 \times 768$ output is much smaller than the $257 \times 1024$ features of a ViT-L/14 encoder
+<Cite id="li2023blip2" />. Flamingo's Perceiver resampler outputs 64 visual tokens for an image or a video clip
+<Cite id="alayrac2022" />.
+
+### Cross-attention inside the language model
+
+Flamingo does not put visual tokens in the input sequence at all. It inserts a new block before chosen layers of the
+frozen language model: gated cross-attention from the text positions to the resampler's outputs $\Xmat_v$, then a gated
+feed-forward layer. With $\yvec$ the hidden state of a text position,
+
+$$
+\yvec \leftarrow \yvec + \tanh(\alpha)\, \operatorname{XAttn}(\yvec, \Xmat_v), \qquad \yvec \leftarrow \yvec + \tanh(\beta)\, \operatorname{FFW}(\yvec),
+$$
+
+with scalars $\alpha$ and $\beta$ initialised at 0 <Cite id="alayrac2022" />. At initialisation $\tanh(0) = 0$, so the
+model computes exactly what the frozen language model computed, and training opens the gates gradually. Each text token
+attends to the visual tokens of the image that came just before it in the document; earlier images reach it through the
+language model's own self-attention. The Llama 3 vision models use the same design, with cross-attention layers after
+every fourth self-attention layer <Cite id="grattafiori2024" />.
+
+### Example by hand
+
+Take four patch vectors in $\reals^2$: $\zvec_1 = (1, 0)$, $\zvec_2 = (0, 1)$, $\zvec_3 = (1, 1)$ and
+$\zvec_4 = (-1, 0)$, and a language model of width 3.
+
+A linear projector with rows $(1, 0)$, $(0, 1)$ and $(1, -1)$ maps each patch on its own. The four visual tokens are
+$(1, 0, 1)$, $(0, 1, -1)$, $(1, 1, 0)$ and $(-1, 0, -1)$. Four patches give four tokens.
+
+A resampler with one query $\qvec = (1, 1)$, identity projections and scale $1/\sqrt{2}$ scores the patches by
+$\qvec \cdot \zvec_n / \sqrt 2$: 0.707, 0.707, 1.414 and $-0.707$. The softmax of the scores gives the weights 0.234,
+0.234, 0.475 and 0.057. The output is the weighted average
+$0.234\, \zvec_1 + 0.234\, \zvec_2 + 0.475\, \zvec_3 + 0.057\, \zvec_4 = (0.652, 0.709)$, and the same projector maps it
+to the single token $(0.652, 0.709, -0.057)$. The query favoured $\zvec_3$, the patch most aligned with it, and almost
+ignored $\zvec_4$. Four patches give one token, and what the query did not attend to is gone.
 
 ## Worked example
 
+Take LLaVA-1.5's encoder, a CLIP ViT-L/14 at $336 \times 336$ pixels with $d_v = 1024$, and a 7-billion-parameter
+language model with $d = 4096$, 32 layers and 16-bit numbers <Cite id="liu2024llava15" />.
+
+1. **Patches.** The grid is $336 / 14 = 24$ patches on a side, so $N = 24^2 = 576$ patch vectors of width 1024.
+2. **Projector.** The two-layer MLP has $1024 \cdot 4096 + 4096 + 4096 \cdot 4096 + 4096 = 20{,}979{,}712$ parameters,
+   about 21 million, 0.3% of the language model. It emits $T = 576$ visual tokens.
+3. **Merging.** With $2 \times 2$ merging the same image costs $576 / 4 = 144$ tokens.
+4. **Resampler.** With 64 queries the image costs 64 tokens. Each cross-attention layer computes
+   $64 \times 576 = 36{,}864$ query-patch scores per head, which is small beside the language model.
+5. **Prompt cost.** A 40-token question after the image gives a prompt of $576 + 40 = 616$ positions with the projector
+   and $64 + 40 = 104$ with the resampler. Causal attention scores $n(n + 1)/2$ pairs per layer and head: $190{,}036$
+   against $5{,}460$, 35 times as many.
+6. **Cache.** The <NoteLink to="key-value-cache" /> stores a key and a value of width 4096 per layer,
+   $2 \cdot 32 \cdot 4096 \cdot 2 = 524{,}288$ bytes, 0.5 MiB per token. The image alone takes 288 MiB of cache through
+   the projector, 72 MiB after merging and 32 MiB through the resampler.
+
+The figure below repeats the count for other image sizes. The projector's cost grows with the square of the image side,
+which is why high-resolution models merge patches or tile the image.
+
+<VisualTokenBudget />
+
 ## Cost
+
+The connector itself is cheap: a projector has tens of millions of parameters, a Q-Former a few hundred million, beside
+billions in the language model. The cost it controls is downstream. Every visual token in the sequence passes through
+every layer of the language model, so prefill compute grows with $T$ through the feed-forward layers and with
+$(T + L)^2$ through attention, for $L$ text tokens. Every visual token also occupies the cache for as long as the
+conversation lasts. Several images, or the frames of a video, multiply $T$.
+
+A cross-attention connector moves that cost. The visual tokens take no positions in the sequence or the cache of the
+self-attention layers; instead each cross-attention layer costs $L \cdot M$ scores for $L$ text positions and $M$ visual
+tokens, and its keys and values for the visual tokens are computed once per image. The price is new layers inside the
+model. The largest Flamingo trains 10.2 billion parameters, nearly all of them in the inserted blocks, against 188
+million for BLIP-2's Q-Former <Cite id="li2023blip2" />.
 
 ## Trade-offs
 
+- **Detail against length.** A projector passes every patch, so small text, counts and positions survive at the
+  encoder's resolution. A resampler with $M$ queries must summarise the image in $M$ vectors chosen during training, and
+  what no query attends to is lost.
+- **What matters most.** In Apple's MM1 ablations, the image encoder, the image resolution and the number of visual
+  tokens had a substantial effect, while the design of the connector was of comparatively negligible importance
+  <Cite id="mckinzie2024mm1" />. The open models of 2024 and 2025 (LLaVA-1.5, Qwen2-VL, InternVL) use MLP projectors and
+  control the token count by merging and tiling instead of by learned queries
+  <Cite id="liu2024llava15, wang2024qwen2vl, chen2024internvl15" />.
+- **Language model frozen or not.** Cross-attention with zero-initialised gates leaves a frozen language model's text
+  behaviour exactly as it was, which is the reason Flamingo and Llama 3 use it. Tokens in the input sequence need the
+  language model to adapt to them, so projector models fine-tune the language model in their second training stage (see
+  <NoteLink to="training-multimodal-language-models" />).
+- **Generality.** Any modality whose encoder emits a sequence of vectors can use the same connectors; speech models
+  attach an audio encoder with a projector (see <NoteLink to="speech-and-audio-language-models" />).
+
 ## Pitfalls
+
+- **Encoders tuned for one global vector.** A CLIP encoder is trained so that its pooled output matches a caption, not
+  so that every patch is informative. In the Prismatic study, concatenating the patch features of SigLIP and of the
+  self-supervised DINOv2 encoder gave better models across its benchmarks than either encoder alone
+  <Cite id="karamcheti2024prismatic" />.
+- **Lost layout.** Visual tokens enter a language model whose <NoteLink to="positional-encoding">position
+  encoding</NoteLink> is one-dimensional. A $24 \times 24$ grid read row by row puts vertically adjacent patches 24
+  positions apart. Qwen2-VL's multimodal <NoteLink to="rotary-position-embedding">rotary embedding</NoteLink> gives each
+  visual token separate height and width positions to keep the grid <Cite id="wang2024qwen2vl" />.
+- **Resolution mismatch.** An encoder trained at $336 \times 336$ sees a larger image either downscaled, which blurs
+  small text, or with interpolated position embeddings, which it was not trained on. Tiling, described in
+  <NoteLink to="training-multimodal-language-models" />, avoids both.
+- **Token explosion.** Multi-image prompts and video multiply the visual tokens; seven images through a 576-token
+  projector take 4032 positions of a 4096-token context. Merging, resampling or dropping frames is needed before the
+  context fills.

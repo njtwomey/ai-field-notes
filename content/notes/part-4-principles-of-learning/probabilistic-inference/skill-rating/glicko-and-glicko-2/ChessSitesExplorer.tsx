@@ -1,40 +1,45 @@
-import { useMemo, useState } from 'react'
-import { ratingPopulation } from 'aifn-methods/data/synthetic'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { band, cartesian, histogram, lines, points, type Band, type Curve } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import {
+  Backdrop,
+  ControlPanel,
+  DraggableLine,
+  FigureFrame,
+  NumberField,
+  Player,
+  ResponsiveChart,
+  Select,
+  useOverlay,
+  usePlayback,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { histogram as binCounts } from 'omai-engine/stats'
+import { toFlat } from 'omai-engine/tensor'
+import { fitRange, useHeldRange } from '../../_shared/figure'
+import { ReadoutGroups } from '../_shared/ReadoutGroups'
 import {
   LICHESS_PROVISIONAL_RD,
   chessComSpec,
   chessComStarts,
+  declaredNoise,
   fideSpec,
   lichessSpec,
   rateStream,
+  ratingPopulation,
   ratingScaleMap,
+  settledRatings,
   settlingGames,
   type RatingTrace,
-} from 'aifn-methods/inference/rating-models'
-import { child, standardNormals, stream } from 'aifn-compute/foundation/random'
-import {
-  Area,
-  Bars,
-  ControlRow,
-  Curve,
-  Figure,
-  Handle,
-  Player,
-  Plot,
-  Plots,
-  Points,
-  Readout,
-  Select,
-  Slider,
-  formatNumber,
-  useAxis,
-} from 'aifn-render'
+} from '../_shared/ratingStreams'
 
 const fmt = (v: number, digits = 3) => (Number.isFinite(v) ? formatNumber(Number(v.toPrecision(digits))) : '—')
 
 const SITES = ['chess.com (Glicko-1)', 'Lichess (Glicko-2)', 'FIDE (Elo)'] as const
 
-const START_OPTIONS = [
+type Start = 'declared' | '400' | '800' | '1200' | '1600'
+const START_OPTIONS: { value: Start; label: string }[] = [
   { value: 'declared', label: 'self-declared tier (400, 800, 1200, 1600)' },
   { value: '400', label: 'all at 400 (newcomer)' },
   { value: '800', label: 'all at 800 (beginner)' },
@@ -42,44 +47,55 @@ const START_OPTIONS = [
   { value: '1600', label: 'all at 1600 (advanced)' },
 ]
 
-const PAIRING_OPTIONS = [
+type Pairing = 'rating' | 'random'
+const PAIRING_OPTIONS: { value: Pairing; label: string }[] = [
   { value: 'rating', label: 'similar rating' },
   { value: 'random', label: 'random opponents' },
 ]
 
-const VIEW_OPTIONS = [
+type View = 'trajectories' | 'settling'
+const VIEW_OPTIONS: { value: View; label: string }[] = [
   { value: 'trajectories', label: 'Rating trajectories & scale offsets' },
   { value: 'settling', label: 'Provisional RD decay & settling times' },
 ]
 
 const EDGES = Array.from({ length: 31 }, (_, i) => i * 100)
-function histogram(values: ArrayLike<number>) {
-  const counts = new Array(EDGES.length - 1).fill(0)
-  for (let i = 0; i < values.length; i++) {
-    const v = values[i]
-    if (!Number.isFinite(v)) continue
-    const k = Math.min(EDGES.length - 2, Math.max(0, Math.floor(v / 100)))
-    counts[k]++
-  }
-  return { x: counts.map((_, k) => EDGES[k] + 50), y: counts }
-}
+/** Finite ratings, with the few outside the 0–3000 bins put in the end bins. */
+const inBins = (values: ArrayLike<number>) =>
+  Array.from(values)
+    .filter(Number.isFinite)
+    .map((v) => Math.min(EDGES[EDGES.length - 1] - 1e-9, Math.max(0, v)))
 
 const column = (a: ArrayLike<number>, players: number, p: number, rows: number) =>
-  Float64Array.from({ length: rows }, (_, r) => a[r * players + p])
+  Array.from({ length: rows }, (_, r) => a[r * players + p])
 
 const quantile = (sorted: number[], q: number) =>
   sorted.length ? sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))] : NaN
 
+/** A click on the chart, in data coordinates: picks the nearest point. */
+function ClickPicker({ onPick }: { onPick: (p: [number, number]) => void }) {
+  const { dataOf } = useOverlay()
+  return (
+    <Backdrop
+      cursor="pointer"
+      onPointerDown={(e) => {
+        const [x, y] = dataOf(e)
+        onPick([x, y])
+      }}
+    />
+  )
+}
+
 export function ChessSitesExplorer() {
-  const [view, setView] = useState<'trajectories' | 'settling'>('trajectories')
+  const tk = useTokens()
+  const [view, setView] = useState<View>('trajectories')
   const players = 250
   const days = 120
   const perDay = 2
   const [spread, setSpread] = useState(350)
-  const [matchmaking, setMatchmaking] = useState<'rating' | 'random'>('rating')
-  const [start, setStart] = useState('declared')
+  const [matchmaking, setMatchmaking] = useState<Pairing>('rating')
+  const [start, setStart] = useState<Start>('declared')
   const [cDrift, setCDrift] = useState(18)
-  const [day, setDay] = useState(60)
   const [pinned, setPinned] = useState<number | null>(null)
   const [tolerance, setTolerance] = useState(50)
   const [hold, setHold] = useState(10)
@@ -87,18 +103,9 @@ export function ChessSitesExplorer() {
   // Simulation: fixed seed 1 for reproducible comparison
   const sim = useMemo(() => {
     const seed = 1
-    const pop = ratingPopulation(stream(`chess-sites/${seed}`), {
-      players,
-      rounds: days,
-      gamesPerRound: perDay,
-      spread,
-      matchmaking,
-    })
+    const pop = ratingPopulation(seed, { players, rounds: days, gamesPerRound: perDay, spread, matchmaking })
     const relative = pop.skills.subarray(0, players)
-    const starts =
-      start === 'declared'
-        ? chessComStarts(relative, standardNormals(child(stream(`chess-sites/${seed}`), 'declared'), players))
-        : Number(start)
+    const starts = start === 'declared' ? chessComStarts(relative, declaredNoise(seed, players)) : Number(start)
     const traces: RatingTrace[] = [
       rateStream(pop, { ...chessComSpec(starts), c: cDrift }),
       rateStream(pop, lichessSpec()),
@@ -110,7 +117,17 @@ export function ChessSitesExplorer() {
   const { pop, relative, traces } = sim
   const P = pop.players
   const rows = pop.rounds.length + 1
-  const effectiveDay = Math.min(day, rows - 1)
+
+  // The simulation day is the player's frame; it opens on day 60.
+  const pb = usePlayback(rows, { fps: 60 })
+  const { seek } = pb
+  const opened = useRef(false)
+  useEffect(() => {
+    if (opened.current) return
+    opened.current = true
+    seek(60)
+  }, [seek])
+  const effectiveDay = Math.min(pb.frame, rows - 1)
 
   const medianPlayer = useMemo(() => {
     const order = Array.from({ length: P }, (_, p) => p).sort((a, b) => relative[a] - relative[b])
@@ -125,12 +142,11 @@ export function ChessSitesExplorer() {
   )
   const maps = useMemo(() => [ratingScaleMap(now[0], now[1]), ratingScaleMap(now[0], now[2])], [now])
   const truthMaps = useMemo(() => now.map((r) => ratingScaleMap(relative, r)), [now, relative])
-  const hist = useMemo(() => now.map(histogram), [now])
 
   const series = useMemo(
     () =>
       traces.map((t) => ({
-        x: Float64Array.from(column(t.played, P, focus, rows)),
+        x: column(t.played, P, focus, rows),
         mean: column(t.mean, P, focus, rows),
         sd: column(t.sd, P, focus, rows),
       })),
@@ -140,16 +156,18 @@ export function ChessSitesExplorer() {
   const played = traces[0].played[effectiveDay * P + focus]
 
   // Settling statistics
-  const settle = useMemo(
+  const sortedSettle = useMemo(
     () =>
-      traces.map((t) =>
-        Float64Array.from({ length: P }, (_, p) => settlingGames(t, p, { tolerance, hold }))
-          .filter(Number.isFinite)
-          .sort(),
-      ),
+      traces.map((t) => {
+        const settled = settledRatings(t)
+        return Array.from(
+          Float64Array.from({ length: P }, (_, p) => settlingGames(t, p, { tolerance, hold, settled }))
+            .filter(Number.isFinite)
+            .sort(),
+        )
+      }),
     [traces, P, tolerance, hold],
   )
-  const sortedSettle = useMemo(() => settle.map((s) => Array.from(s)), [settle])
 
   // Rating deviations over days
   const rd = useMemo(
@@ -160,10 +178,10 @@ export function ChessSitesExplorer() {
           return v[Math.min(P - 1, Math.floor(f * P))]
         }
         return {
-          x: Float64Array.from({ length: rows }, (_, r) => r * perDay),
-          median: Float64Array.from({ length: rows }, (_, r) => q(r, 0.5)),
-          low: Float64Array.from({ length: rows }, (_, r) => q(r, 0.1)),
-          high: Float64Array.from({ length: rows }, (_, r) => q(r, 0.9)),
+          x: Array.from({ length: rows }, (_, r) => r * perDay),
+          median: Array.from({ length: rows }, (_, r) => q(r, 0.5)),
+          low: Array.from({ length: rows }, (_, r) => q(r, 0.1)),
+          high: Array.from({ length: rows }, (_, r) => q(r, 0.9)),
         }
       }),
     [traces, P, rows, perDay],
@@ -180,26 +198,181 @@ export function ChessSitesExplorer() {
     () => Array.from({ length: Math.ceil(maxGames / binWidth) + 2 }, (_, i) => i * binWidth),
     [maxGames, binWidth],
   )
-  const settleHists = useMemo(
+  const settleTop = useMemo(
     () =>
-      sortedSettle.map((s) => {
-        const counts = new Array(settleEdges.length - 1).fill(0)
-        for (const v of s) counts[Math.min(settleEdges.length - 2, Math.floor(v / binWidth))]++
-        return { x: counts.map((_, k) => settleEdges[k] + binWidth / 2), y: counts }
-      }),
-    [sortedSettle, settleEdges, binWidth],
+      Math.max(
+        0,
+        ...sortedSettle.map((s) => (s.length ? Math.max(...toFlat(binCounts(s, { bins: settleEdges }).counts)) : 0)),
+      ),
+    [sortedSettle, settleEdges],
+  )
+  const settleRange = useHeldRange(fitRange([0, settleTop], 0), `${P}/${tolerance}/${hold}`)
+
+  const slots = useMemo(() => [tk.tab0, tk.tab1, tk.tab2], [tk])
+
+  const buildTrajectory = useCallback(
+    (fig: Figure) => {
+      const bands: Band[] = series.flatMap((s, i) =>
+        Number.isFinite(s.sd[0])
+          ? [
+              {
+                name: `${SITES[i]} ± 2 RD`,
+                x: s.x,
+                lower: s.mean.map((v, r) => v - 2 * s.sd[r]),
+                upper: s.mean.map((v, r) => v + 2 * s.sd[r]),
+                colour: slots[i],
+                opacity: 0.12,
+              },
+            ]
+          : [],
+      )
+      return cartesian(
+        [band(bands), lines(series.map((s, i): Curve => ({ name: SITES[i], x: s.x, y: s.mean, colour: slots[i] })))],
+        {
+          figure: fig,
+          title: `player ${focus}: trajectory & RD bands`,
+          x: { label: 'games played', limits: [0, maxGames] },
+          y: { label: 'rating', limits: [200, 2800] },
+        },
+      )
+    },
+    [series, slots, focus, maxGames],
   )
 
-  // Axes
-  const gamesAxis = useAxis({ label: 'games played', range: [0, (rows - 1) * perDay], key: `${rows}-${perDay}` })
-  const ratingAxis = useAxis({ label: 'rating', range: [200, 2800] })
-  const countAxis = useAxis({ label: 'players', range: [0, Math.max(5, Math.ceil(P / 4.5))], key: P })
-  const ccAxis = useAxis({ label: 'chess.com rating (Glicko-1)', range: [200, 2800] })
-  const otherAxis = useAxis({ label: 'Lichess / FIDE rating', range: [200, 2800] })
+  const buildDistribution = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        now.map((r, i) => histogram(inBins(r), { bins: EDGES, name: SITES[i], colour: slots[i], opacity: 0.4 })),
+        {
+          figure: fig,
+          title: `ratings on day ${effectiveDay}`,
+          x: { label: 'rating', limits: [200, 2800] },
+          y: { label: 'players', limits: [0, Math.max(5, Math.ceil(P / 4.5))] },
+        },
+      ),
+    [now, slots, effectiveDay, P],
+  )
 
-  const settleGamesAxis = useAxis({ label: 'games played', range: [0, maxGames], key: maxGames })
-  const rdAxis = useAxis({ label: 'rating deviation RD (points)', range: [0, 520] })
-  const settleCountAxis = useAxis({ label: 'players', hold: 'union', key: `${P}/${tolerance}/${hold}` })
+  const buildCompare = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name: 'equal ratings (y = x)',
+              x: [200, 2800],
+              y: [200, 2800],
+              colour: tk.muted,
+              dash: 'dashed',
+              width: 1,
+            },
+          ]),
+          points([
+            { name: SITES[1], x: Array.from(now[0]), y: Array.from(now[1]), colour: tk.tab1, size: 4 },
+            {
+              name: SITES[2],
+              x: Array.from(now[0]).filter((_, p) => Number.isFinite(now[2][p])),
+              y: Array.from(now[2]).filter(Number.isFinite),
+              colour: tk.tab2,
+              size: 4,
+            },
+          ]),
+          lines([
+            {
+              name: 'Lichess linear fit',
+              x: [200, 2800],
+              y: [maps[0].intercept + 200 * maps[0].slope, maps[0].intercept + 2800 * maps[0].slope],
+              colour: tk.tab1,
+              width: 1,
+            },
+            {
+              name: 'FIDE linear fit',
+              x: [200, 2800],
+              y: [maps[1].intercept + 200 * maps[1].slope, maps[1].intercept + 2800 * maps[1].slope],
+              colour: tk.tab2,
+              width: 1,
+            },
+          ]),
+          points([
+            {
+              name: `player ${focus}`,
+              x: [now[1][focus], now[2][focus]].flatMap((v) => (Number.isFinite(v) ? [now[0][focus]] : [])),
+              y: [now[1][focus], now[2][focus]].filter(Number.isFinite),
+              colour: tk.fg,
+              symbol: 'diamond',
+              size: 10,
+            },
+          ]),
+        ],
+        {
+          figure: fig,
+          title: 'ratings compared against chess.com',
+          x: { label: 'chess.com rating (Glicko-1)', limits: [200, 2800] },
+          y: { label: 'Lichess / FIDE rating', limits: [200, 2800] },
+        },
+      ),
+    [now, maps, focus, tk],
+  )
+
+  const buildRd = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          band(
+            rd.map((s, i) => ({
+              name: `${SITES[i]} (10th–90th %)`,
+              x: s.x,
+              lower: s.low,
+              upper: s.high,
+              colour: slots[i],
+              opacity: 0.14,
+            })),
+          ),
+          lines([
+            ...rd.map((s, i): Curve => ({ name: `${SITES[i]} median`, x: s.x, y: s.median, colour: slots[i] })),
+            {
+              name: 'Lichess provisional (RD 110)',
+              x: [0, maxGames],
+              y: [110, 110],
+              colour: tk.muted,
+              dash: 'dashed',
+              width: 1,
+            },
+            {
+              name: 'Lichess established (RD 75)',
+              x: [0, maxGames],
+              y: [75, 75],
+              colour: tk.muted,
+              dash: 'dashed',
+              width: 1,
+            },
+          ]),
+        ],
+        {
+          figure: fig,
+          title: 'rating deviation RD shrinking over games',
+          x: { label: 'games played', limits: [0, maxGames] },
+          y: { label: 'rating deviation RD (points)', limits: [0, 520] },
+        },
+      ),
+    [rd, slots, maxGames, tk],
+  )
+
+  const buildSettle = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        sortedSettle.flatMap((s, i) =>
+          s.length ? [histogram(s, { bins: settleEdges, name: SITES[i], colour: slots[i], opacity: 0.4 })] : [],
+        ),
+        {
+          figure: fig,
+          title: `games to settle within ±${tolerance} points`,
+          x: { label: 'games played', limits: [0, maxGames] },
+          y: { label: 'players', limits: settleRange },
+        },
+      ),
+    [sortedSettle, settleEdges, slots, tolerance, maxGames, settleRange],
+  )
 
   const pickNearest = ([x, y]: [number, number]) => {
     let best = -1
@@ -220,123 +393,122 @@ export function ChessSitesExplorer() {
     }
   }
 
+  const readoutGroups =
+    view === 'trajectories'
+      ? [
+          {
+            title: `player ${focus}${pinned !== null ? ' (pinned)' : ' (median skill)'}, day ${effectiveDay}`,
+            items: [
+              { label: 'true skill − pool mean', value: fmt(relative[focus]) },
+              { label: 'games played', value: String(played) },
+              ...SITES.map((name, i) => ({
+                label: Number.isFinite(traces[i].sd[0]) ? `${name} ± 2 RD` : name,
+                value: `${fmt(now[i][focus], 4)}${
+                  Number.isFinite(traces[i].sd[effectiveDay * P + focus])
+                    ? ` ± ${fmt(2 * traces[i].sd[effectiveDay * P + focus], 2)}`
+                    : ''
+                }`,
+              })),
+            ],
+          },
+          {
+            title: `pool conversion on day ${effectiveDay}`,
+            items: [
+              { label: 'Lichess − chess.com', value: `${fmt(maps[0].offset, 3)} ± ${fmt(maps[0].spread, 2)}` },
+              { label: 'FIDE − chess.com', value: `${fmt(maps[1].offset, 3)} ± ${fmt(maps[1].spread, 2)}` },
+              {
+                label: 'chess.com fit',
+                value: `a ${fmt(truthMaps[0].intercept, 4)}, b ${fmt(truthMaps[0].slope, 2)}`,
+              },
+              {
+                label: 'Lichess fit',
+                value: `a ${fmt(truthMaps[1].intercept, 4)}, b ${fmt(truthMaps[1].slope, 2)}`,
+              },
+            ],
+          },
+        ]
+      : [
+          {
+            title: 'games to settle (median, 90th percentile)',
+            items: SITES.map((name, i) => ({
+              label: name,
+              value: `${fmt(quantile(sortedSettle[i], 0.5))}, ${fmt(quantile(sortedSettle[i], 0.9))} (${
+                sortedSettle[i].length
+              }/${P} settled)`,
+            })),
+          },
+          {
+            title: 'uncertainty decay & thresholds',
+            items: [
+              { label: 'Lichess: median RD ≤ 110 at', value: `${fmt(provisionalReached)} games` },
+              { label: 'chess.com median RD at end', value: fmt(rd[0].median[rows - 1]) },
+              { label: 'Lichess median RD at end', value: fmt(rd[1].median[rows - 1]) },
+            ],
+          },
+        ]
+
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Chess ratings on three systems: Glicko-1, Glicko-2, and FIDE Elo"
       purpose="Compares how chess.com (Glicko-1), Lichess (Glicko-2), and FIDE (Elo) rate the same pool of players playing identical games, highlighting how initial uncertainty, volatility, and drift scale and offset the resulting ratings."
+      playback={view === 'trajectories' ? pb : undefined}
       controls={
-        <>
-          <ControlRow label="Mode & view">
-            <Select
-              label="Explorer perspective"
-              value={view}
-              onChange={(v) => setView(v as 'trajectories' | 'settling')}
-              options={VIEW_OPTIONS}
-            />
+        <div className="flex w-full flex-col gap-3">
+          <ControlPanel title="Mode & view" columns={3} collapsible={false}>
+            <Select label="Explorer perspective" value={view} onChange={setView} options={VIEW_OPTIONS} />
             <Select label="chess.com initial rating" value={start} onChange={setStart} options={START_OPTIONS} />
-            <Select
-              label="Matchmaking"
-              value={matchmaking}
-              onChange={(v) => setMatchmaking(v as 'rating' | 'random')}
-              options={PAIRING_OPTIONS}
-            />
-          </ControlRow>
-          <ControlRow label="Simulation parameters">
-            <Slider
+            <Select label="Matchmaking" value={matchmaking} onChange={setMatchmaking} options={PAIRING_OPTIONS} />
+          </ControlPanel>
+          <ControlPanel title="Simulation parameters" columns={3} collapsible={false}>
+            <NumberField
               label="True skill spread (points)"
               value={spread}
               onChange={setSpread}
               min={150}
               max={550}
               step={25}
+              integer
             />
-            <Slider label="chess.com drift c per day" value={cDrift} onChange={setCDrift} min={0} max={40} step={2} />
-            {view === 'trajectories' && (
-              <Player
-                className="col-span-full"
-                value={effectiveDay}
-                onChange={setDay}
-                count={rows}
-                label="simulation day"
-                format={(d) => `day ${d}`}
-              />
-            )}
+            <NumberField
+              label="chess.com drift c per day"
+              value={cDrift}
+              onChange={setCDrift}
+              min={0}
+              max={40}
+              step={2}
+              integer
+            />
             {view === 'settling' && (
               <>
-                <Slider
+                <NumberField
                   label="Settling tolerance ± (points)"
                   value={tolerance}
                   onChange={setTolerance}
                   min={25}
                   max={100}
                   step={5}
+                  integer
                 />
-                <Slider label="Stability hold (days)" value={hold} onChange={setHold} min={2} max={30} step={2} />
+                <NumberField
+                  label="Stability hold (days)"
+                  value={hold}
+                  onChange={setHold}
+                  min={2}
+                  max={30}
+                  step={2}
+                  integer
+                />
               </>
             )}
-          </ControlRow>
-        </>
-      }
-      readouts={
-        view === 'trajectories'
-          ? {
-              [`player ${focus}${pinned !== null ? ' (pinned)' : ' (median skill)'}, day ${effectiveDay}`]: (
-                <>
-                  <Readout label="true skill − pool mean" value={fmt(relative[focus])} />
-                  <Readout label="games played" value={played} />
-                  {SITES.map((name, i) => (
-                    <Readout
-                      key={name}
-                      label={Number.isFinite(traces[i].sd[0]) ? `${name} ± 2 RD` : name}
-                      value={`${fmt(now[i][focus], 4)}${
-                        Number.isFinite(traces[i].sd[effectiveDay * P + focus])
-                          ? ` ± ${fmt(2 * traces[i].sd[effectiveDay * P + focus], 2)}`
-                          : ''
-                      }`}
-                    />
-                  ))}
-                </>
-              ),
-              [`pool conversion on day ${effectiveDay}`]: (
-                <>
-                  <Readout
-                    label="Lichess − chess.com"
-                    value={`${fmt(maps[0].offset, 3)} ± ${fmt(maps[0].spread, 2)}`}
-                  />
-                  <Readout label="FIDE − chess.com" value={`${fmt(maps[1].offset, 3)} ± ${fmt(maps[1].spread, 2)}`} />
-                  <Readout
-                    label="chess.com fit"
-                    value={`a ${fmt(truthMaps[0].intercept, 4)}, b ${fmt(truthMaps[0].slope, 2)}`}
-                  />
-                  <Readout
-                    label="Lichess fit"
-                    value={`a ${fmt(truthMaps[1].intercept, 4)}, b ${fmt(truthMaps[1].slope, 2)}`}
-                  />
-                </>
-              ),
-            }
-          : {
-              'games to settle (median, 90th percentile)': (
-                <>
-                  {SITES.map((name, i) => (
-                    <Readout
-                      key={name}
-                      label={name}
-                      value={`${fmt(quantile(sortedSettle[i], 0.5))}, ${fmt(quantile(sortedSettle[i], 0.9))} (${
-                        sortedSettle[i].length
-                      }/${P} settled)`}
-                    />
-                  ))}
-                </>
-              ),
-              'uncertainty decay & thresholds': (
-                <>
-                  <Readout label="Lichess: median RD ≤ 110 at" value={`${fmt(provisionalReached)} games`} />
-                  <Readout label="chess.com median RD at end" value={fmt(rd[0].median[rows - 1])} />
-                  <Readout label="Lichess median RD at end" value={fmt(rd[1].median[rows - 1])} />
-                </>
-              ),
-            }
+          </ControlPanel>
+          {view === 'trajectories' && (
+            <div className="w-full">
+              <Player controller={pb} stamp={(d) => `day ${d}`} />
+            </div>
+          )}
+        </div>
       }
       caption={
         view === 'trajectories'
@@ -345,87 +517,39 @@ export function ChessSitesExplorer() {
       }
     >
       {view === 'trajectories' ? (
-        <Plots cols={3}>
-          <Plot x={gamesAxis} y={ratingAxis} title={`player ${focus}: trajectory & RD bands`}>
-            {series.map((s, i) =>
-              Number.isFinite(s.sd[0]) ? (
-                <Area
-                  key={`band${i}`}
-                  name={`${SITES[i]} ± 2 RD`}
-                  slot={i}
-                  x={s.x}
-                  y={Float64Array.from(s.mean, (v, r) => v + 2 * s.sd[r])}
-                  base={Float64Array.from(s.mean, (v, r) => v - 2 * s.sd[r])}
-                  opacity={0.12}
-                  line={false}
-                />
-              ) : null,
-            )}
-            {series.map((s, i) => (
-              <Curve key={i} name={SITES[i]} slot={i} x={s.x} y={s.mean} />
-            ))}
-            <Handle kind="x" at={played} onDrag={(v) => setDay(Math.round(v / perDay))} label={`day ${effectiveDay}`} />
-          </Plot>
-          <Plot x={ratingAxis} y={countAxis} title={`ratings on day ${effectiveDay}`}>
-            {hist.map((h, i) => (
-              <Bars key={i} name={SITES[i]} slot={i} x={h.x} y={h.y} edges={EDGES} opacity={0.4} />
-            ))}
-          </Plot>
-          <Plot x={ccAxis} y={otherAxis} title="ratings compared against chess.com" onPlotClick={pickNearest}>
-            <Curve name="equal ratings (y = x)" x={[200, 2800]} y={[200, 2800]} muted dashed thin />
-            <Points name={SITES[1]} slot={1} x={now[0]} y={now[1]} size={4} />
-            <Points name={SITES[2]} slot={2} x={now[0]} y={now[2]} size={4} />
-            <Curve
-              name="Lichess linear fit"
-              slot={1}
-              x={[200, 2800]}
-              y={[maps[0].intercept + 200 * maps[0].slope, maps[0].intercept + 2800 * maps[0].slope]}
-              thin
-            />
-            <Curve
-              name="FIDE linear fit"
-              slot={2}
-              x={[200, 2800]}
-              y={[maps[1].intercept + 200 * maps[1].slope, maps[1].intercept + 2800 * maps[1].slope]}
-              thin
-            />
-            <Points
-              name={`player ${focus}`}
-              emphasis
-              x={[now[0][focus], now[0][focus]]}
-              y={[now[1][focus], now[2][focus]]}
-              size={10}
-            />
-          </Plot>
-        </Plots>
-      ) : (
-        <Plots cols={2}>
-          <Plot x={settleGamesAxis} y={rdAxis} title="rating deviation RD shrinking over games">
-            {rd.map((s, i) => (
-              <Area
-                key={`band${i}`}
-                name={`${SITES[i]} (10th–90th %)`}
-                slot={i}
-                x={s.x}
-                y={s.high}
-                base={s.low}
-                opacity={0.14}
-                line={false}
+        <div className="grid gap-4 md:grid-cols-3">
+          <ResponsiveChart
+            className="min-w-0"
+            aspect={240 / 280}
+            build={buildTrajectory}
+            overlay={
+              <DraggableLine
+                axis="x"
+                value={played}
+                min={0}
+                max={maxGames}
+                label={`day ${effectiveDay}`}
+                onChange={(v) => seek(Math.max(0, Math.min(rows - 1, Math.round(v / perDay))))}
               />
-            ))}
-            {rd.map((s, i) => (
-              <Curve key={i} name={`${SITES[i]} median`} slot={i} x={s.x} y={s.median} />
-            ))}
-            <Curve name="Lichess provisional (RD 110)" x={[0, maxGames]} y={[110, 110]} muted dashed thin />
-            <Curve name="Lichess established (RD 75)" x={[0, maxGames]} y={[75, 75]} muted dashed thin />
-          </Plot>
-          <Plot x={settleGamesAxis} y={settleCountAxis} title={`games to settle within ±${tolerance} points`}>
-            {settleHists.map((h, i) => (
-              <Bars key={i} name={SITES[i]} slot={i} x={h.x} y={h.y} edges={settleEdges} opacity={0.4} />
-            ))}
-          </Plot>
-        </Plots>
+            }
+          />
+          <ResponsiveChart className="min-w-0" aspect={240 / 280} build={buildDistribution} />
+          <ResponsiveChart
+            className="min-w-0"
+            aspect={240 / 280}
+            build={buildCompare}
+            overlay={<ClickPicker onPick={pickNearest} />}
+          />
+        </div>
+      ) : (
+        <div className="grid gap-4 md:grid-cols-2">
+          <ResponsiveChart className="min-w-0" aspect={360 / 280} build={buildRd} />
+          <ResponsiveChart className="min-w-0" aspect={360 / 280} build={buildSettle} />
+        </div>
       )}
-    </Figure>
+      <div className="mt-3">
+        <ReadoutGroups groups={readoutGroups} />
+      </div>
+    </FigureFrame>
   )
 }

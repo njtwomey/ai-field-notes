@@ -1,34 +1,30 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+
+type VisualizerMode = 'ecg_filtering' | 'subject_split' | 'artefact_snr'
+
+const VISUALIZER_MODES: { value: VisualizerMode; label: string }[] = [
+  {
+    value: 'ecg_filtering',
+    label: 'Signal Conditioning: Raw ECG with Wander vs Pan-Tompkins Filtered (Pan 1985)',
+  },
+  {
+    value: 'subject_split',
+    label: 'Evaluation Integrity: Random Window Leakage vs Subject-Wise Split (Saeb 2017)',
+  },
+  { value: 'artefact_snr', label: 'Motion Artefact Rejection: Motion Intensity vs Clinical Usable Signal (%)' },
+]
 
 export function PhysiologicalSignalsVisualizer() {
-  const state = useFigureState({
-    visualizerMode: choice<'ecg_filtering' | 'subject_split' | 'artefact_snr'>(
-      [
-        {
-          value: 'ecg_filtering',
-          label: 'Signal Conditioning: Raw ECG with Wander vs Pan-Tompkins Filtered (Pan 1985)',
-        },
-        {
-          value: 'subject_split',
-          label: 'Evaluation Integrity: Random Window Leakage vs Subject-Wise Split (Saeb 2017)',
-        },
-        { value: 'artefact_snr', label: 'Motion Artefact Rejection: Motion Intensity vs Clinical Usable Signal (%)' },
-      ],
-      'ecg_filtering',
-      { label: 'signal processing perspective' },
-    ),
-    subjectCohort: slider(10, 100, 30, {
-      step: 5,
-      label: 'patient subject cohort N_subjects',
-    }),
-    artefactIntensity: slider(1, 10, 4, {
-      step: 1,
-      label: 'motion artefact / baseline wander level',
-    }),
+  const { values, set } = useParams({
+    visualizerMode: 'ecg_filtering' as VisualizerMode,
+    subjectCohort: 30,
+    artefactIntensity: 4,
   })
 
-  const { visualizerMode, subjectCohort, artefactIntensity } = state
+  const { visualizerMode, subjectCohort, artefactIntensity } = values
 
   const results = useMemo(() => {
     if (visualizerMode === 'ecg_filtering') {
@@ -123,71 +119,118 @@ export function PhysiologicalSignalsVisualizer() {
     }
   }, [visualizerMode, subjectCohort, artefactIntensity])
 
-  const axisX = useAxis({
-    label: results.axisXLabel,
-    range: results.xRange,
-  })
-
-  const axisY = useAxis({
-    label: results.axisYLabel,
-    range: results.yRange,
-  })
+  const t = useTokens()
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name:
+                visualizerMode === 'ecg_filtering'
+                  ? 'Filtered Diagnostic ECG (Pan-Tompkins Reference)'
+                  : visualizerMode === 'subject_split'
+                    ? 'Naive Random Window Split (Identity Leakage ~98%)'
+                    : 'Clinical 70% Retained Data Threshold',
+              x: results.x,
+              y: results.baseline,
+              colour: t.tab2,
+              dash: 'dashed',
+              width: 1.8,
+            },
+            {
+              name:
+                visualizerMode === 'ecg_filtering'
+                  ? 'Raw Corrupted ECG with Respiratory Wander & Hum'
+                  : visualizerMode === 'subject_split'
+                    ? 'Subject-Wise Cross-Validation Generalization'
+                    : 'Observed Usable Epoch Fraction (Post-SQI)',
+              x: results.x,
+              y: results.y,
+              colour: t.tab0,
+              width: 2.5,
+            },
+          ]),
+          points([{ name: 'Operating Measurement', x: results.x, y: results.y, colour: t.tab0, size: 7 }]),
+        ],
+        {
+          figure: fig,
+          title: 'Electrophysiological Signal Profile',
+          x: { label: results.axisXLabel, limits: results.xRange },
+          y: { label: results.axisYLabel, limits: results.yRange },
+        },
+      ),
+    [results, visualizerMode, t],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Physiological Signals: Signal Conditioning, Subject-Wise Generalization, and Artefact Screening"
-      state={state}
-      hoverReadout={false}
-      caption="Processing electrophysiological recordings: Respiratory baseline wander and powerline filtering, optimistic evaluation leakage under record-level splits, and motion artefact signal quality index (SQI) screening."
-      readouts={
+      caption={
+        'Processing electrophysiological recordings: Respiratory baseline wander and powerline filtering, optimistic evaluation leakage under record-level splits, and motion artefact signal quality index (SQI) screening.'
+      }
+      controls={
         <>
-          <Readout label="Conditioning Setup" value={results.stat1} />
-          <Readout label="Performance Metric" value={results.stat2} />
-          <Readout
-            label={
-              visualizerMode === 'ecg_filtering'
+          <Select
+            label="signal processing perspective"
+            value={visualizerMode}
+            options={VISUALIZER_MODES}
+            onChange={(v) => set({ visualizerMode: v })}
+          />
+          <NumberField
+            label="patient subject cohort N_subjects"
+            value={subjectCohort}
+            onChange={(v) => set({ subjectCohort: v })}
+            min={10}
+            max={100}
+            step={5}
+            integer
+          />
+          <NumberField
+            label="motion artefact / baseline wander level"
+            value={artefactIntensity}
+            onChange={(v) => set({ artefactIntensity: v })}
+            min={1}
+            max={10}
+            step={1}
+            integer
+          />
+        </>
+      }
+      readouts={[
+        { label: 'Conditioning Setup', value: results.stat1 },
+        { label: 'Performance Metric', value: results.stat2 },
+        {
+          label: (
+            <>
+              <span
+                aria-hidden
+                className="mr-1.5 inline-block size-2 rounded-full"
+                style={{ background: visualizerMode === 'subject_split' ? t.tab7 : t.tab0 }}
+              />
+              {visualizerMode === 'ecg_filtering'
                 ? 'Filter Specification'
                 : visualizerMode === 'subject_split'
                   ? 'Evaluation Bias'
-                  : 'Signal Quality'
-            }
-            value={results.stat3}
-            color={visualizerMode === 'subject_split' ? 'var(--red-600)' : 'var(--blue-600)'}
-          />
-          <Readout label="Clinical Directive" value={results.warning} color="var(--amber-600)" />
-        </>
-      }
+                  : 'Signal Quality'}
+            </>
+          ),
+          value: results.stat3,
+        },
+        {
+          label: (
+            <>
+              <span aria-hidden className="mr-1.5 inline-block size-2 rounded-full" style={{ background: t.tab3 }} />
+              Clinical Directive
+            </>
+          ),
+          value: results.warning,
+        },
+      ]}
     >
-      <Plot x={axisX} y={axisY} title="Electrophysiological Signal Profile">
-        <Curve
-          name={
-            visualizerMode === 'ecg_filtering'
-              ? 'Filtered Diagnostic ECG (Pan-Tompkins Reference)'
-              : visualizerMode === 'subject_split'
-                ? 'Naive Random Window Split (Identity Leakage ~98%)'
-                : 'Clinical 70% Retained Data Threshold'
-          }
-          x={results.x}
-          y={results.baseline}
-          slot={2}
-          dashed
-          width={1.8}
-        />
-        <Curve
-          name={
-            visualizerMode === 'ecg_filtering'
-              ? 'Raw Corrupted ECG with Respiratory Wander & Hum'
-              : visualizerMode === 'subject_split'
-                ? 'Subject-Wise Cross-Validation Generalization'
-                : 'Observed Usable Epoch Fraction (Post-SQI)'
-          }
-          x={results.x}
-          y={results.y}
-          slot={0}
-          width={2.5}
-        />
-        <Points name="Operating Measurement" x={results.x} y={results.y} slot={0} size={7} />
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

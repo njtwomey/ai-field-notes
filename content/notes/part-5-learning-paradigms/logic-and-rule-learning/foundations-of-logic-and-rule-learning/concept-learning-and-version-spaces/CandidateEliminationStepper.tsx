@@ -1,34 +1,22 @@
-import { useState } from 'react'
-import { trace } from 'aifn-compute/foundation/trace'
-import {
-  choice,
-  cn,
-  Figure,
-  Player,
-  Plot,
-  Points,
-  Readout,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
+import { useCallback, useEffect } from 'react'
+import { cartesian, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, Player, ResponsiveChart, Select, usePlayback, useParams, useTokens } from 'omai-render/react'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { cn } from '@/lib/utils'
 import {
   allInstances,
+  candidateEliminationTrace,
   conjunctionText,
   instanceText,
-  type AttributeSpace,
+  members as versionSpaceMembers,
+  vote as versionSpaceVote,
   type AttributeInstance,
+  type AttributeSpace,
+  type CandidateEliminationStep,
+  type Hypothesis,
   type LabelledInstance,
-  candidateElimination,
-  versionSpaceMembers,
-  versionSpaceVote,
-  type CandidateEliminationState,
-} from 'aifn-compute/logic/induction'
+} from './versionSpace'
 
 /** Four attributes of a day; the concept is "a good day for a picnic". */
 const SPACE: AttributeSpace = {
@@ -75,53 +63,49 @@ const INSTANCES = allInstances(SPACE)
 // Each preset's trace, and the version space and its vote on the 24 days at each step, are computed on first use and
 // kept (at most 8 steps per preset, 109 hypotheses, 24 days).
 type StepView = {
-  members: ReturnType<typeof versionSpaceMembers>
-  votes: ({ x: AttributeInstance } & ReturnType<typeof versionSpaceVote>)[]
+  members: Hypothesis[]
+  votes: { x: AttributeInstance; verdict: ReturnType<typeof versionSpaceVote> }[]
 }
-const TRACES = new Map<string, CandidateEliminationState[]>()
+const TRACES = new Map<string, CandidateEliminationStep[]>()
 const VIEWS = new Map<string, StepView>()
-function traceOf(preset: string): CandidateEliminationState[] {
+function traceOf(preset: string): CandidateEliminationStep[] {
   let states = TRACES.get(preset)
   if (!states) {
-    const examples = PRESETS[preset].examples
-    states = trace(candidateElimination(SPACE, examples), undefined, examples.length + 1, { keep: 'all' })
-      .steps as CandidateEliminationState[]
+    states = candidateEliminationTrace(SPACE, PRESETS[preset].examples)
     TRACES.set(preset, states)
   }
   return states
 }
-function viewOf(preset: string, t: number, s: CandidateEliminationState): StepView {
+function viewOf(preset: string, t: number, s: CandidateEliminationStep): StepView {
   const key = `${preset}/${t}`
   let view = VIEWS.get(key)
   if (!view) {
-    const members = versionSpaceMembers(SPACE, s.S, s.G)
-    view = { members, votes: INSTANCES.map((x) => ({ x, ...versionSpaceVote(members, x) })) }
+    const members = versionSpaceMembers(SPACE, s)
+    view = { members, votes: INSTANCES.map((x) => ({ x, verdict: versionSpaceVote(SPACE, s, members.length, x) })) }
     VIEWS.set(key, view)
   }
   return view
 }
 
-const schema = {
-  preset: choice(
-    Object.entries(PRESETS).map(([value, p]) => ({ value, label: p.label })),
-    'clean',
-    { label: 'training sequence' },
-  ),
-}
+const PRESET_OPTIONS = Object.entries(PRESETS).map(([value, p]) => ({ value, label: p.label }))
 
 /** Candidate elimination, one example per step: the S and G boundaries and how the version space labels every day. */
 export function CandidateEliminationStepper() {
-  const state = useFigureState(schema)
-  const examples = PRESETS[state.preset].examples
-  const [pos, setPos] = useState({ preset: state.preset as string, step: 0 })
-  const states = traceOf(state.preset)
+  const tk = useTokens()
+  const { values, set } = useParams({ preset: 'clean' as string })
+  const examples = PRESETS[values.preset].examples
+  const states = traceOf(values.preset)
   const last = states.length - 1
-  const t = pos.preset === state.preset ? Math.min(pos.step, last) : 0
+  // One position per example used; the walk-through goes back to step 0 when the sequence changes.
+  const playback = usePlayback(states.length, { fps: 60 })
+  const { pause, seek } = playback
+  useEffect(() => {
+    pause()
+    seek(0)
+  }, [values.preset, pause, seek])
+  const t = Math.min(playback.frame, last)
   const s = states[t]
-  const { members, votes } = viewOf(state.preset, t, s)
-
-  const xAxis = useAxis({ label: 'sky and temperature', categories: COLUMNS })
-  const yAxis = useAxis({ label: 'humidity and wind', categories: ROWS })
+  const { members, votes } = viewOf(values.preset, t, s)
   const layer = (verdict: string) => {
     const pts = votes.filter((v) => v.verdict === verdict).map((v) => cell(v.x))
     return { x: pts.map((p) => p.col), y: pts.map((p) => p.row) }
@@ -131,76 +115,89 @@ export function CandidateEliminationStepper() {
   const disagree = layer('disagree')
   const seen = examples.slice(0, s.seen).map((e, i) => ({ ...cell(e.x), label: `${i + 1}${e.positive ? '+' : '−'}` }))
 
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          points([
+            { name: 'all say positive', ...positive, colour: tk.tab0, size: 18 },
+            { name: 'all say negative', ...negative, colour: tk.tab1, size: 18 },
+            { name: 'they disagree', ...disagree, colour: tk.tab2, size: 18 },
+          ]),
+          points([
+            {
+              name: 'examples used',
+              x: seen.map((p) => p.col),
+              y: seen.map((p) => p.row),
+              labels: seen.map((p) => p.label),
+              colour: tk.fg,
+              size: 7,
+            },
+          ]),
+        ],
+        {
+          figure: fig,
+          x: {
+            label: 'sky and temperature',
+            limits: [-0.5, COLUMNS.length - 0.5],
+            ticks: { interval: 1 },
+            format: (v) => (Number.isInteger(v) ? (COLUMNS[v] ?? '') : ''),
+          },
+          y: {
+            label: 'humidity and wind',
+            limits: [-0.5, ROWS.length - 0.5],
+            ticks: { interval: 1 },
+            format: (v) => (Number.isInteger(v) ? (ROWS[v] ?? '') : ''),
+          },
+        },
+      ),
+    [positive, negative, disagree, seen, tk],
+  )
+
   const event = s.event
   const what =
     event.kind === 'start'
       ? 'Start: S holds only the empty hypothesis ∅, which covers nothing, and G holds ⟨?, ?, ?, ?⟩, which covers everything. Every hypothesis lies between them.'
       : event.kind === 'positive'
-        ? `Example ${event.example + 1} is positive. ${event.droppedFromG.length ? `G loses ${event.droppedFromG.map((h) => conjunctionText(h, SPACE)).join(', ')}, which exclude it. ` : 'Every member of G covers it. '}${event.generalised.length ? event.generalised.map((g) => `S member ${conjunctionText(g.from, SPACE)} is generalised just enough to cover it: ${g.to.length ? g.to.map((h) => conjunctionText(h, SPACE)).join(', ') : 'no generalisation stays below G, so it is dropped'}.`).join(' ') : 'S already covers it.'}`
-        : `Example ${event.example + 1} is negative. ${event.droppedFromS.length ? `S loses ${event.droppedFromS.map((h) => conjunctionText(h, SPACE)).join(', ')}, which covers it. ` : 'No member of S covers it. '}${event.specialised.length ? event.specialised.map((g) => `G member ${conjunctionText(g.from, SPACE)} covers it and is replaced by its minimal specialisations that exclude it and stay above S: ${g.to.length ? g.to.map((h) => conjunctionText(h, SPACE)).join(', ') : 'none'}.`).join(' ') : 'No member of G covers it.'}`
+        ? `Example ${event.example + 1} is positive. ${event.droppedFromG.length ? `G loses ${event.droppedFromG.map((h) => conjunctionText(h)).join(', ')}, which exclude it. ` : 'Every member of G covers it. '}${event.generalised.length ? event.generalised.map((g) => `S member ${conjunctionText(g.from)} is generalised just enough to cover it: ${g.to.length ? g.to.map((h) => conjunctionText(h)).join(', ') : 'no generalisation stays below G, so it is dropped'}.`).join(' ') : 'S already covers it.'}`
+        : `Example ${event.example + 1} is negative. ${event.droppedFromS.length ? `S loses ${event.droppedFromS.map((h) => conjunctionText(h)).join(', ')}, which covers it. ` : 'No member of S covers it. '}${event.specialised.length ? event.specialised.map((g) => `G member ${conjunctionText(g.from)} covers it and is replaced by its minimal specialisations that exclude it and stay above S: ${g.to.length ? g.to.map((h) => conjunctionText(h)).join(', ') : 'none'}.`).join(' ') : 'No member of G covers it.'}`
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Candidate elimination on the picnic table"
-      state={state}
-      defaultSize="L"
-      hoverReadout={false}
+      playback={playback}
       controls={
-        <Player
-          label="examples used"
-          value={t}
-          onChange={(k) => setPos({ preset: state.preset, step: k })}
-          count={states.length}
-          format={(k) => `${k} of ${last}`}
-        />
-      }
-      equation={
-        <div className="text-left font-prose text-[15px] leading-snug">
-          {what}
-          {s.collapsed ? ' A boundary is empty: no conjunction is consistent with the examples.' : ''}
-        </div>
-      }
-      readouts={
         <>
-          <Readout
-            label="S"
-            value={s.S.length ? s.S.map((h) => conjunctionText(h, SPACE)).join('  ') : '∅ (empty set)'}
+          <Select
+            label="training sequence"
+            value={values.preset}
+            options={PRESET_OPTIONS}
+            onChange={(v) => set({ preset: v })}
           />
-          <Readout
-            label="G"
-            value={s.G.length ? s.G.map((h) => conjunctionText(h, SPACE)).join('  ') : '∅ (empty set)'}
-          />
-          <Readout label="hypotheses in the version space" value={`${members.length} of 109`} />
-          <Readout
-            label="days labelled unanimously"
-            value={`${positive.x.length} positive, ${negative.x.length} negative, ${disagree.x.length} in dispute`}
-          />
+          <div className="w-full">
+            <Player controller={playback} stamp={(k) => `examples used: ${Math.min(k, last)} of ${last}`} />
+          </div>
         </>
       }
+      readouts={[
+        { label: 'S', value: s.S.length ? s.S.map((h) => conjunctionText(h)).join('  ') : '∅ (empty set)' },
+        { label: 'G', value: s.G.length ? s.G.map((h) => conjunctionText(h)).join('  ') : '∅ (empty set)' },
+        { label: 'hypotheses in the version space', value: `${members.length} of 109` },
+        {
+          label: 'days labelled unanimously',
+          value: `${positive.x.length} positive, ${negative.x.length} negative, ${disagree.x.length} in dispute`,
+        },
+      ]}
       caption="Pick a training sequence and step through it. Each step uses one example. The grid shows all 24 possible days, coloured by how the hypotheses still in the version space label them: every one says positive, every one says negative, or they disagree. Numbered marks are the examples used so far. The version space contains exactly the conjunctions above some member of S and below some member of G."
     >
-      <div className="grid h-full gap-4 md:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
-        <div className="h-72 md:h-full">
-          <Plot x={xAxis} y={yAxis}>
-            {positive.x.length > 0 && (
-              <Points name="all say positive" x={positive.x} y={positive.y} slot={0} size={18} />
-            )}
-            {negative.x.length > 0 && (
-              <Points name="all say negative" x={negative.x} y={negative.y} slot={1} size={18} />
-            )}
-            {disagree.x.length > 0 && <Points name="they disagree" x={disagree.x} y={disagree.y} slot={2} size={18} />}
-            {seen.length > 0 && (
-              <Points
-                name="examples used"
-                x={seen.map((p) => p.col)}
-                y={seen.map((p) => p.row)}
-                labels={seen.map((p) => p.label)}
-                emphasis
-                size={7}
-              />
-            )}
-          </Plot>
-        </div>
+      <div className="mb-3 text-left font-prose text-[15px] leading-snug">
+        {what}
+        {s.collapsed ? ' A boundary is empty: no conjunction is consistent with the examples.' : ''}
+      </div>
+      <div className="grid gap-4 md:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+        <ResponsiveChart aspect={1.3} build={build} />
         <div className="overflow-x-auto">
           <Table className="text-xs">
             <TableHeader>
@@ -226,11 +223,11 @@ export function CandidateEliminationStepper() {
           {members.length > 0 && members.length <= 16 && (
             <div className="mt-2 text-xs">
               <div className="text-muted-foreground">the version space</div>
-              <div className="font-mono">{members.map((h) => conjunctionText(h, SPACE)).join('  ')}</div>
+              <div className="font-mono">{members.map((h) => conjunctionText(h)).join('  ')}</div>
             </div>
           )}
         </div>
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

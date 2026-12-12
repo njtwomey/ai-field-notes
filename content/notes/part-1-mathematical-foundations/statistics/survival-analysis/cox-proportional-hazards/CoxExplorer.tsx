@@ -1,31 +1,90 @@
-import { useMemo, useState } from 'react'
-import { censoredSurvival, weibullPhSurvival } from 'aifn-methods/data/synthetic'
+import { useCallback, useMemo, useState } from 'react'
+import { band, cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  aftModel,
-  aftSurvival,
-  coxPartialLikelihood,
-  coxPh,
-  coxSurvival,
-  harrellConcordance,
-} from 'aifn-methods/learning/survival'
-import { stream } from 'aifn-compute/foundation/random'
-import { toFlat } from 'aifn-compute/foundation/tensor'
-import { kaplanMeier, logRankTest } from 'aifn-compute/probability/tests'
-import {
-  Area,
-  ControlRow,
-  Curve,
-  Figure,
-  formatNumber,
+  FigureFrame,
+  NumberField,
   Player,
-  Plot,
-  Plots,
-  Points,
-  Readout,
+  Readouts,
+  ResponsiveChart,
   Select,
-  Slider,
-  useAxis,
-} from 'aifn-render'
+  usePlayback,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { weibull } from 'omai-engine/dists'
+import { bernoulli, exponential, Generator, keyFromPath } from 'omai-engine/random'
+import {
+  aft,
+  aftData,
+  aftPredictSurvival,
+  coxAlgorithm,
+  coxData,
+  coxDefaults,
+  coxPh,
+  coxPredictSurvival,
+  coxProblem,
+  kaplanMeier,
+  logRankTest,
+  survivalAt,
+} from 'omai-engine/survival'
+import { toFlat } from 'omai-engine/tensor'
+import { iterate } from 'omai-engine/trace'
+
+type View = 'curves' | 'likelihood'
+type Ties = 'efron' | 'breslow'
+
+const VIEWS: { value: View; label: string }[] = [
+  { value: 'curves', label: 'Survival curves (KM vs Cox vs AFT)' },
+  { value: 'likelihood', label: 'Partial likelihood & Newton steps' },
+]
+const TIES: { value: Ties; label: string }[] = [
+  { value: 'efron', label: 'Efron approximation' },
+  { value: 'breslow', label: 'Breslow approximation' },
+]
+const ROUNDING: { value: 'no' | 'yes'; label: string }[] = [
+  { value: 'no', label: 'Continuous (no ties)' },
+  { value: 'yes', label: 'Rounded (creates ties)' },
+]
+
+/** The true model: log hazard ratios of the 0/1 treatment and one standard-normal feature, Weibull shape and scale. */
+const SHAPE = 1.5
+const SCALE = 10
+const FEATURE_BETA = 0.5
+const FOLLOW_UP = 30
+
+/**
+ * Right-censored data from a Weibull proportional-hazards model, S(t | x) = exp(−(t/λ)^k e^{xᵀβ}): each subject is
+ * treated with probability 1/2 and has one standard-normal feature. Under proportional hazards T | x is Weibull with
+ * shape k and scale λ e^{−xᵀβ/k}; censoring is exponential with the given rate, capped at the end of follow-up. With
+ * `round`, observed times are rounded up to whole units (at least 1), which creates ties; the event flags still compare
+ * the unrounded times.
+ */
+function weibullPhData(g: Generator, n: number, beta: readonly [number, number], rate: number, round: boolean) {
+  const treat = toFlat(bernoulli(g.nextKey(), 0.5, [n]))
+  const feature = toFlat(g.normal([n]))
+  const scales = treat.map((t, i) => SCALE * Math.exp(-(beta[0] * t + beta[1] * (feature[i] ?? 0)) / SHAPE))
+  const latent = toFlat(weibull(SHAPE, scales).sample(g.nextKey()))
+  const censor = toFlat(exponential(g.nextKey(), [n], rate)).map((c) => Math.min(c, FOLLOW_UP))
+  const time = latent.map((t, i) => {
+    const observed = Math.min(t, censor[i] ?? FOLLOW_UP)
+    return round ? Math.max(1, Math.ceil(observed)) : observed
+  })
+  const event = latent.map((t, i) => (t <= (censor[i] ?? FOLLOW_UP) ? 1 : 0))
+  return { time, event, rows: treat.map((t, i) => [t, feature[i] ?? 0]) }
+}
+
+/** The true survival of a subject with covariates [treatment, feature], at the given times. */
+const trueSurvival = (beta: readonly [number, number], x: readonly [number, number], times: ArrayLike<number>) =>
+  toFlat(weibull(SHAPE, SCALE * Math.exp(-(beta[0] * x[0] + beta[1] * x[1]) / SHAPE)).sf(Array.from(times)))
+
+/** The iterate x of a state of omai's logged solver (its states carry `x`, `value`, `grad` and `step`). */
+function iterateOf(state: unknown): number[] {
+  if (typeof state === 'object' && state !== null && 'x' in state && state.x instanceof Float64Array) {
+    return Array.from(state.x)
+  }
+  throw new Error('solver state without an iterate x')
+}
 
 function steps(time: ArrayLike<number>, value: ArrayLike<number>, end: number, start = 1) {
   const x: number[] = [0]
@@ -40,75 +99,67 @@ function steps(time: ArrayLike<number>, value: ArrayLike<number>, end: number, s
 }
 
 export function CoxExplorer() {
-  const [view, setView] = useState<'curves' | 'likelihood'>('curves')
+  const tokens = useTokens()
+  const [view, setView] = useState<View>('curves')
   const [treatmentBeta, setTreatmentBeta] = useState(-0.7)
   const [roundTies, setRoundTies] = useState(false)
-  const [tiesMethod, setTiesMethod] = useState<'efron' | 'breslow'>('efron')
-  const [newtonStep, setNewtonStep] = useState(0)
+  const [tiesMethod, setTiesMethod] = useState<Ties>('efron')
 
   const n = 200
   const censoringRate = 0.03
+  const beta = useMemo((): [number, number] => [treatmentBeta, FEATURE_BETA], [treatmentBeta])
 
-  const data = useMemo(() => {
-    const s = stream('cox-specimen-data')
-    return censoredSurvival(s, {
-      n,
-      coefficients: [treatmentBeta, 0.5],
-      shape: 1.5,
-      scale: 10,
-      censoringRate,
-      followUp: 30,
-      round: roundTies,
-    })
-  }, [treatmentBeta, roundTies])
-
-  const tFlat = useMemo(() => toFlat(data.time), [data])
-  const eFlat = useMemo(() => toFlat(data.event), [data])
-  const xFlat = useMemo(() => toFlat(data.x), [data])
+  const data = useMemo(
+    () => weibullPhData(new Generator(keyFromPath(0, 'cox-specimen-data')), n, beta, censoringRate, roundTies),
+    [beta, roundTies],
+  )
+  const tFlat = data.time
+  const eFlat = data.event
+  const rows = data.rows
+  const cd = useMemo(() => coxData(tFlat, eFlat, rows), [tFlat, eFlat, rows])
 
   const fitted = useMemo(() => {
     const arms = [0, 1].map((arm) => {
-      const idx = Array.from({ length: tFlat.length }, (_, i) => i).filter((i) => xFlat[2 * i] === arm)
+      const idx = Array.from({ length: tFlat.length }, (_, i) => i).filter((i) => rows[i]?.[0] === arm)
       const ti = idx.map((i) => tFlat[i])
       const ei = idx.map((i) => eFlat[i])
       const km = idx.length ? kaplanMeier(ti, ei) : null
       return { km, censored: idx.filter((i) => eFlat[i] === 0).map((i) => tFlat[i]) }
     })
 
-    const group = Float64Array.from({ length: tFlat.length }, (_, i) => xFlat[2 * i])
+    const group = Float64Array.from({ length: tFlat.length }, (_, i) => rows[i]?.[0] ?? 0)
     const both = arms.every((a) => a.km)
     const test = both ? logRankTest(tFlat, eFlat, group) : null
-    const cox = coxPh(data.x, data.time, data.event, { ties: tiesMethod })
-    const aft = aftModel(data.x, data.time, data.event, { family: 'weibull' })
+    const cox = coxPh(cd, { ties: tiesMethod })
+    const aftFit = aft(aftData(tFlat, eFlat, rows), { distribution: 'weibull' })
+    // Harrell's C of the fitted linear predictor, as omai's coxPh reports it.
+    const concordance = cox.concordance
 
-    const risk = Float64Array.from(
-      { length: tFlat.length },
-      (_, i) => xFlat[2 * i] * cox.coefficients[0] + xFlat[2 * i + 1] * cox.coefficients[1],
-    )
-    const concordance = harrellConcordance(data.time, data.event, risk)
-
-    return { arms, test, cox, aft, concordance }
-  }, [data, tFlat, eFlat, xFlat, tiesMethod])
+    return { arms, test, cox, aft: aftFit, concordance }
+  }, [cd, rows, tFlat, eFlat, tiesMethod])
 
   const end = useMemo(() => Math.max(...tFlat) * 1.02, [tFlat])
   const grid = useMemo(() => Float64Array.from({ length: 151 }, (_, i) => 0.01 + (end * i) / 150), [end])
 
   // Profiles along β₁ for partial likelihood view
   const likelihoodResult = useMemo(() => {
-    const fits = (['efron', 'breslow'] as const).map((ties) => coxPh(data.x, data.time, data.event, { ties }))
-    const b2 = fits[0].coefficients[1]
-    const betaGrid = Float64Array.from({ length: 121 }, (_, i) => -3 + i * 0.05)
-    const profiles = (['efron', 'breslow'] as const).map((ties) =>
-      Float64Array.from(betaGrid, (b) => coxPartialLikelihood(data.x, data.time, data.event, [b, b2], ties)),
+    const problems = (['efron', 'breslow'] as const).map((ties) => coxProblem(cd, { ties }))
+    // The Newton iterates of the Efron fit, from β = 0 to the optimum, read off the solver's states.
+    const path = Array.from(
+      iterate(coxAlgorithm(cd, { ties: 'efron' }), { maxSteps: coxDefaults.maxIter, seed: 0 }),
+      (s) => iterateOf(s.state),
     )
-    return { fits, betaGrid, profiles, b2 }
-  }, [data])
+    const b2 = path[path.length - 1][1]
+    const betaGrid = Float64Array.from({ length: 121 }, (_, i) => -3 + i * 0.05)
+    const profiles = problems.map((problem) => Float64Array.from(betaGrid, (b) => problem.logLikelihood([b, b2])))
+    return { efron: problems[0], path, betaGrid, profiles, b2 }
+  }, [cd])
 
-  const efronFit = likelihoodResult.fits[0]
-  const iterations = efronFit.iterations + 1
-  const currentStep = Math.min(newtonStep, iterations - 1)
-  const pathX = Array.from({ length: iterations }, (_, i) => efronFit.coefficientPath[2 * i])
-  const pathY = Array.from({ length: iterations }, (_, i) => efronFit.coefficientPath[2 * i + 1])
+  const iterations = likelihoodResult.path.length
+  const newton = usePlayback(iterations, { fps: 60 })
+  const currentStep = Math.min(newton.frame, iterations - 1)
+  const pathX = likelihoodResult.path.map((b) => b[0])
+  const pathY = likelihoodResult.path.map((b) => b[1])
 
   const tiesCount = useMemo(() => {
     const seen = new Map<number, number>()
@@ -120,190 +171,215 @@ export function CoxExplorer() {
     return tied
   }, [tFlat, eFlat])
 
-  const tAxis = useAxis({ label: 'time t', range: [0, end] })
-  const sAxis = useAxis({ label: 'survival S(t)', range: [0, 1] })
-  const betaAxis = useAxis({ label: 'treatment coefficient β₁', range: [-3, 3] })
-  const llAxis = useAxis({ label: 'partial log-likelihood ℓ(β)' })
-  const pathAxisX = useAxis({ label: 'β₁ (treatment)', range: [-3, 2] })
-  const pathAxisY = useAxis({ label: 'β₂ (feature)', range: [-2, 3] })
+  const { cox, aft: aftFit, arms, test } = fitted
+  const slots = useMemo(() => [tokens.tab0, tokens.tab1], [tokens])
 
-  const { cox, aft, arms, test } = fitted
-  const label = ['control (x₁=0)', 'treated (x₁=1)']
+  const buildKm = useCallback(
+    (fig: Figure) => {
+      const label = ['control (x₁=0)', 'treated (x₁=1)']
+      const bands = arms.flatMap((a, k) => {
+        if (!a.km) return []
+        const S = a.km.survival
+        const lo = steps(
+          a.km.time,
+          a.km.lower.map((v, j) => (Number.isFinite(v) ? v : S[j])),
+          end,
+        )
+        const hi = steps(
+          a.km.time,
+          a.km.upper.map((v, j) => (Number.isFinite(v) ? v : S[j])),
+          end,
+        )
+        return [{ name: `${label[k]} 95% CI`, x: hi.x, lower: lo.y, upper: hi.y, colour: slots[k], opacity: 0.15 }]
+      })
+      const curves = arms.flatMap((a, k) =>
+        a.km ? [{ name: `KM: ${label[k]}`, ...steps(a.km.time, a.km.survival, end), colour: slots[k] }] : [],
+      )
+      const marks = arms.flatMap((a, k) => {
+        const km = a.km
+        if (!km || a.censored.length === 0) return []
+        return [
+          {
+            name: `Censored ${label[k]}`,
+            x: a.censored,
+            y: a.censored.map((time) => survivalAt(km, time)),
+            colour: slots[k],
+            size: 5,
+          },
+        ]
+      })
+      return cartesian([band(bands), lines(curves), points(marks)], {
+        figure: fig,
+        title: 'Kaplan–Meier by treatment arm',
+        x: { label: 'time t', limits: [0, end] },
+        y: { label: 'survival S(t)', limits: [0, 1] },
+      })
+    },
+    [arms, end, slots],
+  )
+
+  const buildFits = useCallback(
+    (fig: Figure) => {
+      const label = ['control (x₁=0)', 'treated (x₁=1)']
+      const times = cox.baseline[0].time
+      return cartesian(
+        [
+          lines([
+            ...[0, 1].map((arm) => ({
+              name: `Cox model: ${label[arm]}`,
+              ...steps(times, coxPredictSurvival(cox, [arm, 0], times), end),
+              colour: slots[arm],
+            })),
+            ...[0, 1].map((arm) => ({
+              name: `AFT fit: ${label[arm]}`,
+              x: grid,
+              y: aftPredictSurvival(aftFit, [arm, 0], grid),
+              colour: slots[arm],
+              width: 1,
+            })),
+            ...[0, 1].map((arm) => ({
+              name: `Truth: ${label[arm]}`,
+              x: grid,
+              y: trueSurvival(beta, [arm, 0], grid),
+              colour: tokens.fg,
+              dash: 'dashed' as const,
+              width: 1,
+            })),
+          ]),
+        ],
+        {
+          figure: fig,
+          title: 'Cox & AFT fits vs Weibull Ground Truth',
+          x: { label: 'time t', limits: [0, end] },
+          y: { label: 'survival S(t)', limits: [0, 1] },
+        },
+      )
+    },
+    [cox, aftFit, grid, end, beta, slots, tokens],
+  )
+
+  const buildProfile = useCallback(
+    (fig: Figure) => {
+      const at = pathX[currentStep] ?? 0
+      return cartesian(
+        [
+          lines([
+            { name: 'Efron', x: likelihoodResult.betaGrid, y: likelihoodResult.profiles[0], colour: tokens.tab0 },
+            {
+              name: 'Breslow',
+              x: likelihoodResult.betaGrid,
+              y: likelihoodResult.profiles[1],
+              colour: tokens.tab1,
+              dash: 'dashed',
+            },
+          ]),
+          points([
+            {
+              name: 'Newton iterate',
+              x: [at],
+              y: [likelihoodResult.efron.logLikelihood([at, likelihoodResult.b2])],
+              colour: tokens.fg,
+              size: 8,
+            },
+          ]),
+        ],
+        {
+          figure: fig,
+          title: 'Partial log-likelihood profile ℓ(β₁)',
+          x: { label: 'treatment coefficient β₁', limits: [-3, 3] },
+          y: { label: 'partial log-likelihood ℓ(β)' },
+        },
+      )
+    },
+    [likelihoodResult, pathX, currentStep, tokens],
+  )
+
+  const buildPath = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name: 'Newton path',
+              x: pathX.slice(0, currentStep + 1),
+              y: pathY.slice(0, currentStep + 1),
+              colour: tokens.tab0,
+              markers: true,
+            },
+          ]),
+          points([{ name: 'True coefficients', x: [treatmentBeta], y: [FEATURE_BETA], colour: tokens.fg, size: 8 }]),
+        ],
+        {
+          figure: fig,
+          title: 'Newton optimization trajectory in (β₁, β₂)',
+          x: { label: 'β₁ (treatment)', limits: [-3, 2] },
+          y: { label: 'β₂ (feature)', limits: [-2, 3] },
+        },
+      ),
+    [pathX, pathY, currentStep, treatmentBeta, tokens],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Cox proportional hazards: survival curves & partial likelihood"
       purpose="Explore the semiparametric Cox proportional hazards model, baseline hazard estimation, and partial likelihood optimization under Breslow and Efron ties."
       caption="Interactive exploration of the Cox semiparametric model. In 'Survival curves' view, compare non-parametric Kaplan–Meier step curves, semiparametric Cox survival predictions (Breslow baseline), and true Weibull curves across treatment arms. In 'Partial likelihood' view, observe Newton's optimization steps on ℓ(β) and examine how Breslow vs Efron tie approximations diverge when event times are tied."
+      controls={
+        <>
+          <Select label="Explorer view" value={view} onChange={setView} options={VIEWS} />
+          <NumberField
+            label="Treatment log HR β₁"
+            value={treatmentBeta}
+            min={-1.8}
+            max={1.2}
+            step={0.1}
+            onChange={setTreatmentBeta}
+          />
+          <Select label="Ties handling" value={tiesMethod} onChange={setTiesMethod} options={TIES} />
+          <Select
+            label="Round times"
+            value={roundTies ? 'yes' : 'no'}
+            onChange={(v) => setRoundTies(v === 'yes')}
+            options={ROUNDING}
+          />
+          {view === 'likelihood' && (
+            <div className="w-full">
+              <Player controller={newton} stamp={(f) => `Newton step ${f} of ${iterations - 1}`} />
+            </div>
+          )}
+        </>
+      }
     >
-      <ControlRow>
-        <Select
-          label="Explorer view"
-          value={view}
-          onChange={(v) => setView(v as 'curves' | 'likelihood')}
-          options={[
-            { value: 'curves', label: 'Survival curves (KM vs Cox vs AFT)' },
-            { value: 'likelihood', label: 'Partial likelihood & Newton steps' },
+      <div className="flex flex-col gap-3">
+        <Readouts
+          items={[
+            { label: 'HR treated', value: formatNumber(cox.coefficients[0].hazardRatio) },
+            {
+              label: 'β̂₁ (Cox)',
+              value: `${formatNumber(cox.coefficients[0].coefficient)} ± ${formatNumber(cox.coefficients[0].standardError)}`,
+            },
+            { label: 'C-index', value: formatNumber(fitted.concordance) },
+            {
+              label: 'log-rank p',
+              value: test ? (test.pValue < 0.001 ? '< 0.001' : formatNumber(test.pValue)) : '—',
+            },
+            { label: 'tied events', value: tiesCount },
           ]}
         />
-        <Slider
-          label="Treatment log HR β₁"
-          value={treatmentBeta}
-          min={-1.8}
-          max={1.2}
-          step={0.1}
-          onChange={setTreatmentBeta}
-        />
-        <Select
-          label="Ties handling"
-          value={tiesMethod}
-          onChange={(v) => setTiesMethod(v as 'efron' | 'breslow')}
-          options={[
-            { value: 'efron', label: 'Efron approximation' },
-            { value: 'breslow', label: 'Breslow approximation' },
-          ]}
-        />
-        <Select
-          label="Round times"
-          value={roundTies ? 'yes' : 'no'}
-          onChange={(v) => setRoundTies(v === 'yes')}
-          options={[
-            { value: 'no', label: 'Continuous (no ties)' },
-            { value: 'yes', label: 'Rounded (creates ties)' },
-          ]}
-        />
-      </ControlRow>
-
-      {view === 'likelihood' && (
-        <ControlRow>
-          <Player label="Newton step" value={currentStep} count={iterations} onChange={setNewtonStep} />
-        </ControlRow>
-      )}
-
-      <div className="my-2 flex flex-wrap gap-4 font-mono text-xs text-muted-foreground">
-        <Readout label="HR treated" value={formatNumber(cox.hazardRatios[0])} />
-        <Readout
-          label="β̂₁ (Cox)"
-          value={`${formatNumber(cox.coefficients[0])} ± ${formatNumber(cox.standardErrors[0])}`}
-        />
-        <Readout label="C-index" value={formatNumber(fitted.concordance)} />
-        <Readout
-          label="log-rank p"
-          value={test ? (test.pValue < 0.001 ? '< 0.001' : formatNumber(test.pValue)) : '—'}
-        />
-        <Readout label="tied events" value={tiesCount} />
+        {view === 'curves' ? (
+          <div className="grid gap-4 md:grid-cols-2">
+            <ResponsiveChart aspect={1.2} build={buildKm} />
+            <ResponsiveChart aspect={1.2} build={buildFits} />
+          </div>
+        ) : (
+          <div className="grid gap-4 md:grid-cols-2">
+            <ResponsiveChart aspect={1.2} build={buildProfile} />
+            <ResponsiveChart aspect={1.2} build={buildPath} />
+          </div>
+        )}
       </div>
-
-      {view === 'curves' ? (
-        <Plots cols={2}>
-          <Plot x={tAxis} y={sAxis} title="Kaplan–Meier by treatment arm">
-            {arms.map((a, k) => {
-              if (!a.km) return null
-              const S = toFlat(a.km.survival)
-              const lo = steps(
-                toFlat(a.km.time),
-                toFlat(a.km.lower).map((v, j) => (Number.isFinite(v) ? v : S[j])),
-                end,
-              )
-              const hi = steps(
-                toFlat(a.km.time),
-                toFlat(a.km.upper).map((v, j) => (Number.isFinite(v) ? v : S[j])),
-                end,
-              )
-              return (
-                <Area
-                  key={`b${k}`}
-                  name={`${label[k]} 95% CI`}
-                  slot={k}
-                  x={hi.x}
-                  y={hi.y}
-                  base={lo.y}
-                  opacity={0.15}
-                  line={false}
-                />
-              )
-            })}
-            {arms.map((a, k) => {
-              if (!a.km) return null
-              const s = steps(toFlat(a.km.time), toFlat(a.km.survival), end)
-              return <Curve key={`km${k}`} name={`KM: ${label[k]}`} slot={k} x={s.x} y={s.y} />
-            })}
-            {arms.map((a, k) => {
-              if (!a.km) return null
-              const kmT = toFlat(a.km.time)
-              const kmS = toFlat(a.km.survival)
-              const at = (time: number) => {
-                let v = 1
-                for (let j = 0; j < kmT.length && kmT[j] <= time; j++) v = kmS[j]
-                return v
-              }
-              return (
-                <Points
-                  key={`c${k}`}
-                  name={`Censored ${label[k]}`}
-                  slot={k}
-                  x={a.censored}
-                  y={a.censored.map(at)}
-                  size={5}
-                />
-              )
-            })}
-          </Plot>
-
-          <Plot x={tAxis} y={sAxis} title="Cox & AFT fits vs Weibull Ground Truth">
-            {[0, 1].map((arm) => {
-              const s = steps(cox.baseline.time, coxSurvival(cox, [arm, 0]), end)
-              return <Curve key={`cox${arm}`} name={`Cox model: ${label[arm]}`} slot={arm} x={s.x} y={s.y} />
-            })}
-            {[0, 1].map((arm) => (
-              <Curve
-                key={`aft${arm}`}
-                name={`AFT fit: ${label[arm]}`}
-                slot={arm}
-                x={grid}
-                y={aftSurvival(aft, [arm, 0], grid)}
-                thin
-              />
-            ))}
-            {[0, 1].map((arm) => (
-              <Curve
-                key={`truth${arm}`}
-                name={`Truth: ${label[arm]}`}
-                x={grid}
-                y={weibullPhSurvival(data.truth, [arm, 0], grid)}
-                emphasis
-                dashed
-                thin
-              />
-            ))}
-          </Plot>
-        </Plots>
-      ) : (
-        <Plots cols={2}>
-          <Plot x={betaAxis} y={llAxis} title="Partial log-likelihood profile ℓ(β₁)">
-            <Curve name="Efron" slot={0} x={likelihoodResult.betaGrid} y={likelihoodResult.profiles[0]} />
-            <Curve name="Breslow" slot={1} x={likelihoodResult.betaGrid} y={likelihoodResult.profiles[1]} dashed />
-            <Points
-              name="Newton iterate"
-              x={[pathX[currentStep]]}
-              y={[coxPartialLikelihood(data.x, data.time, data.event, [pathX[currentStep], likelihoodResult.b2])]}
-              emphasis
-              size={8}
-            />
-          </Plot>
-
-          <Plot x={pathAxisX} y={pathAxisY} title="Newton optimization trajectory in (β₁, β₂)">
-            <Curve
-              name="Newton path"
-              x={pathX.slice(0, currentStep + 1)}
-              y={pathY.slice(0, currentStep + 1)}
-              slot={0}
-              showPoints
-            />
-            <Points name="True coefficients" x={[treatmentBeta]} y={[0.5]} emphasis size={8} />
-          </Plot>
-        </Plots>
-      )}
-    </Figure>
+    </FigureFrame>
   )
 }

@@ -2,27 +2,167 @@
 title: 'Generative adversarial imitation learning'
 kind: technique
 summary: 'GAIL trains a discriminator to tell expert state-action pairs from the policy''s and rewards the policy with the discriminator''s log-odds under TRPO or PPO. It matches occupancy measures, the adversarial form of maximum-entropy IRL, without recovering a reusable reward.'
-tags: [reinforcement-learning, imitation-learning, generative-models]
+tags: [reinforcement-learning, imitation-learning, generative-models, worked-example]
 aliases: ['GAIL', 'adversarial imitation learning', 'AIRL', 'adversarial inverse reinforcement learning', 'occupancy measure matching']
 requires: [inverse-reinforcement-learning, generative-adversarial-network]
-related: [proximal-policy-optimisation, behavioural-cloning]
-references: []
-status: stub
-updated: 2026-10-17
+partOf: [reinforcement-learning]
+related: [proximal-policy-optimisation, trust-region-policy-optimisation, behavioural-cloning, dagger, energy-based-models]
+references: [ho2016, fu2018, finn2016, ghasemipour2019, kostrikov2019, goodfellow2014, ziebart2008, schulman2015, schulman2017]
+status: draft
+updated: 2026-12-05
 ---
 
+import { OccupancyMatching } from './OccupancyMatching'
+
 <Definition>
-To be written.
+**Generative adversarial imitation learning** (<Gloss name="gail" />) learns a policy from expert demonstrations by a
+two-player game. A discriminator $D_{\wvec}(s, a)$ is trained to tell the expert's state-action pairs from the policy's,
+and the policy $\pi_{\thetavec}$ is trained by <Gloss name="rl">reinforcement learning</Gloss> with a reward that is
+high where the discriminator mistakes it for the expert <Cite id="ho2016" />. At the game's equilibrium, the policy
+visits states and takes actions with the same frequencies as the expert.
 </Definition>
 
 ## Problem
 
+<NoteLink to="behavioural-cloning">Behavioural cloning</NoteLink> matches the expert's actions on the expert's states
+and suffers from compounding errors on its own. <NoteLink to="inverse-reinforcement-learning">Inverse reinforcement
+learning</NoteLink> avoids that: it recovers a reward and then runs reinforcement learning, which accounts for the
+dynamics and for the states the learner actually reaches. But maximum-entropy IRL solves a full reinforcement-learning
+problem inside every gradient step on the reward, which is affordable only for small, known <Gloss name="mdp" plural />.
+
+Ho and Ermon observed that the reward is only an intermediate result when the goal is a policy. They showed that running
+IRL and then reinforcement learning, with a particular regulariser on the reward, is the same as finding the policy
+whose occupancy measure is closest to the expert's in <Gloss name="js">Jensen–Shannon divergence</Gloss>
+<Cite id="ho2016" />. That divergence can be estimated by a <NoteLink to="generative-adversarial-network">generative
+adversarial network</NoteLink>'s discriminator, and the two problems can be solved together, one gradient step at a
+time.
+
 ## Mechanism
+
+**Occupancy measures.** The occupancy measure of a policy $\pi$ is its discounted frequency of state-action pairs,
+
+$$
+\rho_\pi(s, a) = \pi(a \mid s)\sum_{t=0}^{\infty}\gamma^t \pr(s_t = s \mid \pi),
+$$
+
+with discount $\gamma \in [0, 1)$. The expected return of $\pi$ under any reward $r$ is
+$\sum_{s, a}\rho_\pi(s, a)\,r(s, a)$, so two policies with equal occupancy measures have equal returns under every
+reward. Policies and occupancy measures correspond one to one:
+$\pi(a \mid s) = \rho_\pi(s, a) / \sum_{a'}\rho_\pi(s, a')$. Imitation can therefore be posed as making $\rho_\pi$ equal
+to the expert's $\rho_E$.
+
+**The game.** GAIL solves
+
+$$
+\begin{aligned}
+\min_{\thetavec}\max_{\wvec}\; &\expect_{\rho_E}\LB \log D_{\wvec}(s, a) \RB \\
+&+ \expect_{\rho_{\pi_{\thetavec}}}\LB \log\paren{1 - D_{\wvec}(s, a)} \RB - \lambda H(\pi_{\thetavec}),
+\end{aligned}
+$$
+
+where $D_{\wvec}(s, a) \in (0, 1)$ is the discriminator's probability that the pair came from the expert,
+$H(\pi_{\thetavec})$ is the policy's discounted causal entropy and $\lambda \ge 0$ weights it. For a fixed policy, the
+best discriminator is
+
+$$
+D^*(s, a) = \frac{\rho_E(s, a)}{\rho_E(s, a) + \rho_\pi(s, a)},
+$$
+
+and at $D^*$ the inner maximum equals $2\,\mathrm{JS}(\rho_E \,\|\, \rho_\pi) - \log 4$ when both occupancies are
+normalised to sum to 1, as for a GAN <Cite id="goodfellow2014" />. Minimising over the policy minimises the
+Jensen–Shannon divergence between the two occupancy measures, and the minimum, zero, is reached at $\rho_\pi = \rho_E$.
+
+**The updates.** GAIL alternates two steps on batches of the policy's own trajectories.
+
+1. Update the discriminator by gradient ascent on the objective: binary classification with the expert's pairs labelled
+   1 and the policy's labelled 0.
+2. Update the policy by a policy-gradient step with the reward $r(s, a) = -\log\paren{1 - D_{\wvec}(s, a)}$, which is
+   large where the discriminator believes the pair is the expert's. Ho and Ermon used <Gloss name="trpo" />
+   <Cite id="schulman2015" />; most later implementations use <Gloss name="ppo" /> <Cite id="schulman2017" />.
+
+The policy's reward changes every iteration, so GAIL produces no reward to keep. At the equilibrium $D = 1/2$ everywhere
+and the reward is the constant $\log 2$, which carries no information about the task.
+
+**Relatives.** Adversarial inverse reinforcement learning (AIRL) gives the discriminator the form
+$D = \exp f / (\exp f + \pi)$ with $f(s, a, s') = g(s) + \gamma h(s') - h(s)$. At optimality, $g$ recovers the expert's
+reward up to a constant, separated from the shaping term $\gamma h(s') - h(s)$, and that reward transfers to new
+dynamics <Cite id="fu2018" />. Finn and colleagues showed the formal link between GANs, maximum-entropy IRL and
+<Gloss name="energy-based-model">energy-based models</Gloss> <Cite id="finn2016" />. Ghasemipour and colleagues placed
+GAIL, AIRL and behavioural cloning in one family of methods that minimise different divergences between occupancy
+measures <Cite id="ghasemipour2019" />. Discriminator-actor-critic made the policy update off-policy, cutting
+environment interactions by about an order of magnitude <Cite id="kostrikov2019" />.
+
+<Derivation title="The optimal discriminator">
+For a fixed pair $(s, a)$ the objective contributes $\rho_E\log D + \rho_\pi\log(1 - D)$, with the occupancies written
+without arguments. The derivative with respect to $D$ is $\rho_E / D - \rho_\pi / (1 - D)$, which is zero at
+$D = \rho_E / (\rho_E + \rho_\pi)$, and the second derivative is negative. Substituting $D^*$ and writing
+$m = (\rho_E + \rho_\pi)/2$ gives
+$\sum \rho_E\log(\rho_E / 2m) + \sum\rho_\pi\log(\rho_\pi / 2m) = \KL(\rho_E \| m) + \KL(\rho_\pi \| m) - 2\log 2$,
+which is $2\,\mathrm{JS} - \log 4$.
+</Derivation>
 
 ## Worked example
 
+Take one state and two actions, so the occupancy measure is the action distribution. The expert takes $a_1$ with
+probability 0.8: $\rho_E = (0.8, 0.2)$. The policy starts uniform: $\rho_\pi = (0.5, 0.5)$.
+
+**Step 1: the discriminator.** $D^*(a_1) = 0.8 / 1.3 = 0.615$ and $D^*(a_2) = 0.2 / 0.7 = 0.286$.
+
+**Step 2: the reward.** $r(a_1) = -\log(1 - 0.615) = 0.955$ and $r(a_2) = -\log(1 - 0.286) = 0.336$. The action the
+expert prefers gets the larger reward.
+
+**Step 3: the divergence.** With $m = (0.65, 0.35)$, $\KL(\rho_E \| m) = 0.8\ln(0.8/0.65) + 0.2\ln(0.2/0.35) = 0.054$
+and $\KL(\rho_\pi \| m) = 0.047$, so $\mathrm{JS} = 0.051$ nats.
+
+**Step 4: a policy step.** A softmax policy update of size $\eta = 1$ multiplies each action's probability by
+$\exp(\eta\,r)$ and renormalises. The new probability of $a_1$ is $0.5e^{0.955} / (0.5e^{0.955} + 0.5e^{0.336}) = 0.65$.
+
+**Step 5: repeat.** The discriminator is refitted to $\rho_\pi = (0.65, 0.35)$, its rewards move closer together, and
+the policy moves towards $(0.8, 0.2)$. At that point $D^* = 1/2$, both rewards equal $\log 2 = 0.693$, and the policy
+stops changing.
+
+The figure runs the same game on a $5 \times 5$ grid with exact occupancy measures. The expert acts soft-optimally under
+a reward of 2 at the goal and $-2$ in mud. The learner never sees that reward. Each round sets the discriminator to its
+optimum, computes the reward $-\log(1 - D)$ for every state-action pair, and takes one mirror-descent policy step of
+size $\eta$ towards the advantages of that reward.
+
+<OccupancyMatching />
+
+With $\eta = 0.25$ the divergence falls from 0.17 nats to 0.04 after two rounds and to about 0.001 after ten. The
+learner's true return, measured with the reward it never saw, rises from $-3.8$ to 3.55, against the expert's 3.57. By
+round 30 the discriminator's reward is $\log 2$ in every cell. Larger steps overshoot: from $\eta \approx 0.8$ upwards
+the policy and the discriminator chase each other without settling.
+
 ## Cost
+
+Each iteration needs fresh trajectories of the current policy for both updates, so GAIL inherits the sample cost of
+on-policy reinforcement learning. Ho and Ermon's MuJoCo experiments used millions of environment steps to match the
+expert, while needing only a few to a few dozen expert trajectories <Cite id="ho2016" />. Off-policy variants reuse a
+<NoteLink to="deep-q-network">replay buffer</NoteLink> and need about ten times fewer interactions
+<Cite id="kostrikov2019" />. The discriminator adds one classifier update per iteration, which is small next to the
+policy update.
 
 ## Trade-offs
 
+- GAIL needs far fewer demonstrations than behavioural cloning, because it learns from its own interaction and sees the
+  consequences of errors. It needs environment access, which behavioural cloning does not.
+- It needs no reward and no inner reinforcement-learning loop to convergence, unlike maximum-entropy IRL. It returns no
+  reusable reward, unlike IRL; AIRL restores one at the cost of a constrained discriminator <Cite id="fu2018" />.
+- Adversarial training is unstable. The discriminator can win too easily, giving the policy a flat reward with no
+  gradient, and the two players can oscillate, as the figure shows for large steps.
+- In 2024 to 2025 practice, large robot data sets are used with behavioural cloning and expressive policies such as
+  <NoteLink to="diffusion-policies">diffusion policies</NoteLink>, which need no environment access. Adversarial
+  imitation remains in use where a simulator is available, as in character animation and locomotion.
+
 ## Pitfalls
+
+- **Reward bias at episode ends.** The reward $-\log(1 - D)$ is always positive and rewards staying alive; $\log D$ is
+  always negative and rewards ending early. Either sign leaks into the task through the episode length. Treating
+  terminal states as absorbing states with their own learnt reward removes the bias <Cite id="kostrikov2019" />.
+- **Discriminator overfitting.** With few demonstrations the discriminator memorises them, and every policy pair looks
+  fake. Gradient penalties, small networks and <NoteLink to="early-stopping">early stopping</NoteLink> of the
+  discriminator keep its reward informative.
+- **Features that leak the source.** If expert and policy observations differ in an irrelevant way, such as a timestamp
+  or rendering detail, the discriminator uses that and the policy cannot fool it.
+- **Reading the discriminator as a reward.** At equilibrium it is constant. A reward for reuse needs AIRL's structure or
+  a separate IRL step.

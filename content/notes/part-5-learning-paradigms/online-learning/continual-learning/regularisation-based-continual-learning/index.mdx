@@ -7,11 +7,12 @@ aliases: [elastic weight consolidation, EWC, online EWC, synaptic intelligence, 
 requires: [continual-learning, laplace-approximation]
 partOf: [online-learning]
 related: [replay-and-architectural-methods, sequential-bayesian-updating, knowledge-distillation, regularisation]
-references: [kirkpatrick2017, huszar2018, zenke2017, li2018b, vandeven2019, hinton2015]
+references: [kirkpatrick2017, huszar2018, schwarz2018, zenke2017, li2018b, aljundi2018mas, ritter2018laplace, nguyen2018vcl, vandeven2019, hinton2015, wang2023clsurvey]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-11
 ---
 
+import { EwcAccuracyMatrix } from './EwcAccuracyMatrix'
 import { EwcFigure } from './EwcFigure'
 
 <Definition>
@@ -40,9 +41,12 @@ not available while task B is trained.
 **Exact sequential inference.** If both tasks were modelled by one posterior,
 <NoteLink to="sequential-bayesian-updating" /> would give
 
-$$
-\log p(\thetavec \mid \Dcal_A, \Dcal_B) = \log p(\Dcal_B \mid \thetavec) + \log p(\thetavec \mid \Dcal_A) - \log p(\Dcal_B \mid \Dcal_A).
-$$
+$
+\begin{aligned}
+\log p(\thetavec \mid \Dcal_A, \Dcal_B) ={}& \log p(\Dcal_B \mid \thetavec) + \log p(\thetavec \mid \Dcal_A) \\
+&- \log p(\Dcal_B \mid \Dcal_A).
+\end{aligned}
+$
 
 The first term is $-\Lcal_B$. The last does not depend on $\thetavec$. All that task A contributes is its posterior
 $p(\thetavec \mid \Dcal_A)$, which acts as the prior for task B. The data of task A are not needed, only this function.
@@ -104,7 +108,9 @@ Huszár points out that the recursive Bayesian argument gives something differen
 together is again approximated at its mode $\thetavec_{AB}^\star$, and its precision is the sum of the two tasks'
 Fishers. A single <NoteLink to="penalty-and-barrier-methods">quadratic penalty</NoteLink>, centred on the latest
 solution with accumulated Fisher, is the consistent approximation <Cite id="huszar2018" />. It also costs constant
-memory, where one penalty per task grows linearly. This form is usually called online EWC.
+memory, where one penalty per task grows linearly. Schwarz and co-authors use this form, with a factor $\gamma \le 1$
+that discounts the accumulated Fisher before each new task's is added, $\Fmat \leftarrow \gamma\Fmat + \Fmat_k$, and
+call it online EWC <Cite id="schwarz2018" />. The figure below uses it with $\gamma = 1$.
 
 ## Synaptic intelligence
 
@@ -137,6 +143,64 @@ between temperature-softened distributions, as in <NoteLink to="knowledge-distil
 old data are stored: the new inputs serve as probes of the old function. The protection is only as good as the overlap
 between the new inputs and the old input distribution.
 
+## Other measures of importance
+
+EWC, SI and LwF are the three classical choices. Other members of the family change how importance is measured or how
+the old posterior is approximated.
+
+- **Memory aware synapses** (MAS) measures the importance of a weight by how much it changes the network's output,
+  the average of $\abs{\partial\norm{\fvec(\xvec; \thetavec)}^2/\partial\theta_i}$ over inputs, where
+  $\fvec(\xvec; \thetavec)$ is the output vector. It needs no labels, so importance can be estimated on any data the
+  model meets, including unlabelled data after deployment <Cite id="aljundi2018mas" />.
+- **Kronecker-factored Laplace** keeps the correlations within each layer that the diagonal discards. The Hessian
+  block of a layer is approximated by the Kronecker product of the covariance of the layer's inputs and the second
+  moment of the gradients at its outputs, which costs a few times the diagonal and fixes the failure of the worked
+  example on correlated weights <Cite id="ritter2018laplace" />.
+- **Variational continual learning** replaces the Laplace approximation with a mean-field Gaussian posterior fitted by
+  <NoteLink to="variational-inference" />. The posterior after task $k - 1$ is the prior for task $k$, and the
+  Kullback-Leibler term to it plays the role of the quadratic penalty <Cite id="nguyen2018vcl" />.
+
+All of them protect the parameters. None stores old inputs, which is both their advantage (privacy, memory) and the
+reason for the failure shown next.
+
+## On a network: permuted and split digits
+
+<EwcAccuracyMatrix />
+
+The figure runs plain fine-tuning and online <Gloss name="ewc" /> on the same 64-64-10 network and the same streams,
+built from 8×8 handwritten digits. The accuracy matrix records the test accuracy on every task after every stage (see
+<NoteLink to="evaluating-continual-learners" />).
+
+- **Domain-incremental (permuted digits).** Every task asks for the same ten classes from a different pixel order.
+  Fine-tuning keeps the newest task and loses the others: at the defaults its final average accuracy ACC is 49%. EWC
+  with $\lambda = 10$ reaches 69%. This is the setting of the original EWC experiments, permuted <Gloss name="mnist" />
+  <Cite id="kirkpatrick2017" />.
+- **Too much penalty.** At $\lambda = 1000$ the first task stays at 92%, but tasks 3 to 5 are learnt only to 46%, 17%
+  and 19%. The accumulated Fisher has frozen the weights the later tasks need: the network has run out of free
+  capacity. This failure to learn is intransigence, the other side of the stability-plasticity dilemma.
+- **Task-incremental (split digits).** With each task's two output units given at test time, both methods stay near
+  99%. Two-digit tasks that share features and keep separate outputs leave little to forget.
+- **Class-incremental (split digits).** Both methods end at 20%: the newest two digits are recognised, every older
+  task is at 0%.
+
+The class-incremental failure follows from the Fisher. For a softmax output, the Fisher entry of a weight $w_{cj}$ of
+output unit $c$ is $\expect_{\xvec}\expect_{y \sim p}\brack{(\indicator[y = c] - p_c)^2h_j^2}$, where $h_j$ is
+the unit's $j$-th input. It is about $p_c h_j^2$ when $p_c$ is small. After task 1, the units of digits 2 to 9 have
+$p_c \approx 0$ on task 1's inputs, so their weights carry almost no penalty. Task 2 raises the logits of digits 2 and
+3, also on task 1's inputs, at almost no cost under the quadratic, and task 1's inputs are then classified as 2 or
+3. The penalty preserves the old model's log-likelihood to second order around its own solution; it does not see a
+change of arg-max between classes the old model gave probability zero. Replay, which evaluates the old inputs
+directly, does not have this blind spot (<NoteLink to="replay-and-architectural-methods" />).
+
+## Practice
+
+Regularisation methods are rarely used alone in class-incremental work, where replay and methods built on pretrained
+backbones (<NoteLink to="continual-learning-with-pretrained-models" />) have replaced them
+<Cite id="wang2023clsurvey" />. They remain useful where storing data is not allowed, in task- and domain-incremental
+settings, and as one term of a combined objective, with a small replay buffer carrying the class-incremental part. The
+same idea, a quadratic penalty that keeps weights near a reference, is used when fine-tuning pretrained models:
+L2-SP pulls the weights towards their pretrained values (<NoteLink to="transfer-learning-and-fine-tuning" />).
+
 ## Assumptions
 
 - EWC and SI assume that a quadratic around the old solution describes the old loss well enough over the distance the
@@ -152,6 +216,7 @@ between the new inputs and the old input distribution.
   code and changes which weights are protected.
 - **Class-incremental failure.** In class-incremental scenarios, EWC, SI and LwF retain little: the penalties keep
   features, but nothing stops the output layer from favouring the newest classes. Replay does much better there
-  <Cite id="vandeven2019" />.
+  <Cite id="vandeven2019" />. In the figure above, EWC and fine-tuning both end at 20% on class-incremental split
+  digits.
 - **Tuning $\lambda$ with future tasks.** Choosing $\lambda$ by the final accuracy over all tasks uses data from tasks
   the learner was not supposed to see. Tune on a separate sequence of tasks.

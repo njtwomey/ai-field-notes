@@ -1,126 +1,107 @@
-import { useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
 import {
-  Figure,
-  float,
-  formatNumber,
-  Handle,
-  Plot,
-  Readout,
-  row,
-  seriesLayers,
-  type SeriesSpec,
-  setting,
-  type SwitchDef,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
-import { linspace, toFlat } from 'aifn-compute/foundation/tensor'
-import { normalCdf, normalPdf, sigmoid } from 'aifn-compute/numerics/special'
+  ControlPanel,
+  DraggableLine,
+  FigureFrame,
+  NumberField,
+  ResponsiveChart,
+  Toggle,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { grad } from 'omai-engine/autodiff'
+import { elu, gelu, leakyRelu, mish, relu, silu } from 'omai-engine/nn'
+import { linspace, sigmoid, sum, tanh, tensor, toFlat, type TensorLike, type Value } from 'omai-engine/tensor'
+import { slotColour } from '../../../_shared/axis-helpers'
 
-type Activation = { id: string; name: string; shown: boolean; f: (x: number) => number; df: (x: number) => number }
+type ActivationId = 'sigmoid' | 'tanh' | 'relu' | 'leaky' | 'elu' | 'gelu' | 'silu' | 'mish'
+type Activation = { id: ActivationId; name: string; shown: boolean; f: (x: TensorLike) => Value }
 
 const LEAK = 0.1
 
 /** Fixed order, so each activation keeps its colour slot when others are toggled. */
 const ACTIVATIONS: Activation[] = [
-  {
-    id: 'sigmoid',
-    name: 'sigmoid',
-    shown: true,
-    f: (v: number) => sigmoid(v),
-    df: (x) => sigmoid(x) * (1 - sigmoid(x)),
-  },
-  { id: 'tanh', name: 'tanh', shown: true, f: Math.tanh, df: (x) => 1 - Math.tanh(x) ** 2 },
-  { id: 'relu', name: 'ReLU', shown: true, f: (x) => Math.max(0, x), df: (x) => (x > 0 ? 1 : 0) },
-  {
-    id: 'leaky',
-    shown: false,
-    name: `leaky ReLU (α = ${LEAK})`,
-    f: (x) => (x > 0 ? x : LEAK * x),
-    df: (x) => (x > 0 ? 1 : LEAK),
-  },
-  { id: 'elu', name: 'ELU', shown: false, f: (x) => (x > 0 ? x : Math.expm1(x)), df: (x) => (x > 0 ? 1 : Math.exp(x)) },
-  { id: 'gelu', name: 'GELU', shown: true, f: (x) => x * normalCdf(x), df: (x) => normalCdf(x) + x * normalPdf(x) },
-  {
-    id: 'silu',
-    name: 'SiLU',
-    shown: false,
-    f: (x) => x * sigmoid(x),
-    df: (x) => sigmoid(x) * (1 + x * (1 - sigmoid(x))),
-  },
+  { id: 'sigmoid', name: 'sigmoid', shown: true, f: sigmoid },
+  { id: 'tanh', name: 'tanh', shown: true, f: tanh },
+  { id: 'relu', name: 'ReLU', shown: true, f: relu },
+  { id: 'leaky', name: `leaky ReLU (α = ${LEAK})`, shown: false, f: (x) => leakyRelu(x, LEAK) },
+  { id: 'elu', name: 'ELU', shown: false, f: (x) => elu(x) },
+  { id: 'gelu', name: 'GELU', shown: true, f: (x) => gelu(x) },
+  { id: 'silu', name: 'SiLU', shown: false, f: silu },
+  { id: 'mish', name: 'Mish', shown: false, f: mish },
 ]
 
-/** One switch per activation, in a row of its own. */
-const SHOW = row(
-  'show',
-  Object.fromEntries(ACTIVATIONS.map((a) => [a.id, setting(a.shown, a.name)])) as Record<string, SwitchDef>,
-)
+/** φ and φ′ at the points, φ′ by automatic differentiation of Σ φ(x). */
+function evaluate(a: Activation, xs: readonly number[]): { f: number[]; df: number[] } {
+  const x = tensor([...xs])
+  return { f: toFlat(a.f(x)), df: toFlat(grad((v: Value) => sum(a.f(v)))(x) as Value) }
+}
 
 const XS = toFlat(linspace(-5, 5, 401))
+const CURVES = ACTIVATIONS.map((a) => evaluate(a, XS))
 const X_RANGE: [number, number] = [-5, 5]
 const F_RANGE: [number, number] = [-1.5, 3]
 const DF_RANGE: [number, number] = [-0.25, 1.25]
+const snap = (v: number) => Math.min(5, Math.max(-5, Number((Math.round(v / 0.05) * 0.05).toFixed(2))))
+const DEFAULT_SHOWN = Object.fromEntries(ACTIVATIONS.map((a) => [a.id, a.shown])) as Record<ActivationId, boolean>
 
 export function ActivationExplorer() {
-  const state = useFigureState({
-    show: SHOW,
-    at: float(-2, { min: -5, max: 5, step: 0.05, label: 'input x' }),
-  })
+  const tk = useTokens()
+  const { values: show, set: setShow } = useParams<Record<ActivationId, boolean>>(DEFAULT_SHOWN)
+  const { values, set } = useParams({ at: -2 })
+  const x = values.at
 
-  const show = state.show
   const shown = useMemo(() => ACTIVATIONS.map((a) => show[a.id]), [show])
-  const curves = useMemo(() => {
-    const pick = ACTIVATIONS.flatMap((a, slot) => (shown[slot] ? [{ a, slot }] : []))
-    const values: SeriesSpec[] = pick.map(({ a, slot }) => ({
-      name: a.name,
-      type: 'line',
-      x: XS,
-      y: XS.map(a.f),
-      slot,
-    }))
-    const slopes: SeriesSpec[] = pick.map(({ a, slot }) => ({
-      name: a.name,
-      type: 'line',
-      x: XS,
-      y: XS.map(a.df),
-      slot,
-    }))
-    return { values, slopes }
-  }, [shown])
+  const at = useMemo(() => ACTIVATIONS.map((a) => evaluate(a, [x])), [x])
 
-  const x = state.at
+  const build = useCallback(
+    (which: 'f' | 'df') => (fig: Figure) => {
+      const curves = ACTIVATIONS.flatMap((a, slot) =>
+        shown[slot] ? [{ name: a.name, x: XS, y: CURVES[slot][which], colour: slotColour(tk, slot) }] : [],
+      )
+      return cartesian(curves.length > 0 ? [lines(curves)] : [], {
+        figure: fig,
+        x: { label: 'x', limits: X_RANGE },
+        y: which === 'f' ? { label: 'φ(x)', limits: F_RANGE } : { label: 'φ′(x)', limits: DF_RANGE },
+      })
+    },
+    [shown, tk],
+  )
+  const buildValues = useMemo(() => build('f'), [build])
+  const buildSlopes = useMemo(() => build('df'), [build])
 
-  const xAxis = useAxis({ label: 'x', range: X_RANGE })
-  const yAxis = useAxis({ label: 'φ(x)', range: F_RANGE })
-  const xAxis2 = useAxis({ label: 'x', range: X_RANGE })
-  const yAxis2 = useAxis({ label: 'φ′(x)', range: DF_RANGE })
+  const handle = (
+    <DraggableLine axis="x" value={x} onChange={(v) => set({ at: snap(v) })} min={-5} max={5} step={0.05} label="x" />
+  )
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Activation functions and their derivatives"
-      state={state}
-      caption="Left: the activation φ(x). Right: its derivative φ′(x), the factor by which the activation passes a gradient back. Drag the vertical line on either chart, or use the slider, to read both at a point. Sigmoid and tanh have derivatives near 0 once |x| exceeds about 3; ReLU passes gradient 1 for x > 0 and nothing for x < 0; GELU and SiLU are smooth versions of ReLU that dip slightly below zero."
+      caption="Left: the activation φ(x). Right: its derivative φ′(x), the factor by which the activation passes a gradient back. Drag the vertical line on either chart, or use the slider, to read both at a point. Sigmoid and tanh have derivatives near 0 once |x| exceeds about 3; ReLU passes gradient 1 for x > 0 and nothing for x < 0; GELU, SiLU and Mish are smooth versions of ReLU that dip slightly below zero."
+      controls={
+        <div className="flex w-full flex-col gap-3">
+          <ControlPanel title="show" columns={4} collapsible={false}>
+            {ACTIVATIONS.map((a) => (
+              <Toggle key={a.id} label={a.name} value={show[a.id]} onChange={(v) => setShow({ [a.id]: v })} />
+            ))}
+          </ControlPanel>
+          <NumberField label="input x" value={x} onChange={(v) => set({ at: v })} min={-5} max={5} step={0.05} />
+        </div>
+      }
       readouts={ACTIVATIONS.flatMap((a, i) =>
         shown[i]
-          ? [
-              <Readout
-                key={a.name}
-                label={`${a.name}: φ, φ′ =`}
-                value={`${formatNumber(a.f(x))}, ${formatNumber(a.df(x))}`}
-              />,
-            ]
+          ? [{ label: `${a.name}: φ, φ′ =`, value: `${formatNumber(at[i].f[0])}, ${formatNumber(at[i].df[0])}` }]
           : [],
       )}
     >
       <div className="grid gap-4 md:grid-cols-2">
-        <Plot x={xAxis} y={yAxis}>
-          {seriesLayers(curves.values)}
-          <Handle {...state.handle('at', { label: 'x' })} />
-        </Plot>
-        <Plot x={xAxis2} y={yAxis2}>
-          {seriesLayers(curves.slopes)}
-          <Handle {...state.handle('at', { label: 'x' })} />
-        </Plot>
+        <ResponsiveChart className="min-w-0" aspect={360 / 280} build={buildValues} overlay={handle} />
+        <ResponsiveChart className="min-w-0" aspect={360 / 280} build={buildSlopes} overlay={handle} />
       </div>
-    </Figure>
+    </FigureFrame>
   )
 }

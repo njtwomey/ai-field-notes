@@ -8,8 +8,10 @@ requires: [surrogate-losses, multinomial-logistic-regression]
 related: [complementary-labels, multiple-instance-learning, learning-with-noisy-labels]
 references: [cour2011, lv2020, feng2020]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-11
 ---
+
+import { AmbiguitySweep } from './AmbiguitySweep'
 
 <Definition>
 In **partial-label learning** each training example is a pair $(\xvec, S)$ where $S \subseteq \set{1, \dots, L}$ is a
@@ -91,10 +93,35 @@ Two later approaches fit any network trained by <Gloss name="sgd">stochastic gra
   the true label equally likely, and derive a risk-consistent method (importance-reweighting each candidate by its
   posterior) and a classifier-consistent method under that model <Cite id="feng2020" />.
 
+## Accuracy against the ambiguity degree
+
+The figure measures how each loss degrades as candidate sets grow. Ring data with $K = 5$ classes get candidate sets in
+one of two ways. With uniform distractors, every wrong label joins independently with probability $\varepsilon$, so the
+ambiguity degree is $\varepsilon$ and the mean set size is $1 + (K - 1)\varepsilon$. With a fixed partner, only the
+label $(y + 1) \bmod K$ joins, with probability $\varepsilon$. A linear softmax model is fitted with the naive loss,
+with CLPL and with PRODEN at each $\varepsilon$.
+
+- **Re-identification pays.** At $\varepsilon = 0.5$ with uniform distractors, candidate sets hold 2.95 labels on
+  average. PRODEN keeps the accuracy it has with clean labels, 0.92, while CLPL falls to 0.80 and the naive loss to
+  0.73. PRODEN's weights concentrate on the true label as the model improves, so the distractors lose their pull.
+- **Averaging beats asking for every candidate.** CLPL stays above the naive loss at every $\varepsilon$ strictly
+  between 0 and 1, because it does not penalise a low score on a distractor.
+- **The bound's condition is sharp.** With a fixed partner at $\varepsilon = 1$, every candidate set is
+  $\set{y, (y + 1) \bmod K}$. Predicting $y + 1$ for every point has zero partial loss, as predicting $y$ does, and all
+  three methods fall to about one half. Below $\varepsilon = 1$ the partner is sometimes absent, and those sets identify
+  the true label.
+
+At $\varepsilon = 0$ the three models differ only in their loss: the naive loss and CLPL reduce to one-against-all
+<NoteLink to="logistic-regression">logistic regression</NoteLink> (0.915), PRODEN to
+<NoteLink to="multinomial-logistic-regression">multinomial logistic regression</NoteLink> (0.925).
+
+<AmbiguitySweep />
+
 ## Assumptions
 
-- **The true label is always in the set.** A candidate set that misses the true label is label noise, which
-  partial-label methods do not model. See <NoteLink to="learning-with-noisy-labels" />.
+- **The true label is always in the set.** A candidate set that misses the true label is
+  <NoteLink to="label-noise">label noise</NoteLink>, which partial-label methods do not model. See
+  <NoteLink to="learning-with-noisy-labels" />.
 - **Distractors are diverse.** Learning needs $\varepsilon < 1$, and the bound is useful only when $\varepsilon$ is well
   below 1. Labels that systematically co-occur, such as two characters who always share scenes, cannot be separated.
 

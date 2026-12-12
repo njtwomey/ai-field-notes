@@ -1,5 +1,17 @@
-import { useMemo } from 'react'
-import { Curve, Figure, float, formatNumber, Handle, Plot, Points, Readout, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo, useState } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import {
+  chain,
+  DraggablePoints,
+  FigureFrame,
+  inBox,
+  onGrid,
+  ResponsiveChart,
+  useParams,
+  useTokens,
+} from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
 
 /**
  * Time-optimal control of the double integrator ẋ₁ = x₂, ẋ₂ = u with |u| ≤ 1, solved in closed form: one arc with
@@ -43,63 +55,91 @@ function solve(x1: number, x2: number) {
 }
 
 const CURVE_V = Array.from({ length: 121 }, (_, i) => -3 + (6 * i) / 120)
+const CURVE_X = CURVE_V.map((v) => -0.5 * v * Math.abs(v))
+/** The initial state as its two sliders kept it: inside the bounds on a grid of 0.05. */
+const KEEP_STATE = chain(onGrid(0.05), inBox([-4, 4], [-3, 3]))
 
 export function BangBang() {
-  const state = useFigureState({
-    x1: float(2, { min: -4, max: 4, step: 0.05, label: 'initial position x₁' }),
-    x2: float(1, { min: -3, max: 3, step: 0.05, label: 'initial velocity x₂' }),
-  })
-  const sol = useMemo(() => solve(state.x1, state.x2), [state.x1, state.x2])
+  const { values, set } = useParams({ x1: 2, x2: 1 })
+  const tokens = useTokens()
+  const sol = useMemo(() => solve(values.x1, values.x2), [values.x1, values.x2])
+  // The time axis only grows, so short manoeuvres stay comparable with long ones.
+  const tMax = useHeldTop(sol.total)
 
-  const phase = [
-    {
-      name: 'switching curve x₁ = −½x₂|x₂|',
-      x: CURVE_V.map((v) => -0.5 * v * Math.abs(v)),
-      y: CURVE_V,
-      muted: true,
-    },
-    { name: 'optimal trajectory', x: sol.p, y: sol.v, slot: 0 },
-    { name: 'origin', x: [0], y: [0], emphasis: true },
-  ] as const
-  const input = [{ name: 'u(t)', x: sol.t, y: sol.u, slot: 1 }] as const
+  const buildPhase = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name: 'switching curve x₁ = −½x₂|x₂|',
+              x: CURVE_X,
+              y: CURVE_V,
+              colour: tokens.muted,
+              width: 1,
+              opacity: 0.7,
+            },
+            { name: 'optimal trajectory', x: sol.p, y: sol.v, colour: tokens.tab0 },
+          ]),
+          points([{ name: 'origin', x: [0], y: [0], colour: tokens.fg }]),
+        ],
+        {
+          figure: fig,
+          aspect: 'equal',
+          x: { label: 'position x₁', limits: [-6, 6] },
+          y: { label: 'velocity x₂', limits: [-4, 4] },
+        },
+      ),
+    [sol, tokens],
+  )
+  const buildInput = useCallback(
+    (fig: Figure) =>
+      cartesian([lines([{ name: 'u(t)', x: sol.t, y: sol.u, colour: tokens.tab1 }])], {
+        figure: fig,
+        x: { label: 'time t', limits: [0, tMax] },
+        y: { label: 'input u', limits: [-1.5, 1.5] },
+      }),
+    [sol, tMax, tokens],
+  )
 
-  const xAxis = useAxis({ label: 'position x₁', range: [-6, 6] })
-  const yAxis = useAxis({ label: 'velocity x₂', range: [-4, 4], equal: xAxis })
-  const xAxis2 = useAxis({ label: 'time t', hold: 'union' })
-  const yAxis2 = useAxis({ label: 'input u', range: [-1.5, 1.5] })
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="Time-optimal control is bang-bang"
-      state={state}
       caption="The fastest way to bring a unit mass to rest at the origin with a force bounded by |u| ≤ 1. Drag the initial state (position x₁, velocity x₂). The minimum principle allows only u = +1 or u = −1 with at most one switch. Each arc is a parabola; the switch happens where the first parabola meets the switching curve (grey), the only curve along which full thrust in one direction ends exactly at the origin."
-
-      readouts={
-        <>
-          <Readout label="first arc" value={`u = ${sol.sigma > 0 ? '+1' : '−1'}`} />
-          <Readout label="switch time" value={formatNumber(sol.t1)} />
-          <Readout label="minimum time T" value={formatNumber(sol.total)} />
-        </>
-      }
+      readouts={[
+        { label: 'first arc', value: `u = ${sol.sigma > 0 ? '+1' : '−1'}` },
+        { label: 'switch time', value: formatNumber(sol.t1) },
+        { label: 'minimum time T', value: formatNumber(sol.total) },
+      ]}
     >
       <div className="grid gap-4 md:grid-cols-2">
-        <Plot x={xAxis} y={yAxis}>
-          <Curve {...phase[0]} />
-          <Curve {...phase[1]} />
-          <Points {...phase[2]} />
-          <Handle
-            kind="point"
-            at={[state.x1, state.x2]}
-            onDrag={([p, v]) => {
-              state.set('x1', p)
-              state.set('x2', v)
-            }}
-            label="initial state"
-          />
-        </Plot>
-        <Plot x={xAxis2} y={yAxis2} height={260}>
-          <Curve {...input[0]} />
-        </Plot>
+        <ResponsiveChart
+          square
+          build={buildPhase}
+          overlay={
+            <DraggablePoints
+              points={[[values.x1, values.x2]]}
+              labels={['initial state']}
+              colour={tokens.fg}
+              constrain={KEEP_STATE}
+              onChange={(pts) => {
+                const p = pts[0]
+                if (p !== undefined) set({ x1: p[0], x2: p[1] })
+              }}
+            />
+          }
+        />
+        <ResponsiveChart aspect={1.4} narrowAspect={1.8} build={buildInput} />
       </div>
-    </Figure>
+    </FigureFrame>
   )
+}
+
+/** The largest value seen so far: an axis limit that only grows. */
+function useHeldTop(peak: number): number {
+  const [held, setHeld] = useState(peak)
+  if (peak > held) setHeld(peak)
+  return Math.max(held, peak)
 }

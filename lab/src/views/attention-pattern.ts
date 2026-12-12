@@ -1,8 +1,8 @@
-import type { Tensor } from 'aifn-compute/foundation/tensor'
+import type { Tensor } from 'omai-engine/tensor'
 
 /**
- * Attention weights over a token sequence, as returned by `aifn/nn/attention` (`multiHeadAttention`'s `weights`), with
- * the tokens they are over: the object the attention view draws.
+ * Attention weights over a token sequence (for example the `weights` of omai-engine's attention layers), with the
+ * tokens they are over: the object the attention view draws.
  */
 export type AttentionPattern = {
   readonly kind: 'attention'

@@ -1,17 +1,9 @@
-import { useMemo, useState } from 'react'
-import {
-  Curve,
-  Figure,
-  formatNumber,
-  int,
-  Player,
-  Plot,
-  Points,
-  Readout,
-  slider,
-  useAxis,
-  useFigureState,
-} from 'aifn-render'
+import { useCallback, useEffect } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, Player, ResponsiveChart, useParams, usePlayback, useTokens } from 'omai-render/react'
+import { formatNumber } from 'omai-render/theme'
+import { ReadoutGroups } from '../_shared/figure'
 import { omega, pitchAngle, windTracers } from './shear'
 
 const R_IN = 1
@@ -34,52 +26,79 @@ const OUTER = circle(R_OUT)
  * trailing spiral. Closed form, scrubbed in time with the player.
  */
 export function ShearSpiral() {
-  const state = useFigureState({
-    q: slider(0, 2, 1.5, { label: 'shear exponent q in Ω ∝ r^(−q)', step: 0.05 }),
-    orbits: int(4, { min: 1, max: 20, label: 'orbits of the inner edge', suggestions: [1, 4, 10] }),
-  })
-  const tEnd = 2 * Math.PI * state.orbits
-  const run = useMemo(() => ({ q: state.q, tEnd }), [state.q, tEnd])
-  const [position, setPosition] = useState({ run, k: 0 })
-  const k = position.run === run ? position.k : 0
+  const tk = useTokens()
+  const { values, set } = useParams({ q: 1.5, orbits: 4 })
+  const { q, orbits } = values
+  const tEnd = 2 * Math.PI * orbits
+  // The player restarts at t = 0 whenever the shear or the run length changes.
+  const playback = usePlayback(FRAMES + 1, { fps: 60 })
+  const { seek } = playback
+  useEffect(() => seek(0), [q, tEnd, seek])
+  const k = playback.frame
   const t = (tEnd * k) / FRAMES
 
-  const tracers = windTracers(tracerRadii, state.q, t)
-  const line = windTracers(lineRadii, state.q, t)
-  const windings = ((omega(R_IN, state.q) - omega(R_OUT, state.q)) * t) / (2 * Math.PI)
+  const tracers = windTracers(tracerRadii, q, t)
+  const line = windTracers(lineRadii, q, t)
+  const windings = ((omega(R_IN, q) - omega(R_OUT, q)) * t) / (2 * Math.PI)
 
-  const xa = useAxis({ label: 'x', range: [-BOX, BOX] })
-  const ya = useAxis({ label: 'y', range: [-BOX, BOX], equal: xa })
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            { name: 'r = 1', x: INNER.x, y: INNER.y, colour: tk.muted },
+            { name: 'r = 3', x: OUTER.x, y: OUTER.y, colour: tk.muted },
+            { name: 'the starting line, wound', x: line.x, y: line.y, colour: tk.tab0 },
+          ]),
+          points([
+            { name: 'tracers', x: tracers.x, y: tracers.y, colour: tk.tab0, size: 5 },
+            { name: 'inner end', x: [tracers.x[0]], y: [tracers.y[0]], colour: tk.fg },
+          ]),
+        ],
+        {
+          figure: fig,
+          aspect: 'equal',
+          x: { label: 'x', limits: [-BOX, BOX] },
+          y: { label: 'y', limits: [-BOX, BOX] },
+        },
+      ),
+    [line, tracers, tk],
+  )
+
   return (
-    <Figure
+    <FigureFrame
       title="Shear winds a line into a spiral"
-      state={state}
-      aspect={1}
+      width="fill"
+      height="auto"
+      playback={playback}
       controls={
-        <Player
-          value={k}
-          onChange={(v) => setPosition({ run, k: v })}
-          count={FRAMES + 1}
-          label="time"
-          format={(i) => `t = ${((tEnd * i) / FRAMES).toFixed(2)}`}
-        />
+        <div className="flex w-full flex-col gap-3">
+          <div className="flex flex-wrap items-end gap-3">
+            <NumberField
+              label="shear exponent q in Ω ∝ r^(−q)"
+              value={q}
+              onChange={(v) => set({ q: v })}
+              min={0}
+              max={2}
+              step={0.05}
+            />
+            <NumberField
+              label="orbits of the inner edge"
+              value={orbits}
+              onChange={(v) => set({ orbits: v })}
+              min={1}
+              max={20}
+              integer
+              ladder={[1, 4, 10]}
+              slider={false}
+            />
+          </div>
+          <div className="flex flex-col gap-1">
+            <span className="text-xs text-muted-foreground">time</span>
+            <Player controller={playback} stamp={(i) => `t = ${((tEnd * i) / FRAMES).toFixed(2)}`} />
+          </div>
+        </div>
       }
-      readouts={{
-        [`at t = ${t.toFixed(2)}`]: (
-          <>
-            <Readout label="orbits at r = 1" value={formatNumber((omega(R_IN, state.q) * t) / (2 * Math.PI))} />
-            <Readout label="orbits at r = 3" value={formatNumber((omega(R_OUT, state.q) * t) / (2 * Math.PI))} />
-            <Readout label="turns of the spiral, (Ω(1) − Ω(3)) t / 2π" value={formatNumber(windings)} />
-            <Readout label="pitch angle at r = 2" value={`${pitchAngle(2, state.q, t).toFixed(1)}°`} />
-          </>
-        ),
-        'shear at r = 2': (
-          <>
-            <Readout label="Ω(2)" value={formatNumber(omega(2, state.q))} />
-            <Readout label="r dΩ/dr = −qΩ" value={formatNumber(-state.q * omega(2, state.q))} />
-          </>
-        ),
-      }}
       caption={
         <>
           Units G = M = 1, so Ω(1) = 1 and the inner edge orbits once every 2π. At t = 0, {TRACERS} tracers sit on the
@@ -90,13 +109,31 @@ export function ShearSpiral() {
         </>
       }
     >
-      <Plot x={xa} y={ya}>
-        <Curve name="r = 1" x={INNER.x} y={INNER.y} muted />
-        <Curve name="r = 3" x={OUTER.x} y={OUTER.y} muted />
-        <Curve name="the starting line, wound" x={line.x} y={line.y} slot={0} />
-        <Points name="tracers" x={tracers.x} y={tracers.y} slot={0} size={5} />
-        <Points name="inner end" x={[tracers.x[0]]} y={[tracers.y[0]]} emphasis />
-      </Plot>
-    </Figure>
+      <div className="flex flex-col gap-3">
+        <div className="mx-auto w-full max-w-xl">
+          <ResponsiveChart square build={build} />
+        </div>
+        <ReadoutGroups
+          groups={[
+            {
+              title: `at t = ${t.toFixed(2)}`,
+              items: [
+                { label: 'orbits at r = 1', value: formatNumber((omega(R_IN, q) * t) / (2 * Math.PI)) },
+                { label: 'orbits at r = 3', value: formatNumber((omega(R_OUT, q) * t) / (2 * Math.PI)) },
+                { label: 'turns of the spiral, (Ω(1) − Ω(3)) t / 2π', value: formatNumber(windings) },
+                { label: 'pitch angle at r = 2', value: `${pitchAngle(2, q, t).toFixed(1)}°` },
+              ],
+            },
+            {
+              title: 'shear at r = 2',
+              items: [
+                { label: 'Ω(2)', value: formatNumber(omega(2, q)) },
+                { label: 'r dΩ/dr = −qΩ', value: formatNumber(-q * omega(2, q)) },
+              ],
+            },
+          ]}
+        />
+      </div>
+    </FigureFrame>
   )
 }

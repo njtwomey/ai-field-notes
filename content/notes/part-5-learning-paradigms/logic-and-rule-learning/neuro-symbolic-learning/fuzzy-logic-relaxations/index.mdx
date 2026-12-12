@@ -2,25 +2,220 @@
 title: 'Fuzzy-logic relaxations'
 kind: concept
 summary: 'Fuzzy logic replaces true and false by truth values in $[0, 1]$ and conjunction by a t-norm: product $ab$, Łukasiewicz $\max(0, a + b - 1)$ or Gödel $\min(a, b)$. Used as training losses, the t-norms differ in which inputs receive gradient and where the gradient vanishes.'
-tags: [logic, neuro-symbolic, deep-learning]
+tags: [logic, neuro-symbolic, deep-learning, worked-example]
 aliases: ['t-norm', 'product t-norm', 'Łukasiewicz logic', 'Gödel t-norm', 'differentiable fuzzy logic']
 requires: [propositional-and-first-order-logic-for-learning]
-related: [logic-tensor-networks, probabilistic-soft-logic]
-references: []
-status: stub
-updated: 2026-10-17
+related:
+  [
+    logic-tensor-networks,
+    semantic-loss,
+    probabilistic-soft-logic,
+    differentiable-inductive-logic-programming,
+    neural-theorem-provers,
+    cross-entropy-and-perplexity,
+    vanishing-and-exploding-gradients,
+  ]
+references: [zadeh1965, hajek1998, klement2000, vankrieken2022fuzzy, badreddine2022ltn, giunchiglia2022constraints]
+status: draft
+updated: 2026-12-05
 ---
 
+import { FuzzyConnectives } from './FuzzyConnectives'
+
 <Definition>
-To be written.
+A **fuzzy-logic relaxation** of a logical formula replaces the truth values true and false by numbers in $[0, 1]$ and
+each connective by a function on $[0, 1]$ that agrees with the Boolean connective on $\set{0, 1}$. Conjunction becomes a
+**t-norm** $T$, disjunction its dual **t-conorm** $S(a, b) = 1 - T(1 - a, 1 - b)$, negation the map $a \mapsto 1 - a$,
+and implication a function built from them. The quantifiers $\forall$ and $\exists$ become **aggregators** over the
+truth values of a formula's groundings. The truth value of the whole formula is then a function of the truth values of
+its atoms that is differentiable almost everywhere, so one minus it, or minus its logarithm, serves as a training loss
+for a network whose outputs are those truth values <Cite id="vankrieken2022fuzzy" />.
 </Definition>
 
 ## Intuition
 
+A classifier outputs scores in $[0, 1]$. A rule such as "every cat is an animal", written
+$\forall x \, (\text{cat}(x) \rightarrow \text{animal}(x))$, is either satisfied or violated once the scores are
+thresholded. The Boolean verdict gives no gradient: a small change to a score leaves the verdict unchanged until the
+score crosses the threshold. Fuzzy logic reads the scores themselves as degrees of truth and computes a degree of truth
+for the rule. That degree rises continuously as the scores move towards satisfying the rule, and its gradient tells each
+score which way to move.
+
+The connectives decide how the blame for a violated rule is shared among the atoms. Take the conjunction $a \land b$
+with $a = 0.7$ and $b = 0.4$. The Gödel t-norm $\min(a, b)$ gives $0.4$ and moves only $b$, the weaker conjunct. The
+product $ab$ gives $0.28$ and moves both, each in proportion to the other's value. The Łukasiewicz t-norm
+$\max(0, a + b - 1)$ gives $0.1$ and moves both at the same rate, but moves neither once $a + b \le 1$. All three
+agree with Boolean conjunction at the corners of the square. Their gradients make training behave very differently.
+
 ## Details
+
+### T-norms and t-conorms
+
+A **t-norm** is a function $T : [0, 1]^2 \to [0, 1]$ that is commutative, associative, non-decreasing in each argument
+and has $1$ as identity, $T(a, 1) = a$ <Cite id="klement2000" />. These four properties force $T$ to agree with Boolean
+conjunction on $\set{0, 1}$. Three continuous t-norms are basic:
+
+$$
+\begin{aligned}
+T_G(a, b) &= \min(a, b) && \text{(Gödel, or minimum)}, \\
+T_P(a, b) &= ab && \text{(product)}, \\
+T_L(a, b) &= \max(0, a + b - 1) && \text{(Łukasiewicz)}.
+\end{aligned}
+$$
+
+They are ordered pointwise, $T_L \le T_P \le T_G$, and the minimum is the largest of all t-norms. Every continuous
+t-norm is assembled from copies of these three on sub-intervals of $[0, 1]$, a result known as the Mostert–Shields
+theorem <Cite id="klement2000" />. Fuzzy sets, whose membership degrees these operations combine, go back to Zadeh
+<Cite id="zadeh1965" />.
+
+The standard negation is $N(a) = 1 - a$. The dual t-conorm $S(a, b) = 1 - T(1 - a, 1 - b)$ relaxes disjunction. The
+three duals are $S_G(a, b) = \max(a, b)$, the probabilistic sum $S_P(a, b) = a + b - ab$ and the bounded sum
+$S_L(a, b) = \min(1, a + b)$.
+
+### Implications
+
+Two constructions turn a t-norm into an implication $a \rightarrow b$, where $a$ is the truth value of the antecedent
+and $b$ that of the consequent.
+
+The **S-implication** reads $a \rightarrow b$ as $\neg a \lor b$ and sets $I_S(a, b) = S(1 - a, b)$. The Gödel family
+gives the Kleene–Dienes implication $\max(1 - a, b)$. The product family gives the Reichenbach implication
+$1 - a + ab$. The Łukasiewicz family gives $\min(1, 1 - a + b)$.
+
+The **R-implication**, or residuum, is the largest truth value $z$ whose conjunction with the antecedent stays below
+the consequent: $R_T(a, b) = \sup \set{z \in [0, 1] : T(a, z) \le b}$. It equals $1$ whenever $a \le b$. When
+$a > b$ it equals $b$ for Gödel, $b / a$ for the product (the Goguen implication) and $1 - a + b$ for Łukasiewicz. The
+residuated logics are the subject of Hájek's mathematical fuzzy logic <Cite id="hajek1998" />. The Łukasiewicz S- and
+R-implications coincide.
+
+### Quantifiers as aggregators
+
+A formula $\forall x \, \varphi(x)$ over a finite domain of $n$ objects has $n$ groundings with truth values
+$x_1, \dots, x_n$. Folding the t-norm over them gives $\min_i x_i$ (Gödel), $\prod_i x_i$ (product) or
+$\max(0, \sum_i x_i - (n - 1))$ (Łukasiewicz). Folding the t-conorm relaxes $\exists$.
+
+Neuro-symbolic systems often replace the folds by smooth aggregators that are not t-norms. The generalised mean
+$A_{\text{pM}}(x_1, \dots, x_n) = \paren{\frac{1}{n} \sum_i x_i^p}^{1/p}$ relaxes $\exists$. The generalised mean of the
+errors, $A_{\text{pME}}(x_1, \dots, x_n) = 1 - \paren{\frac{1}{n} \sum_i (1 - x_i)^p}^{1/p}$, relaxes $\forall$. The
+exponent $p \ge 1$ sets how strongly the aggregate follows the extreme values: as $p$ grows, $A_{\text{pM}}$ tends to
+the maximum and $A_{\text{pME}}$ to the minimum <Cite id="badreddine2022ltn" />. The log-product aggregator
+$\sum_i \log x_i$ is the logarithm of the product fold.
+
+### The relaxation as a loss
+
+A network with parameters $\thetavec$ outputs the truth values of the ground atoms. A formula $\varphi$ then has a
+truth value $t_\varphi(\thetavec) \in [0, 1]$, and training minimises $1 - t_\varphi(\thetavec)$ or
+$-\log t_\varphi(\thetavec)$, usually added to a supervised loss. A rule thus acts as a regulariser that needs no
+labels, which makes fuzzy relaxations a tool for <NoteLink to="semi-supervised-learning">semi-supervised
+learning</NoteLink> with prior knowledge <Cite id="giunchiglia2022constraints" />.
+
+<NoteLink to="supervised-learning">Supervised learning</NoteLink> is a special case. Let the formula be the conjunction
+of the $n$ labelled facts, each a literal whose truth value $x_i$ is the probability the network gives to the correct
+label. Under the log-product aggregator, $-\log t = -\sum_i \log x_i$, which is the
+<NoteLink to="cross-entropy-and-perplexity">cross-entropy</NoteLink> of the labels <Cite id="vankrieken2022fuzzy" />.
+
+### Which inputs receive gradient
+
+The <NoteLink to="partial-derivatives">partial derivatives</NoteLink> of the three t-norms explain most of their
+behaviour in training:
+
+$$
+\begin{aligned}
+\frac{\partial T_G}{\partial a} &= \begin{cases} 1 & a < b, \\ 0 & a > b, \end{cases} \\
+\frac{\partial T_P}{\partial a} &= b, \\
+\frac{\partial T_L}{\partial a} &= \begin{cases} 1 & a + b > 1, \\ 0 & a + b < 1. \end{cases}
+\end{aligned}
+$$
+
+The Gödel operators are **single-passing**: at almost every point at most one input has a non-zero derivative. A
+composition of single-passing functions is single-passing, so a formula built only from Gödel operators changes one
+atom per gradient step, however many atoms it contains <Cite id="vankrieken2022fuzzy" />. The Łukasiewicz conjunction
+passes gradient to every input or to none: it is flat on the whole region $a + b < 1$, and its $\forall$ fold is flat
+unless nearly every grounding is already true. The product passes gradient to every input, scaled by the product of the
+others, $\partial \prod_j x_j / \partial x_i = \prod_{j \ne i} x_j$. That factor vanishes when another grounding is
+near false and underflows for large $n$. The log-product aggregator avoids both problems: its derivative is
+$1 / x_i$, largest for the groundings that are furthest from true.
+
+The implications split their gradient between the antecedent and the consequent. For the Reichenbach implication
+$I(a, b) = 1 - a + ab$, the derivatives are $\partial I / \partial b = a$ and $\partial I / \partial a = -(1 - b)$.
+Raising $b$ is **modus ponens**: the antecedent holds, so the consequent should. Lowering $a$ is **modus tollens**: the
+consequent fails, so the antecedent should. In the rule $\forall x \, (\text{raven}(x) \rightarrow \text{black}(x))$
+almost every grounding is a non-raven with $a$ near 0, and the summed gradient pushes mostly on the antecedents. The
+network learns to call things non-ravens faster than it learns to call ravens black, a gradient version of Hempel's
+raven paradox <Cite id="vankrieken2022fuzzy" />.
+
+The figure shows one connective over the unit square. The heatmap is its truth value, the arrows show the direction of
+its gradient and the dots mark where the gradient is zero. Gradient ascent from the draggable start shows how each
+family moves the two inputs.
+
+<FuzzyConnectives />
 
 ## Worked example
 
+Take $a = 0.7$ and $b = 0.4$. The table gives each connective's value and its partial derivatives
+$(\partial / \partial a, \partial / \partial b)$, computed from the formulas above.
+
+| Family      | $a \land b$       | $a \lor b$       | R-implication $a \rightarrow b$ | S-implication $a \rightarrow b$ |
+| ----------- | ----------------- | ---------------- | ------------------------------- | ------------------------------- |
+| Gödel       | 0.4 (0, 1)        | 0.7 (1, 0)       | 0.4 (0, 1)                      | 0.4 (0, 1)                      |
+| product     | 0.28 (0.4, 0.7)   | 0.82 (0.6, 0.3)  | 0.571 (−0.816, 1.429)           | 0.58 (−0.6, 0.7)                |
+| Łukasiewicz | 0.1 (1, 1)        | 1 (0, 0)         | 0.7 (−1, 1)                     | 0.7 (−1, 1)                     |
+
+Each entry follows from one line of arithmetic. The product conjunction is $0.7 \times 0.4 = 0.28$, with derivative
+$b = 0.4$ for $a$ and $a = 0.7$ for $b$. The probabilistic sum is $0.7 + 0.4 - 0.28 = 0.82$, with derivatives
+$1 - b = 0.6$ and $1 - a = 0.3$. The Goguen implication is $b / a = 0.4 / 0.7 = 0.571$, with derivatives
+$-b / a^2 = -0.816$ and $1 / a = 1.429$. The Reichenbach implication is $1 - 0.7 + 0.28 = 0.58$, with derivatives
+$-(1 - b) = -0.6$ and $a = 0.7$. The Łukasiewicz disjunction saturates at $\min(1, 1.1) = 1$ and passes no gradient.
+Every Gödel entry has one zero derivative.
+
+Classical tautologies and contradictions are not preserved. At $a = 0.5$, the contradiction $a \land \neg a$ has truth
+value $0.5$ under Gödel and $0.25$ under the product, and the excluded middle $a \lor \neg a$ has $0.5$ and $0.75$.
+At $a = 0.8$ the four values are $0.2$, $0.16$, $0.8$ and $0.84$. Only Łukasiewicz gives $0$ and $1$ at every $a$.
+
+The quantifiers behave the same way. Let a universally quantified rule have three groundings with truth values
+$(0.9, 0.8, 0.3)$:
+
+1. The Gödel aggregate is $\min = 0.3$, and its gradient $(0, 0, 1)$ reaches only the third grounding.
+2. The product aggregate is $0.9 \times 0.8 \times 0.3 = 0.216$, with gradient
+   $(0.8 \times 0.3, 0.9 \times 0.3, 0.9 \times 0.8) = (0.24, 0.27, 0.72)$.
+3. The log-product aggregate is $\log 0.216 = -1.532$, with gradient $(1 / 0.9, 1 / 0.8, 1 / 0.3) = (1.11, 1.25, 3.33)$.
+4. The Łukasiewicz aggregate is $\max(0, 2.0 - 2) = 0$. The sum of the truth values must exceed $n - 1 = 2$ before
+   any grounding receives gradient.
+5. The generalised mean of the errors with $p = 2$ has <Gloss name="mse">mean squared error</Gloss>
+   $(0.1^2 + 0.2^2 + 0.7^2) / 3 = 0.18$ and value $1 - \sqrt{0.18} = 0.576$. Its derivative for grounding $i$ is
+   $(1 - x_i) / (n \sqrt{0.18})$, which gives $(0.079, 0.157, 0.550)$.
+
+The worst grounding receives the largest share of the gradient under every aggregator that passes gradient at all. The
+aggregators differ in how much the other groundings receive and in whether any gradient flows.
+
 ## Assumptions
 
+Fuzzy semantics is **truth-functional**: the truth value of a compound formula depends only on the truth values of its
+parts. Probability is not truth-functional, because $P(A \land B)$ depends on how $A$ and $B$ are related. The product
+t-norm equals the probability of a conjunction only when the conjuncts are independent. It gives $a \land a$ the value
+$a^2$ rather than $a$, so a fuzzy truth value is not the probability that the formula holds. The
+<NoteLink to="semantic-loss">semantic loss</NoteLink> computes that probability instead.
+
+The truth value depends on how a formula is written. The formulas $a$ and $a \land a$ are logically equivalent and
+receive $a$ and $a^2$ under the product t-norm. Rewriting the knowledge in an equivalent form changes the loss and its
+gradient <Cite id="giunchiglia2022constraints" />.
+
+Quantifiers range over a finite set of groundings, usually the objects of a minibatch. A relaxed $\forall$ constrains
+the sampled objects and says nothing directly about the rest.
+
 ## Pitfalls
+
+- Gradient that never arrives. The Łukasiewicz conjunction is flat wherever $a + b < 1$, and its $\forall$ fold is
+  flat until almost every grounding is true. A model initialised far from satisfying the rule receives no signal from
+  it.
+- The product fold over many groundings underflows to zero in floating point, and so does its gradient. The
+  log-product or the generalised mean of the errors avoids it.
+- Gödel operators update one atom per step. Training through them is slow and depends on which atom happens to be the
+  minimum.
+- Exploding gradients near the boundary. The Goguen implication has derivative $-b / a^2$, and the generalised mean has
+  infinite derivative at $0$. <Gloss name="ltn">Logic Tensor Networks</Gloss> shift truth values into
+  $[\epsilon, 1 - \epsilon]$ before applying such operators for this reason <Cite id="badreddine2022ltn" />.
+- Rules satisfied the cheap way. A relaxed implication is maximised as readily by making the antecedent false as by
+  making the consequent true. Without labelled data to anchor the predicates, the network can satisfy every rule by
+  predicting that nothing is a raven.
+- A truth value of $0.8$ for a formula does not mean the formula holds with probability $0.8$. Reporting relaxed truth
+  values as confidences misstates the model's uncertainty.

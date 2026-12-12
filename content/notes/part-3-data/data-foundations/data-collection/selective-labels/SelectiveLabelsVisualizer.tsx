@@ -1,24 +1,20 @@
-import { useMemo } from 'react'
-import { choice, Curve, Figure, Plot, Points, Readout, slider, useAxis, useFigureState } from 'aifn-render'
+import { useCallback, useMemo } from 'react'
+import { cartesian, lines, points } from 'omai-render/charts'
+import type { Figure } from 'omai-render/figure'
+import { FigureFrame, NumberField, ResponsiveChart, Select, useParams, useTokens } from 'omai-render/react'
+
+type ViewMode = 'approval_censoring' | 'reject_inference'
+
+const VIEW_MODE_OPTIONS: { value: ViewMode; label: string }[] = [
+  { value: 'approval_censoring', label: 'Selective Labels: Observed Approved vs Unobserved Rejects' },
+  { value: 'reject_inference', label: 'Exploration Slice: Randomized Passes Reveal Counterfactual Truth' },
+]
 
 export function SelectiveLabelsVisualizer() {
-  const state = useFigureState({
-    viewMode: choice<'approval_censoring' | 'reject_inference'>(
-      [
-        { value: 'approval_censoring', label: 'Selective Labels: Observed Approved vs Unobserved Rejects' },
-        { value: 'reject_inference', label: 'Exploration Slice: Randomized Passes Reveal Counterfactual Truth' },
-      ],
-      'approval_censoring',
-      { label: 'selective labels view' },
-    ),
-    approvalCutoff: slider(520, 720, 620, {
-      step: 10,
-      label: 'underwriting score approval threshold tau (applicants below tau rejected)',
-    }),
-    explorationRate: slider(0.0, 0.15, 0.05, {
-      step: 0.01,
-      label: 'randomized exploration pass rate on rejected pool (epsilon)',
-    }),
+  const { values, set } = useParams({
+    viewMode: 'approval_censoring' as ViewMode,
+    approvalCutoff: 620,
+    explorationRate: 0.05,
   })
 
   const results = useMemo(() => {
@@ -26,8 +22,8 @@ export function SelectiveLabelsVisualizer() {
     const trueDefaultProb: number[] = []
     const observedDefaultProb: number[] = []
 
-    const tau = state.approvalCutoff
-    const eps = state.explorationRate
+    const tau = values.approvalCutoff
+    const eps = values.explorationRate
 
     let totalApplicants = 0
     let totalApproved = 0
@@ -56,7 +52,7 @@ export function SelectiveLabelsVisualizer() {
         totalRejected += weight
         rejectedDefaults += weight * pDef
 
-        if (state.viewMode === 'reject_inference' && eps > 0) {
+        if (values.viewMode === 'reject_inference' && eps > 0) {
           // Explored slice reveals default probability with slight noise
           observedDefaultProb.push(pDef * 100.0)
           explorationCount += weight * eps
@@ -85,74 +81,113 @@ export function SelectiveLabelsVisualizer() {
       rejectedDefaultRate,
       explorationCount: Math.round(explorationCount * 100),
     }
-  }, [state.approvalCutoff, state.explorationRate, state.viewMode])
+  }, [values.approvalCutoff, values.explorationRate, values.viewMode])
 
-  const axisX = useAxis({
-    label: 'Credit Score / Underwriting Feature X (Cutoff tau)',
-    range: [440, 810],
-  })
-
-  const axisY = useAxis({
-    label: 'Default Rate (%)',
-    range: [0, 90],
-  })
+  const t = useTokens()
+  const build = useCallback(
+    (fig: Figure) =>
+      cartesian(
+        [
+          lines([
+            {
+              name: 'Latent Population Truth P(Default | X)',
+              x: results.scores,
+              y: results.trueDefaultProb,
+              colour: t.tab0,
+              width: 2.5,
+            },
+          ]),
+          lines([
+            {
+              name: 'Approval Threshold Cutoff (tau)',
+              x: results.cutoffX,
+              y: results.cutoffY,
+              colour: t.tab2,
+              width: 2,
+              dash: 'dashed',
+            },
+          ]),
+          ...(values.viewMode === 'approval_censoring'
+            ? [
+                points([
+                  {
+                    name: 'Observed Training Labels',
+                    x: results.scores.filter((s) => s >= values.approvalCutoff),
+                    y: results.observedDefaultProb.filter((_, idx) => results.scores[idx] >= values.approvalCutoff),
+                    colour: t.tab0,
+                    size: 7,
+                  },
+                ]),
+              ]
+            : [
+                points([
+                  {
+                    name: 'Exploration-Assisted Labels',
+                    x: results.scores,
+                    y: results.observedDefaultProb,
+                    colour: t.tab1,
+                    size: 6,
+                  },
+                ]),
+              ]),
+        ],
+        {
+          figure: fig,
+          title: 'Ground Truth Default Curve vs Observed Label Support',
+          x: { label: 'Credit Score / Underwriting Feature X (Cutoff tau)', limits: [440, 810] },
+          y: { label: 'Default Rate (%)', limits: [0, 90] },
+        },
+      ),
+    [results, values, t],
+  )
 
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
       title="The Selective Labels Dilemma: Missing Outcomes on Rejected Applications"
-      state={state}
-      hoverReadout={false}
       caption="Under selective labels, outcome Y (loan default) is observed only for applicants who passed the approval threshold tau. Training exclusively on approved cases blinds the model to the unobserved counterfactual default rate of rejected applicants, leading to severe evaluation and policy skew."
-      readouts={
+      controls={
         <>
-          <Readout label="Portfolio Approval Rate" value={`${results.approvalRatePct.toFixed(1)}%`} />
-          <Readout label="Observed Approved Defaults" value={`${results.approvedDefaultRate.toFixed(1)}%`} />
-          <Readout label="Latent Rejected Defaults" value={`${results.rejectedDefaultRate.toFixed(1)}% (Unobserved)`} />
-          <Readout
-            label="Exploration Benefit"
-            value={
-              state.viewMode === 'reject_inference'
-                ? `Epsilon pass identifies unobservables`
-                : 'Zero label visibility below tau'
-            }
+          <Select
+            label="selective labels view"
+            value={values.viewMode}
+            options={VIEW_MODE_OPTIONS}
+            onChange={(v) => set({ viewMode: v })}
+          />
+          <NumberField
+            label="underwriting score approval threshold tau (applicants below tau rejected)"
+            value={values.approvalCutoff}
+            onChange={(v) => set({ approvalCutoff: v })}
+            min={520}
+            max={720}
+            step={10}
+            integer
+          />
+          <NumberField
+            label="randomized exploration pass rate on rejected pool (epsilon)"
+            value={values.explorationRate}
+            onChange={(v) => set({ explorationRate: v })}
+            min={0.0}
+            max={0.15}
+            step={0.01}
           />
         </>
       }
+      readouts={[
+        { label: 'Portfolio Approval Rate', value: `${results.approvalRatePct.toFixed(1)}%` },
+        { label: 'Observed Approved Defaults', value: `${results.approvedDefaultRate.toFixed(1)}%` },
+        { label: 'Latent Rejected Defaults', value: `${results.rejectedDefaultRate.toFixed(1)}% (Unobserved)` },
+        {
+          label: 'Exploration Benefit',
+          value:
+            values.viewMode === 'reject_inference'
+              ? `Epsilon pass identifies unobservables`
+              : 'Zero label visibility below tau',
+        },
+      ]}
     >
-      <Plot x={axisX} y={axisY} title="Ground Truth Default Curve vs Observed Label Support">
-        <Curve
-          name="Latent Population Truth P(Default | X)"
-          x={results.scores}
-          y={results.trueDefaultProb}
-          slot={0}
-          width={2.5}
-        />
-        <Curve
-          name="Approval Threshold Cutoff (tau)"
-          x={results.cutoffX}
-          y={results.cutoffY}
-          slot={2}
-          dashed
-          width={2}
-        />
-        {state.viewMode === 'approval_censoring' ? (
-          <Points
-            name="Observed Training Labels"
-            x={results.scores.filter((s) => s >= state.approvalCutoff)}
-            y={results.observedDefaultProb.filter((_, idx) => results.scores[idx] >= state.approvalCutoff)}
-            slot={0}
-            size={7}
-          />
-        ) : (
-          <Points
-            name="Exploration-Assisted Labels"
-            x={results.scores}
-            y={results.observedDefaultProb}
-            slot={1}
-            size={6}
-          />
-        )}
-      </Plot>
-    </Figure>
+      <ResponsiveChart aspect={2} narrowAspect={1.4} build={build} />
+    </FigureFrame>
   )
 }

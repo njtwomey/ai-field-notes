@@ -1,22 +1,32 @@
 ---
 title: Masked image modelling
 kind: concept
-summary: Masked image modelling splits an image into patches, hides a random subset, and trains a vision transformer to predict the hidden content. The masked autoencoder (MAE) hides 75% of patches and encodes only the visible ones, which cuts encoder compute by 4 to 16 times.
+summary: Masked image modelling splits an image into patches, hides a subset, and trains a network to predict the hidden content. The masked autoencoder (MAE) hides 75% of patches and encodes only the visible quarter, which cut its pretraining time by a factor of 3 or more.
 tags: [deep-learning, representation-learning, self-supervised-learning, computer-vision, transformer, worked-example]
 aliases: [MIM, masked autoencoder, masked autoencoders, BEiT, SimMIM, masked patch prediction]
 requires: [transformer, autoencoder]
 partOf: [self-supervised-learning]
-related: [data-augmentation]
-references: [he2022, bao2022, xie2022, dosovitskiy2021, devlin2019]
+related:
+  [
+    vision-transformer,
+    masked-language-modelling,
+    joint-embedding-predictive-architectures,
+    self-distillation-and-dino,
+    data-augmentation-for-self-supervision,
+    embedding-evaluation,
+  ]
+references: [he2022, bao2022, xie2022, baevski2022, zhou2022, dosovitskiy2021, devlin2019]
 status: draft
-updated: 2026-09-27
+updated: 2026-12-05
 ---
 
+import { PatchMasking } from './PatchMasking'
+
 <Definition>
-Masked image modelling divides an image into $N$ non-overlapping patches, selects a random subset $\Mcal$ of them with
-mask ratio $r = \abs{\Mcal} / N$, and trains a network to predict the content of the masked patches from the visible
-ones. The prediction target can be the raw pixels (MAE, SimMIM), discrete tokens from a pretrained image tokeniser
-(BEiT), or features. The trained encoder is kept as a representation for other tasks
+Masked image modelling divides an image into $N$ non-overlapping patches, selects a subset $\Mcal$ of them with mask
+ratio $r = \abs{\Mcal} / N$, and trains a network to predict the content of the masked patches from the visible ones.
+The prediction target can be the raw pixels (MAE, SimMIM), discrete tokens from a pretrained image tokeniser (BEiT), or
+the features of a teacher network (data2vec). The trained encoder is kept as a representation for other tasks
 <Cite id="he2022" /> <Cite id="bao2022" />.
 </Definition>
 
@@ -32,7 +42,18 @@ Masking most of the image removes that shortcut. With 75% of patches hidden, the
 visible pixels. Filling them in requires knowing what objects are and how they continue: that a visible half-wheel
 implies a car, or that a leg implies a body above it <Cite id="he2022" />.
 
-## The masked autoencoder
+<PatchMasking />
+
+The figure measures the shortcut with a fill that knows nothing about shapes. Harmonic interpolation sets each hidden
+pixel to the average of its neighbours, starting from the visible pixels. On the default image with 4-pixel patches and
+random masking, the fill's error is 0.43 of the error of a constant fill at $r = 0.25$ and 0.88 at $r = 0.9$. The
+masking strategy matters as much as the ratio. At $r = 0.75$ a hidden pixel lies on average 3.2 pixels from the
+nearest visible one under random masking, 8.1 pixels under block masking and 2.0 pixels under grid masking. The larger
+that distance, the less interpolation recovers.
+
+## Details
+
+### The masked autoencoder
 
 The MAE has four parts <Cite id="he2022" />.
 
@@ -47,14 +68,14 @@ The MAE has four parts <Cite id="he2022" />.
 4. **Pixel loss on masked patches.** A linear layer predicts the pixel values of each patch. The loss is the
    <Gloss name="mse">mean squared error</Gloss>, computed on masked patches only. The target pixels of each patch are
    normalised by that patch's mean and <NoteLink to="variance-and-covariance">standard deviation</NoteLink>, which
-   improved the representation.
+   raised ViT-L's fine-tuned <Gloss name="imagenet" /> accuracy from 84.9% to 85.4%.
 
 After pretraining, the decoder is discarded. The encoder is applied to whole, unmasked images for downstream tasks.
 
 The loss is restricted to masked patches because predicting a visible patch is an identity task. Including visible
 patches in the loss lowered downstream accuracy <Cite id="he2022" />.
 
-## Why the asymmetric design saves compute
+### Why the asymmetric design saves compute
 
 Let the encoder have $L$ transformer blocks of width $d$. A block on $n$ tokens costs about $a n d^2$ for the linear
 layers and $b n^2 d$ for the attention scores and weighted sums, for constants $a$ and $b$. With mask ratio $r$ the
@@ -65,35 +86,90 @@ $$
 $$
 
 This lies between $(1 - r)^2$ and $1 - r$. It equals $1 - r$ when the linear layers dominate ($N \ll d$) and
-approaches $(1 - r)^2$ when attention dominates ($N \gg d$). With $r = 0.75$ the encoder is between 4 and 16 times
-cheaper per image. The decoder processes all $N$ tokens but is narrow and shallow: the default has 8 blocks of width
-512, under a tenth of the encoder's computation per token <Cite id="he2022" />. He et al. report training 3 times or
-more faster than an encoder that processes mask tokens.
+approaches $(1 - r)^2$ when attention dominates ($N \gg d$). With $r = 0.75$ the encoder needs between 4 and 16 times
+fewer operations per image. Standard ViT sizes have $N = 196$ and $d \ge 768$, so the saving is close to 4.
 
-### Worked example
+The decoder processes all $N$ tokens but is narrow and shallow. The default has 8 blocks of width 512 and costs under
+10% of the encoder's computation per token <Cite id="he2022" />. Measured on the same hardware for 800 epochs, ViT-L
+with mask tokens in the encoder took 42.4 hours. Without them it took 15.4 hours, 2.8 times faster, and 11.6 hours with
+a one-block decoder, 3.7 times faster. He et al. summarise the saving as a reduction of pretraining time by 3 times or
+more <Cite id="he2022" />.
 
-A $224 \times 224$ image with $16 \times 16$ patches has $N = (224 / 16)^2 = 14^2 = 196$ patches. At $r = 0.75$ the
-encoder sees $49$. Each attention score matrix shrinks from $196^2 = 38{,}416$ to $49^2 = 2{,}401$ entries, a factor of
-16. The linear layers process 49 rows instead of 196, a factor of 4. For ViT-Large, with width $d = 1024$ much larger
-than $N = 196$, the linear layers dominate and the saving is close to 4.
+### What to mask
 
-## Variants
+The mask ratio trades difficulty against information. A ratio of 75% works well for both fine-tuning and linear
+probing. Fine-tuning accuracy stays high from about 40% to 80%, and linear-probe accuracy is more sensitive to the ratio
+<Cite id="he2022" />.
 
-- **BEiT** first trains a discrete image tokeniser, then masks about 40% of patches, replaces them with a mask
-  embedding inside the encoder, and predicts the tokeniser's code for each masked patch with a softmax, exactly as
-  BERT predicts words <Cite id="bao2022" />.
-- **SimMIM** feeds mask tokens through the encoder, predicts raw pixels with a single linear layer, and uses an $\ell_1$
-  loss on masked patches <Cite id="xie2022" />. It works with hierarchical vision transformers, whose windowed
-  attention cannot drop patches as easily as a plain ViT.
+The sampling strategy changes the task at a fixed ratio. With ViT-L, random masking at 75% reached 84.9% ImageNet
+accuracy after fine-tuning and 73.5% under a linear probe. Block-wise masking came close at 50%, with 83.9% and 72.3%,
+and fell to 82.8% and 63.9% at 75%. Grid-wise masking at 75% reached 84.0% and 66.0% <Cite id="he2022" />.
 
-## Evaluation
+Block-wise masking at 75% is harder than random masking: its training loss is higher and its reconstructions are
+blurrier. Grid-wise masking, which keeps one patch in every $2 \times 2$ cell, is easier: its training loss is lower
+and its reconstructions are sharper, but the representation is worse <Cite id="he2022" />. A task that is too easy
+leaves a local shortcut, and a task that is too hard leaves nothing to infer from.
+
+SimMIM measures the same trade-off by AvgDist, the mean Euclidean distance from a masked pixel to the nearest visible
+one. Its conclusion is that the prediction distance should be moderate, neither too large nor too small. Its default is
+random masking of $32 \times 32$ blocks at a ratio of 0.6 <Cite id="xie2022" />. The figure's distance readout is
+AvgDist.
+
+### What to predict
+
+- **Pixels.** MAE regresses normalised pixels with a squared error. SimMIM keeps mask tokens in the encoder, predicts
+  raw pixels with one linear layer and uses an $\ell_1$ loss on masked pixels. It works with hierarchical vision
+  transformers, whose windowed attention cannot drop patches as a plain ViT can. SimMIM reaches 83.8% ImageNet accuracy
+  with ViT-B <Cite id="xie2022" />.
+- **Discrete tokens.** BEiT first tokenises each patch with the discrete <Gloss name="vae">variational
+  autoencoder</Gloss> of DALL-E, a vocabulary of 8,192 visual tokens. It masks about 40% of the patches, at most 75 of
+  196, in blocks of at least 16 patches with aspect ratios between 0.3 and $1/0.3$. Mask embeddings replace the masked
+  patches inside the encoder, and a softmax predicts each masked patch's token, as <Gloss name="bert" /> predicts words
+  <Cite id="devlin2019" />. BEiT-B reaches 83.2% <Cite id="bao2022" />.
+- **Teacher features.** data2vec predicts, at masked positions, the average of the top 6 blocks' outputs of a
+  moving-average teacher that sees the whole image. The targets are layer-normalised, the loss is a smooth $\ell_1$
+  loss, and 60% of patches are masked in blocks. ViT-B reaches 84.2% and ViT-L 86.6% <Cite id="baevski2022" />. iBOT
+  combines masked prediction with the self-distillation of
+  <NoteLink to="self-distillation-and-dino">DINO</NoteLink> <Cite id="zhou2022" />.
+- **Representations of whole regions.** <NoteLink to="joint-embedding-predictive-architectures">Joint-embedding
+  predictive architectures</NoteLink> predict the representation of a masked region from a context region, so detail
+  that cannot be predicted need not be modelled.
+
+### Augmentation
+
+Masked image modelling needs little augmentation, since the mask makes the task. MAE with ViT-L reaches 84.0%
+fine-tuned and 65.7% linear without any augmentation, 84.9% and 73.5% with random-size crops, and 84.3% and 71.9% when
+colour jitter is added to the crops <Cite id="he2022" />. Contrastive methods depend on colour distortion, and their
+accuracy falls without it (<NoteLink to="data-augmentation-for-self-supervision">data augmentation for
+self-supervision</NoteLink>).
+
+### Evaluation
 
 MAE representations are strong after fine-tuning and weaker under a frozen linear probe. A ViT-Huge encoder pretrained
-with MAE and fine-tuned on ImageNet-1K reached 87.8% top-1 accuracy, the best among methods using only ImageNet-1K data
-at the time <Cite id="he2022" />. Under linear probing, MAE features trail those of
-<NoteLink to="contrastive-learning">contrastive</NoteLink> methods. He et al. found that fine-tuning only the last one
-or two blocks closes most of the gap, which suggests MAE features are rich but not linearly separable. See
-<NoteLink to="embedding-evaluation">embedding evaluation</NoteLink> for the two protocols.
+with MAE and fine-tuned on ImageNet-1K reached 87.8% top-1 accuracy at $448 \times 448$ resolution, the best among
+methods using only ImageNet-1K data at the time <Cite id="he2022" />. Under linear probing, MAE features trail those of
+<NoteLink to="contrastive-learning">contrastive</NoteLink> and self-distillation methods. Fine-tuning only the last
+transformer block raises ViT-L's accuracy from 73.5% to 81.0% <Cite id="he2022" />. The features hold the information,
+in a form that a linear classifier cannot read. See <NoteLink to="embedding-evaluation">embedding evaluation</NoteLink>
+for the protocols.
+
+## Worked example
+
+A $224 \times 224$ image with $16 \times 16$ patches feeds ViT-L ($d = 1024$) at mask ratio $r = 0.75$.
+
+1. **Count the patches.** $N = (224 / 16)^2 = 14^2 = 196$. The encoder sees $(1 - r) N = 49$ of them.
+2. **Attention shrinks by 16.** Each attention score matrix has $196^2 = 38{,}416$ entries on the full image and
+   $49^2 = 2{,}401$ on the visible patches.
+3. **Linear layers shrink by 4.** They process 49 rows instead of 196.
+4. **Weigh the two.** Per block and per token, the query, key, value and output projections cost $4 d^2$
+   multiply-adds and the two-layer feed-forward network with hidden width $4d$ costs $8 d^2$, so $a = 12$. The scores
+   and the weighted sum cost $2 n d$, so $b = 2$. Dividing both terms by $N d$, the full image costs
+   $12 d + 2 N = 12{,}288 + 392 = 12{,}680$ units, and attention is 3.1% of the total.
+5. **Apply the mask.** The visible patches cost $12{,}288 \times 0.25 + 392 \times 0.0625$ units, which is
+   $3{,}072 + 24.5 = 3{,}096.5$. The ratio to the full image is $3{,}096.5 / 12{,}680 = 0.244$, so the encoder does 4.1
+   times fewer operations per image.
+6. **Compare with the measured time.** The measured speed-up of 2.8 to 3.7 times is below 4.1 because the decoder and
+   the data pipeline still run on every image.
 
 ## Assumptions
 
@@ -101,14 +177,17 @@ or two blocks closes most of the gap, which suggests MAE features are rich but n
   given an understanding of the scene.
 - The encoder must handle a variable set of tokens. This is natural for a plain transformer and awkward for a
   convolutional network, whose sliding kernels assume a full grid.
+- The downstream task can afford fine-tuning, or tolerates the weaker linear separability of frozen features.
 
 ## Pitfalls
 
-- **Train–test mismatch in token count.** The encoder sees 25% of patches during pretraining and 100% afterwards. The
-  change in sequence length changes attention statistics; fine-tuning adapts to it.
-- **Mask ratio is task-specific.** The 75% optimum is for natural images with $16 \times 16$ patches. Denser signals or
-  smaller patches favour different ratios.
+- **Train–test mismatch in token count.** The encoder sees 25% of patches during
+  pretraining and 100% afterwards. The change in sequence length changes attention statistics; fine-tuning adapts to it.
+- **Mask ratio and strategy are data-specific.** The 75% random optimum is for natural images with $16 \times 16$
+  patches. Smaller patches or smoother images leave hidden pixels closer to visible ones and favour higher ratios or
+  block masking.
 - **Reconstructions look blurry.** The mean squared error rewards the average of plausible completions. Blurry outputs
   are expected and do not mean the representation is poor.
+- **Colour jitter is not free.** The contrastive augmentation recipe lowers MAE's accuracy.
 - **Linear-probe comparisons mislead.** Ranking MAE against contrastive methods by linear probing alone understates
   MAE, and ranking by fine-tuning alone overstates it for frozen-feature use.

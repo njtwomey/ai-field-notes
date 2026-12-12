@@ -1,5 +1,7 @@
-import { Diagram, Figure, link, setting, useFigureState, variable } from 'aifn-render'
-import type { DiagramSpec } from 'aifn-render'
+import { FigureFrame, Toggle, useParams } from 'omai-render/react'
+import { link, variable } from '@/components/diagram/components'
+import { Diagram } from '@/components/diagram/Diagram'
+import type { DiagramSpec } from '@/components/diagram/types'
 import { POSITIONS, at, chainEnds, labelNodes, potentialChain } from '../_shared/chain-graph'
 
 function directedChain(): DiagramSpec {
@@ -16,21 +18,22 @@ const POTENTIALS = potentialChain()
 
 /** The HMM as a directed graph, and the same chain in potential form with the observations absorbed. */
 export function HmmGraph() {
-  const state = useFigureState({
-    potentials: setting(false, 'potential form'),
-  })
-  const g = state.potentials ? POTENTIALS : DIRECTED
+  const { values, set } = useParams({ potentials: false as boolean })
+  const g = values.potentials ? POTENTIALS : DIRECTED
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
+      exportFormats={[]}
       title="The HMM as a graph"
-      state={state}
+      controls={<Toggle label="potential form" value={values.potentials} onChange={(v) => set({ potentials: v })} />}
       caption={
-        state.potentials
+        values.potentials
           ? 'Potential form: each square is a factor. The node potential below each state absorbs its emission, and the edge potential between two states is the transition matrix.'
           : 'Each hidden state depends on the one before it and emits one observation. Shaded nodes are observed.'
       }
     >
       <Diagram spec={{ ...g, unit: 48 }} ariaLabel="Hidden Markov model chain" />
-    </Figure>
+    </FigureFrame>
   )
 }

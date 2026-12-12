@@ -1,5 +1,7 @@
-import { Diagram, Figure, op } from 'aifn-render'
-import type { DiagramSpec } from 'aifn-render'
+import { FigureFrame } from 'omai-render/react'
+import { Diagram } from '@/components/diagram/Diagram'
+import { op } from '@/components/diagram/components'
+import type { DiagramSpec } from '@/components/diagram/types'
 
 const cols: [string, number, string][] = [
   ['1', 0, '1'],
@@ -58,7 +60,10 @@ const spec: DiagramSpec = {
 /** Additive attention: at each decoder step, a fresh weighted average of all encoder annotations. */
 export function AttentionDiagram() {
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
+      exportFormats={[]}
       title="One decoder step with additive attention"
       caption="The alignment model scores every encoder annotation against the previous decoder state, and a softmax over source positions turns the scores into weights. The context is the weighted sum of the annotations. The decoder state reads the context, its previous state and the previous output token; the weights are recomputed at every step."
     >
@@ -66,6 +71,6 @@ export function AttentionDiagram() {
         spec={spec}
         ariaLabel="Bahdanau attention: encoder annotations h_j weighted by alpha_ij and summed into context c_i, which feeds decoder state s_i; weights come from an alignment model reading s_(i-1) and h_j"
       />
-    </Figure>
+    </FigureFrame>
   )
 }

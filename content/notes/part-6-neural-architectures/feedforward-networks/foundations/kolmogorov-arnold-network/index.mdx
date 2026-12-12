@@ -2,25 +2,146 @@
 title: 'Kolmogorov-Arnold network'
 kind: concept
 summary: 'A Kolmogorov-Arnold network puts a learnable one-variable spline on every edge and only sums at nodes, following the Kolmogorov-Arnold representation theorem. Its edge functions can be read and simplified to symbols; training is slower than a same-size MLP.'
-tags: [neural-networks, deep-learning, approximation-theory]
+tags: [neural-networks, deep-learning, approximation-theory, splines, interpretability, worked-example]
 aliases: ['KAN', 'Kolmogorov-Arnold networks', 'Kolmogorov-Arnold representation theorem', 'grid extension']
 requires: [universal-approximation-theorem, b-splines]
-related: [splines-in-machine-learning, multilayer-perceptron, symbolic-regression]
-references: []
-status: stub
-updated: 2026-10-17
+related: [splines-in-machine-learning, multilayer-perceptron, symbolic-regression, generalised-additive-model]
+references: [liu2024kan, liu2024kan2, braun2009kolmogorov, yu2024kan]
+status: draft
+updated: 2026-12-11
 ---
 
+import { KanEdges } from './KanEdges'
+
 <Definition>
-To be written.
+A **Kolmogorov-Arnold network** (KAN) of shape $[n_0, n_1, \dots, n_L]$ maps $\xvec \in \reals^{n_0}$ to
+$\reals^{n_L}$ through layers of nodes $x_{l,i}$, $i = 1, \dots, n_l$, with $x_{0,i} = x_i$. Every edge from node $i$
+of layer $l$ to node $j$ of layer $l + 1$ carries its own learnable function of one variable $\phi_{l,j,i} : \reals
+\to \reals$, and every node sums what its incoming edges deliver:
+
+$$
+x_{l+1,j} = \sum_{i=1}^{n_l} \phi_{l,j,i}(x_{l,i}), \qquad j = 1, \dots, n_{l+1}.
+$$
+
+Each edge function is a weighted base function plus a spline,
+$\phi(x) = w_b\,\mathrm{silu}(x) + w_s\sum_{m=1}^{G+k} c_m B_m(x)$, where $B_1, \dots, B_{G+k}$ are the
+<NoteLink to="b-splines">B-splines</NoteLink> of degree $k$ (usually 3) on a grid of $G$ intervals over the range of
+the edge's input, $\mathrm{silu}(x) = x/(1 + e^{-x})$, and $w_b$, $w_s$ and the coefficients $c_m$ are trained
+<Cite id="liu2024kan" />.
 </Definition>
 
 ## Intuition
 
+A <NoteLink to="multilayer-perceptron">multilayer perceptron</NoteLink> puts a learnable number on every edge and a
+fixed nonlinearity on every node. A KAN swaps the two: every edge carries a learnable curve and every node only adds.
+Each curve has one input and one output, so it can be plotted, read and, when it looks like a known function, replaced
+by that function. A KAN that fits a physical law well can therefore be turned into a formula, which is the use its
+authors designed it for <Cite id="liu2024kan" /> <Cite id="liu2024kan2" />.
+
+The design comes from a theorem about sums of one-variable functions. The **Kolmogorov-Arnold representation theorem**
+states that every continuous $f : [0, 1]^n \to \reals$ can be written as
+
+$$
+f(\xvec) = \sum_{q=0}^{2n} \Phi_q\paren{\sum_{p=1}^{n} \phi_{q,p}(x_p)}
+$$
+
+with continuous functions $\phi_{q,p} : [0, 1] \to \reals$ and $\Phi_q : \reals \to \reals$ of one variable
+<Cite id="braun2009kolmogorov" />. The only operation on several variables that a continuous function needs is addition.
+In the notation of the definition the formula is a KAN of shape $[n, 2n + 1, 1]$. The theorem's inner functions are in
+general not smooth and can be highly irregular, too rough for a spline to fit, so the theorem by itself does not make a
+practical model. KANs keep its structure and give up its width: they stack more layers of smooth edge functions, as a
+perceptron stacks layers of affine maps <Cite id="liu2024kan" />.
+
+A KAN with one layer, shape $[n, 1]$, computes $\sum_i \phi_i(x_i)$, which is a
+<NoteLink to="generalised-additive-model">generalised additive model</NoteLink> with spline terms. A deeper KAN feeds
+sums of such terms into further one-variable functions, so it can represent interactions that an additive model
+cannot.
+
 ## Details
+
+**Parameters.** An edge has $G + k$ spline coefficients and the two scales $w_b$ and $w_s$, so $G + k + 2$ parameters.
+A KAN of depth $L$ and width $N$ has about $N^2 L (G + k)$ parameters, against $N^2 L$ for a perceptron of the same
+shape <Cite id="liu2024kan" />. The argument for KANs is that they need a much smaller $N$ for the same accuracy when
+the target is a composition of smooth low-dimensional functions.
+
+**Cost.** Evaluating one edge means locating the input on the grid and summing the $k + 1$ B-splines that are non-zero
+there, against one multiply-add for a perceptron weight. The authors report that their implementation trains about ten
+times slower than a perceptron with the same number of parameters <Cite id="liu2024kan" />.
+
+**Approximation.** Suppose $f$ has a KAN representation whose edge functions have $k + 1$ continuous derivatives. Then
+replacing every edge function by its best spline of degree $k$ on $G$ intervals approximates $f$ with error at most
+$C G^{-k-1+m}$ in the norm that also measures the first $m \le k$ derivatives, with $C$ independent of $G$
+<Cite id="liu2024kan" />. The rate depends on the grid, not on the input dimension. The assumption carries the weight:
+the bound says nothing about functions without a smooth representation of that shape.
+
+**Grids.** Each edge's spline lives on a grid over the range of its input. Hidden values move during training and
+leave their grids, so implementations periodically move each grid to cover the current inputs, often with knots at
+quantiles. **Grid extension** trains on a coarse grid, then fits a spline on a finer grid to each coarse edge by least
+squares and continues training from there. The model grows without being retrained from scratch
+<Cite id="liu2024kan" />.
+
+**Simplification.** Three steps turn a trained KAN into a formula <Cite id="liu2024kan" />.
+
+1. **Sparsify.** Train with an $L^1$ penalty on each edge's mean magnitude $\expect_{\xvec}\abs{\phi(x)}$ over the
+   data, so that most edges shrink towards zero.
+2. **Prune.** Remove edges and nodes whose magnitude falls below a threshold.
+3. **Snap.** For each remaining edge, fit $a\,g(bx + c) + d$ for every $g$ in a library (such as $\sin$, $x^2$, $\exp$,
+   $\log$) and fix the edge to the best fit when its <NoteLink to="r-squared-and-explained-variance">coefficient of
+   determination</NoteLink> $R^2$ is close to 1. Retrain the affine constants.
 
 ## Worked example
 
+**An exact representation.** The function $f(x_1, x_2) = \exp(\sin(\pi x_1) + x_2^2)$ on $[-1, 1]^2$ is a KAN of shape
+$[2, 1, 1]$ with three edges:
+
+$$
+\phi_{0,1,1}(x_1) = \sin(\pi x_1), \qquad \phi_{0,1,2}(x_2) = x_2^2, \qquad \phi_{1,1,1}(h) = \exp(h).
+$$
+
+At $\xvec = (0.5, 0.5)$ the hidden node receives $\sin(\pi/2) + 0.25 = 1.25$ and the output edge returns
+$e^{1.25} = 3.490$. Three edge functions describe the whole function, and each is a named function of one variable.
+
+**A product from sums.** Nodes only add, yet a KAN multiplies. The identity
+$x y = \tfrac14\paren{(x + y)^2 - (x - y)^2}$ is a KAN of shape $[2, 2, 1]$. Hidden node 1 receives $x$ and $y$ through
+two identity edges, so it holds $x + y$. Hidden node 2 receives $x$ and $-y$, so it holds $x - y$. The output edges are
+$h \mapsto h^2/4$ and $h \mapsto -h^2/4$. For $x = 0.6$ and $y = 0.5$ the hidden values are $1.1$ and $0.1$, and the
+output is $1.21/4 - 0.01/4 = 0.30$, which is $0.6 \times 0.5$.
+
+**Counting parameters.** A KAN of shape $[2, 5, 1]$ has $2 \cdot 5 + 5 \cdot 1 = 15$ edges. With $G = 5$ and cubic
+splines ($k = 3$) each edge has $5 + 3 + 2 = 10$ parameters, so the network has 150. A perceptron of the same shape,
+$[2, 5, 1]$, has $2 \cdot 5 + 5 + 5 + 1 = 21$. The perceptron with two hidden layers of 10 units has
+$30 + 110 + 11 = 151$, as many as the KAN.
+
+**Fitting.** The figure fits a $[2, h, 1]$ KAN to 200 points of $f$ drawn uniformly from $[-1, 1]^2$ with 100 iterations
+of <Gloss name="l-bfgs" />, and fits the 151-parameter perceptron with tanh units the same way. With $h = 5$, $G = 5$
+and seed 0, the KAN reaches a root-mean-square error of 0.010 on the training points and 0.023 on 500 fresh points; the
+perceptron reaches 0.070 and 0.107. The strongest edge out of $x_1$ is matched best by a sine ($R^2 = 0.996$) and the
+strongest edge out of $x_2$ by a square ($R^2 = 0.996$), which recovers the inner functions of the exact representation.
+A grid of $G = 20$ has 375 parameters for 200 points: its training error falls to 0.007 while its test error rises to
+0.092. A $[2, 1, 1]$ KAN, the exact shape, stops at a training error of 0.57: the representation exists, but L-BFGS from
+a random start does not find it, which is why the authors start wide and prune.
+
+<KanEdges />
+
 ## Assumptions
 
+- The target is, or is close to, a composition of smooth functions of few variables. The approximation rate and the
+  readability of the edges both depend on it.
+- Every edge's input stays within, or close to, its grid. Outside it the spline is extended linearly or held, and its
+  learned shape there means nothing.
+- The input dimension is modest. Each input contributes $n_1$ edge functions to the first layer, which is affordable for
+  tens of inputs, not for the thousands of pixels of an image.
+
 ## Pitfalls
+
+- **Benchmarks against perceptrons.** On a comparison that equalises parameters or operations, perceptrons beat KANs on
+  standard machine-learning, vision, audio and language tasks; KANs win on fitting symbolic formulas, and perceptrons
+  with B-spline activations close most of that gap <Cite id="yu2024kan" />.
+- **Overfitting by the grid.** A finer grid adds parameters to every edge. With few training points it fits noise
+  between them, as the run with $G = 20$ above shows.
+- **Over-reading the edges.** A spline that resembles $\sin$ on $[-1, 1]$ also resembles other functions there. The
+  symbolic fit picks the best of a fixed library by $R^2$; a high $R^2$ is evidence for the shape on the data's range,
+  not for the law beyond it.
+- **Speed.** Training is several times slower than for a perceptron of the same size, which limits KANs to small
+  problems. Variants replace the B-splines with other bases of one-variable functions, such as Chebyshev polynomials,
+  radial basis functions or <NoteLink to="fourier-series">Fourier series</NoteLink>, and keep the rest of the design.

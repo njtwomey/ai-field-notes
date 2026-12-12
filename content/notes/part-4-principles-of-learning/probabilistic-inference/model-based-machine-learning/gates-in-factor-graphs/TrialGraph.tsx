@@ -1,5 +1,7 @@
-import { Diagram, factor, Figure, link, variable } from 'aifn-render'
-import type { DiagramSpec } from 'aifn-render'
+import { Diagram } from '@/components/diagram/Diagram'
+import { factor, link, variable } from '@/components/diagram/components'
+import { FigureFrame } from 'omai-render/react'
+import type { DiagramSpec } from '@/components/diagram/types'
 
 const line = (a: string, b: string, label?: string) =>
   link(a, b, false, label ? { label, labelSide: 'left', labelRotate: false } : {})
@@ -67,7 +69,10 @@ const SPEC: DiagramSpec = {
 /** The clinical-trial model: a selector variable switching between two gated sub-models of the same data. */
 export function TrialGraph() {
   return (
-    <Figure
+    <FigureFrame
+      width="fill"
+      height="auto"
+      exportFormats={[]}
       title="The clinical trial as a gated factor graph"
       caption="The selector e says whether the treatment has an effect. Inside the gate e = true, the control and treated groups have separate recovery rates; inside e = false, one rate serves both. The observed outcomes connect to a factor in each gate; only the gate matching e is on. The message from each gate to e is that sub-model's evidence."
     >
@@ -75,6 +80,6 @@ export function TrialGraph() {
         spec={SPEC}
         ariaLabel="Gated factor graph: selector e chooses between separate recovery rates and a shared rate, both explaining the observed outcomes"
       />
-    </Figure>
+    </FigureFrame>
   )
 }
